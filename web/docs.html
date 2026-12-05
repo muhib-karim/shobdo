@@ -51,6 +51,7 @@
       <div class="docs-layout">
         <nav class="docs-toc" aria-label="Documentation sections">
           <a href="#python-sdk">Python SDK and CLI</a>
+          <a href="#notebooks">Interactive Colab notebooks</a>
           <a href="#browser-esm">Browser ONNX ESM</a>
           <a href="#android-bundle">Android and Rambler bundle</a>
           <a href="#tensor-contract">ONNX tensor contract</a>
@@ -95,6 +96,35 @@ print(bangla)  # [Sylhet] আপনি কেমন আছেন? | How are you?
 voice = VoiceONNX("web/models/shobdo-voice-v0.1.onnx", threads=1)
 pcm, sr = voice.speak("আপনি কেমন আছেন?", voice="female", speed=1.0)
 voice.speak_to_wav("আপনি কেমন আছেন?", "hello.wav", voice="female")</code></pre>
+            </div>
+          </section>
+
+          <section id="notebooks" style="margin-top: 2.5rem;">
+            <h2 class="section-title">Interactive Colab notebooks</h2>
+            <p class="section-desc">Run end-to-end CPU ONNX inference and reproduce every mechanistic interpretability plot directly in Google Colab or any local Jupyter environment with zero external API keys.</p>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Notebook</th>
+                    <th>What it covers</th>
+                    <th>Launch</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Quickstart inference</strong><br /><span class="mono-seq">notebooks/01_shobdo_quickstart_inference.ipynb</span></td>
+                    <td><code>Phonology.trace</code> on Bengali minimal pairs, 4-task <code>SenseONNX</code> (<code>&lt;bn&gt;</code>, <code>&lt;mix&gt;</code>, <code>&lt;dialect&gt;</code>, <code>&lt;fix&gt;</code>), 24 kHz <code>VoiceONNX</code> (Full and Pruned Lite) audio playback, and Sense-to-Voice chaining.</td>
+                    <td class="num"><a href="https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/01_shobdo_quickstart_inference.ipynb" target="_blank" rel="noopener">Open in Colab</a> · <a href="https://github.com/muhib-karim/shobdo/blob/main/notebooks/01_shobdo_quickstart_inference.ipynb" target="_blank" rel="noopener">GitHub</a></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Mechanistic interpretability</strong><br /><span class="mono-seq">notebooks/02_shobdo_mechanistic_interpretability.ipynb</span></td>
+                    <td>Committed <code>metrics.json</code> and <code>inside_data.json</code> analysis: 46-phoneme 2D PCA, Step-0 vs trained L2 separation, 22-point layer lesion sweep, Roy-Vetterli weight ranks, and looped-encoder depth scaling.</td>
+                    <td class="num"><a href="https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/02_shobdo_mechanistic_interpretability.ipynb" target="_blank" rel="noopener">Open in Colab</a> · <a href="https://github.com/muhib-karim/shobdo/blob/main/notebooks/02_shobdo_mechanistic_interpretability.ipynb" target="_blank" rel="noopener">GitHub</a></td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </section>
 

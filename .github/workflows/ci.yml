@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Run Python phonology, Sense frontend, SDK, governance, and repo contract tests
+      - name: Run Python phonology, Sense frontend, SDK, notebooks, governance, and repo contract tests
         run: |
           python3 - <<'PY'
           import inspect
@@ -27,6 +27,7 @@ jobs:
               test_repo_contracts,
               test_sdk,
               test_model_cards_and_governance,
+              test_notebooks,
           )
           for mod in (
               test_phonology,
@@ -35,6 +36,7 @@ jobs:
               test_repo_contracts,
               test_sdk,
               test_model_cards_and_governance,
+              test_notebooks,
           ):
               for name, fn in inspect.getmembers(mod, inspect.isfunction):
                   if name.startswith("test_"):
