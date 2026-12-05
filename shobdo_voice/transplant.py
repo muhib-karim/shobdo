@@ -38,7 +38,11 @@ def transplant(source: dict, config: Config, mode: str = "articulatory") -> dict
 def starting_checkpoint(source: dict, config: Config, origin: dict, mode: str = "articulatory") -> dict:
     from .model import ShobdoVoice
     weights = transplant(source, config, mode=mode)
-    ShobdoVoice(config).load_state_dict(weights, strict=True)
+    model = ShobdoVoice(config)
+    missing, unexpected = model.load_state_dict(weights, strict=config.acoustic_attention)
+    if unexpected or any(not (k.startswith("acoustic_stack.blocks.") and (".depthwise_wide." in k or ".se." in k)) for k in missing):
+        raise RuntimeError(f"unexpected transplant state_dict mismatch: missing={missing} unexpected={unexpected}")
+    weights = {k: v.detach().cpu() for k, v in model.state_dict().items()}
     return {"format_version": CHECKPOINT_FORMAT, "config": config.to_dict(), "frontend": frontend_fingerprint(), "annotation": f"transplant_{mode}",
             "step": 0, "datasets": [], "recipe": {"gan_start": 0}, "system": {"model." + k: v for k, v in weights.items()}, "origin": {**origin, "transplant_mode": mode}}
 
