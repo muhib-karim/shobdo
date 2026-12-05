@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run Python phonology & Sense frontend tests
+        run: |
+          python3 - <<'PY'
+          import inspect
+          from tests import test_phonology, test_sense_frontend
+          for mod in (test_phonology, test_sense_frontend):
+              for name, fn in inspect.getmembers(mod, inspect.isfunction):
+                  if name.startswith("test_"):
+                      fn()
+                      print(f"PASS {mod.__name__}.{name}")
+          PY
+      - name: Verify 100% Python-to-JavaScript bit-for-bit frontend parity
+        run: python3 scripts/verify_js_parity.py
+      - name: Verify committed benchmark metrics schema
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("web/assets/metrics.json")
+          if p.exists():
+              data = json.loads(p.read_text(encoding="utf-8"))
+              assert "voice" in data and "sense" in data
+              print("metrics.json verified:", list(data.keys()))
+          PY

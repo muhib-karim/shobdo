@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shobdo"
+version = "0.1.0"
+description = "Tiny open-source Bangla speech (4.5M TTS) and Banglish/code-mix/dialect neural models (~40 MB INT8 ONNX) running locally in browsers."
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+authors = [{name = "Muhib Karim", email = "62206502+muhib-karim@users.noreply.github.com"}]
+dependencies = ["numpy>=1.24"]
+
+[project.optional-dependencies]
+train = [
+  "torch>=2.4",
+  "soundfile>=0.12",
+  "librosa>=0.10.2",
+  "scipy>=1.11",
+  "pyarrow>=15",
+  "transformers>=4.44",
+  "huggingface_hub>=0.24",
+  "sentencepiece>=0.2",
+  "onnx>=1.16",
+  "onnxruntime>=1.19",
+  "sacrebleu>=2.4",
+]
+
+[tool.setuptools.packages.find]
+include = ["shobdo_voice*", "shobdo_sense*"]

@@ -1,0 +1,95 @@
+/**
+ * 1:1 JavaScript port of shobdo_sense/frontend.py — 20-dim Bangla-Latin articulatory encoder frontend
+ * + SentencePiece decoder for Shobdo Sense browser inference via ONNX Runtime Web.
+ * License: Apache-2.0
+ */
+
+export const FEATURE_DIM = 20;
+
+const BN_INDEP_VOWELS = new Set("অআইঈউঊঋএঐওঔ");
+const BN_VOWEL_SIGNS = new Set("\u09be\u09bf\u09c0\u09c1\u09c2\u09c3\u09c7\u09c8\u09cb\u09cc\u09d7");
+const BN_CONSONANTS = new Set("কখগঘঙচছজঝঞটঠডঢণতথদধনপফবভমযরলশষসহ\u09dc\u09dd\u09df\u09ce");
+const LATIN_VOWELS = new Set("aeiouAEIOU");
+const VELAR = new Set("কখগঘঙ\u0982kKgGcCqQxX");
+const PALATAL = new Set("চছজঝঞশষসয\u09dfjJyYsSzZ");
+const RETROFLEX = new Set("টঠডঢণ\u09dc\u09ddrR");
+const DENTAL = new Set("তথদধনলর\u09cetTdDnNlL");
+const LABIAL = new Set("পফবভমpPbBfFvVmMwW");
+const ASPIRATED = new Set("খঘছঝঠঢথধফভ\u09ddহ\u0983hH");
+const VOICED_NASAL_SIB = new Set("গঘঙজঝঞডঢণদধনবভমযরলহ\u09dc\u09dd\u09dfঙঞণনম\u0981\u0982শষসচছgGjJdDbBvVzZmMnNlLrRyYwWsS");
+const BN_DIGITS = new Set("০১২৩৪৫৬৭৮৯");
+const PUNCT = new Set(".,!?;:'\"()-–—/\\|।॥");
+
+export function normalizeSenseInput(text) {
+  return text
+    .normalize("NFC")
+    .replace(/\u09a1\u09bc/g, "\u09dc")
+    .replace(/\u09a2\u09bc/g, "\u09dd")
+    .replace(/\u09af\u09bc/g, "\u09df")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+export function charFeatures(ch, isWordStart, isWordEnd) {
+  const cp = ch.length === 1 ? ch.charCodeAt(0) : 0;
+  const isBn = (cp >= 0x0980 && cp <= 0x09ff) || ch === "\u0964" || ch === "\u0965";
+  const isLatin = (ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z");
+  const isDigit = (ch >= "0" && ch <= "9") || BN_DIGITS.has(ch);
+  const isVowel = BN_INDEP_VOWELS.has(ch) || BN_VOWEL_SIGNS.has(ch) || LATIN_VOWELS.has(ch);
+  const isCons = BN_CONSONANTS.has(ch) || (isLatin && !LATIN_VOWELS.has(ch));
+  return [
+    isBn ? 1 : 0,
+    isLatin ? 1 : 0,
+    (ch >= "A" && ch <= "Z") ? 1 : 0,
+    isDigit ? 1 : 0,
+    ch === " " ? 1 : 0,
+    PUNCT.has(ch) ? 1 : 0,
+    isWordStart ? 1 : 0,
+    isWordEnd ? 1 : 0,
+    isVowel ? 1 : 0,
+    BN_VOWEL_SIGNS.has(ch) ? 1 : 0,
+    isCons ? 1 : 0,
+    ch === "\u09cd" ? 1 : 0,
+    (ch === "\u0981" || ch === "\u0982" || ch === "\u0983") ? 1 : 0,
+    VELAR.has(ch) ? 1 : 0,
+    PALATAL.has(ch) ? 1 : 0,
+    RETROFLEX.has(ch) ? 1 : 0,
+    DENTAL.has(ch) ? 1 : 0,
+    LABIAL.has(ch) ? 1 : 0,
+    ASPIRATED.has(ch) ? 1 : 0,
+    VOICED_NASAL_SIB.has(ch) ? 1 : 0,
+  ];
+}
+
+export function encodeSenseSource(text, mode, symbols, maxLen = 256) {
+  const charToId = new Map(symbols.map((s, i) => [s, i]));
+  const unkId = charToId.get("<unk>");
+  const eosId = charToId.get("<eos>");
+  const modeId = charToId.get(mode);
+  if (modeId === undefined) throw new Error(`Unknown Sense mode: ${mode}`);
+
+  const norm = normalizeSenseInput(text);
+  const chars = [...norm].slice(0, maxLen - 2);
+  const ids = [modeId];
+  const feats = [new Array(FEATURE_DIM).fill(0)];
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    const prevSpace = i === 0 || chars[i - 1] === " ";
+    const nextSpace = i === chars.length - 1 || chars[i + 1] === " ";
+    ids.push(charToId.has(ch) ? charToId.get(ch) : unkId);
+    feats.push(charFeatures(ch, ch !== " " && prevSpace, ch !== " " && nextSpace));
+  }
+  ids.push(eosId);
+  feats.push(new Array(FEATURE_DIM).fill(0));
+  return { ids, feats };
+}
+
+export function decodeSentencePiece(ids, pieces) {
+  let out = "";
+  for (const id of ids) {
+    if (id <= 2) continue;
+    const p = pieces[id] ?? "";
+    out += p;
+  }
+  return out.replace(/\u2581/g, " ").trim();
+}

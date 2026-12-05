@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Shobdo (শব্দ) | Local Browser Bangla Voice & Script Intelligence</title>
+  <meta name="description" content="Two tiny open-source Bangla neural models running 100% locally in your browser via ONNX Runtime Web: Shobdo Voice (4.5M TTS) and Shobdo Sense (40 MB INT8 Banglish, code-mix, dialect and repair)." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+  <script type="module" src="./src/app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#voice" data-tab-link="voice">
+        <span class="brand-bn" lang="bn">শব্দ</span>
+        <span class="brand-en">Shobdo</span>
+      </a>
+      <nav class="nav-links" role="tablist" aria-label="Workspace sections">
+        <button class="nav-tab" role="tab" id="tab-voice" aria-selected="true" aria-controls="panel-voice" data-tab="voice">Voice</button>
+        <button class="nav-tab" role="tab" id="tab-sense" aria-selected="false" aria-controls="panel-sense" data-tab="sense">Sense</button>
+        <button class="nav-tab" role="tab" id="tab-phonology" aria-selected="false" aria-controls="panel-phonology" data-tab="phonology">Phonology Lab</button>
+        <button class="nav-tab" role="tab" id="tab-report" aria-selected="false" aria-controls="panel-report" data-tab="report">Report</button>
+        <a class="nav-tab" href="https://github.com/muhib-karim/shobdo" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- VOICE WORKBENCH -->
+    <section class="panel active" id="panel-voice" role="tabpanel" aria-labelledby="tab-voice">
+      <div class="panel-head">
+        <h1>Speak Bangla locally in your browser</h1>
+        <p>A 4.5-million-parameter Bengali voice model with a dedicated schwa-deletion and vowel-harmony front-end. Weights cache once in your browser; nothing you type leaves your device.</p>
+      </div>
+
+      <div class="studio-box">
+        <div class="controls-row">
+          <div class="control-group">
+            <span class="field-label">Voice</span>
+            <div class="segmented" role="group" aria-label="Speaker voice">
+              <button type="button" data-voice="female" aria-pressed="true">Female</button>
+              <button type="button" data-voice="male" aria-pressed="false">Male</button>
+            </div>
+            <label class="slider-wrap">
+              <span>Pace</span>
+              <input id="voice-speed" type="range" min="0.75" max="1.35" step="0.05" value="1.0" />
+              <span id="voice-speed-val" class="tabular">1.00×</span>
+            </label>
+          </div>
+          <div class="control-group">
+            <label class="field-label" for="voice-preset">Example</label>
+            <select id="voice-preset" class="preset-select">
+              <option value="0">Tagore: Chitto Jetha Bhoyshunyo (Public Domain)</option>
+              <option value="1">Everyday Bangla: Dhaka & Kolkata</option>
+              <option value="2">Minimal pairs: বাড়ি/বারি, কাঁটা/কাটা, ছোট/বড়</option>
+              <option value="3">Conjuncts & phalas: বিজ্ঞান, স্বাধীন, ক্ষমা, পদ্মা</option>
+              <option value="4">Numerals & vowel harmony: ২০২৬ সালে অতি সুন্দর নদী</option>
+            </select>
+          </div>
+        </div>
+
+        <textarea id="voice-input" class="input-area" lang="bn" rows="3" spellcheck="false" aria-label="Bangla text to speak">চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।</textarea>
+
+        <div class="action-bar">
+          <div class="control-group">
+            <button id="voice-speak-btn" class="btn-primary" type="button">Speak locally</button>
+            <button id="voice-inspect-link" class="text-link-action" type="button">Inspect phonology trace</button>
+          </div>
+          <span id="voice-status" class="status-line">Ready to load ~19 MB voice model on first run</span>
+        </div>
+
+        <div id="voice-stage" class="audio-stage" hidden>
+          <canvas id="voice-canvas" class="wave-canvas" width="960" height="112" aria-label="Synthesized waveform"></canvas>
+          <div class="audio-controls">
+            <audio id="voice-audio" controls></audio>
+            <a id="voice-download" class="text-link-action" download="shobdo-voice.wav">Download WAV</a>
+          </div>
+        </div>
+      </div>
+
+      <h2>Recorded vs synthesized benchmark samples</h2>
+      <p style="color: var(--muted); max-width: 65ch;">Pre-rendered 24 kHz outputs from the published checkpoint, including an explicit before/after comparison of Bangla DSP Polish on sibilants and conjuncts.</p>
+      <div class="sample-audio-grid" id="voice-samples-grid"></div>
+    </section>
+
+    <!-- SENSE WORKBENCH -->
+    <section class="panel" id="panel-sense" role="tabpanel" aria-labelledby="tab-sense">
+      <div class="panel-head">
+        <h1>Unweave Banglish, code-mix, and regional dialects locally</h1>
+        <p>A compact 3×4 looped articulatory encoder paired with an 8-layer KV-cached Flan-T5-small decoder (~40 MB INT8 ONNX). Runs privately on your CPU and hands output directly to Shobdo Voice.</p>
+      </div>
+
+      <div class="studio-box">
+        <div class="controls-row">
+          <div class="control-group">
+            <span class="field-label">Mode</span>
+            <div class="segmented" role="group" aria-label="Shobdo Sense task mode">
+              <button type="button" data-sense-mode="<bn>" aria-pressed="true">Banglish → বাংলা</button>
+              <button type="button" data-sense-mode="<mix>" aria-pressed="false">Code-Mix BN+EN</button>
+              <button type="button" data-sense-mode="<dialect>" aria-pressed="false">Regional Dialect</button>
+              <button type="button" data-sense-mode="<fix>" aria-pressed="false">Dictation Fix</button>
+            </div>
+          </div>
+          <div class="control-group">
+            <label class="field-label" for="sense-preset">Example</label>
+            <select id="sense-preset" class="preset-select"></select>
+          </div>
+        </div>
+
+        <textarea id="sense-input" class="input-area latin-mode" rows="3" spellcheck="false" aria-label="Input text for Shobdo Sense">ami banglay gan gai, ami banglar gan gai</textarea>
+
+        <div class="action-bar">
+          <button id="sense-run-btn" class="btn-primary" type="button">Run Sense locally</button>
+          <span id="sense-status" class="status-line">Ready to load ~40 MB INT8 Sense model on first run</span>
+        </div>
+
+        <div class="sense-output-box" id="sense-output-box">
+          <div id="sense-result-main" class="sense-result-main">Output will stream here locally.</div>
+          <div id="sense-result-gloss" class="sense-result-gloss" hidden></div>
+          <div class="sense-meta-row">
+            <span id="sense-metrics" class="tabular"></span>
+            <button id="sense-speak-btn" class="text-link-action" type="button" hidden>Speak result with Shobdo Voice</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PHONOLOGY LAB (INSTANT ZERO-DOWNLOAD) -->
+    <section class="panel" id="panel-phonology" role="tabpanel" aria-labelledby="tab-phonology">
+      <div class="panel-head">
+        <h1>Inspect Bengali schwa deletion and vowel harmony live</h1>
+        <p>Unlike Sanskrit, Bengali drops silent inherent অ vowels, raises অ to ও before high vowels, and transforms য/ব/ম-ফলা clusters. This deterministic engine runs instantaneously in JavaScript and matches the Python training front-end bit-for-bit.</p>
+      </div>
+
+      <div class="studio-box">
+        <textarea id="phono-input" class="input-area" lang="bn" rows="2" spellcheck="false" aria-label="Bangla text to analyze">বিজ্ঞান ও স্বাধীন দেশের মানুষ, বাড়ি আর বারি, কাঁটা আর কাটা, ছোট গল্প, দুঃখ ও পদ্মা।</textarea>
+        <div class="action-bar" style="margin-top: 0.6rem;">
+          <span id="phono-summary" class="status-line ready"></span>
+          <button id="phono-speak-btn" class="text-link-action" type="button">Send to Voice tab</button>
+        </div>
+      </div>
+
+      <div class="phonology-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Word</th>
+              <th>Literal grapheme (naive)</th>
+              <th>Shobdo phonological</th>
+              <th>Rules applied</th>
+            </tr>
+          </thead>
+          <tbody id="phono-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TECHNICAL REPORT -->
+    <section class="panel" id="panel-report" role="tabpanel" aria-labelledby="tab-report">
+      <div class="panel-head">
+        <h1>Technical report and measured benchmarks</h1>
+        <p>Every score below is loaded directly from the committed evaluation JSON generated on Google Colab L4 GPU runs, including controlled ablations and known limitations.</p>
+      </div>
+
+      <div class="report-body" id="report-container">
+        <p>Loading committed benchmark results…</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>Shobdo v0.1 · Apache-2.0 · Built by <a href="https://github.com/muhib-karim" target="_blank" rel="noopener">muhib-karim</a> · Zero server requests</span>
+      <span>Credits: <a href="https://huggingface.co/n4ze3m/tiny-voca" target="_blank" rel="noopener">tiny-voca</a> · <a href="https://alpa.blog" target="_blank" rel="noopener">Alpa &amp; Alpa-Sense</a> · IndicTTS Bengali · BanglaTLit · Vashantor · Aksharantar</span>
+    </div>
+  </footer>
+</body>
+</html>

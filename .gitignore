@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+*.pt
+*.tmp
+.DS_Store
+_ref_alpa/
+work/
+runs/
+!web/models/*.onnx
+!web/models/*.json
+!web/assets/samples/*.wav
+!web/assets/metrics.json
