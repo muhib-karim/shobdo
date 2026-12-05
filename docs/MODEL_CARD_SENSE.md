@@ -1,0 +1,213 @@
+---
+language:
+- bn
+- en
+license: apache-2.0
+library_name: onnxruntime
+tags:
+- text2text-generation
+- transliteration
+- bangla
+- bengali
+- banglish
+- code-mixing
+- dialect-normalization
+- asr-error-correction
+- looped-transformer
+- onnx
+- int8
+- webassembly
+- edge-ai
+datasets:
+- aplycaebous/BanglaTLit
+- zmsali/bangla-dialect-normalization
+- ai4bharat/Aksharantar
+base_model:
+- google/flan-t5-small
+metrics:
+- cer
+- wer
+- chrf
+- bleu
+---
+
+# Model Card for Shobdo Sense
+
+Shobdo Sense is a compact, single-bundle multi-task neural text model for **Bengali & Banglish script intelligence** engineered to run 100% locally on CPU, browser WebAssembly (`onnxruntime-web`), and Android (`onnxruntime-android`). A single split INT8 ONNX bundle (`<30 MB` per file) handles four distinct tasks controlled by an explicit leading mode tag: `<bn>`, `<mix>`, `<dialect>`, and `<fix>`.
+
+Every reported benchmark metric below matches committed telemetry verbatim ([`web/assets/metrics.json`](../web/assets/metrics.json), generated `2026-12-05T11:28:56Z`).
+
+## Model Details
+
+### Model Description & Architecture Variants
+
+| Property | Shobdo Sense `v0.1.0` (`3x4` Looped, Shipped ONNX) | Shobdo Sense `v0.2.0` (`5x4` Looped Architecture) |
+| :--- | :--- | :--- |
+| **Status** | Released & verified (`v0.1.0`, 32k steps + 3-pt SWA) | Architecture & recipe in `main` (`v0.2.0` training release pending) |
+| **Total Parameters** | **37,358,080** (`37.36M`) | **45,230,592** (`45.23M` analytical from `SenseConfig`) |
+| **Looped Encoder** | `3` physical blocks x `4` loops = **12 effective layers** (`d_model=512`, `heads=8`, `enc_d_ff=1536`, `conv_kernel=5`, `7,985,152` params) | `5` physical blocks x `4` loops = **20 effective layers** (`d_model=512`, `heads=8`, `enc_d_ff=2048`, `conv_kernel=5`, `15,857,664` params) |
+| **Decoder** | 8-layer KV-cached `google/flan-t5-small` (`dec_n_heads=6`, `dec_d_kv=64`, `dec_d_ff=1024`, GeGLU FFN, RoPE, `29,372,928` params) | Same 8-layer KV-cached Flan-T5-small decoder (`29,372,928` params) |
+| **Source Front-End** | 187 canonical chars + 20-dim articulatory/script features (`max_src_len=256`) | Same 187-char + 20-dim articulatory front-end (`max_src_len=256`) |
+| **Target Tokenizer** | 8,192-token bilingual Bangla+English SentencePiece Unigram (`normalization_rule_name="identity"`) | Same 8,192-token identity-normalized SentencePiece Unigram |
+| **On-Disk INT8 ONNX** | **39.01 MB total** (`12.16 MB` encoder + `26.85 MB` decoder; each `<30 MB`) | Split `<30 MB`/file INT8 ONNX contract preserved |
+| **1-Thread CPU Speed** | **132.3 tok/s** (`48.0-78.8 ms` per probe utterance) | Measured upon `v0.2.0` training completion |
+| **Regularization & Soup** | Label smoothing `0.05`, 3-point cosine-tail SWA | Adds R-Drop symmetric KL (`--rdrop-alpha`), 5-point SWA (`--swa-points 5`), KV-cached Beam-4 |
+| **License** | Apache-2.0 | Apache-2.0 |
+
+- **Developed by:** Muhib Karim (`muhib-karim`)
+- **Warm-start base:** 8-layer decoder initialized from `google/flan-t5-small` (Apache-2.0) with **`2,114` matched target vocabulary embeddings** rescaled by `(1 / sqrt(d_model)) / std` to preserve cosine geometry while preventing tied `lm_head` logit explosion.
+- **Architectural inspiration:** Looped character-articulatory encoder + precomputed cross-attention K/V design inspired by `77ethers/alpa-sense` (Apache-2.0), redesigned for bilingual Bengali + Latin code-mixed text and Bangladeshi regional dialects.
+- **Frontend parity:** `shobdo_sense/frontend.py` and `web/src/sense_frontend.js` are verified 100% bit-for-bit identical in CI (`scripts/verify_js_parity.py`; fingerprint `5019973461fce8a224a45f4dd08b27bee636f3b1ce80202690de799ea21157d8`).
+
+### Artifact Manifest & SHA-256 Verification (`v0.1.0`)
+
+| File | Size | SHA-256 |
+| :--- | ---: | :--- |
+| `shobdo-sense-encoder-int8.onnx` | `12,157,915` B (`12.16 MB`) | `fb8dfe22f6c49b05be17838a164c834fd97fd380f0908a15daf767d831579fee` |
+| `shobdo-sense-decoder-int8.onnx` | `26,851,206` B (`26.85 MB`) | `e788fe75ea2b56e652f812cbb5758d9a25b883063f7de13b9c794cea329df709` |
+| `shobdo-sense-tokenizer.json` | `310,200` B (`0.31 MB`) | `393aaa5a819e1ac62642bea372ec1336e84d6791782fa59b331c434e93e0d893` |
+| `shobdo-sense-meta.json` | `4,316` B | `4ab47fdea2fb9223f4bba40c61e735cea015c69829581c5f19c0a0dcf4e0cd83` |
+
+### Split INT8 Quantization & Tied `tgt_emb` Gather Trick (`<30 MB`/file)
+
+Exporting a 37.36M-parameter seq2seq model under `<30 MB`/file for zero-server GitHub Pages hosting and Android mobile bundles requires three graph-level optimizations implemented in `shobdo_sense/train.py`:
+
+1. **Precomputed Cross-Attention Split:** `EncoderOnnxWrapper` executes the looped encoder and projects all 16 decoder cross-attention K/V tensors once per utterance (`shobdo-sense-encoder-int8.onnx`, `12.16 MB`). `_canonicalize_onnx_weights` strips PyTorch `Identity` wrappers around looped layers and SHA-256 deduplicates shared initializers.
+2. **Dynamic Per-Channel `QUInt8` Quantization:** Both encoder and decoder `MatMul` operators are dynamically quantized (`QuantType.QUInt8`, `per_channel=True`).
+3. **Tied `tgt_emb` Gather Rewrite (`_tie_decoder_embedding_int8`):** Standard ONNX dynamic quantization quantizes `lm_head` (`MatMulInteger`) while leaving the tied input embedding `model.tgt_emb.weight` (`8192 x 512`) as an unquantized `16.8 MB` FP32 duplicate. Shobdo rewrites the decoder's `Gather` node to index directly into `lm_head`'s quantized INT8 weight (`Gather(axis=1) -> Transpose -> Cast -> Sub(zp) -> Mul(scale)`), deleting `model.tgt_emb.weight` and reducing the total INT8 bundle from **`86.8 MB`** to **`39.01 MB`** (`12.16 MB` + `26.85 MB`).
+
+---
+
+## Four Explicit Control Modes
+
+| Mode Tag | Task | Input Example | Output Example |
+| :---: | :--- | :--- | :--- |
+| `<bn>` | Banglish -> Standard Bangla | `ami banglay gan gai` | `আমি বাংলায় গান গাই` |
+| `<mix>` | Code-Mixed BN+EN Preservation | `kal amar office e meeting ache` | `কাল আমার office-এ meeting আছে।` |
+| `<dialect>` | 5 Bangladeshi Regional Dialects -> Region + Std Bangla + EN Gloss | `তোর নাম কিতা?` | `[Barishal] তোর নাম কি ? \| What is your name?` |
+| `<fix>` | Noisy ASR / Dictation / Spelling Repair | `আমি আজ সকালে বারি যাব।` | `আমি আজ সকালে বাড়ি যাব।` |
+
+**Nukta Canonicalization:** Both the encoder front-end (`normalize_input`) and SentencePiece training (`normalization_rule_name="identity"`) preserve composed single-codepoint Bengali nukta letters (`ড়` U+09DC, `ঢ়` U+09DD, `য়` U+09DF) rather than decomposing them under NFKC.
+
+---
+
+## Uses
+
+### Direct Use
+
+- **On-device Banglish IME & code-mixed keyboards** (browsers, desktop Python, and Android via `scripts/export_rambler_bundle.py`).
+- **Post-ASR Bengali dictation cleanup (`<fix>`)** for offline voice-typing apps such as `Rambler-Bangla`.
+- **Bangladeshi regional dialect normalization & English glossing (`<dialect>`)** across Chittagong, Noakhali, Sylhet, Barishal, and Mymensingh inputs (either Bengali script or Romanized Banglish).
+- **Front-end normalization before Shobdo Voice TTS** to speak Banglish or regional text locally.
+
+### Out-of-Scope Use
+
+- **Open-domain translation or long-document editing:** Input length is bounded at `max_src_len=256` characters and `max_tgt_len=256` subword tokens.
+- **Unseen dialect regions:** `<dialect>` is trained specifically on Vashantor's 5 Bangladeshi regions and will map outside dialects (e.g., Rangpur, Khulna, Kolkata colloquial) onto the closest of those 5 tags.
+- **Safety-critical medical/legal transcription without human review:** Automated repair (`<fix>`) can occasionally substitute an unintended near-homophone on out-of-domain nouns.
+
+---
+
+## Training Data & Procedure
+
+### Split-Isolated Multi-Task Corpus (`shobdo_sense/data_builder.py`)
+
+All upstream sources keep their official train/validation/test boundaries strictly isolated (zero cross-split leakage):
+
+1. **`aplycaebous/BanglaTLit` (MIT):** Sentence-level Romanized Banglish -> Bangla pairs (`<bn>`).
+2. **`zmsali/bangla-dialect-normalization` / Vashantor (Apache-2.0):** 5-region Bangladeshi dialect -> `[Region] Standard Bangla | English` pairs in both Bengali script and Banglish (`<dialect>`), upsampled in train only to balance against Banglish volume.
+3. **`ai4bharat/Aksharantar` Bengali (CC-BY-4.0):** Human-verified word pairs and short split-isolated multi-word phrases (`<bn>`).
+4. **Code-Mixed BN+EN (`<mix>`):** Templates and inline injections pairing BanglaTLit sentences with an 80/10/10 word-split English vocabulary derived from `google/flan-t5-small` (Apache-2.0) filtered against a frequent-Banglish blocklist so English tokens stay preserved in Latin script with Bengali inflections (`-এ`, `-এর`, `-টা`, `-গুলো`).
+5. **Noisy ASR/Dictation Repair (`<fix>`):** Split-isolated clean Bangla and BN+EN sentences (plus optional train-only `SPRINGLab/IndicTTS_Bengali` CC-BY-4.0 formal sentences) corrupted via realistic homophone/orthographic confusions (`ড়/র`, `স/শ/ষ`, `ণ/ন`, `ী/ি`, `ূ/ু`, dropped `ঁ`, split suffixes like `কাল কে`, dropped trailing `।`), paired with ~25% clean identity-preservation rows so clean text remains untouched.
+
+### Training Recipe (`v0.1.0` Committed Run)
+
+- **Steps & Batch:** `32,000` optimizer steps (`batch_size=64`), `5,405.3 s` total elapsed time; best single validation NLL **`1.4887`**.
+- **Optimizer & Precision:** AdamW (`betas=(0.9, 0.98)`, `weight_decay=0.01`, encoder LR `1.0x`, warm-started decoder LR `0.65x`, cosine decay to `6%`, grad clip `1.0`, label smoothing `0.05`, `LengthBucketBatchSampler`), with hardware `bf16` on `sm_80+` GPUs (or FP16 + GradScaler with FP32 GeGLU guard on `sm_75`), and cosine-tail SWA checkpoint averaging (`3`-point SWA in `v0.1.0`; `5`-point SWA + R-Drop KL in `v0.2.0`).
+
+---
+
+## Evaluation
+
+### 1. Held-Out Multi-Task Benchmarks (`web/assets/metrics.json`)
+
+| Held-Out Benchmark | Mode | Items | CER (↓) | WER (↓) | Exact (↑) | chrF++ (↑) | BLEU (↑) | Task-Specific Metric |
+| :--- | :---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| BanglaTLit official test | `<bn>` | 400 | **6.51%** | 22.92% | 27.00% | **85.81** | 69.82 | Sentence transliteration |
+| Aksharantar held-out | `<bn>` | 300 | 15.36% | 53.91% | 38.33% | 59.84 | 13.74 | Word/phrase transliteration |
+| Code-Mixed BN+EN | `<mix>` | 350 | **6.90%** | **12.75%** | 53.43% | **88.00** | 76.78 | EN preserved: **84.83%** |
+| Noisy ASR / Spelling Repair | `<fix>` | 350 | **1.93%** | **4.16%** | **74.29%** | **96.10** | 93.12 | CER `2.24% -> 1.93%`; WER `12.04% -> 4.16%` |
+| Vashantor 5-Region (Bangla input) | `<dialect>` | 500 | 22.04% | 34.36% | 13.40% | 66.52 | **44.53** | Region ID: **82.20%**; EN chrF++: `34.74` |
+| Vashantor 5-Region (Banglish input) | `<dialect>` | 500 | 22.64% | 35.30% | 12.00% | 65.52 | 42.86 | Region ID: **86.60%**; EN chrF++: `33.91` |
+
+### 2. Vashantor 5-Region Per-Dialect Breakdown (Bangla & Banglish Input)
+
+Comparison against published 247M-parameter BanglaT5 (~1 GB weights, 6.6x more parameters, ~25x larger on disk):
+
+| Region (`n=100` each) | Shobdo BN CER | Shobdo BN WER | Shobdo BN BLEU | BN Region ID | Shobdo BL CER | BL Region ID | Published 247M BanglaT5 (CER / WER / BLEU) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
+| Chittagong | 29.41% | 45.13% | 30.54 | 89.0% | 28.62% | 93.0% | 20.4% / 33.9% / 44.0 |
+| Noakhali | 26.01% | 39.84% | 37.89 | 78.0% | 28.24% | 87.0% | 18.6% / 32.1% / 47.4 |
+| Sylhet | 22.10% | 34.28% | 42.91 | 56.0% | 22.46% | 59.0% | 17.2% / 28.0% / 51.1 |
+| Barishal | 18.31% | 29.06% | 49.87 | 95.0% | 20.46% | 97.0% | 15.0% / 24.6% / 53.5 |
+| Mymensingh | 14.19% | 23.31% | 60.51 | 93.0% | 13.04% | 97.0% | 8.2% / 15.5% / 69.1 |
+
+### 3. Zero-Shot Out-of-Domain Transfer (`Rambler-Bangla`)
+
+Evaluated strictly zero-shot (`scripts/eval_sense_rambler.py`) on `Rambler-Bangla tests/dictation/bangla_eval.jsonl` (**158 unseen real dictation utterances**: `80` pure Bangla + `78` code-mixed BN+EN, total runtime `9.8 s` on CPU INT8):
+
+| Metric | Raw Dictation Input (Before `<fix>`) | After Shobdo Sense `<fix>` (`39.01 MB` INT8) |
+| :--- | ---: | ---: |
+| Word Error Rate (WER ↓) | 15.98% | **13.76%** (`-2.22` pp) |
+| Character Error Rate (CER ↓) | 4.00% | 7.27% (`+3.27` pp; see Limitations) |
+| Exact Sentence Match (↑) | - | **43.04%** |
+| chrF++ (↑) | - | **86.29** |
+
+### 4. PyTorch FP32 vs ONNX INT8 Parity Probes (`132.3 tok/s`, 1 CPU Thread)
+
+| Mode | Input | PyTorch FP32 Output | ONNX INT8 Output | Match | 1-Thread CPU Latency |
+| :---: | :--- | :--- | :--- | :---: | ---: |
+| `<bn>` | `ami banglay gan gai` | আমি বাংলায় গান গাই | আমি বাংলায় গান গাই | Exact | 48.0 ms |
+| `<mix>` | `kal amar office e meeting ache` | কাল আমার office-এ meeting আছে। | কাল আমার office-এ meeting আছে। | Exact | 67.9 ms |
+| `<dialect>` | `তোর নাম কিতা?` | [Barishal] তোর নাম কি ? \| What is your name? | [Barishal] তোর নাম কি ? \| What is your name? | Exact | 78.8 ms |
+| `<fix>` | `আমি আজ সকালে বারি যাব।` | আমি আজ সকালে বাড়ি যাব। | আমি আজ সকালে বাড়ি যাব। | Exact | 54.7 ms |
+
+---
+
+## Bias, Risks, and Limitations
+
+1. **Zero-Shot `<fix>` CER vs WER Trade-Off:** On unseen `Rambler-Bangla` dictation, `<fix>` reduces WER (`15.98% -> 13.76%`, fixing split suffixes, `বারি -> বাড়ি`, and missing `।`), but CER rises (`4.00% -> 7.27%`) due to occasional over-edits on rare/out-of-domain dictation words (e.g., `ভির -> ভীর` instead of `ভিড়`, or `দেরি -> দেড়ি`). The `v0.2.0` recipe addresses this with broader training repair data, R-Drop KL regularization, and a `5x4` encoder.
+2. **Regional Dialect Skew (Sylhet & Chittagong):** Sylhet region identification (`56.0%` Bangla, `59.0%` Banglish) lags Barishal (`95.0%` / `97.0%`) and Mymensingh (`93.0%` / `97.0%`), and Chittagong has the highest normalization CER (`29.41%`) due to stronger lexical divergence from Standard Bangla.
+3. **Synthetic `<mix>` & `<fix>` Coverage Bounds:** Because large-scale open-licensed natural Banglish-English code-mix and real Bangla ASR-error corpora are scarce, `<mix>` and `<fix>` training splits rely heavily on template/inline synthesis and orthographic corruption rules. Real-world spontaneous slang, unseen technical acronyms, and arbitrary punctuation noise can still slip through.
+4. **Sequence Length & Greedy Decoding:** Inputs beyond `256` characters are truncated (`max_src_len=256`). Browser and `SenseONNX` run greedy decoding for minimal latency; KV-cached Beam-4 (`generate_beam`) is available in PyTorch (`shobdo_sense/model.py`).
+5. **English Gloss Quality:** `<dialect>` English glosses (`chrF++ 34.74`) are compact auxiliary translations suited for quick comprehension rather than publication-grade translation.
+
+---
+
+## How to Get Started
+
+```bash
+pip install -e ".[onnx]"
+
+# CLI inference
+shobdo-sense "kal amar office e meeting ache" --mode "<mix>"
+shobdo-sense "afne kila asoin?" --mode "<dialect>"
+
+# Python SDK
+python3 - <<'PY'
+from shobdo import SenseONNX
+sense = SenseONNX("web/models", threads=1)
+print(sense.run("ami banglay gan gai", mode="<bn>"))
+print(sense.run("আমি আজ সকালে বারি যাব।", mode="<fix>"))
+PY
+```
+
+---
+
+## License & Attribution
+
+- **Model Weights & Code:** Apache-2.0 ([`LICENSE`](../LICENSE)).
+- **Upstream Credits ([`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)):**
+  - `google/flan-t5-small` (Google Research, Apache-2.0): 8-layer decoder warm-start and English vocabulary seed.
+  - `77ethers/alpa-sense` (Ekansh Srivastva, Apache-2.0): looped articulatory encoder and precomputed cross-attention ONNX architecture pattern.
+  - `aplycaebous/BanglaTLit` (MIT), `zmsali/bangla-dialect-normalization` / Vashantor (Apache-2.0), `ai4bharat/Aksharantar` (CC-BY-4.0), and `SPRINGLab/IndicTTS_Bengali` (CC-BY-4.0).
