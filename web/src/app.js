@@ -345,7 +345,9 @@ async function loadReport() {
       ["ablation_naive_3k", "Ablation: Literal grapheme front-end (3k steps)"],
       ["ablation_plain_3k", "Ablation: Plain English copy start (3k steps)"],
       ["shobdo_v01_raw", "Shobdo Voice v0.1 raw (10k steps, no Polish)"],
-      ["shobdo_v01_polish", "Shobdo Voice v0.1 + Bangla Polish (published)"],
+      ["shobdo_v01_polish", "Shobdo Voice v0.1 + Bangla Polish"],
+      ["shobdo_v02_gan_raw", "Shobdo Voice v0.2 Adversarial GAN raw (20k steps)"],
+      ["shobdo_v02_gan_polish", "Shobdo Voice v0.2 Adversarial GAN + Bangla Polish"],
     ];
     for (const [k, label] of labels) {
       const m = v.asr_eval?.[k]?.overall;

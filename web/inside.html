@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Inside Shobdo | Acoustic &amp; Mechanistic X-Ray of a 4.5M Bangla Voice</title>
+  <meta name="description" content="Inspect every stage of Shobdo Voice live in your browser: Bengali schwa deletion, phoneme duration ribbon, 24 kHz FFT spectrogram, 2D PCA of 46 learned phonemes, and real acoustic-attention lesion results." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <style>
+    .ribbon-scroll {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      padding: 0.75rem 0;
+      align-items: flex-end;
+    }
+    .tok-cell {
+      flex: 0 0 auto;
+      min-width: 34px;
+      padding: 0.35rem 0.4rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 150ms var(--ease), background-color 150ms var(--ease);
+    }
+    .tok-cell:hover, .tok-cell.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .tok-cell .sym {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .tok-cell .dur {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .tok-cell.w2 { border-top: 3px solid var(--accent); }
+    .tok-cell.w1 { border-top: 3px solid var(--ok); }
+    .spec-canvas {
+      width: 100%;
+      height: 196px;
+      display: block;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: #15181c;
+    }
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1rem;
+      margin-top: 0.85rem;
+    }
+    .pca-wrap {
+      background: var(--surface-raised);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem;
+    }
+    .pca-svg { width: 100%; height: auto; display: block; }
+  </style>
+  <script defer src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+  <script type="module" src="./src/inside.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./index.html#voice">
+        <span class="brand-bn" lang="bn">শব্দ</span>
+        <span class="brand-en">Shobdo</span>
+      </a>
+      <nav class="nav-links" aria-label="Workspace sections">
+        <a class="nav-tab" href="./index.html#voice">Voice</a>
+        <a class="nav-tab" href="./index.html#sense">Sense</a>
+        <a class="nav-tab" href="./inside.html" aria-selected="true">Inside</a>
+        <a class="nav-tab" href="./index.html#phonology">Phonology Lab</a>
+        <a class="nav-tab" href="./index.html#report">Report</a>
+        <a class="nav-tab" href="https://github.com/muhib-karim/shobdo" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel active">
+      <div class="panel-head">
+        <h1>Inside Shobdo: trace one Bengali sound from script to 24 kHz audio</h1>
+        <p>Run the real 4.53M-parameter Bengali neural voice locally on your CPU, inspect every phoneme duration and live FFT spectrogram frame, and examine real weight-matrix rank and lesion measurements from the published checkpoint.</p>
+      </div>
+
+      <div class="studio-box">
+        <div class="controls-row">
+          <div class="control-group">
+            <span class="field-label">Voice</span>
+            <div class="segmented" role="group" aria-label="Inspector voice">
+              <button type="button" data-inside-voice="female" aria-pressed="true">Female</button>
+              <button type="button" data-inside-voice="male" aria-pressed="false">Male</button>
+            </div>
+          </div>
+          <div class="control-group">
+            <label class="field-label" for="inside-preset">Probe</label>
+            <select id="inside-preset" class="preset-select">
+              <option value="0">Minimal pairs: বাড়ি আর বারি, কাঁটা আর কাটা</option>
+              <option value="1">Sibilants &amp; conjuncts: শান্তি, শিক্ষা, বিজ্ঞান ও স্বাধীন দেশ</option>
+              <option value="2">Schwa &amp; vowel harmony: ছোট গল্প, অতি সুন্দর নদী ও মধু</option>
+              <option value="3">Tagore: চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির</option>
+            </select>
+          </div>
+        </div>
+
+        <textarea id="inside-input" class="input-area" lang="bn" rows="2" spellcheck="false" aria-label="Bangla phrase to trace">বাড়ি আর বারি, কাঁটা আর কাটা, ছোট গল্প আর বড় স্বপ্ন।</textarea>
+
+        <div class="action-bar">
+          <button id="inside-run-btn" class="btn-primary" type="button">Trace &amp; speak locally</button>
+          <span id="inside-status" class="status-line">Live phonological trace updates as you type; click Trace to compute live durations and spectrogram.</span>
+        </div>
+
+        <h3>Phoneme duration and Hayes-Lahiri weight ribbon</h3>
+        <div id="inside-ribbon" class="ribbon-scroll" aria-label="Phoneme duration timeline"></div>
+        <p id="inside-token-detail" class="status-line"></p>
+
+        <h3>Live 24 kHz log-magnitude spectrogram</h3>
+        <canvas id="inside-spec" class="spec-canvas" width="960" height="196" aria-label="Live FFT spectrogram"></canvas>
+        <div class="audio-controls" id="inside-audio-bar" hidden>
+          <audio id="inside-audio" controls></audio>
+        </div>
+      </div>
+
+      <h2>Articulatory seeding and learned 46-phoneme geometry</h2>
+      <p style="color: var(--muted); max-width: 66ch;">Only 0.2% of tiny-voca's English parameters (the 46-row phoneme table and 3-row prosodic weight table) were rewritten at step 0. Retroflex stops (ট, ড) started as 0.70 dental + 0.30 English ɹ, the Bengali retroflex flap (ড়) started as 0.60 tap ɾ + 0.40 ɹ, and nasalized vowels (ঁ) started as 0.75 oral vowel + 0.25 velar nasal ŋ.</p>
+      <div class="two-col">
+        <div class="pca-wrap">
+          <h3>2D PCA of trained Bengali phoneme embeddings</h3>
+          <svg id="inside-pca-svg" class="pca-svg" viewBox="0 0 460 320" role="img" aria-label="2D PCA of 46 Bengali phoneme embeddings"></svg>
+        </div>
+        <div class="pca-wrap">
+          <h3>Articulatory separation (Step 0 vs Trained L2 distance)</h3>
+          <div class="phonology-table-wrap" style="margin-top: 0.5rem;">
+            <table class="data-table">
+              <thead><tr><th>Bengali contrast</th><th>Step 0 L2</th><th>Trained L2</th></tr></thead>
+              <tbody id="inside-dist-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <h2>Acoustic attention paradox and real weight-matrix rank</h2>
+      <p style="color: var(--muted); max-width: 66ch;">Measuring real sublayer bypass lesions on held-out Bengali test sentences (testing whether the 5 acoustic self-attention blocks carry far less weight than local depthwise convolution + FFN) alongside Roy-Vetterli effective ranks of the published checkpoint.</p>
+      <div id="inside-lesion-box" class="phonology-table-wrap"></div>
+      <div id="inside-rank-box" class="phonology-table-wrap" style="margin-top: 1rem;"></div>
+
+      <h2>Before vs after Bangla DSP Polish &amp; Spectral v0.1 vs Adversarial GAN v0.2</h2>
+      <div class="sample-audio-grid" id="inside-compare-grid"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>Inside Shobdo · Apache-2.0 · All traces computed locally on your CPU</span>
+      <span><a href="./index.html#voice">Back to Shobdo Studio</a> · <a href="https://github.com/muhib-karim/shobdo" target="_blank" rel="noopener">GitHub</a></span>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 390" role="img" aria-label="Shobdo two-model architecture running locally in browser WASM and Android">
+  <rect width="960" height="390" rx="10" fill="#F7F5EF" stroke="#D8D1C4" stroke-width="1.2"/>
+
+  <text x="28" y="38" font-family="Inter, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#15181C">Shobdo Architecture: Two Tiny Models, Zero Server Calls</text>
+  <text x="28" y="59" font-family="Inter, -apple-system, sans-serif" font-size="12.5" fill="#525A64">Both models share deterministic Python/JS front-ends (100% bit-for-bit verified) and run locally via ONNX Runtime.</text>
+  <rect x="24" y="80" width="912" height="132" rx="8" fill="#FDFCF9" stroke="#D8D1C4"/>
+  <rect x="24" y="80" width="6" height="132" rx="2" fill="#B62E2C"/>
+  <text x="44" y="104" font-family="Inter, sans-serif" font-size="14" font-weight="700" fill="#B62E2C">1. Shobdo Voice (4.53M params, ~19 MB ONNX, 24 kHz)</text>
+  <rect x="44" y="118" width="156" height="78" rx="6" fill="#F7F5EF" stroke="#D8D1C4"/>
+  <text x="54" y="138" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#15181C">Bengali Script</text>
+  <text x="54" y="157" font-family="Inter, sans-serif" font-size="11" fill="#525A64">Schwa deletion, harmony,</text>
+  <text x="54" y="173" font-family="Inter, sans-serif" font-size="11" fill="#525A64">phala, Hayes-Lahiri weight</text>
+  <line x1="202" y1="157" x2="220" y2="157" stroke="#B62E2C" stroke-width="1.8"/>
+  <polygon points="222,157 215,153 215,161" fill="#B62E2C"/>
+  <rect x="224" y="118" width="156" height="78" rx="6" fill="#F7F5EF" stroke="#D8D1C4"/>
+  <text x="234" y="138" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#15181C">6L Encoder + Dur</text>
+  <text x="234" y="157" font-family="Inter, sans-serif" font-size="11" fill="#525A64">46 phonemes, articulatory</text>
+  <text x="234" y="173" font-family="Inter, sans-serif" font-size="11" fill="#525A64">seeded from tiny-voca</text>
+  <line x1="382" y1="157" x2="400" y2="157" stroke="#B62E2C" stroke-width="1.8"/>
+  <polygon points="402,157 395,153 395,161" fill="#B62E2C"/>
+  <rect x="404" y="118" width="156" height="78" rx="6" fill="#F7F5EF" stroke="#D8D1C4"/>
+  <text x="414" y="138" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#15181C">3L Prosody Stack</text>
+  <text x="414" y="157" font-family="Inter, sans-serif" font-size="11" fill="#525A64">Log F0, voicing logit,</text>
+  <text x="414" y="173" font-family="Inter, sans-serif" font-size="11" fill="#525A64">frame RMS energy</text>
+  <line x1="562" y1="157" x2="580" y2="157" stroke="#B62E2C" stroke-width="1.8"/>
+  <polygon points="582,157 575,153 575,161" fill="#B62E2C"/>
+  <rect x="584" y="118" width="156" height="78" rx="6" fill="#F7F5EF" stroke="#D8D1C4"/>
+  <text x="594" y="138" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#15181C">5L Acoustic Stack</text>
+  <text x="594" y="157" font-family="Inter, sans-serif" font-size="11" fill="#525A64">Complex cepstra + noise</text>
+  <text x="594" y="173" font-family="Inter, sans-serif" font-size="11" fill="#525A64">envelope (no HiFi-GAN)</text>
+  <line x1="742" y1="157" x2="760" y2="157" stroke="#B62E2C" stroke-width="1.8"/>
+  <polygon points="762,157 755,153 755,161" fill="#B62E2C"/>
+  <rect x="764" y="118" width="156" height="78" rx="6" fill="#F7F5EF" stroke="#D8D1C4"/>
+  <text x="774" y="138" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#15181C">Source-Filter + Polish</text>
+  <text x="774" y="157" font-family="Inter, sans-serif" font-size="11" fill="#525A64">Band-limited pulse train +</text>
+  <text x="774" y="173" font-family="Inter, sans-serif" font-size="11" fill="#525A64">24 kHz Bangla DSP Polish</text>
+  <rect x="24" y="230" width="912" height="136" rx="8" fill="#FDFCF9" stroke="#D8D1C4"/>
+  <rect x="24" y="230" width="6" height="136" rx="2" fill="#15624B"/>
+  <text x="44" y="254" font-family="Inter, sans-serif" font-size="14" font-weight="700" fill="#15624B">2. Shobdo Sense (~39M params, ~40 MB INT8 ONNX in 2 files)</text>
+  <rect x="44" y="268" width="156" height="80" rx="6" fill="#F7F5EF" stroke="#D8D1C4"/>
+  <text x="54" y="288" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#15181C">Unified Input + Tag</text>
+  <text x="54" y="307" font-family="Inter, sans-serif" font-size="11" fill="#525A64">&lt;bn&gt;, &lt;mix&gt;, &lt;dialect&gt;,</text>
+  <text x="54" y="323" font-family="Inter, sans-serif" font-size="11" fill="#525A64">&lt;fix&gt; + 20-dim features</text>
+  <line x1="202" y1="308" x2="220" y2="308" stroke="#15624B" stroke-width="1.8"/>
+  <polygon points="222,308 215,304 215,312" fill="#15624B"/>
+  <rect x="224" y="268" width="156" height="80" rx="6" fill="#F7F5EF" stroke="#D8D1C4"/>
+  <text x="234" y="288" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#15181C">3x4 Looped Encoder</text>
+  <text x="234" y="307" font-family="Inter, sans-serif" font-size="11" fill="#525A64">3 unique layers x 4 loops</text>
+  <text x="234" y="323" font-family="Inter, sans-serif" font-size="11" fill="#525A64">(12-layer effective depth)</text>
+  <line x1="382" y1="308" x2="400" y2="308" stroke="#15624B" stroke-width="1.8"/>
+  <polygon points="402,308 395,304 395,312" fill="#15624B"/>
+  <rect x="404" y="268" width="156" height="80" rx="6" fill="#F7F5EF" stroke="#D8D1C4"/>
+  <text x="414" y="288" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#15181C">Cross-Attn K/V Cache</text>
+  <text x="414" y="307" font-family="Inter, sans-serif" font-size="11" fill="#525A64">Precomputed once per</text>
+  <text x="414" y="323" font-family="Inter, sans-serif" font-size="11" fill="#525A64">utterance in Encoder ONNX</text>
+  <line x1="562" y1="308" x2="580" y2="308" stroke="#15624B" stroke-width="1.8"/>
+  <polygon points="582,308 575,304 575,312" fill="#15624B"/>
+  <rect x="584" y="268" width="156" height="80" rx="6" fill="#F7F5EF" stroke="#D8D1C4"/>
+  <text x="594" y="288" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#15181C">8L Flan-T5 Decoder</text>
+  <text x="594" y="307" font-family="Inter, sans-serif" font-size="11" fill="#525A64">Warm-started KV-cached</text>
+  <text x="594" y="323" font-family="Inter, sans-serif" font-size="11" fill="#525A64">8,192 bilingual SPM vocab</text>
+  <line x1="742" y1="308" x2="760" y2="308" stroke="#15624B" stroke-width="1.8"/>
+  <polygon points="762,308 755,304 755,312" fill="#15624B"/>
+  <rect x="764" y="268" width="156" height="80" rx="6" fill="#F7F5EF" stroke="#D8D1C4"/>
+  <text x="774" y="288" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#15181C">3-Point SWA Output</text>
+  <text x="774" y="307" font-family="Inter, sans-serif" font-size="11" fill="#525A64">Standard Bangla, BN+EN,</text>
+  <text x="774" y="323" font-family="Inter, sans-serif" font-size="11" fill="#525A64">[Region] Std | English</text>
+</svg>

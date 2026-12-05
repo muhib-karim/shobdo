@@ -18,7 +18,7 @@ async function fetchCachedArrayBuffer(url, onProgress) {
         return await cached.arrayBuffer();
       }
     } catch (_) {
-      // Cache API unavailable (e.g. private browsing) — fall through to network fetch.
+      // Cache API unavailable (e.g. private browsing); fall through to network fetch.
     }
   }
 

@@ -1,5 +1,5 @@
 /**
- * 1:1 JavaScript port of shobdo_sense/frontend.py — 20-dim Bangla-Latin articulatory encoder frontend
+ * 1:1 JavaScript port of shobdo_sense/frontend.py: 20-dim Bangla-Latin articulatory encoder frontend
  * + SentencePiece decoder for Shobdo Sense browser inference via ONNX Runtime Web.
  * License: Apache-2.0
  */
@@ -18,7 +18,7 @@ const LABIAL = new Set("পফবভমpPbBfFvVmMwW");
 const ASPIRATED = new Set("খঘছঝঠঢথধফভ\u09ddহ\u0983hH");
 const VOICED_NASAL_SIB = new Set("গঘঙজঝঞডঢণদধনবভমযরলহ\u09dc\u09dd\u09dfঙঞণনম\u0981\u0982শষসচছgGjJdDbBvVzZmMnNlLrRyYwWsS");
 const BN_DIGITS = new Set("০১২৩৪৫৬৭৮৯");
-const PUNCT = new Set(".,!?;:'\"()-–—/\\|।॥");
+const PUNCT = new Set(".,!?;:'\"()-\u2013\u2014/\\|।॥");
 
 export function normalizeSenseInput(text) {
   return text

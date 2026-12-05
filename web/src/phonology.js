@@ -1,5 +1,5 @@
 /**
- * 1:1 JavaScript port of shobdo_voice/text.py — Standard Colloquial Bengali phonological front-end.
+ * 1:1 JavaScript port of shobdo_voice/text.py: Standard Colloquial Bengali phonological front-end.
  * Runs identically in Node.js (for cross-language parity CI tests) and browsers (for ONNX Runtime Web).
  * License: Apache-2.0
  */
@@ -102,7 +102,7 @@ const S_DENTAL_FOLLOW = new Set(["ত", "থ", "ন", "র", "ল"]);
 
 const MARKS_TO_TOKEN = {
   "।": DANDA, "|": DANDA, ".": DANDA, "॥": DOUBLE_DANDA,
-  ",": ",", ";": ",", ":": ",", "…": ",", "–": ",", "—": ",", "-": ",",
+  ",": ",", ";": ",", ":": ",", "…": ",", "\u2013": ",", "\u2014": ",", "-": ",",
   "?": "?", "!": "!",
 };
 
@@ -477,7 +477,7 @@ export function wordToPhonemes(rawWord, mode = "phonological", trace = null) {
   return { phones, weights, unknown };
 }
 
-const PIECE_RE = /(\s+|[।|.॥,;:…–—\-?!])/;
+const PIECE_RE = /(\s+|[।|.॥,;:…\u2013\u2014\-?!])/;
 
 export function phonemize(text, mode = "phonological") {
   const cleaned = normalizeBangla(text);
