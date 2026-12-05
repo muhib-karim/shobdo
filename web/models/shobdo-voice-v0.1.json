@@ -55,7 +55,7 @@
  ],
  "max_tokens": 512,
  "max_frames": 3000,
- "step": 20000,
+ "step": 24587,
  "frontend_fingerprint": "c9f5b3068331a4c31d5fbe977545d5c0885629a0034d45c4de68340e7417990d",
  "inputs": [
   "tokens",

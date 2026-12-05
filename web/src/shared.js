@@ -3,7 +3,7 @@
  * License: Apache-2.0
  */
 
-export const CACHE_NAME = "shobdo-models-v2";
+export const CACHE_NAME = "shobdo-models-v3";
 export const FONT_SANS = "Plus Jakarta Sans, sans-serif";
 export const FONT_MONO = "ui-monospace, Menlo, monospace";
 
@@ -65,7 +65,7 @@ export async function inspectModelCache() {
 
 export async function clearModelCache() {
   if (typeof caches === "undefined") return false;
-  try { await caches.delete("shobdo-models-v1"); return await caches.delete(CACHE_NAME); } catch (_) { return false; }
+  try { await caches.delete("shobdo-models-v1"); await caches.delete("shobdo-models-v2"); return await caches.delete(CACHE_NAME); } catch (_) { return false; }
 }
 
 export async function copyText(text) {

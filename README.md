@@ -19,8 +19,9 @@
 
 | Model | Parameters | On-Disk Size (Browser / Edge) | 1-Thread CPU Speed | Capabilities | License |
 | :--- | :---: | :---: | :---: | :--- | :---: |
-| **Shobdo Voice (Full)** (`shobdo-voice-v0.1.onnx`) | **4.53M** | **22.55 MB** (FP32 ONNX) | **36.7x real-time** | 24 kHz Bengali TTS (Female + Male), deterministic schwa deletion & vowel harmony, source-filter synthesis, adversarial GAN + Bangla DSP Polish | Apache-2.0 |
-| **Shobdo Sense** (`shobdo-sense-*-int8.onnx`) | **37.36M** | **39.01 MB** (2 INT8 files `<30 MB`) | **132.3 tok/s** | `3x4` looped encoder (12 effective layers) + 8L Flan-T5 decoder: Banglish (`<bn>`), Code-Mix BN+EN (`<mix>`), 5 BD Dialects -> Std Bangla + EN (`<dialect>`), ASR/Spelling Repair (`<fix>`) | Apache-2.0 |
+| **Shobdo Voice (Full)** (`shobdo-voice-v0.1.onnx`) | **4.53M** | **22.55 MB** (FP32 ONNX) | **36.1x real-time** | 24 kHz Bengali TTS (Female + Male), deterministic schwa deletion & vowel harmony, source-filter synthesis, adversarial GAN + Bangla DSP Polish | Apache-2.0 |
+| **Shobdo Voice Lite (Pruned SE-FiLM)** (`shobdo-voice-lite-v0.1.onnx`) | **3.94M** | **20.07 MB** (FP32 ONNX) | **45.1x real-time** | Mechanistically pruned acoustic stack (0 acoustic attentions) + dilated DW-conv & masked global SE FiLM for ultra-fast edge synthesis | Apache-2.0 |
+| **Shobdo Sense** (`shobdo-sense-*-int8.onnx`) | **45.23M** | **47.28 MB** (2 INT8 files `<30 MB`) | **70.8 tok/s** | `5x4` looped encoder (20 effective layers) + 8L Flan-T5 decoder: Banglish (`<bn>`), Code-Mix BN+EN (`<mix>`), 5 BD Dialects -> Std Bangla + EN (`<dialect>`), ASR/Spelling Repair (`<fix>`) | Apache-2.0 |
 
 ### Live Production Site (GitHub Pages, Same-Origin Zero-CORS Models)
 
@@ -45,11 +46,11 @@
 
 ## Scientific & Engineering Findings
 
-### 1. Bengali Phonology Nearly Triples Alignment Yield (`22.9% -> 62.1%`) & IndicTTS Metadata Fix
+### 1. Bengali Phonology More Than Triples Alignment Yield (`22.9% -> 71.5%`) & IndicTTS Metadata Fix
 Standard Bengali is **not** read literally like Sanskrit. Modeling inherent schwa deletion (`অ-লোপ`), vowel harmony (`অতি -> oti`, `নদী -> nodi`), `এ -> æ` lowering (`এক -> Ek`), and conjunct assimilation (`ক্ষ -> kkh`, `জ্ঞ -> gg~`, `ব/য/ম-ফলা`) dramatically expands clean training supervision on the exact same `SPRINGLab/IndicTTS_Bengali` recordings:
 
 - **Literal grapheme front-end (`naive`):** accepted only **2,647 / 11,562 (22.9%)** clips.
-- **Shobdo Bengali phonological front-end (`phonological`):** jumped **2.71x** to **7,176 / 11,562 (62.1%)** clips.
+- **Shobdo Bengali phonological front-end (`phonological`):** jumped **3.12x** to **8,270 / 11,562 (71.5%)** clips.
 - **Upstream Dataset Bug Found & Fixed:** Every one of the `12,852` Parquet rows in `SPRINGLab/IndicTTS_Bengali` ships with `gender='male'` in its metadata column despite containing both female (`6,665`) and male (`6,187`) studio speakers. [shobdo_voice/indictts.py](shobdo_voice/indictts.py) recovers true speaker identity from `utterance_id` with strict text-hash deduplicated splits across voices.
 
 ### 2. Shobdo Voice: Controlled Ablations, Adversarial GAN, Pruned Lite & Objective Acoustics
@@ -65,8 +66,16 @@ Evaluated on unseen held-out sentences using independent `bangla-speech-processi
 | Shobdo Voice spectral + Bangla DSP Polish | 140 | 7.8% | 10.83% | 38.58% | 56.86% | 91.49% |
 | Shobdo Voice adversarial GAN raw | 140 | 7.5% | 10.2% | 37.8% | 64.71% | 93.62% |
 | **Shobdo Voice adversarial GAN + Bangla DSP Polish** | 140 | 7.51% | 10.37% | 38.37% | 60.78% | 91.49% |
+| **Shobdo Voice Lite v0.2 (3.94M, pruned + dilated DW-conv + SE FiLM)** | 140 | 7.81% | 10.95% | 38.77% | 64.58% | 90.41% |
 
 <p align="center"><img src="docs/charts/voice_ablation.svg" alt="Shobdo Voice BanglaASR ablation chart" width="100%" /></p>
+
+#### Objective Acoustic Fidelity Against Studio Waveforms (DTW MCD, MR-STFT, Duration, Voiced F0)
+
+| Checkpoint | Clips | DTW MCD (↓ dB) | MR-STFT (↓) | Mel L1 (↓) | Duration MAE (↓) | Voiced F0 Err (↓ st) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `shobdo_full_gan_swa_v02` | 80 | **33.537 dB** | 2.816 | 1.608 | 9.06% | 0.938 st |
+| `shobdo_lite_sefilm_v02` | 80 | **33.153 dB** | 2.79 | 1.6 | 8.81% | 0.907 st |
 
 ### 3. Mechanistic Interpretability: Acoustic Attention Paradox & 22-Point Layer Lesion Sweep
 Direct sublayer bypass lesions on 40 held-out Bengali sentences prove that **all 5 acoustic self-attention blocks (16.4% of model weights) carry negligible intelligibility** compared to local depthwise convolution + FFN, directly motivating our structurally pruned `shobdo-voice-lite` model:
@@ -79,35 +88,58 @@ Direct sublayer bypass lesions on 40 held-out Bengali sentences prove that **all
 
 <p align="center"><img src="docs/charts/phoneme_pca.svg" alt="2D PCA of 46 learned Bengali phonemes" width="88%" /></p>
 
-### 4. Shobdo Sense: One 39.01 MB Split INT8 Model Across 4 Real-World Bangla Tasks
-A `3x4` looped character encoder (12 effective layers) with 20-dimensional Bangla-Latin articulatory features paired with an 8-layer KV-cached `google/flan-t5-small` decoder (37.36M params, 8,192 bilingual SentencePiece vocab, cosine-tail SWA soup):
+### 4. Shobdo Sense: One 47.28 MB Split INT8 Model Across 4 Real-World Bangla Tasks
+A `5x4` looped character encoder (20 effective layers) with 20-dimensional Bangla-Latin articulatory features paired with an 8-layer KV-cached `google/flan-t5-small` decoder (45.23M params, 8,192 bilingual SentencePiece vocab, cosine-tail SWA soup):
 
 | Held-out Benchmark | Task Tag | Items | CER (↓) | WER (↓) | chrF++ (↑) | Key Metric |
 | :--- | :---: | ---: | ---: | ---: | ---: | :--- |
-| BanglaTLit official test | `<bn>` | 400 | 6.51% | 22.92% | 85.81 | Exact: 27.0% |
-| Aksharantar held-out | `<bn>` | 300 | 15.36% | 53.91% | 59.84 | Exact: 38.33% |
-| Code-Mixed BN+EN | `<mix>` | 350 | 6.9% | 12.75% | 88.0 | EN preserved: 84.83% |
-| Noisy ASR / Spelling Repair | `<fix>` | 350 | 1.93% | 4.16% | 96.1 | WER 12.04% -> 4.16% · Exact: 74.29% |
-| Vashantor 5-Region Dialect (Bangla) | `<dialect>` | 500 | 22.04% | 34.36% | 66.52 | Region ID: 82.2% · EN chrF++: 34.74 |
-| Vashantor 5-Region Dialect (Banglish) | `<dialect>` | 500 | 22.64% | 35.3% | 65.52 | Region ID: 86.6% |
+| BanglaTLit official test | `<bn>` | 400 | 7.79% | 29.3% | 81.54 | Exact: 22.75% |
+| Aksharantar held-out | `<bn>` | 300 | 15.43% | 58.81% | 59.5 | Exact: 33.67% |
+| Code-Mixed BN+EN | `<mix>` | 350 | 5.86% | 15.22% | 87.64 | EN preserved: 91.6% |
+| Noisy ASR / Spelling Repair | `<fix>` | 350 | 1.44% | 4.06% | 96.68 | WER 13.06% -> 4.06% · Exact: 75.43% |
+| Vashantor 5-Region Dialect (Bangla) | `<dialect>` | 500 | 17.13% | 29.01% | 72.08 | Region ID: 84.0% · EN chrF++: 36.93 |
+| Vashantor 5-Region Dialect (Banglish) | `<dialect>` | 500 | 17.62% | 29.57% | 71.1 | Region ID: 85.4% |
 
 #### Head-to-Head on Vashantor 5-Region Bangladeshi Dialects vs Published 247M BanglaT5 (~1 GB)
 
 | Bangladeshi Region | Shobdo CER | Shobdo WER | Shobdo BLEU | Region ID Acc | Published 247M BanglaT5 (CER / WER / BLEU) |
 | :--- | ---: | ---: | ---: | ---: | :---: |
-| Chittagong | **29.41%** | 45.13% | 30.54 | 89.0% | 20.4% / 33.9% / 44.0 |
-| Noakhali | **26.01%** | 39.84% | 37.89 | 78.0% | 18.6% / 32.1% / 47.4 |
-| Sylhet | **22.1%** | 34.28% | 42.91 | 56.0% | 17.2% / 28.0% / 51.1 |
-| Barishal | **18.31%** | 29.06% | 49.87 | 95.0% | 15.0% / 24.6% / 53.5 |
-| Mymensingh | **14.19%** | 23.31% | 60.51 | 93.0% | 8.2% / 15.5% / 69.1 |
+| Chittagong | **22.58%** | 37.38% | 40.49 | 92.0% | 20.4% / 33.9% / 44.0 |
+| Noakhali | **19.52%** | 34.44% | 44.86 | 80.0% | 18.6% / 32.1% / 47.4 |
+| Sylhet | **17.23%** | 28.23% | 48.03 | 59.0% | 17.2% / 28.0% / 51.1 |
+| Barishal | **15.04%** | 24.32% | 54.76 | 94.0% | 15.0% / 24.6% / 53.5 |
+| Mymensingh | **11.29%** | 20.81% | 63.16 | 95.0% | 8.2% / 15.5% / 69.1 |
 
 <p align="center"><img src="docs/charts/vashantor_dialects.svg" alt="Vashantor per-region CER chart" width="100%" /></p>
+
+### 5. Scaling & Quantization Audits (Looped Depth, Beam-4, INT8 Fidelity)
+
+| Recurrent Loops | Effective Encoder Layers | BanglaTLit CER (↓) | BanglaTLit chrF++ (↑) | Vashantor CER (↓) | Vashantor BLEU (↑) | Region ID (↑) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 5 | **291.24%** | 17.22 | **42.22%** | 19.07 | 80.0% |
+| 2 | 10 | **60.86%** | 50.55 | **26.04%** | 38.09 | 84.0% |
+| 3 | 15 | **13.68%** | 78.45 | **20.44%** | 46.05 | 84.0% |
+| 4 | 20 | **8.65%** | 81.11 | **18.65%** | 47.73 | 84.4% |
+
+<p align="center"><img src="docs/charts/sense_loop_ablation.svg" alt="Looped encoder depth scaling curve" width="95%" /></p>
+
+- **Beam-4 Decoding on Vashantor 5-Region Dialect:** CER **`17.13%`**, BLEU **`50.47`**, chrF++ **`72.08`**, Region ID **`84.0%`**.
+- **Beam-4 Decoding on BanglaTLit Official Test:** CER **`8.5%`**, WER **`29.33%`**, chrF++ **`81.27`**.
+
+#### Full-Benchmark INT8 ONNX vs FP32 PyTorch Quantization Audit
+
+| Task | Held-out Items | FP32 PyTorch CER | INT8 ONNX CER | Delta CER | chrF++ (FP32 -> INT8) |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `banglatlit_bn` | 150 | 9.3% | **9.31%** | +0.01% | 81.42 -> 81.57 |
+| `code_mix` | 150 | 6.98% | **6.78%** | -0.20% | 87.07 -> 87.39 |
+| `asr_fix` | 150 | 1.72% | **1.92%** | +0.20% | 95.91 -> 95.65 |
+| `vashantor_dialect_bn` | 150 | 17.27% | **18.45%** | +1.18% | 71.97 -> 70.25 |
 
 ### 6. Zero-Shot Out-of-Domain Dictation Transfer (`Rambler-Bangla`)
 Evaluated strictly zero-shot on `Rambler-Bangla tests/dictation/bangla_eval.jsonl (strict zero-shot held-out)` (158 real Bangladeshi dictation & code-mixed utterances never seen during training):
 
 - **Before `<fix>` repair (raw noisy input):** CER `4.0%`, WER `15.98%`
-- **After Shobdo Sense `<fix>` (`39.01 MB` INT8):** WER **`13.76%`**, CER `7.27%`, Exact **`43.04%`**, chrF++ **`86.29`**
+- **After Shobdo Sense `<fix>` (`47.28 MB` INT8):** WER **`10.51%`**, CER `3.25%`, Exact **`51.27%`**, chrF++ **`92.03`**
 
 ---
 
@@ -150,7 +182,7 @@ python3 scripts/export_rambler_bundle.py --models-dir web/models --output dist/v
 | Path | Purpose |
 | :--- | :--- |
 | `shobdo/` | Unified Python SDK (`Phonology`, `VoiceONNX`, `SenseONNX`) and CLI entrypoints |
-| `shobdo_voice/` | 4.53M / 3.79M Lite source-filter TTS architecture, Bengali phonology, CTC aligner, GAN trainer, ONNX exporter |
+| `shobdo_voice/` | 4.53M / 3.94M Lite source-filter TTS architecture, Bengali phonology, CTC aligner, GAN trainer, ONNX exporter |
 | `shobdo_sense/` | Looped articulatory encoder + 8L Flan-T5 decoder, R-Drop/SWA trainer, Beam-4, `<30 MB` INT8 ONNX exporter |
 | `web/` | Production multi-page static site (`index.html`, `inside.html`, `benchmarks.html`, `docs.html`) + WASM ONNX engines |
 | `examples/` | Runnable Python quickstarts (phonology, Voice ONNX, Sense ONNX, end-to-end Banglish-to-Speech chain) |

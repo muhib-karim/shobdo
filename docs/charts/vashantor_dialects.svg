@@ -1,52 +1,52 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 384" role="img" aria-label="Vashantor 5-region Bangladeshi dialect normalization CER vs published 247M BanglaT5">
   <rect width="920" height="384" rx="10" fill="#F8F9FA" stroke="#DCE2EA" stroke-width="1.2"/>
 
-  <text x="26" y="34" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="17" font-weight="800" fill="#0B132B">Shobdo Sense (37.36M, 39.01 MB INT8) vs Published 247M BanglaT5 (~1 GB) on Vashantor</text>
-  <text x="26" y="56" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#475569">Character Error Rate (CER %, lower is better) across 5 Bangladeshi regional dialects. Region ID accuracy shown above each Shobdo bar.</text>
-  <line x1="72" y1="310.0" x2="886" y2="310.0" stroke="#E2E8F0" stroke-width="1"/>
-  <text x="62" y="314.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">0%</text>
-  <line x1="72" y1="265.6" x2="886" y2="265.6" stroke="#E2E8F0" stroke-width="1"/>
-  <text x="62" y="269.6" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">6%</text>
-  <line x1="72" y1="221.2" x2="886" y2="221.2" stroke="#E2E8F0" stroke-width="1"/>
-  <text x="62" y="225.2" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">12%</text>
-  <line x1="72" y1="176.8" x2="886" y2="176.8" stroke="#E2E8F0" stroke-width="1"/>
-  <text x="62" y="180.8" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">18%</text>
-  <line x1="72" y1="132.4" x2="886" y2="132.4" stroke="#E2E8F0" stroke-width="1"/>
-  <text x="62" y="136.4" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">24%</text>
-  <line x1="72" y1="88.0" x2="886" y2="88.0" stroke="#E2E8F0" stroke-width="1"/>
-  <text x="62" y="92.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">30%</text>
-  <rect x="103.8" y="92.4" width="45.6" height="217.6" rx="4" fill="#0E6B50"/>
-  <text x="126.6" y="86.4" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#0E6B50">29.4%</text>
-  <text x="126.6" y="72.4" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="10" fill="#475569">ID 89%</text>
-  <rect x="157.4" y="159.0" width="45.6" height="151.0" rx="4" fill="#475569" opacity="0.55"/>
-  <text x="180.2" y="153.0" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" fill="#475569">20.4%</text>
-  <text x="153.4" y="332" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="13" font-weight="700" fill="#0B132B">Chittagong</text>
-  <rect x="266.6" y="117.5" width="45.6" height="192.5" rx="4" fill="#0E6B50"/>
-  <text x="289.4" y="111.5" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#0E6B50">26.0%</text>
-  <text x="289.4" y="97.5" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="10" fill="#475569">ID 78%</text>
-  <rect x="320.2" y="172.4" width="45.6" height="137.6" rx="4" fill="#475569" opacity="0.55"/>
-  <text x="343.0" y="166.4" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" fill="#475569">18.6%</text>
-  <text x="316.2" y="332" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="13" font-weight="700" fill="#0B132B">Noakhali</text>
-  <rect x="429.4" y="146.5" width="45.6" height="163.5" rx="4" fill="#0E6B50"/>
-  <text x="452.2" y="140.5" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#0E6B50">22.1%</text>
-  <text x="452.2" y="126.5" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="10" fill="#475569">ID 56%</text>
-  <rect x="483.0" y="182.7" width="45.6" height="127.3" rx="4" fill="#475569" opacity="0.55"/>
-  <text x="505.8" y="176.7" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" fill="#475569">17.2%</text>
-  <text x="479.0" y="332" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="13" font-weight="700" fill="#0B132B">Sylhet</text>
-  <rect x="592.2" y="174.5" width="45.6" height="135.5" rx="4" fill="#0E6B50"/>
-  <text x="615.0" y="168.5" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#0E6B50">18.3%</text>
-  <text x="615.0" y="154.5" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="10" fill="#475569">ID 95%</text>
-  <rect x="645.8" y="199.0" width="45.6" height="111.0" rx="4" fill="#475569" opacity="0.55"/>
-  <text x="668.6" y="193.0" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" fill="#475569">15.0%</text>
-  <text x="641.8" y="332" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="13" font-weight="700" fill="#0B132B">Barishal</text>
-  <rect x="755.0" y="205.0" width="45.6" height="105.0" rx="4" fill="#0E6B50"/>
-  <text x="777.8" y="199.0" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#0E6B50">14.2%</text>
-  <text x="777.8" y="185.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="10" fill="#475569">ID 93%</text>
-  <rect x="808.6" y="249.3" width="45.6" height="60.7" rx="4" fill="#475569" opacity="0.55"/>
-  <text x="831.4" y="243.3" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" fill="#475569">8.2%</text>
-  <text x="804.6" y="332" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="13" font-weight="700" fill="#0B132B">Mymensingh</text>
-  <rect x="72" y="352" width="12" height="12" rx="2" fill="#0E6B50"/>
-  <text x="90" y="362" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Shobdo Sense (37.36M, 39.01 MB INT8, multi-task)</text>
-  <rect x="422" y="352" width="12" height="12" rx="2" fill="#475569" opacity="0.55"/>
-  <text x="440" y="362" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Published BanglaT5 (247M, ~1 GB, single-task)</text>
+  <text x="26.0" y="34.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="17" font-weight="800" fill="#0B132B">Shobdo Sense (45.23M, 47.28 MB INT8) vs Published 247M BanglaT5 (~1 GB) on Vashantor</text>
+  <text x="26.0" y="56.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#475569">Character Error Rate (CER %, lower is better) across 5 Bangladeshi regional dialects. Region ID accuracy shown above each Shobdo bar.</text>
+  <line x1="72.0" y1="310.0" x2="886.0" y2="310.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="62.0" y="314.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">0%</text>
+  <line x1="72.0" y1="265.6" x2="886.0" y2="265.6" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="62.0" y="269.6" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">5%</text>
+  <line x1="72.0" y1="221.2" x2="886.0" y2="221.2" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="62.0" y="225.2" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">10%</text>
+  <line x1="72.0" y1="176.8" x2="886.0" y2="176.8" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="62.0" y="180.8" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">15%</text>
+  <line x1="72.0" y1="132.4" x2="886.0" y2="132.4" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="62.0" y="136.4" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">20%</text>
+  <line x1="72.0" y1="88.0" x2="886.0" y2="88.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="62.0" y="92.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">25%</text>
+  <rect x="103.8" y="109.5" width="45.6" height="200.5" rx="4" fill="#0E6B50"/>
+  <text x="126.6" y="103.5" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#0E6B50">22.6%</text>
+  <text x="126.6" y="89.5" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="10" fill="#475569">ID 92%</text>
+  <rect x="157.4" y="128.8" width="45.6" height="181.2" rx="4" opacity="0.55" fill="#475569"/>
+  <text x="180.2" y="122.8" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" fill="#475569">20.4%</text>
+  <text x="153.4" y="332.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="13" font-weight="700" fill="#0B132B">Chittagong</text>
+  <rect x="266.6" y="136.7" width="45.6" height="173.3" rx="4" fill="#0E6B50"/>
+  <text x="289.4" y="130.7" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#0E6B50">19.5%</text>
+  <text x="289.4" y="116.7" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="10" fill="#475569">ID 80%</text>
+  <rect x="320.2" y="144.8" width="45.6" height="165.2" rx="4" opacity="0.55" fill="#475569"/>
+  <text x="343.0" y="138.8" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" fill="#475569">18.6%</text>
+  <text x="316.2" y="332.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="13" font-weight="700" fill="#0B132B">Noakhali</text>
+  <rect x="429.4" y="157.0" width="45.6" height="153.0" rx="4" fill="#0E6B50"/>
+  <text x="452.2" y="151.0" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#0E6B50">17.2%</text>
+  <text x="452.2" y="137.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="10" fill="#475569">ID 59%</text>
+  <rect x="483.0" y="157.3" width="45.6" height="152.7" rx="4" opacity="0.55" fill="#475569"/>
+  <text x="505.8" y="151.3" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" fill="#475569">17.2%</text>
+  <text x="479.0" y="332.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="13" font-weight="700" fill="#0B132B">Sylhet</text>
+  <rect x="592.2" y="176.4" width="45.6" height="133.6" rx="4" fill="#0E6B50"/>
+  <text x="615.0" y="170.4" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#0E6B50">15.0%</text>
+  <text x="615.0" y="156.4" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="10" fill="#475569">ID 94%</text>
+  <rect x="645.8" y="176.8" width="45.6" height="133.2" rx="4" opacity="0.55" fill="#475569"/>
+  <text x="668.6" y="170.8" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" fill="#475569">15.0%</text>
+  <text x="641.8" y="332.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="13" font-weight="700" fill="#0B132B">Barishal</text>
+  <rect x="755.0" y="209.7" width="45.6" height="100.3" rx="4" fill="#0E6B50"/>
+  <text x="777.8" y="203.7" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#0E6B50">11.3%</text>
+  <text x="777.8" y="189.7" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="10" fill="#475569">ID 95%</text>
+  <rect x="808.6" y="237.2" width="45.6" height="72.8" rx="4" opacity="0.55" fill="#475569"/>
+  <text x="831.4" y="231.2" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" fill="#475569">8.2%</text>
+  <text x="804.6" y="332.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="13" font-weight="700" fill="#0B132B">Mymensingh</text>
+  <rect x="72.0" y="352.0" width="12.0" height="12.0" rx="2" fill="#0E6B50"/>
+  <text x="90.0" y="362.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Shobdo Sense (45.23M, 47.28 MB INT8, multi-task)</text>
+  <rect x="422.0" y="352.0" width="12.0" height="12.0" rx="2" opacity="0.55" fill="#475569"/>
+  <text x="440.0" y="362.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Published BanglaT5 (247M, ~1 GB, single-task)</text>
 </svg>

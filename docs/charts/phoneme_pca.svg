@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" role="img" aria-label="2D PCA of 46 learned Bengali phoneme embeddings in Shobdo Voice">
   <rect width="760" height="440" rx="10" fill="#F8F9FA" stroke="#DCE2EA" stroke-width="1.2"/>
 
-  <text x="26" y="34" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="17" font-weight="800" fill="#0B132B">Learned 46-Phoneme Embedding Geometry (2D PCA of Published Shobdo Voice)</text>
-  <text x="26" y="54" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#475569">Oral vowels, nasalized vowels (ঁ), retroflexes (ট/ড/ড়), and Bengali consonants self-organize by articulatory class.</text>
-  <rect x="46" y="74" width="678" height="314" rx="6" fill="#FFFFFF" stroke="#DCE2EA"/>
-  <line x1="46" y1="231.0" x2="724" y2="231.0" stroke="#E2E8F0" stroke-width="1"/>
-  <line x1="385.0" y1="74" x2="385.0" y2="388" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="26.0" y="34.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="17" font-weight="800" fill="#0B132B">Learned 46-Phoneme Embedding Geometry (2D PCA of Published Shobdo Voice)</text>
+  <text x="26.0" y="54.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#475569">Oral vowels, nasalized vowels (ঁ), retroflexes (ট/ড/ড়), and Bengali consonants self-organize by articulatory class.</text>
+  <rect x="46.0" y="74.0" width="678.0" height="314.0" rx="6" stroke="#DCE2EA" fill="#FFFFFF"/>
+  <line x1="46.0" y1="231.0" x2="724.0" y2="231.0" stroke="#E2E8F0" stroke-width="1"/>
+  <line x1="385.0" y1="74.0" x2="385.0" y2="388.0" stroke="#E2E8F0" stroke-width="1"/>
   <circle cx="361.8" cy="123.0" r="4.0" fill="#0E6B50" opacity="0.9"/>
   <text x="368.8" y="127.0" font-family="ui-monospace, Menlo, monospace" font-size="12" font-weight="600" fill="#0E6B50">O</text>
   <circle cx="304.3" cy="168.8" r="4.0" fill="#0E6B50" opacity="0.9"/>
@@ -78,12 +78,12 @@
   <text x="507.0" y="253.2" font-family="ui-monospace, Menlo, monospace" font-size="12" font-weight="600" fill="#475569">s</text>
   <circle cx="317.3" cy="204.4" r="4.0" fill="#475569" opacity="0.9"/>
   <text x="324.3" y="208.4" font-family="ui-monospace, Menlo, monospace" font-size="12" font-weight="600" fill="#475569">h</text>
-  <circle cx="51" cy="418" r="4.5" fill="#0E6B50"/>
-  <text x="61" y="422" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Oral vowels</text>
-  <circle cx="191" cy="418" r="4.5" fill="#C81D25"/>
-  <text x="201" y="422" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Nasal vowels (ঁ)</text>
-  <circle cx="356" cy="418" r="4.5" fill="#9A5B13"/>
-  <text x="366" y="422" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Retroflexes (ট, ড, ড়)</text>
-  <circle cx="546" cy="418" r="4.5" fill="#475569"/>
-  <text x="556" y="422" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Other consonants</text>
+  <circle cx="51.0" cy="418.0" r="4.5" fill="#0E6B50"/>
+  <text x="61.0" y="422.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Oral vowels</text>
+  <circle cx="191.0" cy="418.0" r="4.5" fill="#C81D25"/>
+  <text x="201.0" y="422.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Nasal vowels (ঁ)</text>
+  <circle cx="356.0" cy="418.0" r="4.5" fill="#9A5B13"/>
+  <text x="366.0" y="422.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Retroflexes (ট, ড, ড়)</text>
+  <circle cx="546.0" cy="418.0" r="4.5" fill="#475569"/>
+  <text x="556.0" y="422.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Other consonants</text>
 </svg>

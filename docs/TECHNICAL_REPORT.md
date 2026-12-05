@@ -1,6 +1,6 @@
 # Shobdo Technical Report
 
-Generated strictly from committed experimental telemetry (`web/assets/metrics.json`, timestamp `2026-12-05T11:28:56Z`).
+Generated strictly from committed experimental telemetry (`web/assets/metrics.json`, timestamp `2026-12-05T21:26:02Z`).
 
 ## 1. Shobdo Voice: Bengali Acoustic Front-End, GAN, Pruned Lite & Ablations
 
@@ -14,6 +14,7 @@ Generated strictly from committed experimental telemetry (`web/assets/metrics.js
 | Shobdo Voice spectral + Bangla DSP Polish | 140 | 7.8% | 10.83% | 38.58% | 56.86% | 91.49% |
 | Shobdo Voice adversarial GAN raw | 140 | 7.5% | 10.2% | 37.8% | 64.71% | 93.62% |
 | **Shobdo Voice adversarial GAN + Bangla DSP Polish** | 140 | 7.51% | 10.37% | 38.37% | 60.78% | 91.49% |
+| **Shobdo Voice Lite v0.2 (3.94M, pruned + dilated DW-conv + SE FiLM)** | 140 | 7.81% | 10.95% | 38.77% | 64.58% | 90.41% |
 
 ### Per-Voice Breakdown (`shobdo_v02_gan_polish`)
 
@@ -21,6 +22,13 @@ Generated strictly from committed experimental telemetry (`web/assets/metrics.js
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
 | female | 70 | 9.12% | 12.4% | 43.47% | 50.0% | 92.42% |
 | male | 70 | 5.81% | 8.17% | 33.19% | 68.97% | 90.67% |
+
+### Objective Acoustic Quality Metrics
+
+| Checkpoint | Clips | DTW MCD (↓ dB) | MR-STFT (↓) | Mel L1 (↓) | Duration MAE (↓) | Voiced F0 Err (↓ st) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `shobdo_full_gan_swa_v02` | 80 | **33.537 dB** | 2.816 | 1.608 | 9.06% | 0.938 st |
+| `shobdo_lite_sefilm_v02` | 80 | **33.153 dB** | 2.79 | 1.6 | 8.81% | 0.907 st |
 
 ### Secondary Independent ASR Cross-Check (`openai/whisper-large-v3-turbo`)
 
@@ -81,26 +89,44 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 
 | Held-out Benchmark | Task Tag | Items | CER (↓) | WER (↓) | chrF++ (↑) | Key Metric |
 | :--- | :---: | ---: | ---: | ---: | ---: | :--- |
-| BanglaTLit official test | `<bn>` | 400 | 6.51% | 22.92% | 85.81 | Exact: 27.0% |
-| Aksharantar held-out | `<bn>` | 300 | 15.36% | 53.91% | 59.84 | Exact: 38.33% |
-| Code-Mixed BN+EN | `<mix>` | 350 | 6.9% | 12.75% | 88.0 | EN preserved: 84.83% |
-| Noisy ASR / Spelling Repair | `<fix>` | 350 | 1.93% | 4.16% | 96.1 | WER 12.04% -> 4.16% · Exact: 74.29% |
-| Vashantor 5-Region Dialect (Bangla) | `<dialect>` | 500 | 22.04% | 34.36% | 66.52 | Region ID: 82.2% · EN chrF++: 34.74 |
-| Vashantor 5-Region Dialect (Banglish) | `<dialect>` | 500 | 22.64% | 35.3% | 65.52 | Region ID: 86.6% |
+| BanglaTLit official test | `<bn>` | 400 | 7.79% | 29.3% | 81.54 | Exact: 22.75% |
+| Aksharantar held-out | `<bn>` | 300 | 15.43% | 58.81% | 59.5 | Exact: 33.67% |
+| Code-Mixed BN+EN | `<mix>` | 350 | 5.86% | 15.22% | 87.64 | EN preserved: 91.6% |
+| Noisy ASR / Spelling Repair | `<fix>` | 350 | 1.44% | 4.06% | 96.68 | WER 13.06% -> 4.06% · Exact: 75.43% |
+| Vashantor 5-Region Dialect (Bangla) | `<dialect>` | 500 | 17.13% | 29.01% | 72.08 | Region ID: 84.0% · EN chrF++: 36.93 |
+| Vashantor 5-Region Dialect (Banglish) | `<dialect>` | 500 | 17.62% | 29.57% | 71.1 | Region ID: 85.4% |
 
 | Bangladeshi Region | Shobdo CER | Shobdo WER | Shobdo BLEU | Region ID Acc | Published 247M BanglaT5 (CER / WER / BLEU) |
 | :--- | ---: | ---: | ---: | ---: | :---: |
-| Chittagong | **29.41%** | 45.13% | 30.54 | 89.0% | 20.4% / 33.9% / 44.0 |
-| Noakhali | **26.01%** | 39.84% | 37.89 | 78.0% | 18.6% / 32.1% / 47.4 |
-| Sylhet | **22.1%** | 34.28% | 42.91 | 56.0% | 17.2% / 28.0% / 51.1 |
-| Barishal | **18.31%** | 29.06% | 49.87 | 95.0% | 15.0% / 24.6% / 53.5 |
-| Mymensingh | **14.19%** | 23.31% | 60.51 | 93.0% | 8.2% / 15.5% / 69.1 |
+| Chittagong | **22.58%** | 37.38% | 40.49 | 92.0% | 20.4% / 33.9% / 44.0 |
+| Noakhali | **19.52%** | 34.44% | 44.86 | 80.0% | 18.6% / 32.1% / 47.4 |
+| Sylhet | **17.23%** | 28.23% | 48.03 | 59.0% | 17.2% / 28.0% / 51.1 |
+| Barishal | **15.04%** | 24.32% | 54.76 | 94.0% | 15.0% / 24.6% / 53.5 |
+| Mymensingh | **11.29%** | 20.81% | 63.16 | 95.0% | 8.2% / 15.5% / 69.1 |
+
+### Looped Encoder Depth Ablation
+
+| Recurrent Loops | Effective Encoder Layers | BanglaTLit CER (↓) | BanglaTLit chrF++ (↑) | Vashantor CER (↓) | Vashantor BLEU (↑) | Region ID (↑) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 5 | **291.24%** | 17.22 | **42.22%** | 19.07 | 80.0% |
+| 2 | 10 | **60.86%** | 50.55 | **26.04%** | 38.09 | 84.0% |
+| 3 | 15 | **13.68%** | 78.45 | **20.44%** | 46.05 | 84.0% |
+| 4 | 20 | **8.65%** | 81.11 | **18.65%** | 47.73 | 84.4% |
+
+### Full-Benchmark INT8 ONNX vs FP32 PyTorch Fidelity Audit
+
+| Task | Held-out Items | FP32 PyTorch CER | INT8 ONNX CER | Delta CER | chrF++ (FP32 -> INT8) |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `banglatlit_bn` | 150 | 9.3% | **9.31%** | +0.01% | 81.42 -> 81.57 |
+| `code_mix` | 150 | 6.98% | **6.78%** | -0.20% | 87.07 -> 87.39 |
+| `asr_fix` | 150 | 1.72% | **1.92%** | +0.20% | 95.91 -> 95.65 |
+| `vashantor_dialect_bn` | 150 | 17.27% | **18.45%** | +1.18% | 71.97 -> 70.25 |
 
 ### PyTorch FP32 vs INT8 ONNX End-to-End Parity Probes
 
 | Task | Input | PyTorch FP32 Output | ONNX INT8 Output | 1-Thread CPU Latency |
 | :---: | :--- | :--- | :--- | ---: |
-| `<bn>` | `ami banglay gan gai` | আমি বাংলায় গান গাই | আমি বাংলায় গান গাই | 48.0 ms |
-| `<mix>` | `kal amar office e meeting ache` | কাল আমার office-এ meeting আছে। | কাল আমার office-এ meeting আছে। | 67.9 ms |
-| `<dialect>` | `তোর নাম কিতা?` | [Barishal] তোর নাম কি ? \| What is your name? | [Barishal] তোর নাম কি ? \| What is your name? | 78.8 ms |
-| `<fix>` | `আমি আজ সকালে বারি যাব।` | আমি আজ সকালে বাড়ি যাব। | আমি আজ সকালে বাড়ি যাব। | 54.7 ms |
+| `<bn>` | `ami banglay gan gai` | আমি বাংলায় গান গাই | আমি বাংলায় গান গাই | 83.2 ms |
+| `<mix>` | `kal amar office e meeting ache` | কাল আমার office-এ meeting আছে। | কাল আমার office-এ meeting আছে। | 137.0 ms |
+| `<dialect>` | `তোর নাম কিতা?` | [Sylhet] তোর নাম কি? \| What is your name? | [Sylhet] তোর নাম কি? \| What is your name? | 118.6 ms |
+| `<fix>` | `আমি আজ সকালে বারি যাব।` | আমি আজ সকালে বাড়ি যাব। | আমি আজ সকালে বাড়ি যাব। | 99.3 ms |

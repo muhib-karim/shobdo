@@ -69,7 +69,7 @@ def render_voice_table(v: dict) -> str:
         ("shobdo_v01_polish", "Shobdo Voice spectral + Bangla DSP Polish"),
         ("shobdo_v02_gan_raw", "Shobdo Voice adversarial GAN raw"),
         ("shobdo_v02_gan_polish", "**Shobdo Voice adversarial GAN + Bangla DSP Polish**"),
-        ("shobdo_lite_gan_polish", "**Shobdo Voice Lite (3.79M, zero acoustic attention, pruned)**"),
+        ("shobdo_lite_gan_polish", "**Shobdo Voice Lite v0.2 (3.94M, pruned + dilated DW-conv + SE FiLM)**"),
     )
     rows = [
         [lbl, ov["n_sentences"], f"{ov['per_pct']}%", f"{ov['cer_pct']}%", f"{ov['wer_pct']}%",
@@ -269,7 +269,7 @@ _README_FOOTER = (
     "---\n\n## Repository Layout\n\n"
     + md_table(["Path", "Purpose"], "ll", [
         ["`shobdo/`", "Unified Python SDK (`Phonology`, `VoiceONNX`, `SenseONNX`) and CLI entrypoints"],
-        ["`shobdo_voice/`", "4.53M / 3.79M Lite source-filter TTS architecture, Bengali phonology, CTC aligner, GAN trainer, ONNX exporter"],
+        ["`shobdo_voice/`", "4.53M / 3.94M Lite source-filter TTS architecture, Bengali phonology, CTC aligner, GAN trainer, ONNX exporter"],
         ["`shobdo_sense/`", "Looped articulatory encoder + 8L Flan-T5 decoder, R-Drop/SWA trainer, Beam-4, `<30 MB` INT8 ONNX exporter"],
         ["`web/`", "Production multi-page static site (`index.html`, `inside.html`, `benchmarks.html`, `docs.html`) + WASM ONNX engines"],
         ["`examples/`", "Runnable Python quickstarts (phonology, Voice ONNX, Sense ONNX, end-to-end Banglish-to-Speech chain)"],
@@ -310,12 +310,13 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str]) -> str:
     best_v_ov = (asr.get("shobdo_v02_gan_polish" if "shobdo_v02_gan_polish" in asr else "shobdo_v01_polish") or {}).get("overall") or {}
     human_ov = (asr.get("human_recordings") or {}).get("overall") or {}
 
+    lite_params = f"{vlx['params'] / 1e6:.2f}M" if vlx.get("params") else "3.79M"
     family_rows = [
         ["**Shobdo Voice (Full)** (`shobdo-voice-v0.1.onnx`)", "**4.53M**", f"**{v_size}** (FP32 ONNX)", f"**{v_rtf}**",
          "24 kHz Bengali TTS (Female + Male), deterministic schwa deletion & vowel harmony, source-filter synthesis, adversarial GAN + Bangla DSP Polish", "Apache-2.0"],
-        *([["**Shobdo Voice Lite (Pruned)** (`shobdo-voice-lite-v0.1.onnx`)", "**3.79M**", f"**{fmt(vlx.get('size_mb'), ' MB')}** (FP32 ONNX)",
+        *([["**Shobdo Voice Lite (Pruned SE-FiLM)** (`shobdo-voice-lite-v0.1.onnx`)", f"**{lite_params}**", f"**{fmt(vlx.get('size_mb'), ' MB')}** (FP32 ONNX)",
             f"**{fmt(vlx.get('cpu_1t_realtime_factor'), 'x real-time')}**",
-            "Mechanistically pruned architecture removing all 5 acoustic self-attentions (`-16.4%` weights) for ultra-fast edge synthesis", "Apache-2.0"]] if vlx else []),
+            "Mechanistically pruned acoustic stack (0 acoustic attentions) + dilated DW-conv & masked global SE FiLM for ultra-fast edge synthesis", "Apache-2.0"]] if vlx else []),
         ["**Shobdo Sense** (`shobdo-sense-*-int8.onnx`)", f"**{s_params}**", f"**{s_size}** (2 INT8 files `<30 MB`)", f"**{s_toks}**",
          f"`{enc_l}x{enc_k}` looped encoder ({enc_l * enc_k} effective layers) + 8L Flan-T5 decoder: Banglish (`<bn>`), Code-Mix BN+EN (`<mix>`), 5 BD Dialects -> Std Bangla + EN (`<dialect>`), ASR/Spelling Repair (`<fix>`)", "Apache-2.0"],
     ]
@@ -328,7 +329,7 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str]) -> str:
     lines = [
         _README_HERO, "", md_table(["Model", "Parameters", "On-Disk Size (Browser / Edge)", "1-Thread CPU Speed", "Capabilities", "License"], "lccclc", family_rows), "",
         _README_LINKS, "",
-        f"### 1. Bengali Phonology Nearly Triples Alignment Yield (`{pct_naive}% -> {pct_phon}%`) & IndicTTS Metadata Fix",
+        f"### 1. Bengali Phonology More Than Triples Alignment Yield (`{pct_naive}% -> {pct_phon}%`) & IndicTTS Metadata Fix",
         "Standard Bengali is **not** read literally like Sanskrit. Modeling inherent schwa deletion (`অ-লোপ`), vowel harmony (`অতি -> oti`, `নদী -> nodi`), `এ -> æ` lowering (`এক -> Ek`), and conjunct assimilation (`ক্ষ -> kkh`, `জ্ঞ -> gg~`, `ব/য/ম-ফলা`) dramatically expands clean training supervision on the exact same `SPRINGLab/IndicTTS_Bengali` recordings:",
         "", *align_bullets,
         "- **Upstream Dataset Bug Found & Fixed:** Every one of the `12,852` Parquet rows in `SPRINGLab/IndicTTS_Bengali` ships with `gender='male'` in its metadata column despite containing both female (`6,665`) and male (`6,187`) studio speakers. [shobdo_voice/indictts.py](shobdo_voice/indictts.py) recovers true speaker identity from `utterance_id` with strict text-hash deduplicated splits across voices.",

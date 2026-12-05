@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 320" role="img" aria-label="Shobdo Sense looped encoder depth ablation (1 to 4 recurrent passes)">
+  <rect width="880" height="320" rx="10" fill="#F8F9FA" stroke="#DCE2EA" stroke-width="1.2"/>
+
+  <text x="26.0" y="34.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="17" font-weight="800" fill="#0B132B">Looped Encoder Depth Scaling (Same Weights Evaluated at 1 to 4 Loops)</text>
+  <text x="26.0" y="56.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#475569">Held-out CER (%) on Vashantor regional dialects and BanglaTLit as recurrent encoder depth increases (lower is better).</text>
+  <line x1="72.0" y1="254.0" x2="834.0" y2="254.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="62.0" y="258.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">0%</text>
+  <line x1="72.0" y1="219.2" x2="834.0" y2="219.2" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="62.0" y="223.2" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">59%</text>
+  <line x1="72.0" y1="184.4" x2="834.0" y2="184.4" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="62.0" y="188.4" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">118%</text>
+  <line x1="72.0" y1="149.6" x2="834.0" y2="149.6" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="62.0" y="153.6" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">177%</text>
+  <line x1="72.0" y1="114.8" x2="834.0" y2="114.8" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="62.0" y="118.8" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">236%</text>
+  <line x1="72.0" y1="80.0" x2="834.0" y2="80.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="62.0" y="84.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">295%</text>
+  <text x="72.0" y="278.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" font-weight="700" fill="#0B132B">1 loop (5L)</text>
+  <text x="326.0" y="278.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" font-weight="700" fill="#0B132B">2 loops (10L)</text>
+  <text x="580.0" y="278.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" font-weight="700" fill="#0B132B">3 loops (15L)</text>
+  <text x="834.0" y="278.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" font-weight="700" fill="#0B132B">4 loops (20L)</text>
+  <path d="M72.0,229.1 L326.0,238.6 L580.0,241.9 L834.0,243.0" fill="none" stroke="#C81D25" stroke-width="2.6"/>
+  <circle cx="72.0" cy="229.1" r="4.8" fill="#C81D25"/>
+  <text x="72.0" y="219.1" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700" fill="#C81D25">42.2%</text>
+  <circle cx="326.0" cy="238.6" r="4.8" fill="#C81D25"/>
+  <text x="326.0" y="228.6" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700" fill="#C81D25">26.0%</text>
+  <circle cx="580.0" cy="241.9" r="4.8" fill="#C81D25"/>
+  <text x="580.0" y="231.9" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700" fill="#C81D25">20.4%</text>
+  <circle cx="834.0" cy="243.0" r="4.8" fill="#C81D25"/>
+  <text x="834.0" y="233.0" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700" fill="#C81D25">18.6%</text>
+  <path d="M72.0,82.2 L326.0,218.1 L580.0,245.9 L834.0,248.9" fill="none" stroke="#0E6B50" stroke-width="2.6"/>
+  <circle cx="72.0" cy="82.2" r="4.8" fill="#0E6B50"/>
+  <text x="72.0" y="100.2" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700" fill="#0E6B50">291.2%</text>
+  <circle cx="326.0" cy="218.1" r="4.8" fill="#0E6B50"/>
+  <text x="326.0" y="236.1" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700" fill="#0E6B50">60.9%</text>
+  <circle cx="580.0" cy="245.9" r="4.8" fill="#0E6B50"/>
+  <text x="580.0" y="263.9" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700" fill="#0E6B50">13.7%</text>
+  <circle cx="834.0" cy="248.9" r="4.8" fill="#0E6B50"/>
+  <text x="834.0" y="266.9" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700" fill="#0E6B50">8.7%</text>
+  <rect x="72.0" y="296.0" width="12.0" height="12.0" rx="2" fill="#C81D25"/>
+  <text x="90.0" y="306.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Vashantor 5-Region Dialect CER</text>
+  <rect x="322.0" y="296.0" width="12.0" height="12.0" rx="2" fill="#0E6B50"/>
+  <text x="340.0" y="306.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">BanglaTLit Official Test CER</text>
+</svg>

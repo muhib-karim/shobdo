@@ -41,17 +41,17 @@ Every reported benchmark metric below matches committed telemetry verbatim ([`we
 
 ### Model Description & Architecture Variants
 
-| Property | Shobdo Sense `v0.1.0` (`3x4` Looped, Shipped ONNX) | Shobdo Sense `v0.2.0` (`5x4` Looped Architecture) |
+| Property | Shobdo Sense `v0.1.0` (`3x4` Looped) | Shobdo Sense `v0.2.0` (`5x4` Looped, Shipped ONNX) |
 | :--- | :--- | :--- |
-| **Status** | Released & verified (`v0.1.0`, 32k steps + 3-pt SWA) | Architecture & recipe in `main` (`v0.2.0` training release pending) |
-| **Total Parameters** | **37,358,080** (`37.36M`) | **45,230,592** (`45.23M` analytical from `SenseConfig`) |
+| **Status** | Previous release (`v0.1.0`, 32k steps + 3-pt SWA) | Released & verified (`v0.2.0`, 18k R-Drop + 800-step dialect polish + 50/50 SWA) |
+| **Total Parameters** | **37,358,080** (`37.36M`) | **45,230,592** (`45.23M`) |
 | **Looped Encoder** | `3` physical blocks x `4` loops = **12 effective layers** (`d_model=512`, `heads=8`, `enc_d_ff=1536`, `conv_kernel=5`, `7,985,152` params) | `5` physical blocks x `4` loops = **20 effective layers** (`d_model=512`, `heads=8`, `enc_d_ff=2048`, `conv_kernel=5`, `15,857,664` params) |
 | **Decoder** | 8-layer KV-cached `google/flan-t5-small` (`dec_n_heads=6`, `dec_d_kv=64`, `dec_d_ff=1024`, GeGLU FFN, RoPE, `29,372,928` params) | Same 8-layer KV-cached Flan-T5-small decoder (`29,372,928` params) |
 | **Source Front-End** | 187 canonical chars + 20-dim articulatory/script features (`max_src_len=256`) | Same 187-char + 20-dim articulatory front-end (`max_src_len=256`) |
 | **Target Tokenizer** | 8,192-token bilingual Bangla+English SentencePiece Unigram (`normalization_rule_name="identity"`) | Same 8,192-token identity-normalized SentencePiece Unigram |
-| **On-Disk INT8 ONNX** | **39.01 MB total** (`12.16 MB` encoder + `26.85 MB` decoder; each `<30 MB`) | Split `<30 MB`/file INT8 ONNX contract preserved |
-| **1-Thread CPU Speed** | **132.3 tok/s** (`48.0-78.8 ms` per probe utterance) | Measured upon `v0.2.0` training completion |
-| **Regularization & Soup** | Label smoothing `0.05`, 3-point cosine-tail SWA | Adds R-Drop symmetric KL (`--rdrop-alpha`), 5-point SWA (`--swa-points 5`), KV-cached Beam-4 |
+| **On-Disk INT8 ONNX** | `39.01 MB` (`12.16 MB` encoder + `26.85 MB` decoder) | **47.28 MB total** (`20.43 MB` encoder + `26.85 MB` decoder; each `<30 MB`) |
+| **1-Thread CPU Speed** | `132.3 tok/s` | **70.8 tok/s** (`83.2-137.0 ms` per probe utterance) |
+| **Regularization & Decode** | Label smoothing `0.05`, 3-point SWA, greedy | R-Drop KL (`0.4`), dialect segment weighting, 50/50 SWA, batched Beam-4 + `<mix>` Latin logit bias (`+1.5`) + NFC nukta decode |
 | **License** | Apache-2.0 | Apache-2.0 |
 
 - **Developed by:** Muhib Karim (`muhib-karim`)
@@ -59,14 +59,14 @@ Every reported benchmark metric below matches committed telemetry verbatim ([`we
 - **Architectural inspiration:** Looped character-articulatory encoder + precomputed cross-attention K/V design inspired by `77ethers/alpa-sense` (Apache-2.0), redesigned for bilingual Bengali + Latin code-mixed text and Bangladeshi regional dialects.
 - **Frontend parity:** `shobdo_sense/frontend.py` and `web/src/sense_frontend.js` are verified 100% bit-for-bit identical in CI (`scripts/verify_js_parity.py`; fingerprint `5019973461fce8a224a45f4dd08b27bee636f3b1ce80202690de799ea21157d8`).
 
-### Artifact Manifest & SHA-256 Verification (`v0.1.0`)
+### Artifact Manifest & SHA-256 Verification (`v0.2.0`)
 
 | File | Size | SHA-256 |
 | :--- | ---: | :--- |
-| `shobdo-sense-encoder-int8.onnx` | `12,157,915` B (`12.16 MB`) | `fb8dfe22f6c49b05be17838a164c834fd97fd380f0908a15daf767d831579fee` |
-| `shobdo-sense-decoder-int8.onnx` | `26,851,206` B (`26.85 MB`) | `e788fe75ea2b56e652f812cbb5758d9a25b883063f7de13b9c794cea329df709` |
-| `shobdo-sense-tokenizer.json` | `310,200` B (`0.31 MB`) | `393aaa5a819e1ac62642bea372ec1336e84d6791782fa59b331c434e93e0d893` |
-| `shobdo-sense-meta.json` | `4,316` B | `4ab47fdea2fb9223f4bba40c61e735cea015c69829581c5f19c0a0dcf4e0cd83` |
+| `shobdo-sense-encoder-int8.onnx` | `20,430,598` B (`20.43 MB`) | `0f2408616766e6d03c5a8eed565587b2937e9cabd4986fb3e34d356de346aeef` |
+| `shobdo-sense-decoder-int8.onnx` | `26,849,575` B (`26.85 MB`) | `3d0febc3883c6079444f8128199f0cf0341b5d547677cd442fdee772071b9b81` |
+| `shobdo-sense-tokenizer.json` | `310,395` B (`0.31 MB`) | `4a638f3efcc81f64f19142d0c263c4cdb9a0559fb2d0517076185af0bdc08d08` |
+| `shobdo-sense-meta.json` | `4,311` B | `3306fd3e3d9f0044f0a65ef8735823b167e384b824ff39c5d673d588653b1a7a` |
 
 ### Split INT8 Quantization & Tied `tgt_emb` Gather Trick (`<30 MB`/file)
 
@@ -129,48 +129,48 @@ All upstream sources keep their official train/validation/test boundaries strict
 
 ## Evaluation
 
-### 1. Held-Out Multi-Task Benchmarks (`web/assets/metrics.json`)
+### 1. Held-Out Multi-Task Benchmarks (`web/assets/metrics.json`, `v0.2.0`)
 
 | Held-Out Benchmark | Mode | Items | CER (↓) | WER (↓) | Exact (↑) | chrF++ (↑) | BLEU (↑) | Task-Specific Metric |
 | :--- | :---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| BanglaTLit official test | `<bn>` | 400 | **6.51%** | 22.92% | 27.00% | **85.81** | 69.82 | Sentence transliteration |
-| Aksharantar held-out | `<bn>` | 300 | 15.36% | 53.91% | 38.33% | 59.84 | 13.74 | Word/phrase transliteration |
-| Code-Mixed BN+EN | `<mix>` | 350 | **6.90%** | **12.75%** | 53.43% | **88.00** | 76.78 | EN preserved: **84.83%** |
-| Noisy ASR / Spelling Repair | `<fix>` | 350 | **1.93%** | **4.16%** | **74.29%** | **96.10** | 93.12 | CER `2.24% -> 1.93%`; WER `12.04% -> 4.16%` |
-| Vashantor 5-Region (Bangla input) | `<dialect>` | 500 | 22.04% | 34.36% | 13.40% | 66.52 | **44.53** | Region ID: **82.20%**; EN chrF++: `34.74` |
-| Vashantor 5-Region (Banglish input) | `<dialect>` | 500 | 22.64% | 35.30% | 12.00% | 65.52 | 42.86 | Region ID: **86.60%**; EN chrF++: `33.91` |
+| BanglaTLit official test | `<bn>` | 400 | **7.79%** | 29.30% | 22.75% | **81.54** | 61.80 | Sentence transliteration |
+| Aksharantar held-out | `<bn>` | 300 | 15.43% | 58.81% | 33.67% | 59.50 | 12.68 | Word/phrase transliteration |
+| Code-Mixed BN+EN | `<mix>` | 350 | **5.86%** | **15.22%** | 55.43% | **87.64** | 72.78 | EN preserved: **91.60%** |
+| Noisy ASR / Spelling Repair | `<fix>` | 350 | **1.44%** | **4.06%** | **75.43%** | **96.68** | 93.08 | CER `2.56% -> 1.44%`; WER `13.06% -> 4.06%` |
+| Vashantor 5-Region (Bangla input) | `<dialect>` | 500 | **17.13%** | **29.01%** | 16.60% | **72.08** | **50.47** | Region ID: **84.00%**; EN chrF++: `36.93` |
+| Vashantor 5-Region (Banglish input) | `<dialect>` | 500 | **17.62%** | **29.57%** | 14.80% | **71.10** | 48.88 | Region ID: **85.40%**; EN chrF++: `35.90` |
 
 ### 2. Vashantor 5-Region Per-Dialect Breakdown (Bangla & Banglish Input)
 
-Comparison against published 247M-parameter BanglaT5 (~1 GB weights, 6.6x more parameters, ~25x larger on disk):
+Comparison against published 247M-parameter BanglaT5 (~1 GB weights, 5.5x more parameters, ~20x larger on disk):
 
 | Region (`n=100` each) | Shobdo BN CER | Shobdo BN WER | Shobdo BN BLEU | BN Region ID | Shobdo BL CER | BL Region ID | Published 247M BanglaT5 (CER / WER / BLEU) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| Chittagong | 29.41% | 45.13% | 30.54 | 89.0% | 28.62% | 93.0% | 20.4% / 33.9% / 44.0 |
-| Noakhali | 26.01% | 39.84% | 37.89 | 78.0% | 28.24% | 87.0% | 18.6% / 32.1% / 47.4 |
-| Sylhet | 22.10% | 34.28% | 42.91 | 56.0% | 22.46% | 59.0% | 17.2% / 28.0% / 51.1 |
-| Barishal | 18.31% | 29.06% | 49.87 | 95.0% | 20.46% | 97.0% | 15.0% / 24.6% / 53.5 |
-| Mymensingh | 14.19% | 23.31% | 60.51 | 93.0% | 13.04% | 97.0% | 8.2% / 15.5% / 69.1 |
+| Chittagong | **22.58%** | 37.38% | 40.49 | 92.0% | 19.92% | 94.0% | 20.4% / 33.9% / 44.0 |
+| Noakhali | **19.52%** | 34.44% | 44.86 | 80.0% | 19.52% | 85.0% | 18.6% / 32.1% / 47.4 |
+| Sylhet | **17.23%** | 28.23% | 48.03 | 59.0% | 19.53% | 60.0% | 17.2% / 28.0% / 51.1 |
+| Barishal | **15.04%** | **24.32%** | **54.76** | 94.0% | 18.38% | 94.0% | 15.0% / 24.6% / 53.5 |
+| Mymensingh | **11.29%** | 20.81% | 63.16 | 95.0% | 10.87% | 94.0% | 8.2% / 15.5% / 69.1 |
 
 ### 3. Zero-Shot Out-of-Domain Transfer (`Rambler-Bangla`)
 
-Evaluated strictly zero-shot (`scripts/eval_sense_rambler.py`) on `Rambler-Bangla tests/dictation/bangla_eval.jsonl` (**158 unseen real dictation utterances**: `80` pure Bangla + `78` code-mixed BN+EN, total runtime `9.8 s` on CPU INT8):
+Evaluated strictly zero-shot (`scripts/eval_sense_rambler.py`) on `Rambler-Bangla tests/dictation/bangla_eval.jsonl` (**158 unseen real dictation utterances**: `80` pure Bangla + `78` code-mixed BN+EN, CPU INT8):
 
-| Metric | Raw Dictation Input (Before `<fix>`) | After Shobdo Sense `<fix>` (`39.01 MB` INT8) |
-| :--- | ---: | ---: |
-| Word Error Rate (WER ↓) | 15.98% | **13.76%** (`-2.22` pp) |
-| Character Error Rate (CER ↓) | 4.00% | 7.27% (`+3.27` pp; see Limitations) |
-| Exact Sentence Match (↑) | - | **43.04%** |
-| chrF++ (↑) | - | **86.29** |
+| Metric | Raw Dictation Input (Before `<fix>`) | After Shobdo Sense `v0.1.0` (`39.01 MB`) | After Shobdo Sense `v0.2.0` (`47.28 MB` INT8) |
+| :--- | ---: | ---: | ---: |
+| Word Error Rate (WER ↓) | 15.98% | 13.76% | **10.51%** (`-5.47` pp vs raw) |
+| Character Error Rate (CER ↓) | 4.00% | 7.27% | **3.25%** (`-0.75` pp vs raw) |
+| Exact Sentence Match (↑) | - | 43.04% | **51.27%** |
+| chrF++ (↑) | - | 86.29 | **92.03** |
 
-### 4. PyTorch FP32 vs ONNX INT8 Parity Probes (`132.3 tok/s`, 1 CPU Thread)
+### 4. PyTorch FP32 vs ONNX INT8 Parity Probes (`70.8 tok/s`, 1 CPU Thread)
 
 | Mode | Input | PyTorch FP32 Output | ONNX INT8 Output | Match | 1-Thread CPU Latency |
 | :---: | :--- | :--- | :--- | :---: | ---: |
-| `<bn>` | `ami banglay gan gai` | আমি বাংলায় গান গাই | আমি বাংলায় গান গাই | Exact | 48.0 ms |
-| `<mix>` | `kal amar office e meeting ache` | কাল আমার office-এ meeting আছে। | কাল আমার office-এ meeting আছে। | Exact | 67.9 ms |
-| `<dialect>` | `তোর নাম কিতা?` | [Barishal] তোর নাম কি ? \| What is your name? | [Barishal] তোর নাম কি ? \| What is your name? | Exact | 78.8 ms |
-| `<fix>` | `আমি আজ সকালে বারি যাব।` | আমি আজ সকালে বাড়ি যাব। | আমি আজ সকালে বাড়ি যাব। | Exact | 54.7 ms |
+| `<bn>` | `ami banglay gan gai` | আমি বাংলায় গান গাই | আমি বাংলায় গান গাই | Exact | 83.2 ms |
+| `<mix>` | `kal amar office e meeting ache` | কাল আমার office-এ meeting আছে। | কাল আমার office-এ meeting আছে। | Exact | 137.0 ms |
+| `<dialect>` | `তোর নাম কিতা?` | [Sylhet] তোর নাম কি? \| What is your name? | [Sylhet] তোর নাম কি? \| What is your name? | Exact | 118.6 ms |
+| `<fix>` | `আমি আজ সকালে বারি যাব।` | আমি আজ সকালে বাড়ি যাব। | আমি আজ সকালে বাড়ি যাব। | Exact | 99.3 ms |
 
 ---
 
