@@ -1,58 +1,41 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="theme-color" content="#0B132B" />
   <title>Shobdo (শব্দ) | Private Local Bangla Speech &amp; Script Intelligence</title>
   <meta name="description" content="Two compact open-source Bangla neural models running 100% locally in your browser via ONNX Runtime Web: Shobdo Voice (24 kHz Bengali TTS) and Shobdo Sense (Banglish, code-mix, 5 regional dialects, and dictation repair)." />
-  <meta name="theme-color" content="#0B132B" />
-  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" /><link rel="manifest" href="./manifest.webmanifest" />
   <link rel="canonical" href="https://muhib-karim.github.io/shobdo/" />
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Shobdo" />
-  <meta property="og:locale" content="en_US" />
+  <meta property="og:type" content="website" /><meta property="og:site_name" content="Shobdo" /><meta property="og:locale" content="en_US" />
   <meta property="og:url" content="https://muhib-karim.github.io/shobdo/" />
   <meta property="og:title" content="Shobdo (শব্দ) | Private Local Bangla Speech &amp; Script Intelligence" />
   <meta property="og:description" content="Two compact open-source Bangla neural models running 100% locally in your browser via ONNX Runtime Web: Shobdo Voice (24 kHz Bengali TTS) and Shobdo Sense (Banglish, code-mix, 5 regional dialects, and dictation repair)." />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Shobdo (শব্দ) | Private Local Bangla Speech &amp; Script Intelligence" />
   <meta name="twitter:description" content="Two compact open-source Bangla neural models running 100% locally in your browser via ONNX Runtime Web: Shobdo Voice (24 kHz Bengali TTS) and Shobdo Sense." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
   <script type="module" src="./src/app.js"></script>
 </head>
 <body>
-  <header class="site-header" id="site-header">
-    <div class="header-inner">
-      <a class="brand" href="./index.html">
-        <span class="brand-bn" lang="bn">শব্দ</span>
-        <span class="brand-en">Shobdo</span>
-      </a>
-      <nav class="nav-links" aria-label="Primary navigation">
-        <a class="nav-link" href="./index.html" aria-current="page">Studio</a>
-        <a class="nav-link" href="./inside.html">Inside Lab</a>
-        <a class="nav-link" href="./benchmarks.html">Benchmarks</a>
-        <a class="nav-link" href="./docs.html">Docs</a>
-        <a class="nav-link" href="https://github.com/muhib-karim/shobdo" target="_blank" rel="noopener">GitHub</a>
-      </nav>
-    </div>
-  </header>
-
+  <header class="site-header" id="site-header"><div class="header-inner">
+    <a class="brand" href="./index.html"><span class="brand-bn" lang="bn">শব্দ</span><span class="brand-en">Shobdo</span></a>
+    <nav class="nav-links" aria-label="Primary navigation">
+      <a class="nav-link" href="./index.html" aria-current="page">Studio</a>
+      <a class="nav-link" href="./inside.html">Inside Lab</a>
+      <a class="nav-link" href="./benchmarks.html">Benchmarks</a>
+      <a class="nav-link" href="./docs.html">Docs</a>
+      <a class="nav-link" href="https://github.com/muhib-karim/shobdo" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </div></header>
   <main>
-    <!-- Monumental centered hero bleeding cleanly to y=0 -->
     <section class="hero-stage">
-      <div class="hero-inner">
-        <h1 class="hero-title">Private <span class="bn-inline" lang="bn">বাংলা</span> speech and script in your browser</h1>
-        <p class="hero-subtitle">Two compact open-source neural models for Bengali speech, Banglish, regional dialects, and dictation repair on your CPU.</p>
-        <a class="btn-primary" href="#studio">Open live studio</a>
-      </div>
+      <h1 class="hero-title">Private <span class="bn-inline" lang="bn">বাংলা</span> speech and script in your browser</h1>
+      <p class="hero-subtitle">Two compact open-source neural models for Bengali speech, Banglish, regional dialects, and dictation repair on your CPU.</p>
+      <a class="btn-primary" href="#studio">Open live studio</a>
     </section>
-
-    <!-- Wide Interactive Studio Stage -->
     <section class="section-wrap" id="studio">
       <div class="studio-shell">
         <div class="studio-tabs" role="tablist" aria-label="Studio tools">
@@ -61,28 +44,18 @@
           <button class="studio-tab" role="tab" id="tab-phonology" aria-selected="false" aria-controls="panel-phonology" data-tab="phonology" type="button">Phonology lab</button>
           <button id="studio-share-btn" class="link-action studio-share-btn" type="button">Copy share link</button>
         </div>
-
-        <!-- VOICE SYNTHESIS PANEL -->
         <div class="studio-panel active" id="panel-voice" role="tabpanel" aria-labelledby="tab-voice">
           <p class="panel-lead">Synthesize 24 kHz Bengali speech directly on your CPU with deterministic schwa deletion, vowel harmony, and Bangla DSP Polish. Weights cache once locally and never send text over the network.</p>
-
           <div class="controls-row">
             <div class="control-group">
               <span class="field-label">Voice</span>
-              <div class="segmented" role="group" aria-label="Speaker voice">
-                <button type="button" data-voice="female" aria-pressed="true">Female</button>
-                <button type="button" data-voice="male" aria-pressed="false">Male</button>
-              </div>
+              <div class="segmented" role="group" aria-label="Speaker voice"><button type="button" data-voice="female" aria-pressed="true">Female</button><button type="button" data-voice="male" aria-pressed="false">Male</button></div>
               <label class="field-label" for="voice-variant">Model</label>
               <select id="voice-variant" class="select-control" aria-label="Voice model variant">
                 <option value="full">Full flagship (4.53M)</option>
                 <option value="lite" id="opt-voice-lite" disabled>Pruned Lite (3.79M, zero acoustic attn)</option>
               </select>
-              <label class="slider-wrap">
-                <span>Pace</span>
-                <input id="voice-speed" type="range" min="0.75" max="1.35" step="0.05" value="1.0" />
-                <span id="voice-speed-val" class="tabular">1.00×</span>
-              </label>
+              <label class="slider-wrap"><span>Pace</span><input id="voice-speed" type="range" min="0.75" max="1.35" step="0.05" value="1.0" /><span id="voice-speed-val" class="tabular">1.00×</span></label>
             </div>
             <div class="control-group">
               <label class="field-label" for="voice-preset">Example</label>
@@ -96,33 +69,19 @@
               </select>
             </div>
           </div>
-
           <textarea id="voice-input" class="input-area" lang="bn" rows="3" spellcheck="false" aria-label="Bangla text to speak" aria-keyshortcuts="Control+Enter Meta+Enter" title="Press Ctrl+Enter or Cmd+Enter to speak locally">চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।</textarea>
-
           <div class="action-bar">
-            <div class="control-group">
-              <button id="voice-speak-btn" class="btn-primary" type="button">Speak locally</button>
-              <button id="voice-inspect-link" class="link-action" type="button">Inspect phonology trace</button>
-            </div>
+            <div class="control-group"><button id="voice-speak-btn" class="btn-primary" type="button">Speak locally</button><button id="voice-inspect-link" class="link-action" type="button">Inspect phonology trace</button></div>
             <span id="voice-status" class="status-line">Ready to cache voice weights locally on first run</span>
           </div>
-          <div class="progress-track" id="voice-progress-wrap" hidden>
-            <div class="progress-fill" id="voice-progress-fill"></div>
-          </div>
-
+          <div class="progress-track" id="voice-progress-wrap" hidden><div class="progress-fill" id="voice-progress-fill"></div></div>
           <div id="voice-stage" class="audio-stage" hidden>
             <canvas id="voice-canvas" class="wave-canvas" width="960" height="112" aria-label="Synthesized waveform"></canvas>
-            <div class="audio-controls">
-              <audio id="voice-audio" controls></audio>
-              <a id="voice-download" class="link-action" download="shobdo-voice.wav">Download 24 kHz WAV</a>
-            </div>
+            <div class="audio-controls"><audio id="voice-audio" controls></audio><a id="voice-download" class="link-action" download="shobdo-voice.wav">Download 24 kHz WAV</a></div>
           </div>
         </div>
-
-        <!-- SENSE SCRIPT INTELLIGENCE PANEL -->
         <div class="studio-panel" id="panel-sense" role="tabpanel" aria-labelledby="tab-sense">
           <p class="panel-lead">Convert Banglish, preserve English inside code-mixed Bangla, translate five Bangladeshi regional dialects to Standard Bangla with English gloss, or repair noisy ASR dictation locally on CPU.</p>
-
           <div class="controls-row">
             <div class="control-group">
               <span class="field-label">Mode</span>
@@ -133,39 +92,22 @@
                 <button type="button" data-sense-mode="<fix>" aria-pressed="false">Dictation fix</button>
               </div>
             </div>
-            <div class="control-group">
-              <label class="field-label" for="sense-preset">Example</label>
-              <select id="sense-preset" class="select-control"></select>
-            </div>
+            <div class="control-group"><label class="field-label" for="sense-preset">Example</label><select id="sense-preset" class="select-control"></select></div>
           </div>
-
           <textarea id="sense-input" class="input-area latin-mode" rows="3" spellcheck="false" aria-label="Input text for Shobdo Sense" aria-keyshortcuts="Control+Enter Meta+Enter" title="Press Ctrl+Enter or Cmd+Enter to run Sense locally">ami banglay gan gai, ami banglar gan gai</textarea>
-
-          <div class="action-bar">
-            <button id="sense-run-btn" class="btn-primary" type="button">Run Sense locally</button>
-            <span id="sense-status" class="status-line">Ready to cache INT8 Sense weights locally on first run</span>
-          </div>
-          <div class="progress-track" id="sense-progress-wrap" hidden>
-            <div class="progress-fill emerald" id="sense-progress-fill"></div>
-          </div>
-
+          <div class="action-bar"><button id="sense-run-btn" class="btn-primary" type="button">Run Sense locally</button><span id="sense-status" class="status-line">Ready to cache INT8 Sense weights locally on first run</span></div>
+          <div class="progress-track" id="sense-progress-wrap" hidden><div class="progress-fill emerald" id="sense-progress-fill"></div></div>
           <div class="sense-output-area" id="sense-output-box">
             <div id="sense-result-main" class="sense-result-main">Output streams here locally token by token.</div>
             <div id="sense-result-gloss" class="sense-result-gloss" hidden></div>
             <div class="sense-meta-row">
               <span id="sense-metrics" class="tabular"></span>
-              <div class="control-group">
-                <button id="sense-copy-btn" class="link-action" type="button" hidden>Copy output</button>
-                <button id="sense-speak-btn" class="link-action" type="button" hidden>Chain into Shobdo Voice and speak</button>
-              </div>
+              <div class="control-group"><button id="sense-copy-btn" class="link-action" type="button" hidden>Copy output</button><button id="sense-speak-btn" class="link-action" type="button" hidden>Chain into Shobdo Voice and speak</button></div>
             </div>
           </div>
         </div>
-
-        <!-- INSTANT ZERO-DOWNLOAD PHONOLOGY LAB -->
         <div class="studio-panel" id="panel-phonology" role="tabpanel" aria-labelledby="tab-phonology">
           <p class="panel-lead">Inspect Bengali schwa deletion, vowel harmony, conjunct assimilation, and Hayes-Lahiri prosodic weight instantaneously in JavaScript. Verified 100% bit-for-bit against the Python training front-end with zero model downloads.</p>
-
           <div class="controls-row">
             <div class="control-group">
               <span class="field-label">Minimal-pair contrast</span>
@@ -178,81 +120,45 @@
               </div>
             </div>
           </div>
-
           <textarea id="phono-input" class="input-area" lang="bn" rows="2" spellcheck="false" aria-label="Bangla text to analyze">বিজ্ঞান ও স্বাধীন দেশের মানুষ, বাড়ি আর বারি, কাঁটা আর কাটা, ছোট গল্প, দুঃখ ও পদ্মা।</textarea>
-
-          <div class="action-bar" style="margin-bottom: 1rem;">
-            <span id="phono-summary" class="status-line ready"></span>
-            <button id="phono-speak-btn" class="link-action" type="button">Send to Voice synthesis</button>
-          </div>
-          <p id="phono-contrast-note" class="status-line" style="margin: -0.45rem 0 0.9rem;" hidden></p>
-
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Word</th>
-                  <th>Literal grapheme</th>
-                  <th>Shobdo phonological</th>
-                  <th>Rules applied</th>
-                </tr>
-              </thead>
-              <tbody id="phono-tbody"></tbody>
-            </table>
-          </div>
+          <div class="action-bar"><span id="phono-summary" class="status-line ready"></span><button id="phono-speak-btn" class="link-action" type="button">Send to Voice synthesis</button></div>
+          <p id="phono-contrast-note" class="status-line" hidden></p>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Word</th><th>Literal grapheme</th><th>Shobdo phonological</th><th>Rules applied</th></tr></thead>
+            <tbody id="phono-tbody"></tbody>
+          </table></div>
         </div>
       </div>
     </section>
-
-    <!-- Asymmetric Editorial Research Summary & Measured Ledger -->
     <section class="section-band">
-      <div class="section-wrap">
-        <div class="editorial-split">
-          <div>
-            <h2 class="section-title">Linguistic precision over brute-force scale</h2>
-            <p>Standard Bengali is not read literally like Sanskrit. Modeling inherent schwa deletion, vowel harmony, and conjunct assimilation nearly tripled forced alignment yield on the exact same studio recordings while cutting acoustic capacity needs dramatically.</p>
-            <ul class="prose-list">
-              <li><strong>Acoustic attention discovery:</strong> Muting all five acoustic self-attention sublayers barely affects intelligibility, motivating a real pruned Lite voice architecture with zero acoustic self-attention.</li>
-              <li><strong>Weight-shared looped encoder:</strong> Looping a compact character and 20-feature articulatory encoder delivers deep cross-script reasoning inside split INT8 ONNX files under 30 MB each.</li>
-              <li><strong>Verified edge parity:</strong> Every JavaScript front-end rule and ONNX tensor contract matches Python training code bit-for-bit under continuous CI verification.</li>
-            </ul>
-            <p style="margin-top: 1.25rem;">
-              <a href="./inside.html">Explore the Inside X-Ray Lab</a> · <a href="./benchmarks.html">Read full measured benchmarks</a> · <a href="./docs.html">Integrate via Python, Web, or Android</a>
-            </p>
-          </div>
-
-          <div>
-            <h2 class="section-title">Measured on real hardware</h2>
-            <p class="section-desc">Live figures read directly from committed evaluation telemetry in <code>assets/metrics.json</code>.</p>
-            <div class="metric-ledger" id="home-ledger">
-              <div class="ledger-item">
-                <div class="ledger-value" id="ledger-voice-per">...</div>
-                <div class="ledger-label" id="ledger-voice-per-lbl">Shobdo Voice unseen test PER</div>
-              </div>
-              <div class="ledger-item">
-                <div class="ledger-value" id="ledger-voice-speed">...</div>
-                <div class="ledger-label" id="ledger-voice-speed-lbl">1-thread CPU synthesis speed</div>
-              </div>
-              <div class="ledger-item">
-                <div class="ledger-value" id="ledger-sense-size">...</div>
-                <div class="ledger-label" id="ledger-sense-size-lbl">Shobdo Sense split INT8 size</div>
-              </div>
-              <div class="ledger-item">
-                <div class="ledger-value" id="ledger-sense-vash">...</div>
-                <div class="ledger-label" id="ledger-sense-vash-lbl">Vashantor 5-region dialect ID</div>
-              </div>
-            </div>
+      <div class="section-wrap editorial-split">
+        <div>
+          <h2 class="section-title">Linguistic precision over brute-force scale</h2>
+          <p>Standard Bengali is not read literally like Sanskrit. Modeling inherent schwa deletion, vowel harmony, and conjunct assimilation nearly tripled forced alignment yield on the exact same studio recordings while cutting acoustic capacity needs dramatically.</p>
+          <ul class="prose-list">
+            <li><strong>Acoustic attention discovery:</strong> Muting all five acoustic self-attention sublayers barely affects intelligibility, motivating a real pruned Lite voice architecture with zero acoustic self-attention.</li>
+            <li><strong>Weight-shared looped encoder:</strong> Looping a compact character and 20-feature articulatory encoder delivers deep cross-script reasoning inside split INT8 ONNX files under 30 MB each.</li>
+            <li><strong>Verified edge parity:</strong> Every JavaScript front-end rule and ONNX tensor contract matches Python training code bit-for-bit under continuous CI verification.</li>
+          </ul>
+          <p><a href="./inside.html">Explore the Inside X-Ray Lab</a> · <a href="./benchmarks.html">Read full measured benchmarks</a> · <a href="./docs.html">Integrate via Python, Web, or Android</a></p>
+        </div>
+        <div>
+          <h2 class="section-title">Measured on real hardware</h2>
+          <p class="section-desc">Live figures read directly from committed evaluation telemetry in <code>assets/metrics.json</code>.</p>
+          <div class="metric-ledger" id="home-ledger">
+            <div class="ledger-item"><div class="ledger-value" id="ledger-voice-per">...</div><div class="ledger-label" id="ledger-voice-per-lbl">Shobdo Voice unseen test PER</div></div>
+            <div class="ledger-item"><div class="ledger-value" id="ledger-voice-speed">...</div><div class="ledger-label" id="ledger-voice-speed-lbl">1-thread CPU synthesis speed</div></div>
+            <div class="ledger-item"><div class="ledger-value" id="ledger-sense-size">...</div><div class="ledger-label" id="ledger-sense-size-lbl">Shobdo Sense split INT8 size</div></div>
+            <div class="ledger-item"><div class="ledger-value" id="ledger-sense-vash">...</div><div class="ledger-label" id="ledger-sense-vash-lbl">Vashantor 5-region dialect ID</div></div>
           </div>
         </div>
       </div>
     </section>
-
-    <!-- Curated 24 kHz A/B Audio Listening Deck -->
     <section class="section-wrap" id="samples">
       <div class="controls-row">
         <div>
           <h2 class="section-title">Hear every training milestone</h2>
-          <p class="section-desc" style="margin-bottom: 0;">Pre-rendered 24 kHz samples comparing spectral training, multi-critic adversarial GAN, pruned Lite, and zero-retrain Bangla DSP Polish.</p>
+          <p class="section-desc">Pre-rendered 24 kHz samples comparing spectral training, multi-critic adversarial GAN, pruned Lite, and zero-retrain Bangla DSP Polish.</p>
         </div>
         <div class="segmented" role="group" aria-label="Filter audio samples">
           <button type="button" data-sample-filter="all" aria-pressed="true">All samples</button>
@@ -263,21 +169,11 @@
       </div>
       <div class="sample-list" id="voice-samples-grid"></div>
     </section>
-
-    <!-- Local Browser Cache Manager -->
-    <section class="section-wrap" style="padding-top: 0;">
-      <div class="cache-strip">
-        <span id="cache-summary">Checking local browser model cache...</span>
-        <button id="cache-clear-btn" class="link-action" type="button">Clear cached models</button>
-      </div>
-    </section>
+    <section class="section-wrap"><div class="cache-strip"><span id="cache-summary">Checking local browser model cache...</span><button id="cache-clear-btn" class="link-action" type="button">Clear cached models</button></div></section>
   </main>
-
-  <footer class="site-footer">
-    <div class="footer-inner">
-      <span>Shobdo · Apache-2.0 · Built by <a href="https://github.com/muhib-karim" target="_blank" rel="noopener">Muhib Karim</a> · Zero server requests</span>
-      <span><a href="./inside.html">Inside Lab</a> · <a href="./benchmarks.html">Benchmarks</a> · <a href="./docs.html">Docs</a> · <a href="https://github.com/muhib-karim/shobdo" target="_blank" rel="noopener">GitHub</a></span>
-    </div>
-  </footer>
+  <footer class="site-footer"><div class="footer-inner">
+    <span>Shobdo · Apache-2.0 · Built by <a href="https://github.com/muhib-karim" target="_blank" rel="noopener">Muhib Karim</a> · Zero server requests</span>
+    <span><a href="./inside.html">Inside Lab</a> · <a href="./benchmarks.html">Benchmarks</a> · <a href="./docs.html">Docs</a> · <a href="https://github.com/muhib-karim/shobdo" target="_blank" rel="noopener">GitHub</a></span>
+  </div></footer>
 </body>
 </html>

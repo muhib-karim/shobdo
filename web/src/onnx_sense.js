@@ -1,79 +1,32 @@
 /**
- * Client-side Shobdo Sense INT8 ONNX Runtime Web inference engine (split <30 MB files).
- * Looped Articulatory Encoder + 8-layer KV-cached Flan-T5-small Decoder running locally in WASM.
+ * Client-side Shobdo Sense INT8 ONNX Runtime Web engine (Looped Encoder + 8-layer KV-cached Decoder).
+ * Reuses preallocated BigInt64Array step buffers and rAF-throttled streaming paints.
  * License: Apache-2.0
  */
 
 import { decodeSentencePiece, encodeSenseSource, FEATURE_DIM } from "./sense_frontend.js";
-import { CACHE_NAME } from "./onnx_voice.js";
+import { fetchCachedBuffer } from "./shared.js";
 
-async function fetchCached(url, label, onProgress, basePct = 0, spanPct = 45) {
-  if (typeof caches !== "undefined") {
-    try {
-      const cache = await caches.open(CACHE_NAME);
-      const hit = await cache.match(url);
-      if (hit) {
-        if (onProgress) onProgress(basePct + spanPct, `${label} loaded from browser cache`);
-        return await hit.arrayBuffer();
-      }
-    } catch (_) {}
-  }
-
-  const resp = await fetch(url);
-  if (!resp.ok) throw new Error(`Failed to fetch ${url} (HTTP ${resp.status})`);
-  const total = Number(resp.headers.get("content-length") || 0);
-  const reader = resp.body ? resp.body.getReader() : null;
-  let bytes;
-  if (!reader) {
-    bytes = new Uint8Array(await resp.arrayBuffer());
-  } else {
-    const chunks = [];
-    let received = 0;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value);
-      received += value.byteLength;
-      if (onProgress && total > 0) {
-        const pct = Math.min(basePct + spanPct - 1, Math.round(basePct + (spanPct * received) / total));
-        onProgress(pct, `${label} (${(received / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB)`);
-      }
-    }
-    bytes = new Uint8Array(received);
-    let off = 0;
-    for (const c of chunks) { bytes.set(c, off); off += c.byteLength; }
-  }
-
-  if (typeof caches !== "undefined") {
-    try {
-      const cache = await caches.open(CACHE_NAME);
-      await cache.put(url, new Response(bytes.buffer.slice(0), { headers: { "Content-Type": "application/octet-stream" } }));
-    } catch (_) {}
-  }
-  return bytes.buffer;
-}
+const yieldFrame = () => new Promise((r) =>
+  typeof requestAnimationFrame === "function" && (typeof document === "undefined" || !document.hidden)
+    ? requestAnimationFrame(r)
+    : setTimeout(r, 0)
+);
 
 export class ShobdoSenseEngine {
   constructor(basePath = "./models") {
     this.basePath = basePath;
-    this.encSession = null;
-    this.decSession = null;
-    this.meta = null;
-    this.tok = null;
-    this.loadingPromise = null;
+    this.encSession = this.decSession = this.meta = this.tok = this.loading = null;
   }
 
   async ensureLoaded(onProgress) {
     if (this.encSession && this.decSession) return this.meta;
-    if (this.loadingPromise) return this.loadingPromise;
-
-    this.loadingPromise = (async () => {
+    if (this.loading) return this.loading;
+    this.loading = (async () => {
       const ort = window.ort;
       if (!ort) throw new Error("ONNX Runtime Web (ort) did not load.");
-      ort.env.wasm.numThreads = 1;
-      ort.env.wasm.simd = true;
-
-      if (onProgress) onProgress(2, "Loading Shobdo Sense config");
+      ort.env.wasm.numThreads = 1; ort.env.wasm.simd = true;
+      onProgress?.(2, "Loading Shobdo Sense config");
       const [metaResp, tokResp] = await Promise.all([
         fetch(`${this.basePath}/shobdo-sense-meta.json`),
         fetch(`${this.basePath}/shobdo-sense-tokenizer.json`),
@@ -82,101 +35,62 @@ export class ShobdoSenseEngine {
       if (!tokResp.ok) throw new Error(`Sense tokenizer missing (HTTP ${tokResp.status})`);
       this.meta = await metaResp.json();
       this.tok = await tokResp.json();
-
-      const encBuf = await fetchCached(`${this.basePath}/${this.meta.encoder_file}`, "Downloading Sense encoder", onProgress, 5, 42);
-      const decBuf = await fetchCached(`${this.basePath}/${this.meta.decoder_file}`, "Downloading Sense decoder", onProgress, 47, 48);
-
-      if (onProgress) onProgress(96, "Initializing local Sense WASM sessions");
+      const encBuf = await fetchCachedBuffer(`${this.basePath}/${this.meta.encoder_file}`, "Sense encoder", onProgress, 5, 42);
+      const decBuf = await fetchCachedBuffer(`${this.basePath}/${this.meta.decoder_file}`, "Sense decoder", onProgress, 47, 48);
+      onProgress?.(96, "Initializing local Sense WASM sessions");
       const opts = { executionProviders: ["wasm"], graphOptimizationLevel: "all" };
       this.encSession = await ort.InferenceSession.create(encBuf, opts);
       this.decSession = await ort.InferenceSession.create(decBuf, opts);
-      if (onProgress) onProgress(100, "Shobdo Sense ready locally");
+      onProgress?.(100, "Shobdo Sense ready locally");
       return this.meta;
     })();
-
-    try {
-      return await this.loadingPromise;
-    } catch (err) {
-      this.loadingPromise = null;
-      throw err;
-    }
+    try { return await this.loading; } catch (err) { this.loading = null; throw err; }
   }
 
   async run(text, mode, { maxNewTokens = 128, onToken = null, onProgress = null } = {}) {
     await this.ensureLoaded(onProgress);
-    const ort = window.ort;
-    const c = this.meta.config;
-    const t0 = performance.now();
-
+    const ort = window.ort, c = this.meta.config, t0 = performance.now();
     const { ids, feats } = encodeSenseSource(text, mode, this.meta.frontend.symbols, c.max_src_len);
-    const seqLen = ids.length;
-    const flatFeats = new Float32Array(seqLen * FEATURE_DIM);
-    for (let i = 0; i < seqLen; i++) flatFeats.set(feats[i], i * FEATURE_DIM);
-    const srcMaskArr = new Float32Array(seqLen).fill(1.0);
+    const seqLen = ids.length, srcIds = new BigInt64Array(seqLen), flatFeats = new Float32Array(seqLen * FEATURE_DIM);
+    for (let i = 0; i < seqLen; i++) { srcIds[i] = BigInt(ids[i]); flatFeats.set(feats[i], i * FEATURE_DIM); }
 
-    const srcMaskTensor = new ort.Tensor("float32", srcMaskArr, [1, seqLen]);
-    const encFeeds = {
-      src_ids: new ort.Tensor("int64", BigInt64Array.from(ids.map(BigInt)), [1, seqLen]),
+    const srcMaskTensor = new ort.Tensor("float32", new Float32Array(seqLen).fill(1.0), [1, seqLen]);
+    const crossOut = await this.encSession.run({
+      src_ids: new ort.Tensor("int64", srcIds, [1, seqLen]),
       src_feats: new ort.Tensor("float32", flatFeats, [1, seqLen, FEATURE_DIM]),
       src_mask: srcMaskTensor,
-    };
-
-    const crossOut = await this.encSession.run(encFeeds);
+    });
     const encodeMs = performance.now() - t0;
 
-    const nLayers = c.dec_layers;
-    const pastK = [];
-    const pastV = [];
+    // Preallocate reusable per-run step buffers & static KV feed slots
+    const nLayers = c.dec_layers, tokBuf = new BigInt64Array(1), posBuf = new BigInt64Array(1);
+    const emptyKV = new ort.Tensor("float32", new Float32Array(0), [1, c.dec_n_heads, 0, c.dec_d_kv]);
+    const decFeeds = { token_id: new ort.Tensor("int64", tokBuf, [1, 1]), step_pos: new ort.Tensor("int64", posBuf, [1]), src_mask: srcMaskTensor };
+    const kvKeys = Array.from({ length: nLayers }, (_, i) => [`past_k_${i}`, `past_v_${i}`, `present_k_${i}`, `present_v_${i}`]);
     for (let i = 0; i < nLayers; i++) {
-      pastK.push(new ort.Tensor("float32", new Float32Array(0), [1, c.dec_n_heads, 0, c.dec_d_kv]));
-      pastV.push(new ort.Tensor("float32", new Float32Array(0), [1, c.dec_n_heads, 0, c.dec_d_kv]));
+      decFeeds[`cross_k_${i}`] = crossOut[`cross_k_${i}`]; decFeeds[`cross_v_${i}`] = crossOut[`cross_v_${i}`];
+      decFeeds[kvKeys[i][0]] = decFeeds[kvKeys[i][1]] = emptyKV;
     }
 
-    let curTok = c.bos_id;
-    const generated = [];
-    const stepLimit = Math.min(maxNewTokens, c.max_tgt_len - 1);
-
+    let curTok = c.bos_id, lastPaint = 0, paintedLen = 0;
+    const generated = [], stepLimit = Math.min(maxNewTokens, c.max_tgt_len - 1);
     for (let step = 0; step < stepLimit; step++) {
-      const decFeeds = {
-        token_id: new ort.Tensor("int64", BigInt64Array.from([BigInt(curTok)]), [1, 1]),
-        step_pos: new ort.Tensor("int64", BigInt64Array.from([BigInt(step)]), [1]),
-        src_mask: srcMaskTensor,
-      };
-      for (let i = 0; i < nLayers; i++) {
-        decFeeds[`cross_k_${i}`] = crossOut[`cross_k_${i}`];
-        decFeeds[`cross_v_${i}`] = crossOut[`cross_v_${i}`];
-        decFeeds[`past_k_${i}`] = pastK[i];
-        decFeeds[`past_v_${i}`] = pastV[i];
-      }
-
-      const decOut = await this.decSession.run(decFeeds);
-      const logits = decOut.logits.data;
-      let bestId = 0;
-      let bestVal = -Infinity;
-      for (let j = 0; j < logits.length; j++) {
-        if (logits[j] > bestVal) { bestVal = logits[j]; bestId = j; }
-      }
+      tokBuf[0] = BigInt(curTok); posBuf[0] = BigInt(step);
+      const decOut = await this.decSession.run(decFeeds), logits = decOut.logits.data;
+      let bestId = 0, bestVal = -Infinity;
+      for (let j = 0; j < logits.length; j++) if (logits[j] > bestVal) { bestVal = logits[j]; bestId = j; }
       if (bestId === c.eos_id) break;
-      generated.push(bestId);
-      curTok = bestId;
-      for (let i = 0; i < nLayers; i++) {
-        pastK[i] = decOut[`present_k_${i}`];
-        pastV[i] = decOut[`present_v_${i}`];
-      }
-      if (onToken) {
+      generated.push(bestId); curTok = bestId;
+      for (let i = 0; i < nLayers; i++) { decFeeds[kvKeys[i][0]] = decOut[kvKeys[i][2]]; decFeeds[kvKeys[i][1]] = decOut[kvKeys[i][3]]; }
+      if (onToken && performance.now() - lastPaint >= 16) {
+        lastPaint = performance.now(); paintedLen = generated.length;
         onToken(decodeSentencePiece(generated, this.tok.pieces));
-        await new Promise((r) => setTimeout(r, 0));
+        await yieldFrame();
       }
     }
 
-    const totalMs = performance.now() - t0;
-    const output = decodeSentencePiece(generated, this.tok.pieces);
-    return {
-      output,
-      tokens: generated.length,
-      encodeMs,
-      totalMs,
-      tokensPerSec: generated.length / Math.max((totalMs - encodeMs) / 1000, 1e-4),
-    };
+    const totalMs = performance.now() - t0, output = decodeSentencePiece(generated, this.tok.pieces);
+    if (onToken && generated.length > paintedLen) onToken(output);
+    return { output, tokens: generated.length, encodeMs, totalMs, tokensPerSec: generated.length / Math.max((totalMs - encodeMs) / 1000, 1e-4) };
   }
 }

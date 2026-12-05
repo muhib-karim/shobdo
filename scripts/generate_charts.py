@@ -1,10 +1,4 @@
-"""Generate crisp gallery-editorial SVG charts directly from real Shobdo metrics.
-
-Pure Python standard library (zero matplotlib/seaborn dependency) so CI can
-regenerate and verify every chart deterministically from web/assets/metrics.json
-and web/assets/inside_data.json.
-"""
-
+"""Generate gallery-editorial SVG charts directly from Shobdo metrics (pure stdlib)."""
 from __future__ import annotations
 
 import argparse
@@ -13,113 +7,133 @@ import json
 from pathlib import Path
 
 PALETTE = {
-    "bg": "#F8F9FA",
-    "surface": "#FFFFFF",
-    "subtle": "#F1F3F6",
-    "border": "#DCE2EA",
-    "grid": "#E2E8F0",
-    "ink": "#0B132B",
-    "muted": "#475569",
-    "red": "#C81D25",
-    "red_soft": "#E5989B",
-    "green": "#0E6B50",
-    "green_soft": "#6EB29C",
-    "ochre": "#9A5B13",
-    "slate": "#475569",
+    "bg": "#F8F9FA", "surface": "#FFFFFF", "subtle": "#F1F3F6", "border": "#DCE2EA", "grid": "#E2E8F0",
+    "ink": "#0B132B", "muted": "#475569", "red": "#C81D25", "red_soft": "#E5989B", "green": "#0E6B50",
+    "green_soft": "#6EB29C", "ochre": "#9A5B13", "slate": "#475569",
 }
-
-PUBLISHED_BANGLAT5_CER = {
-    "Chittagong": 20.4,
-    "Noakhali": 18.6,
-    "Sylhet": 17.2,
-    "Barishal": 15.0,
-    "Mymensingh": 8.2,
-}
+PUBLISHED_BANGLAT5_CER = {"Chittagong": 20.4, "Noakhali": 18.6, "Sylhet": 17.2, "Barishal": 15.0, "Mymensingh": 8.2}
+_SANS, _MONO = "Plus Jakarta Sans, Inter, sans-serif", "ui-monospace, Menlo, monospace"
 
 
 def svg_header(w: int, h: int, title: str) -> str:
-    return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" role="img" aria-label="{escape(title)}">\n'
-        f'  <rect width="{w}" height="{h}" rx="10" fill="{PALETTE["bg"]}" stroke="{PALETTE["border"]}" stroke-width="1.2"/>\n'
-    )
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" role="img" aria-label="{escape(title)}">\n'
+            f'  <rect width="{w}" height="{h}" rx="10" fill="{PALETTE["bg"]}" stroke="{PALETTE["border"]}" stroke-width="1.2"/>\n')
+
+
+def _txt(x: float, y: float, s: str, sz: float = 12, fill: str | None = None, wt: int | None = None, anc: str | None = None, mono: bool = False) -> str:
+    a, w = (f' text-anchor="{anc}"' if anc else ""), (f' font-weight="{wt}"' if wt else "")
+    return f'  <text x="{x:.1f}" y="{y:.1f}"{a} font-family="{_MONO if mono else _SANS}" font-size="{sz}"{w} fill="{fill or PALETTE["ink"]}">{escape(s)}</text>'
+
+
+def _rect(x: float, y: float, w: float, h: float, fill: str, rx: float = 0, stroke: str | None = None, op: float | None = None) -> str:
+    ex = (f' rx="{rx}"' if rx else "") + (f' stroke="{stroke}"' if stroke else "") + (f' opacity="{op}"' if op is not None else "")
+    return f'  <rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}"{ex} fill="{fill}"/>'
+
+
+def _line(x1: float, y1: float, x2: float, y2: float, stroke: str, w: float = 1, dash: str | None = None) -> str:
+    return f'  <line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" stroke="{stroke}" stroke-width="{w}"' + (f' stroke-dasharray="{dash}"' if dash else "") + "/>"
+
+
+def _dot(cx: float, cy: float, r: float, fill: str, op: float | None = None) -> str:
+    return f'  <circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r}" fill="{fill}"' + (f' opacity="{op}"' if op is not None else "") + "/>"
+
+
+def _path(pts: list[tuple[float, float]], stroke: str, w: float = 2.6, dash: str | None = None, op: float | None = None) -> str:
+    d = " ".join(f'{"M" if i == 0 else "L"}{x:.1f},{y:.1f}' for i, (x, y) in enumerate(pts))
+    return f'  <path d="{d}" fill="none" stroke="{stroke}" stroke-width="{w}"' + (f' stroke-dasharray="{dash}"' if dash else "") + (f' opacity="{op}"' if op is not None else "") + "/>"
+
+
+def _start(w: int, h: int, aria: str, title: str, sub: str, tsz: int = 17, tx: int = 26, ty: int = 34, sy: int = 56) -> list[str]:
+    return [svg_header(w, h, aria), _txt(tx, ty, title, sz=tsz, wt=800), _txt(tx, sy, sub, fill=PALETTE["muted"])]
+
+
+def _grid(lines: list[str], axis: str, x0: float, x1: float, y0: float, y1: float, lo: float, hi: float, fmt_fn, n: int = 5, lbl_pos: float = 0) -> None:
+    span = max(hi - lo, 1e-6)
+    for i in range(n + 1):
+        v = lo + (hi - lo) * i / n
+        if axis == "x":
+            gx = x0 + (v - lo) / span * (x1 - x0)
+            lines += [_line(gx, y0, gx, y1, PALETTE["grid"]), _txt(gx, lbl_pos, fmt_fn(v), sz=11, fill=PALETTE["muted"], anc="middle")]
+        else:
+            gy = y1 - (v - lo) / span * (y1 - y0)
+            lines += [_line(x0, gy, x1, gy, PALETTE["grid"]), _txt(x0 - 10, gy + 4, fmt_fn(v), sz=11, fill=PALETTE["muted"], anc="end")]
+
+
+def _legend(lines: list[str], ly: float, items: list[tuple[float, str, str, str, float | None]]) -> None:
+    for lx, kind, col, label, op in items:
+        if kind == "rect":
+            lines += [_rect(lx, ly - 10, 12, 12, col, rx=2, op=op), _txt(lx + 18, ly, label)]
+        elif kind == "circle":
+            lines += [_dot(lx + 5, ly - 4, 4.5, col), _txt(lx + 15, ly, label)]
+        else:
+            lines += [_line(lx, ly - 4, lx + 24, ly - 4, col, w=2, dash="5,4"), _txt(lx + 32, ly, label)]
+
+
+def _save(out_path: Path, lines: list[str]) -> bool:
+    out_path.write_text("\n".join([*lines, "</svg>\n"]), encoding="utf-8")
+    return True
+
+
+def _hbar_svg(out_path: Path, w: int, top: int, rh: int, left: int, rpad: int, bpad: int, aria: str, title: str, sub: str,
+              x_max: float, x_fmt, rows: list[tuple], bar_spec: tuple, legend_items: list | None = None) -> bool:
+    h, cw = top + len(rows) * rh + bpad, w - left - rpad
+    lines = _start(w, h, aria, title, sub)
+    _grid(lines, "x", left, left + cw, top - 10, h - bpad + 14, 0.0, x_max, x_fmt, lbl_pos=h - bpad + 32)
+    y1, h1, r1, y2, h2, op2, vfill = bar_spec
+    for idx, (lbl, lcol, lwt, v1, c1, v2, c2, vtxt) in enumerate(rows):
+        y = top + idx * rh
+        w1, w2 = max(2.0, max(0.0, min(v1, x_max)) / x_max * cw), max(2.0, max(0.0, min(v2, x_max)) / x_max * cw)
+        lines += [_txt(left - 12, y + 18, lbl, sz=12.5, fill=lcol, wt=lwt, anc="end"), _rect(left, y + y1, w1, h1, c1, rx=r1),
+                  _rect(left, y + y2, w2, h2, c2, rx=2, op=op2), _txt(left + max(w1, w2) + 8, y + 18, vtxt, sz=11.5, fill=vfill, mono=True)]
+    if legend_items:
+        _legend(lines, h - 10, legend_items)
+    return _save(out_path, lines)
 
 
 def build_architecture_svg(out_path: Path, metrics: dict | None = None) -> None:
-    v = (metrics or {}).get("voice") or {}
-    s = (metrics or {}).get("sense") or {}
-    v_mb = (v.get("onnx_export") or {}).get("size_mb")
-    vl_mb = (v.get("onnx_export_lite") or {}).get("size_mb")
-    s_mb = (s.get("onnx_export") or {}).get("total_mb")
-    s_p = s.get("params")
-    scfg = s.get("config") or {}
-    enc_l = scfg.get("enc_layers", 3)
-    enc_k = scfg.get("enc_loops", 4)
-    eff_l = enc_l * enc_k
+    v, s = (metrics or {}).get("voice") or {}, (metrics or {}).get("sense") or {}
+    v_mb, vl_mb = (v.get("onnx_export") or {}).get("size_mb"), (v.get("onnx_export_lite") or {}).get("size_mb")
+    s_mb, s_p, scfg = (s.get("onnx_export") or {}).get("total_mb"), s.get("params"), s.get("config") or {}
+    enc_l, enc_k = scfg.get("enc_layers", 3), scfg.get("enc_loops", 4)
+    v_lbl = f"{v_mb} MB Full" + (f" / {vl_mb} MB Lite" if vl_mb else "") if v_mb else "~22.5 MB ONNX"
+    s_plbl, s_mlbl = (f"{s_p / 1e6:.2f}M params" if s_p else "37.36M params"), (f"{s_mb} MB INT8 ONNX" if s_mb else "~39 MB INT8 ONNX")
 
-    v_label = f"{v_mb} MB Full" + (f" / {vl_mb} MB Lite" if vl_mb else "") if v_mb else "~22.5 MB ONNX"
-    s_plabel = f"{s_p / 1e6:.2f}M params" if s_p else "37.36M params"
-    s_mlabel = f"{s_mb} MB INT8 ONNX" if s_mb else "~39 MB INT8 ONNX"
-
-    w, h = 960, 396
-    lines = [svg_header(w, h, "Shobdo two-model architecture running locally in browser WASM, Python, and Android")]
-    lines.append(
-        f'  <text x="28" y="38" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="18" font-weight="800" fill="{PALETTE["ink"]}">Shobdo Architecture: Two Compact Bangla Models, Zero Server Calls</text>'
+    lines = _start(960, 396, "Shobdo two-model architecture running locally in browser WASM, Python, and Android",
+                   "Shobdo Architecture: Two Compact Bangla Models, Zero Server Calls",
+                   "Bit-for-bit verified Python and JavaScript front-ends powering ONNX Runtime in browsers, CLI, and Android.", tsz=18, tx=28, ty=38, sy=59)
+    tracks = (
+        (80, 136, PALETTE["red"], f"1. Shobdo Voice (4.53M Full / 3.79M Pruned Lite, {v_lbl}, 24 kHz)", (
+            ("Bengali Script", "Schwa deletion, harmony,\nphala, Hayes-Lahiri weight"),
+            ("4L Encoder + Dur", "46 phonemes, articulatory\nseeded from tiny-voca"),
+            ("2L Prosody Stack", "Log F0, voicing logit,\nframe RMS energy"),
+            ("5L Acoustic Stack", "Complex cepstra + noise\n(Lite prunes all 5 attns)"),
+            ("Source-Filter + Polish", "Band-limited pulse train +\n24 kHz Bangla DSP Polish"),
+        )),
+        (234, 138, PALETTE["green"], f"2. Shobdo Sense ({s_plbl}, {s_mlbl} split <30 MB/file)", (
+            ("Unified Input + Tag", "<bn>, <mix>, <dialect>,\n<fix> + 20-dim features"),
+            (f"{enc_l}x{enc_k} Looped Encoder", f"{enc_l} unique layers x {enc_k} loops\n({enc_l * enc_k}-layer effective depth)"),
+            ("Cross-Attn K/V Cache", "Precomputed once per\nutterance in Encoder ONNX"),
+            ("8L Flan-T5 Decoder", "Warm-started KV-cached\n8,192 bilingual SPM vocab"),
+            ("SWA + R-Drop Output", "Standard Bangla, BN+EN,\n[Region] Std | English"),
+        )),
     )
-    lines.append(
-        f'  <text x="28" y="59" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" fill="{PALETTE["muted"]}">Bit-for-bit verified Python and JavaScript front-ends powering ONNX Runtime in browsers, CLI, and Android.</text>'
-    )
-
-    # Track 1: Shobdo Voice
-    lines.append(f'  <rect x="24" y="80" width="912" height="136" rx="8" fill="{PALETTE["surface"]}" stroke="{PALETTE["border"]}"/>')
-    lines.append(f'  <rect x="24" y="80" width="6" height="136" rx="2" fill="{PALETTE["red"]}"/>')
-    lines.append(f'  <text x="44" y="104" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="14" font-weight="700" fill="{PALETTE["red"]}">1. Shobdo Voice (4.53M Full / 3.79M Pruned Lite, {v_label}, 24 kHz)</text>')
-
-    voice_boxes = [
-        (44, "Bengali Script", "Schwa deletion, harmony,\nphala, Hayes-Lahiri weight"),
-        (224, "4L Encoder + Dur", "46 phonemes, articulatory\nseeded from tiny-voca"),
-        (404, "2L Prosody Stack", "Log F0, voicing logit,\nframe RMS energy"),
-        (584, "5L Acoustic Stack", "Complex cepstra + noise\n(Lite prunes all 5 attns)"),
-        (764, "Source-Filter + Polish", "Band-limited pulse train +\n24 kHz Bangla DSP Polish"),
-    ]
-    for idx, (bx, heading, sub) in enumerate(voice_boxes):
-        lines.append(f'  <rect x="{bx}" y="118" width="156" height="80" rx="6" fill="{PALETTE["subtle"]}" stroke="{PALETTE["border"]}"/>')
-        lines.append(f'  <text x="{bx + 10}" y="138" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="{PALETTE["ink"]}">{escape(heading)}</text>')
-        for li, sline in enumerate(sub.split("\n")):
-            lines.append(f'  <text x="{bx + 10}" y="{158 + li * 16}" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="{PALETTE["muted"]}">{escape(sline)}</text>')
-        if idx < len(voice_boxes) - 1:
-            ax = bx + 158
-            lines.append(f'  <line x1="{ax}" y1="158" x2="{ax + 18}" y2="158" stroke="{PALETTE["red"]}" stroke-width="1.8"/>')
-            lines.append(f'  <polygon points="{ax + 20},158 {ax + 13},154 {ax + 13},162" fill="{PALETTE["red"]}"/>')
-
-    # Track 2: Shobdo Sense
-    lines.append(f'  <rect x="24" y="234" width="912" height="138" rx="8" fill="{PALETTE["surface"]}" stroke="{PALETTE["border"]}"/>')
-    lines.append(f'  <rect x="24" y="234" width="6" height="138" rx="2" fill="{PALETTE["green"]}"/>')
-    lines.append(f'  <text x="44" y="258" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="14" font-weight="700" fill="{PALETTE["green"]}">2. Shobdo Sense ({s_plabel}, {s_mlabel} split &lt;30 MB/file)</text>')
-
-    sense_boxes = [
-        (44, "Unified Input + Tag", "<bn>, <mix>, <dialect>,\n<fix> + 20-dim features"),
-        (224, f"{enc_l}x{enc_k} Looped Encoder", f"{enc_l} unique layers x {enc_k} loops\n({eff_l}-layer effective depth)"),
-        (404, "Cross-Attn K/V Cache", "Precomputed once per\nutterance in Encoder ONNX"),
-        (584, "8L Flan-T5 Decoder", "Warm-started KV-cached\n8,192 bilingual SPM vocab"),
-        (764, "SWA + R-Drop Output", "Standard Bangla, BN+EN,\n[Region] Std | English"),
-    ]
-    for idx, (bx, heading, sub) in enumerate(sense_boxes):
-        lines.append(f'  <rect x="{bx}" y="272" width="156" height="80" rx="6" fill="{PALETTE["subtle"]}" stroke="{PALETTE["border"]}"/>')
-        lines.append(f'  <text x="{bx + 10}" y="292" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="{PALETTE["ink"]}">{escape(heading)}</text>')
-        for li, sline in enumerate(sub.split("\n")):
-            lines.append(f'  <text x="{bx + 10}" y="{312 + li * 16}" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="{PALETTE["muted"]}">{escape(sline)}</text>')
-        if idx < len(sense_boxes) - 1:
-            ax = bx + 158
-            lines.append(f'  <line x1="{ax}" y1="312" x2="{ax + 18}" y2="312" stroke="{PALETTE["green"]}" stroke-width="1.8"/>')
-            lines.append(f'  <polygon points="{ax + 20},312 {ax + 13},308 {ax + 13},316" fill="{PALETTE["green"]}"/>')
-
-    lines.append("</svg>\n")
-    out_path.write_text("\n".join(lines), encoding="utf-8")
+    for ty, th, col, heading, boxes in tracks:
+        lines += [_rect(24, ty, 912, th, PALETTE["surface"], rx=8, stroke=PALETTE["border"]),
+                  _rect(24, ty, 6, th, col, rx=2), _txt(44, ty + 24, heading, sz=14, fill=col, wt=700)]
+        by = ty + 38
+        for i, (ttl, sub) in enumerate(boxes):
+            bx = 44 + i * 180
+            lines += [_rect(bx, by, 156, 80, PALETTE["subtle"], rx=6, stroke=PALETTE["border"]), _txt(bx + 10, by + 20, ttl, wt=700),
+                      *(_txt(bx + 10, by + 40 + li * 16, sl, sz=11, fill=PALETTE["muted"]) for li, sl in enumerate(sub.split("\n")))]
+            if i < len(boxes) - 1:
+                ax, ay = bx + 158, by + 40
+                lines += [_line(ax, ay, ax + 18, ay, col, w=1.8), f'  <polygon points="{ax + 20},{ay} {ax + 13},{ay - 4} {ax + 13},{ay + 4}" fill="{col}"/>']
+    _save(out_path, lines)
 
 
 def build_voice_ablation_svg(metrics: dict, out_path: Path) -> bool:
     asr = (metrics.get("voice") or {}).get("asr_eval") or {}
-    ordered = [
+    order = (
         ("human_recordings", "Human studio recordings (IndicTTS ref)", PALETTE["slate"]),
         ("step0_transplant", "Step 0: Articulatory transplant (0 steps)", PALETTE["ochre"]),
         ("ablation_naive_3k", "Ablation: Literal grapheme G2P (3k steps)", PALETTE["red_soft"]),
@@ -129,361 +143,149 @@ def build_voice_ablation_svg(metrics: dict, out_path: Path) -> bool:
         ("shobdo_v02_gan_raw", "Shobdo Voice adversarial GAN raw", PALETTE["red"]),
         ("shobdo_v02_gan_polish", "Shobdo Voice adversarial GAN + Polish", PALETTE["green"]),
         ("shobdo_lite_gan_polish", "Shobdo Voice Lite (3.79M pruned + GAN)", PALETTE["ink"]),
-    ]
-    rows = []
-    for key, label, col in ordered:
-        overall = (asr.get(key) or {}).get("overall")
-        if overall and "per_pct" in overall:
-            rows.append((label, float(overall["per_pct"]), float(overall.get("cer_pct", 0.0)), col))
+    )
+    rows = [(lbl, PALETTE["ink"], None, float(ov["per_pct"]), col, float(ov.get("cer_pct", 0.0)), PALETTE["ink"],
+             f"PER {float(ov['per_pct']):.2f}% / CER {float(ov.get('cer_pct', 0.0)):.2f}%")
+            for k, lbl, col in order if (ov := (asr.get(k) or {}).get("overall")) and "per_pct" in ov]
     if not rows:
         return False
-
-    w = 940
-    row_h = 40
-    top = 84
-    h = top + len(rows) * row_h + 52
-    left_label = 345
-    chart_w = w - left_label - 135
-    max_val = max(max(r[1], r[2]) for r in rows)
-    x_max = max(20.0, min(100.0, ((int(max_val) // 10) + 1) * 10.0))
-
+    x_max = max(20.0, min(100.0, ((int(max(max(r[3], r[5]) for r in rows)) // 10) + 1) * 10.0))
     n_sent = (asr.get("human_recordings") or {}).get("overall", {}).get("n_sentences", "")
-    lines = [svg_header(w, h, "Shobdo Voice Bengali ASR ablation chart (PER and CER, lower is better)")]
-    lines.append(f'  <text x="26" y="34" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="17" font-weight="800" fill="{PALETTE["ink"]}">Shobdo Voice: Controlled Bengali Ablations (Independent BanglaASR Judge)</text>')
-    lines.append(f'  <text x="26" y="56" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="{PALETTE["muted"]}">Phoneme Error Rate (PER, solid bar) and Character Error Rate (CER, thin lower bar) on {n_sent} unseen IndicTTS test sentences. Lower is better.</text>')
-
-    for i in range(6):
-        val = x_max * i / 5
-        gx = left_label + (val / x_max) * chart_w
-        lines.append(f'  <line x1="{gx:.1f}" y1="{top - 10}" x2="{gx:.1f}" y2="{h - 38}" stroke="{PALETTE["grid"]}" stroke-width="1"/>')
-        lines.append(f'  <text x="{gx:.1f}" y="{h - 18}" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="{PALETTE["muted"]}">{val:.0f}%</text>')
-
-    for idx, (label, per, cer, col) in enumerate(rows):
-        y = top + idx * row_h
-        pw = max(2.0, (min(per, x_max) / x_max) * chart_w)
-        cw = max(2.0, (min(cer, x_max) / x_max) * chart_w)
-        lines.append(f'  <text x="{left_label - 12}" y="{y + 18}" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" fill="{PALETTE["ink"]}">{escape(label)}</text>')
-        lines.append(f'  <rect x="{left_label}" y="{y + 4}" width="{pw:.1f}" height="15" rx="3" fill="{col}"/>')
-        lines.append(f'  <rect x="{left_label}" y="{y + 21}" width="{cw:.1f}" height="7" rx="2" fill="{PALETTE["ink"]}" opacity="0.25"/>')
-        lines.append(f'  <text x="{left_label + max(pw, cw) + 8:.1f}" y="{y + 18}" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="{PALETTE["ink"]}">PER {per:.2f}% / CER {cer:.2f}%</text>')
-
-    lines.append("</svg>\n")
-    out_path.write_text("\n".join(lines), encoding="utf-8")
-    return True
+    return _hbar_svg(out_path, 940, 84, 40, 345, 135, 52, "Shobdo Voice Bengali ASR ablation chart (PER and CER, lower is better)",
+                     "Shobdo Voice: Controlled Bengali Ablations (Independent BanglaASR Judge)",
+                     f"Phoneme Error Rate (PER, solid bar) and Character Error Rate (CER, thin lower bar) on {n_sent} unseen IndicTTS test sentences. Lower is better.",
+                     x_max, lambda v: f"{v:.0f}%", rows, (4, 15, 3, 21, 7, 0.25, PALETTE["ink"]))
 
 
 def build_layer_lesion_svg(inside_data: dict, out_path: Path) -> bool:
-    sweep = inside_data.get("layer_lesion_sweep") or []
-    if not sweep:
+    if not (sweep := inside_data.get("layer_lesion_sweep") or []):
         return False
-
-    w = 920
-    row_h = 34
-    top = 80
-    h = top + len(sweep) * row_h + 54
-    left = 148
-    chart_w = w - left - 185
-    max_d = max(5.0, *(max(abs(float(r["attn_delta_per"])), abs(float(r["ffn_delta_per"]))) for r in sweep))
-    x_max = ((int(max_d) // 5) + 1) * 5.0
-
-    lines = [svg_header(w, h, "22-point layer-by-layer sublayer lesion sweep across all 11 blocks of Shobdo Voice")]
-    lines.append(f'  <text x="26" y="34" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="17" font-weight="800" fill="{PALETTE["ink"]}">22-Point Layer-by-Layer Sublayer Lesion Sweep (All 11 Transformer Blocks)</text>')
-    lines.append(f'  <text x="26" y="56" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="{PALETTE["muted"]}">Change in held-out Bengali PER (%) when zeroing each block\'s Self-Attention vs Conv+FFN sublayer. Acoustic attentions contribute near-zero error.</text>')
-
-    for i in range(6):
-        val = x_max * i / 5
-        gx = left + (val / x_max) * chart_w
-        lines.append(f'  <line x1="{gx:.1f}" y1="{top - 8}" x2="{gx:.1f}" y2="{h - 42}" stroke="{PALETTE["grid"]}" stroke-width="1"/>')
-        lines.append(f'  <text x="{gx:.1f}" y="{h - 24}" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="{PALETTE["muted"]}">+{val:.0f}%</text>')
-
-    for idx, r in enumerate(sweep):
-        y = top + idx * row_h
-        ad = float(r["attn_delta_per"])
-        fd = float(r["ffn_delta_per"])
-        aw = max(2.0, (max(0.0, ad) / x_max) * chart_w)
-        fw = max(2.0, (max(0.0, fd) / x_max) * chart_w)
-        lcol = PALETTE["red"] if r.get("stack") == "Acoustic" else PALETTE["ink"]
-        lines.append(f'  <text x="{left - 12}" y="{y + 18}" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" font-weight="600" fill="{lcol}">{escape(str(r["label"]))}</text>')
-        lines.append(f'  <rect x="{left}" y="{y + 3}" width="{aw:.1f}" height="11" rx="2" fill="{PALETTE["red"]}"/>')
-        lines.append(f'  <rect x="{left}" y="{y + 16}" width="{fw:.1f}" height="11" rx="2" fill="{PALETTE["ink"]}" opacity="0.82"/>')
-        lines.append(f'  <text x="{left + max(aw, fw) + 8:.1f}" y="{y + 18}" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="{PALETTE["muted"]}">Attn {ad:+.2f}% | FFN {fd:+.2f}%</text>')
-
-    ly = h - 10
-    lines.append(f'  <rect x="26" y="{ly - 10}" width="11" height="11" rx="2" fill="{PALETTE["red"]}"/>')
-    lines.append(f'  <text x="42" y="{ly}" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="{PALETTE["ink"]}">Self-Attention muted</text>')
-    lines.append(f'  <rect x="200" y="{ly - 10}" width="11" height="11" rx="2" fill="{PALETTE["ink"]}" opacity="0.82"/>')
-    lines.append(f'  <text x="216" y="{ly}" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="{PALETTE["ink"]}">Depthwise Conv + FFN muted</text>')
-    lines.append("</svg>\n")
-    out_path.write_text("\n".join(lines), encoding="utf-8")
-    return True
+    x_max = ((int(max(5.0, *(max(abs(float(r["attn_delta_per"])), abs(float(r["ffn_delta_per"]))) for r in sweep))) // 5) + 1) * 5.0
+    rows = [(str(r["label"]), PALETTE["red"] if r.get("stack") == "Acoustic" else PALETTE["ink"], 600,
+             float(r["attn_delta_per"]), PALETTE["red"], float(r["ffn_delta_per"]), PALETTE["ink"],
+             f"Attn {float(r['attn_delta_per']):+.2f}% | FFN {float(r['ffn_delta_per']):+.2f}%") for r in sweep]
+    return _hbar_svg(out_path, 920, 80, 34, 148, 185, 54, "22-point layer-by-layer sublayer lesion sweep across all 11 blocks of Shobdo Voice",
+                     "22-Point Layer-by-Layer Sublayer Lesion Sweep (All 11 Transformer Blocks)",
+                     "Change in held-out Bengali PER (%) when zeroing each block's Self-Attention vs Conv+FFN sublayer. Acoustic attentions contribute near-zero error.",
+                     x_max, lambda v: f"+{v:.0f}%", rows, (3, 11, 2, 16, 11, 0.82, PALETTE["muted"]),
+                     [(26, "rect", PALETTE["red"], "Self-Attention muted", None), (200, "rect", PALETTE["ink"], "Depthwise Conv + FFN muted", 0.82)])
 
 
 def build_vashantor_svg(metrics: dict, out_path: Path) -> bool:
     s = metrics.get("sense") or {}
-    vash = (s.get("benchmarks") or {}).get("vashantor_dialect_bn") or {}
-    by_reg = vash.get("by_region") or {}
-    regions = [r for r in ("Chittagong", "Noakhali", "Sylhet", "Barishal", "Mymensingh") if r in by_reg]
-    if not regions:
+    by_reg = (((s.get("benchmarks") or {}).get("vashantor_dialect_bn") or {}).get("by_region")) or {}
+    if not (regions := [r for r in PUBLISHED_BANGLAT5_CER if r in by_reg]):
         return False
-
-    w, h = 920, 384
-    left, right, top, bottom = 72, 34, 88, 74
-    plot_w = w - left - right
-    plot_h = h - top - bottom
-    max_cer = max(max(float(by_reg[r]["cer_pct"]), PUBLISHED_BANGLAT5_CER[r]) for r in regions)
-    y_max = max(25.0, ((int(max_cer) // 5) + 1) * 5.0)
-
-    s_mb = (s.get("onnx_export") or {}).get("total_mb")
-    s_p = s.get("params")
+    w, h, left, right, top, bottom = 920, 384, 72, 34, 88, 74
+    pw, ph = w - left - right, h - top - bottom
+    y_max = max(25.0, ((int(max(max(float(by_reg[r]["cer_pct"]), PUBLISHED_BANGLAT5_CER[r]) for r in regions)) // 5) + 1) * 5.0)
+    s_mb, s_p = (s.get("onnx_export") or {}).get("total_mb"), s.get("params")
     s_tag = f"{s_p / 1e6:.2f}M, {s_mb} MB INT8" if (s_p and s_mb) else "37.36M, ~39 MB INT8"
-
-    lines = [svg_header(w, h, "Vashantor 5-region Bangladeshi dialect normalization CER vs published 247M BanglaT5")]
-    lines.append(f'  <text x="26" y="34" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="17" font-weight="800" fill="{PALETTE["ink"]}">Shobdo Sense ({s_tag}) vs Published 247M BanglaT5 (~1 GB) on Vashantor</text>')
-    lines.append(f'  <text x="26" y="56" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="{PALETTE["muted"]}">Character Error Rate (CER %, lower is better) across 5 Bangladeshi regional dialects. Region ID accuracy shown above each Shobdo bar.</text>')
-
-    for i in range(6):
-        val = y_max * i / 5
-        gy = top + plot_h - (val / y_max) * plot_h
-        lines.append(f'  <line x1="{left}" y1="{gy:.1f}" x2="{w - right}" y2="{gy:.1f}" stroke="{PALETTE["grid"]}" stroke-width="1"/>')
-        lines.append(f'  <text x="{left - 10}" y="{gy + 4:.1f}" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="{PALETTE["muted"]}">{val:.0f}%</text>')
-
-    group_w = plot_w / len(regions)
-    bar_w = min(46.0, group_w * 0.28)
+    lines = _start(w, h, "Vashantor 5-region Bangladeshi dialect normalization CER vs published 247M BanglaT5",
+                   f"Shobdo Sense ({s_tag}) vs Published 247M BanglaT5 (~1 GB) on Vashantor",
+                   "Character Error Rate (CER %, lower is better) across 5 Bangladeshi regional dialects. Region ID accuracy shown above each Shobdo bar.")
+    _grid(lines, "y", left, w - right, top, top + ph, 0.0, y_max, lambda v: f"{v:.0f}%")
+    gw, bw = pw / len(regions), min(46.0, pw / len(regions) * 0.28)
     for idx, reg in enumerate(regions):
-        cx = left + (idx + 0.5) * group_w
-        s_cer = float(by_reg[reg]["cer_pct"])
-        s_acc = float(by_reg[reg].get("region_acc_pct", 0.0))
-        b_cer = PUBLISHED_BANGLAT5_CER[reg]
-
-        sh = (s_cer / y_max) * plot_h
-        bh = (b_cer / y_max) * plot_h
-        sx = cx - bar_w - 4
-        bx = cx + 4
-        sy = top + plot_h - sh
-        by = top + plot_h - bh
-
-        lines.append(f'  <rect x="{sx:.1f}" y="{sy:.1f}" width="{bar_w:.1f}" height="{sh:.1f}" rx="4" fill="{PALETTE["green"]}"/>')
-        lines.append(f'  <text x="{sx + bar_w / 2:.1f}" y="{sy - 6:.1f}" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="{PALETTE["green"]}">{s_cer:.1f}%</text>')
-        lines.append(f'  <text x="{sx + bar_w / 2:.1f}" y="{sy - 20:.1f}" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="10" fill="{PALETTE["muted"]}">ID {s_acc:.0f}%</text>')
-
-        lines.append(f'  <rect x="{bx:.1f}" y="{by:.1f}" width="{bar_w:.1f}" height="{bh:.1f}" rx="4" fill="{PALETTE["slate"]}" opacity="0.55"/>')
-        lines.append(f'  <text x="{bx + bar_w / 2:.1f}" y="{by - 6:.1f}" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" fill="{PALETTE["slate"]}">{b_cer:.1f}%</text>')
-
-        lines.append(f'  <text x="{cx:.1f}" y="{top + plot_h + 22}" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="13" font-weight="700" fill="{PALETTE["ink"]}">{escape(reg)}</text>')
-
-    ly = h - 22
-    lines.append(f'  <rect x="{left}" y="{ly - 10}" width="12" height="12" rx="2" fill="{PALETTE["green"]}"/>')
-    lines.append(f'  <text x="{left + 18}" y="{ly}" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="{PALETTE["ink"]}">Shobdo Sense ({s_tag}, multi-task)</text>')
-    lines.append(f'  <rect x="{left + 350}" y="{ly - 10}" width="12" height="12" rx="2" fill="{PALETTE["slate"]}" opacity="0.55"/>')
-    lines.append(f'  <text x="{left + 368}" y="{ly}" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="{PALETTE["ink"]}">Published BanglaT5 (247M, ~1 GB, single-task)</text>')
-    lines.append("</svg>\n")
-    out_path.write_text("\n".join(lines), encoding="utf-8")
-    return True
+        cx, sc, sa, bc = left + (idx + 0.5) * gw, float(by_reg[reg]["cer_pct"]), float(by_reg[reg].get("region_acc_pct", 0.0)), PUBLISHED_BANGLAT5_CER[reg]
+        sh, bh, sx, bx = sc / y_max * ph, bc / y_max * ph, cx - bw - 4, cx + 4
+        sy, by = top + ph - sh, top + ph - bh
+        lines += [_rect(sx, sy, bw, sh, PALETTE["green"], rx=4), _txt(sx + bw / 2, sy - 6, f"{sc:.1f}%", sz=11, fill=PALETTE["green"], wt=700, anc="middle", mono=True),
+                  _txt(sx + bw / 2, sy - 20, f"ID {sa:.0f}%", sz=10, fill=PALETTE["muted"], anc="middle"),
+                  _rect(bx, by, bw, bh, PALETTE["slate"], rx=4, op=0.55), _txt(bx + bw / 2, by - 6, f"{bc:.1f}%", sz=11, fill=PALETTE["slate"], anc="middle", mono=True),
+                  _txt(cx, top + ph + 22, reg, sz=13, wt=700, anc="middle")]
+    _legend(lines, h - 22, [(left, "rect", PALETTE["green"], f"Shobdo Sense ({s_tag}, multi-task)", None),
+                            (left + 350, "rect", PALETTE["slate"], "Published BanglaT5 (247M, ~1 GB, single-task)", 0.55)])
+    return _save(out_path, lines)
 
 
 def build_phoneme_pca_svg(inside_data: dict, out_path: Path) -> bool:
-    pts = inside_data.get("phoneme_pca") or []
-    if not pts:
+    if not (pts := inside_data.get("phoneme_pca") or []):
         return False
-
-    w, h = 760, 440
-    pad_l, pad_r, pad_t, pad_b = 46, 36, 74, 52
-    colors = {
-        "oral_vowel": PALETTE["green"],
-        "nasal_vowel": PALETTE["red"],
-        "retroflex": PALETTE["ochre"],
-        "consonant": PALETTE["slate"],
-    }
-
-    lines = [svg_header(w, h, "2D PCA of 46 learned Bengali phoneme embeddings in Shobdo Voice")]
-    lines.append(f'  <text x="26" y="34" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="17" font-weight="800" fill="{PALETTE["ink"]}">Learned 46-Phoneme Embedding Geometry (2D PCA of Published Shobdo Voice)</text>')
-    lines.append(f'  <text x="26" y="54" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="{PALETTE["muted"]}">Oral vowels, nasalized vowels (ঁ), retroflexes (ট/ড/ড়), and Bengali consonants self-organize by articulatory class.</text>')
-
-    pw = w - pad_l - pad_r
-    ph = h - pad_t - pad_b
-    lines.append(f'  <rect x="{pad_l}" y="{pad_t}" width="{pw}" height="{ph}" rx="6" fill="{PALETTE["surface"]}" stroke="{PALETTE["border"]}"/>')
-    lines.append(f'  <line x1="{pad_l}" y1="{pad_t + ph / 2:.1f}" x2="{pad_l + pw}" y2="{pad_t + ph / 2:.1f}" stroke="{PALETTE["grid"]}" stroke-width="1"/>')
-    lines.append(f'  <line x1="{pad_l + pw / 2:.1f}" y1="{pad_t}" x2="{pad_l + pw / 2:.1f}" y2="{pad_t + ph}" stroke="{PALETTE["grid"]}" stroke-width="1"/>')
-
+    w, h, pl, pr, pt_y, pb = 760, 440, 46, 36, 74, 52
+    pw, ph = w - pl - pr, h - pt_y - pb
+    colors = {"oral_vowel": PALETTE["green"], "nasal_vowel": PALETTE["red"], "retroflex": PALETTE["ochre"], "consonant": PALETTE["slate"]}
+    lines = _start(w, h, "2D PCA of 46 learned Bengali phoneme embeddings in Shobdo Voice",
+                   "Learned 46-Phoneme Embedding Geometry (2D PCA of Published Shobdo Voice)",
+                   "Oral vowels, nasalized vowels (ঁ), retroflexes (ট/ড/ড়), and Bengali consonants self-organize by articulatory class.", sy=54)
+    lines += [_rect(pl, pt_y, pw, ph, PALETTE["surface"], rx=6, stroke=PALETTE["border"]),
+              _line(pl, pt_y + ph / 2, pl + pw, pt_y + ph / 2, PALETTE["grid"]), _line(pl + pw / 2, pt_y, pl + pw / 2, pt_y + ph, PALETTE["grid"])]
     for pt in pts:
-        grp = pt.get("group", "consonant")
-        if grp == "special":
-            continue
-        cx = pad_l + 24 + ((float(pt["x"]) + 1.0) / 2.0) * (pw - 48)
-        cy = pad_t + ph - 20 - ((float(pt["y"]) + 1.0) / 2.0) * (ph - 40)
-        col = colors.get(grp, PALETTE["slate"])
-        r = 5.4 if grp in ("retroflex", "nasal_vowel") else 4.0
-        lines.append(f'  <circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r}" fill="{col}" opacity="0.9"/>')
-        lines.append(f'  <text x="{cx + 7:.1f}" y="{cy + 4:.1f}" font-family="ui-monospace, Menlo, monospace" font-size="12" font-weight="600" fill="{col}">{escape(str(pt["symbol"]))}</text>')
-
-    ly = h - 18
-    legend = [
-        (pad_l, PALETTE["green"], "Oral vowels"),
-        (pad_l + 140, PALETTE["red"], "Nasal vowels (ঁ)"),
-        (pad_l + 305, PALETTE["ochre"], "Retroflexes (ট, ড, ড়)"),
-        (pad_l + 495, PALETTE["slate"], "Other consonants"),
-    ]
-    for lx, col, label in legend:
-        lines.append(f'  <circle cx="{lx + 5}" cy="{ly - 4}" r="4.5" fill="{col}"/>')
-        lines.append(f'  <text x="{lx + 15}" y="{ly}" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="{PALETTE["ink"]}">{escape(label)}</text>')
-    lines.append("</svg>\n")
-    out_path.write_text("\n".join(lines), encoding="utf-8")
-    return True
+        if (grp := pt.get("group", "consonant")) != "special":
+            cx, cy = pl + 24 + (float(pt["x"]) + 1.0) / 2.0 * (pw - 48), pt_y + ph - 20 - (float(pt["y"]) + 1.0) / 2.0 * (ph - 40)
+            col = colors.get(grp, PALETTE["slate"])
+            lines += [_dot(cx, cy, 5.4 if grp in ("retroflex", "nasal_vowel") else 4.0, col, op=0.9), _txt(cx + 7, cy + 4, str(pt["symbol"]), fill=col, wt=600, mono=True)]
+    _legend(lines, h - 18, [(pl, "circle", PALETTE["green"], "Oral vowels", None), (pl + 140, "circle", PALETTE["red"], "Nasal vowels (ঁ)", None),
+                            (pl + 305, "circle", PALETTE["ochre"], "Retroflexes (ট, ড, ড়)", None), (pl + 495, "circle", PALETTE["slate"], "Other consonants", None)])
+    return _save(out_path, lines)
 
 
 def build_sense_loop_svg(metrics: dict, out_path: Path) -> bool:
-    loops = ((metrics.get("sense") or {}).get("advanced_ablations") or {}).get("loop_depth_ablation") or []
-    if not loops:
+    if not (loops := ((metrics.get("sense") or {}).get("advanced_ablations") or {}).get("loop_depth_ablation") or []):
         return False
-
-    w, h = 880, 320
-    left, right, top, bottom = 72, 46, 80, 66
+    w, h, left, right, top, bottom = 880, 320, 72, 46, 80, 66
     pw, ph = w - left - right, h - top - bottom
-    max_cer = max(20.0, *(max(float(r["banglatlit_cer_pct"]), float(r["vashantor_cer_pct"])) for r in loops))
-    y_max = ((int(max_cer) // 5) + 1) * 5.0
-
-    lines = [svg_header(w, h, "Shobdo Sense looped encoder depth ablation (1 to 4 recurrent passes)")]
-    lines.append(f'  <text x="26" y="34" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="17" font-weight="800" fill="{PALETTE["ink"]}">Looped Encoder Depth Scaling (Same Weights Evaluated at 1 to {len(loops)} Loops)</text>')
-    lines.append(f'  <text x="26" y="56" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="{PALETTE["muted"]}">Held-out CER (%) on Vashantor regional dialects and BanglaTLit as recurrent encoder depth increases (lower is better).</text>')
-
-    for i in range(6):
-        val = y_max * i / 5
-        gy = top + ph - (val / y_max) * ph
-        lines.append(f'  <line x1="{left}" y1="{gy:.1f}" x2="{w - right}" y2="{gy:.1f}" stroke="{PALETTE["grid"]}" stroke-width="1"/>')
-        lines.append(f'  <text x="{left - 10}" y="{gy + 4:.1f}" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="{PALETTE["muted"]}">{val:.0f}%</text>')
-
-    pts_v, pts_t = [], []
-    for idx, r in enumerate(loops):
-        x = left + (pw / 2 if len(loops) == 1 else idx / (len(loops) - 1) * pw)
-        yv = top + ph - (float(r["vashantor_cer_pct"]) / y_max) * ph
-        yt = top + ph - (float(r["banglatlit_cer_pct"]) / y_max) * ph
-        pts_v.append((x, yv, r))
-        pts_t.append((x, yt, r))
-        lines.append(f'  <text x="{x:.1f}" y="{top + ph + 24}" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" font-weight="700" fill="{PALETTE["ink"]}">{r["loops"]} loop{"s" if r["loops"] > 1 else ""} ({r["effective_encoder_layers"]}L)</text>')
-
-    pv_d = " ".join(f'{"M" if i == 0 else "L"}{x:.1f},{y:.1f}' for i, (x, y, _) in enumerate(pts_v))
-    pt_d = " ".join(f'{"M" if i == 0 else "L"}{x:.1f},{y:.1f}' for i, (x, y, _) in enumerate(pts_t))
-    lines.append(f'  <path d="{pv_d}" fill="none" stroke="{PALETTE["red"]}" stroke-width="2.6"/>')
-    lines.append(f'  <path d="{pt_d}" fill="none" stroke="{PALETTE["green"]}" stroke-width="2.6"/>')
-
-    for x, y, r in pts_v:
-        lines.append(f'  <circle cx="{x:.1f}" cy="{y:.1f}" r="4.8" fill="{PALETTE["red"]}"/>')
-        lines.append(f'  <text x="{x:.1f}" y="{y - 10:.1f}" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700" fill="{PALETTE["red"]}">{float(r["vashantor_cer_pct"]):.1f}%</text>')
-    for x, y, r in pts_t:
-        lines.append(f'  <circle cx="{x:.1f}" cy="{y:.1f}" r="4.8" fill="{PALETTE["green"]}"/>')
-        lines.append(f'  <text x="{x:.1f}" y="{y + 18:.1f}" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700" fill="{PALETTE["green"]}">{float(r["banglatlit_cer_pct"]):.1f}%</text>')
-
-    ly = h - 14
-    lines.append(f'  <rect x="{left}" y="{ly - 10}" width="12" height="12" rx="2" fill="{PALETTE["red"]}"/>')
-    lines.append(f'  <text x="{left + 18}" y="{ly}" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="{PALETTE["ink"]}">Vashantor 5-Region Dialect CER</text>')
-    lines.append(f'  <rect x="{left + 250}" y="{ly - 10}" width="12" height="12" rx="2" fill="{PALETTE["green"]}"/>')
-    lines.append(f'  <text x="{left + 268}" y="{ly}" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="{PALETTE["ink"]}">BanglaTLit Official Test CER</text>')
-    lines.append("</svg>\n")
-    out_path.write_text("\n".join(lines), encoding="utf-8")
-    return True
+    y_max = ((int(max(20.0, *(max(float(r["banglatlit_cer_pct"]), float(r["vashantor_cer_pct"])) for r in loops))) // 5) + 1) * 5.0
+    lines = _start(w, h, "Shobdo Sense looped encoder depth ablation (1 to 4 recurrent passes)",
+                   f"Looped Encoder Depth Scaling (Same Weights Evaluated at 1 to {len(loops)} Loops)",
+                   "Held-out CER (%) on Vashantor regional dialects and BanglaTLit as recurrent encoder depth increases (lower is better).")
+    _grid(lines, "y", left, w - right, top, top + ph, 0.0, y_max, lambda v: f"{v:.0f}%")
+    xs = [left + (pw / 2 if len(loops) == 1 else i / (len(loops) - 1) * pw) for i in range(len(loops))]
+    lines += [_txt(x, top + ph + 24, f'{r["loops"]} loop{"s" if r["loops"] > 1 else ""} ({r["effective_encoder_layers"]}L)', sz=12.5, wt=700, anc="middle") for x, r in zip(xs, loops)]
+    for col, key, dy in ((PALETTE["red"], "vashantor_cer_pct", -10), (PALETTE["green"], "banglatlit_cer_pct", 18)):
+        pts = [(x, top + ph - float(r[key]) / y_max * ph) for x, r in zip(xs, loops)]
+        lines.append(_path(pts, col))
+        for (x, y), r in zip(pts, loops):
+            lines += [_dot(x, y, 4.8, col), _txt(x, y + dy, f"{float(r[key]):.1f}%", sz=11.5, fill=col, wt=700, anc="middle", mono=True)]
+    _legend(lines, h - 14, [(left, "rect", PALETTE["red"], "Vashantor 5-Region Dialect CER", None), (left + 250, "rect", PALETTE["green"], "BanglaTLit Official Test CER", None)])
+    return _save(out_path, lines)
 
 
 def build_sense_convergence_svg(metrics: dict, out_path: Path) -> bool:
-    curve = (metrics.get("sense") or {}).get("training_curve") or []
-    if len(curve) < 2:
+    if len(curve := (metrics.get("sense") or {}).get("training_curve") or []) < 2:
         return False
-
-    w, h = 880, 320
-    left, right, top, bottom = 72, 38, 80, 58
-    pw, ph = w - left - right, h - top - bottom
-    max_step = max(int(pt["step"]) for pt in curve)
+    w, h, left, right, top, bottom = 880, 320, 72, 38, 80, 58
+    pw, ph, max_step = w - left - right, h - top - bottom, max(int(pt["step"]) for pt in curve)
     vals = [float(pt["val_nll"]) for pt in curve] + [float(pt["train_loss"]) for pt in curve if "train_loss" in pt]
-    y_min = max(0.0, min(vals) - 0.15)
-    y_max = max(vals) + 0.15
-
-    lines = [svg_header(w, h, "Shobdo Sense training and validation NLL convergence curve")]
-    lines.append(f'  <text x="26" y="34" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="17" font-weight="800" fill="{PALETTE["ink"]}">Shobdo Sense Convergence Trajectory ({max_step:,} Steps with R-Drop &amp; Cosine SWA)</text>')
-    lines.append(f'  <text x="26" y="56" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="{PALETTE["muted"]}">Held-out validation token negative log-likelihood (NLL) and smoothed training loss across optimization steps (lower is better).</text>')
-
-    for i in range(5):
-        v = y_min + (y_max - y_min) * i / 4
-        gy = top + ph - ((v - y_min) / max(y_max - y_min, 1e-6)) * ph
-        lines.append(f'  <line x1="{left}" y1="{gy:.1f}" x2="{w - right}" y2="{gy:.1f}" stroke="{PALETTE["grid"]}" stroke-width="1"/>')
-        lines.append(f'  <text x="{left - 10}" y="{gy + 4:.1f}" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="{PALETTE["muted"]}">{v:.2f}</text>')
-
-    for i in range(5):
-        st = max_step * i / 4
-        gx = left + (st / max(max_step, 1)) * pw
-        lines.append(f'  <text x="{gx:.1f}" y="{top + ph + 20}" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="{PALETTE["muted"]}">{int(st):,}</text>')
-
-    val_pts, tr_pts = [], []
-    for pt in curve:
-        x = left + (float(pt["step"]) / max(max_step, 1)) * pw
-        yv = top + ph - ((float(pt["val_nll"]) - y_min) / max(y_max - y_min, 1e-6)) * ph
-        val_pts.append((x, yv, pt))
-        if "train_loss" in pt:
-            yt = top + ph - ((float(pt["train_loss"]) - y_min) / max(y_max - y_min, 1e-6)) * ph
-            tr_pts.append((x, yt))
-
+    y_min, y_max = max(0.0, min(vals) - 0.15), max(vals) + 0.15
+    span = max(y_max - y_min, 1e-6)
+    lines = _start(w, h, "Shobdo Sense training and validation NLL convergence curve",
+                   f"Shobdo Sense Convergence Trajectory ({max_step:,} Steps with R-Drop & Cosine SWA)",
+                   "Held-out validation token negative log-likelihood (NLL) and smoothed training loss across optimization steps (lower is better).")
+    _grid(lines, "y", left, w - right, top, top + ph, y_min, y_max, lambda v: f"{v:.2f}", n=4)
+    lines += [_txt(left + (max_step * i / 4) / max(max_step, 1) * pw, top + ph + 20, f"{int(max_step * i / 4):,}", sz=11, fill=PALETTE["muted"], anc="middle") for i in range(5)]
+    val_pts = [(left + float(p["step"]) / max(max_step, 1) * pw, top + ph - (float(p["val_nll"]) - y_min) / span * ph) for p in curve]
+    tr_pts = [(left + float(p["step"]) / max(max_step, 1) * pw, top + ph - (float(p["train_loss"]) - y_min) / span * ph) for p in curve if "train_loss" in p]
     if tr_pts:
-        td = " ".join(f'{"M" if i == 0 else "L"}{x:.1f},{y:.1f}' for i, (x, y) in enumerate(tr_pts))
-        lines.append(f'  <path d="{td}" fill="none" stroke="{PALETTE["slate"]}" stroke-width="1.8" stroke-dasharray="5,4" opacity="0.7"/>')
-    vd = " ".join(f'{"M" if i == 0 else "L"}{x:.1f},{y:.1f}' for i, (x, y, _) in enumerate(val_pts))
-    lines.append(f'  <path d="{vd}" fill="none" stroke="{PALETTE["green"]}" stroke-width="2.6"/>')
-    last_x, last_y, last_pt = val_pts[-1]
-    lines.append(f'  <circle cx="{last_x:.1f}" cy="{last_y:.1f}" r="4.5" fill="{PALETTE["green"]}"/>')
-    lines.append(f'  <text x="{last_x - 8:.1f}" y="{last_y - 10:.1f}" text-anchor="end" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700" fill="{PALETTE["green"]}">val_nll {float(last_pt["val_nll"]):.4f}</text>')
-
-    ly = h - 12
-    lines.append(f'  <rect x="{left}" y="{ly - 10}" width="12" height="12" rx="2" fill="{PALETTE["green"]}"/>')
-    lines.append(f'  <text x="{left + 18}" y="{ly}" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="{PALETTE["ink"]}">Validation NLL</text>')
-    lines.append(f'  <line x1="{left + 150}" y1="{ly - 4}" x2="{left + 174}" y2="{ly - 4}" stroke="{PALETTE["slate"]}" stroke-width="2" stroke-dasharray="5,4"/>')
-    lines.append(f'  <text x="{left + 182}" y="{ly}" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="{PALETTE["ink"]}">Training loss (CE + R-Drop)</text>')
-    lines.append("</svg>\n")
-    out_path.write_text("\n".join(lines), encoding="utf-8")
-    return True
+        lines.append(_path(tr_pts, PALETTE["slate"], w=1.8, dash="5,4", op=0.7))
+    lx, ly = val_pts[-1]
+    lines += [_path(val_pts, PALETTE["green"]), _dot(lx, ly, 4.5, PALETTE["green"]),
+              _txt(lx - 8, ly - 10, f'val_nll {float(curve[-1]["val_nll"]):.4f}', sz=11.5, fill=PALETTE["green"], wt=700, anc="end", mono=True)]
+    _legend(lines, h - 12, [(left, "rect", PALETTE["green"], "Validation NLL", None), (left + 150, "line", PALETTE["slate"], "Training loss (CE + R-Drop)", None)])
+    return _save(out_path, lines)
 
 
 def generate_all_charts(repo_root: Path) -> list[str]:
     charts_dir = repo_root / "docs" / "charts"
     charts_dir.mkdir(parents=True, exist_ok=True)
-    written: list[str] = []
-
-    metrics_path = repo_root / "web" / "assets" / "metrics.json"
-    metrics = json.loads(metrics_path.read_text(encoding="utf-8")) if metrics_path.exists() else None
-
+    mp, ip = repo_root / "web" / "assets" / "metrics.json", repo_root / "web" / "assets" / "inside_data.json"
+    metrics = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else None
+    inside = json.loads(ip.read_text(encoding="utf-8")) if ip.exists() else None
     arch = charts_dir / "architecture_overview.svg"
     build_architecture_svg(arch, metrics)
-    written.append(str(arch.relative_to(repo_root)))
-
-    if metrics is not None:
-        va = charts_dir / "voice_ablation.svg"
-        if build_voice_ablation_svg(metrics, va):
-            written.append(str(va.relative_to(repo_root)))
-        vd = charts_dir / "vashantor_dialects.svg"
-        if build_vashantor_svg(metrics, vd):
-            written.append(str(vd.relative_to(repo_root)))
-        sl = charts_dir / "sense_loop_ablation.svg"
-        if build_sense_loop_svg(metrics, sl):
-            written.append(str(sl.relative_to(repo_root)))
-        sc = charts_dir / "sense_convergence.svg"
-        if build_sense_convergence_svg(metrics, sc):
-            written.append(str(sc.relative_to(repo_root)))
-
-    inside_path = repo_root / "web" / "assets" / "inside_data.json"
-    if inside_path.exists():
-        inside = json.loads(inside_path.read_text(encoding="utf-8"))
-        pca = charts_dir / "phoneme_pca.svg"
-        if build_phoneme_pca_svg(inside, pca):
-            written.append(str(pca.relative_to(repo_root)))
-        ls = charts_dir / "layer_lesion_sweep.svg"
-        if build_layer_lesion_svg(inside, ls):
-            written.append(str(ls.relative_to(repo_root)))
-
+    written = [str(arch.relative_to(repo_root))]
+    for data, fname, fn in ((metrics, "voice_ablation.svg", build_voice_ablation_svg), (metrics, "vashantor_dialects.svg", build_vashantor_svg),
+                            (metrics, "sense_loop_ablation.svg", build_sense_loop_svg), (metrics, "sense_convergence.svg", build_sense_convergence_svg),
+                            (inside, "phoneme_pca.svg", build_phoneme_pca_svg), (inside, "layer_lesion_sweep.svg", build_layer_lesion_svg)):
+        if data is not None and fn(data, charts_dir / fname):
+            written.append(str((charts_dir / fname).relative_to(repo_root)))
     return written
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[1])
-    args = parser.parse_args()
-    written = generate_all_charts(args.repo_root)
-    print("Generated charts:", written)
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[1])
+    print("Generated charts:", generate_all_charts(p.parse_args().repo_root))
 
 
 if __name__ == "__main__":

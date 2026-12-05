@@ -1,62 +1,34 @@
-# Adapted from tiny-voca by Muhammed Nazeem, commit 28e0722 (Apache-2.0; see LICENSES/Apache-2.0.txt
-# and THIRD_PARTY_NOTICES.md). File: src/tiny_voca/model.py. Changes for Alpa: the model is named Alpa; the per-token
-# stress input is the syllable weight (0 none, 1 laghu, 2 guru); the docstring and one comment are reworded; ``Polish``,
-# ``Shaping`` and the code that applies them when speaking are Alpa's own.
-
-"""Alpa: feed-forward transformer with a pitch-driven source-filter head.
-
-All weights start random. Tensor conventions: hidden [B,T,C], frame features
-[B,T], waveform [B,S]. Acoustic frame i is centred on sample ``i * hop``.
-
-    phoneme + syllable weight + voice -> transformer encoder -> duration predictor
-        -> repeat tokens by duration (supervised durations while training)
-        -> frame transformer A -> pitch / voicing / energy
-        -> frame transformer B -> filter parameters
-        -> harmonic pulse train (from pitch) and noise, each shaped by its
-           time-varying filter in the STFT domain -> 24 kHz waveform
-
-The waveform head has no neural upsampling network. The oscillator supplies the
-periodicity that a tiny decoder cannot render reliably on its own; the network
-only has to predict slowly varying spectral envelopes (complex cepstra), which
-is what keeps the voice from sounding buzzy or unstable at this size.
-"""
-
-import math
+# Adapted from tiny-voca (Apache-2.0) and Alpa (Apache-2.0) for Shobdo Voice (Bengali source-filter TTS).
+"""Shobdo Voice: feed-forward transformer with a pitch-driven source-filter head and zero-retrain Polish."""
 from dataclasses import dataclass
+from functools import lru_cache
+import math
 from typing import NamedTuple
 import torch
 from torch import nn
 from torch.nn import functional as F
+
 from .config import Config
 from .text import PHONE_IDS, SYMBOL_TO_ID, VOWELS
 
-
 def length_mask(lengths, size=None):
-    size = int(lengths.max()) if size is None else size
-    return torch.arange(size, device=lengths.device)[None, :] < lengths[:, None]
-
+    return torch.arange(int(lengths.max()) if size is None else size, device=lengths.device)[None, :] < lengths[:, None]
 
 def rotary_table(size, width, device):
-    inverse = 1.0 / (10000 ** (torch.arange(0, width, 2, device=device, dtype=torch.float32) / width))
-    angle = torch.arange(size, device=device, dtype=torch.float32)[:, None] * inverse[None]
+    inv = 1.0 / (10000 ** (torch.arange(0, width, 2, device=device, dtype=torch.float32) / width))
+    angle = torch.arange(size, device=device, dtype=torch.float32)[:, None] * inv[None]
     return angle.cos(), angle.sin()
-
 
 def rotate(x, table):
     cos, sin = table[0].to(x.dtype), table[1].to(x.dtype)
     a, b = x[..., 0::2], x[..., 1::2]
     return torch.stack((a * cos - b * sin, a * sin + b * cos), dim=-1).flatten(-2)
 
-
 class Attention(nn.Module):
-    """Self-attention with rotary (relative) positions: no absolute position
-    table, so utterances longer than those seen in training stay in range."""
-
     def __init__(self, channels, heads, dropout):
         super().__init__()
         self.heads, self.dropout = heads, dropout
-        self.qkv = nn.Linear(channels, 3 * channels)
-        self.out = nn.Linear(channels, channels)
+        self.qkv, self.out = nn.Linear(channels, 3 * channels), nn.Linear(channels, channels)
 
     def forward(self, x, mask, table):
         b, t, c = x.shape
@@ -65,140 +37,86 @@ class Attention(nn.Module):
                                            dropout_p=self.dropout if self.training else 0.0)
         return self.out(y.transpose(1, 2).reshape(b, t, c))
 
-
 class Block(nn.Module):
     def __init__(self, c, use_attention: bool = True):
         super().__init__()
         self.use_attention = use_attention
-        if use_attention:
-            self.norm1 = nn.LayerNorm(c.channels)
-            self.attention = Attention(c.channels, c.heads, c.dropout)
-        else:
-            self.norm1 = None
-            self.attention = None
+        self.norm1 = nn.LayerNorm(c.channels) if use_attention else None
+        self.attention = Attention(c.channels, c.heads, c.dropout) if use_attention else None
         self.norm2 = nn.LayerNorm(c.channels)
         self.depthwise = nn.Conv1d(c.channels, c.channels, c.kernel, padding=c.kernel // 2, groups=c.channels)
-        self.expand = nn.Linear(c.channels, c.feedforward)
-        self.project = nn.Linear(c.feedforward, c.channels)
+        self.expand, self.project = nn.Linear(c.channels, c.feedforward), nn.Linear(c.feedforward, c.channels)
         self.dropout = nn.Dropout(c.dropout)
 
     def forward(self, x, mask, table):
         keep = mask[..., None]
         if self.use_attention and self.attention is not None and self.norm1 is not None:
             x = (x + self.dropout(self.attention(self.norm1(x), mask, table))) * keep
-        # Mask before the convolution so padded positions cannot leak back in.
         y = self.depthwise((self.norm2(x) * keep).transpose(1, 2)).transpose(1, 2)
-        y = self.project(self.dropout(F.gelu(self.expand(y))))
-        return (x + self.dropout(y)) * keep
-
+        return (x + self.dropout(self.project(self.dropout(F.gelu(self.expand(y)))))) * keep
 
 class Stack(nn.Module):
     def __init__(self, c, layers, use_attention: bool = True):
         super().__init__()
         self.blocks = nn.ModuleList(Block(c, use_attention=use_attention) for _ in range(layers))
-        self.norm = nn.LayerNorm(c.channels)
-        self.width = c.channels // c.heads
-        self.use_attention = use_attention
+        self.norm, self.width, self.use_attention = nn.LayerNorm(c.channels), c.channels // c.heads, use_attention
+        if use_attention:
+            self.register_buffer("_inv_freq", 1.0 / (10000 ** (torch.arange(0, self.width, 2, dtype=torch.float32) / self.width)), persistent=False)
 
     def forward(self, x, mask):
-        table = rotary_table(x.shape[1], self.width, x.device) if self.use_attention else None
-        for block in self.blocks:
-            x = block(x, mask, table)
+        table = None
+        if self.use_attention:
+            angle = torch.arange(x.shape[1], device=x.device, dtype=torch.float32)[:, None] * self._inv_freq[None]
+            table = (angle.cos(), angle.sin())
+        for block in self.blocks: x = block(x, mask, table)
         return self.norm(x) * mask[..., None]
-
 
 class Predictor(nn.Module):
     def __init__(self, c, outputs):
         super().__init__()
         p = c.predictor_channels
-        self.conv1 = nn.Conv1d(c.channels, p, 3, padding=1)
-        self.conv2 = nn.Conv1d(p, p, 3, padding=1)
-        self.norm1, self.norm2 = nn.LayerNorm(p), nn.LayerNorm(p)
-        self.drop = nn.Dropout(c.dropout)
-        self.out = nn.Linear(p, outputs)
+        self.conv1, self.conv2 = nn.Conv1d(c.channels, p, 3, padding=1), nn.Conv1d(p, p, 3, padding=1)
+        self.norm1, self.norm2, self.drop, self.out = nn.LayerNorm(p), nn.LayerNorm(p), nn.Dropout(c.dropout), nn.Linear(p, outputs)
 
     def forward(self, x, mask):
-        x = self.conv1((x * mask[..., None]).transpose(1, 2)).transpose(1, 2)
-        x = self.drop(self.norm1(F.gelu(x))) * mask[..., None]
-        x = self.conv2(x.transpose(1, 2)).transpose(1, 2)
-        x = self.drop(self.norm2(F.gelu(x)))
-        return self.out(x) * mask[..., None]
+        m = mask[..., None]
+        x = self.drop(self.norm1(F.gelu(self.conv1((x * m).transpose(1, 2)).transpose(1, 2)))) * m
+        return self.out(self.drop(self.norm2(F.gelu(self.conv2(x.transpose(1, 2)).transpose(1, 2))))) * m
 
+def dirichlet_pulses(theta, freq, sample_rate, limit, eps=1e-7):
+    harm = (limit * sample_rate / freq).clamp_min(1.0)
+    whole, denom = torch.floor(harm), 2 * torch.sin(theta / 2)
+    tiny = denom.abs() < eps
+    core = torch.where(tiny, whole, torch.sin((whole + 0.5) * theta) / torch.where(tiny, torch.ones_like(denom), denom) - 0.5)
+    return (core + (harm - whole) * torch.cos((whole + 1) * theta)) * torch.sqrt(2.0 / harm)
 
 def pulse_train(f0, sample_rate, hop, limit=0.47, phase=None):
-    """Band-limited pulse train [B, T*hop] with unit power for f0 [B, T] in Hz.
-
-    Frame values sit at samples i*hop and are interpolated in the log domain.
-    The sum of all harmonics below ``limit * sample_rate`` has the closed form
-    sin((K+1/2)x) / (2 sin(x/2)) - 1/2; the top harmonic fades in and out so the
-    signal stays continuous while the pitch glides. Float64 keeps the phase exact.
-    """
-    frames = f0.shape[1]
     knots = torch.log(f0.double().clamp_min(1.0))
     knots = torch.cat((knots, knots[:, -1:]), dim=1)
-    position = torch.arange(frames * hop, device=f0.device, dtype=torch.float64) / hop
-    low = position.floor().long()
-    weight = position - low
-    frequency = torch.exp(knots[:, low] * (1 - weight) + knots[:, low + 1] * weight)
-    theta = 2 * math.pi * torch.cumsum(frequency / sample_rate, dim=1)
-    if phase is not None:
-        theta = theta + phase.double()[:, None]
-    theta = torch.remainder(theta, 2 * math.pi)
-    harmonics = (limit * sample_rate / frequency).clamp_min(1.0)
-    whole = torch.floor(harmonics)
-    denominator = 2 * torch.sin(theta / 2)
-    tiny = denominator.abs() < 1e-7
-    core = torch.where(tiny, whole, torch.sin((whole + 0.5) * theta) / torch.where(tiny, torch.ones_like(denominator), denominator) - 0.5)
-    wave = core + (harmonics - whole) * torch.cos((whole + 1) * theta)
-    return (wave * torch.sqrt(2.0 / harmonics)).float()
-
+    pos = torch.arange(f0.shape[1] * hop, device=f0.device, dtype=torch.float64) / hop
+    low = pos.floor().long(); w = pos - low
+    freq = torch.exp(knots[:, low] * (1 - w) + knots[:, low + 1] * w)
+    theta = 2 * math.pi * torch.cumsum(freq / sample_rate, dim=1)
+    if phase is not None: theta = theta + phase.double()[:, None]
+    return dirichlet_pulses(torch.remainder(theta, 2 * math.pi), freq, sample_rate, limit, 1e-7).float()
 
 def filtered(source, response, fft, hop, window):
-    """Time-varying filtering: response [B, frames, bins] multiplies the STFT."""
-    spectrum = torch.stft(source, fft, hop, window=window, center=True, pad_mode="constant", return_complex=True)
-    if spectrum.shape[-1] != response.shape[1]:
-        raise ValueError("filter frames do not match the source")
-    return torch.istft(spectrum * response.transpose(1, 2), fft, hop, window=window, center=True, length=source.shape[-1])
-
+    spec = torch.stft(source, fft, hop, window=window, center=True, pad_mode="constant", return_complex=True)
+    if spec.shape[-1] != response.shape[1]: raise ValueError("filter frames do not match the source")
+    return torch.istft(spec * response.transpose(1, 2), fft, hop, window=window, center=True, length=source.shape[-1])
 
 def cepstrum_response(causal, anticausal, fft):
-    """Complex frequency response exp(FFT(cepstrum)). Causal coefficients give a
-    minimum-phase filter; anticausal ones add a maximum-phase part (glottal pulse)."""
-    buffer = causal.new_zeros(*causal.shape[:-1], fft)
-    buffer[..., :causal.shape[-1]] = causal
-    if anticausal is not None:
-        buffer[..., fft - anticausal.shape[-1]:] = anticausal.flip(-1)
-    spectrum = torch.fft.rfft(buffer, dim=-1)
-    return torch.polar(torch.exp(spectrum.real.clamp(-14, 6)), spectrum.imag)
+    buf = causal.new_zeros(*causal.shape[:-1], fft)
+    buf[..., :causal.shape[-1]] = causal
+    if anticausal is not None: buf[..., fft - anticausal.shape[-1]:] = anticausal.flip(-1)
+    spec = torch.fft.rfft(buf, dim=-1)
+    return torch.polar(torch.exp(spec.real.clamp(-14, 6)), spec.imag)
 
-
-# Sounds by how they are voiced, for ``Polish``: vowels, nasals and semivowels; stops and ज; sibilants and च.
-OPEN = VOWELS + tuple("NnmylrR")
-STOPS = tuple("kgjwqtdpb")
-HISS = tuple("cSs")
-NO_PULSES, ALL_PULSES = -1e5, 1e6       # frequency limits (Hz) that mean "noise everywhere" and "pulses everywhere"
-
+OPEN, STOPS, HISS = VOWELS + tuple("NnmylrR"), tuple("kgjwqtdpb"), tuple("cSs")
+NO_PULSES, ALL_PULSES = -1e5, 1e6
 
 @dataclass(frozen=True)
 class Polish:
-    """Corrections made while speaking; the weights are not touched.
-
-    The harmonic branch was trained with a pulse train as its only source, and the network learnt to build hiss,
-    breath and bursts out of those pulses as well, which a listener hears as a second, metallic voice inside the
-    consonants. Here every frame gets a frequency limit from the sound it belongs to. Below the limit the branch
-    is fed the pulses, above it white noise of the same power:
-
-    * sibilants and च: noise at every frequency;
-    * stops and ज: pulses below ``consonant_limit`` only; ह the same where the frame is voiced, else noise;
-    * visarga: pulses where the frame is voiced, else noise;
-    * vowels, nasals and semivowels: pulses up to ``open_limit``, above which a real voice is breath.
-
-    The other settings: the predicted pitch is averaged over ``pitch_smooth`` frames either side (triangular
-    weights); in vowels, nasals and semivowels the peaks and valleys of the spectral envelope are stretched by
-    ``sharpen`` (cepstral coefficients ``sharpen_from`` up to ``sharpen_to``, with the loudness of each broad
-    band put back); in vowels the noise branch is held ``noise_cap`` dB under the harmonic branch; and the top
-    of the spectrum is lifted by ``treble`` dB (from 2 kHz, in full from 5 kHz). The values were chosen against
-    the recordings and by ear: docs/runs, runs 20 to 22."""
     pitch_smooth: int = 3
     consonant_limit: float = 1000.0
     open_limit: float = 4500.0
@@ -208,192 +126,151 @@ class Polish:
     noise_cap: float = -15.0
     treble: float = 4.0
 
-
 class Shaping(NamedTuple):
-    """What ``SourceFilter`` needs to apply a ``Polish``: per-frame controls and the replacement noise."""
     polish: Polish
-    limits: torch.Tensor        # [B, frames] Hz: pulses below, noise above
-    open: torch.Tensor          # [B, frames] bool: vowel, nasal or semivowel
-    vowel: torch.Tensor         # [B, frames] bool
-    breath: torch.Tensor        # [B, samples] white noise, unit variance
+    limits: torch.Tensor
+    open: torch.Tensor
+    vowel: torch.Tensor
+    breath: torch.Tensor
 
+def polish_limits(kind, voiced, p, ref):
+    fill = lambda v: torch.full_like(ref, v)
+    lim = torch.where(kind == 1, fill(p.open_limit), fill(ALL_PULSES))
+    lim = torch.where(kind == 2, fill(p.consonant_limit), lim)
+    lim = torch.where(kind == 3, fill(NO_PULSES), lim)
+    lim = torch.where(kind == 4, torch.where(voiced, fill(p.consonant_limit), fill(NO_PULSES)), lim)
+    return torch.where((kind == 5) & ~voiced, fill(NO_PULSES), lim)
 
+def sharpen_masks(c, p, device=None):
+    chosen, mirror = torch.zeros(c.cep_causal, device=device), torch.zeros(c.cep_anti, device=device)
+    chosen[p.sharpen_from:p.sharpen_to] = 1
+    mirror[max(p.sharpen_from - 1, 0):max(p.sharpen_to - 1, 0)] = 1
+    return chosen, mirror
+
+def pitch_smooth_kernel(reach, dtype=torch.float32, device=None):
+    k = torch.cat((torch.arange(1, reach + 2, device=device), torch.arange(reach, 0, -1, device=device))).to(dtype)
+    return (k / k.sum())[None, None]
+
+def mix_keep(limit, freq):
+    width = torch.where(limit > 2000, torch.full_like(limit, 350.0), torch.full_like(limit, 120.0))
+    return F.avg_pool1d(F.pad(torch.sigmoid((limit[:, None] - freq[None, :, None]) / width[:, None]), (1, 1), mode="replicate"), 3, 1)
+
+def frame_pos_features(frame, ends, durations, index, dtype):
+    owned = durations.gather(1, index).clamp_min(1)
+    rel = ((frame - (ends.gather(1, index) - durations.gather(1, index))).to(dtype) + 0.5) / owned
+    return torch.stack((rel, 1 - rel, torch.log1p(owned.to(dtype)) / 4), dim=-1)
+
+@lru_cache(maxsize=16)
 def treble_kernel(gain_db, sample_rate, taps=129):
-    """Zero-phase filter that lifts the top of the spectrum: nothing below 2 kHz, ``gain_db`` from 5 kHz up."""
-    size = 1024
-    frequency = torch.fft.rfftfreq(size, 1 / sample_rate).clamp_min(1.0)
-    rise = (torch.log2(frequency / 2000.0) / math.log2(2.5)).clamp(0, 1)
-    kernel = torch.fft.irfft(10 ** (gain_db * rise / 20), n=size).roll(taps // 2)[:taps]
-    return kernel * torch.hann_window(taps, periodic=False)
+    freq = torch.fft.rfftfreq(1024, 1 / sample_rate).clamp_min(1.0)
+    rise = (torch.log2(freq / 2000.0) / math.log2(2.5)).clamp(0, 1)
+    return torch.fft.irfft(10 ** (gain_db * rise / 20), n=1024).roll(taps // 2)[:taps] * torch.hann_window(taps, periodic=False)
 
+def _seeded_noise(frame_lengths, hop, seed):
+    return nn.utils.rnn.pad_sequence([torch.randn(int(n) * hop, generator=torch.Generator().manual_seed(seed + i)) for i, n in enumerate(frame_lengths)], batch_first=True)
 
 class SourceFilter(nn.Module):
-    """Harmonic-plus-noise synthesis controlled per frame by two linear heads."""
-
     def __init__(self, c):
         super().__init__()
-        self.config = c
-        self.harmonic_steps, self.noise_steps = c.hop // c.synth_hop, c.hop // c.noise_hop
+        self.config, self.harmonic_steps, self.noise_steps = c, c.hop // c.synth_hop, c.hop // c.noise_hop
         self.harmonic = nn.Linear(c.channels, c.cep_causal + c.cep_anti + self.harmonic_steps)
         self.noise = nn.Linear(c.channels, c.noise_cep + self.noise_steps)
-        for head, level in ((self.harmonic, -1.5), (self.noise, -2.5)):   # start quiet and spectrally flat
-            nn.init.zeros_(head.weight)
-            nn.init.zeros_(head.bias)
-            head.bias.data[0] = level
-
-        def lifter(size, first):
-            scale = 1.0 / (1.0 + torch.arange(first, first + size, dtype=torch.float32) / 4)
-            if first == 0:
-                scale[0] = 2.0      # coefficient 0 is the log gain and needs range
-            return scale
-        self.register_buffer("causal_lifter", lifter(c.cep_causal, 0), persistent=False)
-        self.register_buffer("anti_lifter", lifter(c.cep_anti, 1), persistent=False)
-        self.register_buffer("noise_lifter", lifter(c.noise_cep, 0), persistent=False)
-        self.register_buffer("synth_window", torch.hann_window(c.synth_fft), persistent=False)
-        self.register_buffer("noise_window", torch.hann_window(c.noise_fft), persistent=False)
-        # For ``Polish``: four broad bands of the harmonic filter, and weights that turn one gain per band into a
-        # smooth gain per frequency (straight lines between the band centres, level outside them).
-        frequency = torch.arange(c.synth_fft // 2 + 1) * (c.sample_rate / c.synth_fft)
+        for head, level in ((self.harmonic, -1.5), (self.noise, -2.5)):
+            nn.init.zeros_(head.weight); nn.init.zeros_(head.bias); head.bias.data[0] = level
+        lifter = lambda n, first: torch.cat((torch.tensor([2.0]), 1.0 / (1.0 + torch.arange(1, n, dtype=torch.float32) / 4))) if first == 0 else 1.0 / (1.0 + torch.arange(first, first + n, dtype=torch.float32) / 4)
+        cl, al = lifter(c.cep_causal, 0), lifter(c.cep_anti, 1)
+        freq = torch.arange(c.synth_fft // 2 + 1) * (c.sample_rate / c.synth_fft)
         edges, centres = (0.0, 1000.0, 2500.0, 5000.0, float("inf")), torch.tensor([500.0, 1750.0, 3750.0, 8500.0])
-        self.register_buffer("band_mask", torch.stack([((frequency >= lo) & (frequency < hi)).float() for lo, hi in zip(edges, edges[1:])]), persistent=False)
-        inside = frequency.clamp(float(centres[0]), float(centres[-1]))
+        inside = freq.clamp(float(centres[0]), float(centres[-1]))
         upper = torch.bucketize(inside, centres).clamp(1, len(centres) - 1)
         share = (inside - centres[upper - 1]) / (centres[upper] - centres[upper - 1])
-        weight = torch.zeros(len(centres), len(frequency))
-        weight[upper - 1, torch.arange(len(frequency))] = 1 - share
-        weight[upper, torch.arange(len(frequency))] += share
-        self.register_buffer("band_weight", weight, persistent=False)
-        self.register_buffer("synth_frequency", frequency, persistent=False)
+        weight, idx = torch.zeros(len(centres), len(freq)), torch.arange(len(freq))
+        weight[upper - 1, idx] = 1 - share; weight[upper, idx] += share
+        for name, buf in (
+            ("causal_lifter", cl), ("anti_lifter", al), ("_harmonic_lifter", torch.cat((cl, al))),
+            ("noise_lifter", lifter(c.noise_cep, 0)), ("synth_window", torch.hann_window(c.synth_fft)),
+            ("noise_window", torch.hann_window(c.noise_fft)), ("band_weight", weight), ("synth_frequency", freq),
+            ("band_mask", torch.stack([((freq >= lo) & (freq < hi)).float() for lo, hi in zip(edges, edges[1:])])),
+            ("_rumble_cut", torch.sigmoid((freq - 90.0) / 12.0)[:, None]),
+        ):
+            self.register_buffer(name, buf, persistent=False)
 
     @staticmethod
-    def _take(values, index):
-        return values.gather(1, index[..., None].expand(-1, -1, values.shape[-1]))
+    def _take(values, index): return values.gather(1, index[..., None].expand(-1, -1, values.shape[-1]))
 
     def _subframes(self, frames, lengths, steps):
-        """Sub-frame j uses frame j // steps; indices past an utterance's end
-        repeat its last sub-frame so padding never changes real audio. Two extra
-        sub-frames cover the half window of zeros appended to the source."""
         sub = torch.arange(steps * frames + 3, device=lengths.device)[None].expand(len(lengths), -1)
         return torch.minimum(sub, (steps * lengths - 1).clamp_min(0)[:, None])
 
     @staticmethod
     def _shape(source, response, fft, hop, window):
-        # Half a window of trailing zeros: the frames around an utterance's end are
-        # then the same whether it stands alone or is padded inside a batch.
         return filtered(F.pad(source, (0, fft // 2)), response, fft, hop, window)[:, :source.shape[-1]]
 
     def forward(self, hidden, f0, lengths, noise=None, phase=None, shaping=None):
-        c = self.config
-        frames = hidden.shape[1]
+        c, frames = self.config, hidden.shape[1]
         samples = frames * c.hop
         with torch.autocast(device_type=hidden.device.type, enabled=False):
             hidden = hidden.float()
-            audible = length_mask(lengths * c.hop, samples)
-            last = (lengths - 1).clamp_min(0)[:, None]
-            # Harmonic branch: envelope interpolated between frames, one gain per sub-frame.
-            h = self.harmonic(hidden)
-            split = c.cep_causal + c.cep_anti
+            audible, last = length_mask(lengths * c.hop, samples), (lengths - 1).clamp_min(0)[:, None]
+            h, split = self.harmonic(hidden), c.cep_causal + c.cep_anti
             sub = self._subframes(frames, lengths, self.harmonic_steps)
-            here, following = sub // self.harmonic_steps, torch.minimum((sub + 1) // self.harmonic_steps, last)
-            causal = 0.5 * (self._take(h[..., :c.cep_causal], here) + self._take(h[..., :c.cep_causal], following)) * self.causal_lifter
-            anti = 0.5 * (self._take(h[..., c.cep_causal:split], here) + self._take(h[..., c.cep_causal:split], following)) * self.anti_lifter
+            here, nxt = sub // self.harmonic_steps, torch.minimum((sub + 1) // self.harmonic_steps, last)
+            env = 0.5 * (self._take(h[..., :split], here) + self._take(h[..., :split], nxt)) * self._harmonic_lifter
+            causal, anti = env[..., :c.cep_causal], env[..., c.cep_causal:]
             causal = torch.cat((causal[..., :1] + h[..., split:].flatten(1).gather(1, sub)[..., None], causal[..., 1:]), dim=-1)
-            harmonic_response = cepstrum_response(causal, anti, c.synth_fft)
-            # Noise branch: one envelope per frame, four gains per frame for sharp consonants.
-            n = self.noise(hidden)
-            sub = self._subframes(frames, lengths, self.noise_steps)
-            shape = self._take(n[..., :c.noise_cep], sub // self.noise_steps) * self.noise_lifter
-            shape = torch.cat((shape[..., :1] + n[..., c.noise_cep:].flatten(1).gather(1, sub)[..., None], shape[..., 1:]), dim=-1)
-            noise_response = cepstrum_response(shape, None, c.noise_fft)
-            # Hold the last real pitch value through padding: the pitch glide inside an
-            # utterance's final frame must not depend on what the batch was padded with.
+            h_resp = cepstrum_response(causal, anti, c.synth_fft)
+            n, sub_n = self.noise(hidden), self._subframes(frames, lengths, self.noise_steps)
+            shape = self._take(n[..., :c.noise_cep], sub_n // self.noise_steps) * self.noise_lifter
+            shape = torch.cat((shape[..., :1] + n[..., c.noise_cep:].flatten(1).gather(1, sub_n)[..., None], shape[..., 1:]), dim=-1)
+            n_resp = cepstrum_response(shape, None, c.noise_fft)
             f0 = f0.float().gather(1, torch.minimum(torch.arange(frames, device=f0.device)[None], last))
             pulses = pulse_train(f0, c.sample_rate, c.hop, c.harmonic_limit, phase) * audible
-            if noise is None:
-                noise = torch.randn(hidden.shape[0], samples, device=hidden.device)
+            if noise is None: noise = torch.randn(hidden.shape[0], samples, device=hidden.device)
             if shaping is not None:
-                return self._polished(shaping, causal, anti, harmonic_response, here, pulses, noise * audible, noise_response, last, audible)
-            wave = (self._shape(pulses, harmonic_response, c.synth_fft, c.synth_hop, self.synth_window)
-                    + self._shape(noise * audible, noise_response, c.noise_fft, c.noise_hop, self.noise_window))
-            return wave * audible
+                return self._polished(shaping, causal, anti, h_resp, here, pulses, noise * audible, n_resp, last, audible)
+            return (self._shape(pulses, h_resp, c.synth_fft, c.synth_hop, self.synth_window)
+                    + self._shape(noise * audible, n_resp, c.noise_fft, c.noise_hop, self.noise_window)) * audible
 
     def _polished(self, shaping, causal, anti, response, here, pulses, noise, noise_response, last, audible):
-        """The same synthesis with a ``Polish`` applied. ``here`` is the frame of each harmonic sub-frame."""
-        c, p = self.config, shaping.polish
-        frames = shaping.limits.shape[1]
+        c, p, frames = self.config, shaping.polish, shaping.limits.shape[1]
         samples = frames * c.hop
-        frequency = self.synth_frequency
         if p.sharpen != 1.0:
-            # Stretch the envelope's detail by ``beta`` (in dB) where the frame is a vowel, nasal or semivowel. The lowest
-            # coefficients (loudness and overall slope) and the highest (finer than a formant) are left alone.
             beta = (1.0 + (p.sharpen - 1.0) * shaping.open.float()).gather(1, here)[..., None]
-            chosen = torch.zeros(c.cep_causal, device=causal.device)
-            chosen[p.sharpen_from:p.sharpen_to] = 1
-            mirror = torch.zeros(c.cep_anti, device=causal.device)
-            mirror[max(p.sharpen_from - 1, 0):max(p.sharpen_to - 1, 0)] = 1
+            chosen, mirror = sharpen_masks(c, p, causal.device)
             sharp = cepstrum_response(causal * (1 + chosen * (beta - 1)), anti * (1 + mirror * (beta - 1)), c.synth_fft)
-            # Sharper peaks would move loudness between broad bands; give each band back what the network predicted.
             power = lambda r: r.abs().pow(2) @ self.band_mask.T + 1e-20
             response = sharp * torch.exp(0.5 * torch.log(power(response) / power(sharp)) @ self.band_weight)
-        # The mixed source, built in the short-time frames the filter works in: pulses below each sub-frame's
-        # limit, noise above it. The switch is 120 Hz wide for a consonant's limit, 350 Hz for the higher one of open
-        # sounds, and is softened over three sub-frames in time.
-        limit = shaping.limits.gather(1, here)
-        keep = torch.sigmoid((limit[:, None] - frequency[None, :, None]) / torch.where(limit > 2000, 350.0, 120.0)[:, None])
-        keep = F.avg_pool1d(F.pad(keep, (1, 1), mode="replicate"), 3, 1)
-        fft, hop, window = c.synth_fft, c.synth_hop, self.synth_window
-        spectrum = lambda source: torch.stft(F.pad(source, (0, fft // 2)), fft, hop, window=window, center=True, pad_mode="constant", return_complex=True)
-        # White noise with the pulse train's power per frequency. The pulses carry nothing below the pitch, so the
-        # noise that replaces them is cut below 90 Hz, or it would rumble.
-        breath = spectrum(shaping.breath * audible * math.sqrt(0.5 / c.harmonic_limit)) * torch.sigmoid((frequency - 90.0) / 12.0)[:, None]
-        mixed = spectrum(pulses) * keep + breath * torch.sqrt((1 - keep ** 2).clamp_min(0))
-        harmonic = torch.istft(mixed * response.transpose(1, 2), fft, hop, window=window, center=True, length=samples + fft // 2)[:, :samples]
+        keep = mix_keep(shaping.limits.gather(1, here), self.synth_frequency)
+        fft, hop, win = c.synth_fft, c.synth_hop, self.synth_window
+        spec = lambda s: torch.stft(F.pad(s, (0, fft // 2)), fft, hop, window=win, center=True, pad_mode="constant", return_complex=True)
+        mixed = spec(pulses) * keep + spec(shaping.breath * audible * math.sqrt(0.5 / c.harmonic_limit)) * self._rumble_cut * torch.sqrt((1 - keep ** 2).clamp_min(0))
+        harmonic = torch.istft(mixed * response.transpose(1, 2), fft, hop, window=win, center=True, length=samples + fft // 2)[:, :samples]
         hiss = self._shape(noise, noise_response, c.noise_fft, c.noise_hop, self.noise_window)
         if p.noise_cap is not None:
-            # In a vowel the noise branch sometimes whispers the vowel as loudly as the harmonic branch voices it.
-            level = lambda wave: wave.unflatten(1, (frames, c.hop)).pow(2).mean(-1)
-            gain = (level(harmonic) * 10 ** (p.noise_cap / 10) / level(hiss).clamp_min(1e-20)).clamp(max=1.0).sqrt()
-            gain = torch.where(shaping.vowel, gain, torch.ones_like(gain))
-            gain = gain.gather(1, torch.minimum(torch.arange(frames, device=gain.device)[None], last))   # padding repeats the last frame
-            gain = F.avg_pool1d(F.pad(gain[:, None], (1, 1), mode="replicate"), 3, 1)
-            hiss = hiss * F.interpolate(gain, size=samples, mode="linear", align_corners=False)[:, 0]
+            level = lambda w: w.unflatten(1, (frames, c.hop)).pow(2).mean(-1)
+            g = torch.where(shaping.vowel, (level(harmonic) * 10 ** (p.noise_cap / 10) / level(hiss).clamp_min(1e-20)).clamp(max=1.0).sqrt(), torch.ones_like(shaping.limits))
+            g = F.avg_pool1d(F.pad(g.gather(1, torch.minimum(torch.arange(frames, device=g.device)[None], last))[:, None], (1, 1), mode="replicate"), 3, 1)
+            hiss = hiss * F.interpolate(g, size=samples, mode="linear", align_corners=False)[:, 0]
         wave = (harmonic + hiss) * audible
         if p.treble:
-            kernel = treble_kernel(p.treble, c.sample_rate).to(wave.device)
-            wave = F.conv1d(wave[:, None], kernel[None, None], padding=len(kernel) // 2)[:, 0] * audible
+            k = treble_kernel(p.treble, c.sample_rate).to(wave.device)
+            wave = F.conv1d(wave[:, None], k[None, None], padding=len(k) // 2)[:, 0] * audible
         return wave
-
 
 class ShobdoVoice(nn.Module):
     def __init__(self, config=Config()):
         super().__init__()
         self.config = c = config
-        self.tokens = nn.Embedding(c.vocab_size, c.channels, padding_idx=0)
-        self.syllable_weight = nn.Embedding(3, c.channels)
-        self.voices = nn.Embedding(len(c.speakers), c.channels)
-        self.encoder = Stack(c, c.encoder_layers)
-        # Outputs per token: log(1 + frames) and, for pause-capable tokens, a
-        # "has frames at all" logit. A pause is absent more often than present, so
-        # one regression would average both cases into a pause that is too short.
-        self.duration = Predictor(c, 2)
-        self.frame_voices = nn.Embedding(len(c.speakers), c.channels)
-        self.frame_position = nn.Linear(3, c.channels)
-        self.prosody_stack = Stack(c, c.prosody_layers)
-        # Outputs: continuous log(F0/reference), voiced logit, normalized log RMS energy.
-        self.prosody_head = nn.Linear(c.channels, 3)
-        self.prosody_projection = nn.Linear(3, c.channels)
-        self.acoustic_stack = Stack(c, c.acoustic_layers, use_attention=c.acoustic_attention)
-        self.vocoder = SourceFilter(c)
-        phones = torch.zeros(c.vocab_size, dtype=torch.bool)
-        phones[sorted(PHONE_IDS)] = True
-        self.register_buffer("phone_tokens", phones, persistent=False)
-        vowels = torch.zeros(c.vocab_size, dtype=torch.bool)
-        vowels[[SYMBOL_TO_ID[v] for v in VOWELS]] = True
-        self.register_buffer("vowel_tokens", vowels, persistent=False)
-        kinds = torch.zeros(c.vocab_size, dtype=torch.long)       # 0 pause or mark, then the groups ``Polish`` treats alike
-        for kind, symbols in enumerate((OPEN, STOPS, HISS, ("h",)), start=1):
-            kinds[[SYMBOL_TO_ID[symbol] for symbol in symbols]] = kind
-        self.register_buffer("sound_kind", kinds, persistent=False)
+        self.tokens, self.syllable_weight = nn.Embedding(c.vocab_size, c.channels, padding_idx=0), nn.Embedding(3, c.channels)
+        self.voices, self.encoder, self.duration = nn.Embedding(len(c.speakers), c.channels), Stack(c, c.encoder_layers), Predictor(c, 2)
+        self.frame_voices, self.frame_position = nn.Embedding(len(c.speakers), c.channels), nn.Linear(3, c.channels)
+        self.prosody_stack, self.prosody_head, self.prosody_projection = Stack(c, c.prosody_layers), nn.Linear(c.channels, 3), nn.Linear(3, c.channels)
+        self.acoustic_stack, self.vocoder = Stack(c, c.acoustic_layers, use_attention=c.acoustic_attention), SourceFilter(c)
+        phones, vowels, kinds = torch.zeros(c.vocab_size, dtype=torch.bool), torch.zeros(c.vocab_size, dtype=torch.bool), torch.zeros(c.vocab_size, dtype=torch.long)
+        phones[sorted(PHONE_IDS)] = True; vowels[[SYMBOL_TO_ID[v] for v in VOWELS]] = True
+        for kind, syms in enumerate((OPEN, STOPS, HISS, ("h",)), start=1): kinds[[SYMBOL_TO_ID[s] for s in syms]] = kind
+        for name, buf in (("phone_tokens", phones), ("vowel_tokens", vowels), ("sound_kind", kinds)):
+            self.register_buffer(name, buf, persistent=False)
 
     def encode(self, tokens, weight, lengths, speakers):
         if tokens.ndim != 2 or weight.shape != tokens.shape or lengths.shape != (tokens.shape[0],) or speakers.shape != lengths.shape:
@@ -401,39 +278,28 @@ class ShobdoVoice(nn.Module):
         if tokens.shape[1] > self.config.max_tokens or bool((lengths < 1).any()) or bool((lengths > tokens.shape[1]).any()):
             raise ValueError("invalid token length")
         mask = length_mask(lengths, tokens.shape[1])
-        x = (self.tokens(tokens) + self.syllable_weight(weight) + self.voices(speakers)[:, None]) * mask[..., None]
-        return self.encoder(x, mask), mask
+        return self.encoder((self.tokens(tokens) + self.syllable_weight(weight) + self.voices(speakers)[:, None]) * mask[..., None], mask), mask
 
     def expand(self, hidden, durations, token_mask, speakers):
-        """Repeat token states by integer durations (zero is allowed for pause
-        tokens) and add each frame's position inside its token."""
         if durations.shape != token_mask.shape or bool((durations < 0).any()) or bool((durations[~token_mask] != 0).any()):
             raise ValueError("invalid durations")
         lengths = durations.sum(1)
         if bool((lengths < 1).any()) or bool((lengths > self.config.max_frames).any()):
             raise ValueError("utterance has no frames or exceeds max_frames; split the input")
-        size = int(lengths.max())
-        ends = durations.cumsum(1)
+        size, ends = int(lengths.max()), durations.cumsum(1)
         frame = torch.arange(size, device=hidden.device)[None].expand(hidden.shape[0], size).contiguous()
         index = torch.searchsorted(ends, frame, right=True).clamp(max=durations.shape[1] - 1)
-        owned = durations.gather(1, index).clamp_min(1)
-        offset = frame - (ends.gather(1, index) - durations.gather(1, index))
-        relative = (offset.to(hidden.dtype) + 0.5) / owned
-        features = torch.stack((relative, 1 - relative, torch.log1p(owned.to(hidden.dtype)) / 4), dim=-1)
         mask = frame < lengths[:, None]
-        expanded = hidden.gather(1, index[..., None].expand(-1, -1, hidden.shape[-1]))
-        expanded = expanded + self.frame_position(features) + self.frame_voices(speakers)[:, None]
-        return expanded * mask[..., None], mask, lengths
+        exp = hidden.gather(1, index[..., None].expand(-1, -1, hidden.shape[-1])) + self.frame_position(frame_pos_features(frame, ends, durations, index, hidden.dtype)) + self.frame_voices(speakers)[:, None]
+        return exp * mask[..., None], mask, lengths
 
     def predict_prosody(self, frames, frame_mask):
-        hidden = self.prosody_stack(frames, frame_mask)
-        return hidden, self.prosody_head(hidden) * frame_mask[..., None]
+        h = self.prosody_stack(frames, frame_mask)
+        return h, self.prosody_head(h) * frame_mask[..., None]
 
     @staticmethod
     def hard_prosody(prediction):
-        """What the decoder is conditioned on when it is not teacher-forced."""
-        return torch.stack((prediction[..., 0].clamp(-2.0, 1.5), (prediction[..., 1] > 0).to(prediction.dtype),
-                            prediction[..., 2].clamp(-4.5, 3.0)), dim=-1)
+        return torch.stack((prediction[..., 0].clamp(-2.0, 1.5), (prediction[..., 1] > 0).to(prediction.dtype), prediction[..., 2].clamp(-4.5, 3.0)), dim=-1)
 
     def decode(self, prosody_hidden, condition, frame_mask):
         return self.acoustic_stack((prosody_hidden + self.prosody_projection(condition)) * frame_mask[..., None], frame_mask)
@@ -443,100 +309,56 @@ class ShobdoVoice(nn.Module):
         return (c.pitch_reference_hz * torch.exp(log_f0.float())).clamp(c.f0_min, c.f0_max)
 
     def predict_durations(self, hidden, mask, tokens, speed=1.0):
-        output = self.duration(hidden, mask).float()
-        frames = torch.round(torch.expm1(output[..., 0].clamp(0, math.log1p(400))) / speed).long().clamp_min(1)
-        # Every phoneme is audible for at least one frame. A pause-capable token
-        # (edge, punctuation, word boundary) lasts its predicted length when the
-        # presence logit says there is a pause, and vanishes otherwise.
-        present = self.phone_tokens[tokens] | (output[..., 1] > 0)
-        return torch.where(present, frames, torch.zeros_like(frames)) * mask
+        out = self.duration(hidden, mask).float()
+        frames = torch.round(torch.expm1(out[..., 0].clamp(0, math.log1p(400))) / speed).long().clamp_min(1)
+        return torch.where(self.phone_tokens[tokens] | (out[..., 1] > 0), frames, torch.zeros_like(frames)) * mask
 
     @staticmethod
     def widen_pitch(prosody, frame_mask, pitch_range):
-        """Scale the predicted pitch movement around each utterance's voiced mean.
-        Regression predicts a flatter contour than the recordings; values above 1
-        restore range (1.0 leaves the prediction untouched)."""
-        if pitch_range == 1.0:
-            return prosody
+        if pitch_range == 1.0: return prosody
         voiced = ((prosody[..., 1] > 0) & frame_mask).to(prosody.dtype)
         mean = (prosody[..., 0] * voiced).sum(1, keepdim=True) / voiced.sum(1, keepdim=True).clamp_min(1)
-        pitch = mean + (prosody[..., 0] - mean) * pitch_range
-        return torch.cat((pitch[..., None], prosody[..., 1:]), dim=-1) * frame_mask[..., None]
+        return torch.cat(((mean + (prosody[..., 0] - mean) * pitch_range)[..., None], prosody[..., 1:]), dim=-1) * frame_mask[..., None]
 
     @staticmethod
     def pitch_wobble(shape, semitones, seed, device):
-        """Small random pitch movement for the oscillator only (log-F0 units).
-        Recorded pitch has cycle-to-cycle irregularity that a predicted contour
-        lacks; two thirds of the wobble is slow drift, one third frame-level."""
-        generator = torch.Generator().manual_seed(seed + 7919)
-        fast = torch.randn(shape, generator=generator)
-        slow = F.avg_pool1d(torch.randn(shape[0], 1, shape[1] + 16, generator=generator), 17, stride=1)[:, 0]
-        slow = slow / slow.std().clamp_min(1e-6)
-        return ((2 * slow + fast) / 5 ** 0.5 * semitones * math.log(2) / 12).to(device)
+        gen = torch.Generator().manual_seed(seed + 7919)
+        fast, slow = torch.randn(shape, generator=gen), F.avg_pool1d(torch.randn(shape[0], 1, shape[1] + 16, generator=gen), 17, stride=1)[:, 0]
+        return ((2 * slow / slow.std().clamp_min(1e-6) + fast) / 5 ** 0.5 * semitones * math.log(2) / 12).to(device)
 
     @staticmethod
     def frame_owner(durations, size):
-        """Index of the token each of ``size`` frames belongs to, [B, size]."""
         frame = torch.arange(size, device=durations.device)[None].expand(durations.shape[0], -1).contiguous()
         return torch.searchsorted(durations.cumsum(1), frame, right=True).clamp(max=durations.shape[1] - 1)
 
     @staticmethod
     def steady_pitch(prosody, frame_lengths, frame_mask, reach):
-        """Triangular moving average of the predicted pitch, ``reach`` frames either side. The prediction flickers
-        from frame to frame more than a voice does. Each row is extended with its own last value, so padding
-        inside a batch never changes it."""
         last = (frame_lengths - 1).clamp_min(0)[:, None]
         pitch = prosody[..., 0].gather(1, torch.minimum(torch.arange(prosody.shape[1], device=prosody.device)[None], last))
-        kernel = torch.cat((torch.arange(1, reach + 2), torch.arange(reach, 0, -1))).to(pitch)
-        pitch = F.conv1d(F.pad(pitch[:, None], (reach, reach), mode="replicate"), (kernel / kernel.sum())[None, None])[:, 0]
+        pitch = F.conv1d(F.pad(pitch[:, None], (reach, reach), mode="replicate"), pitch_smooth_kernel(reach, pitch.dtype, pitch.device))[:, 0]
         return torch.cat((pitch[..., None], prosody[..., 1:]), dim=-1) * frame_mask[..., None]
 
     def shaping(self, polish, tokens, durations, voiced, frame_lengths, seed):
-        """Per-frame controls for the waveform head, from the sound each frame belongs to (see ``Polish``)."""
-        kind = self.sound_kind[tokens].gather(1, self.frame_owner(durations, voiced.shape[1]))
-        limits = torch.full(kind.shape, ALL_PULSES, device=kind.device)
-        limits = torch.where(kind == 1, polish.open_limit, limits)
-        limits = torch.where(kind == 2, polish.consonant_limit, limits)
-        limits = torch.where(kind == 3, NO_PULSES, limits)
-        limits = torch.where(kind == 4, torch.where(voiced, polish.consonant_limit, NO_PULSES), limits)
-        limits = torch.where((kind == 5) & ~voiced, NO_PULSES, limits)
-        vowel = self.vowel_tokens[tokens].gather(1, self.frame_owner(durations, voiced.shape[1]))
-        breath = nn.utils.rnn.pad_sequence([torch.randn(int(n) * self.config.hop, generator=torch.Generator().manual_seed(seed + 7919 + row))
-                                            for row, n in enumerate(frame_lengths)], batch_first=True)
-        return Shaping(polish, limits, kind == 1, vowel, breath.to(limits.device))
+        owner = self.frame_owner(durations, voiced.shape[1])
+        kind = self.sound_kind[tokens].gather(1, owner)
+        limits = polish_limits(kind, voiced, polish, torch.empty(kind.shape, dtype=torch.float32, device=kind.device))
+        return Shaping(polish, limits, kind == 1, self.vowel_tokens[tokens].gather(1, owner), _seeded_noise(frame_lengths, self.config.hop, seed + 7919).to(limits.device))
 
     @torch.inference_mode()
-    def synthesize(self, tokens, weight, lengths, speakers, speed=1.0, pitch_shift=0.0, seed=0, pitch_range=1.0, pitch_jitter=0.0,
-                   voiced_vowels=True, polish=None):
-        """Free-running synthesis: predicted durations, pitch, voicing and energy. ``polish`` (a ``Polish``) applies
-        the corrections made while speaking; ``None`` gives the sound exactly as the network was trained to make it."""
+    def synthesize(self, tokens, weight, lengths, speakers, speed=1.0, pitch_shift=0.0, seed=0, pitch_range=1.0, pitch_jitter=0.0, voiced_vowels=True, polish=None):
         if not math.isfinite(speed) or not 0.25 <= speed <= 4 or not math.isfinite(pitch_shift) or not 0 <= pitch_range <= 3:
             raise ValueError("speed must be between 0.25 and 4, pitch_shift finite and pitch_range between 0 and 3")
         hidden, mask = self.encode(tokens, weight, lengths, speakers)
         durations = self.predict_durations(hidden, mask, tokens, speed)
         frames, frame_mask, frame_lengths = self.expand(hidden, durations, mask, speakers)
         prosody_hidden, prosody = self.predict_prosody(frames, frame_mask)
-        if polish is not None and polish.pitch_smooth:
-            prosody = self.steady_pitch(prosody, frame_lengths, frame_mask, polish.pitch_smooth)
+        if polish is not None and polish.pitch_smooth: prosody = self.steady_pitch(prosody, frame_lengths, frame_mask, polish.pitch_smooth)
         if voiced_vowels:
-            # A pitch tracker can miss creaky vowels in the recordings, and the
-            # voicing predictor then learns to drop whole vowels (heard as a whispered
-            # word). A vowel is voiced by definition, so its frames are kept voiced.
-            ends = durations.cumsum(1)
-            frame = torch.arange(frames.shape[1], device=tokens.device)[None].expand(len(lengths), -1).contiguous()
-            owner = torch.searchsorted(ends, frame, right=True).clamp(max=tokens.shape[1] - 1)
-            vowel = self.vowel_tokens[tokens].gather(1, owner) & frame_mask
-            prosody = torch.cat((prosody[..., :1], torch.where(vowel, prosody[..., 1].clamp_min(2.0), prosody[..., 1])[..., None],
-                                 prosody[..., 2:]), dim=-1)
+            vowel = self.vowel_tokens[tokens].gather(1, self.frame_owner(durations, frames.shape[1])) & frame_mask
+            prosody = torch.cat((prosody[..., :1], torch.where(vowel, prosody[..., 1].clamp_min(2.0), prosody[..., 1])[..., None], prosody[..., 2:]), dim=-1)
         prosody = self.widen_pitch(prosody, frame_mask, pitch_range)
         acoustic = self.decode(prosody_hidden, self.hard_prosody(prosody), frame_mask)
-        # One noise stream per row, drawn at the row's own length, so batching or
-        # padding never changes a row's audio.
-        noise = nn.utils.rnn.pad_sequence([torch.randn(int(n) * self.config.hop, generator=torch.Generator().manual_seed(seed + row))
-                                           for row, n in enumerate(frame_lengths)], batch_first=True)
-        pitch = prosody[..., 0] + pitch_shift
-        if pitch_jitter > 0:
-            pitch = pitch + self.pitch_wobble(pitch.shape, pitch_jitter, seed, pitch.device)
+        pitch = prosody[..., 0] + pitch_shift + (self.pitch_wobble(prosody.shape[:2], pitch_jitter, seed, prosody.device) if pitch_jitter > 0 else 0)
         shaping = None if polish is None else self.shaping(polish, tokens, durations, (prosody[..., 1] > 0) & frame_mask, frame_lengths, seed)
-        wave = self.vocoder(acoustic, self.frequency(pitch), frame_lengths, noise=noise.to(hidden.device), shaping=shaping)
+        wave = self.vocoder(acoustic, self.frequency(pitch), frame_lengths, noise=_seeded_noise(frame_lengths, self.config.hop, seed).to(hidden.device), shaping=shaping)
         return wave, frame_lengths * self.config.hop, {"durations": durations, "prosody": prosody, "frame_mask": frame_mask}

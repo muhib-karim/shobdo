@@ -1,13 +1,13 @@
 /**
- * Shobdo Studio UI controller: Voice synthesis (Full & Pruned Lite) + waveform,
- * Sense 4-mode streaming + live Voice chaining, instant Phonology Lab,
- * A/B audio listening deck, live metric ledger, and Browser Cache Manager.
+ * Shobdo Studio UI controller: Voice synthesis (Full & Pruned Lite) + fast DPR waveform,
+ * Sense 4-mode streaming + live Voice chaining, Phonology Lab, A/B audio deck, ledger, and Cache Manager.
  * License: Apache-2.0
  */
 
 import { traceText } from "./phonology.js";
-import { ShobdoVoiceEngine, encodeWavBlob, inspectModelCache, clearModelCache } from "./onnx_voice.js";
+import { ShobdoVoiceEngine, encodeWavBlob } from "./onnx_voice.js";
 import { ShobdoSenseEngine } from "./onnx_sense.js";
+import { $, esc, copyText, flashText, bindSegmented, bindSubmitShortcut, withProgress, inspectModelCache, clearModelCache } from "./shared.js";
 
 const VOICE_PRESETS = [
   "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।",
@@ -20,670 +20,298 @@ const VOICE_PRESETS = [
 
 const SENSE_PRESETS = {
   "<bn>": [
-    { label: "Everyday song lyric", text: "ami banglay gan gai, ami banglar gan gai" },
-    { label: "Daily planning", text: "aj sokale barite onek kaj ache, tai bikale dekha korbo" },
-    { label: "Weather and travel", text: "bristir karone rastay khub jam chilo" },
+    ["Everyday song lyric", "ami banglay gan gai, ami banglar gan gai"],
+    ["Daily planning", "aj sokale barite onek kaj ache, tai bikale dekha korbo"],
+    ["Weather and travel", "bristir karone rastay khub jam chilo"],
   ],
   "<mix>": [
-    { label: "Office meeting (Rambler mixed)", text: "kal amar office e meeting ache" },
-    { label: "Project deadline", text: "tumi report ta email kore confirm koro" },
-    { label: "Tech troubleshooting", text: "amar laptop e internet kaj korche na" },
+    ["Office meeting (Rambler mixed)", "kal amar office e meeting ache"],
+    ["Project deadline", "tumi report ta email kore confirm koro"],
+    ["Tech troubleshooting", "amar laptop e internet kaj korche na"],
   ],
   "<dialect>": [
-    { label: "Sylheti (Bangla script)", text: "তোর নাম কিতা?" },
-    { label: "Sylheti (Banglish)", text: "afne kila asoin?" },
-    { label: "Chittagonian (Bangla script)", text: "তুই হডে যর?" },
-    { label: "Noakhalia (Bangla script)", text: "তুই কেমন আছস রে?" },
-    { label: "Barishali (Bangla script)", text: "মুই ভাত খামু না।" },
+    ["Sylheti (Bangla script)", "তোর নাম কিতা?"],
+    ["Sylheti (Banglish)", "afne kila asoin?"],
+    ["Chittagonian (Bangla script)", "তুই হডে যর?"],
+    ["Noakhalia (Bangla script)", "তুই কেমন আছস রে?"],
+    ["Barishali (Bangla script)", "মুই ভাত খামু না।"],
   ],
   "<fix>": [
-    { label: "Homophone and split suffix", text: "আমি আজ সকালে বারি যাব কাল কে।" },
-    { label: "Conjunct and spelling drift", text: "বিগ্যান ও সাধিন দেসের মানুস ধন্নবাদ।" },
-    { label: "Nasal and flap repair", text: "গারি থেকে নেমে দারিয়ে চাদ দেখছি।" },
+    ["Homophone and split suffix", "আমি আজ সকালে বারি যাব কাল কে।"],
+    ["Conjunct and spelling drift", "বিগ্যান ও সাধিন দেসের মানুস ধন্নবাদ।"],
+    ["Nasal and flap repair", "গারি থেকে নেমে দারিয়ে চাদ দেখছি।"],
   ],
 };
 
+// [file, group[], title, text, optional?]
 const ALL_SAMPLES = [
-  { file: "01_tagore_female.wav", group: ["gan"], title: "Tagore verse (Female, Spectral + Polish)", text: "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।" },
-  { file: "06_v02_gan_tagore_female.wav", group: ["gan", "lite"], title: "Tagore verse (Female, Adversarial GAN + Polish)", text: "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।" },
-  { file: "08_lite_tagore_female.wav", group: ["lite"], optional: true, title: "Tagore verse (Female, Pruned Lite 3.79M)", text: "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।" },
-  { file: "02_everyday_male.wav", group: ["gan"], title: "Everyday Bangla (Male, Spectral + Polish)", text: "বাংলাদেশ ও পশ্চিমবঙ্গের কোটি মানুষের ভাষা বাংলা। আজ ব্রাউজারের ভেতরেই শোনা যাচ্ছে শব্দ ভয়েস।" },
-  { file: "07_v02_gan_everyday_male.wav", group: ["gan", "lite"], title: "Everyday Bangla (Male, Adversarial GAN + Polish)", text: "বাংলাদেশ ও পশ্চিমবঙ্গের কোটি মানুষের ভাষা বাংলা। আজ ব্রাউজারের ভেতরেই শোনা যাচ্ছে শব্দ ভয়েস।" },
-  { file: "09_lite_everyday_male.wav", group: ["lite"], optional: true, title: "Everyday Bangla (Male, Pruned Lite 3.79M)", text: "বাংলাদেশ ও পশ্চিমবঙ্গের কোটি মানুষের ভাষা বাংলা। আজ ব্রাউজারের ভেতরেই শোনা যাচ্ছে শব্দ ভয়েস।" },
-  { file: "04_polish_before.wav", group: ["polish"], title: "Before Bangla DSP Polish (Raw)", text: "শান্তি, শিক্ষা, বিজ্ঞান ও স্বাধীন দেশের মানুষ।" },
-  { file: "05_polish_after.wav", group: ["polish"], title: "After Bangla DSP Polish (Polished)", text: "শান্তি, শিক্ষা, বিজ্ঞান ও স্বাধীন দেশের মানুষ।" },
-  { file: "03_minimal_pairs_female.wav", group: ["gan"], title: "Minimal pairs: বাড়ি/বারি, কাঁটা/কাটা (Female)", text: "বাড়ি আর বারি, কাঁটা আর কাটা, ছোট গল্প আর বড় স্বপ্ন।" },
-  { file: "10_conjuncts_female.wav", group: ["gan"], optional: true, title: "Conjuncts and phalas (Female, Adversarial GAN)", text: "বিজ্ঞান, ক্ষমা, শিক্ষা, পদ্মা, দুঃখ ও ব্রাহ্মণ শব্দগুলোতে বাংলার ফলা ও স্বরসঙ্গতি স্পষ্ট।" },
+  ["01_tagore_female.wav", ["gan"], "Tagore verse (Female, Spectral + Polish)", "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।"],
+  ["06_v02_gan_tagore_female.wav", ["gan", "lite"], "Tagore verse (Female, Adversarial GAN + Polish)", "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।"],
+  ["08_lite_tagore_female.wav", ["lite"], "Tagore verse (Female, Pruned Lite 3.79M)", "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।", 1],
+  ["02_everyday_male.wav", ["gan"], "Everyday Bangla (Male, Spectral + Polish)", "বাংলাদেশ ও পশ্চিমবঙ্গের কোটি মানুষের ভাষা বাংলা। আজ ব্রাউজারের ভেতরেই শোনা যাচ্ছে শব্দ ভয়েস।"],
+  ["07_v02_gan_everyday_male.wav", ["gan", "lite"], "Everyday Bangla (Male, Adversarial GAN + Polish)", "বাংলাদেশ ও পশ্চিমবঙ্গের কোটি মানুষের ভাষা বাংলা। আজ ব্রাউজারের ভেতরেই শোনা যাচ্ছে শব্দ ভয়েস।"],
+  ["09_lite_everyday_male.wav", ["lite"], "Everyday Bangla (Male, Pruned Lite 3.79M)", "বাংলাদেশ ও পশ্চিমবঙ্গের কোটি মানুষের ভাষা বাংলা। আজ ব্রাউজারের ভেতরেই শোনা যাচ্ছে শব্দ ভয়েস।", 1],
+  ["04_polish_before.wav", ["polish"], "Before Bangla DSP Polish (Raw)", "শান্তি, শিক্ষা, বিজ্ঞান ও স্বাধীন দেশের মানুষ।"],
+  ["05_polish_after.wav", ["polish"], "After Bangla DSP Polish (Polished)", "শান্তি, শিক্ষা, বিজ্ঞান ও স্বাধীন দেশের মানুষ।"],
+  ["03_minimal_pairs_female.wav", ["gan"], "Minimal pairs: বাড়ি/বারি, কাঁটা/কাটা (Female)", "বাড়ি আর বারি, কাঁটা আর কাটা, ছোট গল্প আর বড় স্বপ্ন।"],
+  ["10_conjuncts_female.wav", ["gan"], "Conjuncts and phalas (Female, Adversarial GAN)", "বিজ্ঞান, ক্ষমা, শিক্ষা, পদ্মা, দুঃখ ও ব্রাহ্মণ শব্দগুলোতে বাংলার ফলা ও স্বরসঙ্গতি স্পষ্ট।", 1],
 ];
 
-const voiceEngine = new ShobdoVoiceEngine("./models");
-const senseEngine = new ShobdoSenseEngine("./models");
+const SENSE_MODE_MAP = { bn: "<bn>", "<bn>": "<bn>", mix: "<mix>", "<mix>": "<mix>", dialect: "<dialect>", "<dialect>": "<dialect>", fix: "<fix>", "<fix>": "<fix>" };
+const VALID_TABS = ["voice", "sense", "phonology"];
 
-let currentVoice = "female";
-let currentSenseMode = "<bn>";
-let currentSampleFilter = "all";
-let currentTab = "voice";
-let currentAudioUrl = null;
-let lastSenseBangla = "";
-let lastSenseCopyText = "";
-let pendingVoiceVariant = null;
-let availableSamples = ALL_SAMPLES.filter((s) => !s.optional);
-
-async function copyTextToClipboard(text) {
-  if (!text) return false;
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch (_) {}
-  }
-  const ta = document.createElement("textarea");
-  ta.value = text;
-  ta.setAttribute("readonly", "");
-  ta.style.position = "fixed";
-  ta.style.opacity = "0";
-  document.body.appendChild(ta);
-  ta.select();
-  let ok = false;
-  try {
-    ok = document.execCommand("copy");
-  } catch (_) {}
-  document.body.removeChild(ta);
-  return ok;
-}
-
-// --- Scroll-aware clean header separation ---
-const headerEl = document.getElementById("site-header");
-function updateHeaderScroll() {
-  if (!headerEl) return;
-  headerEl.classList.toggle("scrolled", window.scrollY > 18);
-}
-window.addEventListener("scroll", updateHeaderScroll, { passive: true });
-updateHeaderScroll();
-
-// --- Studio tabs & share deep-link ---
-function selectTab(tabName) {
-  currentTab = ["voice", "sense", "phonology"].includes(tabName) ? tabName : "voice";
-  for (const btn of document.querySelectorAll(".studio-tab[data-tab]")) {
-    btn.setAttribute("aria-selected", btn.dataset.tab === currentTab ? "true" : "false");
-  }
-  for (const panel of document.querySelectorAll(".studio-panel")) {
-    panel.classList.toggle("active", panel.id === `panel-${currentTab}`);
-  }
-  if (currentTab === "phonology") renderPhonologyLab();
-}
-
-for (const el of document.querySelectorAll("[data-tab]")) {
-  el.addEventListener("click", (e) => {
-    e.preventDefault();
-    selectTab(el.dataset.tab);
-    history.replaceState(null, "", `#${el.dataset.tab}`);
-  });
-}
-
-function buildShareUrl() {
-  const url = new URL(window.location.href);
-  url.search = "";
-  url.hash = "";
-  url.searchParams.set("tab", currentTab);
-  if (currentTab === "voice") {
-    url.searchParams.set("mode", currentVoice);
-    if (voiceVariant.value && voiceVariant.value !== "full") {
-      url.searchParams.set("variant", voiceVariant.value);
-    }
-    if (Math.abs(Number(voiceSpeed.value) - 1.0) > 0.001) {
-      url.searchParams.set("speed", Number(voiceSpeed.value).toFixed(2));
-    }
-    const txt = voiceInput.value.trim();
-    if (txt) url.searchParams.set("text", txt);
-  } else if (currentTab === "sense") {
-    url.searchParams.set("mode", currentSenseMode);
-    const txt = senseInput.value.trim();
-    if (txt) url.searchParams.set("text", txt);
-  } else {
-    url.searchParams.set("mode", "phonological");
-    const txt = phonoInput.value.trim();
-    if (txt) url.searchParams.set("text", txt);
-  }
-  return url.toString();
-}
-
-const studioShareBtn = document.getElementById("studio-share-btn");
-let shareResetTimer = null;
-studioShareBtn.addEventListener("click", async () => {
-  const shareUrl = buildShareUrl();
-  history.replaceState(null, "", shareUrl);
-  const copied = await copyTextToClipboard(shareUrl);
-  studioShareBtn.textContent = copied ? "Share link copied" : "Link updated in URL bar";
-  if (shareResetTimer) clearTimeout(shareResetTimer);
-  shareResetTimer = setTimeout(() => {
-    studioShareBtn.textContent = "Copy share link";
-  }, 1800);
-});
-
-// --- Waveform renderer (Bengal indigo baseline + vermilion envelope) ---
-function drawWaveform(canvas, pcm) {
+export function drawWaveform(canvas, pcm) {
   const ctx = canvas.getContext("2d");
-  const w = canvas.width;
-  const h = canvas.height;
-  ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = "#f8f9fa";
-  ctx.fillRect(0, 0, w, h);
-
-  ctx.strokeStyle = "#dce2ea";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(0, h / 2);
-  ctx.lineTo(w, h / 2);
-  ctx.stroke();
-
-  if (!pcm || !pcm.length) return;
-  const step = Math.max(1, Math.floor(pcm.length / w));
-  ctx.fillStyle = "#c81d25";
+  const dpr = Math.min(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1, 2);
+  const w = canvas.clientWidth || 960, h = canvas.clientHeight || 112;
+  const tw = Math.round(w * dpr), th = Math.round(h * dpr);
+  if (canvas.width !== tw || canvas.height !== th) { canvas.width = tw; canvas.height = th; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#f8f9fa"; ctx.fillRect(0, 0, w, h);
   const mid = h / 2;
+  ctx.strokeStyle = "#dce2ea"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
+  if (!pcm?.length) return;
+
+  const n = pcm.length, step = Math.max(1, n / w), stride = Math.max(1, Math.floor(step) >> 5), amp = mid - 8;
+  ctx.fillStyle = "#c81d25";
+  ctx.beginPath();
   for (let x = 0; x < w; x++) {
-    let min = 0;
-    let max = 0;
-    const start = x * step;
-    const end = Math.min(pcm.length, start + step);
-    for (let i = start; i < end; i++) {
-      const v = pcm[i];
-      if (v < min) min = v;
-      if (v > max) max = v;
-    }
-    const y1 = mid - max * (mid - 8);
-    const y2 = mid - min * (mid - 8);
-    ctx.fillRect(x, y1, 1, Math.max(1, y2 - y1));
+    let min = 0, max = 0;
+    const end = Math.min(n, Math.floor((x + 1) * step));
+    for (let i = Math.floor(x * step); i < end; i += stride) { const v = pcm[i]; if (v < min) min = v; if (v > max) max = v; }
+    const y1 = mid - max * amp;
+    ctx.rect(x, y1, 1, Math.max(1, mid - min * amp - y1));
   }
+  ctx.fill();
 }
-
-// --- Voice Workbench ---
-const voiceInput = document.getElementById("voice-input");
-const voiceVariant = document.getElementById("voice-variant");
-const optVoiceLite = document.getElementById("opt-voice-lite");
-const voicePreset = document.getElementById("voice-preset");
-const voiceSpeed = document.getElementById("voice-speed");
-const voiceSpeedVal = document.getElementById("voice-speed-val");
-const voiceSpeakBtn = document.getElementById("voice-speak-btn");
-const voiceStatus = document.getElementById("voice-status");
-const voiceProgressWrap = document.getElementById("voice-progress-wrap");
-const voiceProgressFill = document.getElementById("voice-progress-fill");
-const voiceStage = document.getElementById("voice-stage");
-const voiceCanvas = document.getElementById("voice-canvas");
-const voiceAudio = document.getElementById("voice-audio");
-const voiceDownload = document.getElementById("voice-download");
-
-function setVoiceSpeaker(voice) {
-  currentVoice = voice === "male" ? "male" : "female";
-  for (const b of document.querySelectorAll("[data-voice]")) {
-    b.setAttribute("aria-pressed", b.dataset.voice === currentVoice ? "true" : "false");
-  }
-}
-
-for (const btn of document.querySelectorAll("[data-voice]")) {
-  btn.addEventListener("click", () => {
-    setVoiceSpeaker(btn.dataset.voice);
-  });
-}
-
-voiceInput.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !voiceSpeakBtn.disabled) {
-    e.preventDefault();
-    voiceSpeakBtn.click();
-  }
-});
-
-voiceSpeed.addEventListener("input", () => {
-  voiceSpeedVal.textContent = `${Number(voiceSpeed.value).toFixed(2)}×`;
-});
-
-voicePreset.addEventListener("change", () => {
-  const idx = Number(voicePreset.value);
-  if (VOICE_PRESETS[idx]) voiceInput.value = VOICE_PRESETS[idx];
-});
-
-document.getElementById("voice-inspect-link").addEventListener("click", () => {
-  document.getElementById("phono-input").value = voiceInput.value;
-  selectTab("phonology");
-});
-
-voiceSpeakBtn.addEventListener("click", async () => {
-  const text = voiceInput.value.trim();
-  if (!text) return;
-  voiceSpeakBtn.disabled = true;
-  voiceStatus.className = "status-line";
-  voiceProgressWrap.hidden = false;
-  voiceProgressFill.style.width = "8%";
-  try {
-    const res = await voiceEngine.synthesize(
-      text,
-      { voice: currentVoice, speed: Number(voiceSpeed.value), variant: voiceVariant.value },
-      (pct, msg) => {
-        voiceProgressFill.style.width = `${Math.max(6, Math.min(100, pct))}%`;
-        voiceStatus.textContent = msg;
-      }
-    );
-    const blob = encodeWavBlob(res.pcm, res.sampleRate);
-    if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl);
-    currentAudioUrl = URL.createObjectURL(blob);
-    voiceAudio.src = currentAudioUrl;
-    voiceDownload.href = currentAudioUrl;
-    voiceStage.hidden = false;
-    drawWaveform(voiceCanvas, res.pcm);
-    voiceStatus.className = "status-line ready";
-    voiceStatus.textContent = `Synthesized ${res.audioSec.toFixed(2)}s audio in ${Math.round(res.wallMs)} ms (${res.rtf.toFixed(1)}× real-time on local CPU)`;
-    voiceAudio.play().catch(() => {});
-    refreshCacheStatus();
-  } catch (err) {
-    voiceStatus.className = "status-line error";
-    voiceStatus.textContent = err.message || String(err);
-  } finally {
-    voiceSpeakBtn.disabled = false;
-    setTimeout(() => { voiceProgressWrap.hidden = true; }, 500);
-  }
-});
-
-// --- Sense Workbench ---
-const senseInput = document.getElementById("sense-input");
-const sensePreset = document.getElementById("sense-preset");
-const senseRunBtn = document.getElementById("sense-run-btn");
-const senseStatus = document.getElementById("sense-status");
-const senseProgressWrap = document.getElementById("sense-progress-wrap");
-const senseProgressFill = document.getElementById("sense-progress-fill");
-const senseResultMain = document.getElementById("sense-result-main");
-const senseResultGloss = document.getElementById("sense-result-gloss");
-const senseMetrics = document.getElementById("sense-metrics");
-const senseCopyBtn = document.getElementById("sense-copy-btn");
-const senseSpeakBtn = document.getElementById("sense-speak-btn");
-
-function setSenseMode(mode, { resetInput = true } = {}) {
-  const valid = ["<bn>", "<mix>", "<dialect>", "<fix>"];
-  currentSenseMode = valid.includes(mode) ? mode : "<bn>";
-  for (const b of document.querySelectorAll("[data-sense-mode]")) {
-    b.setAttribute("aria-pressed", b.dataset.senseMode === currentSenseMode ? "true" : "false");
-  }
-  populateSensePresets(currentSenseMode, resetInput);
-}
-
-function populateSensePresets(mode, resetInput = true) {
-  const list = SENSE_PRESETS[mode] || [];
-  sensePreset.innerHTML = "";
-  list.forEach((item, idx) => {
-    const opt = document.createElement("option");
-    opt.value = String(idx);
-    opt.textContent = item.label;
-    sensePreset.appendChild(opt);
-  });
-  if (resetInput && list[0]) senseInput.value = list[0].text;
-  senseInput.classList.toggle("latin-mode", mode === "<bn>" || mode === "<mix>");
-}
-
-for (const btn of document.querySelectorAll("[data-sense-mode]")) {
-  btn.addEventListener("click", () => {
-    setSenseMode(btn.dataset.senseMode, { resetInput: true });
-  });
-}
-
-senseInput.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !senseRunBtn.disabled) {
-    e.preventDefault();
-    senseRunBtn.click();
-  }
-});
-
-sensePreset.addEventListener("change", () => {
-  const item = (SENSE_PRESETS[currentSenseMode] || [])[Number(sensePreset.value)];
-  if (item) senseInput.value = item.text;
-});
 
 function formatSenseOutput(raw, mode) {
   if (mode === "<dialect>") {
     const m = raw.match(/^\[([^\]]+)\]\s*(.*?)(?:\s*\|\s*(.*))?$/);
-    if (m) {
-      const [, region, stdBn, gloss] = m;
-      return {
-        main: stdBn.trim(),
-        gloss: `Detected region: ${region}${gloss ? ` · English gloss: ${gloss.trim()}` : ""}`,
-        speakable: stdBn.trim(),
-      };
-    }
+    if (m) return { main: m[2].trim(), gloss: `Detected region: ${m[1]}${m[3] ? ` · English gloss: ${m[3].trim()}` : ""}`, speakable: m[2].trim() };
   }
   return { main: raw, gloss: "", speakable: raw };
 }
 
-senseRunBtn.addEventListener("click", async () => {
-  const text = senseInput.value.trim();
-  if (!text) return;
-  senseRunBtn.disabled = true;
-  senseCopyBtn.hidden = true;
-  senseSpeakBtn.hidden = true;
-  lastSenseCopyText = "";
-  lastSenseBangla = "";
-  senseStatus.className = "status-line";
-  senseProgressWrap.hidden = false;
-  senseProgressFill.style.width = "6%";
-  senseResultMain.textContent = "Computing locally...";
-  senseResultGloss.hidden = true;
-  senseMetrics.textContent = "";
+function initStudio() {
+  const voiceEngine = new ShobdoVoiceEngine("./models"), senseEngine = new ShobdoSenseEngine("./models");
+  let currentVoice = "female", currentSenseMode = "<bn>", sampleFilter = "all", currentTab = "voice";
+  let currentAudioUrl = null, lastSenseBangla = "", lastSenseCopy = "", pendingVariant = null;
+  let availableSamples = ALL_SAMPLES.filter((s) => !s[4]);
 
-  try {
-    const res = await senseEngine.run(text, currentSenseMode, {
-      onProgress: (pct, msg) => {
-        senseProgressFill.style.width = `${Math.max(5, Math.min(100, pct))}%`;
-        senseStatus.textContent = msg;
-      },
-      onToken: (partial) => {
-        const f = formatSenseOutput(partial, currentSenseMode);
-        senseResultMain.textContent = f.main || partial;
-        if (f.gloss) {
-          senseResultGloss.textContent = f.gloss;
-          senseResultGloss.hidden = false;
-        }
-      },
+  const vInput = $("voice-input"), vVariant = $("voice-variant"), vSpeed = $("voice-speed"), vSpeakBtn = $("voice-speak-btn");
+  const sInput = $("sense-input"), sPreset = $("sense-preset"), sRunBtn = $("sense-run-btn");
+  const sMain = $("sense-result-main"), sGloss = $("sense-result-gloss"), sCopyBtn = $("sense-copy-btn"), sSpeakBtn = $("sense-speak-btn");
+  const pInput = $("phono-input"), pTbody = $("phono-tbody"), pSummary = $("phono-summary"), pNote = $("phono-contrast-note");
+  const DEFAULT_PHONO = pInput.value;
+
+  const syncHeader = () => $("site-header")?.classList.toggle("scrolled", window.scrollY > 18);
+  window.addEventListener("scroll", syncHeader, { passive: true });
+  syncHeader();
+
+  function selectTab(tabName) {
+    currentTab = VALID_TABS.includes(tabName) ? tabName : "voice";
+    document.querySelectorAll(".studio-tab[data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === currentTab ? "true" : "false"));
+    document.querySelectorAll(".studio-panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${currentTab}`));
+    if (currentTab === "phonology") renderPhonologyLab();
+  }
+  document.querySelectorAll("[data-tab]").forEach((el) => el.addEventListener("click", (e) => {
+    e.preventDefault(); selectTab(el.dataset.tab); history.replaceState(null, "", `#${el.dataset.tab}`);
+  }));
+
+  $("studio-share-btn").addEventListener("click", async (e) => {
+    const url = new URL(window.location.href);
+    url.search = ""; url.hash = ""; url.searchParams.set("tab", currentTab);
+    if (currentTab === "voice") {
+      url.searchParams.set("mode", currentVoice);
+      if (vVariant.value && vVariant.value !== "full") url.searchParams.set("variant", vVariant.value);
+      if (Math.abs(Number(vSpeed.value) - 1.0) > 0.001) url.searchParams.set("speed", Number(vSpeed.value).toFixed(2));
+      if (vInput.value.trim()) url.searchParams.set("text", vInput.value.trim());
+    } else if (currentTab === "sense") {
+      url.searchParams.set("mode", currentSenseMode);
+      if (sInput.value.trim()) url.searchParams.set("text", sInput.value.trim());
+    } else {
+      url.searchParams.set("mode", "phonological");
+      if (pInput.value.trim()) url.searchParams.set("text", pInput.value.trim());
+    }
+    const shareUrl = url.toString();
+    history.replaceState(null, "", shareUrl);
+    flashText(e.currentTarget, (await copyText(shareUrl)) ? "Share link copied" : "Link updated in URL bar", 1800);
+  });
+
+  // --- Voice Workbench ---
+  const vSeg = bindSegmented("[data-voice]", (btn) => { currentVoice = btn.dataset.voice === "male" ? "male" : "female"; });
+  const setVoice = (v) => { currentVoice = v === "male" ? "male" : "female"; vSeg.sync((b) => b.dataset.voice === currentVoice); };
+  bindSubmitShortcut(vInput, vSpeakBtn);
+  vSpeed.addEventListener("input", () => { $("voice-speed-val").textContent = `${Number(vSpeed.value).toFixed(2)}×`; });
+  $("voice-preset").addEventListener("change", (e) => { if (VOICE_PRESETS[Number(e.target.value)]) vInput.value = VOICE_PRESETS[Number(e.target.value)]; });
+  $("voice-inspect-link").addEventListener("click", () => { pInput.value = vInput.value; selectTab("phonology"); });
+
+  vSpeakBtn.addEventListener("click", () => {
+    const text = vInput.value.trim();
+    if (!text) return;
+    const status = $("voice-status");
+    withProgress(vSpeakBtn, status, $("voice-progress-wrap"), $("voice-progress-fill"), 8, 6, async (onProgress) => {
+      const res = await voiceEngine.synthesize(text, { voice: currentVoice, speed: Number(vSpeed.value), variant: vVariant.value }, onProgress);
+      if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl);
+      currentAudioUrl = URL.createObjectURL(encodeWavBlob(res.pcm, res.sampleRate));
+      const audio = $("voice-audio"); audio.src = currentAudioUrl; $("voice-download").href = currentAudioUrl;
+      $("voice-stage").hidden = false; drawWaveform($("voice-canvas"), res.pcm);
+      status.className = "status-line ready";
+      status.textContent = `Synthesized ${res.audioSec.toFixed(2)}s audio in ${Math.round(res.wallMs)} ms (${res.rtf.toFixed(1)}× real-time on local CPU)`;
+      audio.play().catch(() => {}); refreshCacheStatus();
     });
-    const f = formatSenseOutput(res.output, currentSenseMode);
-    senseResultMain.textContent = f.main || "(empty output)";
-    if (f.gloss) {
-      senseResultGloss.textContent = f.gloss;
-      senseResultGloss.hidden = false;
-    }
-    lastSenseBangla = f.speakable;
-    lastSenseCopyText = f.main || res.output || "";
-    senseCopyBtn.hidden = !lastSenseCopyText.trim();
-    senseSpeakBtn.hidden = !/[\u0980-\u09ff]/.test(lastSenseBangla);
-    senseMetrics.textContent = `${res.tokens} tokens in ${Math.round(res.totalMs)} ms (encode ${Math.round(res.encodeMs)} ms · ${res.tokensPerSec.toFixed(1)} tok/s on CPU)`;
-    senseStatus.className = "status-line ready";
-    senseStatus.textContent = "Computed locally via split INT8 ONNX WASM";
-    refreshCacheStatus();
-  } catch (err) {
-    senseStatus.className = "status-line error";
-    senseStatus.textContent = err.message || String(err);
-  } finally {
-    senseRunBtn.disabled = false;
-    setTimeout(() => { senseProgressWrap.hidden = true; }, 500);
-  }
-});
-
-let copyResetTimer = null;
-senseCopyBtn.addEventListener("click", async () => {
-  if (!lastSenseCopyText) return;
-  const ok = await copyTextToClipboard(lastSenseCopyText);
-  senseCopyBtn.textContent = ok ? "Copied" : "Select output text";
-  if (copyResetTimer) clearTimeout(copyResetTimer);
-  copyResetTimer = setTimeout(() => {
-    senseCopyBtn.textContent = "Copy output";
-  }, 1500);
-});
-
-senseSpeakBtn.addEventListener("click", () => {
-  if (!lastSenseBangla) return;
-  voiceInput.value = lastSenseBangla;
-  selectTab("voice");
-  document.getElementById("studio").scrollIntoView({ behavior: "smooth" });
-  voiceSpeakBtn.click();
-});
-
-// --- Instant Zero-Download Phonology Lab ---
-const phonoInput = document.getElementById("phono-input");
-const phonoTbody = document.getElementById("phono-tbody");
-const phonoSummary = document.getElementById("phono-summary");
-const phonoContrastNote = document.getElementById("phono-contrast-note");
-const DEFAULT_PHONO_TEXT = phonoInput.value;
-
-function syncMinimalPairButtons() {
-  const cur = phonoInput.value.trim();
-  let matchedNote = "";
-  for (const btn of document.querySelectorAll("[data-phono-pair]")) {
-    const pairVal = btn.dataset.phonoPair;
-    const isMatch = pairVal === "all" ? cur === DEFAULT_PHONO_TEXT.trim() : cur === pairVal;
-    btn.setAttribute("aria-pressed", isMatch ? "true" : "false");
-    if (isMatch && btn.dataset.phonoNote) {
-      matchedNote = btn.dataset.phonoNote;
-    }
-  }
-  if (matchedNote) {
-    phonoContrastNote.textContent = matchedNote;
-    phonoContrastNote.hidden = false;
-  } else {
-    phonoContrastNote.textContent = "";
-    phonoContrastNote.hidden = true;
-  }
-}
-
-for (const btn of document.querySelectorAll("[data-phono-pair]")) {
-  btn.addEventListener("click", () => {
-    const pairVal = btn.dataset.phonoPair;
-    phonoInput.value = pairVal === "all" ? DEFAULT_PHONO_TEXT : pairVal;
-    syncMinimalPairButtons();
-    renderPhonologyLab();
   });
-}
 
-function renderPhonologyLab() {
-  const text = phonoInput.value.trim();
-  phonoTbody.innerHTML = "";
-  if (!text) {
-    phonoSummary.textContent = "";
-    return;
+  // --- Sense Workbench ---
+  function populateSensePresets(mode, resetInput = true) {
+    const list = SENSE_PRESETS[mode] || [];
+    sPreset.innerHTML = list.map(([lbl], i) => `<option value="${i}">${esc(lbl)}</option>`).join("");
+    if (resetInput && list[0]) sInput.value = list[0][1];
+    sInput.classList.toggle("latin-mode", mode === "<bn>" || mode === "<mix>");
   }
-  try {
-    const tr = traceText(text);
-    const changed = tr.words.filter((w) => w.changed).length;
-    phonoSummary.textContent = `${tr.words.length} words analyzed · ${changed} modified by Bengali phonological rules (${tr.symbols.length} total tokens)`;
-    for (const w of tr.words) {
-      const row = document.createElement("tr");
-      const tdW = document.createElement("td");
-      tdW.className = "bn";
-      tdW.textContent = w.word;
-
-      const tdN = document.createElement("td");
-      tdN.className = "mono-seq";
-      tdN.textContent = w.naive.join(" ");
-
-      const tdP = document.createElement("td");
-      tdP.className = w.changed ? "mono-seq changed" : "mono-seq";
-      tdP.textContent = w.phonological.join(" ");
-
-      const tdR = document.createElement("td");
-      tdR.textContent = w.rules.length
-        ? w.rules.map((r) => r.detail).join("; ")
-        : (w.changed ? "Phonological refinement" : "Direct reading");
-
-      row.append(tdW, tdN, tdP, tdR);
-      phonoTbody.appendChild(row);
-    }
-  } catch (err) {
-    phonoSummary.textContent = err.message || String(err);
+  const sSeg = bindSegmented("[data-sense-mode]", (btn) => setSenseMode(btn.dataset.senseMode, { resetInput: true }));
+  function setSenseMode(mode, { resetInput = true } = {}) {
+    currentSenseMode = SENSE_PRESETS[mode] ? mode : "<bn>";
+    sSeg.sync((b) => b.dataset.senseMode === currentSenseMode);
+    populateSensePresets(currentSenseMode, resetInput);
   }
-}
+  bindSubmitShortcut(sInput, sRunBtn);
+  sPreset.addEventListener("change", () => { const it = (SENSE_PRESETS[currentSenseMode] || [])[Number(sPreset.value)]; if (it) sInput.value = it[1]; });
 
-phonoInput.addEventListener("input", () => {
-  syncMinimalPairButtons();
-  renderPhonologyLab();
-});
-document.getElementById("phono-speak-btn").addEventListener("click", () => {
-  voiceInput.value = phonoInput.value;
-  selectTab("voice");
-});
-
-// --- Audio Sample Deck ---
-function renderSampleGrid() {
-  const grid = document.getElementById("voice-samples-grid");
-  grid.innerHTML = "";
-  const shown = currentSampleFilter === "all"
-    ? availableSamples
-    : availableSamples.filter((s) => s.group.includes(currentSampleFilter));
-  for (const s of shown) {
-    const div = document.createElement("div");
-    div.className = "sample-item";
-    div.innerHTML = `<h3>${s.title}</h3><p class="sample-text" lang="bn">${s.text}</p><audio controls preload="none" src="./assets/samples/${s.file}"></audio>`;
-    grid.appendChild(div);
-  }
-}
-
-for (const btn of document.querySelectorAll("[data-sample-filter]")) {
-  btn.addEventListener("click", () => {
-    currentSampleFilter = btn.dataset.sampleFilter;
-    for (const b of document.querySelectorAll("[data-sample-filter]")) {
-      b.setAttribute("aria-pressed", b === btn ? "true" : "false");
-    }
-    renderSampleGrid();
+  sRunBtn.addEventListener("click", () => {
+    const text = sInput.value.trim();
+    if (!text) return;
+    sCopyBtn.hidden = sSpeakBtn.hidden = sGloss.hidden = true;
+    lastSenseCopy = lastSenseBangla = ""; sMain.textContent = "Computing locally..."; $("sense-metrics").textContent = "";
+    const status = $("sense-status");
+    const applyOut = (raw, fb) => {
+      const f = formatSenseOutput(raw, currentSenseMode);
+      sMain.textContent = f.main || fb;
+      if (f.gloss) { sGloss.textContent = f.gloss; sGloss.hidden = false; }
+      return f;
+    };
+    withProgress(sRunBtn, status, $("sense-progress-wrap"), $("sense-progress-fill"), 6, 5, async (onProgress) => {
+      const res = await senseEngine.run(text, currentSenseMode, { onProgress, onToken: (p) => applyOut(p, p) });
+      const f = applyOut(res.output, "(empty output)");
+      lastSenseBangla = f.speakable; lastSenseCopy = f.main || res.output || "";
+      sCopyBtn.hidden = !lastSenseCopy.trim(); sSpeakBtn.hidden = !/[\u0980-\u09ff]/.test(lastSenseBangla);
+      $("sense-metrics").textContent = `${res.tokens} tokens in ${Math.round(res.totalMs)} ms (encode ${Math.round(res.encodeMs)} ms · ${res.tokensPerSec.toFixed(1)} tok/s on CPU)`;
+      status.className = "status-line ready"; status.textContent = "Computed locally via split INT8 ONNX WASM";
+      refreshCacheStatus();
+    });
   });
-}
 
-async function detectOptionalAssets() {
-  const hasLite = await voiceEngine.hasVariant("lite");
-  if (hasLite && optVoiceLite) {
-    optVoiceLite.disabled = false;
-    if (pendingVoiceVariant === "lite") {
-      voiceVariant.value = "lite";
-      pendingVoiceVariant = null;
+  sCopyBtn.addEventListener("click", async () => { if (lastSenseCopy) flashText(sCopyBtn, (await copyText(lastSenseCopy)) ? "Copied" : "Select output text", 1500); });
+  sSpeakBtn.addEventListener("click", () => { if (lastSenseBangla) { vInput.value = lastSenseBangla; selectTab("voice"); $("studio").scrollIntoView({ behavior: "smooth" }); vSpeakBtn.click(); } });
+
+  // --- Instant Zero-Download Phonology Lab ---
+  const phonoBtns = Array.from(document.querySelectorAll("[data-phono-pair]"));
+  function syncPairs() {
+    const cur = pInput.value.trim();
+    let note = "";
+    for (const btn of phonoBtns) {
+      const match = btn.dataset.phonoPair === "all" ? cur === DEFAULT_PHONO.trim() : cur === btn.dataset.phonoPair;
+      btn.setAttribute("aria-pressed", match ? "true" : "false");
+      if (match && btn.dataset.phonoNote) note = btn.dataset.phonoNote;
     }
+    pNote.textContent = note; pNote.hidden = !note;
   }
-  const optionalChecks = await Promise.all(
-    ALL_SAMPLES.filter((s) => s.optional).map(async (s) => {
-      try {
-        const r = await fetch(`./assets/samples/${s.file}`, { method: "HEAD" });
-        return r.ok ? s : null;
-      } catch (_) {
-        return null;
+  phonoBtns.forEach((btn) => btn.addEventListener("click", () => { pInput.value = btn.dataset.phonoPair === "all" ? DEFAULT_PHONO : btn.dataset.phonoPair; syncPairs(); renderPhonologyLab(); }));
+
+  function renderPhonologyLab() {
+    const text = pInput.value.trim();
+    pTbody.innerHTML = "";
+    if (!text) { pSummary.textContent = ""; return; }
+    try {
+      const tr = traceText(text), frag = document.createDocumentFragment();
+      pSummary.textContent = `${tr.words.length} words analyzed · ${tr.words.filter((w) => w.changed).length} modified by Bengali phonological rules (${tr.symbols.length} total tokens)`;
+      for (const w of tr.words) {
+        const row = document.createElement("tr");
+        for (const [cls, txt] of [["bn", w.word], ["mono-seq", w.naive.join(" ")], [w.changed ? "mono-seq changed" : "mono-seq", w.phonological.join(" ")], ["", w.rules.length ? w.rules.map((r) => r.detail).join("; ") : (w.changed ? "Phonological refinement" : "Direct reading")]]) {
+          const td = document.createElement("td"); if (cls) td.className = cls; td.textContent = txt; row.appendChild(td);
+        }
+        frag.appendChild(row);
       }
-    })
-  );
-  const presentOptional = new Set(optionalChecks.filter(Boolean).map((s) => s.file));
-  availableSamples = ALL_SAMPLES.filter((s) => !s.optional || presentOptional.has(s.file));
-  renderSampleGrid();
-}
-
-// --- Editorial Live Metric Ledger ---
-async function loadHomeLedger() {
-  try {
-    const resp = await fetch("./assets/metrics.json");
-    if (!resp.ok) return;
-    const data = await resp.json();
-    const v = data.voice || {};
-    const s = data.sense || {};
-    const asr = v.asr_eval || {};
-    const bestV = (asr.shobdo_v02_gan_polish || asr.shobdo_v01_polish || {}).overall;
-    const humanV = (asr.human_recordings || {}).overall;
-
-    if (bestV) {
-      document.getElementById("ledger-voice-per").textContent = `${bestV.per_pct}% PER`;
-      document.getElementById("ledger-voice-per-lbl").textContent = humanV
-        ? `Unseen test set (${bestV.n_sentences} sentences vs ${humanV.per_pct}% human ref)`
-        : `Unseen IndicTTS test set (${bestV.n_sentences} sentences)`;
-    }
-    if (v.onnx_export) {
-      const liteStr = v.onnx_export_lite ? ` · Lite ${v.onnx_export_lite.cpu_1t_realtime_factor}×` : "";
-      document.getElementById("ledger-voice-speed").textContent = `${v.onnx_export.cpu_1t_realtime_factor}× RT`;
-      document.getElementById("ledger-voice-speed-lbl").textContent = `1-thread CPU (${v.onnx_export.size_mb} MB ONNX${liteStr})`;
-    }
-    if (s.onnx_export) {
-      document.getElementById("ledger-sense-size").textContent = `${s.onnx_export.total_mb} MB`;
-      document.getElementById("ledger-sense-size-lbl").textContent = `Split INT8 ONNX (${s.onnx_export.cpu_1t_tokens_per_sec} tok/s on 1 CPU thread)`;
-    }
-    const vash = (s.benchmarks || {}).vashantor_dialect_bn;
-    if (vash) {
-      document.getElementById("ledger-sense-vash").textContent = `${vash.region_acc_pct}% ID`;
-      document.getElementById("ledger-sense-vash-lbl").textContent = `Vashantor 5-region dialects (${vash.cer_pct}% CER, ${vash.bleu} BLEU)`;
-    }
-  } catch (_) {}
-}
-
-// --- Browser Cache Manager ---
-const cacheSummaryEl = document.getElementById("cache-summary");
-const cacheClearBtn = document.getElementById("cache-clear-btn");
-
-async function refreshCacheStatus() {
-  const st = await inspectModelCache();
-  if (!st.supported) {
-    cacheSummaryEl.textContent = "Browser Cache API unavailable in this context (private window). Models run in memory.";
-    cacheClearBtn.hidden = true;
-    return;
+      pTbody.appendChild(frag);
+    } catch (err) { pSummary.textContent = err.message || String(err); }
   }
-  if (!st.entries.length) {
-    cacheSummaryEl.textContent = "0 MB cached locally. Run Voice or Sense above to cache weights once in your browser.";
-    cacheClearBtn.hidden = true;
-    return;
-  }
-  const mb = (st.totalBytes / 1e6).toFixed(1);
-  cacheSummaryEl.textContent = `${st.entries.length} model file${st.entries.length > 1 ? "s" : ""} cached locally (${mb} MB total): ${st.entries.map((e) => e.name).join(", ")}`;
-  cacheClearBtn.hidden = false;
-}
+  pInput.addEventListener("input", () => { syncPairs(); renderPhonologyLab(); });
+  $("phono-speak-btn").addEventListener("click", () => { vInput.value = pInput.value; selectTab("voice"); });
 
-cacheClearBtn.addEventListener("click", async () => {
-  await clearModelCache();
-  await refreshCacheStatus();
-});
-
-function normalizeSenseModeParam(raw) {
-  if (!raw) return null;
-  const cleaned = raw.trim().toLowerCase();
-  const map = {
-    bn: "<bn>",
-    "<bn>": "<bn>",
-    mix: "<mix>",
-    "<mix>": "<mix>",
-    dialect: "<dialect>",
-    "<dialect>": "<dialect>",
-    fix: "<fix>",
-    "<fix>": "<fix>",
+  // --- Audio Deck, Optional Assets, Ledger, Cache ---
+  const renderSampleGrid = () => {
+    const shown = sampleFilter === "all" ? availableSamples : availableSamples.filter((s) => s[1].includes(sampleFilter));
+    $("voice-samples-grid").innerHTML = shown.map(([file, , title, text]) =>
+      `<div class="sample-item"><h3>${esc(title)}</h3><p class="sample-text" lang="bn">${esc(text)}</p><audio controls preload="none" src="./assets/samples/${esc(file)}"></audio></div>`
+    ).join("");
   };
-  return map[cleaned] || null;
-}
+  bindSegmented("[data-sample-filter]", (btn) => { sampleFilter = btn.dataset.sampleFilter; renderSampleGrid(); });
 
-function applyInitialUrlState() {
-  const params = new URLSearchParams(window.location.search);
-  const rawTab = (params.get("tab") || "").trim().toLowerCase();
-  const hashTab = location.hash.replace("#", "").trim().toLowerCase();
-  const modeParam = params.get("mode");
-  const textParam = params.get("text");
-  const variantParam = (params.get("variant") || "").trim().toLowerCase();
-  const speedParam = params.get("speed");
-
-  const resolvedTab = ["voice", "sense", "phonology"].includes(rawTab)
-    ? rawTab
-    : (["voice", "sense", "phonology"].includes(hashTab) ? hashTab : "voice");
-
-  if (resolvedTab === "voice") {
-    if (modeParam === "male" || modeParam === "female") {
-      setVoiceSpeaker(modeParam);
-    }
-    if (variantParam === "lite") {
-      pendingVoiceVariant = "lite";
-    }
-    if (speedParam !== null) {
-      const sp = Number(speedParam);
-      if (Number.isFinite(sp) && sp >= 0.75 && sp <= 1.35) {
-        voiceSpeed.value = sp.toFixed(2);
-        voiceSpeedVal.textContent = `${sp.toFixed(2)}×`;
-      }
-    }
-    if (textParam && textParam.trim()) {
-      voiceInput.value = textParam.trim();
-    }
-  } else if (resolvedTab === "sense") {
-    const normMode = normalizeSenseModeParam(modeParam);
-    if (normMode) {
-      setSenseMode(normMode, { resetInput: !(textParam && textParam.trim()) });
-    }
-    if (textParam && textParam.trim()) {
-      senseInput.value = textParam.trim();
-    }
-  } else if (resolvedTab === "phonology") {
-    if (textParam && textParam.trim()) {
-      phonoInput.value = textParam.trim();
-    }
+  async function refreshCacheStatus() {
+    const el = $("cache-summary"), btn = $("cache-clear-btn"), st = await inspectModelCache();
+    if (!st.supported) { el.textContent = "Browser Cache API unavailable in this context (private window). Models run in memory."; btn.hidden = true; return; }
+    if (!st.entries.length) { el.textContent = "0 MB cached locally. Run Voice or Sense above to cache weights once in your browser."; btn.hidden = true; return; }
+    el.textContent = `${st.entries.length} model file${st.entries.length > 1 ? "s" : ""} cached locally (${(st.totalBytes / 1e6).toFixed(1)} MB total): ${st.entries.map((e) => e.name).join(", ")}`;
+    btn.hidden = false;
   }
+  $("cache-clear-btn").addEventListener("click", async () => { await clearModelCache(); await refreshCacheStatus(); });
 
-  syncMinimalPairButtons();
-  selectTab(resolvedTab);
+  (async () => {
+    const optLite = $("opt-voice-lite");
+    if (await voiceEngine.hasVariant("lite") && optLite) { optLite.disabled = false; if (pendingVariant === "lite") { vVariant.value = "lite"; pendingVariant = null; } }
+    const okFiles = new Set((await Promise.all(ALL_SAMPLES.filter((s) => s[4]).map(async (s) => {
+      try { return (await fetch(`./assets/samples/${s[0]}`, { method: "HEAD" })).ok ? s[0] : null; } catch (_) { return null; }
+    }))).filter(Boolean));
+    availableSamples = ALL_SAMPLES.filter((s) => !s[4] || okFiles.has(s[0]));
+    renderSampleGrid();
+  })();
+
+  (async () => {
+    try {
+      const resp = await fetch("./assets/metrics.json");
+      if (!resp.ok) return;
+      const { voice: v = {}, sense: s = {} } = await resp.json(), asr = v.asr_eval || {};
+      const bestV = (asr.shobdo_v02_gan_polish || asr.shobdo_v01_polish || {}).overall, humanV = (asr.human_recordings || {}).overall;
+      if (bestV) {
+        $("ledger-voice-per").textContent = `${bestV.per_pct}% PER`;
+        $("ledger-voice-per-lbl").textContent = humanV ? `Unseen test set (${bestV.n_sentences} sentences vs ${humanV.per_pct}% human ref)` : `Unseen IndicTTS test set (${bestV.n_sentences} sentences)`;
+      }
+      if (v.onnx_export) {
+        $("ledger-voice-speed").textContent = `${v.onnx_export.cpu_1t_realtime_factor}× RT`;
+        $("ledger-voice-speed-lbl").textContent = `1-thread CPU (${v.onnx_export.size_mb} MB ONNX${v.onnx_export_lite ? ` · Lite ${v.onnx_export_lite.cpu_1t_realtime_factor}×` : ""})`;
+      }
+      if (s.onnx_export) {
+        $("ledger-sense-size").textContent = `${s.onnx_export.total_mb} MB`;
+        $("ledger-sense-size-lbl").textContent = `Split INT8 ONNX (${s.onnx_export.cpu_1t_tokens_per_sec} tok/s on 1 CPU thread)`;
+      }
+      const vash = s.benchmarks?.vashantor_dialect_bn;
+      if (vash) {
+        $("ledger-sense-vash").textContent = `${vash.region_acc_pct}% ID`;
+        $("ledger-sense-vash-lbl").textContent = `Vashantor 5-region dialects (${vash.cer_pct}% CER, ${vash.bleu} BLEU)`;
+      }
+    } catch (_) {}
+  })();
+
+  // --- Initial URL State ---
+  const params = new URLSearchParams(window.location.search);
+  const rawTab = (params.get("tab") || "").trim().toLowerCase(), hashTab = location.hash.replace("#", "").trim().toLowerCase();
+  const modeParam = params.get("mode"), textParam = params.get("text")?.trim(), speedParam = params.get("speed");
+  const resolved = VALID_TABS.includes(rawTab) ? rawTab : (VALID_TABS.includes(hashTab) ? hashTab : "voice");
+  populateSensePresets("<bn>");
+  if (resolved === "voice") {
+    if (modeParam === "male" || modeParam === "female") setVoice(modeParam);
+    if ((params.get("variant") || "").trim().toLowerCase() === "lite") pendingVariant = "lite";
+    if (speedParam !== null) { const sp = Number(speedParam); if (Number.isFinite(sp) && sp >= 0.75 && sp <= 1.35) { vSpeed.value = sp.toFixed(2); $("voice-speed-val").textContent = `${sp.toFixed(2)}×`; } }
+    if (textParam) vInput.value = textParam;
+  } else if (resolved === "sense") {
+    const norm = modeParam ? SENSE_MODE_MAP[modeParam.trim().toLowerCase()] : null;
+    if (norm) setSenseMode(norm, { resetInput: !textParam });
+    if (textParam) sInput.value = textParam;
+  } else if (textParam) pInput.value = textParam;
+
+  syncPairs(); selectTab(resolved); renderPhonologyLab(); renderSampleGrid(); refreshCacheStatus();
 }
 
-populateSensePresets("<bn>");
-applyInitialUrlState();
-renderPhonologyLab();
-renderSampleGrid();
-detectOptionalAssets();
-loadHomeLedger();
-refreshCacheStatus();
+if (typeof document !== "undefined") initStudio();
