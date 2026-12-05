@@ -10,9 +10,8 @@ from pathlib import Path
 import struct
 import wave
 
+from shobdo._version import __model_schema_version__, __version__
 from shobdo_voice.text import Phonemized, phonemize, trace_text
-
-__version__ = "0.2.0"
 
 
 class Phonology:
@@ -159,4 +158,4 @@ class SenseONNX:
         return self._decode_sp(generated, self.tok["pieces"])
 
 
-__all__ = ["Phonology", "SenseONNX", "VoiceONNX", "__version__", "write_pcm16_wav"]
+__all__ = ["Phonology", "SenseONNX", "VoiceONNX", "__model_schema_version__", "__version__", "write_pcm16_wav"]

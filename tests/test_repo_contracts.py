@@ -66,6 +66,27 @@ def test_rambler_bundler_creates_sha256_manifest():
         assert (out_dir / "SHA256SUMS.txt").exists()
 
 
+def test_version_consistency_and_changelog():
+    import re
+    from shobdo import __version__
+
+    pyproj = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert 'dynamic = ["version"]' in pyproj
+    assert 'version = {attr = "shobdo._version.__version__"}' in pyproj
+
+    cff = (REPO_ROOT / "CITATION.cff").read_text(encoding="utf-8")
+    m = re.search(r'^version:\s*"([^"]+)"', cff, flags=re.MULTILINE)
+    assert m is not None, "CITATION.cff missing quoted version"
+    expected_semver = re.sub(r"\.dev\d+$", "-dev", __version__)
+    assert m.group(1) == expected_semver, f"CITATION.cff ({m.group(1)}) != shobdo._version ({expected_semver})"
+
+    changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "## [Unreleased]" in changelog
+    assert "## [0.1.0]" in changelog
+    if ".dev" not in __version__:
+        assert f"## [{__version__}]" in changelog, f"Release {__version__} missing section in CHANGELOG.md"
+
+
 def test_committed_metrics_and_inside_schemas():
     m_path = REPO_ROOT / "web" / "assets" / "metrics.json"
     if m_path.exists():

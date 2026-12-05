@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shobdo"
-version = "0.2.0"
+dynamic = ["version"]
 description = "Tiny open-source Bangla speech (4.5M/3.8M 24 kHz TTS) and Banglish/code-mix/dialect/repair neural models (split INT8 ONNX) running locally in browsers, Python, and Android."
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -46,6 +46,9 @@ shobdo-sense = "shobdo.cli:main_sense"
 Homepage = "https://muhib-karim.github.io/shobdo/"
 Repository = "https://github.com/muhib-karim/shobdo"
 Documentation = "https://muhib-karim.github.io/shobdo/docs.html"
+
+[tool.setuptools.dynamic]
+version = {attr = "shobdo._version.__version__"}
 
 [tool.setuptools.packages.find]
 include = ["shobdo*", "shobdo_voice*", "shobdo_sense*"]
