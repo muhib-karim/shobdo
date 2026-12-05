@@ -49,7 +49,7 @@
 Standard Bengali is **not** read literally like Sanskrit. Modeling inherent schwa deletion (`অ-লোপ`), vowel harmony (`অতি -> oti`, `নদী -> nodi`), `এ -> æ` lowering (`এক -> Ek`), and conjunct assimilation (`ক্ষ -> kkh`, `জ্ঞ -> gg~`, `ব/য/ম-ফলা`) dramatically expands clean training supervision on the exact same `SPRINGLab/IndicTTS_Bengali` recordings:
 
 - **Literal grapheme front-end (`naive`):** accepted only **2,647 / 11,562 (22.9%)** clips.
-- **Shobdo Bengali phonological front-end (`phonological`):** jumped **2.71x** to **7,176 / 11,562 (62.1%)** accepted clips.
+- **Shobdo Bengali phonological front-end (`phonological`):** jumped **2.71x** to **7,176 / 11,562 (62.1%)** clips.
 - **Upstream Dataset Bug Found & Fixed:** Every one of the `12,852` Parquet rows in `SPRINGLab/IndicTTS_Bengali` ships with `gender='male'` in its metadata column despite containing both female (`6,665`) and male (`6,187`) studio speakers. [shobdo_voice/indictts.py](shobdo_voice/indictts.py) recovers true speaker identity from `utterance_id` with strict text-hash deduplicated splits across voices.
 
 ### 2. Shobdo Voice: Controlled Ablations, Adversarial GAN, Pruned Lite & Objective Acoustics
