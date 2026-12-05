@@ -205,13 +205,18 @@ class ShobdoSenseModel(nn.Module):
         return self.lm_head(self.dec_final_norm(x))[:, 0, :], next_kvs
 
     @torch.inference_mode()
-    def generate_greedy(self, src_ids: torch.Tensor, src_feats: torch.Tensor, src_mask: torch.Tensor, max_new_tokens: int = 160, n_loops: int | None = None) -> list[int]:
+    def generate_greedy(self, src_ids: torch.Tensor, src_feats: torch.Tensor, src_mask: torch.Tensor, max_new_tokens: int = 160, n_loops: int | None = None, logit_bias: torch.Tensor | None = None) -> list[int]:
         cross_kvs, past_kvs = self._init_decode(src_ids, src_feats, src_mask, n_loops=n_loops)
         cur, out_ids = torch.tensor([[self.config.bos_id]], dtype=torch.long, device=src_ids.device), []
+        eos_id, pad_id = self.config.eos_id, self.config.pad_id
         for step in range(min(max_new_tokens, self.config.max_tgt_len - 1)):
             logits, past_kvs = self._decode_step(cur, self.dec_rope_cos[step : step + 1], self.dec_rope_sin[step : step + 1], src_mask, cross_kvs, past_kvs)
-            nxt = int(logits.argmax(dim=-1).item())
-            if nxt == self.config.eos_id: break
+            lg = logits.float()
+            if logit_bias is not None: lg = lg + logit_bias
+            lg[:, pad_id] = -1e9
+            if step == 0: lg[:, eos_id] = -1e9
+            nxt = int(lg.argmax(dim=-1).item())
+            if nxt == eos_id: break
             out_ids.append(nxt); cur.fill_(nxt)
         return out_ids
 

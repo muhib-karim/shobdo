@@ -25,7 +25,7 @@ metrics:
 
 # Model Card for Shobdo Voice (Full & Pruned Lite)
 
-Shobdo Voice is an open-source, ultra-compact **24 kHz Bengali neural text-to-speech (TTS)** model family built for 100% local single-thread CPU, browser WebAssembly (`onnxruntime-web`), and mobile execution without a neural vocoder. Every figure below is taken verbatim from committed evaluation telemetry ([`web/assets/metrics.json`](../web/assets/metrics.json) and [`web/assets/inside_data.json`](../web/assets/inside_data.json), generated `2026-12-05T11:28:56Z`).
+Shobdo Voice is an open-source, ultra-compact **24 kHz Bengali neural text-to-speech (TTS)** model family built for 100% local single-thread CPU, browser WebAssembly (`onnxruntime-web`), and mobile execution without a neural vocoder. Every figure below is taken verbatim from committed evaluation telemetry ([`web/assets/metrics.json`](../web/assets/metrics.json) and [`web/assets/inside_data.json`](../web/assets/inside_data.json)).
 
 ## Model Details
 
@@ -58,7 +58,7 @@ Shobdo Voice replaces heavy neural upsampling vocoders with a compact **feed-for
 1. **Bengali Phonology Front-End (`46` symbols):**
    - Models Standard Colloquial Bengali (`চলিৎ বাংলা`) rather than literal Sanskritic spelling: word-final and medial schwa deletion (`অ-লোপ`), progressive vowel harmony (`অ -> ও` before high vowels `ই/ঈ/উ/ঊ` and `ক্ষ/জ্ঞ`), front-low `এ -> অ্যা` (`E`) lowering, conjunct/phala assimilation (`ক্ষ`, `জ্ঞ`, `হ্ম`, `হ্য`, `য-ফলা`, `ব-ফলা`, `ম-ফলা`), Bengali/ASCII numeral expansion, and Hayes & Lahiri (1991) prosodic prominence mapped to 3-level `syllable_weight` (`0` none, `1` light, `2` heavy/word-initial/closed coda).
    - **Inventory:** `5` specials (`<pad>`, `<bos>`, `<eos>`, `<sp>`, `<unk>`), `5` punctuation tokens (`,`, `?`, `!`, `|`, `||`), `9` oral vowels/diphthongs (`O o a i u e E oi ou`), `7` phonemic nasalized vowels (`O~ o~ a~ i~ u~ e~ E~`), and `20` consonants (`k g N c j w q R t d n p b m y r l S s h`; aspirated stops decomposed as `stop + h`).
-2. **Acoustic Backbone:** 4-block token encoder -> 2-layer Conv1d duration & pause predictor (`predictor_channels=128`) -> length expansion -> 2-block frame prosody stack (predicting log-F0, voicing logit, and log-RMS energy) -> 5-block frame acoustic stack (Full: RoPE attention + depthwise Conv1d + FFN; Pruned Lite: depthwise Conv1d + FFN only).
+2. **Acoustic Backbone:** 4-block token encoder -> 2-layer Conv1d duration & pause predictor (`predictor_channels=128`) -> length expansion -> 2-block frame prosody stack (predicting log-F0, voicing logit, and log-RMS energy) -> 5-block frame acoustic stack (Full: RoPE attention + depthwise Conv1d + FFN; Pruned Lite SE-FiLM: depthwise Conv1d + zero-init parallel dilated depthwise Conv1d `(2,4,8,4,2)` + zero-init O(T) masked utterance-global SE FiLM + FFN, zero acoustic self-attention).
 3. **Source-Filter Head & Bangla DSP `Polish`:**
    - Two linear projections predict `80` causal + `16` anti-causal harmonic cepstral coefficients (plus 2 sub-frame gains, `synth_fft=512`, `synth_hop=128`) and `32` noise cepstral coefficients (plus 4 sub-frame gains, `noise_fft=256`, `noise_hop=64`), shaping a band-limited pulse train (`harmonic_limit=0.47`) and breath noise directly in STFT space.
    - **Bangla DSP `Polish` (zero-retrain inference DSP, baked into the exported ONNX graph):** replaces high-frequency pulse harmonics with power-matched noise per phoneme class (sibilants/affricates `শ/ষ/স/চ` use full-band noise; stops use pulses below `1000.0 Hz`; open sonorants use pulses below `4500.0 Hz`), applies triangular 3-frame pitch smoothing (`pitch_smooth=3`), sharpens open-sound cepstral detail by `1.6x` across bins `8..40` with 4-band energy restoration, caps vowel noise `-15.0 dB` below the harmonic branch, and applies a `+4.0 dB` treble shelf (`2-5 kHz`).
@@ -140,13 +140,16 @@ Evaluated strictly on **140 unseen held-out IndicTTS sentences** (`70` female + 
 | Shobdo Voice spectral raw (`10k`, no Polish) | 140 | 7.93% | 10.88% | 38.65% | 54.90% | 91.49% | 80.65% | 95.51% |
 | Shobdo Voice spectral + Bangla DSP Polish (`10k`) | 140 | 7.80% | 10.83% | 38.58% | 56.86% | 91.49% | 74.19% | 95.95% |
 | Shobdo Voice adversarial GAN raw (`20k`) | 140 | **7.50%** | **10.20%** | **37.80%** | **64.71%** | **93.62%** | **83.87%** | 95.95% |
-| **Shobdo Voice adversarial GAN + Polish (`20k`, v0.1)** | 140 | **7.51%** | 10.37% | 38.37% | 60.78% | 91.49% | **83.87%** | **96.09%** |
-| **Shobdo Voice Lite v0.2 SE-FiLM (`3.94M`, `45.1x` RTF, v0.2 test)** | 140 | **7.81%** | 10.95% | 38.77% | **64.58%** | 90.41% | 70.97% | 95.41% |
+| **Shobdo Voice adversarial GAN + Polish (`20k`, v0.1 test)** | 140 | **7.51%** | 10.37% | 38.37% | 60.78% | 91.49% | **83.87%** | **96.09%** |
+| Human studio recordings (`v0.2` expanded 71.9% test) | 140 | 8.60% | 10.94% | 40.49% | 62.50% | 89.73% | 90.32% | 93.63% |
+| Shobdo Voice Full 24.6k GAN SWA raw (`v0.2` test) | 140 | **7.73%** | 11.24% | **38.27%** | **64.58%** | 91.10% | 83.87% | 95.85% |
+| **Shobdo Voice Full 24.6k GAN SWA + Polish (`shobdo-voice-v0.1.onnx`, step `24,587`, `v0.2` test)** | 140 | 8.05% | 11.55% | 39.20% | 62.50% | **91.78%** | 80.65% | **96.15%** |
+| **Shobdo Voice Lite v0.2 SE-FiLM (`shobdo-voice-lite-v0.1.onnx`, `3.94M`, `45.1x` RTF, `v0.2` test)** | 140 | **7.81%** | **10.95%** | 38.77% | **64.58%** | 90.41% | 70.97% | 95.41% |
 
 **Objective Acoustic Fidelity (`v0.2` Held-Out 80-Clip Studio Waveform Comparison):**
 - `shobdo_lite_sefilm_v02` (`3.94M`, `20.07 MB`, `45.1x` RTF): DTW MCD **`33.153 dB`**, MR-STFT **`2.790`**, Mel L1 **`1.600`**, Duration MAE **`8.81%`**, Voiced F0 **`0.907 st`** (outperforming Full 24.6k GAN SWA across all 5 metrics: `33.537 dB`, `2.816`, `1.608`, `9.06%`, `0.938 st`).
 
-**Per-Voice Breakdown (`shobdo_v02_gan_polish`, shipped ONNX):**
+**Per-Voice Breakdown (`shobdo_v02_gan_polish`, v0.1 20k controlled split):**
 
 | Speaker | Sentences | PER (↓) | CER (↓) | WER (↓) | ড় flap acc. | ট retroflex acc. | ড retroflex acc. |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

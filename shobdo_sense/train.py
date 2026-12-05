@@ -157,14 +157,11 @@ def eval_val_loss(model: ShobdoSenseModel, loader: DataLoader, device: torch.dev
 
 
 def _mix_logit_bias(sp: spm.SentencePieceProcessor, src: str, device: torch.device, bias: float = 1.5) -> torch.Tensor | None:
-    ids: set[int] = set()
-    for w in re.findall(r"[A-Za-z]{2,}", src):
-        for v in (w, w.lower(), w.capitalize()):
-            ids.update(t for t in sp.encode(v, out_type=int) if t > 2)
-            if (tid := sp.piece_to_id(v)) > 2: ids.add(tid)
+    pieces = [sp.id_to_piece(i) for i in range(sp.get_piece_size())]
+    ids = mix_latin_bias_ids(src, pieces)
     if not ids: return None
     vec = torch.zeros(sp.get_piece_size(), dtype=torch.float32, device=device)
-    vec[list(ids)] = bias
+    vec[ids] = bias
     return vec
 
 
@@ -173,8 +170,8 @@ def predict_one(model: ShobdoSenseModel, sp: spm.SentencePieceProcessor, src: st
     t_ids = torch.tensor([s_ids], dtype=torch.long, device=device)
     t_feats, t_mask = torch.tensor([s_feats], dtype=torch.float32, device=device), torch.ones((1, len(s_ids)), device=device)
     bias = _mix_logit_bias(sp, src, device) if mode == MODE_MIX else None
-    out = model.generate_beam(t_ids, t_feats, t_mask, beam_size=beam_size, max_new_tokens=160, n_loops=n_loops, logit_bias=bias) if beam_size > 1 else model.generate_greedy(t_ids, t_feats, t_mask, max_new_tokens=160, n_loops=n_loops)
-    return sp.decode(out).strip()
+    out = model.generate_beam(t_ids, t_feats, t_mask, beam_size=beam_size, max_new_tokens=160, n_loops=n_loops, logit_bias=bias) if beam_size > 1 else model.generate_greedy(t_ids, t_feats, t_mask, max_new_tokens=160, n_loops=n_loops, logit_bias=bias)
+    return normalize_input(sp.decode(out))
 
 
 def _score_pair_list(refs: list[str], hyps: list[str]) -> dict:
@@ -321,7 +318,7 @@ def run_advanced_sense_ablations(model: ShobdoSenseModel, sp: spm.SentencePieceP
     print("  Beam-4 Vashantor CER:", beam_vash["cer_pct"], "BLEU:", beam_vash["bleu"], "RegAcc:", beam_vash["region_acc_pct"], flush=True)
 
     print("Running INT8 ONNX vs FP32 PyTorch quantization fidelity audit...", flush=True)
-    onnx_inf, fp_inf, quant_audit = make_onnx_decoder(export_dir, model.config, sp, threads=4), (lambda s, m: predict_one(model, sp, s, m, device)), {}
+    onnx_inf, fp_inf, quant_audit = make_onnx_decoder(export_dir, model.config, sp, threads=4), (lambda s, m: predict_one(model, sp, s, m, device, beam_size=1)), {}
     for key, items in (("banglatlit_bn", tlit_250[:150]), ("code_mix", by_bucket["code_mix"][:150]), ("asr_fix", by_bucket["asr_fix"][:150]), ("vashantor_dialect_bn", vash_250[:150])):
         ev = _eval_dialect_rows if key == "vashantor_dialect_bn" else score_plain
         fp_m, i8_m = ev(items, fp_inf), ev(items, onnx_inf)
@@ -419,13 +416,13 @@ def export_int8_onnx(model: ShobdoSenseModel, sp: spm.SentencePieceProcessor, ex
     export_tokenizer_json(sp, export_dir / "shobdo-sense-tokenizer.json")
     es, ds = enc_int8.stat().st_size, dec_int8.stat().st_size
     meta = {
-        "model": "shobdo-sense", "version": "0.1", "config": c.to_dict(), "frontend": frontend_meta(),
+        "model": "shobdo-sense", "version": "0.2", "config": c.to_dict(), "frontend": frontend_meta(),
         "encoder_file": enc_int8.name, "decoder_file": dec_int8.name, "tokenizer_file": "shobdo-sense-tokenizer.json",
         "encoder_mb": round(es / 1e6, 2), "decoder_mb": round(ds / 1e6, 2), "total_mb": round((es + ds) / 1e6, 2),
     }
     onnx_decode, parity, tot_ms, tot_tok = make_onnx_decoder(export_dir, c, sp, threads=1), [], 0.0, 0
     for mode, text in ((MODE_BN, "ami banglay gan gai"), (MODE_MIX, "kal amar office e meeting ache"), (MODE_DIALECT, "তোর নাম কিতা?"), (MODE_FIX, "আমি আজ সকালে বারি যাব।")):
-        pt_out = predict_one(model, sp, text, mode, torch.device("cpu"))
+        pt_out = predict_one(model, sp, text, mode, torch.device("cpu"), beam_size=1)
         ox_out, ms, ntok = onnx_decode(text, mode, max_steps=96, return_stats=True)
         tot_ms += ms; tot_tok += max(ntok, 1)
         parity.append({"mode": mode, "src": text, "pytorch": pt_out, "onnx_int8": ox_out, "latency_ms": round(ms, 1)})

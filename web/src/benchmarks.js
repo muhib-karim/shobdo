@@ -24,7 +24,7 @@ const VOICE_ORDER = [
   ["shobdo_v01_polish", "Shobdo Voice spectral + Polish", "Shobdo Voice spectral + Bangla DSP Polish", "#6eb29c"],
   ["shobdo_v02_gan_raw", "Shobdo Voice adversarial GAN raw", "Shobdo Voice adversarial GAN raw", "#c81d25"],
   ["shobdo_v02_gan_polish", "Shobdo Voice adversarial GAN + Polish", "Shobdo Voice adversarial GAN + Bangla DSP Polish", "#0e6b50"],
-  ["shobdo_lite_gan_polish", "Shobdo Voice Lite (3.79M, pruned)", "Shobdo Voice Lite (3.79M, zero acoustic attention, pruned)", "#0b132b"],
+  ["shobdo_lite_gan_polish", "Shobdo Voice Lite (3.94M SE-FiLM)", "Shobdo Voice Lite v0.2 (3.94M, pruned + dilated DW-conv + SE FiLM)", "#0b132b"],
 ];
 
 const sectionTbl = (heading, cols, rows, extra = "") => `<h3 class="sub-heading">${heading}</h3>${extra}${tableHtml(cols, rows)}`;
@@ -161,9 +161,10 @@ async function initBenchmarks() {
           Object.entries(v.acoustic_metrics).map(([k, m]) => `<tr><td class="mono-seq">${esc(k)}</td><td class="num">${m.n_sentences}</td><td class="num"><strong>${m.mcd_db} dB</strong></td><td class="num">${m.mr_stft_loss}</td><td class="num">${m.mel_l1}</td><td class="num">${m.duration_mae_pct}%</td><td class="num">${m.f0_mean_err_semitones ?? "n/a"} st</td></tr>`).join("")) : "";
 
     const vx = v.onnx_export, vl = v.onnx_export_lite;
+    const vlParams = vl?.params ? `${(vl.params / 1e6).toFixed(2)}M` : "3.94M";
     const edgeVoiceHtml = vx ? sectionTbl("Edge ONNX footprint and 1-thread CPU synthesis speed", ["Variant", "File", ["Parameters", "num"], ["ONNX size", "num"], ["1-thread CPU RTF", "num"]],
       `<tr><td>Full flagship (all 11 blocks)</td><td class="mono-seq">${esc(vx.file)}</td><td class="num">4.53M</td><td class="num">${vx.size_mb} MB</td><td class="num"><strong>${vx.cpu_1t_realtime_factor}× real-time</strong></td></tr>` +
-      (vl ? `<tr class="highlight-row"><td>Pruned Lite (zero acoustic attention)</td><td class="mono-seq">${esc(vl.file)}</td><td class="num">3.79M</td><td class="num">${vl.size_mb} MB</td><td class="num"><strong>${vl.cpu_1t_realtime_factor}× real-time</strong></td></tr>` : "")) : "";
+      (vl ? `<tr class="highlight-row"><td>Pruned Lite SE-FiLM (0 acoustic attn)</td><td class="mono-seq">${esc(vl.file)}</td><td class="num">${vlParams}</td><td class="num">${vl.size_mb} MB</td><td class="num"><strong>${vl.cpu_1t_realtime_factor}× real-time</strong></td></tr>` : "")) : "";
 
     const sLabel = `${s.params ? (s.params / 1e6).toFixed(2) + "M" : "37.36M"}, ${s.onnx_export?.total_mb ?? "39"} MB INT8`;
     const encCfg = s.config || s.onnx_export?.config || {};
@@ -200,7 +201,8 @@ async function initBenchmarks() {
     }
     const beam = adv.beam_search_eval || s.beam_search_eval;
     if (beam) {
-      const bv = beam.vashantor_dialect_bn_beam4, bt = beam.banglatlit_bn_beam4, gv = sb.vashantor_dialect_bn, gt = sb.banglatlit_bn;
+      const sg = s.benchmarks_greedy || sb;
+      const bv = beam.vashantor_dialect_bn_beam4, bt = beam.banglatlit_bn_beam4, gv = sg.vashantor_dialect_bn, gt = sg.banglatlit_bn;
       advHtml += sectionTbl("Beam-4 decoding vs fast greedy decoding", ["Benchmark", ["Greedy CER", "num"], ["Beam-4 CER", "num"], ["Greedy BLEU / chrF++", "num"], ["Beam-4 BLEU / chrF++", "num"]],
         (bv ? `<tr><td>Vashantor 5-region dialect</td><td class="num">${gv?.cer_pct ?? "n/a"}%</td><td class="num"><strong>${bv.cer_pct}%</strong></td><td class="num">${gv?.bleu ?? "n/a"} / ${gv?.chrf2 ?? "n/a"}</td><td class="num"><strong>${bv.bleu} / ${bv.chrf2}</strong></td></tr>` : "") +
         (bt ? `<tr><td>BanglaTLit official test</td><td class="num">${gt?.cer_pct ?? "n/a"}%</td><td class="num"><strong>${bt.cer_pct}%</strong></td><td class="num">${gt?.chrf2 ?? "n/a"}</td><td class="num"><strong>${bt.chrf2}</strong></td></tr>` : ""));

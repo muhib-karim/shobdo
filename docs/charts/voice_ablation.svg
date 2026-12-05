@@ -47,7 +47,7 @@
   <rect x="345.0" y="368.0" width="43.2" height="15.0" rx="3" fill="#0E6B50"/>
   <rect x="345.0" y="385.0" width="59.6" height="7.0" rx="2" opacity="0.25" fill="#0B132B"/>
   <text x="412.6" y="382.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#0B132B">PER 7.51% / CER 10.37%</text>
-  <text x="333.0" y="422.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" fill="#0B132B">Shobdo Voice Lite (3.79M pruned + GAN)</text>
+  <text x="333.0" y="422.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" fill="#0B132B">Shobdo Voice Lite (3.94M SE-FiLM + GAN)</text>
   <rect x="345.0" y="408.0" width="44.9" height="15.0" rx="3" fill="#0B132B"/>
   <rect x="345.0" y="425.0" width="63.0" height="7.0" rx="2" opacity="0.25" fill="#0B132B"/>
   <text x="416.0" y="422.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#0B132B">PER 7.81% / CER 10.95%</text>

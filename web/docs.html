@@ -68,7 +68,7 @@ print(Phonology.trace("বিজ্ঞান ও স্বাধীন দেশ
 # 2. Local ONNX Sense (&lt;bn&gt;, &lt;mix&gt;, &lt;dialect&gt;, &lt;fix&gt;)
 sense = SenseONNX("web/models", threads=1)
 print(sense.run("afne kila asoin?", mode="&lt;dialect&gt;"))  # [Sylhet] আপনি কেমন আছেন? | How are you?
-# 3. Local ONNX 24 kHz Voice (Full 4.53M or Pruned Lite 3.79M)
+# 3. Local ONNX 24 kHz Voice (Full 4.53M or Pruned Lite SE-FiLM 3.94M)
 voice = VoiceONNX("web/models/shobdo-voice-v0.1.onnx", threads=1)
 pcm, sr = voice.speak("আপনি কেমন আছেন?", voice="female", speed=1.0)
 voice.speak_to_wav("আপনি কেমন আছেন?", "hello.wav", voice="female")</code></pre>
@@ -104,7 +104,7 @@ console.log(`Synthesized at ${rtf.toFixed(1)}x real-time:`, URL.createObjectURL(
         </section>
         <section id="android-bundle">
           <h2 class="section-title">Android and Rambler-Bangla verified bundle</h2>
-          <p class="section-desc">Every exported ONNX file stays strictly under 30 MB per artifact (Sense encoder ~12.2 MB, Sense decoder ~26.9 MB, tokenizer 0.3 MB, meta &lt;5 KB) for offline <code>onnxruntime-android &gt;= 1.19</code> delivery, static CDN hosting, and fail-closed SHA-256 verification against <code>rambler_manifest.json</code>.</p>
+          <p class="section-desc">Every exported ONNX file stays strictly under 30 MB per artifact (Sense encoder ~20.4 MB, Sense decoder ~26.9 MB, tokenizer 0.3 MB, meta &lt;5 KB; optional Voice Full 22.6 MB &amp; Lite 20.1 MB) for offline <code>onnxruntime-android &gt;= 1.19</code> delivery, static CDN hosting, and fail-closed SHA-256 verification against <code>rambler_manifest.json</code>.</p>
           <div class="code-block-wrap">
             <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy>Copy</button></div>
             <pre><code>python3 scripts/export_rambler_bundle.py --models-dir web/models --output dist/v0.2.0 --release-tag v0.2.0

@@ -92,17 +92,19 @@ def _hbar_svg(out_path: Path, w: int, top: int, rh: int, left: int, rpad: int, b
 
 def build_architecture_svg(out_path: Path, metrics: dict | None = None) -> None:
     v, s = (metrics or {}).get("voice") or {}, (metrics or {}).get("sense") or {}
-    v_mb, vl_mb = (v.get("onnx_export") or {}).get("size_mb"), (v.get("onnx_export_lite") or {}).get("size_mb")
+    v_mb, vl_meta = (v.get("onnx_export") or {}).get("size_mb"), (v.get("onnx_export_lite") or {})
+    vl_mb, vl_p = vl_meta.get("size_mb"), vl_meta.get("params")
     s_mb, s_p, scfg = (s.get("onnx_export") or {}).get("total_mb"), s.get("params"), s.get("config") or {}
     enc_l, enc_k = scfg.get("enc_layers", 3), scfg.get("enc_loops", 4)
     v_lbl = f"{v_mb} MB Full" + (f" / {vl_mb} MB Lite" if vl_mb else "") if v_mb else "~22.5 MB ONNX"
+    vl_plbl = f"{vl_p / 1e6:.2f}M" if vl_p else "3.94M"
     s_plbl, s_mlbl = (f"{s_p / 1e6:.2f}M params" if s_p else "37.36M params"), (f"{s_mb} MB INT8 ONNX" if s_mb else "~39 MB INT8 ONNX")
 
     lines = _start(960, 396, "Shobdo two-model architecture running locally in browser WASM, Python, and Android",
                    "Shobdo Architecture: Two Compact Bangla Models, Zero Server Calls",
                    "Bit-for-bit verified Python and JavaScript front-ends powering ONNX Runtime in browsers, CLI, and Android.", tsz=18, tx=28, ty=38, sy=59)
     tracks = (
-        (80, 136, PALETTE["red"], f"1. Shobdo Voice (4.53M Full / 3.79M Pruned Lite, {v_lbl}, 24 kHz)", (
+        (80, 136, PALETTE["red"], f"1. Shobdo Voice (4.53M Full / {vl_plbl} Lite SE-FiLM, {v_lbl}, 24 kHz)", (
             ("Bengali Script", "Schwa deletion, harmony,\nphala, Hayes-Lahiri weight"),
             ("4L Encoder + Dur", "46 phonemes, articulatory\nseeded from tiny-voca"),
             ("2L Prosody Stack", "Log F0, voicing logit,\nframe RMS energy"),
@@ -133,6 +135,8 @@ def build_architecture_svg(out_path: Path, metrics: dict | None = None) -> None:
 
 def build_voice_ablation_svg(metrics: dict, out_path: Path) -> bool:
     asr = (metrics.get("voice") or {}).get("asr_eval") or {}
+    vl_p = ((metrics.get("voice") or {}).get("onnx_export_lite") or {}).get("params")
+    vl_plbl = f"{vl_p / 1e6:.2f}M" if vl_p else "3.94M"
     order = (
         ("human_recordings", "Human studio recordings (IndicTTS ref)", PALETTE["slate"]),
         ("step0_transplant", "Step 0: Articulatory transplant (0 steps)", PALETTE["ochre"]),
@@ -142,7 +146,7 @@ def build_voice_ablation_svg(metrics: dict, out_path: Path) -> bool:
         ("shobdo_v01_polish", "Shobdo Voice spectral + Bangla Polish", PALETTE["green_soft"]),
         ("shobdo_v02_gan_raw", "Shobdo Voice adversarial GAN raw", PALETTE["red"]),
         ("shobdo_v02_gan_polish", "Shobdo Voice adversarial GAN + Polish", PALETTE["green"]),
-        ("shobdo_lite_gan_polish", "Shobdo Voice Lite (3.79M pruned + GAN)", PALETTE["ink"]),
+        ("shobdo_lite_gan_polish", f"Shobdo Voice Lite ({vl_plbl} SE-FiLM + GAN)", PALETTE["ink"]),
     )
     rows = [(lbl, PALETTE["ink"], None, float(ov["per_pct"]), col, float(ov.get("cer_pct", 0.0)), PALETTE["ink"],
              f"PER {float(ov['per_pct']):.2f}% / CER {float(ov.get('cer_pct', 0.0)):.2f}%")
