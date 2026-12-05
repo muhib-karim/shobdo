@@ -1,0 +1,43 @@
+{
+  "model": "ShobdoSenseModel",
+  "params": 37358080,
+  "warm_start": {
+    "source": "google/flan-t5-small",
+    "copied_decoder_layers": 8,
+    "matched_vocab_embeddings": 1178
+  },
+  "hardware": "NVIDIA Tesla T4 (15.6 GB, sm_75)",
+  "precision_recipe": "T4 native FP16 Tensor Cores + GradScaler + FP32 GeGLU guard + scaled T5 embeddings (1/sqrt(d_model)) + LengthBucketBatchSampler",
+  "effective_batch_size": 64,
+  "micro_batch_size": 32,
+  "grad_accum": 2,
+  "throughput_probes": {
+    "random_shuffle_fp32_unscaled_t5_ms_per_microbatch": 542.8,
+    "random_shuffle_fp32_unscaled_t5_step0_loss": 194.2839,
+    "random_shuffle_fp16_unscaled_t5_loss": "nan",
+    "bucketed_emulated_bf16_scaled_t5_s_per_200_steps": 100.0,
+    "bucketed_native_fp16_fp32_geglu_s_per_200_steps": 65.0
+  },
+  "steps": [
+    {"step": 1, "train_loss": 9.0439, "lr": 2.00e-6, "elapsed_s": 10},
+    {"step": 200, "train_loss": 8.2900, "lr": 2.01e-4, "elapsed_s": 75},
+    {"step": 400, "train_loss": 7.0483, "lr": 4.01e-4, "elapsed_s": 137},
+    {"step": 600, "train_loss": 6.4938, "lr": 6.00e-4, "elapsed_s": 201},
+    {"step": 800, "train_loss": 6.1193, "lr": 6.00e-4, "elapsed_s": 264},
+    {"step": 1000, "train_loss": 5.9320, "lr": 5.99e-4, "elapsed_s": 328},
+    {"step": 1200, "train_loss": 5.6696, "lr": 5.98e-4, "elapsed_s": 391},
+    {"step": 1400, "train_loss": 5.3469, "lr": 5.97e-4, "elapsed_s": 454},
+    {"step": 1600, "train_loss": 4.9143, "lr": 5.96e-4, "elapsed_s": 517},
+    {"step": 1800, "train_loss": 4.5672, "lr": 5.94e-4, "elapsed_s": 580},
+    {"step": 2000, "train_loss": 4.1409, "val_nll": 3.8931, "lr": 5.91e-4, "elapsed_s": 643},
+    {"step": 2200, "train_loss": 3.8523, "lr": 5.89e-4, "elapsed_s": 720},
+    {"step": 2400, "train_loss": 3.5548, "lr": 5.86e-4, "elapsed_s": 784},
+    {"step": 2600, "train_loss": 3.3199, "lr": 5.82e-4, "elapsed_s": 849},
+    {"step": 2800, "train_loss": 3.0960, "lr": 5.79e-4, "elapsed_s": 914},
+    {"step": 3000, "train_loss": 2.9015, "lr": 5.74e-4, "elapsed_s": 978},
+    {"step": 3200, "train_loss": 2.7906, "lr": 5.70e-4, "elapsed_s": 1042},
+    {"step": 3400, "train_loss": 2.6554, "lr": 5.65e-4, "elapsed_s": 1105},
+    {"step": 3600, "train_loss": 2.5238, "lr": 5.60e-4, "elapsed_s": 1170},
+    {"step": 3800, "train_loss": 2.3807, "lr": 5.55e-4, "elapsed_s": 1235}
+  ]
+}

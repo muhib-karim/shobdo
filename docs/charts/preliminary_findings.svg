@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 350" role="img" aria-label="Preliminary measured findings: Bengali phonology alignment gain and Voice ablation validation mel">
+  <rect width="960" height="350" rx="10" fill="#F7F5EF" stroke="#D8D1C4" stroke-width="1.2"/>
+  <text x="26" y="34" font-family="Inter, -apple-system, sans-serif" font-size="17" font-weight="700" fill="#15181C">Measured Findings So Far: Forced Alignment &amp; Held-Out Acoustic Ablations</text>
+  <text x="26" y="54" font-family="Inter, -apple-system, sans-serif" font-size="12" fill="#525A64">All numbers pulled directly from results/preliminary/ (IndicTTS_Bengali 12,556 clips, wav2vec2 CTC aligner, held-out val mel).</text>
+
+  <!-- Left panel: Forced CTC Alignment Acceptance -->
+  <rect x="24" y="72" width="444" height="254" rx="8" fill="#FDFCF9" stroke="#D8D1C4"/>
+  <text x="42" y="98" font-family="Inter, sans-serif" font-size="14" font-weight="700" fill="#15181C">1. CTC Forced Alignment Acceptance (Higher = Better)</text>
+  <text x="42" y="116" font-family="Inter, sans-serif" font-size="11.5" fill="#525A64">Same 11,562 train / 489 val / 505 test clips; identical QC thresholds</text>
+
+  <!-- Train bars -->
+  <text x="42" y="148" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#15181C">Train (11,562 clips)</text>
+  <rect x="42" y="156" width="84" height="16" rx="3" fill="#E5A09E"/>
+  <text x="132" y="169" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#525A64">Naive G2P: 2,642 (22.9%)</text>
+  <rect x="42" y="176" width="230" height="18" rx="3" fill="#15624B"/>
+  <text x="278" y="189" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700" fill="#15624B">Shobdo Phon: 7,176 (62.1%)</text>
+
+  <!-- Val bars -->
+  <text x="42" y="218" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#15181C">Validation (489 clips)</text>
+  <rect x="42" y="226" width="92" height="14" rx="3" fill="#E5A09E"/>
+  <text x="140" y="238" font-family="ui-monospace, Menlo, monospace" font-size="11" fill="#525A64">Naive: 122 (24.9%)</text>
+  <rect x="42" y="244" width="238" height="16" rx="3" fill="#15624B"/>
+  <text x="286" y="256" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#15624B">Shobdo: 315 (64.4%)</text>
+
+  <!-- Test bars -->
+  <text x="42" y="282" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#15181C">Test (505 clips)</text>
+  <rect x="42" y="290" width="86" height="12" rx="3" fill="#E5A09E"/>
+  <text x="134" y="300" font-family="ui-monospace, Menlo, monospace" font-size="11" fill="#525A64">Naive: 117 (23.2%)</text>
+  <rect x="42" y="305" width="232" height="14" rx="3" fill="#15624B"/>
+  <text x="280" y="316" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#15624B">Shobdo: 317 (62.8%)</text>
+
+  <!-- Right panel: Held-out Validation Mel & Duration Loss -->
+  <rect x="488" y="72" width="448" height="254" rx="8" fill="#FDFCF9" stroke="#D8D1C4"/>
+  <text x="506" y="98" font-family="Inter, sans-serif" font-size="14" font-weight="700" fill="#15181C">2. Held-Out Validation Acoustic Loss (Lower = Better)</text>
+  <text x="506" y="116" font-family="Inter, sans-serif" font-size="11.5" fill="#525A64">Predicted mel L1 (solid) and teacher-forced mel L1 (muted)</text>
+
+  <!-- Naive 3k -->
+  <text x="506" y="148" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#15181C">Ablation: Naive G2P (step 3,000)</text>
+  <rect x="506" y="156" width="273" height="16" rx="3" fill="#B62E2C"/>
+  <text x="786" y="168" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700" fill="#B62E2C">0.6836</text>
+  <rect x="506" y="175" width="260" height="8" rx="2" fill="#15181C" opacity="0.28"/>
+  <text x="774" y="183" font-family="ui-monospace, Menlo, monospace" font-size="10.5" fill="#525A64">tf 0.6514 · dur 0.0820</text>
+
+  <!-- Plain 3k -->
+  <text x="506" y="212" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#15181C">Ablation: Plain English Copy Start (step 3,000)</text>
+  <rect x="506" y="220" width="244" height="16" rx="3" fill="#9A5B13"/>
+  <text x="757" y="232" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700" fill="#9A5B13">0.6104</text>
+  <rect x="506" y="239" width="235" height="8" rx="2" fill="#15181C" opacity="0.28"/>
+  <text x="748" y="247" font-family="ui-monospace, Menlo, monospace" font-size="10.5" fill="#525A64">tf 0.5880 · dur 0.0663</text>
+
+  <!-- Flagship v0.1 4k/6k -->
+  <text x="506" y="276" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#15181C">Shobdo Voice v0.1 Articulatory + Phon (step 4k/6k)</text>
+  <rect x="506" y="284" width="244" height="16" rx="3" fill="#15624B"/>
+  <text x="757" y="296" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700" fill="#15624B">0.6109</text>
+  <rect x="506" y="303" width="233" height="8" rx="2" fill="#15181C" opacity="0.28"/>
+  <text x="746" y="311" font-family="ui-monospace, Menlo, monospace" font-size="10.5" fill="#525A64">tf 0.5841 · dur 0.0660 · STFT 1.3844</text>
+</svg>

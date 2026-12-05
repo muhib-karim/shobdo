@@ -1,0 +1,43 @@
+{
+  "totals": {
+    "train": 231086,
+    "validation": 6963,
+    "test": 10020
+  },
+  "sources": {
+    "banglatlit": {
+      "train": 42146,
+      "validation": 1480,
+      "test": 2460
+    },
+    "vashantor": {
+      "train": 9375,
+      "validation": 1250,
+      "test": 1871
+    },
+    "aksharantar": {
+      "train": {
+        "raw_pool": 1231428,
+        "added": 80000
+      },
+      "validation": {
+        "raw_pool": 11276,
+        "added": 1500
+      },
+      "test": {
+        "raw_pool": 14166,
+        "added": 2000
+      }
+    },
+    "mix": {
+      "train": 44000,
+      "validation": 1000,
+      "test": 1100
+    },
+    "fix": {
+      "train": 15404,
+      "validation": 483,
+      "test": 718
+    }
+  }
+}
