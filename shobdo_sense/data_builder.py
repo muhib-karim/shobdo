@@ -249,12 +249,12 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205) -> dict:
             # Standard Banglish -> Standard Bangla (bonus clean <bn> pair)
             if std_bl and sp == "train":
                 splits[sp].append({"mode": MODE_BN, "src": std_bl, "tgt": std_bn, "source": "vashantor_std_bn"})
-            # Upsample training dialect pairs (4x Bangla, 3x Banglish) so 5-region capacity stays sharp alongside Banglish rows
+            # Upsample training dialect pairs (6x Bangla, 4x Banglish) so 5-region capacity stays sharp alongside Banglish rows
             if sp == "train":
-                for _ in range(3):
+                for _ in range(5):
                     splits[sp].append({"mode": MODE_DIALECT, "src": dia_bn, "tgt": target_struct, "source": "vashantor_bn_up", "region": reg})
                 if dia_bl:
-                    for _ in range(2):
+                    for _ in range(3):
                         splits[sp].append({"mode": MODE_DIALECT, "src": dia_bl, "tgt": target_struct, "source": "vashantor_bl_up", "region": reg})
             cnt += 1
         vash_counts[sp] = cnt
@@ -411,12 +411,50 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205) -> dict:
         mix_counts[sp] = added
     stats["mix"] = mix_counts
 
-    # --- 5. Noisy ASR / Spelling / Homophone Repair (<fix> mode) from split-isolated clean Bangla & BN+EN mixed ---
+    # --- 5. Optional CC-BY-4.0 Formal Bengali Studio Sentences (IndicTTS_Bengali train-only text) ---
+    formal_bn_train: list[str] = []
+    try:
+        import pyarrow.parquet as pq
+        it_dir = Path(snapshot_download(
+            "SPRINGLab/IndicTTS_Bengali",
+            repo_type="dataset",
+            local_dir=str(work_dir / "indictts_text"),
+            allow_patterns=["data/*.parquet"],
+        ))
+        seen_txt: set[str] = set()
+        for shard in sorted((it_dir / "data").glob("*.parquet")):
+            tbl = pq.read_table(shard, columns=["text"])
+            for raw_t in tbl.column("text").to_pylist():
+                t = normalize_input(str(raw_t or ""))
+                if not t or len(t) > 200 or t in seen_txt:
+                    continue
+                seen_txt.add(t)
+                if not t.endswith(("।", "?", "!")):
+                    t = t + "।"
+                formal_bn_train.append(t)
+        stats["indictts_formal_bn"] = {"train_sentences": len(formal_bn_train)}
+    except Exception as exc:
+        stats["indictts_formal_bn"] = {"skipped": str(exc)}
+
+    # --- 6. Noisy ASR / Spelling / Homophone Repair (<fix> mode) from split-isolated clean Bangla & BN+EN mixed ---
     fix_counts = {}
-    for sp, cap in (("train", 40000), ("validation", 800), ("test", 1000)):
-        # Combine formal Standard Bangla (with dari) + BanglaTLit + code-mixed BN+EN sentences so <fix> handles real dictation!
+    for sp, cap in (("train", 60000), ("validation", 900), ("test", 1100)):
+        # Combine formal Standard Bangla (with dari) + IndicTTS studio text (train) + BanglaTLit + code-mixed BN+EN sentences
         std_sents = [s if s.endswith(("।", "?", "!")) else s + "।" for s in vash_std_pool[sp]]
-        clean_sents = [bn for _, bn in tlit_bn_pool[sp]] + std_sents + mix_clean_pool[sp][: max(200, cap // 3)]
+        extra_formal = formal_bn_train if sp == "train" else []
+        # Also include capitalized/mixed-case English dictation variants in <fix> so real-world code-mixed ASR preserves English!
+        mix_pool_cap = []
+        for ms in mix_clean_pool[sp][: max(300, cap // 3)]:
+            mix_pool_cap.append(ms)
+            if sp == "train" and rng.random() < 0.35:
+                # Capitalize an English token (e.g. "API", "Zoom", "Office") to teach case preservation under <fix>
+                toks = ms.split()
+                for ti, tk in enumerate(toks):
+                    if tk.isascii() and tk.isalpha() and len(tk) >= 3:
+                        toks[ti] = tk.capitalize() if rng.random() < 0.7 else tk.upper()
+                        break
+                mix_pool_cap.append(" ".join(toks))
+        clean_sents = [bn for _, bn in tlit_bn_pool[sp]] + std_sents + extra_formal + mix_pool_cap
         rng.shuffle(clean_sents)
         added = 0
         for sent in clean_sents:
@@ -426,8 +464,8 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205) -> dict:
             if noisy:
                 splits[sp].append({"mode": MODE_FIX, "src": noisy, "tgt": sent, "source": "fix_asr"})
                 added += 1
-                # Also teach identity preservation (~20% clean inputs stay unchanged!)
-                if rng.random() < 0.20 and added < cap:
+                # Strong identity preservation (~25% clean inputs stay strictly unchanged!)
+                if rng.random() < 0.25 and added < cap:
                     splits[sp].append({"mode": MODE_FIX, "src": sent, "tgt": sent, "source": "fix_identity"})
                     added += 1
         fix_counts[sp] = added

@@ -67,10 +67,15 @@ class Attention(nn.Module):
 
 
 class Block(nn.Module):
-    def __init__(self, c):
+    def __init__(self, c, use_attention: bool = True):
         super().__init__()
-        self.norm1 = nn.LayerNorm(c.channels)
-        self.attention = Attention(c.channels, c.heads, c.dropout)
+        self.use_attention = use_attention
+        if use_attention:
+            self.norm1 = nn.LayerNorm(c.channels)
+            self.attention = Attention(c.channels, c.heads, c.dropout)
+        else:
+            self.norm1 = None
+            self.attention = None
         self.norm2 = nn.LayerNorm(c.channels)
         self.depthwise = nn.Conv1d(c.channels, c.channels, c.kernel, padding=c.kernel // 2, groups=c.channels)
         self.expand = nn.Linear(c.channels, c.feedforward)
@@ -79,7 +84,8 @@ class Block(nn.Module):
 
     def forward(self, x, mask, table):
         keep = mask[..., None]
-        x = (x + self.dropout(self.attention(self.norm1(x), mask, table))) * keep
+        if self.use_attention and self.attention is not None and self.norm1 is not None:
+            x = (x + self.dropout(self.attention(self.norm1(x), mask, table))) * keep
         # Mask before the convolution so padded positions cannot leak back in.
         y = self.depthwise((self.norm2(x) * keep).transpose(1, 2)).transpose(1, 2)
         y = self.project(self.dropout(F.gelu(self.expand(y))))
@@ -87,14 +93,15 @@ class Block(nn.Module):
 
 
 class Stack(nn.Module):
-    def __init__(self, c, layers):
+    def __init__(self, c, layers, use_attention: bool = True):
         super().__init__()
-        self.blocks = nn.ModuleList(Block(c) for _ in range(layers))
+        self.blocks = nn.ModuleList(Block(c, use_attention=use_attention) for _ in range(layers))
         self.norm = nn.LayerNorm(c.channels)
         self.width = c.channels // c.heads
+        self.use_attention = use_attention
 
     def forward(self, x, mask):
-        table = rotary_table(x.shape[1], self.width, x.device)
+        table = rotary_table(x.shape[1], self.width, x.device) if self.use_attention else None
         for block in self.blocks:
             x = block(x, mask, table)
         return self.norm(x) * mask[..., None]
@@ -375,7 +382,7 @@ class ShobdoVoice(nn.Module):
         # Outputs: continuous log(F0/reference), voiced logit, normalized log RMS energy.
         self.prosody_head = nn.Linear(c.channels, 3)
         self.prosody_projection = nn.Linear(3, c.channels)
-        self.acoustic_stack = Stack(c, c.acoustic_layers)
+        self.acoustic_stack = Stack(c, c.acoustic_layers, use_attention=c.acoustic_attention)
         self.vocoder = SourceFilter(c)
         phones = torch.zeros(c.vocab_size, dtype=torch.bool)
         phones[sorted(PHONE_IDS)] = True

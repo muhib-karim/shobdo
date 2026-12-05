@@ -131,11 +131,12 @@ class LoopedArticulatoryEncoder(nn.Module):
         self.register_buffer("rope_cos", cos, persistent=False)
         self.register_buffer("rope_sin", sin, persistent=False)
 
-    def forward(self, src_ids: torch.Tensor, src_feats: torch.Tensor, src_mask: torch.Tensor) -> torch.Tensor:
+    def forward(self, src_ids: torch.Tensor, src_feats: torch.Tensor, src_mask: torch.Tensor, n_loops: int | None = None) -> torch.Tensor:
         x = (self.char_emb(src_ids) + self.feat_proj(src_feats)) * src_mask[..., None]
         x = self.drop(x)
         inp = x
-        for loop_idx in range(self.config.enc_loops):
+        loops = self.config.enc_loops if n_loops is None else max(1, min(int(n_loops), self.config.enc_loops))
+        for loop_idx in range(loops):
             # Input-injection residual (Alpa-Sense / Looped Transformer stability trick)
             h = x if loop_idx == 0 else (0.5 * x + 0.5 * inp)
             h = h + self.loop_emb.weight[loop_idx][None, None, :]
@@ -345,9 +346,10 @@ class ShobdoSenseModel(nn.Module):
         src_feats: torch.Tensor,
         src_mask: torch.Tensor,
         max_new_tokens: int = 160,
+        n_loops: int | None = None,
     ) -> list[int]:
         """Fast single-item greedy decoding with KV cache (matches browser ONNX exact behavior)."""
-        enc_out = self.encoder(src_ids, src_feats, src_mask)
+        enc_out = self.encoder(src_ids, src_feats, src_mask, n_loops=n_loops)
         cross_kvs = [blk.project_cross_kv(enc_out) for blk in self.decoder_blocks]
         past_kvs = [
             (
@@ -374,6 +376,66 @@ class ShobdoSenseModel(nn.Module):
             out_ids.append(nxt)
             cur = torch.tensor([[nxt]], dtype=torch.long, device=src_ids.device)
         return out_ids
+
+    @torch.inference_mode()
+    def generate_beam(
+        self,
+        src_ids: torch.Tensor,
+        src_feats: torch.Tensor,
+        src_mask: torch.Tensor,
+        beam_size: int = 4,
+        length_penalty: float = 0.7,
+        max_new_tokens: int = 160,
+    ) -> list[int]:
+        """KV-cached length-penalized beam search for single-item decoding."""
+        enc_out = self.encoder(src_ids, src_feats, src_mask)
+        cross_kvs = [blk.project_cross_kv(enc_out) for blk in self.decoder_blocks]
+        empty_past = [
+            (
+                torch.zeros(1, self.config.dec_n_heads, 0, self.config.dec_d_kv, device=src_ids.device, dtype=enc_out.dtype),
+                torch.zeros(1, self.config.dec_n_heads, 0, self.config.dec_d_kv, device=src_ids.device, dtype=enc_out.dtype),
+            )
+            for _ in self.decoder_blocks
+        ]
+        # Beam entry: (log_prob, tokens, last_tok, past_kvs)
+        beams = [(0.0, [], self.config.bos_id, empty_past)]
+        finished: list[tuple[float, list[int]]] = []
+
+        for step in range(min(max_new_tokens, self.config.max_tgt_len - 1)):
+            if not beams:
+                break
+            cos_p = self.dec_rope_cos[step : step + 1]
+            sin_p = self.dec_rope_sin[step : step + 1]
+            candidates = []
+            for score, seq, cur_id, past_kvs in beams:
+                x = self.tgt_emb(torch.tensor([[cur_id]], dtype=torch.long, device=src_ids.device))
+                new_past = []
+                for li, blk in enumerate(self.decoder_blocks):
+                    x, nk, nv = blk.forward_step(x, past_kvs[li][0], past_kvs[li][1], cross_kvs[li][0], cross_kvs[li][1], src_mask, cos_p, sin_p)
+                    new_past.append((nk, nv))
+                log_probs = F.log_softmax(self.lm_head(self.dec_final_norm(x))[0, 0].float(), dim=-1)
+                top_lp, top_idx = torch.topk(log_probs, beam_size)
+                for lp, tid in zip(top_lp.tolist(), top_idx.tolist()):
+                    new_score = score + lp
+                    if tid == self.config.eos_id:
+                        norm_score = new_score / (((5.0 + max(len(seq), 1)) / 6.0) ** length_penalty)
+                        finished.append((norm_score, seq))
+                    else:
+                        candidates.append((new_score, seq + [tid], tid, new_past))
+            if not candidates:
+                break
+            candidates.sort(key=lambda item: item[0], reverse=True)
+            beams = candidates[:beam_size]
+            if len(finished) >= beam_size:
+                best_fin = max(s for s, _ in finished)
+                best_open = beams[0][0] / (((5.0 + step + 2) / 6.0) ** length_penalty)
+                if best_fin >= best_open:
+                    break
+
+        if finished:
+            finished.sort(key=lambda item: item[0], reverse=True)
+            return finished[0][1]
+        return beams[0][1] if beams else []
 
 
 class EncoderOnnxWrapper(nn.Module):

@@ -109,21 +109,29 @@ def export_tokenizer_json(sp: spm.SentencePieceProcessor, out_path: Path):
 
 
 class SenseDataset(Dataset):
+    """RAM pre-encoded dataset (eliminates per-step Python/SPM CPU bottleneck on A100/H100)."""
+
     def __init__(self, jsonl_path: Path, sp: spm.SentencePieceProcessor, max_src: int = 256, max_tgt: int = 256):
         self.rows = [json.loads(line) for line in jsonl_path.read_text(encoding="utf-8").splitlines() if line.strip()]
-        self.sp = sp
         self.max_src = max_src
         self.max_tgt = max_tgt
+        t0 = time.time()
+        self.src_ids: list[np.ndarray] = []
+        self.src_feats: list[np.ndarray] = []
+        self.labels: list[np.ndarray] = []
+        for r in self.rows:
+            s_ids, s_feats = encode_source(r["src"], r["mode"], max_src)
+            t_ids = sp.encode(r["tgt"], out_type=int)[: max_tgt - 1] + [1]  # append EOS=1
+            self.src_ids.append(np.asarray(s_ids, dtype=np.int16))
+            self.src_feats.append(np.asarray(s_feats, dtype=np.uint8))
+            self.labels.append(np.asarray(t_ids, dtype=np.int16))
+        print(f"Pre-encoded {len(self.rows):,} rows from {jsonl_path.name} in {time.time() - t0:.1f}s", flush=True)
 
     def __len__(self) -> int:
         return len(self.rows)
 
     def __getitem__(self, idx: int) -> dict:
-        r = self.rows[idx]
-        s_ids, s_feats = encode_source(r["src"], r["mode"], self.max_src)
-        t_ids = self.sp.encode(r["tgt"], out_type=int)[: self.max_tgt - 1] + [1]  # append EOS=1
-        dec_in = [0] + t_ids[:-1]  # BOS=0 (T5 convention)
-        return {"src_ids": s_ids, "src_feats": s_feats, "dec_in": dec_in, "labels": t_ids}
+        return {"src_ids": self.src_ids[idx], "src_feats": self.src_feats[idx], "labels": self.labels[idx]}
 
 
 def collate_sense(batch: list[dict]) -> dict:
@@ -137,13 +145,16 @@ def collate_sense(batch: list[dict]) -> dict:
     labels = torch.full((bsz, max_t), -100, dtype=torch.long)
 
     for i, x in enumerate(batch):
-        ls = len(x["src_ids"])
-        lt = len(x["labels"])
-        src_ids[i, :ls] = torch.tensor(x["src_ids"], dtype=torch.long)
-        src_feats[i, :ls] = torch.tensor(x["src_feats"], dtype=torch.float32)
+        si = x["src_ids"]
+        sf = x["src_feats"]
+        lb = x["labels"]
+        ls, lt = len(si), len(lb)
+        src_ids[i, :ls] = torch.from_numpy(si.astype(np.int64))
+        src_feats[i, :ls] = torch.from_numpy(sf.astype(np.float32))
         src_mask[i, :ls] = 1.0
-        dec_in[i, :lt] = torch.tensor(x["dec_in"], dtype=torch.long)
-        labels[i, :lt] = torch.tensor(x["labels"], dtype=torch.long)
+        if lt > 1:
+            dec_in[i, 1:lt] = torch.from_numpy(lb[:-1].astype(np.int64))
+        labels[i, :lt] = torch.from_numpy(lb.astype(np.int64))
     return {"src_ids": src_ids, "src_feats": src_feats, "src_mask": src_mask, "dec_in": dec_in, "labels": labels}
 
 
@@ -193,16 +204,62 @@ def eval_val_loss(model: ShobdoSenseModel, loader: DataLoader, device: torch.dev
     return tot_loss / max(tot_tok, 1)
 
 
-def predict_one(model: ShobdoSenseModel, sp: spm.SentencePieceProcessor, src: str, mode: str, device: torch.device) -> str:
+def predict_one(
+    model: ShobdoSenseModel,
+    sp: spm.SentencePieceProcessor,
+    src: str,
+    mode: str,
+    device: torch.device,
+    beam_size: int = 1,
+    n_loops: int | None = None,
+) -> str:
     s_ids, s_feats = encode_source(src, mode, model.config.max_src_len)
     src_ids = torch.tensor([s_ids], dtype=torch.long, device=device)
     src_feats = torch.tensor([s_feats], dtype=torch.float32, device=device)
     src_mask = torch.ones((1, len(s_ids)), dtype=torch.float32, device=device)
-    out_ids = model.generate_greedy(src_ids, src_feats, src_mask, max_new_tokens=160)
+    if beam_size > 1:
+        out_ids = model.generate_beam(src_ids, src_feats, src_mask, beam_size=beam_size, max_new_tokens=160)
+    else:
+        out_ids = model.generate_greedy(src_ids, src_feats, src_mask, max_new_tokens=160, n_loops=n_loops)
     return sp.decode(out_ids).strip()
 
 
-def evaluate_all_benchmarks(model: ShobdoSenseModel, sp: spm.SentencePieceProcessor, test_jsonl: Path, device: torch.device) -> dict:
+def _score_pair_list(refs: list[str], hyps: list[str]) -> dict:
+    import sacrebleu
+
+    ced = ctot = wed = wtot = exact = 0
+    norm_refs = [normalize_input(r) for r in refs]
+    norm_hyps = [normalize_input(h) for h in hyps]
+    for r, h in zip(norm_refs, norm_hyps):
+        if r == h:
+            exact += 1
+        ced += edit_distance(list(r.replace(" ", "")), list(h.replace(" ", "")))
+        ctot += max(len(r.replace(" ", "")), 1)
+        rw, hw = r.split(), h.split()
+        wed += edit_distance(rw, hw)
+        wtot += max(len(rw), 1)
+    chrf = float(sacrebleu.corpus_chrf(norm_hyps, [norm_refs], word_order=2).score)
+    bleu = float(sacrebleu.corpus_bleu(norm_hyps, [norm_refs]).score)
+    return {
+        "n": len(norm_refs),
+        "cer_pct": round(100.0 * ced / max(ctot, 1), 2),
+        "wer_pct": round(100.0 * wed / max(wtot, 1), 2),
+        "exact_pct": round(100.0 * exact / max(len(norm_refs), 1), 2),
+        "chrf2": round(chrf, 2),
+        "bleu": round(bleu, 2),
+    }
+
+
+def evaluate_all_benchmarks(
+    model: ShobdoSenseModel,
+    sp: spm.SentencePieceProcessor,
+    test_jsonl: Path,
+    device: torch.device,
+    eval_scale: int = 1,
+    beam_size: int = 1,
+    n_loops: int | None = None,
+    predict_fn=None,
+) -> dict:
     import sacrebleu
 
     model.eval()
@@ -223,49 +280,28 @@ def evaluate_all_benchmarks(model: ShobdoSenseModel, sp: spm.SentencePieceProces
         elif r["mode"] == MODE_FIX:
             by_bucket["asr_fix"].append(r)
 
-    def score_pair_list(refs: list[str], hyps: list[str]) -> dict:
-        ced = ctot = wed = wtot = exact = 0
-        norm_refs = [normalize_input(r) for r in refs]
-        norm_hyps = [normalize_input(h) for h in hyps]
-        for r, h in zip(norm_refs, norm_hyps):
-            if r == h:
-                exact += 1
-            ced += edit_distance(list(r.replace(" ", "")), list(h.replace(" ", "")))
-            ctot += max(len(r.replace(" ", "")), 1)
-            rw, hw = r.split(), h.split()
-            wed += edit_distance(rw, hw)
-            wtot += max(len(rw), 1)
-        chrf = float(sacrebleu.corpus_chrf(norm_hyps, [norm_refs], word_order=2).score)
-        bleu = float(sacrebleu.corpus_bleu(norm_hyps, [norm_refs]).score)
-        return {
-            "n": len(norm_refs),
-            "cer_pct": round(100.0 * ced / max(ctot, 1), 2),
-            "wer_pct": round(100.0 * wed / max(wtot, 1), 2),
-            "exact_pct": round(100.0 * exact / max(len(norm_refs), 1), 2),
-            "chrf2": round(chrf, 2),
-            "bleu": round(bleu, 2),
-        }
+    score_pair_list = _score_pair_list
+    infer = predict_fn or (lambda src, mode: predict_one(model, sp, src, mode, device, beam_size=beam_size, n_loops=n_loops))
 
     results = {}
     rng = random.Random(42)
 
-    # 1. BanglaTLit official test split (up to 400 sampled deterministically for fast exact eval)
-    for bname, limit in (
+    for bname, base_limit in (
         ("banglatlit_bn", 400),
         ("aksharantar_bn", 300),
         ("code_mix", 350),
         ("asr_fix", 350),
     ):
+        limit = base_limit * max(1, eval_scale)
         sub = list(by_bucket[bname])
         rng.shuffle(sub)
         sub = sub[:limit]
         if not sub:
             continue
         refs = [r["tgt"] for r in sub]
-        hyps = [predict_one(model, sp, r["src"], r["mode"], device) for r in sub]
+        hyps = [infer(r["src"], r["mode"]) for r in sub]
         m = score_pair_list(refs, hyps)
         if bname == "code_mix":
-            # Measure English word preservation rate
             en_tot = en_hit = 0
             for r_s, h_s in zip(refs, hyps):
                 ref_en = re.findall(r"[A-Za-z]{2,}", r_s)
@@ -276,7 +312,6 @@ def evaluate_all_benchmarks(model: ShobdoSenseModel, sp: spm.SentencePieceProces
                         en_hit += 1
             m["english_preservation_pct"] = round(100.0 * en_hit / max(en_tot, 1), 2)
         if bname == "asr_fix":
-            # Also measure raw noisy CER before repair
             noisy_refs = [r["src"] for r in sub]
             before = score_pair_list(refs, noisy_refs)
             m["cer_before_repair_pct"] = before["cer_pct"]
@@ -284,19 +319,18 @@ def evaluate_all_benchmarks(model: ShobdoSenseModel, sp: spm.SentencePieceProces
         m["examples"] = [{"src": r["src"], "ref": r["tgt"], "hyp": h} for r, h in zip(sub[:6], hyps[:6])]
         results[bname] = m
 
-    # 2. Vashantor 5-region dialect benchmark (both Bengali script & Banglish dialect inputs!)
     reg_pat = re.compile(r"^\[([A-Za-z]+)\]\s*(.*?)(?:\s*\|\s*(.*))?$")
+    per_reg_cap = 100 * max(1, eval_scale)
     for bname in ("vashantor_dialect_bn", "vashantor_dialect_bl"):
         sub = list(by_bucket[bname])
         if not sub:
             continue
-        # Evaluate up to 500 balanced across all 5 regions
         by_reg = defaultdict(list)
         for r in sub:
             by_reg[r["region"]].append(r)
         chosen = []
         for reg in sorted(by_reg):
-            chosen.extend(by_reg[reg][:100])
+            chosen.extend(by_reg[reg][:per_reg_cap])
 
         std_refs, std_hyps = [], []
         en_refs, en_hyps = [], []
@@ -305,7 +339,7 @@ def evaluate_all_benchmarks(model: ShobdoSenseModel, sp: spm.SentencePieceProces
         examples = []
 
         for r in chosen:
-            hyp = predict_one(model, sp, r["src"], r["mode"], device)
+            hyp = infer(r["src"], r["mode"])
             m_ref = reg_pat.match(r["tgt"])
             m_hyp = reg_pat.match(hyp)
             ref_reg = m_ref.group(1) if m_ref else r["region"]
@@ -347,6 +381,159 @@ def evaluate_all_benchmarks(model: ShobdoSenseModel, sp: spm.SentencePieceProces
         results[bname] = overall_std
 
     return results
+
+
+def run_advanced_sense_ablations(
+    model: ShobdoSenseModel,
+    sp: spm.SentencePieceProcessor,
+    test_jsonl: Path,
+    export_dir: Path,
+    device: torch.device,
+) -> dict:
+    """Measure Beam-4 vs Greedy, Looped Encoder Depth (1..enc_loops), and Full-Benchmark INT8 vs FP32 parity."""
+    import onnxruntime as ort
+
+    rows = [json.loads(line) for line in test_jsonl.read_text(encoding="utf-8").splitlines() if line.strip()]
+    by_bucket = defaultdict(list)
+    for r in rows:
+        src_tag = r.get("source", r["mode"])
+        if r["mode"] == MODE_BN and src_tag == "banglatlit":
+            by_bucket["banglatlit_bn"].append(r)
+        elif r["mode"] == MODE_DIALECT and src_tag == "vashantor_bn":
+            by_bucket["vashantor_dialect_bn"].append(r)
+        elif r["mode"] == MODE_MIX:
+            by_bucket["code_mix"].append(r)
+        elif r["mode"] == MODE_FIX:
+            by_bucket["asr_fix"].append(r)
+
+    reg_pat = re.compile(r"^\[([A-Za-z]+)\]\s*(.*?)(?:\s*\|\s*(.*))?$")
+
+    def eval_vash_subset(items: list[dict], infer_fn) -> dict:
+        std_r, std_h = [], []
+        hits = 0
+        by_reg = defaultdict(lambda: {"r": [], "h": [], "hits": 0, "n": 0})
+        for r in items:
+            hyp = infer_fn(r["src"], r["mode"])
+            mr = reg_pat.match(r["tgt"])
+            mh = reg_pat.match(hyp)
+            rr = mr.group(1) if mr else r["region"]
+            rs = (mr.group(2) if mr else r["tgt"]).strip()
+            hr = mh.group(1) if mh else ""
+            hs = (mh.group(2) if mh else hyp).strip()
+            hit = hr.lower() == rr.lower()
+            hits += int(hit)
+            std_r.append(rs)
+            std_h.append(hs)
+            by_reg[rr]["r"].append(rs)
+            by_reg[rr]["h"].append(hs)
+            by_reg[rr]["hits"] += int(hit)
+            by_reg[rr]["n"] += 1
+        out = _score_pair_list(std_r, std_h)
+        out["region_acc_pct"] = round(100.0 * hits / max(len(items), 1), 2)
+        out["by_region"] = {
+            k: {**_score_pair_list(d["r"], d["h"]), "region_acc_pct": round(100.0 * d["hits"] / max(d["n"], 1), 2)}
+            for k, d in sorted(by_reg.items())
+        }
+        return out
+
+    # Balanced Vashantor subset (50/region = 250 for loop/INT8, 100/region = 500 for beam-4)
+    vash_by_reg = defaultdict(list)
+    for r in by_bucket["vashantor_dialect_bn"]:
+        vash_by_reg[r["region"]].append(r)
+    vash_250 = [r for reg in sorted(vash_by_reg) for r in vash_by_reg[reg][:50]]
+    vash_500 = [r for reg in sorted(vash_by_reg) for r in vash_by_reg[reg][:100]]
+    rng = random.Random(42)
+    tlit_all = list(by_bucket["banglatlit_bn"])
+    rng.shuffle(tlit_all)
+    tlit_250 = tlit_all[:250]
+
+    # 1. Looped Encoder Depth Ablation (n_loops = 1..enc_loops on the exact same trained weights!)
+    print("Running Looped Encoder Depth Ablation (1..enc_loops)...", flush=True)
+    loop_ablation = []
+    for k_loops in range(1, model.config.enc_loops + 1):
+        inf_k = lambda s, m, kk=k_loops: predict_one(model, sp, s, m, device, beam_size=1, n_loops=kk)
+        tlit_m = _score_pair_list([r["tgt"] for r in tlit_250], [inf_k(r["src"], r["mode"]) for r in tlit_250])
+        vash_m = eval_vash_subset(vash_250, inf_k)
+        loop_ablation.append({
+            "loops": k_loops,
+            "effective_encoder_layers": k_loops * model.config.enc_layers,
+            "banglatlit_cer_pct": tlit_m["cer_pct"],
+            "banglatlit_chrf2": tlit_m["chrf2"],
+            "vashantor_cer_pct": vash_m["cer_pct"],
+            "vashantor_bleu": vash_m["bleu"],
+            "vashantor_region_acc_pct": vash_m["region_acc_pct"],
+        })
+        print("  loop", k_loops, loop_ablation[-1], flush=True)
+
+    # 2. Beam Search (beam=4) vs Greedy on Vashantor 500 & BanglaTLit 250
+    print("Running Beam-4 vs Greedy decoding benchmark...", flush=True)
+    inf_b4 = lambda s, m: predict_one(model, sp, s, m, device, beam_size=4)
+    beam_vash = eval_vash_subset(vash_500, inf_b4)
+    beam_tlit = _score_pair_list([r["tgt"] for r in tlit_250], [inf_b4(r["src"], r["mode"]) for r in tlit_250])
+    beam_eval = {"vashantor_dialect_bn_beam4": beam_vash, "banglatlit_bn_beam4": beam_tlit}
+    print("  Beam-4 Vashantor CER:", beam_vash["cer_pct"], "BLEU:", beam_vash["bleu"], "RegAcc:", beam_vash["region_acc_pct"], flush=True)
+
+    # 3. Full-Benchmark INT8 ONNX vs FP32 PyTorch Fidelity Audit (150 items per task)
+    print("Running INT8 ONNX vs FP32 PyTorch quantization fidelity audit...", flush=True)
+    c = model.config
+    opts = ort.SessionOptions()
+    opts.intra_op_num_threads = 4
+    enc_sess = ort.InferenceSession(str(export_dir / "shobdo-sense-encoder-int8.onnx"), opts, providers=["CPUExecutionProvider"])
+    dec_sess = ort.InferenceSession(str(export_dir / "shobdo-sense-decoder-int8.onnx"), opts, providers=["CPUExecutionProvider"])
+
+    def onnx_inf(text: str, mode: str) -> str:
+        ids, feats = encode_source(text, mode, c.max_src_len)
+        s_i = np.array([ids], dtype=np.int64)
+        s_f = np.array([feats], dtype=np.float32)
+        s_m = np.ones((1, len(ids)), dtype=np.float32)
+        cross = enc_sess.run(None, {"src_ids": s_i, "src_feats": s_f, "src_mask": s_m})
+        past = [np.zeros((1, c.dec_n_heads, 0, c.dec_d_kv), dtype=np.float32) for _ in range(2 * c.dec_layers)]
+        cur_tok, gen = 0, []
+        for step in range(120):
+            feed = {"token_id": np.array([[cur_tok]], dtype=np.int64), "step_pos": np.array([step], dtype=np.int64), "src_mask": s_m}
+            for i in range(c.dec_layers):
+                feed[f"cross_k_{i}"] = cross[2 * i]
+                feed[f"cross_v_{i}"] = cross[2 * i + 1]
+                feed[f"past_k_{i}"] = past[2 * i]
+                feed[f"past_v_{i}"] = past[2 * i + 1]
+            outs = dec_sess.run(None, feed)
+            nxt = int(np.argmax(outs[0][0]))
+            if nxt == c.eos_id:
+                break
+            gen.append(nxt)
+            cur_tok = nxt
+            past = outs[1:]
+        return sp.decode(gen).strip()
+
+    quant_audit = {}
+    for task_key, items in (
+        ("banglatlit_bn", tlit_250[:150]),
+        ("code_mix", by_bucket["code_mix"][:150]),
+        ("asr_fix", by_bucket["asr_fix"][:150]),
+        ("vashantor_dialect_bn", vash_250[:150]),
+    ):
+        if task_key == "vashantor_dialect_bn":
+            fp_m = eval_vash_subset(items, lambda s, m: predict_one(model, sp, s, m, device))
+            i8_m = eval_vash_subset(items, onnx_inf)
+        else:
+            refs = [r["tgt"] for r in items]
+            fp_m = _score_pair_list(refs, [predict_one(model, sp, r["src"], r["mode"], device) for r in items])
+            i8_m = _score_pair_list(refs, [onnx_inf(r["src"], r["mode"]) for r in items])
+        quant_audit[task_key] = {
+            "n": len(items),
+            "fp32_cer_pct": fp_m["cer_pct"],
+            "int8_cer_pct": i8_m["cer_pct"],
+            "delta_cer_pct": round(i8_m["cer_pct"] - fp_m["cer_pct"], 2),
+            "fp32_chrf2": fp_m["chrf2"],
+            "int8_chrf2": i8_m["chrf2"],
+        }
+        print("  INT8 audit", task_key, quant_audit[task_key], flush=True)
+
+    return {
+        "loop_depth_ablation": loop_ablation,
+        "beam_search_eval": beam_eval,
+        "int8_quantization_audit": quant_audit,
+    }
 
 
 def _canonicalize_onnx_weights(onnx_path: Path) -> None:
@@ -641,6 +828,13 @@ def main():
     parser.add_argument("--grad-accum", type=int, default=2)
     parser.add_argument("--lr", type=float, default=6e-4)
     parser.add_argument("--warmup", type=int, default=800)
+    parser.add_argument("--enc-layers", type=int, default=3)
+    parser.add_argument("--enc-loops", type=int, default=4)
+    parser.add_argument("--enc-d-ff", type=int, default=1536)
+    parser.add_argument("--rdrop-alpha", type=float, default=0.0, help="R-Drop KL consistency weight (e.g. 0.4)")
+    parser.add_argument("--swa-points", type=int, default=3, choices=(3, 5))
+    parser.add_argument("--eval-scale", type=int, default=1, help="Multiplier for test evaluation sample sizes (1 or 2)")
+    parser.add_argument("--run-ablations", action="store_true", help="Also run Beam-4, Loop-Depth 1..K, and INT8 vs FP32 audit")
     parser.add_argument("--seed", type=int, default=20261205)
     args = parser.parse_args()
 
@@ -651,22 +845,28 @@ def main():
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    # Hardware bfloat16 requires sm_80+ (Ampere/Ada/Hopper); on T4 (sm_75) use native FP16 Tensor Cores + GradScaler
-    # (T5 embeddings are scaled to 1/sqrt(d_model) and GeGLU runs in FP32 so FP16 Tensor Cores stay 100% finite).
     use_bf16 = device.type == "cuda" and torch.cuda.get_device_capability(device)[0] >= 8
     amp_dtype = torch.bfloat16 if use_bf16 else (torch.float16 if device.type == "cuda" else None)
     scaler = torch.amp.GradScaler("cuda", enabled=(device.type == "cuda" and amp_dtype == torch.float16))
-    print(f"Device={device} amp_dtype={amp_dtype} grad_scaler={scaler.is_enabled()}", flush=True)
+    print(f"Device={device} amp_dtype={amp_dtype} grad_scaler={scaler.is_enabled()} rdrop={args.rdrop_alpha}", flush=True)
 
     args.output.mkdir(parents=True, exist_ok=True)
     sp_path = train_tokenizer(args.data_dir / "train.jsonl", args.output / "tok", vocab_size=8192)
     sp = spm.SentencePieceProcessor(model_file=str(sp_path))
 
-    cfg = SenseConfig(tgt_vocab_size=sp.get_piece_size())
+    cfg = SenseConfig(
+        tgt_vocab_size=sp.get_piece_size(),
+        enc_layers=args.enc_layers,
+        enc_loops=args.enc_loops,
+        enc_d_ff=args.enc_d_ff,
+    )
     model = ShobdoSenseModel(cfg)
     warm_info = model.warm_start_from_flan_t5_small(sp)
     n_params = sum(p.numel() for p in model.parameters())
-    print(f"ShobdoSenseModel params={n_params:,} warm_start={warm_info}", flush=True)
+    print(
+        f"ShobdoSenseModel params={n_params:,} ({cfg.enc_layers}x{cfg.enc_loops}={cfg.enc_layers * cfg.enc_loops} eff. enc layers, d_ff={cfg.enc_d_ff}) warm_start={warm_info}",
+        flush=True,
+    )
     model.to(device)
 
     train_ds = SenseDataset(args.data_dir / "train.jsonl", sp, cfg.max_src_len, cfg.max_tgt_len)
@@ -676,7 +876,6 @@ def main():
     train_loader = DataLoader(train_ds, batch_sampler=train_sampler, num_workers=0, pin_memory=True, collate_fn=collate_sense)
     val_loader = DataLoader(val_ds, batch_sampler=val_sampler, num_workers=0, pin_memory=True, collate_fn=collate_sense)
 
-    # Slightly lower LR for warm-started decoder vs fresh looped encoder
     enc_params = list(model.encoder.parameters())
     enc_ids = {id(p) for p in enc_params}
     dec_params = [p for p in model.parameters() if id(p) not in enc_ids]
@@ -689,11 +888,18 @@ def main():
         if step < args.warmup:
             return (step + 1) / max(args.warmup, 1)
         prog = (step - args.warmup) / max(args.steps - args.warmup, 1)
-        return 0.08 + 0.92 * 0.5 * (1.0 + math.cos(math.pi * min(1.0, prog)))
+        return 0.06 + 0.94 * 0.5 * (1.0 + math.cos(math.pi * min(1.0, prog)))
 
     best_val = float("inf")
     tail_ckpts = []
-    tail_points = {int(args.steps * 0.85), int(args.steps * 0.93), args.steps}
+    if args.swa_points == 5:
+        tail_points = {int(args.steps * p) for p in (0.80, 0.85, 0.90, 0.95)} | {args.steps}
+        swa_weights = (0.12, 0.16, 0.20, 0.24, 0.28)
+    else:
+        tail_points = {int(args.steps * 0.85), int(args.steps * 0.93), args.steps}
+        swa_weights = (0.25, 0.35, 0.40)
+
+    train_curve: list[dict] = []
     step = 0
     micro = 0
     running_loss = 0.0
@@ -703,15 +909,35 @@ def main():
     while step < args.steps:
         for batch in train_loader:
             micro += 1
+            s_ids = batch["src_ids"].to(device, non_blocking=True)
+            s_feats = batch["src_feats"].to(device, non_blocking=True)
+            s_mask = batch["src_mask"].to(device, non_blocking=True)
+            d_in = batch["dec_in"].to(device, non_blocking=True)
+            labels = batch["labels"].to(device, non_blocking=True)
+
+            use_rdrop = args.rdrop_alpha > 0.0 and step >= args.warmup
             with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=(device.type == "cuda" and amp_dtype is not None)):
-                logits = model(
-                    batch["src_ids"].to(device, non_blocking=True),
-                    batch["src_feats"].to(device, non_blocking=True),
-                    batch["src_mask"].to(device, non_blocking=True),
-                    batch["dec_in"].to(device, non_blocking=True),
-                )
-                labels = batch["labels"].to(device, non_blocking=True)
-                loss = F.cross_entropy(logits.float().view(-1, logits.size(-1)), labels.view(-1), ignore_index=-100, label_smoothing=0.05) / args.grad_accum
+                if use_rdrop:
+                    logits2 = model(
+                        torch.cat((s_ids, s_ids), dim=0),
+                        torch.cat((s_feats, s_feats), dim=0),
+                        torch.cat((s_mask, s_mask), dim=0),
+                        torch.cat((d_in, d_in), dim=0),
+                    )
+                    bsz = s_ids.shape[0]
+                    l1, l2 = logits2[:bsz].float(), logits2[bsz:].float()
+                    ce1 = F.cross_entropy(l1.reshape(-1, l1.size(-1)), labels.reshape(-1), ignore_index=-100, label_smoothing=0.05)
+                    ce2 = F.cross_entropy(l2.reshape(-1, l2.size(-1)), labels.reshape(-1), ignore_index=-100, label_smoothing=0.05)
+                    valid = (labels != -100).reshape(-1)
+                    lp1 = F.log_softmax(l1.reshape(-1, l1.size(-1))[valid], dim=-1)
+                    lp2 = F.log_softmax(l2.reshape(-1, l2.size(-1))[valid], dim=-1)
+                    p1, p2 = lp1.exp(), lp2.exp()
+                    kl = 0.5 * (F.kl_div(lp1, p2, reduction="batchmean") + F.kl_div(lp2, p1, reduction="batchmean"))
+                    ramp = min(1.0, (step - args.warmup + 1) / max(args.warmup, 1))
+                    loss = (0.5 * (ce1 + ce2) + (args.rdrop_alpha * ramp) * kl) / args.grad_accum
+                else:
+                    logits = model(s_ids, s_feats, s_mask, d_in)
+                    loss = F.cross_entropy(logits.float().view(-1, logits.size(-1)), labels.view(-1), ignore_index=-100, label_smoothing=0.05) / args.grad_accum
 
             loss_val = float(loss.item())
             if not math.isfinite(loss_val):
@@ -744,10 +970,16 @@ def main():
                 denom = 1.0 if step == 1 else (200.0 if step % 200 == 0 else max(step % 200, 1))
                 avg_tr = running_loss / denom
                 running_loss = 0.0
+                if step % 1000 == 0 or step == 1 or step == args.steps:
+                    train_curve.append({"step": step, "train_loss": round(avg_tr, 4), "lr": round(optimizer.param_groups[0]["lr"], 7), "elapsed_s": round(time.time() - t0, 1)})
                 print(f"[step {step}/{args.steps}] train_loss={avg_tr:.4f} lr={optimizer.param_groups[0]['lr']:.2e} elapsed={time.time()-t0:.0f}s", flush=True)
 
             if step % 2000 == 0 or step == args.steps:
                 vl = eval_val_loss(model, val_loader, device, amp_dtype)
+                if train_curve and train_curve[-1]["step"] == step:
+                    train_curve[-1]["val_nll"] = round(vl, 4)
+                else:
+                    train_curve.append({"step": step, "val_nll": round(vl, 4), "elapsed_s": round(time.time() - t0, 1)})
                 print(f"  [VAL step {step}] val_nll={vl:.4f} best={best_val:.4f}", flush=True)
                 if math.isfinite(vl) and vl < best_val:
                     best_val = vl
@@ -759,15 +991,14 @@ def main():
             if step >= args.steps:
                 break
 
-    # 3-point SWA cosine-tail soup (Alpa-Sense v0.4 recipe: 0.25 + 0.35 + 0.40)
-    if len(tail_ckpts) == 3:
-        weights = (0.25, 0.35, 0.40)
+    soup_val = None
+    if len(tail_ckpts) == len(swa_weights):
         soup = {}
         for k in tail_ckpts[0]:
-            soup[k] = sum(w * ck[k].float() for w, ck in zip(weights, tail_ckpts)).to(tail_ckpts[0][k].dtype)
+            soup[k] = sum(w * ck[k].float() for w, ck in zip(swa_weights, tail_ckpts)).to(tail_ckpts[0][k].dtype)
         model.load_state_dict(soup)
         soup_val = eval_val_loss(model, val_loader, device, amp_dtype)
-        print(f"[SOUP] 3-point SWA val_nll={soup_val:.4f} vs best_single={best_val:.4f}", flush=True)
+        print(f"[SOUP] {len(swa_weights)}-point SWA val_nll={soup_val:.4f} vs best_single={best_val:.4f}", flush=True)
         if soup_val <= best_val + 0.01:
             torch.save({"config": cfg.to_dict(), "step": step, "val_nll": soup_val, "model": soup}, args.output / "final_soup.pt")
         else:
@@ -778,24 +1009,34 @@ def main():
         model.load_state_dict(best_state)
 
     model.to(device).eval()
-    eval_res = evaluate_all_benchmarks(model, sp, args.data_dir / "test.jsonl", device)
+    eval_res = evaluate_all_benchmarks(model, sp, args.data_dir / "test.jsonl", device, eval_scale=args.eval_scale)
     export_meta = export_int8_onnx(model, sp, args.output / "export")
+    model.to(device).eval()
+    adv = run_advanced_sense_ablations(model, sp, args.data_dir / "test.jsonl", args.output / "export", device) if args.run_ablations else {}
 
     summary = {
         "params": n_params,
         "steps": args.steps,
         "batch_size": args.batch_size,
+        "rdrop_alpha": args.rdrop_alpha,
+        "swa_points": args.swa_points,
+        "config": cfg.to_dict(),
         "warm_start": warm_info,
         "best_val_nll": round(best_val, 4),
+        "soup_val_nll": round(soup_val, 4) if soup_val is not None else None,
         "elapsed_s": round(time.time() - t0, 1),
+        "training_curve": train_curve,
         "benchmarks": eval_res,
         "onnx_export": export_meta,
+        **adv,
     }
     (args.output / "sense_summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("\n=== SHOBDO SENSE PIPELINE COMPLETE ===", flush=True)
     print(json.dumps({
         "params": n_params,
         "elapsed_s": summary["elapsed_s"],
+        "best_val_nll": summary["best_val_nll"],
+        "soup_val_nll": summary["soup_val_nll"],
         "onnx_total_mb": export_meta["total_mb"],
         "cpu_1t_tok_s": export_meta["cpu_1t_tokens_per_sec"],
         "benchmarks": {k: {mk: mv for mk, mv in v.items() if mk not in ("examples", "by_region")} for k, v in eval_res.items()},

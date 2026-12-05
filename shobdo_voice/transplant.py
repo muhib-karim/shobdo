@@ -52,7 +52,7 @@ ARTICULATORY_MIXTURES = {
 
 # Prosodic weight rows: 0 none -> no stress, 1 light -> secondary/no stress, 2 heavy/word-initial -> primary stress
 WEIGHT_FROM_STRESS = (0, 0, 1)
-LANGUAGE_SETTINGS = ("speakers", "vocab_size")
+LANGUAGE_SETTINGS = ("speakers", "vocab_size", "acoustic_attention")
 
 
 def transplant(source: dict, config: Config, mode: str = "articulatory") -> dict:
@@ -89,6 +89,10 @@ def transplant(source: dict, config: Config, mode: str = "articulatory") -> dict
         elif name == "stress.weight":
             weights["syllable_weight.weight"] = tensor[list(WEIGHT_FROM_STRESS)].clone()
         else:
+            if not config.acoustic_attention and name.startswith("acoustic_stack.blocks.") and (
+                ".attention." in name or ".norm1." in name
+            ):
+                continue
             weights[name] = tensor.clone()
     return weights
 
@@ -116,8 +120,15 @@ def main(arguments=None):
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--mode", choices=("articulatory", "plain"), default="articulatory")
     parser.add_argument("--config", type=Path)
+    parser.add_argument("--no-acoustic-attention", action="store_true", help="Prune all 5 acoustic self-attentions (shobdo-voice-lite)")
     args = parser.parse_args(arguments)
-    config = Config.from_dict(json.loads(args.config.read_text())) if args.config else Config()
+    if args.config:
+        cfg_dict = json.loads(args.config.read_text())
+        if args.no_acoustic_attention:
+            cfg_dict["acoustic_attention"] = False
+        config = Config.from_dict(cfg_dict)
+    else:
+        config = Config(acoustic_attention=not args.no_acoustic_attention)
     source = torch.load(args.source, map_location="cpu", weights_only=True)
     origin = {
         "model": "n4ze3m/tiny-voca",

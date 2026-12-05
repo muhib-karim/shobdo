@@ -33,6 +33,7 @@ class Config:
     encoder_layers: int = 4
     prosody_layers: int = 2
     acoustic_layers: int = 5
+    acoustic_attention: bool = True
     dropout: float = 0.1
     predictor_channels: int = 128
     # Source-filter waveform head.
