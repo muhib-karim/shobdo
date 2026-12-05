@@ -216,25 +216,37 @@ class ShobdoSenseModel(nn.Module):
         return out_ids
 
     @torch.inference_mode()
-    def generate_beam(self, src_ids: torch.Tensor, src_feats: torch.Tensor, src_mask: torch.Tensor, beam_size: int = 4, length_penalty: float = 0.7, max_new_tokens: int = 160) -> list[int]:
-        cross_kvs, empty_past = self._init_decode(src_ids, src_feats, src_mask)
-        beams, finished = [(0.0, [], self.config.bos_id, empty_past)], []
-        tok_buf = torch.empty((1, 1), dtype=torch.long, device=src_ids.device)
+    def generate_beam(self, src_ids: torch.Tensor, src_feats: torch.Tensor, src_mask: torch.Tensor, beam_size: int = 4, length_penalty: float = 1.0, max_new_tokens: int = 160, n_loops: int | None = None, logit_bias: torch.Tensor | None = None) -> list[int]:
+        cross_kvs, past_kvs = self._init_decode(src_ids, src_feats, src_mask, n_loops=n_loops)
+        dev, eos_id, pad_id = src_ids.device, self.config.eos_id, self.config.pad_id
+        tok_ids = torch.full((1, 1), self.config.bos_id, dtype=torch.long, device=dev)
+        scores, seqs, finished = [0.0], [[]], []
         lp_norm = lambda n: ((5.0 + n) / 6.0) ** length_penalty
         for step in range(min(max_new_tokens, self.config.max_tgt_len - 1)):
-            if not beams: break
-            cos_p, sin_p, cands = self.dec_rope_cos[step : step + 1], self.dec_rope_sin[step : step + 1], []
-            for score, seq, cur_id, past_kvs in beams:
-                tok_buf.fill_(cur_id)
-                logits, new_past = self._decode_step(tok_buf, cos_p, sin_p, src_mask, cross_kvs, past_kvs)
-                top_lp, top_idx = torch.topk(F.log_softmax(logits[0].float(), dim=-1), beam_size)
-                for lp, tid in zip(top_lp.tolist(), top_idx.tolist()):
-                    if tid == self.config.eos_id: finished.append(((score + lp) / lp_norm(max(len(seq), 1)), seq))
-                    else: cands.append((score + lp, seq + [tid], tid, new_past))
+            if not scores: break
+            logits, new_past = self._decode_step(tok_ids, self.dec_rope_cos[step : step + 1], self.dec_rope_sin[step : step + 1], src_mask, cross_kvs, past_kvs)
+            lg = logits.float()
+            if logit_bias is not None: lg = lg + logit_bias
+            lg[:, pad_id] = -1e9
+            if step == 0: lg[:, eos_id] = -1e9
+            log_p = F.log_softmax(lg, dim=-1)
+            k = min(max(beam_size * 2, beam_size + 1), log_p.shape[-1])
+            top_lp, top_idx = torch.topk(log_p, k, dim=-1)
+            cands = []
+            for bi, (sc, seq) in enumerate(zip(scores, seqs)):
+                for lp, tid in zip(top_lp[bi].tolist(), top_idx[bi].tolist()):
+                    ns = sc + lp
+                    if tid == eos_id: finished.append((ns / lp_norm(max(len(seq), 1)), seq))
+                    else: cands.append((ns, bi, seq + [tid], tid))
             if not cands: break
-            cands.sort(key=lambda item: item[0], reverse=True); beams = cands[:beam_size]
-            if len(finished) >= beam_size and max(s for s, _ in finished) >= beams[0][0] / lp_norm(step + 2): break
-        return max(finished, key=lambda item: item[0])[1] if finished else (beams[0][1] if beams else [])
+            cands.sort(key=lambda item: item[0], reverse=True)
+            top_c = cands[:beam_size]
+            if len(finished) >= beam_size and max(s for s, _ in finished) >= top_c[0][0] / lp_norm(step + 2): break
+            p_idx = torch.tensor([c[1] for c in top_c], dtype=torch.long, device=dev)
+            past_kvs = [(pk.index_select(0, p_idx), pv.index_select(0, p_idx)) for pk, pv in new_past]
+            scores, seqs = [c[0] for c in top_c], [c[2] for c in top_c]
+            tok_ids = torch.tensor([[c[3]] for c in top_c], dtype=torch.long, device=dev)
+        return max(finished, key=lambda item: item[0])[1] if finished else (seqs[0] if seqs else [])
 
 
 class _OnnxWrap(nn.Module):

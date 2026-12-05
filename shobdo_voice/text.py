@@ -31,7 +31,7 @@ _HASANTA, _NUKTA, _CHANDRABINDU, _ANUSVARA, _VISARGA, _KHANDA_TA = "\u09cd", "\u
 _ZWJ, _ZWNJ, _RY_SEQ = "\u200d", "\u200c", "র\u200d\u09cdয"
 _CODA_KIND = {_KHANDA_TA: "K", _ANUSVARA: "M", _VISARGA: "H"}
 _SKIP_CHARS = frozenset((_ZWJ, _ZWNJ, _NUKTA, "\u09f7", "\u09fa"))
-_HIGH_VOWELS, _HIGH_VSIGNS, _MEDIAL_NEXT_VSIGNS = frozenset("ইঈউঊঋ"), frozenset("\u09bf\u09c0\u09c1\u09c2\u09c3"), frozenset("\u09be\u09bf\u09c0\u09c1\u09c2\u09c7\u09cb")
+_HIGH_VOWELS, _HIGH_VSIGNS = frozenset("ইঈউঊঋ"), frozenset("\u09bf\u09c0\u09c1\u09c2\u09c3")
 _INDEPENDENT_VOWELS = {"অ": ("O",), "আ": ("a",), "ই": ("i",), "ঈ": ("i",), "উ": ("u",), "ঊ": ("u",), "ঋ": ("r", "i"), "এ": ("e",), "ঐ": ("oi",), "ও": ("o",), "ঔ": ("ou",)}
 _VOWEL_SIGNS = {"\u09be": ("a",), "\u09bf": ("i",), "\u09c0": ("i",), "\u09c1": ("u",), "\u09c2": ("u",), "\u09c3": ("r", "i"), "\u09c7": ("e",), "\u09c8": ("oi",), "\u09cb": ("o",), "\u09cc": ("ou",), "\u09d7": ("ou",)}
 _CONSONANTS = {
@@ -48,9 +48,13 @@ _NUKTA_COMPOSE = (("\u09a1\u09bc", "\u09dc"), ("\u09a2\u09bc", "\u09dd"), ("\u09
 _SPECIAL_CONJ = {
     ("ক", "ষ"): (("k", "h"), ("k", "k", "h"), False, ("ksha_initial", "initial ক্ষ -> /kʰ/"), ("ksha_medial", "medial ক্ষ -> geminate /kkʰ/")),
     ("ক", "ষ", "ম"): (("k", "k", "h"), ("k", "k", "h"), True, ("kshma", "ক্ষ্ম -> /kkʰ/ + nasalization"), ("kshma", "ক্ষ্ম -> /kkʰ/ + nasalization")),
+    ("ক", "ষ", "য"): (("k", "k", "h"), ("k", "k", "h"), False, ("kshya", "ক্ষ্য -> /kkʰ/"), ("kshya", "ক্ষ্য -> /kkʰ/")),
     ("জ", "ঞ"): (("g",), ("g", "g"), True, ("gya_initial", "initial জ্ঞ -> /gæ̃/"), ("gya_medial", "medial জ্ঞ -> geminate /gg/ + nasalization")),
     ("হ", "ম"): (("m", "m", "h"), ("m", "m", "h"), False, ("hma", "হ্ম -> /mmʰ/"), ("hma", "হ্ম -> /mmʰ/")),
-    ("হ", "য"): (("j", "j", "h"), ("j", "j", "h"), False, ("hya", "হ্য -> /dʒdʒʰ/"), ("hya", "হ্য -> /dʒdʒʰ/")),
+    ("হ", "য"): (("h",), ("j", "j", "h"), False, ("hya_initial", "initial হ্য -> /hæ/"), ("hya", "হ্য -> /dʒdʒʰ/")),
+    ("হ", "ন"): (("n", "n", "h"), ("n", "n", "h"), False, ("hna", "হ্ন -> /nnʰ/"), ("hna", "হ্ন -> /nnʰ/")),
+    ("হ", "ণ"): (("n", "n", "h"), ("n", "n", "h"), False, ("hna", "হ্ণ -> /nnʰ/"), ("hna", "হ্ণ -> /nnʰ/")),
+    ("হ", "ল"): (("l", "l", "h"), ("l", "l", "h"), False, ("hla", "হ্ল -> /llʰ/"), ("hla", "হ্ল -> /llʰ/")),
     ("ষ", "ণ"): (("S", "n"), ("S", "n"), False, None, None),
 }
 _PHALA_META = {"য": ("jophola", "্য"), "ব": ("bophola", "্ব"), "ম": ("mophola", "্ম")}
@@ -72,7 +76,7 @@ _LOWER_AE_PREFIXES = tuple(_compose_nukta(
     "গেল গেলা ভেলা ঠেলা কেমন যেমন তেমন সেমন বেশি বেশ নেতা নেওয়া দেওয়া হেলা সেকেলে এবার এভাবে এখানে এখনো এখনই একদম"
 ).split())
 _LOWER_AE_EXACT, _LOWER_AE_PREF3 = frozenset(_LOWER_AE_PREFIXES), tuple(p for p in _LOWER_AE_PREFIXES if len(p) >= 3)
-_M_PHALA_KEEP_M, _B_PHALA_KEEP_B, _S_DENTAL_FOLLOW = frozenset("কগঙটণনমল"), frozenset("গমব"), frozenset("তথনরল")
+_M_PHALA_KEEP_M, _B_PHALA_KEEP_B, _S_DENTAL_FOLLOW, _S_STOP_FOLLOW = frozenset("কগঙটণনমল"), frozenset("গমব"), frozenset("তথনরল"), frozenset("টঠপফকখ")
 _MARKS_TO_TOKEN = {"।": DANDA, "|": DANDA, ".": DANDA, "॥": DOUBLE_DANDA, ",": ",", ";": ",", ":": ",", "…": ",", "\u2013": ",", "\u2014": ",", "-": ",", "?": "?", "!": "!"}
 _MARKS_TO_ID = {k: SYMBOL_TO_ID[v] for k, v in _MARKS_TO_TOKEN.items()}
 _QUOTE_RE = re.compile("[" + re.escape("'\"`´‘’‚‛“”„‟«»‹›()[]{}") + "]+")
@@ -190,19 +194,20 @@ def _analyze_word(word: str, mode: str, trace: list[dict] | None) -> tuple[list[
     if _NUKTA in word: word = _compose_nukta(word)
     units, unknown = _segment_aksharas(word)
     if not units: return [], [], unknown
-    phones, vowel_positions, n_units, is_phon = [], [], len(units), mode == "phonological"
+    phones, vowel_positions, n_units, is_phon, prev_dropped = [], [], len(units), mode == "phonological", False
 
     for idx, (kind, val, vsign, hasanta_end, nasal, ry_special, raw) in enumerate(units):
         is_first, is_last = idx == 0, idx == n_units - 1
         next_u = units[idx + 1] if idx + 1 < n_units else None
         prev_u = units[idx - 1] if idx > 0 else None
         if kind in ("U", "M"):
-            phones.append(UNK if kind == "U" else "N"); continue
+            phones.append(UNK if kind == "U" else "N"); prev_dropped = False; continue
         if kind == "K":
-            phones.append("t")
+            phones.append("t"); prev_dropped = False
             if trace is not None: trace.append({"unit": raw, "rule": "khanda_ta", "detail": "ৎ -> coda /t/ (no schwa)"})
             continue
         if kind == "H":
+            prev_dropped = False
             if is_phon and next_u is not None and next_u[0] == "C" and next_u[1]:
                 base = _CONSONANTS[next_u[1][0]][0]; phones.append(base)
                 if trace is not None: trace.append({"unit": raw, "rule": "visarga_gemination", "detail": f"ঃ geminates following /{base}/"})
@@ -210,7 +215,7 @@ def _analyze_word(word: str, mode: str, trace: list[dict] | None) -> tuple[list[
                 phones.append("h")
             continue
 
-        geminated_prev_nasal = False
+        geminated_prev_nasal = dropped_here = False
         if kind == "V":
             v_seq = list(_INDEPENDENT_VOWELS[val])
             if is_phon:
@@ -223,7 +228,10 @@ def _analyze_word(word: str, mode: str, trace: list[dict] | None) -> tuple[list[
         else:
             cons, force_ae = val, False
             if len(cons) == 1:
-                phones.extend(_CONS_EMIT[cons[0]])
+                if is_phon and cons[0] == "\u09df" and vsign is not None and phones and phones[-1] in VOWEL_SET:
+                    if trace is not None: trace.append({"unit": raw, "rule": "intervocalic_y_hiatus", "detail": "silent intervocalic orthographic য় glide"})
+                else:
+                    phones.extend(_CONS_EMIT[cons[0]])
             elif not is_phon:
                 for c in cons: phones.extend(_CONS_EMIT[c])
             elif ry_special:
@@ -233,9 +241,9 @@ def _analyze_word(word: str, mode: str, trace: list[dict] | None) -> tuple[list[
                 p_init, p_med, sp_nasal, tr_init, tr_med = spec
                 phones.extend(p_init if is_first else p_med)
                 if sp_nasal: nasal = True
-                if cons == ("জ", "ঞ") and is_first and vsign == "\u09be": force_ae = True
+                if is_first and ((cons == ("জ", "ঞ") and vsign == "\u09be") or (cons == ("হ", "য") and vsign in (None, "\u09be"))): force_ae = True
                 if trace is not None and (td := (tr_init if is_first else tr_med)): trace.append({"unit": raw, "rule": td[0], "detail": td[1]})
-            elif len(cons) == 2 and cons[1] in _PHALA_META:
+            elif len(cons) == 2 and cons[1] in _PHALA_META and cons[0] != "র":
                 c0, ph = cons
                 tag, glyph = _PHALA_META[ph]
                 if is_first:
@@ -256,15 +264,28 @@ def _analyze_word(word: str, mode: str, trace: list[dict] | None) -> tuple[list[
                     phones.extend(_CONS_EMIT[c0]); phones.append("b")
                 elif ph == "ম" and c0 in _M_PHALA_KEEP_M:
                     phones.extend(_CONS_EMIT[c0]); phones.append("m")
+                elif prev_u is not None and prev_u[3]:
+                    phones.extend(_CONS_EMIT[c0])
+                    if ph == "ম": nasal = True
+                    if trace is not None: trace.append({"unit": raw, "rule": f"{tag}_post_coda", "detail": f"post-coda {c0}{glyph} -> non-geminate"})
                 else:
                     phones.extend(_CONS_GEM[c0])
                     if ph == "ম": nasal = geminated_prev_nasal = True
                     if trace is not None:
                         trace.append({"unit": raw, "rule": f"{tag}_geminate", "detail": f"medial {c0}{glyph} -> geminate /{_CONSONANTS[c0][0] * 2}/{' + nasalization' if ph == 'ম' else ''}"})
             else:
-                last_ci = len(cons) - 1
-                for ci, c in enumerate(cons):
-                    phones.append("s") if c == "স" and ci < last_ci and cons[ci + 1] in _S_DENTAL_FOLLOW else phones.extend(_CONS_EMIT[c])
+                emit_c = cons
+                if len(cons) >= 3 and (cons[-1] == "য" or (cons[-1] == "ব" and cons[-2] not in _B_PHALA_KEEP_B)):
+                    if cons[-1] == "য" and is_first and vsign in (None, "\u09be"): force_ae = True
+                    emit_c = cons[:-1]
+                last_ci = len(emit_c) - 1
+                for ci, c in enumerate(emit_c):
+                    if ci < last_ci and ((c in ("স", "শ") and emit_c[ci + 1] in _S_DENTAL_FOLLOW) or (c == "স" and emit_c[ci + 1] in _S_STOP_FOLLOW)):
+                        phones.append("s")
+                    elif ci < last_ci and _CONSONANTS[c][1] and emit_c[ci + 1] not in ("র", "ল"):
+                        phones.append(_CONSONANTS[c][0])
+                    else:
+                        phones.extend(_CONS_EMIT[c])
 
             v_seq = []
             if hasanta_end: pass
@@ -290,7 +311,13 @@ def _analyze_word(word: str, mode: str, trace: list[dict] | None) -> tuple[list[
                         if trace is not None:
                             det = "dropped word-final schwa after য়" if (cons == ("\u09df",) and prev_u is not None and prev_u[0] == "C" and prev_u[2] is None) else f"অ-লোপ: dropped word-final schwa on {raw}"
                             trace.append({"unit": raw, "rule": "schwa_deletion_final", "detail": det})
-                elif idx == 1 and n_units >= 3 and len(cons) == 1 and not prev_u[3] and prev_u[0] in ("V", "C") and (prev_u[0] == "V" or prev_u[2] is not None or n_units >= 4) and next_u[0] == "C" and len(next_u[1]) == 1 and next_u[2] in _MEDIAL_NEXT_VSIGNS:
+                elif idx == n_units - 2 and not is_first and len(cons) == 1 and cons != ("হ",) and (prev_u is None or prev_u[0] != "H") and next_u[0] == "V" and next_u[1] in ("ও", "ই"):
+                    drop_schwa = True
+                    if trace is not None: trace.append({"unit": raw, "rule": "schwa_deletion_enclitic", "detail": f"অ-লোপ: dropped schwa before enclitic {next_u[1]}"})
+                elif not is_first and not is_last and not prev_dropped and n_units >= 3 and len(cons) == 1 and not prev_u[3] and prev_u[0] in ("V", "C") and next_u[0] == "C" and len(next_u[1]) == 1 and next_u[2] is not None and (
+                    (idx == 1 and (prev_u[0] == "V" or prev_u[2] is not None or n_units >= 4 or (next_u[2] in "\u09c7\u09bf\u09cb" and (next_u[1][0] == "ছ" or (cons[0] in "রল\u09dc" and next_u[1][0] in "তবল")))))
+                    or (idx >= 2 and not (next_u[2] == "\u09c7" and next_u[1][0] not in "দকছবল" and (idx == n_units - 2 or (idx == n_units - 3 and units[-1][0] == "C" and units[-1][1] == ("র",) and units[-1][2] is None))))
+                ):
                     drop_schwa = True
                     if trace is not None: trace.append({"unit": raw, "rule": "schwa_deletion_medial", "detail": f"অ-লোপ: dropped medial schwa in {raw}"})
                 if not drop_schwa:
@@ -305,7 +332,12 @@ def _analyze_word(word: str, mode: str, trace: list[dict] | None) -> tuple[list[
                         if trace is not None: trace.append({"unit": raw, "rule": "lexical_raise_o", "detail": f"raised অ -> /o/ in '{word}'"})
                     elif not is_first and is_last: raise_o = True
                     v_seq = ["o"] if raise_o else ["O"]
+            if is_phon and not v_seq and len(cons) == 1 and _CONSONANTS[cons[0]][1]:
+                phones.pop()
+                if trace is not None: trace.append({"unit": raw, "rule": "coda_deaspiration", "detail": f"coda deaspiration on {raw}"})
+            dropped_here = not v_seq and not hasanta_end
 
+        prev_dropped = dropped_here
         if nasal and v_seq: _nasalize_last(v_seq)
         elif (nasal or geminated_prev_nasal) and not v_seq: _nasalize_last(phones)
         if v_seq:

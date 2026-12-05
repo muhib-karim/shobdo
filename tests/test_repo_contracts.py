@@ -199,3 +199,10 @@ def test_committed_metrics_and_inside_schemas():
         assert "phoneme_pca" in inside and len(inside["phoneme_pca"]) == 46
         assert "lesion_paradox" in inside
         assert "weight_anatomy" in inside
+
+
+def test_voice_full_block_has_no_lite_submodules():
+    src = (REPO_ROOT / "shobdo_voice" / "model.py").read_text(encoding="utf-8")
+    assert "if not use_attention and dilation > 1:" in src
+    assert "self.depthwise_wide = None" in src
+    assert "self.se = None" in src

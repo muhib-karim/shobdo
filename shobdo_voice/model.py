@@ -38,13 +38,24 @@ class Attention(nn.Module):
         return self.out(y.transpose(1, 2).reshape(b, t, c))
 
 class Block(nn.Module):
-    def __init__(self, c, use_attention: bool = True):
+    def __init__(self, c, use_attention: bool = True, dilation: int = 1):
         super().__init__()
         self.use_attention = use_attention
         self.norm1 = nn.LayerNorm(c.channels) if use_attention else None
         self.attention = Attention(c.channels, c.heads, c.dropout) if use_attention else None
         self.norm2 = nn.LayerNorm(c.channels)
         self.depthwise = nn.Conv1d(c.channels, c.channels, c.kernel, padding=c.kernel // 2, groups=c.channels)
+        if not use_attention and dilation > 1:
+            self.depthwise_wide = nn.Conv1d(c.channels, c.channels, c.kernel, padding=(c.kernel // 2) * dilation, dilation=dilation, groups=c.channels)
+            nn.init.zeros_(self.depthwise_wide.weight); nn.init.zeros_(self.depthwise_wide.bias)
+        else:
+            self.depthwise_wide = None
+        if not use_attention:
+            mid = c.channels // 4
+            self.se = nn.Sequential(nn.Linear(c.channels, mid), nn.GELU(), nn.Linear(mid, 2 * c.channels))
+            nn.init.zeros_(self.se[-1].weight); nn.init.zeros_(self.se[-1].bias)
+        else:
+            self.se = None
         self.expand, self.project = nn.Linear(c.channels, c.feedforward), nn.Linear(c.feedforward, c.channels)
         self.dropout = nn.Dropout(c.dropout)
 
@@ -52,13 +63,21 @@ class Block(nn.Module):
         keep = mask[..., None]
         if self.use_attention and self.attention is not None and self.norm1 is not None:
             x = (x + self.dropout(self.attention(self.norm1(x), mask, table))) * keep
-        y = self.depthwise((self.norm2(x) * keep).transpose(1, 2)).transpose(1, 2)
+        h_in = self.norm2(x) * keep
+        h = h_in.transpose(1, 2)
+        y = (self.depthwise(h) + self.depthwise_wide(h) if self.depthwise_wide is not None else self.depthwise(h)).transpose(1, 2)
+        if self.se is not None:
+            kf = keep.to(h_in.dtype)
+            ctx = h_in.sum(dim=1, keepdim=True) / kf.sum(dim=1, keepdim=True).clamp_min(1.0)
+            scale, shift = self.se(ctx).chunk(2, dim=-1)
+            y = y * (1.0 + scale.tanh()) + shift
         return (x + self.dropout(self.project(self.dropout(F.gelu(self.expand(y)))))) * keep
 
 class Stack(nn.Module):
     def __init__(self, c, layers, use_attention: bool = True):
         super().__init__()
-        self.blocks = nn.ModuleList(Block(c, use_attention=use_attention) for _ in range(layers))
+        dilations = (2, 4, 8, 4, 2) if (not use_attention and layers == 5) else ((2,) * layers if not use_attention else (1,) * layers)
+        self.blocks = nn.ModuleList(Block(c, use_attention=use_attention, dilation=d) for d in dilations)
         self.norm, self.width, self.use_attention = nn.LayerNorm(c.channels), c.channels // c.heads, use_attention
         if use_attention:
             self.register_buffer("_inv_freq", 1.0 / (10000 ** (torch.arange(0, self.width, 2, dtype=torch.float32) / self.width)), persistent=False)

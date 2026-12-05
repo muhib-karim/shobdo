@@ -45,6 +45,7 @@ _MIX_TEMPLATES = tuple(tuple(p.split("|")) for p in (
 ).split(";"))
 _MIX_CLAUSES = (("{w} er jonno", "{w}-এর জন্য"), ("{w} e", "{w}-এ"), ("{w} ta", "{w}-টা"), ("{w} check kore", "{w} check করে"))
 _LOAN_SUFFIX = (("-এ", "ে"), ("-এর", "ের"), ("-টা", "টা"), ("-গুলো", "গুলো"))
+_VASH_REGION_UPSAMPLE = {"Chittagong": (10, 5), "Noakhali": (8, 4), "Sylhet": (8, 4), "Barishal": (7, 4), "Mymensingh": (4, 2)}
 _SPLITS = ("train", "validation", "test")
 
 
@@ -131,9 +132,10 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205) -> dict:
                 continue
             vash_pool[sp].append(std_bn)
             tgt = f"[{reg}] {std_bn} | {std_en}" if std_en else f"[{reg}] {std_bn}"
-            for k in range(6 if sp == "train" else 1):
+            n_bn, n_bl = _VASH_REGION_UPSAMPLE.get(reg, (6, 4)) if sp == "train" else (1, 1)
+            for k in range(n_bn):
                 add(sp, MODE_DIALECT, dia_bn, tgt, "vashantor_bn" if k == 0 else "vashantor_bn_up", region=reg)
-            for k in range((4 if sp == "train" else 1) if dia_bl else 0):
+            for k in range(n_bl if dia_bl else 0):
                 add(sp, MODE_DIALECT, dia_bl, tgt, "vashantor_bl" if k == 0 else "vashantor_bl_up", region=reg)
             if sp == "train" and std_bl:
                 add(sp, MODE_BN, std_bl, std_bn, "vashantor_std_bn")

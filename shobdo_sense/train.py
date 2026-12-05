@@ -23,6 +23,8 @@ except ImportError:
     Dataset = object
 
 _REG_PAT = re.compile(r"^\[([A-Za-z]+)\]\s*(.*?)(?:\s*\|\s*(.*))?$")
+_DIALECT_REG_SYMS = ("[Barishal]", "[Chittagong]", "[Mymensingh]", "[Noakhali]", "[Sylhet]")
+_DIALECT_REG_W, _DIALECT_BN_W, _DIALECT_GLOSS_W = 3.0, 2.0, 0.5
 
 
 def edit_distance(a, b) -> int:
@@ -81,30 +83,47 @@ class SenseDataset(Dataset):
     def __init__(self, jsonl_path: Path, sp: spm.SentencePieceProcessor, max_src: int = 256, max_tgt: int = 256):
         self.rows = [json.loads(l) for l in jsonl_path.read_text(encoding="utf-8").splitlines() if l.strip()]
         self.max_src, self.max_tgt, t0 = max_src, max_tgt, time.time()
-        self.src_ids, self.src_feats, self.labels = [], [], []
+        unk_id = sp.unk_id()
+        reg_ids = {sp.piece_to_id(s) for s in _DIALECT_REG_SYMS} - {unk_id}
+        pipe_id = sp.piece_to_id("|")
+        if pipe_id == unk_id: pipe_id = -1
+        self.src_ids, self.src_feats, self.labels, self.tok_w = [], [], [], []
         for r in self.rows:
             s_ids, s_feats = encode_source(r["src"], r["mode"], max_src)
+            lbl = sp.encode(r["tgt"], out_type=int)[: max_tgt - 1] + [1]
             self.src_ids.append(np.asarray(s_ids, dtype=np.int16))
             self.src_feats.append(np.asarray(s_feats, dtype=np.uint8))
-            self.labels.append(np.asarray(sp.encode(r["tgt"], out_type=int)[: max_tgt - 1] + [1], dtype=np.int16))
+            self.labels.append(np.asarray(lbl, dtype=np.int16))
+            if r["mode"] == MODE_DIALECT:
+                w = np.full(len(lbl), _DIALECT_BN_W, dtype=np.float32)
+                if pipe_id >= 0 and pipe_id in lbl:
+                    w[lbl.index(pipe_id) : -1] = _DIALECT_GLOSS_W
+                w[-1] = 1.0
+                for i, tid in enumerate(lbl[:3]):
+                    if tid in reg_ids:
+                        w[i] = _DIALECT_REG_W
+                        break
+                self.tok_w.append(w)
+            else:
+                self.tok_w.append(np.ones(len(lbl), dtype=np.float32))
         print(f"Pre-encoded {len(self.rows):,} rows from {jsonl_path.name} in {time.time() - t0:.1f}s", flush=True)
 
     def __len__(self) -> int: return len(self.rows)
-    def __getitem__(self, idx: int) -> dict: return {"src_ids": self.src_ids[idx], "src_feats": self.src_feats[idx], "labels": self.labels[idx]}
+    def __getitem__(self, idx: int) -> dict: return {"src_ids": self.src_ids[idx], "src_feats": self.src_feats[idx], "labels": self.labels[idx], "tok_w": self.tok_w[idx]}
 
 
 def collate_sense(batch: list[dict]) -> dict:
     bsz, max_s, max_t = len(batch), max(len(x["src_ids"]) for x in batch), max(len(x["labels"]) for x in batch)
     src_ids, dec_in = torch.zeros((bsz, max_s), dtype=torch.long), torch.zeros((bsz, max_t), dtype=torch.long)
     src_feats, src_mask = torch.zeros((bsz, max_s, FEATURE_DIM)), torch.zeros((bsz, max_s))
-    labels = torch.full((bsz, max_t), -100, dtype=torch.long)
+    labels, tok_w = torch.full((bsz, max_t), -100, dtype=torch.long), torch.zeros((bsz, max_t), dtype=torch.float32)
     for i, x in enumerate(batch):
         si, sf, lb = x["src_ids"], x["src_feats"], x["labels"]
         ls, lt = len(si), len(lb)
         src_ids[i, :ls] = torch.from_numpy(si); src_feats[i, :ls] = torch.from_numpy(sf); src_mask[i, :ls] = 1.0
         if lt > 1: dec_in[i, 1:lt] = torch.from_numpy(lb[:-1])
-        labels[i, :lt] = torch.from_numpy(lb)
-    return {"src_ids": src_ids, "src_feats": src_feats, "src_mask": src_mask, "dec_in": dec_in, "labels": labels}
+        labels[i, :lt] = torch.from_numpy(lb); tok_w[i, :lt] = torch.from_numpy(x["tok_w"])
+    return {"src_ids": src_ids, "src_feats": src_feats, "src_mask": src_mask, "dec_in": dec_in, "labels": labels, "tok_w": tok_w}
 
 
 class LengthBucketBatchSampler:
@@ -137,11 +156,24 @@ def eval_val_loss(model: ShobdoSenseModel, loader: DataLoader, device: torch.dev
     return tot_loss / max(tot_tok, 1)
 
 
-def predict_one(model: ShobdoSenseModel, sp: spm.SentencePieceProcessor, src: str, mode: str, device: torch.device, beam_size: int = 1, n_loops: int | None = None) -> str:
+def _mix_logit_bias(sp: spm.SentencePieceProcessor, src: str, device: torch.device, bias: float = 1.5) -> torch.Tensor | None:
+    ids: set[int] = set()
+    for w in re.findall(r"[A-Za-z]{2,}", src):
+        for v in (w, w.lower(), w.capitalize()):
+            ids.update(t for t in sp.encode(v, out_type=int) if t > 2)
+            if (tid := sp.piece_to_id(v)) > 2: ids.add(tid)
+    if not ids: return None
+    vec = torch.zeros(sp.get_piece_size(), dtype=torch.float32, device=device)
+    vec[list(ids)] = bias
+    return vec
+
+
+def predict_one(model: ShobdoSenseModel, sp: spm.SentencePieceProcessor, src: str, mode: str, device: torch.device, beam_size: int = 4, n_loops: int | None = None) -> str:
     s_ids, s_feats = encode_source(src, mode, model.config.max_src_len)
     t_ids = torch.tensor([s_ids], dtype=torch.long, device=device)
     t_feats, t_mask = torch.tensor([s_feats], dtype=torch.float32, device=device), torch.ones((1, len(s_ids)), device=device)
-    out = model.generate_beam(t_ids, t_feats, t_mask, beam_size=beam_size, max_new_tokens=160) if beam_size > 1 else model.generate_greedy(t_ids, t_feats, t_mask, max_new_tokens=160, n_loops=n_loops)
+    bias = _mix_logit_bias(sp, src, device) if mode == MODE_MIX else None
+    out = model.generate_beam(t_ids, t_feats, t_mask, beam_size=beam_size, max_new_tokens=160, n_loops=n_loops, logit_bias=bias) if beam_size > 1 else model.generate_greedy(t_ids, t_feats, t_mask, max_new_tokens=160, n_loops=n_loops)
     return sp.decode(out).strip()
 
 
@@ -447,8 +479,9 @@ def main():
     while step < args.steps:
         for batch in train_loader:
             micro += 1
-            s_ids, s_feats, s_mask, d_in, labels = (batch[k].to(device, non_blocking=True) for k in ("src_ids", "src_feats", "src_mask", "dec_in", "labels"))
-            ce = lambda lg: F.cross_entropy(lg.reshape(-1, lg.size(-1)), labels.reshape(-1), ignore_index=-100, label_smoothing=0.05)
+            s_ids, s_feats, s_mask, d_in, labels, tok_w = (batch[k].to(device, non_blocking=True) for k in ("src_ids", "src_feats", "src_mask", "dec_in", "labels", "tok_w"))
+            valid_n, tok_w_f = (labels != -100).sum().clamp_min(1), tok_w.reshape(-1)
+            ce = lambda lg: (F.cross_entropy(lg.reshape(-1, lg.size(-1)), labels.reshape(-1), ignore_index=-100, label_smoothing=0.05, reduction="none") * tok_w_f).sum() / valid_n
             with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=use_amp):
                 if args.rdrop_alpha > 0.0 and step >= args.warmup:
                     l2_all = model(*(torch.cat((t, t), dim=0) for t in (s_ids, s_feats, s_mask, d_in)))
