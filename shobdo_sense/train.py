@@ -145,13 +145,37 @@ def collate_sense(batch: list[dict]) -> dict:
     return {"src_ids": src_ids, "src_feats": src_feats, "src_mask": src_mask, "dec_in": dec_in, "labels": labels}
 
 
+class LengthBucketBatchSampler:
+    """Group similar-length examples into batches to eliminate 3x pad waste on variable-length corpora."""
+
+    def __init__(self, rows: list[dict], batch_size: int, seed: int = 20261205, shuffle: bool = True):
+        self.lengths = [len(r["src"]) + len(r["tgt"]) for r in rows]
+        self.batch_size = batch_size
+        self.seed = seed
+        self.shuffle = shuffle
+        self.epoch = 0
+
+    def __len__(self) -> int:
+        return len(self.lengths) // self.batch_size
+
+    def __iter__(self):
+        rng = random.Random(self.seed + self.epoch)
+        self.epoch += 1
+        # Add small jitter before sorting so batches vary slightly across epochs while staying tight
+        order = sorted(range(len(self.lengths)), key=lambda i: self.lengths[i] + rng.randint(0, 12))
+        batches = [order[i : i + self.batch_size] for i in range(0, len(order) - self.batch_size + 1, self.batch_size)]
+        if self.shuffle:
+            rng.shuffle(batches)
+        yield from batches
+
+
 @torch.no_grad()
-def eval_val_loss(model: ShobdoSenseModel, loader: DataLoader, device: torch.device, use_bf16: bool = False) -> float:
+def eval_val_loss(model: ShobdoSenseModel, loader: DataLoader, device: torch.device, amp_dtype: torch.dtype | None = None) -> float:
     model.eval()
     tot_loss = 0.0
     tot_tok = 0
     for batch in loader:
-        with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+        with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=(device.type == "cuda" and amp_dtype is not None)):
             logits = model(
                 batch["src_ids"].to(device),
                 batch["src_feats"].to(device),
@@ -159,7 +183,7 @@ def eval_val_loss(model: ShobdoSenseModel, loader: DataLoader, device: torch.dev
                 batch["dec_in"].to(device),
             )
             labels = batch["labels"].to(device)
-            loss = F.cross_entropy(logits.view(-1, logits.size(-1)), labels.view(-1), ignore_index=-100, reduction="sum")
+            loss = F.cross_entropy(logits.float().view(-1, logits.size(-1)), labels.view(-1), ignore_index=-100, reduction="sum")
         n_tok = int((labels != -100).sum().item())
         tot_loss += float(loss.item())
         tot_tok += n_tok
@@ -490,9 +514,10 @@ def main():
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    # Flan-T5 GeGLU activations overflow float16 (max 65504); use bfloat16 on Ampere+/Ada or exact float32 on T4.
     use_bf16 = device.type == "cuda" and torch.cuda.is_bf16_supported()
-    print(f"Device={device} precision={'bfloat16' if use_bf16 else 'float32'}", flush=True)
+    amp_dtype = torch.bfloat16 if use_bf16 else (torch.float16 if device.type == "cuda" else None)
+    scaler = torch.amp.GradScaler("cuda", enabled=(device.type == "cuda" and amp_dtype == torch.float16))
+    print(f"Device={device} amp_dtype={amp_dtype} grad_scaler={scaler.is_enabled()}", flush=True)
 
     args.output.mkdir(parents=True, exist_ok=True)
     sp_path = train_tokenizer(args.data_dir / "train.jsonl", args.output / "tok", vocab_size=8192)
@@ -507,8 +532,10 @@ def main():
 
     train_ds = SenseDataset(args.data_dir / "train.jsonl", sp, cfg.max_src_len, cfg.max_tgt_len)
     val_ds = SenseDataset(args.data_dir / "validation.jsonl", sp, cfg.max_src_len, cfg.max_tgt_len)
-    train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, num_workers=4, pin_memory=True, collate_fn=collate_sense, drop_last=True)
-    val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=2, pin_memory=True, collate_fn=collate_sense)
+    train_sampler = LengthBucketBatchSampler(train_ds.rows, batch_size=args.batch_size, seed=args.seed, shuffle=True)
+    val_sampler = LengthBucketBatchSampler(val_ds.rows, batch_size=args.batch_size, seed=args.seed, shuffle=False)
+    train_loader = DataLoader(train_ds, batch_sampler=train_sampler, num_workers=0, pin_memory=True, collate_fn=collate_sense)
+    val_loader = DataLoader(val_ds, batch_sampler=val_sampler, num_workers=0, pin_memory=True, collate_fn=collate_sense)
 
     # Slightly lower LR for warm-started decoder vs fresh looped encoder
     enc_params = list(model.encoder.parameters())
@@ -537,7 +564,7 @@ def main():
     while step < args.steps:
         for batch in train_loader:
             micro += 1
-            with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+            with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=(device.type == "cuda" and amp_dtype is not None)):
                 logits = model(
                     batch["src_ids"].to(device, non_blocking=True),
                     batch["src_feats"].to(device, non_blocking=True),
@@ -545,12 +572,15 @@ def main():
                     batch["dec_in"].to(device, non_blocking=True),
                 )
                 labels = batch["labels"].to(device, non_blocking=True)
-                loss = F.cross_entropy(logits.view(-1, logits.size(-1)), labels.view(-1), ignore_index=-100, label_smoothing=0.05) / args.grad_accum
+                loss = F.cross_entropy(logits.float().view(-1, logits.size(-1)), labels.view(-1), ignore_index=-100, label_smoothing=0.05) / args.grad_accum
 
             loss_val = float(loss.item())
             if not math.isfinite(loss_val):
                 raise RuntimeError(f"Non-finite training loss at step {step} micro {micro}: {loss_val}")
-            loss.backward()
+            if scaler.is_enabled():
+                scaler.scale(loss).backward()
+            else:
+                loss.backward()
             running_loss += loss_val
 
             if micro % args.grad_accum != 0:
@@ -561,18 +591,24 @@ def main():
             optimizer.param_groups[0]["lr"] = args.lr * sc
             optimizer.param_groups[1]["lr"] = args.lr * 0.65 * sc
 
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            optimizer.step()
+            if scaler.is_enabled():
+                scaler.unscale_(optimizer)
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                scaler.step(optimizer)
+                scaler.update()
+            else:
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                optimizer.step()
             optimizer.zero_grad(set_to_none=True)
 
-            if step % 200 == 0 or step == args.steps:
-                denom = 200.0 if step % 200 == 0 else max(step % 200, 1)
+            if step % 200 == 0 or step == 1 or step == args.steps:
+                denom = 1.0 if step == 1 else (200.0 if step % 200 == 0 else max(step % 200, 1))
                 avg_tr = running_loss / denom
                 running_loss = 0.0
                 print(f"[step {step}/{args.steps}] train_loss={avg_tr:.4f} lr={optimizer.param_groups[0]['lr']:.2e} elapsed={time.time()-t0:.0f}s", flush=True)
 
             if step % 2000 == 0 or step == args.steps:
-                vl = eval_val_loss(model, val_loader, device, use_bf16)
+                vl = eval_val_loss(model, val_loader, device, amp_dtype)
                 print(f"  [VAL step {step}] val_nll={vl:.4f} best={best_val:.4f}", flush=True)
                 if math.isfinite(vl) and vl < best_val:
                     best_val = vl
@@ -591,7 +627,7 @@ def main():
         for k in tail_ckpts[0]:
             soup[k] = sum(w * ck[k].float() for w, ck in zip(weights, tail_ckpts)).to(tail_ckpts[0][k].dtype)
         model.load_state_dict(soup)
-        soup_val = eval_val_loss(model, val_loader, device, use_bf16)
+        soup_val = eval_val_loss(model, val_loader, device, amp_dtype)
         print(f"[SOUP] 3-point SWA val_nll={soup_val:.4f} vs best_single={best_val:.4f}", flush=True)
         if soup_val <= best_val + 0.01:
             torch.save({"config": cfg.to_dict(), "step": step, "val_nll": soup_val, "model": soup}, args.output / "final_soup.pt")

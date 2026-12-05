@@ -207,9 +207,14 @@ class T5DecoderBlock(nn.Module):
         cattn = self.drop(torch.softmax(cscores, dim=-1))
         x = x + self.drop(self.cross_o(self._merge(torch.matmul(cattn, cv))))
 
-        # GeGLU FFN (exact Flan-T5 formula)
+        # GeGLU FFN (exact Flan-T5 formula; compute in float32 under AMP to prevent float16 GeGLU overflow on T4)
         h3 = self.norm3(x)
-        ff = self.wo(self.drop(F.gelu(self.wi_0(h3), approximate="tanh") * self.wi_1(h3)))
+        with torch.amp.autocast("cuda", enabled=False):
+            h3_f = h3.float()
+            ff = F.linear(
+                self.drop(F.gelu(F.linear(h3_f, self.wi_0.weight.float()), approximate="tanh") * F.linear(h3_f, self.wi_1.weight.float())),
+                self.wo.weight.float(),
+            ).to(x.dtype)
         return x + self.drop(ff)
 
     def forward_step(
@@ -290,20 +295,24 @@ class ShobdoSenseModel(nn.Module):
 
         self.dec_final_norm.weight.data.copy_(t5.decoder.final_layer_norm.weight.data)
 
-        # Initialize target embeddings with exact flan-t5 rows where pieces overlap, else matched mean/std
-        t5_emb = t5.shared.weight.data
-        mean = t5_emb.mean(dim=0)
-        std = t5_emb.std(dim=0)
+        # Initialize target embeddings with direction-preserving scaled flan-t5 rows (flan-t5 shared.weight has std ~10;
+        # scaling to unit-variance logit scale ~0.04 prevents logit explosion & float16 overflow under tied lm_head).
+        t5_emb = t5.shared.weight.data.float()
+        target_std = 1.0 / math.sqrt(self.config.d_model)
+        cur_std = float(t5_emb.std().clamp_min(1e-6))
+        t5_scaled = t5_emb * (target_std / cur_std)
+        mean = t5_scaled.mean(dim=0)
+        std = t5_scaled.std(dim=0)
         t5_vocab = t5_tok.get_vocab()
         matched = 0
         with torch.no_grad():
             for tid in range(self.config.tgt_vocab_size):
                 piece = sp_model.id_to_piece(tid)
                 if piece in t5_vocab:
-                    self.tgt_emb.weight.data[tid].copy_(t5_emb[t5_vocab[piece]])
+                    self.tgt_emb.weight.data[tid].copy_(t5_scaled[t5_vocab[piece]])
                     matched += 1
                 else:
-                    self.tgt_emb.weight.data[tid].copy_(mean + 0.15 * std * torch.randn_like(mean))
+                    self.tgt_emb.weight.data[tid].copy_(mean + 0.5 * std * torch.randn_like(mean))
             self.tgt_emb.weight.data[self.config.pad_id].zero_()
         return {"copied_decoder_layers": copied_layers, "matched_vocab_embeddings": matched}
 
