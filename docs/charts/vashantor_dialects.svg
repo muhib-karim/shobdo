@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 380" role="img" aria-label="Vashantor 5-region Bangladeshi dialect normalization CER vs published 247M BanglaT5">
+  <rect width="920" height="380" rx="10" fill="#F7F5EF" stroke="#D8D1C4" stroke-width="1.2"/>
+
+  <text x="26" y="34" font-family="Inter, sans-serif" font-size="17" font-weight="700" fill="#15181C">Shobdo Sense (37.36M, 39.01 MB INT8) vs Published 247M BanglaT5 (~1 GB) on Vashantor</text>
+  <text x="26" y="56" font-family="Inter, sans-serif" font-size="12" fill="#525A64">Character Error Rate (CER %, lower is better) across 5 Bangladeshi regional dialects. Region ID accuracy shown above each Shobdo bar.</text>
+  <line x1="72" y1="306.0" x2="886" y2="306.0" stroke="#E7E1D6" stroke-width="1"/>
+  <text x="62" y="310.0" text-anchor="end" font-family="Inter, sans-serif" font-size="11" fill="#525A64">0%</text>
+  <line x1="72" y1="262.0" x2="886" y2="262.0" stroke="#E7E1D6" stroke-width="1"/>
+  <text x="62" y="266.0" text-anchor="end" font-family="Inter, sans-serif" font-size="11" fill="#525A64">6%</text>
+  <line x1="72" y1="218.0" x2="886" y2="218.0" stroke="#E7E1D6" stroke-width="1"/>
+  <text x="62" y="222.0" text-anchor="end" font-family="Inter, sans-serif" font-size="11" fill="#525A64">12%</text>
+  <line x1="72" y1="174.0" x2="886" y2="174.0" stroke="#E7E1D6" stroke-width="1"/>
+  <text x="62" y="178.0" text-anchor="end" font-family="Inter, sans-serif" font-size="11" fill="#525A64">18%</text>
+  <line x1="72" y1="130.0" x2="886" y2="130.0" stroke="#E7E1D6" stroke-width="1"/>
+  <text x="62" y="134.0" text-anchor="end" font-family="Inter, sans-serif" font-size="11" fill="#525A64">24%</text>
+  <line x1="72" y1="86.0" x2="886" y2="86.0" stroke="#E7E1D6" stroke-width="1"/>
+  <text x="62" y="90.0" text-anchor="end" font-family="Inter, sans-serif" font-size="11" fill="#525A64">30%</text>
+  <rect x="103.8" y="90.3" width="45.6" height="215.7" rx="4" fill="#15624B"/>
+  <text x="126.6" y="84.3" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#15624B">29.4%</text>
+  <text x="126.6" y="70.3" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#525A64">ID 89%</text>
+  <rect x="157.4" y="156.4" width="45.6" height="149.6" rx="4" fill="#4B5563" opacity="0.65"/>
+  <text x="180.2" y="150.4" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" fill="#4B5563">20.4%</text>
+  <text x="153.4" y="328" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#15181C">Chittagong</text>
+  <rect x="266.6" y="115.3" width="45.6" height="190.7" rx="4" fill="#15624B"/>
+  <text x="289.4" y="109.3" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#15624B">26.0%</text>
+  <text x="289.4" y="95.3" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#525A64">ID 78%</text>
+  <rect x="320.2" y="169.6" width="45.6" height="136.4" rx="4" fill="#4B5563" opacity="0.65"/>
+  <text x="343.0" y="163.6" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" fill="#4B5563">18.6%</text>
+  <text x="316.2" y="328" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#15181C">Noakhali</text>
+  <rect x="429.4" y="143.9" width="45.6" height="162.1" rx="4" fill="#15624B"/>
+  <text x="452.2" y="137.9" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#15624B">22.1%</text>
+  <text x="452.2" y="123.9" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#525A64">ID 56%</text>
+  <rect x="483.0" y="179.9" width="45.6" height="126.1" rx="4" fill="#4B5563" opacity="0.65"/>
+  <text x="505.8" y="173.9" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" fill="#4B5563">17.2%</text>
+  <text x="479.0" y="328" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#15181C">Sylhet</text>
+  <rect x="592.2" y="171.7" width="45.6" height="134.3" rx="4" fill="#15624B"/>
+  <text x="615.0" y="165.7" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#15624B">18.3%</text>
+  <text x="615.0" y="151.7" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#525A64">ID 95%</text>
+  <rect x="645.8" y="196.0" width="45.6" height="110.0" rx="4" fill="#4B5563" opacity="0.65"/>
+  <text x="668.6" y="190.0" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" fill="#4B5563">15.0%</text>
+  <text x="641.8" y="328" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#15181C">Barishal</text>
+  <rect x="755.0" y="201.9" width="45.6" height="104.1" rx="4" fill="#15624B"/>
+  <text x="777.8" y="195.9" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#15624B">14.2%</text>
+  <text x="777.8" y="181.9" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#525A64">ID 93%</text>
+  <rect x="808.6" y="245.9" width="45.6" height="60.1" rx="4" fill="#4B5563" opacity="0.65"/>
+  <text x="831.4" y="239.9" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" fill="#4B5563">8.2%</text>
+  <text x="804.6" y="328" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#15181C">Mymensingh</text>
+  <rect x="72" y="348" width="12" height="12" rx="2" fill="#15624B"/>
+  <text x="90" y="358" font-family="Inter, sans-serif" font-size="12" fill="#15181C">Shobdo Sense (37.36M, 39.01 MB INT8, multi-task)</text>
+  <rect x="402" y="348" width="12" height="12" rx="2" fill="#4B5563" opacity="0.65"/>
+  <text x="420" y="358" font-family="Inter, sans-serif" font-size="12" fill="#15181C">Published BanglaT5 (247M, ~1 GB, single-task baseline)</text>
+</svg>

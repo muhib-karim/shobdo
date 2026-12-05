@@ -1,0 +1,901 @@
+{
+  "total_params": 4531531,
+  "acoustic_attention_params": 741120,
+  "acoustic_attention_pct": 16.4,
+  "phoneme_pca": [
+    {
+      "symbol": "<pad>",
+      "group": "special",
+      "x": 0.0671,
+      "y": -0.004
+    },
+    {
+      "symbol": "<bos>",
+      "group": "special",
+      "x": 0.0606,
+      "y": 0.3301
+    },
+    {
+      "symbol": "<eos>",
+      "group": "special",
+      "x": 0.3026,
+      "y": 0.6305
+    },
+    {
+      "symbol": "<sp>",
+      "group": "special",
+      "x": 0.3029,
+      "y": -0.0967
+    },
+    {
+      "symbol": "<unk>",
+      "group": "special",
+      "x": 0.0741,
+      "y": 0.1672
+    },
+    {
+      "symbol": ",",
+      "group": "special",
+      "x": 0.4665,
+      "y": 0.1558
+    },
+    {
+      "symbol": "?",
+      "group": "special",
+      "x": 0.4429,
+      "y": 0.2014
+    },
+    {
+      "symbol": "!",
+      "group": "special",
+      "x": 0.2904,
+      "y": 0.2805
+    },
+    {
+      "symbol": "|",
+      "group": "special",
+      "x": 0.579,
+      "y": 0.8317
+    },
+    {
+      "symbol": "||",
+      "group": "special",
+      "x": 0.5746,
+      "y": 0.8155
+    },
+    {
+      "symbol": "O",
+      "group": "oral_vowel",
+      "x": -0.0736,
+      "y": 0.7881
+    },
+    {
+      "symbol": "o",
+      "group": "oral_vowel",
+      "x": -0.2563,
+      "y": 0.4542
+    },
+    {
+      "symbol": "a",
+      "group": "oral_vowel",
+      "x": 0.0216,
+      "y": 1.0
+    },
+    {
+      "symbol": "i",
+      "group": "oral_vowel",
+      "x": -0.5164,
+      "y": -0.533
+    },
+    {
+      "symbol": "u",
+      "group": "oral_vowel",
+      "x": -0.4621,
+      "y": -0.2371
+    },
+    {
+      "symbol": "e",
+      "group": "oral_vowel",
+      "x": -0.6231,
+      "y": -0.3281
+    },
+    {
+      "symbol": "E",
+      "group": "oral_vowel",
+      "x": 0.0661,
+      "y": 0.0916
+    },
+    {
+      "symbol": "oi",
+      "group": "oral_vowel",
+      "x": 0.1982,
+      "y": -0.3398
+    },
+    {
+      "symbol": "ou",
+      "group": "oral_vowel",
+      "x": -0.2532,
+      "y": 0.3451
+    },
+    {
+      "symbol": "O~",
+      "group": "nasal_vowel",
+      "x": -0.3626,
+      "y": 0.5472
+    },
+    {
+      "symbol": "o~",
+      "group": "nasal_vowel",
+      "x": -0.5017,
+      "y": 0.2405
+    },
+    {
+      "symbol": "a~",
+      "group": "nasal_vowel",
+      "x": -0.3594,
+      "y": 0.6772
+    },
+    {
+      "symbol": "i~",
+      "group": "nasal_vowel",
+      "x": -0.7074,
+      "y": -0.453
+    },
+    {
+      "symbol": "u~",
+      "group": "nasal_vowel",
+      "x": -0.6302,
+      "y": -0.2397
+    },
+    {
+      "symbol": "e~",
+      "group": "nasal_vowel",
+      "x": -0.7575,
+      "y": -0.2894
+    },
+    {
+      "symbol": "E~",
+      "group": "nasal_vowel",
+      "x": -0.2053,
+      "y": 0.0108
+    },
+    {
+      "symbol": "k",
+      "group": "consonant",
+      "x": 0.1398,
+      "y": -0.6658
+    },
+    {
+      "symbol": "g",
+      "group": "consonant",
+      "x": 0.1536,
+      "y": -0.6098
+    },
+    {
+      "symbol": "N",
+      "group": "consonant",
+      "x": -1.0,
+      "y": -0.2914
+    },
+    {
+      "symbol": "c",
+      "group": "consonant",
+      "x": 0.2591,
+      "y": -0.3153
+    },
+    {
+      "symbol": "j",
+      "group": "consonant",
+      "x": 0.2368,
+      "y": -0.1226
+    },
+    {
+      "symbol": "w",
+      "group": "retroflex",
+      "x": 0.3547,
+      "y": -0.5618
+    },
+    {
+      "symbol": "q",
+      "group": "retroflex",
+      "x": 0.503,
+      "y": -0.5562
+    },
+    {
+      "symbol": "R",
+      "group": "retroflex",
+      "x": 0.3538,
+      "y": -0.3723
+    },
+    {
+      "symbol": "t",
+      "group": "consonant",
+      "x": 0.389,
+      "y": -0.7217
+    },
+    {
+      "symbol": "d",
+      "group": "consonant",
+      "x": 0.5949,
+      "y": -0.7118
+    },
+    {
+      "symbol": "n",
+      "group": "consonant",
+      "x": -0.5101,
+      "y": 0.1581
+    },
+    {
+      "symbol": "p",
+      "group": "consonant",
+      "x": 0.3235,
+      "y": -0.1502
+    },
+    {
+      "symbol": "b",
+      "group": "consonant",
+      "x": 0.0939,
+      "y": 0.0663
+    },
+    {
+      "symbol": "m",
+      "group": "consonant",
+      "x": -0.3241,
+      "y": 0.1241
+    },
+    {
+      "symbol": "y",
+      "group": "consonant",
+      "x": -0.0597,
+      "y": -0.091
+    },
+    {
+      "symbol": "r",
+      "group": "consonant",
+      "x": 0.4549,
+      "y": -0.4721
+    },
+    {
+      "symbol": "l",
+      "group": "consonant",
+      "x": -0.0938,
+      "y": 0.1849
+    },
+    {
+      "symbol": "S",
+      "group": "consonant",
+      "x": 0.2426,
+      "y": 0.001
+    },
+    {
+      "symbol": "s",
+      "group": "consonant",
+      "x": 0.3652,
+      "y": -0.1329
+    },
+    {
+      "symbol": "h",
+      "group": "consonant",
+      "x": -0.215,
+      "y": 0.1939
+    }
+  ],
+  "articulatory_distances": [
+    {
+      "pair": "ট vs ত (w vs t)",
+      "step0_l2": 5.541,
+      "trained_l2": 6.805
+    },
+    {
+      "pair": "ড vs দ (q vs d)",
+      "step0_l2": 5.62,
+      "trained_l2": 6.612
+    },
+    {
+      "pair": "ড় vs র (R vs r)",
+      "step0_l2": 7.294,
+      "trained_l2": 7.222
+    },
+    {
+      "pair": "ড় vs ড (R vs q)",
+      "step0_l2": 11.309,
+      "trained_l2": 10.982
+    },
+    {
+      "pair": "আঁ vs আ (a~ vs a)",
+      "step0_l2": 5.001,
+      "trained_l2": 6.167
+    },
+    {
+      "pair": "অঁ vs অ (O~ vs O)",
+      "step0_l2": 4.621,
+      "trained_l2": 5.119
+    },
+    {
+      "pair": "অ vs ও (O vs o)",
+      "step0_l2": 16.105,
+      "trained_l2": 15.673
+    },
+    {
+      "pair": "এ vs অ্যা (e vs E)",
+      "step0_l2": 17.063,
+      "trained_l2": 16.42
+    }
+  ],
+  "weight_anatomy": [
+    {
+      "name": "tokens.weight",
+      "shape": [
+        46,
+        192
+      ],
+      "params": 8832,
+      "effective_rank": 36.1,
+      "max_rank": 46,
+      "rank_pct": 78.5
+    },
+    {
+      "name": "encoder.blocks.0.attention.qkv.weight",
+      "shape": [
+        576,
+        192
+      ],
+      "params": 110592,
+      "effective_rank": 150.9,
+      "max_rank": 192,
+      "rank_pct": 78.6
+    },
+    {
+      "name": "encoder.blocks.0.attention.out.weight",
+      "shape": [
+        192,
+        192
+      ],
+      "params": 36864,
+      "effective_rank": 147.8,
+      "max_rank": 192,
+      "rank_pct": 77.0
+    },
+    {
+      "name": "encoder.blocks.0.expand.weight",
+      "shape": [
+        640,
+        192
+      ],
+      "params": 122880,
+      "effective_rank": 177.9,
+      "max_rank": 192,
+      "rank_pct": 92.7
+    },
+    {
+      "name": "encoder.blocks.0.project.weight",
+      "shape": [
+        192,
+        640
+      ],
+      "params": 122880,
+      "effective_rank": 181.8,
+      "max_rank": 192,
+      "rank_pct": 94.7
+    },
+    {
+      "name": "encoder.blocks.1.attention.qkv.weight",
+      "shape": [
+        576,
+        192
+      ],
+      "params": 110592,
+      "effective_rank": 163.1,
+      "max_rank": 192,
+      "rank_pct": 84.9
+    },
+    {
+      "name": "encoder.blocks.1.attention.out.weight",
+      "shape": [
+        192,
+        192
+      ],
+      "params": 36864,
+      "effective_rank": 151.6,
+      "max_rank": 192,
+      "rank_pct": 78.9
+    },
+    {
+      "name": "encoder.blocks.1.expand.weight",
+      "shape": [
+        640,
+        192
+      ],
+      "params": 122880,
+      "effective_rank": 178.7,
+      "max_rank": 192,
+      "rank_pct": 93.1
+    },
+    {
+      "name": "encoder.blocks.1.project.weight",
+      "shape": [
+        192,
+        640
+      ],
+      "params": 122880,
+      "effective_rank": 180.8,
+      "max_rank": 192,
+      "rank_pct": 94.2
+    },
+    {
+      "name": "encoder.blocks.2.attention.qkv.weight",
+      "shape": [
+        576,
+        192
+      ],
+      "params": 110592,
+      "effective_rank": 171.1,
+      "max_rank": 192,
+      "rank_pct": 89.1
+    },
+    {
+      "name": "encoder.blocks.2.attention.out.weight",
+      "shape": [
+        192,
+        192
+      ],
+      "params": 36864,
+      "effective_rank": 151.4,
+      "max_rank": 192,
+      "rank_pct": 78.8
+    },
+    {
+      "name": "encoder.blocks.2.expand.weight",
+      "shape": [
+        640,
+        192
+      ],
+      "params": 122880,
+      "effective_rank": 179.3,
+      "max_rank": 192,
+      "rank_pct": 93.4
+    },
+    {
+      "name": "encoder.blocks.2.project.weight",
+      "shape": [
+        192,
+        640
+      ],
+      "params": 122880,
+      "effective_rank": 179.0,
+      "max_rank": 192,
+      "rank_pct": 93.2
+    },
+    {
+      "name": "encoder.blocks.3.attention.qkv.weight",
+      "shape": [
+        576,
+        192
+      ],
+      "params": 110592,
+      "effective_rank": 173.3,
+      "max_rank": 192,
+      "rank_pct": 90.2
+    },
+    {
+      "name": "encoder.blocks.3.attention.out.weight",
+      "shape": [
+        192,
+        192
+      ],
+      "params": 36864,
+      "effective_rank": 151.2,
+      "max_rank": 192,
+      "rank_pct": 78.8
+    },
+    {
+      "name": "encoder.blocks.3.expand.weight",
+      "shape": [
+        640,
+        192
+      ],
+      "params": 122880,
+      "effective_rank": 179.6,
+      "max_rank": 192,
+      "rank_pct": 93.6
+    },
+    {
+      "name": "encoder.blocks.3.project.weight",
+      "shape": [
+        192,
+        640
+      ],
+      "params": 122880,
+      "effective_rank": 175.9,
+      "max_rank": 192,
+      "rank_pct": 91.6
+    },
+    {
+      "name": "duration.conv1.weight",
+      "shape": [
+        128,
+        192,
+        3
+      ],
+      "params": 73728,
+      "effective_rank": 120.9,
+      "max_rank": 128,
+      "rank_pct": 94.5
+    },
+    {
+      "name": "duration.conv2.weight",
+      "shape": [
+        128,
+        128,
+        3
+      ],
+      "params": 49152,
+      "effective_rank": 104.7,
+      "max_rank": 128,
+      "rank_pct": 81.8
+    },
+    {
+      "name": "prosody_stack.blocks.0.attention.qkv.weight",
+      "shape": [
+        576,
+        192
+      ],
+      "params": 110592,
+      "effective_rank": 171.9,
+      "max_rank": 192,
+      "rank_pct": 89.5
+    },
+    {
+      "name": "prosody_stack.blocks.0.attention.out.weight",
+      "shape": [
+        192,
+        192
+      ],
+      "params": 36864,
+      "effective_rank": 149.7,
+      "max_rank": 192,
+      "rank_pct": 78.0
+    },
+    {
+      "name": "prosody_stack.blocks.0.expand.weight",
+      "shape": [
+        640,
+        192
+      ],
+      "params": 122880,
+      "effective_rank": 175.8,
+      "max_rank": 192,
+      "rank_pct": 91.6
+    },
+    {
+      "name": "prosody_stack.blocks.0.project.weight",
+      "shape": [
+        192,
+        640
+      ],
+      "params": 122880,
+      "effective_rank": 175.8,
+      "max_rank": 192,
+      "rank_pct": 91.6
+    },
+    {
+      "name": "prosody_stack.blocks.1.attention.qkv.weight",
+      "shape": [
+        576,
+        192
+      ],
+      "params": 110592,
+      "effective_rank": 174.3,
+      "max_rank": 192,
+      "rank_pct": 90.8
+    },
+    {
+      "name": "prosody_stack.blocks.1.attention.out.weight",
+      "shape": [
+        192,
+        192
+      ],
+      "params": 36864,
+      "effective_rank": 147.1,
+      "max_rank": 192,
+      "rank_pct": 76.6
+    },
+    {
+      "name": "prosody_stack.blocks.1.expand.weight",
+      "shape": [
+        640,
+        192
+      ],
+      "params": 122880,
+      "effective_rank": 174.2,
+      "max_rank": 192,
+      "rank_pct": 90.8
+    },
+    {
+      "name": "prosody_stack.blocks.1.project.weight",
+      "shape": [
+        192,
+        640
+      ],
+      "params": 122880,
+      "effective_rank": 172.9,
+      "max_rank": 192,
+      "rank_pct": 90.1
+    },
+    {
+      "name": "acoustic_stack.blocks.0.attention.qkv.weight",
+      "shape": [
+        576,
+        192
+      ],
+      "params": 110592,
+      "effective_rank": 172.9,
+      "max_rank": 192,
+      "rank_pct": 90.1
+    },
+    {
+      "name": "acoustic_stack.blocks.0.attention.out.weight",
+      "shape": [
+        192,
+        192
+      ],
+      "params": 36864,
+      "effective_rank": 149.7,
+      "max_rank": 192,
+      "rank_pct": 78.0
+    },
+    {
+      "name": "acoustic_stack.blocks.0.expand.weight",
+      "shape": [
+        640,
+        192
+      ],
+      "params": 122880,
+      "effective_rank": 174.9,
+      "max_rank": 192,
+      "rank_pct": 91.1
+    },
+    {
+      "name": "acoustic_stack.blocks.0.project.weight",
+      "shape": [
+        192,
+        640
+      ],
+      "params": 122880,
+      "effective_rank": 176.9,
+      "max_rank": 192,
+      "rank_pct": 92.1
+    },
+    {
+      "name": "acoustic_stack.blocks.1.attention.qkv.weight",
+      "shape": [
+        576,
+        192
+      ],
+      "params": 110592,
+      "effective_rank": 173.9,
+      "max_rank": 192,
+      "rank_pct": 90.6
+    },
+    {
+      "name": "acoustic_stack.blocks.1.attention.out.weight",
+      "shape": [
+        192,
+        192
+      ],
+      "params": 36864,
+      "effective_rank": 148.6,
+      "max_rank": 192,
+      "rank_pct": 77.4
+    },
+    {
+      "name": "acoustic_stack.blocks.1.expand.weight",
+      "shape": [
+        640,
+        192
+      ],
+      "params": 122880,
+      "effective_rank": 172.5,
+      "max_rank": 192,
+      "rank_pct": 89.8
+    },
+    {
+      "name": "acoustic_stack.blocks.1.project.weight",
+      "shape": [
+        192,
+        640
+      ],
+      "params": 122880,
+      "effective_rank": 173.2,
+      "max_rank": 192,
+      "rank_pct": 90.2
+    },
+    {
+      "name": "acoustic_stack.blocks.2.attention.qkv.weight",
+      "shape": [
+        576,
+        192
+      ],
+      "params": 110592,
+      "effective_rank": 173.8,
+      "max_rank": 192,
+      "rank_pct": 90.5
+    },
+    {
+      "name": "acoustic_stack.blocks.2.attention.out.weight",
+      "shape": [
+        192,
+        192
+      ],
+      "params": 36864,
+      "effective_rank": 146.6,
+      "max_rank": 192,
+      "rank_pct": 76.3
+    },
+    {
+      "name": "acoustic_stack.blocks.2.expand.weight",
+      "shape": [
+        640,
+        192
+      ],
+      "params": 122880,
+      "effective_rank": 169.6,
+      "max_rank": 192,
+      "rank_pct": 88.4
+    },
+    {
+      "name": "acoustic_stack.blocks.2.project.weight",
+      "shape": [
+        192,
+        640
+      ],
+      "params": 122880,
+      "effective_rank": 168.6,
+      "max_rank": 192,
+      "rank_pct": 87.8
+    },
+    {
+      "name": "acoustic_stack.blocks.3.attention.qkv.weight",
+      "shape": [
+        576,
+        192
+      ],
+      "params": 110592,
+      "effective_rank": 173.1,
+      "max_rank": 192,
+      "rank_pct": 90.2
+    },
+    {
+      "name": "acoustic_stack.blocks.3.attention.out.weight",
+      "shape": [
+        192,
+        192
+      ],
+      "params": 36864,
+      "effective_rank": 141.4,
+      "max_rank": 192,
+      "rank_pct": 73.7
+    },
+    {
+      "name": "acoustic_stack.blocks.3.expand.weight",
+      "shape": [
+        640,
+        192
+      ],
+      "params": 122880,
+      "effective_rank": 168.3,
+      "max_rank": 192,
+      "rank_pct": 87.7
+    },
+    {
+      "name": "acoustic_stack.blocks.3.project.weight",
+      "shape": [
+        192,
+        640
+      ],
+      "params": 122880,
+      "effective_rank": 161.7,
+      "max_rank": 192,
+      "rank_pct": 84.2
+    },
+    {
+      "name": "acoustic_stack.blocks.4.attention.qkv.weight",
+      "shape": [
+        576,
+        192
+      ],
+      "params": 110592,
+      "effective_rank": 168.0,
+      "max_rank": 192,
+      "rank_pct": 87.5
+    },
+    {
+      "name": "acoustic_stack.blocks.4.attention.out.weight",
+      "shape": [
+        192,
+        192
+      ],
+      "params": 36864,
+      "effective_rank": 133.2,
+      "max_rank": 192,
+      "rank_pct": 69.4
+    },
+    {
+      "name": "acoustic_stack.blocks.4.expand.weight",
+      "shape": [
+        640,
+        192
+      ],
+      "params": 122880,
+      "effective_rank": 164.9,
+      "max_rank": 192,
+      "rank_pct": 85.9
+    },
+    {
+      "name": "acoustic_stack.blocks.4.project.weight",
+      "shape": [
+        192,
+        640
+      ],
+      "params": 122880,
+      "effective_rank": 132.8,
+      "max_rank": 192,
+      "rank_pct": 69.1
+    },
+    {
+      "name": "vocoder.harmonic.weight",
+      "shape": [
+        98,
+        192
+      ],
+      "params": 18816,
+      "effective_rank": 69.2,
+      "max_rank": 98,
+      "rank_pct": 70.6
+    },
+    {
+      "name": "vocoder.noise.weight",
+      "shape": [
+        36,
+        192
+      ],
+      "params": 6912,
+      "effective_rank": 31.3,
+      "max_rank": 36,
+      "rank_pct": 86.9
+    }
+  ],
+  "lesion_paradox": {
+    "n_sentences": 40,
+    "full_v02": {
+      "per_pct": 9.61,
+      "cer_pct": 12.6,
+      "wer_pct": 40.59
+    },
+    "mute_all_5_acoustic_attentions": {
+      "per_pct": 10.37,
+      "cer_pct": 13.93,
+      "wer_pct": 41.34
+    },
+    "mute_acoustic_1_to_3_conv_ffn": {
+      "per_pct": 17.41,
+      "cer_pct": 23.17,
+      "wer_pct": 59.9
+    }
+  },
+  "polish_ripple": {
+    "sentence": "শান্তি, শিক্ষা, শাসন, শেষ, শিশু, শস্য ও স্বাধীন দেশের মানুষ।",
+    "raw_db": {
+      "0.1-1kHz": 9.22,
+      "1-2.5kHz": 7.37,
+      "2.5-5kHz": 6.85,
+      "5-9kHz": 6.92
+    },
+    "polished_db": {
+      "0.1-1kHz": 9.03,
+      "1-2.5kHz": 7.27,
+      "2.5-5kHz": 6.82,
+      "5-9kHz": 6.83
+    }
+  }
+}

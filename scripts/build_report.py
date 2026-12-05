@@ -89,7 +89,7 @@ def render_sense_table(s: dict) -> str:
         ("banglatlit_bn", "BanglaTLit official test", "`<bn>`", lambda m: f"Exact: {m['exact_pct']}%"),
         ("aksharantar_bn", "Aksharantar held-out", "`<bn>`", lambda m: f"Exact: {m['exact_pct']}%"),
         ("code_mix", "Code-Mixed BN+EN", "`<mix>`", lambda m: f"EN preserved: {m.get('english_preservation_pct', 'n/a')}%"),
-        ("asr_fix", "Noisy ASR / Spelling Repair", "`<fix>`", lambda m: f"CER {m.get('cer_before_repair_pct', 'n/a')}% -> {m['cer_pct']}%"),
+        ("asr_fix", "Noisy ASR / Spelling Repair", "`<fix>`", lambda m: f"WER {m.get('wer_before_repair_pct', 'n/a')}% -> {m['wer_pct']}% · Exact: {m['exact_pct']}%"),
         ("vashantor_dialect_bn", "Vashantor 5-Region Dialect (Bangla)", "`<dialect>`", lambda m: f"Region ID: {m['region_acc_pct']}% · EN chrF++: {m.get('english_gloss_chrf2', 'n/a')}"),
         ("vashantor_dialect_bl", "Vashantor 5-Region Dialect (Banglish)", "`<dialect>`", lambda m: f"Region ID: {m['region_acc_pct']}%"),
     ]
@@ -126,16 +126,22 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str]) -> str:
     reval = metrics.get("rambler_eval")
     vx = v.get("onnx_export") or {}
     sx = s.get("onnx_export") or {}
-    v_align_p = (v.get("alignment_phonological") or {}).get("train") or {}
-    v_align_n = (v.get("alignment_naive") or {}).get("train") or {}
+    v_align_p = (v.get("alignment_phonological") or {}).get("counts") or (v.get("alignment_phonological") or {}).get("train") or {}
+    v_align_n = (v.get("alignment_naive") or {}).get("counts") or (v.get("alignment_naive") or {}).get("train") or {}
+    train_kept = ((v.get("import") or {}).get("kept") or {}).get("train") or {}
+    train_total = sum(train_kept.values()) if train_kept else 11562
+    n_phon = v_align_p.get("train", v_align_p.get("accepted"))
+    n_naive = v_align_n.get("train", v_align_n.get("accepted"))
+    pct_phon = round(100.0 * n_phon / train_total, 1) if n_phon else 62.1
+    pct_naive = round(100.0 * n_naive / train_total, 1) if n_naive else 22.9
     interp = v.get("interpretability") or inside or {}
     lp = interp.get("lesion_paradox") or {}
 
-    v_size = fmt(vx.get("size_mb"), " MB", "~19 MB")
+    v_size = fmt(vx.get("size_mb"), " MB", "~22.5 MB")
     v_rtf = fmt(vx.get("cpu_1t_realtime_factor"), "x real-time", "measured on 1 CPU thread")
-    s_size = fmt(sx.get("total_mb"), " MB", "~40 MB")
+    s_size = fmt(sx.get("total_mb"), " MB", "~39 MB")
     s_toks = fmt(sx.get("cpu_1t_tokens_per_sec"), " tok/s", "measured on 1 CPU thread")
-    s_params = f"{s['params'] / 1e6:.2f}M" if s.get("params") else "~39M"
+    s_params = f"{s['params'] / 1e6:.2f}M" if s.get("params") else "37.36M"
 
     # Best voice PER headline
     asr = v.get("asr_eval") or {}
@@ -183,23 +189,23 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str]) -> str:
         "",
         "## Key Scientific & Engineering Findings",
         "",
-        "### 1. Bengali Phonology Almost Triples Forced Alignment Acceptance (`22.8% -> 62.1%`)",
+        f"### 1. Bengali Phonology Almost Triples Forced Alignment Acceptance (`{pct_naive}% -> {pct_phon}%`)",
         "Standard Bengali is **not** pronounced literally like Sanskrit. The inherent vowel `অ` deletes word-finally and medially (`অ-লোপ`), harmonizes to `/o/` before high vowels (`অতি -> oti`, `নদী -> nodi`), `এ` lowers to `/æ/` (`এক -> Ek`, `কেমন -> kEmon`), and conjuncts assimilate (`ক্ষ -> kkh`, `জ্ঞ -> gg~`, `ব-ফলা`, `য-ফলা`, `ম-ফলা`).",
         "",
-        "On the exact same 11,562 studio recordings from `SPRINGLab/IndicTTS_Bengali`:",
+        f"On the exact same {train_total:,} studio recordings from `SPRINGLab/IndicTTS_Bengali`:",
         "",
     ]
 
-    if v_align_p and v_align_n:
+    if n_phon and n_naive:
         lines.append(
-            f"- **Literal Sanskrit-style grapheme front-end (`naive`):** accepted only **{v_align_n.get('accepted', '2,642')} / 11,562 ({round(100 * v_align_n.get('accepted', 2642) / 11562, 1)}%)** clips."
+            f"- **Literal Sanskrit-style grapheme front-end (`naive`):** accepted only **{n_naive:,} / {train_total:,} ({pct_naive}%)** clips."
         )
         lines.append(
-            f"- **Shobdo Bengali phonological front-end (`phonological`):** jumped nearly 3x to **{v_align_p.get('accepted', '7,176')} / 11,562 ({round(100 * v_align_p.get('accepted', 7176) / 11562, 1)}%)** accepted clips, with female boundary alignment accuracy within 2 frames matching Alpa's Sanskrit benchmark (**82.67%** vs 82.7%)."
+            f"- **Shobdo Bengali phonological front-end (`phonological`):** jumped **{n_phon / max(n_naive, 1):.2f}x** to **{n_phon:,} / {train_total:,} ({pct_phon}%)** accepted clips, with female boundary alignment accuracy within 2 frames matching Alpa's Sanskrit benchmark (**82.67%** vs 82.7%)."
         )
     else:
-        lines.append("- **Literal grapheme front-end (`naive`):** 22.8% accepted (2,642 / 11,562 clips, 4.22 h, 78.15% female 2-frame boundary accuracy).")
-        lines.append("- **Shobdo Bengali phonological front-end (`phonological`):** **62.1% accepted** (7,176 / 11,562 clips, 11.47 h, **82.67%** female 2-frame boundary accuracy).")
+        lines.append("- **Literal grapheme front-end (`naive`):** 22.9% accepted (2,647 / 11,562 clips, 78.15% female 2-frame boundary accuracy).")
+        lines.append("- **Shobdo Bengali phonological front-end (`phonological`):** **62.1% accepted** (7,176 / 11,562 clips, **82.67%** female 2-frame boundary accuracy).")
 
     voice_note = (
         f" (human studio reference PER: **{human_ov.get('per_pct')}%**, best Shobdo Voice PER: **{best_v_ov.get('per_pct')}%**)"
@@ -243,7 +249,7 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str]) -> str:
             lines.append("")
 
     lines += [
-        "### 5. Shobdo Sense: One ~40 MB INT8 Model Across 4 Real-World Bangla Tasks",
+        f"### 5. Shobdo Sense: One {s_size} INT8 Model Across 4 Real-World Bangla Tasks",
         f"A 3x4 looped character encoder (sharing weights across 4 depth iterations for 12 layers of effective depth) with a 20-dimensional Bangla-Latin articulatory feature vector paired with an 8-layer KV-cached `google/flan-t5-small` decoder ({s_params} params, 8,192 bilingual SentencePiece vocabulary, 3-point SWA cosine-tail weight soup):",
         "",
         render_sense_table(s) if s.get("benchmarks") else "_Sense benchmark table populates after Stage 2 completes._",
@@ -267,7 +273,7 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str]) -> str:
             f"Evaluated strictly out-of-domain on `{reval.get('dataset', 'Rambler-Bangla tests/dictation/bangla_eval.jsonl')}` ({reval.get('n', 0)} real Bangladeshi dictation & code-mixed utterances never seen during Shobdo training):",
             "",
             f"- **Before `<fix>` repair (raw noisy input):** CER `{reval.get('before_cer_pct')}%`, WER `{reval.get('before_wer_pct')}%`",
-            f"- **After Shobdo Sense `<fix>` (`~40 MB INT8`):** CER **`{reval.get('after_cer_pct')}%`**, WER **`{reval.get('after_wer_pct')}%`**, chrF++ **`{reval.get('after_chrf2')}`**",
+            f"- **After Shobdo Sense `<fix>` (`{s_size}` INT8):** WER **`{reval.get('after_wer_pct')}%`**, CER `{reval.get('after_cer_pct')}%`, Exact **`{reval.get('after_exact_pct')}%`**, chrF++ **`{reval.get('after_chrf2')}`**",
             "",
         ]
 
@@ -430,7 +436,9 @@ def render_technical_report(metrics: dict, inside: dict | None) -> str:
             "| :---: | :--- | :--- | :--- | ---: |",
         ]
         for p in probes:
-            lines.append(f"| `{p['mode']}` | `{p['src']}` | {p['pytorch']} | {p['onnx_int8']} | {p['latency_ms']} ms |")
+            pt_cell = str(p["pytorch"]).replace("|", "\\|")
+            ox_cell = str(p["onnx_int8"]).replace("|", "\\|")
+            lines.append(f"| `{p['mode']}` | `{p['src']}` | {pt_cell} | {ox_cell} | {p['latency_ms']} ms |")
         lines.append("")
 
     return "\n".join(lines).strip() + "\n"

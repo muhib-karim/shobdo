@@ -1,0 +1,1202 @@
+{
+  "timings_s": {
+    "import": 247.29915571212769,
+    "prepare_validation": 7.012483358383179,
+    "prepare_test": 7.557981491088867,
+    "prepare_train": 79.97006058692932,
+    "annotate_phonological": 345.8219497203827,
+    "annotate_naive": 337.7192783355713,
+    "train_naive_3k": 244.64644312858582,
+    "train_plain_3k": 261.8822088241577,
+    "train_main_10k": 821.5253143310547
+  },
+  "import": {
+    "sources": [
+      "train-00000-of-00016.parquet",
+      "train-00001-of-00016.parquet",
+      "train-00002-of-00016.parquet",
+      "train-00003-of-00016.parquet",
+      "train-00004-of-00016.parquet",
+      "train-00005-of-00016.parquet",
+      "train-00006-of-00016.parquet",
+      "train-00007-of-00016.parquet",
+      "train-00008-of-00016.parquet",
+      "train-00009-of-00016.parquet",
+      "train-00010-of-00016.parquet",
+      "train-00011-of-00016.parquet",
+      "train-00012-of-00016.parquet",
+      "train-00013-of-00016.parquet",
+      "train-00014-of-00016.parquet",
+      "train-00015-of-00016.parquet"
+    ],
+    "kept": {
+      "train": {
+        "male": 5562,
+        "female": 6000
+      },
+      "validation": {
+        "male": 252,
+        "female": 237
+      },
+      "test": {
+        "male": 229,
+        "female": 276
+      }
+    },
+    "left_out": {
+      "non-Bengali characters": 296
+    }
+  },
+  "alignment_phonological": {
+    "identity": {
+      "annotation_version": 1,
+      "acoustic": "a0cc343918eea112bf332bdd841193f41ea135324ad30d220f40a2ea29dc5c6b",
+      "frontend": "c9f5b3068331a4c31d5fbe977545d5c0885629a0034d45c4de68340e7417990d",
+      "mode": "phonological",
+      "aligner": {
+        "model": "facebook/wav2vec2-lv-60-espeak-cv-ft",
+        "revision": "ae45363bf3413b374fecd9dc8bc1df0e24c3b7f4"
+      },
+      "alignment": {
+        "alignment_version": 2,
+        "aligner": "facebook/wav2vec2-lv-60-espeak-cv-ft",
+        "onset_offset_seconds": -0.019,
+        "min_pause_frames": 7,
+        "silence_below_peak_db": 45.0,
+        "silence_above_floor_db": 8.0,
+        "silence_ceiling_below_peak_db": 30.0,
+        "energy_window": 512
+      },
+      "dataset_revision": "indictts_bengali_ccby4",
+      "limit": null,
+      "sources": {
+        "train": "03b63992d223009a431e528993ef695c8c56bfea503770b45a474703a9ee9be2",
+        "validation": "ff646652a9e61856649ff39faffe00158484e1df37a435411d15ffe41d8aed19",
+        "test": "36a54b15caa71b51be96f92d87e4db3d00177180f2a57bef7d9624946cfb52b9"
+      }
+    },
+    "fingerprint": "a42ba3c0d7457ddc912be5b1d5d6e8ef9844f46fd51756b05adb6c4ede38fac2",
+    "complete": true,
+    "acoustic_root": "/content/shobdo/voice_run/features",
+    "limits": {
+      "max_weak_phone_fraction": 0.25,
+      "min_token_probability": 0.5,
+      "max_phone_frames": 70,
+      "min_vowel_voiced": 0.5,
+      "min_phones_per_second": 4.0,
+      "max_phones_per_second": 30.0
+    },
+    "counts": {
+      "train": 7176,
+      "validation": 315,
+      "test": 317
+    }
+  },
+  "alignment_naive": {
+    "identity": {
+      "annotation_version": 1,
+      "acoustic": "a0cc343918eea112bf332bdd841193f41ea135324ad30d220f40a2ea29dc5c6b",
+      "frontend": "c9f5b3068331a4c31d5fbe977545d5c0885629a0034d45c4de68340e7417990d",
+      "mode": "naive",
+      "aligner": {
+        "model": "facebook/wav2vec2-lv-60-espeak-cv-ft",
+        "revision": "ae45363bf3413b374fecd9dc8bc1df0e24c3b7f4"
+      },
+      "alignment": {
+        "alignment_version": 2,
+        "aligner": "facebook/wav2vec2-lv-60-espeak-cv-ft",
+        "onset_offset_seconds": -0.019,
+        "min_pause_frames": 7,
+        "silence_below_peak_db": 45.0,
+        "silence_above_floor_db": 8.0,
+        "silence_ceiling_below_peak_db": 30.0,
+        "energy_window": 512
+      },
+      "dataset_revision": "indictts_bengali_ccby4",
+      "limit": null,
+      "sources": {
+        "train": "03b63992d223009a431e528993ef695c8c56bfea503770b45a474703a9ee9be2",
+        "validation": "ff646652a9e61856649ff39faffe00158484e1df37a435411d15ffe41d8aed19",
+        "test": "36a54b15caa71b51be96f92d87e4db3d00177180f2a57bef7d9624946cfb52b9"
+      }
+    },
+    "fingerprint": "bbc4d43ce7b1b5376abb32f7066f095d8259d4605741dcc6e93d5684b03c2466",
+    "complete": true,
+    "acoustic_root": "/content/shobdo/voice_run/features",
+    "limits": {
+      "max_weak_phone_fraction": 0.25,
+      "min_token_probability": 0.5,
+      "max_phone_frames": 70,
+      "min_vowel_voiced": 0.5,
+      "min_phones_per_second": 4.0,
+      "max_phones_per_second": 30.0
+    },
+    "counts": {
+      "train": 2647,
+      "validation": 122,
+      "test": 118
+    }
+  },
+  "asr_eval": {
+    "human_recordings": {
+      "overall": {
+        "n_sentences": 140,
+        "cer_pct": 10.46,
+        "wer_pct": 40.09,
+        "per_pct": 8.18,
+        "contrast_accuracy_pct": {
+          "alveolar_r": 93.92,
+          "dental_d": 92.67,
+          "dental_t": 93.72,
+          "retroflex_d": 90.32,
+          "retroflex_flap": 58.82,
+          "retroflex_t": 92.2
+        },
+        "contrast_counts": {
+          "alveolar_r": 691,
+          "dental_t": 414,
+          "retroflex_d": 31,
+          "retroflex_t": 141,
+          "dental_d": 232,
+          "retroflex_flap": 51
+        }
+      },
+      "by_voice": {
+        "female": {
+          "n_sentences": 70,
+          "cer_pct": 12.26,
+          "wer_pct": 45.17,
+          "per_pct": 10.11,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 90.54,
+            "dental_d": 87.04,
+            "dental_t": 91.77,
+            "retroflex_d": 92.86,
+            "retroflex_flap": 54.55,
+            "retroflex_t": 92.42
+          },
+          "contrast_counts": {
+            "alveolar_r": 349,
+            "dental_t": 231,
+            "retroflex_d": 14,
+            "retroflex_t": 66,
+            "dental_d": 108,
+            "retroflex_flap": 22
+          }
+        },
+        "male": {
+          "n_sentences": 70,
+          "cer_pct": 8.52,
+          "wer_pct": 34.92,
+          "per_pct": 6.15,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 97.37,
+            "dental_d": 97.58,
+            "dental_t": 96.17,
+            "retroflex_d": 88.24,
+            "retroflex_flap": 62.07,
+            "retroflex_t": 92.0
+          },
+          "contrast_counts": {
+            "dental_t": 183,
+            "alveolar_r": 342,
+            "dental_d": 124,
+            "retroflex_t": 75,
+            "retroflex_flap": 29,
+            "retroflex_d": 17
+          }
+        }
+      },
+      "sample_transcripts": [
+        {
+          "voice": "female",
+          "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+          "hyp": "ভারত সচিব এডউইন স্যাম্যল মন্টেগুড়, পূর্ণা-কৃতি ব্রোঞ্জ মূর্তিটি বৃটিশ শাসনকাল�"
+        },
+        {
+          "voice": "female",
+          "ref": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাঙ্কিং শিল্প সম্পর্কে কিন্ত্ত আশাহত নন বিশেষজ্ঞরা",
+          "hyp": "বুদরাস্পিতির প্রবল চাপ থাকা সত্ত্বেও ব্যাংকিং শিল্প সম্পর্কে কিন্তু আশা হত নন বি�"
+        },
+        {
+          "voice": "female",
+          "ref": "সেটা উল্টে স্থলভূমিতে পাঠাচ্ছে জলীয় বাষ্প বা পশ্চিমী ঝঞ্ঝাকেই শক্ত করছে",
+          "hyp": "সেটা উল্টে স্থলভূমিতে পাঠাচ্যে জলীয় বাষ্প বা পশ্চিমী ঝঞ্জাকেই শক্ত করছে।"
+        },
+        {
+          "voice": "female",
+          "ref": "সাংস্কৃতিক আভিজাত্য ভাষার কৌলীন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটিয়া গিয়াছে",
+          "hyp": "সাংস্কৃতিক আভিজাত্য ভাষার কলিন্য ইত্যাদির অর্থ ও গুরুত্বে ডুপান্তর ঘটে গিয়েছে।"
+        },
+        {
+          "voice": "female",
+          "ref": "নিতম্বের মেদ ও শৈথিল্য কমাতে পশ্চাদ্দেশ সঙ্কুচিত ও প্রসারিত করুন",
+          "hyp": "নিতম্ভীর মেদ ও শৈঠিল্য কমাতে পশ্চাদ্যে সংকুচিত ও প্রসারিত করুন।"
+        },
+        {
+          "voice": "female",
+          "ref": "ক্ষীরপাই ব্লকের বাঁকাবস্ত্র ঝাড়ুল রাস্তায় কোনও কালভার্ট না থাকায় সমস্যায় পড়েছেন স্থানীয় বাসিন্দারা",
+          "hyp": "খির-পাই ব্লকের বাঁকা-বস্ত্র ঝাড়ুল রাস্তায় কোন কালভার্ড না থাকায় সমস্যায় পড়েছ�"
+        },
+        {
+          "voice": "female",
+          "ref": "প্রেম নয় অনেকের আফশোস শুধু বিপরীত লিঙ্গের সঙ্গী নেই বলে",
+          "hyp": "প্রেমনয় অনেকের আপশস শুধু বিপরীত লিঙ্গের সঙ্গী নেই বলে।"
+        },
+        {
+          "voice": "female",
+          "ref": "জবাবে আক্রমণাত্মক হয়ে সংসদীয় বিষয়ক মন্ত্রী গুলাম নবি আজাদ বলেন ধন্যবাদ",
+          "hyp": "জবাবে আক্রমণাত্মক হয়ে সংসদীয় বিষয়ক মন্ত্রী গুলাম নবী আজাদ বলেন ধন্যবান।"
+        }
+      ],
+      "elapsed_s": 22.5
+    },
+    "step0_transplant": {
+      "overall": {
+        "n_sentences": 140,
+        "cer_pct": 71.58,
+        "wer_pct": 173.94,
+        "per_pct": 36.84,
+        "contrast_accuracy_pct": {
+          "alveolar_r": 22.72,
+          "dental_d": 25.0,
+          "dental_t": 24.15,
+          "retroflex_d": 70.97,
+          "retroflex_flap": 43.14,
+          "retroflex_t": 59.57
+        },
+        "contrast_counts": {
+          "alveolar_r": 691,
+          "dental_t": 414,
+          "retroflex_d": 31,
+          "retroflex_t": 141,
+          "dental_d": 232,
+          "retroflex_flap": 51
+        }
+      },
+      "by_voice": {
+        "female": {
+          "n_sentences": 70,
+          "cer_pct": 74.28,
+          "wer_pct": 180.68,
+          "per_pct": 39.67,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 18.62,
+            "dental_d": 22.22,
+            "dental_t": 19.91,
+            "retroflex_d": 71.43,
+            "retroflex_flap": 40.91,
+            "retroflex_t": 60.61
+          },
+          "contrast_counts": {
+            "alveolar_r": 349,
+            "dental_t": 231,
+            "retroflex_d": 14,
+            "retroflex_t": 66,
+            "dental_d": 108,
+            "retroflex_flap": 22
+          }
+        },
+        "male": {
+          "n_sentences": 70,
+          "cer_pct": 68.68,
+          "wer_pct": 167.1,
+          "per_pct": 33.84,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 26.9,
+            "dental_d": 27.42,
+            "dental_t": 29.51,
+            "retroflex_d": 70.59,
+            "retroflex_flap": 44.83,
+            "retroflex_t": 58.67
+          },
+          "contrast_counts": {
+            "dental_t": 183,
+            "alveolar_r": 342,
+            "dental_d": 124,
+            "retroflex_t": 75,
+            "retroflex_flap": 29,
+            "retroflex_d": 17
+          }
+        }
+      },
+      "sample_transcripts": [
+        {
+          "voice": "female",
+          "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+          "hyp": "হারা চাষার চিব এই ডিউইন শেমুয়ে আলমান্টে গুট্পুট নাফটিটিব জ্বন্জ মূর্তিটিবটি শাসা"
+        },
+        {
+          "voice": "female",
+          "ref": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাঙ্কিং শিল্প সম্পর্কে কিন্ত্ত আশাহত নন বিশেষজ্ঞরা",
+          "hyp": "মুটাশ ফিটি প্রবাল ছাপ-ঠাকা সাত পেয়েও ব্যাংকিং শিল্প ও সম্পাদ কে কেন্টো আশা হাট না�"
+        },
+        {
+          "voice": "female",
+          "ref": "সেটা উল্টে স্থলভূমিতে পাঠাচ্ছে জলীয় বাষ্প বা পশ্চিমী ঝঞ্ঝাকেই শক্ত করছে",
+          "hyp": "সেই ডাউল-টেস্ট হল ভূমিটি পারহাজ হেজোল-ই-বাষ্পো-বা-পশ্চিমি ঝান-ঝাঁকেই শাক্ত খাঁড়া "
+        },
+        {
+          "voice": "female",
+          "ref": "সাংস্কৃতিক আভিজাত্য ভাষার কৌলীন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটিয়া গিয়াছে",
+          "hyp": "শাংস্কৃতিকা বিজাত ভাষার কোলীন্ন ইটাড়ির আটো ও গুরুতে টুপান্টার খোরটিয়া জ্ঞাছে?"
+        },
+        {
+          "voice": "female",
+          "ref": "নিতম্বের মেদ ও শৈথিল্য কমাতে পশ্চাদ্দেশ সঙ্কুচিত ও প্রসারিত করুন",
+          "hyp": "নিতম্বেই মেড অশোয়েই হিললা কমাড়ে পাশ ছাট দেশ সংকুচীত অপ্টর্শাটি খোড়োন-"
+        },
+        {
+          "voice": "female",
+          "ref": "ক্ষীরপাই ব্লকের বাঁকাবস্ত্র ঝাড়ুল রাস্তায় কোনও কালভার্ট না থাকায় সমস্যায় পড়েছেন স্থানীয় বাসিন্দারা",
+          "hyp": "কিপাই ব্লাকেট বাকা-বাস্টোর ঝাড়ল টাস্টা একোন ক্রমভাট্টো না্টহাকায় সমাস সায়ু পা�"
+        },
+        {
+          "voice": "female",
+          "ref": "প্রেম নয় অনেকের আফশোস শুধু বিপরীত লিঙ্গের সঙ্গী নেই বলে",
+          "hyp": "টেমনয় অনেক হেড আপ,শোর্স শুড়ু বিপটি লিঙ্গেড সঙ্গীনেই বলে।"
+        },
+        {
+          "voice": "female",
+          "ref": "জবাবে আক্রমণাত্মক হয়ে সংসদীয় বিষয়ক মন্ত্রী গুলাম নবি আজাদ বলেন ধন্যবাদ",
+          "hyp": "জবাবে আকামানাট ঠাকায়ে সংসডি বিষয়কমন্টী গোলম নবী আজাদ বলেন্ড হনাবাদ।"
+        }
+      ],
+      "elapsed_s": 26.7
+    },
+    "ablation_naive_3k": {
+      "overall": {
+        "n_sentences": 140,
+        "cer_pct": 11.63,
+        "wer_pct": 39.94,
+        "per_pct": 9.23,
+        "contrast_accuracy_pct": {
+          "alveolar_r": 96.09,
+          "dental_d": 93.53,
+          "dental_t": 93.0,
+          "retroflex_d": 54.84,
+          "retroflex_flap": 52.94,
+          "retroflex_t": 86.52
+        },
+        "contrast_counts": {
+          "alveolar_r": 691,
+          "dental_t": 414,
+          "retroflex_d": 31,
+          "retroflex_t": 141,
+          "dental_d": 232,
+          "retroflex_flap": 51
+        }
+      },
+      "by_voice": {
+        "female": {
+          "n_sentences": 70,
+          "cer_pct": 13.66,
+          "wer_pct": 45.45,
+          "per_pct": 11.28,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 94.56,
+            "dental_d": 89.81,
+            "dental_t": 93.07,
+            "retroflex_d": 64.29,
+            "retroflex_flap": 45.45,
+            "retroflex_t": 90.91
+          },
+          "contrast_counts": {
+            "alveolar_r": 349,
+            "dental_t": 231,
+            "retroflex_d": 14,
+            "retroflex_t": 66,
+            "dental_d": 108,
+            "retroflex_flap": 22
+          }
+        },
+        "male": {
+          "n_sentences": 70,
+          "cer_pct": 9.44,
+          "wer_pct": 34.34,
+          "per_pct": 7.07,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 97.66,
+            "dental_d": 96.77,
+            "dental_t": 92.9,
+            "retroflex_d": 47.06,
+            "retroflex_flap": 58.62,
+            "retroflex_t": 82.67
+          },
+          "contrast_counts": {
+            "dental_t": 183,
+            "alveolar_r": 342,
+            "dental_d": 124,
+            "retroflex_t": 75,
+            "retroflex_flap": 29,
+            "retroflex_d": 17
+          }
+        }
+      },
+      "sample_transcripts": [
+        {
+          "voice": "female",
+          "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+          "hyp": "ভারতুশচিব এডুইন শ্যামওয়েল মন্টিগুর পূর্ণাকৃতি ব্রুঞ্জ মূর্তিটি ব্রিটিশ শাসনকা�"
+        },
+        {
+          "voice": "female",
+          "ref": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাঙ্কিং শিল্প সম্পর্কে কিন্ত্ত আশাহত নন বিশেষজ্ঞরা",
+          "hyp": "মুদ্রাস্পিতির প্রবল চাপ থাকা সত্ত্বেও ব্যাংকিং শিল্প সম্পর্কে কিন্তু আশা হতু নন "
+        },
+        {
+          "voice": "female",
+          "ref": "সেটা উল্টে স্থলভূমিতে পাঠাচ্ছে জলীয় বাষ্প বা পশ্চিমী ঝঞ্ঝাকেই শক্ত করছে",
+          "hyp": "সেটা উল্টেশ্থলের ভূমিতে পাঠাচ্যে জলিয়ে বাষ্প বা পশ্চিমী ঝোন ঢাকেই শক্ত করছে।"
+        },
+        {
+          "voice": "female",
+          "ref": "সাংস্কৃতিক আভিজাত্য ভাষার কৌলীন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটিয়া গিয়াছে",
+          "hyp": "সাংস্কৃতিক আভিজাত্য ভাষার কলিঞ্জ ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটেয়ে গিয়"
+        },
+        {
+          "voice": "female",
+          "ref": "নিতম্বের মেদ ও শৈথিল্য কমাতে পশ্চাদ্দেশ সঙ্কুচিত ও প্রসারিত করুন",
+          "hyp": "নিতম্পের মেদ ও সৈথিল্য কমাতে পশ্চার দেশ সংকুচিত ও প্রসারিত করুন।"
+        },
+        {
+          "voice": "female",
+          "ref": "ক্ষীরপাই ব্লকের বাঁকাবস্ত্র ঝাড়ুল রাস্তায় কোনও কালভার্ট না থাকায় সমস্যায় পড়েছেন স্থানীয় বাসিন্দারা",
+          "hyp": "খিরপাই ব্লকের বাকাবস্ত্র ঝাড়ুল রাস্তায় কোন কাল ভারতুনা থাকায় সমস্যায় পড়েছেন "
+        },
+        {
+          "voice": "female",
+          "ref": "প্রেম নয় অনেকের আফশোস শুধু বিপরীত লিঙ্গের সঙ্গী নেই বলে",
+          "hyp": "প্রেমনয় অনেকের আফসু শুধু বিপরীত লিঙ্গের সঙ্গী নেই বলে।"
+        },
+        {
+          "voice": "female",
+          "ref": "জবাবে আক্রমণাত্মক হয়ে সংসদীয় বিষয়ক মন্ত্রী গুলাম নবি আজাদ বলেন ধন্যবাদ",
+          "hyp": "জবাবে আক্রমণাত্মক হয়ে সংসদীয় বিষয়ক মন্ত্রী গুলাম নবী আজাদ বলেন ধন্যবাদ।"
+        }
+      ],
+      "elapsed_s": 26.3
+    },
+    "ablation_plain_3k": {
+      "overall": {
+        "n_sentences": 140,
+        "cer_pct": 13.21,
+        "wer_pct": 43.02,
+        "per_pct": 9.5,
+        "contrast_accuracy_pct": {
+          "alveolar_r": 95.51,
+          "dental_d": 93.53,
+          "dental_t": 92.03,
+          "retroflex_d": 12.9,
+          "retroflex_flap": 56.86,
+          "retroflex_t": 38.3
+        },
+        "contrast_counts": {
+          "alveolar_r": 691,
+          "dental_t": 414,
+          "retroflex_d": 31,
+          "retroflex_t": 141,
+          "dental_d": 232,
+          "retroflex_flap": 51
+        }
+      },
+      "by_voice": {
+        "female": {
+          "n_sentences": 70,
+          "cer_pct": 14.71,
+          "wer_pct": 47.3,
+          "per_pct": 10.96,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 93.7,
+            "dental_d": 91.67,
+            "dental_t": 92.64,
+            "retroflex_d": 7.14,
+            "retroflex_flap": 50.0,
+            "retroflex_t": 42.42
+          },
+          "contrast_counts": {
+            "alveolar_r": 349,
+            "dental_t": 231,
+            "retroflex_d": 14,
+            "retroflex_t": 66,
+            "dental_d": 108,
+            "retroflex_flap": 22
+          }
+        },
+        "male": {
+          "n_sentences": 70,
+          "cer_pct": 11.59,
+          "wer_pct": 38.67,
+          "per_pct": 7.97,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 97.37,
+            "dental_d": 95.16,
+            "dental_t": 91.26,
+            "retroflex_d": 17.65,
+            "retroflex_flap": 62.07,
+            "retroflex_t": 34.67
+          },
+          "contrast_counts": {
+            "dental_t": 183,
+            "alveolar_r": 342,
+            "dental_d": 124,
+            "retroflex_t": 75,
+            "retroflex_flap": 29,
+            "retroflex_d": 17
+          }
+        }
+      },
+      "sample_transcripts": [
+        {
+          "voice": "female",
+          "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+          "hyp": "ভারত শচীব এদুইন-শেমুয়েল মন্তেগুর পূর্ণা কৃতি ব্রঞ্জ মূর্তিটি ব্রিটিশ শাসনকালে�"
+        },
+        {
+          "voice": "female",
+          "ref": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাঙ্কিং শিল্প সম্পর্কে কিন্ত্ত আশাহত নন বিশেষজ্ঞরা",
+          "hyp": "মুদ্রাস্পিটির প্রবল চাপ থাকা সত্রেও ব্যাংকিং শিল্প সম্পর্কে কিন্তু আসা হত নন বিশ�"
+        },
+        {
+          "voice": "female",
+          "ref": "সেটা উল্টে স্থলভূমিতে পাঠাচ্ছে জলীয় বাষ্প বা পশ্চিমী ঝঞ্ঝাকেই শক্ত করছে",
+          "hyp": "সেতা উল্তে স্থল ভূমিতে পাথাচ্যে জলীয় বাষ্প বা পশ্চিমী ঝঞ্জাকেই শক্ত করছে।"
+        },
+        {
+          "voice": "female",
+          "ref": "সাংস্কৃতিক আভিজাত্য ভাষার কৌলীন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটিয়া গিয়াছে",
+          "hyp": "সাংস্কৃতিক আভিজাত্য ভাষার কলিন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটেয়া গিয়�"
+        },
+        {
+          "voice": "female",
+          "ref": "নিতম্বের মেদ ও শৈথিল্য কমাতে পশ্চাদ্দেশ সঙ্কুচিত ও প্রসারিত করুন",
+          "hyp": "নিতম্পের মেদ ও সৈথিল্য কমাতে পশ্চার দেশ সঙ্কুচিত ও প্রসারিত করুন।"
+        },
+        {
+          "voice": "female",
+          "ref": "ক্ষীরপাই ব্লকের বাঁকাবস্ত্র ঝাড়ুল রাস্তায় কোনও কালভার্ট না থাকায় সমস্যায় পড়েছেন স্থানীয় বাসিন্দারা",
+          "hyp": "খিরপাই ব্লকের বাকাবস্ত্র ঝাড়ুল রাস্তায় কোনও কালভার্তু না থাকায় সমস্যায় পড়েছ�"
+        },
+        {
+          "voice": "female",
+          "ref": "প্রেম নয় অনেকের আফশোস শুধু বিপরীত লিঙ্গের সঙ্গী নেই বলে",
+          "hyp": "প্রেম নয়ে অনেকের আশোষ শুধু বিপ্রীতলিঙ্গের সঙ্গী নেই বলে।"
+        },
+        {
+          "voice": "female",
+          "ref": "জবাবে আক্রমণাত্মক হয়ে সংসদীয় বিষয়ক মন্ত্রী গুলাম নবি আজাদ বলেন ধন্যবাদ",
+          "hyp": "জবাবে আক্রমণাত্মক হয়ে সংসদীয় বিষয়ক মন্ত্রী গুলাম নবী আজাদ বলেন ধন্যবাদ।"
+        }
+      ],
+      "elapsed_s": 27.0
+    },
+    "shobdo_v01_raw": {
+      "overall": {
+        "n_sentences": 140,
+        "cer_pct": 10.88,
+        "wer_pct": 38.65,
+        "per_pct": 7.93,
+        "contrast_accuracy_pct": {
+          "alveolar_r": 95.51,
+          "dental_d": 94.83,
+          "dental_t": 93.0,
+          "retroflex_d": 80.65,
+          "retroflex_flap": 54.9,
+          "retroflex_t": 91.49
+        },
+        "contrast_counts": {
+          "alveolar_r": 691,
+          "dental_t": 414,
+          "retroflex_d": 31,
+          "retroflex_t": 141,
+          "dental_d": 232,
+          "retroflex_flap": 51
+        }
+      },
+      "by_voice": {
+        "female": {
+          "n_sentences": 70,
+          "cer_pct": 12.53,
+          "wer_pct": 42.61,
+          "per_pct": 9.42,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 93.98,
+            "dental_d": 91.67,
+            "dental_t": 92.64,
+            "retroflex_d": 78.57,
+            "retroflex_flap": 40.91,
+            "retroflex_t": 93.94
+          },
+          "contrast_counts": {
+            "alveolar_r": 349,
+            "dental_t": 231,
+            "retroflex_d": 14,
+            "retroflex_t": 66,
+            "dental_d": 108,
+            "retroflex_flap": 22
+          }
+        },
+        "male": {
+          "n_sentences": 70,
+          "cer_pct": 9.1,
+          "wer_pct": 34.63,
+          "per_pct": 6.36,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 97.08,
+            "dental_d": 97.58,
+            "dental_t": 93.44,
+            "retroflex_d": 82.35,
+            "retroflex_flap": 65.52,
+            "retroflex_t": 89.33
+          },
+          "contrast_counts": {
+            "dental_t": 183,
+            "alveolar_r": 342,
+            "dental_d": 124,
+            "retroflex_t": 75,
+            "retroflex_flap": 29,
+            "retroflex_d": 17
+          }
+        }
+      },
+      "sample_transcripts": [
+        {
+          "voice": "female",
+          "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+          "hyp": "ভারত অসচিব এডুইন-শেময়েল-মন্টেগুল-পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালে"
+        },
+        {
+          "voice": "female",
+          "ref": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাঙ্কিং শিল্প সম্পর্কে কিন্ত্ত আশাহত নন বিশেষজ্ঞরা",
+          "hyp": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাংকিং শিল্প সম্পর্কে কিন্তু আশা হতো নন"
+        },
+        {
+          "voice": "female",
+          "ref": "সেটা উল্টে স্থলভূমিতে পাঠাচ্ছে জলীয় বাষ্প বা পশ্চিমী ঝঞ্ঝাকেই শক্ত করছে",
+          "hyp": "সেটা উল্টে স্থলভূমিতে পাঠাচ্যে জলীয় বাষ্প বা পশ্চিমী ঝঞ্জাকেই শক্ত করছে।"
+        },
+        {
+          "voice": "female",
+          "ref": "সাংস্কৃতিক আভিজাত্য ভাষার কৌলীন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটিয়া গিয়াছে",
+          "hyp": "সাংস্কৃতিক আভিজাত্য ভাষার কলিন্ড ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটেয়া গিয়�"
+        },
+        {
+          "voice": "female",
+          "ref": "নিতম্বের মেদ ও শৈথিল্য কমাতে পশ্চাদ্দেশ সঙ্কুচিত ও প্রসারিত করুন",
+          "hyp": "নিতম্ভের মেদ ও সৈথিল্য কমাতে পশ্চার দেশ সংকুচিত ও প্রসারিত করুন।"
+        },
+        {
+          "voice": "female",
+          "ref": "ক্ষীরপাই ব্লকের বাঁকাবস্ত্র ঝাড়ুল রাস্তায় কোনও কালভার্ট না থাকায় সমস্যায় পড়েছেন স্থানীয় বাসিন্দারা",
+          "hyp": "থিরপাই ব্লকের বাকাবস্ত্র ঝাড়ুল রাস্তায় কোন কালভার্ট না থাকায় সমস্যায় পড়েছেন"
+        },
+        {
+          "voice": "female",
+          "ref": "প্রেম নয় অনেকের আফশোস শুধু বিপরীত লিঙ্গের সঙ্গী নেই বলে",
+          "hyp": "প্রেমনয় অনেকের আপশশুধু বিপ্রীতলিঙ্গের সঙ্গী নেই বলে।"
+        },
+        {
+          "voice": "female",
+          "ref": "জবাবে আক্রমণাত্মক হয়ে সংসদীয় বিষয়ক মন্ত্রী গুলাম নবি আজাদ বলেন ধন্যবাদ",
+          "hyp": "জবাবে আক্রমণাত্মক হয়ে সংসদীয় বিষয়ক মন্ত্রীগুলাম নবি আজাদ বলেন ধন্যবাদ।"
+        }
+      ],
+      "elapsed_s": 25.9
+    },
+    "shobdo_v01_polish": {
+      "overall": {
+        "n_sentences": 140,
+        "cer_pct": 10.83,
+        "wer_pct": 38.58,
+        "per_pct": 7.8,
+        "contrast_accuracy_pct": {
+          "alveolar_r": 95.95,
+          "dental_d": 93.1,
+          "dental_t": 93.72,
+          "retroflex_d": 74.19,
+          "retroflex_flap": 56.86,
+          "retroflex_t": 91.49
+        },
+        "contrast_counts": {
+          "alveolar_r": 691,
+          "dental_t": 414,
+          "retroflex_d": 31,
+          "retroflex_t": 141,
+          "dental_d": 232,
+          "retroflex_flap": 51
+        }
+      },
+      "by_voice": {
+        "female": {
+          "n_sentences": 70,
+          "cer_pct": 13.02,
+          "wer_pct": 44.74,
+          "per_pct": 9.46,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 94.56,
+            "dental_d": 90.74,
+            "dental_t": 92.64,
+            "retroflex_d": 78.57,
+            "retroflex_flap": 50.0,
+            "retroflex_t": 93.94
+          },
+          "contrast_counts": {
+            "alveolar_r": 349,
+            "dental_t": 231,
+            "retroflex_d": 14,
+            "retroflex_t": 66,
+            "dental_d": 108,
+            "retroflex_flap": 22
+          }
+        },
+        "male": {
+          "n_sentences": 70,
+          "cer_pct": 8.47,
+          "wer_pct": 32.32,
+          "per_pct": 6.05,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 97.37,
+            "dental_d": 95.16,
+            "dental_t": 95.08,
+            "retroflex_d": 70.59,
+            "retroflex_flap": 62.07,
+            "retroflex_t": 89.33
+          },
+          "contrast_counts": {
+            "dental_t": 183,
+            "alveolar_r": 342,
+            "dental_d": 124,
+            "retroflex_t": 75,
+            "retroflex_flap": 29,
+            "retroflex_d": 17
+          }
+        }
+      },
+      "sample_transcripts": [
+        {
+          "voice": "female",
+          "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+          "hyp": "ভারত অসচিব এডুইন-শেমুয়েল-বন্টেগু-রপুর্নাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকাল�"
+        },
+        {
+          "voice": "female",
+          "ref": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাঙ্কিং শিল্প সম্পর্কে কিন্ত্ত আশাহত নন বিশেষজ্ঞরা",
+          "hyp": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাংকিং শিল্প সম্পর্কে কিন্তু আশা হতো নন"
+        },
+        {
+          "voice": "female",
+          "ref": "সেটা উল্টে স্থলভূমিতে পাঠাচ্ছে জলীয় বাষ্প বা পশ্চিমী ঝঞ্ঝাকেই শক্ত করছে",
+          "hyp": "সেটা উল্টেস্থল ভূমিতে পাঠাচ্যে জলীয় বাষ্প বা পশ্চিমী ঝঞ্জাকেই শক্ত করছে।"
+        },
+        {
+          "voice": "female",
+          "ref": "সাংস্কৃতিক আভিজাত্য ভাষার কৌলীন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটিয়া গিয়াছে",
+          "hyp": "সাংস্কৃতিক আভিজাত্য ভাষার কলিন্ড ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটেয়া গিয়�"
+        },
+        {
+          "voice": "female",
+          "ref": "নিতম্বের মেদ ও শৈথিল্য কমাতে পশ্চাদ্দেশ সঙ্কুচিত ও প্রসারিত করুন",
+          "hyp": "নিতম্ভের মেদ ও সৈথিল্য কমাতে পশ্চার দেশ সংকুচিত ও প্রসারিত করুন।"
+        },
+        {
+          "voice": "female",
+          "ref": "ক্ষীরপাই ব্লকের বাঁকাবস্ত্র ঝাড়ুল রাস্তায় কোনও কালভার্ট না থাকায় সমস্যায় পড়েছেন স্থানীয় বাসিন্দারা",
+          "hyp": "খিরপাই ব্লকের বাকাবস্ত্র ঝাড়ুল রাস্তায় কোন কালভার্টে না থাকায় সমস্যায় পড়েছ�"
+        },
+        {
+          "voice": "female",
+          "ref": "প্রেম নয় অনেকের আফশোস শুধু বিপরীত লিঙ্গের সঙ্গী নেই বলে",
+          "hyp": "প্রেমনয় অনেকের আপশর শুধু বিপ্রীত লিঙ্গের সঙ্গী নেই বলে।"
+        },
+        {
+          "voice": "female",
+          "ref": "জবাবে আক্রমণাত্মক হয়ে সংসদীয় বিষয়ক মন্ত্রী গুলাম নবি আজাদ বলেন ধন্যবাদ",
+          "hyp": "জবাবে আক্রমণাত্মক হয়ে সংসদীয় বিষয়ক মন্ত্রীগুলাম নবি আজাদ বলেন ধন্যবাদ।"
+        }
+      ],
+      "elapsed_s": 26.5
+    },
+    "shobdo_v02_gan_raw": {
+      "overall": {
+        "n_sentences": 140,
+        "cer_pct": 10.2,
+        "wer_pct": 37.8,
+        "per_pct": 7.5,
+        "contrast_accuracy_pct": {
+          "alveolar_r": 95.95,
+          "dental_d": 94.4,
+          "dental_t": 92.27,
+          "retroflex_d": 83.87,
+          "retroflex_flap": 64.71,
+          "retroflex_t": 93.62
+        },
+        "contrast_counts": {
+          "alveolar_r": 691,
+          "dental_t": 414,
+          "retroflex_d": 31,
+          "retroflex_t": 141,
+          "dental_d": 232,
+          "retroflex_flap": 51
+        }
+      },
+      "by_voice": {
+        "female": {
+          "n_sentences": 70,
+          "cer_pct": 12.06,
+          "wer_pct": 42.61,
+          "per_pct": 9.12,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 94.27,
+            "dental_d": 91.67,
+            "dental_t": 92.21,
+            "retroflex_d": 85.71,
+            "retroflex_flap": 59.09,
+            "retroflex_t": 93.94
+          },
+          "contrast_counts": {
+            "alveolar_r": 349,
+            "dental_t": 231,
+            "retroflex_d": 14,
+            "retroflex_t": 66,
+            "dental_d": 108,
+            "retroflex_flap": 22
+          }
+        },
+        "male": {
+          "n_sentences": 70,
+          "cer_pct": 8.2,
+          "wer_pct": 32.9,
+          "per_pct": 5.78,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 97.66,
+            "dental_d": 96.77,
+            "dental_t": 92.35,
+            "retroflex_d": 82.35,
+            "retroflex_flap": 68.97,
+            "retroflex_t": 93.33
+          },
+          "contrast_counts": {
+            "dental_t": 183,
+            "alveolar_r": 342,
+            "dental_d": 124,
+            "retroflex_t": 75,
+            "retroflex_flap": 29,
+            "retroflex_d": 17
+          }
+        }
+      },
+      "sample_transcripts": [
+        {
+          "voice": "female",
+          "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+          "hyp": "ভারত সচিব এডুইন-সেমুয়েল-মটেগুল-পুরুণাকৃতি ব্রঞ্জমূর্তিটি ব্রিটিশ শাসনকালের অন্"
+        },
+        {
+          "voice": "female",
+          "ref": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাঙ্কিং শিল্প সম্পর্কে কিন্ত্ত আশাহত নন বিশেষজ্ঞরা",
+          "hyp": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাংকিং শিল্প সম্পর্কে কিন্তু আশা হতো নন"
+        },
+        {
+          "voice": "female",
+          "ref": "সেটা উল্টে স্থলভূমিতে পাঠাচ্ছে জলীয় বাষ্প বা পশ্চিমী ঝঞ্ঝাকেই শক্ত করছে",
+          "hyp": "সেটা উল্টে স্থল ভূমিতে পাঠাচ্যে জলীয় বাষ্প বা পশ্চিমী ঝঞ্জাকেই শক্ত করছে।"
+        },
+        {
+          "voice": "female",
+          "ref": "সাংস্কৃতিক আভিজাত্য ভাষার কৌলীন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটিয়া গিয়াছে",
+          "hyp": "সাংস্কৃতিক আভিজাত্য ভাষার কলিন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটেয়ে গিয়"
+        },
+        {
+          "voice": "female",
+          "ref": "নিতম্বের মেদ ও শৈথিল্য কমাতে পশ্চাদ্দেশ সঙ্কুচিত ও প্রসারিত করুন",
+          "hyp": "নিতম্পের মেদ ও শৈঠিল্লো কমাতে পশ্চার দেশ সংঘুচিত ও প্রসারিত করুন।"
+        },
+        {
+          "voice": "female",
+          "ref": "ক্ষীরপাই ব্লকের বাঁকাবস্ত্র ঝাড়ুল রাস্তায় কোনও কালভার্ট না থাকায় সমস্যায় পড়েছেন স্থানীয় বাসিন্দারা",
+          "hyp": "খিরপাই ব্লকের বাকাবস্ত্র ঝাড়ুল রাস্তায় কোনও কালভাট না থাকায় সমস্যায় পড়েছেন স"
+        },
+        {
+          "voice": "female",
+          "ref": "প্রেম নয় অনেকের আফশোস শুধু বিপরীত লিঙ্গের সঙ্গী নেই বলে",
+          "hyp": "প্রেমনয় অনেকের আপশশুধু বিপ্রিত লিঙ্গ এর সঙ্গী নেই বলে।"
+        },
+        {
+          "voice": "female",
+          "ref": "জবাবে আক্রমণাত্মক হয়ে সংসদীয় বিষয়ক মন্ত্রী গুলাম নবি আজাদ বলেন ধন্যবাদ",
+          "hyp": "জবাবে আক্রমণাত্মক হয়ে সংসদীয় বিষয়ক মন্ত্রী গুলাম নবি আজাদ বলেন ধন্যবাদ।"
+        }
+      ],
+      "elapsed_s": 26.6
+    },
+    "shobdo_v02_gan_polish": {
+      "overall": {
+        "n_sentences": 140,
+        "cer_pct": 10.37,
+        "wer_pct": 38.37,
+        "per_pct": 7.51,
+        "contrast_accuracy_pct": {
+          "alveolar_r": 96.09,
+          "dental_d": 93.53,
+          "dental_t": 93.24,
+          "retroflex_d": 83.87,
+          "retroflex_flap": 60.78,
+          "retroflex_t": 91.49
+        },
+        "contrast_counts": {
+          "alveolar_r": 691,
+          "dental_t": 414,
+          "retroflex_d": 31,
+          "retroflex_t": 141,
+          "dental_d": 232,
+          "retroflex_flap": 51
+        }
+      },
+      "by_voice": {
+        "female": {
+          "n_sentences": 70,
+          "cer_pct": 12.4,
+          "wer_pct": 43.47,
+          "per_pct": 9.12,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 94.27,
+            "dental_d": 91.67,
+            "dental_t": 93.07,
+            "retroflex_d": 85.71,
+            "retroflex_flap": 50.0,
+            "retroflex_t": 92.42
+          },
+          "contrast_counts": {
+            "alveolar_r": 349,
+            "dental_t": 231,
+            "retroflex_d": 14,
+            "retroflex_t": 66,
+            "dental_d": 108,
+            "retroflex_flap": 22
+          }
+        },
+        "male": {
+          "n_sentences": 70,
+          "cer_pct": 8.17,
+          "wer_pct": 33.19,
+          "per_pct": 5.81,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 97.95,
+            "dental_d": 95.16,
+            "dental_t": 93.44,
+            "retroflex_d": 82.35,
+            "retroflex_flap": 68.97,
+            "retroflex_t": 90.67
+          },
+          "contrast_counts": {
+            "dental_t": 183,
+            "alveolar_r": 342,
+            "dental_d": 124,
+            "retroflex_t": 75,
+            "retroflex_flap": 29,
+            "retroflex_d": 17
+          }
+        }
+      },
+      "sample_transcripts": [
+        {
+          "voice": "female",
+          "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+          "hyp": "ভারত সচিব এডুইন-সেমুয়েল মটেগুড়, পুরনাকৃতি, ব্রঞ্জমূর্তিটি ব্রিটিশ শাসনকালের অন�"
+        },
+        {
+          "voice": "female",
+          "ref": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাঙ্কিং শিল্প সম্পর্কে কিন্ত্ত আশাহত নন বিশেষজ্ঞরা",
+          "hyp": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাংকিং শিল্প সম্পর্কে কিন্তু আশা হতো নন"
+        },
+        {
+          "voice": "female",
+          "ref": "সেটা উল্টে স্থলভূমিতে পাঠাচ্ছে জলীয় বাষ্প বা পশ্চিমী ঝঞ্ঝাকেই শক্ত করছে",
+          "hyp": "সেটা উল্টে স্থল ভূমিতে পাঠাচ্যে জলীয় বাষ্প বা পশ্চিমী ঝঞ্জাকেই শক্ত করছে।"
+        },
+        {
+          "voice": "female",
+          "ref": "সাংস্কৃতিক আভিজাত্য ভাষার কৌলীন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটিয়া গিয়াছে",
+          "hyp": "সাংস্কৃতিক আভিজাত্য ভাষার কলিন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটেয়ে গিয়"
+        },
+        {
+          "voice": "female",
+          "ref": "নিতম্বের মেদ ও শৈথিল্য কমাতে পশ্চাদ্দেশ সঙ্কুচিত ও প্রসারিত করুন",
+          "hyp": "নীতম্বের মেদ ও শৈঠিল্য কমাতে পশ্চার দেশ সংঘুচিত ও প্রসারিত করুন।"
+        },
+        {
+          "voice": "female",
+          "ref": "ক্ষীরপাই ব্লকের বাঁকাবস্ত্র ঝাড়ুল রাস্তায় কোনও কালভার্ট না থাকায় সমস্যায় পড়েছেন স্থানীয় বাসিন্দারা",
+          "hyp": "খিরপাই ব্লকের বাকাবস্ত্র ঝাড়ুল রাস্তায় কোন কালভার্ট না থাকায় সমস্যায় পড়েছেন"
+        },
+        {
+          "voice": "female",
+          "ref": "প্রেম নয় অনেকের আফশোস শুধু বিপরীত লিঙ্গের সঙ্গী নেই বলে",
+          "hyp": "প্রেমনয় অনেকের আশোর শুধু বিপ্রিত লিঙ্গের সঙ্গী নেই বলে।"
+        },
+        {
+          "voice": "female",
+          "ref": "জবাবে আক্রমণাত্মক হয়ে সংসদীয় বিষয়ক মন্ত্রী গুলাম নবি আজাদ বলেন ধন্যবাদ",
+          "hyp": "জবাবে আক্রমণাত্মক হয়ে সংসদীয় বিষয়ক মন্ত্রী গুলাম নবি আজাদ বলেন ধন্যবাদ।"
+        }
+      ],
+      "elapsed_s": 26.7
+    }
+  },
+  "onnx_export": {
+    "file": "shobdo-voice-v0.1.onnx",
+    "size_mb": 22.55,
+    "cpu_1t_realtime_factor": 36.7,
+    "bench_audio_s": 10.69,
+    "bench_wall_s": 0.291
+  },
+  "total_elapsed_s": 2574.7,
+  "recommended_voice_checkpoint": "v0.2-gan",
+  "interpretability": {
+    "acoustic_attention_pct": 16.4,
+    "lesion_paradox": {
+      "n_sentences": 40,
+      "full_v02": {
+        "per_pct": 9.61,
+        "cer_pct": 12.6,
+        "wer_pct": 40.59
+      },
+      "mute_all_5_acoustic_attentions": {
+        "per_pct": 10.37,
+        "cer_pct": 13.93,
+        "wer_pct": 41.34
+      },
+      "mute_acoustic_1_to_3_conv_ffn": {
+        "per_pct": 17.41,
+        "cer_pct": 23.17,
+        "wer_pct": 59.9
+      }
+    },
+    "articulatory_distances": [
+      {
+        "pair": "ট vs ত (w vs t)",
+        "step0_l2": 5.541,
+        "trained_l2": 6.805
+      },
+      {
+        "pair": "ড vs দ (q vs d)",
+        "step0_l2": 5.62,
+        "trained_l2": 6.612
+      },
+      {
+        "pair": "ড় vs র (R vs r)",
+        "step0_l2": 7.294,
+        "trained_l2": 7.222
+      },
+      {
+        "pair": "ড় vs ড (R vs q)",
+        "step0_l2": 11.309,
+        "trained_l2": 10.982
+      },
+      {
+        "pair": "আঁ vs আ (a~ vs a)",
+        "step0_l2": 5.001,
+        "trained_l2": 6.167
+      },
+      {
+        "pair": "অঁ vs অ (O~ vs O)",
+        "step0_l2": 4.621,
+        "trained_l2": 5.119
+      },
+      {
+        "pair": "অ vs ও (O vs o)",
+        "step0_l2": 16.105,
+        "trained_l2": 15.673
+      },
+      {
+        "pair": "এ vs অ্যা (e vs E)",
+        "step0_l2": 17.063,
+        "trained_l2": 16.42
+      }
+    ],
+    "polish_ripple": {
+      "sentence": "শান্তি, শিক্ষা, শাসন, শেষ, শিশু, শস্য ও স্বাধীন দেশের মানুষ।",
+      "raw_db": {
+        "0.1-1kHz": 9.22,
+        "1-2.5kHz": 7.37,
+        "2.5-5kHz": 6.85,
+        "5-9kHz": 6.92
+      },
+      "polished_db": {
+        "0.1-1kHz": 9.03,
+        "1-2.5kHz": 7.27,
+        "2.5-5kHz": 6.82,
+        "5-9kHz": 6.83
+      }
+    }
+  },
+  "dual_asr_whisper_turbo": {
+    "human_recordings": {
+      "n_sentences": 40,
+      "cer_pct": 69.86,
+      "wer_pct": 103.22,
+      "per_pct": 60.11,
+      "contrast_accuracy_pct": {
+        "alveolar_r": 40.64,
+        "dental_d": 32.76,
+        "dental_t": 44.35,
+        "retroflex_d": 55.56,
+        "retroflex_flap": 0.0,
+        "retroflex_t": 44.68
+      },
+      "contrast_counts": {
+        "alveolar_r": 187,
+        "dental_t": 124,
+        "retroflex_d": 9,
+        "retroflex_t": 47,
+        "dental_d": 58,
+        "retroflex_flap": 20
+      }
+    },
+    "shobdo_v01_polish": {
+      "n_sentences": 40,
+      "cer_pct": 52.75,
+      "wer_pct": 91.34,
+      "per_pct": 43.06,
+      "contrast_accuracy_pct": {
+        "alveolar_r": 60.43,
+        "dental_d": 55.17,
+        "dental_t": 54.03,
+        "retroflex_d": 55.56,
+        "retroflex_flap": 0.0,
+        "retroflex_t": 55.32
+      },
+      "contrast_counts": {
+        "alveolar_r": 187,
+        "dental_t": 124,
+        "retroflex_d": 9,
+        "retroflex_t": 47,
+        "dental_d": 58,
+        "retroflex_flap": 20
+      }
+    },
+    "shobdo_v02_gan_polish": {
+      "n_sentences": 40,
+      "cer_pct": 54.47,
+      "wer_pct": 88.86,
+      "per_pct": 45.92,
+      "contrast_accuracy_pct": {
+        "alveolar_r": 57.75,
+        "dental_d": 56.9,
+        "dental_t": 50.81,
+        "retroflex_d": 66.67,
+        "retroflex_flap": 0.0,
+        "retroflex_t": 53.19
+      },
+      "contrast_counts": {
+        "alveolar_r": 187,
+        "dental_t": 124,
+        "retroflex_d": 9,
+        "retroflex_t": 47,
+        "dental_d": 58,
+        "retroflex_flap": 20
+      }
+    }
+  },
+  "v02_gan_elapsed_s": 2060.9
+}

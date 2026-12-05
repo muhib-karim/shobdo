@@ -43,7 +43,13 @@ def svg_header(w: int, h: int, title: str) -> str:
     )
 
 
-def build_architecture_svg(out_path: Path) -> None:
+def build_architecture_svg(out_path: Path, metrics: dict | None = None) -> None:
+    v_mb = ((metrics or {}).get("voice") or {}).get("onnx_export", {}).get("size_mb")
+    s_mb = ((metrics or {}).get("sense") or {}).get("onnx_export", {}).get("total_mb")
+    s_p = ((metrics or {}).get("sense") or {}).get("params")
+    v_label = f"{v_mb} MB ONNX" if v_mb else "~22.5 MB ONNX"
+    s_plabel = f"{s_p / 1e6:.2f}M params" if s_p else "37.36M params"
+    s_mlabel = f"{s_mb} MB INT8 ONNX" if s_mb else "~39 MB INT8 ONNX"
     w, h = 960, 390
     lines = [svg_header(w, h, "Shobdo two-model architecture running locally in browser WASM and Android")]
     lines.append(
@@ -56,7 +62,7 @@ def build_architecture_svg(out_path: Path) -> None:
     # Track 1: Shobdo Voice
     lines.append(f'  <rect x="24" y="80" width="912" height="132" rx="8" fill="{PALETTE["surface"]}" stroke="{PALETTE["border"]}"/>')
     lines.append(f'  <rect x="24" y="80" width="6" height="132" rx="2" fill="{PALETTE["red"]}"/>')
-    lines.append(f'  <text x="44" y="104" font-family="Inter, sans-serif" font-size="14" font-weight="700" fill="{PALETTE["red"]}">1. Shobdo Voice (4.53M params, ~19 MB ONNX, 24 kHz)</text>')
+    lines.append(f'  <text x="44" y="104" font-family="Inter, sans-serif" font-size="14" font-weight="700" fill="{PALETTE["red"]}">1. Shobdo Voice (4.53M params, {v_label}, 24 kHz)</text>')
 
     voice_boxes = [
         (44, "Bengali Script", "Schwa deletion, harmony,\nphala, Hayes-Lahiri weight"),
@@ -78,7 +84,7 @@ def build_architecture_svg(out_path: Path) -> None:
     # Track 2: Shobdo Sense
     lines.append(f'  <rect x="24" y="230" width="912" height="136" rx="8" fill="{PALETTE["surface"]}" stroke="{PALETTE["border"]}"/>')
     lines.append(f'  <rect x="24" y="230" width="6" height="136" rx="2" fill="{PALETTE["green"]}"/>')
-    lines.append(f'  <text x="44" y="254" font-family="Inter, sans-serif" font-size="14" font-weight="700" fill="{PALETTE["green"]}">2. Shobdo Sense (~39M params, ~40 MB INT8 ONNX in 2 files)</text>')
+    lines.append(f'  <text x="44" y="254" font-family="Inter, sans-serif" font-size="14" font-weight="700" fill="{PALETTE["green"]}">2. Shobdo Sense ({s_plabel}, {s_mlabel} in 2 files)</text>')
 
     sense_boxes = [
         (44, "Unified Input + Tag", "<bn>, <mix>, <dialect>,\n<fix> + 20-dim features"),
@@ -173,8 +179,11 @@ def build_vashantor_svg(metrics: dict, out_path: Path) -> bool:
     )
     y_max = max(25.0, ((int(max_cer) // 5) + 1) * 5.0)
 
+    s_mb = ((metrics.get("sense") or {}).get("onnx_export") or {}).get("total_mb")
+    s_p = (metrics.get("sense") or {}).get("params")
+    s_tag = f"{s_p / 1e6:.2f}M, {s_mb} MB INT8" if (s_p and s_mb) else "37.36M, ~39 MB INT8"
     lines = [svg_header(w, h, "Vashantor 5-region Bangladeshi dialect normalization CER vs published 247M BanglaT5")]
-    lines.append(f'  <text x="26" y="34" font-family="Inter, sans-serif" font-size="17" font-weight="700" fill="{PALETTE["ink"]}">Shobdo Sense (~40 MB INT8) vs Published 247M BanglaT5 (~1 GB) on Vashantor</text>')
+    lines.append(f'  <text x="26" y="34" font-family="Inter, sans-serif" font-size="17" font-weight="700" fill="{PALETTE["ink"]}">Shobdo Sense ({s_tag}) vs Published 247M BanglaT5 (~1 GB) on Vashantor</text>')
     lines.append(f'  <text x="26" y="56" font-family="Inter, sans-serif" font-size="12" fill="{PALETTE["muted"]}">Character Error Rate (CER %, lower is better) across 5 Bangladeshi regional dialects. Region ID accuracy shown above each Shobdo bar.</text>')
 
     # Horizontal grid
@@ -211,7 +220,7 @@ def build_vashantor_svg(metrics: dict, out_path: Path) -> bool:
     # Legend
     ly = h - 22
     lines.append(f'  <rect x="{left}" y="{ly - 10}" width="12" height="12" rx="2" fill="{PALETTE["green"]}"/>')
-    lines.append(f'  <text x="{left + 18}" y="{ly}" font-family="Inter, sans-serif" font-size="12" fill="{PALETTE["ink"]}">Shobdo Sense (~39M, ~40 MB INT8, multi-task)</text>')
+    lines.append(f'  <text x="{left + 18}" y="{ly}" font-family="Inter, sans-serif" font-size="12" fill="{PALETTE["ink"]}">Shobdo Sense ({s_tag}, multi-task)</text>')
     lines.append(f'  <rect x="{left + 330}" y="{ly - 10}" width="12" height="12" rx="2" fill="{PALETTE["slate"]}" opacity="0.65"/>')
     lines.append(f'  <text x="{left + 348}" y="{ly}" font-family="Inter, sans-serif" font-size="12" fill="{PALETTE["ink"]}">Published BanglaT5 (247M, ~1 GB, single-task baseline)</text>')
     lines.append("</svg>\n")
@@ -274,13 +283,14 @@ def generate_all_charts(repo_root: Path) -> list[str]:
     charts_dir.mkdir(parents=True, exist_ok=True)
     written: list[str] = []
 
+    metrics_path = repo_root / "web" / "assets" / "metrics.json"
+    metrics = json.loads(metrics_path.read_text(encoding="utf-8")) if metrics_path.exists() else None
+
     arch = charts_dir / "architecture_overview.svg"
-    build_architecture_svg(arch)
+    build_architecture_svg(arch, metrics)
     written.append(str(arch.relative_to(repo_root)))
 
-    metrics_path = repo_root / "web" / "assets" / "metrics.json"
-    if metrics_path.exists():
-        metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+    if metrics is not None:
         va = charts_dir / "voice_ablation.svg"
         if build_voice_ablation_svg(metrics, va):
             written.append(str(va.relative_to(repo_root)))

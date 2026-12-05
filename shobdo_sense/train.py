@@ -39,6 +39,7 @@ from shobdo_sense.frontend import (
     MODE_MIX,
     encode_source,
     frontend_meta,
+    normalize_input,
 )
 from shobdo_sense.model import (
     DecoderStepOnnxWrapper,
@@ -83,13 +84,14 @@ def train_tokenizer(train_jsonl: Path, out_dir: Path, vocab_size: int = 8192) ->
         model_prefix=str(prefix),
         vocab_size=vocab_size,
         model_type="unigram",
+        normalization_rule_name="identity",
         character_coverage=0.9998,
         pad_id=0,
         eos_id=1,
         unk_id=2,
         bos_id=-1,
         user_defined_symbols=["[Barishal]", "[Chittagong]", "[Mymensingh]", "[Noakhali]", "[Sylhet]", "|"],
-        input_sentence_size=200000,
+        input_sentence_size=220000,
         shuffle_input_sentence=True,
     )
     corpus_txt.unlink(missing_ok=True)
@@ -223,21 +225,23 @@ def evaluate_all_benchmarks(model: ShobdoSenseModel, sp: spm.SentencePieceProces
 
     def score_pair_list(refs: list[str], hyps: list[str]) -> dict:
         ced = ctot = wed = wtot = exact = 0
-        for r, h in zip(refs, hyps):
-            if r.strip() == h.strip():
+        norm_refs = [normalize_input(r) for r in refs]
+        norm_hyps = [normalize_input(h) for h in hyps]
+        for r, h in zip(norm_refs, norm_hyps):
+            if r == h:
                 exact += 1
             ced += edit_distance(list(r.replace(" ", "")), list(h.replace(" ", "")))
             ctot += max(len(r.replace(" ", "")), 1)
             rw, hw = r.split(), h.split()
             wed += edit_distance(rw, hw)
             wtot += max(len(rw), 1)
-        chrf = float(sacrebleu.corpus_chrf(hyps, [refs], word_order=2).score)
-        bleu = float(sacrebleu.corpus_bleu(hyps, [refs]).score)
+        chrf = float(sacrebleu.corpus_chrf(norm_hyps, [norm_refs], word_order=2).score)
+        bleu = float(sacrebleu.corpus_bleu(norm_hyps, [norm_refs]).score)
         return {
-            "n": len(refs),
+            "n": len(norm_refs),
             "cer_pct": round(100.0 * ced / max(ctot, 1), 2),
             "wer_pct": round(100.0 * wed / max(wtot, 1), 2),
-            "exact_pct": round(100.0 * exact / max(len(refs), 1), 2),
+            "exact_pct": round(100.0 * exact / max(len(norm_refs), 1), 2),
             "chrf2": round(chrf, 2),
             "bleu": round(bleu, 2),
         }
@@ -345,7 +349,129 @@ def evaluate_all_benchmarks(model: ShobdoSenseModel, sp: spm.SentencePieceProces
     return results
 
 
+def _canonicalize_onnx_weights(onnx_path: Path) -> None:
+    """Bypass Identity wrappers around shared looped weights and deduplicate identical initializers."""
+    import hashlib
+    import onnx
+    from onnx import numpy_helper
+
+    m = onnx.load(str(onnx_path))
+    id_map = {n.output[0]: n.input[0] for n in m.graph.node if n.op_type == "Identity"}
+
+    def resolve(name: str) -> str:
+        seen = set()
+        while name in id_map and name not in seen:
+            seen.add(name)
+            name = id_map[name]
+        return name
+
+    for n in m.graph.node:
+        for i, inp in enumerate(n.input):
+            r = resolve(inp)
+            if r != inp:
+                n.input[i] = r
+
+    g_outs = {o.name for o in m.graph.output}
+    kept_nodes = [n for n in m.graph.node if not (n.op_type == "Identity" and n.output[0] not in g_outs)]
+    used = {inp for n in kept_nodes for inp in n.input} | g_outs
+
+    seen_hash = {}
+    dedup = {}
+    final_inits = []
+    for t in m.graph.initializer:
+        if t.name not in used:
+            continue
+        arr = numpy_helper.to_array(t)
+        key = (str(arr.dtype), arr.shape, hashlib.sha256(arr.tobytes()).hexdigest())
+        if key in seen_hash:
+            dedup[t.name] = seen_hash[key]
+        else:
+            seen_hash[key] = t.name
+            final_inits.append(t)
+    for n in kept_nodes:
+        for i, inp in enumerate(n.input):
+            if inp in dedup:
+                n.input[i] = dedup[inp]
+
+    del m.graph.node[:]
+    m.graph.node.extend(kept_nodes)
+    del m.graph.initializer[:]
+    m.graph.initializer.extend(final_inits)
+    onnx.save(m, str(onnx_path))
+
+
+def _tie_decoder_embedding_int8(dec_int8_path: Path, c: SenseConfig) -> None:
+    """Share lm_head's per-channel INT8 weight with tgt_emb Gather to eliminate the 16.8 MB FP32 duplicate."""
+    import onnx
+    from onnx import TensorProto, helper, numpy_helper
+
+    m = onnx.load(str(dec_int8_path))
+    if not any(t.name == "model.tgt_emb.weight" for t in m.graph.initializer):
+        return
+    lm_node = None
+    for n in m.graph.node:
+        if n.op_type == "MatMulInteger":
+            t = next((x for x in m.graph.initializer if x.name == n.input[1]), None)
+            if t is not None and list(t.dims) == [c.d_model, c.tgt_vocab_size]:
+                lm_node = n
+                break
+    if lm_node is None:
+        return
+    w_q_name = lm_node.input[1]
+    w_zp_name = lm_node.input[3]
+    w_sc_name = w_q_name.removesuffix("_quantized") + "_scale"
+    sc_init = next((x for x in m.graph.initializer if x.name == w_sc_name), None)
+    zp_init = next((x for x in m.graph.initializer if x.name == w_zp_name), None)
+    if sc_init is None or zp_init is None:
+        return
+
+    gather_idx = next(
+        i for i, n in enumerate(m.graph.node) if n.op_type == "Gather" and n.input[0] == "model.tgt_emb.weight"
+    )
+    gnode = m.graph.node[gather_idx]
+    tok_in, out_name = gnode.input[1], gnode.output[0]
+
+    repl = [
+        helper.make_node("Gather", [w_q_name, tok_in], ["emb_q_raw"], axis=1),
+        helper.make_node("Transpose", ["emb_q_raw"], ["emb_q_t"], perm=[1, 2, 0]),
+        helper.make_node("Cast", ["emb_q_t"], ["emb_q_f"], to=TensorProto.FLOAT),
+    ]
+    if len(zp_init.dims) == 1:
+        repl += [
+            helper.make_node("Gather", [w_zp_name, tok_in], ["emb_zp_raw"], axis=0),
+            helper.make_node("Cast", ["emb_zp_raw"], ["emb_zp_f"], to=TensorProto.FLOAT),
+            helper.make_node("Unsqueeze", ["emb_zp_f", "emb_unsq_axis"], ["emb_zp_u"]),
+        ]
+        zp_ref = "emb_zp_u"
+    else:
+        repl += [helper.make_node("Cast", [w_zp_name], ["emb_zp_f"], to=TensorProto.FLOAT)]
+        zp_ref = "emb_zp_f"
+    if len(sc_init.dims) == 1:
+        repl += [
+            helper.make_node("Gather", [w_sc_name, tok_in], ["emb_sc_raw"], axis=0),
+            helper.make_node("Unsqueeze", ["emb_sc_raw", "emb_unsq_axis"], ["emb_sc_u"]),
+        ]
+        sc_ref = "emb_sc_u"
+    else:
+        sc_ref = w_sc_name
+    if len(zp_init.dims) == 1 or len(sc_init.dims) == 1:
+        m.graph.initializer.append(numpy_helper.from_array(np.array([2], dtype=np.int64), name="emb_unsq_axis"))
+    repl += [
+        helper.make_node("Sub", ["emb_q_f", zp_ref], ["emb_centered"]),
+        helper.make_node("Mul", ["emb_centered", sc_ref], [out_name]),
+    ]
+    nodes = list(m.graph.node)
+    nodes[gather_idx : gather_idx + 1] = repl
+    del m.graph.node[:]
+    m.graph.node.extend(nodes)
+    inits = [t for t in m.graph.initializer if t.name != "model.tgt_emb.weight"]
+    del m.graph.initializer[:]
+    m.graph.initializer.extend(inits)
+    onnx.save(m, str(dec_int8_path))
+
+
 def export_int8_onnx(model: ShobdoSenseModel, sp: spm.SentencePieceProcessor, export_dir: Path) -> dict:
+    import onnx
     import onnxruntime as ort
     from onnxruntime.quantization import QuantType, quantize_dynamic
 
@@ -375,7 +501,13 @@ def export_int8_onnx(model: ShobdoSenseModel, sp: spm.SentencePieceProcessor, ex
             dynamic_axes=enc_dyn,
             opset_version=17, do_constant_folding=True, dynamo=False,
         )
-    quantize_dynamic(str(enc_fp32), str(enc_int8), weight_type=QuantType.QUInt8)
+    _canonicalize_onnx_weights(enc_fp32)
+    quantize_dynamic(
+        str(enc_fp32), str(enc_int8),
+        weight_type=QuantType.QUInt8, per_channel=True, op_types_to_quantize=["MatMul"],
+    )
+    _canonicalize_onnx_weights(enc_int8)
+    onnx.checker.check_model(str(enc_int8))
     enc_fp32.unlink(missing_ok=True)
 
     # 2. Export KV-Cached Decoder Step
@@ -417,7 +549,12 @@ def export_int8_onnx(model: ShobdoSenseModel, sp: spm.SentencePieceProcessor, ex
             dynamic_axes=dec_dyn,
             opset_version=17, do_constant_folding=True, dynamo=False,
         )
-    quantize_dynamic(str(dec_fp32), str(dec_int8), weight_type=QuantType.QUInt8)
+    quantize_dynamic(
+        str(dec_fp32), str(dec_int8),
+        weight_type=QuantType.QUInt8, per_channel=True, op_types_to_quantize=["MatMul"],
+    )
+    _tie_decoder_embedding_int8(dec_int8, c)
+    onnx.checker.check_model(str(dec_int8))
     dec_fp32.unlink(missing_ok=True)
 
     # 3. Export tokenizer.json + meta.json

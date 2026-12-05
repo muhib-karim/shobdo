@@ -122,9 +122,14 @@ _EN_TO_BN_LOAN = {
 
 
 def corrupt_bangla_sentence(text: str, rng: random.Random) -> str | None:
-    """Create a realistic noisy ASR / typing variant of a clean Bengali sentence."""
+    """Create a realistic noisy ASR / typing variant of a clean Bengali (or BN+EN mixed) sentence."""
     out = text
     changed = False
+    # 0. Drop trailing dari on declarative sentences (very common in raw ASR transcripts)
+    if out.endswith("।") and rng.random() < 0.55:
+        out = out[:-1]
+        changed = True
+
     # 1. Known homophone / split-suffix confusions
     candidates = [(good, bad) for good, bad in _ASR_CONFUSIONS if good in out]
     if candidates:
@@ -132,7 +137,7 @@ def corrupt_bangla_sentence(text: str, rng: random.Random) -> str | None:
         out = out.replace(good, bad, 1)
         changed = True
 
-    # 2. Systematic orthographic noise (ড়->র, ী->ি, ূ->ু, শ/ষ->স, drop ঁ, drop final dari)
+    # 2. Systematic orthographic noise (ড়->র, ী->ি, ূ->ু, শ/ষ->স, ণ->ন, ং->ঙ, drop ঁ)
     ops = []
     if "\u09dc" in out:
         ops.append(lambda s: s.replace("\u09dc", "র", 1))
@@ -146,19 +151,42 @@ def corrupt_bangla_sentence(text: str, rng: random.Random) -> str | None:
         ops.append(lambda s: s.replace("ষ", "স", 1))
     if "ণ" in out:
         ops.append(lambda s: s.replace("ণ", "ন", 1))
-    if "শ" in out and rng.random() < 0.35:
+    if "ং" in out:
+        ops.append(lambda s: s.replace("ং", "ঙ", 1))
+    if "শ" in out and rng.random() < 0.45:
         ops.append(lambda s: s.replace("শ", "স", 1))
 
-    if ops and (not changed or rng.random() < 0.5):
-        fn = rng.choice(ops)
-        new_out = fn(out)
-        if new_out != out:
-            out = new_out
-            changed = True
+    if ops and (not changed or rng.random() < 0.65):
+        rng.shuffle(ops)
+        for fn in ops[: rng.randint(1, 2)]:
+            new_out = fn(out)
+            if new_out != out:
+                out = new_out
+                changed = True
 
     if not changed or out == text:
         return None
     return out
+
+
+def _load_broad_english_vocab(seed_words: tuple[str, ...], banglish_blocklist: set[str]) -> list[str]:
+    """Build a broad (~4,500-word) Apache-2.0 English vocabulary from flan-t5-small's SentencePiece vocab
+    so <mix> learns general Latin-script English preservation rather than memorizing 100 fixed words.
+    """
+    words = {w.lower() for w in seed_words}
+    try:
+        from transformers import AutoTokenizer
+        tok = AutoTokenizer.from_pretrained("google/flan-t5-small")
+        for piece in tok.get_vocab().keys():
+            if not piece.startswith("\u2581"):
+                continue
+            w = piece[1:]
+            if 3 <= len(w) <= 13 and w.isascii() and w.isalpha() and w.islower():
+                if w not in banglish_blocklist:
+                    words.add(w)
+    except Exception:
+        pass
+    return sorted(words)
 
 
 def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205) -> dict:
@@ -196,6 +224,7 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205) -> dict:
     # --- 2. Vashantor / Bangla Dialect Normalization (Apache-2.0): official train / val / test JSONLs ---
     vash_dir = Path(snapshot_download("zmsali/bangla-dialect-normalization", repo_type="dataset", local_dir=str(work_dir / "vashantor")))
     vash_counts = {}
+    vash_std_pool = {"train": [], "validation": [], "test": []}
     for sp in ("train", "validation", "test"):
         cnt = 0
         for line in (vash_dir / f"{sp}.jsonl").read_text(encoding="utf-8").splitlines():
@@ -210,6 +239,7 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205) -> dict:
             dia_bl = normalize_input(row["dialect_banglish"])
             if not std_bn or not dia_bn:
                 continue
+            vash_std_pool[sp].append(std_bn)
             target_struct = f"[{reg}] {std_bn} | {std_en}" if std_en else f"[{reg}] {std_bn}"
             # Dialect in Bengali script -> Region + Standard Bangla + English gloss
             splits[sp].append({"mode": MODE_DIALECT, "src": dia_bn, "tgt": target_struct, "source": "vashantor_bn", "region": reg})
@@ -219,11 +249,13 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205) -> dict:
             # Standard Banglish -> Standard Bangla (bonus clean <bn> pair)
             if std_bl and sp == "train":
                 splits[sp].append({"mode": MODE_BN, "src": std_bl, "tgt": std_bn, "source": "vashantor_std_bn"})
-            # Upsample training dialect pairs 2x so dialect capacity stays sharp alongside 100k+ Banglish rows
+            # Upsample training dialect pairs (4x Bangla, 3x Banglish) so 5-region capacity stays sharp alongside Banglish rows
             if sp == "train":
-                splits[sp].append({"mode": MODE_DIALECT, "src": dia_bn, "tgt": target_struct, "source": "vashantor_bn_up", "region": reg})
+                for _ in range(3):
+                    splits[sp].append({"mode": MODE_DIALECT, "src": dia_bn, "tgt": target_struct, "source": "vashantor_bn_up", "region": reg})
                 if dia_bl:
-                    splits[sp].append({"mode": MODE_DIALECT, "src": dia_bl, "tgt": target_struct, "source": "vashantor_bl_up", "region": reg})
+                    for _ in range(2):
+                        splits[sp].append({"mode": MODE_DIALECT, "src": dia_bl, "tgt": target_struct, "source": "vashantor_bl_up", "region": reg})
             cnt += 1
         vash_counts[sp] = cnt
     stats["vashantor"] = vash_counts
@@ -255,7 +287,7 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205) -> dict:
 
     # Sample single-word + short multi-word Banglish phrases from Aksharantar (strictly split-isolated!)
     aksh_counts = {}
-    for sp, cap_single, cap_phrase in (("train", 45000, 35000), ("validation", 1000, 500), ("test", 1500, 500)):
+    for sp, cap_single, cap_phrase in (("train", 25000, 25000), ("validation", 1000, 500), ("test", 1500, 500)):
         pool = word_pairs[sp]
         rng.shuffle(pool)
         for en_w, bn_w in pool[:cap_single]:
@@ -274,28 +306,57 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205) -> dict:
     stats["aksharantar"] = aksh_counts
 
     # --- 4. Code-Mixed Bangla + English (<mix> mode) with strict word-pair split separation ---
-    en_words = list(_MIX_ENGLISH_WORDS)
-    rng.shuffle(en_words)
-    n_en = len(en_words)
+    # Collect common Banglish tokens from BanglaTLit train so English vocab never collides with native Banglish words.
+    banglish_freq: dict[str, int] = {}
+    for bl_s, _ in tlit_bn_pool["train"]:
+        for tok in bl_s.lower().split():
+            if tok.isascii() and tok.isalpha():
+                banglish_freq[tok] = banglish_freq.get(tok, 0) + 1
+    seed_en_set = {w.lower() for w in _MIX_ENGLISH_WORDS}
+    banglish_blocklist = (
+        {w for w, c in banglish_freq.items() if c >= 25 and w not in seed_en_set}
+        | set(_BN_SIMPLE_PHON.values())
+    )
+
+    # Split core everyday words 80/10/10 + expand with broad flan-t5 English vocab (also strictly split 80/10/10)
+    core_en = list(dict.fromkeys(_MIX_ENGLISH_WORDS))
+    rng.shuffle(core_en)
+    nc = len(core_en)
+    broad_extra = [w for w in _load_broad_english_vocab(_MIX_ENGLISH_WORDS, banglish_blocklist) if w not in seed_en_set]
+    rng.shuffle(broad_extra)
+    nb = len(broad_extra)
     en_splits = {
-        "train": en_words[: int(0.8 * n_en)],
-        "validation": en_words[int(0.8 * n_en): int(0.9 * n_en)],
-        "test": en_words[int(0.9 * n_en):],
+        "train": core_en[: int(0.8 * nc)] + broad_extra[: int(0.8 * nb)],
+        "validation": core_en[int(0.8 * nc): int(0.9 * nc)] + broad_extra[int(0.8 * nb): int(0.9 * nb)],
+        "test": core_en[int(0.9 * nc):] + broad_extra[int(0.9 * nb): int(0.9 * nb) + 120],
     }
+    stats["mix_english_vocab"] = {k: len(v) for k, v in en_splits.items()}
+
     mix_counts = {}
-    for sp, n_tmpl, n_inject in (("train", 16000, 28000), ("validation", 400, 600), ("test", 500, 600)):
+    mix_clean_pool = {"train": [], "validation": [], "test": []}
+    for sp, n_tmpl, n_inject in (("train", 18000, 32000), ("validation", 400, 600), ("test", 500, 600)):
         ew = en_splits[sp]
+        # Keep core everyday words well-represented in test/val while training broadly across thousands of English words
+        ew_core = core_en[int(0.9 * nc):] if sp == "test" else (core_en[int(0.8 * nc): int(0.9 * nc)] if sp == "validation" else core_en[: int(0.8 * nc)])
         added = 0
         # 4a. Structured Bangladeshi code-mixed templates (<English>-এ / -টা / -এর / -গুলো)
         for _ in range(n_tmpl):
-            w1, w2 = rng.sample(ew, 2)
+            if sp == "train":
+                w1 = rng.choice(ew_core) if rng.random() < 0.25 else rng.choice(ew)
+                w2 = rng.choice(ew)
+                while w2 == w1:
+                    w2 = rng.choice(ew)
+            else:
+                w1, w2 = rng.sample(ew_core if (rng.random() < 0.5 and len(ew_core) >= 2) else ew, 2)
             tmpl_src, tmpl_tgt = rng.choice(_MIX_TEMPLATES)
+            tgt_s = tmpl_tgt.format(w1=w1, w2=w2)
             splits[sp].append({
                 "mode": MODE_MIX,
                 "src": tmpl_src.format(w1=w1, w2=w2),
-                "tgt": tmpl_tgt.format(w1=w1, w2=w2),
+                "tgt": tgt_s,
                 "source": "mix_template",
             })
+            mix_clean_pool[sp].append(tgt_s)
             added += 1
             # Contrastive <bn> pair on same English words when transliterated to Bengali loanword
             if sp == "train" and w1 in _EN_TO_BN_LOAN and w2 in _EN_TO_BN_LOAN and rng.random() < 0.35:
@@ -312,43 +373,50 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205) -> dict:
             for _ in range(min(n_inject, len(tpool) * 2)):
                 bl_s, bn_s = rng.choice(tpool)
                 bl_toks, bn_toks = bl_s.split(), bn_s.split()
+                pick_pool = ew_core if (sp != "train" and rng.random() < 0.5 and ew_core) else ew
                 if len(bl_toks) < 3 or len(bl_toks) != len(bn_toks):
                     # Append a clean code-mixed English clause
-                    w1 = rng.choice(ew)
+                    w1 = rng.choice(pick_pool)
                     suffix_src, suffix_tgt = rng.choice([
                         (f"{w1} er jonno", f"{w1}-এর জন্য"),
                         (f"{w1} e", f"{w1}-এ"),
                         (f"{w1} ta", f"{w1}-টা"),
                         (f"{w1} check kore", f"{w1} check করে"),
                     ])
+                    tgt_s = f"{bn_s} {suffix_tgt}"
                     splits[sp].append({
                         "mode": MODE_MIX,
                         "src": f"{bl_s} {suffix_src}",
-                        "tgt": f"{bn_s} {suffix_tgt}",
+                        "tgt": tgt_s,
                         "source": "mix_clause",
                     })
+                    mix_clean_pool[sp].append(tgt_s)
                 else:
                     # Replace 1-2 positions with genuine English words kept identically in target
                     idxs = rng.sample(range(len(bl_toks)), min(rng.randint(1, 2), len(bl_toks)))
                     new_bl, new_bn = list(bl_toks), list(bn_toks)
                     for ix in idxs:
-                        w = rng.choice(ew)
+                        w = rng.choice(pick_pool)
                         new_bl[ix] = w
                         new_bn[ix] = w
+                    tgt_s = " ".join(new_bn)
                     splits[sp].append({
                         "mode": MODE_MIX,
                         "src": " ".join(new_bl),
-                        "tgt": " ".join(new_bn),
+                        "tgt": tgt_s,
                         "source": "mix_inline",
                     })
+                    mix_clean_pool[sp].append(tgt_s)
                 added += 1
         mix_counts[sp] = added
     stats["mix"] = mix_counts
 
-    # --- 5. Noisy ASR / Spelling / Homophone Repair (<fix> mode) from split-isolated clean Bangla ---
+    # --- 5. Noisy ASR / Spelling / Homophone Repair (<fix> mode) from split-isolated clean Bangla & BN+EN mixed ---
     fix_counts = {}
-    for sp, cap in (("train", 35000), ("validation", 800), ("test", 1000)):
-        clean_sents = [bn for _, bn in tlit_bn_pool[sp]]
+    for sp, cap in (("train", 40000), ("validation", 800), ("test", 1000)):
+        # Combine formal Standard Bangla (with dari) + BanglaTLit + code-mixed BN+EN sentences so <fix> handles real dictation!
+        std_sents = [s if s.endswith(("।", "?", "!")) else s + "।" for s in vash_std_pool[sp]]
+        clean_sents = [bn for _, bn in tlit_bn_pool[sp]] + std_sents + mix_clean_pool[sp][: max(200, cap // 3)]
         rng.shuffle(clean_sents)
         added = 0
         for sent in clean_sents:
@@ -358,8 +426,8 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205) -> dict:
             if noisy:
                 splits[sp].append({"mode": MODE_FIX, "src": noisy, "tgt": sent, "source": "fix_asr"})
                 added += 1
-                # Also teach identity preservation (~15% clean inputs stay unchanged!)
-                if rng.random() < 0.15 and added < cap:
+                # Also teach identity preservation (~20% clean inputs stay unchanged!)
+                if rng.random() < 0.20 and added < cap:
                     splits[sp].append({"mode": MODE_FIX, "src": sent, "tgt": sent, "source": "fix_identity"})
                     added += 1
         fix_counts[sp] = added

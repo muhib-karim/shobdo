@@ -57,8 +57,12 @@ class RMSNorm(nn.Module):
         self.eps = eps
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        var = x.float().pow(2).mean(-1, keepdim=True)
-        return (x.float() * torch.rsqrt(var + self.eps)).to(x.dtype) * self.weight
+        if x.dtype == torch.float32:
+            var = x.pow(2).mean(-1, keepdim=True)
+            return x * torch.rsqrt(var + self.eps) * self.weight
+        xf = x.float()
+        var = xf.pow(2).mean(-1, keepdim=True)
+        return (xf * torch.rsqrt(var + self.eps)).to(x.dtype) * self.weight
 
 
 def build_rope_cache(max_len: int, head_dim: int, device: torch.device | None = None):
@@ -70,8 +74,11 @@ def build_rope_cache(max_len: int, head_dim: int, device: torch.device | None = 
 
 def apply_rope(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor) -> torch.Tensor:
     # x: [B, H, T, D], cos/sin: [T, D//2]
-    c = cos[None, None, : x.shape[2], :].to(x.dtype)
-    s = sin[None, None, : x.shape[2], :].to(x.dtype)
+    c = cos[None, None, : x.shape[2], :]
+    s = sin[None, None, : x.shape[2], :]
+    if c.dtype != x.dtype:
+        c = c.to(x.dtype)
+        s = s.to(x.dtype)
     x1, x2 = x[..., 0::2], x[..., 1::2]
     return torch.stack((x1 * c - x2 * s, x1 * s + x2 * c), dim=-1).flatten(-2)
 

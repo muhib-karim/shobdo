@@ -21,7 +21,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from shobdo_sense.frontend import MODE_FIX, encode_source  # noqa: E402
+from shobdo_sense.frontend import MODE_FIX, encode_source, normalize_input  # noqa: E402
 
 
 def edit_distance(a: list, b: list) -> int:
@@ -64,9 +64,9 @@ def corrupt_dictation_bn(text: str, rng: random.Random) -> str:
 
 def score_lists(refs: list[str], hyps: list[str]) -> dict:
     ced = ctot = wed = wtot = exact = 0
-    for r, h in zip(refs, hyps):
-        rc = " ".join(r.split())
-        hc = " ".join(h.split())
+    norm_refs = [normalize_input(r) for r in refs]
+    norm_hyps = [normalize_input(h) for h in hyps]
+    for rc, hc in zip(norm_refs, norm_hyps):
         if rc == hc:
             exact += 1
         ced += edit_distance(list(rc.replace(" ", "")), list(hc.replace(" ", "")))
@@ -75,14 +75,14 @@ def score_lists(refs: list[str], hyps: list[str]) -> dict:
         wed += edit_distance(rw, hw)
         wtot += max(len(rw), 1)
     res = {
-        "n": len(refs),
+        "n": len(norm_refs),
         "cer_pct": round(100.0 * ced / max(ctot, 1), 2),
         "wer_pct": round(100.0 * wed / max(wtot, 1), 2),
-        "exact_pct": round(100.0 * exact / max(len(refs), 1), 2),
+        "exact_pct": round(100.0 * exact / max(len(norm_refs), 1), 2),
     }
     try:
         import sacrebleu
-        res["chrf2"] = round(float(sacrebleu.corpus_chrf(hyps, [refs], word_order=2).score), 2)
+        res["chrf2"] = round(float(sacrebleu.corpus_chrf(norm_hyps, [norm_refs], word_order=2).score), 2)
     except Exception:
         pass
     return res

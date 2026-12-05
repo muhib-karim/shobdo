@@ -311,8 +311,10 @@ document.getElementById("phono-speak-btn").addEventListener("click", () => {
 
 // --- Samples + Committed Benchmark Report ---
 const SAMPLE_MANIFEST = [
-  { file: "01_tagore_female.wav", title: "Tagore verse (Female, Polished)", text: "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।" },
-  { file: "02_everyday_male.wav", title: "Everyday Bangla (Male, Polished)", text: "বাংলাদেশ ও পশ্চিমবঙ্গের কোটি মানুষের ভাষা বাংলা। আজ ব্রাউজারের ভেতরেই শোনা যাচ্ছে শব্দ ভয়েস।" },
+  { file: "01_tagore_female.wav", title: "Tagore verse (Female, v0.1 Spectral + Polish)", text: "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।" },
+  { file: "06_v02_gan_tagore_female.wav", title: "Tagore verse (Female, v0.2 Adversarial GAN + Polish)", text: "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।" },
+  { file: "02_everyday_male.wav", title: "Everyday Bangla (Male, v0.1 Spectral + Polish)", text: "বাংলাদেশ ও পশ্চিমবঙ্গের কোটি মানুষের ভাষা বাংলা। আজ ব্রাউজারের ভেতরেই শোনা যাচ্ছে শব্দ ভয়েস।" },
+  { file: "07_v02_gan_everyday_male.wav", title: "Everyday Bangla (Male, v0.2 Adversarial GAN + Polish)", text: "বাংলাদেশ ও পশ্চিমবঙ্গের কোটি মানুষের ভাষা বাংলা। আজ ব্রাউজারের ভেতরেই শোনা যাচ্ছে শব্দ ভয়েস।" },
   { file: "03_minimal_pairs_female.wav", title: "Minimal pairs (Female, Polished)", text: "বাড়ি আর বারি, কাঁটা আর কাটা, ছোট গল্প আর বড় স্বপ্ন।" },
   { file: "04_polish_before.wav", title: "Before Bangla DSP Polish (Raw v0.1)", text: "শান্তি, শিক্ষা, বিজ্ঞান ও স্বাধীন দেশের মানুষ।" },
   { file: "05_polish_after.wav", title: "After Bangla DSP Polish (v0.1)", text: "শান্তি, শিক্ষা, বিজ্ঞান ও স্বাধীন দেশের মানুষ।" },
@@ -364,6 +366,23 @@ async function loadReport() {
       regionRows += `<tr><td>${reg}</td><td>${m.cer_pct}%</td><td>${m.wer_pct}%</td><td>${m.bleu}</td><td>${m.region_acc_pct}%</td><td>${pubBanglaT5[reg] || "n/a"}</td></tr>`;
     }
 
+    const lp = v.interpretability?.lesion_paradox;
+    const lesionHtml = lp ? `
+      <h3>Mechanistic Interpretability: Acoustic Attention Paradox (<a href="./inside.html">open Inside X-Ray Lab</a>)</h3>
+      <div class="phonology-table-wrap"><table class="data-table">
+        <thead><tr><th>Sublayer Intervention (${lp.n_sentences} held-out Bengali sentences)</th><th>PER</th><th>CER</th><th>WER</th></tr></thead>
+        <tbody>
+          <tr><td>Full published v0.2 GAN (all 11 blocks active)</td><td><strong>${lp.full_v02?.per_pct}%</strong></td><td>${lp.full_v02?.cer_pct}%</td><td>${lp.full_v02?.wer_pct}%</td></tr>
+          <tr><td>Mute ALL 5 Acoustic self-attentions (${v.interpretability?.acoustic_attention_pct ?? "16.4"}% weights OFF)</td><td><strong>${lp.mute_all_5_acoustic_attentions?.per_pct}%</strong></td><td>${lp.mute_all_5_acoustic_attentions?.cer_pct}%</td><td>${lp.mute_all_5_acoustic_attentions?.wer_pct}%</td></tr>
+          <tr><td>Mute Acoustic blocks 1 to 3 Conv+FFN (contrast control)</td><td><strong>${lp.mute_acoustic_1_to_3_conv_ffn?.per_pct}%</strong></td><td>${lp.mute_acoustic_1_to_3_conv_ffn?.cer_pct}%</td><td>${lp.mute_acoustic_1_to_3_conv_ffn?.wer_pct}%</td></tr>
+        </tbody>
+      </table></div>` : "";
+
+    const reval = data.rambler_eval;
+    const ramblerHtml = reval ? `
+      <h3>Zero-Shot Out-of-Domain Dictation Transfer (Rambler-Bangla, ${reval.n} utterances)</h3>
+      <p>Evaluated strictly zero-shot on <code>${reval.dataset}</code>: raw noisy CER <strong>${reval.before_cer_pct}%</strong> (WER ${reval.before_wer_pct}%) -> Shobdo Sense <code>&lt;fix&gt;</code> CER <strong>${reval.after_cer_pct}%</strong>, WER <strong>${reval.after_wer_pct}%</strong>, chrF++ <strong>${reval.after_chrf2}</strong>.</p>` : "";
+
     box.innerHTML = `
       <h2>Shobdo Voice: Bangla Phonology &amp; Articulatory Ablations</h2>
       <p>Trained on <code>SPRINGLab/IndicTTS_Bengali</code> (CC-BY-4.0, 15.06 h studio male + female) starting from <code>n4ze3m/tiny-voca</code> (4.53M params, Apache-2.0). Evaluated on ${v.asr_eval?.human_recordings?.overall?.n_sentences ?? "held-out"} unseen sentences with an independent Bengali Whisper ASR judge (<code>bangla-speech-processing/BanglaASR</code>). Browser ONNX size: <strong>${v.onnx_export?.size_mb ?? "n/a"} MB</strong>, measured at <strong>${v.onnx_export?.cpu_1t_realtime_factor ?? "n/a"}× real-time</strong> on 1 CPU thread.</p>
@@ -371,8 +390,9 @@ async function loadReport() {
         <thead><tr><th>Model / Ablation</th><th>PER</th><th>CER</th><th>WER</th><th>ড় flap acc.</th><th>ট retroflex acc.</th></tr></thead>
         <tbody>${voiceRows}</tbody>
       </table></div>
+      ${lesionHtml}
 
-      <h2>Shobdo Sense: Multi-Task Benchmarks (~${s.onnx_export?.total_mb ?? "40"} MB INT8 ONNX)</h2>
+      <h2>Shobdo Sense: Multi-Task Benchmarks (${s.onnx_export?.total_mb ?? "39"} MB INT8 ONNX)</h2>
       <p>Architecture: 3×4 looped character + 20-dim Bangla-Latin articulatory encoder paired with an 8-layer KV-cached <code>google/flan-t5-small</code> decoder (${s.params ? (s.params / 1e6).toFixed(2) + "M" : "n/a"} params, 3-point SWA cosine-tail soup, ${s.onnx_export?.cpu_1t_tokens_per_sec ?? "n/a"} tok/s on 1 CPU thread).</p>
       <div class="phonology-table-wrap"><table class="data-table">
         <thead><tr><th>Held-out Benchmark</th><th>Items</th><th>CER</th><th>WER</th><th>chrF++</th><th>Task metric</th></tr></thead>
@@ -392,10 +412,11 @@ async function loadReport() {
         <thead><tr><th>Region</th><th>Shobdo CER</th><th>Shobdo WER</th><th>Shobdo BLEU</th><th>Region Acc</th><th>Published BanglaT5 (CER/WER/BLEU)</th></tr></thead>
         <tbody>${regionRows}</tbody>
       </table></div>` : ""}
+      ${ramblerHtml}
 
       <h2>Known limits &amp; honest caveats</h2>
       <ul>
-        <li><strong>Accent &amp; dialect of Voice v0.1:</strong> <code>SPRINGLab/IndicTTS_Bengali</code> reflects Standard Indian Bengali (<code>bn-IN</code>) studio speech. Adding a CC-BY-4.0 Bangladeshi (<code>bn-BD</code>) studio voice is planned for v0.2.</li>
+        <li><strong>Accent &amp; dialect of Shobdo Voice:</strong> <code>SPRINGLab/IndicTTS_Bengali</code> reflects Standard Indian Bengali (<code>bn-IN</code>) studio speech. Adding a CC-BY-4.0 Bangladeshi (<code>bn-BD</code>) studio voice is a planned next milestone; we intentionally did not mix CC-BY-SA-4.0 audio into Apache-2.0 weights.</li>
         <li><strong>Automated ASR is not a human ear:</strong> Whisper ASR confirms intelligibility and phoneme separation, not natural prosody or emotional expressiveness.</li>
         <li><strong>Rule-based schwa exceptions:</strong> Uncommon archaic words and novel proper nouns may still retain or drop an unexpected medial schwa in the deterministic front-end.</li>
         <li><strong>Synthetic code-mix &amp; repair bounds:</strong> <code>&lt;mix&gt;</code> and <code>&lt;fix&gt;</code> evaluate on held-out lexical items and corruption templates; real-world spontaneous speech errors will be broader and are tracked in <code>Rambler-Bangla</code>.</li>

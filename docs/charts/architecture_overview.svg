@@ -5,7 +5,7 @@
   <text x="28" y="59" font-family="Inter, -apple-system, sans-serif" font-size="12.5" fill="#525A64">Both models share deterministic Python/JS front-ends (100% bit-for-bit verified) and run locally via ONNX Runtime.</text>
   <rect x="24" y="80" width="912" height="132" rx="8" fill="#FDFCF9" stroke="#D8D1C4"/>
   <rect x="24" y="80" width="6" height="132" rx="2" fill="#B62E2C"/>
-  <text x="44" y="104" font-family="Inter, sans-serif" font-size="14" font-weight="700" fill="#B62E2C">1. Shobdo Voice (4.53M params, ~19 MB ONNX, 24 kHz)</text>
+  <text x="44" y="104" font-family="Inter, sans-serif" font-size="14" font-weight="700" fill="#B62E2C">1. Shobdo Voice (4.53M params, 22.55 MB ONNX, 24 kHz)</text>
   <rect x="44" y="118" width="156" height="78" rx="6" fill="#F7F5EF" stroke="#D8D1C4"/>
   <text x="54" y="138" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#15181C">Bengali Script</text>
   <text x="54" y="157" font-family="Inter, sans-serif" font-size="11" fill="#525A64">Schwa deletion, harmony,</text>
@@ -36,7 +36,7 @@
   <text x="774" y="173" font-family="Inter, sans-serif" font-size="11" fill="#525A64">24 kHz Bangla DSP Polish</text>
   <rect x="24" y="230" width="912" height="136" rx="8" fill="#FDFCF9" stroke="#D8D1C4"/>
   <rect x="24" y="230" width="6" height="136" rx="2" fill="#15624B"/>
-  <text x="44" y="254" font-family="Inter, sans-serif" font-size="14" font-weight="700" fill="#15624B">2. Shobdo Sense (~39M params, ~40 MB INT8 ONNX in 2 files)</text>
+  <text x="44" y="254" font-family="Inter, sans-serif" font-size="14" font-weight="700" fill="#15624B">2. Shobdo Sense (37.36M params, 39.01 MB INT8 ONNX in 2 files)</text>
   <rect x="44" y="268" width="156" height="80" rx="6" fill="#F7F5EF" stroke="#D8D1C4"/>
   <text x="54" y="288" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#15181C">Unified Input + Tag</text>
   <text x="54" y="307" font-family="Inter, sans-serif" font-size="11" fill="#525A64">&lt;bn&gt;, &lt;mix&gt;, &lt;dialect&gt;,</text>
