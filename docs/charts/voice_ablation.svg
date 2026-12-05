@@ -1,50 +1,54 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 456" role="img" aria-label="Shobdo Voice Bengali ASR ablation chart (PER and CER, lower is better)">
-  <rect width="940" height="456" rx="10" fill="#F8F9FA" stroke="#DCE2EA" stroke-width="1.2"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 496" role="img" aria-label="Shobdo Voice Bengali ASR ablation chart (PER and CER, lower is better)">
+  <rect width="940" height="496" rx="10" fill="#F8F9FA" stroke="#DCE2EA" stroke-width="1.2"/>
 
-  <text x="26" y="34" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="17" font-weight="800" fill="#0B132B">Shobdo Voice: Controlled Bengali Ablations (Independent BanglaASR Judge)</text>
-  <text x="26" y="56" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#475569">Phoneme Error Rate (PER, solid bar) and Character Error Rate (CER, thin lower bar) on 140 unseen IndicTTS test sentences. Lower is better.</text>
-  <line x1="345.0" y1="74" x2="345.0" y2="418" stroke="#E2E8F0" stroke-width="1"/>
-  <text x="345.0" y="438" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">0%</text>
-  <line x1="437.0" y1="74" x2="437.0" y2="418" stroke="#E2E8F0" stroke-width="1"/>
-  <text x="437.0" y="438" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">16%</text>
-  <line x1="529.0" y1="74" x2="529.0" y2="418" stroke="#E2E8F0" stroke-width="1"/>
-  <text x="529.0" y="438" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">32%</text>
-  <line x1="621.0" y1="74" x2="621.0" y2="418" stroke="#E2E8F0" stroke-width="1"/>
-  <text x="621.0" y="438" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">48%</text>
-  <line x1="713.0" y1="74" x2="713.0" y2="418" stroke="#E2E8F0" stroke-width="1"/>
-  <text x="713.0" y="438" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">64%</text>
-  <line x1="805.0" y1="74" x2="805.0" y2="418" stroke="#E2E8F0" stroke-width="1"/>
-  <text x="805.0" y="438" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">80%</text>
-  <text x="333" y="102" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" fill="#0B132B">Human studio recordings (IndicTTS ref)</text>
-  <rect x="345" y="88" width="47.0" height="15" rx="3" fill="#475569"/>
-  <rect x="345" y="105" width="60.1" height="7" rx="2" fill="#0B132B" opacity="0.25"/>
-  <text x="413.1" y="102" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#0B132B">PER 8.18% / CER 10.46%</text>
-  <text x="333" y="142" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" fill="#0B132B">Step 0: Articulatory transplant (0 steps)</text>
-  <rect x="345" y="128" width="211.8" height="15" rx="3" fill="#9A5B13"/>
-  <rect x="345" y="145" width="411.6" height="7" rx="2" fill="#0B132B" opacity="0.25"/>
-  <text x="764.6" y="142" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#0B132B">PER 36.84% / CER 71.58%</text>
-  <text x="333" y="182" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" fill="#0B132B">Ablation: Literal grapheme G2P (3k steps)</text>
-  <rect x="345" y="168" width="53.1" height="15" rx="3" fill="#E5989B"/>
-  <rect x="345" y="185" width="66.9" height="7" rx="2" fill="#0B132B" opacity="0.25"/>
-  <text x="419.9" y="182" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#0B132B">PER 9.23% / CER 11.63%</text>
-  <text x="333" y="222" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" fill="#0B132B">Ablation: Plain English copy start (3k steps)</text>
-  <rect x="345" y="208" width="54.6" height="15" rx="3" fill="#E5989B"/>
-  <rect x="345" y="225" width="76.0" height="7" rx="2" fill="#0B132B" opacity="0.25"/>
-  <text x="429.0" y="222" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#0B132B">PER 9.50% / CER 13.21%</text>
-  <text x="333" y="262" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" fill="#0B132B">Shobdo Voice spectral raw (no Polish)</text>
-  <rect x="345" y="248" width="45.6" height="15" rx="3" fill="#C81D25"/>
-  <rect x="345" y="265" width="62.6" height="7" rx="2" fill="#0B132B" opacity="0.25"/>
-  <text x="415.6" y="262" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#0B132B">PER 7.93% / CER 10.88%</text>
-  <text x="333" y="302" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" fill="#0B132B">Shobdo Voice spectral + Bangla Polish</text>
-  <rect x="345" y="288" width="44.9" height="15" rx="3" fill="#6EB29C"/>
-  <rect x="345" y="305" width="62.3" height="7" rx="2" fill="#0B132B" opacity="0.25"/>
-  <text x="415.3" y="302" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#0B132B">PER 7.80% / CER 10.83%</text>
-  <text x="333" y="342" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" fill="#0B132B">Shobdo Voice adversarial GAN raw</text>
-  <rect x="345" y="328" width="43.1" height="15" rx="3" fill="#C81D25"/>
-  <rect x="345" y="345" width="58.6" height="7" rx="2" fill="#0B132B" opacity="0.25"/>
-  <text x="411.6" y="342" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#0B132B">PER 7.50% / CER 10.20%</text>
-  <text x="333" y="382" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" fill="#0B132B">Shobdo Voice adversarial GAN + Polish</text>
-  <rect x="345" y="368" width="43.2" height="15" rx="3" fill="#0E6B50"/>
-  <rect x="345" y="385" width="59.6" height="7" rx="2" fill="#0B132B" opacity="0.25"/>
-  <text x="412.6" y="382" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#0B132B">PER 7.51% / CER 10.37%</text>
+  <text x="26.0" y="34.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="17" font-weight="800" fill="#0B132B">Shobdo Voice: Controlled Bengali Ablations (Independent BanglaASR Judge)</text>
+  <text x="26.0" y="56.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#475569">Phoneme Error Rate (PER, solid bar) and Character Error Rate (CER, thin lower bar) on 140 unseen IndicTTS test sentences. Lower is better.</text>
+  <line x1="345.0" y1="74.0" x2="345.0" y2="458.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="345.0" y="476.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">0%</text>
+  <line x1="437.0" y1="74.0" x2="437.0" y2="458.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="437.0" y="476.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">16%</text>
+  <line x1="529.0" y1="74.0" x2="529.0" y2="458.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="529.0" y="476.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">32%</text>
+  <line x1="621.0" y1="74.0" x2="621.0" y2="458.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="621.0" y="476.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">48%</text>
+  <line x1="713.0" y1="74.0" x2="713.0" y2="458.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="713.0" y="476.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">64%</text>
+  <line x1="805.0" y1="74.0" x2="805.0" y2="458.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="805.0" y="476.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">80%</text>
+  <text x="333.0" y="102.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" fill="#0B132B">Human studio recordings (IndicTTS ref)</text>
+  <rect x="345.0" y="88.0" width="47.0" height="15.0" rx="3" fill="#475569"/>
+  <rect x="345.0" y="105.0" width="60.1" height="7.0" rx="2" opacity="0.25" fill="#0B132B"/>
+  <text x="413.1" y="102.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#0B132B">PER 8.18% / CER 10.46%</text>
+  <text x="333.0" y="142.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" fill="#0B132B">Step 0: Articulatory transplant (0 steps)</text>
+  <rect x="345.0" y="128.0" width="211.8" height="15.0" rx="3" fill="#9A5B13"/>
+  <rect x="345.0" y="145.0" width="411.6" height="7.0" rx="2" opacity="0.25" fill="#0B132B"/>
+  <text x="764.6" y="142.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#0B132B">PER 36.84% / CER 71.58%</text>
+  <text x="333.0" y="182.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" fill="#0B132B">Ablation: Literal grapheme G2P (3k steps)</text>
+  <rect x="345.0" y="168.0" width="53.1" height="15.0" rx="3" fill="#E5989B"/>
+  <rect x="345.0" y="185.0" width="66.9" height="7.0" rx="2" opacity="0.25" fill="#0B132B"/>
+  <text x="419.9" y="182.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#0B132B">PER 9.23% / CER 11.63%</text>
+  <text x="333.0" y="222.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" fill="#0B132B">Ablation: Plain English copy start (3k steps)</text>
+  <rect x="345.0" y="208.0" width="54.6" height="15.0" rx="3" fill="#E5989B"/>
+  <rect x="345.0" y="225.0" width="76.0" height="7.0" rx="2" opacity="0.25" fill="#0B132B"/>
+  <text x="429.0" y="222.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#0B132B">PER 9.50% / CER 13.21%</text>
+  <text x="333.0" y="262.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" fill="#0B132B">Shobdo Voice spectral raw (no Polish)</text>
+  <rect x="345.0" y="248.0" width="45.6" height="15.0" rx="3" fill="#C81D25"/>
+  <rect x="345.0" y="265.0" width="62.6" height="7.0" rx="2" opacity="0.25" fill="#0B132B"/>
+  <text x="415.6" y="262.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#0B132B">PER 7.93% / CER 10.88%</text>
+  <text x="333.0" y="302.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" fill="#0B132B">Shobdo Voice spectral + Bangla Polish</text>
+  <rect x="345.0" y="288.0" width="44.9" height="15.0" rx="3" fill="#6EB29C"/>
+  <rect x="345.0" y="305.0" width="62.3" height="7.0" rx="2" opacity="0.25" fill="#0B132B"/>
+  <text x="415.3" y="302.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#0B132B">PER 7.80% / CER 10.83%</text>
+  <text x="333.0" y="342.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" fill="#0B132B">Shobdo Voice adversarial GAN raw</text>
+  <rect x="345.0" y="328.0" width="43.1" height="15.0" rx="3" fill="#C81D25"/>
+  <rect x="345.0" y="345.0" width="58.6" height="7.0" rx="2" opacity="0.25" fill="#0B132B"/>
+  <text x="411.6" y="342.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#0B132B">PER 7.50% / CER 10.20%</text>
+  <text x="333.0" y="382.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" fill="#0B132B">Shobdo Voice adversarial GAN + Polish</text>
+  <rect x="345.0" y="368.0" width="43.2" height="15.0" rx="3" fill="#0E6B50"/>
+  <rect x="345.0" y="385.0" width="59.6" height="7.0" rx="2" opacity="0.25" fill="#0B132B"/>
+  <text x="412.6" y="382.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#0B132B">PER 7.51% / CER 10.37%</text>
+  <text x="333.0" y="422.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" fill="#0B132B">Shobdo Voice Lite (3.94M SE-FiLM + GAN)</text>
+  <rect x="345.0" y="408.0" width="44.9" height="15.0" rx="3" fill="#0B132B"/>
+  <rect x="345.0" y="425.0" width="63.0" height="7.0" rx="2" opacity="0.25" fill="#0B132B"/>
+  <text x="416.0" y="422.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#0B132B">PER 7.81% / CER 10.95%</text>
 </svg>

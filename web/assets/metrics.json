@@ -71,14 +71,14 @@
         "dataset_revision": "indictts_bengali_ccby4",
         "limit": null,
         "sources": {
-          "train": "03b63992d223009a431e528993ef695c8c56bfea503770b45a474703a9ee9be2",
-          "validation": "ff646652a9e61856649ff39faffe00158484e1df37a435411d15ffe41d8aed19",
-          "test": "36a54b15caa71b51be96f92d87e4db3d00177180f2a57bef7d9624946cfb52b9"
+          "train": "5409f70b15c3e7a9d42dfe91ae565127474a9687378e47368e69d9c16bea6461",
+          "validation": "c16613bee4363f6d457643ade8f7c48da8925e3476a1dfe29a91b45a97f01f85",
+          "test": "0207a5a83723cfabd696057e2e67c6516e9cff549e0a3151fd9061233e921d1f"
         }
       },
-      "fingerprint": "a42ba3c0d7457ddc912be5b1d5d6e8ef9844f46fd51756b05adb6c4ede38fac2",
+      "fingerprint": "33659ae44b43ba36c5904ef133caa16edca355cc43c512ad4a529b717354daf5",
       "complete": true,
-      "acoustic_root": "/content/shobdo/voice_run/features",
+      "acoustic_root": "/content/shobdo_v02_voice/work/features",
       "limits": {
         "max_weak_phone_fraction": 0.25,
         "min_token_probability": 0.5,
@@ -88,9 +88,9 @@
         "max_phones_per_second": 30.0
       },
       "counts": {
-        "train": 7176,
-        "validation": 315,
-        "test": 317
+        "train": 8270,
+        "validation": 364,
+        "test": 363
       }
     },
     "alignment_naive": {
@@ -1042,14 +1042,466 @@
           }
         ],
         "elapsed_s": 26.7
+      },
+      "shobdo_lite_gan_polish": {
+        "overall": {
+          "n_sentences": 140,
+          "cer_pct": 10.95,
+          "wer_pct": 38.77,
+          "per_pct": 7.81,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 95.41,
+            "dental_d": 90.76,
+            "dental_t": 93.33,
+            "retroflex_d": 70.97,
+            "retroflex_flap": 64.58,
+            "retroflex_t": 90.41
+          },
+          "contrast_counts": {
+            "alveolar_r": 675,
+            "dental_t": 405,
+            "retroflex_d": 31,
+            "retroflex_t": 146,
+            "dental_d": 249,
+            "retroflex_flap": 48
+          }
+        },
+        "by_voice": {
+          "female": {
+            "n_sentences": 70,
+            "cer_pct": 12.52,
+            "wer_pct": 42.45,
+            "per_pct": 9.22,
+            "contrast_accuracy_pct": {
+              "alveolar_r": 94.74,
+              "dental_d": 85.95,
+              "dental_t": 93.98,
+              "retroflex_d": 84.62,
+              "retroflex_flap": 55.0,
+              "retroflex_t": 90.41
+            },
+            "contrast_counts": {
+              "alveolar_r": 342,
+              "dental_t": 216,
+              "retroflex_d": 13,
+              "retroflex_t": 73,
+              "dental_d": 121,
+              "retroflex_flap": 20
+            }
+          },
+          "male": {
+            "n_sentences": 70,
+            "cer_pct": 9.26,
+            "wer_pct": 34.98,
+            "per_pct": 6.3,
+            "contrast_accuracy_pct": {
+              "alveolar_r": 96.1,
+              "dental_d": 95.31,
+              "dental_t": 92.59,
+              "retroflex_d": 61.11,
+              "retroflex_flap": 71.43,
+              "retroflex_t": 90.41
+            },
+            "contrast_counts": {
+              "alveolar_r": 333,
+              "dental_t": 189,
+              "dental_d": 128,
+              "retroflex_t": 73,
+              "retroflex_flap": 28,
+              "retroflex_d": 18
+            }
+          }
+        },
+        "sample_transcripts": [
+          {
+            "voice": "female",
+            "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+            "hyp": "ভারতোষ্ঠীপ এডুইন সেময়েল মন্টেগুর পুরুণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকাল�"
+          },
+          {
+            "voice": "female",
+            "ref": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাঙ্কিং শিল্প সম্পর্কে কিন্ত্ত আশাহত নন বিশেষজ্ঞরা",
+            "hyp": "মুদ্রাস্পিতির প্রবল চাপ থাকা সত্ত্বেও ব্যাংকিং শিল্প সম্পর্কে কিন্তু আশা হতো নন"
+          },
+          {
+            "voice": "female",
+            "ref": "পৃথিবীর এই অনন্যসুন্দর স্মৃতিসৌধটির অনুমানিক নির্মাণব্যয় তৈরি করেন নকশাকার দেওয়ান ই আফ্রিদি",
+            "hyp": "পৃথিবীর এই অনন্য সুন্দর স্মৃতিস্রুত্রীর অনুমানিক নির্মাণবয় তৈরি করেন নকশাকার দে"
+          },
+          {
+            "voice": "female",
+            "ref": "সেটা উল্টে স্থলভূমিতে পাঠাচ্ছে জলীয় বাষ্প বা পশ্চিমী ঝঞ্ঝাকেই শক্ত করছে",
+            "hyp": "সেটা উল্টেস্টেলো ভূমিতে পাঠাচ্যে জলীয় বাষ্প বা পশ্চিমী ঝঞ্জাকেই শক্ত করছে।"
+          },
+          {
+            "voice": "female",
+            "ref": "সাংস্কৃতিক আভিজাত্য ভাষার কৌলীন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটিয়া গিয়াছে",
+            "hyp": "সাংস্কৃতিক আভিজাত্য ভাষার কলিন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটেয়া গিয়�"
+          },
+          {
+            "voice": "female",
+            "ref": "নিতম্বের মেদ ও শৈথিল্য কমাতে পশ্চাদ্দেশ সঙ্কুচিত ও প্রসারিত করুন",
+            "hyp": "নিতম্পের মেদ ও সৈথিল্য কমাতে পশ্চার দেশ সংকুচিৎ ও প্রসারিত করুন।"
+          },
+          {
+            "voice": "female",
+            "ref": "ক্ষীরপাই ব্লকের বাঁকাবস্ত্র ঝাড়ুল রাস্তায় কোনও কালভার্ট না থাকায় সমস্যায় পড়েছেন স্থানীয় বাসিন্দারা",
+            "hyp": "কির্পাই ব্লকের বাকাবস্ত্র ঝাড়ুল রাস্তায় কোন কালভার্ট না থাকায় সমস্যায় পড়েছ�"
+          },
+          {
+            "voice": "female",
+            "ref": "প্রেম নয় অনেকের আফশোস শুধু বিপরীত লিঙ্গের সঙ্গী নেই বলে",
+            "hyp": "প্রেমনয় অনেকের আপশড় শুধু বিপ্রীতিলিঙ্গের সঙ্গীন নেই বলে।"
+          }
+        ],
+        "elapsed_s": 33.8
+      },
+      "human_recordings_v02test": {
+        "overall": {
+          "n_sentences": 140,
+          "cer_pct": 10.94,
+          "wer_pct": 40.49,
+          "per_pct": 8.6,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 93.63,
+            "dental_d": 91.16,
+            "dental_t": 93.58,
+            "retroflex_d": 90.32,
+            "retroflex_flap": 62.5,
+            "retroflex_t": 89.73
+          },
+          "contrast_counts": {
+            "alveolar_r": 675,
+            "dental_t": 405,
+            "retroflex_d": 31,
+            "retroflex_t": 146,
+            "dental_d": 249,
+            "retroflex_flap": 48
+          }
+        },
+        "by_voice": {
+          "female": {
+            "n_sentences": 70,
+            "cer_pct": 12.42,
+            "wer_pct": 43.16,
+            "per_pct": 10.41,
+            "contrast_accuracy_pct": {
+              "alveolar_r": 91.23,
+              "dental_d": 86.78,
+              "dental_t": 92.13,
+              "retroflex_d": 100.0,
+              "retroflex_flap": 60.0,
+              "retroflex_t": 86.3
+            },
+            "contrast_counts": {
+              "alveolar_r": 342,
+              "dental_t": 216,
+              "retroflex_d": 13,
+              "retroflex_t": 73,
+              "dental_d": 121,
+              "retroflex_flap": 20
+            }
+          },
+          "male": {
+            "n_sentences": 70,
+            "cer_pct": 9.34,
+            "wer_pct": 37.74,
+            "per_pct": 6.67,
+            "contrast_accuracy_pct": {
+              "alveolar_r": 96.1,
+              "dental_d": 95.31,
+              "dental_t": 95.24,
+              "retroflex_d": 83.33,
+              "retroflex_flap": 64.29,
+              "retroflex_t": 93.15
+            },
+            "contrast_counts": {
+              "alveolar_r": 333,
+              "dental_t": 189,
+              "dental_d": 128,
+              "retroflex_t": 73,
+              "retroflex_flap": 28,
+              "retroflex_d": 18
+            }
+          }
+        },
+        "sample_transcripts": [
+          {
+            "voice": "female",
+            "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+            "hyp": "ভারত সচিব এডউইন স্যাম্যল মন্টেগুড়, পূর্ণা-কৃতি ব্রোঞ্জ মূর্তিটি বৃটিশ শাসনকাল�"
+          },
+          {
+            "voice": "female",
+            "ref": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাঙ্কিং শিল্প সম্পর্কে কিন্ত্ত আশাহত নন বিশেষজ্ঞরা",
+            "hyp": "বুদরাস্পিতির প্রবল চাপ থাকা সত্ত্বেও ব্যাংকিং শিল্প সম্পর্কে কিন্তু আশা হত নন বি�"
+          },
+          {
+            "voice": "female",
+            "ref": "পৃথিবীর এই অনন্যসুন্দর স্মৃতিসৌধটির অনুমানিক নির্মাণব্যয় তৈরি করেন নকশাকার দেওয়ান ই আফ্রিদি",
+            "hyp": "পৃথিবীর এই অনন্য সুন্দু স্রীতি সৌধির অনুমানিক নির্মাণ ব্যয়ে তৈরি করেন নকশাকার দে�"
+          },
+          {
+            "voice": "female",
+            "ref": "সেটা উল্টে স্থলভূমিতে পাঠাচ্ছে জলীয় বাষ্প বা পশ্চিমী ঝঞ্ঝাকেই শক্ত করছে",
+            "hyp": "সেটা উল্টে স্থলভূমিতে পাঠাচ্যে জলীয় বাষ্প বা পশ্চিমী ঝঞ্জাকেই শক্ত করছে।"
+          },
+          {
+            "voice": "female",
+            "ref": "সাংস্কৃতিক আভিজাত্য ভাষার কৌলীন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটিয়া গিয়াছে",
+            "hyp": "সাংস্কৃতিক আভিজাত্য ভাষার কলিন্য ইত্যাদির অর্থ ও গুরুত্বে ডুপান্তর ঘটে গিয়েছে।"
+          },
+          {
+            "voice": "female",
+            "ref": "নিতম্বের মেদ ও শৈথিল্য কমাতে পশ্চাদ্দেশ সঙ্কুচিত ও প্রসারিত করুন",
+            "hyp": "নিতম্ভীর মেদ ও শৈঠিল্য কমাতে পশ্চাদ্যে সংকুচিত ও প্রসারিত করুন।"
+          },
+          {
+            "voice": "female",
+            "ref": "ক্ষীরপাই ব্লকের বাঁকাবস্ত্র ঝাড়ুল রাস্তায় কোনও কালভার্ট না থাকায় সমস্যায় পড়েছেন স্থানীয় বাসিন্দারা",
+            "hyp": "খির-পাই ব্লকের বাঁকা-বস্ত্র ঝাড়ুল রাস্তায় কোন কালভার্ড না থাকায় সমস্যায় পড়েছ�"
+          },
+          {
+            "voice": "female",
+            "ref": "প্রেম নয় অনেকের আফশোস শুধু বিপরীত লিঙ্গের সঙ্গী নেই বলে",
+            "hyp": "প্রেমনয় অনেকের আপশস শুধু বিপরীত লিঙ্গের সঙ্গী নেই বলে।"
+          }
+        ],
+        "elapsed_s": 45.5
+      },
+      "shobdo_v02_full_gan_swa_raw": {
+        "overall": {
+          "n_sentences": 140,
+          "cer_pct": 11.24,
+          "wer_pct": 38.27,
+          "per_pct": 7.73,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 95.85,
+            "dental_d": 92.77,
+            "dental_t": 92.84,
+            "retroflex_d": 83.87,
+            "retroflex_flap": 64.58,
+            "retroflex_t": 91.1
+          },
+          "contrast_counts": {
+            "alveolar_r": 675,
+            "dental_t": 405,
+            "retroflex_d": 31,
+            "retroflex_t": 146,
+            "dental_d": 249,
+            "retroflex_flap": 48
+          }
+        },
+        "by_voice": {
+          "female": {
+            "n_sentences": 70,
+            "cer_pct": 13.03,
+            "wer_pct": 40.48,
+            "per_pct": 9.41,
+            "contrast_accuracy_pct": {
+              "alveolar_r": 94.44,
+              "dental_d": 87.6,
+              "dental_t": 92.13,
+              "retroflex_d": 84.62,
+              "retroflex_flap": 55.0,
+              "retroflex_t": 90.41
+            },
+            "contrast_counts": {
+              "alveolar_r": 342,
+              "dental_t": 216,
+              "retroflex_d": 13,
+              "retroflex_t": 73,
+              "dental_d": 121,
+              "retroflex_flap": 20
+            }
+          },
+          "male": {
+            "n_sentences": 70,
+            "cer_pct": 9.31,
+            "wer_pct": 35.99,
+            "per_pct": 5.93,
+            "contrast_accuracy_pct": {
+              "alveolar_r": 97.3,
+              "dental_d": 97.66,
+              "dental_t": 93.65,
+              "retroflex_d": 83.33,
+              "retroflex_flap": 71.43,
+              "retroflex_t": 91.78
+            },
+            "contrast_counts": {
+              "alveolar_r": 333,
+              "dental_t": 189,
+              "dental_d": 128,
+              "retroflex_t": 73,
+              "retroflex_flap": 28,
+              "retroflex_d": 18
+            }
+          }
+        },
+        "sample_transcripts": [
+          {
+            "voice": "female",
+            "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+            "hyp": "ভারতুষ্টি বেডুইন-শেমুয়েল-মন্টেগুর পুরুনাকৃতি ব্রঞ্জ মূর্তিটি ব্রিটিশ শাসনকাল�"
+          },
+          {
+            "voice": "female",
+            "ref": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাঙ্কিং শিল্প সম্পর্কে কিন্ত্ত আশাহত নন বিশেষজ্ঞরা",
+            "hyp": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাংকিং শিল্প সম্পর্কে কিন্তু আশা হতো নন"
+          },
+          {
+            "voice": "female",
+            "ref": "পৃথিবীর এই অনন্যসুন্দর স্মৃতিসৌধটির অনুমানিক নির্মাণব্যয় তৈরি করেন নকশাকার দেওয়ান ই আফ্রিদি",
+            "hyp": "পৃথিবীর এই অনন্য সুন্দর স্মৃতিস্বত্রীর অনুমানিক নির্মাণম্বয় তৈরি করেন নকশাকার দ"
+          },
+          {
+            "voice": "female",
+            "ref": "সেটা উল্টে স্থলভূমিতে পাঠাচ্ছে জলীয় বাষ্প বা পশ্চিমী ঝঞ্ঝাকেই শক্ত করছে",
+            "hyp": "সেটা উল্টেস্ত্রুলোভূমিতে পাঠাচ্যে জলীয় বাষ্প বা পশ্চিমী ঝঞ্জাকেই শক্ত করছে।"
+          },
+          {
+            "voice": "female",
+            "ref": "সাংস্কৃতিক আভিজাত্য ভাষার কৌলীন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটিয়া গিয়াছে",
+            "hyp": "সাংস্কৃতিক আভিজাত্য ভাষার কলিন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটিয়া গিয়�"
+          },
+          {
+            "voice": "female",
+            "ref": "নিতম্বের মেদ ও শৈথিল্য কমাতে পশ্চাদ্দেশ সঙ্কুচিত ও প্রসারিত করুন",
+            "hyp": "নিতম্পের মেদ ও শৈঠ হিল্ল কমাতে পশ্চার দেশ সংকুচিত ও প্রসারিত করুন।"
+          },
+          {
+            "voice": "female",
+            "ref": "ক্ষীরপাই ব্লকের বাঁকাবস্ত্র ঝাড়ুল রাস্তায় কোনও কালভার্ট না থাকায় সমস্যায় পড়েছেন স্থানীয় বাসিন্দারা",
+            "hyp": "কীর্পাই ব্লকের বাকাবস্ত্র ঝাড়ুল রাস্তায় কোন কালভার্ট না থাকায় সমস্যায় পড়েছ�"
+          },
+          {
+            "voice": "female",
+            "ref": "প্রেম নয় অনেকের আফশোস শুধু বিপরীত লিঙ্গের সঙ্গী নেই বলে",
+            "hyp": "প্রেমনয় অনেকের আপ্শস শুধু বিপ্রিত লিঙ্গের সঙ্গী নেই বলে।"
+          }
+        ],
+        "elapsed_s": 32.8
+      },
+      "shobdo_v02_full_gan_swa_polish": {
+        "overall": {
+          "n_sentences": 140,
+          "cer_pct": 11.55,
+          "wer_pct": 39.2,
+          "per_pct": 8.05,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 96.15,
+            "dental_d": 92.77,
+            "dental_t": 93.83,
+            "retroflex_d": 80.65,
+            "retroflex_flap": 62.5,
+            "retroflex_t": 91.78
+          },
+          "contrast_counts": {
+            "alveolar_r": 675,
+            "dental_t": 405,
+            "retroflex_d": 31,
+            "retroflex_t": 146,
+            "dental_d": 249,
+            "retroflex_flap": 48
+          }
+        },
+        "by_voice": {
+          "female": {
+            "n_sentences": 70,
+            "cer_pct": 13.44,
+            "wer_pct": 42.17,
+            "per_pct": 9.66,
+            "contrast_accuracy_pct": {
+              "alveolar_r": 95.61,
+              "dental_d": 87.6,
+              "dental_t": 94.44,
+              "retroflex_d": 84.62,
+              "retroflex_flap": 45.0,
+              "retroflex_t": 90.41
+            },
+            "contrast_counts": {
+              "alveolar_r": 342,
+              "dental_t": 216,
+              "retroflex_d": 13,
+              "retroflex_t": 73,
+              "dental_d": 121,
+              "retroflex_flap": 20
+            }
+          },
+          "male": {
+            "n_sentences": 70,
+            "cer_pct": 9.52,
+            "wer_pct": 36.14,
+            "per_pct": 6.33,
+            "contrast_accuracy_pct": {
+              "alveolar_r": 96.7,
+              "dental_d": 97.66,
+              "dental_t": 93.12,
+              "retroflex_d": 77.78,
+              "retroflex_flap": 75.0,
+              "retroflex_t": 93.15
+            },
+            "contrast_counts": {
+              "alveolar_r": 333,
+              "dental_t": 189,
+              "dental_d": 128,
+              "retroflex_t": 73,
+              "retroflex_flap": 28,
+              "retroflex_d": 18
+            }
+          }
+        },
+        "sample_transcripts": [
+          {
+            "voice": "female",
+            "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+            "hyp": "ভারতুষ্টি বেডুইন-শেমুয়েল-মন্টেগুর পুরুনাকৃতি ব্রঞ্জ মূর্তিটি ব্রিটিশ শাসনকাল�"
+          },
+          {
+            "voice": "female",
+            "ref": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাঙ্কিং শিল্প সম্পর্কে কিন্ত্ত আশাহত নন বিশেষজ্ঞরা",
+            "hyp": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাংকিং শিল্প সম্পর্কে কিন্তু আশা হত নন ব"
+          },
+          {
+            "voice": "female",
+            "ref": "পৃথিবীর এই অনন্যসুন্দর স্মৃতিসৌধটির অনুমানিক নির্মাণব্যয় তৈরি করেন নকশাকার দেওয়ান ই আফ্রিদি",
+            "hyp": "পৃথিবীর এই অন্যসুন্দর স্মৃতিস্বর্তির অনুমানিক নির্মাণম্বয় তৈরি করেন নকশাকার দে"
+          },
+          {
+            "voice": "female",
+            "ref": "সেটা উল্টে স্থলভূমিতে পাঠাচ্ছে জলীয় বাষ্প বা পশ্চিমী ঝঞ্ঝাকেই শক্ত করছে",
+            "hyp": "সেটা উল্টেস্ত্রুলোভূমিতে পাঠাচ্যে জলীয় বাষ্প বা পশ্চিমী ঝঞ্জাকেই শক্ত করছে।"
+          },
+          {
+            "voice": "female",
+            "ref": "সাংস্কৃতিক আভিজাত্য ভাষার কৌলীন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটিয়া গিয়াছে",
+            "hyp": "সাংস্কৃতিক আভিজাত্য ভাষার কলিন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটিয়া গিয়�"
+          },
+          {
+            "voice": "female",
+            "ref": "নিতম্বের মেদ ও শৈথিল্য কমাতে পশ্চাদ্দেশ সঙ্কুচিত ও প্রসারিত করুন",
+            "hyp": "নিতম্বের মেদ ও শৈঠিল্লে কমাতে পশ্চার দেশ সংকুচিত ও প্রসারিত করুন।"
+          },
+          {
+            "voice": "female",
+            "ref": "ক্ষীরপাই ব্লকের বাঁকাবস্ত্র ঝাড়ুল রাস্তায় কোনও কালভার্ট না থাকায় সমস্যায় পড়েছেন স্থানীয় বাসিন্দারা",
+            "hyp": "খিরপাই ব্লকের বাকাবস্ত্র ঝাড়ুল রাস্তায় কোন কালভার্ট না থাকায় সমস্যায় পরেছেন �"
+          },
+          {
+            "voice": "female",
+            "ref": "প্রেম নয় অনেকের আফশোস শুধু বিপরীত লিঙ্গের সঙ্গী নেই বলে",
+            "hyp": "প্রেমনয় অনেকের আশোষ শুধু বিপ্রিত লিঙ্গের সঙ্গী নেই বলে।"
+          }
+        ],
+        "elapsed_s": 33.6
       }
     },
     "onnx_export": {
       "file": "shobdo-voice-v0.1.onnx",
       "size_mb": 22.55,
-      "cpu_1t_realtime_factor": 36.7,
-      "bench_audio_s": 10.69,
-      "bench_wall_s": 0.291
+      "cpu_1t_realtime_factor": 36.1,
+      "bench_audio_s": 17.78,
+      "bench_wall_s": 0.492
     },
     "total_elapsed_s": 2574.7,
     "recommended_voice_checkpoint": "v0.2-gan",
@@ -1199,409 +1651,1065 @@
         }
       }
     },
-    "v02_gan_elapsed_s": 2060.9
+    "v02_gan_elapsed_s": 2060.9,
+    "alignment_phonological_v01": {
+      "identity": {
+        "annotation_version": 1,
+        "acoustic": "a0cc343918eea112bf332bdd841193f41ea135324ad30d220f40a2ea29dc5c6b",
+        "frontend": "c9f5b3068331a4c31d5fbe977545d5c0885629a0034d45c4de68340e7417990d",
+        "mode": "phonological",
+        "aligner": {
+          "model": "facebook/wav2vec2-lv-60-espeak-cv-ft",
+          "revision": "ae45363bf3413b374fecd9dc8bc1df0e24c3b7f4"
+        },
+        "alignment": {
+          "alignment_version": 2,
+          "aligner": "facebook/wav2vec2-lv-60-espeak-cv-ft",
+          "onset_offset_seconds": -0.019,
+          "min_pause_frames": 7,
+          "silence_below_peak_db": 45.0,
+          "silence_above_floor_db": 8.0,
+          "silence_ceiling_below_peak_db": 30.0,
+          "energy_window": 512
+        },
+        "dataset_revision": "indictts_bengali_ccby4",
+        "limit": null,
+        "sources": {
+          "train": "03b63992d223009a431e528993ef695c8c56bfea503770b45a474703a9ee9be2",
+          "validation": "ff646652a9e61856649ff39faffe00158484e1df37a435411d15ffe41d8aed19",
+          "test": "36a54b15caa71b51be96f92d87e4db3d00177180f2a57bef7d9624946cfb52b9"
+        }
+      },
+      "fingerprint": "a42ba3c0d7457ddc912be5b1d5d6e8ef9844f46fd51756b05adb6c4ede38fac2",
+      "complete": true,
+      "acoustic_root": "/content/shobdo/voice_run/features",
+      "limits": {
+        "max_weak_phone_fraction": 0.25,
+        "min_token_probability": 0.5,
+        "max_phone_frames": 70,
+        "min_vowel_voiced": 0.5,
+        "min_phones_per_second": 4.0,
+        "max_phones_per_second": 30.0
+      },
+      "counts": {
+        "train": 7176,
+        "validation": 315,
+        "test": 317
+      }
+    },
+    "onnx_export_lite": {
+      "file": "shobdo-voice-lite-v0.1.onnx",
+      "size_mb": 20.07,
+      "cpu_1t_realtime_factor": 45.1,
+      "bench_audio_s": 17.7,
+      "bench_wall_s": 0.392,
+      "params": 3936571
+    },
+    "acoustic_metrics": {
+      "shobdo_full_gan_swa_v02": {
+        "n_sentences": 80,
+        "mcd_db": 33.537,
+        "mr_stft_loss": 2.816,
+        "mel_l1": 1.608,
+        "duration_ratio": 0.965,
+        "duration_mae_pct": 9.06,
+        "f0_mean_err_semitones": 0.938,
+        "elapsed_s": 25.8
+      },
+      "shobdo_lite_sefilm_v02": {
+        "n_sentences": 80,
+        "mcd_db": 33.153,
+        "mr_stft_loss": 2.79,
+        "mel_l1": 1.6,
+        "duration_ratio": 0.957,
+        "duration_mae_pct": 8.81,
+        "f0_mean_err_semitones": 0.907,
+        "elapsed_s": 25.5
+      }
+    }
   },
   "sense": {
-    "params": 37358080,
-    "steps": 32000,
-    "batch_size": 64,
-    "warm_start": {
-      "copied_decoder_layers": 8,
-      "matched_vocab_embeddings": 2114
+    "model": "Shobdo Sense v0.2",
+    "architecture": "5x4 looped encoder (20 effective layers, d_ff=2048) + 8L Flan-T5 decoder",
+    "parameters": 45230592,
+    "config": {
+      "src_vocab_size": 187,
+      "feature_dim": 20,
+      "tgt_vocab_size": 8192,
+      "d_model": 512,
+      "enc_n_heads": 8,
+      "enc_layers": 5,
+      "enc_loops": 4,
+      "enc_d_ff": 2048,
+      "conv_kernel": 5,
+      "dec_layers": 8,
+      "dec_n_heads": 6,
+      "dec_d_kv": 64,
+      "dec_d_ff": 1024,
+      "max_src_len": 256,
+      "max_tgt_len": 256,
+      "dropout": 0.1,
+      "rms_eps": 1e-06,
+      "pad_id": 0,
+      "bos_id": 0,
+      "eos_id": 1
     },
-    "best_val_nll": 1.4887,
-    "elapsed_s": 5405.3,
+    "best_val_nll": 1.4667,
+    "val_selection": {
+      "winner": "swa_blend_50_50",
+      "candidates": [
+        {
+          "tag": "banked_best",
+          "val_nll": 1.4702,
+          "val_vash_cer": 19.34,
+          "val_vash_reg_acc": 90.5,
+          "by_region_cer": {
+            "Barishal": 17.73,
+            "Chittagong": 20.52,
+            "Mymensingh": 12.0,
+            "Noakhali": 24.95,
+            "Sylhet": 21.12
+          }
+        },
+        {
+          "tag": "dialect_polish_800",
+          "val_nll": 1.4764,
+          "val_vash_cer": 19.38,
+          "val_vash_reg_acc": 90.0,
+          "by_region_cer": {
+            "Barishal": 17.85,
+            "Chittagong": 20.07,
+            "Mymensingh": 13.73,
+            "Noakhali": 23.85,
+            "Sylhet": 21.12
+          }
+        },
+        {
+          "tag": "swa_blend_50_50",
+          "val_nll": 1.4667,
+          "val_vash_cer": 19.11,
+          "val_vash_reg_acc": 90.0,
+          "by_region_cer": {
+            "Barishal": 17.51,
+            "Chittagong": 20.96,
+            "Mymensingh": 12.11,
+            "Noakhali": 23.85,
+            "Sylhet": 20.79
+          }
+        }
+      ]
+    },
+    "decoding": "batched beam_size=4, length_penalty=1.0, <mix> source-anchored Latin logit bias +1.5",
     "benchmarks": {
       "banglatlit_bn": {
         "n": 400,
-        "cer_pct": 6.51,
-        "wer_pct": 22.92,
-        "exact_pct": 27.0,
-        "chrf2": 85.81,
-        "bleu": 69.82,
+        "cer_pct": 7.79,
+        "wer_pct": 29.3,
+        "exact_pct": 22.75,
+        "chrf2": 81.54,
+        "bleu": 61.8,
         "examples": [
           {
-            "src": "valo vabe bujhlam na",
-            "ref": "ভালোভাবে বুঝলাম না",
-            "hyp": "ভালো ভাবে বুঝলাম না"
+            "src": "thanks bro…kaj hoice…..",
+            "ref": "থ্যাংকস ব্রো... কাজ হইছে.....",
+            "hyp": "থ্যাংকস ব্রো কাজ হইছে....."
           },
           {
-            "src": "price ta jene then post published korle valo hoto",
-            "ref": "প্রাইস টা জেনে দেন পোস্ট পাবলিশড করলে ভালো হত",
-            "hyp": "প্রাইস টা জেনে দেন পোস্ট পাবলিশড করলে ভালো হতো"
+            "src": "kintu sobgular 144p to nai",
+            "ref": "কিন্তু সবগুলার ১৪৪পি তো নাই",
+            "hyp": "কিন্তু সবগুলার ১৪৪পি তো নাই"
           },
           {
-            "src": "জামিল ভাই! apnar FB id dan plz…",
-            "ref": "ইউসার ভাই! আপনার এফবি আইডি দেন প্লিজ …",
-            "hyp": "ইউসার ভাই! আপনার এফবি আইডি দেন প্লিজ…"
+            "src": "ager post poren bujben",
+            "ref": "আগের পোস্ট পড়েন বুঝবেন",
+            "hyp": "আগের পোস্ট পড়েন বুঝবেন"
           },
           {
-            "src": "Bujlam vai Kivabe doller income hoi?. Bistarito janaben plz",
-            "ref": "বুঝলাম ভাই কিভাবে ডলার ইনকাম হয় ?. বিস্তারিত জানাবেন প্লিজ",
-            "hyp": "বুঝলাম ভাই কিভাবে ডলার ইনকাম হয়?. বিস্তারিত জানাবেন প্লিজ"
+            "src": "oh.but mne hoy symphony phner kno secret code ney.",
+            "ref": "ওহ .বাট মনে হয় সিম্ফনি ফোনের কোনো সিক্রেট কোড নেই .",
+            "hyp": "ওহ .বাট মনে হয় সিম্ফনি ফোনের কোনো সিক্রেট কোড নেয়।"
           },
           {
-            "src": "bhai lol je ayi boot fm sonnbe tar 2،000 taka daily jabe…ayita online radio ..o ta google sacrh dele pawya jai ,,,bhai *566# *222# balance cheek post koren.lol",
-            "ref": "ভাই লল যে এই ভুত এফএম শোনবে তার ২،০০০ টাকা ডেইলি যাবে…এইটা অনলাইন রেডিও ..ও তা গুগল সার্চ দিলে পাওয়া যায় ,,,ভাই *৫৬৬# *২২২# ব্যালান্স চেইক পোস্ট করেন।লল",
-            "hyp": "ভাই লল যে এই বুট এফএম শোনবে তার ২ ⁇ ০০০ টাকা ডেইলি যাবে…এইটা অনলাইন রেডিও ..ও তা গুগল সার্চ দিলে পাওয়া যায় ,,,ভাই *৫৬৬# *২২২# ব্যালান্স চেক পোস্ট করেন। লল"
+            "src": "Ata kmn post.Download link where??? Download link tik korun..otherwise reported",
+            "ref": "এটা কেমন পোস্ট ডাউনলোড লিংক হোয়ের ডাউনলোড লিংক ক্লিক করুন আদারওয়াইজ রিপোর্টেড",
+            "hyp": "এটা কেমন পোস্ট। ডাউনলোড লিংক হোয়ার??? ডাউনলোড লিংক ঠিক করুন ..অদারওয়াইজ রিপোর্টেড"
           },
           {
-            "src": "Bro koto gula reffer kora lagbo",
-            "ref": "ব্রো কত গুলা রেফার করা লাগবো",
-            "hyp": "ব্রো কত গুলা রেফার করা লাগবো"
+            "src": "amader sathei thakun…tnx",
+            "ref": "আমাদের সাথেই থাকুন...থ্যাংকস",
+            "hyp": "আমাদের সাথেই থাকুন...থ্যাংকস"
           }
         ]
       },
       "aksharantar_bn": {
         "n": 300,
-        "cer_pct": 15.36,
-        "wer_pct": 53.91,
-        "exact_pct": 38.33,
-        "chrf2": 59.84,
-        "bleu": 13.74,
+        "cer_pct": 15.43,
+        "wer_pct": 58.81,
+        "exact_pct": 33.67,
+        "chrf2": 59.5,
+        "bleu": 12.68,
         "examples": [
           {
-            "src": "aaraame",
-            "ref": "আরামে",
-            "hyp": "আরামে"
+            "src": "swachakkhe",
+            "ref": "স্বচক্ষে",
+            "hyp": "স্বচক্ষে"
           },
           {
-            "src": "naakaal",
-            "ref": "নাকাল",
-            "hyp": "নাকাল"
+            "src": "gostigoto",
+            "ref": "গোষ্ঠীগত",
+            "hyp": "গস্তিগত"
           },
           {
-            "src": "naadachhe",
-            "ref": "নাড়ছে",
-            "hyp": "নাদাচ্ছে"
+            "src": "charjinj",
+            "ref": "চার্জিং",
+            "hyp": "চারজিনজ"
           },
           {
-            "src": "talao",
-            "ref": "তালাও",
-            "hyp": "তালাও"
+            "src": "waterbury natirar haalnaagad",
+            "ref": "এয়াটারবুরি নাটোরর হালনাগাদ",
+            "hyp": "ওয়াটারবুরি নাতিরার হালনাগদ"
           },
           {
-            "src": "wise",
-            "ref": "য়িসে",
-            "hyp": "উইজ"
+            "src": "engineer jonmodaag prashikkhano dashgun winter",
+            "ref": "ইঞ্জিনিয়ার জন্মদাগ প্রশিক্ষণও দশগুণ উইনটার",
+            "hyp": "ইঞ্জিনিয়ার জন্মদাগ প্রশিক্ষণও দশগুন উইন্টার"
           },
           {
-            "src": "dokanpat",
-            "ref": "দোকানপাট",
-            "hyp": "দোকানপাট"
+            "src": "abdus durei",
+            "ref": "আবদুস দুরেই",
+            "hyp": "আবদুস দূরেই"
           }
         ]
       },
       "code_mix": {
         "n": 350,
-        "cer_pct": 6.9,
-        "wer_pct": 12.75,
-        "exact_pct": 53.43,
-        "chrf2": 88.0,
-        "bleu": 76.78,
-        "english_preservation_pct": 84.83,
+        "cer_pct": 5.86,
+        "wer_pct": 15.22,
+        "exact_pct": 55.43,
+        "chrf2": 87.64,
+        "bleu": 72.78,
+        "english_preservation_pct": 91.6,
         "examples": [
           {
-            "src": "At model 4 minutes to cholbe ☹️",
-            "ref": "এট model ৪ মিনিটস তো চলবে ☹️",
-            "hyp": "এত মডেল ৪ মিনিটস তো চলবে ❤️"
+            "src": "telefon ta delet stars",
+            "ref": "telefon টা ডিলিট stars",
+            "hyp": "telefon টা ডিলিট stars"
           },
           {
-            "src": "rate camera shesh kore launch niye kotha bolbo",
-            "ref": "রাতে camera শেষ করে launch নিয়ে কথা বলব।",
-            "hyp": "রাতে camera শেষ করে launch নিয়ে কথা বলব।"
+            "src": "tumi ki aj believed e recorded share korbe?",
+            "ref": "তুমি কি আজ believed-এ recorded share করবে?",
+            "hyp": "তুমি কি আজ believed-এ recorded share করবে?"
           },
           {
-            "src": "apnar jodi symphony phn hoi tyle default browser use koren …..onno phn a ki hoi janina…bcz ami symphony user cellphone check kore",
-            "ref": "আপনার যদি সিম্ফনি ফোন হয় বলে ডিফল্ট ব্রাউসার ইউস করেন …..অন্য ফোন এ কি হয় জানিনা …বিকজ আমি সিম্ফনি ইউসার cellphone check করে",
-            "hyp": "আপনার যদি সিম্ফনি ফোন হয় তাইলে ডিফল্ট ব্রাউজার ইউজ করেন …..অন্য ফোন এ কি হয় জানিনা …বিকজ আমি সিম্ফনি ইউজার cellphone check করে"
+            "src": "jai series save majhe hoi na",
+            "ref": "যায় series save মাঝে হয় না",
+            "hyp": "যাই series save মাঝে হয় না"
           },
           {
-            "src": "sokale lectur er jonno martial miss hoye geche",
-            "ref": "সকালে lectur-এর জন্য martial miss হয়ে গেছে।",
-            "hyp": "সকালে lectur-এর জন্য martial miss হয়ে গেছে।"
+            "src": "please project ta lunch kore confirm koro",
+            "ref": "Please project-টা lunch করে confirm করো।",
+            "hyp": "Please project-টা lunch করে confirm করো।"
           },
           {
-            "src": "onno vpn try inspirat",
-            "ref": "অন্য ভিপিএন ট্রাই inspirat",
-            "hyp": "অন্য ভিপিএন ট্রাই inspirat"
+            "src": "spammer data allowd",
+            "ref": "স্পেমার data এলাউড",
+            "hyp": "spammer ডাটা allowd"
           },
           {
-            "src": "tumi model theke camera ta download kore nao",
-            "ref": "তুমি model থেকে camera-টা download করে নাও।",
-            "hyp": "তুমি model থেকে ক্যামেরা-টা download করে নাও।"
+            "src": "amar acestea er immortal shesh hoye geche",
+            "ref": "আমার acestea-এর immortal শেষ হয়ে গেছে।",
+            "hyp": "আমার acestea-এর immortal শেষ হয়ে গেছে।"
           }
         ]
       },
       "asr_fix": {
         "n": 350,
-        "cer_pct": 1.93,
-        "wer_pct": 4.16,
-        "exact_pct": 74.29,
-        "chrf2": 96.1,
-        "bleu": 93.12,
-        "cer_before_repair_pct": 2.24,
-        "wer_before_repair_pct": 12.04,
+        "cer_pct": 1.44,
+        "wer_pct": 4.06,
+        "exact_pct": 75.43,
+        "chrf2": 96.68,
+        "bleu": 93.08,
+        "cer_before_repair_pct": 2.56,
+        "wer_before_repair_pct": 13.06,
         "examples": [
           {
-            "src": "ভাইয়া ওয়াল্টন প্রিমো জিএফ ৩ এর জন্য ভালো ১টা ললিপপ কাস্টম রোম দিতে পারবেন …",
-            "ref": "ভাইয়া ওয়াল্টন প্রিমো জিএফ ৩ এর জন্য ভালো ১টা ললিপপ কাস্টম রোম দিতে পারবেন …",
-            "hyp": "ভাইয়া ওয়াল্টন প্রিমো জিএফ ৩ এর জন্য ভালো ১টা ললিপপ কাস্টম রোম দিতে পারবেন …"
+            "src": "একদিন বিবেকের কাছে আবেগের ভালবাসা হেরে যাবে।",
+            "ref": "একদিন বিবেকের কাছে আবেগের ভালোবাসা হেরে যাবে।",
+            "hyp": "একদিন বিবেকের কাছে আবেগের ভালোবাসা হেরে যাবে।"
           },
           {
-            "src": "বিন পারফেক্টলি ওয়ার্কিং মিস্টার ক্র্যাকার লাইফ কার্ড দিয়ে কাজ হচ্ছে",
-            "ref": "বিন পারফেক্টলি ওয়ার্কিং মিস্টার ক্র্যাকার লাইফ কার্ড দিয়ে কাজ হচ্ছে",
-            "hyp": "বিন পারফেক্টলি ওয়ার্কিং মিস্টার ক্র্যাকার লাইফ কার্ড দিয়ে কাজ হচ্ছে"
+            "src": "আব্বু মান সন্মানের ভয়ে মামলা করেননি",
+            "ref": "আব্বু মান সন্মানের ভয়ে মামলা করেননি।",
+            "hyp": "আব্বু মান সন্মানের ভয়ে মামলা করেননি।"
           },
           {
-            "src": "থ্যঙক্স ভাই …. আপনার জন্য আমি আজ কে আপনার পোস্ট এ কমেন্ট করতে পারলাম … এই রকম হেল্পফুল পোস্ট করবেন …",
-            "ref": "থ্যংক্স ভাই …. আপনার জন্য আমি আজকে আপনার পোস্ট এ কমেন্ট করতে পারলাম … এই রকম হেল্পফুল পোস্ট করবেন …",
-            "hyp": "থ্যংক্স ভাই …. আপনার জন্য আমি আজকে আপনার পোস্ট এ কমেন্ট করতে পারলাম … এই রকম হেল্পফুল পোস্ট করবেন …"
+            "src": "ব্রো আমাকে চিনছেন ?",
+            "ref": "ব্রো আমাকে চিনছেন ?",
+            "hyp": "ব্রো আমাকে চিনছেন ?"
           },
           {
-            "src": "ইউজার ভাই একটা ভালো পোস্ট করসি প্রিটেন্ডিঙ এ আছে অ্যাকসেপ্ট করেন আর আমায় টিউনার বানান",
-            "ref": "ইউজার ভাই একটা ভালো পোস্ট করছি প্রিটেন্ডিং এ আছে অ্যাকসেপ্ট করেন আর আমায় টিউনার বানান",
-            "hyp": "ইউজার ভাই একটা ভালো পোস্ট করছি প্রিটেন্ডিং এ আছে অ্যাকসেপ্ট করেন আর আমায় টিউনার বানান"
+            "src": "আমার সকালে উঠে বই পরতে অনেক ভাল লাগে।",
+            "ref": "আমার সকালে উঠে বই পরতে অনেক ভালো লাগে।",
+            "hyp": "আমার সকালে উঠে বই পড়তে অনেক ভালো লাগে।"
           },
           {
-            "src": "মেয়েরা বিয়ে করার জন্য ভদ্র ছেলে খুজে।",
-            "ref": "মেয়েরা বিয়ে করার জন্য ভদ্র ছেলে খুঁজে।",
-            "hyp": "মেয়েরা বিয়ে করার জন্য ভদ্র ছেলে খুঁজে।"
+            "src": "আমার আব্বু , আম্মু , ভাই, বোন ড্রয়িঙরুমে বসে আছে।",
+            "ref": "আমার আব্বু , আম্মু , ভাই, বোন ড্রয়িংরুমে বসে আছে।",
+            "hyp": "আমার আব্বু , আম্মু , ভাই, বোন ড্রয়িংরুমে বসে আছে।"
           },
           {
-            "src": "তোমার হাজার কথার মাঝে তোমার মনের কথা লুকিয়ে ছিল",
-            "ref": "তোমার হাজার কথার মাঝে তোমার মনের কথা লুকিয়ে ছিল।",
-            "hyp": "তোমার হাজার কথার মাঝে তোমার মনের কথা লুকিয়ে ছিল।"
+            "src": "আপনি যে মানুষটিকে ভালবাসবেন তাকে যদি না বুঝতে পারেন তাহলে আপনার এই প্রেমের কোনো অর্থ নেই।",
+            "ref": "আপনি যে মানুষটিকে ভালবাসবেন তাকে যদি না বুঝতে পারেন তাহলে আপনার এই প্রেমের কোনো অর্থ নেই।",
+            "hyp": "আপনি যে মানুষটিকে ভালোবাসববেন তাকে যদি না বুঝতে পারেন তাহলে আপনার এই প্রেমের কোনো অর্থ নেই।"
           }
         ]
       },
       "vashantor_dialect_bn": {
         "n": 500,
-        "cer_pct": 22.04,
-        "wer_pct": 34.36,
-        "exact_pct": 13.4,
-        "chrf2": 66.52,
-        "bleu": 44.53,
-        "region_acc_pct": 82.2,
-        "english_gloss_chrf2": 34.74,
+        "cer_pct": 17.13,
+        "wer_pct": 29.01,
+        "exact_pct": 16.6,
+        "chrf2": 72.08,
+        "bleu": 50.47,
+        "region_acc_pct": 84.0,
+        "english_gloss_chrf2": 36.93,
         "by_region": {
           "Barishal": {
             "n": 100,
-            "cer_pct": 18.31,
-            "wer_pct": 29.06,
-            "exact_pct": 14.0,
-            "chrf2": 70.13,
-            "bleu": 49.87,
+            "cer_pct": 15.04,
+            "wer_pct": 24.32,
+            "exact_pct": 20.0,
+            "chrf2": 74.52,
+            "bleu": 54.76,
+            "region_acc_pct": 94.0
+          },
+          "Chittagong": {
+            "n": 100,
+            "cer_pct": 22.58,
+            "wer_pct": 37.38,
+            "exact_pct": 9.0,
+            "chrf2": 64.9,
+            "bleu": 40.49,
+            "region_acc_pct": 92.0
+          },
+          "Mymensingh": {
+            "n": 100,
+            "cer_pct": 11.29,
+            "wer_pct": 20.81,
+            "exact_pct": 26.0,
+            "chrf2": 80.17,
+            "bleu": 63.16,
             "region_acc_pct": 95.0
           },
-          "Chittagong": {
-            "n": 100,
-            "cer_pct": 29.41,
-            "wer_pct": 45.13,
-            "exact_pct": 6.0,
-            "chrf2": 56.98,
-            "bleu": 30.54,
-            "region_acc_pct": 89.0
-          },
-          "Mymensingh": {
-            "n": 100,
-            "cer_pct": 14.19,
-            "wer_pct": 23.31,
-            "exact_pct": 26.0,
-            "chrf2": 77.43,
-            "bleu": 60.51,
-            "region_acc_pct": 93.0
-          },
           "Noakhali": {
             "n": 100,
-            "cer_pct": 26.01,
-            "wer_pct": 39.84,
-            "exact_pct": 8.0,
-            "chrf2": 62.0,
-            "bleu": 37.89,
-            "region_acc_pct": 78.0
-          },
-          "Sylhet": {
-            "n": 100,
-            "cer_pct": 22.1,
-            "wer_pct": 34.28,
+            "cer_pct": 19.52,
+            "wer_pct": 34.44,
             "exact_pct": 13.0,
-            "chrf2": 66.15,
-            "bleu": 42.91,
-            "region_acc_pct": 56.0
-          }
-        },
-        "examples": [
-          {
-            "region": "Barishal",
-            "src": "চান্দের আলো দ্যাখতে মোর ম্যালা ভাল লাগে",
-            "ref": "[Barishal] চাঁদের আলো দেখতে আমার খুব ভালো লাগে | I love to see moonlight",
-            "hyp": "[Barishal] চাঁদের আলো দেখতে আমার অনেক ভালো লাগে | I like to see the blue sky"
-          },
-          {
-            "region": "Barishal",
-            "src": "মুই আইজগো উশ্যি ভাজি দিয়া দুফুরে ভাত খাইছি",
-            "ref": "[Barishal] আমি আজকে শিম ভাজি দিয়ে দুপুরে ভাত খেয়েছি | Today I had fried beans and rice for lunch",
-            "hyp": "[Barishal] আমি আজ শিম ভাজি দিয়ে দুপুরে ভাত খেয়েছ | I only had rice with eggplant curry broth for lunch"
-          },
-          {
-            "region": "Barishal",
-            "src": "মোর ছোডো ভাইর প্রিয় ফল হইলে লকট",
-            "ref": "[Barishal] আমার ছোট ভাইয়ের প্রিয় ফল হলো জামরুল | Jamrul is my younger brother's favorite fruit",
-            "hyp": "[Barishal] আমার ছোটো ভাইয়ের প্রিয় ফল | My younger brother is also 8 years"
-          },
-          {
-            "region": "Barishal",
-            "src": "তুমি কহনই পারবা না অন্য কাউরো ভালোবাসা ছিনাইয়া নেতে",
-            "ref": "[Barishal] তুমি কখনই পারবে না অন্য কারও ভালোবাসাকে ছিনিয়ে নিতে | You can never take away someone else's love",
-            "hyp": "[Sylhet] তুমি কখনই পারবেন না অন্য কারও ভালোবাসার ছিনিয়ে নিতে | You can't say never ever love forout love"
-          },
-          {
-            "region": "Barishal",
-            "src": "মাইয়াডা তোমারে চেনতে পারল না",
-            "ref": "[Barishal] মেয়েটি তোমাকে চিনতে পারল না | The girl didn't recognize you",
-            "hyp": "[Barishal] মেয়েটি তোমাকে চিনতে পারলাম না | The girl does not looking at you"
-          },
-          {
-            "region": "Barishal",
-            "src": "তুমি জোর কইররা অন্যের ভালো লাগার মানু হইতে পারবা না",
-            "ref": "[Barishal] তুমি জোর করে অন্যের ভালো লাগার মানুষ হতে পারবে না | You can't force others to like you",
-            "hyp": "[Barishal] তুমি জোর করে অন্যের ভালো লাগার মানুষ হতে পারবেন না | You can't make someone anymore"
-          },
-          {
-            "region": "Barishal",
-            "src": "মোগো দুইজনের বিয়া হওয়ার কথা চলতেয়াছে",
-            "ref": "[Barishal] আমাদের দুজনের বিয়ে হওয়ার কথা চলছে | We are going to get married",
-            "hyp": "[Barishal] আমাদের দুজনের বিয়ে হওয়ার কথা চলতাসে | We are supposed to get married"
-          },
-          {
-            "region": "Barishal",
-            "src": "আইজ সিঙ্গেল দেইখ্যা ঘোরতে যাইতে পারি না",
-            "ref": "[Barishal] আজ সিঙ্গেল বলে ঘুরতে যেতে পারি না | I can't go around as a single today",
-            "hyp": "[Barishal] আজ সিঙ্গেল বলে ঘুরতে যাবে না | I can't go at all my hand"
-          }
-        ]
-      },
-      "vashantor_dialect_bl": {
-        "n": 500,
-        "cer_pct": 22.64,
-        "wer_pct": 35.3,
-        "exact_pct": 12.0,
-        "chrf2": 65.52,
-        "bleu": 42.86,
-        "region_acc_pct": 86.6,
-        "english_gloss_chrf2": 33.91,
-        "by_region": {
-          "Barishal": {
-            "n": 100,
-            "cer_pct": 20.46,
-            "wer_pct": 31.85,
-            "exact_pct": 12.0,
-            "chrf2": 67.65,
-            "bleu": 42.69,
-            "region_acc_pct": 97.0
-          },
-          "Chittagong": {
-            "n": 100,
-            "cer_pct": 28.62,
-            "wer_pct": 43.05,
-            "exact_pct": 6.0,
-            "chrf2": 58.86,
-            "bleu": 35.64,
-            "region_acc_pct": 93.0
-          },
-          "Mymensingh": {
-            "n": 100,
-            "cer_pct": 13.04,
-            "wer_pct": 23.22,
-            "exact_pct": 26.0,
-            "chrf2": 77.4,
-            "bleu": 58.67,
-            "region_acc_pct": 97.0
-          },
-          "Noakhali": {
-            "n": 100,
-            "cer_pct": 28.24,
-            "wer_pct": 43.37,
-            "exact_pct": 6.0,
-            "chrf2": 59.31,
-            "bleu": 35.37,
-            "region_acc_pct": 87.0
+            "chrf2": 69.1,
+            "bleu": 44.86,
+            "region_acc_pct": 80.0
           },
           "Sylhet": {
             "n": 100,
-            "cer_pct": 22.46,
-            "wer_pct": 34.51,
-            "exact_pct": 10.0,
-            "chrf2": 64.88,
-            "bleu": 42.4,
+            "cer_pct": 17.23,
+            "wer_pct": 28.23,
+            "exact_pct": 15.0,
+            "chrf2": 71.6,
+            "bleu": 48.03,
             "region_acc_pct": 59.0
           }
         },
         "examples": [
           {
             "region": "Barishal",
-            "src": "mor dostora sotti valo moner manu",
-            "ref": "[Barishal] আমার বন্ধুরা সত্যিই ভালো হৃদয়ের মানুষ | My friends are really good hearted people",
-            "hyp": "[Barishal] আমার বন্ধুরা সত্যিই ভালো হৃদয়ের মানুষ | My friends are really good hearted people"
+            "src": "আইজ সিঙ্গেল দেইখ্যা ঘোরতে যাইতে পারি না",
+            "ref": "[Barishal] আজ সিঙ্গেল বলে ঘুরতে যেতে পারি না | I can't go around as a single today",
+            "hyp": "[Barishal] আজ সিঙ্গেল বলে ঘুরতে যেতে পারি না | Today I can't cut my hand today"
           },
           {
             "region": "Barishal",
-            "src": "mui agei koichi tomare loiya bidesh ghorte chai",
-            "ref": "[Barishal] আমি আগেই বলেছি তোমাকে নিয়ে বিদেশ ঘুরতে চাই | I already said I want to travel abroad with you",
-            "hyp": "[Barishal] আমি আগেই বলেছি তোমায় নিয়ে বিদেশে ঘুরতে চাই | I want to I want to marry you"
+            "src": "তোমার পরিবার মোর বাপের লগে কথা কইতে চায়",
+            "ref": "[Barishal] তোমার পরিবার আমার বাবার সাথে কথা বলতে চায় | Your family wants to talk to my father",
+            "hyp": "[Barishal] তোমার পরিবারে আমার বাবার সাথে কথা বলতে চাই | I want to talk to my father with your father"
           },
           {
             "region": "Barishal",
-            "src": "eukka manur hogol kotha ekdine mukhe koiya deoya jayna",
-            "ref": "[Barishal] একটা মানুষের সব কথা একদিনে মুখে বলে দেওয়া যায়না | A person's words cannot be said in one day",
-            "hyp": "[Barishal] একটা মানুষের সব কথা একদিনকে মুখে বলে দেওয়া যায়না | After a person, don't tell anyone has no longer a long time"
+            "src": "আব্বায় গেরাম দিয়া আওয়ার কালে ম্যালা বড় বড় ছোলোম কিন্না আনছে",
+            "ref": "[Barishal] আব্বু গ্রাম থেকে আসার সময় অনেক বড় বড় জাম্বুরা কিনে এনেছে | Father bought many big grapefruits when he came from the village",
+            "hyp": "[Barishal] বাবা গ্রাম দিয়ে আসার সময় অনেক বড় বড় জাম্বুরা কিনে এনেছে | Dad came to my father and see a lot of father's times"
           },
           {
             "region": "Barishal",
-            "src": "mor joto koshto hok tomare loiya mui jibon sajamui",
-            "ref": "[Barishal] আমার যত কষ্ট হোক তোমাকে নিয়ে আমি জীবন সাজাবোই | No matter how hard I am, I will arrange my life with you",
-            "hyp": "[Sylhet] আমার যত কষ্ট হোক তোমায় নিয়ে আমি জীবন সাজাবো | My husband tells that I will be life"
+            "src": "মোর বান্ধুবির এউক্কা ছোডো বিলই আছে",
+            "ref": "[Barishal] আমার বান্ধুবির একটি ছোট বিড়াল আছে | My friend has a small cat",
+            "hyp": "[Barishal] আমার বন্ধুদের একটি ছোট বিড়াল আছে | I have a habit of drinking coffee"
           },
           {
             "region": "Barishal",
-            "src": "abbay aijgo beinnahale bajargone tomato kinna anche",
-            "ref": "[Barishal] আব্বু আজকে সকালে বাজার থেকে টমেটো কিনে এনেছে | Dad bought tomatoes from the market this morning",
-            "hyp": "[Barishal] আব্বু আজ সকালে বাজারটা ছিলোে তোমায় কিনে এনেছে | Dad bought a only home, he bought a lot of the market"
+            "src": "গেরামে গোনে আওয়া পোলাডা এহন ঢাকায় পড়াল্যাহা করতেয়াছে",
+            "ref": "[Barishal] গ্রামের থেকে আসা ছেলেটি এখন ঢাকায় পড়াশুনা করছে | The boy from the village is now studying in Dhaka",
+            "hyp": "[Barishal] গ্রাম থেকে আসা ছেলে এখন ঢাকায় পড়ালেখা করছে | The boy came to from the village and gone"
           },
           {
             "region": "Barishal",
-            "src": "jdi tumi mor dhare firra ao, toy here chairra deo",
-            "ref": "[Barishal] যদি তুমি আমার কাছে ফিরে আস ,তবে তাকে ছেড়ে দাও | If you come back to me, let him go",
-            "hyp": "[Barishal] যদি তুমি আমার কাছে ফিরে আসো, কিন্তু তাকে ছেড়ে দাও | If you want me, she will be seen me"
+            "src": "ব্যাডায় হ্যার বউর গায়ে হাত তোলে",
+            "ref": "[Barishal] লোকটি তার বউয়ের গায়ে হাত তুলে | The man put his hand on his wife",
+            "hyp": "[Barishal] ছেলেটি তাঁর স্ত্রী গায়ে হাত তুলেছে | The many hand, he raised his hand"
           },
           {
             "region": "Barishal",
-            "src": "mor hajar kothar moidhje oi eukka kotha tomare buijjha nete hoibe",
-            "ref": "[Barishal] আমার হাজার কথার মাঝে ওই একটা কথা তোমাকে বুঝে নিতে হবে | You have to understand that one word among my thousand words",
-            "hyp": "[Barishal] আমার হাজার কথার মধ্যে ওই একটা কথা তোমাকে বুঝে নিতে হবে | You have to understand that one word with a thousand words"
+            "src": "আমনে মোরে দয়া কইররা বিশ্বাস করেন",
+            "ref": "[Barishal] আপনি আমাকে দয়া করে বিশ্বাস করেন | Please believe me",
+            "hyp": "[Barishal] আপনি আমাকে দয়া করে বিশ্বাস করুন | You helps me"
           },
           {
             "region": "Barishal",
-            "src": "gedudar koydin dhoirra sordi kash",
-            "ref": "[Barishal] শিশুটির কিছু দিন ধরে সর্দি কাশি | The child has a cold and cough for a few days",
-            "hyp": "[Barishal] গেদুর কয়েকদিন ধরে সর্দি-কাশি | What is a cold and cough for two days"
+            "src": "পোলাডা হারাদিন বায়রায় বায়রায় থাহে",
+            "ref": "[Barishal] ছেলেটি সারাদিন বাহিরে বাহিরে থাকে | The boy stays outside all day",
+            "hyp": "[Barishal] ছেলেটি সারাদিন বাহিরে বাহিরে থাকে | The boy lives outside all day"
+          }
+        ]
+      },
+      "vashantor_dialect_bl": {
+        "n": 500,
+        "cer_pct": 17.62,
+        "wer_pct": 29.57,
+        "exact_pct": 14.8,
+        "chrf2": 71.1,
+        "bleu": 48.88,
+        "region_acc_pct": 85.4,
+        "english_gloss_chrf2": 35.9,
+        "by_region": {
+          "Barishal": {
+            "n": 100,
+            "cer_pct": 18.38,
+            "wer_pct": 29.39,
+            "exact_pct": 11.0,
+            "chrf2": 69.54,
+            "bleu": 46.53,
+            "region_acc_pct": 94.0
+          },
+          "Chittagong": {
+            "n": 100,
+            "cer_pct": 19.92,
+            "wer_pct": 34.3,
+            "exact_pct": 16.0,
+            "chrf2": 68.37,
+            "bleu": 43.9,
+            "region_acc_pct": 94.0
+          },
+          "Mymensingh": {
+            "n": 100,
+            "cer_pct": 10.87,
+            "wer_pct": 20.36,
+            "exact_pct": 25.0,
+            "chrf2": 79.83,
+            "bleu": 61.25,
+            "region_acc_pct": 94.0
+          },
+          "Noakhali": {
+            "n": 100,
+            "cer_pct": 19.52,
+            "wer_pct": 34.67,
+            "exact_pct": 8.0,
+            "chrf2": 67.59,
+            "bleu": 42.13,
+            "region_acc_pct": 85.0
+          },
+          "Sylhet": {
+            "n": 100,
+            "cer_pct": 19.53,
+            "wer_pct": 29.12,
+            "exact_pct": 14.0,
+            "chrf2": 70.05,
+            "bleu": 50.04,
+            "region_acc_pct": 60.0
+          }
+        },
+        "examples": [
+          {
+            "region": "Barishal",
+            "src": "amne ki chan mui eihane gone choilla jai",
+            "ref": "[Barishal] আপনি কি চান আমি এখান থেকে চলে যাই ? | Do you want me to leave here?",
+            "hyp": "[Barishal] আপনি কি চাও আমি এখানে থেকে চলে যাই | Do you want me to leave?"
+          },
+          {
+            "region": "Barishal",
+            "src": "samner dik jaiya maiyada bemala hasbe",
+            "ref": "[Barishal] সামনের দিকে যেয়ে মেয়েটি অনেক হাসবে | The girl will smile a lot going forward",
+            "hyp": "[Barishal] সামনের দিকে গিয়ে মেয়েটি অনেক হাসি | The girl will come with the girl"
+          },
+          {
+            "region": "Barishal",
+            "src": "polada haradin bayray bayray thahe",
+            "ref": "[Barishal] ছেলেটি সারাদিন বাহিরে বাহিরে থাকে | The boy stays outside all day",
+            "hyp": "[Barishal] ছেলেটি সারাদিন বাহিরে বাহিরে থাকে | The boy lives outside all day"
+          },
+          {
+            "region": "Barishal",
+            "src": "mor chodo buiner gorom lagteyache",
+            "ref": "[Barishal] আমার ছোট বোনের গরম লাগছে | My little sister feels very hot",
+            "hyp": "[Barishal] আমার ছোটো বোনের গরম লাগছে | My younger sister are very much"
+          },
+          {
+            "region": "Barishal",
+            "src": "may osshay boiya raoyar gosto ranteyache",
+            "ref": "[Barishal] আম্মু রান্নাঘরে বসে মোরগের মাংস রান্না করছে | Mom is sitting in the kitchen cooking chicken",
+            "hyp": "[Barishal] মা রান্নাঘরে বসে রান্না করছে | Mother is cooking curry in the kitchen"
+          },
+          {
+            "region": "Barishal",
+            "src": "mor boro buin eto beinnahale ghume gone othte pare na",
+            "ref": "[Barishal] আমার বড় বোন এতো সকালে ঘুম থেকে উঠতে পারে না | My elder sister cannot wake up so early in the morning",
+            "hyp": "[Barishal] আমার বড় বোন এত সকালে ঘুম থেকে উঠতে পারে না | My younger sister can't sleep in the morning"
+          },
+          {
+            "region": "Barishal",
+            "src": "abeger valobasa kaure deoya ucit na",
+            "ref": "[Barishal] আবেগের ভালোবাসা কাউকে দেওয়া উচিত না | Emotional love should not be given to anyone",
+            "hyp": "[Mymensingh] আবেগের ভালোবাসা কাউকে দেওয়া উচিত না | I don't love to see your love"
+          },
+          {
+            "region": "Barishal",
+            "src": "tomar chokkhu thahe onno maiyago dike",
+            "ref": "[Barishal] তোমার চোখ থাকে অন্য মেয়েদের দিকে | You have eyes for other girls",
+            "hyp": "[Barishal] তোমার চোখ থাকে অন্য মেয়েদের দিকে | You have nothing at your eyes"
           }
         ]
       }
     },
+    "benchmarks_greedy": {
+      "banglatlit_bn": {
+        "n": 400,
+        "cer_pct": 7.96,
+        "wer_pct": 29.57,
+        "exact_pct": 22.5,
+        "chrf2": 81.39,
+        "bleu": 61.13,
+        "examples": [
+          {
+            "src": "thanks bro…kaj hoice…..",
+            "ref": "থ্যাংকস ব্রো... কাজ হইছে.....",
+            "hyp": "থ্যাংকস ব্রো কাজ হইছে....."
+          },
+          {
+            "src": "kintu sobgular 144p to nai",
+            "ref": "কিন্তু সবগুলার ১৪৪পি তো নাই",
+            "hyp": "কিন্তু সবগুলার ১৪৪পি তো নাই"
+          },
+          {
+            "src": "ager post poren bujben",
+            "ref": "আগের পোস্ট পড়েন বুঝবেন",
+            "hyp": "আগের পোস্ট পড়েন বুঝবেন"
+          },
+          {
+            "src": "oh.but mne hoy symphony phner kno secret code ney.",
+            "ref": "ওহ .বাট মনে হয় সিম্ফনি ফোনের কোনো সিক্রেট কোড নেই .",
+            "hyp": "ওহ .বাট মনে হয় সিম্ফনি ফোনের কোনো সিক্রেট কোড নেয়।"
+          },
+          {
+            "src": "Ata kmn post.Download link where??? Download link tik korun..otherwise reported",
+            "ref": "এটা কেমন পোস্ট ডাউনলোড লিংক হোয়ের ডাউনলোড লিংক ক্লিক করুন আদারওয়াইজ রিপোর্টেড",
+            "hyp": "এটা কেমন পোস্ট। ডাউনলোড লিংক হোয়ার??? ডাউনলোড লিংক ঠিক করুন ..অদারওয়াইজ রিপোর্টেড"
+          },
+          {
+            "src": "amader sathei thakun…tnx",
+            "ref": "আমাদের সাথেই থাকুন...থ্যাংকস",
+            "hyp": "আমাদের সাথেই থাকুন...থ্যাংকস"
+          }
+        ]
+      },
+      "aksharantar_bn": {
+        "n": 300,
+        "cer_pct": 15.57,
+        "wer_pct": 59.63,
+        "exact_pct": 33.0,
+        "chrf2": 59.07,
+        "bleu": 12.24,
+        "examples": [
+          {
+            "src": "swachakkhe",
+            "ref": "স্বচক্ষে",
+            "hyp": "স্বচক্ষে"
+          },
+          {
+            "src": "gostigoto",
+            "ref": "গোষ্ঠীগত",
+            "hyp": "গস্তিগত"
+          },
+          {
+            "src": "charjinj",
+            "ref": "চার্জিং",
+            "hyp": "চারজিনজ"
+          },
+          {
+            "src": "waterbury natirar haalnaagad",
+            "ref": "এয়াটারবুরি নাটোরর হালনাগাদ",
+            "hyp": "ওয়াটারবুরি নাতিরার হলনাগদ"
+          },
+          {
+            "src": "engineer jonmodaag prashikkhano dashgun winter",
+            "ref": "ইঞ্জিনিয়ার জন্মদাগ প্রশিক্ষণও দশগুণ উইনটার",
+            "hyp": "ইঞ্জিনিয়ার জন্মদাগ প্রশিক্ষণও দশগুন উইন্টার"
+          },
+          {
+            "src": "abdus durei",
+            "ref": "আবদুস দুরেই",
+            "hyp": "আবদুস দূরেই"
+          }
+        ]
+      },
+      "code_mix": {
+        "n": 350,
+        "cer_pct": 6.55,
+        "wer_pct": 17.15,
+        "exact_pct": 50.86,
+        "chrf2": 86.4,
+        "bleu": 71.1,
+        "english_preservation_pct": 87.56,
+        "examples": [
+          {
+            "src": "telefon ta delet stars",
+            "ref": "telefon টা ডিলিট stars",
+            "hyp": "telefon টা ডিলিট stars"
+          },
+          {
+            "src": "tumi ki aj believed e recorded share korbe?",
+            "ref": "তুমি কি আজ believed-এ recorded share করবে?",
+            "hyp": "তুমি কি আজ believe-এ recorded share করবে?"
+          },
+          {
+            "src": "jai series save majhe hoi na",
+            "ref": "যায় series save মাঝে হয় না",
+            "hyp": "যাই series সেভ মাঝে হয় না"
+          },
+          {
+            "src": "please project ta lunch kore confirm koro",
+            "ref": "Please project-টা lunch করে confirm করো।",
+            "hyp": "Please project-টা lunch করে confirm করো।"
+          },
+          {
+            "src": "spammer data allowd",
+            "ref": "স্পেমার data এলাউড",
+            "hyp": "spammer ডাটা allowd"
+          },
+          {
+            "src": "amar acestea er immortal shesh hoye geche",
+            "ref": "আমার acestea-এর immortal শেষ হয়ে গেছে।",
+            "hyp": "আমার acestea-এর immortal শেষ হয়ে গেছে।"
+          }
+        ]
+      },
+      "asr_fix": {
+        "n": 350,
+        "cer_pct": 1.45,
+        "wer_pct": 4.18,
+        "exact_pct": 75.43,
+        "chrf2": 96.63,
+        "bleu": 92.95,
+        "cer_before_repair_pct": 2.56,
+        "wer_before_repair_pct": 13.06,
+        "examples": [
+          {
+            "src": "একদিন বিবেকের কাছে আবেগের ভালবাসা হেরে যাবে।",
+            "ref": "একদিন বিবেকের কাছে আবেগের ভালোবাসা হেরে যাবে।",
+            "hyp": "একদিন বিবেকের কাছে আবেগের ভালোবাসা হেরে যাবে।"
+          },
+          {
+            "src": "আব্বু মান সন্মানের ভয়ে মামলা করেননি",
+            "ref": "আব্বু মান সন্মানের ভয়ে মামলা করেননি।",
+            "hyp": "আব্বু মান সন্মানের ভয়ে মামলা করেননি।"
+          },
+          {
+            "src": "ব্রো আমাকে চিনছেন ?",
+            "ref": "ব্রো আমাকে চিনছেন ?",
+            "hyp": "ব্রো আমাকে চিনছেন ?"
+          },
+          {
+            "src": "আমার সকালে উঠে বই পরতে অনেক ভাল লাগে।",
+            "ref": "আমার সকালে উঠে বই পরতে অনেক ভালো লাগে।",
+            "hyp": "আমার সকালে উঠে বই পড়তে অনেক ভালো লাগে।"
+          },
+          {
+            "src": "আমার আব্বু , আম্মু , ভাই, বোন ড্রয়িঙরুমে বসে আছে।",
+            "ref": "আমার আব্বু , আম্মু , ভাই, বোন ড্রয়িংরুমে বসে আছে।",
+            "hyp": "আমার আব্বু , আম্মু , ভাই, বোন ড্রয়িংরুমে বসে আছে।"
+          },
+          {
+            "src": "আপনি যে মানুষটিকে ভালবাসবেন তাকে যদি না বুঝতে পারেন তাহলে আপনার এই প্রেমের কোনো অর্থ নেই।",
+            "ref": "আপনি যে মানুষটিকে ভালবাসবেন তাকে যদি না বুঝতে পারেন তাহলে আপনার এই প্রেমের কোনো অর্থ নেই।",
+            "hyp": "আপনি যে মানুষটিকে ভালোবাসববেন তাকে যদি না বুঝতে পারেন তাহলে আপনার এই প্রেমের কোনো অর্থ নেই।"
+          }
+        ]
+      },
+      "vashantor_dialect_bn": {
+        "n": 500,
+        "cer_pct": 18.41,
+        "wer_pct": 31.05,
+        "exact_pct": 16.2,
+        "chrf2": 70.41,
+        "bleu": 48.45,
+        "region_acc_pct": 84.0,
+        "english_gloss_chrf2": 34.89,
+        "by_region": {
+          "Barishal": {
+            "n": 100,
+            "cer_pct": 16.36,
+            "wer_pct": 26.23,
+            "exact_pct": 21.0,
+            "chrf2": 73.59,
+            "bleu": 54.92,
+            "region_acc_pct": 94.0
+          },
+          "Chittagong": {
+            "n": 100,
+            "cer_pct": 25.29,
+            "wer_pct": 41.75,
+            "exact_pct": 7.0,
+            "chrf2": 61.23,
+            "bleu": 35.85,
+            "region_acc_pct": 92.0
+          },
+          "Mymensingh": {
+            "n": 100,
+            "cer_pct": 11.35,
+            "wer_pct": 21.79,
+            "exact_pct": 23.0,
+            "chrf2": 79.4,
+            "bleu": 60.51,
+            "region_acc_pct": 95.0
+          },
+          "Noakhali": {
+            "n": 100,
+            "cer_pct": 20.47,
+            "wer_pct": 35.55,
+            "exact_pct": 14.0,
+            "chrf2": 67.6,
+            "bleu": 42.77,
+            "region_acc_pct": 80.0
+          },
+          "Sylhet": {
+            "n": 100,
+            "cer_pct": 18.57,
+            "wer_pct": 30.07,
+            "exact_pct": 16.0,
+            "chrf2": 70.09,
+            "bleu": 46.98,
+            "region_acc_pct": 59.0
+          }
+        },
+        "examples": [
+          {
+            "region": "Barishal",
+            "src": "আইজ সিঙ্গেল দেইখ্যা ঘোরতে যাইতে পারি না",
+            "ref": "[Barishal] আজ সিঙ্গেল বলে ঘুরতে যেতে পারি না | I can't go around as a single today",
+            "hyp": "[Barishal] আজ সিঙ্গেল বলে ঘুরতে যেতে পারি না | Today I can't go to see my hand"
+          },
+          {
+            "region": "Barishal",
+            "src": "তোমার পরিবার মোর বাপের লগে কথা কইতে চায়",
+            "ref": "[Barishal] তোমার পরিবার আমার বাবার সাথে কথা বলতে চায় | Your family wants to talk to my father",
+            "hyp": "[Barishal] তোমার পরিবারে আমার বাবার সাথে কথা বলতে চাই | I want to talk to my father with your father"
+          },
+          {
+            "region": "Barishal",
+            "src": "আব্বায় গেরাম দিয়া আওয়ার কালে ম্যালা বড় বড় ছোলোম কিন্না আনছে",
+            "ref": "[Barishal] আব্বু গ্রাম থেকে আসার সময় অনেক বড় বড় জাম্বুরা কিনে এনেছে | Father bought many big grapefruits when he came from the village",
+            "hyp": "[Barishal] বাবা গ্রাম দিয়ে আসার সময় অনেক বড় বড় জাম্বুরা কিনে এনেছে | Dad came to my father and very much but you very much time"
+          },
+          {
+            "region": "Barishal",
+            "src": "মোর বান্ধুবির এউক্কা ছোডো বিলই আছে",
+            "ref": "[Barishal] আমার বান্ধুবির একটি ছোট বিড়াল আছে | My friend has a small cat",
+            "hyp": "[Barishal] আমার বন্ধুদের একটি ছোট বিড়াল আছে | My friend is also stolen a cat"
+          },
+          {
+            "region": "Barishal",
+            "src": "গেরামে গোনে আওয়া পোলাডা এহন ঢাকায় পড়াল্যাহা করতেয়াছে",
+            "ref": "[Barishal] গ্রামের থেকে আসা ছেলেটি এখন ঢাকায় পড়াশুনা করছে | The boy from the village is now studying in Dhaka",
+            "hyp": "[Barishal] গ্রাম থেকে আসা ছেলে এখন ঢাকায় পড়ালেখা করে | The boy came to from the village without me"
+          },
+          {
+            "region": "Barishal",
+            "src": "ব্যাডায় হ্যার বউর গায়ে হাত তোলে",
+            "ref": "[Barishal] লোকটি তার বউয়ের গায়ে হাত তুলে | The man put his hand on his wife",
+            "hyp": "[Barishal] ছেলেটি তাঁর স্ত্রী গায়ে হাত তুলে | The many hand in his hand"
+          },
+          {
+            "region": "Barishal",
+            "src": "আমনে মোরে দয়া কইররা বিশ্বাস করেন",
+            "ref": "[Barishal] আপনি আমাকে দয়া করে বিশ্বাস করেন | Please believe me",
+            "hyp": "[Barishal] আপনি আমাকে দয়া করে বিশ্বাস করুন | You help me"
+          },
+          {
+            "region": "Barishal",
+            "src": "পোলাডা হারাদিন বায়রায় বায়রায় থাহে",
+            "ref": "[Barishal] ছেলেটি সারাদিন বাহিরে বাহিরে থাকে | The boy stays outside all day",
+            "hyp": "[Barishal] ছেলেটি সারাদিন বাহিরে বাহিরে থাকে | The boy came outside all day"
+          }
+        ]
+      },
+      "vashantor_dialect_bl": {
+        "n": 500,
+        "cer_pct": 19.11,
+        "wer_pct": 31.63,
+        "exact_pct": 14.4,
+        "chrf2": 69.28,
+        "bleu": 46.48,
+        "region_acc_pct": 85.4,
+        "english_gloss_chrf2": 34.48,
+        "by_region": {
+          "Barishal": {
+            "n": 100,
+            "cer_pct": 18.92,
+            "wer_pct": 30.36,
+            "exact_pct": 11.0,
+            "chrf2": 68.38,
+            "bleu": 43.96,
+            "region_acc_pct": 94.0
+          },
+          "Chittagong": {
+            "n": 100,
+            "cer_pct": 21.97,
+            "wer_pct": 36.51,
+            "exact_pct": 15.0,
+            "chrf2": 66.04,
+            "bleu": 40.91,
+            "region_acc_pct": 94.0
+          },
+          "Mymensingh": {
+            "n": 100,
+            "cer_pct": 12.35,
+            "wer_pct": 22.85,
+            "exact_pct": 25.0,
+            "chrf2": 77.7,
+            "bleu": 57.67,
+            "region_acc_pct": 94.0
+          },
+          "Noakhali": {
+            "n": 100,
+            "cer_pct": 21.19,
+            "wer_pct": 36.34,
+            "exact_pct": 9.0,
+            "chrf2": 65.65,
+            "bleu": 41.17,
+            "region_acc_pct": 85.0
+          },
+          "Sylhet": {
+            "n": 100,
+            "cer_pct": 21.24,
+            "wer_pct": 32.1,
+            "exact_pct": 12.0,
+            "chrf2": 68.55,
+            "bleu": 48.28,
+            "region_acc_pct": 60.0
+          }
+        },
+        "examples": [
+          {
+            "region": "Barishal",
+            "src": "amne ki chan mui eihane gone choilla jai",
+            "ref": "[Barishal] আপনি কি চান আমি এখান থেকে চলে যাই ? | Do you want me to leave here?",
+            "hyp": "[Barishal] আপনি কি চান আমি এখানে থেকে চলে যাই | Do you want to leave this place?"
+          },
+          {
+            "region": "Barishal",
+            "src": "samner dik jaiya maiyada bemala hasbe",
+            "ref": "[Barishal] সামনের দিকে যেয়ে মেয়েটি অনেক হাসবে | The girl will smile a lot going forward",
+            "hyp": "[Barishal] সামনের দিকে গিয়ে মেয়েটি অনেক হাসি | The girl will come by the girl will get married"
+          },
+          {
+            "region": "Barishal",
+            "src": "polada haradin bayray bayray thahe",
+            "ref": "[Barishal] ছেলেটি সারাদিন বাহিরে বাহিরে থাকে | The boy stays outside all day",
+            "hyp": "[Barishal] ছেলেটি সারাদিন বাহিরে বাহিরে থাকে | The boy lives outside all day"
+          },
+          {
+            "region": "Barishal",
+            "src": "mor chodo buiner gorom lagteyache",
+            "ref": "[Barishal] আমার ছোট বোনের গরম লাগছে | My little sister feels very hot",
+            "hyp": "[Barishal] আমার ছোটো বোননের গরম লাগছে | My younger sister was very much"
+          },
+          {
+            "region": "Barishal",
+            "src": "may osshay boiya raoyar gosto ranteyache",
+            "ref": "[Barishal] আম্মু রান্নাঘরে বসে মোরগের মাংস রান্না করছে | Mom is sitting in the kitchen cooking chicken",
+            "hyp": "[Barishal] মা রান্নাঘরে বসে রান্নার গোশ রান্না করছে | Mother is going to feel the kitchen"
+          },
+          {
+            "region": "Barishal",
+            "src": "mor boro buin eto beinnahale ghume gone othte pare na",
+            "ref": "[Barishal] আমার বড় বোন এতো সকালে ঘুম থেকে উঠতে পারে না | My elder sister cannot wake up so early in the morning",
+            "hyp": "[Barishal] আমার বড় বোন এত সকালে ঘুম থেকে উঠতে পারে না | My elder sister can't sleep to eat so early at the morning"
+          },
+          {
+            "region": "Barishal",
+            "src": "abeger valobasa kaure deoya ucit na",
+            "ref": "[Barishal] আবেগের ভালোবাসা কাউকে দেওয়া উচিত না | Emotional love should not be given to anyone",
+            "hyp": "[Mymensingh] আবেগের ভালোবাসা কাউকে দেওয়া উচিত না | I don't love to love in love"
+          },
+          {
+            "region": "Barishal",
+            "src": "tomar chokkhu thahe onno maiyago dike",
+            "ref": "[Barishal] তোমার চোখ থাকে অন্য মেয়েদের দিকে | You have eyes for other girls",
+            "hyp": "[Barishal] তোমার চোখ থাকে অন্য মেয়েদের দিকে | You have seen anything in your eyes"
+          }
+        ]
+      }
+    },
+    "advanced_ablations": {
+      "loop_depth_ablation": [
+        {
+          "loops": 1,
+          "effective_encoder_layers": 5,
+          "banglatlit_cer_pct": 291.24,
+          "banglatlit_chrf2": 17.22,
+          "vashantor_cer_pct": 42.22,
+          "vashantor_bleu": 19.07,
+          "vashantor_region_acc_pct": 80.0
+        },
+        {
+          "loops": 2,
+          "effective_encoder_layers": 10,
+          "banglatlit_cer_pct": 60.86,
+          "banglatlit_chrf2": 50.55,
+          "vashantor_cer_pct": 26.04,
+          "vashantor_bleu": 38.09,
+          "vashantor_region_acc_pct": 84.0
+        },
+        {
+          "loops": 3,
+          "effective_encoder_layers": 15,
+          "banglatlit_cer_pct": 13.68,
+          "banglatlit_chrf2": 78.45,
+          "vashantor_cer_pct": 20.44,
+          "vashantor_bleu": 46.05,
+          "vashantor_region_acc_pct": 84.0
+        },
+        {
+          "loops": 4,
+          "effective_encoder_layers": 20,
+          "banglatlit_cer_pct": 8.65,
+          "banglatlit_chrf2": 81.11,
+          "vashantor_cer_pct": 18.65,
+          "vashantor_bleu": 47.73,
+          "vashantor_region_acc_pct": 84.4
+        }
+      ],
+      "beam_search_eval": {
+        "vashantor_dialect_bn_beam4": {
+          "n": 500,
+          "cer_pct": 17.13,
+          "wer_pct": 29.01,
+          "exact_pct": 16.6,
+          "chrf2": 72.08,
+          "bleu": 50.47,
+          "region_acc_pct": 84.0,
+          "by_region": {
+            "Barishal": {
+              "n": 100,
+              "cer_pct": 15.04,
+              "wer_pct": 24.32,
+              "exact_pct": 20.0,
+              "chrf2": 74.52,
+              "bleu": 54.76,
+              "region_acc_pct": 94.0
+            },
+            "Chittagong": {
+              "n": 100,
+              "cer_pct": 22.58,
+              "wer_pct": 37.38,
+              "exact_pct": 9.0,
+              "chrf2": 64.9,
+              "bleu": 40.49,
+              "region_acc_pct": 92.0
+            },
+            "Mymensingh": {
+              "n": 100,
+              "cer_pct": 11.29,
+              "wer_pct": 20.81,
+              "exact_pct": 26.0,
+              "chrf2": 80.17,
+              "bleu": 63.16,
+              "region_acc_pct": 95.0
+            },
+            "Noakhali": {
+              "n": 100,
+              "cer_pct": 19.52,
+              "wer_pct": 34.44,
+              "exact_pct": 13.0,
+              "chrf2": 69.1,
+              "bleu": 44.86,
+              "region_acc_pct": 80.0
+            },
+            "Sylhet": {
+              "n": 100,
+              "cer_pct": 17.23,
+              "wer_pct": 28.23,
+              "exact_pct": 15.0,
+              "chrf2": 71.6,
+              "bleu": 48.03,
+              "region_acc_pct": 59.0
+            }
+          }
+        },
+        "banglatlit_bn_beam4": {
+          "n": 250,
+          "cer_pct": 8.5,
+          "wer_pct": 29.33,
+          "exact_pct": 24.0,
+          "chrf2": 81.27,
+          "bleu": 61.02
+        }
+      },
+      "int8_quantization_audit": {
+        "banglatlit_bn": {
+          "n": 150,
+          "fp32_cer_pct": 9.3,
+          "int8_cer_pct": 9.31,
+          "delta_cer_pct": 0.01,
+          "fp32_chrf2": 81.42,
+          "int8_chrf2": 81.57
+        },
+        "code_mix": {
+          "n": 150,
+          "fp32_cer_pct": 6.98,
+          "int8_cer_pct": 6.78,
+          "delta_cer_pct": -0.2,
+          "fp32_chrf2": 87.07,
+          "int8_chrf2": 87.39
+        },
+        "asr_fix": {
+          "n": 150,
+          "fp32_cer_pct": 1.72,
+          "int8_cer_pct": 1.92,
+          "delta_cer_pct": 0.2,
+          "fp32_chrf2": 95.91,
+          "int8_chrf2": 95.65
+        },
+        "vashantor_dialect_bn": {
+          "n": 150,
+          "fp32_cer_pct": 17.27,
+          "int8_cer_pct": 18.45,
+          "delta_cer_pct": 1.18,
+          "fp32_chrf2": 71.97,
+          "int8_chrf2": 70.25
+        }
+      }
+    },
     "onnx_export": {
       "model": "shobdo-sense",
-      "version": "0.1",
+      "version": "0.2",
       "config": {
         "src_vocab_size": 187,
         "feature_dim": 20,
         "tgt_vocab_size": 8192,
         "d_model": 512,
         "enc_n_heads": 8,
-        "enc_layers": 3,
+        "enc_layers": 5,
         "enc_loops": 4,
-        "enc_d_ff": 1536,
+        "enc_d_ff": 2048,
         "conv_kernel": 5,
         "dec_layers": 8,
         "dec_n_heads": 6,
@@ -1813,41 +2921,45 @@
       "encoder_file": "shobdo-sense-encoder-int8.onnx",
       "decoder_file": "shobdo-sense-decoder-int8.onnx",
       "tokenizer_file": "shobdo-sense-tokenizer.json",
-      "encoder_mb": 12.16,
+      "encoder_mb": 20.43,
       "decoder_mb": 26.85,
-      "total_mb": 39.01,
-      "cpu_1t_tokens_per_sec": 132.3,
+      "total_mb": 47.28,
+      "cpu_1t_tokens_per_sec": 70.8,
       "parity_probes": [
         {
           "mode": "<bn>",
           "src": "ami banglay gan gai",
           "pytorch": "আমি বাংলায় গান গাই",
           "onnx_int8": "আমি বাংলায় গান গাই",
-          "latency_ms": 48.0
+          "latency_ms": 83.2
         },
         {
           "mode": "<mix>",
           "src": "kal amar office e meeting ache",
           "pytorch": "কাল আমার office-এ meeting আছে।",
           "onnx_int8": "কাল আমার office-এ meeting আছে।",
-          "latency_ms": 67.9
+          "latency_ms": 137.0
         },
         {
           "mode": "<dialect>",
           "src": "তোর নাম কিতা?",
-          "pytorch": "[Barishal] তোর নাম কি ? | What is your name?",
-          "onnx_int8": "[Barishal] তোর নাম কি ? | What is your name?",
-          "latency_ms": 78.8
+          "pytorch": "[Sylhet] তোর নাম কি? | What is your name?",
+          "onnx_int8": "[Sylhet] তোর নাম কি? | What is your name?",
+          "latency_ms": 118.6
         },
         {
           "mode": "<fix>",
           "src": "আমি আজ সকালে বারি যাব।",
           "pytorch": "আমি আজ সকালে বাড়ি যাব।",
           "onnx_int8": "আমি আজ সকালে বাড়ি যাব।",
-          "latency_ms": 54.7
+          "latency_ms": 99.3
         }
       ]
-    }
+    },
+    "elapsed_s": 3849.7,
+    "params": 45230592,
+    "steps": 18800,
+    "batch_size": 64
   },
   "rambler_eval": {
     "dataset": "Rambler-Bangla tests/dictation/bangla_eval.jsonl (strict zero-shot held-out)",
@@ -1856,11 +2968,11 @@
     "n_mixed": 78,
     "before_cer_pct": 4.0,
     "before_wer_pct": 15.98,
-    "after_cer_pct": 7.27,
-    "after_wer_pct": 13.76,
-    "after_exact_pct": 43.04,
-    "after_chrf2": 86.29,
-    "elapsed_s": 9.8,
+    "after_cer_pct": 3.25,
+    "after_wer_pct": 10.51,
+    "after_exact_pct": 51.27,
+    "after_chrf2": 92.03,
+    "elapsed_s": 37.0,
     "examples": [
       {
         "id": "bn-01",
@@ -1881,21 +2993,21 @@
         "lang": "bn",
         "noisy": "আমার মা রাতে রুটি বানান",
         "ref": "আমার মা রাতে রুটি বানান।",
-        "hyp": "আমার মা রাতে রুটি বানান।"
+        "hyp": "আমার মা রাতে রুট বানান।"
       },
       {
         "id": "bn-04",
         "lang": "bn",
         "noisy": "আজ বাজারে অনেক ভির",
         "ref": "আজ বাজারে অনেক ভিড়।",
-        "hyp": "আজ বাজারে অনেক ভীর।"
+        "hyp": "আজ বাজারে অনেক ভিড়।"
       },
       {
         "id": "bn-05",
         "lang": "bn",
         "noisy": "আমি অফিসে দেরি করে পৌঁছেছি",
         "ref": "আমি অফিসে দেরি করে পৌঁছেছি।",
-        "hyp": "আমি অফিসে দেড়ি করে পৌছি।"
+        "hyp": "আমি অফিসে দেড়ি করে পৌঁছেছি।"
       },
       {
         "id": "bn-06",
@@ -1909,7 +3021,7 @@
         "lang": "bn",
         "noisy": "আজ আকাস পরিস্কার।",
         "ref": "আজ আকাশ পরিষ্কার।",
-        "hyp": "আজ আকাশে পরিষ্কার।"
+        "hyp": "আজ আকাশ পরিষ্কার।"
       },
       {
         "id": "bn-08",
@@ -1920,5 +3032,5 @@
       }
     ]
   },
-  "generated_utc": "2026-12-05T11:28:56Z"
+  "generated_utc": "2026-12-05T21:26:02Z"
 }

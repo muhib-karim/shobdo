@@ -166,3 +166,32 @@ def test_minimal_pairs_and_prosodic_weights():
     assert any(r["rule"] == "vowel_harmony" for r in by_word["অতি"]["rules"])
     assert any(r["rule"] == "khanda_ta" for r in by_word["হঠাৎ"]["rules"])
     assert any(r["rule"] == "visarga_gemination" for r in by_word["দুঃখ"]["rules"])
+
+
+def test_phonology_v02_general_rules():
+    # Ref+phala, initial হ্য, হ্ন/হ্ল, 3-cons phala & ক্ষ্য
+    assert _ph("সূর্য") == "S u r j o"
+    assert _ph("ধর্ম") == "d h O r m o"
+    assert _ph("হ্যাঁ") == "h E~"
+    assert _ph("চিহ্ন") == "c i n n h o"
+    assert _ph("আহ্লাদ") == "a l l h a d"
+    assert _ph("স্বাস্থ্য") == "S a s t h o"
+    assert _ph("লক্ষ্য") == "l o k k h o"
+    # Enclitic -ও/-ই schwa deletion
+    assert _ph("তখনও") == "t O k h O n o"
+    assert _ph("এখনই") == "E k h O n i"
+    # Intervocalic য় hiatus vs preserved coda য়
+    assert _ph("হয়েছে") == "h O e c h e"
+    assert _ph("দেয়") == "d e y"
+    assert _ph("সময়") == "S O m O y"
+    # Sibilant cluster assimilation
+    assert _ph("শ্রম") == "s r o m"
+    assert _ph("স্কুল") == "s k u l"
+    # Coda deaspiration preserving Cr/Cl onsets
+    assert _ph("মুখ") == "m u k"
+    assert _ph("লাভ") == "l a b"
+    assert _ph("ফুটপাথ") == "p h u w p a t"
+    assert _ph("খ্রিস্টান") == "k h r i s w a n"
+    # General idx>=2 medial schwa deletion & ৈ/ৌ/ৃ trigger
+    assert _ph("চ্যানেলটি") == "c E n e l w i"
+    assert _ph("রাজনৈতিক") == "r a j n oi t i k"

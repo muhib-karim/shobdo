@@ -99,6 +99,7 @@ const LOWER_AE_PREFIXES = [
 const M_PHALA_KEEP_M = new Set(["ক", "গ", "ঙ", "ট", "ণ", "ন", "ম", "ল"]);
 const B_PHALA_KEEP_B = new Set(["গ", "ম", "ব"]);
 const S_DENTAL_FOLLOW = new Set(["ত", "থ", "ন", "র", "ল"]);
+const S_STOP_FOLLOW = new Set(["ট", "ঠ", "প", "ফ", "ক", "খ"]);
 
 const MARKS_TO_TOKEN = {
   "।": DANDA, "|": DANDA, ".": DANDA, "॥": DOUBLE_DANDA,
@@ -218,7 +219,10 @@ function segmentAksharas(word) {
 
 function emitCons(letter, nextLetter = null, sContext = true) {
   let [base, asp] = CONSONANT_MAP[letter];
-  if (sContext && letter === "স" && nextLetter && S_DENTAL_FOLLOW.has(nextLetter)) base = "s";
+  if (sContext && nextLetter) {
+    if (((letter === "স" || letter === "শ") && S_DENTAL_FOLLOW.has(nextLetter)) || (letter === "স" && S_STOP_FOLLOW.has(nextLetter))) base = "s";
+    else if (asp && nextLetter !== "র" && nextLetter !== "ল") asp = false;
+  }
   return asp ? [base, "h"] : [base];
 }
 
@@ -256,6 +260,7 @@ export function wordToPhonemes(rawWord, mode = "phonological", trace = null) {
   const isFinalOExc = FINAL_O_WORDS.has(word);
   const isMonoRaise = MONO_RAISE_O_WORDS.has(word);
   const isLowerAeWord = LOWER_AE_PREFIXES.some((p) => word === p || (p.length >= 3 && word.startsWith(p)));
+  let prevDropped = false;
 
   for (let idx = 0; idx < nUnits; idx++) {
     const u = units[idx];
@@ -264,14 +269,15 @@ export function wordToPhonemes(rawWord, mode = "phonological", trace = null) {
     const nextU = idx + 1 < nUnits ? units[idx + 1] : null;
     const prevU = idx > 0 ? units[idx - 1] : null;
 
-    if (u.kind === "U") { phones.push(UNK); continue; }
+    if (u.kind === "U") { phones.push(UNK); prevDropped = false; continue; }
     if (u.kind === "K") {
-      phones.push("t");
+      phones.push("t"); prevDropped = false;
       if (trace) trace.push({ unit: u.raw, rule: "khanda_ta", detail: "ৎ -> coda /t/ (no schwa)" });
       continue;
     }
-    if (u.kind === "M") { phones.push("N"); continue; }
+    if (u.kind === "M") { phones.push("N"); prevDropped = false; continue; }
     if (u.kind === "H") {
+      prevDropped = false;
       if (mode === "phonological" && nextU && nextU.kind === "C" && nextU.consonants.length) {
         const [base] = CONSONANT_MAP[nextU.consonants[0]];
         phones.push(base);
@@ -282,6 +288,7 @@ export function wordToPhonemes(rawWord, mode = "phonological", trace = null) {
       continue;
     }
     if (u.kind === "V") {
+      prevDropped = false;
       let vSeq = [...INDEPENDENT_VOWELS[u.letter]];
       if (mode === "phonological") {
         if (u.letter === "অ" && ((nextU && (unitHasHighVowel(nextU) || unitHasKshaOrGya(nextU))) || isMonoRaise)) {
@@ -314,6 +321,10 @@ export function wordToPhonemes(rawWord, mode = "phonological", trace = null) {
       for (let ci = 0; ci < cons.length; ci++) {
         emittedCons.push(...emitCons(cons[ci], cons[ci + 1] || null, false));
       }
+    } else if (
+      cons.length === 1 && cons[0] === "\u09df" && vsign !== null && phones.length > 0 && VOWEL_SET.has(phones[phones.length - 1])
+    ) {
+      if (trace) trace.push({ unit: u.raw, rule: "intervocalic_y_hiatus", detail: "silent intervocalic orthographic য় glide" });
     } else if (u.rySpecial) {
       emittedCons = ["r", "y"];
       if (vsign === null || vsign === "\u09be") forceAe = true;
@@ -325,6 +336,9 @@ export function wordToPhonemes(rawWord, mode = "phonological", trace = null) {
       emittedCons = ["k", "k", "h"];
       nasal = true;
       if (trace) trace.push({ unit: u.raw, rule: "kshma", detail: "ক্ষ্ম -> /kkʰ/ + nasalization" });
+    } else if (cons.length === 3 && cons[0] === "ক" && cons[1] === "ষ" && cons[2] === "য") {
+      emittedCons = ["k", "k", "h"];
+      if (trace) trace.push({ unit: u.raw, rule: "kshya", detail: "ক্ষ্য -> /kkʰ/" });
     } else if (cons.length === 2 && cons[0] === "জ" && cons[1] === "ঞ") {
       emittedCons = isFirst ? ["g"] : ["g", "g"];
       if (isFirst && vsign === "\u09be") forceAe = true;
@@ -334,11 +348,23 @@ export function wordToPhonemes(rawWord, mode = "phonological", trace = null) {
       emittedCons = ["m", "m", "h"];
       if (trace) trace.push({ unit: u.raw, rule: "hma", detail: "হ্ম -> /mmʰ/" });
     } else if (cons.length === 2 && cons[0] === "হ" && cons[1] === "য") {
-      emittedCons = ["j", "j", "h"];
-      if (trace) trace.push({ unit: u.raw, rule: "hya", detail: "হ্য -> /dʒdʒʰ/" });
+      if (isFirst) {
+        emittedCons = ["h"];
+        if (vsign === null || vsign === "\u09be") forceAe = true;
+        if (trace) trace.push({ unit: u.raw, rule: "hya_initial", detail: "initial হ্য -> /hæ/" });
+      } else {
+        emittedCons = ["j", "j", "h"];
+        if (trace) trace.push({ unit: u.raw, rule: "hya", detail: "হ্য -> /dʒdʒʰ/" });
+      }
+    } else if (cons.length === 2 && cons[0] === "হ" && (cons[1] === "ন" || cons[1] === "ণ")) {
+      emittedCons = ["n", "n", "h"];
+      if (trace) trace.push({ unit: u.raw, rule: "hna", detail: `হ${cons[1]} -> /nnʰ/` });
+    } else if (cons.length === 2 && cons[0] === "হ" && cons[1] === "ল") {
+      emittedCons = ["l", "l", "h"];
+      if (trace) trace.push({ unit: u.raw, rule: "hla", detail: "হ্ল -> /llʰ/" });
     } else if (cons.length === 2 && cons[0] === "ষ" && cons[1] === "ণ") {
       emittedCons = ["S", "n"];
-    } else if (cons.length === 2 && cons[1] === "য") {
+    } else if (cons.length === 2 && cons[1] === "য" && cons[0] !== "র") {
       const c0 = cons[0];
       if (isFirst) {
         emittedCons = emitCons(c0);
@@ -351,24 +377,30 @@ export function wordToPhonemes(rawWord, mode = "phonological", trace = null) {
             if (trace) trace.push({ unit: u.raw, rule: "jophola_initial_ae", detail: `initial ${c0}্য -> /æ/` });
           }
         }
+      } else if (prevU && prevU.hasantaEnd) {
+        emittedCons = emitCons(c0);
+        if (trace) trace.push({ unit: u.raw, rule: "jophola_post_coda", detail: `post-coda ${c0}্য -> non-geminate` });
       } else {
         const [base, asp] = CONSONANT_MAP[c0];
         emittedCons = asp ? [base, base, "h"] : [base, base];
         if (trace) trace.push({ unit: u.raw, rule: "jophola_geminate", detail: `medial ${c0}্য -> geminate /${base}${base}/` });
       }
-    } else if (cons.length === 2 && cons[1] === "ব") {
+    } else if (cons.length === 2 && cons[1] === "ব" && cons[0] !== "র") {
       const c0 = cons[0];
       if (isFirst) {
         emittedCons = emitCons(c0);
         if (trace) trace.push({ unit: u.raw, rule: "bophola_initial", detail: `initial ${c0}্ব -> silent ব` });
       } else if (B_PHALA_KEEP_B.has(c0) || (c0 === "দ" && word.startsWith("উদ"))) {
         emittedCons = [...emitCons(c0), "b"];
+      } else if (prevU && prevU.hasantaEnd) {
+        emittedCons = emitCons(c0);
+        if (trace) trace.push({ unit: u.raw, rule: "bophola_post_coda", detail: `post-coda ${c0}্ব -> non-geminate` });
       } else {
         const [base, asp] = CONSONANT_MAP[c0];
         emittedCons = asp ? [base, base, "h"] : [base, base];
         if (trace) trace.push({ unit: u.raw, rule: "bophola_geminate", detail: `medial ${c0}্ব -> geminate /${base}${base}/` });
       }
-    } else if (cons.length === 2 && cons[1] === "ম") {
+    } else if (cons.length === 2 && cons[1] === "ম" && cons[0] !== "র") {
       const c0 = cons[0];
       if (isFirst) {
         emittedCons = emitCons(c0);
@@ -376,6 +408,10 @@ export function wordToPhonemes(rawWord, mode = "phonological", trace = null) {
         if (trace) trace.push({ unit: u.raw, rule: "mophola_initial", detail: `initial ${c0}্ম -> silent ম + nasalization` });
       } else if (M_PHALA_KEEP_M.has(c0)) {
         emittedCons = [...emitCons(c0), "m"];
+      } else if (prevU && prevU.hasantaEnd) {
+        emittedCons = emitCons(c0);
+        nasal = true;
+        if (trace) trace.push({ unit: u.raw, rule: "mophola_post_coda", detail: `post-coda ${c0}্ম -> non-geminate` });
       } else {
         const [base, asp] = CONSONANT_MAP[c0];
         emittedCons = asp ? [base, base, "h"] : [base, base];
@@ -384,8 +420,13 @@ export function wordToPhonemes(rawWord, mode = "phonological", trace = null) {
         if (trace) trace.push({ unit: u.raw, rule: "mophola_geminate", detail: `medial ${c0}্ম -> geminate /${base}${base}/ + nasalization` });
       }
     } else {
-      for (let ci = 0; ci < cons.length; ci++) {
-        emittedCons.push(...emitCons(cons[ci], cons[ci + 1] || null, true));
+      let emitC = cons;
+      if (cons.length >= 3 && (cons[cons.length - 1] === "য" || (cons[cons.length - 1] === "ব" && !B_PHALA_KEEP_B.has(cons[cons.length - 2])))) {
+        if (cons[cons.length - 1] === "য" && isFirst && (vsign === null || vsign === "\u09be")) forceAe = true;
+        emitC = cons.slice(0, -1);
+      }
+      for (let ci = 0; ci < emitC.length; ci++) {
+        emittedCons.push(...emitCons(emitC[ci], emitC[ci + 1] || null, true));
       }
     }
 
@@ -423,12 +464,29 @@ export function wordToPhonemes(rawWord, mode = "phonological", trace = null) {
           dropSchwa = true;
           if (trace) trace.push({ unit: u.raw, rule: "schwa_deletion_final", detail: `অ-লোপ: dropped word-final schwa on ${u.raw}` });
         }
+      } else if (
+        idx === nUnits - 2 && !isFirst && cons.length === 1 && cons[0] !== "হ" &&
+        (!prevU || prevU.kind !== "H") && nextU && nextU.kind === "V" && (nextU.letter === "ও" || nextU.letter === "ই")
+      ) {
+        dropSchwa = true;
+        if (trace) trace.push({ unit: u.raw, rule: "schwa_deletion_enclitic", detail: `অ-লোপ: dropped schwa before enclitic ${nextU.letter}` });
       } else if (!isFirst && !isLast) {
-        const prevHasVowel = prevU !== null && !prevU.hasantaEnd;
+        const prevHasVowel = prevU !== null && !prevU.hasantaEnd && (prevU.kind === "V" || prevU.kind === "C") && !prevDropped;
+        const lastU = units[nUnits - 1];
+        const isGenLocE = nextU && nextU.vowelSign === "\u09c7" && !["দ", "ক", "ছ", "ব", "ল"].includes(nextU.consonants[0]) && (
+          idx === nUnits - 2 || (idx === nUnits - 3 && lastU.kind === "C" && lastU.consonants.length === 1 && lastU.consonants[0] === "র" && lastU.vowelSign === null)
+        );
         if (
           cons.length === 1 && prevHasVowel && nextU && nextU.kind === "C" && nextU.consonants.length === 1 &&
-          ["\u09be", "\u09bf", "\u09c0", "\u09c1", "\u09c2", "\u09c7", "\u09cb"].includes(nextU.vowelSign) &&
-          nUnits >= 3 && idx === 1 && (prevU.kind === "V" || prevU.vowelSign !== null || nUnits >= 4)
+          nextU.vowelSign !== null &&
+          nUnits >= 3 && (
+            (idx === 1 && (
+              prevU.kind === "V" || prevU.vowelSign !== null || nUnits >= 4 ||
+              (["\u09c7", "\u09bf", "\u09cb"].includes(nextU.vowelSign) && (
+                nextU.consonants[0] === "ছ" || (["র", "ল", "\u09dc"].includes(cons[0]) && ["ত", "ব", "ল"].includes(nextU.consonants[0]))
+              ))
+            )) || (idx >= 2 && !isGenLocE)
+          )
         ) {
           dropSchwa = true;
           if (trace) trace.push({ unit: u.raw, rule: "schwa_deletion_medial", detail: `অ-লোপ: dropped medial schwa in ${u.raw}` });
@@ -450,6 +508,11 @@ export function wordToPhonemes(rawWord, mode = "phonological", trace = null) {
         vSeq = raiseO ? ["o"] : ["O"];
       }
     }
+    if (mode === "phonological" && !vSeq.length && cons.length === 1 && CONSONANT_MAP[cons[0]][1]) {
+      phones.pop();
+      if (trace) trace.push({ unit: u.raw, rule: "coda_deaspiration", detail: `coda deaspiration on ${u.raw}` });
+    }
+    prevDropped = !vSeq.length && !u.hasantaEnd;
 
     if (nasal && vSeq.length) nasalizeLastVowel(vSeq);
     else if ((nasal || geminatedPrevNasal) && !vSeq.length) nasalizeLastVowel(phones);

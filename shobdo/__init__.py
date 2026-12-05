@@ -1,161 +1,113 @@
-"""Shobdo unified Python SDK: zero-dependency Bengali phonology plus local ONNX
-inference engines for Shobdo Voice (24 kHz TTS) and Shobdo Sense (split INT8).
-License: Apache-2.0
-"""
+"""Shobdo unified Python SDK: zero-dependency Bengali phonology plus local ONNX engines."""
 
 from __future__ import annotations
-
-import json
+from array import array
+import json, sys, unicodedata, wave
 from pathlib import Path
-import struct
-import wave
-
 from shobdo._version import __model_schema_version__, __version__
 from shobdo_voice.text import Phonemized, phonemize, trace_text
 
+_NP: object = ...
+_PCM_LO = -32767.5 / 32767.0
 
 class Phonology:
-    """Deterministic Bengali phonology front-end (schwa deletion, vowel harmony,
-    conjunct phala assimilation, and Hayes-Lahiri prosodic weight).
-    Matches web/src/phonology.js 100% bit-for-bit.
-    """
-
-    @staticmethod
-    def phonemize(text: str, mode: str = "phonological") -> Phonemized:
-        return phonemize(text, mode=mode)
-
-    @staticmethod
-    def trace(text: str) -> dict:
-        return trace_text(text)
-
+    """Deterministic Bengali phonology front-end matching web/src/phonology.js bit-for-bit."""
+    phonemize = staticmethod(phonemize)
+    trace = staticmethod(trace_text)
 
 def write_pcm16_wav(path: str | Path, pcm, sample_rate: int = 24000) -> Path:
-    """Write a mono float32 [-1, 1] waveform to 16-bit PCM WAV using Python stdlib."""
+    """Write a mono float32 [-1, 1] waveform to 16-bit PCM WAV (NumPy fast-path + stdlib fallback)."""
+    global _NP
+    if _NP is ...:
+        try: import numpy as _np; _NP = _np
+        except ImportError: _NP = None
     out = Path(path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    samples = [max(-32768, min(32767, int(round(float(x) * 32767.0)))) for x in pcm]
+    if _NP is not None:
+        src = pcm if isinstance(pcm, (list, tuple)) or hasattr(pcm, "__array__") else list(pcm)
+        arr = _NP.asarray(src, dtype=_NP.float32 if getattr(pcm, "dtype", None) == _NP.float32 else _NP.float64)
+        raw = _NP.rint(_NP.clip(arr * 32767.0, -32768.0, 32767.0)).astype("<i2").tobytes()
+    else:
+        _r, lo = round, _PCM_LO
+        if not isinstance(pcm, (list, tuple)): pcm = list(pcm)
+        try: buf = array("h", [_r(x * 32767.0) for x in pcm])
+        except OverflowError: buf = array("h", [32767 if x >= 1.0 else -32768 if x <= lo else _r(x * 32767.0) for x in pcm])
+        if sys.byteorder != "little": buf.byteswap()
+        raw = buf
     with wave.open(str(out), "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(sample_rate)
-        wf.writeframes(struct.pack(f"<{len(samples)}h", *samples))
+        wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(sample_rate); wf.writeframes(raw)
     return out
 
+def _ort_session(path: Path, threads: int):
+    import onnxruntime as ort
+    opts = ort.SessionOptions()
+    opts.intra_op_num_threads, opts.inter_op_num_threads = threads, 1
+    return ort.InferenceSession(str(path), opts, providers=["CPUExecutionProvider"])
 
 class VoiceONNX:
     """Local CPU ONNX Runtime inference wrapper for Shobdo Voice (Full or Pruned Lite)."""
-
     def __init__(self, model_path: str | Path = "web/models/shobdo-voice-v0.1.onnx", threads: int = 1):
-        import onnxruntime as ort
-
         self.model_path = Path(model_path)
         meta_path = self.model_path.with_suffix(".json")
-        if not meta_path.exists():
-            raise FileNotFoundError(f"Missing voice metadata sidecar: {meta_path}")
+        if not meta_path.exists(): raise FileNotFoundError(f"Missing voice metadata sidecar: {meta_path}")
         self.meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        opts = ort.SessionOptions()
-        opts.intra_op_num_threads = threads
-        opts.inter_op_num_threads = 1
-        self.session = ort.InferenceSession(str(self.model_path), opts, providers=["CPUExecutionProvider"])
+        self.session = _ort_session(self.model_path, threads)
 
-    def speak(
-        self,
-        text: str,
-        voice: str = "female",
-        speed: float = 1.0,
-        pitch_shift: float = 0.0,
-        pitch_range: float = 1.0,
-    ):
-        """Synthesize Bengali text to (pcm_float32_ndarray, sample_rate)."""
+    def speak(self, text: str, voice: str = "female", speed: float = 1.0, pitch_shift: float = 0.0, pitch_range: float = 1.0):
         import numpy as np
-
         voices = self.meta["voices"]
-        if voice not in voices:
-            raise ValueError(f"Unknown voice {voice!r}; expected one of {voices}")
+        if voice not in voices: raise ValueError(f"Unknown voice {voice!r}; expected one of {voices}")
         ph = phonemize(text, mode="phonological")
-        audio, _ = self.session.run(
-            None,
-            {
-                "tokens": np.array([ph.ids], dtype=np.int64),
-                "weight": np.array([ph.weight], dtype=np.int64),
-                "voice": np.array([voices.index(voice)], dtype=np.int64),
-                "speed": np.array([float(speed)], dtype=np.float32),
-                "pitch_shift": np.array([float(pitch_shift)], dtype=np.float32),
-                "pitch_range": np.array([float(pitch_range)], dtype=np.float32),
-            },
-        )
+        audio, _ = self.session.run(None, {
+            "tokens": np.array([ph.ids], dtype=np.int64), "weight": np.array([ph.weight], dtype=np.int64),
+            "voice": np.array([voices.index(voice)], dtype=np.int64), "speed": np.array([float(speed)], dtype=np.float32),
+            "pitch_shift": np.array([float(pitch_shift)], dtype=np.float32), "pitch_range": np.array([float(pitch_range)], dtype=np.float32),
+        })
         return audio[0].astype(np.float32), int(self.meta["sample_rate"])
 
     def speak_to_wav(self, text: str, output_path: str | Path, **kwargs) -> Path:
         pcm, sr = self.speak(text, **kwargs)
         return write_pcm16_wav(output_path, pcm, sr)
 
-
 class SenseONNX:
     """Local CPU ONNX Runtime inference wrapper for Shobdo Sense split INT8 models."""
-
     def __init__(self, models_dir: str | Path = "web/models", threads: int = 1):
-        import onnxruntime as ort
-
         self.models_dir = Path(models_dir)
         self.meta = json.loads((self.models_dir / "shobdo-sense-meta.json").read_text(encoding="utf-8"))
         self.tok = json.loads((self.models_dir / "shobdo-sense-tokenizer.json").read_text(encoding="utf-8"))
-        opts = ort.SessionOptions()
-        opts.intra_op_num_threads = threads
-        opts.inter_op_num_threads = 1
-        self.enc = ort.InferenceSession(
-            str(self.models_dir / self.meta["encoder_file"]), opts, providers=["CPUExecutionProvider"]
-        )
-        self.dec = ort.InferenceSession(
-            str(self.models_dir / self.meta["decoder_file"]), opts, providers=["CPUExecutionProvider"]
-        )
+        self.enc = _ort_session(self.models_dir / self.meta["encoder_file"], threads)
+        self.dec = _ort_session(self.models_dir / self.meta["decoder_file"], threads)
 
     @staticmethod
     def _decode_sp(ids: list[int], pieces: list[str]) -> str:
-        text = "".join(pieces[i] for i in ids if 0 <= i < len(pieces) and i > 3)
-        return text.replace("\u2581", " ").strip()
+        raw = unicodedata.normalize("NFC", "".join(pieces[i] for i in ids if 2 < i < len(pieces)).replace("\u2581", " ").strip())
+        if "\u09bc" in raw:
+            raw = raw.replace("\u09a1\u09bc", "\u09dc").replace("\u09a2\u09bc", "\u09dd").replace("\u09af\u09bc", "\u09df")
+        return raw
 
-    def run(self, text: str, mode: str = "<bn>", max_new_tokens: int = 128) -> str:
-        """Run <bn>, <mix>, <dialect>, or <fix> inference locally via split INT8 ONNX."""
+    def run(self, text: str, mode: str = "<bn>", max_new_tokens: int = 128, mix_bias: float = 1.5) -> str:
         import numpy as np
-        from shobdo_sense.frontend import encode_source
-
+        from shobdo_sense.frontend import MODE_MIX, encode_source, mix_latin_bias_ids
         cfg = self.meta["config"]
         ids, feats = encode_source(text, mode, cfg["max_src_len"])
-        src_ids = np.array([ids], dtype=np.int64)
-        src_feats = np.array([feats], dtype=np.float32)
         src_mask = np.ones((1, len(ids)), dtype=np.float32)
-
-        cross = self.enc.run(None, {"src_ids": src_ids, "src_feats": src_feats, "src_mask": src_mask})
-        n_layers = int(cfg["dec_layers"])
-        past = [
-            np.zeros((1, int(cfg["dec_n_heads"]), 0, int(cfg["dec_d_kv"])), dtype=np.float32)
-            for _ in range(2 * n_layers)
-        ]
-
-        cur_tok = int(cfg["bos_id"])
-        eos_id = int(cfg["eos_id"])
-        generated: list[int] = []
-        limit = min(max_new_tokens, int(cfg["max_tgt_len"]) - 1)
-        for step in range(limit):
-            feed = {
-                "token_id": np.array([[cur_tok]], dtype=np.int64),
-                "step_pos": np.array([step], dtype=np.int64),
-                "src_mask": src_mask,
-            }
-            for i in range(n_layers):
-                feed[f"cross_k_{i}"] = cross[2 * i]
-                feed[f"cross_v_{i}"] = cross[2 * i + 1]
-                feed[f"past_k_{i}"] = past[2 * i]
-                feed[f"past_v_{i}"] = past[2 * i + 1]
-            outs = self.dec.run(None, feed)
-            nxt = int(np.argmax(outs[0][0]))
-            if nxt == eos_id:
-                break
-            generated.append(nxt)
-            cur_tok = nxt
-            past = outs[1:]
-        return self._decode_sp(generated, self.tok["pieces"])
-
+        cross = self.enc.run(None, {"src_ids": np.array([ids], dtype=np.int64), "src_feats": np.array([feats], dtype=np.float32), "src_mask": src_mask})
+        n_layers, pad_id, eos_id, cur_tok, gen = int(cfg["dec_layers"]), int(cfg.get("pad_id", 0)), int(cfg["eos_id"]), int(cfg["bos_id"]), []
+        bias_ids = mix_latin_bias_ids(text, self.tok["pieces"]) if (mode == MODE_MIX and mix_bias != 0.0) else []
+        past = [np.zeros((1, int(cfg["dec_n_heads"]), 0, int(cfg["dec_d_kv"])), dtype=np.float32) for _ in range(2 * n_layers)]
+        base = {"src_mask": src_mask, **{f"cross_{'kv'[o]}_{i}": cross[2 * i + o] for i in range(n_layers) for o in (0, 1)}}
+        tok_buf, step_buf = np.empty((1, 1), dtype=np.int64), np.empty((1,), dtype=np.int64)
+        for step in range(min(max_new_tokens, int(cfg["max_tgt_len"]) - 1)):
+            tok_buf[0, 0], step_buf[0] = cur_tok, step
+            outs = self.dec.run(None, {**base, "token_id": tok_buf, "step_pos": step_buf, **{f"past_{'kv'[o]}_{i}": past[2 * i + o] for i in range(n_layers) for o in (0, 1)}})
+            logits = outs[0][0]
+            if bias_ids or pad_id >= 0 or step == 0:
+                logits = logits.copy()
+                if pad_id >= 0: logits[pad_id] = -1e9
+                if step == 0: logits[eos_id] = -1e9
+                if bias_ids: logits[bias_ids] += mix_bias
+            if (nxt := int(np.argmax(logits))) == eos_id: break
+            gen.append(nxt); cur_tok = nxt; past = outs[1:]
+        return self._decode_sp(gen, self.tok["pieces"])
 
 __all__ = ["Phonology", "SenseONNX", "VoiceONNX", "__model_schema_version__", "__version__", "write_pcm16_wav"]

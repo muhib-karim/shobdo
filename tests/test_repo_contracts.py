@@ -199,3 +199,41 @@ def test_committed_metrics_and_inside_schemas():
         assert "phoneme_pca" in inside and len(inside["phoneme_pca"]) == 46
         assert "lesion_paradox" in inside
         assert "weight_anatomy" in inside
+
+
+def test_voice_full_block_has_no_lite_submodules():
+    src = (REPO_ROOT / "shobdo_voice" / "model.py").read_text(encoding="utf-8")
+    assert "if not use_attention and dilation > 1:" in src
+    assert "self.depthwise_wide = None" in src
+    assert "self.se = None" in src
+
+
+def test_sense_train_greedy_audit_bias_and_nfc_contracts():
+    m_src = (REPO_ROOT / "shobdo_sense" / "model.py").read_text(encoding="utf-8")
+    t_src = (REPO_ROOT / "shobdo_sense" / "train.py").read_text(encoding="utf-8")
+    assert "def generate_greedy(" in m_src and "logit_bias: torch.Tensor | None = None" in m_src.split("def generate_greedy(")[1].split("def generate_beam(")[0]
+    assert "mix_latin_bias_ids" in t_src.split("def _mix_logit_bias")[1].split("def predict_one")[0]
+    assert "normalize_input(sp.decode(out))" in t_src
+    assert "predict_one(model, sp, s, m, device, beam_size=1)" in t_src
+    assert 'predict_one(model, sp, text, mode, torch.device("cpu"), beam_size=1)' in t_src
+    assert '"version": "0.2"' in t_src
+
+
+def test_benchmarks_js_and_charts_dynamic_lite_and_greedy():
+    b_js = (REPO_ROOT / "web" / "src" / "benchmarks.js").read_text(encoding="utf-8")
+    c_py = (REPO_ROOT / "scripts" / "generate_charts.py").read_text(encoding="utf-8")
+    idx_html = (REPO_ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    assert "s.benchmarks_greedy" in b_js
+    assert "vl.params" in b_js
+    assert "3.79M Pruned Lite" not in c_py
+    assert "3.94M" in idx_html
+
+
+def test_model_cards_v02_internal_consistency():
+    sc = (REPO_ROOT / "docs" / "MODEL_CARD_SENSE.md").read_text(encoding="utf-8")
+    vc = (REPO_ROOT / "docs" / "MODEL_CARD_VOICE.md").read_text(encoding="utf-8")
+    assert "2026-12-05T11:28:56Z" not in sc and "2026-12-05T11:28:56Z" not in vc
+    assert "[Barishal] তোর নাম কি ?" not in sc
+    assert "CER rises (`4.00% -> 7.27%`)" not in sc
+    assert "29.41%" not in sc
+    assert "shobdo_v02_full_gan_swa_polish" in vc or "24,587" in vc or "24.6k" in vc

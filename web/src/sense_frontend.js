@@ -84,6 +84,42 @@ export function encodeSenseSource(text, mode, symbols, maxLen = 256) {
   return { ids, feats };
 }
 
+export function mixLatinBiasIds(text, pieces) {
+  const words = text.match(/[A-Za-z]{2,}/g);
+  if (!words || !words.length) return [];
+  const p2i = new Map();
+  for (let i = 3; i < pieces.length; i++) p2i.set(pieces[i], i);
+  const ids = new Set();
+  for (const w of words) {
+    const lo = w.toLowerCase();
+    const cap = lo[0].toUpperCase() + lo.slice(1);
+    for (const v of [w, lo, cap]) {
+      let hit = false;
+      for (const key of ["\u2581" + v, v]) {
+        const tid = p2i.get(key);
+        if (tid !== undefined) { ids.add(tid); hit = true; }
+      }
+      if (!hit) {
+        for (const cand of ["\u2581" + v, v]) {
+          let pos = 0;
+          const seg = [];
+          while (pos < cand.length) {
+            let bestEnd = -1, bestTid = -1;
+            for (let end = cand.length; end > pos + 1; end--) {
+              const tid = p2i.get(cand.slice(pos, end));
+              if (tid !== undefined) { bestEnd = end; bestTid = tid; break; }
+            }
+            if (bestTid < 0) { seg.length = 0; break; }
+            pos = bestEnd; seg.push(bestTid);
+          }
+          if (seg.length) { for (const tid of seg) ids.add(tid); break; }
+        }
+      }
+    }
+  }
+  return Array.from(ids).sort((a, b) => a - b);
+}
+
 export function decodeSentencePiece(ids, pieces) {
   let out = "";
   for (const id of ids) {
@@ -91,5 +127,9 @@ export function decodeSentencePiece(ids, pieces) {
     const p = pieces[id] ?? "";
     out += p;
   }
-  return out.replace(/\u2581/g, " ").trim();
+  out = out.replace(/\u2581/g, " ").trim().normalize("NFC");
+  if (out.includes("\u09bc")) {
+    out = out.replace(/\u09a1\u09bc/g, "\u09dc").replace(/\u09a2\u09bc/g, "\u09dd").replace(/\u09af\u09bc/g, "\u09df");
+  }
+  return out;
 }

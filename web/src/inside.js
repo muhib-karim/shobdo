@@ -1,13 +1,12 @@
 /**
- * Inside Shobdo X-Ray Lab controller:
- * Pure-JS 24 kHz Radix-2 FFT spectrogram, clickable phoneme duration ribbon,
- * interactive 22-point sublayer lesion sweep, interactive 46-phoneme 2D PCA,
- * 4-band Bangla DSP Polish ripple, and Roy-Vetterli effective rank anatomy.
+ * Inside Shobdo X-Ray Lab: precomputed 24 kHz Radix-2 real FFT spectrogram with cached ImageData,
+ * phoneme duration ribbon, 22-point lesion sweep, 46-phoneme PCA, phoneme confusion heatmap, and effective rank.
  * License: Apache-2.0
  */
 
 import { phonemize, traceText } from "./phonology.js";
 import { ShobdoVoiceEngine, encodeWavBlob } from "./onnx_voice.js";
+import { $, esc, bindSegmented, bindSubmitShortcut, withProgress, tableHtml, svgEl, svgTxt, svgTitle, svgGridX, svgLegend, FONT_MONO } from "./shared.js";
 
 const PRESETS = [
   "বাড়ি আর বারি, কাঁটা আর কাটা, ছোট গল্প আর বড় স্বপ্ন।",
@@ -16,705 +15,359 @@ const PRESETS = [
   "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।",
 ];
 
-const voiceEngine = new ShobdoVoiceEngine("./models");
-let currentVoice = "female";
-let lastAudioUrl = null;
-let lastTraceResult = null;
-let activeRibbonIndex = -1;
-let cachedPcaPoints = [];
-let activePcaFilter = "all";
-let confusionState = null;
+// --- Precomputed 512-pt Real FFT (packed 256-pt Radix-2) + 256-entry RGB & Row-Bin LUTs ---
+const NFFT = 512, HALF = 256, HOP = 128, U16_MIN = 14200, U16_MAX = 17360;
+const HANN = new Float32Array(NFFT), BITREV = new Uint8Array(HALF);
+const TW_RE = new Float32Array(HALF), TW_IM = new Float32Array(HALF), U_RE = new Float32Array(129), U_IM = new Float32Array(129);
+const CMAP_B = new Uint8ClampedArray(256 * 4), CMAP_U32 = new Uint32Array(CMAP_B.buffer);
+const MAG2_TO_RGBA = new Uint32Array(U16_MAX - U16_MIN + 1), ROW_BINS_CACHE = new Map();
+const sRe = new Float32Array(HALF), sIm = new Float32Array(HALF), mag2 = new Float32Array(HALF), mag2U32 = new Uint32Array(mag2.buffer);
 
-function esc(s) {
-  return String(s ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
+for (let i = 0; i < NFFT; i++) HANN[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (NFFT - 1));
+for (let i = 0; i < HALF; i++) { let x = i, r = 0; for (let b = 0; b < 8; b++) { r = (r << 1) | (x & 1); x >>= 1; } BITREV[i] = r; }
+for (let len = 2, off = 0; len <= HALF; len <<= 1) {
+  const h = len >> 1, ang = (-2 * Math.PI) / len;
+  for (let j = 0; j < h; j++) { TW_RE[off + j] = Math.cos(ang * j); TW_IM[off + j] = Math.sin(ang * j); }
+  off += h;
 }
-
-// --- Pure JS in-place Radix-2 Cooley-Tukey FFT ---
-function fftRadix2(re, im) {
-  const n = re.length;
-  for (let i = 1, j = 0; i < n; i++) {
-    let bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) {
-      let t = re[i]; re[i] = re[j]; re[j] = t;
-      t = im[i]; im[i] = im[j]; im[j] = t;
-    }
+for (let k = 0; k <= 128; k++) { const a = (-2 * Math.PI * k) / NFFT; U_RE[k] = Math.cos(a); U_IM[k] = Math.sin(a); }
+for (let i = 0; i < 256; i++) {
+  const v = i / 255;
+  CMAP_B[i * 4] = Math.min(255, Math.round(11 + v * 215 + Math.max(0, v - 0.65) * 70));
+  CMAP_B[i * 4 + 1] = Math.min(255, Math.round(19 + Math.pow(v, 1.8) * 185));
+  CMAP_B[i * 4 + 2] = Math.min(255, Math.round(43 + Math.sin(v * Math.PI) * 55 + Math.pow(v, 2.7) * 145));
+  CMAP_B[i * 4 + 3] = 255;
+}
+{
+  const f = new Float32Array(1), u = new Uint32Array(f.buffer);
+  for (let hi = U16_MIN; hi <= U16_MAX; hi++) {
+    u[0] = (hi << 16) | 0x8000;
+    const db = Math.max(-72, Math.min(0, 20 * Math.log10(Math.sqrt(f[0]) / 20 + 1e-6)));
+    MAG2_TO_RGBA[hi - U16_MIN] = CMAP_U32[Math.min(255, Math.max(0, Math.round(((db + 72) / 72) * 255)))];
   }
-  for (let len = 2; len <= n; len <<= 1) {
-    const ang = (-2 * Math.PI) / len;
-    const wRe = Math.cos(ang);
-    const wIm = Math.sin(ang);
-    for (let i = 0; i < n; i += len) {
-      let uRe = 1;
-      let uIm = 0;
-      const half = len >> 1;
-      for (let j = 0; j < half; j++) {
-        const a = i + j;
-        const b = a + half;
-        const vRe = re[b] * uRe - im[b] * uIm;
-        const vIm = re[b] * uIm + im[b] * uRe;
-        re[b] = re[a] - vRe;
-        im[b] = im[a] - vIm;
-        re[a] += vRe;
-        im[a] += vIm;
-        const nextRe = uRe * wRe - uIm * wIm;
-        uIm = uRe * wIm + uIm * wRe;
-        uRe = nextRe;
+}
+const BG_RGBA = CMAP_U32[0], MAX_RGBA = CMAP_U32[255];
+
+function getRowBins(H) {
+  let lut = ROW_BINS_CACHE.get(H);
+  if (!lut) {
+    lut = new Uint16Array(H);
+    const den = Math.max(1, H - 1);
+    for (let y = 0; y < H; y++) lut[y] = Math.min(HALF - 1, Math.floor(Math.pow(1 - y / den, 1.35) * (HALF * 0.85)));
+    ROW_BINS_CACHE.set(H, lut);
+  }
+  return lut;
+}
+getRowBins(224);
+
+let specCache = { pcm: null, W: 0, H: 0, img: null };
+
+export function drawSpectrogram(canvas, pcm, highlightRange = null) {
+  const ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
+  if (!pcm || pcm.length < NFFT) { ctx.fillStyle = "#0b132b"; ctx.fillRect(0, 0, W, H); return; }
+
+  if (specCache.pcm !== pcm || specCache.W !== W || specCache.H !== H) {
+    const img = ctx.createImageData(W, H), u32 = new Uint32Array(img.data.buffer), rowBins = getRowBins(H);
+    const nFrames = Math.max(1, Math.floor((pcm.length - NFFT) / HOP));
+    for (let x = 0; x < W; ) {
+      const fIdx = Math.min(nFrames - 1, Math.floor((x / W) * nFrames));
+      let xEnd = x + 1;
+      while (xEnd < W && Math.min(nFrames - 1, Math.floor((xEnd / W) * nFrames)) === fIdx) xEnd++;
+      const start = fIdx * HOP;
+      for (let k = 0; k < HALF; k++) { const d = BITREV[k], i2 = k << 1; sRe[d] = pcm[start + i2] * HANN[i2]; sIm[d] = pcm[start + i2 + 1] * HANN[i2 + 1]; }
+      for (let i = 0; i < HALF; i += 4) {
+        const r0 = sRe[i], i0 = sIm[i], r1 = sRe[i + 1], i1 = sIm[i + 1], r2 = sRe[i + 2], i2 = sIm[i + 2], r3 = sRe[i + 3], i3 = sIm[i + 3];
+        const a0r = r0 + r1, a0i = i0 + i1, a1r = r0 - r1, a1i = i0 - i1, a2r = r2 + r3, a2i = i2 + i3, a3r = r2 - r3, a3i = i2 - i3;
+        sRe[i] = a0r + a2r; sIm[i] = a0i + a2i; sRe[i + 2] = a0r - a2r; sIm[i + 2] = a0i - a2i;
+        sRe[i + 1] = a1r + a3i; sIm[i + 1] = a1i - a3r; sRe[i + 3] = a1r - a3i; sIm[i + 3] = a1i + a3r;
       }
-    }
-  }
-}
-
-function drawSpectrogram(canvas, pcm, highlightRange = null) {
-  const ctx = canvas.getContext("2d");
-  const W = canvas.width;
-  const H = canvas.height;
-  ctx.fillStyle = "#0b132b";
-  ctx.fillRect(0, 0, W, H);
-  if (!pcm || pcm.length < 512) return;
-
-  const nfft = 512;
-  const hop = 128;
-  const nFrames = Math.max(1, Math.floor((pcm.length - nfft) / hop));
-  const bins = nfft >> 1;
-  const win = new Float32Array(nfft);
-  for (let i = 0; i < nfft; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (nfft - 1));
-
-  const re = new Float32Array(nfft);
-  const im = new Float32Array(nfft);
-  const img = ctx.createImageData(W, H);
-  const data = img.data;
-
-  for (let x = 0; x < W; x++) {
-    const fIdx = Math.min(nFrames - 1, Math.floor((x / W) * nFrames));
-    const start = fIdx * hop;
-    for (let k = 0; k < nfft; k++) {
-      re[k] = (pcm[start + k] || 0) * win[k];
-      im[k] = 0;
-    }
-    fftRadix2(re, im);
-
-    for (let y = 0; y < H; y++) {
-      const normY = 1 - y / (H - 1);
-      const bin = Math.min(bins - 1, Math.floor(Math.pow(normY, 1.35) * (bins * 0.85)));
-      const mag = Math.sqrt(re[bin] * re[bin] + im[bin] * im[bin]);
-      const db = Math.max(-72, Math.min(0, 20 * Math.log10(mag / 20 + 1e-6)));
-      const v = (db + 72) / 72;
-
-      // Deep Bengal Indigo -> Vermilion -> Warm Ivory scientific colormap
-      const r = Math.min(255, Math.round(11 + v * 215 + Math.max(0, v - 0.65) * 70));
-      const g = Math.min(255, Math.round(19 + Math.pow(v, 1.8) * 185));
-      const b = Math.min(255, Math.round(43 + Math.sin(v * Math.PI) * 55 + Math.pow(v, 2.7) * 145));
-
-      const p = (y * W + x) * 4;
-      data[p] = r;
-      data[p + 1] = g;
-      data[p + 2] = b;
-      data[p + 3] = 255;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-
-  // Frequency guide labels (0 to ~10.2 kHz)
-  ctx.fillStyle = "rgba(248, 250, 252, 0.78)";
-  ctx.font = "12px ui-monospace, Menlo, monospace";
-  ctx.fillText("8 kHz", 8, 22);
-  ctx.fillText("4 kHz", 8, Math.round(H * 0.45));
-  ctx.fillText("1 kHz", 8, Math.round(H * 0.82));
-
-  if (highlightRange) {
-    const [fStart, fEnd] = highlightRange;
-    const x1 = Math.floor(fStart * W);
-    const x2 = Math.max(x1 + 2, Math.ceil(fEnd * W));
-    ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
-    ctx.fillRect(x1, 0, x2 - x1, H);
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(x1 + 0.5, 0.5, x2 - x1 - 1, H - 1);
-  }
-}
-
-const insideInput = document.getElementById("inside-input");
-const insideVariant = document.getElementById("inside-variant");
-const optInsideLite = document.getElementById("opt-inside-lite");
-const insidePreset = document.getElementById("inside-preset");
-const insideRunBtn = document.getElementById("inside-run-btn");
-const insideStatus = document.getElementById("inside-status");
-const insideProgressWrap = document.getElementById("inside-progress-wrap");
-const insideProgressFill = document.getElementById("inside-progress-fill");
-const insideRibbon = document.getElementById("inside-ribbon");
-const insideTokenDetail = document.getElementById("inside-token-detail");
-const insideResetHighlight = document.getElementById("inside-reset-highlight");
-const insideSpec = document.getElementById("inside-spec");
-const insideAudioBar = document.getElementById("inside-audio-bar");
-const insideAudio = document.getElementById("inside-audio");
-
-function resetSpectrogramHighlight() {
-  activeRibbonIndex = -1;
-  for (const c of insideRibbon.querySelectorAll(".tok-cell")) {
-    c.classList.remove("active");
-    c.setAttribute("aria-pressed", "false");
-  }
-  if (insideResetHighlight) insideResetHighlight.hidden = true;
-  if (lastTraceResult) {
-    drawSpectrogram(insideSpec, lastTraceResult.pcm, null);
-    insideTokenDetail.textContent = `Showing full ${lastTraceResult.audioSec.toFixed(2)}s spectrogram. Click any phoneme cell or press Left/Right arrows to isolate its window.`;
-  }
-}
-
-insideResetHighlight.addEventListener("click", resetSpectrogramHighlight);
-
-insideRibbon.addEventListener("keydown", (e) => {
-  const cells = Array.from(insideRibbon.querySelectorAll(".tok-cell"));
-  if (!cells.length) return;
-  if (e.key === "Escape") {
-    e.preventDefault();
-    resetSpectrogramHighlight();
-    return;
-  }
-  const focusedIdx = cells.indexOf(document.activeElement);
-  const baseIdx = focusedIdx >= 0 ? focusedIdx : activeRibbonIndex;
-  let nextIdx = -1;
-  if (e.key === "ArrowRight") {
-    nextIdx = baseIdx < 0 ? 0 : Math.min(cells.length - 1, baseIdx + 1);
-  } else if (e.key === "ArrowLeft") {
-    nextIdx = baseIdx < 0 ? cells.length - 1 : Math.max(0, baseIdx - 1);
-  } else if (e.key === "Home") {
-    nextIdx = 0;
-  } else if (e.key === "End") {
-    nextIdx = cells.length - 1;
-  }
-  if (nextIdx >= 0) {
-    e.preventDefault();
-    const target = cells[nextIdx];
-    target.focus();
-    target.scrollIntoView({ block: "nearest", inline: "nearest" });
-    target.click();
-  }
-});
-
-insideInput.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !insideRunBtn.disabled) {
-    e.preventDefault();
-    insideRunBtn.click();
-  }
-});
-
-for (const btn of document.querySelectorAll("[data-inside-voice]")) {
-  btn.addEventListener("click", () => {
-    currentVoice = btn.dataset.insideVoice;
-    for (const b of document.querySelectorAll("[data-inside-voice]")) {
-      b.setAttribute("aria-pressed", b === btn ? "true" : "false");
-    }
-  });
-}
-
-insidePreset.addEventListener("change", () => {
-  const txt = PRESETS[Number(insidePreset.value)];
-  if (txt) {
-    insideInput.value = txt;
-    renderPreviewRibbon();
-  }
-});
-
-function renderPreviewRibbon() {
-  const text = insideInput.value.trim();
-  insideRibbon.innerHTML = "";
-  lastTraceResult = null;
-  activeRibbonIndex = -1;
-  insideResetHighlight.hidden = true;
-  if (!text) return;
-  try {
-    const ph = phonemize(text, "phonological");
-    const tr = traceText(text);
-    let cellIdx = 0;
-    ph.symbols.forEach((sym, i) => {
-      if (sym === "<bos>" || sym === "<eos>") return;
-      const myIdx = cellIdx++;
-      const cell = document.createElement("button");
-      cell.type = "button";
-      const w = ph.weights[i];
-      cell.className = `tok-cell ${w === 2 ? "w2" : w === 1 ? "w1" : ""}`;
-      cell.setAttribute("aria-pressed", "false");
-      cell.innerHTML = `<span class="sym">${sym === "<sp>" ? "·" : esc(sym)}</span><span class="dur">w=${w}</span>`;
-      cell.addEventListener("click", () => {
-        for (const c of insideRibbon.querySelectorAll(".tok-cell")) {
-          c.classList.remove("active");
-          c.setAttribute("aria-pressed", "false");
+      for (let len = 8, off = 3; len <= HALF; len <<= 1) {
+        const h = len >> 1;
+        for (let i = 0; i < HALF; i += len) for (let j = 0; j < h; j++) {
+          const a = i + j, b = a + h, wr = TW_RE[off + j], wi = TW_IM[off + j];
+          const vr = sRe[b] * wr - sIm[b] * wi, vi = sRe[b] * wi + sIm[b] * wr;
+          sRe[b] = sRe[a] - vr; sIm[b] = sIm[a] - vi; sRe[a] += vr; sIm[a] += vi;
         }
-        cell.classList.add("active");
-        cell.setAttribute("aria-pressed", "true");
-        activeRibbonIndex = myIdx;
-        insideTokenDetail.textContent = `Token #${i}: "${sym}" (prosodic weight=${w}). Click Trace and speak locally to inspect predicted millisecond duration.`;
-      });
-      insideRibbon.appendChild(cell);
-    });
-    const ruleCount = tr.words.reduce((acc, wd) => acc + wd.rules.length, 0);
-    insideTokenDetail.textContent = `${ph.symbols.length - 2} active symbols · ${ruleCount} Bengali phonological rules triggered. Use Left/Right arrow keys to step across tokens.`;
-  } catch (err) {
-    insideTokenDetail.textContent = err.message || String(err);
+        off += h;
+      }
+      const dc = sRe[0] + sIm[0];
+      mag2[0] = dc * dc; mag2[128] = sRe[128] * sRe[128] + sIm[128] * sIm[128];
+      for (let k = 1; k < 128; k++) {
+        const nk = HALF - k, ar = sRe[k], ai = sIm[k], br = sRe[nk], bi = sIm[nk];
+        const er = 0.5 * (ar + br), ei = 0.5 * (ai - bi), or_ = 0.5 * (ai + bi), oi = 0.5 * (br - ar);
+        const wr = U_RE[k], wi = U_IM[k], tr = or_ * wr - oi * wi, ti = or_ * wi + oi * wr;
+        const xr1 = er + tr, xi1 = ei + ti, xr2 = er - tr, xi2 = ti - ei;
+        mag2[k] = xr1 * xr1 + xi1 * xi1; mag2[nk] = xr2 * xr2 + xi2 * xi2;
+      }
+      for (let y = 0, rowOff = 0; y < H; y++, rowOff += W) {
+        const hi = mag2U32[rowBins[y]] >>> 16;
+        const px = hi <= U16_MIN ? BG_RGBA : hi >= U16_MAX ? MAX_RGBA : MAG2_TO_RGBA[hi - U16_MIN];
+        for (let xx = x; xx < xEnd; xx++) u32[rowOff + xx] = px;
+      }
+      x = xEnd;
+    }
+    specCache = { pcm, W, H, img };
+  }
+
+  ctx.putImageData(specCache.img, 0, 0);
+  ctx.fillStyle = "rgba(248, 250, 252, 0.78)";
+  ctx.font = `12px ${FONT_MONO}`;
+  ctx.fillText("8 kHz", 8, 22); ctx.fillText("4 kHz", 8, Math.round(H * 0.45)); ctx.fillText("1 kHz", 8, Math.round(H * 0.82));
+  if (highlightRange) {
+    const x1 = Math.floor(highlightRange[0] * W), x2 = Math.max(x1 + 2, Math.ceil(highlightRange[1] * W));
+    ctx.fillStyle = "rgba(255, 255, 255, 0.22)"; ctx.fillRect(x1, 0, x2 - x1, H);
+    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5; ctx.strokeRect(x1 + 0.5, 0.5, x2 - x1 - 1, H - 1);
   }
 }
 
-function renderLiveRibbon(res) {
-  insideRibbon.innerHTML = "";
-  lastTraceResult = res;
-  activeRibbonIndex = -1;
-  insideResetHighlight.hidden = true;
-  const totalFrames = Math.max(1, res.durations.reduce((a, b) => a + b, 0));
-  const msPerFrame = (res.hop / res.sampleRate) * 1000;
-  let cum = 0;
-  let cellIdx = 0;
-
-  res.tokens.forEach((sym, i) => {
-    const d = res.durations[i] || 0;
-    const startFrac = cum / totalFrames;
-    cum += d;
-    const endFrac = cum / totalFrames;
-    if (sym === "<bos>" || sym === "<eos>") return;
-
-    const myIdx = cellIdx++;
-    const ms = Math.round(d * msPerFrame);
-    const cell = document.createElement("button");
-    cell.type = "button";
-    cell.className = "tok-cell";
-    cell.setAttribute("aria-pressed", "false");
-    cell.style.minWidth = `${Math.max(38, Math.min(115, Math.round(ms * 0.58)))}px`;
-    cell.innerHTML = `<span class="sym">${sym === "<sp>" ? "·" : esc(sym)}</span><span class="dur">${ms}ms</span>`;
-    cell.addEventListener("click", () => {
-      for (const c of insideRibbon.querySelectorAll(".tok-cell")) {
-        c.classList.remove("active");
-        c.setAttribute("aria-pressed", "false");
-      }
-      cell.classList.add("active");
-      cell.setAttribute("aria-pressed", "true");
-      activeRibbonIndex = myIdx;
-      drawSpectrogram(insideSpec, res.pcm, [startFrac, endFrac]);
-      insideResetHighlight.hidden = false;
-      insideTokenDetail.textContent = `Token "${sym}": ${d} frames (${ms} ms, ${(startFrac * res.audioSec).toFixed(2)}s to ${(endFrac * res.audioSec).toFixed(2)}s). Use Left/Right arrows to step or Escape to reset.`;
-    });
-    insideRibbon.appendChild(cell);
-  });
-}
-
-insideInput.addEventListener("input", renderPreviewRibbon);
-
-insideRunBtn.addEventListener("click", async () => {
-  const text = insideInput.value.trim();
-  if (!text) return;
-  insideRunBtn.disabled = true;
-  insideStatus.className = "status-line";
-  insideProgressWrap.hidden = false;
-  insideProgressFill.style.width = "8%";
-  try {
-    const res = await voiceEngine.synthesize(
-      text,
-      { voice: currentVoice, variant: insideVariant.value },
-      (pct, msg) => {
-        insideProgressFill.style.width = `${Math.max(6, Math.min(100, pct))}%`;
-        insideStatus.textContent = msg;
-      }
-    );
-    renderLiveRibbon(res);
-    drawSpectrogram(insideSpec, res.pcm, null);
-    const blob = encodeWavBlob(res.pcm, res.sampleRate);
-    if (lastAudioUrl) URL.revokeObjectURL(lastAudioUrl);
-    lastAudioUrl = URL.createObjectURL(blob);
-    insideAudio.src = lastAudioUrl;
-    insideAudioBar.hidden = false;
-    insideStatus.className = "status-line ready";
-    insideStatus.textContent = `Traced ${res.tokens.length} tokens -> ${res.audioSec.toFixed(2)}s audio in ${Math.round(res.wallMs)} ms (${res.rtf.toFixed(1)}× real-time). Click any token to highlight its spectrogram window.`;
-    insideAudio.play().catch(() => {});
-  } catch (err) {
-    insideStatus.className = "status-line error";
-    insideStatus.textContent = err.message || String(err);
-  } finally {
-    insideRunBtn.disabled = false;
-    setTimeout(() => { insideProgressWrap.hidden = true; }, 500);
-  }
-});
-
-// --- 22-Point Per-Block Lesion Sweep Chart ---
 function renderLayerSweepSvg(sweep) {
-  const wrap = document.getElementById("inside-sweep-wrap");
-  const svg = document.getElementById("inside-sweep-svg");
-  if (!sweep || !sweep.length) {
-    wrap.hidden = true;
-    return;
-  }
+  const wrap = $("inside-sweep-wrap"), svg = $("inside-sweep-svg");
+  if (!sweep?.length) { wrap.hidden = true; return; }
   wrap.hidden = false;
-  const W = 920;
-  const rowH = 30;
-  const top = 46;
-  const H = top + sweep.length * rowH + 44;
+  const W = 920, rowH = 30, top = 46, H = top + sweep.length * rowH + 44, left = 132, chartW = W - left - 88;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-
-  const left = 132;
-  const right = 88;
-  const chartW = W - left - right;
-  const maxVal = Math.max(5.0, ...sweep.map((r) => Math.max(Math.abs(r.attn_delta_per), Math.abs(r.ffn_delta_per))));
-  const xMax = Math.ceil(maxVal / 5) * 5;
-
-  let html = `<text x="16" y="24" font-family="Plus Jakarta Sans, sans-serif" font-size="14" font-weight="700" fill="#0b132b">Per-block sublayer lesion impact (delta PER % when muted; higher = more critical)</text>`;
-  for (let i = 0; i <= 5; i++) {
-    const v = (xMax * i) / 5;
-    const gx = left + (v / xMax) * chartW;
-    html += `<line x1="${gx.toFixed(1)}" y1="${top - 6}" x2="${gx.toFixed(1)}" y2="${H - 34}" stroke="#dce2ea" stroke-width="1"/>`;
-    html += `<text x="${gx.toFixed(1)}" y="${H - 16}" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" fill="#475569">+${v.toFixed(0)}%</text>`;
-  }
-
+  const xMax = Math.ceil(Math.max(5.0, ...sweep.map((r) => Math.max(Math.abs(r.attn_delta_per), Math.abs(r.ffn_delta_per)))) / 5) * 5;
+  let html = svgTitle("Per-block sublayer lesion impact (delta PER % when muted; higher = more critical)", 16, 24) +
+    svgGridX(left, chartW, top - 6, H - 34, H - 16, 5, xMax, (v) => `+${v.toFixed(0)}%`);
+  const sgn = (v) => `${v >= 0 ? "+" : ""}${v.toFixed(2)}%`;
   sweep.forEach((r, idx) => {
-    const y = top + idx * rowH;
-    const aw = Math.max(2, (Math.max(0, r.attn_delta_per) / xMax) * chartW);
-    const fw = Math.max(2, (Math.max(0, r.ffn_delta_per) / xMax) * chartW);
-    const labelColor = r.stack === "Acoustic" ? "#c81d25" : "#0b132b";
-    html += `<text x="${left - 10}" y="${y + 17}" text-anchor="end" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="600" fill="${labelColor}">${r.label}</text>`;
-    html += `<rect x="${left}" y="${y + 3}" width="${aw.toFixed(1)}" height="10" rx="2" fill="#c81d25"/>`;
-    html += `<rect x="${left}" y="${y + 15}" width="${fw.toFixed(1)}" height="10" rx="2" fill="#0b132b" opacity="0.82"/>`;
-    html += `<text x="${(left + Math.max(aw, fw) + 8).toFixed(1)}" y="${y + 17}" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">Attn ${r.attn_delta_per >= 0 ? "+" : ""}${r.attn_delta_per.toFixed(2)}% | FFN ${r.ffn_delta_per >= 0 ? "+" : ""}${r.ffn_delta_per.toFixed(2)}%</text>`;
+    const y = top + idx * rowH, aw = Math.max(2, (Math.max(0, r.attn_delta_per) / xMax) * chartW), fw = Math.max(2, (Math.max(0, r.ffn_delta_per) / xMax) * chartW);
+    html += svgTxt(left - 10, y + 17, esc(r.label), { size: 12.5, anchor: "end", weight: 600, fill: r.stack === "Acoustic" ? "#c81d25" : "#0b132b" }) +
+      svgEl("rect", { x: left, y: y + 3, width: aw.toFixed(1), height: 10, rx: 2, fill: "#c81d25" }) +
+      svgEl("rect", { x: left, y: y + 15, width: fw.toFixed(1), height: 10, rx: 2, fill: "#0b132b", opacity: 0.82 }) +
+      svgTxt((left + Math.max(aw, fw) + 8).toFixed(1), y + 17, `Attn ${sgn(r.attn_delta_per)} | FFN ${sgn(r.ffn_delta_per)}`, { size: 11.5, mono: true, fill: "#475569" });
   });
-
-  // Legend
-  const ly = H - 16;
-  html += `<rect x="16" y="${ly - 10}" width="10" height="10" rx="2" fill="#c81d25"/>`;
-  html += `<text x="30" y="${ly}" font-family="Plus Jakarta Sans, sans-serif" font-size="12" fill="#0b132b">Self-attention muted</text>`;
-  html += `<rect x="172" y="${ly - 10}" width="10" height="10" rx="2" fill="#0b132b" opacity="0.82"/>`;
-  html += `<text x="186" y="${ly}" font-family="Plus Jakarta Sans, sans-serif" font-size="12" fill="#0b132b">Conv+FFN muted</text>`;
-  svg.innerHTML = html;
+  svg.innerHTML = html + svgLegend([{ x: 16, label: "Self-attention muted", fill: "#c81d25" }, { x: 172, label: "Conv+FFN muted", fill: "#0b132b", opacity: 0.82 }], H - 16);
 }
 
-// --- Interactive 46-Phoneme 2D PCA Explorer ---
+const PCA_COLORS = { oral_vowel: "#0e6b50", nasal_vowel: "#c81d25", retroflex: "#9a5b13", consonant: "#475569", special: "#94a3b8" };
+const PCA_LABELS = { oral_vowel: "Oral vowel", nasal_vowel: "Nasalized vowel", retroflex: "Retroflex stop or flap", consonant: "Consonant" };
+
 function renderPcaSvg(points, filter = "all") {
-  const svg = document.getElementById("inside-pca-svg");
-  const readout = document.getElementById("pca-hover-readout");
-  const W = 500;
-  const H = 340;
-  const pad = 34;
-  const colors = {
-    oral_vowel: "#0e6b50",
-    nasal_vowel: "#c81d25",
-    retroflex: "#9a5b13",
-    consonant: "#475569",
-    special: "#94a3b8",
-  };
-  const labels = {
-    oral_vowel: "Oral vowel",
-    nasal_vowel: "Nasalized vowel",
-    retroflex: "Retroflex stop or flap",
-    consonant: "Consonant",
-  };
-
-  let html = `<rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff"/>`;
-  html += `<line x1="${pad}" y1="${H / 2}" x2="${W - pad}" y2="${H / 2}" stroke="#dce2ea" stroke-width="1"/>`;
-  html += `<line x1="${W / 2}" y1="${pad}" x2="${W / 2}" y2="${H - pad}" stroke="#dce2ea" stroke-width="1"/>`;
-
+  const W = 500, H = 340, pad = 34;
+  let html = svgEl("rect", { x: 0, y: 0, width: W, height: H, fill: "#ffffff" }) +
+    svgEl("line", { x1: pad, y1: H / 2, x2: W - pad, y2: H / 2, stroke: "#dce2ea", "stroke-width": 1 }) +
+    svgEl("line", { x1: W / 2, y1: pad, x2: W / 2, y2: H - pad, stroke: "#dce2ea", "stroke-width": 1 });
   points.forEach((pt, idx) => {
     if (pt.group === "special") return;
-    const match = filter === "all" || pt.group === filter;
-    const cx = pad + ((pt.x + 1) / 2) * (W - 2 * pad);
-    const cy = H - pad - ((pt.y + 1) / 2) * (H - 2 * pad);
-    const col = colors[pt.group] || "#475569";
-    const r = pt.group === "retroflex" || pt.group === "nasal_vowel" ? 5.6 : 4.2;
-    const op = match ? 0.92 : 0.16;
-    html += `<g class="pca-pt" data-idx="${idx}" style="cursor:pointer;" opacity="${op}">`;
-    html += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="${col}"/>`;
-    html += `<text x="${(cx + 7).toFixed(1)}" y="${(cy + 4).toFixed(1)}" font-family="ui-monospace, Menlo, monospace" font-size="12" font-weight="600" fill="${col}">${pt.symbol}</text>`;
-    html += `</g>`;
+    const cx = pad + ((pt.x + 1) / 2) * (W - 2 * pad), cy = H - pad - ((pt.y + 1) / 2) * (H - 2 * pad);
+    const col = PCA_COLORS[pt.group] || "#475569", r = pt.group === "retroflex" || pt.group === "nasal_vowel" ? 5.6 : 4.2;
+    html += svgEl("g", { class: "pca-pt", "data-idx": idx, style: "cursor:pointer;", opacity: filter === "all" || pt.group === filter ? 0.92 : 0.16 },
+      svgEl("circle", { cx: cx.toFixed(1), cy: cy.toFixed(1), r, fill: col }) + svgTxt((cx + 7).toFixed(1), (cy + 4).toFixed(1), esc(pt.symbol), { mono: true, weight: 600, fill: col }));
   });
-
-  html += `<text x="${pad}" y="${H - 10}" font-family="Plus Jakarta Sans, sans-serif" font-size="12" fill="#0e6b50">● Oral vowels</text>`;
-  html += `<text x="${pad + 108}" y="${H - 10}" font-family="Plus Jakarta Sans, sans-serif" font-size="12" fill="#c81d25">● Nasal vowels (ঁ)</text>`;
-  html += `<text x="${pad + 244}" y="${H - 10}" font-family="Plus Jakarta Sans, sans-serif" font-size="12" fill="#9a5b13">● Retroflex (ট ড ড়)</text>`;
-  html += `<text x="${pad + 382}" y="${H - 10}" font-family="Plus Jakarta Sans, sans-serif" font-size="12" fill="#475569">● Consonants</text>`;
-  svg.innerHTML = html;
-
-  for (const g of svg.querySelectorAll(".pca-pt")) {
-    const pt = points[Number(g.dataset.idx)];
-    const show = () => {
-      readout.textContent = `Phoneme "${pt.symbol}" · Class: ${labels[pt.group] || pt.group} · PCA coordinates: (${pt.x.toFixed(3)}, ${pt.y.toFixed(3)})`;
-    };
-    g.addEventListener("mouseenter", show);
-    g.addEventListener("click", show);
+  for (const [dx, fill, txt] of [[0, "#0e6b50", "● Oral vowels"], [108, "#c81d25", "● Nasal vowels (ঁ)"], [244, "#9a5b13", "● Retroflex (ট ড ড়)"], [382, "#475569", "● Consonants"]]) {
+    html += svgTxt(pad + dx, H - 10, txt, { fill });
   }
+  $("inside-pca-svg").innerHTML = html;
 }
 
-for (const btn of document.querySelectorAll("[data-pca-filter]")) {
-  btn.addEventListener("click", () => {
-    activePcaFilter = btn.dataset.pcaFilter;
-    for (const b of document.querySelectorAll("[data-pca-filter]")) {
-      b.setAttribute("aria-pressed", b === btn ? "true" : "false");
-    }
-    renderPcaSvg(cachedPcaPoints, activePcaFilter);
-  });
-}
-
-// --- Optional Held-Out Phoneme Confusion Explorer ---
 function normalizeConfusionData(raw) {
   if (!raw) return null;
   const pairs = [];
-  let labels = null;
-  let matrix = null;
-  let note = "";
-
-  const pushPair = (ref, hyp, count, ratePct = null) => {
+  let labels = null, matrix = null, note = "";
+  const push = (ref, hyp, count, rate = null) => {
     const c = Number(count || 0);
-    if (!ref || !hyp || !Number.isFinite(c) || c <= 0) return;
-    pairs.push({
-      ref: String(ref),
-      hyp: String(hyp),
-      count: c,
-      ratePct: ratePct !== null && Number.isFinite(Number(ratePct)) ? Number(ratePct) : null,
-    });
+    if (ref && hyp && Number.isFinite(c) && c > 0) pairs.push({ ref: String(ref), hyp: String(hyp), count: c, ratePct: rate !== null && Number.isFinite(Number(rate)) ? Number(rate) : null });
   };
-
-  if (Array.isArray(raw)) {
-    for (const item of raw) {
-      if (!item || typeof item !== "object") continue;
-      pushPair(
-        item.expected ?? item.ref ?? item.target ?? item.from,
-        item.predicted ?? item.hyp ?? item.actual ?? item.to,
-        item.count ?? item.n ?? item.freq,
-        item.rate_pct ?? item.pct ?? item.rate ?? null
-      );
-    }
-  } else if (typeof raw === "object") {
-    if (typeof raw.note === "string") note = raw.note;
-    if (typeof raw.n_sentences === "number") {
-      note = note || `Measured across ${raw.n_sentences} held-out Bengali utterances.`;
-    }
-    const rawLabels = raw.labels || raw.symbols;
-    const rawMatrix = raw.matrix || raw.counts;
-    if (Array.isArray(rawLabels) && Array.isArray(rawMatrix) && rawLabels.length && rawMatrix.length) {
-      labels = rawLabels.map(String);
-      matrix = rawMatrix.map((row) => (Array.isArray(row) ? row.map((v) => Number(v || 0)) : []));
-    }
+  const ingest = (arr) => arr.forEach((it) => it && typeof it === "object" && push(it.expected ?? it.ref ?? it.target ?? it.from, it.predicted ?? it.hyp ?? it.actual ?? it.to, it.count ?? it.n ?? it.freq, it.rate_pct ?? it.pct ?? it.rate ?? null));
+  if (Array.isArray(raw)) ingest(raw);
+  else if (typeof raw === "object") {
+    note = typeof raw.note === "string" ? raw.note : (typeof raw.n_sentences === "number" ? `Measured across ${raw.n_sentences} held-out Bengali utterances.` : "");
+    const rl = raw.labels || raw.symbols, rm = raw.matrix || raw.counts;
+    if (Array.isArray(rl) && Array.isArray(rm) && rl.length && rm.length) { labels = rl.map(String); matrix = rm.map((r) => (Array.isArray(r) ? r.map((v) => Number(v || 0)) : [])); }
     const listSrc = raw.pairs || raw.top_confusions || raw.confusions || raw.substitutions;
-    if (Array.isArray(listSrc)) {
-      for (const item of listSrc) {
-        if (!item || typeof item !== "object") continue;
-        pushPair(
-          item.expected ?? item.ref ?? item.target ?? item.from,
-          item.predicted ?? item.hyp ?? item.actual ?? item.to,
-          item.count ?? item.n ?? item.freq,
-          item.rate_pct ?? item.pct ?? item.rate ?? null
-        );
-      }
-    } else if (labels && matrix) {
-      for (let i = 0; i < labels.length; i++) {
-        const row = matrix[i] || [];
-        const rowTot = row.reduce((a, b) => a + b, 0);
-        for (let j = 0; j < labels.length; j++) {
-          if (i === j) continue;
-          const cnt = row[j] || 0;
-          if (cnt > 0) {
-            pushPair(labels[i], labels[j], cnt, rowTot > 0 ? (100 * cnt) / rowTot : null);
-          }
-        }
-      }
-    } else {
-      for (const [ref, inner] of Object.entries(raw)) {
-        if (!inner || typeof inner !== "object" || Array.isArray(inner)) continue;
-        const rowTot = Object.values(inner).reduce((a, b) => a + Number(b || 0), 0);
-        for (const [hyp, cnt] of Object.entries(inner)) {
-          if (ref === hyp) continue;
-          pushPair(ref, hyp, cnt, rowTot > 0 ? (100 * Number(cnt)) / rowTot : null);
-        }
-      }
+    if (Array.isArray(listSrc)) ingest(listSrc);
+    else if (labels && matrix) labels.forEach((l, i) => { const row = matrix[i] || [], tot = row.reduce((a, b) => a + b, 0); labels.forEach((h, j) => i !== j && (row[j] || 0) > 0 && push(l, h, row[j], tot > 0 ? (100 * row[j]) / tot : null)); });
+    else for (const [ref, inner] of Object.entries(raw)) {
+      if (!inner || typeof inner !== "object" || Array.isArray(inner)) continue;
+      const tot = Object.values(inner).reduce((a, b) => a + Number(b || 0), 0);
+      for (const [hyp, cnt] of Object.entries(inner)) if (ref !== hyp) push(ref, hyp, cnt, tot > 0 ? (100 * Number(cnt)) / tot : null);
     }
   }
-
   if (!pairs.length && !(labels && matrix)) return null;
   pairs.sort((a, b) => b.count - a.count);
   return { pairs, labels, matrix, note };
 }
 
 function renderConfusionMatrixSvg(labels, matrix, activeRef) {
-  const wrap = document.getElementById("inside-confusion-matrix-wrap");
-  const svg = document.getElementById("inside-confusion-svg");
-  const readout = document.getElementById("inside-confusion-readout");
-  if (!labels || !matrix || !labels.length) {
-    wrap.hidden = true;
-    return;
-  }
-  const n = Math.min(labels.length, 18);
-  const shownLabels = labels.slice(0, n);
-  const cell = 28;
-  const padL = 56;
-  const padT = 44;
-  const W = padL + n * cell + 20;
-  const H = padT + n * cell + 24;
+  const wrap = $("inside-confusion-matrix-wrap"), svg = $("inside-confusion-svg");
+  if (!labels?.length || !matrix) { wrap.hidden = true; return; }
+  const n = Math.min(labels.length, 18), shown = labels.slice(0, n), cell = 28, padL = 56, padT = 44, W = padL + n * cell + 20, H = padT + n * cell + 24;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-
-  let maxOffDiag = 1;
+  let maxOff = 1;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j) maxOff = Math.max(maxOff, matrix[i]?.[j] || 0);
+  let html = svgEl("rect", { x: 0, y: 0, width: W, height: H, fill: "#ffffff" }) + svgTxt(padL, 18, "Predicted phoneme (columns) vs expected phoneme (rows)", { weight: 700 });
+  for (let j = 0; j < n; j++) html += svgTxt((padL + j * cell + cell / 2).toFixed(1), padT - 8, esc(shown[j]), { anchor: "middle", mono: true, weight: 600, fill: "#475569" });
   for (let i = 0; i < n; i++) {
+    const y = padT + i * cell, dim = activeRef !== "all" && shown[i] !== activeRef ? 0.28 : 1;
+    html += svgTxt(padL - 8, (y + cell * 0.66).toFixed(1), esc(shown[i]), { anchor: "end", mono: true, weight: 700, opacity: dim });
     for (let j = 0; j < n; j++) {
-      if (i !== j) maxOffDiag = Math.max(maxOffDiag, matrix[i]?.[j] || 0);
+      const x = padL + j * cell, val = matrix[i]?.[j] || 0;
+      const fill = i === j && val > 0 ? "rgba(14, 107, 80, 0.22)" : val > 0 ? `rgba(200, 29, 37, ${(0.14 + 0.78 * (val / maxOff)).toFixed(2)})` : "#f8f9fa";
+      const txt = val > 0 ? svgTxt((x + (cell - 2) / 2).toFixed(1), (y + cell * 0.64).toFixed(1), val, { size: 11, anchor: "middle", mono: true, weight: 600, fill: i !== j && val / maxOff > 0.55 ? "#ffffff" : "#0b132b" }) : "";
+      html += svgEl("g", { class: "conf-cell", "data-r": i, "data-c": j, "data-v": val, style: "cursor:pointer;", opacity: dim },
+        svgEl("rect", { x, y, width: cell - 2, height: cell - 2, rx: 3, fill, stroke: "#dce2ea", "stroke-width": 0.8 }) + txt);
     }
   }
-
-  let html = `<rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff"/>`;
-  html += `<text x="${padL}" y="18" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700" fill="#0b132b">Predicted phoneme (columns) vs expected phoneme (rows)</text>`;
-
-  for (let j = 0; j < n; j++) {
-    const cx = padL + j * cell + cell / 2;
-    html += `<text x="${cx.toFixed(1)}" y="${padT - 8}" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="12" font-weight="600" fill="#475569">${esc(shownLabels[j])}</text>`;
-  }
-
-  for (let i = 0; i < n; i++) {
-    const y = padT + i * cell;
-    const rowDim = activeRef !== "all" && shownLabels[i] !== activeRef ? 0.28 : 1;
-    html += `<text x="${padL - 8}" y="${(y + cell * 0.66).toFixed(1)}" text-anchor="end" font-family="ui-monospace, Menlo, monospace" font-size="12" font-weight="700" fill="#0b132b" opacity="${rowDim}">${esc(shownLabels[i])}</text>`;
-    for (let j = 0; j < n; j++) {
-      const x = padL + j * cell;
-      const val = matrix[i]?.[j] || 0;
-      let fill = "#f8f9fa";
-      if (i === j && val > 0) {
-        fill = "rgba(14, 107, 80, 0.22)";
-      } else if (val > 0) {
-        const alpha = (0.14 + 0.78 * (val / maxOffDiag)).toFixed(2);
-        fill = `rgba(200, 29, 37, ${alpha})`;
-      }
-      html += `<g class="conf-cell" data-r="${i}" data-c="${j}" data-v="${val}" style="cursor:pointer;" opacity="${rowDim}">`;
-      html += `<rect x="${x}" y="${y}" width="${cell - 2}" height="${cell - 2}" rx="3" fill="${fill}" stroke="#dce2ea" stroke-width="0.8"/>`;
-      if (val > 0) {
-        const txtCol = i !== j && val / maxOffDiag > 0.55 ? "#ffffff" : "#0b132b";
-        html += `<text x="${(x + (cell - 2) / 2).toFixed(1)}" y="${(y + cell * 0.64).toFixed(1)}" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="600" fill="${txtCol}">${val}</text>`;
-      }
-      html += `</g>`;
-    }
-  }
-
-  svg.innerHTML = html;
-  wrap.hidden = false;
-
-  for (const g of svg.querySelectorAll(".conf-cell")) {
-    const r = Number(g.dataset.r);
-    const c = Number(g.dataset.c);
-    const v = Number(g.dataset.v);
-    const show = () => {
-      const kind = r === c ? "exact match" : "substitution";
-      readout.textContent = `Expected "${shownLabels[r]}" -> Predicted "${shownLabels[c]}": ${v} (${kind})`;
-    };
-    g.addEventListener("mouseenter", show);
-    g.addEventListener("click", show);
-  }
+  svg.innerHTML = html; svg._shownLabels = shown; wrap.hidden = false;
 }
 
 function renderConfusionTable(pairs, activeRef) {
-  const box = document.getElementById("inside-confusion-table");
-  const filtered = activeRef === "all" ? pairs : pairs.filter((p) => p.ref === activeRef);
-  const top = filtered.slice(0, 24);
-  if (!top.length) {
-    box.innerHTML = `<p style="padding:1rem;color:var(--muted);">No substitutions recorded for this phoneme.</p>`;
-    return;
-  }
+  const box = $("inside-confusion-table"), top = (activeRef === "all" ? pairs : pairs.filter((p) => p.ref === activeRef)).slice(0, 24);
+  if (!top.length) { box.innerHTML = `<p style="padding:1rem;color:var(--muted);">No substitutions recorded for this phoneme.</p>`; return; }
   const maxCnt = Math.max(1, ...top.map((p) => p.count));
-  const rows = top.map((p) => {
-    const pctW = Math.min(100, Math.round((100 * p.count) / maxCnt));
-    const rateStr = p.ratePct !== null ? `${p.ratePct.toFixed(1)}%` : "n/a";
-    return `<tr>
-      <td class="mono-seq"><strong>${esc(p.ref)}</strong></td>
-      <td class="mono-seq changed">${esc(p.hyp)}</td>
-      <td class="num">${p.count}</td>
-      <td class="num">${rateStr}</td>
-      <td><div class="bar-cell"><div class="bar-track"><div class="bar-fill accent" style="width:${pctW}%"></div></div></div></td>
-    </tr>`;
-  }).join("");
-  box.innerHTML = `<table class="data-table">
-    <thead><tr><th>Expected phoneme</th><th>Predicted phoneme</th><th class="num">Count</th><th class="num">Row share</th><th>Relative frequency</th></tr></thead>
-    <tbody>${rows}</tbody>
-  </table>`;
+  box.innerHTML = tableHtml(["Expected phoneme", "Predicted phoneme", ["Count", "num"], ["Row share", "num"], "Relative frequency"],
+    top.map((p) => `<tr><td class="mono-seq"><strong>${esc(p.ref)}</strong></td><td class="mono-seq changed">${esc(p.hyp)}</td><td class="num">${p.count}</td><td class="num">${p.ratePct !== null ? `${p.ratePct.toFixed(1)}%` : "n/a"}</td><td><div class="bar-cell"><div class="bar-track"><div class="bar-fill accent" style="width:${Math.min(100, Math.round((100 * p.count) / maxCnt))}%"></div></div></div></td></tr>`).join(""), false);
 }
 
-function renderPhonemeConfusion(raw) {
-  const section = document.getElementById("inside-confusion-section");
-  const filterEl = document.getElementById("inside-confusion-filter");
-  const descEl = document.getElementById("inside-confusion-desc");
-  confusionState = normalizeConfusionData(raw);
-  if (!confusionState) {
-    section.hidden = true;
-    return;
-  }
-  section.hidden = false;
-  if (confusionState.note) {
-    descEl.textContent = `Phoneme substitution counts aligned by independent Bengali ASR. ${confusionState.note}`;
-  }
-  const refCounts = new Map();
-  for (const p of confusionState.pairs) {
-    refCounts.set(p.ref, (refCounts.get(p.ref) || 0) + p.count);
-  }
-  const sortedRefs = Array.from(refCounts.entries())
-    .sort((a, b) => b[1] - a[1])
-    .map(([sym]) => sym);
+function initInside() {
+  const voiceEngine = new ShobdoVoiceEngine("./models");
+  let currentVoice = "female", lastAudioUrl = null, lastTrace = null, activeIdx = -1, cachedPca = [], pcaFilter = "all";
+  const input = $("inside-input"), variant = $("inside-variant"), optLite = $("opt-inside-lite"), preset = $("inside-preset");
+  const runBtn = $("inside-run-btn"), status = $("inside-status"), progWrap = $("inside-progress-wrap"), progFill = $("inside-progress-fill");
+  const ribbon = $("inside-ribbon"), detail = $("inside-token-detail"), resetBtn = $("inside-reset-highlight"), spec = $("inside-spec");
 
-  filterEl.innerHTML = `<option value="all">All expected phonemes (${confusionState.pairs.length} pairs)</option>` +
-    sortedRefs.map((sym) => `<option value="${esc(sym)}">${esc(sym)} (${refCounts.get(sym)})</option>`).join("");
-
-  const draw = () => {
-    const refVal = filterEl.value || "all";
-    renderConfusionMatrixSvg(confusionState.labels, confusionState.matrix, refVal);
-    renderConfusionTable(confusionState.pairs, refVal);
+  const clearActive = () => ribbon.querySelectorAll(".tok-cell").forEach((c) => { c.classList.remove("active"); c.setAttribute("aria-pressed", "false"); });
+  const resetHighlight = () => {
+    activeIdx = -1; clearActive(); if (resetBtn) resetBtn.hidden = true;
+    if (lastTrace) { drawSpectrogram(spec, lastTrace.pcm, null); detail.textContent = `Showing full ${lastTrace.audioSec.toFixed(2)}s spectrogram. Click any phoneme cell or press Left/Right arrows to isolate its window.`; }
   };
-  filterEl.onchange = draw;
-  draw();
-}
+  const makeCell = (sym, sub, cls, minW, myIdx, onPick) => {
+    const cell = document.createElement("button");
+    cell.type = "button"; cell.className = cls; cell.setAttribute("aria-pressed", "false");
+    if (minW) cell.style.minWidth = `${minW}px`;
+    cell.innerHTML = `<span class="sym">${sym === "<sp>" ? "·" : esc(sym)}</span><span class="dur">${sub}</span>`;
+    cell.addEventListener("click", () => { clearActive(); cell.classList.add("active"); cell.setAttribute("aria-pressed", "true"); activeIdx = myIdx; onPick(); });
+    return cell;
+  };
 
-async function loadInterpretability() {
-  const hasLite = await voiceEngine.hasVariant("lite");
-  if (hasLite && optInsideLite) optInsideLite.disabled = false;
+  resetBtn.addEventListener("click", resetHighlight);
+  bindSubmitShortcut(input, runBtn);
+  bindSegmented("[data-inside-voice]", (btn) => { currentVoice = btn.dataset.insideVoice; });
+  bindSegmented("[data-pca-filter]", (btn) => { pcaFilter = btn.dataset.pcaFilter; renderPcaSvg(cachedPca, pcaFilter); });
 
-  try {
-    const resp = await fetch("./assets/inside_data.json");
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const d = await resp.json();
+  const bindSvgHit = (svgId, sel, fn) => {
+    const svg = $(svgId), hit = (e) => { const g = e.target.closest?.(sel); if (g) fn(g, svg); };
+    svg.addEventListener("mouseover", hit); svg.addEventListener("click", hit);
+  };
+  bindSvgHit("inside-pca-svg", ".pca-pt", (g) => {
+    const pt = cachedPca[Number(g.dataset.idx)];
+    if (pt) $("pca-hover-readout").textContent = `Phoneme "${pt.symbol}" · Class: ${PCA_LABELS[pt.group] || pt.group} · PCA coordinates: (${pt.x.toFixed(3)}, ${pt.y.toFixed(3)})`;
+  });
+  bindSvgHit("inside-confusion-svg", ".conf-cell", (g, svg) => {
+    if (!svg._shownLabels) return;
+    const r = Number(g.dataset.r), c = Number(g.dataset.c);
+    $("inside-confusion-readout").textContent = `Expected "${svg._shownLabels[r]}" -> Predicted "${svg._shownLabels[c]}": ${g.dataset.v} (${r === c ? "exact match" : "substitution"})`;
+  });
 
-    cachedPcaPoints = d.phoneme_pca || [];
-    renderPcaSvg(cachedPcaPoints, activePcaFilter);
+  ribbon.addEventListener("keydown", (e) => {
+    const cells = Array.from(ribbon.querySelectorAll(".tok-cell"));
+    if (!cells.length) return;
+    if (e.key === "Escape") { e.preventDefault(); resetHighlight(); return; }
+    const f = cells.indexOf(document.activeElement), base = f >= 0 ? f : activeIdx;
+    const next = e.key === "ArrowRight" ? (base < 0 ? 0 : Math.min(cells.length - 1, base + 1))
+      : e.key === "ArrowLeft" ? (base < 0 ? cells.length - 1 : Math.max(0, base - 1))
+      : e.key === "Home" ? 0 : e.key === "End" ? cells.length - 1 : -1;
+    if (next >= 0) { e.preventDefault(); cells[next].focus(); cells[next].scrollIntoView({ block: "nearest", inline: "nearest" }); cells[next].click(); }
+  });
 
-    const distTbody = document.getElementById("inside-dist-tbody");
-    distTbody.innerHTML = (d.articulatory_distances || [])
-      .map((r) => `<tr><td>${esc(r.pair)}</td><td class="num">${r.step0_l2}</td><td class="num"><strong>${r.trained_l2}</strong></td></tr>`)
-      .join("");
-
-    renderLayerSweepSvg(d.layer_lesion_sweep || []);
-    renderPhonemeConfusion(d.phoneme_confusion || null);
-
-    const lp = d.lesion_paradox || {};
-    document.getElementById("inside-lesion-box").innerHTML = `<table class="data-table">
-      <thead><tr><th>Sublayer intervention (${lp.n_sentences || 0} held-out Bengali sentences)</th><th class="num">PER</th><th class="num">CER</th><th class="num">WER</th></tr></thead>
-      <tbody>
-        <tr><td>Full published model (all 11 Transformer blocks active)</td><td class="num"><strong>${lp.full_v02?.per_pct ?? "n/a"}%</strong></td><td class="num">${lp.full_v02?.cer_pct ?? "n/a"}%</td><td class="num">${lp.full_v02?.wer_pct ?? "n/a"}%</td></tr>
-        <tr class="highlight-row"><td>Mute ALL 5 Acoustic self-attentions (${d.acoustic_attention_pct ?? "16.4"}% of model weights OFF)</td><td class="num"><strong>${lp.mute_all_5_acoustic_attentions?.per_pct ?? "n/a"}%</strong></td><td class="num">${lp.mute_all_5_acoustic_attentions?.cer_pct ?? "n/a"}%</td><td class="num">${lp.mute_all_5_acoustic_attentions?.wer_pct ?? "n/a"}%</td></tr>
-        <tr><td>Mute Acoustic blocks 1 to 3 Conv+FFN (contrast control)</td><td class="num"><strong>${lp.mute_acoustic_1_to_3_conv_ffn?.per_pct ?? "n/a"}%</strong></td><td class="num">${lp.mute_acoustic_1_to_3_conv_ffn?.cer_pct ?? "n/a"}%</td><td class="num">${lp.mute_acoustic_1_to_3_conv_ffn?.wer_pct ?? "n/a"}%</td></tr>
-      </tbody>
-    </table>`;
-
-    const rip = d.polish_ripple || {};
-    if (rip.raw_db && rip.polished_db) {
-      const bandRows = Object.entries(rip.raw_db).map(([band, rawV]) => {
-        const polV = rip.polished_db[band];
-        const delta = polV !== undefined ? (polV - rawV).toFixed(2) : "n/a";
-        return `<tr><td>${band}</td><td class="num">${rawV} dB</td><td class="num"><strong>${polV} dB</strong></td><td class="num">${delta} dB</td></tr>`;
-      }).join("");
-      document.getElementById("inside-ripple-box").innerHTML = `<table class="data-table">
-        <thead><tr><th>Harmonic frequency band (sibilant probe)</th><th class="num">Raw voice</th><th class="num">After Bangla DSP Polish</th><th class="num">Change</th></tr></thead>
-        <tbody>${bandRows}</tbody>
-      </table>`;
-    }
-
-    const anatomy = (d.weight_anatomy || []).slice(0, 20);
-    document.getElementById("inside-rank-box").innerHTML = `<table class="data-table">
-      <thead><tr><th>Weight tensor</th><th>Shape</th><th class="num">Parameters</th><th class="num">Effective rank</th><th>Utilization</th></tr></thead>
-      <tbody>${anatomy.map((w) => `<tr><td class="mono-seq">${w.name}</td><td class="mono-seq">${w.shape.join("×")}</td><td class="num">${w.params.toLocaleString()}</td><td class="num">${w.effective_rank} / ${w.max_rank}</td><td><div class="bar-cell"><div class="bar-track"><div class="bar-fill ${w.rank_pct > 75 ? "" : "accent"}" style="width:${Math.min(100, w.rank_pct)}%"></div></div><span class="tabular">${w.rank_pct}%</span></div></td></tr>`).join("")}</tbody>
-    </table>`;
-  } catch (err) {
-    document.getElementById("inside-lesion-box").innerHTML = `<p style="padding:1rem;color:var(--muted);">Interpretability tensors unavailable (${err.message}).</p>`;
+  function renderPreviewRibbon() {
+    const text = input.value.trim();
+    ribbon.innerHTML = ""; lastTrace = null; activeIdx = -1; resetBtn.hidden = true;
+    if (!text) return;
+    try {
+      const ph = phonemize(text, "phonological"), tr = traceText(text), frag = document.createDocumentFragment();
+      let idx = 0;
+      ph.symbols.forEach((sym, i) => {
+        if (sym === "<bos>" || sym === "<eos>") return;
+        const w = ph.weights[i];
+        frag.appendChild(makeCell(sym, `w=${w}`, `tok-cell ${w === 2 ? "w2" : w === 1 ? "w1" : ""}`, 0, idx++, () => {
+          detail.textContent = `Token #${i}: "${sym}" (prosodic weight=${w}). Click Trace and speak locally to inspect predicted millisecond duration.`;
+        }));
+      });
+      ribbon.appendChild(frag);
+      detail.textContent = `${ph.symbols.length - 2} active symbols · ${tr.words.reduce((a, wd) => a + wd.rules.length, 0)} Bengali phonological rules triggered. Use Left/Right arrow keys to step across tokens.`;
+    } catch (err) { detail.textContent = err.message || String(err); }
   }
+
+  function renderLiveRibbon(res) {
+    ribbon.innerHTML = ""; lastTrace = res; activeIdx = -1; resetBtn.hidden = true;
+    const tot = Math.max(1, res.durations.reduce((a, b) => a + b, 0)), msPerF = (res.hop / res.sampleRate) * 1000, frag = document.createDocumentFragment();
+    let cum = 0, idx = 0;
+    res.tokens.forEach((sym, i) => {
+      const d = res.durations[i] || 0, sFrac = cum / tot; cum += d; const eFrac = cum / tot;
+      if (sym === "<bos>" || sym === "<eos>") return;
+      const ms = Math.round(d * msPerF);
+      frag.appendChild(makeCell(sym, `${ms}ms`, "tok-cell", Math.max(38, Math.min(115, Math.round(ms * 0.58))), idx++, () => {
+        drawSpectrogram(spec, res.pcm, [sFrac, eFrac]); resetBtn.hidden = false;
+        detail.textContent = `Token "${sym}": ${d} frames (${ms} ms, ${(sFrac * res.audioSec).toFixed(2)}s to ${(eFrac * res.audioSec).toFixed(2)}s). Use Left/Right arrows to step or Escape to reset.`;
+      }));
+    });
+    ribbon.appendChild(frag);
+  }
+
+  preset.addEventListener("change", () => { if (PRESETS[Number(preset.value)]) { input.value = PRESETS[Number(preset.value)]; renderPreviewRibbon(); } });
+  input.addEventListener("input", renderPreviewRibbon);
+  runBtn.addEventListener("click", () => {
+    const text = input.value.trim();
+    if (!text) return;
+    withProgress(runBtn, status, progWrap, progFill, 8, 6, async (onProgress) => {
+      const res = await voiceEngine.synthesize(text, { voice: currentVoice, variant: variant.value }, onProgress);
+      renderLiveRibbon(res); drawSpectrogram(spec, res.pcm, null);
+      if (lastAudioUrl) URL.revokeObjectURL(lastAudioUrl);
+      lastAudioUrl = URL.createObjectURL(encodeWavBlob(res.pcm, res.sampleRate));
+      const audio = $("inside-audio"); audio.src = lastAudioUrl; $("inside-audio-bar").hidden = false;
+      status.className = "status-line ready";
+      status.textContent = `Traced ${res.tokens.length} tokens -> ${res.audioSec.toFixed(2)}s audio in ${Math.round(res.wallMs)} ms (${res.rtf.toFixed(1)}× real-time). Click any token to highlight its spectrogram window.`;
+      audio.play().catch(() => {});
+    });
+  });
+
+  function renderPhonemeConfusion(raw) {
+    const sec = $("inside-confusion-section"), filterEl = $("inside-confusion-filter"), st = normalizeConfusionData(raw);
+    if (!st) { sec.hidden = true; return; }
+    sec.hidden = false;
+    if (st.note) $("inside-confusion-desc").textContent = `Phoneme substitution counts aligned by independent Bengali ASR. ${st.note}`;
+    const counts = new Map();
+    for (const p of st.pairs) counts.set(p.ref, (counts.get(p.ref) || 0) + p.count);
+    filterEl.innerHTML = `<option value="all">All expected phonemes (${st.pairs.length} pairs)</option>` +
+      Array.from(counts.entries()).sort((a, b) => b[1] - a[1]).map(([sym, c]) => `<option value="${esc(sym)}">${esc(sym)} (${c})</option>`).join("");
+    const draw = () => { const v = filterEl.value || "all"; renderConfusionMatrixSvg(st.labels, st.matrix, v); renderConfusionTable(st.pairs, v); };
+    filterEl.onchange = draw; draw();
+  }
+
+  (async () => {
+    if (await voiceEngine.hasVariant("lite") && optLite) optLite.disabled = false;
+    try {
+      const resp = await fetch("./assets/inside_data.json");
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const d = await resp.json();
+      cachedPca = d.phoneme_pca || [];
+      renderPcaSvg(cachedPca, pcaFilter);
+      $("inside-dist-tbody").innerHTML = (d.articulatory_distances || []).map((r) => `<tr><td>${esc(r.pair)}</td><td class="num">${r.step0_l2}</td><td class="num"><strong>${r.trained_l2}</strong></td></tr>`).join("");
+      renderLayerSweepSvg(d.layer_lesion_sweep || []);
+      renderPhonemeConfusion(d.phoneme_confusion || null);
+
+      const lp = d.lesion_paradox || {};
+      const lpRow = (lbl, m, hi) => `<tr${hi ? ' class="highlight-row"' : ""}><td>${lbl}</td><td class="num"><strong>${m?.per_pct ?? "n/a"}%</strong></td><td class="num">${m?.cer_pct ?? "n/a"}%</td><td class="num">${m?.wer_pct ?? "n/a"}%</td></tr>`;
+      $("inside-lesion-box").innerHTML = tableHtml([`Sublayer intervention (${lp.n_sentences || 0} held-out Bengali sentences)`, ["PER", "num"], ["CER", "num"], ["WER", "num"]],
+        lpRow("Full published model (all 11 Transformer blocks active)", lp.full_v02) +
+        lpRow(`Mute ALL 5 Acoustic self-attentions (${d.acoustic_attention_pct ?? "16.4"}% of model weights OFF)`, lp.mute_all_5_acoustic_attentions, true) +
+        lpRow("Mute Acoustic blocks 1 to 3 Conv+FFN (contrast control)", lp.mute_acoustic_1_to_3_conv_ffn), false);
+
+      const rip = d.polish_ripple || {};
+      if (rip.raw_db && rip.polished_db) {
+        $("inside-ripple-box").innerHTML = tableHtml(["Harmonic frequency band (sibilant probe)", ["Raw voice", "num"], ["After Bangla DSP Polish", "num"], ["Change", "num"]],
+          Object.entries(rip.raw_db).map(([b, rv]) => { const pv = rip.polished_db[b]; return `<tr><td>${esc(b)}</td><td class="num">${rv} dB</td><td class="num"><strong>${pv} dB</strong></td><td class="num">${pv !== undefined ? (pv - rv).toFixed(2) : "n/a"} dB</td></tr>`; }).join(""), false);
+      }
+      $("inside-rank-box").innerHTML = tableHtml(["Weight tensor", "Shape", ["Parameters", "num"], ["Effective rank", "num"], "Utilization"],
+        (d.weight_anatomy || []).slice(0, 20).map((w) => `<tr><td class="mono-seq">${esc(w.name)}</td><td class="mono-seq">${w.shape.join("×")}</td><td class="num">${w.params.toLocaleString()}</td><td class="num">${w.effective_rank} / ${w.max_rank}</td><td><div class="bar-cell"><div class="bar-track"><div class="bar-fill ${w.rank_pct > 75 ? "" : "accent"}" style="width:${Math.min(100, w.rank_pct)}%"></div></div><span class="tabular">${w.rank_pct}%</span></div></td></tr>`).join(""), false);
+    } catch (err) {
+      $("inside-lesion-box").innerHTML = `<p style="padding:1rem;color:var(--muted);">Interpretability tensors unavailable (${esc(err.message)}).</p>`;
+    }
+  })();
+
+  renderPreviewRibbon();
 }
 
-renderPreviewRibbon();
-loadInterpretability();
+if (typeof document !== "undefined") initInside();
