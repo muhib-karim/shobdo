@@ -44,6 +44,8 @@ def test_all_browser_js_syntax_valid():
 
 
 def test_rambler_bundler_creates_sha256_manifest():
+    from shobdo import __version__
+
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
         models = tmp_path / "models"
@@ -60,10 +62,108 @@ def test_rambler_bundler_creates_sha256_manifest():
         )
         assert res.returncode == 0, res.stderr
         manifest = json.loads((out_dir / "rambler_manifest.json").read_text(encoding="utf-8"))
+        assert manifest["package_version"] == __version__
         assert manifest["release_tag"] == "v0.2.0-test"
         assert manifest["frontend_fingerprint"] == "abc123"
         assert len(manifest["files"]) == 4
         assert (out_dir / "SHA256SUMS.txt").exists()
+
+
+def test_rambler_bundler_include_voice_full_and_lite():
+    from shobdo import __version__
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        models = tmp_path / "models"
+        models.mkdir()
+        (models / "shobdo-sense-encoder-int8.onnx").write_bytes(b"fake-enc-onnx")
+        (models / "shobdo-sense-decoder-int8.onnx").write_bytes(b"fake-dec-onnx")
+        (models / "shobdo-sense-tokenizer.json").write_text("{}", encoding="utf-8")
+        (models / "shobdo-sense-meta.json").write_text(json.dumps({"frontend": {"fingerprint": "sense-fp"}}), encoding="utf-8")
+        (models / "shobdo-voice-v0.1.onnx").write_bytes(b"fake-voice-full")
+        (models / "shobdo-voice-v0.1.json").write_text(json.dumps({"frontend_fingerprint": "voice-fp"}), encoding="utf-8")
+
+        # 1. --include-voice with Full voice only (6 files)
+        out_full = tmp_path / "out_full"
+        res1 = subprocess.run(
+            ["python3", str(REPO_ROOT / "scripts" / "export_rambler_bundle.py"),
+             "--models-dir", str(models), "--output", str(out_full), "--release-tag", "v0.2.0-test", "--include-voice"],
+            capture_output=True, text=True,
+        )
+        assert res1.returncode == 0, res1.stderr
+        m1 = json.loads((out_full / "rambler_manifest.json").read_text(encoding="utf-8"))
+        assert m1["package_version"] == __version__
+        assert m1["voice_variants"] == ["full"]
+        assert m1["voice_frontend_fingerprint"] == "voice-fp"
+        assert len(m1["files"]) == 6
+        sha1 = [l for l in (out_full / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines() if l.strip()]
+        assert len(sha1) == 6
+
+        # 2. --include-voice with Full + optional Lite voice (8 files)
+        (models / "shobdo-voice-lite-v0.1.onnx").write_bytes(b"fake-voice-lite")
+        (models / "shobdo-voice-lite-v0.1.json").write_text(json.dumps({"frontend_fingerprint": "voice-fp"}), encoding="utf-8")
+        out_both = tmp_path / "out_both"
+        res2 = subprocess.run(
+            ["python3", str(REPO_ROOT / "scripts" / "export_rambler_bundle.py"),
+             "--models-dir", str(models), "--output", str(out_both), "--release-tag", "v0.2.0-test", "--include-voice"],
+            capture_output=True, text=True,
+        )
+        assert res2.returncode == 0, res2.stderr
+        m2 = json.loads((out_both / "rambler_manifest.json").read_text(encoding="utf-8"))
+        assert m2["package_version"] == __version__
+        assert m2["voice_variants"] == ["full", "lite"]
+        assert len(m2["files"]) == 8
+        names = [f["filename"] for f in m2["files"]]
+        assert "shobdo-voice-v0.1.onnx" in names and "shobdo-voice-lite-v0.1.onnx" in names
+        sha2 = [l for l in (out_both / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines() if l.strip()]
+        assert len(sha2) == 8
+
+
+def test_build_report_links_and_optional_voice_extra_diagnostics():
+    import sys
+    sys.path.insert(0, str(REPO_ROOT))
+    from scripts.build_report import render_readme, render_technical_report
+
+    metrics = json.loads((REPO_ROOT / "web" / "assets" / "metrics.json").read_text(encoding="utf-8"))
+    inside = json.loads((REPO_ROOT / "web" / "assets" / "inside_data.json").read_text(encoding="utf-8"))
+    readme = render_readme(metrics, inside, [])
+    for link in (
+        "docs/MODEL_CARD_VOICE.md",
+        "docs/MODEL_CARD_SENSE.md",
+        "CHANGELOG.md",
+        "CONTRIBUTING.md",
+        "SECURITY.md",
+    ):
+        assert link in readme, f"Generated README missing link: {link}"
+
+    # Verify optional voice_extra_diagnostics renders both INT8 ONNX benchmark and hard-contrast confusion matrix
+    synth_metrics = {
+        **metrics,
+        "voice_extra_diagnostics": {
+            "voice_int8_onnx": {
+                "file": "shobdo-voice-v0.2-int8.onnx",
+                "size_mb": 6.4,
+                "cpu_1t_realtime_factor": 42.1,
+                "per_pct": 7.62,
+            },
+            "phoneme_confusion": {
+                "labels": ["R", "r", "w", "t"],
+                "matrix": [
+                    [40, 8, 1, 0],
+                    [2, 680, 0, 1],
+                    [0, 0, 130, 6],
+                    [0, 1, 4, 405],
+                ],
+            },
+        },
+    }
+    readme_diag = render_readme(synth_metrics, inside, [])
+    report_diag = render_technical_report(synth_metrics, inside)
+    for rendered in (readme_diag, report_diag):
+        assert "shobdo-voice-v0.2-int8.onnx" in rendered
+        assert "42.1x real-time" in rendered
+        assert "Bengali Hard-Contrast Phoneme Confusion Matrix" in rendered
+        assert "| `R` | `r` | 8 |" in rendered
 
 
 def test_version_consistency_and_changelog():

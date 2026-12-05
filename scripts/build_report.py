@@ -169,6 +169,188 @@ def render_quant_audit_table(s: dict) -> str:
     return "\n".join(rows)
 
 
+def _extract_voice_extra_diagnostics(metrics: dict, inside: dict | None) -> tuple[dict | list | None, dict | list | None]:
+    """Locate optional Bengali hard-contrast confusion matrix and Voice INT8 ONNX benchmark
+    in either metrics.json or inside_data.json.
+    """
+    v = metrics.get("voice") or {}
+    ins = inside or {}
+    diag = (
+        metrics.get("voice_extra_diagnostics")
+        or v.get("voice_extra_diagnostics")
+        or v.get("extra_diagnostics")
+        or ins.get("voice_extra_diagnostics")
+        or {}
+    )
+    if not isinstance(diag, dict):
+        diag = {}
+
+    confusion = (
+        diag.get("phoneme_confusion")
+        or diag.get("confusion_matrix")
+        or diag.get("hard_contrast_confusion")
+        or ins.get("phoneme_confusion")
+        or v.get("phoneme_confusion")
+    )
+    int8_bench = (
+        diag.get("voice_int8_onnx")
+        or diag.get("onnx_int8")
+        or diag.get("int8_onnx")
+        or diag.get("int8_benchmark")
+        or v.get("onnx_export_int8")
+        or ins.get("voice_int8_onnx")
+    )
+    return confusion, int8_bench
+
+
+def _normalize_confusion_pairs(raw) -> tuple[list[str] | None, list[list[int]] | None, list[dict]]:
+    pairs: list[dict] = []
+    labels: list[str] | None = None
+    matrix: list[list[int]] | None = None
+
+    def _add(ref, hyp, count, rate=None):
+        if ref is None or hyp is None:
+            return
+        try:
+            c = int(count)
+        except (TypeError, ValueError):
+            return
+        if c <= 0:
+            return
+        pairs.append({
+            "expected": str(ref),
+            "predicted": str(hyp),
+            "count": c,
+            "rate_pct": round(float(rate), 2) if rate is not None else None,
+        })
+
+    if isinstance(raw, list):
+        for item in raw:
+            if isinstance(item, dict):
+                _add(
+                    item.get("expected", item.get("ref", item.get("target", item.get("from")))),
+                    item.get("predicted", item.get("hyp", item.get("actual", item.get("to")))),
+                    item.get("count", item.get("n", item.get("freq", 0))),
+                    item.get("rate_pct", item.get("pct", item.get("rate"))),
+                )
+    elif isinstance(raw, dict):
+        raw_labels = raw.get("labels") or raw.get("symbols")
+        raw_matrix = raw.get("matrix") or raw.get("counts")
+        if isinstance(raw_labels, list) and isinstance(raw_matrix, list) and raw_labels and raw_matrix:
+            labels = [str(x) for x in raw_labels]
+            matrix = [[int(v or 0) for v in row] for row in raw_matrix if isinstance(row, list)]
+        list_src = raw.get("pairs") or raw.get("top_confusions") or raw.get("confusions") or raw.get("substitutions")
+        if isinstance(list_src, list):
+            for item in list_src:
+                if isinstance(item, dict):
+                    _add(
+                        item.get("expected", item.get("ref", item.get("target", item.get("from")))),
+                        item.get("predicted", item.get("hyp", item.get("actual", item.get("to")))),
+                        item.get("count", item.get("n", item.get("freq", 0))),
+                        item.get("rate_pct", item.get("pct", item.get("rate"))),
+                    )
+        elif labels and matrix:
+            for i, ref in enumerate(labels):
+                if i >= len(matrix):
+                    continue
+                row = matrix[i]
+                row_tot = sum(row)
+                for j, hyp in enumerate(labels):
+                    if i == j or j >= len(row):
+                        continue
+                    if row[j] > 0:
+                        _add(ref, hyp, row[j], (100.0 * row[j] / row_tot) if row_tot > 0 else None)
+        else:
+            for ref, inner in raw.items():
+                if not isinstance(inner, dict):
+                    continue
+                row_tot = sum(int(v or 0) for v in inner.values())
+                for hyp, cnt in inner.items():
+                    if ref != hyp:
+                        _add(ref, hyp, cnt, (100.0 * int(cnt or 0) / row_tot) if row_tot > 0 else None)
+
+    pairs.sort(key=lambda item: (-item["count"], item["expected"], item["predicted"]))
+    return labels, matrix, pairs
+
+
+def render_voice_extra_diagnostics(metrics: dict, inside: dict | None) -> str:
+    """Render optional Voice INT8 ONNX size/RTF benchmark and Bengali hard-contrast phoneme confusion tables."""
+    confusion, int8_bench = _extract_voice_extra_diagnostics(metrics, inside)
+    blocks: list[str] = []
+
+    if int8_bench:
+        entries: list[tuple[str, dict]] = []
+        if isinstance(int8_bench, dict):
+            scalar_keys = {"size_mb", "cpu_1t_realtime_factor", "realtime_factor_x", "rtf", "file"}
+            if any(k in int8_bench for k in scalar_keys):
+                label = str(int8_bench.get("label") or int8_bench.get("file") or "Shobdo Voice INT8 ONNX")
+                entries.append((label, int8_bench))
+            else:
+                for k, val in int8_bench.items():
+                    if isinstance(val, dict):
+                        entries.append((str(val.get("label") or val.get("file") or k), val))
+        elif isinstance(int8_bench, list):
+            for idx, val in enumerate(int8_bench):
+                if isinstance(val, dict):
+                    entries.append((str(val.get("label") or val.get("file") or f"Variant {idx + 1}"), val))
+
+        if entries:
+            rows = [
+                "#### Voice INT8 ONNX Size & CPU Speed Benchmark",
+                "",
+                "| Variant / Artifact | On-Disk Size | 1-Thread CPU Speed | Quality / Fidelity |",
+                "| :--- | ---: | ---: | :--- |",
+            ]
+            for label, e in entries:
+                sz = fmt(e.get("size_mb"), " MB", "n/a")
+                rtf_x = e.get("cpu_1t_realtime_factor", e.get("realtime_factor_x"))
+                speed = f"**{rtf_x}x real-time**" if rtf_x is not None else fmt(e.get("rtf"), " RTF", "n/a")
+                notes: list[str] = []
+                if e.get("per_pct") is not None:
+                    notes.append(f"PER {e['per_pct']}%")
+                if e.get("delta_per_pct") is not None:
+                    notes.append(f"dPER {float(e['delta_per_pct']):+.2f}%")
+                if e.get("mcd_db") is not None:
+                    notes.append(f"MCD {e['mcd_db']} dB")
+                if e.get("size_reduction_pct") is not None:
+                    notes.append(f"-{e['size_reduction_pct']}% size")
+                if e.get("note"):
+                    notes.append(str(e["note"]))
+                rows.append(f"| `{label}` | **{sz}** | {speed} | {' · '.join(notes) if notes else '-'} |")
+            blocks.append("\n".join(rows))
+
+    if confusion:
+        labels, matrix, pairs = _normalize_confusion_pairs(confusion)
+        sub: list[str] = []
+        if labels and matrix and len(labels) <= 12:
+            sub += [
+                "#### Bengali Hard-Contrast Phoneme Confusion Matrix",
+                "",
+                "| Expected \\ Predicted | " + " | ".join(f"`{lbl}`" for lbl in labels) + " |",
+                "| :--- | " + " | ".join("---:" for _ in labels) + " |",
+            ]
+            for i, lbl in enumerate(labels):
+                if i >= len(matrix):
+                    continue
+                cells = [str(matrix[i][j]) if j < len(matrix[i]) else "0" for j in range(len(labels))]
+                sub.append(f"| **`{lbl}`** | " + " | ".join(cells) + " |")
+            sub.append("")
+        if pairs:
+            if not sub:
+                sub += ["#### Bengali Hard-Contrast Phoneme Confusions", ""]
+            sub += [
+                "| Expected Phoneme | Predicted Phoneme | Substitutions | Row Rate |",
+                "| :---: | :---: | ---: | ---: |",
+            ]
+            for p in pairs[:12]:
+                rate_s = f"{p['rate_pct']}%" if p["rate_pct"] is not None else "-"
+                sub.append(f"| `{p['expected']}` | `{p['predicted']}` | {p['count']} | {rate_s} |")
+        if sub:
+            blocks.append("\n".join(sub).strip())
+
+    return "\n\n".join(blocks)
+
+
 def render_readme(metrics: dict, inside: dict | None, charts: list[str]) -> str:
     v = metrics.get("voice") or {}
     s = metrics.get("sense") or {}
@@ -249,6 +431,8 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str]) -> str:
         "- **Interactive Benchmarks & Scaling Explorer:** [muhib-karim.github.io/shobdo/benchmarks.html](https://muhib-karim.github.io/shobdo/benchmarks.html)",
         "- **Developer SDK, Browser ESM & Android Docs:** [muhib-karim.github.io/shobdo/docs.html](https://muhib-karim.github.io/shobdo/docs.html)",
         "- **Complete Technical Report:** [docs/TECHNICAL_REPORT.md](docs/TECHNICAL_REPORT.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/TRAINING.md](docs/TRAINING.md)",
+        "- **Model Cards:** [docs/MODEL_CARD_VOICE.md](docs/MODEL_CARD_VOICE.md) · [docs/MODEL_CARD_SENSE.md](docs/MODEL_CARD_SENSE.md)",
+        "- **Governance & Releases:** [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md)",
         "",
         '<p align="center"><img src="docs/charts/architecture_overview.svg" alt="Shobdo architecture overview" width="100%" /></p>',
         "",
@@ -296,6 +480,10 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str]) -> str:
             ac_table,
             "",
         ]
+
+    extra_diag = render_voice_extra_diagnostics(metrics, inside)
+    if extra_diag:
+        lines += [extra_diag, ""]
 
     if lp:
         f_per = (lp.get("full_v02") or {}).get("per_pct")
@@ -492,6 +680,10 @@ def render_technical_report(metrics: dict, inside: dict | None) -> str:
     ac_tbl = render_acoustics_table(v)
     if ac_tbl:
         lines += ["### Objective Acoustic Quality Metrics", "", ac_tbl, ""]
+
+    extra_diag_tr = render_voice_extra_diagnostics(metrics, inside)
+    if extra_diag_tr:
+        lines += ["### Voice Extra Diagnostics (Hard-Contrast Confusions & INT8 ONNX)", "", extra_diag_tr, ""]
 
     dual = v.get("dual_asr_whisper_turbo")
     if dual:
