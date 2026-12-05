@@ -7,7 +7,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from shobdo_sense.frontend import (
-    FEATURE_DIM, MODE_BN, MODE_DIALECT, MODE_FIX, MODE_MIX, encode_source, frontend_meta, normalize_input,
+    FEATURE_DIM, MODE_BN, MODE_DIALECT, MODE_FIX, MODE_MIX, encode_source, frontend_meta, mix_latin_bias_ids, normalize_input,
 )
 
 try: import numpy as np
@@ -239,6 +239,8 @@ def make_onnx_decoder(export_dir: Path, cfg: SenseConfig, sp: spm.SentencePieceP
     past_keys = tuple(f"past_{kv}_{i}" for i in range(n_dec) for kv in ("k", "v"))
     empty_kv = np.zeros((1, cfg.dec_n_heads, 0, cfg.dec_d_kv), dtype=np.float32)
 
+    pieces = [sp.id_to_piece(i) for i in range(sp.get_piece_size())]
+
     def decode(text: str, mode: str, max_steps: int = 120, return_stats: bool = False):
         t0 = time.perf_counter()
         ids, feats = encode_source(text, mode, cfg.max_src_len)
@@ -246,15 +248,20 @@ def make_onnx_decoder(export_dir: Path, cfg: SenseConfig, sp: spm.SentencePieceP
         cross = enc_sess.run(None, {"src_ids": np.array([ids], dtype=np.int64), "src_feats": np.array([feats], dtype=np.float32), "src_mask": s_m})
         tok_arr, pos_arr = np.array([[cfg.bos_id]], dtype=np.int64), np.zeros((1,), dtype=np.int64)
         feed = {"token_id": tok_arr, "step_pos": pos_arr, "src_mask": s_m, **dict(zip(cross_keys, cross))}
+        bias_ids = mix_latin_bias_ids(text, pieces) if mode == MODE_MIX else []
         past, gen = [empty_kv] * (2 * n_dec), []
         for step in range(max_steps):
             pos_arr[0] = step
             for k, v in zip(past_keys, past): feed[k] = v
             outs = dec_sess.run(None, feed)
-            nxt = int(np.argmax(outs[0][0]))
+            logits = outs[0][0].copy()
+            logits[cfg.pad_id] = -1e9
+            if step == 0: logits[cfg.eos_id] = -1e9
+            if bias_ids: logits[bias_ids] += 1.5
+            nxt = int(np.argmax(logits))
             if nxt == cfg.eos_id: break
             gen.append(nxt); tok_arr[0, 0] = nxt; past = outs[1:]
-        out = sp.decode(gen).strip()
+        out = normalize_input(sp.decode(gen))
         return (out, (time.perf_counter() - t0) * 1000.0, len(gen)) if return_stats else out
 
     return decode
