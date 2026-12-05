@@ -178,6 +178,104 @@ function buildLoopSvg(loops) {
   return `<div class="viz-surface" style="margin: 1rem 0 1.25rem;">${html}</div>`;
 }
 
+function buildSenseConvergenceSvg(curve, senseMeta = {}) {
+  if (!Array.isArray(curve) || curve.length < 2) return "";
+  const valPtsRaw = curve
+    .filter((pt) => pt && pt.val_nll !== undefined && pt.val_nll !== null && Number.isFinite(Number(pt.val_nll)))
+    .map((pt) => ({ step: Number(pt.step || 0), val: Number(pt.val_nll) }));
+  const trPtsRaw = curve
+    .filter((pt) => pt && pt.train_loss !== undefined && pt.train_loss !== null && Number.isFinite(Number(pt.train_loss)))
+    .map((pt) => ({ step: Number(pt.step || 0), val: Number(pt.train_loss) }));
+  if (valPtsRaw.length < 2 && trPtsRaw.length < 2) return "";
+
+  const W = 920;
+  const H = 290;
+  const left = 64;
+  const right = 34;
+  const top = 44;
+  const bottom = 52;
+  const pw = W - left - right;
+  const ph = H - top - bottom;
+
+  const allSteps = [...valPtsRaw, ...trPtsRaw].map((p) => p.step);
+  const maxStep = Math.max(1, ...allSteps);
+  const soupVal = senseMeta.soup_val_nll !== undefined && senseMeta.soup_val_nll !== null && Number.isFinite(Number(senseMeta.soup_val_nll))
+    ? Number(senseMeta.soup_val_nll)
+    : null;
+  const allVals = [
+    ...valPtsRaw.map((p) => p.val),
+    ...trPtsRaw.map((p) => p.val),
+    ...(soupVal !== null ? [soupVal] : []),
+  ];
+  const rawMin = Math.min(...allVals);
+  const rawMax = Math.max(...allVals);
+  const padY = Math.max(0.12, (rawMax - rawMin) * 0.12);
+  const yMin = Math.max(0, rawMin - padY);
+  const yMax = Math.max(yMin + 0.2, rawMax + padY);
+
+  const mapX = (st) => left + (st / maxStep) * pw;
+  const mapY = (v) => top + ph - ((v - yMin) / Math.max(yMax - yMin, 1e-6)) * ph;
+
+  let html = `<svg class="viz-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Shobdo Sense training and validation NLL convergence curve">`;
+  html += `<text x="0" y="20" font-family="Plus Jakarta Sans, sans-serif" font-size="14" font-weight="700" fill="#0b132b">Shobdo Sense convergence trajectory (${maxStep.toLocaleString()} steps; lower NLL is better)</text>`;
+
+  for (let i = 0; i <= 4; i++) {
+    const v = yMin + ((yMax - yMin) * i) / 4;
+    const gy = mapY(v);
+    html += `<line x1="${left}" y1="${gy.toFixed(1)}" x2="${W - right}" y2="${gy.toFixed(1)}" stroke="#dce2ea" stroke-width="1"/>`;
+    html += `<text x="${left - 10}" y="${(gy + 4).toFixed(1)}" text-anchor="end" font-family="Plus Jakarta Sans, sans-serif" font-size="12" fill="#475569">${v.toFixed(2)}</text>`;
+  }
+
+  for (let i = 0; i <= 4; i++) {
+    const st = Math.round((maxStep * i) / 4);
+    const gx = mapX(st);
+    html += `<text x="${gx.toFixed(1)}" y="${top + ph + 20}" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" fill="#475569">${st.toLocaleString()}</text>`;
+  }
+
+  const pathOf = (pts) => pts.map((p, i) => `${i === 0 ? "M" : "L"}${mapX(p.step).toFixed(1)},${mapY(p.val).toFixed(1)}`).join(" ");
+
+  if (trPtsRaw.length >= 2) {
+    html += `<path d="${pathOf(trPtsRaw)}" fill="none" stroke="#475569" stroke-width="1.9" stroke-dasharray="5,4" opacity="0.72"/>`;
+  }
+  if (valPtsRaw.length >= 2) {
+    html += `<path d="${pathOf(valPtsRaw)}" fill="none" stroke="#0e6b50" stroke-width="2.6"/>`;
+    for (const pt of valPtsRaw) {
+      html += `<circle cx="${mapX(pt.step).toFixed(1)}" cy="${mapY(pt.val).toFixed(1)}" r="3.4" fill="#0e6b50"/>`;
+    }
+    const last = valPtsRaw[valPtsRaw.length - 1];
+    const lx = mapX(last.step);
+    const ly = mapY(last.val);
+    html += `<circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="4.8" fill="#0e6b50"/>`;
+    html += `<text x="${(lx - 8).toFixed(1)}" y="${Math.max(top + 14, ly - 10).toFixed(1)}" text-anchor="end" font-family="ui-monospace, Menlo, monospace" font-size="12" font-weight="700" fill="#0e6b50">val_nll ${last.val.toFixed(4)}</text>`;
+  }
+  if (soupVal !== null) {
+    const sx = mapX(maxStep);
+    const sy = mapY(soupVal);
+    html += `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="5" fill="#c81d25" stroke="#ffffff" stroke-width="1.5"/>`;
+    html += `<text x="${(sx - 8).toFixed(1)}" y="${Math.min(top + ph - 6, sy + 18).toFixed(1)}" text-anchor="end" font-family="ui-monospace, Menlo, monospace" font-size="12" font-weight="700" fill="#c81d25">SWA ${soupVal.toFixed(4)}</text>`;
+  }
+
+  const ly = H - 10;
+  let legendX = left;
+  if (valPtsRaw.length >= 2) {
+    html += `<rect x="${legendX}" y="${ly - 10}" width="11" height="11" rx="2" fill="#0e6b50"/>`;
+    html += `<text x="${legendX + 16}" y="${ly}" font-family="Plus Jakarta Sans, sans-serif" font-size="12" fill="#0b132b">Validation NLL</text>`;
+    legendX += 140;
+  }
+  if (trPtsRaw.length >= 2) {
+    html += `<line x1="${legendX}" y1="${ly - 4}" x2="${legendX + 22}" y2="${ly - 4}" stroke="#475569" stroke-width="2" stroke-dasharray="5,4"/>`;
+    html += `<text x="${legendX + 28}" y="${ly}" font-family="Plus Jakarta Sans, sans-serif" font-size="12" fill="#0b132b">Training loss</text>`;
+    legendX += 140;
+  }
+  if (soupVal !== null) {
+    html += `<circle cx="${legendX + 5}" cy="${ly - 4}" r="4.5" fill="#c81d25"/>`;
+    html += `<text x="${legendX + 16}" y="${ly}" font-family="Plus Jakarta Sans, sans-serif" font-size="12" fill="#0b132b">SWA weight soup</text>`;
+  }
+
+  html += `</svg>`;
+  return `<div class="viz-surface" style="margin: 1rem 0 1.25rem;">${html}</div>`;
+}
+
 async function initBenchmarks() {
   const root = document.getElementById("bench-root");
   const tsEl = document.getElementById("bench-ts");
@@ -257,7 +355,7 @@ async function initBenchmarks() {
 
     // 5. Sense Multi-Task Table
     const sLabel = `${s.params ? (s.params / 1e6).toFixed(2) + "M" : "37.36M"}, ${s.onnx_export?.total_mb ?? "39"} MB INT8`;
-    const encCfg = s.config || {};
+    const encCfg = s.config || s.onnx_export?.config || {};
     const encDesc = encCfg.enc_layers && encCfg.enc_loops
       ? `${encCfg.enc_layers}×${encCfg.enc_loops} looped encoder (${encCfg.enc_layers * encCfg.enc_loops} effective layers, d_ff=${encCfg.enc_d_ff || 1536})`
       : "3×4 looped encoder (12 effective layers)";
@@ -296,23 +394,30 @@ async function initBenchmarks() {
         </table></div>`;
     }
 
-    // 7. Loop Depth Ablation + Beam-4 + Full INT8 Quantization Audit
+    // 7. Sense Convergence Curve + Loop Depth Ablation + Beam-4 + Full INT8 Quantization Audit
     let advHtml = "";
-    if (adv.loop_depth_ablation && adv.loop_depth_ablation.length) {
-      const lRows = adv.loop_depth_ablation.map((r) =>
+    const convSvg = buildSenseConvergenceSvg(s.training_curve, s);
+    if (convSvg) {
+      advHtml += `<h3 class="sub-heading">Training and validation NLL convergence</h3>${convSvg}`;
+    }
+
+    const loopAblation = adv.loop_depth_ablation || s.loop_depth_ablation;
+    if (loopAblation && loopAblation.length) {
+      const lRows = loopAblation.map((r) =>
         `<tr><td class="num">${r.loops}</td><td class="num">${r.effective_encoder_layers}</td><td class="num"><strong>${r.banglatlit_cer_pct}%</strong></td><td class="num">${r.banglatlit_chrf2}</td><td class="num"><strong>${r.vashantor_cer_pct}%</strong></td><td class="num">${r.vashantor_bleu}</td><td class="num">${r.vashantor_region_acc_pct}%</td></tr>`
       ).join("");
-      advHtml += `<h3 class="sub-heading">Looped encoder depth scaling (evaluating trained weights at 1 to ${adv.loop_depth_ablation.length} loops)</h3>
-        ${buildLoopSvg(adv.loop_depth_ablation)}
+      advHtml += `<h3 class="sub-heading">Looped encoder depth scaling (evaluating trained weights at 1 to ${loopAblation.length} loops)</h3>
+        ${buildLoopSvg(loopAblation)}
         <div class="table-wrap"><table class="data-table">
           <thead><tr><th class="num">Loops</th><th class="num">Eff. layers</th><th class="num">BanglaTLit CER</th><th class="num">BanglaTLit chrF++</th><th class="num">Vashantor CER</th><th class="num">Vashantor BLEU</th><th class="num">Region ID</th></tr></thead>
           <tbody>${lRows}</tbody>
         </table></div>`;
     }
 
-    if (adv.beam_search_eval) {
-      const bv = adv.beam_search_eval.vashantor_dialect_bn_beam4;
-      const bt = adv.beam_search_eval.banglatlit_bn_beam4;
+    const beamEval = adv.beam_search_eval || s.beam_search_eval;
+    if (beamEval) {
+      const bv = beamEval.vashantor_dialect_bn_beam4;
+      const bt = beamEval.banglatlit_bn_beam4;
       const gv = sb.vashantor_dialect_bn;
       const gt = sb.banglatlit_bn;
       advHtml += `<h3 class="sub-heading">Beam-4 decoding vs fast greedy decoding</h3>
@@ -325,8 +430,9 @@ async function initBenchmarks() {
         </table></div>`;
     }
 
-    if (adv.int8_quantization_audit && Object.keys(adv.int8_quantization_audit).length) {
-      const qRows = Object.entries(adv.int8_quantization_audit).map(([k, m]) =>
+    const quantAudit = adv.int8_quantization_audit || s.int8_quantization_audit;
+    if (quantAudit && Object.keys(quantAudit).length) {
+      const qRows = Object.entries(quantAudit).map(([k, m]) =>
         `<tr><td class="mono-seq">${esc(k)}</td><td class="num">${m.n}</td><td class="num">${m.fp32_cer_pct}%</td><td class="num"><strong>${m.int8_cer_pct}%</strong></td><td class="num">${m.delta_cer_pct >= 0 ? "+" : ""}${m.delta_cer_pct}%</td><td class="num">${m.fp32_chrf2} -> ${m.int8_chrf2}</td></tr>`
       ).join("");
       advHtml += `<h3 class="sub-heading">Full-benchmark INT8 ONNX vs FP32 PyTorch quantization fidelity audit</h3>

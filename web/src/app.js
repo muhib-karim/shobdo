@@ -62,9 +62,35 @@ const senseEngine = new ShobdoSenseEngine("./models");
 let currentVoice = "female";
 let currentSenseMode = "<bn>";
 let currentSampleFilter = "all";
+let currentTab = "voice";
 let currentAudioUrl = null;
 let lastSenseBangla = "";
+let lastSenseCopyText = "";
+let pendingVoiceVariant = null;
 let availableSamples = ALL_SAMPLES.filter((s) => !s.optional);
+
+async function copyTextToClipboard(text) {
+  if (!text) return false;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (_) {}
+  }
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch (_) {}
+  document.body.removeChild(ta);
+  return ok;
+}
 
 // --- Scroll-aware clean header separation ---
 const headerEl = document.getElementById("site-header");
@@ -75,15 +101,16 @@ function updateHeaderScroll() {
 window.addEventListener("scroll", updateHeaderScroll, { passive: true });
 updateHeaderScroll();
 
-// --- Studio tabs ---
+// --- Studio tabs & share deep-link ---
 function selectTab(tabName) {
+  currentTab = ["voice", "sense", "phonology"].includes(tabName) ? tabName : "voice";
   for (const btn of document.querySelectorAll(".studio-tab[data-tab]")) {
-    btn.setAttribute("aria-selected", btn.dataset.tab === tabName ? "true" : "false");
+    btn.setAttribute("aria-selected", btn.dataset.tab === currentTab ? "true" : "false");
   }
   for (const panel of document.querySelectorAll(".studio-panel")) {
-    panel.classList.toggle("active", panel.id === `panel-${tabName}`);
+    panel.classList.toggle("active", panel.id === `panel-${currentTab}`);
   }
-  if (tabName === "phonology") renderPhonologyLab();
+  if (currentTab === "phonology") renderPhonologyLab();
 }
 
 for (const el of document.querySelectorAll("[data-tab]")) {
@@ -93,6 +120,46 @@ for (const el of document.querySelectorAll("[data-tab]")) {
     history.replaceState(null, "", `#${el.dataset.tab}`);
   });
 }
+
+function buildShareUrl() {
+  const url = new URL(window.location.href);
+  url.search = "";
+  url.hash = "";
+  url.searchParams.set("tab", currentTab);
+  if (currentTab === "voice") {
+    url.searchParams.set("mode", currentVoice);
+    if (voiceVariant.value && voiceVariant.value !== "full") {
+      url.searchParams.set("variant", voiceVariant.value);
+    }
+    if (Math.abs(Number(voiceSpeed.value) - 1.0) > 0.001) {
+      url.searchParams.set("speed", Number(voiceSpeed.value).toFixed(2));
+    }
+    const txt = voiceInput.value.trim();
+    if (txt) url.searchParams.set("text", txt);
+  } else if (currentTab === "sense") {
+    url.searchParams.set("mode", currentSenseMode);
+    const txt = senseInput.value.trim();
+    if (txt) url.searchParams.set("text", txt);
+  } else {
+    url.searchParams.set("mode", "phonological");
+    const txt = phonoInput.value.trim();
+    if (txt) url.searchParams.set("text", txt);
+  }
+  return url.toString();
+}
+
+const studioShareBtn = document.getElementById("studio-share-btn");
+let shareResetTimer = null;
+studioShareBtn.addEventListener("click", async () => {
+  const shareUrl = buildShareUrl();
+  history.replaceState(null, "", shareUrl);
+  const copied = await copyTextToClipboard(shareUrl);
+  studioShareBtn.textContent = copied ? "Share link copied" : "Link updated in URL bar";
+  if (shareResetTimer) clearTimeout(shareResetTimer);
+  shareResetTimer = setTimeout(() => {
+    studioShareBtn.textContent = "Copy share link";
+  }, 1800);
+});
 
 // --- Waveform renderer (Bengal indigo baseline + vermilion envelope) ---
 function drawWaveform(canvas, pcm) {
@@ -146,14 +213,25 @@ const voiceCanvas = document.getElementById("voice-canvas");
 const voiceAudio = document.getElementById("voice-audio");
 const voiceDownload = document.getElementById("voice-download");
 
+function setVoiceSpeaker(voice) {
+  currentVoice = voice === "male" ? "male" : "female";
+  for (const b of document.querySelectorAll("[data-voice]")) {
+    b.setAttribute("aria-pressed", b.dataset.voice === currentVoice ? "true" : "false");
+  }
+}
+
 for (const btn of document.querySelectorAll("[data-voice]")) {
   btn.addEventListener("click", () => {
-    currentVoice = btn.dataset.voice;
-    for (const b of document.querySelectorAll("[data-voice]")) {
-      b.setAttribute("aria-pressed", b === btn ? "true" : "false");
-    }
+    setVoiceSpeaker(btn.dataset.voice);
   });
 }
+
+voiceInput.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !voiceSpeakBtn.disabled) {
+    e.preventDefault();
+    voiceSpeakBtn.click();
+  }
+});
 
 voiceSpeed.addEventListener("input", () => {
   voiceSpeedVal.textContent = `${Number(voiceSpeed.value).toFixed(2)}×`;
@@ -215,9 +293,19 @@ const senseProgressFill = document.getElementById("sense-progress-fill");
 const senseResultMain = document.getElementById("sense-result-main");
 const senseResultGloss = document.getElementById("sense-result-gloss");
 const senseMetrics = document.getElementById("sense-metrics");
+const senseCopyBtn = document.getElementById("sense-copy-btn");
 const senseSpeakBtn = document.getElementById("sense-speak-btn");
 
-function populateSensePresets(mode) {
+function setSenseMode(mode, { resetInput = true } = {}) {
+  const valid = ["<bn>", "<mix>", "<dialect>", "<fix>"];
+  currentSenseMode = valid.includes(mode) ? mode : "<bn>";
+  for (const b of document.querySelectorAll("[data-sense-mode]")) {
+    b.setAttribute("aria-pressed", b.dataset.senseMode === currentSenseMode ? "true" : "false");
+  }
+  populateSensePresets(currentSenseMode, resetInput);
+}
+
+function populateSensePresets(mode, resetInput = true) {
   const list = SENSE_PRESETS[mode] || [];
   sensePreset.innerHTML = "";
   list.forEach((item, idx) => {
@@ -226,19 +314,22 @@ function populateSensePresets(mode) {
     opt.textContent = item.label;
     sensePreset.appendChild(opt);
   });
-  if (list[0]) senseInput.value = list[0].text;
+  if (resetInput && list[0]) senseInput.value = list[0].text;
   senseInput.classList.toggle("latin-mode", mode === "<bn>" || mode === "<mix>");
 }
 
 for (const btn of document.querySelectorAll("[data-sense-mode]")) {
   btn.addEventListener("click", () => {
-    currentSenseMode = btn.dataset.senseMode;
-    for (const b of document.querySelectorAll("[data-sense-mode]")) {
-      b.setAttribute("aria-pressed", b === btn ? "true" : "false");
-    }
-    populateSensePresets(currentSenseMode);
+    setSenseMode(btn.dataset.senseMode, { resetInput: true });
   });
 }
+
+senseInput.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !senseRunBtn.disabled) {
+    e.preventDefault();
+    senseRunBtn.click();
+  }
+});
 
 sensePreset.addEventListener("change", () => {
   const item = (SENSE_PRESETS[currentSenseMode] || [])[Number(sensePreset.value)];
@@ -264,7 +355,10 @@ senseRunBtn.addEventListener("click", async () => {
   const text = senseInput.value.trim();
   if (!text) return;
   senseRunBtn.disabled = true;
+  senseCopyBtn.hidden = true;
   senseSpeakBtn.hidden = true;
+  lastSenseCopyText = "";
+  lastSenseBangla = "";
   senseStatus.className = "status-line";
   senseProgressWrap.hidden = false;
   senseProgressFill.style.width = "6%";
@@ -294,6 +388,8 @@ senseRunBtn.addEventListener("click", async () => {
       senseResultGloss.hidden = false;
     }
     lastSenseBangla = f.speakable;
+    lastSenseCopyText = f.main || res.output || "";
+    senseCopyBtn.hidden = !lastSenseCopyText.trim();
     senseSpeakBtn.hidden = !/[\u0980-\u09ff]/.test(lastSenseBangla);
     senseMetrics.textContent = `${res.tokens} tokens in ${Math.round(res.totalMs)} ms (encode ${Math.round(res.encodeMs)} ms · ${res.tokensPerSec.toFixed(1)} tok/s on CPU)`;
     senseStatus.className = "status-line ready";
@@ -308,6 +404,17 @@ senseRunBtn.addEventListener("click", async () => {
   }
 });
 
+let copyResetTimer = null;
+senseCopyBtn.addEventListener("click", async () => {
+  if (!lastSenseCopyText) return;
+  const ok = await copyTextToClipboard(lastSenseCopyText);
+  senseCopyBtn.textContent = ok ? "Copied" : "Select output text";
+  if (copyResetTimer) clearTimeout(copyResetTimer);
+  copyResetTimer = setTimeout(() => {
+    senseCopyBtn.textContent = "Copy output";
+  }, 1500);
+});
+
 senseSpeakBtn.addEventListener("click", () => {
   if (!lastSenseBangla) return;
   voiceInput.value = lastSenseBangla;
@@ -320,6 +427,37 @@ senseSpeakBtn.addEventListener("click", () => {
 const phonoInput = document.getElementById("phono-input");
 const phonoTbody = document.getElementById("phono-tbody");
 const phonoSummary = document.getElementById("phono-summary");
+const phonoContrastNote = document.getElementById("phono-contrast-note");
+const DEFAULT_PHONO_TEXT = phonoInput.value;
+
+function syncMinimalPairButtons() {
+  const cur = phonoInput.value.trim();
+  let matchedNote = "";
+  for (const btn of document.querySelectorAll("[data-phono-pair]")) {
+    const pairVal = btn.dataset.phonoPair;
+    const isMatch = pairVal === "all" ? cur === DEFAULT_PHONO_TEXT.trim() : cur === pairVal;
+    btn.setAttribute("aria-pressed", isMatch ? "true" : "false");
+    if (isMatch && btn.dataset.phonoNote) {
+      matchedNote = btn.dataset.phonoNote;
+    }
+  }
+  if (matchedNote) {
+    phonoContrastNote.textContent = matchedNote;
+    phonoContrastNote.hidden = false;
+  } else {
+    phonoContrastNote.textContent = "";
+    phonoContrastNote.hidden = true;
+  }
+}
+
+for (const btn of document.querySelectorAll("[data-phono-pair]")) {
+  btn.addEventListener("click", () => {
+    const pairVal = btn.dataset.phonoPair;
+    phonoInput.value = pairVal === "all" ? DEFAULT_PHONO_TEXT : pairVal;
+    syncMinimalPairButtons();
+    renderPhonologyLab();
+  });
+}
 
 function renderPhonologyLab() {
   const text = phonoInput.value.trim();
@@ -359,7 +497,10 @@ function renderPhonologyLab() {
   }
 }
 
-phonoInput.addEventListener("input", renderPhonologyLab);
+phonoInput.addEventListener("input", () => {
+  syncMinimalPairButtons();
+  renderPhonologyLab();
+});
 document.getElementById("phono-speak-btn").addEventListener("click", () => {
   voiceInput.value = phonoInput.value;
   selectTab("voice");
@@ -394,6 +535,10 @@ async function detectOptionalAssets() {
   const hasLite = await voiceEngine.hasVariant("lite");
   if (hasLite && optVoiceLite) {
     optVoiceLite.disabled = false;
+    if (pendingVoiceVariant === "lite") {
+      voiceVariant.value = "lite";
+      pendingVoiceVariant = null;
+    }
   }
   const optionalChecks = await Promise.all(
     ALL_SAMPLES.filter((s) => s.optional).map(async (s) => {
@@ -471,14 +616,74 @@ cacheClearBtn.addEventListener("click", async () => {
   await refreshCacheStatus();
 });
 
+function normalizeSenseModeParam(raw) {
+  if (!raw) return null;
+  const cleaned = raw.trim().toLowerCase();
+  const map = {
+    bn: "<bn>",
+    "<bn>": "<bn>",
+    mix: "<mix>",
+    "<mix>": "<mix>",
+    dialect: "<dialect>",
+    "<dialect>": "<dialect>",
+    fix: "<fix>",
+    "<fix>": "<fix>",
+  };
+  return map[cleaned] || null;
+}
+
+function applyInitialUrlState() {
+  const params = new URLSearchParams(window.location.search);
+  const rawTab = (params.get("tab") || "").trim().toLowerCase();
+  const hashTab = location.hash.replace("#", "").trim().toLowerCase();
+  const modeParam = params.get("mode");
+  const textParam = params.get("text");
+  const variantParam = (params.get("variant") || "").trim().toLowerCase();
+  const speedParam = params.get("speed");
+
+  const resolvedTab = ["voice", "sense", "phonology"].includes(rawTab)
+    ? rawTab
+    : (["voice", "sense", "phonology"].includes(hashTab) ? hashTab : "voice");
+
+  if (resolvedTab === "voice") {
+    if (modeParam === "male" || modeParam === "female") {
+      setVoiceSpeaker(modeParam);
+    }
+    if (variantParam === "lite") {
+      pendingVoiceVariant = "lite";
+    }
+    if (speedParam !== null) {
+      const sp = Number(speedParam);
+      if (Number.isFinite(sp) && sp >= 0.75 && sp <= 1.35) {
+        voiceSpeed.value = sp.toFixed(2);
+        voiceSpeedVal.textContent = `${sp.toFixed(2)}×`;
+      }
+    }
+    if (textParam && textParam.trim()) {
+      voiceInput.value = textParam.trim();
+    }
+  } else if (resolvedTab === "sense") {
+    const normMode = normalizeSenseModeParam(modeParam);
+    if (normMode) {
+      setSenseMode(normMode, { resetInput: !(textParam && textParam.trim()) });
+    }
+    if (textParam && textParam.trim()) {
+      senseInput.value = textParam.trim();
+    }
+  } else if (resolvedTab === "phonology") {
+    if (textParam && textParam.trim()) {
+      phonoInput.value = textParam.trim();
+    }
+  }
+
+  syncMinimalPairButtons();
+  selectTab(resolvedTab);
+}
+
 populateSensePresets("<bn>");
+applyInitialUrlState();
 renderPhonologyLab();
 renderSampleGrid();
 detectOptionalAssets();
 loadHomeLedger();
 refreshCacheStatus();
-
-const hashTab = location.hash.replace("#", "");
-if (["voice", "sense", "phonology"].includes(hashTab)) {
-  selectTab(hashTab);
-}

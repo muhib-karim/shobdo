@@ -5,6 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Shobdo Benchmarks | Measured Evaluation &amp; Scaling Explorer</title>
   <meta name="description" content="Live measured benchmarks for Shobdo Voice and Shobdo Sense loaded directly from committed evaluation telemetry: BanglaASR, Whisper-Large-v3-Turbo, MCD/F0 acoustics, Vashantor 5-region dialects, looped-encoder scaling, Beam-4, INT8 quantization audit, and Rambler-Bangla zero-shot transfer." />
+  <meta name="theme-color" content="#0B132B" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="canonical" href="https://muhib-karim.github.io/shobdo/benchmarks.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Shobdo" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:url" content="https://muhib-karim.github.io/shobdo/benchmarks.html" />
+  <meta property="og:title" content="Shobdo Benchmarks | Measured Evaluation &amp; Scaling Explorer" />
+  <meta property="og:description" content="Live measured benchmarks for Shobdo Voice and Shobdo Sense loaded directly from committed evaluation telemetry: BanglaASR, Whisper-Large-v3-Turbo, MCD/F0 acoustics, Vashantor 5-region dialects, looped-encoder scaling, Beam-4, INT8 quantization audit, and Rambler-Bangla zero-shot transfer." />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Shobdo Benchmarks | Measured Evaluation &amp; Scaling Explorer" />
+  <meta name="twitter:description" content="Measured BanglaASR, Vashantor 5-region dialect, looped-encoder scaling, INT8 quantization audit, and Rambler-Bangla zero-shot transfer benchmarks." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -32,6 +45,9 @@
     <div class="workspace-head">
       <h1>Measured benchmarks and scaling ablations</h1>
       <p>Every score, curve, and quantization audit on this page renders directly from committed GPU evaluation telemetry in <code>assets/metrics.json</code> with zero synthetic placeholders.</p>
+      <div class="workspace-actions">
+        <a class="link-action" href="./assets/metrics.json" download="shobdo-metrics.json">Download metrics.json</a>
+      </div>
     </div>
 
     <section class="section-wrap" style="padding-top: 0.5rem;">

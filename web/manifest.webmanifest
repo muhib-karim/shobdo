@@ -1,0 +1,20 @@
+{
+  "name": "Shobdo (শব্দ): Local Bangla Speech and Script Intelligence",
+  "short_name": "Shobdo",
+  "description": "Two compact open-source Bangla neural models running 100% locally in your browser via ONNX Runtime Web: Shobdo Voice (24 kHz Bengali TTS) and Shobdo Sense (Banglish, code-mix, 5 regional dialects, and dictation repair).",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F8F9FA",
+  "theme_color": "#0B132B",
+  "lang": "en",
+  "categories": ["utilities", "education", "developer"],
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

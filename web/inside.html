@@ -5,6 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Inside Shobdo | Acoustic &amp; Mechanistic X-Ray Lab</title>
   <meta name="description" content="Inspect every internal stage of Shobdo Voice locally in your browser: Bengali schwa deletion, phoneme duration ribbon, live 24 kHz FFT spectrogram, 22-point sublayer lesion sweep, 46-phoneme PCA, and weight effective rank." />
+  <meta name="theme-color" content="#0B132B" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="canonical" href="https://muhib-karim.github.io/shobdo/inside.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Shobdo" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:url" content="https://muhib-karim.github.io/shobdo/inside.html" />
+  <meta property="og:title" content="Inside Shobdo | Acoustic &amp; Mechanistic X-Ray Lab" />
+  <meta property="og:description" content="Inspect every internal stage of Shobdo Voice locally in your browser: Bengali schwa deletion, phoneme duration ribbon, live 24 kHz FFT spectrogram, 22-point sublayer lesion sweep, 46-phoneme PCA, and weight effective rank." />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Inside Shobdo | Acoustic &amp; Mechanistic X-Ray Lab" />
+  <meta name="twitter:description" content="Live 24 kHz FFT spectrogram, phoneme duration ribbon, 22-point sublayer lesion sweep, 46-phoneme PCA, and effective weight rank locally in your browser." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -63,7 +76,7 @@
             </div>
           </div>
 
-          <textarea id="inside-input" class="input-area" lang="bn" rows="2" spellcheck="false" aria-label="Bangla phrase to trace">বাড়ি আর বারি, কাঁটা আর কাটা, ছোট গল্প আর বড় স্বপ্ন।</textarea>
+          <textarea id="inside-input" class="input-area" lang="bn" rows="2" spellcheck="false" aria-label="Bangla phrase to trace" aria-keyshortcuts="Control+Enter Meta+Enter" title="Press Ctrl+Enter or Cmd+Enter to trace and speak locally">বাড়ি আর বারি, কাঁটা আর কাটা, ছোট গল্প আর বড় স্বপ্ন।</textarea>
 
           <div class="action-bar">
             <button id="inside-run-btn" class="btn-primary" type="button">Trace and speak locally</button>
@@ -74,10 +87,13 @@
           </div>
 
           <h2 class="sub-heading">Phoneme duration and Hayes-Lahiri weight ribbon</h2>
-          <div id="inside-ribbon" class="ribbon-scroll" aria-label="Phoneme duration timeline"></div>
+          <div id="inside-ribbon" class="ribbon-scroll" role="group" aria-label="Phoneme duration timeline. Use Left and Right arrows to step across cells."></div>
           <p id="inside-token-detail" class="status-line"></p>
 
-          <h2 class="sub-heading">Live 24 kHz log-magnitude FFT spectrogram</h2>
+          <div class="sub-heading-row">
+            <h2 class="sub-heading">Live 24 kHz log-magnitude FFT spectrogram</h2>
+            <button id="inside-reset-highlight" class="link-action" type="button" hidden>Reset spectrogram highlight</button>
+          </div>
           <canvas id="inside-spec" class="spec-canvas" width="960" height="224" aria-label="Live FFT spectrogram"></canvas>
           <div class="audio-controls" id="inside-audio-bar" hidden>
             <audio id="inside-audio" controls></audio>
@@ -146,6 +162,27 @@
         <div id="inside-ripple-box" class="table-wrap" style="margin-bottom: 1.5rem;"></div>
         <div id="inside-rank-box" class="table-wrap"></div>
       </div>
+    </section>
+
+    <!-- Optional Held-Out Phoneme Confusion Profile (rendered when inside_data.json provides phoneme_confusion) -->
+    <section class="section-wrap" id="inside-confusion-section" hidden>
+      <div class="controls-row">
+        <div>
+          <h2 class="section-title">Held-out phoneme confusion profile</h2>
+          <p class="section-desc" id="inside-confusion-desc" style="margin-bottom: 0;">Phoneme substitution counts aligned by independent Bengali ASR on held-out test utterances.</p>
+        </div>
+        <div class="control-group">
+          <label class="field-label" for="inside-confusion-filter">Expected phoneme</label>
+          <select id="inside-confusion-filter" class="select-control" aria-label="Filter phoneme confusion rows"></select>
+        </div>
+      </div>
+
+      <div id="inside-confusion-matrix-wrap" class="viz-surface" style="margin: 1rem 0 1.25rem;" hidden>
+        <svg id="inside-confusion-svg" class="viz-svg" viewBox="0 0 640 420" role="img" aria-label="Held-out phoneme confusion matrix"></svg>
+        <p id="inside-confusion-readout" class="status-line" style="margin: 0.65rem 0 0;">Hover or click any matrix cell to inspect expected vs predicted phoneme counts.</p>
+      </div>
+
+      <div id="inside-confusion-table" class="table-wrap" style="margin-top: 1rem;"></div>
     </section>
   </main>
 

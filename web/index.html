@@ -5,6 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Shobdo (শব্দ) | Private Local Bangla Speech &amp; Script Intelligence</title>
   <meta name="description" content="Two compact open-source Bangla neural models running 100% locally in your browser via ONNX Runtime Web: Shobdo Voice (24 kHz Bengali TTS) and Shobdo Sense (Banglish, code-mix, 5 regional dialects, and dictation repair)." />
+  <meta name="theme-color" content="#0B132B" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="canonical" href="https://muhib-karim.github.io/shobdo/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Shobdo" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:url" content="https://muhib-karim.github.io/shobdo/" />
+  <meta property="og:title" content="Shobdo (শব্দ) | Private Local Bangla Speech &amp; Script Intelligence" />
+  <meta property="og:description" content="Two compact open-source Bangla neural models running 100% locally in your browser via ONNX Runtime Web: Shobdo Voice (24 kHz Bengali TTS) and Shobdo Sense (Banglish, code-mix, 5 regional dialects, and dictation repair)." />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Shobdo (শব্দ) | Private Local Bangla Speech &amp; Script Intelligence" />
+  <meta name="twitter:description" content="Two compact open-source Bangla neural models running 100% locally in your browser via ONNX Runtime Web: Shobdo Voice (24 kHz Bengali TTS) and Shobdo Sense." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -46,6 +59,7 @@
           <button class="studio-tab" role="tab" id="tab-voice" aria-selected="true" aria-controls="panel-voice" data-tab="voice" type="button">Voice synthesis</button>
           <button class="studio-tab" role="tab" id="tab-sense" aria-selected="false" aria-controls="panel-sense" data-tab="sense" type="button">Sense script intelligence</button>
           <button class="studio-tab" role="tab" id="tab-phonology" aria-selected="false" aria-controls="panel-phonology" data-tab="phonology" type="button">Phonology lab</button>
+          <button id="studio-share-btn" class="link-action studio-share-btn" type="button">Copy share link</button>
         </div>
 
         <!-- VOICE SYNTHESIS PANEL -->
@@ -83,7 +97,7 @@
             </div>
           </div>
 
-          <textarea id="voice-input" class="input-area" lang="bn" rows="3" spellcheck="false" aria-label="Bangla text to speak">চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।</textarea>
+          <textarea id="voice-input" class="input-area" lang="bn" rows="3" spellcheck="false" aria-label="Bangla text to speak" aria-keyshortcuts="Control+Enter Meta+Enter" title="Press Ctrl+Enter or Cmd+Enter to speak locally">চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।</textarea>
 
           <div class="action-bar">
             <div class="control-group">
@@ -125,7 +139,7 @@
             </div>
           </div>
 
-          <textarea id="sense-input" class="input-area latin-mode" rows="3" spellcheck="false" aria-label="Input text for Shobdo Sense">ami banglay gan gai, ami banglar gan gai</textarea>
+          <textarea id="sense-input" class="input-area latin-mode" rows="3" spellcheck="false" aria-label="Input text for Shobdo Sense" aria-keyshortcuts="Control+Enter Meta+Enter" title="Press Ctrl+Enter or Cmd+Enter to run Sense locally">ami banglay gan gai, ami banglar gan gai</textarea>
 
           <div class="action-bar">
             <button id="sense-run-btn" class="btn-primary" type="button">Run Sense locally</button>
@@ -140,7 +154,10 @@
             <div id="sense-result-gloss" class="sense-result-gloss" hidden></div>
             <div class="sense-meta-row">
               <span id="sense-metrics" class="tabular"></span>
-              <button id="sense-speak-btn" class="link-action" type="button" hidden>Chain into Shobdo Voice and speak</button>
+              <div class="control-group">
+                <button id="sense-copy-btn" class="link-action" type="button" hidden>Copy output</button>
+                <button id="sense-speak-btn" class="link-action" type="button" hidden>Chain into Shobdo Voice and speak</button>
+              </div>
             </div>
           </div>
         </div>
@@ -149,12 +166,26 @@
         <div class="studio-panel" id="panel-phonology" role="tabpanel" aria-labelledby="tab-phonology">
           <p class="panel-lead">Inspect Bengali schwa deletion, vowel harmony, conjunct assimilation, and Hayes-Lahiri prosodic weight instantaneously in JavaScript. Verified 100% bit-for-bit against the Python training front-end with zero model downloads.</p>
 
+          <div class="controls-row">
+            <div class="control-group">
+              <span class="field-label">Minimal-pair contrast</span>
+              <div class="segmented" role="group" aria-label="Minimal-pair phonological contrasts">
+                <button type="button" data-phono-pair="all" aria-pressed="true">Full showcase</button>
+                <button type="button" data-phono-pair="বাড়ি বারি" data-phono-note="Retroflex flap (ড় -> R) contrasted with alveolar tap (র -> r)." aria-pressed="false" lang="bn">বাড়ি vs বারি</button>
+                <button type="button" data-phono-pair="কাঁটা কাটা" data-phono-note="Nasalized vowel (আঁ -> a~) contrasted with oral vowel (আ -> a) before retroflex ট (w)." aria-pressed="false" lang="bn">কাঁটা vs কাটা</button>
+                <button type="button" data-phono-pair="অতি অসৎ" data-phono-note="Vowel harmony raises অ to /o/ before high vowel ই, while অসৎ keeps open /O/ with coda ৎ." aria-pressed="false" lang="bn">অতি vs অসৎ</button>
+                <button type="button" data-phono-pair="বিজ্ঞান স্বাধীন" data-phono-note="Medial জ্ঞ assimilates to geminate /g g/ + nasal /a~/; initial স্ব drops silent ব; word-final schwa deletes." aria-pressed="false" lang="bn">বিজ্ঞান vs স্বাধীন</button>
+              </div>
+            </div>
+          </div>
+
           <textarea id="phono-input" class="input-area" lang="bn" rows="2" spellcheck="false" aria-label="Bangla text to analyze">বিজ্ঞান ও স্বাধীন দেশের মানুষ, বাড়ি আর বারি, কাঁটা আর কাটা, ছোট গল্প, দুঃখ ও পদ্মা।</textarea>
 
           <div class="action-bar" style="margin-bottom: 1rem;">
             <span id="phono-summary" class="status-line ready"></span>
             <button id="phono-speak-btn" class="link-action" type="button">Send to Voice synthesis</button>
           </div>
+          <p id="phono-contrast-note" class="status-line" style="margin: -0.45rem 0 0.9rem;" hidden></p>
 
           <div class="table-wrap">
             <table class="data-table">

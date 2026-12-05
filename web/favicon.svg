@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Shobdo mark">
+  <defs>
+    <clipPath id="tile">
+      <rect x="0" y="0" width="64" height="64" rx="14"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect x="0" y="0" width="64" height="64" fill="#F8F9FA"/>
+    <rect x="0" y="0" width="10" height="64" fill="#0B132B"/>
+    <text x="37" y="43" text-anchor="middle" font-family="'Noto Serif Bengali', 'Nirmala UI', Georgia, serif" font-size="38" font-weight="700" fill="#C81D25">শ</text>
+    <rect x="20" y="51" width="34" height="2.5" rx="1.25" fill="#0B132B"/>
+  </g>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="12.5" fill="none" stroke="#0B132B" stroke-width="3"/>
+</svg>
