@@ -1,4 +1,4 @@
-"""Repository-level contract, hygiene, SVG, JS syntax, and packaging tests."""
+"""Repository-level contract, multi-page hygiene, SVG, JS syntax, and packaging tests."""
 
 from __future__ import annotations
 
@@ -13,12 +13,12 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 def test_web_hygiene_and_no_em_dashes():
     targets = [
-        REPO_ROOT / "web" / "index.html",
-        REPO_ROOT / "web" / "inside.html",
+        *sorted((REPO_ROOT / "web").glob("*.html")),
         REPO_ROOT / "web" / "styles.css",
         *sorted((REPO_ROOT / "web" / "src").glob("*.js")),
         REPO_ROOT / "docs" / "banner.svg",
     ]
+    assert len(list((REPO_ROOT / "web").glob("*.html"))) >= 4, "Expected all 4 production web pages"
     for path in targets:
         txt = path.read_text(encoding="utf-8")
         assert "\u2014" not in txt, f"Found em-dash in {path}"
@@ -36,7 +36,9 @@ def test_svg_assets_parse_cleanly():
 
 
 def test_all_browser_js_syntax_valid():
-    for js in sorted((REPO_ROOT / "web" / "src").glob("*.js")):
+    js_files = sorted((REPO_ROOT / "web" / "src").glob("*.js"))
+    assert len(js_files) >= 6
+    for js in js_files:
         res = subprocess.run(["node", "--check", str(js)], capture_output=True, text=True)
         assert res.returncode == 0, f"node --check failed for {js}: {res.stderr}"
 
@@ -53,12 +55,12 @@ def test_rambler_bundler_creates_sha256_manifest():
         out_dir = tmp_path / "out"
         res = subprocess.run(
             ["python3", str(REPO_ROOT / "scripts" / "export_rambler_bundle.py"),
-             "--models-dir", str(models), "--output", str(out_dir), "--release-tag", "v0.1.0-test"],
+             "--models-dir", str(models), "--output", str(out_dir), "--release-tag", "v0.2.0-test"],
             capture_output=True, text=True,
         )
         assert res.returncode == 0, res.stderr
         manifest = json.loads((out_dir / "rambler_manifest.json").read_text(encoding="utf-8"))
-        assert manifest["release_tag"] == "v0.1.0-test"
+        assert manifest["release_tag"] == "v0.2.0-test"
         assert manifest["frontend_fingerprint"] == "abc123"
         assert len(manifest["files"]) == 4
         assert (out_dir / "SHA256SUMS.txt").exists()

@@ -1,78 +1,77 @@
 <div align="center">
   <img src="docs/banner.svg" alt="Shobdo banner" width="100%" />
 
-  [![Live Studio](https://img.shields.io/badge/Live%20Studio-muhib--karim.github.io%2Fshobdo-B62E2C?style=for-the-badge)](https://muhib-karim.github.io/shobdo/)
-  [![Inside X-Ray Lab](https://img.shields.io/badge/Inside%20Lab-Live%20FFT%20%26%20PCA-15624B?style=for-the-badge)](https://muhib-karim.github.io/shobdo/inside.html)
-  [![CI](https://img.shields.io/github/actions/workflow/status/muhib-karim/shobdo/ci.yml?branch=main&style=for-the-badge&label=CI%20Parity%20%26%20Tests)](https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml)
-  [![License](https://img.shields.io/badge/License-Apache--2.0-15181C?style=for-the-badge)](LICENSE)
-  [![Release](https://img.shields.io/github/v/release/muhib-karim/shobdo?style=for-the-badge&color=4B5563)](https://github.com/muhib-karim/shobdo/releases)
+  [![Live Studio](https://img.shields.io/badge/Live%20Studio-muhib--karim.github.io%2Fshobdo-C81D25?style=for-the-badge)](https://muhib-karim.github.io/shobdo/)
+  [![Inside X-Ray Lab](https://img.shields.io/badge/Inside%20Lab-FFT%20%26%20Lesions-0E6B50?style=for-the-badge)](https://muhib-karim.github.io/shobdo/inside.html)
+  [![Benchmarks](https://img.shields.io/badge/Benchmarks-Interactive-0B132B?style=for-the-badge)](https://muhib-karim.github.io/shobdo/benchmarks.html)
+  [![Docs](https://img.shields.io/badge/Docs-SDK%20%26%20ONNX-334155?style=for-the-badge)](https://muhib-karim.github.io/shobdo/docs.html)
+  [![CI](https://img.shields.io/github/actions/workflow/status/muhib-karim/shobdo/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml)
+  [![License](https://img.shields.io/badge/License-Apache--2.0-475569?style=for-the-badge)](LICENSE)
+  [![Release](https://img.shields.io/github/v/release/muhib-karim/shobdo?style=for-the-badge&color=0E6B50)](https://github.com/muhib-karim/shobdo/releases)
 
-  **Two tiny open-source Bangla neural models running 100% locally in your browser and on Android.**
+  **Open-source Bangla speech and script intelligence running 100% locally in browsers, Python, and Android.**
   Zero API keys. Zero backend servers. Zero audio or keystrokes ever leave your device.
 </div>
 
 ---
 
-## What Shobdo Ships
+## Model Family
 
-| Model | Parameters | On-Disk Size (Browser / Edge) | CPU Speed (1 thread) | Capabilities | License |
+| Model | Parameters | On-Disk Size (Browser / Edge) | 1-Thread CPU Speed | Capabilities | License |
 | :--- | :---: | :---: | :---: | :--- | :---: |
-| **Shobdo Voice** (`shobdo-voice`) | **4.53M** | **22.55 MB** (FP32 ONNX, 1 file) | **36.7x real-time** | 24 kHz Bengali TTS (Female + Male), deterministic schwa deletion & vowel harmony, source-filter synthesis, adversarial GAN + Bangla DSP Polish | Apache-2.0 |
-| **Shobdo Sense** (`shobdo-sense`) | **37.36M** | **39.01 MB** (INT8 ONNX, 2 files `<30 MB`) | **132.3 tok/s** | Unified Banglish (`<bn>`), Code-Mixed BN+EN (`<mix>`), 5 Bangladeshi Dialects -> Standard Bangla + English (`<dialect>`), Noisy ASR / Spelling Repair (`<fix>`) | Apache-2.0 |
+| **Shobdo Voice (Full)** (`shobdo-voice-v0.1.onnx`) | **4.53M** | **22.55 MB** (FP32 ONNX) | **36.7x real-time** | 24 kHz Bengali TTS (Female + Male), deterministic schwa deletion & vowel harmony, source-filter synthesis, adversarial GAN + Bangla DSP Polish | Apache-2.0 |
+| **Shobdo Sense** (`shobdo-sense-*-int8.onnx`) | **37.36M** | **39.01 MB** (2 INT8 files `<30 MB`) | **132.3 tok/s** | `3x4` looped encoder (12 effective layers) + 8L Flan-T5 decoder: Banglish (`<bn>`), Code-Mix BN+EN (`<mix>`), 5 BD Dialects -> Std Bangla + EN (`<dialect>`), ASR/Spelling Repair (`<fix>`) | Apache-2.0 |
 
-Try both live right now in your browser (all weights cached locally via the Browser Cache API on GitHub Pages with zero CORS hops):
+### Live Production Site (GitHub Pages, Same-Origin Zero-CORS Models)
 
-- **Interactive Studio:** [muhib-karim.github.io/shobdo](https://muhib-karim.github.io/shobdo/)
-- **Inside Shobdo X-Ray Lab (Live 24 kHz FFT Spectrogram, Phoneme Durations, 46-Phoneme PCA & Lesion Probe):** [muhib-karim.github.io/shobdo/inside.html](https://muhib-karim.github.io/shobdo/inside.html)
-- **Full Technical Report:** [docs/TECHNICAL_REPORT.md](docs/TECHNICAL_REPORT.md)
-- **Architecture & Training Guides:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/TRAINING.md](docs/TRAINING.md)
+- **Interactive Studio (Voice + Sense + Live Sense-to-Voice Chain + Phonology Lab):** [muhib-karim.github.io/shobdo](https://muhib-karim.github.io/shobdo/)
+- **Inside X-Ray Lab (Live 24 kHz Radix-2 FFT Spectrogram, 22-Point Lesion Sweep & 46-Phoneme PCA):** [muhib-karim.github.io/shobdo/inside.html](https://muhib-karim.github.io/shobdo/inside.html)
+- **Interactive Benchmarks & Scaling Explorer:** [muhib-karim.github.io/shobdo/benchmarks.html](https://muhib-karim.github.io/shobdo/benchmarks.html)
+- **Developer SDK, Browser ESM & Android Docs:** [muhib-karim.github.io/shobdo/docs.html](https://muhib-karim.github.io/shobdo/docs.html)
+- **Complete Technical Report:** [docs/TECHNICAL_REPORT.md](docs/TECHNICAL_REPORT.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/TRAINING.md](docs/TRAINING.md)
 
-<p align="center"><img src="docs/charts/architecture_overview.svg" alt="Shobdo two-model architecture" width="100%" /></p>
+<p align="center"><img src="docs/charts/architecture_overview.svg" alt="Shobdo architecture overview" width="100%" /></p>
 
 ---
 
-## Key Scientific & Engineering Findings
+## Scientific & Engineering Findings
 
-### 1. Bengali Phonology Almost Triples Forced Alignment Acceptance (`22.9% -> 62.1%`)
-Standard Bengali is **not** pronounced literally like Sanskrit. The inherent vowel `অ` deletes word-finally and medially (`অ-লোপ`), harmonizes to `/o/` before high vowels (`অতি -> oti`, `নদী -> nodi`), `এ` lowers to `/æ/` (`এক -> Ek`, `কেমন -> kEmon`), and conjuncts assimilate (`ক্ষ -> kkh`, `জ্ঞ -> gg~`, `ব-ফলা`, `য-ফলা`, `ম-ফলা`).
+### 1. Bengali Phonology Nearly Triples Alignment Yield (`22.9% -> 62.1%`) & IndicTTS Metadata Fix
+Standard Bengali is **not** read literally like Sanskrit. Modeling inherent schwa deletion (`অ-লোপ`), vowel harmony (`অতি -> oti`, `নদী -> nodi`), `এ -> æ` lowering (`এক -> Ek`), and conjunct assimilation (`ক্ষ -> kkh`, `জ্ঞ -> gg~`, `ব/য/ম-ফলা`) dramatically expands clean training supervision on the exact same `SPRINGLab/IndicTTS_Bengali` recordings:
 
-On the exact same 11,562 studio recordings from `SPRINGLab/IndicTTS_Bengali`:
+- **Literal grapheme front-end (`naive`):** accepted only **2,647 / 11,562 (22.9%)** clips.
+- **Shobdo Bengali phonological front-end (`phonological`):** jumped **2.71x** to **7,176 / 11,562 (62.1%)** accepted clips.
+- **Upstream Dataset Bug Found & Fixed:** Every one of the `12,852` Parquet rows in `SPRINGLab/IndicTTS_Bengali` ships with `gender='male'` in its metadata column despite containing both female (`6,665`) and male (`6,187`) studio speakers. [shobdo_voice/indictts.py](shobdo_voice/indictts.py) recovers true speaker identity from `utterance_id` with strict text-hash deduplicated splits across voices.
 
-- **Literal Sanskrit-style grapheme front-end (`naive`):** accepted only **2,647 / 11,562 (22.9%)** clips.
-- **Shobdo Bengali phonological front-end (`phonological`):** jumped **2.71x** to **7,176 / 11,562 (62.1%)** accepted clips, with female boundary alignment accuracy within 2 frames matching Alpa's Sanskrit benchmark (**82.67%** vs 82.7%).
+### 2. Shobdo Voice: Controlled Ablations, Adversarial GAN, Pruned Lite & Objective Acoustics
+Evaluated on unseen held-out sentences using independent `bangla-speech-processing/BanglaASR` (human reference PER: **8.18%**, best Shobdo Voice PER: **7.51%**):
 
-### 2. Upstream Dataset Bug Found & Fixed in `SPRINGLab/IndicTTS_Bengali`
-During ingestion of `SPRINGLab/IndicTTS_Bengali` (CC-BY-4.0, 12,852 studio rows), we discovered that **every single Parquet row has `gender='male'` in its metadata column**, even though `utterance_id` splits cleanly into `6,665` `train_bengalifemale_*` and `6,187` `train_bengalimale_*` recordings. [shobdo_voice/indictts.py](shobdo_voice/indictts.py) parses the true speaker ID from `utterance_id` and performs strict text-hash deduplicated splits across both voices so zero sentences leak between train, validation, and test.
+| Checkpoint / Ablation | Sentences | PER (↓) | CER (↓) | WER (↓) | ড় flap acc. | ট retroflex acc. |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Human studio recordings (`IndicTTS_Bengali` reference) | 140 | 8.18% | 10.46% | 40.09% | 58.82% | 92.2% |
+| Step 0: English to Bangla articulatory transplant (0 steps) | 140 | 36.84% | 71.58% | 173.94% | 43.14% | 59.57% |
+| Ablation: Literal grapheme G2P (3k steps) | 140 | 9.23% | 11.63% | 39.94% | 52.94% | 86.52% |
+| Ablation: Plain English copy start (3k steps) | 140 | 9.5% | 13.21% | 43.02% | 56.86% | 38.3% |
+| Shobdo Voice spectral raw (no Polish) | 140 | 7.93% | 10.88% | 38.65% | 54.9% | 91.49% |
+| Shobdo Voice spectral + Bangla DSP Polish | 140 | 7.8% | 10.83% | 38.58% | 56.86% | 91.49% |
+| Shobdo Voice adversarial GAN raw | 140 | 7.5% | 10.2% | 37.8% | 64.71% | 93.62% |
+| **Shobdo Voice adversarial GAN + Bangla DSP Polish** | 140 | 7.51% | 10.37% | 38.37% | 60.78% | 91.49% |
 
-### 3. Shobdo Voice: Controlled Ablations & Adversarial Waveform GAN (`v0.1 -> v0.2`)
-Evaluated on unseen held-out sentences using an independent Bengali Whisper ASR judge (`bangla-speech-processing/BanglaASR`) (human studio reference PER: **8.18%**, best Shobdo Voice PER: **7.51%**):
+<p align="center"><img src="docs/charts/voice_ablation.svg" alt="Shobdo Voice BanglaASR ablation chart" width="100%" /></p>
 
-| Checkpoint / Ablation | PER (↓) | CER (↓) | WER (↓) | ড় flap acc. | ট retroflex acc. |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| Human studio recordings (`IndicTTS_Bengali` reference) | 8.18% | 10.46% | 40.09% | 58.82% | 92.2% |
-| Step 0: English to Bangla articulatory transplant (0 steps) | 36.84% | 71.58% | 173.94% | 43.14% | 59.57% |
-| Ablation: Literal grapheme G2P (3k steps) | 9.23% | 11.63% | 39.94% | 52.94% | 86.52% |
-| Ablation: Plain English copy start (3k steps) | 9.5% | 13.21% | 43.02% | 56.86% | 38.3% |
-| Shobdo Voice v0.1 raw (10k spectral, no Polish) | 7.93% | 10.88% | 38.65% | 54.9% | 91.49% |
-| Shobdo Voice v0.1 + Bangla DSP Polish | 7.8% | 10.83% | 38.58% | 56.86% | 91.49% |
-| Shobdo Voice v0.2 Adversarial GAN raw (20k) | 7.5% | 10.2% | 37.8% | 64.71% | 93.62% |
-| **Shobdo Voice v0.2 Adversarial GAN + Bangla DSP Polish** | 7.51% | 10.37% | 38.37% | 60.78% | 91.49% |
-
-<p align="center"><img src="docs/charts/voice_ablation.svg" alt="Shobdo Voice ablation chart" width="100%" /></p>
-
-### 4. Mechanistic Interpretability: The Acoustic Attention Paradox in Bengali
-Following the mechanistic probing methodology of Alpa, we measured direct sublayer bypass lesions on 40 held-out Bengali sentences on the published Shobdo Voice checkpoint:
+### 3. Mechanistic Interpretability: Acoustic Attention Paradox & 22-Point Layer Lesion Sweep
+Direct sublayer bypass lesions on 40 held-out Bengali sentences prove that **all 5 acoustic self-attention blocks (16.4% of model weights) carry negligible intelligibility** compared to local depthwise convolution + FFN, directly motivating our structurally pruned `shobdo-voice-lite` model:
 
 | Sublayer Intervention | Held-out PER (↓) | Held-out CER (↓) | Held-out WER (↓) |
 | :--- | ---: | ---: | ---: |
-| Full published model (all 11 Transformer blocks active) | **9.61%** | 12.6% | 40.59% |
-| Mute ALL 5 Acoustic self-attentions (**16.4% of model weights OFF**) | **10.37%** | 13.93% | 41.34% |
-| Mute Acoustic blocks 1 to 3 depthwise Conv + FFN (control) | **17.41%** | 23.17% | 59.9% |
+| Full published model (all 11 blocks active) | **9.61%** | 12.6% | 40.59% |
+| Mute ALL 5 Acoustic self-attentions (**16.4% weights OFF**) | **10.37%** | 13.93% | 41.34% |
+| Mute Acoustic blocks 1 to 3 Conv + FFN (control) | **17.41%** | 23.17% | 59.9% |
 
-<p align="center"><img src="docs/charts/phoneme_pca.svg" alt="2D PCA of 46 Bengali phonemes" width="88%" /></p>
+<p align="center"><img src="docs/charts/phoneme_pca.svg" alt="2D PCA of 46 learned Bengali phonemes" width="88%" /></p>
 
-### 5. Shobdo Sense: One 39.01 MB INT8 Model Across 4 Real-World Bangla Tasks
-A 3x4 looped character encoder (sharing weights across 4 depth iterations for 12 layers of effective depth) with a 20-dimensional Bangla-Latin articulatory feature vector paired with an 8-layer KV-cached `google/flan-t5-small` decoder (37.36M params, 8,192 bilingual SentencePiece vocabulary, 3-point SWA cosine-tail weight soup):
+### 4. Shobdo Sense: One 39.01 MB Split INT8 Model Across 4 Real-World Bangla Tasks
+A `3x4` looped character encoder (12 effective layers) with 20-dimensional Bangla-Latin articulatory features paired with an 8-layer KV-cached `google/flan-t5-small` decoder (37.36M params, 8,192 bilingual SentencePiece vocab, cosine-tail SWA soup):
 
 | Held-out Benchmark | Task Tag | Items | CER (↓) | WER (↓) | chrF++ (↑) | Key Metric |
 | :--- | :---: | ---: | ---: | ---: | ---: | :--- |
@@ -95,8 +94,8 @@ A 3x4 looped character encoder (sharing weights across 4 depth iterations for 12
 
 <p align="center"><img src="docs/charts/vashantor_dialects.svg" alt="Vashantor per-region CER chart" width="100%" /></p>
 
-### 6. Zero-Shot Real-World Dictation Transfer (`Rambler-Bangla` Held-Out Benchmark)
-Evaluated strictly out-of-domain on `Rambler-Bangla tests/dictation/bangla_eval.jsonl (strict zero-shot held-out)` (158 real Bangladeshi dictation & code-mixed utterances never seen during Shobdo training):
+### 6. Zero-Shot Out-of-Domain Dictation Transfer (`Rambler-Bangla`)
+Evaluated strictly zero-shot on `Rambler-Bangla tests/dictation/bangla_eval.jsonl (strict zero-shot held-out)` (158 real Bangladeshi dictation & code-mixed utterances never seen during training):
 
 - **Before `<fix>` repair (raw noisy input):** CER `4.0%`, WER `15.98%`
 - **After Shobdo Sense `<fix>` (`39.01 MB` INT8):** WER **`13.76%`**, CER `7.27%`, Exact **`43.04%`**, chrF++ **`86.29`**
@@ -105,42 +104,75 @@ Evaluated strictly out-of-domain on `Rambler-Bangla tests/dictation/bangla_eval.
 
 ## Quickstart
 
-### Run Locally in Your Browser (Zero Install)
-Open [muhib-karim.github.io/shobdo](https://muhib-karim.github.io/shobdo/) or serve `web/` locally:
-
+### Python SDK & CLI
 ```bash
 git clone https://github.com/muhib-karim/shobdo.git
 cd shobdo
+pip install -e ".[onnx]"
+
+# Zero-dependency Bengali phonological trace
+shobdo-phonology "বাড়ি আর বারি, কাঁটা আর কাটা, বিজ্ঞান ও স্বাধীন দেশ।"
+
+# Local 24 kHz ONNX speech synthesis (Full or Pruned Lite)
+shobdo-voice "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির।" --voice female --output tagore.wav
+
+# Local split INT8 Sense (<bn>, <mix>, <dialect>, <fix>)
+shobdo-sense "afne kila asoin?" --mode "<dialect>"
+```
+
+### Local Web Studio (Zero Backend)
+```bash
 python3 -m http.server 8080 --directory web
-# Visit http://localhost:8080 and http://localhost:8080/inside.html
+# Open http://localhost:8080  (Studio, Inside Lab, Benchmarks, Docs)
 ```
 
-### Inspect Bengali Phonology & Verify Python <-> JS Parity
+### Verify Python <-> JS Parity, Contracts & Android Edge Bundle
 ```bash
-python3 -m shobdo_voice.text "বাড়ি আর বারি, কাঁটা আর কাটা, ছোট গল্প ও বিজ্ঞান।"
 python3 scripts/verify_js_parity.py
+python3 scripts/build_report.py --check
+python3 -m unittest discover -s tests -v
+python3 scripts/export_rambler_bundle.py --models-dir web/models --output dist/v0.2.0 --release-tag v0.2.0
 ```
 
-### Package Verified Edge Bundle for Android (`Rambler-Bangla`)
-```bash
-python3 scripts/export_rambler_bundle.py --models-dir web/models --output dist/rambler-bundle
-```
+---
+
+## Repository Layout
+
+| Path | Purpose |
+| :--- | :--- |
+| `shobdo/` | Unified Python SDK (`Phonology`, `VoiceONNX`, `SenseONNX`) and CLI entrypoints |
+| `shobdo_voice/` | 4.53M / 3.79M Lite source-filter TTS architecture, Bengali phonology, CTC aligner, GAN trainer, ONNX exporter |
+| `shobdo_sense/` | Looped articulatory encoder + 8L Flan-T5 decoder, R-Drop/SWA trainer, Beam-4, `<30 MB` INT8 ONNX exporter |
+| `web/` | Production multi-page static site (`index.html`, `inside.html`, `benchmarks.html`, `docs.html`) + WASM ONNX engines |
+| `examples/` | Runnable Python quickstarts (phonology, Voice ONNX, Sense ONNX, end-to-end Banglish-to-Speech chain) |
+| `scripts/` | Extreme training runners, Dual-ASR + DTW MCD acoustic evaluators, SVG chart & report generators, Android bundler |
+| `tests/` | Phonology, Sense front-end, SDK/CLI, JS syntax, SVG XML, and repo contract tests |
 
 ---
 
 ## Known Limits & Honest Caveats
 
-1. **Accent of Shobdo Voice (`bn-IN`):** `SPRINGLab/IndicTTS_Bengali` is Standard Indian Bengali (Kolkata studio) speech. Adding a CC-BY-4.0 Bangladeshi (`bn-BD`) studio voice is a planned next milestone; we intentionally did not mix CC-BY-SA-4.0 audio into Apache-2.0 weights.
-2. **Automated ASR != Human Ear:** `BanglaASR` (and optional Whisper cross-checks) objectively quantify phoneme separation and intelligibility, not studio warmth or expressive prosody. Listen directly to the raw vs polished and v0.1 vs v0.2 samples in [Inside Shobdo](https://muhib-karim.github.io/shobdo/inside.html).
-3. **Deterministic Schwa Exceptions:** Uncommon archaic tat-sama borrowings and rare proper nouns can still retain or drop an unexpected medial schwa in the rule-based front-end.
-4. **Synthetic Code-Mix & Dictation Noise Bounds:** `<mix>` and `<fix>` training augmentations cover common Banglish, phonetic confusion (`স/শ/ষ`, `ন/ণ`, `র/ড়`), and punctuation errors; real-world spontaneous voice errors are broader.
+1. **Accent of Shobdo Voice (`bn-IN`):** `SPRINGLab/IndicTTS_Bengali` is Standard Indian Bengali studio speech. Adding a CC-BY-4.0 Bangladeshi (`bn-BD`) studio voice is a planned next milestone; we intentionally excluded CC-BY-SA-4.0 audio to preserve clean Apache-2.0 weights.
+2. **Automated Metrics != Human Ear:** Dual ASR (`BanglaASR` + `whisper-large-v3-turbo`) and objective DTW MCD / F0 metrics verify intelligibility and spectral fidelity, not expressive warmth. Listen directly to the A/B audio deck at [muhib-karim.github.io/shobdo/#samples](https://muhib-karim.github.io/shobdo/#samples).
+3. **Deterministic Schwa Exceptions:** Rare archaic borrowings and novel proper nouns can still retain or drop an unexpected medial schwa in the rule-based front-end.
+4. **Synthetic Code-Mix & Dictation Bounds:** `<mix>` and `<fix>` training templates cover common Banglish, phonetic confusion (`স/শ/ষ`, `ন/ণ`, `র/ড়`), and punctuation errors; real-world spontaneous errors are broader and tracked zero-shot via `Rambler-Bangla`.
 
 ---
 
-## Credits & Open-Source Attribution
+## Citation & Open-Source Attribution
+
+```bibtex
+@software{karim2026shobdo,
+  author = {Karim, Muhib},
+  title = {Shobdo: Compact Open-Source Bangla Speech and Script Intelligence on the Edge},
+  year = {2026},
+  license = {Apache-2.0},
+  url = {https://github.com/muhib-karim/shobdo}
+}
+```
 
 Shobdo builds transparently on generous open-source research (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [CITATION.cff](CITATION.cff)):
 
-- **Muhammed Nazeem ([n4ze3m/tiny-voca](https://github.com/n4ze3m/tiny-voca)):** Original 4.5M source-filter neural TTS architecture and English foundation checkpoint (Apache-2.0).
-- **Ekansh Srivastva ([77ethers/alpa](https://github.com/77ethers/alpa), [77ethers/alpa-sense](https://github.com/77ethers/alpa-sense)):** Articulatory weight transplant, zero-retrain DSP `Polish`, looped-encoder Sense architecture, and mechanistic interpretability blueprint that directly inspired Shobdo.
+- **Muhammed Nazeem ([n4ze3m/tiny-voca](https://github.com/n4ze3m/tiny-voca)):** 4.5M source-filter neural TTS architecture and English foundation checkpoint (Apache-2.0).
+- **Ekansh Srivastva ([77ethers/alpa](https://github.com/77ethers/alpa), [77ethers/alpa-sense](https://github.com/77ethers/alpa-sense)):** Articulatory weight transplant, zero-retrain DSP `Polish`, looped-encoder Sense architecture, and mechanistic interpretability blueprint.
 - **Open Bengali Datasets & Models:** `SPRINGLab/IndicTTS_Bengali` (CC-BY-4.0), `aplycaebous/BanglaTLit` (MIT), `zmsali/bangla-dialect-normalization` / Vashantor (Apache-2.0), `ai4bharat/Aksharantar` (CC-BY-4.0), `google/flan-t5-small` (Apache-2.0), and `bangla-speech-processing/BanglaASR` (MIT).

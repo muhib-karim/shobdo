@@ -1,19 +1,19 @@
 # Shobdo Technical Report
 
-Generated from committed experimental telemetry (`web/assets/metrics.json`, timestamp `2026-12-05T11:28:56Z`).
+Generated strictly from committed experimental telemetry (`web/assets/metrics.json`, timestamp `2026-12-05T11:28:56Z`).
 
-## 1. Shobdo Voice: Bengali Acoustic Front-End, Alignment & Ablations
+## 1. Shobdo Voice: Bengali Acoustic Front-End, GAN, Pruned Lite & Ablations
 
-| Checkpoint / Ablation | PER (↓) | CER (↓) | WER (↓) | ড় flap acc. | ট retroflex acc. |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| Human studio recordings (`IndicTTS_Bengali` reference) | 8.18% | 10.46% | 40.09% | 58.82% | 92.2% |
-| Step 0: English to Bangla articulatory transplant (0 steps) | 36.84% | 71.58% | 173.94% | 43.14% | 59.57% |
-| Ablation: Literal grapheme G2P (3k steps) | 9.23% | 11.63% | 39.94% | 52.94% | 86.52% |
-| Ablation: Plain English copy start (3k steps) | 9.5% | 13.21% | 43.02% | 56.86% | 38.3% |
-| Shobdo Voice v0.1 raw (10k spectral, no Polish) | 7.93% | 10.88% | 38.65% | 54.9% | 91.49% |
-| Shobdo Voice v0.1 + Bangla DSP Polish | 7.8% | 10.83% | 38.58% | 56.86% | 91.49% |
-| Shobdo Voice v0.2 Adversarial GAN raw (20k) | 7.5% | 10.2% | 37.8% | 64.71% | 93.62% |
-| **Shobdo Voice v0.2 Adversarial GAN + Bangla DSP Polish** | 7.51% | 10.37% | 38.37% | 60.78% | 91.49% |
+| Checkpoint / Ablation | Sentences | PER (↓) | CER (↓) | WER (↓) | ড় flap acc. | ট retroflex acc. |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Human studio recordings (`IndicTTS_Bengali` reference) | 140 | 8.18% | 10.46% | 40.09% | 58.82% | 92.2% |
+| Step 0: English to Bangla articulatory transplant (0 steps) | 140 | 36.84% | 71.58% | 173.94% | 43.14% | 59.57% |
+| Ablation: Literal grapheme G2P (3k steps) | 140 | 9.23% | 11.63% | 39.94% | 52.94% | 86.52% |
+| Ablation: Plain English copy start (3k steps) | 140 | 9.5% | 13.21% | 43.02% | 56.86% | 38.3% |
+| Shobdo Voice spectral raw (no Polish) | 140 | 7.93% | 10.88% | 38.65% | 54.9% | 91.49% |
+| Shobdo Voice spectral + Bangla DSP Polish | 140 | 7.8% | 10.83% | 38.58% | 56.86% | 91.49% |
+| Shobdo Voice adversarial GAN raw | 140 | 7.5% | 10.2% | 37.8% | 64.71% | 93.62% |
+| **Shobdo Voice adversarial GAN + Bangla DSP Polish** | 140 | 7.51% | 10.37% | 38.37% | 60.78% | 91.49% |
 
 ### Per-Voice Breakdown (`shobdo_v02_gan_polish`)
 
@@ -77,7 +77,7 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 | `encoder.blocks.3.attention.out.weight` | `192x192` | 36,864 | 151.2 / 192 | 78.8% |
 | `encoder.blocks.3.expand.weight` | `640x192` | 122,880 | 179.6 / 192 | 93.6% |
 
-## 3. Shobdo Sense: Multi-Task Benchmarks & INT8 ONNX Parity
+## 3. Shobdo Sense: Multi-Task Benchmarks, Scaling Ablations & INT8 Parity
 
 | Held-out Benchmark | Task Tag | Items | CER (↓) | WER (↓) | chrF++ (↑) | Key Metric |
 | :--- | :---: | ---: | ---: | ---: | ---: | :--- |

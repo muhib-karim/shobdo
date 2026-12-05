@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Shobdo Docs | Python SDK, Browser ESM &amp; Android Deployment</title>
+  <meta name="description" content="Developer documentation for integrating Shobdo Voice and Shobdo Sense via Python CLI/SDK, ONNX Runtime Web ESM modules, and SHA-256 verified Android bundles." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="module" src="./src/docs.js"></script>
+</head>
+<body class="page-workspace">
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./index.html">
+        <span class="brand-bn" lang="bn">শব্দ</span>
+        <span class="brand-en">Shobdo</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a class="nav-link" href="./index.html">Studio</a>
+        <a class="nav-link" href="./inside.html">Inside Lab</a>
+        <a class="nav-link" href="./benchmarks.html">Benchmarks</a>
+        <a class="nav-link" href="./docs.html" aria-current="page">Docs</a>
+        <a class="nav-link" href="https://github.com/muhib-karim/shobdo" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="workspace-head">
+      <h1>Deploy Shobdo in Python, browsers, and Android</h1>
+      <p>Zero external APIs, deterministic Python and JavaScript front-ends verified bit-for-bit in CI, and split ONNX files strictly under 30 MB for same-origin static hosting.</p>
+    </div>
+
+    <section class="section-wrap" style="padding-top: 0.75rem;">
+      <div class="docs-layout">
+        <nav class="docs-toc" aria-label="Documentation sections">
+          <a href="#python-sdk">Python SDK and CLI</a>
+          <a href="#browser-esm">Browser ONNX ESM</a>
+          <a href="#android-bundle">Android and Rambler bundle</a>
+          <a href="#tensor-contract">ONNX tensor contract</a>
+          <a href="#licenses">Models and licenses</a>
+        </nav>
+
+        <div>
+          <section id="python-sdk">
+            <h2 class="section-title">Python SDK and CLI quickstart</h2>
+            <p class="section-desc">Install the package in editable or wheel mode to run deterministic Bengali phonology inspection, local ONNX speech synthesis, and split INT8 Sense inference from Python or your terminal.</p>
+
+            <div class="code-block-wrap">
+              <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy>Copy</button></div>
+              <pre><code>git clone https://github.com/muhib-karim/shobdo.git
+cd shobdo
+pip install -e ".[onnx]"
+
+# Inspect Bengali schwa deletion, vowel harmony, and conjuncts
+shobdo-phonology "বাড়ি আর বারি, কাঁটা আর কাটা, বিজ্ঞান ও স্বাধীন দেশ।"
+
+# Synthesize 24 kHz WAV locally via ONNX CPU
+shobdo-voice "আমি বাংলায় গান গাই।" --voice female --output hello.wav
+
+# Run Banglish, code-mix, regional dialect, or dictation repair locally
+shobdo-sense "kal amar office e meeting ache" --mode "&lt;mix&gt;"</code></pre>
+            </div>
+
+            <div class="code-block-wrap">
+              <div class="code-head"><span>Python</span><button class="copy-btn" type="button" data-copy>Copy</button></div>
+              <pre><code>from shobdo import Phonology, SenseONNX, VoiceONNX
+
+# 1. Zero-dependency Bengali phonological trace
+trace = Phonology.trace("বিজ্ঞান ও স্বাধীন দেশের মানুষ")
+print(trace.symbols)
+
+# 2. Local ONNX Sense (&lt;bn&gt;, &lt;mix&gt;, &lt;dialect&gt;, &lt;fix&gt;)
+sense = SenseONNX("web/models")
+bangla = sense.run("afne kila asoin?", mode="&lt;dialect&gt;")
+print(bangla)  # [Sylhet] আপনি কেমন আছেন? | How are you?
+
+# 3. Local ONNX 24 kHz Voice (Full or Pruned Lite)
+voice = VoiceONNX("web/models/shobdo-voice-v0.1.onnx")
+pcm, sr = voice.speak("আপনি কেমন আছেন?", voice="female", speed=1.0)</code></pre>
+            </div>
+          </section>
+
+          <section id="browser-esm" style="margin-top: 2.5rem;">
+            <h2 class="section-title">Browser ESM integration (ONNX Runtime Web)</h2>
+            <p class="section-desc">Both JavaScript engines cache ONNX weights automatically via the Browser Cache API and run 100% locally in WebAssembly with SIMD enabled and zero server dependencies.</p>
+
+            <div class="code-block-wrap">
+              <div class="code-head"><span>JavaScript (ES Module)</span><button class="copy-btn" type="button" data-copy>Copy</button></div>
+              <pre><code>import { ShobdoVoiceEngine, encodeWavBlob } from "./src/onnx_voice.js";
+import { ShobdoSenseEngine } from "./src/onnx_sense.js";
+
+const sense = new ShobdoSenseEngine("./models");
+const voice = new ShobdoVoiceEngine("./models");
+
+// Chain Banglish/code-mix -> Bangla -> 24 kHz local speech
+const { output } = await sense.run("kal amar office e meeting ache", "&lt;mix&gt;");
+const { pcm, sampleRate, rtf } = await voice.synthesize(output, {
+  voice: "female",
+  variant: "full", // or "lite" for 3.79M pruned model
+  speed: 1.0,
+});
+
+const wavUrl = URL.createObjectURL(encodeWavBlob(pcm, sampleRate));
+console.log(`Synthesized at ${rtf.toFixed(1)}x real-time:`, wavUrl);</code></pre>
+            </div>
+          </section>
+
+          <section id="android-bundle" style="margin-top: 2.5rem;">
+            <h2 class="section-title">Android and Rambler-Bangla verified bundle</h2>
+            <p class="section-desc">Generate a SHA-256 verified release directory containing the split INT8 Sense models, SentencePiece tokenizer JSON, and frontend fingerprint manifest for offline Android deployment.</p>
+
+            <div class="code-block-wrap">
+              <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy>Copy</button></div>
+              <pre><code>python3 scripts/export_rambler_bundle.py \
+  --models-dir web/models \
+  --output dist/v0.2.0 \
+  --release-tag v0.2.0
+
+# Verify SHA-256 integrity before shipping in APK or on-demand download
+sha256sum -c dist/v0.2.0/SHA256SUMS.txt</code></pre>
+            </div>
+          </section>
+
+          <section id="tensor-contract" style="margin-top: 2.5rem;">
+            <h2 class="section-title">ONNX tensor contract</h2>
+            <p class="section-desc">Exact tensor names, shapes, and dtypes exported by <code>shobdo_voice.export</code> and <code>shobdo_sense.train</code> for Kotlin, Swift, C++, and Rust runtimes.</p>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Model</th>
+                    <th>Inputs</th>
+                    <th>Outputs</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Shobdo Voice</strong><br /><span class="mono-seq">shobdo-voice-v0.1.onnx</span></td>
+                    <td class="mono-seq">tokens [1,T] int64 · weight [1,T] int64 · voice [1] int64 · speed [1] fp32 · pitch_shift [1] fp32 · pitch_range [1] fp32</td>
+                    <td class="mono-seq">audio [1,S] fp32 (24 kHz) · durations [1,T] int64</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Sense Encoder</strong><br /><span class="mono-seq">shobdo-sense-encoder-int8.onnx</span></td>
+                    <td class="mono-seq">src_ids [1,L] int64 · src_feats [1,L,20] fp32 · src_mask [1,L] fp32</td>
+                    <td class="mono-seq">cross_k_0..7, cross_v_0..7 [1,6,L,64] fp32</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Sense Decoder</strong><br /><span class="mono-seq">shobdo-sense-decoder-int8.onnx</span></td>
+                    <td class="mono-seq">token_id [1,1] int64 · step_pos [1] int64 · src_mask [1,L] fp32 · cross_k/v_0..7 · past_k/v_0..7 [1,6,P,64] fp32</td>
+                    <td class="mono-seq">logits [1,8192] fp32 · present_k/v_0..7 [1,6,P+1,64] fp32</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section id="licenses" style="margin-top: 2.5rem;">
+            <h2 class="section-title">Model inventory and open-source licenses</h2>
+            <p class="section-desc">All Shobdo source code and trained weights are released under the permissive Apache-2.0 license with zero copyleft contamination.</p>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Component / Dataset</th>
+                    <th>Role in Shobdo</th>
+                    <th>License</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td><code>n4ze3m/tiny-voca</code></td><td>4.53M English source-filter foundation weights</td><td>Apache-2.0</td></tr>
+                  <tr><td><code>77ethers/alpa</code> &amp; <code>alpa-sense</code></td><td>Articulatory transplant, DSP Polish, and looped encoder inspiration</td><td>Apache-2.0</td></tr>
+                  <tr><td><code>SPRINGLab/IndicTTS_Bengali</code></td><td>15.06 h studio Bengali dual-speaker speech + formal text</td><td>CC-BY-4.0</td></tr>
+                  <tr><td><code>aplycaebous/BanglaTLit</code></td><td>Banglish to Bangla transliteration benchmark</td><td>MIT</td></tr>
+                  <tr><td><code>zmsali/bangla-dialect-normalization</code> (Vashantor)</td><td>5 Bangladeshi regional dialects to Standard Bangla + English</td><td>Apache-2.0</td></tr>
+                  <tr><td><code>ai4bharat/Aksharantar</code></td><td>Indic lexicon transliteration pairs</td><td>CC-BY-4.0</td></tr>
+                  <tr><td><code>google/flan-t5-small</code></td><td>Warm-start weights for 8-layer KV-cached Sense decoder</td><td>Apache-2.0</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>Shobdo Docs · Apache-2.0 · Built by <a href="https://github.com/muhib-karim" target="_blank" rel="noopener">Muhib Karim</a></span>
+      <span><a href="./index.html">Studio</a> · <a href="./inside.html">Inside Lab</a> · <a href="./benchmarks.html">Benchmarks</a> · <a href="https://github.com/muhib-karim/shobdo" target="_blank" rel="noopener">GitHub</a></span>
+    </div>
+  </footer>
+</body>
+</html>

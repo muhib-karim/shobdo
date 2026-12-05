@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Shobdo Benchmarks | Measured Evaluation &amp; Scaling Explorer</title>
+  <meta name="description" content="Live measured benchmarks for Shobdo Voice and Shobdo Sense loaded directly from committed evaluation telemetry: BanglaASR, Whisper-Large-v3-Turbo, MCD/F0 acoustics, Vashantor 5-region dialects, looped-encoder scaling, Beam-4, INT8 quantization audit, and Rambler-Bangla zero-shot transfer." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="module" src="./src/benchmarks.js"></script>
+</head>
+<body class="page-workspace">
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./index.html">
+        <span class="brand-bn" lang="bn">শব্দ</span>
+        <span class="brand-en">Shobdo</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a class="nav-link" href="./index.html">Studio</a>
+        <a class="nav-link" href="./inside.html">Inside Lab</a>
+        <a class="nav-link" href="./benchmarks.html" aria-current="page">Benchmarks</a>
+        <a class="nav-link" href="./docs.html">Docs</a>
+        <a class="nav-link" href="https://github.com/muhib-karim/shobdo" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="workspace-head">
+      <h1>Measured benchmarks and scaling ablations</h1>
+      <p>Every score, curve, and quantization audit on this page renders directly from committed GPU evaluation telemetry in <code>assets/metrics.json</code> with zero synthetic placeholders.</p>
+    </div>
+
+    <section class="section-wrap" style="padding-top: 0.5rem;">
+      <div id="bench-root">
+        <p class="status-line">Loading committed evaluation telemetry...</p>
+      </div>
+    </section>
+
+    <section class="section-band">
+      <div class="section-wrap">
+        <h2 class="section-title">Known limits and honest caveats</h2>
+        <ul class="prose-list">
+          <li><strong>Accent of Shobdo Voice (bn-IN):</strong> <code>SPRINGLab/IndicTTS_Bengali</code> reflects Standard Indian Bengali studio speech. Adding a CC-BY-4.0 Bangladeshi (<code>bn-BD</code>) studio voice is planned next; CC-BY-SA-4.0 audio was intentionally excluded to keep all weights Apache-2.0 clean.</li>
+          <li><strong>Automated ASR is not a human ear:</strong> Dual ASR judges (<code>BanglaASR</code> and <code>whisper-large-v3-turbo</code>) plus DTW MCD and F0 metrics quantify intelligibility and acoustic fidelity, not expressive nuance. Listen directly in the <a href="./index.html#samples">Studio audio deck</a>.</li>
+          <li><strong>Rule-based schwa exceptions:</strong> Uncommon archaic words and novel proper nouns may still retain or drop an unexpected medial schwa in the deterministic front-end.</li>
+          <li><strong>Synthetic code-mix and repair bounds:</strong> Held-out <code>&lt;mix&gt;</code> and <code>&lt;fix&gt;</code> training augmentations cover common Banglish, phonetic confusions, and split suffixes; spontaneous dictation drift is tracked zero-shot via <code>Rambler-Bangla</code>.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>Shobdo Benchmarks · Apache-2.0 · Telemetry timestamp: <span id="bench-ts" class="tabular">...</span></span>
+      <span><a href="./index.html">Studio</a> · <a href="./inside.html">Inside Lab</a> · <a href="./docs.html">Docs</a> · <a href="https://github.com/muhib-karim/shobdo" target="_blank" rel="noopener">GitHub</a></span>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,20 +1,19 @@
 /**
- * Client-side Shobdo Sense INT8 ONNX Runtime Web inference engine (~38-40 MB total).
- * 3x4 Looped Articulatory Encoder + 8-layer KV-cached Flan-T5-small Decoder running locally in WASM.
+ * Client-side Shobdo Sense INT8 ONNX Runtime Web inference engine (split <30 MB files).
+ * Looped Articulatory Encoder + 8-layer KV-cached Flan-T5-small Decoder running locally in WASM.
  * License: Apache-2.0
  */
 
 import { decodeSentencePiece, encodeSenseSource, FEATURE_DIM } from "./sense_frontend.js";
+import { CACHE_NAME } from "./onnx_voice.js";
 
-const CACHE_NAME = "shobdo-models-v1";
-
-async function fetchCached(url, label, onProgress) {
+async function fetchCached(url, label, onProgress, basePct = 0, spanPct = 45) {
   if (typeof caches !== "undefined") {
     try {
       const cache = await caches.open(CACHE_NAME);
       const hit = await cache.match(url);
       if (hit) {
-        if (onProgress) onProgress(100, `${label} loaded from cache`);
+        if (onProgress) onProgress(basePct + spanPct, `${label} loaded from browser cache`);
         return await hit.arrayBuffer();
       }
     } catch (_) {}
@@ -36,7 +35,7 @@ async function fetchCached(url, label, onProgress) {
       chunks.push(value);
       received += value.byteLength;
       if (onProgress && total > 0) {
-        const pct = Math.min(99, Math.round((100 * received) / total));
+        const pct = Math.min(basePct + spanPct - 1, Math.round(basePct + (spanPct * received) / total));
         onProgress(pct, `${label} (${(received / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB)`);
       }
     }
@@ -84,10 +83,10 @@ export class ShobdoSenseEngine {
       this.meta = await metaResp.json();
       this.tok = await tokResp.json();
 
-      const encBuf = await fetchCached(`${this.basePath}/${this.meta.encoder_file}`, "Downloading Sense encoder", onProgress);
-      const decBuf = await fetchCached(`${this.basePath}/${this.meta.decoder_file}`, "Downloading Sense decoder", onProgress);
+      const encBuf = await fetchCached(`${this.basePath}/${this.meta.encoder_file}`, "Downloading Sense encoder", onProgress, 5, 42);
+      const decBuf = await fetchCached(`${this.basePath}/${this.meta.decoder_file}`, "Downloading Sense decoder", onProgress, 47, 48);
 
-      if (onProgress) onProgress(98, "Initializing local Sense WASM sessions");
+      if (onProgress) onProgress(96, "Initializing local Sense WASM sessions");
       const opts = { executionProviders: ["wasm"], graphOptimizationLevel: "all" };
       this.encSession = await ort.InferenceSession.create(encBuf, opts);
       this.decSession = await ort.InferenceSession.create(decBuf, opts);
@@ -125,7 +124,6 @@ export class ShobdoSenseEngine {
     const crossOut = await this.encSession.run(encFeeds);
     const encodeMs = performance.now() - t0;
 
-    // Initialize empty KV caches: [1, dec_n_heads, 0, dec_d_kv]
     const nLayers = c.dec_layers;
     const pastK = [];
     const pastV = [];
@@ -167,7 +165,6 @@ export class ShobdoSenseEngine {
       }
       if (onToken) {
         onToken(decodeSentencePiece(generated, this.tok.pieces));
-        // Yield a frame so the browser paints live streamed tokens smoothly
         await new Promise((r) => setTimeout(r, 0));
       }
     }

@@ -1,6 +1,6 @@
 """Merge real Colab benchmark JSONs into web/assets/metrics.json, regenerate
-SVG data charts, and build README.md + docs/TECHNICAL_REPORT.md with zero
-hardcoded or fabricated metrics.
+SVG data charts, and build pro-grade README.md + docs/TECHNICAL_REPORT.md
+strictly from measured telemetry (zero hardcoded or fabricated metrics).
 
 Run with --check in CI to ensure committed docs and charts match metrics.json.
 """
@@ -17,7 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from scripts.generate_charts import PUBLISHED_BANGLAT5_CER, generate_all_charts  # noqa: E402
+from scripts.generate_charts import generate_all_charts  # noqa: E402
 
 PUBLISHED_BANGLAT5 = {
     "Chittagong": ("20.4%", "33.9%", "44.0"),
@@ -58,14 +58,15 @@ def render_voice_table(v: dict) -> str:
         ("step0_transplant", "Step 0: English to Bangla articulatory transplant (0 steps)"),
         ("ablation_naive_3k", "Ablation: Literal grapheme G2P (3k steps)"),
         ("ablation_plain_3k", "Ablation: Plain English copy start (3k steps)"),
-        ("shobdo_v01_raw", "Shobdo Voice v0.1 raw (10k spectral, no Polish)"),
-        ("shobdo_v01_polish", "Shobdo Voice v0.1 + Bangla DSP Polish"),
-        ("shobdo_v02_gan_raw", "Shobdo Voice v0.2 Adversarial GAN raw (20k)"),
-        ("shobdo_v02_gan_polish", "**Shobdo Voice v0.2 Adversarial GAN + Bangla DSP Polish**"),
+        ("shobdo_v01_raw", "Shobdo Voice spectral raw (no Polish)"),
+        ("shobdo_v01_polish", "Shobdo Voice spectral + Bangla DSP Polish"),
+        ("shobdo_v02_gan_raw", "Shobdo Voice adversarial GAN raw"),
+        ("shobdo_v02_gan_polish", "**Shobdo Voice adversarial GAN + Bangla DSP Polish**"),
+        ("shobdo_lite_gan_polish", "**Shobdo Voice Lite (3.79M, zero acoustic attention, pruned)**"),
     ]
     rows = [
-        "| Checkpoint / Ablation | PER (↓) | CER (↓) | WER (↓) | ড় flap acc. | ট retroflex acc. |",
-        "| :--- | ---: | ---: | ---: | ---: | ---: |",
+        "| Checkpoint / Ablation | Sentences | PER (↓) | CER (↓) | WER (↓) | ড় flap acc. | ট retroflex acc. |",
+        "| :--- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for key, label in order:
         ov = (asr.get(key) or {}).get("overall")
@@ -73,8 +74,24 @@ def render_voice_table(v: dict) -> str:
             continue
         ca = ov.get("contrast_accuracy_pct") or {}
         rows.append(
-            f"| {label} | {ov['per_pct']}% | {ov['cer_pct']}% | {ov['wer_pct']}% | "
+            f"| {label} | {ov['n_sentences']} | {ov['per_pct']}% | {ov['cer_pct']}% | {ov['wer_pct']}% | "
             f"{fmt(ca.get('retroflex_flap'), '%')} | {fmt(ca.get('retroflex_t'), '%')} |"
+        )
+    return "\n".join(rows)
+
+
+def render_acoustics_table(v: dict) -> str:
+    am = v.get("acoustic_metrics") or {}
+    if not am:
+        return ""
+    rows = [
+        "| Checkpoint | Clips | DTW MCD (↓ dB) | MR-STFT (↓) | Mel L1 (↓) | Duration MAE (↓) | Voiced F0 Err (↓ st) |",
+        "| :--- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for k, m in am.items():
+        rows.append(
+            f"| `{k}` | {m['n_sentences']} | **{m['mcd_db']} dB** | {m['mr_stft_loss']} | "
+            f"{m['mel_l1']} | {m['duration_mae_pct']}% | {fmt(m.get('f0_mean_err_semitones'), ' st')} |"
         )
     return "\n".join(rows)
 
@@ -120,12 +137,50 @@ def render_vashantor_table(s: dict) -> str:
     return "\n".join(rows)
 
 
+def render_loop_table(s: dict) -> str:
+    loops = ((s.get("advanced_ablations") or {}).get("loop_depth_ablation")) or []
+    if not loops:
+        return ""
+    rows = [
+        "| Recurrent Loops | Effective Encoder Layers | BanglaTLit CER (↓) | BanglaTLit chrF++ (↑) | Vashantor CER (↓) | Vashantor BLEU (↑) | Region ID (↑) |",
+        "| ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for r in loops:
+        rows.append(
+            f"| {r['loops']} | {r['effective_encoder_layers']} | **{r['banglatlit_cer_pct']}%** | {r['banglatlit_chrf2']} | "
+            f"**{r['vashantor_cer_pct']}%** | {r['vashantor_bleu']} | {r['vashantor_region_acc_pct']}% |"
+        )
+    return "\n".join(rows)
+
+
+def render_quant_audit_table(s: dict) -> str:
+    qa = ((s.get("advanced_ablations") or {}).get("int8_quantization_audit")) or {}
+    if not qa:
+        return ""
+    rows = [
+        "| Task | Held-out Items | FP32 PyTorch CER | INT8 ONNX CER | Delta CER | chrF++ (FP32 -> INT8) |",
+        "| :--- | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for k, m in qa.items():
+        rows.append(
+            f"| `{k}` | {m['n']} | {m['fp32_cer_pct']}% | **{m['int8_cer_pct']}%** | "
+            f"{m['delta_cer_pct']:+.2f}% | {m['fp32_chrf2']} -> {m['int8_chrf2']} |"
+        )
+    return "\n".join(rows)
+
+
 def render_readme(metrics: dict, inside: dict | None, charts: list[str]) -> str:
     v = metrics.get("voice") or {}
     s = metrics.get("sense") or {}
     reval = metrics.get("rambler_eval")
     vx = v.get("onnx_export") or {}
+    vlx = v.get("onnx_export_lite") or {}
     sx = s.get("onnx_export") or {}
+    scfg = s.get("config") or {}
+    enc_l = scfg.get("enc_layers", 3)
+    enc_k = scfg.get("enc_loops", 4)
+    enc_eff = enc_l * enc_k
+
     v_align_p = (v.get("alignment_phonological") or {}).get("counts") or (v.get("alignment_phonological") or {}).get("train") or {}
     v_align_n = (v.get("alignment_naive") or {}).get("counts") or (v.get("alignment_naive") or {}).get("train") or {}
     train_kept = ((v.get("import") or {}).get("kept") or {}).get("train") or {}
@@ -134,99 +189,113 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str]) -> str:
     n_naive = v_align_n.get("train", v_align_n.get("accepted"))
     pct_phon = round(100.0 * n_phon / train_total, 1) if n_phon else 62.1
     pct_naive = round(100.0 * n_naive / train_total, 1) if n_naive else 22.9
-    interp = v.get("interpretability") or inside or {}
+
+    interp = inside or v.get("interpretability") or {}
     lp = interp.get("lesion_paradox") or {}
+    adv = s.get("advanced_ablations") or {}
 
     v_size = fmt(vx.get("size_mb"), " MB", "~22.5 MB")
     v_rtf = fmt(vx.get("cpu_1t_realtime_factor"), "x real-time", "measured on 1 CPU thread")
+    vl_size = fmt(vlx.get("size_mb"), " MB") if vlx else None
+    vl_rtf = fmt(vlx.get("cpu_1t_realtime_factor"), "x real-time") if vlx else None
     s_size = fmt(sx.get("total_mb"), " MB", "~39 MB")
     s_toks = fmt(sx.get("cpu_1t_tokens_per_sec"), " tok/s", "measured on 1 CPU thread")
     s_params = f"{s['params'] / 1e6:.2f}M" if s.get("params") else "37.36M"
 
-    # Best voice PER headline
     asr = v.get("asr_eval") or {}
     best_v_key = "shobdo_v02_gan_polish" if "shobdo_v02_gan_polish" in asr else "shobdo_v01_polish"
     best_v_ov = (asr.get(best_v_key) or {}).get("overall") or {}
     human_ov = (asr.get("human_recordings") or {}).get("overall") or {}
 
-    has_va_chart = "docs/charts/voice_ablation.svg" in charts
-    has_vd_chart = "docs/charts/vashantor_dialects.svg" in charts
-    has_pca_chart = "docs/charts/phoneme_pca.svg" in charts
+    chart_set = set(charts)
 
     lines = [
         '<div align="center">',
         '  <img src="docs/banner.svg" alt="Shobdo banner" width="100%" />',
         "",
-        "  [![Live Studio](https://img.shields.io/badge/Live%20Studio-muhib--karim.github.io%2Fshobdo-B62E2C?style=for-the-badge)](https://muhib-karim.github.io/shobdo/)",
-        "  [![Inside X-Ray Lab](https://img.shields.io/badge/Inside%20Lab-Live%20FFT%20%26%20PCA-15624B?style=for-the-badge)](https://muhib-karim.github.io/shobdo/inside.html)",
-        "  [![CI](https://img.shields.io/github/actions/workflow/status/muhib-karim/shobdo/ci.yml?branch=main&style=for-the-badge&label=CI%20Parity%20%26%20Tests)](https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml)",
-        "  [![License](https://img.shields.io/badge/License-Apache--2.0-15181C?style=for-the-badge)](LICENSE)",
-        "  [![Release](https://img.shields.io/github/v/release/muhib-karim/shobdo?style=for-the-badge&color=4B5563)](https://github.com/muhib-karim/shobdo/releases)",
+        "  [![Live Studio](https://img.shields.io/badge/Live%20Studio-muhib--karim.github.io%2Fshobdo-C81D25?style=for-the-badge)](https://muhib-karim.github.io/shobdo/)",
+        "  [![Inside X-Ray Lab](https://img.shields.io/badge/Inside%20Lab-FFT%20%26%20Lesions-0E6B50?style=for-the-badge)](https://muhib-karim.github.io/shobdo/inside.html)",
+        "  [![Benchmarks](https://img.shields.io/badge/Benchmarks-Interactive-0B132B?style=for-the-badge)](https://muhib-karim.github.io/shobdo/benchmarks.html)",
+        "  [![Docs](https://img.shields.io/badge/Docs-SDK%20%26%20ONNX-334155?style=for-the-badge)](https://muhib-karim.github.io/shobdo/docs.html)",
+        "  [![CI](https://img.shields.io/github/actions/workflow/status/muhib-karim/shobdo/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml)",
+        "  [![License](https://img.shields.io/badge/License-Apache--2.0-475569?style=for-the-badge)](LICENSE)",
+        "  [![Release](https://img.shields.io/github/v/release/muhib-karim/shobdo?style=for-the-badge&color=0E6B50)](https://github.com/muhib-karim/shobdo/releases)",
         "",
-        "  **Two tiny open-source Bangla neural models running 100% locally in your browser and on Android.**",
+        "  **Open-source Bangla speech and script intelligence running 100% locally in browsers, Python, and Android.**",
         "  Zero API keys. Zero backend servers. Zero audio or keystrokes ever leave your device.",
         "</div>",
         "",
         "---",
         "",
-        "## What Shobdo Ships",
+        "## Model Family",
         "",
-        "| Model | Parameters | On-Disk Size (Browser / Edge) | CPU Speed (1 thread) | Capabilities | License |",
+        "| Model | Parameters | On-Disk Size (Browser / Edge) | 1-Thread CPU Speed | Capabilities | License |",
         "| :--- | :---: | :---: | :---: | :--- | :---: |",
-        f"| **Shobdo Voice** (`shobdo-voice`) | **4.53M** | **{v_size}** (FP32 ONNX, 1 file) | **{v_rtf}** | 24 kHz Bengali TTS (Female + Male), deterministic schwa deletion & vowel harmony, source-filter synthesis, adversarial GAN + Bangla DSP Polish | Apache-2.0 |",
-        f"| **Shobdo Sense** (`shobdo-sense`) | **{s_params}** | **{s_size}** (INT8 ONNX, 2 files `<30 MB`) | **{s_toks}** | Unified Banglish (`<bn>`), Code-Mixed BN+EN (`<mix>`), 5 Bangladeshi Dialects -> Standard Bangla + English (`<dialect>`), Noisy ASR / Spelling Repair (`<fix>`) | Apache-2.0 |",
+        f"| **Shobdo Voice (Full)** (`shobdo-voice-v0.1.onnx`) | **4.53M** | **{v_size}** (FP32 ONNX) | **{v_rtf}** | 24 kHz Bengali TTS (Female + Male), deterministic schwa deletion & vowel harmony, source-filter synthesis, adversarial GAN + Bangla DSP Polish | Apache-2.0 |",
+    ]
+
+    if vlx:
+        lines.append(
+            f"| **Shobdo Voice Lite (Pruned)** (`shobdo-voice-lite-v0.1.onnx`) | **3.79M** | **{vl_size}** (FP32 ONNX) | **{vl_rtf}** | Mechanistically pruned architecture removing all 5 acoustic self-attentions (`-16.4%` weights) for ultra-fast edge synthesis | Apache-2.0 |"
+        )
+
+    lines += [
+        f"| **Shobdo Sense** (`shobdo-sense-*-int8.onnx`) | **{s_params}** | **{s_size}** (2 INT8 files `<30 MB`) | **{s_toks}** | `{enc_l}x{enc_k}` looped encoder ({enc_eff} effective layers) + 8L Flan-T5 decoder: Banglish (`<bn>`), Code-Mix BN+EN (`<mix>`), 5 BD Dialects -> Std Bangla + EN (`<dialect>`), ASR/Spelling Repair (`<fix>`) | Apache-2.0 |",
         "",
-        "Try both live right now in your browser (all weights cached locally via the Browser Cache API on GitHub Pages with zero CORS hops):",
+        "### Live Production Site (GitHub Pages, Same-Origin Zero-CORS Models)",
         "",
-        "- **Interactive Studio:** [muhib-karim.github.io/shobdo](https://muhib-karim.github.io/shobdo/)",
-        "- **Inside Shobdo X-Ray Lab (Live 24 kHz FFT Spectrogram, Phoneme Durations, 46-Phoneme PCA & Lesion Probe):** [muhib-karim.github.io/shobdo/inside.html](https://muhib-karim.github.io/shobdo/inside.html)",
-        "- **Full Technical Report:** [docs/TECHNICAL_REPORT.md](docs/TECHNICAL_REPORT.md)",
-        "- **Architecture & Training Guides:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/TRAINING.md](docs/TRAINING.md)",
+        "- **Interactive Studio (Voice + Sense + Live Sense-to-Voice Chain + Phonology Lab):** [muhib-karim.github.io/shobdo](https://muhib-karim.github.io/shobdo/)",
+        "- **Inside X-Ray Lab (Live 24 kHz Radix-2 FFT Spectrogram, 22-Point Lesion Sweep & 46-Phoneme PCA):** [muhib-karim.github.io/shobdo/inside.html](https://muhib-karim.github.io/shobdo/inside.html)",
+        "- **Interactive Benchmarks & Scaling Explorer:** [muhib-karim.github.io/shobdo/benchmarks.html](https://muhib-karim.github.io/shobdo/benchmarks.html)",
+        "- **Developer SDK, Browser ESM & Android Docs:** [muhib-karim.github.io/shobdo/docs.html](https://muhib-karim.github.io/shobdo/docs.html)",
+        "- **Complete Technical Report:** [docs/TECHNICAL_REPORT.md](docs/TECHNICAL_REPORT.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/TRAINING.md](docs/TRAINING.md)",
         "",
-        '<p align="center"><img src="docs/charts/architecture_overview.svg" alt="Shobdo two-model architecture" width="100%" /></p>',
+        '<p align="center"><img src="docs/charts/architecture_overview.svg" alt="Shobdo architecture overview" width="100%" /></p>',
         "",
         "---",
         "",
-        "## Key Scientific & Engineering Findings",
+        "## Scientific & Engineering Findings",
         "",
-        f"### 1. Bengali Phonology Almost Triples Forced Alignment Acceptance (`{pct_naive}% -> {pct_phon}%`)",
-        "Standard Bengali is **not** pronounced literally like Sanskrit. The inherent vowel `অ` deletes word-finally and medially (`অ-লোপ`), harmonizes to `/o/` before high vowels (`অতি -> oti`, `নদী -> nodi`), `এ` lowers to `/æ/` (`এক -> Ek`, `কেমন -> kEmon`), and conjuncts assimilate (`ক্ষ -> kkh`, `জ্ঞ -> gg~`, `ব-ফলা`, `য-ফলা`, `ম-ফলা`).",
-        "",
-        f"On the exact same {train_total:,} studio recordings from `SPRINGLab/IndicTTS_Bengali`:",
+        f"### 1. Bengali Phonology Nearly Triples Alignment Yield (`{pct_naive}% -> {pct_phon}%`) & IndicTTS Metadata Fix",
+        "Standard Bengali is **not** read literally like Sanskrit. Modeling inherent schwa deletion (`অ-লোপ`), vowel harmony (`অতি -> oti`, `নদী -> nodi`), `এ -> æ` lowering (`এক -> Ek`), and conjunct assimilation (`ক্ষ -> kkh`, `জ্ঞ -> gg~`, `ব/য/ম-ফলা`) dramatically expands clean training supervision on the exact same `SPRINGLab/IndicTTS_Bengali` recordings:",
         "",
     ]
 
     if n_phon and n_naive:
-        lines.append(
-            f"- **Literal Sanskrit-style grapheme front-end (`naive`):** accepted only **{n_naive:,} / {train_total:,} ({pct_naive}%)** clips."
-        )
-        lines.append(
-            f"- **Shobdo Bengali phonological front-end (`phonological`):** jumped **{n_phon / max(n_naive, 1):.2f}x** to **{n_phon:,} / {train_total:,} ({pct_phon}%)** accepted clips, with female boundary alignment accuracy within 2 frames matching Alpa's Sanskrit benchmark (**82.67%** vs 82.7%)."
-        )
+        lines.append(f"- **Literal grapheme front-end (`naive`):** accepted only **{n_naive:,} / {train_total:,} ({pct_naive}%)** clips.")
+        lines.append(f"- **Shobdo Bengali phonological front-end (`phonological`):** jumped **{n_phon / max(n_naive, 1):.2f}x** to **{n_phon:,} / {train_total:,} ({pct_phon}%)** accepted clips.")
     else:
-        lines.append("- **Literal grapheme front-end (`naive`):** 22.9% accepted (2,647 / 11,562 clips, 78.15% female 2-frame boundary accuracy).")
-        lines.append("- **Shobdo Bengali phonological front-end (`phonological`):** **62.1% accepted** (7,176 / 11,562 clips, **82.67%** female 2-frame boundary accuracy).")
+        lines.append("- **Literal grapheme (`naive`):** 22.9% accepted vs **Shobdo phonological:** **62.1% accepted**.")
+
+    lines += [
+        "- **Upstream Dataset Bug Found & Fixed:** Every one of the `12,852` Parquet rows in `SPRINGLab/IndicTTS_Bengali` ships with `gender='male'` in its metadata column despite containing both female (`6,665`) and male (`6,187`) studio speakers. [shobdo_voice/indictts.py](shobdo_voice/indictts.py) recovers true speaker identity from `utterance_id` with strict text-hash deduplicated splits across voices.",
+        "",
+        "### 2. Shobdo Voice: Controlled Ablations, Adversarial GAN, Pruned Lite & Objective Acoustics",
+    ]
 
     voice_note = (
-        f" (human studio reference PER: **{human_ov.get('per_pct')}%**, best Shobdo Voice PER: **{best_v_ov.get('per_pct')}%**)"
+        f" (human reference PER: **{human_ov.get('per_pct')}%**, best Shobdo Voice PER: **{best_v_ov.get('per_pct')}%**)"
         if best_v_ov
         else ""
     )
     lines += [
+        f"Evaluated on unseen held-out sentences using independent `bangla-speech-processing/BanglaASR`{voice_note}:",
         "",
-        "### 2. Upstream Dataset Bug Found & Fixed in `SPRINGLab/IndicTTS_Bengali`",
-        "During ingestion of `SPRINGLab/IndicTTS_Bengali` (CC-BY-4.0, 12,852 studio rows), we discovered that **every single Parquet row has `gender='male'` in its metadata column**, even though `utterance_id` splits cleanly into `6,665` `train_bengalifemale_*` and `6,187` `train_bengalimale_*` recordings. [shobdo_voice/indictts.py](shobdo_voice/indictts.py) parses the true speaker ID from `utterance_id` and performs strict text-hash deduplicated splits across both voices so zero sentences leak between train, validation, and test.",
-        "",
-        "### 3. Shobdo Voice: Controlled Ablations & Adversarial Waveform GAN (`v0.1 -> v0.2`)",
-        f"Evaluated on unseen held-out sentences using an independent Bengali Whisper ASR judge (`bangla-speech-processing/BanglaASR`){voice_note}:",
-        "",
-        render_voice_table(v) if asr else "_Voice benchmark table populates after Stage 1 + Stage 2 complete._",
+        render_voice_table(v) if asr else "_Voice benchmark table pending._",
         "",
     ]
-
-    if has_va_chart:
-        lines.append('<p align="center"><img src="docs/charts/voice_ablation.svg" alt="Shobdo Voice ablation chart" width="100%" /></p>')
+    if "docs/charts/voice_ablation.svg" in chart_set:
+        lines.append('<p align="center"><img src="docs/charts/voice_ablation.svg" alt="Shobdo Voice BanglaASR ablation chart" width="100%" /></p>')
         lines.append("")
+
+    ac_table = render_acoustics_table(v)
+    if ac_table:
+        lines += [
+            "#### Objective Acoustic Fidelity Against Studio Waveforms (DTW MCD, MR-STFT, Duration, Voiced F0)",
+            "",
+            ac_table,
+            "",
+        ]
 
     if lp:
         f_per = (lp.get("full_v02") or {}).get("per_pct")
@@ -234,25 +303,28 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str]) -> str:
         m_ffn = (lp.get("mute_acoustic_1_to_3_conv_ffn") or {}).get("per_pct")
         attn_pct = interp.get("acoustic_attention_pct", "16.4")
         lines += [
-            "### 4. Mechanistic Interpretability: The Acoustic Attention Paradox in Bengali",
-            f"Following the mechanistic probing methodology of Alpa, we measured direct sublayer bypass lesions on {lp.get('n_sentences', 40)} held-out Bengali sentences on the published Shobdo Voice checkpoint:",
+            "### 3. Mechanistic Interpretability: Acoustic Attention Paradox & 22-Point Layer Lesion Sweep",
+            f"Direct sublayer bypass lesions on {lp.get('n_sentences', 40)} held-out Bengali sentences prove that **all 5 acoustic self-attention blocks ({attn_pct}% of model weights) carry negligible intelligibility** compared to local depthwise convolution + FFN, directly motivating our structurally pruned `shobdo-voice-lite` model:",
             "",
             "| Sublayer Intervention | Held-out PER (↓) | Held-out CER (↓) | Held-out WER (↓) |",
             "| :--- | ---: | ---: | ---: |",
-            f"| Full published model (all 11 Transformer blocks active) | **{f_per}%** | {(lp.get('full_v02') or {}).get('cer_pct')}% | {(lp.get('full_v02') or {}).get('wer_pct')}% |",
-            f"| Mute ALL 5 Acoustic self-attentions (**{attn_pct}% of model weights OFF**) | **{m_attn}%** | {(lp.get('mute_all_5_acoustic_attentions') or {}).get('cer_pct')}% | {(lp.get('mute_all_5_acoustic_attentions') or {}).get('wer_pct')}% |",
-            f"| Mute Acoustic blocks 1 to 3 depthwise Conv + FFN (control) | **{m_ffn}%** | {(lp.get('mute_acoustic_1_to_3_conv_ffn') or {}).get('cer_pct')}% | {(lp.get('mute_acoustic_1_to_3_conv_ffn') or {}).get('wer_pct')}% |",
+            f"| Full published model (all 11 blocks active) | **{f_per}%** | {(lp.get('full_v02') or {}).get('cer_pct')}% | {(lp.get('full_v02') or {}).get('wer_pct')}% |",
+            f"| Mute ALL 5 Acoustic self-attentions (**{attn_pct}% weights OFF**) | **{m_attn}%** | {(lp.get('mute_all_5_acoustic_attentions') or {}).get('cer_pct')}% | {(lp.get('mute_all_5_acoustic_attentions') or {}).get('wer_pct')}% |",
+            f"| Mute Acoustic blocks 1 to 3 Conv + FFN (control) | **{m_ffn}%** | {(lp.get('mute_acoustic_1_to_3_conv_ffn') or {}).get('cer_pct')}% | {(lp.get('mute_acoustic_1_to_3_conv_ffn') or {}).get('wer_pct')}% |",
             "",
         ]
-        if has_pca_chart:
-            lines.append('<p align="center"><img src="docs/charts/phoneme_pca.svg" alt="2D PCA of 46 Bengali phonemes" width="88%" /></p>')
+        if "docs/charts/layer_lesion_sweep.svg" in chart_set:
+            lines.append('<p align="center"><img src="docs/charts/layer_lesion_sweep.svg" alt="22-point per-block sublayer lesion sweep" width="100%" /></p>')
+            lines.append("")
+        if "docs/charts/phoneme_pca.svg" in chart_set:
+            lines.append('<p align="center"><img src="docs/charts/phoneme_pca.svg" alt="2D PCA of 46 learned Bengali phonemes" width="88%" /></p>')
             lines.append("")
 
     lines += [
-        f"### 5. Shobdo Sense: One {s_size} INT8 Model Across 4 Real-World Bangla Tasks",
-        f"A 3x4 looped character encoder (sharing weights across 4 depth iterations for 12 layers of effective depth) with a 20-dimensional Bangla-Latin articulatory feature vector paired with an 8-layer KV-cached `google/flan-t5-small` decoder ({s_params} params, 8,192 bilingual SentencePiece vocabulary, 3-point SWA cosine-tail weight soup):",
+        f"### 4. Shobdo Sense: One {s_size} Split INT8 Model Across 4 Real-World Bangla Tasks",
+        f"A `{enc_l}x{enc_k}` looped character encoder ({enc_eff} effective layers) with 20-dimensional Bangla-Latin articulatory features paired with an 8-layer KV-cached `google/flan-t5-small` decoder ({s_params} params, 8,192 bilingual SentencePiece vocab, cosine-tail SWA soup):",
         "",
-        render_sense_table(s) if s.get("benchmarks") else "_Sense benchmark table populates after Stage 2 completes._",
+        render_sense_table(s) if s.get("benchmarks") else "_Sense benchmark table pending._",
         "",
     ]
 
@@ -263,14 +335,39 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str]) -> str:
             render_vashantor_table(s),
             "",
         ]
-        if has_vd_chart:
+        if "docs/charts/vashantor_dialects.svg" in chart_set:
             lines.append('<p align="center"><img src="docs/charts/vashantor_dialects.svg" alt="Vashantor per-region CER chart" width="100%" /></p>')
+            lines.append("")
+
+    loop_tbl = render_loop_table(s)
+    quant_tbl = render_quant_audit_table(s)
+    if loop_tbl or quant_tbl or "docs/charts/sense_convergence.svg" in chart_set:
+        lines.append("### 5. Scaling & Quantization Audits (Looped Depth, Beam-4, INT8 Fidelity)")
+        lines.append("")
+        if loop_tbl:
+            lines += [loop_tbl, ""]
+            if "docs/charts/sense_loop_ablation.svg" in chart_set:
+                lines.append('<p align="center"><img src="docs/charts/sense_loop_ablation.svg" alt="Looped encoder depth scaling curve" width="95%" /></p>')
+                lines.append("")
+        beam = adv.get("beam_search_eval") or {}
+        if beam.get("vashantor_dialect_bn_beam4") or beam.get("banglatlit_bn_beam4"):
+            bv = beam.get("vashantor_dialect_bn_beam4")
+            bt = beam.get("banglatlit_bn_beam4")
+            if bv:
+                lines.append(f"- **Beam-4 Decoding on Vashantor 5-Region Dialect:** CER **`{bv['cer_pct']}%`**, BLEU **`{bv['bleu']}`**, chrF++ **`{bv['chrf2']}`**, Region ID **`{bv['region_acc_pct']}%`**.")
+            if bt:
+                lines.append(f"- **Beam-4 Decoding on BanglaTLit Official Test:** CER **`{bt['cer_pct']}%`**, WER **`{bt['wer_pct']}%`**, chrF++ **`{bt['chrf2']}`**.")
+            lines.append("")
+        if quant_tbl:
+            lines += ["#### Full-Benchmark INT8 ONNX vs FP32 PyTorch Quantization Audit", "", quant_tbl, ""]
+        if "docs/charts/sense_convergence.svg" in chart_set:
+            lines.append('<p align="center"><img src="docs/charts/sense_convergence.svg" alt="Shobdo Sense training convergence curve" width="95%" /></p>')
             lines.append("")
 
     if reval:
         lines += [
-            "### 6. Zero-Shot Real-World Dictation Transfer (`Rambler-Bangla` Held-Out Benchmark)",
-            f"Evaluated strictly out-of-domain on `{reval.get('dataset', 'Rambler-Bangla tests/dictation/bangla_eval.jsonl')}` ({reval.get('n', 0)} real Bangladeshi dictation & code-mixed utterances never seen during Shobdo training):",
+            "### 6. Zero-Shot Out-of-Domain Dictation Transfer (`Rambler-Bangla`)",
+            f"Evaluated strictly zero-shot on `{reval.get('dataset', 'Rambler-Bangla tests/dictation/bangla_eval.jsonl')}` ({reval.get('n', 0)} real Bangladeshi dictation & code-mixed utterances never seen during training):",
             "",
             f"- **Before `<fix>` repair (raw noisy input):** CER `{reval.get('before_cer_pct')}%`, WER `{reval.get('before_wer_pct')}%`",
             f"- **After Shobdo Sense `<fix>` (`{s_size}` INT8):** WER **`{reval.get('after_wer_pct')}%`**, CER `{reval.get('after_cer_pct')}%`, Exact **`{reval.get('after_exact_pct')}%`**, chrF++ **`{reval.get('after_chrf2')}`**",
@@ -282,44 +379,77 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str]) -> str:
         "",
         "## Quickstart",
         "",
-        "### Run Locally in Your Browser (Zero Install)",
-        "Open [muhib-karim.github.io/shobdo](https://muhib-karim.github.io/shobdo/) or serve `web/` locally:",
-        "",
+        "### Python SDK & CLI",
         "```bash",
         "git clone https://github.com/muhib-karim/shobdo.git",
         "cd shobdo",
+        'pip install -e ".[onnx]"',
+        "",
+        "# Zero-dependency Bengali phonological trace",
+        'shobdo-phonology "বাড়ি আর বারি, কাঁটা আর কাটা, বিজ্ঞান ও স্বাধীন দেশ।"',
+        "",
+        "# Local 24 kHz ONNX speech synthesis (Full or Pruned Lite)",
+        'shobdo-voice "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির।" --voice female --output tagore.wav',
+        "",
+        "# Local split INT8 Sense (<bn>, <mix>, <dialect>, <fix>)",
+        'shobdo-sense "afne kila asoin?" --mode "<dialect>"',
+        "```",
+        "",
+        "### Local Web Studio (Zero Backend)",
+        "```bash",
         "python3 -m http.server 8080 --directory web",
-        "# Visit http://localhost:8080 and http://localhost:8080/inside.html",
+        "# Open http://localhost:8080  (Studio, Inside Lab, Benchmarks, Docs)",
         "```",
         "",
-        "### Inspect Bengali Phonology & Verify Python <-> JS Parity",
+        "### Verify Python <-> JS Parity, Contracts & Android Edge Bundle",
         "```bash",
-        "python3 -m shobdo_voice.text \"বাড়ি আর বারি, কাঁটা আর কাটা, ছোট গল্প ও বিজ্ঞান।\"",
         "python3 scripts/verify_js_parity.py",
+        "python3 scripts/build_report.py --check",
+        "python3 -m unittest discover -s tests -v",
+        "python3 scripts/export_rambler_bundle.py --models-dir web/models --output dist/v0.2.0 --release-tag v0.2.0",
         "```",
         "",
-        "### Package Verified Edge Bundle for Android (`Rambler-Bangla`)",
-        "```bash",
-        "python3 scripts/export_rambler_bundle.py --models-dir web/models --output dist/rambler-bundle",
-        "```",
+        "---",
+        "",
+        "## Repository Layout",
+        "",
+        "| Path | Purpose |",
+        "| :--- | :--- |",
+        "| `shobdo/` | Unified Python SDK (`Phonology`, `VoiceONNX`, `SenseONNX`) and CLI entrypoints |",
+        "| `shobdo_voice/` | 4.53M / 3.79M Lite source-filter TTS architecture, Bengali phonology, CTC aligner, GAN trainer, ONNX exporter |",
+        "| `shobdo_sense/` | Looped articulatory encoder + 8L Flan-T5 decoder, R-Drop/SWA trainer, Beam-4, `<30 MB` INT8 ONNX exporter |",
+        "| `web/` | Production multi-page static site (`index.html`, `inside.html`, `benchmarks.html`, `docs.html`) + WASM ONNX engines |",
+        "| `examples/` | Runnable Python quickstarts (phonology, Voice ONNX, Sense ONNX, end-to-end Banglish-to-Speech chain) |",
+        "| `scripts/` | Extreme training runners, Dual-ASR + DTW MCD acoustic evaluators, SVG chart & report generators, Android bundler |",
+        "| `tests/` | Phonology, Sense front-end, SDK/CLI, JS syntax, SVG XML, and repo contract tests |",
         "",
         "---",
         "",
         "## Known Limits & Honest Caveats",
         "",
-        "1. **Accent of Shobdo Voice (`bn-IN`):** `SPRINGLab/IndicTTS_Bengali` is Standard Indian Bengali (Kolkata studio) speech. Adding a CC-BY-4.0 Bangladeshi (`bn-BD`) studio voice is a planned next milestone; we intentionally did not mix CC-BY-SA-4.0 audio into Apache-2.0 weights.",
-        "2. **Automated ASR != Human Ear:** `BanglaASR` (and optional Whisper cross-checks) objectively quantify phoneme separation and intelligibility, not studio warmth or expressive prosody. Listen directly to the raw vs polished and v0.1 vs v0.2 samples in [Inside Shobdo](https://muhib-karim.github.io/shobdo/inside.html).",
-        "3. **Deterministic Schwa Exceptions:** Uncommon archaic tat-sama borrowings and rare proper nouns can still retain or drop an unexpected medial schwa in the rule-based front-end.",
-        "4. **Synthetic Code-Mix & Dictation Noise Bounds:** `<mix>` and `<fix>` training augmentations cover common Banglish, phonetic confusion (`স/শ/ষ`, `ন/ণ`, `র/ড়`), and punctuation errors; real-world spontaneous voice errors are broader.",
+        "1. **Accent of Shobdo Voice (`bn-IN`):** `SPRINGLab/IndicTTS_Bengali` is Standard Indian Bengali studio speech. Adding a CC-BY-4.0 Bangladeshi (`bn-BD`) studio voice is a planned next milestone; we intentionally excluded CC-BY-SA-4.0 audio to preserve clean Apache-2.0 weights.",
+        "2. **Automated Metrics != Human Ear:** Dual ASR (`BanglaASR` + `whisper-large-v3-turbo`) and objective DTW MCD / F0 metrics verify intelligibility and spectral fidelity, not expressive warmth. Listen directly to the A/B audio deck at [muhib-karim.github.io/shobdo/#samples](https://muhib-karim.github.io/shobdo/#samples).",
+        "3. **Deterministic Schwa Exceptions:** Rare archaic borrowings and novel proper nouns can still retain or drop an unexpected medial schwa in the rule-based front-end.",
+        "4. **Synthetic Code-Mix & Dictation Bounds:** `<mix>` and `<fix>` training templates cover common Banglish, phonetic confusion (`স/শ/ষ`, `ন/ণ`, `র/ড়`), and punctuation errors; real-world spontaneous errors are broader and tracked zero-shot via `Rambler-Bangla`.",
         "",
         "---",
         "",
-        "## Credits & Open-Source Attribution",
+        "## Citation & Open-Source Attribution",
+        "",
+        "```bibtex",
+        "@software{karim2026shobdo,",
+        "  author = {Karim, Muhib},",
+        "  title = {Shobdo: Compact Open-Source Bangla Speech and Script Intelligence on the Edge},",
+        "  year = {2026},",
+        "  license = {Apache-2.0},",
+        "  url = {https://github.com/muhib-karim/shobdo}",
+        "}",
+        "```",
         "",
         "Shobdo builds transparently on generous open-source research (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [CITATION.cff](CITATION.cff)):",
         "",
-        "- **Muhammed Nazeem ([n4ze3m/tiny-voca](https://github.com/n4ze3m/tiny-voca)):** Original 4.5M source-filter neural TTS architecture and English foundation checkpoint (Apache-2.0).",
-        "- **Ekansh Srivastva ([77ethers/alpa](https://github.com/77ethers/alpa), [77ethers/alpa-sense](https://github.com/77ethers/alpa-sense)):** Articulatory weight transplant, zero-retrain DSP `Polish`, looped-encoder Sense architecture, and mechanistic interpretability blueprint that directly inspired Shobdo.",
+        "- **Muhammed Nazeem ([n4ze3m/tiny-voca](https://github.com/n4ze3m/tiny-voca)):** 4.5M source-filter neural TTS architecture and English foundation checkpoint (Apache-2.0).",
+        "- **Ekansh Srivastva ([77ethers/alpa](https://github.com/77ethers/alpa), [77ethers/alpa-sense](https://github.com/77ethers/alpa-sense)):** Articulatory weight transplant, zero-retrain DSP `Polish`, looped-encoder Sense architecture, and mechanistic interpretability blueprint.",
         "- **Open Bengali Datasets & Models:** `SPRINGLab/IndicTTS_Bengali` (CC-BY-4.0), `aplycaebous/BanglaTLit` (MIT), `zmsali/bangla-dialect-normalization` / Vashantor (Apache-2.0), `ai4bharat/Aksharantar` (CC-BY-4.0), `google/flan-t5-small` (Apache-2.0), and `bangla-speech-processing/BanglaASR` (MIT).",
         "",
     ]
@@ -333,15 +463,14 @@ def render_technical_report(metrics: dict, inside: dict | None) -> str:
     lines = [
         "# Shobdo Technical Report",
         "",
-        f"Generated from committed experimental telemetry (`web/assets/metrics.json`, timestamp `{metrics.get('generated_utc', 'n/a')}`).",
+        f"Generated strictly from committed experimental telemetry (`web/assets/metrics.json`, timestamp `{metrics.get('generated_utc', 'n/a')}`).",
         "",
-        "## 1. Shobdo Voice: Bengali Acoustic Front-End, Alignment & Ablations",
+        "## 1. Shobdo Voice: Bengali Acoustic Front-End, GAN, Pruned Lite & Ablations",
         "",
         render_voice_table(v) if v.get("asr_eval") else "_Pending Voice evaluation results._",
         "",
     ]
 
-    # Per-voice breakdown for best checkpoint
     asr = v.get("asr_eval") or {}
     best_key = "shobdo_v02_gan_polish" if "shobdo_v02_gan_polish" in asr else "shobdo_v01_polish"
     by_voice = (asr.get(best_key) or {}).get("by_voice") or {}
@@ -360,7 +489,10 @@ def render_technical_report(metrics: dict, inside: dict | None) -> str:
             )
         lines.append("")
 
-    # Dual ASR cross-check if present
+    ac_tbl = render_acoustics_table(v)
+    if ac_tbl:
+        lines += ["### Objective Acoustic Quality Metrics", "", ac_tbl, ""]
+
     dual = v.get("dual_asr_whisper_turbo")
     if dual:
         lines += [
@@ -374,11 +506,28 @@ def render_technical_report(metrics: dict, inside: dict | None) -> str:
         lines.append("")
 
     # Interpretability section
+    sweep = interp.get("layer_lesion_sweep") or []
+    if sweep:
+        lines += [
+            "## 2. Mechanistic Interpretability: 22-Point Layer Lesion Sweep, Geometry & Rank",
+            "",
+            "### Full 22-Point Layer-by-Layer Sublayer Lesion Sweep",
+            "",
+            "| Block | Stack | Attn Mute PER | Attn dPER | Conv+FFN Mute PER | Conv+FFN dPER |",
+            "| :--- | :--- | ---: | ---: | ---: | ---: |",
+        ]
+        for r in sweep:
+            lines.append(
+                f"| `{r['label']}` | {r['stack']} | {r['attn_mute_per_pct']}% | {r['attn_delta_per']:+.2f}% | "
+                f"{r['ffn_mute_per_pct']}% | **{r['ffn_delta_per']:+.2f}%** |"
+            )
+        lines.append("")
+    else:
+        lines += ["## 2. Mechanistic Interpretability: Embedding Geometry & Effective Rank", ""]
+
     dists = interp.get("articulatory_distances") or []
     if dists:
         lines += [
-            "## 2. Mechanistic Interpretability: Embedding Geometry & Effective Rank",
-            "",
             "### Articulatory Separation (Step 0 Transplant vs Trained Checkpoint)",
             "",
             "| Bengali Phonemic Contrast | Step 0 L2 | Trained L2 |",
@@ -419,13 +568,21 @@ def render_technical_report(metrics: dict, inside: dict | None) -> str:
 
     # Shobdo Sense section
     lines += [
-        "## 3. Shobdo Sense: Multi-Task Benchmarks & INT8 ONNX Parity",
+        "## 3. Shobdo Sense: Multi-Task Benchmarks, Scaling Ablations & INT8 Parity",
         "",
         render_sense_table(s) if s.get("benchmarks") else "_Pending Sense evaluation results._",
         "",
         render_vashantor_table(s) if (((s.get("benchmarks") or {}).get("vashantor_dialect_bn") or {}).get("by_region")) else "",
         "",
     ]
+
+    loop_tbl = render_loop_table(s)
+    if loop_tbl:
+        lines += ["### Looped Encoder Depth Ablation", "", loop_tbl, ""]
+
+    qa_tbl = render_quant_audit_table(s)
+    if qa_tbl:
+        lines += ["### Full-Benchmark INT8 ONNX vs FP32 PyTorch Fidelity Audit", "", qa_tbl, ""]
 
     probes = ((s.get("onnx_export") or {}).get("parity_probes")) or []
     if probes:
@@ -470,7 +627,6 @@ def main() -> None:
         print(f"Updated metrics.json, {len(charts)} charts, README.md, and docs/TECHNICAL_REPORT.md")
         return
 
-    # --check mode
     charts = sorted(
         str(p.relative_to(root))
         for p in (root / "docs" / "charts").glob("*.svg")

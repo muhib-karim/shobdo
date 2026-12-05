@@ -1,24 +1,30 @@
 /**
- * Client-side Shobdo Voice ONNX Runtime Web inference engine (4.5M params, ~18 MB, 24 kHz mono).
- * Downloads the model once, caches it via Browser Cache API, and synthesizes locally on CPU/WASM.
+ * Client-side Shobdo Voice ONNX Runtime Web inference engine (24 kHz mono).
+ * Supports both Full Flagship (4.53M params) and Pruned Lite (3.79M, zero acoustic attention) variants.
+ * Downloads weights once, caches locally via Browser Cache API, and synthesizes on CPU/WASM.
  * License: Apache-2.0
  */
 
 import { phonemize, traceText } from "./phonology.js";
 
-const CACHE_NAME = "shobdo-models-v1";
+export const CACHE_NAME = "shobdo-models-v2";
 
-async function fetchCachedArrayBuffer(url, onProgress) {
+const VARIANT_FILES = {
+  full: { onnx: "shobdo-voice-v0.1.onnx", json: "shobdo-voice-v0.1.json", label: "Full Flagship Voice" },
+  lite: { onnx: "shobdo-voice-lite-v0.1.onnx", json: "shobdo-voice-lite-v0.1.json", label: "Pruned Lite Voice" },
+};
+
+async function fetchCachedArrayBuffer(url, label, onProgress) {
   if (typeof caches !== "undefined") {
     try {
       const cache = await caches.open(CACHE_NAME);
       const cached = await cache.match(url);
       if (cached) {
-        if (onProgress) onProgress(100, "Loaded from browser cache");
+        if (onProgress) onProgress(100, `${label} loaded from browser cache`);
         return await cached.arrayBuffer();
       }
     } catch (_) {
-      // Cache API unavailable (e.g. private browsing); fall through to network fetch.
+      // Cache API unavailable in private browsing; fall through to network fetch.
     }
   }
 
@@ -39,7 +45,7 @@ async function fetchCachedArrayBuffer(url, onProgress) {
       received += value.byteLength;
       if (onProgress && total > 0) {
         const pct = Math.min(99, Math.round((100 * received) / total));
-        onProgress(pct, `Downloading model (${(received / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB)`);
+        onProgress(pct, `Downloading ${label} (${(received / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB)`);
       }
     }
     bytes = new Uint8Array(received);
@@ -56,63 +62,108 @@ async function fetchCachedArrayBuffer(url, onProgress) {
       await cache.put(url, new Response(bytes.buffer.slice(0), { headers: { "Content-Type": "application/octet-stream" } }));
     } catch (_) {}
   }
-  if (onProgress) onProgress(100, "Model ready locally");
+  if (onProgress) onProgress(100, `${label} ready locally`);
   return bytes.buffer;
+}
+
+export async function inspectModelCache() {
+  if (typeof caches === "undefined") return { supported: false, entries: [], totalBytes: 0 };
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    const keys = await cache.keys();
+    const entries = [];
+    let totalBytes = 0;
+    for (const req of keys) {
+      const resp = await cache.match(req);
+      if (!resp) continue;
+      const buf = await resp.arrayBuffer();
+      const name = new URL(req.url).pathname.split("/").pop() || req.url;
+      entries.push({ name, bytes: buf.byteLength });
+      totalBytes += buf.byteLength;
+    }
+    return { supported: true, entries, totalBytes };
+  } catch (_) {
+    return { supported: false, entries: [], totalBytes: 0 };
+  }
+}
+
+export async function clearModelCache() {
+  if (typeof caches === "undefined") return false;
+  try {
+    await caches.delete("shobdo-models-v1");
+    return await caches.delete(CACHE_NAME);
+  } catch (_) {
+    return false;
+  }
 }
 
 export class ShobdoVoiceEngine {
   constructor(basePath = "./models") {
     this.basePath = basePath;
-    this.session = null;
-    this.meta = null;
-    this.loadingPromise = null;
+    this.sessions = {};
+    this.metas = {};
+    this.loadingPromises = {};
   }
 
-  async ensureLoaded(onProgress) {
-    if (this.session) return this.meta;
-    if (this.loadingPromise) return this.loadingPromise;
+  async hasVariant(variant = "lite") {
+    const spec = VARIANT_FILES[variant];
+    if (!spec) return false;
+    try {
+      const resp = await fetch(`${this.basePath}/${spec.json}`, { method: "HEAD" });
+      return resp.ok;
+    } catch (_) {
+      return false;
+    }
+  }
 
-    this.loadingPromise = (async () => {
+  async ensureLoaded(variant = "full", onProgress = null) {
+    const key = VARIANT_FILES[variant] ? variant : "full";
+    if (this.sessions[key]) return this.metas[key];
+    if (this.loadingPromises[key]) return this.loadingPromises[key];
+
+    const spec = VARIANT_FILES[key];
+    this.loadingPromises[key] = (async () => {
       const ort = window.ort;
       if (!ort) throw new Error("ONNX Runtime Web (ort) did not load.");
       ort.env.wasm.numThreads = 1;
       ort.env.wasm.simd = true;
 
-      if (onProgress) onProgress(5, "Loading voice metadata");
-      const metaResp = await fetch(`${this.basePath}/shobdo-voice-v0.1.json`);
-      if (!metaResp.ok) throw new Error(`Voice metadata missing (HTTP ${metaResp.status})`);
-      this.meta = await metaResp.json();
+      if (onProgress) onProgress(5, `Loading ${spec.label} metadata`);
+      const metaResp = await fetch(`${this.basePath}/${spec.json}`);
+      if (!metaResp.ok) throw new Error(`${spec.label} metadata missing (HTTP ${metaResp.status})`);
+      this.metas[key] = await metaResp.json();
 
-      const buf = await fetchCachedArrayBuffer(`${this.basePath}/shobdo-voice-v0.1.onnx`, onProgress);
-      if (onProgress) onProgress(99, "Initializing local WASM voice engine");
-      this.session = await ort.InferenceSession.create(buf, {
+      const buf = await fetchCachedArrayBuffer(`${this.basePath}/${spec.onnx}`, spec.label, onProgress);
+      if (onProgress) onProgress(99, `Initializing ${spec.label} WASM engine`);
+      this.sessions[key] = await ort.InferenceSession.create(buf, {
         executionProviders: ["wasm"],
         graphOptimizationLevel: "all",
       });
-      if (onProgress) onProgress(100, "Voice ready locally");
-      return this.meta;
+      if (onProgress) onProgress(100, `${spec.label} ready locally`);
+      return this.metas[key];
     })();
 
     try {
-      return await this.loadingPromise;
+      return await this.loadingPromises[key];
     } catch (err) {
-      this.loadingPromise = null;
+      this.loadingPromises[key] = null;
       throw err;
     }
   }
 
   splitUtterances(text) {
-    // Split long passages cleanly on danda/period/question/exclamation while staying under max_tokens
     const raw = text.trim();
     if (!raw) return [];
     const parts = raw.split(/(?<=[।|.?!॥])\s+/).map((s) => s.trim()).filter(Boolean);
     return parts.length ? parts : [raw];
   }
 
-  async synthesize(text, { voice = "female", speed = 1.0, pitchShift = 0.0, pitchRange = 1.0 } = {}, onProgress) {
-    await this.ensureLoaded(onProgress);
+  async synthesize(text, { voice = "female", speed = 1.0, pitchShift = 0.0, pitchRange = 1.0, variant = "full" } = {}, onProgress) {
+    const key = VARIANT_FILES[variant] ? variant : "full";
+    const meta = await this.ensureLoaded(key, onProgress);
+    const session = this.sessions[key];
     const ort = window.ort;
-    const voiceIdx = Math.max(0, this.meta.voices.indexOf(voice));
+    const voiceIdx = Math.max(0, meta.voices.indexOf(voice));
     const chunks = this.splitUtterances(text);
     const audioPieces = [];
     const allTokens = [];
@@ -132,7 +183,7 @@ export class ShobdoVoiceEngine {
       };
 
       const t0 = performance.now();
-      const out = await this.session.run(feeds);
+      const out = await session.run(feeds);
       totalWallMs += performance.now() - t0;
 
       const pcm = new Float32Array(out.audio.data);
@@ -142,9 +193,8 @@ export class ShobdoVoiceEngine {
         allTokens.push(ph.symbols[i]);
         allDurations.push(durs[i] || 0);
       }
-      // Small silence gap between sentences (140 ms)
       if (chunks.length > 1) {
-        audioPieces.push(new Float32Array(Math.round(this.meta.sample_rate * 0.14)));
+        audioPieces.push(new Float32Array(Math.round(meta.sample_rate * 0.14)));
       }
     }
 
@@ -156,13 +206,14 @@ export class ShobdoVoiceEngine {
       off += piece.length;
     }
 
-    const audioSec = merged.length / this.meta.sample_rate;
+    const audioSec = merged.length / meta.sample_rate;
     const rtf = audioSec / Math.max(totalWallMs / 1000, 1e-4);
     const trace = traceText(text);
     return {
       pcm: merged,
-      sampleRate: this.meta.sample_rate,
-      hop: this.meta.hop,
+      sampleRate: meta.sample_rate,
+      hop: meta.hop,
+      variant: key,
       tokens: allTokens,
       durations: allDurations,
       audioSec,

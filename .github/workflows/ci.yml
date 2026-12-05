@@ -20,8 +20,8 @@ jobs:
         run: |
           python3 - <<'PY'
           import inspect
-          from tests import test_phonology, test_sense_frontend, test_repo_contracts
-          for mod in (test_phonology, test_sense_frontend, test_repo_contracts):
+          from tests import test_phonology, test_sense_frontend, test_repo_contracts, test_sdk
+          for mod in (test_phonology, test_sense_frontend, test_repo_contracts, test_sdk):
               for name, fn in inspect.getmembers(mod, inspect.isfunction):
                   if name.startswith("test_"):
                       fn()
