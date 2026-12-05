@@ -514,7 +514,9 @@ def main():
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    use_bf16 = device.type == "cuda" and torch.cuda.is_bf16_supported()
+    # Hardware bfloat16 requires sm_80+ (Ampere/Ada/Hopper); on T4 (sm_75) use native FP16 Tensor Cores + GradScaler
+    # (T5 embeddings are scaled to 1/sqrt(d_model) and GeGLU runs in FP32 so FP16 Tensor Cores stay 100% finite).
+    use_bf16 = device.type == "cuda" and torch.cuda.get_device_capability(device)[0] >= 8
     amp_dtype = torch.bfloat16 if use_bf16 else (torch.float16 if device.type == "cuda" else None)
     scaler = torch.amp.GradScaler("cuda", enabled=(device.type == "cuda" and amp_dtype == torch.float16))
     print(f"Device={device} amp_dtype={amp_dtype} grad_scaler={scaler.is_enabled()}", flush=True)
