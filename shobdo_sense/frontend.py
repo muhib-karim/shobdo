@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 from functools import lru_cache
-import hashlib, json, unicodedata
+import hashlib, json, re, unicodedata
 
 FRONTEND_VERSION, FEATURE_DIM = 1, 20
 PAD, BOS, EOS, UNK = "<pad>", "<bos>", "<eos>", "<unk>"
@@ -80,5 +80,31 @@ def encode_source(text: str, mode: str, max_len: int = 256) -> tuple[list[int], 
 
 _META_ID = {"frontend": "shobdo-sense", "version": FRONTEND_VERSION, "symbols": list(SYMBOLS), "feature_dim": FEATURE_DIM}
 _META_FP = hashlib.sha256(json.dumps(_META_ID, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+_LATIN_WORD_RE = re.compile(r"[A-Za-z]{2,}")
+
+def mix_latin_bias_ids(text: str, pieces: list[str] | tuple[str, ...]) -> list[int]:
+    """Return sorted SentencePiece IDs (>2) anchoring source Latin words during <mix> decoding."""
+    words = _LATIN_WORD_RE.findall(text)
+    if not words: return []
+    p2i = {p: i for i, p in enumerate(pieces) if i > 2}
+    ids: set[int] = set()
+    for w in words:
+        for v in (w, w.lower(), w.capitalize()):
+            hit = False
+            for key in ("\u2581" + v, v):
+                if (tid := p2i.get(key)) is not None:
+                    ids.add(tid); hit = True
+            if not hit:
+                for cand in ("\u2581" + v, v):
+                    pos, seg = 0, []
+                    while pos < len(cand):
+                        best = None
+                        for end in range(len(cand), pos + 1, -1):
+                            if (tid := p2i.get(cand[pos:end])) is not None:
+                                best = (end, tid); break
+                        if best is None: seg = []; break
+                        pos, tid = best; seg.append(tid)
+                    if seg: ids.update(seg); break
+    return sorted(ids)
 
 def frontend_meta() -> dict: return {**_META_ID, "symbols": list(SYMBOLS), "fingerprint": _META_FP}

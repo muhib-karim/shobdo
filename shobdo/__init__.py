@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 from array import array
-import json, sys, wave
+import json, sys, unicodedata, wave
 from pathlib import Path
 from shobdo._version import __model_schema_version__, __version__
 from shobdo_voice.text import Phonemized, phonemize, trace_text
@@ -80,23 +80,33 @@ class SenseONNX:
 
     @staticmethod
     def _decode_sp(ids: list[int], pieces: list[str]) -> str:
-        return "".join(pieces[i] for i in ids if 3 < i < len(pieces)).replace("\u2581", " ").strip()
+        raw = unicodedata.normalize("NFC", "".join(pieces[i] for i in ids if 2 < i < len(pieces)).replace("\u2581", " ").strip())
+        if "\u09bc" in raw:
+            raw = raw.replace("\u09a1\u09bc", "\u09dc").replace("\u09a2\u09bc", "\u09dd").replace("\u09af\u09bc", "\u09df")
+        return raw
 
-    def run(self, text: str, mode: str = "<bn>", max_new_tokens: int = 128) -> str:
+    def run(self, text: str, mode: str = "<bn>", max_new_tokens: int = 128, mix_bias: float = 1.5) -> str:
         import numpy as np
-        from shobdo_sense.frontend import encode_source
+        from shobdo_sense.frontend import MODE_MIX, encode_source, mix_latin_bias_ids
         cfg = self.meta["config"]
         ids, feats = encode_source(text, mode, cfg["max_src_len"])
         src_mask = np.ones((1, len(ids)), dtype=np.float32)
         cross = self.enc.run(None, {"src_ids": np.array([ids], dtype=np.int64), "src_feats": np.array([feats], dtype=np.float32), "src_mask": src_mask})
-        n_layers, eos_id, cur_tok, gen = int(cfg["dec_layers"]), int(cfg["eos_id"]), int(cfg["bos_id"]), []
+        n_layers, pad_id, eos_id, cur_tok, gen = int(cfg["dec_layers"]), int(cfg.get("pad_id", 0)), int(cfg["eos_id"]), int(cfg["bos_id"]), []
+        bias_ids = mix_latin_bias_ids(text, self.tok["pieces"]) if (mode == MODE_MIX and mix_bias != 0.0) else []
         past = [np.zeros((1, int(cfg["dec_n_heads"]), 0, int(cfg["dec_d_kv"])), dtype=np.float32) for _ in range(2 * n_layers)]
         base = {"src_mask": src_mask, **{f"cross_{'kv'[o]}_{i}": cross[2 * i + o] for i in range(n_layers) for o in (0, 1)}}
         tok_buf, step_buf = np.empty((1, 1), dtype=np.int64), np.empty((1,), dtype=np.int64)
         for step in range(min(max_new_tokens, int(cfg["max_tgt_len"]) - 1)):
             tok_buf[0, 0], step_buf[0] = cur_tok, step
             outs = self.dec.run(None, {**base, "token_id": tok_buf, "step_pos": step_buf, **{f"past_{'kv'[o]}_{i}": past[2 * i + o] for i in range(n_layers) for o in (0, 1)}})
-            if (nxt := int(np.argmax(outs[0][0]))) == eos_id: break
+            logits = outs[0][0]
+            if bias_ids or pad_id >= 0 or step == 0:
+                logits = logits.copy()
+                if pad_id >= 0: logits[pad_id] = -1e9
+                if step == 0: logits[eos_id] = -1e9
+                if bias_ids: logits[bias_ids] += mix_bias
+            if (nxt := int(np.argmax(logits))) == eos_id: break
             gen.append(nxt); cur_tok = nxt; past = outs[1:]
         return self._decode_sp(gen, self.tok["pieces"])
 

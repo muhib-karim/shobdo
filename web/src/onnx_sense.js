@@ -4,7 +4,7 @@
  * License: Apache-2.0
  */
 
-import { decodeSentencePiece, encodeSenseSource, FEATURE_DIM } from "./sense_frontend.js";
+import { decodeSentencePiece, encodeSenseSource, FEATURE_DIM, mixLatinBiasIds } from "./sense_frontend.js";
 import { fetchCachedBuffer } from "./shared.js";
 
 const yieldFrame = () => new Promise((r) =>
@@ -47,7 +47,7 @@ export class ShobdoSenseEngine {
     try { return await this.loading; } catch (err) { this.loading = null; throw err; }
   }
 
-  async run(text, mode, { maxNewTokens = 128, onToken = null, onProgress = null } = {}) {
+  async run(text, mode, { maxNewTokens = 128, mixBias = 1.5, onToken = null, onProgress = null } = {}) {
     await this.ensureLoaded(onProgress);
     const ort = window.ort, c = this.meta.config, t0 = performance.now();
     const { ids, feats } = encodeSenseSource(text, mode, this.meta.frontend.symbols, c.max_src_len);
@@ -74,9 +74,14 @@ export class ShobdoSenseEngine {
 
     let curTok = c.bos_id, lastPaint = 0, paintedLen = 0;
     const generated = [], stepLimit = Math.min(maxNewTokens, c.max_tgt_len - 1);
+    const padId = c.pad_id ?? 0;
+    const biasIds = mode === "<mix>" && mixBias !== 0 ? mixLatinBiasIds(text, this.tok.pieces) : [];
     for (let step = 0; step < stepLimit; step++) {
       tokBuf[0] = BigInt(curTok); posBuf[0] = BigInt(step);
       const decOut = await this.decSession.run(decFeeds), logits = decOut.logits.data;
+      if (padId >= 0) logits[padId] = -1e9;
+      if (step === 0) logits[c.eos_id] = -1e9;
+      for (let b = 0; b < biasIds.length; b++) logits[biasIds[b]] += mixBias;
       let bestId = 0, bestVal = -Infinity;
       for (let j = 0; j < logits.length; j++) if (logits[j] > bestVal) { bestVal = logits[j]; bestId = j; }
       if (bestId === c.eos_id) break;

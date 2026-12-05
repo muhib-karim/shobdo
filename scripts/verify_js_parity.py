@@ -8,7 +8,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from shobdo_sense.frontend import MODE_BN, MODE_DIALECT, MODE_FIX, MODE_MIX, SYMBOLS as S_SYMS, encode_source
+from shobdo import SenseONNX
+from shobdo_sense.frontend import MODE_BN, MODE_DIALECT, MODE_FIX, MODE_MIX, SYMBOLS as S_SYMS, encode_source, mix_latin_bias_ids
 from shobdo_voice.text import phonemize
 
 VOICE_SENTENCES = [
@@ -31,9 +32,16 @@ SENSE_CASES = [
 def main():
     py_voice = {s: {"ids": list(p.ids), "weights": list(p.weight)} for s in VOICE_SENTENCES for p in (phonemize(s),)}
     py_sense = [{"mode": m, "text": t, "ids": ids, "feats": feats} for m, t in SENSE_CASES for ids, feats in (encode_source(t, m),)]
+    tok_path = ROOT / "web" / "models" / "shobdo-sense-tokenizer.json"
+    pieces = json.loads(tok_path.read_text(encoding="utf-8"))["pieces"] if tok_path.exists() else ["<pad>", "</s>", "<unk>", "[Barishal]", "\u2581office", "\u2581meeting"]
+    mix_probes = ["kal amar office e meeting ache", "deploy korbo Kubernetes e", "আমি বাংলায় গান গাই"]
+    py_mix = {t: mix_latin_bias_ids(t, pieces) for t in mix_probes}
+    nfc_pieces = ["<pad>", "</s>", "<unk>", "[Barishal]", "\u2581বা\u09a1\u09bcি", "\u2581খে\u09af\u09bcেছ"]
+    py_nfc = SenseONNX._decode_sp([3, 4, 5], nfc_pieces)
     js = f"""
+import fs from 'node:fs';
 import {{ phonemize }} from './web/src/phonology.js';
-import {{ encodeSenseSource }} from './web/src/sense_frontend.js';
+import {{ decodeSentencePiece, encodeSenseSource, mixLatinBiasIds }} from './web/src/sense_frontend.js';
 const pyVoice = {json.dumps(py_voice, ensure_ascii=False)};
 for (const [sent, exp] of Object.entries(pyVoice)) {{
   const got = phonemize(sent);
@@ -48,7 +56,20 @@ for (const item of pySense) {{
     console.error('SENSE MISMATCH:', item.text); process.exit(1);
   }}
 }}
-console.log('PARITY OK: ' + Object.keys(pyVoice).length + ' voice sentences + ' + pySense.length + ' sense probes.');
+const tokPath = './web/models/shobdo-sense-tokenizer.json';
+const pieces = fs.existsSync(tokPath) ? JSON.parse(fs.readFileSync(tokPath, 'utf8')).pieces : ["<pad>", "</s>", "<unk>", "[Barishal]", "\\u2581office", "\\u2581meeting"];
+const pyMix = {json.dumps(py_mix, ensure_ascii=False)};
+for (const [txt, exp] of Object.entries(pyMix)) {{
+  const got = mixLatinBiasIds(txt, pieces);
+  if (JSON.stringify(got) !== JSON.stringify(exp)) {{
+    console.error('MIX BIAS MISMATCH:', txt, exp, got); process.exit(1);
+  }}
+}}
+const nfcGot = decodeSentencePiece([3, 4, 5], {json.dumps(nfc_pieces, ensure_ascii=False)});
+if (nfcGot !== {json.dumps(py_nfc, ensure_ascii=False)}) {{
+  console.error('NFC DECODE MISMATCH:', nfcGot); process.exit(1);
+}}
+console.log('PARITY OK: ' + Object.keys(pyVoice).length + ' voice sentences + ' + pySense.length + ' sense probes + ' + Object.keys(pyMix).length + ' mix-bias probes + NFC decode.');
 """
     subprocess.check_call(["node", "--input-type=module", "-e", js], cwd=str(ROOT))
 

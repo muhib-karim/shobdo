@@ -37,3 +37,23 @@ def test_nukta_canonicalization_in_sense():
     ids1, _ = encode_source("বা\u09a1\u09bcি", MODE_FIX)
     ids2, _ = encode_source("বা\u09dcি", MODE_FIX)
     assert ids1 == ids2
+
+
+def test_mix_latin_bias_ids_exact_and_subword():
+    from shobdo_sense.frontend import mix_latin_bias_ids
+
+    pieces = ["<pad>", "</s>", "<unk>", "\u2581office", "office", "\u2581meet", "ing", "\u2581কাল", "a"]
+    ids = mix_latin_bias_ids("kal amar office e meeting ache", pieces)
+    assert 3 in ids and 4 in ids
+    assert 5 in ids and 6 in ids
+    assert all(bad not in ids for bad in (0, 1, 2, 7, 8))
+    assert mix_latin_bias_ids("আমি বাংলায় গান গাই", pieces) == []
+
+
+def test_sense_decode_nfc_normalization():
+    from shobdo import SenseONNX
+
+    pieces = ["<pad>", "</s>", "<unk>", "[Barishal]", "\u2581বা\u09a1\u09bcি", "\u2581খে\u09af\u09bcেছ"]
+    out = SenseONNX._decode_sp([3, 4, 5], pieces)
+    assert out == "[Barishal] বা\u09dcি খে\u09dfেছ"
+    assert "\u09bc" not in out

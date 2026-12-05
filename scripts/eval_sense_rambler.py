@@ -57,7 +57,7 @@ def score_lists(refs: list[str], hyps: list[str]) -> dict:
 
 def decode_pieces(tok_json: dict, ids: list[int]) -> str:
     pieces = tok_json["pieces"]
-    return "".join(pieces[i] for i in ids if 0 <= i < len(pieces) and i not in (0, 1, 2)).replace("\u2581", " ").strip()
+    return normalize_input("".join(pieces[i] for i in ids if 2 < i < len(pieces)).replace("\u2581", " "))
 
 
 def run_onnx_eval(models_dir: Path, eval_jsonl: Path, output: Path, limit: int = 200) -> dict:
