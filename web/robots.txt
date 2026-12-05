@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://muhib-karim.github.io/shobdo/sitemap.xml
