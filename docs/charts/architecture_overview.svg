@@ -13,13 +13,13 @@
   <line x1="202" y1="157" x2="220" y2="157" stroke="#B62E2C" stroke-width="1.8"/>
   <polygon points="222,157 215,153 215,161" fill="#B62E2C"/>
   <rect x="224" y="118" width="156" height="78" rx="6" fill="#F7F5EF" stroke="#D8D1C4"/>
-  <text x="234" y="138" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#15181C">6L Encoder + Dur</text>
+  <text x="234" y="138" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#15181C">4L Encoder + Dur</text>
   <text x="234" y="157" font-family="Inter, sans-serif" font-size="11" fill="#525A64">46 phonemes, articulatory</text>
   <text x="234" y="173" font-family="Inter, sans-serif" font-size="11" fill="#525A64">seeded from tiny-voca</text>
   <line x1="382" y1="157" x2="400" y2="157" stroke="#B62E2C" stroke-width="1.8"/>
   <polygon points="402,157 395,153 395,161" fill="#B62E2C"/>
   <rect x="404" y="118" width="156" height="78" rx="6" fill="#F7F5EF" stroke="#D8D1C4"/>
-  <text x="414" y="138" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#15181C">3L Prosody Stack</text>
+  <text x="414" y="138" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#15181C">2L Prosody Stack</text>
   <text x="414" y="157" font-family="Inter, sans-serif" font-size="11" fill="#525A64">Log F0, voicing logit,</text>
   <text x="414" y="173" font-family="Inter, sans-serif" font-size="11" fill="#525A64">frame RMS energy</text>
   <line x1="562" y1="157" x2="580" y2="157" stroke="#B62E2C" stroke-width="1.8"/>

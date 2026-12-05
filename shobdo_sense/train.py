@@ -146,12 +146,12 @@ def collate_sense(batch: list[dict]) -> dict:
 
 
 @torch.no_grad()
-def eval_val_loss(model: ShobdoSenseModel, loader: DataLoader, device: torch.device, amp_dtype: torch.dtype = torch.float16) -> float:
+def eval_val_loss(model: ShobdoSenseModel, loader: DataLoader, device: torch.device, use_bf16: bool = False) -> float:
     model.eval()
     tot_loss = 0.0
     tot_tok = 0
     for batch in loader:
-        with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=device.type == "cuda"):
+        with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
             logits = model(
                 batch["src_ids"].to(device),
                 batch["src_feats"].to(device),
@@ -490,10 +490,9 @@ def main():
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    # Flan-T5 GeGLU activations overflow float16 (max 65504); use bfloat16 on Ampere+/Ada or exact float32 on T4.
     use_bf16 = device.type == "cuda" and torch.cuda.is_bf16_supported()
-    amp_dtype = torch.bfloat16 if use_bf16 else torch.float16
-    scaler = torch.amp.GradScaler("cuda", enabled=(device.type == "cuda" and not use_bf16))
-    print(f"Device={device} amp_dtype={amp_dtype} grad_scaler={scaler.is_enabled()}", flush=True)
+    print(f"Device={device} precision={'bfloat16' if use_bf16 else 'float32'}", flush=True)
 
     args.output.mkdir(parents=True, exist_ok=True)
     sp_path = train_tokenizer(args.data_dir / "train.jsonl", args.output / "tok", vocab_size=8192)
@@ -538,7 +537,7 @@ def main():
     while step < args.steps:
         for batch in train_loader:
             micro += 1
-            with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=device.type == "cuda"):
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
                 logits = model(
                     batch["src_ids"].to(device, non_blocking=True),
                     batch["src_feats"].to(device, non_blocking=True),
@@ -548,11 +547,11 @@ def main():
                 labels = batch["labels"].to(device, non_blocking=True)
                 loss = F.cross_entropy(logits.view(-1, logits.size(-1)), labels.view(-1), ignore_index=-100, label_smoothing=0.05) / args.grad_accum
 
-            if scaler.is_enabled():
-                scaler.scale(loss).backward()
-            else:
-                loss.backward()
-            running_loss += float(loss.item())
+            loss_val = float(loss.item())
+            if not math.isfinite(loss_val):
+                raise RuntimeError(f"Non-finite training loss at step {step} micro {micro}: {loss_val}")
+            loss.backward()
+            running_loss += loss_val
 
             if micro % args.grad_accum != 0:
                 continue
@@ -562,26 +561,20 @@ def main():
             optimizer.param_groups[0]["lr"] = args.lr * sc
             optimizer.param_groups[1]["lr"] = args.lr * 0.65 * sc
 
-            if scaler.is_enabled():
-                scaler.unscale_(optimizer)
-                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-                scaler.step(optimizer)
-                scaler.update()
-            else:
-                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-                optimizer.step()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            optimizer.step()
             optimizer.zero_grad(set_to_none=True)
 
-            if step % 250 == 0 or step == args.steps:
-                denom = 250.0 if step % 250 == 0 else max(step % 250, 1)
+            if step % 200 == 0 or step == args.steps:
+                denom = 200.0 if step % 200 == 0 else max(step % 200, 1)
                 avg_tr = running_loss / denom
                 running_loss = 0.0
                 print(f"[step {step}/{args.steps}] train_loss={avg_tr:.4f} lr={optimizer.param_groups[0]['lr']:.2e} elapsed={time.time()-t0:.0f}s", flush=True)
 
-            if step % 2500 == 0 or step == args.steps:
-                vl = eval_val_loss(model, val_loader, device, amp_dtype)
+            if step % 2000 == 0 or step == args.steps:
+                vl = eval_val_loss(model, val_loader, device, use_bf16)
                 print(f"  [VAL step {step}] val_nll={vl:.4f} best={best_val:.4f}", flush=True)
-                if vl < best_val:
+                if math.isfinite(vl) and vl < best_val:
                     best_val = vl
                     torch.save({"config": cfg.to_dict(), "step": step, "val_nll": vl, "model": {k: v.cpu() for k, v in model.state_dict().items()}}, args.output / "best.pt")
 
@@ -598,7 +591,7 @@ def main():
         for k in tail_ckpts[0]:
             soup[k] = sum(w * ck[k].float() for w, ck in zip(weights, tail_ckpts)).to(tail_ckpts[0][k].dtype)
         model.load_state_dict(soup)
-        soup_val = eval_val_loss(model, val_loader, device, amp_dtype)
+        soup_val = eval_val_loss(model, val_loader, device, use_bf16)
         print(f"[SOUP] 3-point SWA val_nll={soup_val:.4f} vs best_single={best_val:.4f}", flush=True)
         if soup_val <= best_val + 0.01:
             torch.save({"config": cfg.to_dict(), "step": step, "val_nll": soup_val, "model": soup}, args.output / "final_soup.pt")

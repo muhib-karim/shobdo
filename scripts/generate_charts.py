@@ -60,8 +60,8 @@ def build_architecture_svg(out_path: Path) -> None:
 
     voice_boxes = [
         (44, "Bengali Script", "Schwa deletion, harmony,\nphala, Hayes-Lahiri weight"),
-        (224, "6L Encoder + Dur", "46 phonemes, articulatory\nseeded from tiny-voca"),
-        (404, "3L Prosody Stack", "Log F0, voicing logit,\nframe RMS energy"),
+        (224, "4L Encoder + Dur", "46 phonemes, articulatory\nseeded from tiny-voca"),
+        (404, "2L Prosody Stack", "Log F0, voicing logit,\nframe RMS energy"),
         (584, "5L Acoustic Stack", "Complex cepstra + noise\nenvelope (no HiFi-GAN)"),
         (764, "Source-Filter + Polish", "Band-limited pulse train +\n24 kHz Bangla DSP Polish"),
     ]
