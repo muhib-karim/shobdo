@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+import gc
 import hashlib
 import io
 import json
@@ -51,8 +52,10 @@ def _ingest_multi_locale_corpus(cfg) -> tuple[Path, dict]:
     """Ingest clean-room IndicTTS (bn-IN) + SUBAK.KO studio (bn-BD, excl. YT) into unified 4-speaker Voice v2 layout."""
     from huggingface_hub import HfApi, hf_hub_download, snapshot_download
     import numpy as np
+    import pyarrow as pa
     import pyarrow.parquet as pq
     import soundfile as sf
+    import torch
     from scipy.signal import resample_poly
     from shobdo_voice.indictts import split_of
     from shobdo_voice.ingest import is_allowed_subak_row
@@ -112,6 +115,7 @@ def _ingest_multi_locale_corpus(cfg) -> tuple[Path, dict]:
                 "origin": "IndicTTS_Bengali", "locale": "bn-IN", "source_license": "CC-BY-4.0",
             })
             kept_counts[f"indictts_{spk}_{sp}"] += 1
+        del tbl; pa.default_memory_pool().release_unused(); gc.collect()
 
     # 2. SUST-CSE-Speech/SUBAK.KO (CC-BY-4.0, bn-BD clean Bangladeshi studio speech, excluding YouTube!)
     print("[wave-a-voice] Streaming SUST-CSE-Speech/SUBAK.KO clean bn-BD studio shards...", flush=True)
@@ -183,6 +187,7 @@ def _ingest_multi_locale_corpus(cfg) -> tuple[Path, dict]:
                 })
                 g_cnt[spk] += 1
                 kept_counts[f"subak_{spk}_{target_split}"] += 1
+            del tbl; pa.default_memory_pool().release_unused(); gc.collect()
 
     _add_subak(tr_shards, "train", cap_per_gender=2200)
     _add_subak(va_shards, "validation", cap_per_gender=120)
@@ -197,6 +202,11 @@ def _ingest_multi_locale_corpus(cfg) -> tuple[Path, dict]:
     for sp in ("train", "validation", "test"):
         atomic_jsonl(raw_dir / f"{sp}.jsonl", entries[sp])
     summary = {sp: dict(Counter(r["voice_id"] for r in entries[sp])) for sp in ("train", "validation", "test")}
+    del f0_ext, entries
+    pa.default_memory_pool().release_unused()
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
     print("[wave-a-voice] Multi-locale corpus ready:", json.dumps(summary), flush=True)
     return raw_dir, summary
 
@@ -392,9 +402,14 @@ def main() -> None:
     ])
     ann_summary = json.loads((ann_v2 / "summary.json").read_text(encoding="utf-8"))
 
-    # Also measure v1 vs v2 alignment acceptance on the exact same 240-clip IndicTTS slice for clean delta
-    from scripts.colab_wave_voice_and_interp import run_phonology_v2_alignment_benchmark
-    align_lift = run_phonology_v2_alignment_benchmark(limit=240)
+    # Also measure v1 vs v2 alignment acceptance in an isolated subprocess so wav2vec2 RAM is 100% freed before training
+    align_json = WORK / "align_lift.json"
+    _run_py([
+        sys.executable, "-c",
+        f"import json; from pathlib import Path; from scripts.colab_wave_voice_and_interp import run_phonology_v2_alignment_benchmark; "
+        f"Path({str(align_json)!r}).write_text(json.dumps(run_phonology_v2_alignment_benchmark(limit=240)), encoding='utf-8')",
+    ])
+    align_lift = json.loads(align_json.read_text(encoding="utf-8"))
 
     # 5. Transplant warm-start from Apache-2.0 n4ze3m/tiny-voca
     tiny_pt = Path(hf_hub_download("n4ze3m/tiny-voca", "tiny-voca.pt"))
@@ -404,6 +419,10 @@ def main() -> None:
     init_pro_p = WORK / "init_pro_v2.pt"
     torch.save(starting_checkpoint(src_ckpt, cfg_lite, origin, mode="articulatory"), init_lite_p)
     torch.save(starting_checkpoint(src_ckpt, cfg_pro, origin, mode="articulatory"), init_pro_p)
+    del src_ckpt
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
 
     # Scale training step targets by GPU class so we maximize convergence within wall-clock budget
     is_fast_gpu = ("A100" in gpu_name) or ("L4" in gpu_name)
@@ -423,7 +442,7 @@ def main() -> None:
         "--steps", str(lite_steps), "--gan-start", str(lite_gan_start), "--gan-ramp", "2500",
         "--batch-frames", "9000", "--max-batch", "32", "--learning-rate", "3e-4",
         "--save-every", "2000", "--keep-every", "4000", "--log-every", "100",
-        "--max-minutes", str(lite_mins), "--v2-losses", "--speaker-balanced",
+        "--max-minutes", str(lite_mins), "--v2-losses", "--speaker-balanced", "--no-preload", "--no-cache",
     ])
 
     # 7. Train Shobdo Voice v2 Pro-A SF+ (ExcitationResNet, acoustic_attention=True, Nasal+Flap+Margin+SpeakerBalanced + GAN)
@@ -435,7 +454,7 @@ def main() -> None:
         "--steps", str(pro_steps), "--gan-start", str(pro_gan_start), "--gan-ramp", "2500",
         "--batch-frames", "9000", "--max-batch", "32", "--learning-rate", "3e-4",
         "--save-every", "2000", "--keep-every", "4000", "--log-every", "100",
-        "--max-minutes", str(pro_mins), "--v2-losses", "--speaker-balanced", "--max-parameters", "6000000",
+        "--max-minutes", str(pro_mins), "--v2-losses", "--speaker-balanced", "--no-preload", "--no-cache", "--max-parameters", "6000000",
     ])
 
     # 8. Export REAL trained FP32 + Safe-INT8 ONNX models (<10.5 MB Lite, <14 MB Pro)

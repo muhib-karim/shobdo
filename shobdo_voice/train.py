@@ -205,7 +205,7 @@ def _build_parser():
         ("--log-every", dict(type=int, default=10)), ("--seed", dict(type=int, default=20261113)), ("--max-seconds", dict(type=float, default=3600)), ("--max-minutes", dict(type=float, default=0.0)),
         ("--deadline-file", dict(type=Path)), ("--deadline-margin", dict(type=float, default=300)), ("--resume", dict(type=Path)),
         ("--init-from", dict(type=Path)), ("--new-data", dict(action="store_true")), ("--stop-file", dict(type=Path)),
-        ("--recorded-voicing", dict(action="store_true")), ("--no-preload", dict(action="store_true")), ("--max-parameters", dict(type=int, default=5_000_000)),
+        ("--recorded-voicing", dict(action="store_true")), ("--no-preload", dict(action="store_true")), ("--no-cache", dict(action="store_true")), ("--max-parameters", dict(type=int, default=5_000_000)),
         ("--v2-losses", dict(action="store_true")), ("--speaker-balanced", dict(action="store_true")),
     ))
 
@@ -219,7 +219,7 @@ def main():
     ):
         if bad: p.error(msg)
     if a.max_minutes and a.max_minutes > 0:
-        a.max_seconds = min(a.max_seconds, a.max_minutes * 60.0)
+        a.max_seconds = a.max_minutes * 60.0
     sigterm_received = {"flag": False}
 
     def _on_sigterm(_sig, _frame):
@@ -236,12 +236,13 @@ def main():
     if time.time() >= deadline(): raise SystemExit("the cloud budget deadline has passed (or is too close); not starting")
     c = Config.load(a.config)
     torch.manual_seed(a.seed); torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = True
-    train, validation = AnnotatedDataset(a.train, c, voiced_vowels=not a.recorded_voicing), AnnotatedDataset(a.validation, c, voiced_vowels=not a.recorded_voicing)
+    train, validation = AnnotatedDataset(a.train, c, cache=not a.no_cache, voiced_vowels=not a.recorded_voicing), AnnotatedDataset(a.validation, c, cache=True, voiced_vowels=not a.recorded_voicing)
     check_leakage(train, validation)
     if train.annotation != validation.annotation: raise ValueError("train and validation manifests come from different annotation runs")
     if a.output.exists() and any(a.output.iterdir()) and not a.resume: raise FileExistsError("output directory is not empty; use --resume or a new directory")
     pool, val_idx = (balanced_indices(train, a.subset) if a.subset else list(range(len(train)))), balanced_indices(validation, a.validation_size)
-    if not a.no_preload: train.preload(pool); validation.preload(val_idx)
+    if not a.no_preload and not a.no_cache: train.preload(pool)
+    if not a.no_preload: validation.preload(val_idx)
     system, critics = TrainingSystem(c, use_v2_losses=a.v2_losses).to(a.device), Discriminators().to(a.device)
     count = sum(x.numel() for x in system.model.parameters())
     if count > a.max_parameters: raise ValueError(f"inference parameter budget exceeded: {count:,} > {a.max_parameters:,}")
