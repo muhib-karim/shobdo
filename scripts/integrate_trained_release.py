@@ -60,7 +60,9 @@ def integrate_release(telemetry_dir: Path, dist_models_dir: Path, release_tag: s
     }
     unpacked: dict[str, list[str]] = {}
     samples_dst = REPO_ROOT / "web" / "assets" / "samples"
+    web_models_dst = REPO_ROOT / "web" / "models"
     samples_dst.mkdir(parents=True, exist_ok=True)
+    web_models_dst.mkdir(parents=True, exist_ok=True)
     for fam, bpath in bundles.items():
         if bpath.is_file():
             files = _safe_extract_tar(bpath, dist_models_dir)
@@ -68,6 +70,8 @@ def integrate_release(telemetry_dir: Path, dist_models_dir: Path, release_tag: s
             for p in files:
                 if p.suffix == ".wav" and p.name.startswith("voice_v2_"):
                     shutil.copy2(p, samples_dst / p.name)
+                elif p.suffix in (".onnx", ".json") and p.stat().st_size < MAX_EDGE_BYTES:
+                    shutil.copy2(p, web_models_dst / p.name)
 
     # Build SHA-256 inventory for all trained v1.0.0 artifacts in dist_models_dir
     base_rel = f"https://github.com/muhib-karim/shobdo/releases/download/{release_tag}"
