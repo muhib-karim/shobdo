@@ -9,7 +9,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import Config
-from .text import PHONE_IDS, SYMBOL_TO_ID, VOWELS
+from .text import NASAL_VOWELS, PHONE_IDS, PHONE_IDS_V2, SYMBOL_TO_ID, SYMBOL_TO_ID_V2, VOWELS, VOWELS_V2
 
 def length_mask(lengths, size=None):
     return torch.arange(int(lengths.max()) if size is None else size, device=lengths.device)[None, :] < lengths[:, None]
@@ -131,7 +131,9 @@ def cepstrum_response(causal, anticausal, fft):
     spec = torch.fft.rfft(buf, dim=-1)
     return torch.polar(torch.exp(spec.real.clamp(-14, 6)), spec.imag)
 
-OPEN, STOPS, HISS = VOWELS + tuple("NnmylrR"), tuple("kgjwqtdpb"), tuple("cSs")
+OPEN, STOPS, HISS = VOWELS + tuple("Nnmylr"), tuple("kgjwqtdpb"), tuple("cSs")
+FLAPS = ("R",)
+NASALS_ALL = NASAL_VOWELS + ("oi~", "ou~")
 NO_PULSES, ALL_PULSES = -1e5, 1e6
 
 @dataclass(frozen=True)
@@ -143,7 +145,9 @@ class Polish:
     sharpen_from: int = 8
     sharpen_to: int = 40
     noise_cap: float = -15.0
+    nasal_noise_cap: float = -9.0
     treble: float = 4.0
+    f0_adaptive_knee_hz: float = 180.0
 
 class Shaping(NamedTuple):
     polish: Polish
@@ -151,13 +155,16 @@ class Shaping(NamedTuple):
     open: torch.Tensor
     vowel: torch.Tensor
     breath: torch.Tensor
+    nasal: torch.Tensor | None = None
+    flap: torch.Tensor | None = None
 
 def polish_limits(kind, voiced, p, ref):
     fill = lambda v: torch.full_like(ref, v)
-    lim = torch.where(kind == 1, fill(p.open_limit), fill(ALL_PULSES))
+    lim = torch.where((kind == 1) | (kind == 6), fill(p.open_limit), fill(ALL_PULSES))
     lim = torch.where(kind == 2, fill(p.consonant_limit), lim)
     lim = torch.where(kind == 3, fill(NO_PULSES), lim)
     lim = torch.where(kind == 4, torch.where(voiced, fill(p.consonant_limit), fill(NO_PULSES)), lim)
+    # kind == 5: retroflex flap R bypasses aggressive smoothing; keep pulses when voiced
     return torch.where((kind == 5) & ~voiced, fill(NO_PULSES), lim)
 
 def sharpen_masks(c, p, device=None):
@@ -188,12 +195,39 @@ def treble_kernel(gain_db, sample_rate, taps=129):
 def _seeded_noise(frame_lengths, hop, seed):
     return nn.utils.rnn.pad_sequence([torch.randn(int(n) * hop, generator=torch.Generator().manual_seed(seed + i)) for i, n in enumerate(frame_lengths)], batch_first=True)
 
+class ExcitationResNet(nn.Module):
+    """Pro-A SF+ residual excitation enhancer + 8-band aperiodicity predictor (<=25 MB INT8)."""
+
+    def __init__(self, channels: int = 192, n_bands: int = 8):
+        super().__init__()
+        self.conv1 = nn.Conv1d(channels, channels, 5, padding=2, groups=channels)
+        self.pw1 = nn.Linear(channels, channels)
+        self.conv2 = nn.Conv1d(channels, channels, 3, padding=1, groups=channels)
+        self.pw2 = nn.Linear(channels, channels)
+        self.ap_head = nn.Linear(channels, n_bands)
+        nn.init.zeros_(self.pw2.weight)
+        nn.init.zeros_(self.pw2.bias)
+
+    def forward(self, hidden: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        h = F.gelu(self.pw1(self.conv1(hidden.transpose(1, 2)).transpose(1, 2)))
+        delta = self.pw2(self.conv2(h.transpose(1, 2)).transpose(1, 2))
+        out = hidden + delta
+        aperiodicity = torch.sigmoid(self.ap_head(out))
+        return out, aperiodicity
+
+
 class SourceFilter(nn.Module):
     def __init__(self, c):
         super().__init__()
         self.config, self.harmonic_steps, self.noise_steps = c, c.hop // c.synth_hop, c.hop // c.noise_hop
         self.harmonic = nn.Linear(c.channels, c.cep_causal + c.cep_anti + self.harmonic_steps)
         self.noise = nn.Linear(c.channels, c.noise_cep + self.noise_steps)
+        # Schema v2 learned subframe flap gate (attenuates ballistic R closure without smearing)
+        self.flap_gate = nn.Linear(c.channels, self.harmonic_steps) if c.schema_version >= 2 else None
+        self.excitation_net = ExcitationResNet(c.channels, n_bands=8) if c.pro_mode == "sf_plus" else None
+        if self.flap_gate is not None:
+            nn.init.zeros_(self.flap_gate.weight)
+            nn.init.constant_(self.flap_gate.bias, 2.5)
         for head, level in ((self.harmonic, -1.5), (self.noise, -2.5)):
             nn.init.zeros_(head.weight); nn.init.zeros_(head.bias); head.bias.data[0] = level
         lifter = lambda n, first: torch.cat((torch.tensor([2.0]), 1.0 / (1.0 + torch.arange(1, n, dtype=torch.float32) / 4))) if first == 0 else 1.0 / (1.0 + torch.arange(first, first + n, dtype=torch.float32) / 4)
@@ -230,13 +264,21 @@ class SourceFilter(nn.Module):
         samples = frames * c.hop
         with torch.autocast(device_type=hidden.device.type, enabled=False):
             hidden = hidden.float()
+            if self.excitation_net is not None:
+                hidden, _ = self.excitation_net(hidden)
             audible, last = length_mask(lengths * c.hop, samples), (lengths - 1).clamp_min(0)[:, None]
             h, split = self.harmonic(hidden), c.cep_causal + c.cep_anti
             sub = self._subframes(frames, lengths, self.harmonic_steps)
             here, nxt = sub // self.harmonic_steps, torch.minimum((sub + 1) // self.harmonic_steps, last)
             env = 0.5 * (self._take(h[..., :split], here) + self._take(h[..., :split], nxt)) * self._harmonic_lifter
             causal, anti = env[..., :c.cep_causal], env[..., c.cep_causal:]
-            causal = torch.cat((causal[..., :1] + h[..., split:].flatten(1).gather(1, sub)[..., None], causal[..., 1:]), dim=-1)
+            gain_sub = h[..., split:].flatten(1).gather(1, sub)
+            if self.flap_gate is not None:
+                fg = torch.sigmoid(self.flap_gate(hidden)).flatten(1).gather(1, sub).clamp_min(0.05).log()
+                if shaping is not None and shaping.flap is not None:
+                    is_flap = shaping.flap.float().gather(1, here)
+                    gain_sub = gain_sub + is_flap * fg
+            causal = torch.cat((causal[..., :1] + gain_sub[..., None], causal[..., 1:]), dim=-1)
             h_resp = cepstrum_response(causal, anti, c.synth_fft)
             n, sub_n = self.noise(hidden), self._subframes(frames, lengths, self.noise_steps)
             shape = self._take(n[..., :c.noise_cep], sub_n // self.noise_steps) * self.noise_lifter
@@ -246,15 +288,24 @@ class SourceFilter(nn.Module):
             pulses = pulse_train(f0, c.sample_rate, c.hop, c.harmonic_limit, phase) * audible
             if noise is None: noise = torch.randn(hidden.shape[0], samples, device=hidden.device)
             if shaping is not None:
-                return self._polished(shaping, causal, anti, h_resp, here, pulses, noise * audible, n_resp, last, audible)
+                return self._polished(shaping, causal, anti, h_resp, here, pulses, noise * audible, n_resp, last, audible, f0=f0)
             return (self._shape(pulses, h_resp, c.synth_fft, c.synth_hop, self.synth_window)
                     + self._shape(noise * audible, n_resp, c.noise_fft, c.noise_hop, self.noise_window)) * audible
 
-    def _polished(self, shaping, causal, anti, response, here, pulses, noise, noise_response, last, audible):
+    def _polished(self, shaping, causal, anti, response, here, pulses, noise, noise_response, last, audible, f0=None):
         c, p, frames = self.config, shaping.polish, shaping.limits.shape[1]
         samples = frames * c.hop
         if p.sharpen != 1.0:
-            beta = (1.0 + (p.sharpen - 1.0) * shaping.open.float()).gather(1, here)[..., None]
+            # v2: nasal vowels (kind=6) keep beta=1.0; high-F0 (>180 Hz) smoothly attenuates sharpening
+            open_mask = shaping.open.float()
+            if shaping.nasal is not None:
+                open_mask = open_mask * (1.0 - shaping.nasal.float())
+            eff_sharpen = p.sharpen
+            if f0 is not None and c.schema_version >= 2:
+                f0_scale = (1.0 - ((f0 - p.f0_adaptive_knee_hz).clamp_min(0.0) / 180.0).clamp(max=0.6))
+                beta = (1.0 + (eff_sharpen - 1.0) * open_mask * f0_scale).gather(1, here)[..., None]
+            else:
+                beta = (1.0 + (eff_sharpen - 1.0) * open_mask).gather(1, here)[..., None]
             chosen, mirror = sharpen_masks(c, p, causal.device)
             sharp = cepstrum_response(causal * (1 + chosen * (beta - 1)), anti * (1 + mirror * (beta - 1)), c.synth_fft)
             power = lambda r: r.abs().pow(2) @ self.band_mask.T + 1e-20
@@ -267,7 +318,10 @@ class SourceFilter(nn.Module):
         hiss = self._shape(noise, noise_response, c.noise_fft, c.noise_hop, self.noise_window)
         if p.noise_cap is not None:
             level = lambda w: w.unflatten(1, (frames, c.hop)).pow(2).mean(-1)
-            g = torch.where(shaping.vowel, (level(harmonic) * 10 ** (p.noise_cap / 10) / level(hiss).clamp_min(1e-20)).clamp(max=1.0).sqrt(), torch.ones_like(shaping.limits))
+            cap_db = torch.full_like(shaping.limits, p.noise_cap)
+            if shaping.nasal is not None:
+                cap_db = torch.where(shaping.nasal, torch.full_like(cap_db, p.nasal_noise_cap), cap_db)
+            g = torch.where(shaping.vowel, (level(harmonic) * (10.0 ** (cap_db / 10.0)) / level(hiss).clamp_min(1e-20)).clamp(max=1.0).sqrt(), torch.ones_like(shaping.limits))
             g = F.avg_pool1d(F.pad(g.gather(1, torch.minimum(torch.arange(frames, device=g.device)[None], last))[:, None], (1, 1), mode="replicate"), 3, 1)
             hiss = hiss * F.interpolate(g, size=samples, mode="linear", align_corners=False)[:, 0]
         wave = (harmonic + hiss) * audible
@@ -285,19 +339,47 @@ class ShobdoVoice(nn.Module):
         self.frame_voices, self.frame_position = nn.Embedding(len(c.speakers), c.channels), nn.Linear(3, c.channels)
         self.prosody_stack, self.prosody_head, self.prosody_projection = Stack(c, c.prosody_layers), nn.Linear(c.channels, 3), nn.Linear(3, c.channels)
         self.acoustic_stack, self.vocoder = Stack(c, c.acoustic_layers, use_attention=c.acoustic_attention), SourceFilter(c)
+        if c.schema_version >= 2:
+            self.lang_emb = nn.Embedding(max(1, c.num_languages), c.channels)
+            self.locale_emb = nn.Embedding(max(1, len(c.locales)), c.channels)
+            fdim = max(16, c.speaker_film_dim)
+            self.speaker_film = nn.Sequential(nn.Embedding(len(c.speakers), fdim), nn.Linear(fdim, 2 * c.channels))
+            nn.init.zeros_(self.speaker_film[1].weight)
+            nn.init.zeros_(self.speaker_film[1].bias)
+        else:
+            self.lang_emb = self.locale_emb = self.speaker_film = None
+
+        s2i = SYMBOL_TO_ID_V2 if c.schema_version >= 2 else SYMBOL_TO_ID
+        pids = PHONE_IDS_V2 if c.schema_version >= 2 else PHONE_IDS
+        vlist = VOWELS_V2 if c.schema_version >= 2 else VOWELS
         phones, vowels, kinds = torch.zeros(c.vocab_size, dtype=torch.bool), torch.zeros(c.vocab_size, dtype=torch.bool), torch.zeros(c.vocab_size, dtype=torch.long)
-        phones[sorted(PHONE_IDS)] = True; vowels[[SYMBOL_TO_ID[v] for v in VOWELS]] = True
-        for kind, syms in enumerate((OPEN, STOPS, HISS, ("h",)), start=1): kinds[[SYMBOL_TO_ID[s] for s in syms]] = kind
+        phones[sorted(i for i in pids if i < c.vocab_size)] = True
+        vowels[[s2i[v] for v in vlist if v in s2i and s2i[v] < c.vocab_size]] = True
+        open_s = tuple(v for v in vlist if v not in NASALS_ALL) + tuple("Nnmylr") + (("r\\", "W", "L") if c.schema_version >= 2 else ())
+        hiss_s = HISS + (("f", "v", "T", "D", "z", "Z") if c.schema_version >= 2 else ())
+        nasal_s = tuple(n for n in NASALS_ALL if n in s2i and s2i[n] < c.vocab_size)
+        for kind, syms in enumerate((open_s, STOPS, hiss_s, ("h",), FLAPS, nasal_s), start=1):
+            ids_k = [s2i[s] for s in syms if s in s2i and s2i[s] < c.vocab_size]
+            if ids_k:
+                kinds[ids_k] = kind
         for name, buf in (("phone_tokens", phones), ("vowel_tokens", vowels), ("sound_kind", kinds)):
             self.register_buffer(name, buf, persistent=False)
 
-    def encode(self, tokens, weight, lengths, speakers):
+    def encode(self, tokens, weight, lengths, speakers, lang=None, locale=None):
         if tokens.ndim != 2 or weight.shape != tokens.shape or lengths.shape != (tokens.shape[0],) or speakers.shape != lengths.shape:
             raise ValueError("expected tokens[B,N], weight[B,N], lengths[B], speakers[B]")
         if tokens.shape[1] > self.config.max_tokens or bool((lengths < 1).any()) or bool((lengths > tokens.shape[1]).any()):
             raise ValueError("invalid token length")
         mask = length_mask(lengths, tokens.shape[1])
-        return self.encoder((self.tokens(tokens) + self.syllable_weight(weight) + self.voices(speakers)[:, None]) * mask[..., None], mask), mask
+        x = self.tokens(tokens) + self.syllable_weight(weight) + self.voices(speakers)[:, None]
+        if self.lang_emb is not None and lang is not None:
+            x = x + self.lang_emb(lang)
+        if self.locale_emb is not None and locale is not None:
+            x = x + self.locale_emb(locale)[:, None]
+        if self.speaker_film is not None:
+            sc, sh = self.speaker_film(speakers).chunk(2, dim=-1)
+            x = x * (1.0 + sc.tanh()[:, None]) + sh[:, None]
+        return self.encoder(x * mask[..., None], mask), mask
 
     def expand(self, hidden, durations, token_mask, speakers):
         if durations.shape != token_mask.shape or bool((durations < 0).any()) or bool((durations[~token_mask] != 0).any()):
@@ -361,7 +443,11 @@ class ShobdoVoice(nn.Module):
         owner = self.frame_owner(durations, voiced.shape[1])
         kind = self.sound_kind[tokens].gather(1, owner)
         limits = polish_limits(kind, voiced, polish, torch.empty(kind.shape, dtype=torch.float32, device=kind.device))
-        return Shaping(polish, limits, kind == 1, self.vowel_tokens[tokens].gather(1, owner), _seeded_noise(frame_lengths, self.config.hop, seed + 7919).to(limits.device))
+        return Shaping(
+            polish, limits, (kind == 1) | (kind == 6), self.vowel_tokens[tokens].gather(1, owner),
+            _seeded_noise(frame_lengths, self.config.hop, seed + 7919).to(limits.device),
+            nasal=(kind == 6), flap=(kind == 5),
+        )
 
     @torch.inference_mode()
     def synthesize(self, tokens, weight, lengths, speakers, speed=1.0, pitch_shift=0.0, seed=0, pitch_range=1.0, pitch_jitter=0.0, voiced_vowels=True, polish=None):

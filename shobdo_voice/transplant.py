@@ -6,7 +6,7 @@ import torch
 
 from .config import CHECKPOINT_FORMAT, Config
 from .journal import add_args
-from .text import SYMBOLS, frontend_fingerprint
+from .text import SYMBOLS, SYMBOLS_V1, SYMBOLS_V2, frontend_fingerprint
 
 _ORAL = {"O": "ɔ", "o": "oː", "a": "ɑː", "i": "iː", "u": "uː", "e": "eɪ", "E": "æ"}
 NEAREST = {
@@ -45,6 +45,39 @@ def starting_checkpoint(source: dict, config: Config, origin: dict, mode: str = 
     weights = {k: v.detach().cpu() for k, v in model.state_dict().items()}
     return {"format_version": CHECKPOINT_FORMAT, "config": config.to_dict(), "frontend": frontend_fingerprint(), "annotation": f"transplant_{mode}",
             "step": 0, "datasets": [], "recipe": {"gan_start": 0}, "system": {"model." + k: v for k, v in weights.items()}, "origin": {**origin, "transplant_mode": mode}}
+
+def transplant_v2(v03_source: dict, tiny_voca_source: dict, config: Config) -> dict:
+    """Build Schema v2 (67-sym) weights preserving v0.3 rows 0..45 bit-for-bit + EN 46..63 + 64..66 mixtures."""
+    if config.schema_version != 2 or config.vocab_size != len(SYMBOLS_V2):
+        raise ValueError("transplant_v2 requires Config(schema_version=2, vocab_size=67)")
+    en_map = {
+        "I": "ɪ", "U": "ʊ", "@": "ə", "3": "ɜː", "V": "ʌ", "A": "ɑː", "ai": "aɪ", "au": "aʊ", "ei": "eɪ",
+        "f": "f", "v": "v", "T": "θ", "D": "ð", "z": "z", "Z": "ʒ", "r\\": "ɹ", "W": "w", "L": "l",
+    }
+    eng_sym = {s: i for i, s in enumerate(tiny_voca_source["frontend"]["symbols"])}
+    tv_tok = tiny_voca_source["model"]["tokens.weight"]
+    v03_tok = v03_source["model"]["tokens.weight"]
+    if v03_tok.shape[0] != len(SYMBOLS_V1):
+        raise ValueError(f"Expected v0.3 46-row token table, got {v03_tok.shape[0]}")
+
+    rows = [v03_tok[i].clone() for i in range(len(SYMBOLS_V1))]
+    v1_idx = {s: i for i, s in enumerate(SYMBOLS_V1)}
+    for sym in SYMBOLS_V2[len(SYMBOLS_V1):]:
+        if sym in en_map and en_map[sym] in eng_sym:
+            rows.append(tv_tok[eng_sym[en_map[sym]]].clone())
+        elif sym == "oi~":
+            rows.append(0.75 * v03_tok[v1_idx["oi"]] + 0.25 * v03_tok[v1_idx["N"]])
+        elif sym == "ou~":
+            rows.append(0.75 * v03_tok[v1_idx["ou"]] + 0.25 * v03_tok[v1_idx["N"]])
+        elif sym == "<br>":
+            rows.append(v03_tok[v1_idx["<sp>"]].clone())
+        else:
+            rows.append(v03_tok[v1_idx["<unk>"]].clone())
+
+    weights = {k: v.clone() for k, v in v03_source["model"].items()}
+    weights["tokens.weight"] = torch.stack(rows)
+    return weights
+
 
 def main(arguments=None):
     a = add_args(argparse.ArgumentParser(description=__doc__), (

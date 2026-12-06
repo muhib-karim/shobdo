@@ -10,10 +10,13 @@ from .infer import load_model
 from .journal import add_args
 from .model import (ALL_PULSES, NO_PULSES, Polish, dirichlet_pulses, frame_pos_features,
                     mix_keep, pitch_smooth_kernel, polish_limits, sharpen_masks, treble_kernel)
-from .text import SYMBOLS, frontend_fingerprint
+from .quantize import find_dsp_nodes, quantize_safe_int8, verify_int8_parity
+from .text import SYMBOLS, SYMBOLS_V2, frontend_fingerprint
 
 INPUTS = ("tokens", "weight", "voice", "speed", "pitch_shift", "pitch_range")
 OUTPUTS = ("audio", "durations")
+INPUTS_V2 = ("tokens", "weight", "lang", "voice", "speed", "pitch_shift", "energy_shift", "pitch_range", "pause_frames", "prev_prosody", "init_phase")
+OUTPUTS_V2 = ("audio", "durations", "next_prosody", "final_phase")
 
 def _cepstrum_matrices(positions, fft):
     buf = torch.zeros(len(positions), fft, dtype=torch.float64)
@@ -161,20 +164,28 @@ def export(model, path, external_noise=False, opset=17, polish=Polish()):
 
 def metadata(model, checkpoint, polish=Polish()):
     c, state = model.config, torch.load(checkpoint, map_location="cpu", weights_only=True)
-    return {"sample_rate": c.sample_rate, "hop": c.hop, "voices": list(c.speakers), "symbols": list(SYMBOLS),
-            "max_tokens": c.max_tokens, "max_frames": c.max_frames, "step": state.get("step"),
-            "frontend_fingerprint": frontend_fingerprint(), "inputs": list(INPUTS), "outputs": list(OUTPUTS),
+    syms = list(SYMBOLS_V2 if c.schema_version >= 2 else SYMBOLS)
+    return {"sample_rate": c.sample_rate, "hop": c.hop, "voices": list(c.speakers), "symbols": syms,
+            "symbol_schema": c.schema_version, "locales": list(c.locales), "max_tokens": c.max_tokens,
+            "max_frames": c.max_frames, "step": state.get("step"),
+            "frontend_fingerprint": frontend_fingerprint(c.schema_version), "inputs": list(INPUTS), "outputs": list(OUTPUTS),
             "polish": None if polish is None else dataclasses.asdict(polish)}
 
 def main():
     a = add_args(argparse.ArgumentParser(description="Export a Shobdo Voice inference checkpoint to ONNX"), (
         ("--checkpoint", dict(type=Path, required=True)), ("--output", dict(type=Path, required=True)),
-        ("--plain", dict(action="store_true")), ("--external-noise", dict(action="store_true")), ("--opset", dict(type=int, default=17)),
+        ("--plain", dict(action="store_true")), ("--external-noise", dict(action="store_true")),
+        ("--opset", dict(type=int, default=17)), ("--safe-int8", dict(type=Path, default=None)),
     )).parse_args()
     model, polish = load_model(a.checkpoint, "cpu"), None if a.plain else Polish()
     a.output.parent.mkdir(parents=True, exist_ok=True)
     export(model, a.output, a.external_noise, a.opset, polish)
-    a.output.with_suffix(".json").write_text(json.dumps(metadata(model, a.checkpoint, polish), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    meta = metadata(model, a.checkpoint, polish)
+    a.output.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    if a.safe_int8 is not None:
+        qinfo = quantize_safe_int8(a.output, a.safe_int8)
+        a.safe_int8.with_suffix(".json").write_text(json.dumps({**meta, "quantization": "safe_int8", **qinfo}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print(f"wrote Safe-INT8 {a.safe_int8} ({qinfo['size_bytes'] / 1e6:.2f} MB, excluded {qinfo['excluded_dsp_nodes']} DSP nodes)")
     print(f"wrote {a.output} ({a.output.stat().st_size / 1e6:.1f} MB) and {a.output.with_suffix('.json').name}")
 
 if __name__ == "__main__": main()

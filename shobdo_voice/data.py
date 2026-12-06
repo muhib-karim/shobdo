@@ -5,6 +5,7 @@ import torch
 from torch.nn.utils.rnn import pad_sequence
 
 from .journal import read_jsonl
+from .sampler import SpeakerBalancedBucketSampler
 from .text import PHONE_IDS, SYMBOL_TO_ID, VOWELS, frontend_fingerprint
 
 VOWEL_IDS = frozenset(SYMBOL_TO_ID[v] for v in VOWELS)

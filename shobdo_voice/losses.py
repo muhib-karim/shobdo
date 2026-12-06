@@ -84,3 +84,61 @@ def discriminator_loss(real, fake): return sum((r - 1).square().mean() + f.squar
 def generator_gan_loss(real, fake):
     return (sum((f - 1).square().mean() for f, _ in fake) / len(fake),
             sum(F.l1_loss(f, r.detach()) for (_, rs), (_, fs) in zip(real, fake) for r, f in zip(rs, fs)) / sum(len(fs) for _, fs in fake))
+
+
+class NasalBandLoss(nn.Module):
+    """High-res (fft=2048) 150-1800 Hz nasal formant/antiformant + spectral-slope Delta_f loss (5x nasal weight)."""
+
+    def __init__(self, sample_rate: int = 24000, fft: int = 2048, hop: int = 256, nasal_weight: float = 5.0):
+        super().__init__()
+        self.fft, self.hop, self.nasal_weight = fft, hop, nasal_weight
+        self.register_buffer("window", torch.hann_window(fft), persistent=False)
+        freqs = torch.linspace(0.0, sample_rate / 2.0, fft // 2 + 1)
+        self.register_buffer("band_mask", ((freqs >= 150.0) & (freqs <= 1800.0)).float()[None, :, None], persistent=False)
+
+    def forward(self, predicted: torch.Tensor, target: torch.Tensor, nasal_frame_mask: torch.Tensor) -> torch.Tensor:
+        p = magnitude(predicted, self.fft, self.hop, self.window).clamp_min(1e-5).log()
+        t = magnitude(target, self.fft, self.hop, self.window).clamp_min(1e-5).log()
+        n_frames = min(p.shape[-1], nasal_frame_mask.shape[-1])
+        w = (1.0 + (self.nasal_weight - 1.0) * nasal_frame_mask[:, :n_frames].float())[:, None, :] * self.band_mask
+        l1 = ((p[..., :n_frames] - t[..., :n_frames]).abs() * w).sum() / w.sum().clamp_min(1.0)
+        dp = p[:, 1:, :n_frames] - p[:, :-1, :n_frames]
+        dt = t[:, 1:, :n_frames] - t[:, :-1, :n_frames]
+        wd = w[:, 1:, :]
+        slope = ((dp - dt).abs() * wd).sum() / wd.sum().clamp_min(1.0)
+        return l1 + 0.5 * slope
+
+
+class FlapTransientLoss(nn.Module):
+    """Short-window (256, 64) 1.2-3.2 kHz F3 transient STFT loss preserving ballistic retroflex flap R."""
+
+    def __init__(self, sample_rate: int = 24000, fft: int = 256, hop: int = 64, flap_weight: float = 4.0):
+        super().__init__()
+        self.fft, self.hop, self.flap_weight = fft, hop, flap_weight
+        self.register_buffer("window", torch.hann_window(fft), persistent=False)
+        freqs = torch.linspace(0.0, sample_rate / 2.0, fft // 2 + 1)
+        self.register_buffer("f3_mask", ((freqs >= 1200.0) & (freqs <= 3200.0)).float()[None, :, None], persistent=False)
+
+    def forward(self, predicted: torch.Tensor, target: torch.Tensor, flap_frame_mask: torch.Tensor) -> torch.Tensor:
+        p = magnitude(predicted, self.fft, self.hop, self.window).clamp_min(1e-5).log()
+        t = magnitude(target, self.fft, self.hop, self.window).clamp_min(1e-5).log()
+        up = F.interpolate(flap_frame_mask[:, None].float(), size=p.shape[-1], mode="nearest")
+        w = (1.0 + (self.flap_weight - 1.0) * up) * self.f3_mask
+        return ((p - t).abs() * w).sum() / w.sum().clamp_min(1.0)
+
+
+class ArticulatoryMarginLoss(nn.Module):
+    """Contrastive L2 margin (7.5) enforcing separation on Bengali minimal-pair token embeddings."""
+
+    DEFAULT_PAIRS = (("a~", "a"), ("O~", "O"), ("i~", "i"), ("u~", "u"), ("R", "r"), ("w", "t"), ("q", "d"))
+
+    def __init__(self, symbol_to_id: dict[str, int], margin: float = 7.5):
+        super().__init__()
+        self.margin = float(margin)
+        self.pairs = [(symbol_to_id[a], symbol_to_id[b]) for a, b in self.DEFAULT_PAIRS if a in symbol_to_id and b in symbol_to_id]
+
+    def forward(self, token_weight: torch.Tensor) -> torch.Tensor:
+        if not self.pairs:
+            return token_weight.new_zeros(())
+        losses = [F.relu(self.margin - (token_weight[a] - token_weight[b]).norm(p=2)).square() for a, b in self.pairs]
+        return sum(losses) / len(losses)
