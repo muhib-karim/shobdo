@@ -168,7 +168,7 @@ def main() -> None:
     optimizer = torch.optim.AdamW([{"params": enc_params, "lr": args.lr}, {"params": [p for p in model.parameters() if id(p) not in enc_ids], "lr": args.lr * 0.65}], weight_decay=0.01, betas=(0.9, 0.98))
     step = 0
     best_val = float("inf")
-    if resumed_ckpt is not None and "optimizer" in resumed_ckpt:
+    if resumed_ckpt is not None and "optimizer" in resumed_ckpt and int(resumed_ckpt.get("step", 0)) < args.steps:
         optimizer.load_state_dict(resumed_ckpt["optimizer"])
         if "scaler" in resumed_ckpt and scaler.is_enabled():
             scaler.load_state_dict(resumed_ckpt["scaler"])

@@ -18,6 +18,12 @@ SALT = "shobdo-eval-blocklist-v1"
 NUM_PERM = 64
 _A = [(((i + 1) * 2654435761) & 0xFFFFFFFF) | 1 for i in range(NUM_PERM)]
 _B = [((i + 17) * 2246822519) & 0xFFFFFFFF for i in range(NUM_PERM)]
+try:
+    import numpy as _np
+    _NP_A = _np.array(_A, dtype=_np.uint64)[:, None]
+    _NP_B = _np.array(_B, dtype=_np.uint64)[:, None]
+except Exception:
+    _np = _NP_A = _NP_B = None
 
 
 class LeakageError(ValueError):
@@ -60,6 +66,9 @@ def minhash_13g(text: str, salt: str = SALT) -> list[int]:
     c = canon_text(text)
     grams = {c[i : i + 13] for i in range(max(1, len(c) - 12))} if len(c) >= 13 else {c}
     hashes = [int.from_bytes(hashlib.blake2b((salt + g).encode("utf-8"), digest_size=4).digest(), "little") for g in grams]
+    if _np is not None:
+        hv = _np.fromiter(hashes, dtype=_np.uint64, count=len(hashes))[None, :]
+        return (((_NP_A * hv + _NP_B) & _np.uint64(0xFFFFFFFF)).min(axis=1)).tolist()
     return [min(((a * h + b) & 0xFFFFFFFF) for h in hashes) for a, b in zip(_A, _B)]
 
 
@@ -124,17 +133,27 @@ def filter_leaked_train_rows(
 
     clean: list[dict] = []
     stats = {"exact_dropped": 0, "blocklist_dropped": 0, "near_dup_dropped": 0}
+    verdict_cache: dict[str, str] = {}
     for r in train_rows:
         bad = False
         for txt in _row_texts(r):
             c = canon_text(txt)
             if not c:
                 continue
+            cached = verdict_cache.get(c)
+            if cached is not None:
+                if cached != "ok":
+                    stats[cached] += 1
+                    bad = True
+                    break
+                continue
             if c in held_exact:
+                verdict_cache[c] = "exact_dropped"
                 stats["exact_dropped"] += 1
                 bad = True
                 break
             if salted_sha256(c, salt=bl_salt) in bl_sha:
+                verdict_cache[c] = "blocklist_dropped"
                 stats["blocklist_dropped"] += 1
                 bad = True
                 break
@@ -146,9 +165,11 @@ def filter_leaked_train_rows(
                 if len(all_mh) <= 2000:
                     cands = all_mh
                 if any(minhash_jaccard(sig, cs) >= jaccard_threshold for cs in cands):
+                    verdict_cache[c] = "near_dup_dropped"
                     stats["near_dup_dropped"] += 1
                     bad = True
                     break
+            verdict_cache[c] = "ok"
         if not bad:
             clean.append(r)
     return clean, stats
@@ -206,6 +227,7 @@ def assert_zero_leakage(
                 band_index.setdefault(key, []).append((sig, lbl))
 
     train_speakers: set[str] = set()
+    clean_text_cache: set[str] = set()
     for idx, r in enumerate(train_rows):
         if spk := (r.get("speaker_id") or r.get("speaker")):
             s_str = str(spk)
@@ -221,7 +243,7 @@ def assert_zero_leakage(
 
         for txt in _row_texts(r):
             c = canon_text(txt)
-            if not c:
+            if not c or c in clean_text_cache:
                 continue
             if c in held_exact:
                 raise LeakageError(f"Exact text leakage on train row {idx} matching heldout source {held_exact[c]!r}")
@@ -254,6 +276,7 @@ def assert_zero_leakage(
                                 f"Near-duplicate MinHash leakage (Jaccard={jac:.3f} >= {jaccard_threshold}) "
                                 f"on train row {idx} matching {cand_lbl!r}"
                             )
+            clean_text_cache.add(c)
 
     if speaker_embeddings:
         for tr_s in train_speakers:

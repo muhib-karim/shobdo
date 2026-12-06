@@ -89,25 +89,22 @@ def _load_real_asr_corpora() -> dict:
     train_raw, val_raw = [], []
     test_sets: dict[str, list[dict]] = {"fleurs_bn_test": [], "subakko_bd_test": [], "indictts_in_test": []}
 
-    # 1. google/fleurs bn_in (CC-BY-4.0, STRICTLY HELD-OUT EVAL!)
+    # 1. google/fleurs bn_in (CC-BY-4.0, STRICTLY HELD-OUT EVAL! Auto-parquet lives on refs/convert/parquet)
     print("[wave-b-ear] Downloading google/fleurs bn_in test (strict held-out)...", flush=True)
-    fl_files = sorted(f for f in api.list_repo_files("google/fleurs", repo_type="dataset") if "bn_in" in f and f.endswith(".parquet"))
-    fl_test_files = [f for f in fl_files if "test" in f] or fl_files[:1]
-    for rel in fl_test_files[:2]:
-        lp = Path(hf_hub_download("google/fleurs", rel, repo_type="dataset"))
-        tbl = pq.read_table(lp)
-        cols = set(tbl.column_names)
-        txt_col = "transcription" if "transcription" in cols else ("raw_transcription" if "raw_transcription" in cols else "text")
-        for row in tbl.to_pylist():
-            txt = normalize_transcript_nfc(str(row.get(txt_col) or ""))
-            aud = row.get("audio")
-            if not txt or not isinstance(aud, dict) or not aud.get("bytes"):
-                continue
-            mel, dur = _decode_audio_to_mel(aud["bytes"], max_sec=18.0)
-            if mel is not None and len(mel) >= 24:
-                test_sets["fleurs_bn_test"].append({"mel": mel, "text": txt, "dur": dur, "source": "fleurs"})
-            if len(test_sets["fleurs_bn_test"]) >= 400:
-                break
+    fl_pq = Path(hf_hub_download("google/fleurs", "bn_in/test/0000.parquet", repo_type="dataset", revision="refs/convert/parquet"))
+    tbl = pq.read_table(fl_pq)
+    cols = set(tbl.column_names)
+    txt_col = "transcription" if "transcription" in cols else ("raw_transcription" if "raw_transcription" in cols else "text")
+    for row in tbl.to_pylist():
+        txt = normalize_transcript_nfc(str(row.get(txt_col) or ""))
+        aud = row.get("audio")
+        if not txt or not isinstance(aud, dict) or not aud.get("bytes"):
+            continue
+        mel, dur = _decode_audio_to_mel(aud["bytes"], max_sec=18.0)
+        if mel is not None and len(mel) >= 24:
+            test_sets["fleurs_bn_test"].append({"mel": mel, "text": txt, "dur": dur, "source": "fleurs"})
+        if len(test_sets["fleurs_bn_test"]) >= 400:
+            break
     print(f"[wave-b-ear] FLEURS bn_in held-out test: {len(test_sets['fleurs_bn_test'])} utterances", flush=True)
 
     # 2. SUST-CSE-Speech/SUBAK.KO (CC-BY-4.0, bn-BD studio speech, excl. YouTube!)
@@ -170,7 +167,7 @@ def _load_real_asr_corpora() -> dict:
                 val_raw.append(item)
             else:
                 test_sets["indictts_in_test"].append(item)
-    print(f"[wave-b-ear] Total train={len(train_raw)} (~{sum(x['dur'] for x in train_raw)/3600:.1f}h) val={len(val_raw)} | tests={{k: len(v) for k, v in test_sets.items()}}", flush=True)
+    print(f"[wave-b-ear] Total train={len(train_raw)} (~{sum(x['dur'] for x in train_raw)/3600:.1f}h) val={len(val_raw)} | tests={ {k: len(v) for k, v in test_sets.items()} }", flush=True)
 
     # Strictly scrub any train transcript matching heldout or frozen blocklist!
     from scripts.antileak_global import assert_zero_leakage, filter_leaked_train_rows

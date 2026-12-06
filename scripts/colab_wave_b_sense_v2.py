@@ -164,41 +164,43 @@ def _build_10mode_v2_dataset(data_dir: Path) -> dict:
     except Exception as exc:
         print(f"[wave-b-sense] BnSentMix note: {exc}", flush=True)
 
-    # 3. nahid-hub/BanglaGEC (CC-BY-4.0: stream 90k real spelling/grammar correction pairs + 1k val/test)
+    # 3. nahid-hub/BanglaGEC (CC-BY-4.0: fetch single parquet shard ~12x faster than 2.5GB train.csv)
     try:
-        for sp, fn, cap in (("train", "train.csv", 90000), ("validation", "validation.csv", 600), ("test", "test.csv", 800)):
-            gec_p = Path(hf_hub_download("nahid-hub/BanglaGEC", fn, repo_type="dataset"))
+        import pyarrow.parquet as pq
+        for sp, cap in (("train", 90000), ("validation", 600), ("test", 800)):
+            gec_pq = Path(hf_hub_download("nahid-hub/BanglaGEC", f"default/{sp}/0000.parquet", repo_type="dataset", revision="refs/convert/parquet"))
+            tbl = pq.read_table(gec_pq, columns=["Erroneous", "Correct"])
             added = 0
-            with gec_p.open(encoding="utf-8", errors="replace") as fh:
-                for row in csv.DictReader(fh):
-                    src = normalize_input(row.get("Erroneous", ""))
-                    tgt = normalize_input(row.get("Correct", ""))
-                    if src and tgt and src != tgt and 8 <= len(src) <= 200 and 8 <= len(tgt) <= 200:
-                        splits[sp].append({"mode": MODE_FIX, "src": src, "tgt": tgt, "source": "banglagec"})
-                        added += 1
-                        if added >= cap:
-                            break
+            for err_t, cor_t in zip(tbl.column("Erroneous").to_pylist(), tbl.column("Correct").to_pylist()):
+                src = normalize_input(str(err_t or ""))
+                tgt = normalize_input(str(cor_t or ""))
+                if src and tgt and src != tgt and 8 <= len(src) <= 200 and 8 <= len(tgt) <= 200:
+                    splits[sp].append({"mode": MODE_FIX, "src": src, "tgt": tgt, "source": "banglagec"})
+                    added += 1
+                    if added >= cap:
+                        break
             extra_counts[f"banglagec_{sp}"] = added
             print(f"[wave-b-sense] BanglaGEC {sp}: {added}", flush=True)
     except Exception as exc:
         print(f"[wave-b-sense] BanglaGEC note: {exc}", flush=True)
 
-    # 4. mehedihasanbijoy/BanglaPRCorpus (MIT: 80k punctuation restoration pairs -> <punct> + <fix>)
+    # 4. mehedihasanbijoy/BanglaPRCorpus (MIT: parquet shard -> 80k punctuation restoration pairs -> <punct> + <fix>)
     try:
-        for sp, fn, cap in (("train", "train.csv", 80000), ("validation", "validation.csv", 500), ("test", "test.csv", 600)):
-            pr_p = Path(hf_hub_download("mehedihasanbijoy/BanglaPRCorpus", fn, repo_type="dataset"))
+        import pyarrow.parquet as pq
+        for sp, cap in (("train", 80000), ("validation", 500), ("test", 600)):
+            pr_pq = Path(hf_hub_download("mehedihasanbijoy/BanglaPRCorpus", f"default/{sp}/0000.parquet", repo_type="dataset", revision="refs/convert/parquet"))
+            tbl = pq.read_table(pr_pq, columns=["source", "target"])
             added = 0
-            with pr_p.open(encoding="utf-8", errors="replace") as fh:
-                for row in csv.DictReader(fh):
-                    src = normalize_input(row.get("source", ""))
-                    tgt = normalize_input(row.get("target", ""))
-                    if src and tgt and 8 <= len(src) <= 200 and 8 <= len(tgt) <= 200:
-                        splits[sp].append({"mode": MODE_PUNCT, "src": src, "tgt": tgt, "source": "banglapr"})
-                        if sp == "train" and added < 20000:
-                            splits["train"].append({"mode": MODE_FIX, "src": src, "tgt": tgt, "source": "banglapr_fix"})
-                        added += 1
-                        if added >= cap:
-                            break
+            for src_t, tgt_t in zip(tbl.column("source").to_pylist(), tbl.column("target").to_pylist()):
+                src = normalize_input(str(src_t or ""))
+                tgt = normalize_input(str(tgt_t or ""))
+                if src and tgt and 8 <= len(src) <= 200 and 8 <= len(tgt) <= 200:
+                    splits[sp].append({"mode": MODE_PUNCT, "src": src, "tgt": tgt, "source": "banglapr"})
+                    if sp == "train" and added < 20000:
+                        splits["train"].append({"mode": MODE_FIX, "src": src, "tgt": tgt, "source": "banglapr_fix"})
+                    added += 1
+                    if added >= cap:
+                        break
             extra_counts[f"banglapr_{sp}"] = added
             print(f"[wave-b-sense] BanglaPRCorpus {sp}: {added}", flush=True)
     except Exception as exc:
