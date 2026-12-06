@@ -241,7 +241,9 @@ def test_model_cards_v02_internal_consistency():
 
 def test_sense_onnx_export_enables_dynamic_beam_batch_axis():
     t_src = (REPO_ROOT / "shobdo_sense" / "train.py").read_text(encoding="utf-8")
+    m_src = (REPO_ROOT / "shobdo_sense" / "model.py").read_text(encoding="utf-8")
     exp_src = t_src.split("def export_int8_onnx(")[1].split("def main(")[0]
+    assert "def from_dict(" in m_src
     assert '"token_id": {0: "beam"}' in exp_src
     assert '"logits": {0: "beam"}' in exp_src
     assert '{0: "beam", 2: "past_len"}' in exp_src

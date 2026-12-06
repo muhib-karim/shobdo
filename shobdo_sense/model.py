@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 import math
 from operator import attrgetter
 import torch
@@ -33,6 +33,10 @@ class SenseConfig:
     bos_id: int = 0
     eos_id: int = 1
     def to_dict(self) -> dict: return asdict(self)
+    @classmethod
+    def from_dict(cls, d: dict) -> SenseConfig:
+        valid = {f.name for f in fields(cls)}
+        return cls(**{k: v for k, v in d.items() if k in valid})
 
 def _lin(i: int, o: int) -> nn.Linear: return nn.Linear(i, o, bias=False)
 def _pad_bias(mask: torch.Tensor) -> torch.Tensor: return (1.0 - mask[:, None, None, :]) * (-1e4)
