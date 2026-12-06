@@ -5,7 +5,7 @@ from array import array
 import json, sys, unicodedata, wave
 from pathlib import Path
 from shobdo._version import __model_schema_version__, __version__
-from shobdo_voice.text import Phonemized, phonemize, trace_text
+from shobdo_voice.text import Phonemized, frontend_fingerprint as _voice_frontend_fingerprint, phonemize, trace_text
 
 _NP: object = ...
 _PCM_LO = -32767.5 / 32767.0
@@ -51,6 +51,10 @@ class VoiceONNX:
         meta_path = self.model_path.with_suffix(".json")
         if not meta_path.exists(): raise FileNotFoundError(f"Missing voice metadata sidecar: {meta_path}")
         self.meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        if (meta_fp := self.meta.get("frontend_fingerprint")) is not None:
+            exp_fp = _voice_frontend_fingerprint()
+            if meta_fp != exp_fp:
+                raise ValueError(f"Voice frontend_fingerprint mismatch: model={meta_fp!r}, runtime={exp_fp!r}")
         self.session = _ort_session(self.model_path, threads)
 
     def speak(self, text: str, voice: str = "female", speed: float = 1.0, pitch_shift: float = 0.0, pitch_range: float = 1.0):
@@ -74,6 +78,11 @@ class SenseONNX:
     def __init__(self, models_dir: str | Path = "web/models", threads: int = 1):
         self.models_dir = Path(models_dir)
         self.meta = json.loads((self.models_dir / "shobdo-sense-meta.json").read_text(encoding="utf-8"))
+        from shobdo_sense.frontend import frontend_meta as _sense_frontend_meta
+        if (meta_fp := (self.meta.get("frontend") or {}).get("fingerprint")) is not None:
+            exp_fp = _sense_frontend_meta()["fingerprint"]
+            if meta_fp != exp_fp:
+                raise ValueError(f"Sense frontend fingerprint mismatch: model={meta_fp!r}, runtime={exp_fp!r}")
         self.tok = json.loads((self.models_dir / "shobdo-sense-tokenizer.json").read_text(encoding="utf-8"))
         self.enc = _ort_session(self.models_dir / self.meta["encoder_file"], threads)
         self.dec = _ort_session(self.models_dir / self.meta["decoder_file"], threads)

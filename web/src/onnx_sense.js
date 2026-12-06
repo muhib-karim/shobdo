@@ -4,7 +4,7 @@
  * License: Apache-2.0
  */
 
-import { decodeSentencePiece, encodeSenseSource, FEATURE_DIM, mixLatinBiasIds } from "./sense_frontend.js";
+import { SENSE_FRONTEND_FINGERPRINT, decodeSentencePiece, encodeSenseSource, FEATURE_DIM, mixLatinBiasIds } from "./sense_frontend.js";
 import { fetchCachedBuffer } from "./shared.js";
 
 const yieldFrame = () => new Promise((r) =>
@@ -34,6 +34,9 @@ export class ShobdoSenseEngine {
       if (!metaResp.ok) throw new Error(`Sense metadata missing (HTTP ${metaResp.status})`);
       if (!tokResp.ok) throw new Error(`Sense tokenizer missing (HTTP ${tokResp.status})`);
       this.meta = await metaResp.json();
+      if (this.meta.frontend?.fingerprint && this.meta.frontend.fingerprint !== SENSE_FRONTEND_FINGERPRINT) {
+        throw new Error(`Sense frontend fingerprint mismatch: model=${this.meta.frontend.fingerprint} runtime=${SENSE_FRONTEND_FINGERPRINT}`);
+      }
       this.tok = await tokResp.json();
       const encBuf = await fetchCachedBuffer(`${this.basePath}/${this.meta.encoder_file}`, "Sense encoder", onProgress, 5, 42);
       const decBuf = await fetchCachedBuffer(`${this.basePath}/${this.meta.decoder_file}`, "Sense decoder", onProgress, 47, 48);

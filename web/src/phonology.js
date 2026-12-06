@@ -576,6 +576,8 @@ export function phonemize(text, mode = "phonological") {
   return { symbols, ids, weights, unknown };
 }
 
+export const VOICE_FRONTEND_FINGERPRINT = "c9f5b3068331a4c31d5fbe977545d5c0885629a0034d45c4de68340e7417990d";
+
 export function traceText(text) {
   const cleaned = normalizeBangla(text);
   const words = [];

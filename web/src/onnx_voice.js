@@ -3,7 +3,7 @@
  * License: Apache-2.0
  */
 
-import { phonemize, traceText } from "./phonology.js";
+import { VOICE_FRONTEND_FINGERPRINT, phonemize, traceText } from "./phonology.js";
 import { CACHE_NAME, fetchCachedBuffer, inspectModelCache, clearModelCache } from "./shared.js";
 
 export { CACHE_NAME, inspectModelCache, clearModelCache };
@@ -39,6 +39,9 @@ export class ShobdoVoiceEngine {
       const metaResp = await fetch(`${this.basePath}/${spec.json}`);
       if (!metaResp.ok) throw new Error(`${spec.label} metadata missing (HTTP ${metaResp.status})`);
       this.metas[key] = await metaResp.json();
+      if (this.metas[key].frontend_fingerprint && this.metas[key].frontend_fingerprint !== VOICE_FRONTEND_FINGERPRINT) {
+        throw new Error(`${spec.label} frontend_fingerprint mismatch: model=${this.metas[key].frontend_fingerprint} runtime=${VOICE_FRONTEND_FINGERPRINT}`);
+      }
       const buf = await fetchCachedBuffer(`${this.basePath}/${spec.onnx}`, spec.label, onProgress, 5, 93);
       onProgress?.(99, `Initializing ${spec.label} WASM engine`);
       this.sessions[key] = await ort.InferenceSession.create(buf, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });

@@ -1,0 +1,355 @@
+{
+  "schema_version": 1,
+  "allowed_spdx": [
+    "Apache-2.0",
+    "MIT",
+    "BSD-3-Clause",
+    "CC0-1.0",
+    "CC-BY-4.0",
+    "OFL-1.1"
+  ],
+  "blocked_sources": [
+    "openslr.org/53",
+    "openslr.org/37",
+    "openslr.org/104",
+    "wikimedia/wikipedia",
+    "google-research-datasets/dakshina",
+    "ai4bharat/samanantar",
+    "csebuetnlp/BanglaNMT",
+    "csebuetnlp/banglat5",
+    "facebook/nllb-200",
+    "facebook/flores",
+    "openlanguagedata/flores_plus",
+    "BanglaWriting",
+    "IndicSTR12",
+    "VL2G/BSTD",
+    "BaDLAD",
+    "NumtaDB",
+    "EMTIAZZ/bangladeshi-bangla-tts-dataset",
+    "SUST-CSE-Speech/banspeech",
+    "Qwen/Qwen2.5-72B-Instruct",
+    "Qwen/Qwen2.5-3B-Instruct",
+    "google/gemma",
+    "meta-llama/Llama",
+    "ONUBAD",
+    "Dwadash",
+    "SolaimanLipi"
+  ],
+  "entries": [
+    {
+      "id": "n4ze3m/tiny-voca",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/n4ze3m/tiny-voca",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Base 4.5M source-filter English TTS weights and architecture."
+    },
+    {
+      "id": "google/flan-t5-small",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/google/flan-t5-small",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "8-layer decoder warm-start and English vocabulary seed."
+    },
+    {
+      "id": "facebook/wav2vec2-lv-60-espeak-cv-ft",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/facebook/wav2vec2-lv-60-espeak-cv-ft",
+      "pinned_rev": "ae45363bf3413b374fecd9dc8bc1df0e24c3b7f4",
+      "distillation_ok": false,
+      "notes": "Offline CTC forced aligner only; no weights enter released models."
+    },
+    {
+      "id": "bangla-speech-processing/BanglaASR",
+      "kind": "model",
+      "spdx": "MIT",
+      "canonical_url": "https://huggingface.co/bangla-speech-processing/BanglaASR",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Independent Bangla ASR evaluator and real-ASR error miner."
+    },
+    {
+      "id": "openai/whisper-large-v3-turbo",
+      "kind": "model",
+      "spdx": "MIT",
+      "canonical_url": "https://huggingface.co/openai/whisper-large-v3-turbo",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Secondary ASR evaluator and real-ASR error mining / consensus filter."
+    },
+    {
+      "id": "ai4bharat/indic-conformer-600m-multilingual",
+      "kind": "model",
+      "spdx": "MIT",
+      "canonical_url": "https://huggingface.co/ai4bharat/indic-conformer-600m-multilingual",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Calibrated Bangla ASR judge and optional Ear CTC KD teacher."
+    },
+    {
+      "id": "Qwen/Qwen3-30B-A3B",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Qwen/Qwen3-30B-A3B",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Apache-2.0 MoE teacher for Bangla dialect, code-mix, and norm distillation."
+    },
+    {
+      "id": "Qwen/Qwen3-32B",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Qwen/Qwen3-32B",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Apache-2.0 dense teacher for Bangla text distillation."
+    },
+    {
+      "id": "Qwen/Qwen2.5-32B-Instruct",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Qwen/Qwen2.5-32B-Instruct",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Apache-2.0 backup teacher for Bangla distillation."
+    },
+    {
+      "id": "ai4bharat/indictrans2-indic-en-1B",
+      "kind": "model",
+      "spdx": "MIT",
+      "canonical_url": "https://huggingface.co/ai4bharat/indictrans2-indic-en-1B",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "MIT Bangla-to-English MT teacher for Sense <en> mode."
+    },
+    {
+      "id": "TEN-framework/ten-vad",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://github.com/TEN-framework/ten-vad",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "0.45 MB Apache-2.0 streaming VAD companion for Shobdo Ear."
+    },
+    {
+      "id": "SPRINGLab/IndicTTS_Bengali",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/SPRINGLab/IndicTTS_Bengali",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "15h bn-IN studio speech (verify IITM CC-BY-4.0 grant; replaceable by SYSPIN+Rasa+IndicVoices-R)."
+    },
+    {
+      "id": "SUST-CSE-Speech/SUBAK.KO",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/SUST-CSE-Speech/SUBAK.KO",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "229h clean bn-BD studio speech across 8 divisions; exclude 12h YT split."
+    },
+    {
+      "id": "psdn-ai/bangla-10k",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/psdn-ai/bangla-10k",
+      "pinned_rev": "preview",
+      "distillation_ok": true,
+      "notes": "Use preview config ONLY (849.4h CC-BY-4.0); never commercial core."
+    },
+    {
+      "id": "bengaliAI/Ben-10",
+      "kind": "dataset",
+      "spdx": "CC0-1.0",
+      "canonical_url": "https://huggingface.co/datasets/bengaliAI/Ben-10",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "79+h bn-BD 10-district regional speech."
+    },
+    {
+      "id": "zenodo.4526477/SUBESCO",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://doi.org/10.5281/zenodo.4526477",
+      "pinned_rev": "v1",
+      "distillation_ok": true,
+      "notes": "7.68h 48kHz bn-BD 7-emotion expressive speech."
+    },
+    {
+      "id": "ai4bharat/Rasa",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/ai4bharat/Rasa",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "56.75h 48kHz bn-IN expressive studio TTS."
+    },
+    {
+      "id": "ai4bharat/indicvoices_r",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/ai4bharat/indicvoices_r",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "111.99h 617-speaker 48kHz bn-IN restored TTS."
+    },
+    {
+      "id": "SYSPIN_S1.0_Bengali",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://syspin.iisc.ac.in",
+      "pinned_rev": "S1.0",
+      "distillation_ok": true,
+      "notes": "80-94h 48kHz 24-bit bn-IN studio TTS."
+    },
+    {
+      "id": "ai4bharat/Shrutilipi",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/ai4bharat/Shrutilipi",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "441h bn-IN broadcast ASR."
+    },
+    {
+      "id": "ai4bharat/Kathbath",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/ai4bharat/Kathbath",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "115.8h bn-IN ASR train + held-out test."
+    },
+    {
+      "id": "ARTPARK-IISc/Vaani",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/ARTPARK-IISc/Vaani",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "162.4h transcribed spontaneous BN+EN ASR."
+    },
+    {
+      "id": "google/fleurs",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/google/fleurs",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "bn_in held-out ASR benchmark."
+    },
+    {
+      "id": "blabble-io/libritts_r",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/blabble-io/libritts_r",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "24kHz English TTS bridge for bilingual BN+EN synthesis."
+    },
+    {
+      "id": "aplycaebous/BanglaTLit",
+      "kind": "dataset",
+      "spdx": "MIT",
+      "canonical_url": "https://huggingface.co/datasets/aplycaebous/BanglaTLit",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Sentence-level Banglish -> Bangla."
+    },
+    {
+      "id": "zmsali/bangla-dialect-normalization",
+      "kind": "dataset",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://doi.org/10.17632/bj5jgk878b.2",
+      "pinned_rev": "v2",
+      "distillation_ok": true,
+      "notes": "Vashantor 5-region Bangladeshi dialect corpus (canonical Mendeley CC-BY-4.0, HF mirror Apache-2.0)."
+    },
+    {
+      "id": "ai4bharat/Aksharantar",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/ai4bharat/Aksharantar/resolve/main/ben.zip",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Filter out Dakshina (CC-BY-SA) and Samanantar (CC-BY-NC) source rows."
+    },
+    {
+      "id": "aplycaebous/BnSentMix",
+      "kind": "dataset",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/datasets/aplycaebous/BnSentMix",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "20k natural BN+EN code-mixed sentences."
+    },
+    {
+      "id": "nahid-hub/BanglaGEC",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/nahid-hub/BanglaGEC",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "7.07M Bangla grammar/spelling error correction pairs."
+    },
+    {
+      "id": "mehedihasanbijoy/BanglaPRCorpus",
+      "kind": "dataset",
+      "spdx": "MIT",
+      "canonical_url": "https://huggingface.co/datasets/mehedihasanbijoy/BanglaPRCorpus",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "1.48M Bangla punctuation restoration pairs."
+    },
+    {
+      "id": "ai4bharat/sangraha",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/ai4bharat/sangraha",
+      "pinned_rev": "verified/ben",
+      "distillation_ok": true,
+      "notes": "10.6B verified Bangla prose tokens."
+    },
+    {
+      "id": "ai4bharat/IndicCorpV2",
+      "kind": "dataset",
+      "spdx": "CC0-1.0",
+      "canonical_url": "https://huggingface.co/datasets/ai4bharat/IndicCorpV2",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "16 GB clean Bangla prose."
+    },
+    {
+      "id": "HPLT/HPLT2.0_cleaned",
+      "kind": "dataset",
+      "spdx": "CC0-1.0",
+      "canonical_url": "https://huggingface.co/datasets/HPLT",
+      "pinned_rev": "v2",
+      "distillation_ok": true,
+      "notes": "1.03M en-bn parallel + 37.2 GB bn monolingual."
+    },
+    {
+      "id": "shaoncsecu/BN-HTRd_Splitted",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/shaoncsecu/BN-HTRd_Splitted",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "14,383 handwritten Bengali OCR lines."
+    },
+    {
+      "id": "google-fonts/bengali-ofl-12",
+      "kind": "font",
+      "spdx": "OFL-1.1",
+      "canonical_url": "https://fonts.google.com/?subset=bengali",
+      "pinned_rev": "2026-12",
+      "distillation_ok": true,
+      "notes": "12 verified SIL OFL 1.1 Bengali fonts for HarfBuzz synthetic OCR rendering."
+    }
+  ]
+}

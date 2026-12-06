@@ -5,6 +5,7 @@
  */
 
 export const FEATURE_DIM = 20;
+export const SENSE_FRONTEND_FINGERPRINT = "5019973461fce8a224a45f4dd08b27bee636f3b1ce80202690de799ea21157d8";
 
 const BN_INDEP_VOWELS = new Set("অআইঈউঊঋএঐওঔ");
 const BN_VOWEL_SIGNS = new Set("\u09be\u09bf\u09c0\u09c1\u09c2\u09c3\u09c7\u09c8\u09cb\u09cc\u09d7");
