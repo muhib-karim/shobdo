@@ -199,7 +199,16 @@ def main() -> None:
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
-    cfg = Config.v2()
+    cfg = Config(
+        schema_version=2,
+        vocab_size=67,
+        speakers=("in_female", "in_male", "bd_female", "bd_male"),
+        locales=("bn-IN", "bn-BD", "en-US"),
+        speaker_locales=(0, 0, 1, 1),
+        speaker_f0_hz=(210.0, 120.0, 215.0, 125.0),
+        speaker_film_dim=64,
+        num_languages=2,
+    )
     rows = _collect_heldout_160(cfg)
     refs = [r["text"] for r in rows]
     voices = [r["voice"] for r in rows]
