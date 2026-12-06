@@ -175,7 +175,9 @@ def train_ear_fc22(
                 continue
             mel_arr = mel_arr[:kept_n]
 
-            mel_t = spec_augment(torch.from_numpy(mel_arr).to(dev), rng)
+            mel_t = torch.from_numpy(mel_arr).to(dev)
+            if step >= 800:
+                mel_t = spec_augment(mel_t, rng)
             tgt_t = torch.tensor(tgts, dtype=torch.long, device=dev)
             in_t = torch.tensor(in_lens, dtype=torch.long, device=dev)
             tl_t = torch.tensor(tgt_lens, dtype=torch.long, device=dev)

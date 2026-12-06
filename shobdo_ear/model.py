@@ -21,47 +21,60 @@ class _RMSNorm(nn.Module):
 
 
 class _CausalSubsampling8x(nn.Module):
-    """8x causal depthwise-separable Conv2d stem (10 ms -> 80 ms / 12.5 Hz)."""
+    """8x causal depthwise-separable Conv2d stem (10 ms -> 80 ms / 12.5 Hz) with causal channel RMSNorm."""
 
     def __init__(self, n_mels: int, d_model: int):
         super().__init__()
         c = d_model // 2
-        self.c1 = nn.Conv2d(1, c, kernel_size=3, stride=2, padding=(0, 1), bias=False)
-        self.dw2 = nn.Conv2d(c, c, kernel_size=3, stride=2, padding=(0, 1), groups=c, bias=False)
-        self.pw2 = nn.Conv2d(c, c, kernel_size=1, bias=False)
-        self.dw3 = nn.Conv2d(c, c, kernel_size=3, stride=2, padding=(0, 1), groups=c, bias=False)
-        self.pw3 = nn.Conv2d(c, d_model, kernel_size=1, bias=False)
+        self.c1 = nn.Conv2d(1, c, kernel_size=3, stride=2, padding=(0, 1), bias=True)
+        self.n1 = _RMSNorm(c)
+        self.dw2 = nn.Conv2d(c, c, kernel_size=3, stride=2, padding=(0, 1), groups=c, bias=True)
+        self.pw2 = nn.Conv2d(c, c, kernel_size=1, bias=True)
+        self.n2 = _RMSNorm(c)
+        self.dw3 = nn.Conv2d(c, c, kernel_size=3, stride=2, padding=(0, 1), groups=c, bias=True)
+        self.pw3 = nn.Conv2d(c, d_model, kernel_size=1, bias=True)
+        self.n3 = _RMSNorm(d_model)
         freq_out = math.ceil(math.ceil(math.ceil(n_mels / 2) / 2) / 2)
-        self.out_proj = nn.Linear(d_model * freq_out, d_model, bias=False)
+        self.out_proj = nn.Linear(d_model * freq_out, d_model, bias=True)
+        self.out_norm = _RMSNorm(d_model)
+
+    @staticmethod
+    def _norm_bctf(x: torch.Tensor, norm: _RMSNorm) -> torch.Tensor:
+        return norm(x.permute(0, 2, 3, 1)).permute(0, 3, 1, 2)
 
     def forward(self, mel: torch.Tensor) -> torch.Tensor:
         x = mel[:, None]  # [B, 1, T, F]
-        x = F.silu(self.c1(F.pad(x, (0, 0, 2, 0))))
-        x = F.silu(self.pw2(self.dw2(F.pad(x, (0, 0, 2, 0)))))
-        x = F.silu(self.pw3(self.dw3(F.pad(x, (0, 0, 2, 0)))))
+        x = F.silu(self._norm_bctf(self.c1(F.pad(x, (0, 0, 2, 0))), self.n1))
+        x = F.silu(self._norm_bctf(self.pw2(self.dw2(F.pad(x, (0, 0, 2, 0)))), self.n2))
+        x = F.silu(self._norm_bctf(self.pw3(self.dw3(F.pad(x, (0, 0, 2, 0)))), self.n3))
         b, c, t, f = x.shape
-        return self.out_proj(x.permute(0, 2, 1, 3).reshape(b, t, c * f))
+        return self.out_norm(self.out_proj(x.permute(0, 2, 1, 3).reshape(b, t, c * f)))
 
 
 class _CausalFastConformerBlock(nn.Module):
-    """Macaron FFN + Causal RoPE-MHSA + Causal GLU-DW-Conv1d(k=9) with fixed-shape rolling cache."""
+    """Pre-Norm Macaron FFN + Causal ALiBi-MHSA + Causal GLU-DW-Conv1d(k=9) with fixed-shape rolling cache."""
 
     def __init__(self, c: EarConfig):
         super().__init__()
         self.n_heads, self.head_dim = c.num_heads, c.d_model // c.num_heads
         self.left_ctx, self.k = c.left_context_frames, c.conv_kernel
         self.scale = 1.0 / math.sqrt(self.head_dim)
+        slopes = torch.tensor([0.5 ** (i + 1) for i in range(c.num_heads)], dtype=torch.float32)
+        self.register_buffer("alibi_slopes", slopes[None, :, None, None], persistent=False)
         self.ff1_n, self.ff1_1, self.ff1_2 = _RMSNorm(c.d_model), nn.Linear(c.d_model, c.d_ff, bias=False), nn.Linear(c.d_ff, c.d_model, bias=False)
         self.attn_n = _RMSNorm(c.d_model)
         self.qkv = nn.Linear(c.d_model, 3 * c.d_model, bias=False)
         self.attn_o = nn.Linear(c.d_model, c.d_model, bias=False)
         self.conv_n = _RMSNorm(c.d_model)
         self.conv_pw1 = nn.Linear(c.d_model, 2 * c.d_model, bias=False)
-        self.conv_dw = nn.Conv1d(c.d_model, c.d_model, c.conv_kernel, groups=c.d_model, bias=False)
+        self.conv_dw = nn.Conv1d(c.d_model, c.d_model, c.conv_kernel, groups=c.d_model, bias=True)
+        self.conv_dw_n = _RMSNorm(c.d_model)
         self.conv_pw2 = nn.Linear(c.d_model, c.d_model, bias=False)
         self.ff2_n, self.ff2_1, self.ff2_2 = _RMSNorm(c.d_model), nn.Linear(c.d_model, c.d_ff, bias=False), nn.Linear(c.d_ff, c.d_model, bias=False)
-        self.out_n = _RMSNorm(c.d_model)
         self.drop = nn.Dropout(c.dropout)
+        res_scale = (2.0 * c.num_layers) ** -0.5
+        for proj in (self.ff1_2, self.attn_o, self.conv_pw2, self.ff2_2):
+            proj.weight.data.mul_(res_scale)
 
     def _ff(self, x: torch.Tensor, norm, w1, w2) -> torch.Tensor:
         return self.drop(w2(self.drop(F.silu(w1(norm(x))))))
@@ -80,10 +93,12 @@ class _CausalFastConformerBlock(nn.Module):
             next_k = next_v = None
         scores = torch.matmul(q, k_all.transpose(-2, -1)) * self.scale
         kv_len = k_all.shape[2]
-        # Causal mask within current chunk (past cache frames are always visible)
+        # Causal ALiBi relative position bias + mask (streaming-invariant, zero extra cache tensors)
         past_len = kv_len - t
         q_pos = torch.arange(t, device=x.device)[:, None] + past_len
         k_pos = torch.arange(kv_len, device=x.device)[None, :]
+        dist = (q_pos - k_pos).clamp_min(0).to(scores.dtype)
+        scores = scores - self.alibi_slopes.to(scores.dtype) * dist[None, None, :, :]
         scores = scores.masked_fill(k_pos > q_pos, -1e4)
         ctx = torch.matmul(self.drop(torch.softmax(scores, dim=-1)), v_all).transpose(1, 2).reshape(b, t, d)
         x = x + self.drop(self.attn_o(ctx))
@@ -95,9 +110,9 @@ class _CausalFastConformerBlock(nn.Module):
         else:
             c_cat = F.pad(c_in, (self.k - 1, 0))
             next_conv = None
-        c_out = self.conv_pw2(F.silu(self.conv_dw(c_cat)).transpose(1, 2))
+        c_out = self.conv_pw2(F.silu(self.conv_dw_n(self.conv_dw(c_cat).transpose(1, 2))))
         x = x + self.drop(c_out)
-        x = self.out_n(x + 0.5 * self._ff(x, self.ff2_n, self.ff2_1, self.ff2_2))
+        x = x + 0.5 * self._ff(x, self.ff2_n, self.ff2_1, self.ff2_2)
         return x, next_k, next_v, next_conv
 
 
@@ -109,8 +124,12 @@ class ShobdoEarFC22(nn.Module):
         self.config = config
         self.subsampling = _CausalSubsampling8x(config.n_mels, config.d_model)
         self.blocks = nn.ModuleList([_CausalFastConformerBlock(config) for _ in range(config.num_layers)])
-        self.ctc_head = nn.Linear(config.d_model, config.vocab_size, bias=False)
+        self.final_norm = _RMSNorm(config.d_model)
+        self.ctc_head = nn.Linear(config.d_model, config.vocab_size, bias=True)
+        nn.init.zeros_(self.ctc_head.bias)
+        self.ctc_head.bias.data[0] = -1.0
         self.sc_backproj = nn.Linear(config.vocab_size, config.d_model, bias=False)
+        self.sc_backproj.weight.data.mul_(0.1)
 
     def forward(self, mel: torch.Tensor, cache_k: torch.Tensor | None = None, cache_v: torch.Tensor | None = None, cache_conv: torch.Tensor | None = None, return_inter: bool = False):
         x = self.subsampling(mel)
@@ -123,12 +142,12 @@ class ShobdoEarFC22(nn.Module):
             if nk is not None:
                 nk_list.append(nk); nv_list.append(nv); nc_list.append(nc)
             if (idx + 1) in self.config.sc_ctc_layers:
-                logits_i = self.ctc_head(x).float()
+                logits_i = self.ctc_head(self.final_norm(x)).float()
                 probs_i = torch.softmax(logits_i, dim=-1).to(x.dtype)
                 x = x + self.sc_backproj(probs_i)
                 if return_inter:
                     inter_logp.append(F.log_softmax(logits_i, dim=-1))
-        log_probs = F.log_softmax(self.ctc_head(x).float(), dim=-1)
+        log_probs = F.log_softmax(self.ctc_head(self.final_norm(x)).float(), dim=-1)
         if cache_k is not None:
             return log_probs, torch.stack(nk_list), torch.stack(nv_list), torch.stack(nc_list)
         if return_inter:

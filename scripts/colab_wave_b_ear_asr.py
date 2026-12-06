@@ -322,7 +322,7 @@ def main() -> None:
     steps = 18000 if is_fast else 12000
     model, tr_info = train_ear_fc22(
         tr_prep, va_prep, pieces, WORK / "ear_run",
-        cfg=cfg, steps=steps, batch_size=24 if is_fast else 16, lr=6e-4, max_minutes=110.0,
+        cfg=cfg, steps=steps, batch_size=24 if is_fast else 16, lr=1.2e-3, max_minutes=110.0,
     )
     if not all(torch.isfinite(p).all() for p in model.parameters()):
         raise RuntimeError("Non-finite weights detected in ShobdoEarFC22 before ONNX export")
