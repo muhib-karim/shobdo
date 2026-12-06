@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net; worker-src 'self' blob:;" />
+  <title>Shobdo Offline Bangla Voice Typing</title>
+  <link rel="stylesheet" href="../styles.css" />
+  <script type="module" src="../src/apps/voice_typing.js"></script>
+</head>
+<body class="page-workspace">
+  <header class="site-header"><div class="header-inner">
+    <a class="brand" href="../index.html"><span class="brand-bn" lang="bn">শব্দ</span><span class="brand-en">Voice Typing</span></a>
+    <nav class="nav-links"><a class="nav-link" href="../index.html">Studio</a><a class="nav-link" href="../docs.html">Docs</a></nav>
+  </div></header>
+  <main class="section-wrap">
+    <h1>Zero-Cloud Streaming Bangla Voice Typing</h1>
+    <p>Stream 16 kHz microphone audio in 320 ms chunks through ShobdoEar-FC22 with optional Sense &lt;fix&gt; punctuation &amp; dictation polish, all inside local browser workers.</p>
+    <div style="display:flex;gap:0.75rem;margin-bottom:0.75rem;">
+      <button id="vt-toggle-btn" type="button">Start Dictation</button>
+      <button id="vt-copy-btn" type="button">Copy Transcript</button>
+    </div>
+    <textarea id="vt-transcript" rows="6" style="width:100%;" placeholder="Dictated Bangla text appears here..."></textarea>
+    <div id="vt-status" role="status" aria-live="polite">Idle (offline mode).</div>
+  </main>
+</body>
+</html>

@@ -61,13 +61,19 @@ echo "[shobdo-wave] Uploading source tarball ($(du -h "${SRC_TAR}" | cut -f1))..
 colab --config "${SLOT_CFG}" upload -s "${SESSION_NAME}" "${SRC_TAR}" /content/shobdo_src.tar.gz </dev/null
 
 echo "[shobdo-wave] Extracting repo and running ${SCRIPT_REL}..."
-colab --config "${SLOT_CFG}" exec -s "${SESSION_NAME}" </dev/null <<PYEOF
-import os, subprocess, sys, tarfile
+colab --config "${SLOT_CFG}" exec -s "${SESSION_NAME}" --timeout 600 </dev/null <<PYEOF
+import os, subprocess, sys, tarfile, threading, time
 os.makedirs("/content/shobdo/repo", exist_ok=True)
 with tarfile.open("/content/shobdo_src.tar.gz", "r:gz") as tf:
     tf.extractall("/content/shobdo/repo")
 os.chdir("/content/shobdo/repo")
 env = {**os.environ, "PYTHONPATH": "/content/shobdo/repo", "PYTHONUNBUFFERED": "1"}
+stop_hb = threading.Event()
+t_start = time.monotonic()
+def _hb():
+    while not stop_hb.wait(20.0):
+        print(f"[shobdo-wave-hb] running {int(time.monotonic() - t_start)}s...", flush=True)
+threading.Thread(target=_hb, daemon=True).start()
 proc = subprocess.Popen(
     [sys.executable, "${SCRIPT_REL}"],
     env=env,
@@ -80,6 +86,7 @@ assert proc.stdout is not None
 for line in proc.stdout:
     print(line, end="", flush=True)
 rc = proc.wait()
+stop_hb.set()
 if rc != 0:
     print(f"[shobdo-wave-remote] FAILED rc={rc}", flush=True)
     raise RuntimeError(f"Remote wave script exited with {rc}")

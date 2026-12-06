@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net; worker-src 'self' blob:;" />
+  <title>Shobdo Banglish IME Sandbox</title>
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+<body class="page-workspace">
+  <header class="site-header"><div class="header-inner">
+    <a class="brand" href="../index.html"><span class="brand-bn" lang="bn">শব্দ</span><span class="brand-en">IME Sandbox</span></a>
+    <nav class="nav-links"><a class="nav-link" href="../index.html">Studio</a><a class="nav-link" href="../docs.html">Docs</a></nav>
+  </div></header>
+  <main class="section-wrap">
+    <h1>Offline Banglish &amp; Code-Mix IME Sandbox</h1>
+    <p>Test real-time phonetic Banglish (&lt;bn&gt;) and technical code-mixed Bangla (&lt;mix&gt;) typing powered by Shobdo Sense INT8 ONNX in the browser.</p>
+    <select id="ime-mode" aria-label="IME mode">
+      <option value="<bn>">&lt;bn&gt; All Bangla</option>
+      <option value="<mix>">&lt;mix&gt; Code-Mix Preserve English</option>
+      <option value="<fix>">&lt;fix&gt; Dictation Repair</option>
+    </select>
+    <textarea id="ime-input" rows="5" style="width:100%;margin-top:0.75rem;" placeholder="kal amar office e meeting ache..."></textarea>
+    <pre id="ime-preview" aria-live="polite">Ready for local Sense ONNX decoding.</pre>
+  </main>
+</body>
+</html>

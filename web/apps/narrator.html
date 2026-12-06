@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net; worker-src 'self' blob:;" />
+  <title>Shobdo Offline Bangla Narrator</title>
+  <link rel="stylesheet" href="../styles.css" />
+  <script type="module" src="../src/apps/narrator.js"></script>
+</head>
+<body class="page-workspace">
+  <header class="site-header"><div class="header-inner">
+    <a class="brand" href="../index.html"><span class="brand-bn" lang="bn">শব্দ</span><span class="brand-en">Bangla Narrator</span></a>
+    <nav class="nav-links"><a class="nav-link" href="../index.html">Studio</a><a class="nav-link" href="../docs.html">Docs</a></nav>
+  </div></header>
+  <main class="section-wrap">
+    <h1>Offline Long-Form Bangla Audiobook Narrator</h1>
+    <p>Paste multi-paragraph Bangla text or SSML-Lite markup. Shobdo normalizes numbers, dates, and abbreviations via 10-stage rules, splits clauses cleanly, and streams 24 kHz audio locally.</p>
+    <textarea id="narrator-text" rows="6" style="width:100%;" placeholder="ড. মো. করিম ১৫/০৩/২০২৬ তারিখে ১,২৩৪ টাকা দান করেন।"></textarea>
+    <div style="display:flex;gap:0.75rem;margin:0.75rem 0;">
+      <button id="narrator-preview-btn" type="button">Preview Normalized Clauses</button>
+      <button id="narrator-export-btn" type="button">Synthesize WAV</button>
+    </div>
+    <pre id="narrator-clauses" aria-live="polite"></pre>
+  </main>
+</body>
+</html>

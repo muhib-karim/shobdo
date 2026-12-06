@@ -32,15 +32,21 @@
   </div></header>
   <main>
     <div class="workspace-head">
-      <h1>Deploy Shobdo in Python, browsers, and Android</h1>
-      <p>Zero external APIs, deterministic Python and JavaScript front-ends verified bit-for-bit in CI, and split ONNX files strictly under 30 MB for same-origin static hosting.</p>
+      <h1>Deploy Shobdo v1.0 in Python, browsers, Android, and iOS</h1>
+      <p>Zero external APIs, deterministic Python and JavaScript front-ends verified bit-for-bit in CI, OpenAI-compatible local HTTP daemon (<code>shobdo serve</code>), and split ONNX files strictly under 30 MB.</p>
+      <div style="margin-top:0.85rem;max-width:520px;">
+        <input id="docs-search" type="search" placeholder="Search offline docs, apps, notebooks, and CLI..." aria-label="Search documentation" style="width:100%;padding:0.55rem 0.75rem;border-radius:8px;border:1px solid #cbd5e1;" />
+        <ul id="docs-search-results" style="list-style:none;padding:0;margin:0.4rem 0 0;"></ul>
+      </div>
     </div>
     <section class="section-wrap docs-layout">
       <nav class="docs-toc" aria-label="Documentation sections">
         <a href="#python-sdk">Python SDK and CLI</a>
+        <a href="#local-server">OpenAI-compatible local server</a>
+        <a href="#turnkey-apps">Offline Bangla apps</a>
         <a href="#notebooks">Interactive Colab notebooks</a>
         <a href="#browser-esm">Browser ONNX ESM</a>
-        <a href="#android-bundle">Android and Rambler bundle</a>
+        <a href="#android-bundle">Android, iOS and Rambler bundle</a>
         <a href="#tensor-contract">ONNX tensor contract</a>
         <a href="#licenses">Models and licenses</a>
       </nav>
@@ -74,6 +80,27 @@ voice = VoiceONNX("web/models/shobdo-voice-v0.1.onnx", threads=1)
 pcm, sr = voice.speak("আপনি কেমন আছেন?", voice="female", speed=1.0)
 voice.speak_to_wav("আপনি কেমন আছেন?", "hello.wav", voice="female")</code></pre>
           </div>
+        </section>
+        <section id="local-server">
+          <h2 class="section-title">OpenAI-compatible local HTTP server (<code>shobdo serve</code>)</h2>
+          <p class="section-desc">Run a zero-dependency local daemon bound to <code>127.0.0.1:8080</code> with a 25 MB request safety cap for drop-in speech, transcription, Sense, and OCR APIs.</p>
+          <div class="code-block-wrap">
+            <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy>Copy</button></div>
+            <pre><code>shobdo serve --host 127.0.0.1 --port 8080
+curl -s http://127.0.0.1:8080/health
+curl -s -X POST http://127.0.0.1:8080/v1/audio/speech -H "Content-Type: application/json" -d '{"input":"আমি বাংলায় গান গাই।"}' --output hello.wav</code></pre>
+          </div>
+        </section>
+        <section id="turnkey-apps">
+          <h2 class="section-title">Turnkey offline Bangla browser apps</h2>
+          <p class="section-desc">Launch five standalone offline web applications directly from static GitHub Pages:</p>
+          <ul>
+            <li><a href="./apps/dialect-translator.html">Live Regional Dialect Translator</a> (Ear -&gt; Sense <code>&lt;dialect&gt;</code> -&gt; Voice)</li>
+            <li><a href="./apps/narrator.html">Long-Form Bangla Narrator</a> (10-stage normalizer + SSML-Lite + Voice)</li>
+            <li><a href="./apps/ime-sandbox.html">Banglish &amp; Code-Mix IME Sandbox</a> (Sense <code>&lt;bn&gt;</code> / <code>&lt;mix&gt;</code>)</li>
+            <li><a href="./apps/a11y-reader.html">Accessibility Document Reader</a> (Read OCR + Voice)</li>
+            <li><a href="./apps/voice-typing.html">Streaming Bangla Voice Typing</a> (Ear FC22 + Sense <code>&lt;fix&gt;</code>)</li>
+          </ul>
         </section>
         <section id="notebooks">
           <h2 class="section-title">Interactive Colab notebooks</h2>
@@ -122,6 +149,8 @@ console.log(`Synthesized at ${rtf.toFixed(1)}x real-time:`, URL.createObjectURL(
               <tr><td><strong>Shobdo Voice (Full / Lite)</strong><br /><span class="mono-seq">shobdo-voice-v0.1.onnx</span><br /><span class="mono-seq">shobdo-voice-lite-v0.1.onnx</span></td><td class="mono-seq">tokens [1,T] int64 · weight [1,T] int64 · voice [1] int64 · speed [1] fp32 · pitch_shift [1] fp32 · pitch_range [1] fp32</td><td class="mono-seq">audio [1,S] fp32 (24 kHz) · durations [1,T] int64</td></tr>
               <tr><td><strong>Sense Encoder (&lt;30 MB INT8)</strong><br /><span class="mono-seq">shobdo-sense-encoder-int8.onnx</span></td><td class="mono-seq">src_ids [1,L] int64 · src_feats [1,L,20] fp32 · src_mask [1,L] fp32</td><td class="mono-seq">cross_k_0..7, cross_v_0..7 [1,6,L,64] fp32</td></tr>
               <tr><td><strong>Sense Decoder (&lt;30 MB INT8)</strong><br /><span class="mono-seq">shobdo-sense-decoder-int8.onnx</span></td><td class="mono-seq">token_id [B,1] int64 · step_pos [1] int64 · src_mask [1,L] fp32 · cross_k/v_0..7 · past_k/v_0..7 [B,6,P,64] fp32 (dynamic B=1 greedy or B=4 Beam-4)</td><td class="mono-seq">logits [B,8192] fp32 · present_k/v_0..7 [B,6,P+1,64] fp32</td></tr>
+              <tr><td><strong>Shobdo Ear FC22 (&lt;=25 MB Selective INT8)</strong><br /><span class="mono-seq">shobdo-ear-fc22-int8.onnx</span></td><td class="mono-seq">mel [1,32,80] fp32 · cache_k/v [16,1,4,24,64] fp32 · cache_conv [16,1,256,8] fp32</td><td class="mono-seq">log_probs [1,4,1025] fp32 · next_cache_k/v/conv</td></tr>
+              <tr><td><strong>Shobdo Read OCR (&lt;=12 MB INT8)</strong><br /><span class="mono-seq">shobdo-read-det-int8.onnx</span><br /><span class="mono-seq">shobdo-read-rec-int8.onnx</span></td><td class="mono-seq">image [1,3,512,512] fp32 (det) · line_img [1,3,48,W] fp32 (rec)</td><td class="mono-seq">prob_map [1,1,512,512] fp32 (det) · log_probs [1,T,188] fp32 (rec)</td></tr>
             </tbody>
           </table></div>
         </section>

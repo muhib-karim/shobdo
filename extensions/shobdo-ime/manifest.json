@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Shobdo Offline Banglish IME",
+  "version": "1.0.0",
+  "description": "Zero-cloud Banglish (<bn>) and code-mix (<mix>) Bangla typing assistant powered by local Shobdo Sense INT8 ONNX.",
+  "permissions": ["activeTab", "offscreen", "storage"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Shobdo Offline IME"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

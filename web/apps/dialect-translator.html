@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net; worker-src 'self' blob:;" />
+  <title>Shobdo Offline Dialect Translator</title>
+  <link rel="stylesheet" href="../styles.css" />
+  <script type="module" src="../src/apps/dialect_translator.js"></script>
+</head>
+<body class="page-workspace">
+  <header class="site-header"><div class="header-inner">
+    <a class="brand" href="../index.html"><span class="brand-bn" lang="bn">শব্দ</span><span class="brand-en">Dialect Translator</span></a>
+    <nav class="nav-links"><a class="nav-link" href="../index.html">Studio</a><a class="nav-link" href="../docs.html">Docs</a></nav>
+  </div></header>
+  <main class="section-wrap">
+    <h1>Live Regional Bangla Dialect Translator (100% Offline)</h1>
+    <p>Speak or type Sylheti, Chittagonian, Noakhali, Barishali, or Mymensingh Bangla. Shobdo Ear transcribes, Shobdo Sense identifies the region and normalizes to Standard Bangla, and Shobdo Voice reads it aloud locally.</p>
+    <textarea id="dialect-input" rows="4" style="width:100%;" placeholder="afne kila asoin? / তুই কই যাস রে?"></textarea>
+    <div style="display:flex;gap:0.75rem;margin:0.75rem 0;">
+      <button id="dialect-run-btn" type="button">Translate to Standard Bangla</button>
+      <button id="dialect-speak-btn" type="button">Speak Standard Bangla</button>
+    </div>
+    <pre id="dialect-output" aria-live="polite"></pre>
+  </main>
+</body>
+</html>

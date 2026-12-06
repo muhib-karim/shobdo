@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Shobdo-Bench v1.0 Community Submission Schema",
+  "type": "object",
+  "required": ["schema_version", "model_id", "family", "license", "max_onnx_file_bytes", "leakage_violations", "axes"],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 2 },
+    "model_id": { "type": "string", "minLength": 3 },
+    "family": { "type": "string", "enum": ["voice", "sense", "ear", "read", "unified"] },
+    "license": { "type": "string", "enum": ["Apache-2.0", "MIT", "BSD-3-Clause", "CC0-1.0", "CC-BY-4.0"] },
+    "max_onnx_file_bytes": { "type": "integer", "minimum": 1, "maximum": 29999999 },
+    "leakage_violations": { "type": "integer", "const": 0 },
+    "axes": { "type": "object", "minProperties": 1 }
+  }
+}
