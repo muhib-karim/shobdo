@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "count": 30,
+  "count": 31,
   "entries": [
     {
       "kind": "doc",
@@ -8,6 +8,13 @@
       "path": "docs/ARCHITECTURE.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/ARCHITECTURE.md",
       "snippet": "Shobdo Architecture v1.0.0 Shobdo ships four compact, independently usable clean-room Apache-2.0 neural model families plus a deterministic 10-stage Bangla normalizer shobdo norm/ engineered specifically for single-threa"
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo 1000x AutoResearch Experiment Log",
+      "path": "docs/AUTORESEARCH_LOG.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/AUTORESEARCH_LOG.md",
+      "snippet": "Shobdo 1000x AutoResearch Experiment Log Generated deterministically from autoresearch/results.tsv ../autoresearch/results.tsv following the fixed-budget keep/discard protocol in autoresearch/program.md ../autoresearch/p"
     },
     {
       "kind": "doc",
