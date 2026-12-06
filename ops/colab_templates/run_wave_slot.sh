@@ -74,7 +74,7 @@ if [[ "${UPLOAD_OK}" -ne 1 ]]; then
 fi
 
 echo "[shobdo-wave] Extracting repo and running ${SCRIPT_REL}..."
-colab --config "${SLOT_CFG}" exec -s "${SESSION_NAME}" --timeout "${EXEC_TIMEOUT:-14400}" </dev/null <<PYEOF
+EXEC_SCRIPT="$(cat <<PYEOF
 import os, subprocess, sys, tarfile, threading, time
 os.makedirs("/content/shobdo/repo", exist_ok=True)
 with tarfile.open("/content/shobdo_src.tar.gz", "r:gz") as tf:
@@ -104,6 +104,30 @@ if rc != 0:
     print(f"[shobdo-wave-remote] FAILED rc={rc}", flush=True)
     raise RuntimeError(f"Remote wave script exited with {rc}")
 PYEOF
+)"
+
+EXEC_OK=0
+for attempt in 1 2; do
+  EXEC_LOG="/tmp/shobdo_exec_${SESSION_NAME}_$$.log"
+  if timeout --kill-after=15 "$(( ${EXEC_TIMEOUT:-14400} + 60 ))" colab --config "${SLOT_CFG}" exec -s "${SESSION_NAME}" --timeout "${EXEC_TIMEOUT:-14400}" <<< "${EXEC_SCRIPT}" 2>&1 | tee "${EXEC_LOG}"; then
+    if ! grep -q "RuntimeError: Connection was lost\." "${EXEC_LOG}" 2>/dev/null; then
+      rm -f "${EXEC_LOG}"
+      EXEC_OK=1
+      break
+    fi
+  fi
+  if grep -q "RuntimeError: Connection was lost\." "${EXEC_LOG}" 2>/dev/null && [[ "${attempt}" -lt 2 ]]; then
+    echo "[shobdo-wave] Initial WS handshake lost on ${SESSION_NAME}; retrying exec in 5s..." >&2
+    rm -f "${EXEC_LOG}"
+    sleep 5
+    continue
+  fi
+  rm -f "${EXEC_LOG}"
+  exit 1
+done
+if [[ "${EXEC_OK}" -ne 1 ]]; then
+  exit 1
+fi
 
 IFS=',' read -ra FILES <<< "${JSON_CSV}"
 for f in "${FILES[@]}"; do
@@ -111,10 +135,18 @@ for f in "${FILES[@]}"; do
   echo "[shobdo-wave] Downloading /content/shobdo/out/${f} -> ${OUT_DIR}/${f}"
   DL_OK=0
   for attempt in 1 2 3 4 5; do
-    if colab --config "${SLOT_CFG}" download -s "${SESSION_NAME}" "/content/shobdo/out/${f}" "${OUT_DIR}/${f}" </dev/null; then
+    DL_LOG="/tmp/shobdo_dl_${SESSION_NAME}_$$.log"
+    if colab --config "${SLOT_CFG}" download -s "${SESSION_NAME}" "/content/shobdo/out/${f}" "${OUT_DIR}/${f}" </dev/null 2>&1 | tee "${DL_LOG}"; then
+      rm -f "${DL_LOG}"
       DL_OK=1
       break
     fi
+    if grep -qi "File or directory not found" "${DL_LOG}" 2>/dev/null; then
+      rm -f "${DL_LOG}"
+      echo "[shobdo-wave] Remote output /content/shobdo/out/${f} missing (script failed); skipping retries." >&2
+      exit 1
+    fi
+    rm -f "${DL_LOG}"
     echo "[shobdo-wave] Download attempt ${attempt}/5 failed for ${f}; retrying in $((attempt * 4))s..." >&2
     sleep $((attempt * 4))
   done
