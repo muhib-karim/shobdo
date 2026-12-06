@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 6,
+  "total_experiments": 7,
   "status_counts": {
     "KEEP": 3,
     "BASELINE": 2,
-    "DISCARD": 1,
+    "DISCARD": 2,
     "CRASH": 0
   },
   "tracks": {
@@ -34,11 +34,11 @@
     },
     "read": {
       "track": "read",
-      "total": 1,
+      "total": 2,
       "counts": {
         "KEEP": 1,
         "BASELINE": 0,
-        "DISCARD": 0,
+        "DISCARD": 1,
         "CRASH": 0
       },
       "best": {
@@ -180,6 +180,19 @@
       "onnx_mb": 9.95,
       "status": "KEEP",
       "description": "Wave A multi-locale Voice v2.0 (Lite 9.13MB + Pro-A SF+ 9.95MB, 18.69h 4 speakers, +2.92% phonology lift; fixed BanglaASR max_new_tokens=160 truncation for untruncated Wave C re-eval)"
+    },
+    {
+      "exp_id": "EXP-READ-002",
+      "track": "read",
+      "commit": "f3ff610",
+      "gpu": "Tesla T4",
+      "budget_s": 2000.6,
+      "primary_metric": "printed_int8_cer_pct",
+      "primary_val": 2.8,
+      "secondary_summary": "ui_cer=1.93%;syntest_cer=4.95%;bn_htrd_int8=61.52%_vs_tess_73.15%;page_ms=161.54;val_cer=13.31%",
+      "onnx_mb": 7.01,
+      "status": "DISCARD",
+      "description": "3-GlobalBlock + learned-query GTC/SGM + 3209 real BN-HTRd handwritten lines beat Tesseract by -11.63pp on real handwriting (61.52% vs 73.15%) but regressed printed primary metric (2.56%->2.80%) under 6.5k-step budget; keep 6.19MB EXP-READ-001 frontier"
     }
   ]
 }
