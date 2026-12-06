@@ -76,22 +76,22 @@ Exporting a `45.23M`-parameter `5x4` looped seq2seq model (`37.36M` in `v0.1.0`)
 2. **Dynamic Per-Channel `QUInt8` Quantization + Dynamic Beam Batch Axis:** Both encoder and decoder `MatMul` operators are dynamically quantized (`QuantType.QUInt8`, `per_channel=True`), and `DecoderStepOnnxWrapper` exports with dynamic batch axis `{0: "beam"}` (`dummy_b=2`) so both greedy (`B=1`) and native batched Beam-4 (`B=4`) execute inside ONNX Runtime CPU and WASM.
 3. **Tied `tgt_emb` Gather Rewrite (`_tie_decoder_embedding_int8`):** Standard ONNX dynamic quantization quantizes `lm_head` (`MatMulInteger`) while leaving the tied input embedding `model.tgt_emb.weight` (`8192 x 512`) as an unquantized `16.8 MB` FP32 duplicate. Shobdo rewrites the decoder's `Gather` node to index directly into `lm_head`'s quantized INT8 weight (`Gather(axis=1) -> Transpose -> Cast -> Sub(zp) -> Mul(scale)`), deleting `model.tgt_emb.weight` and keeping the complete `45.23M` `v0.3.0` INT8 bundle at **`47.37 MB`** (`20.43 MB` + `26.94 MB`, both strictly `<30 MB`).
 
-### Shobdo Sense v2.0 Architecture & Live Verification Telemetry (`results/telemetry/sense_v2.json`)
+### Shobdo Sense v2.0 Full 10-Mode Release Telemetry (`results/telemetry/sense_v2.json`)
 
-Shobdo Sense v2.0 upgrades the shipped `5x4` 4-mode `v0.3.0` model into a unified **10-mode** looped articulatory seq2seq architecture without breaking backward compatibility:
+Shobdo Sense v2.0 upgrades the shipped `5x4` 4-mode `v0.3.0` model into a unified **10-mode** (`6x4 = 24` effective encoder layers) looped articulatory seq2seq architecture without breaking backward compatibility:
 
-- **10 Unified Control Modes & 197-Symbol Append-Only Vocabulary:** Preserves `<bn>`, `<mix>`, `<dialect>`, and `<fix>`, and appends `<roman>`, `<norm>`, `<g2p>`, `<en>`, `<register>`, and `<punct>`.
-- **Loop-2 Regional Dialect Peak & Matryoshka Early Exit:** Attaches a dedicated 5-region classification head to mean-pooled intermediate Loop-2 encoder representations fused with the final loop (trained with Class-Balanced Focal Loss, `gamma = 1.5`), alongside a `halt_head` for adaptive early exit on clean `<fix>` inputs.
-- **Unbounded Streaming Inference:** Pairs native batched ONNX Beam-4 with a word-level Myers overlapping stream stitcher (`shobdo_sense/streaming.py`) lifting the 256-character single-pass ceiling.
+- **10 Unified Control Modes & 197-Symbol Append-Only Vocabulary:** Preserves `<bn>`, `<mix>`, `<dialect>`, and `<fix>`, and appends `<roman>`, `<norm>`, `<g2p>`, `<en>`, `<register>`, and `<punct>` (frontend fingerprint `c843a5953d5b3412dffaad48d1b9d1768d746d20c32990e9260937a6fc628246`).
+- **Loop-2 Regional Dialect Peak & Matryoshka Early Exit:** Attaches a dedicated 5-region classification head to mean-pooled intermediate Loop-2 encoder representations fused with the final loop (Class-Balanced Focal Loss), alongside a `halt_head` for adaptive early exit on clean `<fix>` inputs.
+- **Unbounded Streaming Inference:** Pairs native batched ONNX Beam-4 with a word-level Myers overlapping stream stitcher (`shobdo_sense/streaming.py`) lifting the 256-character single-pass ceiling (`max_src_len = 384`).
 
-| Sense v2 Property / Metric | Measured Live Verification (`Tesla T4`, `sense_v2.json`) | Full 10-Mode Wave B / Wave C Status |
+| Sense v2 Property / Metric | Trained Wave B Full 10-Mode Telemetry (`Tesla T4`, `12,726.9 s`, `sense_v2.json`) | Notes & Honest Audit vs `v0.3.0` (`36k` L4) |
 | :--- | :--- | :--- |
-| **Parameters** | **`45,257,734`** (`45.26M`, Looped Encoder + Loop-2 Region Head + 8L Flan-T5 Decoder) | Pure-INT8 preset verified |
-| **De-Leaked Vashantor Split & Anti-Leakage** | `9,352` train / `1,875` test rows (`10` exact + `13` near-dup scrubbed, **`0` leakage violations**) | Salted SHA-256 + 13-gram MinHash blocklist enforced |
-| **Loop-2 5-Region Dialect ID Accuracy** | **`82.13%`** overall (`Barishal 85.60%`, `Mymensingh 85.33%`, `Chittagong 85.07%`, `Noakhali 80.27%`, `Sylhet 74.40%`) | Sylhet `+12.4` pp over v0.3 (`62.0%`); full 10-mode CER/BLEU `pending Wave B full run` |
-| **Pure-INT8 Export Gate & 1T Speed** | Canary enc `0.42 + 16.75 MB` = **`17.17 MB`** (`bundle_gate.ok = true`), **`50.63 ms`** 1T CPU 4-loop enc | Full Wave B `enc_mb` + `dec_mb` (`<30 MB`/shard): `pending Wave B full run` |
-| **Looped-Encoder Linear CKA Trajectory** | Loop 1->2 **`0.8906`**, Loop 2->3 **`0.9886`**, Loop 3->4 **`0.9922`** | Confirms rapid convergence after Loop-2 regional peak |
-| **New Modes (`<punct>`, `<norm>`, `<g2p>`, `<roman>`, `<en>`, `<register>`) & Wave C Cross-Modal** | Architecture, data pipeline, and evaluation harness verified | Held-out CER/WER/BLEU & `Ear/Read -> Sense <fix>` deltas: `pending Wave B / Wave C runs` |
+| **Parameters & Corpus** | **`45,257,734`** (`45.26M`, `6x4` Looped Encoder + Loop-2 Region Head + 8L Flan-T5 Decoder); **`612,000`** train / `9,442` val / `12,951` test rows | Anti-leakage scrubbed `7,190` exact + `259` MinHash near-dups (**`0` leakage violations**) |
+| **Pure-INT8 Split Size & 1T CPU Speed** | **`21.16 MB`** enc + **`26.97 MB`** dec = **`48.13 MB`** (`bundle_gate.ok = true`, `<30 MB`/shard, `0 ConvInteger`), **`90.2 tok/s`** 1T CPU | 100% bit-exact `PyTorch == ONNX INT8` parity across `<bn>/<mix>/<dialect>/<fix>` probes (`75.1–116.8 ms`) |
+| **5-Region Dialect ID Accuracy** | **`86.00%`** on `Vashantor` (`N=1,000`, **`+1.80 pp`** new record vs v0.3 `84.20%`!): Barishal `94.0%`, Chittagong `91.5%`, Mymensingh `91.0%`, Noakhali `87.5%`, Sylhet `66.0%`; Loop-2 head **`85.73%`** (Barishal `95.19%`) | Beam-4 Vashantor `17.35%` CER / `71.33` chrF++ / `49.34` BLEU |
+| **`<punct>` & `<fix>` Held-Out Accuracy** | **`<punct>` (`BanglaPR`, `N=150`): `2.32%` CER**, `92.61` chrF++, `79.99` BLEU, `43.33%` exact · **`<fix>` (`N=700`): `5.52%` CER**, `89.47` chrF++, `75.98` BLEU | Pure-INT8 quantization delta vs FP32: `banglatlit -0.16 pp`, `code_mix -0.11 pp`, `asr_fix +0.01 pp`, `vashantor +0.28 pp` |
+| **4-Loop Depth Emergence & Linear CKA** | Loop 1->2->3->4 `BanglaTLit` CER: `155.77% -> 64.26% -> 20.37% -> 16.03%`; Linear CKA `1->2: 0.9794`, `2->3: 0.9444`, `3->4: 0.9733` | Sharpest semantic representation shift occurs at Loop 2->3 directly after the Loop-2 dialect peak |
+| **Honest T4 Compute-Budget Limitation (`EXP-SENSE-002` Target)** | `BanglaTLit` `16.41%` CER (Beam-4 `15.10%`), `Vashantor` `18.17%` CER, `<norm>` `27.52%`, `<register>` `64.29%` (`N=12`), `<roman>` `70.99%`, `<en>` `70.67%` | Under T4 R-Drop 2x overhead, Wave B completed ~6k steps across 10 modes (vs 36k L4 steps for 4-mode v0.3 `3.99%`/`10.67%`); motivates `EXP-SENSE-002` (`autoresearch_sense_v21.py`: 4,000+ `<register>` pairs, real `EarONNX` `<fix>` mining, Sylhet/Noakhali boost, higher throughput) |
 
 ---
 

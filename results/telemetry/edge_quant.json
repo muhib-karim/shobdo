@@ -1,14 +1,15 @@
 {
   "gpu_verified_on": "NVIDIA L4",
   "elapsed_s": 311.1,
-  "sense_v2_enc_mb": 17.17,
+  "sense_v2_enc_mb": 21.16,
   "ear_fc22_int8_mb": 23.91,
   "ear_cpu_1t_rtf": 0.0261,
   "read_total_int8_mb": 6.2,
   "read_10line_page_ms": 141.82,
   "all_shards_under_30mb": true,
-  "max_shard_bytes": 26942646,
+  "max_shard_bytes": 26973260,
   "voice_v2_lite_safe_int8_mb": 9.13,
-  "sense_v2_total_mb": 17.17,
-  "voice_v2_pro_safe_int8_mb": 9.95
+  "sense_v2_total_mb": 48.13,
+  "voice_v2_pro_safe_int8_mb": 9.95,
+  "sense_v2_dec_mb": 26.97
 }

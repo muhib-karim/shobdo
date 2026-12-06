@@ -127,51 +127,8 @@
     "sense": {
       "default": {
         "file": "shobdo-sense-encoder-int8.onnx",
-        "sha256": "925845597ce957fc624a1c3a87f6e5a7d69f2dc84431c9809a8a43c0d76640ab",
-        "bytes": 20430574,
-        "mirrors": [
-          "https://github.com/muhib-karim/shobdo/releases/download/v0.3.0/shobdo-sense-encoder-int8.onnx",
-          "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-sense-encoder-int8.onnx"
-        ],
-        "files": [
-          {
-            "file": "shobdo-sense-encoder-int8.onnx",
-            "bytes": 20430574,
-            "sha256": "925845597ce957fc624a1c3a87f6e5a7d69f2dc84431c9809a8a43c0d76640ab",
-            "mirrors": [
-              "https://github.com/muhib-karim/shobdo/releases/download/v0.3.0/shobdo-sense-encoder-int8.onnx"
-            ]
-          },
-          {
-            "file": "shobdo-sense-decoder-int8.onnx",
-            "bytes": 26942646,
-            "sha256": "ea90edc59ebff74d902d318832247bb5cf325338cf0c5b959cc44be7e0b1470f",
-            "mirrors": [
-              "https://github.com/muhib-karim/shobdo/releases/download/v0.3.0/shobdo-sense-decoder-int8.onnx"
-            ]
-          },
-          {
-            "file": "shobdo-sense-tokenizer.json",
-            "bytes": 310395,
-            "sha256": "4a638f3efcc81f64f19142d0c263c4cdb9a0559fb2d0517076185af0bdc08d08",
-            "mirrors": [
-              "https://github.com/muhib-karim/shobdo/releases/download/v0.3.0/shobdo-sense-tokenizer.json"
-            ]
-          },
-          {
-            "file": "shobdo-sense-meta.json",
-            "bytes": 4311,
-            "sha256": "d88e6af33baa4ff037ffcbb6971f75eacb63a2ee247fb194a32e8d4e0e1d5056",
-            "mirrors": [
-              "https://github.com/muhib-karim/shobdo/releases/download/v0.3.0/shobdo-sense-meta.json"
-            ]
-          }
-        ]
-      },
-      "v2-pure-int8": {
-        "file": "shobdo-sense-encoder-int8.onnx",
-        "sha256": "925845597ce957fc624a1c3a87f6e5a7d69f2dc84431c9809a8a43c0d76640ab",
-        "bytes": 20430574,
+        "sha256": "50a59fad971c9550c1cf7146dc32755a5bccb149416423161f85f98425a4858e",
+        "bytes": 21157960,
         "status": "verified_v1.0.0",
         "mirrors": [
           "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-sense-encoder-int8.onnx",
@@ -180,8 +137,8 @@
         "files": [
           {
             "file": "shobdo-sense-encoder-int8.onnx",
-            "bytes": 20430574,
-            "sha256": "925845597ce957fc624a1c3a87f6e5a7d69f2dc84431c9809a8a43c0d76640ab",
+            "bytes": 21157960,
+            "sha256": "50a59fad971c9550c1cf7146dc32755a5bccb149416423161f85f98425a4858e",
             "mirrors": [
               "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-sense-encoder-int8.onnx",
               "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-sense-encoder-int8.onnx"
@@ -189,8 +146,8 @@
           },
           {
             "file": "shobdo-sense-decoder-int8.onnx",
-            "bytes": 26942646,
-            "sha256": "ea90edc59ebff74d902d318832247bb5cf325338cf0c5b959cc44be7e0b1470f",
+            "bytes": 26973260,
+            "sha256": "5967d669c41f941aef7eb874ee1397c67a7ecc0b83686743a55b3179f7a1b3a3",
             "mirrors": [
               "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-sense-decoder-int8.onnx",
               "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-sense-decoder-int8.onnx"
@@ -198,8 +155,8 @@
           },
           {
             "file": "shobdo-sense-tokenizer.json",
-            "bytes": 310395,
-            "sha256": "4a638f3efcc81f64f19142d0c263c4cdb9a0559fb2d0517076185af0bdc08d08",
+            "bytes": 318266,
+            "sha256": "adf28a4352b15cbd2a311264a8fad0f7a4f4be3a985ea1e9836e6228c84fa4fe",
             "mirrors": [
               "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-sense-tokenizer.json",
               "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-sense-tokenizer.json"
@@ -207,8 +164,56 @@
           },
           {
             "file": "shobdo-sense-meta.json",
-            "bytes": 4311,
-            "sha256": "d88e6af33baa4ff037ffcbb6971f75eacb63a2ee247fb194a32e8d4e0e1d5056",
+            "bytes": 4610,
+            "sha256": "aa4b4bde50ffe3b8449df5da2742ff243c7913d3ae3e35f3750c38d5012b53fa",
+            "mirrors": [
+              "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-sense-meta.json",
+              "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-sense-meta.json"
+            ]
+          }
+        ]
+      },
+      "v2-pure-int8": {
+        "file": "shobdo-sense-encoder-int8.onnx",
+        "sha256": "50a59fad971c9550c1cf7146dc32755a5bccb149416423161f85f98425a4858e",
+        "bytes": 21157960,
+        "status": "verified_v1.0.0",
+        "mirrors": [
+          "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-sense-encoder-int8.onnx",
+          "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-sense-encoder-int8.onnx"
+        ],
+        "files": [
+          {
+            "file": "shobdo-sense-encoder-int8.onnx",
+            "bytes": 21157960,
+            "sha256": "50a59fad971c9550c1cf7146dc32755a5bccb149416423161f85f98425a4858e",
+            "mirrors": [
+              "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-sense-encoder-int8.onnx",
+              "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-sense-encoder-int8.onnx"
+            ]
+          },
+          {
+            "file": "shobdo-sense-decoder-int8.onnx",
+            "bytes": 26973260,
+            "sha256": "5967d669c41f941aef7eb874ee1397c67a7ecc0b83686743a55b3179f7a1b3a3",
+            "mirrors": [
+              "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-sense-decoder-int8.onnx",
+              "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-sense-decoder-int8.onnx"
+            ]
+          },
+          {
+            "file": "shobdo-sense-tokenizer.json",
+            "bytes": 318266,
+            "sha256": "adf28a4352b15cbd2a311264a8fad0f7a4f4be3a985ea1e9836e6228c84fa4fe",
+            "mirrors": [
+              "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-sense-tokenizer.json",
+              "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-sense-tokenizer.json"
+            ]
+          },
+          {
+            "file": "shobdo-sense-meta.json",
+            "bytes": 4610,
+            "sha256": "aa4b4bde50ffe3b8449df5da2742ff243c7913d3ae3e35f3750c38d5012b53fa",
             "mirrors": [
               "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-sense-meta.json",
               "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-sense-meta.json"

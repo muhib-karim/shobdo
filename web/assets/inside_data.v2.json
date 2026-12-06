@@ -2906,59 +2906,960 @@
   },
   "sense_v2": {
     "family": "sense_v2",
-    "params": 45257734,
-    "vashantor_train_rows": 9352,
-    "vashantor_test_rows": 1875,
-    "vashantor_deleak_scrubbed": {
-      "exact_dropped": 10,
-      "blocklist_dropped": 0,
-      "near_dup_dropped": 13
+    "training_mode": "full_10mode_rdrop_swa",
+    "gpu": "Tesla T4",
+    "elapsed_s": 12726.9,
+    "dataset": {
+      "totals": {
+        "train": 612000,
+        "validation": 9442,
+        "test": 12951
+      },
+      "extra_counts": {
+        "real_asr_banglaasr": 12432,
+        "real_asr_identity": 1,
+        "banglagec_train": 90000,
+        "banglagec_validation": 600,
+        "banglagec_test": 800,
+        "banglapr_train": 80000,
+        "banglapr_validation": 500,
+        "banglapr_test": 600,
+        "roman_train": 18000,
+        "ocr_fix_train": 14808,
+        "g2p_train": 11808,
+        "en_train": 7520,
+        "roman_validation": 300,
+        "g2p_validation": 199,
+        "en_validation": 251,
+        "roman_test": 300,
+        "g2p_test": 204,
+        "en_test": 383,
+        "norm_train": 12000,
+        "norm_validation": 200,
+        "norm_test": 250,
+        "register_train": 1800,
+        "register_validation": 12,
+        "register_test": 12
+      },
+      "scrub_stats": {
+        "exact_dropped": 7190,
+        "blocklist_dropped": 0,
+        "near_dup_dropped": 259
+      },
+      "leakage_violations": 0
     },
     "leakage_violations": 0,
-    "loop2_region_id_acc_pct": 82.13,
-    "loop2_region_per_region_pct": {
-      "Barishal": 85.6,
-      "Chittagong": 85.07,
-      "Mymensingh": 85.33,
-      "Noakhali": 80.27,
-      "Sylhet": 74.4
+    "params": 45257734,
+    "config": {
+      "src_vocab_size": 197,
+      "feature_dim": 20,
+      "tgt_vocab_size": 8192,
+      "d_model": 512,
+      "enc_n_heads": 8,
+      "enc_layers": 6,
+      "enc_loops": 4,
+      "enc_d_ff": 1536,
+      "conv_kernel": 5,
+      "dec_layers": 8,
+      "dec_n_heads": 6,
+      "dec_d_kv": 64,
+      "dec_d_ff": 1024,
+      "max_src_len": 384,
+      "max_tgt_len": 384,
+      "dropout": 0.1,
+      "rms_eps": 1e-06,
+      "pad_id": 0,
+      "bos_id": 0,
+      "eos_id": 1,
+      "schema_version": 2,
+      "num_regions": 5,
+      "use_parallel_conv": true,
+      "use_loop2_region_head": true,
+      "use_halt_head": true
     },
-    "loss_start_end": [
-      1.7043,
-      0.0138
-    ],
+    "best_val_nll": null,
+    "soup_val_nll": null,
+    "benchmarks": {
+      "banglatlit_bn": {
+        "n": 800,
+        "cer_pct": 16.41,
+        "wer_pct": 41.63,
+        "exact_pct": 8.75,
+        "chrf2": 68.26,
+        "bleu": 43.69,
+        "examples": [
+          {
+            "src": "Bai onek kossto Kore account khulte pari nai. help",
+            "ref": "ভাই অনেক কষ্ট করে একাউন্ট খুলতে পারি নাই . হেল্প",
+            "hyp": "ভাই অনেক কষ্ট করে একাউন্ট খুলতে পারি নাই। হেল্প"
+          },
+          {
+            "src": "download hotei thake r khali mb khay… ki kormo?",
+            "ref": "ডাউনলোড হতেই থাকে আর খালি এমবি খায় … কি করমু ?",
+            "hyp": "ডাউনলোড হতেই থাকে আর খালি এমবি খায়… কি করবো?"
+          },
+          {
+            "src": "root korle ki phone slw hoye jabe naki aro fst hobe :/",
+            "ref": "রুট করলে কি ফোন স্লো হয়ে যাবে নাকি আরো ফাস্ট হবে:/",
+            "hyp": "রুট করলে কি ফোন অললে হয়ে যাবে নাকি আরো ফাস্ট হবে ://"
+          },
+          {
+            "src": "Jodi kaj na kore tomar kintu kobor ase mia",
+            "ref": "যদি কাজ না করে তোমার কিন্তু খবর আসে মিয়া",
+            "hyp": "যদি কাজ না করে তোমার কিন্তু খবর আছে মিয়া"
+          },
+          {
+            "src": "Vai ami trickbd te notun post a screenshot add krbo kibave?",
+            "ref": "ভাই আমি ট্রিকবিডি তে নতুন পোস্ট এ স্ক্রিনশট অ্যাড করবো কিভাবে ?",
+            "hyp": "ভাই আমি ট্রিকবিডি তে নতুন পোস্ট এ স্ক্রিনশট অ্যাড করবো কিভাবে?"
+          },
+          {
+            "src": "cheter diye ki hoi??",
+            "ref": "চেটের দিয়ে কি হয়??",
+            "hyp": "চেটার দিয়ে কি হয়??"
+          }
+        ]
+      },
+      "aksharantar_bn": {
+        "n": 600,
+        "cer_pct": 33.24,
+        "wer_pct": 87.49,
+        "exact_pct": 9.67,
+        "chrf2": 33.43,
+        "bleu": 1.03,
+        "examples": [
+          {
+            "src": "reilly",
+            "ref": "রেইল্ল্য",
+            "hyp": "রিইললি"
+          },
+          {
+            "src": "accidents",
+            "ref": "অ্যাক্সিডেন্টস",
+            "hyp": "অ্যাসিডেন্টস"
+          },
+          {
+            "src": "holloway raakhalaam infotech janiyechhi chhutate",
+            "ref": "হোলোওয়ে রাখলাম ইনফোটেক জানিয়েছি ছুটতে",
+            "hyp": "হললোওয়ে রাখালাম ইনফতেচ জানিয়েছি ছুতুতাতে"
+          },
+          {
+            "src": "drid",
+            "ref": "দৃঢ়",
+            "hyp": "ড্রিদ"
+          },
+          {
+            "src": "dhamane",
+            "ref": "ঢামানে",
+            "hyp": "ধামানে"
+          },
+          {
+            "src": "mangan",
+            "ref": "মনগন",
+            "hyp": "মঙ্গান"
+          }
+        ]
+      },
+      "code_mix": {
+        "n": 700,
+        "cer_pct": 17.09,
+        "wer_pct": 35.23,
+        "exact_pct": 20.57,
+        "chrf2": 69.96,
+        "bleu": 45.21,
+        "english_preservation_pct": 62.19,
+        "examples": [
+          {
+            "src": "Vi…author hote ki ki kora lagbe delivery er jonno",
+            "ref": "ভাই …অথর হতে কি কি করা লাগবে delivery-এর জন্য",
+            "hyp": "ভাই…আথর হতে কি কি করা লাগবে deeliveery এর জন্য"
+          },
+          {
+            "src": "vi submit bola football",
+            "ref": "ভাই submit বলে football",
+            "hyp": "ভাই submit বলা footal"
+          },
+          {
+            "src": "sokale furnish er jonno tentative miss hoye geche",
+            "ref": "সকালে furnish-এর জন্য tentative miss হয়ে গেছে।",
+            "hyp": "সকালে furnish-এর জন্য tentative miss হয়ে গেছে।"
+          },
+          {
+            "src": "ami aj feature backup korbo",
+            "ref": "আমি আজ feature backup করব।",
+            "hyp": "আমি আজ feature backup করব।"
+          },
+          {
+            "src": "amar bestimmte er market shesh hoye geche",
+            "ref": "আমার bestimmte-এর market শেষ হয়ে গেছে।",
+            "hyp": "আমার beestmte-এর market শেষ হয়ে গেছে।"
+          },
+          {
+            "src": "tumi equipped theke reschedule ta download kore nao",
+            "ref": "তুমি equipped থেকে reschedule-টা download করে নাও।",
+            "hyp": "তুমি equiped থেকে reschedulle-টা download করে নাও।"
+          }
+        ]
+      },
+      "asr_fix": {
+        "n": 700,
+        "cer_pct": 5.52,
+        "wer_pct": 13.28,
+        "exact_pct": 32.43,
+        "chrf2": 89.47,
+        "bleu": 75.98,
+        "cer_before_repair_pct": 4.34,
+        "wer_before_repair_pct": 13.48,
+        "examples": [
+          {
+            "src": "আমার বন্ধু এখন ঘুমাতে যাবে",
+            "ref": "আমার বন্ধু এখন ঘুমাতে যাবে।",
+            "hyp": "আমার বন্ধু এখন ঘুমাতে যাবে।"
+          },
+          {
+            "src": "তিনি আমাকে অনেক অপমান করেছে।",
+            "ref": "তিনি আমাকে অনেক অপমান করেছে।",
+            "hyp": "তিনি আমাকে অনেক অপমান করেছে।"
+          },
+          {
+            "src": "ফ্রন্ট লাইনেকে ভারতীয় সেনাদের ডানে প্রতিরক্ষামূলক অবস্থানে নিয়োজিত করা হয় ।",
+            "ref": "ফ্রন্ট লাইনের ভারতীয় সেনাদের ডানে প্রতিরক্ষামূলক অবস্থানে নিয়োজিত করা হয় ।",
+            "hyp": "ফ্রন্ট লাইনের ভারতীয় সেনাদের ডানে প্রতিরক্ষামূলক অবস্থানে নিয়োগিত করা হয় ।"
+          },
+          {
+            "src": "তবে সমস্যা হচ্ছে: এই অপরিহার্য কাপড়ের ভবিষ্যৎ অত্যন্ত জটিল ।",
+            "ref": "তবে সমস্যা হচ্ছে, এই অপরিহার্য কাপড়ের ভবিষ্যৎ অত্যন্ত জটিল ।",
+            "hyp": "তবে সমস্যা হচ্ছে, এই অপরিহার্য কাপড়ের ভবিষ্যৎ অত্যন্ত জটিল ।"
+          },
+          {
+            "src": "ভারতীয় হিন্দু বা মুসলমানদের খ্রিস্টধর্মে ধর্মান্তরিত ক্ষেত্রে করার ধর্মপ্রচারকগণ তেমন সাফল্য অর্জন করেন নি ।",
+            "ref": "ভারতীয় হিন্দু বা মুসলমানদের খ্রিস্টধর্মে ধর্মান্তরিত করার ক্ষেত্রে ধর্মপ্রচারকগণ তেমন সাফল্য অর্জন করেন নি ।",
+            "hyp": "ভারতীয় হিন্দু বা মুসলমানদের খ্রিস্টধর্মে ধর্মান্তরিত ক্ষেত্রে করার ধর্মপ্রচারকগণ তেমন সাফল্য অর্জন করেন নি ।"
+          },
+          {
+            "src": "ভাই আপনার এফবি লিঙক টা দিন রুট নিয়ে একটু দরকার ছিল",
+            "ref": "ভাই আপনার এফবি লিংক টা দিন রুট নিয়ে একটু দরকার ছিল",
+            "hyp": "ভাই আপনার এফবি লিংক টা দিন রুট নিয়ে একটু দরকার ছিল"
+          }
+        ]
+      },
+      "vashantor_dialect_bn": {
+        "n": 1000,
+        "cer_pct": 18.17,
+        "wer_pct": 31.14,
+        "exact_pct": 14.8,
+        "chrf2": 70.0,
+        "bleu": 46.75,
+        "region_acc_pct": 86.0,
+        "english_gloss_chrf2": 21.14,
+        "by_region": {
+          "Barishal": {
+            "n": 200,
+            "cer_pct": 15.69,
+            "wer_pct": 25.76,
+            "exact_pct": 16.0,
+            "chrf2": 71.95,
+            "bleu": 49.81,
+            "region_acc_pct": 94.0
+          },
+          "Chittagong": {
+            "n": 200,
+            "cer_pct": 23.35,
+            "wer_pct": 40.0,
+            "exact_pct": 6.5,
+            "chrf2": 63.83,
+            "bleu": 35.61,
+            "region_acc_pct": 91.5
+          },
+          "Mymensingh": {
+            "n": 200,
+            "cer_pct": 9.86,
+            "wer_pct": 18.84,
+            "exact_pct": 30.0,
+            "chrf2": 80.94,
+            "bleu": 63.47,
+            "region_acc_pct": 91.0
+          },
+          "Noakhali": {
+            "n": 200,
+            "cer_pct": 22.63,
+            "wer_pct": 38.48,
+            "exact_pct": 7.0,
+            "chrf2": 63.79,
+            "bleu": 37.7,
+            "region_acc_pct": 87.5
+          },
+          "Sylhet": {
+            "n": 200,
+            "cer_pct": 19.21,
+            "wer_pct": 32.29,
+            "exact_pct": 14.5,
+            "chrf2": 69.65,
+            "bleu": 46.52,
+            "region_acc_pct": 66.0
+          }
+        },
+        "examples": [
+          {
+            "region": "Barishal",
+            "src": "এউক্কা আহত গেদু রাস্তায় খারাইয়া কানতেয়াছে",
+            "ref": "[Barishal] একটি আহত শিশুটি রাস্তায় দাঁড়িয়ে কাঁদছে | An injured child is crying on the street",
+            "hyp": "[Barishal] এক হাত শিশু রাস্তায় দাঁড়িয়ে করছে | A boy is sitting to the village"
+          },
+          {
+            "region": "Barishal",
+            "src": "তুমি কি মোরে এউক্কা ছবি তুইল্লা দেতে পারবা?",
+            "ref": "[Barishal] তুমি কি আমাকে একটি ছবি তুলে দিতে পারবে | Can you send me a picture",
+            "hyp": "[Barishal] তুমি কি আমাকে একটা ছবি তুলতে দিতে পারবি? | Do you want to give you you you?"
+          },
+          {
+            "region": "Barishal",
+            "src": "হুদা তোমার ভালোর লইজ্ঞা বিয়াডা কইররা হালাইতে কইলাম",
+            "ref": "[Barishal] শুধু তোমার ভালোর জন্য বিয়েটা করে ফেলতে বললাম | I asked to do the marriage just for your sake",
+            "hyp": "[Barishal] শুধু তোমার ভালোর জন্য বিয়েটা করে ফেলো | I love to love with your good"
+          },
+          {
+            "region": "Barishal",
+            "src": "মোর বুইন গেরামের বাড়ি যাইয়া পুহুইরে নাইতে যায়",
+            "ref": "[Barishal] আমার বোন গ্রামের বাড়ীতে গিয়ে পুকুরে গোসল করে | My sister went to the village house and bathed in the pond",
+            "hyp": "[Barishal] আমার বোন গ্রামের বাসায় গিয়ে পুকুরে নিতে যায় | My sister can't go to the house"
+          },
+          {
+            "region": "Barishal",
+            "src": "দাউরের উনানে রান্দা খাওন একছের মজা",
+            "ref": "[Barishal] লাকড়ির চুলায় রান্না করা খাবার খুব মজা | Cooking food on a wood stove is so much fun",
+            "hyp": "[Barishal] দার দিনে রান্না খাওয়া খুব সুস্বাদু | There are the girl are the road of the road"
+          },
+          {
+            "region": "Barishal",
+            "src": "বাস্তব জীবনে বিয়ার পরই কাইজ্জা শুরু হয়",
+            "ref": "[Barishal] বাস্তব জীবনে বিয়ের পরই ঝগড়া শুরু হয় | In real life quarrels start only after marriage",
+            "hyp": "[Mymensingh] বাস্তব জীবনে বিয়ের পরই ঝগড়া শুরু হয় | I have been married after the marriage"
+          },
+          {
+            "region": "Barishal",
+            "src": "হ্যায় তোমার লইজ্ঞা হগল কিছু করতে পারে",
+            "ref": "[Barishal] সে তোমার জন্য সব কিছু করতে পারে | He can do anything for you",
+            "hyp": "[Barishal] সে তোমার জন্য সব কিছু করতে পারে | He can can like his lot"
+          },
+          {
+            "region": "Barishal",
+            "src": "ব্যাডাডা কয় দিন আগে বিয়া করছে",
+            "ref": "[Barishal] লোকটি কিছু দিন আগে বিয়ে করেন | The man got married a few days ago",
+            "hyp": "[Noakhali] ছেলেটি বলে দিন আগে বিয়ে করেছে | The boy is a lot ago ago"
+          }
+        ]
+      },
+      "vashantor_dialect_bl": {
+        "n": 1000,
+        "cer_pct": 20.06,
+        "wer_pct": 34.07,
+        "exact_pct": 12.9,
+        "chrf2": 67.13,
+        "bleu": 42.77,
+        "region_acc_pct": 86.0,
+        "english_gloss_chrf2": 20.42,
+        "by_region": {
+          "Barishal": {
+            "n": 200,
+            "cer_pct": 16.77,
+            "wer_pct": 27.38,
+            "exact_pct": 18.0,
+            "chrf2": 70.85,
+            "bleu": 48.1,
+            "region_acc_pct": 94.5
+          },
+          "Chittagong": {
+            "n": 200,
+            "cer_pct": 26.98,
+            "wer_pct": 44.92,
+            "exact_pct": 6.0,
+            "chrf2": 59.8,
+            "bleu": 31.68,
+            "region_acc_pct": 92.5
+          },
+          "Mymensingh": {
+            "n": 200,
+            "cer_pct": 11.83,
+            "wer_pct": 21.61,
+            "exact_pct": 24.0,
+            "chrf2": 77.43,
+            "bleu": 57.54,
+            "region_acc_pct": 90.5
+          },
+          "Noakhali": {
+            "n": 200,
+            "cer_pct": 25.07,
+            "wer_pct": 43.15,
+            "exact_pct": 5.5,
+            "chrf2": 59.86,
+            "bleu": 31.98,
+            "region_acc_pct": 85.5
+          },
+          "Sylhet": {
+            "n": 200,
+            "cer_pct": 19.49,
+            "wer_pct": 33.26,
+            "exact_pct": 11.0,
+            "chrf2": 67.87,
+            "bleu": 43.38,
+            "region_acc_pct": 67.0
+          }
+        },
+        "examples": [
+          {
+            "region": "Barishal",
+            "src": "hego poribare kono kaijja hoy na",
+            "ref": "[Barishal] তাদের পরিবারে কোন ঝগড়া হয় না | There is no quarrel in their family",
+            "hyp": "[Barishal] তাদের পরিবারে কোন ঝগড়া হয় না | He does not not be not not not"
+          },
+          {
+            "region": "Barishal",
+            "src": "mor abbar matha gorom thahe",
+            "ref": "[Barishal] আমার আব্বুর মাথা গরম থাকে | My father has a hot head",
+            "hyp": "[Barishal] আমার বাবার মাথা গরম থাকে | My father are the father"
+          },
+          {
+            "region": "Barishal",
+            "src": "amne bemala sundor koirra kotha kon",
+            "ref": "[Barishal] আপনি খুব সুন্দর করে কথা বলেন | You speak very nicely",
+            "hyp": "[Barishal] আপনি খুব সুন্দর করে কথা বলুন | You are very talk to the lot"
+          },
+          {
+            "region": "Barishal",
+            "src": "erohom gorome bayray bair hoite iccha kore na",
+            "ref": "[Barishal] এই গরমে বাহিরে বের হতে ইচ্ছা করে না | Don't want to go out in this summer",
+            "hyp": "[Barishal] এমন গরমে বাইরে বের হতে ইচ্ছে করে না | I don't want to get married"
+          },
+          {
+            "region": "Barishal",
+            "src": "aijgo sylhet e boissha hoibe",
+            "ref": "[Barishal] আজ সিলেটে বৃষ্টি হবে | Today it will rain in Sylhet",
+            "hyp": "[Barishal] আজ সিলেট থেকে বৃষ্টি হবে | Today is been married"
+          },
+          {
+            "region": "Barishal",
+            "src": "mor boro vai sat mash prem koirra ekjonre biya korche",
+            "ref": "[Barishal] আমার বড় ভাই সাত মাস প্রেম করে একজনকে বিয়ে করেছে | My elder brother married someone after dating for seven months",
+            "hyp": "[Barishal] আমার বড় ভাই সাত মাস প্রেম করে একজনকে বিয়ে করেছে | My elder brother is a lot of his months"
+          },
+          {
+            "region": "Barishal",
+            "src": "mor abbar bemala gorom lagteyache",
+            "ref": "[Barishal] আমার আব্বুর খুব গরম লাগছে | My father feels very hot",
+            "hyp": "[Barishal] আমার বাবার অনেক গরম লাগছে | My father is very much"
+          },
+          {
+            "region": "Barishal",
+            "src": "maiyada ehon sylhet jaibe",
+            "ref": "[Barishal] মেয়েটি এখন সিলেট যাবে | The girl will now go to Sylhet",
+            "hyp": "[Barishal] মেয়েটি এখন সিলেটe যাবে | The girl will be be the girl"
+          }
+        ]
+      }
+    },
+    "new_modes_v2_benchmarks": {
+      "<punct>": {
+        "n": 150,
+        "cer_pct": 2.32,
+        "wer_pct": 9.05,
+        "exact_pct": 43.33,
+        "chrf2": 92.61,
+        "bleu": 79.99
+      },
+      "<norm>": {
+        "n": 150,
+        "cer_pct": 27.52,
+        "wer_pct": 32.18,
+        "exact_pct": 2.0,
+        "chrf2": 61.45,
+        "bleu": 38.73
+      },
+      "<g2p>": {
+        "n": 150,
+        "cer_pct": 117.89,
+        "wer_pct": 149.04,
+        "exact_pct": 0.0,
+        "chrf2": 34.29,
+        "bleu": 19.38
+      },
+      "<roman>": {
+        "n": 150,
+        "cer_pct": 70.99,
+        "wer_pct": 101.87,
+        "exact_pct": 0.0,
+        "chrf2": 15.21,
+        "bleu": 7.58
+      },
+      "<en>": {
+        "n": 150,
+        "cer_pct": 70.67,
+        "wer_pct": 86.08,
+        "exact_pct": 0.0,
+        "chrf2": 18.99,
+        "bleu": 2.8
+      },
+      "<register>": {
+        "n": 12,
+        "cer_pct": 64.29,
+        "wer_pct": 110.0,
+        "exact_pct": 0.0,
+        "chrf2": 25.16,
+        "bleu": 1.89
+      }
+    },
+    "loop2_region_id_acc_pct": 85.73,
+    "loop2_region_per_region_pct": {
+      "Barishal": 95.19,
+      "Chittagong": 91.2,
+      "Mymensingh": 90.64,
+      "Noakhali": 86.36,
+      "Sylhet": 65.24
+    },
+    "advanced_ablations": {
+      "loop_depth_ablation": [
+        {
+          "loops": 1,
+          "effective_encoder_layers": 6,
+          "banglatlit_cer_pct": 155.77,
+          "banglatlit_chrf2": 20.37,
+          "vashantor_cer_pct": 53.36,
+          "vashantor_bleu": 6.32,
+          "vashantor_region_acc_pct": 76.4
+        },
+        {
+          "loops": 2,
+          "effective_encoder_layers": 12,
+          "banglatlit_cer_pct": 64.26,
+          "banglatlit_chrf2": 43.43,
+          "vashantor_cer_pct": 47.26,
+          "vashantor_bleu": 13.65,
+          "vashantor_region_acc_pct": 78.8
+        },
+        {
+          "loops": 3,
+          "effective_encoder_layers": 18,
+          "banglatlit_cer_pct": 20.37,
+          "banglatlit_chrf2": 65.77,
+          "vashantor_cer_pct": 22.3,
+          "vashantor_bleu": 41.37,
+          "vashantor_region_acc_pct": 79.2
+        },
+        {
+          "loops": 4,
+          "effective_encoder_layers": 24,
+          "banglatlit_cer_pct": 16.03,
+          "banglatlit_chrf2": 68.51,
+          "vashantor_cer_pct": 18.6,
+          "vashantor_bleu": 47.61,
+          "vashantor_region_acc_pct": 81.6
+        }
+      ],
+      "beam_search_eval": {
+        "vashantor_dialect_bn_beam4": {
+          "n": 500,
+          "cer_pct": 17.35,
+          "wer_pct": 30.03,
+          "exact_pct": 15.8,
+          "chrf2": 71.33,
+          "bleu": 49.34,
+          "region_acc_pct": 84.8,
+          "by_region": {
+            "Barishal": {
+              "n": 100,
+              "cer_pct": 14.58,
+              "wer_pct": 24.04,
+              "exact_pct": 21.0,
+              "chrf2": 74.82,
+              "bleu": 56.13,
+              "region_acc_pct": 92.0
+            },
+            "Chittagong": {
+              "n": 100,
+              "cer_pct": 22.95,
+              "wer_pct": 38.58,
+              "exact_pct": 6.0,
+              "chrf2": 64.49,
+              "bleu": 36.6,
+              "region_acc_pct": 91.0
+            },
+            "Mymensingh": {
+              "n": 100,
+              "cer_pct": 8.78,
+              "wer_pct": 17.14,
+              "exact_pct": 34.0,
+              "chrf2": 82.55,
+              "bleu": 67.39,
+              "region_acc_pct": 91.0
+            },
+            "Noakhali": {
+              "n": 100,
+              "cer_pct": 22.09,
+              "wer_pct": 38.25,
+              "exact_pct": 4.0,
+              "chrf2": 64.78,
+              "bleu": 38.73,
+              "region_acc_pct": 88.0
+            },
+            "Sylhet": {
+              "n": 100,
+              "cer_pct": 18.58,
+              "wer_pct": 32.54,
+              "exact_pct": 14.0,
+              "chrf2": 69.6,
+              "bleu": 45.16,
+              "region_acc_pct": 62.0
+            }
+          }
+        },
+        "banglatlit_bn_beam4": {
+          "n": 250,
+          "cer_pct": 15.1,
+          "wer_pct": 40.37,
+          "exact_pct": 7.2,
+          "chrf2": 69.32,
+          "bleu": 43.77
+        }
+      },
+      "int8_quantization_audit": {
+        "banglatlit_bn": {
+          "n": 150,
+          "fp32_cer_pct": 16.27,
+          "int8_cer_pct": 16.11,
+          "delta_cer_pct": -0.16,
+          "fp32_chrf2": 68.16,
+          "int8_chrf2": 68.26
+        },
+        "code_mix": {
+          "n": 150,
+          "fp32_cer_pct": 15.61,
+          "int8_cer_pct": 15.5,
+          "delta_cer_pct": -0.11,
+          "fp32_chrf2": 71.91,
+          "int8_chrf2": 71.66
+        },
+        "asr_fix": {
+          "n": 150,
+          "fp32_cer_pct": 5.15,
+          "int8_cer_pct": 5.16,
+          "delta_cer_pct": 0.01,
+          "fp32_chrf2": 89.94,
+          "int8_chrf2": 89.93
+        },
+        "vashantor_dialect_bn": {
+          "n": 150,
+          "fp32_cer_pct": 16.0,
+          "int8_cer_pct": 16.28,
+          "delta_cer_pct": 0.28,
+          "fp32_chrf2": 72.86,
+          "int8_chrf2": 72.64
+        }
+      }
+    },
+    "onnx_export": {
+      "model": "shobdo-sense",
+      "version": "2.0",
+      "config": {
+        "src_vocab_size": 197,
+        "feature_dim": 20,
+        "tgt_vocab_size": 8192,
+        "d_model": 512,
+        "enc_n_heads": 8,
+        "enc_layers": 6,
+        "enc_loops": 4,
+        "enc_d_ff": 1536,
+        "conv_kernel": 5,
+        "dec_layers": 8,
+        "dec_n_heads": 6,
+        "dec_d_kv": 64,
+        "dec_d_ff": 1024,
+        "max_src_len": 384,
+        "max_tgt_len": 384,
+        "dropout": 0.1,
+        "rms_eps": 1e-06,
+        "pad_id": 0,
+        "bos_id": 0,
+        "eos_id": 1,
+        "schema_version": 2,
+        "num_regions": 5,
+        "use_parallel_conv": true,
+        "use_loop2_region_head": true,
+        "use_halt_head": true
+      },
+      "frontend": {
+        "frontend": "shobdo-sense",
+        "version": 2,
+        "symbols": [
+          "<pad>",
+          "<bos>",
+          "<eos>",
+          "<unk>",
+          "<bn>",
+          "<mix>",
+          "<dialect>",
+          "<fix>",
+          " ",
+          "!",
+          "\"",
+          "#",
+          "$",
+          "%",
+          "&",
+          "'",
+          "(",
+          ")",
+          "*",
+          "+",
+          ",",
+          "-",
+          ".",
+          "/",
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          ":",
+          ";",
+          "<",
+          "=",
+          ">",
+          "?",
+          "@",
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F",
+          "G",
+          "H",
+          "I",
+          "J",
+          "K",
+          "L",
+          "M",
+          "N",
+          "O",
+          "P",
+          "Q",
+          "R",
+          "S",
+          "T",
+          "U",
+          "V",
+          "W",
+          "X",
+          "Y",
+          "Z",
+          "[",
+          "\\",
+          "]",
+          "^",
+          "_",
+          "`",
+          "a",
+          "b",
+          "c",
+          "d",
+          "e",
+          "f",
+          "g",
+          "h",
+          "i",
+          "j",
+          "k",
+          "l",
+          "m",
+          "n",
+          "o",
+          "p",
+          "q",
+          "r",
+          "s",
+          "t",
+          "u",
+          "v",
+          "w",
+          "x",
+          "y",
+          "z",
+          "{",
+          "|",
+          "}",
+          "~",
+          "ঁ",
+          "ং",
+          "ঃ",
+          "অ",
+          "আ",
+          "ই",
+          "ঈ",
+          "উ",
+          "ঊ",
+          "ঋ",
+          "ঌ",
+          "এ",
+          "ঐ",
+          "ও",
+          "ঔ",
+          "ক",
+          "খ",
+          "গ",
+          "ঘ",
+          "ঙ",
+          "চ",
+          "ছ",
+          "জ",
+          "ঝ",
+          "ঞ",
+          "ট",
+          "ঠ",
+          "ড",
+          "ঢ",
+          "ণ",
+          "ত",
+          "থ",
+          "দ",
+          "ধ",
+          "ন",
+          "প",
+          "ফ",
+          "ব",
+          "ভ",
+          "ম",
+          "য",
+          "র",
+          "ল",
+          "শ",
+          "ষ",
+          "স",
+          "হ",
+          "়",
+          "ঽ",
+          "া",
+          "ি",
+          "ী",
+          "ু",
+          "ূ",
+          "ৃ",
+          "ৄ",
+          "ে",
+          "ৈ",
+          "ো",
+          "ৌ",
+          "্",
+          "ৎ",
+          "ৗ",
+          "ড়",
+          "ঢ়",
+          "য়",
+          "ৠ",
+          "ৡ",
+          "ৢ",
+          "ৣ",
+          "০",
+          "১",
+          "২",
+          "৩",
+          "৪",
+          "৫",
+          "৬",
+          "৭",
+          "৮",
+          "৯",
+          "।",
+          "॥",
+          "‌",
+          "‍",
+          "<roman>",
+          "<norm>",
+          "<g2p>",
+          "<en>",
+          "<register>",
+          "<punct>",
+          "৳",
+          "–",
+          "—",
+          "…"
+        ],
+        "feature_dim": 20,
+        "fingerprint": "c843a5953d5b3412dffaad48d1b9d1768d746d20c32990e9260937a6fc628246"
+      },
+      "encoder_file": "shobdo-sense-encoder-int8.onnx",
+      "decoder_file": "shobdo-sense-decoder-int8.onnx",
+      "tokenizer_file": "shobdo-sense-tokenizer.json",
+      "encoder_mb": 21.16,
+      "decoder_mb": 26.97,
+      "total_mb": 48.13,
+      "cpu_1t_tokens_per_sec": 90.2,
+      "parity_probes": [
+        {
+          "mode": "<bn>",
+          "src": "ami banglay gan gai",
+          "pytorch": "আমি বাংলায় গান গাই",
+          "onnx_int8": "আমি বাংলায় গান গাই",
+          "latency_ms": 75.1
+        },
+        {
+          "mode": "<mix>",
+          "src": "kal amar office e meeting ache",
+          "pytorch": "কাল আমার office-এ meeting আছে।",
+          "onnx_int8": "কাল আমার office-এ meeting আছে।",
+          "latency_ms": 116.8
+        },
+        {
+          "mode": "<dialect>",
+          "src": "তোর নাম কিতা?",
+          "pytorch": "[Sylhet] তো কির নাম কি? | What is you do?",
+          "onnx_int8": "[Sylhet] তো কির নাম কি? | What is you do?",
+          "latency_ms": 109.9
+        },
+        {
+          "mode": "<fix>",
+          "src": "আমি আজ সকালে বারি যাব।",
+          "pytorch": "আমি আজ সকালে বাড়ি যাব।",
+          "onnx_int8": "আমি আজ সকালে বাড়ি যাব।",
+          "latency_ms": 86.0
+        }
+      ]
+    },
     "export_pure_int8": {
-      "enc_io_mb": 0.42,
-      "enc_step_mb": 16.75,
+      "enc_mb": 21.16,
+      "dec_mb": 26.97,
+      "total_mb": 48.13,
       "bundle_gate": {
         "ok": true,
         "mode": "pure_int8",
         "files": 2,
-        "total_bytes": 17165384,
-        "total_mb": 17.17
-      },
-      "cpu_1t_4loop_enc_ms": 50.63
+        "total_bytes": 48131220,
+        "total_mb": 48.13
+      }
     },
     "interpretability": {
       "loop_cka_steps": [
         {
           "from_loop": 1,
           "to_loop": 2,
-          "linear_cka": 0.890608
+          "linear_cka": 0.979389
         },
         {
           "from_loop": 2,
           "to_loop": 3,
-          "linear_cka": 0.988622
+          "linear_cka": 0.944422
         },
         {
           "from_loop": 3,
           "to_loop": 4,
-          "linear_cka": 0.992217
+          "linear_cka": 0.973318
         }
       ]
-    },
-    "gpu": "Tesla T4"
+    }
   },
   "ear_v1": {
     "family": "ear_v1",
@@ -3874,17 +4775,17 @@
       {
         "from_loop": 1,
         "to_loop": 2,
-        "linear_cka": 0.890608
+        "linear_cka": 0.979389
       },
       {
         "from_loop": 2,
         "to_loop": 3,
-        "linear_cka": 0.988622
+        "linear_cka": 0.944422
       },
       {
         "from_loop": 3,
         "to_loop": 4,
-        "linear_cka": 0.992217
+        "linear_cka": 0.973318
       }
     ]
   },

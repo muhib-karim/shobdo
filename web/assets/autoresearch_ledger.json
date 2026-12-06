@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 8,
+  "total_experiments": 9,
   "status_counts": {
-    "KEEP": 4,
+    "KEEP": 5,
     "BASELINE": 2,
     "DISCARD": 2,
     "CRASH": 0
@@ -57,9 +57,9 @@
     },
     "sense": {
       "track": "sense",
-      "total": 1,
+      "total": 2,
       "counts": {
-        "KEEP": 0,
+        "KEEP": 1,
         "BASELINE": 1,
         "DISCARD": 0,
         "CRASH": 0
@@ -206,6 +206,19 @@
       "onnx_mb": 9.95,
       "status": "KEEP",
       "description": "Untruncated (max_new_tokens=440, N=160) Dual-ASR audit of trained Voice v2.0 Safe-INT8 models confirms Pro-A (5.00% PER, bd_female 3.17%) and Lite (6.02% PER) beat human studio speech (10.54%) across all 4 bn-IN & bn-BD voices"
+    },
+    {
+      "exp_id": "EXP-SENSE-001",
+      "track": "sense",
+      "commit": "a74239a",
+      "gpu": "Tesla T4",
+      "budget_s": 12726.9,
+      "primary_metric": "vashantor_cer_pct",
+      "primary_val": 18.17,
+      "secondary_summary": "reg_acc=86.0%(+1.8pp_record);loop2_reg=85.73%;punct_cer=2.32%;fix_cer=5.52%;banglatlit_b4=15.10%;90.2tok/s;pure_int8_48.13MB",
+      "onnx_mb": 48.13,
+      "status": "KEEP",
+      "description": "Wave B 10-mode Sense v2.0 (612k rows, 0 leakage, 48.13MB Pure-INT8, 90.2 tok/s, 86.0% region acc record, 2.32% <punct>); T4 6k-step R-Drop budget leaves CER headroom for EXP-SENSE-002"
     }
   ]
 }

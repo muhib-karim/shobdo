@@ -36,7 +36,7 @@
   <text x="774.0" y="174.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">+ 24 kHz DSP Polish</text>
   <rect x="24.0" y="234.0" width="912.0" height="136.0" rx="8" stroke="#DCE2EA" fill="#FFFFFF"/>
   <rect x="24.0" y="234.0" width="6.0" height="136.0" rx="2" fill="#0E6B50"/>
-  <text x="44.0" y="258.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="14" font-weight="700" fill="#0E6B50">2. Shobdo Sense (45.26M params, 47.37 MB INT8 ONNX split &lt;30 MB/file, 10 modes)</text>
+  <text x="44.0" y="258.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="14" font-weight="700" fill="#0E6B50">2. Shobdo Sense (45.26M params, 48.13 MB INT8 ONNX split &lt;30 MB/file, 10 modes)</text>
   <rect x="44.0" y="272.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
   <text x="54.0" y="292.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">10-Mode Tag + Feats</text>
   <text x="54.0" y="312.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">&lt;bn&gt; &lt;mix&gt; &lt;dialect&gt; &lt;fix&gt;</text>

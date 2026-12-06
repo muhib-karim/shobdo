@@ -85,7 +85,7 @@ def best_by_track(rows: list[ExperimentRow]) -> dict[str, ExperimentRow]:
         if r.status not in ("BASELINE", "KEEP"):
             continue
         cur = best.get(r.track)
-        if cur is None or r.primary_val < cur.primary_val or (r.status == "KEEP" and cur.status == "BASELINE"):
+        if cur is None or r.primary_val < cur.primary_val or (r.primary_val == cur.primary_val and r.status == "KEEP" and cur.status == "BASELINE"):
             best[r.track] = r
     return best
 

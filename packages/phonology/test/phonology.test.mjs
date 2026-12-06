@@ -50,8 +50,12 @@ test("@shobdo/phonology: schema v1 & v2 symbol tables match schemas/symbols.json
   assert.equal(pkg.SENSE_SYMBOLS_V1.length, 187);
   assert.equal(pkg.SENSE_SYMBOLS_V2.length, 197);
   assert.deepEqual([...pkg.SENSE_SYMBOLS_V1], symbolsSchema.sense.v1);
-  assert.deepEqual([...pkg.SENSE_SYMBOLS_V1], senseMeta.frontend.symbols);
   assert.deepEqual([...pkg.SENSE_SYMBOLS_V2], symbolsSchema.sense.v2);
+  const senseSchema = Number(senseMeta.frontend?.version || 1);
+  assert.deepEqual(
+    senseSchema >= 2 ? [...pkg.SENSE_SYMBOLS_V2] : [...pkg.SENSE_SYMBOLS_V1],
+    senseMeta.frontend.symbols,
+  );
   assert.deepEqual(pkg.SENSE_SYMBOLS_V2.slice(0, 187), [...pkg.SENSE_SYMBOLS_V1]);
 
   assert.equal(pkg.ALLOWED_SENSE_MODES.length, 10);
@@ -89,14 +93,18 @@ test("@shobdo/phonology: SHA-256 frontend fingerprints match shipped Voice v2/v0
   assert.equal(voiceV1LiteMeta.frontend_fingerprint, EXPECTED_V1);
   assert.equal(symbolsSchema.voice.v1_fingerprint, EXPECTED_V1);
 
+  const senseSchema = Number(senseMeta.frontend?.version || 1);
   assert.equal(pkg.SENSE_FRONTEND_FINGERPRINT_V1, EXPECTED_SENSE_V1);
-  assert.equal(senseMeta.frontend.fingerprint, EXPECTED_SENSE_V1);
   assert.equal(symbolsSchema.sense.v1_fingerprint, EXPECTED_SENSE_V1);
+  assert.equal(
+    senseMeta.frontend.fingerprint,
+    senseSchema >= 2 ? pkg.SENSE_FRONTEND_FINGERPRINT_V2 : EXPECTED_SENSE_V1,
+  );
   assert.notEqual(pkg.SENSE_FRONTEND_FINGERPRINT_V2, pkg.SENSE_FRONTEND_FINGERPRINT_V1);
 
   assert.doesNotThrow(() => pkg.assertFrontendFingerprint(voiceV2LiteMeta.frontend_fingerprint, 2, "voice"));
   assert.doesNotThrow(() => pkg.assertFrontendFingerprint(voiceV1Meta.frontend_fingerprint, 1, "voice"));
-  assert.doesNotThrow(() => pkg.assertFrontendFingerprint(senseMeta.frontend.fingerprint, 1, "sense"));
+  assert.doesNotThrow(() => pkg.assertFrontendFingerprint(senseMeta.frontend.fingerprint, senseSchema, "sense"));
   assert.throws(() => pkg.assertFrontendFingerprint("0".repeat(64), 2, "voice"), /mismatch/);
   assert.throws(() => pkg.assertFrontendFingerprint(voiceV1Meta.frontend_fingerprint, 2, "voice"), /mismatch/);
 });

@@ -9,6 +9,7 @@ work/
 runs/
 dist/
 results/telemetry/*_bundle.tar.gz
+results/telemetry/ar_*/
 .superpowers/
 !web/models/*.onnx
 !web/models/*.json

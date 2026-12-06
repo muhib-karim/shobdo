@@ -206,21 +206,39 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 
 ### 4.2 Shobdo Sense v2.0 (10-Mode Looped Seq2Seq & Loop-2 Region Peak)
 
-- **Verified Architecture (`Tesla T4`):** `45,257,734` params, Loop-2 5-region accuracy **`82.13%`**, `0` leakage violations, Pure-INT8 enc `0.42 + 16.75 MB` (`17.17 MB` total), 4-loop 1T enc `50.63 ms`.
+- **Verified Architecture (`Tesla T4`):** `45,257,734` params, Loop-2 5-region accuracy **`85.73%`**, `0` leakage violations, Pure-INT8 `21.16 + 26.97 MB` (`48.13 MB` total).
 
 | Bangladeshi Region | Loop-2 Region ID Acc (↑) |
 | :--- | ---: |
-| Barishal | **85.6%** |
-| Chittagong | **85.07%** |
-| Mymensingh | **85.33%** |
-| Noakhali | **80.27%** |
-| Sylhet | **74.4%** |
+| Barishal | **95.19%** |
+| Chittagong | **91.2%** |
+| Mymensingh | **90.64%** |
+| Noakhali | **86.36%** |
+| Sylhet | **65.24%** |
 
 | Encoder Loop Transition | Linear CKA |
 | :---: | ---: |
-| Loop 1 -> Loop 2 | `0.890608` |
-| Loop 2 -> Loop 3 | `0.988622` |
-| Loop 3 -> Loop 4 | `0.992217` |
+| Loop 1 -> Loop 2 | `0.979389` |
+| Loop 2 -> Loop 3 | `0.944422` |
+| Loop 3 -> Loop 4 | `0.973318` |
+
+| Held-out Benchmark | Task Tag | Items | CER (↓) | WER (↓) | chrF++ (↑) | Key Metric |
+| :--- | :---: | ---: | ---: | ---: | ---: | :--- |
+| BanglaTLit official test | `<bn>` | 800 | 16.41% | 41.63% | 68.26 | Exact: 8.75% |
+| Aksharantar held-out | `<bn>` | 600 | 33.24% | 87.49% | 33.43 | Exact: 9.67% |
+| Code-Mixed BN+EN | `<mix>` | 700 | 17.09% | 35.23% | 69.96 | EN preserved: 62.19% |
+| Noisy ASR / Spelling Repair | `<fix>` | 700 | 5.52% | 13.28% | 89.47 | WER 13.48% -> 13.28% · Exact: 32.43% |
+| Vashantor 5-Region Dialect (Bangla) | `<dialect>` | 1000 | 18.17% | 31.14% | 70.0 | Region ID: 86.0% · EN chrF++: 21.14 |
+| Vashantor 5-Region Dialect (Banglish) | `<dialect>` | 1000 | 20.06% | 34.07% | 67.13 | Region ID: 86.0% |
+
+| Sense v2 New Mode | Items | CER (↓) | WER (↓) | Exact (↑) | chrF++ (↑) |
+| :--- | :---: | ---: | ---: | ---: | ---: |
+| `<punct>` | 150 | 2.32% | 9.05% | 43.33% | 92.61 |
+| `<norm>` | 150 | 27.52% | 32.18% | 2.0% | 61.45 |
+| `<g2p>` | 150 | 117.89% | 149.04% | 0.0% | 34.29 |
+| `<roman>` | 150 | 70.99% | 101.87% | 0.0% | 15.21 |
+| `<en>` | 150 | 70.67% | 86.08% | 0.0% | 18.99 |
+| `<register>` | 12 | 64.29% | 110.0% | 0.0% | 25.16 |
 
 ### 4.3 Shobdo Ear (`ShobdoEar-FC22` Cache-Aware Streaming ASR)
 
@@ -251,4 +269,4 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 | `sense` | `EXP-SENSE-000` | `vashantor_cer_pct` | **10.67** | 38.68 MB | **BASELINE** | Shobdo Sense v0.3 4-mode looped INT8 baseline |
 | `voice` | `EXP-VOICE-001b` | `bangla_asr_per_pct` | **5.00** | 9.95 MB | **KEEP** | Untruncated (max_new_tokens=440, N=160) Dual-ASR audit of trained Voice v2.0 Safe-INT8 models confirms Pro-A (5.00% PER, bd_female 3.17%) and Lite (6.02% PER) beat human studio speech (10.54%) across all 4 bn-IN & bn-BD voices |
 
-_Total logged experiments: `8` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md))._
+_Total logged experiments: `9` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md))._
