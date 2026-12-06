@@ -62,8 +62,10 @@ export class ShobdoVoiceEngine {
     const key = VARIANTS[variant] ? variant : "full";
     const meta = await this.ensureLoaded(key, onProgress);
     const session = this.sessions[key], ort = window.ort, chunks = this.splitUtterances(text);
+    const voiceIdx = meta.voices.indexOf(voice);
+    if (voiceIdx < 0) throw new Error(`Unknown voice ${JSON.stringify(voice)}; expected one of ${JSON.stringify(meta.voices)}`);
     const scalars = {
-      voice: new ort.Tensor("int64", BigInt64Array.of(BigInt(Math.max(0, meta.voices.indexOf(voice)))), [1]),
+      voice: new ort.Tensor("int64", BigInt64Array.of(BigInt(voiceIdx)), [1]),
       speed: new ort.Tensor("float32", Float32Array.of(speed), [1]),
       pitch_shift: new ort.Tensor("float32", Float32Array.of(pitchShift), [1]),
       pitch_range: new ort.Tensor("float32", Float32Array.of(pitchRange), [1]),

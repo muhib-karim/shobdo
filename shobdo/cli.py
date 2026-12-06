@@ -26,7 +26,7 @@ def main_phonology(argv: list[str] | None = None) -> None:
 def main_voice(argv: list[str] | None = None) -> None:
     a = _parse("Synthesize 24 kHz Bangla WAV locally via Shobdo Voice ONNX.", "Bangla text to speak",
                ("--model", {"type": Path, "default": Path("web/models/shobdo-voice-v0.1.onnx"), "help": "Path to voice ONNX model"}),
-               ("--voice", {"choices": ("female", "male"), "default": "female"}), ("--speed", {"type": float, "default": 1.0}),
+               ("--voice", {"default": "female", "help": "Speaker voice name from model sidecar metadata"}), ("--speed", {"type": float, "default": 1.0}),
                ("--threads", {"type": int, "default": 1}), (("--output", "-o"), {"type": Path, "default": Path("shobdo_out.wav")}), argv=argv)
     print(f"Wrote 24 kHz WAV -> {VoiceONNX(a.model, threads=a.threads).speak_to_wav(a.text, a.output, voice=a.voice, speed=a.speed)}")
 

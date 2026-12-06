@@ -25,7 +25,7 @@ except ImportError:
 _REG_PAT = re.compile(r"^\[([A-Za-z]+)\]\s*(.*?)(?:\s*\|\s*(.*))?$")
 _DIALECT_REG_SYMS = ("[Barishal]", "[Chittagong]", "[Mymensingh]", "[Noakhali]", "[Sylhet]")
 _DIALECT_REG_W, _DIALECT_BN_W, _DIALECT_GLOSS_W = 5.0, 2.0, 0.5
-_SP_PIECES_CACHE: dict[int, list[str]] = {}
+_SP_PIECES_CACHE: dict[tuple, list[str]] = {}
 
 
 def edit_distance(a, b) -> int:
@@ -158,10 +158,12 @@ def eval_val_loss(model: ShobdoSenseModel, loader: DataLoader, device: torch.dev
 
 
 def _mix_logit_bias(sp: spm.SentencePieceProcessor, src: str, device: torch.device, bias: float = 1.5) -> torch.Tensor | None:
-    pieces = _SP_PIECES_CACHE.get(id(sp))
-    if pieces is None or len(pieces) != sp.get_piece_size():
-        pieces = [sp.id_to_piece(i) for i in range(sp.get_piece_size())]
-        _SP_PIECES_CACHE[id(sp)] = pieces
+    n = sp.get_piece_size()
+    ck = (n, sp.id_to_piece(min(3, n - 1)), sp.id_to_piece(n // 2), sp.id_to_piece(n - 1)) if n else (0,)
+    if (pieces := _SP_PIECES_CACHE.get(ck)) is None:
+        pieces = [sp.id_to_piece(i) for i in range(n)]
+        if len(_SP_PIECES_CACHE) > 8: _SP_PIECES_CACHE.clear()
+        _SP_PIECES_CACHE[ck] = pieces
     ids = mix_latin_bias_ids(src, pieces)
     if not ids: return None
     vec = torch.zeros(sp.get_piece_size(), dtype=torch.float32, device=device)

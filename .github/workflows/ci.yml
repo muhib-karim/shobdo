@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -16,33 +20,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Run Python phonology, Sense frontend, SDK, notebooks, governance, and repo contract tests
-        run: |
-          python3 - <<'PY'
-          import inspect
-          from tests import (
-              test_phonology,
-              test_phonology_edge_cases,
-              test_sense_frontend,
-              test_repo_contracts,
-              test_sdk,
-              test_model_cards_and_governance,
-              test_notebooks,
-          )
-          for mod in (
-              test_phonology,
-              test_phonology_edge_cases,
-              test_sense_frontend,
-              test_repo_contracts,
-              test_sdk,
-              test_model_cards_and_governance,
-              test_notebooks,
-          ):
-              for name, fn in inspect.getmembers(mod, inspect.isfunction):
-                  if name.startswith("test_"):
-                      fn()
-                      print(f"PASS {mod.__name__}.{name}")
-          PY
+      - name: Run full unittest discovery suite
+        run: python3 -m unittest discover -s tests -v
+      - name: Verify clean-room dataset and model provenance registry
+        run: python3 scripts/verify_provenance.py
       - name: Verify 100% Python-to-JavaScript bit-for-bit frontend parity
         run: python3 scripts/verify_js_parity.py
       - name: Verify committed benchmark metrics and generated reports

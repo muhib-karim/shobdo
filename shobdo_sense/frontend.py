@@ -65,10 +65,19 @@ def _encode_word(word: str) -> tuple[tuple[int, ...], tuple[tuple[float, ...], .
     entries = [g(ch, d) for ch in word]
     return tuple(c for c, _ in entries), (entries[0][1][1], *(q[0] for _, q in entries[1:-1]), entries[-1][1][2])
 
-def encode_source(text: str, mode: str, max_len: int = 256) -> tuple[list[int], list[tuple[float, ...]]]:
-    """Encode ``(mode, text)`` into ``(ids, features[L, 20])``."""
+def encode_source(text: str, mode: str, max_len: int = 256, *, on_overflow: str = "truncate") -> tuple[list[int], list[tuple[float, ...]]]:
+    """Encode ``(mode, text)`` into ``(ids, features[L, 20])``.
+
+    ``on_overflow`` may be ``"truncate"`` (legacy default) or ``"raise"`` to fail loudly on inputs exceeding ``max_len - 2``.
+    """
     if (mode_id := _MODE_IDS.get(mode)) is None: raise ValueError(f"unknown mode {mode!r}; expected one of {MODES}")
-    s, ids, feats = normalize_input(text)[: max_len - 2], [mode_id], [_ZERO_FEAT]
+    if on_overflow not in ("truncate", "raise"):
+        raise ValueError(f"on_overflow must be 'truncate' or 'raise', got {on_overflow!r}")
+    norm = normalize_input(text)
+    limit = max_len - 2
+    if len(norm) > limit and on_overflow == "raise":
+        raise ValueError(f"Sense input length {len(norm)} exceeds max_len-2 ({limit}); use encode_source_chunks() or SenseONNX.run_stream()")
+    s, ids, feats = norm[:limit], [mode_id], [_ZERO_FEAT]
     if s:
         words, ew, sp_id, sp_f = s.split(" "), _encode_word, _SPACE_ID, _SPACE_FEAT
         if words[0]: wi, wf = ew(words[0]); ids.extend(wi); feats.extend(wf)
@@ -78,23 +87,62 @@ def encode_source(text: str, mode: str, max_len: int = 256) -> tuple[list[int], 
     ids.append(_EOS_ID); feats.append(_ZERO_FEAT)
     return ids, feats
 
+
+def encode_source_chunks(text: str, mode: str, max_len: int = 256, overlap: int = 36) -> list[tuple[list[int], list[tuple[float, ...]], str]]:
+    """Split arbitrarily long text into word-boundary overlapping windows <= max_len-2 chars."""
+    limit = max(16, max_len - 2)
+    norm = normalize_input(text)
+    if len(norm) <= limit:
+        ids, feats = encode_source(norm, mode, max_len)
+        return [(ids, feats, norm)]
+    words = norm.split(" ")
+    out: list[tuple[list[int], list[tuple[float, ...]], str]] = []
+    i, n = 0, len(words)
+    while i < n:
+        cur: list[str] = []
+        cur_len = 0
+        j = i
+        while j < n:
+            add = len(words[j]) + (1 if cur else 0)
+            if cur and cur_len + add > limit:
+                break
+            cur.append(words[j][:limit] if not cur and len(words[j]) > limit else words[j])
+            cur_len += add
+            j += 1
+        chunk_txt = " ".join(cur)
+        c_ids, c_feats = encode_source(chunk_txt, mode, max_len)
+        out.append((c_ids, c_feats, chunk_txt))
+        if j >= n:
+            break
+        # Step back by overlap characters on word boundaries while guaranteeing forward progress
+        back_len, next_i = 0, j
+        while next_i > i + 1 and back_len + len(words[next_i - 1]) + 1 <= overlap:
+            next_i -= 1
+            back_len += len(words[next_i]) + 1
+        i = next_i if next_i > i else j
+    return out
+
 _META_ID = {"frontend": "shobdo-sense", "version": FRONTEND_VERSION, "symbols": list(SYMBOLS), "feature_dim": FEATURE_DIM}
 _META_FP = hashlib.sha256(json.dumps(_META_ID, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 _LATIN_WORD_RE = re.compile(r"[A-Za-z]{2,}")
-_P2I_CACHE: dict[int, tuple[int, dict[str, int]]] = {}
+_P2I_CACHE: dict[tuple, dict[str, int]] = {}
+
+def _pieces_cache_key(pieces: list[str] | tuple[str, ...]) -> tuple:
+    n = len(pieces)
+    if n == 0: return (0,)
+    # Content-derived key eliminates GC id() address-reuse aliasing
+    stride = max(1, n // 16)
+    return (n, tuple(pieces[i] for i in range(0, n, stride)), pieces[-1])
 
 def mix_latin_bias_ids(text: str, pieces: list[str] | tuple[str, ...]) -> list[int]:
     """Return sorted SentencePiece IDs (>2) anchoring source Latin words during <mix> decoding."""
     words = _LATIN_WORD_RE.findall(text)
     if not words: return []
-    key_id, n_p = id(pieces), len(pieces)
-    cached = _P2I_CACHE.get(key_id)
-    if cached is not None and cached[0] == n_p:
-        p2i = cached[1]
-    else:
+    ck = _pieces_cache_key(pieces)
+    if (p2i := _P2I_CACHE.get(ck)) is None:
         p2i = {p: i for i, p in enumerate(pieces) if i > 2}
         if len(_P2I_CACHE) > 8: _P2I_CACHE.clear()
-        _P2I_CACHE[key_id] = (n_p, p2i)
+        _P2I_CACHE[ck] = p2i
     ids: set[int] = set()
     for w in words:
         for v in (w, w.lower(), w.capitalize()):
