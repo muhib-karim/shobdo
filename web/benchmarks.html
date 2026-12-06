@@ -33,14 +33,37 @@
   <main>
     <div class="workspace-head">
       <h1>Measured benchmarks and scaling ablations</h1>
-      <p>Every score, curve, and quantization audit on this page renders directly from committed GPU evaluation telemetry in <code>assets/metrics.json</code> with zero synthetic placeholders.</p>
-      <div class="workspace-actions"><a class="link-action" href="./assets/metrics.json" download="shobdo-metrics.json">Download metrics.json</a></div>
+      <p>Every score, curve, quantization audit, and AutoResearch experiment on this page renders directly from committed telemetry in <code>assets/metrics.json</code> and <code>assets/autoresearch_ledger.json</code> with zero synthetic placeholders.</p>
+      <div class="workspace-actions">
+        <a class="link-action" href="./assets/metrics.json" download="shobdo-metrics.json">Download metrics.json</a>
+        <a class="link-action" href="./assets/autoresearch_ledger.json" download="shobdo-autoresearch-ledger.json">Download autoresearch_ledger.json</a>
+        <a class="link-action" href="#autoresearch-ledger">AutoResearch Ledger</a>
+      </div>
     </div>
+    <section class="section-band" id="autoresearch-ledger">
+      <div class="section-wrap">
+        <div class="controls-row">
+          <div>
+            <h2 class="section-title">Karpathy AutoResearch experiment ledger</h2>
+            <p class="section-desc">Fixed-budget keep/discard frontier log loaded directly from <code>assets/autoresearch_ledger.json</code> (generated deterministically from <code>autoresearch/results.tsv</code>, preserving negative results).</p>
+          </div>
+          <div class="segmented" role="group" aria-label="Filter AutoResearch ledger by modality track" id="autoresearch-track-filters">
+            <button type="button" data-ar-track="all" aria-pressed="true">All</button>
+            <button type="button" data-ar-track="voice" aria-pressed="false">Voice</button>
+            <button type="button" data-ar-track="sense" aria-pressed="false">Sense</button>
+            <button type="button" data-ar-track="ear" aria-pressed="false">Ear</button>
+            <button type="button" data-ar-track="read" aria-pressed="false">Read</button>
+          </div>
+        </div>
+        <div id="autoresearch-summary" class="ar-summary-grid" aria-live="polite"></div>
+        <div id="autoresearch-root"><p class="status-line">Loading AutoResearch experiment ledger...</p></div>
+      </div>
+    </section>
     <section class="section-wrap"><div id="bench-root"><p class="status-line">Loading committed evaluation telemetry...</p></div></section>
     <section class="section-band"><div class="section-wrap">
       <h2 class="section-title">Known limits and honest caveats</h2>
       <ul class="prose-list">
-        <li><strong>Accent of Shobdo Voice (bn-IN):</strong> <code>SPRINGLab/IndicTTS_Bengali</code> reflects Standard Indian Bengali studio speech. Adding a CC-BY-4.0 Bangladeshi (<code>bn-BD</code>) studio voice is planned next; CC-BY-SA-4.0 audio was intentionally excluded to keep all weights Apache-2.0 clean.</li>
+        <li><strong>Accent coverage (bn-IN &amp; bn-BD):</strong> Shobdo Voice v0.2 uses <code>SPRINGLab/IndicTTS_Bengali</code> (<code>bn-IN</code>), while Voice v2.0 adds multi-locale <code>bn-BD</code> speakers alongside <code>bn-IN</code> under Apache-2.0 clean licensing; CC-BY-SA-4.0 audio remains intentionally excluded.</li>
         <li><strong>Automated ASR is not a human ear:</strong> Dual ASR judges (<code>BanglaASR</code> and <code>whisper-large-v3-turbo</code>) plus DTW MCD and F0 metrics quantify intelligibility and acoustic fidelity, not expressive nuance. Listen directly in the <a href="./index.html#samples">Studio audio deck</a>.</li>
         <li><strong>Rule-based schwa exceptions:</strong> Uncommon archaic words and novel proper nouns may still retain or drop an unexpected medial schwa in the deterministic front-end.</li>
         <li><strong>Synthetic code-mix and repair bounds:</strong> Held-out <code>&lt;mix&gt;</code> and <code>&lt;fix&gt;</code> training augmentations cover common Banglish, phonetic confusions, and split suffixes; spontaneous dictation drift is tracked zero-shot via <code>Rambler-Bangla</code>.</li>

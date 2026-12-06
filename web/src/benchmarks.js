@@ -1,11 +1,11 @@
 /**
- * Shobdo Benchmarks Explorer: renders all real Voice & Sense tables and live inline SVG charts
+ * Shobdo Benchmarks Explorer: renders all real Voice, Sense, Ear, Read tables, live inline SVG charts
  * (Voice ablation, Vashantor vs 247M BanglaT5, Looped-Encoder depth scaling, Sense convergence)
- * from ./assets/metrics.json.
+ * from ./assets/metrics.json, and the interactive Karpathy AutoResearch Ledger from ./assets/autoresearch_ledger.json.
  * License: Apache-2.0
  */
 
-import { $, esc, tableHtml, svgEl, svgWrap, svgTxt, svgTitle, svgGridX, svgGridY, svgLegend } from "./shared.js";
+import { $, esc, tableHtml, svgEl, svgWrap, svgTxt, svgTitle, svgGridX, svgGridY, svgLegend, bindSegmented, reportDiagnostic } from "./shared.js";
 
 const PUB_BANGLAT5 = {
   Chittagong: { cer: 20.4, wer: 33.9, bleu: 44.0 },
@@ -377,8 +377,199 @@ async function initBenchmarks() {
       <p class="section-desc">Architecture: ${esc(encDesc)} with 20-dim Bangla-Latin articulatory features + 8-layer KV-cached <code>google/flan-t5-small</code> decoder, 8,192 bilingual SentencePiece vocabulary, SWA cosine-tail weight soup, running at <strong>${s.onnx_export?.cpu_1t_tokens_per_sec ?? "n/a"} tok/s</strong> on 1 CPU thread.</p>
       ${tableHtml(["Held-out benchmark", "Tag", ["Items", "num"], ["CER (↓)", "num"], ["WER (↓)", "num"], ["chrF++ (↑)", "num"], "Task metric"], senseRows)}${senseV2Html}${vashHtml}${advHtml}${ramblerHtml}`;
   } catch (err) {
+    reportDiagnostic("benchmarks-metrics-fetch", err);
     root.innerHTML = `<p class="status-line error">Failed to load benchmark telemetry: ${esc(err.message)}</p>`;
   }
 }
 
-initBenchmarks();
+const AR_BADGE_CLASS = {
+  KEEP: "ar-badge ar-badge-keep",
+  DISCARD: "ar-badge ar-badge-discard",
+  BASELINE: "ar-badge ar-badge-baseline",
+  CRASH: "ar-badge ar-badge-crash",
+};
+
+function makeEl(tag, className = "", text = null) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== null && text !== undefined) node.textContent = String(text);
+  return node;
+}
+
+export function renderAutoResearchLedger(rootEl, summaryEl, ledger, activeTrack = "all") {
+  if (!rootEl) return;
+  const experiments = Array.isArray(ledger?.experiments) ? ledger.experiments : [];
+  const tracks = ledger?.tracks && typeof ledger.tracks === "object" ? ledger.tracks : {};
+  const normalizedTrack = String(activeTrack || "all").toLowerCase();
+  const filtered = normalizedTrack === "all"
+    ? experiments
+    : experiments.filter((e) => String(e.track || "").toLowerCase() === normalizedTrack);
+
+  const bestIds = new Set(
+    Object.values(tracks)
+      .map((t) => t?.best?.exp_id)
+      .filter(Boolean)
+  );
+
+  if (summaryEl) {
+    const keepCount = filtered.filter((e) => e.status === "KEEP").length;
+    const baseCount = filtered.filter((e) => e.status === "BASELINE").length;
+    const discardCount = filtered.filter((e) => e.status === "DISCARD" || e.status === "CRASH").length;
+    const mkCard = (valText, valCls, labelText) => {
+      const card = makeEl("div", "ar-stat-card");
+      card.append(
+        makeEl("div", valCls ? `ar-stat-value ${valCls}` : "ar-stat-value", valText),
+        makeEl("div", "ar-stat-label", labelText)
+      );
+      return card;
+    };
+    const cards = [];
+    if (normalizedTrack === "all") {
+      const trackCount = Object.keys(tracks).length;
+      cards.push(mkCard(String(filtered.length), "", `Logged experiments across ${trackCount} tracks`));
+      cards.push(mkCard(String(keepCount), "keep", "KEEP frontier promotions"));
+      cards.push(mkCard(String(baseCount), "", "BASELINE anchors"));
+      cards.push(mkCard(String(discardCount), discardCount > 0 ? "discard" : "", "DISCARD / CRASH negative results"));
+    } else {
+      const best = tracks[normalizedTrack]?.best || null;
+      cards.push(mkCard(String(filtered.length), "", `${normalizedTrack.toUpperCase()} experiments logged`));
+      cards.push(mkCard(`${keepCount} / ${baseCount} / ${discardCount}`, keepCount > 0 ? "keep" : "", "KEEP / BASELINE / DISCARD"));
+      cards.push(
+        best
+          ? mkCard(Number(best.primary_val).toFixed(2), "keep", `Best ${best.primary_metric} (${best.exp_id})`)
+          : mkCard("n/a", "", "Best active frontier metric")
+      );
+      cards.push(
+        best
+          ? mkCard(`${Number(best.onnx_mb).toFixed(2)} MB`, "", `Active frontier ONNX (${best.commit})`)
+          : mkCard("n/a", "", "Active frontier ONNX size")
+      );
+    }
+    summaryEl.replaceChildren(...cards);
+  }
+
+  if (!filtered.length) {
+    rootEl.replaceChildren(makeEl("p", "status-line", `No experiments recorded yet for track "${normalizedTrack}".`));
+    return;
+  }
+
+  const wrap = makeEl("div", "table-wrap");
+  const table = makeEl("table", "data-table");
+  const thead = document.createElement("thead");
+  const headRow = document.createElement("tr");
+  for (const [label, cls] of [
+    ["Exp ID", ""],
+    ["Track", ""],
+    ["Decision", ""],
+    ["Commit", ""],
+    ["GPU", ""],
+    ["Budget", "num"],
+    ["Primary Metric", "num"],
+    ["ONNX MB", "num"],
+    ["Hypothesis / Finding", ""],
+  ]) {
+    headRow.appendChild(makeEl("th", cls, label));
+  }
+  thead.appendChild(headRow);
+
+  const tbody = document.createElement("tbody");
+  for (const exp of filtered) {
+    const tr = document.createElement("tr");
+    const status = String(exp.status || "").toUpperCase();
+    const isFrontier = bestIds.has(exp.exp_id);
+    if (isFrontier && status === "KEEP") tr.className = "highlight-row";
+
+    const tdId = makeEl("td", "mono-seq");
+    tdId.appendChild(makeEl("strong", "", exp.exp_id || ""));
+    if (isFrontier) tdId.appendChild(makeEl("span", "ar-frontier-tag", "Frontier"));
+
+    const tdTrack = document.createElement("td");
+    tdTrack.appendChild(makeEl("span", "ar-track-tag", String(exp.track || "")));
+
+    const tdStatus = document.createElement("td");
+    tdStatus.appendChild(makeEl("span", AR_BADGE_CLASS[status] || "ar-badge ar-badge-baseline", status || "UNKNOWN"));
+
+    const tdCommit = makeEl("td", "mono-seq", exp.commit || "");
+    const tdGpu = makeEl("td", "", exp.gpu || "");
+    const budgetVal = Number(exp.budget_s);
+    const tdBudget = makeEl("td", "num tabular", Number.isFinite(budgetVal) ? `${budgetVal.toFixed(1)} s` : "n/a");
+
+    const tdMetric = makeEl("td", "num tabular");
+    const pVal = Number(exp.primary_val);
+    tdMetric.append(
+      makeEl("span", "ar-metric-val", Number.isFinite(pVal) ? pVal.toFixed(2) : "n/a"),
+      makeEl("span", "ar-metric-name mono-seq", exp.primary_metric || "")
+    );
+
+    const mbVal = Number(exp.onnx_mb);
+    const tdMb = makeEl("td", "num tabular", Number.isFinite(mbVal) ? `${mbVal.toFixed(2)} MB` : "n/a");
+
+    const tdDesc = makeEl("td", "ar-desc");
+    tdDesc.appendChild(document.createTextNode(String(exp.description || "")));
+    if (exp.secondary_summary) {
+      tdDesc.appendChild(makeEl("span", "ar-secondary mono-seq", exp.secondary_summary));
+    }
+
+    tr.append(tdId, tdTrack, tdStatus, tdCommit, tdGpu, tdBudget, tdMetric, tdMb, tdDesc);
+    tbody.appendChild(tr);
+  }
+
+  table.append(thead, tbody);
+  wrap.appendChild(table);
+  rootEl.replaceChildren(wrap);
+}
+
+async function initAutoResearchLedger() {
+  const rootEl = $("autoresearch-root");
+  const summaryEl = $("autoresearch-summary");
+  const filterGroup = $("autoresearch-track-filters");
+  if (!rootEl) return;
+  try {
+    const resp = await fetch("./assets/autoresearch_ledger.json");
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const ledger = await resp.json();
+    const tracks = ledger?.tracks && typeof ledger.tracks === "object" ? ledger.tracks : {};
+    const total = Array.isArray(ledger?.experiments) ? ledger.experiments.length : 0;
+
+    if (filterGroup) {
+      const existing = new Set(
+        Array.from(filterGroup.querySelectorAll("[data-ar-track]")).map((b) => b.dataset.arTrack)
+      );
+      for (const trackKey of Object.keys(tracks)) {
+        if (!existing.has(trackKey)) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.dataset.arTrack = trackKey;
+          btn.setAttribute("aria-pressed", "false");
+          btn.textContent = trackKey.charAt(0).toUpperCase() + trackKey.slice(1);
+          filterGroup.appendChild(btn);
+        }
+      }
+      for (const btn of filterGroup.querySelectorAll("[data-ar-track]")) {
+        const key = btn.dataset.arTrack;
+        const baseLabel = btn.dataset.arLabel || btn.textContent.trim();
+        btn.dataset.arLabel = baseLabel;
+        const count = key === "all" ? total : Number(tracks[key]?.total || 0);
+        btn.replaceChildren(
+          document.createTextNode(baseLabel),
+          makeEl("span", "ar-pill-count", String(count))
+        );
+      }
+    }
+
+    let activeTrack = "all";
+    bindSegmented("#autoresearch-track-filters [data-ar-track]", (btn) => {
+      activeTrack = btn.dataset.arTrack || "all";
+      renderAutoResearchLedger(rootEl, summaryEl, ledger, activeTrack);
+    });
+    renderAutoResearchLedger(rootEl, summaryEl, ledger, activeTrack);
+  } catch (err) {
+    reportDiagnostic("autoresearch-ledger-fetch", err);
+    rootEl.replaceChildren(makeEl("p", "status-line error", `Failed to load AutoResearch ledger: ${err?.message || String(err)}`));
+  }
+}
+
+if (typeof document !== "undefined") {
+  initBenchmarks();
+  initAutoResearchLedger();
+}

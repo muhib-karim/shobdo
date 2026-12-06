@@ -1,16 +1,19 @@
-"""Karpathy-style AutoResearch ledger validator, experiment recorder, and Markdown report generator."""
+"""Karpathy-style AutoResearch ledger validator, experiment recorder, and Markdown/JSON report generator."""
 
 from __future__ import annotations
 
 import argparse
 import csv
 from dataclasses import dataclass
+import json
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TSV = REPO_ROOT / "autoresearch" / "results.tsv"
 DEFAULT_DOC = REPO_ROOT / "docs" / "AUTORESEARCH_LOG.md"
-VALID_STATUSES = frozenset({"BASELINE", "KEEP", "DISCARD", "CRASH"})
+DEFAULT_JSON = REPO_ROOT / "web" / "assets" / "autoresearch_ledger.json"
+STATUS_ORDER = ("KEEP", "BASELINE", "DISCARD", "CRASH")
+VALID_STATUSES = frozenset(STATUS_ORDER)
 REQUIRED_COLUMNS = (
     "exp_id",
     "track",
@@ -159,23 +162,79 @@ def render_markdown(rows: list[ExperimentRow]) -> str:
     return "\n".join(lines)
 
 
+def row_to_dict(row: ExperimentRow) -> dict[str, object]:
+    return {
+        "exp_id": row.exp_id,
+        "track": row.track,
+        "commit": row.commit,
+        "gpu": row.gpu,
+        "budget_s": row.budget_s,
+        "primary_metric": row.primary_metric,
+        "primary_val": row.primary_val,
+        "secondary_summary": row.secondary_summary,
+        "onnx_mb": row.onnx_mb,
+        "status": row.status,
+        "description": row.description,
+    }
+
+
+def build_json_payload(rows: list[ExperimentRow]) -> dict[str, object]:
+    best = best_by_track(rows)
+    status_counts = {st: sum(1 for r in rows if r.status == st) for st in STATUS_ORDER}
+    tracks_summary: dict[str, dict[str, object]] = {}
+    for track in sorted({r.track for r in rows}):
+        t_rows = [r for r in rows if r.track == track]
+        t_counts = {st: sum(1 for r in t_rows if r.status == st) for st in STATUS_ORDER}
+        best_row = best.get(track)
+        tracks_summary[track] = {
+            "track": track,
+            "total": len(t_rows),
+            "counts": t_counts,
+            "best": row_to_dict(best_row) if best_row is not None else None,
+        }
+    return {
+        "schema_version": 1,
+        "source": "autoresearch/results.tsv",
+        "total_experiments": len(rows),
+        "status_counts": status_counts,
+        "tracks": tracks_summary,
+        "experiments": [row_to_dict(r) for r in rows],
+    }
+
+
+def render_json(rows: list[ExperimentRow]) -> str:
+    return json.dumps(build_json_payload(rows), ensure_ascii=False, indent=2) + "\n"
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--tsv", type=Path, default=DEFAULT_TSV)
     p.add_argument("--doc", type=Path, default=DEFAULT_DOC)
-    p.add_argument("--check", action="store_true", help="Verify docs/AUTORESEARCH_LOG.md matches autoresearch/results.tsv")
+    p.add_argument("--json", dest="json_out", type=Path, default=DEFAULT_JSON)
+    p.add_argument(
+        "--check",
+        action="store_true",
+        help="Verify docs/AUTORESEARCH_LOG.md and web/assets/autoresearch_ledger.json match autoresearch/results.tsv",
+    )
     args = p.parse_args()
     rows = load_results(args.tsv)
-    expected = render_markdown(rows)
+    expected_md = render_markdown(rows)
+    expected_json = render_json(rows)
     if args.check:
-        actual = args.doc.read_text(encoding="utf-8") if args.doc.is_file() else ""
-        if actual != expected:
+        actual_md = args.doc.read_text(encoding="utf-8") if args.doc.is_file() else ""
+        if actual_md != expected_md:
             raise SystemExit(f"Drift detected in {args.doc}; run python3 scripts/autoresearch_ledger.py")
+        actual_json = args.json_out.read_text(encoding="utf-8") if args.json_out.is_file() else ""
+        if actual_json != expected_json:
+            raise SystemExit(f"Drift detected in {args.json_out}; run python3 scripts/autoresearch_ledger.py")
         print(f"[PASS] autoresearch ledger verified ({len(rows)} experiments across {len(best_by_track(rows))} tracks)")
         return
-    args.doc.parent.mkdir(parents=True, exist_ok=True)
-    args.doc.write_text(expected, encoding="utf-8")
-    print(f"Wrote {args.doc} ({len(rows)} experiments)")
+    if not args.doc.is_file() or args.doc.read_text(encoding="utf-8") != expected_md:
+        args.doc.parent.mkdir(parents=True, exist_ok=True)
+        args.doc.write_text(expected_md, encoding="utf-8")
+    args.json_out.parent.mkdir(parents=True, exist_ok=True)
+    args.json_out.write_text(expected_json, encoding="utf-8")
+    print(f"Wrote {args.doc} and {args.json_out} ({len(rows)} experiments)")
 
 
 if __name__ == "__main__":

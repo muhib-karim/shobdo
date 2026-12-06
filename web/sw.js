@@ -1,10 +1,10 @@
 /**
- * Shobdo Airplane-Mode Offline Service Worker (shobdo-shell-v2).
- * Precaches shell HTML/CSS/ESM/assets & manifest.v2.json; serves models from local Cache/OPFS offline.
+ * Shobdo Airplane-Mode Offline Service Worker (shobdo-shell-v2-1.0.0).
+ * Precaches shell HTML/CSS/ESM/assets, Voice v2.0 studio samples, AutoResearch ledger & manifest.v2.json; serves models from local Cache/OPFS offline.
  * License: Apache-2.0
  */
 
-const SHELL_CACHE = "shobdo-shell-v2";
+const SHELL_CACHE = "shobdo-shell-v2-1.0.0";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -24,6 +24,11 @@ const PRECACHE_URLS = [
   "./assets/inside_data.json",
   "./assets/inside_data.v2.json",
   "./assets/docs_index.json",
+  "./assets/autoresearch_ledger.json",
+  "./assets/samples/voice_v2_in_female.wav",
+  "./assets/samples/voice_v2_in_male.wav",
+  "./assets/samples/voice_v2_bd_female.wav",
+  "./assets/samples/voice_v2_bd_male.wav",
   "./src/shared.js",
   "./src/model_store.js",
   "./src/worker_pool.js",

@@ -72,8 +72,8 @@
               <select id="voice-variant" class="select-control" aria-label="Voice model variant">
                 <option value="full">Full flagship (4.53M)</option>
                 <option value="lite" id="opt-voice-lite" disabled>Pruned Lite SE-FiLM (3.94M, 45x CPU)</option>
-                <option value="v2-lite-int8" id="opt-voice-v2-lite" disabled hidden>Voice v2 Lite Safe-INT8 (bn-IN + bn-BD)</option>
-                <option value="v2-pro-int8" id="opt-voice-v2-pro" disabled hidden>Voice v2 Pro Safe-INT8 (bn-IN + bn-BD)</option>
+                <option value="v2-lite-int8" id="opt-voice-v2-lite" disabled hidden>Voice v2 Lite Safe-INT8 (9.13 MB, bn-IN + bn-BD)</option>
+                <option value="v2-pro-int8" id="opt-voice-v2-pro" disabled hidden>Voice v2 Pro Safe-INT8 (9.95 MB, bn-IN + bn-BD)</option>
               </select>
               <label class="slider-wrap"><span>Pace</span><input id="voice-speed" type="range" min="0.75" max="1.35" step="0.05" value="1.0" /><span id="voice-speed-val" class="tabular">1.00×</span></label>
             </div>
@@ -238,16 +238,22 @@
       <div class="controls-row">
         <div>
           <h2 class="section-title">Hear every training milestone</h2>
-          <p class="section-desc">Pre-rendered 24 kHz samples comparing spectral training, multi-critic adversarial GAN, pruned Lite, and zero-retrain Bangla DSP Polish.</p>
+          <p class="section-desc">Pre-rendered 24 kHz studio samples spanning Voice v2.0 (4-speaker bn-IN &amp; bn-BD Safe-INT8), spectral training, multi-critic adversarial GAN, pruned Lite, and zero-retrain Bangla DSP Polish.</p>
         </div>
         <div class="segmented" role="group" aria-label="Filter audio samples">
           <button type="button" data-sample-filter="all" aria-pressed="true">All samples</button>
+          <button type="button" data-sample-filter="v2" aria-pressed="false">Voice v2.0 (4 speakers)</button>
           <button type="button" data-sample-filter="gan" aria-pressed="false">Spectral vs GAN</button>
           <button type="button" data-sample-filter="lite" aria-pressed="false">Full vs Lite</button>
           <button type="button" data-sample-filter="polish" aria-pressed="false">Raw vs Polish</button>
         </div>
       </div>
-      <div class="sample-list" id="voice-samples-grid"></div>
+      <div class="sample-list" id="voice-samples-grid">
+        <div class="sample-item sample-item-v2"><div class="sample-head"><h3>Voice v2.0 · bn-IN Female (Safe-INT8 9.13 MB)</h3><span class="sample-badge">v2.0 · bn-IN</span></div><p class="sample-text" lang="bn">আমি বাংলায় গান গাই, কাঁটা আর বাড়ি, বিজ্ঞান ও শিক্ষা।</p><audio controls preload="none" src="./assets/samples/voice_v2_in_female.wav"></audio></div>
+        <div class="sample-item sample-item-v2"><div class="sample-head"><h3>Voice v2.0 · bn-IN Male (Safe-INT8 9.13 MB)</h3><span class="sample-badge">v2.0 · bn-IN</span></div><p class="sample-text" lang="bn">ড. মো. করিমের জ্বর ৯৮.৬°F, কিন্তু আজ আকাশ পরিষ্কার।</p><audio controls preload="none" src="./assets/samples/voice_v2_in_male.wav"></audio></div>
+        <div class="sample-item sample-item-v2"><div class="sample-head"><h3>Voice v2.0 · bn-BD Female (Safe-INT8 9.13 MB)</h3><span class="sample-badge">v2.0 · bn-BD</span></div><p class="sample-text" lang="bn">ঢাকা থেকে চট্টগ্রাম যাওয়ার ট্রেনটা সকাল আটটায় ছাড়বে।</p><audio controls preload="none" src="./assets/samples/voice_v2_bd_female.wav"></audio></div>
+        <div class="sample-item sample-item-v2"><div class="sample-head"><h3>Voice v2.0 · bn-BD Male (Safe-INT8 9.13 MB)</h3><span class="sample-badge">v2.0 · bn-BD</span></div><p class="sample-text" lang="bn">আমাদের অফিসে আজকে নতুন প্রজেক্টের মিটিং আছে।</p><audio controls preload="none" src="./assets/samples/voice_v2_bd_male.wav"></audio></div>
+      </div>
     </section>
     <section class="section-wrap"><div class="cache-strip"><span id="cache-summary">Checking local browser model cache...</span><button id="cache-clear-btn" class="link-action" type="button">Clear cached models</button></div></section>
   </main>

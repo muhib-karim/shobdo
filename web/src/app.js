@@ -76,6 +76,10 @@ const SENSE_PRESETS = {
 
 // [file, group[], title, text, optional?]
 const ALL_SAMPLES = [
+  ["voice_v2_in_female.wav", ["v2"], "Voice v2.0 · bn-IN Female (Safe-INT8 9.13 MB)", "আমি বাংলায় গান গাই, কাঁটা আর বাড়ি, বিজ্ঞান ও শিক্ষা।"],
+  ["voice_v2_in_male.wav", ["v2"], "Voice v2.0 · bn-IN Male (Safe-INT8 9.13 MB)", "ড. মো. করিমের জ্বর ৯৮.৬°F, কিন্তু আজ আকাশ পরিষ্কার।"],
+  ["voice_v2_bd_female.wav", ["v2"], "Voice v2.0 · bn-BD Female (Safe-INT8 9.13 MB)", "ঢাকা থেকে চট্টগ্রাম যাওয়ার ট্রেনটা সকাল আটটায় ছাড়বে।"],
+  ["voice_v2_bd_male.wav", ["v2"], "Voice v2.0 · bn-BD Male (Safe-INT8 9.13 MB)", "আমাদের অফিসে আজকে নতুন প্রজেক্টের মিটিং আছে।"],
   ["01_tagore_female.wav", ["gan"], "Tagore verse (Female, Spectral + Polish)", "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।"],
   ["06_v02_gan_tagore_female.wav", ["gan", "lite"], "Tagore verse (Female, Adversarial GAN + Polish)", "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।"],
   ["08_lite_tagore_female.wav", ["lite"], "Tagore verse (Female, Pruned Lite 3.94M)", "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।", 1],
@@ -581,10 +585,39 @@ function initStudio() {
 
   // --- Audio Deck, Optional Assets, Ledger, Cache ---
   const renderSampleGrid = () => {
+    const grid = $("voice-samples-grid");
+    if (!grid) return;
     const shown = sampleFilter === "all" ? availableSamples : availableSamples.filter((s) => s[1].includes(sampleFilter));
-    $("voice-samples-grid").innerHTML = shown.map(([file, , title, text]) =>
-      `<div class="sample-item"><h3>${esc(title)}</h3><p class="sample-text" lang="bn">${esc(text)}</p><audio controls preload="none" src="./assets/samples/${esc(file)}"></audio></div>`
-    ).join("");
+    const frag = document.createDocumentFragment();
+    for (const [file, groups, title, text] of shown) {
+      const item = document.createElement("div");
+      item.className = groups.includes("v2") ? "sample-item sample-item-v2" : "sample-item";
+      const head = document.createElement("div");
+      head.className = "sample-head";
+      const h3 = document.createElement("h3");
+      h3.textContent = title;
+      head.appendChild(h3);
+      if (groups.includes("v2")) {
+        const badge = document.createElement("span");
+        badge.className = "sample-badge";
+        badge.textContent = file.includes("_bd_") ? "v2.0 · bn-BD" : "v2.0 · bn-IN";
+        head.appendChild(badge);
+      }
+      const p = document.createElement("p");
+      p.className = "sample-text";
+      p.setAttribute("lang", "bn");
+      p.textContent = text;
+      const audio = document.createElement("audio");
+      audio.controls = true;
+      audio.preload = "none";
+      audio.src = `./assets/samples/${file}`;
+      audio.addEventListener("play", () => {
+        grid.querySelectorAll("audio").forEach((other) => { if (other !== audio && !other.paused) other.pause(); });
+      });
+      item.append(head, p, audio);
+      frag.appendChild(item);
+    }
+    grid.replaceChildren(frag);
   };
   bindSegmented("[data-sample-filter]", (btn) => { sampleFilter = btn.dataset.sampleFilter; renderSampleGrid(); });
 
