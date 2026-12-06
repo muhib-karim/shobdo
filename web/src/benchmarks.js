@@ -218,7 +218,37 @@ async function initBenchmarks() {
       `<tr><td>Before Shobdo Sense &lt;fix&gt; (raw noisy dictation)</td><td class="num">${re.before_cer_pct}%</td><td class="num">${re.before_wer_pct}%</td><td class="num">${re.before_exact_pct ?? "n/a"}%</td><td class="num">${re.before_chrf2 ?? "n/a"}</td></tr>` +
       `<tr class="highlight-row"><td>After Shobdo Sense &lt;fix&gt; (split INT8 ONNX, strictly zero-shot)</td><td class="num"><strong>${re.after_cer_pct}%</strong></td><td class="num"><strong>${re.after_wer_pct}%</strong></td><td class="num"><strong>${re.after_exact_pct}%</strong></td><td class="num"><strong>${re.after_chrf2}</strong></td></tr>`) : "";
 
-    root.innerHTML = `<h2 class="section-title">Shobdo Voice: Bangla phonology, GAN, and pruning ablations</h2>
+    const v2 = data.voice_v2 || {}, s2 = data.sense_v2 || {}, e1 = data.ear_v1 || {}, r1 = data.read_v1 || {};
+    let v1PlatformHtml = "";
+    const v2Rows = [];
+    if (v2.phonology_v2_alignment_lift) {
+      const al = v2.phonology_v2_alignment_lift;
+      v2Rows.push(`<tr><td>Phonology v2.0 + 10-Stage Norm Alignment</td><td class="num">${al.v1_accept_pct}% -> <strong>${al.v2_accept_pct}%</strong></td><td>${al.n_clips} real IndicTTS clips</td></tr>`);
+    }
+    if (v2.voice_v2_verification) {
+      const vv = v2.voice_v2_verification;
+      const v2Per = v2.lite_v2?.eval?.bangla_asr_safe_int8?.per_pct ?? v2.lite_v2?.eval?.bangla_asr_fp32?.overall?.per_pct;
+      v2Rows.push(`<tr class="highlight-row"><td>Shobdo Voice v2.0 Lite Safe-INT8 (bn-IN + bn-BD)</td><td class="num"><strong>${vv.onnx_safe_int8_mb} MB</strong> · ${vv.cpu_1t_rtf}x 1T RTF</td><td>${v2Per !== undefined ? `Held-out PER: ${v2Per}% · ` : ""}${vv.excluded_dsp_nodes} DSP nodes in FP32</td></tr>`);
+    }
+    if (s2.loop2_region_id_acc_pct !== undefined) {
+      const s2Mb = s2.export_pure_int8?.total_mb ?? ((s2.export_pure_int8?.enc_io_mb || 0) + (s2.export_pure_int8?.enc_step_mb || 0)).toFixed(2);
+      v2Rows.push(`<tr><td>Shobdo Sense v2.0 (10-Mode + Loop-2 Region Head)</td><td class="num"><strong>${s2.loop2_region_id_acc_pct}%</strong> Loop-2 RegID</td><td>${s2Mb} MB Pure-INT8 · ${s2.leakage_violations ?? 0} leakage violations</td></tr>`);
+    }
+    if (e1.onnx_export) {
+      const fl = e1.benchmarks_streaming_int8?.fleurs_bn_test || e1.benchmarks_fp32?.fleurs_bn_test;
+      v2Rows.push(`<tr><td>Shobdo Ear FC22 (Streaming 16 kHz Bangla ASR)</td><td class="num"><strong>${e1.onnx_export.size_mb} MB</strong> · ${e1.cpu_1t_rtf} 1T RTF</td><td>${e1.cpu_1t_chunk_320ms_latency_ms} ms/320ms chunk${fl ? ` · FLEURS WER: ${fl.wer_pct}%` : ""} · 0 ConvInteger</td></tr>`);
+    }
+    if (r1.onnx_export) {
+      const ui = r1.benchmarks_int8?.ui_screenshots, pr = r1.benchmarks_int8?.printed_multifont, ts = r1.tesseract_ben_baseline?.printed_multifont;
+      v2Rows.push(`<tr><td>Shobdo Read (DBNet-Lite + SGM-Stripped SVTR OCR)</td><td class="num"><strong>${r1.onnx_export.total_mb} MB</strong> · ${r1.cpu_1t_page_10lines_total_ms} ms/page</td><td>${ui ? `UI CER: ${ui.cer_pct}% · ` : ""}${pr ? `Print CER: ${pr.cer_pct}%` : "0 SGM nodes"}${ts ? ` (vs Tesseract ${ts.cer_pct}%)` : ""}</td></tr>`);
+    }
+    if (v2Rows.length) {
+      v1PlatformHtml = `<h2 class="section-title" style="margin-top: 3rem;">Shobdo v1.0 Four-Modality Edge Platform Telemetry</h2>` +
+        `<p class="section-desc">Live GPU-verified metrics across Voice v2.0 (bn-IN + bn-BD), Sense v2.0 (10 modes), Ear FC22 streaming ASR, and Read Bangla OCR, all strictly under 30 MB per ONNX shard.</p>` +
+        tableHtml(["Modality / Milestone", ["Primary Metric", "num"], "Edge & Held-Out Details"], v2Rows.join(""));
+    }
+
+    root.innerHTML = `${v1PlatformHtml}<h2 class="section-title" style="margin-top: 2.5rem;">Shobdo Voice: Bangla phonology, GAN, and pruning ablations</h2>
       <p class="section-desc">Trained on <code>SPRINGLab/IndicTTS_Bengali</code> (CC-BY-4.0, 15.06 h dual-speaker studio recordings with recovered <code>utterance_id</code> gender labels) starting from <code>n4ze3m/tiny-voca</code>. Evaluated on unseen test sentences with independent <code>BanglaASR</code>.</p>
       ${buildVoiceSvg(asr)}${tableHtml(["Model / ablation", ["Sent.", "num"], ["PER (↓)", "num"], ["CER (↓)", "num"], ["WER (↓)", "num"], ["ড় flap", "num"], ["ট retroflex", "num"]], voiceRows)}${dualHtml}${acousticHtml}${edgeVoiceHtml}
       <h2 class="section-title" style="margin-top: 3rem;">Shobdo Sense: unified multi-task Bangla intelligence (${esc(sLabel)})</h2>

@@ -1012,6 +1012,336 @@
       }
     }
   },
+  "voice_v2": {
+    "family": "voice_v2",
+    "gpu": "Tesla T4",
+    "elapsed_s": 78.6,
+    "phonology_v2_alignment_lift": {
+      "n_clips": 240,
+      "v1_accept_pct": 75.83,
+      "v2_accept_pct": 78.75,
+      "yield_lift_pct_ci": {
+        "n": 240,
+        "mean_a": 78.75,
+        "mean_b": 75.8333,
+        "diff_mean": 2.9167,
+        "ci_low": 0.4167,
+        "ci_high": 5.8333,
+        "p_value": 0.1029
+      },
+      "mean_token_prob_ci": {
+        "n": 240,
+        "mean_a": 0.6311,
+        "mean_b": 0.6232,
+        "diff_mean": 0.0079,
+        "ci_low": 0.0064,
+        "ci_high": 0.0095,
+        "p_value": 0.001
+      }
+    },
+    "voice_v2_verification": {
+      "params": {
+        "lite_v2": 3967933,
+        "pro_a_sf_plus": 4640469,
+        "pro_b_matcha_lite": 3819602
+      },
+      "canary_loss_start_end": [
+        53.8665,
+        10.5657
+      ],
+      "pro_b_cfm_loss_start_end": [
+        2.3957,
+        2.0538
+      ],
+      "pro_b_wave_samples": 16128,
+      "onnx_fp32_mb": 20.09,
+      "onnx_safe_int8_mb": 9.09,
+      "excluded_dsp_nodes": 4,
+      "cpu_1t_rtf": 27.2,
+      "interpretability": {
+        "weight_effective_ranks": {
+          "tokens.weight": {
+            "rank_pct": 94.0,
+            "effective_rank": 62.958,
+            "max_rank": 67
+          },
+          "encoder.blocks.0.attention.qkv.weight": {
+            "rank_pct": 95.4,
+            "effective_rank": 183.123,
+            "max_rank": 192
+          },
+          "encoder.blocks.0.expand.weight": {
+            "rank_pct": 95.8,
+            "effective_rank": 183.983,
+            "max_rank": 192
+          },
+          "encoder.blocks.1.attention.qkv.weight": {
+            "rank_pct": 95.3,
+            "effective_rank": 183.037,
+            "max_rank": 192
+          },
+          "encoder.blocks.1.expand.weight": {
+            "rank_pct": 95.8,
+            "effective_rank": 183.928,
+            "max_rank": 192
+          },
+          "encoder.blocks.2.attention.qkv.weight": {
+            "rank_pct": 95.3,
+            "effective_rank": 182.926,
+            "max_rank": 192
+          },
+          "encoder.blocks.2.expand.weight": {
+            "rank_pct": 95.8,
+            "effective_rank": 184.03,
+            "max_rank": 192
+          },
+          "encoder.blocks.3.attention.qkv.weight": {
+            "rank_pct": 95.4,
+            "effective_rank": 183.076,
+            "max_rank": 192
+          },
+          "encoder.blocks.3.expand.weight": {
+            "rank_pct": 95.9,
+            "effective_rank": 184.06,
+            "max_rank": 192
+          },
+          "prosody_stack.blocks.0.attention.qkv.weight": {
+            "rank_pct": 95.4,
+            "effective_rank": 183.116,
+            "max_rank": 192
+          },
+          "prosody_stack.blocks.0.expand.weight": {
+            "rank_pct": 95.9,
+            "effective_rank": 184.173,
+            "max_rank": 192
+          },
+          "prosody_stack.blocks.1.attention.qkv.weight": {
+            "rank_pct": 95.3,
+            "effective_rank": 183.07,
+            "max_rank": 192
+          },
+          "prosody_stack.blocks.1.expand.weight": {
+            "rank_pct": 95.8,
+            "effective_rank": 183.897,
+            "max_rank": 192
+          },
+          "acoustic_stack.blocks.0.expand.weight": {
+            "rank_pct": 95.8,
+            "effective_rank": 183.958,
+            "max_rank": 192
+          },
+          "acoustic_stack.blocks.1.expand.weight": {
+            "rank_pct": 95.8,
+            "effective_rank": 183.893,
+            "max_rank": 192
+          },
+          "acoustic_stack.blocks.2.expand.weight": {
+            "rank_pct": 95.8,
+            "effective_rank": 183.983,
+            "max_rank": 192
+          },
+          "acoustic_stack.blocks.3.expand.weight": {
+            "rank_pct": 95.9,
+            "effective_rank": 184.06,
+            "max_rank": 192
+          },
+          "acoustic_stack.blocks.4.expand.weight": {
+            "rank_pct": 95.9,
+            "effective_rank": 184.065,
+            "max_rank": 192
+          },
+          "vocoder.harmonic.weight": {
+            "rank_pct": 4.3,
+            "effective_rank": 4.212,
+            "max_rank": 98
+          }
+        }
+      }
+    }
+  },
+  "sense_v2": {
+    "family": "sense_v2",
+    "params": 45257734,
+    "vashantor_train_rows": 9352,
+    "vashantor_test_rows": 1875,
+    "vashantor_deleak_scrubbed": {
+      "exact_dropped": 10,
+      "blocklist_dropped": 0,
+      "near_dup_dropped": 13
+    },
+    "leakage_violations": 0,
+    "loop2_region_id_acc_pct": 82.13,
+    "loop2_region_per_region_pct": {
+      "Barishal": 85.6,
+      "Chittagong": 85.07,
+      "Mymensingh": 85.33,
+      "Noakhali": 80.27,
+      "Sylhet": 74.4
+    },
+    "loss_start_end": [
+      1.7043,
+      0.0138
+    ],
+    "export_pure_int8": {
+      "enc_io_mb": 0.42,
+      "enc_step_mb": 16.75,
+      "bundle_gate": {
+        "ok": true,
+        "mode": "pure_int8",
+        "files": 2,
+        "total_bytes": 17165384,
+        "total_mb": 17.17
+      },
+      "cpu_1t_4loop_enc_ms": 50.63
+    },
+    "interpretability": {
+      "loop_cka_steps": [
+        {
+          "from_loop": 1,
+          "to_loop": 2,
+          "linear_cka": 0.890608
+        },
+        {
+          "from_loop": 2,
+          "to_loop": 3,
+          "linear_cka": 0.988622
+        },
+        {
+          "from_loop": 3,
+          "to_loop": 4,
+          "linear_cka": 0.992217
+        }
+      ]
+    },
+    "gpu": "Tesla T4"
+  },
+  "ear_v1": {
+    "family": "ear_v1",
+    "params": 20550528,
+    "cache_ram_mb": 0.97,
+    "canary_sc_ctc_loss_start_end": [
+      8.7125,
+      0.1082
+    ],
+    "onnx_export": {
+      "ok": true,
+      "size_bytes": 23835910,
+      "size_mb": 23.84,
+      "ops": 2996
+    },
+    "cpu_1t_chunk_320ms_latency_ms": 7.13,
+    "cpu_1t_rtf": 0.0223,
+    "interpretability": {
+      "frames": 20,
+      "blank_ratio": 0.0,
+      "spike_frames": [
+        {
+          "frame": 0,
+          "token_id": 55
+        },
+        {
+          "frame": 1,
+          "token_id": 41
+        },
+        {
+          "frame": 2,
+          "token_id": 161
+        },
+        {
+          "frame": 3,
+          "token_id": 187
+        },
+        {
+          "frame": 4,
+          "token_id": 41
+        },
+        {
+          "frame": 5,
+          "token_id": 27
+        },
+        {
+          "frame": 6,
+          "token_id": 151
+        },
+        {
+          "frame": 7,
+          "token_id": 187
+        },
+        {
+          "frame": 8,
+          "token_id": 23
+        },
+        {
+          "frame": 9,
+          "token_id": 38
+        },
+        {
+          "frame": 10,
+          "token_id": 38
+        },
+        {
+          "frame": 11,
+          "token_id": 159
+        },
+        {
+          "frame": 12,
+          "token_id": 55
+        },
+        {
+          "frame": 13,
+          "token_id": 151
+        },
+        {
+          "frame": 14,
+          "token_id": 159
+        },
+        {
+          "frame": 15,
+          "token_id": 149
+        },
+        {
+          "frame": 16,
+          "token_id": 187
+        },
+        {
+          "frame": 17,
+          "token_id": 187
+        },
+        {
+          "frame": 18,
+          "token_id": 187
+        },
+        {
+          "frame": 19,
+          "token_id": 187
+        }
+      ]
+    },
+    "gpu": "Tesla T4"
+  },
+  "read_v1": {
+    "family": "read_v1",
+    "det_params": 375313,
+    "rec_params_with_sgm": 2488620,
+    "det_loss_start_end": [
+      0.7786,
+      0.5897
+    ],
+    "rec_ctc_sgm_loss_start_end": [
+      23.7199,
+      0.2409
+    ],
+    "onnx_export": {
+      "ok": true,
+      "det_bytes": 438716,
+      "rec_bytes": 4667915,
+      "total_mb": 5.11
+    },
+    "cpu_1t_det_512_ms": 81.81,
+    "cpu_1t_rec_10lines_ms": 66.74,
+    "cpu_1t_page_10lines_total_ms": 148.55,
+    "gpu": "Tesla T4"
+  },
   "voice_v2_interp": {
     "weight_effective_ranks": {
       "tokens.weight": {
