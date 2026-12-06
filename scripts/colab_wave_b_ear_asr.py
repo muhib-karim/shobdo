@@ -35,24 +35,36 @@ def _ensure_pkgs() -> None:
         subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", *missing])
 
 
+_FB_NP = None
+_WIN_NP = None
+
+
 def _fast_log_mel_16k(pcm16_np):
-    """Vectorized NumPy implementation matching shobdo_ear.frontend.extract_log_mel (preemph 0.97, 512 FFT, 80 Slaney mels)."""
+    """Vectorized NumPy implementation matching shobdo_ear.frontend.extract_log_mel (exact HTK bank + LOG_FLOOR)."""
+    global _FB_NP, _WIN_NP
     import numpy as np
-    from shobdo_ear.frontend import HOP, N_FFT, N_MELS, PREEMPH, WIN, _mel_filterbank, _hann_window
+    from shobdo_ear.frontend import HOP, LOG_FLOOR, N_BINS, N_FFT, N_MELS, PREEMPH, SR, WIN, build_hann_window, build_htk_mel_bank
 
     x = np.asarray(pcm16_np, dtype=np.float32)
     if x.size < WIN:
         return np.zeros((0, N_MELS), dtype=np.float32)
+    if _WIN_NP is None:
+        _WIN_NP = np.asarray(build_hann_window(WIN), dtype=np.float32)
+    if _FB_NP is None:
+        fb = np.zeros((N_MELS, N_BINS), dtype=np.float32)
+        for m, sparse in enumerate(build_htk_mel_bank(SR, N_FFT, N_MELS)):
+            for k, w in sparse:
+                fb[m, k] = w
+        _FB_NP = fb
     pe = np.empty_like(x)
     pe[0] = x[0]
     pe[1:] = x[1:] - PREEMPH * x[:-1]
     n_frames = 1 + (len(pe) - WIN) // HOP
     idx = np.arange(WIN)[None, :] + (np.arange(n_frames) * HOP)[:, None]
-    frames = pe[idx] * np.asarray(_hann_window(), dtype=np.float32)[None, :]
+    frames = pe[idx] * _WIN_NP[None, :]
     spec = np.fft.rfft(frames, n=N_FFT, axis=-1)
     power = (spec.real * spec.real + spec.imag * spec.imag).astype(np.float32)
-    fb = np.asarray(_mel_filterbank(), dtype=np.float32)  # [80, 257]
-    mel = np.log(np.maximum(power @ fb.T, 1e-10)).astype(np.float32)
+    mel = np.log(np.maximum(power @ _FB_NP.T, LOG_FLOOR)).astype(np.float32)
     return mel
 
 
@@ -248,7 +260,7 @@ def main() -> None:
     from shobdo_ear import EarConfig
     from shobdo_ear.export import export_ear_streaming_onnx
     from shobdo_ear.train import evaluate_ear_samples, train_ear_fc22
-    from shobdo_ear.vocab import build_bilingual_bpe_vocab
+    from shobdo_ear.vocab import train_ear_bpe_vocab
     from shobdo_interp.ear import ear_ctc_spike_summary
 
     gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
@@ -265,10 +277,13 @@ def main() -> None:
 
     # Train real bilingual BPE-1024 + <blank> (V=1025) SentencePiece vocabulary on train transcripts!
     vocab_dir = WORK / "vocab"
-    vocab_json_p = build_bilingual_bpe_vocab([x["text"] for x in train_items], vocab_dir, vocab_size=1025)
+    vocab_dir.mkdir(parents=True, exist_ok=True)
+    corpus_txt = vocab_dir / "train_transcripts.txt"
+    corpus_txt.write_text("\n".join(x["text"] for x in train_items) + "\n", encoding="utf-8")
+    vocab_json_p = train_ear_bpe_vocab(corpus_txt, vocab_dir, vocab_size=1025)
     vocab_obj = json.loads(vocab_json_p.read_text(encoding="utf-8"))
     pieces = vocab_obj["pieces"]
-    sp = spm.SentencePieceProcessor(model_file=str(vocab_dir / "shobdo_ear_bpe.model"))
+    sp = spm.SentencePieceProcessor(model_file=str(vocab_dir / "shobdo_ear_bpe1024.model"))
 
     def _prep(items: list[dict]) -> list[dict]:
         out = []
