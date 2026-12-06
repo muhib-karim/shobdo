@@ -13,6 +13,11 @@
     }
   },
   "files": ["dist", "src"],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
+  },
   "dependencies": {
     "@shobdo/phonology": "^1.0.0"
   },
