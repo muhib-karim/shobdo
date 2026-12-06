@@ -33,7 +33,7 @@ def _ensure_pkgs() -> None:
 
 def run_phonology_v2_alignment_benchmark(limit: int = 240) -> dict:
     """Measure real wav2vec2 CTC alignment yield on SPRINGLab/IndicTTS_Bengali: v0.2 (rules=v1) vs v2.0 (rules=v2 + shobdo_norm)."""
-    from huggingface_hub import hf_hub_download
+    from huggingface_hub import HfApi, hf_hub_download
     import numpy as np
     import pyarrow.parquet as pq
     import soundfile as sf
@@ -43,8 +43,13 @@ def run_phonology_v2_alignment_benchmark(limit: int = 240) -> dict:
     from shobdo_voice.config import Config
     from shobdo_voice.text import phonemize
 
-    print(f"[slot0] Downloading SPRINGLab/IndicTTS_Bengali shard for {limit}-clip alignment benchmark...", flush=True)
-    shard = Path(hf_hub_download("SPRINGLab/IndicTTS_Bengali", "data/train-00000-of-00007.parquet", repo_type="dataset"))
+    print(f"[slot0] Discovering SPRINGLab/IndicTTS_Bengali parquet shards for {limit}-clip alignment benchmark...", flush=True)
+    repo_files = HfApi().list_repo_files("SPRINGLab/IndicTTS_Bengali", repo_type="dataset")
+    pq_files = sorted(f for f in repo_files if f.endswith(".parquet"))
+    if not pq_files:
+        raise RuntimeError(f"No parquet shards found in SPRINGLab/IndicTTS_Bengali (files={repo_files[:10]})")
+    print(f"[slot0] Downloading shard {pq_files[0]}...", flush=True)
+    shard = Path(hf_hub_download("SPRINGLab/IndicTTS_Bengali", pq_files[0], repo_type="dataset"))
     tbl = pq.read_table(shard, columns=["text", "audio"]).slice(0, limit)
     texts = tbl.column("text").to_pylist()
     audios = tbl.column("audio").to_pylist()

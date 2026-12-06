@@ -1,0 +1,14 @@
+{
+  "name": "shobdo-monorepo",
+  "private": true,
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "test:parity": "python3 scripts/verify_js_parity.py",
+    "test:e2e": "node tests/e2e/studio_v2.spec.mjs"
+  }
+}

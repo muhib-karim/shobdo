@@ -1,0 +1,88 @@
+name: Release Shobdo v1.x (PyPI, npm, Rambler Edge Bundles)
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  verify-gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run full unit & contract test suite
+        run: python3 -m unittest discover -s tests -v
+      - name: Verify Apache-2.0 provenance & blocklist
+        run: python3 scripts/verify_provenance.py
+      - name: Verify Python <-> JavaScript parity
+        run: python3 scripts/verify_js_parity.py
+
+  publish-pypi:
+    needs: verify-gates
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build sdist and wheel
+        run: |
+          python3 -m pip install --upgrade build
+          python3 -m build
+      - name: Publish to PyPI via Trusted Publisher (OIDC)
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  publish-npm:
+    needs: verify-gates
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+      - name: Publish @shobdo workspaces with provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "${NODE_AUTH_TOKEN}" ]; then
+            npm publish --workspaces --access public --provenance
+          else
+            echo "NPM_TOKEN not configured; skipping npm publish dry-run."
+          fi
+
+  build-rambler-bundle:
+    needs: verify-gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Package SHA-256 Rambler v2 Edge Bundle (<30 MB/file)
+        run: |
+          python3 scripts/export_rambler_bundle.py \
+            --models-dir web/models \
+            --output dist/rambler-bundle \
+            --release-tag "${GITHUB_REF_NAME}" \
+            --include-all
+      - name: Upload bundle artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rambler-edge-bundle-${{ github.ref_name }}
+          path: dist/rambler-bundle
