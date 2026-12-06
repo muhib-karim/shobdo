@@ -7,7 +7,7 @@ from collections import Counter
 import csv, io, json, random, urllib.request, zipfile
 from pathlib import Path
 
-from scripts.antileak_global import assert_registered_source, assert_zero_leakage
+from scripts.antileak_global import DEFAULT_BLOCKLIST, assert_registered_source, assert_zero_leakage, filter_leaked_train_rows
 from shobdo_read.synth import corrupt_bangla_ocr
 from shobdo_sense.frontend import MODE_BN, MODE_DIALECT, MODE_FIX, MODE_MIX, normalize_input
 from shobdo_voice.indictts import split_of as indictts_split_of
@@ -266,10 +266,12 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205, skip_ind
     # 5. Formal Bengali Studio Sentences (IndicTTS_Bengali STRICTLY train-split only via split_of!)
     formal_train: list[str] = []
     if not skip_indictts:
+        import pyarrow as pa
         import pyarrow.parquet as pq
         seen: set[str] = set()
         for shard in sorted((dl("SPRINGLab/IndicTTS_Bengali", "indictts_text", allow_patterns=["data/*.parquet"]) / "data").glob("*.parquet")):
-            for raw_t in pq.read_table(shard, columns=["text"]).column("text").to_pylist():
+            tbl = pq.read_table(shard, columns=["text"])
+            for raw_t in tbl.column("text").to_pylist():
                 t = normalize_input(str(raw_t or ""))
                 if not t or len(t) > 200 or t in seen:
                     continue
@@ -277,6 +279,8 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205, skip_ind
                     continue
                 seen.add(t)
                 formal_train.append(t if t.endswith(("।", "?", "!")) else t + "।")
+            del tbl
+            pa.default_memory_pool().release_unused()
         stats["indictts_formal_bn"] = {"train_sentences": len(formal_train)}
     else:
         stats["indictts_formal_bn"] = {"skipped": "explicit --skip-indictts"}
@@ -303,10 +307,14 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205, skip_ind
                 add(sp, MODE_FIX, sent, sent, "fix_identity_clean"); added += 1
         stats["fix"][sp] = added
 
-    # Global cross-split + frozen Rambler blocklist anti-leakage verification
+    # Scrub any upstream cross-split exact/MinHash/blocklist near-duplicates from train, then assert 0 violations
+    heldout_all = splits["validation"] + splits["test"]
+    splits["train"], stats["leakage_scrub"] = filter_leaked_train_rows(
+        splits["train"], heldout_all, blocklist_path=DEFAULT_BLOCKLIST,
+    )
     stats["leakage_audit"] = assert_zero_leakage(
         splits["train"],
-        splits["validation"] + splits["test"],
+        heldout_all,
         audit_path=out_dir / "leakage_audit.json",
     )
     totals = {}

@@ -101,20 +101,11 @@ def _row_texts(row: dict) -> list[str]:
 def filter_leaked_train_rows(
     train_rows: Sequence[dict],
     heldout_rows: Sequence[dict],
-    blocklist_path: Path | None = None,
+    blocklist_path: Path | None = DEFAULT_BLOCKLIST,
     *,
     jaccard_threshold: float = 0.80,
 ) -> tuple[list[dict], dict[str, int]]:
     """Scrub exact, frozen-blocklist, and MinHash-64 near-duplicate rows from train before training."""
-    held_exact: set[str] = set()
-    held_mh: list[list[int]] = []
-    for r in heldout_rows:
-        for txt in _row_texts(r):
-            c = canon_text(txt)
-            if c:
-                held_exact.add(c)
-                if len(c) >= 13:
-                    held_mh.append(minhash_13g(c))
     bl_sha: set[str] = set()
     bl_mh: list[list[int]] = []
     bl_salt = SALT
@@ -124,6 +115,15 @@ def filter_leaked_train_rows(
         for payload in (bl.get("sets") or {}).values():
             bl_sha.update(payload.get("salted_sha256", []))
             bl_mh.extend(payload.get("minhash_13g", []))
+    held_exact: set[str] = set()
+    held_mh: list[list[int]] = []
+    for r in heldout_rows:
+        for txt in _row_texts(r):
+            c = canon_text(txt)
+            if c:
+                held_exact.add(c)
+                if len(c) >= 13:
+                    held_mh.append(minhash_13g(c, salt=bl_salt))
     all_mh = held_mh + bl_mh
     band_idx: dict[tuple[int, tuple[int, ...]], list[list[int]]] = {}
     for sig in all_mh:
