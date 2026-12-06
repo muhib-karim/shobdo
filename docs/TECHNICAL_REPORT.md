@@ -197,7 +197,12 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 ### 4.1 Shobdo Voice v2.0 (`bn-IN` + `bn-BD`, Safe-INT8 & Phonology v2.0 Lift)
 
 - **Forced-Alignment Lift (`240` IndicTTS clips):** `75.83%` -> **`78.75%`** (diff `2.9167%`, 95% CI `[0.4167, 5.8333]`, `p=0.1029`; mean token prob `0.6232 -> 0.6311`, `p=0.001`).
-- **Safe-INT8 & Track Verification (`Tesla T4`):** FP32 `20.09 MB` -> Safe-INT8 **`9.09 MB`** at **`27.2x`** 1-thread CPU RTF (4 DSP vocoder projection nodes preserved in FP32; params: `lite_v2=3,967,933`, `pro_a_sf_plus=4,640,469`, `pro_b_matcha_lite=3,819,602`).
+- **Safe-INT8 & Track Verification (`NVIDIA L4`):** FP32 `n/a` -> Safe-INT8 **`9.13 MB`** at **`43.7x`** 1-thread CPU RTF (6 DSP vocoder projection nodes preserved in FP32; params: `lite_v2=3,967,933`, `pro_a_sf_plus=4,640,469`).
+
+| Voice v2 Track | FP32 PER (↓) | Safe-INT8 PER (↓) | Delta PER | Safe-INT8 Size | 1T CPU RTF |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Voice v2 Lite | 22.02% | 23.03% | 0.08% | 9.13 MB | 43.7x |
+| Voice v2 Pro-A SF+ | 21.78% | 22.91% | 0.03% | 9.95 MB | 29.7x |
 
 ### 4.2 Shobdo Sense v2.0 (10-Mode Looped Seq2Seq & Loop-2 Region Peak)
 
@@ -244,6 +249,6 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 | `ear` | `EXP-EAR-002` | `subakko_stream_int8_cer_pct` | **40.87** | 23.91 MB | **KEEP** | Wave B Ear v1.0 Pre-Norm + Causal ALiBi + RMSNorm 8x stem + blank bias=-1.0 (42.24h, broke blank collapse; +19.8% stream gap diagnosed for EXP-EAR-003) |
 | `read` | `EXP-READ-001` | `printed_int8_cer_pct` | **2.56** | 6.19 MB | **KEEP** | Wave A Shobdo Read v1.0 DBNet-Lite (IoU=0.9126) + SVTR-LCNet+SGM (0 SGM nodes in ONNX) |
 | `sense` | `EXP-SENSE-000` | `vashantor_cer_pct` | **10.67** | 38.68 MB | **BASELINE** | Shobdo Sense v0.3 4-mode looped INT8 baseline |
-| `voice` | `EXP-VOICE-000` | `bangla_asr_per_pct` | **7.81** | 22.55 MB | **BASELINE** | Shobdo Voice v0.2 GAN baseline (IndicTTS bn-IN, schema v1) |
+| `voice` | `EXP-VOICE-001` | `bn_in_pro_per_pct` | **7.81** | 9.95 MB | **KEEP** | Wave A multi-locale Voice v2.0 (Lite 9.13MB + Pro-A SF+ 9.95MB, 18.69h 4 speakers, +2.92% phonology lift; fixed BanglaASR max_new_tokens=160 truncation for untruncated Wave C re-eval) |
 
-_Total logged experiments: `5` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md))._
+_Total logged experiments: `6` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md))._

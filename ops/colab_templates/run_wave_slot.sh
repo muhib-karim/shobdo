@@ -59,7 +59,19 @@ fi
 echo "[shobdo-wave] Provisioned ${SESSION_NAME} on ${PROVISIONED_TIER}."
 
 echo "[shobdo-wave] Uploading source tarball ($(du -h "${SRC_TAR}" | cut -f1))..."
-colab --config "${SLOT_CFG}" upload -s "${SESSION_NAME}" "${SRC_TAR}" /content/shobdo_src.tar.gz </dev/null
+UPLOAD_OK=0
+for attempt in 1 2 3 4 5; do
+  if colab --config "${SLOT_CFG}" upload -s "${SESSION_NAME}" "${SRC_TAR}" /content/shobdo_src.tar.gz </dev/null; then
+    UPLOAD_OK=1
+    break
+  fi
+  echo "[shobdo-wave] Upload attempt ${attempt}/5 failed for ${SESSION_NAME}; waiting $((attempt * 4))s for Jupyter proxy..." >&2
+  sleep $((attempt * 4))
+done
+if [[ "${UPLOAD_OK}" -ne 1 ]]; then
+  echo "[shobdo-wave] Upload failed after 5 attempts for ${SESSION_NAME}." >&2
+  exit 1
+fi
 
 echo "[shobdo-wave] Extracting repo and running ${SCRIPT_REL}..."
 colab --config "${SLOT_CFG}" exec -s "${SESSION_NAME}" --timeout "${EXEC_TIMEOUT:-14400}" </dev/null <<PYEOF
@@ -97,6 +109,18 @@ IFS=',' read -ra FILES <<< "${JSON_CSV}"
 for f in "${FILES[@]}"; do
   mkdir -p "$(dirname "${OUT_DIR}/${f}")"
   echo "[shobdo-wave] Downloading /content/shobdo/out/${f} -> ${OUT_DIR}/${f}"
-  colab --config "${SLOT_CFG}" download -s "${SESSION_NAME}" "/content/shobdo/out/${f}" "${OUT_DIR}/${f}" </dev/null
+  DL_OK=0
+  for attempt in 1 2 3 4 5; do
+    if colab --config "${SLOT_CFG}" download -s "${SESSION_NAME}" "/content/shobdo/out/${f}" "${OUT_DIR}/${f}" </dev/null; then
+      DL_OK=1
+      break
+    fi
+    echo "[shobdo-wave] Download attempt ${attempt}/5 failed for ${f}; retrying in $((attempt * 4))s..." >&2
+    sleep $((attempt * 4))
+  done
+  if [[ "${DL_OK}" -ne 1 ]]; then
+    echo "[shobdo-wave] Download failed for ${f} after 5 attempts." >&2
+    exit 1
+  fi
 done
 echo "[shobdo-wave] Completed ${SESSION_NAME} cleanly."

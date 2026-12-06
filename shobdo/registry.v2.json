@@ -62,6 +62,66 @@
             ]
           }
         ]
+      },
+      "v2-lite-int8": {
+        "file": "shobdo-voice-v2-lite-int8.onnx",
+        "sha256": "2946f113640dabec5bfba4ae7adc8b9b9293a126f29de97d2a49a0371226ff96",
+        "bytes": 9130998,
+        "status": "verified_v1.0.0",
+        "mirrors": [
+          "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-voice-v2-lite-int8.onnx",
+          "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-voice-v2-lite-int8.onnx"
+        ],
+        "files": [
+          {
+            "file": "shobdo-voice-v2-lite-int8.onnx",
+            "bytes": 9130998,
+            "sha256": "2946f113640dabec5bfba4ae7adc8b9b9293a126f29de97d2a49a0371226ff96",
+            "mirrors": [
+              "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-voice-v2-lite-int8.onnx",
+              "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-voice-v2-lite-int8.onnx"
+            ]
+          },
+          {
+            "file": "shobdo-voice-v2-lite-int8.json",
+            "bytes": 1694,
+            "sha256": "d9488af5839c14865343e9c45ad14b9490eca3673c14c4c6fe5fcf4c79e2185b",
+            "mirrors": [
+              "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-voice-v2-lite-int8.json",
+              "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-voice-v2-lite-int8.json"
+            ]
+          }
+        ]
+      },
+      "v2-pro-int8": {
+        "file": "shobdo-voice-v2-pro-int8.onnx",
+        "sha256": "6906382c533032c41e6b5534f85f6d8fd27d6657b0e0e92eff33180ced56ec2f",
+        "bytes": 9947394,
+        "status": "verified_v1.0.0",
+        "mirrors": [
+          "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-voice-v2-pro-int8.onnx",
+          "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-voice-v2-pro-int8.onnx"
+        ],
+        "files": [
+          {
+            "file": "shobdo-voice-v2-pro-int8.onnx",
+            "bytes": 9947394,
+            "sha256": "6906382c533032c41e6b5534f85f6d8fd27d6657b0e0e92eff33180ced56ec2f",
+            "mirrors": [
+              "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-voice-v2-pro-int8.onnx",
+              "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-voice-v2-pro-int8.onnx"
+            ]
+          },
+          {
+            "file": "shobdo-voice-v2-pro-int8.json",
+            "bytes": 1692,
+            "sha256": "f0b556635a6f63b7a369862e9c28937b2500457aa08e288d61f5001a29e3561c",
+            "mirrors": [
+              "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-voice-v2-pro-int8.json",
+              "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-voice-v2-pro-int8.json"
+            ]
+          }
+        ]
       }
     },
     "sense": {

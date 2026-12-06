@@ -22,8 +22,8 @@
         "dsp_nodes_preserved_fp32": true
       },
       "metrics": {
-        "gpu": "Tesla T4",
-        "training_mode": "canary",
+        "gpu": "NVIDIA L4",
+        "training_mode": "full_multi_locale_gan",
         "alignment_v1_pct": 75.83,
         "alignment_v2_pct": 78.75,
         "alignment_yield_ci": {
@@ -35,14 +35,87 @@
           "ci_high": 5.8333,
           "p_value": 0.1029
         },
-        "lite_safe_int8_mb": 9.09,
-        "lite_cpu_1t_rtf": 27.2,
-        "lite_bangla_asr_fp32": null,
-        "lite_bangla_asr_safe_int8": null,
-        "lite_delta_per_int8": null,
-        "lite_acoustics_dtw": null,
-        "pro_bangla_asr_fp32": null,
-        "pro_safe_int8_mb": null
+        "lite_safe_int8_mb": 9.13,
+        "lite_cpu_1t_rtf": 43.7,
+        "lite_bangla_asr_fp32": {
+          "n_sentences": 160,
+          "cer_pct": 25.04,
+          "wer_pct": 45.36,
+          "per_pct": 22.02,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 80.28,
+            "dental_d": 80.57,
+            "dental_t": 77.58,
+            "retroflex_d": 68.42,
+            "retroflex_flap": 44.64,
+            "retroflex_t": 74.75
+          },
+          "contrast_counts": {
+            "dental_t": 611,
+            "alveolar_r": 1009,
+            "retroflex_t": 202,
+            "retroflex_d": 38,
+            "retroflex_flap": 56,
+            "dental_d": 386
+          }
+        },
+        "lite_bangla_asr_safe_int8": {
+          "n_sentences": 80,
+          "cer_pct": 26.15,
+          "wer_pct": 46.29,
+          "per_pct": 23.03,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 78.37,
+            "dental_d": 77.0,
+            "dental_t": 77.88,
+            "retroflex_d": 68.18,
+            "retroflex_flap": 56.67,
+            "retroflex_t": 71.3
+          },
+          "contrast_counts": {
+            "dental_t": 321,
+            "alveolar_r": 504,
+            "retroflex_t": 108,
+            "retroflex_d": 22,
+            "retroflex_flap": 30,
+            "dental_d": 200
+          }
+        },
+        "lite_delta_per_int8": 0.08,
+        "lite_acoustics_dtw": {
+          "n_sentences": 120,
+          "mcd_db": 37.692,
+          "mcd24_legacy_db": 37.692,
+          "mcd13_sptk_db": 31.308,
+          "mel_l1": 0.891,
+          "duration_ratio": 0.94,
+          "duration_mae_pct": 10.95,
+          "f0_mean_err_semitones": 1.457,
+          "elapsed_s": 83.2
+        },
+        "pro_bangla_asr_fp32": {
+          "n_sentences": 160,
+          "cer_pct": 25.06,
+          "wer_pct": 44.76,
+          "per_pct": 21.78,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 79.88,
+            "dental_d": 81.61,
+            "dental_t": 79.05,
+            "retroflex_d": 78.95,
+            "retroflex_flap": 46.43,
+            "retroflex_t": 75.74
+          },
+          "contrast_counts": {
+            "dental_t": 611,
+            "alveolar_r": 1009,
+            "retroflex_t": 202,
+            "retroflex_d": 38,
+            "retroflex_flap": 56,
+            "dental_d": 386
+          }
+        },
+        "pro_safe_int8_mb": 9.95
       }
     },
     {
@@ -640,8 +713,8 @@
         "routing_passed": 5,
         "routing_total": 5,
         "ear_chunk_320ms_ms": 8.26,
-        "est_voice_1s_synth_ms_1t": 36.8,
-        "combined_3model_int8_mb": 50.17,
+        "est_voice_1s_synth_ms_1t": 22.9,
+        "combined_3model_int8_mb": 50.21,
         "cross_modal_ear_to_sense": {}
       }
     },
@@ -653,7 +726,7 @@
         "confidence_gate_verified": true,
         "security_16mp_cap_verified": true,
         "read_10line_page_1t_ms": 141.82,
-        "combined_read_voice_mb": 15.28,
+        "combined_read_voice_mb": 15.32,
         "cross_modal_read_to_sense": {}
       }
     },
@@ -664,7 +737,7 @@
       "metrics": {
         "all_shards_under_30mb": true,
         "max_manifest_shard_bytes": 26942646,
-        "voice_v2_lite_safe_int8_mb": 9.09,
+        "voice_v2_lite_safe_int8_mb": 9.13,
         "sense_v2_enc_mb": 17.17,
         "sense_v2_dec_mb": null,
         "sense_v2_enc_or_total_mb": 17.17,
@@ -672,7 +745,7 @@
         "read_total_int8_mb": 6.19,
         "ear_cpu_1t_rtf": 0.0261,
         "read_10line_page_ms": 141.82,
-        "voice_1t_rtf": 27.2
+        "voice_1t_rtf": 43.7
       }
     }
   ]

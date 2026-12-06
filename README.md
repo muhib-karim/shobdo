@@ -22,7 +22,7 @@
 | **Shobdo Voice (Full)** (`shobdo-voice-v0.1.onnx`) | **4.53M** | **22.55 MB** (FP32 ONNX) | **34.7x real-time** | 24 kHz Bengali TTS (Female + Male), deterministic schwa deletion & vowel harmony, source-filter synthesis, adversarial GAN + Bangla DSP Polish | Apache-2.0 |
 | **Shobdo Voice Lite (Pruned SE-FiLM)** (`shobdo-voice-lite-v0.1.onnx`) | **3.94M** | **20.07 MB** (FP32 ONNX) | **45.3x real-time** | Mechanistically pruned acoustic stack (0 acoustic attentions) + dilated DW-conv & masked global SE FiLM for ultra-fast edge synthesis | Apache-2.0 |
 | **Shobdo Sense** (`shobdo-sense-*-int8.onnx`) | **45.23M** | **47.37 MB** (2 INT8 files `<30 MB`) | **87.4 tok/s** | `5x4` looped encoder (20 effective layers) + 8L Flan-T5 decoder: Banglish (`<bn>`), Code-Mix BN+EN (`<mix>`), 5 BD Dialects -> Std Bangla + EN (`<dialect>`), ASR/Spelling Repair (`<fix>`), plus v2 10-mode Loop-2 region head | Apache-2.0 |
-| **Shobdo Voice v2.0** (`Safe-INT8` `bn-IN` + `bn-BD`) | **3.97M** | **9.09 MB** (Safe-INT8) | **27.2x real-time** | 67-symbol bilingual schema v2, multi-locale FiLM (`bn-IN` + `bn-BD`), Nasal/Flap/Margin losses, streaming SSML-Lite, all DSP vocoder projection nodes preserved in FP32 | Apache-2.0 |
+| **Shobdo Voice v2.0** (`Safe-INT8` `bn-IN` + `bn-BD`) | **3.97M** | **9.13 MB** (Safe-INT8) | **43.7x real-time** | 67-symbol bilingual schema v2, multi-locale FiLM (`bn-IN` + `bn-BD`), Nasal/Flap/Margin losses, streaming SSML-Lite, all DSP vocoder projection nodes preserved in FP32 | Apache-2.0 |
 | **Shobdo Ear (`ShobdoEar-FC22`)** (`shobdo-ear-fc22-int8.onnx`) | **20.56M** | **23.91 MB** (Selective INT8) | **8.26 ms/chunk** (0.0261 RTF) | Cache-aware streaming 16 kHz FastConformer + SC-CTC Bangla+Banglish ASR (`<2.1 MB` cache RAM, `0` `ConvInteger` ops) | Apache-2.0 |
 | **Shobdo Read** (`DBNet-Lite` + `SVTR-LCNet` OCR) | **2.86M** | **6.19 MB** (Det+Rec `<12 MB`) | **141.82 ms/10-line page** | Anisotropic Bengali diacritic line detector + SGM-stripped 1-pass CTC recognizer solving visual-left *kars* (`0` SGM nodes, confidence-gated Sense `<fix>`) | Apache-2.0 |
 
@@ -197,11 +197,11 @@ Evaluated strictly zero-shot on `Rambler-Bangla tests/dictation/bangla_eval.json
 ### 7. Shobdo v1.0 Four-Modality Edge Platform Telemetry (Voice v2, Sense v2, Ear ASR, Read OCR)
 
 - **Phonology v2.0 + 10-Stage `shobdo_norm` Forced-Alignment Lift (240 real IndicTTS clips):** `75.83%` -> **`78.75%`**.
-- **Shobdo Voice v2.0 Safe-INT8:** **`9.09 MB`** at **`27.2x`** 1-thread CPU RTF (4 DSP vocoder projection nodes preserved in FP32).
+- **Shobdo Voice v2.0 Multi-Locale (`bn-IN` + `bn-BD`, 4 studio voices):** FP32 PER **`22.02%`**, Safe-INT8 (`9.13 MB`, `43.7x` 1T RTF) PER **`23.03%`** (`dPER 0.08%`).
 - **Shobdo Sense v2.0 (10 Modes + Loop-2 Region Head):** Loop-2 5-region accuracy **`82.13%`** (`0` leakage violations) | Pure-INT8 enc `0.42 + 16.75 MB` (`17.17 MB` total).
 - **Shobdo Ear (`ShobdoEar-FC22` Streaming ASR):** **`23.91 MB`** selective INT8 (`0` `ConvInteger`), **`8.26 ms`** per 320 ms chunk (**`0.0261` RTF**) | FLEURS-bn WER **`89.15%`** | SUBAK.KO `bn-BD` WER **`77.0%`** | IndicTTS `bn-IN` WER **`79.06%`**.
 - **Shobdo Read (`DBNet-Lite` + `SVTR-LCNet` OCR):** **`6.19 MB`** total INT8 (`0` SGM nodes), **`141.82 ms`** per 10-line page | UI CER **`1.74%`**, Printed CER **`2.56%`** vs Tesseract `13.45%`.
-- **AutoResearch Frontier (`5` logged runs in [docs/AUTORESEARCH_LOG.md](docs/AUTORESEARCH_LOG.md)):** `ear` `EXP-EAR-002` (`subakko_stream_int8_cer_pct=40.87`) · `read` `EXP-READ-001` (`printed_int8_cer_pct=2.56`) · `sense` `EXP-SENSE-000` (`vashantor_cer_pct=10.67`) · `voice` `EXP-VOICE-000` (`bangla_asr_per_pct=7.81`).
+- **AutoResearch Frontier (`6` logged runs in [docs/AUTORESEARCH_LOG.md](docs/AUTORESEARCH_LOG.md)):** `ear` `EXP-EAR-002` (`subakko_stream_int8_cer_pct=40.87`) · `read` `EXP-READ-001` (`printed_int8_cer_pct=2.56`) · `sense` `EXP-SENSE-000` (`vashantor_cer_pct=10.67`) · `voice` `EXP-VOICE-001` (`bn_in_pro_per_pct=7.81`).
 
 <p align="center"><img src="docs/charts/v2_edge_sizes.svg" alt="Shobdo v1.0 4-modality ONNX edge artifact sizes (<30 MB cap)" width="92%" /></p>
 

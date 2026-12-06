@@ -1,14 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 216" role="img" aria-label="Voice Sublayer Lesion Paradox">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 216" role="img" aria-label="Voice v2 Sublayer Lesion Sweep">
   <rect width="760" height="216" rx="10" fill="#F8F9FA" stroke="#DCE2EA" stroke-width="1.2"/>
-  <text x="24" y="34" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="16" font-weight="800" fill="#0B132B">Voice Sublayer Lesion Paradox</text>
-  <text x="24" y="54" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#475569">Acoustic attention is redundant while Conv+FFN carries vocal synthesis</text>
-  <text x="198" y="98" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Baseline Full Voice</text>
-  <rect x="210" y="86" width="217.4" height="18" rx="4" fill="#0E6B50"/>
-  <text x="435.4" y="99" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">10.99% PER</text>
-  <text x="198" y="132" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Mute All 5 Acoustic Attn</text>
-  <rect x="210" y="120" width="242.7" height="18" rx="4" fill="#9A5B13"/>
-  <text x="460.7" y="133" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">12.27% PER</text>
+  <text x="24" y="34" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="16" font-weight="800" fill="#0B132B">Voice v2 Sublayer Lesion Sweep</text>
+  <text x="24" y="54" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#475569">Voice v2 sublayer lesion sensitivity on 60 held-out sentences (lower PER is better)</text>
+  <text x="198" y="98" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Baseline Voice v2</text>
+  <rect x="210" y="86" width="227.3" height="18" rx="4" fill="#0E6B50"/>
+  <text x="445.3" y="99" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">6.21% PER</text>
+  <text x="198" y="132" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Mute Encoder Attentions</text>
+  <rect x="210" y="120" width="213.7" height="18" rx="4" fill="#9A5B13"/>
+  <text x="431.7" y="133" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">5.84% PER</text>
   <text x="198" y="166" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Mute Acoustic Conv+FFN</text>
   <rect x="210" y="154" width="400.0" height="18" rx="4" fill="#C81D25"/>
-  <text x="618.0" y="167" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">20.22% PER</text>
+  <text x="618.0" y="167" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">10.93% PER</text>
 </svg>
