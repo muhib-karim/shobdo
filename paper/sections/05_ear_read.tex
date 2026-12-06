@@ -1,6 +1,23 @@
-\section{Shobdo Ear (Streaming ASR) and Shobdo Read (Offline Bangla OCR)}
-To close the full offline Bangla audio-vision loop, Shobdo v1.0 introduces two compact clean-room modalities:
+\section{New Modalities: Shobdo Ear Streaming ASR and Shobdo Read Bangla OCR}
+\label{sec:ear_read}
+To deliver a complete offline Bangla edge platform, Shobdo v1.0 introduces two compact, clean-room modalities engineered specifically for browser WebAssembly, Android CPU/XNNPACK, and embedded Python under our strict \texttt{<30 MB}/file budget.
+
+\subsection{Shobdo Ear (\texttt{ShobdoEar-FC22}): Cache-Aware Streaming ASR}
+\texttt{ShobdoEar-FC22} adapts the FastConformer design \cite{fastconformer2023} into a pure-PyTorch, single-file streaming acoustic encoder: an 8x causal depthwise-separable convolutional stem downsamples 16 kHz 80-bin log-mel frames (10 ms hop) to 80 ms representations, followed by 14 cache-aware Conformer blocks with fixed rolling attention KV caches ($C_{\text{left}}=64$) and causal depthwise convolution states ($k=9$). Total FP16 rolling cache RAM stays under 2.1 MB, allowing unbounded offline microphone sessions in browser workers. Self-Conditioned Intermediate CTC (SC-CTC) heads at layers 5 and 10 inject iterative lexical context back into intermediate representations over a bilingual BPE-1024 + \texttt{<blank>} vocabulary pinned with common Banglish technical seeds.
+
+To eliminate Python-to-browser DSP drift, \texttt{shobdo\_ear/frontend.py} and \texttt{web/src/ear\_frontend.js} implement identical windowed-sinc FIR resampling (48 kHz to 16 kHz), pre-emphasis ($\alpha=0.97$), 512-point Hann STFT, and 80-bin Slaney mel filterbanks verified within $10^{-4}$ max absolute error against committed binary golden tensors. Selective \texttt{MatMul}-only dynamic INT8 quantization eliminates slow \texttt{ConvInteger} operators entirely, yielding a \ShobdoEarSizeMb{} streaming ONNX artifact running at \ShobdoEarChunkMs{} per 320 ms chunk (\ShobdoEarRtf{} 1-thread CPU RTF). Transcripts route automatically to \texttt{Shobdo Sense} (\texttt{<fix>}, \texttt{<mix>}, or \texttt{<bn>}) based on Latin script ratio.
+
+\subsection{Shobdo Read (\texttt{DBNet-Lite} + \texttt{SVTR-LCNet}): Offline Bangla OCR}
+Bengali script poses acute challenges for compact OCR: upper \emph{matra} headlines merge adjacent letters, diacritics extend vertically above and below the core glyph body, and visual-left \emph{kars} (\texttt{ি}, \texttt{ে}, \texttt{ৈ}, \texttt{ো}, \texttt{ৌ}) and \emph{reph} appear visually displaced from their logical Unicode NFC order. \textbf{Shobdo Read} addresses both stages cleanly inside \ShobdoReadTotalMb{} total ONNX weight:
 \begin{itemize}
-  \item \textbf{Shobdo Ear (\texttt{ShobdoEar-FC22}):} A 16-layer streaming FastConformer-style \cite{fastconformer2023} Self-Conditioned CTC encoder operating on 320 ms causal 16 kHz log-mel chunks with fixed-shape KV and depthwise convolution caches, exported via selective MatMul-only INT8 to \ShobdoEarSizeMb{} (1-thread CPU RTF \ShobdoEarRtf{}, \ShobdoEarChunkMs{} per 320 ms chunk).
-  \item \textbf{Shobdo Read:} A DBNet-Lite text detector paired with an SVTR-LCNet \cite{svtr2022} recognizer trained with an auxiliary Semantic Guidance Module (SGM) stripped completely at ONNX export, totaling \ShobdoReadTotalMb{} INT8 (\ShobdoReadPageMs{} for a 10-line page on 1 CPU thread), with confidence-gated routing into Sense \texttt{<fix>}.
+  \item \textbf{Anisotropic \texttt{DBNet-Lite} line detector:} A lightweight depthwise-separable FPN predicts shrunk text-line probability maps (trained with combined Dice + BCE loss) expanded with anisotropic unclipping ($u_y=1.9$, $u_x=1.4$) to preserve upper/lower Bangla diacritics without merging adjacent lines.
+  \item \textbf{SGM-stripped \texttt{SVTR-LCNet} recognizer:} Inspired by SVTR \cite{svtr2022}, a 5-stage CNN reduces line height $H=48$ to a 1D sequence enriched with sinusoidal positional encoding and two global multi-head self-attention blocks capable of reordering visual-left \emph{kars} in a single non-autoregressive CTC pass over 188 canonical NFC Unicode symbols. A training-only Semantic Guidance Module (\texttt{SGMHead}) supervises contextual alignment during GPU training and is stripped cleanly prior to ONNX export (verified with a zero-SGM node CI gate).
 \end{itemize}
+Both synthetic data generation (rendered strictly under HarfBuzz/\texttt{libraqm} complex Indic shaping across verified SIL OFL 1.1 Bengali fonts) and browser Canvas $H=48$ preprocessing match Python within $10^{-4}$ max error. High-confidence valid NFC lines ($\ge 0.92$) bypass \texttt{Sense <fix>} at zero overhead, while uncertain or invalid-NFC lines trigger automatic neural repair. Measured end-to-end 1-thread CPU latency for a 10-line Bengali page is \ShobdoReadPageMs{} (Table~\ref{tab:ear_read}).
+
+\begin{table}[t]
+\centering
+\caption{Shobdo Ear streaming ASR and Shobdo Read Bangla OCR held-out evaluation and footprint.}
+\label{tab:ear_read}
+\input{generated/tables/tab_ear_read}
+\end{table}

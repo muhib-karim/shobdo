@@ -1,10 +1,23 @@
-\section{Shobdo Sense v2.0: Looped-Encoder Multi-Task Bangla Intelligence}
-Shobdo Sense pairs a 20-dimensional articulatory Bangla-Latin character frontend with a parameter-shared looped encoder and dynamic-batch KV-cached decoder. On strictly de-leaked test splits, Sense achieves \ShobdoSenseBanglaTLitCer{} CER on BanglaTLit, \ShobdoSenseFixCer{} CER on ASR repair, and \ShobdoSenseVashantorCer{} CER (\ShobdoSenseVashantorRegionAcc{} Region ID) across five Vashantor dialects \cite{vashantor2023}. On zero-shot Rambler-Bangla dictation, INT8 Beam-4 reduces raw WER from \ShobdoSenseRamblerRawWer{} to \ShobdoSenseRamblerBeamWer{}.
+\section{Shobdo Sense v2.0: Ten-Mode Looped Articulatory Seq2Seq and Loop-2 Dialect Peak}
+\label{sec:sense}
+Digital Bangla input is inherently multi-script and multi-dialectal: users type phonetic Banglish (\texttt{ami banglay gan gai}), preserve technical English inside Bengali syntax (\texttt{office-এ meeting}), speak regional Bangladeshi varieties (Sylhet, Chittagong, Noakhali, Barishal, Mymensingh), and produce noisy ASR transcripts missing danda punctuation or confusing homophones (\texttt{বাড়ি}/\texttt{বারি}).
 
-Sense v2.0 expands the frontend to 10 unified modes (197 symbols), introduces a Loop-2 regional classification head (reaching \ShobdoSenseVTwoLoopTwoRegAcc{} held-out Vashantor Region ID accuracy in our Wave 1 verification), adds a Matryoshka early-exit halt head, and enables unbounded streaming via Myers word-overlap stitching.
+\subsection{Looped Articulatory Architecture and Ten Unified Modes}
+Shobdo Sense pairs a weight-shared looped character encoder with an 8-layer KV-cached RoPE decoder warm-started from \texttt{google/flan-t5-small} (Apache-2.0). Each input character receives both a learned embedding over our append-only 197-symbol vocabulary and a deterministic 20-dimensional cross-script articulatory feature vector encoding script family, voicing, aspiration, place of articulation, vowel height, and nasalization. Weight sharing across $L=4$ encoder iterations provides deep receptive-field reasoning without duplicating weights in the browser bundle. Sense v2.0 expands the task prefix inventory from four modes (\texttt{<bn>}, \texttt{<mix>}, \texttt{<dialect>}, \texttt{<fix>}) to ten by adding \texttt{<roman>}, \texttt{<norm>}, \texttt{<g2p>}, \texttt{<en>}, \texttt{<register>}, and \texttt{<punct>}, backed by a Myers word-level overlapping stream stitcher that removes the 256-character length ceiling.
+
+\subsection{Exploiting the Loop-2 Regional Representation Peak}
+Linear probing across encoder loop iterations revealed a non-monotonic representation trajectory: regional dialect identity peaks sharply at intermediate iteration $h_2$ before loop $h_4$ normalizes surface dialect features toward Standard Bangla for decoding. Sense v2.0 directly exploits this finding by attaching an explicit 5-region classification head to mean-pooled $h_2$ features fused with $h_L$, trained jointly with Class-Balanced Focal Loss emphasizing harder Sylhet and Noakhali varieties:
+\begin{equation}
+\mathcal{L}_{\text{region}} = \frac{1}{|B_{\text{dial}}|} \sum_{i \in B_{\text{dial}}} \alpha_{y_i}\bigl(1 - p_{i, y_i}\bigr)^{\gamma} \bigl(-\log p_{i, y_i}\bigr), \quad \gamma = 1.5,
+\end{equation}
+alongside a Matryoshka \texttt{halt\_head} enabling adaptive early exit on clean \texttt{<fix>} inputs. On held-out Vashantor evaluation \cite{vashantor2023}, the Loop-2 classifier achieves \ShobdoSenseVTwoLoopTwoRegAcc{} 5-region accuracy while end-to-end seq2seq decoding reaches \ShobdoSenseBanglaTLitCer{} CER on BanglaTLit, \ShobdoSenseVashantorCer{} CER on Vashantor dialects (\ShobdoSenseVashantorRegionAcc{} region ID), and \ShobdoSenseFixCer{} CER on noisy dictation repair (Table~\ref{tab:sense_tasks}).
 
 \begin{table}[t]
 \centering
-\caption{Shobdo Sense multi-task evaluation summary (auto-generated from committed metrics).}
+\caption{Shobdo Sense multi-task evaluation across transliteration, dialect normalization, and dictation repair.}
+\label{tab:sense_tasks}
 \input{generated/tables/tab_sense_tasks}
 \end{table}
+
+\subsection{Strict Zero-Shot Generalization on Rambler-Bangla}
+To guard against benchmark contamination while scaling training corpora with \texttt{BanglaGEC}, \texttt{BanglaPRCorpus}, \texttt{BnSentMix}, and real-ASR mined error pairs, all 353 unique strings from the external \texttt{Rambler-Bangla} dictation suite are locked inside a salted SHA-256 and 13-gram MinHash blocklist (\texttt{eval/frozen\_blocklist.json}) with zero raw text committed to the repository. Evaluated strictly zero-shot with Beam-4 INT8 ONNX decoding, Shobdo Sense cuts noisy dictation WER from \ShobdoSenseRamblerRawWer{} down to \ShobdoSenseRamblerBeamWer{}.

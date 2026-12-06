@@ -6,8 +6,16 @@ import argparse
 import json
 from pathlib import Path
 
-from .axes import axis_01_phonology
-from .axes._common import run_axis_telemetry
+from .axes import (
+    axis_01_phonology,
+    axis_02_tts,
+    axis_03_asr,
+    axis_04_sense,
+    axis_05_ocr,
+    axis_06_s2s_chain,
+    axis_07_i2s_chain,
+    axis_08_edge_quant,
+)
 from .schema import verify_lockfile
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -28,22 +36,22 @@ def list_axes() -> list[dict]:
     return [{"id": i, "slug": s, "title": t} for i, s, t in AXES]
 
 
+_AXIS_MODS = {
+    1: axis_01_phonology,
+    2: axis_02_tts,
+    3: axis_03_asr,
+    4: axis_04_sense,
+    5: axis_05_ocr,
+    6: axis_06_s2s_chain,
+    7: axis_07_i2s_chain,
+    8: axis_08_edge_quant,
+}
+
+
 def run_axis(axis_id: int) -> dict:
-    if axis_id == 1:
-        return axis_01_phonology.run()
-    mapping = {
-        2: ("tts_quality", "voice_v2.json"),
-        3: ("asr_streaming", "ear_v1.json"),
-        4: ("sense_multitask", "sense_v2.json"),
-        5: ("ocr_bangla", "read_v1.json"),
-        6: ("s2s_chain", "chain_s2s.json"),
-        7: ("i2s_chain", "chain_i2s.json"),
-        8: ("edge_quant_parity", "edge_quant.json"),
-    }
-    if axis_id not in mapping:
+    if axis_id not in _AXIS_MODS:
         raise ValueError(f"Unknown axis {axis_id!r}; expected 1..8")
-    name, tf = mapping[axis_id]
-    return run_axis_telemetry(axis_id, name, tf)
+    return _AXIS_MODS[axis_id].run()
 
 
 def main() -> int:

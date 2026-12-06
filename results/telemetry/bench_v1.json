@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "axes": [
+    {
+      "axis": 1,
+      "name": "phonology_and_normalization",
+      "status": "ok",
+      "metrics": {
+        "phonology_v2_passed": 12,
+        "phonology_v2_total": 12,
+        "norm_passed": 3,
+        "norm_total": 3
+      }
+    },
+    {
+      "axis": 2,
+      "name": "tts_quality_and_safe_int8",
+      "status": "ok",
+      "gates": {
+        "safe_int8_under_10_5mb": true,
+        "alignment_yield_improved": true,
+        "dsp_nodes_preserved_fp32": true
+      },
+      "metrics": {
+        "gpu": "Tesla T4",
+        "training_mode": "canary",
+        "alignment_v1_pct": 75.83,
+        "alignment_v2_pct": 78.75,
+        "alignment_yield_ci": {
+          "n": 240,
+          "mean_a": 78.75,
+          "mean_b": 75.8333,
+          "diff_mean": 2.9167,
+          "ci_low": 0.4167,
+          "ci_high": 5.8333,
+          "p_value": 0.1029
+        },
+        "lite_safe_int8_mb": 9.09,
+        "lite_cpu_1t_rtf": 27.2,
+        "lite_bangla_asr_fp32": null,
+        "lite_bangla_asr_safe_int8": null,
+        "lite_delta_per_int8": null,
+        "lite_acoustics_dtw": null,
+        "pro_bangla_asr_fp32": null,
+        "pro_safe_int8_mb": null
+      }
+    },
+    {
+      "axis": 3,
+      "name": "asr_streaming_ear",
+      "status": "ok",
+      "gates": {
+        "onnx_under_25mb": true,
+        "cache_ram_under_2_1mb": true,
+        "cpu_1t_rtf_under_0_14": true,
+        "zero_leakage": true
+      },
+      "metrics": {
+        "gpu": "Tesla T4",
+        "training_mode": "canary",
+        "params": 20550528,
+        "train_hours": null,
+        "onnx_int8_mb": 23.84,
+        "cache_ram_mb": 0.97,
+        "cpu_1t_chunk_320ms_ms": 7.13,
+        "cpu_1t_rtf": 0.0223,
+        "benchmarks_fp32": {},
+        "benchmarks_streaming_int8": {}
+      }
+    },
+    {
+      "axis": 4,
+      "name": "sense_multitask_and_dialects",
+      "status": "ok",
+      "gates": {
+        "zero_leakage": true,
+        "loop2_region_acc_ge_80": true,
+        "beats_banglat5_regions": {}
+      },
+      "metrics": {
+        "gpu": "Tesla T4",
+        "training_mode": "region_head",
+        "params": 45257734,
+        "loop2_region_id_acc_pct": 82.13,
+        "loop2_per_region_pct": {
+          "Barishal": 85.6,
+          "Chittagong": 85.07,
+          "Mymensingh": 85.33,
+          "Noakhali": 80.27,
+          "Sylhet": 74.4
+        },
+        "benchmarks": {},
+        "new_modes_v2_benchmarks": {},
+        "rambler_zero_shot": {
+          "before_wer_pct": 15.98,
+          "after_wer_pct": 9.66,
+          "after_cer_pct": 2.91
+        },
+        "export_pure_int8": {
+          "enc_io_mb": 0.42,
+          "enc_step_mb": 16.75,
+          "bundle_gate": {
+            "ok": true,
+            "mode": "pure_int8",
+            "files": 2,
+            "total_bytes": 17165384,
+            "total_mb": 17.17
+          },
+          "cpu_1t_4loop_enc_ms": 50.63
+        }
+      }
+    },
+    {
+      "axis": 5,
+      "name": "ocr_bangla_read",
+      "status": "ok",
+      "gates": {
+        "bundle_under_12mb": true,
+        "page_10lines_under_500ms": true,
+        "beats_tesseract_ben": {}
+      },
+      "metrics": {
+        "gpu": "Tesla T4",
+        "training_mode": "canary",
+        "det_params": 375313,
+        "rec_params_with_sgm": 2488620,
+        "total_int8_mb": 5.11,
+        "cpu_1t_det_512_ms": 81.81,
+        "cpu_1t_rec_10lines_ms": 66.74,
+        "cpu_1t_page_10lines_total_ms": 148.55,
+        "benchmarks_fp32": {},
+        "benchmarks_int8": {},
+        "tesseract_ben_baseline": {},
+        "delta_cer_int8_vs_fp32_printed": null
+      }
+    },
+    {
+      "axis": 6,
+      "name": "speech_to_speech_chain",
+      "status": "ok",
+      "metrics": {
+        "routing_passed": 5,
+        "routing_total": 5,
+        "ear_chunk_320ms_ms": 7.13,
+        "est_voice_1s_synth_ms_1t": 36.8,
+        "combined_3model_int8_mb": 50.1
+      }
+    },
+    {
+      "axis": 7,
+      "name": "image_to_speech_chain",
+      "status": "ok",
+      "metrics": {
+        "confidence_gate_verified": true,
+        "security_16mp_cap_verified": true,
+        "read_10line_page_1t_ms": 148.55,
+        "combined_read_voice_mb": 14.2
+      }
+    },
+    {
+      "axis": 8,
+      "name": "edge_quant_and_size_caps",
+      "status": "ok",
+      "metrics": {
+        "all_shards_under_30mb": true,
+        "max_manifest_shard_bytes": 26942646,
+        "voice_v2_lite_safe_int8_mb": 9.09,
+        "sense_v2_enc_or_total_mb": 17.17,
+        "ear_fc22_int8_mb": 23.84,
+        "read_total_int8_mb": 5.11,
+        "ear_cpu_1t_rtf": 0.0223,
+        "read_10line_page_ms": 148.55,
+        "voice_1t_rtf": 27.2
+      }
+    }
+  ]
+}
