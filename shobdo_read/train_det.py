@@ -93,7 +93,7 @@ def train_dbnet_on_synth(
         opt.zero_grad(set_to_none=True)
         with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=amp_dtype is not None):
             pred = model(xb)
-            loss = dice_bce_loss(pred.float(), yb.float())
+        loss = dice_bce_loss(pred.float(), yb.float())
         if scaler.is_enabled():
             scaler.scale(loss).backward()
             scaler.unscale_(opt)

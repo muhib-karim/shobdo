@@ -33,9 +33,16 @@
   </div></header>
   <main>
     <section class="hero-stage">
-      <h1 class="hero-title">Private <span class="bn-inline" lang="bn">বাংলা</span> speech and script in your browser</h1>
-      <p class="hero-subtitle">Two compact open-source neural models for Bengali speech, Banglish, regional dialects, and dictation repair on your CPU.</p>
-      <a class="btn-primary" href="#studio">Open live studio</a>
+      <h1 class="hero-title">Private <span class="bn-inline" lang="bn">বাংলা</span> speech, script, ASR &amp; OCR in your browser</h1>
+      <p class="hero-subtitle">Four compact clean-room Apache-2.0 neural families (Voice, Sense, Ear, Read) running 100% locally on your device under 30 MB per shard.</p>
+      <div class="action-bar" style="justify-content:center;gap:0.75rem;flex-wrap:wrap;">
+        <a class="btn-primary" href="#studio">Open live studio</a>
+        <a class="link-action" href="./apps/dialect-translator.html">Dialect Translator</a>
+        <a class="link-action" href="./apps/narrator.html">Audiobook Narrator</a>
+        <a class="link-action" href="./apps/ime-sandbox.html">Banglish IME</a>
+        <a class="link-action" href="./apps/voice-typing.html">Voice Typing</a>
+        <a class="link-action" href="./apps/a11y-reader.html">A11y Reader</a>
+      </div>
     </section>
     <section class="section-wrap" id="studio">
       <div class="studio-shell">
@@ -118,34 +125,50 @@
           </div>
         </div>
         <div class="studio-panel" id="panel-ear" role="tabpanel" aria-labelledby="tab-ear">
-          <p class="panel-lead">Offline 16 kHz cache-aware streaming Bangla and Banglish ASR (ShobdoEar-FC22 + TEN-VAD, under 25 MB INT8) running in dedicated audio Worker Lane A with AudioWorklet mic capture.</p>
+          <p class="panel-lead">Offline 16 kHz cache-aware streaming Bangla and Banglish ASR (ShobdoEar-FC22 + TEN-VAD, under 25 MB INT8) running locally with windowed-sinc FIR resampling and 320 ms streaming chunks.</p>
           <div class="action-bar">
             <button id="ear-mic-btn" class="btn-primary" type="button">Start local microphone</button>
+            <input id="ear-file-input" type="file" accept="audio/*" aria-label="Upload Bengali audio clip for offline transcription" />
             <span id="ear-status" class="status-line">Ready for offline 16 kHz streaming speech recognition</span>
           </div>
-          <div class="sense-output-area"><div id="ear-transcript" class="sense-result-main">Live Bangla and Banglish transcripts stream locally here.</div></div>
+          <div class="sense-output-area">
+            <div id="ear-transcript" class="sense-result-main">Live Bangla and Banglish transcripts stream locally here.</div>
+            <div class="sense-meta-row">
+              <span id="ear-metrics" class="tabular"></span>
+              <div class="control-group"><button id="ear-to-sense-btn" class="link-action" type="button" hidden>Polish in Sense &lt;fix&gt;</button></div>
+            </div>
+          </div>
         </div>
         <div class="studio-panel" id="panel-read" role="tabpanel" aria-labelledby="tab-read">
-          <p class="panel-lead">Offline Bangla OCR (DBNet-Lite + SVTR-LCNet CTC, under 12 MB INT8) with anisotropic diacritic unclipping and confidence-gated Sense repair in Worker Lane B.</p>
+          <p class="panel-lead">Offline Bangla OCR (DBNet-Lite + SVTR-LCNet CTC, under 12 MB INT8) with anisotropic diacritic unclipping, strict 16 MP / 10 MB memory caps, and confidence-gated Sense repair.</p>
           <div class="action-bar">
-            <input id="read-file-input" type="file" accept="image/*" aria-label="Upload Bengali document image" />
+            <input id="read-file-input" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Upload Bengali document image" />
             <span id="read-status" class="status-line">Upload, paste, or drop a Bengali document image (max 16 MP / 10 MB)</span>
           </div>
-          <div id="read-output-box" class="sense-output-area"></div>
+          <canvas id="read-preview-canvas" width="480" height="120" style="max-width:100%;border:1px solid var(--border);border-radius:8px;margin-bottom:0.75rem;" hidden></canvas>
+          <div id="read-output-box" class="sense-output-area">Upload or paste an image above to extract canonical NFC Bangla locally.</div>
+          <div class="action-bar"><button id="read-speak-btn" class="link-action" type="button" hidden>Send extracted Bangla to Voice</button></div>
         </div>
         <div class="studio-panel" id="panel-pipeline" role="tabpanel" aria-labelledby="tab-pipeline">
-          <p class="panel-lead">Unified offline multimodal DAG pipelines chaining Ear, Read, Sense, and streaming Voice with zero cloud telemetry and full abort cancellation.</p>
+          <p class="panel-lead">Unified offline multimodal DAG pipelines chaining Normalizer, Ear, Read, Sense, and streaming Voice with zero cloud telemetry and full abort cancellation.</p>
           <div class="controls-row">
             <div class="control-group">
               <span class="field-label">Workflow</span>
               <div class="segmented" role="group" aria-label="Multimodal pipeline preset">
-                <button type="button" data-pipeline-preset="dialect_translator" aria-pressed="true">Live Dialect Voice Translator</button>
-                <button type="button" data-pipeline-preset="document_reader" aria-pressed="false">Document Reader (OCR to Speech)</button>
-                <button type="button" data-pipeline-preset="audiobook_reader" aria-pressed="false">Long-Form Audiobook</button>
+                <button type="button" data-pipeline-preset="dialect_translator" aria-pressed="true">Dialect Translator (Sense + Voice)</button>
+                <button type="button" data-pipeline-preset="document_reader" aria-pressed="false">Document Reader (Norm + Sense + Voice)</button>
+                <button type="button" data-pipeline-preset="audiobook_reader" aria-pressed="false">Long-Form Audiobook (Norm + Chunker + Voice)</button>
               </div>
             </div>
           </div>
-          <div id="pipeline-status" class="status-line">All 4 modalities execute locally inside 2-lane Web Workers with fail-closed SHA-256 verification.</div>
+          <textarea id="pipeline-input" class="input-area" rows="3" spellcheck="false" aria-label="Input text for multimodal pipeline">afne kila asoin? ড. মো. করিম ১৬ই ডিসেম্বর ১৯৭১ সালে ১,২৫,০০০ টাকা দান করেন।</textarea>
+          <div class="action-bar">
+            <button id="pipeline-run-btn" class="btn-primary" type="button">Run pipeline locally</button>
+            <button id="pipeline-cancel-btn" class="link-action" type="button" hidden>Cancel</button>
+            <span id="pipeline-status" class="status-line">All 4 modalities execute locally with fail-closed SHA-256 verification.</span>
+          </div>
+          <div id="pipeline-stages-box" class="sense-output-area" hidden></div>
+          <div id="pipeline-audio-wrap" class="audio-controls" hidden><audio id="pipeline-audio" controls></audio></div>
         </div>
         <div class="studio-panel" id="panel-phonology" role="tabpanel" aria-labelledby="tab-phonology">
           <p class="panel-lead">Inspect Bengali schwa deletion, vowel harmony, conjunct assimilation, and Hayes-Lahiri prosodic weight instantaneously in JavaScript. Verified 100% bit-for-bit against the Python training front-end with zero model downloads.</p>
@@ -161,8 +184,9 @@
               </div>
             </div>
           </div>
-          <textarea id="phono-input" class="input-area" lang="bn" rows="2" spellcheck="false" aria-label="Bangla text to analyze">বিজ্ঞান ও স্বাধীন দেশের মানুষ, বাড়ি আর বারি, কাঁটা আর কাটা, ছোট গল্প, দুঃখ ও পদ্মা।</textarea>
+          <textarea id="phono-input" class="input-area" lang="bn" rows="2" spellcheck="false" aria-label="Bangla text to analyze">ড. মো. করিমের জ্বর ৯৮.৬°F। বিজ্ঞান ও স্বাধীন দেশের মানুষ, বাড়ি আর বারি, কাঁটা আর কাটা, পদ্মা।</textarea>
           <div class="action-bar"><span id="phono-summary" class="status-line ready"></span><button id="phono-speak-btn" class="link-action" type="button">Send to Voice synthesis</button></div>
+          <p id="phono-norm-preview" class="status-line" hidden></p>
           <p id="phono-contrast-note" class="status-line" hidden></p>
           <div class="table-wrap"><table class="data-table">
             <thead><tr><th>Word</th><th>Literal grapheme</th><th>Shobdo phonological</th><th>Rules applied</th></tr></thead>

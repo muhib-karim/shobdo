@@ -7,6 +7,7 @@
 import { phonemize, traceText } from "./phonology.js";
 import { ShobdoVoiceEngine, encodeWavBlob } from "./onnx_voice.js";
 import { $, esc, bindSegmented, bindSubmitShortcut, withProgress, tableHtml, svgEl, svgTxt, svgTitle, svgGridX, svgLegend, FONT_MONO } from "./shared.js";
+import { renderSenseLoopTrajectorySvg, renderEarSpikeRibbonSvg } from "./inside_viz.js";
 
 const PRESETS = [
   "বাড়ি আর বারি, কাঁটা আর কাটা, ছোট গল্প আর বড় স্বপ্ন।",
@@ -364,6 +365,28 @@ function initInside() {
         (d.weight_anatomy || []).slice(0, 20).map((w) => `<tr><td class="mono-seq">${esc(w.name)}</td><td class="mono-seq">${w.shape.join("×")}</td><td class="num">${w.params.toLocaleString()}</td><td class="num">${w.effective_rank} / ${w.max_rank}</td><td><div class="bar-cell"><div class="bar-track"><div class="bar-fill ${w.rank_pct > 75 ? "" : "accent"}" style="width:${Math.min(100, w.rank_pct)}%"></div></div><span class="tabular">${w.rank_pct}%</span></div></td></tr>`).join(""), false);
     } catch (err) {
       $("inside-lesion-box").innerHTML = `<p style="padding:1rem;color:var(--muted);">Interpretability tensors unavailable (${esc(err.message)}).</p>`;
+    }
+    try {
+      const r2 = await fetch("./assets/inside_data.v2.json");
+      if (r2.ok) {
+        const d2 = await r2.json();
+        const sEl = $("inside-v2-sense-svg"), eEl = $("inside-v2-ear-svg");
+        if (sEl) sEl.innerHTML = renderSenseLoopTrajectorySvg(d2.sense_v2?.interpretability?.loop_cka || []);
+        if ($("inside-v2-sense-meta")) $("inside-v2-sense-meta").textContent = `Loop-2 Region ID: ${d2.sense_v2?.loop2_region_id_acc_pct ?? "n/a"}% · Encoder Pure-INT8: ${d2.sense_v2?.export_pure_int8?.total_mb ?? ((d2.sense_v2?.export_pure_int8?.enc_io_mb || 0) + (d2.sense_v2?.export_pure_int8?.enc_step_mb || 0)).toFixed(2)} MB`;
+        if (eEl) eEl.innerHTML = renderEarSpikeRibbonSvg(d2.ear_v1?.interpretability || {});
+        if ($("inside-v2-ear-meta")) $("inside-v2-ear-meta").textContent = `Selective INT8: ${d2.ear_v1?.onnx_export?.size_mb ?? "n/a"} MB · 320 ms chunk: ${d2.ear_v1?.cpu_1t_chunk_320ms_latency_ms ?? "n/a"} ms (${d2.ear_v1?.cpu_1t_rtf ?? "n/a"} RTF)`;
+        if ($("inside-v2-summary-table")) {
+          const rows = [
+            ["Shobdo Voice v2", `${d2.voice_v2?.voice_v2_verification?.onnx_safe_int8_mb ?? "n/a"} MB Safe-INT8`, `${d2.voice_v2?.voice_v2_verification?.cpu_1t_rtf ?? "n/a"}x 1T RTF`, `Align yield ${d2.voice_v2?.phonology_v2_alignment_lift?.v1_accept_pct ?? "n/a"}% -> ${d2.voice_v2?.phonology_v2_alignment_lift?.v2_accept_pct ?? "n/a"}%`],
+            ["Shobdo Sense v2", `${d2.sense_v2?.export_pure_int8?.total_mb ?? "n/a"} MB Pure-INT8`, `Loop-2 RegID ${d2.sense_v2?.loop2_region_id_acc_pct ?? "n/a"}%`, `Leakage violations: ${d2.sense_v2?.leakage_violations ?? 0}`],
+            ["Shobdo Ear FC22", `${d2.ear_v1?.onnx_export?.size_mb ?? "n/a"} MB Selective INT8`, `${d2.ear_v1?.cpu_1t_rtf ?? "n/a"} 1T RTF`, `Cache RAM: ${d2.ear_v1?.cache_ram_mb ?? "n/a"} MB`],
+            ["Shobdo Read OCR", `${d2.read_v1?.onnx_export?.total_mb ?? "n/a"} MB INT8 (0 SGM)`, `${d2.read_v1?.cpu_1t_page_10lines_total_ms ?? "n/a"} ms / 10-line page`, `Det ${d2.read_v1?.cpu_1t_det_512_ms ?? "n/a"} ms + Rec ${d2.read_v1?.cpu_1t_rec_10lines_ms ?? "n/a"} ms`],
+          ].map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("");
+          $("inside-v2-summary-table").innerHTML = tableHtml(["Model Family", "Edge Footprint", "Measured Speed / Accuracy", "Key Telemetry"], rows, false);
+        }
+      }
+    } catch (err) {
+      if ($("inside-v2-sense-meta")) $("inside-v2-sense-meta").textContent = `4-family telemetry unavailable (${err.message})`;
     }
   })();
 

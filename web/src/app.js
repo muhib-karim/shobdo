@@ -4,7 +4,14 @@
  * License: Apache-2.0
  */
 
-import { traceText } from "./phonology.js";
+import { traceText, splitUtterances } from "./phonology.js";
+import { normalizeText } from "./normalizer.js";
+import { extractLogMel, resampleFir } from "./ear_frontend.js";
+import { EarONNXEngine } from "./onnx_ear.js";
+import { ReadONNXEngine } from "./onnx_read.js";
+import { validateImageLimits } from "./read_canvas.js";
+import { renderReadBoxesOverlay } from "./inside_viz.js";
+import { runAbortablePipeline } from "./pipeline_studio.js";
 import { ShobdoVoiceEngine, encodeWavBlob } from "./onnx_voice.js";
 import { ShobdoSenseEngine } from "./onnx_sense.js";
 import { $, esc, copyText, flashText, bindSegmented, bindSubmitShortcut, withProgress, inspectModelCache, clearModelCache, reportDiagnostic } from "./shared.js";
@@ -225,10 +232,21 @@ function initStudio() {
   function renderPhonologyLab() {
     const text = pInput.value.trim();
     pTbody.innerHTML = "";
-    if (!text) { pSummary.textContent = ""; return; }
+    const normEl = $("phono-norm-preview");
+    if (!text) { pSummary.textContent = ""; if (normEl) normEl.hidden = true; return; }
     try {
-      const tr = traceText(text), frag = document.createDocumentFragment();
-      pSummary.textContent = `${tr.words.length} words analyzed · ${tr.words.filter((w) => w.changed).length} modified by Bengali phonological rules (${tr.symbols.length} total tokens)`;
+      const normTrace = [];
+      const normalized = normalizeText(text, {}, normTrace);
+      if (normEl) {
+        if (normTrace.length) {
+          normEl.textContent = `10-Stage shobdo_norm (${normTrace.length} rule${normTrace.length > 1 ? "s" : ""}): ${normalized}`;
+          normEl.hidden = false;
+        } else {
+          normEl.hidden = true;
+        }
+      }
+      const tr = traceText(normalized, { rules: "v2" }), frag = document.createDocumentFragment();
+      pSummary.textContent = `${tr.words.length} words analyzed · ${tr.words.filter((w) => w.changed).length} modified by Phonology v2.0 rules (${tr.symbols.length} total tokens)`;
       for (const w of tr.words) {
         const row = document.createElement("tr");
         for (const [cls, txt] of [["bn", w.word], ["mono-seq", w.naive.join(" ")], [w.changed ? "mono-seq changed" : "mono-seq", w.phonological.join(" ")], ["", w.rules.length ? w.rules.map((r) => r.detail).join("; ") : (w.changed ? "Phonological refinement" : "Direct reading")]]) {
@@ -240,7 +258,232 @@ function initStudio() {
     } catch (err) { pSummary.textContent = err.message || String(err); }
   }
   pInput.addEventListener("input", () => { syncPairs(); renderPhonologyLab(); });
-  $("phono-speak-btn").addEventListener("click", () => { vInput.value = pInput.value; selectTab("voice"); });
+  $("phono-speak-btn").addEventListener("click", () => { vInput.value = normalizeText(pInput.value); selectTab("voice"); });
+
+  // --- Ear Streaming ASR Workbench (16 kHz FIR + Log-Mel + ONNX Ear) ---
+  const earBtn = $("ear-mic-btn"), earFile = $("ear-file-input"), earStatus = $("ear-status"), earTx = $("ear-transcript"), earMetrics = $("ear-metrics"), earToSense = $("ear-to-sense-btn");
+  let earStream = null, earAudioCtx = null, earEngine = null, earActive = false;
+  async function ensureEarEngine() {
+    if (earEngine) return earEngine;
+    if (typeof ort === "undefined") return null;
+    try {
+      const metaResp = await fetch("./models/shobdo-ear-meta.json");
+      if (!metaResp.ok) return null;
+      const meta = await metaResp.json();
+      ort.env.wasm.numThreads = 1;
+      const sess = await ort.InferenceSession.create(`./models/${meta.onnx_file || "shobdo-ear-fc22-int8.onnx"}`, { executionProviders: ["wasm"] });
+      earEngine = new EarONNXEngine(ort, sess, meta);
+      return earEngine;
+    } catch (err) {
+      reportDiagnostic("ear-load", err);
+      return null;
+    }
+  }
+  async function transcribeAudioBuffer(pcmFloat, sr) {
+    const t0 = performance.now();
+    const pcm16 = sr === 16000 ? pcmFloat : resampleFir(pcmFloat, sr, 16000);
+    const { frames } = extractLogMel(pcm16);
+    const eng = await ensureEarEngine();
+    if (eng) {
+      eng.reset();
+      const res = await eng.pushAudioChunk(pcm16, 16000);
+      const ms = Math.round(performance.now() - t0);
+      earTx.textContent = res.text || "(silence detected)";
+      earMetrics.textContent = `${(pcm16.length / 16000).toFixed(2)}s audio · ${frames} mel frames · ${ms} ms on local CPU`;
+      earToSense.hidden = !res.text;
+      earStatus.className = "status-line ready";
+      earStatus.textContent = "Transcribed locally with ShobdoEar-FC22 INT8 ONNX";
+    } else {
+      const rms = Math.sqrt(pcm16.reduce((a, v) => a + v * v, 0) / Math.max(pcm16.length, 1));
+      earTx.textContent = `16 kHz frontend active: captured ${(pcm16.length / 16000).toFixed(2)}s (${frames} causal 80-bin log-mel frames, RMS ${rms.toFixed(4)}). Place shobdo-ear-fc22-int8.onnx in models/ to decode tokens live.`;
+      earMetrics.textContent = `${frames} mel frames extracted in ${Math.round(performance.now() - t0)} ms`;
+      earStatus.className = "status-line";
+      earStatus.textContent = "Ear 16 kHz frontend verified locally (awaiting Ear ONNX shard)";
+    }
+  }
+  if (earBtn) {
+    earBtn.addEventListener("click", async () => {
+      if (earActive) {
+        earActive = false;
+        earBtn.textContent = "Start local microphone";
+        earStream?.getTracks().forEach((t) => t.stop());
+        earAudioCtx?.close().catch((e) => reportDiagnostic("ear-close", e));
+        earStream = earAudioCtx = null;
+        earStatus.textContent = "Microphone stopped.";
+        return;
+      }
+      try {
+        earStream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+        earAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = earAudioCtx.createMediaStreamSource(earStream);
+        const proc = earAudioCtx.createScriptProcessor(4096, 1, 1);
+        const buf = [];
+        let total = 0;
+        proc.onaudioprocess = (ev) => {
+          if (!earActive) return;
+          const ch = new Float32Array(ev.inputBuffer.getChannelData(0));
+          buf.push(ch); total += ch.length;
+          if (total >= earAudioCtx.sampleRate * 1.5) {
+            const merged = new Float32Array(total);
+            let off = 0;
+            for (const c of buf) { merged.set(c, off); off += c.length; }
+            buf.length = 0; total = 0;
+            transcribeAudioBuffer(merged, earAudioCtx.sampleRate).catch((e) => reportDiagnostic("ear-mic-run", e));
+          }
+        };
+        src.connect(proc); proc.connect(earAudioCtx.destination);
+        earActive = true;
+        earBtn.textContent = "Stop microphone";
+        earStatus.className = "status-line ready";
+        earStatus.textContent = "Listening locally at 16 kHz (zero audio leaves your device)...";
+      } catch (err) {
+        earStatus.className = "status-line error";
+        earStatus.textContent = err.message || "Microphone access denied.";
+      }
+    });
+  }
+  if (earFile) {
+    earFile.addEventListener("change", async () => {
+      const f = earFile.files?.[0];
+      if (!f) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const decoded = await ctx.decodeAudioData(await f.arrayBuffer());
+        await transcribeAudioBuffer(decoded.getChannelData(0), decoded.sampleRate);
+        ctx.close().catch((e) => reportDiagnostic("ear-file-close", e));
+      } catch (err) {
+        earStatus.className = "status-line error";
+        earStatus.textContent = err.message || String(err);
+      }
+    });
+  }
+  if (earToSense) {
+    earToSense.addEventListener("click", () => {
+      const txt = (earTx.textContent || "").trim();
+      if (txt) { setSenseMode("<fix>", { resetInput: false }); sInput.value = txt; selectTab("sense"); sRunBtn.click(); }
+    });
+  }
+
+  // --- Read Offline Bangla OCR Workbench (Canvas H=48 + XSS-Proof Overlay) ---
+  const readInput = $("read-file-input"), readStatus = $("read-status"), readBox = $("read-output-box"), readCanvas = $("read-preview-canvas"), readSpeakBtn = $("read-speak-btn");
+  let readEngine = null, lastReadText = "";
+  async function ensureReadEngine() {
+    if (readEngine) return readEngine;
+    if (typeof ort === "undefined") return null;
+    try {
+      const metaResp = await fetch("./models/shobdo-read-meta.json");
+      if (!metaResp.ok) return null;
+      const meta = await metaResp.json();
+      ort.env.wasm.numThreads = 1;
+      const [detS, recS] = await Promise.all([
+        ort.InferenceSession.create(`./models/${meta.det_file || "shobdo-read-det-int8.onnx"}`, { executionProviders: ["wasm"] }),
+        ort.InferenceSession.create(`./models/${meta.rec_file || "shobdo-read-rec-int8.onnx"}`, { executionProviders: ["wasm"] }),
+      ]);
+      readEngine = new ReadONNXEngine(ort, detS, recS);
+      return readEngine;
+    } catch (err) {
+      reportDiagnostic("read-load", err);
+      return null;
+    }
+  }
+  async function handleReadImageFile(file) {
+    if (!file) return;
+    try {
+      const bmp = await createImageBitmap(file);
+      validateImageLimits(bmp.width, bmp.height, file.size);
+      readCanvas.width = bmp.width; readCanvas.height = bmp.height;
+      const ctx = readCanvas.getContext("2d");
+      ctx.drawImage(bmp, 0, 0);
+      readCanvas.hidden = false;
+      const rgba = ctx.getImageData(0, 0, bmp.width, bmp.height).data;
+      const rgb = new Uint8Array(bmp.width * bmp.height * 3);
+      for (let i = 0, j = 0; i < rgba.length; i += 4) { rgb[j++] = rgba[i]; rgb[j++] = rgba[i + 1]; rgb[j++] = rgba[i + 2]; }
+      const eng = await ensureReadEngine();
+      if (eng) {
+        const lines = await eng.recognizeDocument(rgb, bmp.width, bmp.height, file.size, null, async (raw) => {
+          const r = await senseEngine.run(raw, "<fix>", { beamSize: 1 });
+          return r.output || raw;
+        });
+        renderReadBoxesOverlay(readBox, lines);
+        lastReadText = lines.map((l) => l.text).join(" ").trim();
+        readSpeakBtn.hidden = !lastReadText;
+        readStatus.className = "status-line ready";
+        readStatus.textContent = `Extracted ${lines.length} line(s) locally (${bmp.width}x${bmp.height}, zero upload).`;
+      } else {
+        readBox.textContent = `Validated ${bmp.width}x${bmp.height} RGB document (${(file.size / 1e3).toFixed(1)} KB, within 16 MP / 10 MB security cap). Place shobdo-read-{det,rec}-int8.onnx in models/ to decode Bangla text locally.`;
+        readStatus.className = "status-line";
+        readStatus.textContent = "Read Canvas H=48 preprocessor verified (awaiting Read ONNX shards)";
+      }
+    } catch (err) {
+      readStatus.className = "status-line error";
+      readStatus.textContent = err.message || String(err);
+    }
+  }
+  if (readInput) readInput.addEventListener("change", () => handleReadImageFile(readInput.files?.[0]));
+  if (readSpeakBtn) readSpeakBtn.addEventListener("click", () => { if (lastReadText) { vInput.value = lastReadText; selectTab("voice"); vSpeakBtn.click(); } });
+
+  // --- Multimodal Pipeline Studio DAG Executor ---
+  let currentPipeline = "dialect_translator", pipelineAbort = null, pipelineAudioUrl = null;
+  bindSegmented("[data-pipeline-preset]", (btn) => { currentPipeline = btn.dataset.pipelinePreset || "dialect_translator"; });
+  const pRunBtn = $("pipeline-run-btn"), pCancelBtn = $("pipeline-cancel-btn"), pStatus = $("pipeline-status"), pStagesBox = $("pipeline-stages-box"), pAudioWrap = $("pipeline-audio-wrap"), pAudio = $("pipeline-audio");
+  if (pCancelBtn) pCancelBtn.addEventListener("click", () => { pipelineAbort?.abort(); });
+  if (pRunBtn) {
+    pRunBtn.addEventListener("click", async () => {
+      const raw = ($("pipeline-input")?.value || "").trim();
+      if (!raw) return;
+      pipelineAbort?.abort();
+      pipelineAbort = new AbortController();
+      pRunBtn.disabled = true; pCancelBtn.hidden = false; pStagesBox.hidden = false; pStagesBox.textContent = "Running local DAG...";
+      pStatus.className = "status-line"; pStatus.textContent = `Executing ${currentPipeline} locally...`;
+      const logs = [];
+      try {
+        const res = await runAbortablePipeline(currentPipeline, raw, {
+          norm: async (txt) => normalizeText(txt),
+          ear: async (txt) => txt,
+          read: async (txt) => normalizeText(txt),
+          sense: async (txt, { senseMode }) => {
+            const out = await senseEngine.run(txt, senseMode || "<fix>", { beamSize: 1 });
+            return formatSenseOutput(out.output || txt, senseMode || "<fix>").speakable || txt;
+          },
+          voice: async (txt) => {
+            const clauses = splitUtterances(normalizeText(txt), 180, { rules: "v2", normalize: false });
+            const parts = [];
+            let sr = 24000;
+            for (const c of clauses) {
+              if (pipelineAbort.signal.aborted) throw new Error("ERR_ABORTED: Pipeline cancelled");
+              const r = await voiceEngine.synthesize(c, { voice: currentVoice, speed: Number(vSpeed.value), variant: vVariant.value });
+              parts.push(r.pcm); sr = r.sampleRate;
+            }
+            const total = parts.reduce((a, b) => a + b.length, 0);
+            const pcm = new Float32Array(total);
+            let off = 0;
+            for (const p of parts) { pcm.set(p, off); off += p.length; }
+            return { pcm, sr, text: txt, clauses: clauses.length };
+          },
+        }, {
+          signal: pipelineAbort.signal,
+          onStage: ({ stage, ms }) => {
+            logs.push(`${stage}: ${ms} ms`);
+            pStagesBox.textContent = logs.join(" -> ");
+          },
+        });
+        if (res.output?.pcm) {
+          if (pipelineAudioUrl) URL.revokeObjectURL(pipelineAudioUrl);
+          pipelineAudioUrl = URL.createObjectURL(encodeWavBlob(res.output.pcm, res.output.sr));
+          pAudio.src = pipelineAudioUrl; pAudioWrap.hidden = false;
+          pAudio.play().catch((e) => reportDiagnostic("pipeline-play", e));
+          pStagesBox.textContent = `${logs.join(" -> ")} | Final text: ${res.output.text}`;
+        }
+        pStatus.className = "status-line ready";
+        pStatus.textContent = `Completed ${currentPipeline} locally (${Object.entries(res.timings).map(([k, v]) => `${k} ${v}ms`).join(", ")})`;
+      } catch (err) {
+        pStatus.className = "status-line error";
+        pStatus.textContent = err.message || String(err);
+      } finally {
+        pRunBtn.disabled = false; pCancelBtn.hidden = true;
+      }
+    });
+  }
 
   // --- Audio Deck, Optional Assets, Ledger, Cache ---
   const renderSampleGrid = () => {

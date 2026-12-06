@@ -3,22 +3,32 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net; worker-src 'self' blob:;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co; worker-src 'self' blob:;" />
   <title>Shobdo Accessibility Bangla Reader</title>
   <link rel="stylesheet" href="../styles.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js" integrity="sha384-RPL/K8tc0JVaNWsunkEmCzLeieefvFX2UCRLKLmLVChCI6P+CTKhzqF7VIeCc3Zp" crossorigin="anonymous"></script>
+  <script type="module" src="../src/apps/a11y_reader.js"></script>
 </head>
 <body class="page-workspace">
   <header class="site-header"><div class="header-inner">
     <a class="brand" href="../index.html"><span class="brand-bn" lang="bn">শব্দ</span><span class="brand-en">Accessibility Reader</span></a>
-    <nav class="nav-links"><a class="nav-link" href="../index.html">Studio</a><a class="nav-link" href="../docs.html">Docs</a></nav>
+    <nav class="nav-links"><a class="nav-link" href="../index.html">Studio</a><a class="nav-link" href="../inside.html">Inside Lab</a><a class="nav-link" href="../docs.html">Docs</a></nav>
   </div></header>
   <main class="section-wrap">
     <h1>Offline Bangla Screen &amp; Document Accessibility Reader</h1>
-    <p>Drop a scanned Bangla page (Shobdo Read OCR) or paste Bangla text to read aloud with high-contrast highlighting, keyboard shortcuts (Space to play/pause), and zero cloud upload.</p>
-    <input id="a11y-file" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Upload Bangla document image" />
-    <textarea id="a11y-text" rows="5" style="width:100%;margin-top:0.75rem;" aria-label="Bangla text to read aloud"></textarea>
-    <div style="margin-top:0.75rem;"><button id="a11y-read-btn" type="button">Read Aloud Locally</button></div>
-    <div id="a11y-status" role="status" aria-live="polite"></div>
+    <p>Drop a scanned Bangla page (Shobdo Read OCR) or paste Bangla text to read aloud with high-contrast mode, adjustable typography, Spacebar play/pause, and zero cloud upload.</p>
+    <div class="action-bar" style="margin-bottom:0.75rem;flex-wrap:wrap;">
+      <input id="a11y-file" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Upload Bangla document image" />
+      <button id="a11y-contrast-btn" class="link-action" type="button" aria-pressed="false">High Contrast</button>
+      <label class="field-label" for="a11y-font-size">Text Size</label>
+      <input id="a11y-font-size" type="range" min="16" max="32" value="20" aria-label="Reader font size" />
+    </div>
+    <textarea id="a11y-text" class="input-area" lang="bn" rows="5" style="width:100%;font-size:20px;" aria-label="Bangla text to read aloud">বাংলাদেশ ও পশ্চিমবঙ্গের কোটি মানুষের ভাষা বাংলা। আজ অফলাইনে ব্রাউজারের ভেতরেই চলছে শব্দ।</textarea>
+    <div class="action-bar" style="margin-top:0.75rem;">
+      <button id="a11y-read-btn" class="btn-primary" type="button">Read Aloud Locally</button>
+      <span id="a11y-status" class="status-line" role="status" aria-live="polite">Press Read Aloud Locally (or Space when audio is focused).</span>
+    </div>
+    <div id="a11y-audio-wrap" class="audio-controls" style="margin-top:0.75rem;" hidden><audio id="a11y-audio" controls></audio></div>
   </main>
 </body>
 </html>

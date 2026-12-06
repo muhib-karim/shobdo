@@ -110,12 +110,43 @@ def _load_real_ocr_datasets() -> dict:
     syn_test = _read_syn(syn_te_p, 600)
     print(f"[wave-a-read] bengali-ocr-synthetic loaded: train={len(syn_train)} test={len(syn_test)}", flush=True)
 
-    # 2. Reza2kn/bangla-ocr-double-benchmark (CC-BY-4.0: BN-HTRd handwritten + Bongabdo, split by source_id)
-    print("[wave-a-read] Streaming Reza2kn/bangla-ocr-double-benchmark (BN-HTRd + Bongabdo)...", flush=True)
+    # 2. Reza2kn/bangla-ocr-double-benchmark (CC-BY-4.0: full multi-line handwritten BN-HTRd + Bongabdo pages)
+    # Segment crisp single-line crops via horizontal ink projection when line count matches ground-truth lines!
+    import numpy as np
+    print("[wave-a-read] Streaming Reza2kn/bangla-ocr-double-benchmark (extracting real BN-HTRd handwritten + Bongabdo lines)...", flush=True)
     api = HfApi()
     repo_files = sorted(f for f in api.list_repo_files("Reza2kn/bangla-ocr-double-benchmark", repo_type="dataset") if f.startswith("data/") and f.endswith(".parquet"))
-    htrd_files = [f for f in repo_files if "bn_htrd-" in f][:24]
-    bong_files = [f for f in repo_files if "bongabdo-" in f][:12]
+    htrd_files = [f for f in repo_files if "bn_htrd-" in f][:12]
+    bong_files = [f for f in repo_files if "bongabdo-" in f][:6]
+
+    def _segment_page_lines(img, raw_label: str) -> list[tuple]:
+        lines_txt = [normalize_ocr_nfc(ln) for ln in str(raw_label or "").splitlines() if normalize_ocr_nfc(ln)]
+        if not (2 <= len(lines_txt) <= 28):
+            return []
+        gray = np.asarray(img.convert("L"), dtype=np.float32)
+        thr = float(np.percentile(gray, 25)) * 0.5 + float(np.percentile(gray, 85)) * 0.5
+        ink = (gray < thr).mean(axis=1)
+        active = ink > 0.012
+        spans = []
+        in_s, y0 = False, 0
+        for y, flag in enumerate(active):
+            if flag and not in_s:
+                in_s, y0 = True, y
+            elif not flag and in_s:
+                if y - y0 >= 10:
+                    spans.append((max(0, y0 - 4), min(img.height, y + 4)))
+                in_s = False
+        if in_s and img.height - y0 >= 10:
+            spans.append((max(0, y0 - 4), img.height))
+        if len(spans) != len(lines_txt):
+            return []
+        out = []
+        for (sy0, sy1), txt in zip(spans, lines_txt):
+            if 3 <= len(txt) <= 80:
+                crop = img.crop((0, sy0, img.width, sy1))
+                if crop.width >= 24 and crop.height >= 12:
+                    out.append((crop, txt))
+        return out
 
     def _read_double(files: list[str], cap: int) -> tuple[list[tuple], list[tuple], list[tuple]]:
         tr, va, te = [], [], []
@@ -126,27 +157,23 @@ def _load_real_ocr_datasets() -> dict:
             lp = Path(hf_hub_download("Reza2kn/bangla-ocr-double-benchmark", rel, repo_type="dataset"))
             tbl = pq.read_table(lp, columns=["image", "label", "source_id"])
             for img_c, lbl, sid in zip(tbl.column("image").to_pylist(), tbl.column("label").to_pylist(), tbl.column("source_id").to_pylist()):
-                t = normalize_ocr_nfc(str(lbl or ""))
-                if not (2 <= len(t) <= 80):
-                    continue
                 im = _decode_img(img_c)
-                if im is None or im.width < 16 or im.height < 12:
+                if im is None or im.width < 32 or im.height < 24:
                     continue
-                b = int(hashlib.sha256(str(sid or t).encode()).hexdigest()[:8], 16) % 100
-                if b < 12:
-                    te.append((im, t))
-                elif b < 20:
-                    va.append((im, t))
-                else:
-                    tr.append((im, t))
-                tot += 1
+                pairs = _segment_page_lines(im, lbl)
+                if not pairs:
+                    continue
+                b = int(hashlib.sha256(str(sid or lbl[:32]).encode()).hexdigest()[:8], 16) % 100
+                dst = te if b < 15 else (va if b < 25 else tr)
+                dst.extend(pairs)
+                tot += len(pairs)
                 if tot >= cap:
                     break
         return tr, va, te
 
-    htrd_tr, htrd_va, htrd_te = _read_double(htrd_files, 4200)
+    htrd_tr, htrd_va, htrd_te = _read_double(htrd_files, 3200)
     bong_tr, bong_va, bong_te = _read_double(bong_files, 2400)
-    print(f"[wave-a-read] BN-HTRd: tr={len(htrd_tr)} va={len(htrd_va)} te={len(htrd_te)} | Bongabdo: tr={len(bong_tr)} te={len(bong_te)}", flush=True)
+    print(f"[wave-a-read] BN-HTRd lines: tr={len(htrd_tr)} va={len(htrd_va)} te={len(htrd_te)} | Bongabdo lines: tr={len(bong_tr)} te={len(bong_te)}", flush=True)
     return {
         "syn_train": syn_train, "syn_test": syn_test,
         "htrd_train": htrd_tr, "htrd_val": htrd_va, "htrd_test": htrd_te,
@@ -294,9 +321,11 @@ def main() -> None:
     }
     bench_fp32, bench_int8, bench_tess = {}, {}, {}
     for name, items in eval_sets.items():
+        if not items:
+            continue
         bench_fp32[name] = evaluate_rec_samples(rec_model_gpu, items, dev, max_w=480)
         bench_int8[name] = _eval_onnx_rec(rec_onnx, items, max_w=480)
-        if has_tess and name in ("ui_screenshots", "printed_multifont", "bn_htrd_handwritten"):
+        if has_tess and name in ("ui_screenshots", "printed_multifont", "bengali_ocr_synthetic_test", "bn_htrd_handwritten"):
             bench_tess[name] = _eval_tesseract_baseline(items[:150])
         print(f"[wave-a-read] EVAL {name}: FP32={bench_fp32[name]['cer_pct']}% INT8={bench_int8[name]['cer_pct']}% tess={bench_tess.get(name, {}).get('cer_pct', 'n/a')}%", flush=True)
 
@@ -342,7 +371,9 @@ def main() -> None:
         "delta_cer_int8_vs_fp32_printed": round(bench_int8["printed_multifont"]["cer_pct"] - bench_fp32["printed_multifont"]["cer_pct"], 2),
     }
     (OUT / "read_v1.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"[wave-a-read] DONE in {payload['elapsed_s']}s | total={qres['total_mb']} MB | UI CER={bench_int8['ui_screenshots']['cer_pct']}% | Printed CER={bench_int8['printed_multifont']['cer_pct']}% | BN-HTRd CER={bench_int8['bn_htrd_handwritten']['cer_pct']}%", flush=True)
+    htrd_cer = bench_int8.get("bn_htrd_handwritten", {}).get("cer_pct", "n/a")
+    syn_cer = bench_int8.get("bengali_ocr_synthetic_test", {}).get("cer_pct", "n/a")
+    print(f"[wave-a-read] DONE in {payload['elapsed_s']}s | total={qres['total_mb']} MB | UI CER={bench_int8['ui_screenshots']['cer_pct']}% | Printed CER={bench_int8['printed_multifont']['cer_pct']}% | SynTest CER={syn_cer}% | BN-HTRd CER={htrd_cer}%", flush=True)
 
 
 if __name__ == "__main__":
