@@ -1,0 +1,20 @@
+# Shobdo 1000x Multi-Agent Path Ownership (Prevents Parallel Worktree Merge Collisions)
+/schemas/                   @muhib-karim
+/data/provenance_registry.json @muhib-karim
+/eval/frozen_blocklist.json @muhib-karim
+/shobdo_norm/               @muhib-karim
+/shobdo_voice/              @muhib-karim
+/shobdo_sense/              @muhib-karim
+/shobdo_ear/                @muhib-karim
+/shobdo_read/               @muhib-karim
+/shobdo/                    @muhib-karim
+/shobdo_interp/             @muhib-karim
+/bench/                     @muhib-karim
+/ops/                       @muhib-karim
+/web/                       @muhib-karim
+/packages/                  @muhib-karim
+/android/                   @muhib-karim
+/extensions/                @muhib-karim
+/notebooks/                 @muhib-karim
+/paper/                     @muhib-karim
+/results/telemetry/         @muhib-karim

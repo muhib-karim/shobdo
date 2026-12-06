@@ -8,6 +8,7 @@ _ref_alpa/
 work/
 runs/
 dist/
+.superpowers/
 !web/models/*.onnx
 !web/models/*.json
 !web/assets/samples/*.wav
