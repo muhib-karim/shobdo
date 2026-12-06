@@ -42,6 +42,9 @@
         <div class="studio-tabs" role="tablist" aria-label="Studio tools">
           <button class="studio-tab" role="tab" id="tab-voice" aria-selected="true" aria-controls="panel-voice" data-tab="voice" type="button">Voice synthesis</button>
           <button class="studio-tab" role="tab" id="tab-sense" aria-selected="false" aria-controls="panel-sense" data-tab="sense" type="button">Sense script intelligence</button>
+          <button class="studio-tab" role="tab" id="tab-ear" aria-selected="false" aria-controls="panel-ear" data-tab="ear" type="button">Ear streaming ASR</button>
+          <button class="studio-tab" role="tab" id="tab-read" aria-selected="false" aria-controls="panel-read" data-tab="read" type="button">Read Bangla OCR</button>
+          <button class="studio-tab" role="tab" id="tab-pipeline" aria-selected="false" aria-controls="panel-pipeline" data-tab="pipeline" type="button">Pipeline studio</button>
           <button class="studio-tab" role="tab" id="tab-phonology" aria-selected="false" aria-controls="panel-phonology" data-tab="phonology" type="button">Phonology lab</button>
           <button id="studio-share-btn" class="link-action studio-share-btn" type="button">Copy share link</button>
         </div>
@@ -113,6 +116,36 @@
               <div class="control-group"><button id="sense-copy-btn" class="link-action" type="button" hidden>Copy output</button><button id="sense-speak-btn" class="link-action" type="button" hidden>Chain into Shobdo Voice and speak</button></div>
             </div>
           </div>
+        </div>
+        <div class="studio-panel" id="panel-ear" role="tabpanel" aria-labelledby="tab-ear">
+          <p class="panel-lead">Offline 16 kHz cache-aware streaming Bangla and Banglish ASR (ShobdoEar-FC22 + TEN-VAD, under 25 MB INT8) running in dedicated audio Worker Lane A with AudioWorklet mic capture.</p>
+          <div class="action-bar">
+            <button id="ear-mic-btn" class="btn-primary" type="button">Start local microphone</button>
+            <span id="ear-status" class="status-line">Ready for offline 16 kHz streaming speech recognition</span>
+          </div>
+          <div class="sense-output-area"><div id="ear-transcript" class="sense-result-main">Live Bangla and Banglish transcripts stream locally here.</div></div>
+        </div>
+        <div class="studio-panel" id="panel-read" role="tabpanel" aria-labelledby="tab-read">
+          <p class="panel-lead">Offline Bangla OCR (DBNet-Lite + SVTR-LCNet CTC, under 12 MB INT8) with anisotropic diacritic unclipping and confidence-gated Sense repair in Worker Lane B.</p>
+          <div class="action-bar">
+            <input id="read-file-input" type="file" accept="image/*" aria-label="Upload Bengali document image" />
+            <span id="read-status" class="status-line">Upload, paste, or drop a Bengali document image (max 16 MP / 10 MB)</span>
+          </div>
+          <div id="read-output-box" class="sense-output-area"></div>
+        </div>
+        <div class="studio-panel" id="panel-pipeline" role="tabpanel" aria-labelledby="tab-pipeline">
+          <p class="panel-lead">Unified offline multimodal DAG pipelines chaining Ear, Read, Sense, and streaming Voice with zero cloud telemetry and full abort cancellation.</p>
+          <div class="controls-row">
+            <div class="control-group">
+              <span class="field-label">Workflow</span>
+              <div class="segmented" role="group" aria-label="Multimodal pipeline preset">
+                <button type="button" data-pipeline-preset="dialect_translator" aria-pressed="true">Live Dialect Voice Translator</button>
+                <button type="button" data-pipeline-preset="document_reader" aria-pressed="false">Document Reader (OCR to Speech)</button>
+                <button type="button" data-pipeline-preset="audiobook_reader" aria-pressed="false">Long-Form Audiobook</button>
+              </div>
+            </div>
+          </div>
+          <div id="pipeline-status" class="status-line">All 4 modalities execute locally inside 2-lane Web Workers with fail-closed SHA-256 verification.</div>
         </div>
         <div class="studio-panel" id="panel-phonology" role="tabpanel" aria-labelledby="tab-phonology">
           <p class="panel-lead">Inspect Bengali schwa deletion, vowel harmony, conjunct assimilation, and Hayes-Lahiri prosodic weight instantaneously in JavaScript. Verified 100% bit-for-bit against the Python training front-end with zero model downloads.</p>

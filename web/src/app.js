@@ -7,7 +7,7 @@
 import { traceText } from "./phonology.js";
 import { ShobdoVoiceEngine, encodeWavBlob } from "./onnx_voice.js";
 import { ShobdoSenseEngine } from "./onnx_sense.js";
-import { $, esc, copyText, flashText, bindSegmented, bindSubmitShortcut, withProgress, inspectModelCache, clearModelCache } from "./shared.js";
+import { $, esc, copyText, flashText, bindSegmented, bindSubmitShortcut, withProgress, inspectModelCache, clearModelCache, reportDiagnostic } from "./shared.js";
 
 const VOICE_PRESETS = [
   "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।",
@@ -58,7 +58,7 @@ const ALL_SAMPLES = [
 ];
 
 const SENSE_MODE_MAP = { bn: "<bn>", "<bn>": "<bn>", mix: "<mix>", "<mix>": "<mix>", dialect: "<dialect>", "<dialect>": "<dialect>", fix: "<fix>", "<fix>": "<fix>" };
-const VALID_TABS = ["voice", "sense", "phonology"];
+const VALID_TABS = ["voice", "sense", "ear", "read", "pipeline", "phonology"];
 
 export function drawWaveform(canvas, pcm) {
   const ctx = canvas.getContext("2d");
@@ -293,8 +293,12 @@ function initStudio() {
         $("ledger-sense-vash").textContent = `${vash.region_acc_pct}% ID`;
         $("ledger-sense-vash-lbl").textContent = `Vashantor 5-region dialects (${vash.cer_pct}% CER, ${vash.bleu} BLEU)`;
       }
-    } catch (_) {}
+    } catch (err) { reportDiagnostic("metrics-fetch", err); }
   })();
+
+  if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch((err) => reportDiagnostic("sw-register", err));
+  }
 
   // --- Initial URL State ---
   const params = new URLSearchParams(window.location.search);

@@ -33,8 +33,14 @@
   </div></header>
   <main>
     <div class="workspace-head">
-      <h1>Trace Bengali speech from script to 24 kHz acoustics</h1>
-      <p>Synthesize locally on your CPU to inspect exact predicted phoneme durations and Radix-2 FFT frames, then examine real sublayer lesion sweeps, embedding geometry, and Roy-Vetterli weight ranks from the published checkpoint.</p>
+      <h1>Inside X-Ray Lab v2: Trace all four Bangla neural modalities</h1>
+      <p>Inspect Voice phoneme durations and 24 kHz FFT spectrograms, Sense Loop-2 dialect CKA trajectories, Ear CTC spike ribbons, and Read OCR line-box confidence overlays locally in your browser.</p>
+      <div class="segmented" role="tablist" aria-label="Inside Lab modality tabs">
+        <button type="button" data-inside-modality="voice" aria-pressed="true">Voice</button>
+        <button type="button" data-inside-modality="sense" aria-pressed="false">Sense</button>
+        <button type="button" data-inside-modality="ear" aria-pressed="false">Ear</button>
+        <button type="button" data-inside-modality="read" aria-pressed="false">Read</button>
+      </div>
     </div>
     <section class="section-wrap">
       <div class="studio-shell studio-panel active">
