@@ -5,7 +5,13 @@ from array import array
 import json, sys, unicodedata, wave
 from pathlib import Path
 from shobdo._version import __model_schema_version__, __version__
-from shobdo_voice.text import Phonemized, frontend_fingerprint as _voice_frontend_fingerprint, phonemize, trace_text
+from shobdo_voice.text import (
+    Phonemized,
+    frontend_fingerprint as _voice_frontend_fingerprint,
+    phonemize,
+    trace_text,
+    validate_schema_ids,
+)
 
 _NP: object = ...
 _PCM_LO = -32767.5 / 32767.0
@@ -51,17 +57,19 @@ class VoiceONNX:
         meta_path = self.model_path.with_suffix(".json")
         if not meta_path.exists(): raise FileNotFoundError(f"Missing voice metadata sidecar: {meta_path}")
         self.meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        self.symbol_schema = int(self.meta.get("symbol_schema", 1))
         if (meta_fp := self.meta.get("frontend_fingerprint")) is not None:
-            exp_fp = _voice_frontend_fingerprint()
+            exp_fp = _voice_frontend_fingerprint(self.symbol_schema)
             if meta_fp != exp_fp:
                 raise ValueError(f"Voice frontend_fingerprint mismatch: model={meta_fp!r}, runtime={exp_fp!r}")
         self.session = _ort_session(self.model_path, threads)
 
-    def speak(self, text: str, voice: str = "female", speed: float = 1.0, pitch_shift: float = 0.0, pitch_range: float = 1.0):
+    def speak(self, text: str, voice: str = "female", speed: float = 1.0, pitch_shift: float = 0.0, pitch_range: float = 1.0, normalize: bool = False):
         import numpy as np
         voices = self.meta["voices"]
         if voice not in voices: raise ValueError(f"Unknown voice {voice!r}; expected one of {voices}")
-        ph = phonemize(text, mode="phonological")
+        ph = phonemize(text, mode="phonological", schema=self.symbol_schema, normalize=normalize)
+        validate_schema_ids(ph.ids, expected_schema=self.symbol_schema)
         audio, _ = self.session.run(None, {
             "tokens": np.array([ph.ids], dtype=np.int64), "weight": np.array([ph.weight], dtype=np.int64),
             "voice": np.array([voices.index(voice)], dtype=np.int64), "speed": np.array([float(speed)], dtype=np.float32),
