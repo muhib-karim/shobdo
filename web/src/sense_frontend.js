@@ -6,6 +6,24 @@
 
 export const FEATURE_DIM = 20;
 export const SENSE_FRONTEND_FINGERPRINT = "5019973461fce8a224a45f4dd08b27bee636f3b1ce80202690de799ea21157d8";
+export const MODES_V1 = ["<bn>", "<mix>", "<dialect>", "<fix>"];
+export const MODES_V2 = [...MODES_V1, "<roman>", "<norm>", "<g2p>", "<en>", "<register>", "<punct>"];
+
+const _BN_RANGES = [
+  [0x0981, 0x0983], [0x0985, 0x098C], [0x098F, 0x0990], [0x0993, 0x09A8], [0x09AA, 0x09B0], [0x09B2, 0x09B2],
+  [0x09B6, 0x09B9], [0x09BC, 0x09C4], [0x09C7, 0x09C8], [0x09CB, 0x09CE], [0x09D7, 0x09D7], [0x09DC, 0x09DD],
+  [0x09DF, 0x09E3], [0x09E6, 0x09EF],
+];
+export const SYMBOLS_V1 = [
+  "<pad>", "<bos>", "<eos>", "<unk>", ...MODES_V1,
+  ...Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)),
+  ..._BN_RANGES.flatMap(([lo, hi]) => Array.from({ length: hi - lo + 1 }, (_, i) => String.fromCharCode(lo + i))),
+  "\u0964", "\u0965", "\u200c", "\u200d",
+];
+export const SYMBOLS_V2 = [
+  ...SYMBOLS_V1, "<roman>", "<norm>", "<g2p>", "<en>", "<register>", "<punct>",
+  "\u09f3", "\u2013", "\u2014", "\u2026",
+];
 
 const BN_INDEP_VOWELS = new Set("অআইঈউঊঋএঐওঔ");
 const BN_VOWEL_SIGNS = new Set("\u09be\u09bf\u09c0\u09c1\u09c2\u09c3\u09c7\u09c8\u09cb\u09cc\u09d7");

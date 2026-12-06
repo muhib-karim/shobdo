@@ -99,6 +99,8 @@ def main() -> None:
         ("--deadline-file", dict(type=Path, default=None, help="JSON file holding epoch deadline timestamp")),
         ("--stop-file", dict(type=Path, default=None, help="Presence triggers clean atomic save and exit")),
         ("--max-minutes", dict(type=float, default=0.0, help="Hard wall-clock cap in minutes (0 = disabled)")),
+        ("--v2-preset", dict(choices=("none", "pure_int8", "q4"), default="none", help="Sense v2.0 10-mode Loop-2 preset")),
+        ("--region-loss-weight", dict(type=float, default=0.35, help="Class-balanced Focal Loss weight on Loop-2 region_head")),
         ("--seed", dict(type=int, default=20261205)),
     ):
         p.add_argument(flag, **kw)
@@ -141,7 +143,12 @@ def main() -> None:
         model.load_state_dict(resumed_ckpt["model"], strict=True)
         warm_info = {"resumed_from": str(args.resume_from), "resumed_step": int(resumed_ckpt.get("step", 0))}
     else:
-        cfg = SenseConfig(tgt_vocab_size=sp.get_piece_size(), enc_layers=args.enc_layers, enc_loops=args.enc_loops, enc_d_ff=args.enc_d_ff)
+        cfg = (
+            SenseConfig.v2_preset(args.v2_preset)
+            if args.v2_preset != "none"
+            else SenseConfig(tgt_vocab_size=sp.get_piece_size(), enc_layers=args.enc_layers, enc_loops=args.enc_loops, enc_d_ff=args.enc_d_ff)
+        )
+        cfg.tgt_vocab_size = sp.get_piece_size()
         model = ShobdoSenseModel(cfg)
         warm_info = model.warm_start_from_flan_t5_small(sp)
     n_params = sum(p.numel() for p in model.parameters())

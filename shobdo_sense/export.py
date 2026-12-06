@@ -26,6 +26,26 @@ except ImportError:
     torch = DecoderStepOnnxWrapper = EncoderOnnxWrapper = SenseConfig = ShobdoSenseModel = None
 
 
+MAX_EDGE_FILE_BYTES = 30_000_000
+
+
+def validate_sense_export_bundle(files_and_ops: dict[str, tuple[int, list[str]]], mode: str = "pure_int8") -> dict:
+    """Fail-closed size & op-set validator for Sense v2 Pure-INT8 (<=49 MB) and opt-in Q4 (<=47 MB)."""
+    max_total = 49_000_000 if mode == "pure_int8" else 47_000_000
+    total = 0
+    for fname, (size_bytes, op_types) in files_and_ops.items():
+        if size_bytes >= MAX_EDGE_FILE_BYTES:
+            raise ValueError(f"Sense artifact {fname} exceeds 30 MB edge cap: {size_bytes:,} bytes")
+        if mode == "pure_int8":
+            forbidden = [op for op in op_types if op in ("MatMulNBits", "ConvInteger")]
+            if forbidden:
+                raise ValueError(f"Pure-INT8 Sense artifact {fname} contains disallowed ops: {forbidden}")
+        total += int(size_bytes)
+    if total > max_total:
+        raise ValueError(f"Sense {mode} bundle exceeds {max_total / 1e6:.0f} MB cap: {total:,} bytes")
+    return {"ok": True, "mode": mode, "files": len(files_and_ops), "total_bytes": total, "total_mb": round(total / 1e6, 2)}
+
+
 def make_onnx_decoder(export_dir: Path, cfg: SenseConfig, sp: spm.SentencePieceProcessor, threads: int = 1):
     """Build a reusable INT8 ONNX decoder delegating directly to shobdo.SenseONNX (single source of truth)."""
     from shobdo import SenseONNX

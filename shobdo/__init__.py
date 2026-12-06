@@ -87,8 +87,9 @@ class SenseONNX:
         self.models_dir = Path(models_dir)
         self.meta = json.loads((self.models_dir / "shobdo-sense-meta.json").read_text(encoding="utf-8"))
         from shobdo_sense.frontend import frontend_meta as _sense_frontend_meta
+        self.frontend_schema = int((self.meta.get("frontend") or {}).get("version", 1))
         if (meta_fp := (self.meta.get("frontend") or {}).get("fingerprint")) is not None:
-            exp_fp = _sense_frontend_meta()["fingerprint"]
+            exp_fp = _sense_frontend_meta(self.frontend_schema)["fingerprint"]
             if meta_fp != exp_fp:
                 raise ValueError(f"Sense frontend fingerprint mismatch: model={meta_fp!r}, runtime={exp_fp!r}")
         self.tok = json.loads((self.models_dir / "shobdo-sense-tokenizer.json").read_text(encoding="utf-8"))
@@ -101,6 +102,12 @@ class SenseONNX:
         if "\u09bc" in raw:
             raw = raw.replace("\u09a1\u09bc", "\u09dc").replace("\u09a2\u09bc", "\u09dd").replace("\u09af\u09bc", "\u09df")
         return raw
+
+    def run_stream(self, text: str, mode: str = "<bn>", chunk_chars: int = 220, overlap_chars: int = 36, **kwargs):
+        """Stream arbitrary-length Bangla/Banglish text without 256-char truncation."""
+        from shobdo_sense.streaming import stream_chunks
+
+        return stream_chunks(text, mode, lambda ch, m: self.run(ch, mode=m, **kwargs), chunk_chars=chunk_chars, overlap_chars=overlap_chars)
 
     def run(self, text: str, mode: str = "<bn>", max_new_tokens: int = 128, mix_bias: float = 1.5, beam_size: int = 1, length_penalty: float = 1.0) -> str:
         import numpy as np
