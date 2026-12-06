@@ -143,7 +143,7 @@ class LoopedArticulatoryEncoder(nn.Module):
             x = self.run_loop_step(x, inp, src_mask, loop_idx)
             if loop_idx == 1:
                 h_loop2 = x
-            if self.halt_head is not None:
+            if return_aux and self.halt_head is not None:
                 pooled = (x * m).sum(dim=1) / m.sum(dim=1).clamp_min(1.0)
                 halt_list.append(self.halt_head(pooled))
         enc_out = self.final_norm(x) * m

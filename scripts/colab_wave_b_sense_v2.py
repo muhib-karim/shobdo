@@ -48,6 +48,7 @@ def _mine_real_asr_fix_pairs(limit_clips: int = 3500) -> list[dict]:
     """Mine real BanglaASR error pairs from clean IndicTTS train split (strictly excluding val/test)."""
     from huggingface_hub import HfApi, hf_hub_download
     import numpy as np
+    import pyarrow as pa
     import pyarrow.parquet as pq
     import soundfile as sf
     from scipy.signal import resample_poly
@@ -112,6 +113,9 @@ def _mine_real_asr_fix_pairs(limit_clips: int = 3500) -> list[dict]:
                     _flush()
             except Exception:
                 continue
+        del tbl
+        pa.default_memory_pool().release_unused()
+        gc.collect()
     _flush()
     del judge
     if torch.cuda.is_available():
@@ -142,8 +146,11 @@ def _build_10mode_v2_dataset(data_dir: Path) -> dict:
     rng = random.Random(20261206)
     extra_counts: Counter = Counter()
 
-    # 1. Real-ASR mined <fix> pairs (BanglaASR on clean IndicTTS train only)
-    real_asr = _mine_real_asr_fix_pairs(limit_clips=3200)
+    # 1. Real-ASR mined <fix> pairs in an isolated subprocess (releases 100% of CUDA context + pyarrow RAM before training!)
+    asr_cache = WORK / "real_asr_pairs.jsonl"
+    if not asr_cache.is_file():
+        _run_py([sys.executable, str(REPO / "scripts" / "colab_wave_b_sense_v2.py"), "--mine-asr-out", str(asr_cache), "--mine-limit", "3200"])
+    real_asr = [json.loads(l) for l in asr_cache.read_text(encoding="utf-8").splitlines() if l.strip()]
     # Upsample real ASR error pairs 4x so Sense v2 learns real dictation acoustic drift!
     for r in real_asr:
         rep = 4 if r["source"] == "real_asr_banglaasr" else 1
@@ -348,6 +355,7 @@ def main() -> None:
     data_dir = WORK / "data_10mode"
     ds_info = _build_10mode_v2_dataset(data_dir)
 
+    bsz, gacc = ("32", "2") if (is_a100 or is_l4) else ("16", "4")
     base_steps = 26000 if is_a100 else (20000 if is_l4 else 14000)
     pol_steps = 5000 if (is_a100 or is_l4) else 3500
     base_mins = 95.0 if is_a100 else (105.0 if is_l4 else 90.0)
@@ -359,7 +367,7 @@ def main() -> None:
         sys.executable, "-m", "shobdo_sense.train",
         "--data-dir", str(data_dir), "--output", str(run_base),
         "--v2-preset", "pure_int8", "--steps", str(base_steps),
-        "--batch-size", "32", "--grad-accum", "2", "--lr", "6e-4", "--warmup", "800",
+        "--batch-size", bsz, "--grad-accum", gacc, "--lr", "6e-4", "--warmup", "800",
         "--rdrop-alpha", "0.4", "--region-loss-weight", "0.40", "--swa-points", "5",
         "--max-minutes", str(base_mins),
     ])
@@ -372,7 +380,7 @@ def main() -> None:
         "--data-dir", str(WORK / "polish_data"), "--output", str(run_pol),
         "--resume-from", str(base_ckpt), "--tokenizer", str(run_base / "tok" / "shobdo_sense_sp.model"),
         "--v2-preset", "pure_int8", "--steps", str(pol_steps),
-        "--batch-size", "32", "--grad-accum", "2", "--lr", "1.8e-4", "--warmup", "200",
+        "--batch-size", bsz, "--grad-accum", gacc, "--lr", "1.8e-4", "--warmup", "200",
         "--rdrop-alpha", "0.3", "--region-loss-weight", "0.50", "--swa-points", "5",
         "--eval-scale", "2", "--run-ablations", "--max-minutes", str(pol_mins),
     ])
@@ -485,4 +493,14 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if "--mine-asr-out" in sys.argv:
+        import argparse
+        ap = argparse.ArgumentParser()
+        ap.add_argument("--mine-asr-out", type=Path, required=True)
+        ap.add_argument("--mine-limit", type=int, default=3200)
+        ns = ap.parse_args()
+        rows = _mine_real_asr_fix_pairs(limit_clips=ns.mine_limit)
+        ns.mine_asr_out.parent.mkdir(parents=True, exist_ok=True)
+        ns.mine_asr_out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    else:
+        main()

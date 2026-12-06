@@ -194,6 +194,7 @@ def main() -> None:
         }, args.output / tag)
 
     reg_cls_w = torch.tensor([1.0, 1.15, 1.0, 1.5, 1.5], device=device)
+    bad_steps = 0
     while step < args.steps and not stop_requested["flag"]:
         for batch in train_loader:
             micro += 1
@@ -210,27 +211,39 @@ def main() -> None:
                     lp1, lp2 = F.log_softmax(l1.reshape(-1, l1.size(-1))[valid], dim=-1), F.log_softmax(l2.reshape(-1, l2.size(-1))[valid], dim=-1)
                     kl = 0.5 * (F.kl_div(lp1, lp2.exp(), reduction="batchmean") + F.kl_div(lp2, lp1.exp(), reduction="batchmean"))
                     base_loss = 0.5 * (ce(l1) + ce(l2)) + args.rdrop_alpha * min(1.0, (step - args.warmup + 1) / max(args.warmup, 1)) * kl
-                    reg_lg = reg_all[:bsz].float()
+                    reg_lg = reg_all[:bsz].float() if reg_all is not None else None
                 else:
                     lg, reg_lg, _ = model(s_ids, s_feats, s_mask, d_in, return_aux=True)
                     base_loss = ce(lg.float())
-                if args.region_loss_weight > 0.0 and (reg_y >= 0).any():
+                if args.region_loss_weight > 0.0 and reg_lg is not None and (reg_y >= 0).any():
                     rm = reg_y >= 0
                     rce = F.cross_entropy(reg_lg[rm].float(), reg_y[rm], weight=reg_cls_w, reduction="none")
                     reg_loss = args.region_loss_weight * (((1.0 - torch.exp(-rce)) ** 1.5) * rce).mean()
                 loss = (base_loss + reg_loss) / args.grad_accum
             loss_val = float(loss.item())
             if not math.isfinite(loss_val):
-                raise RuntimeError(f"Non-finite training loss at step {step} micro {micro}: {loss_val}")
+                bad_steps += 1
+                optimizer.zero_grad(set_to_none=True)
+                micro -= 1
+                if bad_steps >= 25:
+                    raise RuntimeError(f"Non-finite training loss ({bad_steps} consecutive) at step {step}: {loss_val}")
+                continue
             (scaler.scale(loss) if scaler.is_enabled() else loss).backward(); running_loss += loss_val
             if micro % args.grad_accum != 0:
                 continue
             step += 1; sc = lr_scale(step)
             optimizer.param_groups[0]["lr"], optimizer.param_groups[1]["lr"] = args.lr * sc, args.lr * 0.65 * sc
             if scaler.is_enabled():
-                scaler.unscale_(optimizer); torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); scaler.step(optimizer); scaler.update()
+                scaler.unscale_(optimizer); gnorm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)); scaler.step(optimizer); scaler.update()
+                bad_steps = 0 if math.isfinite(gnorm) else bad_steps + 1
             else:
-                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); optimizer.step()
+                gnorm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0))
+                if math.isfinite(gnorm):
+                    optimizer.step(); bad_steps = 0
+                else:
+                    bad_steps += 1
+                    if bad_steps >= 25:
+                        raise RuntimeError(f"Non-finite grad_norm ({bad_steps} consecutive) at step {step}")
             optimizer.zero_grad(set_to_none=True)
 
             now = time.time()
