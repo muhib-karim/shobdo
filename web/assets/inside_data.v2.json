@@ -1111,7 +1111,121 @@
       }
     }
   },
-  "sense_v2_interp": {},
-  "ear_v1_interp": {},
-  "read_v1_summary": {}
+  "sense_v2_interp": {
+    "loop_cka_steps": [
+      {
+        "from_loop": 1,
+        "to_loop": 2,
+        "linear_cka": 0.890608
+      },
+      {
+        "from_loop": 2,
+        "to_loop": 3,
+        "linear_cka": 0.988622
+      },
+      {
+        "from_loop": 3,
+        "to_loop": 4,
+        "linear_cka": 0.992217
+      }
+    ]
+  },
+  "ear_v1_interp": {
+    "frames": 20,
+    "blank_ratio": 0.0,
+    "spike_frames": [
+      {
+        "frame": 0,
+        "token_id": 55
+      },
+      {
+        "frame": 1,
+        "token_id": 41
+      },
+      {
+        "frame": 2,
+        "token_id": 161
+      },
+      {
+        "frame": 3,
+        "token_id": 187
+      },
+      {
+        "frame": 4,
+        "token_id": 41
+      },
+      {
+        "frame": 5,
+        "token_id": 27
+      },
+      {
+        "frame": 6,
+        "token_id": 151
+      },
+      {
+        "frame": 7,
+        "token_id": 187
+      },
+      {
+        "frame": 8,
+        "token_id": 23
+      },
+      {
+        "frame": 9,
+        "token_id": 38
+      },
+      {
+        "frame": 10,
+        "token_id": 38
+      },
+      {
+        "frame": 11,
+        "token_id": 159
+      },
+      {
+        "frame": 12,
+        "token_id": 55
+      },
+      {
+        "frame": 13,
+        "token_id": 151
+      },
+      {
+        "frame": 14,
+        "token_id": 159
+      },
+      {
+        "frame": 15,
+        "token_id": 149
+      },
+      {
+        "frame": 16,
+        "token_id": 187
+      },
+      {
+        "frame": 17,
+        "token_id": 187
+      },
+      {
+        "frame": 18,
+        "token_id": 187
+      },
+      {
+        "frame": 19,
+        "token_id": 187
+      }
+    ]
+  },
+  "read_v1_summary": {
+    "det_params": 375313,
+    "rec_params_with_sgm": 2488620,
+    "onnx_export": {
+      "ok": true,
+      "det_bytes": 438716,
+      "rec_bytes": 4667915,
+      "total_mb": 5.11
+    },
+    "cpu_1t_page_10lines_total_ms": 148.55,
+    "gpu": "Tesla T4"
+  }
 }

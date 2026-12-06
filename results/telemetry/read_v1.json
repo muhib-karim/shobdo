@@ -1,0 +1,23 @@
+{
+  "family": "read_v1",
+  "det_params": 375313,
+  "rec_params_with_sgm": 2488620,
+  "det_loss_start_end": [
+    0.7786,
+    0.5897
+  ],
+  "rec_ctc_sgm_loss_start_end": [
+    23.7199,
+    0.2409
+  ],
+  "onnx_export": {
+    "ok": true,
+    "det_bytes": 438716,
+    "rec_bytes": 4667915,
+    "total_mb": 5.11
+  },
+  "cpu_1t_det_512_ms": 81.81,
+  "cpu_1t_rec_10lines_ms": 66.74,
+  "cpu_1t_page_10lines_total_ms": 148.55,
+  "gpu": "Tesla T4"
+}

@@ -98,23 +98,37 @@ def run_sense_v2_gpu_and_export() -> dict:
     model.train()
     tr_losses = []
     use_bf16 = device.type == "cuda" and torch.cuda.get_device_capability(0)[0] >= 8
+    use_fp16 = device.type == "cuda" and not use_bf16
+    amp_dtype = torch.bfloat16 if use_bf16 else torch.float16
+    scaler = torch.amp.GradScaler("cuda", enabled=use_fp16)
     for epoch in range(4):
         rng.shuffle(tr_rows)
+        ep_losses = []
         for st in range(0, len(tr_rows), 32):
             chunk = tr_rows[st : st + 32]
             if len(chunk) < 4:
                 continue
             s_ids, s_feats, s_mask, y = _batch(chunk)
             opt.zero_grad(set_to_none=True)
-            with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+            with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=device.type == "cuda"):
                 _, reg_logits, _ = model.encoder(s_ids, s_feats, s_mask, return_aux=True)
                 ce = F.cross_entropy(reg_logits.float(), y, weight=cls_w, reduction="none")
                 pt = torch.exp(-ce)
                 loss = (((1.0 - pt) ** 1.5) * ce).mean()
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.encoder.parameters(), 1.0)
-            opt.step()
-            tr_losses.append(float(loss.item()))
+            if use_fp16:
+                scaler.scale(loss).backward()
+                scaler.unscale_(opt)
+                torch.nn.utils.clip_grad_norm_(model.encoder.parameters(), 1.0)
+                scaler.step(opt)
+                scaler.update()
+            else:
+                loss.backward()
+                torch.nn.utils.clip_grad_norm_(model.encoder.parameters(), 1.0)
+                opt.step()
+            lv = float(loss.item())
+            tr_losses.append(lv)
+            ep_losses.append(lv)
+        print(f"[slot1] Sense v2 epoch {epoch+1}/4 mean_loss={sum(ep_losses)/max(len(ep_losses),1):.4f}", flush=True)
 
     # Evaluate held-out Vashantor test Region ID accuracy (overall + per-region) & per-loop CKA
     model.eval()
@@ -370,16 +384,23 @@ def main() -> None:
     gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
     print(f"[slot1] Starting Sense v2 + Ear FC22 + Read OCR wave on {gpu_name}", flush=True)
     sense_res = run_sense_v2_gpu_and_export()
+    sense_res["gpu"] = gpu_name
+    (OUT / "sense_v2.json").write_text(json.dumps(sense_res, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"[slot1] Sense v2 DONE: region_acc={sense_res['loop2_region_id_acc_pct']}% enc={sense_res['export_pure_int8']['enc_io_mb']}+{sense_res['export_pure_int8']['enc_step_mb']} MB", flush=True)
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
-    ear_res = run_ear_fc22_gpu_and_export()
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
-    read_res = run_read_ocr_gpu_and_export()
 
-    for name, obj in (("sense_v2.json", sense_res), ("ear_v1.json", ear_res), ("read_v1.json", read_res)):
-        obj["gpu"] = gpu_name
-        (OUT / name).write_text(json.dumps(obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    ear_res = run_ear_fc22_gpu_and_export()
+    ear_res["gpu"] = gpu_name
+    (OUT / "ear_v1.json").write_text(json.dumps(ear_res, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"[slot1] Ear FC22 DONE: size={ear_res['onnx_export']['size_mb']} MB rtf={ear_res['cpu_1t_rtf']} chunk_ms={ear_res['cpu_1t_chunk_320ms_latency_ms']}", flush=True)
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+    read_res = run_read_ocr_gpu_and_export()
+    read_res["gpu"] = gpu_name
+    (OUT / "read_v1.json").write_text(json.dumps(read_res, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"[slot1] Read OCR DONE: total={read_res['onnx_export']['total_mb']} MB page10_ms={read_res['cpu_1t_page_10lines_total_ms']}", flush=True)
 
     edge_summary = {
         "gpu_verified_on": gpu_name,

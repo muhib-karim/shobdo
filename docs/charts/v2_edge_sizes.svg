@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 250" role="img" aria-label="Shobdo 4-Modality Edge Artifact Sizes (&lt;30 MB Cap)">
-  <rect width="760" height="250" rx="10" fill="#F8F9FA" stroke="#DCE2EA" stroke-width="1.2"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 318" role="img" aria-label="Shobdo 4-Modality Edge Artifact Sizes (&lt;30 MB Cap)">
+  <rect width="760" height="318" rx="10" fill="#F8F9FA" stroke="#DCE2EA" stroke-width="1.2"/>
   <text x="24" y="34" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="16" font-weight="800" fill="#0B132B">Shobdo 4-Modality Edge Artifact Sizes (&lt;30 MB Cap)</text>
   <text x="24" y="54" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#475569">Every single ONNX file remains strictly below 30.00 MB</text>
   <text x="198" y="98" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Voice Full FP32</text>
@@ -14,4 +14,10 @@
   <text x="198" y="200" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Sense Decoder INT8</text>
   <rect x="210" y="188" width="413.1" height="18" rx="4" fill="#9A5B13"/>
   <text x="631.1" y="201" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">26.94 MB</text>
+  <text x="198" y="234" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Ear FC22 INT8</text>
+  <rect x="210" y="222" width="365.5" height="18" rx="4" fill="#0E6B50"/>
+  <text x="583.5" y="235" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">23.84 MB</text>
+  <text x="198" y="268" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Read OCR Total INT8</text>
+  <rect x="210" y="256" width="78.4" height="18" rx="4" fill="#1D4ED8"/>
+  <text x="296.4" y="269" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">5.11 MB</text>
 </svg>

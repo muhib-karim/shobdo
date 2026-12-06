@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 182" role="img" aria-label="Shobdo Read OCR INT8 Footprint">
+  <rect width="760" height="182" rx="10" fill="#F8F9FA" stroke="#DCE2EA" stroke-width="1.2"/>
+  <text x="24" y="34" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="16" font-weight="800" fill="#0B132B">Shobdo Read OCR INT8 Footprint</text>
+  <text x="24" y="54" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#475569">1-thread CPU 10-line page total: 148.55 ms</text>
+  <text x="198" y="98" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Read Det + Rec INT8</text>
+  <rect x="210" y="86" width="156.7" height="18" rx="4" fill="#1D4ED8"/>
+  <text x="374.7" y="99" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">5.11 MB (cap 12 MB)</text>
+  <text x="198" y="132" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Target OCR Budget</text>
+  <rect x="210" y="120" width="368.0" height="18" rx="4" fill="#475569"/>
+  <text x="586.0" y="133" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">12.00 MB budget</text>
+</svg>

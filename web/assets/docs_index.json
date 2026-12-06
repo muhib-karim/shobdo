@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "count": 28,
+  "count": 30,
   "entries": [
     {
       "kind": "doc",
@@ -29,6 +29,20 @@
       "path": "docs/IOS_COREML_ORT_GUIDE.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/IOS_COREML_ORT_GUIDE.md",
       "snippet": "Shobdo v1.0 iOS Deployment Guide CoreML EP + ONNX Runtime This guide covers running all four clean-room Apache-2.0 Shobdo ONNX families Voice , Sense , Ear , Read offline on iOS 16+ / iPadOS / macOS Catalyst with strict "
+    },
+    {
+      "kind": "doc",
+      "title": "Model Card for Shobdo Ear (`ShobdoEar-FC22`)",
+      "path": "docs/MODEL_CARD_EAR.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_EAR.md",
+      "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - automatic-speech-recognition - asr - streaming-asr - fastconformer - bangla - bengali - banglish - onnx - int8 - edge-ai metrics: - wer - cer "
+    },
+    {
+      "kind": "doc",
+      "title": "Model Card for Shobdo Read (`DBNet-Lite` + `SVTR-LCNet`)",
+      "path": "docs/MODEL_CARD_READ.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_READ.md",
+      "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - ocr - optical-character-recognition - dbnet - svtr - bangla - bengali - onnx - int8 - edge-ai metrics: - cer - wer --- Model Card for Shobdo R"
     },
     {
       "kind": "doc",

@@ -16,7 +16,7 @@ class EarConfig:
     d_model: int = 256
     num_layers: int = 14
     num_heads: int = 4
-    d_ff: int = 1024
+    d_ff: int = 896
     conv_kernel: int = 9
     vocab_size: int = 1025  # 1024 BPE + <blank>=0
     chunk_mel_frames: int = 32  # 320 ms chunk -> 4 enc frames at 8x subsampling
