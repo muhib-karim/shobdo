@@ -149,6 +149,28 @@ def extract_log_mel(
     return frames, prev
 
 
+_NEG_INF = -math.inf
+_BLANK_SKIP_PROB = 0.995
+
+
+def _log_add(a: float, b: float) -> float:
+    if a == _NEG_INF:
+        return b
+    if b == _NEG_INF:
+        return a
+    if a < b:
+        a, b = b, a
+    return a + math.log1p(math.exp(b - a))
+
+
+def _pieces_to_text(token_ids: Sequence[int], pieces: Sequence[str]) -> str:
+    raw = "".join(pieces[i] for i in token_ids if 0 <= i < len(pieces)).replace("\u2581", " ").strip()
+    norm = unicodedata.normalize("NFC", raw)
+    if "\u09bc" in norm:
+        norm = norm.replace("\u09a1\u09bc", "\u09dc").replace("\u09a2\u09bc", "\u09dd").replace("\u09af\u09bc", "\u09df")
+    return " ".join(norm.split())
+
+
 def ctc_greedy_decode(token_ids: Sequence[int], pieces: Sequence[str], blank_id: int = 0) -> str:
     """Collapse CTC repeats/blanks and normalize SentencePiece output to NFC composed Bangla."""
     out_ids: list[int] = []
@@ -158,8 +180,83 @@ def ctc_greedy_decode(token_ids: Sequence[int], pieces: Sequence[str], blank_id:
         if t != blank_id and t != prev and 0 <= t < len(pieces):
             out_ids.append(t)
         prev = t
-    raw = "".join(pieces[i] for i in out_ids).replace("\u2581", " ").strip()
-    norm = unicodedata.normalize("NFC", raw)
-    if "\u09bc" in norm:
-        norm = norm.replace("\u09a1\u09bc", "\u09dc").replace("\u09a2\u09bc", "\u09dd").replace("\u09af\u09bc", "\u09df")
-    return " ".join(norm.split())
+    return _pieces_to_text(out_ids, pieces)
+
+
+def ctc_prefix_beam_decode(
+    log_probs_2d: Sequence[Sequence[float]],
+    pieces: Sequence[str],
+    beam_size: int = 8,
+    blank_id: int = 0,
+) -> str:
+    """CTC prefix beam search with log-sum-exp prefix merging and blank-skip pruning (1:1 JS mirror)."""
+    if hasattr(log_probs_2d, "detach"):
+        rows = log_probs_2d.detach().cpu().tolist()
+    elif hasattr(log_probs_2d, "tolist"):
+        rows = log_probs_2d.tolist()
+    else:
+        rows = log_probs_2d
+    if not rows or beam_size <= 0:
+        return ""
+
+    beams: dict[tuple[int, ...], tuple[float, float]] = {(): (0.0, _NEG_INF)}
+    cand_k = max(beam_size, 8)
+    _exp = math.exp
+
+    for row in rows:
+        v_len = len(row)
+        if v_len == 0 or not (0 <= blank_id < v_len):
+            continue
+        p_blank = float(row[blank_id])
+        if _exp(p_blank) > _BLANK_SKIP_PROB:
+            beams = {p: (_log_add(pb, pnb) + p_blank, _NEG_INF) for p, (pb, pnb) in beams.items()}
+            continue
+
+        if v_len <= cand_k + 1:
+            cands = [(float(row[v]), v) for v in range(v_len) if v != blank_id]
+        else:
+            cutoff = float(max(row)) - 10.0
+            cands = [(float(lv), v) for v, lv in enumerate(row) if lv >= cutoff and v != blank_id]
+            if not cands:
+                mx = max(float(row[v]) for v in range(v_len) if v != blank_id)
+                if mx > _NEG_INF:
+                    cands = [(float(lv), v) for v, lv in enumerate(row) if lv >= mx - 10.0 and v != blank_id]
+            if len(cands) > cand_k:
+                cands.sort(key=lambda x: (-x[0], x[1]))
+                cands = cands[:cand_k]
+
+        nxt: dict[tuple[int, ...], list[float]] = {}
+        for prefix, (pb, pnb) in beams.items():
+            ptot = _log_add(pb, pnb)
+            val_b = ptot + p_blank
+            e = nxt.get(prefix)
+            if e is None:
+                nxt[prefix] = [val_b, _NEG_INF]
+            else:
+                e[0] = _log_add(e[0], val_b)
+            end_t = prefix[-1] if prefix else -1
+            for lp_c, c in cands:
+                if c == end_t:
+                    if pnb != _NEG_INF:
+                        nxt[prefix][1] = _log_add(nxt[prefix][1], pnb + lp_c)
+                    if pb != _NEG_INF:
+                        np_ = prefix + (c,)
+                        en = nxt.get(np_)
+                        if en is None:
+                            nxt[np_] = [_NEG_INF, pb + lp_c]
+                        else:
+                            en[1] = _log_add(en[1], pb + lp_c)
+                else:
+                    np_ = prefix + (c,)
+                    val = ptot + lp_c
+                    en = nxt.get(np_)
+                    if en is None:
+                        nxt[np_] = [_NEG_INF, val]
+                    else:
+                        en[1] = _log_add(en[1], val)
+
+        scored = sorted(nxt.items(), key=lambda kv: (-_log_add(kv[1][0], kv[1][1]), kv[0]))[:beam_size]
+        beams = {p: (v[0], v[1]) for p, v in scored}
+
+    best_prefix = min(beams.items(), key=lambda kv: (-_log_add(kv[1][0], kv[1][1]), kv[0]))[0]
+    return _pieces_to_text(best_prefix, pieces)

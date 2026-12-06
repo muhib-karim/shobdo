@@ -1,4 +1,4 @@
-"""Command-line entrypoints for Shobdo (`shobdo`, `shobdo-phonology`, `shobdo-voice`, `shobdo-sense`)."""
+"""Command-line entrypoints for Shobdo (`shobdo`, `shobdo-phonology`, `shobdo-voice`, `shobdo-sense`, `shobdo-ear`, `shobdo-read`)."""
 
 from __future__ import annotations
 import argparse, json, sys
@@ -22,6 +22,8 @@ def _load_backend_from_dir(models_dir: Path | None, threads: int = 1) -> ShobdoB
         raise FileNotFoundError(f"Models directory does not exist: {mdir}")
 
     voice_candidates = [
+        mdir / "shobdo-voice-v2-lite-int8.onnx",
+        mdir / "shobdo-voice-v2-pro-int8.onnx",
         mdir / "shobdo-voice-v0.1.onnx",
         mdir / "shobdo-voice-lite-v0.1.onnx",
         *sorted(mdir.glob("shobdo-voice*.onnx")),
@@ -98,6 +100,24 @@ def main_sense(argv: list[str] | None = None) -> None:
                ("--models-dir", {"type": Path, "default": Path("web/models")}), ("--max-tokens", {"type": int, "default": 128}),
                ("--beam-size", {"type": int, "default": 1}), ("--threads", {"type": int, "default": 1}), argv=argv)
     print(SenseONNX(a.models_dir, threads=a.threads).run(a.text, mode=a.mode, max_new_tokens=a.max_tokens, beam_size=a.beam_size))
+
+
+def main_ear(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(description="Transcribe Bangla WAV audio locally via Shobdo Ear ONNX.")
+    p.add_argument("audio", type=Path, help="Path to input WAV audio")
+    p.add_argument("--model", type=Path, default=Path("web/models/shobdo-ear-fc22-int8.onnx"))
+    p.add_argument("--threads", type=int, default=1)
+    a = p.parse_args(argv)
+    print(EarONNX(a.model, threads=a.threads).transcribe(a.audio.read_bytes()))
+
+
+def main_read(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(description="Extract Bangla text from an image locally via Shobdo Read ONNX.")
+    p.add_argument("image", type=Path, help="Path to input image (PNG/JPEG/WebP)")
+    p.add_argument("--models-dir", type=Path, default=Path("web/models"))
+    p.add_argument("--threads", type=int, default=1)
+    a = p.parse_args(argv)
+    print(json.dumps(ReadONNX(a.models_dir, threads=a.threads).read_image(a.image), ensure_ascii=False, indent=2))
 
 
 def main(argv: list[str] | None = None) -> None:

@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -19,21 +22,52 @@ jobs:
           python-version: "3.12"
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
       - name: Run full unittest discovery suite
         run: python3 -m unittest discover -s tests -v
+      - name: Run standalone function tests
+        run: |
+          python3 - <<'PY'
+          import importlib, inspect
+          from pathlib import Path
+
+          executed = 0
+          for path in sorted(Path("tests").glob("test_*.py")):
+              if path.name == "test_unittest_bridge.py":
+                  continue
+              mod = importlib.import_module(f"tests.{path.stem}")
+              for name, fn in inspect.getmembers(mod, inspect.isfunction):
+                  if name.startswith("test_"):
+                      fn()
+                      executed += 1
+          if executed <= 0:
+              raise SystemExit("No standalone function tests were executed.")
+          print(f"Standalone function tests PASSED: {executed} functions")
+          PY
       - name: Verify clean-room dataset and model provenance registry
         run: python3 scripts/verify_provenance.py
       - name: Verify 100% Python-to-JavaScript bit-for-bit frontend parity
         run: python3 scripts/verify_js_parity.py
-      - name: Verify committed benchmark metrics and generated reports
+      - name: Verify modular reporting, web assets, and zero-manual-numbers paper
+        run: python3 -m scripts.reporting.cli --target all --check
+      - name: Verify README.md and TECHNICAL_REPORT.md metric sync
+        run: python3 scripts/build_report.py --check
+      - name: Verify Karpathy AutoResearch ledger sync
+        run: python3 scripts/autoresearch_ledger.py --check
+      - name: Verify Shobdo-Bench v1.0 SHA-256 lockfile
+        run: python3 -m bench.runner verify
+      - name: Verify JavaScript syntax across web and browser extensions
         run: |
           python3 - <<'PY'
-          import json, pathlib, subprocess
-          p = pathlib.Path("web/assets/metrics.json")
-          if p.exists():
-              data = json.loads(p.read_text(encoding="utf-8"))
-              assert "voice" in data or "sense" in data
-              subprocess.check_call(["python3", "scripts/build_report.py", "--check"])
-              print("metrics.json and report sync verified:", list(data.keys()))
+          import subprocess
+          from pathlib import Path
+
+          js_files = sorted(
+              [*Path("web").rglob("*.js"), *Path("extensions").rglob("*.js")]
+          )
+          if not js_files:
+              raise SystemExit("No JavaScript files found to syntax-check.")
+          for js in js_files:
+              subprocess.check_call(["node", "--check", str(js)])
+          print(f"JS syntax check PASSED: {len(js_files)} files")
           PY

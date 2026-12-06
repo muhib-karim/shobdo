@@ -144,16 +144,137 @@ export function extractLogMel(pcm, { prevSample = 0.0, mean = null, invStd = nul
   return { mel, frames, prevSample: prev };
 }
 
-export function ctcGreedyDecode(tokenIds, pieces, blankId = 0) {
+const NEG_INF = -Infinity;
+const BLANK_SKIP_PROB = 0.995;
+
+function logAdd(a, b) {
+  if (a === NEG_INF) return b;
+  if (b === NEG_INF) return a;
+  if (a < b) { const t = a; a = b; b = t; }
+  return a + Math.log1p(Math.exp(b - a));
+}
+
+function comparePrefix(a, b) {
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return a.length - b.length;
+}
+
+function piecesToText(tokenIds, pieces) {
   let out = "";
-  let prev = blankId;
   for (const tid of tokenIds) {
-    if (tid !== blankId && tid !== prev && tid >= 0 && tid < pieces.length) out += pieces[tid];
-    prev = tid;
+    if (tid >= 0 && tid < pieces.length) out += pieces[tid];
   }
   out = out.replace(/\u2581/g, " ").trim().normalize("NFC");
   if (out.includes("\u09bc")) {
     out = out.replace(/\u09a1\u09bc/g, "\u09dc").replace(/\u09a2\u09bc/g, "\u09dd").replace(/\u09af\u09bc/g, "\u09df");
   }
   return out.replace(/\s+/g, " ").trim();
+}
+
+export function ctcGreedyDecode(tokenIds, pieces, blankId = 0) {
+  const outIds = [];
+  let prev = blankId;
+  for (const tid of tokenIds) {
+    if (tid !== blankId && tid !== prev && tid >= 0 && tid < pieces.length) outIds.push(tid);
+    prev = tid;
+  }
+  return piecesToText(outIds, pieces);
+}
+
+export function ctcPrefixBeamDecode(logProbs, T, V, pieces, beamSize = 8, blankId = 0) {
+  if (!logProbs || T <= 0 || V <= 0 || beamSize <= 0 || logProbs.length < T * V) return "";
+  let beams = [{ ids: [], key: "", pb: 0.0, pnb: NEG_INF }];
+  const candK = Math.max(beamSize, 8);
+
+  for (let t = 0; t < T; t++) {
+    if (blankId < 0 || blankId >= V) continue;
+    const off = t * V;
+    const pBlank = logProbs[off + blankId];
+    if (Math.exp(pBlank) > BLANK_SKIP_PROB) {
+      for (const b of beams) {
+        b.pb = logAdd(b.pb, b.pnb) + pBlank;
+        b.pnb = NEG_INF;
+      }
+      continue;
+    }
+
+    const cands = [];
+    if (V <= candK + 1) {
+      for (let v = 0; v < V; v++) if (v !== blankId) cands.push([logProbs[off + v], v]);
+    } else {
+      let maxAll = NEG_INF;
+      for (let v = 0; v < V; v++) {
+        const lv = logProbs[off + v];
+        if (lv > maxAll) maxAll = lv;
+      }
+      const cutoff = maxAll - 10.0;
+      for (let v = 0; v < V; v++) {
+        const lv = logProbs[off + v];
+        if (lv >= cutoff && v !== blankId) cands.push([lv, v]);
+      }
+      if (!cands.length) {
+        let mx = NEG_INF;
+        for (let v = 0; v < V; v++) {
+          if (v !== blankId && logProbs[off + v] > mx) mx = logProbs[off + v];
+        }
+        if (mx > NEG_INF) {
+          const fbCut = mx - 10.0;
+          for (let v = 0; v < V; v++) {
+            const lv = logProbs[off + v];
+            if (lv >= fbCut && v !== blankId) cands.push([lv, v]);
+          }
+        }
+      }
+      if (cands.length > candK) {
+        cands.sort((a, b) => (a[0] !== b[0] ? (b[0] > a[0] ? 1 : -1) : a[1] - b[1]));
+        cands.length = candK;
+      }
+    }
+
+    const nxt = new Map();
+    const getOrInit = (ids, key) => {
+      let e = nxt.get(key);
+      if (!e) { e = { ids, key, pb: NEG_INF, pnb: NEG_INF }; nxt.set(key, e); }
+      return e;
+    };
+
+    for (const b of beams) {
+      const ptot = logAdd(b.pb, b.pnb);
+      const cur = getOrInit(b.ids, b.key);
+      cur.pb = logAdd(cur.pb, ptot + pBlank);
+      const endT = b.ids.length ? b.ids[b.ids.length - 1] : -1;
+      for (let i = 0; i < cands.length; i++) {
+        const lpC = cands[i][0], c = cands[i][1];
+        if (c === endT) {
+          if (b.pnb !== NEG_INF) cur.pnb = logAdd(cur.pnb, b.pnb + lpC);
+          if (b.pb !== NEG_INF) {
+            const nKey = b.key ? `${b.key},${c}` : `${c}`;
+            const ne = getOrInit(b.ids.concat(c), nKey);
+            ne.pnb = logAdd(ne.pnb, b.pb + lpC);
+          }
+        } else {
+          const nKey = b.key ? `${b.key},${c}` : `${c}`;
+          const ne = getOrInit(b.ids.concat(c), nKey);
+          ne.pnb = logAdd(ne.pnb, ptot + lpC);
+        }
+      }
+    }
+
+    const arr = Array.from(nxt.values());
+    for (const e of arr) e.tot = logAdd(e.pb, e.pnb);
+    arr.sort((a, b) => (a.tot !== b.tot ? (b.tot > a.tot ? 1 : -1) : comparePrefix(a.ids, b.ids)));
+    beams = arr.slice(0, beamSize);
+  }
+
+  let best = beams[0];
+  let bestTot = logAdd(best.pb, best.pnb);
+  for (let i = 1; i < beams.length; i++) {
+    const t = logAdd(beams[i].pb, beams[i].pnb);
+    if (t > bestTot || (t === bestTot && comparePrefix(beams[i].ids, best.ids) < 0)) {
+      best = beams[i];
+      bestTot = t;
+    }
+  }
+  return piecesToText(best.ids, pieces);
 }

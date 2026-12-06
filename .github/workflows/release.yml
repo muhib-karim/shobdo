@@ -1,4 +1,4 @@
-name: Release Shobdo v1.x (PyPI, npm, Rambler Edge Bundles)
+name: Release Shobdo v1.x (GitHub Release, PyPI, npm, Rambler Edge Bundles)
 
 on:
   push:
@@ -20,28 +20,180 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Verify release tag matches shobdo._version
+        run: |
+          python3 - <<'PY'
+          import os, re
+          from shobdo._version import __version__
+
+          tag = os.environ.get("GITHUB_REF_NAME", "")
+          if re.fullmatch(r"v\d+\.\d+\.\d+", tag) and tag[1:] != __version__:
+              raise SystemExit(f"Tag {tag!r} does not match shobdo._version.__version__ ({__version__!r})")
+          print(f"Release tag check PASSED: tag={tag}, version={__version__}")
+          PY
       - name: Run full unit & contract test suite
         run: python3 -m unittest discover -s tests -v
       - name: Verify Apache-2.0 provenance & blocklist
         run: python3 scripts/verify_provenance.py
       - name: Verify Python <-> JavaScript parity
         run: python3 scripts/verify_js_parity.py
+      - name: Verify modular reporting, web assets, and zero-manual-numbers paper
+        run: python3 -m scripts.reporting.cli --target all --check
+      - name: Verify README.md and TECHNICAL_REPORT.md metric sync
+        run: python3 scripts/build_report.py --check
+      - name: Verify Karpathy AutoResearch ledger sync
+        run: python3 scripts/autoresearch_ledger.py --check
+      - name: Verify Shobdo-Bench v1.0 SHA-256 lockfile
+        run: python3 -m bench.runner verify
+      - name: Verify JavaScript syntax across web and extensions
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          from pathlib import Path
 
-  publish-pypi:
+          for js in sorted([*Path("web").rglob("*.js"), *Path("extensions").rglob("*.js")]):
+              subprocess.check_call(["node", "--check", str(js)])
+          print("Release JS syntax check PASSED")
+          PY
+
+  build-and-stage:
     needs: verify-gates
     runs-on: ubuntu-latest
-    environment: pypi
-    permissions:
-      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build sdist and wheel
+      - name: Build Python sdist and wheel
         run: |
           python3 -m pip install --upgrade build
-          python3 -m build
+          python3 -m build --outdir dist/python
+      - name: Package SHA-256 Rambler v2 Edge Bundle (<30 MB/file)
+        run: |
+          python3 scripts/export_rambler_bundle.py \
+            --models-dir web/models \
+            --output dist/rambler-bundle \
+            --release-tag "${GITHUB_REF_NAME}" \
+            --include-all
+      - name: Stage release assets, verify wheel data & <30 MB cap, and generate SHA256SUMS.txt
+        run: |
+          python3 - <<'PY'
+          import hashlib, shutil, zipfile
+          from pathlib import Path
+
+          MAX_ASSET_BYTES = 30_000_000
+          py_dir = Path("dist/python")
+          bundle_dir = Path("dist/rambler-bundle")
+          stage_dir = Path("dist/release-assets")
+          stage_dir.mkdir(parents=True, exist_ok=True)
+
+          wheels = sorted(py_dir.glob("*.whl"))
+          sdists = sorted(py_dir.glob("*.tar.gz"))
+          if len(wheels) != 1 or len(sdists) != 1:
+              raise SystemExit(f"Expected 1 wheel and 1 sdist, found wheels={wheels}, sdists={sdists}")
+
+          required_wheel_entries = {
+              "shobdo/registry.v2.json",
+              "shobdo/rules/phonology_v2.json",
+              "shobdo_norm/en_bn_lexicon.json",
+              "bench/lockfile.json",
+          }
+          with zipfile.ZipFile(wheels[0]) as zf:
+              names = set(zf.namelist())
+          missing = sorted(required_wheel_entries - names)
+          if missing:
+              raise SystemExit(f"Wheel {wheels[0].name} missing required package-data: {missing}")
+
+          for src in [*wheels, *sdists]:
+              shutil.copy2(src, stage_dir / src.name)
+          for src in sorted(bundle_dir.iterdir()):
+              if src.is_file() and src.name != "SHA256SUMS.txt":
+                  shutil.copy2(src, stage_dir / src.name)
+
+          asset_files = sorted(p for p in stage_dir.iterdir() if p.is_file() and p.name != "SHA256SUMS.txt")
+          if not asset_files:
+              raise SystemExit("No release assets staged.")
+
+          sha_lines = []
+          for p in asset_files:
+              sz = p.stat().st_size
+              if sz >= MAX_ASSET_BYTES:
+                  raise SystemExit(
+                      f"Release asset {p.name} ({sz:,} B) exceeds strict <{MAX_ASSET_BYTES:,} B (30 MB) cap"
+                  )
+              h = hashlib.sha256()
+              with p.open("rb") as fh:
+                  for chunk in iter(lambda: fh.read(1 << 20), b""):
+                      h.update(chunk)
+              sha_lines.append(f"{h.hexdigest()}  {p.name}")
+
+          (stage_dir / "SHA256SUMS.txt").write_text("\n".join(sha_lines) + "\n", encoding="utf-8")
+          print(f"Staged {len(asset_files)} assets (<30 MB each) + SHA256SUMS.txt")
+          PY
+          (cd dist/release-assets && sha256sum -c SHA256SUMS.txt)
+      - name: Upload Python distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-dist-${{ github.ref_name }}
+          path: dist/python
+      - name: Upload Rambler edge bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rambler-edge-bundle-${{ github.ref_name }}
+          path: dist/rambler-bundle
+      - name: Upload staged GitHub Release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-assets-${{ github.ref_name }}
+          path: dist/release-assets
+
+  github-release:
+    needs: build-and-stage
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download staged release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: release-assets-${{ github.ref_name }}
+          path: dist/release-assets
+      - name: Re-verify SHA256SUMS.txt and <30 MB cap before publishing
+        run: |
+          (cd dist/release-assets && sha256sum -c SHA256SUMS.txt)
+          python3 - <<'PY'
+          from pathlib import Path
+
+          for p in sorted(Path("dist/release-assets").iterdir()):
+              if p.is_file() and p.stat().st_size >= 30_000_000:
+                  raise SystemExit(f"Asset {p.name} exceeds 30,000,000-byte cap")
+          print("Pre-publish asset verification PASSED")
+          PY
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" dist/release-assets/* --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" dist/release-assets/* \
+              --title "Shobdo ${GITHUB_REF_NAME}" \
+              --generate-notes \
+              --verify-tag
+          fi
+
+  publish-pypi:
+    needs: build-and-stage
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - name: Download Python distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: python-dist-${{ github.ref_name }}
+          path: dist
       - name: Publish to PyPI via Trusted Publisher (OIDC)
         uses: pypa/gh-action-pypi-publish@release/v1
 
@@ -65,24 +217,3 @@ jobs:
           else
             echo "NPM_TOKEN not configured; skipping npm publish dry-run."
           fi
-
-  build-rambler-bundle:
-    needs: verify-gates
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Package SHA-256 Rambler v2 Edge Bundle (<30 MB/file)
-        run: |
-          python3 scripts/export_rambler_bundle.py \
-            --models-dir web/models \
-            --output dist/rambler-bundle \
-            --release-tag "${GITHUB_REF_NAME}" \
-            --include-all
-      - name: Upload bundle artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: rambler-edge-bundle-${{ github.ref_name }}
-          path: dist/rambler-bundle
