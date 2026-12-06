@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 from collections import Counter
 import gc
 import hashlib
@@ -48,8 +49,12 @@ def _run_py(cmd: list[str]) -> None:
     subprocess.check_call(cmd, cwd=str(REPO), env=env)
 
 
-def _ingest_multi_locale_corpus(cfg) -> tuple[Path, dict]:
+def _ingest_multi_locale_corpus(cfg, *, clean_bd_speaker: bool = False, min_bd_clips: int = 250) -> tuple[Path, dict]:
     """Ingest clean-room IndicTTS (bn-IN) + SUBAK.KO studio (bn-BD, excl. YT) into unified 4-speaker Voice v2 layout."""
+    if clean_bd_speaker:
+        from scripts.autoresearch_voice_v21 import ingest_clean_v21_corpus
+        raw_dir, summary, _sel_summary, _leak_audit = ingest_clean_v21_corpus(cfg, WORK, min_bd_clips=min_bd_clips)
+        return raw_dir, summary
     from huggingface_hub import HfApi, hf_hub_download, snapshot_download
     import numpy as np
     import pyarrow as pa
@@ -136,7 +141,13 @@ def _ingest_multi_locale_corpus(cfg) -> tuple[Path, dict]:
             for idx, row in enumerate(tbl.to_pylist()):
                 if g_cnt["bd_female"] >= cap_per_gender and g_cnt["bd_male"] >= cap_per_gender:
                     break
-                if not is_allowed_subak_row({"path": row.get("file_path", ""), "id": str(idx)}):
+                if not is_allowed_subak_row({
+                    "subset": row.get("subset", ""),
+                    "source": row.get("source", ""),
+                    "split": row.get("split", ""),
+                    "path": row.get("file_path", ""),
+                    "id": str(row.get("id") or idx),
+                }):
                     continue
                 text = str(row.get("transcription") or row.get("text") or "").strip()
                 if not text or len(text) < 8 or len(text) > 160:
@@ -211,7 +222,16 @@ def _ingest_multi_locale_corpus(cfg) -> tuple[Path, dict]:
     return raw_dir, summary
 
 
-def _eval_voice_dual_asr_and_acoustics(ckpt_pt: Path, onnx_int8: Path, test_manifest: Path, acoustic_root: Path, cfg, device: str = "cuda") -> dict:
+def _eval_voice_dual_asr_and_acoustics(
+    ckpt_pt: Path,
+    onnx_int8: Path,
+    test_manifest: Path,
+    acoustic_root: Path,
+    cfg,
+    device: str = "cuda",
+    *,
+    max_new_tokens: int = 440,
+) -> dict:
     """Evaluate a trained Voice v2 checkpoint + Safe-INT8 ONNX with Dual-ASR, hard-phone contrasts, DTW MCD, and 1T CPU RTF."""
     import numpy as np
     import onnxruntime as ort
@@ -262,13 +282,14 @@ def _eval_voice_dual_asr_and_acoustics(ckpt_pt: Path, onnx_int8: Path, test_mani
         int8_refs.append(r["text"])
         int8_waves.append(wav)
     rtf_1t = round(tot_audio / max(tot_wall, 1e-6), 1)
-    int8_hyps = judge_bn.transcribe_batch(int8_waves)
+    int8_hyps = judge_bn.transcribe_batch(int8_waves, max_new_tokens=max_new_tokens)
     int8_overall = score_transcripts(int8_refs, int8_hyps)
+    int8_overall["utf8_replacement_chars"] = sum(h.count("\ufffd") for h in int8_hyps)
     del judge_bn
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
 
-    # 3. Secondary Whisper-large-v3-turbo independent ASR judge (64 utterances)
+    # 3. Secondary Whisper-large-v3-turbo independent ASR judge (64 utterances, untruncated max_new_tokens=440)
     wh_res = {}
     try:
         from scipy.signal import resample_poly
@@ -277,20 +298,24 @@ def _eval_voice_dual_asr_and_acoustics(ckpt_pt: Path, onnx_int8: Path, test_mani
         wh_refs, wh_hyps = [], []
         for ref_t, wav in zip(int8_refs[:64], int8_waves[:64]):
             w16 = resample_poly(wav.astype(np.float64), 2, 3).astype(np.float32)
-            out = wh({"array": w16, "sampling_rate": 16000}, generate_kwargs={"language": "bengali", "task": "transcribe"})
+            out = wh({"array": w16, "sampling_rate": 16000}, generate_kwargs={"language": "bengali", "task": "transcribe", "max_new_tokens": int(max_new_tokens)})
             wh_refs.append(ref_t)
             wh_hyps.append(out["text"])
         wh_res = score_transcripts(wh_refs, wh_hyps)
+        wh_res["utf8_replacement_chars"] = sum(h.count("\ufffd") for h in wh_hyps)
         del wh
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
     except Exception as exc:
-        wh_res = {"error": str(exc)}
+        wh_res = {"error": str(exc), "utf8_replacement_chars": 0}
 
     # 4. DTW-aligned acoustic quality (MCD-13 SPTK, legacy MCD-24, MR-STFT, voiced F0)
     acoustics = evaluate_acoustics(ckpt_pt, test_manifest, acoustic_root, polish=True, mode="phonological", limit=120, device=device)
 
+    fp32_sample_repl = sum(str(s.get("hyp", "")).count("\ufffd") for s in (asr_fp32.get("sample_transcripts") or []))
     return {
+        "max_new_tokens": int(max_new_tokens),
+        "utf8_replacement_chars": fp32_sample_repl + int(int8_overall["utf8_replacement_chars"]) + int(wh_res.get("utf8_replacement_chars", 0)),
         "bangla_asr_fp32": asr_fp32,
         "bangla_asr_fp32_matched80": asr_fp32_matched["overall"],
         "bangla_asr_safe_int8": int8_overall,
@@ -302,7 +327,7 @@ def _eval_voice_dual_asr_and_acoustics(ckpt_pt: Path, onnx_int8: Path, test_mani
     }
 
 
-def _run_22pt_lesion_sweep(ckpt_pt: Path, test_manifest: Path, acoustic_root: Path, device: str = "cuda") -> dict:
+def _run_22pt_lesion_sweep(ckpt_pt: Path, test_manifest: Path, acoustic_root: Path, device: str = "cuda", *, max_new_tokens: int = 440) -> dict:
     """Measure real sublayer lesion sensitivity on Voice v2."""
     from scripts.eval_voice_asr import BanglaASRJudge, score_transcripts
     from shobdo_voice.infer import load_model, speak
@@ -316,7 +341,7 @@ def _run_22pt_lesion_sweep(ckpt_pt: Path, test_manifest: Path, acoustic_root: Pa
     def _measure() -> dict:
         refs = [r["text"] for r in rows]
         waves = [speak(model, r["text"], r["speaker"], polish=Polish())[0].numpy() for r in rows]
-        return score_transcripts(refs, judge.transcribe_batch(waves))
+        return score_transcripts(refs, judge.transcribe_batch(waves, max_new_tokens=max_new_tokens))
 
     base = _measure()
     results = {"n_sentences": len(rows), "baseline": base, "ablations": {}}
@@ -344,7 +369,12 @@ def _run_22pt_lesion_sweep(ckpt_pt: Path, test_manifest: Path, acoustic_root: Pa
     return results
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--clean-bd-speaker", action="store_true", help="Select single purest female/male SUBAK.KO studio speakers via autoresearch_voice_v21")
+    parser.add_argument("--min-bd-clips", type=int, default=250, help="Minimum clips required per selected SUBAK.KO speaker when --clean-bd-speaker is enabled")
+    parser.add_argument("--max-new-tokens", type=int, default=440, help="Untruncated ASR decode token budget for BanglaASR & Whisper-large-v3-turbo")
+    args = parser.parse_args(argv)
     t0 = time.time()
     _ensure_pkgs()
     import torch
@@ -378,7 +408,7 @@ def main() -> None:
     cfg_pro_p.write_text(json.dumps(cfg_pro.to_dict(), indent=2) + "\n", encoding="utf-8")
 
     # 2. Ingest clean-room IndicTTS (bn-IN) + SUBAK.KO (bn-BD)
-    raw_dir, corpus_summary = _ingest_multi_locale_corpus(cfg_lite)
+    raw_dir, corpus_summary = _ingest_multi_locale_corpus(cfg_lite, clean_bd_speaker=args.clean_bd_speaker, min_bd_clips=args.min_bd_clips)
     shutil.rmtree(WORK / "indictts_dl", ignore_errors=True)
 
     # 3. Prepare acoustic features (CUDA STFT + YIN pitch/voicing + RMS)
@@ -496,9 +526,9 @@ def main() -> None:
         sf.write(sample_dir / f"voice_v2_{spk}.wav", wav.numpy(), cfg_lite.sample_rate, subtype="PCM_16")
 
     # 10. Full Held-Out Dual-ASR, Hard-Phone Contrasts, DTW Acoustics & 22-Point Lesions
-    eval_lite = _eval_voice_dual_asr_and_acoustics(lite_inf, lite_int8, ann_v2 / "test.jsonl", feat_dir, cfg_lite, device="cuda")
-    eval_pro = _eval_voice_dual_asr_and_acoustics(pro_inf, pro_int8, ann_v2 / "test.jsonl", feat_dir, cfg_pro, device="cuda")
-    lesions = _run_22pt_lesion_sweep(pro_inf, ann_v2 / "test.jsonl", feat_dir, device="cuda")
+    eval_lite = _eval_voice_dual_asr_and_acoustics(lite_inf, lite_int8, ann_v2 / "test.jsonl", feat_dir, cfg_lite, device="cuda", max_new_tokens=args.max_new_tokens)
+    eval_pro = _eval_voice_dual_asr_and_acoustics(pro_inf, pro_int8, ann_v2 / "test.jsonl", feat_dir, cfg_pro, device="cuda", max_new_tokens=args.max_new_tokens)
+    lesions = _run_22pt_lesion_sweep(pro_inf, ann_v2 / "test.jsonl", feat_dir, device="cuda", max_new_tokens=args.max_new_tokens)
     interp = summarize_voice_weights(m_lite.state_dict())
 
     # 11. Bundle ONNX models + sidecar JSONs + sample WAVs into tarball for download
@@ -511,6 +541,8 @@ def main() -> None:
     payload = {
         "family": "voice_v2",
         "training_mode": "full_multi_locale_gan",
+        "clean_bd_speaker": bool(args.clean_bd_speaker),
+        "eval_max_new_tokens": int(args.max_new_tokens),
         "gpu": gpu_name,
         "elapsed_s": round(time.time() - t0, 1),
         "corpus": corpus_summary,
