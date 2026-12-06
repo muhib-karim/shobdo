@@ -55,4 +55,24 @@ export class ShobdoLocalClient {
     const data = (await res.json()) as { output: string };
     return data.output;
   }
+
+  async transcribeAudio(wavBytes: Uint8Array, language = "bn"): Promise<{ text: string; language: string }> {
+    const res = await fetch(`${this.baseUrl}/v1/audio/transcriptions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream", "X-Shobdo-Language": language },
+      body: wavBytes,
+    });
+    if (!res.ok) throw new Error(`Transcription failed: HTTP ${res.status}`);
+    return (await res.json()) as { text: string; language: string };
+  }
+
+  async ocrImage(imageBytes: Uint8Array): Promise<{ text: string; lines: Array<{ text: string; conf: number }> }> {
+    const res = await fetch(`${this.baseUrl}/v1/ocr`, {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: imageBytes,
+    });
+    if (!res.ok) throw new Error(`OCR failed: HTTP ${res.status}`);
+    return (await res.json()) as { text: string; lines: Array<{ text: string; conf: number }> };
+  }
 }
