@@ -10,6 +10,7 @@ import math
 import os
 from pathlib import Path
 import random
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -368,6 +369,7 @@ def main() -> None:
 
     # 2. Ingest clean-room IndicTTS (bn-IN) + SUBAK.KO (bn-BD)
     raw_dir, corpus_summary = _ingest_multi_locale_corpus(cfg_lite)
+    shutil.rmtree(WORK / "indictts_dl", ignore_errors=True)
 
     # 3. Prepare acoustic features (CUDA STFT + YIN pitch/voicing + RMS)
     feat_dir = WORK / "features"
@@ -377,6 +379,7 @@ def main() -> None:
             "--inputs", str(raw_dir / f"{sp}.jsonl"), "--output", str(feat_dir),
             "--config", str(cfg_lite_p), "--split", sp, "--device", "cuda", "--resume",
         ])
+    shutil.rmtree(raw_dir / "audio", ignore_errors=True)
 
     # 4. Run real CTC alignment with Phonology v2.0 + shobdo_norm (schema=2, rules=v2)
     ann_v2 = WORK / "ann_v2"
@@ -399,8 +402,8 @@ def main() -> None:
     origin = {"source_repo": "n4ze3m/tiny-voca", "license": "Apache-2.0"}
     init_lite_p = WORK / "init_lite_v2.pt"
     init_pro_p = WORK / "init_pro_v2.pt"
-    torch.save(starting_checkpoint(src_ckpt, cfg_lite, origin, mode="phonological"), init_lite_p)
-    torch.save(starting_checkpoint(src_ckpt, cfg_pro, origin, mode="phonological"), init_pro_p)
+    torch.save(starting_checkpoint(src_ckpt, cfg_lite, origin, mode="articulatory"), init_lite_p)
+    torch.save(starting_checkpoint(src_ckpt, cfg_pro, origin, mode="articulatory"), init_pro_p)
 
     # Scale training step targets by GPU class so we maximize convergence within wall-clock budget
     is_fast_gpu = ("A100" in gpu_name) or ("L4" in gpu_name)
