@@ -1,0 +1,86 @@
+{
+  "schema_version": 2,
+  "release_tag": "v0.3.0",
+  "license": "Apache-2.0",
+  "max_file_bytes": 30000000,
+  "families": {
+    "voice": {
+      "full": {
+        "schema_version": 1,
+        "frontend_fingerprint": "c9f5b3068331a4c31d5fbe977545d5c0885629a0034d45c4de68340e7417990d",
+        "files": [
+          {
+            "filename": "shobdo-voice-v0.1.onnx",
+            "bytes": 22549382,
+            "sha256": "9c2fa63905a434b3a9507edfd9118d153f1824a89929054fc4cfd3a57121ef78",
+            "url": "./models/shobdo-voice-v0.1.onnx",
+            "release_url": "https://github.com/muhib-karim/shobdo/releases/download/v0.3.0/shobdo-voice-v0.1.onnx"
+          },
+          {
+            "filename": "shobdo-voice-v0.1.json",
+            "bytes": 922,
+            "sha256": "267117ac698b9079b28db862d7288a72b040d622561737cc1a5702ad401b0fc2",
+            "url": "./models/shobdo-voice-v0.1.json",
+            "release_url": "https://github.com/muhib-karim/shobdo/releases/download/v0.3.0/shobdo-voice-v0.1.json"
+          }
+        ]
+      },
+      "lite": {
+        "schema_version": 1,
+        "frontend_fingerprint": "c9f5b3068331a4c31d5fbe977545d5c0885629a0034d45c4de68340e7417990d",
+        "files": [
+          {
+            "filename": "shobdo-voice-lite-v0.1.onnx",
+            "bytes": 20070891,
+            "sha256": "2678eba9a9b001fab2e5426828b83cdac9075a0b96c228f25984b54f18b12425",
+            "url": "./models/shobdo-voice-lite-v0.1.onnx",
+            "release_url": "https://github.com/muhib-karim/shobdo/releases/download/v0.3.0/shobdo-voice-lite-v0.1.onnx"
+          },
+          {
+            "filename": "shobdo-voice-lite-v0.1.json",
+            "bytes": 921,
+            "sha256": "0de57a28e31c942d3b5643a4e4c691aa6b4dbfd94404648754816ec8cb5abbff",
+            "url": "./models/shobdo-voice-lite-v0.1.json",
+            "release_url": "https://github.com/muhib-karim/shobdo/releases/download/v0.3.0/shobdo-voice-lite-v0.1.json"
+          }
+        ]
+      }
+    },
+    "sense": {
+      "default": {
+        "schema_version": 1,
+        "frontend_fingerprint": "5019973461fce8a224a45f4dd08b27bee636f3b1ce80202690de799ea21157d8",
+        "files": [
+          {
+            "filename": "shobdo-sense-encoder-int8.onnx",
+            "bytes": 20430574,
+            "sha256": "925845597ce957fc624a1c3a87f6e5a7d69f2dc84431c9809a8a43c0d76640ab",
+            "url": "./models/shobdo-sense-encoder-int8.onnx",
+            "release_url": "https://github.com/muhib-karim/shobdo/releases/download/v0.3.0/shobdo-sense-encoder-int8.onnx"
+          },
+          {
+            "filename": "shobdo-sense-decoder-int8.onnx",
+            "bytes": 26942646,
+            "sha256": "ea90edc59ebff74d902d318832247bb5cf325338cf0c5b959cc44be7e0b1470f",
+            "url": "./models/shobdo-sense-decoder-int8.onnx",
+            "release_url": "https://github.com/muhib-karim/shobdo/releases/download/v0.3.0/shobdo-sense-decoder-int8.onnx"
+          },
+          {
+            "filename": "shobdo-sense-tokenizer.json",
+            "bytes": 310395,
+            "sha256": "4a638f3efcc81f64f19142d0c263c4cdb9a0559fb2d0517076185af0bdc08d08",
+            "url": "./models/shobdo-sense-tokenizer.json",
+            "release_url": "https://github.com/muhib-karim/shobdo/releases/download/v0.3.0/shobdo-sense-tokenizer.json"
+          },
+          {
+            "filename": "shobdo-sense-meta.json",
+            "bytes": 4311,
+            "sha256": "d88e6af33baa4ff037ffcbb6971f75eacb63a2ee247fb194a32e8d4e0e1d5056",
+            "url": "./models/shobdo-sense-meta.json",
+            "release_url": "https://github.com/muhib-karim/shobdo/releases/download/v0.3.0/shobdo-sense-meta.json"
+          }
+        ]
+      }
+    }
+  }
+}

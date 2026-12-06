@@ -22,6 +22,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Enforce GitHub Pages 400 MB site budget and <30 MB per-model cap
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          web = Path("web")
+          total = sum(p.stat().st_size for p in web.rglob("*") if p.is_file())
+          assert total < 400_000_000, f"Staged web/ size {total:,} exceeds 400,000,000-byte cap"
+          for onnx in (web / "models").glob("*.onnx"):
+              sz = onnx.stat().st_size
+              assert sz < 30_000_000, f"{onnx.name} ({sz:,} B) exceeds 30,000,000-byte cap"
+          print(f"Pages size check PASSED: web={total/1e6:.2f} MB")
+          PY
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

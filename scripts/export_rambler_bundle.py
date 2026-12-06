@@ -15,6 +15,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from shobdo._version import __version__  # noqa: E402
 
+MAX_EDGE_FILE_BYTES = 30_000_000
 REQUIRED_SENSE_FILES = ("shobdo-sense-encoder-int8.onnx", "shobdo-sense-decoder-int8.onnx", "shobdo-sense-tokenizer.json", "shobdo-sense-meta.json")
 REQUIRED_FILES = REQUIRED_SENSE_FILES
 VOICE_FULL_FILES = ("shobdo-voice-v0.1.onnx", "shobdo-voice-v0.1.json")
@@ -55,6 +56,8 @@ def export_bundle(models_dir: Path, out_dir: Path, release_tag: str = "v0.1.0", 
         if src.resolve() != dst.resolve():
             shutil.copy2(src, dst)
         digest, size = sha256_file(dst), dst.stat().st_size
+        if size >= MAX_EDGE_FILE_BYTES:
+            raise ValueError(f"Artifact {name} is {size:,} bytes, exceeding the strict <30,000,000-byte (30 MB) edge cap")
         total_bytes += size
         sha_lines.append(f"{digest}  {name}")
         files_entry.append({"filename": name, "bytes": size, "sha256": digest,

@@ -8,14 +8,44 @@ export const FONT_SANS = "Plus Jakarta Sans, sans-serif";
 export const FONT_MONO = "ui-monospace, Menlo, monospace";
 
 export const $ = (id) => document.getElementById(id);
-export const esc = (s) => String(s ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+export const esc = (s) => String(s ?? "")
+  .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+  .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 
-export async function fetchCachedBuffer(url, label, onProgress, basePct = 0, spanPct = 100) {
+export const DIAGNOSTICS = [];
+export function reportDiagnostic(scope, err, ctx = null) {
+  const entry = { ts: Date.now(), scope, message: err?.message || String(err), ctx };
+  DIAGNOSTICS.push(entry);
+  if (DIAGNOSTICS.length > 64) DIAGNOSTICS.shift();
+  if (typeof console !== "undefined" && console.warn) console.warn(`[shobdo:${scope}]`, entry.message, ctx ?? "");
+  return entry;
+}
+
+export async function verifySha256Hex(arrayBuffer, expectedHex) {
+  if (!expectedHex) return;
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) throw new Error("ERR_HASH_UNAVAILABLE: Web Crypto subtle.digest is required for model integrity verification");
+  const digest = await subtle.digest("SHA-256", arrayBuffer);
+  const actual = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  if (actual !== expectedHex.toLowerCase()) {
+    throw new Error(`ERR_HASH_MISMATCH: expected=${expectedHex.toLowerCase()} actual=${actual}`);
+  }
+}
+
+export async function fetchCachedBuffer(url, label, onProgress, basePct = 0, spanPct = 100, expectedSha256 = null) {
   if (typeof caches !== "undefined") {
     try {
       const hit = await (await caches.open(CACHE_NAME)).match(url);
-      if (hit) { onProgress?.(Math.min(100, basePct + spanPct), `${label} loaded from browser cache`); return await hit.arrayBuffer(); }
-    } catch (_) {}
+      if (hit) {
+        const buf = await hit.arrayBuffer();
+        if (expectedSha256) await verifySha256Hex(buf, expectedSha256);
+        onProgress?.(Math.min(100, basePct + spanPct), `${label} loaded from browser cache`);
+        return buf;
+      }
+    } catch (err) {
+      reportDiagnostic("cache-read", err, { url });
+      try { await (await caches.open(CACHE_NAME)).delete(url); } catch (delErr) { reportDiagnostic("cache-evict", delErr, { url }); }
+    }
   }
   const resp = await fetch(url);
   if (!resp.ok) throw new Error(`Failed to fetch ${url} (HTTP ${resp.status})`);
@@ -40,8 +70,15 @@ export async function fetchCachedBuffer(url, label, onProgress, basePct = 0, spa
     bytes = new Uint8Array(received);
     for (let off = 0, i = 0; i < chunks.length; i++) { bytes.set(chunks[i], off); off += chunks[i].byteLength; }
   }
+  if (expectedSha256) await verifySha256Hex(bytes.buffer, expectedSha256);
   if (typeof caches !== "undefined") {
-    try { await (await caches.open(CACHE_NAME)).put(url, new Response(bytes.buffer.slice(0), { headers: { "Content-Type": "application/octet-stream" } })); } catch (_) {}
+    try {
+      const headers = { "Content-Type": "application/octet-stream", "X-Shobdo-Bytes": String(bytes.byteLength) };
+      if (expectedSha256) headers["X-Shobdo-Sha256"] = expectedSha256.toLowerCase();
+      await (await caches.open(CACHE_NAME)).put(url, new Response(bytes.buffer.slice(0), { headers }));
+    } catch (err) {
+      reportDiagnostic("cache-write", err, { url, bytes: bytes.byteLength });
+    }
   }
   if (basePct + spanPct >= 100) onProgress?.(100, `${label} ready locally`);
   return bytes.buffer;
@@ -55,26 +92,36 @@ export async function inspectModelCache() {
     for (const req of await cache.keys()) {
       const resp = await cache.match(req);
       if (!resp) continue;
-      const bytes = (await resp.arrayBuffer()).byteLength;
+      let bytes = Number(resp.headers.get("X-Shobdo-Bytes") || resp.headers.get("content-length") || 0);
+      if (!bytes) bytes = (await resp.blob()).size;
       entries.push({ name: new URL(req.url).pathname.split("/").pop() || req.url, bytes });
       totalBytes += bytes;
     }
     return { supported: true, entries, totalBytes };
-  } catch (_) { return { supported: false, entries: [], totalBytes: 0 }; }
+  } catch (err) {
+    reportDiagnostic("cache-inspect", err);
+    return { supported: false, entries: [], totalBytes: 0 };
+  }
 }
 
 export async function clearModelCache() {
   if (typeof caches === "undefined") return false;
-  try { await caches.delete("shobdo-models-v1"); await caches.delete("shobdo-models-v2"); await caches.delete("shobdo-models-v3"); return await caches.delete(CACHE_NAME); } catch (_) { return false; }
+  try { await caches.delete("shobdo-models-v1"); await caches.delete("shobdo-models-v2"); await caches.delete("shobdo-models-v3"); return await caches.delete(CACHE_NAME); }
+  catch (err) { reportDiagnostic("cache-clear", err); return false; }
 }
 
 export async function copyText(text) {
   if (!text) return false;
-  if (navigator.clipboard?.writeText) { try { await navigator.clipboard.writeText(text); return true; } catch (_) {} }
+  if (navigator.clipboard?.writeText) {
+    try { await navigator.clipboard.writeText(text); return true; }
+    catch (err) { reportDiagnostic("clipboard", err); }
+  }
   const ta = Object.assign(document.createElement("textarea"), { value: text });
   ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;opacity:0";
   document.body.appendChild(ta); ta.select();
-  let ok = false; try { ok = document.execCommand("copy"); } catch (_) {}
+  let ok = false;
+  try { ok = document.execCommand("copy"); }
+  catch (err) { reportDiagnostic("clipboard-fallback", err); }
   ta.remove();
   return ok;
 }
@@ -121,7 +168,7 @@ export function tableHtml(cols, rowsHtml, wrap = true) {
 
 export function svgEl(tag, attrs = {}, inner = null) {
   let a = "";
-  for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) a += ` ${k}="${v}"`;
+  for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) a += ` ${k}="${esc(v)}"`;
   return inner === null ? `<${tag}${a}/>` : `<${tag}${a}>${inner}</${tag}>`;
 }
 
