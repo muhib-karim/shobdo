@@ -12,7 +12,7 @@ def sync_web_metrics_v2(telemetry: dict[str, Any], repo_root: Path, check_only: 
     m_path = repo_root / "web" / "assets" / "metrics.json"
     metrics = json.loads(m_path.read_text(encoding="utf-8")) if m_path.is_file() else {}
     changed = False
-    for key in ("voice_v2", "sense_v2", "ear_v1", "read_v1", "edge_quant"):
+    for key in ("voice_v2", "sense_v2", "ear_v1", "read_v1", "edge_quant", "wave_c", "rambler_eval"):
         val = telemetry.get(key)
         if val:
             if metrics.get(key) != val:

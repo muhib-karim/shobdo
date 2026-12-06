@@ -1,10 +1,71 @@
 """Command-line entrypoints for Shobdo (`shobdo`, `shobdo-phonology`, `shobdo-voice`, `shobdo-sense`)."""
 
 from __future__ import annotations
-import argparse, json
+import argparse, json, sys
 from pathlib import Path
 from . import EarONNX, ModelHub, Phonology, ReadONNX, SenseONNX, VoiceONNX
 from .server import ShobdoBackend, create_server
+
+SENSE_MODES: tuple[str, ...] = (
+    "<bn>", "<mix>", "<dialect>", "<fix>",
+    "<roman>", "<norm>", "<g2p>", "<en>", "<register>", "<punct>",
+)
+
+
+def _load_backend_from_dir(models_dir: Path | None, threads: int = 1) -> ShobdoBackend:
+    """Auto-load available VoiceONNX, SenseONNX, EarONNX, and ReadONNX engines from models_dir."""
+    backend = ShobdoBackend()
+    if models_dir is None:
+        return backend
+    mdir = Path(models_dir)
+    if not mdir.is_dir():
+        raise FileNotFoundError(f"Models directory does not exist: {mdir}")
+
+    voice_candidates = [
+        mdir / "shobdo-voice-v0.1.onnx",
+        mdir / "shobdo-voice-lite-v0.1.onnx",
+        *sorted(mdir.glob("shobdo-voice*.onnx")),
+    ]
+    voice_path = next((p for p in voice_candidates if p.is_file() and p.with_suffix(".json").is_file()), None)
+    if voice_path is not None:
+        try:
+            backend.voice = VoiceONNX(voice_path, threads=threads)
+        except Exception as exc:
+            print(f"[shobdo serve] warning: failed to load VoiceONNX from {voice_path}: {exc}", file=sys.stderr)
+
+    sense_meta = mdir / "shobdo-sense-meta.json"
+    if sense_meta.is_file() and (mdir / "shobdo-sense-tokenizer.json").is_file():
+        try:
+            meta = json.loads(sense_meta.read_text(encoding="utf-8"))
+            enc_f = mdir / str(meta.get("encoder_file", ""))
+            dec_f = mdir / str(meta.get("decoder_file", ""))
+            if enc_f.is_file() and dec_f.is_file():
+                backend.sense = SenseONNX(mdir, threads=threads)
+        except Exception as exc:
+            print(f"[shobdo serve] warning: failed to load SenseONNX from {mdir}: {exc}", file=sys.stderr)
+
+    ear_candidates = [
+        mdir / "shobdo-ear-fc22-int8.onnx",
+        *sorted(mdir.glob("shobdo-ear*.onnx")),
+    ]
+    ear_path = next((p for p in ear_candidates if p.is_file()), None)
+    if ear_path is not None:
+        try:
+            backend.ear = EarONNX(ear_path, threads=threads)
+        except Exception as exc:
+            print(f"[shobdo serve] warning: failed to load EarONNX from {ear_path}: {exc}", file=sys.stderr)
+
+    try:
+        read_meta_path = mdir / "shobdo-read-meta.json"
+        read_meta = json.loads(read_meta_path.read_text(encoding="utf-8")) if read_meta_path.is_file() else {}
+        det_path = mdir / str(read_meta.get("det_file", "shobdo-read-det-int8.onnx"))
+        rec_path = mdir / str(read_meta.get("rec_file", "shobdo-read-rec-int8.onnx"))
+        if det_path.is_file() and rec_path.is_file():
+            backend.read = ReadONNX(mdir, threads=threads)
+    except Exception as exc:
+        print(f"[shobdo serve] warning: failed to load ReadONNX from {mdir}: {exc}", file=sys.stderr)
+
+    return backend
 
 def _parse(desc: str, text_help: str, *opts: tuple, argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=desc)
@@ -33,7 +94,7 @@ def main_voice(argv: list[str] | None = None) -> None:
 
 def main_sense(argv: list[str] | None = None) -> None:
     a = _parse("Run Shobdo Sense split INT8 ONNX locally on CPU.", "Input text (Banglish, code-mix, regional dialect, or noisy Bangla)",
-               ("--mode", {"choices": ("<bn>", "<mix>", "<dialect>", "<fix>"), "default": "<bn>"}),
+               ("--mode", {"choices": SENSE_MODES, "default": "<bn>"}),
                ("--models-dir", {"type": Path, "default": Path("web/models")}), ("--max-tokens", {"type": int, "default": 128}),
                ("--beam-size", {"type": int, "default": 1}), ("--threads", {"type": int, "default": 1}), argv=argv)
     print(SenseONNX(a.models_dir, threads=a.threads).run(a.text, mode=a.mode, max_new_tokens=a.max_tokens, beam_size=a.beam_size))
@@ -58,7 +119,7 @@ def main(argv: list[str] | None = None) -> None:
 
     p_se = sub.add_parser("sense", help="Run Shobdo Sense neural text engine")
     p_se.add_argument("text")
-    p_se.add_argument("--mode", default="<bn>")
+    p_se.add_argument("--mode", choices=SENSE_MODES, default="<bn>")
     p_se.add_argument("--models-dir", type=Path, default=Path("web/models"))
     p_se.add_argument("--beam-size", type=int, default=1)
     p_se.add_argument("--threads", type=int, default=1)
@@ -76,6 +137,8 @@ def main(argv: list[str] | None = None) -> None:
     p_sv = sub.add_parser("serve", help="Start local OpenAI-compatible HTTP server (127.0.0.1)")
     p_sv.add_argument("--host", default="127.0.0.1")
     p_sv.add_argument("--port", type=int, default=8080)
+    p_sv.add_argument("--models-dir", type=Path, default=None, help="Directory of ONNX models to auto-load into ShobdoBackend")
+    p_sv.add_argument("--threads", type=int, default=1, help="CPU threads per ONNX Runtime session")
 
     p_md = sub.add_parser("models", help="List or fetch registered Shobdo ONNX models")
     p_md.add_argument("--json", action="store_true")
@@ -94,8 +157,10 @@ def main(argv: list[str] | None = None) -> None:
     elif args.cmd == "read":
         print(json.dumps(ReadONNX(args.models_dir, threads=args.threads).read_image(args.image), ensure_ascii=False, indent=2))
     elif args.cmd == "serve":
-        srv = create_server(args.host, args.port, backend=ShobdoBackend())
-        print(f"Shobdo local server listening on http://{args.host}:{args.port}")
+        backend = _load_backend_from_dir(args.models_dir, threads=args.threads)
+        srv = create_server(args.host, args.port, backend=backend)
+        loaded = [name for name, eng in (("voice", backend.voice), ("sense", backend.sense), ("ear", backend.ear), ("read", backend.read)) if eng is not None]
+        print(f"Shobdo local server listening on http://{args.host}:{args.port} (loaded: {', '.join(loaded) or 'none'})")
         srv.serve_forever()
     elif args.cmd == "models":
         hub = ModelHub()

@@ -19,7 +19,13 @@ def load_unified_telemetry(repo_root: Path) -> dict[str, Any]:
     metrics = _read_json(repo_root / "web" / "assets" / "metrics.json")
     inside = _read_json(repo_root / "web" / "assets" / "inside_data.json")
     tdir = repo_root / "results" / "telemetry"
-    ram_override = _read_json(repo_root / "results" / "rambler_eval.json") or _read_json(tdir / "rambler_eval.json")
+    wc = _read_json(tdir / "wave_c_release_eval.json") or (metrics.get("wave_c") or {})
+    ram_override = (
+        _read_json(tdir / "rambler_eval.json")
+        or (wc.get("rambler_zero_shot_beam4") or {})
+        or (wc.get("rambler_zero_shot_greedy") or {})
+        or _read_json(repo_root / "results" / "rambler_eval.json")
+    )
     bundle = TelemetryBundle(
         voice=metrics.get("voice") or {},
         sense=metrics.get("sense") or {},
@@ -32,7 +38,7 @@ def load_unified_telemetry(repo_root: Path) -> dict[str, Any]:
         inside=inside,
     )
     out = bundle.as_dict()
-    if (wc := _read_json(tdir / "wave_c_release_eval.json")):
+    if wc:
         out["wave_c"] = wc
     out["generated_utc"] = metrics.get("generated_utc", "")
     return out

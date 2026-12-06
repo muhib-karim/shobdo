@@ -19,7 +19,13 @@ if (typeof document !== "undefined") {
   const copyBtn = document.getElementById("vt-copy-btn");
   const txEl = document.getElementById("vt-transcript");
   const status = document.getElementById("vt-status");
-  let active = false, stream = null, ctx = null, earEngine = null;
+  let active = false, stream = null, ctx = null, earEngine = null, sessionId = 0, earQueue = Promise.resolve();
+
+  function enqueueEar(fn) {
+    const next = earQueue.then(fn);
+    earQueue = next.catch((e) => { reportDiagnostic("vt-queue", e); return null; });
+    return next;
+  }
 
   async function ensureEar() {
     if (earEngine) return earEngine;
@@ -42,37 +48,43 @@ if (typeof document !== "undefined") {
     btn.addEventListener("click", async () => {
       if (active) {
         active = false;
+        sessionId++;
         btn.textContent = "Start Dictation";
         stream?.getTracks().forEach((t) => t.stop());
         ctx?.close().catch((e) => reportDiagnostic("vt-close", e));
         stream = ctx = null;
+        enqueueEar(() => { earEngine?.reset(); });
         status.textContent = "Stopped (offline mode).";
         return;
       }
       try {
         stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true } });
         ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const sampleRate = ctx.sampleRate;
+        const sid = ++sessionId;
         const src = ctx.createMediaStreamSource(stream);
         const proc = ctx.createScriptProcessor(4096, 1, 1);
         const eng = await ensureEar();
-        eng?.reset();
+        if (eng) enqueueEar(() => { eng.reset(); });
         const chunks = [];
         let n = 0;
         proc.onaudioprocess = (ev) => {
-          if (!active) return;
+          if (!active || sid !== sessionId) return;
           const pcm = new Float32Array(ev.inputBuffer.getChannelData(0));
           chunks.push(pcm); n += pcm.length;
-          if (n >= ctx.sampleRate * 0.64) {
+          if (n >= sampleRate * 0.64) {
             const merged = new Float32Array(n);
             let off = 0;
             for (const c of chunks) { merged.set(c, off); off += c.length; }
             chunks.length = 0; n = 0;
             if (eng) {
-              eng.pushAudioChunk(merged, ctx.sampleRate).then((r) => {
+              enqueueEar(async () => {
+                if (!active || sid !== sessionId) return;
+                const r = await eng.pushAudioChunk(merged, sampleRate);
                 if (r.text && txEl) txEl.value = r.text;
               }).catch((e) => reportDiagnostic("vt-chunk", e));
             } else {
-              const { frames } = buildEarChunkFrames(merged, ctx.sampleRate);
+              const { frames } = buildEarChunkFrames(merged, sampleRate);
               status.textContent = `Listening locally: ${frames} causal log-mel frames/chunk (awaiting Ear ONNX shard).`;
             }
           }

@@ -13,7 +13,9 @@ export interface PhonemizeOptions {
 export interface PhonemizedResult {
   readonly symbols: readonly string[];
   readonly ids: readonly number[];
-  readonly weight: readonly number[];
+  readonly weights: readonly number[];
+  /** @deprecated Alias kept for backward compatibility; prefer `weights` (matches web/src/phonology.js). */
+  readonly weight?: readonly number[];
   readonly unknown: readonly string[];
 }
 

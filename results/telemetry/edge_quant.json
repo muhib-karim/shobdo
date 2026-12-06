@@ -2,8 +2,12 @@
   "gpu_verified_on": "Tesla T4",
   "elapsed_s": 311.1,
   "sense_v2_enc_mb": 17.17,
-  "ear_fc22_int8_mb": 23.84,
-  "ear_cpu_1t_rtf": 0.0223,
-  "read_total_int8_mb": 5.11,
-  "read_10line_page_ms": 148.55
+  "ear_fc22_int8_mb": 23.91,
+  "ear_cpu_1t_rtf": 0.0261,
+  "read_total_int8_mb": 6.2,
+  "read_10line_page_ms": 141.82,
+  "all_shards_under_30mb": true,
+  "max_shard_bytes": 26942646,
+  "voice_v2_lite_safe_int8_mb": 9.09,
+  "sense_v2_total_mb": 17.17
 }

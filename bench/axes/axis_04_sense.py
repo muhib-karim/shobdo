@@ -16,8 +16,12 @@ BANGLAT5_VASHANTOR_CER = {
 
 def run() -> dict:
     s2 = _load_telemetry("sense_v2.json") or {}
+    wc = _load_telemetry("wave_c_release_eval.json") or {}
+    ram_wc = wc.get("rambler_zero_shot_beam4") or wc.get("rambler_zero_shot_greedy") or {}
+    ram_tel = _load_telemetry("rambler_eval.json") or {}
     ram_p = REPO_ROOT / "results" / "rambler_eval.json"
-    ram = json.loads(ram_p.read_text(encoding="utf-8")) if ram_p.is_file() else {}
+    ram_leg = json.loads(ram_p.read_text(encoding="utf-8")) if ram_p.is_file() else {}
+    ram = ram_wc or ram_tel or ram_leg
     vash = (s2.get("benchmarks") or {}).get("vashantor_dialect_bn") or {}
     by_reg = vash.get("by_region") or {}
     beats_t5 = {

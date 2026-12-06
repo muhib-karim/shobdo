@@ -64,10 +64,17 @@ class VoiceONNX:
                 raise ValueError(f"Voice frontend_fingerprint mismatch: model={meta_fp!r}, runtime={exp_fp!r}")
         self.session = _ort_session(self.model_path, threads)
 
+    _VOICE_ALIASES = {"female": "in_female", "male": "in_male"}
+
     def speak(self, text: str, voice: str = "female", speed: float = 1.0, pitch_shift: float = 0.0, pitch_range: float = 1.0, normalize: bool = False):
         import numpy as np
         voices = self.meta["voices"]
-        if voice not in voices: raise ValueError(f"Unknown voice {voice!r}; expected one of {voices}")
+        if voice not in voices:
+            alias = self._VOICE_ALIASES.get(voice)
+            if alias is not None and alias in voices:
+                voice = alias
+            else:
+                raise ValueError(f"Unknown voice {voice!r}; expected one of {voices}")
         ph = phonemize(text, mode="phonological", rules="v2" if self.symbol_schema >= 2 else "v1", schema=self.symbol_schema, normalize=normalize)
         validate_schema_ids(ph.ids, expected_schema=self.symbol_schema)
         audio, _ = self.session.run(None, {

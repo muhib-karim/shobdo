@@ -6,6 +6,7 @@
 
 import { normalizeText } from "./normalizer.js";
 import { PHONOLOGY_V2_DATA } from "./phonology_v2_data.js";
+import { pyJsonDumpsSorted, sha256HexSync } from "./shared.js";
 
 export const PAD = "<pad>";
 export const BOS = "<bos>";
@@ -858,7 +859,12 @@ export function splitUtterances(text, maxTokens = 200, { rules = "v2", normalize
   return chunks;
 }
 
-export const VOICE_FRONTEND_FINGERPRINT = "c9f5b3068331a4c31d5fbe977545d5c0885629a0034d45c4de68340e7417990d";
+export const VOICE_FRONTEND_FINGERPRINT = sha256HexSync(
+  pyJsonDumpsSorted({ frontend: "shobdo-bn", frontend_version: 1, symbols: SYMBOLS_V1 })
+);
+export const VOICE_FRONTEND_FINGERPRINT_V2 = sha256HexSync(
+  pyJsonDumpsSorted({ frontend: "shobdo-bn", frontend_version: 2, symbols: SYMBOLS_V2 })
+);
 
 export function traceText(text, { rules = "v2", schema = 1, normalize = false } = {}) {
   const cleaned = normalize

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="theme-color" content="#0B132B" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co; worker-src 'self' blob:;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://github.com https://objects.githubusercontent.com https://release-assets.githubusercontent.com; worker-src 'self' blob:;" />
   <title>Inside Shobdo | Acoustic &amp; Mechanistic X-Ray Lab</title>
   <meta name="description" content="Inspect every internal stage of Shobdo Voice locally in your browser: Bengali schwa deletion, phoneme duration ribbon, live 24 kHz FFT spectrogram, 22-point sublayer lesion sweep, 46-phoneme PCA, and weight effective rank." />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" /><link rel="manifest" href="./manifest.webmanifest" />
@@ -35,13 +35,14 @@
     <div class="workspace-head">
       <h1>Inside X-Ray Lab v2: Trace all four Bangla neural modalities</h1>
       <p>Inspect Voice phoneme durations and 24 kHz FFT spectrograms, Sense Loop-2 dialect CKA trajectories, Ear CTC spike ribbons, and Read OCR line-box confidence overlays locally in your browser.</p>
-      <div class="segmented" role="tablist" aria-label="Inside Lab modality tabs">
-        <button type="button" data-inside-modality="voice" aria-pressed="true">Voice</button>
-        <button type="button" data-inside-modality="sense" aria-pressed="false">Sense</button>
-        <button type="button" data-inside-modality="ear" aria-pressed="false">Ear</button>
-        <button type="button" data-inside-modality="read" aria-pressed="false">Read</button>
+      <div class="segmented" role="tablist" aria-label="Inside Lab modality tabs" id="inside-modality-tabs">
+        <button type="button" role="tab" id="inside-tab-voice" data-inside-modality="voice" aria-selected="true" aria-controls="inside-panel-voice" tabindex="0">Voice</button>
+        <button type="button" role="tab" id="inside-tab-sense" data-inside-modality="sense" aria-selected="false" aria-controls="inside-panel-sense" tabindex="-1">Sense</button>
+        <button type="button" role="tab" id="inside-tab-ear" data-inside-modality="ear" aria-selected="false" aria-controls="inside-panel-ear" tabindex="-1">Ear</button>
+        <button type="button" role="tab" id="inside-tab-read" data-inside-modality="read" aria-selected="false" aria-controls="inside-panel-read" tabindex="-1">Read</button>
       </div>
     </div>
+    <div id="inside-panel-voice" role="tabpanel" aria-labelledby="inside-tab-voice" data-inside-panel="voice">
     <section class="section-wrap">
       <div class="studio-shell studio-panel active">
         <div class="controls-row">
@@ -116,15 +117,6 @@
         <div id="inside-rank-box" class="table-wrap"></div>
       </div>
     </section>
-    <section class="section-wrap" id="inside-4family-section">
-      <h2 class="section-title">Unified 4-family mechanistic X-Ray (Voice, Sense, Ear, Read)</h2>
-      <p class="section-desc">Live cross-family interpretability telemetry loaded directly from <code>assets/inside_data.v2.json</code>: Sense Loop-2 regional trajectory CKA, Ear FC22 CTC emission spike ribbon, Voice v2 weight rank utilization, and Read OCR latency.</p>
-      <div class="editorial-split">
-        <div class="viz-surface"><h3>Sense v2 per-loop linear CKA trajectory</h3><div id="inside-v2-sense-svg">Loading...</div><p id="inside-v2-sense-meta" class="status-line"></p></div>
-        <div class="viz-surface"><h3>Ear FC22 streaming CTC spike ribbon</h3><div id="inside-v2-ear-svg">Loading...</div><p id="inside-v2-ear-meta" class="status-line"></p></div>
-      </div>
-      <div id="inside-v2-summary-table" class="table-wrap" style="margin-top:1rem;"></div>
-    </section>
     <section class="section-wrap" id="inside-confusion-section" hidden>
       <div class="controls-row">
         <div>
@@ -138,6 +130,33 @@
         <p id="inside-confusion-readout" class="status-line">Hover or click any matrix cell to inspect expected vs predicted phoneme counts.</p>
       </div>
       <div id="inside-confusion-table" class="table-wrap"></div>
+    </section>
+    </div>
+    <section class="section-wrap" id="inside-panel-sense" role="tabpanel" aria-labelledby="inside-tab-sense" data-inside-panel="sense" hidden>
+      <h2 class="section-title">Shobdo Sense v2 mechanistic X-Ray (Loop-2 dialect head &amp; CKA trajectory)</h2>
+      <p class="section-desc">Layer-wise linear CKA across recurrent encoder loops and held-out Vashantor Loop-2 regional dialect accuracy loaded from <code>assets/inside_data.v2.json</code>.</p>
+      <div class="editorial-split">
+        <div class="viz-surface"><h3>Sense v2 per-loop linear CKA trajectory</h3><div id="inside-v2-sense-svg">Loading...</div><p id="inside-v2-sense-meta" class="status-line"></p></div>
+        <div id="inside-v2-sense-regions" class="table-wrap"></div>
+      </div>
+    </section>
+    <section class="section-wrap" id="inside-panel-ear" role="tabpanel" aria-labelledby="inside-tab-ear" data-inside-panel="ear" hidden>
+      <h2 class="section-title">Shobdo Ear FC22 streaming ASR X-Ray (CTC spike ribbon &amp; held-out splits)</h2>
+      <p class="section-desc">Non-blank CTC token emission spikes, blank ratio, 0.97 MB rolling cache telemetry, and per-split FP32 vs streaming INT8 ASR metrics.</p>
+      <div class="viz-surface"><h3>Ear FC22 streaming CTC spike ribbon</h3><div id="inside-v2-ear-svg">Loading...</div><p id="inside-v2-ear-meta" class="status-line"></p></div>
+      <div id="inside-v2-ear-splits" class="table-wrap" style="margin-top:1rem;"></div>
+    </section>
+    <section class="section-wrap" id="inside-panel-read" role="tabpanel" aria-labelledby="inside-tab-read" data-inside-panel="read" hidden>
+      <h2 class="section-title">Shobdo Read Bangla OCR X-Ray (DBNet-Lite + SVTR-CTC &amp; XSS-proof overlay)</h2>
+      <p class="section-desc">SGM-stripped SVTR recognizer footprint, 10-line page CPU latency, per-split CER vs Tesseract <code>ben</code>, and live XSS-proof confidence badge overlay.</p>
+      <p id="inside-v2-read-meta" class="status-line"></p>
+      <div id="inside-v2-read-splits" class="table-wrap" style="margin-top:0.75rem;"></div>
+      <div class="viz-surface" style="margin-top:1rem;"><h3>Held-out line confidence overlay (strictly textContent)</h3><div id="inside-v2-read-overlay">Loading...</div></div>
+    </section>
+    <section class="section-wrap" id="inside-4family-section">
+      <h2 class="section-title">Unified 4-family mechanistic summary (Voice, Sense, Ear, Read)</h2>
+      <p class="section-desc">Cross-family edge footprint and telemetry loaded directly from <code>assets/inside_data.v2.json</code>. Use the modality tabs above to inspect each model family in detail.</p>
+      <div id="inside-v2-summary-table" class="table-wrap" style="margin-top:1rem;"></div>
     </section>
   </main>
   <footer class="site-footer"><div class="footer-inner">

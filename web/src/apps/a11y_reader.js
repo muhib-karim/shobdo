@@ -55,7 +55,7 @@ if (typeof document !== "undefined") {
               ort.InferenceSession.create(`../models/${meta.det_file || "shobdo-read-det-int8.onnx"}`, { executionProviders: ["wasm"] }),
               ort.InferenceSession.create(`../models/${meta.rec_file || "shobdo-read-rec-int8.onnx"}`, { executionProviders: ["wasm"] }),
             ]);
-            const eng = new ReadONNXEngine(ort, detS, recS);
+            const eng = new ReadONNXEngine(ort, detS, recS, { meta });
             const lines = await eng.recognizeDocument(rgb, bmp.width, bmp.height, f.size);
             textEl.value = lines.map((l) => l.text).join("\n");
             if (statusEl) statusEl.textContent = `Extracted ${lines.length} line(s) offline via Shobdo Read.`;

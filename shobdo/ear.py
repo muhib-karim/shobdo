@@ -8,7 +8,8 @@ from pathlib import Path
 import struct
 import wave
 
-from shobdo_ear.frontend import SR, ctc_greedy_decode, extract_log_mel, resample_fir
+from shobdo_ear import EarConfig
+from shobdo_ear.frontend import LOG_FLOOR, SR, ctc_greedy_decode, extract_log_mel, resample_fir
 
 
 def _decode_audio_input(audio) -> tuple[list[float], int]:
@@ -36,24 +37,24 @@ class EarONNX:
 
     def __init__(self, model_path: str | Path = "web/models/shobdo-ear-fc22-int8.onnx", threads: int = 1):
         self.model_path = Path(model_path)
-        meta_path = self.model_path.with_suffix(".json")
-        self.meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+        cand_meta = [self.model_path.parent / "shobdo-ear-meta.json", self.model_path.with_suffix(".json")]
+        meta_path = next((p for p in cand_meta if p.is_file()), None)
+        self.meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path else {}
         self.pieces: list[str] = self.meta.get("pieces", ["<blank>"])
         import onnxruntime as ort
 
         opts = ort.SessionOptions()
         opts.intra_op_num_threads, opts.inter_op_num_threads = threads, 1
         self.session = ort.InferenceSession(str(self.model_path), opts, providers=["CPUExecutionProvider"])
+        self._input_names = [inp.name for inp in self.session.get_inputs()]
+        self._cache_names = [n for n in self._input_names if n != "mel"]
 
     def reset_caches(self):
         import numpy as np
 
-        shapes = self.meta.get("cache_shapes", {
-            "cache_k": [16, 1, 4, 24, 64],
-            "cache_v": [16, 1, 4, 24, 64],
-            "cache_conv": [16, 1, 256, 8],
-        })
-        return {k: np.zeros(tuple(v), dtype=np.float32) for k, v in shapes.items()}
+        defaults = EarConfig().cache_shapes()
+        shapes = self.meta.get("cache_shapes", defaults)
+        return {k: np.zeros(tuple(shapes.get(k, defaults[k])), dtype=np.float32) for k in self._cache_names}
 
     def transcribe(self, audio, sample_rate: int = SR) -> str:
         import numpy as np
@@ -67,19 +68,29 @@ class EarONNX:
         frames, _ = extract_log_mel(pcm16)
         if not frames:
             return ""
+        mel = np.asarray(frames, dtype=np.float32)
+        if (m_mean := self.meta.get("mel_mean")) and (m_inv := self.meta.get("mel_inv_std")):
+            mean_v = np.asarray(m_mean, dtype=np.float32)
+            inv_v = np.asarray(m_inv, dtype=np.float32)
+            mel = (mel - mean_v[None, :]) * inv_v[None, :]
+            pad_vec = ((float(LOG_FLOOR) - mean_v) * inv_v).astype(np.float32)
+        else:
+            pad_vec = np.full((mel.shape[1],), float(LOG_FLOOR), dtype=np.float32)
         chunk_frames = int(self.meta.get("chunk_mel_frames", 32))
         caches = self.reset_caches()
         ids: list[int] = []
-        for st in range(0, len(frames), chunk_frames):
-            chunk = frames[st : st + chunk_frames]
+        raw_len = len(mel)
+        for st in range(0, raw_len, chunk_frames):
+            chunk = mel[st : st + chunk_frames]
             if len(chunk) < chunk_frames:
-                chunk = chunk + [[0.0] * len(chunk[0]) for _ in range(chunk_frames - len(chunk))]
-            feed = {"mel": np.asarray([chunk], dtype=np.float32), **caches}
+                pad_n = chunk_frames - len(chunk)
+                chunk = np.concatenate((chunk, np.broadcast_to(pad_vec[None, :], (pad_n, mel.shape[1]))), axis=0)
+            feed = {"mel": chunk[None, :, :], **caches}
             outs = self.session.run(None, feed)
             log_probs = outs[0][0]
-            caches = {"cache_k": outs[1], "cache_v": outs[2], "cache_conv": outs[3]}
+            caches = {k: outs[i + 1] for i, k in enumerate(self._cache_names)}
             ids.extend(int(x) for x in np.argmax(log_probs, axis=-1).tolist())
-        return ctc_greedy_decode(ids, self.pieces)
+        return ctc_greedy_decode(ids[: max(raw_len // 8, 1)], self.pieces)
 
 
 __all__ = ["EarONNX"]

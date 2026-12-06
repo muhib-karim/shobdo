@@ -2,18 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="theme-color" content="#0B132B" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co; worker-src 'self' blob:;" />
-  <title>Shobdo (শব্দ) | Private Local Bangla Speech &amp; Script Intelligence</title>
-  <meta name="description" content="Two compact open-source Bangla neural models running 100% locally in your browser via ONNX Runtime Web: Shobdo Voice (24 kHz Bengali TTS) and Shobdo Sense (Banglish, code-mix, 5 regional dialects, and dictation repair)." />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://github.com https://objects.githubusercontent.com https://release-assets.githubusercontent.com; worker-src 'self' blob:;" />
+  <title>Shobdo (শব্দ) v1.0.0 | Private Local Bangla Voice, Sense, Ear &amp; Read</title>
+  <meta name="description" content="Shobdo v1.0.0: four compact Apache-2.0 Bangla neural families running 100% locally in your browser via ONNX Runtime Web: Voice (24 kHz TTS), Sense (10-mode script &amp; dialect intelligence), Ear (16 kHz streaming ASR), and Read (offline Bangla OCR)." />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" /><link rel="manifest" href="./manifest.webmanifest" />
   <link rel="canonical" href="https://muhib-karim.github.io/shobdo/" />
   <meta property="og:type" content="website" /><meta property="og:site_name" content="Shobdo" /><meta property="og:locale" content="en_US" />
   <meta property="og:url" content="https://muhib-karim.github.io/shobdo/" />
-  <meta property="og:title" content="Shobdo (শব্দ) | Private Local Bangla Speech &amp; Script Intelligence" />
-  <meta property="og:description" content="Two compact open-source Bangla neural models running 100% locally in your browser via ONNX Runtime Web: Shobdo Voice (24 kHz Bengali TTS) and Shobdo Sense (Banglish, code-mix, 5 regional dialects, and dictation repair)." />
+  <meta property="og:title" content="Shobdo (শব্দ) v1.0.0 | Private Local Bangla Voice, Sense, Ear &amp; Read" />
+  <meta property="og:description" content="Shobdo v1.0.0: four compact Apache-2.0 Bangla neural families running 100% locally in your browser via ONNX Runtime Web: Voice (24 kHz TTS), Sense (10-mode script &amp; dialect intelligence), Ear (16 kHz streaming ASR), and Read (offline Bangla OCR)." />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="Shobdo (শব্দ) | Private Local Bangla Speech &amp; Script Intelligence" />
-  <meta name="twitter:description" content="Two compact open-source Bangla neural models running 100% locally in your browser via ONNX Runtime Web: Shobdo Voice (24 kHz Bengali TTS) and Shobdo Sense." />
+  <meta name="twitter:title" content="Shobdo (শব্দ) v1.0.0 | Private Local Bangla Voice, Sense, Ear &amp; Read" />
+  <meta name="twitter:description" content="Shobdo v1.0.0: private local Bangla Voice (TTS), Sense (script &amp; dialects), Ear (streaming ASR), and Read (OCR) in your browser via ONNX Runtime Web." />
   <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
@@ -60,11 +60,20 @@
           <div class="controls-row">
             <div class="control-group">
               <span class="field-label">Voice</span>
-              <div class="segmented" role="group" aria-label="Speaker voice"><button type="button" data-voice="female" aria-pressed="true">Female</button><button type="button" data-voice="male" aria-pressed="false">Male</button></div>
+              <div class="segmented" role="group" aria-label="Speaker voice" id="voice-speaker-group">
+                <button type="button" data-voice="female" data-voice-v1="1" aria-pressed="true">Female</button>
+                <button type="button" data-voice="male" data-voice-v1="1" aria-pressed="false">Male</button>
+                <button type="button" data-voice="in_female" data-voice-v2="1" aria-pressed="false" hidden>bn-IN Female</button>
+                <button type="button" data-voice="in_male" data-voice-v2="1" aria-pressed="false" hidden>bn-IN Male</button>
+                <button type="button" data-voice="bd_female" data-voice-v2="1" aria-pressed="false" hidden>bn-BD Female</button>
+                <button type="button" data-voice="bd_male" data-voice-v2="1" aria-pressed="false" hidden>bn-BD Male</button>
+              </div>
               <label class="field-label" for="voice-variant">Model</label>
               <select id="voice-variant" class="select-control" aria-label="Voice model variant">
                 <option value="full">Full flagship (4.53M)</option>
                 <option value="lite" id="opt-voice-lite" disabled>Pruned Lite SE-FiLM (3.94M, 45x CPU)</option>
+                <option value="v2-lite-int8" id="opt-voice-v2-lite" disabled hidden>Voice v2 Lite Safe-INT8 (bn-IN + bn-BD)</option>
+                <option value="v2-pro-int8" id="opt-voice-v2-pro" disabled hidden>Voice v2 Pro Safe-INT8 (bn-IN + bn-BD)</option>
               </select>
               <label class="slider-wrap"><span>Pace</span><input id="voice-speed" type="range" min="0.75" max="1.35" step="0.05" value="1.0" /><span id="voice-speed-val" class="tabular">1.00×</span></label>
             </div>
@@ -96,11 +105,17 @@
           <div class="controls-row">
             <div class="control-group">
               <span class="field-label">Mode</span>
-              <div class="segmented" role="group" aria-label="Shobdo Sense task mode">
+              <div class="segmented" role="group" aria-label="Shobdo Sense task mode" id="sense-mode-group" style="flex-wrap:wrap;">
                 <button type="button" data-sense-mode="<bn>" aria-pressed="true">Banglish to Bangla</button>
                 <button type="button" data-sense-mode="<mix>" aria-pressed="false">Code-mix BN+EN</button>
                 <button type="button" data-sense-mode="<dialect>" aria-pressed="false">Regional dialect</button>
                 <button type="button" data-sense-mode="<fix>" aria-pressed="false">Dictation fix</button>
+                <button type="button" data-sense-mode="<roman>" data-sense-v2="1" aria-pressed="false" disabled hidden>Romanize</button>
+                <button type="button" data-sense-mode="<norm>" data-sense-v2="1" aria-pressed="false" disabled hidden>Normalize</button>
+                <button type="button" data-sense-mode="<g2p>" data-sense-v2="1" aria-pressed="false" disabled hidden>Phonemes (G2P)</button>
+                <button type="button" data-sense-mode="<en>" data-sense-v2="1" aria-pressed="false" disabled hidden>Bangla to English</button>
+                <button type="button" data-sense-mode="<register>" data-sense-v2="1" aria-pressed="false" disabled hidden>Sadhu to Chalit</button>
+                <button type="button" data-sense-mode="<punct>" data-sense-v2="1" aria-pressed="false" disabled hidden>Punctuate</button>
               </div>
             </div>
             <div class="control-group"><label class="field-label" for="sense-preset">Example</label><select id="sense-preset" class="select-control"></select></div>
@@ -141,9 +156,9 @@
         </div>
         <div class="studio-panel" id="panel-read" role="tabpanel" aria-labelledby="tab-read">
           <p class="panel-lead">Offline Bangla OCR (DBNet-Lite + SVTR-LCNet CTC, under 12 MB INT8) with anisotropic diacritic unclipping, strict 16 MP / 10 MB memory caps, and confidence-gated Sense repair.</p>
-          <div class="action-bar">
+          <div class="action-bar" id="read-dropzone" tabindex="0" aria-label="Drop or paste a Bengali document image">
             <input id="read-file-input" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Upload Bengali document image" />
-            <span id="read-status" class="status-line">Upload, paste, or drop a Bengali document image (max 16 MP / 10 MB)</span>
+            <span id="read-status" class="status-line">Upload, paste (Ctrl+V / Cmd+V), or drag-and-drop a Bengali document image (max 16 MP / 10 MB)</span>
           </div>
           <canvas id="read-preview-canvas" width="480" height="120" style="max-width:100%;border:1px solid var(--border);border-radius:8px;margin-bottom:0.75rem;" hidden></canvas>
           <div id="read-output-box" class="sense-output-area">Upload or paste an image above to extract canonical NFC Bangla locally.</div>

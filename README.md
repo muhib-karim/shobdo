@@ -22,14 +22,14 @@
 | **Shobdo Voice (Full)** (`shobdo-voice-v0.1.onnx`) | **4.53M** | **22.55 MB** (FP32 ONNX) | **34.7x real-time** | 24 kHz Bengali TTS (Female + Male), deterministic schwa deletion & vowel harmony, source-filter synthesis, adversarial GAN + Bangla DSP Polish | Apache-2.0 |
 | **Shobdo Voice Lite (Pruned SE-FiLM)** (`shobdo-voice-lite-v0.1.onnx`) | **3.94M** | **20.07 MB** (FP32 ONNX) | **45.3x real-time** | Mechanistically pruned acoustic stack (0 acoustic attentions) + dilated DW-conv & masked global SE FiLM for ultra-fast edge synthesis | Apache-2.0 |
 | **Shobdo Sense** (`shobdo-sense-*-int8.onnx`) | **45.23M** | **47.37 MB** (2 INT8 files `<30 MB`) | **87.4 tok/s** | `5x4` looped encoder (20 effective layers) + 8L Flan-T5 decoder: Banglish (`<bn>`), Code-Mix BN+EN (`<mix>`), 5 BD Dialects -> Std Bangla + EN (`<dialect>`), ASR/Spelling Repair (`<fix>`), plus v2 10-mode Loop-2 region head | Apache-2.0 |
-| **Shobdo Voice v2.0** (`Safe-INT8` `bn-IN` + `bn-BD`) | **3.97M** | **9.09 MB** (Safe-INT8) | **27.2x real-time** | 67-symbol bilingual schema v2, multi-locale FiLM (`bn-IN` + `bn-BD`), Nasal/Flap/Margin losses, streaming SSML-Lite, 4 FP32 DSP nodes preserved | Apache-2.0 |
+| **Shobdo Voice v2.0** (`Safe-INT8` `bn-IN` + `bn-BD`) | **3.97M** | **9.09 MB** (Safe-INT8) | **27.2x real-time** | 67-symbol bilingual schema v2, multi-locale FiLM (`bn-IN` + `bn-BD`), Nasal/Flap/Margin losses, streaming SSML-Lite, all DSP vocoder projection nodes preserved in FP32 | Apache-2.0 |
 | **Shobdo Ear (`ShobdoEar-FC22`)** (`shobdo-ear-fc22-int8.onnx`) | **20.56M** | **23.91 MB** (Selective INT8) | **8.26 ms/chunk** (0.0261 RTF) | Cache-aware streaming 16 kHz FastConformer + SC-CTC Bangla+Banglish ASR (`<2.1 MB` cache RAM, `0` `ConvInteger` ops) | Apache-2.0 |
 | **Shobdo Read** (`DBNet-Lite` + `SVTR-LCNet` OCR) | **2.86M** | **6.19 MB** (Det+Rec `<12 MB`) | **141.82 ms/10-line page** | Anisotropic Bengali diacritic line detector + SGM-stripped 1-pass CTC recognizer solving visual-left *kars* (`0` SGM nodes, confidence-gated Sense `<fix>`) | Apache-2.0 |
 
 ### Live Production Site & Turnkey Offline Apps (GitHub Pages, Zero Backend)
 
 - **Interactive Studio Pro v2 (Voice + Sense + Ear ASR + Read OCR + Multimodal Pipeline + Phonology Lab):** [muhib-karim.github.io/shobdo](https://muhib-karim.github.io/shobdo/)
-- **5 Turnkey Offline Bangla Apps:** [Dialect Translator](web/apps/dialect-translator.html) · [Audiobook Narrator](web/apps/narrator.html) · [Banglish IME Sandbox](web/apps/ime-sandbox.html) · [Voice Typing](web/apps/voice-typing.html) · [Accessibility Reader](web/apps/a11y-reader.html)
+- **5 Turnkey Offline Bangla Apps:** [Dialect Translator](https://muhib-karim.github.io/shobdo/apps/dialect-translator.html) · [Audiobook Narrator](https://muhib-karim.github.io/shobdo/apps/narrator.html) · [Banglish IME Sandbox](https://muhib-karim.github.io/shobdo/apps/ime-sandbox.html) · [Voice Typing](https://muhib-karim.github.io/shobdo/apps/voice-typing.html) · [Accessibility Reader](https://muhib-karim.github.io/shobdo/apps/a11y-reader.html)
 - **Inside X-Ray Lab v2 (Live 24 kHz Radix-2 FFT Spectrogram, 22-Point Lesion Sweep, Loop-2 CKA & Ear CTC Spikes):** [muhib-karim.github.io/shobdo/inside.html](https://muhib-karim.github.io/shobdo/inside.html)
 - **Interactive Benchmarks & Scaling Explorer:** [muhib-karim.github.io/shobdo/benchmarks.html](https://muhib-karim.github.io/shobdo/benchmarks.html)
 - **Searchable Developer Docs (Python, `@shobdo/*` TypeScript, Android/Kotlin, OpenAI `shobdo serve`):** [muhib-karim.github.io/shobdo/docs.html](https://muhib-karim.github.io/shobdo/docs.html)
@@ -197,10 +197,23 @@ Evaluated strictly zero-shot on `Rambler-Bangla tests/dictation/bangla_eval.json
 ### 7. Shobdo v1.0 Four-Modality Edge Platform Telemetry (Voice v2, Sense v2, Ear ASR, Read OCR)
 
 - **Phonology v2.0 + 10-Stage `shobdo_norm` Forced-Alignment Lift (240 real IndicTTS clips):** `75.83%` -> **`78.75%`**.
-- **Shobdo Voice v2.0 Safe-INT8:** **`9.09 MB`** at **`27.2x`** 1-thread CPU RTF (`4` DSP nodes preserved in FP32).
-- **Shobdo Sense v2.0 (10 Modes + Loop-2 Region Head):** Loop-2 5-region accuracy **`82.13%`** (`0` leakage violations).
-- **Shobdo Ear (`ShobdoEar-FC22` Streaming ASR):** **`23.91 MB`** selective INT8 (`0` `ConvInteger`), **`8.26 ms`** per 320 ms chunk (**`0.0261` RTF**) | FLEURS-bn WER **`89.15%`** | SUBAK.KO `bn-BD` WER **`77.0%`**.
+- **Shobdo Voice v2.0 Safe-INT8:** **`9.09 MB`** at **`27.2x`** 1-thread CPU RTF (4 DSP vocoder projection nodes preserved in FP32).
+- **Shobdo Sense v2.0 (10 Modes + Loop-2 Region Head):** Loop-2 5-region accuracy **`82.13%`** (`0` leakage violations) | Pure-INT8 enc `0.42 + 16.75 MB` (`17.17 MB` total).
+- **Shobdo Ear (`ShobdoEar-FC22` Streaming ASR):** **`23.91 MB`** selective INT8 (`0` `ConvInteger`), **`8.26 ms`** per 320 ms chunk (**`0.0261` RTF**) | FLEURS-bn WER **`89.15%`** | SUBAK.KO `bn-BD` WER **`77.0%`** | IndicTTS `bn-IN` WER **`79.06%`**.
 - **Shobdo Read (`DBNet-Lite` + `SVTR-LCNet` OCR):** **`6.19 MB`** total INT8 (`0` SGM nodes), **`141.82 ms`** per 10-line page | UI CER **`1.74%`**, Printed CER **`2.56%`** vs Tesseract `13.45%`.
+- **AutoResearch Frontier (`5` logged runs in [docs/AUTORESEARCH_LOG.md](docs/AUTORESEARCH_LOG.md)):** `ear` `EXP-EAR-002` (`subakko_stream_int8_cer_pct=40.87`) · `read` `EXP-READ-001` (`printed_int8_cer_pct=2.56`) · `sense` `EXP-SENSE-000` (`vashantor_cer_pct=10.67`) · `voice` `EXP-VOICE-000` (`bangla_asr_per_pct=7.81`).
+
+<p align="center"><img src="docs/charts/v2_edge_sizes.svg" alt="Shobdo v1.0 4-modality ONNX edge artifact sizes (<30 MB cap)" width="92%" /></p>
+
+<p align="center"><img src="docs/charts/v2_voice_per.svg" alt="Shobdo Voice BanglaASR PER comparison" width="92%" /></p>
+
+<p align="center"><img src="docs/charts/v2_sense_dialects.svg" alt="Shobdo Sense 5-region Bangladeshi dialect CER" width="92%" /></p>
+
+<p align="center"><img src="docs/charts/v2_ear_footprint.svg" alt="Shobdo Ear FC22 streaming ASR footprint and held-out WER" width="92%" /></p>
+
+<p align="center"><img src="docs/charts/v2_read_footprint.svg" alt="Shobdo Read Bangla OCR vs Tesseract 5 ben" width="92%" /></p>
+
+<p align="center"><img src="docs/charts/v2_interp_lesion.svg" alt="Shobdo Voice sublayer lesion sweep" width="92%" /></p>
 
 ---
 
@@ -233,7 +246,7 @@ python3 -m http.server 8080 --directory web
 python3 scripts/verify_js_parity.py
 python3 scripts/build_report.py --check
 python3 -m unittest discover -s tests -v
-python3 scripts/export_rambler_bundle.py --models-dir web/models --output dist/v0.3.0 --release-tag v0.3.0 --include-voice
+python3 scripts/export_rambler_bundle.py --models-dir web/models --output dist/v1.0.0 --release-tag v1.0.0 --include-all
 ```
 
 ---
@@ -242,20 +255,29 @@ python3 scripts/export_rambler_bundle.py --models-dir web/models --output dist/v
 
 | Path | Purpose |
 | :--- | :--- |
-| `shobdo/` | Unified Python SDK (`Phonology`, `VoiceONNX`, `SenseONNX`) and CLI entrypoints |
-| `shobdo_voice/` | 4.53M / 3.94M Lite source-filter TTS architecture, Bengali phonology, CTC aligner, GAN trainer, ONNX exporter |
-| `shobdo_sense/` | Looped articulatory encoder + 8L Flan-T5 decoder, R-Drop/SWA trainer, Beam-4, `<30 MB` INT8 ONNX exporter |
-| `web/` | Production multi-page static site (`index.html`, `inside.html`, `benchmarks.html`, `docs.html`) + WASM ONNX engines |
+| `shobdo/` | Zero-dependency Python SDK (`Phonology`, `VoiceONNX`, `SenseONNX`, `EarONNX`, `ReadONNX`), OpenAI-compatible local server (`shobdo serve`), and CLI entrypoints |
+| `shobdo_norm/` | Deterministic 10-stage Bangla text normalizer (South-Asian numbers, Taka currency, dates, units, honorifics, Latin loanwords) |
+| `shobdo_voice/` | 24 kHz source-filter TTS (v0.3 Full/Lite + v2.0 `bn-IN`/`bn-BD` 67-symbol bilingual schema, Nasal/Flap/Margin losses, Safe-INT8, SSML-Lite) |
+| `shobdo_sense/` | Looped articulatory encoder + 8L Flan-T5 decoder (v0.3 4-mode & v2.0 10-mode Loop-2 region head, Myers stitcher, `<30 MB` Pure-INT8) |
+| `shobdo_ear/` | `ShobdoEar-FC22` cache-aware 16 kHz streaming FastConformer + SC-CTC Bangla/Banglish ASR (`<25 MB` Selective INT8, `0` `ConvInteger`) |
+| `shobdo_read/` | `DBNet-Lite` anisotropic line detector + SGM-stripped `SVTR-LCNet` Bangla OCR (`<12 MB` total INT8, `0` SGM nodes) |
+| `shobdo_interp/` | Unified 4-family mechanistic interpretability toolkit (Roy-Vetterli effective rank, looped-encoder CKA, lesion sweeps, CTC spikes) |
+| `bench/` | `Shobdo-Bench v1.0` 8-axis reproducible evaluation harness with paired bootstrap 95% CIs and SHA-256 lockfile verification |
+| `autoresearch/` | Fixed-budget keep/discard AutoResearch protocol (`program.md`) and chronological experiment ledger (`results.tsv`) |
+| `paper/` | Zero-manual-numbers LaTeX manuscript (`shobdo_paper.tex`) with CI-checked generated macros and tables |
+| `packages/` | Strict TypeScript workspaces (`@shobdo/phonology`, `@shobdo/web`, `@shobdo/node`) sharing golden parity vectors |
+| `android/` | Android/Kotlin offline SDK (`android/shobdo-android/`) and `Rambler-Bangla` manifest integration |
+| `web/` | Production multi-page static PWA (`index.html`, `inside.html`, `benchmarks.html`, `docs.html`, `apps/*.html`) + WASM ONNX engines |
 | `examples/` | Runnable Python quickstarts (phonology, Voice ONNX, Sense ONNX, end-to-end Banglish-to-Speech chain) |
-| `notebooks/` | Interactive Google Colab / Jupyter notebooks (quickstart CPU inference & mechanistic interpretability telemetry) |
-| `scripts/` | Extreme training runners, Dual-ASR + DTW MCD acoustic evaluators, SVG chart & report generators, Android bundler |
-| `tests/` | Phonology, Sense front-end, SDK/CLI, JS syntax, SVG XML, and repo contract tests |
+| `notebooks/` | Interactive Google Colab / Jupyter notebooks (quickstart CPU inference, interpretability, Voice/Sense/Ear/Read & 8-axis benchmark) |
+| `scripts/` | Training runners, modular `scripts/reporting/` pipeline, dual-ASR/DTW evaluators, SVG chart & report builders, release integrators |
+| `tests/` | Phonology, normalization, 4-modality model, SDK/CLI, JS syntax, SVG XML, AutoResearch, Bench, paper & repo contract tests |
 
 ---
 
 ## Known Limits & Honest Caveats
 
-1. **Accent of Shobdo Voice (`bn-IN`):** `SPRINGLab/IndicTTS_Bengali` is Standard Indian Bengali studio speech. Adding a CC-BY-4.0 Bangladeshi (`bn-BD`) studio voice is a planned next milestone; we intentionally excluded CC-BY-SA-4.0 audio to preserve clean Apache-2.0 weights.
+1. **Accent Coverage (`bn-IN` & `bn-BD`):** Shipped v0.3 Voice weights (`shobdo-voice-v0.1.onnx` / `lite`) were trained on Standard Indian Bengali (`SPRINGLab/IndicTTS_Bengali`, CC-BY-4.0), intentionally excluding CC-BY-SA-4.0 audio to preserve clean Apache-2.0 weights. Shobdo Voice v2.0 introduces multi-locale `bn-IN` + `bn-BD` FiLM conditioning and clean-room Bangladeshi (`SUBAK.KO`, CC-BY-4.0) training support (see [docs/MODEL_CARD_VOICE.md](docs/MODEL_CARD_VOICE.md)).
 2. **Automated Metrics != Human Ear:** Dual ASR (`BanglaASR` + `whisper-large-v3-turbo`) and objective DTW MCD / F0 metrics verify intelligibility and spectral fidelity, not expressive warmth. Listen directly to the A/B audio deck at [muhib-karim.github.io/shobdo/#samples](https://muhib-karim.github.io/shobdo/#samples).
 3. **Deterministic Schwa Exceptions:** Rare archaic borrowings and novel proper nouns can still retain or drop an unexpected medial schwa in the rule-based front-end.
 4. **Synthetic Code-Mix & Dictation Bounds:** `<mix>` and `<fix>` training templates cover common Banglish, phonetic confusion (`স/শ/ষ`, `ন/ণ`, `র/ড়`), and punctuation errors; real-world spontaneous errors are broader and tracked zero-shot via `Rambler-Bangla`.

@@ -7,7 +7,7 @@
 import { phonemize, traceText } from "./phonology.js";
 import { ShobdoVoiceEngine, encodeWavBlob } from "./onnx_voice.js";
 import { $, esc, bindSegmented, bindSubmitShortcut, withProgress, tableHtml, svgEl, svgTxt, svgTitle, svgGridX, svgLegend, FONT_MONO } from "./shared.js";
-import { renderSenseLoopTrajectorySvg, renderEarSpikeRibbonSvg } from "./inside_viz.js";
+import { renderSenseLoopTrajectorySvg, renderEarSpikeRibbonSvg, renderReadBoxesOverlay } from "./inside_viz.js";
 
 const PRESETS = [
   "বাড়ি আর বারি, কাঁটা আর কাটা, ছোট গল্প আর বড় স্বপ্ন।",
@@ -247,6 +247,38 @@ function initInside() {
   bindSegmented("[data-inside-voice]", (btn) => { currentVoice = btn.dataset.insideVoice; });
   bindSegmented("[data-pca-filter]", (btn) => { pcaFilter = btn.dataset.pcaFilter; renderPcaSvg(cachedPca, pcaFilter); });
 
+  const modTabs = Array.from(document.querySelectorAll("[data-inside-modality]"));
+  const modPanels = Array.from(document.querySelectorAll("[data-inside-panel]"));
+  const VALID_MODS = ["voice", "sense", "ear", "read"];
+  let activeModality = "voice";
+  function selectModality(mod, updateHash = false) {
+    activeModality = VALID_MODS.includes(mod) ? mod : "voice";
+    modTabs.forEach((tab) => {
+      const on = tab.dataset.insideModality === activeModality;
+      tab.setAttribute("aria-selected", on ? "true" : "false");
+      tab.setAttribute("tabindex", on ? "0" : "-1");
+    });
+    modPanels.forEach((panel) => { panel.hidden = panel.dataset.insidePanel !== activeModality; });
+    document.querySelectorAll("#inside-v2-summary-table tbody tr[data-mod-row]").forEach((tr) => {
+      tr.classList.toggle("highlight-row", tr.dataset.modRow === activeModality);
+    });
+    if (updateHash && typeof history !== "undefined") history.replaceState(null, "", `#${activeModality}`);
+  }
+  modTabs.forEach((tab, idx) => {
+    tab.addEventListener("click", () => selectModality(tab.dataset.insideModality, true));
+    tab.addEventListener("keydown", (e) => {
+      if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
+      e.preventDefault();
+      const nextIdx = e.key === "ArrowRight" ? (idx + 1) % modTabs.length
+        : e.key === "ArrowLeft" ? (idx - 1 + modTabs.length) % modTabs.length
+        : e.key === "Home" ? 0 : modTabs.length - 1;
+      modTabs[nextIdx].focus();
+      selectModality(modTabs[nextIdx].dataset.insideModality, true);
+    });
+  });
+  const initMod = typeof location !== "undefined" ? location.hash.replace("#", "").trim().toLowerCase() : "voice";
+  selectModality(VALID_MODS.includes(initMod) ? initMod : "voice", false);
+
   const bindSvgHit = (svgId, sel, fn) => {
     const svg = $(svgId), hit = (e) => { const g = e.target.closest?.(sel); if (g) fn(g, svg); };
     svg.addEventListener("mouseover", hit); svg.addEventListener("click", hit);
@@ -370,18 +402,62 @@ function initInside() {
       const r2 = await fetch("./assets/inside_data.v2.json");
       if (r2.ok) {
         const d2 = await r2.json();
+        const pureInt8Mb = (exp) => {
+          if (!exp) return "n/a";
+          if (exp.total_mb !== undefined && exp.total_mb !== null) return Number(exp.total_mb).toFixed(2);
+          if (exp.bundle_gate?.total_mb !== undefined && exp.bundle_gate?.total_mb !== null) return Number(exp.bundle_gate.total_mb).toFixed(2);
+          if (exp.enc_mb !== undefined || exp.dec_mb !== undefined) return ((Number(exp.enc_mb) || 0) + (Number(exp.dec_mb) || 0)).toFixed(2);
+          if (exp.enc_io_mb !== undefined || exp.enc_step_mb !== undefined) return ((Number(exp.enc_io_mb) || 0) + (Number(exp.enc_step_mb) || 0)).toFixed(2);
+          return "n/a";
+        };
+        const s2Mb = pureInt8Mb(d2.sense_v2?.export_pure_int8);
+        const ckaSteps = d2.sense_v2?.interpretability?.loop_cka_steps || d2.sense_v2_interp?.loop_cka_steps || [];
+        const earInterp = d2.ear_v1?.interpretability || d2.ear_v1_interp || {};
         const sEl = $("inside-v2-sense-svg"), eEl = $("inside-v2-ear-svg");
-        if (sEl) sEl.innerHTML = renderSenseLoopTrajectorySvg(d2.sense_v2?.interpretability?.loop_cka || []);
-        if ($("inside-v2-sense-meta")) $("inside-v2-sense-meta").textContent = `Loop-2 Region ID: ${d2.sense_v2?.loop2_region_id_acc_pct ?? "n/a"}% · Encoder Pure-INT8: ${d2.sense_v2?.export_pure_int8?.total_mb ?? ((d2.sense_v2?.export_pure_int8?.enc_io_mb || 0) + (d2.sense_v2?.export_pure_int8?.enc_step_mb || 0)).toFixed(2)} MB`;
-        if (eEl) eEl.innerHTML = renderEarSpikeRibbonSvg(d2.ear_v1?.interpretability || {});
-        if ($("inside-v2-ear-meta")) $("inside-v2-ear-meta").textContent = `Selective INT8: ${d2.ear_v1?.onnx_export?.size_mb ?? "n/a"} MB · 320 ms chunk: ${d2.ear_v1?.cpu_1t_chunk_320ms_latency_ms ?? "n/a"} ms (${d2.ear_v1?.cpu_1t_rtf ?? "n/a"} RTF)`;
+        if (sEl) sEl.innerHTML = renderSenseLoopTrajectorySvg(ckaSteps);
+        if ($("inside-v2-sense-meta")) $("inside-v2-sense-meta").textContent = `Loop-2 Region ID: ${d2.sense_v2?.loop2_region_id_acc_pct ?? "n/a"}% · Pure-INT8: ${s2Mb} MB · Leakage violations: ${d2.sense_v2?.leakage_violations ?? 0}`;
+        if ($("inside-v2-sense-regions") && d2.sense_v2?.loop2_region_per_region_pct) {
+          const rRows = Object.entries(d2.sense_v2.loop2_region_per_region_pct)
+            .map(([reg, acc]) => `<tr><td>${esc(reg)}</td><td class="num"><strong>${acc}%</strong></td></tr>`).join("");
+          $("inside-v2-sense-regions").innerHTML = tableHtml(["Bangladeshi Dialect Region (Loop-2 Head)", ["Accuracy", "num"]], rRows, false);
+        }
+        if (eEl) eEl.innerHTML = renderEarSpikeRibbonSvg(earInterp);
+        if ($("inside-v2-ear-meta")) {
+          const br = earInterp.blank_ratio !== undefined ? ` · Blank ratio: ${(Number(earInterp.blank_ratio) * 100).toFixed(1)}% (${earInterp.frames} frames)` : "";
+          $("inside-v2-ear-meta").textContent = `Selective INT8: ${d2.ear_v1?.onnx_export?.size_mb ?? "n/a"} MB · 320 ms chunk: ${d2.ear_v1?.cpu_1t_chunk_320ms_latency_ms ?? "n/a"} ms (${d2.ear_v1?.cpu_1t_rtf ?? "n/a"} RTF)${br}`;
+        }
+        if ($("inside-v2-ear-splits") && (d2.ear_v1?.benchmarks_fp32 || d2.ear_v1?.benchmarks_streaming_int8)) {
+          const fp = d2.ear_v1.benchmarks_fp32 || {}, st = d2.ear_v1.benchmarks_streaming_int8 || {};
+          const keys = [...new Set([...Object.keys(fp), ...Object.keys(st)])];
+          const eRows = keys.map((k) => {
+            const f = fp[k], s = st[k];
+            return `<tr><td class="mono-seq">${esc(k)}</td><td class="num">${f ? `${f.cer_pct}% / ${f.wer_pct}%` : "n/a"}</td><td class="num"><strong>${s ? `${s.cer_pct}% / ${s.wer_pct}%` : "n/a"}</strong></td><td class="num">${s?.cpu_1t_chunk_320ms_ms ?? "n/a"} ms</td></tr>`;
+          }).join("");
+          $("inside-v2-ear-splits").innerHTML = tableHtml(["Ear Held-Out Split", ["FP32 CER / WER", "num"], ["Streaming INT8 CER / WER", "num"], ["320ms Chunk", "num"]], eRows, false);
+        }
+        if ($("inside-v2-read-meta") && d2.read_v1) {
+          $("inside-v2-read-meta").textContent = `INT8 Bundle: ${d2.read_v1.onnx_export?.total_mb ?? "n/a"} MB (Det ${((d2.read_v1.onnx_export?.det_bytes || 0) / 1e6).toFixed(2)} MB + Rec ${((d2.read_v1.onnx_export?.rec_bytes || 0) / 1e6).toFixed(2)} MB) · 10-line page: ${d2.read_v1.cpu_1t_page_10lines_total_ms ?? "n/a"} ms (Det ${d2.read_v1.cpu_1t_det_512_ms ?? "n/a"} ms + Rec ${d2.read_v1.cpu_1t_rec_10lines_ms ?? "n/a"} ms)`;
+        }
+        if ($("inside-v2-read-splits") && d2.read_v1?.benchmarks_int8) {
+          const bi = d2.read_v1.benchmarks_int8, tb = d2.read_v1.tesseract_ben_baseline || {};
+          const rdRows = Object.entries(bi).map(([k, m]) => {
+            const t = tb[k];
+            return `<tr><td class="mono-seq">${esc(k)}</td><td class="num"><strong>${m.cer_pct}%</strong></td><td class="num">${m.exact_pct}%</td><td class="num">${m.ms_per_line_1t ?? "n/a"} ms</td><td class="num">${t ? `${t.cer_pct}% / ${t.exact_pct}%` : "n/a"}</td></tr>`;
+          }).join("");
+          $("inside-v2-read-splits").innerHTML = tableHtml(["Read OCR Split", ["Shobdo INT8 CER", "num"], ["Exact", "num"], ["1T ms/line", "num"], ["Tesseract CER / Exact", "num"]], rdRows, false);
+        }
+        if ($("inside-v2-read-overlay") && d2.read_v1?.benchmarks_int8) {
+          const sampleLines = (d2.read_v1.benchmarks_int8.ui_screenshots?.examples || d2.read_v1.benchmarks_int8.printed_multifont?.examples || [])
+            .slice(0, 6).map((ex) => ({ text: ex.hyp, conf: ex.conf }));
+          if (sampleLines.length) renderReadBoxesOverlay($("inside-v2-read-overlay"), sampleLines);
+        }
         if ($("inside-v2-summary-table")) {
           const rows = [
-            ["Shobdo Voice v2", `${d2.voice_v2?.voice_v2_verification?.onnx_safe_int8_mb ?? "n/a"} MB Safe-INT8`, `${d2.voice_v2?.voice_v2_verification?.cpu_1t_rtf ?? "n/a"}x 1T RTF`, `Align yield ${d2.voice_v2?.phonology_v2_alignment_lift?.v1_accept_pct ?? "n/a"}% -> ${d2.voice_v2?.phonology_v2_alignment_lift?.v2_accept_pct ?? "n/a"}%`],
-            ["Shobdo Sense v2", `${d2.sense_v2?.export_pure_int8?.total_mb ?? "n/a"} MB Pure-INT8`, `Loop-2 RegID ${d2.sense_v2?.loop2_region_id_acc_pct ?? "n/a"}%`, `Leakage violations: ${d2.sense_v2?.leakage_violations ?? 0}`],
-            ["Shobdo Ear FC22", `${d2.ear_v1?.onnx_export?.size_mb ?? "n/a"} MB Selective INT8`, `${d2.ear_v1?.cpu_1t_rtf ?? "n/a"} 1T RTF`, `Cache RAM: ${d2.ear_v1?.cache_ram_mb ?? "n/a"} MB`],
-            ["Shobdo Read OCR", `${d2.read_v1?.onnx_export?.total_mb ?? "n/a"} MB INT8 (0 SGM)`, `${d2.read_v1?.cpu_1t_page_10lines_total_ms ?? "n/a"} ms / 10-line page`, `Det ${d2.read_v1?.cpu_1t_det_512_ms ?? "n/a"} ms + Rec ${d2.read_v1?.cpu_1t_rec_10lines_ms ?? "n/a"} ms`],
-          ].map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("");
+            ["voice", "Shobdo Voice v2", `${d2.voice_v2?.voice_v2_verification?.onnx_safe_int8_mb ?? "n/a"} MB Safe-INT8`, `${d2.voice_v2?.voice_v2_verification?.cpu_1t_rtf ?? "n/a"}x 1T RTF`, `Align yield ${d2.voice_v2?.phonology_v2_alignment_lift?.v1_accept_pct ?? "n/a"}% -> ${d2.voice_v2?.phonology_v2_alignment_lift?.v2_accept_pct ?? "n/a"}%`],
+            ["sense", "Shobdo Sense v2", `${s2Mb} MB Pure-INT8`, `Loop-2 RegID ${d2.sense_v2?.loop2_region_id_acc_pct ?? "n/a"}%`, `Leakage violations: ${d2.sense_v2?.leakage_violations ?? 0}`],
+            ["ear", "Shobdo Ear FC22", `${d2.ear_v1?.onnx_export?.size_mb ?? "n/a"} MB Selective INT8`, `${d2.ear_v1?.cpu_1t_rtf ?? "n/a"} 1T RTF`, `Cache RAM: ${d2.ear_v1?.cache_ram_mb ?? "n/a"} MB`],
+            ["read", "Shobdo Read OCR", `${d2.read_v1?.onnx_export?.total_mb ?? "n/a"} MB INT8 (0 SGM)`, `${d2.read_v1?.cpu_1t_page_10lines_total_ms ?? "n/a"} ms / 10-line page`, `Det ${d2.read_v1?.cpu_1t_det_512_ms ?? "n/a"} ms + Rec ${d2.read_v1?.cpu_1t_rec_10lines_ms ?? "n/a"} ms`],
+          ].map(([mod, ...cells]) => `<tr data-mod-row="${mod}"${mod === activeModality ? ' class="highlight-row"' : ""}>${cells.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("");
           $("inside-v2-summary-table").innerHTML = tableHtml(["Model Family", "Edge Footprint", "Measured Speed / Accuracy", "Key Telemetry"], rows, false);
         }
       }

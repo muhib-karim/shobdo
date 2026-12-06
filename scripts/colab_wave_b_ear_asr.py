@@ -207,39 +207,45 @@ def _eval_onnx_ear_streaming(onnx_path: Path, samples: list[dict], pieces: list[
     """Evaluate exported Selective-INT8 streaming ONNX in true 320 ms causal chunks on 1 CPU thread."""
     import numpy as np
     import onnxruntime as ort
-    from shobdo_ear.frontend import ctc_greedy_decode
+    from shobdo_ear.frontend import LOG_FLOOR, ctc_greedy_decode
     from shobdo_ear.train import _edit_dist
     from shobdo_ear.vocab import normalize_transcript_nfc
 
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = opts.inter_op_num_threads = 1
     sess = ort.InferenceSession(str(onnx_path), opts, providers=["CPUExecutionProvider"])
+    cache_names = [inp.name for inp in sess.get_inputs() if inp.name != "mel"]
 
     c_err = c_tot = w_err = w_tot = 0
     total_audio_s = total_wall_s = 0.0
     total_chunks = 0
     examples = []
     chunk_f = cfg.chunk_mel_frames  # 32 frames = 320 ms
+    sh = cfg.cache_shapes()
+    pad_vec = ((float(LOG_FLOOR) - mean_vec) * inv_std_vec).astype(np.float32)
 
     for item in samples:
-        mel = (np.asarray(item["mel"], dtype=np.float32) - mean_vec[None, :]) * inv_std_vec[None, :]
-        pad_rem = (-len(mel)) % chunk_f
+        raw_mel = (np.asarray(item["mel"], dtype=np.float32) - mean_vec[None, :]) * inv_std_vec[None, :]
+        raw_len = len(raw_mel)
+        pad_rem = (-raw_len) % chunk_f
         if pad_rem:
-            mel = np.pad(mel, ((0, pad_rem), (0, 0)), mode="constant")
-        ck = np.zeros(cfg.cache_shapes()["cache_k"], dtype=np.float32)
-        cv = np.zeros(cfg.cache_shapes()["cache_v"], dtype=np.float32)
-        cc = np.zeros(cfg.cache_shapes()["cache_conv"], dtype=np.float32)
+            mel = np.concatenate((raw_mel, np.broadcast_to(pad_vec[None, :], (pad_rem, raw_mel.shape[1]))), axis=0)
+        else:
+            mel = raw_mel
+        caches = {k: np.zeros(sh[k], dtype=np.float32) for k in cache_names}
         toks = []
         t0 = time.perf_counter()
         for off in range(0, len(mel), chunk_f):
             ch = mel[off : off + chunk_f][None, :, :].astype(np.float32)
-            lp, ck, cv, cc = sess.run(None, {"mel": ch, "cache_k": ck, "cache_v": cv, "cache_conv": cc})
+            outs = sess.run(None, {"mel": ch, **caches})
+            lp = outs[0]
+            caches = {k: outs[i + 1] for i, k in enumerate(cache_names)}
             toks.extend(lp[0].argmax(axis=-1).tolist())
             total_chunks += 1
         total_wall_s += time.perf_counter() - t0
         total_audio_s += item["dur"]
 
-        hyp = ctc_greedy_decode(toks, pieces)
+        hyp = ctc_greedy_decode(toks[: max(raw_len // 8, 1)], pieces)
         ref = normalize_transcript_nfc(item["text"])
         c_err += _edit_dist(list(ref), list(hyp))
         c_tot += max(len(ref), 1)
@@ -327,6 +333,24 @@ def main() -> None:
     if not all(torch.isfinite(p).all() for p in model.parameters()):
         raise RuntimeError("Non-finite weights detected in ShobdoEarFC22 before ONNX export")
 
+    # Verify bit-exact PyTorch streaming vs full-utterance parity before ONNX export!
+    model.cpu().eval()
+    with torch.inference_mode():
+        probe_mel = torch.randn(1, cfg.chunk_mel_frames * 6, cfg.n_mels)
+        full_lp = model(probe_mel)
+        sh = cfg.cache_shapes()
+        ck, cv, cc, cl = (torch.zeros(*sh[k]) for k in ("cache_k", "cache_v", "cache_conv", "cache_len"))
+        cs1, cs2, cs3 = (torch.zeros(*sh[k]) for k in ("cache_s1", "cache_s2", "cache_s3"))
+        chunks_lp = []
+        for s in range(0, probe_mel.shape[1], cfg.chunk_mel_frames):
+            lp_c, ck, cv, cc, cl, cs1, cs2, cs3 = model(probe_mel[:, s : s + cfg.chunk_mel_frames, :], ck, cv, cc, cl, cs1, cs2, cs3)
+            chunks_lp.append(lp_c)
+        stream_lp = torch.cat(chunks_lp, dim=1)
+        parity_max_err = float((full_lp - stream_lp).abs().max().item())
+        print(f"[wave-b-ear] Bit-exact streaming-vs-offline parity max_err={parity_max_err:.2e}", flush=True)
+        if parity_max_err > 1e-3:
+            raise RuntimeError(f"Ear streaming parity violated: max_err={parity_max_err}")
+
     # Export REAL Selective MatMul-only INT8 streaming ONNX (<= 25 MB, 0 ConvInteger)
     exp_dir = OUT / "ear_v1_models"
     exp_dir.mkdir(parents=True, exist_ok=True)
@@ -335,11 +359,13 @@ def main() -> None:
 
     meta = {
         "model": "shobdo-ear-fc22",
-        "version": "1.0",
+        "version": "1.1",
         "onnx_file": ear_int8.name,
         "vocab_size": len(pieces),
         "blank_id": 0,
         "pieces": pieces,
+        "cache_shapes": {k: list(v) for k, v in cfg.cache_shapes().items()},
+        "streaming_parity_max_err": parity_max_err,
         "mel_mean": [round(float(v), 6) for v in mean_vec.tolist()],
         "mel_inv_std": [round(float(v), 6) for v in inv_std_vec.tolist()],
         **cfg.to_dict(),

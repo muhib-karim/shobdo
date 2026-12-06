@@ -21,14 +21,36 @@ def run() -> dict:
             for f in var.get("files", []):
                 max_manifest_bytes = max(max_manifest_bytes, int(f.get("bytes", 0)))
 
+    sense_exp = sense.get("export_pure_int8") or {}
+    sense_enc_mb = sense_exp.get("enc_mb")
+    if sense_enc_mb is None and sense_exp.get("enc_io_mb") is not None and sense_exp.get("enc_step_mb") is not None:
+        sense_enc_mb = round(float(sense_exp["enc_io_mb"]) + float(sense_exp["enc_step_mb"]), 2)
+    if sense_enc_mb is None:
+        sense_enc_mb = edge.get("sense_v2_enc_mb")
+    sense_dec_mb = sense_exp.get("dec_mb")
+    sense_total_mb = sense_exp.get("total_mb") or (sense_exp.get("bundle_gate") or {}).get("total_mb")
+
     sizes_mb = {
         "voice_v2_lite_safe_int8_mb": (voice.get("voice_v2_verification") or {}).get("onnx_safe_int8_mb"),
-        "sense_v2_enc_or_total_mb": (sense.get("export_pure_int8") or {}).get("total_mb") or edge.get("sense_v2_enc_mb"),
+        "sense_v2_enc_mb": sense_enc_mb,
+        "sense_v2_dec_mb": sense_dec_mb,
+        "sense_v2_enc_or_total_mb": sense_total_mb or sense_enc_mb,
         "ear_fc22_int8_mb": (ear.get("onnx_export") or {}).get("size_mb"),
         "read_total_int8_mb": (read.get("onnx_export") or {}).get("total_mb"),
     }
+    read_exp = read.get("onnx_export") or {}
+    read_det_mb = round(int(read_exp["det_bytes"]) / 1e6, 2) if read_exp.get("det_bytes") is not None else None
+    read_rec_mb = round(int(read_exp["rec_bytes"]) / 1e6, 2) if read_exp.get("rec_bytes") is not None else None
+    per_shard_mb = (
+        sizes_mb["voice_v2_lite_safe_int8_mb"],
+        sense_enc_mb,
+        sense_dec_mb,
+        sizes_mb["ear_fc22_int8_mb"],
+        read_det_mb,
+        read_rec_mb,
+    )
     all_under_30mb = (max_manifest_bytes < 30_000_000) and all(
-        (v is None or float(v) < 30.0) for k, v in sizes_mb.items() if "total" not in k
+        (v is None or float(v) < 30.0) for v in per_shard_mb
     )
     return {
         "axis": 8,

@@ -123,8 +123,22 @@ def train_svtr_recognizer(
     best_cer = 1e9
     warmup = max(100, steps // 15)
 
+    def _aug_real(im):
+        from PIL import Image, ImageEnhance, ImageFilter
+        out = im.convert("RGB")
+        if rng.random() < 0.45:
+            ang = rng.uniform(-3.0, 3.0)
+            fill = tuple(int(c) for c in np.median(np.asarray(out)[0], axis=0))
+            out = out.rotate(ang, resample=Image.BILINEAR, expand=False, fillcolor=fill)
+        if rng.random() < 0.5:
+            out = ImageEnhance.Contrast(out).enhance(rng.uniform(0.75, 1.35))
+            out = ImageEnhance.Brightness(out).enhance(rng.uniform(0.80, 1.20))
+        if rng.random() < 0.25:
+            out = out.filter(ImageFilter.GaussianBlur(radius=rng.uniform(0.3, 0.9)))
+        return out
+
     def _collate(pairs: list[tuple]):
-        arrs, tgts, tlens = [], [], []
+        arrs, pads, tgts, tlens = [], [], [], []
         max_bw = 32
         for img, txt in pairs:
             ids = encode_ocr_target(txt)
@@ -137,12 +151,15 @@ def train_svtr_recognizer(
             if w // 4 <= len(ids):
                 ids = ids[: max(1, w // 4 - 1)]
             arr = (np.asarray(im.resize((w, 48)), dtype=np.float32) / 255.0 - 0.5) / 0.5
-            arrs.append(np.transpose(arr, (2, 0, 1)))
+            chw = np.transpose(arr, (2, 0, 1))
+            pads.append(np.median(chw[:, :, -2:], axis=(1, 2)))
+            arrs.append(chw)
             tgts.append(ids)
             tlens.append(len(ids))
             max_bw = max(max_bw, w)
-        x = np.ones((len(arrs), 3, 48, max_bw), dtype=np.float32)
-        for i, a in enumerate(arrs):
+        x = np.empty((len(arrs), 3, 48, max_bw), dtype=np.float32)
+        for i, (a, pcol) in enumerate(zip(arrs, pads)):
+            x[i] = pcol[:, None, None]
             x[i, :, :, : a.shape[2]] = a
         flat_t = [tid for seq in tgts for tid in seq]
         return (
@@ -158,26 +175,28 @@ def train_svtr_recognizer(
         opt.param_groups[0]["lr"] = lr * sc
         batch_pairs = []
         for _ in range(batch_size):
-            if has_synth and (not train_items or rng.random() < 0.55):
+            if has_synth and (not train_items or rng.random() < 0.50):
                 txt = synth_texts[rng.randrange(len(synth_texts))]
                 im, norm_t = render_bangla_line_pil(txt, rng.choice(fonts), rng, target_h=48, max_w=max_w, augment=True)
                 batch_pairs.append((im, norm_t))
             else:
-                batch_pairs.append(train_items[rng.randrange(len(train_items))])
+                im_r, txt_r = train_items[rng.randrange(len(train_items))]
+                batch_pairs.append((_aug_real(im_r), txt_r))
         xb, flat_t, tlens, tgts = _collate(batch_pairs)
         opt.zero_grad(set_to_none=True)
+        max_tgt = max((len(s) for s in tgts), default=1)
         with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=amp_dtype is not None):
-            lp, sgm = model(xb, return_sgm=True)
+            lp, sgm = model(xb, return_sgm=True, sgm_len=max_tgt)
             in_lens = torch.full((xb.shape[0],), lp.shape[1], dtype=torch.long, device=dev)
             loss_ctc = F.ctc_loss(lp.float().transpose(0, 1), flat_t, in_lens, tlens, blank=0, zero_infinity=True)
-            # Align SGM prefix cross-entropy loss safely over valid target positions
+            # True learned-query cross-attention GTC/SGM loss (zero conflict with spatial CTC alignment!)
             sgm_losses = []
             for bi, seq in enumerate(tgts):
                 k = min(len(seq), sgm.shape[1])
                 if k > 0:
                     sgm_losses.append(F.cross_entropy(sgm[bi, :k].float(), torch.tensor(seq[:k], dtype=torch.long, device=dev)))
             loss_sgm = sum(sgm_losses) / max(len(sgm_losses), 1) if sgm_losses else loss_ctc * 0.0
-            loss = loss_ctc + 0.15 * loss_sgm
+            loss = loss_ctc + 0.20 * loss_sgm
         if not math.isfinite(float(loss.item())):
             continue
         if scaler.is_enabled():

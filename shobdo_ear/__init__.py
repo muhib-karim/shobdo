@@ -26,11 +26,17 @@ class EarConfig:
 
     def cache_shapes(self) -> dict[str, tuple[int, ...]]:
         head_dim = self.d_model // self.num_heads
+        c_stem = self.d_model // 2
+        f1 = (self.n_mels + 1) // 2
+        f2 = (f1 + 1) // 2
         return {
             "cache_k": (self.num_layers, 1, self.num_heads, self.left_context_frames, head_dim),
             "cache_v": (self.num_layers, 1, self.num_heads, self.left_context_frames, head_dim),
             "cache_conv": (self.num_layers, 1, self.d_model, self.conv_kernel - 1),
             "cache_len": (1,),
+            "cache_s1": (1, 1, 2, self.n_mels),
+            "cache_s2": (1, c_stem, 2, f1),
+            "cache_s3": (1, c_stem, 2, f2),
         }
 
     def cache_ram_bytes(self, dtype_bytes: int = 2) -> int:

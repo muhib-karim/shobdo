@@ -119,48 +119,98 @@ def _load_real_ocr_datasets() -> dict:
     htrd_files = [f for f in repo_files if "bn_htrd-" in f][:12]
     bong_files = [f for f in repo_files if "bongabdo-" in f][:6]
 
-    def _segment_page_lines(img, raw_label: str) -> list[tuple]:
+    def _segment_page_lines(img, raw_label: str, raw_tf: str = "") -> list[tuple]:
+        from PIL import Image
         lines_txt = [normalize_ocr_nfc(ln) for ln in str(raw_label or "").splitlines() if normalize_ocr_nfc(ln)]
-        if not (2 <= len(lines_txt) <= 28):
+        if not (2 <= len(lines_txt) <= 32):
             return []
-        gray = np.asarray(img.convert("L"), dtype=np.float32)
-        thr = float(np.percentile(gray, 25)) * 0.5 + float(np.percentile(gray, 85)) * 0.5
-        ink = (gray < thr).mean(axis=1)
-        active = ink > 0.012
+        work = img.convert("RGB")
+        # Undo documented benchmark page rotation + dark border crop before projection!
+        try:
+            tf = json.loads(raw_tf) if isinstance(raw_tf, str) and raw_tf.startswith("{") else (raw_tf if isinstance(raw_tf, dict) else {})
+            ang = float(tf.get("angle_degrees", 0.0))
+            bpx = max(0, int(tf.get("border_px", 0)))
+            if abs(ang) > 0.05:
+                bg = tuple(int(v) for v in np.median(np.asarray(work)[0], axis=0))
+                work = work.rotate(-ang, resample=Image.BILINEAR, expand=False, fillcolor=bg)
+            if bpx > 0 and work.width > 2 * bpx + 40 and work.height > 2 * bpx + 40:
+                work = work.crop((bpx, bpx, work.width - bpx, work.height - bpx))
+        except Exception:
+            pass
+        gray = np.asarray(work.convert("L"), dtype=np.float32)
+        bg_med = float(np.percentile(gray, 88))
+        ink_thr = bg_med - max(18.0, (bg_med - float(np.percentile(gray, 5))) * 0.35)
+        ink = (gray < ink_thr).mean(axis=1)
+        # Smooth horizontal projection with a 7-px box filter to suppress noise while preserving inter-line valleys
+        kern = np.ones(7, dtype=np.float32) / 7.0
+        smooth = np.convolve(ink, kern, mode="same")
+        nz = np.where(smooth > 0.006)[0]
+        if len(nz) < 20:
+            return []
+        top_y, bot_y = max(0, int(nz[0]) - 6), min(work.height, int(nz[-1]) + 6)
+        n_lines = len(lines_txt)
+        # Try exact projection spans first; fall back to valley-guided N-line slicing around uniform cuts
         spans = []
-        in_s, y0 = False, 0
-        for y, flag in enumerate(active):
-            if flag and not in_s:
-                in_s, y0 = True, y
-            elif not flag and in_s:
-                if y - y0 >= 10:
-                    spans.append((max(0, y0 - 4), min(img.height, y + 4)))
-                in_s = False
-        if in_s and img.height - y0 >= 10:
-            spans.append((max(0, y0 - 4), img.height))
-        if len(spans) != len(lines_txt):
-            return []
+        for thr_frac in (0.008, 0.012, 0.018, 0.025):
+            active = smooth > thr_frac
+            cand, in_s, y0 = [], False, 0
+            for y, flag in enumerate(active):
+                if flag and not in_s:
+                    in_s, y0 = True, y
+                elif not flag and in_s:
+                    if y - y0 >= 12:
+                        cand.append((max(0, y0 - 5), min(work.height, y + 5)))
+                    in_s = False
+            if in_s and work.height - y0 >= 12:
+                cand.append((max(0, y0 - 5), work.height))
+            if len(cand) == n_lines:
+                spans = cand
+                break
+        if not spans:
+            step = (bot_y - top_y) / float(n_lines)
+            if step < 18.0:
+                return []
+            cuts = [top_y]
+            for i in range(1, n_lines):
+                est = int(round(top_y + i * step))
+                lo = max(cuts[-1] + 10, int(est - 0.32 * step))
+                hi = min(bot_y - 10, int(est + 0.32 * step))
+                cut = lo + int(np.argmin(smooth[lo : hi + 1])) if hi > lo else est
+                cuts.append(cut)
+            cuts.append(bot_y)
+            spans = [(max(0, cuts[i] - 4), min(work.height, cuts[i + 1] + 4)) for i in range(n_lines)]
         out = []
         for (sy0, sy1), txt in zip(spans, lines_txt):
-            if 3 <= len(txt) <= 80:
-                crop = img.crop((0, sy0, img.width, sy1))
-                if crop.width >= 24 and crop.height >= 12:
+            if 3 <= len(txt) <= 95 and (sy1 - sy0) >= 14:
+                # Tight horizontal trim on ink so line width matches natural aspect ratio
+                sub_ink = (gray[sy0:sy1] < ink_thr).mean(axis=0)
+                xnz = np.where(sub_ink > 0.01)[0]
+                x0 = max(0, int(xnz[0]) - 10) if len(xnz) else 0
+                x1 = min(work.width, int(xnz[-1]) + 10) if len(xnz) else work.width
+                crop = work.crop((x0, sy0, x1, sy1))
+                if crop.width >= 24 and crop.height >= 14:
                     out.append((crop, txt))
         return out
 
     def _read_double(files: list[str], cap: int) -> tuple[list[tuple], list[tuple], list[tuple]]:
+        import pyarrow as pa
         tr, va, te = [], [], []
         tot = 0
         for rel in files:
             if tot >= cap:
                 break
             lp = Path(hf_hub_download("Reza2kn/bangla-ocr-double-benchmark", rel, repo_type="dataset"))
-            tbl = pq.read_table(lp, columns=["image", "label", "source_id"])
-            for img_c, lbl, sid in zip(tbl.column("image").to_pylist(), tbl.column("label").to_pylist(), tbl.column("source_id").to_pylist()):
+            tbl = pq.read_table(lp, columns=["image", "label", "source_id", "transform"])
+            for img_c, lbl, sid, tf_raw in zip(
+                tbl.column("image").to_pylist(),
+                tbl.column("label").to_pylist(),
+                tbl.column("source_id").to_pylist(),
+                tbl.column("transform").to_pylist(),
+            ):
                 im = _decode_img(img_c)
                 if im is None or im.width < 32 or im.height < 24:
                     continue
-                pairs = _segment_page_lines(im, lbl)
+                pairs = _segment_page_lines(im, lbl, tf_raw)
                 if not pairs:
                     continue
                 b = int(hashlib.sha256(str(sid or lbl[:32]).encode()).hexdigest()[:8], 16) % 100
@@ -169,6 +219,8 @@ def _load_real_ocr_datasets() -> dict:
                 tot += len(pairs)
                 if tot >= cap:
                     break
+            del tbl
+            pa.default_memory_pool().release_unused()
         return tr, va, te
 
     htrd_tr, htrd_va, htrd_te = _read_double(htrd_files, 3200)

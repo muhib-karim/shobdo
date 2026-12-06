@@ -63,6 +63,22 @@ Shobdo Voice replaces heavy neural upsampling vocoders with a compact **feed-for
    - Two linear projections predict `80` causal + `16` anti-causal harmonic cepstral coefficients (plus 2 sub-frame gains, `synth_fft=512`, `synth_hop=128`) and `32` noise cepstral coefficients (plus 4 sub-frame gains, `noise_fft=256`, `noise_hop=64`), shaping a band-limited pulse train (`harmonic_limit=0.47`) and breath noise directly in STFT space.
    - **Bangla DSP `Polish` (zero-retrain inference DSP, baked into the exported ONNX graph):** replaces high-frequency pulse harmonics with power-matched noise per phoneme class (sibilants/affricates `শ/ষ/স/চ` use full-band noise; stops use pulses below `1000.0 Hz`; open sonorants use pulses below `4500.0 Hz`), applies triangular 3-frame pitch smoothing (`pitch_smooth=3`), sharpens open-sound cepstral detail by `1.6x` across bins `8..40` with 4-band energy restoration, caps vowel noise `-15.0 dB` below the harmonic branch, and applies a `+4.0 dB` treble shelf (`2-5 kHz`).
 
+### Shobdo Voice v2.0 Architecture & Live Verification Telemetry (`results/telemetry/voice_v2.json`)
+
+Shobdo Voice v2.0 extends the shipped v0.3 architecture for bilingual `BN+EN` and multi-locale (`bn-IN` + `bn-BD`) edge synthesis without breaking v0.3 compatibility:
+
+- **Append-Only 67-Symbol Bilingual Schema (`schemas/symbols.json`) + 10-Stage `shobdo_norm`:** Freezes v1 IDs `0..45` as an exact prefix and appends `18` English phones warm-started from `n4ze3m/tiny-voca` (`46..63`) plus nasal diphthongs `oi~`, `ou~` and `<br>` (`64..66`), paired with deterministic normalization for South-Asian numbers, Taka currency, dates, units, abbreviations, and Latin loanwords.
+- **Multi-Locale FiLM & Hard-Contrast Objectives:** Adds `bn-IN` + `bn-BD` FiLM conditioning, `SpeakerBalancedBucketSampler`, Nasal-band (`N=2048`) and Retroflex-Flap (`256/64`) spectral losses, contrastive minimal-pair embedding margin (`(v~, v)`, `(R, r)`, `(w, t)`, `(q, d)`), streaming clause chunking with 16 ms crossfade, and SSML-Lite (`<prosody>`, `<break>`, `<emphasis>`).
+- **Safe-INT8 Selective Quantization:** Automatically pins all DSP vocoder projection nodes in FP32 while quantizing transformer/predictor linear layers to per-channel INT8.
+
+| Voice v2 Track / Metric | Measured Live Verification (`Tesla T4`, `voice_v2.json`) | Full Multi-Locale Wave A Status |
+| :--- | :--- | :--- |
+| **`Lite v2` Parameters / Safe-INT8** | **`3,967,933`** (`3.97M`), FP32 `20.09 MB` -> Safe-INT8 **`9.09 MB`**, **`27.2x`** 1T CPU RTF (`4` DSP nodes FP32 in canary) | Held-out dual-ASR PER & DTW MCD: `pending Wave A full run` |
+| **`Pro-A SF+` (`ExcitationResNet` + 8-band aperiodicity)** | **`4,640,469`** (`4.64M`) params verified | Held-out dual-ASR PER & Safe-INT8 export: `pending Wave A full run` |
+| **`Pro-B Matcha-Lite` (4-step OT-CFM track)** | **`3,819,602`** (`3.82M`) params, canary CFM loss `2.3957 -> 2.0538` (`16,128` wave samples) | Research comparison track: `pending Wave A full run` |
+| **Phonology v2.0 + `shobdo_norm` Alignment Lift (`n=240`)** | Acceptance **`75.83% -> 78.75%`** (`+2.92%`, 95% CI `[+0.42%, +5.83%]`, `p=0.1029`); mean token prob `0.6232 -> 0.6311` (`p=0.001`) | Verified on real `SPRINGLab/IndicTTS_Bengali` recordings |
+| **Weight Effective Rank (`voice_v2_verification`)** | `tokens.weight` `62.958 / 67` (`94.0%`); `vocoder.harmonic.weight` `4.212 / 98` (`4.3%`) | Full 22-point v2 lesion sweep: `pending Wave A full run` |
+
 ---
 
 ## Uses
@@ -221,7 +237,7 @@ Across the complete **22-point per-block sublayer lesion sweep** (`4` Encoder + 
 
 ## Bias, Risks, and Limitations
 
-1. **Accent Caveat (`bn-IN`, not `bn-BD`):** `SPRINGLab/IndicTTS_Bengali` consists of Standard Indian Bengali (Kolkata/West Bengal) studio speakers. Pronunciation cadence and certain lexical vowels differ from Bangladeshi Standard Bengali (`bn-BD`). CC-BY-SA-4.0 Bangladeshi audio was intentionally excluded to keep released weights clean Apache-2.0; adding a permissively licensed (CC-BY-4.0 / CC0) `bn-BD` studio voice is a planned milestone.
+1. **Accent Coverage (`bn-IN` Shipped v0.3 vs `bn-BD` v2.0 Track):** Shipped v0.3 weights (`shobdo-voice-v0.1.onnx` and `lite`) are trained on `SPRINGLab/IndicTTS_Bengali` Standard Indian Bengali (`bn-IN`) studio speakers, intentionally excluding `CC-BY-SA-4.0` audio to preserve clean Apache-2.0 weights. Voice v2.0 introduces multi-locale `bn-IN` + `bn-BD` FiLM conditioning and clean-room `SUBAK.KO` (`CC-BY-4.0`) Bangladeshi training support; full-run `bn-BD` held-out metrics remain pending Wave A GPU training completion.
 2. **Speaker Hour Imbalance:** IndicTTS provides ~10.05 h male vs ~5.01 h female speech, reflected in stronger male ASR scores (`5.81%` PER vs `9.12%` female PER on `shobdo_v02_gan_polish`).
 3. **Automated ASR Metrics != Human Listening MOS:** Lower ASR PER/CER confirms intelligibility and phonemic contrast preservation, not subjective warmth or expressiveness. Inspect waveforms directly in the Studio A/B audio deck.
 4. **Rule-Based Schwa & Proper-Noun Exceptions:** Rare archaic Sanskritic compounds, foreign proper nouns, or novel loanwords can retain or drop an unexpected medial schwa in `shobdo_voice/text.py`.

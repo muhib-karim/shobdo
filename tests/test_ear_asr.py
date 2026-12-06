@@ -83,6 +83,9 @@ def test_ear_streaming_cache_contract_vad_and_routing():
         "cache_v": (14, 1, 4, 64, 64),
         "cache_conv": (14, 1, 256, 8),
         "cache_len": (1,),
+        "cache_s1": (1, 1, 2, 80),
+        "cache_s2": (1, 128, 2, 40),
+        "cache_s3": (1, 128, 2, 20),
     }
     assert cfg.cache_ram_bytes() < 2_100_000
 

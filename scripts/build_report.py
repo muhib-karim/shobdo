@@ -242,7 +242,7 @@ _COLAB = "https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/
 _README_LINKS = (
     "### Live Production Site & Turnkey Offline Apps (GitHub Pages, Zero Backend)\n\n"
     "- **Interactive Studio Pro v2 (Voice + Sense + Ear ASR + Read OCR + Multimodal Pipeline + Phonology Lab):** [muhib-karim.github.io/shobdo](https://muhib-karim.github.io/shobdo/)\n"
-    "- **5 Turnkey Offline Bangla Apps:** [Dialect Translator](web/apps/dialect-translator.html) · [Audiobook Narrator](web/apps/narrator.html) · [Banglish IME Sandbox](web/apps/ime-sandbox.html) · [Voice Typing](web/apps/voice-typing.html) · [Accessibility Reader](web/apps/a11y-reader.html)\n"
+    "- **5 Turnkey Offline Bangla Apps:** [Dialect Translator](https://muhib-karim.github.io/shobdo/apps/dialect-translator.html) · [Audiobook Narrator](https://muhib-karim.github.io/shobdo/apps/narrator.html) · [Banglish IME Sandbox](https://muhib-karim.github.io/shobdo/apps/ime-sandbox.html) · [Voice Typing](https://muhib-karim.github.io/shobdo/apps/voice-typing.html) · [Accessibility Reader](https://muhib-karim.github.io/shobdo/apps/a11y-reader.html)\n"
     "- **Inside X-Ray Lab v2 (Live 24 kHz Radix-2 FFT Spectrogram, 22-Point Lesion Sweep, Loop-2 CKA & Ear CTC Spikes):** [muhib-karim.github.io/shobdo/inside.html](https://muhib-karim.github.io/shobdo/inside.html)\n"
     "- **Interactive Benchmarks & Scaling Explorer:** [muhib-karim.github.io/shobdo/benchmarks.html](https://muhib-karim.github.io/shobdo/benchmarks.html)\n"
     "- **Searchable Developer Docs (Python, `@shobdo/*` TypeScript, Android/Kotlin, OpenAI `shobdo serve`):** [muhib-karim.github.io/shobdo/docs.html](https://muhib-karim.github.io/shobdo/docs.html)\n"
@@ -270,20 +270,29 @@ _README_FOOTER = (
     '# Local split INT8 Sense (<bn>, <mix>, <dialect>, <fix>)\nshobdo-sense "afne kila asoin?" --mode "<dialect>"\n```\n\n'
     "### Local Web Studio (Zero Backend)\n```bash\npython3 -m http.server 8080 --directory web\n# Open http://localhost:8080  (Studio, Inside Lab, Benchmarks, Docs)\n```\n\n"
     "### Verify Python <-> JS Parity, Contracts & Android Edge Bundle\n```bash\npython3 scripts/verify_js_parity.py\npython3 scripts/build_report.py --check\n"
-    "python3 -m unittest discover -s tests -v\npython3 scripts/export_rambler_bundle.py --models-dir web/models --output dist/v0.3.0 --release-tag v0.3.0 --include-voice\n```\n\n"
+    "python3 -m unittest discover -s tests -v\npython3 scripts/export_rambler_bundle.py --models-dir web/models --output dist/v1.0.0 --release-tag v1.0.0 --include-all\n```\n\n"
     "---\n\n## Repository Layout\n\n"
     + md_table(["Path", "Purpose"], "ll", [
-        ["`shobdo/`", "Unified Python SDK (`Phonology`, `VoiceONNX`, `SenseONNX`) and CLI entrypoints"],
-        ["`shobdo_voice/`", "4.53M / 3.94M Lite source-filter TTS architecture, Bengali phonology, CTC aligner, GAN trainer, ONNX exporter"],
-        ["`shobdo_sense/`", "Looped articulatory encoder + 8L Flan-T5 decoder, R-Drop/SWA trainer, Beam-4, `<30 MB` INT8 ONNX exporter"],
-        ["`web/`", "Production multi-page static site (`index.html`, `inside.html`, `benchmarks.html`, `docs.html`) + WASM ONNX engines"],
+        ["`shobdo/`", "Zero-dependency Python SDK (`Phonology`, `VoiceONNX`, `SenseONNX`, `EarONNX`, `ReadONNX`), OpenAI-compatible local server (`shobdo serve`), and CLI entrypoints"],
+        ["`shobdo_norm/`", "Deterministic 10-stage Bangla text normalizer (South-Asian numbers, Taka currency, dates, units, honorifics, Latin loanwords)"],
+        ["`shobdo_voice/`", "24 kHz source-filter TTS (v0.3 Full/Lite + v2.0 `bn-IN`/`bn-BD` 67-symbol bilingual schema, Nasal/Flap/Margin losses, Safe-INT8, SSML-Lite)"],
+        ["`shobdo_sense/`", "Looped articulatory encoder + 8L Flan-T5 decoder (v0.3 4-mode & v2.0 10-mode Loop-2 region head, Myers stitcher, `<30 MB` Pure-INT8)"],
+        ["`shobdo_ear/`", "`ShobdoEar-FC22` cache-aware 16 kHz streaming FastConformer + SC-CTC Bangla/Banglish ASR (`<25 MB` Selective INT8, `0` `ConvInteger`)"],
+        ["`shobdo_read/`", "`DBNet-Lite` anisotropic line detector + SGM-stripped `SVTR-LCNet` Bangla OCR (`<12 MB` total INT8, `0` SGM nodes)"],
+        ["`shobdo_interp/`", "Unified 4-family mechanistic interpretability toolkit (Roy-Vetterli effective rank, looped-encoder CKA, lesion sweeps, CTC spikes)"],
+        ["`bench/`", "`Shobdo-Bench v1.0` 8-axis reproducible evaluation harness with paired bootstrap 95% CIs and SHA-256 lockfile verification"],
+        ["`autoresearch/`", "Fixed-budget keep/discard AutoResearch protocol (`program.md`) and chronological experiment ledger (`results.tsv`)"],
+        ["`paper/`", "Zero-manual-numbers LaTeX manuscript (`shobdo_paper.tex`) with CI-checked generated macros and tables"],
+        ["`packages/`", "Strict TypeScript workspaces (`@shobdo/phonology`, `@shobdo/web`, `@shobdo/node`) sharing golden parity vectors"],
+        ["`android/`", "Android/Kotlin offline SDK (`android/shobdo-android/`) and `Rambler-Bangla` manifest integration"],
+        ["`web/`", "Production multi-page static PWA (`index.html`, `inside.html`, `benchmarks.html`, `docs.html`, `apps/*.html`) + WASM ONNX engines"],
         ["`examples/`", "Runnable Python quickstarts (phonology, Voice ONNX, Sense ONNX, end-to-end Banglish-to-Speech chain)"],
-        ["`notebooks/`", "Interactive Google Colab / Jupyter notebooks (quickstart CPU inference & mechanistic interpretability telemetry)"],
-        ["`scripts/`", "Extreme training runners, Dual-ASR + DTW MCD acoustic evaluators, SVG chart & report generators, Android bundler"],
-        ["`tests/`", "Phonology, Sense front-end, SDK/CLI, JS syntax, SVG XML, and repo contract tests"],
+        ["`notebooks/`", "Interactive Google Colab / Jupyter notebooks (quickstart CPU inference, interpretability, Voice/Sense/Ear/Read & 8-axis benchmark)"],
+        ["`scripts/`", "Training runners, modular `scripts/reporting/` pipeline, dual-ASR/DTW evaluators, SVG chart & report builders, release integrators"],
+        ["`tests/`", "Phonology, normalization, 4-modality model, SDK/CLI, JS syntax, SVG XML, AutoResearch, Bench, paper & repo contract tests"],
     ])
     + "\n\n---\n\n## Known Limits & Honest Caveats\n\n"
-    "1. **Accent of Shobdo Voice (`bn-IN`):** `SPRINGLab/IndicTTS_Bengali` is Standard Indian Bengali studio speech. Adding a CC-BY-4.0 Bangladeshi (`bn-BD`) studio voice is a planned next milestone; we intentionally excluded CC-BY-SA-4.0 audio to preserve clean Apache-2.0 weights.\n"
+    "1. **Accent Coverage (`bn-IN` & `bn-BD`):** Shipped v0.3 Voice weights (`shobdo-voice-v0.1.onnx` / `lite`) were trained on Standard Indian Bengali (`SPRINGLab/IndicTTS_Bengali`, CC-BY-4.0), intentionally excluding CC-BY-SA-4.0 audio to preserve clean Apache-2.0 weights. Shobdo Voice v2.0 introduces multi-locale `bn-IN` + `bn-BD` FiLM conditioning and clean-room Bangladeshi (`SUBAK.KO`, CC-BY-4.0) training support (see [docs/MODEL_CARD_VOICE.md](docs/MODEL_CARD_VOICE.md)).\n"
     "2. **Automated Metrics != Human Ear:** Dual ASR (`BanglaASR` + `whisper-large-v3-turbo`) and objective DTW MCD / F0 metrics verify intelligibility and spectral fidelity, not expressive warmth. Listen directly to the A/B audio deck at [muhib-karim.github.io/shobdo/#samples](https://muhib-karim.github.io/shobdo/#samples).\n"
     "3. **Deterministic Schwa Exceptions:** Rare archaic borrowings and novel proper nouns can still retain or drop an unexpected medial schwa in the rule-based front-end.\n"
     "4. **Synthetic Code-Mix & Dictation Bounds:** `<mix>` and `<fix>` training templates cover common Banglish, phonetic confusion (`স/শ/ষ`, `ন/ণ`, `র/ড়`), and punctuation errors; real-world spontaneous errors are broader and tracked zero-shot via `Rambler-Bangla`.\n\n"
@@ -297,7 +306,194 @@ _README_FOOTER = (
 )
 
 
-def render_readme(metrics: dict, inside: dict | None, charts: list[str]) -> str:
+def _format_sense_v2_size(ex: dict) -> str:
+    tot = ex.get("total_mb")
+    if tot is None:
+        tot = (ex.get("bundle_gate") or {}).get("total_mb")
+    if ex.get("enc_mb") is not None and ex.get("dec_mb") is not None:
+        tot_s = f" (`{tot} MB` total)" if tot is not None else ""
+        return f"Pure-INT8 `{ex['enc_mb']} + {ex['dec_mb']} MB`{tot_s}"
+    if ex.get("enc_io_mb") is not None and ex.get("enc_step_mb") is not None:
+        tot_s = f" (`{tot} MB` total)" if tot is not None else ""
+        return f"Pure-INT8 enc `{ex['enc_io_mb']} + {ex['enc_step_mb']} MB`{tot_s}"
+    if tot is not None:
+        return f"Pure-INT8 `{tot} MB`"
+    return ""
+
+
+def _load_autoresearch_summary(repo_root: Path) -> tuple[list, dict]:
+    tsv = repo_root / "autoresearch" / "results.tsv"
+    if not tsv.is_file():
+        return [], {}
+    try:
+        from scripts.autoresearch_ledger import best_by_track, load_results
+        rows = load_results(tsv)
+        return rows, best_by_track(rows)
+    except Exception:
+        return [], {}
+
+
+def render_v2_technical_sections(metrics: dict, repo_root: Path | None = None) -> str:
+    v2 = metrics.get("voice_v2") or {}
+    s2 = metrics.get("sense_v2") or {}
+    e1 = metrics.get("ear_v1") or {}
+    r1 = metrics.get("read_v1") or {}
+    wc = metrics.get("wave_c") or {}
+    ar_rows, ar_best = _load_autoresearch_summary(repo_root or REPO_ROOT)
+    if not any((v2, s2, e1, r1, wc, ar_best)):
+        return ""
+
+    lines = ["## 4. Shobdo v1.0 Live Multi-Modality Telemetry (Voice v2, Sense v2, Ear ASR, Read OCR, Wave C & AutoResearch)", ""]
+    sub_idx = 0
+    if v2:
+        sub_idx += 1
+        lines += [f"### 4.{sub_idx} Shobdo Voice v2.0 (`bn-IN` + `bn-BD`, Safe-INT8 & Phonology v2.0 Lift)", ""]
+        if al2 := (v2.get("phonology_v2_alignment_lift") or {}):
+            yl = al2.get("yield_lift_pct_ci") or {}
+            mp = al2.get("mean_token_prob_ci") or {}
+            lines.append(
+                f"- **Forced-Alignment Lift (`{al2.get('n_clips', 'n/a')}` IndicTTS clips):** `{al2.get('v1_accept_pct', 'n/a')}%` -> **`{al2.get('v2_accept_pct', 'n/a')}%`** "
+                f"(diff `{yl.get('diff_mean', 'n/a')}%`, 95% CI `[{yl.get('ci_low', 'n/a')}, {yl.get('ci_high', 'n/a')}]`, `p={yl.get('p_value', 'n/a')}`; "
+                f"mean token prob `{mp.get('mean_b', 'n/a')} -> {mp.get('mean_a', 'n/a')}`, `p={mp.get('p_value', 'n/a')}`)."
+            )
+        if vv2 := (v2.get("voice_v2_verification") or {}):
+            prm = vv2.get("params") or {}
+            dsp_n = vv2.get("excluded_dsp_nodes")
+            dsp_note = f"{dsp_n} DSP vocoder projection nodes preserved in FP32" if dsp_n is not None else "all DSP vocoder projection nodes preserved in FP32"
+            lines.append(
+                f"- **Safe-INT8 & Track Verification (`{v2.get('gpu', 'n/a')}`):** FP32 `{fmt(vv2.get('onnx_fp32_mb'), ' MB')}` -> Safe-INT8 **`{fmt(vv2.get('onnx_safe_int8_mb'), ' MB')}`** "
+                f"at **`{fmt(vv2.get('cpu_1t_rtf'), 'x')}`** 1-thread CPU RTF ({dsp_note}; params: "
+                + ", ".join(f"`{k}={int(val):,}`" for k, val in prm.items()) + ")."
+            )
+        v2_eval_rows = []
+        for var_key, lbl in (("lite_v2", "Voice v2 Lite"), ("pro_a_sf_plus", "Voice v2 Pro-A SF+")):
+            ev = (v2.get(var_key) or {}).get("eval") or {}
+            if ev:
+                fp_ov = (ev.get("bangla_asr_fp32") or {}).get("overall") or {}
+                i8_ov = ev.get("bangla_asr_safe_int8") or {}
+                v2_eval_rows.append([
+                    lbl, fmt(fp_ov.get("per_pct"), "%"), fmt(i8_ov.get("per_pct"), "%"),
+                    fmt(ev.get("delta_per_int8_vs_fp32"), "%"), fmt(ev.get("onnx_safe_int8_mb"), " MB"), fmt(ev.get("cpu_1t_rtf"), "x"),
+                ])
+        if v2_eval_rows:
+            lines += ["", md_table(["Voice v2 Track", "FP32 PER (↓)", "Safe-INT8 PER (↓)", "Delta PER", "Safe-INT8 Size", "1T CPU RTF"], "lrrrrr", v2_eval_rows)]
+        lines.append("")
+
+    if s2:
+        sub_idx += 1
+        lines += [f"### 4.{sub_idx} Shobdo Sense v2.0 (10-Mode Looped Seq2Seq & Loop-2 Region Peak)", ""]
+        ex2 = s2.get("export_pure_int8") or {}
+        sz_s = _format_sense_v2_size(ex2)
+        lat_s = f", 4-loop 1T enc `{ex2['cpu_1t_4loop_enc_ms']} ms`" if ex2.get("cpu_1t_4loop_enc_ms") is not None else ""
+        lines.append(
+            f"- **Verified Architecture (`{s2.get('gpu', 'n/a')}`):** `{s2.get('params', 'n/a'):,}` params"
+            if isinstance(s2.get("params"), int)
+            else f"- **Verified Architecture (`{s2.get('gpu', 'n/a')}`):** `{s2.get('params', 'n/a')}` params"
+        )
+        lines[-1] += f", Loop-2 5-region accuracy **`{s2.get('loop2_region_id_acc_pct', 'n/a')}%`**, `{s2.get('leakage_violations', 0)}` leakage violations" + (f", {sz_s}{lat_s}." if sz_s else ".")
+        if per_reg := (s2.get("loop2_region_per_region_pct") or {}):
+            lines += ["", md_table(["Bangladeshi Region", "Loop-2 Region ID Acc (↑)"], "lr", [[r, f"**{acc}%**"] for r, acc in sorted(per_reg.items())])]
+        if cka_steps := ((s2.get("interpretability") or {}).get("loop_cka_steps") or []):
+            lines += ["", md_table(["Encoder Loop Transition", "Linear CKA"], "cr", [[f"Loop {st['from_loop']} -> Loop {st['to_loop']}", f"`{st['linear_cka']:.6f}`"] for st in cka_steps])]
+        if s2_b := (s2.get("benchmarks") or {}):
+            lines += ["", render_sense_table(s2)]
+        if s2_new := (s2.get("new_modes_v2_benchmarks") or {}):
+            nm_rows = [[f"`{m}`", it.get("n", "--"), fmt(it.get("cer_pct"), "%"), fmt(it.get("wer_pct"), "%"), fmt(it.get("exact_pct"), "%"), fmt(it.get("chrf2"))] for m, it in s2_new.items()]
+            lines += ["", md_table(["Sense v2 New Mode", "Items", "CER (↓)", "WER (↓)", "Exact (↑)", "chrF++ (↑)"], "lcrrrr", nm_rows)]
+        lines.append("")
+
+    if e1:
+        sub_idx += 1
+        lines += [f"### 4.{sub_idx} Shobdo Ear (`ShobdoEar-FC22` Cache-Aware Streaming ASR)", ""]
+        e_exp = e1.get("onnx_export") or {}
+        lines.append(
+            f"- **Artifact & Runtime (`{e1.get('gpu', 'n/a')}`):** `{e1.get('params', 'n/a'):,}` params"
+            if isinstance(e1.get("params"), int)
+            else f"- **Artifact & Runtime (`{e1.get('gpu', 'n/a')}`):** `{e1.get('params', 'n/a')}` params"
+        )
+        lines[-1] += (
+            f", `{e1.get('train_hours', 'n/a')} h` (`{e1.get('train_utterances', 'n/a')}` utterances, `{e1.get('leakage_violations', 0)}` leakage violations), "
+            f"Selective INT8 **`{fmt(e_exp.get('size_mb'), ' MB')}`** (`{e_exp.get('ops', 'n/a')}` ops, `0` `ConvInteger`), "
+            f"cache RAM `{fmt(e1.get('cache_ram_mb'), ' MB')}`, **`{fmt(e1.get('cpu_1t_chunk_320ms_latency_ms'), ' ms')}`**/320 ms chunk (**`{e1.get('cpu_1t_rtf', 'n/a')}` 1T RTF**)."
+        )
+        eb_fp = e1.get("benchmarks_fp32") or {}
+        eb_i8 = e1.get("benchmarks_streaming_int8") or {}
+        ear_rows = []
+        for k, lbl in (("subakko_bd_test", "SUBAK.KO (`bn-BD`)"), ("indictts_in_test", "IndicTTS (`bn-IN`)"), ("fleurs_bn_test", "FLEURS-bn (Zero-Shot)")):
+            fp, i8 = eb_fp.get(k) or {}, eb_i8.get(k) or {}
+            if fp or i8:
+                ear_rows.append([
+                    lbl,
+                    f"{fp.get('n', '--')} / {i8.get('n', '--')}",
+                    fmt(fp.get("cer_pct"), "%"), fmt(fp.get("wer_pct"), "%"),
+                    fmt(i8.get("cer_pct"), "%"), fmt(i8.get("wer_pct"), "%"),
+                    fmt(i8.get("cpu_1t_rtf")),
+                ])
+        if ear_rows:
+            lines += ["", md_table(["Held-Out ASR Split", "N (FP32/INT8)", "FP32 CER (↓)", "FP32 WER (↓)", "Stream INT8 CER (↓)", "Stream INT8 WER (↓)", "1T RTF"], "lcrrrrr", ear_rows)]
+        lines.append("")
+
+    if r1:
+        sub_idx += 1
+        lines += [f"### 4.{sub_idx} Shobdo Read (`DBNet-Lite` + `SVTR-LCNet` Bangla OCR)", ""]
+        r_exp = r1.get("onnx_export") or {}
+        lines.append(
+            f"- **Artifact & Runtime (`{r1.get('gpu', 'n/a')}`):** Detector `{r1.get('det_params', 'n/a'):,}` params (val IoU `{((r1.get('det_training') or {}).get('val_mask_iou', 'n/a'))}`), "
+            f"Recognizer `{r1.get('rec_params_with_sgm', 'n/a'):,}` params (`0` SGM nodes in ONNX), "
+            f"Total INT8 **`{fmt(r_exp.get('total_mb'), ' MB')}`**, **`{fmt(r1.get('cpu_1t_page_10lines_total_ms'), ' ms')}`** per 10-line page "
+            f"(det `{fmt(r1.get('cpu_1t_det_512_ms'), ' ms')}` + 10-line rec `{fmt(r1.get('cpu_1t_rec_10lines_ms'), ' ms')}`)."
+        )
+        rb_fp, rb_i8, tb = r1.get("benchmarks_fp32") or {}, r1.get("benchmarks_int8") or {}, r1.get("tesseract_ben_baseline") or {}
+        read_rows = []
+        for k, lbl in (("ui_screenshots", "UI Screenshots"), ("printed_multifont", "Printed Multi-Font"), ("bengali_ocr_synthetic_test", "Bengali OCR Synthetic Test"), ("bn_htrd_handwritten", "BN-HTRd Handwritten")):
+            fp, i8, ts = rb_fp.get(k) or {}, rb_i8.get(k) or {}, tb.get(k) or {}
+            if fp or i8:
+                read_rows.append([
+                    lbl, i8.get("n", fp.get("n", "--")),
+                    fmt(fp.get("cer_pct"), "%"), f"**{fmt(i8.get('cer_pct'), '%')}**" if i8.get("cer_pct") is not None else "n/a",
+                    fmt(i8.get("exact_pct", fp.get("exact_pct")), "%"), fmt(i8.get("ms_per_line_1t"), " ms"),
+                    fmt(ts.get("cer_pct"), "%"),
+                ])
+        if read_rows:
+            lines += ["", md_table(["Held-Out OCR Split", "Items", "FP32 CER (↓)", "INT8 CER (↓)", "Exact (↑)", "1T Line Latency", "Tesseract 5 `ben` CER (↓)"], "lrrrrrr", read_rows)]
+        lines.append("")
+
+    if wc:
+        sub_idx += 1
+        lines += [f"### 4.{sub_idx} Wave C Zero-Shot & Cross-Modal Repair Evaluation", ""]
+        ram_b4 = wc.get("rambler_zero_shot_beam4") or {}
+        ram_gr = wc.get("rambler_zero_shot_greedy") or {}
+        if ram_b4 or ram_gr:
+            r_use = ram_b4 or ram_gr
+            lines.append(
+                f"- **Rambler-Bangla Zero-Shot (`n={r_use.get('n', 'n/a')}`, Beam-{r_use.get('beam_size', 1)}):** "
+                f"WER `{r_use.get('before_wer_pct', 'n/a')}%` -> **`{r_use.get('after_wer_pct', 'n/a')}%`**, "
+                f"CER `{r_use.get('before_cer_pct', 'n/a')}%` -> **`{r_use.get('after_cer_pct', 'n/a')}%`**."
+            )
+        cm_rows = []
+        for pipe_lbl, blk in (("Ear -> Sense `<fix>`", wc.get("cross_modal_ear_to_sense") or {}), ("Read -> Sense `<fix>`", wc.get("cross_modal_read_to_sense") or {})):
+            for split_k, obj in blk.items():
+                bef, aft = obj.get("before") or {}, obj.get("after_sense_fix") or {}
+                cm_rows.append([pipe_lbl, f"`{split_k}`", fmt(bef.get("cer_pct"), "%"), fmt(aft.get("cer_pct"), "%"), fmt(bef.get("wer_pct"), "%"), fmt(aft.get("wer_pct"), "%")])
+        if cm_rows:
+            lines += ["", md_table(["Cross-Modal Chain", "Split", "Before CER", "After `<fix>` CER", "Before WER", "After `<fix>` WER"], "llrrrr", cm_rows)]
+        lines.append("")
+
+    if ar_best:
+        sub_idx += 1
+        lines += [f"### 4.{sub_idx} AutoResearch Active Frontier (`autoresearch/results.tsv`)", ""]
+        ar_tbl_rows = [
+            [f"`{track}`", f"`{r.exp_id}`", f"`{r.primary_metric}`", f"**{r.primary_val:.2f}**", f"{r.onnx_mb:.2f} MB", f"**{r.status}**", r.description]
+            for track, r in sorted(ar_best.items())
+        ]
+        lines += [md_table(["Track", "Best Exp", "Primary Metric", "Value", "ONNX Size", "Status", "Finding"], "lllrrcl", ar_tbl_rows), ""]
+        lines.append(f"_Total logged experiments: `{len(ar_rows)}` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md))._")
+        lines.append("")
+
+    return "\n".join(lines).strip()
+
+
+def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_root: Path | None = None) -> str:
     v, s, reval = metrics.get("voice") or {}, metrics.get("sense") or {}, metrics.get("rambler_eval")
     vx, vlx, sx, scfg = v.get("onnx_export") or {}, v.get("onnx_export_lite") or {}, s.get("onnx_export") or {}, s.get("config") or {}
     enc_l, enc_k = scfg.get("enc_layers", 3), scfg.get("enc_loops", 4)
@@ -332,7 +528,7 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str]) -> str:
             f"**{((vv2.get('params') or {}).get('lite_v2', 3970000) / 1e6):.2f}M**",
             f"**{fmt(vv2.get('onnx_safe_int8_mb'), ' MB')}** (Safe-INT8)",
             f"**{fmt(vv2.get('cpu_1t_rtf'), 'x real-time')}**",
-            "67-symbol bilingual schema v2, multi-locale FiLM (`bn-IN` + `bn-BD`), Nasal/Flap/Margin losses, streaming SSML-Lite, 4 FP32 DSP nodes preserved",
+            "67-symbol bilingual schema v2, multi-locale FiLM (`bn-IN` + `bn-BD`), Nasal/Flap/Margin losses, streaming SSML-Lite, all DSP vocoder projection nodes preserved in FP32",
             "Apache-2.0",
         ])
     if e1.get("onnx_export"):
@@ -440,16 +636,21 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str]) -> str:
             i8_ov = v2_lite.get("bangla_asr_safe_int8") or {}
             lines.append(f"- **Shobdo Voice v2.0 Multi-Locale (`bn-IN` + `bn-BD`, 4 studio voices):** FP32 PER **`{fp_ov.get('per_pct')}%`**, Safe-INT8 (`{v2_lite.get('onnx_safe_int8_mb')} MB`, `{v2_lite.get('cpu_1t_rtf')}x` 1T RTF) PER **`{i8_ov.get('per_pct')}%`** (`dPER {v2_lite.get('delta_per_int8_vs_fp32')}%`).")
         elif vv2 := (v2.get("voice_v2_verification") or {}):
-            lines.append(f"- **Shobdo Voice v2.0 Safe-INT8:** **`{vv2.get('onnx_safe_int8_mb')} MB`** at **`{vv2.get('cpu_1t_rtf')}x`** 1-thread CPU RTF (`{vv2.get('excluded_dsp_nodes')}` DSP nodes preserved in FP32).")
+            dsp_n = vv2.get("excluded_dsp_nodes")
+            dsp_s = f"{dsp_n} DSP vocoder projection nodes preserved in FP32" if dsp_n is not None else "all DSP vocoder projection nodes preserved in FP32"
+            lines.append(f"- **Shobdo Voice v2.0 Safe-INT8:** **`{vv2.get('onnx_safe_int8_mb')} MB`** at **`{vv2.get('cpu_1t_rtf')}x`** 1-thread CPU RTF ({dsp_s}).")
         if s2.get("loop2_region_id_acc_pct") is not None:
             s2_vash = (s2.get("benchmarks") or {}).get("vashantor_dialect_bn") or {}
             vash_s = f" | Vashantor CER **`{s2_vash.get('cer_pct')}%`**, Region ID **`{s2_vash.get('region_acc_pct')}%`**" if s2_vash else ""
-            lines.append(f"- **Shobdo Sense v2.0 (10 Modes + Loop-2 Region Head):** Loop-2 5-region accuracy **`{s2.get('loop2_region_id_acc_pct')}%`** (`{s2.get('leakage_violations', 0)}` leakage violations){vash_s}.")
+            s2_sz_s = _format_sense_v2_size(s2.get("export_pure_int8") or {})
+            s2_sz_part = f" | {s2_sz_s}" if s2_sz_s else ""
+            lines.append(f"- **Shobdo Sense v2.0 (10 Modes + Loop-2 Region Head):** Loop-2 5-region accuracy **`{s2.get('loop2_region_id_acc_pct')}%`** (`{s2.get('leakage_violations', 0)}` leakage violations){s2_sz_part}{vash_s}.")
         if e1.get("onnx_export"):
             eb = e1.get("benchmarks_streaming_int8") or e1.get("benchmarks_fp32") or {}
             fl_s = f" | FLEURS-bn WER **`{eb['fleurs_bn_test']['wer_pct']}%`**" if "fleurs_bn_test" in eb else ""
             sub_s = f" | SUBAK.KO `bn-BD` WER **`{eb['subakko_bd_test']['wer_pct']}%`**" if "subakko_bd_test" in eb else ""
-            lines.append(f"- **Shobdo Ear (`ShobdoEar-FC22` Streaming ASR):** **`{e1['onnx_export'].get('size_mb')} MB`** selective INT8 (`0` `ConvInteger`), **`{e1.get('cpu_1t_chunk_320ms_latency_ms')} ms`** per 320 ms chunk (**`{e1.get('cpu_1t_rtf')}` RTF**){fl_s}{sub_s}.")
+            ind_s = f" | IndicTTS `bn-IN` WER **`{eb['indictts_in_test']['wer_pct']}%`**" if "indictts_in_test" in eb else ""
+            lines.append(f"- **Shobdo Ear (`ShobdoEar-FC22` Streaming ASR):** **`{e1['onnx_export'].get('size_mb')} MB`** selective INT8 (`0` `ConvInteger`), **`{e1.get('cpu_1t_chunk_320ms_latency_ms')} ms`** per 320 ms chunk (**`{e1.get('cpu_1t_rtf')}` RTF**){fl_s}{sub_s}{ind_s}.")
         if r1.get("onnx_export"):
             rb = r1.get("benchmarks_int8") or r1.get("benchmarks_fp32") or {}
             tb = r1.get("tesseract_ben_baseline") or {}
@@ -463,14 +664,29 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str]) -> str:
                 ocr_bits.append(f"BN-HTRd Handwritten CER **`{rb['bn_htrd_handwritten']['cer_pct']}%`**")
             extra_ocr = (" | " + ", ".join(ocr_bits)) if ocr_bits else ""
             lines.append(f"- **Shobdo Read (`DBNet-Lite` + `SVTR-LCNet` OCR):** **`{r1['onnx_export'].get('total_mb')} MB`** total INT8 (`0` SGM nodes), **`{r1.get('cpu_1t_page_10lines_total_ms')} ms`** per 10-line page{extra_ocr}.")
+        if wc := (metrics.get("wave_c") or {}):
+            wc_ram = wc.get("rambler_zero_shot_beam4") or wc.get("rambler_zero_shot_greedy") or {}
+            if wc_ram:
+                lines.append(f"- **Wave C Cross-Modal & Zero-Shot Audit:** Rambler-Bangla WER `{wc_ram.get('before_wer_pct')}%` -> **`{wc_ram.get('after_wer_pct')}%`** (Beam-{wc_ram.get('beam_size', 1)}).")
+        ar_rows, ar_best = _load_autoresearch_summary(repo_root or REPO_ROOT)
+        if ar_best:
+            frontier_bits = [f"`{t}` `{r.exp_id}` (`{r.primary_metric}={r.primary_val:.2f}`)" for t, r in sorted(ar_best.items())]
+            lines.append(f"- **AutoResearch Frontier (`{len(ar_rows)}` logged runs in [docs/AUTORESEARCH_LOG.md](docs/AUTORESEARCH_LOG.md)):** " + " · ".join(frontier_bits) + ".")
         lines.append("")
-        for cp, alt in (("docs/charts/v2_edge_footprint.svg", "Shobdo v1.0 4-family edge ONNX footprint"), ("docs/charts/v2_phonology_alignment.svg", "Phonology v2.0 alignment yield lift")):
+        for cp, alt in (
+            ("docs/charts/v2_edge_sizes.svg", "Shobdo v1.0 4-modality ONNX edge artifact sizes (<30 MB cap)"),
+            ("docs/charts/v2_voice_per.svg", "Shobdo Voice BanglaASR PER comparison"),
+            ("docs/charts/v2_sense_dialects.svg", "Shobdo Sense 5-region Bangladeshi dialect CER"),
+            ("docs/charts/v2_ear_footprint.svg", "Shobdo Ear FC22 streaming ASR footprint and held-out WER"),
+            ("docs/charts/v2_read_footprint.svg", "Shobdo Read Bangla OCR vs Tesseract 5 ben"),
+            ("docs/charts/v2_interp_lesion.svg", "Shobdo Voice sublayer lesion sweep"),
+        ):
             if cp in chart_set:
                 lines += [_img(cp, alt, "92%"), ""]
     return "\n".join([*lines, _README_FOOTER])
 
 
-def render_technical_report(metrics: dict, inside: dict | None) -> str:
+def render_technical_report(metrics: dict, inside: dict | None, repo_root: Path | None = None) -> str:
     v, s = metrics.get("voice") or {}, metrics.get("sense") or {}
     interp, asr = inside or v.get("interpretability") or {}, v.get("asr_eval") or {}
     lines = [
@@ -526,6 +742,8 @@ def render_technical_report(metrics: dict, inside: dict | None) -> str:
         _sec(lines, "### PyTorch FP32 vs INT8 ONNX End-to-End Parity Probes", md_table(
             ["Task", "Input", "PyTorch FP32 Output", "ONNX INT8 Output", "1-Thread CPU Latency"], "clllr",
             [[f"`{p['mode']}`", f"`{p['src']}`", str(p["pytorch"]).replace("|", "\\|"), str(p["onnx_int8"]).replace("|", "\\|"), f"{p['latency_ms']} ms"] for p in probes]))
+    if v2_tech := render_v2_technical_sections(metrics, repo_root=repo_root):
+        lines += [v2_tech, ""]
     return "\n".join(lines).strip() + "\n"
 
 
@@ -542,20 +760,21 @@ def main() -> None:
     metrics = merge_metrics(root, args.voice_summary, args.sense_summary, args.rambler_eval)
     inside_p = root / "web" / "assets" / "inside_data.json"
     inside = json.loads(inside_p.read_text(encoding="utf-8")) if inside_p.exists() else None
+    charts_dir = root / "docs" / "charts"
     if not args.check:
         mp = root / "web" / "assets" / "metrics.json"
         mp.parent.mkdir(parents=True, exist_ok=True)
         mp.write_text(json.dumps(metrics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        charts = generate_all_charts(root)
-        (root / "README.md").write_text(render_readme(metrics, inside, charts), encoding="utf-8")
-        (root / "docs" / "TECHNICAL_REPORT.md").write_text(render_technical_report(metrics, inside), encoding="utf-8")
+        generate_all_charts(root)
+        charts = sorted(str(x.relative_to(root)) for x in charts_dir.glob("*.svg")) if charts_dir.exists() else []
+        (root / "README.md").write_text(render_readme(metrics, inside, charts, repo_root=root), encoding="utf-8")
+        (root / "docs" / "TECHNICAL_REPORT.md").write_text(render_technical_report(metrics, inside, repo_root=root), encoding="utf-8")
         print(f"Updated metrics.json, {len(charts)} charts, README.md, and docs/TECHNICAL_REPORT.md")
         return
-    charts_dir = root / "docs" / "charts"
     charts = sorted(str(x.relative_to(root)) for x in charts_dir.glob("*.svg")) if charts_dir.exists() else []
-    if (root / "README.md").read_text(encoding="utf-8") != render_readme(metrics, inside, charts):
+    if (root / "README.md").read_text(encoding="utf-8") != render_readme(metrics, inside, charts, repo_root=root):
         raise SystemExit("README.md is out of sync with metrics.json; run scripts/build_report.py")
-    if (root / "docs" / "TECHNICAL_REPORT.md").read_text(encoding="utf-8") != render_technical_report(metrics, inside):
+    if (root / "docs" / "TECHNICAL_REPORT.md").read_text(encoding="utf-8") != render_technical_report(metrics, inside, repo_root=root):
         raise SystemExit("docs/TECHNICAL_REPORT.md is out of sync with metrics.json; run scripts/build_report.py")
     print("Report check PASSED: README.md and docs/TECHNICAL_REPORT.md match metrics.json")
 

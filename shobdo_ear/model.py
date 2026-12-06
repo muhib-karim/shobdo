@@ -42,8 +42,23 @@ class _CausalSubsampling8x(nn.Module):
     def _norm_bctf(x: torch.Tensor, norm: _RMSNorm) -> torch.Tensor:
         return norm(x.permute(0, 2, 3, 1)).permute(0, 3, 1, 2)
 
-    def forward(self, mel: torch.Tensor) -> torch.Tensor:
+    def forward(
+        self,
+        mel: torch.Tensor,
+        cache_s1: torch.Tensor | None = None,
+        cache_s2: torch.Tensor | None = None,
+        cache_s3: torch.Tensor | None = None,
+    ):
         x = mel[:, None]  # [B, 1, T, F]
+        if cache_s1 is not None and cache_s2 is not None and cache_s3 is not None:
+            x1_in, ns1 = torch.cat((cache_s1, x), dim=2), x[:, :, -2:, :]
+            x = F.silu(self._norm_bctf(self.c1(x1_in), self.n1))
+            x2_in, ns2 = torch.cat((cache_s2, x), dim=2), x[:, :, -2:, :]
+            x = F.silu(self._norm_bctf(self.pw2(self.dw2(x2_in)), self.n2))
+            x3_in, ns3 = torch.cat((cache_s3, x), dim=2), x[:, :, -2:, :]
+            x = F.silu(self._norm_bctf(self.pw3(self.dw3(x3_in)), self.n3))
+            b, c, t, f = x.shape
+            return self.out_norm(self.out_proj(x.permute(0, 2, 1, 3).reshape(b, t, c * f))), ns1, ns2, ns3
         x = F.silu(self._norm_bctf(self.c1(F.pad(x, (0, 0, 2, 0))), self.n1))
         x = F.silu(self._norm_bctf(self.pw2(self.dw2(F.pad(x, (0, 0, 2, 0)))), self.n2))
         x = F.silu(self._norm_bctf(self.pw3(self.dw3(F.pad(x, (0, 0, 2, 0)))), self.n3))
@@ -79,7 +94,14 @@ class _CausalFastConformerBlock(nn.Module):
     def _ff(self, x: torch.Tensor, norm, w1, w2) -> torch.Tensor:
         return self.drop(w2(self.drop(F.silu(w1(norm(x))))))
 
-    def forward(self, x: torch.Tensor, cache_k: torch.Tensor | None = None, cache_v: torch.Tensor | None = None, cache_conv: torch.Tensor | None = None):
+    def forward(
+        self,
+        x: torch.Tensor,
+        cache_k: torch.Tensor | None = None,
+        cache_v: torch.Tensor | None = None,
+        cache_conv: torch.Tensor | None = None,
+        cache_len: torch.Tensor | None = None,
+    ):
         b, t, d = x.shape
         x = x + 0.5 * self._ff(x, self.ff1_n, self.ff1_1, self.ff1_2)
         qkv = self.qkv(self.attn_n(x)).view(b, t, 3, self.n_heads, self.head_dim).permute(2, 0, 3, 1, 4)
@@ -93,13 +115,19 @@ class _CausalFastConformerBlock(nn.Module):
             next_k = next_v = None
         scores = torch.matmul(q, k_all.transpose(-2, -1)) * self.scale
         kv_len = k_all.shape[2]
-        # Causal ALiBi relative position bias + mask (streaming-invariant, zero extra cache tensors)
+        # Causal ALiBi + exact left_ctx=64 sliding window (masks unpopulated zero-cache slots in streaming!)
         past_len = kv_len - t
-        q_pos = torch.arange(t, device=x.device)[:, None] + past_len
-        k_pos = torch.arange(kv_len, device=x.device)[None, :]
-        dist = (q_pos - k_pos).clamp_min(0).to(scores.dtype)
+        q_pos = torch.arange(t, device=x.device, dtype=torch.float32)[:, None] + float(past_len)
+        k_pos = torch.arange(kv_len, device=x.device, dtype=torch.float32)[None, :]
+        dist = (q_pos - k_pos).clamp_min(0.0).to(scores.dtype)
         scores = scores - self.alibi_slopes.to(scores.dtype) * dist[None, None, :, :]
-        scores = scores.masked_fill(k_pos > q_pos, -1e4)
+        if cache_len is not None:
+            valid_past = cache_len.to(torch.float32).clamp(0.0, float(self.left_ctx))
+            min_k = torch.maximum(float(past_len) - valid_past, q_pos - float(self.left_ctx))
+        else:
+            min_k = q_pos - float(self.left_ctx)
+        mask = (k_pos > q_pos) | (k_pos < min_k)
+        scores = scores.masked_fill(mask, -1e4)
         ctx = torch.matmul(self.drop(torch.softmax(scores, dim=-1)), v_all).transpose(1, 2).reshape(b, t, d)
         x = x + self.drop(self.attn_o(ctx))
 
@@ -131,14 +159,30 @@ class ShobdoEarFC22(nn.Module):
         self.sc_backproj = nn.Linear(config.vocab_size, config.d_model, bias=False)
         self.sc_backproj.weight.data.mul_(0.1)
 
-    def forward(self, mel: torch.Tensor, cache_k: torch.Tensor | None = None, cache_v: torch.Tensor | None = None, cache_conv: torch.Tensor | None = None, return_inter: bool = False):
-        x = self.subsampling(mel)
+    def forward(
+        self,
+        mel: torch.Tensor,
+        cache_k: torch.Tensor | None = None,
+        cache_v: torch.Tensor | None = None,
+        cache_conv: torch.Tensor | None = None,
+        cache_len: torch.Tensor | None = None,
+        cache_s1: torch.Tensor | None = None,
+        cache_s2: torch.Tensor | None = None,
+        cache_s3: torch.Tensor | None = None,
+        return_inter: bool = False,
+    ):
+        has_stem_cache = cache_s1 is not None and cache_s2 is not None and cache_s3 is not None
+        if has_stem_cache:
+            x, ns1, ns2, ns3 = self.subsampling(mel, cache_s1, cache_s2, cache_s3)
+        else:
+            x = self.subsampling(mel)
+            ns1 = ns2 = ns3 = None
         nk_list, nv_list, nc_list, inter_logp = [], [], [], []
         for idx, blk in enumerate(self.blocks):
             ck = cache_k[idx] if cache_k is not None else None
             cv = cache_v[idx] if cache_v is not None else None
             cc = cache_conv[idx] if cache_conv is not None else None
-            x, nk, nv, nc = blk(x, ck, cv, cc)
+            x, nk, nv, nc = blk(x, ck, cv, cc, cache_len)
             if nk is not None:
                 nk_list.append(nk); nv_list.append(nv); nc_list.append(nc)
             if (idx + 1) in self.config.sc_ctc_layers:
@@ -149,6 +193,9 @@ class ShobdoEarFC22(nn.Module):
                     inter_logp.append(F.log_softmax(logits_i, dim=-1))
         log_probs = F.log_softmax(self.ctc_head(self.final_norm(x)).float(), dim=-1)
         if cache_k is not None:
+            if has_stem_cache and cache_len is not None:
+                next_len = (cache_len.to(torch.float32) + float(x.shape[1])).clamp_max(float(self.config.left_context_frames))
+                return log_probs, torch.stack(nk_list), torch.stack(nv_list), torch.stack(nc_list), next_len, ns1, ns2, ns3
             return log_probs, torch.stack(nk_list), torch.stack(nv_list), torch.stack(nc_list)
         if return_inter:
             return log_probs, inter_logp

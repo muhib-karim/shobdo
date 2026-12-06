@@ -16,19 +16,38 @@ from shobdo_read.postprocess import (
 from shobdo_read.vocab import ctc_decode_with_conf
 
 
-def _extract_boxes_from_prob_map(pmap, thresh: float = 0.35) -> list[tuple[float, float, float, float]]:
+def _extract_boxes_from_prob_map(pmap, thresh: float = 0.35, min_band_h: int = 4) -> list[tuple[float, float, float, float]]:
+    """Extract multi-line text boxes via horizontal row-band projection + horizontal span clustering."""
     h = len(pmap)
     w = len(pmap[0]) if h else 0
-    xs, ys = [], []
+    if h == 0 or w == 0:
+        return []
+    row_spans: list[tuple[int, int] | None] = []
     for r in range(h):
         row = pmap[r]
-        for c in range(w):
-            if row[c] >= thresh:
-                xs.append(c)
-                ys.append(r)
-    if not xs:
+        xs = [c for c in range(w) if row[c] >= thresh]
+        row_spans.append((xs[0], xs[-1] + 1) if xs else None)
+    boxes: list[tuple[float, float, float, float]] = []
+    r = 0
+    while r < h:
+        if row_spans[r] is None:
+            r += 1
+            continue
+        y0 = r
+        x0, x1 = row_spans[r]  # type: ignore[misc]
+        while r < h and row_spans[r] is not None:
+            rx0, rx1 = row_spans[r]  # type: ignore[misc]
+            if rx0 < x0:
+                x0 = rx0
+            if rx1 > x1:
+                x1 = rx1
+            r += 1
+        y1 = r
+        if (y1 - y0) >= min_band_h and (x1 - x0) >= min_band_h:
+            boxes.append(unclip_box_anisotropic((float(x0), float(y0), float(x1), float(y1))))
+    if not boxes:
         return [(0.0, 0.0, float(w), float(h))]
-    return [unclip_box_anisotropic((float(min(xs)), float(min(ys)), float(max(xs) + 1), float(max(ys) + 1)))]
+    return boxes
 
 
 class ReadONNX:

@@ -37,17 +37,19 @@ class ShobdoPipeline:
     def image_to_speech(
         self,
         image_bytes,
-        sense_mode: str = "<fix>",
-        conf_threshold: float = 0.88,
+        sense_mode: str | None = "<fix>",
+        conf_threshold: float = 0.92,
         voice: str = "female",
         speed: float = 1.0,
+        force_sense: bool = False,
     ) -> dict[str, Any]:
         if self.read is None or self.voice is None:
             raise ValueError("image_to_speech requires read and voice engines")
         lines = self.read.read_image(image_bytes)
         joined = " ".join(item["text"] for item in lines if item.get("text"))
         low_conf = any(float(item.get("conf", 1.0)) < conf_threshold for item in lines)
-        final_text = self.sense.run(joined, mode=sense_mode) if (self.sense is not None and (low_conf or sense_mode)) else joined
+        use_sense = self.sense is not None and bool(sense_mode) and bool(joined) and (low_conf or force_sense)
+        final_text = self.sense.run(joined, mode=sense_mode) if use_sense else joined
         audio, sr = self.voice.speak(final_text, voice=voice, speed=speed)
         return {
             "lines": lines,

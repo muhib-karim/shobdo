@@ -665,6 +665,8 @@
         "all_shards_under_30mb": true,
         "max_manifest_shard_bytes": 26942646,
         "voice_v2_lite_safe_int8_mb": 9.09,
+        "sense_v2_enc_mb": 17.17,
+        "sense_v2_dec_mb": null,
         "sense_v2_enc_or_total_mb": 17.17,
         "ear_fc22_int8_mb": 23.91,
         "read_total_int8_mb": 6.19,

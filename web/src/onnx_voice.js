@@ -3,14 +3,16 @@
  * License: Apache-2.0
  */
 
-import { VOICE_FRONTEND_FINGERPRINT, phonemize, traceText } from "./phonology.js";
-import { CACHE_NAME, fetchCachedBuffer, inspectModelCache, clearModelCache } from "./shared.js";
+import { VOICE_FRONTEND_FINGERPRINT, VOICE_FRONTEND_FINGERPRINT_V2, phonemize, traceText } from "./phonology.js";
+import { CACHE_NAME, fetchCachedBuffer, inspectModelCache, clearModelCache, lookupManifestSha256 } from "./shared.js";
 
 export { CACHE_NAME, inspectModelCache, clearModelCache };
 
 const VARIANTS = {
   full: { onnx: "shobdo-voice-v0.1.onnx", json: "shobdo-voice-v0.1.json", label: "Full Flagship Voice" },
   lite: { onnx: "shobdo-voice-lite-v0.1.onnx", json: "shobdo-voice-lite-v0.1.json", label: "Pruned Lite Voice" },
+  "v2-lite-int8": { onnx: "shobdo-voice-v2-lite-int8.onnx", json: "shobdo-voice-v2-lite-int8.json", label: "Voice v2 Lite Safe-INT8" },
+  "v2-pro-int8": { onnx: "shobdo-voice-v2-pro-int8.onnx", json: "shobdo-voice-v2-pro-int8.json", label: "Voice v2 Pro Safe-INT8" },
 };
 const IS_LE = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
 
@@ -39,10 +41,13 @@ export class ShobdoVoiceEngine {
       const metaResp = await fetch(`${this.basePath}/${spec.json}`);
       if (!metaResp.ok) throw new Error(`${spec.label} metadata missing (HTTP ${metaResp.status})`);
       this.metas[key] = await metaResp.json();
-      if (this.metas[key].frontend_fingerprint && this.metas[key].frontend_fingerprint !== VOICE_FRONTEND_FINGERPRINT) {
-        throw new Error(`${spec.label} frontend_fingerprint mismatch: model=${this.metas[key].frontend_fingerprint} runtime=${VOICE_FRONTEND_FINGERPRINT}`);
+      const schema = Number(this.metas[key].symbol_schema || 1);
+      const expectedFp = schema >= 2 ? VOICE_FRONTEND_FINGERPRINT_V2 : VOICE_FRONTEND_FINGERPRINT;
+      if (this.metas[key].frontend_fingerprint && this.metas[key].frontend_fingerprint !== expectedFp) {
+        throw new Error(`${spec.label} frontend_fingerprint mismatch: model=${this.metas[key].frontend_fingerprint} runtime=${expectedFp}`);
       }
-      const buf = await fetchCachedBuffer(`${this.basePath}/${spec.onnx}`, spec.label, onProgress, 5, 93);
+      const expectedSha = await lookupManifestSha256(this.basePath, "voice", key, spec.onnx);
+      const buf = await fetchCachedBuffer(`${this.basePath}/${spec.onnx}`, spec.label, onProgress, 5, 93, expectedSha);
       onProgress?.(99, `Initializing ${spec.label} WASM engine`);
       this.sessions[key] = await ort.InferenceSession.create(buf, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
       onProgress?.(100, `${spec.label} ready locally`);
@@ -62,7 +67,14 @@ export class ShobdoVoiceEngine {
     const key = VARIANTS[variant] ? variant : "full";
     const meta = await this.ensureLoaded(key, onProgress);
     const session = this.sessions[key], ort = window.ort, chunks = this.splitUtterances(text);
-    const voiceIdx = meta.voices.indexOf(voice);
+    const schema = Number(meta.symbol_schema || 1);
+    const phOpts = { schema, rules: schema >= 2 ? "v2" : "v1", normalize: schema >= 2 };
+    let resolvedVoice = voice;
+    if (!meta.voices.includes(resolvedVoice)) {
+      if (resolvedVoice === "female" && meta.voices.includes("in_female")) resolvedVoice = "in_female";
+      else if (resolvedVoice === "male" && meta.voices.includes("in_male")) resolvedVoice = "in_male";
+    }
+    const voiceIdx = meta.voices.indexOf(resolvedVoice);
     if (voiceIdx < 0) throw new Error(`Unknown voice ${JSON.stringify(voice)}; expected one of ${JSON.stringify(meta.voices)}`);
     const scalars = {
       voice: new ort.Tensor("int64", BigInt64Array.of(BigInt(voiceIdx)), [1]),
@@ -75,7 +87,7 @@ export class ShobdoVoiceEngine {
     let wallMs = 0;
 
     for (const chunk of chunks) {
-      const ph = phonemize(chunk, "phonological"), n = ph.ids.length;
+      const ph = phonemize(chunk, "phonological", phOpts), n = ph.ids.length;
       const tokArr = new BigInt64Array(n), wArr = new BigInt64Array(n);
       for (let i = 0; i < n; i++) { tokArr[i] = BigInt(ph.ids[i]); wArr[i] = BigInt(ph.weights[i]); }
       const t0 = performance.now();
@@ -90,7 +102,7 @@ export class ShobdoVoiceEngine {
     const pcm = new Float32Array(pieces.reduce((a, p) => a + p.length, 0));
     for (let off = 0, i = 0; i < pieces.length; i++) { pcm.set(pieces[i], off); off += pieces[i].length; }
     const audioSec = pcm.length / meta.sample_rate;
-    return { pcm, sampleRate: meta.sample_rate, hop: meta.hop, variant: key, tokens, durations, audioSec, wallMs, rtf: audioSec / Math.max(wallMs / 1000, 1e-4), trace: traceText(text) };
+    return { pcm, sampleRate: meta.sample_rate, hop: meta.hop, variant: key, voice: resolvedVoice, tokens, durations, audioSec, wallMs, rtf: audioSec / Math.max(wallMs / 1000, 1e-4), trace: traceText(text, phOpts) };
   }
 }
 

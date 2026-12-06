@@ -76,9 +76,26 @@ Exporting a `45.23M`-parameter `5x4` looped seq2seq model (`37.36M` in `v0.1.0`)
 2. **Dynamic Per-Channel `QUInt8` Quantization + Dynamic Beam Batch Axis:** Both encoder and decoder `MatMul` operators are dynamically quantized (`QuantType.QUInt8`, `per_channel=True`), and `DecoderStepOnnxWrapper` exports with dynamic batch axis `{0: "beam"}` (`dummy_b=2`) so both greedy (`B=1`) and native batched Beam-4 (`B=4`) execute inside ONNX Runtime CPU and WASM.
 3. **Tied `tgt_emb` Gather Rewrite (`_tie_decoder_embedding_int8`):** Standard ONNX dynamic quantization quantizes `lm_head` (`MatMulInteger`) while leaving the tied input embedding `model.tgt_emb.weight` (`8192 x 512`) as an unquantized `16.8 MB` FP32 duplicate. Shobdo rewrites the decoder's `Gather` node to index directly into `lm_head`'s quantized INT8 weight (`Gather(axis=1) -> Transpose -> Cast -> Sub(zp) -> Mul(scale)`), deleting `model.tgt_emb.weight` and keeping the complete `45.23M` `v0.3.0` INT8 bundle at **`47.37 MB`** (`20.43 MB` + `26.94 MB`, both strictly `<30 MB`).
 
+### Shobdo Sense v2.0 Architecture & Live Verification Telemetry (`results/telemetry/sense_v2.json`)
+
+Shobdo Sense v2.0 upgrades the shipped `5x4` 4-mode `v0.3.0` model into a unified **10-mode** looped articulatory seq2seq architecture without breaking backward compatibility:
+
+- **10 Unified Control Modes & 197-Symbol Append-Only Vocabulary:** Preserves `<bn>`, `<mix>`, `<dialect>`, and `<fix>`, and appends `<roman>`, `<norm>`, `<g2p>`, `<en>`, `<register>`, and `<punct>`.
+- **Loop-2 Regional Dialect Peak & Matryoshka Early Exit:** Attaches a dedicated 5-region classification head to mean-pooled intermediate Loop-2 encoder representations fused with the final loop (trained with Class-Balanced Focal Loss, `gamma = 1.5`), alongside a `halt_head` for adaptive early exit on clean `<fix>` inputs.
+- **Unbounded Streaming Inference:** Pairs native batched ONNX Beam-4 with a word-level Myers overlapping stream stitcher (`shobdo_sense/streaming.py`) lifting the 256-character single-pass ceiling.
+
+| Sense v2 Property / Metric | Measured Live Verification (`Tesla T4`, `sense_v2.json`) | Full 10-Mode Wave B / Wave C Status |
+| :--- | :--- | :--- |
+| **Parameters** | **`45,257,734`** (`45.26M`, Looped Encoder + Loop-2 Region Head + 8L Flan-T5 Decoder) | Pure-INT8 preset verified |
+| **De-Leaked Vashantor Split & Anti-Leakage** | `9,352` train / `1,875` test rows (`10` exact + `13` near-dup scrubbed, **`0` leakage violations**) | Salted SHA-256 + 13-gram MinHash blocklist enforced |
+| **Loop-2 5-Region Dialect ID Accuracy** | **`82.13%`** overall (`Barishal 85.60%`, `Mymensingh 85.33%`, `Chittagong 85.07%`, `Noakhali 80.27%`, `Sylhet 74.40%`) | Sylhet `+12.4` pp over v0.3 (`62.0%`); full 10-mode CER/BLEU `pending Wave B full run` |
+| **Pure-INT8 Export Gate & 1T Speed** | Canary enc `0.42 + 16.75 MB` = **`17.17 MB`** (`bundle_gate.ok = true`), **`50.63 ms`** 1T CPU 4-loop enc | Full Wave B `enc_mb` + `dec_mb` (`<30 MB`/shard): `pending Wave B full run` |
+| **Looped-Encoder Linear CKA Trajectory** | Loop 1->2 **`0.8906`**, Loop 2->3 **`0.9886`**, Loop 3->4 **`0.9922`** | Confirms rapid convergence after Loop-2 regional peak |
+| **New Modes (`<punct>`, `<norm>`, `<g2p>`, `<roman>`, `<en>`, `<register>`) & Wave C Cross-Modal** | Architecture, data pipeline, and evaluation harness verified | Held-out CER/WER/BLEU & `Ear/Read -> Sense <fix>` deltas: `pending Wave B / Wave C runs` |
+
 ---
 
-## Four Explicit Control Modes
+## Four Explicit Control Modes (v0.3.0 Shipped)
 
 | Mode Tag | Task | Input Example | Output Example |
 | :---: | :--- | :--- | :--- |

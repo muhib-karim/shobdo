@@ -44,11 +44,15 @@ class ReadEngine(
         }
     }
 
+    companion object {
+        private val WHITESPACE_RE = Regex("\\s+")
+    }
+
     /** Run SVTR-LCNet on an H=48 normalized line crop [1, 3, 48, W] and greedy-CTC decode to Bangla NFC text. */
     fun recognizeLine(chwLine: FloatArray, width: Int, height: Int = 48): LineResult {
         val tIn = OnnxTensor.createTensor(env, FloatBuffer.wrap(chwLine), longArrayOf(1L, 3L, height.toLong(), width.toLong()))
         try {
-            recognizer.run(mapOf("line" to tIn)).use { out ->
+            recognizer.run(mapOf("line_img" to tIn)).use { out ->
                 @Suppress("UNCHECKED_CAST")
                 val logProbs = (out[0].value as Array<Array<FloatArray>>)[0]
                 val sb = StringBuilder()
@@ -65,14 +69,18 @@ class ReadEngine(
                         }
                     }
                     if (best != 0 && best != prev && best < symbols.size) {
-                        sb.append(symbols[best])
-                        confSum += exp(bestVal.toDouble()).coerceIn(0.0, 1.0)
-                        confN += 1
+                        val sym = symbols[best]
+                        if (!(sym.startsWith("<") && sym.endsWith(">"))) {
+                            sb.append(sym)
+                            confSum += exp(bestVal.toDouble()).coerceIn(0.0, 1.0)
+                            confN += 1
+                        }
                     }
                     prev = best
                 }
                 val meanConf = if (confN > 0) (confSum / confN).toFloat() else 0.0f
-                return LineResult(sb.toString().trim(), meanConf)
+                val normalized = BanglaPhonology.canonicalNfc(sb.toString()).trim().replace(WHITESPACE_RE, " ")
+                return LineResult(normalized, meanConf)
             }
         } finally {
             tIn.close()

@@ -43,6 +43,68 @@ def _safe_extract_tar(tar_path: Path, dst_dir: Path) -> list[Path]:
     return extracted
 
 
+def _refresh_edge_quant_telemetry(telemetry_dir: Path, dist_models_dir: Path, unpacked: dict[str, list[str]]) -> Path:
+    def _load(name: str) -> dict:
+        p = telemetry_dir / name
+        return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
+
+    def _mb(fname: str) -> float | None:
+        p = dist_models_dir / fname
+        return round(p.stat().st_size / 1e6, 2) if p.is_file() else None
+
+    eq = _load("edge_quant.json")
+    v2, s2, e1, r1 = _load("voice_v2.json"), _load("sense_v2.json"), _load("ear_v1.json"), _load("read_v1.json")
+
+    gpu = next((d.get("gpu") for d in (v2, s2, e1, r1) if d.get("gpu")), eq.get("gpu_verified_on", "Tesla T4"))
+    s2_exp = s2.get("export_pure_int8") or {}
+    sense_enc_mb = s2_exp.get("enc_mb")
+    sense_dec_mb = s2_exp.get("dec_mb")
+    if "sense_v2" in unpacked:
+        sense_enc_mb = _mb("shobdo-sense-encoder-int8.onnx") or sense_enc_mb
+        sense_dec_mb = _mb("shobdo-sense-decoder-int8.onnx") or sense_dec_mb
+    elif sense_enc_mb is None and s2_exp.get("enc_io_mb") is not None and s2_exp.get("enc_step_mb") is not None:
+        sense_enc_mb = round(float(s2_exp["enc_io_mb"]) + float(s2_exp["enc_step_mb"]), 2)
+    sense_total_mb = (
+        round(float(sense_enc_mb) + float(sense_dec_mb), 2)
+        if (sense_enc_mb is not None and sense_dec_mb is not None)
+        else (s2_exp.get("total_mb") or (s2_exp.get("bundle_gate") or {}).get("total_mb"))
+    )
+
+    v2_lite_mb = _mb("shobdo-voice-v2-lite-int8.onnx") or ((v2.get("lite_v2") or {}).get("eval") or {}).get("onnx_safe_int8_mb") or (v2.get("voice_v2_verification") or {}).get("onnx_safe_int8_mb")
+    v2_pro_mb = _mb("shobdo-voice-v2-pro-int8.onnx") or ((v2.get("pro_a_sf_plus") or {}).get("eval") or {}).get("onnx_safe_int8_mb")
+    ear_mb = _mb("shobdo-ear-fc22-int8.onnx") or (e1.get("onnx_export") or {}).get("size_mb")
+    det_mb, rec_mb = _mb("shobdo-read-det-int8.onnx"), _mb("shobdo-read-rec-int8.onnx")
+    read_total_mb = round(det_mb + rec_mb, 2) if (det_mb is not None and rec_mb is not None) else (r1.get("onnx_export") or {}).get("total_mb")
+
+    onnx_files = sorted(dist_models_dir.glob("*.onnx"))
+    max_shard_bytes = max((p.stat().st_size for p in onnx_files), default=0)
+
+    refreshed = {
+        **eq,
+        "gpu_verified_on": gpu,
+        "all_shards_under_30mb": max_shard_bytes < MAX_EDGE_BYTES,
+        "max_shard_bytes": max_shard_bytes,
+    }
+    for k, val in (
+        ("voice_v2_lite_safe_int8_mb", v2_lite_mb),
+        ("voice_v2_pro_safe_int8_mb", v2_pro_mb),
+        ("sense_v2_enc_mb", sense_enc_mb),
+        ("sense_v2_dec_mb", sense_dec_mb),
+        ("sense_v2_total_mb", sense_total_mb),
+        ("ear_fc22_int8_mb", ear_mb),
+        ("ear_cpu_1t_rtf", e1.get("cpu_1t_rtf")),
+        ("read_total_int8_mb", read_total_mb),
+        ("read_10line_page_ms", r1.get("cpu_1t_page_10lines_total_ms")),
+    ):
+        if val is not None:
+            refreshed[k] = val
+
+    eq_p = telemetry_dir / "edge_quant.json"
+    eq_p.parent.mkdir(parents=True, exist_ok=True)
+    eq_p.write_text(json.dumps(refreshed, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return eq_p
+
+
 def integrate_release(telemetry_dir: Path, dist_models_dir: Path, release_tag: str = "v1.0.0") -> dict:
     dist_models_dir.mkdir(parents=True, exist_ok=True)
     # Seed v0.3 models into dist_models_dir if present so bundle has complete fallback coverage
@@ -105,10 +167,24 @@ def integrate_release(telemetry_dir: Path, dist_models_dir: Path, release_tag: s
         ("ear", "fc22-int8", 1, ("shobdo-ear-fc22-int8.onnx", "shobdo-ear-meta.json")),
         ("read", "v1-int8", 1, ("shobdo-read-det-int8.onnx", "shobdo-read-rec-int8.onnx", "shobdo-read-meta.json")),
     )
+    sense_meta_p = dist_models_dir / "shobdo-sense-meta.json"
+    sense_fp = None
+    if sense_meta_p.is_file():
+        sense_fp = (json.loads(sense_meta_p.read_text(encoding="utf-8")).get("frontend") or {}).get("fingerprint")
+
     for fam, var, sver, fnames in variant_specs:
         entries = [e for fn in fnames if (e := _entry(fn)) is not None]
         if len(entries) == len(fnames):
-            fams.setdefault(fam, {})[var] = {"schema_version": sver, "files": entries}
+            var_obj: dict = {"schema_version": sver, "files": entries}
+            if fam == "sense" and sense_fp:
+                var_obj["frontend_fingerprint"] = sense_fp
+            fams.setdefault(fam, {})[var] = var_obj
+            if fam == "sense" and var == "v2-pure-int8":
+                cur_def_files = (fams["sense"].get("default") or {}).get("files") or []
+                cur_digests = {f.get("filename"): (f.get("sha256"), f.get("bytes")) for f in cur_def_files}
+                new_digests = {e["filename"]: (e["sha256"], e["bytes"]) for e in entries}
+                if "sense_v2" in unpacked or cur_digests != new_digests:
+                    fams["sense"]["default"] = var_obj
 
     mp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -122,7 +198,7 @@ def integrate_release(telemetry_dir: Path, dist_models_dir: Path, release_tag: s
         if len(entries) == len(fnames):
             primary = entries[0]
             reg_key = "default" if (fam == "read" and var == "v1-int8") else var
-            rfams.setdefault(fam, {})[reg_key] = {
+            reg_entry = {
                 "file": primary["filename"],
                 "sha256": primary["sha256"],
                 "bytes": primary["bytes"],
@@ -133,6 +209,13 @@ def integrate_release(telemetry_dir: Path, dist_models_dir: Path, release_tag: s
                     for e in entries
                 ],
             }
+            rfams.setdefault(fam, {})[reg_key] = reg_entry
+            if fam == "sense" and var == "v2-pure-int8":
+                cur_reg_def = rfams["sense"].get("default") or {}
+                cur_reg_digests = {f.get("file"): (f.get("sha256"), f.get("bytes")) for f in cur_reg_def.get("files", [])}
+                new_reg_digests = {e["filename"]: (e["sha256"], e["bytes"]) for e in entries}
+                if "sense_v2" in unpacked or cur_reg_digests != new_reg_digests:
+                    rfams["sense"]["default"] = reg_entry
     reg_p.write_text(json.dumps(reg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     # Export Rambler v2 unified bundle & SHA256SUMS.txt
@@ -143,16 +226,20 @@ def integrate_release(telemetry_dir: Path, dist_models_dir: Path, release_tag: s
         "--release-tag", release_tag, "--include-all",
     ], cwd=str(REPO_ROOT))
 
-    # Regenerate all telemetry reports, SVG charts, 8-axis Shobdo-Bench, docs index, and LaTeX macros
+    # Refresh edge_quant.json from latest integrated model sizes BEFORE bench & reporting
+    eq_path = _refresh_edge_quant_telemetry(telemetry_dir, dist_models_dir, unpacked)
+
+    # Regenerate 8-axis Shobdo-Bench, modular telemetry/paper/charts, README/technical report, AutoResearch ledger & docs index in deterministic order
     for cmd in (
+        [sys.executable, "-m", "bench.runner", "run", "--axis", "all", "--output", "results/telemetry/bench_v1.json"],
         [sys.executable, "-m", "scripts.reporting.cli", "--target", "all"],
         [sys.executable, "scripts/build_report.py"],
-        [sys.executable, "-m", "bench.runner", "run", "--axis", "all", "--output", "results/telemetry/bench_v1.json"],
+        [sys.executable, "scripts/autoresearch_ledger.py"],
         [sys.executable, "scripts/build_docs_index.py"],
     ):
         subprocess.check_call(cmd, cwd=str(REPO_ROOT))
 
-    return {"unpacked": unpacked, "manifest": str(mp), "bundle": str(bundle_out)}
+    return {"unpacked": unpacked, "manifest": str(mp), "bundle": str(bundle_out), "edge_quant": str(eq_path)}
 
 
 def main() -> None:

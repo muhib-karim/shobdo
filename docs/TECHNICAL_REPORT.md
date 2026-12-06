@@ -191,3 +191,59 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 | `<mix>` | `kal amar office e meeting ache` | কাল আমার office-এ meeting আছে। | কাল আমার office-এ meeting আছে। | 100.4 ms |
 | `<dialect>` | `তোর নাম কিতা?` | [Sylhet] তোর নাম কি? \| What do your name? | [Sylhet] তোর নাম কি? \| What do your name? | 100.4 ms |
 | `<fix>` | `আমি আজ সকালে বারি যাব।` | আমি আজ সকালে বাড়ি যাব। | আমি আজ সকালে বাড়ি যাব। | 81.0 ms |
+
+## 4. Shobdo v1.0 Live Multi-Modality Telemetry (Voice v2, Sense v2, Ear ASR, Read OCR, Wave C & AutoResearch)
+
+### 4.1 Shobdo Voice v2.0 (`bn-IN` + `bn-BD`, Safe-INT8 & Phonology v2.0 Lift)
+
+- **Forced-Alignment Lift (`240` IndicTTS clips):** `75.83%` -> **`78.75%`** (diff `2.9167%`, 95% CI `[0.4167, 5.8333]`, `p=0.1029`; mean token prob `0.6232 -> 0.6311`, `p=0.001`).
+- **Safe-INT8 & Track Verification (`Tesla T4`):** FP32 `20.09 MB` -> Safe-INT8 **`9.09 MB`** at **`27.2x`** 1-thread CPU RTF (4 DSP vocoder projection nodes preserved in FP32; params: `lite_v2=3,967,933`, `pro_a_sf_plus=4,640,469`, `pro_b_matcha_lite=3,819,602`).
+
+### 4.2 Shobdo Sense v2.0 (10-Mode Looped Seq2Seq & Loop-2 Region Peak)
+
+- **Verified Architecture (`Tesla T4`):** `45,257,734` params, Loop-2 5-region accuracy **`82.13%`**, `0` leakage violations, Pure-INT8 enc `0.42 + 16.75 MB` (`17.17 MB` total), 4-loop 1T enc `50.63 ms`.
+
+| Bangladeshi Region | Loop-2 Region ID Acc (↑) |
+| :--- | ---: |
+| Barishal | **85.6%** |
+| Chittagong | **85.07%** |
+| Mymensingh | **85.33%** |
+| Noakhali | **80.27%** |
+| Sylhet | **74.4%** |
+
+| Encoder Loop Transition | Linear CKA |
+| :---: | ---: |
+| Loop 1 -> Loop 2 | `0.890608` |
+| Loop 2 -> Loop 3 | `0.988622` |
+| Loop 3 -> Loop 4 | `0.992217` |
+
+### 4.3 Shobdo Ear (`ShobdoEar-FC22` Cache-Aware Streaming ASR)
+
+- **Artifact & Runtime (`Tesla T4`):** `20,557,185` params, `42.24 h` (`19388` utterances, `0` leakage violations), Selective INT8 **`23.91 MB`** (`3249` ops, `0` `ConvInteger`), cache RAM `0.97 MB`, **`8.26 ms`**/320 ms chunk (**`0.0261` 1T RTF**).
+
+| Held-Out ASR Split | N (FP32/INT8) | FP32 CER (↓) | FP32 WER (↓) | Stream INT8 CER (↓) | Stream INT8 WER (↓) | 1T RTF |
+| :--- | :---: | ---: | ---: | ---: | ---: | ---: |
+| SUBAK.KO (`bn-BD`) | 450 / 200 | 21.04% | 54.24% | 40.87% | 77.0% | 0.0263 |
+| IndicTTS (`bn-IN`) | 400 / 200 | 16.51% | 55.29% | 29.62% | 79.06% | 0.0267 |
+| FLEURS-bn (Zero-Shot) | 400 / 200 | 43.82% | 80.24% | 60.38% | 89.15% | 0.0261 |
+
+### 4.4 Shobdo Read (`DBNet-Lite` + `SVTR-LCNet` Bangla OCR)
+
+- **Artifact & Runtime (`Tesla T4`):** Detector `375,313` params (val IoU `0.9126`), Recognizer `2,488,620` params (`0` SGM nodes in ONNX), Total INT8 **`6.19 MB`**, **`141.82 ms`** per 10-line page (det `41.32 ms` + 10-line rec `100.5 ms`).
+
+| Held-Out OCR Split | Items | FP32 CER (↓) | INT8 CER (↓) | Exact (↑) | 1T Line Latency | Tesseract 5 `ben` CER (↓) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| UI Screenshots | 300 | 1.74% | **1.74%** | 71.67% | 14.04 ms | 16.39% |
+| Printed Multi-Font | 300 | 2.54% | **2.56%** | 66.33% | 10.05 ms | 13.45% |
+| Bengali OCR Synthetic Test | 400 | 4.2% | **4.28%** | 76.75% | 4.36 ms | 50.08% |
+
+### 4.5 AutoResearch Active Frontier (`autoresearch/results.tsv`)
+
+| Track | Best Exp | Primary Metric | Value | ONNX Size | Status | Finding |
+| :--- | :--- | :--- | ---: | ---: | :---: | :--- |
+| `ear` | `EXP-EAR-002` | `subakko_stream_int8_cer_pct` | **40.87** | 23.91 MB | **KEEP** | Wave B Ear v1.0 Pre-Norm + Causal ALiBi + RMSNorm 8x stem + blank bias=-1.0 (42.24h, broke blank collapse; +19.8% stream gap diagnosed for EXP-EAR-003) |
+| `read` | `EXP-READ-001` | `printed_int8_cer_pct` | **2.56** | 6.19 MB | **KEEP** | Wave A Shobdo Read v1.0 DBNet-Lite (IoU=0.9126) + SVTR-LCNet+SGM (0 SGM nodes in ONNX) |
+| `sense` | `EXP-SENSE-000` | `vashantor_cer_pct` | **10.67** | 38.68 MB | **BASELINE** | Shobdo Sense v0.3 4-mode looped INT8 baseline |
+| `voice` | `EXP-VOICE-000` | `bangla_asr_per_pct` | **7.81** | 22.55 MB | **BASELINE** | Shobdo Voice v0.2 GAN baseline (IndicTTS bn-IN, schema v1) |
+
+_Total logged experiments: `5` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md))._

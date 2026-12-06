@@ -45,13 +45,14 @@ export function sortReadingOrder(lines) {
   return [...lines].sort((a, b) => (Math.floor(a.box[1] / band) - Math.floor(b.box[1] / band)) || (a.box[0] - b.box[0]));
 }
 
-export function ctcDecodeWithConf(frames, blankId = 0) {
+export function ctcDecodeWithConf(frames, blankId = 0, symbols = READ_SYMBOLS) {
+  const syms = symbols && symbols.length ? symbols : READ_SYMBOLS;
   const chars = [];
   const probs = [];
   let prev = blankId;
   for (const [tid, prob] of frames) {
-    if (tid !== blankId && tid !== prev && tid > 0 && tid < READ_SYMBOLS.length) {
-      const sym = READ_SYMBOLS[tid];
+    if (tid !== blankId && tid !== prev && tid > 0 && tid < syms.length) {
+      const sym = syms[tid];
       if (!(sym.startsWith("<") && sym.endsWith(">"))) {
         chars.push(sym);
         probs.push(prob);

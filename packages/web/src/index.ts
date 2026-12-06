@@ -4,12 +4,41 @@
 
 export type ModalityFamily = "voice" | "sense" | "ear" | "read";
 
+export type WorkerLane = "laneA" | "laneB";
+
+export type ShobdoWorkerRequestType =
+  | "INIT"
+  | "LOAD_MODEL"
+  | "RUN_VOICE_STREAM"
+  | "RUN_EAR_CHUNK"
+  | "RUN_SENSE"
+  | "RUN_READ_OCR"
+  | "CANCEL";
+
+export type ShobdoWorkerResponseType =
+  | "INIT_OK"
+  | "BACKEND_NOTICE"
+  | "MODEL_READY"
+  | "DOWNLOAD_PROGRESS"
+  | "VOICE_CHUNK"
+  | "SENSE_TOKEN"
+  | "EAR_PARTIAL"
+  | "DONE"
+  | "ERROR";
+
 export interface ManifestFileEntry {
   readonly filename: string;
   readonly bytes: number;
   readonly sha256: string;
   readonly url: string;
+  readonly hf_url?: string;
   readonly release_url?: string;
+}
+
+export interface ManifestVariantEntry {
+  readonly schema_version?: number;
+  readonly frontend_fingerprint?: string;
+  readonly files: readonly ManifestFileEntry[];
 }
 
 export interface ModelManifestV2 {
@@ -17,19 +46,28 @@ export interface ModelManifestV2 {
   readonly release_tag: string;
   readonly license: "Apache-2.0";
   readonly max_file_bytes: number;
-  readonly families: Record<string, Record<string, { readonly files: readonly ManifestFileEntry[] }>>;
+  readonly frontend_fingerprint?: string;
+  readonly families: Record<string, Record<string, ManifestVariantEntry>>;
 }
 
 export interface ShobdoWorkerRequest {
-  readonly id: string;
-  readonly lane: "audio" | "vision_text";
-  readonly action: "voice.speak" | "ear.chunk" | "sense.run" | "read.ocr";
-  readonly payload: Record<string, unknown>;
+  readonly reqId: number;
+  readonly lane: WorkerLane;
+  readonly type: ShobdoWorkerRequestType;
+  readonly ts?: number;
+  readonly targetReqId?: number;
+  readonly modelId?: string;
+  readonly payload?: Record<string, unknown>;
 }
 
 export interface ShobdoWorkerResponse {
-  readonly id: string;
-  readonly ok: boolean;
+  readonly reqId: number;
+  readonly type: ShobdoWorkerResponseType;
+  readonly ts?: number;
+  readonly ok?: boolean;
+  readonly modelId?: string;
+  readonly code?: string;
+  readonly message?: string;
   readonly result?: Record<string, unknown>;
   readonly error?: string;
 }

@@ -10,21 +10,29 @@ from typing import Any
 _HARDCODED_PCT_RE = re.compile(r"(?<![A-Za-z\\])\b\d+(?:\.\d+)?\s*\\%")
 
 
-def _fmt(val: Any, suffix: str = "", default: str = "pending") -> str:
+def _fmt(val: Any, suffix: str = "", default: str = "pending", precision: int = 2) -> str:
     if val is None:
         return default
     if isinstance(val, float):
-        return f"{val:.2f}{suffix}"
+        return f"{val:.{precision}f}{suffix}"
     return f"{val}{suffix}"
 
 
 def _esc_tex(s: str) -> str:
-    return s.replace("_", "\\_").replace("%", "\\%").replace("&", "\\&")
+    return (
+        s.replace("_", "\\_")
+        .replace("%", "\\%")
+        .replace("&", "\\&")
+        .replace("<", "\\textless{}")
+        .replace(">", "\\textgreater{}")
+    )
 
 
 def build_macros_tex(telemetry: dict[str, Any]) -> str:
     v = telemetry.get("voice") or {}
     asr = v.get("asr_eval") or {}
+    v_exp = v.get("onnx_export") or {}
+    v_lite_exp = v.get("onnx_export_lite") or {}
     s = telemetry.get("sense") or {}
     sb = s.get("benchmarks") or {}
     ram = telemetry.get("rambler_eval") or {}
@@ -32,6 +40,7 @@ def build_macros_tex(telemetry: dict[str, Any]) -> str:
     s2 = telemetry.get("sense_v2") or {}
     ear = telemetry.get("ear_v1") or {}
     read = telemetry.get("read_v1") or {}
+    wc = telemetry.get("wave_c") or {}
 
     full_ov = (asr.get("shobdo_v02_gan_polish") or {}).get("overall") or {}
     lite_ov = (asr.get("shobdo_lite_gan_polish") or {}).get("overall") or {}
@@ -55,18 +64,26 @@ def build_macros_tex(telemetry: dict[str, Any]) -> str:
     read_b = read.get("benchmarks_int8") or read.get("benchmarks_fp32") or {}
     read_t = read.get("tesseract_ben_baseline") or {}
 
+    wc_ear = wc.get("cross_modal_ear_to_sense") or {}
+    wc_read = wc.get("cross_modal_read_to_sense") or {}
+    wc_ear_split = wc_ear.get("subakko_bd_test") or wc_ear.get("indictts_in_test") or next(iter(wc_ear.values()), {})
+    wc_read_split = wc_read.get("printed_multifont") or wc_read.get("ui_screenshots") or next(iter(wc_read.values()), {})
+
+    v2_lite_per = (v2_lite.get("bangla_asr_safe_int8") or (v2_lite.get("bangla_asr_fp32") or {}).get("overall") or {}).get("per_pct")
+    v2_pro_per = ((v2_pro.get("bangla_asr_fp32") or {}).get("overall") or v2_pro.get("bangla_asr_safe_int8") or {}).get("per_pct")
+
     macros = [
         ("ShobdoVoiceFullPer", _fmt(full_ov.get("per_pct"), "\\%")),
         ("ShobdoVoiceLitePer", _fmt(lite_ov.get("per_pct"), "\\%")),
         ("ShobdoVoiceHumanPer", _fmt(human_ov.get("per_pct"), "\\%")),
         ("ShobdoVoiceStepZeroPer", _fmt(step0_ov.get("per_pct"), "\\%")),
-        ("ShobdoVoiceFullMb", _fmt(((v.get("onnx_full") or {}).get("size_mb")) or 22.55, " MB")),
-        ("ShobdoVoiceLiteMb", _fmt(((v.get("onnx_lite") or {}).get("size_mb")) or 20.07, " MB")),
-        ("ShobdoVoiceLiteRtf", _fmt(((v.get("onnx_lite") or {}).get("cpu_1t_realtime_factor")) or 45.3, "x")),
-        ("ShobdoVoiceVTwoSafeIntEightMb", _fmt(vv2.get("onnx_safe_int8_mb"), " MB")),
-        ("ShobdoVoiceVTwoRtf", _fmt(vv2.get("cpu_1t_rtf"), "x")),
-        ("ShobdoVoiceVTwoLitePer", _fmt((v2_lite.get("bangla_asr_safe_int8") or (v2_lite.get("bangla_asr_fp32") or {}).get("overall") or {}).get("per_pct"), "\\%", default="pending")),
-        ("ShobdoVoiceVTwoProPer", _fmt(((v2_pro.get("bangla_asr_fp32") or {}).get("overall") or {}).get("per_pct"), "\\%", default="pending")),
+        ("ShobdoVoiceFullMb", _fmt(v_exp.get("size_mb"), " MB")),
+        ("ShobdoVoiceLiteMb", _fmt(v_lite_exp.get("size_mb"), " MB")),
+        ("ShobdoVoiceLiteRtf", _fmt(v_lite_exp.get("cpu_1t_realtime_factor"), "x")),
+        ("ShobdoVoiceVTwoSafeIntEightMb", _fmt(v2_lite.get("onnx_safe_int8_mb") or vv2.get("onnx_safe_int8_mb"), " MB")),
+        ("ShobdoVoiceVTwoRtf", _fmt(v2_lite.get("cpu_1t_rtf") or vv2.get("cpu_1t_rtf"), "x")),
+        ("ShobdoVoiceVTwoLitePer", _fmt(v2_lite_per, "\\%", default="pending")),
+        ("ShobdoVoiceVTwoProPer", _fmt(v2_pro_per, "\\%", default="pending")),
         ("ShobdoPhonVTwoAlignVOne", _fmt(al2.get("v1_accept_pct"), "\\%")),
         ("ShobdoPhonVTwoAlignVTwo", _fmt(al2.get("v2_accept_pct"), "\\%")),
         ("ShobdoSenseBanglaTLitCer", _fmt((s2_b.get("banglatlit_bn") or b_bn).get("cer_pct"), "\\%")),
@@ -77,15 +94,22 @@ def build_macros_tex(telemetry: dict[str, Any]) -> str:
         ("ShobdoSenseRamblerBeamWer", _fmt(ram.get("after_wer_pct"), "\\%")),
         ("ShobdoSenseVTwoLoopTwoRegAcc", _fmt(s2.get("loop2_region_id_acc_pct"), "\\%")),
         ("ShobdoEarSizeMb", _fmt(ear_exp.get("size_mb"), " MB")),
-        ("ShobdoEarRtf", _fmt(ear.get("cpu_1t_rtf"), "")),
+        ("ShobdoEarRtf", _fmt(ear.get("cpu_1t_rtf"), "", precision=4)),
         ("ShobdoEarChunkMs", _fmt(ear.get("cpu_1t_chunk_320ms_latency_ms"), " ms")),
         ("ShobdoEarFleursWer", _fmt((ear_b.get("fleurs_bn_test") or {}).get("wer_pct"), "\\%", default="pending")),
         ("ShobdoEarSubakWer", _fmt((ear_b.get("subakko_bd_test") or {}).get("wer_pct"), "\\%", default="pending")),
+        ("ShobdoEarIndicTtsWer", _fmt((ear_b.get("indictts_in_test") or {}).get("wer_pct"), "\\%", default="n/a")),
+        ("ShobdoEarIndicTtsCer", _fmt((ear_b.get("indictts_in_test") or {}).get("cer_pct"), "\\%", default="n/a")),
         ("ShobdoReadTotalMb", _fmt(read_exp.get("total_mb"), " MB")),
         ("ShobdoReadPageMs", _fmt(read.get("cpu_1t_page_10lines_total_ms"), " ms")),
         ("ShobdoReadUiCer", _fmt((read_b.get("ui_screenshots") or {}).get("cer_pct"), "\\%", default="pending")),
         ("ShobdoReadPrintedCer", _fmt((read_b.get("printed_multifont") or {}).get("cer_pct"), "\\%", default="pending")),
         ("ShobdoReadTessPrintedCer", _fmt((read_t.get("printed_multifont") or {}).get("cer_pct"), "\\%", default="pending")),
+        ("ShobdoReadHandwrittenCer", _fmt((read_b.get("bn_htrd_handwritten") or {}).get("cer_pct"), "\\%", default="n/a")),
+        ("ShobdoWaveCEarSenseBeforeWer", _fmt((wc_ear_split.get("before") or {}).get("wer_pct"), "\\%", default="n/a")),
+        ("ShobdoWaveCEarSenseAfterWer", _fmt((wc_ear_split.get("after_sense_fix") or {}).get("wer_pct"), "\\%", default="n/a")),
+        ("ShobdoWaveCReadSenseBeforeCer", _fmt((wc_read_split.get("before") or {}).get("cer_pct"), "\\%", default="n/a")),
+        ("ShobdoWaveCReadSenseAfterCer", _fmt((wc_read_split.get("after_sense_fix") or {}).get("cer_pct"), "\\%", default="n/a")),
     ]
     lines = ["% AUTO-GENERATED BY scripts/reporting/renderers/latex.py - DO NOT EDIT BY HAND"]
     for name, val in macros:
@@ -95,6 +119,7 @@ def build_macros_tex(telemetry: dict[str, Any]) -> str:
 
 def build_voice_table_tex(telemetry: dict[str, Any]) -> str:
     asr = (telemetry.get("voice") or {}).get("asr_eval") or {}
+    v2 = telemetry.get("voice_v2") or {}
     order = (
         ("human_recordings", "Human IndicTTS Reference"),
         ("step0_transplant", "Step-0 Articulatory Transplant"),
@@ -107,6 +132,17 @@ def build_voice_table_tex(telemetry: dict[str, Any]) -> str:
     for k, lbl in order:
         ov = (asr.get(k) or {}).get("overall")
         if ov:
+            rows.append(f"{lbl} & {ov.get('n_sentences', '--')} & {_fmt(ov.get('per_pct'), '\\%')} & {_fmt(ov.get('cer_pct'), '\\%')} & {_fmt(ov.get('wer_pct'), '\\%')} \\\\")
+    for var_key, eval_key, lbl in (
+        ("lite_v2", "bangla_asr_fp32", "Shobdo Voice v2 Lite (FP32)"),
+        ("lite_v2", "bangla_asr_safe_int8", "Shobdo Voice v2 Lite (Safe-INT8)"),
+        ("pro_a_sf_plus", "bangla_asr_fp32", "Shobdo Voice v2 Pro-A SF+ (FP32)"),
+        ("pro_a_sf_plus", "bangla_asr_safe_int8", "Shobdo Voice v2 Pro-A SF+ (Safe-INT8)"),
+    ):
+        ev = (v2.get(var_key) or {}).get("eval") or {}
+        blk = ev.get(eval_key) or {}
+        ov = blk.get("overall") if isinstance(blk, dict) and "overall" in blk else blk
+        if isinstance(ov, dict) and ov.get("per_pct") is not None:
             rows.append(f"{lbl} & {ov.get('n_sentences', '--')} & {_fmt(ov.get('per_pct'), '\\%')} & {_fmt(ov.get('cer_pct'), '\\%')} & {_fmt(ov.get('wer_pct'), '\\%')} \\\\")
     if not rows:
         rows.append("Pending telemetry & -- & -- & -- & -- \\\\")
@@ -124,10 +160,15 @@ def build_voice_table_tex(telemetry: dict[str, Any]) -> str:
 
 
 def build_sense_table_tex(telemetry: dict[str, Any]) -> str:
-    sb = (telemetry.get("sense") or {}).get("benchmarks") or {}
+    s1_b = (telemetry.get("sense") or {}).get("benchmarks") or {}
+    s2 = telemetry.get("sense_v2") or {}
+    s2_b = s2.get("benchmarks") or {}
+    s2_new = s2.get("new_modes_v2_benchmarks") or {}
+    sb = {**s1_b, **s2_b}
     order = (
         ("banglatlit_bn", "BanglaTLit (<bn>)"),
         ("aksharantar_bn", "Aksharantar (<bn>)"),
+        ("code_mix", "Code-Mix BN+EN (<mix>)"),
         ("asr_fix", "ASR Repair (<fix>)"),
         ("vashantor_dialect_bn", "Vashantor 5-Region (<dialect>)"),
     )
@@ -135,7 +176,19 @@ def build_sense_table_tex(telemetry: dict[str, Any]) -> str:
     for k, lbl in order:
         it = sb.get(k)
         if it:
-            rows.append(f"{_esc_tex(lbl)} & {_fmt(it.get('cer_pct'), '\\%')} & {_fmt(it.get('wer_pct'), '\\%')} & {_fmt(it.get('bleu'), '')} \\\\")
+            rows.append(f"{_esc_tex(lbl)} & {_fmt(it.get('cer_pct'), '\\%')} & {_fmt(it.get('wer_pct'), '\\%')} & {_fmt(it.get('bleu'), '', default='--')} \\\\")
+    new_order = (
+        ("<punct>", "Punctuation Restoration (<punct>)"),
+        ("<norm>", "Text Normalization (<norm>)"),
+        ("<g2p>", "Grapheme-to-Phoneme (<g2p>)"),
+        ("<roman>", "Bangla to Banglish (<roman>)"),
+        ("<en>", "Bangla to English (<en>)"),
+        ("<register>", "Register Conversion (<register>)"),
+    )
+    for k, lbl in new_order:
+        it = s2_new.get(k)
+        if it:
+            rows.append(f"{_esc_tex(lbl)} & {_fmt(it.get('cer_pct'), '\\%')} & {_fmt(it.get('wer_pct'), '\\%')} & {_fmt(it.get('bleu'), '', default='--')} \\\\")
     if not rows:
         rows.append("Pending telemetry & -- & -- & -- \\\\")
     return "\n".join([
@@ -164,7 +217,7 @@ def build_ear_read_table_tex(telemetry: dict[str, Any]) -> str:
         if k in rb:
             rows.append(f"{lbl} & {_fmt(rb[k].get('cer_pct'), '\\%')} & {_fmt(rb[k].get('exact_pct'), '\\% exact')} & {_fmt((read.get('onnx_export') or {}).get('total_mb'), ' MB')} \\\\")
     if not rows:
-        rows.append(f"Ear FC22 (Selective INT8) & -- & {_fmt(ear.get('cpu_1t_rtf'), ' RTF')} & {_fmt((ear.get('onnx_export') or {}).get('size_mb'), ' MB')} \\\\")
+        rows.append(f"Ear FC22 (Selective INT8) & -- & {_fmt(ear.get('cpu_1t_rtf'), ' RTF', precision=4)} & {_fmt((ear.get('onnx_export') or {}).get('size_mb'), ' MB')} \\\\")
         rows.append(f"Read OCR (DBNet + SVTR INT8) & -- & {_fmt(read.get('cpu_1t_page_10lines_total_ms'), ' ms/page')} & {_fmt((read.get('onnx_export') or {}).get('total_mb'), ' MB')} \\\\")
     return "\n".join([
         "% AUTO-GENERATED BY scripts/reporting/renderers/latex.py",
@@ -180,23 +233,62 @@ def build_ear_read_table_tex(telemetry: dict[str, Any]) -> str:
 
 
 def build_edge_table_tex(telemetry: dict[str, Any]) -> str:
-    v2 = (telemetry.get("voice_v2") or {}).get("voice_v2_verification") or {}
-    s2 = (telemetry.get("sense_v2") or {}).get("export_pure_int8") or {}
+    v = telemetry.get("voice") or {}
+    v_lite_exp = v.get("onnx_export_lite") or {}
+    v2 = telemetry.get("voice_v2") or {}
+    vv2 = v2.get("voice_v2_verification") or {}
+    v2_lite_ev = (v2.get("lite_v2") or {}).get("eval") or {}
+    v2_pro = v2.get("pro_a_sf_plus") or {}
+    v2_pro_ev = v2_pro.get("eval") or {}
+    s1_exp = (telemetry.get("sense") or {}).get("onnx_export") or {}
+    s2_root = telemetry.get("sense_v2") or {}
+    s2 = s2_root.get("export_pure_int8") or {}
     ear = telemetry.get("ear_v1") or {}
     read = telemetry.get("read_v1") or {}
-    s2_sz = _fmt(s2.get("total_mb"), " MB") if s2.get("total_mb") else f"{_fmt(s2.get('enc_io_mb'), ' MB')} + {_fmt(s2.get('enc_step_mb'), ' MB')}"
-    s2_spd = _fmt((telemetry.get("sense_v2") or {}).get("onnx_export", {}).get("cpu_1t_tokens_per_sec"), " tok/s") if (telemetry.get("sense_v2") or {}).get("onnx_export", {}).get("cpu_1t_tokens_per_sec") else _fmt(s2.get("cpu_1t_4loop_enc_ms"), " ms")
-    rows = [
-        f"Shobdo Voice Lite (FP32 / Safe-INT8) & 20.07 MB / {_fmt(v2.get('onnx_safe_int8_mb'), ' MB')} & {_fmt(v2.get('cpu_1t_rtf'), 'x RTF')} \\\\",
+
+    if s2.get("enc_mb") is not None and s2.get("dec_mb") is not None:
+        s2_sz = f"{_fmt(s2.get('enc_mb'), ' MB')} + {_fmt(s2.get('dec_mb'), ' MB')}"
+    elif s2.get("enc_io_mb") is not None and s2.get("enc_step_mb") is not None:
+        s2_sz = f"{_fmt(s2.get('enc_io_mb'), ' MB')} + {_fmt(s2.get('enc_step_mb'), ' MB')}"
+    elif s2.get("total_mb") is not None or (s2.get("bundle_gate") or {}).get("total_mb") is not None:
+        s2_sz = _fmt(s2.get("total_mb") or (s2.get("bundle_gate") or {}).get("total_mb"), " MB")
+    else:
+        s2_sz = f"{_fmt(s1_exp.get('encoder_mb'), ' MB')} + {_fmt(s1_exp.get('decoder_mb'), ' MB')}"
+
+    s2_toks = (s2_root.get("onnx_export") or {}).get("cpu_1t_tokens_per_sec")
+    if s2_toks is not None:
+        s2_spd = _fmt(s2_toks, " tok/s")
+    elif s2.get("cpu_1t_4loop_enc_ms") is not None:
+        s2_spd = _fmt(s2.get("cpu_1t_4loop_enc_ms"), " ms (4-loop enc)")
+    else:
+        s2_spd = _fmt(s1_exp.get("cpu_1t_tokens_per_sec"), " tok/s")
+
+    rows: list[str] = []
+    if v_lite_exp.get("size_mb") is not None:
+        rows.append(
+            f"Shobdo Voice Lite v0.3 (FP32) & {_fmt(v_lite_exp.get('size_mb'), ' MB')} & {_fmt(v_lite_exp.get('cpu_1t_realtime_factor'), 'x RTF')} \\\\"
+        )
+    v2_lite_mb = v2_lite_ev.get("onnx_safe_int8_mb") or vv2.get("onnx_safe_int8_mb")
+    v2_lite_rtf = v2_lite_ev.get("cpu_1t_rtf") or vv2.get("cpu_1t_rtf")
+    if v2_lite_mb is not None:
+        rows.append(
+            f"Shobdo Voice v2 Lite (Safe-INT8) & {_fmt(v2_lite_mb, ' MB')} & {_fmt(v2_lite_rtf, 'x RTF')} \\\\"
+        )
+    v2_pro_mb = v2_pro_ev.get("onnx_safe_int8_mb") or (v2_pro.get("safe_int8") or {}).get("size_mb")
+    if v2_pro_mb is not None:
+        rows.append(
+            f"Shobdo Voice v2 Pro-A SF+ (Safe-INT8) & {_fmt(v2_pro_mb, ' MB')} & {_fmt(v2_pro_ev.get('cpu_1t_rtf'), 'x RTF')} \\\\"
+        )
+    rows.extend([
         f"Shobdo Sense v2 (Pure-INT8 Split) & {s2_sz} & {s2_spd} \\\\",
-        f"Shobdo Ear FC22 (Selective INT8) & {_fmt((ear.get('onnx_export') or {}).get('size_mb'), ' MB')} & {_fmt(ear.get('cpu_1t_rtf'), ' RTF')} \\\\",
+        f"Shobdo Ear FC22 (Selective INT8) & {_fmt((ear.get('onnx_export') or {}).get('size_mb'), ' MB')} & {_fmt(ear.get('cpu_1t_rtf'), ' RTF', precision=4)} \\\\",
         f"Shobdo Read OCR (DBNet + SVTR INT8) & {_fmt((read.get('onnx_export') or {}).get('total_mb'), ' MB')} & {_fmt(read.get('cpu_1t_page_10lines_total_ms'), ' ms/page')} \\\\",
-    ]
+    ])
     return "\n".join([
         "% AUTO-GENERATED BY scripts/reporting/renderers/latex.py",
         "\\begin{tabular}{lrr}",
         "\\toprule",
-        "Family & Artifact Size (<30 MB/file) & 1-Thread CPU Speed \\\\",
+        "Family & Artifact Size (\\textless{}30 MB/file) & 1-Thread CPU Speed \\\\",
         "\\midrule",
         *rows,
         "\\bottomrule",

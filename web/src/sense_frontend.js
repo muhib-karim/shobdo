@@ -4,8 +4,9 @@
  * License: Apache-2.0
  */
 
+import { pyJsonDumpsSorted, sha256HexSync } from "./shared.js";
+
 export const FEATURE_DIM = 20;
-export const SENSE_FRONTEND_FINGERPRINT = "5019973461fce8a224a45f4dd08b27bee636f3b1ce80202690de799ea21157d8";
 export const MODES_V1 = ["<bn>", "<mix>", "<dialect>", "<fix>"];
 export const MODES_V2 = [...MODES_V1, "<roman>", "<norm>", "<g2p>", "<en>", "<register>", "<punct>"];
 
@@ -24,6 +25,12 @@ export const SYMBOLS_V2 = [
   ...SYMBOLS_V1, "<roman>", "<norm>", "<g2p>", "<en>", "<register>", "<punct>",
   "\u09f3", "\u2013", "\u2014", "\u2026",
 ];
+export const SENSE_FRONTEND_FINGERPRINT = sha256HexSync(
+  pyJsonDumpsSorted({ feature_dim: FEATURE_DIM, frontend: "shobdo-sense", symbols: SYMBOLS_V1, version: 1 })
+);
+export const SENSE_FRONTEND_FINGERPRINT_V2 = sha256HexSync(
+  pyJsonDumpsSorted({ feature_dim: FEATURE_DIM, frontend: "shobdo-sense", symbols: SYMBOLS_V2, version: 2 })
+);
 
 const BN_INDEP_VOWELS = new Set("অআইঈউঊঋএঐওঔ");
 const BN_VOWEL_SIGNS = new Set("\u09be\u09bf\u09c0\u09c1\u09c2\u09c3\u09c7\u09c8\u09cb\u09cc\u09d7");
@@ -80,8 +87,10 @@ export function charFeatures(ch, isWordStart, isWordEnd) {
   ];
 }
 
-export function encodeSenseSource(text, mode, symbols, maxLen = 256) {
-  const charToId = new Map(symbols.map((s, i) => [s, i]));
+export function encodeSenseSource(text, mode, symbols = null, maxLen = 256, schema = 1) {
+  const effSchema = Number(schema) >= 2 || (!symbols && !MODES_V1.includes(mode) && MODES_V2.includes(mode)) ? 2 : 1;
+  const syms = symbols && symbols.length ? symbols : (effSchema === 2 ? SYMBOLS_V2 : SYMBOLS_V1);
+  const charToId = new Map(syms.map((s, i) => [s, i]));
   const unkId = charToId.get("<unk>");
   const eosId = charToId.get("<eos>");
   const modeId = charToId.get(mode);

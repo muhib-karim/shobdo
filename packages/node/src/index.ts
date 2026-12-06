@@ -9,13 +9,23 @@ export const ALLOWED_MODEL_HOSTS: ReadonlySet<string> = new Set([
   "release-assets.githubusercontent.com",
 ]);
 
+export const ALLOWED_MODEL_HOST_SUFFIXES: readonly string[] = [".hf.co"];
+
 export interface LocalServerClientOptions {
   readonly baseUrl?: string;
 }
 
+export function isAllowedModelHost(rawHost: string): boolean {
+  const host = String(rawHost ?? "").trim().toLowerCase().replace(/\.+$/, "");
+  if (!host) return false;
+  if (ALLOWED_MODEL_HOSTS.has(host)) return true;
+  if (host.startsWith(".") || host.includes("..")) return false;
+  return ALLOWED_MODEL_HOST_SUFFIXES.some((sfx) => host.endsWith(sfx) && host.length > sfx.length);
+}
+
 export function assertAllowedMirrorUrl(rawUrl: string): URL {
   const parsed = new URL(rawUrl);
-  if (parsed.protocol !== "https:" || !ALLOWED_MODEL_HOSTS.has(parsed.hostname.toLowerCase())) {
+  if (parsed.protocol !== "https:" || !isAllowedModelHost(parsed.hostname.toLowerCase())) {
     throw new Error(`Mirror URL rejected by HTTPS allowlist: ${rawUrl}`);
   }
   return parsed;
@@ -60,7 +70,7 @@ export class ShobdoLocalClient {
     const res = await fetch(`${this.baseUrl}/v1/audio/transcriptions`, {
       method: "POST",
       headers: { "Content-Type": "application/octet-stream", "X-Shobdo-Language": language },
-      body: wavBytes,
+      body: new Uint8Array(wavBytes),
     });
     if (!res.ok) throw new Error(`Transcription failed: HTTP ${res.status}`);
     return (await res.json()) as { text: string; language: string };
@@ -70,7 +80,7 @@ export class ShobdoLocalClient {
     const res = await fetch(`${this.baseUrl}/v1/ocr`, {
       method: "POST",
       headers: { "Content-Type": "application/octet-stream" },
-      body: imageBytes,
+      body: new Uint8Array(imageBytes),
     });
     if (!res.ok) throw new Error(`OCR failed: HTTP ${res.status}`);
     return (await res.json()) as { text: string; lines: Array<{ text: string; conf: number }> };

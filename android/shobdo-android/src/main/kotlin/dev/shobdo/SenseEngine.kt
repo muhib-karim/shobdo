@@ -15,8 +15,8 @@ class SenseEngine(
     private val decLayers: Int = 8,
     private val decHeads: Int = 6,
     private val decDKv: Int = 64,
-    private val bosId: Long = 1L,
-    private val eosId: Long = 2L,
+    private val bosId: Long = 0L,
+    private val eosId: Long = 1L,
     private val padId: Int = 0,
     threads: Int = 2
 ) : AutoCloseable {
@@ -117,10 +117,7 @@ class SenseEngine(
         for (id in ids) {
             if (id > 2 && id < pieces.size) sb.append(pieces[id])
         }
-        return sb.toString().replace('\u2581', ' ').trim()
-            .replace("\u09a1\u09bc", "\u09dc")
-            .replace("\u09a2\u09bc", "\u09dd")
-            .replace("\u09af\u09bc", "\u09df")
+        return BanglaPhonology.canonicalNfc(sb.toString().replace('\u2581', ' ').trim())
     }
 
     override fun close() {

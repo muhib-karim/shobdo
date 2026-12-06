@@ -48,6 +48,30 @@ const SENSE_PRESETS = {
     ["Conjunct and spelling drift", "বিগ্যান ও সাধিন দেসের মানুস ধন্নবাদ।"],
     ["Nasal and flap repair", "গারি থেকে নেমে দারিয়ে চাদ দেখছি।"],
   ],
+  "<roman>": [
+    ["Classic lyric", "আমি বাংলায় গান গাই, আমি বাংলার গান গাই।"],
+    ["Everyday greeting", "আপনি কেমন আছেন? আজ আকাশ খুব পরিষ্কার।"],
+  ],
+  "<norm>": [
+    ["Currency and date", "৳১,২৫,০০০.৫০ দান করা হয় ১৬ই ডিসেম্বর ১৯৭১ সালে।"],
+    ["Title and temperature", "ড. মো. করিমের জ্বর ৯৮.৬°F।"],
+  ],
+  "<g2p>": [
+    ["Compound and conjuncts", "ভারতসচিব ও বিজ্ঞানমনস্ক মানুষেরা"],
+    ["Minimal pairs", "বাড়ি আর বারি, কাঁটা আর কাটা"],
+  ],
+  "<en>": [
+    ["Everyday Bangla", "আমি বাংলায় গান গাই।"],
+    ["Travel update", "ঢাকা থেকে চট্টগ্রাম যাওয়ার ট্রেনটা সকাল আটটায় ছাড়বে।"],
+  ],
+  "<register>": [
+    ["Sadhu verb to Chalit", "তাহারা আজ সকালে বিদ্যালয়ে যাইতেছে।"],
+    ["Formal prose", "তিনি আমাকে এই সংবাদটি জানাইয়াছিলেন।"],
+  ],
+  "<punct>": [
+    ["Unpunctuated dialogue", "আমি কাল ঢাকা যাব তুমি কি যাবে"],
+    ["Question and statement", "তোমার নাম কী আমি তোমার জন্য অপেক্ষা করছি"],
+  ],
 };
 
 // [file, group[], title, text, optional?]
@@ -64,7 +88,12 @@ const ALL_SAMPLES = [
   ["10_conjuncts_female.wav", ["gan"], "Conjuncts and phalas (Female, Adversarial GAN)", "বিজ্ঞান, ক্ষমা, শিক্ষা, পদ্মা, দুঃখ ও ব্রাহ্মণ শব্দগুলোতে বাংলার ফলা ও স্বরসঙ্গতি স্পষ্ট।", 1],
 ];
 
-const SENSE_MODE_MAP = { bn: "<bn>", "<bn>": "<bn>", mix: "<mix>", "<mix>": "<mix>", dialect: "<dialect>", "<dialect>": "<dialect>", fix: "<fix>", "<fix>": "<fix>" };
+const SENSE_MODE_MAP = {
+  bn: "<bn>", "<bn>": "<bn>", mix: "<mix>", "<mix>": "<mix>", dialect: "<dialect>", "<dialect>": "<dialect>", fix: "<fix>", "<fix>": "<fix>",
+  roman: "<roman>", "<roman>": "<roman>", norm: "<norm>", "<norm>": "<norm>", g2p: "<g2p>", "<g2p>": "<g2p>",
+  en: "<en>", "<en>": "<en>", register: "<register>", "<register>": "<register>", punct: "<punct>", "<punct>": "<punct>",
+};
+const VALID_VOICES = new Set(["female", "male", "in_female", "in_male", "bd_female", "bd_male"]);
 const VALID_TABS = ["voice", "sense", "ear", "read", "pipeline", "phonology"];
 
 export function drawWaveform(canvas, pcm) {
@@ -148,8 +177,27 @@ function initStudio() {
   });
 
   // --- Voice Workbench ---
-  const vSeg = bindSegmented("[data-voice]", (btn) => { currentVoice = btn.dataset.voice === "male" ? "male" : "female"; });
-  const setVoice = (v) => { currentVoice = v === "male" ? "male" : "female"; vSeg.sync((b) => b.dataset.voice === currentVoice); };
+  const v1SpeakerBtns = Array.from(document.querySelectorAll("[data-voice-v1]"));
+  const v2SpeakerBtns = Array.from(document.querySelectorAll("[data-voice-v2]"));
+  const vSeg = bindSegmented("[data-voice]", (btn) => { currentVoice = VALID_VOICES.has(btn.dataset.voice) ? btn.dataset.voice : "female"; });
+  const setVoice = (v) => {
+    currentVoice = VALID_VOICES.has(v) ? v : "female";
+    vSeg.sync((b) => b.dataset.voice === currentVoice);
+  };
+  function syncVoiceSpeakerButtons(isV2) {
+    v1SpeakerBtns.forEach((b) => { b.hidden = isV2; });
+    v2SpeakerBtns.forEach((b) => { b.hidden = !isV2; });
+    if (isV2) {
+      if (currentVoice === "female") setVoice("in_female");
+      else if (currentVoice === "male") setVoice("in_male");
+      else setVoice(currentVoice);
+    } else {
+      if (currentVoice === "in_female" || currentVoice === "bd_female") setVoice("female");
+      else if (currentVoice === "in_male" || currentVoice === "bd_male") setVoice("male");
+      else setVoice(currentVoice);
+    }
+  }
+  vVariant.addEventListener("change", () => syncVoiceSpeakerButtons(vVariant.value.startsWith("v2-")));
   bindSubmitShortcut(vInput, vSpeakBtn);
   vSpeed.addEventListener("input", () => { $("voice-speed-val").textContent = `${Number(vSpeed.value).toFixed(2)}×`; });
   $("voice-preset").addEventListener("change", (e) => { if (VOICE_PRESETS[Number(e.target.value)]) vInput.value = VOICE_PRESETS[Number(e.target.value)]; });
@@ -161,17 +209,24 @@ function initStudio() {
     const status = $("voice-status");
     withProgress(vSpeakBtn, status, $("voice-progress-wrap"), $("voice-progress-fill"), 8, 6, async (onProgress) => {
       const res = await voiceEngine.synthesize(text, { voice: currentVoice, speed: Number(vSpeed.value), variant: vVariant.value }, onProgress);
+      const loadedVoices = voiceEngine.metas[res.variant]?.voices || [];
+      if (loadedVoices.includes("bd_female") || loadedVoices.includes("in_female")) syncVoiceSpeakerButtons(true);
       if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl);
       currentAudioUrl = URL.createObjectURL(encodeWavBlob(res.pcm, res.sampleRate));
       const audio = $("voice-audio"); audio.src = currentAudioUrl; $("voice-download").href = currentAudioUrl;
       $("voice-stage").hidden = false; drawWaveform($("voice-canvas"), res.pcm);
       status.className = "status-line ready";
       status.textContent = `Synthesized ${res.audioSec.toFixed(2)}s audio in ${Math.round(res.wallMs)} ms (${res.rtf.toFixed(1)}× real-time on local CPU)`;
-      audio.play().catch(() => {}); refreshCacheStatus();
+      audio.play().catch((e) => reportDiagnostic("voice-play", e)); refreshCacheStatus();
     });
   });
 
   // --- Sense Workbench ---
+  const senseV2Btns = Array.from(document.querySelectorAll("[data-sense-v2]"));
+  function syncSenseV2Ui(meta) {
+    const isV2 = Number(meta?.frontend?.version || 1) >= 2 || Boolean(meta?.frontend?.symbols?.includes("<roman>"));
+    senseV2Btns.forEach((b) => { b.hidden = !isV2; b.disabled = !isV2; });
+  }
   function populateSensePresets(mode, resetInput = true) {
     const list = SENSE_PRESETS[mode] || [];
     sPreset.innerHTML = list.map(([lbl], i) => `<option value="${i}">${esc(lbl)}</option>`).join("");
@@ -203,6 +258,7 @@ function initStudio() {
     };
     withProgress(sRunBtn, status, $("sense-progress-wrap"), $("sense-progress-fill"), 6, 5, async (onProgress) => {
       const res = await senseEngine.run(text, currentSenseMode, { beamSize: currentSenseBeam, onProgress, onToken: (p) => applyOut(p, p) });
+      syncSenseV2Ui(senseEngine.meta);
       const f = applyOut(res.output, "(empty output)");
       lastSenseBangla = f.speakable; lastSenseCopy = f.main || res.output || "";
       sCopyBtn.hidden = !lastSenseCopy.trim(); sSpeakBtn.hidden = !/[\u0980-\u09ff]/.test(lastSenseBangla);
@@ -262,7 +318,12 @@ function initStudio() {
 
   // --- Ear Streaming ASR Workbench (16 kHz FIR + Log-Mel + ONNX Ear) ---
   const earBtn = $("ear-mic-btn"), earFile = $("ear-file-input"), earStatus = $("ear-status"), earTx = $("ear-transcript"), earMetrics = $("ear-metrics"), earToSense = $("ear-to-sense-btn");
-  let earStream = null, earAudioCtx = null, earEngine = null, earActive = false;
+  let earStream = null, earAudioCtx = null, earEngine = null, earActive = false, earMicSessionId = 0, earQueue = Promise.resolve();
+  function enqueueEar(fn) {
+    const next = earQueue.then(fn);
+    earQueue = next.catch((e) => { reportDiagnostic("ear-queue", e); return null; });
+    return next;
+  }
   async function ensureEarEngine() {
     if (earEngine) return earEngine;
     if (typeof ort === "undefined") return null;
@@ -279,56 +340,65 @@ function initStudio() {
       return null;
     }
   }
-  async function transcribeAudioBuffer(pcmFloat, sr) {
-    const t0 = performance.now();
-    const pcm16 = sr === 16000 ? pcmFloat : resampleFir(pcmFloat, sr, 16000);
-    const { frames } = extractLogMel(pcm16);
-    const eng = await ensureEarEngine();
-    if (eng) {
-      eng.reset();
-      const res = await eng.pushAudioChunk(pcm16, 16000);
-      const ms = Math.round(performance.now() - t0);
-      earTx.textContent = res.text || "(silence detected)";
-      earMetrics.textContent = `${(pcm16.length / 16000).toFixed(2)}s audio · ${frames} mel frames · ${ms} ms on local CPU`;
-      earToSense.hidden = !res.text;
-      earStatus.className = "status-line ready";
-      earStatus.textContent = "Transcribed locally with ShobdoEar-FC22 INT8 ONNX";
-    } else {
-      const rms = Math.sqrt(pcm16.reduce((a, v) => a + v * v, 0) / Math.max(pcm16.length, 1));
-      earTx.textContent = `16 kHz frontend active: captured ${(pcm16.length / 16000).toFixed(2)}s (${frames} causal 80-bin log-mel frames, RMS ${rms.toFixed(4)}). Place shobdo-ear-fc22-int8.onnx in models/ to decode tokens live.`;
-      earMetrics.textContent = `${frames} mel frames extracted in ${Math.round(performance.now() - t0)} ms`;
-      earStatus.className = "status-line";
-      earStatus.textContent = "Ear 16 kHz frontend verified locally (awaiting Ear ONNX shard)";
-    }
+  function transcribeAudioBuffer(pcmFloat, sr, { reset = false, sessionId = null } = {}) {
+    return enqueueEar(async () => {
+      if (sessionId !== null && (!earActive || sessionId !== earMicSessionId)) return;
+      const t0 = performance.now();
+      const pcm16 = sr === 16000 ? pcmFloat : resampleFir(pcmFloat, sr, 16000);
+      const { frames } = extractLogMel(pcm16);
+      const eng = await ensureEarEngine();
+      if (eng) {
+        if (reset) eng.reset();
+        const res = await eng.pushAudioChunk(pcm16, 16000);
+        const ms = Math.round(performance.now() - t0);
+        earTx.textContent = res.text || "(silence detected)";
+        earMetrics.textContent = `${(pcm16.length / 16000).toFixed(2)}s audio · ${frames} mel frames · ${ms} ms on local CPU`;
+        earToSense.hidden = !res.text;
+        earStatus.className = "status-line ready";
+        earStatus.textContent = "Transcribed locally with ShobdoEar-FC22 INT8 ONNX";
+      } else {
+        const rms = Math.sqrt(pcm16.reduce((a, v) => a + v * v, 0) / Math.max(pcm16.length, 1));
+        earTx.textContent = `16 kHz frontend active: captured ${(pcm16.length / 16000).toFixed(2)}s (${frames} causal 80-bin log-mel frames, RMS ${rms.toFixed(4)}). Place shobdo-ear-fc22-int8.onnx in models/ to decode tokens live.`;
+        earMetrics.textContent = `${frames} mel frames extracted in ${Math.round(performance.now() - t0)} ms`;
+        earStatus.className = "status-line";
+        earStatus.textContent = "Ear 16 kHz frontend verified locally (awaiting Ear ONNX shard)";
+      }
+    });
   }
   if (earBtn) {
     earBtn.addEventListener("click", async () => {
       if (earActive) {
         earActive = false;
+        earMicSessionId++;
         earBtn.textContent = "Start local microphone";
         earStream?.getTracks().forEach((t) => t.stop());
         earAudioCtx?.close().catch((e) => reportDiagnostic("ear-close", e));
         earStream = earAudioCtx = null;
+        enqueueEar(() => { earEngine?.reset(); });
         earStatus.textContent = "Microphone stopped.";
         return;
       }
       try {
         earStream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
         earAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const micSr = earAudioCtx.sampleRate;
+        const sid = ++earMicSessionId;
+        const eng = await ensureEarEngine();
+        if (eng) enqueueEar(() => { eng.reset(); });
         const src = earAudioCtx.createMediaStreamSource(earStream);
         const proc = earAudioCtx.createScriptProcessor(4096, 1, 1);
         const buf = [];
         let total = 0;
         proc.onaudioprocess = (ev) => {
-          if (!earActive) return;
+          if (!earActive || sid !== earMicSessionId) return;
           const ch = new Float32Array(ev.inputBuffer.getChannelData(0));
           buf.push(ch); total += ch.length;
-          if (total >= earAudioCtx.sampleRate * 1.5) {
+          if (total >= micSr * 1.5) {
             const merged = new Float32Array(total);
             let off = 0;
             for (const c of buf) { merged.set(c, off); off += c.length; }
             buf.length = 0; total = 0;
-            transcribeAudioBuffer(merged, earAudioCtx.sampleRate).catch((e) => reportDiagnostic("ear-mic-run", e));
+            transcribeAudioBuffer(merged, micSr, { reset: false, sessionId: sid }).catch((e) => reportDiagnostic("ear-mic-run", e));
           }
         };
         src.connect(proc); proc.connect(earAudioCtx.destination);
@@ -349,7 +419,7 @@ function initStudio() {
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
         const decoded = await ctx.decodeAudioData(await f.arrayBuffer());
-        await transcribeAudioBuffer(decoded.getChannelData(0), decoded.sampleRate);
+        await transcribeAudioBuffer(decoded.getChannelData(0), decoded.sampleRate, { reset: true });
         ctx.close().catch((e) => reportDiagnostic("ear-file-close", e));
       } catch (err) {
         earStatus.className = "status-line error";
@@ -379,7 +449,7 @@ function initStudio() {
         ort.InferenceSession.create(`./models/${meta.det_file || "shobdo-read-det-int8.onnx"}`, { executionProviders: ["wasm"] }),
         ort.InferenceSession.create(`./models/${meta.rec_file || "shobdo-read-rec-int8.onnx"}`, { executionProviders: ["wasm"] }),
       ]);
-      readEngine = new ReadONNXEngine(ort, detS, recS);
+      readEngine = new ReadONNXEngine(ort, detS, recS, { meta });
       return readEngine;
     } catch (err) {
       reportDiagnostic("read-load", err);
@@ -420,6 +490,30 @@ function initStudio() {
     }
   }
   if (readInput) readInput.addEventListener("change", () => handleReadImageFile(readInput.files?.[0]));
+  const readPanel = $("panel-read"), readDrop = $("read-dropzone");
+  if (readPanel) {
+    const setDrag = (on) => {
+      readPanel.classList.toggle("drag-over", on);
+      if (readDrop) readDrop.style.outline = on ? "2px dashed var(--accent, #c81d25)" : "";
+    };
+    readPanel.addEventListener("dragover", (e) => { e.preventDefault(); setDrag(true); });
+    readPanel.addEventListener("dragleave", (e) => { if (!readPanel.contains(e.relatedTarget)) setDrag(false); });
+    readPanel.addEventListener("drop", (e) => {
+      e.preventDefault(); setDrag(false);
+      const files = Array.from(e.dataTransfer?.files || []);
+      const img = files.find((f) => !f.type || f.type.startsWith("image/"));
+      if (img) handleReadImageFile(img);
+      else if (files.length && readStatus) { readStatus.className = "status-line error"; readStatus.textContent = "Please drop a PNG, JPEG, or WebP image file."; }
+    });
+  }
+  document.addEventListener("paste", (e) => {
+    if (currentTab !== "read" && !(readPanel && readPanel.contains(document.activeElement))) return;
+    const items = Array.from(e.clipboardData?.items || []);
+    const imgItem = items.find((it) => it.type && it.type.startsWith("image/"));
+    if (!imgItem) return;
+    const file = imgItem.getAsFile();
+    if (file) { e.preventDefault(); handleReadImageFile(file); }
+  });
   if (readSpeakBtn) readSpeakBtn.addEventListener("click", () => { if (lastReadText) { vInput.value = lastReadText; selectTab("voice"); vSpeakBtn.click(); } });
 
   // --- Multimodal Pipeline Studio DAG Executor ---
@@ -504,10 +598,21 @@ function initStudio() {
   $("cache-clear-btn").addEventListener("click", async () => { await clearModelCache(); await refreshCacheStatus(); });
 
   (async () => {
-    const optLite = $("opt-voice-lite");
-    if (await voiceEngine.hasVariant("lite") && optLite) { optLite.disabled = false; if (pendingVariant === "lite") { vVariant.value = "lite"; pendingVariant = null; } }
+    const optLite = $("opt-voice-lite"), optV2Lite = $("opt-voice-v2-lite"), optV2Pro = $("opt-voice-v2-pro");
+    const [hasLite, hasV2Lite, hasV2Pro] = await Promise.all([
+      voiceEngine.hasVariant("lite"),
+      voiceEngine.hasVariant("v2-lite-int8"),
+      voiceEngine.hasVariant("v2-pro-int8"),
+    ]);
+    if (hasLite && optLite) { optLite.disabled = false; if (pendingVariant === "lite") { vVariant.value = "lite"; pendingVariant = null; } }
+    if (hasV2Lite && optV2Lite) { optV2Lite.disabled = false; optV2Lite.hidden = false; if (pendingVariant === "v2-lite-int8") { vVariant.value = "v2-lite-int8"; syncVoiceSpeakerButtons(true); pendingVariant = null; } }
+    if (hasV2Pro && optV2Pro) { optV2Pro.disabled = false; optV2Pro.hidden = false; if (pendingVariant === "v2-pro-int8") { vVariant.value = "v2-pro-int8"; syncVoiceSpeakerButtons(true); pendingVariant = null; } }
+    try {
+      const sr = await fetch("./models/shobdo-sense-meta.json");
+      if (sr.ok) syncSenseV2Ui(await sr.json());
+    } catch (err) { reportDiagnostic("sense-meta-probe", err); }
     const okFiles = new Set((await Promise.all(ALL_SAMPLES.filter((s) => s[4]).map(async (s) => {
-      try { return (await fetch(`./assets/samples/${s[0]}`, { method: "HEAD" })).ok ? s[0] : null; } catch (_) { return null; }
+      try { return (await fetch(`./assets/samples/${s[0]}`, { method: "HEAD" })).ok ? s[0] : null; } catch (err) { reportDiagnostic("sample-probe", err); return null; }
     }))).filter(Boolean));
     availableSamples = ALL_SAMPLES.filter((s) => !s[4] || okFiles.has(s[0]));
     renderSampleGrid();
@@ -550,8 +655,9 @@ function initStudio() {
   const resolved = VALID_TABS.includes(rawTab) ? rawTab : (VALID_TABS.includes(hashTab) ? hashTab : "voice");
   populateSensePresets("<bn>");
   if (resolved === "voice") {
-    if (modeParam === "male" || modeParam === "female") setVoice(modeParam);
-    if ((params.get("variant") || "").trim().toLowerCase() === "lite") pendingVariant = "lite";
+    const varParam = (params.get("variant") || "").trim().toLowerCase();
+    if (["lite", "v2-lite-int8", "v2-pro-int8"].includes(varParam)) pendingVariant = varParam;
+    if (modeParam && VALID_VOICES.has(modeParam)) setVoice(modeParam);
     if (speedParam !== null) { const sp = Number(speedParam); if (Number.isFinite(sp) && sp >= 0.75 && sp <= 1.35) { vSpeed.value = sp.toFixed(2); $("voice-speed-val").textContent = `${sp.toFixed(2)}×`; } }
     if (textParam) vInput.value = textParam;
   } else if (resolved === "sense") {

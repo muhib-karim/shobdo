@@ -7,7 +7,7 @@ import json
 import os
 from pathlib import Path
 from typing import Callable
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 import urllib.request
 
 ALLOWED_HOSTS = frozenset({
@@ -17,17 +17,43 @@ ALLOWED_HOSTS = frozenset({
     "release-assets.githubusercontent.com",
 })
 
+ALLOWED_HOST_SUFFIXES = (".hf.co",)
+
 DEFAULT_REGISTRY_PATH = Path(__file__).resolve().parent / "registry.v2.json"
 DEFAULT_CACHE_DIR = Path.home() / ".cache" / "shobdo" / "models"
 
 
+def is_allowed_host(host: str) -> bool:
+    """Return True iff host is in ALLOWED_HOSTS or a strict valid subdomain of ALLOWED_HOST_SUFFIXES."""
+    norm = (host or "").strip().lower().rstrip(".")
+    if not norm:
+        return False
+    if norm in ALLOWED_HOSTS:
+        return True
+    if norm.startswith(".") or ".." in norm:
+        return False
+    return any(norm.endswith(sfx) and len(norm) > len(sfx) for sfx in ALLOWED_HOST_SUFFIXES)
+
+
 def validate_mirror_url(url: str) -> str:
-    """Enforce HTTPS and strict mirror host allowlist."""
+    """Enforce HTTPS and strict mirror host allowlist (including *.hf.co LFS/Xet CDN redirects)."""
     parsed = urlparse(url)
     host = (parsed.hostname or "").lower()
-    if parsed.scheme != "https" or host not in ALLOWED_HOSTS:
-        raise ValueError(f"Mirror URL host {host!r} (scheme={parsed.scheme!r}) is not in HTTPS allowlist {sorted(ALLOWED_HOSTS)}")
+    if parsed.scheme != "https" or not is_allowed_host(host):
+        raise ValueError(
+            f"Mirror URL host {host!r} (scheme={parsed.scheme!r}) is not in HTTPS allowlist "
+            f"{sorted(ALLOWED_HOSTS)} or *{ALLOWED_HOST_SUFFIXES}"
+        )
     return url
+
+
+class _ValidatedRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Validate every HTTP redirect hop against the HTTPS allowlist before opening it."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urljoin(req.full_url, newurl)
+        validate_mirror_url(target)
+        return super().redirect_request(req, fp, code, msg, headers, target)
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -44,8 +70,9 @@ def sha256_file(path: Path) -> str:
 
 def _default_download(url: str) -> bytes:
     validate_mirror_url(url)
+    opener = urllib.request.build_opener(_ValidatedRedirectHandler)
     req = urllib.request.Request(url, headers={"User-Agent": "shobdo-model-hub/1.0.0"})
-    with urllib.request.urlopen(req, timeout=60) as resp:
+    with opener.open(req, timeout=60) as resp:
         final_url = resp.geturl()
         if final_url:
             validate_mirror_url(final_url)

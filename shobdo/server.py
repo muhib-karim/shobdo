@@ -114,7 +114,7 @@ def _make_handler(backend: ShobdoBackend):
                         self._send_json(503, {"error": "Ear ASR engine not loaded"})
                         return
                     text = backend.ear.transcribe(body)
-                    self._send_json(200, {"text": text})
+                    self._send_json(200, {"text": text, "language": "bn"})
                     return
 
                 if path == "/v1/sense":

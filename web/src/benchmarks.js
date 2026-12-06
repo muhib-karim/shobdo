@@ -218,7 +218,15 @@ async function initBenchmarks() {
       `<tr><td>Before Shobdo Sense &lt;fix&gt; (raw noisy dictation)</td><td class="num">${re.before_cer_pct}%</td><td class="num">${re.before_wer_pct}%</td><td class="num">${re.before_exact_pct ?? "n/a"}%</td><td class="num">${re.before_chrf2 ?? "n/a"}</td></tr>` +
       `<tr class="highlight-row"><td>After Shobdo Sense &lt;fix&gt; (split INT8 ONNX, strictly zero-shot)</td><td class="num"><strong>${re.after_cer_pct}%</strong></td><td class="num"><strong>${re.after_wer_pct}%</strong></td><td class="num"><strong>${re.after_exact_pct}%</strong></td><td class="num"><strong>${re.after_chrf2}</strong></td></tr>`) : "";
 
-    const v2 = data.voice_v2 || {}, s2 = data.sense_v2 || {}, e1 = data.ear_v1 || {}, r1 = data.read_v1 || {};
+    const v2 = data.voice_v2 || {}, s2 = data.sense_v2 || {}, e1 = data.ear_v1 || {}, r1 = data.read_v1 || {}, wc = data.wave_c || {};
+    const pureInt8Mb = (exp) => {
+      if (!exp) return "n/a";
+      if (exp.total_mb !== undefined && exp.total_mb !== null) return Number(exp.total_mb).toFixed(2);
+      if (exp.bundle_gate?.total_mb !== undefined && exp.bundle_gate?.total_mb !== null) return Number(exp.bundle_gate.total_mb).toFixed(2);
+      if (exp.enc_mb !== undefined || exp.dec_mb !== undefined) return ((Number(exp.enc_mb) || 0) + (Number(exp.dec_mb) || 0)).toFixed(2);
+      if (exp.enc_io_mb !== undefined || exp.enc_step_mb !== undefined) return ((Number(exp.enc_io_mb) || 0) + (Number(exp.enc_step_mb) || 0)).toFixed(2);
+      return "n/a";
+    };
     let v1PlatformHtml = "";
     const v2Rows = [];
     if (v2.phonology_v2_alignment_lift) {
@@ -230,8 +238,16 @@ async function initBenchmarks() {
       const v2Per = v2.lite_v2?.eval?.bangla_asr_safe_int8?.per_pct ?? v2.lite_v2?.eval?.bangla_asr_fp32?.overall?.per_pct;
       v2Rows.push(`<tr class="highlight-row"><td>Shobdo Voice v2.0 Lite Safe-INT8 (bn-IN + bn-BD)</td><td class="num"><strong>${vv.onnx_safe_int8_mb} MB</strong> · ${vv.cpu_1t_rtf}x 1T RTF</td><td>${v2Per !== undefined ? `Held-out PER: ${v2Per}% · ` : ""}${vv.excluded_dsp_nodes} DSP nodes in FP32</td></tr>`);
     }
+    if (v2.pro_a_sf_plus) {
+      const pro = v2.pro_a_sf_plus, pe = pro.eval || {};
+      const pPer = pe.bangla_asr_safe_int8?.per_pct ?? pe.bangla_asr_fp32?.overall?.per_pct;
+      const pMb = pe.onnx_safe_int8_mb ?? pro.safe_int8?.onnx_safe_int8_mb;
+      const pRtf = pe.cpu_1t_rtf;
+      const pParams = pro.params ? `${(pro.params / 1e6).toFixed(2)}M` : "4.64M";
+      v2Rows.push(`<tr><td>Shobdo Voice v2.0 Pro-A SF+ (bn-IN + bn-BD)</td><td class="num"><strong>${pMb ?? "n/a"} MB</strong>${pRtf !== undefined ? ` · ${pRtf}x 1T RTF` : ""}</td><td>${pParams} params${pPer !== undefined ? ` · Held-out PER: ${pPer}%` : ""}${pe.delta_per_int8_vs_fp32 !== undefined ? ` · INT8 delta: ${pe.delta_per_int8_vs_fp32 >= 0 ? "+" : ""}${pe.delta_per_int8_vs_fp32}%` : ""}</td></tr>`);
+    }
     if (s2.loop2_region_id_acc_pct !== undefined) {
-      const s2Mb = s2.export_pure_int8?.total_mb ?? ((s2.export_pure_int8?.enc_io_mb || 0) + (s2.export_pure_int8?.enc_step_mb || 0)).toFixed(2);
+      const s2Mb = pureInt8Mb(s2.export_pure_int8);
       v2Rows.push(`<tr><td>Shobdo Sense v2.0 (10-Mode + Loop-2 Region Head)</td><td class="num"><strong>${s2.loop2_region_id_acc_pct}%</strong> Loop-2 RegID</td><td>${s2Mb} MB Pure-INT8 · ${s2.leakage_violations ?? 0} leakage violations</td></tr>`);
     }
     if (e1.onnx_export) {
@@ -248,12 +264,118 @@ async function initBenchmarks() {
         tableHtml(["Modality / Milestone", ["Primary Metric", "num"], "Edge & Held-Out Details"], v2Rows.join(""));
     }
 
-    root.innerHTML = `${v1PlatformHtml}<h2 class="section-title" style="margin-top: 2.5rem;">Shobdo Voice: Bangla phonology, GAN, and pruning ablations</h2>
+    // Voice v2 Lite vs Pro-A SF+ detail table
+    let voiceV2Html = "";
+    if (v2.lite_v2 || v2.pro_a_sf_plus || v2.voice_v2_verification?.params?.pro_a_sf_plus) {
+      const vvParams = v2.voice_v2_verification?.params || {};
+      const mkV2Row = (label, obj, fallbackParams, fallbackMb, fallbackRtf, hi = false) => {
+        const ev = obj?.eval || {};
+        const fp = ev.bangla_asr_fp32?.overall, q8 = ev.bangla_asr_safe_int8;
+        const pCount = obj?.params ?? fallbackParams;
+        const mb = ev.onnx_safe_int8_mb ?? obj?.safe_int8?.onnx_safe_int8_mb ?? fallbackMb;
+        const rtf = ev.cpu_1t_rtf ?? fallbackRtf;
+        const mcd = ev.acoustics_dtw?.mcd_db;
+        return `<tr${hi ? ' class="highlight-row"' : ""}><td>${esc(label)}</td><td class="num">${pCount ? `${(pCount / 1e6).toFixed(2)}M` : "n/a"}</td><td class="num">${mb !== undefined ? `${mb} MB` : "n/a"}</td><td class="num">${rtf !== undefined ? `${rtf}x` : "n/a"}</td><td class="num">${fp ? `${fp.per_pct}% / ${fp.cer_pct}%` : "n/a"}</td><td class="num"><strong>${q8 ? `${q8.per_pct}%` : "n/a"}</strong></td><td class="num">${mcd !== undefined ? `${mcd} dB` : "n/a"}</td></tr>`;
+      };
+      const rows = [
+        mkV2Row("Voice v2 Lite (SE-FiLM, 0 acoustic attn)", v2.lite_v2, vvParams.lite_v2, v2.voice_v2_verification?.onnx_safe_int8_mb, v2.voice_v2_verification?.cpu_1t_rtf, true),
+        mkV2Row("Voice v2 Pro-A SF+ (Full acoustic attn)", v2.pro_a_sf_plus, vvParams.pro_a_sf_plus, undefined, undefined, false),
+      ].join("");
+      voiceV2Html = sectionTbl("Shobdo Voice v2.0 (bn-IN + bn-BD): Lite vs Pro-A SF+ Safe-INT8", ["Variant", ["Params", "num"], ["Safe-INT8", "num"], ["1T RTF", "num"], ["FP32 PER / CER", "num"], ["INT8 PER", "num"], ["DTW MCD", "num"]], rows);
+    }
+
+    // Sense v2 6 new modes + Loop-2 per-region head
+    let senseV2Html = "";
+    const newModes = s2.new_modes_v2_benchmarks || {};
+    const NEW_MODE_LABELS = {
+      "<roman>": "Bangla to Romanized Latin",
+      "<norm>": "10-stage spoken text normalization",
+      "<g2p>": "Context-sensitive phonological G2P",
+      "<en>": "Bangla to English translation",
+      "<register>": "Sadhu to Chalit register transfer",
+      "<punct>": "Automatic Bengali punctuation & danda",
+    };
+    if (Object.keys(newModes).length) {
+      const mRows = Object.entries(newModes).map(([tag, m]) =>
+        `<tr><td class="mono-seq"><strong>${esc(tag)}</strong></td><td>${esc(NEW_MODE_LABELS[tag] || tag)}</td><td class="num">${m.n ?? "n/a"}</td><td class="num"><strong>${m.cer_pct ?? "n/a"}%</strong></td><td class="num">${m.wer_pct ?? "n/a"}%</td><td class="num">${m.exact_pct ?? "n/a"}%</td><td class="num">${m.chrf2 ?? "n/a"}</td><td class="num">${m.bleu ?? "n/a"}</td></tr>`
+      ).join("");
+      senseV2Html += sectionTbl("Shobdo Sense v2.0 six new modes held-out evaluation", ["Mode", "Task", ["Items", "num"], ["CER (↓)", "num"], ["WER (↓)", "num"], ["Exact (↑)", "num"], ["chrF++", "num"], ["BLEU", "num"]], mRows);
+    }
+    if (s2.loop2_region_per_region_pct && Object.keys(s2.loop2_region_per_region_pct).length) {
+      const regRows = Object.entries(s2.loop2_region_per_region_pct).map(([reg, acc]) =>
+        `<tr><td><strong>${esc(reg)}</strong></td><td class="num"><strong>${acc}%</strong></td></tr>`
+      ).join("");
+      senseV2Html += sectionTbl(`Shobdo Sense v2.0 Loop-2 auxiliary dialect head (overall ${s2.loop2_region_id_acc_pct}% across 5 regions)`, ["Region", ["Loop-2 Accuracy", "num"]], regRows);
+    }
+
+    // Ear v1 full per-split table
+    let earFullHtml = "";
+    if (e1.benchmarks_fp32 || e1.benchmarks_streaming_int8) {
+      const fp = e1.benchmarks_fp32 || {}, st = e1.benchmarks_streaming_int8 || {};
+      const EAR_SPLIT_LABELS = {
+        fleurs_bn_test: "Google FLEURS bn_in (zero-shot test)",
+        subakko_bd_test: "Subakko bn-BD (held-out Bangladeshi test)",
+        indictts_in_test: "IndicTTS bn-IN (held-out studio test)",
+      };
+      const splits = [...new Set([...Object.keys(fp), ...Object.keys(st)])];
+      const eRows = splits.map((k) => {
+        const f = fp[k], sObj = st[k];
+        return `<tr><td>${esc(EAR_SPLIT_LABELS[k] || k)}<br /><span class="mono-seq">${esc(k)}</span></td><td class="num">${f?.n ?? "n/a"}</td><td class="num">${f ? `${f.cer_pct}% / ${f.wer_pct}%` : "n/a"}</td><td class="num">${sObj?.n ?? "n/a"}</td><td class="num"><strong>${sObj ? `${sObj.cer_pct}% / ${sObj.wer_pct}%` : "n/a"}</strong></td><td class="num">${sObj?.cpu_1t_chunk_320ms_ms ?? e1.cpu_1t_chunk_320ms_latency_ms ?? "n/a"} ms</td><td class="num">${sObj?.cpu_1t_rtf ?? e1.cpu_1t_rtf ?? "n/a"}</td></tr>`;
+      }).join("");
+      earFullHtml = `<h2 class="section-title" style="margin-top: 3rem;">Shobdo Ear FC22: Streaming 16 kHz Bangla ASR (${e1.onnx_export?.size_mb ?? "23.91"} MB INT8)</h2>` +
+        `<p class="section-desc">20.56M cache-aware causal FastConformer with 320 ms chunk streaming, 0.97 MB rolling cache, and zero <code>ConvInteger</code> ops across all held-out test splits.</p>` +
+        tableHtml(["Held-out ASR split", ["FP32 N", "num"], ["FP32 CER / WER", "num"], ["INT8 N", "num"], ["Streaming INT8 CER / WER", "num"], ["320 ms Chunk", "num"], ["1T RTF", "num"]], eRows);
+    }
+
+    // Read v1 full per-split table vs Tesseract
+    let readFullHtml = "";
+    if (r1.benchmarks_int8 || r1.benchmarks_fp32) {
+      const fp = r1.benchmarks_fp32 || {}, q8 = r1.benchmarks_int8 || {}, tb = r1.tesseract_ben_baseline || {};
+      const READ_SPLIT_LABELS = {
+        ui_screenshots: "Bengali UI screenshots",
+        printed_multifont: "Printed multi-font documents",
+        bengali_ocr_synthetic_test: "Bengali OCR synthetic held-out",
+      };
+      const splits = [...new Set([...Object.keys(q8), ...Object.keys(fp)])];
+      const rRows = splits.map((k) => {
+        const f = fp[k], q = q8[k], t = tb[k];
+        return `<tr><td>${esc(READ_SPLIT_LABELS[k] || k)}<br /><span class="mono-seq">${esc(k)}</span></td><td class="num">${q?.n ?? f?.n ?? "n/a"}</td><td class="num">${f ? `${f.cer_pct}% / ${f.exact_pct}%` : "n/a"}</td><td class="num"><strong>${q ? `${q.cer_pct}% / ${q.exact_pct}%` : "n/a"}</strong></td><td class="num">${q?.ms_per_line_1t ?? "n/a"} ms</td><td class="num">${t ? `${t.cer_pct}% / ${t.exact_pct}% (${t.ms_per_line} ms)` : "n/a"}</td></tr>`;
+      }).join("");
+      readFullHtml = `<h2 class="section-title" style="margin-top: 3rem;">Shobdo Read: Offline Bangla OCR (${r1.onnx_export?.total_mb ?? "6.19"} MB INT8 vs Tesseract)</h2>` +
+        `<p class="section-desc">DBNet-Lite detector (${r1.cpu_1t_det_512_ms ?? "n/a"} ms at 512x512) + SGM-stripped SVTR-LCNet CTC recognizer (${r1.cpu_1t_page_10lines_total_ms ?? "n/a"} ms per 10-line page on 1 CPU thread, zero SGM leakage).</p>` +
+        tableHtml(["Held-out OCR split", ["Lines", "num"], ["FP32 CER / Exact", "num"], ["INT8 CER / Exact", "num"], ["INT8 ms/line", "num"], ["Tesseract ben (CER / Exact / ms)", "num"]], rRows);
+    }
+
+    // Wave C Cross-Modal (Ear->Sense <fix>, Read->Sense <fix>, Rambler v2 zero-shot)
+    let waveCHtml = "";
+    const cmRows = [];
+    for (const [pipeLabel, group] of [["Ear -> Sense <fix>", wc.cross_modal_ear_to_sense], ["Read -> Sense <fix>", wc.cross_modal_read_to_sense]]) {
+      if (!group || typeof group !== "object") continue;
+      for (const [splitK, obj] of Object.entries(group)) {
+        const bef = obj.before || {}, aft = obj.after_sense_fix || {};
+        cmRows.push(`<tr><td>${esc(pipeLabel)}</td><td class="mono-seq">${esc(splitK)}</td><td class="num">${aft.n ?? bef.n ?? "n/a"}</td><td class="num">${bef.cer_pct ?? "n/a"}% / ${bef.wer_pct ?? "n/a"}%</td><td class="num"><strong>${aft.cer_pct ?? "n/a"}% / ${aft.wer_pct ?? "n/a"}%</strong></td><td class="num">${bef.exact_pct ?? "n/a"}% -> ${aft.exact_pct ?? "n/a"}%</td><td class="num">${bef.chrf2 ?? "n/a"} -> ${aft.chrf2 ?? "n/a"}</td></tr>`);
+      }
+    }
+    if (cmRows.length) {
+      waveCHtml += `<h2 class="section-title" style="margin-top: 3rem;">Wave C Cross-Modal Pipeline Evaluation (Ear / Read -> Sense &lt;fix&gt;)</h2>` +
+        `<p class="section-desc">End-to-end held-out repair measuring Shobdo Sense <code>&lt;fix&gt;</code> applied directly to streaming Ear ASR transcripts and Read OCR predictions.</p>` +
+        tableHtml(["Pipeline", "Split", ["Items", "num"], ["Before CER / WER", "num"], ["After Sense <fix> CER / WER", "num"], ["Exact Match", "num"], ["chrF++", "num"]], cmRows.join(""));
+    }
+    const wg = wc.rambler_zero_shot_greedy, wb = wc.rambler_zero_shot_beam4;
+    if ((wg && wg.after_wer_pct !== undefined) || (wb && wb.after_wer_pct !== undefined)) {
+      const r2Rows = [
+        wg && wg.after_wer_pct !== undefined ? `<tr><td>Sense v2 Greedy (Beam-1)</td><td class="num">${wg.n ?? "n/a"}</td><td class="num">${wg.before_cer_pct ?? "n/a"}% / ${wg.before_wer_pct ?? "n/a"}%</td><td class="num"><strong>${wg.after_cer_pct}% / ${wg.after_wer_pct}%</strong></td><td class="num">${wg.after_exact_pct ?? "n/a"}%</td><td class="num">${wg.after_chrf2 ?? "n/a"}</td></tr>` : "",
+        wb && wb.after_wer_pct !== undefined ? `<tr class="highlight-row"><td>Sense v2 Beam-4</td><td class="num">${wb.n ?? "n/a"}</td><td class="num">${wb.before_cer_pct ?? "n/a"}% / ${wb.before_wer_pct ?? "n/a"}%</td><td class="num"><strong>${wb.after_cer_pct}% / ${wb.after_wer_pct}%</strong></td><td class="num">${wb.after_exact_pct ?? "n/a"}%</td><td class="num">${wb.after_chrf2 ?? "n/a"}</td></tr>` : "",
+      ].join("");
+      waveCHtml += sectionTbl("Wave C zero-shot Rambler-Bangla dictation transfer (Sense v2)", ["Decode", ["Items", "num"], ["Before CER / WER", "num"], ["After CER / WER", "num"], ["Exact", "num"], ["chrF++", "num"]], r2Rows);
+    }
+
+    root.innerHTML = `${v1PlatformHtml}${voiceV2Html}${earFullHtml}${readFullHtml}${waveCHtml}<h2 class="section-title" style="margin-top: 2.5rem;">Shobdo Voice: Bangla phonology, GAN, and pruning ablations</h2>
       <p class="section-desc">Trained on <code>SPRINGLab/IndicTTS_Bengali</code> (CC-BY-4.0, 15.06 h dual-speaker studio recordings with recovered <code>utterance_id</code> gender labels) starting from <code>n4ze3m/tiny-voca</code>. Evaluated on unseen test sentences with independent <code>BanglaASR</code>.</p>
       ${buildVoiceSvg(asr)}${tableHtml(["Model / ablation", ["Sent.", "num"], ["PER (↓)", "num"], ["CER (↓)", "num"], ["WER (↓)", "num"], ["ড় flap", "num"], ["ট retroflex", "num"]], voiceRows)}${dualHtml}${acousticHtml}${edgeVoiceHtml}
       <h2 class="section-title" style="margin-top: 3rem;">Shobdo Sense: unified multi-task Bangla intelligence (${esc(sLabel)})</h2>
       <p class="section-desc">Architecture: ${esc(encDesc)} with 20-dim Bangla-Latin articulatory features + 8-layer KV-cached <code>google/flan-t5-small</code> decoder, 8,192 bilingual SentencePiece vocabulary, SWA cosine-tail weight soup, running at <strong>${s.onnx_export?.cpu_1t_tokens_per_sec ?? "n/a"} tok/s</strong> on 1 CPU thread.</p>
-      ${tableHtml(["Held-out benchmark", "Tag", ["Items", "num"], ["CER (↓)", "num"], ["WER (↓)", "num"], ["chrF++ (↑)", "num"], "Task metric"], senseRows)}${vashHtml}${advHtml}${ramblerHtml}`;
+      ${tableHtml(["Held-out benchmark", "Tag", ["Items", "num"], ["CER (↓)", "num"], ["WER (↓)", "num"], ["chrF++ (↑)", "num"], "Task metric"], senseRows)}${senseV2Html}${vashHtml}${advHtml}${ramblerHtml}`;
   } catch (err) {
     root.innerHTML = `<p class="status-line error">Failed to load benchmark telemetry: ${esc(err.message)}</p>`;
   }
