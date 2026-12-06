@@ -1,0 +1,1590 @@
+"""Karpathy AutoResearch Runner for Shobdo Sense v2.1 (EXP-SENSE-001 / EXP-SENSE-002).
+
+Targets Wave B's measured bottlenecks on a focused 45-60 minute L4/A100 budget:
+  1. Stronger Sylhet & Noakhali dialect sampling + contrastive noisy dialect augmentation.
+  2. Real EarONNX streaming ASR hypothesis mining into <fix> (closing the Ear -> Sense gap).
+  3. Rich 10-stage <norm> coverage across all shobdo_norm stages + split-isolated <register>
+     corpus fixing Wave B's 6-pair Sadhu<->Cholit bottleneck.
+  4. Warm-start from Wave B checkpoint (or fast cold-start from google/flan-t5-small) +
+     verified <49 MB Pure-INT8 ONNX export (<30 MB/file, 0 ConvInteger) + Karpathy KEEP/DISCARD gate.
+"""
+
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+import csv
+import gc
+import io
+import json
+import math
+import os
+from pathlib import Path
+import random
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import time
+from typing import Any
+
+REPO_ROOT = Path("/content/shobdo/repo") if Path("/content/shobdo/repo").is_dir() else Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+DEFAULT_WORK = Path("/content/shobdo/sense_v21_work")
+DEFAULT_OUT = Path("/content/shobdo/out")
+DEFAULT_BUNDLES = Path("/content/shobdo/bundles")
+DEFAULT_UPLOADED_MODELS = Path("/content/shobdo/models")
+WAVE_B_WORK = Path("/content/shobdo/sense_v2_work")
+
+MAX_PURE_INT8_TOTAL_BYTES = 49_000_000
+MAX_EDGE_FILE_BYTES = 30_000_000
+
+EXPERIMENTS: dict[str, dict[str, Any]] = {
+    "EXP-SENSE-001": {
+        "exp_id": "EXP-SENSE-001",
+        "track": "sense",
+        "description": (
+            "Sense v2.1 warm-start: Sylhet/Noakhali targeted dialect boost + real EarONNX <fix> mining "
+            "+ 10-stage <norm> + rich split-isolated <register> (fixing 6-pair bottleneck)"
+        ),
+        "region_extra_upsample": {
+            "Sylhet": (8, 4),
+            "Noakhali": (6, 3),
+            "Chittagong": (2, 1),
+            "Barishal": (0, 0),
+            "Mymensingh": (0, 0),
+        },
+        "dialect_noisy_aug_copies": {"Sylhet": 2, "Noakhali": 2, "Chittagong": 1},
+        "ear_mine_limit": 2400,
+        "ear_fix_upsample": 4,
+        "banglaasr_mine_limit": 0,
+        "warm_lr": 2.0e-4,
+        "cold_lr": 6.0e-4,
+        "polish_lr": 1.2e-4,
+        "warm_steps_l4": 6500,
+        "warm_steps_a100": 8500,
+        "cold_steps_l4": 14000,
+        "cold_steps_a100": 18000,
+        "polish_steps": 2500,
+        "rdrop_alpha": 0.35,
+        "region_loss_weight": 0.55,
+        "swa_points": 5,
+        "max_minutes": 50.0,
+        "polish_max_minutes": 15.0,
+        "run_ablations": False,
+    },
+    "EXP-SENSE-002": {
+        "exp_id": "EXP-SENSE-002",
+        "track": "sense",
+        "description": (
+            "Sense v2.1 deep polish: stronger Sylhet/Noakhali contrastive dialect boost + dual EarONNX & "
+            "BanglaASR <fix> mining + R-Drop 0.45 + Loop-2 focal weight 0.65 + Beam-4/INT8 ablations"
+        ),
+        "region_extra_upsample": {
+            "Sylhet": (12, 6),
+            "Noakhali": (9, 4),
+            "Chittagong": (3, 1),
+            "Barishal": (0, 0),
+            "Mymensingh": (0, 0),
+        },
+        "dialect_noisy_aug_copies": {"Sylhet": 3, "Noakhali": 3, "Chittagong": 1},
+        "ear_mine_limit": 3200,
+        "ear_fix_upsample": 5,
+        "banglaasr_mine_limit": 1800,
+        "warm_lr": 1.4e-4,
+        "cold_lr": 5.5e-4,
+        "polish_lr": 9.0e-5,
+        "warm_steps_l4": 8000,
+        "warm_steps_a100": 10000,
+        "cold_steps_l4": 16000,
+        "cold_steps_a100": 22000,
+        "polish_steps": 3200,
+        "rdrop_alpha": 0.45,
+        "region_loss_weight": 0.65,
+        "swa_points": 5,
+        "max_minutes": 58.0,
+        "polish_max_minutes": 18.0,
+        "run_ablations": True,
+    },
+}
+
+# 60 curated, authentic Sadhu -> Cholit parallel sentences (strictly split disjointly across train/val/test)
+CURATED_REGISTER_PAIRS: tuple[tuple[str, str], ...] = (
+    # Train curated (44 sentences)
+    ("তিনি গৃহে গমন করিলেন।", "তিনি বাড়ি গেলেন।"),
+    ("আমি পুস্তক পাঠ করিতেছি।", "আমি বই পড়ছি।"),
+    ("তাহারা বিদ্যালয়ে যাইতেছে।", "তারা স্কুলে যাচ্ছে।"),
+    ("আমরা জল পান করিয়াছি।", "আমরা পানি পান করেছি।"),
+    ("বালকটি দ্রুত দৌড়াইতেছে।", "ছেলেটি দ্রুত দৌড়াচ্ছে।"),
+    ("সকলেই তাহার প্রশংসা করিলেন।", "সবাই তার প্রশংসা করলেন।"),
+    ("অদ্য প্রভাতে বৃষ্টি হইতেছিল।", "আজ সকালে বৃষ্টি হচ্ছিল।"),
+    ("তাহার সহিত আমার বহুদিন সাক্ষাৎ হয় নাই।", "তার সাথে আমার বহুদিন দেখা হয়নি।"),
+    ("ইহা একটি অত্যন্ত গুরুত্বপূর্ণ সংবাদ।", "এটা একটা অত্যন্ত গুরুত্বপূর্ণ খবর।"),
+    ("যাহারা পরিশ্রম করে তাহারা সাফল্য লাভ করে।", "যারা পরিশ্রম করে তারা সাফল্য পায়।"),
+    ("পথিক বৃক্ষতলে বসিয়া বিশ্রাম লইতেছিল।", "পথিক গাছতলায় বসে বিশ্রাম নিচ্ছিল।"),
+    ("মাতা সন্তানের জন্য অন্ন প্রস্তুত করিতেছেন।", "মা সন্তানের জন্য ভাত রান্না করছেন।"),
+    ("পিতা কল্য প্রভাতে ঢাকা হইতে ফিরিবেন।", "বাবা কাল সকালে ঢাকা থেকে ফিরবেন।"),
+    ("ভগিনীটি উদ্যানে পুষ্প চয়ন করিতেছে।", "বোনটি বাগানে ফুল তুলছে।"),
+    ("ভ্রাতা আমাকে একটি নূতন কলম দিয়াছেন।", "ভাই আমাকে একটা নতুন কলম দিয়েছেন।"),
+    ("রাত্রি গভীর হইলে সকলে নিদ্রা গেলেন।", "রাত গভীর হলে সবাই ঘুমিয়ে পড়লেন।"),
+    ("তথায় গিয়া আমি কাহারও সাক্ষাৎ পাইলাম না।", "সেখানে গিয়ে আমি কারও দেখা পেলাম না।"),
+    ("আপনি কি এই বিষয় অবগত আছেন?", "আপনি কি এই বিষয়ে জানেন?"),
+    ("তাহাদের গৃহখানি নদীর তীরে অবস্থিত।", "তাদের বাড়িটা নদীর তীরে অবস্থিত।"),
+    ("তিনি মস্তক নাড়িয়া সম্মতি প্রদান করিলেন।", "তিনি মাথা নেড়ে সম্মতি দিলেন।"),
+    ("বৃদ্ধ ব্যক্তি লাঠি হাতে ধরিয়া হাঁটিতেছেন।", "বৃদ্ধ লোকটি লাঠি হাতে ধরে হাঁটছেন।"),
+    ("পক্ষীগুলি আকাশে উড়িয়া যাইতেছে।", "পাখিগুলো আকাশে উড়ে যাচ্ছে।"),
+    ("জেলে নদী হইতে মৎস্য ধরিয়া আনিল।", "জেলে নদী থেকে মাছ ধরে আনল।"),
+    ("বালিকাটি মধুর স্বরে সংগীত গাহিতেছে।", "মেয়েটি মিষ্টি সুরে গান গাইছে।"),
+    ("আমরা সায়াহ্নে উদ্যান ভ্রমণ করিতে যাইব।", "আমরা সন্ধ্যায় বাগান ঘুরতে যাব।"),
+    ("তিনি পত্রখানি পাঠ করিয়া তৎক্ষণাৎ উত্তর লিখিলেন।", "তিনি চিঠিটা পড়ে তখনই উত্তর লিখলেন।"),
+    ("উহা লইয়া আর চিন্তা করিবার প্রয়োজন নাই।", "ওটা নিয়ে আর চিন্তা করার দরকার নেই।"),
+    ("কেহ কেহ এই প্রস্তাব সমর্থন করিলেন না।", "কেউ কেউ এই প্রস্তাব সমর্থন করলেন না।"),
+    ("ছাত্ররা মন দিয়া পাঠ্যপুস্তক অধ্যয়ন করিতেছে।", "ছাত্ররা মন দিয়ে পাঠ্যবই পড়ছে।"),
+    ("তিনি চক্ষু মুদিয়া কিয়ৎক্ষণ ভাবিলেন।", "তিনি চোখ বুজে কিছুক্ষণ ভাবলেন।"),
+    ("আমরা সকলে মিলিয়া এই কার্য সম্পন্ন করিব।", "আমরা সবাই মিলে এই কাজ শেষ করব।"),
+    ("অতিথি আসিলে তাহাকে সাদরে অভ্যর্থনা জানাইবে।", "অতিথি এলে তাকে সাদরে অভ্যর্থনা জানাবে।"),
+    ("নৌকাখানি স্রোতের বিপরীতে চলিতেছিল।", "নৌকাটা স্রোতের উল্টো দিকে চলছিল।"),
+    ("তাহাকে এথায় আসিতে বারণ করা হইয়াছে।", "তাকে এখানে আসতে মানা করা হয়েছে।"),
+    ("শিক্ষক মহাশয় ছাত্রদিগকে উপদেশ দিতেছেন।", "শিক্ষক মহাশয় ছাত্রদের উপদেশ দিচ্ছেন।"),
+    ("তাহার হস্তে একটি পুরাতন গ্রন্থ ছিল।", "তার হাতে একটা পুরনো বই ছিল।"),
+    ("পুনরায় চেষ্টা করিলে নিশ্চয় সফল হইবে।", "আবার চেষ্টা করলে নিশ্চয়ই সফল হবে।"),
+    ("এই বার্তা শুনিয়া গ্রামবাসীরা আনন্দিত হইল।", "এই খবর শুনে গ্রামবাসীরা খুশি হলো।"),
+    ("শীতকালে প্রভাতে কুয়াশা পড়িয়া থাকে।", "শীতকালে সকালে কুয়াশা পড়ে থাকে।"),
+    ("কদাচ মিথ্যা কথা বলা উচিত নহে।", "কখনো মিথ্যা কথা বলা উচিত নয়।"),
+    ("আমি তোমার নিকট হইতে সত্য জানিতে চাই।", "আমি তোমার কাছ থেকে সত্যিটা জানতে চাই।"),
+    ("বস্ত্র পরিধান করিয়া তিনি বাহিরে গেলেন।", "কাপড় পরে তিনি বাইরে গেলেন।"),
+    ("কৃষকেরা মাঠে ধান কাটিতেছে।", "কৃষকরা মাঠে ধান কাটছে।"),
+    ("সূর্য অস্তমিত হইলে অন্ধকার নামিয়া আসিল।", "সূর্য ডুবে গেলে অন্ধকার নেমে এল।"),
+    # Validation curated (8 sentences, strictly disjoint from train & test)
+    ("তিনি কর্ণপাত না করিয়া চলিয়া গেলেন।", "তিনি কান না দিয়ে চলে গেলেন।"),
+    ("তাহারা অদ্য সন্ধ্যায় সভা আহ্বান করিয়াছে।", "তারা আজ সন্ধ্যায় সভা ডেকেছে।"),
+    ("এই ক্ষুদ্র পুস্তিকাখানি সকলের পাঠ করা উচিত।", "এই ছোট বইটা সবার পড়া উচিত।"),
+    ("বালকটি মাতার নিকট দৌড়াইয়া আসিল।", "ছেলেটি মায়ের কাছে দৌড়ে এল।"),
+    ("আমরা বহু দূর হইতে পদব্রজে আসিয়াছি।", "আমরা অনেক দূর থেকে হেঁটে এসেছি।"),
+    ("তাহার কথায় কেহ বিশ্বাস স্থাপন করিল না।", "তার কথায় কেউ বিশ্বাস করল না।"),
+    ("উদ্যানে নানা বর্ণের পুষ্প ফুটিয়াছে।", "বাগানে নানা রঙের ফুল ফুটেছে।"),
+    ("আপনি কল্য তথায় উপস্থিত থাকিবেন।", "আপনি কাল সেখানে উপস্থিত থাকবেন।"),
+    # Test curated (8 sentences, strictly disjoint from train & validation)
+    ("তাহারা নদী তীরে বসিয়া গল্প করিতেছিল।", "তারা নদীর পাড়ে বসে গল্প করছিল।"),
+    ("আমি এই সংবাদ শুনিয়া অত্যন্ত বিস্মিত হইলাম।", "আমি এই খবর শুনে খুব অবাক হলাম।"),
+    ("পিতা পুত্রের মস্তকে হস্ত রাখিয়া আশীর্বাদ করিলেন।", "বাবা ছেলের মাথায় হাত রেখে আশীর্বাদ করলেন।"),
+    ("বালিকাটি জানালা দিয়া বাহিরের আকাশ দেখিতেছে।", "মেয়েটি জানালা দিয়ে বাইরের আকাশ দেখছে।"),
+    ("ইহা আমাদের সকলের সম্মিলিত প্রচেষ্টার ফল।", "এটা আমাদের সবার সম্মিলিত চেষ্টার ফল।"),
+    ("তাহাকে দ্রুত চিকিৎসালয়ে লইয়া যাওয়া হইল।", "তাকে দ্রুত হাসপাতালে নিয়ে যাওয়া হলো।"),
+    ("রাত্রিবেলা প্রবল ঝড় ও বৃষ্টি আরম্ভ হইল।", "রাতবেলা প্রবল ঝড় আর বৃষ্টি শুরু হলো।"),
+    ("যাহার যাহা প্রাপ্য তাহাকে তাহা দিতে হইবে।", "যার যা পাওনা তাকে তা দিতে হবে।"),
+)
+
+# Strictly split-isolated lexical inventories for compositional Sadhu -> Cholit generation
+_REG_SPLIT_PLACES: dict[str, tuple[tuple[str, str], ...]] = {
+    "train": (
+        ("গৃহে", "বাড়িতে"), ("বিদ্যালয়ে", "স্কুলে"), ("উদ্যানে", "বাগানে"), ("নদীতীরে", "নদীর পাড়ে"),
+        ("গ্রামে", "গ্রামে"), ("নগরে", "শহরে"), ("বাজারে", "বাজারে"), ("প্রাঙ্গণে", "উঠোনে"),
+        ("গ্রন্থাগারে", "লাইব্রেরিতে"), ("ক্ষেত্রপ্রান্তে", "মাঠের ধারে"), ("কার্যালয়ে", "অফিসে"), ("ঘাটে", "ঘাটে"),
+    ),
+    "validation": (
+        ("পাঠশালায়", "স্কুলে"), ("অরণ্যে", "বনে"), ("পল্লীতে", "গ্রামে"), ("উপকূলে", "উপকূলে"),
+    ),
+    "test": (
+        ("সমুদ্রতীরে", "সমুদ্রের পাড়ে"), ("বন্দরনগরে", "বন্দর শহরে"), ("মঠে", "মঠে"), ("সরোবরে", "পুকুরে"),
+    ),
+}
+
+_REG_SPLIT_OBJECTS: dict[str, tuple[tuple[str, str], ...]] = {
+    "train": (
+        ("পুস্তক", "বই"), ("পত্র", "চিঠি"), ("বার্তা", "খবর"), ("পুষ্প", "ফুল"), ("অন্ন", "ভাত"),
+        ("দুগ্ধ", "দুধ"), ("মৎস্য", "মাছ"), ("বস্ত্র", "কাপড়"), ("সংবাদ", "খবর"), ("কার্য", "কাজ"),
+        ("ফলমূল", "ফলমূল"), ("কবিতা", "কবিতা"), ("চিত্র", "ছবি"), ("হিসাব", "হিসাব"),
+    ),
+    "validation": (
+        ("রচনা", "রচনা"), ("উপহার", "উপহার"), ("খাদ্য", "খাবার"), ("মানচিত্র", "মানচিত্র"),
+    ),
+    "test": (
+        ("দলিল", "দলিল"), ("প্রতিবেদন", "প্রতিবেদন"), ("উপন্যাস", "উপন্যাস"), ("সন্দেশ", "সন্দেশ"),
+    ),
+}
+
+_REG_SPLIT_ADVS: dict[str, tuple[tuple[str, str], ...]] = {
+    "train": (
+        ("অদ্য প্রভাতে", "আজ সকালে"), ("কল্য সায়াহ্নে", "কাল সন্ধ্যায়"), ("তথায়", "সেখানে"),
+        ("এথায়", "এখানে"), ("তৎক্ষণাৎ", "তখনই"), ("পুনরায়", "আবার"), ("অতি দ্রুত", "খুব দ্রুত"),
+        ("শান্তভাবে", "শান্তভাবে"), ("মনোযোগের সহিত", "মনোযোগের সাথে"), ("আনন্দের সহিত", "আনন্দের সাথে"),
+    ),
+    "validation": (
+        ("অদ্য দ্বিপ্রহরে", "আজ দুপুরে"), ("সযত্নে", "যত্ন করে"), ("নীরবে", "নীরবে"),
+    ),
+    "test": (
+        ("কল্য প্রভাতে", "কাল সকালে"), ("ধীরে ধীরে", "ধীরে ধীরে"), ("আগ্রহের সহিত", "আগ্রহের সাথে"),
+    ),
+}
+
+# Person-matched (subject_sadhu, subject_cholit, verb_key)
+_REG_SUBJECTS: tuple[tuple[str, str, str], ...] = (
+    ("আমি", "আমি", "1p"),
+    ("আমরা", "আমরা", "1p"),
+    ("তাহারা", "তারা", "3f"),
+    ("সে", "সে", "3f"),
+    ("বালকটি", "ছেলেটি", "3f"),
+    ("বালিকাটি", "মেয়েটি", "3f"),
+    ("তিনি", "তিনি", "3h"),
+    ("পিতা", "বাবা", "3h"),
+    ("মাতা", "মা", "3h"),
+    ("আপনি", "আপনি", "3h"),
+)
+
+# (sadhu_verb, cholit_verb) keyed by person agreement ("1p", "3f", "3h")
+_REG_TRANSITIVE_VERBS: dict[str, tuple[tuple[str, str], ...]] = {
+    "1p": (
+        ("দেখিতেছি", "দেখছি"), ("দেখিয়াছি", "দেখেছি"), ("দেখিলাম", "দেখলাম"), ("দেখিব", "দেখব"),
+        ("লইতেছি", "নিচ্ছি"), ("লইয়াছি", "নিয়েছি"), ("লইলাম", "নিলাম"), ("লইব", "নেব"),
+        ("আনিতেছি", "আনছি"), ("আনিয়াছি", "এনেছি"), ("আনিলাম", "আনলাম"), ("আনিব", "আনব"),
+        ("রাখিতেছি", "রাখছি"), ("রাখিয়াছি", "রেখেছি"), ("রাখিলাম", "রাখলাম"), ("রাখিব", "রাখব"),
+        ("খুঁজিতেছি", "খুঁজছি"), ("খুঁজিয়াছি", "খুঁজেছি"), ("খুঁজিলাম", "খুঁজলাম"), ("খুঁজিব", "খুঁজব"),
+        ("পাইতেছি", "পাচ্ছি"), ("পাইয়াছি", "পেয়েছি"), ("পাইলাম", "পেলাম"), ("পাইব", "পাব"),
+    ),
+    "3f": (
+        ("দেখিতেছে", "দেখছে"), ("দেখিয়াছে", "দেখেছে"), ("দেখিল", "দেখল"), ("দেখিবে", "দেখবে"), ("দেখিতেছিল", "দেখছিল"),
+        ("লইতেছে", "নিচ্ছে"), ("লইয়াছে", "নিয়েছে"), ("লইল", "নিল"), ("লইবে", "নেবে"), ("লইতেছিল", "নিচ্ছিল"),
+        ("আনিতেছে", "আনছে"), ("আনিয়াছে", "এনেছে"), ("আনিল", "আনল"), ("আনিবে", "আনবে"),
+        ("রাখিতেছে", "রাখছে"), ("রাখিয়াছে", "রেখেছে"), ("রাখিল", "রাখল"), ("রাখিবে", "রাখবে"),
+        ("খুঁজিতেছে", "খুঁজছে"), ("খুঁজিয়াছে", "খুঁজেছে"), ("খুঁজিল", "খুঁজল"), ("খুঁজিবে", "খুঁজবে"),
+        ("পাইতেছে", "পাচ্ছে"), ("পাইয়াছে", "পেয়েছে"), ("পাইল", "পেল"), ("পাইবে", "পাবে"),
+    ),
+    "3h": (
+        ("দেখিতেছেন", "দেখছেন"), ("দেখিয়াছেন", "দেখেছেন"), ("দেখিলেন", "দেখলেন"), ("দেখিবেন", "দেখবেন"),
+        ("লইতেছেন", "নিচ্ছেন"), ("লইয়াছেন", "নিয়েছেন"), ("লইলেন", "নিলেন"), ("লইবেন", "নেবেন"),
+        ("আনিতেছেন", "আনছেন"), ("আনিয়াছেন", "এনেছেন"), ("আনিলেন", "আনলেন"), ("আনিবেন", "আনবেন"),
+        ("রাখিতেছেন", "রাখছেন"), ("রাখিয়াছেন", "রেখেছেন"), ("রাখিলেন", "রাখলেন"), ("রাখিবেন", "রাখবেন"),
+        ("খুঁজিতেছেন", "খুঁজছেন"), ("খুঁজিয়াছেন", "খুঁজেছেন"), ("খুঁজিলেন", "খুঁজলেন"), ("খুঁজিবেন", "খুঁজবেন"),
+        ("পাইতেছেন", "পাচ্ছেন"), ("পাইয়াছেন", "পেয়েছেন"), ("পাইলেন", "পেলেন"), ("পাইবেন", "পাবেন"),
+    ),
+}
+
+_REG_MOTION_VERBS: dict[str, tuple[tuple[str, str], ...]] = {
+    "1p": (
+        ("যাইতেছি", "যাচ্ছি"), ("গিয়াছি", "গিয়েছি"), ("যাইব", "যাব"),
+        ("আসিতেছি", "আসছি"), ("আসিয়াছি", "এসেছি"), ("আসিব", "আসব"),
+        ("থাকিতেছি", "থাকছি"), ("থাকিয়াছি", "থেকেছি"), ("থাকিব", "থাকব"),
+    ),
+    "3f": (
+        ("যাইতেছে", "যাচ্ছে"), ("গিয়াছে", "গেছে"), ("যাইবে", "যাবে"), ("যাইতেছিল", "যাচ্ছিল"),
+        ("আসিতেছে", "আসছে"), ("আসিয়াছে", "এসেছে"), ("আসিল", "এল"), ("আসিবে", "আসবে"),
+        ("থাকিতেছে", "থাকছে"), ("থাকিয়াছে", "থেকেছে"), ("থাকিল", "থাকল"), ("থাকিবে", "থাকবে"),
+    ),
+    "3h": (
+        ("যাইতেছেন", "যাচ্ছেন"), ("গিয়াছেন", "গেছেন"), ("যাইবেন", "যাবেন"),
+        ("আসিতেছেন", "আসছেন"), ("আসিয়াছেন", "এসেছেন"), ("আসিলেন", "এলেন"), ("আসিবেন", "আসবেন"),
+        ("থাকিতেছেন", "থাকছেন"), ("থাকিয়াছেন", "থেকেছেন"), ("থাকিলেন", "থাকলেন"), ("থাকিবেন", "থাকবেন"),
+    ),
+}
+
+_REG_PARTICIPLES: tuple[tuple[str, str], ...] = (
+    ("করিয়া", "করে"), ("যাইয়া", "গিয়ে"), ("আসিয়া", "এসে"), ("বসিয়া", "বসে"),
+    ("দাঁড়াইয়া", "দাঁড়িয়ে"), ("শুনিয়া", "শুনে"), ("বলিয়া", "বলে"), ("পড়িয়া", "পড়ে"),
+)
+
+# Token-level Cholit -> Sadhu safe morphological map for converting real BanglaTLit Cholit sentences
+_CHOLIT_TO_SADHU_MAP: dict[str, str] = {
+    "তারা": "তাহারা",
+    "তার": "তাহার",
+    "তাকে": "তাহাকে",
+    "তাদের": "তাহাদের",
+    "এটা": "ইহা",
+    "ওটা": "উহা",
+    "যারা": "যাহারা",
+    "যার": "যাহার",
+    "কেউ": "কেহ",
+    "থেকে": "হইতে",
+    "সাথে": "সহিত",
+    "কাছে": "নিকট",
+    "সেখানে": "তথায়",
+    "এখানে": "এথায়",
+    "আজ": "অদ্য",
+    "কাল": "কল্য",
+    "আবার": "পুনরায়",
+    "কখনো": "কদাচ",
+    "করছি": "করিতেছি",
+    "করছে": "করিতেছে",
+    "করছেন": "করিতেছেন",
+    "করেছি": "করিয়াছি",
+    "করেছে": "করিয়াছে",
+    "করেছেন": "করিয়াছেন",
+    "করল": "করিল",
+    "করলেন": "করিলেন",
+    "করব": "করিব",
+    "করবে": "করিবে",
+    "করবেন": "করিবেন",
+    "করছিল": "করিতেছিল",
+    "করতে": "করিতে",
+    "যাচ্ছি": "যাইতেছি",
+    "যাচ্ছে": "যাইতেছে",
+    "যাচ্ছেন": "যাইতেছেন",
+    "গেছে": "গিয়াছে",
+    "গেছেন": "গিয়াছেন",
+    "যাব": "যাইব",
+    "যাবে": "যাইবে",
+    "যাবেন": "যাইবেন",
+    "যাচ্ছিল": "যাইতেছিল",
+    "যেতে": "যাইতে",
+    "হচ্ছে": "হইতেছে",
+    "হয়েছে": "হইয়াছে",
+    "হলো": "হইল",
+    "হবে": "হইবে",
+    "হচ্ছিল": "হইতেছিল",
+    "হতে": "হইতে",
+    "বলছি": "বলিতেছি",
+    "বলছে": "বলিতেছে",
+    "বলছেন": "বলিতেছেন",
+    "বলেছি": "বলিয়াছি",
+    "বলেছে": "বলিয়াছে",
+    "বলেছেন": "বলিয়াছেন",
+    "বলল": "বলিল",
+    "বললেন": "বলিলেন",
+    "বলব": "বলিব",
+    "বলবে": "বলিবে",
+    "দিয়েছে": "দিয়াছে",
+    "দিয়েছেন": "দিয়াছেন",
+    "দিচ্ছে": "দিতেছে",
+    "দেবে": "দিবে",
+    "নিয়েছে": "লইয়াছে",
+    "নিয়েছেন": "লইয়াছেন",
+    "নিচ্ছে": "লইতেছে",
+    "নেবে": "লইবে",
+    "দেখছি": "দেখিতেছি",
+    "দেখছে": "দেখিতেছে",
+    "দেখেছি": "দেখিয়াছি",
+    "দেখেছে": "দেখিয়াছে",
+    "দেখল": "দেখিল",
+    "দেখবে": "দেখিবে",
+    "এসেছে": "আসিয়াছে",
+    "এসেছেন": "আসিয়াছেন",
+    "আসছে": "আসিতেছে",
+    "আসবে": "আসিবে",
+    "পড়ছি": "পড়িতেছি",
+    "পড়ছে": "পড়িতেছে",
+    "পড়েছি": "পড়িয়াছি",
+    "পড়েছে": "পড়িয়াছে",
+    "লিখছি": "লিখিতেছি",
+    "লিখছে": "লিখিতেছে",
+    "লিখেছে": "লিখিয়াছে",
+    "খাচ্ছে": "খাইতেছে",
+    "খেয়েছে": "খাইয়াছে",
+    "পেরেছে": "পারিয়াছে",
+    "পারবে": "পারিবে",
+    "পাচ্ছে": "পাইতেছে",
+    "পেয়েছে": "পাইয়াছে",
+    "নেই": "নাই",
+}
+
+_TRAILING_PUNCT_RE = re.compile(r"^([^\s।?!,;:]+)([।?!,;:]*)$")
+_FB_NP = None
+_WIN_NP = None
+
+
+def sadhuify_cholit_sentence(cholit_text: str) -> tuple[str, int]:
+    """Convert a natural Cholit Bengali sentence into Sadhu form when >=2 morphological markers match."""
+    from shobdo_sense.frontend import normalize_input
+
+    norm = normalize_input(cholit_text)
+    if not norm:
+        return "", 0
+    out_toks: list[str] = []
+    hits = 0
+    for tok in norm.split():
+        m = _TRAILING_PUNCT_RE.match(tok)
+        if m:
+            stem, punct = m.group(1), m.group(2)
+            rep = _CHOLIT_TO_SADHU_MAP.get(stem)
+            if rep is not None:
+                out_toks.append(rep + punct)
+                hits += 1
+                continue
+        out_toks.append(tok)
+    return " ".join(out_toks), hits
+
+
+def build_rich_register_splits(
+    rng: random.Random,
+    *,
+    tlit_by_split: dict[str, list[str]] | None = None,
+    n_comp_train: int = 4500,
+    n_comp_val: int = 160,
+    n_comp_test: int = 220,
+) -> dict[str, list[dict[str, str]]]:
+    """Build rich, split-isolated Sadhu -> Cholit <register> splits (fixing the 6-pair Wave B bottleneck)."""
+    from shobdo_sense.data_builder import assert_no_split_overlap
+    from shobdo_sense.frontend import MODE_REGISTER, normalize_input
+
+    splits: dict[str, list[dict[str, str]]] = {"train": [], "validation": [], "test": []}
+    seen: dict[str, set[str]] = {"train": set(), "validation": set(), "test": set()}
+
+    def _add(sp: str, sadhu: str, cholit: str, source: str) -> bool:
+        s_n, c_n = normalize_input(sadhu), normalize_input(cholit)
+        if not s_n or not c_n or s_n == c_n or s_n in seen[sp]:
+            return False
+        seen[sp].add(s_n)
+        splits[sp].append({"mode": MODE_REGISTER, "src": s_n, "tgt": c_n, "source": source})
+        return True
+
+    # 1. Curated literary/formal Sadhu -> Cholit pairs (strictly disjoint 44/8/8)
+    for idx, (sd, ch) in enumerate(CURATED_REGISTER_PAIRS):
+        sp = "train" if idx < 44 else ("validation" if idx < 52 else "test")
+        _add(sp, sd, ch, "register_curated")
+
+    # 2. Compositional morphological Sadhu -> Cholit pairs with split-disjoint places/objects/adverbs
+    caps = {"train": n_comp_train, "validation": n_comp_val, "test": n_comp_test}
+    for sp, target_n in caps.items():
+        places = _REG_SPLIT_PLACES[sp]
+        objs = _REG_SPLIT_OBJECTS[sp]
+        advs = _REG_SPLIT_ADVS[sp]
+        attempts = 0
+        added = 0
+        max_attempts = target_n * 8
+        while added < target_n and attempts < max_attempts:
+            attempts += 1
+            subj_s, subj_c, pkey = rng.choice(_REG_SUBJECTS)
+            adv_s, adv_c = rng.choice(advs)
+            pl_s, pl_c = rng.choice(places)
+            pat = rng.randrange(4)
+            if pat == 0:
+                obj_s, obj_c = rng.choice(objs)
+                vs, vc = rng.choice(_REG_TRANSITIVE_VERBS[pkey])
+                sd = f"{subj_s} {adv_s} {pl_s} {obj_s} {vs}।"
+                ch = f"{subj_c} {adv_c} {pl_c} {obj_c} {vc}।"
+            elif pat == 1:
+                vs, vc = rng.choice(_REG_MOTION_VERBS[pkey])
+                sd = f"{subj_s} {adv_s} {pl_s} {vs}।"
+                ch = f"{subj_c} {adv_c} {pl_c} {vc}।"
+            elif pat == 2:
+                obj_s, obj_c = rng.choice(objs)
+                ps, pc = rng.choice(_REG_PARTICIPLES)
+                vs, vc = rng.choice(_REG_TRANSITIVE_VERBS[pkey])
+                sd = f"{subj_s} {pl_s} {ps} {obj_s} {vs}।"
+                ch = f"{subj_c} {pl_c} {pc} {obj_c} {vc}।"
+            else:
+                obj_s, obj_c = rng.choice(objs)
+                vs, vc = rng.choice(_REG_TRANSITIVE_VERBS[pkey])
+                sd = f"{subj_s} কি {adv_s} {pl_s} {obj_s} {vs}?"
+                ch = f"{subj_c} কি {adv_c} {pl_c} {obj_c} {vc}?"
+            if _add(sp, sd, ch, "register_compositional"):
+                added += 1
+
+    # 3. Natural-domain Sadhu-ification of split-isolated BanglaTLit Bengali sentences (>=2 morphological hits)
+    if tlit_by_split:
+        tlit_caps = {"train": 6000, "validation": 150, "test": 200}
+        for sp, cap in tlit_caps.items():
+            pool = list(tlit_by_split.get(sp) or [])
+            rng.shuffle(pool)
+            added = 0
+            for sent in pool:
+                if added >= cap:
+                    break
+                if not (12 <= len(sent) <= 180):
+                    continue
+                sd, hits = sadhuify_cholit_sentence(sent)
+                if hits >= 2 and _add(sp, sd, sent, "register_tlit_morph"):
+                    added += 1
+
+    # Enforce strict zero overlap across train/validation/test on both src and tgt
+    held_src = {r["src"] for r in splits["validation"] + splits["test"]}
+    held_tgt = {r["tgt"] for r in splits["validation"] + splits["test"]}
+    splits["train"] = [r for r in splits["train"] if r["src"] not in held_src and r["tgt"] not in held_tgt]
+    val_src = {r["src"] for r in splits["test"]}
+    splits["validation"] = [r for r in splits["validation"] if r["src"] not in val_src]
+    assert_no_split_overlap("register_v21_src", {sp: {r["src"] for r in rows} for sp, rows in splits.items()})
+    return splits
+
+
+# Disjoint framing prefixes/nouns per split for rich 10-stage <norm> corpus
+_NORM_SPLIT_NAMES: dict[str, tuple[str, ...]] = {
+    "train": ("করিম", "রফিক", "হাসান", "সালমা", "নাদিয়া", "জামাল", "তারেক", "রহিম"),
+    "validation": ("ফারুক", "শিরিন", "কবির"),
+    "test": ("ইমরান", "তাসনিম", "সায়েম"),
+}
+_NORM_SPLIT_CITIES: dict[str, tuple[str, ...]] = {
+    "train": ("ঢাকা", "চট্টগ্রাম", "সিলেট", "রাজশাহী", "খুলনা", "বরিশাল"),
+    "validation": ("ময়মনসিংহ", "কুমিল্লা"),
+    "test": ("রংপুর", "যশোর"),
+}
+_NORM_BN_DIGITS = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
+
+
+def _to_bn_digits(s: str) -> str:
+    return s.translate(_NORM_BN_DIGITS)
+
+
+def build_rich_norm_splits(
+    rng: random.Random,
+    *,
+    n_train: int = 16000,
+    n_val: int = 300,
+    n_test: int = 350,
+) -> dict[str, list[dict[str, str]]]:
+    """Generate split-isolated 10-stage <norm> pairs covering every stage of shobdo_norm.normalize_text."""
+    from shobdo_norm import normalize_text
+    from shobdo_sense.data_builder import assert_no_split_overlap
+    from shobdo_sense.frontend import MODE_NORM, normalize_input
+
+    splits: dict[str, list[dict[str, str]]] = {"train": [], "validation": [], "test": []}
+    seen: dict[str, set[str]] = {"train": set(), "validation": set(), "test": set()}
+
+    abbrevs = ("ড.", "ডা.", "মোঃ", "মো.", "অধ্যা.", "ইঞ্জি.", "অ্যাড.", "প্রো.", "ক্যাপ্ট.", "মে.", "ব্রি.")
+    currencies = ("৳", "Tk.", "BDT", "$", "USD", "₹", "€", "£")
+    scale_words = ("হাজার", "লাখ", "কোটি")
+    units = ("°C", "°F", "°সে", "km", "কি.মি.", "kg", "কেজি", "ml", "cm", "mm", "GB", "MB", "TB", "KB", "মি.")
+    date_ords = ("১লা বৈশাখ", "১৬ই ডিসেম্বর", "২১শে ফেব্রুয়ারি", "২৬শে মার্চ", "৭ই মার্চ", "১৪ই এপ্রিল", "১৫ই আগস্ট", "২রা ফেব্রুয়ারি")
+    months = ("জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর")
+    tatsama_ords = ("১ম", "২য়", "৩য়", "৪র্থ", "৫ম", "৬ষ্ঠ", "৭ম", "৮ম", "৯ম", "১০ম")
+    acronyms = ("COVID-19", "GDP", "API", "CPU", "RAM", "5G", "AI", "USB", "WiFi", "PDF")
+
+    def _sample_raw(stage_idx: int, name: str, city: str, split: str) -> str:
+        use_bn = rng.random() < 0.65
+        fmt_d = _to_bn_digits if use_bn else (lambda x: x)
+        is_tr = split == "train"
+        is_va = split == "validation"
+        if stage_idx == 0:
+            # Stage 2: BD mobile & international phone numbers
+            op = rng.choice(("017", "018", "019", "016", "015", "013"))
+            p1, p2 = f"{rng.randint(10, 99)}", f"{rng.randint(100000, 999999)}"
+            num = fmt_d(f"+88{op}{p1}-{p2}" if rng.random() < 0.4 else f"{op}{p1}-{p2}")
+            if is_tr:
+                return f"{name}-এর মোবাইল নম্বর {num}।"
+            return f"যোগাযোগের জন্য {name}-কে {num} নম্বরে কল করুন।" if is_va else f"জরুরি প্রয়োজনে {city} অফিসের ফোন {num}।"
+        if stage_idx == 1:
+            # Stage 3: Currency with decimals & Indian grouping
+            sym = rng.choice(currencies)
+            v = fmt_d(f"{rng.randint(1, 95)},{rng.randint(100, 999)}.{rng.randint(10, 95)}")
+            if is_tr:
+                return f"{city} বাজারে মোট বিল হয়েছে {sym}{v}।"
+            return f"{name} দোকানে {sym}{v} পরিশোধ করলেন।" if is_va else f"এই পণ্যের মূল্য নির্ধারিত হয়েছে {sym}{v}।"
+        if stage_idx == 2:
+            # Stage 3b: Scale currency
+            sym = rng.choice(("৳", "$", "BDT"))
+            sc = rng.choice(scale_words)
+            v = fmt_d(f"{rng.randint(2, 85)}.{rng.randint(1, 9)}")
+            if is_tr:
+                return f"{city} প্রকল্পের বাজেট {sym}{v} {sc}।"
+            return f"নতুন সেতু নির্মাণে {sym}{v} {sc} বরাদ্দ হয়েছে।" if is_va else f"বার্ষিক তহবিলে {sym}{v} {sc} জমা আছে।"
+        if stage_idx == 3:
+            # Stage 4: Times (AM/PM and HH:MM:SS)
+            hh = rng.randint(1, 12)
+            mm = rng.choice(("05", "15", "30", "45"))
+            ap = rng.choice(("AM", "PM"))
+            if rng.random() < 0.35:
+                ss = rng.choice(("10", "20", "35", "50"))
+                if is_tr:
+                    return f"{name} ঠিক {fmt_d(f'{hh}:{mm}:{ss}')} মিনিটে {city} পৌঁছালেন।"
+                if is_va:
+                    return f"দৌড়ের সময়সীমা {fmt_d(f'{hh}:{mm}:{ss}')} রেকর্ড হলো।"
+                return f"{city} প্রতিযোগিতায় সময় লেগেছে {fmt_d(f'{hh}:{mm}:{ss}')}।"
+            if is_tr:
+                return f"{city} এক্সপ্রেস {fmt_d(f'{hh}:{mm}')} {ap} সময়ে ছাড়বে।"
+            return f"সভার কার্যক্রম {fmt_d(f'{hh}:{mm}')} {ap} থেকে শুরু।" if is_va else f"বিমানটি {fmt_d(f'{hh}:{mm}')} {ap} অবতরণ করবে।"
+        if stage_idx == 4:
+            # Stage 4b: Numeric dates & date ordinals & years
+            pick = rng.randrange(3)
+            if pick == 0:
+                dt = fmt_d(f"{rng.randint(1, 28):02d}/{rng.randint(1, 12):02d}/{rng.randint(1971, 2026)}")
+                if is_tr:
+                    return f"{city} সম্মেলন {dt} তারিখে অনুষ্ঠিত হবে।"
+                return f"আবেদনের শেষ তারিখ {dt} নির্ধারণ করা হয়েছে।" if is_va else f"নথিটি {dt} তারিখে স্বাক্ষরিত হয়।"
+            if pick == 1:
+                if is_tr:
+                    return f"{rng.choice(date_ords)} {city} শহরে অনুষ্ঠান আছে।"
+                if is_va:
+                    return f"প্রতি বছর {rng.choice(date_ords)} {city} কলেজে উদযাপন হয়।"
+                return f"{name} আগামী {rng.choice(date_ords)} বিশেষ অনুষ্ঠানে যোগ দেবেন।"
+            if is_tr:
+                return f"{rng.choice(months)} {fmt_d(str(rng.randint(1952, 2026)))} সালে {name} পুরস্কার পান।"
+            if is_va:
+                return f"ঐতিহাসিক ঘটনাটি {rng.choice(months)} {fmt_d(str(rng.randint(1952, 2026)))} সালে {city} শহরে ঘটেছিল।"
+            return f"{city} জাদুঘরটি {rng.choice(months)} {fmt_d(str(rng.randint(1952, 2026)))} সালে প্রতিষ্ঠিত হয়।"
+        if stage_idx == 5:
+            # Stage 5: Percentages & numeric ranges
+            if rng.random() < 0.55:
+                pct = fmt_d(f"{rng.randint(5, 99)}.{rng.randint(1, 9)}" if rng.random() < 0.5 else str(rng.randint(5, 100)))
+                if is_tr:
+                    return f"{city} অঞ্চলে সাক্ষরতার হার {pct}% বেড়েছে।"
+                return f"এ বছর ফসল উৎপাদন {pct}% বৃদ্ধি পেয়েছে।" if is_va else f"পরীক্ষায় উত্তীর্ণের হার {pct}% পৌঁছেছে।"
+            lo = rng.randint(5, 40)
+            hi = lo + rng.randint(3, 25)
+            dash = rng.choice(("-", "\u2013"))
+            if is_tr:
+                return f"{name} প্রতিদিন {fmt_d(str(lo))}{dash}{fmt_d(str(hi))} পৃষ্ঠা পড়েন।"
+            if is_va:
+                return f"{city} প্রকল্প শেষ করতে {fmt_d(str(lo))}{dash}{fmt_d(str(hi))} দিন লাগবে।"
+            return f"এই যাত্রায় প্রায় {fmt_d(str(lo))}{dash}{fmt_d(str(hi))} ঘণ্টা সময় লাগে।"
+        if stage_idx == 6:
+            # Stage 6: Units (temperature, distance, weight, storage)
+            u = rng.choice(units)
+            val = fmt_d(f"{rng.randint(1, 99)}.{rng.randint(1, 9)}" if u in ("°C", "°F", "°সে", "kg", "কেজি", "GB") else str(rng.randint(2, 512)))
+            if is_tr:
+                return f"{city} কেন্দ্রের পরিমাপ {val} {u} রেকর্ড হয়েছে।"
+            return f"যন্ত্রটির ক্ষমতা {val} {u} নির্ণয় করা হলো।" if is_va else f"প্যাকেটটির ওজন ও মাপ {val} {u} পাওয়া গেল।"
+        if stage_idx == 7:
+            # Stage 7: Abbreviations + page/item numbers
+            ab = rng.choice(abbrevs)
+            pg = fmt_d(str(rng.randint(2, 250)))
+            if is_tr:
+                return f"{ab} {name} পৃ. {pg} এবং নং {fmt_d(str(rng.randint(1, 99)))} যাচাই করেছেন।"
+            if is_va:
+                return f"প্রতিবেদনের {ab} {name} অংশে পৃ. {pg} এবং নং {fmt_d(str(rng.randint(1, 99)))} দেখুন।"
+            return f"{city} দপ্তরের {ab} {name} ফাইল নং {fmt_d(str(rng.randint(1, 99)))} ও পৃ. {pg} অনুমোদন করলেন।"
+        if stage_idx == 8:
+            # Stage 8: Decimals & fractions
+            if rng.random() < 0.5:
+                v = fmt_d(f"{rng.randint(1, 99)}.{rng.randint(1, 99):02d}")
+                if is_tr:
+                    return f"{city} ল্যাবে গড় মান {v} পাওয়া গেছে।"
+                if is_va:
+                    return f"পরীক্ষার সূচক {v} পয়েন্টে স্থির হয়েছে।"
+                return f"{city} আবহাওয়া দপ্তরের পাঠ {v} নথিভুক্ত হয়েছে।"
+            a, b = rng.randint(1, 7), rng.randint(2, 12)
+            if is_tr:
+                return f"{name} কাজটির {fmt_d(f'{a}/{b}')} অংশ শেষ করেছেন।"
+            if is_va:
+                return f"মোট জমির {fmt_d(f'{a}/{b}')} ভাগ চাষের আওতায় এসেছে।"
+            return f"{city} তহবিলের {fmt_d(f'{a}/{b}')} অংশ শিক্ষায় ব্যয় হয়েছে।"
+        if stage_idx == 9:
+            # Stage 9: Tatsama ordinals, -তম ordinals, negative numbers
+            pick = rng.randrange(3)
+            if pick == 0:
+                if is_tr:
+                    return f"{city} প্রতিযোগিতায় {name} {rng.choice(tatsama_ords)} স্থান অর্জন করেছেন।"
+                if is_va:
+                    return f"চূড়ান্ত তালিকায় {name} {rng.choice(tatsama_ords)} অবস্থানে রয়েছেন।"
+                return f"বার্ষিক পরীক্ষায় {name} {rng.choice(tatsama_ords)} পুরস্কার জিতেছেন।"
+            if pick == 1:
+                if is_tr:
+                    return f"এটি {city} উৎসবের {fmt_d(str(rng.randint(11, 75)))}তম বার্ষিকী।"
+                if is_va:
+                    return f"প্রতিষ্ঠানটি {fmt_d(str(rng.randint(11, 75)))}তম প্রতিষ্ঠাবার্ষিকী পালন করছে।"
+                return f"{city} ক্লাবটির {fmt_d(str(rng.randint(11, 75)))}তম সম্মেলন শুরু হয়েছে।"
+            if is_tr:
+                return f"শীতল ঘরে তাপমাত্রা -{fmt_d(str(rng.randint(1, 25)))} ডিগ্রি নেমেছে।"
+            if is_va:
+                return f"পাহাড়ের চূড়ায় পারদ -{fmt_d(str(rng.randint(1, 25)))} ডিগ্রিতে পৌঁছাল।"
+            return f"গবেষণাগারে শীতল চেম্বারের মান -{fmt_d(str(rng.randint(1, 25)))} ডিগ্রি।"
+        # Stage 10: Acronyms/alphanumerics & large comma-grouped cardinals
+        if rng.random() < 0.55:
+            ac = rng.choice(acronyms)
+            if is_tr:
+                return f"{city} সম্মেলনে {ac} প্রযুক্তি নিয়ে {name} আলোচনা করলেন।"
+            if is_va:
+                return f"আধুনিক গবেষণায় {ac} মানদণ্ড ব্যবহৃত হচ্ছে।"
+            return f"{city} বিশ্ববিদ্যালয়ে {ac} কোর্স চালু করেছেন {name}।"
+        big = fmt_d(f"{rng.randint(1, 9)},{rng.randint(10, 99)},{rng.randint(100, 999)}")
+        if is_tr:
+            return f"{city} জরিপে মোট {big} জন অংশগ্রহণ করেছেন।"
+        if is_va:
+            return f"এই মেলায় প্রায় {big} দর্শনার্থী এসেছিলেন।"
+        return f"{city} গ্রন্থাগারে বর্তমানে {big} বই সংরক্ষিত আছে।"
+
+    n_stages = 11
+    for sp, cap in (("train", n_train), ("validation", n_val), ("test", n_test)):
+        names = _NORM_SPLIT_NAMES[sp]
+        cities = _NORM_SPLIT_CITIES[sp]
+        attempts = 0
+        added = 0
+        while added < cap and attempts < cap * 6:
+            stage_idx = attempts % n_stages
+            attempts += 1
+            raw = normalize_input(_sample_raw(stage_idx, rng.choice(names), rng.choice(cities), sp))
+            if raw in seen[sp]:
+                continue
+            spoken = normalize_input(normalize_text(raw))
+            if not spoken or spoken == raw:
+                continue
+            seen[sp].add(raw)
+            splits[sp].append({"mode": MODE_NORM, "src": raw, "tgt": spoken, "source": f"shobdo_norm_v21_s{stage_idx}"})
+            added += 1
+
+    test_src = {r["src"] for r in splits["test"]}
+    splits["validation"] = [r for r in splits["validation"] if r["src"] not in test_src]
+    held_src = {r["src"] for r in splits["validation"] + splits["test"]}
+    splits["train"] = [r for r in splits["train"] if r["src"] not in held_src]
+    assert_no_split_overlap("norm_v21_src", {sp: {r["src"] for r in rows} for sp, rows in splits.items()})
+    return splits
+
+
+def boost_dialect_sampling(
+    train_rows: list[dict[str, Any]],
+    *,
+    region_extra_upsample: dict[str, tuple[int, int]],
+    dialect_noisy_aug_copies: dict[str, int],
+    rng: random.Random,
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Boost Sylhet/Noakhali/Chittagong dialect sampling + add noisy orthographic augmentation on train."""
+    from shobdo_sense.data_builder import corrupt_bangla_sentence
+    from shobdo_sense.frontend import MODE_DIALECT
+
+    extra_rows: list[dict[str, Any]] = []
+    counts: Counter[str] = Counter()
+
+    # Collect unique canonical vashantor_bn and vashantor_bl base rows to avoid exponential blowup
+    base_bn = [r for r in train_rows if r.get("mode") == MODE_DIALECT and r.get("source") == "vashantor_bn"]
+    base_bl = [r for r in train_rows if r.get("mode") == MODE_DIALECT and r.get("source") == "vashantor_bl"]
+
+    for r in base_bn:
+        reg = str(r.get("region") or "").strip()
+        n_bn, _ = region_extra_upsample.get(reg, (0, 0))
+        for _ in range(max(0, int(n_bn))):
+            extra_rows.append({**r, "source": "vashantor_bn_v21_boost"})
+            counts[f"bn_boost_{reg}"] += 1
+        n_aug = int(dialect_noisy_aug_copies.get(reg, 0))
+        for _ in range(max(0, n_aug)):
+            noisy = corrupt_bangla_sentence(r["src"], rng)
+            if noisy and noisy != r["src"]:
+                extra_rows.append({**r, "src": noisy, "source": "vashantor_bn_v21_aug"})
+                counts[f"bn_aug_{reg}"] += 1
+
+    for r in base_bl:
+        reg = str(r.get("region") or "").strip()
+        _, n_bl = region_extra_upsample.get(reg, (0, 0))
+        for _ in range(max(0, int(n_bl))):
+            extra_rows.append({**r, "source": "vashantor_bl_v21_boost"})
+            counts[f"bl_boost_{reg}"] += 1
+
+    return train_rows + extra_rows, dict(counts)
+
+
+def _fast_log_mel_16k(pcm16_np):
+    global _FB_NP, _WIN_NP
+    import numpy as np
+    from shobdo_ear.frontend import HOP, LOG_FLOOR, N_BINS, N_FFT, N_MELS, PREEMPH, SR, WIN, build_hann_window, build_htk_mel_bank
+
+    x = np.asarray(pcm16_np, dtype=np.float32)
+    if x.size < WIN:
+        return np.zeros((0, N_MELS), dtype=np.float32)
+    if _WIN_NP is None:
+        _WIN_NP = np.asarray(build_hann_window(WIN), dtype=np.float32)
+    if _FB_NP is None:
+        fb = np.zeros((N_MELS, N_BINS), dtype=np.float32)
+        for m, sparse in enumerate(build_htk_mel_bank(SR, N_FFT, N_MELS)):
+            for k, w in sparse:
+                fb[m, k] = w
+        _FB_NP = fb
+    pe = np.empty_like(x)
+    pe[0] = x[0]
+    pe[1:] = x[1:] - PREEMPH * x[:-1]
+    n_frames = 1 + (len(pe) - WIN) // HOP
+    idx = np.arange(WIN)[None, :] + (np.arange(n_frames) * HOP)[:, None]
+    frames = pe[idx] * _WIN_NP[None, :]
+    spec = np.fft.rfft(frames, n=N_FFT, axis=-1)
+    power = (spec.real * spec.real + spec.imag * spec.imag).astype(np.float32)
+    return np.log(np.maximum(power @ _FB_NP.T, LOG_FLOOR)).astype(np.float32)
+
+
+def _decode_audio_16k(aud_bytes: bytes, max_sec: float = 13.0):
+    import numpy as np
+    import soundfile as sf
+    from scipy.signal import resample_poly
+
+    wav, sr = sf.read(io.BytesIO(aud_bytes), dtype="float64", always_2d=True)
+    wav = wav.mean(axis=1) if wav.shape[1] > 1 else wav[:, 0]
+    if sr != 16000:
+        g = math.gcd(sr, 16000)
+        wav = resample_poly(wav, 16000 // g, sr // g)
+    dur = len(wav) / 16000.0
+    if dur < 0.7 or dur > max_sec:
+        return None
+    peak = float(np.abs(wav).max()) if wav.size else 0.0
+    if peak < 1e-4:
+        return None
+    return (0.95 * wav / peak).astype(np.float32)
+
+
+def _transcribe_ear_fast(ear_engine: Any, pcm16_np) -> str:
+    import numpy as np
+    from shobdo_ear.frontend import LOG_FLOOR, ctc_greedy_decode
+
+    mel = _fast_log_mel_16k(pcm16_np)
+    if len(mel) == 0:
+        return ""
+    log_floor = math.log(LOG_FLOOR)
+    if (m_mean := ear_engine.meta.get("mel_mean")) and (m_inv := ear_engine.meta.get("mel_inv_std")):
+        mean_v = np.asarray(m_mean, dtype=np.float32)
+        inv_v = np.asarray(m_inv, dtype=np.float32)
+        mel = (mel - mean_v[None, :]) * inv_v[None, :]
+        pad_vec = ((log_floor - mean_v) * inv_v).astype(np.float32)
+    else:
+        pad_vec = np.full((mel.shape[1],), log_floor, dtype=np.float32)
+
+    chunk_f = int(ear_engine.meta.get("chunk_mel_frames", 32))
+    caches = ear_engine.reset_caches()
+    ids: list[int] = []
+    raw_len = len(mel)
+    for st in range(0, raw_len, chunk_f):
+        chunk = mel[st : st + chunk_f]
+        if len(chunk) < chunk_f:
+            pad_n = chunk_f - len(chunk)
+            chunk = np.concatenate((chunk, np.broadcast_to(pad_vec[None, :], (pad_n, mel.shape[1]))), axis=0)
+        outs = ear_engine.session.run(None, {"mel": chunk[None, :, :], **caches})
+        caches = {k: outs[i + 1] for i, k in enumerate(ear_engine._cache_names)}
+        ids.extend(int(x) for x in np.argmax(outs[0][0], axis=-1).tolist())
+    return ctc_greedy_decode(ids[: max(raw_len // 8, 1)], ear_engine.pieces)
+
+
+def discover_ear_onnx(
+    explicit: Path | None,
+    work_dir: Path,
+    bundles_dir: Path,
+    uploaded_models_dir: Path,
+    repo_root: Path = REPO_ROOT,
+) -> Path | None:
+    """Locate shobdo-ear-fc22-int8.onnx from explicit arg, uploaded models, bundles, or web/models."""
+    if explicit is not None and explicit.is_file():
+        return explicit
+    for cand in (
+        uploaded_models_dir / "shobdo-ear-fc22-int8.onnx",
+        repo_root / "web" / "models" / "shobdo-ear-fc22-int8.onnx",
+    ):
+        if cand.is_file():
+            return cand
+    for tar_cand in (
+        bundles_dir / "ear_v1_bundle.tar.gz",
+        repo_root / "results" / "telemetry" / "ear_v1_bundle.tar.gz",
+    ):
+        if tar_cand.is_file():
+            dst = work_dir / "ear_model"
+            dst.mkdir(parents=True, exist_ok=True)
+            with tarfile.open(tar_cand, "r:gz") as tf:
+                for m in tf.getmembers():
+                    if m.isfile() and not Path(m.name).is_absolute() and ".." not in Path(m.name).parts:
+                        nm = Path(m.name).name
+                        if nm and not nm.startswith("."):
+                            with tf.extractfile(m) as fh:
+                                if fh is not None:
+                                    (dst / nm).write_bytes(fh.read())
+            ear_p = dst / "shobdo-ear-fc22-int8.onnx"
+            if ear_p.is_file():
+                return ear_p
+    return None
+
+
+def mine_ear_onnx_fix_pairs(ear_onnx_path: Path, *, limit_clips: int = 2400, threads: int = 4) -> list[dict[str, str]]:
+    """Mine real streaming EarONNX CTC hypothesis -> clean target <fix> pairs strictly from train splits."""
+    from huggingface_hub import HfApi, hf_hub_download
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from scripts.antileak_global import assert_registered_source
+    from shobdo import EarONNX
+    from shobdo_ear.vocab import normalize_transcript_nfc
+    from shobdo_sense.eval import edit_distance
+    from shobdo_sense.frontend import MODE_FIX, normalize_input
+    from shobdo_voice.indictts import split_of
+    from shobdo_voice.ingest import is_allowed_subak_row
+    from shobdo_voice.text import normalize_bangla
+
+    assert_registered_source("SUST-CSE-Speech/SUBAK.KO")
+    assert_registered_source("SPRINGLab/IndicTTS_Bengali")
+
+    ear = EarONNX(ear_onnx_path, threads=threads)
+    api = HfApi()
+    pairs: list[dict[str, str]] = []
+    seen = 0
+    subak_cap = int(limit_clips * 0.6)
+
+    def _record_pair(ref_raw: str, hyp_raw: str) -> None:
+        r_n = normalize_input(ref_raw)
+        h_n = normalize_input(hyp_raw)
+        if not r_n or not h_n or len(r_n) > 190:
+            return
+        r_full = r_n if r_n.endswith(("।", "?", "!")) else r_n + "।"
+        rc, hc = r_n.replace(" ", ""), h_n.replace(" ", "")
+        cer = edit_distance(rc, hc) / max(len(rc), 1)
+        if 0.01 <= cer <= 0.35:
+            pairs.append({"mode": MODE_FIX, "src": h_n, "tgt": r_full, "source": "real_ear_onnx_fix"})
+        elif cer < 0.01:
+            pairs.append({"mode": MODE_FIX, "src": r_full, "tgt": r_full, "source": "real_ear_onnx_identity"})
+
+    # 1. SUST-CSE-Speech/SUBAK.KO strictly train split (excluding YT)
+    sub_tr = sorted(
+        f for f in api.list_repo_files("SUST-CSE-Speech/SUBAK.KO", repo_type="dataset")
+        if f.startswith("data/") and "/train-" in f and f.endswith(".parquet")
+    )[:4]
+    for rel in sub_tr:
+        if seen >= subak_cap:
+            break
+        lp = Path(hf_hub_download("SUST-CSE-Speech/SUBAK.KO", rel, repo_type="dataset"))
+        tbl = pq.read_table(lp)
+        for idx, row in enumerate(tbl.to_pylist()):
+            if seen >= subak_cap:
+                break
+            if not is_allowed_subak_row({"path": row.get("file_path", ""), "id": str(idx)}):
+                continue
+            txt = normalize_transcript_nfc(str(row.get("transcription") or row.get("text") or ""))
+            aud = row.get("audio")
+            if not txt or len(txt) < 6 or len(txt) > 180 or not isinstance(aud, dict) or not aud.get("bytes"):
+                continue
+            pcm = _decode_audio_16k(aud["bytes"])
+            if pcm is None:
+                continue
+            hyp = _transcribe_ear_fast(ear, pcm)
+            _record_pair(txt, hyp)
+            seen += 1
+        del tbl
+        pa.default_memory_pool().release_unused()
+        gc.collect()
+
+    # 2. SPRINGLab/IndicTTS_Bengali strictly train split via split_of
+    ind_shards = sorted(
+        f for f in api.list_repo_files("SPRINGLab/IndicTTS_Bengali", repo_type="dataset")
+        if f.startswith("data/") and f.endswith(".parquet")
+    )
+    for rel in ind_shards:
+        if seen >= limit_clips:
+            break
+        lp = Path(hf_hub_download("SPRINGLab/IndicTTS_Bengali", rel, repo_type="dataset"))
+        tbl = pq.read_table(lp, columns=["text", "audio"])
+        for txt_raw, aud in zip(tbl.column("text").to_pylist(), tbl.column("audio").to_pylist()):
+            if seen >= limit_clips:
+                break
+            txt = normalize_input(str(txt_raw or ""))
+            if not txt or len(txt) < 6 or len(txt) > 180 or split_of(normalize_bangla(txt), 40, 40) != "train":
+                continue
+            if not isinstance(aud, dict) or not aud.get("bytes"):
+                continue
+            pcm = _decode_audio_16k(aud["bytes"])
+            if pcm is None:
+                continue
+            hyp = _transcribe_ear_fast(ear, pcm)
+            _record_pair(txt, hyp)
+            seen += 1
+        del tbl
+        pa.default_memory_pool().release_unused()
+        gc.collect()
+
+    print(f"[sense-v21] Mined {len(pairs)} real EarONNX <fix> pairs from {seen} clean train clips.", flush=True)
+    return pairs
+
+
+def discover_warm_start_ckpt(
+    explicit_ckpt: Path | None,
+    explicit_tok: Path | None,
+    bundles_dir: Path,
+    uploaded_models_dir: Path,
+) -> tuple[Path | None, Path | None]:
+    """Find a Wave B or Sense v2.1 PyTorch checkpoint + matching SentencePiece .model file."""
+    ckpt_cands = [
+        explicit_ckpt,
+        WAVE_B_WORK / "run_polish_v2" / "final_soup.pt",
+        WAVE_B_WORK / "run_polish_v2" / "best.pt",
+        WAVE_B_WORK / "run_base_v2" / "final_soup.pt",
+        WAVE_B_WORK / "run_base_v2" / "best.pt",
+        bundles_dir / "sense_v2_ckpt.pt",
+        uploaded_models_dir / "sense_v2_ckpt.pt",
+    ]
+    found_ckpt = next((p for p in ckpt_cands if p is not None and p.is_file()), None)
+    if found_ckpt is None:
+        return None, None
+
+    tok_cands = [
+        explicit_tok,
+        found_ckpt.parent / "tok" / "shobdo_sense_sp.model",
+        WAVE_B_WORK / "run_polish_v2" / "tok" / "shobdo_sense_sp.model",
+        WAVE_B_WORK / "run_base_v2" / "tok" / "shobdo_sense_sp.model",
+        bundles_dir / "shobdo_sense_sp.model",
+        uploaded_models_dir / "shobdo_sense_sp.model",
+    ]
+    found_tok = next((p for p in tok_cands if p is not None and p.is_file()), None)
+    if found_tok is None:
+        print(f"[sense-v21] Found checkpoint {found_ckpt} without matching .model tokenizer; falling back to cold-start.", flush=True)
+        return None, None
+    return found_ckpt, found_tok
+
+
+def _prepare_fresh_warm_start_weights(src_ckpt: Path, dst_ckpt: Path) -> Path:
+    """Copy model+config only (stripping old optimizer/step) so AutoResearch runs a fresh cosine LR schedule."""
+    import torch
+
+    ck = torch.load(src_ckpt, map_location="cpu", weights_only=True)
+    clean = {"config": ck["config"], "model": ck["model"], "step": 0}
+    dst_ckpt.parent.mkdir(parents=True, exist_ok=True)
+    torch.save(clean, dst_ckpt)
+    return dst_ckpt
+
+
+def _ensure_pkgs() -> None:
+    pkgs = ["onnx", "onnxruntime", "sentencepiece", "transformers", "huggingface_hub", "sacrebleu", "pyarrow", "soundfile", "scipy"]
+    missing = []
+    for p in pkgs:
+        try:
+            __import__(p)
+        except ImportError:
+            missing.append(p)
+    if missing:
+        print(f"[sense-v21] Installing {missing}...", flush=True)
+        subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", *missing])
+
+
+def _run_py(cmd: list[str], repo_root: Path = REPO_ROOT) -> None:
+    env = {**os.environ, "PYTHONPATH": str(repo_root), "PYTHONUNBUFFERED": "1"}
+    print(f"[sense-v21] EXEC: {' '.join(cmd)}", flush=True)
+    subprocess.check_call(cmd, cwd=str(repo_root), env=env)
+
+
+def build_sense_v21_corpus(
+    work_dir: Path,
+    data_dir: Path,
+    polish_dir: Path,
+    exp_cfg: dict[str, Any],
+    *,
+    ear_onnx_path: Path | None,
+    seed: int = 20261207,
+) -> dict[str, Any]:
+    """Build clean-room Sense v2.1 corpus with Sylhet/Noakhali boost, EarONNX <fix> mining, 10-stage <norm>, and rich <register>."""
+    from huggingface_hub import hf_hub_download, snapshot_download
+    from scripts.antileak_global import DEFAULT_BLOCKLIST, assert_registered_source, assert_zero_leakage, filter_leaked_train_rows
+    from shobdo_read.synth import corrupt_bangla_ocr
+    from shobdo_sense.data_builder import build_datasets
+    from shobdo_sense.frontend import MODE_BN, MODE_DIALECT, MODE_EN, MODE_FIX, MODE_G2P, MODE_MIX, MODE_NORM, MODE_PUNCT, MODE_REGISTER, MODE_ROMAN, normalize_input
+    from shobdo_voice.text import phonemize
+
+    base_dir = work_dir / "base_data"
+    if not (base_dir / "train.jsonl").is_file():
+        build_datasets(work_dir / "dl_cache", base_dir, seed=seed, skip_indictts=False)
+
+    splits = {
+        sp: [json.loads(l) for l in (base_dir / f"{sp}.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+        for sp in ("train", "validation", "test")
+    }
+    rng = random.Random(seed)
+    extra_counts: Counter[str] = Counter()
+
+    # 1. Targeted Sylhet / Noakhali / Chittagong dialect upsampling + contrastive noisy augmentation
+    splits["train"], dia_counts = boost_dialect_sampling(
+        splits["train"],
+        region_extra_upsample=exp_cfg["region_extra_upsample"],
+        dialect_noisy_aug_copies=exp_cfg["dialect_noisy_aug_copies"],
+        rng=rng,
+    )
+    extra_counts.update(dia_counts)
+
+    # 2. Real EarONNX hypothesis mining into <fix> (in isolated subprocess to keep RAM flat)
+    ear_cache = work_dir / "real_ear_onnx_pairs.jsonl"
+    if ear_onnx_path is not None and ear_onnx_path.is_file() and exp_cfg["ear_mine_limit"] > 0:
+        if not ear_cache.is_file():
+            _run_py([
+                sys.executable,
+                str(REPO_ROOT / "scripts" / "autoresearch_sense_v21.py"),
+                "--mine-ear-out",
+                str(ear_cache),
+                "--ear-onnx",
+                str(ear_onnx_path),
+                "--mine-limit",
+                str(exp_cfg["ear_mine_limit"]),
+            ])
+        if ear_cache.is_file():
+            ear_rows = [json.loads(l) for l in ear_cache.read_text(encoding="utf-8").splitlines() if l.strip()]
+            up = int(exp_cfg.get("ear_fix_upsample", 4))
+            for r in ear_rows:
+                rep = up if r.get("source") == "real_ear_onnx_fix" else 1
+                for _ in range(rep):
+                    splits["train"].append(r)
+                    extra_counts[r["source"]] += 1
+
+    # 2b. Optional secondary BanglaASR mining (EXP-SENSE-002)
+    if int(exp_cfg.get("banglaasr_mine_limit", 0)) > 0:
+        basr_cache = work_dir / "real_banglaasr_pairs.jsonl"
+        if not basr_cache.is_file():
+            _run_py([
+                sys.executable,
+                str(REPO_ROOT / "scripts" / "colab_wave_b_sense_v2.py"),
+                "--mine-asr-out",
+                str(basr_cache),
+                "--mine-limit",
+                str(exp_cfg["banglaasr_mine_limit"]),
+            ])
+        if basr_cache.is_file():
+            for l in basr_cache.read_text(encoding="utf-8").splitlines():
+                if not l.strip():
+                    continue
+                r = json.loads(l)
+                rep = 3 if r.get("source") == "real_asr_banglaasr" else 1
+                for _ in range(rep):
+                    splits["train"].append(r)
+                    extra_counts[r["source"]] += 1
+
+    # 3. Registered clean-room multi-task corpora (BnSentMix, BanglaGEC, BanglaPRCorpus)
+    try:
+        assert_registered_source("aplycaebous/BnSentMix")
+        sm_dir = Path(snapshot_download("aplycaebous/BnSentMix", repo_type="dataset", local_dir=str(work_dir / "bnsentmix")))
+        with (sm_dir / "dataset.csv").open(encoding="utf-8", errors="replace") as fh:
+            for row in csv.DictReader(fh):
+                s = normalize_input(row.get("Sentence", ""))
+                if 10 <= len(s) <= 220 and any("\u0980" <= c <= "\u09ff" for c in s) and any(c.isascii() and c.isalpha() for c in s):
+                    splits["train"].append({"mode": MODE_FIX, "src": s, "tgt": s, "source": "bnsentmix_identity"})
+                    extra_counts["bnsentmix_identity"] += 1
+                    if extra_counts["bnsentmix_identity"] >= 10000:
+                        break
+    except Exception as exc:
+        print(f"[sense-v21] BnSentMix note: {exc}", flush=True)
+
+    try:
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        assert_registered_source("nahid-hub/BanglaGEC")
+        for sp, cap in (("train", 65000), ("validation", 500), ("test", 600)):
+            gec_pq = Path(hf_hub_download("nahid-hub/BanglaGEC", f"default/{sp}/0000.parquet", repo_type="dataset", revision="refs/convert/parquet"))
+            tbl = pq.read_table(gec_pq, columns=["Erroneous", "Correct"])
+            added = 0
+            for err_t, cor_t in zip(tbl.column("Erroneous").to_pylist(), tbl.column("Correct").to_pylist()):
+                src, tgt = normalize_input(str(err_t or "")), normalize_input(str(cor_t or ""))
+                if src and tgt and src != tgt and 8 <= len(src) <= 200 and 8 <= len(tgt) <= 200:
+                    splits[sp].append({"mode": MODE_FIX, "src": src, "tgt": tgt, "source": "banglagec"})
+                    added += 1
+                    if added >= cap:
+                        break
+            del tbl
+            pa.default_memory_pool().release_unused()
+            gc.collect()
+            extra_counts[f"banglagec_{sp}"] = added
+    except Exception as exc:
+        print(f"[sense-v21] BanglaGEC note: {exc}", flush=True)
+
+    try:
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        assert_registered_source("mehedihasanbijoy/BanglaPRCorpus")
+        for sp, cap in (("train", 60000), ("validation", 450), ("test", 550)):
+            pr_pq = Path(hf_hub_download("mehedihasanbijoy/BanglaPRCorpus", f"default/{sp}/0000.parquet", repo_type="dataset", revision="refs/convert/parquet"))
+            tbl = pq.read_table(pr_pq, columns=["source", "target"])
+            added = 0
+            for src_t, tgt_t in zip(tbl.column("source").to_pylist(), tbl.column("target").to_pylist()):
+                src, tgt = normalize_input(str(src_t or "")), normalize_input(str(tgt_t or ""))
+                if src and tgt and 8 <= len(src) <= 200 and 8 <= len(tgt) <= 200:
+                    splits[sp].append({"mode": MODE_PUNCT, "src": src, "tgt": tgt, "source": "banglapr"})
+                    if sp == "train" and added < 15000:
+                        splits["train"].append({"mode": MODE_FIX, "src": src, "tgt": tgt, "source": "banglapr_fix"})
+                    added += 1
+                    if added >= cap:
+                        break
+            del tbl
+            pa.default_memory_pool().release_unused()
+            gc.collect()
+            extra_counts[f"banglapr_{sp}"] = added
+    except Exception as exc:
+        print(f"[sense-v21] BanglaPRCorpus note: {exc}", flush=True)
+
+    # 4. Derive <roman>, <g2p>, <en>, and OCR-<fix> from verified split-isolated base pools
+    tlit_bn_by_split: dict[str, list[str]] = {}
+    vash_dir = work_dir / "dl_cache" / "vashantor"
+    for sp in ("train", "validation", "test"):
+        bn_rows = [r for r in splits[sp] if r["mode"] == MODE_BN and r.get("source") == "banglatlit"]
+        tlit_bn_by_split[sp] = [r["tgt"] for r in bn_rows]
+        rng.shuffle(bn_rows)
+        for r in bn_rows[: (15000 if sp == "train" else 250)]:
+            splits[sp].append({"mode": MODE_ROMAN, "src": r["tgt"], "tgt": r["src"], "source": "banglatlit_roman"})
+            extra_counts[f"roman_{sp}"] += 1
+        for r in bn_rows[: (12000 if sp == "train" else 220)]:
+            try:
+                ph = phonemize(r["tgt"], rules="v2", schema=1, normalize=True)
+                if not ph.unknown and 4 <= len(ph.symbols) <= 120:
+                    splits[sp].append({"mode": MODE_G2P, "src": r["tgt"], "tgt": " ".join(ph.symbols), "source": "phonology_v2_g2p"})
+                    extra_counts[f"g2p_{sp}"] += 1
+            except Exception:
+                continue
+            cor_ocr = corrupt_bangla_ocr(r["tgt"], rng)
+            if cor_ocr and sp == "train" and extra_counts["ocr_fix_train"] < 15000:
+                splits["train"].append({"mode": MODE_FIX, "src": cor_ocr, "tgt": r["tgt"], "source": "ocr_fix_synth"})
+                extra_counts["ocr_fix_train"] += 1
+        if (vash_dir / f"{sp}.jsonl").is_file():
+            seen_en: set[str] = set()
+            for l in (vash_dir / f"{sp}.jsonl").read_text(encoding="utf-8").splitlines():
+                if not l.strip():
+                    continue
+                obj = json.loads(l)
+                sbn, sen = normalize_input(obj.get("standard_bangla", "")), normalize_input(obj.get("english", ""))
+                if sbn and sen and sbn not in seen_en:
+                    seen_en.add(sbn)
+                    for _ in range(4 if sp == "train" else 1):
+                        splits[sp].append({"mode": MODE_EN, "src": sbn, "tgt": sen, "source": "vashantor_en"})
+                        extra_counts[f"en_{sp}"] += 1
+
+    # 5. Rich 10-stage <norm> splits & rich split-isolated <register> splits
+    norm_splits = build_rich_norm_splits(rng)
+    reg_splits = build_rich_register_splits(rng, tlit_by_split=tlit_bn_by_split)
+    for sp in ("train", "validation", "test"):
+        splits[sp].extend(norm_splits[sp])
+        splits[sp].extend(reg_splits[sp])
+        extra_counts[f"norm_v21_{sp}"] = len(norm_splits[sp])
+        extra_counts[f"register_v21_{sp}"] = len(reg_splits[sp])
+
+    # 6. Global strict anti-leakage scrub & 0-violation assertion against heldout + frozen_blocklist.json
+    heldout = splits["validation"] + splits["test"]
+    blocklist = REPO_ROOT / "eval" / "frozen_blocklist.json" if (REPO_ROOT / "eval" / "frozen_blocklist.json").is_file() else DEFAULT_BLOCKLIST
+    splits["train"], scrub_stats = filter_leaked_train_rows(splits["train"], heldout, blocklist_path=blocklist)
+    leak_audit = assert_zero_leakage(splits["train"], heldout, blocklist_path=blocklist, audit_path=data_dir / "leakage_audit.json")
+
+    data_dir.mkdir(parents=True, exist_ok=True)
+    totals: dict[str, int] = {}
+    for sp in ("train", "validation", "test"):
+        rng.shuffle(splits[sp])
+        (data_dir / f"{sp}.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in splits[sp]), encoding="utf-8")
+        totals[sp] = len(splits[sp])
+
+    # 7. High-density Stage-2 Polish split centered on Sylhet/Noakhali dialects + EarONNX <fix> + <register> + <norm>
+    polish_dir.mkdir(parents=True, exist_ok=True)
+    pol_sources = {
+        "vashantor_bn", "vashantor_bn_up", "vashantor_bl", "vashantor_bl_up",
+        "vashantor_bn_v21_boost", "vashantor_bl_v21_boost", "vashantor_bn_v21_aug",
+        "real_ear_onnx_fix", "real_ear_onnx_identity", "real_asr_banglaasr", "real_asr_identity",
+        "fix_asr", "fix_identity", "ocr_fix_synth", "banglagec", "banglapr",
+        "mix_template", "mix_inline", "banglatlit",
+        "register_curated", "register_compositional", "register_tlit_morph",
+    }
+    pol_train = [
+        r for r in splits["train"]
+        if r["mode"] in (MODE_DIALECT, MODE_FIX, MODE_MIX, MODE_BN, MODE_PUNCT, MODE_NORM, MODE_REGISTER)
+        and (r.get("source") in pol_sources or str(r.get("source", "")).startswith("shobdo_norm_v21_"))
+    ]
+    # Extra polish density on Sylhet & Noakhali
+    pol_extra = [r for r in pol_train if r["mode"] == MODE_DIALECT and r.get("region") in ("Sylhet", "Noakhali")]
+    pol_train.extend(pol_extra[:25000])
+    rng.shuffle(pol_train)
+    (polish_dir / "train.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in pol_train[:160000]), encoding="utf-8")
+    for sp in ("validation", "test"):
+        (polish_dir / f"{sp}.jsonl").write_text((data_dir / f"{sp}.jsonl").read_text(encoding="utf-8"), encoding="utf-8")
+
+    return {
+        "totals": totals,
+        "polish_train_rows": min(len(pol_train), 160000),
+        "extra_counts": dict(extra_counts),
+        "scrub_stats": scrub_stats,
+        "leakage_violations": leak_audit["violations"],
+    }
+
+
+def build_sense_v21_payload(
+    *,
+    exp_cfg: dict[str, Any],
+    gpu_name: str,
+    elapsed_s: float,
+    warm_started_from: str | None,
+    ds_info: dict[str, Any],
+    pol_summary: dict[str, Any],
+    new_mode_bench: dict[str, Any],
+    loop2_acc: float,
+    loop2_per_reg: dict[str, float],
+    enc_bytes: int,
+    dec_bytes: int,
+    bundle_gate: dict[str, Any],
+    loop_interp: dict[str, Any],
+    rambler_eval: dict[str, Any] | None = None,
+    ledger_decision: str = "KEEP",
+) -> dict[str, Any]:
+    """Assemble Sense v2.1 telemetry matching axis_04_sense.py, latex.py, benchmarks.js, and autoresearch_ledger.py."""
+    vash = (pol_summary.get("benchmarks") or {}).get("vashantor_dialect_bn") or {}
+    tlit = (pol_summary.get("benchmarks") or {}).get("banglatlit_bn") or {}
+    total_mb = round((enc_bytes + dec_bytes) / 1e6, 2)
+    sec_bits = [
+        f"reg_acc={vash.get('region_acc_pct', 'n/a')}%",
+        f"loop2={loop2_acc}%",
+        f"sylhet_l2={loop2_per_reg.get('Sylhet', 'n/a')}%",
+        f"noakhali_l2={loop2_per_reg.get('Noakhali', 'n/a')}%",
+        f"banglatlit_cer={tlit.get('cer_pct', 'n/a')}%",
+    ]
+    if rambler_eval and rambler_eval.get("after_cer_pct") is not None:
+        sec_bits.append(f"rambler_cer={rambler_eval['after_cer_pct']}%")
+    if "<register>" in new_mode_bench:
+        sec_bits.append(f"register_cer={new_mode_bench['<register>'].get('cer_pct', 'n/a')}%")
+    if "<norm>" in new_mode_bench:
+        sec_bits.append(f"norm_cer={new_mode_bench['<norm>'].get('cer_pct', 'n/a')}%")
+
+    return {
+        "family": "sense_v2",
+        "version": "2.1",
+        "exp_id": exp_cfg["exp_id"],
+        "training_mode": "autoresearch_v21_warmstart" if warm_started_from else "autoresearch_v21_coldstart",
+        "warm_started_from": warm_started_from,
+        "gpu": gpu_name,
+        "elapsed_s": round(float(elapsed_s), 1),
+        "dataset": ds_info,
+        "leakage_violations": int(ds_info.get("leakage_violations", 0)),
+        "params": pol_summary.get("params"),
+        "config": pol_summary.get("config"),
+        "best_val_nll": pol_summary.get("best_val_nll"),
+        "soup_val_nll": pol_summary.get("soup_val_nll"),
+        "benchmarks": pol_summary.get("benchmarks", {}),
+        "new_modes_v2_benchmarks": new_mode_bench,
+        "loop2_region_id_acc_pct": loop2_acc,
+        "loop2_region_per_region_pct": loop2_per_reg,
+        "advanced_ablations": {
+            k: pol_summary[k]
+            for k in ("loop_depth_ablation", "beam_search_eval", "int8_quantization_audit")
+            if k in pol_summary
+        },
+        "onnx_export": pol_summary.get("onnx_export", {}),
+        "export_pure_int8": {
+            "enc_mb": round(enc_bytes / 1e6, 2),
+            "dec_mb": round(dec_bytes / 1e6, 2),
+            "total_mb": total_mb,
+            "bundle_gate": bundle_gate,
+        },
+        "interpretability": loop_interp,
+        "rambler_zero_shot": rambler_eval or {},
+        "autoresearch": {
+            "exp_id": exp_cfg["exp_id"],
+            "track": exp_cfg["track"],
+            "primary_metric": "vashantor_cer_pct",
+            "primary_val": vash.get("cer_pct"),
+            "secondary_summary": ";".join(sec_bits),
+            "onnx_mb": total_mb,
+            "decision": ledger_decision,
+            "description": exp_cfg["description"],
+        },
+    }
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--exp-id", choices=sorted(EXPERIMENTS), default="EXP-SENSE-001", help="AutoResearch experiment preset")
+    p.add_argument("--work-dir", type=Path, default=DEFAULT_WORK)
+    p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
+    p.add_argument("--bundles-dir", type=Path, default=DEFAULT_BUNDLES)
+    p.add_argument("--uploaded-models-dir", type=Path, default=DEFAULT_UPLOADED_MODELS)
+    p.add_argument("--warm-start-ckpt", type=Path, default=None, help="Optional Wave B / Sense v2 .pt checkpoint")
+    p.add_argument("--tokenizer", type=Path, default=None, help="Optional SentencePiece .model file matching checkpoint")
+    p.add_argument("--ear-onnx", type=Path, default=None, help="Path to shobdo-ear-fc22-int8.onnx for real <fix> mining")
+    p.add_argument("--rambler-jsonl", type=Path, default=None, help="Optional Rambler-Bangla bangla_eval.jsonl")
+    p.add_argument("--max-minutes", type=float, default=None, help="Override wall-clock budget in minutes (default 50-58)")
+    p.add_argument("--run-ablations", action="store_true", help="Force Beam-4/Loop-depth/INT8 ablations")
+    p.add_argument("--seed", type=int, default=20261207)
+    # Subprocess helper mode for clean memory isolation during EarONNX mining
+    p.add_argument("--mine-ear-out", type=Path, default=None, help=argparse.SUPPRESS)
+    p.add_argument("--mine-limit", type=int, default=2400, help=argparse.SUPPRESS)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.mine_ear_out is not None:
+        if args.ear_onnx is None or not args.ear_onnx.is_file():
+            raise FileNotFoundError(f"Missing --ear-onnx for mining: {args.ear_onnx}")
+        rows = mine_ear_onnx_fix_pairs(args.ear_onnx, limit_clips=args.mine_limit)
+        args.mine_ear_out.parent.mkdir(parents=True, exist_ok=True)
+        args.mine_ear_out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+        return 0
+
+    t0 = time.time()
+    args.work_dir.mkdir(parents=True, exist_ok=True)
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    _ensure_pkgs()
+
+    import onnx
+    import sentencepiece as spm
+    import torch
+    from scripts.autoresearch_ledger import DEFAULT_TSV, decide_keep_or_discard, load_results
+    from scripts.eval_sense_rambler import run_onnx_eval
+    from shobdo_interp.sense import loop_trajectory_summary
+    from shobdo_sense.eval import _score_pair_list, predict_one
+    from shobdo_sense.export import export_int8_onnx, validate_sense_export_bundle
+    from shobdo_sense.frontend import MODE_DIALECT, encode_source
+    from shobdo_sense.model import SenseConfig, ShobdoSenseModel
+    from shobdo_sense.streaming import REGIONS
+
+    exp_cfg = dict(EXPERIMENTS[args.exp_id])
+    if args.max_minutes is not None and args.max_minutes > 0:
+        exp_cfg["max_minutes"] = float(args.max_minutes)
+    if args.run_ablations:
+        exp_cfg["run_ablations"] = True
+
+    gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
+    is_a100 = "A100" in gpu_name
+    is_l4 = "L4" in gpu_name
+    print(f"[sense-v21] Starting {exp_cfg['exp_id']} on {gpu_name} (budget={exp_cfg['max_minutes']} min)", flush=True)
+
+    ear_onnx = discover_ear_onnx(args.ear_onnx, args.work_dir, args.bundles_dir, args.uploaded_models_dir, repo_root=REPO_ROOT)
+    data_dir = args.work_dir / "data_v21"
+    polish_dir = args.work_dir / "polish_v21"
+    ds_info = build_sense_v21_corpus(args.work_dir, data_dir, polish_dir, exp_cfg, ear_onnx_path=ear_onnx, seed=args.seed)
+
+    warm_ckpt, warm_tok = discover_warm_start_ckpt(args.warm_start_ckpt, args.tokenizer, args.bundles_dir, args.uploaded_models_dir)
+    bsz, gacc = ("32", "2") if (is_a100 or is_l4) else ("16", "4")
+    pol_mins = min(float(exp_cfg["polish_max_minutes"]), max(10.0, float(exp_cfg["max_minutes"]) * 0.30))
+    stage1_mins = max(15.0, float(exp_cfg["max_minutes"]) - pol_mins)
+
+    run_s1 = args.work_dir / f"run_{exp_cfg['exp_id'].lower()}_stage1"
+    s1_cmd = [
+        sys.executable, "-m", "shobdo_sense.train",
+        "--data-dir", str(data_dir), "--output", str(run_s1),
+        "--v2-preset", "pure_int8",
+        "--batch-size", bsz, "--grad-accum", gacc,
+        "--rdrop-alpha", str(exp_cfg["rdrop_alpha"]),
+        "--region-loss-weight", str(exp_cfg["region_loss_weight"]),
+        "--swa-points", str(exp_cfg["swa_points"]),
+        "--max-minutes", f"{stage1_mins:.1f}",
+        "--seed", str(args.seed),
+    ]
+    if warm_ckpt is not None and warm_tok is not None:
+        fresh_ckpt = _prepare_fresh_warm_start_weights(warm_ckpt, args.work_dir / "warm_start_weights.pt")
+        steps_s1 = exp_cfg["warm_steps_a100"] if is_a100 else exp_cfg["warm_steps_l4"]
+        s1_cmd.extend([
+            "--resume-from", str(fresh_ckpt),
+            "--tokenizer", str(warm_tok),
+            "--steps", str(steps_s1),
+            "--lr", str(exp_cfg["warm_lr"]),
+            "--warmup", "250",
+        ])
+    else:
+        steps_s1 = exp_cfg["cold_steps_a100"] if is_a100 else exp_cfg["cold_steps_l4"]
+        s1_cmd.extend(["--steps", str(steps_s1), "--lr", str(exp_cfg["cold_lr"]), "--warmup", "600"])
+    _run_py(s1_cmd)
+
+    # Stage 2: Focused Sylhet/Noakhali + EarONNX <fix> + <register> + <norm> SWA polish
+    s1_best = next(p for p in (run_s1 / "final_soup.pt", run_s1 / "best.pt", run_s1 / "last.pt") if p.is_file())
+    s1_weights = _prepare_fresh_warm_start_weights(s1_best, args.work_dir / "stage1_to_polish_weights.pt")
+    run_pol = args.work_dir / f"run_{exp_cfg['exp_id'].lower()}_polish"
+    pol_cmd = [
+        sys.executable, "-m", "shobdo_sense.train",
+        "--data-dir", str(polish_dir), "--output", str(run_pol),
+        "--resume-from", str(s1_weights),
+        "--tokenizer", str(run_s1 / "tok" / "shobdo_sense_sp.model"),
+        "--v2-preset", "pure_int8",
+        "--steps", str(exp_cfg["polish_steps"]),
+        "--batch-size", bsz, "--grad-accum", gacc,
+        "--lr", str(exp_cfg["polish_lr"]), "--warmup", "150",
+        "--rdrop-alpha", str(exp_cfg["rdrop_alpha"]),
+        "--region-loss-weight", str(min(0.75, float(exp_cfg["region_loss_weight"]) + 0.05)),
+        "--swa-points", str(exp_cfg["swa_points"]),
+        "--eval-scale", "2",
+        "--max-minutes", f"{pol_mins:.1f}",
+        "--seed", str(args.seed + 1),
+    ]
+    if exp_cfg.get("run_ablations"):
+        pol_cmd.append("--run-ablations")
+    _run_py(pol_cmd)
+
+    # Load polished checkpoint for Loop-2 per-region head accuracy, CKA trajectory, and 6 new v2 modes
+    pol_summary = json.loads((run_pol / "sense_summary.json").read_text(encoding="utf-8"))
+    final_pt = next(p for p in (run_pol / "final_soup.pt", run_pol / "best.pt", run_pol / "last.pt") if p.is_file())
+    ck = torch.load(final_pt, map_location="cpu", weights_only=True)
+    cfg = SenseConfig.from_dict(ck["config"])
+    model = ShobdoSenseModel(cfg)
+    model.load_state_dict(ck["model"], strict=True)
+    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model.to(dev).eval()
+    sp = spm.SentencePieceProcessor(model_file=str(run_pol / "tok" / "shobdo_sense_sp.model"))
+
+    test_rows = [json.loads(l) for l in (data_dir / "test.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+    vash_te = [r for r in test_rows if r["mode"] == MODE_DIALECT and r.get("source") == "vashantor_bn"]
+    reg2id = {r: i for i, r in enumerate(REGIONS)}
+    per_hit, per_tot = Counter(), Counter()
+    loop_reps: list[list[list[float]]] = [[] for _ in range(cfg.enc_loops)]
+    with torch.inference_mode():
+        for i in range(0, len(vash_te), 32):
+            chunk = vash_te[i : i + 32]
+            encs = [encode_source(r["src"], MODE_DIALECT, cfg.max_src_len, schema=2) for r in chunk]
+            ml = max(len(a) for a, _ in encs)
+            s_ids = torch.zeros((len(chunk), ml), dtype=torch.long, device=dev)
+            s_feats = torch.zeros((len(chunk), ml, 20), dtype=torch.float32, device=dev)
+            s_mask = torch.zeros((len(chunk), ml), dtype=torch.float32, device=dev)
+            for bi, (ids, fts) in enumerate(encs):
+                s_ids[bi, : len(ids)] = torch.tensor(ids, dtype=torch.long, device=dev)
+                s_feats[bi, : len(ids)] = torch.tensor(fts, dtype=torch.float32, device=dev)
+                s_mask[bi, : len(ids)] = 1.0
+            _, reg_lg, _ = model.encoder(s_ids, s_feats, s_mask, return_aux=True)
+            for r, p in zip(chunk, reg_lg.argmax(dim=-1).cpu().tolist()):
+                reg = r.get("region", "")
+                if reg in reg2id:
+                    per_tot[reg] += 1
+                    per_hit[reg] += int(p == reg2id[reg])
+            if i == 0:
+                x = inp = model.encoder.encode_embed(s_ids[:16], s_feats[:16], s_mask[:16])
+                m = s_mask[:16, :, None]
+                for li in range(cfg.enc_loops):
+                    x = model.encoder.run_loop_step(x, inp, s_mask[:16], li)
+                    loop_reps[li] = ((x * m).sum(dim=1) / m.sum(dim=1).clamp_min(1.0)).cpu().float().numpy().tolist()
+
+    loop2_acc = round(100.0 * sum(per_hit.values()) / max(sum(per_tot.values()), 1), 2)
+    loop2_per_reg = {r: round(100.0 * per_hit[r] / max(per_tot[r], 1), 2) for r in REGIONS}
+
+    new_mode_bench: dict[str, Any] = {}
+    for m_tag in ("<punct>", "<norm>", "<g2p>", "<roman>", "<en>", "<register>"):
+        m_rows = [r for r in test_rows if r["mode"] == m_tag][:200]
+        if not m_rows:
+            continue
+        refs = [r["tgt"] for r in m_rows]
+        hyps = [predict_one(model, sp, r["src"], m_tag, dev, beam_size=1) for r in m_rows]
+        new_mode_bench[m_tag] = _score_pair_list(refs, hyps)
+
+    # Strict Pure-INT8 export verification: <49 MB total, <30 MB/file, 0 ConvInteger, 0 MatMulNBits
+    exp_dir = run_pol / "export"
+    enc_p = exp_dir / "shobdo-sense-encoder-int8.onnx"
+    dec_p = exp_dir / "shobdo-sense-decoder-int8.onnx"
+    if not enc_p.is_file() or not dec_p.is_file():
+        pol_summary["onnx_export"] = export_int8_onnx(model, sp, exp_dir)
+    g_enc, g_dec = onnx.load(str(enc_p)), onnx.load(str(dec_p))
+    enc_ops = [n.op_type for n in g_enc.graph.node]
+    dec_ops = [n.op_type for n in g_dec.graph.node]
+    bundle_gate = validate_sense_export_bundle(
+        {enc_p.name: (enc_p.stat().st_size, enc_ops), dec_p.name: (dec_p.stat().st_size, dec_ops)},
+        mode="pure_int8",
+    )
+
+    # Optional zero-shot Rambler-Bangla eval on exported ONNX
+    rambler_eval: dict[str, Any] = {}
+    ram_cands = [args.rambler_jsonl, args.bundles_dir / "bangla_eval.jsonl", REPO_ROOT / "eval" / "bangla_eval.jsonl"]
+    ram_jsonl = next((p for p in ram_cands if p is not None and p.is_file()), None)
+    if ram_jsonl is not None:
+        rambler_eval = run_onnx_eval(exp_dir, ram_jsonl, args.out_dir / "rambler_eval_v21.json", limit=160, beam_size=4)
+
+    # Karpathy AutoResearch KEEP/DISCARD gate
+    vash_cer = float((pol_summary.get("benchmarks") or {}).get("vashantor_dialect_bn", {}).get("cer_pct", 999.0))
+    gates_ok = (
+        int(ds_info["leakage_violations"]) == 0
+        and bool(bundle_gate.get("ok"))
+        and int(bundle_gate.get("total_bytes", MAX_PURE_INT8_TOTAL_BYTES + 1)) <= MAX_PURE_INT8_TOTAL_BYTES
+        and enc_p.stat().st_size < MAX_EDGE_FILE_BYTES
+        and dec_p.stat().st_size < MAX_EDGE_FILE_BYTES
+        and ("ConvInteger" not in enc_ops)
+        and ("ConvInteger" not in dec_ops)
+        and loop2_acc >= 80.0
+    )
+    ledger_rows = load_results(DEFAULT_TSV) if DEFAULT_TSV.is_file() else []
+    decision = decide_keep_or_discard(ledger_rows, "sense", vash_cer, gates_passed=gates_ok, lower_is_better=True)
+
+    # Package verified ONNX bundle tarball (both sense_v21_bundle.tar.gz and sense_v2_bundle.tar.gz)
+    for bname in ("sense_v21_bundle.tar.gz", "sense_v2_bundle.tar.gz"):
+        bp = args.out_dir / bname
+        with tarfile.open(bp, "w:gz") as tf:
+            for p in sorted(exp_dir.glob("*")):
+                if p.is_file():
+                    tf.add(p, arcname=p.name)
+
+    payload = build_sense_v21_payload(
+        exp_cfg=exp_cfg,
+        gpu_name=gpu_name,
+        elapsed_s=time.time() - t0,
+        warm_started_from=str(warm_ckpt) if warm_ckpt is not None else None,
+        ds_info=ds_info,
+        pol_summary=pol_summary,
+        new_mode_bench=new_mode_bench,
+        loop2_acc=loop2_acc,
+        loop2_per_reg=loop2_per_reg,
+        enc_bytes=enc_p.stat().st_size,
+        dec_bytes=dec_p.stat().st_size,
+        bundle_gate=bundle_gate,
+        loop_interp=loop_trajectory_summary(loop_reps),
+        rambler_eval=rambler_eval,
+        ledger_decision=decision,
+    )
+    (args.out_dir / "sense_v2.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (args.out_dir / "autoresearch_sense_v21.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(
+        f"[sense-v21] DONE {exp_cfg['exp_id']} ({decision}) in {payload['elapsed_s']}s | "
+        f"Vashantor CER={vash_cer}% Loop2={loop2_acc}% (Sylhet={loop2_per_reg.get('Sylhet')}%, Noakhali={loop2_per_reg.get('Noakhali')}%) | "
+        f"ONNX={payload['export_pure_int8']['total_mb']} MB",
+        flush=True,
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
