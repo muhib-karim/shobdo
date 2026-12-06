@@ -222,7 +222,7 @@ def _eval_onnx_ear_streaming(onnx_path: Path, samples: list[dict], pieces: list[
     examples = []
     chunk_f = cfg.chunk_mel_frames  # 32 frames = 320 ms
     sh = cfg.cache_shapes()
-    pad_vec = ((float(LOG_FLOOR) - mean_vec) * inv_std_vec).astype(np.float32)
+    pad_vec = ((math.log(LOG_FLOOR) - mean_vec) * inv_std_vec).astype(np.float32)
 
     for item in samples:
         raw_mel = (np.asarray(item["mel"], dtype=np.float32) - mean_vec[None, :]) * inv_std_vec[None, :]

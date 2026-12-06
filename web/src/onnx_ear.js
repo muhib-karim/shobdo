@@ -3,7 +3,7 @@
  * Worker-safe (no window/document). License: Apache-2.0
  */
 
-import { LOG_FLOOR, N_MELS, ctcGreedyDecode, extractLogMel, resampleFir } from "./ear_frontend.js";
+import { LOG_FLOOR, N_MELS, ctcGreedyDecode, ctcPrefixBeamDecode, extractLogMel, resampleFir } from "./ear_frontend.js";
 
 export class EarONNXEngine {
   constructor(ort, session, meta = {}) {
@@ -48,6 +48,9 @@ export class EarONNXEngine {
     const shapes = this._cacheShapes();
     this.prevSample = 0.0;
     this.tokenHistory = [];
+    this.logProbFrames = [];
+    this.vocabSize = this.pieces.length || 1025;
+    this.beamSize = Number(this.meta.beam_size || 8);
     this.caches = {};
     for (const name of this.cacheNames) {
       const dims = shapes[name];
@@ -87,6 +90,8 @@ export class EarONNXEngine {
     }
 
     const emitted = [];
+    const emittedLp = [];
+    let vocab = this.vocabSize;
     for (let st = 0; st < rawFrames; st += cf) {
       const take = Math.min(cf, rawFrames - st);
       const chunkData = new Float32Array(cf * nMels);
@@ -107,7 +112,8 @@ export class EarONNXEngine {
       this.cacheConv = this.caches.cache_conv || null;
 
       const lp = out.log_probs.data;
-      const [, tEnc, vocab] = out.log_probs.dims;
+      const [, tEnc, vDim] = out.log_probs.dims;
+      vocab = vDim;
       for (let t = 0; t < tEnc; t++) {
         let bestId = 0, bestVal = -Infinity;
         const off = t * vocab;
@@ -115,11 +121,19 @@ export class EarONNXEngine {
           if (lp[off + v] > bestVal) { bestVal = lp[off + v]; bestId = v; }
         }
         emitted.push(bestId);
+        if (this.beamSize > 1) emittedLp.push(lp.slice(off, off + vocab));
       }
     }
     const keep = Math.max(1, Math.floor(rawFrames / 8));
     const kept = emitted.slice(0, keep);
     for (const tid of kept) this.tokenHistory.push(tid);
+    if (this.beamSize > 1 && emittedLp.length) {
+      this.vocabSize = vocab;
+      for (let i = 0; i < Math.min(keep, emittedLp.length); i++) this.logProbFrames.push(emittedLp[i]);
+      const flat = new Float32Array(this.logProbFrames.length * vocab);
+      for (let i = 0; i < this.logProbFrames.length; i++) flat.set(this.logProbFrames[i], i * vocab);
+      return { text: ctcPrefixBeamDecode(flat, this.logProbFrames.length, vocab, this.pieces, this.beamSize), frames: kept.length, mel };
+    }
     return { text: ctcGreedyDecode(this.tokenHistory, this.pieces), frames: kept.length, mel };
   }
 }

@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import io
 import json
+import math
 from pathlib import Path
 import struct
 import wave
 
 from shobdo_ear import EarConfig
-from shobdo_ear.frontend import LOG_FLOOR, SR, ctc_greedy_decode, extract_log_mel, resample_fir
+from shobdo_ear.frontend import LOG_FLOOR, SR, ctc_greedy_decode, ctc_prefix_beam_decode, extract_log_mel, resample_fir
 
 
 def _decode_audio_input(audio) -> tuple[list[float], int]:
@@ -56,7 +57,7 @@ class EarONNX:
         shapes = self.meta.get("cache_shapes", defaults)
         return {k: np.zeros(tuple(shapes.get(k, defaults[k])), dtype=np.float32) for k in self._cache_names}
 
-    def transcribe(self, audio, sample_rate: int = SR) -> str:
+    def transcribe(self, audio, sample_rate: int = SR, beam_size: int = 8) -> str:
         import numpy as np
 
         samples, sr = _decode_audio_input(audio)
@@ -69,16 +70,18 @@ class EarONNX:
         if not frames:
             return ""
         mel = np.asarray(frames, dtype=np.float32)
+        log_floor = math.log(LOG_FLOOR)
         if (m_mean := self.meta.get("mel_mean")) and (m_inv := self.meta.get("mel_inv_std")):
             mean_v = np.asarray(m_mean, dtype=np.float32)
             inv_v = np.asarray(m_inv, dtype=np.float32)
             mel = (mel - mean_v[None, :]) * inv_v[None, :]
-            pad_vec = ((float(LOG_FLOOR) - mean_v) * inv_v).astype(np.float32)
+            pad_vec = ((log_floor - mean_v) * inv_v).astype(np.float32)
         else:
-            pad_vec = np.full((mel.shape[1],), float(LOG_FLOOR), dtype=np.float32)
+            pad_vec = np.full((mel.shape[1],), log_floor, dtype=np.float32)
         chunk_frames = int(self.meta.get("chunk_mel_frames", 32))
         caches = self.reset_caches()
         ids: list[int] = []
+        lp_rows: list[list[float]] = []
         raw_len = len(mel)
         for st in range(0, raw_len, chunk_frames):
             chunk = mel[st : st + chunk_frames]
@@ -89,8 +92,14 @@ class EarONNX:
             outs = self.session.run(None, feed)
             log_probs = outs[0][0]
             caches = {k: outs[i + 1] for i, k in enumerate(self._cache_names)}
-            ids.extend(int(x) for x in np.argmax(log_probs, axis=-1).tolist())
-        return ctc_greedy_decode(ids[: max(raw_len // 8, 1)], self.pieces)
+            if beam_size > 1:
+                lp_rows.extend(log_probs.tolist())
+            else:
+                ids.extend(int(x) for x in np.argmax(log_probs, axis=-1).tolist())
+        keep = max(raw_len // 8, 1)
+        if beam_size > 1:
+            return ctc_prefix_beam_decode(lp_rows[:keep], self.pieces, beam_size=beam_size)
+        return ctc_greedy_decode(ids[:keep], self.pieces)
 
 
 __all__ = ["EarONNX"]
