@@ -242,13 +242,13 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 
 ### 4.3 Shobdo Ear (`ShobdoEar-FC22` Cache-Aware Streaming ASR)
 
-- **Artifact & Runtime (`Tesla T4`):** `20,557,185` params, `42.24 h` (`19388` utterances, `0` leakage violations), Selective INT8 **`23.91 MB`** (`3249` ops, `0` `ConvInteger`), cache RAM `0.97 MB`, **`8.26 ms`**/320 ms chunk (**`0.0261` 1T RTF**).
+- **Artifact & Runtime (`Tesla T4`):** `20,557,185` params, `74.52 h` (`32825` utterances, `0` leakage violations), Selective INT8 **`23.31 MB`** (`2802` ops, `0` `ConvInteger`), cache RAM `1.01 MB`, **`8.44 ms`**/320 ms chunk (**`0.0267` 1T RTF**).
 
 | Held-Out ASR Split | N (FP32/INT8) | FP32 CER (↓) | FP32 WER (↓) | Stream INT8 CER (↓) | Stream INT8 WER (↓) | 1T RTF |
 | :--- | :---: | ---: | ---: | ---: | ---: | ---: |
-| SUBAK.KO (`bn-BD`) | 450 / 200 | 21.04% | 54.24% | 40.87% | 77.0% | 0.0263 |
-| IndicTTS (`bn-IN`) | 400 / 200 | 16.51% | 55.29% | 29.62% | 79.06% | 0.0267 |
-| FLEURS-bn (Zero-Shot) | 400 / 200 | 43.82% | 80.24% | 60.38% | 89.15% | 0.0261 |
+| SUBAK.KO (`bn-BD`) | 450 / 200 | 17.2% | 44.66% | 17.25% | 45.86% | 0.0267 |
+| IndicTTS (`bn-IN`) | 400 / 200 | 14.67% | 51.14% | 12.93% | 51.38% | 0.0275 |
+| FLEURS-bn (Zero-Shot) | 400 / 200 | 47.72% | 76.33% | 46.84% | 76.3% | 0.0267 |
 
 ### 4.4 Shobdo Read (`DBNet-Lite` + `SVTR-LCNet` Bangla OCR)
 
@@ -264,9 +264,9 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 
 | Track | Best Exp | Primary Metric | Value | ONNX Size | Status | Finding |
 | :--- | :--- | :--- | ---: | ---: | :---: | :--- |
-| `ear` | `EXP-EAR-002` | `subakko_stream_int8_cer_pct` | **40.87** | 23.91 MB | **KEEP** | Wave B Ear v1.0 Pre-Norm + Causal ALiBi + RMSNorm 8x stem + blank bias=-1.0 (42.24h, broke blank collapse; +19.8% stream gap diagnosed for EXP-EAR-003) |
+| `ear` | `EXP-EAR-004` | `subakko_stream_int8_cer_pct` | **16.59** | 23.31 MB | **KEEP** | 74.52h scale (SUBAK.KO+IndicTTS+Ben-10, 0 leakage) + 3-stage causal stem caches + cache_len mask + SpeedPerturb/SNR/EMA + 1:1 Py/JS Beam-8 cut SUBAK streaming CER by -24.28pp (40.87%->16.59%) and IndicTTS by -17.18pp (29.62%->12.44%) while shrinking ONNX to 23.31MB |
 | `read` | `EXP-READ-001` | `printed_int8_cer_pct` | **2.56** | 6.19 MB | **KEEP** | Wave A Shobdo Read v1.0 DBNet-Lite (IoU=0.9126) + SVTR-LCNet+SGM (0 SGM nodes in ONNX) |
 | `sense` | `EXP-SENSE-000` | `vashantor_cer_pct` | **10.67** | 38.68 MB | **BASELINE** | Shobdo Sense v0.3 4-mode looped INT8 baseline |
 | `voice` | `EXP-VOICE-001b` | `bangla_asr_per_pct` | **5.00** | 9.95 MB | **KEEP** | Untruncated (max_new_tokens=440, N=160) Dual-ASR audit of trained Voice v2.0 Safe-INT8 models confirms Pro-A (5.00% PER, bd_female 3.17%) and Lite (6.02% PER) beat human studio speech (10.54%) across all 4 bn-IN & bn-BD voices |
 
-_Total logged experiments: `9` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md))._
+_Total logged experiments: `10` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md))._

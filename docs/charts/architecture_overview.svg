@@ -67,7 +67,7 @@
   <text x="774.0" y="328.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">unbounded stream stitch</text>
   <rect x="24.0" y="388.0" width="912.0" height="136.0" rx="8" stroke="#DCE2EA" fill="#FFFFFF"/>
   <rect x="24.0" y="388.0" width="6.0" height="136.0" rx="2" fill="#9A5B13"/>
-  <text x="44.0" y="412.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="14" font-weight="700" fill="#9A5B13">3. Shobdo Ear Streaming ASR (ShobdoEar-FC22, 20.56M params, 23.91 MB Selective INT8, 16 kHz)</text>
+  <text x="44.0" y="412.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="14" font-weight="700" fill="#9A5B13">3. Shobdo Ear Streaming ASR (ShobdoEar-FC22, 20.56M params, 23.31 MB Selective INT8, 16 kHz)</text>
   <rect x="44.0" y="426.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
   <text x="54.0" y="446.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">16 kHz HTK Log-Mel</text>
   <text x="54.0" y="466.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">Windowed-sinc FIR +</text>

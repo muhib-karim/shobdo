@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 9,
+  "total_experiments": 10,
   "status_counts": {
-    "KEEP": 5,
+    "KEEP": 6,
     "BASELINE": 2,
     "DISCARD": 2,
     "CRASH": 0
@@ -11,25 +11,25 @@
   "tracks": {
     "ear": {
       "track": "ear",
-      "total": 2,
+      "total": 3,
       "counts": {
-        "KEEP": 1,
+        "KEEP": 2,
         "BASELINE": 0,
         "DISCARD": 1,
         "CRASH": 0
       },
       "best": {
-        "exp_id": "EXP-EAR-002",
+        "exp_id": "EXP-EAR-004",
         "track": "ear",
-        "commit": "c0b7528",
+        "commit": "1cc0ac9",
         "gpu": "Tesla T4",
-        "budget_s": 3230.1,
+        "budget_s": 5314.5,
         "primary_metric": "subakko_stream_int8_cer_pct",
-        "primary_val": 40.87,
-        "secondary_summary": "fp32_full_subak=21.04%;fp32_indictts=16.51%;stream_indictts=29.62%;rtf=0.0261",
-        "onnx_mb": 23.91,
+        "primary_val": 16.59,
+        "secondary_summary": "greedy=17.25%;indictts_beam8=12.44%;fleurs_beam8=46.14%;parity=1.72e-5;train=74.52h;rtf=0.0267;8.44ms/chunk",
+        "onnx_mb": 23.31,
         "status": "KEEP",
-        "description": "Wave B Ear v1.0 Pre-Norm + Causal ALiBi + RMSNorm 8x stem + blank bias=-1.0 (42.24h, broke blank collapse; +19.8% stream gap diagnosed for EXP-EAR-003)"
+        "description": "74.52h scale (SUBAK.KO+IndicTTS+Ben-10, 0 leakage) + 3-stage causal stem caches + cache_len mask + SpeedPerturb/SNR/EMA + 1:1 Py/JS Beam-8 cut SUBAK streaming CER by -24.28pp (40.87%->16.59%) and IndicTTS by -17.18pp (29.62%->12.44%) while shrinking ONNX to 23.31MB"
       }
     },
     "read": {
@@ -219,6 +219,19 @@
       "onnx_mb": 48.13,
       "status": "KEEP",
       "description": "Wave B 10-mode Sense v2.0 (612k rows, 0 leakage, 48.13MB Pure-INT8, 90.2 tok/s, 86.0% region acc record, 2.32% <punct>); T4 6k-step R-Drop budget leaves CER headroom for EXP-SENSE-002"
+    },
+    {
+      "exp_id": "EXP-EAR-004",
+      "track": "ear",
+      "commit": "1cc0ac9",
+      "gpu": "Tesla T4",
+      "budget_s": 5314.5,
+      "primary_metric": "subakko_stream_int8_cer_pct",
+      "primary_val": 16.59,
+      "secondary_summary": "greedy=17.25%;indictts_beam8=12.44%;fleurs_beam8=46.14%;parity=1.72e-5;train=74.52h;rtf=0.0267;8.44ms/chunk",
+      "onnx_mb": 23.31,
+      "status": "KEEP",
+      "description": "74.52h scale (SUBAK.KO+IndicTTS+Ben-10, 0 leakage) + 3-stage causal stem caches + cache_len mask + SpeedPerturb/SNR/EMA + 1:1 Py/JS Beam-8 cut SUBAK streaming CER by -24.28pp (40.87%->16.59%) and IndicTTS by -17.18pp (29.62%->12.44%) while shrinking ONNX to 23.31MB"
     }
   ]
 }

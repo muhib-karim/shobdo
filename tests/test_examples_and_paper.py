@@ -213,7 +213,9 @@ class TestExamplesAndPaper(unittest.TestCase):
             check=False,
         )
         self.assertEqual(res_txt.returncode, 0, res_txt.stderr + res_txt.stdout)
-        self.assertIn("EXP-EAR-002", res_txt.stdout)
+        from scripts.autoresearch_ledger import best_by_track, load_results
+        ear_best_id = best_by_track(load_results())["ear"].exp_id
+        self.assertIn(ear_best_id, res_txt.stdout)
         self.assertIn("EXP-EAR-001", res_txt.stdout)
         self.assertIn("EXP-VOICE-001", res_txt.stdout)
 

@@ -6,7 +6,7 @@ Generated deterministically from [`autoresearch/results.tsv`](../autoresearch/re
 
 | Track | Best Exp | Commit | Primary Metric | Value | ONNX MB | Secondary Summary |
 | :--- | :--- | :--- | :--- | ---: | ---: | :--- |
-| `ear` | `EXP-EAR-002` | `c0b7528` | `subakko_stream_int8_cer_pct` | **40.87** | 23.91 | fp32_full_subak=21.04%;fp32_indictts=16.51%;stream_indictts=29.62%;rtf=0.0261 |
+| `ear` | `EXP-EAR-004` | `1cc0ac9` | `subakko_stream_int8_cer_pct` | **16.59** | 23.31 | greedy=17.25%;indictts_beam8=12.44%;fleurs_beam8=46.14%;parity=1.72e-5;train=74.52h;rtf=0.0267;8.44ms/chunk |
 | `read` | `EXP-READ-001` | `fb96a8c` | `printed_int8_cer_pct` | **2.56** | 6.19 | ui_cer=1.74%;syntest_cer=4.28%;vs_tess=13.45%;page_ms=141.82 |
 | `sense` | `EXP-SENSE-000` | `6a9eeda` | `vashantor_cer_pct` | **10.67** | 38.68 | reg_acc=84.2%;banglatlit_cer=3.99%;rambler_zero_shot=4.95% |
 | `voice` | `EXP-VOICE-001b` | `99bc5e9` | `bangla_asr_per_pct` | **5.00** | 9.95 | pro_bd=4.92%;pro_in=5.13%;lite_overall=6.02%;lite_bd=6.12%;human_ref=10.54%(bd=12.84%);lite_42x_rt;pro_28x_rt |
@@ -24,3 +24,4 @@ Generated deterministically from [`autoresearch/results.tsv`](../autoresearch/re
 | `EXP-READ-002` | `read` | `f3ff610` | Tesla T4 | 2000.6 | `printed_int8_cer_pct` | 2.80 | 7.01 | **DISCARD** | 3-GlobalBlock + learned-query GTC/SGM + 3209 real BN-HTRd handwritten lines beat Tesseract by -11.63pp on real handwriting (61.52% vs 73.15%) but regressed printed primary metric (2.56%->2.80%) under 6.5k-step budget; keep 6.19MB EXP-READ-001 frontier |
 | `EXP-VOICE-001b` | `voice` | `99bc5e9` | Tesla T4 | 876.7 | `bangla_asr_per_pct` | 5.00 | 9.95 | **KEEP** | Untruncated (max_new_tokens=440, N=160) Dual-ASR audit of trained Voice v2.0 Safe-INT8 models confirms Pro-A (5.00% PER, bd_female 3.17%) and Lite (6.02% PER) beat human studio speech (10.54%) across all 4 bn-IN & bn-BD voices |
 | `EXP-SENSE-001` | `sense` | `a74239a` | Tesla T4 | 12726.9 | `vashantor_cer_pct` | 18.17 | 48.13 | **KEEP** | Wave B 10-mode Sense v2.0 (612k rows, 0 leakage, 48.13MB Pure-INT8, 90.2 tok/s, 86.0% region acc record, 2.32% <punct>); T4 6k-step R-Drop budget leaves CER headroom for EXP-SENSE-002 |
+| `EXP-EAR-004` | `ear` | `1cc0ac9` | Tesla T4 | 5314.5 | `subakko_stream_int8_cer_pct` | 16.59 | 23.31 | **KEEP** | 74.52h scale (SUBAK.KO+IndicTTS+Ben-10, 0 leakage) + 3-stage causal stem caches + cache_len mask + SpeedPerturb/SNR/EMA + 1:1 Py/JS Beam-8 cut SUBAK streaming CER by -24.28pp (40.87%->16.59%) and IndicTTS by -17.18pp (29.62%->12.44%) while shrinking ONNX to 23.31MB |

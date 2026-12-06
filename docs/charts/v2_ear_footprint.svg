@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 216" role="img" aria-label="Shobdo Ear FC22 Held-Out Streaming ASR WER">
   <rect width="760" height="216" rx="10" fill="#F8F9FA" stroke="#DCE2EA" stroke-width="1.2"/>
   <text x="24" y="34" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="16" font-weight="800" fill="#0B132B">Shobdo Ear FC22 Held-Out Streaming ASR WER</text>
-  <text x="24" y="54" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#475569">ShobdoEar-FC22 23.91 MB INT8 · 8.26 ms/320ms chunk · 0.0261 1T RTF</text>
+  <text x="24" y="54" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#475569">ShobdoEar-FC22 23.31 MB INT8 · 8.44 ms/320ms chunk · 0.0267 1T RTF</text>
   <text x="198" y="98" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">FLEURS-bn Held-Out</text>
   <rect x="210" y="86" width="383.3" height="18" rx="4" fill="#0E6B50"/>
-  <text x="601.3" y="99" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">89.15% WER (60.38% CER)</text>
+  <text x="601.3" y="99" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">76.30% WER (46.84% CER)</text>
   <text x="198" y="132" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">SUBAK.KO bn-BD Test</text>
-  <rect x="210" y="120" width="331.1" height="18" rx="4" fill="#1D4ED8"/>
-  <text x="549.1" y="133" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">77.00% WER (40.87% CER)</text>
+  <rect x="210" y="120" width="230.4" height="18" rx="4" fill="#1D4ED8"/>
+  <text x="448.4" y="133" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">45.86% WER (17.25% CER)</text>
   <text x="198" y="166" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">IndicTTS bn-IN Test</text>
-  <rect x="210" y="154" width="339.9" height="18" rx="4" fill="#9A5B13"/>
-  <text x="557.9" y="167" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">79.06% WER (29.62% CER)</text>
+  <rect x="210" y="154" width="258.1" height="18" rx="4" fill="#9A5B13"/>
+  <text x="476.1" y="167" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">51.38% WER (12.93% CER)</text>
 </svg>

@@ -23,10 +23,13 @@ class TestAutoResearchLedger(unittest.TestCase):
         self.assertEqual(DEFAULT_DOC.read_text(encoding="utf-8"), render_markdown(rows))
 
     def test_keep_discard_rules_enforce_improvement_and_gates(self) -> None:
+        from scripts.autoresearch_ledger import best_by_track
+
         rows = load_results(DEFAULT_TSV)
-        self.assertEqual(decide_keep_or_discard(rows, "ear", 18.5, gates_passed=True), "KEEP")
-        self.assertEqual(decide_keep_or_discard(rows, "ear", 45.0, gates_passed=True), "DISCARD")
-        self.assertEqual(decide_keep_or_discard(rows, "ear", 10.0, gates_passed=False), "DISCARD")
+        ear_best = best_by_track(rows)["ear"].primary_val
+        self.assertEqual(decide_keep_or_discard(rows, "ear", round(ear_best - 1.5, 2), gates_passed=True), "KEEP")
+        self.assertEqual(decide_keep_or_discard(rows, "ear", round(ear_best + 5.0, 2), gates_passed=True), "DISCARD")
+        self.assertEqual(decide_keep_or_discard(rows, "ear", 1.0, gates_passed=False), "DISCARD")
         self.assertEqual(decide_keep_or_discard(rows, "new_track", 5.0, gates_passed=True), "KEEP")
 
     def test_program_md_exists_and_documents_invariants(self) -> None:

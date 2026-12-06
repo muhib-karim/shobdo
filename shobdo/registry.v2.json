@@ -225,8 +225,8 @@
     "ear": {
       "fc22-int8": {
         "file": "shobdo-ear-fc22-int8.onnx",
-        "sha256": "2c1241871773c4c129a6310f9c7db0f14a939ac991d1ccd6670421244bf916f9",
-        "bytes": 23907912,
+        "sha256": "02efafc0360dba9f45dfd475991828a7fd1123c43b02394b6f628dc420f5ab23",
+        "bytes": 23305558,
         "status": "verified_v1.0.0",
         "mirrors": [
           "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-ear-fc22-int8.onnx",
@@ -235,8 +235,8 @@
         "files": [
           {
             "file": "shobdo-ear-fc22-int8.onnx",
-            "bytes": 23907912,
-            "sha256": "2c1241871773c4c129a6310f9c7db0f14a939ac991d1ccd6670421244bf916f9",
+            "bytes": 23305558,
+            "sha256": "02efafc0360dba9f45dfd475991828a7fd1123c43b02394b6f628dc420f5ab23",
             "mirrors": [
               "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-ear-fc22-int8.onnx",
               "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-ear-fc22-int8.onnx"
@@ -244,8 +244,8 @@
           },
           {
             "file": "shobdo-ear-meta.json",
-            "bytes": 22920,
-            "sha256": "d106d5087ae9b528120026d3cb22d3352985efd315f5ea85621500facaa632ed",
+            "bytes": 23188,
+            "sha256": "46d3fac2721929634a3e3dee26c7b3c1f300f89604457efcf6cc9d7fc362cfab",
             "mirrors": [
               "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-ear-meta.json",
               "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-ear-meta.json"
