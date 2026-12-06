@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-06
+
+### Added
+- **4-Modality Clean-Room Apache-2.0 Bangla Edge-AI Platform (`Voice v2`, `Sense v2`, `Ear FC22`, `Read OCR`):**
+  - **Unified Zero-Dependency Core SDK (`shobdo==1.0.0`, schema v2):** `dependencies = []`, optional extras `[onnx]`, `[ocr]`, `[serve]`, `[all]`, `[train]`, fail-closed `ModelHub` (HTTPS allowlist + atomic `.part` SHA-256 verification), `EarONNX`, `ReadONNX`, `ShobdoPipeline`, unified `shobdo` CLI, and zero-bloat OpenAI-compatible local HTTP server (`shobdo serve`, `127.0.0.1:8080`, 25 MB `413` cap).
+  - **10-Stage Bangla Text Normalizer (`shobdo_norm/`) & Phonology v2.0:** Complete 1:1 Python and JavaScript parity (`shobdo_norm/` <-> `web/src/normalizer.js`), 67-symbol bilingual Schema v2, 6 general phonological rules (nasal, flap, `/æ/`, cluster assimilation, compounds, `হ্র`/`হ্ম`), and dual-target CTC alignment upgrades.
+  - **Shobdo Voice v2.0, Sense v2.0, Ear (`ShobdoEar-FC22`), and Read (`DBNet-Lite` + `SVTR-LCNet`):** Safe-INT8 quantization preserving DSP/STFT ops, 10-mode Sense v2 with Loop-2 `region_head` + Matryoshka `halt_head` + Myers word-overlap streaming, streaming 22.48M SC-CTC Bangla ASR (`<=25 MB` selective INT8, 16 kHz causal log-mel Py/JS parity `<=1e-4`), and SGM-stripped Bangla OCR (`<=12 MB` INT8, `H=48` Canvas Py/JS parity `<=1e-4`).
+  - **Browser Studio Pro v2 & 4-Tab Mechanistic X-Ray Lab:** 2-lane Web Workers, AudioWorklet ring-buffered TTS + mic VAD streaming, fail-closed SHA-256 OPFS/Cache Airplane-Mode PWA (`web/sw.js`), 8-axis `Shobdo-Bench v1.0` with bootstrap CIs, and 4-family `shobdo_interp/`.
+  - **Governance, Anti-Leakage & Colab Ops:** Machine-enforced clean-room license registry (`data/provenance_registry.json`), global MinHash/ECAPA/pHash anti-leakage gate (`scripts/antileak_global.py`), and trap-protected 2-slot Colab fleet with CU ledger kill-switches.
+
 ## [0.3.0] - 2026-12-06
 
 ### Added

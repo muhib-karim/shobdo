@@ -1,0 +1,74 @@
+"""Cross-modality offline ShobdoPipeline chaining Ear -> Sense -> Voice and Read -> Sense -> Voice."""
+
+from __future__ import annotations
+
+from typing import Any
+
+
+class ShobdoPipeline:
+    """Composable offline 4-modality pipeline (zero top-level heavy deps)."""
+
+    def __init__(self, voice: Any = None, sense: Any = None, ear: Any = None, read: Any = None):
+        self.voice = voice
+        self.sense = sense
+        self.ear = ear
+        self.read = read
+
+    def speech_to_speech(
+        self,
+        pcm,
+        sample_rate: int = 16000,
+        sense_mode: str = "<mix>",
+        voice: str = "female",
+        speed: float = 1.0,
+    ) -> dict[str, Any]:
+        if self.ear is None or self.voice is None:
+            raise ValueError("speech_to_speech requires ear and voice engines")
+        ear_text = self.ear.transcribe(pcm, sample_rate=sample_rate)
+        sense_text = self.sense.run(ear_text, mode=sense_mode) if self.sense is not None else ear_text
+        audio, sr = self.voice.speak(sense_text, voice=voice, speed=speed)
+        return {
+            "ear_text": ear_text,
+            "sense_text": sense_text,
+            "audio": audio,
+            "sample_rate": sr,
+        }
+
+    def image_to_speech(
+        self,
+        image_bytes,
+        sense_mode: str = "<fix>",
+        conf_threshold: float = 0.88,
+        voice: str = "female",
+        speed: float = 1.0,
+    ) -> dict[str, Any]:
+        if self.read is None or self.voice is None:
+            raise ValueError("image_to_speech requires read and voice engines")
+        lines = self.read.read_image(image_bytes)
+        joined = " ".join(item["text"] for item in lines if item.get("text"))
+        low_conf = any(float(item.get("conf", 1.0)) < conf_threshold for item in lines)
+        final_text = self.sense.run(joined, mode=sense_mode) if (self.sense is not None and (low_conf or sense_mode)) else joined
+        audio, sr = self.voice.speak(final_text, voice=voice, speed=speed)
+        return {
+            "lines": lines,
+            "raw_text": joined,
+            "text": final_text,
+            "audio": audio,
+            "sample_rate": sr,
+        }
+
+    def text_to_speech(
+        self,
+        text: str,
+        sense_mode: str | None = None,
+        voice: str = "female",
+        speed: float = 1.0,
+    ) -> dict[str, Any]:
+        if self.voice is None:
+            raise ValueError("text_to_speech requires a voice engine")
+        out_text = self.sense.run(text, mode=sense_mode) if (self.sense is not None and sense_mode) else text
+        audio, sr = self.voice.speak(out_text, voice=voice, speed=speed)
+        return {"text": out_text, "audio": audio, "sample_rate": sr}
+
+
+__all__ = ["ShobdoPipeline"]

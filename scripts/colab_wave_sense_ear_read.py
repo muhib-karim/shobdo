@@ -97,6 +97,7 @@ def run_sense_v2_gpu_and_export() -> dict:
     rng = random.Random(42)
     model.train()
     tr_losses = []
+    use_bf16 = device.type == "cuda" and torch.cuda.get_device_capability(0)[0] >= 8
     for epoch in range(4):
         rng.shuffle(tr_rows)
         for st in range(0, len(tr_rows), 32):
@@ -105,7 +106,7 @@ def run_sense_v2_gpu_and_export() -> dict:
                 continue
             s_ids, s_feats, s_mask, y = _batch(chunk)
             opt.zero_grad(set_to_none=True)
-            with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=device.type == "cuda"):
+            with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
                 _, reg_logits, _ = model.encoder(s_ids, s_feats, s_mask, return_aux=True)
                 ce = F.cross_entropy(reg_logits.float(), y, weight=cls_w, reduction="none")
                 pt = torch.exp(-ce)
@@ -221,10 +222,11 @@ def run_ear_fc22_gpu_and_export() -> dict:
     in_lens = torch.full((4,), 8, dtype=torch.long, device=device)
     tgt_lens = torch.full((4,), 6, dtype=torch.long, device=device)
     losses = []
+    use_bf16 = device.type == "cuda" and torch.cuda.get_device_capability(0)[0] >= 8
     model.train()
     for _ in range(30):
         opt.zero_grad(set_to_none=True)
-        with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=device.type == "cuda"):
+        with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
             lp, inter = model(mel_tr, return_inter=True)
             loss = compute_ear_kd_loss(lp.float(), [x.float() for x in inter], targets, in_lens, tgt_lens)
         loss.backward()
@@ -367,7 +369,11 @@ def main() -> None:
     gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
     print(f"[slot1] Starting Sense v2 + Ear FC22 + Read OCR wave on {gpu_name}", flush=True)
     sense_res = run_sense_v2_gpu_and_export()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
     ear_res = run_ear_fc22_gpu_and_export()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
     read_res = run_read_ocr_gpu_and_export()
 
     for name, obj in (("sense_v2.json", sense_res), ("ear_v1.json", ear_res), ("read_v1.json", read_res)):

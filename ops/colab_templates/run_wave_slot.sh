@@ -2,18 +2,21 @@
 # Zero-idle-burn 1-slot Colab wave runner: trap teardown -> provision -> upload src -> exec -> download JSONs -> stop.
 set -euo pipefail
 
-SESSION_NAME="${1:?Usage: run_wave_slot.sh <session> <T4|L4|A100|CPU> <slot-cfg> <src-tarball> <script-rel-path> <out-dir> <json-names-csv>}"
-GPU_TIER="${2:?Missing GPU tier}"
+SESSION_NAME="${1:?Usage: run_wave_slot.sh <session> <T4|L4|A100|CPU[,fallback...]> <slot-cfg> <src-tarball> <script-rel-path> <out-dir> <json-names-csv>}"
+GPU_TIERS="${2:?Missing GPU tier(s)}"
 SLOT_CFG="${3:?Missing slot config path}"
 SRC_TAR="${4:?Missing source tarball}"
 SCRIPT_REL="${5:?Missing script relative path inside repo}"
 OUT_DIR="${6:?Missing local telemetry out dir}"
 JSON_CSV="${7:?Missing comma-separated JSON outputs to download}"
 
-case "${GPU_TIER}" in
-  T4|L4|A100|CPU) ;;
-  *) echo "[shobdo-wave] Disallowed GPU tier: ${GPU_TIER}" >&2; exit 2 ;;
-esac
+IFS=',' read -ra TIER_LIST <<< "${GPU_TIERS}"
+for _t in "${TIER_LIST[@]}"; do
+  case "${_t}" in
+    T4|L4|A100|CPU) ;;
+    *) echo "[shobdo-wave] Disallowed GPU tier: ${_t}" >&2; exit 2 ;;
+  esac
+done
 
 export HOME="/home/ubuntu"
 mkdir -p "$(dirname "${SLOT_CFG}")" "${OUT_DIR}"
@@ -32,12 +35,27 @@ cleanup_session() {
 # Unconditional teardown registered BEFORE provisioning any billable VM
 trap 'cleanup_session' EXIT INT TERM HUP
 
-echo "[shobdo-wave] Provisioning ${SESSION_NAME} (${GPU_TIER})..."
-if [[ "${GPU_TIER}" == "CPU" ]]; then
-  colab --config "${SLOT_CFG}" new -s "${SESSION_NAME}" </dev/null
-else
-  colab --config "${SLOT_CFG}" new -s "${SESSION_NAME}" --gpu "${GPU_TIER}" </dev/null
+PROVISIONED_TIER=""
+for _t in "${TIER_LIST[@]}"; do
+  echo "[shobdo-wave] Provisioning ${SESSION_NAME} (${_t})..."
+  if [[ "${_t}" == "CPU" ]]; then
+    if colab --config "${SLOT_CFG}" new -s "${SESSION_NAME}" </dev/null; then
+      PROVISIONED_TIER="${_t}"
+      break
+    fi
+  else
+    if colab --config "${SLOT_CFG}" new -s "${SESSION_NAME}" --gpu "${_t}" </dev/null; then
+      PROVISIONED_TIER="${_t}"
+      break
+    fi
+  fi
+  echo "[shobdo-wave] Tier ${_t} unavailable for ${SESSION_NAME}, trying next fallback..." >&2
+done
+if [[ -z "${PROVISIONED_TIER}" ]]; then
+  echo "[shobdo-wave] All requested tiers (${GPU_TIERS}) unavailable." >&2
+  exit 1
 fi
+echo "[shobdo-wave] Provisioned ${SESSION_NAME} on ${PROVISIONED_TIER}."
 
 echo "[shobdo-wave] Uploading source tarball ($(du -h "${SRC_TAR}" | cut -f1))..."
 colab --config "${SLOT_CFG}" upload -s "${SESSION_NAME}" "${SRC_TAR}" /content/shobdo_src.tar.gz </dev/null
@@ -50,7 +68,21 @@ with tarfile.open("/content/shobdo_src.tar.gz", "r:gz") as tf:
     tf.extractall("/content/shobdo/repo")
 os.chdir("/content/shobdo/repo")
 env = {**os.environ, "PYTHONPATH": "/content/shobdo/repo", "PYTHONUNBUFFERED": "1"}
-subprocess.check_call([sys.executable, "${SCRIPT_REL}"], env=env)
+proc = subprocess.Popen(
+    [sys.executable, "${SCRIPT_REL}"],
+    env=env,
+    stdout=subprocess.PIPE,
+    stderr=subprocess.STDOUT,
+    text=True,
+    bufsize=1,
+)
+assert proc.stdout is not None
+for line in proc.stdout:
+    print(line, end="", flush=True)
+rc = proc.wait()
+if rc != 0:
+    print(f"[shobdo-wave-remote] FAILED rc={rc}", flush=True)
+    raise RuntimeError(f"Remote wave script exited with {rc}")
 PYEOF
 
 IFS=',' read -ra FILES <<< "${JSON_CSV}"

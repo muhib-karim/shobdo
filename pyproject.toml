@@ -20,11 +20,15 @@ classifiers = [
   "Topic :: Multimedia :: Sound/Audio :: Speech",
   "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
-dependencies = ["numpy>=1.24"]
+dependencies = []
 
 [project.optional-dependencies]
-onnx = ["onnxruntime>=1.19"]
+onnx = ["numpy>=1.24", "onnxruntime>=1.19"]
+ocr = ["numpy>=1.24", "onnxruntime>=1.19", "Pillow>=10.0"]
+serve = ["starlette>=0.38", "uvicorn>=0.30"]
+all = ["numpy>=1.24", "onnxruntime>=1.19", "Pillow>=10.0", "starlette>=0.38", "uvicorn>=0.30"]
 train = [
+  "numpy>=1.24",
   "torch>=2.4",
   "soundfile>=0.12",
   "scipy>=1.11",
@@ -35,9 +39,11 @@ train = [
   "onnx>=1.16",
   "onnxruntime>=1.19",
   "sacrebleu>=2.4",
+  "Pillow>=10.0",
 ]
 
 [project.scripts]
+shobdo = "shobdo.cli:main"
 shobdo-phonology = "shobdo.cli:main_phonology"
 shobdo-voice = "shobdo.cli:main_voice"
 shobdo-sense = "shobdo.cli:main_sense"
@@ -51,4 +57,13 @@ Documentation = "https://muhib-karim.github.io/shobdo/docs.html"
 version = {attr = "shobdo._version.__version__"}
 
 [tool.setuptools.packages.find]
-include = ["shobdo*", "shobdo_voice*", "shobdo_sense*"]
+include = [
+  "shobdo*",
+  "shobdo_norm*",
+  "shobdo_voice*",
+  "shobdo_sense*",
+  "shobdo_ear*",
+  "shobdo_read*",
+  "shobdo_interp*",
+  "bench*",
+]

@@ -16,7 +16,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_sdk_phonology_and_version():
-    assert __version__.startswith("0.3")
+    assert __version__.startswith("1.0")
     tr = Phonology.trace("বিজ্ঞান ও স্বাধীন দেশের মানুষ।")
     assert len(tr["words"]) >= 4
     ph = Phonology.phonemize("অতি সুন্দর নদী")
