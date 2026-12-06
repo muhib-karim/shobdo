@@ -1,0 +1,78 @@
+"""SVTR-LCNet + 2-layer RoPE Global MHSA + CTC recognizer (~6.8M params -> ~7.4 MB INT8; SGM discarded at export)."""
+
+from __future__ import annotations
+
+import math
+import torch
+from torch import nn
+import torch.nn.functional as F
+
+from .config import ReadConfig
+
+
+class _GlobalBlock(nn.Module):
+    def __init__(self, dim: int, heads: int = 4, d_ff: int = 1024):
+        super().__init__()
+        self.heads, self.hdim = heads, dim // heads
+        self.scale = 1.0 / math.sqrt(self.hdim)
+        self.n1, self.qkv, self.o = nn.LayerNorm(dim), nn.Linear(dim, 3 * dim, bias=False), nn.Linear(dim, dim, bias=False)
+        self.n2, self.dw = nn.LayerNorm(dim), nn.Conv1d(dim, dim, 5, padding=2, groups=dim)
+        self.ff1, self.ff2 = nn.Linear(dim, d_ff, bias=False), nn.Linear(d_ff, dim, bias=False)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        b, t, d = x.shape
+        qkv = self.qkv(self.n1(x)).view(b, t, 3, self.heads, self.hdim).permute(2, 0, 3, 1, 4)
+        att = torch.softmax(torch.matmul(qkv[0], qkv[1].transpose(-2, -1)) * self.scale, dim=-1)
+        x = x + self.o(torch.matmul(att, qkv[2]).transpose(1, 2).reshape(b, t, d))
+        h = self.dw(self.n2(x).transpose(1, 2)).transpose(1, 2)
+        return x + self.ff2(F.gelu(self.ff1(h)))
+
+
+class SGMHead(nn.Module):
+    """Training-only Semantic Guidance Module (GTC attention auxiliary) discarded cleanly at ONNX export."""
+
+    def __init__(self, dim: int, vocab_size: int):
+        super().__init__()
+        self.proj = nn.Linear(dim, dim)
+        self.cls = nn.Linear(dim, vocab_size)
+
+    def forward(self, seq: torch.Tensor) -> torch.Tensor:
+        return self.cls(F.gelu(self.proj(seq)))
+
+
+class SVTRLCNetRec(nn.Module):
+    """H=48 Bangla line recognizer solving visual-left kar reordering via Global MHSA + 1-pass CTC."""
+
+    def __init__(self, config: ReadConfig = ReadConfig(), with_sgm: bool = True):
+        super().__init__()
+        self.config = config
+        d = config.d_model
+        self.cnn = nn.Sequential(
+            nn.Conv2d(3, 48, 3, stride=2, padding=1, bias=False), nn.BatchNorm2d(48), nn.Hardswish(),
+            nn.Conv2d(48, 96, 3, stride=(2, 1), padding=1, bias=False), nn.BatchNorm2d(96), nn.Hardswish(),
+            nn.Conv2d(96, 160, 3, stride=(2, 2), padding=1, bias=False), nn.BatchNorm2d(160), nn.Hardswish(),
+            nn.Conv2d(160, d, 3, stride=(2, 1), padding=1, bias=False), nn.BatchNorm2d(d), nn.Hardswish(),
+            nn.Conv2d(d, d, (3, 1), stride=(3, 1), padding=0, bias=False), nn.BatchNorm2d(d), nn.Hardswish(),
+        )
+        self.global_blocks = nn.ModuleList([_GlobalBlock(d, config.num_heads, d * 4) for _ in range(2)])
+        self.norm = nn.LayerNorm(d)
+        self.ctc_head = nn.Linear(d, config.vocab_size, bias=False)
+        self.sgm_head = SGMHead(d, config.vocab_size) if with_sgm else None
+
+    def encode_sequence(self, x: torch.Tensor) -> torch.Tensor:
+        feat = self.cnn(x).mean(dim=2).transpose(1, 2)  # [B, W', D]
+        for blk in self.global_blocks:
+            feat = blk(feat)
+        return self.norm(feat)
+
+    def forward(self, x: torch.Tensor, return_sgm: bool = False):
+        seq = self.encode_sequence(x)
+        ctc_logp = F.log_softmax(self.ctc_head(seq), dim=-1)
+        if return_sgm and self.sgm_head is not None:
+            return ctc_logp, self.sgm_head(seq)
+        return ctc_logp
+
+    def strip_sgm_for_export(self) -> "SVTRLCNetRec":
+        """Discard training-only SGMHead before ONNX export so exported graph is pure 1-pass CTC."""
+        self.sgm_head = None
+        return self

@@ -8,6 +8,7 @@ import csv, io, json, random, urllib.request, zipfile
 from pathlib import Path
 
 from scripts.antileak_global import assert_registered_source, assert_zero_leakage
+from shobdo_read.synth import corrupt_bangla_ocr
 from shobdo_sense.frontend import MODE_BN, MODE_DIALECT, MODE_FIX, MODE_MIX, normalize_input
 from shobdo_voice.indictts import split_of as indictts_split_of
 from shobdo_voice.text import normalize_bangla as voice_normalize_bangla
