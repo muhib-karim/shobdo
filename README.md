@@ -23,7 +23,7 @@
 | **Shobdo Voice Lite (Pruned SE-FiLM)** (`shobdo-voice-lite-v0.1.onnx`) | **3.94M** | **20.07 MB** (FP32 ONNX) | **45.3x real-time** | Mechanistically pruned acoustic stack (0 acoustic attentions) + dilated DW-conv & masked global SE FiLM for ultra-fast edge synthesis | Apache-2.0 |
 | **Shobdo Sense** (`shobdo-sense-*-int8.onnx`) | **45.23M** | **47.37 MB** (2 INT8 files `<30 MB`) | **87.4 tok/s** | `5x4` looped encoder (20 effective layers) + 8L Flan-T5 decoder: Banglish (`<bn>`), Code-Mix BN+EN (`<mix>`), 5 BD Dialects -> Std Bangla + EN (`<dialect>`), ASR/Spelling Repair (`<fix>`), plus v2 10-mode Loop-2 region head | Apache-2.0 |
 | **Shobdo Voice v2.0** (`Safe-INT8` `bn-IN` + `bn-BD`) | **3.97M** | **9.09 MB** (Safe-INT8) | **27.2x real-time** | 67-symbol bilingual schema v2, multi-locale FiLM (`bn-IN` + `bn-BD`), Nasal/Flap/Margin losses, streaming SSML-Lite, 4 FP32 DSP nodes preserved | Apache-2.0 |
-| **Shobdo Ear (`ShobdoEar-FC22`)** (`shobdo-ear-fc22-int8.onnx`) | **20.55M** | **23.84 MB** (Selective INT8) | **7.13 ms/chunk** (0.0223 RTF) | Cache-aware streaming 16 kHz FastConformer + SC-CTC Bangla+Banglish ASR (`<2.1 MB` cache RAM, `0` `ConvInteger` ops) | Apache-2.0 |
+| **Shobdo Ear (`ShobdoEar-FC22`)** (`shobdo-ear-fc22-int8.onnx`) | **20.56M** | **23.91 MB** (Selective INT8) | **8.26 ms/chunk** (0.0261 RTF) | Cache-aware streaming 16 kHz FastConformer + SC-CTC Bangla+Banglish ASR (`<2.1 MB` cache RAM, `0` `ConvInteger` ops) | Apache-2.0 |
 | **Shobdo Read** (`DBNet-Lite` + `SVTR-LCNet` OCR) | **2.86M** | **6.19 MB** (Det+Rec `<12 MB`) | **141.82 ms/10-line page** | Anisotropic Bengali diacritic line detector + SGM-stripped 1-pass CTC recognizer solving visual-left *kars* (`0` SGM nodes, confidence-gated Sense `<fix>`) | Apache-2.0 |
 
 ### Live Production Site & Turnkey Offline Apps (GitHub Pages, Zero Backend)
@@ -199,7 +199,7 @@ Evaluated strictly zero-shot on `Rambler-Bangla tests/dictation/bangla_eval.json
 - **Phonology v2.0 + 10-Stage `shobdo_norm` Forced-Alignment Lift (240 real IndicTTS clips):** `75.83%` -> **`78.75%`**.
 - **Shobdo Voice v2.0 Safe-INT8:** **`9.09 MB`** at **`27.2x`** 1-thread CPU RTF (`4` DSP nodes preserved in FP32).
 - **Shobdo Sense v2.0 (10 Modes + Loop-2 Region Head):** Loop-2 5-region accuracy **`82.13%`** (`0` leakage violations).
-- **Shobdo Ear (`ShobdoEar-FC22` Streaming ASR):** **`23.84 MB`** selective INT8 (`0` `ConvInteger`), **`7.13 ms`** per 320 ms chunk (**`0.0223` RTF**).
+- **Shobdo Ear (`ShobdoEar-FC22` Streaming ASR):** **`23.91 MB`** selective INT8 (`0` `ConvInteger`), **`8.26 ms`** per 320 ms chunk (**`0.0261` RTF**) | FLEURS-bn WER **`89.15%`** | SUBAK.KO `bn-BD` WER **`77.0%`**.
 - **Shobdo Read (`DBNet-Lite` + `SVTR-LCNet` OCR):** **`6.19 MB`** total INT8 (`0` SGM nodes), **`141.82 ms`** per 10-line page | UI CER **`1.74%`**, Printed CER **`2.56%`** vs Tesseract `13.45%`.
 
 ---
