@@ -123,12 +123,12 @@ class ShobdoEarFC22(nn.Module):
             if nk is not None:
                 nk_list.append(nk); nv_list.append(nv); nc_list.append(nc)
             if (idx + 1) in self.config.sc_ctc_layers:
-                logits_i = self.ctc_head(x)
-                probs_i = torch.softmax(logits_i, dim=-1)
+                logits_i = self.ctc_head(x).float()
+                probs_i = torch.softmax(logits_i, dim=-1).to(x.dtype)
                 x = x + self.sc_backproj(probs_i)
                 if return_inter:
                     inter_logp.append(F.log_softmax(logits_i, dim=-1))
-        log_probs = F.log_softmax(self.ctc_head(x), dim=-1)
+        log_probs = F.log_softmax(self.ctc_head(x).float(), dim=-1)
         if cache_k is not None:
             return log_probs, torch.stack(nk_list), torch.stack(nv_list), torch.stack(nc_list)
         if return_inter:

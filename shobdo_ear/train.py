@@ -130,12 +130,13 @@ def train_ear_fc22(
     if deadline_file and deadline_file.is_file():
         deadline = min(deadline, float(json.loads(deadline_file.read_text(encoding="utf-8"))["deadline"]))
 
-    warmup = max(200, steps // 12)
+    warmup = max(200, min(1000, steps // 10))
     tail_steps = {int(steps * 0.85), int(steps * 0.93), steps}
     tail_paths: list[Path] = []
     losses: list[float] = []
     best_wer = 1e9
     step = 0
+    bad_streak = 0
     model.train()
 
     while step < steps and not stop_flag["hit"] and time.time() < deadline and not (stop_file and stop_file.exists()):
@@ -149,52 +150,88 @@ def train_ear_fc22(
             max_t = ((max(len(x["mel"]) for x in items) + 7) // 8) * 8
             mel_arr = np.zeros((len(items), max_t, cfg.n_mels), dtype=np.float32)
             in_lens, tgts, tgt_lens = [], [], []
-            for bi, it in enumerate(items):
+            kept_n = 0
+            for it in items:
                 m = np.asarray(it["mel"], dtype=np.float32)
-                mel_arr[bi, : len(m)] = m
                 t_enc = max(1, len(m) // 8)
-                ids = it["ids"][: max(1, t_enc - 1)]
+                # Ensure CTC minimum length (len + adjacent repeats) strictly fits in t_enc
+                raw_ids = it["ids"]
+                ids = []
+                needed = 0
+                for tok in raw_ids:
+                    inc = 2 if (ids and ids[-1] == tok) else 1
+                    if needed + inc > t_enc:
+                        break
+                    ids.append(tok)
+                    needed += inc
+                if not ids:
+                    continue
+                mel_arr[kept_n, : len(m)] = m
                 in_lens.append(t_enc)
                 tgts.extend(ids)
                 tgt_lens.append(len(ids))
+                kept_n += 1
+            if kept_n < 2:
+                continue
+            mel_arr = mel_arr[:kept_n]
 
             mel_t = spec_augment(torch.from_numpy(mel_arr).to(dev), rng)
             tgt_t = torch.tensor(tgts, dtype=torch.long, device=dev)
             in_t = torch.tensor(in_lens, dtype=torch.long, device=dev)
             tl_t = torch.tensor(tgt_lens, dtype=torch.long, device=dev)
 
-            step += 1
-            sc = (step / warmup) if step <= warmup else (0.05 + 0.95 * 0.5 * (1.0 + math.cos(math.pi * (step - warmup) / max(steps - warmup, 1))))
+            sc = ((step + 1) / warmup) if step < warmup else (0.05 + 0.95 * 0.5 * (1.0 + math.cos(math.pi * (step - warmup) / max(steps - warmup, 1))))
             opt.param_groups[0]["lr"] = lr * sc
             opt.zero_grad(set_to_none=True)
             with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=amp_dtype is not None):
                 lp, inter = model(mel_t, return_inter=True)
                 loss = compute_ear_kd_loss(lp.float(), [x.float() for x in inter], tgt_t, in_t, tl_t)
-            if not math.isfinite(float(loss.item())):
+            loss_val = float(loss.item())
+            if not math.isfinite(loss_val):
+                bad_streak += 1
+                opt.zero_grad(set_to_none=True)
+                if bad_streak >= 25:
+                    raise RuntimeError(f"Ear training diverged: {bad_streak} consecutive non-finite losses at step {step}")
                 continue
             if scaler.is_enabled():
                 scaler.scale(loss).backward()
                 scaler.unscale_(opt)
-                torch.nn.utils.clip_grad_norm_(model.parameters(), 2.0)
-                scaler.step(opt)
+                gnorm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0))
+                if math.isfinite(gnorm):
+                    scaler.step(opt)
+                    bad_streak = 0
+                else:
+                    bad_streak += 1
                 scaler.update()
             else:
                 loss.backward()
-                torch.nn.utils.clip_grad_norm_(model.parameters(), 2.0)
+                gnorm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0))
+                if not math.isfinite(gnorm):
+                    bad_streak += 1
+                    opt.zero_grad(set_to_none=True)
+                    if bad_streak >= 25:
+                        raise RuntimeError(f"Ear training diverged: {bad_streak} consecutive non-finite grads at step {step}")
+                    continue
                 opt.step()
-            losses.append(float(loss.item()))
+                bad_streak = 0
+            step += 1
+            losses.append(loss_val)
+
+            if step % 250 == 0 or step == 1:
+                avg_l = sum(losses[-50:]) / min(len(losses), 50)
+                print(f"[ear-train] step={step}/{steps} loss={avg_l:.4f} gnorm={gnorm:.2f} lr={opt.param_groups[0]['lr']:.2e} elapsed={time.time()-t0:.1f}s", flush=True)
 
             if step in tail_steps:
                 tp = swa_dir / f"tail_{step:06d}.pt"
                 _atomic_save({"step": step, "model": {k: v.detach().cpu() for k, v in model.state_dict().items()}}, tp)
                 tail_paths.append(tp)
 
-            if step % max(1, steps // 10) == 0 or step == steps:
+            if step % max(1, min(1500, steps // 8)) == 0 or step == steps:
                 v_res = evaluate_ear_samples(model, val_samples[:160], pieces, dev)
                 if v_res["wer_pct"] < best_wer:
                     best_wer = v_res["wer_pct"]
                     _atomic_save({"config": cfg.to_dict(), "step": step, "val_wer": best_wer, "model": {k: v.cpu() for k, v in model.state_dict().items()}}, out_dir / "best.pt")
-                print(f"[ear-train] step={step}/{steps} loss={sum(losses[-50:])/min(len(losses),50):.4f} val_cer={v_res['cer_pct']}% val_wer={v_res['wer_pct']}% elapsed={time.time()-t0:.1f}s", flush=True)
+                print(f"[ear-eval] step={step}/{steps} loss={sum(losses[-50:])/min(len(losses),50):.4f} val_cer={v_res['cer_pct']}% val_wer={v_res['wer_pct']}% best_wer={best_wer:.2f}% elapsed={time.time()-t0:.1f}s", flush=True)
                 model.train()
 
     if len(tail_paths) >= 2:
