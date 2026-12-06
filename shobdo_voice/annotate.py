@@ -9,7 +9,7 @@ import torch
 from .align import ALIGNER_MODEL, AlignmentSettings, PhoneRecognizer, align_utterance
 from .config import ANNOTATION_VERSION, Config
 from .journal import add_args, append, atomic_json, atomic_jsonl, file_hash, read_jsonl, recover
-from .text import PHONE_SET, SYMBOL_TO_ID, UNK, VOICELESS, VOWEL_SET, Phonemized, frontend_fingerprint, phonemize
+from .text import PHONE_SET, PHONE_SET_V2, SYMBOL_TO_ID, SYMBOL_TO_ID_V2, UNK, VOICELESS, VOWEL_SET, Phonemized, frontend_fingerprint, phonemize
 
 SPLITS, FRICATIVES = ("train", "validation", "test"), frozenset("Ss")
 _QC_KEYS = ("token_probability_mean", "weak_phone_fraction", "max_phone_frames", "one_frame_phone_fraction",
@@ -28,17 +28,18 @@ def load_acoustic_rows(features, split, config):
 
 def text_key(text): return hashlib.sha256(text.strip().encode()).hexdigest()
 
-def phonemize_texts(rows, cache, workers=16, log=print, mode="phonological"):
-    known = {r["text_hash"]: Phonemized(tuple(r["symbols"]), tuple(SYMBOL_TO_ID[s] for s in r["symbols"]),
+def phonemize_texts(rows, cache, workers=16, log=print, mode="phonological", rules="v1", schema=1, normalize=False):
+    sym_map = SYMBOL_TO_ID_V2 if schema == 2 else SYMBOL_TO_ID
+    known = {r["text_hash"]: Phonemized(tuple(r["symbols"]), tuple(sym_map[s] for s in r["symbols"]),
                                         tuple(r["weight"]), tuple(r["unknown"])) for r in recover(cache)}
     todo = {}
     for r in rows:
         if r["text_hash"] != text_key(r["text"]): raise ValueError(f"text hash mismatch for {r['id']}")
         if r["text_hash"] not in known: todo[r["text_hash"]] = r["text"]
     if todo:
-        log(f"phonemizing {len(todo)} distinct texts")
+        log(f"phonemizing {len(todo)} distinct texts (rules={rules}, schema={schema}, normalize={normalize})")
         with cache.open("a", encoding="utf-8") as stream, concurrent.futures.ThreadPoolExecutor(workers) as pool:
-            for key, res in zip(todo, pool.map(lambda t: phonemize(t, mode=mode), todo.values())):
+            for key, res in zip(todo, pool.map(lambda t: phonemize(t, mode=mode, rules=rules, schema=schema, normalize=normalize), todo.values())):
                 known[key] = res
                 append(stream, {"text_hash": key, "symbols": list(res.symbols), "weight": list(res.weight), "unknown": list(res.unknown)}, sync=False)
     return known
@@ -87,6 +88,7 @@ def main():
         ("--dataset-revision", dict(required=True)), ("--config", dict(type=Path)), ("--device", dict(default="cuda")),
         ("--splits", dict(nargs="+", default=list(SPLITS), choices=SPLITS)), ("--limit", dict(type=int)),
         ("--resume", dict(action="store_true")), ("--mode", dict(choices=("phonological", "naive"), default="phonological")),
+        ("--rules", dict(choices=("v1", "v2"), default="v1")), ("--normalize", dict(action="store_true")),
         ("--min-pause-frames", dict(type=int, default=AlignmentSettings.min_pause_frames)),
         ("--max-weak-phone-fraction", dict(type=float, default=0.25)), ("--min-token-probability", dict(type=float, default=0.5)),
         ("--max-phone-frames", dict(type=int, default=70)), ("--min-vowel-voiced", dict(type=float, default=0.5)),
@@ -98,8 +100,10 @@ def main():
     log = lambda msg: print(json.dumps({"elapsed": round(time.time() - t0, 1), "message": msg}), flush=True)
     rows = {s: load_acoustic_rows(a.features, s, cfg)[:a.limit or None] for s in a.splits}
     recognizer = PhoneRecognizer(a.device, local_files_only=False)
+    fp_fe = frontend_fingerprint(cfg.schema_version)
     identity = {
-        "annotation_version": ANNOTATION_VERSION, "acoustic": cfg.acoustic_fingerprint, "frontend": frontend_fingerprint(), "mode": a.mode,
+        "annotation_version": ANNOTATION_VERSION, "acoustic": cfg.acoustic_fingerprint, "frontend": fp_fe, "mode": a.mode,
+        "rules": a.rules, "normalize": bool(a.normalize), "schema_version": cfg.schema_version,
         "aligner": {"model": ALIGNER_MODEL, "revision": recognizer.revision}, "alignment": settings.to_dict(),
         "dataset_revision": a.dataset_revision, "limit": a.limit, "sources": {s: file_hash(a.features / f"{s}.jsonl") for s in a.splits},
     }
@@ -111,7 +115,7 @@ def main():
             raise ValueError("front end, aligner, settings or sources changed: these annotations are stale; use a new directory")
     atomic_json(meta_path, {"identity": identity, "fingerprint": fp, "complete": False})
     (a.output / "raw").mkdir(exist_ok=True)
-    phonemes = phonemize_texts([r for s in a.splits for r in rows[s]], a.output / "phonemes.jsonl", log=log, mode=a.mode)
+    phonemes = phonemize_texts([r for s in a.splits for r in rows[s]], a.output / "phonemes.jsonl", log=log, mode=a.mode, rules=a.rules, schema=cfg.schema_version, normalize=a.normalize)
     hashes = {s: {r["text_hash"] for r in rows[s]} for s in a.splits}
     for i, s1 in enumerate(a.splits):
         for s2 in a.splits[i + 1:]:
@@ -164,13 +168,14 @@ def main():
                      "path": r["path"], "frames": r["frames"], "symbols": " ".join(res.symbols), "tokens": list(res.ids),
                      "weight": list(res.weight), "durations": durs, "unknown": list(res.unknown), "qc": rec["qc"],
                      "provenance": {**r.get("provenance", {}), "dataset_revision": a.dataset_revision},
-                     "acoustic": cfg.acoustic_fingerprint, "frontend": frontend_fingerprint(), "mode": a.mode, "annotation": fp}
+                     "acoustic": cfg.acoustic_fingerprint, "frontend": fp_fe, "mode": a.mode, "annotation": fp}
             if sum(durs) != r["frames"] or len(durs) != len(res.ids): raise RuntimeError(f"durations of {r['id']} do not match its frames/tokens")
             if reasons := gate(entry, limits):
                 rejected.append({"id": r["id"], "speaker": r["speaker"], "text": r["text"], "reasons": reasons, "qc": rec["qc"]}); continue
             accepted.append(entry)
+            pset = PHONE_SET_V2 if cfg.schema_version == 2 else PHONE_SET
             for sym, nf in zip(res.symbols, durs):
-                if sym in PHONE_SET or sym == UNK: phone_frames[r["speaker"]][sym].append(nf)
+                if sym in pset or sym == UNK: phone_frames[r["speaker"]][sym].append(nf)
                 else: pause_tokens[sym] += 1; pause_nonzero[sym] += nf > 0
         atomic_jsonl(a.output / f"{s}.jsonl", accepted); atomic_jsonl(a.output / f"{s}.rejected.jsonl", rejected)
         summary["splits"][s] = {

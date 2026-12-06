@@ -154,13 +154,14 @@ def main() -> None:
     n_params = sum(p.numel() for p in model.parameters())
     model.to(device)
 
-    val_ds = SenseDataset(args.data_dir / "validation.jsonl", sp, cfg.max_src_len, cfg.max_tgt_len)
+    schema_ver = 2 if cfg.src_vocab_size >= 197 else 1
+    val_ds = SenseDataset(args.data_dir / "validation.jsonl", sp, cfg.max_src_len, cfg.max_tgt_len, schema=schema_ver)
     val_loader = DataLoader(val_ds, batch_sampler=LengthBucketBatchSampler(val_ds.rows, args.batch_size, args.seed, False), num_workers=0, pin_memory=True, collate_fn=collate_sense)
     if args.streaming:
-        train_ds = StreamingJsonlSenseDataset(args.data_dir / "train.jsonl", sp, cfg.max_src_len, cfg.max_tgt_len)
+        train_ds = StreamingJsonlSenseDataset(args.data_dir / "train.jsonl", sp, cfg.max_src_len, cfg.max_tgt_len, schema=schema_ver)
         train_loader = DataLoader(train_ds, batch_size=args.batch_size, num_workers=0, pin_memory=True, collate_fn=collate_sense)
     else:
-        train_ds = SenseDataset(args.data_dir / "train.jsonl", sp, cfg.max_src_len, cfg.max_tgt_len)
+        train_ds = SenseDataset(args.data_dir / "train.jsonl", sp, cfg.max_src_len, cfg.max_tgt_len, schema=schema_ver)
         train_loader = DataLoader(train_ds, batch_sampler=LengthBucketBatchSampler(train_ds.rows, args.batch_size, args.seed, True), num_workers=0, pin_memory=True, collate_fn=collate_sense)
 
     enc_params = list(model.encoder.parameters()); enc_ids = {id(p) for p in enc_params}
@@ -192,22 +193,32 @@ def main() -> None:
             "rng_torch": torch.get_rng_state(),
         }, args.output / tag)
 
+    reg_cls_w = torch.tensor([1.0, 1.15, 1.0, 1.5, 1.5], device=device)
     while step < args.steps and not stop_requested["flag"]:
         for batch in train_loader:
             micro += 1
             s_ids, s_feats, s_mask, d_in, labels, tok_w = (batch[k].to(device, non_blocking=True) for k in ("src_ids", "src_feats", "src_mask", "dec_in", "labels", "tok_w"))
+            reg_y = batch["region_id"].to(device, non_blocking=True)
             valid_n, tok_w_f = (labels != -100).sum().clamp_min(1), tok_w.reshape(-1)
             ce = lambda lg: (F.cross_entropy(lg.reshape(-1, lg.size(-1)), labels.reshape(-1), ignore_index=-100, label_smoothing=0.05, reduction="none") * tok_w_f).sum() / valid_n
             with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=use_amp):
+                reg_loss = 0.0
                 if args.rdrop_alpha > 0.0 and step >= args.warmup:
-                    l2_all = model(*(torch.cat((t, t), dim=0) for t in (s_ids, s_feats, s_mask, d_in)))
+                    l2_all, reg_all, _ = model(*(torch.cat((t, t), dim=0) for t in (s_ids, s_feats, s_mask, d_in)), return_aux=True)
                     bsz = s_ids.shape[0]; l1, l2 = l2_all[:bsz].float(), l2_all[bsz:].float()
                     valid = (labels != -100).reshape(-1)
                     lp1, lp2 = F.log_softmax(l1.reshape(-1, l1.size(-1))[valid], dim=-1), F.log_softmax(l2.reshape(-1, l2.size(-1))[valid], dim=-1)
                     kl = 0.5 * (F.kl_div(lp1, lp2.exp(), reduction="batchmean") + F.kl_div(lp2, lp1.exp(), reduction="batchmean"))
-                    loss = (0.5 * (ce(l1) + ce(l2)) + args.rdrop_alpha * min(1.0, (step - args.warmup + 1) / max(args.warmup, 1)) * kl) / args.grad_accum
+                    base_loss = 0.5 * (ce(l1) + ce(l2)) + args.rdrop_alpha * min(1.0, (step - args.warmup + 1) / max(args.warmup, 1)) * kl
+                    reg_lg = reg_all[:bsz].float()
                 else:
-                    loss = ce(model(s_ids, s_feats, s_mask, d_in).float()) / args.grad_accum
+                    lg, reg_lg, _ = model(s_ids, s_feats, s_mask, d_in, return_aux=True)
+                    base_loss = ce(lg.float())
+                if args.region_loss_weight > 0.0 and (reg_y >= 0).any():
+                    rm = reg_y >= 0
+                    rce = F.cross_entropy(reg_lg[rm].float(), reg_y[rm], weight=reg_cls_w, reduction="none")
+                    reg_loss = args.region_loss_weight * (((1.0 - torch.exp(-rce)) ** 1.5) * rce).mean()
+                loss = (base_loss + reg_loss) / args.grad_accum
             loss_val = float(loss.item())
             if not math.isfinite(loss_val):
                 raise RuntimeError(f"Non-finite training loss at step {step} micro {micro}: {loss_val}")

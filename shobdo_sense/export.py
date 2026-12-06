@@ -193,11 +193,14 @@ def export_int8_onnx(model: ShobdoSenseModel, sp: spm.SentencePieceProcessor, ex
 
     export_tokenizer_json(sp, export_dir / "shobdo-sense-tokenizer.json")
     es, ds = enc_int8.stat().st_size, dec_int8.stat().st_size
+    schema_ver = 2 if c.src_vocab_size >= 197 else 1
     meta = {
-        "model": "shobdo-sense", "version": "0.3", "config": c.to_dict(), "frontend": frontend_meta(),
+        "model": "shobdo-sense", "version": "0.3", "config": c.to_dict(), "frontend": frontend_meta(schema_ver),
         "encoder_file": enc_int8.name, "decoder_file": dec_int8.name, "tokenizer_file": "shobdo-sense-tokenizer.json",
         "encoder_mb": round(es / 1e6, 2), "decoder_mb": round(ds / 1e6, 2), "total_mb": round((es + ds) / 1e6, 2),
     }
+    if schema_ver == 2:
+        meta["version"] = "2.0"
     (export_dir / "shobdo-sense-meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     onnx_decode, parity, tot_ms, tot_tok = make_onnx_decoder(export_dir, c, sp, threads=1), [], 0.0, 0
     for mode, text in ((MODE_BN, "ami banglay gan gai"), (MODE_MIX, "kal amar office e meeting ache"), (MODE_DIALECT, "তোর নাম কিতা?"), (MODE_FIX, "আমি আজ সকালে বারি যাব।")):

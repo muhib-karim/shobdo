@@ -61,7 +61,7 @@ echo "[shobdo-wave] Uploading source tarball ($(du -h "${SRC_TAR}" | cut -f1))..
 colab --config "${SLOT_CFG}" upload -s "${SESSION_NAME}" "${SRC_TAR}" /content/shobdo_src.tar.gz </dev/null
 
 echo "[shobdo-wave] Extracting repo and running ${SCRIPT_REL}..."
-colab --config "${SLOT_CFG}" exec -s "${SESSION_NAME}" --timeout 600 </dev/null <<PYEOF
+colab --config "${SLOT_CFG}" exec -s "${SESSION_NAME}" --timeout 1800 </dev/null <<PYEOF
 import os, subprocess, sys, tarfile, threading, time
 os.makedirs("/content/shobdo/repo", exist_ok=True)
 with tarfile.open("/content/shobdo_src.tar.gz", "r:gz") as tf:
@@ -94,6 +94,7 @@ PYEOF
 
 IFS=',' read -ra FILES <<< "${JSON_CSV}"
 for f in "${FILES[@]}"; do
+  mkdir -p "$(dirname "${OUT_DIR}/${f}")"
   echo "[shobdo-wave] Downloading /content/shobdo/out/${f} -> ${OUT_DIR}/${f}"
   colab --config "${SLOT_CFG}" download -s "${SESSION_NAME}" "/content/shobdo/out/${f}" "${OUT_DIR}/${f}" </dev/null
 done

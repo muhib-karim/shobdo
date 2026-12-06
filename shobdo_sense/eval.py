@@ -98,7 +98,8 @@ def _mix_logit_bias(sp: spm.SentencePieceProcessor, src: str, device: torch.devi
 
 def predict_one(model: ShobdoSenseModel, sp: spm.SentencePieceProcessor, src: str, mode: str, device: torch.device,
                 beam_size: int = 4, n_loops: int | None = None) -> str:
-    s_ids, s_feats = encode_source(src, mode, model.config.max_src_len)
+    schema = 2 if model.config.src_vocab_size >= 197 else 1
+    s_ids, s_feats = encode_source(src, mode, model.config.max_src_len, schema=schema)
     t_ids = torch.tensor([s_ids], dtype=torch.long, device=device)
     t_feats, t_mask = torch.tensor([s_feats], dtype=torch.float32, device=device), torch.ones((1, len(s_ids)), device=device)
     bias = _mix_logit_bias(sp, src, device) if mode == MODE_MIX else None

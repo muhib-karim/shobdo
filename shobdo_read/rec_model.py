@@ -61,6 +61,13 @@ class SVTRLCNetRec(nn.Module):
 
     def encode_sequence(self, x: torch.Tensor) -> torch.Tensor:
         feat = self.cnn(x).mean(dim=2).transpose(1, 2)  # [B, W', D]
+        t, d = feat.shape[1], feat.shape[2]
+        pos = torch.arange(t, device=feat.device, dtype=torch.float32)[:, None]
+        div = torch.exp(torch.arange(0, d, 2, device=feat.device, dtype=torch.float32) * (-math.log(10000.0) / d))
+        pe = torch.zeros(1, t, d, device=feat.device, dtype=feat.dtype)
+        pe[0, :, 0::2] = torch.sin(pos * div).to(feat.dtype)
+        pe[0, :, 1::2] = torch.cos(pos * div).to(feat.dtype)
+        feat = feat + pe
         for blk in self.global_blocks:
             feat = blk(feat)
         return self.norm(feat)

@@ -26,6 +26,7 @@ except ImportError:
     IterableDataset = object
 
 _DIALECT_REG_SYMS = ("[Barishal]", "[Chittagong]", "[Mymensingh]", "[Noakhali]", "[Sylhet]")
+_REGION_TO_IDX = {"Barishal": 0, "Chittagong": 1, "Mymensingh": 2, "Noakhali": 3, "Sylhet": 4}
 _DIALECT_REG_W, _DIALECT_BN_W, _DIALECT_GLOSS_W = 5.0, 2.0, 0.5
 
 
@@ -55,9 +56,16 @@ def export_tokenizer_json(sp: spm.SentencePieceProcessor, out_path: Path) -> Non
     }, ensure_ascii=False), encoding="utf-8")
 
 
-def _encode_row(r: dict, sp, max_src: int, max_tgt: int, reg_ids: set[int], pipe_id: int) -> dict:
-    s_ids, s_feats = encode_source(r["src"], r["mode"], max_src)
+def _encode_row(r: dict, sp, max_src: int, max_tgt: int, reg_ids: set[int], pipe_id: int, schema: int = 1) -> dict:
+    s_ids, s_feats = encode_source(r["src"], r["mode"], max_src, schema=schema)
     lbl = sp.encode(r["tgt"], out_type=int)[: max_tgt - 1] + [1]
+    reg_id = _REGION_TO_IDX.get(str(r.get("region") or "").strip(), -1)
+    if reg_id < 0 and r["mode"] == MODE_DIALECT:
+        tgt_s = str(r.get("tgt") or "")
+        for rname, ridx in _REGION_TO_IDX.items():
+            if tgt_s.startswith(f"[{rname}]"):
+                reg_id = ridx
+                break
     if r["mode"] == MODE_DIALECT:
         w = [float(_DIALECT_BN_W)] * len(lbl)
         if pipe_id >= 0 and pipe_id in lbl:
@@ -76,28 +84,30 @@ def _encode_row(r: dict, sp, max_src: int, max_tgt: int, reg_ids: set[int], pipe
             "src_feats": np.asarray(s_feats, dtype=np.uint8),
             "labels": np.asarray(lbl, dtype=np.int16),
             "tok_w": np.asarray(w, dtype=np.float32),
+            "region_id": reg_id,
         }
-    return {"src_ids": s_ids, "src_feats": s_feats, "labels": lbl, "tok_w": w}
+    return {"src_ids": s_ids, "src_feats": s_feats, "labels": lbl, "tok_w": w, "region_id": reg_id}
 
 
 class SenseDataset(Dataset):
     """RAM pre-encoded dataset for fast GPU training on <=500k rows."""
 
-    def __init__(self, jsonl_path: Path, sp: spm.SentencePieceProcessor, max_src: int = 256, max_tgt: int = 256):
+    def __init__(self, jsonl_path: Path, sp: spm.SentencePieceProcessor, max_src: int = 256, max_tgt: int = 256, schema: int = 1):
         self.rows = [json.loads(l) for l in jsonl_path.read_text(encoding="utf-8").splitlines() if l.strip()]
-        self.max_src, self.max_tgt, t0 = max_src, max_tgt, time.time()
+        self.max_src, self.max_tgt, self.schema, t0 = max_src, max_tgt, schema, time.time()
         unk_id = sp.unk_id()
         reg_ids = {sp.piece_to_id(s) for s in _DIALECT_REG_SYMS} - {unk_id}
         pipe_id = sp.piece_to_id("|")
         if pipe_id == unk_id:
             pipe_id = -1
-        self.src_ids, self.src_feats, self.labels, self.tok_w = [], [], [], []
+        self.src_ids, self.src_feats, self.labels, self.tok_w, self.region_ids = [], [], [], [], []
         for r in self.rows:
-            item = _encode_row(r, sp, max_src, max_tgt, reg_ids, pipe_id)
+            item = _encode_row(r, sp, max_src, max_tgt, reg_ids, pipe_id, schema=schema)
             self.src_ids.append(item["src_ids"])
             self.src_feats.append(item["src_feats"])
             self.labels.append(item["labels"])
             self.tok_w.append(item["tok_w"])
+            self.region_ids.append(item["region_id"])
         print(f"Pre-encoded {len(self.rows):,} rows from {jsonl_path.name} in {time.time() - t0:.1f}s", flush=True)
 
     def __len__(self) -> int:
@@ -106,7 +116,7 @@ class SenseDataset(Dataset):
     def __getitem__(self, idx: int) -> dict:
         return {
             "src_ids": self.src_ids[idx], "src_feats": self.src_feats[idx],
-            "labels": self.labels[idx], "tok_w": self.tok_w[idx],
+            "labels": self.labels[idx], "tok_w": self.tok_w[idx], "region_id": self.region_ids[idx],
         }
 
 
@@ -114,9 +124,9 @@ class StreamingJsonlSenseDataset(IterableDataset):
     """Zero-RAM-preload streaming JSONL/Parquet shard dataset for 4M+ scale and DDP sharding."""
 
     def __init__(self, shard_paths: Path | list[Path], sp, max_src: int = 256, max_tgt: int = 256,
-                 rank: int = 0, world_size: int = 1):
+                 rank: int = 0, world_size: int = 1, schema: int = 1):
         self.paths = [shard_paths] if isinstance(shard_paths, (str, Path)) else list(shard_paths)
-        self.sp, self.max_src, self.max_tgt = sp, max_src, max_tgt
+        self.sp, self.max_src, self.max_tgt, self.schema = sp, max_src, max_tgt, schema
         self.rank, self.world_size = int(rank), max(1, int(world_size))
         unk_id = sp.unk_id()
         self._reg_ids = {sp.piece_to_id(s) for s in _DIALECT_REG_SYMS} - {unk_id}
@@ -142,7 +152,7 @@ class StreamingJsonlSenseDataset(IterableDataset):
         for path in self.paths:
             for row in self._iter_rows(Path(path)):
                 if idx % self.world_size == self.rank:
-                    yield _encode_row(row, self.sp, self.max_src, self.max_tgt, self._reg_ids, self._pipe_id)
+                    yield _encode_row(row, self.sp, self.max_src, self.max_tgt, self._reg_ids, self._pipe_id, schema=self.schema)
                 idx += 1
 
 
@@ -169,7 +179,8 @@ def collate_sense(batch: list[dict]) -> dict:
             dec_in[i, 1:lt] = torch.as_tensor(lb[:-1], dtype=torch.long)
         labels[i, :lt] = torch.as_tensor(lb, dtype=torch.long)
         tok_w[i, :lt] = torch.as_tensor(x["tok_w"], dtype=torch.float32)
-    return {"src_ids": src_ids, "src_feats": src_feats, "src_mask": src_mask, "dec_in": dec_in, "labels": labels, "tok_w": tok_w}
+    region_id = torch.tensor([int(x.get("region_id", -1)) for x in batch], dtype=torch.long)
+    return {"src_ids": src_ids, "src_feats": src_feats, "src_mask": src_mask, "dec_in": dec_in, "labels": labels, "tok_w": tok_w, "region_id": region_id}
 
 
 class LengthBucketBatchSampler:

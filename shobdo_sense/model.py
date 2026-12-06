@@ -243,11 +243,16 @@ class ShobdoSenseModel(nn.Module):
             self.tgt_emb.weight.data[self.config.pad_id].zero_()
         return {"copied_decoder_layers": len(self.decoder_blocks), "matched_vocab_embeddings": matched}
 
-    def forward(self, src_ids: torch.Tensor, src_feats: torch.Tensor, src_mask: torch.Tensor, dec_in_ids: torch.Tensor) -> torch.Tensor:
-        enc_out, x, t = self.encoder(src_ids, src_feats, src_mask), self.drop(self.tgt_emb(dec_in_ids)), dec_in_ids.shape[1]
+    def forward(self, src_ids: torch.Tensor, src_feats: torch.Tensor, src_mask: torch.Tensor, dec_in_ids: torch.Tensor, *, return_aux: bool = False):
+        if return_aux:
+            enc_out, reg_logits, halt_logits = self.encoder(src_ids, src_feats, src_mask, return_aux=True)
+        else:
+            enc_out, reg_logits, halt_logits = self.encoder(src_ids, src_feats, src_mask), None, None
+        x, t = self.drop(self.tgt_emb(dec_in_ids)), dec_in_ids.shape[1]
         causal = torch.triu(torch.full((t, t), -1e4, device=x.device, dtype=x.dtype), diagonal=1)[None, None]
         for blk in self.decoder_blocks: x = blk.forward_train(x, enc_out, src_mask, causal, self.dec_rope_cos, self.dec_rope_sin)
-        return self.lm_head(self.dec_final_norm(x))
+        logits = self.lm_head(self.dec_final_norm(x))
+        return (logits, reg_logits, halt_logits) if return_aux else logits
 
     def _init_decode(self, src_ids: torch.Tensor, src_feats: torch.Tensor, src_mask: torch.Tensor, n_loops: int | None = None):
         enc_out = self.encoder(src_ids, src_feats, src_mask, n_loops=n_loops)

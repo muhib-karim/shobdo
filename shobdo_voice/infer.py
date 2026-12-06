@@ -11,13 +11,15 @@ from .text import frontend_fingerprint, phonemize
 def load_model(path, device="cpu"):
     state = torch.load(path, map_location="cpu", weights_only=True)
     if state.get("format_version") != CHECKPOINT_FORMAT: raise ValueError("unsupported checkpoint format")
-    if state["frontend"]["fingerprint"] != frontend_fingerprint(): raise ValueError("checkpoint was trained with a different phoneme inventory/front end")
-    model = ShobdoVoice(Config.from_dict(state["config"]))
+    cfg = Config.from_dict(state["config"])
+    if state["frontend"]["fingerprint"] != frontend_fingerprint(cfg.schema_version): raise ValueError("checkpoint was trained with a different phoneme inventory/front end")
+    model = ShobdoVoice(cfg)
     model.load_state_dict(state["model"], strict=True)
     return model.to(device).eval()
 
 def speak(model, text, voice, speed=1.0, pitch_shift=0.0, seed=0, pitch_range=1.0, polish=Polish(), mode="phonological"):
-    device, cfg, phones = next(model.parameters()).device, model.config, phonemize(text, mode=mode)
+    device, cfg = next(model.parameters()).device, model.config
+    phones = phonemize(text, mode=mode, rules="v2" if cfg.schema_version == 2 else "v1", schema=cfg.schema_version, normalize=(cfg.schema_version == 2))
     if len(phones) > cfg.max_tokens: raise ValueError("text is too long for one utterance; split it into sentences")
     if voice not in cfg.speakers: raise ValueError(f"unknown voice {voice!r}; this model has {cfg.speakers}")
     t = lambda x: torch.tensor([x], device=device)

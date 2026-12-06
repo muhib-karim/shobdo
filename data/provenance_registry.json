@@ -343,6 +343,24 @@
       "notes": "14,383 handwritten Bengali OCR lines."
     },
     {
+      "id": "rifathridoy/bengali-ocr-synthetic",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/rifathridoy/bengali-ocr-synthetic",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "30k clean synthetic Bengali OCR line images (27,007 train / 2,993 test)."
+    },
+    {
+      "id": "Reza2kn/bangla-ocr-double-benchmark",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/Reza2kn/bangla-ocr-double-benchmark",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "13,338 CC-BY-4.0 Bengali OCR benchmark lines (6,669 BN-HTRd handwritten + 6,669 Bongabdo)."
+    },
+    {
       "id": "google-fonts/bengali-ofl-12",
       "kind": "font",
       "spdx": "OFL-1.1",

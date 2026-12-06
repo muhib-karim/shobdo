@@ -6,9 +6,10 @@ from torch.nn.utils.rnn import pad_sequence
 
 from .journal import read_jsonl
 from .sampler import SpeakerBalancedBucketSampler
-from .text import PHONE_IDS, SYMBOL_TO_ID, VOWELS, frontend_fingerprint
+from .text import PHONE_IDS, PHONE_IDS_V2, SYMBOL_TO_ID, SYMBOL_TO_ID_V2, VOWELS, VOWELS_V2, frontend_fingerprint
 
 VOWEL_IDS = frozenset(SYMBOL_TO_ID[v] for v in VOWELS)
+VOWEL_IDS_V2 = frozenset(SYMBOL_TO_ID_V2[v] for v in VOWELS_V2)
 
 def continuous_pitch(pitch, voiced, default=0.0, window=5, tolerance=0.45):
     """Reject octave-jump outliers and linearly interpolate unvoiced/untrusted frames -> (curve, trusted)."""
@@ -39,7 +40,9 @@ class AnnotatedDataset:
         self.fingerprint = hashlib.sha256(self.manifest.read_bytes()).hexdigest()
         self.rows, self.config = read_jsonl(self.manifest), config
         if not self.rows: raise ValueError("empty dataset")
-        frontend, seen = frontend_fingerprint(), set()
+        frontend, seen = frontend_fingerprint(config.schema_version), set()
+        phone_ids = PHONE_IDS_V2 if config.schema_version == 2 else PHONE_IDS
+        self._vowel_ids = VOWEL_IDS_V2 if config.schema_version == 2 else VOWEL_IDS
         for r in self.rows:
             toks, durs, rid = r["tokens"], r.get("durations"), r["id"]
             for bad, msg in (
@@ -48,7 +51,7 @@ class AnnotatedDataset:
                 (r.get("annotation") != self.annotation, "manifest rows come from a different annotation run"),
                 (len(toks) != len(durs) or len(toks) != len(r["weight"]), f"token/duration length mismatch: {rid}"),
                 (sum(durs) != r["frames"] or min(durs) < 0, f"durations do not cover the frames exactly: {rid}"),
-                (any(d < 1 for t, d in zip(toks, durs) if t in PHONE_IDS), f"phoneme without frames: {rid}"),
+                (any(d < 1 for t, d in zip(toks, durs) if t in phone_ids), f"phoneme without frames: {rid}"),
                 (not 0 < len(toks) <= config.max_tokens or not 0 < r["frames"] <= config.max_frames, f"utterance exceeds model limits: {rid}"),
                 (max(toks) >= config.vocab_size or min(toks) < 1 or r["speaker"] not in config.speakers, f"invalid token or speaker: {rid}"),
                 (rid in seen, "duplicate IDs in manifest"),
@@ -76,7 +79,7 @@ class AnnotatedDataset:
         pitch, trusted = continuous_pitch(stored["prosody"][:, 0], stored["prosody"][:, 1])
         voiced = stored["prosody"][:, 1]
         if self.voiced_vowels:
-            vowel = torch.repeat_interleave(torch.tensor([tok in VOWEL_IDS for tok in row["tokens"]]), torch.tensor(row["durations"]))
+            vowel = torch.repeat_interleave(torch.tensor([tok in self._vowel_ids for tok in row["tokens"]]), torch.tensor(row["durations"]))
             voiced = torch.maximum(voiced, vowel.to(voiced.dtype))
         item = {
             "tokens": torch.tensor(row["tokens"], dtype=torch.long), "weight": torch.tensor(row["weight"], dtype=torch.long),
