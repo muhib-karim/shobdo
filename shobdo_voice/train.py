@@ -1,6 +1,6 @@
 # Adapted from tiny-voca (Apache-2.0) and Alpa (Apache-2.0). Spectral + adversarial GAN trainer.
 """Training on validated shobdo_voice.annotate durations (multi-res STFT/mel + waveform GAN critics)."""
-import argparse, json, math, os, time
+import argparse, json, math, os, signal, time
 from collections import defaultdict
 from pathlib import Path
 import torch
@@ -185,7 +185,7 @@ def _build_parser():
         ("--crop-samples", dict(type=int, default=8192)), ("--crops", dict(type=int, default=2)), ("--teacher-hold", dict(type=int, default=3000)),
         ("--teacher-ramp", dict(type=int, default=7000)), ("--teacher-final", dict(type=float, default=0.0)), ("--subset", dict(type=int)),
         ("--validation-size", dict(type=int, default=32)), ("--save-every", dict(type=int, default=1000)), ("--keep-every", dict(type=int, default=10000)),
-        ("--log-every", dict(type=int, default=10)), ("--seed", dict(type=int, default=20261113)), ("--max-seconds", dict(type=float, default=3600)),
+        ("--log-every", dict(type=int, default=10)), ("--seed", dict(type=int, default=20261113)), ("--max-seconds", dict(type=float, default=3600)), ("--max-minutes", dict(type=float, default=0.0)),
         ("--deadline-file", dict(type=Path)), ("--deadline-margin", dict(type=float, default=300)), ("--resume", dict(type=Path)),
         ("--init-from", dict(type=Path)), ("--new-data", dict(action="store_true")), ("--stop-file", dict(type=Path)),
         ("--recorded-voicing", dict(action="store_true")), ("--no-preload", dict(action="store_true")), ("--max-parameters", dict(type=int, default=5_000_000)),
@@ -200,6 +200,14 @@ def main():
         (bool(a.resume and a.init_from), "--init-from starts a new run; --resume continues one"),
     ):
         if bad: p.error(msg)
+    if a.max_minutes and a.max_minutes > 0:
+        a.max_seconds = min(a.max_seconds, a.max_minutes * 60.0)
+    sigterm_received = {"flag": False}
+
+    def _on_sigterm(_sig, _frame):
+        sigterm_received["flag"] = True
+
+    signal.signal(signal.SIGTERM, _on_sigterm)
     budget = {"deadline": float(json.loads(a.deadline_file.read_text())["deadline"]) - a.deadline_margin if a.deadline_file else math.inf, "checked": time.time()}
     def deadline():
         if a.deadline_file and time.time() - budget["checked"] > 30:
@@ -265,10 +273,12 @@ def main():
     win, wsteps, wstart = defaultdict(float), 0, time.monotonic()
     while step < a.steps:
         metrics = optimize_step(system, critics, optimizer, critic_opt, collate([train[pool[i]] for i in sampler.next()], a.device), step, recipe)
+        if not math.isfinite(metrics["loss"]):
+            raise RuntimeError(f"Non-finite loss at step {step}: {metrics['loss']}")
         step += 1; wsteps += 1
         for k, v in metrics.items(): win[k] += v
         elapsed = time.monotonic() - start
-        stop = elapsed >= a.max_seconds or step == a.steps or time.time() >= deadline() or (a.stop_file is not None and a.stop_file.exists())
+        stop = elapsed >= a.max_seconds or step == a.steps or time.time() >= deadline() or sigterm_received["flag"] or (a.stop_file is not None and a.stop_file.exists())
         retain = step == a.gan_start or step % a.keep_every == 0
         save = step % a.save_every == 0 or stop or retain
         if step % a.log_every == 0 or save:

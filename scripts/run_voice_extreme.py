@@ -79,11 +79,18 @@ def main():
          ["--config", lite_cfg_path, *common_hi, "--learning-rate", "1.5e-4", "--warmup", "200", "--lr-half-life", "50000", "--teacher-hold", "0",
           "--teacher-ramp", "1", "--teacher-final", "0.0", "--gan-start", "10000", "--gan-ratio", "0.5", "--gan-ramp", "2500", "--save-every", "2500", "--keep-every", "5000", "--log-every", "500", "--max-seconds", "7200"]),
     ]
+    deadline_file = OUT / "deadline.json"
+    stop_file = OUT / "stop.flag"
+    resilience_flags = ["--no-preload", "--stop-file", str(stop_file)]
+    if deadline_file.is_file():
+        resilience_flags.extend(["--deadline-file", str(deadline_file)])
+
     for key, rdir, marker, ann, init, steps, extra in train_jobs:
         if not (rdir / marker).exists():
+            resume_args = ["--resume", str(rdir / "last.pt")] if (rdir / "last.pt").is_file() else ["--init-from", str(init)]
             summary["timings_s"][key] = run_cmd([
                 sys.executable, "-m", "shobdo_voice.train", "--train", OUT / ann / "train.jsonl",
-                "--validation", OUT / ann / "validation.jsonl", "--output", rdir, "--init-from", init, "--steps", steps, *extra,
+                "--validation", OUT / ann / "validation.jsonl", "--output", rdir, *resume_args, "--steps", steps, *resilience_flags, *extra,
             ], key)
 
     swa_ckpts = [p for p in (run_gan / "step-00040000.pt", run_gan / "step-00045000.pt", run_gan / "last.pt") if p.exists()]

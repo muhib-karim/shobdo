@@ -1,0 +1,63 @@
+{
+  "global_cap_cu": 750.0,
+  "reserve_floor_cu": 1500.0,
+  "max_concurrent_gpus": 2,
+  "gpu_cu_per_hour": {
+    "CPU": 0.08,
+    "T4": 1.15,
+    "L4": 1.94,
+    "A100": 6.80
+  },
+  "waves": {
+    "W1": {
+      "title": "Canary, Alignment & Real-ASR Mining",
+      "kill_switch_cu": 110.0,
+      "jobs": [
+        {"id": "w1-voice-v2-align-canary", "gpu": "L4", "max_minutes": 90, "est_cu": 2.9, "script": "scripts/run_wave_voice_v2_canary.py"},
+        {"id": "w1-sense-mine-asr", "gpu": "L4", "max_minutes": 150, "est_cu": 4.9, "script": "scripts/mine_asr_errors.py"},
+        {"id": "w1-ear-canary", "gpu": "L4", "max_minutes": 90, "est_cu": 2.9, "script": "scripts/run_wave_ear_canary.py"},
+        {"id": "w1-read-canary", "gpu": "L4", "max_minutes": 75, "est_cu": 2.4, "script": "scripts/run_wave_read_canary.py"}
+      ]
+    },
+    "W2": {
+      "title": "Apache-2.0 Distillation & Shobdo Read OCR Training",
+      "kill_switch_cu": 210.0,
+      "jobs": [
+        {"id": "w2-sense-distill-qwen", "gpu": "A100", "max_minutes": 180, "est_cu": 20.4, "script": "scripts/distill_teacher.py"},
+        {"id": "w2-read-dbnet-svtr", "gpu": "L4", "max_minutes": 180, "est_cu": 5.8, "script": "scripts/run_wave_read_train.py"}
+      ]
+    },
+    "W3": {
+      "title": "Shobdo Voice v2.0 Full/Lite/Pro & Ear Base Pretrain",
+      "kill_switch_cu": 160.0,
+      "jobs": [
+        {"id": "w3-voice-v2-full-lite", "gpu": "L4", "max_minutes": 180, "est_cu": 5.8, "script": "scripts/run_wave_voice_v2_train.py"},
+        {"id": "w3-ear-fc22-base", "gpu": "L4", "max_minutes": 180, "est_cu": 5.8, "script": "scripts/run_wave_ear_train.py"}
+      ]
+    },
+    "W4": {
+      "title": "Shobdo Sense v2.0 4.2M Curriculum & Ear Whisper KD",
+      "kill_switch_cu": 205.0,
+      "jobs": [
+        {"id": "w4-sense-v2-4m", "gpu": "L4", "max_minutes": 180, "est_cu": 5.8, "script": "scripts/run_wave_sense_v2_train.py"},
+        {"id": "w4-ear-kd-whisper", "gpu": "L4", "max_minutes": 180, "est_cu": 5.8, "script": "scripts/run_wave_ear_kd.py"}
+      ]
+    },
+    "W5": {
+      "title": "Polish, Hard-Sample Fine-Tuning & SWA",
+      "kill_switch_cu": 90.0,
+      "jobs": [
+        {"id": "w5-sense-polish-swa", "gpu": "L4", "max_minutes": 120, "est_cu": 3.9, "script": "scripts/run_wave_sense_v2_swa.py"},
+        {"id": "w5-ear-read-ft", "gpu": "L4", "max_minutes": 120, "est_cu": 3.9, "script": "scripts/run_wave_ear_read_ft.py"}
+      ]
+    },
+    "W6": {
+      "title": "Unified Shobdo-Bench Evaluation, Dual-ASR & ONNX Export",
+      "kill_switch_cu": 25.0,
+      "jobs": [
+        {"id": "w6-eval-voice-sense", "gpu": "T4", "max_minutes": 90, "est_cu": 1.7, "script": "scripts/run_wave_eval_all.py"},
+        {"id": "w6-eval-ear-read-export", "gpu": "T4", "max_minutes": 90, "est_cu": 1.7, "script": "scripts/run_wave_export_all.py"}
+      ]
+    }
+  }
+}
