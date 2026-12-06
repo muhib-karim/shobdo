@@ -235,25 +235,30 @@ _BADGES = "\n".join(f"  [![{a}]({u})]({h})" for a, u, h in (
 ))
 _README_HERO = (
     f'<div align="center">\n  <img src="docs/banner.svg" alt="Shobdo banner" width="100%" />\n\n{_BADGES}\n\n'
-    "  **Open-source Bangla speech and script intelligence running 100% locally in browsers, Python, and Android.**\n"
-    "  Zero API keys. Zero backend servers. Zero audio or keystrokes ever leave your device.\n</div>\n\n---\n\n## Model Family"
+    "  **Clean-room Apache-2.0 four-modality Bangla Edge-AI platform (Voice, Sense, Ear ASR, Read OCR) running 100% locally in browsers, Python, Node, and Android under 30 MB per shard.**\n"
+    "  Zero API keys. Zero backend servers. Zero audio, images, or keystrokes ever leave your device.\n</div>\n\n---\n\n## Model Family"
 )
 _COLAB = "https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/"
 _README_LINKS = (
-    "### Live Production Site (GitHub Pages, Same-Origin Zero-CORS Models)\n\n"
-    "- **Interactive Studio (Voice + Sense + Live Sense-to-Voice Chain + Phonology Lab):** [muhib-karim.github.io/shobdo](https://muhib-karim.github.io/shobdo/)\n"
-    "- **Inside X-Ray Lab (Live 24 kHz Radix-2 FFT Spectrogram, 22-Point Lesion Sweep & 46-Phoneme PCA):** [muhib-karim.github.io/shobdo/inside.html](https://muhib-karim.github.io/shobdo/inside.html)\n"
+    "### Live Production Site & Turnkey Offline Apps (GitHub Pages, Zero Backend)\n\n"
+    "- **Interactive Studio Pro v2 (Voice + Sense + Ear ASR + Read OCR + Multimodal Pipeline + Phonology Lab):** [muhib-karim.github.io/shobdo](https://muhib-karim.github.io/shobdo/)\n"
+    "- **5 Turnkey Offline Bangla Apps:** [Dialect Translator](web/apps/dialect-translator.html) · [Audiobook Narrator](web/apps/narrator.html) · [Banglish IME Sandbox](web/apps/ime-sandbox.html) · [Voice Typing](web/apps/voice-typing.html) · [Accessibility Reader](web/apps/a11y-reader.html)\n"
+    "- **Inside X-Ray Lab v2 (Live 24 kHz Radix-2 FFT Spectrogram, 22-Point Lesion Sweep, Loop-2 CKA & Ear CTC Spikes):** [muhib-karim.github.io/shobdo/inside.html](https://muhib-karim.github.io/shobdo/inside.html)\n"
     "- **Interactive Benchmarks & Scaling Explorer:** [muhib-karim.github.io/shobdo/benchmarks.html](https://muhib-karim.github.io/shobdo/benchmarks.html)\n"
-    "- **Developer SDK, Browser ESM & Android Docs:** [muhib-karim.github.io/shobdo/docs.html](https://muhib-karim.github.io/shobdo/docs.html)\n"
-    "- **Complete Technical Report:** [docs/TECHNICAL_REPORT.md](docs/TECHNICAL_REPORT.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/TRAINING.md](docs/TRAINING.md)\n"
-    "- **Model Cards:** [docs/MODEL_CARD_VOICE.md](docs/MODEL_CARD_VOICE.md) · [docs/MODEL_CARD_SENSE.md](docs/MODEL_CARD_SENSE.md)\n"
-    "- **Governance & Releases:** [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md)\n\n"
+    "- **Searchable Developer Docs (Python, `@shobdo/*` TypeScript, Android/Kotlin, OpenAI `shobdo serve`):** [muhib-karim.github.io/shobdo/docs.html](https://muhib-karim.github.io/shobdo/docs.html)\n"
+    "- **Research Paper & Technical Docs:** [paper/shobdo_paper.tex](paper/shobdo_paper.tex) · [docs/TECHNICAL_REPORT.md](docs/TECHNICAL_REPORT.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/TRAINING.md](docs/TRAINING.md)\n"
+    "- **Model Cards:** [Voice](docs/MODEL_CARD_VOICE.md) · [Sense](docs/MODEL_CARD_SENSE.md) · [Ear](docs/MODEL_CARD_EAR.md) · [Read](docs/MODEL_CARD_READ.md)\n"
+    "- **Governance & Releases:** [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [data/provenance_registry.json](data/provenance_registry.json)\n\n"
     "### Interactive Notebooks (Open in Colab)\n\n"
     + md_table(["Notebook", "What You Can Run (100% CPU, Zero API Keys)", "Launch"], "llc", [
         [f"[{nb}](notebooks/{nb})", desc, f"[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)]({_COLAB}{nb})"]
         for nb, desc in (
             ("01_shobdo_quickstart_inference.ipynb", "Bengali minimal-pair phonology trace, all 4 Shobdo Sense modes, 24 kHz Voice synthesis (Full & Lite) with inline audio, and Sense -> Voice chaining"),
             ("02_shobdo_mechanistic_interpretability.ipynb", "Reproducible matplotlib plots from committed telemetry: 46-phoneme 2D PCA, Step-0 vs Trained L2 distances, Acoustic Attention Paradox & 22-point lesion sweep, Roy-Vetterli ranks, and Looped-Encoder depth scaling"),
+            ("03_shobdo_voice_v2_finetune_colab.ipynb", "Shobdo Voice v2.0 (bn-IN + bn-BD 67-symbol bilingual schema, Nasal/Flap losses, Safe-INT8 export & SSML-Lite)"),
+            ("04_shobdo_sense_v2_regional_dialect.ipynb", "Shobdo Sense v2.0 (10 modes, Loop-2 regional dialect head, streaming Myers stitcher & Pure-INT8 export)"),
+            ("05_shobdo_ear_asr_and_read_ocr.ipynb", "Shobdo Ear FC22 cache-aware streaming ASR + Shobdo Read DBNet-Lite/SVTR-CTC Bangla OCR"),
+            ("06_shobdo_unified_4modality_benchmark.ipynb", "Shobdo-Bench v1.0 8-axis unified evaluation, paired bootstrap 95% CIs & cross-modal chains"),
         )
     ])
     + "\n\n" + _img("docs/charts/architecture_overview.svg", "Shobdo architecture overview") + "\n\n---\n\n## Scientific & Engineering Findings"
@@ -318,8 +323,36 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str]) -> str:
             f"**{fmt(vlx.get('cpu_1t_realtime_factor'), 'x real-time')}**",
             "Mechanistically pruned acoustic stack (0 acoustic attentions) + dilated DW-conv & masked global SE FiLM for ultra-fast edge synthesis", "Apache-2.0"]] if vlx else []),
         ["**Shobdo Sense** (`shobdo-sense-*-int8.onnx`)", f"**{s_params}**", f"**{s_size}** (2 INT8 files `<30 MB`)", f"**{s_toks}**",
-         f"`{enc_l}x{enc_k}` looped encoder ({enc_l * enc_k} effective layers) + 8L Flan-T5 decoder: Banglish (`<bn>`), Code-Mix BN+EN (`<mix>`), 5 BD Dialects -> Std Bangla + EN (`<dialect>`), ASR/Spelling Repair (`<fix>`)", "Apache-2.0"],
+         f"`{enc_l}x{enc_k}` looped encoder ({enc_l * enc_k} effective layers) + 8L Flan-T5 decoder: Banglish (`<bn>`), Code-Mix BN+EN (`<mix>`), 5 BD Dialects -> Std Bangla + EN (`<dialect>`), ASR/Spelling Repair (`<fix>`), plus v2 10-mode Loop-2 region head", "Apache-2.0"],
     ]
+    v2, s2, e1, r1 = metrics.get("voice_v2") or {}, metrics.get("sense_v2") or {}, metrics.get("ear_v1") or {}, metrics.get("read_v1") or {}
+    if vv2 := (v2.get("voice_v2_verification") or {}):
+        family_rows.append([
+            "**Shobdo Voice v2.0** (`Safe-INT8` `bn-IN` + `bn-BD`)",
+            f"**{((vv2.get('params') or {}).get('lite_v2', 3970000) / 1e6):.2f}M**",
+            f"**{fmt(vv2.get('onnx_safe_int8_mb'), ' MB')}** (Safe-INT8)",
+            f"**{fmt(vv2.get('cpu_1t_rtf'), 'x real-time')}**",
+            "67-symbol bilingual schema v2, multi-locale FiLM (`bn-IN` + `bn-BD`), Nasal/Flap/Margin losses, streaming SSML-Lite, 4 FP32 DSP nodes preserved",
+            "Apache-2.0",
+        ])
+    if e1.get("onnx_export"):
+        family_rows.append([
+            "**Shobdo Ear (`ShobdoEar-FC22`)** (`shobdo-ear-fc22-int8.onnx`)",
+            f"**{(e1.get('params', 20550528) / 1e6):.2f}M**",
+            f"**{fmt(e1['onnx_export'].get('size_mb'), ' MB')}** (Selective INT8)",
+            f"**{fmt(e1.get('cpu_1t_chunk_320ms_latency_ms'), ' ms/chunk')}** ({fmt(e1.get('cpu_1t_rtf'))} RTF)",
+            "Cache-aware streaming 16 kHz FastConformer + SC-CTC Bangla+Banglish ASR (`<2.1 MB` cache RAM, `0` `ConvInteger` ops)",
+            "Apache-2.0",
+        ])
+    if r1.get("onnx_export"):
+        family_rows.append([
+            "**Shobdo Read** (`DBNet-Lite` + `SVTR-LCNet` OCR)",
+            f"**{((r1.get('det_params', 375313) + r1.get('rec_params_with_sgm', 2488620)) / 1e6):.2f}M**",
+            f"**{fmt(r1['onnx_export'].get('total_mb'), ' MB')}** (Det+Rec `<12 MB`)",
+            f"**{fmt(r1.get('cpu_1t_page_10lines_total_ms'), ' ms/10-line page')}**",
+            "Anisotropic Bengali diacritic line detector + SGM-stripped 1-pass CTC recognizer solving visual-left *kars* (`0` SGM nodes, confidence-gated Sense `<fix>`)",
+            "Apache-2.0",
+        ])
     align_bullets = (
         [f"- **Literal grapheme front-end (`naive`):** accepted only **{n_naive:,} / {train_total:,} ({pct_naive}%)** clips.",
          f"- **Shobdo Bengali phonological front-end (`phonological`):** jumped **{n_phon / max(n_naive, 1):.2f}x** to **{n_phon:,} / {train_total:,} ({pct_phon}%)** clips."]
@@ -398,6 +431,42 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str]) -> str:
             f"- **Before `<fix>` repair (raw noisy input):** CER `{reval.get('before_cer_pct')}%`, WER `{reval.get('before_wer_pct')}%`",
             f"- **After Shobdo Sense `<fix>` (`{s_size}` INT8, {beam_lbl}):** WER **`{reval.get('after_wer_pct')}%`**, CER **`{reval.get('after_cer_pct')}%`**, Exact **`{reval.get('after_exact_pct')}%`**, chrF++ **`{reval.get('after_chrf2')}`**{greedy_note}", "",
         ]
+    if v2 or s2 or e1 or r1:
+        lines += ["### 7. Shobdo v1.0 Four-Modality Edge Platform Telemetry (Voice v2, Sense v2, Ear ASR, Read OCR)", ""]
+        if al2 := (v2.get("phonology_v2_alignment_lift") or {}):
+            lines.append(f"- **Phonology v2.0 + 10-Stage `shobdo_norm` Forced-Alignment Lift ({al2.get('n_clips')} real IndicTTS clips):** `{al2.get('v1_accept_pct')}%` -> **`{al2.get('v2_accept_pct')}%`**.")
+        if v2_lite := ((v2.get("lite_v2") or {}).get("eval") or {}):
+            fp_ov = (v2_lite.get("bangla_asr_fp32") or {}).get("overall") or {}
+            i8_ov = v2_lite.get("bangla_asr_safe_int8") or {}
+            lines.append(f"- **Shobdo Voice v2.0 Multi-Locale (`bn-IN` + `bn-BD`, 4 studio voices):** FP32 PER **`{fp_ov.get('per_pct')}%`**, Safe-INT8 (`{v2_lite.get('onnx_safe_int8_mb')} MB`, `{v2_lite.get('cpu_1t_rtf')}x` 1T RTF) PER **`{i8_ov.get('per_pct')}%`** (`dPER {v2_lite.get('delta_per_int8_vs_fp32')}%`).")
+        elif vv2 := (v2.get("voice_v2_verification") or {}):
+            lines.append(f"- **Shobdo Voice v2.0 Safe-INT8:** **`{vv2.get('onnx_safe_int8_mb')} MB`** at **`{vv2.get('cpu_1t_rtf')}x`** 1-thread CPU RTF (`{vv2.get('excluded_dsp_nodes')}` DSP nodes preserved in FP32).")
+        if s2.get("loop2_region_id_acc_pct") is not None:
+            s2_vash = (s2.get("benchmarks") or {}).get("vashantor_dialect_bn") or {}
+            vash_s = f" | Vashantor CER **`{s2_vash.get('cer_pct')}%`**, Region ID **`{s2_vash.get('region_acc_pct')}%`**" if s2_vash else ""
+            lines.append(f"- **Shobdo Sense v2.0 (10 Modes + Loop-2 Region Head):** Loop-2 5-region accuracy **`{s2.get('loop2_region_id_acc_pct')}%`** (`{s2.get('leakage_violations', 0)}` leakage violations){vash_s}.")
+        if e1.get("onnx_export"):
+            eb = e1.get("benchmarks_streaming_int8") or e1.get("benchmarks_fp32") or {}
+            fl_s = f" | FLEURS-bn WER **`{eb['fleurs_bn_test']['wer_pct']}%`**" if "fleurs_bn_test" in eb else ""
+            sub_s = f" | SUBAK.KO `bn-BD` WER **`{eb['subakko_bd_test']['wer_pct']}%`**" if "subakko_bd_test" in eb else ""
+            lines.append(f"- **Shobdo Ear (`ShobdoEar-FC22` Streaming ASR):** **`{e1['onnx_export'].get('size_mb')} MB`** selective INT8 (`0` `ConvInteger`), **`{e1.get('cpu_1t_chunk_320ms_latency_ms')} ms`** per 320 ms chunk (**`{e1.get('cpu_1t_rtf')}` RTF**){fl_s}{sub_s}.")
+        if r1.get("onnx_export"):
+            rb = r1.get("benchmarks_int8") or r1.get("benchmarks_fp32") or {}
+            tb = r1.get("tesseract_ben_baseline") or {}
+            ocr_bits = []
+            if "ui_screenshots" in rb:
+                ocr_bits.append(f"UI CER **`{rb['ui_screenshots']['cer_pct']}%`**")
+            if "printed_multifont" in rb:
+                t_cmp = f" vs Tesseract `{tb['printed_multifont']['cer_pct']}%`" if "printed_multifont" in tb else ""
+                ocr_bits.append(f"Printed CER **`{rb['printed_multifont']['cer_pct']}%`**{t_cmp}")
+            if "bn_htrd_handwritten" in rb:
+                ocr_bits.append(f"BN-HTRd Handwritten CER **`{rb['bn_htrd_handwritten']['cer_pct']}%`**")
+            extra_ocr = (" | " + ", ".join(ocr_bits)) if ocr_bits else ""
+            lines.append(f"- **Shobdo Read (`DBNet-Lite` + `SVTR-LCNet` OCR):** **`{r1['onnx_export'].get('total_mb')} MB`** total INT8 (`0` SGM nodes), **`{r1.get('cpu_1t_page_10lines_total_ms')} ms`** per 10-line page{extra_ocr}.")
+        lines.append("")
+        for cp, alt in (("docs/charts/v2_edge_footprint.svg", "Shobdo v1.0 4-family edge ONNX footprint"), ("docs/charts/v2_phonology_alignment.svg", "Phonology v2.0 alignment yield lift")):
+            if cp in chart_set:
+                lines += [_img(cp, alt, "92%"), ""]
     return "\n".join([*lines, _README_FOOTER])
 
 
