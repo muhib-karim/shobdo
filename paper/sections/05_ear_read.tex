@@ -1,0 +1,6 @@
+\section{Shobdo Ear (Streaming ASR) and Shobdo Read (Offline Bangla OCR)}
+To close the full offline Bangla audio-vision loop, Shobdo v1.0 introduces two compact clean-room modalities:
+\begin{itemize}
+  \item \textbf{Shobdo Ear (\texttt{ShobdoEar-FC22}):} A 16-layer streaming FastConformer-style \cite{fastconformer2023} Self-Conditioned CTC encoder operating on 320 ms causal 16 kHz log-mel chunks with fixed-shape KV and depthwise convolution caches, exported via selective MatMul-only INT8 to \ShobdoEarSizeMb{} (1-thread CPU RTF \ShobdoEarRtf{}, \ShobdoEarChunkMs{} per 320 ms chunk).
+  \item \textbf{Shobdo Read:} A DBNet-Lite text detector paired with an SVTR-LCNet \cite{svtr2022} recognizer trained with an auxiliary Semantic Guidance Module (SGM) stripped completely at ONNX export, totaling \ShobdoReadTotalMb{} INT8 (\ShobdoReadPageMs{} for a 10-line page on 1 CPU thread), with confidence-gated routing into Sense \texttt{<fix>}.
+\end{itemize}

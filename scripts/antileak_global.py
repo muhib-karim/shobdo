@@ -89,6 +89,71 @@ def _row_texts(row: dict) -> list[str]:
     return out
 
 
+def filter_leaked_train_rows(
+    train_rows: Sequence[dict],
+    heldout_rows: Sequence[dict],
+    blocklist_path: Path | None = None,
+    *,
+    jaccard_threshold: float = 0.80,
+) -> tuple[list[dict], dict[str, int]]:
+    """Scrub exact, frozen-blocklist, and MinHash-64 near-duplicate rows from train before training."""
+    held_exact: set[str] = set()
+    held_mh: list[list[int]] = []
+    for r in heldout_rows:
+        for txt in _row_texts(r):
+            c = canon_text(txt)
+            if c:
+                held_exact.add(c)
+                if len(c) >= 13:
+                    held_mh.append(minhash_13g(c))
+    bl_sha: set[str] = set()
+    bl_mh: list[list[int]] = []
+    bl_salt = SALT
+    if blocklist_path is not None and Path(blocklist_path).is_file():
+        bl = json.loads(Path(blocklist_path).read_text(encoding="utf-8"))
+        bl_salt = bl.get("salt", SALT)
+        for payload in (bl.get("sets") or {}).values():
+            bl_sha.update(payload.get("salted_sha256", []))
+            bl_mh.extend(payload.get("minhash_13g", []))
+    all_mh = held_mh + bl_mh
+    band_idx: dict[tuple[int, tuple[int, ...]], list[list[int]]] = {}
+    for sig in all_mh:
+        if len(sig) == NUM_PERM:
+            for b in range(8):
+                band_idx.setdefault((b, tuple(sig[b * 8 : (b + 1) * 8])), []).append(sig)
+
+    clean: list[dict] = []
+    stats = {"exact_dropped": 0, "blocklist_dropped": 0, "near_dup_dropped": 0}
+    for r in train_rows:
+        bad = False
+        for txt in _row_texts(r):
+            c = canon_text(txt)
+            if not c:
+                continue
+            if c in held_exact:
+                stats["exact_dropped"] += 1
+                bad = True
+                break
+            if salted_sha256(c, salt=bl_salt) in bl_sha:
+                stats["blocklist_dropped"] += 1
+                bad = True
+                break
+            if len(c) >= 13 and all_mh:
+                sig = minhash_13g(c, salt=bl_salt)
+                cands = []
+                for b in range(8):
+                    cands.extend(band_idx.get((b, tuple(sig[b * 8 : (b + 1) * 8])), ()))
+                if len(all_mh) <= 2000:
+                    cands = all_mh
+                if any(minhash_jaccard(sig, cs) >= jaccard_threshold for cs in cands):
+                    stats["near_dup_dropped"] += 1
+                    bad = True
+                    break
+        if not bad:
+            clean.append(r)
+    return clean, stats
+
+
 def assert_zero_leakage(
     train_rows: list[dict],
     heldout_rows: list[dict],

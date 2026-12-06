@@ -41,7 +41,7 @@ def run_sense_v2_gpu_and_export() -> dict:
     from onnxruntime.quantization import QuantType, quantize_dynamic
     import torch
     import torch.nn.functional as F
-    from scripts.antileak_global import assert_zero_leakage
+    from scripts.antileak_global import assert_zero_leakage, filter_leaked_train_rows
     from shobdo_interp.sense import loop_trajectory_summary
     from shobdo_sense.frontend import MODE_DIALECT, encode_source
     from shobdo_sense.model import (
@@ -68,9 +68,9 @@ def run_sense_v2_gpu_and_export() -> dict:
         return rows
 
     tr_rows, va_rows, te_rows = _load_vash("train"), _load_vash("validation"), _load_vash("test")
-    # Remove any raw split overlaps cleanly then assert zero leakage
-    held_src = {r["src"] for r in va_rows + te_rows}
-    tr_rows = [r for r in tr_rows if r["src"] not in held_src]
+    # Scrub exact + frozen-blocklist + MinHash-64 near-duplicates against heldout, then assert zero leakage
+    tr_rows, scrub_stats = filter_leaked_train_rows(tr_rows, va_rows + te_rows, blocklist_path=REPO / "eval" / "frozen_blocklist.json")
+    print(f"[slot1] Vashantor de-leak scrubbed: {scrub_stats} -> {len(tr_rows)} clean train rows", flush=True)
     leak = assert_zero_leakage(tr_rows, te_rows, blocklist_path=REPO / "eval" / "frozen_blocklist.json")
 
     cfg = SenseConfig.v2_preset("pure_int8")
@@ -185,6 +185,7 @@ def run_sense_v2_gpu_and_export() -> dict:
         "params": n_params,
         "vashantor_train_rows": len(tr_rows),
         "vashantor_test_rows": len(te_rows),
+        "vashantor_deleak_scrubbed": scrub_stats,
         "leakage_violations": leak["violations"],
         "loop2_region_id_acc_pct": round(100.0 * correct / max(total, 1), 2),
         "loop2_region_per_region_pct": {r: round(100.0 * per_reg_hit[r] / max(per_reg_tot[r], 1), 2) for r in REGIONS},

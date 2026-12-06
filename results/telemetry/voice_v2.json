@@ -1,0 +1,147 @@
+{
+  "family": "voice_v2",
+  "gpu": "Tesla T4",
+  "elapsed_s": 78.6,
+  "phonology_v2_alignment_lift": {
+    "n_clips": 240,
+    "v1_accept_pct": 75.83,
+    "v2_accept_pct": 78.75,
+    "yield_lift_pct_ci": {
+      "n": 240,
+      "mean_a": 78.75,
+      "mean_b": 75.8333,
+      "diff_mean": 2.9167,
+      "ci_low": 0.4167,
+      "ci_high": 5.8333,
+      "p_value": 0.1029
+    },
+    "mean_token_prob_ci": {
+      "n": 240,
+      "mean_a": 0.6311,
+      "mean_b": 0.6232,
+      "diff_mean": 0.0079,
+      "ci_low": 0.0064,
+      "ci_high": 0.0095,
+      "p_value": 0.001
+    }
+  },
+  "voice_v2_verification": {
+    "params": {
+      "lite_v2": 3967933,
+      "pro_a_sf_plus": 4640469,
+      "pro_b_matcha_lite": 3819602
+    },
+    "canary_loss_start_end": [
+      53.8665,
+      10.5657
+    ],
+    "pro_b_cfm_loss_start_end": [
+      2.3957,
+      2.0538
+    ],
+    "pro_b_wave_samples": 16128,
+    "onnx_fp32_mb": 20.09,
+    "onnx_safe_int8_mb": 9.09,
+    "excluded_dsp_nodes": 4,
+    "cpu_1t_rtf": 27.2,
+    "interpretability": {
+      "weight_effective_ranks": {
+        "tokens.weight": {
+          "rank_pct": 94.0,
+          "effective_rank": 62.958,
+          "max_rank": 67
+        },
+        "encoder.blocks.0.attention.qkv.weight": {
+          "rank_pct": 95.4,
+          "effective_rank": 183.123,
+          "max_rank": 192
+        },
+        "encoder.blocks.0.expand.weight": {
+          "rank_pct": 95.8,
+          "effective_rank": 183.983,
+          "max_rank": 192
+        },
+        "encoder.blocks.1.attention.qkv.weight": {
+          "rank_pct": 95.3,
+          "effective_rank": 183.037,
+          "max_rank": 192
+        },
+        "encoder.blocks.1.expand.weight": {
+          "rank_pct": 95.8,
+          "effective_rank": 183.928,
+          "max_rank": 192
+        },
+        "encoder.blocks.2.attention.qkv.weight": {
+          "rank_pct": 95.3,
+          "effective_rank": 182.926,
+          "max_rank": 192
+        },
+        "encoder.blocks.2.expand.weight": {
+          "rank_pct": 95.8,
+          "effective_rank": 184.03,
+          "max_rank": 192
+        },
+        "encoder.blocks.3.attention.qkv.weight": {
+          "rank_pct": 95.4,
+          "effective_rank": 183.076,
+          "max_rank": 192
+        },
+        "encoder.blocks.3.expand.weight": {
+          "rank_pct": 95.9,
+          "effective_rank": 184.06,
+          "max_rank": 192
+        },
+        "prosody_stack.blocks.0.attention.qkv.weight": {
+          "rank_pct": 95.4,
+          "effective_rank": 183.116,
+          "max_rank": 192
+        },
+        "prosody_stack.blocks.0.expand.weight": {
+          "rank_pct": 95.9,
+          "effective_rank": 184.173,
+          "max_rank": 192
+        },
+        "prosody_stack.blocks.1.attention.qkv.weight": {
+          "rank_pct": 95.3,
+          "effective_rank": 183.07,
+          "max_rank": 192
+        },
+        "prosody_stack.blocks.1.expand.weight": {
+          "rank_pct": 95.8,
+          "effective_rank": 183.897,
+          "max_rank": 192
+        },
+        "acoustic_stack.blocks.0.expand.weight": {
+          "rank_pct": 95.8,
+          "effective_rank": 183.958,
+          "max_rank": 192
+        },
+        "acoustic_stack.blocks.1.expand.weight": {
+          "rank_pct": 95.8,
+          "effective_rank": 183.893,
+          "max_rank": 192
+        },
+        "acoustic_stack.blocks.2.expand.weight": {
+          "rank_pct": 95.8,
+          "effective_rank": 183.983,
+          "max_rank": 192
+        },
+        "acoustic_stack.blocks.3.expand.weight": {
+          "rank_pct": 95.9,
+          "effective_rank": 184.06,
+          "max_rank": 192
+        },
+        "acoustic_stack.blocks.4.expand.weight": {
+          "rank_pct": 95.9,
+          "effective_rank": 184.065,
+          "max_rank": 192
+        },
+        "vocoder.harmonic.weight": {
+          "rank_pct": 4.3,
+          "effective_rank": 4.212,
+          "max_rank": 98
+        }
+      }
+    }
+  }
+}

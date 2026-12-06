@@ -1,0 +1,48 @@
+"""Unified CLI for Shobdo v1.0 modular reporting (`python3 -m scripts.reporting.cli --target all|charts|paper|web [--check]`)."""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import sys
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from scripts.reporting.charts import render_all_v2_charts  # noqa: E402
+from scripts.reporting.ingest import load_unified_telemetry  # noqa: E402
+from scripts.reporting.renderers.latex import generate_paper_artifacts  # noqa: E402
+from scripts.reporting.renderers.web_assets import sync_web_metrics_v2  # noqa: E402
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--target", choices=("all", "charts", "paper", "web"), default="all")
+    p.add_argument("--check", action="store_true", help="Fail closed on drift or hardcoded paper percentages")
+    p.add_argument("--repo-root", type=Path, default=REPO_ROOT)
+    args = p.parse_args(argv)
+
+    telemetry = load_unified_telemetry(args.repo_root)
+    drifts: list[str] = []
+
+    if args.target in ("all", "charts") and not args.check:
+        written = render_all_v2_charts(telemetry, args.repo_root / "docs" / "charts")
+        print(f"[reporting] Rendered {len(written)} v2 SVG charts.")
+
+    if args.target in ("all", "web"):
+        drifts.extend(sync_web_metrics_v2(telemetry, args.repo_root, check_only=args.check))
+
+    if args.target in ("all", "paper"):
+        drifts.extend(generate_paper_artifacts(telemetry, args.repo_root / "paper", check_only=args.check))
+
+    if drifts:
+        for d in drifts:
+            print(f"[FAIL] {d}", file=sys.stderr)
+        return 1
+    print(f"[PASS] reporting --target {args.target} (check={args.check})")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

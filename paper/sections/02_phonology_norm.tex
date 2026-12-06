@@ -1,0 +1,4 @@
+\section{Ten-Stage Bangla Text Normalization and Phonology v2.0}
+Real-world Bangla prose combines Bengali and ASCII digits, Lakh/Crore grouping, dotted honorifics, dates, currencies, and English technical acronyms. Shobdo v1.0 separates text normalization (\texttt{shobdo\_norm/}) cleanly from phonological G2P (\texttt{shobdo\_voice/text.py}) with bit-for-bit JavaScript parity (\texttt{web/src/normalizer.js}, \texttt{web/src/phonology.js}).
+
+Upgrading from Phonology v1 to v2.0 with Schema v2 (67 bilingual symbols) and six general phonological rules improves forced CTC alignment yield on held-out IndicTTS Bengali clips \cite{indictts2020} from \ShobdoPhonVTwoAlignVOne{} to \ShobdoPhonVTwoAlignVTwo{}, while preserving backward-compatible v1 projection.

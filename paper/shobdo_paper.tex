@@ -1,0 +1,34 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{geometry}
+\geometry{margin=1in}
+
+\input{generated/macros}
+
+\title{Shobdo v1.0: A Clean-Room Apache-2.0 Four-Modality Bangla Edge-AI Platform}
+\author{Muhib Karim\\Shobdo Open-Source Project\\\texttt{https://github.com/muhib-karim/shobdo}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present \textbf{Shobdo v1.0}, a clean-room \texttt{Apache-2.0}, zero-cloud, four-modality Bangla Edge-AI platform unifying speech synthesis (\textbf{Shobdo Voice}), neural text and dialect normalization (\textbf{Shobdo Sense}), streaming speech recognition (\textbf{Shobdo Ear}), and printed/scene optical character recognition (\textbf{Shobdo Read}). Every ONNX runtime artifact remains strictly below the \texttt{30 MB} per-file static-hosting cap, backed by bit-for-bit Python and JavaScript frontends, machine-enforced provenance and anti-leakage gates, and zero-manual-numbers reproducible evaluation.
+\end{abstract}
+
+\input{sections/01_intro}
+\input{sections/02_phonology_norm}
+\input{sections/03_voice_v2}
+\input{sections/04_sense_v2}
+\input{sections/05_ear_read}
+\input{sections/06_bench_interp}
+\input{sections/07_edge_apps}
+\input{sections/08_ethics}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

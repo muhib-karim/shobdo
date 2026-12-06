@@ -1,0 +1,10 @@
+\section{Shobdo Voice v2.0: Ultra-Fast Source-Filter TTS and Safe-INT8}
+Building on articulatory transplant initialization (Step-0 PER \ShobdoVoiceStepZeroPer{}), Shobdo Voice Full v0.2 with Bangla DSP Polish reaches \ShobdoVoiceFullPer{} BanglaASR PER (\ShobdoVoiceFullMb{}), and our lesion-guided Pruned Lite SE-FiLM architecture achieves \ShobdoVoiceLitePer{} PER (\ShobdoVoiceLiteMb{}, \ShobdoVoiceLiteRtf{} single-thread CPU), outperforming human IndicTTS reference transcripts (\ShobdoVoiceHumanPer{} PER).
+
+In v2.0, we add speaker FiLM conditioning, nasal and retroflex flap gates, dual Pro-A (ExcitationResNet) and Pro-B (Matcha-Lite OT-CFM + Vocos) candidates, and DSP-safe INT8 quantization that preserves STFT/cepstrum nodes in FP32, shrinking Voice v2 Lite to \ShobdoVoiceVTwoSafeIntEightMb{} at \ShobdoVoiceVTwoRtf{} real-time on 1 CPU thread.
+
+\begin{table}[t]
+\centering
+\caption{Shobdo Voice BanglaASR ablation summary (auto-generated from committed metrics).}
+\input{generated/tables/tab_voice_ablation}
+\end{table}

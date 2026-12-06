@@ -1,0 +1,10 @@
+\section{Shobdo Sense v2.0: Looped-Encoder Multi-Task Bangla Intelligence}
+Shobdo Sense pairs a 20-dimensional articulatory Bangla-Latin character frontend with a parameter-shared looped encoder and dynamic-batch KV-cached decoder. On strictly de-leaked test splits, Sense achieves \ShobdoSenseBanglaTLitCer{} CER on BanglaTLit, \ShobdoSenseFixCer{} CER on ASR repair, and \ShobdoSenseVashantorCer{} CER (\ShobdoSenseVashantorRegionAcc{} Region ID) across five Vashantor dialects \cite{vashantor2023}. On zero-shot Rambler-Bangla dictation, INT8 Beam-4 reduces raw WER from \ShobdoSenseRamblerRawWer{} to \ShobdoSenseRamblerBeamWer{}.
+
+Sense v2.0 expands the frontend to 10 unified modes (197 symbols), introduces a Loop-2 regional classification head (reaching \ShobdoSenseVTwoLoopTwoRegAcc{} held-out Vashantor Region ID accuracy in our Wave 1 verification), adds a Matryoshka early-exit halt head, and enables unbounded streaming via Myers word-overlap stitching.
+
+\begin{table}[t]
+\centering
+\caption{Shobdo Sense multi-task evaluation summary (auto-generated from committed metrics).}
+\input{generated/tables/tab_sense_tasks}
+\end{table}
