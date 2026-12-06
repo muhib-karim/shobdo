@@ -26,7 +26,8 @@ _MIX_ENGLISH_WORDS = (*_EN_TO_BN_LOAN, *(
 ).split())
 _ASR_CONFUSIONS = tuple(tuple(p.split("|")) for p in (
     "বাড়ি|বারি;বাড়ির|বারির;বাড়িতে|বারিতে;বড়|বর;পড়ে|পরে;পড়া|পরা;ছেড়ে|ছেরে;দাঁড়িয়ে|দারিয়ে;শাড়ি|সারি;গাড়ি|গারি;ঘড়ি|ঘরি;ছড়ি|ছরি;"
-    "কাঁটা|কাটা;চাঁদ|চাদ;হাঁস|হাস;পাঁচ|পাচ;সাঁতার|সাতার;কাঁচা|কাচা;ভালো|ভাল;মিশাতে|মিশাইতে;খেয়েছি|খেয়েসি;গিয়েছি|গিয়েসি;করছি|করসি;বলছি|বলসি;"
+    "ভিড়|ভির;আকাশ|আকাস;পরিষ্কার|পরিস্কার;জিনিস|জিনিষ;পৌঁছেছি|পৌছেছি;বৃষ্টি|ব্রিস্টি;প্রশ্ন|প্রস্ন;অবশ্যই|অবস্সই;মুহূর্ত|মুহুর্ত;উচ্চারণ|উচ্চারন;সন্ধ্যায়|সন্ধায়;"
+    "কাঁটা|কাটা;চাঁদ|চাদ;হাঁস|হাস;পাঁচ|পাচ;সাঁতার|সাতার;কাঁচা|কাচা;ভালো|ভাল;মিশাতে|মিশাইতে;খেয়েছি|খেয়েসি;গিয়েছি|গিয়েসি;করছি|করসি;বলছি|বলসি;করেছি|করসি;হয়েছে|হইসে;"
     "কালকে|কাল কে;আজকে|আজ কে;আমাকে|আমা কে;তোমাকে|তোমা কে;বইটা|বই টা;কাজটা|কাজ টা;ফোনটা|ফোন টা;ছেলেটা|ছেলে টা;"
     "মানুষগুলো|মানুষ গুলো;কথাগুলো|কথা গুলো;ছবিগুলো|ছবি গুলো;নদী|নদি;পৃথিবী|পৃথিবি;শরীর|শরির;পরীক্ষা|পরিক্ষা;শিক্ষা|শিক্খা;বিজ্ঞান|বিগ্যান;স্বাধীন|সাধিন;ধন্যবাদ|ধন্নবাদ"
 ).split(";"))
@@ -45,14 +46,22 @@ _MIX_TEMPLATES = tuple(tuple(p.split("|")) for p in (
 ).split(";"))
 _MIX_CLAUSES = (("{w} er jonno", "{w}-এর জন্য"), ("{w} e", "{w}-এ"), ("{w} ta", "{w}-টা"), ("{w} check kore", "{w} check করে"))
 _LOAN_SUFFIX = (("-এ", "ে"), ("-এর", "ের"), ("-টা", "টা"), ("-গুলো", "গুলো"))
-_VASH_REGION_UPSAMPLE = {"Chittagong": (10, 5), "Noakhali": (8, 4), "Sylhet": (8, 4), "Barishal": (7, 4), "Mymensingh": (4, 2)}
+_VASH_REGION_UPSAMPLE = {"Chittagong": (10, 5), "Sylhet": (10, 5), "Noakhali": (9, 5), "Barishal": (7, 4), "Mymensingh": (7, 4)}
 _SPLITS = ("train", "validation", "test")
+
+
+def assert_no_split_overlap(name: str, split_sets: dict[str, set]) -> None:
+    """Fail loudly if any item leaks across train, validation, or test splits."""
+    for i, a in enumerate(_SPLITS):
+        for b in _SPLITS[i + 1 :]:
+            if overlap := (split_sets.get(a, set()) & split_sets.get(b, set())):
+                raise ValueError(f"Split overlap in {name} between {a} and {b}: {len(overlap)} shared items (sample={next(iter(overlap))!r})")
 
 
 def corrupt_bangla_sentence(text: str, rng: random.Random) -> str | None:
     """Create a realistic noisy ASR / typing variant of a clean Bengali (or BN+EN mixed) sentence."""
     out, changed = text, False
-    if out.endswith("।") and rng.random() < 0.55:
+    if out.endswith(("।", "?")) and rng.random() < 0.55:
         out, changed = out[:-1], True
     cands = [p for p in _ASR_CONFUSIONS if p[0] in out]
     if cands:
@@ -68,17 +77,26 @@ def corrupt_bangla_sentence(text: str, rng: random.Random) -> str | None:
     return out if changed and out != text else None
 
 
-def _load_broad_english_vocab(seed_words: tuple[str, ...], banglish_blocklist: set[str]) -> list[str]:
-    """Expand English <mix> vocabulary from flan-t5-small's SentencePiece vocab (Apache-2.0)."""
+def _load_broad_english_vocab(seed_words: tuple[str, ...], banglish_blocklist: set[str], cache_path: Path | None = None) -> list[str]:
+    """Expand English <mix> vocabulary deterministically from flan-t5-small's SentencePiece vocab (Apache-2.0)."""
     words = {w.lower() for w in seed_words}
-    try:
-        from transformers import AutoTokenizer
-        for piece in AutoTokenizer.from_pretrained("google/flan-t5-small").get_vocab():
-            w = piece[1:] if piece.startswith("\u2581") else ""
-            if 3 <= len(w) <= 13 and w.isascii() and w.isalpha() and w.islower() and w not in banglish_blocklist:
+    if cache_path is not None and cache_path.is_file():
+        for line in cache_path.read_text(encoding="utf-8").splitlines():
+            w = line.strip()
+            if w and w not in banglish_blocklist:
                 words.add(w)
-    except Exception:
-        pass
+        return sorted(words)
+    from transformers import AutoTokenizer
+    raw_vocab: list[str] = []
+    for piece in sorted(AutoTokenizer.from_pretrained("google/flan-t5-small").get_vocab()):
+        w = piece[1:] if piece.startswith("\u2581") else ""
+        if 3 <= len(w) <= 13 and w.isascii() and w.isalpha() and w.islower():
+            raw_vocab.append(w)
+            if w not in banglish_blocklist:
+                words.add(w)
+    if cache_path is not None:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache_path.write_text("\n".join(sorted(set(raw_vocab))) + "\n", encoding="utf-8")
     return sorted(words)
 
 
@@ -100,16 +118,26 @@ def _load_json_line(line: str) -> dict | None:
         return None
 
 
-def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205) -> dict:
+def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205, skip_indictts: bool = False) -> dict:
     from huggingface_hub import snapshot_download
 
     rng = random.Random(seed)
     out_dir.mkdir(parents=True, exist_ok=True)
     mk = lambda: {sp: [] for sp in _SPLITS}
     splits, tlit_pool, vash_pool, word_pairs, mix_clean = mk(), mk(), mk(), mk(), mk()
-    stats: dict = {}
+    stats: dict = {"deleaked": {}}
     dl = lambda repo, sub, **kw: Path(snapshot_download(repo, repo_type="dataset", local_dir=str(work_dir / sub), **kw))
     add = lambda sp, mode, src, tgt, source, **kw: splits[sp].append({"mode": mode, "src": src, "tgt": tgt, "source": source, **kw})
+
+    def _deleak_dict(name: str, by_sp: dict[str, list], key_fn):
+        test_k = {key_fn(x) for x in by_sp["test"]}
+        val_before = len(by_sp["validation"])
+        by_sp["validation"] = [x for x in by_sp["validation"] if key_fn(x) not in test_k]
+        held_k = test_k | {key_fn(x) for x in by_sp["validation"]}
+        tr_before = len(by_sp["train"])
+        by_sp["train"] = [x for x in by_sp["train"] if key_fn(x) not in held_k]
+        stats["deleaked"][name] = {"train": tr_before - len(by_sp["train"]), "validation": val_before - len(by_sp["validation"])}
+        assert_no_split_overlap(name, {sp: {key_fn(x) for x in by_sp[sp]} for sp in _SPLITS})
 
     # 1. BanglaTLit (MIT)
     tlit_dir = dl("aplycaebous/BanglaTLit", "banglatlit")
@@ -118,18 +146,25 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205) -> dict:
             for row in csv.DictReader(f):
                 src, tgt = normalize_input(row.get("text_transliterated", "")), normalize_input(row.get("text_bengali", ""))
                 if src and tgt and len(src) <= 220 and len(tgt) <= 220:
-                    add(sp, MODE_BN, src, tgt, "banglatlit")
                     tlit_pool[sp].append((src, tgt))
+    _deleak_dict("banglatlit", tlit_pool, lambda p: p[0].lower())
+    for sp in _SPLITS:
+        for src, tgt in tlit_pool[sp]:
+            add(sp, MODE_BN, src, tgt, "banglatlit")
     stats["banglatlit"] = {sp: len(tlit_pool[sp]) for sp in _SPLITS}
 
     # 2. Vashantor / Bangla Dialect Normalization (Apache-2.0)
     vash_dir = dl("zmsali/bangla-dialect-normalization", "vashantor")
+    vash_raw = mk()
     for sp in _SPLITS:
         for r in filter(None, map(_load_json_line, (vash_dir / f"{sp}.jsonl").read_text(encoding="utf-8").splitlines())):
             reg = r["region"].strip()
             std_bn, std_en, std_bl, dia_bn, dia_bl = (normalize_input(r[k]) for k in ("standard_bangla", "english", "standard_banglish", "dialect_bangla", "dialect_banglish"))
-            if not std_bn or not dia_bn:
-                continue
+            if std_bn and dia_bn:
+                vash_raw[sp].append((reg, std_bn, std_en, std_bl, dia_bn, dia_bl))
+    _deleak_dict("vashantor", vash_raw, lambda x: (x[0], x[4]))
+    for sp in _SPLITS:
+        for reg, std_bn, std_en, std_bl, dia_bn, dia_bl in vash_raw[sp]:
             vash_pool[sp].append(std_bn)
             tgt = f"[{reg}] {std_bn} | {std_en}" if std_en else f"[{reg}] {std_bn}"
             n_bn, n_bl = _VASH_REGION_UPSAMPLE.get(reg, (6, 4)) if sp == "train" else (1, 1)
@@ -154,6 +189,7 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205) -> dict:
                     en_w, bn_w = normalize_input(obj.get("english word", "")), normalize_input(obj.get("native word", ""))
                     if en_w and bn_w and en_w.isascii() and len(en_w) <= 32:
                         word_pairs[sp].append((en_w, bn_w))
+    _deleak_dict("aksharantar", word_pairs, lambda p: p[0].lower())
     stats["aksharantar"] = {}
     for sp, cap_s, cap_p in (("train", 25000, 25000), ("validation", 1000, 500), ("test", 1500, 500)):
         pool = word_pairs[sp]; rng.shuffle(pool)
@@ -169,11 +205,12 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205) -> dict:
     seed_en = {w.lower() for w in _MIX_ENGLISH_WORDS}
     blocklist = {w for w, c in bl_freq.items() if c >= 25 and w not in seed_en} | _BANGLISH_STOP
     core_en = list(dict.fromkeys(_MIX_ENGLISH_WORDS))
-    broad_ex = [w for w in _load_broad_english_vocab(_MIX_ENGLISH_WORDS, blocklist) if w not in seed_en]
+    broad_ex = [w for w in _load_broad_english_vocab(_MIX_ENGLISH_WORDS, blocklist, cache_path=work_dir / "flan_t5_en_vocab.txt") if w not in seed_en]
     rng.shuffle(core_en); rng.shuffle(broad_ex)
     s811 = lambda xs: {"train": xs[: int(0.8 * len(xs))], "validation": xs[int(0.8 * len(xs)): int(0.9 * len(xs))], "test": xs[int(0.9 * len(xs)):]}
     core_sp, broad_sp = s811(core_en), s811(broad_ex)
     en_sp = {sp: core_sp[sp] + (broad_sp[sp][:120] if sp == "test" else broad_sp[sp]) for sp in _SPLITS}
+    assert_no_split_overlap("mix_english_vocab", {sp: set(en_sp[sp]) for sp in _SPLITS})
     stats["mix_english_vocab"], stats["mix"] = {k: len(v) for k, v in en_sp.items()}, {}
     for sp, n_tmpl, n_inj in (("train", 18000, 32000), ("validation", 400, 600), ("test", 500, 600)):
         ew, ew_c, added = en_sp[sp], core_sp[sp], 0
@@ -204,9 +241,9 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205) -> dict:
             add(sp, MODE_MIX, src_s, tgt_s, src_tag); mix_clean[sp].append(tgt_s); added += 1
         stats["mix"][sp] = added
 
-    # 5. Optional CC-BY-4.0 Formal Bengali Studio Sentences (IndicTTS_Bengali train-only)
+    # 5. Formal Bengali Studio Sentences (IndicTTS_Bengali train-only; explicit opt-out only)
     formal_train: list[str] = []
-    try:
+    if not skip_indictts:
         import pyarrow.parquet as pq
         seen: set[str] = set()
         for shard in sorted((dl("SPRINGLab/IndicTTS_Bengali", "indictts_text", allow_patterns=["data/*.parquet"]) / "data").glob("*.parquet")):
@@ -215,23 +252,29 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205) -> dict:
                 if t and len(t) <= 200 and t not in seen:
                     seen.add(t); formal_train.append(t if t.endswith(("।", "?", "!")) else t + "।")
         stats["indictts_formal_bn"] = {"train_sentences": len(formal_train)}
-    except Exception as exc:
-        stats["indictts_formal_bn"] = {"skipped": str(exc)}
+    else:
+        stats["indictts_formal_bn"] = {"skipped": "explicit --skip-indictts"}
 
-    # 6. Noisy ASR / Spelling / Homophone Repair (<fix>)
+    # 6. Noisy ASR / Spelling / Homophone Repair (<fix>) with 45% clean-identity preservation on train
     stats["fix"] = {}
-    for sp, cap in (("train", 60000), ("validation", 900), ("test", 1100)):
+    fix_clean_pools = mk()
+    for sp, cap in (("train", 80000), ("validation", 900), ("test", 1100)):
         std_s = [s if s.endswith(("।", "?", "!")) else s + "।" for s in vash_pool[sp]]
         mix_cap = [s for ms in mix_clean[sp][: max(300, cap // 3)] for s in ((ms, _cap_en_token(ms, rng)) if (sp == "train" and rng.random() < 0.35) else (ms,))]
-        clean = [bn for _, bn in tlit_pool[sp]] + std_s + (formal_train if sp == "train" else []) + mix_cap
-        rng.shuffle(clean); added = 0
+        fix_clean_pools[sp] = [bn for _, bn in tlit_pool[sp]] + std_s + (formal_train if sp == "train" else []) + mix_cap
+    _deleak_dict("fix_clean", fix_clean_pools, lambda s: s)
+    for sp, cap in (("train", 80000), ("validation", 900), ("test", 1100)):
+        clean = fix_clean_pools[sp]; rng.shuffle(clean); added = 0
+        id_prob = 0.45 if sp == "train" else 0.25
         for sent in clean:
             if added >= cap: break
             noisy = corrupt_bangla_sentence(sent, rng)
             if noisy:
                 add(sp, MODE_FIX, noisy, sent, "fix_asr"); added += 1
-                if rng.random() < 0.25 and added < cap:
+                if rng.random() < id_prob and added < cap:
                     add(sp, MODE_FIX, sent, sent, "fix_identity"); added += 1
+            elif sp == "train" and rng.random() < id_prob and added < cap:
+                add(sp, MODE_FIX, sent, sent, "fix_identity_clean"); added += 1
         stats["fix"][sp] = added
 
     totals = {}
@@ -250,7 +293,8 @@ def main():
     p.add_argument("--work-dir", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--seed", type=int, default=20261205)
-    args = p.parse_args(); build_datasets(args.work_dir, args.output, args.seed)
+    p.add_argument("--skip-indictts", action="store_true", help="Explicitly skip IndicTTS formal sentences (for offline tests)")
+    args = p.parse_args(); build_datasets(args.work_dir, args.output, args.seed, skip_indictts=args.skip_indictts)
 
 
 if __name__ == "__main__":

@@ -18,7 +18,7 @@ Notes:
 
 ---
 
-## 2. Shobdo Voice (Full 4.53M & Pruned Lite 3.79M)
+## 2. Shobdo Voice (Full 4.53M & Pruned Lite 3.94M)
 
 ### 2.1 Download Open-Licensed Base Weights & Audio
 
@@ -44,7 +44,7 @@ PYTHONPATH=. python3 scripts/run_voice_pipeline.py
 PYTHONPATH=. python3 scripts/run_voice_v02_gan_and_interp.py
 ```
 
-### 2.3 Scaled `v0.2.0` Pipeline: Full 50k GAN + SWA, Pruned Lite (`3.79M`), Objective Acoustics & 22-Point Lesion Sweep (A100 / H100)
+### 2.3 Scaled `v0.2.0` Pipeline: Full 50k GAN + SWA, Pruned Lite (`3.94M`), Objective Acoustics & 22-Point Lesion Sweep (A100 / H100)
 
 `scripts/run_voice_extreme.py` runs the full `v0.2.0` experimental suite end-to-end:
 1. Imports `IndicTTS_Bengali`, extracts CUDA features, and runs phonological vs naive CTC alignment.
@@ -59,7 +59,7 @@ PYTHONPATH=. python3 scripts/run_voice_extreme.py
 #### Standalone Pruned Lite Transplant & Objective Acoustic Evaluation
 
 ```bash
-# Create a Step-0 Pruned Lite checkpoint (3.79M params, acoustic_attention=False)
+# Create a Step-0 Pruned Lite checkpoint (3.94M params with SE-FiLM, acoustic_attention=False)
 PYTHONPATH=. python3 -m shobdo_voice.transplant \
   --source /content/shobdo/tiny-voca/tiny-voca.pt \
   --output work/start_lite.pt \

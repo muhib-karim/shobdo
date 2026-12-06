@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "shobdo"
 dynamic = ["version"]
-description = "Tiny open-source Bangla speech (4.5M/3.8M 24 kHz TTS) and Banglish/code-mix/dialect/repair neural models (split INT8 ONNX) running locally in browsers, Python, and Android."
+description = "Tiny open-source Bangla speech (4.53M/3.94M 24 kHz TTS) and Banglish/code-mix/dialect/repair neural models (split INT8 ONNX) running locally in browsers, Python, and Android."
 readme = "README.md"
 license = {text = "Apache-2.0"}
 requires-python = ">=3.10"

@@ -81,12 +81,20 @@ def encode_source(text: str, mode: str, max_len: int = 256) -> tuple[list[int], 
 _META_ID = {"frontend": "shobdo-sense", "version": FRONTEND_VERSION, "symbols": list(SYMBOLS), "feature_dim": FEATURE_DIM}
 _META_FP = hashlib.sha256(json.dumps(_META_ID, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 _LATIN_WORD_RE = re.compile(r"[A-Za-z]{2,}")
+_P2I_CACHE: dict[int, tuple[int, dict[str, int]]] = {}
 
 def mix_latin_bias_ids(text: str, pieces: list[str] | tuple[str, ...]) -> list[int]:
     """Return sorted SentencePiece IDs (>2) anchoring source Latin words during <mix> decoding."""
     words = _LATIN_WORD_RE.findall(text)
     if not words: return []
-    p2i = {p: i for i, p in enumerate(pieces) if i > 2}
+    key_id, n_p = id(pieces), len(pieces)
+    cached = _P2I_CACHE.get(key_id)
+    if cached is not None and cached[0] == n_p:
+        p2i = cached[1]
+    else:
+        p2i = {p: i for i, p in enumerate(pieces) if i > 2}
+        if len(_P2I_CACHE) > 8: _P2I_CACHE.clear()
+        _P2I_CACHE[key_id] = (n_p, p2i)
     ids: set[int] = set()
     for w in words:
         for v in (w, w.lower(), w.capitalize()):

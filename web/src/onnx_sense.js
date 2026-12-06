@@ -47,7 +47,7 @@ export class ShobdoSenseEngine {
     try { return await this.loading; } catch (err) { this.loading = null; throw err; }
   }
 
-  async run(text, mode, { maxNewTokens = 128, mixBias = 1.5, onToken = null, onProgress = null } = {}) {
+  async run(text, mode, { maxNewTokens = 128, mixBias = 1.5, beamSize = 1, lengthPenalty = 1.0, onToken = null, onProgress = null } = {}) {
     await this.ensureLoaded(onProgress);
     const ort = window.ort, c = this.meta.config, t0 = performance.now();
     const { ids, feats } = encodeSenseSource(text, mode, this.meta.frontend.symbols, c.max_src_len);
@@ -62,36 +62,117 @@ export class ShobdoSenseEngine {
     });
     const encodeMs = performance.now() - t0;
 
-    // Preallocate reusable per-run step buffers & static KV feed slots
-    const nLayers = c.dec_layers, tokBuf = new BigInt64Array(1), posBuf = new BigInt64Array(1);
-    const emptyKV = new ort.Tensor("float32", new Float32Array(0), [1, c.dec_n_heads, 0, c.dec_d_kv]);
-    const decFeeds = { token_id: new ort.Tensor("int64", tokBuf, [1, 1]), step_pos: new ort.Tensor("int64", posBuf, [1]), src_mask: srcMaskTensor };
-    const kvKeys = Array.from({ length: nLayers }, (_, i) => [`past_k_${i}`, `past_v_${i}`, `present_k_${i}`, `present_v_${i}`]);
-    for (let i = 0; i < nLayers; i++) {
-      decFeeds[`cross_k_${i}`] = crossOut[`cross_k_${i}`]; decFeeds[`cross_v_${i}`] = crossOut[`cross_v_${i}`];
-      decFeeds[kvKeys[i][0]] = decFeeds[kvKeys[i][1]] = emptyKV;
-    }
-
-    let curTok = c.bos_id, lastPaint = 0, paintedLen = 0;
-    const generated = [], stepLimit = Math.min(maxNewTokens, c.max_tgt_len - 1);
+    const nLayers = c.dec_layers, stepLimit = Math.min(maxNewTokens, c.max_tgt_len - 1);
     const padId = c.pad_id ?? 0;
     const biasIds = mode === "<mix>" && mixBias !== 0 ? mixLatinBiasIds(text, this.tok.pieces) : [];
-    for (let step = 0; step < stepLimit; step++) {
-      tokBuf[0] = BigInt(curTok); posBuf[0] = BigInt(step);
-      const decOut = await this.decSession.run(decFeeds), logits = decOut.logits.data;
-      if (padId >= 0) logits[padId] = -1e9;
-      if (step === 0) logits[c.eos_id] = -1e9;
-      for (let b = 0; b < biasIds.length; b++) logits[biasIds[b]] += mixBias;
-      let bestId = 0, bestVal = -Infinity;
-      for (let j = 0; j < logits.length; j++) if (logits[j] > bestVal) { bestVal = logits[j]; bestId = j; }
-      if (bestId === c.eos_id) break;
-      generated.push(bestId); curTok = bestId;
-      for (let i = 0; i < nLayers; i++) { decFeeds[kvKeys[i][0]] = decOut[kvKeys[i][2]]; decFeeds[kvKeys[i][1]] = decOut[kvKeys[i][3]]; }
-      if (onToken && performance.now() - lastPaint >= 16) {
-        lastPaint = performance.now(); paintedLen = generated.length;
-        onToken(decodeSentencePiece(generated, this.tok.pieces));
-        await yieldFrame();
+    const kvKeys = Array.from({ length: nLayers }, (_, i) => [`past_k_${i}`, `past_v_${i}`, `present_k_${i}`, `present_v_${i}`]);
+    const emptyKV = new ort.Tensor("float32", new Float32Array(0), [1, c.dec_n_heads, 0, c.dec_d_kv]);
+    const crossFeeds = { src_mask: srcMaskTensor };
+    for (let i = 0; i < nLayers; i++) { crossFeeds[`cross_k_${i}`] = crossOut[`cross_k_${i}`]; crossFeeds[`cross_v_${i}`] = crossOut[`cross_v_${i}`]; }
+
+    let generated = [], lastPaint = 0, paintedLen = 0;
+    if (beamSize <= 1) {
+      const tokBuf = new BigInt64Array(1), posBuf = new BigInt64Array(1);
+      const decFeeds = { ...crossFeeds, token_id: new ort.Tensor("int64", tokBuf, [1, 1]), step_pos: new ort.Tensor("int64", posBuf, [1]) };
+      for (let i = 0; i < nLayers; i++) decFeeds[kvKeys[i][0]] = decFeeds[kvKeys[i][1]] = emptyKV;
+      let curTok = c.bos_id;
+      for (let step = 0; step < stepLimit; step++) {
+        tokBuf[0] = BigInt(curTok); posBuf[0] = BigInt(step);
+        const decOut = await this.decSession.run(decFeeds), logits = decOut.logits.data;
+        if (padId >= 0) logits[padId] = -1e9;
+        if (step === 0) logits[c.eos_id] = -1e9;
+        for (let b = 0; b < biasIds.length; b++) logits[biasIds[b]] += mixBias;
+        let bestId = 0, bestVal = -Infinity;
+        for (let j = 0; j < logits.length; j++) if (logits[j] > bestVal) { bestVal = logits[j]; bestId = j; }
+        if (bestId === c.eos_id) break;
+        generated.push(bestId); curTok = bestId;
+        for (let i = 0; i < nLayers; i++) { decFeeds[kvKeys[i][0]] = decOut[kvKeys[i][2]]; decFeeds[kvKeys[i][1]] = decOut[kvKeys[i][3]]; }
+        if (onToken && performance.now() - lastPaint >= 16) {
+          lastPaint = performance.now(); paintedLen = generated.length;
+          onToken(decodeSentencePiece(generated, this.tok.pieces));
+          await yieldFrame();
+        }
       }
+    } else {
+      const sliceBatch = (t, idxs) => {
+        const [, h, len, d] = t.dims, stride = h * len * d, out = new Float32Array(idxs.length * stride);
+        for (let i = 0; i < idxs.length; i++) out.set(t.data.subarray(idxs[i] * stride, (idxs[i] + 1) * stride), i * stride);
+        return new ort.Tensor("float32", out, [idxs.length, h, len, d]);
+      };
+      const stackTensors = (list) => {
+        const stride = list[0].data.length, out = new Float32Array(list.length * stride), dims = [list.length, ...list[0].dims.slice(1)];
+        for (let i = 0; i < list.length; i++) out.set(list[i].data, i * stride);
+        return new ort.Tensor("float32", out, dims);
+      };
+      const lpNorm = (n) => Math.pow((5 + n) / 6, lengthPenalty);
+      let scores = [0], seqs = [[]], tokIds = [c.bos_id], past = Array.from({ length: nLayers }, () => [emptyKV, emptyKV]);
+      const finished = [], topK = Math.max(beamSize * 2, beamSize + 1);
+      for (let step = 0; step < stepLimit && scores.length; step++) {
+        const B = scores.length, posT = new ort.Tensor("int64", BigInt64Array.from([BigInt(step)]), [1]);
+        let lgData, V, nextPast;
+        const runBatched = async () => {
+          const feeds = { ...crossFeeds, token_id: new ort.Tensor("int64", BigInt64Array.from(tokIds, BigInt), [B, 1]), step_pos: posT };
+          for (let i = 0; i < nLayers; i++) { feeds[kvKeys[i][0]] = past[i][0]; feeds[kvKeys[i][1]] = past[i][1]; }
+          const out = await this.decSession.run(feeds);
+          lgData = out.logits.data; V = out.logits.dims[out.logits.dims.length - 1];
+          nextPast = Array.from({ length: nLayers }, (_, i) => [out[kvKeys[i][2]], out[kvKeys[i][3]]]);
+        };
+        if (B === 1 || this._dynBatch !== false) {
+          try { await runBatched(); if (B > 1) this._dynBatch = true; }
+          catch (_) { this._dynBatch = false; }
+        }
+        if (!lgData) {
+          const outs = [];
+          for (let bi = 0; bi < B; bi++) {
+            const feeds = { ...crossFeeds, token_id: new ort.Tensor("int64", BigInt64Array.from([BigInt(tokIds[bi])]), [1, 1]), step_pos: posT };
+            for (let i = 0; i < nLayers; i++) { feeds[kvKeys[i][0]] = sliceBatch(past[i][0], [bi]); feeds[kvKeys[i][1]] = sliceBatch(past[i][1], [bi]); }
+            outs.push(await this.decSession.run(feeds));
+          }
+          const lgT = stackTensors(outs.map((o) => o.logits));
+          lgData = lgT.data; V = lgT.dims[lgT.dims.length - 1];
+          nextPast = Array.from({ length: nLayers }, (_, i) => [stackTensors(outs.map((o) => o[kvKeys[i][2]])), stackTensors(outs.map((o) => o[kvKeys[i][3]]))]);
+        }
+        const cands = [];
+        for (let bi = 0; bi < B; bi++) {
+          const off = bi * V;
+          if (padId >= 0) lgData[off + padId] = -1e9;
+          if (step === 0) lgData[off + c.eos_id] = -1e9;
+          for (let b = 0; b < biasIds.length; b++) lgData[off + biasIds[b]] += mixBias;
+          let mx = -Infinity;
+          for (let j = 0; j < V; j++) if (lgData[off + j] > mx) mx = lgData[off + j];
+          let sumExp = 0;
+          for (let j = 0; j < V; j++) sumExp += Math.exp(lgData[off + j] - mx);
+          const lse = mx + Math.log(sumExp);
+          const top = [];
+          for (let j = 0; j < V; j++) {
+            const lp = lgData[off + j] - lse;
+            if (top.length < topK || lp > top[top.length - 1][0]) {
+              let k = top.length;
+              while (k > 0 && lp > top[k - 1][0]) k--;
+              top.splice(k, 0, [lp, j]);
+              if (top.length > topK) top.pop();
+            }
+          }
+          for (const [lp, tid] of top) {
+            const ns = scores[bi] + lp;
+            if (tid === c.eos_id) finished.push([ns / lpNorm(Math.max(seqs[bi].length, 1)), seqs[bi]]);
+            else cands.push([ns, bi, [...seqs[bi], tid], tid]);
+          }
+        }
+        if (!cands.length) break;
+        cands.sort((a, b) => b[0] - a[0]);
+        const topC = cands.slice(0, beamSize);
+        if (finished.length >= beamSize && Math.max(...finished.map((f) => f[0])) >= topC[0][0] / lpNorm(step + 2)) break;
+        const pIdx = topC.map((x) => x[1]);
+        past = nextPast.map(([pk, pv]) => [sliceBatch(pk, pIdx), sliceBatch(pv, pIdx)]);
+        scores = topC.map((x) => x[0]); seqs = topC.map((x) => x[2]); tokIds = topC.map((x) => x[3]);
+        if (onToken && performance.now() - lastPaint >= 24) {
+          lastPaint = performance.now(); paintedLen = seqs[0].length;
+          onToken(decodeSentencePiece(seqs[0], this.tok.pieces));
+          await yieldFrame();
+        }
+      }
+      generated = finished.length ? finished.reduce((a, b) => (b[0] > a[0] ? b : a))[1] : (seqs[0] || []);
     }
 
     const totalMs = performance.now() - t0, output = decodeSentencePiece(generated, this.tok.pieces);

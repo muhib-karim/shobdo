@@ -2,8 +2,6 @@
 import argparse, hashlib, io, json, math, os
 from collections import Counter
 from pathlib import Path
-import numpy as np
-import soundfile as sf
 
 from .config import Config
 from .journal import add_args, atomic_json, atomic_jsonl, iter_records
@@ -13,11 +11,21 @@ SPLITS, SOURCE_LICENSE, PEAK = ("train", "validation", "test"), "CC-BY-4.0", 0.9
 SOURCE_URL = "https://huggingface.co/datasets/SPRINGLab/IndicTTS_Bengali"
 records = iter_records
 
+def assert_no_split_overlap(entries: dict[str, list[dict]]) -> None:
+    """Fail loudly if any normalized transcript appears in more than one split."""
+    sets = {s: {normalize_bangla(e["text"]) for e in entries.get(s, [])} for s in SPLITS}
+    for i, a in enumerate(SPLITS):
+        for b in SPLITS[i + 1 :]:
+            if overlap := (sets[a] & sets[b]):
+                raise ValueError(f"IndicTTS split overlap between {a} and {b}: {len(overlap)} shared transcripts (sample={next(iter(overlap))!r})")
+
 def split_of(norm_text: str, validation_permille: int, test_permille: int) -> str:
     b = int(hashlib.sha256(norm_text.encode("utf-8")).hexdigest()[:8], 16) % 1000
     return "validation" if b < validation_permille else ("test" if b < validation_permille + test_permille else "train")
 
-def convert(recording: bytes, sample_rate: int) -> np.ndarray:
+def convert(recording: bytes, sample_rate: int):
+    import numpy as np
+    import soundfile as sf
     from scipy.signal import resample_poly
     wave, rate = sf.read(io.BytesIO(recording), dtype="float64", always_2d=True)
     wave = wave.mean(axis=1) if wave.shape[1] > 1 else wave[:, 0]
@@ -51,12 +59,14 @@ def import_rows(inputs, output: Path, config: Config, validation_permille: int, 
                     if len(wave) < min_seconds * config.sample_rate: raise ValueError("too short")
                     if math.ceil(len(wave) / config.hop) > config.max_frames: raise ValueError("too long")
                     tmp = audio_dir / f"{ident}.flac.tmp"
+                    import soundfile as sf
                     sf.write(tmp, wave, config.sample_rate, format="FLAC", subtype="PCM_16"); os.replace(tmp, target)
             except ValueError as err:
                 left_out[str(err)] += 1; continue
             seen.add(ident); split = split_of(norm, validation_permille, test_permille)
             entries[split].append({"id": ident, "split": split, "voice_id": voice, "text": text.strip(), "audio": f"audio/{ident}.flac",
                                    "origin": "IndicTTS_Bengali", "source_id": ident, "source_license": SOURCE_LICENSE, "source_url": SOURCE_URL})
+    assert_no_split_overlap(entries)
     return entries, left_out
 
 def main(arguments=None):

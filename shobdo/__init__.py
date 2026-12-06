@@ -85,29 +85,71 @@ class SenseONNX:
             raw = raw.replace("\u09a1\u09bc", "\u09dc").replace("\u09a2\u09bc", "\u09dd").replace("\u09af\u09bc", "\u09df")
         return raw
 
-    def run(self, text: str, mode: str = "<bn>", max_new_tokens: int = 128, mix_bias: float = 1.5) -> str:
+    def run(self, text: str, mode: str = "<bn>", max_new_tokens: int = 128, mix_bias: float = 1.5, beam_size: int = 1, length_penalty: float = 1.0) -> str:
         import numpy as np
         from shobdo_sense.frontend import MODE_MIX, encode_source, mix_latin_bias_ids
         cfg = self.meta["config"]
         ids, feats = encode_source(text, mode, cfg["max_src_len"])
         src_mask = np.ones((1, len(ids)), dtype=np.float32)
         cross = self.enc.run(None, {"src_ids": np.array([ids], dtype=np.int64), "src_feats": np.array([feats], dtype=np.float32), "src_mask": src_mask})
-        n_layers, pad_id, eos_id, cur_tok, gen = int(cfg["dec_layers"]), int(cfg.get("pad_id", 0)), int(cfg["eos_id"]), int(cfg["bos_id"]), []
+        n_layers, pad_id, eos_id, bos_id = int(cfg["dec_layers"]), int(cfg.get("pad_id", 0)), int(cfg["eos_id"]), int(cfg["bos_id"])
         bias_ids = mix_latin_bias_ids(text, self.tok["pieces"]) if (mode == MODE_MIX and mix_bias != 0.0) else []
-        past = [np.zeros((1, int(cfg["dec_n_heads"]), 0, int(cfg["dec_d_kv"])), dtype=np.float32) for _ in range(2 * n_layers)]
         base = {"src_mask": src_mask, **{f"cross_{'kv'[o]}_{i}": cross[2 * i + o] for i in range(n_layers) for o in (0, 1)}}
-        tok_buf, step_buf = np.empty((1, 1), dtype=np.int64), np.empty((1,), dtype=np.int64)
-        for step in range(min(max_new_tokens, int(cfg["max_tgt_len"]) - 1)):
-            tok_buf[0, 0], step_buf[0] = cur_tok, step
-            outs = self.dec.run(None, {**base, "token_id": tok_buf, "step_pos": step_buf, **{f"past_{'kv'[o]}_{i}": past[2 * i + o] for i in range(n_layers) for o in (0, 1)}})
-            logits = outs[0][0]
-            if bias_ids or pad_id >= 0 or step == 0:
-                logits = logits.copy()
+        max_steps = min(max_new_tokens, int(cfg["max_tgt_len"]) - 1)
+        past = [np.zeros((1, int(cfg["dec_n_heads"]), 0, int(cfg["dec_d_kv"])), dtype=np.float32) for _ in range(2 * n_layers)]
+        if beam_size <= 1:
+            cur_tok, gen = bos_id, []
+            tok_buf, step_buf = np.empty((1, 1), dtype=np.int64), np.empty((1,), dtype=np.int64)
+            for step in range(max_steps):
+                tok_buf[0, 0], step_buf[0] = cur_tok, step
+                outs = self.dec.run(None, {**base, "token_id": tok_buf, "step_pos": step_buf, **{f"past_{'kv'[o]}_{i}": past[2 * i + o] for i in range(n_layers) for o in (0, 1)}})
+                logits = outs[0][0].astype(np.float32, copy=True)
                 if pad_id >= 0: logits[pad_id] = -1e9
                 if step == 0: logits[eos_id] = -1e9
                 if bias_ids: logits[bias_ids] += mix_bias
-            if (nxt := int(np.argmax(logits))) == eos_id: break
-            gen.append(nxt); cur_tok = nxt; past = outs[1:]
-        return self._decode_sp(gen, self.tok["pieces"])
+                if (nxt := int(np.argmax(logits))) == eos_id: break
+                gen.append(nxt); cur_tok = nxt; past = outs[1:]
+            return self._decode_sp(gen, self.tok["pieces"])
+
+        # Batched Beam Search (falls back cleanly to per-beam stepping on legacy batch=1 ONNX decoders)
+        dyn_batch = getattr(self.dec, "get_inputs", None) is None or not isinstance(self.dec.get_inputs()[0].shape[0], int) or self.dec.get_inputs()[0].shape[0] != 1
+        scores, seqs, finished = [0.0], [[]], []
+        tok_arr = np.array([[bos_id]], dtype=np.int64)
+        lp_norm = lambda n: ((5.0 + n) / 6.0) ** length_penalty
+        for step in range(max_steps):
+            if not scores: break
+            step_buf = np.array([step], dtype=np.int64)
+            if dyn_batch or len(scores) == 1:
+                outs = self.dec.run(None, {**base, "token_id": tok_arr, "step_pos": step_buf, **{f"past_{'kv'[o]}_{i}": past[2 * i + o] for i in range(n_layers) for o in (0, 1)}})
+                lg, new_past = outs[0].astype(np.float32, copy=True), outs[1:]
+            else:
+                per = [self.dec.run(None, {**base, "token_id": tok_arr[b : b + 1], "step_pos": step_buf, **{f"past_{'kv'[o]}_{i}": past[2 * i + o][b : b + 1] for i in range(n_layers) for o in (0, 1)}}) for b in range(len(scores))]
+                lg = np.concatenate([o[0] for o in per], axis=0).astype(np.float32, copy=True)
+                new_past = [np.concatenate([o[k + 1] for o in per], axis=0) for k in range(2 * n_layers)]
+            if pad_id >= 0: lg[:, pad_id] = -1e9
+            if step == 0: lg[:, eos_id] = -1e9
+            if bias_ids: lg[:, bias_ids] += mix_bias
+            mx = lg.max(axis=-1, keepdims=True)
+            log_p = lg - mx - np.log(np.exp(lg - mx).sum(axis=-1, keepdims=True))
+            k = min(max(beam_size * 2, beam_size + 1), log_p.shape[-1])
+            cands = []
+            for bi, (sc, seq) in enumerate(zip(scores, seqs)):
+                row = log_p[bi]
+                top_idx = np.argpartition(row, -k)[-k:]
+                top_idx = top_idx[np.argsort(row[top_idx])[::-1]]
+                for tid in top_idx.tolist():
+                    ns = sc + float(row[tid])
+                    if tid == eos_id: finished.append((ns / lp_norm(max(len(seq), 1)), seq))
+                    else: cands.append((ns, bi, seq + [tid], tid))
+            if not cands: break
+            cands.sort(key=lambda it: it[0], reverse=True)
+            top_c = cands[:beam_size]
+            if len(finished) >= beam_size and max(s for s, _ in finished) >= top_c[0][0] / lp_norm(step + 2): break
+            p_idx = np.array([c[1] for c in top_c], dtype=np.int64)
+            past = [t[p_idx] for t in new_past]
+            scores, seqs = [c[0] for c in top_c], [c[2] for c in top_c]
+            tok_arr = np.array([[c[3]] for c in top_c], dtype=np.int64)
+        best = max(finished, key=lambda it: it[0])[1] if finished else (seqs[0] if seqs else [])
+        return self._decode_sp(best, self.tok["pieces"])
 
 __all__ = ["Phonology", "SenseONNX", "VoiceONNX", "__model_schema_version__", "__version__", "write_pcm16_wav"]

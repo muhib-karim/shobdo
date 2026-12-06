@@ -1,5 +1,5 @@
 /**
- * Client-side Shobdo Voice ONNX Runtime Web inference engine (24 kHz mono, Full 4.53M & Pruned Lite 3.79M).
+ * Client-side Shobdo Voice ONNX Runtime Web inference engine (24 kHz mono, Full 4.53M & Pruned Lite 3.94M).
  * License: Apache-2.0
  */
 

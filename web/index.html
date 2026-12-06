@@ -93,6 +93,13 @@
               </div>
             </div>
             <div class="control-group"><label class="field-label" for="sense-preset">Example</label><select id="sense-preset" class="select-control"></select></div>
+            <div class="control-group">
+              <span class="field-label">Decode</span>
+              <div class="segmented" role="group" aria-label="Shobdo Sense decoding strategy">
+                <button type="button" data-sense-beam="1" aria-pressed="true">Fast (Greedy)</button>
+                <button type="button" data-sense-beam="4" aria-pressed="false">Quality (Beam-4)</button>
+              </div>
+            </div>
           </div>
           <textarea id="sense-input" class="input-area latin-mode" rows="3" spellcheck="false" aria-label="Input text for Shobdo Sense" aria-keyshortcuts="Control+Enter Meta+Enter" title="Press Ctrl+Enter or Cmd+Enter to run Sense locally">ami banglay gan gai, ami banglar gan gai</textarea>
           <div class="action-bar"><button id="sense-run-btn" class="btn-primary" type="button">Run Sense locally</button><span id="sense-status" class="status-line">Ready to cache INT8 Sense weights locally on first run</span></div>

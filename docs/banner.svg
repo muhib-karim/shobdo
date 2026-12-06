@@ -37,7 +37,7 @@
   <line x1="62" y1="208" x2="720" y2="208" stroke="#CBD5E1" stroke-width="1"/>
 
   <text x="62" y="242" font-family="'Plus Jakarta Sans', Inter, sans-serif" font-size="16" font-weight="800" fill="#0B132B">Shobdo Voice (Full + Pruned Lite)</text>
-  <text x="62" y="266" font-family="'Plus Jakarta Sans', Inter, sans-serif" font-size="13.5" fill="#475569">4.53M / 3.79M params · 24 kHz source-filter + adversarial GAN</text>
+  <text x="62" y="266" font-family="'Plus Jakarta Sans', Inter, sans-serif" font-size="13.5" fill="#475569">4.53M / 3.94M params · 24 kHz source-filter + adversarial GAN</text>
   <text x="62" y="288" font-family="'Plus Jakarta Sans', Inter, sans-serif" font-size="13.5" fill="#C81D25" font-weight="700">Schwa deletion · Vowel harmony · Zero neural vocoder</text>
 
   <line x1="418" y1="222" x2="418" y2="298" stroke="#CBD5E1" stroke-width="1"/>

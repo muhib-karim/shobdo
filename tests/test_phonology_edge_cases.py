@@ -195,3 +195,17 @@ def test_phonology_v02_general_rules():
     # General idx>=2 medial schwa deletion & ৈ/ৌ/ৃ trigger
     assert _ph("চ্যানেলটি") == "c E n e l w i"
     assert _ph("রাজনৈতিক") == "r a j n oi t i k"
+
+
+def test_js_phonology_hna_trace_has_hasanta():
+    from pathlib import Path
+    import subprocess
+
+    res = subprocess.run(
+        ["node", "--input-type=module", "-e", "import { traceText } from './web/src/phonology.js'; console.log(JSON.stringify(traceText('চিহ্ন').words[0].rules));"],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "হ্ন -> /nnʰ/" in res.stdout, res.stdout

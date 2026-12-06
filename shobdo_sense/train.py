@@ -24,7 +24,8 @@ except ImportError:
 
 _REG_PAT = re.compile(r"^\[([A-Za-z]+)\]\s*(.*?)(?:\s*\|\s*(.*))?$")
 _DIALECT_REG_SYMS = ("[Barishal]", "[Chittagong]", "[Mymensingh]", "[Noakhali]", "[Sylhet]")
-_DIALECT_REG_W, _DIALECT_BN_W, _DIALECT_GLOSS_W = 3.0, 2.0, 0.5
+_DIALECT_REG_W, _DIALECT_BN_W, _DIALECT_GLOSS_W = 5.0, 2.0, 0.5
+_SP_PIECES_CACHE: dict[int, list[str]] = {}
 
 
 def edit_distance(a, b) -> int:
@@ -157,7 +158,10 @@ def eval_val_loss(model: ShobdoSenseModel, loader: DataLoader, device: torch.dev
 
 
 def _mix_logit_bias(sp: spm.SentencePieceProcessor, src: str, device: torch.device, bias: float = 1.5) -> torch.Tensor | None:
-    pieces = [sp.id_to_piece(i) for i in range(sp.get_piece_size())]
+    pieces = _SP_PIECES_CACHE.get(id(sp))
+    if pieces is None or len(pieces) != sp.get_piece_size():
+        pieces = [sp.id_to_piece(i) for i in range(sp.get_piece_size())]
+        _SP_PIECES_CACHE[id(sp)] = pieces
     ids = mix_latin_bias_ids(src, pieces)
     if not ids: return None
     vec = torch.zeros(sp.get_piece_size(), dtype=torch.float32, device=device)
@@ -238,26 +242,61 @@ def make_onnx_decoder(export_dir: Path, cfg: SenseConfig, sp: spm.SentencePieceP
 
     pieces = [sp.id_to_piece(i) for i in range(sp.get_piece_size())]
 
-    def decode(text: str, mode: str, max_steps: int = 120, return_stats: bool = False):
+    def decode(text: str, mode: str, max_steps: int = 120, return_stats: bool = False, beam_size: int = 1, length_penalty: float = 1.0):
         t0 = time.perf_counter()
         ids, feats = encode_source(text, mode, cfg.max_src_len)
         s_m = np.ones((1, len(ids)), dtype=np.float32)
         cross = enc_sess.run(None, {"src_ids": np.array([ids], dtype=np.int64), "src_feats": np.array([feats], dtype=np.float32), "src_mask": s_m})
-        tok_arr, pos_arr = np.array([[cfg.bos_id]], dtype=np.int64), np.zeros((1,), dtype=np.int64)
-        feed = {"token_id": tok_arr, "step_pos": pos_arr, "src_mask": s_m, **dict(zip(cross_keys, cross))}
         bias_ids = mix_latin_bias_ids(text, pieces) if mode == MODE_MIX else []
-        past, gen = [empty_kv] * (2 * n_dec), []
-        for step in range(max_steps):
-            pos_arr[0] = step
-            for k, v in zip(past_keys, past): feed[k] = v
-            outs = dec_sess.run(None, feed)
-            logits = outs[0][0].copy()
-            logits[cfg.pad_id] = -1e9
-            if step == 0: logits[cfg.eos_id] = -1e9
-            if bias_ids: logits[bias_ids] += 1.5
-            nxt = int(np.argmax(logits))
-            if nxt == cfg.eos_id: break
-            gen.append(nxt); tok_arr[0, 0] = nxt; past = outs[1:]
+        if beam_size <= 1:
+            tok_arr, pos_arr = np.array([[cfg.bos_id]], dtype=np.int64), np.zeros((1,), dtype=np.int64)
+            feed = {"token_id": tok_arr, "step_pos": pos_arr, "src_mask": s_m, **dict(zip(cross_keys, cross))}
+            past, gen = [empty_kv] * (2 * n_dec), []
+            for step in range(max_steps):
+                pos_arr[0] = step
+                for k, v in zip(past_keys, past): feed[k] = v
+                outs = dec_sess.run(None, feed)
+                logits = outs[0][0].copy()
+                logits[cfg.pad_id] = -1e9
+                if step == 0: logits[cfg.eos_id] = -1e9
+                if bias_ids: logits[bias_ids] += 1.5
+                nxt = int(np.argmax(logits))
+                if nxt == cfg.eos_id: break
+                gen.append(nxt); tok_arr[0, 0] = nxt; past = outs[1:]
+        else:
+            scores, seqs, finished = [0.0], [[]], []
+            tok_arr = np.array([[cfg.bos_id]], dtype=np.int64)
+            past = [empty_kv] * (2 * n_dec)
+            lp_norm = lambda n: ((5.0 + n) / 6.0) ** length_penalty
+            base = {"src_mask": s_m, **dict(zip(cross_keys, cross))}
+            for step in range(max_steps):
+                if not scores: break
+                outs = dec_sess.run(None, {**base, "token_id": tok_arr, "step_pos": np.array([step], dtype=np.int64), **dict(zip(past_keys, past))})
+                lg, new_past = outs[0].astype(np.float32, copy=True), outs[1:]
+                lg[:, cfg.pad_id] = -1e9
+                if step == 0: lg[:, cfg.eos_id] = -1e9
+                if bias_ids: lg[:, bias_ids] += 1.5
+                mx = lg.max(axis=-1, keepdims=True)
+                log_p = lg - mx - np.log(np.exp(lg - mx).sum(axis=-1, keepdims=True))
+                k = min(max(beam_size * 2, beam_size + 1), log_p.shape[-1])
+                cands = []
+                for bi, (sc, seq) in enumerate(zip(scores, seqs)):
+                    row = log_p[bi]
+                    top_idx = np.argpartition(row, -k)[-k:]
+                    top_idx = top_idx[np.argsort(row[top_idx])[::-1]]
+                    for tid in top_idx.tolist():
+                        ns = sc + float(row[tid])
+                        if tid == cfg.eos_id: finished.append((ns / lp_norm(max(len(seq), 1)), seq))
+                        else: cands.append((ns, bi, seq + [tid], tid))
+                if not cands: break
+                cands.sort(key=lambda it: it[0], reverse=True)
+                top_c = cands[:beam_size]
+                if len(finished) >= beam_size and max(s for s, _ in finished) >= top_c[0][0] / lp_norm(step + 2): break
+                p_idx = np.array([c[1] for c in top_c], dtype=np.int64)
+                past = [t[p_idx] for t in new_past]
+                scores, seqs = [c[0] for c in top_c], [c[2] for c in top_c]
+                tok_arr = np.array([[c[3]] for c in top_c], dtype=np.int64)
+            gen = max(finished, key=lambda it: it[0])[1] if finished else (seqs[0] if seqs else [])
         out = normalize_input(sp.decode(gen))
         return (out, (time.perf_counter() - t0) * 1000.0, len(gen)) if return_stats else out
 
@@ -407,10 +446,11 @@ def export_int8_onnx(model: ShobdoSenseModel, sp: spm.SentencePieceProcessor, ex
                   {"src_ids": {1: "src_len"}, "src_feats": {1: "src_len"}, "src_mask": {1: "src_len"}, **{k: {2: "src_len"} for k in cross_n}},
                   pre=_canonicalize_onnx_weights, post=_canonicalize_onnx_weights)
     cross_t = [torch.randn(1, c.dec_n_heads, dummy_s, c.dec_d_kv) for _ in cross_n]
-    past_t = [torch.randn(1, c.dec_n_heads, dummy_past, c.dec_d_kv) for _ in past_n]
-    _export_quant(DecoderStepOnnxWrapper(model).eval(), (torch.tensor([[0]], dtype=torch.long), torch.tensor([0], dtype=torch.long), s_mask, *cross_t, *past_t),
+    dummy_b = 2
+    past_t = [torch.randn(dummy_b, c.dec_n_heads, dummy_past, c.dec_d_kv) for _ in past_n]
+    _export_quant(DecoderStepOnnxWrapper(model).eval(), (torch.zeros((dummy_b, 1), dtype=torch.long), torch.tensor([0], dtype=torch.long), s_mask, *cross_t, *past_t),
                   export_dir / "decoder_fp32.onnx", dec_int8, ["token_id", "step_pos", "src_mask", *cross_n, *past_n], ["logits", *pres_n],
-                  {"src_mask": {1: "src_len"}, **{k: {2: "src_len"} for k in cross_n}, **{k: {2: "past_len"} for k in past_n}, **{k: {2: "total_len"} for k in pres_n}},
+                  {"token_id": {0: "beam"}, "logits": {0: "beam"}, "src_mask": {1: "src_len"}, **{k: {2: "src_len"} for k in cross_n}, **{k: {0: "beam", 2: "past_len"} for k in past_n}, **{k: {0: "beam", 2: "total_len"} for k in pres_n}},
                   post=lambda p: _tie_decoder_embedding_int8(p, c))
 
     export_tokenizer_json(sp, export_dir / "shobdo-sense-tokenizer.json")
@@ -443,6 +483,8 @@ def main():
         ("--swa-points", dict(type=int, default=3, choices=(3, 5))),
         ("--eval-scale", dict(type=int, default=1, help="Multiplier for test evaluation sample sizes (1 or 2)")),
         ("--run-ablations", dict(action="store_true", help="Also run Beam-4, Loop-Depth 1..K, and INT8 vs FP32 audit")),
+        ("--resume-from", dict(type=Path, default=None, help="Warm-start model weights from an existing Sense .pt checkpoint")),
+        ("--tokenizer", dict(type=Path, default=None, help="Reuse an existing SentencePiece .model file (required with --resume-from)")),
         ("--seed", dict(type=int, default=20261205)),
     ):
         p.add_argument(flag, **kw)
@@ -460,10 +502,26 @@ def main():
     print(f"Device={device} amp_dtype={amp_dtype} grad_scaler={scaler.is_enabled()} rdrop={args.rdrop_alpha}", flush=True)
 
     args.output.mkdir(parents=True, exist_ok=True)
-    sp = spm.SentencePieceProcessor(model_file=str(train_tokenizer(args.data_dir / "train.jsonl", args.output / "tok", vocab_size=8192)))
-    cfg = SenseConfig(tgt_vocab_size=sp.get_piece_size(), enc_layers=args.enc_layers, enc_loops=args.enc_loops, enc_d_ff=args.enc_d_ff)
-    model = ShobdoSenseModel(cfg)
-    warm_info = model.warm_start_from_flan_t5_small(sp)
+    if args.tokenizer is not None:
+        import shutil
+        tok_dst = args.output / "tok" / "shobdo_sense_sp.model"
+        tok_dst.parent.mkdir(parents=True, exist_ok=True)
+        if args.tokenizer.resolve() != tok_dst.resolve():
+            shutil.copy2(args.tokenizer, tok_dst)
+        sp_path = tok_dst
+    else:
+        sp_path = train_tokenizer(args.data_dir / "train.jsonl", args.output / "tok", vocab_size=8192)
+    sp = spm.SentencePieceProcessor(model_file=str(sp_path))
+    if args.resume_from is not None:
+        ckpt = torch.load(args.resume_from, map_location="cpu", weights_only=True)
+        cfg = SenseConfig.from_dict(ckpt["config"])
+        model = ShobdoSenseModel(cfg)
+        model.load_state_dict(ckpt["model"], strict=True)
+        warm_info = {"resumed_from": str(args.resume_from), "resumed_step": int(ckpt.get("step", 0))}
+    else:
+        cfg = SenseConfig(tgt_vocab_size=sp.get_piece_size(), enc_layers=args.enc_layers, enc_loops=args.enc_loops, enc_d_ff=args.enc_d_ff)
+        model = ShobdoSenseModel(cfg)
+        warm_info = model.warm_start_from_flan_t5_small(sp)
     n_params = sum(p.numel() for p in model.parameters())
     print(f"ShobdoSenseModel params={n_params:,} ({cfg.enc_layers}x{cfg.enc_loops}={cfg.enc_layers * cfg.enc_loops} eff. enc layers, d_ff={cfg.enc_d_ff}) warm_start={warm_info}", flush=True)
     model.to(device)

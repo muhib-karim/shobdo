@@ -34,5 +34,5 @@ def main_sense(argv: list[str] | None = None) -> None:
     a = _parse("Run Shobdo Sense split INT8 ONNX locally on CPU.", "Input text (Banglish, code-mix, regional dialect, or noisy Bangla)",
                ("--mode", {"choices": ("<bn>", "<mix>", "<dialect>", "<fix>"), "default": "<bn>"}),
                ("--models-dir", {"type": Path, "default": Path("web/models")}), ("--max-tokens", {"type": int, "default": 128}),
-               ("--threads", {"type": int, "default": 1}), argv=argv)
-    print(SenseONNX(a.models_dir, threads=a.threads).run(a.text, mode=a.mode, max_new_tokens=a.max_tokens))
+               ("--beam-size", {"type": int, "default": 1}), ("--threads", {"type": int, "default": 1}), argv=argv)
+    print(SenseONNX(a.models_dir, threads=a.threads).run(a.text, mode=a.mode, max_new_tokens=a.max_tokens, beam_size=a.beam_size))

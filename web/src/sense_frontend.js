@@ -84,11 +84,18 @@ export function encodeSenseSource(text, mode, symbols, maxLen = 256) {
   return { ids, feats };
 }
 
+const _P2I_CACHE = new WeakMap();
+
 export function mixLatinBiasIds(text, pieces) {
   const words = text.match(/[A-Za-z]{2,}/g);
   if (!words || !words.length) return [];
-  const p2i = new Map();
-  for (let i = 3; i < pieces.length; i++) p2i.set(pieces[i], i);
+  let p2i = _P2I_CACHE.get(pieces);
+  if (!p2i || p2i._len !== pieces.length) {
+    p2i = new Map();
+    for (let i = 3; i < pieces.length; i++) p2i.set(pieces[i], i);
+    p2i._len = pieces.length;
+    _P2I_CACHE.set(pieces, p2i);
+  }
   const ids = new Set();
   for (const w of words) {
     const lo = w.toLowerCase();

@@ -47,10 +47,10 @@ const SENSE_PRESETS = {
 const ALL_SAMPLES = [
   ["01_tagore_female.wav", ["gan"], "Tagore verse (Female, Spectral + Polish)", "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।"],
   ["06_v02_gan_tagore_female.wav", ["gan", "lite"], "Tagore verse (Female, Adversarial GAN + Polish)", "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।"],
-  ["08_lite_tagore_female.wav", ["lite"], "Tagore verse (Female, Pruned Lite 3.79M)", "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।", 1],
+  ["08_lite_tagore_female.wav", ["lite"], "Tagore verse (Female, Pruned Lite 3.94M)", "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।", 1],
   ["02_everyday_male.wav", ["gan"], "Everyday Bangla (Male, Spectral + Polish)", "বাংলাদেশ ও পশ্চিমবঙ্গের কোটি মানুষের ভাষা বাংলা। আজ ব্রাউজারের ভেতরেই শোনা যাচ্ছে শব্দ ভয়েস।"],
   ["07_v02_gan_everyday_male.wav", ["gan", "lite"], "Everyday Bangla (Male, Adversarial GAN + Polish)", "বাংলাদেশ ও পশ্চিমবঙ্গের কোটি মানুষের ভাষা বাংলা। আজ ব্রাউজারের ভেতরেই শোনা যাচ্ছে শব্দ ভয়েস।"],
-  ["09_lite_everyday_male.wav", ["lite"], "Everyday Bangla (Male, Pruned Lite 3.79M)", "বাংলাদেশ ও পশ্চিমবঙ্গের কোটি মানুষের ভাষা বাংলা। আজ ব্রাউজারের ভেতরেই শোনা যাচ্ছে শব্দ ভয়েস।", 1],
+  ["09_lite_everyday_male.wav", ["lite"], "Everyday Bangla (Male, Pruned Lite 3.94M)", "বাংলাদেশ ও পশ্চিমবঙ্গের কোটি মানুষের ভাষা বাংলা। আজ ব্রাউজারের ভেতরেই শোনা যাচ্ছে শব্দ ভয়েস।", 1],
   ["04_polish_before.wav", ["polish"], "Before Bangla DSP Polish (Raw)", "শান্তি, শিক্ষা, বিজ্ঞান ও স্বাধীন দেশের মানুষ।"],
   ["05_polish_after.wav", ["polish"], "After Bangla DSP Polish (Polished)", "শান্তি, শিক্ষা, বিজ্ঞান ও স্বাধীন দেশের মানুষ।"],
   ["03_minimal_pairs_female.wav", ["gan"], "Minimal pairs: বাড়ি/বারি, কাঁটা/কাটা (Female)", "বাড়ি আর বারি, কাঁটা আর কাটা, ছোট গল্প আর বড় স্বপ্ন।"],
@@ -180,6 +180,8 @@ function initStudio() {
   bindSubmitShortcut(sInput, sRunBtn);
   sPreset.addEventListener("change", () => { const it = (SENSE_PRESETS[currentSenseMode] || [])[Number(sPreset.value)]; if (it) sInput.value = it[1]; });
 
+  let currentSenseBeam = 1;
+  bindSegmented("[data-sense-beam]", (btn) => { currentSenseBeam = Number(btn.dataset.senseBeam) || 1; });
   sRunBtn.addEventListener("click", () => {
     const text = sInput.value.trim();
     if (!text) return;
@@ -193,11 +195,11 @@ function initStudio() {
       return f;
     };
     withProgress(sRunBtn, status, $("sense-progress-wrap"), $("sense-progress-fill"), 6, 5, async (onProgress) => {
-      const res = await senseEngine.run(text, currentSenseMode, { onProgress, onToken: (p) => applyOut(p, p) });
+      const res = await senseEngine.run(text, currentSenseMode, { beamSize: currentSenseBeam, onProgress, onToken: (p) => applyOut(p, p) });
       const f = applyOut(res.output, "(empty output)");
       lastSenseBangla = f.speakable; lastSenseCopy = f.main || res.output || "";
       sCopyBtn.hidden = !lastSenseCopy.trim(); sSpeakBtn.hidden = !/[\u0980-\u09ff]/.test(lastSenseBangla);
-      $("sense-metrics").textContent = `${res.tokens} tokens in ${Math.round(res.totalMs)} ms (encode ${Math.round(res.encodeMs)} ms · ${res.tokensPerSec.toFixed(1)} tok/s on CPU)`;
+      $("sense-metrics").textContent = `${res.tokens} tokens in ${Math.round(res.totalMs)} ms (encode ${Math.round(res.encodeMs)} ms · ${res.tokensPerSec.toFixed(1)} tok/s${currentSenseBeam > 1 ? ` · Beam-${currentSenseBeam}` : ""})`;
       status.className = "status-line ready"; status.textContent = "Computed locally via split INT8 ONNX WASM";
       refreshCacheStatus();
     });

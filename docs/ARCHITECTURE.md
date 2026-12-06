@@ -13,13 +13,13 @@ flowchart LR
     ENC["Shobdo Sense Encoder (INT8, &lt;15 MB)<br/>3x4 (v0.1.0, 12 eff. L) or 5x4 (v0.2.0, 20 eff. L)<br/>Looped Transformer+Conv + precomputed cross-attn K/V"] --> DEC
     DEC["Shobdo Sense Decoder (INT8, &lt;30 MB)<br/>8-layer KV-cached Flan-T5-small + tied tgt_emb Gather<br/>8,192 bilingual SentencePiece vocab"] --> OUT_TXT["Clean Bangla / Mixed BN+EN /<br/>Region + Standard Bangla + EN Gloss"]
     OUT_TXT --> VFE["Voice Phonology Front-End (JS &amp; Python 1:1)<br/>Schwa deletion (অ-লোপ) · Vowel harmony (অ→ও)<br/>Conjunct/Phala assimilation · Hayes-Lahiri weight"]
-    VFE --> VMOD["Shobdo Voice (24 kHz Source-Filter TTS)<br/>Full: 4.53M (22.55 MB) | Lite: 3.79M (0 Acoustic Attn)<br/>4-blk Encoder → Duration → 2-blk Prosody → 5-blk Acoustic → DSP Polish"]
+    VFE --> VMOD["Shobdo Voice (24 kHz Source-Filter TTS)<br/>Full: 4.53M (22.55 MB) | Lite: 3.94M (SE-FiLM, 0 Acoustic Attn)<br/>4-blk Encoder → Duration → 2-blk Prosody → 5-blk Acoustic → DSP Polish"]
     VMOD --> WAV["24 kHz Mono Audio<br/>100% local in browser / CPU"]
 ```
 
 ---
 
-## 1. Shobdo Voice: Full (4.53M) & Pruned Lite (3.79M)
+## 1. Shobdo Voice: Full (4.53M) & Pruned Lite (3.94M)
 
 ### 1.1 Bengali Phonology Front-End (`shobdo_voice/text.py` <-> `web/src/phonology.js`)
 
@@ -52,7 +52,7 @@ Derived from `n4ze3m/tiny-voca` (Apache-2.0) using the lookup-table transplant m
 - **Acoustic Attention Paradox & Pruned Lite (`shobdo-voice-lite`):**
   - Direct sublayer bypass lesions on 40 held-out sentences (`web/assets/inside_data.json`) showed muting **all 5 acoustic self-attentions** (`741,120` QKV+Out weights = `16.4%` of the model) raises PER by only **`+0.76%`** (`9.61% -> 10.37%`), whereas muting just acoustic blocks 1-3 Conv+FFN spikes PER by **`+7.80%`** (`9.61% -> 17.41%`).
   - `Config(acoustic_attention=False)` (CLI flag `--no-acoustic-attention` in `shobdo_voice/transplant.py`) structurally removes `attention` and `norm1` from all 5 `acoustic_stack.blocks`, turning each acoustic block into a pure `LayerNorm -> Depthwise Conv1d (k=7) -> GELU FFN` stack with zero rotary-table allocation (`rotary_table` skipped when `use_attention=False`).
-  - **Exact parameter count:** Full = **`4,531,531`** (`4.53M`, `22.55 MB` ONNX, `36.7x` 1-thread CPU RTF); Pruned Lite = **`3,788,491`** (`3.79M`, `-743,040` / `-16.40%` parameters).
+  - **Exact parameter count:** Full = **`4,531,531`** (`4.53M`, `22.55 MB` ONNX); Pruned Lite SE-FiLM = **`3,936,571`** (`3.94M`, `20.07 MB` ONNX, `45.1x` 1-thread CPU RTF; base pruned `3,788,491` + dilated DW-conv + masked global SE FiLM).
 
 ### 1.4 Source-Filter Head & Bangla DSP `Polish`
 

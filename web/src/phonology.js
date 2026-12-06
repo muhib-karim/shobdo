@@ -358,7 +358,7 @@ export function wordToPhonemes(rawWord, mode = "phonological", trace = null) {
       }
     } else if (cons.length === 2 && cons[0] === "হ" && (cons[1] === "ন" || cons[1] === "ণ")) {
       emittedCons = ["n", "n", "h"];
-      if (trace) trace.push({ unit: u.raw, rule: "hna", detail: `হ${cons[1]} -> /nnʰ/` });
+      if (trace) trace.push({ unit: u.raw, rule: "hna", detail: `হ\u09cd${cons[1]} -> /nnʰ/` });
     } else if (cons.length === 2 && cons[0] === "হ" && cons[1] === "ল") {
       emittedCons = ["l", "l", "h"];
       if (trace) trace.push({ unit: u.raw, rule: "hla", detail: "হ্ল -> /llʰ/" });

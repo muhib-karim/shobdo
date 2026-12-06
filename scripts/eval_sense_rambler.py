@@ -7,13 +7,12 @@ from pathlib import Path
 import random
 import sys
 import time
-import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from shobdo_sense.frontend import MODE_FIX, encode_source, normalize_input  # noqa: E402
+from shobdo_sense.frontend import MODE_FIX, normalize_input  # noqa: E402
 
 
 def edit_distance(a: list, b: list) -> int:
@@ -55,36 +54,10 @@ def score_lists(refs: list[str], hyps: list[str]) -> dict:
     return res
 
 
-def decode_pieces(tok_json: dict, ids: list[int]) -> str:
-    pieces = tok_json["pieces"]
-    return normalize_input("".join(pieces[i] for i in ids if 2 < i < len(pieces)).replace("\u2581", " "))
+def run_onnx_eval(models_dir: Path, eval_jsonl: Path, output: Path, limit: int = 200, beam_size: int = 1) -> dict:
+    from shobdo import SenseONNX
 
-
-def run_onnx_eval(models_dir: Path, eval_jsonl: Path, output: Path, limit: int = 200) -> dict:
-    import onnxruntime as ort
-    meta = json.loads((models_dir / "shobdo-sense-meta.json").read_text(encoding="utf-8"))
-    tok_json, c = json.loads((models_dir / "shobdo-sense-tokenizer.json").read_text(encoding="utf-8")), meta["config"]
-    opts = ort.SessionOptions()
-    opts.intra_op_num_threads = 2
-    enc = ort.InferenceSession(str(models_dir / meta["encoder_file"]), opts, providers=["CPUExecutionProvider"])
-    dec = ort.InferenceSession(str(models_dir / meta["decoder_file"]), opts, providers=["CPUExecutionProvider"])
-
-    def predict(text: str, mode: str) -> str:
-        ids, feats = encode_source(text, mode, c["max_src_len"])
-        s_m = np.ones((1, len(ids)), dtype=np.float32)
-        cross = enc.run(None, {"src_ids": np.array([ids], dtype=np.int64), "src_feats": np.array([feats], dtype=np.float32), "src_mask": s_m})
-        past = [np.zeros((1, c["dec_n_heads"], 0, c["dec_d_kv"]), dtype=np.float32) for _ in range(2 * c["dec_layers"])]
-        cur, gen = 0, []
-        for step in range(96):
-            feed = {"token_id": np.array([[cur]], dtype=np.int64), "step_pos": np.array([step], dtype=np.int64), "src_mask": s_m,
-                    **{f"{k}_{i}": src[2 * i + o] for i in range(c["dec_layers"]) for k, src, o in (("cross_k", cross, 0), ("cross_v", cross, 1), ("past_k", past, 0), ("past_v", past, 1))}}
-            outs = dec.run(None, feed)
-            if (nxt := int(np.argmax(outs[0][0]))) == c["eos_id"]:
-                break
-            gen.append(nxt)
-            cur, past = nxt, outs[1:]
-        return decode_pieces(tok_json, gen)
-
+    sense = SenseONNX(models_dir, threads=2)
     rows = [json.loads(l) for l in eval_jsonl.read_text(encoding="utf-8").splitlines() if l.strip()]
     bn_rows = [r for r in rows if r.get("lang") == "bn"][:limit // 2]
     mx_rows = [r for r in rows if r.get("lang") == "mixed"][:limit - len(bn_rows)]
@@ -92,7 +65,7 @@ def run_onnx_eval(models_dir: Path, eval_jsonl: Path, output: Path, limit: int =
     for r in chosen:
         ref = r["say"].strip()
         cor = corrupt_dictation_bn(ref, rng)
-        hyp = predict(cor, MODE_FIX)
+        hyp = sense.run(cor, mode=MODE_FIX, max_new_tokens=96, beam_size=beam_size)
         refs.append(ref)
         noisy.append(cor)
         hyps.append(hyp)
@@ -101,9 +74,11 @@ def run_onnx_eval(models_dir: Path, eval_jsonl: Path, output: Path, limit: int =
     before, after = score_lists(refs, noisy), score_lists(refs, hyps)
     payload = {
         "dataset": "Rambler-Bangla tests/dictation/bangla_eval.jsonl (strict zero-shot held-out)",
-        "n": len(chosen), "n_bn": len(bn_rows), "n_mixed": len(mx_rows), "before_cer_pct": before["cer_pct"],
-        "before_wer_pct": before["wer_pct"], "after_cer_pct": after["cer_pct"], "after_wer_pct": after["wer_pct"],
-        "after_exact_pct": after["exact_pct"], "after_chrf2": after.get("chrf2"), "elapsed_s": round(time.time() - t0, 1), "examples": examples,
+        "n": len(chosen), "n_bn": len(bn_rows), "n_mixed": len(mx_rows), "beam_size": beam_size,
+        "before_cer_pct": before["cer_pct"], "before_wer_pct": before["wer_pct"],
+        "after_cer_pct": after["cer_pct"], "after_wer_pct": after["wer_pct"],
+        "after_exact_pct": after["exact_pct"], "after_chrf2": after.get("chrf2"),
+        "elapsed_s": round(time.time() - t0, 1), "examples": examples,
     }
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -117,8 +92,9 @@ def main():
     p.add_argument("--eval-jsonl", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--limit", type=int, default=160)
+    p.add_argument("--beam-size", type=int, default=1)
     args = p.parse_args()
-    run_onnx_eval(args.models_dir, args.eval_jsonl, args.output, args.limit)
+    run_onnx_eval(args.models_dir, args.eval_jsonl, args.output, args.limit, args.beam_size)
 
 
 if __name__ == "__main__":

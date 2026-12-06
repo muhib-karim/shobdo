@@ -237,3 +237,19 @@ def test_model_cards_v02_internal_consistency():
     assert "CER rises (`4.00% -> 7.27%`)" not in sc
     assert "29.41%" not in sc
     assert "shobdo_v02_full_gan_swa_polish" in vc or "24,587" in vc or "24.6k" in vc
+
+
+def test_sense_onnx_export_enables_dynamic_beam_batch_axis():
+    t_src = (REPO_ROOT / "shobdo_sense" / "train.py").read_text(encoding="utf-8")
+    exp_src = t_src.split("def export_int8_onnx(")[1].split("def main(")[0]
+    assert '"token_id": {0: "beam"}' in exp_src
+    assert '"logits": {0: "beam"}' in exp_src
+    assert '{0: "beam", 2: "past_len"}' in exp_src
+    assert '{0: "beam", 2: "total_len"}' in exp_src
+
+
+def test_eval_sense_rambler_masks_pad_and_step0_eos():
+    r_src = (REPO_ROOT / "scripts" / "eval_sense_rambler.py").read_text(encoding="utf-8")
+    s_src = (REPO_ROOT / "shobdo" / "__init__.py").read_text(encoding="utf-8")
+    assert "SenseONNX" in r_src and "beam_size" in r_src
+    assert "pad_id" in s_src and "step == 0" in s_src

@@ -57,3 +57,27 @@ def test_sense_decode_nfc_normalization():
     out = SenseONNX._decode_sp([3, 4, 5], pieces)
     assert out == "[Barishal] বা\u09dcি খে\u09dfেছ"
     assert "\u09bc" not in out
+
+
+def test_data_builder_zero_overlap_assertion_catches_leakage():
+    from shobdo_sense.data_builder import assert_no_split_overlap
+
+    assert_no_split_overlap("ok", {"train": {"a", "b"}, "validation": {"c"}, "test": {"d"}})
+    try:
+        assert_no_split_overlap("leak", {"train": {"a", "b"}, "validation": {"b"}, "test": {"d"}})
+    except ValueError as exc:
+        assert "leak" in str(exc) and "train" in str(exc) and "validation" in str(exc)
+    else:
+        raise AssertionError("Expected ValueError on split overlap")
+
+
+def test_indictts_zero_overlap_assertion_catches_leakage():
+    from shobdo_voice.indictts import assert_no_split_overlap
+
+    assert_no_split_overlap({"train": [{"text": "আমার বাংলা"}], "validation": [{"text": "অন্য বাক্য"}], "test": [{"text": "তৃতীয় বাক্য"}]})
+    try:
+        assert_no_split_overlap({"train": [{"text": "আমার বাংলা"}], "validation": [], "test": [{"text": "আমার বাংলা"}]})
+    except ValueError as exc:
+        assert "train" in str(exc) and "test" in str(exc)
+    else:
+        raise AssertionError("Expected ValueError on IndicTTS split overlap")
