@@ -20,7 +20,10 @@ REQUIRED_SENSE_FILES = ("shobdo-sense-encoder-int8.onnx", "shobdo-sense-decoder-
 REQUIRED_FILES = REQUIRED_SENSE_FILES
 VOICE_FULL_FILES = ("shobdo-voice-v0.1.onnx", "shobdo-voice-v0.1.json")
 VOICE_LITE_FILES = ("shobdo-voice-lite-v0.1.onnx", "shobdo-voice-lite-v0.1.json")
-EAR_FILES = ("shobdo-ear-fc22-int8.onnx", "shobdo-ear-fc22-int8.json")
+VOICE_V2_LITE_FILES = ("shobdo-voice-v2-lite-int8.onnx", "shobdo-voice-v2-lite-int8.json")
+VOICE_V2_PRO_FILES = ("shobdo-voice-v2-pro-int8.onnx", "shobdo-voice-v2-pro-int8.json")
+EAR_FILES = ("shobdo-ear-fc22-int8.onnx", "shobdo-ear-meta.json")
+EAR_FILES_ALT = ("shobdo-ear-fc22-int8.onnx", "shobdo-ear-fc22-int8.json")
 READ_FILES = ("shobdo-read-det-int8.onnx", "shobdo-read-rec-int8.onnx", "shobdo-read-meta.json")
 
 
@@ -67,7 +70,7 @@ def export_bundle(
 
     if include_all:
         include_voice = True
-        include_ear = all((models_dir / n).is_file() for n in EAR_FILES)
+        include_ear = all((models_dir / n).is_file() for n in EAR_FILES) or all((models_dir / n).is_file() for n in EAR_FILES_ALT)
         include_read = all((models_dir / n).is_file() for n in READ_FILES)
 
     family_lists: dict[str, list[str]] = {"sense": list(REQUIRED_SENSE_FILES)}
@@ -84,14 +87,21 @@ def export_bundle(
             voice_variants.append("lite")
         elif lite:
             raise FileNotFoundError(f"Incomplete Shobdo Voice Lite pair in {models_dir}; missing: {[n for n in VOICE_LITE_FILES if n not in lite]}")
+        if all((models_dir / n).is_file() for n in VOICE_V2_LITE_FILES):
+            voice_sel.extend(VOICE_V2_LITE_FILES)
+            voice_variants.append("v2-lite-int8")
+        if all((models_dir / n).is_file() for n in VOICE_V2_PRO_FILES):
+            voice_sel.extend(VOICE_V2_PRO_FILES)
+            voice_variants.append("v2-pro-int8")
         family_lists["voice"] = voice_sel
         selected.extend(voice_sel)
 
     if include_ear:
-        if missing_e := [n for n in EAR_FILES if not (models_dir / n).is_file()]:
+        ear_sel = EAR_FILES if all((models_dir / n).is_file() for n in EAR_FILES) else EAR_FILES_ALT
+        if missing_e := [n for n in ear_sel if not (models_dir / n).is_file()]:
             raise FileNotFoundError(f"Missing Shobdo Ear files in {models_dir}: {missing_e}")
-        family_lists["ear"] = list(EAR_FILES)
-        selected.extend(EAR_FILES)
+        family_lists["ear"] = list(ear_sel)
+        selected.extend(ear_sel)
 
     if include_read:
         if missing_r := [n for n in READ_FILES if not (models_dir / n).is_file()]:
