@@ -15,6 +15,11 @@ from shobdo_voice.model import Polish
 from shobdo_voice.text import PHONE_SET, phonemize
 
 ASR_MODEL = "bangla-speech-processing/BanglaASR"
+CALIBRATED_DUAL_ASR_MODELS = (
+    "bangla-speech-processing/BanglaASR",
+    "openai/whisper-large-v3-turbo",
+    "ai4bharat/indic-conformer-600m-multilingual",
+)
 _PUNCT = str.maketrans({ch: " " for ch in "।|,.;:?!\"'()-–—[]{}"})
 _TARGET_PHONES = {"w": "retroflex_t", "q": "retroflex_d", "R": "retroflex_flap", "r": "alveolar_r", "t": "dental_t", "d": "dental_d"}
 
