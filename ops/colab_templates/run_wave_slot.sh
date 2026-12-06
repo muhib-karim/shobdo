@@ -73,6 +73,15 @@ if [[ "${UPLOAD_OK}" -ne 1 ]]; then
   exit 1
 fi
 
+echo "[shobdo-wave] Waiting for ${SESSION_NAME} Jupyter kernel readiness..."
+for k_att in 1 2 3 4 5; do
+  if timeout --kill-after=5 25 colab --config "${SLOT_CFG}" exec -s "${SESSION_NAME}" --timeout 20 <<< 'print("KERNEL_READY")' 2>/dev/null | grep -q "KERNEL_READY"; then
+    break
+  fi
+  echo "[shobdo-wave] Kernel warmup attempt ${k_att}/5 for ${SESSION_NAME}; sleeping 5s..." >&2
+  sleep 5
+done
+
 echo "[shobdo-wave] Extracting repo and running ${SCRIPT_REL}..."
 EXEC_SCRIPT="$(cat <<PYEOF
 import os, subprocess, sys, tarfile, threading, time
