@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 import csv
+import gc
 import io
 import json
 import math
@@ -166,6 +167,7 @@ def _build_10mode_v2_dataset(data_dir: Path) -> dict:
 
     # 3. nahid-hub/BanglaGEC (CC-BY-4.0: fetch single parquet shard ~12x faster than 2.5GB train.csv)
     try:
+        import pyarrow as pa
         import pyarrow.parquet as pq
         for sp, cap in (("train", 90000), ("validation", 600), ("test", 800)):
             gec_pq = Path(hf_hub_download("nahid-hub/BanglaGEC", f"default/{sp}/0000.parquet", repo_type="dataset", revision="refs/convert/parquet"))
@@ -179,6 +181,7 @@ def _build_10mode_v2_dataset(data_dir: Path) -> dict:
                     added += 1
                     if added >= cap:
                         break
+            del tbl; pa.default_memory_pool().release_unused(); gc.collect()
             extra_counts[f"banglagec_{sp}"] = added
             print(f"[wave-b-sense] BanglaGEC {sp}: {added}", flush=True)
     except Exception as exc:
@@ -186,6 +189,7 @@ def _build_10mode_v2_dataset(data_dir: Path) -> dict:
 
     # 4. mehedihasanbijoy/BanglaPRCorpus (MIT: parquet shard -> 80k punctuation restoration pairs -> <punct> + <fix>)
     try:
+        import pyarrow as pa
         import pyarrow.parquet as pq
         for sp, cap in (("train", 80000), ("validation", 500), ("test", 600)):
             pr_pq = Path(hf_hub_download("mehedihasanbijoy/BanglaPRCorpus", f"default/{sp}/0000.parquet", repo_type="dataset", revision="refs/convert/parquet"))
@@ -201,6 +205,7 @@ def _build_10mode_v2_dataset(data_dir: Path) -> dict:
                     added += 1
                     if added >= cap:
                         break
+            del tbl; pa.default_memory_pool().release_unused(); gc.collect()
             extra_counts[f"banglapr_{sp}"] = added
             print(f"[wave-b-sense] BanglaPRCorpus {sp}: {added}", flush=True)
     except Exception as exc:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import io
 import json
 import math
@@ -64,7 +65,7 @@ def _fast_log_mel_16k(pcm16_np):
     frames = pe[idx] * _WIN_NP[None, :]
     spec = np.fft.rfft(frames, n=N_FFT, axis=-1)
     power = (spec.real * spec.real + spec.imag * spec.imag).astype(np.float32)
-    mel = np.log(np.maximum(power @ _FB_NP.T, LOG_FLOOR)).astype(np.float32)
+    mel = np.log(np.maximum(power @ _FB_NP.T, LOG_FLOOR)).astype(np.float16)
     return mel
 
 
@@ -91,6 +92,7 @@ def _decode_audio_to_mel(aud_bytes: bytes, max_sec: float = 12.0):
 def _load_real_asr_corpora() -> dict:
     """Stream clean-room SUBAK.KO (bn-BD), IndicTTS (bn-IN), and strictly held-out google/fleurs bn_in."""
     from huggingface_hub import HfApi, hf_hub_download
+    import pyarrow as pa
     import pyarrow.parquet as pq
     from shobdo_ear.vocab import normalize_transcript_nfc
     from shobdo_voice.indictts import split_of
@@ -117,6 +119,7 @@ def _load_real_asr_corpora() -> dict:
             test_sets["fleurs_bn_test"].append({"mel": mel, "text": txt, "dur": dur, "source": "fleurs"})
         if len(test_sets["fleurs_bn_test"]) >= 400:
             break
+    del tbl; pa.default_memory_pool().release_unused(); gc.collect()
     print(f"[wave-b-ear] FLEURS bn_in held-out test: {len(test_sets['fleurs_bn_test'])} utterances", flush=True)
 
     # 2. SUST-CSE-Speech/SUBAK.KO (CC-BY-4.0, bn-BD studio speech, excl. YouTube!)
@@ -144,6 +147,7 @@ def _load_real_asr_corpora() -> dict:
                 mel, dur = _decode_audio_to_mel(aud["bytes"], max_sec=12.0)
                 if mel is not None and len(mel) >= 24:
                     dst.append({"mel": mel, "text": txt, "dur": dur, "source": "subakko"})
+            del tbl; pa.default_memory_pool().release_unused(); gc.collect()
 
     _read_subak(sub_tr, train_raw, cap=15000)
     _read_subak(sub_va, val_raw, cap=400)
@@ -179,6 +183,7 @@ def _load_real_asr_corpora() -> dict:
                 val_raw.append(item)
             else:
                 test_sets["indictts_in_test"].append(item)
+        del tbl; pa.default_memory_pool().release_unused(); gc.collect()
     print(f"[wave-b-ear] Total train={len(train_raw)} (~{sum(x['dur'] for x in train_raw)/3600:.1f}h) val={len(val_raw)} | tests={ {k: len(v) for k, v in test_sets.items()} }", flush=True)
 
     # Strictly scrub any train transcript matching heldout or frozen blocklist!
@@ -190,7 +195,10 @@ def _load_real_asr_corpora() -> dict:
     tr_clean_tags, scrub = filter_leaked_train_rows(tr_tagged, held_rows, blocklist_path=REPO / "eval" / "frozen_blocklist.json")
     keep_idxs = {r["_idx"] for r in tr_clean_tags}
     train_clean = [train_raw[i] for i in range(len(train_raw)) if i in keep_idxs]
+    del train_raw
     leak = assert_zero_leakage(tr_clean_tags, held_rows, blocklist_path=REPO / "eval" / "frozen_blocklist.json")
+    del tr_tagged, tr_clean_tags, held_rows
+    gc.collect()
     print(f"[wave-b-ear] Anti-leakage scrubbed={scrub} -> {len(train_clean)} clean train utterances (violations={leak['violations']})", flush=True)
     return {"train": train_clean, "val": val_raw, "tests": test_sets, "scrub": scrub, "leakage_violations": leak["violations"]}
 
@@ -271,9 +279,10 @@ def main() -> None:
     train_items, val_items, test_sets = data["train"], data["val"], data["tests"]
 
     # Compute exact corpus-wide log-mel normalization stats (saved into shobdo-ear-meta.json for Py & JS parity!)
-    sample_mels = np.concatenate([x["mel"] for x in train_items[:1500]], axis=0)
+    sample_mels = np.concatenate([x["mel"].astype(np.float32) for x in train_items[:1500]], axis=0)
     mean_vec = sample_mels.mean(axis=0).astype(np.float32)
     inv_std_vec = (1.0 / np.maximum(sample_mels.std(axis=0), 1e-4)).astype(np.float32)
+    del sample_mels; gc.collect()
 
     # Train real bilingual BPE-1024 + <blank> (V=1025) SentencePiece vocabulary on train transcripts!
     vocab_dir = WORK / "vocab"
@@ -285,18 +294,29 @@ def main() -> None:
     pieces = vocab_obj["pieces"]
     sp = spm.SentencePieceProcessor(model_file=str(vocab_dir / "shobdo_ear_bpe1024.model"))
 
-    def _prep(items: list[dict]) -> list[dict]:
+    def _prep_inplace(items: list[dict], *, consume: bool = False) -> list[dict]:
         out = []
-        for it in items:
-            m = (it["mel"] - mean_vec[None, :]) * inv_std_vec[None, :]
-            ids = [i for i in sp.encode(it["text"], out_type=int) if 0 < i < len(pieces)]
-            if ids and len(m) >= 24:
-                out.append({"mel": m, "ids": ids, "text": it["text"], "dur": it["dur"], "source": it["source"]})
+        if consume:
+            while items:
+                it = items.pop()
+                ids = [i for i in sp.encode(it["text"], out_type=int) if 0 < i < len(pieces)]
+                if ids and len(it["mel"]) >= 24:
+                    m = ((it["mel"].astype(np.float32) - mean_vec[None, :]) * inv_std_vec[None, :]).astype(np.float16)
+                    out.append({"mel": m, "ids": ids, "text": it["text"], "dur": it["dur"], "source": it["source"]})
+            out.reverse()
+        else:
+            for it in items:
+                ids = [i for i in sp.encode(it["text"], out_type=int) if 0 < i < len(pieces)]
+                if ids and len(it["mel"]) >= 24:
+                    m = ((it["mel"].astype(np.float32) - mean_vec[None, :]) * inv_std_vec[None, :]).astype(np.float16)
+                    out.append({"mel": m, "ids": ids, "text": it["text"], "dur": it["dur"], "source": it["source"]})
         return out
 
-    tr_prep = _prep(train_items)
-    va_prep = _prep(val_items)
-    te_prep = {k: _prep(v) for k, v in test_sets.items()}
+    tr_prep = _prep_inplace(train_items, consume=True)
+    va_prep = _prep_inplace(val_items, consume=True)
+    te_prep = {k: _prep_inplace(v, consume=False) for k, v in test_sets.items()}
+    del train_items, val_items
+    gc.collect()
 
     cfg = EarConfig(vocab_size=len(pieces))
     steps = 16000 if is_fast else 11000
