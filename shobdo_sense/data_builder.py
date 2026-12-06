@@ -7,7 +7,25 @@ from collections import Counter
 import csv, io, json, random, urllib.request, zipfile
 from pathlib import Path
 
+from scripts.antileak_global import assert_registered_source, assert_zero_leakage
 from shobdo_sense.frontend import MODE_BN, MODE_DIALECT, MODE_FIX, MODE_MIX, normalize_input
+from shobdo_voice.indictts import split_of as indictts_split_of
+from shobdo_voice.text import normalize_bangla as voice_normalize_bangla
+
+_EXCLUDED_AKSHARANTAR_SOURCES = frozenset(("dakshina", "samanantar"))
+_EXCLUDED_BPCC_SOURCES = frozenset(("bpcc-h-wiki", "wikipedia", "wiki"))
+
+
+def filter_aksharantar_row(row: dict) -> bool:
+    """Exclude CC-BY-SA (Dakshina) and CC-BY-NC (Samanantar) rows from Aksharantar."""
+    src = str(row.get("source") or "").strip().lower()
+    return not any(bad in src for bad in _EXCLUDED_AKSHARANTAR_SOURCES)
+
+
+def filter_bpcc_row(row: dict) -> bool:
+    """Exclude CC-BY-SA Wikipedia rows from BPCC / parallel corpora."""
+    src = str(row.get("source") or "").strip().lower()
+    return not any(bad in src for bad in _EXCLUDED_BPCC_SOURCES)
 
 _EN_TO_BN_LOAN = dict(kv.split(":") for kv in (
     "office:অফিস meeting:মিটিং deadline:ডেডলাইন project:প্রজেক্ট report:রিপোর্ট email:ইমেইল laptop:ল্যাপটপ phone:ফোন charge:চার্জ battery:ব্যাটারি "
@@ -126,7 +144,7 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205, skip_ind
     mk = lambda: {sp: [] for sp in _SPLITS}
     splits, tlit_pool, vash_pool, word_pairs, mix_clean = mk(), mk(), mk(), mk(), mk()
     stats: dict = {"deleaked": {}}
-    dl = lambda repo, sub, **kw: Path(snapshot_download(repo, repo_type="dataset", local_dir=str(work_dir / sub), **kw))
+    dl = lambda repo, sub, **kw: (assert_registered_source(repo), Path(snapshot_download(repo, repo_type="dataset", local_dir=str(work_dir / sub), **kw)))[1]
     add = lambda sp, mode, src, tgt, source, **kw: splits[sp].append({"mode": mode, "src": src, "tgt": tgt, "source": source, **kw})
 
     def _deleak_dict(name: str, by_sp: dict[str, list], key_fn):
@@ -179,6 +197,7 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205, skip_ind
     # 3. AI4Bharat Aksharantar Bengali (CC-BY-4.0)
     aksh_zip = work_dir / "aksharantar_ben.zip"
     if not aksh_zip.exists():
+        assert_registered_source("ai4bharat/Aksharantar")
         aksh_zip.parent.mkdir(parents=True, exist_ok=True)
         urllib.request.urlretrieve("https://huggingface.co/datasets/ai4bharat/Aksharantar/resolve/main/ben.zip", aksh_zip)
     with zipfile.ZipFile(aksh_zip) as zf:
@@ -186,6 +205,8 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205, skip_ind
             sp = "test" if "test" in zname else ("validation" if "valid" in zname else "train")
             with zf.open(zname) as f:
                 for obj in filter(None, map(_load_json_line, io.TextIOWrapper(f, encoding="utf-8", errors="replace"))):
+                    if not filter_aksharantar_row(obj):
+                        continue
                     en_w, bn_w = normalize_input(obj.get("english word", "")), normalize_input(obj.get("native word", ""))
                     if en_w and bn_w and en_w.isascii() and len(en_w) <= 32:
                         word_pairs[sp].append((en_w, bn_w))
@@ -241,7 +262,7 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205, skip_ind
             add(sp, MODE_MIX, src_s, tgt_s, src_tag); mix_clean[sp].append(tgt_s); added += 1
         stats["mix"][sp] = added
 
-    # 5. Formal Bengali Studio Sentences (IndicTTS_Bengali train-only; explicit opt-out only)
+    # 5. Formal Bengali Studio Sentences (IndicTTS_Bengali STRICTLY train-split only via split_of!)
     formal_train: list[str] = []
     if not skip_indictts:
         import pyarrow.parquet as pq
@@ -249,8 +270,12 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205, skip_ind
         for shard in sorted((dl("SPRINGLab/IndicTTS_Bengali", "indictts_text", allow_patterns=["data/*.parquet"]) / "data").glob("*.parquet")):
             for raw_t in pq.read_table(shard, columns=["text"]).column("text").to_pylist():
                 t = normalize_input(str(raw_t or ""))
-                if t and len(t) <= 200 and t not in seen:
-                    seen.add(t); formal_train.append(t if t.endswith(("।", "?", "!")) else t + "।")
+                if not t or len(t) > 200 or t in seen:
+                    continue
+                if indictts_split_of(voice_normalize_bangla(t), 40, 40) != "train":
+                    continue
+                seen.add(t)
+                formal_train.append(t if t.endswith(("।", "?", "!")) else t + "।")
         stats["indictts_formal_bn"] = {"train_sentences": len(formal_train)}
     else:
         stats["indictts_formal_bn"] = {"skipped": "explicit --skip-indictts"}
@@ -277,6 +302,12 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205, skip_ind
                 add(sp, MODE_FIX, sent, sent, "fix_identity_clean"); added += 1
         stats["fix"][sp] = added
 
+    # Global cross-split + frozen Rambler blocklist anti-leakage verification
+    stats["leakage_audit"] = assert_zero_leakage(
+        splits["train"],
+        splits["validation"] + splits["test"],
+        audit_path=out_dir / "leakage_audit.json",
+    )
     totals = {}
     for sp in _SPLITS:
         rows = splits[sp]; rng.shuffle(rows)
