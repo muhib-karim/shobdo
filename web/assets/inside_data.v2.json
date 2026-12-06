@@ -1789,6 +1789,1119 @@
           }
         }
       }
+    },
+    "untruncated_reeval": {
+      "family": "voice_v2_untruncated_reeval",
+      "gpu": "Tesla T4",
+      "max_new_tokens": 440,
+      "n_sentences": 160,
+      "elapsed_s": 876.7,
+      "cpu_1t_rtf": {
+        "lite_v2_safe_int8": 42.01,
+        "pro_a_safe_int8": 28.37
+      },
+      "bangla_asr_untruncated": {
+        "human_studio_ref": {
+          "overall": {
+            "n_sentences": 160,
+            "cer_pct": 13.77,
+            "wer_pct": 40.23,
+            "per_pct": 10.54,
+            "contrast_accuracy_pct": {
+              "alveolar_r": 92.21,
+              "dental_d": 93.75,
+              "dental_t": 94.62,
+              "retroflex_d": 86.27,
+              "retroflex_flap": 75.41,
+              "retroflex_t": 87.15
+            },
+            "contrast_counts": {
+              "alveolar_r": 989,
+              "dental_t": 576,
+              "retroflex_d": 51,
+              "retroflex_t": 249,
+              "dental_d": 368,
+              "retroflex_flap": 61
+            }
+          },
+          "by_locale": {
+            "bn-IN": {
+              "n_sentences": 80,
+              "cer_pct": 8.92,
+              "wer_pct": 39.92,
+              "per_pct": 6.72,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 96.19,
+                "dental_d": 96.18,
+                "dental_t": 97.24,
+                "retroflex_d": 90.91,
+                "retroflex_flap": 79.41,
+                "retroflex_t": 91.43
+              },
+              "contrast_counts": {
+                "alveolar_r": 367,
+                "dental_t": 217,
+                "retroflex_d": 22,
+                "retroflex_t": 105,
+                "dental_d": 131,
+                "retroflex_flap": 34
+              }
+            },
+            "bn-BD": {
+              "n_sentences": 80,
+              "cer_pct": 16.86,
+              "wer_pct": 40.42,
+              "per_pct": 12.84,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 89.87,
+                "dental_d": 92.41,
+                "dental_t": 93.04,
+                "retroflex_d": 82.76,
+                "retroflex_flap": 70.37,
+                "retroflex_t": 84.03
+              },
+              "contrast_counts": {
+                "dental_t": 359,
+                "alveolar_r": 622,
+                "retroflex_t": 144,
+                "retroflex_d": 29,
+                "retroflex_flap": 27,
+                "dental_d": 237
+              }
+            }
+          },
+          "by_voice": {
+            "bd_female": {
+              "n_sentences": 40,
+              "cer_pct": 18.15,
+              "wer_pct": 42.96,
+              "per_pct": 14.14,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 89.49,
+                "dental_d": 94.07,
+                "dental_t": 96.51,
+                "retroflex_d": 77.78,
+                "retroflex_flap": 64.29,
+                "retroflex_t": 84.93
+              },
+              "contrast_counts": {
+                "dental_t": 172,
+                "alveolar_r": 314,
+                "retroflex_t": 73,
+                "retroflex_d": 18,
+                "retroflex_flap": 14,
+                "dental_d": 118
+              }
+            },
+            "bd_male": {
+              "n_sentences": 40,
+              "cer_pct": 15.49,
+              "wer_pct": 37.85,
+              "per_pct": 11.49,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 90.26,
+                "dental_d": 90.76,
+                "dental_t": 89.84,
+                "retroflex_d": 90.91,
+                "retroflex_flap": 76.92,
+                "retroflex_t": 83.1
+              },
+              "contrast_counts": {
+                "alveolar_r": 308,
+                "dental_d": 119,
+                "retroflex_t": 71,
+                "dental_t": 187,
+                "retroflex_d": 11,
+                "retroflex_flap": 13
+              }
+            },
+            "in_female": {
+              "n_sentences": 40,
+              "cer_pct": 9.92,
+              "wer_pct": 44.09,
+              "per_pct": 7.83,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 94.32,
+                "dental_d": 92.45,
+                "dental_t": 95.65,
+                "retroflex_d": 100.0,
+                "retroflex_flap": 100.0,
+                "retroflex_t": 89.06
+              },
+              "contrast_counts": {
+                "alveolar_r": 176,
+                "dental_t": 115,
+                "retroflex_d": 11,
+                "retroflex_t": 64,
+                "dental_d": 53,
+                "retroflex_flap": 13
+              }
+            },
+            "in_male": {
+              "n_sentences": 40,
+              "cer_pct": 7.89,
+              "wer_pct": 35.62,
+              "per_pct": 5.59,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 97.91,
+                "dental_d": 98.72,
+                "dental_t": 99.02,
+                "retroflex_d": 81.82,
+                "retroflex_flap": 66.67,
+                "retroflex_t": 95.12
+              },
+              "contrast_counts": {
+                "alveolar_r": 191,
+                "dental_t": 102,
+                "dental_d": 78,
+                "retroflex_t": 41,
+                "retroflex_flap": 21,
+                "retroflex_d": 11
+              }
+            }
+          },
+          "utf8_replacement_chars": 3,
+          "sample_transcripts": [
+            {
+              "voice": "in_female",
+              "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+              "hyp": "ভারত সচিব এডউইন স্যাম্যল মন্টেগুড়, পূর্ণা-কৃতি ব্রোঞ্জ মূর্তিটি বৃটিশ শাসনকালের অন্যতম বিশিষ্ঠ ভাস্কর্য নিদর্শন।"
+            },
+            {
+              "voice": "in_male",
+              "ref": "বিশেষজ্ঞেরা বলছেন, একতৃতীয়াংশ ক্যানসারের জন্য দায়ী, খাদ্যাভ্যাস, এবং এর অধিকাংশ, প্রতিরোধযোগ্য",
+              "hyp": "বিশেষজ্ঞারা বলছেন এক তৃতীয়াংশ ক্যান্সারের জন্য দায়ী খাদ্যাব্যাশ এবং এর অধিকাংশ প্রতিরোধ যোগ্য।"
+            },
+            {
+              "voice": "bd_female",
+              "ref": "তোমার খালা হয় না  কিন্তু ততক্ষণে ওর মাথায় ব্যাপারটা ঢুকে গেছে কাজেই সে হাত পা ছুড়ে বিকট চিৎকার শুরু করেছে",
+              "hyp": "তোমার খালা হয়না, কিন্তু ততক্ষণে ওর মাথায়ে ব্যাপাট্রা ঢুকে গেছে, কাজেই সে হাত বা চুরে বিকট চিৎকার শুরু করেছে।"
+            },
+            {
+              "voice": "bd_male",
+              "ref": "নানা রোদ মিষ্টি হয় কী করে নানা   এটা তুমি কোথায় পেলে বুবু শরিফা  আপনার খবরের কাগজে",
+              "hyp": "নানা, রোধ মিষ্টি হয়ে কি করে?নানা, এটা তুমি কোথায় পেলে বুবু, শরিফা, আপনার খবরের কাগজে।"
+            }
+          ]
+        },
+        "lite_v2_safe_int8": {
+          "overall": {
+            "n_sentences": 160,
+            "cer_pct": 10.37,
+            "wer_pct": 32.4,
+            "per_pct": 6.02,
+            "contrast_accuracy_pct": {
+              "alveolar_r": 98.48,
+              "dental_d": 97.55,
+              "dental_t": 96.88,
+              "retroflex_d": 78.43,
+              "retroflex_flap": 68.85,
+              "retroflex_t": 88.76
+            },
+            "contrast_counts": {
+              "alveolar_r": 989,
+              "dental_t": 576,
+              "retroflex_d": 51,
+              "retroflex_t": 249,
+              "dental_d": 368,
+              "retroflex_flap": 61
+            }
+          },
+          "by_locale": {
+            "bn-IN": {
+              "n_sentences": 80,
+              "cer_pct": 9.05,
+              "wer_pct": 39.42,
+              "per_pct": 5.87,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 97.82,
+                "dental_d": 96.18,
+                "dental_t": 97.7,
+                "retroflex_d": 63.64,
+                "retroflex_flap": 73.53,
+                "retroflex_t": 86.67
+              },
+              "contrast_counts": {
+                "alveolar_r": 367,
+                "dental_t": 217,
+                "retroflex_d": 22,
+                "retroflex_t": 105,
+                "dental_d": 131,
+                "retroflex_flap": 34
+              }
+            },
+            "bn-BD": {
+              "n_sentences": 80,
+              "cer_pct": 11.22,
+              "wer_pct": 28.23,
+              "per_pct": 6.12,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 98.87,
+                "dental_d": 98.31,
+                "dental_t": 96.38,
+                "retroflex_d": 89.66,
+                "retroflex_flap": 62.96,
+                "retroflex_t": 90.28
+              },
+              "contrast_counts": {
+                "dental_t": 359,
+                "alveolar_r": 622,
+                "retroflex_t": 144,
+                "retroflex_d": 29,
+                "retroflex_flap": 27,
+                "dental_d": 237
+              }
+            }
+          },
+          "by_voice": {
+            "bd_female": {
+              "n_sentences": 40,
+              "cer_pct": 12.36,
+              "wer_pct": 29.33,
+              "per_pct": 7.29,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 99.04,
+                "dental_d": 99.15,
+                "dental_t": 97.09,
+                "retroflex_d": 94.44,
+                "retroflex_flap": 71.43,
+                "retroflex_t": 93.15
+              },
+              "contrast_counts": {
+                "dental_t": 172,
+                "alveolar_r": 314,
+                "retroflex_t": 73,
+                "retroflex_d": 18,
+                "retroflex_flap": 14,
+                "dental_d": 118
+              }
+            },
+            "bd_male": {
+              "n_sentences": 40,
+              "cer_pct": 9.99,
+              "wer_pct": 27.12,
+              "per_pct": 4.88,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 98.7,
+                "dental_d": 97.48,
+                "dental_t": 95.72,
+                "retroflex_d": 81.82,
+                "retroflex_flap": 53.85,
+                "retroflex_t": 87.32
+              },
+              "contrast_counts": {
+                "alveolar_r": 308,
+                "dental_d": 119,
+                "retroflex_t": 71,
+                "dental_t": 187,
+                "retroflex_d": 11,
+                "retroflex_flap": 13
+              }
+            },
+            "in_female": {
+              "n_sentences": 40,
+              "cer_pct": 10.0,
+              "wer_pct": 43.6,
+              "per_pct": 6.32,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 97.16,
+                "dental_d": 94.34,
+                "dental_t": 96.52,
+                "retroflex_d": 63.64,
+                "retroflex_flap": 84.62,
+                "retroflex_t": 92.19
+              },
+              "contrast_counts": {
+                "alveolar_r": 176,
+                "dental_t": 115,
+                "retroflex_d": 11,
+                "retroflex_t": 64,
+                "dental_d": 53,
+                "retroflex_flap": 13
+              }
+            },
+            "in_male": {
+              "n_sentences": 40,
+              "cer_pct": 8.07,
+              "wer_pct": 35.11,
+              "per_pct": 5.41,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 98.43,
+                "dental_d": 97.44,
+                "dental_t": 99.02,
+                "retroflex_d": 63.64,
+                "retroflex_flap": 66.67,
+                "retroflex_t": 78.05
+              },
+              "contrast_counts": {
+                "alveolar_r": 191,
+                "dental_t": 102,
+                "dental_d": 78,
+                "retroflex_t": 41,
+                "retroflex_flap": 21,
+                "retroflex_d": 11
+              }
+            }
+          },
+          "utf8_replacement_chars": 0,
+          "sample_transcripts": [
+            {
+              "voice": "in_female",
+              "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+              "hyp": "ভারত শচীব এডুইন স্যামুয়েল মন্টিগুর পূর্ণাকৃতি ব্রঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনী দর্শন।"
+            },
+            {
+              "voice": "in_male",
+              "ref": "বিশেষজ্ঞেরা বলছেন, একতৃতীয়াংশ ক্যানসারের জন্য দায়ী, খাদ্যাভ্যাস, এবং এর অধিকাংশ, প্রতিরোধযোগ্য",
+              "hyp": "বিশেষজ্ঞেনা বলছেন এক-তৃতীয়াংশ ক্যান্সারের জন্য দায়ী খাদ্দাব্যাস এবং এর অধিকাংশ প্রতিরোধয্য।"
+            },
+            {
+              "voice": "bd_female",
+              "ref": "তোমার খালা হয় না  কিন্তু ততক্ষণে ওর মাথায় ব্যাপারটা ঢুকে গেছে কাজেই সে হাত পা ছুড়ে বিকট চিৎকার শুরু করেছে",
+              "hyp": "তোমার খালা হয় না, কিন্তু ততক্ষণে ওর মাথায় ব্যাপারটা ঢোকে গেছে কাজেই সে হাত পা ছুরে বিকট চিৎকার শুরু করেছে।"
+            },
+            {
+              "voice": "bd_male",
+              "ref": "নানা রোদ মিষ্টি হয় কী করে নানা   এটা তুমি কোথায় পেলে বুবু শরিফা  আপনার খবরের কাগজে",
+              "hyp": "নানা রোধ, মিষ্টি হয়! কি করে নানা, এটা তুমি কোথায় পেলে বুবু শরিফা আপনার খবরের কাগজে।"
+            }
+          ]
+        },
+        "pro_a_safe_int8": {
+          "overall": {
+            "n_sentences": 160,
+            "cer_pct": 10.33,
+            "wer_pct": 32.4,
+            "per_pct": 5.0,
+            "contrast_accuracy_pct": {
+              "alveolar_r": 98.48,
+              "dental_d": 98.91,
+              "dental_t": 98.61,
+              "retroflex_d": 86.27,
+              "retroflex_flap": 70.49,
+              "retroflex_t": 89.96
+            },
+            "contrast_counts": {
+              "alveolar_r": 989,
+              "dental_t": 576,
+              "retroflex_d": 51,
+              "retroflex_t": 249,
+              "dental_d": 368,
+              "retroflex_flap": 61
+            }
+          },
+          "by_locale": {
+            "bn-IN": {
+              "n_sentences": 80,
+              "cer_pct": 8.76,
+              "wer_pct": 37.05,
+              "per_pct": 5.13,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 97.55,
+                "dental_d": 96.95,
+                "dental_t": 97.7,
+                "retroflex_d": 77.27,
+                "retroflex_flap": 73.53,
+                "retroflex_t": 91.43
+              },
+              "contrast_counts": {
+                "alveolar_r": 367,
+                "dental_t": 217,
+                "retroflex_d": 22,
+                "retroflex_t": 105,
+                "dental_d": 131,
+                "retroflex_flap": 34
+              }
+            },
+            "bn-BD": {
+              "n_sentences": 80,
+              "cer_pct": 11.33,
+              "wer_pct": 29.64,
+              "per_pct": 4.92,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 99.04,
+                "dental_d": 100.0,
+                "dental_t": 99.16,
+                "retroflex_d": 93.1,
+                "retroflex_flap": 66.67,
+                "retroflex_t": 88.89
+              },
+              "contrast_counts": {
+                "dental_t": 359,
+                "alveolar_r": 622,
+                "retroflex_t": 144,
+                "retroflex_d": 29,
+                "retroflex_flap": 27,
+                "dental_d": 237
+              }
+            }
+          },
+          "by_voice": {
+            "bd_female": {
+              "n_sentences": 40,
+              "cer_pct": 9.92,
+              "wer_pct": 30.22,
+              "per_pct": 3.17,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 99.36,
+                "dental_d": 100.0,
+                "dental_t": 99.42,
+                "retroflex_d": 94.44,
+                "retroflex_flap": 64.29,
+                "retroflex_t": 93.15
+              },
+              "contrast_counts": {
+                "dental_t": 172,
+                "alveolar_r": 314,
+                "retroflex_t": 73,
+                "retroflex_d": 18,
+                "retroflex_flap": 14,
+                "dental_d": 118
+              }
+            },
+            "bd_male": {
+              "n_sentences": 40,
+              "cer_pct": 12.84,
+              "wer_pct": 29.06,
+              "per_pct": 6.74,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 98.7,
+                "dental_d": 100.0,
+                "dental_t": 98.93,
+                "retroflex_d": 90.91,
+                "retroflex_flap": 69.23,
+                "retroflex_t": 84.51
+              },
+              "contrast_counts": {
+                "alveolar_r": 308,
+                "dental_d": 119,
+                "retroflex_t": 71,
+                "dental_t": 187,
+                "retroflex_d": 11,
+                "retroflex_flap": 13
+              }
+            },
+            "in_female": {
+              "n_sentences": 40,
+              "cer_pct": 9.43,
+              "wer_pct": 39.9,
+              "per_pct": 5.48,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 97.16,
+                "dental_d": 92.45,
+                "dental_t": 98.26,
+                "retroflex_d": 63.64,
+                "retroflex_flap": 84.62,
+                "retroflex_t": 92.19
+              },
+              "contrast_counts": {
+                "alveolar_r": 176,
+                "dental_t": 115,
+                "retroflex_d": 11,
+                "retroflex_t": 64,
+                "dental_d": 53,
+                "retroflex_flap": 13
+              }
+            },
+            "in_male": {
+              "n_sentences": 40,
+              "cer_pct": 8.07,
+              "wer_pct": 34.1,
+              "per_pct": 4.77,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 97.91,
+                "dental_d": 100.0,
+                "dental_t": 97.06,
+                "retroflex_d": 90.91,
+                "retroflex_flap": 66.67,
+                "retroflex_t": 90.24
+              },
+              "contrast_counts": {
+                "alveolar_r": 191,
+                "dental_t": 102,
+                "dental_d": 78,
+                "retroflex_t": 41,
+                "retroflex_flap": 21,
+                "retroflex_d": 11
+              }
+            }
+          },
+          "utf8_replacement_chars": 6,
+          "sample_transcripts": [
+            {
+              "voice": "in_female",
+              "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+              "hyp": "ভারত সচিব এডুইনস্যামুয়েল-মন্টেগুড়, পূর্ণাকৃতি, ব্রঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্টভাস্কর্য নিদর্শন।"
+            },
+            {
+              "voice": "in_male",
+              "ref": "বিশেষজ্ঞেরা বলছেন, একতৃতীয়াংশ ক্যানসারের জন্য দায়ী, খাদ্যাভ্যাস, এবং এর অধিকাংশ, প্রতিরোধযোগ্য",
+              "hyp": "বিশেষজ্ঞেরা বলছেন এক তৃতীয়াংশ ক্যান্সারের জন্য দায়ী খাদ্দাভ ভাষ এবং এর অধিকাংশ প্রতিরোধযোগ্য।"
+            },
+            {
+              "voice": "bd_female",
+              "ref": "তোমার খালা হয় না  কিন্তু ততক্ষণে ওর মাথায় ব্যাপারটা ঢুকে গেছে কাজেই সে হাত পা ছুড়ে বিকট চিৎকার শুরু করেছে",
+              "hyp": "তোমার খালা হয় না, কিন্তু ততক্ষণে ওড় মাথায়ে ব্যাপারটার ঢুকে গেছে কাজেই সেহাত পা ছুঁড়ে বিকট চিৎকার শুরু করেছে।"
+            },
+            {
+              "voice": "bd_male",
+              "ref": "নানা রোদ মিষ্টি হয় কী করে নানা   এটা তুমি কোথায় পেলে বুবু শরিফা  আপনার খবরের কাগজে",
+              "hyp": "নানা রোদ-মিষ্টি হয়?কি করে নানা? এটা তুমি কোথায় পেলে বুবু শরিফা আপনার খবরের কাজ্যে।"
+            }
+          ]
+        }
+      },
+      "whisper_turbo_untruncated": {
+        "human_studio_ref": {
+          "overall": {
+            "n_sentences": 160,
+            "cer_pct": 54.41,
+            "wer_pct": 102.89,
+            "per_pct": 42.92,
+            "contrast_accuracy_pct": {
+              "alveolar_r": 67.44,
+              "dental_d": 64.13,
+              "dental_t": 65.28,
+              "retroflex_d": 45.1,
+              "retroflex_flap": 0.0,
+              "retroflex_t": 51.0
+            },
+            "contrast_counts": {
+              "alveolar_r": 989,
+              "dental_t": 576,
+              "retroflex_d": 51,
+              "retroflex_t": 249,
+              "dental_d": 368,
+              "retroflex_flap": 61
+            }
+          },
+          "by_locale": {
+            "bn-IN": {
+              "n_sentences": 80,
+              "cer_pct": 58.42,
+              "wer_pct": 104.01,
+              "per_pct": 48.6,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 59.4,
+                "dental_d": 58.78,
+                "dental_t": 57.14,
+                "retroflex_d": 45.45,
+                "retroflex_flap": 0.0,
+                "retroflex_t": 46.67
+              },
+              "contrast_counts": {
+                "alveolar_r": 367,
+                "dental_t": 217,
+                "retroflex_d": 22,
+                "retroflex_t": 105,
+                "dental_d": 131,
+                "retroflex_flap": 34
+              }
+            },
+            "bn-BD": {
+              "n_sentences": 80,
+              "cer_pct": 51.85,
+              "wer_pct": 102.23,
+              "per_pct": 39.5,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 72.19,
+                "dental_d": 67.09,
+                "dental_t": 70.19,
+                "retroflex_d": 44.83,
+                "retroflex_flap": 0.0,
+                "retroflex_t": 54.17
+              },
+              "contrast_counts": {
+                "dental_t": 359,
+                "alveolar_r": 622,
+                "retroflex_t": 144,
+                "retroflex_d": 29,
+                "retroflex_flap": 27,
+                "dental_d": 237
+              }
+            }
+          },
+          "by_voice": {
+            "bd_female": {
+              "n_sentences": 40,
+              "cer_pct": 59.21,
+              "wer_pct": 119.7,
+              "per_pct": 46.32,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 71.66,
+                "dental_d": 63.56,
+                "dental_t": 69.77,
+                "retroflex_d": 44.44,
+                "retroflex_flap": 0.0,
+                "retroflex_t": 58.9
+              },
+              "contrast_counts": {
+                "dental_t": 172,
+                "alveolar_r": 314,
+                "retroflex_t": 73,
+                "retroflex_d": 18,
+                "retroflex_flap": 14,
+                "dental_d": 118
+              }
+            },
+            "bd_male": {
+              "n_sentences": 40,
+              "cer_pct": 43.96,
+              "wer_pct": 84.65,
+              "per_pct": 32.38,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 72.73,
+                "dental_d": 70.59,
+                "dental_t": 70.59,
+                "retroflex_d": 45.45,
+                "retroflex_flap": 0.0,
+                "retroflex_t": 49.3
+              },
+              "contrast_counts": {
+                "alveolar_r": 308,
+                "dental_d": 119,
+                "retroflex_t": 71,
+                "dental_t": 187,
+                "retroflex_d": 11,
+                "retroflex_flap": 13
+              }
+            },
+            "in_female": {
+              "n_sentences": 40,
+              "cer_pct": 63.41,
+              "wer_pct": 99.26,
+              "per_pct": 53.7,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 51.7,
+                "dental_d": 52.83,
+                "dental_t": 52.17,
+                "retroflex_d": 36.36,
+                "retroflex_flap": 0.0,
+                "retroflex_t": 34.38
+              },
+              "contrast_counts": {
+                "alveolar_r": 176,
+                "dental_t": 115,
+                "retroflex_d": 11,
+                "retroflex_t": 64,
+                "dental_d": 53,
+                "retroflex_flap": 13
+              }
+            },
+            "in_male": {
+              "n_sentences": 40,
+              "cer_pct": 53.29,
+              "wer_pct": 108.91,
+              "per_pct": 43.36,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 66.49,
+                "dental_d": 62.82,
+                "dental_t": 62.75,
+                "retroflex_d": 54.55,
+                "retroflex_flap": 0.0,
+                "retroflex_t": 65.85
+              },
+              "contrast_counts": {
+                "alveolar_r": 191,
+                "dental_t": 102,
+                "dental_d": 78,
+                "retroflex_t": 41,
+                "retroflex_flap": 21,
+                "retroflex_d": 11
+              }
+            }
+          },
+          "utf8_replacement_chars": 8,
+          "sample_transcripts": [
+            {
+              "voice": "in_female",
+              "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+              "hyp": " भारुत শোচিব এডুইন সামোয়ল মন্টেগুর পুন্না ক্রেতি ব্রঞ্জ মুর্তিটি বৃটিশ সাসন কালের এন্ন তমো বিশিষ্থ ভাসকর্য দিদারস্ন।"
+            },
+            {
+              "voice": "in_male",
+              "ref": "বিশেষজ্ঞেরা বলছেন, একতৃতীয়াংশ ক্যানসারের জন্য দায়ী, খাদ্যাভ্যাস, এবং এর অধিকাংশ, প্রতিরোধযোগ্য",
+              "hyp": " बिषে সগ্য়েরা বলছেন এক ত্রতিযাংশো কেন্সেরের জনো দাই খাদ্দা ভাস এবং এর ওধিকাংশো প্রতিরোদ জগ্য়।"
+            },
+            {
+              "voice": "bd_female",
+              "ref": "তোমার খালা হয় না  কিন্তু ততক্ষণে ওর মাথায় ব্যাপারটা ঢুকে গেছে কাজেই সে হাত পা ছুড়ে বিকট চিৎকার শুরু করেছে",
+              "hyp": " तुमार খালা হয়না কিতু তোতোখোনে ওর মাথায় ব্যাপাটো ঢুকে গাছে। কাজিই সে হাত পাছুরে বিকোর চিতকার শুর্করে ছে।"
+            },
+            {
+              "voice": "bd_male",
+              "ref": "নানা রোদ মিষ্টি হয় কী করে নানা   এটা তুমি কোথায় পেলে বুবু শরিফা  আপনার খবরের কাগজে",
+              "hyp": " नाना, रोद নিষ্টি হয় কিগরে? नाना, এটা তুমি কোথায় পেলে বুবু? শোরিফা, আপনার খোব্র এর কাগো ছে?"
+            }
+          ]
+        },
+        "lite_v2_safe_int8": {
+          "overall": {
+            "n_sentences": 160,
+            "cer_pct": 48.84,
+            "wer_pct": 86.53,
+            "per_pct": 36.19,
+            "contrast_accuracy_pct": {
+              "alveolar_r": 74.32,
+              "dental_d": 71.2,
+              "dental_t": 71.88,
+              "retroflex_d": 47.06,
+              "retroflex_flap": 0.0,
+              "retroflex_t": 58.23
+            },
+            "contrast_counts": {
+              "alveolar_r": 989,
+              "dental_t": 576,
+              "retroflex_d": 51,
+              "retroflex_t": 249,
+              "dental_d": 368,
+              "retroflex_flap": 61
+            }
+          },
+          "by_locale": {
+            "bn-IN": {
+              "n_sentences": 80,
+              "cer_pct": 56.35,
+              "wer_pct": 90.86,
+              "per_pct": 42.79,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 64.03,
+                "dental_d": 61.83,
+                "dental_t": 58.99,
+                "retroflex_d": 36.36,
+                "retroflex_flap": 0.0,
+                "retroflex_t": 53.33
+              },
+              "contrast_counts": {
+                "alveolar_r": 367,
+                "dental_t": 217,
+                "retroflex_d": 22,
+                "retroflex_t": 105,
+                "dental_d": 131,
+                "retroflex_flap": 34
+              }
+            },
+            "bn-BD": {
+              "n_sentences": 80,
+              "cer_pct": 44.05,
+              "wer_pct": 83.95,
+              "per_pct": 32.22,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 80.39,
+                "dental_d": 76.37,
+                "dental_t": 79.67,
+                "retroflex_d": 55.17,
+                "retroflex_flap": 0.0,
+                "retroflex_t": 61.81
+              },
+              "contrast_counts": {
+                "dental_t": 359,
+                "alveolar_r": 622,
+                "retroflex_t": 144,
+                "retroflex_d": 29,
+                "retroflex_flap": 27,
+                "dental_d": 237
+              }
+            }
+          },
+          "by_voice": {
+            "bd_female": {
+              "n_sentences": 40,
+              "cer_pct": 36.84,
+              "wer_pct": 83.11,
+              "per_pct": 26.08,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 89.17,
+                "dental_d": 83.05,
+                "dental_t": 84.3,
+                "retroflex_d": 55.56,
+                "retroflex_flap": 0.0,
+                "retroflex_t": 67.12
+              },
+              "contrast_counts": {
+                "dental_t": 172,
+                "alveolar_r": 314,
+                "retroflex_t": 73,
+                "retroflex_d": 18,
+                "retroflex_flap": 14,
+                "dental_d": 118
+              }
+            },
+            "bd_male": {
+              "n_sentences": 40,
+              "cer_pct": 51.78,
+              "wer_pct": 84.8,
+              "per_pct": 38.64,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 71.43,
+                "dental_d": 69.75,
+                "dental_t": 75.4,
+                "retroflex_d": 54.55,
+                "retroflex_flap": 0.0,
+                "retroflex_t": 56.34
+              },
+              "contrast_counts": {
+                "alveolar_r": 308,
+                "dental_d": 119,
+                "retroflex_t": 71,
+                "dental_t": 187,
+                "retroflex_d": 11,
+                "retroflex_flap": 13
+              }
+            },
+            "in_female": {
+              "n_sentences": 40,
+              "cer_pct": 64.81,
+              "wer_pct": 92.61,
+              "per_pct": 49.43,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 56.25,
+                "dental_d": 54.72,
+                "dental_t": 56.52,
+                "retroflex_d": 27.27,
+                "retroflex_flap": 0.0,
+                "retroflex_t": 46.88
+              },
+              "contrast_counts": {
+                "alveolar_r": 176,
+                "dental_t": 115,
+                "retroflex_d": 11,
+                "retroflex_t": 64,
+                "dental_d": 53,
+                "retroflex_flap": 13
+              }
+            },
+            "in_male": {
+              "n_sentences": 40,
+              "cer_pct": 47.66,
+              "wer_pct": 89.06,
+              "per_pct": 35.97,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 71.2,
+                "dental_d": 66.67,
+                "dental_t": 61.76,
+                "retroflex_d": 45.45,
+                "retroflex_flap": 0.0,
+                "retroflex_t": 63.41
+              },
+              "contrast_counts": {
+                "alveolar_r": 191,
+                "dental_t": 102,
+                "dental_d": 78,
+                "retroflex_t": 41,
+                "retroflex_flap": 21,
+                "retroflex_d": 11
+              }
+            }
+          },
+          "utf8_replacement_chars": 6,
+          "sample_transcripts": [
+            {
+              "voice": "in_female",
+              "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+              "hyp": " भारुद्षुचीब েडुিন সैমুয্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য্য"
+            },
+            {
+              "voice": "in_male",
+              "ref": "বিশেষজ্ঞেরা বলছেন, একতৃতীয়াংশ ক্যানসারের জন্য দায়ী, খাদ্যাভ্যাস, এবং এর অধিকাংশ, প্রতিরোধযোগ্য",
+              "hyp": " बिशेशগেরা বলছেন এক্ত্রিতিযাংস্ কেন্সারের জন্নো দাই খাদ্দাব্ভাস এবং এর ওধিকাংস্ত প্রতিরত জগ্গো।"
+            },
+            {
+              "voice": "bd_female",
+              "ref": "তোমার খালা হয় না  কিন্তু ততক্ষণে ওর মাথায় ব্যাপারটা ঢুকে গেছে কাজেই সে হাত পা ছুড়ে বিকট চিৎকার শুরু করেছে",
+              "hyp": " तोमार খালা হয়া কিন্তু ততক্খনে ওর মাথায় বেপারটা ঢুকে গেছে কাজেইশে হাত পাছুরে বিকর চিতকার সুরু করেছে।"
+            },
+            {
+              "voice": "bd_male",
+              "ref": "নানা রোদ মিষ্টি হয় কী করে নানা   এটা তুমি কোথায় পেলে বুবু শরিফা  আপনার খবরের কাগজে",
+              "hyp": " नाना रोध, मिश्टि हॉय, की करे नाना, এটা তुমি কোথায় পেলে, বুবু, সরিফা আপনার খব্রের কাগ্য়ে।"
+            }
+          ]
+        },
+        "pro_a_safe_int8": {
+          "overall": {
+            "n_sentences": 160,
+            "cer_pct": 51.0,
+            "wer_pct": 98.37,
+            "per_pct": 43.23,
+            "contrast_accuracy_pct": {
+              "alveolar_r": 70.37,
+              "dental_d": 73.91,
+              "dental_t": 69.1,
+              "retroflex_d": 45.1,
+              "retroflex_flap": 0.0,
+              "retroflex_t": 54.22
+            },
+            "contrast_counts": {
+              "alveolar_r": 989,
+              "dental_t": 576,
+              "retroflex_d": 51,
+              "retroflex_t": 249,
+              "dental_d": 368,
+              "retroflex_flap": 61
+            }
+          },
+          "by_locale": {
+            "bn-IN": {
+              "n_sentences": 80,
+              "cer_pct": 58.66,
+              "wer_pct": 90.99,
+              "per_pct": 43.85,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 63.49,
+                "dental_d": 61.83,
+                "dental_t": 59.45,
+                "retroflex_d": 40.91,
+                "retroflex_flap": 0.0,
+                "retroflex_t": 49.52
+              },
+              "contrast_counts": {
+                "alveolar_r": 367,
+                "dental_t": 217,
+                "retroflex_d": 22,
+                "retroflex_t": 105,
+                "dental_d": 131,
+                "retroflex_flap": 34
+              }
+            },
+            "bn-BD": {
+              "n_sentences": 80,
+              "cer_pct": 46.11,
+              "wer_pct": 102.75,
+              "per_pct": 42.86,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 74.44,
+                "dental_d": 80.59,
+                "dental_t": 74.93,
+                "retroflex_d": 48.28,
+                "retroflex_flap": 0.0,
+                "retroflex_t": 57.64
+              },
+              "contrast_counts": {
+                "dental_t": 359,
+                "alveolar_r": 622,
+                "retroflex_t": 144,
+                "retroflex_d": 29,
+                "retroflex_flap": 27,
+                "dental_d": 237
+              }
+            }
+          },
+          "by_voice": {
+            "bd_female": {
+              "n_sentences": 40,
+              "cer_pct": 38.35,
+              "wer_pct": 98.07,
+              "per_pct": 29.15,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 76.75,
+                "dental_d": 83.9,
+                "dental_t": 80.81,
+                "retroflex_d": 38.89,
+                "retroflex_flap": 0.0,
+                "retroflex_t": 60.27
+              },
+              "contrast_counts": {
+                "dental_t": 172,
+                "alveolar_r": 314,
+                "retroflex_t": 73,
+                "retroflex_d": 18,
+                "retroflex_flap": 14,
+                "dental_d": 118
+              }
+            },
+            "bd_male": {
+              "n_sentences": 40,
+              "cer_pct": 54.42,
+              "wer_pct": 107.45,
+              "per_pct": 57.18,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 72.08,
+                "dental_d": 77.31,
+                "dental_t": 69.52,
+                "retroflex_d": 63.64,
+                "retroflex_flap": 0.0,
+                "retroflex_t": 54.93
+              },
+              "contrast_counts": {
+                "alveolar_r": 308,
+                "dental_d": 119,
+                "retroflex_t": 71,
+                "dental_t": 187,
+                "retroflex_d": 11,
+                "retroflex_flap": 13
+              }
+            },
+            "in_female": {
+              "n_sentences": 40,
+              "cer_pct": 68.76,
+              "wer_pct": 93.35,
+              "per_pct": 51.57,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 56.82,
+                "dental_d": 45.28,
+                "dental_t": 57.39,
+                "retroflex_d": 27.27,
+                "retroflex_flap": 0.0,
+                "retroflex_t": 43.75
+              },
+              "contrast_counts": {
+                "alveolar_r": 176,
+                "dental_t": 115,
+                "retroflex_d": 11,
+                "retroflex_t": 64,
+                "dental_d": 53,
+                "retroflex_flap": 13
+              }
+            },
+            "in_male": {
+              "n_sentences": 40,
+              "cer_pct": 48.29,
+              "wer_pct": 88.55,
+              "per_pct": 35.93,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 69.63,
+                "dental_d": 73.08,
+                "dental_t": 61.76,
+                "retroflex_d": 54.55,
+                "retroflex_flap": 0.0,
+                "retroflex_t": 58.54
+              },
+              "contrast_counts": {
+                "alveolar_r": 191,
+                "dental_t": 102,
+                "dental_d": 78,
+                "retroflex_t": 41,
+                "retroflex_flap": 21,
+                "retroflex_d": 11
+              }
+            }
+          },
+          "utf8_replacement_chars": 4,
+          "sample_transcripts": [
+            {
+              "voice": "in_female",
+              "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+              "hyp": " भारुच्षुचीब ১্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্্�"
+            },
+            {
+              "voice": "in_male",
+              "ref": "বিশেষজ্ঞেরা বলছেন, একতৃতীয়াংশ ক্যানসারের জন্য দায়ী, খাদ্যাভ্যাস, এবং এর অধিকাংশ, প্রতিরোধযোগ্য",
+              "hyp": " बिषে সগেরা বলছেন এক্ত্রিতিযাংষ ক্যান্সারের জন্ন দাই খাদ্দা ভাস এবং এর অধিকাংষ প্রতিরত যগ্গো।"
+            },
+            {
+              "voice": "bd_female",
+              "ref": "তোমার খালা হয় না  কিন্তু ততক্ষণে ওর মাথায় ব্যাপারটা ঢুকে গেছে কাজেই সে হাত পা ছুড়ে বিকট চিৎকার শুরু করেছে",
+              "hyp": " तोमार খালা হযে না কিন্তু ততক্খনে ওর মাথায় বেপারটার ধুকে গেছে কাজেই সেহাত পাছুরে বিকর চিতকার সুরু করেছে।"
+            },
+            {
+              "voice": "bd_male",
+              "ref": "নানা রোদ মিষ্টি হয় কী করে নানা   এটা তুমি কোথায় পেলে বুবু শরিফা  আপনার খবরের কাগজে",
+              "hyp": " नाना रोध मिष्टी हुए, की करे नाना? एटा तुमी को थाई पेले भुबु, शुरीफा, आपनार खबुरेर कागजे।"
+            }
+          ]
+        }
+      }
     }
   },
   "sense_v2": {

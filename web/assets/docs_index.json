@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "count": 31,
+  "count": 35,
   "entries": [
     {
       "kind": "doc",
@@ -64,6 +64,13 @@
       "path": "docs/MODEL_CARD_VOICE.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_VOICE.md",
       "snippet": "--- language: - bn license: apache-2.0 library name: onnxruntime tags: - text-to-speech - tts - bangla - bengali - source-filter - onnx - webassembly - edge-ai - acoustic-attention-paradox datasets: - SPRINGLab/IndicTTS "
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo-Bench v1.0: Eight-Axis Reproducible Bangla Edge-AI Suite",
+      "path": "docs/SHOBDO_BENCH.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/SHOBDO_BENCH.md",
+      "snippet": "Shobdo-Bench v1.0: Eight-Axis Reproducible Bangla Edge-AI Suite Shobdo-Bench v1.0 bench/ is Shobdo's reproducible, fail-closed evaluation suite covering all four clean-room Apache-2.0 model families Shobdo Voice v2.0 , S"
     },
     {
       "kind": "doc",
@@ -158,6 +165,13 @@
     },
     {
       "kind": "example",
+      "title": "autoresearch quickstart",
+      "path": "examples/autoresearch_quickstart.py",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/autoresearch_quickstart.py",
+      "snippet": "Quickstart CLI for inspecting Shobdo's Karpathy-style AutoResearch ledger (`autoresearch/results.tsv`)."
+    },
+    {
+      "kind": "example",
       "title": "desktop a11y clipboard tts",
       "path": "examples/desktop_a11y_clipboard_tts.py",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/desktop_a11y_clipboard_tts.py",
@@ -176,6 +190,13 @@
       "path": "examples/live_dialect_translator.py",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/live_dialect_translator.py",
       "snippet": "Turnkey Example 1: Offline Regional Bangla Dialect Translator (Ear -> Sense <dialect> -> Voice)."
+    },
+    {
+      "kind": "example",
+      "title": "ocr to speech offline",
+      "path": "examples/ocr_to_speech_offline.py",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/ocr_to_speech_offline.py",
+      "snippet": "Offline Bangla Document/Image-to-Speech CLI Demo: Shobdo Read -> Sense <fix> -> Voice."
     },
     {
       "kind": "example",
@@ -204,6 +225,13 @@
       "path": "examples/quickstart_voice_onnx.py",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/quickstart_voice_onnx.py",
       "snippet": "Synthesize 24 kHz Bengali speech locally on CPU with Shobdo Voice ONNX."
+    },
+    {
+      "kind": "example",
+      "title": "speech to speech offline",
+      "path": "examples/speech_to_speech_offline.py",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/speech_to_speech_offline.py",
+      "snippet": "Offline Bangla Speech-to-Speech CLI Demo: Shobdo Ear -> Shobdo Sense -> Shobdo Voice."
     },
     {
       "kind": "example",

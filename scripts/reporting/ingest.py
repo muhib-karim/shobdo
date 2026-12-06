@@ -26,11 +26,15 @@ def load_unified_telemetry(repo_root: Path) -> dict[str, Any]:
         or (wc.get("rambler_zero_shot_greedy") or {})
         or _read_json(repo_root / "results" / "rambler_eval.json")
     )
+    v2_data = _read_json(tdir / "voice_v2.json") or (metrics.get("voice_v2") or {})
+    v2_reeval = _read_json(tdir / "voice_v2_reeval.json")
+    if v2_reeval and isinstance(v2_data, dict):
+        v2_data = {**v2_data, "untruncated_reeval": v2_reeval}
     bundle = TelemetryBundle(
         voice=metrics.get("voice") or {},
         sense=metrics.get("sense") or {},
         rambler_eval=ram_override or (metrics.get("rambler_eval") or {}),
-        voice_v2=_read_json(tdir / "voice_v2.json") or (metrics.get("voice_v2") or {}),
+        voice_v2=v2_data,
         sense_v2=_read_json(tdir / "sense_v2.json") or (metrics.get("sense_v2") or {}),
         ear_v1=_read_json(tdir / "ear_v1.json") or (metrics.get("ear_v1") or {}),
         read_v1=_read_json(tdir / "read_v1.json") or (metrics.get("read_v1") or {}),

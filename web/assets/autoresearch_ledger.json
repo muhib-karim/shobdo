@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 7,
+  "total_experiments": 8,
   "status_counts": {
-    "KEEP": 3,
+    "KEEP": 4,
     "BASELINE": 2,
     "DISCARD": 2,
     "CRASH": 0
@@ -80,25 +80,25 @@
     },
     "voice": {
       "track": "voice",
-      "total": 2,
+      "total": 3,
       "counts": {
-        "KEEP": 1,
+        "KEEP": 2,
         "BASELINE": 1,
         "DISCARD": 0,
         "CRASH": 0
       },
       "best": {
-        "exp_id": "EXP-VOICE-001",
+        "exp_id": "EXP-VOICE-001b",
         "track": "voice",
-        "commit": "f3ff610",
-        "gpu": "NVIDIA L4",
-        "budget_s": 10091.5,
-        "primary_metric": "bn_in_pro_per_pct",
-        "primary_val": 7.81,
-        "secondary_summary": "in_male=6.87%;in_female=8.75%;lite_rtf=43.7x;pro_rtf=29.7x;safe_int8_dper=+0.03%/+0.08%;bd_eval_trunc_160tok_fixed",
+        "commit": "99bc5e9",
+        "gpu": "Tesla T4",
+        "budget_s": 876.7,
+        "primary_metric": "bangla_asr_per_pct",
+        "primary_val": 5.0,
+        "secondary_summary": "pro_bd=4.92%;pro_in=5.13%;lite_overall=6.02%;lite_bd=6.12%;human_ref=10.54%(bd=12.84%);lite_42x_rt;pro_28x_rt",
         "onnx_mb": 9.95,
         "status": "KEEP",
-        "description": "Wave A multi-locale Voice v2.0 (Lite 9.13MB + Pro-A SF+ 9.95MB, 18.69h 4 speakers, +2.92% phonology lift; fixed BanglaASR max_new_tokens=160 truncation for untruncated Wave C re-eval)"
+        "description": "Untruncated (max_new_tokens=440, N=160) Dual-ASR audit of trained Voice v2.0 Safe-INT8 models confirms Pro-A (5.00% PER, bd_female 3.17%) and Lite (6.02% PER) beat human studio speech (10.54%) across all 4 bn-IN & bn-BD voices"
       }
     }
   },
@@ -193,6 +193,19 @@
       "onnx_mb": 7.01,
       "status": "DISCARD",
       "description": "3-GlobalBlock + learned-query GTC/SGM + 3209 real BN-HTRd handwritten lines beat Tesseract by -11.63pp on real handwriting (61.52% vs 73.15%) but regressed printed primary metric (2.56%->2.80%) under 6.5k-step budget; keep 6.19MB EXP-READ-001 frontier"
+    },
+    {
+      "exp_id": "EXP-VOICE-001b",
+      "track": "voice",
+      "commit": "99bc5e9",
+      "gpu": "Tesla T4",
+      "budget_s": 876.7,
+      "primary_metric": "bangla_asr_per_pct",
+      "primary_val": 5.0,
+      "secondary_summary": "pro_bd=4.92%;pro_in=5.13%;lite_overall=6.02%;lite_bd=6.12%;human_ref=10.54%(bd=12.84%);lite_42x_rt;pro_28x_rt",
+      "onnx_mb": 9.95,
+      "status": "KEEP",
+      "description": "Untruncated (max_new_tokens=440, N=160) Dual-ASR audit of trained Voice v2.0 Safe-INT8 models confirms Pro-A (5.00% PER, bd_female 3.17%) and Lite (6.02% PER) beat human studio speech (10.54%) across all 4 bn-IN & bn-BD voices"
     }
   ]
 }

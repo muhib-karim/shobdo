@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 318" role="img" aria-label="Shobdo Voice BanglaASR PER Comparison">
-  <rect width="760" height="318" rx="10" fill="#F8F9FA" stroke="#DCE2EA" stroke-width="1.2"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 352" role="img" aria-label="Shobdo Voice BanglaASR PER Comparison">
+  <rect width="760" height="352" rx="10" fill="#F8F9FA" stroke="#DCE2EA" stroke-width="1.2"/>
   <text x="24" y="34" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="16" font-weight="800" fill="#0B132B">Shobdo Voice BanglaASR PER Comparison</text>
   <text x="24" y="54" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#475569">Measured held-out Phoneme Error Rate (lower is better)</text>
   <text x="198" y="98" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Human IndicTTS</text>
@@ -14,10 +14,13 @@
   <text x="198" y="200" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Voice Lite SE-FiLM</text>
   <rect x="210" y="188" width="84.8" height="18" rx="4" fill="#0E6B50"/>
   <text x="302.8" y="201" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">7.81% PER</text>
-  <text x="198" y="234" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Voice v2 Lite Safe-INT8</text>
-  <rect x="210" y="222" width="250.1" height="18" rx="4" fill="#0E6B50"/>
-  <text x="468.1" y="235" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">23.03% PER</text>
-  <text x="198" y="268" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Voice v2 Pro-A SF+ FP32</text>
-  <rect x="210" y="256" width="236.5" height="18" rx="4" fill="#1D4ED8"/>
-  <text x="454.5" y="269" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">21.78% PER</text>
+  <text x="198" y="234" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Human 4-Spk (IN+BD)</text>
+  <rect x="210" y="222" width="114.4" height="18" rx="4" fill="#475569"/>
+  <text x="332.4" y="235" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">10.54% PER</text>
+  <text x="198" y="268" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Voice v2 Lite Safe-INT8</text>
+  <rect x="210" y="256" width="65.4" height="18" rx="4" fill="#0E6B50"/>
+  <text x="283.4" y="269" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">6.02% PER</text>
+  <text x="198" y="302" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Voice v2 Pro-A SF+ INT8</text>
+  <rect x="210" y="290" width="54.3" height="18" rx="4" fill="#1D4ED8"/>
+  <text x="272.3" y="303" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">5.00% PER</text>
 </svg>

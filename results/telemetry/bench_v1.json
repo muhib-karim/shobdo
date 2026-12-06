@@ -19,7 +19,8 @@
       "gates": {
         "safe_int8_under_10_5mb": true,
         "alignment_yield_improved": true,
-        "dsp_nodes_preserved_fp32": true
+        "dsp_nodes_preserved_fp32": true,
+        "beats_human_multi_locale_per": true
       },
       "metrics": {
         "gpu": "NVIDIA L4",
@@ -60,25 +61,25 @@
           }
         },
         "lite_bangla_asr_safe_int8": {
-          "n_sentences": 80,
-          "cer_pct": 26.15,
-          "wer_pct": 46.29,
-          "per_pct": 23.03,
+          "n_sentences": 160,
+          "cer_pct": 10.37,
+          "wer_pct": 32.4,
+          "per_pct": 6.02,
           "contrast_accuracy_pct": {
-            "alveolar_r": 78.37,
-            "dental_d": 77.0,
-            "dental_t": 77.88,
-            "retroflex_d": 68.18,
-            "retroflex_flap": 56.67,
-            "retroflex_t": 71.3
+            "alveolar_r": 98.48,
+            "dental_d": 97.55,
+            "dental_t": 96.88,
+            "retroflex_d": 78.43,
+            "retroflex_flap": 68.85,
+            "retroflex_t": 88.76
           },
           "contrast_counts": {
-            "dental_t": 321,
-            "alveolar_r": 504,
-            "retroflex_t": 108,
-            "retroflex_d": 22,
-            "retroflex_flap": 30,
-            "dental_d": 200
+            "alveolar_r": 989,
+            "dental_t": 576,
+            "retroflex_d": 51,
+            "retroflex_t": 249,
+            "dental_d": 368,
+            "retroflex_flap": 61
           }
         },
         "lite_delta_per_int8": 0.08,
@@ -115,7 +116,40 @@
             "dental_d": 386
           }
         },
-        "pro_safe_int8_mb": 9.95
+        "pro_bangla_asr_safe_int8": {
+          "n_sentences": 160,
+          "cer_pct": 10.33,
+          "wer_pct": 32.4,
+          "per_pct": 5.0,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 98.48,
+            "dental_d": 98.91,
+            "dental_t": 98.61,
+            "retroflex_d": 86.27,
+            "retroflex_flap": 70.49,
+            "retroflex_t": 89.96
+          },
+          "contrast_counts": {
+            "alveolar_r": 989,
+            "dental_t": 576,
+            "retroflex_d": 51,
+            "retroflex_t": 249,
+            "dental_d": 368,
+            "retroflex_flap": 61
+          }
+        },
+        "pro_safe_int8_mb": 9.95,
+        "untruncated_bangla_asr_440tok": {
+          "n_sentences": 160,
+          "human_overall_per_pct": 10.54,
+          "human_bn_bd_per_pct": 12.84,
+          "lite_overall_per_pct": 6.02,
+          "lite_bn_in_per_pct": 5.87,
+          "lite_bn_bd_per_pct": 6.12,
+          "pro_overall_per_pct": 5.0,
+          "pro_bn_in_per_pct": 5.13,
+          "pro_bn_bd_per_pct": 4.92
+        }
       }
     },
     {

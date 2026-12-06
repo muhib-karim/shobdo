@@ -9,7 +9,7 @@ Generated deterministically from [`autoresearch/results.tsv`](../autoresearch/re
 | `ear` | `EXP-EAR-002` | `c0b7528` | `subakko_stream_int8_cer_pct` | **40.87** | 23.91 | fp32_full_subak=21.04%;fp32_indictts=16.51%;stream_indictts=29.62%;rtf=0.0261 |
 | `read` | `EXP-READ-001` | `fb96a8c` | `printed_int8_cer_pct` | **2.56** | 6.19 | ui_cer=1.74%;syntest_cer=4.28%;vs_tess=13.45%;page_ms=141.82 |
 | `sense` | `EXP-SENSE-000` | `6a9eeda` | `vashantor_cer_pct` | **10.67** | 38.68 | reg_acc=84.2%;banglatlit_cer=3.99%;rambler_zero_shot=4.95% |
-| `voice` | `EXP-VOICE-001` | `f3ff610` | `bn_in_pro_per_pct` | **7.81** | 9.95 | in_male=6.87%;in_female=8.75%;lite_rtf=43.7x;pro_rtf=29.7x;safe_int8_dper=+0.03%/+0.08%;bd_eval_trunc_160tok_fixed |
+| `voice` | `EXP-VOICE-001b` | `99bc5e9` | `bangla_asr_per_pct` | **5.00** | 9.95 | pro_bd=4.92%;pro_in=5.13%;lite_overall=6.02%;lite_bd=6.12%;human_ref=10.54%(bd=12.84%);lite_42x_rt;pro_28x_rt |
 
 ## Complete Chronological Ledger (Including Negative Results)
 
@@ -22,3 +22,4 @@ Generated deterministically from [`autoresearch/results.tsv`](../autoresearch/re
 | `EXP-EAR-002` | `ear` | `c0b7528` | Tesla T4 | 3230.1 | `subakko_stream_int8_cer_pct` | 40.87 | 23.91 | **KEEP** | Wave B Ear v1.0 Pre-Norm + Causal ALiBi + RMSNorm 8x stem + blank bias=-1.0 (42.24h, broke blank collapse; +19.8% stream gap diagnosed for EXP-EAR-003) |
 | `EXP-VOICE-001` | `voice` | `f3ff610` | NVIDIA L4 | 10091.5 | `bn_in_pro_per_pct` | 7.81 | 9.95 | **KEEP** | Wave A multi-locale Voice v2.0 (Lite 9.13MB + Pro-A SF+ 9.95MB, 18.69h 4 speakers, +2.92% phonology lift; fixed BanglaASR max_new_tokens=160 truncation for untruncated Wave C re-eval) |
 | `EXP-READ-002` | `read` | `f3ff610` | Tesla T4 | 2000.6 | `printed_int8_cer_pct` | 2.80 | 7.01 | **DISCARD** | 3-GlobalBlock + learned-query GTC/SGM + 3209 real BN-HTRd handwritten lines beat Tesseract by -11.63pp on real handwriting (61.52% vs 73.15%) but regressed printed primary metric (2.56%->2.80%) under 6.5k-step budget; keep 6.19MB EXP-READ-001 frontier |
+| `EXP-VOICE-001b` | `voice` | `99bc5e9` | Tesla T4 | 876.7 | `bangla_asr_per_pct` | 5.00 | 9.95 | **KEEP** | Untruncated (max_new_tokens=440, N=160) Dual-ASR audit of trained Voice v2.0 Safe-INT8 models confirms Pro-A (5.00% PER, bd_female 3.17%) and Lite (6.02% PER) beat human studio speech (10.54%) across all 4 bn-IN & bn-BD voices |

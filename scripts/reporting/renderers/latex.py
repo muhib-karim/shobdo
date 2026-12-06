@@ -69,8 +69,15 @@ def build_macros_tex(telemetry: dict[str, Any]) -> str:
     wc_ear_split = wc_ear.get("subakko_bd_test") or wc_ear.get("indictts_in_test") or next(iter(wc_ear.values()), {})
     wc_read_split = wc_read.get("printed_multifont") or wc_read.get("ui_screenshots") or next(iter(wc_read.values()), {})
 
-    v2_lite_per = (v2_lite.get("bangla_asr_safe_int8") or (v2_lite.get("bangla_asr_fp32") or {}).get("overall") or {}).get("per_pct")
-    v2_pro_per = ((v2_pro.get("bangla_asr_fp32") or {}).get("overall") or v2_pro.get("bangla_asr_safe_int8") or {}).get("per_pct")
+    reeval_bn = (v2.get("untruncated_reeval") or {}).get("bangla_asr_untruncated") or {}
+    v2_lite_per = (
+        ((reeval_bn.get("lite_v2_safe_int8") or {}).get("overall") or {}).get("per_pct")
+        or (v2_lite.get("bangla_asr_safe_int8") or (v2_lite.get("bangla_asr_fp32") or {}).get("overall") or {}).get("per_pct")
+    )
+    v2_pro_per = (
+        ((reeval_bn.get("pro_a_safe_int8") or {}).get("overall") or {}).get("per_pct")
+        or ((v2_pro.get("bangla_asr_fp32") or {}).get("overall") or v2_pro.get("bangla_asr_safe_int8") or {}).get("per_pct")
+    )
 
     macros = [
         ("ShobdoVoiceFullPer", _fmt(full_ov.get("per_pct"), "\\%")),
@@ -133,17 +140,28 @@ def build_voice_table_tex(telemetry: dict[str, Any]) -> str:
         ov = (asr.get(k) or {}).get("overall")
         if ov:
             rows.append(f"{lbl} & {ov.get('n_sentences', '--')} & {_fmt(ov.get('per_pct'), '\\%')} & {_fmt(ov.get('cer_pct'), '\\%')} & {_fmt(ov.get('wer_pct'), '\\%')} \\\\")
-    for var_key, eval_key, lbl in (
-        ("lite_v2", "bangla_asr_fp32", "Shobdo Voice v2 Lite (FP32)"),
-        ("lite_v2", "bangla_asr_safe_int8", "Shobdo Voice v2 Lite (Safe-INT8)"),
-        ("pro_a_sf_plus", "bangla_asr_fp32", "Shobdo Voice v2 Pro-A SF+ (FP32)"),
-        ("pro_a_sf_plus", "bangla_asr_safe_int8", "Shobdo Voice v2 Pro-A SF+ (Safe-INT8)"),
-    ):
-        ev = (v2.get(var_key) or {}).get("eval") or {}
-        blk = ev.get(eval_key) or {}
-        ov = blk.get("overall") if isinstance(blk, dict) and "overall" in blk else blk
-        if isinstance(ov, dict) and ov.get("per_pct") is not None:
-            rows.append(f"{lbl} & {ov.get('n_sentences', '--')} & {_fmt(ov.get('per_pct'), '\\%')} & {_fmt(ov.get('cer_pct'), '\\%')} & {_fmt(ov.get('wer_pct'), '\\%')} \\\\")
+    reeval_bn = (v2.get("untruncated_reeval") or {}).get("bangla_asr_untruncated") or {}
+    if reeval_bn:
+        for rk, lbl in (
+            ("human_studio_ref", "Human 4-Spk Studio (bn-IN+bn-BD, 440-tok)"),
+            ("lite_v2_safe_int8", "Shobdo Voice v2 Lite (Safe-INT8, 440-tok)"),
+            ("pro_a_safe_int8", "Shobdo Voice v2 Pro-A SF+ (Safe-INT8, 440-tok)"),
+        ):
+            ov = (reeval_bn.get(rk) or {}).get("overall") or {}
+            if ov.get("per_pct") is not None:
+                rows.append(f"{lbl} & {ov.get('n_sentences', '--')} & {_fmt(ov.get('per_pct'), '\\%')} & {_fmt(ov.get('cer_pct'), '\\%')} & {_fmt(ov.get('wer_pct'), '\\%')} \\\\")
+    else:
+        for var_key, eval_key, lbl in (
+            ("lite_v2", "bangla_asr_fp32", "Shobdo Voice v2 Lite (FP32)"),
+            ("lite_v2", "bangla_asr_safe_int8", "Shobdo Voice v2 Lite (Safe-INT8)"),
+            ("pro_a_sf_plus", "bangla_asr_fp32", "Shobdo Voice v2 Pro-A SF+ (FP32)"),
+            ("pro_a_sf_plus", "bangla_asr_safe_int8", "Shobdo Voice v2 Pro-A SF+ (Safe-INT8)"),
+        ):
+            ev = (v2.get(var_key) or {}).get("eval") or {}
+            blk = ev.get(eval_key) or {}
+            ov = blk.get("overall") if isinstance(blk, dict) and "overall" in blk else blk
+            if isinstance(ov, dict) and ov.get("per_pct") is not None:
+                rows.append(f"{lbl} & {ov.get('n_sentences', '--')} & {_fmt(ov.get('per_pct'), '\\%')} & {_fmt(ov.get('cer_pct'), '\\%')} & {_fmt(ov.get('wer_pct'), '\\%')} \\\\")
     if not rows:
         rows.append("Pending telemetry & -- & -- & -- & -- \\\\")
     return "\n".join([
