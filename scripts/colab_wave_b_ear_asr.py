@@ -320,7 +320,7 @@ def main() -> None:
         if not items:
             continue
         bench_fp32[name] = evaluate_ear_samples(model_gpu, items, pieces, dev)
-        bench_int8[name] = _eval_onnx_ear_streaming(ear_int8, items[:200], pieces, cfg, mean_vec, inv_std_vec)
+        bench_int8[name] = _eval_onnx_ear_streaming(ear_int8, test_sets[name][:200], pieces, cfg, mean_vec, inv_std_vec)
         print(f"[wave-b-ear] EVAL {name}: FP32 WER={bench_fp32[name]['wer_pct']}% CER={bench_fp32[name]['cer_pct']}% | INT8-Stream WER={bench_int8[name]['wer_pct']}% RTF={bench_int8[name]['cpu_1t_rtf']}", flush=True)
 
     # CTC spike interpretability on a real held-out FLEURS utterance

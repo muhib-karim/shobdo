@@ -116,7 +116,50 @@ PYTHONPATH=. python3 -m shobdo_sense.train \
   --rdrop-alpha 0.4 --swa-points 5 --eval-scale 2 --run-ablations
 ```
 
-### 3.4 Zero-Shot Out-of-Domain Evaluation (`Rambler-Bangla`)
+## 4. Shobdo v1.0 Four-Modality Reproduction (Waves A & B)
+
+Every training script enforces clean-room Apache-2.0 provenance via `data/provenance_registry.json` (`python3 scripts/verify_provenance.py`) and global anti-leakage (`scripts/antileak_global.py` + `eval/frozen_blocklist.json`).
+
+### 4.1 Wave A: Multi-Locale Voice v2.0 (`bn-IN` + `bn-BD`) & Shobdo Read OCR
+
+```bash
+# Slot 0: Multi-locale Voice v2.0 (IndicTTS bn-IN + SUBAK.KO bn-BD, 4 voices, 67-sym Schema v2,
+#         Nasal/Flap/Margin losses, SpeakerBalancedBucketSampler, GAN, Safe-INT8 & Dual-ASR eval)
+PYTHONPATH=. python3 scripts/colab_wave_a_voice_v2.py
+
+# Slot 1: Shobdo Read OCR (16 SIL OFL HarfBuzz Bengali fonts + bengali-ocr-synthetic + BN-HTRd,
+#         DBNet-Lite Dice+BCE + SVTR-LCNet+SGM CTC, SGM-stripped export & Tesseract 5 ben baseline)
+PYTHONPATH=. python3 scripts/colab_wave_a_read_ocr.py
+```
+
+### 4.2 Wave B: 10-Mode Sense v2.0 & Shobdo Ear FC22 Streaming ASR
+
+```bash
+# Slot 0: 10-Mode Sense v2.0 (BanglaTLit + filtered Aksharantar + Vashantor + BnSentMix +
+#         BanglaGEC + BanglaPRCorpus + Real-ASR mined <fix>, Loop-2 Focal Region Head, R-Drop, 5-pt SWA)
+PYTHONPATH=. python3 scripts/colab_wave_b_sense_v2.py
+
+# Slot 1: ShobdoEar-FC22 Streaming ASR (SUBAK.KO bn-BD + IndicTTS bn-IN, BPE-1024 vocab,
+#         SpecAugment + SC-CTC + SWA, selective INT8 <=25 MB, FLEURS-bn + SUBAK + IndicTTS eval)
+PYTHONPATH=. python3 scripts/colab_wave_b_ear_asr.py
+```
+
+### 4.3 Release Integration, 8-Axis `Shobdo-Bench v1.0` & Paper Verification
+
+```bash
+python3 scripts/integrate_trained_release.py --release-tag v1.0.0
+python3 -m bench.runner verify
+python3 -m bench.runner run --axis all --output results/telemetry/bench_v1.json
+python3 -m scripts.reporting.cli --target all --check
+python3 scripts/build_report.py --check
+python3 scripts/verify_provenance.py
+python3 scripts/verify_js_parity.py
+python3 -m unittest discover -s tests -v
+```
+
+---
+
+## 3.4 Zero-Shot Out-of-Domain Evaluation (`Rambler-Bangla`)
 
 ```bash
 PYTHONPATH=. python3 scripts/eval_sense_rambler.py \

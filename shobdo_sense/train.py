@@ -254,10 +254,17 @@ def main() -> None:
             hit_stop = args.stop_file is not None and args.stop_file.exists()
             if (now - last_save_t >= args.save_every_seconds) or stop_requested["flag"] or hit_deadline or hit_stop:
                 _save_state("last.pt"); last_save_t = now
-                if stop_requested["flag"] or hit_deadline or hit_stop:
+                if stop_requested["flag"] or hit_stop:
                     print(f"Graceful checkpoint exit at step {step}", flush=True); return
+                if hit_deadline:
+                    print(f"Reached max_minutes/deadline at step {step}; proceeding to eval & ONNX export", flush=True)
+                    stop_requested["flag"] = True
+                    break
             if step >= args.steps:
                 break
+
+    if not (args.output / "best.pt").is_file():
+        _atomic_save({"config": cfg.to_dict(), "step": step, "val_nll": best_val, "model": {k: v.cpu() for k, v in model.state_dict().items()}}, args.output / "best.pt")
 
     soup_val = None
     if len(tail_paths) == len(swa_weights):

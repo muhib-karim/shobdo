@@ -4,12 +4,13 @@
 
 **Shobdo (শব্দ)** is designed around an offline-first, zero-backend architecture:
 
-- **Zero Server Telemetry:** The browser Studio (`web/`), Python SDK (`shobdo/`), and Android bundles (`dist/`) run inference 100% locally via ONNX Runtime (`onnxruntime-web` WASM or `onnxruntime` CPU/NNAPI). No user text, audio waveforms, keystrokes, or API keys are transmitted to any Shobdo server.
-- **Same-Origin Static Delivery:** Browser model binaries are fetched exclusively from the site's own origin (GitHub Pages) and cached locally via the Browser Cache API (`shobdo-models-v4`). No external CDN model downloads or third-party analytics scripts are executed.
-- **Primary Security Boundaries:**
-  1. **Artifact Supply-Chain Integrity:** Preventing tampered or corrupted `.onnx`, `.json`, or release bundle files from being loaded by browsers, Python scripts, or Android apps (such as `Rambler-Bangla`).
-  2. **Untrusted Input Handling:** Ensuring malformed Unicode, extremely long strings, or corrupted audio/manifest inputs fail safely without unbounded memory allocation (`max_tokens=512`, `max_frames=3000`, `max_src_len=256`, `max_tgt_len=256`).
-  3. **Safe Serialization:** All PyTorch checkpoint loading in repository scripts enforces `weights_only=True` to avoid arbitrary pickle code execution during training and evaluation.
+- **Zero Server Telemetry:** The browser Studio Pro v2 (`web/`), 5 offline apps (`web/apps/`), Python SDK & local OpenAI server (`shobdo/`), TypeScript packages (`packages/`), and Android bundles (`dist/`) run inference 100% locally via ONNX Runtime. No user text, audio waveforms, images, keystrokes, or API keys are transmitted to any Shobdo server.
+- **Fail-Closed Supply-Chain & Browser Hardening:**
+  - Every HTML page enforces strict `Content-Security-Policy` and SHA-384 Subresource Integrity (`integrity="sha384-..." crossorigin="anonymous"`) on `onnxruntime-web`.
+  - Browser (`web/src/model_store.js`) and Python (`shobdo/hub.py`) loaders enforce HTTPS host allowlists and fail-closed SHA-256 verification against `web/models/manifest.v2.json` before `InferenceSession.create` or cache commit.
+  - All dynamic OCR, dialect, and URL text renders strictly via `textContent` / escaped SVG attributes (zero raw `innerHTML` XSS).
+  - Hard resource caps: `< 30,000,000` bytes per ONNX shard, `<= 16 MP` / `<= 10 MB` OCR image limits, `<= 25 MB` (`HTTP 413`) local `shobdo serve` payload cap (`127.0.0.1:8080` loopback default), and `weights_only=True` on every `torch.load` call (AST-enforced in CI).
+  - Clean-room Apache-2.0 provenance (`data/provenance_registry.json`, `scripts/verify_provenance.py`) and zero-raw-text salted anti-leakage blocklist (`eval/frozen_blocklist.json`).
 
 ## 2. Verifying ONNX Model Integrity (SHA-256)
 
@@ -71,8 +72,9 @@ When packaging new releases for Android or edge clients, always use `scripts/exp
 
 | Version | Supported |
 | :--- | :---: |
-| `main` (`0.3.0`) | Yes |
-| `0.2.x` / `0.1.x` | Security & integrity fixes |
+| `v1.0.0` (4-Modality Platform) | Yes |
+| `0.3.x` | Security & integrity fixes |
+| `0.2.x` / `0.1.x` | Legacy archive |
 
 ## 4. Reporting a Vulnerability
 

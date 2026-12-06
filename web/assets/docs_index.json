@@ -4,10 +4,10 @@
   "entries": [
     {
       "kind": "doc",
-      "title": "Shobdo Architecture",
+      "title": "Shobdo Architecture (`v1.0.0`)",
       "path": "docs/ARCHITECTURE.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/ARCHITECTURE.md",
-      "snippet": "Shobdo Architecture Shobdo ships two compact, independently usable Apache-2.0 neural model families engineered specifically for single-thread CPU, browser WebAssembly onnxruntime-web , and Android onnxruntime-android exe"
+      "snippet": "Shobdo Architecture v1.0.0 Shobdo ships four compact, independently usable clean-room Apache-2.0 neural model families plus a deterministic 10-stage Bangla normalizer shobdo norm/ engineered specifically for single-threa"
     },
     {
       "kind": "doc",

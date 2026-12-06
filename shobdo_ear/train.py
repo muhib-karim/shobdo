@@ -138,7 +138,7 @@ def train_ear_fc22(
     step = 0
     model.train()
 
-    while step < steps and not stop_flag["hit"]:
+    while step < steps and not stop_flag["hit"] and time.time() < deadline and not (stop_file and stop_file.exists()):
         rng.shuffle(buckets)
         for b_idxs in buckets:
             if step >= steps or stop_flag["hit"] or time.time() >= deadline or (stop_file and stop_file.exists()):

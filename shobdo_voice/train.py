@@ -32,8 +32,8 @@ class TrainingSystem(nn.Module):
         self.model, self.mel_head, self.spectral = ShobdoVoice(config), nn.Linear(config.channels, config.n_mels), SpectralLoss(config.sample_rate)
         self.use_v2_losses = bool(use_v2_losses or config.schema_version == 2)
         if self.use_v2_losses:
-            self.nasal_loss = NasalBandLoss(config.sample_rate, config.hop)
-            self.flap_loss = FlapTransientLoss(config.sample_rate, config.hop)
+            self.nasal_loss = NasalBandLoss(sample_rate=config.sample_rate, fft=2048, hop=config.hop)
+            self.flap_loss = FlapTransientLoss(sample_rate=config.sample_rate, fft=256, hop=64)
             sym_map = SYMBOL_TO_ID_V2 if config.schema_version == 2 else SYMBOL_TO_ID
             self.margin_loss = ArticulatoryMarginLoss(sym_map, margin=7.5)
         else:
@@ -248,7 +248,7 @@ def main():
     optimizer = torch.optim.AdamW(system.parameters(), lr=a.learning_rate, betas=(0.8, 0.99), weight_decay=0.01)
     critic_opt = torch.optim.AdamW(critics.parameters(), lr=a.learning_rate, betas=(0.8, 0.99), weight_decay=0.0)
     sampler = (
-        SpeakerBalancedBucketSampler([train.lengths[i] for i in pool], [train.rows[i]["speaker"] for i in pool], a.batch_frames, a.max_batch, a.seed)
+        SpeakerBalancedBucketSampler([train.lengths[i] for i in pool], [c.speakers.index(train.rows[i]["speaker"]) for i in pool], a.batch_frames, a.max_batch, a.seed)
         if a.speaker_balanced
         else BucketSampler([train.lengths[i] for i in pool], a.batch_frames, a.max_batch, a.seed)
     )

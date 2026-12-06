@@ -60,6 +60,16 @@ def test_speaker_balanced_bucket_sampler_quotas():
     share_0 = spk_frames[0] / tot
     assert abs(share_0 - 0.5) <= 0.03, f"Speaker frame quota imbalanced: female_share={share_0:.4f}"
 
+    # Verify string speaker names (e.g., 4-speaker multi-locale bn-IN + bn-BD) + state round-trip
+    str_speakers = ["in_female"] * 120 + ["in_male"] * 80 + ["bd_female"] * 60 + ["bd_male"] * 40
+    str_lengths = [100] * 300
+    s2 = SpeakerBalancedBucketSampler(lengths=str_lengths, speakers=str_speakers, frame_budget=3200, max_batch=16, seed=7)
+    b1 = s2.next()
+    st = s2.state()
+    s3 = SpeakerBalancedBucketSampler(lengths=str_lengths, speakers=str_speakers, frame_budget=3200, max_batch=16, seed=99)
+    s3.load_state(st)
+    assert s2.next() == s3.next() and len(b1) >= 1
+
 
 def test_ssml_lite_python_and_js_parity():
     from shobdo_voice.ssml import parse_ssml

@@ -1,20 +1,25 @@
-# Shobdo Architecture
+# Shobdo Architecture (`v1.0.0`)
 
-Shobdo ships two compact, independently usable Apache-2.0 neural model families engineered specifically for single-thread CPU, browser WebAssembly (`onnxruntime-web`), and Android (`onnxruntime-android`) execution. Every exported ONNX weight stays under 30 MB per file for zero-CORS, same-origin static hosting.
+Shobdo ships four compact, independently usable clean-room Apache-2.0 neural model families plus a deterministic 10-stage Bangla normalizer (`shobdo_norm/`) engineered specifically for single-thread CPU, browser WebAssembly (`onnxruntime-web`), Node.js, and Android (`onnxruntime-android`) execution. Every exported ONNX shard stays strictly under **30 MB per file** using universal standard operators (zero `ConvInteger`, zero mandatory `MatMulNBits`).
 
 See also the Hugging Face-format model cards with full committed telemetry:
 - [Shobdo Voice Model Card](MODEL_CARD_VOICE.md)
 - [Shobdo Sense Model Card](MODEL_CARD_SENSE.md)
+- [Shobdo Ear Model Card](MODEL_CARD_EAR.md)
+- [Shobdo Read Model Card](MODEL_CARD_READ.md)
 
 ```mermaid
 flowchart LR
-    IN["User input<br/>(Banglish / Code-Mix / Regional Dialect / Noisy Bangla)"] --> SFE
-    SFE["Sense Front-End (JS &amp; Python 1:1)<br/>187-char vocab + 20-dim articulatory vector"] --> ENC
-    ENC["Shobdo Sense Encoder (INT8, &lt;15 MB)<br/>3x4 (v0.1.0, 12 eff. L) or 5x4 (v0.2.0, 20 eff. L)<br/>Looped Transformer+Conv + precomputed cross-attn K/V"] --> DEC
-    DEC["Shobdo Sense Decoder (INT8, &lt;30 MB)<br/>8-layer KV-cached Flan-T5-small + tied tgt_emb Gather<br/>8,192 bilingual SentencePiece vocab"] --> OUT_TXT["Clean Bangla / Mixed BN+EN /<br/>Region + Standard Bangla + EN Gloss"]
-    OUT_TXT --> VFE["Voice Phonology Front-End (JS &amp; Python 1:1)<br/>Schwa deletion (অ-লোপ) · Vowel harmony (অ→ও)<br/>Conjunct/Phala assimilation · Hayes-Lahiri weight"]
-    VFE --> VMOD["Shobdo Voice (24 kHz Source-Filter TTS)<br/>Full: 4.53M (22.55 MB) | Lite: 3.94M (SE-FiLM, 0 Acoustic Attn)<br/>4-blk Encoder → Duration → 2-blk Prosody → 5-blk Acoustic → DSP Polish"]
-    VMOD --> WAV["24 kHz Mono Audio<br/>100% local in browser / CPU"]
+    MIC["16 kHz Audio / Mic"] --> EAR["Shobdo Ear FC22 (&lt;25 MB INT8)<br/>8x Causal Stem + 14-Layer FastConformer SC-CTC<br/>320 ms chunks, &lt;2.1 MB cache RAM"]
+    IMG["Document / Camera Image<br/>(max 16 MP / 10 MB)"] --> READ["Shobdo Read (&lt;12 MB INT8)<br/>Anisotropic DBNet-Lite + SGM-Stripped SVTR-LCNet<br/>Sinusoidal PE + 1-Pass CTC (188 NFC symbols)"]
+    TXT["User Text / Banglish / Dialect"] --> NORM["shobdo_norm (10-Stage)<br/>Phones, Taka, Dates, Units, Abbrevs, Latin"]
+    EAR --> SFE["Sense v2 Front-End (197-char + 20-dim Articulatory)"]
+    READ -->|"conf &lt; 0.92 or invalid NFC"| SFE
+    NORM --> SFE
+    SFE --> SENSE["Shobdo Sense v2 (Pure-INT8, &lt;30 MB/shard)<br/>6x4 Looped Encoder + Loop-2 Region Head + 8L Flan-T5<br/>10 Modes: bn, mix, dialect, fix, roman, norm, g2p, en, register, punct"]
+    SENSE --> VFE["Phonology v2.0 (46-sym v1 / 67-sym v2)<br/>Schwa deletion, vowel harmony, conjuncts, Hayes-Lahiri weight"]
+    VFE --> VOICE["Shobdo Voice v2 (Safe-INT8 &lt;10.5 MB)<br/>bn-IN + bn-BD + EN, Speaker FiLM, Nasal/Flap/Margin Losses<br/>4 FP32 DSP Nodes Preserved + Streaming SSML-Lite"]
+    VOICE --> WAV["24 kHz Mono Audio (100% Local)"]
 ```
 
 ---
@@ -106,8 +111,22 @@ At inference time, `forward(..., n_loops=k)` supports dynamic early-exit looping
 
 ---
 
-## 3. Unified SDK, CLI & Browser Runtime
+## 3. Shobdo Ear (`ShobdoEar-FC22`) & Shobdo Read (`DBNet-Lite` + `SVTR-LCNet`)
 
-- **Python SDK (`shobdo/`):** Zero-dependency `Phonology`, plus local CPU `VoiceONNX` and `SenseONNX` engines and CLI entrypoints (`shobdo-phonology`, `shobdo-voice`, `shobdo-sense`) plus local 1-thread & 4-thread benchmarking (`scripts/benchmark_local_onnx.py`).
-- **Browser Runtime (`web/`):** Same-origin static hosting with Browser Cache API persistence (`shobdo-models-v2`), zero backend servers, and zero telemetry leaving the user's device.
-- **Android / Edge Packaging (`scripts/export_rambler_bundle.py`):** Produces fail-closed `SHA256SUMS.txt` and `rambler_manifest.json` matching `muhib-karim/Rambler-Bangla`.
+### 3.1 Shobdo Ear (`shobdo_ear/` <-> `web/src/{ear_frontend,onnx_ear}.js`)
+- **Frontend Parity:** 48->16 kHz windowed-sinc FIR resampler, pre-emphasis (`0.97`), 512-pt Hann STFT (`400`-sample window, `160`-sample hop), and 80-bin Slaney log-mel verified within `<= 1e-4` max absolute error against `tests/fixtures/ear_mel_golden.bin`.
+- **Architecture:** 8x causal depthwise-separable Conv2d stem (`80 ms` frames) + 14 cache-aware FastConformer blocks (`d_model=256`, `heads=4`, `d_ff=896`, `conv_k=9`, rolling KV `left_ctx=64`, `<2.1 MB` FP16 cache RAM) + Self-Conditioned Intermediate CTC at layers 5 & 10 over a bilingual BPE-1024 + `<blank>` vocabulary (`V=1025`).
+- **Selective INT8 Export:** `shobdo_ear/export.py` applies per-channel `MatMul`-only dynamic INT8 (`<= 25 MB`, `0` `ConvInteger` ops).
+
+### 3.2 Shobdo Read (`shobdo_read/` <-> `web/src/{read_canvas,read_postprocess,onnx_read}.js`)
+- **Detector (`DBNet-Lite`):** Lightweight depthwise-separable FPN predicting shrunk text-line probability maps (Dice+BCE) expanded via anisotropic unclipping (`unclip_y=1.9, unclip_x=1.4`) to preserve Bengali upper *matra* and lower *kar* diacritics; exported cleanly with `0` `ConvInteger` ops.
+- **Recognizer (`SVTR-LCNet` + stripped `SGMHead`):** 5-stage `H=48` CNN + sinusoidal 1D positional encoding + 2 global MHSA blocks predicting 188 canonical NFC Unicode symbols in 1 non-autoregressive CTC pass. Training-only `SGMHead` is stripped prior to ONNX export (`<= 12 MB` combined det+rec, `0` SGM nodes).
+- **Confidence-Gated Chaining:** Valid NFC lines with mean CTC probability `>= 0.92` bypass `Sense <fix>` at zero overhead; uncertain or malformed-NFC lines automatically invoke neural repair.
+
+---
+
+## 4. Unified SDK, Local OpenAI Server, TypeScript, Android & Browser Studio Pro v2
+
+- **Python SDK (`shobdo==1.0.0`):** Zero-dependency core (`Phonology`, `shobdo_norm`), optional `[onnx]` engines (`VoiceONNX`, `SenseONNX`, `EarONNX`, `ReadONNX`, `ShobdoPipeline`), fail-closed SHA-256 `ModelHub`, unified `shobdo` CLI, and stdlib OpenAI-compatible local server `shobdo serve` (`127.0.0.1:8080`, 25 MB `HTTP 413` cap).
+- **Browser Studio Pro v2 (`web/`):** 2-lane ES-module Web Workers (`Lane A: Voice+Ear`, `Lane B: Sense+Read`), `AudioWorklet` ring buffers, automatic WebGPU -> single-thread WASM-SIMD fallback (zero COOP/COEP required), fail-closed `crypto.subtle` SHA-256 verification against `web/models/manifest.v2.json`, offline Service Worker (`web/sw.js`), 4-tab Inside X-Ray Lab v2, and 5 turnkey offline Bangla apps (`web/apps/*.html`).
+- **TypeScript & Mobile (`packages/`, `android/shobdo-android/`):** `@shobdo/{phonology,web,node}` strict TypeScript workspaces, Android/Kotlin SDK targeting `Rambler-Bangla`, and `scripts/export_rambler_bundle.py --include-all` emitting `rambler_manifest.v2.json` + `SHA256SUMS.txt` with hard `<30 MB`/file enforcement.

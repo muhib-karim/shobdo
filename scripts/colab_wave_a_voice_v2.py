@@ -224,13 +224,15 @@ def _eval_voice_dual_asr_and_acoustics(ckpt_pt: Path, onnx_int8: Path, test_mani
     judge_bn = BanglaASRJudge(device=device)
     asr_fp32 = evaluate_system(judge_bn, eval_rows, acoustic_root, ckpt_pt, polish=True, mode="phonological", device=device)
 
-    # 2. Safe-INT8 ONNX evaluation on the same BanglaASR judge (measures exact FP32 -> Safe-INT8 ΔPER!)
+    # 2. Safe-INT8 ONNX evaluation on stratified 80 utterances (20/speaker) + apples-to-apples FP32 matched subset
+    matched_rows = [r for spk in sorted(by_spk) for r in by_spk[spk][:20]]
+    asr_fp32_matched = evaluate_system(judge_bn, matched_rows, acoustic_root, ckpt_pt, polish=True, mode="phonological", device=device)
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = opts.inter_op_num_threads = 1
     sess = ort.InferenceSession(str(onnx_int8), opts, providers=["CPUExecutionProvider"])
     tot_audio = tot_wall = 0.0
     int8_refs, int8_waves = [], []
-    for r in eval_rows[:80]:
+    for r in matched_rows:
         ph = phonemize(r["text"], mode="phonological", rules="v2", schema=2, normalize=True)
         spk_id = cfg.speakers.index(r["speaker"])
         feed = {
@@ -279,8 +281,9 @@ def _eval_voice_dual_asr_and_acoustics(ckpt_pt: Path, onnx_int8: Path, test_mani
 
     return {
         "bangla_asr_fp32": asr_fp32,
+        "bangla_asr_fp32_matched80": asr_fp32_matched["overall"],
         "bangla_asr_safe_int8": int8_overall,
-        "delta_per_int8_vs_fp32": round(int8_overall["per_pct"] - asr_fp32["overall"]["per_pct"], 2),
+        "delta_per_int8_vs_fp32": round(int8_overall["per_pct"] - asr_fp32_matched["overall"]["per_pct"], 2),
         "whisper_turbo_safe_int8": wh_res,
         "acoustics_dtw": acoustics,
         "cpu_1t_rtf": rtf_1t,

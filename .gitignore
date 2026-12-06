@@ -8,6 +8,7 @@ _ref_alpa/
 work/
 runs/
 dist/
+results/telemetry/*_bundle.tar.gz
 .superpowers/
 !web/models/*.onnx
 !web/models/*.json

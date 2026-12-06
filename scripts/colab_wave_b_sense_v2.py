@@ -458,7 +458,11 @@ def main() -> None:
         "new_modes_v2_benchmarks": new_mode_bench,
         "loop2_region_id_acc_pct": loop2_acc,
         "loop2_region_per_region_pct": loop2_per_reg,
-        "advanced_ablations": pol_summary.get("advanced_ablations", {}),
+        "advanced_ablations": {
+            k: pol_summary[k]
+            for k in ("loop_depth_ablation", "beam_search_eval", "int8_quantization_audit")
+            if k in pol_summary
+        },
         "onnx_export": pol_summary["onnx_export"],
         "export_pure_int8": {
             "enc_mb": round(enc_p.stat().st_size / 1e6, 2),

@@ -41,7 +41,7 @@ def verify_int8_parity(
     }
 
 
-def quantize_safe_int8(fp32_onnx: Path, out_int8_onnx: Path) -> dict:
+def quantize_safe_int8(fp32_onnx: Path, out_int8_onnx: Path, max_bytes: int | None = None) -> dict:
     """Dynamically quantize encoder/prosody/acoustic MatMul weights to INT8 while excluding DSP nodes."""
     import onnx
     from onnxruntime.quantization import QuantType, quantize_dynamic
@@ -56,9 +56,12 @@ def quantize_safe_int8(fp32_onnx: Path, out_int8_onnx: Path) -> dict:
         weight_type=QuantType.QUInt8,
         nodes_to_exclude=exclude,
     )
+    size_bytes = out_int8_onnx.stat().st_size
+    if max_bytes is not None and size_bytes > int(max_bytes):
+        raise ValueError(f"Safe-INT8 ONNX {out_int8_onnx.name} exceeds cap: {size_bytes:,} > {int(max_bytes):,} bytes")
     return {
         "input": str(fp32_onnx),
         "output": str(out_int8_onnx),
         "excluded_dsp_nodes": len(exclude),
-        "size_bytes": out_int8_onnx.stat().st_size,
+        "size_bytes": size_bytes,
     }

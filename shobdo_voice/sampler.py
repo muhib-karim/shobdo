@@ -9,7 +9,7 @@ import random
 class SpeakerBalancedBucketSampler:
     """Balances per-speaker acoustic frame exposure within +/-3% across training batches."""
 
-    def __init__(self, lengths: list[int], speakers: list[int], frame_budget: int, max_batch: int, seed: int = 42):
+    def __init__(self, lengths: list[int], speakers: list[int | str], frame_budget: int, max_batch: int, seed: int = 42):
         if len(lengths) != len(speakers) or not lengths:
             raise ValueError("lengths and speakers must be nonempty and equal length")
         self.lengths = list(lengths)
@@ -17,13 +17,13 @@ class SpeakerBalancedBucketSampler:
         self.frame_budget = int(frame_budget)
         self.max_batch = int(max_batch)
         self.rng = random.Random(seed)
-        self._by_spk: dict[int, list[int]] = defaultdict(list)
+        self._by_spk: dict[int | str, list[int]] = defaultdict(list)
         for i, s in enumerate(self.speakers):
-            self._by_spk[int(s)].append(i)
-        self._spk_ids = sorted(self._by_spk)
-        self._cum_frames: dict[int, int] = {s: 0 for s in self._spk_ids}
-        self._cursor: dict[int, int] = {s: 0 for s in self._spk_ids}
-        self._order: dict[int, list[int]] = {}
+            self._by_spk[s].append(i)
+        self._spk_ids = sorted(self._by_spk, key=lambda x: str(x))
+        self._cum_frames: dict[int | str, int] = {s: 0 for s in self._spk_ids}
+        self._cursor: dict[int | str, int] = {s: 0 for s in self._spk_ids}
+        self._order: dict[int | str, list[int]] = {}
         for s in self._spk_ids:
             items = list(self._by_spk[s])
             self.rng.shuffle(items)
@@ -65,6 +65,8 @@ class SpeakerBalancedBucketSampler:
 
     def load_state(self, state: dict) -> None:
         self.rng.setstate(state["rng"])
-        self._cum_frames = {int(k): int(v) for k, v in state["cum_frames"].items()}
-        self._cursor = {int(k): int(v) for k, v in state["cursor"].items()}
-        self._order = {int(k): list(v) for k, v in state["order"].items()}
+        int_keys = bool(self._spk_ids) and isinstance(self._spk_ids[0], int)
+        key_fn = int if int_keys else (lambda k: k)
+        self._cum_frames = {key_fn(k): int(v) for k, v in state["cum_frames"].items()}
+        self._cursor = {key_fn(k): int(v) for k, v in state["cursor"].items()}
+        self._order = {key_fn(k): list(v) for k, v in state["order"].items()}

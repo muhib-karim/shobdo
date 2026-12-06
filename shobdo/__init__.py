@@ -68,7 +68,7 @@ class VoiceONNX:
         import numpy as np
         voices = self.meta["voices"]
         if voice not in voices: raise ValueError(f"Unknown voice {voice!r}; expected one of {voices}")
-        ph = phonemize(text, mode="phonological", schema=self.symbol_schema, normalize=normalize)
+        ph = phonemize(text, mode="phonological", rules="v2" if self.symbol_schema >= 2 else "v1", schema=self.symbol_schema, normalize=normalize)
         validate_schema_ids(ph.ids, expected_schema=self.symbol_schema)
         audio, _ = self.session.run(None, {
             "tokens": np.array([ph.ids], dtype=np.int64), "weight": np.array([ph.weight], dtype=np.int64),
@@ -113,7 +113,7 @@ class SenseONNX:
         import numpy as np
         from shobdo_sense.frontend import MODE_MIX, encode_source, mix_latin_bias_ids
         cfg = self.meta["config"]
-        ids, feats = encode_source(text, mode, cfg["max_src_len"])
+        ids, feats = encode_source(text, mode, cfg["max_src_len"], schema=self.frontend_schema)
         src_mask = np.ones((1, len(ids)), dtype=np.float32)
         cross = self.enc.run(None, {"src_ids": np.array([ids], dtype=np.int64), "src_feats": np.array([feats], dtype=np.float32), "src_mask": src_mask})
         n_layers, pad_id, eos_id, bos_id = int(cfg["dec_layers"]), int(cfg.get("pad_id", 0)), int(cfg["eos_id"]), int(cfg["bos_id"])
