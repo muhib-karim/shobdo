@@ -25,6 +25,7 @@ def run() -> dict:
     read_mb = float((read.get("onnx_export") or {}).get("total_mb", 0.0))
     voice_mb = float((voice.get("voice_v2_verification") or {}).get("onnx_safe_int8_mb", 0.0))
     page_ms = float(read.get("cpu_1t_page_10lines_total_ms", 0.0))
+    wc = _load_telemetry("wave_c_release_eval.json") or {}
     return {
         "axis": 7,
         "name": "image_to_speech_chain",
@@ -34,5 +35,6 @@ def run() -> dict:
             "security_16mp_cap_verified": cap_ok,
             "read_10line_page_1t_ms": page_ms,
             "combined_read_voice_mb": round(read_mb + voice_mb, 2),
+            "cross_modal_read_to_sense": wc.get("cross_modal_read_to_sense", {}),
         },
     }

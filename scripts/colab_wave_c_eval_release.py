@@ -88,7 +88,7 @@ def main() -> None:
     read_json = Path("/content/shobdo/bundles/read_v1.json")
     if sense is not None and read_json.is_file():
         rj = json.loads(read_json.read_text(encoding="utf-8"))
-        for split_k, bobj in (rj.get("benchmarks") or {}).items():
+        for split_k, bobj in (rj.get("benchmarks_int8") or rj.get("benchmarks_fp32") or {}).items():
             exs = bobj.get("examples") or []
             if not exs:
                 continue
