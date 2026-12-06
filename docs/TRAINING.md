@@ -146,6 +146,7 @@ python3 scripts/benchmark_local_onnx.py --models-dir web/models --threads 1 4
 # 4. Package SHA-256 verified Android/Edge bundle (Rambler-Bangla contract)
 python3 scripts/export_rambler_bundle.py \
   --models-dir web/models \
-  --output dist/v0.2.0 \
-  --release-tag v0.2.0
+  --output dist/v0.3.0 \
+  --release-tag v0.3.0 \
+  --include-voice
 ```

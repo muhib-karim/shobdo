@@ -6,6 +6,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-06
+
+### Added
+- **Native Dynamic-Batch ONNX Beam-4 Across SDK, CLI, Browser Studio & Android (`shobdo-sense-decoder-int8.onnx`, `26.94 MB`, `87.4 tok/s` 1-thread CPU):**
+  - Exported `DecoderStepOnnxWrapper` with dynamic batch axis `{0: "beam"}` (`encoder=20.43 MB`, `decoder=26.94 MB`, total **`47.37 MB`**, both strictly `<30 MB`) while maintaining backward compatibility with legacy batch-1 decoders.
+  - Added batched Beam-4 decoding (`beam_size=4` / `--beam-size 4` / Studio `Decode: Fast (Greedy) | Quality (Beam-4)` toggle) with `pad_id` + step-0 `eos_id` masking, cached `piece_to_id` lookups, `<mix>` source-anchored Latin bias (`+1.5`), and NFC nukta decoding across `shobdo.SenseONNX`, `shobdo-sense`, and `web/src/onnx_sense.js`.
+  - **Zero-Shot `Rambler-Bangla` Dictation Sub-10% WER / Sub-3% CER (`158` unseen utterances, CPU INT8):** Cut raw `4.00%` CER / `15.98%` WER down to **`2.91%` CER / `9.66%` WER / `51.90%` Exact / `92.89` chrF++** with INT8 Beam-4 (`17.2 s`) and **`2.97%` CER / `9.83%` WER / `51.90%` Exact / `92.83` chrF++** with INT8 Greedy (`13.4 s`).
+  - **Fair Quantization Fidelity Audits (`150`/task):** INT8 Greedy vs FP32 Greedy deltas stay within `-1.12%` to `+0.07%` CER (`banglatlit +0.07%`, `code_mix -0.02%`, `asr_fix +0.02%`, `vashantor -1.12%`); native INT8 Beam-4 vs FP32 Beam-4 on Vashantor scores `16.20%` vs `16.51%` CER (`-0.31%`) with `86.67%` exact Region ID parity.
+- **Strict Upstream Dataset De-Leaking (`4,245` Cross-Split Leaks Scrubbed) & Split-Overlap Assertions:**
+  - Added `assert_no_split_overlap` in both `shobdo_sense/data_builder.py` and `shobdo_voice/indictts.py`, scrubbed `4,245` upstream train/val/test leaks (`BanglaTLit 3,955`, `Aksharantar 239`, `Vashantor 5`, `fix_clean 46`), added deterministic `flan_t5_en_vocab.txt` caching, and removed silent network fallbacks.
+  - Gentle 1,200-step polish (`lr=8e-5 -> 1e-5`, R-Drop `0.2`, `_DIALECT_REG_W=4.0`, `_DIALECT_GLOSS_W=0.8`) + 50/50 SWA soup (`soup_50_50`) on the strictly de-leaked `v0.3` corpus reached `val_nll=1.4899` (`19,200` total steps, full 12-point convergence curve in `docs/charts/sense_convergence.svg`), de-leaked test `banglatlit_bn` **`7.37%` CER / `65.93` BLEU**, `aksharantar_bn` **`14.38%` CER / `38.33%` Exact**, `asr_fix` **`1.28%` CER**, and `vashantor_dialect_bn` **`17.76%` CER / `50.11` BLEU / `84.2%` Region ID** (Barishal `99.0%` ID, Chittagong `93.0%` ID / `22.27%` CER, Mymensingh `10.60%` CER / `64.36` BLEU, Sylhet `62.0%` ID / `49.30` BLEU).
+- **Shobdo Voice `v0.3` Mechanistic Diagnostics, Safe-INT8 Audit, Dual ASR & Full 10-Sample Audio Deck:**
+  - **22-Point Per-Block Sublayer Lesion Sweep (`web/assets/inside_data.json` & `docs/charts/layer_lesion_sweep.svg`):** Audited all 11 blocks (4 Encoder, 2 Prosody, 5 Acoustic) for both Attention-mute and Conv+FFN-mute on 40 unseen `v0.2`-aligned sentences (`full_v02` `10.99%` PER; muting all 5 acoustic attentions `12.27%` PER [`+1.28%`] vs Acoustic 1-3 Conv+FFN control `20.22%` PER [`+9.23%`]).
+  - **Safe-INT8 Voice Quantization Audit (DSP STFT/cepstrum ops preserved in FP32):** Cuts Voice Full `22.55 -> 9.84 MB` (`-56.4%`, `34.0x` 1T / `14.8x` 4T, `dPER +0.08%`) and Voice Lite `20.07 -> 9.37 MB` (`-53.3%`, `44.3x` 1T / `20.6x` 4T, `dPER +0.04%`); FP32 browser models remain default (`34.7x` Full / `45.3x` Lite 1T CPU RTF) for zero-compromise acoustic quality.
+  - **10x10 Bengali Hard-Contrast Phoneme Confusion Matrix (`140` unseen sentences):** Verifies high recall on `s` (`100.0%`), `a` (`99.6%`), `r` (`99.4%`), `t` (`98.7%`), `S` (`98.5%`), `d` (`98.3%`), `w` (`95.7%`), and documents primary residual confusions (`a~ -> a` `16` subs, `R -> r` `14` subs).
+  - **Dual ASR (`openai/whisper-large-v3-turbo`, 40 unseen) & 10 Showcase WAVs:** Pruned Lite achieved **`39.35%` PER / `49.92%` CER** vs Full `44.08%` PER and Human `54.47%` PER; shipped all 10 Studio showcase WAVs including Lite `08`/`09` and `10_conjuncts_female.wav`.
+
+### Fixed
+- **Silent `unittest` Discovery Bug (`tests/test_unittest_bridge.py`):** Added `load_tests` bridge so `python3 -m unittest discover -s tests -v` discovers and executes all `51` tests across all 7 test modules instead of exiting with `Ran 0 tests`.
+- **Checkpoint Resume & Phonology Trace:** Added `SenseConfig.from_dict` (`shobdo_sense/model.py`), fixed missing hasanta trace label (`হ\u09cd${cons[1]} -> /nnʰ/`) in `web/src/phonology.js`, and deduplicated `scripts/eval_sense_rambler.py` to invoke `shobdo.SenseONNX`.
+- **Cache & SemVer Sync:** Bumped browser Cache API namespace to `shobdo-models-v4` (clearing `v1`/`v2`/`v3` on reset) and synchronized SemVer to `0.3.0`.
+
 ## [0.2.0] - 2026-12-05
 
 ### Added
@@ -39,6 +61,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Bengali Nukta NFKC Decomposition (`shobdo_sense/train.py`):** Switched SentencePiece to `normalization_rule_name="identity"` so `ড়/ঢ়/য়` stay composed single codepoints.
 - **PyTorch 2.9 ONNX Export & Weight Tying (`shobdo_sense/model.py`, `shobdo_sense/train.py`):** Added FP32 fast-paths in `RMSNorm`/`apply_rope`, canonicalized looped `Identity` wrappers, and tied INT8 `tgt_emb` Gather to `lm_head` to cut total INT8 bundle from `86.8 MB` to `39.01 MB`.
 
-[Unreleased]: https://github.com/muhib-karim/shobdo/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/muhib-karim/shobdo/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/muhib-karim/shobdo/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/muhib-karim/shobdo/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/muhib-karim/shobdo/releases/tag/v0.1.0

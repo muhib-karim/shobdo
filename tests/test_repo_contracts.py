@@ -216,7 +216,7 @@ def test_sense_train_greedy_audit_bias_and_nfc_contracts():
     assert "normalize_input(sp.decode(out))" in t_src
     assert "predict_one(model, sp, s, m, device, beam_size=1)" in t_src
     assert 'predict_one(model, sp, text, mode, torch.device("cpu"), beam_size=1)' in t_src
-    assert '"version": "0.2"' in t_src
+    assert '"version": "0.3"' in t_src
 
 
 def test_benchmarks_js_and_charts_dynamic_lite_and_greedy():

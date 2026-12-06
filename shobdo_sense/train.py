@@ -456,7 +456,7 @@ def export_int8_onnx(model: ShobdoSenseModel, sp: spm.SentencePieceProcessor, ex
     export_tokenizer_json(sp, export_dir / "shobdo-sense-tokenizer.json")
     es, ds = enc_int8.stat().st_size, dec_int8.stat().st_size
     meta = {
-        "model": "shobdo-sense", "version": "0.2", "config": c.to_dict(), "frontend": frontend_meta(),
+        "model": "shobdo-sense", "version": "0.3", "config": c.to_dict(), "frontend": frontend_meta(),
         "encoder_file": enc_int8.name, "decoder_file": dec_int8.name, "tokenizer_file": "shobdo-sense-tokenizer.json",
         "encoder_mb": round(es / 1e6, 2), "decoder_mb": round(ds / 1e6, 2), "total_mb": round((es + ds) / 1e6, 2),
     }

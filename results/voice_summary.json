@@ -1493,14 +1493,467 @@
         }
       ],
       "elapsed_s": 33.6
+    },
+    "shobdo_v03_full_gan_swa_raw": {
+      "overall": {
+        "n_sentences": 140,
+        "cer_pct": 11.21,
+        "wer_pct": 38.2,
+        "per_pct": 7.74,
+        "contrast_accuracy_pct": {
+          "alveolar_r": 95.85,
+          "dental_d": 92.77,
+          "dental_t": 92.84,
+          "retroflex_d": 83.87,
+          "retroflex_flap": 64.58,
+          "retroflex_t": 90.41
+        },
+        "contrast_counts": {
+          "alveolar_r": 675,
+          "dental_t": 405,
+          "retroflex_d": 31,
+          "retroflex_t": 146,
+          "dental_d": 249,
+          "retroflex_flap": 48
+        }
+      },
+      "by_voice": {
+        "female": {
+          "n_sentences": 70,
+          "cer_pct": 12.98,
+          "wer_pct": 40.34,
+          "per_pct": 9.43,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 94.44,
+            "dental_d": 87.6,
+            "dental_t": 92.13,
+            "retroflex_d": 84.62,
+            "retroflex_flap": 55.0,
+            "retroflex_t": 89.04
+          },
+          "contrast_counts": {
+            "alveolar_r": 342,
+            "dental_t": 216,
+            "retroflex_d": 13,
+            "retroflex_t": 73,
+            "dental_d": 121,
+            "retroflex_flap": 20
+          }
+        },
+        "male": {
+          "n_sentences": 70,
+          "cer_pct": 9.31,
+          "wer_pct": 35.99,
+          "per_pct": 5.93,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 97.3,
+            "dental_d": 97.66,
+            "dental_t": 93.65,
+            "retroflex_d": 83.33,
+            "retroflex_flap": 71.43,
+            "retroflex_t": 91.78
+          },
+          "contrast_counts": {
+            "alveolar_r": 333,
+            "dental_t": 189,
+            "dental_d": 128,
+            "retroflex_t": 73,
+            "retroflex_flap": 28,
+            "retroflex_d": 18
+          }
+        }
+      },
+      "sample_transcripts": [
+        {
+          "voice": "female",
+          "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+          "hyp": "ভারতুষ্টি বেডুইন-শেমুয়েল-মন্টেগুর পুরুনাকৃতি ব্রঞ্জ মূর্তিটি ব্রিটিশ শাসনকাল�"
+        },
+        {
+          "voice": "female",
+          "ref": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাঙ্কিং শিল্প সম্পর্কে কিন্ত্ত আশাহত নন বিশেষজ্ঞরা",
+          "hyp": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাংকিং শিল্প সম্পর্কে কিন্তু আশা হতো নন"
+        },
+        {
+          "voice": "female",
+          "ref": "পৃথিবীর এই অনন্যসুন্দর স্মৃতিসৌধটির অনুমানিক নির্মাণব্যয় তৈরি করেন নকশাকার দেওয়ান ই আফ্রিদি",
+          "hyp": "পৃথিবীর এই অনন্য সুন্দর স্মৃতিস্বত্রীর অনুমানিক নির্মাণম্বয় তৈরি করেন নকশাকার দ"
+        },
+        {
+          "voice": "female",
+          "ref": "সেটা উল্টে স্থলভূমিতে পাঠাচ্ছে জলীয় বাষ্প বা পশ্চিমী ঝঞ্ঝাকেই শক্ত করছে",
+          "hyp": "সেটা উল্টেস্ত্রুলোভূমিতে পাঠাচ্যে জলীয় বাষ্প বা পশ্চিমী ঝঞ্জাকেই শক্ত করছে।"
+        },
+        {
+          "voice": "female",
+          "ref": "সাংস্কৃতিক আভিজাত্য ভাষার কৌলীন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটিয়া গিয়াছে",
+          "hyp": "সাংস্কৃতিক আভিজাত্য ভাষার কলিন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটিয়া গিয়�"
+        },
+        {
+          "voice": "female",
+          "ref": "নিতম্বের মেদ ও শৈথিল্য কমাতে পশ্চাদ্দেশ সঙ্কুচিত ও প্রসারিত করুন",
+          "hyp": "নিতম্পের মেদ ও শৈঠ হিল্ল কমাতে পশ্চার দেশ সংকুচিত ও প্রসারিত করুন।"
+        },
+        {
+          "voice": "female",
+          "ref": "ক্ষীরপাই ব্লকের বাঁকাবস্ত্র ঝাড়ুল রাস্তায় কোনও কালভার্ট না থাকায় সমস্যায় পড়েছেন স্থানীয় বাসিন্দারা",
+          "hyp": "কীর্পাই ব্লকের বাকাবস্ত্র ঝাড়ুল রাস্তায় কোন কালভার্ট না থাকায় সমস্যায় পড়েছ�"
+        },
+        {
+          "voice": "female",
+          "ref": "প্রেম নয় অনেকের আফশোস শুধু বিপরীত লিঙ্গের সঙ্গী নেই বলে",
+          "hyp": "প্রেমনয় অনেকের আপ্শস শুধু বিপ্রিত লিঙ্গের সঙ্গী নেই বলে।"
+        }
+      ],
+      "elapsed_s": 45.0
+    },
+    "shobdo_v03_full_gan_swa_polish": {
+      "overall": {
+        "n_sentences": 140,
+        "cer_pct": 11.56,
+        "wer_pct": 38.98,
+        "per_pct": 8.09,
+        "contrast_accuracy_pct": {
+          "alveolar_r": 96.15,
+          "dental_d": 92.77,
+          "dental_t": 93.83,
+          "retroflex_d": 80.65,
+          "retroflex_flap": 62.5,
+          "retroflex_t": 90.41
+        },
+        "contrast_counts": {
+          "alveolar_r": 675,
+          "dental_t": 405,
+          "retroflex_d": 31,
+          "retroflex_t": 146,
+          "dental_d": 249,
+          "retroflex_flap": 48
+        }
+      },
+      "by_voice": {
+        "female": {
+          "n_sentences": 70,
+          "cer_pct": 13.44,
+          "wer_pct": 41.89,
+          "per_pct": 9.69,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 95.61,
+            "dental_d": 87.6,
+            "dental_t": 94.44,
+            "retroflex_d": 84.62,
+            "retroflex_flap": 45.0,
+            "retroflex_t": 89.04
+          },
+          "contrast_counts": {
+            "alveolar_r": 342,
+            "dental_t": 216,
+            "retroflex_d": 13,
+            "retroflex_t": 73,
+            "dental_d": 121,
+            "retroflex_flap": 20
+          }
+        },
+        "male": {
+          "n_sentences": 70,
+          "cer_pct": 9.55,
+          "wer_pct": 35.99,
+          "per_pct": 6.38,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 96.7,
+            "dental_d": 97.66,
+            "dental_t": 93.12,
+            "retroflex_d": 77.78,
+            "retroflex_flap": 75.0,
+            "retroflex_t": 91.78
+          },
+          "contrast_counts": {
+            "alveolar_r": 333,
+            "dental_t": 189,
+            "dental_d": 128,
+            "retroflex_t": 73,
+            "retroflex_flap": 28,
+            "retroflex_d": 18
+          }
+        }
+      },
+      "sample_transcripts": [
+        {
+          "voice": "female",
+          "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+          "hyp": "ভারতুষ্টি বেডুইন-শেমুয়েল-মন্টেগুর পুরুনাকৃতি ব্রঞ্জ মূর্তিটি ব্রিটিশ শাসনকাল�"
+        },
+        {
+          "voice": "female",
+          "ref": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাঙ্কিং শিল্প সম্পর্কে কিন্ত্ত আশাহত নন বিশেষজ্ঞরা",
+          "hyp": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাংকিং শিল্প সম্পর্কে কিন্তু আশা হত নন ব"
+        },
+        {
+          "voice": "female",
+          "ref": "পৃথিবীর এই অনন্যসুন্দর স্মৃতিসৌধটির অনুমানিক নির্মাণব্যয় তৈরি করেন নকশাকার দেওয়ান ই আফ্রিদি",
+          "hyp": "পৃথিবীর এই অন্যসুন্দর স্মৃতিস্বর্তির অনুমানিক নির্মাণম্বয় তৈরি করেন নকশাকার দে"
+        },
+        {
+          "voice": "female",
+          "ref": "সেটা উল্টে স্থলভূমিতে পাঠাচ্ছে জলীয় বাষ্প বা পশ্চিমী ঝঞ্ঝাকেই শক্ত করছে",
+          "hyp": "সেটা উল্টেস্ত্রুলোভূমিতে পাঠাচ্যে জলীয় বাষ্প বা পশ্চিমী ঝঞ্জাকেই শক্ত করছে।"
+        },
+        {
+          "voice": "female",
+          "ref": "সাংস্কৃতিক আভিজাত্য ভাষার কৌলীন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটিয়া গিয়াছে",
+          "hyp": "সাংস্কৃতিক আভিজাত্য ভাষার কলিন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটিয়া গিয়�"
+        },
+        {
+          "voice": "female",
+          "ref": "নিতম্বের মেদ ও শৈথিল্য কমাতে পশ্চাদ্দেশ সঙ্কুচিত ও প্রসারিত করুন",
+          "hyp": "নিতম্বের মেদ ও শৈঠিল্লে কমাতে পশ্চার দেশ সংকুচিত ও প্রসারিত করুন।"
+        },
+        {
+          "voice": "female",
+          "ref": "ক্ষীরপাই ব্লকের বাঁকাবস্ত্র ঝাড়ুল রাস্তায় কোনও কালভার্ট না থাকায় সমস্যায় পড়েছেন স্থানীয় বাসিন্দারা",
+          "hyp": "খিরপাই ব্লকের বাকাবস্ত্র ঝাড়ুল রাস্তায় কোন কালভার্ট না থাকায় সমস্যায় পরেছেন �"
+        },
+        {
+          "voice": "female",
+          "ref": "প্রেম নয় অনেকের আফশোস শুধু বিপরীত লিঙ্গের সঙ্গী নেই বলে",
+          "hyp": "প্রেমনয় অনেকের আশোষ শুধু বিপ্রিত লিঙ্গের সঙ্গী নেই বলে।"
+        }
+      ],
+      "elapsed_s": 47.8
+    },
+    "shobdo_lite_v03_raw": {
+      "overall": {
+        "n_sentences": 140,
+        "cer_pct": 10.69,
+        "wer_pct": 38.98,
+        "per_pct": 7.71,
+        "contrast_accuracy_pct": {
+          "alveolar_r": 95.56,
+          "dental_d": 92.37,
+          "dental_t": 93.33,
+          "retroflex_d": 83.87,
+          "retroflex_flap": 66.67,
+          "retroflex_t": 91.1
+        },
+        "contrast_counts": {
+          "alveolar_r": 675,
+          "dental_t": 405,
+          "retroflex_d": 31,
+          "retroflex_t": 146,
+          "dental_d": 249,
+          "retroflex_flap": 48
+        }
+      },
+      "by_voice": {
+        "female": {
+          "n_sentences": 70,
+          "cer_pct": 12.23,
+          "wer_pct": 41.75,
+          "per_pct": 9.25,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 94.74,
+            "dental_d": 86.78,
+            "dental_t": 93.52,
+            "retroflex_d": 84.62,
+            "retroflex_flap": 55.0,
+            "retroflex_t": 89.04
+          },
+          "contrast_counts": {
+            "alveolar_r": 342,
+            "dental_t": 216,
+            "retroflex_d": 13,
+            "retroflex_t": 73,
+            "dental_d": 121,
+            "retroflex_flap": 20
+          }
+        },
+        "male": {
+          "n_sentences": 70,
+          "cer_pct": 9.03,
+          "wer_pct": 36.14,
+          "per_pct": 6.08,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 96.4,
+            "dental_d": 97.66,
+            "dental_t": 93.12,
+            "retroflex_d": 83.33,
+            "retroflex_flap": 75.0,
+            "retroflex_t": 93.15
+          },
+          "contrast_counts": {
+            "alveolar_r": 333,
+            "dental_t": 189,
+            "dental_d": 128,
+            "retroflex_t": 73,
+            "retroflex_flap": 28,
+            "retroflex_d": 18
+          }
+        }
+      },
+      "sample_transcripts": [
+        {
+          "voice": "female",
+          "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+          "hyp": "ভারতুষ্টি বেডুয়েন-সেমুয়েল-বন্টেগুর-পুরুণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসন"
+        },
+        {
+          "voice": "female",
+          "ref": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাঙ্কিং শিল্প সম্পর্কে কিন্ত্ত আশাহত নন বিশেষজ্ঞরা",
+          "hyp": "মুদ্রাস্পৃতির প্রবুল চাপ থাকা সত্ত্বেও ব্যাংকিং শিল্প সম্পর্কে কিন্তু আশা হতু ন"
+        },
+        {
+          "voice": "female",
+          "ref": "পৃথিবীর এই অনন্যসুন্দর স্মৃতিসৌধটির অনুমানিক নির্মাণব্যয় তৈরি করেন নকশাকার দেওয়ান ই আফ্রিদি",
+          "hyp": "পৃথিবীর এই অন্যসুন্দর স্মৃতিস্রুত্বীর অনুমানিক নির্মাণবয় তৈরি করেন নকশাকার দেও�"
+        },
+        {
+          "voice": "female",
+          "ref": "সেটা উল্টে স্থলভূমিতে পাঠাচ্ছে জলীয় বাষ্প বা পশ্চিমী ঝঞ্ঝাকেই শক্ত করছে",
+          "hyp": "সেটা উল্টেস্টেলো ভূমিতে পাঠাচ্যে জলীয়, বাষ্প বা পশ্চিমী ঝঞ্জা কেই শক্ত করছে।"
+        },
+        {
+          "voice": "female",
+          "ref": "সাংস্কৃতিক আভিজাত্য ভাষার কৌলীন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটিয়া গিয়াছে",
+          "hyp": "সাংস্কৃতিক আভিজাত্য ভাষার কলিন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটেয়া গিয়�"
+        },
+        {
+          "voice": "female",
+          "ref": "নিতম্বের মেদ ও শৈথিল্য কমাতে পশ্চাদ্দেশ সঙ্কুচিত ও প্রসারিত করুন",
+          "hyp": "নিতম্পের মেদ ও সৈথিল্য কমাতে পশ্চার দেশ সংকুচিত ও প্রসারিত করুন।"
+        },
+        {
+          "voice": "female",
+          "ref": "ক্ষীরপাই ব্লকের বাঁকাবস্ত্র ঝাড়ুল রাস্তায় কোনও কালভার্ট না থাকায় সমস্যায় পড়েছেন স্থানীয় বাসিন্দারা",
+          "hyp": "কির্পাই ব্লকের বাকাবস্ত্র ঝাড়ুল রাস্তায় কোন কালভার্ট না থাকায় সমস্যায় পড়েছ�"
+        },
+        {
+          "voice": "female",
+          "ref": "প্রেম নয় অনেকের আফশোস শুধু বিপরীত লিঙ্গের সঙ্গী নেই বলে",
+          "hyp": "প্রেমনয় অনেকের আপশস শুধু বিপ্রীতলিঙ্গের সঙ্গী নেই বলে।"
+        }
+      ],
+      "elapsed_s": 45.2
+    },
+    "shobdo_lite_v03_polish": {
+      "overall": {
+        "n_sentences": 140,
+        "cer_pct": 11.06,
+        "wer_pct": 39.13,
+        "per_pct": 7.86,
+        "contrast_accuracy_pct": {
+          "alveolar_r": 95.41,
+          "dental_d": 90.76,
+          "dental_t": 93.33,
+          "retroflex_d": 70.97,
+          "retroflex_flap": 64.58,
+          "retroflex_t": 90.41
+        },
+        "contrast_counts": {
+          "alveolar_r": 675,
+          "dental_t": 405,
+          "retroflex_d": 31,
+          "retroflex_t": 146,
+          "dental_d": 249,
+          "retroflex_flap": 48
+        }
+      },
+      "by_voice": {
+        "female": {
+          "n_sentences": 70,
+          "cer_pct": 12.69,
+          "wer_pct": 43.02,
+          "per_pct": 9.25,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 94.74,
+            "dental_d": 85.95,
+            "dental_t": 93.98,
+            "retroflex_d": 84.62,
+            "retroflex_flap": 55.0,
+            "retroflex_t": 90.41
+          },
+          "contrast_counts": {
+            "alveolar_r": 342,
+            "dental_t": 216,
+            "retroflex_d": 13,
+            "retroflex_t": 73,
+            "dental_d": 121,
+            "retroflex_flap": 20
+          }
+        },
+        "male": {
+          "n_sentences": 70,
+          "cer_pct": 9.31,
+          "wer_pct": 35.12,
+          "per_pct": 6.38,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 96.1,
+            "dental_d": 95.31,
+            "dental_t": 92.59,
+            "retroflex_d": 61.11,
+            "retroflex_flap": 71.43,
+            "retroflex_t": 90.41
+          },
+          "contrast_counts": {
+            "alveolar_r": 333,
+            "dental_t": 189,
+            "dental_d": 128,
+            "retroflex_t": 73,
+            "retroflex_flap": 28,
+            "retroflex_d": 18
+          }
+        }
+      },
+      "sample_transcripts": [
+        {
+          "voice": "female",
+          "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+          "hyp": "ভারতোষ্ঠীপ এডুইন সেময়েল মন্টেগুর পুরুণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকাল�"
+        },
+        {
+          "voice": "female",
+          "ref": "মুদ্রাস্ফীতির প্রবল চাপ থাকা সত্ত্বেও ব্যাঙ্কিং শিল্প সম্পর্কে কিন্ত্ত আশাহত নন বিশেষজ্ঞরা",
+          "hyp": "মুদ্রাস্পিতির প্রবল চাপ থাকা সত্ত্বেও ব্যাংকিং শিল্প সম্পর্কে কিন্তু আশা হতো নন"
+        },
+        {
+          "voice": "female",
+          "ref": "পৃথিবীর এই অনন্যসুন্দর স্মৃতিসৌধটির অনুমানিক নির্মাণব্যয় তৈরি করেন নকশাকার দেওয়ান ই আফ্রিদি",
+          "hyp": "পৃথিবীর এই অনন্য সুন্দর স্মৃতিস্রুত্রীর অনুমানিক নির্মাণবয় তৈরি করেন নকশাকার দে"
+        },
+        {
+          "voice": "female",
+          "ref": "সেটা উল্টে স্থলভূমিতে পাঠাচ্ছে জলীয় বাষ্প বা পশ্চিমী ঝঞ্ঝাকেই শক্ত করছে",
+          "hyp": "সেটা উল্টেস্টেলো ভূমিতে পাঠাচ্যে জলীয় বাষ্প বা পশ্চিমী ঝঞ্জাকেই শক্ত করছে।"
+        },
+        {
+          "voice": "female",
+          "ref": "সাংস্কৃতিক আভিজাত্য ভাষার কৌলীন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটিয়া গিয়াছে",
+          "hyp": "সাংস্কৃতিক আভিজাত্য ভাষার কলিন্য ইত্যাদির অর্থ ও গুরুত্বের রূপান্তর ঘটেয়া গিয়�"
+        },
+        {
+          "voice": "female",
+          "ref": "নিতম্বের মেদ ও শৈথিল্য কমাতে পশ্চাদ্দেশ সঙ্কুচিত ও প্রসারিত করুন",
+          "hyp": "নিতম্পের মেদ ও সৈথিল্য কমাতে পশ্চার দেশ সংকুচিত ও প্রসারিত করুন।"
+        },
+        {
+          "voice": "female",
+          "ref": "ক্ষীরপাই ব্লকের বাঁকাবস্ত্র ঝাড়ুল রাস্তায় কোনও কালভার্ট না থাকায় সমস্যায় পড়েছেন স্থানীয় বাসিন্দারা",
+          "hyp": "কির্পাই ব্লকের বাকাবস্ত্র ঝাড়ুল রাস্তায় কোন কালভার্ট না থাকায় সমস্যায় পড়েছ�"
+        },
+        {
+          "voice": "female",
+          "ref": "প্রেম নয় অনেকের আফশোস শুধু বিপরীত লিঙ্গের সঙ্গী নেই বলে",
+          "hyp": "প্রেমনয় অনেকের আপশড় শুধু বিপ্রীতিলিঙ্গের সঙ্গীন নেই বলে।"
+        }
+      ],
+      "elapsed_s": 45.2
     }
   },
   "onnx_export": {
     "file": "shobdo-voice-v0.1.onnx",
     "size_mb": 22.55,
-    "cpu_1t_realtime_factor": 36.1,
+    "cpu_1t_realtime_factor": 34.7,
     "bench_audio_s": 17.78,
-    "bench_wall_s": 0.492
+    "bench_wall_s": 0.513,
+    "cpu_4t_realtime_factor": 11.9
   },
   "total_elapsed_s": 2574.7,
   "recommended_voice_checkpoint": "v0.2-gan",
@@ -1509,75 +1962,186 @@
     "lesion_paradox": {
       "n_sentences": 40,
       "full_v02": {
-        "per_pct": 9.61,
-        "cer_pct": 12.6,
-        "wer_pct": 40.59
+        "per_pct": 10.99,
+        "cer_pct": 15.23,
+        "wer_pct": 42.79
       },
       "mute_all_5_acoustic_attentions": {
-        "per_pct": 10.37,
-        "cer_pct": 13.93,
-        "wer_pct": 41.34
+        "per_pct": 12.27,
+        "cer_pct": 16.32,
+        "wer_pct": 47.68
       },
       "mute_acoustic_1_to_3_conv_ffn": {
-        "per_pct": 17.41,
-        "cer_pct": 23.17,
-        "wer_pct": 59.9
+        "per_pct": 20.22,
+        "cer_pct": 25.21,
+        "wer_pct": 61.86
       }
     },
+    "layer_lesion_sweep": [
+      {
+        "stack": "Encoder",
+        "block": 0,
+        "label": "Encoder 0",
+        "attn_mute_per_pct": 11.27,
+        "attn_delta_per": 0.28,
+        "ffn_mute_per_pct": 10.63,
+        "ffn_delta_per": -0.36
+      },
+      {
+        "stack": "Encoder",
+        "block": 1,
+        "label": "Encoder 1",
+        "attn_mute_per_pct": 10.99,
+        "attn_delta_per": 0.0,
+        "ffn_mute_per_pct": 10.23,
+        "ffn_delta_per": -0.76
+      },
+      {
+        "stack": "Encoder",
+        "block": 2,
+        "label": "Encoder 2",
+        "attn_mute_per_pct": 11.27,
+        "attn_delta_per": 0.28,
+        "ffn_mute_per_pct": 9.63,
+        "ffn_delta_per": -1.36
+      },
+      {
+        "stack": "Encoder",
+        "block": 3,
+        "label": "Encoder 3",
+        "attn_mute_per_pct": 9.67,
+        "attn_delta_per": -1.32,
+        "ffn_mute_per_pct": 10.19,
+        "ffn_delta_per": -0.8
+      },
+      {
+        "stack": "Prosody",
+        "block": 0,
+        "label": "Prosody 0",
+        "attn_mute_per_pct": 10.27,
+        "attn_delta_per": -0.72,
+        "ffn_mute_per_pct": 11.31,
+        "ffn_delta_per": 0.32
+      },
+      {
+        "stack": "Prosody",
+        "block": 1,
+        "label": "Prosody 1",
+        "attn_mute_per_pct": 10.27,
+        "attn_delta_per": -0.72,
+        "ffn_mute_per_pct": 10.35,
+        "ffn_delta_per": -0.64
+      },
+      {
+        "stack": "Acoustic",
+        "block": 0,
+        "label": "Acoustic 0",
+        "attn_mute_per_pct": 11.11,
+        "attn_delta_per": 0.12,
+        "ffn_mute_per_pct": 12.03,
+        "ffn_delta_per": 1.04
+      },
+      {
+        "stack": "Acoustic",
+        "block": 1,
+        "label": "Acoustic 1",
+        "attn_mute_per_pct": 10.91,
+        "attn_delta_per": -0.08,
+        "ffn_mute_per_pct": 12.15,
+        "ffn_delta_per": 1.16
+      },
+      {
+        "stack": "Acoustic",
+        "block": 2,
+        "label": "Acoustic 2",
+        "attn_mute_per_pct": 10.43,
+        "attn_delta_per": -0.56,
+        "ffn_mute_per_pct": 12.15,
+        "ffn_delta_per": 1.16
+      },
+      {
+        "stack": "Acoustic",
+        "block": 3,
+        "label": "Acoustic 3",
+        "attn_mute_per_pct": 11.67,
+        "attn_delta_per": 0.68,
+        "ffn_mute_per_pct": 10.75,
+        "ffn_delta_per": -0.24
+      },
+      {
+        "stack": "Acoustic",
+        "block": 4,
+        "label": "Acoustic 4",
+        "attn_mute_per_pct": 10.11,
+        "attn_delta_per": -0.88,
+        "ffn_mute_per_pct": 10.71,
+        "ffn_delta_per": -0.28
+      }
+    ],
     "articulatory_distances": [
       {
         "pair": "ট vs ত (w vs t)",
         "step0_l2": 5.541,
-        "trained_l2": 6.805
+        "trained_l2": 6.829
       },
       {
         "pair": "ড vs দ (q vs d)",
         "step0_l2": 5.62,
-        "trained_l2": 6.612
+        "trained_l2": 6.559
       },
       {
         "pair": "ড় vs র (R vs r)",
         "step0_l2": 7.294,
-        "trained_l2": 7.222
+        "trained_l2": 7.094
       },
       {
         "pair": "ড় vs ড (R vs q)",
         "step0_l2": 11.309,
-        "trained_l2": 10.982
+        "trained_l2": 10.775
       },
       {
         "pair": "আঁ vs আ (a~ vs a)",
         "step0_l2": 5.001,
-        "trained_l2": 6.167
+        "trained_l2": 6.111
       },
       {
         "pair": "অঁ vs অ (O~ vs O)",
         "step0_l2": 4.621,
-        "trained_l2": 5.119
+        "trained_l2": 5.096
+      },
+      {
+        "pair": "ইঁ vs ই (i~ vs i)",
+        "step0_l2": 4.587,
+        "trained_l2": 5.434
+      },
+      {
+        "pair": "উঁ vs উ (u~ vs u)",
+        "step0_l2": 4.599,
+        "trained_l2": 5.61
       },
       {
         "pair": "অ vs ও (O vs o)",
         "step0_l2": 16.105,
-        "trained_l2": 15.673
+        "trained_l2": 15.575
       },
       {
         "pair": "এ vs অ্যা (e vs E)",
         "step0_l2": 17.063,
-        "trained_l2": 16.42
+        "trained_l2": 16.316
       }
     ],
     "polish_ripple": {
       "sentence": "শান্তি, শিক্ষা, শাসন, শেষ, শিশু, শস্য ও স্বাধীন দেশের মানুষ।",
       "raw_db": {
-        "0.1-1kHz": 9.22,
-        "1-2.5kHz": 7.37,
-        "2.5-5kHz": 6.85,
-        "5-9kHz": 6.92
+        "0.1-1kHz": 9.14,
+        "1-2.5kHz": 7.3,
+        "2.5-5kHz": 6.77,
+        "5-9kHz": 6.89
       },
       "polished_db": {
-        "0.1-1kHz": 9.03,
-        "1-2.5kHz": 7.27,
-        "2.5-5kHz": 6.82,
+        "0.1-1kHz": 8.95,
+        "1-2.5kHz": 7.33,
+        "2.5-5kHz": 6.83,
         "5-9kHz": 6.83
       }
     }
@@ -1585,68 +2149,68 @@
   "dual_asr_whisper_turbo": {
     "human_recordings": {
       "n_sentences": 40,
-      "cer_pct": 69.86,
-      "wer_pct": 103.22,
-      "per_pct": 60.11,
+      "cer_pct": 64.61,
+      "wer_pct": 100.73,
+      "per_pct": 54.47,
       "contrast_accuracy_pct": {
-        "alveolar_r": 40.64,
-        "dental_d": 32.76,
-        "dental_t": 44.35,
-        "retroflex_d": 55.56,
+        "alveolar_r": 46.84,
+        "dental_d": 44.59,
+        "dental_t": 49.6,
+        "retroflex_d": 50.0,
         "retroflex_flap": 0.0,
-        "retroflex_t": 44.68
+        "retroflex_t": 51.16
       },
       "contrast_counts": {
-        "alveolar_r": 187,
-        "dental_t": 124,
-        "retroflex_d": 9,
-        "retroflex_t": 47,
-        "dental_d": 58,
-        "retroflex_flap": 20
+        "alveolar_r": 190,
+        "dental_t": 125,
+        "retroflex_d": 10,
+        "retroflex_t": 43,
+        "dental_d": 74,
+        "retroflex_flap": 16
       }
     },
-    "shobdo_v01_polish": {
+    "shobdo_v03_full_gan_swa_polish": {
       "n_sentences": 40,
-      "cer_pct": 52.75,
-      "wer_pct": 91.34,
-      "per_pct": 43.06,
+      "cer_pct": 54.97,
+      "wer_pct": 91.2,
+      "per_pct": 44.08,
       "contrast_accuracy_pct": {
-        "alveolar_r": 60.43,
-        "dental_d": 55.17,
-        "dental_t": 54.03,
-        "retroflex_d": 55.56,
+        "alveolar_r": 60.0,
+        "dental_d": 55.41,
+        "dental_t": 54.4,
+        "retroflex_d": 30.0,
         "retroflex_flap": 0.0,
-        "retroflex_t": 55.32
+        "retroflex_t": 51.16
       },
       "contrast_counts": {
-        "alveolar_r": 187,
-        "dental_t": 124,
-        "retroflex_d": 9,
-        "retroflex_t": 47,
-        "dental_d": 58,
-        "retroflex_flap": 20
+        "alveolar_r": 190,
+        "dental_t": 125,
+        "retroflex_d": 10,
+        "retroflex_t": 43,
+        "dental_d": 74,
+        "retroflex_flap": 16
       }
     },
-    "shobdo_v02_gan_polish": {
+    "shobdo_lite_v03_polish": {
       "n_sentences": 40,
-      "cer_pct": 54.47,
-      "wer_pct": 88.86,
-      "per_pct": 45.92,
+      "cer_pct": 49.92,
+      "wer_pct": 90.95,
+      "per_pct": 39.35,
       "contrast_accuracy_pct": {
-        "alveolar_r": 57.75,
-        "dental_d": 56.9,
-        "dental_t": 50.81,
-        "retroflex_d": 66.67,
+        "alveolar_r": 63.16,
+        "dental_d": 62.16,
+        "dental_t": 62.4,
+        "retroflex_d": 30.0,
         "retroflex_flap": 0.0,
-        "retroflex_t": 53.19
+        "retroflex_t": 60.47
       },
       "contrast_counts": {
-        "alveolar_r": 187,
-        "dental_t": 124,
-        "retroflex_d": 9,
-        "retroflex_t": 47,
-        "dental_d": 58,
-        "retroflex_flap": 20
+        "alveolar_r": 190,
+        "dental_t": 125,
+        "retroflex_d": 10,
+        "retroflex_t": 43,
+        "dental_d": 74,
+        "retroflex_flap": 16
       }
     }
   },
@@ -1699,10 +2263,11 @@
   "onnx_export_lite": {
     "file": "shobdo-voice-lite-v0.1.onnx",
     "size_mb": 20.07,
-    "cpu_1t_realtime_factor": 45.1,
+    "cpu_1t_realtime_factor": 45.3,
     "bench_audio_s": 17.7,
-    "bench_wall_s": 0.392,
-    "params": 3936571
+    "bench_wall_s": 0.391,
+    "params": 3936571,
+    "cpu_4t_realtime_factor": 15.8
   },
   "acoustic_metrics": {
     "shobdo_full_gan_swa_v02": {
@@ -1724,6 +2289,354 @@
       "duration_mae_pct": 8.81,
       "f0_mean_err_semitones": 0.907,
       "elapsed_s": 25.5
+    },
+    "shobdo_full_gan_swa_v03": {
+      "n_sentences": 80,
+      "mcd_db": 33.538,
+      "mr_stft_loss": 2.816,
+      "mel_l1": 1.608,
+      "duration_ratio": 0.965,
+      "duration_mae_pct": 9.05,
+      "f0_mean_err_semitones": 0.938,
+      "elapsed_s": 28.1
+    },
+    "shobdo_lite_sefilm_v03": {
+      "n_sentences": 80,
+      "mcd_db": 33.153,
+      "mr_stft_loss": 2.79,
+      "mel_l1": 1.6,
+      "duration_ratio": 0.957,
+      "duration_mae_pct": 8.81,
+      "f0_mean_err_semitones": 0.907,
+      "elapsed_s": 28.3
+    }
+  },
+  "onnx_export_int8": [
+    {
+      "label": "shobdo-voice-full-fp32",
+      "size_mb": 22.55,
+      "cpu_1t_realtime_factor": 34.7,
+      "cpu_4t_realtime_factor": 11.9,
+      "per_pct": 10.51,
+      "mcd_db": 33.538,
+      "note": "4T 11.9x RTF"
+    },
+    {
+      "label": "shobdo-voice-full-int8",
+      "size_mb": 9.84,
+      "cpu_1t_realtime_factor": 34.0,
+      "cpu_4t_realtime_factor": 14.8,
+      "per_pct": 10.59,
+      "delta_per_pct": 0.08,
+      "size_reduction_pct": 56.4,
+      "note": "4T 14.8x RTF · DSP kept FP32 (5 ops)"
+    },
+    {
+      "label": "shobdo-voice-lite-fp32",
+      "size_mb": 20.07,
+      "cpu_1t_realtime_factor": 45.3,
+      "cpu_4t_realtime_factor": 15.8,
+      "per_pct": 10.23,
+      "mcd_db": 33.153,
+      "note": "4T 15.8x RTF"
+    },
+    {
+      "label": "shobdo-voice-lite-int8",
+      "size_mb": 9.37,
+      "cpu_1t_realtime_factor": 44.3,
+      "cpu_4t_realtime_factor": 20.6,
+      "per_pct": 10.27,
+      "delta_per_pct": 0.04,
+      "size_reduction_pct": 53.3,
+      "note": "4T 20.6x RTF · DSP kept FP32 (10 ops)"
+    }
+  ],
+  "phoneme_confusion": {
+    "labels": [
+      "r",
+      "R",
+      "w",
+      "t",
+      "q",
+      "d",
+      "S",
+      "s",
+      "a~",
+      "a"
+    ],
+    "matrix": [
+      [
+        649,
+        1,
+        2,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        14,
+        30,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        132,
+        4,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        381,
+        0,
+        4,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        2,
+        0,
+        25,
+        2,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        2,
+        0,
+        0,
+        2,
+        0,
+        229,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        335,
+        4,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        63,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        7,
+        16
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        695
+      ]
+    ],
+    "n_sentences": 140
+  },
+  "phoneme_confusion_lite": {
+    "labels": [
+      "r",
+      "R",
+      "w",
+      "t",
+      "q",
+      "d",
+      "S",
+      "s",
+      "a~",
+      "a"
+    ],
+    "matrix": [
+      [
+        644,
+        3,
+        0,
+        1,
+        1,
+        2,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        14,
+        31,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        2,
+        0,
+        132,
+        5,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        3,
+        378,
+        0,
+        4,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        2,
+        0,
+        22,
+        6,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        4,
+        0,
+        226,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        1,
+        0,
+        1,
+        0,
+        0,
+        332,
+        5,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        62,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        4,
+        18
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        698
+      ]
+    ],
+    "n_sentences": 140
+  },
+  "val_selection_v03": {
+    "full_winner": "banked_24k",
+    "full_val_mcds": {
+      "banked_24k": 32.804,
+      "v03_last": 33.557,
+      "v03_swa": 33.557
+    },
+    "lite_winner": "v02_6k",
+    "lite_val_mcds": {
+      "v02_6k": 32.706,
+      "v03_last": 32.98,
+      "v03_swa": 32.98
     }
   }
 }

@@ -265,7 +265,7 @@ _README_FOOTER = (
     '# Local split INT8 Sense (<bn>, <mix>, <dialect>, <fix>)\nshobdo-sense "afne kila asoin?" --mode "<dialect>"\n```\n\n'
     "### Local Web Studio (Zero Backend)\n```bash\npython3 -m http.server 8080 --directory web\n# Open http://localhost:8080  (Studio, Inside Lab, Benchmarks, Docs)\n```\n\n"
     "### Verify Python <-> JS Parity, Contracts & Android Edge Bundle\n```bash\npython3 scripts/verify_js_parity.py\npython3 scripts/build_report.py --check\n"
-    "python3 -m unittest discover -s tests -v\npython3 scripts/export_rambler_bundle.py --models-dir web/models --output dist/v0.2.0 --release-tag v0.2.0\n```\n\n"
+    "python3 -m unittest discover -s tests -v\npython3 scripts/export_rambler_bundle.py --models-dir web/models --output dist/v0.3.0 --release-tag v0.3.0 --include-voice\n```\n\n"
     "---\n\n## Repository Layout\n\n"
     + md_table(["Path", "Purpose"], "ll", [
         ["`shobdo/`", "Unified Python SDK (`Phonology`, `VoiceONNX`, `SenseONNX`) and CLI entrypoints"],
@@ -387,11 +387,16 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str]) -> str:
             lines += [_img("docs/charts/sense_convergence.svg", "Shobdo Sense training convergence curve", "95%"), ""]
 
     if reval:
+        beam_lbl = f"Beam-{reval['beam_size']}" if reval.get("beam_size", 1) > 1 else "Greedy"
+        greedy_note = (
+            f" (Greedy: `{reval['greedy_wer_pct']}%` WER, `{reval['greedy_cer_pct']}%` CER, `{reval['greedy_exact_pct']}%` Exact, `{reval['greedy_chrf2']}` chrF++)"
+            if reval.get("greedy_wer_pct") is not None else ""
+        )
         lines += [
             "### 6. Zero-Shot Out-of-Domain Dictation Transfer (`Rambler-Bangla`)",
             f"Evaluated strictly zero-shot on `{reval.get('dataset', 'Rambler-Bangla tests/dictation/bangla_eval.jsonl')}` ({reval.get('n', 0)} real Bangladeshi dictation & code-mixed utterances never seen during training):", "",
             f"- **Before `<fix>` repair (raw noisy input):** CER `{reval.get('before_cer_pct')}%`, WER `{reval.get('before_wer_pct')}%`",
-            f"- **After Shobdo Sense `<fix>` (`{s_size}` INT8):** WER **`{reval.get('after_wer_pct')}%`**, CER `{reval.get('after_cer_pct')}%`, Exact **`{reval.get('after_exact_pct')}%`**, chrF++ **`{reval.get('after_chrf2')}`**", "",
+            f"- **After Shobdo Sense `<fix>` (`{s_size}` INT8, {beam_lbl}):** WER **`{reval.get('after_wer_pct')}%`**, CER **`{reval.get('after_cer_pct')}%`**, Exact **`{reval.get('after_exact_pct')}%`**, chrF++ **`{reval.get('after_chrf2')}`**{greedy_note}", "",
         ]
     return "\n".join([*lines, _README_FOOTER])
 

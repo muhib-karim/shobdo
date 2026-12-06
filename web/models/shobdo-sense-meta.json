@@ -1,6 +1,6 @@
 {
   "model": "shobdo-sense",
-  "version": "0.2",
+  "version": "0.3",
   "config": {
     "src_vocab_size": 187,
     "feature_dim": 20,
@@ -222,37 +222,37 @@
   "decoder_file": "shobdo-sense-decoder-int8.onnx",
   "tokenizer_file": "shobdo-sense-tokenizer.json",
   "encoder_mb": 20.43,
-  "decoder_mb": 26.85,
-  "total_mb": 47.28,
-  "cpu_1t_tokens_per_sec": 70.8,
+  "decoder_mb": 26.94,
+  "total_mb": 47.37,
+  "cpu_1t_tokens_per_sec": 87.4,
   "parity_probes": [
     {
       "mode": "<bn>",
       "src": "ami banglay gan gai",
       "pytorch": "আমি বাংলায় গান গাই",
       "onnx_int8": "আমি বাংলায় গান গাই",
-      "latency_ms": 83.2
+      "latency_ms": 73.0
     },
     {
       "mode": "<mix>",
       "src": "kal amar office e meeting ache",
       "pytorch": "কাল আমার office-এ meeting আছে।",
       "onnx_int8": "কাল আমার office-এ meeting আছে।",
-      "latency_ms": 137.0
+      "latency_ms": 100.4
     },
     {
       "mode": "<dialect>",
       "src": "তোর নাম কিতা?",
-      "pytorch": "[Sylhet] তোর নাম কি? | What is your name?",
-      "onnx_int8": "[Sylhet] তোর নাম কি? | What is your name?",
-      "latency_ms": 118.6
+      "pytorch": "[Sylhet] তোর নাম কি? | What do your name?",
+      "onnx_int8": "[Sylhet] তোর নাম কি? | What do your name?",
+      "latency_ms": 100.4
     },
     {
       "mode": "<fix>",
       "src": "আমি আজ সকালে বারি যাব।",
       "pytorch": "আমি আজ সকালে বাড়ি যাব।",
       "onnx_int8": "আমি আজ সকালে বাড়ি যাব।",
-      "latency_ms": 99.3
+      "latency_ms": 81.0
     }
   ]
 }

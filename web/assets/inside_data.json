@@ -6,320 +6,330 @@
     {
       "symbol": "<pad>",
       "group": "special",
-      "x": 0.0671,
-      "y": -0.004
+      "x": -0.0651,
+      "y": 0.0046
     },
     {
       "symbol": "<bos>",
       "group": "special",
-      "x": 0.0606,
-      "y": 0.3301
+      "x": -0.0471,
+      "y": -0.323
     },
     {
       "symbol": "<eos>",
       "group": "special",
-      "x": 0.3026,
-      "y": 0.6305
+      "x": -0.3184,
+      "y": -0.6005
     },
     {
       "symbol": "<sp>",
       "group": "special",
-      "x": 0.3029,
-      "y": -0.0967
+      "x": -0.2839,
+      "y": 0.1402
     },
     {
       "symbol": "<unk>",
       "group": "special",
-      "x": 0.0741,
-      "y": 0.1672
+      "x": -0.0746,
+      "y": -0.184
     },
     {
       "symbol": ",",
       "group": "special",
-      "x": 0.4665,
-      "y": 0.1558
+      "x": -0.4483,
+      "y": -0.1185
     },
     {
       "symbol": "?",
       "group": "special",
-      "x": 0.4429,
-      "y": 0.2014
+      "x": -0.4438,
+      "y": -0.1705
     },
     {
       "symbol": "!",
       "group": "special",
-      "x": 0.2904,
-      "y": 0.2805
+      "x": -0.3156,
+      "y": -0.2343
     },
     {
       "symbol": "|",
       "group": "special",
-      "x": 0.579,
-      "y": 0.8317
+      "x": -0.6164,
+      "y": -0.7444
     },
     {
       "symbol": "||",
       "group": "special",
-      "x": 0.5746,
-      "y": 0.8155
+      "x": -0.6135,
+      "y": -0.7383
     },
     {
       "symbol": "O",
       "group": "oral_vowel",
-      "x": -0.0736,
-      "y": 0.7881
+      "x": 0.0297,
+      "y": -0.807
     },
     {
       "symbol": "o",
       "group": "oral_vowel",
-      "x": -0.2563,
-      "y": 0.4542
+      "x": 0.2323,
+      "y": -0.4771
     },
     {
       "symbol": "a",
       "group": "oral_vowel",
-      "x": 0.0216,
-      "y": 1.0
+      "x": -0.0878,
+      "y": -1.0
     },
     {
       "symbol": "i",
       "group": "oral_vowel",
-      "x": -0.5164,
-      "y": -0.533
+      "x": 0.5616,
+      "y": 0.5048
     },
     {
       "symbol": "u",
       "group": "oral_vowel",
-      "x": -0.4621,
-      "y": -0.2371
+      "x": 0.4859,
+      "y": 0.289
     },
     {
       "symbol": "e",
       "group": "oral_vowel",
-      "x": -0.6231,
-      "y": -0.3281
+      "x": 0.6189,
+      "y": 0.2281
     },
     {
       "symbol": "E",
       "group": "oral_vowel",
-      "x": 0.0661,
-      "y": 0.0916
+      "x": -0.0958,
+      "y": -0.1549
     },
     {
       "symbol": "oi",
       "group": "oral_vowel",
-      "x": 0.1982,
-      "y": -0.3398
+      "x": -0.1474,
+      "y": 0.3649
     },
     {
       "symbol": "ou",
       "group": "oral_vowel",
-      "x": -0.2532,
-      "y": 0.3451
+      "x": 0.2314,
+      "y": -0.3188
     },
     {
       "symbol": "O~",
       "group": "nasal_vowel",
-      "x": -0.3626,
-      "y": 0.5472
+      "x": 0.3122,
+      "y": -0.5586
     },
     {
       "symbol": "o~",
       "group": "nasal_vowel",
-      "x": -0.5017,
-      "y": 0.2405
+      "x": 0.4801,
+      "y": -0.2847
     },
     {
       "symbol": "a~",
       "group": "nasal_vowel",
-      "x": -0.3594,
-      "y": 0.6772
+      "x": 0.2988,
+      "y": -0.6795
     },
     {
       "symbol": "i~",
       "group": "nasal_vowel",
-      "x": -0.7074,
-      "y": -0.453
+      "x": 0.73,
+      "y": 0.4227
     },
     {
       "symbol": "u~",
       "group": "nasal_vowel",
-      "x": -0.6302,
-      "y": -0.2397
+      "x": 0.6511,
+      "y": 0.2717
     },
     {
       "symbol": "e~",
       "group": "nasal_vowel",
-      "x": -0.7575,
-      "y": -0.2894
+      "x": 0.7509,
+      "y": 0.2012
     },
     {
       "symbol": "E~",
       "group": "nasal_vowel",
-      "x": -0.2053,
-      "y": 0.0108
+      "x": 0.1833,
+      "y": -0.0769
     },
     {
       "symbol": "k",
       "group": "consonant",
-      "x": 0.1398,
-      "y": -0.6658
+      "x": -0.0933,
+      "y": 0.6645
     },
     {
       "symbol": "g",
       "group": "consonant",
-      "x": 0.1536,
-      "y": -0.6098
+      "x": -0.1254,
+      "y": 0.6093
     },
     {
       "symbol": "N",
       "group": "consonant",
-      "x": -1.0,
-      "y": -0.2914
+      "x": 1.0,
+      "y": 0.2288
     },
     {
       "symbol": "c",
       "group": "consonant",
-      "x": 0.2591,
-      "y": -0.3153
+      "x": -0.2326,
+      "y": 0.2801
     },
     {
       "symbol": "j",
       "group": "consonant",
-      "x": 0.2368,
-      "y": -0.1226
+      "x": -0.2419,
+      "y": 0.1045
     },
     {
       "symbol": "w",
       "group": "retroflex",
-      "x": 0.3547,
-      "y": -0.5618
+      "x": -0.3224,
+      "y": 0.5806
     },
     {
       "symbol": "q",
       "group": "retroflex",
-      "x": 0.503,
-      "y": -0.5562
+      "x": -0.4637,
+      "y": 0.6053
     },
     {
       "symbol": "R",
       "group": "retroflex",
-      "x": 0.3538,
-      "y": -0.3723
+      "x": -0.3559,
+      "y": 0.4326
     },
     {
       "symbol": "t",
       "group": "consonant",
-      "x": 0.389,
-      "y": -0.7217
+      "x": -0.3408,
+      "y": 0.7319
     },
     {
       "symbol": "d",
       "group": "consonant",
-      "x": 0.5949,
-      "y": -0.7118
+      "x": -0.5566,
+      "y": 0.7781
     },
     {
       "symbol": "n",
       "group": "consonant",
-      "x": -0.5101,
-      "y": 0.1581
+      "x": 0.4936,
+      "y": -0.1983
     },
     {
       "symbol": "p",
       "group": "consonant",
-      "x": 0.3235,
-      "y": -0.1502
+      "x": -0.2924,
+      "y": 0.1651
     },
     {
       "symbol": "b",
       "group": "consonant",
-      "x": 0.0939,
-      "y": 0.0663
+      "x": -0.1136,
+      "y": -0.0704
     },
     {
       "symbol": "m",
       "group": "consonant",
-      "x": -0.3241,
-      "y": 0.1241
+      "x": 0.3181,
+      "y": -0.1359
     },
     {
       "symbol": "y",
       "group": "consonant",
-      "x": -0.0597,
-      "y": -0.091
+      "x": 0.0552,
+      "y": 0.0995
     },
     {
       "symbol": "r",
       "group": "consonant",
-      "x": 0.4549,
-      "y": -0.4721
+      "x": -0.4448,
+      "y": 0.5144
     },
     {
       "symbol": "l",
       "group": "consonant",
-      "x": -0.0938,
-      "y": 0.1849
+      "x": 0.0975,
+      "y": -0.2083
     },
     {
       "symbol": "S",
       "group": "consonant",
-      "x": 0.2426,
-      "y": 0.001
+      "x": -0.2285,
+      "y": -0.0235
     },
     {
       "symbol": "s",
       "group": "consonant",
-      "x": 0.3652,
-      "y": -0.1329
+      "x": -0.3578,
+      "y": 0.1112
     },
     {
       "symbol": "h",
       "group": "consonant",
-      "x": -0.215,
-      "y": 0.1939
+      "x": 0.1969,
+      "y": -0.2257
     }
   ],
   "articulatory_distances": [
     {
       "pair": "ট vs ত (w vs t)",
       "step0_l2": 5.541,
-      "trained_l2": 6.805
+      "trained_l2": 6.829
     },
     {
       "pair": "ড vs দ (q vs d)",
       "step0_l2": 5.62,
-      "trained_l2": 6.612
+      "trained_l2": 6.559
     },
     {
       "pair": "ড় vs র (R vs r)",
       "step0_l2": 7.294,
-      "trained_l2": 7.222
+      "trained_l2": 7.094
     },
     {
       "pair": "ড় vs ড (R vs q)",
       "step0_l2": 11.309,
-      "trained_l2": 10.982
+      "trained_l2": 10.775
     },
     {
       "pair": "আঁ vs আ (a~ vs a)",
       "step0_l2": 5.001,
-      "trained_l2": 6.167
+      "trained_l2": 6.111
     },
     {
       "pair": "অঁ vs অ (O~ vs O)",
       "step0_l2": 4.621,
-      "trained_l2": 5.119
+      "trained_l2": 5.096
+    },
+    {
+      "pair": "ইঁ vs ই (i~ vs i)",
+      "step0_l2": 4.587,
+      "trained_l2": 5.434
+    },
+    {
+      "pair": "উঁ vs উ (u~ vs u)",
+      "step0_l2": 4.599,
+      "trained_l2": 5.61
     },
     {
       "pair": "অ vs ও (O vs o)",
       "step0_l2": 16.105,
-      "trained_l2": 15.673
+      "trained_l2": 15.575
     },
     {
       "pair": "এ vs অ্যা (e vs E)",
       "step0_l2": 17.063,
-      "trained_l2": 16.42
+      "trained_l2": 16.316
     }
   ],
   "weight_anatomy": [
@@ -332,7 +342,7 @@
       "params": 8832,
       "effective_rank": 36.1,
       "max_rank": 46,
-      "rank_pct": 78.5
+      "rank_pct": 78.4
     },
     {
       "name": "encoder.blocks.0.attention.qkv.weight",
@@ -341,9 +351,9 @@
         192
       ],
       "params": 110592,
-      "effective_rank": 150.9,
+      "effective_rank": 150.8,
       "max_rank": 192,
-      "rank_pct": 78.6
+      "rank_pct": 78.5
     },
     {
       "name": "encoder.blocks.0.attention.out.weight",
@@ -352,9 +362,9 @@
         192
       ],
       "params": 36864,
-      "effective_rank": 147.8,
+      "effective_rank": 147.9,
       "max_rank": 192,
-      "rank_pct": 77.0
+      "rank_pct": 77.1
     },
     {
       "name": "encoder.blocks.0.expand.weight",
@@ -374,9 +384,9 @@
         640
       ],
       "params": 122880,
-      "effective_rank": 181.8,
+      "effective_rank": 181.6,
       "max_rank": 192,
-      "rank_pct": 94.7
+      "rank_pct": 94.6
     },
     {
       "name": "encoder.blocks.1.attention.qkv.weight",
@@ -385,7 +395,7 @@
         192
       ],
       "params": 110592,
-      "effective_rank": 163.1,
+      "effective_rank": 163.0,
       "max_rank": 192,
       "rank_pct": 84.9
     },
@@ -396,9 +406,9 @@
         192
       ],
       "params": 36864,
-      "effective_rank": 151.6,
+      "effective_rank": 150.9,
       "max_rank": 192,
-      "rank_pct": 78.9
+      "rank_pct": 78.6
     },
     {
       "name": "encoder.blocks.1.expand.weight",
@@ -407,9 +417,9 @@
         192
       ],
       "params": 122880,
-      "effective_rank": 178.7,
+      "effective_rank": 178.5,
       "max_rank": 192,
-      "rank_pct": 93.1
+      "rank_pct": 93.0
     },
     {
       "name": "encoder.blocks.1.project.weight",
@@ -429,9 +439,9 @@
         192
       ],
       "params": 110592,
-      "effective_rank": 171.1,
+      "effective_rank": 170.9,
       "max_rank": 192,
-      "rank_pct": 89.1
+      "rank_pct": 89.0
     },
     {
       "name": "encoder.blocks.2.attention.out.weight",
@@ -440,9 +450,9 @@
         192
       ],
       "params": 36864,
-      "effective_rank": 151.4,
+      "effective_rank": 151.2,
       "max_rank": 192,
-      "rank_pct": 78.8
+      "rank_pct": 78.7
     },
     {
       "name": "encoder.blocks.2.expand.weight",
@@ -462,9 +472,9 @@
         640
       ],
       "params": 122880,
-      "effective_rank": 179.0,
+      "effective_rank": 178.7,
       "max_rank": 192,
-      "rank_pct": 93.2
+      "rank_pct": 93.1
     },
     {
       "name": "encoder.blocks.3.attention.qkv.weight",
@@ -473,7 +483,7 @@
         192
       ],
       "params": 110592,
-      "effective_rank": 173.3,
+      "effective_rank": 173.1,
       "max_rank": 192,
       "rank_pct": 90.2
     },
@@ -484,9 +494,9 @@
         192
       ],
       "params": 36864,
-      "effective_rank": 151.2,
+      "effective_rank": 151.1,
       "max_rank": 192,
-      "rank_pct": 78.8
+      "rank_pct": 78.7
     },
     {
       "name": "encoder.blocks.3.expand.weight",
@@ -495,9 +505,9 @@
         192
       ],
       "params": 122880,
-      "effective_rank": 179.6,
+      "effective_rank": 179.5,
       "max_rank": 192,
-      "rank_pct": 93.6
+      "rank_pct": 93.5
     },
     {
       "name": "encoder.blocks.3.project.weight",
@@ -506,9 +516,9 @@
         640
       ],
       "params": 122880,
-      "effective_rank": 175.9,
+      "effective_rank": 175.7,
       "max_rank": 192,
-      "rank_pct": 91.6
+      "rank_pct": 91.5
     },
     {
       "name": "duration.conv1.weight",
@@ -520,7 +530,7 @@
       "params": 73728,
       "effective_rank": 120.9,
       "max_rank": 128,
-      "rank_pct": 94.5
+      "rank_pct": 94.4
     },
     {
       "name": "duration.conv2.weight",
@@ -530,9 +540,9 @@
         3
       ],
       "params": 49152,
-      "effective_rank": 104.7,
+      "effective_rank": 104.9,
       "max_rank": 128,
-      "rank_pct": 81.8
+      "rank_pct": 82.0
     },
     {
       "name": "prosody_stack.blocks.0.attention.qkv.weight",
@@ -552,7 +562,7 @@
         192
       ],
       "params": 36864,
-      "effective_rank": 149.7,
+      "effective_rank": 149.8,
       "max_rank": 192,
       "rank_pct": 78.0
     },
@@ -563,9 +573,9 @@
         192
       ],
       "params": 122880,
-      "effective_rank": 175.8,
+      "effective_rank": 175.7,
       "max_rank": 192,
-      "rank_pct": 91.6
+      "rank_pct": 91.5
     },
     {
       "name": "prosody_stack.blocks.0.project.weight",
@@ -576,7 +586,7 @@
       "params": 122880,
       "effective_rank": 175.8,
       "max_rank": 192,
-      "rank_pct": 91.6
+      "rank_pct": 91.5
     },
     {
       "name": "prosody_stack.blocks.1.attention.qkv.weight",
@@ -585,9 +595,9 @@
         192
       ],
       "params": 110592,
-      "effective_rank": 174.3,
+      "effective_rank": 174.0,
       "max_rank": 192,
-      "rank_pct": 90.8
+      "rank_pct": 90.6
     },
     {
       "name": "prosody_stack.blocks.1.attention.out.weight",
@@ -596,7 +606,7 @@
         192
       ],
       "params": 36864,
-      "effective_rank": 147.1,
+      "effective_rank": 147.0,
       "max_rank": 192,
       "rank_pct": 76.6
     },
@@ -607,9 +617,9 @@
         192
       ],
       "params": 122880,
-      "effective_rank": 174.2,
+      "effective_rank": 174.0,
       "max_rank": 192,
-      "rank_pct": 90.8
+      "rank_pct": 90.6
     },
     {
       "name": "prosody_stack.blocks.1.project.weight",
@@ -618,9 +628,9 @@
         640
       ],
       "params": 122880,
-      "effective_rank": 172.9,
+      "effective_rank": 172.7,
       "max_rank": 192,
-      "rank_pct": 90.1
+      "rank_pct": 90.0
     },
     {
       "name": "acoustic_stack.blocks.0.attention.qkv.weight",
@@ -629,9 +639,9 @@
         192
       ],
       "params": 110592,
-      "effective_rank": 172.9,
+      "effective_rank": 172.7,
       "max_rank": 192,
-      "rank_pct": 90.1
+      "rank_pct": 89.9
     },
     {
       "name": "acoustic_stack.blocks.0.attention.out.weight",
@@ -640,9 +650,9 @@
         192
       ],
       "params": 36864,
-      "effective_rank": 149.7,
+      "effective_rank": 150.0,
       "max_rank": 192,
-      "rank_pct": 78.0
+      "rank_pct": 78.1
     },
     {
       "name": "acoustic_stack.blocks.0.expand.weight",
@@ -651,9 +661,9 @@
         192
       ],
       "params": 122880,
-      "effective_rank": 174.9,
+      "effective_rank": 174.8,
       "max_rank": 192,
-      "rank_pct": 91.1
+      "rank_pct": 91.0
     },
     {
       "name": "acoustic_stack.blocks.0.project.weight",
@@ -662,9 +672,9 @@
         640
       ],
       "params": 122880,
-      "effective_rank": 176.9,
+      "effective_rank": 176.7,
       "max_rank": 192,
-      "rank_pct": 92.1
+      "rank_pct": 92.0
     },
     {
       "name": "acoustic_stack.blocks.1.attention.qkv.weight",
@@ -673,9 +683,9 @@
         192
       ],
       "params": 110592,
-      "effective_rank": 173.9,
+      "effective_rank": 173.8,
       "max_rank": 192,
-      "rank_pct": 90.6
+      "rank_pct": 90.5
     },
     {
       "name": "acoustic_stack.blocks.1.attention.out.weight",
@@ -684,9 +694,9 @@
         192
       ],
       "params": 36864,
-      "effective_rank": 148.6,
+      "effective_rank": 148.1,
       "max_rank": 192,
-      "rank_pct": 77.4
+      "rank_pct": 77.1
     },
     {
       "name": "acoustic_stack.blocks.1.expand.weight",
@@ -695,9 +705,9 @@
         192
       ],
       "params": 122880,
-      "effective_rank": 172.5,
+      "effective_rank": 172.3,
       "max_rank": 192,
-      "rank_pct": 89.8
+      "rank_pct": 89.7
     },
     {
       "name": "acoustic_stack.blocks.1.project.weight",
@@ -706,9 +716,9 @@
         640
       ],
       "params": 122880,
-      "effective_rank": 173.2,
+      "effective_rank": 172.9,
       "max_rank": 192,
-      "rank_pct": 90.2
+      "rank_pct": 90.1
     },
     {
       "name": "acoustic_stack.blocks.2.attention.qkv.weight",
@@ -728,9 +738,9 @@
         192
       ],
       "params": 36864,
-      "effective_rank": 146.6,
+      "effective_rank": 145.9,
       "max_rank": 192,
-      "rank_pct": 76.3
+      "rank_pct": 76.0
     },
     {
       "name": "acoustic_stack.blocks.2.expand.weight",
@@ -739,9 +749,9 @@
         192
       ],
       "params": 122880,
-      "effective_rank": 169.6,
+      "effective_rank": 169.4,
       "max_rank": 192,
-      "rank_pct": 88.4
+      "rank_pct": 88.2
     },
     {
       "name": "acoustic_stack.blocks.2.project.weight",
@@ -750,9 +760,9 @@
         640
       ],
       "params": 122880,
-      "effective_rank": 168.6,
+      "effective_rank": 168.5,
       "max_rank": 192,
-      "rank_pct": 87.8
+      "rank_pct": 87.7
     },
     {
       "name": "acoustic_stack.blocks.3.attention.qkv.weight",
@@ -761,9 +771,9 @@
         192
       ],
       "params": 110592,
-      "effective_rank": 173.1,
+      "effective_rank": 173.0,
       "max_rank": 192,
-      "rank_pct": 90.2
+      "rank_pct": 90.1
     },
     {
       "name": "acoustic_stack.blocks.3.attention.out.weight",
@@ -772,9 +782,9 @@
         192
       ],
       "params": 36864,
-      "effective_rank": 141.4,
+      "effective_rank": 140.9,
       "max_rank": 192,
-      "rank_pct": 73.7
+      "rank_pct": 73.4
     },
     {
       "name": "acoustic_stack.blocks.3.expand.weight",
@@ -794,7 +804,7 @@
         640
       ],
       "params": 122880,
-      "effective_rank": 161.7,
+      "effective_rank": 161.6,
       "max_rank": 192,
       "rank_pct": 84.2
     },
@@ -805,9 +815,9 @@
         192
       ],
       "params": 110592,
-      "effective_rank": 168.0,
+      "effective_rank": 167.6,
       "max_rank": 192,
-      "rank_pct": 87.5
+      "rank_pct": 87.3
     },
     {
       "name": "acoustic_stack.blocks.4.attention.out.weight",
@@ -816,9 +826,9 @@
         192
       ],
       "params": 36864,
-      "effective_rank": 133.2,
+      "effective_rank": 133.0,
       "max_rank": 192,
-      "rank_pct": 69.4
+      "rank_pct": 69.3
     },
     {
       "name": "acoustic_stack.blocks.4.expand.weight",
@@ -838,7 +848,7 @@
         640
       ],
       "params": 122880,
-      "effective_rank": 132.8,
+      "effective_rank": 132.7,
       "max_rank": 192,
       "rank_pct": 69.1
     },
@@ -860,41 +870,142 @@
         192
       ],
       "params": 6912,
-      "effective_rank": 31.3,
+      "effective_rank": 31.2,
       "max_rank": 36,
-      "rank_pct": 86.9
+      "rank_pct": 86.7
     }
   ],
   "lesion_paradox": {
     "n_sentences": 40,
     "full_v02": {
-      "per_pct": 9.61,
-      "cer_pct": 12.6,
-      "wer_pct": 40.59
+      "per_pct": 10.99,
+      "cer_pct": 15.23,
+      "wer_pct": 42.79
     },
     "mute_all_5_acoustic_attentions": {
-      "per_pct": 10.37,
-      "cer_pct": 13.93,
-      "wer_pct": 41.34
+      "per_pct": 12.27,
+      "cer_pct": 16.32,
+      "wer_pct": 47.68
     },
     "mute_acoustic_1_to_3_conv_ffn": {
-      "per_pct": 17.41,
-      "cer_pct": 23.17,
-      "wer_pct": 59.9
+      "per_pct": 20.22,
+      "cer_pct": 25.21,
+      "wer_pct": 61.86
     }
   },
+  "layer_lesion_sweep": [
+    {
+      "stack": "Encoder",
+      "block": 0,
+      "label": "Encoder 0",
+      "attn_mute_per_pct": 11.27,
+      "attn_delta_per": 0.28,
+      "ffn_mute_per_pct": 10.63,
+      "ffn_delta_per": -0.36
+    },
+    {
+      "stack": "Encoder",
+      "block": 1,
+      "label": "Encoder 1",
+      "attn_mute_per_pct": 10.99,
+      "attn_delta_per": 0.0,
+      "ffn_mute_per_pct": 10.23,
+      "ffn_delta_per": -0.76
+    },
+    {
+      "stack": "Encoder",
+      "block": 2,
+      "label": "Encoder 2",
+      "attn_mute_per_pct": 11.27,
+      "attn_delta_per": 0.28,
+      "ffn_mute_per_pct": 9.63,
+      "ffn_delta_per": -1.36
+    },
+    {
+      "stack": "Encoder",
+      "block": 3,
+      "label": "Encoder 3",
+      "attn_mute_per_pct": 9.67,
+      "attn_delta_per": -1.32,
+      "ffn_mute_per_pct": 10.19,
+      "ffn_delta_per": -0.8
+    },
+    {
+      "stack": "Prosody",
+      "block": 0,
+      "label": "Prosody 0",
+      "attn_mute_per_pct": 10.27,
+      "attn_delta_per": -0.72,
+      "ffn_mute_per_pct": 11.31,
+      "ffn_delta_per": 0.32
+    },
+    {
+      "stack": "Prosody",
+      "block": 1,
+      "label": "Prosody 1",
+      "attn_mute_per_pct": 10.27,
+      "attn_delta_per": -0.72,
+      "ffn_mute_per_pct": 10.35,
+      "ffn_delta_per": -0.64
+    },
+    {
+      "stack": "Acoustic",
+      "block": 0,
+      "label": "Acoustic 0",
+      "attn_mute_per_pct": 11.11,
+      "attn_delta_per": 0.12,
+      "ffn_mute_per_pct": 12.03,
+      "ffn_delta_per": 1.04
+    },
+    {
+      "stack": "Acoustic",
+      "block": 1,
+      "label": "Acoustic 1",
+      "attn_mute_per_pct": 10.91,
+      "attn_delta_per": -0.08,
+      "ffn_mute_per_pct": 12.15,
+      "ffn_delta_per": 1.16
+    },
+    {
+      "stack": "Acoustic",
+      "block": 2,
+      "label": "Acoustic 2",
+      "attn_mute_per_pct": 10.43,
+      "attn_delta_per": -0.56,
+      "ffn_mute_per_pct": 12.15,
+      "ffn_delta_per": 1.16
+    },
+    {
+      "stack": "Acoustic",
+      "block": 3,
+      "label": "Acoustic 3",
+      "attn_mute_per_pct": 11.67,
+      "attn_delta_per": 0.68,
+      "ffn_mute_per_pct": 10.75,
+      "ffn_delta_per": -0.24
+    },
+    {
+      "stack": "Acoustic",
+      "block": 4,
+      "label": "Acoustic 4",
+      "attn_mute_per_pct": 10.11,
+      "attn_delta_per": -0.88,
+      "ffn_mute_per_pct": 10.71,
+      "ffn_delta_per": -0.28
+    }
+  ],
   "polish_ripple": {
     "sentence": "শান্তি, শিক্ষা, শাসন, শেষ, শিশু, শস্য ও স্বাধীন দেশের মানুষ।",
     "raw_db": {
-      "0.1-1kHz": 9.22,
-      "1-2.5kHz": 7.37,
-      "2.5-5kHz": 6.85,
-      "5-9kHz": 6.92
+      "0.1-1kHz": 9.14,
+      "1-2.5kHz": 7.3,
+      "2.5-5kHz": 6.77,
+      "5-9kHz": 6.89
     },
     "polished_db": {
-      "0.1-1kHz": 9.03,
-      "1-2.5kHz": 7.27,
-      "2.5-5kHz": 6.82,
+      "0.1-1kHz": 8.95,
+      "1-2.5kHz": 7.33,
+      "2.5-5kHz": 6.83,
       "5-9kHz": 6.83
     }
   }

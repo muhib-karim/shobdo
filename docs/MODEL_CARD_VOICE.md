@@ -33,11 +33,11 @@ Shobdo Voice is an open-source, ultra-compact **24 kHz Bengali neural text-to-sp
 
 | Property | Shobdo Voice Full (`shobdo-voice-v0.1.onnx`) | Shobdo Voice Pruned Lite SE-FiLM (`shobdo-voice-lite-v0.1.onnx`) |
 | :--- | :--- | :--- |
-| **Status** | Released & verified (`v0.2.0`, 24.6k GAN SWA; v0.1 20k ablations preserved) | Released & verified (`v0.2.0`, warm-pruned from 24.6k Full + 6k steps on 71.5% corpus) |
+| **Status** | Released & verified (`v0.3.0`, 24.6k GAN SWA validation-gated; v0.1 20k ablations preserved) | Released & verified (`v0.3.0`, warm-pruned from 24.6k Full + 6k steps on 71.5% corpus, validation-gated) |
 | **Parameters** | **4,531,531** (`4.53M`) | **3,936,571** (`3.94M`, base pruned `3.79M` + dilated DW-conv + masked global SE FiLM) |
 | **Acoustic Self-Attention** | 5 blocks (`741,120` QKV/Out params = `16.4%` of total) | **0 blocks** (all 5 acoustic attentions + `norm1` removed) |
-| **On-Disk ONNX Size** | **22.55 MB** (`22,549,382` bytes, FP32, `Polish` baked in) | **20.07 MB** (`20,070,891` bytes, FP32, `Polish` baked in) |
-| **1-Thread CPU Speed** | **36.1x real-time** (`17.78 s` audio in `0.492 s`) | **45.1x real-time** (`17.70 s` audio in `0.392 s`, `+25%` faster) |
+| **On-Disk ONNX Size** | **22.55 MB** (`22,549,382` bytes, FP32; Safe-INT8 `9.84 MB` `-56.4%`) | **20.07 MB** (`20,070,891` bytes, FP32; Safe-INT8 `9.37 MB` `-53.3%`) |
+| **1-Thread CPU Speed** | **34.7x real-time** (`17.78 s` audio in `0.513 s`; 4T `11.9x`) | **45.3x real-time** (`17.70 s` audio in `0.391 s`, `+31%` faster; 4T `15.8x`) |
 | **Sample Rate / Hop** | 24,000 Hz mono / hop 256 (93.75 frames/s) | 24,000 Hz mono / hop 256 (93.75 frames/s) |
 | **Voices** | `female`, `male` (`bn-IN` studio speakers) | `female`, `male` (`bn-IN` studio speakers) |
 | **Max Input / Output** | `512` phoneme tokens / `3,000` frames (`32.0 s`) | `512` phoneme tokens / `3,000` frames (`32.0 s`) |
@@ -144,10 +144,23 @@ Evaluated strictly on **140 unseen held-out IndicTTS sentences** (`70` female + 
 | Human studio recordings (`v0.2` expanded 71.9% test) | 140 | 8.60% | 10.94% | 40.49% | 62.50% | 89.73% | 90.32% | 93.63% |
 | Shobdo Voice Full 24.6k GAN SWA raw (`v0.2` test) | 140 | **7.73%** | 11.24% | **38.27%** | **64.58%** | 91.10% | 83.87% | 95.85% |
 | **Shobdo Voice Full 24.6k GAN SWA + Polish (`shobdo-voice-v0.1.onnx`, step `24,587`, `v0.2` test)** | 140 | 8.05% | 11.55% | 39.20% | 62.50% | **91.78%** | 80.65% | **96.15%** |
-| **Shobdo Voice Lite v0.2 SE-FiLM (`shobdo-voice-lite-v0.1.onnx`, `3.94M`, `45.1x` RTF, `v0.2` test)** | 140 | **7.81%** | **10.95%** | 38.77% | **64.58%** | 90.41% | 70.97% | 95.41% |
+| **Shobdo Voice Lite SE-FiLM (`shobdo-voice-lite-v0.1.onnx`, `3.94M`, `45.3x` RTF, `v0.2` test)** | 140 | **7.81%** | **10.95%** | 38.77% | **64.58%** | 90.41% | 70.97% | 95.41% |
 
 **Objective Acoustic Fidelity (`v0.2` Held-Out 80-Clip Studio Waveform Comparison):**
-- `shobdo_lite_sefilm_v02` (`3.94M`, `20.07 MB`, `45.1x` RTF): DTW MCD **`33.153 dB`**, MR-STFT **`2.790`**, Mel L1 **`1.600`**, Duration MAE **`8.81%`**, Voiced F0 **`0.907 st`** (outperforming Full 24.6k GAN SWA across all 5 metrics: `33.537 dB`, `2.816`, `1.608`, `9.06%`, `0.938 st`).
+- `shobdo_lite_sefilm_v02` (`3.94M`, `20.07 MB`, `45.3x` RTF): DTW MCD **`33.153 dB`**, MR-STFT **`2.790`**, Mel L1 **`1.600`**, Duration MAE **`8.81%`**, Voiced F0 **`0.907 st`** (outperforming Full 24.6k GAN SWA across all 5 metrics: `33.537 dB`, `2.816`, `1.608`, `9.06%`, `0.938 st`).
+
+**Safe-INT8 Voice Quantization & Multi-Thread Audit (`v0.3.0`, DSP STFT/cepstrum ops kept FP32):**
+
+| Variant | On-Disk Size | 1-Thread CPU RTF | 4-Thread CPU RTF | Subset PER / Delta |
+| :--- | ---: | ---: | ---: | :--- |
+| `shobdo-voice-full-fp32` (shipped) | 22.55 MB | **34.7x** | 11.9x | `10.51%` (MCD `33.538 dB`) |
+| `shobdo-voice-full-int8` (Safe-INT8) | **9.84 MB** (`-56.4%`) | 34.0x | **14.8x** | `10.59%` (`dPER +0.08%`, 5 DSP ops FP32) |
+| `shobdo-voice-lite-fp32` (shipped) | 20.07 MB | **45.3x** | 15.8x | `10.23%` (MCD `33.153 dB`) |
+| `shobdo-voice-lite-int8` (Safe-INT8) | **9.37 MB** (`-53.3%`) | 44.3x | **20.6x** | `10.27%` (`dPER +0.04%`, 10 DSP ops FP32) |
+
+**10x10 Bengali Hard-Contrast Phoneme Confusion Audit (`140` unseen sentences, `v0.3.0`):**
+- High recall on `s` (`100.0%`), `a` (`99.6%`), `r` (`99.4%`), `t` (`98.7%`), `S` (`98.5%`), `d` (`98.3%`), `w` (`95.7%`), and `q` (`83.3%`).
+- Honest primary residual confusions: nasal vowel `a~ -> a` (`16` substitutions, `69.6%` row rate on `23` tokens) and retroflex flap `R -> r` (`14` substitutions, `31.8%` row rate on `44` tokens).
 
 **Per-Voice Breakdown (`shobdo_v02_gan_polish`, v0.1 20k controlled split):**
 
@@ -164,21 +177,21 @@ Measured on a 40-sentence balanced subset (note: `whisper-large-v3-turbo` has hi
 
 | System | Sentences | PER (↓) | CER (↓) | WER (↓) |
 | :--- | ---: | ---: | ---: | ---: |
-| `human_recordings` | 40 | 60.11% | 69.86% | 103.22% |
-| `shobdo_v01_polish` | 40 | 43.06% | 52.75% | 91.34% |
-| `shobdo_v02_gan_polish` | 40 | 45.92% | 54.47% | **88.86%** |
+| `human_recordings` | 40 | 54.47% | 64.61% | 100.73% |
+| `shobdo_v03_full_gan_swa_polish` | 40 | 44.08% | 54.97% | 91.20% |
+| `shobdo_lite_v03_polish` | 40 | **39.35%** | **49.92%** | **90.95%** |
 
-### 3. Mechanistic Interpretability: Acoustic Attention Paradox, Polish Ripple & Embedding Geometry
+### 3. Mechanistic Interpretability: Acoustic Attention Paradox, 22-Point Lesion Sweep, Polish Ripple & Embedding Geometry
 
-**Acoustic Attention Paradox Sublayer Lesion (`40` held-out sentences: 20 female + 20 male, `inside_data.json`):**
+**Acoustic Attention Paradox Sublayer Lesion (`40` held-out `v0.2`-aligned sentences: 20 female + 20 male, `inside_data.json`):**
 
 | Intervention | Weights Disabled | Held-Out PER (↓) | Delta PER | Held-Out CER (↓) | Held-Out WER (↓) |
 | :--- | :---: | ---: | ---: | ---: | ---: |
-| Full published model (`full_v02`, all 11 blocks) | `0` (`0.0%`) | **9.61%** | `0.00%` | 12.60% | 40.59% |
-| Mute ALL 5 acoustic self-attentions (`acoustic_stack.blocks[0..4].attention`) | `741,120` (`16.4%`) | **10.37%** | **`+0.76%`** | 13.93% | 41.34% |
-| Mute acoustic blocks 1-3 Conv + FFN (control) | Conv+FFN control | **17.41%** | **`+7.80%`** | 23.17% | 59.90% |
+| Full published model (`full_v02`, all 11 blocks) | `0` (`0.0%`) | **10.99%** | `0.00%` | 15.23% | 42.79% |
+| Mute ALL 5 acoustic self-attentions (`acoustic_stack.blocks[0..4].attention`) | `741,120` (`16.4%`) | **12.27%** | **`+1.28%`** | 16.32% | 47.68% |
+| Mute acoustic blocks 1-3 Conv + FFN (control) | Conv+FFN control | **20.22%** | **`+9.23%`** | 25.21% | 61.86% |
 
-This 10x asymmetry (`+0.76%` vs `+7.80%` PER) proves frame-level intelligibility in the acoustic stack lives primarily in local depthwise convolutions and FFN layers, directly motivating `Config(acoustic_attention=False)` (`shobdo-voice-lite`, `3.79M` params).
+Across the complete **22-point per-block sublayer lesion sweep** (`4` Encoder + `2` Prosody + `5` Acoustic blocks, muting Attention vs Conv+FFN individually in `inside_data.json` and `docs/charts/layer_lesion_sweep.svg`), muting any single acoustic self-attention block shifts PER by at most `+0.68%` (Acoustic 3), whereas muting individual Acoustic 0-2 Conv+FFN layers raises PER by `+1.04%` to `+1.16%` and muting Acoustic 1-3 Conv+FFN together causes a `+9.23%` jump (a `7.2x` asymmetry vs muting all 5 acoustic attentions at `+1.28%`). This directly motivates `Config(acoustic_attention=False)` (`shobdo-voice-lite`, base `3.79M` / SE-FiLM `3.94M` params).
 
 **Bangla DSP `Polish` Spectral Comb Ripple Depth (dB, lower = less metallic harmonic buzz; probe: `শান্তি, শিক্ষা, শাসন, শেষ, শিশু, শস্য ও স্বাধীন দেশের মানুষ।`):**
 

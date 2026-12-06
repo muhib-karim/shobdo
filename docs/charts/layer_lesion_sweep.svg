@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 508" role="img" aria-label="22-point layer-by-layer sublayer lesion sweep across all 11 blocks of Shobdo Voice">
+  <rect width="920" height="508" rx="10" fill="#F8F9FA" stroke="#DCE2EA" stroke-width="1.2"/>
+
+  <text x="26.0" y="34.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="17" font-weight="800" fill="#0B132B">22-Point Layer-by-Layer Sublayer Lesion Sweep (All 11 Transformer Blocks)</text>
+  <text x="26.0" y="56.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#475569">Change in held-out Bengali PER (%) when zeroing each block&#x27;s Self-Attention vs Conv+FFN sublayer. Acoustic attentions contribute near-zero error.</text>
+  <line x1="148.0" y1="70.0" x2="148.0" y2="468.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="148.0" y="486.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">+0%</text>
+  <line x1="265.4" y1="70.0" x2="265.4" y2="468.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="265.4" y="486.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">+2%</text>
+  <line x1="382.8" y1="70.0" x2="382.8" y2="468.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="382.8" y="486.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">+4%</text>
+  <line x1="500.2" y1="70.0" x2="500.2" y2="468.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="500.2" y="486.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">+6%</text>
+  <line x1="617.6" y1="70.0" x2="617.6" y2="468.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="617.6" y="486.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">+8%</text>
+  <line x1="735.0" y1="70.0" x2="735.0" y2="468.0" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="735.0" y="486.0" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">+10%</text>
+  <text x="136.0" y="98.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" font-weight="600" fill="#0B132B">Encoder 0</text>
+  <rect x="148.0" y="83.0" width="16.4" height="11.0" rx="2" fill="#C81D25"/>
+  <rect x="148.0" y="96.0" width="2.0" height="11.0" rx="2" opacity="0.82" fill="#0B132B"/>
+  <text x="172.4" y="98.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">Attn +0.28% | FFN -0.36%</text>
+  <text x="136.0" y="132.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" font-weight="600" fill="#0B132B">Encoder 1</text>
+  <rect x="148.0" y="117.0" width="2.0" height="11.0" rx="2" fill="#C81D25"/>
+  <rect x="148.0" y="130.0" width="2.0" height="11.0" rx="2" opacity="0.82" fill="#0B132B"/>
+  <text x="158.0" y="132.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">Attn +0.00% | FFN -0.76%</text>
+  <text x="136.0" y="166.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" font-weight="600" fill="#0B132B">Encoder 2</text>
+  <rect x="148.0" y="151.0" width="16.4" height="11.0" rx="2" fill="#C81D25"/>
+  <rect x="148.0" y="164.0" width="2.0" height="11.0" rx="2" opacity="0.82" fill="#0B132B"/>
+  <text x="172.4" y="166.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">Attn +0.28% | FFN -1.36%</text>
+  <text x="136.0" y="200.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" font-weight="600" fill="#0B132B">Encoder 3</text>
+  <rect x="148.0" y="185.0" width="2.0" height="11.0" rx="2" fill="#C81D25"/>
+  <rect x="148.0" y="198.0" width="2.0" height="11.0" rx="2" opacity="0.82" fill="#0B132B"/>
+  <text x="158.0" y="200.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">Attn -1.32% | FFN -0.80%</text>
+  <text x="136.0" y="234.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" font-weight="600" fill="#0B132B">Prosody 0</text>
+  <rect x="148.0" y="219.0" width="2.0" height="11.0" rx="2" fill="#C81D25"/>
+  <rect x="148.0" y="232.0" width="18.8" height="11.0" rx="2" opacity="0.82" fill="#0B132B"/>
+  <text x="174.8" y="234.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">Attn -0.72% | FFN +0.32%</text>
+  <text x="136.0" y="268.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" font-weight="600" fill="#0B132B">Prosody 1</text>
+  <rect x="148.0" y="253.0" width="2.0" height="11.0" rx="2" fill="#C81D25"/>
+  <rect x="148.0" y="266.0" width="2.0" height="11.0" rx="2" opacity="0.82" fill="#0B132B"/>
+  <text x="158.0" y="268.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">Attn -0.72% | FFN -0.64%</text>
+  <text x="136.0" y="302.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" font-weight="600" fill="#C81D25">Acoustic 0</text>
+  <rect x="148.0" y="287.0" width="7.0" height="11.0" rx="2" fill="#C81D25"/>
+  <rect x="148.0" y="300.0" width="61.0" height="11.0" rx="2" opacity="0.82" fill="#0B132B"/>
+  <text x="217.0" y="302.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">Attn +0.12% | FFN +1.04%</text>
+  <text x="136.0" y="336.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" font-weight="600" fill="#C81D25">Acoustic 1</text>
+  <rect x="148.0" y="321.0" width="2.0" height="11.0" rx="2" fill="#C81D25"/>
+  <rect x="148.0" y="334.0" width="68.1" height="11.0" rx="2" opacity="0.82" fill="#0B132B"/>
+  <text x="224.1" y="336.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">Attn -0.08% | FFN +1.16%</text>
+  <text x="136.0" y="370.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" font-weight="600" fill="#C81D25">Acoustic 2</text>
+  <rect x="148.0" y="355.0" width="2.0" height="11.0" rx="2" fill="#C81D25"/>
+  <rect x="148.0" y="368.0" width="68.1" height="11.0" rx="2" opacity="0.82" fill="#0B132B"/>
+  <text x="224.1" y="370.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">Attn -0.56% | FFN +1.16%</text>
+  <text x="136.0" y="404.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" font-weight="600" fill="#C81D25">Acoustic 3</text>
+  <rect x="148.0" y="389.0" width="39.9" height="11.0" rx="2" fill="#C81D25"/>
+  <rect x="148.0" y="402.0" width="2.0" height="11.0" rx="2" opacity="0.82" fill="#0B132B"/>
+  <text x="195.9" y="404.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">Attn +0.68% | FFN -0.24%</text>
+  <text x="136.0" y="438.0" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12.5" font-weight="600" fill="#C81D25">Acoustic 4</text>
+  <rect x="148.0" y="423.0" width="2.0" height="11.0" rx="2" fill="#C81D25"/>
+  <rect x="148.0" y="436.0" width="2.0" height="11.0" rx="2" opacity="0.82" fill="#0B132B"/>
+  <text x="158.0" y="438.0" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">Attn -0.88% | FFN -0.28%</text>
+  <rect x="26.0" y="488.0" width="12.0" height="12.0" rx="2" fill="#C81D25"/>
+  <text x="44.0" y="498.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Self-Attention muted</text>
+  <rect x="200.0" y="488.0" width="12.0" height="12.0" rx="2" opacity="0.82" fill="#0B132B"/>
+  <text x="218.0" y="498.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Depthwise Conv + FFN muted</text>
+</svg>

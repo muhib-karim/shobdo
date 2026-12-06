@@ -56,8 +56,8 @@ pip install -e ".[onnx]"
 shobdo-phonology "বাড়ি আর বারি, কাঁটা আর কাটা, বিজ্ঞান ও স্বাধীন দেশ।"
 # Synthesize 24 kHz WAV locally via ONNX CPU (pass --model web/models/shobdo-voice-lite-v0.1.onnx for Pruned Lite)
 shobdo-voice "আমি বাংলায় গান গাই।" --voice female --speed 1.0 --output hello.wav
-# Run Banglish (&lt;bn&gt;), code-mix (&lt;mix&gt;), regional dialect (&lt;dialect&gt;), or dictation repair (&lt;fix&gt;)
-shobdo-sense "kal amar office e meeting ache" --mode "&lt;mix&gt;" --models-dir web/models</code></pre>
+# Run Banglish (&lt;bn&gt;), code-mix (&lt;mix&gt;), regional dialect (&lt;dialect&gt;), or dictation repair (&lt;fix&gt;); pass --beam-size 4 for batched Beam-4
+shobdo-sense "kal amar office e meeting ache" --mode "&lt;mix&gt;" --beam-size 4 --models-dir web/models</code></pre>
           </div>
           <div class="code-block-wrap">
             <div class="code-head"><span>Python</span><button class="copy-btn" type="button" data-copy>Copy</button></div>
@@ -65,9 +65,9 @@ shobdo-sense "kal amar office e meeting ache" --mode "&lt;mix&gt;" --models-dir 
 
 # 1. Zero-dependency Bengali phonological trace
 print(Phonology.trace("বিজ্ঞান ও স্বাধীন দেশের মানুষ")["symbols"])
-# 2. Local ONNX Sense (&lt;bn&gt;, &lt;mix&gt;, &lt;dialect&gt;, &lt;fix&gt;)
+# 2. Local ONNX Sense (&lt;bn&gt;, &lt;mix&gt;, &lt;dialect&gt;, &lt;fix&gt;; beam_size=1 fast greedy or beam_size=4 batched quality)
 sense = SenseONNX("web/models", threads=1)
-print(sense.run("afne kila asoin?", mode="&lt;dialect&gt;"))  # [Sylhet] আপনি কেমন আছেন? | How are you?
+print(sense.run("afne kila asoin?", mode="&lt;dialect&gt;", beam_size=4))  # [Sylhet] আপনি কেমন আছেন? | How are you?
 # 3. Local ONNX 24 kHz Voice (Full 4.53M or Pruned Lite SE-FiLM 3.94M)
 voice = VoiceONNX("web/models/shobdo-voice-v0.1.onnx", threads=1)
 pcm, sr = voice.speak("আপনি কেমন আছেন?", voice="female", speed=1.0)
@@ -95,8 +95,8 @@ import { ShobdoSenseEngine } from "./src/onnx_sense.js";
 
 const sense = new ShobdoSenseEngine("./models");
 const voice = new ShobdoVoiceEngine("./models");
-// Chain Banglish/code-mix -> Bangla -> 24 kHz local speech
-const { output } = await sense.run("kal amar office e meeting ache", "&lt;mix&gt;");
+// Chain Banglish/code-mix -> Bangla -> 24 kHz local speech (pass { beamSize: 4 } for batched ONNX Beam-4)
+const { output } = await sense.run("kal amar office e meeting ache", "&lt;mix&gt;", { beamSize: 4 });
 const variant = (await voice.hasVariant("lite")) ? "lite" : "full";
 const { pcm, sampleRate, rtf } = await voice.synthesize(output, { voice: "female", variant, speed: 1.0 });
 console.log(`Synthesized at ${rtf.toFixed(1)}x real-time:`, URL.createObjectURL(encodeWavBlob(pcm, sampleRate)));</code></pre>
@@ -107,9 +107,9 @@ console.log(`Synthesized at ${rtf.toFixed(1)}x real-time:`, URL.createObjectURL(
           <p class="section-desc">Every exported ONNX file stays strictly under 30 MB per artifact (Sense encoder ~20.4 MB, Sense decoder ~26.9 MB, tokenizer 0.3 MB, meta &lt;5 KB; optional Voice Full 22.6 MB &amp; Lite 20.1 MB) for offline <code>onnxruntime-android &gt;= 1.19</code> delivery, static CDN hosting, and fail-closed SHA-256 verification against <code>rambler_manifest.json</code>.</p>
           <div class="code-block-wrap">
             <div class="code-head"><span>Terminal</span><button class="copy-btn" type="button" data-copy>Copy</button></div>
-            <pre><code>python3 scripts/export_rambler_bundle.py --models-dir web/models --output dist/v0.2.0 --release-tag v0.2.0
+            <pre><code>python3 scripts/export_rambler_bundle.py --models-dir web/models --output dist/v0.3.0 --release-tag v0.3.0 --include-voice
 # Verify fail-closed SHA-256 digests and &lt;30 MB per-file bundle integrity
-sha256sum -c dist/v0.2.0/SHA256SUMS.txt &amp;&amp; ls -lh dist/v0.2.0/</code></pre>
+(cd dist/v0.3.0 &amp;&amp; sha256sum -c SHA256SUMS.txt) &amp;&amp; ls -lh dist/v0.3.0/</code></pre>
           </div>
         </section>
         <section id="tensor-contract">
@@ -120,7 +120,7 @@ sha256sum -c dist/v0.2.0/SHA256SUMS.txt &amp;&amp; ls -lh dist/v0.2.0/</code></p
             <tbody>
               <tr><td><strong>Shobdo Voice (Full / Lite)</strong><br /><span class="mono-seq">shobdo-voice-v0.1.onnx</span><br /><span class="mono-seq">shobdo-voice-lite-v0.1.onnx</span></td><td class="mono-seq">tokens [1,T] int64 · weight [1,T] int64 · voice [1] int64 · speed [1] fp32 · pitch_shift [1] fp32 · pitch_range [1] fp32</td><td class="mono-seq">audio [1,S] fp32 (24 kHz) · durations [1,T] int64</td></tr>
               <tr><td><strong>Sense Encoder (&lt;30 MB INT8)</strong><br /><span class="mono-seq">shobdo-sense-encoder-int8.onnx</span></td><td class="mono-seq">src_ids [1,L] int64 · src_feats [1,L,20] fp32 · src_mask [1,L] fp32</td><td class="mono-seq">cross_k_0..7, cross_v_0..7 [1,6,L,64] fp32</td></tr>
-              <tr><td><strong>Sense Decoder (&lt;30 MB INT8)</strong><br /><span class="mono-seq">shobdo-sense-decoder-int8.onnx</span></td><td class="mono-seq">token_id [1,1] int64 · step_pos [1] int64 · src_mask [1,L] fp32 · cross_k/v_0..7 · past_k/v_0..7 [1,6,P,64] fp32</td><td class="mono-seq">logits [1,8192] fp32 · present_k/v_0..7 [1,6,P+1,64] fp32</td></tr>
+              <tr><td><strong>Sense Decoder (&lt;30 MB INT8)</strong><br /><span class="mono-seq">shobdo-sense-decoder-int8.onnx</span></td><td class="mono-seq">token_id [B,1] int64 · step_pos [1] int64 · src_mask [1,L] fp32 · cross_k/v_0..7 · past_k/v_0..7 [B,6,P,64] fp32 (dynamic B=1 greedy or B=4 Beam-4)</td><td class="mono-seq">logits [B,8192] fp32 · present_k/v_0..7 [B,6,P+1,64] fp32</td></tr>
             </tbody>
           </table></div>
         </section>

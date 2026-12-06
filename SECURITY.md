@@ -5,7 +5,7 @@
 **Shobdo (শব্দ)** is designed around an offline-first, zero-backend architecture:
 
 - **Zero Server Telemetry:** The browser Studio (`web/`), Python SDK (`shobdo/`), and Android bundles (`dist/`) run inference 100% locally via ONNX Runtime (`onnxruntime-web` WASM or `onnxruntime` CPU/NNAPI). No user text, audio waveforms, keystrokes, or API keys are transmitted to any Shobdo server.
-- **Same-Origin Static Delivery:** Browser model binaries are fetched exclusively from the site's own origin (GitHub Pages) and cached locally via the Browser Cache API (`shobdo-models-v3`). No external CDN model downloads or third-party analytics scripts are executed.
+- **Same-Origin Static Delivery:** Browser model binaries are fetched exclusively from the site's own origin (GitHub Pages) and cached locally via the Browser Cache API (`shobdo-models-v4`). No external CDN model downloads or third-party analytics scripts are executed.
 - **Primary Security Boundaries:**
   1. **Artifact Supply-Chain Integrity:** Preventing tampered or corrupted `.onnx`, `.json`, or release bundle files from being loaded by browsers, Python scripts, or Android apps (such as `Rambler-Bangla`).
   2. **Untrusted Input Handling:** Ensuring malformed Unicode, extremely long strings, or corrupted audio/manifest inputs fail safely without unbounded memory allocation (`max_tokens=512`, `max_frames=3000`, `max_src_len=256`, `max_tgt_len=256`).
@@ -13,7 +13,20 @@
 
 ## 2. Verifying ONNX Model Integrity (SHA-256)
 
-Before deploying Shobdo models into production Python services, browsers, or Android applications, always verify cryptographic SHA-256 digests against the committed release manifest (`dist/v0.1.0/SHA256SUMS.txt` and `dist/v0.1.0/rambler_manifest.json`) or the table below.
+Before deploying Shobdo models into production Python services, browsers, or Android applications, always verify cryptographic SHA-256 digests against the release manifest (`dist/v0.3.0/SHA256SUMS.txt` and `dist/v0.3.0/rambler_manifest.json`) or the tables below.
+
+### Verified `v0.3.0` SHA-256 Checksums
+
+| File | Bytes | SHA-256 Digest |
+| :--- | ---: | :--- |
+| `web/models/shobdo-voice-v0.1.onnx` | `22,549,382` | `9c2fa63905a434b3a9507edfd9118d153f1824a89929054fc4cfd3a57121ef78` |
+| `web/models/shobdo-voice-v0.1.json` | `922` | `267117ac698b9079b28db862d7288a72b040d622561737cc1a5702ad401b0fc2` |
+| `web/models/shobdo-voice-lite-v0.1.onnx` | `20,070,891` | `2678eba9a9b001fab2e5426828b83cdac9075a0b96c228f25984b54f18b12425` |
+| `web/models/shobdo-voice-lite-v0.1.json` | `921` | `0de57a28e31c942d3b5643a4e4c691aa6b4dbfd94404648754816ec8cb5abbff` |
+| `web/models/shobdo-sense-encoder-int8.onnx` | `20,430,574` | `925845597ce957fc624a1c3a87f6e5a7d69f2dc84431c9809a8a43c0d76640ab` |
+| `web/models/shobdo-sense-decoder-int8.onnx` | `26,942,646` | `ea90edc59ebff74d902d318832247bb5cf325338cf0c5b959cc44be7e0b1470f` |
+| `web/models/shobdo-sense-tokenizer.json` | `310,395` | `4a638f3efcc81f64f19142d0c263c4cdb9a0559fb2d0517076185af0bdc08d08` |
+| `web/models/shobdo-sense-meta.json` | `4,311` | `d88e6af33baa4ff037ffcbb6971f75eacb63a2ee247fb194a32e8d4e0e1d5056` |
 
 ### Verified `v0.2.0` SHA-256 Checksums
 
@@ -42,11 +55,12 @@ Before deploying Shobdo models into production Python services, browsers, or And
 ### Local Verification Commands
 
 ```bash
-# Verify Android / Edge Shobdo Sense bundle (fail-closed)
-(cd dist/v0.1.0 && sha256sum -c SHA256SUMS.txt)
+# Verify Android / Edge Shobdo Sense + Voice bundle (fail-closed)
+(cd dist/v0.3.0 && sha256sum -c SHA256SUMS.txt)
 
 # Verify all committed browser models in web/models/
 sha256sum web/models/shobdo-voice-v0.1.onnx web/models/shobdo-voice-v0.1.json \
+  web/models/shobdo-voice-lite-v0.1.onnx web/models/shobdo-voice-lite-v0.1.json \
   web/models/shobdo-sense-encoder-int8.onnx web/models/shobdo-sense-decoder-int8.onnx \
   web/models/shobdo-sense-tokenizer.json web/models/shobdo-sense-meta.json
 ```
@@ -57,8 +71,8 @@ When packaging new releases for Android or edge clients, always use `scripts/exp
 
 | Version | Supported |
 | :--- | :---: |
-| `main` (`0.2.0`) | Yes |
-| `0.1.x` | Security & integrity fixes |
+| `main` (`0.3.0`) | Yes |
+| `0.2.x` / `0.1.x` | Security & integrity fixes |
 
 ## 4. Reporting a Vulnerability
 

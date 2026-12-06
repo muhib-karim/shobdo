@@ -3,13 +3,14 @@
   "n": 158,
   "n_bn": 80,
   "n_mixed": 78,
+  "beam_size": 4,
   "before_cer_pct": 4.0,
   "before_wer_pct": 15.98,
-  "after_cer_pct": 3.25,
-  "after_wer_pct": 10.51,
-  "after_exact_pct": 51.27,
-  "after_chrf2": 92.03,
-  "elapsed_s": 37.0,
+  "after_cer_pct": 2.91,
+  "after_wer_pct": 9.66,
+  "after_exact_pct": 51.9,
+  "after_chrf2": 92.89,
+  "elapsed_s": 17.2,
   "examples": [
     {
       "id": "bn-01",
@@ -67,5 +68,10 @@
       "ref": "বাবার সঙ্গে ফোনে কথা বললাম।",
       "hyp": "বাবার সঙ্গে ফোনে কথা বললাম।"
     }
-  ]
+  ],
+  "greedy_cer_pct": 2.97,
+  "greedy_wer_pct": 9.83,
+  "greedy_exact_pct": 51.9,
+  "greedy_chrf2": 92.83,
+  "greedy_elapsed_s": 13.4
 }
