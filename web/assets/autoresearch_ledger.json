@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 17,
+  "total_experiments": 18,
   "status_counts": {
     "KEEP": 8,
     "BASELINE": 2,
-    "DISCARD": 7,
+    "DISCARD": 8,
     "CRASH": 0
   },
   "tracks": {
@@ -80,11 +80,11 @@
     },
     "voice": {
       "track": "voice",
-      "total": 5,
+      "total": 6,
       "counts": {
         "KEEP": 2,
         "BASELINE": 1,
-        "DISCARD": 2,
+        "DISCARD": 3,
         "CRASH": 0
       },
       "best": {
@@ -323,6 +323,19 @@
       "onnx_mb": 23.31,
       "status": "DISCARD",
       "description": "15-cell N-best + top-2 step-shallow-fusion ablation of de-leaked 259.3KB CompactBigramLM (36641 clean texts, 0 leakage) over shipped EXP-EAR-004 (N=600): step shallow fusion degraded CER (+0.19..+3.46pp at 4.5-9x latency) and SUBAK CER shift (-0.09pp at lw=0/wb=0.2, p=0.2438) was non-significant, so keep EXP-EAR-004 default; ship shobdo-ear-lm-v1.json as optional +0.23-0.44ms N-best WER rescorer (-1.01pp IndicTTS p=0.033, -0.54pp SUBAK)"
+    },
+    {
+      "exp_id": "EXP-VOICE-004",
+      "track": "voice",
+      "commit": "1f3c226",
+      "gpu": "NVIDIA L4",
+      "budget_s": 8002.4,
+      "primary_metric": "bangla_asr_per_pct",
+      "primary_val": 5.15,
+      "secondary_summary": "pro_fp32=5.14%(in=4.86%,bd=5.32%,dint8=+0.01pp,32.2x_rt);lite_fp32=5.52%(record,in=5.36%,bd=5.61%,44.9x_rt);lite_int8=6.33%(dint8=+0.24pp);mcd13=28.76dB;f0_err=0.679st;utf8_repl=0(11_loops_rescued)",
+      "onnx_mb": 9.95,
+      "status": "DISCARD",
+      "description": "NVIDIA L4 pure-speaker d9/d1 (365/388 clips, 9207 Lite / 8522 Pro steps) + RFC-3629 8-state UTF-8 LogitsProcessor + beam-3 loop retry achieved 0 U+FFFD chars across both ASRs (11 loops rescued), cut F0 error 2.15x (1.457->0.679st) & MCD-13 -2.55dB (28.76dB), and set new Lite FP32 (5.52%) & Pro bn-IN (4.86%) records (+0.01pp Pro Safe-INT8 drift), but Pro Safe-INT8 (5.15%) missed 5.00% frontier & Lite INT8 drift (+0.24pp) tripped 0.15pp gate; preserve EXP-VOICE-001b frontier"
     }
   ]
 }

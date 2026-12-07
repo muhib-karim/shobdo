@@ -404,7 +404,7 @@ Every chart below is generated deterministically from committed live evaluation 
 
 ## AutoResearch Chronicle
 
-Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard loop (`17` logged GPU experiments in [`autoresearch/results.tsv`](autoresearch/results.tsv)). Every negative `DISCARD` run is kept in the public ledger and analyzed in [`docs/RESEARCH_ATLAS.md`](docs/RESEARCH_ATLAS.md) because each failure directly uncovered a winning architectural invariant.
+Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard loop (`18` logged GPU experiments in [`autoresearch/results.tsv`](autoresearch/results.tsv)). Every negative `DISCARD` run is kept in the public ledger and analyzed in [`docs/RESEARCH_ATLAS.md`](docs/RESEARCH_ATLAS.md) because each failure directly uncovered a winning architectural invariant.
 
 | Track | Active Frontier | Primary Metric | Value | ONNX Size | Status | Breakthrough Summary |
 | :--- | :--- | :--- | ---: | ---: | :---: | :--- |
@@ -414,7 +414,7 @@ Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard
 | `voice` | `EXP-VOICE-001b` | `bangla_asr_per_pct` | **5.00** | `9.95 MB` | **KEEP** | Untruncated (max_new_tokens=440, N=160) Dual-ASR audit of trained Voice v2.0 Safe-INT8 models confirms Pro-A (5.00% PER, bd_female 3.17%) and Lite (6.02% PER) beat human studio speech (10.54%) across all 4 bn-IN & bn-BD voices |
 
 <details>
-<summary><strong>Complete Chronological AutoResearch Ledger (17 Runs Including Negative DISCARD Results)</strong></summary>
+<summary><strong>Complete Chronological AutoResearch Ledger (18 Runs Including Negative DISCARD Results)</strong></summary>
 
 | Exp ID | Track | GPU | Primary Metric | Value | ONNX MB | Decision | Hypothesis / Finding |
 | :--- | :--- | :--- | :--- | ---: | ---: | :---: | :--- |
@@ -435,6 +435,7 @@ Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard
 | `EXP-READ-004` | `read` | `Tesla T4` | `printed_int8_cer_pct` | **2.02** | `6.19 MB` | **KEEP** | Lean num_global=2 (6.19MB, 0 SGM, 0 ConvInteger) + Wild-Document Camera Aug (skew/shadow/defocus/grain/stroke) + exact-valley BN-HTRd + 3-Stage Cosine Warm-Restart Curriculum (11718 steps) set new Printed CER record (2.14%->2.02%, +0.01pp INT8 drift), cut page latency to 154.59ms, and beat Tesseract on Wild Camera by -13.69pp (7.33% vs 21.02%) |
 | `EXP-EAR-005` | `ear` | `Tesla T4` | `val_cer_pct` | **99.96** | `23.31 MB` | **DISCARD** | Cold-start Ear v1.3 with step-0 log-mel exponential RIR + aggressive SpecAugment v2 plateaued in CTC blank collapse (loss=5.81, val_cer=99.96% at step 8750); early-stopped to save GPU CU and motivated isolated CompactBigramLM shallow-fusion ablation (EXP-EAR-006) over shipped EXP-EAR-004 |
 | `EXP-EAR-006` | `ear` | `Colab CPU` | `subakko_stream_int8_cer_pct` | **17.56** | `23.31 MB` | **DISCARD** | 15-cell N-best + top-2 step-shallow-fusion ablation of de-leaked 259.3KB CompactBigramLM (36641 clean texts, 0 leakage) over shipped EXP-EAR-004 (N=600): step shallow fusion degraded CER (+0.19..+3.46pp at 4.5-9x latency) and SUBAK CER shift (-0.09pp at lw=0/wb=0.2, p=0.2438) was non-significant, so keep EXP-EAR-004 default; ship shobdo-ear-lm-v1.json as optional +0.23-0.44ms N-best WER rescorer (-1.01pp IndicTTS p=0.033, -0.54pp SUBAK) |
+| `EXP-VOICE-004` | `voice` | `NVIDIA L4` | `bangla_asr_per_pct` | **5.15** | `9.95 MB` | **DISCARD** | NVIDIA L4 pure-speaker d9/d1 (365/388 clips, 9207 Lite / 8522 Pro steps) + RFC-3629 8-state UTF-8 LogitsProcessor + beam-3 loop retry achieved 0 U+FFFD chars across both ASRs (11 loops rescued), cut F0 error 2.15x (1.457->0.679st) & MCD-13 -2.55dB (28.76dB), and set new Lite FP32 (5.52%) & Pro bn-IN (4.86%) records (+0.01pp Pro Safe-INT8 drift), but Pro Safe-INT8 (5.15%) missed 5.00% frontier & Lite INT8 drift (+0.24pp) tripped 0.15pp gate; preserve EXP-VOICE-001b frontier |
 
 _See full AutoResearch narrative in [`docs/RESEARCH_ATLAS.md`](docs/RESEARCH_ATLAS.md) and [`docs/AUTORESEARCH_LOG.md`](docs/AUTORESEARCH_LOG.md)._
 

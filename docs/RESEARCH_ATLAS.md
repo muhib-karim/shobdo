@@ -240,7 +240,7 @@ Shobdo ships a dedicated 10-category adversarial test suite ([`eval/redteam_suit
 
 ## 4. The Karpathy AutoResearch Chronicle: How Negative Results Built the Frontier
 
-Shobdo operates under a strict fixed-budget **Karpathy AutoResearch** protocol ([`autoresearch/program.md`](../autoresearch/program.md), [`autoresearch/results.tsv`](../autoresearch/results.tsv)): every hypothesis specifies a commit SHA, GPU/CPU budget, edge size gate, and primary held-out metric, and is adjudicated strictly as `KEEP` or `DISCARD` with **zero cherry-picking**. Across **17 logged runs** (`2 BASELINE`, `8 KEEP`, `7 DISCARD`, `0 CRASH`; **`24.54 compute-hours`** across NVIDIA L4, Tesla T4, and Colab CPU), all seven `DISCARD` experiments stayed in the ledger because each negative result exposed a root cause that directly shaped the shipped frontier.
+Shobdo operates under a strict fixed-budget **Karpathy AutoResearch** protocol ([`autoresearch/program.md`](../autoresearch/program.md), [`autoresearch/results.tsv`](../autoresearch/results.tsv)): every hypothesis specifies a commit SHA, GPU/CPU budget, edge size gate, and primary held-out metric, and is adjudicated strictly as `KEEP` or `DISCARD` with **zero cherry-picking**. Across **18 logged runs** (`2 BASELINE`, `8 KEEP`, `8 DISCARD`, `0 CRASH`; **`26.76 compute-hours`** across NVIDIA L4, Tesla T4, and Colab CPU), all eight `DISCARD` experiments stayed in the ledger because each negative result exposed a root cause that directly shaped the shipped frontier.
 
 <p align="center">
   <img src="charts/v2_autoresearch_trajectory.svg" alt="Karpathy AutoResearch Trajectory across all 4 tracks" width="100%" />
