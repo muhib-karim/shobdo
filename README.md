@@ -24,6 +24,7 @@
   <a href="https://muhib-karim.github.io/shobdo/"><strong>Interactive Studio</strong></a> &nbsp;&middot;&nbsp;
   <a href="#actual-live-model-outputs-audio-ocr-strips-10-mode-sense--streaming-asr"><strong>Live Outputs</strong></a> &nbsp;&middot;&nbsp;
   <a href="docs/SHOWCASE_OUTPUTS.md"><strong>Showcase Gallery</strong></a> &nbsp;&middot;&nbsp;
+  <a href="docs/MODEL_ZOO.md"><strong>Model Zoo</strong></a> &nbsp;&middot;&nbsp;
   <a href="#cross-modal-calibration-mechanistic-scaling--adversarial-red-team"><strong>Calibration &amp; Red-Team</strong></a> &nbsp;&middot;&nbsp;
   <a href="#4-modality-benchmarks"><strong>4-Modality Benchmarks</strong></a> &nbsp;&middot;&nbsp;
   <a href="#autoresearch-chronicle"><strong>AutoResearch</strong></a> &nbsp;&middot;&nbsp;
@@ -62,7 +63,7 @@
 | **[Live Model Outputs Showcase](docs/SHOWCASE_OUTPUTS.md)** | Playable 24 kHz `.wav` audio samples + Mel/F0 spectrograms, real base64-PNG OCR line strips, all 10 Sense modes & 5 dialects (with honest failure diagnosis), streaming Ear transcripts, `shobdo doctor` & 10-category Red-Team audit |
 | **5 Turnkey Offline Apps** | [Dialect Translator](https://muhib-karim.github.io/shobdo/apps/dialect-translator.html) · [Audiobook Narrator](https://muhib-karim.github.io/shobdo/apps/narrator.html) · [Banglish IME Sandbox](https://muhib-karim.github.io/shobdo/apps/ime-sandbox.html) · [Voice Typing](https://muhib-karim.github.io/shobdo/apps/voice-typing.html) · [Accessibility Reader](https://muhib-karim.github.io/shobdo/apps/a11y-reader.html) |
 | **[Inside X-Ray Lab v2](https://muhib-karim.github.io/shobdo/inside.html)** · **[Benchmarks](https://muhib-karim.github.io/shobdo/benchmarks.html)** · **[Docs](https://muhib-karim.github.io/shobdo/docs.html)** | Live 24 kHz Radix-2 FFT spectrogram, 22-point lesion sweep, Loop-2 CKA, Ear CTC spikes & searchable SDK docs |
-| **[Research Atlas](docs/RESEARCH_ATLAS.md)** · **[Architecture Deep Dive](docs/ARCHITECTURE_DEEP_DIVE.md)** | Flagship scientific compendium (all 4 families, equations, AutoResearch post-mortems, provenance) & exact ONNX tensor/memory blueprints |
+| **[Model Zoo & SHA-256 Spec](docs/MODEL_ZOO.md)** · **[Research Atlas](docs/RESEARCH_ATLAS.md)** · **[Architecture Deep Dive](docs/ARCHITECTURE_DEEP_DIVE.md)** | Full 14-artifact SHA-256 manifest, op anatomy & 1T/2T/4T scaling · flagship scientific compendium · exact ONNX tensor/memory blueprints |
 | **[Technical Report](docs/TECHNICAL_REPORT.md)** · **[LaTeX Paper](paper/shobdo_paper.tex)** · **[Shobdo-Bench v2.0](docs/SHOBDO_BENCH.md)** | Telemetry-synced technical report, zero-manual-numbers LaTeX manuscript, and 10-axis reproducible evaluation suite |
 | **Model Cards & Governance** | [Voice](docs/MODEL_CARD_VOICE.md) · [Sense](docs/MODEL_CARD_SENSE.md) · [Ear](docs/MODEL_CARD_EAR.md) · [Read](docs/MODEL_CARD_READ.md) · [Architecture](docs/ARCHITECTURE.md) · [Training](docs/TRAINING.md) · [iOS/CoreML](docs/IOS_COREML_ORT_GUIDE.md) · [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [Provenance](data/provenance_registry.json) |
 
@@ -77,6 +78,7 @@
 | [04_shobdo_sense_v2_regional_dialect.ipynb](notebooks/04_shobdo_sense_v2_regional_dialect.ipynb) | Shobdo Sense v2.0 (10 modes, Loop-2 regional dialect head, streaming Myers stitcher & Pure-INT8 export) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/04_shobdo_sense_v2_regional_dialect.ipynb) |
 | [05_shobdo_ear_asr_and_read_ocr.ipynb](notebooks/05_shobdo_ear_asr_and_read_ocr.ipynb) | Shobdo Ear FC22 cache-aware streaming ASR + Shobdo Read DBNet-Lite/SVTR-CTC Bangla OCR | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/05_shobdo_ear_asr_and_read_ocr.ipynb) |
 | [06_shobdo_unified_4modality_benchmark.ipynb](notebooks/06_shobdo_unified_4modality_benchmark.ipynb) | Shobdo-Bench v1.0 8-axis unified evaluation, paired bootstrap 95% CIs & cross-modal chains | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/06_shobdo_unified_4modality_benchmark.ipynb) |
+| [07_shobdo_research_atlas_and_pareto.ipynb](notebooks/07_shobdo_research_atlas_and_pareto.ipynb) | Live-executed Research Atlas: shobdo doctor, 10-axis Shobdo-Bench v2.0, 107/107 red-team audit, EXP-READ-004 wild camera & 3D Pareto frontiers | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/07_shobdo_research_atlas_and_pareto.ipynb) |
 
 ---
 
@@ -493,8 +495,8 @@ shobdo-voice "চিত্ত যেথা ভয়শূন্য, উচ্�
 # Local 10-mode split Pure-INT8 Sense (<bn>, <mix>, <dialect>, <fix>, <punct>, ...)
 shobdo-sense "afne kila asoin?" --mode "<dialect>" --beam-size 4
 
-# Local 16 kHz streaming Ear ASR (Beam-8) & offline Read Bangla OCR
-shobdo ear sample_16k.wav --beam-size 8
+# Local 16 kHz streaming Ear ASR (Beam-8 + optional 259 KB N-best LM) & offline Read Bangla OCR
+shobdo ear sample_16k.wav --beam-size 8 --nbest-lm
 shobdo read document_page.png
 ```
 
@@ -541,15 +543,16 @@ python3 -m unittest discover -s tests -v
 | `shobdo_ear/` | `ShobdoEar-FC22` cache-aware 16 kHz streaming FastConformer + SC-CTC Bangla/Banglish ASR (`23.31 MB` Selective INT8, `0` `ConvInteger`) |
 | `shobdo_read/` | `DBNet-Lite` anisotropic line detector + SGM-stripped `SVTR-LCNet` Bangla OCR (`6.19 MB` total INT8, `0` SGM nodes) |
 | `shobdo_interp/` | Unified 4-family mechanistic interpretability toolkit (Roy-Vetterli effective rank, looped-encoder CKA, lesion sweeps, CTC spikes) |
-| `bench/` | `Shobdo-Bench v1.0` 8-axis reproducible evaluation harness with paired bootstrap 95% CIs and SHA-256 lockfile verification |
+| `bench/` | `Shobdo-Bench v2.0` 10-axis reproducible evaluation harness (`--suite v1` 8-axis compat + `--suite v2` calibration & deep interp) with paired bootstrap 95% CIs and SHA-256 lockfile |
+| `eval/` | 10-category Adversarial Bangla Red-Team Suite (`redteam_suite.py`: `119/119` live ONNX / `107/107` pure-Python, `0` advisories) and `frozen_blocklist.json` |
 | `autoresearch/` | Fixed-budget keep/discard AutoResearch protocol (`program.md`) and chronological experiment ledger (`results.tsv`) |
 | `paper/` | Zero-manual-numbers LaTeX manuscript (`shobdo_paper.tex`) with CI-checked generated macros and tables |
-| `docs/` | `SHOWCASE_OUTPUTS.md`, `RESEARCH_ATLAS.md`, `ARCHITECTURE_DEEP_DIVE.md`, `TECHNICAL_REPORT.md`, `SHOBDO_BENCH.md`, `AUTORESEARCH_LOG.md`, 4 Model Cards, playable `.wav` samples, and SVG charts |
+| `docs/` | `SHOWCASE_OUTPUTS.md`, `MODEL_ZOO.md`, `RESEARCH_ATLAS.md`, `ARCHITECTURE_DEEP_DIVE.md`, `TECHNICAL_REPORT.md`, `SHOBDO_BENCH.md`, `AUTORESEARCH_LOG.md`, 4 Model Cards, playable `.wav` samples, and 25 SVG charts |
 | `packages/` | Strict TypeScript workspaces (`@shobdo/phonology`, `@shobdo/web`, `@shobdo/node`) sharing golden parity vectors |
 | `android/` | Android/Kotlin offline SDK (`android/shobdo-android/`) and `Rambler-Bangla` manifest integration |
-| `web/` | Production multi-page static PWA (`index.html`, `inside.html`, `benchmarks.html`, `docs.html`, `apps/*.html`) + WASM ONNX engines |
+| `web/` | Production multi-page static PWA (`index.html`, `inside.html`, `benchmarks.html`, `docs.html`, `apps/*.html`) + 1:1 JS engines (`ear_lm.js`, `repair_guard.js`, WASM ONNX) |
 | `examples/` | Runnable Python quickstarts (phonology, Voice/Sense/Ear/Read ONNX, speech-to-speech, OCR-to-speech, audiobook, clipboard reader) |
-| `notebooks/` | 6 interactive Google Colab / Jupyter notebooks (quickstart CPU inference, interpretability, Voice/Sense/Ear/Read & 8-axis benchmark) |
+| `notebooks/` | 7 interactive Google Colab / Jupyter notebooks (quickstart CPU inference, interpretability, Voice/Sense/Ear/Read, 8-axis benchmark, and live-executed Research Atlas & Red-Team audit) |
 | `scripts/` & `tests/` | Training runners, modular `scripts/reporting/` pipeline, anti-leakage engine, SVG chart & report builders, and comprehensive contract test suite |
 
 </details>

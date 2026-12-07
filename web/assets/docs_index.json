@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "count": 35,
+  "count": 40,
   "entries": [
     {
       "kind": "doc",
@@ -8,6 +8,13 @@
       "path": "docs/ARCHITECTURE.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/ARCHITECTURE.md",
       "snippet": "Shobdo Architecture v1.0.0 Shobdo ships four compact, independently usable clean-room Apache-2.0 neural model families plus a deterministic 10-stage Bangla normalizer shobdo norm/ engineered specifically for single-threa"
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo Architecture Deep Dive (`v1.0.0`)",
+      "path": "docs/ARCHITECTURE_DEEP_DIVE.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/ARCHITECTURE_DEEP_DIVE.md",
+      "snippet": "Shobdo Architecture Deep Dive v1.0.0 > Complete engineering, mathematical, and ONNX runtime blueprint of all four Shobdo Edge-AI engines: Voice v2.0, Sense v2.0, Ear v1.2 ShobdoEar-FC22 , and Read v2.0 DBNet-Lite + SVTR-"
     },
     {
       "kind": "doc",
@@ -39,45 +46,66 @@
     },
     {
       "kind": "doc",
-      "title": "Model Card for Shobdo Ear (`ShobdoEar-FC22`)",
+      "title": "Model Card for Shobdo Ear (`ShobdoEar-FC22` v1.2 Streaming ASR)",
       "path": "docs/MODEL_CARD_EAR.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_EAR.md",
-      "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - automatic-speech-recognition - asr - streaming-asr - fastconformer - bangla - bengali - banglish - onnx - int8 - edge-ai datasets: - SUST-CSE-"
+      "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - automatic-speech-recognition - asr - streaming-asr - fastconformer - bangla - bengali - banglish - onnx - int8 - webassembly - edge-ai dataset"
     },
     {
       "kind": "doc",
-      "title": "Model Card for Shobdo Read (`DBNet-Lite` + `SVTR-LCNet`)",
+      "title": "Model Card for Shobdo Read (`v2.1` `EXP-READ-004`: `DBNet-Lite` + `SVTR-LCNet`)",
       "path": "docs/MODEL_CARD_READ.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_READ.md",
-      "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - ocr - optical-character-recognition - dbnet - svtr - bangla - bengali - onnx - int8 - edge-ai datasets: - rifathridoy/bengali-ocr-synthetic - "
+      "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - ocr - optical-character-recognition - dbnet - svtr - bangla - bengali - handwriting-ocr - onnx - int8 - webassembly - edge-ai datasets: - rifa"
     },
     {
       "kind": "doc",
-      "title": "Model Card for Shobdo Sense",
+      "title": "Model Card for Shobdo Sense (`v2.0` 10-Mode Pure-INT8 & `v0.3` 4-Mode)",
       "path": "docs/MODEL_CARD_SENSE.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_SENSE.md",
-      "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - text2text-generation - transliteration - bangla - bengali - banglish - code-mixing - dialect-normalization - asr-error-correction - looped-tra"
+      "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - text2text-generation - transliteration - bangla - bengali - banglish - code-mixing - dialect-normalization - asr-error-correction - punctuatio"
     },
     {
       "kind": "doc",
-      "title": "Model Card for Shobdo Voice (Full & Pruned Lite)",
+      "title": "Model Card for Shobdo Voice (`v2.0` Multi-Locale Safe-INT8 & `v0.3` Legacy)",
       "path": "docs/MODEL_CARD_VOICE.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_VOICE.md",
-      "snippet": "--- language: - bn license: apache-2.0 library name: onnxruntime tags: - text-to-speech - tts - bangla - bengali - source-filter - onnx - webassembly - edge-ai - acoustic-attention-paradox datasets: - SPRINGLab/IndicTTS "
+      "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - text-to-speech - tts - bangla - bengali - source-filter - onnx - int8 - webassembly - edge-ai - acoustic-attention-paradox datasets: - SPRINGL"
     },
     {
       "kind": "doc",
-      "title": "Shobdo-Bench v1.0: Eight-Axis Reproducible Bangla Edge-AI Suite",
+      "title": "Shobdo v1.0.0 Model Zoo & Production Artifact Specification",
+      "path": "docs/MODEL_ZOO.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_ZOO.md",
+      "snippet": "Shobdo v1.0.0 Model Zoo & Production Artifact Specification <p align=\"center\"> <img src=\"https://img.shields.io/badge/Release-v1.0.0 Schema v2 -0E6B50?style=flat-square\" alt=\"Release v1.0.0 Schema v2\" /> <img src=\"https:"
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo Research Atlas (`v1.0.0` / Read `v2.1`)",
+      "path": "docs/RESEARCH_ATLAS.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/RESEARCH_ATLAS.md",
+      "snippet": "<p align=\"center\"> <img src=\"charts/shobdo hero banner.svg\" alt=\"Shobdo v1.0.0 Research Atlas Banner\" width=\"100%\" /> </p> Shobdo Research Atlas v1.0.0 / Read v2.1 > A visual, telemetry-grounded scientific compendium of "
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo-Bench v2.0: Ten-Axis Reproducible Bangla Edge-AI Suite",
       "path": "docs/SHOBDO_BENCH.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/SHOBDO_BENCH.md",
-      "snippet": "Shobdo-Bench v1.0: Eight-Axis Reproducible Bangla Edge-AI Suite Shobdo-Bench v1.0 bench/ is Shobdo's reproducible, fail-closed evaluation suite covering all four clean-room Apache-2.0 model families Shobdo Voice v2.0 , S"
+      "snippet": "Shobdo-Bench v2.0: Ten-Axis Reproducible Bangla Edge-AI Suite <p align=\"center\"> <img src=\"https://img.shields.io/badge/License-Apache--2.0-0E6B50?style=flat-square\" alt=\"Apache-2.0\" /> <img src=\"https://img.shields.io/b"
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo v1.0.0: Live Model Outputs, Playable Audio, OCR Gallery & Red-Team Showcase",
+      "path": "docs/SHOWCASE_OUTPUTS.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/SHOWCASE_OUTPUTS.md",
+      "snippet": "Shobdo v1.0.0: Live Model Outputs, Playable Audio, OCR Gallery & Red-Team Showcase <p align=\"center\"> <img src=\"charts/v2 live outputs gallery.svg\" alt=\"Shobdo v1.0.0 Actual Real Model Outputs Across All 4 Modalities\" wi"
     },
     {
       "kind": "doc",
       "title": "Shobdo Technical Report",
       "path": "docs/TECHNICAL_REPORT.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/TECHNICAL_REPORT.md",
-      "snippet": "Shobdo Technical Report Generated strictly from committed experimental telemetry web/assets/metrics.json , timestamp 2026-12-06T12:14:34Z . 1. Shobdo Voice: Bengali Acoustic Front-End, GAN, Pruned Lite & Ablations | Chec"
+      "snippet": "Shobdo Technical Report Generated strictly from committed experimental telemetry web/assets/metrics.json & results/telemetry/ .json , timestamp 2026-12-06T12:14:34Z . See also SHOWCASE OUTPUTS.md SHOWCASE OUTPUTS.md , RE"
     },
     {
       "kind": "doc",
@@ -162,6 +190,13 @@
       "path": "notebooks/06_shobdo_unified_4modality_benchmark.ipynb",
       "url": "https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/06_shobdo_unified_4modality_benchmark.ipynb",
       "snippet": "Interactive Colab/Jupyter notebook: 06_shobdo_unified_4modality_benchmark.ipynb"
+    },
+    {
+      "kind": "notebook",
+      "title": "07 shobdo research atlas and pareto",
+      "path": "notebooks/07_shobdo_research_atlas_and_pareto.ipynb",
+      "url": "https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/07_shobdo_research_atlas_and_pareto.ipynb",
+      "snippet": "Interactive Colab/Jupyter notebook: 07_shobdo_research_atlas_and_pareto.ipynb"
     },
     {
       "kind": "example",

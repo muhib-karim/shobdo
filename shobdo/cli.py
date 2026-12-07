@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse, json, sys
 from pathlib import Path
 from . import EarONNX, ModelHub, Phonology, ReadONNX, SenseONNX, VoiceONNX
+from .ear import DEFAULT_LM_WEIGHT, DEFAULT_WORD_BONUS
 from .doctor import (
     DEFAULT_DEMO_TEXT,
     format_benchmark_report,
@@ -117,14 +118,67 @@ def main_sense(argv: list[str] | None = None) -> None:
         print(eng.run(a.text, mode=a.mode, max_new_tokens=a.max_tokens, beam_size=a.beam_size))
 
 
-def main_ear(argv: list[str] | None = None) -> None:
-    p = argparse.ArgumentParser(description="Transcribe Bangla WAV audio locally via Shobdo Ear ONNX.")
+def _add_ear_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("audio", type=Path, help="Path to input WAV audio")
     p.add_argument("--model", type=Path, default=Path("web/models/shobdo-ear-fc22-int8.onnx"))
     p.add_argument("--beam-size", type=int, default=8)
     p.add_argument("--threads", type=int, default=1)
-    a = p.parse_args(argv)
-    print(EarONNX(a.model, threads=a.threads).transcribe(a.audio.read_bytes(), beam_size=a.beam_size))
+    p.add_argument(
+        "--nbest-lm",
+        action="store_true",
+        help="Enable opt-in N-best bigram LM rescoring (EXP-EAR-006)",
+    )
+    p.add_argument(
+        "--lm-path",
+        type=Path,
+        default=None,
+        help="Path to shobdo-ear-lm-v1.json (auto-discovered if omitted)",
+    )
+    p.add_argument(
+        "--lm-weight",
+        type=float,
+        default=DEFAULT_LM_WEIGHT,
+        help=f"N-best LM score weight (default: {DEFAULT_LM_WEIGHT:.2f})",
+    )
+    p.add_argument(
+        "--word-bonus",
+        type=float,
+        default=DEFAULT_WORD_BONUS,
+        help=f"N-best word insertion bonus (default: {DEFAULT_WORD_BONUS:.2f})",
+    )
+    p.add_argument(
+        "--json",
+        action="store_true",
+        help="Output structured JSON transcription details",
+    )
+
+
+def _build_ear_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="Transcribe Bangla WAV audio locally via Shobdo Ear ONNX.")
+    _add_ear_arguments(p)
+    return p
+
+
+def _run_ear_command(a: argparse.Namespace) -> None:
+    eng = EarONNX(
+        a.model,
+        threads=a.threads,
+        nbest_lm=a.nbest_lm,
+        lm_path=a.lm_path,
+        lm_weight=a.lm_weight,
+        word_bonus=a.word_bonus,
+    )
+    audio_bytes = a.audio.read_bytes()
+    if getattr(a, "json", False):
+        out = eng.transcribe(audio_bytes, beam_size=a.beam_size, return_details=True)
+        print(json.dumps(out, ensure_ascii=False, indent=2, allow_nan=False))
+    else:
+        print(eng.transcribe(audio_bytes, beam_size=a.beam_size))
+
+
+def main_ear(argv: list[str] | None = None) -> None:
+    a = _build_ear_parser().parse_args(argv)
+    _run_ear_command(a)
 
 
 def main_read(argv: list[str] | None = None) -> None:
@@ -150,8 +204,7 @@ def main_bench(argv: list[str] | None = None) -> int:
         sys.argv = old_argv
 
 
-def main(argv: list[str] | None = None) -> None:
-    """Unified Shobdo v1.0 CLI (`shobdo speak|sense|ear|read|phonology|serve|models|doctor|bench|demo`)."""
+def _build_main_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="shobdo", description="Shobdo 4-modality offline Bangla Edge-AI CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
@@ -178,10 +231,7 @@ def main(argv: list[str] | None = None) -> None:
     p_se.add_argument("--threads", type=int, default=1)
 
     p_ea = sub.add_parser("ear", help="Transcribe Bangla WAV via Shobdo Ear")
-    p_ea.add_argument("audio", type=Path)
-    p_ea.add_argument("--model", type=Path, default=Path("web/models/shobdo-ear-fc22-int8.onnx"))
-    p_ea.add_argument("--beam-size", type=int, default=8)
-    p_ea.add_argument("--threads", type=int, default=1)
+    _add_ear_arguments(p_ea)
 
     p_rd = sub.add_parser("read", help="Extract Bangla text from image via Shobdo Read")
     p_rd.add_argument("image", type=Path)
@@ -218,7 +268,12 @@ def main(argv: list[str] | None = None) -> None:
     p_dm.add_argument("--text", default=DEFAULT_DEMO_TEXT, help="Bangla/mixed input text for the live demo")
     p_dm.add_argument("--json", action="store_true", help="Output strict JSON demo output")
 
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Unified Shobdo v1.0 CLI (`shobdo speak|sense|ear|read|phonology|serve|models|doctor|bench|demo`)."""
+    args = _build_main_parser().parse_args(argv)
     if args.cmd == "phonology":
         tr = Phonology.trace(args.text)
         print(json.dumps(tr, ensure_ascii=False, indent=2) if args.json else " ".join(tr["symbols"]))
@@ -234,7 +289,7 @@ def main(argv: list[str] | None = None) -> None:
         else:
             print(eng.run(args.text, mode=args.mode, max_new_tokens=args.max_tokens, beam_size=args.beam_size))
     elif args.cmd == "ear":
-        print(EarONNX(args.model, threads=args.threads).transcribe(args.audio.read_bytes(), beam_size=args.beam_size))
+        _run_ear_command(args)
     elif args.cmd == "read":
         print(json.dumps(ReadONNX(args.models_dir, threads=args.threads).read_image(args.image), ensure_ascii=False, indent=2))
     elif args.cmd == "serve":

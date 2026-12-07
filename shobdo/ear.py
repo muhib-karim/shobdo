@@ -2,15 +2,78 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 import io
 import json
 import math
 from pathlib import Path
 import struct
+from typing import Any
 import wave
 
+from shobdo.hub import DEFAULT_CACHE_DIR
 from shobdo_ear import EarConfig
 from shobdo_ear.frontend import LOG_FLOOR, SR, ctc_greedy_decode, ctc_prefix_beam_decode, extract_log_mel, resample_fir
+from shobdo_ear.lm_rescore import CompactBigramLM, ctc_prefix_beam_with_lm, rescore_ctc_beam_hypotheses
+
+DEFAULT_LM_FILENAME = "shobdo-ear-lm-v1.json"
+DEFAULT_LM_WEIGHT = 0.10
+DEFAULT_WORD_BONUS = 0.20
+
+
+def _validate_finite_float(name: str, value: float) -> float:
+    out = float(value)
+    if not math.isfinite(out):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+    return out
+
+
+def resolve_ear_lm_path(
+    lm_path: str | Path | None = None,
+    *,
+    models_dir: str | Path | None = None,
+    lm_filename: str = DEFAULT_LM_FILENAME,
+) -> Path:
+    """Resolve Shobdo Ear N-best bigram LM JSON path, failing closed with FileNotFoundError if absent."""
+    if lm_path is not None:
+        raw = Path(lm_path).expanduser()
+        target = (raw / lm_filename) if raw.is_dir() else raw
+        if target.is_file():
+            return target
+        raise FileNotFoundError(
+            f"Shobdo Ear N-best LM file not found: {target}. "
+            f"Provide a valid lm_path or place {lm_filename} inside your models directory."
+        )
+
+    candidates: list[Path] = []
+    if models_dir is not None:
+        mdir = Path(models_dir).expanduser()
+        candidates.append(mdir / lm_filename)
+        if lm_filename != DEFAULT_LM_FILENAME:
+            candidates.append(mdir / DEFAULT_LM_FILENAME)
+    else:
+        for base in (
+            Path.cwd() / "web" / "models",
+            Path(__file__).resolve().parents[1] / "web" / "models",
+            DEFAULT_CACHE_DIR,
+        ):
+            cand = base / lm_filename
+            if cand not in candidates:
+                candidates.append(cand)
+            if lm_filename != DEFAULT_LM_FILENAME:
+                fallback = base / DEFAULT_LM_FILENAME
+                if fallback not in candidates:
+                    candidates.append(fallback)
+
+    for cand in candidates:
+        if cand.is_file():
+            return cand
+
+    searched = ", ".join(str(c) for c in candidates)
+    raise FileNotFoundError(
+        f"Shobdo Ear N-best LM artifact ({lm_filename}) not found; searched: {searched}. "
+        f"Pass lm_path=... or place {DEFAULT_LM_FILENAME} inside models_dir."
+    )
 
 
 def _decode_audio_input(audio) -> tuple[list[float], int]:
@@ -38,14 +101,37 @@ def _decode_audio_input(audio) -> tuple[list[float], int]:
 class EarONNX:
     """Local CPU ONNX Runtime inference wrapper for ShobdoEar-FC22 streaming ASR (v1.0/v1.1/v1.2)."""
 
-    def __init__(self, model_path: str | Path = "web/models/shobdo-ear-fc22-int8.onnx", threads: int = 1):
-        self.model_path = Path(model_path)
-        cand_meta = [self.model_path.parent / "shobdo-ear-meta.json", self.model_path.with_suffix(".json")]
+    def __init__(
+        self,
+        model_path: str | Path = "web/models/shobdo-ear-fc22-int8.onnx",
+        threads: int = 1,
+        nbest_lm: bool = False,
+        lm_path: str | Path | None = None,
+        lm_weight: float = DEFAULT_LM_WEIGHT,
+        word_bonus: float = DEFAULT_WORD_BONUS,
+    ):
+        raw_path = Path(model_path)
+        self.model_path = (raw_path / "shobdo-ear-fc22-int8.onnx") if raw_path.is_dir() else raw_path
+        self.models_dir = self.model_path.parent
+        cand_meta = [self.models_dir / "shobdo-ear-meta.json", self.model_path.with_suffix(".json")]
         meta_path = next((p for p in cand_meta if p.is_file()), None)
         self.meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path else {}
         self.pieces: list[str] = self.meta.get("pieces", ["<blank>"])
         self.blank_id: int = int(self.meta.get("blank_id", 0))
         self.beam_size_default: int = int(self.meta.get("beam_size_default", 8))
+
+        self.nbest_lm: bool = bool(nbest_lm)
+        self.lm_path: Path | None = Path(lm_path) if lm_path is not None else None
+        self.lm_weight: float = _validate_finite_float("lm_weight", lm_weight)
+        self.word_bonus: float = _validate_finite_float("word_bonus", word_bonus)
+        self._lm_cache: dict[Path, CompactBigramLM] = {}
+        self._lm: CompactBigramLM | None = None
+        self._lm_default_path: Path | None = None
+        self.last_result: dict[str, Any] | None = None
+
+        if self.nbest_lm:
+            self._get_lm(self.lm_path)
+
         import onnxruntime as ort
 
         opts = ort.SessionOptions()
@@ -59,6 +145,52 @@ class EarONNX:
             else []
         )
 
+    @property
+    def lm(self) -> CompactBigramLM | None:
+        """Return the cached CompactBigramLM instance if loaded."""
+        return getattr(self, "_lm", None)
+
+    def _resolve_lm_path(self, lm_path: str | Path | None = None) -> Path:
+        eff_path = lm_path if lm_path is not None else getattr(self, "lm_path", None)
+        meta = getattr(self, "meta", None) or {}
+        lm_filename = str(meta.get("lm_file") or DEFAULT_LM_FILENAME)
+        models_dir = getattr(self, "models_dir", None)
+        if models_dir is None:
+            model_path = getattr(self, "model_path", None)
+            if model_path is not None:
+                models_dir = Path(model_path).parent
+        return resolve_ear_lm_path(eff_path, models_dir=models_dir, lm_filename=lm_filename)
+
+    def _get_lm(self, lm_path: str | Path | None = None) -> tuple[CompactBigramLM, Path]:
+        cache: dict[Path, CompactBigramLM] | None = getattr(self, "_lm_cache", None)
+        if cache is None:
+            cache = {}
+            self._lm_cache = cache
+
+        eff_path = lm_path if lm_path is not None else getattr(self, "lm_path", None)
+        if eff_path is None:
+            cached_default: Path | None = getattr(self, "_lm_default_path", None)
+            if cached_default is not None and cached_default in cache:
+                lm = cache[cached_default]
+                self._lm = lm
+                return lm, cached_default
+            resolved = self._resolve_lm_path(None).resolve()
+            lm = cache.get(resolved)
+            if lm is None:
+                lm = CompactBigramLM.load(resolved)
+                cache[resolved] = lm
+            self._lm_default_path = resolved
+            self._lm = lm
+            return lm, resolved
+
+        resolved = self._resolve_lm_path(eff_path).resolve()
+        lm = cache.get(resolved)
+        if lm is None:
+            lm = CompactBigramLM.load(resolved)
+            cache[resolved] = lm
+        self._lm = lm
+        return lm, resolved
+
     def reset_caches(self):
         import numpy as np
 
@@ -66,34 +198,197 @@ class EarONNX:
         shapes = {**defaults, **(self.meta.get("cache_shapes") or {})}
         return {k: np.zeros(tuple(shapes[k]), dtype=np.float32) for k in self._cache_names}
 
-    def transcribe(self, audio, sample_rate: int = SR, beam_size: int | None = None) -> str:
+    def _decode_log_probs_impl(
+        self,
+        log_probs: Sequence[Sequence[float]],
+        *,
+        eff_beam: int,
+        use_nbest_lm: bool,
+        eff_lm_weight: float,
+        eff_word_bonus: float,
+        lm_pair: tuple[CompactBigramLM, Path] | None,
+        return_details: bool,
+    ) -> str | dict[str, Any]:
+        rows = log_probs.tolist() if hasattr(log_probs, "tolist") else list(log_probs)
+        meta = getattr(self, "meta", None) or {}
+        pieces = getattr(self, "pieces", meta.get("pieces", ["<blank>"]))
+        blank_id = int(getattr(self, "blank_id", meta.get("blank_id", 0)))
+        lm_obj = lm_pair[0] if lm_pair is not None else None
+        resolved_lm_path = lm_pair[1] if lm_pair is not None else None
+
+        if not rows or eff_beam <= 0:
+            result: dict[str, Any] = {
+                "text": "",
+                "beam_size": eff_beam,
+                "lm_rescored": False,
+                "lm_weight": eff_lm_weight if use_nbest_lm else 0.0,
+                "word_bonus": eff_word_bonus if use_nbest_lm else 0.0,
+                "lm_path": str(resolved_lm_path) if resolved_lm_path is not None else None,
+                "nbest": [],
+            }
+            self.last_result = result
+            return result if return_details else ""
+
+        if use_nbest_lm:
+            # Strict two-pass N-best rescoring (EXP-EAR-006):
+            # 1) Acoustic-only CTC prefix beam search with lm=None (zero step-level shallow fusion).
+            # 2) Millisecond N-best rescoring via rescore_ctc_beam_hypotheses().
+            nbest = ctc_prefix_beam_with_lm(
+                rows,
+                pieces,
+                blank_id=blank_id,
+                beam_size=eff_beam,
+                lm=None,
+                lm_weight=0.0,
+                word_bonus=0.0,
+                return_nbest=True,
+            )
+            pairs = [(str(h["text"]), float(h["acoustic_score"])) for h in nbest]
+            ranked = (
+                rescore_ctc_beam_hypotheses(
+                    pairs,
+                    lm_obj,
+                    lm_weight=eff_lm_weight,
+                    word_bonus=eff_word_bonus,
+                )
+                if pairs
+                else []
+            )
+            text = ranked[0]["text"] if ranked else ""
+            result = {
+                "text": text,
+                "beam_size": eff_beam,
+                "lm_rescored": True,
+                "lm_weight": eff_lm_weight,
+                "word_bonus": eff_word_bonus,
+                "lm_path": str(resolved_lm_path) if resolved_lm_path is not None else None,
+                "nbest": ranked,
+            }
+            self.last_result = result
+            return result if return_details else text
+
+        if eff_beam > 1:
+            text = ctc_prefix_beam_decode(rows, pieces, beam_size=eff_beam, blank_id=blank_id)
+        else:
+            ids = [max(range(len(r)), key=lambda i: r[i]) for r in rows if r]
+            text = ctc_greedy_decode(ids, pieces, blank_id=blank_id)
+
+        result = {
+            "text": text,
+            "beam_size": eff_beam,
+            "lm_rescored": False,
+            "lm_weight": 0.0,
+            "word_bonus": 0.0,
+            "lm_path": None,
+            "nbest": [],
+        }
+        self.last_result = result
+        return result if return_details else text
+
+    def decode_log_probs(
+        self,
+        log_probs: Sequence[Sequence[float]],
+        *,
+        beam_size: int | None = None,
+        nbest_lm: bool | None = None,
+        lm_path: str | Path | None = None,
+        lm_weight: float | None = None,
+        word_bonus: float | None = None,
+        return_details: bool = False,
+    ) -> str | dict[str, Any]:
+        """Decode [T, V] CTC log-probs with pure Beam-K/greedy or opt-in N-best bigram LM rescoring."""
+        meta = getattr(self, "meta", None) or {}
+        default_beam = int(getattr(self, "beam_size_default", meta.get("beam_size_default", 8)))
+        eff_beam = int(default_beam if beam_size is None else beam_size)
+        use_nbest_lm = bool(getattr(self, "nbest_lm", False) if nbest_lm is None else nbest_lm)
+        eff_lm_weight = _validate_finite_float(
+            "lm_weight", getattr(self, "lm_weight", DEFAULT_LM_WEIGHT) if lm_weight is None else lm_weight
+        )
+        eff_word_bonus = _validate_finite_float(
+            "word_bonus", getattr(self, "word_bonus", DEFAULT_WORD_BONUS) if word_bonus is None else word_bonus
+        )
+        lm_pair = self._get_lm(lm_path) if use_nbest_lm else None
+        return self._decode_log_probs_impl(
+            log_probs,
+            eff_beam=eff_beam,
+            use_nbest_lm=use_nbest_lm,
+            eff_lm_weight=eff_lm_weight,
+            eff_word_bonus=eff_word_bonus,
+            lm_pair=lm_pair,
+            return_details=return_details,
+        )
+
+    def transcribe(
+        self,
+        audio,
+        sample_rate: int = SR,
+        beam_size: int | None = None,
+        nbest_lm: bool | None = None,
+        lm_path: str | Path | None = None,
+        lm_weight: float | None = None,
+        word_bonus: float | None = None,
+        return_details: bool = False,
+    ) -> str | dict[str, Any]:
         import numpy as np
 
-        eff_beam = int(self.beam_size_default if beam_size is None else beam_size)
+        meta = getattr(self, "meta", None) or {}
+        default_beam = int(getattr(self, "beam_size_default", meta.get("beam_size_default", 8)))
+        eff_beam = int(default_beam if beam_size is None else beam_size)
+        use_nbest_lm = bool(getattr(self, "nbest_lm", False) if nbest_lm is None else nbest_lm)
+        eff_lm_weight = _validate_finite_float(
+            "lm_weight", getattr(self, "lm_weight", DEFAULT_LM_WEIGHT) if lm_weight is None else lm_weight
+        )
+        eff_word_bonus = _validate_finite_float(
+            "word_bonus", getattr(self, "word_bonus", DEFAULT_WORD_BONUS) if word_bonus is None else word_bonus
+        )
+        lm_pair = self._get_lm(lm_path) if use_nbest_lm else None
+        resolved_lm_path = lm_pair[1] if lm_pair is not None else None
+
         samples, sr = _decode_audio_input(audio)
         if isinstance(audio, (list, tuple)) or hasattr(audio, "__array__"):
             sr = sample_rate
         if not samples:
-            return ""
+            empty_res: dict[str, Any] = {
+                "text": "",
+                "beam_size": eff_beam,
+                "lm_rescored": False,
+                "lm_weight": eff_lm_weight if use_nbest_lm else 0.0,
+                "word_bonus": eff_word_bonus if use_nbest_lm else 0.0,
+                "lm_path": str(resolved_lm_path) if resolved_lm_path is not None else None,
+                "nbest": [],
+            }
+            self.last_result = empty_res
+            return empty_res if return_details else ""
         pcm16 = resample_fir(samples, sr, SR) if sr != SR else samples
         frames, _ = extract_log_mel(pcm16)
         if not frames:
-            return ""
+            empty_res = {
+                "text": "",
+                "beam_size": eff_beam,
+                "lm_rescored": False,
+                "lm_weight": eff_lm_weight if use_nbest_lm else 0.0,
+                "word_bonus": eff_word_bonus if use_nbest_lm else 0.0,
+                "lm_path": str(resolved_lm_path) if resolved_lm_path is not None else None,
+                "nbest": [],
+            }
+            self.last_result = empty_res
+            return empty_res if return_details else ""
         mel = np.asarray(frames, dtype=np.float32)
         log_floor = math.log(LOG_FLOOR)
-        if (m_mean := self.meta.get("mel_mean")) and (m_inv := self.meta.get("mel_inv_std")):
+        if (m_mean := meta.get("mel_mean")) and (m_inv := meta.get("mel_inv_std")):
             mean_v = np.asarray(m_mean, dtype=np.float32)
             inv_v = np.asarray(m_inv, dtype=np.float32)
             mel = (mel - mean_v[None, :]) * inv_v[None, :]
             pad_vec = ((log_floor - mean_v) * inv_v).astype(np.float32)
         else:
             pad_vec = np.full((mel.shape[1],), log_floor, dtype=np.float32)
-        chunk_frames = int(self.meta.get("chunk_mel_frames", 32))
+        chunk_frames = int(meta.get("chunk_mel_frames", 32))
         caches = self.reset_caches()
         ids: list[int] = []
         lp_rows: list[list[float]] = []
         raw_len = len(mel)
         out_index = {name: idx for idx, name in enumerate(getattr(self, "_output_names", ()))}
+        collect_lp = eff_beam > 1 or use_nbest_lm
         for st in range(0, raw_len, chunk_frames):
             chunk = mel[st : st + chunk_frames]
             if len(chunk) < chunk_frames:
@@ -104,15 +399,65 @@ class EarONNX:
             lp_idx = out_index.get("log_probs", 0)
             log_probs = outs[lp_idx][0]
             caches = {k: outs[out_index.get(f"next_{k}", i + 1)] for i, k in enumerate(self._cache_names)}
-            if eff_beam > 1:
+            if collect_lp:
                 lp_rows.extend(log_probs.tolist())
             else:
                 ids.extend(int(x) for x in np.argmax(log_probs, axis=-1).tolist())
         keep = max(raw_len // 8, 1)
-        blank_id = int(getattr(self, "blank_id", self.meta.get("blank_id", 0)))
-        if eff_beam > 1:
-            return ctc_prefix_beam_decode(lp_rows[:keep], self.pieces, beam_size=eff_beam, blank_id=blank_id)
-        return ctc_greedy_decode(ids[:keep], self.pieces, blank_id=blank_id)
+        blank_id = int(getattr(self, "blank_id", meta.get("blank_id", 0)))
+        if not collect_lp:
+            text = ctc_greedy_decode(ids[:keep], self.pieces, blank_id=blank_id) if eff_beam == 1 else ""
+            res: dict[str, Any] = {
+                "text": text,
+                "beam_size": eff_beam,
+                "lm_rescored": False,
+                "lm_weight": 0.0,
+                "word_bonus": 0.0,
+                "lm_path": None,
+                "nbest": [],
+            }
+            self.last_result = res
+            return res if return_details else text
+        return self._decode_log_probs_impl(
+            lp_rows[:keep],
+            eff_beam=eff_beam,
+            use_nbest_lm=use_nbest_lm,
+            eff_lm_weight=eff_lm_weight,
+            eff_word_bonus=eff_word_bonus,
+            lm_pair=lm_pair,
+            return_details=return_details,
+        )
+
+    def transcribe_with_details(
+        self,
+        audio,
+        sample_rate: int = SR,
+        beam_size: int | None = None,
+        nbest_lm: bool | None = None,
+        lm_path: str | Path | None = None,
+        lm_weight: float | None = None,
+        word_bonus: float | None = None,
+    ) -> dict[str, Any]:
+        """Transcribe audio and return structured metadata including lm_rescored, lm_weight, and word_bonus."""
+        res = self.transcribe(
+            audio,
+            sample_rate=sample_rate,
+            beam_size=beam_size,
+            nbest_lm=nbest_lm,
+            lm_path=lm_path,
+            lm_weight=lm_weight,
+            word_bonus=word_bonus,
+            return_details=True,
+        )
+        assert isinstance(res, dict)
+        return res
 
 
-__all__ = ["EarONNX"]
+__all__ = [
+    "CompactBigramLM",
+    "DEFAULT_LM_FILENAME",
+    "DEFAULT_LM_WEIGHT",
+    "DEFAULT_WORD_BONUS",
+    "EarONNX",
+    "resolve_ear_lm_path",
+]
