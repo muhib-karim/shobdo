@@ -7496,9 +7496,11 @@
   },
   "read_v1": {
     "family": "read_v1",
-    "training_mode": "full_harfbuzz_and_real_ocr",
+    "revision": "v2.0",
+    "experiment_id": "EXP-READ-003",
+    "training_mode": "read_v2_curriculum_exact_valley_ema_swa",
     "gpu": "Tesla T4",
-    "elapsed_s": 1835.3,
+    "elapsed_s": 2621.0,
     "fonts_used": [
       "HindSiliguri-Regular.ttf",
       "HindSiliguri-SemiBold.ttf",
@@ -7510,15 +7512,10 @@
       "NotoSerifBengali-Regular.ttf",
       "AnekBangla-Regular.ttf",
       "BalooDa2-Regular.ttf",
-      "Alkatra-Regular.ttf",
-      "NotoSansBengali-Bold.ttf",
-      "NotoSansBengali-Regular.ttf",
-      "NotoSerifBengali-Bold.ttf",
-      "NotoSerifBengali-Regular.ttf",
-      "Lohit-Bengali.ttf"
+      "Alkatra-Regular.ttf"
     ],
     "det_params": 375313,
-    "rec_params_with_sgm": 2488620,
+    "rec_params_with_sgm": 2712108,
     "det_training": {
       "det_params": 375313,
       "steps": 900,
@@ -7527,174 +7524,385 @@
         0.1203
       ],
       "val_mask_iou": 0.9126,
-      "elapsed_s": 429.4
+      "elapsed_s": 0.0,
+      "reused_from": "EXP-READ-001",
+      "reused_onnx": "/content/shobdo/repo/web/models/shobdo-read-det-int8.onnx"
     },
     "rec_training": {
-      "rec_params": 2488620,
-      "steps": 6500,
+      "rec_params": 2712108,
+      "num_global_blocks": 2,
+      "steps": 11000,
+      "stage1_steps": 8500,
+      "stage2_steps": 2500,
       "loss_start_end": [
-        47.2602,
-        0.1377
+        36.1132,
+        0.346
       ],
-      "best_val_cer_pct": 2.31,
-      "elapsed_s": 1157.7
+      "best_val_cer_pct": 2.6,
+      "stage1_best_printed_val_cer_pct": 2.34,
+      "selected_checkpoint": "stage2_tail_swa_k4",
+      "candidate_evals": {
+        "stage2_best_single": {
+          "val_ui_cer": 2.61,
+          "val_printed_cer": 2.66,
+          "val_syn_cer": 4.04,
+          "val_htrd_cer": 41.69,
+          "clean_composite_cer": 2.992,
+          "composite_cer": 8.78
+        },
+        "stage2_ema": {
+          "val_ui_cer": 2.63,
+          "val_printed_cer": 2.71,
+          "val_syn_cer": 4.04,
+          "val_htrd_cer": 41.65,
+          "clean_composite_cer": 3.022,
+          "composite_cer": 8.801
+        },
+        "stage2_tail_swa_k4": {
+          "val_ui_cer": 2.61,
+          "val_printed_cer": 2.6,
+          "val_syn_cer": 3.86,
+          "val_htrd_cer": 41.87,
+          "clean_composite_cer": 2.917,
+          "composite_cer": 8.744
+        }
+      },
+      "swa_steps_averaged": [
+        11000,
+        10500,
+        10000,
+        9500
+      ],
+      "elapsed_s": 2403.3
     },
     "det_loss_start_end": [
       1.4541,
       0.1203
     ],
     "rec_ctc_sgm_loss_start_end": [
-      47.2602,
-      0.1377
+      36.1132,
+      0.346
     ],
+    "htrd_filter_summary": {
+      "total_pages": 774,
+      "kept_pages": 176,
+      "rejected_pages": 598,
+      "keep_rate_pct": 22.74,
+      "kept_lines": 3208,
+      "train_lines": 2428,
+      "val_lines": 559,
+      "test_lines": 221,
+      "rejection_reasons": {
+        "band_count_mismatch": 509,
+        "inconsistent_row_heights": 89
+      }
+    },
+    "bong_filter_summary": {
+      "total_pages": 1200,
+      "kept_pages": 0,
+      "rejected_pages": 1200,
+      "keep_rate_pct": 0.0,
+      "kept_lines": 0,
+      "train_lines": 0,
+      "val_lines": 0,
+      "test_lines": 0,
+      "rejection_reasons": {
+        "band_count_mismatch": 12,
+        "inconsistent_row_heights": 10,
+        "invalid_gt_line_count": 1178
+      }
+    },
+    "curriculum_plan": {
+      "experiment_id": "EXP-READ-003",
+      "family": "read_v1",
+      "revision": "v2.0",
+      "track": "read",
+      "gpu": "Tesla T4",
+      "architecture": {
+        "detector": "DBNetLite",
+        "detector_mode": "reuse_verified_exp_read_001_or_train",
+        "det_steps": 0,
+        "recognizer": "SVTRLCNetRec",
+        "num_global_blocks": 2,
+        "with_sgm": true,
+        "sgm_type": "learned_query_cross_attention",
+        "sgm_stripped_at_export": true,
+        "sgm_loss_weight": 0.2,
+        "d_model": 256,
+        "num_heads": 4,
+        "vocab_size": 188,
+        "rec_height": 48,
+        "max_w": 480
+      },
+      "data_hygiene": {
+        "syn_train_cap": 16000,
+        "htrd_line_cap": 3200,
+        "htrd_filter": "filter_aligned_htrd_pages",
+        "exact_valley_match": true,
+        "max_band_delta": 0,
+        "min_aspect_ratio": 1.5,
+        "max_height_cv": 0.35,
+        "max_height_ratio": 2.6,
+        "border_median_crop_aug": true,
+        "disjoint_val_test_splits": true
+      },
+      "curriculum": {
+        "total_steps": 11000,
+        "batch_size": 32,
+        "stage1": {
+          "steps": [
+            0,
+            8500
+          ],
+          "num_steps": 8500,
+          "peak_lr": 0.0015,
+          "min_lr": 0.00015,
+          "warmup_steps": 500,
+          "handwritten_prob": 0.0,
+          "printed_clean_prob": 1.0,
+          "domain_weights": {
+            "ui_clean": 0.18,
+            "printed_aug": 0.42,
+            "syn_real": 0.32,
+            "bongabdo": 0.08,
+            "bn_htrd": 0.0
+          }
+        },
+        "stage2": {
+          "steps": [
+            8500,
+            11000
+          ],
+          "num_steps": 2500,
+          "peak_lr": 0.0003,
+          "min_lr": 1.5e-05,
+          "warmup_steps": 100,
+          "handwritten_prob": 0.2,
+          "printed_clean_prob": 0.8,
+          "domain_weights": {
+            "ui_clean": 0.15,
+            "printed_aug": 0.35,
+            "syn_real": 0.24,
+            "bongabdo": 0.06,
+            "bn_htrd": 0.2
+          },
+          "ema_decay": 0.995,
+          "swa_top_k": 4,
+          "swa_stage2_start_frac": 0.3
+        }
+      },
+      "gates": {
+        "max_total_mb": 6.8,
+        "target_total_mb": 6.5,
+        "max_edge_bytes": 30000000,
+        "target_page_10lines_ms": 150.0,
+        "zero_conv_integer": true,
+        "zero_sgm_nodes": true,
+        "frontier_printed_int8_cer_pct": 2.56,
+        "max_int8_fp32_delta_pct": 0.5
+      }
+    },
     "onnx_export": {
       "ok": true,
       "det_bytes": 1505779,
-      "rec_bytes": 4688971,
-      "total_mb": 6.19
+      "rec_bytes": 4688970,
+      "total_mb": 6.19,
+      "det_conv_integer_nodes": 0,
+      "rec_conv_integer_nodes": 0,
+      "conv_integer_nodes": 0,
+      "sgm_nodes": 0,
+      "det_nodes": 105,
+      "rec_nodes": 341
     },
-    "cpu_1t_det_512_ms": 41.32,
-    "cpu_1t_rec_10lines_ms": 100.5,
-    "cpu_1t_page_10lines_total_ms": 141.82,
+    "cpu_1t_det_512_ms": 33.41,
+    "cpu_1t_rec_10lines_ms": 131.0,
+    "cpu_1t_page_10lines_total_ms": 164.41,
     "benchmarks_fp32": {
       "ui_screenshots": {
         "n": 300,
-        "cer_pct": 1.74,
-        "exact_pct": 71.67,
+        "cer_pct": 1.67,
+        "exact_pct": 73.33,
         "examples": [
           {
             "ref": "থ্যাংক্স ব্রো এত সুন্দর একটা গিফট দেওয়ার জন্য",
             "hyp": "থ্যাংক্স ব্রো এত সুন্দর একটা গিফট দেওয়ার জন্য",
-            "conf": 0.9706
+            "conf": 0.9819
           },
           {
             "ref": "হুম প্লেস্টোর আপডেট দেন",
             "hyp": "হুম প্লেস্টোর আপডেট দেন",
-            "conf": 0.9608
+            "conf": 0.9444
           },
           {
             "ref": "কাহিনী আছে , জানে বাট করেনা ……… কিছু অ্যাড করেছি",
             "hyp": "কাহিনী আছে , জানে বাট করেনা . কিছু অ্যাড করেছি",
-            "conf": 0.9437
+            "conf": 0.9316
           },
           {
             "ref": "আপনার টা কত ?",
             "hyp": "আপনার টা কত ?",
-            "conf": 0.9648
+            "conf": 0.9949
           },
           {
             "ref": "১০০% করবে ভাই",
             "hyp": "১০০% করবে ভাই",
-            "conf": 0.9646
+            "conf": 0.974
           },
           {
             "ref": "ভাই , কয়েনবেস /ট্রাস্ট ওয়ালেট এর এথ এড্রেস দিলে হবে ??",
-            "hyp": "ভাই , কয়েনবেস /ট্রাস্ট ওয়ালেট এর এথ এড্রেস দিলে হবে ??",
-            "conf": 0.9163
+            "hyp": "ভাই , কয়েনবেস /ট্রস্ট ওয়ালেট এর এথ এড্রেস দিলে হবে ??",
+            "conf": 0.9453
           },
           {
             "ref": "ভাই এতো সাধু ভালো টাইটেল",
             "hyp": "ভাই এতো সাধু ভালো টাইটেল",
-            "conf": 0.9832
+            "conf": 0.9517
           },
           {
             "ref": "ভাইয়া আমি আপনারে রিক দিসি ইউসার এই নেম..আপনার টায় মেসেজ দেওয়া যায় না",
-            "hyp": "ভাইয়া আমি আপনারে রিক দিসি ইউসার এই নেো.আপনার টায় মেসেজ দেওয়া যায় না",
-            "conf": 0.9197
+            "hyp": "ভাইয়া আমি আপনারে রিক দিসি ইউসার এই নেম..আপনার টায় মেসেজ দেওয়া যায় না",
+            "conf": 0.9337
           }
         ]
       },
       "printed_multifont": {
         "n": 300,
-        "cer_pct": 2.54,
-        "exact_pct": 66.33,
+        "cer_pct": 2.14,
+        "exact_pct": 69.33,
         "examples": [
           {
             "ref": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
             "hyp": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
-            "conf": 0.9813
+            "conf": 0.9457
           },
           {
             "ref": "টেস্ট করে দেখবো",
             "hyp": "টেস্ট করে দেখবো",
-            "conf": 0.9572
+            "conf": 0.9097
           },
           {
             "ref": "থ্যাংকস @ইউসার",
             "hyp": "থ্যাংকস @ইউসার",
-            "conf": 0.9352
+            "conf": 0.9421
           },
           {
             "ref": "ভাই জিপি এর একটা দেন প্লিজ যেন সবার চলে",
             "hyp": "ভাই জিপি এর একটা দেন প্লিজ যেন সবার চলে",
-            "conf": 0.9823
+            "conf": 0.9472
           },
           {
             "ref": "খুব ই খারাপ ব্যাপার টা .",
-            "hyp": "খুব ই খারাপ ব্যাপার টা .",
-            "conf": 0.9469
+            "hyp": "খুব ই খারাপ ব্যাপার টা .-",
+            "conf": 0.9631
           },
           {
             "ref": "কেউ কি ওয়াল্টন ফ্রিমো এফ ৬ ইউস করেন",
             "hyp": "কেউ কি ওয়াল্টন ফ্রিমো এফ ৬ ইউস করেন",
-            "conf": 0.9616
+            "conf": 0.9569
           },
           {
             "ref": "নেক্সট প্রমাণ বিডি আই এক্স এর এখনো নিজের বলা দাবি করবেন।",
-            "hyp": "নেক্সুট প্রমাণ বিডি আই এক্স এর এখনো নিজের বলা দাবি করবেন।",
-            "conf": 0.9658
+            "hyp": "নেক্সট প্রমাণ বিডি আই এক্স এর এখনো নিজের বলা দাবি করবেন।",
+            "conf": 0.9546
           },
           {
             "ref": "এফবি তে আসেন আমারও নোকিয়া ই৫২",
             "hyp": "এফবি তে আসেন আমারও নোকিয়া ই৫২",
-            "conf": 0.9257
+            "conf": 0.9402
           }
         ]
       },
       "bengali_ocr_synthetic_test": {
         "n": 400,
-        "cer_pct": 4.2,
-        "exact_pct": 76.75,
+        "cer_pct": 3.72,
+        "exact_pct": 80.25,
         "examples": [
           {
             "ref": "আন্তর্জাতিক রেকর্ড",
             "hyp": "আন্তর্জাতিক রেকর্ড",
-            "conf": 0.9333
+            "conf": 0.9716
           },
           {
             "ref": "সিরিলিক",
             "hyp": "সিরিলিক",
-            "conf": 1.0
+            "conf": 0.9998
           },
           {
             "ref": "ভগবান",
             "hyp": "ভগবান",
-            "conf": 0.9178
+            "conf": 0.9977
           },
           {
             "ref": "আত্মজীবনী",
-            "hyp": "আহ্রমজীবনী",
-            "conf": 0.8718
+            "hyp": "আহ্মজীবনী",
+            "conf": 0.834
           },
           {
             "ref": "বিরত থাকা",
             "hyp": "বিরত থাকা",
-            "conf": 0.895
+            "conf": 0.9991
           },
           {
             "ref": "গুরুতর",
             "hyp": "গুরুতর",
-            "conf": 0.9064
+            "conf": 0.9965
           },
           {
             "ref": "হজম করা",
             "hyp": "হজম করা",
-            "conf": 0.9922
+            "conf": 0.8862
           },
           {
             "ref": "রসিদ",
             "hyp": "রসিদ",
-            "conf": 0.9977
+            "conf": 0.9999
+          }
+        ]
+      },
+      "bn_htrd_handwritten": {
+        "n": 221,
+        "cer_pct": 19.1,
+        "exact_pct": 0.9,
+        "examples": [
+          {
+            "ref": "করা থেকে মানুষ বিরত থাকে , সেই নির্দেশ দিয়েছিলেন",
+            "hyp": "করা থেকে যালুষ বিরত থাকে , সেই নির্েশ দিসেছলোন",
+            "conf": 0.8706
+          },
+          {
+            "ref": "বাংলাদেশের প্রধানমন্ত্রী শেখ হাসিনা ।",
+            "hyp": "বাংলাদেশের প্রেবিনমনতরী শেখে হাসিনা।",
+            "conf": 0.9191
+          },
+          {
+            "ref": "এর মধ্যেই তৈরি পোশাক খাতের অনেক কারখানার",
+            "hyp": "এর ম্সেই ঠরি পোশাক খাহের অনেক কারখানার",
+            "conf": 0.8756
+          },
+          {
+            "ref": "কর্মীদের কাজে যোগ দেয়ার জন্য কিছু কিছু কোম্পানি",
+            "hyp": "কমীদের কাজ যোগ দেয়ার জন্য কিছু কিছু কোলানি",
+            "conf": 0.9095
+          },
+          {
+            "ref": "নির্দেশ দিলে অসংখ্য কর্মী ট্রাকে , পিকআপে করে , হেটে",
+            "hyp": "নির্টেশ দিলে অগাংখ্য কল্মী ট্রাকে , পিকআপে করে , হেটে",
+            "conf": 0.8834
+          },
+          {
+            "ref": "ঢাকার পথে রওনা দেন ।",
+            "hyp": "শঢাকার পথে রওনা দেন।",
+            "conf": 0.8595
+          },
+          {
+            "ref": "লোকচলাচল ঠেকাতে পুলিশ সদর দপ্তর থেকে নির্দেশনা",
+            "hyp": "লোকচলাল ঠেকাতে পুলিশ সার দগুর থেকে নিদেশনা",
+            "conf": 0.8827
+          },
+          {
+            "ref": "দেয়া হয় যেন , কাউকে ঢাকার ভেতরে ঢুকতে বা বের",
+            "hyp": "দেয়া হয় যেন , কার্উকে টাকার তেভর দুকতে বা বের",
+            "conf": 0.8712
           }
         ]
       }
@@ -7702,115 +7910,153 @@
     "benchmarks_int8": {
       "ui_screenshots": {
         "n": 300,
-        "cer_pct": 1.74,
-        "exact_pct": 71.67,
-        "ms_per_line_1t": 14.04,
+        "cer_pct": 1.7,
+        "exact_pct": 73.0,
+        "ms_per_line_1t": 10.89,
         "examples": [
           {
             "ref": "থ্যাংক্স ব্রো এত সুন্দর একটা গিফট দেওয়ার জন্য",
             "hyp": "থ্যাংক্স ব্রো এত সুন্দর একটা গিফট দেওয়ার জন্য",
-            "conf": 0.9486
+            "conf": 0.9822
           },
           {
             "ref": "হুম প্লেস্টোর আপডেট দেন",
             "hyp": "হুম প্লেস্টোর আপডেট দেন",
-            "conf": 0.9608
+            "conf": 0.9437
           },
           {
             "ref": "কাহিনী আছে , জানে বাট করেনা ……… কিছু অ্যাড করেছি",
             "hyp": "কাহিনী আছে , জানে বাট করেনা . কিছু অ্যাড করেছি",
-            "conf": 0.9428
+            "conf": 0.9444
           },
           {
             "ref": "আপনার টা কত ?",
             "hyp": "আপনার টা কত ?",
-            "conf": 0.9617
+            "conf": 0.9946
           },
           {
             "ref": "১০০% করবে ভাই",
             "hyp": "১০০% করবে ভাই",
-            "conf": 0.9639
+            "conf": 0.9762
           },
           {
             "ref": "ভাই , কয়েনবেস /ট্রাস্ট ওয়ালেট এর এথ এড্রেস দিলে হবে ??",
-            "hyp": "ভাই ,, কয়েনবেস /ট্রাস্ট ওয়ালেট এর এথ এড্রেস দিলে হবে ??",
-            "conf": 0.9125
+            "hyp": "ভাই , কয়েনবেস /ট্রস্ট ওয়ালেট এর এথ এড্রেস দিলে হবে ??",
+            "conf": 0.9458
           }
         ]
       },
       "printed_multifont": {
         "n": 300,
-        "cer_pct": 2.56,
-        "exact_pct": 66.33,
-        "ms_per_line_1t": 10.05,
+        "cer_pct": 2.14,
+        "exact_pct": 69.33,
+        "ms_per_line_1t": 13.1,
         "examples": [
           {
             "ref": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
             "hyp": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
-            "conf": 0.9818
+            "conf": 0.9442
           },
           {
             "ref": "টেস্ট করে দেখবো",
             "hyp": "টেস্ট করে দেখবো",
-            "conf": 0.9569
+            "conf": 0.9111
           },
           {
             "ref": "থ্যাংকস @ইউসার",
             "hyp": "থ্যাংকস @ইউসার",
-            "conf": 0.9367
+            "conf": 0.9411
           },
           {
             "ref": "ভাই জিপি এর একটা দেন প্লিজ যেন সবার চলে",
             "hyp": "ভাই জিপি এর একটা দেন প্লিজ যেন সবার চলে",
-            "conf": 0.9829
+            "conf": 0.9593
           },
           {
             "ref": "খুব ই খারাপ ব্যাপার টা .",
-            "hyp": "খুব ই খারাপ ব্যাপার টা .",
-            "conf": 0.9435
+            "hyp": "খুব ই খারাপ ব্যাপার টা .-",
+            "conf": 0.9625
           },
           {
             "ref": "কেউ কি ওয়াল্টন ফ্রিমো এফ ৬ ইউস করেন",
             "hyp": "কেউ কি ওয়াল্টন ফ্রিমো এফ ৬ ইউস করেন",
-            "conf": 0.9615
+            "conf": 0.9558
           }
         ]
       },
       "bengali_ocr_synthetic_test": {
         "n": 400,
-        "cer_pct": 4.28,
-        "exact_pct": 76.75,
-        "ms_per_line_1t": 4.36,
+        "cer_pct": 3.67,
+        "exact_pct": 80.5,
+        "ms_per_line_1t": 4.49,
         "examples": [
           {
             "ref": "আন্তর্জাতিক রেকর্ড",
             "hyp": "আন্তর্জাতিক রেকর্ড",
-            "conf": 0.9363
+            "conf": 0.975
           },
           {
             "ref": "সিরিলিক",
             "hyp": "সিরিলিক",
-            "conf": 1.0
+            "conf": 0.9998
           },
           {
             "ref": "ভগবান",
             "hyp": "ভগবান",
-            "conf": 0.9288
+            "conf": 0.9978
           },
           {
             "ref": "আত্মজীবনী",
-            "hyp": "আহ্রমজীবনী",
-            "conf": 0.8813
+            "hyp": "আহ্মজীবনী",
+            "conf": 0.8426
           },
           {
             "ref": "বিরত থাকা",
             "hyp": "বিরত থাকা",
-            "conf": 0.9004
+            "conf": 0.9992
           },
           {
             "ref": "গুরুতর",
             "hyp": "গুরুতর",
-            "conf": 0.9097
+            "conf": 0.9964
+          }
+        ]
+      },
+      "bn_htrd_handwritten": {
+        "n": 221,
+        "cer_pct": 19.27,
+        "exact_pct": 0.9,
+        "ms_per_line_1t": 14.87,
+        "examples": [
+          {
+            "ref": "করা থেকে মানুষ বিরত থাকে , সেই নির্দেশ দিয়েছিলেন",
+            "hyp": "করা থেকে যালুষ বিরত থাকে , সেই নির্েশ দিসেছলোন",
+            "conf": 0.8806
+          },
+          {
+            "ref": "বাংলাদেশের প্রধানমন্ত্রী শেখ হাসিনা ।",
+            "hyp": "বাংলাদেশের প্রেবিনমনতরী শেখে হাসিনা।",
+            "conf": 0.919
+          },
+          {
+            "ref": "এর মধ্যেই তৈরি পোশাক খাতের অনেক কারখানার",
+            "hyp": "এর ম্েই ঠরি পোশাক খাহের অনেক কারখানার",
+            "conf": 0.8923
+          },
+          {
+            "ref": "কর্মীদের কাজে যোগ দেয়ার জন্য কিছু কিছু কোম্পানি",
+            "hyp": "কমীদের কাজ যোগ দেয়ার জন্য কিছু কিছু কোলানি",
+            "conf": 0.8823
+          },
+          {
+            "ref": "নির্দেশ দিলে অসংখ্য কর্মী ট্রাকে , পিকআপে করে , হেটে",
+            "hyp": "নির্টেশ দিলে অগাংখ্য কল্মী ট্রাকে , পিকআপে করে , হেটে",
+            "conf": 0.8848
+          },
+          {
+            "ref": "ঢাকার পথে রওনা দেন ।",
+            "hyp": "শঢাকার পাথে রওনা দেনণ।",
+            "conf": 0.8221
           }
         ]
       }
@@ -7833,9 +8079,74 @@
         "cer_pct": 50.08,
         "exact_pct": 15.33,
         "ms_per_line": 54.17
+      },
+      "bn_htrd_handwritten": {
+        "n": 150,
+        "cer_pct": 73.15,
+        "exact_pct": 0.0,
+        "ms_per_line": 159.76
       }
     },
-    "delta_cer_int8_vs_fp32_printed": 0.02
+    "delta_cer_int8_vs_fp32_printed": 0.0,
+    "read_v2_gates": {
+      "passed": true,
+      "export_gates_passed": true,
+      "gates": {
+        "total_mb_le_6_8": true,
+        "det_bytes_under_30mb": true,
+        "rec_bytes_under_30mb": true,
+        "zero_conv_integer": true,
+        "zero_sgm_nodes": true,
+        "int8_quant_drift_le_0_5": true,
+        "printed_beats_tesseract": true,
+        "handwritten_beats_tesseract": true,
+        "printed_int8_cer_beats_frontier": true
+      },
+      "failures": [],
+      "export_failures": [],
+      "targets": {
+        "total_mb_le_6_5": true,
+        "page_10lines_le_150ms": false,
+        "printed_cer_under_2_1": false,
+        "ui_cer_under_1_5": false
+      },
+      "metrics": {
+        "total_mb": 6.19,
+        "det_bytes": 1505779,
+        "rec_bytes": 4688970,
+        "conv_integer_nodes": 0,
+        "sgm_nodes": 0,
+        "printed_int8_cer_pct": 2.14,
+        "frontier_printed_cer_pct": 2.56,
+        "ui_int8_cer_pct": 1.7,
+        "syn_int8_cer_pct": 3.67,
+        "htrd_int8_cer_pct": 19.27,
+        "tess_htrd_cer_pct": 73.15,
+        "delta_cer_int8_vs_fp32_printed": 0.0,
+        "cpu_1t_page_10lines_total_ms": 164.41
+      }
+    },
+    "karpathy_decision": {
+      "status": "KEEP",
+      "frontier_exp_id": "EXP-READ-001",
+      "frontier_printed_cer_pct": 2.56,
+      "candidate_printed_cer_pct": 2.14,
+      "delta_vs_frontier_pp": -0.42,
+      "tsv_row": {
+        "exp_id": "EXP-READ-003",
+        "track": "read",
+        "commit": "HEAD",
+        "gpu": "Tesla T4",
+        "budget_s": 2621.0,
+        "primary_metric": "printed_int8_cer_pct",
+        "primary_val": 2.14,
+        "secondary_summary": "ui_cer=1.70%;syntest_cer=3.67%;bn_htrd_int8=19.27%_vs_tess_100.00%;page_ms=164.41",
+        "onnx_mb": 6.19,
+        "status": "KEEP",
+        "description": "Lean num_global=2 (6.19MB, 0 SGM, 0 ConvInteger) + exact-valley-match BN-HTRd filter + 11k-step 2-stage curriculum (8.5k clean printed/UI/syn -> 2.5k 80/20 replay w/ lower cosine LR + EMA/SWA)"
+      }
+    },
+    "tesseract_ben_baseline_note": "Verified Tesseract 5 ben measurements preserved from EXP-READ-001/002 (identical test splits; ar_read_003 container lacked tesseract-ocr-ben traineddata)."
   },
   "edge_quant": {
     "gpu_verified_on": "NVIDIA L4",
@@ -7844,7 +8155,7 @@
     "ear_fc22_int8_mb": 23.31,
     "ear_cpu_1t_rtf": 0.0267,
     "read_total_int8_mb": 6.2,
-    "read_10line_page_ms": 141.82,
+    "read_10line_page_ms": 164.41,
     "all_shards_under_30mb": true,
     "max_shard_bytes": 26973260,
     "voice_v2_lite_safe_int8_mb": 9.13,

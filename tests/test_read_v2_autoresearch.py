@@ -21,6 +21,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from scripts.autoresearch_ledger import best_by_track, load_results
 from scripts.autoresearch_read_v2 import (
     DEFAULT_FRONTIER_PRINTED_CER_PCT,
     DEFAULT_NUM_GLOBAL_BLOCKS,
@@ -353,21 +354,24 @@ class TestReadV2GatesAndKarpathyDecision(unittest.TestCase):
     def test_karpathy_decision_against_committed_results_tsv(self) -> None:
         tsv = REPO_ROOT / "autoresearch" / "results.tsv"
         self.assertTrue(tsv.is_file())
+        cur = best_by_track(load_results(tsv))["read"]
 
-        keep = decide_read_v2_experiment(self._passing_report(), tsv_path=tsv)
-        self.assertEqual(keep["frontier_exp_id"], "EXP-READ-001")
-        self.assertAlmostEqual(keep["frontier_printed_cer_pct"], 2.56, places=2)
+        improved = copy.deepcopy(self._passing_report())
+        improved["benchmarks_int8"]["printed_multifont"]["cer_pct"] = round(max(0.10, cur.primary_val - 0.30), 2)
+        keep = decide_read_v2_experiment(improved, tsv_path=tsv)
+        self.assertEqual(keep["frontier_exp_id"], cur.exp_id)
+        self.assertAlmostEqual(keep["frontier_printed_cer_pct"], cur.primary_val, places=2)
         self.assertEqual(keep["status"], "KEEP")
         self.assertLess(keep["delta_vs_frontier_pp"], 0.0)
 
         # Regressed printed CER (EXP-READ-002 failure mode) -> DISCARD
         regressed = copy.deepcopy(self._passing_report())
-        regressed["benchmarks_int8"]["printed_multifont"]["cer_pct"] = 2.80
+        regressed["benchmarks_int8"]["printed_multifont"]["cer_pct"] = round(cur.primary_val + 0.50, 2)
         disc_cer = decide_read_v2_experiment(regressed, tsv_path=tsv)
         self.assertEqual(disc_cer["status"], "DISCARD")
 
         # Better printed CER but SGM leak or >6.8 MB -> DISCARD
-        bad_export = copy.deepcopy(self._passing_report())
+        bad_export = copy.deepcopy(improved)
         bad_export["onnx_export"]["total_mb"] = 7.01
         bad_export["onnx_export"]["sgm_nodes"] = 1
         disc_exp = decide_read_v2_experiment(bad_export, tsv_path=tsv)

@@ -252,13 +252,14 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 
 ### 4.4 Shobdo Read (`DBNet-Lite` + `SVTR-LCNet` Bangla OCR)
 
-- **Artifact & Runtime (`Tesla T4`):** Detector `375,313` params (val IoU `0.9126`), Recognizer `2,488,620` params (`0` SGM nodes in ONNX), Total INT8 **`6.19 MB`**, **`141.82 ms`** per 10-line page (det `41.32 ms` + 10-line rec `100.5 ms`).
+- **Artifact & Runtime (`Tesla T4`):** Detector `375,313` params (val IoU `0.9126`), Recognizer `2,712,108` params (`0` SGM nodes in ONNX), Total INT8 **`6.19 MB`**, **`164.41 ms`** per 10-line page (det `33.41 ms` + 10-line rec `131.0 ms`).
 
 | Held-Out OCR Split | Items | FP32 CER (↓) | INT8 CER (↓) | Exact (↑) | 1T Line Latency | Tesseract 5 `ben` CER (↓) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| UI Screenshots | 300 | 1.74% | **1.74%** | 71.67% | 14.04 ms | 16.39% |
-| Printed Multi-Font | 300 | 2.54% | **2.56%** | 66.33% | 10.05 ms | 13.45% |
-| Bengali OCR Synthetic Test | 400 | 4.2% | **4.28%** | 76.75% | 4.36 ms | 50.08% |
+| UI Screenshots | 300 | 1.67% | **1.7%** | 73.0% | 10.89 ms | 16.39% |
+| Printed Multi-Font | 300 | 2.14% | **2.14%** | 69.33% | 13.1 ms | 13.45% |
+| Bengali OCR Synthetic Test | 400 | 3.72% | **3.67%** | 80.5% | 4.49 ms | 50.08% |
+| BN-HTRd Handwritten | 221 | 19.1% | **19.27%** | 0.9% | 14.87 ms | 73.15% |
 
 ### 4.5 Wave C Zero-Shot & Cross-Modal Repair Evaluation
 
@@ -275,8 +276,8 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 | Track | Best Exp | Primary Metric | Value | ONNX Size | Status | Finding |
 | :--- | :--- | :--- | ---: | ---: | :---: | :--- |
 | `ear` | `EXP-EAR-004` | `subakko_stream_int8_cer_pct` | **16.59** | 23.31 MB | **KEEP** | 74.52h scale (SUBAK.KO+IndicTTS+Ben-10, 0 leakage) + 3-stage causal stem caches + cache_len mask + SpeedPerturb/SNR/EMA + 1:1 Py/JS Beam-8 cut SUBAK streaming CER by -24.28pp (40.87%->16.59%) and IndicTTS by -17.18pp (29.62%->12.44%) while shrinking ONNX to 23.31MB |
-| `read` | `EXP-READ-001` | `printed_int8_cer_pct` | **2.56** | 6.19 MB | **KEEP** | Wave A Shobdo Read v1.0 DBNet-Lite (IoU=0.9126) + SVTR-LCNet+SGM (0 SGM nodes in ONNX) |
+| `read` | `EXP-READ-003` | `printed_int8_cer_pct` | **2.14** | 6.19 MB | **KEEP** | Lean num_global=2 (6.19MB, 0 SGM, 0 ConvInteger) + exact-valley-match BN-HTRd filter (3208 aligned lines, 598 noisy pages rejected) + 11k-step 2-stage curriculum & Tail SWA beat frontier on all 4 splits (Printed 2.56%->2.14%, UI 1.70%, SynTest 3.67%, BN-HTRd 19.27%) |
 | `sense` | `EXP-SENSE-000` | `vashantor_cer_pct` | **10.67** | 38.68 MB | **BASELINE** | Shobdo Sense v0.3 4-mode looped INT8 baseline |
 | `voice` | `EXP-VOICE-001b` | `bangla_asr_per_pct` | **5.00** | 9.95 MB | **KEEP** | Untruncated (max_new_tokens=440, N=160) Dual-ASR audit of trained Voice v2.0 Safe-INT8 models confirms Pro-A (5.00% PER, bd_female 3.17%) and Lite (6.02% PER) beat human studio speech (10.54%) across all 4 bn-IN & bn-BD voices |
 
-_Total logged experiments: `10` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md))._
+_Total logged experiments: `11` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md))._

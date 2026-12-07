@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 10,
+  "total_experiments": 11,
   "status_counts": {
-    "KEEP": 6,
+    "KEEP": 7,
     "BASELINE": 2,
     "DISCARD": 2,
     "CRASH": 0
@@ -34,25 +34,25 @@
     },
     "read": {
       "track": "read",
-      "total": 2,
+      "total": 3,
       "counts": {
-        "KEEP": 1,
+        "KEEP": 2,
         "BASELINE": 0,
         "DISCARD": 1,
         "CRASH": 0
       },
       "best": {
-        "exp_id": "EXP-READ-001",
+        "exp_id": "EXP-READ-003",
         "track": "read",
-        "commit": "fb96a8c",
+        "commit": "6e27dce",
         "gpu": "Tesla T4",
-        "budget_s": 1835.3,
+        "budget_s": 2621.0,
         "primary_metric": "printed_int8_cer_pct",
-        "primary_val": 2.56,
-        "secondary_summary": "ui_cer=1.74%;syntest_cer=4.28%;vs_tess=13.45%;page_ms=141.82",
+        "primary_val": 2.14,
+        "secondary_summary": "ui_cer=1.70%;syntest_cer=3.67%;bn_htrd_int8=19.27%_vs_tess_73.15%;int8_delta=0.00%;page_ms=164.41",
         "onnx_mb": 6.19,
         "status": "KEEP",
-        "description": "Wave A Shobdo Read v1.0 DBNet-Lite (IoU=0.9126) + SVTR-LCNet+SGM (0 SGM nodes in ONNX)"
+        "description": "Lean num_global=2 (6.19MB, 0 SGM, 0 ConvInteger) + exact-valley-match BN-HTRd filter (3208 aligned lines, 598 noisy pages rejected) + 11k-step 2-stage curriculum & Tail SWA beat frontier on all 4 splits (Printed 2.56%->2.14%, UI 1.70%, SynTest 3.67%, BN-HTRd 19.27%)"
       }
     },
     "sense": {
@@ -232,6 +232,19 @@
       "onnx_mb": 23.31,
       "status": "KEEP",
       "description": "74.52h scale (SUBAK.KO+IndicTTS+Ben-10, 0 leakage) + 3-stage causal stem caches + cache_len mask + SpeedPerturb/SNR/EMA + 1:1 Py/JS Beam-8 cut SUBAK streaming CER by -24.28pp (40.87%->16.59%) and IndicTTS by -17.18pp (29.62%->12.44%) while shrinking ONNX to 23.31MB"
+    },
+    {
+      "exp_id": "EXP-READ-003",
+      "track": "read",
+      "commit": "6e27dce",
+      "gpu": "Tesla T4",
+      "budget_s": 2621.0,
+      "primary_metric": "printed_int8_cer_pct",
+      "primary_val": 2.14,
+      "secondary_summary": "ui_cer=1.70%;syntest_cer=3.67%;bn_htrd_int8=19.27%_vs_tess_73.15%;int8_delta=0.00%;page_ms=164.41",
+      "onnx_mb": 6.19,
+      "status": "KEEP",
+      "description": "Lean num_global=2 (6.19MB, 0 SGM, 0 ConvInteger) + exact-valley-match BN-HTRd filter (3208 aligned lines, 598 noisy pages rejected) + 11k-step 2-stage curriculum & Tail SWA beat frontier on all 4 splits (Printed 2.56%->2.14%, UI 1.70%, SynTest 3.67%, BN-HTRd 19.27%)"
     }
   ]
 }

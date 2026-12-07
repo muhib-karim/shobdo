@@ -180,16 +180,16 @@
           },
           {
             "filename": "shobdo-read-rec-int8.onnx",
-            "bytes": 4688971,
-            "sha256": "4e9dd986d7711b5b1612b5863284c08c912f7ae97facf4acb43fbaaecea54db4",
+            "bytes": 4688970,
+            "sha256": "cfacd7610e1b729f6f3add0cf1266a1de1c8b3fed2a6316ee424dfeea8cea2aa",
             "url": "./models/shobdo-read-rec-int8.onnx",
             "hf_url": "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-read-rec-int8.onnx",
             "release_url": "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-read-rec-int8.onnx"
           },
           {
             "filename": "shobdo-read-meta.json",
-            "bytes": 2146,
-            "sha256": "7195fefece235ba5cac0a061ca632344644739c691919f51309ec6336033cb72",
+            "bytes": 2181,
+            "sha256": "62aa6636760f78bd51312bd21287c52377c2c3735edbac72451d4a680b1d09ca",
             "url": "./models/shobdo-read-meta.json",
             "hf_url": "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-read-meta.json",
             "release_url": "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-read-meta.json"
