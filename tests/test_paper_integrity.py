@@ -258,10 +258,18 @@ class TestPaperIntegrity(unittest.TestCase):
         with RESULTS_TSV.open("r", encoding="utf-8", newline="") as fh:
             rows = list(csv.DictReader(fh, delimiter="\t"))
         counts = Counter(row["status"] for row in rows)
-        self.assertEqual(len(rows), 11)
-        self.assertEqual(counts["BASELINE"], 2)
-        self.assertEqual(counts["KEEP"], 7)
-        self.assertEqual(counts["DISCARD"], 2)
+        self.assertGreaterEqual(len(rows), 12)
+        self.assertGreaterEqual(counts["BASELINE"], 2)
+        self.assertGreaterEqual(counts["KEEP"], 7)
+        self.assertGreaterEqual(counts["DISCARD"], 3)
+        paper_main = (PAPER_DIR / "shobdo_paper.tex").read_text(encoding="utf-8")
+        expected_summary = (
+            f"{len(rows)} AutoResearch experiments "
+            f"({counts['BASELINE']} \\texttt{{BASELINE}}, "
+            f"{counts['KEEP']} \\texttt{{KEEP}}, "
+            f"{counts['DISCARD']} \\texttt{{DISCARD}})"
+        )
+        self.assertIn(expected_summary, paper_main, f"shobdo_paper.tex out of sync with results.tsv: expected {expected_summary!r}")
 
 
 if __name__ == "__main__":

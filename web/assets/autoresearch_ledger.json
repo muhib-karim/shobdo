@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 11,
+  "total_experiments": 12,
   "status_counts": {
     "KEEP": 7,
     "BASELINE": 2,
-    "DISCARD": 2,
+    "DISCARD": 3,
     "CRASH": 0
   },
   "tracks": {
@@ -80,11 +80,11 @@
     },
     "voice": {
       "track": "voice",
-      "total": 3,
+      "total": 4,
       "counts": {
         "KEEP": 2,
         "BASELINE": 1,
-        "DISCARD": 0,
+        "DISCARD": 1,
         "CRASH": 0
       },
       "best": {
@@ -245,6 +245,19 @@
       "onnx_mb": 6.19,
       "status": "KEEP",
       "description": "Lean num_global=2 (6.19MB, 0 SGM, 0 ConvInteger) + exact-valley-match BN-HTRd filter (3208 aligned lines, 598 noisy pages rejected) + 11k-step 2-stage curriculum & Tail SWA beat frontier on all 4 splits (Printed 2.56%->2.14%, UI 1.70%, SynTest 3.67%, BN-HTRd 19.27%)"
+    },
+    {
+      "exp_id": "EXP-VOICE-002",
+      "track": "voice",
+      "commit": "80182a8",
+      "gpu": "Tesla T4",
+      "budget_s": 9577.6,
+      "primary_metric": "bangla_asr_per_pct",
+      "primary_val": 5.04,
+      "secondary_summary": "pro_fp32=5.31%(in=5.07%,bd=5.46%);lite_fp32=6.10%(in=5.49%,bd=6.48%);lite_int8=7.47%;pure_bd_d9_d1=218/227_clips;swa_promoted;f0_err=0.703st;whisper_repl=5",
+      "onnx_mb": 9.95,
+      "status": "DISCARD",
+      "description": "Pure single-speaker SUBAK.KO (d9/d1, f0_iqr~1.0st, 0 leakage) + decoupled GAN + boosted nasal/flap/margin + Tail SWA improved bn-IN (5.87%->5.49% Lite, 5.13%->5.07% Pro) and reached 5.04% Pro Safe-INT8 in 5.6k T4 steps, but missed 5.00% L4 frontier (smaller 218/227 bn-BD pool + 5 Whisper-turbo repl chars); preserve EXP-VOICE-001b frontier"
     }
   ]
 }
