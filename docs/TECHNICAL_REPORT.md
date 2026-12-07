@@ -262,24 +262,24 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 
 ### 4.4 Shobdo Read v2.0 (`DBNet-Lite` + `SVTR-LCNet` Bangla OCR)
 
-- **Artifact & Runtime (`Tesla T4`):** Detector `375,313` params (val IoU `0.9126`), Recognizer `2,712,108` params (`0` SGM nodes in ONNX), Total INT8 **`6.19 MB`**, **`164.41 ms`** per 10-line page (det `33.41 ms` + 10-line rec `131.0 ms`).
+- **Artifact & Runtime (`Tesla T4`):** Detector `375,313` params (val IoU `0.9126`), Recognizer `2,712,108` params (`0` SGM nodes in ONNX), Total INT8 **`6.19 MB`**, **`154.59 ms`** per 10-line page (det `44.99 ms` + 10-line rec `109.6 ms`).
 
 | Held-Out OCR Split | Items | FP32 CER (↓) | INT8 CER (↓) | INT8 Exact (↑) | Shobdo 1T/Line | Tesseract 5 `ben` CER (↓) | Tesseract/Line |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| UI Screenshots | 300 | 1.67% | **1.7%** | 73.0% | 10.89 ms | 16.39% | 76.85 ms |
-| Printed Multi-Font | 300 | 2.14% | **2.14%** | 69.33% | 13.1 ms | 13.45% | 84.22 ms |
-| Bengali OCR Synthetic Test | 400 | 3.72% | **3.67%** | 80.5% | 4.49 ms | 50.08% | 54.17 ms |
-| BN-HTRd Real Handwritten | 221 | 19.1% | **19.27%** | 0.9% | 14.87 ms | 73.15% | 159.76 ms |
+| UI Screenshots | 300 | 1.68% | **1.75%** | 71.33% | 11.72 ms | 16.2% | 84.49 ms |
+| Printed Multi-Font | 300 | 2.01% | **2.02%** | 68.67% | 10.96 ms | 12.85% | 93.16 ms |
+| Bengali OCR Synthetic Test | 400 | 4.11% | **4.14%** | 78.25% | 4.89 ms | 50.08% | 53.46 ms |
+| BN-HTRd Real Handwritten | 221 | 19.84% | **19.89%** | 0.0% | 14.97 ms | 60.48% | 166.41 ms |
 
 ### 4.5 Wave C Zero-Shot & Cross-Modal Repair Evaluation
 
 
 | Cross-Modal Chain | Split | N | Before CER | After `<fix>` CER | Before WER | After `<fix>` WER | Routing / Speed |
 | :--- | :--- | :---: | ---: | ---: | ---: | ---: | :--- |
-| Ear v1.2 -> Sense v2 `<fix>` | `subakko_bd_test` | 150 | 15.71% | 20.57% | 43.65% | 50.46% | 100% `<fix>` (`RTF 0.1209`) |
-| Ear v1.2 -> Sense v2 `<fix>` | `fleurs_bn_test` | 150 | 46.85% | 48.76% | 76.91% | 77.88% | 100% `<fix>` (`RTF 0.101`) |
-| Read v2.0 -> Sense v2 `<fix>` | `printed_multifont` | 200 | 2.08% | 3.08% | 6.72% | 7.59% | 90.0% bypassed (`57.07 ms/line`) |
-| Read v2.0 -> Sense v2 `<fix>` | `bengali_ocr_synthetic_test` | 200 | 4.37% | 5.23% | 16.28% | 18.6% | 77.5% bypassed (`60.84 ms/line`) |
+| Ear v1.2 -> Sense v2 `<fix>` | `subakko_bd_test` | 150 | 15.71% | 20.57% | 43.65% | 50.46% | 100% `<fix>` (`RTF 0.1321`) |
+| Ear v1.2 -> Sense v2 `<fix>` | `fleurs_bn_test` | 150 | 46.85% | 48.76% | 76.91% | 77.88% | 100% `<fix>` (`RTF 0.1016`) |
+| Read v2.0 -> Sense v2 `<fix>` | `printed_multifont` | 200 | 2.16% | 3.03% | 6.72% | 7.01% | 92.0% bypassed (`54.11 ms/line`) |
+| Read v2.0 -> Sense v2 `<fix>` | `bengali_ocr_synthetic_test` | 200 | 5.05% | 6.47% | 17.83% | 21.32% | 76.0% bypassed (`66.38 ms/line`) |
 
 ### 4.6 Shobdo-Bench v1.0 Eight-Axis Scorecard (`results/telemetry/bench_v1.json`)
 
@@ -289,7 +289,7 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 | **2** | `tts_quality_and_safe_int8` | `ok` | Align `75.83% -> 78.75%` · Pro Safe-INT8 `9.95 MB` **`5.0%` PER** · Lite `9.13 MB` **`6.02%` PER** (vs Human `10.54%`) |
 | **3** | `asr_streaming_ear` | `ok` | `23.31 MB` INT8 (`1.01 MB` cache, `8.44 ms`/chunk, `0.0267` RTF) · Beam-8 CER IndicTTS **`12.44%`**, SUBAK **`16.59%`** |
 | **4** | `sense_multitask_and_dialects` | `ok` | Loop-2 Region ID **`85.73%`** · Vashantor Region ID **`86.0%`** · `<punct>` **`2.32%`** CER |
-| **5** | `ocr_bangla_read` | `ok` | `6.19 MB` INT8 (`164.41 ms`/10-line page) · UI **`1.7%`**, Printed **`2.14%`**, Handwritten **`19.27%`** |
+| **5** | `ocr_bangla_read` | `ok` | `6.19 MB` INT8 (`154.59 ms`/10-line page) · UI **`1.75%`**, Printed **`2.02%`**, Handwritten **`19.89%`** |
 | **6** | `speech_to_speech_chain` | `ok` | 5/5 `route_to_sense_mode` probes · `8.44 ms` Ear chunk + `80.57 MB` combined 3-model INT8 |
 | **7** | `image_to_speech_chain` | `ok` | Confidence + NFC gate + 16 MP guard verified · `164.41 ms`/page · `15.32 MB` Read+Voice INT8 |
 | **8** | `edge_quant_and_size_caps` | `ok` | `all_shards_under_30mb: true` · Max shard **`26.97 MB < 30 MB`** · `0` `ConvInteger` ops across all 7 ONNX files |
@@ -299,8 +299,8 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 | Track | Best Exp | Primary Metric | Value | ONNX Size | Status | Finding |
 | :--- | :--- | :--- | ---: | ---: | :---: | :--- |
 | `ear` | `EXP-EAR-004` | `subakko_stream_int8_cer_pct` | **16.59** | 23.31 MB | **KEEP** | 74.52h scale (SUBAK.KO+IndicTTS+Ben-10, 0 leakage) + 3-stage causal stem caches + cache_len mask + SpeedPerturb/SNR/EMA + 1:1 Py/JS Beam-8 cut SUBAK streaming CER by -24.28pp (40.87%->16.59%) and IndicTTS by -17.18pp (29.62%->12.44%) while shrinking ONNX to 23.31MB |
-| `read` | `EXP-READ-003` | `printed_int8_cer_pct` | **2.14** | 6.19 MB | **KEEP** | Lean num_global=2 (6.19MB, 0 SGM, 0 ConvInteger) + exact-valley-match BN-HTRd filter (3208 aligned lines, 598 noisy pages rejected) + 11k-step 2-stage curriculum & Tail SWA beat frontier on all 4 splits (Printed 2.56%->2.14%, UI 1.70%, SynTest 3.67%, BN-HTRd 19.27%) |
+| `read` | `EXP-READ-004` | `printed_int8_cer_pct` | **2.02** | 6.19 MB | **KEEP** | Lean num_global=2 (6.19MB, 0 SGM, 0 ConvInteger) + Wild-Document Camera Aug (skew/shadow/defocus/grain/stroke) + exact-valley BN-HTRd + 3-Stage Cosine Warm-Restart Curriculum (11718 steps) set new Printed CER record (2.14%->2.02%, +0.01pp INT8 drift), cut page latency to 154.59ms, and beat Tesseract on Wild Camera by -13.69pp (7.33% vs 21.02%) |
 | `sense` | `EXP-SENSE-000` | `vashantor_cer_pct` | **10.67** | 38.68 MB | **BASELINE** | Shobdo Sense v0.3 4-mode looped INT8 baseline |
 | `voice` | `EXP-VOICE-001b` | `bangla_asr_per_pct` | **5.00** | 9.95 MB | **KEEP** | Untruncated (max_new_tokens=440, N=160) Dual-ASR audit of trained Voice v2.0 Safe-INT8 models confirms Pro-A (5.00% PER, bd_female 3.17%) and Lite (6.02% PER) beat human studio speech (10.54%) across all 4 bn-IN & bn-BD voices |
 
-_Total logged experiments: `14` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md) and [`docs/RESEARCH_ATLAS.md`](RESEARCH_ATLAS.md))._
+_Total logged experiments: `16` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md) and [`docs/RESEARCH_ATLAS.md`](RESEARCH_ATLAS.md))._

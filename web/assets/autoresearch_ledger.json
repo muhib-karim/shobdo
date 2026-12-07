@@ -1,21 +1,21 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 14,
+  "total_experiments": 16,
   "status_counts": {
-    "KEEP": 7,
+    "KEEP": 8,
     "BASELINE": 2,
-    "DISCARD": 5,
+    "DISCARD": 6,
     "CRASH": 0
   },
   "tracks": {
     "ear": {
       "track": "ear",
-      "total": 3,
+      "total": 4,
       "counts": {
         "KEEP": 2,
         "BASELINE": 0,
-        "DISCARD": 1,
+        "DISCARD": 2,
         "CRASH": 0
       },
       "best": {
@@ -34,25 +34,25 @@
     },
     "read": {
       "track": "read",
-      "total": 3,
+      "total": 4,
       "counts": {
-        "KEEP": 2,
+        "KEEP": 3,
         "BASELINE": 0,
         "DISCARD": 1,
         "CRASH": 0
       },
       "best": {
-        "exp_id": "EXP-READ-003",
+        "exp_id": "EXP-READ-004",
         "track": "read",
-        "commit": "6e27dce",
+        "commit": "4512d8d",
         "gpu": "Tesla T4",
-        "budget_s": 2621.0,
+        "budget_s": 3217.4,
         "primary_metric": "printed_int8_cer_pct",
-        "primary_val": 2.14,
-        "secondary_summary": "ui_cer=1.70%;syntest_cer=3.67%;bn_htrd_int8=19.27%_vs_tess_73.15%;int8_delta=0.00%;page_ms=164.41",
+        "primary_val": 2.02,
+        "secondary_summary": "ui_cer=1.75%;syntest_cer=4.14%;bn_htrd_int8=19.89%_vs_tess_60.48%;wild_cam=7.33%_vs_tess_21.02%;int8_delta=+0.01%;page_ms=154.59",
         "onnx_mb": 6.19,
         "status": "KEEP",
-        "description": "Lean num_global=2 (6.19MB, 0 SGM, 0 ConvInteger) + exact-valley-match BN-HTRd filter (3208 aligned lines, 598 noisy pages rejected) + 11k-step 2-stage curriculum & Tail SWA beat frontier on all 4 splits (Printed 2.56%->2.14%, UI 1.70%, SynTest 3.67%, BN-HTRd 19.27%)"
+        "description": "Lean num_global=2 (6.19MB, 0 SGM, 0 ConvInteger) + Wild-Document Camera Aug (skew/shadow/defocus/grain/stroke) + exact-valley BN-HTRd + 3-Stage Cosine Warm-Restart Curriculum (11718 steps) set new Printed CER record (2.14%->2.02%, +0.01pp INT8 drift), cut page latency to 154.59ms, and beat Tesseract on Wild Camera by -13.69pp (7.33% vs 21.02%)"
       }
     },
     "sense": {
@@ -284,6 +284,32 @@
       "onnx_mb": 9.95,
       "status": "DISCARD",
       "description": "Multi-studio bn-BD expansion (bd_female 959 clips d9+d12+c4+d3 + pure bd_male d1 289 clips, 0 leakage, Tail SWA) cut Lite FP32 PER to 5.76% (-0.34pp vs EXP-VOICE-002; 4.98% Lite Safe-INT8; bd_male 3.85%), but 4-speaker female cluster diluted Pro-A Safe-INT8 under 5.6k T4 steps (6.95% vs 5.00% L4 frontier) and triggered lite_delta_per (+0.29) & 7 repl chars; preserve EXP-VOICE-001b frontier"
+    },
+    {
+      "exp_id": "EXP-READ-004",
+      "track": "read",
+      "commit": "4512d8d",
+      "gpu": "Tesla T4",
+      "budget_s": 3217.4,
+      "primary_metric": "printed_int8_cer_pct",
+      "primary_val": 2.02,
+      "secondary_summary": "ui_cer=1.75%;syntest_cer=4.14%;bn_htrd_int8=19.89%_vs_tess_60.48%;wild_cam=7.33%_vs_tess_21.02%;int8_delta=+0.01%;page_ms=154.59",
+      "onnx_mb": 6.19,
+      "status": "KEEP",
+      "description": "Lean num_global=2 (6.19MB, 0 SGM, 0 ConvInteger) + Wild-Document Camera Aug (skew/shadow/defocus/grain/stroke) + exact-valley BN-HTRd + 3-Stage Cosine Warm-Restart Curriculum (11718 steps) set new Printed CER record (2.14%->2.02%, +0.01pp INT8 drift), cut page latency to 154.59ms, and beat Tesseract on Wild Camera by -13.69pp (7.33% vs 21.02%)"
+    },
+    {
+      "exp_id": "EXP-EAR-005",
+      "track": "ear",
+      "commit": "4512d8d",
+      "gpu": "Tesla T4",
+      "budget_s": 1682.9,
+      "primary_metric": "val_cer_pct",
+      "primary_val": 99.96,
+      "secondary_summary": "early_stop_step=8750;loss_plateau=5.81;step0_logmel_rir_blank_collapse",
+      "onnx_mb": 23.31,
+      "status": "DISCARD",
+      "description": "Cold-start Ear v1.3 with step-0 log-mel exponential RIR + aggressive SpecAugment v2 plateaued in CTC blank collapse (loss=5.81, val_cer=99.96% at step 8750); early-stopped to save GPU CU and motivated isolated CompactBigramLM shallow-fusion ablation (EXP-EAR-006) over shipped EXP-EAR-004"
     }
   ]
 }

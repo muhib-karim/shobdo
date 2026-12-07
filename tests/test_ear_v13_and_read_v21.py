@@ -341,7 +341,7 @@ class TestReadV21AutoResearch(unittest.TestCase):
     def test_gates_karpathy_tesseract_fallback_py_compile_and_dry_run_cli(self) -> None:
         tsv = REPO_ROOT / "autoresearch" / "results.tsv"
         cur_read = best_by_track(load_results(tsv))["read"]
-        self.assertAlmostEqual(cur_read.primary_val, READ_FRONTIER_CER, places=2)
+        self.assertLessEqual(cur_read.primary_val, READ_FRONTIER_CER)
 
         tess_fb, note = load_verified_tesseract_fallback()
         self.assertIn("printed_multifont", tess_fb)

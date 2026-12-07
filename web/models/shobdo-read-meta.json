@@ -1,7 +1,7 @@
 {
   "model": "shobdo-read",
-  "version": "2.0",
-  "experiment_id": "EXP-READ-003",
+  "version": "2.1",
+  "experiment_id": "EXP-READ-004",
   "det_file": "shobdo-read-det-int8.onnx",
   "rec_file": "shobdo-read-rec-int8.onnx",
   "vocab_size": 188,
@@ -196,6 +196,6 @@
     "‍"
   ],
   "det_bytes": 1505779,
-  "rec_bytes": 4688970,
+  "rec_bytes": 4688968,
   "total_mb": 6.19
 }

@@ -182,11 +182,11 @@ class TestNotebooksAndDocs(unittest.TestCase):
             self.assertIn(needle, ear_txt, f"MODEL_CARD_EAR.md missing {needle!r}")
 
         read_txt = (DOCS_DIR / "MODEL_CARD_READ.md").read_text(encoding="utf-8")
-        for needle in ("EXP-READ-003", "6.19 MB", "2.14%", "19.27%", "shobdo-read-det-int8.onnx", "shobdo-read-rec-int8.onnx"):
+        for needle in ("EXP-READ-004", "6.19 MB", "2.02%", "7.33%", "19.89%", "shobdo-read-det-int8.onnx", "shobdo-read-rec-int8.onnx"):
             self.assertIn(needle, read_txt, f"MODEL_CARD_READ.md missing {needle!r}")
 
         bench_txt = (DOCS_DIR / "SHOBDO_BENCH.md").read_text(encoding="utf-8")
-        for needle in ("5.00%", "6.02%", "48.13 MB", "86.00%", "23.31 MB", "16.59%", "EXP-READ-003", "6.19 MB", "2.14%", "19.27%"):
+        for needle in ("5.00%", "6.02%", "48.13 MB", "86.00%", "23.31 MB", "16.59%", "EXP-READ-004", "6.19 MB", "2.02%", "19.89%"):
             self.assertIn(needle, bench_txt, f"SHOBDO_BENCH.md missing {needle!r}")
 
     def test_all_examples_compile_cleanly_and_cli_help_smoke(self) -> None:

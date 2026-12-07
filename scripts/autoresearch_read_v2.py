@@ -1053,6 +1053,8 @@ def run_dry_run_self_checks(tsv_path: Path = DEFAULT_TSV) -> dict[str, Any]:
     s2_htrd_rate = s2_draws.count("bn_htrd") / len(s2_draws)
 
     # 3. Self-check gates & Karpathy KEEP/DISCARD against autoresearch/results.tsv
+    _cur_best = best_by_track(load_results(tsv_path)).get(TRACK) if tsv_path.is_file() else None
+    _mock_beat_cer = round(max(0.5, (float(_cur_best.primary_val) if _cur_best else 2.56) - 0.15), 2)
     mock_pass_report = {
         "family": "read_v1",
         "gpu": "Tesla T4",
@@ -1069,7 +1071,7 @@ def run_dry_run_self_checks(tsv_path: Path = DEFAULT_TSV) -> dict[str, Any]:
         "delta_cer_int8_vs_fp32_printed": 0.03,
         "benchmarks_int8": {
             "ui_screenshots": {"n": 300, "cer_pct": 1.38},
-            "printed_multifont": {"n": 300, "cer_pct": 2.04},
+            "printed_multifont": {"n": 300, "cer_pct": _mock_beat_cer},
             "bengali_ocr_synthetic_test": {"n": 400, "cer_pct": 3.42},
             "bn_htrd_handwritten": {"n": 300, "cer_pct": 48.50},
         },

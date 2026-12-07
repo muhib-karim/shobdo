@@ -24,18 +24,18 @@ metrics:
 - wer
 ---
 
-# Model Card for Shobdo Read (`v2.0` `EXP-READ-003`: `DBNet-Lite` + `SVTR-LCNet`)
+# Model Card for Shobdo Read (`v2.1` `EXP-READ-004`: `DBNet-Lite` + `SVTR-LCNet`)
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-Apache--2.0-0E6B50?style=flat-square" alt="Apache-2.0" />
   <img src="https://img.shields.io/badge/ONNX_INT8_Bundle-6.19_MB_(1.51%2B4.69_MB)-1D4ED8?style=flat-square" alt="6.19 MB INT8 Bundle" />
   <img src="https://img.shields.io/badge/ConvInteger_%2F_SGM-0_%2F_0_Nodes-0E6B50?style=flat-square" alt="0 ConvInteger / 0 SGM" />
   <img src="https://img.shields.io/badge/Data_Leakage-0_Violations-0E6B50?style=flat-square" alt="0 Leakage" />
-  <img src="https://img.shields.io/badge/CER-2.14%25_Print_%7C_1.70%25_UI_%7C_19.27%25_Handwritten-C81D25?style=flat-square" alt="2.14% Print / 1.70% UI / 19.27% Handwritten CER" />
-  <img src="https://img.shields.io/badge/vs_Tesseract_5_ben-6.3x--13.6x_Lower_Error-9A5B13?style=flat-square" alt="6.3x-13.6x Lower Error vs Tesseract" />
+  <img src="https://img.shields.io/badge/CER-2.02%25_Print_%7C_7.33%25_Wild_Cam_%7C_19.89%25_HTR-C81D25?style=flat-square" alt="2.02% Print / 7.33% Wild Camera / 19.89% Handwritten CER" />
+  <img src="https://img.shields.io/badge/vs_Tesseract_5_ben-2.9x--12.1x_Lower_Error-9A5B13?style=flat-square" alt="2.9x-12.1x Lower Error vs Tesseract" />
 </p>
 
-**Shobdo Read v2.0 (`EXP-READ-003`)** is a clean-room **Apache-2.0** offline Bangla printed, UI, synthetic, and real handwritten optical character recognition (OCR) pipeline fitting in **`6.19 MB` total INT8 ONNX** (`1.51 MB` detector + `4.69 MB` recognizer) with zero `ConvInteger` operators, zero SGM inference nodes, `0.00%` FP32->INT8 printed CER drift, and `164.41 ms` 1-thread CPU latency per 10-line page. Every metric below matches committed telemetry verbatim ([`results/telemetry/read_v1.json`](../results/telemetry/read_v1.json) and [`results/telemetry/wave_c_release_eval.json`](../results/telemetry/wave_c_release_eval.json)).
+**Shobdo Read v2.1 (`EXP-READ-004`)** is a clean-room **Apache-2.0** offline Bangla printed, UI, wild-camera, synthetic, and real handwritten optical character recognition (OCR) pipeline fitting in **`6.19 MB` total INT8 ONNX** (`1.51 MB` detector + `4.69 MB` recognizer) with zero `ConvInteger` operators, zero SGM inference nodes, `+0.01%` FP32->INT8 printed CER drift, and `154.59 ms` 1-thread CPU latency per 10-line page. Every metric below matches committed telemetry verbatim ([`results/telemetry/read_v1.json`](../results/telemetry/read_v1.json) and [`results/telemetry/wave_c_release_eval.json`](../results/telemetry/wave_c_release_eval.json)).
 
 <p align="center">
   <img src="charts/v2_read_footprint.svg" alt="Shobdo Read v2.0 Bangla OCR INT8 CER vs Tesseract 5 ben across UI, Multi-Font Print, Synthetic, and Handwritten BN-HTRd" width="96%" />
@@ -64,31 +64,32 @@ flowchart LR
 | **Line Recognizer** | `SVTR-LCNet` (`2,712,108` training params: `d_model=256`, `heads=4`, lean `num_global_blocks=2` + learned-query cross-attention GTC/SGM auxiliary head stripped at export -> **`0` SGM nodes**, **`0 ConvInteger`**, `341` ONNX ops) |
 | **Vocabulary** | `188` canonical logical NFC Unicode symbols (`<blank>` + 187 Sense v1 chars; matra/kar/juktakkhor and composed nuktas preserved) |
 | **Line Preprocessor** | Exact `H=48` aspect-preserving bilinear RGB resize (`max_w=480`/`640`) + `[-1, 1]` CHW normalization (Py<->JS Canvas parity `<= 1e-4`, locked in `tests/fixtures/read_canvas_golden.bin`) |
-| **INT8 ONNX Bundle Size** | **`6.19 MB` total** (`det: 1,505,779 B` / `1.51 MB` + `rec: 4,688,970 B` / `4.69 MB`, strictly `<= 12 MB` and `< 30 MB`/file) |
-| **Quantization Drift** | **`0.00%` Printed CER delta** (`2.14%` FP32 vs `2.14%` INT8; `-0.05%` on SynTest; `+0.03%` on UI; `+0.17%` on `BN-HTRd`) |
-| **1-Thread CPU Latency** | **`33.41 ms`** (`512x512` det) + **`131.00 ms`** (`10` printed lines @ `13.10 ms/line`) = **`164.41 ms` / 10-line page** (`179.54 ms` on Wave C CPU) |
-| **Training Curriculum** | `11,000` steps (`2,621.0 s` T4): Stage 1 (`8,500` steps clean printed/UI/syn, `val_cer = 2.34%`) -> Stage 2 (`2,500` steps 80/20 replay w/ `3,208` exact-valley-filtered `BN-HTRd` lines + printed-guarded Tail SWA `k=4`, CTC+SGM `36.1132 -> 0.3460`) |
+| **INT8 ONNX Bundle Size** | **`6.19 MB` total** (`det: 1,505,779 B` / `1.51 MB` + `rec: 4,688,968 B` / `4.69 MB`, strictly `<= 12 MB` and `< 30 MB`/file) |
+| **Quantization Drift** | **`+0.01%` Printed CER delta** (`2.01%` FP32 vs `2.02%` INT8; `+0.03%` on SynTest; `+0.07%` on UI; `+0.05%` on `BN-HTRd`; `+0.10%` on Wild Camera) |
+| **1-Thread CPU Latency** | **`44.99 ms`** (`512x512` det) + **`109.60 ms`** (`10` printed lines @ `10.96 ms/line`) = **`154.59 ms` / 10-line page** (`-9.82 ms` faster than v2.0) |
+| **Training Curriculum** | `11,718` steps (`3,217.4 s` T4): 3-stage cosine warm-restart (`7.5k` clean -> `3.5k` 70/30 wild-camera + exact-valley `BN-HTRd` -> low-LR joint polish, CTC+SGM `36.8993 -> 0.2626`) |
 | **Safety Limits** | Fail-closed `16 MP` pixel cap and `10 MB` byte cap enforced across Python, Browser Canvas, and Android Kotlin |
 
 ---
 
-## Held-Out Bangla OCR Benchmarks (`EXP-READ-003` vs `Tesseract 5 ben`)
+## Held-Out Bangla OCR Benchmarks (`EXP-READ-004` vs `Tesseract 5 ben`)
 
-### 1. Four-Split INT8 ONNX Benchmark (`results/telemetry/read_v1.json`)
+### 1. Five-Split INT8 ONNX Benchmark (`results/telemetry/read_v1.json`)
 
 | Held-Out Split | Items | Shobdo Read FP32 CER (↓) | **Shobdo Read INT8 CER (↓)** | **Shobdo Read INT8 Exact (↑)** | Shobdo Read 1T Latency | `Tesseract 5 ben` CER (↓) | `Tesseract 5 ben` Latency | Error Reduction vs Tesseract |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| **UI Screenshots** | 300 | `1.67%` | **`1.70%`** | **`73.00%`** | **`10.89 ms/line`** | `16.39%` | `76.85 ms/line` | **9.6x lower CER** (`7.1x` faster) |
-| **Printed Multi-Font** | 300 | `2.14%` | **`2.14%`** (`0.00%` Δ) | **`69.33%`** | **`13.10 ms/line`** | `13.45%` | `84.22 ms/line` | **6.3x lower CER** (`6.4x` faster) |
-| **`bengali-ocr-synthetic` Test** | 400 | `3.72%` | **`3.67%`** (`-0.05%` Δ) | **`80.50%`** | **`4.49 ms/line`** | `50.08%` | `54.17 ms/line` | **13.6x lower CER** (`12.1x` faster) |
-| **Real Handwritten `BN-HTRd`** | 221 | `19.10%` | **`19.27%`** | `0.90%` | **`14.87 ms/line`** | `73.15%` | `159.76 ms/line` | **`-53.88 pp` CER** (`10.7x` faster) |
+| **UI Screenshots** | 300 | `1.68%` | **`1.75%`** | **`71.33%`** | **`11.72 ms/line`** | `16.20%` | `84.49 ms/line` | **9.3x lower CER** (`7.2x` faster) |
+| **Printed Multi-Font** | 300 | `2.01%` | **`2.02%`** (`+0.01%` Δ) | **`68.67%`** | **`10.96 ms/line`** | `12.85%` | `93.16 ms/line` | **6.4x lower CER** (`8.5x` faster) |
+| **Wild Camera Printed** | 200 | `7.23%` | **`7.33%`** (`+0.10%` Δ) | **`36.00%`** | **`11.26 ms/line`** | `21.02%` | `95.32 ms/line` | **`-13.69 pp` CER** (`8.5x` faster) |
+| **`bengali-ocr-synthetic` Test** | 400 | `4.11%` | **`4.14%`** (`+0.03%` Δ) | **`78.25%`** | **`4.89 ms/line`** | `50.08%` | `53.46 ms/line` | **12.1x lower CER** (`10.9x` faster) |
+| **Real Handwritten `BN-HTRd`** | 221 | `19.84%` | **`19.89%`** | `0.00%` | **`14.97 ms/line`** | `60.48%` | `166.41 ms/line` | **`-40.59 pp` CER** (`11.1x` faster) |
 
-### 2. Wave C Live Cross-Modal `Read v2.0 -> Sense v2.0 <fix>` Audit (`results/telemetry/wave_c_release_eval.json`)
+### 2. Wave C Live Cross-Modal `Read v2.1 -> Sense v2.0 <fix>` Audit (`results/telemetry/wave_c_release_eval.json`)
 
-| Cross-Modal OCR Split (`n=200`, `conf_threshold=0.92`) | Raw Read v2.0 CER / WER / Exact | Mean Conf | **Bypass Rate** | Raw Latency | After Sense `<fix>` CER / WER | Amortized Latency |
-| :--- | :---: | ---: | ---: | ---: | :---: | ---: |
-| **`printed_multifont`** | **`2.08%`** / **`6.72%`** / **`70.5%`** | `0.9503` | **`90.0%`** (`180/200`) | **`26.62 ms/line`** | `3.08%` / `7.59%` | `57.07 ms/line` |
-| **`bengali_ocr_synthetic_test`** | **`4.37%`** / **`16.28%`** / **`80.0%`** | `0.9529` | **`77.5%`** (`155/200`) | **`15.70 ms/line`** | `5.23%` / `18.60%` | `60.84 ms/line` |
+| Cross-Modal OCR Split (`n=200`, `conf_threshold=0.92`) | Raw Read v2.1 CER | **Bypass Rate** | After Sense `<fix>` CER | Amortized Latency |
+| :--- | :---: | ---: | :---: | ---: |
+| **`printed_multifont`** | **`2.16%`** | **`92.0%`** (`184/200`) | `3.03%` | **`54.11 ms/line`** |
+| **`bengali_ocr_synthetic_test`** | **`5.05%`** | **`76.0%`** (`152/200`) | `6.47%` | **`66.38 ms/line`** |
 
 *Honest Gate Finding:* On clean printed text, Read v2.0's confidence calibration routes only `10%` of lines (`90.0%` bypass), keeping raw printed accuracy at `2.08%` CER (`6.72%` WER). Because Wave B Sense `<fix>` occasionally over-edits short isolated OCR fragments (e.g. `হজম করা -> হজ করা`), production pipelines should default to raw Read v2.0 for printed/UI documents and enable Sense `<fix>` only on malformed NFC strings or severely degraded scans.
 
@@ -117,7 +118,8 @@ All fonts and OCR datasets are registered in [`data/provenance_registry.json`](.
 | :--- | :---: | :--- | ---: | ---: | ---: | :---: | :--- |
 | `EXP-READ-001` | `read` | Tesla T4 (`1,835.3 s`) | `2.56%` | n/a | `6.19 MB` | `KEEP` | Wave A Read v1.0 baseline (`DBNet-Lite` IoU `0.9126` + `SVTR-LCNet` `num_global=2`, `0` SGM nodes, UI `1.74%`, SynTest `4.28%`). |
 | `EXP-READ-002` | `read` | Tesla T4 (`2,000.6 s`) | `2.80%` | `61.52%` | `7.01 MB` | **`DISCARD`** | Adding a 3rd `_GlobalBlock` (`7.01 MB`) + loosely filtered `3,209` `BN-HTRd` lines beat Tesseract on handwriting (`61.52%` vs `73.15%`), but misaligned handwritten labels regressed printed CER (`2.56% -> 2.80%`) under 6.5k steps; discarded. |
-| `EXP-READ-003` | `read` | Tesla T4 (`2,621.0 s`) | **`2.14%`** | **`19.27%`** | **`6.19 MB`** | **`KEEP` (Frontier)** | Kept lean `num_global=2` (`6.19 MB`), enforced **exact-valley-match `BN-HTRd` filtering** (`598` noisy pages rejected), and trained an `11k`-step 2-stage curriculum (`8.5k` clean -> `2.5k` 80/20 replay + Tail SWA `k=4`): beat frontier on **all 4 splits simultaneously** (`2.14%` Print, `1.70%` UI, `3.67%` SynTest, **`19.27%` `BN-HTRd`**). |
+| `EXP-READ-003` | `read` | Tesla T4 (`2,621.0 s`) | `2.14%` | **`19.27%`** | `6.19 MB` | `KEEP` | Kept lean `num_global=2` (`6.19 MB`), enforced **exact-valley-match `BN-HTRd` filtering** (`598` noisy pages rejected), and trained an `11k`-step 2-stage curriculum (`2.14%` Print, `1.70%` UI, `3.67%` SynTest, **`19.27%` `BN-HTRd`**). |
+| `EXP-READ-004` | `read` | Tesla T4 (`3,217.4 s`) | **`2.02%`** | `19.89%` | **`6.19 MB`** | **`KEEP` (Frontier)** | Added **Wild-Document Camera Augmentation** (affine skew, uneven directional shadows, Gaussian defocus, paper grain, stroke jitter) + 3-stage cosine warm-restart (`11,718` steps) inside `6.19 MB`: set new Printed CER record (**`2.02%`**, `+0.01%` INT8 drift), cut page latency to **`154.59 ms`**, and beat Tesseract on Wild Camera by **`-13.69 pp`** (`7.33%` vs `21.02%`). |
 
 **Known Operational Limits:**
 1. **Complex Multi-Column Layouts & Extreme Perspective Skew:** `DBNet-Lite`'s horizontal row-band projection works best on single-column pages, UI screenshots, receipts, and cleanly framed documents; rotated or multi-column newspaper spreads should be pre-deskewed/cropped per column.
