@@ -151,6 +151,43 @@ EXPERIMENTS: dict[str, dict[str, Any]] = {
         "polish_max_minutes": 35.0,
         "run_ablations": True,
     },
+    "EXP-SENSE-004": {
+        "exp_id": "EXP-SENSE-004",
+        "track": "sense",
+        "description": (
+            "Sense v2.1 A100/L4 balanced 10-mode R-Drop: gentle Stage-1 R-Drop 0.15 + balanced Stage-2 "
+            "R-Drop 0.30 polish (no harsh synthetic flood) + moderate Sylhet/Noakhali boost + 2400 real "
+            "EarONNX <fix> pairs + 10-stage <norm> + split-isolated <register> + 5-pt SWA + full ablations"
+        ),
+        "region_extra_upsample": {
+            "Sylhet": (3, 2),
+            "Noakhali": (2, 1),
+            "Chittagong": (1, 0),
+            "Barishal": (0, 0),
+            "Mymensingh": (0, 0),
+        },
+        "dialect_noisy_aug_copies": {},
+        "ear_mine_limit": 2400,
+        "ear_fix_upsample": 2,
+        "banglaasr_mine_limit": 0,
+        "warm_lr": 1.6e-4,
+        "cold_lr": 5.5e-4,
+        "polish_lr": 9.0e-5,
+        "warm_steps_l4": 10000,
+        "warm_steps_a100": 12000,
+        "cold_steps_l4": 15000,
+        "cold_steps_a100": 18000,
+        "polish_steps": 3500,
+        "stage1_rdrop_alpha": 0.15,
+        "rdrop_alpha": 0.30,
+        "region_loss_weight": 0.45,
+        "swa_points": 5,
+        "max_minutes": 150.0,
+        "polish_max_minutes": 35.0,
+        "polish_extra_dialect_cap": 6000,
+        "polish_max_rows": 220000,
+        "run_ablations": True,
+    },
 }
 
 
@@ -1686,17 +1723,20 @@ def build_sense_v21_corpus(
         if r["mode"] in (MODE_DIALECT, MODE_FIX, MODE_MIX, MODE_BN, MODE_PUNCT, MODE_NORM, MODE_REGISTER)
         and (r.get("source") in pol_sources or str(r.get("source", "")).startswith("shobdo_norm_v21_"))
     ]
-    # Extra polish density on Sylhet & Noakhali
+    # Extra polish density on Sylhet & Noakhali (configurable so balanced presets do not crowd out Vashantor/BanglaTLit)
+    pol_extra_cap = int(exp_cfg.get("polish_extra_dialect_cap", 25000))
+    pol_max_rows = int(exp_cfg.get("polish_max_rows", 160000))
     pol_extra = [r for r in pol_train if r["mode"] == MODE_DIALECT and r.get("region") in ("Sylhet", "Noakhali")]
-    pol_train.extend(pol_extra[:25000])
+    if pol_extra_cap > 0:
+        pol_train.extend(pol_extra[:pol_extra_cap])
     rng.shuffle(pol_train)
-    (polish_dir / "train.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in pol_train[:160000]), encoding="utf-8")
+    (polish_dir / "train.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in pol_train[:pol_max_rows]), encoding="utf-8")
     for sp in ("validation", "test"):
         (polish_dir / f"{sp}.jsonl").write_text((data_dir / f"{sp}.jsonl").read_text(encoding="utf-8"), encoding="utf-8")
 
     return {
         "totals": totals,
-        "polish_train_rows": min(len(pol_train), 160000),
+        "polish_train_rows": min(len(pol_train), pol_max_rows),
         "extra_counts": dict(extra_counts),
         "scrub_stats": scrub_stats,
         "leakage_violations": leak_audit["violations"],

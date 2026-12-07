@@ -441,6 +441,7 @@ def _select_best_gender_cluster(
     n_acoustic_clusters: int,
     max_clips_per_voice: int | None,
     allow_acoustic_fallback: bool,
+    target_bd_clips: int = 0,
 ) -> tuple[list[dict], dict]:
     if not pool:
         return [], {
@@ -487,13 +488,25 @@ def _select_best_gender_cluster(
 
     if meta_candidates:
         meta_candidates.sort(key=lambda x: x[0], reverse=True)
-        _, best_sk, best_rows, best_m = meta_candidates[0]
+        if target_bd_clips > 0:
+            picked_rows: list[dict] = []
+            picked_keys: list[str] = []
+            for _, sk, grp, _ in meta_candidates:
+                picked_rows.extend(grp)
+                picked_keys.append(sk)
+                if len(picked_rows) >= target_bd_clips:
+                    break
+            best_sk = "+".join(picked_keys)
+            best_rows = picked_rows
+            best_m = _cluster_metrics(best_rows, pool_rms)
+        else:
+            _, best_sk, best_rows, best_m = meta_candidates[0]
         if max_clips_per_voice is not None and len(best_rows) > max_clips_per_voice:
             best_rows = best_rows[:max_clips_per_voice]
             best_m = _cluster_metrics(best_rows, pool_rms)
         annotated = [{**r, "voice_id": gender_voice, "bd_cluster_id": f"meta:{best_sk}"} for r in best_rows]
         return annotated, {
-            "selection_mode": "metadata",
+            "selection_mode": "metadata_multi" if target_bd_clips > 0 else "metadata",
             "speaker_key": best_sk,
             "candidate_pool": len(ordered),
             "meets_min_bd_clips": len(annotated) >= min_bd_clips,
@@ -591,6 +604,7 @@ def select_dominant_subak_speakers(
     n_acoustic_clusters: int = 8,
     max_clips_per_voice: int | None = None,
     allow_acoustic_fallback: bool = True,
+    target_bd_clips: int = 0,
 ) -> dict:
     """Select the single cleanest, largest, most consistent female and male studio speakers from SUBAK.KO.
 
@@ -643,6 +657,7 @@ def select_dominant_subak_speakers(
         n_acoustic_clusters=n_acoustic_clusters,
         max_clips_per_voice=max_clips_per_voice,
         allow_acoustic_fallback=allow_acoustic_fallback,
+        target_bd_clips=target_bd_clips,
     )
     mal_rows, mal_summary = _select_best_gender_cluster(
         "bd_male",
@@ -653,6 +668,7 @@ def select_dominant_subak_speakers(
         n_acoustic_clusters=n_acoustic_clusters,
         max_clips_per_voice=max_clips_per_voice,
         allow_acoustic_fallback=allow_acoustic_fallback,
+        target_bd_clips=target_bd_clips,
     )
 
     return {
@@ -1161,6 +1177,7 @@ def ingest_clean_v21_corpus(
     work_dir: Path,
     *,
     min_bd_clips: int = 250,
+    target_bd_clips: int = 0,
     max_subak_train_shards: int = 16,
     max_bd_clips_per_voice: int = 2400,
     device: str = "cuda",
@@ -1351,6 +1368,7 @@ def ingest_clean_v21_corpus(
         subak_candidates,
         min_bd_clips=min_bd_clips,
         max_clips_per_voice=max_bd_clips_per_voice,
+        target_bd_clips=target_bd_clips,
     )
     print("[voice-v21] Pure-speaker SUBAK.KO selection:", json.dumps(selection["summary"], ensure_ascii=False), flush=True)
 
@@ -2082,7 +2100,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", type=Path, default=Path("/content/shobdo/out"))
     p.add_argument("--init-lite", type=Path, default=None, help="Optional Voice v2 Lite checkpoint (last.pt or inference.pt) to warm-start")
     p.add_argument("--init-pro", type=Path, default=None, help="Optional Voice v2 Pro-A SF+ checkpoint (last.pt or inference.pt) to warm-start")
+    p.add_argument("--exp-id", type=str, default=EXPERIMENT_ID)
     p.add_argument("--min-bd-clips", type=int, default=250)
+    p.add_argument("--target-bd-clips", type=int, default=0, help="Merge top pure studio SUBAK.KO speakers per gender up to this clip target (0=single speaker)")
     p.add_argument("--max-subak-train-shards", type=int, default=16)
     p.add_argument("--lite-steps", type=int, default=None)
     p.add_argument("--pro-steps", type=int, default=None)
@@ -2149,6 +2169,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         cfg_lite,
         work_dir,
         min_bd_clips=args.min_bd_clips,
+        target_bd_clips=args.target_bd_clips,
         max_subak_train_shards=args.max_subak_train_shards,
         device=device,
     )
@@ -2289,7 +2310,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     payload = {
         "family": "voice_v2",
         "revision": VOICE_REVISION,
-        "experiment_id": EXPERIMENT_ID,
+        "experiment_id": args.exp_id,
         "training_mode": "voice_v21_pure_speaker_swa_gan",
         "gpu": gpu_name,
         "elapsed_s": round(time.time() - t0, 1),
