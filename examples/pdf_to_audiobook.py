@@ -4,10 +4,15 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+import sys
 
-from shobdo import ReadONNX, SenseONNX, ShobdoPipeline, VoiceONNX, write_pcm16_wav
-from shobdo_norm import normalize_text
-from shobdo_voice.text import split_utterances
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from shobdo import ReadONNX, SenseONNX, ShobdoPipeline, VoiceONNX, write_pcm16_wav  # noqa: E402
+from shobdo_norm import normalize_text  # noqa: E402
+from shobdo_voice.text import split_utterances  # noqa: E402
 
 
 def main() -> None:
@@ -17,7 +22,10 @@ def main() -> None:
     p.add_argument("--output", "-o", type=Path, default=Path("audiobook.wav"))
     args = p.parse_args()
 
-    voice = VoiceONNX(args.models_dir / "shobdo-voice-lite-v0.1.onnx")
+    voice_path = args.models_dir / "shobdo-voice-v2-lite-int8.onnx"
+    if not voice_path.is_file():
+        voice_path = args.models_dir / "shobdo-voice-lite-v0.1.onnx"
+    voice = VoiceONNX(voice_path)
     sense = SenseONNX(args.models_dir)
     if args.input_path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
         pipe = ShobdoPipeline(voice=voice, sense=sense, read=ReadONNX(args.models_dir))

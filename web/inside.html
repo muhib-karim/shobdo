@@ -141,14 +141,14 @@
       </div>
     </section>
     <section class="section-wrap" id="inside-panel-ear" role="tabpanel" aria-labelledby="inside-tab-ear" data-inside-panel="ear" hidden>
-      <h2 class="section-title">Shobdo Ear FC22 streaming ASR X-Ray (CTC spike ribbon &amp; held-out splits)</h2>
-      <p class="section-desc">Non-blank CTC token emission spikes, blank ratio, 0.97 MB rolling cache telemetry, and per-split FP32 vs streaming INT8 ASR metrics.</p>
+      <h2 class="section-title">Shobdo Ear v1.2 FC22 streaming ASR X-Ray (CTC spike ribbon &amp; held-out splits)</h2>
+      <p class="section-desc">Non-blank CTC token emission spikes, blank ratio, 1.01 MB rolling cache telemetry (including 3-stage causal stem caches), and per-split FP32 vs streaming INT8 (Greedy &amp; Beam-8) ASR metrics.</p>
       <div class="viz-surface"><h3>Ear FC22 streaming CTC spike ribbon</h3><div id="inside-v2-ear-svg">Loading...</div><p id="inside-v2-ear-meta" class="status-line"></p></div>
       <div id="inside-v2-ear-splits" class="table-wrap" style="margin-top:1rem;"></div>
     </section>
     <section class="section-wrap" id="inside-panel-read" role="tabpanel" aria-labelledby="inside-tab-read" data-inside-panel="read" hidden>
-      <h2 class="section-title">Shobdo Read Bangla OCR X-Ray (DBNet-Lite + SVTR-CTC &amp; XSS-proof overlay)</h2>
-      <p class="section-desc">SGM-stripped SVTR recognizer footprint, 10-line page CPU latency, per-split CER vs Tesseract <code>ben</code>, and live XSS-proof confidence badge overlay.</p>
+      <h2 class="section-title">Shobdo Read v2.0 Bangla OCR X-Ray (DBNet-Lite + SVTR-CTC &amp; XSS-proof overlay)</h2>
+      <p class="section-desc">SGM-stripped SVTR recognizer footprint (6.19 MB INT8), 10-line page CPU latency, printed and BN-HTRd handwritten CER vs Tesseract <code>ben</code>, and live XSS-proof confidence badge overlay.</p>
       <p id="inside-v2-read-meta" class="status-line"></p>
       <div id="inside-v2-read-splits" class="table-wrap" style="margin-top:0.75rem;"></div>
       <div class="viz-surface" style="margin-top:1rem;"><h3>Held-out line confidence overlay (strictly textContent)</h3><div id="inside-v2-read-overlay">Loading...</div></div>

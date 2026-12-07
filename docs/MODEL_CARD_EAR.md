@@ -15,6 +15,11 @@ tags:
 - onnx
 - int8
 - edge-ai
+datasets:
+- SUST-CSE-Speech/SUBAK.KO
+- SPRINGLab/IndicTTS_Bengali
+- bengaliAI/Ben-10
+- google/fleurs
 metrics:
 - wer
 - cer
@@ -38,8 +43,26 @@ Shobdo Ear is a clean-room **Apache-2.0** cache-aware streaming Bangla + Banglis
 | **Selective INT8 ONNX Size** | **`23.31 MB`** (`23,305,558` bytes, `2,802` ops, **0 `ConvInteger` ops**, strictly `<= 25 MB`, `-600 KB` smaller than v1.0 via canonicalized FP32 heads) |
 | **1-Thread CPU Streaming Speed** | **`8.44 ms`** per `320 ms` chunk (**`0.0267` RTF** / `37.5x` real-time) |
 | **SC-CTC Training Loss** | `16.3930 -> 1.8099` (`best_val_wer = 46.35%`, `ema_final`) |
-| **Held-Out Eval (320 ms Streaming INT8 Greedy / Beam-8)** | `IndicTTS bn-IN` (`n=200`): **`12.93%` / `12.44%` CER** (WER `51.38%` / `50.33%`, down from v1.0 `29.62%`); `SUBAK.KO bn-BD` (`n=200`): **`17.25%` / `16.59%` CER** (WER `45.86%` / `44.61%`, down from v1.0 `40.87%` — `-24.28 pp`, literally matching FP32 `16.62%`); `FLEURS bn_in` zero-shot (`n=200`): **`46.84%` / `46.14%` CER** (WER `76.30%` / `75.86%`, down from v1.0 `60.38%`) |
+| **Held-Out Eval (320 ms Streaming INT8 Greedy / Beam-8)** | `IndicTTS bn-IN` (`n=200`): **`12.93%` / `12.44%` CER** (WER `51.38%` / `50.33%`, down from v1.0 `29.62%`); `SUBAK.KO bn-BD` (`n=200`): **`17.25%` / `16.59%` CER** (WER `45.86%` / `44.61%`, down from v1.0 `40.87%`, `-24.28 pp`, matching FP32 `16.62%`); `FLEURS bn_in` zero-shot (`n=200`): **`46.84%` / `46.14%` CER** (WER `76.30%` / `75.86%`, down from v1.0 `60.38%`) |
 | **License** | Apache-2.0 |
+
+## Artifact Manifest & SHA-256 Verification (`v1.0.0`)
+
+| File | Size | SHA-256 |
+| :--- | ---: | :--- |
+| `shobdo-ear-fc22-int8.onnx` | `23,305,558` B (`23.31 MB`) | `02efafc0360dba9f45dfd475991828a7fd1123c43b02394b6f628dc420f5ab23` |
+| `shobdo-ear-meta.json` | `23,188` B | `46d3fac2721929634a3e3dee26c7b3c1f300f89604457efcf6cc9d7fc362cfab` |
+
+## How to Get Started
+
+```python
+from pathlib import Path
+from shobdo import EarONNX
+
+ear = EarONNX("web/models/shobdo-ear-fc22-int8.onnx", threads=1)
+transcript = ear.transcribe(Path("sample_16k.wav").read_bytes(), beam_size=8)
+print(transcript)
+```
 
 ## Training Data & Governance
 - Eligible clean-room speech corpora are tracked in [`data/provenance_registry.json`](../data/provenance_registry.json) (`Apache-2.0`, `CC-BY-4.0`, `CC0-1.0`, `MIT` only; YouTube scrapes, `CC-BY-SA`, and `CC-BY-NC` are excluded).

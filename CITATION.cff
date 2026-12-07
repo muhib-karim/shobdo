@@ -1,6 +1,6 @@
 cff-version: 1.2.0
-message: "If you use Shobdo Voice, Shobdo Sense, or the Bengali phonological front-end, please cite this repository and the upstream works listed in THIRD_PARTY_NOTICES.md."
-title: "Shobdo (শব্দ): Tiny Open-Source Bangla Speech & Script Intelligence Models for Local Browser Execution"
+message: "If you use Shobdo Voice, Shobdo Sense, Shobdo Ear, Shobdo Read, or the Bengali phonological front-end, please cite this repository and the upstream works listed in THIRD_PARTY_NOTICES.md."
+title: "Shobdo (শব্দ): Tiny Open-Source Bangla Speech, Recognition, OCR & Script Intelligence Models for Local Edge Execution"
 authors:
   - family-names: Karim
     given-names: Muhib
@@ -14,6 +14,8 @@ keywords:
   - bangla
   - bengali
   - text-to-speech
+  - speech-recognition
+  - ocr
   - onnxruntime-web
   - banglish
   - regional-dialects

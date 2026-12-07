@@ -4,8 +4,13 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+import sys
 
-from shobdo import EarONNX, SenseONNX, ShobdoPipeline, VoiceONNX, write_pcm16_wav
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from shobdo import EarONNX, SenseONNX, ShobdoPipeline, VoiceONNX, write_pcm16_wav  # noqa: E402
 
 
 def main() -> None:
@@ -17,7 +22,10 @@ def main() -> None:
     args = p.parse_args()
 
     sense = SenseONNX(args.models_dir)
-    voice = VoiceONNX(args.models_dir / "shobdo-voice-lite-v0.1.onnx")
+    voice_path = args.models_dir / "shobdo-voice-v2-lite-int8.onnx"
+    if not voice_path.is_file():
+        voice_path = args.models_dir / "shobdo-voice-lite-v0.1.onnx"
+    voice = VoiceONNX(voice_path)
     if args.audio is not None:
         ear = EarONNX(args.models_dir / "shobdo-ear-fc22-int8.onnx")
         pipe = ShobdoPipeline(voice=voice, sense=sense, ear=ear)

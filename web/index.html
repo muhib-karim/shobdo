@@ -140,7 +140,7 @@
           </div>
         </div>
         <div class="studio-panel" id="panel-ear" role="tabpanel" aria-labelledby="tab-ear">
-          <p class="panel-lead">Offline 16 kHz cache-aware streaming Bangla and Banglish ASR (ShobdoEar-FC22 + TEN-VAD, under 25 MB INT8) running locally with windowed-sinc FIR resampling and 320 ms streaming chunks.</p>
+          <p class="panel-lead">Offline 16 kHz cache-aware streaming Bangla and Banglish ASR (Shobdo Ear v1.2 FC22, 23.31 MB Selective INT8, 16.59% SUBAK.KO Beam-8 CER) running locally with windowed-sinc FIR resampling and 320 ms streaming chunks.</p>
           <div class="action-bar">
             <button id="ear-mic-btn" class="btn-primary" type="button">Start local microphone</button>
             <input id="ear-file-input" type="file" accept="audio/*" aria-label="Upload Bengali audio clip for offline transcription" />
@@ -155,7 +155,7 @@
           </div>
         </div>
         <div class="studio-panel" id="panel-read" role="tabpanel" aria-labelledby="tab-read">
-          <p class="panel-lead">Offline Bangla OCR (DBNet-Lite + SVTR-LCNet CTC, under 12 MB INT8) with anisotropic diacritic unclipping, strict 16 MP / 10 MB memory caps, and confidence-gated Sense repair.</p>
+          <p class="panel-lead">Offline Bangla OCR (Shobdo Read v2.0: DBNet-Lite + SVTR-LCNet CTC, 6.19 MB INT8, 2.14% printed CER / 19.27% handwritten CER) with anisotropic diacritic unclipping, strict 16 MP / 10 MB memory caps, and confidence-gated Sense repair.</p>
           <div class="action-bar" id="read-dropzone" tabindex="0" aria-label="Drop or paste a Bengali document image">
             <input id="read-file-input" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Upload Bengali document image" />
             <span id="read-status" class="status-line">Upload, paste (Ctrl+V / Cmd+V), or drag-and-drop a Bengali document image (max 16 MP / 10 MB)</span>
@@ -230,6 +230,8 @@
             <div class="ledger-item"><div class="ledger-value" id="ledger-voice-speed">...</div><div class="ledger-label" id="ledger-voice-speed-lbl">1-thread CPU synthesis speed</div></div>
             <div class="ledger-item"><div class="ledger-value" id="ledger-sense-size">...</div><div class="ledger-label" id="ledger-sense-size-lbl">Shobdo Sense split INT8 size</div></div>
             <div class="ledger-item"><div class="ledger-value" id="ledger-sense-vash">...</div><div class="ledger-label" id="ledger-sense-vash-lbl">Vashantor 5-region dialect ID</div></div>
+            <div class="ledger-item"><div class="ledger-value" id="ledger-ear-cer">...</div><div class="ledger-label" id="ledger-ear-cer-lbl">Shobdo Ear v1.2 streaming ASR</div></div>
+            <div class="ledger-item"><div class="ledger-value" id="ledger-read-cer">...</div><div class="ledger-label" id="ledger-read-cer-lbl">Shobdo Read v2.0 Bangla OCR</div></div>
           </div>
         </div>
       </div>

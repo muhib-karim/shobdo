@@ -4,21 +4,23 @@
  */
 import { normalizeText } from "../normalizer.js";
 import { splitUtterances } from "../phonology.js";
-import { parseSsmlLite } from "../ssml.js";
+import { parseSSML } from "../ssml.js";
 import { ShobdoVoiceEngine, encodeWavBlob } from "../onnx_voice.js";
 import { reportDiagnostic } from "../shared.js";
 
 export function planNarrationSegments(rawText) {
-  const segments = parseSsmlLite(String(rawText || ""));
+  const segments = parseSSML(String(rawText || ""));
   const planned = [];
   for (const seg of segments) {
+    const pauseMs = Number(seg.break_ms ?? seg.pauseMs ?? 0);
+    const speed = Number(seg.rate ?? seg.speed ?? 1.0);
     const norm = normalizeText(seg.text || "");
-    if (!norm && seg.pauseMs) {
-      planned.push({ text: "", speed: 1.0, pauseMs: seg.pauseMs });
+    if (!norm && pauseMs) {
+      planned.push({ text: "", speed: 1.0, pauseMs });
       continue;
     }
     for (const clause of splitUtterances(norm)) {
-      planned.push({ text: clause, speed: seg.speed ?? 1.0, pauseMs: seg.pauseMs ?? 0 });
+      planned.push({ text: clause, speed, pauseMs: 0 });
     }
   }
   return planned;
@@ -71,8 +73,8 @@ if (typeof document !== "undefined") {
           if (status) { status.className = "status-line"; status.textContent = `Synthesizing segment ${i + 1}/${segs.length} locally...`; }
           if (s.text) {
             const res = await voiceEngine.synthesize(s.text, {
-              voice: voiceSel?.value || "female",
-              variant: varSel?.value || "lite",
+              voice: voiceSel?.value || "in_female",
+              variant: varSel?.value || "v2-lite-int8",
               speed: s.speed || 1.0,
             });
             parts.push(res.pcm);

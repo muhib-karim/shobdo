@@ -6,7 +6,7 @@
 
 import { phonemize, traceText } from "./phonology.js";
 import { ShobdoVoiceEngine, encodeWavBlob } from "./onnx_voice.js";
-import { $, esc, bindSegmented, bindSubmitShortcut, withProgress, tableHtml, svgEl, svgTxt, svgTitle, svgGridX, svgLegend, FONT_MONO } from "./shared.js";
+import { $, esc, bindSegmented, bindSubmitShortcut, withProgress, tableHtml, svgEl, svgTxt, svgTitle, svgGridX, svgLegend, FONT_MONO, reportDiagnostic } from "./shared.js";
 import { renderSenseLoopTrajectorySvg, renderEarSpikeRibbonSvg, renderReadBoxesOverlay } from "./inside_viz.js";
 
 const PRESETS = [
@@ -352,7 +352,7 @@ function initInside() {
       const audio = $("inside-audio"); audio.src = lastAudioUrl; $("inside-audio-bar").hidden = false;
       status.className = "status-line ready";
       status.textContent = `Traced ${res.tokens.length} tokens -> ${res.audioSec.toFixed(2)}s audio in ${Math.round(res.wallMs)} ms (${res.rtf.toFixed(1)}× real-time). Click any token to highlight its spectrogram window.`;
-      audio.play().catch(() => {});
+      audio.play().catch((e) => reportDiagnostic("inside-play", e));
     });
   });
 
@@ -427,13 +427,14 @@ function initInside() {
           $("inside-v2-ear-meta").textContent = `Selective INT8: ${d2.ear_v1?.onnx_export?.size_mb ?? "n/a"} MB · 320 ms chunk: ${d2.ear_v1?.cpu_1t_chunk_320ms_latency_ms ?? "n/a"} ms (${d2.ear_v1?.cpu_1t_rtf ?? "n/a"} RTF)${br}`;
         }
         if ($("inside-v2-ear-splits") && (d2.ear_v1?.benchmarks_fp32 || d2.ear_v1?.benchmarks_streaming_int8)) {
-          const fp = d2.ear_v1.benchmarks_fp32 || {}, st = d2.ear_v1.benchmarks_streaming_int8 || {};
-          const keys = [...new Set([...Object.keys(fp), ...Object.keys(st)])];
+          const fp = d2.ear_v1.benchmarks_fp32 || {}, st = d2.ear_v1.benchmarks_streaming_int8 || {}, st8 = d2.ear_v1.benchmarks_streaming_int8_beam8 || {};
+          const keys = [...new Set([...Object.keys(fp), ...Object.keys(st), ...Object.keys(st8)])];
           const eRows = keys.map((k) => {
-            const f = fp[k], s = st[k];
-            return `<tr><td class="mono-seq">${esc(k)}</td><td class="num">${f ? `${f.cer_pct}% / ${f.wer_pct}%` : "n/a"}</td><td class="num"><strong>${s ? `${s.cer_pct}% / ${s.wer_pct}%` : "n/a"}</strong></td><td class="num">${s?.cpu_1t_chunk_320ms_ms ?? "n/a"} ms</td></tr>`;
+            const f = fp[k], s = st[k], b8 = st8[k];
+            const b8Cer = b8?.cer_pct ?? s?.beam8_cer_pct, b8Wer = b8?.wer_pct ?? s?.beam8_wer_pct;
+            return `<tr><td class="mono-seq">${esc(k)}</td><td class="num">${f ? `${f.cer_pct}% / ${f.wer_pct}%` : "n/a"}</td><td class="num">${s ? `${s.cer_pct}% / ${s.wer_pct}%` : "n/a"}</td><td class="num"><strong>${b8Cer !== undefined ? `${b8Cer}% / ${b8Wer}%` : "n/a"}</strong></td><td class="num">${s?.cpu_1t_chunk_320ms_ms ?? "n/a"} ms</td></tr>`;
           }).join("");
-          $("inside-v2-ear-splits").innerHTML = tableHtml(["Ear Held-Out Split", ["FP32 CER / WER", "num"], ["Streaming INT8 CER / WER", "num"], ["320ms Chunk", "num"]], eRows, false);
+          $("inside-v2-ear-splits").innerHTML = tableHtml(["Ear Held-Out Split", ["FP32 CER / WER", "num"], ["INT8 Greedy CER / WER", "num"], ["INT8 Beam-8 CER / WER", "num"], ["320ms Chunk", "num"]], eRows, false);
         }
         if ($("inside-v2-read-meta") && d2.read_v1) {
           $("inside-v2-read-meta").textContent = `INT8 Bundle: ${d2.read_v1.onnx_export?.total_mb ?? "n/a"} MB (Det ${((d2.read_v1.onnx_export?.det_bytes || 0) / 1e6).toFixed(2)} MB + Rec ${((d2.read_v1.onnx_export?.rec_bytes || 0) / 1e6).toFixed(2)} MB) · 10-line page: ${d2.read_v1.cpu_1t_page_10lines_total_ms ?? "n/a"} ms (Det ${d2.read_v1.cpu_1t_det_512_ms ?? "n/a"} ms + Rec ${d2.read_v1.cpu_1t_rec_10lines_ms ?? "n/a"} ms)`;
@@ -452,11 +453,14 @@ function initInside() {
           if (sampleLines.length) renderReadBoxesOverlay($("inside-v2-read-overlay"), sampleLines);
         }
         if ($("inside-v2-summary-table")) {
+          const earSub8 = d2.ear_v1?.benchmarks_streaming_int8_beam8?.subakko_bd_test || d2.ear_v1?.benchmarks_streaming_int8?.subakko_bd_test;
+          const earSubCer = earSub8?.beam8_cer_pct ?? earSub8?.cer_pct;
+          const readPr = d2.read_v1?.benchmarks_int8?.printed_multifont, readHt = d2.read_v1?.benchmarks_int8?.bn_htrd_handwritten;
           const rows = [
-            ["voice", "Shobdo Voice v2", `${d2.voice_v2?.voice_v2_verification?.onnx_safe_int8_mb ?? "n/a"} MB Safe-INT8`, `${d2.voice_v2?.voice_v2_verification?.cpu_1t_rtf ?? "n/a"}x 1T RTF`, `Align yield ${d2.voice_v2?.phonology_v2_alignment_lift?.v1_accept_pct ?? "n/a"}% -> ${d2.voice_v2?.phonology_v2_alignment_lift?.v2_accept_pct ?? "n/a"}%`],
-            ["sense", "Shobdo Sense v2", `${s2Mb} MB Pure-INT8`, `Loop-2 RegID ${d2.sense_v2?.loop2_region_id_acc_pct ?? "n/a"}%`, `Leakage violations: ${d2.sense_v2?.leakage_violations ?? 0}`],
-            ["ear", "Shobdo Ear FC22", `${d2.ear_v1?.onnx_export?.size_mb ?? "n/a"} MB Selective INT8`, `${d2.ear_v1?.cpu_1t_rtf ?? "n/a"} 1T RTF`, `Cache RAM: ${d2.ear_v1?.cache_ram_mb ?? "n/a"} MB`],
-            ["read", "Shobdo Read OCR", `${d2.read_v1?.onnx_export?.total_mb ?? "n/a"} MB INT8 (0 SGM)`, `${d2.read_v1?.cpu_1t_page_10lines_total_ms ?? "n/a"} ms / 10-line page`, `Det ${d2.read_v1?.cpu_1t_det_512_ms ?? "n/a"} ms + Rec ${d2.read_v1?.cpu_1t_rec_10lines_ms ?? "n/a"} ms`],
+            ["voice", "Shobdo Voice v2.0", `${d2.voice_v2?.voice_v2_verification?.onnx_safe_int8_mb ?? "n/a"} MB Safe-INT8`, `${d2.voice_v2?.voice_v2_verification?.cpu_1t_rtf ?? "n/a"}x 1T RTF`, `Align yield ${d2.voice_v2?.phonology_v2_alignment_lift?.v1_accept_pct ?? "n/a"}% -> ${d2.voice_v2?.phonology_v2_alignment_lift?.v2_accept_pct ?? "n/a"}%`],
+            ["sense", "Shobdo Sense v2.0", `${s2Mb} MB Pure-INT8`, `Loop-2 RegID ${d2.sense_v2?.loop2_region_id_acc_pct ?? "n/a"}%`, `Leakage violations: ${d2.sense_v2?.leakage_violations ?? 0}`],
+            ["ear", "Shobdo Ear v1.2 FC22", `${d2.ear_v1?.onnx_export?.size_mb ?? "n/a"} MB Selective INT8`, `${d2.ear_v1?.cpu_1t_rtf ?? "n/a"} 1T RTF${earSubCer !== undefined ? ` · SUBAK ${earSubCer}% CER` : ""}`, `Cache RAM: ${d2.ear_v1?.cache_ram_mb ?? "n/a"} MB`],
+            ["read", `Shobdo Read ${d2.read_v1?.revision || "v2.0"} OCR`, `${d2.read_v1?.onnx_export?.total_mb ?? "n/a"} MB INT8 (0 SGM)`, `${readPr ? `Print ${readPr.cer_pct}%` : ""}${readHt ? ` · Hand ${readHt.cer_pct}% CER` : ""} · ${d2.read_v1?.cpu_1t_page_10lines_total_ms ?? "n/a"} ms/page`, `Det ${d2.read_v1?.cpu_1t_det_512_ms ?? "n/a"} ms + Rec ${d2.read_v1?.cpu_1t_rec_10lines_ms ?? "n/a"} ms`],
           ].map(([mod, ...cells]) => `<tr data-mod-row="${mod}"${mod === activeModality ? ' class="highlight-row"' : ""}>${cells.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("");
           $("inside-v2-summary-table").innerHTML = tableHtml(["Model Family", "Edge Footprint", "Measured Speed / Accuracy", "Key Telemetry"], rows, false);
         }

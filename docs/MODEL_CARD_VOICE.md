@@ -50,6 +50,10 @@ Shobdo Voice is an open-source, ultra-compact **24 kHz Bengali neural text-to-sp
 - **SHA-256 (`web/models/shobdo-voice-v0.1.json`):** `267117ac698b9079b28db862d7288a72b040d622561737cc1a5702ad401b0fc2`
 - **SHA-256 (`web/models/shobdo-voice-lite-v0.1.onnx`):** `2678eba9a9b001fab2e5426828b83cdac9075a0b96c228f25984b54f18b12425`
 - **SHA-256 (`web/models/shobdo-voice-lite-v0.1.json`):** `0de57a28e31c942d3b5643a4e4c691aa6b4dbfd94404648754816ec8cb5abbff`
+- **SHA-256 (`web/models/shobdo-voice-v2-lite-int8.onnx`, `9.13 MB`, v2.0 Lite Safe-INT8):** `2946f113640dabec5bfba4ae7adc8b9b9293a126f29de97d2a49a0371226ff96`
+- **SHA-256 (`web/models/shobdo-voice-v2-lite-int8.json`):** `d9488af5839c14865343e9c45ad14b9490eca3673c14c4c6fe5fcf4c79e2185b`
+- **SHA-256 (`web/models/shobdo-voice-v2-pro-int8.onnx`, `9.95 MB`, v2.0 Pro-A SF+ Safe-INT8):** `6906382c533032c41e6b5534f85f6d8fd27d6657b0e0e92eff33180ced56ec2f`
+- **SHA-256 (`web/models/shobdo-voice-v2-pro-int8.json`):** `f0b556635a6f63b7a369862e9c28937b2500457aa08e288d61f5001a29e3561c`
 
 ### Architecture & Phonological Front-End
 
@@ -91,8 +95,8 @@ Shobdo Voice v2.0 extends the shipped v0.3 architecture for bilingual `BN+EN` an
 
 ### Out-of-Scope Use
 
-- **Voice cloning or speaker impersonation:** The model is restricted to two fixed studio voices (`female`, `male`) from a CC-BY-4.0 public corpus and has no zero-shot voice cloning encoder.
-- **Bangladeshi (`bn-BD`) dialect accent synthesis:** The training corpus is Standard Indian Bengali (`bn-IN`); see [Bias, Risks, and Limitations](#bias-risks-and-limitations).
+- **Voice cloning or speaker impersonation:** Legacy v0.3 models are restricted to two fixed `bn-IN` studio voices (`female`, `male`), and Voice v2.0 (`shobdo-voice-v2-{lite,pro}-int8.onnx`) is restricted to four fixed studio voices (`in_female`, `in_male`, `bd_female`, `bd_male`) from CC-BY-4.0 public corpora with no zero-shot voice cloning encoder.
+- **Unseen regional dialect accent synthesis:** Voice v2.0 covers Standard Indian Bengali (`bn-IN`) and Standard Bangladeshi Bengali (`bn-BD`); informal sub-regional dialect accents (e.g., Sylheti or Chittagonian speech prosody) are outside the training distribution.
 - **Real-time music singing or multi-speaker expressive audiobook acting:** Prosody is trained on neutral studio read speech.
 
 ---
@@ -253,11 +257,11 @@ pip install -e ".[onnx]"
 # CLI synthesis (24 kHz PCM16 WAV)
 shobdo-voice "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির।" --voice female --output tagore.wav
 
-# Python SDK
+# Python SDK (Voice v2.0 Multi-Locale Safe-INT8: in_female, in_male, bd_female, bd_male)
 python3 - <<'PY'
 from shobdo import VoiceONNX
-voice = VoiceONNX("web/models/shobdo-voice-v0.1.onnx", threads=1)
-voice.speak_to_wav("বাড়ি আর বারি, কাঁটা আর কাটা।", "minimal_pairs.wav", voice="male", speed=1.0)
+voice = VoiceONNX("web/models/shobdo-voice-v2-lite-int8.onnx", threads=1)
+voice.speak_to_wav("বাড়ি আর বারি, কাঁটা আর কাটা।", "minimal_pairs.wav", voice="bd_female", speed=1.0)
 PY
 ```
 
@@ -269,6 +273,6 @@ PY
 - **Upstream Credits ([`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)):**
   - `n4ze3m/tiny-voca` (Muhammed Nazeem, Apache-2.0): base 4.5M source-filter architecture and English starting weights.
   - `77ethers/alpa` (Ekansh Srivastva, Apache-2.0): cross-lingual lookup-table transplant methodology and zero-retrain `Polish` DSP.
-  - `SPRINGLab/IndicTTS_Bengali` (IIT Madras / SPRINGLab, CC-BY-4.0): Bengali studio speech corpus.
+  - `SPRINGLab/IndicTTS_Bengali` (IIT Madras / SPRINGLab, CC-BY-4.0) and `SUST-CSE-Speech/SUBAK.KO` (SUST CSE Speech, CC-BY-4.0): Bengali `bn-IN` and `bn-BD` studio speech corpora.
   - `facebook/wav2vec2-lv-60-espeak-cv-ft` (Meta AI, Apache-2.0): offline CTC aligner only (no weights in released model).
   - `bangla-speech-processing/BanglaASR` and `openai/whisper-large-v3-turbo` (MIT): independent automated ASR evaluation only.

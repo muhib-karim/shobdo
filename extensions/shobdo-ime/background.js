@@ -3,7 +3,9 @@
  * License: Apache-2.0
  */
 const DEFAULT_MODE = "<mix>";
-const ALLOWED_MODES = new Set(["<bn>", "<mix>", "<dialect>", "<fix>", "<norm>", "<punct>"]);
+const ALLOWED_MODES = new Set([
+  "<bn>", "<mix>", "<dialect>", "<fix>", "<roman>", "<norm>", "<g2p>", "<en>", "<register>", "<punct>",
+]);
 
 if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage) {
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {

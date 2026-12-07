@@ -3,27 +3,27 @@
   <text x="24" y="34" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="16" font-weight="800" fill="#0B132B">Shobdo 4-Modality Edge Artifact Sizes (&lt;30 MB Cap)</text>
   <text x="24" y="54" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#475569">Every single ONNX file remains strictly below 30.00 MB</text>
   <text x="198" y="98" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Voice v0.3 Full FP32</text>
-  <rect x="210" y="86" width="345.8" height="18" rx="4" fill="#1D4ED8"/>
-  <text x="563.8" y="99" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">22.55 MB</text>
+  <rect x="210" y="86" width="330.7" height="18" rx="4" fill="#1D4ED8"/>
+  <text x="548.7" y="99" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">22.55 MB</text>
   <text x="198" y="132" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Voice v0.3 Lite FP32</text>
-  <rect x="210" y="120" width="307.7" height="18" rx="4" fill="#0E6B50"/>
-  <text x="525.7" y="133" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">20.07 MB</text>
+  <rect x="210" y="120" width="294.4" height="18" rx="4" fill="#0E6B50"/>
+  <text x="512.4" y="133" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">20.07 MB</text>
   <text x="198" y="166" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Voice v2 Lite Safe-INT8</text>
-  <rect x="210" y="154" width="140.0" height="18" rx="4" fill="#0E6B50"/>
-  <text x="358.0" y="167" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">9.13 MB</text>
+  <rect x="210" y="154" width="133.9" height="18" rx="4" fill="#0E6B50"/>
+  <text x="351.9" y="167" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">9.13 MB</text>
   <text x="198" y="200" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Voice v2 Pro Safe-INT8</text>
-  <rect x="210" y="188" width="152.6" height="18" rx="4" fill="#1D4ED8"/>
-  <text x="370.6" y="201" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">9.95 MB</text>
+  <rect x="210" y="188" width="145.9" height="18" rx="4" fill="#1D4ED8"/>
+  <text x="363.9" y="201" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">9.95 MB</text>
   <text x="198" y="234" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Sense v2 Encoder INT8</text>
-  <rect x="210" y="222" width="324.5" height="18" rx="4" fill="#0E6B50"/>
-  <text x="542.5" y="235" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">21.16 MB</text>
+  <rect x="210" y="222" width="310.3" height="18" rx="4" fill="#0E6B50"/>
+  <text x="528.3" y="235" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">21.16 MB</text>
   <text x="198" y="268" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Sense v2 Decoder INT8</text>
-  <rect x="210" y="256" width="413.5" height="18" rx="4" fill="#9A5B13"/>
-  <text x="631.5" y="269" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">26.97 MB</text>
+  <rect x="210" y="256" width="395.6" height="18" rx="4" fill="#9A5B13"/>
+  <text x="613.6" y="269" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">26.97 MB</text>
   <text x="198" y="302" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Ear FC22 INT8</text>
-  <rect x="210" y="290" width="357.4" height="18" rx="4" fill="#0E6B50"/>
-  <text x="575.4" y="303" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">23.31 MB</text>
+  <rect x="210" y="290" width="341.9" height="18" rx="4" fill="#0E6B50"/>
+  <text x="559.9" y="303" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">23.31 MB</text>
   <text x="198" y="336" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Read OCR Total INT8</text>
-  <rect x="210" y="324" width="94.9" height="18" rx="4" fill="#1D4ED8"/>
-  <text x="312.9" y="337" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">6.19 MB</text>
+  <rect x="210" y="324" width="90.8" height="18" rx="4" fill="#1D4ED8"/>
+  <text x="308.8" y="337" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">6.19 MB</text>
 </svg>

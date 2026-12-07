@@ -59,7 +59,16 @@ Every reported benchmark metric below matches committed telemetry verbatim ([`we
 - **Architectural inspiration:** Looped character-articulatory encoder + precomputed cross-attention K/V design inspired by `77ethers/alpa-sense` (Apache-2.0), redesigned for bilingual Bengali + Latin code-mixed text and Bangladeshi regional dialects.
 - **Frontend parity:** `shobdo_sense/frontend.py` and `web/src/sense_frontend.js` are verified 100% bit-for-bit identical in CI (`scripts/verify_js_parity.py`; fingerprint `5019973461fce8a224a45f4dd08b27bee636f3b1ce80202690de799ea21157d8`).
 
-### Artifact Manifest & SHA-256 Verification (`v0.3.0`)
+### Artifact Manifest & SHA-256 Verification (`v1.0.0` Sense v2.0 Pure-INT8, Shipped in `web/models/`)
+
+| File | Size | SHA-256 |
+| :--- | ---: | :--- |
+| `shobdo-sense-encoder-int8.onnx` | `21,157,960` B (`21.16 MB`) | `50a59fad971c9550c1cf7146dc32755a5bccb149416423161f85f98425a4858e` |
+| `shobdo-sense-decoder-int8.onnx` | `26,973,260` B (`26.97 MB`) | `5967d669c41f941aef7eb874ee1397c67a7ecc0b83686743a55b3179f7a1b3a3` |
+| `shobdo-sense-tokenizer.json` | `318,266` B (`0.32 MB`) | `adf28a4352b15cbd2a311264a8fad0f7a4f4be3a985ea1e9836e6228c84fa4fe` |
+| `shobdo-sense-meta.json` | `4,610` B | `aa4b4bde50ffe3b8449df5da2742ff243c7913d3ae3e35f3750c38d5012b53fa` |
+
+### Previous Artifact Manifest (`v0.3.0` 4-Mode Archive)
 
 | File | Size | SHA-256 |
 | :--- | ---: | :--- |
@@ -119,7 +128,7 @@ Shobdo Sense v2.0 upgrades the shipped `5x4` 4-mode `v0.3.0` model into a unifie
 
 ### Out-of-Scope Use
 
-- **Open-domain translation or long-document editing:** Input length is bounded at `max_src_len=256` characters and `max_tgt_len=256` subword tokens.
+- **Open-domain translation or long single-pass editing:** Single-pass input length is bounded at `max_src_len=384` characters in Sense v2.0 (`256` in v0.3.0) and `max_tgt_len=384` subword tokens; use `SenseONNX.run_stream()` for longer documents.
 - **Unseen dialect regions:** `<dialect>` is trained specifically on Vashantor's 5 Bangladeshi regions and will map outside dialects (e.g., Rangpur, Khulna, Kolkata colloquial) onto the closest of those 5 tags.
 - **Safety-critical medical/legal transcription without human review:** Automated repair (`<fix>`) can occasionally substitute an unintended near-homophone on out-of-domain nouns.
 
@@ -199,7 +208,7 @@ Evaluated strictly zero-shot (`scripts/eval_sense_rambler.py`) on `Rambler-Bangl
 1. **Zero-Shot `<fix>` Residual Homophone Errors:** `v0.3.0` cut unseen `Rambler-Bangla` dictation error below 10% WER and 3% CER (raw `4.00% -> 2.91%` CER and `15.98% -> 9.66%` WER with INT8 Beam-4), but rare out-of-domain nouns or near-homophones (e.g., `দেরি -> দেড়ি`) can still occasionally trigger over-edits.
 2. **Regional Dialect Skew (Sylhet & Chittagong):** Sylhet region identification (`62.0%` Bangla, `52.0%` Banglish) still trails Barishal (`99.0%`) and Mymensingh (`91.0%`), and Chittagong remains the hardest normalization dialect (`22.27%` BN CER, `23.34%` BL CER) due to strong lexical divergence from Standard Bangla.
 3. **Synthetic `<mix>` & `<fix>` Coverage Bounds:** Because large-scale open-licensed natural Banglish-English code-mix and real Bangla ASR-error corpora are scarce, `<mix>` and `<fix>` training splits rely heavily on template/inline synthesis and orthographic corruption rules. Real-world spontaneous slang, unseen technical acronyms, and arbitrary punctuation noise can still slip through.
-4. **Sequence Length & Beam-4 Latency Tradeoff:** Inputs beyond `256` characters are truncated (`max_src_len=256`). Browser (`ShobdoSenseEngine`) and `SenseONNX` support both fast greedy (`beam_size=1`, default for lowest latency) and native batched ONNX Beam-4 (`beam_size=4` / `beamSize: 4`, higher accuracy with ~25-30% longer latency) alongside `<mix>` source-anchored Latin bias (`+1.5`) and NFC nukta decoding.
+4. **Sequence Length & Beam-4 Latency Tradeoff:** Single-pass inputs beyond `max_src_len` (`384` chars in Sense v2.0, `256` in v0.3.0) are truncated unless chunked via `SenseONNX.run_stream()`. Browser (`ShobdoSenseEngine`) and `SenseONNX` support both fast greedy (`beam_size=1`, default for lowest latency) and native batched ONNX Beam-4 (`beam_size=4` / `beamSize: 4`, higher accuracy with ~25-30% longer latency) alongside `<mix>` source-anchored Latin bias (`+1.5`) and NFC nukta decoding.
 5. **English Gloss Quality:** `<dialect>` English glosses (`chrF++ 35.98` BN, `34.99` BL) are compact auxiliary translations suited for quick comprehension rather than publication-grade translation.
 
 ---
@@ -230,4 +239,4 @@ PY
 - **Upstream Credits ([`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)):**
   - `google/flan-t5-small` (Google Research, Apache-2.0): 8-layer decoder warm-start and English vocabulary seed.
   - `77ethers/alpa-sense` (Ekansh Srivastva, Apache-2.0): looped articulatory encoder and precomputed cross-attention ONNX architecture pattern.
-  - `aplycaebous/BanglaTLit` (MIT), `zmsali/bangla-dialect-normalization` / Vashantor (Apache-2.0), `ai4bharat/Aksharantar` (CC-BY-4.0), and `SPRINGLab/IndicTTS_Bengali` (CC-BY-4.0).
+  - `aplycaebous/BanglaTLit` (MIT), `zmsali/bangla-dialect-normalization` / Vashantor (Apache-2.0), `ai4bharat/Aksharantar` (CC-BY-4.0), `aplycaebous/BnSentMix` (Apache-2.0), `nahid-hub/BanglaGEC` (CC-BY-4.0), `mehedihasanbijoy/BanglaPRCorpus` (MIT), and `SPRINGLab/IndicTTS_Bengali` (CC-BY-4.0).

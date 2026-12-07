@@ -251,12 +251,15 @@ async function initBenchmarks() {
       v2Rows.push(`<tr><td>Shobdo Sense v2.0 (10-Mode + Loop-2 Region Head)</td><td class="num"><strong>${s2.loop2_region_id_acc_pct}%</strong> Loop-2 RegID</td><td>${s2Mb} MB Pure-INT8 · ${s2.leakage_violations ?? 0} leakage violations</td></tr>`);
     }
     if (e1.onnx_export) {
-      const fl = e1.benchmarks_streaming_int8?.fleurs_bn_test || e1.benchmarks_fp32?.fleurs_bn_test;
-      v2Rows.push(`<tr><td>Shobdo Ear FC22 (Streaming 16 kHz Bangla ASR)</td><td class="num"><strong>${e1.onnx_export.size_mb} MB</strong> · ${e1.cpu_1t_rtf} 1T RTF</td><td>${e1.cpu_1t_chunk_320ms_latency_ms} ms/320ms chunk${fl ? ` · FLEURS WER: ${fl.wer_pct}%` : ""} · 0 ConvInteger</td></tr>`);
+      const sb8 = e1.benchmarks_streaming_int8_beam8?.subakko_bd_test || e1.benchmarks_streaming_int8?.subakko_bd_test;
+      const in8 = e1.benchmarks_streaming_int8_beam8?.indictts_in_test || e1.benchmarks_streaming_int8?.indictts_in_test;
+      const sbCer = sb8?.beam8_cer_pct ?? sb8?.cer_pct;
+      const inCer = in8?.beam8_cer_pct ?? in8?.cer_pct;
+      v2Rows.push(`<tr><td>Shobdo Ear v1.2 FC22 (Streaming 16 kHz Bangla ASR)</td><td class="num"><strong>${e1.onnx_export.size_mb} MB</strong> · ${e1.cpu_1t_rtf} 1T RTF</td><td>${e1.cpu_1t_chunk_320ms_latency_ms} ms/320ms chunk${sbCer !== undefined ? ` · SUBAK Beam-8 CER: ${sbCer}%` : ""}${inCer !== undefined ? ` · IndicTTS: ${inCer}%` : ""} · 0 ConvInteger</td></tr>`);
     }
     if (r1.onnx_export) {
-      const ui = r1.benchmarks_int8?.ui_screenshots, pr = r1.benchmarks_int8?.printed_multifont, ts = r1.tesseract_ben_baseline?.printed_multifont;
-      v2Rows.push(`<tr><td>Shobdo Read (DBNet-Lite + SGM-Stripped SVTR OCR)</td><td class="num"><strong>${r1.onnx_export.total_mb} MB</strong> · ${r1.cpu_1t_page_10lines_total_ms} ms/page</td><td>${ui ? `UI CER: ${ui.cer_pct}% · ` : ""}${pr ? `Print CER: ${pr.cer_pct}%` : "0 SGM nodes"}${ts ? ` (vs Tesseract ${ts.cer_pct}%)` : ""}</td></tr>`);
+      const ui = r1.benchmarks_int8?.ui_screenshots, pr = r1.benchmarks_int8?.printed_multifont, ht = r1.benchmarks_int8?.bn_htrd_handwritten, ts = r1.tesseract_ben_baseline?.printed_multifont;
+      v2Rows.push(`<tr><td>Shobdo Read ${esc(r1.revision || "v2.0")} (DBNet-Lite + SGM-Stripped SVTR OCR)</td><td class="num"><strong>${r1.onnx_export.total_mb} MB</strong> · ${r1.cpu_1t_page_10lines_total_ms} ms/page</td><td>${ui ? `UI CER: ${ui.cer_pct}% · ` : ""}${pr ? `Print CER: ${pr.cer_pct}%` : "0 SGM nodes"}${ht ? ` · Handwritten CER: ${ht.cer_pct}%` : ""}${ts ? ` (vs Tesseract ${ts.cer_pct}%)` : ""}</td></tr>`);
     }
     if (v2Rows.length) {
       v1PlatformHtml = `<h2 class="section-title" style="margin-top: 3rem;">Shobdo v1.0 Four-Modality Edge Platform Telemetry</h2>` +
@@ -308,26 +311,27 @@ async function initBenchmarks() {
       senseV2Html += sectionTbl(`Shobdo Sense v2.0 Loop-2 auxiliary dialect head (overall ${s2.loop2_region_id_acc_pct}% across 5 regions)`, ["Region", ["Loop-2 Accuracy", "num"]], regRows);
     }
 
-    // Ear v1 full per-split table
+    // Ear v1.2 full per-split table (FP32, Streaming INT8 Greedy & Beam-8)
     let earFullHtml = "";
     if (e1.benchmarks_fp32 || e1.benchmarks_streaming_int8) {
-      const fp = e1.benchmarks_fp32 || {}, st = e1.benchmarks_streaming_int8 || {};
+      const fp = e1.benchmarks_fp32 || {}, st = e1.benchmarks_streaming_int8 || {}, st8 = e1.benchmarks_streaming_int8_beam8 || {};
       const EAR_SPLIT_LABELS = {
         fleurs_bn_test: "Google FLEURS bn_in (zero-shot test)",
         subakko_bd_test: "Subakko bn-BD (held-out Bangladeshi test)",
         indictts_in_test: "IndicTTS bn-IN (held-out studio test)",
       };
-      const splits = [...new Set([...Object.keys(fp), ...Object.keys(st)])];
+      const splits = [...new Set([...Object.keys(fp), ...Object.keys(st), ...Object.keys(st8)])];
       const eRows = splits.map((k) => {
-        const f = fp[k], sObj = st[k];
-        return `<tr><td>${esc(EAR_SPLIT_LABELS[k] || k)}<br /><span class="mono-seq">${esc(k)}</span></td><td class="num">${f?.n ?? "n/a"}</td><td class="num">${f ? `${f.cer_pct}% / ${f.wer_pct}%` : "n/a"}</td><td class="num">${sObj?.n ?? "n/a"}</td><td class="num"><strong>${sObj ? `${sObj.cer_pct}% / ${sObj.wer_pct}%` : "n/a"}</strong></td><td class="num">${sObj?.cpu_1t_chunk_320ms_ms ?? e1.cpu_1t_chunk_320ms_latency_ms ?? "n/a"} ms</td><td class="num">${sObj?.cpu_1t_rtf ?? e1.cpu_1t_rtf ?? "n/a"}</td></tr>`;
+        const f = fp[k], sObj = st[k], b8 = st8[k];
+        const b8Cer = b8?.cer_pct ?? sObj?.beam8_cer_pct, b8Wer = b8?.wer_pct ?? sObj?.beam8_wer_pct;
+        return `<tr><td>${esc(EAR_SPLIT_LABELS[k] || k)}<br /><span class="mono-seq">${esc(k)}</span></td><td class="num">${f?.n ?? "n/a"}</td><td class="num">${f ? `${f.cer_pct}% / ${f.wer_pct}%` : "n/a"}</td><td class="num">${sObj ? `${sObj.cer_pct}% / ${sObj.wer_pct}%` : "n/a"}</td><td class="num"><strong>${b8Cer !== undefined ? `${b8Cer}% / ${b8Wer}%` : "n/a"}</strong></td><td class="num">${sObj?.cpu_1t_chunk_320ms_ms ?? e1.cpu_1t_chunk_320ms_latency_ms ?? "n/a"} ms</td><td class="num">${sObj?.cpu_1t_rtf ?? e1.cpu_1t_rtf ?? "n/a"}</td></tr>`;
       }).join("");
-      earFullHtml = `<h2 class="section-title" style="margin-top: 3rem;">Shobdo Ear FC22: Streaming 16 kHz Bangla ASR (${e1.onnx_export?.size_mb ?? "23.91"} MB INT8)</h2>` +
-        `<p class="section-desc">20.56M cache-aware causal FastConformer with 320 ms chunk streaming, 0.97 MB rolling cache, and zero <code>ConvInteger</code> ops across all held-out test splits.</p>` +
-        tableHtml(["Held-out ASR split", ["FP32 N", "num"], ["FP32 CER / WER", "num"], ["INT8 N", "num"], ["Streaming INT8 CER / WER", "num"], ["320 ms Chunk", "num"], ["1T RTF", "num"]], eRows);
+      earFullHtml = `<h2 class="section-title" style="margin-top: 3rem;">Shobdo Ear v1.2 FC22: Streaming 16 kHz Bangla ASR (${e1.onnx_export?.size_mb ?? "23.31"} MB INT8)</h2>` +
+        `<p class="section-desc">20.56M cache-aware causal FastConformer with 320 ms chunk streaming, ${e1.cache_ram_mb ?? "1.01"} MB rolling cache, 1:1 Py/JS Beam-8 decoding, and zero <code>ConvInteger</code> ops across all held-out test splits.</p>` +
+        tableHtml(["Held-out ASR split", ["FP32 N", "num"], ["FP32 CER / WER", "num"], ["INT8 Greedy CER / WER", "num"], ["INT8 Beam-8 CER / WER", "num"], ["320 ms Chunk", "num"], ["1T RTF", "num"]], eRows);
     }
 
-    // Read v1 full per-split table vs Tesseract
+    // Read v2.0 full per-split table vs Tesseract
     let readFullHtml = "";
     if (r1.benchmarks_int8 || r1.benchmarks_fp32) {
       const fp = r1.benchmarks_fp32 || {}, q8 = r1.benchmarks_int8 || {}, tb = r1.tesseract_ben_baseline || {};
@@ -335,13 +339,14 @@ async function initBenchmarks() {
         ui_screenshots: "Bengali UI screenshots",
         printed_multifont: "Printed multi-font documents",
         bengali_ocr_synthetic_test: "Bengali OCR synthetic held-out",
+        bn_htrd_handwritten: "BN-HTRd handwritten Bangla (real handwriting)",
       };
       const splits = [...new Set([...Object.keys(q8), ...Object.keys(fp)])];
       const rRows = splits.map((k) => {
         const f = fp[k], q = q8[k], t = tb[k];
         return `<tr><td>${esc(READ_SPLIT_LABELS[k] || k)}<br /><span class="mono-seq">${esc(k)}</span></td><td class="num">${q?.n ?? f?.n ?? "n/a"}</td><td class="num">${f ? `${f.cer_pct}% / ${f.exact_pct}%` : "n/a"}</td><td class="num"><strong>${q ? `${q.cer_pct}% / ${q.exact_pct}%` : "n/a"}</strong></td><td class="num">${q?.ms_per_line_1t ?? "n/a"} ms</td><td class="num">${t ? `${t.cer_pct}% / ${t.exact_pct}% (${t.ms_per_line} ms)` : "n/a"}</td></tr>`;
       }).join("");
-      readFullHtml = `<h2 class="section-title" style="margin-top: 3rem;">Shobdo Read: Offline Bangla OCR (${r1.onnx_export?.total_mb ?? "6.19"} MB INT8 vs Tesseract)</h2>` +
+      readFullHtml = `<h2 class="section-title" style="margin-top: 3rem;">Shobdo Read ${esc(r1.revision || "v2.0")}: Offline Bangla OCR (${r1.onnx_export?.total_mb ?? "6.19"} MB INT8 vs Tesseract)</h2>` +
         `<p class="section-desc">DBNet-Lite detector (${r1.cpu_1t_det_512_ms ?? "n/a"} ms at 512x512) + SGM-stripped SVTR-LCNet CTC recognizer (${r1.cpu_1t_page_10lines_total_ms ?? "n/a"} ms per 10-line page on 1 CPU thread, zero SGM leakage).</p>` +
         tableHtml(["Held-out OCR split", ["Lines", "num"], ["FP32 CER / Exact", "num"], ["INT8 CER / Exact", "num"], ["INT8 ms/line", "num"], ["Tesseract ben (CER / Exact / ms)", "num"]], rRows);
     }

@@ -1,6 +1,6 @@
 /**
- * Shobdo Studio UI controller: Voice synthesis (Full & Pruned Lite) + fast DPR waveform,
- * Sense 4-mode streaming + live Voice chaining, Phonology Lab, A/B audio deck, ledger, and Cache Manager.
+ * Shobdo Studio UI controller: Voice synthesis (v2.0 Safe-INT8, Full & Pruned Lite) + fast DPR waveform,
+ * Sense 10-mode streaming + live Voice chaining, Ear v1.2 ASR, Read v2.0 OCR, Phonology Lab, A/B audio deck, ledger, and Cache Manager.
  * License: Apache-2.0
  */
 
@@ -655,24 +655,43 @@ function initStudio() {
     try {
       const resp = await fetch("./assets/metrics.json");
       if (!resp.ok) return;
-      const { voice: v = {}, sense: s = {} } = await resp.json(), asr = v.asr_eval || {};
+      const { voice: v = {}, sense: s = {}, voice_v2: v2 = {}, sense_v2: s2 = {}, ear_v1: e1 = {}, read_v1: r1 = {} } = await resp.json(), asr = v.asr_eval || {};
       const bestV = (asr.shobdo_v02_gan_polish || asr.shobdo_v01_polish || {}).overall, humanV = (asr.human_recordings || {}).overall;
       if (bestV) {
         $("ledger-voice-per").textContent = `${bestV.per_pct}% PER`;
         $("ledger-voice-per-lbl").textContent = humanV ? `Unseen test set (${bestV.n_sentences} sentences vs ${humanV.per_pct}% human ref)` : `Unseen IndicTTS test set (${bestV.n_sentences} sentences)`;
       }
-      if (v.onnx_export) {
+      if (v2.voice_v2_verification) {
+        $("ledger-voice-speed").textContent = `${v2.voice_v2_verification.cpu_1t_rtf}× RT`;
+        $("ledger-voice-speed-lbl").textContent = `Voice v2.0 Safe-INT8 (${v2.voice_v2_verification.onnx_safe_int8_mb} MB, 4 speakers bn-IN + bn-BD)`;
+      } else if (v.onnx_export) {
         $("ledger-voice-speed").textContent = `${v.onnx_export.cpu_1t_realtime_factor}× RT`;
         $("ledger-voice-speed-lbl").textContent = `1-thread CPU (${v.onnx_export.size_mb} MB ONNX${v.onnx_export_lite ? ` · Lite ${v.onnx_export_lite.cpu_1t_realtime_factor}×` : ""})`;
       }
-      if (s.onnx_export) {
+      const s2TotalMb = s2.export_pure_int8?.total_mb ?? s2.export_pure_int8?.bundle_gate?.total_mb;
+      if (s2TotalMb !== undefined) {
+        $("ledger-sense-size").textContent = `${Number(s2TotalMb).toFixed(2)} MB`;
+        const tps = s2.onnx_export?.cpu_1t_tokens_per_sec ?? s.onnx_export?.cpu_1t_tokens_per_sec;
+        $("ledger-sense-size-lbl").textContent = `Sense v2.0 10-mode Pure-INT8${tps ? ` (${tps} tok/s on 1 CPU thread)` : ""}`;
+      } else if (s.onnx_export) {
         $("ledger-sense-size").textContent = `${s.onnx_export.total_mb} MB`;
         $("ledger-sense-size-lbl").textContent = `Split INT8 ONNX (${s.onnx_export.cpu_1t_tokens_per_sec} tok/s on 1 CPU thread)`;
       }
-      const vash = s.benchmarks?.vashantor_dialect_bn;
+      const vash = s2.benchmarks?.vashantor_dialect_bn || s.benchmarks?.vashantor_dialect_bn;
       if (vash) {
         $("ledger-sense-vash").textContent = `${vash.region_acc_pct}% ID`;
         $("ledger-sense-vash-lbl").textContent = `Vashantor 5-region dialects (${vash.cer_pct}% CER, ${vash.bleu} BLEU)`;
+      }
+      const earSub8 = e1.benchmarks_streaming_int8_beam8?.subakko_bd_test || e1.benchmarks_streaming_int8?.subakko_bd_test;
+      if ($("ledger-ear-cer") && earSub8 && e1.onnx_export) {
+        const earCer = earSub8.beam8_cer_pct ?? earSub8.cer_pct;
+        $("ledger-ear-cer").textContent = `${earCer}% CER`;
+        $("ledger-ear-cer-lbl").textContent = `Ear v1.2 FC22 (${e1.onnx_export.size_mb} MB INT8, ${e1.cpu_1t_rtf} 1T RTF, Beam-8 SUBAK.KO)`;
+      }
+      const readPr = r1.benchmarks_int8?.printed_multifont, readHt = r1.benchmarks_int8?.bn_htrd_handwritten;
+      if ($("ledger-read-cer") && readPr && r1.onnx_export) {
+        $("ledger-read-cer").textContent = `${readPr.cer_pct}% CER`;
+        $("ledger-read-cer-lbl").textContent = `Read ${r1.revision || "v2.0"} OCR (${r1.onnx_export.total_mb} MB INT8${readHt ? ` · ${readHt.cer_pct}% handwritten` : ""})`;
       }
     } catch (err) { reportDiagnostic("metrics-fetch", err); }
   })();

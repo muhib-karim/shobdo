@@ -31,7 +31,11 @@ def svg_open(w: int, h: int, title: str, subtitle: str) -> list[str]:
 
 
 def svg_hbar(path: Path, title: str, subtitle: str, rows: list[tuple[str, float, str, str]], x_max: float) -> Path:
-    w, left, right, top, rh = 760, 210, 90, 82, 34
+    max_lbl = max((len(r[0]) for r in rows), default=20)
+    max_val = max((len(r[2]) for r in rows), default=12)
+    left = max(210, min(300, max_lbl * 7 + 34))
+    right = max(110, min(220, max_val * 7 + 28))
+    w, top, rh = max(760, left + 430 + right), 82, 34
     h = top + max(len(rows), 1) * rh + 32
     cw = w - left - right
     lines = svg_open(w, h, title, subtitle)

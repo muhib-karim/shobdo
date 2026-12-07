@@ -2,7 +2,7 @@
  * Shobdo Accessibility Reader content script: extracts visible Bangla paragraphs & active selection locally.
  * License: Apache-2.0
  */
-export function extractBanglaParagraphs(doc) {
+function extractBanglaParagraphs(doc) {
   if (!doc || !doc.querySelectorAll) return [];
   const out = [];
   for (const node of doc.querySelectorAll("p, h1, h2, h3, li, blockquote")) {

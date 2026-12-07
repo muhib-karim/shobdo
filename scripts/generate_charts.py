@@ -97,10 +97,13 @@ def build_architecture_svg(out_path: Path, metrics: dict | None = None) -> None:
     v_mb, vl_meta = (v.get("onnx_export") or {}).get("size_mb"), (v.get("onnx_export_lite") or {})
     vl_mb, vl_p = vl_meta.get("size_mb"), vl_meta.get("params")
     v2_mb = ((v2.get("lite_v2") or {}).get("eval") or {}).get("onnx_safe_int8_mb") or (v2.get("voice_v2_verification") or {}).get("onnx_safe_int8_mb")
-    s_mb, s_p, scfg = (s.get("onnx_export") or {}).get("total_mb"), s.get("params"), s.get("config") or {}
+    v2_pro_mb = ((v2.get("pro_a_sf_plus") or {}).get("eval") or {}).get("onnx_safe_int8_mb")
+    v2_lite_p = (v2.get("lite_v2") or {}).get("params") or ((v2.get("voice_v2_verification") or {}).get("params") or {}).get("lite_v2")
+    v2_pro_p = (v2.get("pro_a_sf_plus") or {}).get("params") or ((v2.get("voice_v2_verification") or {}).get("params") or {}).get("pro_a_sf_plus")
+    s_mb, s_p, scfg = (s.get("onnx_export") or {}).get("total_mb"), s.get("params"), (s2.get("config") or s.get("config") or {})
     enc_l, enc_k = scfg.get("enc_layers", 3), scfg.get("enc_loops", 4)
-    v_lbl = f"{v_mb} MB Full" + (f" / {vl_mb} MB Lite" if vl_mb else "") + (f" / {v2_mb} MB v2 INT8" if v2_mb else "") if v_mb else "~22.5 MB ONNX"
-    vl_plbl = f"{vl_p / 1e6:.2f}M" if vl_p else "3.94M"
+    v_lbl = f"{v2_mb} MB Lite / {v2_pro_mb} MB Pro INT8" if (v2_mb and v2_pro_mb) else (f"{v_mb} MB Full" + (f" / {vl_mb} MB Lite" if vl_mb else "") + (f" / {v2_mb} MB v2 INT8" if v2_mb else "") if v_mb else "~22.5 MB ONNX")
+    v_plbl = f"{v2_lite_p / 1e6:.2f}M Lite / {v2_pro_p / 1e6:.2f}M Pro" if (v2_lite_p and v2_pro_p) else f"4.53M Full / {vl_p / 1e6:.2f}M Lite" if vl_p else "4.53M Full / 3.94M Lite"
     s2_exp = s2.get("export_pure_int8") or {}
     s_p_use = s2.get("params") or s_p
     s_mb_use = s2_exp.get("total_mb") or s_mb
@@ -117,7 +120,7 @@ def build_architecture_svg(out_path: Path, metrics: dict | None = None) -> None:
                    "Shobdo Architecture: Four Compact Bangla Edge Models, Zero Server Calls",
                    "Clean-room Apache-2.0 Voice, Sense, Ear ASR, and Read OCR running locally under 30 MB per ONNX shard.", tsz=18, tx=28, ty=38, sy=59)
     tracks = (
-        (80, 136, PALETTE["red"], f"1. Shobdo Voice (4.53M Full / {vl_plbl} Lite + v2 Safe-INT8, {v_lbl}, 24 kHz)", (
+        (80, 136, PALETTE["red"], f"1. Shobdo Voice v2.0 ({v_plbl} Safe-INT8, {v_lbl}, 24 kHz)", (
             ("shobdo_norm + G2P", "10-stage normalizer,\nschwa, 67-sym v2 schema"),
             ("4L Encoder + Dur", "Articulatory transplant\n+ multi-locale FiLM"),
             ("2L Prosody Stack", "Log F0, voicing logit,\nframe RMS energy"),

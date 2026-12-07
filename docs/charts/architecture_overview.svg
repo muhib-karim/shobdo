@@ -5,7 +5,7 @@
   <text x="28.0" y="59.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#475569">Clean-room Apache-2.0 Voice, Sense, Ear ASR, and Read OCR running locally under 30 MB per ONNX shard.</text>
   <rect x="24.0" y="80.0" width="912.0" height="136.0" rx="8" stroke="#DCE2EA" fill="#FFFFFF"/>
   <rect x="24.0" y="80.0" width="6.0" height="136.0" rx="2" fill="#C81D25"/>
-  <text x="44.0" y="104.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="14" font-weight="700" fill="#C81D25">1. Shobdo Voice (4.53M Full / 3.94M Lite + v2 Safe-INT8, 22.55 MB Full / 20.07 MB Lite / 9.13 MB v2 INT8, 24 kHz)</text>
+  <text x="44.0" y="104.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="14" font-weight="700" fill="#C81D25">1. Shobdo Voice v2.0 (3.97M Lite / 4.64M Pro Safe-INT8, 9.13 MB Lite / 9.95 MB Pro INT8, 24 kHz)</text>
   <rect x="44.0" y="118.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
   <text x="54.0" y="138.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">shobdo_norm + G2P</text>
   <text x="54.0" y="158.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">10-stage normalizer,</text>
@@ -44,9 +44,9 @@
   <line x1="202.0" y1="312.0" x2="220.0" y2="312.0" stroke="#0E6B50" stroke-width="1.8"/>
   <polygon points="222,312 215,308 215,316" fill="#0E6B50"/>
   <rect x="224.0" y="272.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
-  <text x="234.0" y="292.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">5x4 Looped Encoder</text>
-  <text x="234.0" y="312.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">5 blocks x 4 loops</text>
-  <text x="234.0" y="328.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">(20L effective depth)</text>
+  <text x="234.0" y="292.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">6x4 Looped Encoder</text>
+  <text x="234.0" y="312.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">6 blocks x 4 loops</text>
+  <text x="234.0" y="328.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">(24L effective depth)</text>
   <line x1="382.0" y1="312.0" x2="400.0" y2="312.0" stroke="#0E6B50" stroke-width="1.8"/>
   <polygon points="402,312 395,308 395,316" fill="#0E6B50"/>
   <rect x="404.0" y="272.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>

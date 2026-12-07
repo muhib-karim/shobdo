@@ -14,6 +14,9 @@ tags:
 - onnx
 - int8
 - edge-ai
+datasets:
+- rifathridoy/bengali-ocr-synthetic
+- Reza2kn/bangla-ocr-double-benchmark
 metrics:
 - cer
 - wer
@@ -44,6 +47,31 @@ Shobdo Read is a clean-room **Apache-2.0** offline Bangla printed and scene opti
 | **Printed Multi-Font (`n=300`)** | `2.14%` | **`2.14%`** (`0.00%` Δ) | **`69.33%`** | `13.10 ms/line` | `13.45%` | `84.22 ms/line` |
 | **`bengali-ocr-synthetic` Test (`n=400`)** | `3.72%` | **`3.67%`** (`-0.05%` Δ) | **`80.50%`** | `4.49 ms/line` | `50.08%` | `54.17 ms/line` |
 | **Real Handwritten `BN-HTRd` (`n=221` exact-aligned)** | `19.10%` | **`19.27%`** | `0.90%` | `14.87 ms/line` | `73.15%` | `159.76 ms/line` |
+
+## Artifact Manifest & SHA-256 Verification (`v1.0.0`, `EXP-READ-003`)
+
+| File | Size | SHA-256 |
+| :--- | ---: | :--- |
+| `shobdo-read-det-int8.onnx` | `1,505,779` B (`1.51 MB`) | `62b66c7526c632538c66fff6af61fb3c0a976dba0bb7e0781b16b6eecdba5e43` |
+| `shobdo-read-rec-int8.onnx` | `4,688,970` B (`4.69 MB`) | `cfacd7610e1b729f6f3add0cf1266a1de1c8b3fed2a6316ee424dfeea8cea2aa` |
+| `shobdo-read-meta.json` | `2,181` B | `62aa6636760f78bd51312bd21287c52377c2c3735edbac72451d4a680b1d09ca` |
+
+## How to Get Started
+
+```python
+from shobdo import ReadONNX, SenseONNX, ShobdoPipeline, VoiceONNX
+
+read = ReadONNX("web/models", threads=1)
+lines = read.read_image("page.png")
+print([(item["text"], item["conf"]) for item in lines])
+
+# Optional offline OCR -> Confidence-Gated Sense <fix> -> Voice narration
+pipe = ShobdoPipeline(
+    voice=VoiceONNX("web/models/shobdo-voice-v2-lite-int8.onnx"),
+    sense=SenseONNX("web/models"),
+    read=read,
+)
+```
 
 ## Training Data & Governance
 - Trained on **verified SIL OFL 1.1 Bengali fonts** rendered via HarfBuzz/RAQM (`HindSiliguri`, `TiroBangla`, `Mina`, `Galada`, `Atma`, `NotoSansBengali`, `NotoSerifBengali`, `AnekBangla`, `BalooDa2`, `Alkatra`), `rifathridoy/bengali-ocr-synthetic` (`CC-BY-4.0`, `15,273` train / `200` val / `400` test), and `Reza2kn/bangla-ocr-double-benchmark` `BN-HTRd` (`3,208` exact-valley-aligned real handwritten lines: `2,428` train / `559` val / `221` test after rejecting `598` misaligned pages), all registered in [`data/provenance_registry.json`](../data/provenance_registry.json).

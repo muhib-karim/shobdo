@@ -137,20 +137,41 @@ PYEOF
 )"
 
 EXEC_OK=0
-for attempt in 1 2; do
-  EXEC_LOG="/tmp/shobdo_exec_${SESSION_NAME}_$$.log"
-  if timeout --kill-after=15 "$(( ${EXEC_TIMEOUT:-14400} + 60 ))" colab --config "${SLOT_CFG}" exec -s "${SESSION_NAME}" --timeout "${EXEC_TIMEOUT:-14400}" <<< "${EXEC_SCRIPT}" 2>&1 | tee "${EXEC_LOG}"; then
-    if ! grep -q "RuntimeError: Connection was lost\." "${EXEC_LOG}" 2>/dev/null; then
-      rm -f "${EXEC_LOG}"
-      EXEC_OK=1
+for attempt in 1 2 3 4; do
+  EXEC_LOG="/tmp/shobdo_exec_${SESSION_NAME}_$$_${attempt}.log"
+  : > "${EXEC_LOG}"
+  timeout --kill-after=15 "$(( ${EXEC_TIMEOUT:-14400} + 60 ))" colab --config "${SLOT_CFG}" exec -s "${SESSION_NAME}" --timeout "${EXEC_TIMEOUT:-14400}" <<< "${EXEC_SCRIPT}" >"${EXEC_LOG}" 2>&1 &
+  EXEC_PID=$!
+  tail -n +1 -f "${EXEC_LOG}" &
+  TAIL_PID=$!
+  WS_DEAD=0
+  while kill -0 "${EXEC_PID}" 2>/dev/null; do
+    if grep -q "RuntimeError: Connection was lost\." "${EXEC_LOG}" 2>/dev/null; then
+      WS_DEAD=1
+      echo "[shobdo-wave] Detected hung colab-cli WS disconnect on ${SESSION_NAME} (attempt ${attempt}/4); force-killing client PID ${EXEC_PID}..." >&2
+      pkill -9 -P "${EXEC_PID}" 2>/dev/null || true
+      kill -9 "${EXEC_PID}" 2>/dev/null || true
       break
     fi
-  fi
-  if grep -q "RuntimeError: Connection was lost\." "${EXEC_LOG}" 2>/dev/null && [[ "${attempt}" -lt 2 ]]; then
-    echo "[shobdo-wave] Initial WS handshake lost on ${SESSION_NAME}; retrying exec in 5s..." >&2
+    sleep 2
+  done
+  EXEC_RC=0
+  wait "${EXEC_PID}" 2>/dev/null || EXEC_RC=$?
+  sleep 1
+  kill "${TAIL_PID}" 2>/dev/null || true
+  wait "${TAIL_PID}" 2>/dev/null || true
+  if [[ "${WS_DEAD}" -eq 0 && "${EXEC_RC}" -eq 0 ]] && ! grep -q "RuntimeError: Connection was lost\." "${EXEC_LOG}" 2>/dev/null; then
     rm -f "${EXEC_LOG}"
-    sleep 5
-    continue
+    EXEC_OK=1
+    break
+  fi
+  if [[ "${WS_DEAD}" -eq 1 ]] || grep -q "RuntimeError: Connection was lost\." "${EXEC_LOG}" 2>/dev/null; then
+    rm -f "${EXEC_LOG}"
+    if [[ "${attempt}" -lt 4 ]]; then
+      echo "[shobdo-wave] WS handshake lost on ${SESSION_NAME}; retrying exec in 6s (attempt $((attempt + 1))/4)..." >&2
+      sleep 6
+      continue
+    fi
   fi
   rm -f "${EXEC_LOG}"
   exit 1

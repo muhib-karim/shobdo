@@ -73,6 +73,8 @@ export class ShobdoVoiceEngine {
     if (!meta.voices.includes(resolvedVoice)) {
       if (resolvedVoice === "female" && meta.voices.includes("in_female")) resolvedVoice = "in_female";
       else if (resolvedVoice === "male" && meta.voices.includes("in_male")) resolvedVoice = "in_male";
+      else if ((resolvedVoice === "in_female" || resolvedVoice === "bd_female") && meta.voices.includes("female")) resolvedVoice = "female";
+      else if ((resolvedVoice === "in_male" || resolvedVoice === "bd_male") && meta.voices.includes("male")) resolvedVoice = "male";
     }
     const voiceIdx = meta.voices.indexOf(resolvedVoice);
     if (voiceIdx < 0) throw new Error(`Unknown voice ${JSON.stringify(voice)}; expected one of ${JSON.stringify(meta.voices)}`);

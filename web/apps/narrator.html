@@ -18,8 +18,8 @@
     <h1>Offline Long-Form Bangla Audiobook Narrator</h1>
     <p>Paste multi-paragraph Bangla prose or SSML-Lite tags (&lt;prosody rate="0.9"&gt;, &lt;break time="300ms"/&gt;, &lt;emphasis&gt;). Shobdo applies 10-stage text normalization, splits clauses, and renders a downloadable 24 kHz WAV audiobook locally.</p>
     <div class="controls-row" style="margin-bottom:0.75rem;">
-      <div class="control-group"><label class="field-label" for="narrator-voice">Speaker</label><select id="narrator-voice" class="select-control"><option value="female">Female (Studio)</option><option value="male">Male (Studio)</option></select></div>
-      <div class="control-group"><label class="field-label" for="narrator-variant">Model</label><select id="narrator-variant" class="select-control"><option value="lite">Lite (Fastest)</option><option value="full">Full (Max Detail)</option></select></div>
+      <div class="control-group"><label class="field-label" for="narrator-voice">Speaker</label><select id="narrator-voice" class="select-control"><option value="in_female">bn-IN Female (Voice v2.0)</option><option value="in_male">bn-IN Male (Voice v2.0)</option><option value="bd_female">bn-BD Female (Voice v2.0)</option><option value="bd_male">bn-BD Male (Voice v2.0)</option><option value="female">Female (Legacy v0.1)</option><option value="male">Male (Legacy v0.1)</option></select></div>
+      <div class="control-group"><label class="field-label" for="narrator-variant">Model</label><select id="narrator-variant" class="select-control"><option value="v2-lite-int8">Voice v2.0 Lite Safe-INT8 (9.13 MB)</option><option value="v2-pro-int8">Voice v2.0 Pro Safe-INT8 (9.95 MB)</option><option value="lite">Legacy Lite (20.07 MB)</option><option value="full">Legacy Full (22.55 MB)</option></select></div>
     </div>
     <textarea id="narrator-text" class="input-area" lang="bn" rows="6" style="width:100%;">ড. মো. করিম ১৬ই ডিসেম্বর ১৯৭১ সালে ৳১,২৫,০০০.৫০ দান করেন। <break time="250ms"/> আজ বিজ্ঞান ও প্রযুক্তির উন্নতিতে আমাদের জীবন অনেক সহজ হয়েছে।</textarea>
     <div class="action-bar" style="margin:0.75rem 0;">

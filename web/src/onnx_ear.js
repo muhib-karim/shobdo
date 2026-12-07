@@ -50,7 +50,7 @@ export class EarONNXEngine {
     this.tokenHistory = [];
     this.logProbFrames = [];
     this.vocabSize = this.pieces.length || 1025;
-    this.beamSize = Number(this.meta.beam_size || 8);
+    this.beamSize = Number(this.meta.beam_size ?? this.meta.beam_size_default ?? 8);
     this.caches = {};
     for (const name of this.cacheNames) {
       const dims = shapes[name];
