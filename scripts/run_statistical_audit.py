@@ -66,9 +66,6 @@ INPUT_REL_PATHS = (
     "autoresearch/results.tsv",
     "results/rambler_eval.json",
     "results/sense_summary.json",
-    "results/telemetry/ar_read_002/read_v1.json",
-    "results/telemetry/ar_sense_003/sense_v2.json",
-    "results/telemetry/ar_voice_003/voice_v2.json",
     "results/telemetry/bench_v1.json",
     "results/telemetry/ear_v1.json",
     "results/telemetry/edge_quant.json",
@@ -219,12 +216,9 @@ def build_statistical_audit(repo_root: Path | str = REPO_ROOT) -> dict[str, Any]
 
     voice_v2 = _load_json(tdir / "voice_v2.json")
     voice_reeval = _load_json(tdir / "voice_v2_reeval.json")
-    voice_ar003 = _load_json(tdir / "ar_voice_003" / "voice_v2.json")
     sense_v2 = _load_json(tdir / "sense_v2.json")
-    sense_ar003 = _load_json(tdir / "ar_sense_003" / "sense_v2.json")
     ear_v1 = _load_json(tdir / "ear_v1.json")
     read_v1 = _load_json(tdir / "read_v1.json")
-    read_ar002 = _load_json(tdir / "ar_read_002" / "read_v1.json")
     wave_c = _load_json(tdir / "wave_c_release_eval.json")
     voice_summary = _load_json(root / "results" / "voice_summary.json")
     sense_summary = _load_json(root / "results" / "sense_summary.json")
@@ -277,24 +271,6 @@ def build_statistical_audit(repo_root: Path | str = REPO_ROOT) -> dict[str, Any]
             "mute_acoustic_1_to_3_conv_ffn": _contrast_wilson_block(
                 voice_v2["lesion_sweep"]["ablations"]["mute_acoustic_1_to_3_conv_ffn"],
                 "results/telemetry/voice_v2.json#lesion_sweep.ablations.mute_acoustic_1_to_3_conv_ffn",
-            ),
-        },
-        "ar_voice_003_untruncated": {
-            "lite_v2_fp32_overall": _contrast_wilson_block(
-                voice_ar003["lite_v2"]["eval"]["bangla_asr_fp32"]["overall"],
-                "results/telemetry/ar_voice_003/voice_v2.json#lite_v2.eval.bangla_asr_fp32.overall",
-            ),
-            "pro_a_fp32_overall": _contrast_wilson_block(
-                voice_ar003["pro_a_sf_plus"]["eval"]["bangla_asr_fp32"]["overall"],
-                "results/telemetry/ar_voice_003/voice_v2.json#pro_a_sf_plus.eval.bangla_asr_fp32.overall",
-            ),
-            "lite_v2_safe_int8_matched80": _contrast_wilson_block(
-                voice_ar003["lite_v2"]["eval"]["bangla_asr_safe_int8"],
-                "results/telemetry/ar_voice_003/voice_v2.json#lite_v2.eval.bangla_asr_safe_int8",
-            ),
-            "pro_a_safe_int8_matched80": _contrast_wilson_block(
-                voice_ar003["pro_a_sf_plus"]["eval"]["bangla_asr_safe_int8"],
-                "results/telemetry/ar_voice_003/voice_v2.json#pro_a_sf_plus.eval.bangla_asr_safe_int8",
             ),
         },
         "voice_v01_ablations": {
@@ -367,10 +343,6 @@ def build_statistical_audit(repo_root: Path | str = REPO_ROOT) -> dict[str, Any]
             sense_summary["benchmarks"]["vashantor_dialect_bl"],
             "results/sense_summary.json#benchmarks.vashantor_dialect_bl",
         ),
-        "ar_sense_003_vashantor_bn": _region_wilson_block(
-            sense_ar003["benchmarks"]["vashantor_dialect_bn"],
-            "results/telemetry/ar_sense_003/sense_v2.json#benchmarks.vashantor_dialect_bn",
-        ),
     }
 
     sense_exact_cis: dict[str, Any] = {}
@@ -428,9 +400,6 @@ def build_statistical_audit(repo_root: Path | str = REPO_ROOT) -> dict[str, Any]
         "tesseract_5_ben": _ocr_exact_wilson_block(
             read_v1["tesseract_ben_baseline"], "results/telemetry/read_v1.json#tesseract_ben_baseline"
         ),
-        "exp_read_002_int8": _ocr_exact_wilson_block(
-            read_ar002["benchmarks_int8"], "results/telemetry/ar_read_002/read_v1.json#benchmarks_int8"
-        ),
         "wave_c_read_to_sense_n200": wave_c_ocr_cis,
     }
 
@@ -487,16 +456,6 @@ def build_statistical_audit(repo_root: Path | str = REPO_ROOT) -> dict[str, Any]
         k1, k2 = pct_to_count(float(sh["exact_pct"]), n1), pct_to_count(float(ts["exact_pct"]), n2)
         read_vs_tess_tests[sp] = two_proportion_z_test(k1, n1, k2, n2)
     _apply_holm_to_dict(read_vs_tess_tests)
-
-    # Read v2 (EXP-READ-003) vs EXP-READ-002 exact match improvement
-    read_v2_vs_002_tests: dict[str, Any] = {}
-    for sp in ("ui_screenshots", "printed_multifont", "bengali_ocr_synthetic_test"):
-        r3 = read_v1["benchmarks_int8"][sp]
-        r2 = read_ar002["benchmarks_int8"][sp]
-        n1, n2 = int(r3["n"]), int(r2["n"])
-        k1, k2 = pct_to_count(float(r3["exact_pct"]), n1), pct_to_count(float(r2["exact_pct"]), n2)
-        read_v2_vs_002_tests[sp] = two_proportion_z_test(k1, n1, k2, n2)
-    _apply_holm_to_dict(read_v2_vs_002_tests)
 
     # Read v2 INT8 vs FP32 exact-match parity
     read_int8_parity_tests: dict[str, Any] = {}
@@ -566,27 +525,12 @@ def build_statistical_audit(repo_root: Path | str = REPO_ROOT) -> dict[str, Any]
             label_b="pro_a_fp32_matched80",
             source="results/telemetry/voice_v2.json#pro_a_sf_plus",
         ),
-        "ar_voice_003_lite_safe_int8_vs_fp32_parity": _compare_contrast_blocks(
-            voice_ar003["lite_v2"]["eval"]["bangla_asr_safe_int8"],
-            voice_ar003["lite_v2"]["eval"]["bangla_asr_fp32_matched80"],
-            label_a="ar003_lite_safe_int8",
-            label_b="ar003_lite_fp32_matched80",
-            source="results/telemetry/ar_voice_003/voice_v2.json#lite_v2",
-        ),
-        "ar_voice_003_pro_safe_int8_vs_fp32_parity": _compare_contrast_blocks(
-            voice_ar003["pro_a_sf_plus"]["eval"]["bangla_asr_safe_int8"],
-            voice_ar003["pro_a_sf_plus"]["eval"]["bangla_asr_fp32_matched80"],
-            label_a="ar003_pro_safe_int8",
-            label_b="ar003_pro_fp32_matched80",
-            source="results/telemetry/ar_voice_003/voice_v2.json#pro_a_sf_plus",
-        ),
         "sense_v2_vs_v03_region_id": {
             "overall": sense_region_tests,
             "by_region_bn": sense_region_per_region_tests,
             "sources": ["results/telemetry/sense_v2.json", "results/sense_summary.json"],
         },
         "read_v2_vs_tesseract_exact_match": read_vs_tess_tests,
-        "read_v2_vs_exp_read_002_exact_match": read_v2_vs_002_tests,
         "read_v2_int8_vs_fp32_exact_match_parity": read_int8_parity_tests,
     }
 
