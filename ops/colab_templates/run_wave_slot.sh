@@ -59,18 +59,32 @@ fi
 echo "[shobdo-wave] Provisioned ${SESSION_NAME} on ${PROVISIONED_TIER}."
 
 echo "[shobdo-wave] Uploading source tarball ($(du -h "${SRC_TAR}" | cut -f1))..."
-UPLOAD_OK=0
-for attempt in 1 2 3 4 5; do
-  if colab --config "${SLOT_CFG}" upload -s "${SESSION_NAME}" "${SRC_TAR}" /content/shobdo_src.tar.gz </dev/null; then
-    UPLOAD_OK=1
-    break
-  fi
-  echo "[shobdo-wave] Upload attempt ${attempt}/5 failed for ${SESSION_NAME}; waiting $((attempt * 4))s for Jupyter proxy..." >&2
-  sleep $((attempt * 4))
-done
-if [[ "${UPLOAD_OK}" -ne 1 ]]; then
-  echo "[shobdo-wave] Upload failed after 5 attempts for ${SESSION_NAME}." >&2
-  exit 1
+SRC_BYTES="$(stat -c%s "${SRC_TAR}")"
+CHUNK_DIR=""
+upload_one_file() {
+  local local_f="$1" remote_f="$2"
+  for attempt in 1 2 3 4 5; do
+    if colab --config "${SLOT_CFG}" upload -s "${SESSION_NAME}" "${local_f}" "${remote_f}" </dev/null; then
+      return 0
+    fi
+    echo "[shobdo-wave] Upload attempt ${attempt}/5 failed for ${remote_f}; waiting $((attempt * 4))s..." >&2
+    sleep $((attempt * 4))
+  done
+  return 1
+}
+
+if [[ "${SRC_BYTES}" -gt 12582912 ]]; then
+  CHUNK_DIR="$(mktemp -d /tmp/shobdo_chunks_${SESSION_NAME}_XXXXXX)"
+  split -b 10485760 -d -a 3 "${SRC_TAR}" "${CHUNK_DIR}/part_"
+  echo "[shobdo-wave] Large tarball ($((SRC_BYTES / 1048576)) MB) split into $(ls -1 "${CHUNK_DIR}" | wc -l) x 10MB chunks..."
+  for cf in "${CHUNK_DIR}"/part_*; do
+    upload_one_file "${cf}" "/content/shobdo_src.$(basename "${cf}")" || { rm -rf "${CHUNK_DIR}"; exit 1; }
+  done
+  rm -rf "${CHUNK_DIR}"
+  IS_CHUNKED=1
+else
+  upload_one_file "${SRC_TAR}" /content/shobdo_src.tar.gz || exit 1
+  IS_CHUNKED=0
 fi
 
 echo "[shobdo-wave] Waiting for ${SESSION_NAME} Jupyter kernel readiness..."
@@ -84,7 +98,14 @@ done
 
 echo "[shobdo-wave] Extracting repo and running ${SCRIPT_REL}..."
 EXEC_SCRIPT="$(cat <<PYEOF
-import os, subprocess, sys, tarfile, threading, time
+import glob, os, subprocess, sys, tarfile, threading, time
+if ${IS_CHUNKED}:
+    parts = sorted(glob.glob("/content/shobdo_src.part_*"))
+    with open("/content/shobdo_src.tar.gz", "wb") as out_f:
+        for p in parts:
+            with open(p, "rb") as in_f:
+                out_f.write(in_f.read())
+            os.remove(p)
 os.makedirs("/content/shobdo/repo", exist_ok=True)
 with tarfile.open("/content/shobdo_src.tar.gz", "r:gz") as tf:
     tf.extractall("/content/shobdo/repo")
