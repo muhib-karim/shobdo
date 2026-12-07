@@ -42,14 +42,14 @@
       "title": "Model Card for Shobdo Ear (`ShobdoEar-FC22`)",
       "path": "docs/MODEL_CARD_EAR.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_EAR.md",
-      "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - automatic-speech-recognition - asr - streaming-asr - fastconformer - bangla - bengali - banglish - onnx - int8 - edge-ai metrics: - wer - cer "
+      "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - automatic-speech-recognition - asr - streaming-asr - fastconformer - bangla - bengali - banglish - onnx - int8 - edge-ai datasets: - SUST-CSE-"
     },
     {
       "kind": "doc",
       "title": "Model Card for Shobdo Read (`DBNet-Lite` + `SVTR-LCNet`)",
       "path": "docs/MODEL_CARD_READ.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_READ.md",
-      "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - ocr - optical-character-recognition - dbnet - svtr - bangla - bengali - onnx - int8 - edge-ai metrics: - cer - wer --- Model Card for Shobdo R"
+      "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - ocr - optical-character-recognition - dbnet - svtr - bangla - bengali - onnx - int8 - edge-ai datasets: - rifathridoy/bengali-ocr-synthetic - "
     },
     {
       "kind": "doc",
@@ -217,7 +217,7 @@
       "title": "quickstart sense onnx",
       "path": "examples/quickstart_sense_onnx.py",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/quickstart_sense_onnx.py",
-      "snippet": "Run all four Shobdo Sense tasks locally on CPU via split INT8 ONNX (<30 MB/file)."
+      "snippet": "Run Shobdo Sense v2.0 tasks locally on CPU via split INT8 ONNX (<30 MB/file)."
     },
     {
       "kind": "example",

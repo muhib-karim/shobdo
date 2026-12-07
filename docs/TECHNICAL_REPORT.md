@@ -268,8 +268,8 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 | :--- | :--- | ---: | ---: | ---: | ---: |
 | Ear -> Sense `<fix>` | `subakko_bd_test` | 15.71% | 20.57% | 43.65% | 50.46% |
 | Ear -> Sense `<fix>` | `fleurs_bn_test` | 46.85% | 48.76% | 76.91% | 77.88% |
-| Read -> Sense `<fix>` | `printed_multifont` | 2.64% | 3.06% | 7.88% | 7.74% |
-| Read -> Sense `<fix>` | `bengali_ocr_synthetic_test` | 4.74% | 6.4% | 18.22% | 20.54% |
+| Read -> Sense `<fix>` | `printed_multifont` | 2.08% | 3.08% | 6.72% | 7.59% |
+| Read -> Sense `<fix>` | `bengali_ocr_synthetic_test` | 4.37% | 5.23% | 16.28% | 18.6% |
 
 ### 4.6 AutoResearch Active Frontier (`autoresearch/results.tsv`)
 

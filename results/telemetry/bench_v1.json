@@ -1319,11 +1319,11 @@
             "route_mode_counts": {
               "<fix>": 150
             },
-            "ear_ms_per_utt": 591.89,
-            "sense_ms_per_utt": 763.76,
-            "combined_ms_per_utt": 1355.65,
-            "ear_rtf": 0.057,
-            "combined_rtf": 0.1305,
+            "ear_ms_per_utt": 576.72,
+            "sense_ms_per_utt": 679.24,
+            "combined_ms_per_utt": 1255.96,
+            "ear_rtf": 0.0555,
+            "combined_rtf": 0.1209,
             "total_audio_s": 1557.84,
             "examples": [
               {
@@ -1396,11 +1396,11 @@
             "route_mode_counts": {
               "<fix>": 150
             },
-            "ear_ms_per_utt": 647.07,
-            "sense_ms_per_utt": 512.38,
-            "combined_ms_per_utt": 1159.45,
-            "ear_rtf": 0.057,
-            "combined_rtf": 0.1022,
+            "ear_ms_per_utt": 659.12,
+            "sense_ms_per_utt": 486.98,
+            "combined_ms_per_utt": 1146.1,
+            "ear_rtf": 0.0581,
+            "combined_rtf": 0.101,
             "total_audio_s": 1702.32,
             "examples": [
               {
@@ -1469,82 +1469,82 @@
           "printed_multifont": {
             "before": {
               "n": 200,
-              "cer_pct": 2.64,
-              "wer_pct": 7.88,
-              "exact_pct": 66.0,
-              "chrf2": 93.63
+              "cer_pct": 2.08,
+              "wer_pct": 6.72,
+              "exact_pct": 70.5,
+              "chrf2": 95.01
             },
             "after_sense_fix": {
               "n": 200,
-              "cer_pct": 3.06,
-              "wer_pct": 7.74,
-              "exact_pct": 64.5,
-              "chrf2": 93.42
+              "cer_pct": 3.08,
+              "wer_pct": 7.59,
+              "exact_pct": 68.5,
+              "chrf2": 93.98
             },
-            "delta_cer_pct": 0.42,
-            "delta_wer_pct": -0.14,
+            "delta_cer_pct": 1.0,
+            "delta_wer_pct": 0.87,
             "conf_threshold": 0.92,
-            "mean_conf": 0.9574,
-            "routed_count": 14,
-            "bypassed_count": 186,
-            "bypass_rate_pct": 93.0,
-            "read_ms_per_line": 22.58,
-            "sense_ms_per_routed_line": 375.3,
-            "total_ms_per_line": 48.85,
+            "mean_conf": 0.9503,
+            "routed_count": 20,
+            "bypassed_count": 180,
+            "bypass_rate_pct": 90.0,
+            "read_ms_per_line": 26.62,
+            "sense_ms_per_routed_line": 304.55,
+            "total_ms_per_line": 57.07,
             "examples": [
               {
                 "ref": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
                 "read_raw": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
-                "conf": 0.9595,
+                "conf": 0.962,
                 "routed": false,
                 "sense_fixed": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো ."
               },
               {
                 "ref": "টেস্ট করে দেখবো",
                 "read_raw": "টেস্ট করে দেখবো",
-                "conf": 0.9491,
+                "conf": 0.9565,
                 "routed": false,
                 "sense_fixed": "টেস্ট করে দেখবো"
               },
               {
                 "ref": "থ্যাংকস @ইউসার",
                 "read_raw": "থ্যাংকস @ইউসার",
-                "conf": 0.9406,
+                "conf": 0.9859,
                 "routed": false,
                 "sense_fixed": "থ্যাংকস @ইউসার"
               },
               {
                 "ref": "ভাই জিপি এর একটা দেন প্লিজ যেন সবার চলে",
                 "read_raw": "ভাই জিপি এর একটা দেন প্লিজ যেন সবার চলে",
-                "conf": 0.9751,
+                "conf": 0.9502,
                 "routed": false,
                 "sense_fixed": "ভাই জিপি এর একটা দেন প্লিজ যেন সবার চলে"
               },
               {
                 "ref": "খুব ই খারাপ ব্যাপার টা .",
                 "read_raw": "খুব ই খারাপ ব্যাপার টা .",
-                "conf": 0.9842,
+                "conf": 0.9677,
                 "routed": false,
                 "sense_fixed": "খুব ই খারাপ ব্যাপার টা ."
               },
               {
                 "ref": "কেউ কি ওয়াল্টন ফ্রিমো এফ ৬ ইউস করেন",
                 "read_raw": "কেউ কি ওয়াল্টন ফ্রিমো এফ ৬ ইউস করেন",
-                "conf": 0.9842,
+                "conf": 0.9577,
                 "routed": false,
                 "sense_fixed": "কেউ কি ওয়াল্টন ফ্রিমো এফ ৬ ইউস করেন"
               },
               {
                 "ref": "নেক্সট প্রমাণ বিডি আই এক্স এর এখনো নিজের বলা দাবি করবেন।",
                 "read_raw": "নেক্সট প্রমাণ বিডি আই এক্স এর এখনো নিজের বলা দাবি করবেন।",
-                "conf": 0.9851,
+                "conf": 0.9557,
                 "routed": false,
                 "sense_fixed": "নেক্সট প্রমাণ বিডি আই এক্স এর এখনো নিজের বলা দাবি করবেন।"
               },
               {
                 "ref": "এফবি তে আসেন আমারও নোকিয়া ই৫২",
                 "read_raw": "এফবি তে আসেন আমারও নোকিয়া ই৫২",
-                "conf": 0.9991,
+                "conf": 0.977,
                 "routed": false,
                 "sense_fixed": "এফবি তে আসেন আমারও নোকিয়া ই৫২"
               }
@@ -1553,82 +1553,82 @@
           "bengali_ocr_synthetic_test": {
             "before": {
               "n": 200,
-              "cer_pct": 4.74,
-              "wer_pct": 18.22,
-              "exact_pct": 76.5,
+              "cer_pct": 4.37,
+              "wer_pct": 16.28,
+              "exact_pct": 80.0,
               "chrf2": 88.0
             },
             "after_sense_fix": {
               "n": 200,
-              "cer_pct": 6.4,
-              "wer_pct": 20.54,
-              "exact_pct": 73.5,
-              "chrf2": 85.78
+              "cer_pct": 5.23,
+              "wer_pct": 18.6,
+              "exact_pct": 77.0,
+              "chrf2": 86.22
             },
-            "delta_cer_pct": 1.66,
+            "delta_cer_pct": 0.86,
             "delta_wer_pct": 2.32,
             "conf_threshold": 0.92,
-            "mean_conf": 0.9476,
-            "routed_count": 49,
-            "bypassed_count": 151,
-            "bypass_rate_pct": 75.5,
-            "read_ms_per_line": 17.53,
-            "sense_ms_per_routed_line": 205.38,
-            "total_ms_per_line": 67.85,
+            "mean_conf": 0.9529,
+            "routed_count": 45,
+            "bypassed_count": 155,
+            "bypass_rate_pct": 77.5,
+            "read_ms_per_line": 15.7,
+            "sense_ms_per_routed_line": 200.64,
+            "total_ms_per_line": 60.84,
             "examples": [
               {
                 "ref": "আন্তর্জাতিক রেকর্ড",
                 "read_raw": "আন্তর্জাতিক রেকর্ড",
-                "conf": 0.9363,
+                "conf": 0.975,
                 "routed": false,
                 "sense_fixed": "আন্তর্জাতিক রেকর্ড"
               },
               {
                 "ref": "সিরিলিক",
                 "read_raw": "সিরিলিক",
-                "conf": 1.0,
+                "conf": 0.9998,
                 "routed": false,
                 "sense_fixed": "সিরিলিক"
               },
               {
                 "ref": "ভগবান",
                 "read_raw": "ভগবান",
-                "conf": 0.9288,
+                "conf": 0.9978,
                 "routed": false,
                 "sense_fixed": "ভগবান"
               },
               {
                 "ref": "আত্মজীবনী",
-                "read_raw": "আহ্রমজীবনী",
-                "conf": 0.8813,
+                "read_raw": "আহ্মজীবনী",
+                "conf": 0.8448,
                 "routed": true,
-                "sense_fixed": "আহ্রমজীবনী"
+                "sense_fixed": "আহ্মজীবনী"
               },
               {
                 "ref": "বিরত থাকা",
                 "read_raw": "বিরত থাকা",
-                "conf": 0.8977,
-                "routed": true,
+                "conf": 0.9991,
+                "routed": false,
                 "sense_fixed": "বিরত থাকা"
               },
               {
                 "ref": "গুরুতর",
                 "read_raw": "গুরুতর",
-                "conf": 0.9101,
-                "routed": true,
+                "conf": 0.9964,
+                "routed": false,
                 "sense_fixed": "গুরুতর"
               },
               {
                 "ref": "হজম করা",
                 "read_raw": "হজম করা",
-                "conf": 0.992,
-                "routed": false,
-                "sense_fixed": "হজম করা"
+                "conf": 0.8799,
+                "routed": true,
+                "sense_fixed": "হজ করা"
               },
               {
                 "ref": "রসিদ",
                 "read_raw": "রসিদ",
-                "conf": 0.9974,
+                "conf": 0.9999,
                 "routed": false,
                 "sense_fixed": "রসিদ"
               }
