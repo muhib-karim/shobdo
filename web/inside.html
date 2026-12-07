@@ -147,8 +147,8 @@
       <div id="inside-v2-ear-splits" class="table-wrap" style="margin-top:1rem;"></div>
     </section>
     <section class="section-wrap" id="inside-panel-read" role="tabpanel" aria-labelledby="inside-tab-read" data-inside-panel="read" hidden>
-      <h2 class="section-title">Shobdo Read v2.0 Bangla OCR X-Ray (DBNet-Lite + SVTR-CTC &amp; XSS-proof overlay)</h2>
-      <p class="section-desc">SGM-stripped SVTR recognizer footprint (6.19 MB INT8), 10-line page CPU latency, printed and BN-HTRd handwritten CER vs Tesseract <code>ben</code>, and live XSS-proof confidence badge overlay.</p>
+      <h2 class="section-title">Shobdo Read v2.1 Bangla OCR X-Ray (DBNet-Lite + SVTR-CTC &amp; XSS-proof overlay)</h2>
+      <p class="section-desc">SGM-stripped SVTR recognizer footprint (6.19 MB INT8), 10-line page CPU latency, UI, printed, wild camera printed, and BN-HTRd handwritten CER vs Tesseract <code>ben</code>, and live XSS-proof confidence badge overlay.</p>
       <p id="inside-v2-read-meta" class="status-line"></p>
       <div id="inside-v2-read-splits" class="table-wrap" style="margin-top:0.75rem;"></div>
       <div class="viz-surface" style="margin-top:1rem;"><h3>Held-out line confidence overlay (strictly textContent)</h3><div id="inside-v2-read-overlay">Loading...</div></div>
@@ -157,6 +157,29 @@
       <h2 class="section-title">Unified 4-family mechanistic summary (Voice, Sense, Ear, Read)</h2>
       <p class="section-desc">Cross-family edge footprint and telemetry loaded directly from <code>assets/inside_data.v2.json</code>. Use the modality tabs above to inspect each model family in detail.</p>
       <div id="inside-v2-summary-table" class="table-wrap" style="margin-top:1rem;"></div>
+    </section>
+    <section class="section-band" id="inside-deep-interp">
+      <div class="section-wrap">
+        <h2 class="section-title">Deep Mechanistic Scaling &amp; Quantization Physics (EXP-INTERP-001)</h2>
+        <p class="section-desc">Weight-spectrum profiling across all 7 shipped ONNX artifacts, Sense v2.0 8-layer decoder cross-attention rank divergence, and <code>1T / 2T / 4T</code> CPU edge thread scaling loaded live from <code>assets/inside_data.v2.json</code>.</p>
+        <div id="inside-deep-kpis" class="ar-summary-grid" aria-live="polite"></div>
+        <div class="editorial-split">
+          <div class="viz-surface">
+            <h3>Peak weight dynamic range vs 48.16 dB INT8 ceiling</h3>
+            <div id="inside-deep-dr-svg"><p class="status-line">Loading weight dynamic range spectrum...</p></div>
+            <p id="inside-deep-dr-meta" class="status-line"></p>
+          </div>
+          <div class="viz-surface">
+            <h3>Sense v2.0 8-layer cross-attention Key vs Value rank (PR)</h3>
+            <div id="inside-deep-kv-svg"><p class="status-line">Loading cross-attention participation ratios...</p></div>
+            <p id="inside-deep-kv-meta" class="status-line"></p>
+          </div>
+        </div>
+        <h3 class="sub-heading">5-Engine CPU Edge Thread Scaling (1T vs 2T vs 4T)</h3>
+        <div id="inside-deep-threads-table" class="table-wrap"></div>
+        <h3 class="sub-heading">7-Model ONNX Anatomy &amp; Effective Weight Rank Summary</h3>
+        <div id="inside-deep-models-table" class="table-wrap"></div>
+      </div>
     </section>
   </main>
   <footer class="site-footer"><div class="footer-inner">

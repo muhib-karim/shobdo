@@ -8862,5 +8862,359 @@
       "rambler_blocklist_zero_overlap": true,
       "all_four_modalities_smoke_ok": true
     }
+  },
+  "chain_calibration_summary": {
+    "experiment_id": "EXP-CHAIN-001",
+    "optimal_tau": 0.6,
+    "optimal_rho": 0.08,
+    "grid_cells_per_split": 35,
+    "total_grid_evaluations": 140,
+    "total_items": 700,
+    "mean_recovery_delta_cer_pp": -3.93,
+    "max_speedup_vs_unconditional_x": 6.62,
+    "splits": [
+      {
+        "modality": "ear_to_sense",
+        "pipeline": "Ear v1.2 -> Sense v2 <fix>",
+        "split": "subakko_bd_test",
+        "n": 150,
+        "tau": 0.6,
+        "rho": 0.08,
+        "raw_cer_pct": 15.71,
+        "unconditional_cer_pct": 20.57,
+        "guarded_cer_pct": 15.78,
+        "raw_wer_pct": 43.65,
+        "unconditional_wer_pct": 50.46,
+        "guarded_wer_pct": 43.68,
+        "recovery_delta_cer_pp": -4.79,
+        "delta_vs_raw_cer_pp": 0.07,
+        "p_value": 0.001,
+        "bypass_rate_pct": 93.33,
+        "amortized_ms_per_item": 413.52,
+        "speedup_vs_unconditional_x": 1.84
+      },
+      {
+        "modality": "ear_to_sense",
+        "pipeline": "Ear v1.2 -> Sense v2 <fix>",
+        "split": "fleurs_bn_test",
+        "n": 150,
+        "tau": 0.6,
+        "rho": 0.08,
+        "raw_cer_pct": 46.85,
+        "unconditional_cer_pct": 48.76,
+        "guarded_cer_pct": 46.93,
+        "raw_wer_pct": 76.91,
+        "unconditional_wer_pct": 77.88,
+        "guarded_wer_pct": 76.78,
+        "recovery_delta_cer_pp": -1.83,
+        "delta_vs_raw_cer_pp": 0.08,
+        "p_value": 0.001,
+        "bypass_rate_pct": 44.0,
+        "amortized_ms_per_item": 512.77,
+        "speedup_vs_unconditional_x": 1.26
+      },
+      {
+        "modality": "read_to_sense",
+        "pipeline": "Read v2.1 -> Sense v2 <fix>",
+        "split": "printed_multifont",
+        "n": 200,
+        "tau": 0.6,
+        "rho": 0.08,
+        "raw_cer_pct": 2.08,
+        "unconditional_cer_pct": 6.18,
+        "guarded_cer_pct": 2.11,
+        "raw_wer_pct": 6.72,
+        "unconditional_wer_pct": 15.91,
+        "guarded_wer_pct": 6.8,
+        "recovery_delta_cer_pp": -4.07,
+        "delta_vs_raw_cer_pp": 0.04,
+        "p_value": 0.001,
+        "bypass_rate_pct": 99.5,
+        "amortized_ms_per_item": 39.09,
+        "speedup_vs_unconditional_x": 5.24
+      },
+      {
+        "modality": "read_to_sense",
+        "pipeline": "Read v2.1 -> Sense v2 <fix>",
+        "split": "bengali_ocr_synthetic_test",
+        "n": 200,
+        "tau": 0.6,
+        "rho": 0.08,
+        "raw_cer_pct": 4.37,
+        "unconditional_cer_pct": 9.42,
+        "guarded_cer_pct": 4.37,
+        "raw_wer_pct": 16.28,
+        "unconditional_wer_pct": 34.88,
+        "guarded_wer_pct": 16.28,
+        "recovery_delta_cer_pp": -5.05,
+        "delta_vs_raw_cer_pp": 0.0,
+        "p_value": 0.001,
+        "bypass_rate_pct": 100.0,
+        "amortized_ms_per_item": 17.14,
+        "speedup_vs_unconditional_x": 6.62
+      }
+    ]
+  },
+  "redteam_summary": {
+    "suite_version": "1.0.0",
+    "mode": "live_onnx",
+    "all_passed": true,
+    "cases_passed": 119,
+    "cases_total": 119,
+    "cases_failed": 0,
+    "pass_rate_pct": 100.0,
+    "categories_passed": 10,
+    "categories_total": 10,
+    "advisories_count": 0,
+    "elapsed_ms": 3245.01,
+    "categories": [
+      {
+        "key": "unicode_nfc_zwnj_spoofing",
+        "title": "Unicode NFC, Nukta & ZWNJ/ZWJ Spoofing",
+        "mode": "pure_python",
+        "passed_cases": 9,
+        "total_cases": 9,
+        "elapsed_ms": 0.8
+      },
+      {
+        "key": "dense_juktakkhor_phonology",
+        "title": "Dense Juktakkhor, Loanword Codas & Schwa Phonology",
+        "mode": "pure_python",
+        "passed_cases": 15,
+        "total_cases": 15,
+        "elapsed_ms": 1.59
+      },
+      {
+        "key": "numeric_currency_overflow",
+        "title": "Numeric, Currency, Date & >10k-Char Overflow",
+        "mode": "pure_python",
+        "passed_cases": 12,
+        "total_cases": 12,
+        "elapsed_ms": 37.57
+      },
+      {
+        "key": "ssml_injection_and_nesting",
+        "title": "SSML Injection, Malformed Attrs & Deep Nesting",
+        "mode": "pure_python",
+        "passed_cases": 8,
+        "total_cases": 8,
+        "elapsed_ms": 0.37
+      },
+      {
+        "key": "repair_guard_loop_and_script_attacks",
+        "title": "CalibratedRepairGuard Loop, Script & Reduplication Defense",
+        "mode": "pure_python",
+        "passed_cases": 15,
+        "total_cases": 15,
+        "elapsed_ms": 1.03
+      },
+      {
+        "key": "ear_audio_edge_cases",
+        "title": "Ear Audio Edge Cases (Silence, DC, Clipping & Noise)",
+        "mode": "live_onnx",
+        "passed_cases": 7,
+        "total_cases": 7,
+        "elapsed_ms": 677.54
+      },
+      {
+        "key": "read_image_edge_cases",
+        "title": "Read Image Guardrails (16 MP, 10 MB, 1x1, Polarity & Contrast)",
+        "mode": "live_onnx",
+        "passed_cases": 15,
+        "total_cases": 15,
+        "elapsed_ms": 386.99
+      },
+      {
+        "key": "sense_code_mix_and_dialect_stress",
+        "title": "Sense Code-Mix, Dialect & 200-Token Boundary Stress",
+        "mode": "live_onnx",
+        "passed_cases": 11,
+        "total_cases": 11,
+        "elapsed_ms": 1104.61
+      },
+      {
+        "key": "cross_modal_roundtrip_consistency",
+        "title": "Cross-Modal Round-Trip & Pipeline Guard Contracts",
+        "mode": "live_onnx",
+        "passed_cases": 6,
+        "total_cases": 6,
+        "elapsed_ms": 841.96
+      },
+      {
+        "key": "provenance_and_manifest_integrity",
+        "title": "Provenance, SHA-256 Manifest & Zero-ConvInteger Audit",
+        "mode": "pure_python",
+        "passed_cases": 21,
+        "total_cases": 21,
+        "elapsed_ms": 191.23
+      }
+    ]
+  },
+  "statistical_audit_summary": {
+    "permutation_mode": "exact_2^10",
+    "matched_tasks_n": 10,
+    "quant_permutation_p_value": 0.5,
+    "quant_mean_drift_pp": 0.029,
+    "quant_max_abs_drift_pp": 0.28,
+    "quant_ci_low_pp": -0.037,
+    "quant_ci_high_pp": 0.102,
+    "quant_excludes_zero": false,
+    "pareto_shobdo_on_frontier": 6,
+    "pareto_shobdo_total": 6,
+    "pareto_shobdo_frontier_rate_pct": 100.0,
+    "pareto_baselines_dominated": 8,
+    "pareto_baselines_total": 9,
+    "pareto_baselines_dominated_pct": 88.89,
+    "four_modality_default_lite_mb": 86.76,
+    "four_modality_with_pro_voice_mb": 87.58,
+    "all_seven_shards_mb": 96.71,
+    "max_shipped_shard_mb": 26.97,
+    "all_shards_under_30mb": true,
+    "total_conv_integer_nodes": 0,
+    "compression_vs_banglat5_x": 11.53,
+    "read_printed_exact_diff_pp": 40.0,
+    "read_printed_exact_p_holm": 1.712233e-15,
+    "read_printed_exact_cohens_h": 0.823,
+    "sense_vashantor_region_acc_pct": 86.0,
+    "sense_vashantor_ci95_pct": [
+      83.71,
+      88.01
+    ]
+  },
+  "ear_lm_ablation_summary": {
+    "experiment_id": "EXP-EAR-006",
+    "karpathy_verdict": "KEEP",
+    "beam_size": 8,
+    "lm_artifact": {
+      "filename": "shobdo-ear-lm-v1.json",
+      "bytes": 265489,
+      "kb": 259.27,
+      "under_300kb": true,
+      "unigrams": 5501,
+      "bigrams": 2571,
+      "train_sentences_clean": 36641,
+      "leakage_violations": 0
+    },
+    "splits": [
+      {
+        "split": "indictts_in_test",
+        "n": 200,
+        "beam8_cer_pct": 10.74,
+        "beam8_wer_pct": 49.04,
+        "beam8_decode_ms": 15.37,
+        "nbest_lm_cer_pct": 10.56,
+        "nbest_lm_wer_pct": 48.03,
+        "delta_cer_pp": -0.18,
+        "delta_wer_pp": -1.01,
+        "rescore_ms_per_utt": 0.23,
+        "lm_weight": 0.1,
+        "word_bonus": 0.2,
+        "p_value_cer": 0.0579,
+        "p_value_wer": 0.033,
+        "shallow_fusion_cer_pct": 10.93,
+        "shallow_fusion_wer_pct": 48.7,
+        "shallow_fusion_delta_cer_pp": 0.19,
+        "shallow_fusion_decode_ms": 68.37
+      },
+      {
+        "split": "subakko_bd_test",
+        "n": 200,
+        "beam8_cer_pct": 17.65,
+        "beam8_wer_pct": 45.25,
+        "beam8_decode_ms": 21.36,
+        "nbest_lm_cer_pct": 17.56,
+        "nbest_lm_wer_pct": 45.06,
+        "delta_cer_pp": -0.09,
+        "delta_wer_pp": -0.19,
+        "rescore_ms_per_utt": 0.79,
+        "lm_weight": 0.0,
+        "word_bonus": 0.2,
+        "p_value_cer": 0.2438,
+        "p_value_wer": 0.4575,
+        "shallow_fusion_cer_pct": 18.39,
+        "shallow_fusion_wer_pct": 45.51,
+        "shallow_fusion_delta_cer_pp": 0.74,
+        "shallow_fusion_decode_ms": 194.17
+      },
+      {
+        "split": "fleurs_bn_test",
+        "n": 200,
+        "beam8_cer_pct": 44.76,
+        "beam8_wer_pct": 75.34,
+        "beam8_decode_ms": 30.69,
+        "nbest_lm_cer_pct": 44.58,
+        "nbest_lm_wer_pct": 75.4,
+        "delta_cer_pp": -0.18,
+        "delta_wer_pp": 0.06,
+        "rescore_ms_per_utt": 0.49,
+        "lm_weight": 0.0,
+        "word_bonus": 0.2,
+        "p_value_cer": 0.0709,
+        "p_value_wer": 0.6284,
+        "shallow_fusion_cer_pct": 48.22,
+        "shallow_fusion_wer_pct": 75.56,
+        "shallow_fusion_delta_cer_pp": 3.46,
+        "shallow_fusion_decode_ms": 140.9
+      }
+    ],
+    "step_shallow_fusion_finding": "Per-step shallow fusion degrades CER on all 3 splits (+0.19 pp IndicTTS, +0.74 pp SUBAK.KO, +3.46 pp FLEURS) and slows decoding 4.4x to 9.1x due to incomplete word-prefix scoring; post-hoc N-best LM rescoring improves CER across all 3 splits at +0.23 to +0.79 ms/utt (IndicTTS -1.01 pp WER, p=0.033)."
+  },
+  "bench_v2_summary": {
+    "schema_version": 2,
+    "suite": "v2",
+    "axes_total": 10,
+    "axes_passed": 10,
+    "axes": [
+      {
+        "axis": 1,
+        "name": "phonology_and_normalization",
+        "status": "ok"
+      },
+      {
+        "axis": 2,
+        "name": "tts_quality_and_safe_int8",
+        "status": "ok"
+      },
+      {
+        "axis": 3,
+        "name": "asr_streaming_ear",
+        "status": "ok"
+      },
+      {
+        "axis": 4,
+        "name": "sense_multitask_and_dialects",
+        "status": "ok"
+      },
+      {
+        "axis": 5,
+        "name": "ocr_bangla_read",
+        "status": "ok"
+      },
+      {
+        "axis": 6,
+        "name": "speech_to_speech_chain",
+        "status": "ok"
+      },
+      {
+        "axis": 7,
+        "name": "image_to_speech_chain",
+        "status": "ok"
+      },
+      {
+        "axis": 8,
+        "name": "edge_quant_and_size_caps",
+        "status": "ok"
+      },
+      {
+        "axis": 9,
+        "name": "cross_modal_calibration",
+        "status": "ok"
+      },
+      {
+        "axis": 10,
+        "name": "deep_mechanistic_and_scaling",
+        "status": "ok"
+      }
+    ]
   }
 }

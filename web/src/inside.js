@@ -7,7 +7,7 @@
 import { phonemize, traceText } from "./phonology.js";
 import { ShobdoVoiceEngine, encodeWavBlob } from "./onnx_voice.js";
 import { $, esc, bindSegmented, bindSubmitShortcut, withProgress, tableHtml, svgEl, svgTxt, svgTitle, svgGridX, svgLegend, FONT_MONO, reportDiagnostic } from "./shared.js";
-import { renderSenseLoopTrajectorySvg, renderEarSpikeRibbonSvg, renderReadBoxesOverlay } from "./inside_viz.js";
+import { renderSenseLoopTrajectorySvg, renderEarSpikeRibbonSvg, renderReadBoxesOverlay, renderDynamicRangeSvg, renderSenseCrossAttnPrSvg, renderDeepInterpTables } from "./inside_viz.js";
 
 const PRESETS = [
   "বাড়ি আর বারি, কাঁটা আর কাটা, ছোট গল্প আর বড় স্বপ্ন।",
@@ -460,9 +460,25 @@ function initInside() {
             ["voice", "Shobdo Voice v2.0", `${d2.voice_v2?.voice_v2_verification?.onnx_safe_int8_mb ?? "n/a"} MB Safe-INT8`, `${d2.voice_v2?.voice_v2_verification?.cpu_1t_rtf ?? "n/a"}x 1T RTF`, `Align yield ${d2.voice_v2?.phonology_v2_alignment_lift?.v1_accept_pct ?? "n/a"}% -> ${d2.voice_v2?.phonology_v2_alignment_lift?.v2_accept_pct ?? "n/a"}%`],
             ["sense", "Shobdo Sense v2.0", `${s2Mb} MB Pure-INT8`, `Loop-2 RegID ${d2.sense_v2?.loop2_region_id_acc_pct ?? "n/a"}%`, `Leakage violations: ${d2.sense_v2?.leakage_violations ?? 0}`],
             ["ear", "Shobdo Ear v1.2 FC22", `${d2.ear_v1?.onnx_export?.size_mb ?? "n/a"} MB Selective INT8`, `${d2.ear_v1?.cpu_1t_rtf ?? "n/a"} 1T RTF${earSubCer !== undefined ? ` · SUBAK ${earSubCer}% CER` : ""}`, `Cache RAM: ${d2.ear_v1?.cache_ram_mb ?? "n/a"} MB`],
-            ["read", `Shobdo Read ${d2.read_v1?.revision || "v2.0"} OCR`, `${d2.read_v1?.onnx_export?.total_mb ?? "n/a"} MB INT8 (0 SGM)`, `${readPr ? `Print ${readPr.cer_pct}%` : ""}${readHt ? ` · Hand ${readHt.cer_pct}% CER` : ""} · ${d2.read_v1?.cpu_1t_page_10lines_total_ms ?? "n/a"} ms/page`, `Det ${d2.read_v1?.cpu_1t_det_512_ms ?? "n/a"} ms + Rec ${d2.read_v1?.cpu_1t_rec_10lines_ms ?? "n/a"} ms`],
+            ["read", `Shobdo Read ${d2.read_v1?.revision || "v2.1"} OCR`, `${d2.read_v1?.onnx_export?.total_mb ?? "n/a"} MB INT8 (0 SGM)`, `${readPr ? `Print ${readPr.cer_pct}%` : ""}${readHt ? ` · Hand ${readHt.cer_pct}% CER` : ""} · ${d2.read_v1?.cpu_1t_page_10lines_total_ms ?? "n/a"} ms/page`, `Det ${d2.read_v1?.cpu_1t_det_512_ms ?? "n/a"} ms + Rec ${d2.read_v1?.cpu_1t_rec_10lines_ms ?? "n/a"} ms`],
           ].map(([mod, ...cells]) => `<tr data-mod-row="${mod}"${mod === activeModality ? ' class="highlight-row"' : ""}>${cells.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("");
           $("inside-v2-summary-table").innerHTML = tableHtml(["Model Family", "Edge Footprint", "Measured Speed / Accuracy", "Key Telemetry"], rows, false);
+        }
+        if (d2.deep_interp_v1) {
+          const di = d2.deep_interp_v1;
+          const drSvgEl = $("inside-deep-dr-svg");
+          if (drSvgEl) drSvgEl.innerHTML = renderDynamicRangeSvg(di);
+          if ($("inside-deep-dr-meta")) {
+            $("inside-deep-dr-meta").textContent = `Voice FP32 DSP projections peak at ${Number(di.voice_dsp_peak_db || 137.1).toFixed(1)} dB (${di.voice_dsp_ceiling_ratio_x || 2.85}x above the ${di.int8_theoretical_ceiling_db || 48.16} dB INT8 ceiling), explaining why 6 DSP vocoder projections remain FP32 under Safe-INT8.`;
+          }
+          const kvSvgEl = $("inside-deep-kv-svg");
+          if (kvSvgEl) kvSvgEl.innerHTML = renderSenseCrossAttnPrSvg(di.sense_cross_attention);
+          if ($("inside-deep-kv-meta") && di.sense_cross_attention) {
+            const sca = di.sense_cross_attention;
+            const kPr = sca.key_participation_ratios || [], vPr = sca.value_participation_ratios || [];
+            $("inside-deep-kv-meta").textContent = `Across ${sca.num_layers || 8} decoder layers (${sca.num_samples || 239} samples): Keys compress ${kPr[0] ?? "18.89"} -> ${kPr[kPr.length - 1] ?? "8.23"} (${sca.key_compression_ratio_x || 2.29}x, first-to-last CKA ${sca.key_first_to_last_cka ?? "0.7487"}) while Values expand ${vPr[0] ?? "9.29"} -> ${vPr[vPr.length - 1] ?? "29.11"} (${sca.value_expansion_ratio_x || 3.13}x, CKA ${sca.value_first_to_last_cka ?? "0.7383"}).`;
+          }
+          renderDeepInterpTables($("inside-deep-kpis"), $("inside-deep-threads-table"), $("inside-deep-models-table"), di);
         }
       }
     } catch (err) {

@@ -4,16 +4,16 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="theme-color" content="#0B132B" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://github.com https://objects.githubusercontent.com https://release-assets.githubusercontent.com; worker-src 'self' blob:;" />
   <title>Shobdo Benchmarks | Measured Evaluation &amp; Scaling Explorer</title>
-  <meta name="description" content="Live measured benchmarks for Shobdo Voice v2.0, Sense v2.0, Ear v1.2 streaming ASR, Read v2.0 Bangla OCR, and the Karpathy AutoResearch ledger loaded directly from committed evaluation telemetry." />
+  <meta name="description" content="Live measured benchmarks for Shobdo Voice v2.0, Sense v2.0, Ear v1.2 streaming ASR, Read v2.1 Bangla OCR, 10-axis Shobdo-Bench v2.0, 119/119 adversarial red-team, calibration, and the Karpathy AutoResearch ledger loaded directly from committed evaluation telemetry." />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" /><link rel="manifest" href="./manifest.webmanifest" />
   <link rel="canonical" href="https://muhib-karim.github.io/shobdo/benchmarks.html" />
   <meta property="og:type" content="website" /><meta property="og:site_name" content="Shobdo" /><meta property="og:locale" content="en_US" />
   <meta property="og:url" content="https://muhib-karim.github.io/shobdo/benchmarks.html" />
   <meta property="og:title" content="Shobdo Benchmarks | Measured Evaluation &amp; Scaling Explorer" />
-  <meta property="og:description" content="Live measured benchmarks for Shobdo Voice v2.0, Sense v2.0, Ear v1.2 streaming ASR, Read v2.0 Bangla OCR, and the Karpathy AutoResearch ledger loaded directly from committed evaluation telemetry." />
+  <meta property="og:description" content="Live measured benchmarks for Shobdo Voice v2.0, Sense v2.0, Ear v1.2 streaming ASR, Read v2.1 Bangla OCR, 10-axis Shobdo-Bench v2.0, 119/119 adversarial red-team, calibration, and the Karpathy AutoResearch ledger loaded directly from committed evaluation telemetry." />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Shobdo Benchmarks | Measured Evaluation &amp; Scaling Explorer" />
-  <meta name="twitter:description" content="Measured Voice v2.0, Sense v2.0, Ear v1.2 streaming ASR, Read v2.0 Bangla OCR, and Karpathy AutoResearch benchmarks." />
+  <meta name="twitter:description" content="Measured Voice v2.0, Sense v2.0, Ear v1.2 streaming ASR, Read v2.1 Bangla OCR, Shobdo-Bench v2.0, adversarial red-team, and Karpathy AutoResearch benchmarks." />
   <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
@@ -37,9 +37,32 @@
       <div class="workspace-actions">
         <a class="link-action" href="./assets/metrics.json" download="shobdo-metrics.json">Download metrics.json</a>
         <a class="link-action" href="./assets/autoresearch_ledger.json" download="shobdo-autoresearch-ledger.json">Download autoresearch_ledger.json</a>
+        <a class="link-action" href="#bench-v2-rigor">Shobdo-Bench v2.0 &amp; Rigor</a>
+        <a class="link-action" href="#calibration-lm">Calibration &amp; Ear LM</a>
+        <a class="link-action" href="#redteam-scorecard">Red-Team Scorecard</a>
         <a class="link-action" href="#autoresearch-ledger">AutoResearch Ledger</a>
       </div>
     </div>
+    <section class="section-wrap" id="bench-v2-rigor">
+      <h2 class="section-title">Shobdo-Bench v2.0 (10-Axis) &amp; Statistical Rigor</h2>
+      <p class="section-desc">Ten-axis reproducible verification suite paired with exact 2^10 quantization permutation testing, cross-family Pareto dominance, and Holm-Bonferroni significance loaded live from <code>assets/metrics.json</code>.</p>
+      <div id="bench-v2-summary-cards" class="ar-summary-grid" aria-live="polite"></div>
+      <div id="bench-v2-root"><p class="status-line">Loading Shobdo-Bench v2.0 and statistical rigor telemetry...</p></div>
+    </section>
+    <section class="section-band" id="calibration-lm">
+      <div class="section-wrap">
+        <h2 class="section-title">Cross-Modal Calibration (EXP-CHAIN-001) &amp; Ear N-Best LM Ablation (EXP-EAR-006)</h2>
+        <p class="section-desc">Calibrated repair guard recovery at <code>(tau=0.60, rho=0.08)</code> across 4 held-out splits plus clean-room 259 KB Bangla N-best LM rescoring versus per-step shallow fusion.</p>
+        <div id="calibration-root"><p class="status-line">Loading EXP-CHAIN-001 calibration telemetry...</p></div>
+        <div id="ear-lm-root" style="margin-top: 2rem;"><p class="status-line">Loading EXP-EAR-006 N-best LM telemetry...</p></div>
+      </div>
+    </section>
+    <section class="section-wrap" id="redteam-scorecard">
+      <h2 class="section-title">10-Category Adversarial Bangla Red-Team Scorecard</h2>
+      <p class="section-desc">Live ONNX and pure-Python adversarial stress tests covering Unicode spoofing, dense juktakkhor phonology, SSML injection, repair-guard loops, audio/image guardrails, and SHA-256 provenance.</p>
+      <div id="redteam-summary-cards" class="ar-summary-grid" aria-live="polite"></div>
+      <div id="redteam-root"><p class="status-line">Loading adversarial red-team scorecard...</p></div>
+    </section>
     <section class="section-band" id="autoresearch-ledger">
       <div class="section-wrap">
         <div class="controls-row">

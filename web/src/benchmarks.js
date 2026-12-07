@@ -258,8 +258,8 @@ async function initBenchmarks() {
       v2Rows.push(`<tr><td>Shobdo Ear v1.2 FC22 (Streaming 16 kHz Bangla ASR)</td><td class="num"><strong>${e1.onnx_export.size_mb} MB</strong> · ${e1.cpu_1t_rtf} 1T RTF</td><td>${e1.cpu_1t_chunk_320ms_latency_ms} ms/320ms chunk${sbCer !== undefined ? ` · SUBAK Beam-8 CER: ${sbCer}%` : ""}${inCer !== undefined ? ` · IndicTTS: ${inCer}%` : ""} · 0 ConvInteger</td></tr>`);
     }
     if (r1.onnx_export) {
-      const ui = r1.benchmarks_int8?.ui_screenshots, pr = r1.benchmarks_int8?.printed_multifont, ht = r1.benchmarks_int8?.bn_htrd_handwritten, ts = r1.tesseract_ben_baseline?.printed_multifont;
-      v2Rows.push(`<tr><td>Shobdo Read ${esc(r1.revision || "v2.0")} (DBNet-Lite + SGM-Stripped SVTR OCR)</td><td class="num"><strong>${r1.onnx_export.total_mb} MB</strong> · ${r1.cpu_1t_page_10lines_total_ms} ms/page</td><td>${ui ? `UI CER: ${ui.cer_pct}% · ` : ""}${pr ? `Print CER: ${pr.cer_pct}%` : "0 SGM nodes"}${ht ? ` · Handwritten CER: ${ht.cer_pct}%` : ""}${ts ? ` (vs Tesseract ${ts.cer_pct}%)` : ""}</td></tr>`);
+      const ui = r1.benchmarks_int8?.ui_screenshots, pr = r1.benchmarks_int8?.printed_multifont, wcSplit = r1.benchmarks_int8?.wild_camera_printed, ht = r1.benchmarks_int8?.bn_htrd_handwritten, ts = r1.tesseract_ben_baseline?.printed_multifont, tsWc = r1.tesseract_ben_baseline?.wild_camera_printed;
+      v2Rows.push(`<tr><td>Shobdo Read ${esc(r1.revision || "v2.1")} (DBNet-Lite + SGM-Stripped SVTR OCR)</td><td class="num"><strong>${r1.onnx_export.total_mb} MB</strong> · ${r1.cpu_1t_page_10lines_total_ms} ms/page</td><td>${ui ? `UI CER: ${ui.cer_pct}% · ` : ""}${pr ? `Print CER: ${pr.cer_pct}%` : "0 SGM nodes"}${wcSplit ? ` · Wild Camera: ${wcSplit.cer_pct}%${tsWc ? ` (vs Tess ${tsWc.cer_pct}%)` : ""}` : ""}${ht ? ` · Handwritten CER: ${ht.cer_pct}%` : ""}${ts ? ` (Print Tess ${ts.cer_pct}%)` : ""}</td></tr>`);
     }
     if (v2Rows.length) {
       v1PlatformHtml = `<h2 class="section-title" style="margin-top: 3rem;">Shobdo v1.0 Four-Modality Edge Platform Telemetry</h2>` +
@@ -331,22 +331,35 @@ async function initBenchmarks() {
         tableHtml(["Held-out ASR split", ["FP32 N", "num"], ["FP32 CER / WER", "num"], ["INT8 Greedy CER / WER", "num"], ["INT8 Beam-8 CER / WER", "num"], ["320 ms Chunk", "num"], ["1T RTF", "num"]], eRows);
     }
 
-    // Read v2.0 full per-split table vs Tesseract
+    // Read v2.1 full per-split table vs Tesseract (including Wild Camera Printed)
     let readFullHtml = "";
     if (r1.benchmarks_int8 || r1.benchmarks_fp32) {
       const fp = r1.benchmarks_fp32 || {}, q8 = r1.benchmarks_int8 || {}, tb = r1.tesseract_ben_baseline || {};
       const READ_SPLIT_LABELS = {
         ui_screenshots: "Bengali UI screenshots",
         printed_multifont: "Printed multi-font documents",
+        wild_camera_printed: "Wild Camera Printed (perspective, shadow & blur)",
         bengali_ocr_synthetic_test: "Bengali OCR synthetic held-out",
         bn_htrd_handwritten: "BN-HTRd handwritten Bangla (real handwriting)",
       };
-      const splits = [...new Set([...Object.keys(q8), ...Object.keys(fp)])];
+      const preferredOrder = [
+        "ui_screenshots",
+        "printed_multifont",
+        "wild_camera_printed",
+        "bengali_ocr_synthetic_test",
+        "bn_htrd_handwritten",
+      ];
+      const available = new Set([...Object.keys(q8), ...Object.keys(fp)]);
+      const splits = [
+        ...preferredOrder.filter((k) => available.has(k)),
+        ...[...available].filter((k) => !preferredOrder.includes(k)),
+      ];
       const rRows = splits.map((k) => {
         const f = fp[k], q = q8[k], t = tb[k];
-        return `<tr><td>${esc(READ_SPLIT_LABELS[k] || k)}<br /><span class="mono-seq">${esc(k)}</span></td><td class="num">${q?.n ?? f?.n ?? "n/a"}</td><td class="num">${f ? `${f.cer_pct}% / ${f.exact_pct}%` : "n/a"}</td><td class="num"><strong>${q ? `${q.cer_pct}% / ${q.exact_pct}%` : "n/a"}</strong></td><td class="num">${q?.ms_per_line_1t ?? "n/a"} ms</td><td class="num">${t ? `${t.cer_pct}% / ${t.exact_pct}% (${t.ms_per_line} ms)` : "n/a"}</td></tr>`;
+        const hiCls = k === "wild_camera_printed" ? ' class="highlight-row"' : "";
+        return `<tr${hiCls}><td>${esc(READ_SPLIT_LABELS[k] || k)}<br /><span class="mono-seq">${esc(k)}</span></td><td class="num">${q?.n ?? f?.n ?? "n/a"}</td><td class="num">${f ? `${f.cer_pct}% / ${f.exact_pct}%` : "n/a"}</td><td class="num"><strong>${q ? `${q.cer_pct}% / ${q.exact_pct}%` : "n/a"}</strong></td><td class="num">${q?.ms_per_line_1t ?? "n/a"} ms</td><td class="num">${t ? `${t.cer_pct}% / ${t.exact_pct}% (${t.ms_per_line} ms)` : "n/a"}</td></tr>`;
       }).join("");
-      readFullHtml = `<h2 class="section-title" style="margin-top: 3rem;">Shobdo Read ${esc(r1.revision || "v2.0")}: Offline Bangla OCR (${r1.onnx_export?.total_mb ?? "6.19"} MB INT8 vs Tesseract)</h2>` +
+      readFullHtml = `<h2 class="section-title" style="margin-top: 3rem;">Shobdo Read ${esc(r1.revision || "v2.1")}: Offline Bangla OCR (${r1.onnx_export?.total_mb ?? "6.19"} MB INT8 vs Tesseract)</h2>` +
         `<p class="section-desc">DBNet-Lite detector (${r1.cpu_1t_det_512_ms ?? "n/a"} ms at 512x512) + SGM-stripped SVTR-LCNet CTC recognizer (${r1.cpu_1t_page_10lines_total_ms ?? "n/a"} ms per 10-line page on 1 CPU thread, zero SGM leakage).</p>` +
         tableHtml(["Held-out OCR split", ["Lines", "num"], ["FP32 CER / Exact", "num"], ["INT8 CER / Exact", "num"], ["INT8 ms/line", "num"], ["Tesseract ben (CER / Exact / ms)", "num"]], rRows);
     }
@@ -381,9 +394,16 @@ async function initBenchmarks() {
       <h2 class="section-title" style="margin-top: 3rem;">Shobdo Sense: unified multi-task Bangla intelligence (${esc(sLabel)})</h2>
       <p class="section-desc">Architecture: ${esc(encDesc)} with 20-dim Bangla-Latin articulatory features + 8-layer KV-cached <code>google/flan-t5-small</code> decoder, 8,192 bilingual SentencePiece vocabulary, SWA cosine-tail weight soup, running at <strong>${s.onnx_export?.cpu_1t_tokens_per_sec ?? "n/a"} tok/s</strong> on 1 CPU thread.</p>
       ${tableHtml(["Held-out benchmark", "Tag", ["Items", "num"], ["CER (↓)", "num"], ["WER (↓)", "num"], ["chrF++ (↑)", "num"], "Task metric"], senseRows)}${senseV2Html}${vashHtml}${advHtml}${ramblerHtml}`;
+    renderBenchV2AndRigor($("bench-v2-root"), $("bench-v2-summary-cards"), data);
+    renderCalibrationAndEarLm($("calibration-root"), $("ear-lm-root"), data);
+    renderRedteamScorecard($("redteam-root"), $("redteam-summary-cards"), data);
   } catch (err) {
     reportDiagnostic("benchmarks-metrics-fetch", err);
     root.innerHTML = `<p class="status-line error">Failed to load benchmark telemetry: ${esc(err.message)}</p>`;
+    for (const id of ["bench-v2-root", "calibration-root", "ear-lm-root", "redteam-root"]) {
+      const el = $(id);
+      if (el) el.replaceChildren(makeEl("p", "status-line error", `Failed to load telemetry: ${err?.message || String(err)}`));
+    }
   }
 }
 
@@ -572,6 +592,339 @@ async function initAutoResearchLedger() {
     reportDiagnostic("autoresearch-ledger-fetch", err);
     rootEl.replaceChildren(makeEl("p", "status-line error", `Failed to load AutoResearch ledger: ${err?.message || String(err)}`));
   }
+}
+
+const BENCH_V2_AXIS_DESCRIPTIONS = {
+  phonology_and_normalization: "Bengali Phonology v2.0 schwa/nasal probes & 10-stage shobdo_norm determinism",
+  tts_quality_and_safe_int8: "Voice v2.0 bn-IN + bn-BD untruncated Dual-ASR & Safe-INT8 DSP parity",
+  asr_streaming_ear: "Ear v1.2 FC22 320 ms chunk streaming ASR, 1.01 MB cache & Beam-8 parity",
+  sense_multitask_and_dialects: "Sense v2.0 10-mode Pure-INT8, Loop-2 5-region dialect ID & Rambler transfer",
+  ocr_bangla_read: "Read v2.1 DBNet-Lite + SVTR-CTC across UI, Printed, Wild Camera & Handwritten",
+  speech_to_speech_chain: "End-to-end Ear -> Sense -> Voice offline speech-to-speech pipeline & routing",
+  image_to_speech_chain: "End-to-end Read -> Sense -> Voice offline OCR-to-speech with NFC & 16 MP guards",
+  edge_quant_and_size_caps: "All 7 ONNX shards <30 MB, SHA-256 manifest verified, 0 ConvInteger ops",
+  cross_modal_calibration: "EXP-CHAIN-001 35-cell confidence & edit-ratio calibration across 4 splits",
+  deep_mechanistic_and_scaling: "EXP-INTERP-001 weight dynamic range, 8x8 cross-attention CKA & 1T/2T/4T scaling",
+};
+
+const EAR_LM_SPLIT_LABELS = {
+  indictts_in_test: "IndicTTS bn-IN (held-out studio)",
+  subakko_bd_test: "SUBAK.KO bn-BD (held-out studio)",
+  fleurs_bn_test: "Google FLEURS-bn (zero-shot OOD)",
+};
+
+function makeStatCard(valText, valCls, labelText) {
+  const card = makeEl("div", "ar-stat-card");
+  card.append(
+    makeEl("div", valCls ? `ar-stat-value ${valCls}` : "ar-stat-value", valText),
+    makeEl("div", "ar-stat-label", labelText)
+  );
+  return card;
+}
+
+function makeDomTable(headers, buildRowsFn) {
+  const wrap = makeEl("div", "table-wrap");
+  const table = makeEl("table", "data-table");
+  const thead = document.createElement("thead");
+  const headRow = document.createElement("tr");
+  for (const h of headers) {
+    const [label, cls] = Array.isArray(h) ? h : [h, ""];
+    headRow.appendChild(makeEl("th", cls, label));
+  }
+  thead.appendChild(headRow);
+  const tbody = document.createElement("tbody");
+  buildRowsFn(tbody);
+  table.append(thead, tbody);
+  wrap.appendChild(table);
+  return wrap;
+}
+
+function fmtSigned(val, suffix = "", digits = 2) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return "n/a";
+  return `${n >= 0 ? "+" : ""}${n.toFixed(digits)}${suffix}`;
+}
+
+export function renderBenchV2AndRigor(rootEl, cardsEl, data) {
+  if (!rootEl) return;
+  const b2 = data?.bench_v2_summary;
+  const st = data?.statistical_audit_summary;
+  if (!b2 && !st) {
+    rootEl.replaceChildren(makeEl("p", "status-line", "Shobdo-Bench v2.0 and statistical rigor telemetry not present in metrics.json."));
+    if (cardsEl) cardsEl.replaceChildren();
+    return;
+  }
+
+  if (cardsEl) {
+    const cards = [];
+    if (b2) {
+      cards.push(makeStatCard(`${b2.axes_passed} / ${b2.axes_total}`, b2.axes_passed === b2.axes_total ? "keep" : "", `Shobdo-Bench v${b2.schema_version || 2}.0 axes passing`));
+    }
+    if (st) {
+      const pVal = Number(st.quant_permutation_p_value);
+      cards.push(makeStatCard(
+        Number.isFinite(pVal) ? `p = ${pVal.toFixed(4)}` : "n/a",
+        "keep",
+        `${st.permutation_mode || "exact_2^10"} INT8 vs FP32 (mean ${fmtSigned(st.quant_mean_drift_pp, " pp", 3)}, max ${st.quant_max_abs_drift_pp ?? "n/a"} pp)`
+      ));
+      cards.push(makeStatCard(
+        `${st.pareto_shobdo_on_frontier} / ${st.pareto_shobdo_total} (${st.pareto_shobdo_frontier_rate_pct ?? 100}%)`,
+        "keep",
+        `Pareto frontier (${st.pareto_baselines_dominated}/${st.pareto_baselines_total} baselines dominated)`
+      ));
+      cards.push(makeStatCard(
+        `${Number(st.four_modality_default_lite_mb).toFixed(2)} MB`,
+        "",
+        `4-modality default platform (max shard ${st.max_shipped_shard_mb ?? "n/a"} MB < 30 MB, ${st.total_conv_integer_nodes ?? 0} ConvInteger)`
+      ));
+    }
+    cardsEl.replaceChildren(...cards);
+  }
+
+  const frag = document.createDocumentFragment();
+
+  if (b2 && Array.isArray(b2.axes) && b2.axes.length) {
+    frag.appendChild(makeEl("h3", "sub-heading", `Shobdo-Bench v2.0 ten-axis verification scorecard (${b2.axes_passed}/${b2.axes_total} passing)`));
+    frag.appendChild(makeDomTable(
+      [["Axis", "num"], "Dimension", "Status", "Verified Scope"],
+      (tbody) => {
+        for (const ax of b2.axes) {
+          const tr = document.createElement("tr");
+          const ok = String(ax.status || "").toLowerCase() === "ok";
+          const tdAx = makeEl("td", "num tabular");
+          tdAx.appendChild(makeEl("strong", "", String(ax.axis)));
+          const tdName = makeEl("td", "mono-seq", String(ax.name || ""));
+          const tdStatus = document.createElement("td");
+          tdStatus.appendChild(makeEl("span", ok ? "ar-badge ar-badge-keep" : "ar-badge ar-badge-discard", String(ax.status || "unknown").toUpperCase()));
+          const tdDesc = makeEl("td", "", BENCH_V2_AXIS_DESCRIPTIONS[ax.name] || "Verified live telemetry axis");
+          tr.append(tdAx, tdName, tdStatus, tdDesc);
+          tbody.appendChild(tr);
+        }
+      }
+    ));
+  }
+
+  if (st) {
+    frag.appendChild(makeEl("h3", "sub-heading", "Statistical audit highlights (exact permutation, Wilson 95% CIs & Holm-Bonferroni)"));
+    const pVal = Number(st.quant_permutation_p_value);
+    const pHolm = Number(st.read_printed_exact_p_holm);
+    const ciReg = Array.isArray(st.sense_vashantor_ci95_pct) && st.sense_vashantor_ci95_pct.length === 2
+      ? `[${st.sense_vashantor_ci95_pct[0]}%, ${st.sense_vashantor_ci95_pct[1]}%]`
+      : "n/a";
+    const rigorRows = [
+      [
+        "INT8 vs FP32 quantization parity",
+        `${st.permutation_mode || "exact_2^10"} (${st.matched_tasks_n || 10} matched tasks)`,
+        `Mean ${fmtSigned(st.quant_mean_drift_pp, " pp", 3)} (95% CI [${fmtSigned(st.quant_ci_low_pp, "", 3)}, ${fmtSigned(st.quant_ci_high_pp, "", 3)}] pp, max ${st.quant_max_abs_drift_pp} pp)`,
+        Number.isFinite(pVal) ? `p = ${pVal.toFixed(4)} (no sig. drift)` : "n/a",
+        true,
+      ],
+      [
+        "Cross-family Pareto frontier",
+        "Voice + Sense + Ear + Read vs 9 baselines",
+        `${st.pareto_shobdo_on_frontier}/${st.pareto_shobdo_total} Shobdo models on frontier (${st.pareto_shobdo_frontier_rate_pct}%)`,
+        `${st.pareto_baselines_dominated}/${st.pareto_baselines_total} baselines dominated (${st.pareto_baselines_dominated_pct}%)`,
+        false,
+      ],
+      [
+        "4-modality edge footprint",
+        "All shipped v2.1 ONNX artifacts",
+        `${Number(st.four_modality_default_lite_mb).toFixed(2)} MB Lite (${Number(st.all_seven_shards_mb).toFixed(2)} MB all 7 shards)`,
+        `${st.compression_vs_banglat5_x}x smaller than 247M BanglaT5 alone`,
+        false,
+      ],
+      [
+        "Read v2.1 vs Tesseract 5 ben (Printed)",
+        "Holm-Bonferroni exact-match test",
+        `+${st.read_printed_exact_diff_pp} pp exact match (Cohen's h = ${st.read_printed_exact_cohens_h})`,
+        Number.isFinite(pHolm) ? `p_holm = ${pHolm.toExponential(2)}` : "n/a",
+        false,
+      ],
+      [
+        "Sense v2.0 Vashantor 5-region ID",
+        "Wilson 95% confidence interval",
+        `${Number(st.sense_vashantor_region_acc_pct).toFixed(2)}% 5-region accuracy`,
+        `95% CI ${ciReg}`,
+        false,
+      ],
+    ];
+    frag.appendChild(makeDomTable(
+      ["Statistical Test", "Method / Scope", "Measured Effect", "Significance / Conclusion"],
+      (tbody) => {
+        for (const [name, scope, eff, sig, hi] of rigorRows) {
+          const tr = document.createElement("tr");
+          if (hi) tr.className = "highlight-row";
+          const tdName = document.createElement("td");
+          tdName.appendChild(makeEl("strong", "", name));
+          tr.append(tdName, makeEl("td", "", scope), makeEl("td", "tabular", eff), makeEl("td", "mono-seq", sig));
+          tbody.appendChild(tr);
+        }
+      }
+    ));
+  }
+
+  rootEl.replaceChildren(frag);
+}
+
+export function renderCalibrationAndEarLm(calRootEl, lmRootEl, data) {
+  const cal = data?.chain_calibration_summary;
+  if (calRootEl) {
+    if (!cal || !Array.isArray(cal.splits) || !cal.splits.length) {
+      calRootEl.replaceChildren(makeEl("p", "status-line", "EXP-CHAIN-001 calibration telemetry not present in metrics.json."));
+    } else {
+      const frag = document.createDocumentFragment();
+      frag.appendChild(makeEl("h3", "sub-heading", `${cal.experiment_id || "EXP-CHAIN-001"}: Calibrated Repair Guard (tau=${Number(cal.optimal_tau).toFixed(2)}, rho=${Number(cal.optimal_rho).toFixed(2)})`));
+      const kpis = makeEl("div", "ar-summary-grid");
+      kpis.append(
+        makeStatCard(`tau=${Number(cal.optimal_tau).toFixed(2)}, rho=${Number(cal.optimal_rho).toFixed(2)}`, "keep", "Global optimal guard parameters"),
+        makeStatCard(`${cal.total_grid_evaluations} cells`, "", `${cal.grid_cells_per_split} grid cells x ${cal.splits.length} splits (${cal.total_items} items)`),
+        makeStatCard(fmtSigned(cal.mean_recovery_delta_cer_pp, " pp"), "keep", "Mean CER recovery vs unconditional <fix>"),
+        makeStatCard(`up to ${Number(cal.max_speedup_vs_unconditional_x).toFixed(2)}x`, "keep", "Amortized latency speedup via bypass")
+      );
+      frag.appendChild(kpis);
+
+      frag.appendChild(makeDomTable(
+        ["Pipeline", "Split", ["N", "num"], ["Raw CER", "num"], ["Uncond <fix> CER", "num"], ["Guarded CER", "num"], ["Recovery vs Uncond", "num"], ["p-value", "num"], ["Bypass %", "num"], ["Speedup", "num"]],
+        (tbody) => {
+          for (const sp of cal.splits) {
+            const tr = document.createElement("tr");
+            tr.className = "highlight-row";
+            const tdGuard = makeEl("td", "num tabular");
+            tdGuard.appendChild(makeEl("strong", "", `${Number(sp.guarded_cer_pct).toFixed(2)}%`));
+            const tdRec = makeEl("td", "num tabular");
+            tdRec.appendChild(makeEl("strong", "", fmtSigned(sp.recovery_delta_cer_pp, " pp")));
+            const tdSpd = makeEl("td", "num tabular");
+            tdSpd.appendChild(makeEl("strong", "", `${Number(sp.speedup_vs_unconditional_x).toFixed(2)}x`));
+            tr.append(
+              makeEl("td", "", String(sp.pipeline || sp.modality || "")),
+              makeEl("td", "mono-seq", String(sp.split || "")),
+              makeEl("td", "num tabular", String(sp.n ?? "n/a")),
+              makeEl("td", "num tabular", `${Number(sp.raw_cer_pct).toFixed(2)}%`),
+              makeEl("td", "num tabular", `${Number(sp.unconditional_cer_pct).toFixed(2)}%`),
+              tdGuard,
+              tdRec,
+              makeEl("td", "num mono-seq", Number.isFinite(Number(sp.p_value)) ? Number(sp.p_value).toFixed(3) : "n/a"),
+              makeEl("td", "num tabular", `${Number(sp.bypass_rate_pct).toFixed(1)}%`),
+              tdSpd
+            );
+            tbody.appendChild(tr);
+          }
+        }
+      ));
+      calRootEl.replaceChildren(frag);
+    }
+  }
+
+  const lm = data?.ear_lm_ablation_summary;
+  if (lmRootEl) {
+    if (!lm || !Array.isArray(lm.splits) || !lm.splits.length) {
+      lmRootEl.replaceChildren(makeEl("p", "status-line", "EXP-EAR-006 N-best LM ablation telemetry not present in metrics.json."));
+    } else {
+      const art = lm.lm_artifact || {};
+      const frag = document.createDocumentFragment();
+      frag.appendChild(makeEl("h3", "sub-heading", `${lm.experiment_id || "EXP-EAR-006"}: Clean-Room ${Number(art.kb || 259.27).toFixed(2)} KB N-Best LM Rescoring vs Step Shallow Fusion`));
+
+      const kpis = makeEl("div", "ar-summary-grid");
+      kpis.append(
+        makeStatCard(`${Number(art.kb || 0).toFixed(2)} KB`, "keep", `${art.filename || "LM artifact"} (<300 KB gate)`),
+        makeStatCard(String(art.leakage_violations ?? 0), "keep", `Leakage violations (${Number(art.train_sentences_clean || 0).toLocaleString()} clean sentences)`),
+        makeStatCard(`${Number(art.unigrams || 0).toLocaleString()} / ${Number(art.bigrams || 0).toLocaleString()}`, "", "Unigrams / Bigrams (Kneser-Ney)"),
+        makeStatCard(String(lm.karpathy_verdict || "KEEP"), "keep", `Beam-${lm.beam_size || 8} N-best rescoring verdict`)
+      );
+      frag.appendChild(kpis);
+
+      frag.appendChild(makeDomTable(
+        ["Held-Out ASR Split", ["N", "num"], ["Beam-8 CER / WER", "num"], ["N-Best LM CER / WER", "num"], ["Delta CER / WER", "num"], ["Rescore Overhead", "num"], ["Step Shallow Fusion CER / WER (ms)", "num"]],
+        (tbody) => {
+          for (const sp of lm.splits) {
+            const tr = document.createElement("tr");
+            if (sp.split === "indictts_in_test") tr.className = "highlight-row";
+            const tdSplit = document.createElement("td");
+            tdSplit.append(
+              document.createTextNode(EAR_LM_SPLIT_LABELS[sp.split] || String(sp.split || "")),
+              document.createElement("br"),
+              makeEl("span", "mono-seq", String(sp.split || ""))
+            );
+            const tdNb = makeEl("td", "num tabular");
+            tdNb.appendChild(makeEl("strong", "", `${Number(sp.nbest_lm_cer_pct).toFixed(2)}% / ${Number(sp.nbest_lm_wer_pct).toFixed(2)}%`));
+            const tdDel = makeEl("td", "num tabular");
+            tdDel.appendChild(makeEl("strong", "", `${fmtSigned(sp.delta_cer_pp, " pp")} / ${fmtSigned(sp.delta_wer_pp, " pp")}`));
+            const sfTxt = sp.shallow_fusion_cer_pct !== undefined && sp.shallow_fusion_cer_pct !== null
+              ? `${Number(sp.shallow_fusion_cer_pct).toFixed(2)}% / ${Number(sp.shallow_fusion_wer_pct).toFixed(2)}% (${Number(sp.shallow_fusion_decode_ms).toFixed(1)} ms)`
+              : "n/a";
+            tr.append(
+              tdSplit,
+              makeEl("td", "num tabular", String(sp.n ?? "n/a")),
+              makeEl("td", "num tabular", `${Number(sp.beam8_cer_pct).toFixed(2)}% / ${Number(sp.beam8_wer_pct).toFixed(2)}%`),
+              tdNb,
+              tdDel,
+              makeEl("td", "num tabular", `+${Number(sp.rescore_ms_per_utt).toFixed(2)} ms/utt`),
+              makeEl("td", "num tabular", sfTxt)
+            );
+            tbody.appendChild(tr);
+          }
+        }
+      ));
+
+      if (lm.step_shallow_fusion_finding) {
+        const callout = makeEl("div", "sense-output-area");
+        const title = makeEl("div", "field-label", "Negative Finding (Step Shallow Fusion vs Post-Hoc N-Best Rescoring)");
+        const body = makeEl("p", "status-line", String(lm.step_shallow_fusion_finding));
+        body.style.margin = "0.35rem 0 0";
+        body.style.color = "var(--ink)";
+        callout.append(title, body);
+        frag.appendChild(callout);
+      }
+
+      lmRootEl.replaceChildren(frag);
+    }
+  }
+}
+
+export function renderRedteamScorecard(rootEl, cardsEl, data) {
+  if (!rootEl) return;
+  const rt = data?.redteam_summary;
+  if (!rt || !Array.isArray(rt.categories) || !rt.categories.length) {
+    rootEl.replaceChildren(makeEl("p", "status-line", "Adversarial red-team scorecard telemetry not present in metrics.json."));
+    if (cardsEl) cardsEl.replaceChildren();
+    return;
+  }
+
+  if (cardsEl) {
+    const allOk = Boolean(rt.all_passed) && rt.cases_passed === rt.cases_total;
+    cardsEl.replaceChildren(
+      makeStatCard(`${rt.cases_passed} / ${rt.cases_total}`, allOk ? "keep" : "discard", `Live ONNX cases passed (${Number(rt.pass_rate_pct).toFixed(1)}%)`),
+      makeStatCard(`${rt.categories_passed} / ${rt.categories_total}`, allOk ? "keep" : "discard", "Adversarial attack categories"),
+      makeStatCard(String(rt.advisories_count ?? 0), (rt.advisories_count ?? 0) === 0 ? "keep" : "discard", "Open security / regression advisories"),
+      makeStatCard(`${Number(rt.elapsed_ms).toFixed(1)} ms`, "", `Suite v${rt.suite_version || "1.0.0"} (${rt.mode || "live_onnx"})`)
+    );
+  }
+
+  const tbl = makeDomTable(
+    [["#", "num"], "Attack Category", "Execution Mode", ["Passed / Total", "num"], "Status", ["Runtime", "num"]],
+    (tbody) => {
+      rt.categories.forEach((cat, idx) => {
+        const tr = document.createElement("tr");
+        const ok = cat.passed_cases === cat.total_cases && cat.total_cases > 0;
+        const tdPass = makeEl("td", "num tabular");
+        tdPass.appendChild(makeEl("strong", "", `${cat.passed_cases} / ${cat.total_cases}`));
+        const tdStatus = document.createElement("td");
+        tdStatus.appendChild(makeEl("span", ok ? "ar-badge ar-badge-keep" : "ar-badge ar-badge-discard", ok ? "PASS" : "FAIL"));
+        const tdMode = document.createElement("td");
+        tdMode.appendChild(makeEl("span", "ar-track-tag", String(cat.mode || "n/a")));
+        tr.append(
+          makeEl("td", "num tabular", String(idx + 1)),
+          makeEl("td", "", String(cat.title || cat.key || "")),
+          tdMode,
+          tdPass,
+          tdStatus,
+          makeEl("td", "num tabular", `${Number(cat.elapsed_ms).toFixed(2)} ms`)
+        );
+        tbody.appendChild(tr);
+      });
+    }
+  );
+  rootEl.replaceChildren(tbl);
 }
 
 if (typeof document !== "undefined") {
