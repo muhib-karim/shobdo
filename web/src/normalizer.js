@@ -242,6 +242,7 @@ const PHONE_ZERO_LONG_RE = new RegExp(`(?<![০-৯0-9])(?:০|0)${D}{9,14}(?![�
 const CURR_PREFIX_RE = new RegExp(`(৳|₹|\\$|€|£|Tk\\.|Tk|BDT|Rs\\.|Rs|USD)\\s*(${DGROUP})(?:\\.(${D}+))?(?:\\s*(কোটি|লক্ষ|লাখ|হাজার|মিলিয়ন|বিলিয়ন))?`, "g");
 const CURR_POSTFIX_RE = new RegExp(`(${DGROUP})(?:\\.(${D}+))?\\s*(৳|BDT|USD)(?!\\w)`, "g");
 const TIME_RE = new RegExp(`(?<![০-৯0-9])(${D}{1,2}):(${D}{2})(?::(${D}{2}))?(?:\\s*(AM|PM|am|pm))?(?![০-৯0-9A-Za-z])`, "g");
+const DATE_ISO_RE = new RegExp(`(?<![০-৯0-9])(?<![০-৯0-9][/-])(${D}{4})([/-])(${D}{1,2})\\2(${D}{1,2})(?![০-৯0-9]|[/-][০-৯0-9])`, "g");
 const DATE_NUM_RE = new RegExp(`(?<![০-৯0-9])(${D}{1,2})[/-](${D}{1,2})[/-](${D}{4})(?![০-৯0-9])`, "g");
 const DATE_ORD_RE = new RegExp(`(?<![০-৯0-9])(${D}{1,2})(লা|রা|ঠা|ই|শে)(?=\\s|$|[।|,?!])`, "g");
 const YEAR_AFTER_MONTH_RE = new RegExp(`(${ALL_MONTHS.map(escRe).join("|")})\\s+(${D}{4})(?![০-৯0-9])`, "g");
@@ -304,6 +305,15 @@ export function normalizeText(text, { expandLatin = true, yearCenturyStyle = tru
     if (ampm) parts.push(ampm.toUpperCase() === "AM" ? "এ এম" : "পি এম");
     const rep = parts.join(" ");
     if (trace) trace.push({ stage: "time", src: m, dst: rep });
+    return rep;
+  });
+  out = out.replace(DATE_ISO_RE, (m, y, _sep, mo, d) => {
+    const yyyy = Number(toAsciiDigits(y));
+    const mm = Number(toAsciiDigits(mo));
+    const dd = Number(toAsciiDigits(d));
+    if (yyyy < 1000 || yyyy > 2999 || mm < 1 || mm > 12 || dd < 1 || dd > 31) return m;
+    const rep = `${ordinalToBangla(dd, "date")} ${MONTH_NAMES[mm]} ${yearToBangla(yyyy, yearCenturyStyle)}`;
+    if (trace) trace.push({ stage: "date", src: m, dst: rep });
     return rep;
   });
   out = out.replace(DATE_NUM_RE, (m, d, mo, y) => {

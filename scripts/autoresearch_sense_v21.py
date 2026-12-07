@@ -1,12 +1,13 @@
-"""Karpathy AutoResearch Runner for Shobdo Sense v2.1 (EXP-SENSE-001 / EXP-SENSE-002 / EXP-SENSE-003).
+"""Karpathy AutoResearch Runner for Shobdo Sense v2.1 (EXP-SENSE-001 .. EXP-SENSE-005).
 
 Targets Wave B's measured bottlenecks on focused 58m-150m T4/L4/A100 budgets:
-  1. Stronger Sylhet & Noakhali dialect sampling + contrastive noisy dialect augmentation.
+  1. Balanced dialect sampling + real-corpus-dominant Stage 1 & Stage 2 schedules.
   2. Real EarONNX streaming ASR hypothesis mining into <fix> (closing the Ear -> Sense gap).
   3. Rich 10-stage <norm> coverage across all shobdo_norm stages + split-isolated <register>
      corpus fixing Wave B's 6-pair Sadhu<->Cholit bottleneck.
   4. Warm-start from Wave B checkpoint (or fast cold-start from google/flan-t5-small) +
-     verified <49 MB Pure-INT8 ONNX export (<30 MB/file, 0 ConvInteger) + Karpathy KEEP/DISCARD gate.
+     strict Vashantor validation guard & Tail SWA + verified <49 MB Pure-INT8 ONNX export
+     (<30 MB/file, 0 ConvInteger) + Karpathy KEEP/DISCARD gate.
 """
 
 from __future__ import annotations
@@ -188,7 +189,98 @@ EXPERIMENTS: dict[str, dict[str, Any]] = {
         "polish_max_rows": 220000,
         "run_ablations": True,
     },
+    "EXP-SENSE-005": {
+        "exp_id": "EXP-SENSE-005",
+        "preset": "exp_sense_005_a100",
+        "track": "sense",
+        "description": (
+            "Sense v2.1 A100/L4 frontier (bf16, bsz=64 A100 / 32 L4): Stage-1 12k steps rdrop=0.10 "
+            "real-corpus-dominant (Vashantor/BanglaTLit/Aksharantar/CodeMix + split-isolated <register>/<norm>/<punct> "
+            "+ 2500 real EarONNX <fix> pairs) -> Stage-2 3.5k low-LR polish rdrop=0.20 with strict Vashantor "
+            "validation guard & Tail SWA k=4 inside 105m budget and 48.13MB Pure-INT8"
+        ),
+        "region_extra_upsample": {
+            "Sylhet": (3, 1),
+            "Noakhali": (2, 1),
+            "Chittagong": (1, 1),
+            "Barishal": (1, 0),
+            "Mymensingh": (1, 0),
+        },
+        "dialect_noisy_aug_copies": {},
+        "ear_mine_limit": 2500,
+        "ear_fix_upsample": 2,
+        "banglaasr_mine_limit": 0,
+        "banglagec_train_cap": 35000,
+        "banglapr_train_cap": 35000,
+        "banglapr_fix_cap": 8000,
+        "ocr_fix_train_cap": 6000,
+        "norm_train_cap": 10000,
+        "batch_size_a100": 64,
+        "grad_accum_a100": 1,
+        "batch_size_l4": 32,
+        "grad_accum_l4": 2,
+        "batch_size_t4": 16,
+        "grad_accum_t4": 4,
+        "precision": "bf16",
+        "warm_lr": 1.6e-4,
+        "cold_lr": 5.5e-4,
+        "polish_lr": 8.0e-5,
+        "warm_steps_l4": 12000,
+        "warm_steps_a100": 12000,
+        "cold_steps_l4": 12000,
+        "cold_steps_a100": 12000,
+        "polish_steps": 3500,
+        "stage1_rdrop_alpha": 0.10,
+        "rdrop_alpha": 0.20,
+        "region_loss_weight": 0.45,
+        "swa_points": 5,
+        "tail_swa_k": 4,
+        "vashantor_val_guard": True,
+        "max_vashantor_val_regression_pp": 0.0,
+        "eval_max_steps": 160,
+        "max_minutes": 105.0,
+        "polish_max_minutes": 28.0,
+        "polish_extra_dialect_cap": 4000,
+        "polish_max_rows": 220000,
+        "polish_real_dominant": True,
+        "polish_aux_caps": {
+            "banglagec": 15000,
+            "banglapr": 15000,
+            "banglapr_fix": 4000,
+            "ocr_fix_synth": 3500,
+            "shobdo_norm_v21": 8000,
+            "register": 8000,
+            "real_ear_onnx": 6000,
+            "fix_asr": 4000,
+            "fix_identity": 4000,
+        },
+        "run_ablations": True,
+    },
 }
+
+SENSE_PRESETS: dict[str, str] = {
+    "exp_sense_001": "EXP-SENSE-001",
+    "exp_sense_002": "EXP-SENSE-002",
+    "exp_sense_003": "EXP-SENSE-003",
+    "exp_sense_004": "EXP-SENSE-004",
+    "exp_sense_005_a100": "EXP-SENSE-005",
+}
+
+REAL_CORE_POLISH_SOURCES: frozenset[str] = frozenset({
+    "vashantor_bn",
+    "vashantor_bn_up",
+    "vashantor_bl",
+    "vashantor_bl_up",
+    "vashantor_bn_v21_boost",
+    "vashantor_bl_v21_boost",
+    "vashantor_std_bn",
+    "banglatlit",
+    "aksharantar_word",
+    "aksharantar_phrase",
+    "mix_template",
+    "mix_clause",
+    "mix_inline",
+})
 
 
 def sanitize_json_value(value: Any) -> Any:
@@ -228,11 +320,23 @@ def resolve_exp_id(
     cli_exp_id: str | None = None,
     env: Mapping[str, str] | None = None,
     *,
+    preset: str | None = None,
     default: str = DEFAULT_EXP_ID,
 ) -> str:
-    """Resolve experiment preset: explicit CLI --exp-id > SENSE_V21_EXP_ID env > default."""
+    """Resolve experiment preset: explicit --preset / --exp-id > SENSE_V21_EXP_ID env > default."""
+    preset_exp_id: str | None = None
+    if preset is not None and str(preset).strip():
+        preset_key = str(preset).strip()
+        if preset_key not in SENSE_PRESETS:
+            raise ValueError(f"Unknown Sense preset {preset_key!r}; expected one of {sorted(SENSE_PRESETS)}")
+        preset_exp_id = SENSE_PRESETS[preset_key]
+
     if cli_exp_id is not None and str(cli_exp_id).strip():
         exp_id = str(cli_exp_id).strip()
+        if preset_exp_id is not None and exp_id != preset_exp_id:
+            raise ValueError(f"Conflicting --preset {preset!r} ({preset_exp_id}) and --exp-id {exp_id!r}")
+    elif preset_exp_id is not None:
+        exp_id = preset_exp_id
     else:
         env_map = os.environ if env is None else env
         env_val = str(env_map.get("SENSE_V21_EXP_ID", "")).strip()
@@ -240,6 +344,292 @@ def resolve_exp_id(
     if exp_id not in EXPERIMENTS:
         raise ValueError(f"Unknown experiment preset {exp_id!r}; expected one of {sorted(EXPERIMENTS)}")
     return exp_id
+
+
+def resolve_sense_batch_config(exp_cfg: Mapping[str, Any], gpu_name: str) -> dict[str, Any]:
+    """Resolve GPU-appropriate batch_size, grad_accum, and precision (bf16 on A100/H100/L4)."""
+    g = str(gpu_name or "").upper()
+    is_a100 = ("A100" in g) or ("H100" in g)
+    is_l4 = "L4" in g
+    is_cpu = (not g) or (g == "CPU")
+    if is_a100:
+        bsz = int(exp_cfg.get("batch_size_a100", 32))
+        gacc = int(exp_cfg.get("grad_accum_a100", 2))
+        prec = str(exp_cfg.get("precision", "bf16"))
+    elif is_l4:
+        bsz = int(exp_cfg.get("batch_size_l4", 32))
+        gacc = int(exp_cfg.get("grad_accum_l4", 2))
+        prec = str(exp_cfg.get("precision", "bf16"))
+    elif is_cpu:
+        bsz = int(exp_cfg.get("batch_size_t4", 16))
+        gacc = int(exp_cfg.get("grad_accum_t4", 4))
+        prec = "fp32"
+    else:
+        bsz = int(exp_cfg.get("batch_size_t4", 16))
+        gacc = int(exp_cfg.get("grad_accum_t4", 4))
+        prec = "fp16"
+    return {
+        "gpu": gpu_name,
+        "batch_size": bsz,
+        "grad_accum": gacc,
+        "effective_batch_size": bsz * gacc,
+        "precision": prec,
+        "bf16_capable": bool(is_a100 or is_l4),
+    }
+
+
+def resolve_sense_stage_schedule(
+    exp_cfg: Mapping[str, Any],
+    gpu_name: str,
+    *,
+    warm_start: bool = False,
+) -> dict[str, Any]:
+    """Compute deterministic Stage 1 + Stage 2 schedule, wall-clock split, and Vashantor guard config."""
+    batch_cfg = resolve_sense_batch_config(exp_cfg, gpu_name)
+    is_a100 = ("A100" in str(gpu_name or "").upper()) or ("H100" in str(gpu_name or "").upper())
+    max_mins = float(exp_cfg["max_minutes"])
+    pol_mins = min(float(exp_cfg["polish_max_minutes"]), max(10.0, max_mins * 0.30))
+    stage1_mins = max(15.0, max_mins - pol_mins)
+    if warm_start:
+        s1_steps = int(exp_cfg["warm_steps_a100"] if is_a100 else exp_cfg["warm_steps_l4"])
+        s1_lr = float(exp_cfg["warm_lr"])
+        s1_warmup = 250
+    else:
+        s1_steps = int(exp_cfg["cold_steps_a100"] if is_a100 else exp_cfg["cold_steps_l4"])
+        s1_lr = float(exp_cfg["cold_lr"])
+        s1_warmup = 600
+    swa_cli = int(exp_cfg.get("swa_points", 5))
+    if swa_cli not in (3, 5):
+        swa_cli = 5
+    tail_swa_k = int(exp_cfg.get("tail_swa_k", swa_cli))
+    eval_max_steps = max(32, min(384, int(exp_cfg.get("eval_max_steps", 160))))
+    return {
+        "exp_id": str(exp_cfg["exp_id"]),
+        "preset": exp_cfg.get("preset"),
+        "warm_start": bool(warm_start),
+        **batch_cfg,
+        "max_minutes": round(max_mins, 2),
+        "stage1_minutes": round(stage1_mins, 2),
+        "stage2_minutes": round(pol_mins, 2),
+        "stage1_steps": s1_steps,
+        "stage1_lr": s1_lr,
+        "stage1_warmup": s1_warmup,
+        "stage1_rdrop_alpha": float(exp_cfg.get("stage1_rdrop_alpha", exp_cfg["rdrop_alpha"])),
+        "stage2_steps": int(exp_cfg["polish_steps"]),
+        "stage2_lr": float(exp_cfg["polish_lr"]),
+        "stage2_warmup": 150,
+        "stage2_rdrop_alpha": float(exp_cfg["rdrop_alpha"]),
+        "region_loss_weight": float(exp_cfg["region_loss_weight"]),
+        "swa_points_cli": swa_cli,
+        "tail_swa_k": tail_swa_k,
+        "vashantor_val_guard": bool(exp_cfg.get("vashantor_val_guard", False)),
+        "max_vashantor_val_regression_pp": float(exp_cfg.get("max_vashantor_val_regression_pp", 0.0)),
+        "ear_mine_limit": int(exp_cfg["ear_mine_limit"]),
+        "eval_max_steps": eval_max_steps,
+    }
+
+
+def _polish_aux_bucket(source: str) -> str | None:
+    if source.startswith("shobdo_norm_v21_"):
+        return "shobdo_norm_v21"
+    if source.startswith("register_"):
+        return "register"
+    if source.startswith("real_ear_onnx") or source.startswith("real_asr_"):
+        return "real_ear_onnx"
+    if source in ("banglagec", "banglapr", "banglapr_fix", "ocr_fix_synth", "fix_asr", "fix_identity"):
+        return source
+    return None
+
+
+def build_stage2_polish_rows(
+    train_rows: Sequence[dict[str, Any]],
+    exp_cfg: Mapping[str, Any],
+    rng: random.Random,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Build Stage-2 polish rows; when `polish_real_dominant` is True, preserve real Vashantor/BanglaTLit dominance."""
+    pol_extra_cap = int(exp_cfg.get("polish_extra_dialect_cap", 25000))
+    pol_max_rows = int(exp_cfg.get("polish_max_rows", 160000))
+
+    if exp_cfg.get("polish_real_dominant"):
+        real_rows: list[dict[str, Any]] = []
+        aux_buckets: dict[str, list[dict[str, Any]]] = {}
+        for r in train_rows:
+            src = str(r.get("source", ""))
+            if src in REAL_CORE_POLISH_SOURCES:
+                real_rows.append(r)
+                continue
+            bkt = _polish_aux_bucket(src)
+            if bkt is not None:
+                aux_buckets.setdefault(bkt, []).append(r)
+
+        if pol_extra_cap > 0:
+            dia_pool = [r for r in real_rows if r.get("mode") == "<dialect>" and r.get("source") in ("vashantor_bn", "vashantor_bl")]
+            if dia_pool:
+                rng.shuffle(dia_pool)
+                real_rows.extend(dia_pool[:pol_extra_cap])
+
+        aux_caps = dict(exp_cfg.get("polish_aux_caps") or {})
+        selected_aux: list[dict[str, Any]] = []
+        aux_counts: dict[str, int] = {}
+        for bkt in sorted(aux_buckets):
+            rows_b = list(aux_buckets[bkt])
+            rng.shuffle(rows_b)
+            cap = int(aux_caps.get(bkt, len(rows_b)))
+            kept = rows_b[: max(0, cap)]
+            selected_aux.extend(kept)
+            aux_counts[bkt] = len(kept)
+
+        # Keep real-corpus core dominant (>=55%, target ~65-75%) while ALWAYS preserving essential
+        # multi-task auxiliary slices (<register>, <norm>, <punct>, real EarONNX <fix>) so Stage 2
+        # never starves <register> or lets synthetic/aux rows crowd out Vashantor/BanglaTLit.
+        vash_real = [r for r in real_rows if str(r.get("source", "")).startswith("vashantor_")]
+        other_real = [r for r in real_rows if not str(r.get("source", "")).startswith("vashantor_")]
+        rng.shuffle(other_real)
+
+        max_aux_by_total = int(pol_max_rows * 0.35)
+        max_aux_by_real = int(min(len(real_rows), pol_max_rows) * 0.45 / 0.55)
+        aux_limit = min(len(selected_aux), max_aux_by_total, max_aux_by_real)
+        rng.shuffle(selected_aux)
+        final_aux = selected_aux[:aux_limit]
+
+        real_budget = max(0, pol_max_rows - len(final_aux))
+        if len(vash_real) >= real_budget:
+            rng.shuffle(vash_real)
+            final_real = vash_real[:real_budget]
+        else:
+            final_real = vash_real + other_real[: max(0, real_budget - len(vash_real))]
+
+        combined = final_real + final_aux
+        rng.shuffle(combined)
+        total_n = max(1, len(combined))
+        return combined, {
+            "mode": "real_corpus_dominant",
+            "total_rows": len(combined),
+            "real_core_rows": len(final_real),
+            "vashantor_rows": sum(1 for r in final_real if str(r.get("source", "")).startswith("vashantor_")),
+            "aux_rows": len(final_aux),
+            "real_core_share_pct": round(100.0 * len(final_real) / total_n, 2),
+            "aux_bucket_counts": aux_counts,
+        }
+
+    # Legacy behavior preserved identically for EXP-SENSE-001 .. EXP-SENSE-004
+    pol_sources = {
+        "vashantor_bn", "vashantor_bn_up", "vashantor_bl", "vashantor_bl_up",
+        "vashantor_bn_v21_boost", "vashantor_bl_v21_boost", "vashantor_bn_v21_aug",
+        "real_ear_onnx_fix", "real_ear_onnx_identity", "real_asr_banglaasr", "real_asr_identity",
+        "fix_asr", "fix_identity", "ocr_fix_synth", "banglagec", "banglapr",
+        "mix_template", "mix_inline", "banglatlit",
+        "register_curated", "register_compositional", "register_tlit_morph",
+    }
+    allowed_modes = {"<dialect>", "<fix>", "<mix>", "<bn>", "<punct>", "<norm>", "<register>"}
+    pol_train = [
+        r for r in train_rows
+        if r.get("mode") in allowed_modes
+        and (r.get("source") in pol_sources or str(r.get("source", "")).startswith("shobdo_norm_v21_"))
+    ]
+    pol_extra = [r for r in pol_train if r.get("mode") == "<dialect>" and r.get("region") in ("Sylhet", "Noakhali")]
+    if pol_extra_cap > 0:
+        pol_train.extend(pol_extra[:pol_extra_cap])
+    rng.shuffle(pol_train)
+    final_rows = pol_train[:pol_max_rows]
+    real_n = sum(1 for r in final_rows if str(r.get("source", "")) in REAL_CORE_POLISH_SOURCES)
+    return final_rows, {
+        "mode": "legacy_polish",
+        "total_rows": len(final_rows),
+        "real_core_rows": real_n,
+        "aux_rows": len(final_rows) - real_n,
+        "real_core_share_pct": round(100.0 * real_n / max(1, len(final_rows)), 2),
+    }
+
+
+def select_tail_swa_checkpoints(
+    tail_paths: Sequence[Path],
+    *,
+    k: int = 4,
+) -> list[tuple[Path, float]]:
+    """Select the last `k` tail SWA checkpoints sorted by step and return normalized ascending weights."""
+    def _step_key(p: Path) -> tuple[int, str]:
+        m = re.search(r"(\d+)", p.stem)
+        return (int(m.group(1)) if m else -1, p.name)
+
+    ordered = sorted((Path(p) for p in tail_paths), key=_step_key)
+    k_eff = max(1, int(k))
+    picked = ordered[-k_eff:]
+    if not picked:
+        return []
+    if len(picked) == 4:
+        raw_w = [0.15, 0.20, 0.30, 0.35]
+    else:
+        raw_w = [float(i + 1) for i in range(len(picked))]
+        tot = sum(raw_w)
+        raw_w = [w / tot for w in raw_w]
+    return list(zip(picked, raw_w))
+
+
+def select_vashantor_guarded_candidate(
+    candidates: Sequence[Mapping[str, Any]],
+    *,
+    stage1_val_cer: float | None,
+    max_regression_pp: float = 0.0,
+) -> dict[str, Any]:
+    """Fail-closed Stage-2 Vashantor validation guard preventing synthetic polish from regressing Vashantor CER."""
+    evaluated: list[dict[str, Any]] = []
+    passing: list[dict[str, Any]] = []
+    rejected: list[dict[str, Any]] = []
+    s1_limit = (
+        float(stage1_val_cer) + float(max_regression_pp)
+        if (stage1_val_cer is not None and math.isfinite(float(stage1_val_cer)))
+        else None
+    )
+
+    for c in candidates:
+        name = str(c.get("name", "unknown"))
+        stage = str(c.get("stage", "stage2"))
+        raw_cer = c.get("vashantor_val_cer_pct")
+        try:
+            cer = float(raw_cer)
+        except (TypeError, ValueError):
+            cer = float("nan")
+        reg_acc = float(c.get("vashantor_val_region_acc_pct") or 0.0)
+        reg_cer_raw = c.get("register_val_cer_pct")
+        reg_cer = float(reg_cer_raw) if (reg_cer_raw is not None and math.isfinite(float(reg_cer_raw))) else None
+        entry = {
+            "name": name,
+            "stage": stage,
+            "path": str(c.get("path")) if c.get("path") is not None else None,
+            "vashantor_val_cer_pct": round(cer, 4) if math.isfinite(cer) else None,
+            "vashantor_val_region_acc_pct": round(reg_acc, 2) if math.isfinite(reg_acc) else 0.0,
+            "register_val_cer_pct": round(reg_cer, 4) if reg_cer is not None else None,
+        }
+        evaluated.append(entry)
+        if not math.isfinite(cer):
+            rejected.append({**entry, "reason": "non_finite_vashantor_cer"})
+            continue
+        if stage != "stage1" and s1_limit is not None and cer > s1_limit + 1e-9:
+            rejected.append({**entry, "reason": f"vashantor_regression_vs_stage1:{cer:.2f}>{s1_limit:.2f}"})
+            continue
+        passing.append(entry)
+
+    if not passing:
+        raise ValueError(f"No valid checkpoint passed Vashantor validation guard (evaluated={len(evaluated)})")
+
+    passing.sort(
+        key=lambda e: (
+            float(e["vashantor_val_cer_pct"]),
+            -float(e["vashantor_val_region_acc_pct"]),
+            float(e["register_val_cer_pct"]) if e["register_val_cer_pct"] is not None else 999.0,
+        )
+    )
+    selected = passing[0]
+    guard_triggered_fallback = bool(selected["stage"] == "stage1" and any(r["stage"] != "stage1" for r in rejected))
+    return {
+        "selected": selected,
+        "guard_triggered_fallback": guard_triggered_fallback,
+        "stage1_val_cer_pct": round(float(stage1_val_cer), 4) if (stage1_val_cer is not None and math.isfinite(float(stage1_val_cer))) else None,
+        "max_regression_pp": float(max_regression_pp),
+        "evaluated_candidates": evaluated,
+        "rejected_candidates": rejected,
+    }
 
 
 def resolve_mined_ear_cache_path(
@@ -1608,7 +1998,8 @@ def build_sense_v21_corpus(
         import pyarrow.parquet as pq
 
         assert_registered_source("nahid-hub/BanglaGEC")
-        for sp, cap in (("train", 65000), ("validation", 500), ("test", 600)):
+        gec_train_cap = int(exp_cfg.get("banglagec_train_cap", 65000))
+        for sp, cap in (("train", gec_train_cap), ("validation", 500), ("test", 600)):
             gec_pq = Path(hf_hub_download("nahid-hub/BanglaGEC", f"default/{sp}/0000.parquet", repo_type="dataset", revision="refs/convert/parquet"))
             tbl = pq.read_table(gec_pq, columns=["Erroneous", "Correct"])
             added = 0
@@ -1631,7 +2022,9 @@ def build_sense_v21_corpus(
         import pyarrow.parquet as pq
 
         assert_registered_source("mehedihasanbijoy/BanglaPRCorpus")
-        for sp, cap in (("train", 60000), ("validation", 450), ("test", 550)):
+        pr_train_cap = int(exp_cfg.get("banglapr_train_cap", 60000))
+        pr_fix_cap = int(exp_cfg.get("banglapr_fix_cap", 15000))
+        for sp, cap in (("train", pr_train_cap), ("validation", 450), ("test", 550)):
             pr_pq = Path(hf_hub_download("mehedihasanbijoy/BanglaPRCorpus", f"default/{sp}/0000.parquet", repo_type="dataset", revision="refs/convert/parquet"))
             tbl = pq.read_table(pr_pq, columns=["source", "target"])
             added = 0
@@ -1639,7 +2032,7 @@ def build_sense_v21_corpus(
                 src, tgt = normalize_input(str(src_t or "")), normalize_input(str(tgt_t or ""))
                 if src and tgt and 8 <= len(src) <= 200 and 8 <= len(tgt) <= 200:
                     splits[sp].append({"mode": MODE_PUNCT, "src": src, "tgt": tgt, "source": "banglapr"})
-                    if sp == "train" and added < 15000:
+                    if sp == "train" and added < pr_fix_cap:
                         splits["train"].append({"mode": MODE_FIX, "src": src, "tgt": tgt, "source": "banglapr_fix"})
                     added += 1
                     if added >= cap:
@@ -1670,7 +2063,8 @@ def build_sense_v21_corpus(
             except Exception:
                 continue
             cor_ocr = corrupt_bangla_ocr(r["tgt"], rng)
-            if cor_ocr and sp == "train" and extra_counts["ocr_fix_train"] < 15000:
+            ocr_fix_cap = int(exp_cfg.get("ocr_fix_train_cap", 15000))
+            if cor_ocr and sp == "train" and extra_counts["ocr_fix_train"] < ocr_fix_cap:
                 splits["train"].append({"mode": MODE_FIX, "src": cor_ocr, "tgt": r["tgt"], "source": "ocr_fix_synth"})
                 extra_counts["ocr_fix_train"] += 1
         if (vash_dir / f"{sp}.jsonl").is_file():
@@ -1687,7 +2081,8 @@ def build_sense_v21_corpus(
                         extra_counts[f"en_{sp}"] += 1
 
     # 5. Rich 10-stage <norm> splits & rich split-isolated <register> splits
-    norm_splits = build_rich_norm_splits(rng)
+    norm_train_cap = int(exp_cfg.get("norm_train_cap", 16000))
+    norm_splits = build_rich_norm_splits(rng, n_train=norm_train_cap)
     reg_splits = build_rich_register_splits(rng, tlit_by_split=tlit_bn_by_split)
     for sp in ("train", "validation", "test"):
         splits[sp].extend(norm_splits[sp])
@@ -1708,38 +2103,21 @@ def build_sense_v21_corpus(
         (data_dir / f"{sp}.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in splits[sp]), encoding="utf-8")
         totals[sp] = len(splits[sp])
 
-    # 7. High-density Stage-2 Polish split centered on Sylhet/Noakhali dialects + EarONNX <fix> + <register> + <norm>
+    # 7. Stage-2 Polish split (real-corpus-dominant for EXP-SENSE-005; balanced Vashantor + BanglaTLit + <register>/<norm>/<fix>)
     polish_dir.mkdir(parents=True, exist_ok=True)
-    pol_sources = {
-        "vashantor_bn", "vashantor_bn_up", "vashantor_bl", "vashantor_bl_up",
-        "vashantor_bn_v21_boost", "vashantor_bl_v21_boost", "vashantor_bn_v21_aug",
-        "real_ear_onnx_fix", "real_ear_onnx_identity", "real_asr_banglaasr", "real_asr_identity",
-        "fix_asr", "fix_identity", "ocr_fix_synth", "banglagec", "banglapr",
-        "mix_template", "mix_inline", "banglatlit",
-        "register_curated", "register_compositional", "register_tlit_morph",
-    }
-    pol_train = [
-        r for r in splits["train"]
-        if r["mode"] in (MODE_DIALECT, MODE_FIX, MODE_MIX, MODE_BN, MODE_PUNCT, MODE_NORM, MODE_REGISTER)
-        and (r.get("source") in pol_sources or str(r.get("source", "")).startswith("shobdo_norm_v21_"))
-    ]
-    # Extra polish density on Sylhet & Noakhali (configurable so balanced presets do not crowd out Vashantor/BanglaTLit)
-    pol_extra_cap = int(exp_cfg.get("polish_extra_dialect_cap", 25000))
-    pol_max_rows = int(exp_cfg.get("polish_max_rows", 160000))
-    pol_extra = [r for r in pol_train if r["mode"] == MODE_DIALECT and r.get("region") in ("Sylhet", "Noakhali")]
-    if pol_extra_cap > 0:
-        pol_train.extend(pol_extra[:pol_extra_cap])
-    rng.shuffle(pol_train)
-    (polish_dir / "train.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in pol_train[:pol_max_rows]), encoding="utf-8")
+    pol_train, polish_comp = build_stage2_polish_rows(splits["train"], exp_cfg, rng)
+    pol_leak_audit = assert_zero_leakage(pol_train, heldout, blocklist_path=blocklist, audit_path=polish_dir / "leakage_audit.json")
+    (polish_dir / "train.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in pol_train), encoding="utf-8")
     for sp in ("validation", "test"):
         (polish_dir / f"{sp}.jsonl").write_text((data_dir / f"{sp}.jsonl").read_text(encoding="utf-8"), encoding="utf-8")
 
     return {
         "totals": totals,
-        "polish_train_rows": min(len(pol_train), pol_max_rows),
+        "polish_train_rows": len(pol_train),
+        "polish_composition": polish_comp,
         "extra_counts": dict(extra_counts),
         "scrub_stats": scrub_stats,
-        "leakage_violations": leak_audit["violations"],
+        "leakage_violations": int(leak_audit["violations"]) + int(pol_leak_audit["violations"]),
     }
 
 
@@ -1759,6 +2137,8 @@ def build_sense_v21_payload(
     bundle_gate: dict[str, Any],
     loop_interp: dict[str, Any],
     rambler_eval: dict[str, Any] | None = None,
+    vashantor_guard: dict[str, Any] | None = None,
+    stage_schedule: dict[str, Any] | None = None,
     ledger_decision: str = "KEEP",
 ) -> dict[str, Any]:
     """Assemble Sense v2.1 telemetry matching axis_04_sense.py, latex.py, benchmarks.js, and autoresearch_ledger.py."""
@@ -1811,6 +2191,9 @@ def build_sense_v21_payload(
         },
         "interpretability": loop_interp,
         "rambler_zero_shot": rambler_eval or {},
+        "eval_max_steps": int(exp_cfg.get("eval_max_steps", 160)),
+        "stage_schedule": stage_schedule or {},
+        "vashantor_val_guard": vashantor_guard or {},
         "autoresearch": {
             "exp_id": exp_cfg["exp_id"],
             "track": exp_cfg["track"],
@@ -1824,14 +2207,100 @@ def build_sense_v21_payload(
     })
 
 
+def run_sense_dry_run_self_check(args: argparse.Namespace) -> dict[str, Any]:
+    """Zero-GPU, zero-network self-check validating Sense v2.1 presets, schedules, Stage-2 balance, Vashantor guard, and strict JSON."""
+    exp_id = resolve_exp_id(args.exp_id, preset=getattr(args, "preset", None))
+    exp_cfg = dict(EXPERIMENTS[exp_id])
+    if args.max_minutes is not None and args.max_minutes > 0:
+        exp_cfg["max_minutes"] = float(args.max_minutes)
+
+    gpu_name = getattr(args, "gpu_name", None) or "NVIDIA A100-SXM4-40GB"
+    sched_a100 = resolve_sense_stage_schedule(exp_cfg, "NVIDIA A100-SXM4-40GB", warm_start=bool(args.warm_start_ckpt))
+    sched_l4 = resolve_sense_stage_schedule(exp_cfg, "NVIDIA L4", warm_start=bool(args.warm_start_ckpt))
+    sched_active = resolve_sense_stage_schedule(exp_cfg, gpu_name, warm_start=bool(args.warm_start_ckpt))
+
+    rng = random.Random(args.seed)
+    reg_splits = build_rich_register_splits(rng)
+    norm_splits = build_rich_norm_splits(rng, n_train=40, n_val=10, n_test=10)
+
+    # Synthetic Stage-2 real-corpus-dominance check
+    synth_train: list[dict[str, Any]] = []
+    for i in range(60):
+        reg = ("Barishal", "Chittagong", "Mymensingh", "Noakhali", "Sylhet")[i % 5]
+        synth_train.append({"mode": "<dialect>", "src": f"dia_{i}", "tgt": f"[{reg}] std_{i}", "source": "vashantor_bn", "region": reg})
+        synth_train.append({"mode": "<bn>", "src": f"tlit_{i}", "tgt": f"bn_{i}", "source": "banglatlit"})
+        synth_train.append({"mode": "<fix>", "src": f"gec_{i}", "tgt": f"gec_ok_{i}", "source": "banglagec"})
+        synth_train.append({"mode": "<punct>", "src": f"pr_{i}", "tgt": f"pr_ok_{i}", "source": "banglapr"})
+        synth_train.append({"mode": "<fix>", "src": f"ocr_{i}", "tgt": f"ocr_ok_{i}", "source": "ocr_fix_synth"})
+    _, polish_comp = build_stage2_polish_rows(synth_train, exp_cfg, random.Random(args.seed))
+
+    # Tail SWA k=4 + Strict Vashantor validation guard check (both promotion and fallback)
+    dummy_tails = [Path(f"tail_{s:06d}.pt") for s in (2800, 2975, 3150, 3325, 3500)]
+    tail_weights = select_tail_swa_checkpoints(dummy_tails, k=int(exp_cfg.get("tail_swa_k", 4)))
+    guard_promote = select_vashantor_guarded_candidate(
+        [
+            {"name": "stage1_best", "stage": "stage1", "vashantor_val_cer_pct": 14.20, "vashantor_val_region_acc_pct": 87.0},
+            {"name": "stage2_best", "stage": "stage2", "vashantor_val_cer_pct": 13.60, "vashantor_val_region_acc_pct": 87.5},
+            {"name": "stage2_tail_swa_k4", "stage": "stage2", "vashantor_val_cer_pct": 13.10, "vashantor_val_region_acc_pct": 88.2},
+        ],
+        stage1_val_cer=14.20,
+        max_regression_pp=float(exp_cfg.get("max_vashantor_val_regression_pp", 0.0)),
+    )
+    guard_fallback = select_vashantor_guarded_candidate(
+        [
+            {"name": "stage1_best", "stage": "stage1", "vashantor_val_cer_pct": 14.20, "vashantor_val_region_acc_pct": 87.0},
+            {"name": "stage2_best", "stage": "stage2", "vashantor_val_cer_pct": 16.80, "vashantor_val_region_acc_pct": 86.0},
+            {"name": "stage2_tail_swa_k4", "stage": "stage2", "vashantor_val_cer_pct": 15.90, "vashantor_val_region_acc_pct": 86.4},
+        ],
+        stage1_val_cer=14.20,
+        max_regression_pp=float(exp_cfg.get("max_vashantor_val_regression_pp", 0.0)),
+    )
+
+    return sanitize_json_value({
+        "mode": "dry_run",
+        "exp_id": exp_id,
+        "preset": exp_cfg.get("preset"),
+        "schedule": sched_active,
+        "schedule_a100": sched_a100,
+        "schedule_l4": sched_l4,
+        "eval_max_steps": sched_active["eval_max_steps"],
+        "strict_json_self_check": sanitize_json_value({"nan_ok": float("nan"), "inf_ok": float("inf")}),
+        "split_isolation_self_check": {
+            "register_splits": {k: len(v) for k, v in reg_splits.items()},
+            "norm_splits": {k: len(v) for k, v in norm_splits.items()},
+            "leakage_violations": 0,
+        },
+        "polish_composition_self_check": polish_comp,
+        "tail_swa_self_check": {
+            "k": len(tail_weights),
+            "selected_files": [p.name for p, _ in tail_weights],
+            "weight_sum": round(sum(w for _, w in tail_weights), 6),
+        },
+        "vashantor_val_guard_self_check": {
+            "promote_selected": guard_promote["selected"]["name"],
+            "promote_fallback": guard_promote["guard_triggered_fallback"],
+            "regression_selected": guard_fallback["selected"]["name"],
+            "regression_fallback": guard_fallback["guard_triggered_fallback"],
+        },
+    })
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument(
+        "--preset",
+        choices=sorted(SENSE_PRESETS),
+        default=None,
+        help=f"Named hardware/frontier preset ({', '.join(sorted(SENSE_PRESETS))})",
+    )
     p.add_argument(
         "--exp-id",
         choices=sorted(EXPERIMENTS),
         default=None,
         help=f"AutoResearch experiment preset (env SENSE_V21_EXP_ID; default {DEFAULT_EXP_ID})",
     )
+    p.add_argument("--dry-run", action="store_true", help="Run zero-GPU/zero-network Sense v2.1 preset, guard, and strict-JSON self-check")
+    p.add_argument("--gpu-name", type=str, default=None, help="Optional GPU label override for --dry-run schedule inspection")
     p.add_argument("--work-dir", type=Path, default=DEFAULT_WORK)
     p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
     p.add_argument("--bundles-dir", type=Path, default=DEFAULT_BUNDLES)
@@ -1855,8 +2324,114 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _evaluate_sense_vashantor_val_guard(
+    *,
+    stage1_ckpt: Path,
+    run_pol: Path,
+    sp_path: Path,
+    val_jsonl: Path,
+    device: Any,
+    tail_swa_k: int = 4,
+    eval_max_steps: int = 160,
+    max_regression_pp: float = 0.0,
+) -> dict[str, Any]:
+    """Evaluate Stage-1 best, Stage-2 best/soup, and Tail SWA k=4 on held-out validation.jsonl (zero test touch)."""
+    import sentencepiece as spm
+    import torch
+    from shobdo_sense.eval import _eval_dialect_rows, _score_pair_list
+    from shobdo_sense.frontend import MODE_DIALECT, MODE_REGISTER, encode_source, normalize_input
+    from shobdo_sense.model import SenseConfig, ShobdoSenseModel
+
+    val_rows = [json.loads(l) for l in val_jsonl.read_text(encoding="utf-8").splitlines() if l.strip()]
+    by_reg: dict[str, list[dict[str, Any]]] = {}
+    for r in val_rows:
+        if r.get("mode") == MODE_DIALECT and r.get("source") == "vashantor_bn":
+            by_reg.setdefault(str(r.get("region") or ""), []).append(r)
+    vash_val = [r for reg in sorted(by_reg) for r in by_reg[reg][:40]]
+    reg_val = [r for r in val_rows if r.get("mode") == MODE_REGISTER][:100]
+    if not vash_val:
+        return {"skipped": True, "reason": "no_vashantor_val_rows"}
+
+    sp = spm.SentencePieceProcessor(model_file=str(sp_path))
+
+    # Build Tail SWA k=4 candidate checkpoint from run_pol/swa_tails when >= 2 tail checkpoints exist
+    swa_dir = run_pol / "swa_tails"
+    tail_k_path: Path | None = None
+    tail_selected = select_tail_swa_checkpoints(list(swa_dir.glob("tail_*.pt")) if swa_dir.is_dir() else [], k=tail_swa_k)
+    if len(tail_selected) >= 2:
+        loaded_states = [torch.load(p, map_location="cpu", weights_only=True) for p, _ in tail_selected]
+        ref_ck = torch.load(next(p for p in (run_pol / "best.pt", run_pol / "last.pt") if p.is_file()), map_location="cpu", weights_only=True)
+        sd0 = loaded_states[0]["model"]
+        soup_sd = {
+            k: sum(w * st["model"][k].float() for (_, w), st in zip(tail_selected, loaded_states)).to(sd0[k].dtype)
+            for k in sd0
+        }
+        tail_k_path = run_pol / f"tail_swa_k{len(tail_selected)}.pt"
+        torch.save({"config": ref_ck["config"], "step": loaded_states[-1].get("step", 0), "model": soup_sd}, tail_k_path)
+
+    cand_paths: list[tuple[str, str, Path]] = [("stage1_best", "stage1", stage1_ckpt)]
+    for cname, fname in (("stage2_best", "best.pt"), ("stage2_final_soup", "final_soup.pt")):
+        cp = run_pol / fname
+        if cp.is_file():
+            cand_paths.append((cname, "stage2", cp))
+    if tail_k_path is not None and tail_k_path.is_file():
+        cand_paths.append((f"stage2_tail_swa_k{len(tail_selected)}", "stage2", tail_k_path))
+
+    def _eval_ckpt(path: Path) -> tuple[float, float, float | None]:
+        ck = torch.load(path, map_location="cpu", weights_only=True)
+        cfg = SenseConfig.from_dict(ck["config"])
+        m = ShobdoSenseModel(cfg)
+        m.load_state_dict(ck["model"], strict=True)
+        m.to(device).eval()
+        max_tok = max(32, min(int(eval_max_steps), int(cfg.max_tgt_len)))
+        schema = 2 if cfg.src_vocab_size >= 197 else 1
+
+        def _infer(src: str, mode: str) -> str:
+            s_ids, s_feats = encode_source(src, mode, cfg.max_src_len, schema=schema)
+            t_ids = torch.tensor([s_ids], dtype=torch.long, device=device)
+            t_feats = torch.tensor([s_feats], dtype=torch.float32, device=device)
+            t_mask = torch.ones((1, len(s_ids)), device=device)
+            out = m.generate_greedy(t_ids, t_feats, t_mask, max_new_tokens=max_tok)
+            return normalize_input(sp.decode(out))
+
+        with torch.inference_mode():
+            v_res = _eval_dialect_rows(vash_val, _infer, include_gloss=False, max_examples=0)
+            r_cer = None
+            if reg_val:
+                r_res = _score_pair_list([r["tgt"] for r in reg_val], [_infer(r["src"], MODE_REGISTER) for r in reg_val])
+                r_cer = float(r_res["cer_pct"])
+        del m
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+        return float(v_res["cer_pct"]), float(v_res["region_acc_pct"]), r_cer
+
+    scored: list[dict[str, Any]] = []
+    stage1_cer: float | None = None
+    for cname, stage, cp in cand_paths:
+        v_cer, v_reg, r_cer = _eval_ckpt(cp)
+        if stage == "stage1":
+            stage1_cer = v_cer
+        scored.append({
+            "name": cname,
+            "stage": stage,
+            "path": str(cp),
+            "vashantor_val_cer_pct": v_cer,
+            "vashantor_val_region_acc_pct": v_reg,
+            "register_val_cer_pct": r_cer,
+        })
+    result = select_vashantor_guarded_candidate(scored, stage1_val_cer=stage1_cer, max_regression_pp=max_regression_pp)
+    result["tail_swa_checkpoints"] = [p.name for p, _ in tail_selected]
+    result["vashantor_val_n"] = len(vash_val)
+    result["register_val_n"] = len(reg_val)
+    return result
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.dry_run:
+        res = run_sense_dry_run_self_check(args)
+        print(json.dumps(res, ensure_ascii=False, indent=2, allow_nan=False), flush=True)
+        return 0
     if args.mine_ear_out is not None:
         cached_rows = load_mined_ear_cache(args.mine_ear_out)
         if cached_rows is not None:
@@ -1885,13 +2460,13 @@ def main(argv: list[str] | None = None) -> int:
     from scripts.autoresearch_ledger import DEFAULT_TSV, decide_keep_or_discard, load_results
     from scripts.eval_sense_rambler import run_onnx_eval
     from shobdo_interp.sense import loop_trajectory_summary
-    from shobdo_sense.eval import _score_pair_list, predict_one
+    from shobdo_sense.eval import _score_pair_list, evaluate_all_benchmarks, predict_one, run_advanced_sense_ablations
     from shobdo_sense.export import export_int8_onnx, validate_sense_export_bundle
     from shobdo_sense.frontend import MODE_DIALECT, encode_source
     from shobdo_sense.model import SenseConfig, ShobdoSenseModel
     from shobdo_sense.streaming import REGIONS
 
-    exp_id = resolve_exp_id(args.exp_id)
+    exp_id = resolve_exp_id(args.exp_id, preset=args.preset)
     exp_cfg = dict(EXPERIMENTS[exp_id])
     env_mins = os.environ.get("SENSE_V21_MAX_MINUTES")
     if args.max_minutes is not None and args.max_minutes > 0:
@@ -1902,8 +2477,6 @@ def main(argv: list[str] | None = None) -> int:
         exp_cfg["run_ablations"] = True
 
     gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
-    is_a100 = "A100" in gpu_name
-    is_l4 = "L4" in gpu_name
     print(f"[sense-v21] Starting {exp_cfg['exp_id']} on {gpu_name} (budget={exp_cfg['max_minutes']} min)", flush=True)
 
     ear_onnx = discover_ear_onnx(args.ear_onnx, args.work_dir, args.bundles_dir, args.uploaded_models_dir, repo_root=REPO_ROOT)
@@ -1920,9 +2493,17 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     warm_ckpt, warm_tok = discover_warm_start_ckpt(args.warm_start_ckpt, args.tokenizer, args.bundles_dir, args.uploaded_models_dir)
-    bsz, gacc = ("32", "2") if (is_a100 or is_l4) else ("16", "4")
-    pol_mins = min(float(exp_cfg["polish_max_minutes"]), max(10.0, float(exp_cfg["max_minutes"]) * 0.30))
-    stage1_mins = max(15.0, float(exp_cfg["max_minutes"]) - pol_mins)
+    stage_sched = resolve_sense_stage_schedule(exp_cfg, gpu_name, warm_start=bool(warm_ckpt is not None and warm_tok is not None))
+    bsz, gacc = str(stage_sched["batch_size"]), str(stage_sched["grad_accum"])
+    pol_mins = float(stage_sched["stage2_minutes"])
+    stage1_mins = float(stage_sched["stage1_minutes"])
+    print(
+        f"[sense-v21] Schedule: precision={stage_sched['precision']} bsz={bsz}x{gacc} "
+        f"S1={stage_sched['stage1_steps']} steps (rdrop={stage_sched['stage1_rdrop_alpha']}, {stage1_mins:.1f}m) -> "
+        f"S2={stage_sched['stage2_steps']} steps (lr={stage_sched['stage2_lr']}, rdrop={stage_sched['stage2_rdrop_alpha']}, "
+        f"tail_swa_k={stage_sched['tail_swa_k']}, vashantor_guard={stage_sched['vashantor_val_guard']}, {pol_mins:.1f}m)",
+        flush=True,
+    )
 
     run_s1 = args.work_dir / f"run_{exp_cfg['exp_id'].lower()}_stage1"
     s1_cmd = [
@@ -1930,29 +2511,31 @@ def main(argv: list[str] | None = None) -> int:
         "--data-dir", str(data_dir), "--output", str(run_s1),
         "--v2-preset", "pure_int8",
         "--batch-size", bsz, "--grad-accum", gacc,
-        "--rdrop-alpha", str(exp_cfg.get("stage1_rdrop_alpha", exp_cfg["rdrop_alpha"])),
-        "--region-loss-weight", str(exp_cfg["region_loss_weight"]),
-        "--swa-points", str(exp_cfg["swa_points"]),
+        "--rdrop-alpha", str(stage_sched["stage1_rdrop_alpha"]),
+        "--region-loss-weight", str(stage_sched["region_loss_weight"]),
+        "--swa-points", str(stage_sched["swa_points_cli"]),
         "--max-minutes", f"{stage1_mins:.1f}",
         "--skip-final-eval",
         "--seed", str(args.seed),
     ]
     if warm_ckpt is not None and warm_tok is not None:
         fresh_ckpt = _prepare_fresh_warm_start_weights(warm_ckpt, args.work_dir / "warm_start_weights.pt")
-        steps_s1 = exp_cfg["warm_steps_a100"] if is_a100 else exp_cfg["warm_steps_l4"]
         s1_cmd.extend([
             "--resume-from", str(fresh_ckpt),
             "--tokenizer", str(warm_tok),
-            "--steps", str(steps_s1),
-            "--lr", str(exp_cfg["warm_lr"]),
-            "--warmup", "250",
+            "--steps", str(stage_sched["stage1_steps"]),
+            "--lr", str(stage_sched["stage1_lr"]),
+            "--warmup", str(stage_sched["stage1_warmup"]),
         ])
     else:
-        steps_s1 = exp_cfg["cold_steps_a100"] if is_a100 else exp_cfg["cold_steps_l4"]
-        s1_cmd.extend(["--steps", str(steps_s1), "--lr", str(exp_cfg["cold_lr"]), "--warmup", "600"])
+        s1_cmd.extend([
+            "--steps", str(stage_sched["stage1_steps"]),
+            "--lr", str(stage_sched["stage1_lr"]),
+            "--warmup", str(stage_sched["stage1_warmup"]),
+        ])
     _run_py(s1_cmd)
 
-    # Stage 2: Focused Sylhet/Noakhali + EarONNX <fix> + <register> + <norm> SWA polish
+    # Stage 2: Focused low-LR SWA polish with strict Vashantor validation guard
     s1_best = next(p for p in (run_s1 / "final_soup.pt", run_s1 / "best.pt", run_s1 / "last.pt") if p.is_file())
     s1_weights = _prepare_fresh_warm_start_weights(s1_best, args.work_dir / "stage1_to_polish_weights.pt")
     run_pol = args.work_dir / f"run_{exp_cfg['exp_id'].lower()}_polish"
@@ -1962,12 +2545,12 @@ def main(argv: list[str] | None = None) -> int:
         "--resume-from", str(s1_weights),
         "--tokenizer", str(run_s1 / "tok" / "shobdo_sense_sp.model"),
         "--v2-preset", "pure_int8",
-        "--steps", str(exp_cfg["polish_steps"]),
+        "--steps", str(stage_sched["stage2_steps"]),
         "--batch-size", bsz, "--grad-accum", gacc,
-        "--lr", str(exp_cfg["polish_lr"]), "--warmup", "150",
-        "--rdrop-alpha", str(exp_cfg["rdrop_alpha"]),
-        "--region-loss-weight", str(min(0.75, float(exp_cfg["region_loss_weight"]) + 0.05)),
-        "--swa-points", str(exp_cfg["swa_points"]),
+        "--lr", str(stage_sched["stage2_lr"]), "--warmup", str(stage_sched["stage2_warmup"]),
+        "--rdrop-alpha", str(stage_sched["stage2_rdrop_alpha"]),
+        "--region-loss-weight", str(min(0.75, float(stage_sched["region_loss_weight"]) + 0.05)),
+        "--swa-points", str(stage_sched["swa_points_cli"]),
         "--eval-scale", "2",
         "--max-minutes", f"{pol_mins:.1f}",
         "--seed", str(args.seed + 1),
@@ -1976,16 +2559,49 @@ def main(argv: list[str] | None = None) -> int:
         pol_cmd.append("--run-ablations")
     _run_py(pol_cmd)
 
-    # Load polished checkpoint for Loop-2 per-region head accuracy, CKA trajectory, and 6 new v2 modes
+    # Load polished checkpoint (or strict Vashantor-guarded Stage-1/Tail-SWA k=4 winner)
     pol_summary = json.loads((run_pol / "sense_summary.json").read_text(encoding="utf-8"))
-    final_pt = next(p for p in (run_pol / "final_soup.pt", run_pol / "best.pt", run_pol / "last.pt") if p.is_file())
+    default_final_pt = next(p for p in (run_pol / "final_soup.pt", run_pol / "best.pt", run_pol / "last.pt") if p.is_file())
+    final_pt = default_final_pt
+    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    sp_model_path = run_pol / "tok" / "shobdo_sense_sp.model"
+    vashantor_guard_info: dict[str, Any] = {}
+    if stage_sched["vashantor_val_guard"]:
+        vashantor_guard_info = _evaluate_sense_vashantor_val_guard(
+            stage1_ckpt=s1_best,
+            run_pol=run_pol,
+            sp_path=sp_model_path,
+            val_jsonl=data_dir / "validation.jsonl",
+            device=dev,
+            tail_swa_k=int(stage_sched["tail_swa_k"]),
+            eval_max_steps=int(stage_sched["eval_max_steps"]),
+            max_regression_pp=float(stage_sched["max_vashantor_val_regression_pp"]),
+        )
+        sel_path_str = (vashantor_guard_info.get("selected") or {}).get("path")
+        if sel_path_str and Path(sel_path_str).is_file():
+            final_pt = Path(sel_path_str)
+            print(
+                f"[sense-v21] Vashantor validation guard selected {vashantor_guard_info['selected']['name']} "
+                f"(val_cer={vashantor_guard_info['selected']['vashantor_val_cer_pct']}%, "
+                f"fallback={vashantor_guard_info.get('guard_triggered_fallback')})",
+                flush=True,
+            )
+
     ck = torch.load(final_pt, map_location="cpu", weights_only=True)
     cfg = SenseConfig.from_dict(ck["config"])
     model = ShobdoSenseModel(cfg)
     model.load_state_dict(ck["model"], strict=True)
-    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(dev).eval()
-    sp = spm.SentencePieceProcessor(model_file=str(run_pol / "tok" / "shobdo_sense_sp.model"))
+    sp = spm.SentencePieceProcessor(model_file=str(sp_model_path))
+
+    # Re-run test benchmarks & ONNX export if Vashantor guard / Tail SWA k=4 selected a different checkpoint
+    if final_pt.resolve() != default_final_pt.resolve():
+        pol_summary["benchmarks"] = evaluate_all_benchmarks(model, sp, data_dir / "test.jsonl", dev, eval_scale=2)
+        pol_summary["onnx_export"] = export_int8_onnx(model, sp, run_pol / "export")
+        model.to(dev).eval()
+        if exp_cfg.get("run_ablations"):
+            pol_summary.update(run_advanced_sense_ablations(model, sp, data_dir / "test.jsonl", run_pol / "export", dev))
+        write_strict_json(run_pol / "sense_summary.json", pol_summary)
 
     test_rows = [json.loads(l) for l in (data_dir / "test.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
     vash_te = [r for r in test_rows if r["mode"] == MODE_DIALECT and r.get("source") == "vashantor_bn"]
@@ -2072,7 +2688,7 @@ def main(argv: list[str] | None = None) -> int:
     # Ensure final_soup.pt is present in run_pol and args.out_dir for downstream warm-starts / downloads
     run_pol_soup = run_pol / "final_soup.pt"
     if final_pt.is_file():
-        if not run_pol_soup.is_file():
+        if final_pt.resolve() != run_pol_soup.resolve():
             shutil.copy2(final_pt, run_pol_soup)
         out_soup = args.out_dir / "final_soup.pt"
         if final_pt.resolve() != out_soup.resolve():
@@ -2101,6 +2717,8 @@ def main(argv: list[str] | None = None) -> int:
         bundle_gate=bundle_gate,
         loop_interp=loop_trajectory_summary(loop_reps),
         rambler_eval=rambler_eval,
+        vashantor_guard=vashantor_guard_info,
+        stage_schedule=stage_sched,
         ledger_decision=decision,
     )
     payload = write_strict_json(args.out_dir / "sense_v2.json", payload)

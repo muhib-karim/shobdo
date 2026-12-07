@@ -11,6 +11,10 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from scripts.reporting.charts import render_all_v2_charts  # noqa: E402
+from scripts.reporting.charts.advanced_viz import (  # noqa: E402
+    check_advanced_charts,
+    render_all_advanced_charts,
+)
 from scripts.reporting.charts.artistic import (  # noqa: E402
     check_artistic_charts,
     render_all_artistic_charts,
@@ -34,10 +38,15 @@ def main(argv: list[str] | None = None) -> int:
         charts_dir = args.repo_root / "docs" / "charts"
         if args.check:
             drifts.extend(check_artistic_charts(telemetry, charts_dir, repo_root=args.repo_root))
+            drifts.extend(check_advanced_charts(telemetry, charts_dir, repo_root=args.repo_root))
         else:
             written = render_all_v2_charts(telemetry, charts_dir)
             artistic = render_all_artistic_charts(telemetry, charts_dir, repo_root=args.repo_root)
-            print(f"[reporting] Rendered {len(written)} v2 SVG charts and {len(artistic)} artistic SVG charts.")
+            advanced = render_all_advanced_charts(telemetry, charts_dir, repo_root=args.repo_root)
+            print(
+                f"[reporting] Rendered {len(written)} v2 SVG charts, "
+                f"{len(artistic)} artistic SVG charts, and {len(advanced)} advanced SVG charts."
+            )
 
     if args.target in ("all", "web"):
         drifts.extend(sync_web_metrics_v2(telemetry, args.repo_root, check_only=args.check))

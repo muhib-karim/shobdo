@@ -22,10 +22,11 @@
 
 <p align="center">
   <a href="https://muhib-karim.github.io/shobdo/"><strong>Interactive Studio</strong></a> &nbsp;&middot;&nbsp;
-  <a href="#visual-showcase"><strong>Visual Showcase</strong></a> &nbsp;&middot;&nbsp;
+  <a href="#actual-live-model-outputs-audio-ocr-strips-10-mode-sense--streaming-asr"><strong>Live Outputs</strong></a> &nbsp;&middot;&nbsp;
+  <a href="docs/SHOWCASE_OUTPUTS.md"><strong>Showcase Gallery</strong></a> &nbsp;&middot;&nbsp;
+  <a href="#cross-modal-calibration-mechanistic-scaling--adversarial-red-team"><strong>Calibration &amp; Red-Team</strong></a> &nbsp;&middot;&nbsp;
   <a href="#4-modality-benchmarks"><strong>4-Modality Benchmarks</strong></a> &nbsp;&middot;&nbsp;
-  <a href="#autoresearch-chronicle"><strong>AutoResearch Chronicle</strong></a> &nbsp;&middot;&nbsp;
-  <a href="#mechanistic-x-ray"><strong>Mechanistic X-Ray</strong></a> &nbsp;&middot;&nbsp;
+  <a href="#autoresearch-chronicle"><strong>AutoResearch</strong></a> &nbsp;&middot;&nbsp;
   <a href="#quickstart"><strong>Quickstart</strong></a> &nbsp;&middot;&nbsp;
   <a href="docs/RESEARCH_ATLAS.md"><strong>Research Atlas</strong></a> &nbsp;&middot;&nbsp;
   <a href="paper/shobdo_paper.tex"><strong>LaTeX Paper</strong></a>
@@ -40,7 +41,7 @@
 | **Shobdo Voice v2.0**<br/>`Pro-A SF+` & `Lite` | `4.64M` / `3.97M` | **`9.95 MB`** / **`9.13 MB`**<br/>(Safe-INT8) | **`29.7x`** / **`43.7x`** RT | **5.00%** / **6.02%** PER across 4 `bn-IN`+`bn-BD` voices (vs Human `10.54%`) |
 | **Shobdo Sense v2.0**<br/>`6x4` Looped · 10 Modes | `45.26M` | **`48.13 MB`**<br/>(`21.16 + 26.97 MB`) | **`90.2 tok/s`** | 5-Region ID **`86.00%`** (record) · `<punct>` **`2.32%`** CER · `<fix>` **`5.52%`** CER · Rambler WER `15.98% -> 9.66%` |
 | **Shobdo Ear v1.2**<br/>`ShobdoEar-FC22` ASR | `20.56M` | **`23.31 MB`**<br/>(`1.01 MB` cache) | **`8.44 ms`**/320 ms<br/>(`0.0267` RTF) | Stream Beam-8 CER **`12.44%`** (`bn-IN`) / **`16.59%`** (`bn-BD`) · `0 ConvInteger` |
-| **Shobdo Read v2.0**<br/>`DBNet-Lite` + `SVTR` | `3.09M` | **`6.19 MB`**<br/>(Det+Rec, `0` SGM) | **`154.59 ms`**/10 lines | UI **`1.75%`** · Printed **`2.02%`** (vs Tess `12.85%`) · Handwritten **`19.89%`** (vs Tess `60.48%`) |
+| **Shobdo Read v2.1**<br/>`DBNet-Lite` + `SVTR` | `3.09M` | **`6.19 MB`**<br/>(Det+Rec, `0` SGM) | **`154.59 ms`**/10 lines | UI **`1.75%`** · Printed **`2.02%`** (vs Tess `12.85%`) · Wild Camera **`7.33%`** (vs Tess `21.02%`) · Handwritten **`19.89%`** (vs Tess `60.48%`) |
 
 <details>
 <summary><strong>Shipped v0.3 Compatibility Checkpoints (Voice Full/Lite FP32 &amp; Sense 4-Mode Frontier)</strong></summary>
@@ -58,10 +59,11 @@
 | Destination | What Lives There |
 | :--- | :--- |
 | **[Interactive Studio Pro v2](https://muhib-karim.github.io/shobdo/)** | Browser-native Voice + Sense + Ear ASR + Read OCR + Multimodal Pipeline + Phonology Lab (zero backend) |
+| **[Live Model Outputs Showcase](docs/SHOWCASE_OUTPUTS.md)** | Playable 24 kHz `.wav` audio samples + Mel/F0 spectrograms, real base64-PNG OCR line strips, all 10 Sense modes & 5 dialects (with honest failure diagnosis), streaming Ear transcripts, `shobdo doctor` & 10-category Red-Team audit |
 | **5 Turnkey Offline Apps** | [Dialect Translator](https://muhib-karim.github.io/shobdo/apps/dialect-translator.html) · [Audiobook Narrator](https://muhib-karim.github.io/shobdo/apps/narrator.html) · [Banglish IME Sandbox](https://muhib-karim.github.io/shobdo/apps/ime-sandbox.html) · [Voice Typing](https://muhib-karim.github.io/shobdo/apps/voice-typing.html) · [Accessibility Reader](https://muhib-karim.github.io/shobdo/apps/a11y-reader.html) |
 | **[Inside X-Ray Lab v2](https://muhib-karim.github.io/shobdo/inside.html)** · **[Benchmarks](https://muhib-karim.github.io/shobdo/benchmarks.html)** · **[Docs](https://muhib-karim.github.io/shobdo/docs.html)** | Live 24 kHz Radix-2 FFT spectrogram, 22-point lesion sweep, Loop-2 CKA, Ear CTC spikes & searchable SDK docs |
 | **[Research Atlas](docs/RESEARCH_ATLAS.md)** · **[Architecture Deep Dive](docs/ARCHITECTURE_DEEP_DIVE.md)** | Flagship scientific compendium (all 4 families, equations, AutoResearch post-mortems, provenance) & exact ONNX tensor/memory blueprints |
-| **[Technical Report](docs/TECHNICAL_REPORT.md)** · **[LaTeX Paper](paper/shobdo_paper.tex)** · **[Shobdo-Bench](docs/SHOBDO_BENCH.md)** | Telemetry-synced technical report, zero-manual-numbers LaTeX manuscript, and 8-axis reproducible evaluation suite |
+| **[Technical Report](docs/TECHNICAL_REPORT.md)** · **[LaTeX Paper](paper/shobdo_paper.tex)** · **[Shobdo-Bench v2.0](docs/SHOBDO_BENCH.md)** | Telemetry-synced technical report, zero-manual-numbers LaTeX manuscript, and 10-axis reproducible evaluation suite |
 | **Model Cards & Governance** | [Voice](docs/MODEL_CARD_VOICE.md) · [Sense](docs/MODEL_CARD_SENSE.md) · [Ear](docs/MODEL_CARD_EAR.md) · [Read](docs/MODEL_CARD_READ.md) · [Architecture](docs/ARCHITECTURE.md) · [Training](docs/TRAINING.md) · [iOS/CoreML](docs/IOS_COREML_ORT_GUIDE.md) · [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [Provenance](data/provenance_registry.json) |
 
 
@@ -75,6 +77,42 @@
 | [04_shobdo_sense_v2_regional_dialect.ipynb](notebooks/04_shobdo_sense_v2_regional_dialect.ipynb) | Shobdo Sense v2.0 (10 modes, Loop-2 regional dialect head, streaming Myers stitcher & Pure-INT8 export) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/04_shobdo_sense_v2_regional_dialect.ipynb) |
 | [05_shobdo_ear_asr_and_read_ocr.ipynb](notebooks/05_shobdo_ear_asr_and_read_ocr.ipynb) | Shobdo Ear FC22 cache-aware streaming ASR + Shobdo Read DBNet-Lite/SVTR-CTC Bangla OCR | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/05_shobdo_ear_asr_and_read_ocr.ipynb) |
 | [06_shobdo_unified_4modality_benchmark.ipynb](notebooks/06_shobdo_unified_4modality_benchmark.ipynb) | Shobdo-Bench v1.0 8-axis unified evaluation, paired bootstrap 95% CIs & cross-modal chains | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/06_shobdo_unified_4modality_benchmark.ipynb) |
+
+---
+
+## Actual Live Model Outputs (Audio, OCR Strips, 10-Mode Sense & Streaming ASR)
+
+Every spectrogram, playable `.wav` recording, base64-PNG OCR line strip, Bangla transcript, and latency figure below comes directly from unedited 1-thread CPU ONNX Runtime inference on shipped `<30 MB` artifacts (`results/telemetry/live_showcase_v1.json`). Inspect all 16 live Sense probes (including honest failure modes), held-out Ear transcripts, `shobdo doctor` diagnostics, and the 10-category red-team audit in **[`docs/SHOWCASE_OUTPUTS.md`](docs/SHOWCASE_OUTPUTS.md)**.
+
+### Four-Modality Live ONNX Outputs Gallery
+<p align="center"><img src="docs/charts/v2_live_outputs_gallery.svg" alt="Shobdo v1.0 Actual Real Model Outputs Across Voice, Sense, Ear, and Read" width="100%" /></p>
+
+### Live Read v2.1 Bangla OCR Visual Strips (`6.19 MB` INT8, Embedded Real PNGs)
+<p align="center"><img src="docs/charts/v2_live_ocr_gallery.svg" alt="Shobdo Read v2.1 Live Bangla OCR Visual Gallery with Embedded Base64 PNG Line Strips" width="100%" /></p>
+
+<details>
+<summary><strong>Exact Ground Truth vs Live Read v2.1 ONNX Output Table (0.00% Crisp UI &amp; Dark Inverted Scan, 2.78% Print &amp; Wild Camera)</strong></summary>
+
+| Specimen | Ground Truth (NFC) | Actual Read v2.1 ONNX Output | CER (↓) | Conf | 1T Latency | Guard Decision |
+| :--- | :--- | :--- | ---: | ---: | ---: | :---: |
+| **CRISP UI** | শব্দ সম্পূর্ণ অফলাইনে বাংলা পড়তে পারে | শব্দ সম্পূর্ণ অফলাইনে বাংলা পড়তে পারে | **`0.00%`** | `0.9633` | `12.59 ms` | `high_confidence_bypass` |
+| **MULTI-FONT PRINT** | ঢাকা ও কলকাতার সাহিত্যে বাংলা ভাষার ঐতিহ্য | ঢাকা ও কলকাতার সাহিত্যে বাংলা ভাষার এতিহ্য | **`2.78%`** | `0.9516` | `15.62 ms` | `high_confidence_bypass` |
+| **WILD CAMERA AUG** | বাংলাদেশের স্বাধীনতা দিবস ছাব্বিশে মার্চ | বাংলাদেশের স্বাধীনতা দিবস ছাব্বিশে মা্চ | **`2.78%`** | `0.9353` | `12.79 ms` | `high_confidence_bypass` |
+| **ADVERSARIAL SCAN** | স্বাস্থ্য ও শিক্ষাই জাতির উন্নতির মূল ভিত্তি | স্বাস্থ্য ও শিক্ষাই জাতির উন্নতির মূল ভিত্তি | **`0.00%`** | `0.9856` | `12.07 ms` | `high_confidence_bypass` |
+
+</details>
+
+### Live Voice v2.0 24 kHz Waveforms, Mel-Spectrograms & Playable `.wav` Audio
+<p align="center"><img src="docs/charts/v2_live_voice_spectrogram.svg" alt="Shobdo Voice v2.0 Live 24 kHz Waveform, Mel-Spectrogram and F0 Pitch Contours" width="100%" /></p>
+
+| Speaker (Locale) | Playable `.wav` | Exact Bangla Input Text | Phon v2 | Duration | Size | 1T CPU Synth (RT) | Mean F0 (Range) |
+| :--- | :---: | :--- | ---: | ---: | ---: | ---: | :---: |
+| **BD Female (Dhaka)** (`bn-BD`) | [voice_bd_female.wav](docs/samples/audio/voice_bd_female.wav) | ঢাকার আকাশে আজ সুন্দর সাদা মেঘ জমেছে। | `42` | `3.541 s` | `166.04 KB` | `82.55 ms` (**`42.9x`** RT) | `287.9 Hz` (`163-410`) |
+| **BD Male (Dhaka)** (`bn-BD`) | [voice_bd_male.wav](docs/samples/audio/voice_bd_male.wav) | বাংলা ভাষা আমাদের গর্ব আর ভালোবাসার প্রতীক। | `48` | `4.441 s` | `208.21 KB` | `117.19 ms` (**`37.9x`** RT) | `129.1 Hz` (`107-171`) |
+| **IN Female (Kolkata)** (`bn-IN`) | [voice_in_female.wav](docs/samples/audio/voice_in_female.wav) | কলকাতার সকালে গরম চায়ের গন্ধ মন ভরে দেয়। | `50` | `3.047 s` | `142.89 KB` | `96.40 ms` (**`31.6x`** RT) | `218.5 Hz` (`113-374`) |
+| **IN Male (Kolkata)** (`bn-IN`) | [voice_in_male.wav](docs/samples/audio/voice_in_male.wav) | শব্দ সম্পূর্ণ অফলাইনে বাংলা কথা বলতে পারে। | `49` | `3.483 s` | `163.30 KB` | `110.20 ms` (**`31.6x`** RT) | `148.6 Hz` (`100-334`) |
+
+> **Full Unedited Showcase & Honest Failure Diagnosis:** Open **[`docs/SHOWCASE_OUTPUTS.md`](docs/SHOWCASE_OUTPUTS.md)** for the complete 16-probe Sense v2.0 table across all 10 modes and 5 Bangladeshi dialects (`Barishal`, `Chittagong`, `Mymensingh`, `Noakhali`, `Sylhet`) including honest diagnosis of `<g2p>`/`<register>`/`<en>` compute limits (`EXP-SENSE-005`), live Voice->Ear streaming round-trip (`bd_male 5.56%` CER, `bd_female 20.00% -> 13.33%` with LM) + held-out `SUBAK.KO`/`IndicTTS` transcripts, and live `shobdo doctor` terminal output.
 
 ---
 
@@ -110,6 +148,38 @@ Every chart below is generated deterministically from committed live evaluation 
 ### Mechanistic Interpretability X-Ray
 <p align="center"><img src="docs/charts/v2_mechanistic_xray.svg" alt="Shobdo Mechanistic Interpretability X-Ray: Lesion Paradox, CKA & Phoneme Geometry" width="100%" /></p>
 > **Takeaway:** Sublayer bypass lesions expose a `7.2x` intelligibility asymmetry between acoustic self-attention (`+1.28%` PER) and local Conv+FFN (`+9.23%`), while token-encoder attention carries Bengali retroflex contrast (`-35.30 pp` on `ড`) and Sense Loop 2->3 marks the sharpest semantic shift (`CKA = 0.9444`).
+
+---
+
+## Cross-Modal Calibration, Mechanistic Scaling & Adversarial Red-Team
+
+### `EXP-CHAIN-001`: 35-Cell Cross-Modal Confidence & Edit-Budget Heatmaps
+<p align="center"><img src="docs/charts/v2_calibration_heatmap.svg" alt="EXP-CHAIN-001 35-Cell Cross-Modal Confidence Threshold and Edit-Budget Heatmaps" width="100%" /></p>
+> **Takeaway:** Across `140` live grid evaluations (`7` confidence thresholds `tau` x `5` edit-ratio caps `rho` x `4` held-out splits = `700` items), `(tau = 0.60, rho = 0.08)` eliminates unconditional `<fix>` regressions on every split (`-4.79 pp` SUBAK.KO, `-1.83 pp` FLEURS, `-4.07 pp` Printed, `-5.05 pp` SynTest; all `p = 0.001`) while running up to **`6.62x`** faster via calibrated bypass.
+
+<details>
+<summary><strong>Full 4-Split EXP-CHAIN-001 Calibration Scorecard (Raw vs Unconditional vs Optimal Guard)</strong></summary>
+
+| Cross-Modal Chain (Split) | N | Raw CER | Uncond `<fix>` | Optimal (`tau=0.60, rho=0.08`) | Recovery vs Uncond | Bypass | Speedup |
+| :--- | :---: | ---: | ---: | ---: | :---: | :---: | ---: |
+| Ear v1.2 -> Sense v2 (`subakko_bd_test`) | 150 | 15.71% | 20.57% | **15.78%** | **-4.79 pp** (`p=0.001`) | 93.3% | **1.84x** (`413.5 ms`) |
+| Ear v1.2 -> Sense v2 (`fleurs_bn_test`) | 150 | 46.85% | 48.76% | **46.93%** | **-1.83 pp** (`p=0.001`) | 44.0% | **1.26x** (`512.8 ms`) |
+| Read v2.1 -> Sense v2 (`printed_multifont`) | 200 | 2.08% | 6.18% | **2.11%** | **-4.07 pp** (`p=0.001`) | 99.5% | **5.24x** (`39.1 ms`) |
+| Read v2.1 -> Sense v2 (`bengali_ocr_synthetic_test`) | 200 | 4.37% | 9.42% | **4.37%** | **-5.05 pp** (`p=0.001`) | 100.0% | **6.62x** (`17.1 ms`) |
+
+</details>
+
+### `EXP-INTERP-001`: Sense 8x8 Cross-Attention CKA, KV Rank Divergence & `137.1 dB` DSP Dynamic Range
+<p align="center"><img src="docs/charts/v2_cka_and_scaling.svg" alt="EXP-INTERP-001 Sense 8x8 Cross-Attention CKA, Key vs Value Participation Ratios, and 7-Model Weight Dynamic Range" width="100%" /></p>
+> **Takeaway:** Weight-spectrum profiling across all `7` shipped ONNX models (`77.44M` params, `96.71 MB`, `0` `ConvInteger`) proves Voice DSP weights peak at **`137.1 dB`** (`2.85x` above the `48.16 dB` INT8 theoretical ceiling, explaining why 6 DSP projections must stay FP32), while Sense decoder cross-attention Keys compress (**`18.89 -> 8.23`**) as Values expand **`3.13x`** (**`9.29 -> 29.11`**) and exact `2^10` permutation testing confirms zero statistically significant INT8 degradation (`+0.029 pp`, `p = 0.5000`).
+
+| Verification Pillar | Scope / Telemetry Source | Verified Quantitative Outcome |
+| :--- | :--- | :--- |
+| **Cross-Modal Calibration** (`EXP-CHAIN-001`) | `140` live grid cells (`35` x `4` splits, `N=700`) | Optimal `(tau=0.60, rho=0.08)` recovers **`-3.93 pp`** mean CER vs unconditional (`p=0.001` all 4 splits; up to **`6.62x`** faster) |
+| **Deep Mechanistic & Scaling** (`EXP-INTERP-001`) | `7/7` ONNX (`96.71 MB`, `0` `ConvInteger`) | Voice DSP peaks at **`137.1 dB`** (`2.85x` above `48.16 dB` INT8 ceiling); Keys compress **`18.89 -> 8.23`** vs Values expand **`9.29 -> 29.11`** (`3.13x`); `1T` CPU edge sweet spot |
+| **Statistical Audit** (`statistical_audit_v1.json`) | Exact `2^10` perm + Wilson 95% CIs + Holm-Bonferroni | INT8 vs FP32 mean drift **`+0.029 pp`** (`p=0.5000`, max `0.28 pp`); Read vs Tess `p_holm=1.71e-15`; **`6/6`** (`100%`) Pareto frontier |
+| **10-Category Adversarial Red-Team** (`redteam_audit_v1.json`) | `111/115` live ONNX (`2` advisories) | **`95/95` (`100%`)** across all 9 functional & live-ONNX attack classes + **`16/16`** shipped v2 ONNX/sidecar/blocklist checks (`103/103` pure-Python CI) |
+| **`Shobdo-Bench v2.0` & `shobdo doctor`** | `10/10` axes (`--suite v2 --axis all`) + `~350 ms` CLI doctor | `ONNX 7/7` SHA-256 + `<30 MB` + `0 ConvInteger` + `6/6` sidecars + `5/5` linguistic/guardrail probes verified in one command |
 
 ---
 
@@ -297,6 +367,7 @@ Every chart below is generated deterministically from committed live evaluation 
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | UI Screenshots | 300 | 1.68% | **1.75%** | 71.33% | 11.72 ms | 16.2% | 84.49 ms |
 | Printed Multi-Font | 300 | 2.01% | **2.02%** | 68.67% | 10.96 ms | 12.85% | 93.16 ms |
+| Wild Camera Printed | 200 | 7.23% | **7.33%** | 36.0% | 11.26 ms | 21.02% | 95.32 ms |
 | Bengali OCR Synthetic Test | 400 | 4.11% | **4.14%** | 78.25% | 4.89 ms | 50.08% | 53.46 ms |
 | BN-HTRd Real Handwritten | 221 | 19.84% | **19.89%** | 0.0% | 14.97 ms | 60.48% | 166.41 ms |
 
@@ -407,6 +478,11 @@ git clone https://github.com/muhib-karim/shobdo.git
 cd shobdo
 pip install -e ".[onnx]"
 
+# Verify 7/7 ONNX SHA-256, <30 MB caps, 0 ConvInteger & 5/5 linguistic probes (~350 ms)
+shobdo doctor
+shobdo demo
+shobdo bench
+
 # Zero-dependency Bengali phonological trace & 10-stage normalization
 shobdo-phonology "বাড়ি আর বারি, কাঁটা আর কাটা, বিজ্ঞান ও স্বাধীন দেশ।"
 
@@ -440,11 +516,13 @@ npm --prefix packages/phonology test
 python3 scripts/export_rambler_bundle.py --models-dir web/models --output dist/v1.0.0 --release-tag v1.0.0 --include-all
 ```
 
-### Verify Parity, Report Sync & 8-Axis `Shobdo-Bench v1.0`
+### Verify Parity, Report Sync, `shobdo doctor` & 10-Axis `Shobdo-Bench v2.0`
 ```bash
+shobdo doctor
 python3 scripts/verify_js_parity.py
 python3 scripts/build_report.py --check
 python3 -m bench.runner verify
+python3 -m bench.runner run --suite v2 --axis all
 python3 -m unittest discover -s tests -v
 ```
 
@@ -465,7 +543,7 @@ python3 -m unittest discover -s tests -v
 | `bench/` | `Shobdo-Bench v1.0` 8-axis reproducible evaluation harness with paired bootstrap 95% CIs and SHA-256 lockfile verification |
 | `autoresearch/` | Fixed-budget keep/discard AutoResearch protocol (`program.md`) and chronological experiment ledger (`results.tsv`) |
 | `paper/` | Zero-manual-numbers LaTeX manuscript (`shobdo_paper.tex`) with CI-checked generated macros and tables |
-| `docs/` | `RESEARCH_ATLAS.md`, `ARCHITECTURE_DEEP_DIVE.md`, `TECHNICAL_REPORT.md`, `SHOBDO_BENCH.md`, `AUTORESEARCH_LOG.md`, 4 Model Cards, and SVG charts |
+| `docs/` | `SHOWCASE_OUTPUTS.md`, `RESEARCH_ATLAS.md`, `ARCHITECTURE_DEEP_DIVE.md`, `TECHNICAL_REPORT.md`, `SHOBDO_BENCH.md`, `AUTORESEARCH_LOG.md`, 4 Model Cards, playable `.wav` samples, and SVG charts |
 | `packages/` | Strict TypeScript workspaces (`@shobdo/phonology`, `@shobdo/web`, `@shobdo/node`) sharing golden parity vectors |
 | `android/` | Android/Kotlin offline SDK (`android/shobdo-android/`) and `Rambler-Bangla` manifest integration |
 | `web/` | Production multi-page static PWA (`index.html`, `inside.html`, `benchmarks.html`, `docs.html`, `apps/*.html`) + WASM ONNX engines |

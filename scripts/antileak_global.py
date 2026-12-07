@@ -120,11 +120,16 @@ def filter_leaked_train_rows(
     for r in heldout_rows:
         for txt in _row_texts(r):
             c = canon_text(txt)
-            if c:
+            if c and c not in held_exact:
                 held_exact.add(c)
                 if len(c) >= 13:
                     held_mh.append(minhash_13g(c, salt=bl_salt))
     all_mh = held_mh + bl_mh
+    all_mh_np = (
+        _np.asarray([s for s in all_mh if len(s) == NUM_PERM], dtype=_np.uint32)
+        if (_np is not None and all_mh and len(all_mh) <= 2000)
+        else None
+    )
     band_idx: dict[tuple[int, tuple[int, ...]], list[list[int]]] = {}
     for sig in all_mh:
         if len(sig) == NUM_PERM:
@@ -159,12 +164,19 @@ def filter_leaked_train_rows(
                 break
             if len(c) >= 13 and all_mh:
                 sig = minhash_13g(c, salt=bl_salt)
-                cands = []
-                for b in range(8):
-                    cands.extend(band_idx.get((b, tuple(sig[b * 8 : (b + 1) * 8])), ()))
-                if len(all_mh) <= 2000:
-                    cands = all_mh
-                if any(minhash_jaccard(sig, cs) >= jaccard_threshold for cs in cands):
+                is_near_dup = False
+                if all_mh_np is not None and len(all_mh_np) > 0:
+                    sig_np = _np.asarray(sig, dtype=_np.uint32)
+                    max_jac = float((all_mh_np == sig_np).sum(axis=1).max()) / float(NUM_PERM)
+                    is_near_dup = max_jac >= jaccard_threshold
+                else:
+                    cands = []
+                    for b in range(8):
+                        cands.extend(band_idx.get((b, tuple(sig[b * 8 : (b + 1) * 8])), ()))
+                    if len(all_mh) <= 2000:
+                        cands = all_mh
+                    is_near_dup = any(minhash_jaccard(sig, cs) >= jaccard_threshold for cs in cands)
+                if is_near_dup:
                     verdict_cache[c] = "near_dup_dropped"
                     stats["near_dup_dropped"] += 1
                     bad = True
@@ -196,7 +208,7 @@ def assert_zero_leakage(
         src_lbl = str(r.get("source") or r.get("split") or "heldout")
         for txt in _row_texts(r):
             c = canon_text(txt)
-            if c:
+            if c and c not in held_exact:
                 held_exact[c] = src_lbl
                 if len(c) >= 13:
                     held_mh.append((minhash_13g(c), src_lbl))
@@ -220,11 +232,16 @@ def assert_zero_leakage(
     # Build LSH band index (8 bands x 8 ints) for fast O(1) MinHash lookup at scale
     band_index: dict[tuple[int, tuple[int, ...]], list[tuple[list[int], str]]] = {}
     all_mh = held_mh + bl_mh
-    for sig, lbl in all_mh:
-        if len(sig) == NUM_PERM:
-            for b in range(8):
-                key = (b, tuple(sig[b * 8 : (b + 1) * 8]))
-                band_index.setdefault(key, []).append((sig, lbl))
+    all_mh_valid = [(sig, lbl) for sig, lbl in all_mh if len(sig) == NUM_PERM]
+    all_mh_np = (
+        _np.asarray([sig for sig, _ in all_mh_valid], dtype=_np.uint32)
+        if (_np is not None and all_mh_valid and len(all_mh) <= 2000)
+        else None
+    )
+    for sig, lbl in all_mh_valid:
+        for b in range(8):
+            key = (b, tuple(sig[b * 8 : (b + 1) * 8]))
+            band_index.setdefault(key, []).append((sig, lbl))
 
     train_speakers: set[str] = set()
     clean_text_cache: set[str] = set()
@@ -252,30 +269,42 @@ def assert_zero_leakage(
                 raise LeakageError(f"Exact frozen-blocklist leakage on train row {idx} matching {bl_sha[sh]!r}")
             if len(c) >= 13 and all_mh:
                 sig = minhash_13g(c, salt=bl_salt)
-                checked: set[int] = set()
-                for b in range(8):
-                    for cand_sig, cand_lbl in band_index.get((b, tuple(sig[b * 8 : (b + 1) * 8])), ()):
-                        cid = id(cand_sig)
-                        if cid in checked:
-                            continue
-                        checked.add(cid)
-                        jac = minhash_jaccard(sig, cand_sig)
-                        if jac >= jaccard_threshold:
-                            raise LeakageError(
-                                f"Near-duplicate MinHash leakage (Jaccard={jac:.3f} >= {jaccard_threshold}) "
-                                f"on train row {idx} matching {cand_lbl!r}"
-                            )
-                # Direct fallback for small heldout/blocklist sets when 8-row band misses at 0.80 boundary
-                if len(all_mh) <= 2000:
-                    for cand_sig, cand_lbl in all_mh:
-                        if id(cand_sig) in checked:
-                            continue
-                        jac = minhash_jaccard(sig, cand_sig)
-                        if jac >= jaccard_threshold:
-                            raise LeakageError(
-                                f"Near-duplicate MinHash leakage (Jaccard={jac:.3f} >= {jaccard_threshold}) "
-                                f"on train row {idx} matching {cand_lbl!r}"
-                            )
+                if all_mh_np is not None and len(all_mh_np) > 0:
+                    sig_np = _np.asarray(sig, dtype=_np.uint32)
+                    matches = (all_mh_np == sig_np).sum(axis=1)
+                    best_i = int(matches.argmax())
+                    jac = float(matches[best_i]) / float(NUM_PERM)
+                    if jac >= jaccard_threshold:
+                        _, cand_lbl = all_mh_valid[best_i]
+                        raise LeakageError(
+                            f"Near-duplicate MinHash leakage (Jaccard={jac:.3f} >= {jaccard_threshold}) "
+                            f"on train row {idx} matching {cand_lbl!r}"
+                        )
+                else:
+                    checked: set[int] = set()
+                    for b in range(8):
+                        for cand_sig, cand_lbl in band_index.get((b, tuple(sig[b * 8 : (b + 1) * 8])), ()):
+                            cid = id(cand_sig)
+                            if cid in checked:
+                                continue
+                            checked.add(cid)
+                            jac = minhash_jaccard(sig, cand_sig)
+                            if jac >= jaccard_threshold:
+                                raise LeakageError(
+                                    f"Near-duplicate MinHash leakage (Jaccard={jac:.3f} >= {jaccard_threshold}) "
+                                    f"on train row {idx} matching {cand_lbl!r}"
+                                )
+                    # Direct fallback for small heldout/blocklist sets when 8-row band misses at 0.80 boundary
+                    if len(all_mh) <= 2000:
+                        for cand_sig, cand_lbl in all_mh:
+                            if id(cand_sig) in checked:
+                                continue
+                            jac = minhash_jaccard(sig, cand_sig)
+                            if jac >= jaccard_threshold:
+                                raise LeakageError(
+                                    f"Near-duplicate MinHash leakage (Jaccard={jac:.3f} >= {jaccard_threshold}) "
+                                    f"on train row {idx} matching {cand_lbl!r}"
+                                )
             clean_text_cache.add(c)
 
     if speaker_embeddings:

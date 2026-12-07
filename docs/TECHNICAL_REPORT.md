@@ -1,6 +1,6 @@
 # Shobdo Technical Report
 
-Generated strictly from committed experimental telemetry (`web/assets/metrics.json`, timestamp `2026-12-06T12:14:34Z`). See also [`RESEARCH_ATLAS.md`](RESEARCH_ATLAS.md) and [`ARCHITECTURE_DEEP_DIVE.md`](ARCHITECTURE_DEEP_DIVE.md).
+Generated strictly from committed experimental telemetry (`web/assets/metrics.json` & `results/telemetry/*.json`, timestamp `2026-12-06T12:14:34Z`). See also [`SHOWCASE_OUTPUTS.md`](SHOWCASE_OUTPUTS.md), [`RESEARCH_ATLAS.md`](RESEARCH_ATLAS.md), and [`ARCHITECTURE_DEEP_DIVE.md`](ARCHITECTURE_DEEP_DIVE.md).
 
 ## 1. Shobdo Voice: Bengali Acoustic Front-End, GAN, Pruned Lite & Ablations
 
@@ -268,6 +268,7 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | UI Screenshots | 300 | 1.68% | **1.75%** | 71.33% | 11.72 ms | 16.2% | 84.49 ms |
 | Printed Multi-Font | 300 | 2.01% | **2.02%** | 68.67% | 10.96 ms | 12.85% | 93.16 ms |
+| Wild Camera Printed | 200 | 7.23% | **7.33%** | 36.0% | 11.26 ms | 21.02% | 95.32 ms |
 | Bengali OCR Synthetic Test | 400 | 4.11% | **4.14%** | 78.25% | 4.89 ms | 50.08% | 53.46 ms |
 | BN-HTRd Real Handwritten | 221 | 19.84% | **19.89%** | 0.0% | 14.97 ms | 60.48% | 166.41 ms |
 
@@ -304,3 +305,24 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 | `voice` | `EXP-VOICE-001b` | `bangla_asr_per_pct` | **5.00** | 9.95 MB | **KEEP** | Untruncated (max_new_tokens=440, N=160) Dual-ASR audit of trained Voice v2.0 Safe-INT8 models confirms Pro-A (5.00% PER, bd_female 3.17%) and Lite (6.02% PER) beat human studio speech (10.54%) across all 4 bn-IN & bn-BD voices |
 
 _Total logged experiments: `16` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md) and [`docs/RESEARCH_ATLAS.md`](RESEARCH_ATLAS.md))._
+
+### 4.8 Cross-Modal Calibration, Deep Mechanistic Audit, Statistical Rigor & Red-Team (`Shobdo-Bench v2.0`)
+
+| Verification Pillar | Scope / Telemetry Source | Verified Quantitative Outcome |
+| :--- | :--- | :--- |
+| **Cross-Modal Calibration** (`EXP-CHAIN-001`) | `140` live grid cells (`35` x `4` splits, `N=700`) | Optimal `(tau=0.60, rho=0.08)` recovers **`-3.93 pp`** mean CER vs unconditional (`p=0.001` all 4 splits; up to **`6.62x`** faster) |
+| **Deep Mechanistic & Scaling** (`EXP-INTERP-001`) | `7/7` ONNX (`96.71 MB`, `0` `ConvInteger`) | Voice DSP peaks at **`137.1 dB`** (`2.85x` above `48.16 dB` INT8 ceiling); Keys compress **`18.89 -> 8.23`** vs Values expand **`9.29 -> 29.11`** (`3.13x`); `1T` CPU edge sweet spot |
+| **Statistical Audit** (`statistical_audit_v1.json`) | Exact `2^10` perm + Wilson 95% CIs + Holm-Bonferroni | INT8 vs FP32 mean drift **`+0.029 pp`** (`p=0.5000`, max `0.28 pp`); Read vs Tess `p_holm=1.71e-15`; **`6/6`** (`100%`) Pareto frontier |
+| **10-Category Adversarial Red-Team** (`redteam_audit_v1.json`) | `111/115` live ONNX (`2` advisories) | **`95/95` (`100%`)** across all 9 functional & live-ONNX attack classes + **`16/16`** shipped v2 ONNX/sidecar/blocklist checks (`103/103` pure-Python CI) |
+| **`Shobdo-Bench v2.0` & `shobdo doctor`** | `10/10` axes (`--suite v2 --axis all`) + `~350 ms` CLI doctor | `ONNX 7/7` SHA-256 + `<30 MB` + `0 ConvInteger` + `6/6` sidecars + `5/5` linguistic/guardrail probes verified in one command |
+
+#### `EXP-CHAIN-001` 35-Cell Cross-Modal Calibration Summary (`results/telemetry/chain_calibration_v1.json`)
+
+| Cross-Modal Chain (Split) | N | Raw CER | Uncond `<fix>` | Optimal (`tau=0.60, rho=0.08`) | Recovery vs Uncond | Bypass | Speedup |
+| :--- | :---: | ---: | ---: | ---: | :---: | :---: | ---: |
+| Ear v1.2 -> Sense v2 (`subakko_bd_test`) | 150 | 15.71% | 20.57% | **15.78%** | **-4.79 pp** (`p=0.001`) | 93.3% | **1.84x** (`413.5 ms`) |
+| Ear v1.2 -> Sense v2 (`fleurs_bn_test`) | 150 | 46.85% | 48.76% | **46.93%** | **-1.83 pp** (`p=0.001`) | 44.0% | **1.26x** (`512.8 ms`) |
+| Read v2.1 -> Sense v2 (`printed_multifont`) | 200 | 2.08% | 6.18% | **2.11%** | **-4.07 pp** (`p=0.001`) | 99.5% | **5.24x** (`39.1 ms`) |
+| Read v2.1 -> Sense v2 (`bengali_ocr_synthetic_test`) | 200 | 4.37% | 9.42% | **4.37%** | **-5.05 pp** (`p=0.001`) | 100.0% | **6.62x** (`17.1 ms`) |
+
+_See full unedited live model outputs, playable 24 kHz `.wav` audio, OCR strips, and 10-category red-team details in [`docs/SHOWCASE_OUTPUTS.md`](SHOWCASE_OUTPUTS.md)._

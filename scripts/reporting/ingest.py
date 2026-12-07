@@ -44,5 +44,16 @@ def load_unified_telemetry(repo_root: Path) -> dict[str, Any]:
     out = bundle.as_dict()
     if wc:
         out["wave_c"] = wc
+    for key, fname in (
+        ("chain_calibration", "chain_calibration_v1.json"),
+        ("interp_deep", "interp_deep_v1.json"),
+        ("statistical_audit", "statistical_audit_v1.json"),
+        ("redteam_audit", "redteam_audit_v1.json"),
+        ("live_showcase", "live_showcase_v1.json"),
+        ("bench_v2", "bench_v2.json"),
+    ):
+        extra = _read_json(tdir / fname)
+        if extra:
+            out[key] = extra
     out["generated_utc"] = metrics.get("generated_utc", "")
     return out

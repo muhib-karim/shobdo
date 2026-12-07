@@ -3,10 +3,19 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 import re
 
 _TAG_RE = re.compile(r"<(/?)(prosody|break|emphasis|lang|phoneme)([^>]*?)(/?)>", re.IGNORECASE)
 _ATTR_RE = re.compile(r"([a-zA-Z0-9:_-]+)\s*=\s*(?:'([^']*)'|\"([^\"]*)\")")
+_NUM_RE = re.compile(r"^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$")
+
+RATE_MIN: float = 0.25
+RATE_MAX: float = 2.5
+PITCH_ST_MIN: float = -12.0
+PITCH_ST_MAX: float = 12.0
+BREAK_MS_MIN: int = 0
+BREAK_MS_MAX: int = 5000
 
 
 @dataclass(frozen=True)
@@ -38,20 +47,44 @@ def _parse_attrs(raw: str) -> dict[str, str]:
     return out
 
 
+def _parse_finite_float(raw: str, field: str) -> float:
+    s = raw.strip()
+    if not s or _NUM_RE.fullmatch(s) is None:
+        raise ValueError(f"Invalid numeric SSML {field}: {raw!r}")
+    val = float(s)
+    if not math.isfinite(val):
+        raise ValueError(f"Non-finite SSML {field}: {raw!r}")
+    return val
+
+
+def _clamp(val: float, lo: float, hi: float) -> float:
+    out = max(lo, min(hi, val))
+    return 0.0 if out == 0.0 else out
+
+
+def _parse_rate(val: str) -> float:
+    return _clamp(_parse_finite_float(val, "rate"), RATE_MIN, RATE_MAX)
+
+
 def _parse_time_ms(val: str) -> int:
     s = val.strip().lower()
     if s.endswith("ms"):
-        return max(0, int(round(float(s[:-2]))))
-    if s.endswith("s"):
-        return max(0, int(round(float(s[:-1]) * 1000.0)))
-    return max(0, int(round(float(s))))
+        ms = _parse_finite_float(s[:-2], "break time")
+    elif s.endswith("s"):
+        ms = _parse_finite_float(s[:-1], "break time") * 1000.0
+    else:
+        ms = _parse_finite_float(s, "break time")
+    if not math.isfinite(ms):
+        raise ValueError(f"Non-finite SSML break time: {val!r}")
+    clamped = _clamp(ms, float(BREAK_MS_MIN), float(BREAK_MS_MAX))
+    return int(math.floor(clamped + 0.5))
 
 
 def _parse_pitch_st(val: str) -> float:
     s = val.strip().lower()
     if s.endswith("st"):
         s = s[:-2]
-    return float(s)
+    return _clamp(_parse_finite_float(s, "pitch"), PITCH_ST_MIN, PITCH_ST_MAX)
 
 
 def parse_ssml(text: str) -> list[SSMLSegment]:
@@ -102,7 +135,7 @@ def parse_ssml(text: str) -> list[SSMLSegment]:
             nxt["emphasis"] = True
         elif tag == "prosody":
             if "rate" in attrs:
-                nxt["rate"] = float(attrs["rate"])
+                nxt["rate"] = _parse_rate(attrs["rate"])
             if "pitch" in attrs:
                 nxt["pitch_st"] = _parse_pitch_st(attrs["pitch"])
         elif tag == "lang":

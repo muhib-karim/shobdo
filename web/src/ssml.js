@@ -5,6 +5,14 @@
 
 const TAG_RE = /<(\/?)(prosody|break|emphasis|lang|phoneme)([^>]*?)(\/?)>/gi;
 const ATTR_RE = /([a-zA-Z0-9:_-]+)\s*=\s*(?:'([^']*)'|"([^"]*)")/g;
+const NUM_RE = /^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/;
+
+export const RATE_MIN = 0.25;
+export const RATE_MAX = 2.5;
+export const PITCH_ST_MIN = -12.0;
+export const PITCH_ST_MAX = 12.0;
+export const BREAK_MS_MIN = 0;
+export const BREAK_MS_MAX = 5000;
 
 function parseAttrs(raw) {
   const out = {};
@@ -16,17 +24,48 @@ function parseAttrs(raw) {
   return out;
 }
 
+function parseFiniteFloat(raw, field) {
+  const s = String(raw).trim();
+  if (!s || !NUM_RE.test(s)) {
+    throw new Error(`Invalid numeric SSML ${field}: ${JSON.stringify(raw)}`);
+  }
+  const val = Number(s);
+  if (!Number.isFinite(val)) {
+    throw new Error(`Non-finite SSML ${field}: ${JSON.stringify(raw)}`);
+  }
+  return val;
+}
+
+function clamp(val, lo, hi) {
+  const out = Math.max(lo, Math.min(hi, val));
+  return out === 0 ? 0.0 : out;
+}
+
+function parseRate(val) {
+  return clamp(parseFiniteFloat(val, "rate"), RATE_MIN, RATE_MAX);
+}
+
 function parseTimeMs(val) {
   const s = String(val).trim().toLowerCase();
-  if (s.endsWith("ms")) return Math.max(0, Math.round(Number(s.slice(0, -2))));
-  if (s.endsWith("s")) return Math.max(0, Math.round(Number(s.slice(0, -1)) * 1000));
-  return Math.max(0, Math.round(Number(s)));
+  let ms;
+  if (s.endsWith("ms")) {
+    ms = parseFiniteFloat(s.slice(0, -2), "break time");
+  } else if (s.endsWith("s")) {
+    ms = parseFiniteFloat(s.slice(0, -1), "break time") * 1000.0;
+  } else {
+    ms = parseFiniteFloat(s, "break time");
+  }
+  if (!Number.isFinite(ms)) {
+    throw new Error(`Non-finite SSML break time: ${JSON.stringify(val)}`);
+  }
+  const clamped = clamp(ms, BREAK_MS_MIN, BREAK_MS_MAX);
+  return Math.floor(clamped + 0.5);
 }
 
 function parsePitchSt(val) {
   let s = String(val).trim().toLowerCase();
   if (s.endsWith("st")) s = s.slice(0, -2);
-  return Number(s);
+  return clamp(parseFiniteFloat(s, "pitch"), PITCH_ST_MIN, PITCH_ST_MAX);
 }
 
 export function parseSSML(text) {
@@ -60,7 +99,7 @@ export function parseSSML(text) {
     const isSelf = m[4] === "/";
 
     if (tag === "break") {
-      const ms = parseTimeMs(attrs.time || "250ms");
+      const ms = parseTimeMs(attrs.time !== undefined ? attrs.time : "250ms");
       const cur = stack[stack.length - 1];
       segments.push({
         text: "",
@@ -80,7 +119,7 @@ export function parseSSML(text) {
     const nxt = { ...stack[stack.length - 1] };
     if (tag === "emphasis") nxt.emphasis = true;
     else if (tag === "prosody") {
-      if (attrs.rate !== undefined) nxt.rate = Number(attrs.rate);
+      if (attrs.rate !== undefined) nxt.rate = parseRate(attrs.rate);
       if (attrs.pitch !== undefined) nxt.pitch_st = parsePitchSt(attrs.pitch);
     } else if (tag === "lang") {
       const lv = attrs["xml:lang"] || attrs.lang || "bn";

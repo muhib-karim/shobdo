@@ -21,6 +21,21 @@ REQUIRED_ARTISTIC_SVGS = (
     "docs/charts/v2_mechanistic_xray.svg",
 )
 
+REQUIRED_SHOWCASE_AND_CALIBRATION_SVGS = (
+    "docs/charts/v2_live_outputs_gallery.svg",
+    "docs/charts/v2_live_voice_spectrogram.svg",
+    "docs/charts/v2_live_ocr_gallery.svg",
+    "docs/charts/v2_calibration_heatmap.svg",
+    "docs/charts/v2_cka_and_scaling.svg",
+)
+
+REQUIRED_AUDIO_WAVS = (
+    "docs/samples/audio/voice_bd_female.wav",
+    "docs/samples/audio/voice_bd_male.wav",
+    "docs/samples/audio/voice_in_female.wav",
+    "docs/samples/audio/voice_in_male.wav",
+)
+
 REQUIRED_DEEP_CHARTS = (
     "docs/charts/architecture_overview.svg",
     "docs/charts/v2_voice_per.svg",
@@ -50,12 +65,21 @@ class TestReadmeVisualsAndDocs(unittest.TestCase):
         self.assertIn("docs/charts/shobdo_hero_banner.svg", readme)
         self.assertIn("img.shields.io/badge/", readme)
 
-        # All 6 flagship artistic SVG visuals + core deep telemetry charts
-        for svg_rel in (*REQUIRED_ARTISTIC_SVGS, *REQUIRED_DEEP_CHARTS):
+        # All 6 flagship artistic SVG visuals + 5 live showcase/calibration SVGs + core deep telemetry charts
+        for svg_rel in (*REQUIRED_ARTISTIC_SVGS, *REQUIRED_SHOWCASE_AND_CALIBRATION_SVGS, *REQUIRED_DEEP_CHARTS):
             self.assertIn(svg_rel, readme, f"README.md missing embedded visual {svg_rel!r}")
+
+        # All 4 playable 24 kHz Voice v2.0 WAV audio links + CLI doctor
+        for wav_rel in REQUIRED_AUDIO_WAVS:
+            self.assertIn(wav_rel, readme, f"README.md missing playable audio link {wav_rel!r}")
+            wav_path = REPO_ROOT / wav_rel
+            self.assertTrue(wav_path.is_file(), f"Missing WAV audio asset on disk: {wav_rel}")
+            self.assertGreater(wav_path.stat().st_size, 100_000, f"WAV audio unexpectedly small: {wav_rel}")
+        self.assertIn("shobdo doctor", readme, "README.md missing `shobdo doctor` diagnostic command")
 
         # Direct links to flagship documentation hubs & LaTeX paper
         for doc_rel in (
+            "docs/SHOWCASE_OUTPUTS.md",
             "docs/RESEARCH_ATLAS.md",
             "docs/ARCHITECTURE_DEEP_DIVE.md",
             "docs/TECHNICAL_REPORT.md",
@@ -131,12 +155,61 @@ class TestReadmeVisualsAndDocs(unittest.TestCase):
             self.assertIn(needle, deep, f"docs/ARCHITECTURE_DEEP_DIVE.md missing {needle!r}")
 
     def test_present_artistic_svgs_parse_as_valid_xml(self) -> None:
-        for svg_rel in REQUIRED_ARTISTIC_SVGS:
+        for svg_rel in (*REQUIRED_ARTISTIC_SVGS, *REQUIRED_SHOWCASE_AND_CALIBRATION_SVGS):
             svg_path = REPO_ROOT / svg_rel
-            if svg_path.is_file():
-                raw = svg_path.read_text(encoding="utf-8")
-                root = ET.fromstring(raw)
-                self.assertTrue(root.tag.endswith("svg"), f"Invalid SVG root tag in {svg_rel}")
+            self.assertTrue(svg_path.is_file(), f"Missing required SVG visual: {svg_rel}")
+            raw = svg_path.read_text(encoding="utf-8")
+            self.assertNotIn("\u2014", raw, f"Found em-dash in SVG {svg_rel}")
+            root = ET.fromstring(raw)
+            self.assertTrue(root.tag.endswith("svg"), f"Invalid SVG root tag in {svg_rel}")
+
+    def test_showcase_outputs_doc_complete_real_and_clean(self) -> None:
+        sc_path = REPO_ROOT / "docs" / "SHOWCASE_OUTPUTS.md"
+        self.assertTrue(sc_path.is_file(), "Missing docs/SHOWCASE_OUTPUTS.md")
+        txt = sc_path.read_text(encoding="utf-8")
+        self.assertGreater(len(txt.strip()), 10_000, "docs/SHOWCASE_OUTPUTS.md unexpectedly short")
+        self.assertNotIn("\u2014", txt, "Found em-dash in docs/SHOWCASE_OUTPUTS.md")
+        self.assertNotIn("/home/ubuntu", txt, "Machine-local path found in docs/SHOWCASE_OUTPUTS.md")
+        self.assertIsNone(
+            _PLACEHOLDER_RE.search(txt),
+            f"Placeholder found in docs/SHOWCASE_OUTPUTS.md: {_PLACEHOLDER_RE.findall(txt)}",
+        )
+        for needle in (
+            "charts/v2_live_outputs_gallery.svg",
+            "charts/v2_live_voice_spectrogram.svg",
+            "charts/v2_live_ocr_gallery.svg",
+            "charts/v2_calibration_heatmap.svg",
+            "charts/v2_cka_and_scaling.svg",
+            "samples/audio/voice_bd_female.wav",
+            "samples/audio/voice_bd_male.wav",
+            "samples/audio/voice_in_female.wav",
+            "samples/audio/voice_in_male.wav",
+            "Barishal",
+            "Chittagong",
+            "Mymensingh",
+            "Noakhali",
+            "Sylhet",
+            "<bn>",
+            "<mix>",
+            "<dialect>",
+            "<fix>",
+            "<roman>",
+            "<norm>",
+            "<g2p>",
+            "<en>",
+            "<register>",
+            "<punct>",
+            "EXP-SENSE-005",
+            "EXP-CHAIN-001",
+            "EXP-INTERP-001",
+            "137.1 dB",
+            "18.89 -> 8.23",
+            "9.29 -> 29.11",
+            "shobdo doctor",
+            "Shobdo-Bench v2.0",
+            "redteam_audit_v1.json",
+        ):
+            self.assertIn(needle, txt, f"docs/SHOWCASE_OUTPUTS.md missing {needle!r}")
 
     def test_technical_report_clean_and_linked(self) -> None:
         tech_path = REPO_ROOT / "docs" / "TECHNICAL_REPORT.md"
@@ -147,6 +220,7 @@ class TestReadmeVisualsAndDocs(unittest.TestCase):
             _PLACEHOLDER_RE.search(txt),
             f"Placeholder found in docs/TECHNICAL_REPORT.md: {_PLACEHOLDER_RE.findall(txt)}",
         )
+        self.assertIn("SHOWCASE_OUTPUTS.md", txt)
         self.assertIn("RESEARCH_ATLAS.md", txt)
         self.assertIn("ARCHITECTURE_DEEP_DIVE.md", txt)
 

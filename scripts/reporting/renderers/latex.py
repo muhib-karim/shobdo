@@ -41,6 +41,10 @@ def build_macros_tex(telemetry: dict[str, Any]) -> str:
     ear = telemetry.get("ear_v1") or {}
     read = telemetry.get("read_v1") or {}
     wc = telemetry.get("wave_c") or {}
+    chain = telemetry.get("chain_calibration") or {}
+    interp = telemetry.get("interp_deep") or {}
+    stat = telemetry.get("statistical_audit") or {}
+    redteam = telemetry.get("redteam_audit") or {}
 
     full_ov = (asr.get("shobdo_v02_gan_polish") or {}).get("overall") or {}
     lite_ov = (asr.get("shobdo_lite_gan_polish") or {}).get("overall") or {}
@@ -68,6 +72,64 @@ def build_macros_tex(telemetry: dict[str, Any]) -> str:
     wc_read = wc.get("cross_modal_read_to_sense") or {}
     wc_ear_split = wc_ear.get("subakko_bd_test") or wc_ear.get("indictts_in_test") or next(iter(wc_ear.values()), {})
     wc_read_split = wc_read.get("printed_multifont") or wc_read.get("ui_screenshots") or next(iter(wc_read.values()), {})
+
+    chain_mods = chain.get("modalities") or {}
+    chain_ear_splits = (chain_mods.get("ear_to_sense") or {}).get("splits") or {}
+    chain_read_splits = (chain_mods.get("read_to_sense") or {}).get("splits") or {}
+    chain_subak_opt = (chain_ear_splits.get("subakko_bd_test") or {}).get("optimal_guard") or {}
+    chain_fleurs_opt = (chain_ear_splits.get("fleurs_bn_test") or {}).get("optimal_guard") or {}
+    chain_print_opt = (chain_read_splits.get("printed_multifont") or {}).get("optimal_guard") or {}
+    chain_synth_opt = (chain_read_splits.get("bengali_ocr_synthetic_test") or {}).get("optimal_guard") or {}
+    chain_opt_tau = chain_subak_opt.get("conf_threshold")
+    if chain_opt_tau is None:
+        chain_opt_tau = chain_print_opt.get("conf_threshold")
+    chain_opt_max_edit = chain_subak_opt.get("max_edit_ratio")
+    if chain_opt_max_edit is None:
+        chain_opt_max_edit = chain_print_opt.get("max_edit_ratio")
+
+    interp_audit = interp.get("onnx_graph_and_weight_audit") or {}
+    interp_gates = interp_audit.get("gates") or {}
+    interp_models = interp_audit.get("models") or {}
+    voice_dr_vals = [
+        float((m.get("weight_profile_summary") or {})["max_dynamic_range_db"])
+        for m in interp_models.values()
+        if isinstance(m, dict)
+        and m.get("family") == "voice"
+        and isinstance(m.get("weight_profile_summary"), dict)
+        and (m.get("weight_profile_summary") or {}).get("max_dynamic_range_db") is not None
+    ]
+    voice_dsp_peak_db = max(voice_dr_vals) if voice_dr_vals else None
+
+    stat_scale_s2 = (
+        ((stat.get("scaling_laws") or {}).get("sense_v2_looped_encoder_depth") or {}).get("banglatlit_cer_power_law")
+        or {}
+    )
+    stat_hl_s2 = (stat.get("headline_findings") or {}).get("sense_v2_region_id_and_scaling") or {}
+    sense_alpha = stat_scale_s2.get("exponent_alpha")
+    if sense_alpha is None:
+        sense_alpha = stat_hl_s2.get("loop_depth_banglatlit_alpha")
+    sense_r2 = stat_scale_s2.get("r_squared_loglog")
+    if sense_r2 is None:
+        sense_r2 = stat_hl_s2.get("loop_depth_banglatlit_r2")
+
+    total_bundle_mb = interp_gates.get("total_suite_mb")
+    if total_bundle_mb is None:
+        total_bundle_mb = (
+            ((stat.get("cross_modal_edge_pareto") or {}).get("combined_platform_footprint") or {}).get(
+                "all_seven_v2_onnx_shards_mb"
+            )
+        )
+
+    quant_perm = (
+        (stat.get("paired_bootstrap_analyses") or {}).get("quantization_int8_minus_fp32_10matched_tasks") or {}
+    )
+    quant_mean_drift = quant_perm.get("diff_mean")
+    if quant_mean_drift is None:
+        quant_mean_drift = (stat.get("quantization_sensitivity") or {}).get("shipped_v1_mean_delta_pp")
+
+    rt_cats = redteam.get("categories_total")
+    if rt_cats is None and isinstance(redteam.get("categories"), dict) and redteam["categories"]:
+        rt_cats = len(redteam["categories"])
 
     reeval_bn = (v2.get("untruncated_reeval") or {}).get("bangla_asr_untruncated") or {}
     v2_lite_per = (
@@ -112,11 +174,28 @@ def build_macros_tex(telemetry: dict[str, Any]) -> str:
         ("ShobdoReadUiCer", _fmt((read_b.get("ui_screenshots") or {}).get("cer_pct"), "\\%", default="pending")),
         ("ShobdoReadPrintedCer", _fmt((read_b.get("printed_multifont") or {}).get("cer_pct"), "\\%", default="pending")),
         ("ShobdoReadTessPrintedCer", _fmt((read_t.get("printed_multifont") or {}).get("cer_pct"), "\\%", default="pending")),
+        ("ShobdoReadWildCamCer", _fmt((read_b.get("wild_camera_printed") or {}).get("cer_pct"), "\\%", default="pending")),
+        ("ShobdoReadTessWildCamCer", _fmt((read_t.get("wild_camera_printed") or {}).get("cer_pct"), "\\%", default="pending")),
         ("ShobdoReadHandwrittenCer", _fmt((read_b.get("bn_htrd_handwritten") or {}).get("cer_pct"), "\\%", default="n/a")),
         ("ShobdoWaveCEarSenseBeforeWer", _fmt((wc_ear_split.get("before") or {}).get("wer_pct"), "\\%", default="n/a")),
         ("ShobdoWaveCEarSenseAfterWer", _fmt((wc_ear_split.get("after_sense_fix") or {}).get("wer_pct"), "\\%", default="n/a")),
         ("ShobdoWaveCReadSenseBeforeCer", _fmt((wc_read_split.get("before") or {}).get("cer_pct"), "\\%", default="n/a")),
         ("ShobdoWaveCReadSenseAfterCer", _fmt((wc_read_split.get("after_sense_fix") or {}).get("cer_pct"), "\\%", default="n/a")),
+        ("ShobdoWaveCReadBypassPct", _fmt(wc_read_split.get("bypass_rate_pct"), "\\%", default="pending")),
+        ("ShobdoWaveCReadAmortMs", _fmt(wc_read_split.get("total_ms_per_line"), " ms", default="pending")),
+        ("ShobdoChainOptTau", _fmt(chain_opt_tau, "", default="pending", precision=2)),
+        ("ShobdoChainOptMaxEdit", _fmt(chain_opt_max_edit, "", default="pending", precision=2)),
+        ("ShobdoChainSubakRecovery", _fmt(chain_subak_opt.get("delta_cer_vs_unconditional_pct"), " pp", default="pending")),
+        ("ShobdoChainFleursRecovery", _fmt(chain_fleurs_opt.get("delta_cer_vs_unconditional_pct"), " pp", default="pending")),
+        ("ShobdoChainPrintRecovery", _fmt(chain_print_opt.get("delta_cer_vs_unconditional_pct"), " pp", default="pending")),
+        ("ShobdoChainSynthRecovery", _fmt(chain_synth_opt.get("delta_cer_vs_unconditional_pct"), " pp", default="pending")),
+        ("ShobdoInterpVoiceDspDb", _fmt(voice_dsp_peak_db, " dB", default="pending", precision=1)),
+        ("ShobdoInterpSenseAlpha", _fmt(sense_alpha, "", default="pending", precision=3)),
+        ("ShobdoInterpSenseRTwo", _fmt(sense_r2, "", default="pending", precision=4)),
+        ("ShobdoTotalBundleMb", _fmt(total_bundle_mb, " MB", default="pending", precision=2)),
+        ("ShobdoQuantPermP", _fmt(quant_perm.get("p_value"), "", default="pending", precision=4)),
+        ("ShobdoQuantMeanDriftPp", _fmt(quant_mean_drift, " pp", default="pending", precision=3)),
+        ("ShobdoRedTeamCategories", _fmt(rt_cats, "", default="pending")),
     ]
     lines = ["% AUTO-GENERATED BY scripts/reporting/renderers/latex.py - DO NOT EDIT BY HAND"]
     for name, val in macros:
@@ -231,7 +310,13 @@ def build_ear_read_table_tex(telemetry: dict[str, Any]) -> str:
     for k, lbl in (("fleurs_bn_test", "Ear FC22 on FLEURS-bn"), ("subakko_bd_test", "Ear FC22 on SUBAK.KO (bn-BD)"), ("indictts_in_test", "Ear FC22 on IndicTTS (bn-IN)")):
         if k in eb:
             rows.append(f"{lbl} & {_fmt(eb[k].get('cer_pct'), '\\%')} & {_fmt(eb[k].get('wer_pct'), '\\%')} & {_fmt((ear.get('onnx_export') or {}).get('size_mb'), ' MB')} \\\\")
-    for k, lbl in (("ui_screenshots", "Read OCR on UI Screenshots"), ("printed_multifont", "Read OCR on Multi-Font Print"), ("bengali_ocr_synthetic_test", "Read OCR on Synth-Test"), ("bn_htrd_handwritten", "Read OCR on BN-HTRd Handwritten")):
+    for k, lbl in (
+        ("ui_screenshots", "Read OCR on UI Screenshots"),
+        ("printed_multifont", "Read OCR on Multi-Font Print"),
+        ("wild_camera_printed", "Read OCR on Wild Camera Print"),
+        ("bengali_ocr_synthetic_test", "Read OCR on Synth-Test"),
+        ("bn_htrd_handwritten", "Read OCR on BN-HTRd Handwritten"),
+    ):
         if k in rb:
             rows.append(f"{lbl} & {_fmt(rb[k].get('cer_pct'), '\\%')} & {_fmt(rb[k].get('exact_pct'), '\\% exact')} & {_fmt((read.get('onnx_export') or {}).get('total_mb'), ' MB')} \\\\")
     if not rows:

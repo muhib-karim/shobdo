@@ -50,6 +50,9 @@ _CURR_POSTFIX_RE = re.compile(
 )
 
 _TIME_RE = re.compile(r"(?<!\d)(" + _D + r"{1,2}):(" + _D + r"{2})(?::(" + _D + r"{2}))?(?:\s*(AM|PM|am|pm))?(?![০-৯0-9A-Za-z])")
+_DATE_ISO_RE = re.compile(
+    r"(?<![০-৯0-9])(?<![০-৯0-9][/-])(" + _D + r"{4})([/-])(" + _D + r"{1,2})\2(" + _D + r"{1,2})(?![০-৯0-9]|[/-][০-৯0-9])"
+)
 _DATE_NUM_RE = re.compile(r"(?<!\d)(" + _D + r"{1,2})[/-](" + _D + r"{1,2})[/-](" + _D + r"{4})(?!\d)")
 _DATE_ORD_RE = re.compile(r"(?<!\d)(" + _D + r"{1,2})(লা|রা|ঠা|ই|শে)(?=\s|$|[।|,?!])")
 _MONTH_PATTERN = "|".join(sorted(ALL_MONTH_WORDS, key=len, reverse=True))
@@ -199,6 +202,17 @@ def normalize_text(text: str, opts: NormOptions = NormOptions(), trace: list[dic
         return rep
 
     out = _TIME_RE.sub(_time_sub, out)
+
+    def _date_iso_sub(m: re.Match) -> str:
+        yyyy, mm, dd = (int(to_ascii_digits(m.group(i))) for i in (1, 3, 4))
+        if not (1000 <= yyyy <= 2999 and 1 <= mm <= 12 and 1 <= dd <= 31):
+            return m.group(0)
+        rep = f"{ordinal_to_bangla(dd, 'date')} {MONTH_NAMES[mm]} {year_to_bangla(yyyy, opts.year_century_style)}"
+        if trace is not None:
+            trace.append({"stage": "date", "src": m.group(0), "dst": rep})
+        return rep
+
+    out = _DATE_ISO_RE.sub(_date_iso_sub, out)
 
     def _date_num_sub(m: re.Match) -> str:
         dd, mm, yyyy = (int(to_ascii_digits(m.group(i))) for i in (1, 2, 3))

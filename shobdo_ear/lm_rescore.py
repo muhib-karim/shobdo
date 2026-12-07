@@ -56,7 +56,8 @@ def ctc_prefix_beam_with_lm(log_probs: Sequence[Sequence[float]], pieces: Sequen
     for row in rows:
         if not (0 <= blank_id < (v_len := len(row))): continue
         if math.exp(p_b := float(row[blank_id])) > _BLANK_SKIP_PROB: beams = {p: (_log_add(pb, pnb) + p_b, _NEG_INF) for p, (pb, pnb) in beams.items()}; continue
-        cands = [(float(row[v]), v) for v in range(v_len) if v != blank_id] if v_len <= cand_k + 1 else sorted([(float(lv), v) for v, lv in enumerate(row) if lv >= float(max(row)) - 10.0 and v != blank_id] or ([(float(lv), v) for v, lv in enumerate(row) if lv >= mx - 10.0 and v != blank_id] if (mx := max(float(row[v]) for v in range(v_len) if v != blank_id)) > _NEG_INF else []), key=lambda x: (-x[0], x[1]))[:cand_k]
+        r_thr = float(max(row)) - 10.0
+        cands = [(float(row[v]), v) for v in range(v_len) if v != blank_id] if v_len <= cand_k + 1 else sorted([(float(lv), v) for v, lv in enumerate(row) if lv >= r_thr and v != blank_id] or ([(float(lv), v) for v, lv in enumerate(row) if lv >= mx_t and v != blank_id] if (mx := max(float(row[v]) for v in range(v_len) if v != blank_id)) > _NEG_INF and (mx_t := mx - 10.0) is not None else []), key=lambda x: (-x[0], x[1]))[:cand_k]
         nxt: dict[tuple[int, ...], list[float]] = {}
         for pref, (pb, pnb) in beams.items():
             ptot, end_t, e = _log_add(pb, pnb), (pref[-1] if pref else -1), nxt.get(pref); nxt[pref] = [ptot + p_b, _NEG_INF] if e is None else [_log_add(e[0], ptot + p_b), e[1]]

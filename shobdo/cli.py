@@ -4,6 +4,15 @@ from __future__ import annotations
 import argparse, json, sys
 from pathlib import Path
 from . import EarONNX, ModelHub, Phonology, ReadONNX, SenseONNX, VoiceONNX
+from .doctor import (
+    DEFAULT_DEMO_TEXT,
+    format_benchmark_report,
+    format_demo_report,
+    format_doctor_report,
+    run_benchmark,
+    run_demo,
+    run_doctor,
+)
 from .server import ShobdoBackend, create_server
 
 SENSE_MODES: tuple[str, ...] = (
@@ -142,7 +151,7 @@ def main_bench(argv: list[str] | None = None) -> int:
 
 
 def main(argv: list[str] | None = None) -> None:
-    """Unified Shobdo v1.0 CLI (`shobdo speak|sense|ear|read|phonology|serve|models|bench`)."""
+    """Unified Shobdo v1.0 CLI (`shobdo speak|sense|ear|read|phonology|serve|models|doctor|bench|demo`)."""
     parser = argparse.ArgumentParser(prog="shobdo", description="Shobdo 4-modality offline Bangla Edge-AI CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
@@ -190,8 +199,24 @@ def main(argv: list[str] | None = None) -> None:
     p_md.add_argument("--fetch", metavar="FAMILY:VARIANT", default=None, help="Download and SHA-256 verify a model bundle (e.g. voice:v2-lite-int8)")
     p_md.add_argument("--cache-dir", type=Path, default=None, help="Override local ModelHub cache directory")
 
-    p_bn = sub.add_parser("bench", help="Run or verify the 8-axis Shobdo-Bench suite")
-    p_bn.add_argument("bench_args", nargs=argparse.REMAINDER, help="Arguments forwarded to shobdo-bench (e.g. verify, run --axis 1)")
+    p_dr = sub.add_parser("doctor", help="Verify environment, SHA-256 model integrity, ONNX ops, and zero-dep probes")
+    p_dr.add_argument("--models-dir", type=Path, default=None, help="Directory of local Shobdo ONNX models")
+    p_dr.add_argument("--no-sha256", action="store_true", help="Skip SHA-256 verification for faster inspection")
+    p_dr.add_argument("--no-onnx-ops", action="store_true", help="Skip pure-Python ONNX graph anatomy audit")
+    p_dr.add_argument("--json", action="store_true", help="Output strict JSON diagnostic report")
+
+    p_bn = sub.add_parser("bench", help="Run standardized local benchmarks (or forward verify/run to shobdo-bench)")
+    p_bn.add_argument("--models-dir", type=Path, default=None, help="Directory of local Shobdo ONNX models")
+    p_bn.add_argument("--threads", type=int, default=1, help="CPU threads per ONNX Runtime session")
+    p_bn.add_argument("--repeats", type=int, default=3, help="Timed repeats per benchmark")
+    p_bn.add_argument("--modalities", default="voice,sense,ear,read", help="Comma-separated modalities (voice,sense,ear,read)")
+    p_bn.add_argument("--json", action="store_true", help="Output strict JSON benchmark report")
+    p_bn.add_argument("bench_args", nargs=argparse.REMAINDER, help="Optional shobdo-bench args to forward (e.g. verify, run --axis 1)")
+
+    p_dm = sub.add_parser("demo", help="Run an end-to-end deterministic Shobdo demonstration")
+    p_dm.add_argument("--models-dir", type=Path, default=None, help="Directory of local Shobdo ONNX models")
+    p_dm.add_argument("--text", default=DEFAULT_DEMO_TEXT, help="Bangla/mixed input text for the live demo")
+    p_dm.add_argument("--json", action="store_true", help="Output strict JSON demo output")
 
     args = parser.parse_args(argv)
     if args.cmd == "phonology":
@@ -233,7 +258,39 @@ def main(argv: list[str] | None = None) -> None:
             print(json.dumps({"family": fam, "variant": var, "files": paths}, ensure_ascii=False, indent=2))
         else:
             print(json.dumps(hub.list_models(), ensure_ascii=False, indent=2))
+    elif args.cmd == "doctor":
+        report = run_doctor(
+            args.models_dir,
+            verify_sha256=not args.no_sha256,
+            check_onnx_ops=not args.no_onnx_ops,
+            json_output=args.json,
+        )
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False))
+        else:
+            print(format_doctor_report(report))
+        if report["status"] == "error":
+            raise SystemExit(1)
     elif args.cmd == "bench":
-        rc = main_bench(args.bench_args or ["--help"])
-        if rc:
-            raise SystemExit(rc)
+        if args.bench_args:
+            rc = main_bench(args.bench_args)
+            if rc:
+                raise SystemExit(rc)
+        else:
+            report = run_benchmark(
+                args.models_dir,
+                threads=args.threads,
+                repeats=args.repeats,
+                modalities=args.modalities,
+                json_output=args.json,
+            )
+            if args.json:
+                print(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False))
+            else:
+                print(format_benchmark_report(report))
+    elif args.cmd == "demo":
+        report = run_demo(args.models_dir, text=args.text, json_output=args.json)
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False))
+        else:
+            print(format_demo_report(report))

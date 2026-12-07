@@ -3,9 +3,11 @@
 Trains a zero-leakage CompactBigramLM (<300 KB JSON) strictly on the clean-room training transcripts
 (SUBAK.KO + IndicTTS + Ben-10, filtered against val/test/frozen_blocklist.json with 0 leakage),
 runs shipped 23.31 MB `shobdo-ear-fc22-int8.onnx` in 320 ms streaming 1-thread CPU mode once per
-utterance on held-out SUBAK.KO, IndicTTS, and FLEURS-bn splits, and sweeps:
+utterance on held-out SUBAK.KO, IndicTTS, and FLEURS-bn splits, caches Beam-8 N-best hypotheses
+once via `ctc_prefix_beam_with_lm(..., return_nbest=True)`, sweeps the full 15-cell grid:
   lm_weight in (0.0, 0.10, 0.20, 0.30, 0.45) x word_bonus in (0.0, 0.10, 0.20)
-via `shobdo_ear.lm_rescore.ctc_prefix_beam_with_lm` with paired bootstrap 95% CIs against Beam-8.
+in milliseconds via `rescore_ctc_beam_hypotheses`, and runs true step-level shallow fusion at the
+top-2 best `(lm_weight, word_bonus)` points with paired bootstrap 95% CIs against Beam-8.
 
 Emits strict finite JSON (`allow_nan=False`) to `/content/shobdo/out/ear_lm_rescore_v1.json` and
 exports the compact `<300 KB` LM artifact to `/content/shobdo/out/shobdo-ear-lm-v1.json`.
@@ -35,7 +37,11 @@ from shobdo_ear import EarConfig  # noqa: E402
 from shobdo_ear.decode import ctc_confidence_metrics  # noqa: E402
 from shobdo_ear.frontend import LOG_FLOOR, ctc_greedy_decode, ctc_prefix_beam_decode  # noqa: E402
 from shobdo_ear.vocab import normalize_transcript_nfc  # noqa: E402
-from shobdo_ear.lm_rescore import CompactBigramLM, ctc_prefix_beam_with_lm  # noqa: E402
+from shobdo_ear.lm_rescore import (  # noqa: E402
+    CompactBigramLM,
+    ctc_prefix_beam_with_lm,
+    rescore_ctc_beam_hypotheses,
+)
 
 EXPERIMENT_ID = "EXP-EAR-006"
 LM_WEIGHTS: tuple[float, ...] = (0.0, 0.10, 0.20, 0.30, 0.45)
@@ -260,14 +266,157 @@ def _stream_ear_log_probs(models_dir: Path, samples: list[dict[str, Any]]) -> tu
     return all_lps, pieces, total_audio_s, total_wall_s
 
 
+def _run_nbest_grid_and_top2_shallow_fusion(
+    lps: list[list[list[float]]],
+    refs: list[str],
+    pieces: list[str],
+    lm: CompactBigramLM,
+    *,
+    beam_size: int = 8,
+    lm_weights: tuple[float, ...] = LM_WEIGHTS,
+    word_bonuses: tuple[float, ...] = WORD_BONUSES,
+    top_k_shallow: int = 2,
+) -> dict[str, Any]:
+    """1-pass Beam-8 N-best cache -> millisecond 15-cell rescore grid -> top-2 true step-level shallow fusion."""
+    n_items = max(len(lps), 1)
+
+    # 1. Cache acoustic Beam-8 N-best hypotheses ONCE per utterance (0 LM overhead during prefix search)
+    t_b0 = time.perf_counter()
+    nbest_lists = [
+        ctc_prefix_beam_with_lm(
+            lp,
+            pieces,
+            beam_size=beam_size,
+            lm=None,
+            lm_weight=0.0,
+            word_bonus=0.0,
+            return_nbest=True,
+        )
+        for lp in lps
+    ]
+    beam_dec_ms = 1000.0 * (time.perf_counter() - t_b0) / n_items
+    beam_hyps = [nb[0]["text"] if nb else "" for nb in nbest_lists]
+    nbest_pairs_all = [[(h["text"], float(h["acoustic_score"])) for h in nb] for nb in nbest_lists]
+    beam_res = _eval_hyp_list(refs, beam_hyps)
+
+    # 2. Sweep full 15-cell (lm_weight x word_bonus) grid in milliseconds via N-best rescoring
+    grid: list[dict[str, Any]] = []
+    best_nbest_cell: dict[str, Any] | None = None
+    best_nbest_hyps: list[str] = beam_hyps
+    best_nbest_eval: dict[str, Any] = beam_res
+
+    for lw in lm_weights:
+        for wb in word_bonuses:
+            if lw == 0.0 and wb == 0.0:
+                cell_eval = beam_res
+                hyps = beam_hyps
+                rescore_ms = 0.0
+                total_ms = beam_dec_ms
+                method = "beam8_baseline"
+            else:
+                tr0 = time.perf_counter()
+                hyps = []
+                for pairs in nbest_pairs_all:
+                    if pairs:
+                        ranked = rescore_ctc_beam_hypotheses(pairs, lm, lm_weight=lw, word_bonus=wb)
+                        hyps.append(ranked[0]["text"] if ranked else "")
+                    else:
+                        hyps.append("")
+                rescore_ms = 1000.0 * (time.perf_counter() - tr0) / n_items
+                total_ms = beam_dec_ms + rescore_ms
+                cell_eval = _eval_hyp_list(refs, hyps)
+                method = "nbest_rescore"
+            row = {
+                "lm_weight": lw,
+                "word_bonus": wb,
+                "method": method,
+                "cer_pct": cell_eval["cer_pct"],
+                "wer_pct": cell_eval["wer_pct"],
+                "exact_pct": cell_eval["exact_pct"],
+                "delta_cer_vs_beam8_pp": round(cell_eval["cer_pct"] - beam_res["cer_pct"], 2),
+                "delta_wer_vs_beam8_pp": round(cell_eval["wer_pct"] - beam_res["wer_pct"], 2),
+                "rescore_ms_per_utt": round(rescore_ms, 4),
+                "decode_ms_per_utt": round(total_ms, 2),
+            }
+            grid.append(row)
+            if best_nbest_cell is None or (row["cer_pct"], row["wer_pct"]) < (
+                best_nbest_cell["cer_pct"],
+                best_nbest_cell["wer_pct"],
+            ):
+                best_nbest_cell = row
+                best_nbest_hyps = hyps
+                best_nbest_eval = cell_eval
+
+    # 3. Run true step-level shallow fusion at the top-2 best active-LM (lm_weight > 0) grid points
+    lm_active_cells = [r for r in grid if float(r["lm_weight"]) > 0.0]
+    top_points = sorted(
+        lm_active_cells,
+        key=lambda r: (r["cer_pct"], r["wer_pct"], r["lm_weight"], r["word_bonus"]),
+    )[: max(0, int(top_k_shallow))]
+
+    shallow_top2: list[dict[str, Any]] = []
+    best_cell: dict[str, Any] = dict(best_nbest_cell or grid[0])
+    best_hyps: list[str] = best_nbest_hyps
+    best_eval: dict[str, Any] = best_nbest_eval
+
+    for pt in top_points:
+        lw = float(pt["lm_weight"])
+        wb = float(pt["word_bonus"])
+        ts0 = time.perf_counter()
+        sf_hyps = [
+            ctc_prefix_beam_with_lm(lp, pieces, beam_size=beam_size, lm=lm, lm_weight=lw, word_bonus=wb)
+            for lp in lps
+        ]
+        sf_dec_ms = 1000.0 * (time.perf_counter() - ts0) / n_items
+        sf_eval = _eval_hyp_list(refs, sf_hyps)
+        sf_row = {
+            "lm_weight": lw,
+            "word_bonus": wb,
+            "method": "step_shallow_fusion",
+            "cer_pct": sf_eval["cer_pct"],
+            "wer_pct": sf_eval["wer_pct"],
+            "exact_pct": sf_eval["exact_pct"],
+            "delta_cer_vs_beam8_pp": round(sf_eval["cer_pct"] - beam_res["cer_pct"], 2),
+            "delta_wer_vs_beam8_pp": round(sf_eval["wer_pct"] - beam_res["wer_pct"], 2),
+            "decode_ms_per_utt": round(sf_dec_ms, 2),
+        }
+        shallow_top2.append(sf_row)
+        if (sf_row["cer_pct"], sf_row["wer_pct"]) < (best_cell["cer_pct"], best_cell["wer_pct"]):
+            best_cell = sf_row
+            best_hyps = sf_hyps
+            best_eval = sf_eval
+
+    return {
+        "beam_dec_ms": beam_dec_ms,
+        "beam_hyps": beam_hyps,
+        "beam_res": beam_res,
+        "grid": grid,
+        "optimal_nbest_rescore": best_nbest_cell,
+        "shallow_fusion_top2": shallow_top2,
+        "best_cell": best_cell,
+        "best_hyps": best_hyps,
+        "best_eval": best_eval,
+    }
+
+
 def run_dry_run() -> dict[str, Any]:
     pieces = ["<blk>", "▁বাংলা", "▁ভাষা", "▁সুন্দর", "▁কাজ"]
     lm = CompactBigramLM.from_texts(["বাংলা ভাষা সুন্দর", "বাংলা ভাষা সুন্দর", "বাংলা কাজ"], max_json_bytes=280_000)
     lp = [[-5.0, -0.05, -4.0, -4.0, -4.0], [-0.05, -5.0, -5.0, -5.0, -5.0], [-5.0, -4.0, -0.05, -4.0, -4.0], [-5.0, -4.0, -4.0, -0.1, -0.12]]
     g = ctc_greedy_decode([int(max(range(len(r)), key=lambda i: r[i])) for r in lp], pieces)
     b = ctc_prefix_beam_decode(lp, pieces, beam_size=4)
-    blm = ctc_prefix_beam_with_lm(lp, pieces, beam_size=4, lm=lm, lm_weight=0.25, word_bonus=0.10)
-    return {"experiment_id": EXPERIMENT_ID, "dry_run": True, "greedy": g, "beam4": b, "beam4_lm": blm, "lm_bytes": len(json.dumps(lm.to_dict(), ensure_ascii=False).encode("utf-8"))}
+    sweep = _run_nbest_grid_and_top2_shallow_fusion([lp], ["বাংলা ভাষা সুন্দর"], pieces, lm, beam_size=4)
+    return {
+        "experiment_id": EXPERIMENT_ID,
+        "dry_run": True,
+        "greedy": g,
+        "beam4": b,
+        "beam4_lm": sweep["best_hyps"][0],
+        "nbest_grid_cells": len(sweep["grid"]),
+        "shallow_fusion_top2_count": len(sweep["shallow_fusion_top2"]),
+        "optimal_cell": sweep["best_cell"],
+        "lm_bytes": len(json.dumps(lm.to_dict(), ensure_ascii=False).encode("utf-8")),
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -307,48 +456,26 @@ def main(argv: list[str] | None = None) -> int:
 
         greedy_hyps = [ctc_greedy_decode([int(max(range(len(r)), key=lambda i: r[i])) for r in lp], pieces) for lp in lps]
         greedy_res = _eval_hyp_list(refs, greedy_hyps)
-
-        t_b0 = time.perf_counter()
-        beam_hyps = [ctc_prefix_beam_decode(lp, pieces, beam_size=args.beam_size) for lp in lps]
-        beam_dec_ms = 1000.0 * (time.perf_counter() - t_b0) / max(len(items), 1)
-        beam_res = _eval_hyp_list(refs, beam_hyps)
         confs = [ctc_confidence_metrics(lp)["calibrated_confidence"] for lp in lps]
 
-        grid: list[dict[str, Any]] = []
-        best_cell: dict[str, Any] | None = None
-        best_hyps: list[str] = beam_hyps
-        best_eval = beam_res
-        for lw in LM_WEIGHTS:
-            for wb in WORD_BONUSES:
-                if lw == 0.0 and wb == 0.0:
-                    cell_eval = beam_res
-                    dec_ms = beam_dec_ms
-                    hyps = beam_hyps
-                else:
-                    td0 = time.perf_counter()
-                    hyps = [
-                        ctc_prefix_beam_with_lm(lp, pieces, beam_size=args.beam_size, lm=lm, lm_weight=lw, word_bonus=wb)
-                        for lp in lps
-                    ]
-                    dec_ms = 1000.0 * (time.perf_counter() - td0) / max(len(items), 1)
-                    cell_eval = _eval_hyp_list(refs, hyps)
-                row = {
-                    "lm_weight": lw,
-                    "word_bonus": wb,
-                    "cer_pct": cell_eval["cer_pct"],
-                    "wer_pct": cell_eval["wer_pct"],
-                    "exact_pct": cell_eval["exact_pct"],
-                    "delta_cer_vs_beam8_pp": round(cell_eval["cer_pct"] - beam_res["cer_pct"], 2),
-                    "delta_wer_vs_beam8_pp": round(cell_eval["wer_pct"] - beam_res["wer_pct"], 2),
-                    "decode_ms_per_utt": round(dec_ms, 2),
-                }
-                grid.append(row)
-                if best_cell is None or (row["cer_pct"], row["wer_pct"]) < (best_cell["cer_pct"], best_cell["wer_pct"]):
-                    best_cell = row
-                    best_hyps = hyps
-                    best_eval = cell_eval
+        sweep = _run_nbest_grid_and_top2_shallow_fusion(
+            lps,
+            refs,
+            pieces,
+            lm,
+            beam_size=args.beam_size,
+            lm_weights=LM_WEIGHTS,
+            word_bonuses=WORD_BONUSES,
+            top_k_shallow=2,
+        )
+        beam_res = sweep["beam_res"]
+        beam_hyps = sweep["beam_hyps"]
+        beam_dec_ms = sweep["beam_dec_ms"]
+        best_cell = sweep["best_cell"]
+        best_hyps = sweep["best_hyps"]
+        best_eval = sweep["best_eval"]
+        grid = sweep["grid"]
 
-        assert best_cell is not None
         cer_ci = paired_bootstrap_ci(best_eval["per_item_cer_pct"], beam_res["per_item_cer_pct"], n_resamples=1000, seed=20261206)
         wer_ci = paired_bootstrap_ci(best_eval["per_item_wer_pct"], beam_res["per_item_wer_pct"], n_resamples=1000, seed=20261206)
 
@@ -362,6 +489,8 @@ def main(argv: list[str] | None = None) -> int:
                 **{k: v for k, v in beam_res.items() if not k.startswith("per_item_")},
                 "decode_ms_per_utt": round(beam_dec_ms, 2),
             },
+            "optimal_nbest_rescore": sweep["optimal_nbest_rescore"],
+            "shallow_fusion_top2": sweep["shallow_fusion_top2"],
             "optimal_beam8_lm": best_cell,
             "paired_bootstrap_cer_opt_minus_beam8": cer_ci,
             "paired_bootstrap_wer_opt_minus_beam8": wer_ci,
@@ -372,8 +501,8 @@ def main(argv: list[str] | None = None) -> int:
             ],
         }
         print(
-            f"[ear-lm] {sp_name} (n={len(items)}): Greedy={greedy_res['cer_pct']}% | Beam8={beam_res['cer_pct']}%/{beam_res['wer_pct']}% | "
-            f"OptLM={best_cell['cer_pct']}%/{best_cell['wer_pct']}% (lw={best_cell['lm_weight']}, wb={best_cell['word_bonus']}, "
+            f"[ear-lm] {sp_name} (n={len(items)}): Greedy={greedy_res['cer_pct']}% | Beam8={beam_res['cer_pct']}%/{beam_res['wer_pct']}% ({beam_dec_ms:.1f}ms) | "
+            f"OptLM[{best_cell['method']}]={best_cell['cer_pct']}%/{best_cell['wer_pct']}% (lw={best_cell['lm_weight']}, wb={best_cell['word_bonus']}, "
             f"dCER={best_cell['delta_cer_vs_beam8_pp']:+.2f}pp, dWER={best_cell['delta_wer_vs_beam8_pp']:+.2f}pp)",
             flush=True,
         )

@@ -1,4 +1,4 @@
-"""EXP-VOICE-002 (Karpathy AutoResearch): Shobdo Voice v2.1 Pure-Speaker bn-BD, Decoupled Prosody/GAN, Boosted Phonological Contrastive Losses, Tail SWA & Untruncated Dual-ASR."""
+"""EXP-VOICE-002 / EXP-VOICE-004 (Karpathy AutoResearch): Shobdo Voice v2.1 Pure-Speaker bn-BD, Decoupled Prosody/GAN, Boosted Phonological Contrastive Losses, Tail SWA & UTF-8-Safe Untruncated Dual-ASR."""
 
 from __future__ import annotations
 
@@ -48,6 +48,34 @@ DEFAULT_LITE_MAX_MB = 10.5
 DEFAULT_PRO_MAX_MB = 14.0
 DEFAULT_MAX_DELTA_PER_PCT = 0.15
 DEFAULT_MIN_DSP_NODES = 6
+
+VOICE_PRESETS: dict[str, dict] = {
+    "exp_voice_004_a100": {
+        "exp_id": "EXP-VOICE-004",
+        "preset": "exp_voice_004_a100",
+        "lite_steps": 16000,
+        "pro_steps": 14000,
+        "target_bd_clips": 0,
+        "min_bd_clips": 200,
+        "preferred_bd_speakers": {"bd_female": "d9", "bd_male": "d1"},
+        "swa_top_k": 5,
+        "swa_start_frac": 0.75,
+        "max_new_tokens": DEFAULT_MAX_NEW_TOKENS,
+        "max_minutes": 105.0,
+        "lite_max_minutes": 50.0,
+        "pro_max_minutes": 55.0,
+        "utf8_constrained_decoding": True,
+        "description": (
+            "Voice v2.1 A100/L4 frontier (EXP-VOICE-004): pure single-speaker studio d9/d1 "
+            "(target_bd_clips=0) + 16k Lite / 14k Pro-A SF+ steps + decoupled prosody/GAN + "
+            "Tail SWA k=5 + UTF-8-constrained Whisper/BanglaASR decoding (max_new_tokens=440) inside 105m"
+        ),
+    },
+}
+
+_UTF8_STATE_MIN_BYTES: tuple[int, ...] = (0, 1, 2, 2, 2, 3, 3, 3)
+_WHISPER_REPETITION_LOOP_RE = re.compile(r"(.{1,8}?)\1{9,}")
+_WHISPER_SINGLE_CHAR_RUN_RE = re.compile(r"(.)\1{11,}")
 
 DEFAULT_V21_MINIMAL_PAIRS: tuple[tuple[str, str], ...] = (
     ("a~", "a"),
@@ -889,16 +917,57 @@ def build_voice_v21_plan(
     *,
     gpu_name: str = "NVIDIA L4",
     warm_start: bool = False,
-    min_bd_clips: int = 250,
+    preset: str | None = None,
+    exp_id: str | None = None,
+    min_bd_clips: int | None = None,
+    target_bd_clips: int | None = None,
     lite_steps: int | None = None,
     pro_steps: int | None = None,
+    max_minutes: float | None = None,
     lite_max_minutes: float | None = None,
     pro_max_minutes: float | None = None,
-    max_new_tokens: int = DEFAULT_MAX_NEW_TOKENS,
-    swa_top_k: int = 4,
+    max_new_tokens: int | None = None,
+    swa_top_k: int | None = None,
     swa_start_frac: float = 0.75,
+    utf8_constrained_decoding: bool = True,
 ) -> dict:
-    """Build deterministic EXP-VOICE-002 plan with decoupled prosody/GAN schedules, boosted v2.1 losses, and gates."""
+    """Build deterministic Voice v2.1 plan (EXP-VOICE-002 / EXP-VOICE-004) with decoupled prosody/GAN schedules, boosted v2.1 losses, UTF-8-safe Dual-ASR, and gates."""
+    preset_cfg: dict = {}
+    if preset is not None and str(preset).strip():
+        pkey = str(preset).strip()
+        if pkey not in VOICE_PRESETS:
+            raise ValueError(f"Unknown Voice preset {pkey!r}; expected one of {sorted(VOICE_PRESETS)}")
+        preset_cfg = dict(VOICE_PRESETS[pkey])
+
+    resolved_exp_id = str(exp_id).strip() if (exp_id is not None and str(exp_id).strip()) else str(preset_cfg.get("exp_id", EXPERIMENT_ID))
+    resolved_min_bd = int(min_bd_clips if min_bd_clips is not None else preset_cfg.get("min_bd_clips", 250))
+    resolved_target_bd = int(target_bd_clips if target_bd_clips is not None else preset_cfg.get("target_bd_clips", 0))
+    resolved_lite_steps = lite_steps if lite_steps is not None else preset_cfg.get("lite_steps")
+    resolved_pro_steps = pro_steps if pro_steps is not None else preset_cfg.get("pro_steps")
+    resolved_max_new = int(max_new_tokens if max_new_tokens is not None else preset_cfg.get("max_new_tokens", DEFAULT_MAX_NEW_TOKENS))
+    resolved_swa_k = int(swa_top_k if swa_top_k is not None else preset_cfg.get("swa_top_k", 4))
+    resolved_swa_frac = float(preset_cfg.get("swa_start_frac", swa_start_frac))
+    resolved_total_mins = float(max_minutes) if (max_minutes is not None and max_minutes > 0) else (
+        float(preset_cfg["max_minutes"]) if "max_minutes" in preset_cfg else None
+    )
+    if lite_max_minutes is not None:
+        resolved_lite_mins: float | None = float(lite_max_minutes)
+    elif max_minutes is not None and max_minutes > 0:
+        resolved_lite_mins = round(float(max_minutes) * (50.0 / 105.0), 1)
+    elif "lite_max_minutes" in preset_cfg:
+        resolved_lite_mins = float(preset_cfg["lite_max_minutes"])
+    else:
+        resolved_lite_mins = None
+
+    if pro_max_minutes is not None:
+        resolved_pro_mins: float | None = float(pro_max_minutes)
+    elif max_minutes is not None and max_minutes > 0:
+        resolved_pro_mins = round(float(max_minutes) - float(resolved_lite_mins or 0.0), 1)
+    elif "pro_max_minutes" in preset_cfg:
+        resolved_pro_mins = float(preset_cfg["pro_max_minutes"])
+    else:
+        resolved_pro_mins = None
+
     is_fast_gpu = ("A100" in gpu_name) or ("L4" in gpu_name) or ("H100" in gpu_name)
     cfg_lite, cfg_pro = make_voice_v21_configs()
 
@@ -954,38 +1023,44 @@ def build_voice_v21_plan(
             "keep_every": max(500, min(4000, steps // 4)),
             "log_every": 100,
             "max_minutes": float(mins_override if mins_override is not None else default_mins),
-            "swa_start_frac": float(swa_start_frac),
-            "swa_top_k": int(swa_top_k),
+            "swa_start_frac": resolved_swa_frac,
+            "swa_top_k": resolved_swa_k,
             "speaker_balanced": True,
         }
 
     lite_sched = _variant_schedule(
         12000 if warm_start else 24000,
         8000 if warm_start else 14000,
-        lite_steps,
+        resolved_lite_steps,
         55.0 if warm_start else (75.0 if is_fast_gpu else 65.0),
-        lite_max_minutes,
+        resolved_lite_mins,
     )
     pro_sched = _variant_schedule(
         10000 if warm_start else 20000,
         7000 if warm_start else 12000,
-        pro_steps,
+        resolved_pro_steps,
         50.0 if warm_start else (65.0 if is_fast_gpu else 55.0),
-        pro_max_minutes,
+        resolved_pro_mins,
     )
 
     return {
-        "experiment_id": EXPERIMENT_ID,
+        "experiment_id": resolved_exp_id,
+        "preset": preset_cfg.get("preset"),
         "family": "voice_v2",
         "revision": VOICE_REVISION,
         "gpu": gpu_name,
         "warm_start_mode": "voice_v2_checkpoint" if warm_start else "step0_transplant",
         "corpora": list(CLEAN_ROOM_CORPORA),
         "exclude_subak_youtube": True,
-        "pure_bd_speaker_selection": True,
-        "min_bd_clips": int(min_bd_clips),
+        "pure_bd_speaker_selection": resolved_target_bd == 0,
+        "single_speaker_bd_mode": resolved_target_bd == 0,
+        "target_bd_clips": resolved_target_bd,
+        "preferred_bd_speakers": dict(preset_cfg.get("preferred_bd_speakers") or {"bd_female": "d9", "bd_male": "d1"}),
+        "min_bd_clips": resolved_min_bd,
+        "max_minutes": round(resolved_total_mins if resolved_total_mins is not None else (lite_sched["max_minutes"] + pro_sched["max_minutes"]), 2),
         "speaker_balanced_oversampling": True,
-        "eval_max_new_tokens": int(max_new_tokens),
+        "eval_max_new_tokens": resolved_max_new,
+        "utf8_constrained_decoding": bool(preset_cfg.get("utf8_constrained_decoding", utf8_constrained_decoding)),
         "dual_asr_judges": [
             "bangla-speech-processing/BanglaASR",
             "openai/whisper-large-v3-turbo",
@@ -1013,6 +1088,379 @@ def build_voice_v21_plan(
             "zero_leakage": True,
             "min_eval_max_new_tokens": DEFAULT_MAX_NEW_TOKENS,
         },
+    }
+
+
+# ---------------------------------------------------------------------------
+# UTF-8 Byte-State Automaton & Constrained Whisper/BanglaASR Decoder
+# Fixes root cause of \ufffd emitted by Whisper/BanglaASR byte-BPE decoding
+# (mid-codepoint orphan bytes and repetition-loop max_new_tokens cutoffs).
+# ---------------------------------------------------------------------------
+
+def gpt2_bytes_to_unicode() -> dict[int, str]:
+    """Return exact GPT-2 / Whisper byte-level BPE byte -> printable-char table."""
+    bs = list(range(ord("!"), ord("~") + 1)) + list(range(ord("¡"), ord("¬") + 1)) + list(range(ord("®"), ord("ÿ") + 1))
+    cs = list(bs)
+    n = 0
+    for b in range(256):
+        if b not in bs:
+            bs.append(b)
+            cs.append(256 + n)
+            n += 1
+    return {b: chr(c) for b, c in zip(bs, cs)}
+
+
+def gpt2_unicode_to_bytes() -> dict[str, int]:
+    """Inverse GPT-2 / Whisper byte-level BPE char -> raw byte table."""
+    return {v: k for k, v in gpt2_bytes_to_unicode().items()}
+
+
+def utf8_advance_state(state: int, data: bytes) -> int | None:
+    """Exact RFC 3629 UTF-8 byte-state machine (states 0..7); returns None on any invalid UTF-8 byte."""
+    s = int(state)
+    for b in data:
+        if s == 0:
+            if b <= 0x7F:
+                s = 0
+            elif 0xC2 <= b <= 0xDF:
+                s = 1
+            elif b == 0xE0:
+                s = 2
+            elif (0xE1 <= b <= 0xEC) or (0xEE <= b <= 0xEF):
+                s = 3
+            elif b == 0xED:
+                s = 4
+            elif b == 0xF0:
+                s = 5
+            elif 0xF1 <= b <= 0xF3:
+                s = 6
+            elif b == 0xF4:
+                s = 7
+            else:
+                return None
+        elif s == 1:
+            if 0x80 <= b <= 0xBF:
+                s = 0
+            else:
+                return None
+        elif s == 2:
+            if 0xA0 <= b <= 0xBF:
+                s = 1
+            else:
+                return None
+        elif s == 3:
+            if 0x80 <= b <= 0xBF:
+                s = 1
+            else:
+                return None
+        elif s == 4:
+            if 0x80 <= b <= 0x9F:
+                s = 1
+            else:
+                return None
+        elif s == 5:
+            if 0x90 <= b <= 0xBF:
+                s = 3
+            else:
+                return None
+        elif s == 6:
+            if 0x80 <= b <= 0xBF:
+                s = 3
+            else:
+                return None
+        elif s == 7:
+            if 0x80 <= b <= 0x8F:
+                s = 3
+            else:
+                return None
+        else:
+            return None
+    return s
+
+
+def utf8_tail_state_from_token_history(
+    token_ids: Sequence[int],
+    token_bytes_by_id: Sequence[bytes | None],
+    special_token_ids: set[int],
+) -> int:
+    """Compute exact pending UTF-8 byte state (0..7) in O(1) from the last <=4 non-special bytes of a sequence."""
+    chunks: list[bytes] = []
+    acc_len = 0
+    vocab_n = len(token_bytes_by_id)
+    for idx in range(len(token_ids) - 1, -1, -1):
+        tid = int(token_ids[idx])
+        if tid in special_token_ids or tid < 0 or tid >= vocab_n:
+            break
+        tb = token_bytes_by_id[tid]
+        if tb is None:
+            break
+        if not tb:
+            continue
+        chunks.append(tb)
+        acc_len += len(tb)
+        if acc_len >= 4:
+            break
+    if not chunks:
+        return 0
+    chunks.reverse()
+    tail = b"".join(chunks)
+    # Walk back across at most 3 trailing continuation bytes to the last UTF-8 character boundary
+    i = len(tail) - 1
+    while i >= 0 and (0x80 <= tail[i] <= 0xBF):
+        i -= 1
+    if i < 0:
+        return 0
+    st = utf8_advance_state(0, tail[i:])
+    return 0 if st is None else st
+
+
+def build_utf8_token_transition_table(
+    token_bytes_by_id: Sequence[bytes | None],
+    special_token_ids: set[int],
+) -> dict:
+    """Precompute valid UTF-8 token transition sets indexed by (state in 0..7, remaining_budget_tier in 0..3).
+
+    Guarantees:
+      1. Zero invalid/orphan UTF-8 continuation bytes or abandoned multi-byte prefixes at every step.
+      2. For rem=0 (final token before max_new_tokens), only tokens ending in state 0 (complete UTF-8) are permitted.
+      3. For rem in {1, 2}, tokens cannot leave a pending UTF-8 codepoint requiring >rem bytes to close.
+    """
+    vocab_n = len(token_bytes_by_id)
+    # allowed_by_rem[rem_tier][state] -> sorted list of valid token IDs (rem_tier = min(3, remaining_after_this))
+    allowed_by_rem: list[list[list[int]]] = [[[] for _ in range(8)] for _ in range(4)]
+    for tid in range(vocab_n):
+        if tid in special_token_ids:
+            # Special tokens (including EOS/pad/language/task) are only valid at UTF-8 codepoint boundary (state 0)
+            for rem in range(4):
+                allowed_by_rem[rem][0].append(tid)
+            continue
+        tb = token_bytes_by_id[tid]
+        if tb is None:
+            continue
+        for st in range(8):
+            nxt = utf8_advance_state(st, tb)
+            if nxt is None:
+                continue
+            need = _UTF8_STATE_MIN_BYTES[nxt]
+            for rem in range(need, 4):
+                allowed_by_rem[rem][st].append(tid)
+    return {
+        "vocab_size": vocab_n,
+        "token_bytes_by_id": list(token_bytes_by_id),
+        "special_token_ids": set(special_token_ids),
+        "allowed_by_rem": allowed_by_rem,
+    }
+
+
+def apply_utf8_logit_mask_pure(
+    token_history: Sequence[int],
+    logits: Sequence[float],
+    table: Mapping,
+    *,
+    remaining_after_step: int = 3,
+) -> list[float]:
+    """Pure-Python UTF-8 byte-valid logit mask (mirrors runtime GPU LogitsProcessor for unit testing)."""
+    state = utf8_tail_state_from_token_history(
+        token_history,
+        table["token_bytes_by_id"],
+        table["special_token_ids"],
+    )
+    rem_tier = max(0, min(3, int(remaining_after_step)))
+    allowed = set(table["allowed_by_rem"][rem_tier][state])
+    if not allowed:
+        return [float(v) for v in logits]
+    return [float(v) if i in allowed else float("-inf") for i, v in enumerate(logits)]
+
+
+def detect_whisper_repetition_loop(text: str) -> bool:
+    """Detect degenerate Whisper/BanglaASR Bengali repetition loops (e.g., repeated virama '্্্...' or syllable loops)."""
+    s = str(text or "").strip()
+    if len(s) < 12:
+        return False
+    if _WHISPER_SINGLE_CHAR_RUN_RE.search(s):
+        return True
+    if _WHISPER_REPETITION_LOOP_RE.search(s):
+        return True
+    return False
+
+
+def extract_whisper_tokenizer_bytes(tokenizer, *, vocab_size: int | None = None, extra_special_ids: Sequence[int] = ()) -> tuple[list[bytes | None], set[int]]:
+    """Extract raw UTF-8 byte strings for every Whisper/GPT-2 byte-BPE token ID without modifying tokenizer behavior."""
+    u2b = gpt2_unicode_to_bytes()
+    tok_len = len(tokenizer) if hasattr(tokenizer, "__len__") else int(getattr(tokenizer, "vocab_size", 0))
+    n = max(tok_len, int(vocab_size or 0))
+    special_ids: set[int] = set(int(x) for x in getattr(tokenizer, "all_special_ids", ()) if x is not None and int(x) >= 0)
+    for attr in ("eos_token_id", "bos_token_id", "pad_token_id", "unk_token_id"):
+        val = getattr(tokenizer, attr, None)
+        if isinstance(val, int) and val >= 0:
+            special_ids.add(val)
+    for x in extra_special_ids:
+        if x is not None and int(x) >= 0:
+            special_ids.add(int(x))
+
+    token_bytes: list[bytes | None] = [None] * n
+    for tid in range(min(tok_len, n)):
+        if tid in special_ids:
+            continue
+        tok = tokenizer.convert_ids_to_tokens(tid)
+        if not isinstance(tok, str):
+            continue
+        if tok.startswith("<|") and tok.endswith("|>"):
+            special_ids.add(tid)
+            continue
+        if all(ch in u2b for ch in tok):
+            token_bytes[tid] = bytes(u2b[ch] for ch in tok)
+        else:
+            token_bytes[tid] = tok.encode("utf-8", errors="ignore")
+    return token_bytes, special_ids
+
+
+def _build_whisper_utf8_logits_processor(
+    tokenizer,
+    *,
+    vocab_size: int,
+    max_new_tokens: int,
+    max_target_positions: int = 448,
+    extra_special_ids: Sequence[int] = (),
+    device: str = "cuda",
+):
+    """Build a stateless, beam-safe HuggingFace LogitsProcessor enforcing valid complete UTF-8 in Whisper decoding."""
+    import torch
+    from transformers import LogitsProcessor
+
+    token_bytes, special_ids = extract_whisper_tokenizer_bytes(
+        tokenizer, vocab_size=vocab_size, extra_special_ids=extra_special_ids
+    )
+    table = build_utf8_token_transition_table(token_bytes, special_ids)
+    masks = torch.zeros((4, 8, int(vocab_size)), dtype=torch.bool, device=device)
+    for rem in range(4):
+        for st in range(8):
+            ids = table["allowed_by_rem"][rem][st]
+            if ids:
+                masks[rem, st, torch.tensor(ids, dtype=torch.long, device=device)] = True
+
+    class _Utf8ValidWhisperLogitsProcessor(LogitsProcessor):
+        def __init__(self) -> None:
+            self._token_bytes = table["token_bytes_by_id"]
+            self._special_ids = table["special_token_ids"]
+            self._masks = masks
+            self._max_new_tokens = int(max_new_tokens)
+            self._max_target_positions = int(max_target_positions)
+            self._prompt_len: int | None = None
+            self._last_seq_len: int | None = None
+
+        def __call__(self, input_ids: torch.LongTensor, scores: torch.FloatTensor) -> torch.FloatTensor:
+            seq_len = int(input_ids.shape[1])
+            if self._prompt_len is None or self._last_seq_len is None or seq_len <= self._last_seq_len:
+                self._prompt_len = seq_len
+            self._last_seq_len = seq_len
+
+            generated_so_far = max(0, seq_len - self._prompt_len)
+            rem_by_new = (self._max_new_tokens - 1) - generated_so_far
+            rem_by_pos = (self._max_target_positions - 1) - seq_len
+            rem_tier = max(0, min(3, min(rem_by_new, rem_by_pos)))
+
+            mask_dev = self._masks if self._masks.device == scores.device else self._masks.to(scores.device)
+            hist_rows = input_ids[:, -4:].detach().cpu().tolist()
+            vocab_dim = int(scores.shape[-1])
+            neg_inf = float("-inf")
+            for b, row in enumerate(hist_rows):
+                st = utf8_tail_state_from_token_history(row, self._token_bytes, self._special_ids)
+                row_mask = mask_dev[rem_tier, st]
+                if row_mask.shape[0] != vocab_dim:
+                    if row_mask.shape[0] > vocab_dim:
+                        row_mask = row_mask[:vocab_dim]
+                    else:
+                        padded = torch.zeros(vocab_dim, dtype=torch.bool, device=scores.device)
+                        padded[: row_mask.shape[0]] = row_mask
+                        row_mask = padded
+                if bool(row_mask.any().item()):
+                    scores[b] = scores[b].masked_fill(~row_mask, neg_inf)
+            return scores
+
+    return _Utf8ValidWhisperLogitsProcessor()
+
+
+def _transcribe_batch_utf8_safe(
+    judge,
+    waves_24k: list,
+    *,
+    batch_size: int = 16,
+    max_new_tokens: int = DEFAULT_MAX_NEW_TOKENS,
+    utf8_constrained: bool = True,
+    **gen_kwargs,
+) -> tuple[list[str], dict]:
+    """Decode waves through BanglaASR/Whisper with UTF-8-valid byte-BPE logit constraints and repetition-loop beam retry."""
+    max_pos = int(getattr(getattr(getattr(judge, "model", None), "config", None), "max_target_positions", 448) or 448)
+    # Reserve 4 slots for Whisper decoder prompt (<|startoftranscript|>, <|lang|>, <|task|>, <|notimestamps|>)
+    safe_max_new = max(1, min(int(max_new_tokens), max(1, max_pos - 4)))
+    if not utf8_constrained:
+        hyps = judge.transcribe_batch(waves_24k, batch_size=batch_size, max_new_tokens=safe_max_new, **gen_kwargs)
+        return hyps, {"utf8_constrained_decoding": False, "safe_max_new_tokens": safe_max_new, "repetition_loop_retries": 0}
+
+    from transformers import LogitsProcessorList
+
+    cfg_m = judge.model.config
+    vocab_size = int(getattr(cfg_m, "vocab_size", len(judge.processor.tokenizer)))
+    extra_special: list[int] = []
+    for attr in ("eos_token_id", "pad_token_id", "decoder_start_token_id"):
+        val = getattr(cfg_m, attr, None)
+        if isinstance(val, int):
+            extra_special.append(val)
+    suppress_ids = getattr(getattr(judge.model, "generation_config", None), "begin_suppress_tokens", None) or ()
+    lp = _build_whisper_utf8_logits_processor(
+        judge.processor.tokenizer,
+        vocab_size=vocab_size,
+        max_new_tokens=safe_max_new,
+        max_target_positions=max_pos,
+        extra_special_ids=extra_special,
+        device=str(judge.device),
+    )
+    hyps = judge.transcribe_batch(
+        waves_24k,
+        batch_size=batch_size,
+        max_new_tokens=safe_max_new,
+        logits_processor=LogitsProcessorList([lp]),
+        **gen_kwargs,
+    )
+
+    # Honest anti-loop retry: ONLY for utterances exhibiting degenerate Whisper repetition loops (e.g. '্্্...'),
+    # re-decode with beam search + mild repetition penalty under the same UTF-8-valid constraint.
+    loop_idxs = [i for i, h in enumerate(hyps) if detect_whisper_repetition_loop(h)]
+    retries = 0
+    for idx in loop_idxs:
+        try:
+            lp_retry = _build_whisper_utf8_logits_processor(
+                judge.processor.tokenizer,
+                vocab_size=vocab_size,
+                max_new_tokens=safe_max_new,
+                max_target_positions=max_pos,
+                extra_special_ids=extra_special,
+                device=str(judge.device),
+            )
+            retry_kwargs = dict(gen_kwargs)
+            retry_kwargs.setdefault("num_beams", 3)
+            retry_kwargs.setdefault("repetition_penalty", 1.15)
+            retry_kwargs.setdefault("no_repeat_ngram_size", 12)
+            retry_hyp = judge.transcribe_batch(
+                [waves_24k[idx]],
+                batch_size=1,
+                max_new_tokens=safe_max_new,
+                logits_processor=LogitsProcessorList([lp_retry]),
+                **retry_kwargs,
+            )[0]
+            if retry_hyp.strip() and not detect_whisper_repetition_loop(retry_hyp):
+                hyps[idx] = retry_hyp
+            retries += 1
+        except Exception:
+            continue
+    return hyps, {
+        "utf8_constrained_decoding": True,
+        "safe_max_new_tokens": safe_max_new,
+        "max_target_positions": max_pos,
+        "repetition_loops_detected": len(loop_idxs),
+        "repetition_loop_retries": retries,
+        "begin_suppress_tokens_count": len(suppress_ids) if isinstance(suppress_ids, Sequence) else 0,
     }
 
 
@@ -1886,11 +2334,11 @@ def evaluate_voice_v21_variant(
         int8_waves.append(wav)
     rtf_1t = round(tot_audio / max(tot_wall, 1e-6), 1)
 
-    # 3. Primary Untruncated BanglaASR judge (max_new_tokens=440)
+    # 3. Primary Untruncated BanglaASR judge (max_new_tokens=440 + UTF-8-valid byte-BPE decoder constraint)
     judge_bn = BanglaASRJudge(device=device)
-    fp32_hyps = judge_bn.transcribe_batch(fp32_waves, batch_size=16, max_new_tokens=max_new_tokens)
-    matched_fp32_hyps = judge_bn.transcribe_batch(matched_fp32_waves, batch_size=16, max_new_tokens=max_new_tokens)
-    int8_hyps = judge_bn.transcribe_batch(int8_waves, batch_size=16, max_new_tokens=max_new_tokens)
+    fp32_hyps, bn_fp32_audit = _transcribe_batch_utf8_safe(judge_bn, fp32_waves, batch_size=16, max_new_tokens=max_new_tokens)
+    matched_fp32_hyps, _ = _transcribe_batch_utf8_safe(judge_bn, matched_fp32_waves, batch_size=16, max_new_tokens=max_new_tokens)
+    int8_hyps, bn_int8_audit = _transcribe_batch_utf8_safe(judge_bn, int8_waves, batch_size=16, max_new_tokens=max_new_tokens)
     del judge_bn
     gc.collect()
     if torch.cuda.is_available():
@@ -1905,11 +2353,13 @@ def evaluate_voice_v21_variant(
         for v in sorted(set(matched_voices))
     }
 
-    # 4. Secondary Untruncated Whisper-large-v3-turbo judge (max_new_tokens=440)
+    # 4. Secondary Untruncated Whisper-large-v3-turbo judge (max_new_tokens=440 + UTF-8-valid byte-BPE decoder constraint)
     wh_res: dict = {}
+    wh_audit: dict = {}
     try:
         judge_wh = BanglaASRJudge(device=device, model_name="openai/whisper-large-v3-turbo")
-        wh_hyps = judge_wh.transcribe_batch(
+        wh_hyps, wh_audit = _transcribe_batch_utf8_safe(
+            judge_wh,
             int8_waves[:64],
             batch_size=16,
             language="bn",
@@ -1936,6 +2386,11 @@ def evaluate_voice_v21_variant(
     return {
         "max_new_tokens": int(max_new_tokens),
         "utf8_replacement_chars": total_repl,
+        "utf8_decoder_audit": {
+            "bangla_asr_fp32": bn_fp32_audit,
+            "bangla_asr_safe_int8": bn_int8_audit,
+            "whisper_turbo_safe_int8": wh_audit,
+        },
         "bangla_asr_fp32": asr_fp32,
         "bangla_asr_fp32_matched80": asr_fp32_matched,
         "bangla_asr_safe_int8": asr_int8_overall,
@@ -1979,7 +2434,8 @@ def _run_22pt_lesion_sweep(ckpt_pt: Path, test_manifest: Path, *, max_new_tokens
     def _measure() -> dict:
         refs = [r["text"] for r in rows]
         waves = [speak(model, r["text"], r["speaker"], polish=Polish())[0].numpy() for r in rows]
-        return score_transcripts(refs, judge.transcribe_batch(waves, max_new_tokens=max_new_tokens))
+        hyps, _ = _transcribe_batch_utf8_safe(judge, waves, max_new_tokens=max_new_tokens)
+        return score_transcripts(refs, hyps)
 
     base = _measure()
     results = {"n_sentences": len(rows), "baseline": base, "ablations": {}}
@@ -2006,16 +2462,58 @@ def _run_22pt_lesion_sweep(ckpt_pt: Path, test_manifest: Path, *, max_new_tokens
     return results
 
 
+def apply_voice_preset_to_args(args: argparse.Namespace) -> argparse.Namespace:
+    """Resolve optional --preset defaults onto parsed CLI args while honoring explicit CLI overrides."""
+    preset_cfg: dict = {}
+    if getattr(args, "preset", None):
+        pkey = str(args.preset).strip()
+        if pkey not in VOICE_PRESETS:
+            raise ValueError(f"Unknown Voice preset {pkey!r}; expected one of {sorted(VOICE_PRESETS)}")
+        preset_cfg = VOICE_PRESETS[pkey]
+    if args.exp_id is None:
+        args.exp_id = str(preset_cfg.get("exp_id", EXPERIMENT_ID))
+    if args.min_bd_clips is None:
+        args.min_bd_clips = int(preset_cfg.get("min_bd_clips", 250))
+    if args.target_bd_clips is None:
+        args.target_bd_clips = int(preset_cfg.get("target_bd_clips", 0))
+    if args.lite_steps is None and "lite_steps" in preset_cfg:
+        args.lite_steps = int(preset_cfg["lite_steps"])
+    if args.pro_steps is None and "pro_steps" in preset_cfg:
+        args.pro_steps = int(preset_cfg["pro_steps"])
+    if args.max_minutes is None and "max_minutes" in preset_cfg:
+        args.max_minutes = float(preset_cfg["max_minutes"])
+    if args.lite_max_minutes is None:
+        if args.max_minutes is not None and args.max_minutes > 0:
+            args.lite_max_minutes = round(float(args.max_minutes) * (50.0 / 105.0), 1)
+        elif "lite_max_minutes" in preset_cfg:
+            args.lite_max_minutes = float(preset_cfg["lite_max_minutes"])
+    if args.pro_max_minutes is None:
+        if args.max_minutes is not None and args.max_minutes > 0:
+            args.pro_max_minutes = round(float(args.max_minutes) - float(args.lite_max_minutes or 0.0), 1)
+        elif "pro_max_minutes" in preset_cfg:
+            args.pro_max_minutes = float(preset_cfg["pro_max_minutes"])
+    if args.max_new_tokens is None:
+        args.max_new_tokens = int(preset_cfg.get("max_new_tokens", DEFAULT_MAX_NEW_TOKENS))
+    if args.swa_top_k is None:
+        args.swa_top_k = int(preset_cfg.get("swa_top_k", 4))
+    return args
+
+
 def run_dry_run_self_check(args: argparse.Namespace) -> dict:
-    """Zero-GPU, zero-network self-check validating plan, speaker selector, leakage split, and gate evaluator."""
+    """Zero-GPU, zero-network self-check validating plan, speaker selector, leakage split, UTF-8 decoder automaton, and gate evaluator."""
+    args = apply_voice_preset_to_args(args)
     for cid in CLEAN_ROOM_CORPORA:
         assert_registered_source(cid)
     plan = build_voice_v21_plan(
         gpu_name=args.gpu_name,
         warm_start=bool(args.init_lite or args.init_pro),
+        preset=getattr(args, "preset", None),
+        exp_id=args.exp_id,
         min_bd_clips=args.min_bd_clips,
+        target_bd_clips=args.target_bd_clips,
         lite_steps=args.lite_steps,
         pro_steps=args.pro_steps,
+        max_minutes=args.max_minutes,
         lite_max_minutes=args.lite_max_minutes,
         pro_max_minutes=args.pro_max_minutes,
         max_new_tokens=args.max_new_tokens,
@@ -2089,40 +2587,63 @@ def run_dry_run_self_check(args: argparse.Namespace) -> dict:
         },
     }
     gates = check_voice_v21_gates(mock_report, strict=True)
-    return {"mode": "dry_run", "plan": plan, "selector_self_check": sel["summary"], "leakage_self_check": leak, "gates_self_check": gates}
+
+    # Pure-Python UTF-8 byte-BPE automaton self-check (prevents \ufffd mid-codepoint cutoffs & orphan bytes)
+    mini_vocab: list[bytes | None] = [None, b"\xe0", b"\xa6", b"\xa7", b"\x95", b"\x8d", b" "]
+    mini_table = build_utf8_token_transition_table(mini_vocab, special_token_ids={0})
+    # After b"\xe0\xa7" (state 1), space (6) and EOS (0) and lead b"\xe0" (1) MUST be masked to -inf; cont b"\x8d" (5) allowed
+    masked_mid = apply_utf8_logit_mask_pure([0, 1, 3], [5.0, 9.0, 1.0, 1.0, 2.0, 3.0, 10.0], mini_table, remaining_after_step=0)
+    utf8_ok = (
+        math.isinf(masked_mid[0]) and masked_mid[0] < 0
+        and math.isinf(masked_mid[1]) and masked_mid[1] < 0
+        and math.isinf(masked_mid[6]) and masked_mid[6] < 0
+        and math.isfinite(masked_mid[5])
+        and detect_whisper_repetition_loop("ভারত " + "্" * 20)
+        and not detect_whisper_repetition_loop("নানা রোদ মিষ্টি হয় কী করে নানা")
+    )
+    return {
+        "mode": "dry_run",
+        "plan": plan,
+        "selector_self_check": sel["summary"],
+        "leakage_self_check": leak,
+        "gates_self_check": gates,
+        "utf8_decoder_self_check": {"ok": utf8_ok, "utf8_constrained_decoding": True},
+    }
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--dry-run", action="store_true", help="Run zero-GPU/zero-network plan + selector + leakage + gate self-check")
+    p.add_argument("--preset", choices=sorted(VOICE_PRESETS), default=None, help=f"Named Voice frontier preset ({', '.join(sorted(VOICE_PRESETS))})")
+    p.add_argument("--dry-run", action="store_true", help="Run zero-GPU/zero-network plan + selector + leakage + gate + UTF-8 decoder self-check")
     p.add_argument("--repo", type=Path, default=Path("/content/shobdo/repo"))
     p.add_argument("--work", type=Path, default=Path("/content/shobdo/voice_v21_work"))
     p.add_argument("--out", type=Path, default=Path("/content/shobdo/out"))
     p.add_argument("--init-lite", type=Path, default=None, help="Optional Voice v2 Lite checkpoint (last.pt or inference.pt) to warm-start")
     p.add_argument("--init-pro", type=Path, default=None, help="Optional Voice v2 Pro-A SF+ checkpoint (last.pt or inference.pt) to warm-start")
-    p.add_argument("--exp-id", type=str, default=EXPERIMENT_ID)
-    p.add_argument("--min-bd-clips", type=int, default=250)
-    p.add_argument("--target-bd-clips", type=int, default=0, help="Merge top pure studio SUBAK.KO speakers per gender up to this clip target (0=single speaker)")
+    p.add_argument("--exp-id", type=str, default=None)
+    p.add_argument("--min-bd-clips", type=int, default=None)
+    p.add_argument("--target-bd-clips", type=int, default=None, help="Merge top pure studio SUBAK.KO speakers per gender up to this clip target (0=single speaker)")
     p.add_argument("--max-subak-train-shards", type=int, default=16)
     p.add_argument("--lite-steps", type=int, default=None)
     p.add_argument("--pro-steps", type=int, default=None)
+    p.add_argument("--max-minutes", type=float, default=None, help="Combined wall-clock budget split across Lite + Pro-A SF+")
     p.add_argument("--lite-max-minutes", type=float, default=None)
     p.add_argument("--pro-max-minutes", type=float, default=None)
-    p.add_argument("--max-new-tokens", type=int, default=DEFAULT_MAX_NEW_TOKENS)
-    p.add_argument("--swa-top-k", type=int, default=4)
+    p.add_argument("--max-new-tokens", type=int, default=None)
+    p.add_argument("--swa-top-k", type=int, default=None)
     p.add_argument("--gpu-name", type=str, default="NVIDIA L4")
     p.add_argument("--plan-out", type=Path, default=None)
     return p
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    args = build_arg_parser().parse_args(argv)
+    args = apply_voice_preset_to_args(build_arg_parser().parse_args(argv))
     if args.dry_run:
         res = run_dry_run_self_check(args)
         if args.plan_out is not None:
             args.plan_out.parent.mkdir(parents=True, exist_ok=True)
-            args.plan_out.write_text(json.dumps(res, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        print(json.dumps(res, ensure_ascii=False, indent=2))
+            args.plan_out.write_text(json.dumps(res, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        print(json.dumps(res, ensure_ascii=False, indent=2, allow_nan=False))
         return 0
 
     t0 = time.time()
@@ -2148,15 +2669,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     plan = build_voice_v21_plan(
         gpu_name=gpu_name,
         warm_start=bool(args.init_lite or args.init_pro),
+        preset=args.preset,
+        exp_id=args.exp_id,
         min_bd_clips=args.min_bd_clips,
+        target_bd_clips=args.target_bd_clips,
         lite_steps=args.lite_steps,
         pro_steps=args.pro_steps,
+        max_minutes=args.max_minutes,
         lite_max_minutes=args.lite_max_minutes,
         pro_max_minutes=args.pro_max_minutes,
         max_new_tokens=args.max_new_tokens,
         swa_top_k=args.swa_top_k,
     )
-    print(f"[voice-v21] Starting {EXPERIMENT_ID} ({plan['warm_start_mode']}) on {gpu_name}", flush=True)
+    print(f"[voice-v21] Starting {plan['experiment_id']} ({plan['warm_start_mode']}, preset={plan.get('preset')}) on {gpu_name}", flush=True)
 
     cfg_lite, cfg_pro = make_voice_v21_configs()
     cfg_lite_p = work_dir / "cfg_lite_v21.json"
@@ -2310,8 +2835,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     payload = {
         "family": "voice_v2",
         "revision": VOICE_REVISION,
-        "experiment_id": args.exp_id,
+        "experiment_id": plan["experiment_id"],
+        "preset": plan.get("preset"),
         "training_mode": "voice_v21_pure_speaker_swa_gan",
+        "utf8_constrained_decoding": bool(plan.get("utf8_constrained_decoding", True)),
         "gpu": gpu_name,
         "elapsed_s": round(time.time() - t0, 1),
         "eval_max_new_tokens": int(args.max_new_tokens),
@@ -2346,7 +2873,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "lesion_sweep": lesions,
     }
     payload["v21_gates"] = check_voice_v21_gates(payload)
-    (out_dir / "voice_v2.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (out_dir / "voice_v2.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print(
         f"[voice-v21] DONE in {payload['elapsed_s']}s | gates={payload['v21_gates']['passed']} | "
         f"Lite PER={eval_lite['bangla_asr_fp32']['overall']['per_pct']}% SafeINT8={eval_lite['onnx_safe_int8_mb']}MB RTF={eval_lite['cpu_1t_rtf']}x | "

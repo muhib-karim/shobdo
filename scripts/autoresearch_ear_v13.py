@@ -1,4 +1,4 @@
-"""EXP-EAR-005 (Karpathy AutoResearch): ShobdoEar-FC22 v1.3 Clean-Room Scale + CompactBigramLM + SpecAugment v2.
+"""EXP-EAR-005 / EXP-EAR-007 (Karpathy AutoResearch): ShobdoEar-FC22 v1.3 Clean-Room Scale + CompactBigramLM + SpecAugment v2 (RIR-Free Default & Early Blank-Collapse Watchdog).
 
 Extends `scripts/autoresearch_ear_scale.py` with:
   1. Strict clean-room Apache-2.0 provenance (`assert_registered_source` on SUBAK.KO,
@@ -6,10 +6,13 @@ Extends `scripts/autoresearch_ear_scale.py` with:
   2. Zero-dependency `CompactBigramLM` (<300 KB JSON) trained strictly on de-leaked train
      transcripts (0 overlap with val/test/frozen_blocklist) for Python/JS/Android shallow fusion.
   3. Optional hard-phoneme / numbers / Banglish technical synthetic studio replay via
-     `shobdo-voice-v2-lite-int8.onnx` mixed at 8% train ratio when present (cleanly skipped if absent).
-  4. SpecAugment v2: adaptive time-masking + frequency-masking + discrete 0.9/1.0/1.1 speed
-     perturbation + synthetic RIR reverberation + Gaussian SNR noise + Online EMA (0.999).
-  5. 320 ms streaming INT8 1T CPU evaluation across Greedy, Beam-8, and Beam-8 + CompactBigramLM
+     `shobdo-voice-v2-lite-int8.onnx` mixed at configurable train ratio when present (cleanly skipped if absent).
+  4. Hardened SpecAugment v2: RIR disabled by default (`rir_prob=0.0`; when explicitly enabled,
+     strictly gated after `step >= 4000` with per-utterance mean/std renormalization), proven
+     `lr=1.5e-3`, delayed SpecAugment (`spec_aug_start_step=1200`), Gaussian SNR noise, and EMA (0.999).
+  5. Early Blank-Collapse Watchdog (`--collapse-watchdog-step 4500`): terminates early if
+     `step >= 4500` and `val_cer >= 98.0%` on 2 consecutive evals so GPU CU is never wasted.
+  6. 320 ms streaming INT8 1T CPU evaluation across Greedy, Beam-8, and Beam-8 + CompactBigramLM
      shallow fusion + calibrated CTC confidence histograms, drop-in `ear_v1.json` &
      `ear_v1_bundle.tar.gz`, fail-closed gates (<25 MB, 0 ConvInteger, <=1e-3 parity), and
      Karpathy KEEP/DISCARD evaluation against `autoresearch/results.tsv`.
@@ -85,11 +88,42 @@ DEFAULT_MAX_PARITY_ERR = 1e-3
 DEFAULT_MAX_LM_BYTES = DEFAULT_MAX_LM_BYTES
 DEFAULT_FRONTIER_SUBAK_CER_PCT = 16.59
 DEFAULT_EMA_DECAY = 0.999
+DEFAULT_LR = 1.5e-3
+DEFAULT_RIR_PROB = 0.0
+DEFAULT_RIR_START_STEP = 4000
+DEFAULT_SPEC_AUG_START_STEP = 1200
+DEFAULT_COLLAPSE_WATCHDOG_STEP = 4500
+DEFAULT_COLLAPSE_WATCHDOG_CER_PCT = 98.0
+DEFAULT_COLLAPSE_WATCHDOG_PATIENCE = 2
 DEFAULT_SYNTH_REPLAY_RATIO = 0.08
 DEFAULT_LM_WEIGHT = 0.25
 DEFAULT_WORD_BONUS = 0.15
 DEFAULT_BEAM_SIZE = 8
 SPEED_PERTURB_RATES: tuple[float, ...] = (0.9, 1.0, 1.1)
+
+EAR_PRESETS: dict[str, dict[str, Any]] = {
+    "exp_ear_007_a100": {
+        "exp_id": "EXP-EAR-007",
+        "preset": "exp_ear_007_a100",
+        "steps": 28000,
+        "batch_size": 32,
+        "lr": 1.5e-3,
+        "rir_prob": 0.0,
+        "rir_start_step": 4000,
+        "spec_aug_start_step": 1200,
+        "subak_shards": 36,
+        "target_hours": 100.0,
+        "synth_replay_ratio": 0.05,
+        "ema_decay": 0.999,
+        "max_minutes": 105.0,
+        "collapse_watchdog_step": 4500,
+        "description": (
+            "Ear v1.3 A100/L4 RIR-free frontier (EXP-EAR-007): 100h clean-room scale (36 SUBAK shards) + "
+            "28k steps bsz=32 lr=1.5e-3 rir_prob=0.0 spec_aug_start=1200 replay=5% EMA=0.999 + "
+            "Early Blank-Collapse Watchdog (>=4500) + CompactBigramLM shallow fusion inside 105m"
+        ),
+    },
+}
 
 # Clean-room synthetic studio prompts targeting hard Bengali conjuncts, numbers, flaps/nasals, and Banglish tech terms
 HARD_PHONEME_BANGLISH_PROMPTS: tuple[str, ...] = (
@@ -225,12 +259,14 @@ def spec_augment_v2_config(
     time_mask_density: float = 0.035,
     max_t_ratio: float = 0.08,
     speed_rates: tuple[float, ...] = SPEED_PERTURB_RATES,
-    rir_prob: float = 0.35,
+    rir_prob: float = DEFAULT_RIR_PROB,
+    rir_start_step: int = DEFAULT_RIR_START_STEP,
     rir_decay_range: tuple[float, float] = (0.20, 0.55),
     snr_sigma_range: tuple[float, float] = (0.01, 0.07),
+    spec_aug_start_step: int = DEFAULT_SPEC_AUG_START_STEP,
     ema_decay: float = DEFAULT_EMA_DECAY,
 ) -> dict[str, Any]:
-    """Return canonical SpecAugment v2 hyperparameter dictionary."""
+    """Return canonical SpecAugment v2 hyperparameter dictionary (RIR disabled by default on normalized log-mel)."""
     return {
         "freq_masks": int(freq_masks),
         "max_f": int(max_f),
@@ -240,10 +276,84 @@ def spec_augment_v2_config(
         "max_t_ratio": float(max_t_ratio),
         "speed_rates": [float(r) for r in speed_rates],
         "rir_prob": float(rir_prob),
+        "rir_start_step": int(rir_start_step),
+        "rir_renormalize": True,
         "rir_decay_range": [float(rir_decay_range[0]), float(rir_decay_range[1])],
         "snr_sigma_range": [float(snr_sigma_range[0]), float(snr_sigma_range[1])],
+        "spec_aug_start_step": int(spec_aug_start_step),
         "ema_decay": float(ema_decay),
     }
+
+
+class BlankCollapseWatchdog:
+    """Fail-fast guard against CTC blank collapse (val_cer >= 98.0% on 2 consecutive evals after start_step)."""
+
+    def __init__(
+        self,
+        *,
+        start_step: int = DEFAULT_COLLAPSE_WATCHDOG_STEP,
+        cer_threshold_pct: float = DEFAULT_COLLAPSE_WATCHDOG_CER_PCT,
+        consecutive_evals: int = DEFAULT_COLLAPSE_WATCHDOG_PATIENCE,
+    ) -> None:
+        self.start_step = max(0, int(start_step))
+        self.cer_threshold_pct = float(cer_threshold_pct)
+        self.consecutive_evals = max(1, int(consecutive_evals))
+        self.streak = 0
+        self.max_streak = 0
+        self.triggered = False
+        self.trigger_step: int | None = None
+        self.trigger_cer_pct: float | None = None
+        self.collapsed_events: list[dict[str, Any]] = []
+        self.eval_count = 0
+
+    def observe(self, step: int, val_cer_pct: float, loss_val: float | None = None) -> dict[str, Any]:
+        self.eval_count += 1
+        st = int(step)
+        cer = float(val_cer_pct)
+        if self.start_step <= 0 or st < self.start_step:
+            self.streak = 0
+            return {
+                "triggered": self.triggered,
+                "streak": self.streak,
+                "step": st,
+                "val_cer_pct": cer if math.isfinite(cer) else None,
+            }
+        is_collapsed = (not math.isfinite(cer)) or (cer >= self.cer_threshold_pct)
+        if is_collapsed:
+            self.streak += 1
+            self.max_streak = max(self.max_streak, self.streak)
+            self.collapsed_events.append({
+                "step": st,
+                "val_cer_pct": round(cer, 2) if math.isfinite(cer) else None,
+                "loss": round(float(loss_val), 4) if (loss_val is not None and math.isfinite(float(loss_val))) else None,
+                "streak": self.streak,
+            })
+            if not self.triggered and self.streak >= self.consecutive_evals:
+                self.triggered = True
+                self.trigger_step = st
+                self.trigger_cer_pct = round(cer, 2) if math.isfinite(cer) else None
+        else:
+            self.streak = 0
+        return {
+            "triggered": self.triggered,
+            "streak": self.streak,
+            "step": st,
+            "val_cer_pct": round(cer, 2) if math.isfinite(cer) else None,
+        }
+
+    def summary(self) -> dict[str, Any]:
+        return {
+            "enabled": self.start_step > 0,
+            "start_step": self.start_step,
+            "cer_threshold_pct": self.cer_threshold_pct,
+            "consecutive_evals": self.consecutive_evals,
+            "triggered": self.triggered,
+            "trigger_step": self.trigger_step,
+            "trigger_cer_pct": self.trigger_cer_pct,
+            "max_consecutive_collapsed": self.max_streak,
+            "eval_count": self.eval_count,
+            "collapsed_events": list(self.collapsed_events),
+        }
 
 
 def compute_adaptive_time_mask_params(
@@ -368,26 +478,61 @@ def compute_ctc_confidence_histogram(
 def build_ear_v13_plan(
     *,
     gpu_name: str = "Tesla T4",
-    steps: int = 22000,
-    batch_size: int = 16,
-    lr: float = 1.2e-3,
-    ema_decay: float = DEFAULT_EMA_DECAY,
+    preset: str | None = None,
+    exp_id: str | None = None,
+    steps: int | None = None,
+    batch_size: int | None = None,
+    lr: float | None = None,
+    rir_prob: float | None = None,
+    rir_start_step: int | None = None,
+    spec_aug_start_step: int | None = None,
+    subak_shards: int | None = None,
+    target_hours: float | None = None,
+    max_minutes: float | None = None,
+    collapse_watchdog_step: int | None = None,
+    ema_decay: float | None = None,
     beam_size: int = DEFAULT_BEAM_SIZE,
     lm_weight: float = DEFAULT_LM_WEIGHT,
     word_bonus: float = DEFAULT_WORD_BONUS,
-    synth_replay_ratio: float = DEFAULT_SYNTH_REPLAY_RATIO,
+    synth_replay_ratio: float | None = None,
     voice_onnx_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Build deterministic EXP-EAR-005 training, LM, SpecAugment v2, and promotion-gate plan."""
+    """Build deterministic Ear v1.3 training, LM, SpecAugment v2, watchdog, and promotion-gate plan."""
+    preset_cfg: dict[str, Any] = {}
+    if preset is not None and str(preset).strip():
+        pkey = str(preset).strip()
+        if pkey not in EAR_PRESETS:
+            raise ValueError(f"Unknown Ear preset {pkey!r}; expected one of {sorted(EAR_PRESETS)}")
+        preset_cfg = dict(EAR_PRESETS[pkey])
+
+    resolved_exp_id = str(exp_id).strip() if (exp_id is not None and str(exp_id).strip()) else str(preset_cfg.get("exp_id", EXPERIMENT_ID))
+    resolved_steps = int(steps if (steps is not None and steps > 0) else preset_cfg.get("steps", 22000))
+    resolved_bsz = int(batch_size if (batch_size is not None and batch_size > 0) else preset_cfg.get("batch_size", 16))
+    resolved_lr = float(lr if lr is not None else preset_cfg.get("lr", DEFAULT_LR))
+    resolved_rir_prob = float(rir_prob if rir_prob is not None else preset_cfg.get("rir_prob", DEFAULT_RIR_PROB))
+    resolved_rir_start = int(rir_start_step if rir_start_step is not None else preset_cfg.get("rir_start_step", DEFAULT_RIR_START_STEP))
+    resolved_spec_start = int(spec_aug_start_step if spec_aug_start_step is not None else preset_cfg.get("spec_aug_start_step", DEFAULT_SPEC_AUG_START_STEP))
+    resolved_shards = int(subak_shards if subak_shards is not None else preset_cfg.get("subak_shards", 36))
+    resolved_hours = float(target_hours if target_hours is not None else preset_cfg.get("target_hours", 120.0))
+    resolved_max_mins = float(max_minutes if max_minutes is not None else preset_cfg.get("max_minutes", 115.0))
+    resolved_watchdog_step = int(collapse_watchdog_step if collapse_watchdog_step is not None else preset_cfg.get("collapse_watchdog_step", DEFAULT_COLLAPSE_WATCHDOG_STEP))
+    resolved_ema = float(ema_decay if ema_decay is not None else preset_cfg.get("ema_decay", DEFAULT_EMA_DECAY))
+    resolved_replay = float(synth_replay_ratio if synth_replay_ratio is not None else preset_cfg.get("synth_replay_ratio", DEFAULT_SYNTH_REPLAY_RATIO))
+
     cfg = EarConfig()
     voice_found = discover_voice_v2_lite_onnx(voice_onnx_path)
     return {
-        "experiment_id": EXPERIMENT_ID,
+        "experiment_id": resolved_exp_id,
+        "preset": preset_cfg.get("preset"),
         "family": "ear_v1",
         "revision": EAR_REVISION,
         "track": TRACK,
         "gpu": gpu_name,
         "corpora": list(VERIFIED_PUBLIC_CORPORA),
+        "data_scale": {
+            "subak_shards": resolved_shards,
+            "target_hours": resolved_hours,
+        },
         "architecture": {
             "model": "ShobdoEarFC22",
             "d_model": cfg.d_model,
@@ -399,14 +544,29 @@ def build_ear_v13_plan(
             "cache_ram_mb": round(cfg.cache_ram_bytes(dtype_bytes=2) / 1e6, 2),
         },
         "training": {
-            "steps": int(steps),
-            "batch_size": int(batch_size),
-            "lr": float(lr),
-            "ema_decay": float(ema_decay),
-            "spec_augment_v2": spec_augment_v2_config(ema_decay=ema_decay),
+            "steps": resolved_steps,
+            "batch_size": resolved_bsz,
+            "lr": resolved_lr,
+            "ema_decay": resolved_ema,
+            "rir_prob": resolved_rir_prob,
+            "rir_start_step": resolved_rir_start,
+            "spec_aug_start_step": resolved_spec_start,
+            "max_minutes": resolved_max_mins,
+            "collapse_watchdog": {
+                "enabled": resolved_watchdog_step > 0,
+                "start_step": resolved_watchdog_step,
+                "cer_threshold_pct": DEFAULT_COLLAPSE_WATCHDOG_CER_PCT,
+                "consecutive_evals": DEFAULT_COLLAPSE_WATCHDOG_PATIENCE,
+            },
+            "spec_augment_v2": spec_augment_v2_config(
+                rir_prob=resolved_rir_prob,
+                rir_start_step=resolved_rir_start,
+                spec_aug_start_step=resolved_spec_start,
+                ema_decay=resolved_ema,
+            ),
         },
         "synth_replay": {
-            "target_ratio": float(synth_replay_ratio),
+            "target_ratio": resolved_replay,
             "voice_v2_lite_onnx": str(voice_found) if voice_found is not None else None,
             "enabled_if_present": voice_found is not None,
             "prompt_pool_size": len(HARD_PHONEME_BANGLISH_PROMPTS),
@@ -466,6 +626,8 @@ def evaluate_ear_v13_gates(
     leak_v = report.get("leakage_violations")
     lm_bytes = (report.get("lm_summary") or {}).get("json_bytes")
     primary_cer, primary_decoder = _extract_primary_subak_cer(report)
+    wd_info = (report.get("training") or {}).get("collapse_watchdog") or report.get("collapse_watchdog") or {}
+    blank_collapsed = bool(wd_info.get("triggered", False))
 
     export_gates: dict[str, bool] = {
         "size_under_25mb": bool(size_bytes is not None and 0 < int(size_bytes) <= int(max_onnx_bytes)),
@@ -473,6 +635,8 @@ def evaluate_ear_v13_gates(
         "streaming_parity_le_1e3": bool(parity_err is not None and math.isfinite(float(parity_err)) and float(parity_err) <= float(max_parity_err)),
         "zero_leakage": bool(leak_v is not None and int(leak_v) == 0),
     }
+    if blank_collapsed:
+        export_gates["no_blank_collapse"] = False
     if lm_bytes is not None:
         export_gates["lm_json_under_300kb"] = 0 < int(lm_bytes) < 300_000
 
@@ -582,10 +746,37 @@ def decide_ear_v13_experiment(
     }
 
 
-def run_dry_run_self_checks(tsv_path: Path = DEFAULT_TSV) -> dict[str, Any]:
-    """Zero-GPU / zero-network verification of provenance, LM shallow fusion, SpecAugment v2, histograms & gates."""
+def run_dry_run_self_checks(
+    tsv_path: Path = DEFAULT_TSV,
+    *,
+    args: argparse.Namespace | None = None,
+) -> dict[str, Any]:
+    """Zero-GPU / zero-network verification of provenance, LM shallow fusion, SpecAugment v2, watchdog, histograms & gates."""
     prov = verify_ear_v13_provenance()
-    plan = build_ear_v13_plan()
+    if args is not None:
+        plan = build_ear_v13_plan(
+            gpu_name=getattr(args, "gpu_name", "NVIDIA A100-SXM4-40GB") or "NVIDIA A100-SXM4-40GB",
+            preset=getattr(args, "preset", None),
+            exp_id=getattr(args, "exp_id", None),
+            steps=getattr(args, "steps", None),
+            batch_size=getattr(args, "batch_size", None),
+            lr=getattr(args, "lr", None),
+            rir_prob=getattr(args, "rir_prob", None),
+            rir_start_step=getattr(args, "rir_start_step", None),
+            spec_aug_start_step=getattr(args, "spec_aug_start_step", None),
+            subak_shards=getattr(args, "subak_shards", None),
+            target_hours=getattr(args, "target_hours", None),
+            max_minutes=getattr(args, "max_minutes", None),
+            collapse_watchdog_step=getattr(args, "collapse_watchdog_step", None),
+            ema_decay=getattr(args, "ema_decay", None),
+            beam_size=int(getattr(args, "beam_size", DEFAULT_BEAM_SIZE)),
+            lm_weight=float(getattr(args, "lm_weight", DEFAULT_LM_WEIGHT)),
+            word_bonus=float(getattr(args, "word_bonus", DEFAULT_WORD_BONUS)),
+            synth_replay_ratio=getattr(args, "synth_replay_ratio", None),
+            voice_onnx_path=getattr(args, "voice_onnx", None),
+        )
+    else:
+        plan = build_ear_v13_plan()
 
     # 1. Clean-room de-leaked CompactBigramLM self-check (verifying heldout scrub + <300KB + homophone disambiguation)
     train_corpus = list(HARD_PHONEME_BANGLISH_PROMPTS) * 6 + [
@@ -642,9 +833,20 @@ def run_dry_run_self_checks(tsv_path: Path = DEFAULT_TSV) -> dict[str, Any]:
     mock_bad["benchmarks_streaming_int8"]["subakko_bd_test"]["cer_pct"] = 18.90
     discard_dec = decide_ear_v13_experiment(mock_bad, tsv_path=tsv_path)
 
+    # 2b. Early Blank-Collapse Watchdog self-check
+    wd_test = BlankCollapseWatchdog(start_step=plan["training"]["collapse_watchdog"]["start_step"])
+    wd_early = wd_test.observe(3000, 99.9)
+    wd_first = wd_test.observe(4500, 99.8)
+    wd_second = wd_test.observe(6000, 99.96)
+    wd_healthy = BlankCollapseWatchdog(start_step=plan["training"]["collapse_watchdog"]["start_step"])
+    wd_healthy.observe(4500, 99.1)
+    wd_healthy.observe(6000, 42.5)
+    wd_healthy.observe(7500, 98.5)
+
     return sanitize_json_value({
         "mode": "dry_run",
-        "experiment_id": EXPERIMENT_ID,
+        "experiment_id": plan["experiment_id"],
+        "preset": plan.get("preset"),
         "revision": EAR_REVISION,
         "provenance": prov,
         "plan": plan,
@@ -658,7 +860,15 @@ def run_dry_run_self_checks(tsv_path: Path = DEFAULT_TSV) -> dict[str, Any]:
             "short_120_frames": {"time_masks": adapt_short[0], "max_width": adapt_short[1]},
             "long_600_frames": {"time_masks": adapt_long[0], "max_width": adapt_long[1]},
             "replay_count_for_1000_real": replay_n,
+            "rir_prob": plan["training"]["rir_prob"],
+            "spec_aug_start_step": plan["training"]["spec_aug_start_step"],
             "voice_v2_onnx_found": discover_voice_v2_lite_onnx() is not None,
+        },
+        "watchdog_self_check": {
+            "before_start_step_triggered": wd_early["triggered"],
+            "first_eval_triggered": wd_first["triggered"],
+            "second_consecutive_triggered": wd_second["triggered"],
+            "healthy_reset_triggered": wd_healthy.triggered,
         },
         "confidence_histogram_self_check": hist,
         "gates_self_check": {
@@ -689,11 +899,16 @@ def apply_synthetic_rir_mel_torch(
     rng: random.Random,
     *,
     valid_lens: list[int] | None = None,
-    prob: float = 0.35,
+    prob: float = DEFAULT_RIR_PROB,
     decay_range: tuple[float, float] = (0.20, 0.55),
     taps: int = 6,
+    renormalize: bool = True,
 ):
-    """Apply lightweight causal temporal reverberation (synthetic RIR) on normalized [B, T, F] mel batches."""
+    """Apply optional causal temporal reverberation on [B, T, F] mel batches with per-utterance mean/std renormalization.
+
+    Disabled by default (`prob=0.0`) because step-0 RIR on normalized log-mel caused CTC blank collapse in EXP-EAR-005.
+    When explicitly enabled, callers must also gate RIR after `step >= rir_start_step` (default 4000).
+    """
     import torch
     import torch.nn.functional as F
 
@@ -712,11 +927,19 @@ def apply_synthetic_rir_mel_torch(
         w_sum = sum(weights)
         # Causal 1D depthwise temporal kernel (reversed for conv1d cross-correlation)
         ker = torch.tensor(list(reversed([w / w_sum for w in weights])), dtype=out.dtype, device=out.device).view(1, 1, taps).expand(f, 1, taps)
-        seq = out[i, :ti, :].transpose(0, 1).unsqueeze(0)  # [1, F, ti]
+        orig = out[i, :ti, :]
+        seq = orig.transpose(0, 1).unsqueeze(0)  # [1, F, ti]
         padded = F.pad(seq, (taps - 1, 0), mode="replicate")
         rev = F.conv1d(padded, ker, groups=f).squeeze(0).transpose(0, 1)
         mix = rng.uniform(0.25, 0.65)
-        out[i, :ti, :] = (1.0 - mix) * out[i, :ti, :] + mix * rev
+        mixed = (1.0 - mix) * orig + mix * rev
+        if renormalize:
+            orig_mean = orig.mean(dim=0, keepdim=True)
+            orig_std = orig.std(dim=0, unbiased=False, keepdim=True).clamp_min(1e-4)
+            mix_mean = mixed.mean(dim=0, keepdim=True)
+            mix_std = mixed.std(dim=0, unbiased=False, keepdim=True).clamp_min(1e-4)
+            mixed = (mixed - mix_mean) / mix_std * orig_std + orig_mean
+        out[i, :ti, :] = mixed
     return out
 
 
@@ -850,15 +1073,20 @@ def train_ear_fc22_v13(
     cfg: EarConfig = EarConfig(),
     steps: int = 22000,
     batch_size: int = 16,
-    lr: float = 1.2e-3,
+    lr: float = DEFAULT_LR,
     seed: int = 20261208,
     device: str = "cuda",
     max_minutes: float = 115.0,
     init_from: Path | str | None = None,
     ema_decay: float = DEFAULT_EMA_DECAY,
-    spec_aug_start_step: int = 350,
+    rir_prob: float = DEFAULT_RIR_PROB,
+    rir_start_step: int = DEFAULT_RIR_START_STEP,
+    spec_aug_start_step: int = DEFAULT_SPEC_AUG_START_STEP,
+    collapse_watchdog_step: int = DEFAULT_COLLAPSE_WATCHDOG_STEP,
+    collapse_watchdog_cer_pct: float = DEFAULT_COLLAPSE_WATCHDOG_CER_PCT,
+    collapse_watchdog_patience: int = DEFAULT_COLLAPSE_WATCHDOG_PATIENCE,
 ) -> tuple[Any, dict[str, Any]]:
-    """Train ShobdoEarFC22 with SpecAugment v2, discrete 0.9/1.0/1.1 SpeedPerturb, RIR/SNR, and EMA 0.999."""
+    """Train ShobdoEarFC22 with RIR-free default, delayed SpecAugment v2, discrete SpeedPerturb, SNR, EMA 0.999, and Early Blank-Collapse Watchdog."""
     import torch
     from shobdo_ear.distill import compute_ear_kd_loss
     from shobdo_ear.model import ShobdoEarFC22
@@ -903,6 +1131,11 @@ def train_ear_fc22_v13(
     best_source = "live"
     step = 0
     bad_streak = 0
+    watchdog = BlankCollapseWatchdog(
+        start_step=collapse_watchdog_step,
+        cer_threshold_pct=collapse_watchdog_cer_pct,
+        consecutive_evals=collapse_watchdog_patience,
+    )
     model.train()
 
     while step < steps and not stop_flag["hit"] and time.time() < deadline:
@@ -945,7 +1178,8 @@ def train_ear_fc22_v13(
                 tgts.extend(ids)
                 tgt_lens.append(len(ids))
 
-            mel_t = apply_synthetic_rir_mel_torch(mel_t, rng, valid_lens=valid_lens, prob=0.35)
+            if rir_prob > 0.0 and step >= rir_start_step:
+                mel_t = apply_synthetic_rir_mel_torch(mel_t, rng, valid_lens=valid_lens, prob=rir_prob, renormalize=True)
             mel_t = add_gaussian_snr_jitter(mel_t, rng, sigma_min=0.01, sigma_max=0.07, valid_lens=valid_lens)
             if step >= spec_aug_start_step:
                 mel_t = apply_spec_augment_v2_torch(mel_t, rng, valid_lens=valid_lens)
@@ -1008,28 +1242,41 @@ def train_ear_fc22_v13(
                 if live_sd is not None:
                     model.load_state_dict(live_sd)
                 print(f"[ear-v13 eval] step={step}/{steps} val_cer={v_res['cer_pct']}% val_wer={v_res['wer_pct']}% best_wer={best_wer:.2f}% ({best_source})", flush=True)
+                recent_loss = sum(losses[-50:]) / min(len(losses), 50) if losses else None
+                wd_obs = watchdog.observe(step, float(v_res["cer_pct"]), recent_loss)
+                if wd_obs["triggered"]:
+                    print(
+                        f"[ear-v13 WATCHDOG] Early CTC blank-collapse termination at step={step}/{steps}: "
+                        f"val_cer={v_res['cer_pct']}% (>= {collapse_watchdog_cer_pct}% for {watchdog.consecutive_evals} "
+                        f"consecutive evals after step {watchdog.start_step}, recent_loss={recent_loss}); "
+                        f"stopping early to save GPU CU!",
+                        flush=True,
+                    )
+                    stop_flag["hit"] = True
+                    break
                 model.train()
 
     candidates: list[tuple[str, dict]] = []
-    ema_sd = ema.state_dict(model.state_dict()) if ema is not None else None
-    if ema_sd is not None:
-        candidates.append(("ema_final", ema_sd))
-    if len(tail_paths) >= 2:
-        loaded = [torch.load(tp, map_location="cpu", weights_only=True)["model"] for tp in tail_paths]
-        w = 1.0 / len(loaded)
-        soup = {k: sum(w * ck[k].float() for ck in loaded).to(loaded[0][k].dtype) for k in loaded[0]}
-        candidates.append(("swa_soup", soup))
+    if not watchdog.triggered:
+        ema_sd = ema.state_dict(model.state_dict()) if ema is not None else None
         if ema_sd is not None:
-            blend = {k: (0.5 * ema_sd[k].float() + 0.5 * soup[k].float()).to(soup[k].dtype) for k in soup}
-            candidates.append(("ema_swa_blend", blend))
-    for cname, csd in candidates:
-        model.load_state_dict(csd)
-        vc = evaluate_ear_samples(model.to(dev), val_samples[:160], pieces, dev)
-        if vc["wer_pct"] <= best_wer:
-            best_wer, best_source = vc["wer_pct"], cname
-            _atomic_save({"config": cfg.to_dict(), "step": step, "val_wer": best_wer, "model": csd}, out_dir / "best.pt")
-    if (out_dir / "best.pt").is_file():
-        model.load_state_dict(torch.load(out_dir / "best.pt", map_location="cpu", weights_only=True)["model"])
+            candidates.append(("ema_final", ema_sd))
+        if len(tail_paths) >= 2:
+            loaded = [torch.load(tp, map_location="cpu", weights_only=True)["model"] for tp in tail_paths]
+            w = 1.0 / len(loaded)
+            soup = {k: sum(w * ck[k].float() for ck in loaded).to(loaded[0][k].dtype) for k in loaded[0]}
+            candidates.append(("swa_soup", soup))
+            if ema_sd is not None:
+                blend = {k: (0.5 * ema_sd[k].float() + 0.5 * soup[k].float()).to(soup[k].dtype) for k in soup}
+                candidates.append(("ema_swa_blend", blend))
+        for cname, csd in candidates:
+            model.load_state_dict(csd)
+            vc = evaluate_ear_samples(model.to(dev), val_samples[:160], pieces, dev)
+            if vc["wer_pct"] <= best_wer:
+                best_wer, best_source = vc["wer_pct"], cname
+                _atomic_save({"config": cfg.to_dict(), "step": step, "val_wer": best_wer, "model": csd}, out_dir / "best.pt")
+        if (out_dir / "best.pt").is_file():
+            model.load_state_dict(torch.load(out_dir / "best.pt", map_location="cpu", weights_only=True)["model"])
     _atomic_save({"config": cfg.to_dict(), "step": step, "val_wer": best_wer, "model": {k: v.cpu() for k, v in model.state_dict().items()}}, out_dir / "last.pt")
     return model, {
         "ear_params": sum(p.numel() for p in model.parameters()),
@@ -1038,7 +1285,16 @@ def train_ear_fc22_v13(
         "best_val_wer_pct": round(best_wer, 2),
         "best_source": best_source,
         "ema_decay": float(ema_decay) if ema is not None else 0.0,
-        "spec_augment_v2": spec_augment_v2_config(ema_decay=ema_decay),
+        "rir_prob": float(rir_prob),
+        "rir_start_step": int(rir_start_step),
+        "spec_aug_start_step": int(spec_aug_start_step),
+        "collapse_watchdog": watchdog.summary(),
+        "spec_augment_v2": spec_augment_v2_config(
+            rir_prob=rir_prob,
+            rir_start_step=rir_start_step,
+            spec_aug_start_step=spec_aug_start_step,
+            ema_decay=ema_decay,
+        ),
         "warm_start_tensors": warm_tensors,
         "elapsed_s": round(time.time() - t0, 1),
     }
@@ -1173,40 +1429,87 @@ def _eval_onnx_ear_streaming_v13(
     return greedy_res, beam_res, lm_res, conf_hist
 
 
-def parse_args() -> argparse.Namespace:
+def build_arg_parser() -> argparse.ArgumentParser:
     colab_root = Path("/content/shobdo")
     default_work = (colab_root / "ear_v13_work") if colab_root.is_dir() else (REPO_ROOT / "work" / "ear_v13")
     default_out = (colab_root / "out") if colab_root.is_dir() else (REPO_ROOT / "out" / "ear_v13")
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--preset", choices=sorted(EAR_PRESETS), default=None, help=f"Named Ear frontier preset ({', '.join(sorted(EAR_PRESETS))})")
     p.add_argument("--dry-run", action="store_true", help="Zero-GPU / zero-network pure-Python self-checks")
-    p.add_argument("--exp-id", default=EXPERIMENT_ID)
+    p.add_argument("--gpu-name", type=str, default=None, help="Optional GPU label override for --dry-run plan display")
+    p.add_argument("--exp-id", default=None)
     p.add_argument("--work-dir", type=Path, default=default_work)
     p.add_argument("--out-dir", type=Path, default=default_out)
     p.add_argument("--results-tsv", type=Path, default=DEFAULT_TSV)
     p.add_argument("--record-ledger", action="store_true")
-    p.add_argument("--subak-shards", type=int, default=36)
+    p.add_argument("--subak-shards", type=int, default=None)
     p.add_argument("--subak-cap", type=int, default=48000)
     p.add_argument("--indictts-cap", type=int, default=12000)
     p.add_argument("--ben10-cap", type=int, default=1500)
-    p.add_argument("--target-hours", type=float, default=120.0)
-    p.add_argument("--steps", type=int, default=0, help="0 = auto (28000 on A100/L4, 20000 on T4)")
-    p.add_argument("--batch-size", type=int, default=0, help="0 = auto (28 on A100/L4, 16 on T4)")
-    p.add_argument("--lr", type=float, default=1.2e-3)
-    p.add_argument("--ema-decay", type=float, default=DEFAULT_EMA_DECAY)
+    p.add_argument("--target-hours", type=float, default=None)
+    p.add_argument("--steps", type=int, default=None, help="0 or unset = auto (28000 on A100/L4, 20000 on T4)")
+    p.add_argument("--batch-size", type=int, default=None, help="0 or unset = auto (28 on A100/L4, 16 on T4)")
+    p.add_argument("--lr", type=float, default=None, help=f"AdamW peak LR (default {DEFAULT_LR})")
+    p.add_argument("--rir-prob", type=float, default=None, help=f"Optional synthetic mel RIR probability (default {DEFAULT_RIR_PROB}; disabled unless >0 and step>=rir-start-step)")
+    p.add_argument("--rir-start-step", type=int, default=None, help=f"Step gate before optional RIR activates (default {DEFAULT_RIR_START_STEP})")
+    p.add_argument("--spec-aug-start-step", type=int, default=None, help=f"Step gate before SpecAugment v2 activates (default {DEFAULT_SPEC_AUG_START_STEP})")
+    p.add_argument("--collapse-watchdog-step", type=int, default=None, help=f"Early blank-collapse watchdog start step (default {DEFAULT_COLLAPSE_WATCHDOG_STEP}; 0=disabled)")
+    p.add_argument("--ema-decay", type=float, default=None)
     p.add_argument("--beam-size", type=int, default=DEFAULT_BEAM_SIZE)
     p.add_argument("--lm-weight", type=float, default=DEFAULT_LM_WEIGHT)
     p.add_argument("--word-bonus", type=float, default=DEFAULT_WORD_BONUS)
-    p.add_argument("--synth-replay-ratio", type=float, default=DEFAULT_SYNTH_REPLAY_RATIO)
+    p.add_argument("--synth-replay-ratio", type=float, default=None)
     p.add_argument("--voice-onnx", type=Path, default=None)
-    p.add_argument("--max-minutes", type=float, default=115.0)
+    p.add_argument("--max-minutes", type=float, default=None)
     p.add_argument("--init-from", type=Path, default=None)
-    return p.parse_args()
+    return p
 
 
-def main() -> int:
-    args = parse_args()
+def apply_ear_preset_to_args(args: argparse.Namespace) -> argparse.Namespace:
+    """Resolve optional --preset defaults onto parsed CLI args while honoring explicit CLI overrides."""
+    preset_cfg: dict[str, Any] = {}
+    if getattr(args, "preset", None):
+        pkey = str(args.preset).strip()
+        if pkey not in EAR_PRESETS:
+            raise ValueError(f"Unknown Ear preset {pkey!r}; expected one of {sorted(EAR_PRESETS)}")
+        preset_cfg = EAR_PRESETS[pkey]
+    if args.exp_id is None:
+        args.exp_id = str(preset_cfg.get("exp_id", EXPERIMENT_ID))
+    if args.subak_shards is None:
+        args.subak_shards = int(preset_cfg.get("subak_shards", 36))
+    if args.target_hours is None:
+        args.target_hours = float(preset_cfg.get("target_hours", 120.0))
+    if args.steps is None:
+        args.steps = int(preset_cfg.get("steps", 0))
+    if args.batch_size is None:
+        args.batch_size = int(preset_cfg.get("batch_size", 0))
+    if args.lr is None:
+        args.lr = float(preset_cfg.get("lr", DEFAULT_LR))
+    if args.rir_prob is None:
+        args.rir_prob = float(preset_cfg.get("rir_prob", DEFAULT_RIR_PROB))
+    if args.rir_start_step is None:
+        args.rir_start_step = int(preset_cfg.get("rir_start_step", DEFAULT_RIR_START_STEP))
+    if args.spec_aug_start_step is None:
+        args.spec_aug_start_step = int(preset_cfg.get("spec_aug_start_step", DEFAULT_SPEC_AUG_START_STEP))
+    if args.collapse_watchdog_step is None:
+        args.collapse_watchdog_step = int(preset_cfg.get("collapse_watchdog_step", DEFAULT_COLLAPSE_WATCHDOG_STEP))
+    if args.ema_decay is None:
+        args.ema_decay = float(preset_cfg.get("ema_decay", DEFAULT_EMA_DECAY))
+    if args.synth_replay_ratio is None:
+        args.synth_replay_ratio = float(preset_cfg.get("synth_replay_ratio", DEFAULT_SYNTH_REPLAY_RATIO))
+    if args.max_minutes is None:
+        args.max_minutes = float(preset_cfg.get("max_minutes", 115.0))
+    return args
+
+
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    return apply_ear_preset_to_args(build_arg_parser().parse_args(argv))
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = parse_args(argv)
     if args.dry_run:
-        res = run_dry_run_self_checks(tsv_path=args.results_tsv)
+        res = run_dry_run_self_checks(tsv_path=args.results_tsv, args=args)
         print(json.dumps(res, ensure_ascii=False, indent=2, allow_nan=False), flush=True)
         return 0
 
@@ -1288,7 +1591,7 @@ def main() -> int:
     del train_items, val_items, test_sets
     gc.collect()
 
-    # 4. Train ShobdoEarFC22 with SpecAugment v2 + RIR/SNR + EMA 0.999
+    # 4. Train ShobdoEarFC22 with RIR-free default + delayed SpecAugment v2 + SNR + EMA 0.999 + Blank-Collapse Watchdog
     cfg = EarConfig(vocab_size=len(pieces))
     steps = args.steps if args.steps > 0 else (28000 if is_fast else 20000)
     batch_size = args.batch_size if args.batch_size > 0 else (28 if is_fast else 16)
@@ -1304,9 +1607,44 @@ def main() -> int:
         max_minutes=args.max_minutes,
         init_from=args.init_from,
         ema_decay=args.ema_decay,
+        rir_prob=args.rir_prob,
+        rir_start_step=args.rir_start_step,
+        spec_aug_start_step=args.spec_aug_start_step,
+        collapse_watchdog_step=args.collapse_watchdog_step,
     )
     if not all(torch.isfinite(p).all() for p in model.parameters()):
         raise RuntimeError("Non-finite weights detected in ShobdoEarFC22 v1.3 before export")
+
+    if (tr_info.get("collapse_watchdog") or {}).get("triggered"):
+        print(
+            f"[ear-v13] Watchdog triggered early blank-collapse exit at step={tr_info['steps']}; "
+            f"writing DISCARD telemetry and skipping slow beam+LM evals to conserve GPU CU.",
+            flush=True,
+        )
+        early_payload: dict[str, Any] = {
+            "family": "ear_v1",
+            "revision": EAR_REVISION,
+            "experiment_id": args.exp_id,
+            "experiment_ids": [args.exp_id],
+            "preset": args.preset,
+            "training_mode": "ear_v13_early_blank_collapse_terminated",
+            "gpu": gpu_name,
+            "elapsed_s": round(time.time() - t0, 1),
+            "train_utterances": len(tr_prep),
+            "train_hours": round(sum(x["dur"] for x in tr_prep) / 3600.0, 2),
+            "source_hours": data["source_hours"],
+            "leakage_violations": int(data["leakage_violations"]) + int(lm_summary["leakage_violations"]),
+            "params": tr_info["ear_params"],
+            "training": tr_info,
+            "collapse_watchdog": tr_info["collapse_watchdog"],
+            "lm_summary": lm_summary,
+            "synth_replay_summary": replay_summary,
+        }
+        decision = decide_ear_v13_experiment(early_payload, tsv_path=args.results_tsv, exp_id=args.exp_id, commit=_git_short_commit(REPO_ROOT))
+        early_payload["ear_v13_gates"] = decision["gates"]
+        early_payload["karpathy_decision"] = decision
+        write_strict_json(args.out_dir / "ear_v1.json", early_payload)
+        return 0
 
     # 5. Bit-exact streaming parity gate (<= 1e-3)
     model.cpu().eval()
@@ -1409,7 +1747,8 @@ def main() -> int:
         "revision": EAR_REVISION,
         "experiment_id": args.exp_id,
         "experiment_ids": [args.exp_id],
-        "training_mode": "ear_v13_specaug_v2_rir_snr_ema999_voice_replay_compact_bigram_lm",
+        "preset": args.preset,
+        "training_mode": "ear_v13_rir_free_specaug_v2_snr_ema999_voice_replay_compact_bigram_lm",
         "gpu": gpu_name,
         "elapsed_s": round(time.time() - t0, 1),
         "train_utterances": len(tr_prep),
