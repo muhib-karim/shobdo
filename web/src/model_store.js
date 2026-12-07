@@ -7,6 +7,14 @@ import { reportDiagnostic, verifySha256Hex } from "./shared.js";
 
 export const OPFS_DIR = "shobdo-models-v2";
 export const CACHE_FALLBACK = "shobdo-models-v4";
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
+
+function requireSha256Hex(sha256, name) {
+  if (typeof sha256 !== "string" || !SHA256_HEX_RE.test(sha256.trim())) {
+    throw new Error(`ERR_HASH_MISSING: shard "${name || "unknown"}" requires a 64-character hex SHA-256 digest`);
+  }
+  return sha256.trim().toLowerCase();
+}
 
 export class ModelStore {
   constructor({ fetchFn = null } = {}) {
@@ -25,12 +33,13 @@ export class ModelStore {
   }
 
   async _readLocal(name, expectedSha256) {
+    const digest = requireSha256Hex(expectedSha256, name);
     const dir = await this._opfsRoot();
     if (dir) {
       try {
         const fh = await dir.getFileHandle(name);
         const buf = await (await fh.getFile()).arrayBuffer();
-        if (expectedSha256) await verifySha256Hex(buf, expectedSha256);
+        await verifySha256Hex(buf, digest);
         return buf;
       } catch (err) {
         if (err?.name !== "NotFoundError") {
@@ -44,7 +53,7 @@ export class ModelStore {
         const hit = await (await caches.open(CACHE_FALLBACK)).match(`./models/${name}`);
         if (hit) {
           const buf = await hit.arrayBuffer();
-          if (expectedSha256) await verifySha256Hex(buf, expectedSha256);
+          await verifySha256Hex(buf, digest);
           return buf;
         }
       } catch (err) {
@@ -88,8 +97,12 @@ export class ModelStore {
   }
 
   async fetchVerifiedShard(shard, { onProgress = null, signal = null } = {}) {
-    const { name, sha256, mirrors = [] } = shard;
-    const cached = await this._readLocal(name, sha256);
+    if (!shard || typeof shard !== "object") {
+      throw new Error("ERR_HASH_MISSING: shard descriptor is required");
+    }
+    const { name, mirrors = [] } = shard;
+    const expectedSha256 = requireSha256Hex(shard.sha256, name);
+    const cached = await this._readLocal(name, expectedSha256);
     if (cached) {
       onProgress?.({ name, receivedBytes: cached.byteLength, totalBytes: cached.byteLength, phase: "cached" });
       return cached;
@@ -102,14 +115,15 @@ export class ModelStore {
         const total = Number(resp.headers.get("content-length") || shard.bytes || 0);
         const buf = await resp.arrayBuffer();
         onProgress?.({ name, receivedBytes: buf.byteLength, totalBytes: total || buf.byteLength, phase: "verifying" });
-        await verifySha256Hex(buf, sha256);
-        await this._writeLocal(name, buf, sha256);
+        await verifySha256Hex(buf, expectedSha256);
+        await this._writeLocal(name, buf, expectedSha256);
         onProgress?.({ name, receivedBytes: buf.byteLength, totalBytes: buf.byteLength, phase: "ready" });
         return buf;
       } catch (err) {
         lastErr = err;
         reportDiagnostic("mirror-fail", err, { name, url });
-        if (String(err?.message || "").includes("ERR_HASH_MISMATCH")) throw err;
+        const msg = String(err?.message || "");
+        if (msg.includes("ERR_HASH_MISMATCH") || msg.includes("ERR_HASH_MISSING")) throw err;
       }
     }
     throw lastErr;

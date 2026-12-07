@@ -15,6 +15,8 @@ from shobdo.voice import encode_pcm16_wav_bytes
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8080
 MAX_REQUEST_BYTES = 25 * 1024 * 1024
+MAX_CHUNK_LINE_BYTES = 4096
+MAX_TRAILER_LINES = 64
 
 
 def _parse_json_object(body: bytes) -> dict[str, Any]:
@@ -53,8 +55,80 @@ def _make_handler(backend: ShobdoBackend):
             raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self._send_bytes(status, raw, "application/json; charset=utf-8")
 
+        def _read_exact(self, n_bytes: int) -> bytes | None:
+            buf = bytearray()
+            while len(buf) < n_bytes:
+                part = self.rfile.read(n_bytes - len(buf))
+                if not part:
+                    return None
+                buf.extend(part)
+            return bytes(buf)
+
+        def _read_chunked_body(self) -> bytes | None:
+            chunks: list[bytes] = []
+            total = 0
+            while True:
+                size_line = self.rfile.readline(MAX_CHUNK_LINE_BYTES + 1)
+                if not size_line or not size_line.endswith(b"\n") or len(size_line) > MAX_CHUNK_LINE_BYTES:
+                    self.close_connection = True
+                    self._send_json(400, {"error": "Malformed chunked transfer-encoding size line"})
+                    return None
+                size_token = size_line.split(b";", 1)[0].strip()
+                if not size_token:
+                    self.close_connection = True
+                    self._send_json(400, {"error": "Missing chunk size in chunked body"})
+                    return None
+                try:
+                    chunk_size = int(size_token, 16)
+                except ValueError:
+                    self.close_connection = True
+                    self._send_json(400, {"error": "Invalid chunk size in chunked body"})
+                    return None
+                if chunk_size < 0:
+                    self.close_connection = True
+                    self._send_json(400, {"error": "Negative chunk size in chunked body"})
+                    return None
+                if chunk_size == 0:
+                    for _ in range(MAX_TRAILER_LINES + 1):
+                        trailer = self.rfile.readline(MAX_CHUNK_LINE_BYTES + 1)
+                        if trailer in (b"\r\n", b"\n"):
+                            return b"".join(chunks)
+                        if not trailer or not trailer.endswith(b"\n") or len(trailer) > MAX_CHUNK_LINE_BYTES:
+                            break
+                    self.close_connection = True
+                    self._send_json(400, {"error": "Malformed chunked trailers"})
+                    return None
+                if total + chunk_size > MAX_REQUEST_BYTES:
+                    self.close_connection = True
+                    self._send_json(413, {"error": f"Payload exceeds {MAX_REQUEST_BYTES} bytes limit"})
+                    return None
+                data = self._read_exact(chunk_size)
+                if data is None:
+                    self.close_connection = True
+                    self._send_json(400, {"error": "Truncated chunked request body"})
+                    return None
+                crlf = self.rfile.readline(4)
+                if crlf not in (b"\r\n", b"\n"):
+                    self.close_connection = True
+                    self._send_json(400, {"error": "Missing CRLF after chunk payload"})
+                    return None
+                chunks.append(data)
+                total += chunk_size
+
         def _read_bounded_body(self) -> bytes | None:
+            raw_te = self.headers.get("Transfer-Encoding")
             raw_len = self.headers.get("Content-Length")
+            if raw_te is not None:
+                if raw_len is not None:
+                    self.close_connection = True
+                    self._send_json(400, {"error": "Conflicting Transfer-Encoding and Content-Length headers"})
+                    return None
+                codings = [c.strip().lower() for c in raw_te.split(",") if c.strip()]
+                if codings == ["chunked"]:
+                    return self._read_chunked_body()
+                self.close_connection = True
+                self._send_json(501, {"error": f"Unsupported Transfer-Encoding: {raw_te}"})
+                return None
             if raw_len is not None:
                 try:
                     n_bytes = int(raw_len)
@@ -70,22 +144,13 @@ def _make_handler(backend: ShobdoBackend):
                     self.close_connection = True
                     self._send_json(400, {"error": "Negative Content-Length"})
                     return None
-                return self.rfile.read(n_bytes)
-            if self.request_version == "HTTP/1.1" and "chunked" not in (self.headers.get("Transfer-Encoding") or "").lower():
-                return b""
-            chunks: list[bytes] = []
-            total = 0
-            while True:
-                buf = self.rfile.read(65536)
-                if not buf:
-                    break
-                total += len(buf)
-                if total > MAX_REQUEST_BYTES:
+                data = self._read_exact(n_bytes)
+                if data is None:
                     self.close_connection = True
-                    self._send_json(413, {"error": f"Payload exceeds {MAX_REQUEST_BYTES} bytes limit"})
+                    self._send_json(400, {"error": "Truncated request body"})
                     return None
-                chunks.append(buf)
-            return b"".join(chunks)
+                return data
+            return b""
 
         def do_GET(self) -> None:
             path = self.path.split("?", 1)[0]

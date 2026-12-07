@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import threading
 import urllib.error
@@ -101,6 +102,81 @@ def test_openai_compatible_local_server_endpoints_and_413_cap():
         except urllib.error.HTTPError as err:
             got_413 = err.code == 413
         assert got_413, "Server must reject >25 MB request with HTTP 413"
+
+        # 7. HTTP/1.1 Transfer-Encoding: chunked on a keep-alive connection must dechunk without hanging
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        try:
+            payload = json.dumps({"text": "ami banglay", "mode": "<bn>"}).encode("utf-8")
+            part1, part2 = payload[:10], payload[10:]
+            chunked_wire = (
+                f"{len(part1):x}\r\n".encode("ascii") + part1 + b"\r\n"
+                + f"{len(part2):x}\r\n".encode("ascii") + part2 + b"\r\n"
+                + b"0\r\n\r\n"
+            )
+            conn.request(
+                "POST",
+                "/v1/sense",
+                body=chunked_wire,
+                headers={
+                    "Content-Type": "application/json",
+                    "Transfer-Encoding": "chunked",
+                    "Connection": "keep-alive",
+                },
+            )
+            resp = conn.getresponse()
+            body = json.loads(resp.read())
+            assert resp.status == 200 and body["output"] == "SENSE(<bn>):ami banglay"
+
+            # Reuse keep-alive connection for a second request to prove framing was consumed cleanly.
+            conn.request("GET", "/health")
+            resp2 = conn.getresponse()
+            assert resp2.status == 200 and json.loads(resp2.read())["status"] == "ok"
+        finally:
+            conn.close()
+
+        # 8. Oversized chunked payload rejected with 413 before reading unbounded bytes
+        conn_big = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        try:
+            conn_big.request(
+                "POST",
+                "/v1/sense",
+                body=f"{MAX_REQUEST_BYTES + 16:x}\r\n".encode("ascii"),
+                headers={"Content-Type": "application/json", "Transfer-Encoding": "chunked"},
+            )
+            resp_big = conn_big.getresponse()
+            resp_big.read()
+            assert resp_big.status == 413
+        finally:
+            conn_big.close()
+
+        # 9. Malformed chunk size -> 400; unsupported Transfer-Encoding -> 501
+        conn_bad = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        try:
+            conn_bad.request(
+                "POST",
+                "/v1/sense",
+                body=b"ZZZZ\r\nhello\r\n0\r\n\r\n",
+                headers={"Content-Type": "application/json", "Transfer-Encoding": "chunked"},
+            )
+            resp_bad = conn_bad.getresponse()
+            resp_bad.read()
+            assert resp_bad.status == 400
+        finally:
+            conn_bad.close()
+
+        conn_te = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        try:
+            conn_te.request(
+                "POST",
+                "/v1/sense",
+                body=b"{}",
+                headers={"Content-Type": "application/json", "Transfer-Encoding": "gzip"},
+            )
+            resp_te = conn_te.getresponse()
+            resp_te.read()
+            assert resp_te.status == 501
+        finally:
+            conn_te.close()
     finally:
         srv.shutdown()
         srv.server_close()

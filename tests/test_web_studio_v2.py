@@ -45,6 +45,7 @@ def test_worker_safe_esm_imports_and_model_store_fail_closed_sha256():
     js = """
 import { ModelStore } from './web/src/model_store.js';
 import { selectExecutionProvider, routeModelToLane } from './web/src/worker_pool.js';
+import { handleMessage } from './web/src/worker_inference.js';
 import { planPipelineDAG } from './web/src/pipeline_studio.js';
 
 // 1. 2-lane routing & low-memory collapse
@@ -92,6 +93,49 @@ try {
   hashFailed = String(err.message).includes('ERR_HASH_MISMATCH');
 }
 if (!hashFailed) { console.error('Tampered shard was not rejected'); process.exit(7); }
+
+// Missing or empty sha256 must fail closed BEFORE reading/fetching any bytes
+let fetchCalledOnMissing = false;
+const storeMissing = new ModelStore({
+  fetchFn: async () => { fetchCalledOnMissing = true; return new Response(goodBytes, { status: 200 }); },
+});
+for (const badSha of [undefined, null, '', 'not-a-hex-digest']) {
+  let rejectedMissing = false;
+  try {
+    await storeMissing.fetchVerifiedShard({ name: 'unsigned.onnx', sha256: badSha, mirrors: ['https://mirror2.valid/unsigned.onnx'] });
+  } catch (err) {
+    rejectedMissing = String(err.message).includes('ERR_HASH_MISSING');
+  }
+  if (!rejectedMissing || fetchCalledOnMissing) {
+    console.error('Missing/invalid sha256 bypassed verification:', badSha, fetchCalledOnMissing);
+    process.exit(9);
+  }
+}
+
+// Worker inference must reject unsupported request types and missing-shard LOAD_MODEL instead of posting DONE
+for (const unsupported of ['RUN_EAR_CHUNK', 'RUN_SENSE', 'RUN_READ_OCR', 'UNKNOWN_OP']) {
+  const posted = [];
+  let rejected = false;
+  try {
+    await handleMessage({ type: unsupported, reqId: 42 }, (m) => posted.push(m), storeMissing);
+  } catch (err) {
+    rejected = String(err.message).includes('ERR_UNSUPPORTED_REQUEST');
+  }
+  if (!rejected || posted.some((m) => m.type === 'DONE')) {
+    console.error('Unsupported worker request was not rejected:', unsupported, posted);
+    process.exit(10);
+  }
+}
+let loadMissingRejected = false;
+try {
+  await handleMessage({ type: 'LOAD_MODEL', reqId: 43, modelId: 'sense' }, () => {}, storeMissing);
+} catch (err) {
+  loadMissingRejected = String(err.message).includes('ERR_INVALID_SHARD');
+}
+if (!loadMissingRejected) {
+  console.error('LOAD_MODEL without shard was not rejected');
+  process.exit(11);
+}
 
 // 4. Pipeline DAG presets
 const dag = planPipelineDAG('document_reader');

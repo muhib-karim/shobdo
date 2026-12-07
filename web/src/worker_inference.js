@@ -12,8 +12,8 @@ const store = new ModelStore();
 const cancelled = new Set();
 let epInfo = { ep: "wasm-simd", threads: 1, reason: null };
 
-async function handleMessage(msg) {
-  const { type, reqId } = msg;
+export async function handleMessage(msg, post = (payload) => self.postMessage(payload), modelStore = store) {
+  const { type, reqId } = msg || {};
   if (type === "CANCEL") {
     cancelled.add(msg.targetReqId);
     return;
@@ -24,9 +24,9 @@ async function handleMessage(msg) {
       crossOriginIsolated: Boolean(msg.crossOriginIsolated),
     });
     if (epInfo.reason) {
-      self.postMessage({ type: "BACKEND_NOTICE", reqId, ts: Date.now(), ...epInfo });
+      post({ type: "BACKEND_NOTICE", reqId, ts: Date.now(), ...epInfo });
     }
-    self.postMessage({ type: "INIT_OK", reqId, ts: Date.now(), ...epInfo });
+    post({ type: "INIT_OK", reqId, ts: Date.now(), ...epInfo });
     return;
   }
   if (type === "RUN_VOICE_STREAM") {
@@ -34,25 +34,26 @@ async function handleMessage(msg) {
     for (let i = 0; i < chunks.length; i++) {
       if (cancelled.has(reqId)) return;
       const ph = phonemize(chunks[i], "phonological", { rules: "v2", schema: 1, normalize: true });
-      self.postMessage({
+      post({
         type: "VOICE_CHUNK", reqId, ts: Date.now(),
         chunkIdx: i, isFinal: i === chunks.length - 1, tokens: ph.symbols, ids: ph.ids,
       });
     }
-    self.postMessage({ type: "DONE", reqId, ts: Date.now(), modelId: "voice", metrics: { chunks: chunks.length } });
+    post({ type: "DONE", reqId, ts: Date.now(), modelId: "voice", metrics: { chunks: chunks.length } });
     return;
   }
   if (type === "LOAD_MODEL") {
     const shard = msg.shard;
-    if (shard) {
-      await store.fetchVerifiedShard(shard, {
-        onProgress: (p) => self.postMessage({ type: "DOWNLOAD_PROGRESS", reqId, ts: Date.now(), modelId: msg.modelId, ...p }),
-      });
+    if (!shard || typeof shard !== "object") {
+      throw new Error("ERR_INVALID_SHARD: LOAD_MODEL requires a shard descriptor with a SHA-256 digest");
     }
-    self.postMessage({ type: "MODEL_READY", reqId, ts: Date.now(), modelId: msg.modelId, sha256Verified: true });
+    await modelStore.fetchVerifiedShard(shard, {
+      onProgress: (p) => post({ type: "DOWNLOAD_PROGRESS", reqId, ts: Date.now(), modelId: msg.modelId, ...p }),
+    });
+    post({ type: "MODEL_READY", reqId, ts: Date.now(), modelId: msg.modelId, sha256Verified: true });
     return;
   }
-  self.postMessage({ type: "DONE", reqId, ts: Date.now(), modelId: msg.modelId || "unknown", metrics: {} });
+  throw new Error(`ERR_UNSUPPORTED_REQUEST: Unsupported worker inference request type "${String(type || "unknown")}"`);
 }
 
 if (typeof self !== "undefined" && typeof self.addEventListener === "function") {
