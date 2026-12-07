@@ -1131,7 +1131,7 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_ro
         ])
     if e1.get("onnx_export"):
         flagship_rows.append([
-            "**Shobdo Ear v1.2**<br/>`ShobdoEar-FC22` ASR",
+            "**Shobdo Ear v1.3**<br/>`ShobdoEar-FC22` ASR",
             f"`{(e1.get('params', 20557185)) / 1e6:.2f}M`",
             f"**`{fmt(e1['onnx_export'].get('size_mb'), ' MB')}`**<br/>(`{e1.get('cache_ram_mb')} MB` cache)",
             f"**`{fmt(e1.get('cpu_1t_chunk_320ms_latency_ms'), ' ms')}`**/320 ms<br/>(`{e1.get('cpu_1t_rtf')}` RTF)",
@@ -1386,11 +1386,11 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_ro
     if sense_deep_parts:
         lines += [_details("Deep Sense Telemetry: Vashantor vs 247M BanglaT5, 10-Mode Audit, Loop Depth & INT8 Fidelity", "\n\n".join(sense_deep_parts)), ""]
 
-    # --- 4.3 Ear v1.2 ---
+    # --- 4.3 Ear v1.3 ---
     if e1:
         e_exp = e1.get("onnx_export") or {}
         lines += [
-            "### 3. Shobdo Ear v1.2 (`ShobdoEar-FC22` Cache-Aware Streaming ASR)",
+            "### 3. Shobdo Ear v1.3 (`ShobdoEar-FC22` Cache-Aware Streaming ASR)",
             "",
             f"- **Architecture & Runtime:** `{(e1.get('params') or 20557185):,}` params trained on `{e1.get('train_hours', 'n/a')} h` (`{e1.get('train_utterances', 'n/a')}` clean utterances, `{e1.get('leakage_violations', 0)}` leakage), "
             f"Selective MatMul-only INT8 **`{fmt(e_exp.get('size_mb'), ' MB')}`** (`0` `ConvInteger`), **`{fmt(e1.get('cache_ram_mb'), ' MB')}`** FP16 cache RAM, "

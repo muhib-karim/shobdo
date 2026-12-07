@@ -1,6 +1,6 @@
 # Shobdo Architecture Deep Dive (`v1.0.0`)
 
-> **Complete engineering, mathematical, and ONNX runtime blueprint of all four Shobdo Edge-AI engines: Voice v2.0, Sense v2.0, Ear v1.2 (`ShobdoEar-FC22`), and Read v2.0 (`DBNet-Lite` + `SVTR-LCNet`).**
+> **Complete engineering, mathematical, and ONNX runtime blueprint of all four Shobdo Edge-AI engines: Voice v2.0, Sense v2.0, Ear v1.3 (`ShobdoEar-FC22`), and Read v2.1 (`DBNet-Lite` + `SVTR-LCNet`).**
 
 Every tensor name, shape, dtype, parameter count, quantization exclusion rule, and parity threshold below is verified directly against the committed source code (`shobdo_voice/`, `shobdo_sense/`, `shobdo_ear/`, `shobdo_read/`, `shobdo/`, `web/src/`, `packages/`, `android/shobdo-android/`) and live release telemetry ([`results/telemetry/wave_c_release_eval.json`](../results/telemetry/wave_c_release_eval.json)).
 
@@ -24,9 +24,9 @@ Every shipped Shobdo v1.0.0 ONNX artifact obeys five fail-closed deployment inva
 | `shobdo-voice-v2-pro-int8.onnx` | `9,947,394` | **9.95** | `2,833` | `0` | `0` | `0` | Safe-INT8 (`MatMul` QUInt8; 6 DSP nodes FP32) |
 | `shobdo-sense-encoder-int8.onnx` | `21,157,960` | **21.16** | `4,770` | `0` | `0` | `0` | Pure-INT8 (`MatMul` per-channel QUInt8 + dedup) |
 | `shobdo-sense-decoder-int8.onnx` | `26,973,260` | **26.97** | `2,287` | `0` | `0` | `0` | Pure-INT8 (`MatMul` QUInt8 + tied `tgt_emb` rewrite) |
-| `shobdo-ear-fc22-int8.onnx` | `23,305,558` | **23.31** | `2,802` | `0` | `0` | `0` | Selective INT8 (`MatMul` QUInt8; `ctc_head`/`sc_backproj` FP32) |
+| `shobdo-ear-fc22-int8.onnx` | `23,306,397` | **23.31** | `2,802` | `0` | `0` | `0` | Selective INT8 (`MatMul` QUInt8; `ctc_head`/`sc_backproj` FP32) |
 | `shobdo-read-det-int8.onnx` | `1,505,779` | **1.51** | `105` | `0` | `0` | `0` | Clean FP32 Conv2d FPN (universal zero-`ConvInteger`) |
-| `shobdo-read-rec-int8.onnx` | `4,688,970` | **4.69** | `341` | `0` | `0` | `0` | Selective INT8 (`MatMul` QUInt8; `SGMHead` stripped) |
+| `shobdo-read-rec-int8.onnx` | `4,688,968` | **4.69** | `341` | `0` | `0` | `0` | Selective INT8 (`MatMul` QUInt8; `SGMHead` stripped) |
 
 ```mermaid
 flowchart LR
@@ -36,7 +36,7 @@ flowchart LR
         TXT["Bangla / Banglish / Dialect Text"]
     end
 
-    subgraph E1["Engine 3: Shobdo Ear v1.2 (23.31 MB)"]
+    subgraph E1["Engine 3: Shobdo Ear v1.3 (23.31 MB)"]
         EAR_FE["Windowed-Sinc FIR + 80-Bin Log-Mel"]
         EAR_NET["8x Causal Stem (cache_s1..s3)<br/>14L FastConformer + Causal ALiBi + SC-CTC"]
         EAR_DEC["CTC Prefix Beam-8 + route_to_sense_mode()"]
@@ -178,7 +178,7 @@ Three ONNX graph transforms in `shobdo_sense/export.py` bring the `45.26M`-param
 
 ---
 
-## 4. Engine 3: Shobdo Ear v1.2 (`ShobdoEar-FC22` Streaming FastConformer + Beam-8)
+## 4. Engine 3: Shobdo Ear v1.3 (`ShobdoEar-FC22` Streaming FastConformer + Beam-8)
 
 ### 4.1 Causal Audio Front-End & Exact Parity
 `shobdo_ear/frontend.py` and `web/src/ear_frontend.js` implement an identical DSP pipeline locked to `tests/fixtures/ear_mel_golden.bin` (`max_abs_err <= 1e-4`):

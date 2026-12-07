@@ -499,12 +499,16 @@ def sync_web_metrics_v2(telemetry: dict[str, Any], repo_root: Path, check_only: 
     s2 = telemetry.get("sense_v2") or {}
     e1 = telemetry.get("ear_v1") or {}
     r1 = telemetry.get("read_v1") or {}
+    e1_compact = {
+        k: v for k, v in e1.items()
+        if k not in ("ctc_confidence_histograms", "benchmarks_streaming_int8_beam8_lm", "benchmarks_fp32_beam8")
+    }
     inside_v2: dict[str, Any] = {
         "schema_version": 2,
         "voice": (telemetry.get("inside") or {}),
         "voice_v2": v2,
         "sense_v2": s2,
-        "ear_v1": e1,
+        "ear_v1": e1_compact,
         "read_v1": r1,
         "voice_v2_interp": (v2.get("voice_v2_verification") or {}).get("interpretability") or {},
         "sense_v2_interp": s2.get("interpretability") or {},

@@ -2,9 +2,9 @@
   <img src="charts/shobdo_hero_banner.svg" alt="Shobdo v1.0.0 Research Atlas Banner" width="100%" />
 </p>
 
-# Shobdo Research Atlas (`v1.0.0` / Read `v2.1`)
+# Shobdo Research Atlas (`v1.0.0` / Ear `v1.3` / Read `v2.1`)
 
-> **A visual, telemetry-grounded scientific compendium of clean-room Apache-2.0 four-modality Bangla Edge-AI: Voice TTS, Sense 10-Mode NLP, Ear Streaming ASR, and Read v2.1 Bangla OCR.**
+> **A visual, telemetry-grounded scientific compendium of clean-room Apache-2.0 four-modality Bangla Edge-AI: Voice TTS, Sense 10-Mode NLP, Ear v1.3 Streaming ASR, and Read v2.1 Bangla OCR.**
 
 Every numerical result in this atlas is drawn verbatim from committed live telemetry ([`web/assets/metrics.json`](../web/assets/metrics.json), [`results/telemetry/bench_v2.json`](../results/telemetry/bench_v2.json), [`results/telemetry/read_v1.json`](../results/telemetry/read_v1.json), [`results/telemetry/live_showcase_v1.json`](../results/telemetry/live_showcase_v1.json), [`results/telemetry/chain_calibration_v1.json`](../results/telemetry/chain_calibration_v1.json), [`results/telemetry/interp_deep_v1.json`](../results/telemetry/interp_deep_v1.json), [`results/telemetry/statistical_audit_v1.json`](../results/telemetry/statistical_audit_v1.json), [`results/telemetry/redteam_audit_v1.json`](../results/telemetry/redteam_audit_v1.json), [`web/assets/inside_data.json`](../web/assets/inside_data.json), and [`autoresearch/results.tsv`](../autoresearch/results.tsv)). For playable `.wav` audio, raw OCR strips, unedited 10-mode outputs, and CLI diagnostics, pair this atlas with the **[Live Outputs Showcase](SHOWCASE_OUTPUTS.md)**, **[Architecture Deep Dive](ARCHITECTURE_DEEP_DIVE.md)**, **[Shobdo-Bench v2.0 Guide](SHOBDO_BENCH.md)**, and **[Technical Report](TECHNICAL_REPORT.md)**.
 
@@ -29,7 +29,7 @@ Bengali (`বাংলা`) is spoken by **270M+ people** across Bangladesh (`bn
 | :--- | :--- | ---: | ---: | ---: | :--- | :--- |
 | **Voice TTS** | `shobdo-voice-v2-{pro,lite}-int8.onnx` | `4.64M` / `3.97M` | **`9.95 MB`** / **`9.13 MB`** | **`28.37x`** / **`42.01x`** RT | **`5.00%`** / **`6.02%`** PER (`N=160`, 4 `bn-IN`+`bn-BD` voices) | Beats held-out human studio recordings (`10.54%` PER; `bn-BD` `12.84%`) |
 | **Sense NLP** | `shobdo-sense-{encoder,decoder}-int8.onnx` | `45.26M` | **`48.13 MB`** (`21.16 + 26.97 MB`) | **`90.2 tok/s`** | **`86.00%`** Vashantor 5-Region ID; `<punct>` **`2.32%`** CER; Rambler WER `15.98% -> 9.66%` | `5.5x` fewer params and `~20.8x` smaller than `247M` BanglaT5 (`~1 GB`) |
-| **Ear ASR** | `shobdo-ear-fc22-int8.onnx` | `20.56M` | **`23.31 MB`** (`1.01 MB` cache) | **`8.44 ms`** / 320 ms (`0.0267` RTF) | Stream Beam-8 CER **`12.44%`** (`bn-IN`), **`16.59%`** (`bn-BD`), **`46.14%`** (FLEURS OOD) | `1.72e-05` stream-vs-offline parity; `0 ConvInteger`; `-24.28 pp` over Ear v1.0 |
+| **Ear ASR (`v1.3`)** | `shobdo-ear-fc22-int8.onnx` (`EXP-EAR-007`) | `20.56M` | **`23.31 MB`** (`1.01 MB` cache) | **`9.33 ms`** / 320 ms (`0.0296` RTF) | Stream Beam-8 CER **`9.49%`** (`bn-IN`), **`10.90%`** (`bn-BD`, WER `29.21%`), **`34.05%`** (FLEURS OOD) | `1.72e-05` stream-vs-offline parity; `0 ConvInteger`; `-29.97 pp` over Ear v1.0 (`-5.69 pp` over v1.2 `EXP-EAR-004`) |
 | **Read OCR (`v2.1`)** | `shobdo-read-{det,rec}-int8.onnx` (`EXP-READ-004`) | `3.09M` (train) | **`6.19 MB`** (`1.51 + 4.69 MB`) | **`154.59 ms`** / 10-line page | Printed **`2.02%`** (`+0.01 pp` INT8), Wild Camera **`7.33%`**, UI **`1.75%`**, SynTest **`4.14%`**, `BN-HTRd` **`19.89%`** | Beats live `Tesseract 5 ben` (`12.85%`, `21.02%`, `16.20%`, `50.08%`, `60.48%`) at `7.2x-11.1x` lower latency |
 
 **Statistical Quantization & Pareto Audit (`results/telemetry/statistical_audit_v1.json`):** Across all **10 matched FP32-vs-INT8 tasks** spanning Voice, Sense, and Read v2.1, an exact $2^{10}$ paired permutation test confirms **zero statistically significant quantization degradation** (`mean drift = +0.029 pp`, 95% bootstrap CI `[-0.037, +0.102] pp`, **`p = 0.5000`**, max absolute drift `0.28 pp <= 0.50 pp`). Across 3D Size-Latency-Error Pareto frontiers (`results/telemetry/interp_deep_v1.json`), **`6/6` (`100%`)** shipped Shobdo models sit on the Pareto frontier while dominating **`8/9` (`88.89%`)** published external baselines.
@@ -38,7 +38,7 @@ Bengali (`বাংলা`) is spoken by **270M+ people** across Bangladesh (`bn
   <img src="charts/v2_live_outputs_gallery.svg" alt="Shobdo v1.0.0 Live Unedited Four-Modality Model Outputs Gallery" width="100%" />
 </p>
 
-*Above: Unedited 1-thread CPU ONNX Runtime outputs across all four modalities captured verbatim in [`results/telemetry/live_showcase_v1.json`](../results/telemetry/live_showcase_v1.json) (`dry_run: false`, `33.53 s` end-to-end). See [`docs/SHOWCASE_OUTPUTS.md`](SHOWCASE_OUTPUTS.md) for playable `.wav` samples, raw OCR crops, and honest mode-by-mode failure diagnostics.*
+*Above: Unedited 1-thread CPU ONNX Runtime outputs across all four modalities captured verbatim in [`results/telemetry/live_showcase_v1.json`](../results/telemetry/live_showcase_v1.json) (`dry_run: false`, `40.51 s` end-to-end). See [`docs/SHOWCASE_OUTPUTS.md`](SHOWCASE_OUTPUTS.md) for playable `.wav` samples, raw OCR crops, and honest mode-by-mode failure diagnostics.*
 
 <p align="center">
   <img src="charts/v2_multimodal_pipeline.svg" alt="Shobdo v1.0 Unified Four-Modality Offline Pipeline" width="100%" />
@@ -89,7 +89,7 @@ Weight-spectrum profiling (`EXP-INTERP-001`, [`results/telemetry/interp_deep_v1.
   <img src="charts/v2_live_voice_spectrogram.svg" alt="Shobdo Voice v2.0 Live 24 kHz Waveform, Mel-Spectrogram and F0 Pitch Contours across 4 Speakers" width="100%" />
 </p>
 
-*Live 1-thread CPU 24 kHz `.wav` specimens generated by `shobdo-voice-v2-pro-int8.onnx` ([`results/telemetry/live_showcase_v1.json`](../results/telemetry/live_showcase_v1.json)): [voice_bd_female.wav](samples/audio/voice_bd_female.wav) (`3.541 s`, `82.55 ms`, `42.9x` RT, mean F0 `287.9 Hz`), [voice_bd_male.wav](samples/audio/voice_bd_male.wav) (`4.441 s`, `117.19 ms`, `37.9x` RT, `129.1 Hz`), [voice_in_female.wav](samples/audio/voice_in_female.wav) (`3.047 s`, `96.40 ms`, `31.6x` RT, `218.5 Hz`), and [voice_in_male.wav](samples/audio/voice_in_male.wav) (`3.483 s`, `110.20 ms`, `31.6x` RT, `148.6 Hz`).*
+*Live 1-thread CPU 24 kHz `.wav` specimens generated by `shobdo-voice-v2-pro-int8.onnx` ([`results/telemetry/live_showcase_v1.json`](../results/telemetry/live_showcase_v1.json)): [voice_bd_female.wav](samples/audio/voice_bd_female.wav) (`3.541 s`, `114.16 ms`, `31.0x` RT, mean F0 `288.1 Hz`), [voice_bd_male.wav](samples/audio/voice_bd_male.wav) (`4.442 s`, `182.28 ms`, `24.4x` RT, `129.1 Hz`), [voice_in_female.wav](samples/audio/voice_in_female.wav) (`3.049 s`, `160.83 ms`, `19.0x` RT, `219.0 Hz`), and [voice_in_male.wav](samples/audio/voice_in_male.wav) (`3.482 s`, `256.44 ms`, `13.6x` RT, `148.5 Hz`).*
 
 #### Mechanistic Discovery: The Acoustic Attention Paradox
 Direct 22-point sublayer bypass lesions on 40 held-out Bengali sentences (`web/assets/inside_data.json`) revealed a stark `7.2x` functional asymmetry: disabling **all 5 acoustic self-attention blocks** (`741,120` weights = `16.4%` of total parameters) increases PER by only **`+1.28%`** (`10.99% -> 12.27%`), whereas disabling Conv+FFN in just Acoustic blocks 1-3 spikes PER by **`+9.23%`** (`10.99% -> 20.22%`). This directly motivated `Config(acoustic_attention=False)` (`shobdo-voice-lite` SE-FiLM, replacing acoustic attention with zero-init dilated depthwise convolutions `(2,4,8,4,2)` and O(T) masked global SE FiLM). Conversely, Voice v2.0 lesions (`n=60`) proved token-encoder self-attention carries phonetic place contrast: muting encoder attention drops `ড` (`retroflex_d`) accuracy by **`-35.30 pp`** (`88.24% -> 52.94%`) even when aggregate PER barely moves.
@@ -140,7 +140,7 @@ Probing Sense v2.0's 8-layer Flan-T5 decoder across `N=239` live cross-attention
 
 ---
 
-### 2.3 Shobdo Ear v1.2 (`ShobdoEar-FC22`): Cache-Aware Streaming FastConformer ASR
+### 2.3 Shobdo Ear v1.3 (`ShobdoEar-FC22`, `EXP-EAR-007`): Cache-Aware Streaming FastConformer ASR
 
 Shobdo Ear solves real-time offline Bangla + Banglish speech recognition inside `<25 MB` with zero `ConvInteger` ops and **`1.01 MB`** fixed FP16 streaming cache RAM.
 
@@ -153,7 +153,7 @@ At intermediate layers $\ell \in \{5, 10\}$, **Self-Conditioned CTC (SC-CTC)** p
 
 $$\mathbf{p}^{(\ell)} = \operatorname{softmax}\!\left(W_{\text{ctc}}\operatorname{RMSNorm}(\mathbf{h}^{(\ell)})\right), \qquad \mathbf{h}^{(\ell)} \leftarrow \mathbf{h}^{(\ell)} + W_{\text{sc}} \mathbf{p}^{(\ell)}$$
 
-Trained for `18,000` steps over **`74.52 hours`** of strictly anti-leaked clean-room speech (`SUBAK.KO` `59.02 h` + `IndicTTS` `18.46 h` + `Ben-10` `0.51 h`, `32,825` utterances, `0` leakage violations) with SpeedPerturb (`0.9-1.1x`), SNR jitter, SpecAugment, and `EMA 0.999`, `EXP-EAR-004` achieves **`1.72e-05`** max numerical error between chunked 320 ms streaming and full-utterance inference, cutting `SUBAK.KO` streaming INT8 CER by **`-24.28 pp`** (`40.87% -> 16.59%`) and `IndicTTS` by **`-17.18 pp`** (`29.62% -> 12.44%`) at **`8.44 ms` / 320 ms chunk (`0.0267` RTF)** in **`23.31 MB`**. Zero-dependency shallow fusion via `CompactBigramLM` ([`shobdo_ear/lm_rescore.py`](../shobdo_ear/lm_rescore.py), `<300 KB` Kneser-Ney/add-k JSON) further supports CTC prefix beam rescoring (`ctc_prefix_beam_with_lm`), cutting `bd_female` Voice->Ear round-trip CER from `20.00% -> 13.33%` (`-6.67 pp`) in live showcase telemetry (`bd_male` reaches `5.56%` CER at `0.0186` RTF).
+After `EXP-EAR-004` (`v1.2`, `74.52 h`) introduced the 3-stage causal stem caches (`1.72e-05` parity) and cut `SUBAK.KO` streaming CER from `40.87% -> 16.59%`, **`EXP-EAR-007` (`KEEP`, shipped Ear v1.3)** applied the step-0 RIR collapse lesson from `EXP-EAR-005` (`rir_prob = 0.0`, `lr = 1.5e-3`, `spec_aug_start = 1200`, adaptive SpecAugment v2, `EMA 0.999`), scaled strictly anti-leaked clean-room speech to **`93.54 hours`** (`40,906` utterances across 36 `SUBAK.KO` shards `76.12 h` + `IndicTTS` `18.46 h` + `Ben-10` `0.64 h` + `5%` Voice v2.0 synthetic replay, **`0` leakage violations**), and trained for `21,645` steps (`best_val_wer = 28.28%`). Inside the exact same **`23.31 MB`** (`23,306,397 B`, `0 ConvInteger`, `1.72e-05` parity) envelope at **`9.33 ms` / 320 ms chunk (`0.0296` RTF)**, Ear v1.3 shattered `EXP-EAR-004` across all three held-out splits: `SUBAK.KO` **`16.59% -> 10.90%`** (**`-5.69 pp`**, `34.3%` relative cut; WER **`44.61% -> 29.21%`**), `IndicTTS` **`12.44% -> 9.49%`** (**`-2.95 pp`**, sub-10% CER), and zero-shot `FLEURS-bn` **`46.14% -> 34.05%`** (**`-12.09 pp`**). Optional post-beam N-best WER rescoring via `CompactBigramLM` ([`shobdo_ear/lm_rescore.py`](../shobdo_ear/lm_rescore.py), `259.27 KB` de-leaked `web/models/shobdo-ear-lm-v1.json`) further supports sub-millisecond decoding refinement; in live Voice->Ear round-trip telemetry (`live_showcase_v1.json`), `bd_male` reaches `8.33%` CER (`0.0344` RTF), `bd_female` drops to `13.33%` CER (`0.938` confidence), and `CompactBigramLM` cuts `in_female` CER from `23.53% -> 20.59%` (`-2.94 pp`).
 
 <p align="center">
   <img src="charts/v2_ear_footprint.svg" alt="Shobdo Ear FC22 footprint and held-out CER/WER" width="92%" />
@@ -185,7 +185,7 @@ Bengali OCR fails under generic Latin pipelines for two geometric reasons: upper
   <img src="charts/v2_live_ocr_gallery.svg" alt="Shobdo Read v2.1 Live Bangla OCR Visual Gallery with Embedded Real PNG Line Strips" width="100%" />
 </p>
 
-*Above: Actual base64-encoded PNG line crops processed live on 1 CPU thread by Read v2.1 (`live_showcase_v1.json`): **`0.00%` CER** on Crisp UI (`12.59 ms`) and Dark Inverted Low-Contrast Adversarial Scan (`12.07 ms`), and **`2.78%` CER** on Serif Print (`15.62 ms`) and Wild-Camera Stress (`12.79 ms`), all bypassing Sense repair at `0 ms` (`conf = 0.9353-0.9856`).*
+*Above: Actual base64-encoded PNG line crops processed live on 1 CPU thread by Read v2.1 (`live_showcase_v1.json`): **`0.00%` CER** on Crisp UI (`17.44 ms`) and Dark Inverted Low-Contrast Adversarial Scan (`16.44 ms`), and **`2.78%` CER** on Serif Print (`20.96 ms`) and Wild-Camera Stress (`17.31 ms`), all bypassing Sense repair at `0 ms` (`conf = 0.9353-0.9856`).*
 
 ---
 
@@ -214,10 +214,10 @@ Unconditional cross-modal chaining (`Ear -> Sense <fix>` or `Read -> Sense <fix>
 | :---: | :--- | :---: | :--- |
 | **1** | `phonology_and_normalization` | `ok` | `12/12` Phonology v2 probes · `3/3` 10-stage `shobdo_norm` probes |
 | **2** | `tts_quality_and_safe_int8` | `ok` | Alignment `75.83% -> 78.75%` · Pro Safe-INT8 `9.95 MB` **`5.00%`** PER · Lite `9.13 MB` **`6.02%`** PER (Human `10.54%`) |
-| **3** | `asr_streaming_ear` | `ok` | `23.31 MB` INT8 (`1.01 MB` cache, `8.44 ms`/chunk, `0.0267` RTF) · Stream Beam-8 CER IndicTTS **`12.44%`**, SUBAK **`16.59%`** |
+| **3** | `asr_streaming_ear` | `ok` | `23.31 MB` INT8 (`1.01 MB` cache, `9.33 ms`/chunk, `0.0296` RTF) · Stream Beam-8 CER IndicTTS **`9.49%`**, SUBAK **`10.90%`**, FLEURS **`34.05%`** |
 | **4** | `sense_multitask_and_dialects` | `ok` | `48.13 MB` Pure-INT8 (`90.2 tok/s`) · Loop-2 ID **`85.73%`** · Vashantor **`86.00%`** · `<punct>` **`2.32%`** CER |
 | **5** | `ocr_bangla_read` | `ok` | `EXP-READ-004` `6.19 MB` INT8 (`154.59 ms`/page) · Printed **`2.02%`**, Wild Camera **`7.33%`**, UI **`1.75%`**, SynTest **`4.14%`**, `BN-HTRd` **`19.89%`** |
-| **6** | `speech_to_speech_chain` | `ok` | `5/5` `route_to_sense_mode` probes · `8.44 ms` Ear chunk + `80.57 MB` combined 3-model INT8 |
+| **6** | `speech_to_speech_chain` | `ok` | `5/5` `route_to_sense_mode` probes · `9.33 ms` Ear chunk + `80.57 MB` combined 3-model INT8 |
 | **7** | `image_to_speech_chain` | `ok` | Confidence + NFC gate + `16 MP` / `10 MB` caps verified · `15.32 MB` Read+Voice INT8 · Wave C `92.0%` print bypass (`54.11 ms/line`) |
 | **8** | `edge_quant_and_size_caps` | `ok` | `all_shards_under_30mb: true` · Max shard **`26.97 MB < 30 MB`** · `0 ConvInteger` across all 7 ONNX shards |
 | **9** | `cross_modal_calibration` | `ok` | `EXP-CHAIN-001` (`700` items, `140` live grid cells): `(tau=0.60, rho=0.08)` recovers **`-3.93 pp`** mean CER (`p=0.001` all 4 splits) |
@@ -228,7 +228,7 @@ Unconditional cross-modal chaining (`Ear -> Sense <fix>` or `Read -> Sense <fix>
 Shobdo ships a dedicated 10-category adversarial test suite ([`eval/redteam_suite.py`](../eval/redteam_suite.py)) covering Unicode NFC/nukta/ZWNJ spoofing, 15 dense juktakkhor & loanword coda phonology traps, South-Asian Taka/date/`>10k`-char ReDoS overflow, SSML XXE/nesting injection, `CalibratedRepairGuard` loop/script/tag-leak rejection (while preserving legitimate 2x Bengali reduplication like `ধীরে ধীরে`), Ear silence/DC/clipping/0 dB noise safety, Read `16 MP`/`10 MB`/`1x1`/inverted-polarity guardrails, Sense code-mix & 200-token streaming boundary stress, cross-modal round-trip invariants, and SHA-256 + `0 ConvInteger` + frozen blocklist integrity:
 
 - **Local Pure-Python Hardened Audit (`eval.redteam_suite.run_pure_python_redteam_audit('.')`):** **`107/107` cases PASS (`100.0%`) across all `10/10` categories with `0` open advisories** after immediately hardening both advisories discovered in the initial snapshot: (1) ISO `YYYY-MM-DD` date expansion (`2026-12-07 -> সাতই ডিসেম্বর দুই হাজার ছাব্বিশ`) in `shobdo_norm/rules.py` + `web/src/normalizer.js`, and (2) SSML `rate` clamping to `[0.25, 2.5]`, non-finite `NaN`/`Inf` rejection, and `break_ms <= 5000 ms` capping in `shobdo_voice/ssml.py` + `web/src/ssml.js`.
-- **Live Colab v1.0.0 ONNX Stress Snapshot ([`results/telemetry/redteam_audit_v1.json`](../results/telemetry/redteam_audit_v1.json)):** **`119/119` (`100.0%`) shipped v1.0.0 ONNX & security stress cases PASS across all `10/10` categories with `0` failures and `0` open advisories** (`98/98` functional + live-ONNX attacks across Ear/Read/Sense/Voice and `21/21` v2 shard SHA-256, `<30 MB`, `0 ConvInteger`, `0 MatMulNBits`, `0 SGM`, fingerprint, and blocklist checks in `3,245.01 ms`).
+- **Live Colab v1.0.0 ONNX Stress Snapshot ([`results/telemetry/redteam_audit_v1.json`](../results/telemetry/redteam_audit_v1.json)):** **`119/119` (`100.0%`) shipped v1.0.0 ONNX & security stress cases PASS across all `10/10` categories with `0` failures and `0` open advisories** (`98/98` functional + live-ONNX attacks across Ear/Read/Sense/Voice and `21/21` v2 shard SHA-256, `<30 MB`, `0 ConvInteger`, `0 MatMulNBits`, `0 SGM`, fingerprint, and blocklist checks in `5,153.72 ms`).
 
 ### 3.4 Zero-Friction Diagnostics & Profiling CLI (`shobdo doctor` / `bench` / `demo`)
 
@@ -240,7 +240,7 @@ Shobdo ships a dedicated 10-category adversarial test suite ([`eval/redteam_suit
 
 ## 4. The Karpathy AutoResearch Chronicle: How Negative Results Built the Frontier
 
-Shobdo operates under a strict fixed-budget **Karpathy AutoResearch** protocol ([`autoresearch/program.md`](../autoresearch/program.md), [`autoresearch/results.tsv`](../autoresearch/results.tsv)): every hypothesis specifies a commit SHA, GPU/CPU budget, edge size gate, and primary held-out metric, and is adjudicated strictly as `KEEP` or `DISCARD` with **zero cherry-picking**. Across **18 logged runs** (`2 BASELINE`, `8 KEEP`, `8 DISCARD`, `0 CRASH`; **`26.76 compute-hours`** across NVIDIA L4, Tesla T4, and Colab CPU), all eight `DISCARD` experiments stayed in the ledger because each negative result exposed a root cause that directly shaped the shipped frontier.
+Shobdo operates under a strict fixed-budget **Karpathy AutoResearch** protocol ([`autoresearch/program.md`](../autoresearch/program.md), [`autoresearch/results.tsv`](../autoresearch/results.tsv)): every hypothesis specifies a commit SHA, GPU/CPU budget, edge size gate, and primary held-out metric, and is adjudicated strictly as `KEEP` or `DISCARD` with **zero cherry-picking**. Across **19 logged runs** (`2 BASELINE`, `9 KEEP`, `8 DISCARD`, `0 CRASH`; **`29.15 compute-hours`** across NVIDIA L4, Tesla T4, and Colab CPU), all eight `DISCARD` experiments stayed in the ledger because each negative result exposed a root cause that directly shaped the shipped frontier.
 
 <p align="center">
   <img src="charts/v2_autoresearch_trajectory.svg" alt="Karpathy AutoResearch Trajectory across all 4 tracks" width="100%" />
@@ -251,11 +251,15 @@ flowchart TD
     subgraph EAR["Ear ASR Track (Primary: SUBAK Stream INT8 CER)"]
         E1["EXP-EAR-001 [DISCARD]<br/>Post-LN 14L FastConformer<br/>CTC blank collapse @ step 7k (100% CER)"]
         E2["EXP-EAR-002 [KEEP]<br/>Pre-Norm + Causal ALiBi + RMSNorm stem<br/>Blank bias -1.0 -> 40.87% CER (+19.8pp stream gap)"]
-        E4["EXP-EAR-004 [KEEP - FRONTIER]<br/>3-Stage Stem Caches + cache_len Mask + 74.52h<br/>SpeedPerturb/EMA + Beam-8 -> 16.59% CER (23.31 MB)"]
+        E4["EXP-EAR-004 [KEEP]<br/>3-Stage Stem Caches + cache_len Mask + 74.52h<br/>SpeedPerturb/EMA + Beam-8 -> 16.59% CER (23.31 MB)"]
         E5["EXP-EAR-005 [DISCARD]<br/>Step-0 log-mel RIR + SpecAug v2 cold-start<br/>CTC blank collapse @ step 8.75k (99.96% val CER)"]
+        E6["EXP-EAR-006 [DISCARD]<br/>259.3 KB CompactBigramLM 15-cell ablation (N=600)<br/>N-best cuts WER (-1.01pp IndicTTS); step SF hurts CER"]
+        E7["EXP-EAR-007 [KEEP - FRONTIER]<br/>RIR-Free + 93.54h (40,906 utts + 5% Voice replay)<br/>SUBAK 10.90%, IndicTTS 9.49%, FLEURS 34.05% (23.31 MB)"]
         E1 -->|"Diagnosed Post-LN gradient blowup"| E2
         E2 -->|"Diagnosed stateless-stem chunk mismatch"| E4
-        E4 -->|"Motivated CompactBigramLM shallow fusion"| E5
+        E4 -->|"Exposed step-0 log-mel RIR collapse"| E5
+        E5 -->|"Isolated LM N-best rescoring ablation"| E6
+        E5 -->|"Removed step-0 RIR + scaled to 93.54h"| E7
     end
 
     subgraph READ["Read OCR Track (Primary: Printed INT8 CER)"]
@@ -287,22 +291,26 @@ flowchart TD
     end
 ```
 
-### Deep Post-Mortems of the Six Negative (`DISCARD`) Discoveries
+### Deep Post-Mortems of the Eight Negative (`DISCARD`) Discoveries
 
 1. **`EXP-EAR-001` (`DISCARD`, `val_cer = 100.00%` -> Unlocked `EXP-EAR-002` & `EXP-EAR-004`):**
    - *What failed:* A 14-layer Post-LN FastConformer stalled at CTC loss `5.76` by step 7,000 and collapsed completely onto `<blank>` predictions (`100%` CER).
-   - *Breakthrough engineered:* Switching to **Pre-Norm + `(2L)^{-1/2}` residual projection scaling + Causal ALiBi + causal channel `RMSNorm` inside the 8x stem + `ctc_head.bias[0] = -1.0`** broke blank collapse (`EXP-EAR-002`, `21.04%` FP32 `SUBAK.KO` CER), and adding `cache_s1..s3` + `cache_len` mask solved streaming parity in `EXP-EAR-004` (`1.72e-05` parity, **`16.59%` streaming Beam-8 CER**).
-2. **`EXP-EAR-005` (`DISCARD`, `val_cer = 99.96%` at step `8,750` -> Motivated `CompactBigramLM` Shallow Fusion):**
+   - *Breakthrough engineered:* Switching to **Pre-Norm + `(2L)^{-1/2}` residual projection scaling + Causal ALiBi + causal channel `RMSNorm` inside the 8x stem + `ctc_head.bias[0] = -1.0`** broke blank collapse (`EXP-EAR-002`, `21.04%` FP32 `SUBAK.KO` CER), and adding `cache_s1..s3` + `cache_len` mask solved streaming parity in `EXP-EAR-004` (`1.72e-05` parity, `16.59%` streaming Beam-8 CER).
+2. **`EXP-EAR-005` (`DISCARD`, `val_cer = 99.96%` at step `8,750` -> Unlocked RIR-Free `EXP-EAR-007` Ear v1.3):**
    - *What failed:* Cold-starting Ear v1.3 with step-0 log-mel exponential RIR reverberation + aggressive SpecAugment v2 plateaued in CTC blank collapse (`loss = 5.81`, `val_cer = 99.96%`), early-stopped at `1,682.9 s` to conserve GPU budget.
-   - *Lesson learned:* Heavy reverberation + masking from step 0 prevents early CTC alignment bootstrapping; acoustic augmentation must ramp only after clean alignment lock-in, while immediate decoding gains should use isolated `CompactBigramLM` shallow fusion (`shobdo_ear/lm_rescore.py`) over the shipped `EXP-EAR-004` frontier.
-3. **`EXP-READ-002` (`DISCARD`, Printed `2.56% -> 2.80%` -> Unlocked `EXP-READ-003` & `EXP-READ-004`):**
+   - *Breakthrough engineered:* Removing step-0 log-mel RIR (`rir_prob = 0.0`, `spec_aug_start = 1200`, `EMA 0.999`) and scaling clean-room speech to `93.54 h` (`40,906` utterances + `5%` Voice v2.0 replay) in **`EXP-EAR-007` (`KEEP`)** shattered `EXP-EAR-004` across every split (**`10.90%`** `SUBAK.KO`, **`9.49%`** `IndicTTS`, **`34.05%`** `FLEURS-bn`) inside `23.31 MB`.
+3. **`EXP-EAR-006` (`DISCARD` on default CER, `17.56%` `SUBAK.KO` -> Shipped Opt-In N-Best WER Rescorer):**
+   - *What happened:* Across a 15-cell N-best + top-2 step-shallow-fusion sweep (`N=600`, `0` leakage) with a clean-room `259.27 KB` `CompactBigramLM`, step-level shallow fusion degraded CER (`+0.19..+3.46 pp`) at `4.5-9x` latency, while post-beam N-best rescoring (`+0.23-0.44 ms/utt`) cut WER on all 3 splits (`IndicTTS -1.01 pp` `p = 0.033`, `SUBAK -0.54 pp`, `FLEURS -0.25 pp`). Logged honestly as `DISCARD` on primary CER while shipping `web/models/shobdo-ear-lm-v1.json` as opt-in N-best WER rescorer.
+4. **`EXP-READ-002` (`DISCARD`, Printed `2.56% -> 2.80%` -> Unlocked `EXP-READ-003` & `EXP-READ-004`):**
    - *What failed:* Expanding `SVTR-LCNet` from 2 to 3 `_GlobalBlock`s (`6.19 MB -> 7.01 MB`) and mixing `3,209` unfiltered `BN-HTRd` lines degraded printed CER (`2.56% -> 2.80%`) due to `598` misaligned handwritten pages and step-0 label noise.
    - *Breakthrough engineered:* Reverting to the lean 2-block `6.19 MB` architecture + exact-valley-match page filter (`3,208` verified lines) + multi-stage curriculum drove `EXP-READ-003` (`2.14%` print / `19.27%` `BN-HTRd`) and then `EXP-READ-004` Read v2.1 (**`2.02%` print**, **`7.33%` wild camera vs Tesseract `21.02%`**, **`154.59 ms`/page**).
-4. **`EXP-VOICE-002` (`DISCARD`, Pro Safe-INT8 `5.04%` vs `5.00%` -> Validated Multi-Speaker Diversity):**
+5. **`EXP-VOICE-002` (`DISCARD`, Pro Safe-INT8 `5.04%` vs `5.00%` -> Validated Multi-Speaker Diversity):**
    - *What failed:* Pure single-speaker `SUBAK.KO` (`d9`/`d1`, `218/227` clips) + decoupled GAN + boosted nasal/flap/margin + Tail SWA improved `bn-IN` (`5.87% -> 5.49%` Lite, `5.13% -> 5.07%` Pro) and `0.703 st` F0 error, but missed the `5.00%` L4 frontier (`5.04%`) due to the small `bn-BD` pool.
-5. **`EXP-VOICE-003` (`DISCARD`, Pro Safe-INT8 `6.95%` vs `5.00%` -> Exposed Cluster Dilution on T4):**
+6. **`EXP-VOICE-003` (`DISCARD`, Pro Safe-INT8 `6.95%` vs `5.00%` -> Exposed Cluster Dilution on T4):**
    - *What failed:* Expanding `bn-BD` female to 4 studios (`959` clips `d9+d12+c4+d3` + pure `d1` `bd_male` `289` clips, `9,738.1 s` T4) cut Lite FP32 PER to `5.76%` (`4.98%` Lite Safe-INT8, `bd_male 3.85%`), but diluted Pro-A Safe-INT8 (`6.95%`) under 5.6k T4 steps and triggered `lite_delta_per` (`+0.29`); `EXP-VOICE-001b` (`5.00%` Pro / `6.02%` Lite) remains the shipped frontier.
-6. **`EXP-SENSE-003` (`DISCARD`, Vashantor `18.17% -> 21.67%` -> Defined Sense v1.1 Warm-Start Protocol):**
+7. **`EXP-VOICE-004` (`DISCARD`, Pro Safe-INT8 `5.15%` vs `5.00%` -> Validated RFC-3629 UTF-8 ASR Decoding):**
+   - *What happened:* Scaling pure single-speaker `d9/d1` (`365/388` clips) to NVIDIA L4 with our RFC-3629 8-state UTF-8 `LogitsProcessor` + beam-3 loop retry achieved `0` `U+FFFD` replacement chars across both ASRs (`11` loops rescued), cut F0 error `2.15x` (`1.457 -> 0.679 st`) & MCD-13 `-2.55 dB` (`28.76 dB`), and set Lite FP32 (`5.52%`) & Pro `bn-IN` (`4.86%`, `+0.01 pp` INT8 drift) records, but Pro Safe-INT8 (`5.15%`) narrowly missed `5.00%` and Lite INT8 drift (`+0.24 pp`) tripped the `0.15 pp` gate.
+8. **`EXP-SENSE-003` (`DISCARD`, Vashantor `18.17% -> 21.67%` -> Defined Sense v1.1 Warm-Start Protocol):**
    - *What failed:* A 150-minute T4 cold-start (`6,517` S1 + `1,761` S2 polish) with `8,980` real `EarONNX` `<fix>` pairs slashed `<register>` CER by **`-52.95 pp`** (`64.29% -> 11.34%`) and improved `BanglaTLit` Beam-4 (`15.10% -> 14.68%`), yet heavy Stage-2 synthetic polish shifted Vashantor dialect CER (`18.17% -> 21.67%`), proving warm-starting with capped replay ratios is required.
 
 ---
@@ -337,7 +345,7 @@ Before any model trains, `filter_leaked_train_rows()` and fail-closed `assert_ze
 ## 6. Continue Exploring
 
 - **[Live Outputs Showcase (`docs/SHOWCASE_OUTPUTS.md`)](SHOWCASE_OUTPUTS.md):** Playable 24 kHz `.wav` audio samples, real base64 PNG OCR line strips, all 16 unedited Sense live probes, Ear round-trip transcripts, CLI output, and 10-category Red-Team scorecard.
-- **[Model Cards](MODEL_CARD_VOICE.md):** Detailed telemetry, failure modes, and edge code snippets for [Voice](MODEL_CARD_VOICE.md), [Sense](MODEL_CARD_SENSE.md), [Ear](MODEL_CARD_EAR.md), and [Read v2.1](MODEL_CARD_READ.md).
+- **[Model Cards](MODEL_CARD_VOICE.md):** Detailed telemetry, failure modes, and edge code snippets for [Voice](MODEL_CARD_VOICE.md), [Sense](MODEL_CARD_SENSE.md), [Ear v1.3](MODEL_CARD_EAR.md), and [Read v2.1](MODEL_CARD_READ.md).
 - **[Shobdo-Bench v2.0 (`docs/SHOBDO_BENCH.md`)](SHOBDO_BENCH.md):** Ten-axis reproducible evaluation harness and SHA-256 lockfile commands.
 - **[Architecture Deep Dive (`docs/ARCHITECTURE_DEEP_DIVE.md`)](ARCHITECTURE_DEEP_DIVE.md):** Exact ONNX tensor signatures, dtypes, cache RAM derivations, DSP equations, and Python/JS/Kotlin parity contracts.
 - **[Technical Report (`docs/TECHNICAL_REPORT.md`)](TECHNICAL_REPORT.md):** Auto-generated full tables including the 22-point layer lesion sweep, Roy-Vetterli effective ranks, and per-voice breakdowns.

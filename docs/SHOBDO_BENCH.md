@@ -6,10 +6,10 @@
   <img src="https://img.shields.io/badge/Max_ONNX_Shard-26.97_MB_(%3C30_MB_Gate)-1D4ED8?style=flat-square" alt="Max ONNX Shard 26.97 MB" />
   <img src="https://img.shields.io/badge/ConvInteger-0_Across_7_ONNX_Files-0E6B50?style=flat-square" alt="0 ConvInteger" />
   <img src="https://img.shields.io/badge/Data_Leakage-0_Violations_(353_Blocklist_Hashes)-0E6B50?style=flat-square" alt="0 Leakage Violations" />
-  <img src="https://img.shields.io/badge/AutoResearch_Ledger-16_Experiments_(KEEP_%2B_DISCARD)-9A5B13?style=flat-square" alt="16 Logged AutoResearch Experiments" />
+  <img src="https://img.shields.io/badge/AutoResearch_Ledger-19_Experiments_(KEEP_%2B_DISCARD)-9A5B13?style=flat-square" alt="19 Logged AutoResearch Experiments" />
 </p>
 
-**Shobdo-Bench v2.0** (`bench/`) is Shobdo's reproducible, fail-closed 10-axis evaluation suite covering all four clean-room Apache-2.0 model families (**Shobdo Voice v2.0**, **Shobdo Sense v2.0**, **Shobdo Ear FC22 v1.2**, and **Shobdo Read v2.1**), offline cross-modal chains, `< 30 MB` edge deployment invariants, calibrated cross-modal repair (`EXP-CHAIN-001`), and deep mechanistic interpretability, thread scaling, and 3-objective Pareto dominance (`EXP-INTERP-001`), paired with a **10-Category Adversarial Bangla Red-Team Suite** (`eval/redteam_suite.py`).
+**Shobdo-Bench v2.0** (`bench/`) is Shobdo's reproducible, fail-closed 10-axis evaluation suite covering all four clean-room Apache-2.0 model families (**Shobdo Voice v2.0**, **Shobdo Sense v2.0**, **Shobdo Ear FC22 v1.3**, and **Shobdo Read v2.1**), offline cross-modal chains, `< 30 MB` edge deployment invariants, calibrated cross-modal repair (`EXP-CHAIN-001`), and deep mechanistic interpretability, thread scaling, and 3-objective Pareto dominance (`EXP-INTERP-001`), paired with a **10-Category Adversarial Bangla Red-Team Suite** (`eval/redteam_suite.py`).
 
 Strict backward compatibility with the original 8-axis **Shobdo-Bench v1.0** schema (`schema_version: 1`) is preserved via `--suite v1` (the default for `--axis all`), while `--suite v2` executes all 10 axes (`schema_version: 2`, `"suite": "v2"`).
 
@@ -30,7 +30,7 @@ flowchart TB
     V --> R["bench/runner.py (v1: Axes 1-8 | v2: Axes 1-10)"]
     R --> A1["Axis 1: Phonology v2 + shobdo_norm"]
     R --> A2["Axis 2: Voice v2.0 Safe-INT8 (5.00% / 6.02% PER)"]
-    R --> A3["Axis 3: Ear FC22 v1.2 Streaming (16.59% / 12.44% CER)"]
+    R --> A3["Axis 3: Ear FC22 v1.3 Streaming (10.90% / 9.49% / 34.05% CER)"]
     R --> A4["Axis 4: Sense v2.0 10-Mode (86.00% ID, 48.13 MB)"]
     R --> A5["Axis 5: Read v2.1 EXP-READ-004 (2.02% Print, 7.33% Wild, 19.89% HTR)"]
     R --> A6["Axis 6-7: Offline Cross-Modal Chains (Wave C)"]
@@ -98,10 +98,10 @@ python3 scripts/autoresearch_ledger.py --check
 | :---: | :--- | :---: | :---: | :--- | :--- |
 | **1** | `phonology_and_normalization` | `v1`, `v2` | `ok` | Local CPU (zero-dep) | **12/12** Phonology v2.0 probes; **3/3** 10-stage `shobdo_norm` probes |
 | **2** | `tts_quality_and_safe_int8` | `v1`, `v2` | `ok` | NVIDIA L4 + T4 Re-Eval (`EXP-VOICE-001b`) | Align lift **`75.83% -> 78.75%`** (`n=240`); Lite Safe-INT8 **`9.13 MB`** (`43.7x` 1T RTF, **`6.02%`** untruncated PER); Pro-A Safe-INT8 **`9.95 MB`** (**`5.00%`** untruncated PER vs Human `10.54%`); 6 DSP nodes FP32; all 4 gates `true` |
-| **3** | `asr_streaming_ear` | `v1`, `v2` | `ok` | Tesla T4 (`EXP-EAR-004` v1.2, `74.52 h`) | **`23.31 MB`** INT8 (`0 ConvInteger`), **`1.01 MB`** cache RAM, **`8.44 ms`** / 320 ms chunk (**`0.0267`** 1T RTF), **`1.72e-5`** parity; Stream INT8 Beam-8 CER: IndicTTS **`12.44%`**, SUBAK.KO **`16.59%`** (Greedy `17.25%`), FLEURS **`46.14%`**; all 4 gates `true` |
+| **3** | `asr_streaming_ear` | `v1`, `v2` | `ok` | Tesla T4 (`EXP-EAR-007` v1.3, `93.54 h`) | **`23.31 MB`** INT8 (`0 ConvInteger`), **`1.01 MB`** cache RAM, **`9.33 ms`** / 320 ms chunk (**`0.0296`** 1T RTF), **`1.72e-5`** parity; Stream INT8 Beam-8 CER: IndicTTS **`9.49%`** (down from `12.44%`), SUBAK.KO **`10.90%`** (down from `16.59%`, Greedy `11.17%`, WER `29.21%`), FLEURS **`34.05%`** (down from `46.14%`); all 4 gates `true` |
 | **4** | `sense_multitask_and_dialects` | `v1`, `v2` | `ok` | Tesla T4 (`EXP-SENSE-001`, 10-mode) | **`48.13 MB`** Pure-INT8 (`21.16 MB` enc + `26.97 MB` dec, `90.2 tok/s`); Vashantor 5-region ID **`86.00%`** (`+1.80 pp` record), Loop-2 head **`85.73%`** (`loop2_region_acc_ge_80: true`); `<punct>` **`2.32%`** CER; `<fix>` **`5.52%`** CER; Vashantor CER **`18.17%`** (Beam-4 `17.35%`); Rambler zero-shot WER **`15.98% -> 9.66%`** (`2.91%` CER) |
 | **5** | `ocr_bangla_read` | `v1`, `v2` | `ok` | Tesla T4 (`EXP-READ-004` v2.1) | **`6.19 MB`** INT8 total (`1.51 + 4.69 MB`, `0` SGM, `0 ConvInteger`), **`154.59 ms`** / 10-line page; INT8 CER: UI **`1.75%`** (vs Tesseract `16.20%`), Printed **`2.02%`** (`+0.01 pp` vs FP32; vs Tesseract `12.85%`), Wild Camera **`7.33%`** (vs Tesseract `21.02%`), SynTest **`4.14%`** (vs Tesseract `50.08%`), Handwritten `BN-HTRd` **`19.89%`** (vs Tesseract `60.48%`); all 5 baseline-win gates `true` |
-| **6** | `speech_to_speech_chain` | `v1`, `v2` | `ok` | Local + Wave C live telemetry | **`5/5`** `route_to_sense_mode()` checks; **`8.44 ms`** Ear chunk + **`22.9 ms`** est. 1 s Voice Lite synth; **`80.57 MB`** combined 3-model INT8; live Wave C `Ear -> Sense <fix>` (`SUBAK.KO` `combined_rtf = 0.1321`, `FLEURS` `0.1016`) |
+| **6** | `speech_to_speech_chain` | `v1`, `v2` | `ok` | Local + Wave C live telemetry | **`5/5`** `route_to_sense_mode()` checks; **`9.33 ms`** Ear chunk + **`22.9 ms`** est. 1 s Voice Lite synth; **`80.57 MB`** combined 3-model INT8; live Wave C `Ear -> Sense <fix>` (`SUBAK.KO` `combined_rtf = 0.1321`, `FLEURS` `0.1016`) |
 | **7** | `image_to_speech_chain` | `v1`, `v2` | `ok` | Local + Wave C live telemetry | Confidence + NFC gate `true`; 16 MP safety cap `true`; **`154.59 ms`** 10-line page; **`15.32 MB`** combined Read + Voice Lite; live Wave C `Read v2.1 -> Sense <fix>` (`printed_multifont` raw **`2.16%` CER / `6.72%` WER**, `27.37 ms/line`, **`92.0%` bypass** (`184/200`), **`54.11 ms/line`** amortized) |
 | **8** | `edge_quant_and_size_caps` | `v1`, `v2` | `ok` | Manifest + Wave C 7-file ONNX audit | `all_shards_under_30mb: true`, `zero_conv_integer: true`; max ONNX shard **`26,973,260 B`** (`26.97 MB < 30 MB`); total 7-shard suite **`96.71 MB`**; Voice **`9.13 / 9.95 MB`**, Sense **`48.13 MB`** (`21.16` + `26.97 MB`), Ear **`23.31 MB`**, Read **`6.19 MB`** (`1.51` + `4.69 MB`) |
 | **9** | `cross_modal_calibration` | `v2` | `ok` | CPU + Live ONNX (`EXP-CHAIN-001`, 700 items) | **`140/140`** grid cells (`35 x 4` splits) + **`12/12`** pure-Python guard/CTC probes; optimal `CalibratedRepairGuard` (`tau=0.60`, `rho=0.08`) recovers **`-4.79 pp`** (`SUBAK.KO`, `93.33%` bypass), **`-1.83 pp`** (`FLEURS`), **`-4.07 pp`** (Printed, `99.50%` bypass, `5.24x`), and **`-5.05 pp`** (Synth, `100.00%` bypass, `6.62x`); all 4 gates `true` |
@@ -151,11 +151,11 @@ python3 scripts/autoresearch_ledger.py --check
   - **Mechanistic lesion (`n=60`):** Muting encoder self-attention drops `retroflex_d` by `-35.30 pp` (`88.24% -> 52.94%`); muting acoustic blocks 1--3 Conv+FFN increases PER by `+4.72 pp` (`6.21% -> 10.93%`).
 
 ### Axis 3: `asr_streaming_ear` (`bench/axes/axis_03_asr.py`)
-- Verifies `ShobdoEar-FC22` v1.2 (`EXP-EAR-004`, `20,557,185` params, `74.52 h` clean-room `SUBAK.KO` + `IndicTTS` + `Ben-10`, `0` leakage, `23.31 MB` selective MatMul-INT8 with `0 ConvInteger`, `1.01 MB` cache RAM, `8.44 ms`/320 ms chunk, `0.0267` 1T RTF, streaming-vs-offline parity `max_err = 1.72e-5`).
+- Verifies `ShobdoEar-FC22` v1.3 (`EXP-EAR-007`, `20,557,185` params, `93.54 h` clean-room `SUBAK.KO` + `IndicTTS` + `Ben-10` + `5%` Voice v2.0 replay, `40,906` utterances, `0` leakage, `23.31 MB` selective MatMul-INT8 with `0 ConvInteger`, `1.01 MB` cache RAM, **`9.33 ms`** / 320 ms chunk, **`0.0296`** 1T RTF, streaming-vs-offline parity `max_err = 1.72e-5`).
 - **Held-out accuracy (Offline FP32 vs 320 ms Streaming INT8 Greedy / Beam-8):**
-  - `indictts_in_test`: `14.67%` / `14.20%` CER (FP32 `n=400`) vs **`12.93%` / `12.44%`** CER (`51.38%` / `50.33%` WER, Streaming INT8 `n=200`).
-  - `subakko_bd_test`: `17.20%` / `16.62%` CER (FP32 `n=450`) vs **`17.25%` / `16.59%`** CER (`45.86%` / `44.61%` WER, Streaming INT8 `n=200`).
-  - `fleurs_bn_test` (zero-shot): `47.72%` / `46.94%` CER (FP32 `n=400`) vs **`46.84%` / `46.14%`** CER (`76.30%` / `75.86%` WER, Streaming INT8 `n=200`).
+  - `indictts_in_test`: `10.79%` / `10.48%` CER (FP32 `n=400`) vs **`9.78%` / `9.49%`** CER (`42.15%` / `41.60%` WER, Streaming INT8 `n=200`, `9.18 ms` / `0.0294` RTF; `-2.95 pp` vs `EXP-EAR-004` `12.44%`).
+  - `subakko_bd_test`: `11.20%` / `10.92%` CER (FP32 `n=450`) vs **`11.17%` / `10.90%`** CER (`29.64%` / `29.21%` WER, Streaming INT8 `n=200`, `9.33 ms` / `0.0296` RTF; `-5.69 pp` / `34.3%` relative cut vs `EXP-EAR-004` `16.59%`).
+  - `fleurs_bn_test` (zero-shot): `35.10%` / `34.39%` CER (FP32 `n=400`) vs **`34.70%` / `34.05%`** CER (`67.40%` / `66.87%` WER, Streaming INT8 `n=200`, `9.59 ms` / `0.0303` RTF; `-12.09 pp` vs `EXP-EAR-004` `46.14%`).
 
 ### Axis 4: `sense_multitask_and_dialects` (`bench/axes/axis_04_sense.py`)
 - Evaluates Sense v2.0 (`EXP-SENSE-001`, `45,257,734` params, `6x4` Looped Encoder, `612,000` train / `9,442` val / `12,951` test rows, `0` leakage violations, `48.13 MB` Pure-INT8 = `21.16 + 26.97 MB`, `90.2 tok/s` 1T CPU):
@@ -192,9 +192,9 @@ python3 scripts/autoresearch_ledger.py --check
 | `shobdo-voice-v2-lite-int8.onnx` | `9,130,998` | `9.13 MB` | PASS | `2,297` | `0` | `0` | `0` |
 | `shobdo-voice-v2-pro-int8.onnx` | `9,947,394` | `9.95 MB` | PASS | `2,833` | `0` | `0` | `0` |
 | `shobdo-sense-encoder-int8.onnx` | `21,157,960` | `21.16 MB` | PASS | `4,770` | `0` | `0` | `0` |
-| `shobdo-ear-fc22-int8.onnx` | `23,305,558` | `23.31 MB` | PASS | `2,802` | `0` | `0` | `0` |
+| `shobdo-ear-fc22-int8.onnx` | `23,306,397` | `23.31 MB` | PASS | `2,802` | `0` | `0` | `0` |
 | `shobdo-sense-decoder-int8.onnx` | `26,973,260` | `26.97 MB` | PASS | `2,287` | `0` | `0` | `0` |
-| **Total (7 Shipped Shards; Max = `26.97 MB`)** | **`96,709,817`** | **`96.71 MB`** | **7/7 PASS** | **`15,435`** | **`0`** | **`0`** | **`0`** |
+| **Total (7 Shipped Shards; Max = `26.97 MB`)** | **`96,710,756`** | **`96.71 MB`** | **7/7 PASS** | **`15,435`** | **`0`** | **`0`** | **`0`** |
 
 ### Axis 9: `cross_modal_calibration` (`bench/axes/axis_09_calibration.py`, `Shobdo-Bench v2.0`)
 - Audits `EXP-CHAIN-001` (`results/telemetry/chain_calibration_v1.json`): a 35-cell 2D grid (`conf_threshold` in `{0.60, 0.70, 0.80, 0.85, 0.90, 0.92, 0.95}` x `max_edit_ratio` in `{0.08, 0.12, 0.18, 0.25, 1.00}`, `length_ratio_bounds = [0.75, 1.30]`) across `4` held-out cross-modal splits (`700` total items, `140` grid cells) paired with `12` deterministic pure-Python `CalibratedRepairGuard` and `ctc_confidence_metrics` unit probes (spiky/uniform entropy, logit shift-invariance, temperature monotonicity, all-blank zero-confidence, 0 ms high-confidence bypass, malformed NFC forced routing, surgical nukta repair, Bengali reduplication preservation, and loop/edit-ratio/truncation/script-switch rejection).
@@ -241,7 +241,7 @@ Complementing held-out benchmarks, `eval/redteam_suite.py` audits production fai
 
 ## Complete AutoResearch Ledger (`autoresearch/results.tsv`, Honest Keep & Discard Log)
 
-Shobdo follows a strict fixed-budget Karpathy AutoResearch protocol: improvements are promoted (`KEEP`) only when the primary metric beats the active frontier under all edge size, `0 ConvInteger`, and `0 leakage` gates; regressions are preserved verbatim as `DISCARD` scientific evidence (`16` logged runs: `2 BASELINE`, `8 KEEP`, `6 DISCARD`, `24.29` total GPU hours).
+Shobdo follows a strict fixed-budget Karpathy AutoResearch protocol: improvements are promoted (`KEEP`) only when the primary metric beats the active frontier under all edge size, `0 ConvInteger`, and `0 leakage` gates; regressions are preserved verbatim as `DISCARD` scientific evidence (`19` logged runs: `2 BASELINE`, `9 KEEP`, `8 DISCARD`, `29.15` total compute-hours).
 
 | Exp ID | Track | GPU (`s`) | Primary Metric | Value | ONNX MB | Decision | Outcome Summary |
 | :--- | :---: | :--- | :--- | ---: | ---: | :---: | :--- |
@@ -261,6 +261,9 @@ Shobdo follows a strict fixed-budget Karpathy AutoResearch protocol: improvement
 | `EXP-VOICE-003` | `voice` | T4 (`9,738`) | `bangla_asr_per_pct` | `6.95` | `9.95` | **`DISCARD`** | Multi-studio `bn-BD` (`959` clips) cut Lite FP32 PER to `5.76%` (`-0.34 pp`), but 4-speaker female cluster diluted Pro-A (`6.95%` vs `5.00%`). |
 | `EXP-READ-004` | `read` | T4 (`3,217`) | `printed_int8_cer_pct` | **`2.02`** | **`6.19`** | **`KEEP`** | Wild-Document Camera Aug + 3-stage warm-restart (`6.19 MB`, `154.59 ms`/page): new Printed record **`2.02%`** + Wild Camera **`7.33%`** vs Tesseract `21.02%`. |
 | `EXP-EAR-005` | `ear` | T4 (`1,683`) | `val_cer_pct` | `99.96` | `23.31` | **`DISCARD`** | Step-0 log-mel RIR + SpecAugment v2 caused CTC blank plateau at step `8,750` (`loss=5.81`); early-stopped to save GPU CU. |
+| `EXP-EAR-006` | `ear` | Colab CPU (`900`) | `subakko_stream_int8_cer_pct` | `17.56` | `23.31` | **`DISCARD`** | 15-cell `259.3 KB` `CompactBigramLM` ablation (`N=600`, `0` leakage): N-best cut WER on all 3 splits (`-1.01 pp` IndicTTS `p=0.033`), while step shallow fusion degraded CER; shipped opt-in `shobdo-ear-lm-v1.json`. |
+| `EXP-VOICE-004` | `voice` | L4 (`8,002`) | `bangla_asr_per_pct` | `5.15` | `9.95` | **`DISCARD`** | L4 `d9/d1` + RFC-3629 UTF-8 `LogitsProcessor` (`0` U+FFFD, `0.679 st` F0, Lite FP32 `5.52%`, Pro `bn-IN` `4.86%`), but Pro Safe-INT8 (`5.15%`) missed `5.00%` frontier & Lite INT8 drift (`+0.24 pp`) tripped `0.15 pp` gate. |
+| `EXP-EAR-007` | `ear` | T4 (`8,596`) | `subakko_stream_int8_cer_pct` | **`10.90`** | **`23.31`** | **`KEEP`** | Ear v1.3 breakthrough: RIR-free (`rir_prob=0.0`) + `93.54 h` (`40,906` utts + `5%` Voice replay, `0` leakage) cut SUBAK `16.59% -> 10.90%` (`-5.69 pp`, WER `29.21%`), IndicTTS `9.49%`, FLEURS `34.05%` (`9.33 ms`, `0.0296` RTF). |
 
 ---
 

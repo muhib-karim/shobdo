@@ -34,6 +34,9 @@ def main(argv: list[str] | None = None) -> int:
     telemetry = load_unified_telemetry(args.repo_root)
     drifts: list[str] = []
 
+    if args.target in ("all", "web"):
+        drifts.extend(sync_web_metrics_v2(telemetry, args.repo_root, check_only=args.check))
+
     if args.target in ("all", "charts"):
         charts_dir = args.repo_root / "docs" / "charts"
         if args.check:
@@ -47,9 +50,6 @@ def main(argv: list[str] | None = None) -> int:
                 f"[reporting] Rendered {len(written)} v2 SVG charts, "
                 f"{len(artistic)} artistic SVG charts, and {len(advanced)} advanced SVG charts."
             )
-
-    if args.target in ("all", "web"):
-        drifts.extend(sync_web_metrics_v2(telemetry, args.repo_root, check_only=args.check))
 
     if args.target in ("all", "paper"):
         drifts.extend(generate_paper_artifacts(telemetry, args.repo_root / "paper", check_only=args.check))

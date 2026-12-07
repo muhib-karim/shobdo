@@ -45,7 +45,7 @@
   <circle cx="180" cy="400" r="220" fill="url(#orbSapphire)"/>
   <circle cx="920" cy="400" r="220" fill="url(#orbEmerald)"/>
   <text x="28.0" y="35.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18.5" font-weight="800" fill="#F8FAFC">Karpathy AutoResearch - Live 4-Track Frontier</text>
-  <text x="28.0" y="56.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#94A3B8">Live autoresearch/results.tsv: 18 experiments (2 BASELINE · 8 KEEP · 8 DISCARD) · Strict fail-closed promotion</text>
+  <text x="28.0" y="56.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#94A3B8">Live autoresearch/results.tsv: 19 experiments (2 BASELINE · 9 KEEP · 8 DISCARD) · Strict fail-closed promotion</text>
   <polygon points="722.0,28.8 727.2,34.0 722.0,39.2 716.8,34.0" fill="#0D1629" stroke="#94A3B8" stroke-width="1.8"/>
   <text x="734.0" y="38.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" font-weight="700" fill="#CBD5E1">BASELINE</text>
   <circle cx="818.0" cy="34.0" r="5.0" fill="#34D399"/>
@@ -121,7 +121,7 @@
   <rect x="938.0" y="92.0" width="124.0" height="20.0" rx="10" fill="#0D1629" opacity="0.96"/>
   <rect x="938.0" y="92.0" width="124.0" height="20.0" rx="10" fill="#10B981" opacity="0.22"/>
   <rect x="938.0" y="92.0" width="124.0" height="20.0" rx="10" fill="none" stroke="#34D399" stroke-width="1" opacity="0.80"/>
-  <text x="1000.0" y="105.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" font-weight="700" fill="#34D399">-24.28 pp Ear</text>
+  <text x="1000.0" y="105.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" font-weight="700" fill="#34D399">-29.97 pp Ear</text>
   <line x1="610.0" y1="219.0" x2="1052.0" y2="219.0" stroke="#1E2D47" stroke-width="0.8" opacity="0.75"/>
   <text x="603.0" y="222.5" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" fill="#64748B">0%</text>
   <line x1="610.0" y1="200.9" x2="1052.0" y2="200.9" stroke="#1E2D47" stroke-width="0.8" opacity="0.75"/>
@@ -132,38 +132,43 @@
   <text x="603.0" y="168.3" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" fill="#64748B">75%</text>
   <line x1="610.0" y1="146.8" x2="1052.0" y2="146.8" stroke="#1E2D47" stroke-width="0.8" opacity="0.75"/>
   <text x="603.0" y="150.3" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" fill="#64748B">100%</text>
-  <line x1="831.0" y1="207.0" x2="924.5" y2="146.8" stroke="#F43F5E" stroke-width="1.4" stroke-dasharray="4,3" opacity="0.78"/>
-  <line x1="831.0" y1="207.0" x2="1018.0" y2="206.3" stroke="#F43F5E" stroke-width="1.4" stroke-dasharray="4,3" opacity="0.78"/>
-  <path d="M737.5,189.5 L831.0,189.5 L831.0,207.0" fill="none" stroke="#F59E0B" stroke-width="5.0" opacity="0.16" stroke-linejoin="round"/>
-  <path d="M737.5,189.5 L831.0,189.5 L831.0,207.0" fill="none" stroke="#34D399" stroke-width="2.2" stroke-linejoin="round"/>
+  <line x1="793.6" y1="207.0" x2="868.4" y2="146.8" stroke="#F43F5E" stroke-width="1.4" stroke-dasharray="4,3" opacity="0.78"/>
+  <line x1="793.6" y1="207.0" x2="943.2" y2="206.3" stroke="#F43F5E" stroke-width="1.4" stroke-dasharray="4,3" opacity="0.78"/>
+  <path d="M718.8,189.5 L793.6,189.5 L793.6,207.0 L1018.0,207.0 L1018.0,211.1" fill="none" stroke="#F59E0B" stroke-width="5.0" opacity="0.16" stroke-linejoin="round"/>
+  <path d="M718.8,189.5 L793.6,189.5 L793.6,207.0 L1018.0,207.0 L1018.0,211.1" fill="none" stroke="#34D399" stroke-width="2.2" stroke-linejoin="round"/>
   <circle cx="644.0" cy="146.8" r="9.1" fill="#F43F5E" opacity="0.18"/>
   <circle cx="644.0" cy="146.8" r="6.6" fill="#0D1629" stroke="#F43F5E" stroke-width="1.2"/>
   <line x1="641.0" y1="143.8" x2="647.0" y2="149.8" stroke="#F43F5E" stroke-width="2" stroke-linecap="round"/>
   <line x1="641.0" y1="149.8" x2="647.0" y2="143.8" stroke="#F43F5E" stroke-width="2" stroke-linecap="round"/>
   <text x="644.0" y="164.8" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.8" font-weight="700" fill="#F43F5E">100.00%</text>
   <text x="644.0" y="233.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" font-weight="600" fill="#CBD5E1">E-001</text>
-  <circle cx="737.5" cy="189.5" r="13.0" fill="#34D399" opacity="0.16"/>
-  <circle cx="737.5" cy="189.5" r="8.3" fill="#34D399" opacity="0.30"/>
-  <circle cx="737.5" cy="189.5" r="5.2" fill="#34D399" stroke="#0D1629" stroke-width="1.4"/>
-  <text x="737.5" y="178.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.8" font-weight="700" fill="#34D399">40.87%</text>
-  <text x="737.5" y="233.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" font-weight="600" fill="#CBD5E1">E-002</text>
-  <circle cx="831.0" cy="207.0" r="13.0" fill="#34D399" opacity="0.16"/>
-  <circle cx="831.0" cy="207.0" r="8.3" fill="#34D399" opacity="0.30"/>
-  <circle cx="831.0" cy="207.0" r="5.2" fill="#34D399" stroke="#0D1629" stroke-width="1.4"/>
-  <text x="820.0" y="210.5" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.8" font-weight="700" fill="#34D399">16.59%</text>
-  <text x="831.0" y="233.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" font-weight="600" fill="#CBD5E1">E-004</text>
-  <circle cx="924.5" cy="146.8" r="9.1" fill="#F43F5E" opacity="0.18"/>
-  <circle cx="924.5" cy="146.8" r="6.6" fill="#0D1629" stroke="#F43F5E" stroke-width="1.2"/>
-  <line x1="921.5" y1="143.8" x2="927.5" y2="149.8" stroke="#F43F5E" stroke-width="2" stroke-linecap="round"/>
-  <line x1="921.5" y1="149.8" x2="927.5" y2="143.8" stroke="#F43F5E" stroke-width="2" stroke-linecap="round"/>
-  <text x="924.5" y="164.8" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.8" font-weight="700" fill="#F43F5E">99.96%</text>
-  <text x="924.5" y="233.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" font-weight="600" fill="#CBD5E1">E-005</text>
-  <circle cx="1018.0" cy="206.3" r="9.1" fill="#F43F5E" opacity="0.18"/>
-  <circle cx="1018.0" cy="206.3" r="6.6" fill="#0D1629" stroke="#F43F5E" stroke-width="1.2"/>
-  <line x1="1015.0" y1="203.3" x2="1021.0" y2="209.3" stroke="#F43F5E" stroke-width="2" stroke-linecap="round"/>
-  <line x1="1015.0" y1="209.3" x2="1021.0" y2="203.3" stroke="#F43F5E" stroke-width="2" stroke-linecap="round"/>
-  <text x="1018.0" y="195.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.8" font-weight="700" fill="#F43F5E">17.56%</text>
-  <text x="1018.0" y="233.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" font-weight="600" fill="#CBD5E1">E-006</text>
+  <circle cx="718.8" cy="189.5" r="13.0" fill="#34D399" opacity="0.16"/>
+  <circle cx="718.8" cy="189.5" r="8.3" fill="#34D399" opacity="0.30"/>
+  <circle cx="718.8" cy="189.5" r="5.2" fill="#34D399" stroke="#0D1629" stroke-width="1.4"/>
+  <text x="718.8" y="178.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.8" font-weight="700" fill="#34D399">40.87%</text>
+  <text x="718.8" y="233.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" font-weight="600" fill="#CBD5E1">E-002</text>
+  <circle cx="793.6" cy="207.0" r="13.0" fill="#34D399" opacity="0.16"/>
+  <circle cx="793.6" cy="207.0" r="8.3" fill="#34D399" opacity="0.30"/>
+  <circle cx="793.6" cy="207.0" r="5.2" fill="#34D399" stroke="#0D1629" stroke-width="1.4"/>
+  <text x="782.6" y="210.5" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.8" font-weight="700" fill="#34D399">16.59%</text>
+  <text x="793.6" y="233.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" font-weight="600" fill="#CBD5E1">E-004</text>
+  <circle cx="868.4" cy="146.8" r="9.1" fill="#F43F5E" opacity="0.18"/>
+  <circle cx="868.4" cy="146.8" r="6.6" fill="#0D1629" stroke="#F43F5E" stroke-width="1.2"/>
+  <line x1="865.4" y1="143.8" x2="871.4" y2="149.8" stroke="#F43F5E" stroke-width="2" stroke-linecap="round"/>
+  <line x1="865.4" y1="149.8" x2="871.4" y2="143.8" stroke="#F43F5E" stroke-width="2" stroke-linecap="round"/>
+  <text x="868.4" y="164.8" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.8" font-weight="700" fill="#F43F5E">99.96%</text>
+  <text x="868.4" y="233.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" font-weight="600" fill="#CBD5E1">E-005</text>
+  <circle cx="943.2" cy="206.3" r="9.1" fill="#F43F5E" opacity="0.18"/>
+  <circle cx="943.2" cy="206.3" r="6.6" fill="#0D1629" stroke="#F43F5E" stroke-width="1.2"/>
+  <line x1="940.2" y1="203.3" x2="946.2" y2="209.3" stroke="#F43F5E" stroke-width="2" stroke-linecap="round"/>
+  <line x1="940.2" y1="209.3" x2="946.2" y2="203.3" stroke="#F43F5E" stroke-width="2" stroke-linecap="round"/>
+  <text x="943.2" y="195.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.8" font-weight="700" fill="#F43F5E">17.56%</text>
+  <text x="943.2" y="233.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" font-weight="600" fill="#CBD5E1">E-006</text>
+  <circle cx="1018.0" cy="211.1" r="13.0" fill="#34D399" opacity="0.16"/>
+  <circle cx="1018.0" cy="211.1" r="8.3" fill="#34D399" opacity="0.30"/>
+  <circle cx="1018.0" cy="211.1" r="5.2" fill="#34D399" stroke="#0D1629" stroke-width="1.4"/>
+  <text x="1007.0" y="214.6" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.8" font-weight="700" fill="#34D399">10.90%</text>
+  <text x="1018.0" y="233.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" font-weight="600" fill="#CBD5E1">E-007</text>
   <text x="1060.0" y="250.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.9" fill="#94A3B8">E-001 blank collapse -&gt; E-004 16.59% BD / 12.44% IN</text>
   <rect x="24.0" y="274.0" width="518.0" height="178.0" rx="12" fill="#0D1629" stroke="#23324D" stroke-width="1.1" opacity="0.92"/>
   <line x1="36.0" y1="275.0" x2="530.0" y2="275.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.10"/>
@@ -246,92 +251,96 @@
   <line x1="36.0" y1="467.0" x2="1064.0" y2="467.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.10"/>
   <rect x="38.0" y="466.0" width="92.0" height="3.0" rx="1.5" fill="#22D3EE" opacity="0.95"/>
   <text x="40.0" y="485.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="800" letter-spacing="1" fill="#22D3EE">CHRONOLOGICAL AUTORESEARCH LEDGER (autoresearch/results.tsv)</text>
-  <text x="1060.0" y="485.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" fill="#94A3B8">18 RUNS LOGGED</text>
+  <text x="1060.0" y="485.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" fill="#94A3B8">19 RUNS LOGGED</text>
   <line x1="64.0" y1="514.0" x2="1036.0" y2="514.0" stroke="#33476B" stroke-width="1.6"/>
   <polygon points="64.0,508.8 69.2,514.0 64.0,519.2 58.8,514.0" fill="#0D1629" stroke="#94A3B8" stroke-width="1.8"/>
   <text x="64.0" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#F87171">V-000</text>
   <text x="64.0" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">7.8%</text>
-  <polygon points="121.2,508.8 126.4,514.0 121.2,519.2 116.0,514.0" fill="#0D1629" stroke="#94A3B8" stroke-width="1.8"/>
-  <text x="121.2" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#34D399">S-000</text>
-  <text x="121.2" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">10.7%</text>
-  <circle cx="178.4" cy="514.0" r="7.5" fill="#10B981" opacity="0.22"/>
-  <circle cx="178.4" cy="514.0" r="4.4" fill="#34D399" stroke="#0D1629" stroke-width="1.2"/>
-  <text x="178.4" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#60A5FA">R-001</text>
-  <text x="178.4" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">2.6%</text>
-  <circle cx="235.5" cy="514.0" r="8.1" fill="#F43F5E" opacity="0.18"/>
-  <circle cx="235.5" cy="514.0" r="5.6" fill="#0D1629" stroke="#F43F5E" stroke-width="1.2"/>
-  <line x1="233.2" y1="511.7" x2="237.9" y2="516.3" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
-  <line x1="233.2" y1="516.3" x2="237.9" y2="511.7" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
-  <text x="235.5" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#FBBF24">E-001</text>
-  <text x="235.5" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">100.0%</text>
-  <circle cx="292.7" cy="514.0" r="7.5" fill="#10B981" opacity="0.22"/>
-  <circle cx="292.7" cy="514.0" r="4.4" fill="#34D399" stroke="#0D1629" stroke-width="1.2"/>
-  <text x="292.7" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#FBBF24">E-002</text>
-  <text x="292.7" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">40.9%</text>
-  <circle cx="349.9" cy="514.0" r="7.5" fill="#10B981" opacity="0.22"/>
-  <circle cx="349.9" cy="514.0" r="4.4" fill="#34D399" stroke="#0D1629" stroke-width="1.2"/>
-  <text x="349.9" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#F87171">V-001</text>
-  <text x="349.9" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">7.8%</text>
-  <circle cx="407.1" cy="514.0" r="8.1" fill="#F43F5E" opacity="0.18"/>
-  <circle cx="407.1" cy="514.0" r="5.6" fill="#0D1629" stroke="#F43F5E" stroke-width="1.2"/>
-  <line x1="404.7" y1="511.7" x2="409.4" y2="516.3" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
-  <line x1="404.7" y1="516.3" x2="409.4" y2="511.7" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
-  <text x="407.1" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#60A5FA">R-002</text>
-  <text x="407.1" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">2.8%</text>
-  <circle cx="464.2" cy="514.0" r="7.5" fill="#10B981" opacity="0.22"/>
-  <circle cx="464.2" cy="514.0" r="4.4" fill="#34D399" stroke="#0D1629" stroke-width="1.2"/>
-  <text x="464.2" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#F87171">V-001b</text>
-  <text x="464.2" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">5.0%</text>
-  <circle cx="521.4" cy="514.0" r="7.5" fill="#10B981" opacity="0.22"/>
-  <circle cx="521.4" cy="514.0" r="4.4" fill="#34D399" stroke="#0D1629" stroke-width="1.2"/>
-  <text x="521.4" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#34D399">S-001</text>
-  <text x="521.4" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">18.2%</text>
-  <circle cx="578.6" cy="514.0" r="7.5" fill="#10B981" opacity="0.22"/>
-  <circle cx="578.6" cy="514.0" r="4.4" fill="#34D399" stroke="#0D1629" stroke-width="1.2"/>
-  <text x="578.6" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#FBBF24">E-004</text>
-  <text x="578.6" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">16.6%</text>
-  <circle cx="635.8" cy="514.0" r="7.5" fill="#10B981" opacity="0.22"/>
-  <circle cx="635.8" cy="514.0" r="4.4" fill="#34D399" stroke="#0D1629" stroke-width="1.2"/>
-  <text x="635.8" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#60A5FA">R-003</text>
-  <text x="635.8" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">2.1%</text>
-  <circle cx="692.9" cy="514.0" r="8.1" fill="#F43F5E" opacity="0.18"/>
-  <circle cx="692.9" cy="514.0" r="5.6" fill="#0D1629" stroke="#F43F5E" stroke-width="1.2"/>
-  <line x1="690.6" y1="511.7" x2="695.3" y2="516.3" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
-  <line x1="690.6" y1="516.3" x2="695.3" y2="511.7" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
-  <text x="692.9" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#F87171">V-002</text>
-  <text x="692.9" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">5.0%</text>
-  <circle cx="750.1" cy="514.0" r="8.1" fill="#F43F5E" opacity="0.18"/>
-  <circle cx="750.1" cy="514.0" r="5.6" fill="#0D1629" stroke="#F43F5E" stroke-width="1.2"/>
-  <line x1="747.8" y1="511.7" x2="752.5" y2="516.3" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
-  <line x1="747.8" y1="516.3" x2="752.5" y2="511.7" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
-  <text x="750.1" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#34D399">S-003</text>
-  <text x="750.1" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">21.7%</text>
-  <circle cx="807.3" cy="514.0" r="8.1" fill="#F43F5E" opacity="0.18"/>
-  <circle cx="807.3" cy="514.0" r="5.6" fill="#0D1629" stroke="#F43F5E" stroke-width="1.2"/>
-  <line x1="805.0" y1="511.7" x2="809.6" y2="516.3" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
-  <line x1="805.0" y1="516.3" x2="809.6" y2="511.7" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
-  <text x="807.3" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#F87171">V-003</text>
-  <text x="807.3" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">7.0%</text>
-  <circle cx="864.5" cy="514.0" r="7.5" fill="#10B981" opacity="0.22"/>
-  <circle cx="864.5" cy="514.0" r="4.4" fill="#34D399" stroke="#0D1629" stroke-width="1.2"/>
-  <text x="864.5" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#60A5FA">R-004</text>
-  <text x="864.5" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">2.0%</text>
-  <circle cx="921.6" cy="514.0" r="8.1" fill="#F43F5E" opacity="0.18"/>
-  <circle cx="921.6" cy="514.0" r="5.6" fill="#0D1629" stroke="#F43F5E" stroke-width="1.2"/>
-  <line x1="919.3" y1="511.7" x2="924.0" y2="516.3" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
-  <line x1="919.3" y1="516.3" x2="924.0" y2="511.7" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
-  <text x="921.6" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#FBBF24">E-005</text>
-  <text x="921.6" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">100.0%</text>
-  <circle cx="978.8" cy="514.0" r="8.1" fill="#F43F5E" opacity="0.18"/>
-  <circle cx="978.8" cy="514.0" r="5.6" fill="#0D1629" stroke="#F43F5E" stroke-width="1.2"/>
-  <line x1="976.5" y1="511.7" x2="981.2" y2="516.3" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
-  <line x1="976.5" y1="516.3" x2="981.2" y2="511.7" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
-  <text x="978.8" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#FBBF24">E-006</text>
-  <text x="978.8" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">17.6%</text>
-  <circle cx="1036.0" cy="514.0" r="8.1" fill="#F43F5E" opacity="0.18"/>
-  <circle cx="1036.0" cy="514.0" r="5.6" fill="#0D1629" stroke="#F43F5E" stroke-width="1.2"/>
-  <line x1="1033.7" y1="511.7" x2="1038.3" y2="516.3" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
-  <line x1="1033.7" y1="516.3" x2="1038.3" y2="511.7" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
-  <text x="1036.0" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#F87171">V-004</text>
-  <text x="1036.0" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">5.2%</text>
+  <polygon points="118.0,508.8 123.2,514.0 118.0,519.2 112.8,514.0" fill="#0D1629" stroke="#94A3B8" stroke-width="1.8"/>
+  <text x="118.0" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#34D399">S-000</text>
+  <text x="118.0" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">10.7%</text>
+  <circle cx="172.0" cy="514.0" r="7.5" fill="#10B981" opacity="0.22"/>
+  <circle cx="172.0" cy="514.0" r="4.4" fill="#34D399" stroke="#0D1629" stroke-width="1.2"/>
+  <text x="172.0" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#60A5FA">R-001</text>
+  <text x="172.0" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">2.6%</text>
+  <circle cx="226.0" cy="514.0" r="8.1" fill="#F43F5E" opacity="0.18"/>
+  <circle cx="226.0" cy="514.0" r="5.6" fill="#0D1629" stroke="#F43F5E" stroke-width="1.2"/>
+  <line x1="223.7" y1="511.7" x2="228.3" y2="516.3" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
+  <line x1="223.7" y1="516.3" x2="228.3" y2="511.7" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
+  <text x="226.0" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#FBBF24">E-001</text>
+  <text x="226.0" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">100.0%</text>
+  <circle cx="280.0" cy="514.0" r="7.5" fill="#10B981" opacity="0.22"/>
+  <circle cx="280.0" cy="514.0" r="4.4" fill="#34D399" stroke="#0D1629" stroke-width="1.2"/>
+  <text x="280.0" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#FBBF24">E-002</text>
+  <text x="280.0" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">40.9%</text>
+  <circle cx="334.0" cy="514.0" r="7.5" fill="#10B981" opacity="0.22"/>
+  <circle cx="334.0" cy="514.0" r="4.4" fill="#34D399" stroke="#0D1629" stroke-width="1.2"/>
+  <text x="334.0" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#F87171">V-001</text>
+  <text x="334.0" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">7.8%</text>
+  <circle cx="388.0" cy="514.0" r="8.1" fill="#F43F5E" opacity="0.18"/>
+  <circle cx="388.0" cy="514.0" r="5.6" fill="#0D1629" stroke="#F43F5E" stroke-width="1.2"/>
+  <line x1="385.7" y1="511.7" x2="390.3" y2="516.3" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
+  <line x1="385.7" y1="516.3" x2="390.3" y2="511.7" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
+  <text x="388.0" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#60A5FA">R-002</text>
+  <text x="388.0" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">2.8%</text>
+  <circle cx="442.0" cy="514.0" r="7.5" fill="#10B981" opacity="0.22"/>
+  <circle cx="442.0" cy="514.0" r="4.4" fill="#34D399" stroke="#0D1629" stroke-width="1.2"/>
+  <text x="442.0" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#F87171">V-001b</text>
+  <text x="442.0" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">5.0%</text>
+  <circle cx="496.0" cy="514.0" r="7.5" fill="#10B981" opacity="0.22"/>
+  <circle cx="496.0" cy="514.0" r="4.4" fill="#34D399" stroke="#0D1629" stroke-width="1.2"/>
+  <text x="496.0" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#34D399">S-001</text>
+  <text x="496.0" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">18.2%</text>
+  <circle cx="550.0" cy="514.0" r="7.5" fill="#10B981" opacity="0.22"/>
+  <circle cx="550.0" cy="514.0" r="4.4" fill="#34D399" stroke="#0D1629" stroke-width="1.2"/>
+  <text x="550.0" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#FBBF24">E-004</text>
+  <text x="550.0" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">16.6%</text>
+  <circle cx="604.0" cy="514.0" r="7.5" fill="#10B981" opacity="0.22"/>
+  <circle cx="604.0" cy="514.0" r="4.4" fill="#34D399" stroke="#0D1629" stroke-width="1.2"/>
+  <text x="604.0" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#60A5FA">R-003</text>
+  <text x="604.0" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">2.1%</text>
+  <circle cx="658.0" cy="514.0" r="8.1" fill="#F43F5E" opacity="0.18"/>
+  <circle cx="658.0" cy="514.0" r="5.6" fill="#0D1629" stroke="#F43F5E" stroke-width="1.2"/>
+  <line x1="655.7" y1="511.7" x2="660.3" y2="516.3" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
+  <line x1="655.7" y1="516.3" x2="660.3" y2="511.7" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
+  <text x="658.0" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#F87171">V-002</text>
+  <text x="658.0" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">5.0%</text>
+  <circle cx="712.0" cy="514.0" r="8.1" fill="#F43F5E" opacity="0.18"/>
+  <circle cx="712.0" cy="514.0" r="5.6" fill="#0D1629" stroke="#F43F5E" stroke-width="1.2"/>
+  <line x1="709.7" y1="511.7" x2="714.3" y2="516.3" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
+  <line x1="709.7" y1="516.3" x2="714.3" y2="511.7" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
+  <text x="712.0" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#34D399">S-003</text>
+  <text x="712.0" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">21.7%</text>
+  <circle cx="766.0" cy="514.0" r="8.1" fill="#F43F5E" opacity="0.18"/>
+  <circle cx="766.0" cy="514.0" r="5.6" fill="#0D1629" stroke="#F43F5E" stroke-width="1.2"/>
+  <line x1="763.7" y1="511.7" x2="768.3" y2="516.3" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
+  <line x1="763.7" y1="516.3" x2="768.3" y2="511.7" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
+  <text x="766.0" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#F87171">V-003</text>
+  <text x="766.0" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">7.0%</text>
+  <circle cx="820.0" cy="514.0" r="7.5" fill="#10B981" opacity="0.22"/>
+  <circle cx="820.0" cy="514.0" r="4.4" fill="#34D399" stroke="#0D1629" stroke-width="1.2"/>
+  <text x="820.0" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#60A5FA">R-004</text>
+  <text x="820.0" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">2.0%</text>
+  <circle cx="874.0" cy="514.0" r="8.1" fill="#F43F5E" opacity="0.18"/>
+  <circle cx="874.0" cy="514.0" r="5.6" fill="#0D1629" stroke="#F43F5E" stroke-width="1.2"/>
+  <line x1="871.7" y1="511.7" x2="876.3" y2="516.3" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
+  <line x1="871.7" y1="516.3" x2="876.3" y2="511.7" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
+  <text x="874.0" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#FBBF24">E-005</text>
+  <text x="874.0" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">100.0%</text>
+  <circle cx="928.0" cy="514.0" r="8.1" fill="#F43F5E" opacity="0.18"/>
+  <circle cx="928.0" cy="514.0" r="5.6" fill="#0D1629" stroke="#F43F5E" stroke-width="1.2"/>
+  <line x1="925.7" y1="511.7" x2="930.3" y2="516.3" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
+  <line x1="925.7" y1="516.3" x2="930.3" y2="511.7" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
+  <text x="928.0" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#FBBF24">E-006</text>
+  <text x="928.0" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">17.6%</text>
+  <circle cx="982.0" cy="514.0" r="8.1" fill="#F43F5E" opacity="0.18"/>
+  <circle cx="982.0" cy="514.0" r="5.6" fill="#0D1629" stroke="#F43F5E" stroke-width="1.2"/>
+  <line x1="979.7" y1="511.7" x2="984.3" y2="516.3" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
+  <line x1="979.7" y1="516.3" x2="984.3" y2="511.7" stroke="#F43F5E" stroke-width="1.7" stroke-linecap="round"/>
+  <text x="982.0" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#F87171">V-004</text>
+  <text x="982.0" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">5.2%</text>
+  <circle cx="1036.0" cy="514.0" r="7.5" fill="#10B981" opacity="0.22"/>
+  <circle cx="1036.0" cy="514.0" r="4.4" fill="#34D399" stroke="#0D1629" stroke-width="1.2"/>
+  <text x="1036.0" y="502.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#FBBF24">E-007</text>
+  <text x="1036.0" y="533.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" fill="#94A3B8">10.9%</text>
 </svg>

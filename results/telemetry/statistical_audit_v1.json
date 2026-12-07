@@ -1,7 +1,7 @@
 {
   "autoresearch_trajectory": {
     "baseline_gpu_budget_s": 9000.0,
-    "decisioned_candidates": 16,
+    "decisioned_candidates": 17,
     "discarded_gpu_budget_s": 47418.2,
     "gpu_breakdown": {
       "Colab CPU": {
@@ -26,41 +26,41 @@
         "keep_count": 1
       },
       "Tesla T4": {
-        "budget_hours": 18.5811,
-        "budget_s": 66892.0,
+        "budget_hours": 20.969,
+        "budget_s": 75488.4,
         "discard_count": 5,
-        "experiments": 12,
-        "keep_count": 7
+        "experiments": 13,
+        "keep_count": 8
       }
     },
-    "kept_gpu_budget_s": 39913.4,
-    "kept_share_of_non_baseline_budget_pct": 45.7033,
-    "non_baseline_gpu_budget_s": 87331.6,
-    "overall_discard_rate_pct": 50.0,
+    "kept_gpu_budget_s": 48509.8,
+    "kept_share_of_non_baseline_budget_pct": 50.569,
+    "non_baseline_gpu_budget_s": 95928.0,
+    "overall_discard_rate_pct": 47.0588,
     "overall_keep_rate_ci_95": {
-      "center": 0.5,
-      "ci_high_pct": 72.0004,
-      "ci_low_pct": 27.9996,
-      "half_width": 0.220004,
-      "k": 8,
-      "lower": 0.279996,
-      "n": 16,
-      "pct": 50.0,
-      "proportion": 0.5,
-      "upper": 0.720004,
+      "center": 0.523991,
+      "ci_high_pct": 73.8349,
+      "ci_low_pct": 30.9632,
+      "half_width": 0.214358,
+      "k": 9,
+      "lower": 0.309632,
+      "n": 17,
+      "pct": 52.9412,
+      "proportion": 0.529412,
+      "upper": 0.738349,
       "z": 1.959964
     },
-    "overall_keep_rate_pct": 50.0,
+    "overall_keep_rate_pct": 52.9412,
     "source": "results.tsv",
     "status_counts": {
       "BASELINE": 2,
       "CRASH": 0,
       "DISCARD": 8,
-      "KEEP": 8
+      "KEEP": 9
     },
-    "total_experiments": 18,
-    "total_gpu_budget_hours": 26.7588,
-    "total_gpu_budget_s": 96331.6,
+    "total_experiments": 19,
+    "total_gpu_budget_hours": 29.1467,
+    "total_gpu_budget_s": 104928.0,
     "tracks": {
       "ear": {
         "baseline_exp_id": "EXP-EAR-001",
@@ -68,49 +68,49 @@
         "baseline_metric": "val_cer_pct",
         "baseline_onnx_mb": 23.9,
         "baseline_val": 100.0,
-        "best_frontier_exp_id": "EXP-EAR-004",
+        "best_frontier_exp_id": "EXP-EAR-007",
         "best_frontier_metric": "subakko_stream_int8_cer_pct",
         "best_frontier_onnx_mb": 23.31,
         "best_frontier_status": "KEEP",
-        "best_frontier_val": 16.59,
-        "decisioned_candidates": 5,
-        "discard_rate_pct": 60.0,
-        "error_reduction_vs_baseline": 83.41,
-        "error_reduction_vs_first_valid": 24.28,
+        "best_frontier_val": 10.9,
+        "decisioned_candidates": 6,
+        "discard_rate_pct": 50.0,
+        "error_reduction_vs_baseline": 89.1,
+        "error_reduction_vs_first_valid": 29.97,
         "first_valid_exp_id": "EXP-EAR-002",
         "first_valid_val": 40.87,
-        "frontier_delta_vs_baseline": -83.41,
+        "frontier_delta_vs_baseline": -89.1,
         "keep_rate_ci_95": {
-          "center": 0.443448,
-          "ci_high_pct": 76.9276,
-          "ci_low_pct": 11.7621,
-          "half_width": 0.325827,
-          "k": 2,
-          "lower": 0.117621,
-          "n": 5,
-          "pct": 40.0,
-          "proportion": 0.4,
-          "upper": 0.769276,
+          "center": 0.5,
+          "ci_high_pct": 81.2384,
+          "ci_low_pct": 18.7616,
+          "half_width": 0.312384,
+          "k": 3,
+          "lower": 0.187616,
+          "n": 6,
+          "pct": 50.0,
+          "proportion": 0.5,
+          "upper": 0.812384,
           "z": 1.959964
         },
-        "keep_rate_pct": 40.0,
-        "non_baseline_gpu_budget_hours": 3.4926,
-        "non_baseline_gpu_budget_s": 12573.2,
+        "keep_rate_pct": 50.0,
+        "non_baseline_gpu_budget_hours": 5.8804,
+        "non_baseline_gpu_budget_s": 21169.6,
         "onnx_mb_delta_vs_baseline": -0.59,
-        "progress_per_gpu_hour": 23.8822,
-        "progress_per_non_baseline_gpu_hour": 23.8822,
-        "progress_vs_first_valid_per_gpu_hour": 6.9519,
-        "relative_error_reduction_pct": 83.41,
-        "relative_error_reduction_vs_first_valid_pct": 59.4079,
+        "progress_per_gpu_hour": 15.1519,
+        "progress_per_non_baseline_gpu_hour": 15.1519,
+        "progress_vs_first_valid_per_gpu_hour": 5.0966,
+        "relative_error_reduction_pct": 89.1,
+        "relative_error_reduction_vs_first_valid_pct": 73.3301,
         "status_counts": {
           "BASELINE": 0,
           "CRASH": 0,
           "DISCARD": 3,
-          "KEEP": 2
+          "KEEP": 3
         },
-        "total_experiments": 5,
-        "total_gpu_budget_hours": 3.4926,
-        "total_gpu_budget_s": 12573.2,
+        "total_experiments": 6,
+        "total_gpu_budget_hours": 5.8804,
+        "total_gpu_budget_s": 21169.6,
         "track": "ear",
         "trajectory": [
           {
@@ -167,6 +167,17 @@
             "primary_metric": "subakko_stream_int8_cer_pct",
             "primary_val": 17.56,
             "status": "DISCARD"
+          },
+          {
+            "budget_s": 8596.4,
+            "cumulative_gpu_hours": 5.8804,
+            "exp_id": "EXP-EAR-007",
+            "gpu": "Tesla T4",
+            "is_new_frontier": true,
+            "onnx_mb": 23.31,
+            "primary_metric": "subakko_stream_int8_cer_pct",
+            "primary_val": 10.9,
+            "status": "KEEP"
           }
         ]
       },
@@ -477,14 +488,14 @@
   },
   "cross_modal_edge_pareto": {
     "combined_platform_footprint": {
-      "all_seven_v2_onnx_shards_bytes": 96709917,
+      "all_seven_v2_onnx_shards_bytes": 96710756,
       "all_seven_v2_onnx_shards_mb": 96.71,
       "all_shards_under_30mb": true,
       "compression_ratio_4modality_vs_banglat5_alone": 11.526049,
-      "four_modality_default_lite_bytes": 86762523,
+      "four_modality_default_lite_bytes": 86763362,
       "four_modality_default_lite_mb": 86.76,
       "four_modality_default_lite_mib": 82.74,
-      "four_modality_with_pro_voice_bytes": 87578919,
+      "four_modality_with_pro_voice_bytes": 87579758,
       "four_modality_with_pro_voice_mb": 87.58,
       "i2s_2model_chain_mb": 15.33,
       "max_shipped_shard_bytes": 26973260,
@@ -497,32 +508,34 @@
         "dominated_ids": [
           "EXP-EAR-001",
           "EXP-EAR-002",
+          "EXP-EAR-004",
           "EXP-EAR-005",
           "EXP-EAR-006"
         ],
         "frontier_count": 1,
         "frontier_ids": [
-          "EXP-EAR-004"
+          "EXP-EAR-007"
         ],
         "hypervolume_normalized": 1.0,
-        "hypervolume_raw": 60.55566,
+        "hypervolume_raw": 64.6866,
         "maximize_keys": [],
         "minimize_keys": [
           "size_mb",
           "subakko_stream_int8_cer_pct"
         ],
-        "point_count": 5,
+        "point_count": 6,
         "points": [
           {
             "dominated_by": [
               "EXP-EAR-004",
               "EXP-EAR-005",
-              "EXP-EAR-006"
+              "EXP-EAR-006",
+              "EXP-EAR-007"
             ],
             "dominates": [],
             "id": "EXP-EAR-001",
             "pareto_optimal": false,
-            "pareto_rank": 4,
+            "pareto_rank": 5,
             "size_mb": 23.9,
             "source": "autoresearch/results.tsv",
             "status": "DISCARD",
@@ -531,19 +544,22 @@
           {
             "dominated_by": [
               "EXP-EAR-004",
-              "EXP-EAR-006"
+              "EXP-EAR-006",
+              "EXP-EAR-007"
             ],
             "dominates": [],
             "id": "EXP-EAR-002",
             "pareto_optimal": false,
-            "pareto_rank": 3,
+            "pareto_rank": 4,
             "size_mb": 23.91,
             "source": "autoresearch/results.tsv",
             "status": "KEEP",
             "subakko_stream_int8_cer_pct": 40.87
           },
           {
-            "dominated_by": [],
+            "dominated_by": [
+              "EXP-EAR-007"
+            ],
             "dominates": [
               "EXP-EAR-001",
               "EXP-EAR-002",
@@ -551,8 +567,8 @@
               "EXP-EAR-006"
             ],
             "id": "EXP-EAR-004",
-            "pareto_optimal": true,
-            "pareto_rank": 1,
+            "pareto_optimal": false,
+            "pareto_rank": 2,
             "size_mb": 23.31,
             "source": "autoresearch/results.tsv",
             "status": "KEEP",
@@ -561,14 +577,15 @@
           {
             "dominated_by": [
               "EXP-EAR-004",
-              "EXP-EAR-006"
+              "EXP-EAR-006",
+              "EXP-EAR-007"
             ],
             "dominates": [
               "EXP-EAR-001"
             ],
             "id": "EXP-EAR-005",
             "pareto_optimal": false,
-            "pareto_rank": 3,
+            "pareto_rank": 4,
             "size_mb": 23.31,
             "source": "autoresearch/results.tsv",
             "status": "DISCARD",
@@ -576,7 +593,8 @@
           },
           {
             "dominated_by": [
-              "EXP-EAR-004"
+              "EXP-EAR-004",
+              "EXP-EAR-007"
             ],
             "dominates": [
               "EXP-EAR-001",
@@ -585,16 +603,33 @@
             ],
             "id": "EXP-EAR-006",
             "pareto_optimal": false,
-            "pareto_rank": 2,
+            "pareto_rank": 3,
             "size_mb": 23.31,
             "source": "autoresearch/results.tsv",
             "status": "DISCARD",
             "subakko_stream_int8_cer_pct": 17.56
+          },
+          {
+            "dominated_by": [],
+            "dominates": [
+              "EXP-EAR-001",
+              "EXP-EAR-002",
+              "EXP-EAR-004",
+              "EXP-EAR-005",
+              "EXP-EAR-006"
+            ],
+            "id": "EXP-EAR-007",
+            "pareto_optimal": true,
+            "pareto_rank": 1,
+            "size_mb": 23.31,
+            "source": "autoresearch/results.tsv",
+            "status": "KEEP",
+            "subakko_stream_int8_cer_pct": 10.9
           }
         ],
         "reference_point_raw": {
           "size_mb": 23.97,
-          "subakko_stream_int8_cer_pct": 108.341
+          "subakko_stream_int8_cer_pct": 108.91
         }
       },
       "read_autoresearch_size_cer_latency": {
@@ -1374,13 +1409,13 @@
         "bytes_per_param": 1.1337,
         "cache_ram_mb": 1.01,
         "conv_integer_nodes": 0,
-        "cpu_1t_chunk_320ms_ms": 8.44,
-        "cpu_1t_inv_rtf": 0.0267,
-        "cpu_1t_speed_x_realtime": 37.4532,
+        "cpu_1t_chunk_320ms_ms": 9.33,
+        "cpu_1t_inv_rtf": 0.0296,
+        "cpu_1t_speed_x_realtime": 33.7838,
         "efficiency_ratios": {
           "compression_ratio_vs_ear_v1_0": 1.02574,
-          "error_reduction_per_mb_vs_ear_v1_0": 1.041613,
-          "rtf_per_mb": 1.606744
+          "error_reduction_per_mb_vs_ear_v1_0": 1.285714,
+          "rtf_per_mb": 1.449326
         },
         "modality": "ear",
         "onnx_storage": {
@@ -1389,25 +1424,25 @@
           "disk_matches_manifest": true,
           "files": [
             {
-              "disk_bytes": 23305558,
+              "disk_bytes": 23306397,
               "filename": "shobdo-ear-fc22-int8.onnx",
-              "manifest_bytes": 23305558,
+              "manifest_bytes": 23306397,
               "size_mb": 23.31,
               "under_30mb": true
             }
           ],
-          "max_shard_bytes": 23305558,
+          "max_shard_bytes": 23306397,
           "max_shard_mb": 23.31,
-          "total_bytes": 23305558,
+          "total_bytes": 23306397,
           "total_mb": 23.31,
           "total_mib": 22.23
         },
         "params": 20557185,
         "primary_metric": {
-          "indictts_beam8_cer_pct": 12.44,
+          "indictts_beam8_cer_pct": 9.49,
           "name": "subakko_stream_int8_beam8_cer_pct",
-          "train_hours": 74.52,
-          "value": 16.59
+          "train_hours": 93.54,
+          "value": 10.9
         },
         "sources": [
           "web/models/manifest.v2.json",
@@ -1626,8 +1661,8 @@
   "headline_findings": {
     "platform_edge_and_quantization": {
       "all_shards_under_30mb": true,
-      "autoresearch_overall_keep_rate_pct": 50.0,
-      "autoresearch_total_gpu_hours": 26.7588,
+      "autoresearch_overall_keep_rate_pct": 52.9412,
+      "autoresearch_total_gpu_hours": 29.1467,
       "four_modality_default_lite_mb": 86.76,
       "matched_quant_max_abs_drift_pp": 0.28,
       "matched_quant_mean_delta_pp": 0.029,
@@ -6032,8 +6067,8 @@
   },
   "input_provenance": {
     "autoresearch/results.tsv": {
-      "bytes": 7976,
-      "sha256": "d71df42bf9d6030902f25466627e97400bb8f94a7fdebc61cf59694c693fe9aa"
+      "bytes": 8735,
+      "sha256": "42a26bda8d2032061ee8535ea2d7cd2d0cbfd15d5923c3bd07373d3553160182"
     },
     "results/rambler_eval.json": {
       "bytes": 2709,
@@ -6044,16 +6079,16 @@
       "sha256": "53871487a44e9d8f62648d9fea7d4da1505ab3e51dbcc28ab700e79959a340da"
     },
     "results/telemetry/bench_v1.json": {
-      "bytes": 105434,
-      "sha256": "89206fb81584d8a142775bd3568623fda4664bb8ce6fc771828cdcae060eafc4"
+      "bytes": 106825,
+      "sha256": "309bfe9d1d1fe4c2c07a259b6f440f659950c6e9cef3c2335d1d848823997444"
     },
     "results/telemetry/ear_v1.json": {
-      "bytes": 55211,
-      "sha256": "d96f3cef41a6bdeedda3cd98b296e816acf3a904d4688c21d9c8f6f3b82e3893"
+      "bytes": 81573,
+      "sha256": "a05205b746d3cb7b1d8c1d0f8a40074bd1f1d5260b92e3d1bd7d94be38030993"
     },
     "results/telemetry/edge_quant.json": {
-      "bytes": 403,
-      "sha256": "da50468cd9b7418331c76eaeac80def6f6f0845e035e82d17d59710d631f5bbb"
+      "bytes": 404,
+      "sha256": "4af81e372bdbfb46920b873bdeb7970a0c43e514502ba73f8aca405364a2ad9b"
     },
     "results/telemetry/read_v1.json": {
       "bytes": 28328,
@@ -6081,7 +6116,7 @@
     },
     "web/models/manifest.v2.json": {
       "bytes": 11018,
-      "sha256": "0826dbfe1d7216a04bff57079f9345f46f07b9ae662fba6da834d1b460647aa5"
+      "sha256": "b4ba4a5effecd8725315b55a7122316bead7a023bb68d57081f0109ed47c456c"
     }
   },
   "paired_bootstrap_analyses": {
@@ -6566,10 +6601,10 @@
         "task": "bn_htrd_handwritten"
       },
       {
-        "delta_pp": -0.03,
-        "fp32_val": 16.62,
+        "delta_pp": -0.02,
+        "fp32_val": 10.92,
         "id": "ear_v12_subakko_bd_test_beam8",
-        "int8_val": 16.59,
+        "int8_val": 10.9,
         "matched_split": false,
         "metric": "cer_pct",
         "modality": "ear",
@@ -6583,10 +6618,10 @@
         "task": "subakko_bd_test_beam8"
       },
       {
-        "delta_pp": -1.76,
-        "fp32_val": 14.2,
+        "delta_pp": -0.99,
+        "fp32_val": 10.48,
         "id": "ear_v12_indictts_in_test_beam8",
-        "int8_val": 12.44,
+        "int8_val": 9.49,
         "matched_split": false,
         "metric": "cer_pct",
         "modality": "ear",
@@ -6600,10 +6635,10 @@
         "task": "indictts_in_test_beam8"
       },
       {
-        "delta_pp": -0.8,
-        "fp32_val": 46.94,
+        "delta_pp": -0.34,
+        "fp32_val": 34.39,
         "id": "ear_v12_fleurs_bn_test_beam8",
-        "int8_val": 46.14,
+        "int8_val": 34.05,
         "matched_split": false,
         "metric": "cer_pct",
         "modality": "ear",
@@ -6650,15 +6685,15 @@
   },
   "scaling_laws": {
     "ear_streaming_scale_trajectory": {
-      "data_scale_multiplier": 1.7642,
+      "data_scale_multiplier": 2.2145,
       "note": "Joint data (42.24h->74.52h) + architectural (3-stage causal stem caches + cache_len + Beam-8) scaling gain.",
       "source": "autoresearch/results.tsv (EXP-EAR-002) + results/telemetry/ear_v1.json (EXP-EAR-004)",
-      "two_point_effective_exponent_beam8": 1.588156,
+      "two_point_effective_exponent_beam8": 1.662387,
       "v1_0_subakko_stream_int8_cer_pct": 40.87,
       "v1_0_train_hours": 42.24,
-      "v1_2_subakko_stream_int8_beam8_cer_pct": 16.59,
-      "v1_2_subakko_stream_int8_greedy_cer_pct": 17.25,
-      "v1_2_train_hours": 74.52
+      "v1_2_subakko_stream_int8_beam8_cer_pct": 10.9,
+      "v1_2_subakko_stream_int8_greedy_cer_pct": 11.17,
+      "v1_2_train_hours": 93.54
     },
     "sense_v03_looped_encoder_depth": {
       "banglatlit_cer_power_law": {

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 18,
+  "total_experiments": 19,
   "status_counts": {
-    "KEEP": 8,
+    "KEEP": 9,
     "BASELINE": 2,
     "DISCARD": 8,
     "CRASH": 0
@@ -11,25 +11,25 @@
   "tracks": {
     "ear": {
       "track": "ear",
-      "total": 5,
+      "total": 6,
       "counts": {
-        "KEEP": 2,
+        "KEEP": 3,
         "BASELINE": 0,
         "DISCARD": 3,
         "CRASH": 0
       },
       "best": {
-        "exp_id": "EXP-EAR-004",
+        "exp_id": "EXP-EAR-007",
         "track": "ear",
-        "commit": "1cc0ac9",
+        "commit": "1f3c226",
         "gpu": "Tesla T4",
-        "budget_s": 5314.5,
+        "budget_s": 8596.4,
         "primary_metric": "subakko_stream_int8_cer_pct",
-        "primary_val": 16.59,
-        "secondary_summary": "greedy=17.25%;indictts_beam8=12.44%;fleurs_beam8=46.14%;parity=1.72e-5;train=74.52h;rtf=0.0267;8.44ms/chunk",
+        "primary_val": 10.9,
+        "secondary_summary": "subak_wer=29.21%(-15.40pp);subak_greedy=11.17%;indictts_beam8=9.49%(wer=41.60%);fleurs_beam8=34.05%(-12.09pp,wer=66.87%);parity=1.72e-5;train=93.54h(40906_utts+5%_voice_replay);rtf=0.0296;9.33ms/chunk;leak=0",
         "onnx_mb": 23.31,
         "status": "KEEP",
-        "description": "74.52h scale (SUBAK.KO+IndicTTS+Ben-10, 0 leakage) + 3-stage causal stem caches + cache_len mask + SpeedPerturb/SNR/EMA + 1:1 Py/JS Beam-8 cut SUBAK streaming CER by -24.28pp (40.87%->16.59%) and IndicTTS by -17.18pp (29.62%->12.44%) while shrinking ONNX to 23.31MB"
+        "description": "Ear v1.3 breakthrough: RIR-free (rir_prob=0.0, lr=1.5e-3, spec_aug_start=1200, EMA=0.999) + 93.54h clean-room scale (36 SUBAK shards 76.12h + IndicTTS 18.46h + Ben-10 + 5% Voice v2.0 replay, 0 leakage) + 21500 steps shattered EXP-EAR-004 across all 3 splits: SUBAK 16.59%->10.90% (-5.69pp, 34.3% rel cut; WER 44.61%->29.21%), IndicTTS 12.44%->9.49% (-2.95pp, sub-10%), and zero-shot FLEURS-bn 46.14%->34.05% (-12.09pp) inside 23.31MB (0 ConvInteger, 1.72e-5 parity)"
       }
     },
     "read": {
@@ -336,6 +336,19 @@
       "onnx_mb": 9.95,
       "status": "DISCARD",
       "description": "NVIDIA L4 pure-speaker d9/d1 (365/388 clips, 9207 Lite / 8522 Pro steps) + RFC-3629 8-state UTF-8 LogitsProcessor + beam-3 loop retry achieved 0 U+FFFD chars across both ASRs (11 loops rescued), cut F0 error 2.15x (1.457->0.679st) & MCD-13 -2.55dB (28.76dB), and set new Lite FP32 (5.52%) & Pro bn-IN (4.86%) records (+0.01pp Pro Safe-INT8 drift), but Pro Safe-INT8 (5.15%) missed 5.00% frontier & Lite INT8 drift (+0.24pp) tripped 0.15pp gate; preserve EXP-VOICE-001b frontier"
+    },
+    {
+      "exp_id": "EXP-EAR-007",
+      "track": "ear",
+      "commit": "1f3c226",
+      "gpu": "Tesla T4",
+      "budget_s": 8596.4,
+      "primary_metric": "subakko_stream_int8_cer_pct",
+      "primary_val": 10.9,
+      "secondary_summary": "subak_wer=29.21%(-15.40pp);subak_greedy=11.17%;indictts_beam8=9.49%(wer=41.60%);fleurs_beam8=34.05%(-12.09pp,wer=66.87%);parity=1.72e-5;train=93.54h(40906_utts+5%_voice_replay);rtf=0.0296;9.33ms/chunk;leak=0",
+      "onnx_mb": 23.31,
+      "status": "KEEP",
+      "description": "Ear v1.3 breakthrough: RIR-free (rir_prob=0.0, lr=1.5e-3, spec_aug_start=1200, EMA=0.999) + 93.54h clean-room scale (36 SUBAK shards 76.12h + IndicTTS 18.46h + Ben-10 + 5% Voice v2.0 replay, 0 leakage) + 21500 steps shattered EXP-EAR-004 across all 3 splits: SUBAK 16.59%->10.90% (-5.69pp, 34.3% rel cut; WER 44.61%->29.21%), IndicTTS 12.44%->9.49% (-2.95pp, sub-10%), and zero-shot FLEURS-bn 46.14%->34.05% (-12.09pp) inside 23.31MB (0 ConvInteger, 1.72e-5 parity)"
     }
   ]
 }

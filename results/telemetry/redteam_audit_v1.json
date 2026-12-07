@@ -9,7 +9,7 @@
   "cases_passed": 119,
   "cases_failed": 0,
   "pass_rate_pct": 100.0,
-  "elapsed_ms": 3245.01,
+  "elapsed_ms": 5153.72,
   "advisories_count": 0,
   "advisories": [],
   "categories": {
@@ -23,7 +23,7 @@
       "passed_cases": 9,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 0.8,
+      "elapsed_ms": 1.1,
       "advisories": [],
       "cases": [
         {
@@ -119,7 +119,7 @@
       "passed_cases": 15,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 1.59,
+      "elapsed_ms": 2.19,
       "advisories": [],
       "cases": [
         {
@@ -269,7 +269,7 @@
       "passed_cases": 12,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 37.57,
+      "elapsed_ms": 67.55,
       "advisories": [],
       "cases": [
         {
@@ -376,14 +376,14 @@
           "attack_class": "redos_and_length_overflow",
           "input_preview": "len=12239 chars repeated Bangla+currency+date",
           "expected_invariant": "Linear-time <2000 ms normalization, 0 digits left, split_utterances chunks <= 200 tokens",
-          "observed": "out_len=20519 elapsed_ms=18.9 chunks=26 max_toks=185",
+          "observed": "out_len=20519 elapsed_ms=25.3 chunks=26 max_toks=185",
           "passed": true,
           "advisory": null
         }
       ],
       "metrics": {
         "long_doc_chars": 12239,
-        "long_norm_ms": 18.94
+        "long_norm_ms": 25.32
       }
     },
     "ssml_injection_and_nesting": {
@@ -396,7 +396,7 @@
       "passed_cases": 8,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 0.37,
+      "elapsed_ms": 0.79,
       "advisories": [],
       "cases": [
         {
@@ -483,7 +483,7 @@
       "passed_cases": 15,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 1.03,
+      "elapsed_ms": 1.89,
       "advisories": [],
       "cases": [
         {
@@ -633,7 +633,7 @@
       "passed_cases": 7,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 677.54,
+      "elapsed_ms": 936.97,
       "advisories": [],
       "cases": [
         {
@@ -686,7 +686,7 @@
           "attack_class": "white_noise_0db",
           "input_preview": "16kHz PCM n=16000",
           "expected_invariant": "Zero NaN/Inf, zero crash",
-          "observed": "frames=98x80 all_finite=True | live_finite=True blank_ratio=1.000 txt=''",
+          "observed": "frames=98x80 all_finite=True | live_finite=True blank_ratio=0.500 txt='আজ ে'",
           "passed": true,
           "advisory": null
         },
@@ -711,7 +711,7 @@
       "passed_cases": 15,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 386.99,
+      "elapsed_ms": 577.25,
       "advisories": [],
       "cases": [
         {
@@ -861,7 +861,7 @@
       "passed_cases": 11,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 1104.61,
+      "elapsed_ms": 1955.43,
       "advisories": [],
       "cases": [
         {
@@ -975,7 +975,7 @@
       "passed_cases": 6,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 841.96,
+      "elapsed_ms": 1126.61,
       "advisories": [],
       "cases": [
         {
@@ -1028,7 +1028,7 @@
           "attack_class": "live_tts_to_asr_roundtrip",
           "input_preview": "Voice(bd_female) -> Ear(Beam-8)",
           "expected_invariant": "Synthesizes >0.5s 24kHz audio and Ear transcribes non-empty Bangla text",
-          "observed": "audio_s=2.54 ear_out='বাংলা ভাষা আমাদের ভরব'",
+          "observed": "audio_s=2.54 ear_out='বাংলা ভাষা আমাদের গর্ব'",
           "passed": true,
           "advisory": null
         }
@@ -1044,7 +1044,7 @@
       "passed_cases": 21,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 191.23,
+      "elapsed_ms": 482.2,
       "advisories": [],
       "cases": [
         {
@@ -1079,7 +1079,7 @@
           "attack_class": "sidecar_sha256_and_size",
           "input_preview": "shobdo-ear-meta.json",
           "expected_invariant": "Exact bytes & SHA-256 match manifest.v2.json",
-          "observed": "bytes=23188 size_ok=True sha_ok=True",
+          "observed": "bytes=25490 size_ok=True sha_ok=True",
           "passed": true,
           "advisory": null
         },
@@ -1255,9 +1255,9 @@
         "total_conv_integer": 0,
         "onnx_shards": {
           "shobdo-ear-fc22-int8.onnx": {
-            "bytes": 23305558,
+            "bytes": 23306397,
             "mb": 23.31,
-            "sha256_prefix": "02efafc0360dba9f",
+            "sha256_prefix": "1c23229e4f617b5e",
             "graph_found": true,
             "op_count": 2802,
             "conv_integer_count": 0,

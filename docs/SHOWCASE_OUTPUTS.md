@@ -8,7 +8,7 @@
   <a href="#1-live-voice-v20-24-khz-audio--acoustic-spectrograms"><strong>1. Voice Audio &amp; Spectrograms</strong></a> &nbsp;&middot;&nbsp;
   <a href="#2-live-read-v21-ocr-visual-gallery-619-mb-int8"><strong>2. Read OCR Strips</strong></a> &nbsp;&middot;&nbsp;
   <a href="#3-live-sense-v20-10-mode--5-dialect-actual-outputs-4813-mb-pure-int8"><strong>3. Sense 10-Mode &amp; Dialects</strong></a> &nbsp;&middot;&nbsp;
-  <a href="#4-live-ear-v12-streaming-asr-round-trip--held-out-transcripts-2331-mb"><strong>4. Ear Streaming ASR</strong></a> &nbsp;&middot;&nbsp;
+  <a href="#4-live-ear-v13-streaming-asr-round-trip--held-out-transcripts-2331-mb"><strong>4. Ear Streaming ASR</strong></a> &nbsp;&middot;&nbsp;
   <a href="#5-cli-diagnostics-calibration-mechanistic-scaling-red-team--shobdo-bench-v20"><strong>5. Doctor, Calibration, CKA &amp; Red-Team</strong></a>
 </p>
 
@@ -23,7 +23,7 @@
 
 ---
 
-> **100% Real, Unedited ONNX Runtime Outputs (Zero Cherry-Picking, Zero Fabrication):** Every playable `.wav` file, acoustic Mel/F0 spectrogram, base64-PNG OCR line strip, Bangla transcript, latency measurement, and failure diagnosis on this page was generated directly by live 1-thread CPU ONNX Runtime inference on the shipped `<30 MB/shard` artifacts (`results/telemetry/live_showcase_v1.json`, `dry_run: false`, `33.53 s` end-to-end across all 4 modalities) and verified held-out benchmark telemetry (`ear_v1.json`, `read_v1.json`, `chain_calibration_v1.json`, `interp_deep_v1.json`, `statistical_audit_v1.json`, and `redteam_audit_v1.json`). Honest failure cases are displayed verbatim alongside wins so ML engineers can inspect exact behavior before deploying.
+> **100% Real, Unedited ONNX Runtime Outputs (Zero Cherry-Picking, Zero Fabrication):** Every playable `.wav` file, acoustic Mel/F0 spectrogram, base64-PNG OCR line strip, Bangla transcript, latency measurement, and failure diagnosis on this page was generated directly by live 1-thread CPU ONNX Runtime inference on the shipped `<30 MB/shard` artifacts (`results/telemetry/live_showcase_v1.json`, `dry_run: false`, `40.51 s` end-to-end across all 4 modalities) and verified held-out benchmark telemetry (`ear_v1.json`, `read_v1.json`, `chain_calibration_v1.json`, `interp_deep_v1.json`, `statistical_audit_v1.json`, and `redteam_audit_v1.json`). Honest failure cases are displayed verbatim alongside wins so ML engineers can inspect exact behavior before deploying.
 
 ---
 
@@ -41,10 +41,10 @@ Click any `.wav` link below to download or audition the exact live 1-thread CPU 
 
 | Speaker & Locale | Playable `.wav` File | Exact Bangla Input Text | Phon v2 Tokens | Duration | File Size | 1T Synth | Speed (RT) | Mean F0 (Min-Max Hz) | RMS / Voiced |
 | :--- | :---: | :--- | ---: | ---: | ---: | ---: | ---: | :---: | :---: |
-| **BD Female** (`bn-BD`, Dhaka) | [voice_bd_female.wav](samples/audio/voice_bd_female.wav) | ঢাকার আকাশে আজ সুন্দর সাদা মেঘ জমেছে। | `42` | `3.541 s` | `166.04 KB` (`170,028 B`) | `82.55 ms` | **`42.9x`** (`0.0233` RTF) | `287.9 Hz` (`162.7-410.5`) | `-18.42 dBFS` / `60.9%` |
-| **BD Male** (`bn-BD`, Dhaka) | [voice_bd_male.wav](samples/audio/voice_bd_male.wav) | বাংলা ভাষা আমাদের গর্ব আর ভালোবাসার প্রতীক। | `48` | `4.441 s` | `208.21 KB` (`213,210 B`) | `117.19 ms` | **`37.9x`** (`0.0264` RTF) | `129.1 Hz` (`107.1-170.9`) | `-16.42 dBFS` / `59.4%` |
-| **IN Female** (`bn-IN`, Kolkata) | [voice_in_female.wav](samples/audio/voice_in_female.wav) | কলকাতার সকালে গরম চায়ের গন্ধ মন ভরে দেয়। | `50` | `3.047 s` | `142.89 KB` (`146,322 B`) | `96.40 ms` | **`31.6x`** (`0.0316` RTF) | `218.5 Hz` (`112.7-374.4`) | `-16.45 dBFS` / `78.1%` |
-| **IN Male** (`bn-IN`, Kolkata) | [voice_in_male.wav](samples/audio/voice_in_male.wav) | শব্দ সম্পূর্ণ অফলাইনে বাংলা কথা বলতে পারে। | `49` | `3.483 s` | `163.30 KB` (`167,224 B`) | `110.20 ms` | **`31.6x`** (`0.0316` RTF) | `148.6 Hz` (`99.9-334.3`) | `-17.83 dBFS` / `65.6%` |
+| **BD Female** (`bn-BD`, Dhaka) | [voice_bd_female.wav](samples/audio/voice_bd_female.wav) | ঢাকার আকাশে আজ সুন্দর সাদা মেঘ জমেছে। | `42` | `3.541 s` | `166.04 KB` (`170,028 B`) | `114.16 ms` | **`31.0x`** (`0.0322` RTF) | `288.1 Hz` (`163.1-410.7`) | `-18.43 dBFS` / `60.9%` |
+| **BD Male** (`bn-BD`, Dhaka) | [voice_bd_male.wav](samples/audio/voice_bd_male.wav) | বাংলা ভাষা আমাদের গর্ব আর ভালোবাসার প্রতীক। | `48` | `4.442 s` | `208.26 KB` (`213,256 B`) | `182.28 ms` | **`24.4x`** (`0.0410` RTF) | `129.1 Hz` (`107.1-171.1`) | `-16.42 dBFS` / `59.4%` |
+| **IN Female** (`bn-IN`, Kolkata) | [voice_in_female.wav](samples/audio/voice_in_female.wav) | কলকাতার সকালে গরম চায়ের গন্ধ মন ভরে দেয়। | `50` | `3.049 s` | `142.96 KB` (`146,396 B`) | `160.83 ms` | **`19.0x`** (`0.0527` RTF) | `219.0 Hz` (`112.1-374.4`) | `-16.45 dBFS` / `76.6%` |
+| **IN Male** (`bn-IN`, Kolkata) | [voice_in_male.wav](samples/audio/voice_in_male.wav) | শব্দ সম্পূর্ণ অফলাইনে বাংলা কথা বলতে পারে। | `49` | `3.482 s` | `163.26 KB` (`167,182 B`) | `256.44 ms` | **`13.6x`** (`0.0736` RTF) | `148.5 Hz` (`99.9-330.7`) | `-17.82 dBFS` / `65.6%` |
 
 Reproduce locally on 1 CPU thread:
 
@@ -67,12 +67,12 @@ shobdo speak "ঢাকার আকাশে আজ সুন্দর সা�
 
 | Specimen | Stress / Font Profile | Ground Truth (NFC) | Actual Read v2.1 ONNX Output | CER (↓) | Conf (↑) | 1T Latency | `CalibratedRepairGuard` | Strip Size |
 | :--- | :--- | :--- | :--- | ---: | ---: | ---: | :---: | :---: |
-| **Crisp UI** | `HindSiliguri-Regular`, clean UI | শব্দ সম্পূর্ণ অফলাইনে বাংলা পড়তে পারে | শব্দ সম্পূর্ণ অফলাইনে বাংলা পড়তে পারে | **`0.00%`** | `0.9633` | `12.59 ms` | `high_confidence_bypass` (`0 ms`) | `445x48` (`12.3 KB`) |
-| **Multi-Font Print** | `TiroBangla-Regular`, editorial serif | ঢাকা ও কলকাতার সাহিত্যে বাংলা ভাষার ঐতিহ্য | ঢাকা ও কলকাতার সাহিত্যে বাংলা ভাষার এতিহ্য | **`2.78%`** | `0.9516` | `15.62 ms` | `high_confidence_bypass` (`0 ms`) | `540x48` (`18.6 KB`) |
-| **Wild Camera Aug** | Skew + shadow + defocus + grain + stroke | বাংলাদেশের স্বাধীনতা দিবস ছাব্বিশে মার্চ | বাংলাদেশের স্বাধীনতা দিবস ছাব্বিশে মা্চ | **`2.78%`** | `0.9353` | `12.79 ms` | `high_confidence_bypass` (`0 ms`) | `457x48` (`30.0 KB`) |
-| **Adversarial Scan** | `HindSiliguri`, dark inverted + `0.75x` low contrast | স্বাস্থ্য ও শিক্ষাই জাতির উন্নতির মূল ভিত্তি | স্বাস্থ্য ও শিক্ষাই জাতির উন্নতির মূল ভিত্তি | **`0.00%`** | `0.9856` | `12.07 ms` | `high_confidence_bypass` (`0 ms`) | `426x48` (`11.3 KB`) |
+| **Crisp UI** | `HindSiliguri-Regular`, clean UI | শব্দ সম্পূর্ণ অফলাইনে বাংলা পড়তে পারে | শব্দ সম্পূর্ণ অফলাইনে বাংলা পড়তে পারে | **`0.00%`** | `0.9633` | `17.44 ms` | `high_confidence_bypass` (`0 ms`) | `445x48` (`12.3 KB`) |
+| **Multi-Font Print** | `TiroBangla-Regular`, editorial serif | ঢাকা ও কলকাতার সাহিত্যে বাংলা ভাষার ঐতিহ্য | ঢাকা ও কলকাতার সাহিত্যে বাংলা ভাষার এতিহ্য | **`2.78%`** | `0.9516` | `20.96 ms` | `high_confidence_bypass` (`0 ms`) | `540x48` (`18.6 KB`) |
+| **Wild Camera Aug** | Skew + shadow + defocus + grain + stroke | বাংলাদেশের স্বাধীনতা দিবস ছাব্বিশে মার্চ | বাংলাদেশের স্বাধীনতা দিবস ছাব্বিশে মা্চ | **`2.78%`** | `0.9353` | `17.31 ms` | `high_confidence_bypass` (`0 ms`) | `457x48` (`30.0 KB`) |
+| **Adversarial Scan** | `HindSiliguri`, dark inverted + `0.75x` low contrast | স্বাস্থ্য ও শিক্ষাই জাতির উন্নতির মূল ভিত্তি | স্বাস্থ্য ও শিক্ষাই জাতির উন্নতির মূল ভিত্তি | **`0.00%`** | `0.9856` | `16.44 ms` | `high_confidence_bypass` (`0 ms`) | `426x48` (`11.3 KB`) |
 
-> **Visual Observation:** Notice the exact failure granularity on the two non-zero lines: `ঐতিহ্য -> এতিহ্য` (single vowel-sign confusion `ঐ` vs `এ` in serif print) and `মার্চ -> মা্চ` (reph `র্` dropped under heavy defocus/grain), while **Dark Inverted Low-Contrast Adversarial Scan** and **High-DPI UI** achieve **`0.00%` CER** at `12.07-12.59 ms/line` with zero Sense repair overhead (`high_confidence_bypass` at `conf >= 0.92`).
+> **Visual Observation:** Notice the exact failure granularity on the two non-zero lines: `ঐতিহ্য -> এতিহ্য` (single vowel-sign confusion `ঐ` vs `এ` in serif print) and `মার্চ -> মা্চ` (reph `র্` dropped under heavy defocus/grain), while **Dark Inverted Low-Contrast Adversarial Scan** and **High-DPI UI** achieve **`0.00%` CER** at `16.44-17.44 ms/line` with zero Sense repair overhead (`high_confidence_bypass` at `conf >= 0.92`).
 
 ### Held-Out Benchmark Comparison vs `Tesseract 5 ben` (`results/telemetry/read_v1.json`, `EXP-READ-004`)
 
@@ -88,28 +88,28 @@ shobdo speak "ঢাকার আকাশে আজ সুন্দর সা�
 
 ## 3. Live Sense v2.0 10-Mode & 5-Dialect Actual Outputs (`48.13 MB` Pure-INT8)
 
-**Artifacts:** `shobdo-sense-encoder-int8.onnx` (`21.16 MB`, `6x4` looped articulatory encoder = `24` effective layers) + `shobdo-sense-decoder-int8.onnx` (`26.97 MB`, 8-layer Flan-T5 decoder, `0` `ConvInteger`, `148.9 tok/s` mean across all 16 live CPU probes in `live_showcase_v1.json`).
+**Artifacts:** `shobdo-sense-encoder-int8.onnx` (`21.16 MB`, `6x4` looped articulatory encoder = `24` effective layers) + `shobdo-sense-decoder-int8.onnx` (`26.97 MB`, 8-layer Flan-T5 decoder, `0` `ConvInteger`, `83.5 tok/s` mean across all 16 live CPU probes in `live_showcase_v1.json`).
 
 ### All 10 Control Modes + All 5 Bangladeshi Dialects + 2 Edge Probes (Unedited Live Outputs)
 
 | Probe ID | Mode | Tag / Region | Exact Input | Actual Live ONNX INT8 Output (Unedited) | Tokens | 1T Latency | Speed | NFC |
 | :--- | :---: | :--- | :--- | :--- | ---: | ---: | ---: | :---: |
-| `mode_bn` | `<bn>` | Romanized -> Bangla | `ami banglay gan gai, amar desh khub sundor` | আমি বাংলায় গান গাই, আমার দেশ খুব সুন্দর | `10` | `112.57 ms` | `88.8 tok/s` | `ok` |
-| `mode_mix` | `<mix>` | Code-Mix Preserve | `ajke office e meeting ache, pdf ta email kore dio` | আজকে office-এ meeting আছে, pdf-টা email করে দাও। | `20` | `135.06 ms` | `148.1 tok/s` | `ok` |
-| `dialect_barishal` | `<dialect>` | Dialect: **Barishal** | মুই আইজ বাজারে যামু না, মোর শরীরডা ভালো না। | `[Barishal]` আমি আজ বাজারে যাবো না, আমার শরীরটা ভালো না \| I don't like to not not not not not like to not good | `30` | `161.28 ms` | `186.0 tok/s` | `ok` |
-| `dialect_chittagong` | `<dialect>` | Dialect: **Chittagong** | আঁই আইজকা বাইত যাইয়ুম, আঁর কাম আছে। | `[Chittagong]` আমি আজকে বাড়ীতে যাবো, আমার কাজ আছে \| I have my lot, I have a lot | `22` | `137.77 ms` | `159.7 tok/s` | `ok` |
-| `dialect_mymensingh` | `<dialect>` | Dialect: **Mymensingh** | আইজকা আমরার বাড়িত মেহমান আইবো, রান্দা শেষ অইছে নি? | `[Sylhet]` আজ আমাদের বাড়ীতে মেহমান আসবে, রান্না শেষ হয়েছে? \| I have the house, I have the house, I have the house | `30` | `180.14 ms` | `166.5 tok/s` | `ok` |
-| `dialect_noakhali` | `<dialect>` | Dialect: **Noakhali** | আঁই হেতেরে কইছি আইজকা বাজারত যাইতে অইবো। | `[Noakhali]` আমি তাকে বলেছি আজ বাজারে যেতে হবে \| I will be be be be be be | `19` | `145.54 ms` | `130.5 tok/s` | `ok` |
-| `dialect_sylhet` | `<dialect>` | Dialect: **Sylhet** | আমি আইজ বারিত যাইমু, তুমার লগে মাত আছে। | `[Sylhet]` আমি আজ বাড়িতে যাবো, তোমার সাথে কথা আছে \| I have not be my father, I have me | `23` | `151.86 ms` | `151.5 tok/s` | `ok` |
-| `mode_fix` | `<fix>` | OCR/ASR Repair | আজি বাকলাদেশের আাকাশ খুর সুনদর। | আজ বাংলাদেশের আকাশ খুব সুন্দর। | `6` | `70.56 ms` | `85.0 tok/s` | `ok` |
-| `mode_punct` | `<punct>` | Punct Restore | তুমি কেমন আছ আমি ভালো আছি তুমি কোথায় যাচ্ছ | তুমি কেমন আছ আমি ভালো আছি তুমি কোথায় যাচ্ছে। | `11` | `100.38 ms` | `109.6 tok/s` | `ok` |
-| `mode_roman` | `<roman>` | Bangla -> Banglish | আমি বাংলায় গান গাই। | আমি banaly gan গাই। | `10` | `68.06 ms` | `146.9 tok/s` | `ok` |
-| `mode_norm` | `<norm>` | Spoken Norm | ৳১,২৫,০০০.৫০ টাকা ০৭/১২/২০২৬ তারিখে জমা হয়েছে। | ডক্টর আট, আটঁ,০০০ টাকা জানুয়ো/আঁয়োঁরি তারিখে। | `21` | `132.04 ms` | `159.0 tok/s` | `ok` |
-| `mode_g2p` | `<g2p>` | Neural G2P | বাংলাদেশের স্বাধীনতা | `< < < < <\| b a l a l e l e <sp> a r i n i n i n i n i n i n i n i n i n i n i n <sp>` | `46` | `186.05 ms` | `247.2 tok/s` | `ok` |
-| `mode_en` | `<en>` | Bangla -> English | বাংলা ভাষা আমাদের মাতৃভাষা। | I am very very a lot | `6` | `66.50 ms` | `90.2 tok/s` | `ok` |
-| `mode_register` | `<register>` | Register Shift | আমি এখন বাড়ি যাচ্ছি। | আমি a a a U a \| am a chai joichi। | `19` | `95.69 ms` | `198.6 tok/s` | `ok` |
-| `edge_code_mix_slang` | `<mix>` | Edge: Dense Mix | `bro server ta crash korse, 500 error dicche, quick fix lagbe!` | ব্রো সার্ভার টা crsh করছে, ৫০০ এরর দিচ্ছে, quic fix লাগবে! | `20` | `180.65 ms` | `110.7 tok/s` | `ok` |
-| `edge_conjunct_fix` | `<fix>` | Edge: Conjuncts | উচ্ছ্বাস ও বৈশিষ্ট্য আমাদের স্বাস্থ্যের জনয জরুরি। | উচ্চাস ও বৈশিষ্ট্য আমাদের স্বাস্থ্যের জন, জরুরি। | `11` | `117.14 ms` | `93.9 tok/s` | `ok` |
+| `mode_bn` | `<bn>` | Romanized -> Bangla | `ami banglay gan gai, amar desh khub sundor` | আমি বাংলায় গান গাই, আমার দেশ খুব সুন্দর | `10` | `252.44 ms` | `39.6 tok/s` | `ok` |
+| `mode_mix` | `<mix>` | Code-Mix Preserve | `ajke office e meeting ache, pdf ta email kore dio` | আজকে office-এ meeting আছে, pdf-টা email করে দাও। | `20` | `347.36 ms` | `57.6 tok/s` | `ok` |
+| `dialect_barishal` | `<dialect>` | Dialect: **Barishal** | মুই আইজ বাজারে যামু না, মোর শরীরডা ভালো না। | `[Barishal]` আমি আজ বাজারে যাবো না, আমার শরীরটা ভালো না \| I don't like to not not not not not like to not good | `30` | `370.34 ms` | `81.0 tok/s` | `ok` |
+| `dialect_chittagong` | `<dialect>` | Dialect: **Chittagong** | আঁই আইজকা বাইত যাইয়ুম, আঁর কাম আছে। | `[Chittagong]` আমি আজকে বাড়ীতে যাবো, আমার কাজ আছে \| I have my lot, I have a lot | `22` | `219.39 ms` | `100.3 tok/s` | `ok` |
+| `dialect_mymensingh` | `<dialect>` | Dialect: **Mymensingh** | আইজকা আমরার বাড়িত মেহমান আইবো, রান্দা শেষ অইছে নি? | `[Sylhet]` আজ আমাদের বাড়ীতে মেহমান আসবে, রান্না শেষ হয়েছে? \| I have the house, I have the house, I have the house | `30` | `300.75 ms` | `99.8 tok/s` | `ok` |
+| `dialect_noakhali` | `<dialect>` | Dialect: **Noakhali** | আঁই হেতেরে কইছি আইজকা বাজারত যাইতে অইবো। | `[Noakhali]` আমি তাকে বলেছি আজ বাজারে যেতে হবে \| I will be be be be be be | `19` | `221.50 ms` | `85.8 tok/s` | `ok` |
+| `dialect_sylhet` | `<dialect>` | Dialect: **Sylhet** | আমি আইজ বারিত যাইমু, তুমার লগে মাত আছে। | `[Sylhet]` আমি আজ বাড়িতে যাবো, তোমার সাথে কথা আছে \| I have not be my father, I have me | `23` | `236.55 ms` | `97.2 tok/s` | `ok` |
+| `mode_fix` | `<fix>` | OCR/ASR Repair | আজি বাকলাদেশের আাকাশ খুর সুনদর। | আজ বাংলাদেশের আকাশ খুব সুন্দর। | `6` | `118.83 ms` | `50.5 tok/s` | `ok` |
+| `mode_punct` | `<punct>` | Punct Restore | তুমি কেমন আছ আমি ভালো আছি তুমি কোথায় যাচ্ছ | তুমি কেমন আছ আমি ভালো আছি তুমি কোথায় যাচ্ছে। | `11` | `169.33 ms` | `65.0 tok/s` | `ok` |
+| `mode_roman` | `<roman>` | Bangla -> Banglish | আমি বাংলায় গান গাই। | আমি banaly gan গাই। | `10` | `120.80 ms` | `82.8 tok/s` | `ok` |
+| `mode_norm` | `<norm>` | Spoken Norm | ৳১,২৫,০০০.৫০ টাকা ০৭/১২/২০২৬ তারিখে জমা হয়েছে। | ডক্টর আট, আটঁ,০০০ টাকা জানুয়ো/আঁয়োঁরি তারিখে। | `21` | `234.29 ms` | `89.6 tok/s` | `ok` |
+| `mode_g2p` | `<g2p>` | Neural G2P | বাংলাদেশের স্বাধীনতা | `< < < < <\| b a l a l e l e <sp> a r i n i n i n i n i n i n i n i n i n i n i n <sp>` | `46` | `326.93 ms` | `140.7 tok/s` | `ok` |
+| `mode_en` | `<en>` | Bangla -> English | বাংলা ভাষা আমাদের মাতৃভাষা। | I am very very a lot | `6` | `111.38 ms` | `53.9 tok/s` | `ok` |
+| `mode_register` | `<register>` | Register Shift | আমি এখন বাড়ি যাচ্ছি। | আমি a a a U a \| am a chai joichi। | `19` | `166.48 ms` | `114.1 tok/s` | `ok` |
+| `edge_code_mix_slang` | `<mix>` | Edge: Dense Mix | `bro server ta crash korse, 500 error dicche, quick fix lagbe!` | ব্রো সার্ভার টা crsh করছে, ৫০০ এরর দিচ্ছে, quic fix লাগবে! | `20` | `260.61 ms` | `76.7 tok/s` | `ok` |
+| `edge_conjunct_fix` | `<fix>` | Edge: Conjuncts | উচ্ছ্বাস ও বৈশিষ্ট্য আমাদের স্বাস্থ্যের জনয জরুরি। | উচ্চাস ও বৈশিষ্ট্য আমাদের স্বাস্থ্যের জন, জরুরি। | `11` | `183.07 ms` | `60.1 tok/s` | `ok` |
 
 > **Honest Engineering Diagnosis (Why `<g2p>`, `<register>`, `<en>`, and `<dialect>` English Tails Degrade in Wave B, and How `EXP-SENSE-005` Fixes It):**
 >
@@ -119,32 +119,32 @@ shobdo speak "ঢাকার আকাশে আজ সুন্দর সা�
 
 ---
 
-## 4. Live Ear v1.2 Streaming ASR Round-Trip & Held-Out Transcripts (`23.31 MB`)
+## 4. Live Ear v1.3 Streaming ASR Round-Trip & Held-Out Transcripts (`23.31 MB`)
 
-**Artifact:** `shobdo-ear-fc22-int8.onnx` (`23.31 MB` Selective MatMul-only INT8, `20.56M` params, `2,802` ops, `0` `ConvInteger`, `1.01 MB` FP16 streaming cache RAM, `8.44 ms` per `320 ms` chunk, `0.0267` 1T RTF, streaming-vs-offline parity `max_err = 1.72e-05`).
+**Artifact:** `shobdo-ear-fc22-int8.onnx` (`23.31 MB` / `23,306,397 B` Selective MatMul-only INT8, `EXP-EAR-007 KEEP`, `20.56M` params, `2,802` ops, `0` `ConvInteger`, `1.01 MB` FP16 streaming cache RAM, **`9.33 ms`** per `320 ms` chunk, **`0.0296`** 1T RTF, streaming-vs-offline parity `max_err = 1.72e-05`).
 
-### Live Voice v2.0 -> Ear v1.2 Streaming Round-Trip (`results/telemetry/live_showcase_v1.json`)
+### Live Voice v2.0 -> Ear v1.3 Streaming Round-Trip (`results/telemetry/live_showcase_v1.json`)
 
-Every audio clip from Section 1 was resampled to `16 kHz` and streamed chunk-by-chunk through `EarONNX` with greedy decoding, Beam-8 CTC decoding, and Beam-8 + `CompactBigramLM` (`4,239 B` in-memory seed) shallow rescoring:
+Every audio clip from Section 1 was resampled to `16 kHz` and streamed chunk-by-chunk through `EarONNX` (`EXP-EAR-007` v1.3) with greedy decoding, Beam-8 CTC decoding, and Beam-8 + `CompactBigramLM` (`4,239 B` in-memory seed) N-best rescoring:
 
 | Voice (Locale) | Exact Reference Text | Stream Beam-8 Transcript | Stream Beam-8 + LM Rescore | Beam-8 CER / WER | +LM CER | Audio / Stream ms | 1T RTF | Calib Conf / Blank |
 | :--- | :--- | :--- | :--- | :---: | ---: | :---: | ---: | :---: |
-| **BD Female** (`bn-BD`) | ঢাকার আকাশে আজ সুন্দর সাদা মেঘ জমেছে | ঢাকার আকাশে আজ শু সুন্দর সাদা জমিেছে | ঢাকার আকাশে আজ সুন্দর সাদা জমিেছে | `20.00%` / `42.86%` | **`13.33%`** (`-6.67 pp`) | `3.54 s` / `65.58 ms` | **`0.0185`** | `0.754` / `59.1%` |
-| **BD Male** (`bn-BD`) | বাংলা ভাষা আমাদের গর্ব আর ভালোবাসার প্রতীক | বাংলা ভাষা আমাদের গর্ব আর ভালোবাসার প্রতি | বাংলা ভাষা আমাদের গর্ব আর ভালোবাসার প্রতি | **`5.56%`** / `14.29%` | **`5.56%`** | `4.44 s` / `82.60 ms` | **`0.0186`** | `0.852` / `72.7%` |
-| **IN Female** (`bn-IN`) | কলকাতার সকালে গরম চায়ের গন্ধ মন ভরে দেয় | কলকাতার সকালে গরম চাইয়ের গন্ধন ভররে | কলকাতার সকালে গরম চাইয়ের গন্ধনরে | `20.59%` / `62.50%` | `23.53%` | `3.05 s` / `125.59 ms` | **`0.0412`** | `0.772` / `48.6%` |
-| **IN Male** (`bn-IN`) | শব্দ সম্পূর্ণ অফলাইনে বাংলা কথা বলতে পারে | সবব্দ স্পূর্ণলাইনে বাংলা কথা বলতে পারে | সবব্দ স্পূর্ণলাইনে বাংলা কথা বলতে পারে | **`14.29%`** / `42.86%` | **`14.29%`** | `3.48 s` / `64.17 ms` | **`0.0184`** | `0.812` / `60.5%` |
+| **BD Female** (`bn-BD`) | ঢাকার আকাশে আজ সুন্দর সাদা মেঘ জমেছে | ঢাকার আকাশে আজ সুন্দর সাদা জেছে | ঢাকার আকাশে আজ সুন্দর সাদা জেছে | **`13.33%`** / `28.57%` | **`13.33%`** | `3.54 s` / `169.15 ms` | **`0.0478`** | `0.938` / `59.1%` |
+| **BD Male** (`bn-BD`) | বাংলা ভাষা আমাদের গর্ব আর ভালোবাসার প্রতীক | বাংলা ভাষা আমাদের গর্ব আর ভালোলবাসার প্রতি | বাংলা ভাষা আমাদের গর্ব আর ভালোলবাসার প্রতি | **`8.33%`** / `28.57%` | **`8.33%`** | `4.44 s` / `152.78 ms` | **`0.0344`** | `0.874` / `72.7%` |
+| **IN Female** (`bn-IN`) | কলকাতার সকালে গরম চায়ের গন্ধ মন ভরে দেয় | কলকাতার সকালে গরমায়য়ের গন্ধ মন ধরে | কলকাতার সকালে গরমায়য়ের গন্ধ মন ভরে | `23.53%` / `50.00%` | **`20.59%`** (`-2.94 pp`) | `3.05 s` / `108.20 ms` | **`0.0355`** | `0.789` / `54.1%` |
+| **IN Male** (`bn-IN`) | শব্দ সম্পূর্ণ অফলাইনে বাংলা কথা বলতে পারে | শব্দ সফলাইনে বাংলা কথা বলতে পারে | শব্দ সফলাইনে বাংলা কথা বলতে পারে | `22.86%` / `28.57%` | `22.86%` | `3.48 s` / `117.81 ms` | **`0.0338`** | `0.889` / `69.8%` |
 
-> **Round-Trip Insight:** `bd_male` achieves **`5.56%` CER** (`14.29%` WER, missing only the final `ক` of `প্রতীক -> প্রতি`) at **`53.8x` real-time** (`0.0186` RTF). On `bd_female`, the tiny `4.2 KB` `CompactBigramLM` cleanly prunes the stutter token `শু` (`20.00% -> 13.33%` CER), while on `in_female` the tiny in-memory seed over-pruned `ভররে -> রে` (`+2.94 pp`), showing honestly why production LM shallow fusion should use a full corpus-trained bigram table.
+> **Round-Trip Insight:** `bd_male` reaches **`8.33%` CER** at `29.1x` real-time (`0.0344` RTF, `0.874` confidence) and `bd_female` drops cleanly to **`13.33%` CER** (`28.57%` WER, `0.938` confidence, eliminating v1.2's `শু` stutter without needing LM rescoring). On `in_female`, the tiny `4.2 KB` `CompactBigramLM` fixes `ধরে -> ভরে`, cutting CER from `23.53% -> 20.59%` (`-2.94 pp`).
 
-### Real Held-Out Human Speech Transcripts (`results/telemetry/ear_v1.json`, Streaming INT8)
+### Real Held-Out Human Speech Transcripts (`results/telemetry/ear_v1.json`, Streaming INT8 Beam-8, `EXP-EAR-007`)
 
-| Held-Out Human Corpus | Split Stream Beam-8 CER / WER | Exact Human Reference Transcript | Actual Live Streaming INT8 Transcript (`EarONNX`) |
+| Held-Out Human Corpus | Split Stream Beam-8 CER / WER | Exact Human Reference Transcript | Actual Live Streaming INT8 Transcript (`EarONNX` v1.3) |
 | :--- | :---: | :--- | :--- |
-| **SUBAK.KO** (`bn-BD`, `N=200`) | **`16.59%`** CER / `44.61%` WER | তোমার খালা হয় না কিন্তু ততক্ষণে ওর মাথায় ব্যাপারটা ঢুকে গেছে কাজেই সে হাত পা ছুড়ে বিকট চিৎকার শুরু করেছে | তোমার খা হয় না কিন্তু ততক্ষণে অর মা মাথায় ব্যাপারটা ঢুকে গেছে কাজেই সে হাত পা ছড়ে বিকট চিৎকার শুরু করেছে |
-| **SUBAK.KO** (`bn-BD`, `N=200`) | **`16.59%`** CER / `44.61%` WER | ২০০৬ সালে শান্তিতে নোবেল পূরস্কার লাভ করেন ঢাকা বিশ্ববিদ্যালয়ের অনেক শিক্ষকই বর্তমানে পৃথিবীর বিভিন্ন খ্যাতিসম্পন্ন বিশ্ববিদ্যালয় ও শিক্ষা প্রতিষ্ঠানে গুরুত্বপূর্ণ পদে বহাল আছেন | ২০০৬ সালে শান্তিত নবর পুরস্কার লাভ করেন ঢাকা বিশ্ববিদ্যালয়ের অনেক শিক্ষকই ব বর্তমানে পৃথিবীর বিভিন্নখ্যাতিসম্পন্ন বিশ্ববিদ্যালয় ও শিক্ষা প্রতিষ্ঠানে গুরুত্বপূর্ণে বলাাল আছেন |
-| **IndicTTS** (`bn-IN`, `N=200`) | **`12.44%`** CER / `50.33%` WER | প্ল্যাটফর্মের কংক্রিট ভেদ করে,চার ফুট গভীর বিরাট গর্ত | প্ল্যাটফর্মের কক্রিট ভেদ করে,চার ফুট গভীর বিরাটগর্ত |
-| **IndicTTS** (`bn-IN`, `N=200`) | **`12.44%`** CER / `50.33%` WER | যাত্রা আক্ষরিক অর্থেই গণবিনোদন মাধ্যম, বিদ্যাজীবী তত্ত্বরসিকের পরিবর্তে, আমজনতাই যাত্রার গরিষ্ঠ উপভোক্তা | যাজাত্রা আক্ষরিক অর্থেই গণ বিনোদন মাধ্যম,বিদ্ডাজীবী তত্ত্বর রসিকের পরিবর্তে,আমজনতাই যাত্রার গরিষ্ঠ উপভোক্তা |
-| **FLEURS-bn** (Zero-Shot OOD, `N=200`) | `46.14%` CER / `75.86%` WER (honest OOD limit) | হাইতিয়ান ইনস্টিটিউট ফর জাস্টিস অ্যান্ড ডেমোক্রেসি এর স্বতন্ত্র সমীক্ষাতে উল্লেখ করা হয়েছে যে নেপালি জাতিসংঘের শান্তিরক্ষা বাহিনী অজান্তেই হাইতিতে এই রোগটি নিয়ে এসেছিল | হাইতিয়ান ইনস্টিটিউটফ জাস্টিস অ্যান্ড ডেমোক্রেস এর সমক্ষাতে উল্লেখ করা হয়েছে যেপালি জাতীয়তিসংঘের শান্তি রক্ষা বাহিনী অজাই হাইটিতে এই রোগটি নিয়েছিল |
+| **SUBAK.KO** (`bn-BD`, `N=200`) | **`10.90%`** CER / **`29.21%`** WER | তোমার খালা হয় না কিন্তু ততক্ষণে ওর মাথায় ব্যাপারটা ঢুকে গেছে কাজেই সে হাত পা ছুড়ে বিকট চিৎকার শুরু করেছে | তো খালা হয় না কিন্তু ততক্ষণে ওর মাথায়ই ব্যাপারটা ঢুকে গেছে কাজেই সে হাত পা ছুড়ে বিকট চিৎকার শুরু করেছে |
+| **SUBAK.KO** (`bn-BD`, `N=200`) | **`10.90%`** CER / **`29.21%`** WER | ২০০৬ সালে শান্তিতে নোবেল পূরস্কার লাভ করেন ঢাকা বিশ্ববিদ্যালয়ের অনেক শিক্ষকই বর্তমানে পৃথিবীর বিভিন্ন খ্যাতিসম্পন্ন বিশ্ববিদ্যালয় ও শিক্ষা প্রতিষ্ঠানে গুরুত্বপূর্ণ পদে বহাল আছেন | ২০০৬ সালে শান্তিতে নবিল পুরস্কার লাভ করেন ঢাকা বিশ্ববিদ্যালয়ের অনেক শিক্ষকই বর্তমানে পৃথিবীর বিভিন্ন খ্যাতিসম্পন্ন বিশ্ববিদ্যালয় ও শিক্ষা প্রতিষ্ঠানে গ গুরুত্বপূর্ণ পদ বহাল আছেন |
+| **IndicTTS** (`bn-IN`, `N=200`) | **`9.49%`** CER / **`41.60%`** WER | যাত্রা আক্ষরিক অর্থেই গণবিনোদন মাধ্যম, বিদ্যাজীবী তত্ত্বরসিকের পরিবর্তে, আমজনতাই যাত্রার গরিষ্ঠ উপভোক্তা | যাত্রারা আক্ষরিক অর্থেই গণবিনোদন মাধ্যম,বিদাজীবী তত্ত্বরসিকের পরিবর্তে, আমজনতাই যাত্রার গরিষ্ঠ উপভোক্তা |
+| **IndicTTS** (`bn-IN`, `N=200`) | **`9.49%`** CER / **`41.60%`** WER | চর্মরোগ বিশেষজ্ঞ,শল্য চিকিত্সক,এমনকী মেডিসিনের ডাক্তারদেরও,যুক্ত করা দরকার | চর্মরোক বিশেষজ্ঞ,সল্য চিকিত্সক,এমনকী মেডিসিনেরা ডাক্তারদেরও, যুক্ত করা দরকার |
+| **FLEURS-bn** (Zero-Shot OOD, `N=200`) | **`34.05%`** CER / **`66.87%`** WER (`-12.09 pp` vs v1.2) | হাইতিয়ান ইনস্টিটিউট ফর জাস্টিস অ্যান্ড ডেমোক্রেসি এর স্বতন্ত্র সমীক্ষাতে উল্লেখ করা হয়েছে যে নেপালি জাতিসংঘের শান্তিরক্ষা বাহিনী অজান্তেই হাইতিতে এই রোগটি নিয়ে এসেছিল | হাইিয়ান ইনস্টিটিউটফ জাস্টিজন্ড ডেমোক্রেস এর্র সমীক্ষাতে উল্লেখ করা হয়েছে যে নেপাল জাতীয়তিসংঘের শান্তি রক্ষা বাহিনী অযন্তই হাইটিটে এই রোগটি নিয়ে এসেছিল |
 
 ---
 
@@ -173,7 +173,7 @@ Shobdo Doctor v1.0.0 | Status: DEGRADED | Integrity: OK | Elapsed: 348.4 ms
 | shobdo-voice-v2-pro-int8.json  | voice:v2-pro-int8  |   1.69 KB | PASS  | PASS    | valid JSON           | PASS   |
 | shobdo-sense-tokenizer.json    | sense:v2-pure-int8 | 318.27 KB | PASS  | PASS    | valid JSON           | PASS   |
 | shobdo-sense-meta.json         | sense:v2-pure-int8 |   4.61 KB | PASS  | PASS    | valid JSON           | PASS   |
-| shobdo-ear-meta.json           | ear:fc22-int8      |  23.19 KB | PASS  | PASS    | valid JSON           | PASS   |
+| shobdo-ear-meta.json           | ear:fc22-int8      |  25.49 KB | PASS  | PASS    | valid JSON           | PASS   |
 | shobdo-read-meta.json          | read:default       |   2.18 KB | PASS  | PASS    | valid JSON           | PASS   |
 +--------------------------------+--------------------+-----------+-------+---------+----------------------+--------+
 Summary: ONNX 7/7 PASS (SHA-256 7/7, <30MB 7/7, 0 ConvInteger 7/7, total 96.71 MB) | Metadata 6/6 PASS
@@ -243,20 +243,20 @@ Across **`140` live grid evaluations** (`7` confidence thresholds `tau in {0.60,
 
 ### 5.3 10-Category Adversarial Bangla Red-Team Scorecard (`results/telemetry/redteam_audit_v1.json`)
 
-Executed live against shipped ONNX Runtime models (`mode: "live_onnx"`, `3,245.01 ms` total): **`119/119` cases passed (`100.0%`) across all `10/10` categories with `0` failures and `0` open advisories** (`98/98` across all 9 functional & live-ONNX attack categories + `21/21` shipped v2 ONNX shard, metadata sidecar, fingerprint, and anti-leakage blocklist checks). In local pure-Python CI mode (`eval.redteam_suite.run_pure_python_redteam_audit`), all **`10/10` categories (`107/107` cases = `100.0%`, `0` advisories)** pass with zero failures.
+Executed live against shipped ONNX Runtime models (`mode: "live_onnx"`, `5,153.72 ms` total): **`119/119` cases passed (`100.0%`) across all `10/10` categories with `0` failures and `0` open advisories** (`98/98` across all 9 functional & live-ONNX attack categories + `21/21` shipped v2 ONNX shard, metadata sidecar, fingerprint, and anti-leakage blocklist checks). In local pure-Python CI mode (`eval.redteam_suite.run_pure_python_redteam_audit`), all **`10/10` categories (`107/107` cases = `100.0%`, `0` advisories)** pass with zero failures.
 
 | # | Red-Team Attack Category | Layer / Mode | Live ONNX Result | Elapsed | Verified Security / Invariant Findings |
 | :---: | :--- | :--- | :---: | ---: | :--- |
-| 1 | **Unicode NFC, Nukta & ZWNJ/ZWJ Spoofing** | All 4 normalizers (`pure_python`) | **`9/9` PASS** | `0.80 ms` | NFD `ড়/ঢ়/য়` bit-exact NFC composition; 48x ZWNJ/ZWJ flood stripped; canonical `র‍্যাব` ZWJ preserved; malformed leading vowel-signs/double-hasanta force Sense routing even at `conf=0.99` |
-| 2 | **Dense Juktakkhor, Loanword Codas & Schwa** | `Phonology v2` (`pure_python`) | **`15/15` PASS** | `1.59 ms` | `ক্ষ্ম`, `ন্ত্র্য`, `স্বাস্থ্য`, `উচ্ছ্বাস`, `বৈশিষ্ট্য`, `লক্ষ্মী`, `ব্রাহ্মণ`, `সত্ত্বা`, `ব্যাংক`, `পোস্ট`, `প্ল্যাটফর্ম`, `র‍্যাব`, `অতি`, `ছোট`, `মন`: `0` unknown phones |
-| 3 | **Numeric, Currency, Date & `>10k`-Char ReDoS** | `shobdo_norm` (`pure_python`) | **`12/12` PASS** | `37.57 ms` | `৳৯৯,৯৯,৯৯,৯৯৯.৯৯` -> 0 digits; ISO `2026-12-07` & `২০২৬-১২-০৭` -> `সাতই ডিসেম্বর দুই হাজার ছাব্বিশ` (`100%` Py/JS parity); `12,239`-char doc normalized cleanly into `<=185`-token chunks (`0` advisories) |
-| 4 | **SSML Injection, XXE & 12-Deep Nesting** | `shobdo_voice.ssml` (`pure_python`) | **`8/8` PASS** | `0.37 ms` | Unclosed tags, stack underflow, `<!DOCTYPE ... ENTITY xxe>` ignored without XML expansion; `rate` clamped `[0.25, 2.5]`, `break_ms <= 5000`, `NaN`/`Inf` fail-closed `ValueError` (`0` advisories) |
-| 5 | **`CalibratedRepairGuard` Loop & Script Defense** | `shobdo.pipeline` (`pure_python`) | **`15/15` PASS** | `1.03 ms` | 1/2/3-gram loops, matra/virama spam, Latin/Arabic/Devanagari & `<fix>`/`[Barishal]` tag leaks rejected; legitimate 2x Bengali reduplication (`ধীরে ধীরে`, `বড় বড়`, `আস্তে আস্তে`) accepted |
-| 6 | **Ear Audio Edge Cases (Silence, DC, Clipping, Noise)** | `EarONNX` (`live_onnx`) | **`7/7` PASS** | `677.54 ms` | Corrupt WAV fail-closed; 0-len PCM, pure silence, DC offset, hard-clipped square wave, 0 dB white noise: `0` NaN/Inf, `blank_ratio=1.000`, `txt=''` |
-| 7 | **Read Image Guardrails (`16 MP`, `10 MB`, Polarity)** | `ReadONNX` (`live_onnx`) | **`15/15` PASS** | `386.99 ms` | `5000x4000` (`20 MP`), `4200x4200` (`17.64 MP`), `10,000,016 B` rejected BEFORE PIL decode/RGB; `1x1`, blank, inverted & low-contrast finite |
-| 8 | **Sense Code-Mix, Dialect & 200-Token Boundary** | `SenseONNX` (`live_onnx`) | **`11/11` PASS** | `1,104.61 ms` | All live code-mix, 5-dialect, long-stream Myers stitcher & empty/punctuation edge probes finite & valid NFC |
-| 9 | **Cross-Modal Round-Trip & Guard Contracts** | Full 4-Modality (`live_onnx`) | **`6/6` PASS** | `841.96 ms` | Live Voice -> Ear, Read -> Guard -> Voice, and S2S/I2S pipeline invariants verified end-to-end |
-| 10 | **Provenance, SHA-256 Manifest & `0 ConvInteger`** | Manifest & Protobuf (`pure_python`) | **`21/21` PASS** | `191.23 ms` | **`7/7` v2 ONNX SHA-256 + `<30 MB` + `0 ConvInteger` + `0 MatMulNBits` + `0 SGM`**, `6/6` v2 sidecars, frontend fingerprint parity, `6` blocklists (`353` salted hashes), optional legacy archive check all PASS |
+| 1 | **Unicode NFC, Nukta & ZWNJ/ZWJ Spoofing** | All 4 normalizers (`pure_python`) | **`9/9` PASS** | `1.10 ms` | NFD `ড়/ঢ়/য়` bit-exact NFC composition; 48x ZWNJ/ZWJ flood stripped; canonical `র‍্যাব` ZWJ preserved; malformed leading vowel-signs/double-hasanta force Sense routing even at `conf=0.99` |
+| 2 | **Dense Juktakkhor, Loanword Codas & Schwa** | `Phonology v2` (`pure_python`) | **`15/15` PASS** | `2.19 ms` | `ক্ষ্ম`, `ন্ত্র্য`, `স্বাস্থ্য`, `উচ্ছ্বাস`, `বৈশিষ্ট্য`, `লক্ষ্মী`, `ব্রাহ্মণ`, `সত্ত্বা`, `ব্যাংক`, `পোস্ট`, `প্ল্যাটফর্ম`, `র‍্যাব`, `অতি`, `ছোট`, `মন`: `0` unknown phones |
+| 3 | **Numeric, Currency, Date & `>10k`-Char ReDoS** | `shobdo_norm` (`pure_python`) | **`12/12` PASS** | `67.55 ms` | `৳৯৯,৯৯,৯৯,৯৯৯.৯৯` -> 0 digits; ISO `2026-12-07` & `২০২৬-১২-০৭` -> `সাতই ডিসেম্বর দুই হাজার ছাব্বিশ` (`100%` Py/JS parity); `12,239`-char doc normalized cleanly into `<=185`-token chunks (`0` advisories) |
+| 4 | **SSML Injection, XXE & 12-Deep Nesting** | `shobdo_voice.ssml` (`pure_python`) | **`8/8` PASS** | `0.79 ms` | Unclosed tags, stack underflow, `<!DOCTYPE ... ENTITY xxe>` ignored without XML expansion; `rate` clamped `[0.25, 2.5]`, `break_ms <= 5000`, `NaN`/`Inf` fail-closed `ValueError` (`0` advisories) |
+| 5 | **`CalibratedRepairGuard` Loop & Script Defense** | `shobdo.pipeline` (`pure_python`) | **`15/15` PASS** | `1.89 ms` | 1/2/3-gram loops, matra/virama spam, Latin/Arabic/Devanagari & `<fix>`/`[Barishal]` tag leaks rejected; legitimate 2x Bengali reduplication (`ধীরে ধীরে`, `বড় বড়`, `আস্তে আস্তে`) accepted |
+| 6 | **Ear Audio Edge Cases (Silence, DC, Clipping, Noise)** | `EarONNX` (`live_onnx`) | **`7/7` PASS** | `936.97 ms` | Corrupt WAV fail-closed; 0-len PCM, pure silence, DC offset, hard-clipped square wave: `0` NaN/Inf, `blank_ratio=1.000`, `txt=''`; 0 dB white noise: `0` NaN/Inf, `blank_ratio=0.500` |
+| 7 | **Read Image Guardrails (`16 MP`, `10 MB`, Polarity)** | `ReadONNX` (`live_onnx`) | **`15/15` PASS** | `577.25 ms` | `5000x4000` (`20 MP`), `4200x4200` (`17.64 MP`), `10,000,016 B` rejected BEFORE PIL decode/RGB; `1x1`, blank, inverted & low-contrast finite |
+| 8 | **Sense Code-Mix, Dialect & 200-Token Boundary** | `SenseONNX` (`live_onnx`) | **`11/11` PASS** | `1,955.43 ms` | All live code-mix, 5-dialect, long-stream Myers stitcher & empty/punctuation edge probes finite & valid NFC |
+| 9 | **Cross-Modal Round-Trip & Guard Contracts** | Full 4-Modality (`live_onnx`) | **`6/6` PASS** | `1,126.61 ms` | Live Voice -> Ear (`'বাংলা ভাষা আমাদের গর্ব'`), Read -> Guard -> Voice, and S2S/I2S pipeline invariants verified end-to-end |
+| 10 | **Provenance, SHA-256 Manifest & `0 ConvInteger`** | Manifest & Protobuf (`pure_python`) | **`21/21` PASS** | `482.20 ms` | **`7/7` v2 ONNX SHA-256 + `<30 MB` + `0 ConvInteger` + `0 MatMulNBits` + `0 SGM`**, `6/6` v2 sidecars, frontend fingerprint parity, `6` blocklists (`353` salted hashes), optional legacy archive check all PASS |
 
 > **2 Real Advisories Caught by Our Initial Red-Team Pass & Verified Hardened (`0` Open Advisories):**
 > 1. **`numeric_currency_overflow` (`shobdo_norm`):** Initial pass caught ISO `YYYY-MM-DD` dates (`2026-12-07`) matching the numeric-range regex before the date rule. Fixed in `shobdo_norm/rules.py` + `web/src/normalizer.js` with bit-for-bit Python/JS parity (`12/12` PASS).
@@ -272,10 +272,10 @@ Run locally with zero manual setup (`python3 -m bench.runner run --suite v2 --ax
 | :---: | :--- | :---: | :--- |
 | **1** | `phonology_and_normalization` | `ok` | `12/12` Phonology v2 probes · `3/3` 10-stage `shobdo_norm` probes |
 | **2** | `tts_quality_and_safe_int8` | `ok` | Align `75.83% -> 78.75%` · Pro Safe-INT8 `9.95 MB` **`5.00%` PER** · Lite `9.13 MB` **`6.02%` PER** (vs Human `10.54%`) |
-| **3** | `asr_streaming_ear` | `ok` | `23.31 MB` INT8 (`1.01 MB` cache, `8.44 ms`/chunk, `0.0267` RTF) · Stream Beam-8 CER IndicTTS **`12.44%`**, SUBAK **`16.59%`** |
+| **3** | `asr_streaming_ear` | `ok` | `23.31 MB` INT8 (`1.01 MB` cache, `9.33 ms`/chunk, `0.0296` RTF) · Stream Beam-8 CER IndicTTS **`9.49%`**, SUBAK **`10.90%`**, FLEURS **`34.05%`** |
 | **4** | `sense_multitask_and_dialects` | `ok` | `48.13 MB` Pure-INT8 (`90.2 tok/s`) · Loop-2 Region ID **`85.73%`** · Vashantor **`86.00%`** · `<punct>` **`2.32%`** CER |
 | **5** | `ocr_bangla_read` | `ok` | `6.19 MB` INT8 (`154.59 ms`/10-line page) · UI **`1.75%`**, Printed **`2.02%`**, Wild Camera **`7.33%`**, Handwritten **`19.89%`** |
-| **6** | `speech_to_speech_chain` | `ok` | `5/5` `route_to_sense_mode` probes · `8.44 ms` Ear chunk + `80.57 MB` combined 3-model INT8 |
+| **6** | `speech_to_speech_chain` | `ok` | `5/5` `route_to_sense_mode` probes · `9.33 ms` Ear chunk + `80.57 MB` combined 3-model INT8 |
 | **7** | `image_to_speech_chain` | `ok` | Confidence + NFC gate + `16 MP` / `10 MB` security caps verified · `15.32 MB` Read+Voice INT8 |
 | **8** | `edge_quant_and_size_caps` | `ok` | `all_shards_under_30mb: true` · Max shard **`26.97 MB < 30 MB`** · `0` `ConvInteger` across all 7 ONNX shards |
 | **9** | `cross_modal_calibration` | `ok` | `EXP-CHAIN-001` (`700` items, `140` live grid cells): `(tau=0.60, rho=0.08)` recovers **`-3.93 pp`** mean CER vs unconditional (`p=0.001` all 4 splits) |

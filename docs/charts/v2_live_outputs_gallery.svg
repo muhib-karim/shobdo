@@ -72,7 +72,7 @@
   <text x="96.0" y="182.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" font-weight="500" fill="#FDE68A">/q h a k a r . a k a S e . a j . S u n d O r . S a d a . m e .../</text>
   <rect x="46.0" y="191.0" width="42.0" height="15.5" rx="3.5" fill="#064E3B"/>
   <text x="67.0" y="202.2" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" font-weight="700" fill="#6EE7B7">ASR</text>
-  <text x="96.0" y="202.8" font-family="'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', 'DejaVu Sans', sans-serif" font-size="10.2" font-weight="600" fill="#6EE7B7">ঢাকার আকাশে আজ সুন্দর সাদা জমিেছে</text>
+  <text x="96.0" y="202.8" font-family="'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', 'DejaVu Sans', sans-serif" font-size="10.2" font-weight="600" fill="#6EE7B7">ঢাকার আকাশে আজ সুন্দর সাদা জেছে</text>
   <rect x="38.0" y="220.0" width="518.0" height="92.0" rx="8" fill="#0D1526" stroke="#24334F" stroke-width="0.9"/>
   <rect x="46.0" y="227.0" width="74.0" height="17.0" rx="8.5" fill="#EF4444" opacity="0.20"/>
   <rect x="46.0" y="227.0" width="74.0" height="17.0" rx="8.5" fill="none" stroke="#F87171" stroke-width="1" opacity="0.82"/>
@@ -86,7 +86,7 @@
   <text x="96.0" y="281.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" font-weight="500" fill="#FDE68A">/k O l k a t a r . S O k a l e . g O r O m . c a e r . g O n .../</text>
   <rect x="46.0" y="290.0" width="42.0" height="15.5" rx="3.5" fill="#064E3B"/>
   <text x="67.0" y="301.2" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" font-weight="700" fill="#6EE7B7">ASR</text>
-  <text x="96.0" y="301.8" font-family="'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', 'DejaVu Sans', sans-serif" font-size="10.2" font-weight="600" fill="#6EE7B7">কলকাতার সকালে গরম চায়ের গন্ধনভরে দেয়</text>
+  <text x="96.0" y="301.8" font-family="'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', 'DejaVu Sans', sans-serif" font-size="10.2" font-weight="600" fill="#6EE7B7">কলকাতার সকালে গরমায়য়ের গন্ধ মন ভরে</text>
   <text x="40.0" y="334.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" fill="#94A3B8">Lite 6.02% / Pro 5.00% PER (N=160) | Phonology v2 +2.92 pp yield | 6 FP32 DSP nodes</text>
   <rect x="590.0" y="82.0" width="546.0" height="262.0" rx="12" fill="#141C2E" stroke="#24334F" stroke-width="1.1" opacity="0.92"/>
   <line x1="602.0" y1="83.0" x2="1124.0" y2="83.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.09"/>
@@ -117,7 +117,7 @@
   <rect x="612.0" y="175.5" width="76.0" height="17.5" rx="8.75" fill="#06B6D4" opacity="0.20"/>
   <rect x="612.0" y="175.5" width="76.0" height="17.5" rx="8.75" fill="none" stroke="#22D3EE" stroke-width="1" opacity="0.82"/>
   <text x="650.0" y="187.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#67E8F9">&lt;bn&gt;</text>
-  <text x="650.0" y="206.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.1" font-weight="600" fill="#94A3B8">110.2 ms</text>
+  <text x="650.0" y="206.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.1" font-weight="600" fill="#94A3B8">252.4 ms</text>
   <text x="698.0" y="186.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" font-weight="700" fill="#64748B">IN</text>
   <text x="722.0" y="186.5" font-family="'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', 'DejaVu Sans', sans-serif" font-size="9.8" fill="#CBD5E1">ami banglay gan gai, amar desh khub sundor</text>
   <text x="698.0" y="205.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" font-weight="800" fill="#34D399">OUT</text>
@@ -126,7 +126,7 @@
   <rect x="612.0" y="224.5" width="76.0" height="17.5" rx="8.75" fill="#F59E0B" opacity="0.20"/>
   <rect x="612.0" y="224.5" width="76.0" height="17.5" rx="8.75" fill="none" stroke="#FBBF24" stroke-width="1" opacity="0.82"/>
   <text x="650.0" y="236.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#FDE68A">&lt;punct&gt;</text>
-  <text x="650.0" y="255.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.1" font-weight="600" fill="#94A3B8">102.7 ms</text>
+  <text x="650.0" y="255.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.1" font-weight="600" fill="#94A3B8">169.3 ms</text>
   <text x="698.0" y="235.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" font-weight="700" fill="#64748B">IN</text>
   <text x="722.0" y="235.5" font-family="'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', 'DejaVu Sans', sans-serif" font-size="9.8" fill="#CBD5E1">তুমি কেমন আছ আমি ভালো আছি তুমি কোথায় যাচ্ছ</text>
   <text x="698.0" y="254.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" font-weight="800" fill="#34D399">OUT</text>
@@ -135,7 +135,7 @@
   <rect x="612.0" y="273.5" width="76.0" height="17.5" rx="8.75" fill="#3B82F6" opacity="0.20"/>
   <rect x="612.0" y="273.5" width="76.0" height="17.5" rx="8.75" fill="none" stroke="#60A5FA" stroke-width="1" opacity="0.82"/>
   <text x="650.0" y="285.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#93C5FD">&lt;fix&gt;</text>
-  <text x="650.0" y="304.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.1" font-weight="600" fill="#94A3B8">66.9 ms</text>
+  <text x="650.0" y="304.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.1" font-weight="600" fill="#94A3B8">118.8 ms</text>
   <text x="698.0" y="284.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" font-weight="700" fill="#64748B">IN</text>
   <text x="722.0" y="284.5" font-family="'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', 'DejaVu Sans', sans-serif" font-size="9.8" fill="#CBD5E1">আজি বাকলাদেশের আাকাশ খুর সুনদর।</text>
   <text x="698.0" y="303.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" font-weight="800" fill="#34D399">OUT</text>
@@ -150,7 +150,7 @@
   <text x="157.0" y="380.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" font-weight="700" fill="#FDE68A">23.31 MB</text>
   <rect x="204.0" y="366.5" width="118.0" height="20.0" rx="10" fill="#06B6D4" opacity="0.20"/>
   <rect x="204.0" y="366.5" width="118.0" height="20.0" rx="10" fill="none" stroke="#22D3EE" stroke-width="1" opacity="0.82"/>
-  <text x="263.0" y="380.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#67E8F9">8.44 ms/chunk</text>
+  <text x="263.0" y="380.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#67E8F9">9.33 ms/chunk</text>
   <rect x="328.0" y="366.5" width="134.0" height="20.0" rx="10" fill="#10B981" opacity="0.20"/>
   <rect x="328.0" y="366.5" width="134.0" height="20.0" rx="10" fill="none" stroke="#34D399" stroke-width="1" opacity="0.82"/>
   <text x="395.0" y="380.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#6EE7B7">100% Noise Blank</text>
@@ -170,22 +170,22 @@
   <text x="96.0" y="440.0" font-family="'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', 'DejaVu Sans', sans-serif" font-size="10.2" fill="#CBD5E1">ঢাকার আকাশে আজ সুন্দর সাদা মেঘ জমেছে</text>
   <rect x="46.0" y="452.0" width="42.0" height="16.0" rx="3.5" fill="#451A03"/>
   <text x="67.0" y="463.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" font-weight="800" fill="#FDE68A">EAR</text>
-  <text x="96.0" y="464.0" font-family="'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', 'DejaVu Sans', sans-serif" font-size="10.3" font-weight="700" fill="#F8FAFC">ঢাকার আকাশে আজ সুন্দর সাদা জমিেছে</text>
+  <text x="96.0" y="464.0" font-family="'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', 'DejaVu Sans', sans-serif" font-size="10.3" font-weight="700" fill="#F8FAFC">ঢাকার আকাশে আজ সুন্দর সাদা জেছে</text>
   <rect x="38.0" y="490.0" width="518.0" height="86.0" rx="8" fill="#0D1526" stroke="#24334F" stroke-width="0.9"/>
   <rect x="46.0" y="497.0" width="134.0" height="18.0" rx="9" fill="#F59E0B" opacity="0.20"/>
   <rect x="46.0" y="497.0" width="134.0" height="18.0" rx="9" fill="none" stroke="#FBBF24" stroke-width="1" opacity="0.82"/>
   <text x="113.0" y="509.4" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.4" font-weight="700" fill="#FDE68A">Live (bn-IN)</text>
   <rect x="188.0" y="497.0" width="94.0" height="18.0" rx="9" fill="#10B981" opacity="0.20"/>
   <rect x="188.0" y="497.0" width="94.0" height="18.0" rx="9" fill="none" stroke="#34D399" stroke-width="1" opacity="0.82"/>
-  <text x="235.0" y="509.4" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.4" font-weight="700" fill="#6EE7B7">14.71% CER</text>
+  <text x="235.0" y="509.4" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.4" font-weight="700" fill="#6EE7B7">20.59% CER</text>
   <text x="546.0" y="509.5" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.4" fill="#94A3B8">Streaming INT8 Beam-8</text>
   <rect x="46.0" y="522.0" width="42.0" height="16.0" rx="3.5" fill="#334155"/>
   <text x="67.0" y="533.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" font-weight="700" fill="#CBD5E1">REF</text>
   <text x="96.0" y="534.0" font-family="'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', 'DejaVu Sans', sans-serif" font-size="10.2" fill="#CBD5E1">কলকাতার সকালে গরম চায়ের গন্ধ মন ভরে দেয়</text>
   <rect x="46.0" y="546.0" width="42.0" height="16.0" rx="3.5" fill="#451A03"/>
   <text x="67.0" y="557.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" font-weight="800" fill="#FDE68A">EAR</text>
-  <text x="96.0" y="558.0" font-family="'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', 'DejaVu Sans', sans-serif" font-size="10.3" font-weight="700" fill="#F8FAFC">কলকাতার সকালে গরম চায়ের গন্ধনভরে দেয়</text>
-  <text x="40.0" y="600.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" fill="#94A3B8">SUBAK.KO 16.59% / IndicTTS 12.44% CER | Cache RAM 1.01 MB | Parity 1.72e-05</text>
+  <text x="96.0" y="558.0" font-family="'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', 'DejaVu Sans', sans-serif" font-size="10.3" font-weight="700" fill="#F8FAFC">কলকাতার সকালে গরমায়য়ের গন্ধ মন ভরে</text>
+  <text x="40.0" y="600.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" fill="#94A3B8">SUBAK.KO 10.90% / IndicTTS 9.49% CER | Cache RAM 1.01 MB | Parity 1.72e-05</text>
   <rect x="590.0" y="356.0" width="546.0" height="254.0" rx="12" fill="#141C2E" stroke="#24334F" stroke-width="1.1" opacity="0.92"/>
   <line x1="602.0" y1="357.0" x2="1124.0" y2="357.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.09"/>
   <rect x="604.0" y="356.0" width="96.0" height="3.0" rx="1.5" fill="#3B82F6" opacity="0.96"/>

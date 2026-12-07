@@ -808,6 +808,10 @@ def run_dry_run_self_checks(
     hist = compute_ctc_confidence_histogram([lp_tie, lp_tie], utterance_accuracies=[0.90, 0.95])
 
     # 3. Gates & Karpathy KEEP/DISCARD self-check against autoresearch/results.tsv
+    _rows = load_results(tsv_path) if tsv_path.is_file() else []
+    _fr = best_by_track(_rows).get(TRACK)
+    frontier_cer = float(_fr.primary_val) if _fr is not None else DEFAULT_FRONTIER_SUBAK_CER_PCT
+    pass_cer = max(1.0, round(frontier_cer - 0.80, 2))
     mock_pass = {
         "family": "ear_v1",
         "gpu": "Tesla T4",
@@ -817,12 +821,12 @@ def run_dry_run_self_checks(
         "cpu_1t_rtf": 0.0265,
         "lm_summary": lm_stats,
         "onnx_export": {"ok": True, "size_bytes": 23_305_558, "size_mb": 23.31, "conv_integer_nodes": 0},
-        "benchmarks_streaming_int8": {"subakko_bd_test": {"n": 200, "cer_pct": 15.80}},
-        "benchmarks_streaming_int8_beam8": {"subakko_bd_test": {"n": 200, "cer_pct": 15.10}},
+        "benchmarks_streaming_int8": {"subakko_bd_test": {"n": 200, "cer_pct": round(pass_cer + 0.60, 2)}},
+        "benchmarks_streaming_int8_beam8": {"subakko_bd_test": {"n": 200, "cer_pct": round(pass_cer + 0.25, 2)}},
         "benchmarks_streaming_int8_beam8_lm": {
-            "subakko_bd_test": {"n": 200, "cer_pct": 14.35},
-            "indictts_in_test": {"n": 200, "cer_pct": 11.40},
-            "fleurs_bn_test": {"n": 200, "cer_pct": 43.20},
+            "subakko_bd_test": {"n": 200, "cer_pct": pass_cer},
+            "indictts_in_test": {"n": 200, "cer_pct": max(1.0, round(pass_cer - 1.50, 2))},
+            "fleurs_bn_test": {"n": 200, "cer_pct": 33.20},
         },
     }
     keep_dec = decide_ear_v13_experiment(mock_pass, tsv_path=tsv_path)
