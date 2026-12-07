@@ -37,7 +37,7 @@ metrics:
   <img src="https://img.shields.io/badge/CPU_1T_Speed-43.7x_Lite_%7C_29.7x_Pro_RTF-9A5B13?style=flat-square" alt="43.7x Lite / 29.7x Pro RTF" />
 </p>
 
-**Shobdo Voice** is a clean-room **Apache-2.0** family of ultra-compact **24 kHz Bengali & BN+EN neural text-to-speech (TTS)** models built for 100% local single-thread CPU, browser WebAssembly (`onnxruntime-web`), Android (`onnxruntime-android`), and iOS execution without a heavy neural vocoder. Every metric below is verified verbatim from committed release telemetry ([`results/telemetry/voice_v2.json`](../results/telemetry/voice_v2.json), [`results/telemetry/voice_v2_reeval.json`](../results/telemetry/voice_v2_reeval.json), [`results/telemetry/wave_c_release_eval.json`](../results/telemetry/wave_c_release_eval.json), [`web/assets/metrics.json`](../web/assets/metrics.json), and [`web/assets/inside_data.json`](../web/assets/inside_data.json)).
+**Shobdo Voice** is a clean-room **Apache-2.0** family of ultra-compact **24 kHz Bengali & BN+EN neural text-to-speech (TTS)** models built for 100% local single-thread CPU, browser WebAssembly (`onnxruntime-web`), Android (`onnxruntime-android`), and iOS execution without a heavy neural vocoder. Every metric below is verified verbatim from committed release telemetry ([`results/telemetry/voice_v2.json`](../results/telemetry/voice_v2.json), [`results/telemetry/voice_v2_reeval.json`](../results/telemetry/voice_v2_reeval.json), [`results/telemetry/live_showcase_v1.json`](../results/telemetry/live_showcase_v1.json), [`results/telemetry/interp_deep_v1.json`](../results/telemetry/interp_deep_v1.json), [`results/telemetry/wave_c_release_eval.json`](../results/telemetry/wave_c_release_eval.json), [`web/assets/metrics.json`](../web/assets/metrics.json), and [`web/assets/inside_data.json`](../web/assets/inside_data.json)). For playable `.wav` outputs, spectrograms, and full cross-modal diagnostics, see **[Live Outputs Showcase](SHOWCASE_OUTPUTS.md)**.
 
 <p align="center">
   <img src="charts/v2_voice_per.svg" alt="Shobdo Voice BanglaASR PER Comparison across Human Studio, Step-0 Transplant, v0.2/v0.3, and Voice v2.0 Safe-INT8" width="96%" />
@@ -78,7 +78,7 @@ flowchart LR
 - **Derived from:** `n4ze3m/tiny-voca` (Apache-2.0) 4.53M source-filter architecture and English weights (`tiny-voca.pt`), adapted via cross-lingual articulatory transplant and zero-retrain DSP `Polish` inspired by `77ethers/alpa` (Apache-2.0).
 - **Frontend Parity:** Deterministic Standard Colloquial Bengali phonology (`shobdo_voice/text.py`, `web/src/phonology.js`, and `android/.../BanglaPhonology.kt`) is CI-verified 100% bit-for-bit identical across Python, JavaScript, and Kotlin (v1 fingerprint `c9f5b3068331a4c31d5fbe977545d5c0885629a0034d45c4de68340e7417990d`).
 - **Source-Filter Head & Bangla DSP `Polish`:** Two linear projections predict `80` causal + `16` anti-causal harmonic cepstral coefficients (`synth_fft=512`, `synth_hop=128`) and `32` noise cepstral coefficients (`noise_fft=256`, `noise_hop=64`). Zero-retrain `Polish` replaces high-frequency pulse harmonics with power-matched noise per phoneme class (sibilants/affricates `শ/ষ/স/চ` full-band noise; stops `< 1000.0 Hz`; open sonorants `< 4500.0 Hz`), applies 3-frame pitch smoothing, `1.6x` cepstral detail sharpening across bins `8..40`, `-15.0 dB` vowel noise cap, and `+4.0 dB` treble shelf (`2-5 kHz`).
-- **SSML-Lite & Clause Streaming:** Voice v2.0 supports `<prosody>`, `<break>`, and `<emphasis>` tags (`shobdo_voice/ssml.py`, `web/src/ssml.js`) plus low-latency clause chunking with `16 ms` raised-cosine crossfades.
+- **SSML-Lite & Clause Streaming:** Voice v2.0 supports `<prosody>`, `<break>`, and `<emphasis>` tags (`shobdo_voice/ssml.py`, `web/src/ssml.js`) plus low-latency clause chunking with `16 ms` raised-cosine crossfades. Both Python and JS parsers enforce red-team hardened bounds (`rate` clamped to `[0.25, 2.5]`, non-finite `NaN`/`Inf` rejected fail-closed, `break_ms <= 5000 ms`, verified across `107/107` local cases with `0` open advisories in [`eval/redteam_suite.py`](../eval/redteam_suite.py)).
 
 ---
 
@@ -98,6 +98,21 @@ Evaluated on **`N=160` unseen held-out sentences** (`40` per voice across `in_fe
 - **Secondary ASR Cross-Check (`openai/whisper-large-v3-turbo`, `N=160`):** Lite v2 Safe-INT8 achieves **`36.19%` PER** (beating Human studio reference **`42.92%` PER**; Pro-A **`43.23%` PER**). Whisper-turbo frequently code-switches into Devanagari script on Bengali speech, inflating raw CER/WER across both human and synthetic audio.
 - **Objective DTW Acoustic Fidelity (`voice_v2.json`, `N=120` held-out clips):** Lite v2 achieves `mcd13_sptk_db = 31.308 dB` (`mel_l1 = 0.891`, `duration_mae = 10.95%`, `f0_err = 1.457 st`); Pro-A SF+ achieves `mcd13_sptk_db = 31.421 dB` (`mel_l1 = 0.909`, `duration_mae = 10.99%`, `f0_err = 1.448 st`).
 - **Phonology v2.0 + `shobdo_norm` Alignment Lift (`n=240` held-out clips):** CTC forced-alignment acceptance improves **`75.83% -> 78.75%`** (`+2.92%`, paired bootstrap 95% CI `[+0.42%, +5.83%]`), and mean token probability rises `0.6232 -> 0.6311` (`p = 0.001`).
+
+### 1b. Live 24 kHz Audio Samples & Acoustic Spectrograms (`results/telemetry/live_showcase_v1.json`)
+
+Every 24 kHz PCM16 `.wav` clip below was synthesized live on **1 CPU thread** by the shipped `shobdo-voice-v2-pro-int8.onnx` (`9.95 MB`, `dry_run: false`) and committed directly to the repository (full gallery and Voice->Ear round-trip transcripts in **[`docs/SHOWCASE_OUTPUTS.md`](SHOWCASE_OUTPUTS.md#1-live-voice-v20-24-khz-audio--acoustic-spectrograms)**):
+
+<p align="center">
+  <img src="charts/v2_live_voice_spectrogram.svg" alt="Shobdo Voice v2.0 Live 24 kHz Waveform, Mel-Spectrogram and F0 Pitch Contours across 4 Speakers" width="100%" />
+</p>
+
+| Speaker & Locale | Playable 24 kHz `.wav` | Exact Bangla Input | Phon v2 Tokens | Duration | Size | 1T Synth | Speed (RT) | Mean F0 (Min-Max Hz) | Peak / RMS / Voiced |
+| :--- | :---: | :--- | ---: | ---: | ---: | ---: | ---: | :---: | :---: |
+| **BD Female** (`bn-BD`, Dhaka) | [voice_bd_female.wav](samples/audio/voice_bd_female.wav) | ঢাকার আকাশে আজ সুন্দর সাদা মেঘ জমেছে। | `42` | `3.541 s` | `166.04 KB` (`170,028 B`) | `82.55 ms` | **`42.9x`** (`0.0233` RTF) | `287.9 Hz` (`162.7-410.5`) | `0.552` / `-18.42 dBFS` / `60.9%` |
+| **BD Male** (`bn-BD`, Dhaka) | [voice_bd_male.wav](samples/audio/voice_bd_male.wav) | বাংলা ভাষা আমাদের গর্ব আর ভালোবাসার প্রতীক। | `48` | `4.441 s` | `208.21 KB` (`213,210 B`) | `117.19 ms` | **`37.9x`** (`0.0264` RTF) | `129.1 Hz` (`107.1-170.9`) | `0.896` / `-16.42 dBFS` / `59.4%` |
+| **IN Female** (`bn-IN`, Kolkata) | [voice_in_female.wav](samples/audio/voice_in_female.wav) | কলকাতার সকালে গরম চায়ের গন্ধ মন ভরে দেয়। | `50` | `3.047 s` | `142.89 KB` (`146,322 B`) | `96.40 ms` | **`31.6x`** (`0.0316` RTF) | `218.5 Hz` (`112.7-374.4`) | `1.031` / `-16.45 dBFS` / `78.1%` |
+| **IN Male** (`bn-IN`, Kolkata) | [voice_in_male.wav](samples/audio/voice_in_male.wav) | শব্দ সম্পূর্ণ অফলাইনে বাংলা কথা বলতে পারে। | `49` | `3.483 s` | `163.30 KB` (`167,224 B`) | `110.20 ms` | **`31.6x`** (`0.0316` RTF) | `148.6 Hz` (`99.9-334.3`) | `0.903` / `-17.83 dBFS` / `65.6%` |
 
 ### 2. Controlled `bn-IN` Ablations & Legacy `v0.1`--`v0.3` Progression (`140` Unseen `IndicTTS` Sentences)
 
@@ -142,6 +157,7 @@ Evaluated on **`N=160` unseen held-out sentences** (`40` per voice across `in_fe
 | **Voice v2.0 Encoder Attention Lesion** (`n=60`, `voice_v2.json`) | Mute token-encoder self-attentions | **6.21%** | 5.84% | Aggregate PER stays flat, but **`retroflex_d` (`ড`) plunges `-35.30 pp`** (`88.24% -> 52.94%`) |
 | **Voice v2.0 Acoustic Conv+FFN Lesion** (`n=60`, `voice_v2.json`) | Mute acoustic blocks 1--3 Conv + FFN | **6.21%** | **10.93%** | **`+4.72 pp`** aggregate PER jump (`retroflex_d` drops to `47.06%`) |
 
+- **Why Safe-INT8 Must Pin 6 DSP Nodes in FP32 (`EXP-INTERP-001`, `results/telemetry/interp_deep_v1.json`):** Weight-spectrum profiling across all 95 matrices in Voice v2.0 Lite (`9.13 MB`, `46` FP32-retained vs `49` quantized) and 94 matrices in Voice v2.0 Pro-A SF+ (`9.95 MB`, `43` FP32-retained vs `51` quantized) proves that the FP32-retained DSP layers peak at **`137.1 dB`** dynamic range (**`2.85x`** the theoretical `48.16 dB` 8-bit uniform quantization ceiling, `+88.94 dB` excess, max excess kurtosis `104.77`, FP32 mean dynamic range `50.75 dB` Lite / `50.43 dB` Pro). By contrast, all quantized Transformer `MatMul` layers stay cleanly bounded at `<= 45.44 dB` (Lite, mean `42.66 dB`) and `<= 45.34 dB` (Pro, mean `42.59 dB`), preserving `83.41%` (Lite) and `83.40%` (Pro) mean Roy-Vetterli effective rank. Multi-thread edge scaling (`1T / 2T / 4T`) confirms **`1T` is the optimal edge sweet spot** (`voice_v2_lite`: `110.54 ms` 1T vs `115.92 ms` 2T / `258.09 ms` 4T; `voice_v2_pro`: `149.02 ms` 1T vs `371.90 ms` 2T / `368.91 ms` 4T).
 - **Roy-Vetterli Effective Rank Anatomy:** In v0.3 (`49` matrices `>= 4,096` params), `tokens.weight` (`46x192`) uses `36.1 / 46` (`78.5%`) and all matrices span `69.1%`--`94.7%`. In Voice v2.0 (`voice_v2.json`), `tokens.weight` (`67x192`) achieves `50.54 / 67` (`75.4%`), `vocoder.harmonic.weight` achieves `70.40 / 98` (`71.8%`), and encoder FFN expand layers achieve `92.6%`--`93.3%`.
 - **Articulatory Embedding Separation (`tokens.weight`, Step 0 -> Trained `v0.2-gan`):** `ট/ত` (`w/t`) `5.541 -> 6.805`, `ড/দ` (`q/d`) `5.620 -> 6.612`, `আঁ/আ` (`a~/a`) `5.001 -> 6.167`, `অঁ/অ` (`O~/O`) `4.621 -> 5.119`, `ড়/র` (`R/r`) `7.294 -> 7.222`, `অ/ও` `16.105 -> 15.673`, `এ/অ্যা` `17.063 -> 16.420`.
 - **Bangla DSP `Polish` Spectral Comb Ripple Reduction (dB, lower = less metallic buzz):** `0.1-1 kHz`: `9.22 -> 9.03 dB` (`-0.19 dB`), `1-2.5 kHz`: `7.37 -> 7.27 dB`, `2.5-5 kHz`: `6.85 -> 6.82 dB`, `5-9 kHz`: `6.92 -> 6.83 dB`.
@@ -169,6 +185,7 @@ All corpora are tracked in [`data/provenance_registry.json`](../data/provenance_
 | `EXP-VOICE-001` | `voice` | NVIDIA L4 (`10,091.5 s`) | `7.81%` (`bn-IN`) | `9.95 MB` | `KEEP` | Multi-locale 4-speaker Voice v2.0 (`18.69 h`, Lite `9.13 MB` + Pro-A `9.95 MB`, `+2.92%` alignment lift). Exposed `BanglaASR` `max_new_tokens=160` truncation on long `bn-BD` clips. |
 | `EXP-VOICE-001b` | `voice` | Tesla T4 (`876.7 s`) | **`5.00%`** | **`9.95 MB`** | **`KEEP` (Frontier)** | Untruncated Dual-ASR re-eval (`max_new_tokens=440`, `N=160`): Pro-A **`5.00%`** (`bd_female 3.17%`), Lite **`6.02%`**, both beating Human studio speech (`10.54%`). |
 | `EXP-VOICE-002` | `voice` | Tesla T4 (`9,577.6 s`) | `5.04%` | `9.95 MB` | **`DISCARD`** | Pure single-speaker `SUBAK.KO` (`d9`/`d1`, `f0_iqr ~ 1.0 st`, `218/227` clips) + decoupled GAN + boosted nasal/flap/margin + Tail SWA improved `bn-IN` (`5.87% -> 5.49%` Lite, `5.13% -> 5.07%` Pro) and cut `f0_err` to `0.703 st`, reaching `5.04%` Pro Safe-INT8 in 5.6k T4 steps -- but missed the `5.00%` L4 frontier due to the smaller `bn-BD` pool and `5` Whisper-turbo replacement chars; `EXP-VOICE-001b` frontier preserved. |
+| `EXP-VOICE-003` | `voice` | Tesla T4 (`9,738.1 s`) | `6.95%` | `9.95 MB` | **`DISCARD`** | Multi-studio `bn-BD` expansion (`bd_female` `959` clips `d9+d12+c4+d3` + pure `bd_male` `d1` `289` clips, Tail SWA) cut Lite FP32 PER to `5.76%` (`-0.34 pp` vs `EXP-VOICE-002`; `4.98%` Lite Safe-INT8; `bd_male 3.85%`), but 4-speaker female cluster dilution regressed Pro-A Safe-INT8 (`6.95%` vs `5.00%` L4 frontier) and triggered `lite_delta_per` (`+0.29`); `EXP-VOICE-001b` frontier preserved. |
 
 **Known Operational Limits:**
 1. **Hard-Contrast Residual Confusions (`v0.3` 10x10 audit, `140` sentences):** High recall on `s` (`100.0%`), `a` (`99.6%`), `r` (`99.4%`), `t` (`98.7%`), `S` (`98.5%`), `d` (`98.3%`), `w` (`95.7%`), and `q` (`83.3%`), while nasal vowel `a~ -> a` (`16/23`, `69.6%`) and retroflex flap `R -> r` (`14/44`, `31.8%`) remain the primary residual confusions.
@@ -194,8 +211,12 @@ voice.speak_to_wav(
 ```
 ```bash
 pip install -e ".[onnx]"
+# Verify SHA-256, <30 MB caps, 0 ConvInteger, and live shobdo_norm / Phonology v2 / SSML-Lite probes
+shobdo doctor
 shobdo-voice "চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির।" --voice bd_female --output tagore.wav
 ```
+
+*More live examples and playable `.wav` outputs: [`docs/SHOWCASE_OUTPUTS.md`](SHOWCASE_OUTPUTS.md) | Research synthesis: [`docs/RESEARCH_ATLAS.md`](RESEARCH_ATLAS.md).*
 
 ### Browser WebAssembly (`onnxruntime-web`, 0 Server Calls)
 ```javascript

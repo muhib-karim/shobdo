@@ -1,21 +1,21 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 16,
+  "total_experiments": 17,
   "status_counts": {
     "KEEP": 8,
     "BASELINE": 2,
-    "DISCARD": 6,
+    "DISCARD": 7,
     "CRASH": 0
   },
   "tracks": {
     "ear": {
       "track": "ear",
-      "total": 4,
+      "total": 5,
       "counts": {
         "KEEP": 2,
         "BASELINE": 0,
-        "DISCARD": 2,
+        "DISCARD": 3,
         "CRASH": 0
       },
       "best": {
@@ -310,6 +310,19 @@
       "onnx_mb": 23.31,
       "status": "DISCARD",
       "description": "Cold-start Ear v1.3 with step-0 log-mel exponential RIR + aggressive SpecAugment v2 plateaued in CTC blank collapse (loss=5.81, val_cer=99.96% at step 8750); early-stopped to save GPU CU and motivated isolated CompactBigramLM shallow-fusion ablation (EXP-EAR-006) over shipped EXP-EAR-004"
+    },
+    {
+      "exp_id": "EXP-EAR-006",
+      "track": "ear",
+      "commit": "11e00b4",
+      "gpu": "Colab CPU",
+      "budget_s": 899.7,
+      "primary_metric": "subakko_stream_int8_cer_pct",
+      "primary_val": 17.56,
+      "secondary_summary": "subak_beam8=17.65%;subak_lm_wer=44.71%(-0.54pp,3x_exact);indictts_lm_wer=48.03%(-1.01pp,p=0.033);fleurs_lm_wer=75.09%(-0.25pp);sf_hurts=+0.19..+3.46pp;lm_kb=259.3;leak=0",
+      "onnx_mb": 23.31,
+      "status": "DISCARD",
+      "description": "15-cell N-best + top-2 step-shallow-fusion ablation of de-leaked 259.3KB CompactBigramLM (36641 clean texts, 0 leakage) over shipped EXP-EAR-004 (N=600): step shallow fusion degraded CER (+0.19..+3.46pp at 4.5-9x latency) and SUBAK CER shift (-0.09pp at lw=0/wb=0.2, p=0.2438) was non-significant, so keep EXP-EAR-004 default; ship shobdo-ear-lm-v1.json as optional +0.23-0.44ms N-best WER rescorer (-1.01pp IndicTTS p=0.033, -0.54pp SUBAK)"
     }
   ]
 }

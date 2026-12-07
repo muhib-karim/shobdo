@@ -1,9 +1,16 @@
 {
   "autoresearch_trajectory": {
     "baseline_gpu_budget_s": 9000.0,
-    "decisioned_candidates": 14,
-    "discarded_gpu_budget_s": 38516.1,
+    "decisioned_candidates": 15,
+    "discarded_gpu_budget_s": 39415.8,
     "gpu_breakdown": {
+      "Colab CPU": {
+        "budget_hours": 0.2499,
+        "budget_s": 899.7,
+        "discard_count": 1,
+        "experiments": 1,
+        "keep_count": 0
+      },
       "L4": {
         "budget_hours": 2.5,
         "budget_s": 9000.0,
@@ -27,33 +34,33 @@
       }
     },
     "kept_gpu_budget_s": 39913.4,
-    "kept_share_of_non_baseline_budget_pct": 50.8908,
-    "non_baseline_gpu_budget_s": 78429.5,
-    "overall_discard_rate_pct": 42.8571,
+    "kept_share_of_non_baseline_budget_pct": 50.3136,
+    "non_baseline_gpu_budget_s": 79329.2,
+    "overall_discard_rate_pct": 46.6667,
     "overall_keep_rate_ci_95": {
-      "center": 0.556049,
-      "ci_high_pct": 78.6192,
-      "ci_low_pct": 32.5906,
-      "half_width": 0.230143,
+      "center": 0.526537,
+      "ci_high_pct": 75.1905,
+      "ci_low_pct": 30.117,
+      "half_width": 0.225367,
       "k": 8,
-      "lower": 0.325906,
-      "n": 14,
-      "pct": 57.1429,
-      "proportion": 0.571429,
-      "upper": 0.786192,
+      "lower": 0.30117,
+      "n": 15,
+      "pct": 53.3333,
+      "proportion": 0.533333,
+      "upper": 0.751905,
       "z": 1.959964
     },
-    "overall_keep_rate_pct": 57.1429,
+    "overall_keep_rate_pct": 53.3333,
     "source": "results.tsv",
     "status_counts": {
       "BASELINE": 2,
       "CRASH": 0,
-      "DISCARD": 6,
+      "DISCARD": 7,
       "KEEP": 8
     },
-    "total_experiments": 16,
-    "total_gpu_budget_hours": 24.286,
-    "total_gpu_budget_s": 87429.5,
+    "total_experiments": 17,
+    "total_gpu_budget_hours": 24.5359,
+    "total_gpu_budget_s": 88329.2,
     "tracks": {
       "ear": {
         "baseline_exp_id": "EXP-EAR-001",
@@ -66,44 +73,44 @@
         "best_frontier_onnx_mb": 23.31,
         "best_frontier_status": "KEEP",
         "best_frontier_val": 16.59,
-        "decisioned_candidates": 4,
-        "discard_rate_pct": 50.0,
+        "decisioned_candidates": 5,
+        "discard_rate_pct": 60.0,
         "error_reduction_vs_baseline": 83.41,
         "error_reduction_vs_first_valid": 24.28,
         "first_valid_exp_id": "EXP-EAR-002",
         "first_valid_val": 40.87,
         "frontier_delta_vs_baseline": -83.41,
         "keep_rate_ci_95": {
-          "center": 0.5,
-          "ci_high_pct": 84.9961,
-          "ci_low_pct": 15.0039,
-          "half_width": 0.349961,
+          "center": 0.443448,
+          "ci_high_pct": 76.9276,
+          "ci_low_pct": 11.7621,
+          "half_width": 0.325827,
           "k": 2,
-          "lower": 0.150039,
-          "n": 4,
-          "pct": 50.0,
-          "proportion": 0.5,
-          "upper": 0.849961,
+          "lower": 0.117621,
+          "n": 5,
+          "pct": 40.0,
+          "proportion": 0.4,
+          "upper": 0.769276,
           "z": 1.959964
         },
-        "keep_rate_pct": 50.0,
-        "non_baseline_gpu_budget_hours": 3.2426,
-        "non_baseline_gpu_budget_s": 11673.5,
+        "keep_rate_pct": 40.0,
+        "non_baseline_gpu_budget_hours": 3.4926,
+        "non_baseline_gpu_budget_s": 12573.2,
         "onnx_mb_delta_vs_baseline": -0.59,
-        "progress_per_gpu_hour": 25.7229,
-        "progress_per_non_baseline_gpu_hour": 25.7229,
-        "progress_vs_first_valid_per_gpu_hour": 7.4877,
+        "progress_per_gpu_hour": 23.8822,
+        "progress_per_non_baseline_gpu_hour": 23.8822,
+        "progress_vs_first_valid_per_gpu_hour": 6.9519,
         "relative_error_reduction_pct": 83.41,
         "relative_error_reduction_vs_first_valid_pct": 59.4079,
         "status_counts": {
           "BASELINE": 0,
           "CRASH": 0,
-          "DISCARD": 2,
+          "DISCARD": 3,
           "KEEP": 2
         },
-        "total_experiments": 4,
-        "total_gpu_budget_hours": 3.2426,
-        "total_gpu_budget_s": 11673.5,
+        "total_experiments": 5,
+        "total_gpu_budget_hours": 3.4926,
+        "total_gpu_budget_s": 12573.2,
         "track": "ear",
         "trajectory": [
           {
@@ -148,6 +155,17 @@
             "onnx_mb": 23.31,
             "primary_metric": "val_cer_pct",
             "primary_val": 99.96,
+            "status": "DISCARD"
+          },
+          {
+            "budget_s": 899.7,
+            "cumulative_gpu_hours": 3.4926,
+            "exp_id": "EXP-EAR-006",
+            "gpu": "Colab CPU",
+            "is_new_frontier": false,
+            "onnx_mb": 23.31,
+            "primary_metric": "subakko_stream_int8_cer_pct",
+            "primary_val": 17.56,
             "status": "DISCARD"
           }
         ]
@@ -468,7 +486,8 @@
         "dominated_ids": [
           "EXP-EAR-001",
           "EXP-EAR-002",
-          "EXP-EAR-005"
+          "EXP-EAR-005",
+          "EXP-EAR-006"
         ],
         "frontier_count": 1,
         "frontier_ids": [
@@ -481,17 +500,18 @@
           "size_mb",
           "subakko_stream_int8_cer_pct"
         ],
-        "point_count": 4,
+        "point_count": 5,
         "points": [
           {
             "dominated_by": [
               "EXP-EAR-004",
-              "EXP-EAR-005"
+              "EXP-EAR-005",
+              "EXP-EAR-006"
             ],
             "dominates": [],
             "id": "EXP-EAR-001",
             "pareto_optimal": false,
-            "pareto_rank": 3,
+            "pareto_rank": 4,
             "size_mb": 23.9,
             "source": "autoresearch/results.tsv",
             "status": "DISCARD",
@@ -499,12 +519,13 @@
           },
           {
             "dominated_by": [
-              "EXP-EAR-004"
+              "EXP-EAR-004",
+              "EXP-EAR-006"
             ],
             "dominates": [],
             "id": "EXP-EAR-002",
             "pareto_optimal": false,
-            "pareto_rank": 2,
+            "pareto_rank": 3,
             "size_mb": 23.91,
             "source": "autoresearch/results.tsv",
             "status": "KEEP",
@@ -515,7 +536,8 @@
             "dominates": [
               "EXP-EAR-001",
               "EXP-EAR-002",
-              "EXP-EAR-005"
+              "EXP-EAR-005",
+              "EXP-EAR-006"
             ],
             "id": "EXP-EAR-004",
             "pareto_optimal": true,
@@ -527,18 +549,36 @@
           },
           {
             "dominated_by": [
-              "EXP-EAR-004"
+              "EXP-EAR-004",
+              "EXP-EAR-006"
             ],
             "dominates": [
               "EXP-EAR-001"
             ],
             "id": "EXP-EAR-005",
             "pareto_optimal": false,
-            "pareto_rank": 2,
+            "pareto_rank": 3,
             "size_mb": 23.31,
             "source": "autoresearch/results.tsv",
             "status": "DISCARD",
             "subakko_stream_int8_cer_pct": 99.96
+          },
+          {
+            "dominated_by": [
+              "EXP-EAR-004"
+            ],
+            "dominates": [
+              "EXP-EAR-001",
+              "EXP-EAR-002",
+              "EXP-EAR-005"
+            ],
+            "id": "EXP-EAR-006",
+            "pareto_optimal": false,
+            "pareto_rank": 2,
+            "size_mb": 23.31,
+            "source": "autoresearch/results.tsv",
+            "status": "DISCARD",
+            "subakko_stream_int8_cer_pct": 17.56
           }
         ],
         "reference_point_raw": {
@@ -1575,8 +1615,8 @@
   "headline_findings": {
     "platform_edge_and_quantization": {
       "all_shards_under_30mb": true,
-      "autoresearch_overall_keep_rate_pct": 57.1429,
-      "autoresearch_total_gpu_hours": 24.286,
+      "autoresearch_overall_keep_rate_pct": 53.3333,
+      "autoresearch_total_gpu_hours": 24.5359,
       "four_modality_default_lite_mb": 86.76,
       "matched_quant_max_abs_drift_pp": 0.28,
       "matched_quant_mean_delta_pp": 0.029,
@@ -5981,8 +6021,8 @@
   },
   "input_provenance": {
     "autoresearch/results.tsv": {
-      "bytes": 6519,
-      "sha256": "c7eb0b99105efae7a1a35c3d0cdbe4d96d57f208f2d596d1dd22c8f448275c3a"
+      "bytes": 7218,
+      "sha256": "3e25f29fe9c543fc641416a6039954222c1337ce2cc9f45b511671b5e795132d"
     },
     "results/rambler_eval.json": {
       "bytes": 2709,

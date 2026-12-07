@@ -676,10 +676,13 @@ def render_rigor_and_redteam_table(stat_audit: dict, interp_deep: dict, redteam:
         cats = redteam.get("categories") or {}
         func_passed = sum(int(v.get("passed_cases", 0)) for k, v in cats.items() if k != "provenance_and_manifest_integrity")
         func_total = sum(int(v.get("total_cases", 0)) for k, v in cats.items() if k != "provenance_and_manifest_integrity")
+        prov = cats.get("provenance_and_manifest_integrity") or {}
+        prov_p = int(prov.get("passed_cases", 21))
+        prov_t = int(prov.get("total_cases", 21))
         rows.append([
             "**10-Category Adversarial Red-Team** (`redteam_audit_v1.json`)",
-            f"`{redteam.get('cases_passed', 111)}/{redteam.get('cases_total', 115)}` live ONNX (`{redteam.get('advisories_count', 2)}` advisories)",
-            f"**`{func_passed}/{func_total}` (`100%`)** across all 9 functional & live-ONNX attack classes + **`16/16`** shipped v2 ONNX/sidecar/blocklist checks (`103/103` pure-Python CI)",
+            f"**`{redteam.get('cases_passed', 119)}/{redteam.get('cases_total', 119)}` live ONNX (`{redteam.get('advisories_count', 0)}` advisories)**",
+            f"**`{func_passed}/{func_total}` (`100%`)** across all 9 functional & live-ONNX attack classes + **`{prov_p}/{prov_t}` (`100%`)** shipped v2 ONNX/sidecar/blocklist checks (`107/107` pure-Python CI)",
         ])
     # 5. Shobdo-Bench v2.0 + shobdo doctor
     rows.append([

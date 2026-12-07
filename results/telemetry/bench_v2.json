@@ -2430,9 +2430,9 @@
           "ear_streaming_scale_exponent_beam8": 1.588156,
           "sense_v2_loop_depth_banglatlit_alpha": 1.72895,
           "sense_v2_loop_depth_banglatlit_r2": 0.967579,
-          "autoresearch_total_experiments": 16,
-          "autoresearch_overall_keep_rate_pct": 57.1429,
-          "autoresearch_total_gpu_hours": 24.286,
+          "autoresearch_total_experiments": 17,
+          "autoresearch_overall_keep_rate_pct": 53.3333,
+          "autoresearch_total_gpu_hours": 24.5359,
           "read_v2_pareto_dominates_tesseract_all_4_splits": true
         }
       }

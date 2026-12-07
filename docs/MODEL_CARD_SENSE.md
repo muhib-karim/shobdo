@@ -46,7 +46,7 @@ metrics:
   <img src="https://img.shields.io/badge/CPU_1T_Speed-90.2_tok%2Fs-9A5B13?style=flat-square" alt="90.2 tok/s" />
 </p>
 
-**Shobdo Sense** is a clean-room **Apache-2.0** multi-task neural text model for **Bengali, Banglish, code-mixed BN+EN, and 5-region Bangladeshi dialect intelligence**, engineered to run 100% locally on CPU, browser WebAssembly (`onnxruntime-web`), Android (`onnxruntime-android`), and iOS. Its split Pure-INT8 ONNX bundle keeps every shard strictly `< 30 MB` (`21.16 MB` encoder + `26.97 MB` decoder = **`48.13 MB`**) with zero `ConvInteger` operators. Every metric below matches committed telemetry verbatim ([`results/telemetry/sense_v2.json`](../results/telemetry/sense_v2.json), [`results/telemetry/wave_c_release_eval.json`](../results/telemetry/wave_c_release_eval.json), and [`web/assets/metrics.json`](../web/assets/metrics.json)).
+**Shobdo Sense** is a clean-room **Apache-2.0** multi-task neural text model for **Bengali, Banglish, code-mixed BN+EN, and 5-region Bangladeshi dialect intelligence**, engineered to run 100% locally on CPU, browser WebAssembly (`onnxruntime-web`), Android (`onnxruntime-android`), and iOS. Its split Pure-INT8 ONNX bundle keeps every shard strictly `< 30 MB` (`21.16 MB` encoder + `26.97 MB` decoder = **`48.13 MB`**) with zero `ConvInteger` operators. Every metric below matches committed telemetry verbatim ([`results/telemetry/sense_v2.json`](../results/telemetry/sense_v2.json), [`results/telemetry/live_showcase_v1.json`](../results/telemetry/live_showcase_v1.json), [`results/telemetry/chain_calibration_v1.json`](../results/telemetry/chain_calibration_v1.json), [`results/telemetry/interp_deep_v1.json`](../results/telemetry/interp_deep_v1.json), [`results/telemetry/wave_c_release_eval.json`](../results/telemetry/wave_c_release_eval.json), and [`web/assets/metrics.json`](../web/assets/metrics.json)). For all 16 unedited live probes across every mode and dialect, see **[Live Outputs Showcase](SHOWCASE_OUTPUTS.md)**.
 
 <p align="center">
   <img src="charts/v2_sense_dialects.svg" alt="Shobdo Sense v2.0 5-Region Bangladeshi Dialect CER across Mymensingh, Barishal, Sylhet, Noakhali, and Chittagong" width="96%" />
@@ -100,6 +100,26 @@ flowchart LR
 | `<roman>` | Standard Bangla -> Romanized Banglish | `আমি বাংলায় গান গাই।` | `ami banglay gan gai.` | `70.99%` CER (`N=150`, T4 6k-step headroom) |
 | `<en>` | Bangla -> Compact English Gloss | `আমি বাংলায় গান গাই।` | `I sing in Bangla.` | `70.67%` CER (`N=150`, T4 6k-step headroom) |
 | `<g2p>` | Neural Grapheme-to-Phoneme Fallback | `বাংলা` | Phoneme sequence | `117.89%` CER (`N=150`; deterministic `shobdo_voice` G2P recommended) |
+
+### Actual Live 10-Mode & 5-Dialect Outputs + Honest Engineering Diagnosis (`live_showcase_v1.json`)
+
+Every row below is an **unedited live 1-thread CPU Pure-INT8 ONNX output** from [`results/telemetry/live_showcase_v1.json`](../results/telemetry/live_showcase_v1.json) (`16/16` valid NFC probes, `66.5-186.1 ms`/probe; full 16-probe table in **[`docs/SHOWCASE_OUTPUTS.md`](SHOWCASE_OUTPUTS.md#3-live-sense-v20-10-mode--5-dialect-actual-outputs-4813-mb-pure-int8)**):
+
+| Probe / Mode | Exact Input | Actual Live Pure-INT8 Output (Unedited) | 1T Latency / Speed | Production Readiness & Honest Diagnosis |
+| :--- | :--- | :--- | :---: | :--- |
+| `<bn>` Banglish | `ami banglay gan gai, amar desh khub sundor` | আমি বাংলায় গান গাই, আমার দেশ খুব সুন্দর | `112.6 ms` (`88.8 tok/s`) | **Production-ready:** fluent Standard Bangla transliteration |
+| `<mix>` Code-Mix | `ajke office e meeting ache, pdf ta email kore dio` | আজকে office-এ meeting আছে, pdf-টা email করে দাও। | `135.1 ms` (`148.1 tok/s`) | **Production-ready:** preserves English nouns with Bengali inflections |
+| `<dialect>` Barishal | মুই আইজ বাজারে যামু না, মোর শরীরডা ভালো না। | `[Barishal]` আমি আজ বাজারে যাবো না, আমার শরীরটা ভালো না \| *EN tail loops* | `161.3 ms` (`186.0 tok/s`) | **Standard Bangla ready:** exact tag + fluent BN; trim EN tail |
+| `<dialect>` Chittagong | আঁই আইজকা বাইত যাইয়ুম, আঁর কাম আছে। | `[Chittagong]` আমি আজকে বাড়ীতে যাবো, আমার কাজ আছে \| *short EN gloss* | `137.8 ms` (`159.7 tok/s`) | **Standard Bangla ready:** exact tag + fluent BN |
+| `<dialect>` Mymensingh | আইজকা আমরার বাড়িত মেহমান আইবো, রান্দা শেষ অইছে নি? | `[Sylhet]` আজ আমাদের বাড়ীতে মেহমান আসবে, রান্না শেষ হয়েছে? \| *EN repeats* | `180.1 ms` (`166.5 tok/s`) | **Fluent BN normalization** (tag shifted to Sylhet on shared lexemes) |
+| `<dialect>` Noakhali | আঁই হেতেরে কইছি আইজকা বাজারত যাইতে অইবো। | `[Noakhali]` আমি তাকে বলেছি আজ বাজারে যেতে হবে \| *EN tail loops* | `145.5 ms` (`130.5 tok/s`) | **Standard Bangla ready:** exact tag + fluent BN; trim EN tail |
+| `<dialect>` Sylhet | আমি আইজ বারিত যাইমু, তুমার লগে মাত আছে। | `[Sylhet]` আমি আজ বাড়িতে যাবো, তোমার সাথে কথা আছে \| *noisy EN tail* | `151.9 ms` (`151.5 tok/s`) | **Standard Bangla ready:** exact tag + fluent BN |
+| `<fix>` Repair | আজি বাকলাদেশের আাকাশ খুর সুনদর। | আজ বাংলাদেশের আকাশ খুব সুন্দর। | `70.6 ms` (`85.0 tok/s`) | **Production-ready** when gated by `CalibratedRepairGuard` |
+| `<punct>` Punct | তুমি কেমন আছ আমি ভালো আছি তুমি কোথায় যাচ্ছ | তুমি কেমন আছ আমি ভালো আছি তুমি কোথায় যাচ্ছে। | `100.4 ms` (`109.6 tok/s`) | **Strong held-out (`2.32%` CER)** on `BanglaPRCorpus` |
+| `<norm>` / `<g2p>` | `৳১,২৫,০০০.৫০ ... ০৭/১২/২০২৬` / বাংলাদেশের স্বাধীনতা | *Hallucinated Taka/date* / *Repeated phoneme loop* | `132.0` / `186.1 ms` | **Route to deterministic `shobdo_norm` (`615.8k chars/s`) & `Phonology v2.0`** |
+| `<roman>` / `<en>` / `<register>` | আমি বাংলায় গান গাই। / বাংলা ভাষা আমাদের মাতৃভাষা। / আমি এখন বাড়ি যাচ্ছি। | আমি banaly gan গাই। / I am very very a lot / আমি a a a U a... | `66.5-95.7 ms` | **Starved under ~6k T4 R-Drop steps** (`EXP-SENSE-003` proved extended steps cut `<register>` by `-52.95 pp`) |
+
+*Honest Engineering Takeaway:* Shipping the unedited live outputs makes deployment boundaries unambiguous: use shipped Sense v2.0 Pure-INT8 for **`<bn>`, `<mix>`, `<fix>` (guarded), `<punct>`, and 5-region Standard Bangla `<dialect>` normalization** (`4/5` exact region tags live, `86.00%` held-out record), and **always** keep `<norm>` and `<g2p>` on Shobdo's `<1 ms` deterministic `shobdo_norm` and `Phonology v2.0` front-ends. Full multi-mode convergence for `<en>`, `<roman>`, `<register>`, and `<dialect>` English gloss tails requires longer L4/A100 warm-started schedules.
 
 ---
 
@@ -160,6 +180,21 @@ flowchart LR
 
 - **PyTorch FP32 == ONNX Pure-INT8 Parity (`sense_v2.json`):** 100% bit-exact match across all 4 control probes (`<bn>` `75.1 ms`, `<mix>` `116.8 ms`, `<dialect>` `109.9 ms`, `<fix>` `86.0 ms` at `90.2 tok/s` on 1 CPU thread).
 
+### 4. Deep Cross-Attention Geometry (`EXP-INTERP-001`) & `CalibratedRepairGuard` (`EXP-CHAIN-001`)
+
+<p align="center">
+  <img src="charts/v2_cka_and_scaling.svg" alt="EXP-INTERP-001 Sense 8x8 Cross-Attention CKA, Key vs Value Participation Ratio Divergence, and 7-Model Weight Dynamic Range" width="100%" />
+</p>
+
+- **8x8 Decoder Cross-Attention CKA & Participation Ratio Divergence (`results/telemetry/interp_deep_v1.json`, `N=239` live probes):** Across the 8 Flan-T5 decoder layers, Cross-Attention Keys exhibit their sharpest CKA shift at **`L0 -> L1` (`0.921`, `L0 -> L7 = 0.749`)** and **compress in Participation Ratio by `2.29x` (`18.89 -> 8.23`)** to sharpen source-character focus. Conversely, Cross-Attention Values exhibit their sharpest shift deeper at **`L4 -> L5` (`0.909`, `L0 -> L7 = 0.738`)** and **expand in Participation Ratio by `3.13x` (`9.29 -> 29.11`)** to project rich Bangla morphology and target tokens.
+- **Weight Spectrum & Edge Thread Scaling (`EXP-INTERP-001`):** Both shards stay well-conditioned for Pure-INT8 quantization (`sense_v2_encoder`: max dynamic range `51.7 dB`, mean Roy-Vetterli effective rank `87.9%`; `sense_v2_decoder`: max `61.9 dB`, effective rank `82.6%`). Multi-thread CPU scaling confirms **`1T` is optimal** (`116.19 ms` 1T vs `193.44 ms` 2T `0.60x` / `30.0%` eff vs `602.59 ms` 4T `0.19x`).
+
+<p align="center">
+  <img src="charts/v2_calibration_heatmap.svg" alt="EXP-CHAIN-001 35-Cell Cross-Modal Confidence Threshold and Edit-Budget Calibration Heatmaps" width="100%" />
+</p>
+
+- **`CalibratedRepairGuard` (`tau = 0.60, rho = 0.08`, [`results/telemetry/chain_calibration_v1.json`](../results/telemetry/chain_calibration_v1.json)):** Sweeping `35` `(tau, rho)` pairs across `4` live cross-modal splits (`140` grid cells, `700` items, `1,000`-resample paired bootstrap) proves `CalibratedRepairGuard(tau=0.60, rho=0.08)` eliminates unconditional `<fix>` over-editing on every split with **`p = 0.001`** (`-4.79 pp` on Ear `SUBAK.KO` at `1.84x` speedup, `-1.83 pp` on Ear `FLEURS-bn` at `1.26x`, `-4.07 pp` on Read Printed at `5.24x` / `99.5%` bypass, `-5.05 pp` on Read Synthetic at `6.62x` / `100.0%` bypass). In [`eval/redteam_suite.py`](../eval/redteam_suite.py), `CalibratedRepairGuard` passes **`15/15`** adversarial loop, matra/virama spam, Latin/Arabic/Devanagari injection, and leaked `<fix>`/`[Barishal]` tag defenses while cleanly accepting legitimate 2x Bengali reduplication (`ধীরে ধীরে`, `বড় বড়`, `আস্তে আস্তে`).
+
 <p align="center">
   <img src="charts/sense_convergence.svg" alt="Shobdo Sense Convergence Trajectory with R-Drop and SWA" width="90%" />
 </p>
@@ -191,7 +226,7 @@ All datasets strictly isolate official train/val/test splits and enforce `assert
 | `EXP-SENSE-003` | `sense` | Tesla T4 (`14,070.9 s`) | `21.67%` (Beam-4 `19.98%`) | `48.13 MB` | **`DISCARD`** | Cold-start 150m T4 run (`6,517` S1 `rdrop=0` + `1,761` S2 `rdrop=0.25` polish, `629.8k` rows, `8,980` real `EarONNX` `<fix>` pairs) slashed `<register>` CER by **`-52.95 pp`** (`64.29% -> 11.34%`) and improved BanglaTLit Beam-4 (`15.10% -> 14.68%`), but heavy synthetic polish upsampling regressed Vashantor CER (`18.17% -> 21.67%`); `EXP-SENSE-001` frontier preserved. |
 
 **Known Operational Limits:**
-1. **Cross-Modal `<fix>` Domain Mismatch (Wave C Live Audit):** Applying Wave B Sense `<fix>` blindly to live `EarONNX` (`subakko_bd_test`: `15.71% -> 20.57%` CER) or low-confidence `ReadONNX` (`printed_multifont`: `2.08% -> 3.08%` CER) currently adds over-edit noise because Wave B `<fix>` was trained on BanglaASR + synthetic errors rather than live `Ear`/`Read` error distributions. Keep confidence bypass high (`>= 0.92` on Read, `90.0%` bypassed) and use raw Ear Beam-8 until v1.1 warm-started polish incorporates real `Ear`/`Read` errors without regressing Vashantor.
+1. **Cross-Modal `<fix>` Domain Mismatch & Calibration Guard (`EXP-CHAIN-001` & Wave C):** Applying Wave B Sense `<fix>` unconditionally to live `EarONNX` (`subakko_bd_test`: `15.71% -> 20.57%` CER) or low-confidence `ReadONNX` (`printed_multifont`: `2.16% -> 3.03%` CER at `92.0%` bypass) adds over-edit noise because Wave B `<fix>` was trained on BanglaASR + synthetic errors rather than live `Ear`/`Read` distributions. Always wrap cross-modal `<fix>` calls with **`CalibratedRepairGuard` (`tau = 0.60, rho = 0.08`)**, which recovers `-4.79 pp` (`SUBAK.KO`), `-1.83 pp` (`FLEURS-bn`), `-4.07 pp` (`printed_multifont`), and `-5.05 pp` (`bengali_ocr_synthetic_test`) at `p = 0.001` while rejecting repetition loops and script leaks.
 2. **Regional Dialect Skew:** Sylhet region ID (`66.0%` BN / `67.0%` BL) trails Barishal (`94.0%`) and Mymensingh (`91.0%`), and Chittagong (`23.35%` CER) remains lexically furthest from Standard Bangla. Unseen dialects (e.g., Rangpur, Khulna) map onto the nearest of the 5 trained regions.
 3. **Under-Trained Auxiliary Modes & Sequence Bound:** `<roman>`, `<en>`, and `<g2p>` need longer L4/A100 budgets; single-pass inputs > `384` chars must use `SenseONNX.run_stream()`.
 
@@ -209,8 +244,12 @@ print(sense.run("তোর নাম কিতা?", mode="<dialect>", beam_size
 print(sense.run("আমি কাল ঢাকা যাব তুমি কি যাবে", mode="<punct>"))
 ```
 ```bash
+# Verify both <30 MB Sense shards (SHA-256, 0 ConvInteger), tokenizer/meta sidecars & CalibratedRepairGuard
+shobdo doctor
 shobdo-sense "afne kila asoin?" --mode "<dialect>"
 ```
+
+*Full 16-probe unedited live showcase: [`docs/SHOWCASE_OUTPUTS.md`](SHOWCASE_OUTPUTS.md) | Research Atlas: [`docs/RESEARCH_ATLAS.md`](RESEARCH_ATLAS.md).*
 
 ### Browser WebAssembly (`onnxruntime-web`)
 ```javascript

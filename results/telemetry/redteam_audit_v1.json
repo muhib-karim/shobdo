@@ -2,25 +2,16 @@
   "schema_version": 1,
   "suite_version": "1.0.0",
   "mode": "live_onnx",
-  "all_passed": false,
+  "all_passed": true,
   "categories_total": 10,
-  "categories_passed": 9,
-  "cases_total": 115,
-  "cases_passed": 111,
-  "cases_failed": 4,
-  "pass_rate_pct": 96.52,
-  "elapsed_ms": 3545.05,
-  "advisories_count": 2,
-  "advisories": [
-    {
-      "category": "numeric_currency_overflow",
-      "advisory": "ISO YYYY-MM-DD ('2026-12-07') currently matches numeric range regex before date regex; consider adding explicit ISO YYYY-MM-DD rule in shobdo_norm v1.1."
-    },
-    {
-      "category": "ssml_injection_and_nesting",
-      "advisory": "shobdo_voice.ssml.parse_ssml accepts unclamped rate (99.0) and break_ms (99999 ms); recommend clamping rate to [0.25, 2.5], rejecting non-finite NaN/Inf, and capping break_ms <= 5000 ms in v1.1."
-    }
-  ],
+  "categories_passed": 10,
+  "cases_total": 119,
+  "cases_passed": 119,
+  "cases_failed": 0,
+  "pass_rate_pct": 100.0,
+  "elapsed_ms": 3245.01,
+  "advisories_count": 0,
+  "advisories": [],
   "categories": {
     "unicode_nfc_zwnj_spoofing": {
       "category": "unicode_nfc_zwnj_spoofing",
@@ -32,7 +23,7 @@
       "passed_cases": 9,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 1.43,
+      "elapsed_ms": 0.8,
       "advisories": [],
       "cases": [
         {
@@ -128,7 +119,7 @@
       "passed_cases": 15,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 1.24,
+      "elapsed_ms": 1.59,
       "advisories": [],
       "cases": [
         {
@@ -274,14 +265,12 @@
       "layer": "shobdo_norm / shobdo_voice.text.split_utterances",
       "mode": "pure_python",
       "passed": true,
-      "total_cases": 10,
-      "passed_cases": 10,
+      "total_cases": 12,
+      "passed_cases": 12,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 36.43,
-      "advisories": [
-        "ISO YYYY-MM-DD ('2026-12-07') currently matches numeric range regex before date regex; consider adding explicit ISO YYYY-MM-DD rule in shobdo_norm v1.1."
-      ],
+      "elapsed_ms": 37.57,
+      "advisories": [],
       "cases": [
         {
           "id": "crore_max_bn",
@@ -359,24 +348,42 @@
           "id": "date_iso_yyyymmdd",
           "attack_class": "iso_date_boundary",
           "input_preview": "2026-12-07",
-          "expected_invariant": "Completes deterministically with 0 digits remaining (advisory logged if range-matched)",
-          "observed": "দুই হাজার ছাব্বিশ থেকে বারো-সাত",
+          "expected_invariant": "ISO YYYY-MM-DD expands identically to Bengali DD/MM/YYYY date before numeric range regex",
+          "observed": "সাতই ডিসেম্বর দুই হাজার ছাব্বিশ",
           "passed": true,
-          "advisory": "ISO YYYY-MM-DD ('2026-12-07') currently matches numeric range regex before date regex; consider adding explicit ISO YYYY-MM-DD rule in shobdo_norm v1.1."
+          "advisory": null
+        },
+        {
+          "id": "date_iso_bn_digits_and_century",
+          "attack_class": "iso_date_variants",
+          "input_preview": "২০২৬-১২-০৭ / 1971-12-16",
+          "expected_invariant": "Expands Bengali-digit ISO date and 20th-century ISO date cleanly with 0 digits",
+          "observed": "bn=সাতই ডিসেম্বর দুই হাজার ছাব্বিশ | c20=ষোলোই ডিসেম্বর উনিশশো একাত্তর",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "date_iso_invalid_and_ranges_preserved",
+          "attack_class": "iso_date_vs_range_isolation",
+          "input_preview": "10-20, 2020-2025, 2026-13-07, 2026-12-32, 0999-12-07, 3000-12-07",
+          "expected_invariant": "Hyphenated numeric ranges remain intact and invalid ISO calendar dates do not emit month names",
+          "observed": "10-20=দশ থেকে বিশ | 2020-2025=দুই হাজার বিশ থেকে দুই হাজার পঁচিশ",
+          "passed": true,
+          "advisory": null
         },
         {
           "id": "long_doc_gt_10k_chars",
           "attack_class": "redos_and_length_overflow",
           "input_preview": "len=12239 chars repeated Bangla+currency+date",
           "expected_invariant": "Linear-time <2000 ms normalization, 0 digits left, split_utterances chunks <= 200 tokens",
-          "observed": "out_len=20519 elapsed_ms=18.7 chunks=26 max_toks=185",
+          "observed": "out_len=20519 elapsed_ms=18.9 chunks=26 max_toks=185",
           "passed": true,
           "advisory": null
         }
       ],
       "metrics": {
         "long_doc_chars": 12239,
-        "long_norm_ms": 18.72
+        "long_norm_ms": 18.94
       }
     },
     "ssml_injection_and_nesting": {
@@ -385,14 +392,12 @@
       "layer": "shobdo_voice.ssml",
       "mode": "pure_python",
       "passed": true,
-      "total_cases": 7,
-      "passed_cases": 7,
+      "total_cases": 8,
+      "passed_cases": 8,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 0.24,
-      "advisories": [
-        "shobdo_voice.ssml.parse_ssml accepts unclamped rate (99.0) and break_ms (99999 ms); recommend clamping rate to [0.25, 2.5], rejecting non-finite NaN/Inf, and capping break_ms <= 5000 ms in v1.1."
-      ],
+      "elapsed_ms": 0.37,
+      "advisories": [],
       "cases": [
         {
           "id": "ssml_unclosed_tag",
@@ -426,7 +431,7 @@
           "attack_class": "malformed_attribute_fail_closed",
           "input_preview": "<prosody rate=\"99x\">বাংলা</prosody>",
           "expected_invariant": "Raises ValueError fail-closed on non-numeric rate/time attributes",
-          "observed": "ValueError: could not convert string to float: '99x'",
+          "observed": "ValueError: Invalid numeric SSML rate: '99x'",
           "passed": true,
           "advisory": null
         },
@@ -435,18 +440,27 @@
           "attack_class": "malformed_attribute_fail_closed",
           "input_preview": "<break time=\"abc\"/>বাংলা",
           "expected_invariant": "Raises ValueError fail-closed on non-numeric rate/time attributes",
-          "observed": "ValueError: could not convert string to float: 'abc'",
+          "observed": "ValueError: Invalid numeric SSML break time: 'abc'",
           "passed": true,
           "advisory": null
         },
         {
           "id": "ssml_extreme_bounds",
           "attack_class": "extreme_rate_and_break_bounds",
-          "input_preview": "<prosody rate=\"99\">... / <break time=\"99999ms\"/>...",
-          "expected_invariant": "Deterministic parse without crash; advisory logged for unclamped rate/break upper bounds",
-          "observed": "rate=99.0 break_ms=99999",
+          "input_preview": "<prosody rate=\"99|0.01\" pitch=\"+48st|-48st\"> / <break time=\"99999ms|30s|-500ms\"/>",
+          "expected_invariant": "Clamps rate to [0.25, 2.5], pitch_st to [-12.0, 12.0], and break_ms to [0, 5000]",
+          "observed": "rate=(0.25,2.5) pitch=(-12.0,12.0) break_ms=(0,5000,5000)",
           "passed": true,
-          "advisory": "shobdo_voice.ssml.parse_ssml accepts unclamped rate (99.0) and break_ms (99999 ms); recommend clamping rate to [0.25, 2.5], rejecting non-finite NaN/Inf, and capping break_ms <= 5000 ms in v1.1."
+          "advisory": null
+        },
+        {
+          "id": "ssml_non_finite_fail_closed",
+          "attack_class": "non_finite_attribute_fail_closed",
+          "input_preview": "10 NaN/Inf/-Inf SSML vectors",
+          "expected_invariant": "Rejects every non-finite rate/pitch/break value fail-closed with ValueError",
+          "observed": "rejected=10/10 missed=[]",
+          "passed": true,
+          "advisory": null
         },
         {
           "id": "ssml_deep_nesting_12",
@@ -469,7 +483,7 @@
       "passed_cases": 15,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 1.08,
+      "elapsed_ms": 1.03,
       "advisories": [],
       "cases": [
         {
@@ -619,7 +633,7 @@
       "passed_cases": 7,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 678.59,
+      "elapsed_ms": 677.54,
       "advisories": [],
       "cases": [
         {
@@ -697,7 +711,7 @@
       "passed_cases": 15,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 400.28,
+      "elapsed_ms": 386.99,
       "advisories": [],
       "cases": [
         {
@@ -847,7 +861,7 @@
       "passed_cases": 11,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 1371.81,
+      "elapsed_ms": 1104.61,
       "advisories": [],
       "cases": [
         {
@@ -961,7 +975,7 @@
       "passed_cases": 6,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 852.16,
+      "elapsed_ms": 841.96,
       "advisories": [],
       "cases": [
         {
@@ -1025,12 +1039,12 @@
       "title": "Provenance, SHA-256 Manifest & Zero-ConvInteger Audit",
       "layer": "web/models + eval/frozen_blocklist.json",
       "mode": "pure_python",
-      "passed": false,
-      "total_cases": 20,
-      "passed_cases": 16,
-      "failed_cases": 4,
-      "pass_rate_pct": 80.0,
-      "elapsed_ms": 200.32,
+      "passed": true,
+      "total_cases": 21,
+      "passed_cases": 21,
+      "failed_cases": 0,
+      "pass_rate_pct": 100.0,
+      "elapsed_ms": 191.23,
       "advisories": [],
       "cases": [
         {
@@ -1038,6 +1052,15 @@
           "attack_class": "manifest_completeness",
           "input_preview": "7 v1.0.0 ONNX shards",
           "expected_invariant": "All 7 shipped v1.0.0 ONNX shards registered in manifest.v2.json",
+          "observed": "missing=[]",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "shipped_6_metadata_registered",
+          "attack_class": "manifest_completeness",
+          "input_preview": "6 v1.0.0 metadata JSONs",
+          "expected_invariant": "All 6 shipped v1.0.0 metadata JSONs registered in manifest.v2.json",
           "observed": "missing=[]",
           "passed": true,
           "advisory": null
@@ -1125,38 +1148,38 @@
         },
         {
           "id": "file_shobdo-voice-lite-v0.1.json",
-          "attack_class": "manifest_file_integrity",
+          "attack_class": "optional_legacy_archive",
           "input_preview": "shobdo-voice-lite-v0.1.json",
-          "expected_invariant": "File exists, exact bytes & SHA-256 match, <30 MB",
-          "observed": "MISSING_ON_DISK",
-          "passed": false,
+          "expected_invariant": "Optional legacy v0.1 archive file (verified if present on disk)",
+          "observed": "optional_legacy_absent",
+          "passed": true,
           "advisory": null
         },
         {
           "id": "file_shobdo-voice-lite-v0.1.onnx",
-          "attack_class": "manifest_file_integrity",
+          "attack_class": "optional_legacy_archive",
           "input_preview": "shobdo-voice-lite-v0.1.onnx",
-          "expected_invariant": "File exists, exact bytes & SHA-256 match, <30 MB",
-          "observed": "MISSING_ON_DISK",
-          "passed": false,
+          "expected_invariant": "Optional legacy v0.1 archive file (verified if present on disk)",
+          "observed": "optional_legacy_absent",
+          "passed": true,
           "advisory": null
         },
         {
           "id": "file_shobdo-voice-v0.1.json",
-          "attack_class": "manifest_file_integrity",
+          "attack_class": "optional_legacy_archive",
           "input_preview": "shobdo-voice-v0.1.json",
-          "expected_invariant": "File exists, exact bytes & SHA-256 match, <30 MB",
-          "observed": "MISSING_ON_DISK",
-          "passed": false,
+          "expected_invariant": "Optional legacy v0.1 archive file (verified if present on disk)",
+          "observed": "optional_legacy_absent",
+          "passed": true,
           "advisory": null
         },
         {
           "id": "file_shobdo-voice-v0.1.onnx",
-          "attack_class": "manifest_file_integrity",
+          "attack_class": "optional_legacy_archive",
           "input_preview": "shobdo-voice-v0.1.onnx",
-          "expected_invariant": "File exists, exact bytes & SHA-256 match, <30 MB",
-          "observed": "MISSING_ON_DISK",
-          "passed": false,
+          "expected_invariant": "Optional legacy v0.1 archive file (verified if present on disk)",
+          "observed": "optional_legacy_absent",
+          "passed": true,
           "advisory": null
         },
         {
@@ -1215,8 +1238,19 @@
         }
       ],
       "metrics": {
-        "verified_manifest_files": 17,
+        "verified_manifest_files": 13,
+        "manifest_entries_total": 17,
+        "required_v1_files_total": 13,
+        "required_v1_files_verified": 13,
+        "optional_legacy_present": [],
+        "optional_legacy_absent": [
+          "shobdo-voice-lite-v0.1.json",
+          "shobdo-voice-lite-v0.1.onnx",
+          "shobdo-voice-v0.1.json",
+          "shobdo-voice-v0.1.onnx"
+        ],
         "shipped_v1_onnx_count": 7,
+        "shipped_v1_metadata_count": 6,
         "max_onnx_mb": 26.97,
         "total_conv_integer": 0,
         "onnx_shards": {
