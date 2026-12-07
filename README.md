@@ -201,7 +201,7 @@ Evaluated strictly zero-shot on `Rambler-Bangla tests/dictation/bangla_eval.json
 - **Shobdo Sense v2.0 (10 Modes + Loop-2 Region Head):** Loop-2 5-region accuracy **`85.73%`** (`0` leakage violations) | Pure-INT8 `21.16 + 26.97 MB` (`48.13 MB` total) | Vashantor CER **`18.17%`**, Region ID **`86.0%`**.
 - **Shobdo Ear (`ShobdoEar-FC22` Streaming ASR):** **`23.31 MB`** selective INT8 (`0` `ConvInteger`), **`8.44 ms`** per 320 ms chunk (**`0.0267` RTF**) | FLEURS-bn WER **`76.3%`** | SUBAK.KO `bn-BD` WER **`45.86%`** | IndicTTS `bn-IN` WER **`51.38%`**.
 - **Shobdo Read (`DBNet-Lite` + `SVTR-LCNet` OCR):** **`6.19 MB`** total INT8 (`0` SGM nodes), **`164.41 ms`** per 10-line page | UI CER **`1.7%`**, Printed CER **`2.14%`** vs Tesseract `13.45%`, BN-HTRd Handwritten CER **`19.27%`**.
-- **AutoResearch Frontier (`12` logged runs in [docs/AUTORESEARCH_LOG.md](docs/AUTORESEARCH_LOG.md)):** `ear` `EXP-EAR-004` (`subakko_stream_int8_cer_pct=16.59`) · `read` `EXP-READ-003` (`printed_int8_cer_pct=2.14`) · `sense` `EXP-SENSE-000` (`vashantor_cer_pct=10.67`) · `voice` `EXP-VOICE-001b` (`bangla_asr_per_pct=5.00`).
+- **AutoResearch Frontier (`13` logged runs in [docs/AUTORESEARCH_LOG.md](docs/AUTORESEARCH_LOG.md)):** `ear` `EXP-EAR-004` (`subakko_stream_int8_cer_pct=16.59`) · `read` `EXP-READ-003` (`printed_int8_cer_pct=2.14`) · `sense` `EXP-SENSE-000` (`vashantor_cer_pct=10.67`) · `voice` `EXP-VOICE-001b` (`bangla_asr_per_pct=5.00`).
 
 <p align="center"><img src="docs/charts/v2_edge_sizes.svg" alt="Shobdo v1.0 4-modality ONNX edge artifact sizes (<30 MB cap)" width="92%" /></p>
 

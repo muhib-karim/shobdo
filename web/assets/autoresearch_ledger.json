@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 12,
+  "total_experiments": 13,
   "status_counts": {
     "KEEP": 7,
     "BASELINE": 2,
-    "DISCARD": 3,
+    "DISCARD": 4,
     "CRASH": 0
   },
   "tracks": {
@@ -57,11 +57,11 @@
     },
     "sense": {
       "track": "sense",
-      "total": 2,
+      "total": 3,
       "counts": {
         "KEEP": 1,
         "BASELINE": 1,
-        "DISCARD": 0,
+        "DISCARD": 1,
         "CRASH": 0
       },
       "best": {
@@ -258,6 +258,19 @@
       "onnx_mb": 9.95,
       "status": "DISCARD",
       "description": "Pure single-speaker SUBAK.KO (d9/d1, f0_iqr~1.0st, 0 leakage) + decoupled GAN + boosted nasal/flap/margin + Tail SWA improved bn-IN (5.87%->5.49% Lite, 5.13%->5.07% Pro) and reached 5.04% Pro Safe-INT8 in 5.6k T4 steps, but missed 5.00% L4 frontier (smaller 218/227 bn-BD pool + 5 Whisper-turbo repl chars); preserve EXP-VOICE-001b frontier"
+    },
+    {
+      "exp_id": "EXP-SENSE-003",
+      "track": "sense",
+      "commit": "09c8db7",
+      "gpu": "Tesla T4",
+      "budget_s": 14070.9,
+      "primary_metric": "vashantor_cer_pct",
+      "primary_val": 21.67,
+      "secondary_summary": "vash_b4=19.98%;reg_acc=85.2%(barishal=97.0%,mymensingh=95.5%);loop2=85.62%;banglatlit_b4=14.68%;register_cer=11.34%(-52.95pp);fix_int8=5.82%;ear_mined=8980;pure_int8=48.13MB",
+      "onnx_mb": 48.13,
+      "status": "DISCARD",
+      "description": "Deep 150m T4 cold-start (6517 S1 rdrop=0 + 1761 S2 rdrop=0.25 polish, 629.8k rows, 0 leakage, 8980 real EarONNX <fix> pairs) slashed <register> CER by -52.95pp (64.29%->11.34%) and improved BanglaTLit Beam-4 (15.10%->14.68%), but heavy synthetic polish upsampling regressed Vashantor CER (18.17%->21.67%); preserve EXP-SENSE-001 frontier"
     }
   ]
 }
