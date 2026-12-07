@@ -48,6 +48,8 @@ def _make_handler(backend: ShobdoBackend):
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("X-Shobdo-Version", __version__)
+            if self.close_connection:
+                self.send_header("Connection", "close")
             self.end_headers()
             self.wfile.write(body)
 
@@ -116,20 +118,27 @@ def _make_handler(backend: ShobdoBackend):
                 total += chunk_size
 
         def _read_bounded_body(self) -> bytes | None:
-            raw_te = self.headers.get("Transfer-Encoding")
-            raw_len = self.headers.get("Content-Length")
-            if raw_te is not None:
-                if raw_len is not None:
+            raw_te_vals = self.headers.get_all("Transfer-Encoding") or []
+            raw_len_vals = self.headers.get_all("Content-Length") or []
+            if raw_te_vals:
+                if raw_len_vals:
                     self.close_connection = True
                     self._send_json(400, {"error": "Conflicting Transfer-Encoding and Content-Length headers"})
                     return None
+                raw_te = ", ".join(raw_te_vals)
                 codings = [c.strip().lower() for c in raw_te.split(",") if c.strip()]
                 if codings == ["chunked"]:
                     return self._read_chunked_body()
                 self.close_connection = True
                 self._send_json(501, {"error": f"Unsupported Transfer-Encoding: {raw_te}"})
                 return None
-            if raw_len is not None:
+            if raw_len_vals:
+                unique_lens = {v.strip() for v in raw_len_vals}
+                if len(unique_lens) != 1:
+                    self.close_connection = True
+                    self._send_json(400, {"error": "Conflicting Content-Length headers"})
+                    return None
+                raw_len = next(iter(unique_lens))
                 try:
                     n_bytes = int(raw_len)
                 except ValueError:

@@ -4,9 +4,20 @@ from __future__ import annotations
 
 import http.client
 import json
+import socket
 import threading
 import urllib.error
 import urllib.request
+
+
+def _raw_http_status_and_headers(port: int, raw_request: bytes) -> tuple[int, dict[str, str]]:
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as sock:
+        sock.sendall(raw_request)
+        resp = http.client.HTTPResponse(sock)
+        resp.begin()
+        resp.read()
+        headers = {k.lower(): v.lower() for k, v in resp.getheaders()}
+        return resp.status, headers
 
 
 def test_openai_compatible_local_server_endpoints_and_413_cap():
@@ -135,48 +146,57 @@ def test_openai_compatible_local_server_endpoints_and_413_cap():
             conn.close()
 
         # 8. Oversized chunked payload rejected with 413 before reading unbounded bytes
-        conn_big = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-        try:
-            conn_big.request(
-                "POST",
-                "/v1/sense",
-                body=f"{MAX_REQUEST_BYTES + 16:x}\r\n".encode("ascii"),
-                headers={"Content-Type": "application/json", "Transfer-Encoding": "chunked"},
-            )
-            resp_big = conn_big.getresponse()
-            resp_big.read()
-            assert resp_big.status == 413
-        finally:
-            conn_big.close()
+        status_big, hdrs_big = _raw_http_status_and_headers(
+            port,
+            (
+                "POST /v1/sense HTTP/1.1\r\n"
+                f"Host: 127.0.0.1:{port}\r\n"
+                "Content-Type: application/json\r\n"
+                "Transfer-Encoding: chunked\r\n"
+                "\r\n"
+                f"{MAX_REQUEST_BYTES + 16:x}\r\n"
+            ).encode("ascii"),
+        )
+        assert status_big == 413 and hdrs_big.get("connection") == "close"
 
-        # 9. Malformed chunk size -> 400; unsupported Transfer-Encoding -> 501
-        conn_bad = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-        try:
-            conn_bad.request(
-                "POST",
-                "/v1/sense",
-                body=b"ZZZZ\r\nhello\r\n0\r\n\r\n",
-                headers={"Content-Type": "application/json", "Transfer-Encoding": "chunked"},
-            )
-            resp_bad = conn_bad.getresponse()
-            resp_bad.read()
-            assert resp_bad.status == 400
-        finally:
-            conn_bad.close()
+        # 9. Malformed chunk size -> 400; unsupported Transfer-Encoding -> 501; conflicting TE+CL -> 400
+        status_bad, hdrs_bad = _raw_http_status_and_headers(
+            port,
+            (
+                "POST /v1/sense HTTP/1.1\r\n"
+                f"Host: 127.0.0.1:{port}\r\n"
+                "Content-Type: application/json\r\n"
+                "Transfer-Encoding: chunked\r\n"
+                "\r\n"
+                "ZZZZ\r\n"
+            ).encode("ascii"),
+        )
+        assert status_bad == 400 and hdrs_bad.get("connection") == "close"
 
-        conn_te = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-        try:
-            conn_te.request(
-                "POST",
-                "/v1/sense",
-                body=b"{}",
-                headers={"Content-Type": "application/json", "Transfer-Encoding": "gzip"},
-            )
-            resp_te = conn_te.getresponse()
-            resp_te.read()
-            assert resp_te.status == 501
-        finally:
-            conn_te.close()
+        status_te, hdrs_te = _raw_http_status_and_headers(
+            port,
+            (
+                "POST /v1/sense HTTP/1.1\r\n"
+                f"Host: 127.0.0.1:{port}\r\n"
+                "Content-Type: application/json\r\n"
+                "Transfer-Encoding: gzip\r\n"
+                "\r\n"
+            ).encode("ascii"),
+        )
+        assert status_te == 501 and hdrs_te.get("connection") == "close"
+
+        status_conflict, hdrs_conflict = _raw_http_status_and_headers(
+            port,
+            (
+                "POST /v1/sense HTTP/1.1\r\n"
+                f"Host: 127.0.0.1:{port}\r\n"
+                "Content-Type: application/json\r\n"
+                "Transfer-Encoding: chunked\r\n"
+                "Content-Length: 2\r\n"
+                "\r\n"
+            ).encode("ascii"),
+        )
+        assert status_conflict == 400 and hdrs_conflict.get("connection") == "close"
     finally:
         srv.shutdown()
         srv.server_close()
