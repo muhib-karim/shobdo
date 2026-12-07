@@ -260,7 +260,7 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 | SUBAK.KO (`bn-BD` studio) | 450 / 200 | 11.2% | 10.92% | 11.17% | **10.9%** | 29.21% | 0.0296 |
 | FLEURS-bn (Zero-Shot OOD) | 400 / 200 | 35.1% | 34.39% | 34.7% | **34.05%** | 66.87% | 0.0303 |
 
-### 4.4 Shobdo Read v2.0 (`DBNet-Lite` + `SVTR-LCNet` Bangla OCR)
+### 4.4 Shobdo Read v2.1 (`DBNet-Lite` + `SVTR-LCNet` Bangla OCR)
 
 - **Artifact & Runtime (`Tesla T4`):** Detector `375,313` params (val IoU `0.9126`), Recognizer `2,712,108` params (`0` SGM nodes in ONNX), Total INT8 **`6.19 MB`**, **`154.59 ms`** per 10-line page (det `44.99 ms` + 10-line rec `109.6 ms`).
 
@@ -307,6 +307,8 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 _Total logged experiments: `19` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md) and [`docs/RESEARCH_ATLAS.md`](RESEARCH_ATLAS.md))._
 
 ### 4.8 Cross-Modal Calibration, Deep Mechanistic Audit, Statistical Rigor & Red-Team (`Shobdo-Bench v2.0`)
+
+<p align="center"><img src="charts/v2_redteam_and_error_anatomy.svg" alt="Shobdo v1.0.0 Adversarial Red-Team Matrix, Multi-Generation Error Collapse and Edge Shard Envelope" width="100%" /></p>
 
 | Verification Pillar | Scope / Telemetry Source | Verified Quantitative Outcome |
 | :--- | :--- | :--- |

@@ -19,6 +19,10 @@ from scripts.reporting.charts.artistic import (  # noqa: E402
     check_artistic_charts,
     render_all_artistic_charts,
 )
+from scripts.reporting.charts.redteam_anatomy import (  # noqa: E402
+    check_redteam_anatomy_charts,
+    render_all_redteam_anatomy_charts,
+)
 from scripts.reporting.ingest import load_unified_telemetry  # noqa: E402
 from scripts.reporting.renderers.latex import generate_paper_artifacts  # noqa: E402
 from scripts.reporting.renderers.web_assets import sync_web_metrics_v2  # noqa: E402
@@ -42,13 +46,17 @@ def main(argv: list[str] | None = None) -> int:
         if args.check:
             drifts.extend(check_artistic_charts(telemetry, charts_dir, repo_root=args.repo_root))
             drifts.extend(check_advanced_charts(telemetry, charts_dir, repo_root=args.repo_root))
+            drifts.extend(check_redteam_anatomy_charts(telemetry, charts_dir, repo_root=args.repo_root))
         else:
             written = render_all_v2_charts(telemetry, charts_dir)
             artistic = render_all_artistic_charts(telemetry, charts_dir, repo_root=args.repo_root)
             advanced = render_all_advanced_charts(telemetry, charts_dir, repo_root=args.repo_root)
+            redteam = render_all_redteam_anatomy_charts(telemetry, charts_dir, repo_root=args.repo_root)
             print(
                 f"[reporting] Rendered {len(written)} v2 SVG charts, "
-                f"{len(artistic)} artistic SVG charts, and {len(advanced)} advanced SVG charts."
+                f"{len(artistic)} artistic SVG charts, "
+                f"{len(advanced)} advanced SVG charts, and "
+                f"{len(redteam)} red-team anatomy SVG chart."
             )
 
     if args.target in ("all", "paper"):

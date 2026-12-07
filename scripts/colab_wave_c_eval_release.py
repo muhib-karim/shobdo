@@ -31,6 +31,11 @@ DEFAULT_UPLOADED_MODELS = Path("/content/shobdo/models")
 
 MAX_EDGE_FILE_BYTES = 30_000_000
 READ_CONF_THRESHOLD = 0.92
+WAVE_C_GUARD_CONF_THRESHOLD = 0.60
+WAVE_C_GUARD_MAX_EDIT_RATIO = 0.08
+WAVE_C_EAR_LM_FILENAME = "shobdo-ear-lm-v1.json"
+WAVE_C_EAR_LM_WEIGHT = 0.10
+WAVE_C_EAR_WORD_BONUS = 0.20
 
 BUNDLE_TARBALL_ORDER: tuple[str, ...] = (
     "voice_v2_bundle.tar.gz",
@@ -361,14 +366,14 @@ def _decode_audio_16k(aud_bytes: bytes, max_sec: float = 16.0):
     return (0.95 * wav / peak).astype(np.float32), dur
 
 
-def _transcribe_ear_streaming_fast(ear_engine: Any, pcm16_np) -> tuple[str, float]:
-    """Run EarONNX in true 320 ms causal chunks using vectorized HTK log-mel parity; returns (transcript, wall_ms)."""
+def _stream_ear_log_probs_fast(ear_engine: Any, pcm16_np) -> tuple[list[list[float]], float]:
+    """Run EarONNX in true 320 ms causal chunks using vectorized HTK log-mel parity; returns (active_log_probs, wall_ms)."""
     import numpy as np
-    from shobdo_ear.frontend import LOG_FLOOR, ctc_prefix_beam_decode
+    from shobdo_ear.frontend import LOG_FLOOR
 
     mel = _fast_log_mel_16k(pcm16_np)
     if len(mel) == 0:
-        return "", 0.0
+        return [], 0.0
     log_floor = math.log(LOG_FLOOR)
     if (m_mean := ear_engine.meta.get("mel_mean")) and (m_inv := ear_engine.meta.get("mel_inv_std")):
         mean_v = np.asarray(m_mean, dtype=np.float32)
@@ -382,6 +387,8 @@ def _transcribe_ear_streaming_fast(ear_engine: Any, pcm16_np) -> tuple[str, floa
     caches = ear_engine.reset_caches()
     lp_rows: list[list[float]] = []
     raw_len = len(mel)
+    out_index = {name: idx for idx, name in enumerate(getattr(ear_engine, "_output_names", ()))}
+    lp_idx = out_index.get("log_probs", 0)
     t0 = time.perf_counter()
     for st in range(0, raw_len, chunk_frames):
         chunk = mel[st : st + chunk_frames]
@@ -389,10 +396,147 @@ def _transcribe_ear_streaming_fast(ear_engine: Any, pcm16_np) -> tuple[str, floa
             pad_n = chunk_frames - len(chunk)
             chunk = np.concatenate((chunk, np.broadcast_to(pad_vec[None, :], (pad_n, mel.shape[1]))), axis=0)
         outs = ear_engine.session.run(None, {"mel": chunk[None, :, :], **caches})
-        caches = {k: outs[i + 1] for i, k in enumerate(ear_engine._cache_names)}
-        lp_rows.extend(outs[0][0].tolist())
+        caches = {k: outs[out_index.get(f"next_{k}", i + 1)] for i, k in enumerate(ear_engine._cache_names)}
+        lp_rows.extend(outs[lp_idx][0].tolist())
     wall_ms = (time.perf_counter() - t0) * 1000.0
-    return ctc_prefix_beam_decode(lp_rows[: max(raw_len // 8, 1)], ear_engine.pieces, beam_size=8), wall_ms
+    return lp_rows[: max(raw_len // 8, 1)], wall_ms
+
+
+def _transcribe_ear_streaming_fast(ear_engine: Any, pcm16_np) -> tuple[str, float]:
+    """Run EarONNX in true 320 ms causal chunks using vectorized HTK log-mel parity; returns (transcript, wall_ms)."""
+    from shobdo_ear.frontend import ctc_prefix_beam_decode
+
+    active_lp, wall_ms = _stream_ear_log_probs_fast(ear_engine, pcm16_np)
+    if not active_lp:
+        return "", 0.0
+    blank_id = int(getattr(ear_engine, "blank_id", 0))
+    return ctc_prefix_beam_decode(active_lp, ear_engine.pieces, beam_size=8, blank_id=blank_id), wall_ms
+
+
+def evaluate_guarded_repair_chain(
+    refs: list[str],
+    raw_hyps: list[str],
+    repaired_hyps: list[str],
+    confidences: list[float | None],
+    *,
+    guard: Any | None = None,
+    modality: str = "asr",
+) -> dict[str, Any]:
+    """Evaluate CalibratedRepairGuard over (ref, raw, candidate_rewrite, confidence) tuples.
+
+    Returns strictly additive Wave C fields (guarded_cer_pct, guarded_wer_pct,
+    guarded_routed, guarded_bypassed, guarded_abstained, ...).
+    """
+    from scripts.eval_sense_rambler import score_lists
+    from shobdo.pipeline import CalibratedRepairGuard
+
+    if guard is None:
+        if modality == "ocr":
+            guard = CalibratedRepairGuard.for_ocr(
+                conf_threshold=WAVE_C_GUARD_CONF_THRESHOLD,
+                max_edit_ratio=WAVE_C_GUARD_MAX_EDIT_RATIO,
+            )
+        else:
+            guard = CalibratedRepairGuard.for_asr(
+                conf_threshold=WAVE_C_GUARD_CONF_THRESHOLD,
+                max_edit_ratio=WAVE_C_GUARD_MAX_EDIT_RATIO,
+            )
+
+    guarded_hyps: list[str] = []
+    routed_cnt = 0
+    bypassed_cnt = 0
+    accepted_cnt = 0
+    abstained_cnt = 0
+    rejection_reasons: Counter[str] = Counter()
+
+    for raw_txt, cand_txt, conf in zip(raw_hyps, repaired_hyps, confidences):
+        dec = guard.repair(raw_txt, lambda _t, _c=cand_txt: _c, confidence=conf)
+        guarded_hyps.append(dec.text)
+        if dec.bypassed:
+            bypassed_cnt += 1
+        else:
+            routed_cnt += 1
+            if dec.accepted:
+                accepted_cnt += 1
+            else:
+                abstained_cnt += 1
+                rejection_reasons[dec.reason] += 1
+
+    raw_scores = score_lists(refs, raw_hyps)
+    guarded_scores = score_lists(refs, guarded_hyps)
+    return {
+        "guarded_cer_pct": guarded_scores["cer_pct"],
+        "guarded_wer_pct": guarded_scores["wer_pct"],
+        "guarded_exact_pct": guarded_scores["exact_pct"],
+        "guarded_delta_cer_pct": round(guarded_scores["cer_pct"] - raw_scores["cer_pct"], 2),
+        "guarded_delta_wer_pct": round(guarded_scores["wer_pct"] - raw_scores["wer_pct"], 2),
+        "guarded_routed": routed_cnt,
+        "guarded_bypassed": bypassed_cnt,
+        "guarded_accepted": accepted_cnt,
+        "guarded_abstained": abstained_cnt,
+        "guarded_conf_threshold": float(guard.conf_threshold),
+        "guarded_max_edit_ratio": float(guard.max_edit_ratio),
+        "guarded_rejection_reasons": dict(sorted(rejection_reasons.items())),
+    }
+
+
+def _load_optional_ear_lm(models_root: Path) -> tuple[Any | None, str | None, int]:
+    """Load optional shobdo-ear-lm-v1.json from staged models_root without failing if absent."""
+    lm_path = Path(models_root) / WAVE_C_EAR_LM_FILENAME
+    if not lm_path.is_file():
+        return None, None, 0
+    from shobdo_ear.lm_rescore import CompactBigramLM
+
+    lm = CompactBigramLM.load(lm_path)
+    return lm, lm_path.name, int(lm_path.stat().st_size)
+
+
+def evaluate_ear_nbest_lm_rescoring(
+    refs: list[str],
+    nbest_lists: list[list[tuple[str, float]]],
+    lm: Any | None,
+    *,
+    lm_source: str | None = None,
+    lm_bytes: int = 0,
+    lm_weight: float = WAVE_C_EAR_LM_WEIGHT,
+    word_bonus: float = WAVE_C_EAR_WORD_BONUS,
+) -> dict[str, Any]:
+    """Optionally compute Beam-8 N-best LM rescoring metrics with CompactBigramLM (lw=0.10, wb=0.20)."""
+    if lm is None:
+        return {}
+    from scripts.eval_sense_rambler import score_lists
+    from shobdo_ear.lm_rescore import rescore_ctc_beam_hypotheses
+
+    beam_hyps: list[str] = []
+    lm_hyps: list[str] = []
+    for nb_pairs in nbest_lists:
+        base_hyp = nb_pairs[0][0] if nb_pairs else ""
+        beam_hyps.append(base_hyp)
+        if nb_pairs:
+            rescored = rescore_ctc_beam_hypotheses(
+                nb_pairs,
+                lm,
+                lm_weight=lm_weight,
+                word_bonus=word_bonus,
+            )
+            lm_hyps.append(rescored[0]["text"] if rescored else base_hyp)
+        else:
+            lm_hyps.append("")
+
+    beam_scores = score_lists(refs, beam_hyps)
+    lm_scores = score_lists(refs, lm_hyps)
+    eff_bytes = int(lm_bytes) if lm_bytes > 0 else len(lm.to_json_bytes())
+    return {
+        "beam8_lm_cer_pct": lm_scores["cer_pct"],
+        "beam8_lm_wer_pct": lm_scores["wer_pct"],
+        "beam8_lm_exact_pct": lm_scores["exact_pct"],
+        "beam8_lm_delta_cer_pct": round(lm_scores["cer_pct"] - beam_scores["cer_pct"], 2),
+        "beam8_lm_delta_wer_pct": round(lm_scores["wer_pct"] - beam_scores["wer_pct"], 2),
+        "lm_source": str(lm_source or WAVE_C_EAR_LM_FILENAME),
+        "lm_bytes": eff_bytes,
+        "lm_weight": float(lm_weight),
+        "word_bonus": float(word_bonus),
+    }
 
 
 def _load_heldout_ear_splits(n_per_split: int = 150) -> dict[str, list[dict[str, Any]]]:
@@ -463,10 +607,14 @@ def eval_cross_modal_ear_to_sense(
     n_per_split: int = 150,
     threads: int = 2,
 ) -> dict[str, Any]:
-    """Real end-to-end EarONNX -> route_to_sense_mode() -> SenseONNX (<fix>/<mix>) on held-out SUBAK.KO & FLEURS."""
+    """Real end-to-end EarONNX -> route_to_sense_mode() -> SenseONNX (<fix>/<mix>) + CalibratedRepairGuard + optional LM."""
     from scripts.eval_sense_rambler import score_lists
     from shobdo import EarONNX, SenseONNX
+    from shobdo.pipeline import CalibratedRepairGuard
     from shobdo_ear import route_to_sense_mode
+    from shobdo_ear.decode import ctc_confidence_metrics
+    from shobdo_ear.frontend import ctc_prefix_beam_decode
+    from shobdo_ear.lm_rescore import ctc_prefix_beam_with_lm
 
     ear_onnx = models_root / "shobdo-ear-fc22-int8.onnx"
     sense_meta = models_root / "shobdo-sense-meta.json"
@@ -475,7 +623,13 @@ def eval_cross_modal_ear_to_sense(
 
     ear = EarONNX(ear_onnx, threads=threads)
     sense = SenseONNX(models_root, threads=threads)
+    ear_guard = CalibratedRepairGuard.for_asr(
+        conf_threshold=WAVE_C_GUARD_CONF_THRESHOLD,
+        max_edit_ratio=WAVE_C_GUARD_MAX_EDIT_RATIO,
+    )
+    ear_lm, ear_lm_source, ear_lm_bytes = _load_optional_ear_lm(models_root)
     splits = _load_heldout_ear_splits(n_per_split=n_per_split)
+    blank_id = int(getattr(ear, "blank_id", 0))
 
     out: dict[str, Any] = {}
     for split_k, items in splits.items():
@@ -484,12 +638,32 @@ def eval_cross_modal_ear_to_sense(
         refs: list[str] = []
         raw_h: list[str] = []
         fix_h: list[str] = []
+        calib_confs: list[float] = []
+        nbest_lists: list[list[tuple[str, float]]] = []
         examples: list[dict[str, Any]] = []
         route_counts: Counter[str] = Counter()
         ear_ms_tot = sense_ms_tot = audio_s_tot = 0.0
 
         for it in items:
-            hyp, ear_ms = _transcribe_ear_streaming_fast(ear, it["pcm"])
+            active_lp, ear_ms = _stream_ear_log_probs_fast(ear, it["pcm"])
+            cm = ctc_confidence_metrics(active_lp, blank_id=blank_id)
+            calib_conf = float(cm["calibrated_confidence"])
+            if ear_lm is not None:
+                nbest = ctc_prefix_beam_with_lm(
+                    active_lp,
+                    ear.pieces,
+                    blank_id=blank_id,
+                    beam_size=8,
+                    lm=None,
+                    lm_weight=0.0,
+                    word_bonus=0.0,
+                    return_nbest=True,
+                )
+                hyp = nbest[0]["text"] if nbest else ""
+                nbest_lists.append([(str(h["text"]), float(h["acoustic_score"])) for h in nbest])
+            else:
+                hyp = ctc_prefix_beam_decode(active_lp, ear.pieces, beam_size=8, blank_id=blank_id)
+
             mode = route_to_sense_mode(hyp)
             route_counts[mode] += 1
             t_s0 = time.perf_counter()
@@ -499,6 +673,7 @@ def eval_cross_modal_ear_to_sense(
             refs.append(it["ref"])
             raw_h.append(hyp)
             fix_h.append(repaired)
+            calib_confs.append(calib_conf)
             ear_ms_tot += ear_ms
             sense_ms_tot += sense_ms
             audio_s_tot += float(it["dur"])
@@ -507,6 +682,23 @@ def eval_cross_modal_ear_to_sense(
 
         before = score_lists(refs, raw_h)
         after = score_lists(refs, fix_h)
+        guard_metrics = evaluate_guarded_repair_chain(
+            refs,
+            raw_h,
+            fix_h,
+            calib_confs,
+            guard=ear_guard,
+            modality="asr",
+        )
+        lm_metrics = evaluate_ear_nbest_lm_rescoring(
+            refs,
+            nbest_lists,
+            ear_lm,
+            lm_source=ear_lm_source,
+            lm_bytes=ear_lm_bytes,
+            lm_weight=WAVE_C_EAR_LM_WEIGHT,
+            word_bonus=WAVE_C_EAR_WORD_BONUS,
+        )
         n = max(len(items), 1)
         out[split_k] = {
             "before": before,
@@ -520,11 +712,20 @@ def eval_cross_modal_ear_to_sense(
             "ear_rtf": round((ear_ms_tot / 1000.0) / max(audio_s_tot, 1e-6), 4),
             "combined_rtf": round(((ear_ms_tot + sense_ms_tot) / 1000.0) / max(audio_s_tot, 1e-6), 4),
             "total_audio_s": round(audio_s_tot, 2),
+            **guard_metrics,
+            **lm_metrics,
             "examples": examples,
         }
+        lm_note = (
+            f" | LM WER {lm_metrics['beam8_lm_wer_pct']}% (CER {lm_metrics['beam8_lm_cer_pct']}%)"
+            if lm_metrics
+            else ""
+        )
         print(
-            f"[wave-c] Ear->Sense {split_k} (n={len(items)}): WER {before['wer_pct']}% -> {after['wer_pct']}% | "
-            f"CER {before['cer_pct']}% -> {after['cer_pct']}% | combined={out[split_k]['combined_ms_per_utt']}ms/utt",
+            f"[wave-c] Ear->Sense {split_k} (n={len(items)}): WER {before['wer_pct']}% -> {after['wer_pct']}% "
+            f"(guarded={guard_metrics['guarded_wer_pct']}%) | "
+            f"CER {before['cer_pct']}% -> {after['cer_pct']}% (guarded={guard_metrics['guarded_cer_pct']}%){lm_note} | "
+            f"combined={out[split_k]['combined_ms_per_utt']}ms/utt",
             flush=True,
         )
     return out
@@ -600,6 +801,28 @@ def _load_heldout_read_splits(work_dir: Path, n_per_split: int = 200) -> dict[st
     return splits
 
 
+def _recognize_read_line_fast(read_engine: Any, img: Any) -> tuple[str, float, float, float]:
+    """Run ReadONNX recognizer on a PIL line image; returns (hyp, mean_conf, calibrated_conf, wall_ms)."""
+    import numpy as np
+    from shobdo_ear.decode import ctc_confidence_metrics
+    from shobdo_read.vocab import ctc_decode_with_conf
+
+    im = img.convert("RGB")
+    w = max(16, min(512, int(round(im.width * (48.0 / max(im.height, 1))))))
+    w = ((w + 3) // 4) * 4
+    arr = (np.asarray(im.resize((w, 48)), dtype=np.float32) / 255.0 - 0.5) / 0.5
+    x = np.transpose(arr, (2, 0, 1))[None].astype(np.float32)
+
+    t_r0 = time.perf_counter()
+    lp = read_engine.rec.run(None, {"line_img": x})[0][0]
+    read_ms = (time.perf_counter() - t_r0) * 1000.0
+    ids = lp.argmax(axis=-1).tolist()
+    probs = np.exp(lp.max(axis=-1)).tolist()
+    hyp, conf = ctc_decode_with_conf(list(zip(ids, probs)))
+    cm = ctc_confidence_metrics(lp, blank_id=0)
+    return hyp, float(conf), float(cm["calibrated_confidence"]), read_ms
+
+
 def eval_cross_modal_read_to_sense(
     models_root: Path,
     work_dir: Path,
@@ -608,12 +831,12 @@ def eval_cross_modal_read_to_sense(
     conf_threshold: float = READ_CONF_THRESHOLD,
     threads: int = 2,
 ) -> dict[str, Any]:
-    """Real end-to-end ReadONNX -> confidence-gated (<0.92) SenseONNX <fix> on held-out OCR lines."""
-    import numpy as np
+    """Real end-to-end ReadONNX -> confidence-gated (<0.92) SenseONNX <fix> + CalibratedRepairGuard on held-out OCR lines."""
     from scripts.eval_sense_rambler import score_lists
     from shobdo import ReadONNX, SenseONNX
+    from shobdo.pipeline import CalibratedRepairGuard
     from shobdo_read.postprocess import should_route_to_sense_fix
-    from shobdo_read.vocab import ctc_decode_with_conf, normalize_ocr_nfc
+    from shobdo_read.vocab import normalize_ocr_nfc
 
     rec_onnx = models_root / "shobdo-read-rec-int8.onnx"
     sense_meta = models_root / "shobdo-sense-meta.json"
@@ -622,6 +845,10 @@ def eval_cross_modal_read_to_sense(
 
     read_engine = ReadONNX(models_root, threads=threads)
     sense = SenseONNX(models_root, threads=threads)
+    read_guard = CalibratedRepairGuard.for_ocr(
+        conf_threshold=WAVE_C_GUARD_CONF_THRESHOLD,
+        max_edit_ratio=WAVE_C_GUARD_MAX_EDIT_RATIO,
+    )
     splits = _load_heldout_read_splits(work_dir, n_per_split=n_per_split)
 
     out: dict[str, Any] = {}
@@ -631,24 +858,15 @@ def eval_cross_modal_read_to_sense(
         refs: list[str] = []
         raw_h: list[str] = []
         fix_h: list[str] = []
+        guard_cands: list[str] = []
         confs: list[float] = []
+        calib_confs: list[float] = []
         examples: list[dict[str, Any]] = []
         routed_cnt = bypassed_cnt = 0
         read_ms_tot = sense_ms_tot = 0.0
 
         for img, ref in items:
-            im = img.convert("RGB")
-            w = max(16, min(512, int(round(im.width * (48.0 / max(im.height, 1))))))
-            w = ((w + 3) // 4) * 4
-            arr = (np.asarray(im.resize((w, 48)), dtype=np.float32) / 255.0 - 0.5) / 0.5
-            x = np.transpose(arr, (2, 0, 1))[None].astype(np.float32)
-
-            t_r0 = time.perf_counter()
-            lp = read_engine.rec.run(None, {"line_img": x})[0][0]
-            read_ms = (time.perf_counter() - t_r0) * 1000.0
-            ids = lp.argmax(axis=-1).tolist()
-            probs = np.exp(lp.max(axis=-1)).tolist()
-            hyp, conf = ctc_decode_with_conf(list(zip(ids, probs)))
+            hyp, conf, calib_conf, read_ms = _recognize_read_line_fast(read_engine, img)
 
             routed = bool(hyp.strip()) and should_route_to_sense_fix(hyp, conf, threshold=conf_threshold)
             if routed:
@@ -661,11 +879,18 @@ def eval_cross_modal_read_to_sense(
                 sense_ms = 0.0
                 bypassed_cnt += 1
 
+            if read_guard.should_route(hyp, confidence=calib_conf):
+                guard_cand = repaired if routed else sense.run(hyp, mode="<fix>", max_new_tokens=96, beam_size=1)
+            else:
+                guard_cand = hyp
+
             ref_n = normalize_ocr_nfc(ref)
             refs.append(ref_n)
             raw_h.append(hyp)
             fix_h.append(repaired)
+            guard_cands.append(guard_cand)
             confs.append(float(conf))
+            calib_confs.append(float(calib_conf))
             read_ms_tot += read_ms
             sense_ms_tot += sense_ms
             if len(examples) < 8:
@@ -673,6 +898,14 @@ def eval_cross_modal_read_to_sense(
 
         before = score_lists(refs, raw_h)
         after = score_lists(refs, fix_h)
+        guard_metrics = evaluate_guarded_repair_chain(
+            refs,
+            raw_h,
+            guard_cands,
+            calib_confs,
+            guard=read_guard,
+            modality="ocr",
+        )
         n = max(len(items), 1)
         out[split_k] = {
             "before": before,
@@ -687,11 +920,13 @@ def eval_cross_modal_read_to_sense(
             "read_ms_per_line": round(read_ms_tot / n, 2),
             "sense_ms_per_routed_line": round(sense_ms_tot / max(routed_cnt, 1), 2) if routed_cnt else 0.0,
             "total_ms_per_line": round((read_ms_tot + sense_ms_tot) / n, 2),
+            **guard_metrics,
             "examples": examples,
         }
         print(
-            f"[wave-c] Read->Sense {split_k} (n={len(items)}): CER {before['cer_pct']}% -> {after['cer_pct']}% | "
-            f"bypass={out[split_k]['bypass_rate_pct']}% | total={out[split_k]['total_ms_per_line']}ms/line",
+            f"[wave-c] Read->Sense {split_k} (n={len(items)}): CER {before['cer_pct']}% -> {after['cer_pct']}% "
+            f"(guarded={guard_metrics['guarded_cer_pct']}%, bypass={out[split_k]['bypass_rate_pct']}%) | "
+            f"total={out[split_k]['total_ms_per_line']}ms/line",
             flush=True,
         )
     return out

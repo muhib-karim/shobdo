@@ -1085,18 +1085,38 @@ def _stream_ear_single(ear_engine: Any, pcm_float: Any, src_sr: int) -> tuple[li
     return lp_rows[:keep], dur_s, wall_s
 
 
+def _resolve_showcase_ear_lm_path(
+    out_dir: Path,
+    models_dir: Path | None = None,
+    repo_root: Path | None = None,
+) -> Path | None:
+    """Resolve shobdo-ear-lm-v1.json in priority order: models_dir -> out_dir -> repo web/models."""
+    root = Path(repo_root) if repo_root is not None else REPO_ROOT
+    candidates: list[Path] = []
+    if models_dir is not None:
+        candidates.append(Path(models_dir) / "shobdo-ear-lm-v1.json")
+    candidates.append(Path(out_dir) / "shobdo-ear-lm-v1.json")
+    candidates.append(root / "web" / "models" / "shobdo-ear-lm-v1.json")
+    for cand in candidates:
+        if cand.is_file():
+            return cand
+    return None
+
+
 def _run_live_ear_showcase(
     ear_engine: Any,
     synth_clips: list[tuple[dict[str, str], Any, int]],
     out_dir: Path,
     work_dir: Path,
     include_hf_ear: bool = False,
+    models_dir: Path | None = None,
 ) -> dict[str, Any]:
     # Load pre-built CompactBigramLM if available, else build a compact in-domain clean LM
-    lm_path = out_dir / "shobdo-ear-lm-v1.json"
-    if lm_path.is_file():
+    lm_path = _resolve_showcase_ear_lm_path(out_dir, models_dir=models_dir)
+    if lm_path is not None:
         lm = CompactBigramLM.load(lm_path)
         lm_source = str(lm_path.name)
+        lm_bytes = int(lm_path.stat().st_size)
     else:
         lm_seed_corpus = [
             "বাংলা ভাষা আমাদের মাতৃভাষা এবং গর্বের প্রতীক।",
@@ -1108,6 +1128,7 @@ def _run_live_ear_showcase(
         ]
         lm = CompactBigramLM.from_texts(lm_seed_corpus, max_json_bytes=280_000)
         lm_source = "in_memory_compact_seed"
+        lm_bytes = len(lm.to_json_bytes())
 
     roundtrip_rows: list[dict[str, Any]] = []
     for spec, pcm, sr in synth_clips:
@@ -1126,7 +1147,7 @@ def _run_live_ear_showcase(
         )
         beam8_txt = nbest[0]["text"] if nbest else ""
         nb_pairs = [(h["text"], h["acoustic_score"]) for h in nbest]
-        rescored = rescore_ctc_beam_hypotheses(nb_pairs, lm, lm_weight=0.20, word_bonus=0.10)
+        rescored = rescore_ctc_beam_hypotheses(nb_pairs, lm, lm_weight=0.10, word_bonus=0.20)
         beam8_lm_txt = rescored[0]["text"] if rescored else beam8_txt
         conf = ctc_confidence_metrics(lp, blank_id=ear_engine.blank_id)
 
@@ -1191,7 +1212,7 @@ def _run_live_ear_showcase(
                     lp, d_s, w_s = _stream_ear_single(ear_engine, wav16, src_sr=EAR_SR)
                     nb = ctc_prefix_beam_with_lm(lp, ear_engine.pieces, beam_size=8, lm=None, lm_weight=0.0, word_bonus=0.0, return_nbest=True)
                     b8 = nb[0]["text"] if nb else ""
-                    rsc = rescore_ctc_beam_hypotheses([(h["text"], h["acoustic_score"]) for h in nb], lm, lm_weight=0.20, word_bonus=0.10)
+                    rsc = rescore_ctc_beam_hypotheses([(h["text"], h["acoustic_score"]) for h in nb], lm, lm_weight=0.10, word_bonus=0.20)
                     b8_lm = rsc[0]["text"] if rsc else b8
                     human_clips.append({
                         "split": split_name,
@@ -1211,7 +1232,7 @@ def _run_live_ear_showcase(
         "dry_run": False,
         "model": "shobdo-ear-fc22-int8.onnx",
         "lm_source": lm_source,
-        "lm_bytes": len(lm.to_json_bytes()),
+        "lm_bytes": lm_bytes,
         "voice_to_ear_roundtrip": roundtrip_rows,
         "human_heldout_clips": human_clips,
     }
@@ -1407,7 +1428,14 @@ def main(argv: list[str] | None = None) -> int:
 
         sense_res = _run_live_sense_showcase(sense_eng)
         read_res = _run_live_ocr_showcase(read_eng, sense_eng, args.work_dir)
-        ear_res = _run_live_ear_showcase(ear_eng, synth_clips, out_dir, args.work_dir, include_hf_ear=args.include_hf_ear)
+        ear_res = _run_live_ear_showcase(
+            ear_eng,
+            synth_clips,
+            out_dir,
+            args.work_dir,
+            include_hf_ear=args.include_hf_ear,
+            models_dir=mdir,
+        )
         redteam_report = run_live_onnx_redteam_audit(
             REPO_ROOT,
             models_dir=mdir,

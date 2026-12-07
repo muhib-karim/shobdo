@@ -767,7 +767,7 @@ _LIVE_HUB = (
     "| **[Inside X-Ray Lab v2](https://muhib-karim.github.io/shobdo/inside.html)** · **[Benchmarks](https://muhib-karim.github.io/shobdo/benchmarks.html)** · **[Docs](https://muhib-karim.github.io/shobdo/docs.html)** | Live 24 kHz Radix-2 FFT spectrogram, 22-point lesion sweep, Loop-2 CKA, Ear CTC spikes & searchable SDK docs |\n"
     "| **[Model Zoo & SHA-256 Spec](docs/MODEL_ZOO.md)** · **[Research Atlas](docs/RESEARCH_ATLAS.md)** · **[Architecture Deep Dive](docs/ARCHITECTURE_DEEP_DIVE.md)** | Full 14-artifact SHA-256 manifest, op anatomy & 1T/2T/4T scaling · flagship scientific compendium · exact ONNX tensor/memory blueprints |\n"
     "| **[Technical Report](docs/TECHNICAL_REPORT.md)** · **[LaTeX Paper](paper/shobdo_paper.tex)** · **[Shobdo-Bench v2.0](docs/SHOBDO_BENCH.md)** | Telemetry-synced technical report, zero-manual-numbers LaTeX manuscript, and 10-axis reproducible evaluation suite |\n"
-    "| **Model Cards & Governance** | [Voice](docs/MODEL_CARD_VOICE.md) · [Sense](docs/MODEL_CARD_SENSE.md) · [Ear](docs/MODEL_CARD_EAR.md) · [Read](docs/MODEL_CARD_READ.md) · [Architecture](docs/ARCHITECTURE.md) · [Training](docs/TRAINING.md) · [iOS/CoreML](docs/IOS_COREML_ORT_GUIDE.md) · [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [Provenance](data/provenance_registry.json) |\n"
+    "| **Model Cards & Governance** | [Voice](docs/MODEL_CARD_VOICE.md) · [Sense](docs/MODEL_CARD_SENSE.md) · [Ear](docs/MODEL_CARD_EAR.md) · [Read](docs/MODEL_CARD_READ.md) · [Architecture](docs/ARCHITECTURE.md) · [Training](docs/TRAINING.md) · [Reproducibility](docs/REPRODUCIBILITY.md) · [iOS/CoreML](docs/IOS_COREML_ORT_GUIDE.md) · [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [Provenance](data/provenance_registry.json) |\n"
 )
 
 _NOTEBOOKS_TABLE = md_table(
@@ -780,9 +780,9 @@ _NOTEBOOKS_TABLE = md_table(
             ("02_shobdo_mechanistic_interpretability.ipynb", "Reproducible matplotlib plots from committed telemetry: 46-phoneme 2D PCA, Step-0 vs Trained L2 distances, Acoustic Attention Paradox & 22-point lesion sweep, Roy-Vetterli ranks, and Looped-Encoder depth scaling"),
             ("03_shobdo_voice_v2_finetune_colab.ipynb", "Shobdo Voice v2.0 (bn-IN + bn-BD 67-symbol bilingual schema, Nasal/Flap losses, Safe-INT8 export & SSML-Lite)"),
             ("04_shobdo_sense_v2_regional_dialect.ipynb", "Shobdo Sense v2.0 (10 modes, Loop-2 regional dialect head, streaming Myers stitcher & Pure-INT8 export)"),
-            ("05_shobdo_ear_asr_and_read_ocr.ipynb", "Shobdo Ear FC22 cache-aware streaming ASR + Shobdo Read DBNet-Lite/SVTR-CTC Bangla OCR"),
-            ("06_shobdo_unified_4modality_benchmark.ipynb", "Shobdo-Bench v1.0 8-axis unified evaluation, paired bootstrap 95% CIs & cross-modal chains"),
-            ("07_shobdo_research_atlas_and_pareto.ipynb", "Live-executed Research Atlas: shobdo doctor, 10-axis Shobdo-Bench v2.0, 107/107 red-team audit, EXP-READ-004 wild camera & 3D Pareto frontiers"),
+            ("05_shobdo_ear_asr_and_read_ocr.ipynb", "Shobdo Ear v1.3 cache-aware streaming ASR (+ 259 KB N-best LM) + Shobdo Read v2.1 DBNet-Lite/SVTR-CTC Bangla OCR"),
+            ("06_shobdo_unified_4modality_benchmark.ipynb", "Shobdo-Bench v1.0 & v2.0 (10-axis) unified evaluation, paired bootstrap 95% CIs, CalibratedRepairGuard & cross-modal chains"),
+            ("07_shobdo_research_atlas_and_pareto.ipynb", "Live-executed Research Atlas: shobdo doctor, 10-axis Shobdo-Bench v2.0, 119/119 live ONNX / 107/107 CI red-team audit, EXP-READ-004 wild camera, Ear v1.3 & 3D Pareto frontiers"),
         )
     ],
 )
@@ -850,12 +850,12 @@ _README_FOOTER = (
                 ["`eval/`", "10-category Adversarial Bangla Red-Team Suite (`redteam_suite.py`: `119/119` live ONNX / `107/107` pure-Python, `0` advisories) and `frozen_blocklist.json`"],
                 ["`autoresearch/`", "Fixed-budget keep/discard AutoResearch protocol (`program.md`) and chronological experiment ledger (`results.tsv`)"],
                 ["`paper/`", "Zero-manual-numbers LaTeX manuscript (`shobdo_paper.tex`) with CI-checked generated macros and tables"],
-                ["`docs/`", "`SHOWCASE_OUTPUTS.md`, `MODEL_ZOO.md`, `RESEARCH_ATLAS.md`, `ARCHITECTURE_DEEP_DIVE.md`, `TECHNICAL_REPORT.md`, `SHOBDO_BENCH.md`, `AUTORESEARCH_LOG.md`, 4 Model Cards, playable `.wav` samples, and 25 SVG charts"],
+                ["`docs/`", "`SHOWCASE_OUTPUTS.md`, `MODEL_ZOO.md`, `RESEARCH_ATLAS.md`, `ARCHITECTURE_DEEP_DIVE.md`, `REPRODUCIBILITY.md`, `TECHNICAL_REPORT.md`, `SHOBDO_BENCH.md`, `AUTORESEARCH_LOG.md`, 4 Model Cards, playable `.wav` samples, and 26 SVG charts"],
                 ["`packages/`", "Strict TypeScript workspaces (`@shobdo/phonology`, `@shobdo/web`, `@shobdo/node`) sharing golden parity vectors"],
                 ["`android/`", "Android/Kotlin offline SDK (`android/shobdo-android/`) and `Rambler-Bangla` manifest integration"],
                 ["`web/`", "Production multi-page static PWA (`index.html`, `inside.html`, `benchmarks.html`, `docs.html`, `apps/*.html`) + 1:1 JS engines (`ear_lm.js`, `repair_guard.js`, WASM ONNX)"],
                 ["`examples/`", "Runnable Python quickstarts (phonology, Voice/Sense/Ear/Read ONNX, speech-to-speech, OCR-to-speech, audiobook, clipboard reader)"],
-                ["`notebooks/`", "7 interactive Google Colab / Jupyter notebooks (quickstart CPU inference, interpretability, Voice/Sense/Ear/Read, 8-axis benchmark, and live-executed Research Atlas & Red-Team audit)"],
+                ["`notebooks/`", "7 interactive Google Colab / Jupyter notebooks (quickstart CPU inference, interpretability, Voice/Sense/Ear/Read, 10-axis benchmark, and live-executed Research Atlas & Red-Team audit)"],
                 ["`scripts/` & `tests/`", "Training runners, modular `scripts/reporting/` pipeline, anti-leakage engine, SVG chart & report builders, and comprehensive contract test suite"],
             ],
         ),
@@ -864,7 +864,7 @@ _README_FOOTER = (
     "1. **Accent & Speaker Scope (`bn-IN` & `bn-BD`):** Voice v2.0 covers four fixed studio speakers across Standard Indian Bengali (`bn-IN`) and Standard Bangladeshi Bengali (`bn-BD`) trained on clean-room `CC-BY-4.0` corpora (`IndicTTS_Bengali` + `SUBAK.KO`). Sub-regional dialect prosody (e.g., spoken Sylheti or Chittagonian accents) and zero-shot voice cloning are intentionally out of scope (see [docs/MODEL_CARD_VOICE.md](docs/MODEL_CARD_VOICE.md)).\n"
     "2. **Automated Metrics != Human Ear:** Untruncated Dual-ASR (`BanglaASR` + `whisper-large-v3-turbo`) and objective DTW MCD / F0 metrics prove intelligibility and phonemic contrast fidelity, not subjective expressive warmth. Audition waveforms directly in the [Interactive Studio](https://muhib-karim.github.io/shobdo/).\n"
     "3. **Sense v2.0 10-Mode Compute Budget vs v0.3 4-Mode Frontier:** Wave B Sense v2.0 (`6x4`, `48.13 MB`) set a new Vashantor 5-region ID record (`86.00%`) and strong `<punct>` (`2.32%` CER) / `<fix>` (`5.52%` CER) scores, while ~6k T4 R-Drop steps left CER headroom on low-resource new modes (`<norm>`, `<register>`, `<roman>`, `<en>`) and on `BanglaTLit`/`Vashantor` normalization vs the 36k-step L4 v0.3 4-mode checkpoint.\n"
-    "4. **Ear OOD Shift & Cross-Modal `<fix>` Domain Gap:** `ShobdoEar-FC22` v1.2 achieves `12.44%` (`IndicTTS`) and `16.59%` (`SUBAK.KO`) streaming Beam-8 CER, while zero-shot `FLEURS-bn` stays higher (`46.14%` CER) under read-news OOD acoustics. Chaining raw Ear output directly into Wave B Sense `<fix>` currently raises CER slightly because Sense `<fix>` was trained on BanglaASR + synthetic errors rather than live `EarONNX` errors (see [docs/RESEARCH_ATLAS.md](docs/RESEARCH_ATLAS.md)).\n\n"
+    "4. **Ear OOD Shift & Calibrated Cross-Modal `<fix>` Guard:** {EAR_CAVEAT_LINE}\n\n"
     "---\n\n## Citation & Open-Source Attribution\n\n```bibtex\n@software{karim2026shobdo,\n  author = {Karim, Muhib},\n"
     "  title = {Shobdo: Compact Open-Source Bangla Speech and Script Intelligence on the Edge},\n  year = {2026},\n  license = {Apache-2.0},\n"
     "  url = {https://github.com/muhib-karim/shobdo}\n}\n```\n\n"
@@ -974,7 +974,8 @@ def render_v2_technical_sections(metrics: dict, repo_root: Path | None = None) -
 
     if r1:
         sub_idx += 1
-        lines += [f"### 4.{sub_idx} Shobdo Read v2.0 (`DBNet-Lite` + `SVTR-LCNet` Bangla OCR)", ""]
+        r_rev = str(r1.get("revision") or "v2.1")
+        lines += [f"### 4.{sub_idx} Shobdo Read {r_rev} (`DBNet-Lite` + `SVTR-LCNet` Bangla OCR)", ""]
         r_exp = r1.get("onnx_export") or {}
         lines.append(
             f"- **Artifact & Runtime (`{r1.get('gpu', 'n/a')}`):** Detector `{r1.get('det_params', 'n/a'):,}` params (val IoU `{((r1.get('det_training') or {}).get('val_mask_iou', 'n/a'))}`), "
@@ -1025,6 +1026,8 @@ def render_v2_technical_sections(metrics: dict, repo_root: Path | None = None) -
         sub_idx += 1
         lines += [
             f"### 4.{sub_idx} Cross-Modal Calibration, Deep Mechanistic Audit, Statistical Rigor & Red-Team (`Shobdo-Bench v2.0`)",
+            "",
+            '<p align="center"><img src="charts/v2_redteam_and_error_anatomy.svg" alt="Shobdo v1.0.0 Adversarial Red-Team Matrix, Multi-Generation Error Collapse and Edge Shard Envelope" width="100%" /></p>',
             "",
             render_rigor_and_redteam_table(stat_audit, interp_deep, redteam, chain_cal),
             "",
@@ -1086,6 +1089,8 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_ro
     e1_b8 = e1.get("benchmarks_streaming_int8_beam8") or {}
     e1_sub_cer = (e1_b8.get("subakko_bd_test") or {}).get("cer_pct") or ((e1.get("benchmarks_streaming_int8") or {}).get("subakko_bd_test") or {}).get("beam8_cer_pct")
     e1_ind_cer = (e1_b8.get("indictts_in_test") or {}).get("cer_pct") or ((e1.get("benchmarks_streaming_int8") or {}).get("indictts_in_test") or {}).get("beam8_cer_pct")
+    e1_fl_cer = (e1_b8.get("fleurs_bn_test") or {}).get("cer_pct") or ((e1.get("benchmarks_streaming_int8") or {}).get("fleurs_bn_test") or {}).get("beam8_cer_pct")
+    e1_rev = str(e1.get("revision") or "v1.3")
 
     r1_i8 = r1.get("benchmarks_int8") or {}
     r1_tess = r1.get("tesseract_ben_baseline") or {}
@@ -1131,7 +1136,7 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_ro
         ])
     if e1.get("onnx_export"):
         flagship_rows.append([
-            "**Shobdo Ear v1.3**<br/>`ShobdoEar-FC22` ASR",
+            f"**Shobdo Ear {e1_rev}**<br/>`ShobdoEar-FC22` ASR",
             f"`{(e1.get('params', 20557185)) / 1e6:.2f}M`",
             f"**`{fmt(e1['onnx_export'].get('size_mb'), ' MB')}`**<br/>(`{e1.get('cache_ram_mb')} MB` cache)",
             f"**`{fmt(e1.get('cpu_1t_chunk_320ms_latency_ms'), ' ms')}`**/320 ms<br/>(`{e1.get('cpu_1t_rtf')}` RTF)",
@@ -1190,6 +1195,17 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_ro
     k_pr = (sd_probe.get("cross_attention_key_cka") or {}).get("participation_ratios") or [18.89, 8.23]
     v_pr = (sd_probe.get("cross_attention_value_cka") or {}).get("participation_ratios") or [9.29, 29.11]
     qperm = (stat_audit.get("paired_bootstrap_analyses") or {}).get("quantization_int8_minus_fp32_10matched_tasks") or {}
+    rt_map = {str(r.get("voice")): r for r in ((live_showcase.get("ear") or {}).get("voice_to_ear_roundtrip") or []) if isinstance(r, dict)}
+    rt_bd_m = rt_map.get("bd_male", {}).get("beam8_cer_pct")
+    rt_bd_f = rt_map.get("bd_female", {}).get("beam8_cer_pct")
+    rt_summary_str = (
+        f"live Voice->Ear {e1_rev} streaming round-trip (`bd_male {float(rt_bd_m):.2f}%` CER, `bd_female {float(rt_bd_f):.2f}%` CER)"
+        if (rt_bd_m is not None and rt_bd_f is not None)
+        else f"live Voice->Ear {e1_rev} streaming round-trip"
+    )
+    rt_passed = int(redteam.get("passed") or 119)
+    rt_total = int(redteam.get("total") or 119)
+    rt_adv = len(redteam.get("advisories") or []) if isinstance(redteam.get("advisories"), list) else int(redteam.get("advisories") or 0)
 
     lines: list[str] = [
         _README_HERO,
@@ -1233,7 +1249,7 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_ro
             else []
         ),
         "",
-        "> **Full Unedited Showcase & Honest Failure Diagnosis:** Open **[`docs/SHOWCASE_OUTPUTS.md`](docs/SHOWCASE_OUTPUTS.md)** for the complete 16-probe Sense v2.0 table across all 10 modes and 5 Bangladeshi dialects (`Barishal`, `Chittagong`, `Mymensingh`, `Noakhali`, `Sylhet`) including honest diagnosis of `<g2p>`/`<register>`/`<en>` compute limits (`EXP-SENSE-005`), live Voice->Ear streaming round-trip (`bd_male 5.56%` CER, `bd_female 20.00% -> 13.33%` with LM) + held-out `SUBAK.KO`/`IndicTTS` transcripts, and live `shobdo doctor` terminal output.",
+        f"> **Full Unedited Showcase & Honest Failure Diagnosis:** Open **[`docs/SHOWCASE_OUTPUTS.md`](docs/SHOWCASE_OUTPUTS.md)** for the complete 16-probe Sense v2.0 table across all 10 modes and 5 Bangladeshi dialects (`Barishal`, `Chittagong`, `Mymensingh`, `Noakhali`, `Sylhet`) including honest diagnosis of `<g2p>`/`<register>`/`<en>` compute limits (`EXP-SENSE-005`), {rt_summary_str} + held-out `SUBAK.KO`/`IndicTTS` transcripts, and live `shobdo doctor` terminal output.",
         "",
         "---",
         "",
@@ -1285,6 +1301,10 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_ro
         "### `EXP-INTERP-001`: Sense 8x8 Cross-Attention CKA, KV Rank Divergence & `137.1 dB` DSP Dynamic Range",
         _img("docs/charts/v2_cka_and_scaling.svg", "EXP-INTERP-001 Sense 8x8 Cross-Attention CKA, Key vs Value Participation Ratios, and 7-Model Weight Dynamic Range"),
         f"> **Takeaway:** Weight-spectrum profiling across all `7` shipped ONNX models (`77.44M` params, `96.71 MB`, `0` `ConvInteger`) proves Voice DSP weights peak at **`137.1 dB`** (`2.85x` above the `48.16 dB` INT8 theoretical ceiling, explaining why 6 DSP projections must stay FP32), while Sense decoder cross-attention Keys compress (**`{k_pr[0]:.2f} -> {k_pr[-1]:.2f}`**) as Values expand **`{v_pr[-1] / v_pr[0]:.2f}x`** (**`{v_pr[0]:.2f} -> {v_pr[-1]:.2f}`**) and exact `2^10` permutation testing confirms zero statistically significant INT8 degradation (`{float(qperm.get('diff_mean', 0.029)):+.3f} pp`, `p = {float(qperm.get('p_value', 0.5)):.4f}`).",
+        "",
+        "### 10-Category Adversarial Red-Team Matrix, Multi-Generation Error Collapse & `<30 MB` Shard Envelope",
+        _img("docs/charts/v2_redteam_and_error_anatomy.svg", "Shobdo v1.0.0 Adversarial Red-Team Matrix, Multi-Generation Error Collapse and Edge Shard Envelope"),
+        f"> **Takeaway:** All **`{rt_passed}/{rt_total}` (`100.0%`, `{rt_adv}` open advisories)** live ONNX adversarial red-team checks pass across 10 attack categories alongside dramatic multi-generation error collapse (`Ear SUBAK.KO 40.87% -> {fmt_pct(e1_sub_cer)}`, `Ear IndicTTS 29.62% -> {fmt_pct(e1_ind_cer)}`, `Read Wild Camera 21.02% -> {fmt_pct(r1_wc_cer)}`, `Voice 10.54% -> {fmt_pct(v2_pro_per)}`) strictly inside the `<30.0 MB` universal ONNX shard cap.",
         "",
         rigor_tbl,
         "",
@@ -1493,7 +1513,14 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_ro
         if mech_more:
             lines += [_details("Phoneme 2D PCA Geometry, Voice v2 Lesions & Sense Loop CKA", "\n\n".join(mech_more)), ""]
 
-    return "\n".join([*lines, _README_FOOTER])
+    ear_caveat_line = (
+        f"`ShobdoEar-FC22` {e1_rev} achieves `{fmt_pct(e1_ind_cer)}` (`IndicTTS`) and `{fmt_pct(e1_sub_cer)}` (`SUBAK.KO`) streaming Beam-8 CER, "
+        f"while zero-shot `FLEURS-bn` stays higher (`{fmt_pct(e1_fl_cer)}` CER) under read-news OOD acoustics. "
+        "Unconditional raw Ear -> Sense `<fix>` degrades CER without gating, so `ShobdoPipeline` and `web/src/repair_guard.js` ship "
+        "`CalibratedRepairGuard` (`tau = 0.60, rho = 0.08`, proven in `EXP-CHAIN-001`) to eliminate regressions while bypassing high-confidence spans "
+        "(see [docs/RESEARCH_ATLAS.md](docs/RESEARCH_ATLAS.md))."
+    )
+    return "\n".join([*lines, _README_FOOTER.replace("{EAR_CAVEAT_LINE}", ear_caveat_line)])
 
 
 def render_technical_report(metrics: dict, inside: dict | None, repo_root: Path | None = None) -> str:

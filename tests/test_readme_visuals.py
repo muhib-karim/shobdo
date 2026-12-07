@@ -27,6 +27,7 @@ REQUIRED_SHOWCASE_AND_CALIBRATION_SVGS = (
     "docs/charts/v2_live_ocr_gallery.svg",
     "docs/charts/v2_calibration_heatmap.svg",
     "docs/charts/v2_cka_and_scaling.svg",
+    "docs/charts/v2_redteam_and_error_anatomy.svg",
 )
 
 REQUIRED_AUDIO_WAVS = (
@@ -82,6 +83,7 @@ class TestReadmeVisualsAndDocs(unittest.TestCase):
             "docs/SHOWCASE_OUTPUTS.md",
             "docs/RESEARCH_ATLAS.md",
             "docs/ARCHITECTURE_DEEP_DIVE.md",
+            "docs/REPRODUCIBILITY.md",
             "docs/TECHNICAL_REPORT.md",
             "docs/SHOBDO_BENCH.md",
             "docs/AUTORESEARCH_LOG.md",

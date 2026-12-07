@@ -1,20 +1,20 @@
 {
   "schema_version": 2,
-  "count": 40,
+  "count": 41,
   "entries": [
     {
       "kind": "doc",
       "title": "Shobdo Architecture (`v1.0.0`)",
       "path": "docs/ARCHITECTURE.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/ARCHITECTURE.md",
-      "snippet": "Shobdo Architecture v1.0.0 Shobdo ships four compact, independently usable clean-room Apache-2.0 neural model families plus a deterministic 10-stage Bangla normalizer shobdo norm/ engineered specifically for single-threa"
+      "snippet": "Shobdo Architecture v1.0.0 Shobdo ships four compact, independently usable clean-room Apache-2.0 neural model families Voice v2.0 , Sense v2.0 , Ear v1.3 , Read v2.1 , a deterministic 10-stage Bangla text normalizer shob"
     },
     {
       "kind": "doc",
       "title": "Shobdo Architecture Deep Dive (`v1.0.0`)",
       "path": "docs/ARCHITECTURE_DEEP_DIVE.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/ARCHITECTURE_DEEP_DIVE.md",
-      "snippet": "Shobdo Architecture Deep Dive v1.0.0 > Complete engineering, mathematical, and ONNX runtime blueprint of all four Shobdo Edge-AI engines: Voice v2.0, Sense v2.0, Ear v1.2 ShobdoEar-FC22 , and Read v2.0 DBNet-Lite + SVTR-"
+      "snippet": "Shobdo Architecture Deep Dive v1.0.0 > Complete engineering, mathematical, and ONNX runtime blueprint of all four Shobdo Edge-AI engines: Voice v2.0, Sense v2.0, Ear v1.3 ShobdoEar-FC22 , and Read v2.1 DBNet-Lite + SVTR-"
     },
     {
       "kind": "doc",
@@ -46,7 +46,7 @@
     },
     {
       "kind": "doc",
-      "title": "Model Card for Shobdo Ear (`ShobdoEar-FC22` v1.2 Streaming ASR)",
+      "title": "Model Card for Shobdo Ear (`ShobdoEar-FC22` v1.3 Streaming ASR)",
       "path": "docs/MODEL_CARD_EAR.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_EAR.md",
       "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - automatic-speech-recognition - asr - streaming-asr - fastconformer - bangla - bengali - banglish - onnx - int8 - webassembly - edge-ai dataset"
@@ -81,10 +81,17 @@
     },
     {
       "kind": "doc",
-      "title": "Shobdo Research Atlas (`v1.0.0` / Read `v2.1`)",
+      "title": "Shobdo `v1.0.0` Reproducibility & Verification Guide",
+      "path": "docs/REPRODUCIBILITY.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/REPRODUCIBILITY.md",
+      "snippet": "Shobdo v1.0.0 Reproducibility & Verification Guide This guide provides copy-pasteable, fail-closed commands to verify every artifact, metric, security guardrail, multi-language parity invariant, deterministic report/LaTe"
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo Research Atlas (`v1.0.0` / Ear `v1.3` / Read `v2.1`)",
       "path": "docs/RESEARCH_ATLAS.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/RESEARCH_ATLAS.md",
-      "snippet": "<p align=\"center\"> <img src=\"charts/shobdo hero banner.svg\" alt=\"Shobdo v1.0.0 Research Atlas Banner\" width=\"100%\" /> </p> Shobdo Research Atlas v1.0.0 / Read v2.1 > A visual, telemetry-grounded scientific compendium of "
+      "snippet": "<p align=\"center\"> <img src=\"charts/shobdo hero banner.svg\" alt=\"Shobdo v1.0.0 Research Atlas Banner\" width=\"100%\" /> </p> Shobdo Research Atlas v1.0.0 / Ear v1.3 / Read v2.1 > A visual, telemetry-grounded scientific com"
     },
     {
       "kind": "doc",
@@ -109,10 +116,10 @@
     },
     {
       "kind": "doc",
-      "title": "Reproducing Shobdo Voice & Shobdo Sense",
+      "title": "Training & AutoResearch Reproduction Guide (`v1.0.0`)",
       "path": "docs/TRAINING.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/TRAINING.md",
-      "snippet": "Reproducing Shobdo Voice & Shobdo Sense Every command below reproduces both model families from scratch on a single NVIDIA GPU T4, L4, A100, or H100 using only publicly available, permissively licensed datasets and base "
+      "snippet": "Training & AutoResearch Reproduction Guide v1.0.0 Every command below reproduces all four shipped Shobdo v1.0.0 clean-room Apache-2.0 model families Voice v2.0 , Sense v2.0 , Ear v1.3 , Read v2.1 , the optional 259.27 KB"
     },
     {
       "kind": "app",

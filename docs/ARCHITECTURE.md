@@ -1,132 +1,184 @@
 # Shobdo Architecture (`v1.0.0`)
 
-Shobdo ships four compact, independently usable clean-room Apache-2.0 neural model families plus a deterministic 10-stage Bangla normalizer (`shobdo_norm/`) engineered specifically for single-thread CPU, browser WebAssembly (`onnxruntime-web`), Node.js, and Android (`onnxruntime-android`) execution. Every exported ONNX shard stays strictly under **30 MB per file** using universal standard operators (zero `ConvInteger`, zero mandatory `MatMulNBits`).
+Shobdo ships four compact, independently usable clean-room Apache-2.0 neural model families (**Voice v2.0**, **Sense v2.0**, **Ear v1.3**, **Read v2.1**), a deterministic 10-stage Bangla text normalizer (`shobdo_norm/`), a `259.27 KB` clean-room N-best bigram LM rescorer (`CompactBigramLM`), and a calibrated selective cross-modal repair guardrail (`CalibratedRepairGuard`, `EXP-CHAIN-001`). Every component is engineered for single-thread CPU (`1T`), browser WebAssembly (`onnxruntime-web`), Node.js (`onnxruntime-node`), Android (`onnxruntime-android`), and iOS (`CoreML` + ORT) execution.
 
-See also the Hugging Face-format model cards with full committed telemetry:
-- [Shobdo Voice Model Card](MODEL_CARD_VOICE.md)
-- [Shobdo Sense Model Card](MODEL_CARD_SENSE.md)
-- [Shobdo Ear Model Card](MODEL_CARD_EAR.md)
-- [Shobdo Read Model Card](MODEL_CARD_READ.md)
+Every shipped ONNX shard strictly enforces four universal edge deployment invariants verified by `shobdo doctor`, `eval/redteam_suite.py` (`119/119` live ONNX), and `Shobdo-Bench v2.0`:
+- **`< 30 MB` per file** (`30,000,000` bytes hard cap; largest shipped shard `26.97 MB`, total 7-shard suite **`96.71 MB`** / `77,437,063` ONNX parameters).
+- **`0 ConvInteger`**, **`0 MatMulNBits`**, and **`0` training-only `SGM` nodes** across all `7` shipped ONNX graphs (`15,435` ops, `777` dynamic `QUInt8` quant ops).
+- **Optimal `1T` single-thread execution (`5/5` engines)** with zero browser `SharedArrayBuffer`, `COOP`, or `COEP` headers required.
+- **Bit-exact cross-platform parity** across Python, browser ESM JavaScript (`web/src/`), strict TypeScript (`@shobdo/*`), and Android Kotlin (`android/shobdo-android/`).
+
+See also: [Architecture Deep Dive](ARCHITECTURE_DEEP_DIVE.md) | [Model Zoo](MODEL_ZOO.md) | [Shobdo-Bench v2.0](SHOBDO_BENCH.md) | [Training](TRAINING.md) | [Reproducibility](REPRODUCIBILITY.md) | Model Cards: [Voice](MODEL_CARD_VOICE.md) | [Sense](MODEL_CARD_SENSE.md) | [Ear](MODEL_CARD_EAR.md) | [Read](MODEL_CARD_READ.md).
 
 ```mermaid
 flowchart LR
-    MIC["16 kHz Audio / Mic"] --> EAR["Shobdo Ear FC22 (&lt;25 MB INT8)<br/>8x Causal Stem + 14-Layer FastConformer SC-CTC<br/>320 ms chunks, &lt;2.1 MB cache RAM"]
-    IMG["Document / Camera Image<br/>(max 16 MP / 10 MB)"] --> READ["Shobdo Read (&lt;12 MB INT8)<br/>Anisotropic DBNet-Lite + SGM-Stripped SVTR-LCNet<br/>Sinusoidal PE + 1-Pass CTC (188 NFC symbols)"]
-    TXT["User Text / Banglish / Dialect"] --> NORM["shobdo_norm (10-Stage)<br/>Phones, Taka, Dates, Units, Abbrevs, Latin"]
-    EAR --> SFE["Sense v2 Front-End (197-char + 20-dim Articulatory)"]
-    READ -->|"conf &lt; 0.92 or invalid NFC"| SFE
+    MIC["16 kHz Audio / Mic"] --> EAR["Shobdo Ear v1.3 (EXP-EAR-007, 23.31 MB)<br/>3-Stage Causal 8x Stem + 14L FastConformer SC-CTC<br/>320 ms chunks, 1.01 MB cache, 9.33 ms, 0.0296 RTF<br/>+ Optional 259 KB CompactBigramLM (--nbest-lm)"]
+    IMG["Document / Camera Image<br/>(<= 16 MP / <= 10 MB)"] --> READ["Shobdo Read v2.1 (EXP-READ-004, 6.19 MB)<br/>DBNet-Lite (1.51 MB FP32) + SVTR-LCNet (4.69 MB INT8)<br/>0 SGM, 154.59 ms/10-line page, 188 NFC symbols"]
+    TXT["User Text / Banglish / Dialect"] --> NORM["shobdo_norm (10-Stage Deterministic)<br/>NFC, Phones, Taka, Dates, Units, Abbrevs, Latin"]
+    EAR --> GUARD["CalibratedRepairGuard (EXP-CHAIN-001)<br/>0 ms High-Conf Bypass + NFC / Loop / Edit Guard"]
+    READ --> GUARD
+    GUARD -->|"Low-conf or invalid NFC"| SFE["Sense v2 Front-End (197-char + 20-dim Articulatory)"]
     NORM --> SFE
-    SFE --> SENSE["Shobdo Sense v2 (Pure-INT8, &lt;30 MB/shard)<br/>6x4 Looped Encoder + Loop-2 Region Head + 8L Flan-T5<br/>10 Modes: bn, mix, dialect, fix, roman, norm, g2p, en, register, punct"]
+    SFE --> SENSE["Shobdo Sense v2.0 (48.13 MB Pure-INT8, <30 MB/shard)<br/>6x4 Looped Encoder (21.16 MB) + 8L Flan-T5 (26.97 MB)<br/>Loop-2 Region Head (86.00% ID) + 10 Modes + Myers Stream"]
+    GUARD -->|"Clean 0 ms bypass"| VFE
     SENSE --> VFE["Phonology v2.0 (46-sym v1 / 67-sym v2)<br/>Schwa deletion, vowel harmony, conjuncts, Hayes-Lahiri weight"]
-    VFE --> VOICE["Shobdo Voice v2 (Safe-INT8 &lt;10.5 MB)<br/>bn-IN + bn-BD + EN, Speaker FiLM, Nasal/Flap/Margin Losses<br/>4 FP32 DSP Nodes Preserved + Streaming SSML-Lite"]
+    VFE --> VOICE["Shobdo Voice v2.0 (Safe-INT8: 9.13 MB Lite / 9.95 MB Pro)<br/>4 Voices (bn-IN + bn-BD), Multi-Locale FiLM, SSML-Lite<br/>6 FP32 DSP Nodes Preserved (137.1 dB) + Bangla DSP Polish"]
     VOICE --> WAV["24 kHz Mono Audio (100% Local)"]
 ```
 
 ---
 
-## 1. Shobdo Voice: Full (4.53M) & Pruned Lite (3.94M)
+## 0. Shipped `v1.0.0` Artifact Invariants (`web/models/manifest.v2.json`)
 
-### 1.1 Bengali Phonology Front-End (`shobdo_voice/text.py` <-> `web/src/phonology.js`)
+| Shipped ONNX Shard (`web/models/`) | Modality & Revision | Bytes | Size (MB) | ONNX Params | Ops (`Quant`) | `ConvInt` / `NBits` / `SGM` | Quantization Policy |
+| :--- | :--- | ---: | ---: | ---: | :---: | :---: | :--- |
+| `shobdo-voice-v2-lite-int8.onnx` | Voice v2.0 Lite (`EXP-VOICE-001b`) | `9,130,998` | **9.13** | `3,967,071` | `2,297` (`98`) | `0 / 0 / 0` | Safe-INT8 (`6` DSP ops FP32) |
+| `shobdo-voice-v2-pro-int8.onnx` | Voice v2.0 Pro-A SF+ (`EXP-VOICE-001b`) | `9,947,394` | **9.95** | `4,638,067` | `2,833` (`102`) | `0 / 0 / 0` | Safe-INT8 (`6` DSP ops FP32) |
+| `shobdo-sense-encoder-int8.onnx` | Sense v2.0 Encoder (`EXP-SENSE-001`) | `21,157,960` | **21.16** | `19,087,360` | `4,770` (`211`) | `0 / 0 / 0` | Pure-INT8 `6x4` looped + dedup |
+| `shobdo-sense-decoder-int8.onnx` | Sense v2.0 Decoder (`EXP-SENSE-001`) | `26,973,260` | **26.97** | `26,325,505` | `2,287` (`122`) | `0 / 0 / 0` | Pure-INT8 + tied INT8 `tgt_emb` |
+| `shobdo-ear-fc22-int8.onnx` | Ear v1.3 (`EXP-EAR-007 KEEP`) | `23,306,397` | **23.31** | `20,672,385` | `2,802` (`226`) | `0 / 0 / 0` | Selective MatMul-INT8 (`ctc_head` FP32) |
+| `shobdo-read-det-int8.onnx` | Read v2.1 Det (`EXP-READ-004 KEEP`) | `1,505,779` | **1.51** | `372,961` | `105` (`0`) | `0 / 0 / 0` | Clean FP32 DBNet-Lite FPN |
+| `shobdo-read-rec-int8.onnx` | Read v2.1 Rec (`EXP-READ-004 KEEP`) | `4,688,968` | **4.69** | `2,373,714` | `341` (`18`) | `0 / 0 / 0` | Selective MatMul-INT8 (`SGMHead` stripped) |
+| **Total (7 Shipped Shards)** | **4 Modalities (`v1.0.0`)** | **`96,710,756`** | **`96.71`** | **`77,437,063`** | **`15,435` (`777`)** | **`0 / 0 / 0`** | **Max shard `26.97 MB < 30 MB`** |
 
-- **46-symbol Standard Colloquial Bengali inventory** (`FRONTEND_VERSION = 1`, fingerprint `c9f5b3068331a4c31d5fbe977545d5c0885629a0034d45c4de68340e7417990d`):
-  - `5` specials (`<pad>`, `<bos>`, `<eos>`, `<sp>`, `<unk>`), `5` punctuation marks (`,`, `?`, `!`, `|`, `||`).
-  - `7` oral vowels (`O o a i u e E`), `2` diphthongs (`oi ou`), `7` phonemic nasalized vowels (`O~ o~ a~ i~ u~ e~ E~`), and `20` consonants (`k g N c j w q R t d n p b m y r l S s h`) with aspirates decomposed as `stop + h`.
-- **Morphophonological rule engine (`mode="phonological"` vs ablation `mode="naive"`):**
-  - Word-final and open medial schwa deletion (`অ-লোপ`) with cluster/visarga/lexical exceptions (`শব্দ`, `রক্ত`, `ছোট`, `বড়`, `দুঃখ`).
-  - Vowel harmony (`অ -> o` before high vowels `ই/ঈ/উ/ঊ` and `ক্ষ/জ্ঞ`, initial `র-ফলা`, and raised monosyllables) and `এ/ে -> E` (`/æ/`) front-low lowering (`এক`, `এখন`, `কেন`, `দেখা`).
-  - Conjunct and phala assimilation (`ক্ষ`, `জ্ঞ`, `হ্ম`, `হ্য`, `র‍্য`, `য-ফলা`, `ব-ফলা`, `ম-ফলা`, dental `স -> s`, `ৎ`, `ঃ` gemination) plus Bengali/ASCII numeral-to-word expansion and composed nukta canonicalization (`ড়/ঢ়/য়`).
-  - **Prosodic prominence (Hayes & Lahiri 1991):** Word-initial primary prominence and closed/heavy syllables map into a 3-level `syllable_weight` table (`0` none, `1` light, `2` heavy).
-- **100% Python <-> JavaScript Parity:** `scripts/verify_js_parity.py` asserts exact token ID and prosodic weight agreement between Python and browser JS in CI.
+Optional clean-room sidecar: `web/models/shobdo-ear-lm-v1.json` (**`265,489 B`** / **`259.27 KB`**, `< 300 KB` cap, `0` leakage, `EXP-EAR-006`).
 
-### 1.2 Articulatory Weight Transplant (`shobdo_voice/transplant.py`)
+---
 
-Derived from `n4ze3m/tiny-voca` (Apache-2.0) using the lookup-table transplant method pioneered by `77ethers/alpa` (Apache-2.0):
+## 1. Deterministic 10-Stage Bangla Text Normalizer (`shobdo_norm/`)
+
+`shobdo_norm/rules.py` implements a strict, zero-dependency 10-stage normalization cascade mirrored bit-for-bit in JavaScript (`web/src/normalizer.js`), TypeScript (`@shobdo/phonology`), and Kotlin (`BanglaPhonology.kt`):
+
+1. **Stage 1: Unicode NFC, Composed Nukta & ZWJ/ZWNJ Sanitation:** Normalizes to NFC, composes nukta pairs (`ড়`, `ঢ়`, `য়`), canonicalizes double danda (`।।` / `||` -> `॥`), and strips spurious zero-width floods while preserving canonical `র+ZWJ+্+য` (`র‍্য`).
+2. **Stage 2: Phone Numbers:** Expands Bangladesh (`+৮৮০১...` / `01...`), international (`+...`), and long zero-prefixed numbers digit-by-digit before currency or range rules run.
+3. **Stage 3: South-Asian & International Currency:** Expands prefix/postfix currency (`৳`, `Tk.`, `BDT`, `₹`, `Rs.`, `$`, `USD`, `€`, `£`) with `কোটি / লক্ষ / লাখ / হাজার` scale words and fractional sub-units (`টাকা / পয়সা`, `রুপি / পয়সা`, `ডলার / সেন্ট`).
+4. **Stage 4: Times, Dates & Years:** Expands `HH:MM[:SS] [AM/PM]`, ISO `YYYY-MM-DD` dates (guarded before numeric ranges), Bengali `DD/MM/YYYY`, date ordinals (`১৬ই`, `২১শে`), and century-style years (`১৯৭১` -> `উনিশশো একাত্তর`).
+5. **Stage 5: Percentages & Numeric Ranges:** Expands `%` (`শতাংশ`) and hyphen/en-dash ranges (`১০-১৫` -> `দশ থেকে বিশ`).
+6. **Stage 6: SI & Digital Units:** Separates and expands temperature (`°C`, `°F`, `°সে`), metric (`কি.মি.`, `কেজি`, `মি.লি.`, `সেমি`), and storage units (`KB`, `MB`, `GB`, `TB`) ahead of abbreviation/decimal stages.
+7. **Stage 7: Bengali Abbreviations & Honorifics:** Expands `ড.`, `ডা.`, `মো.`, `মোঃ`, `অধ্যা.`, `ইঞ্জি.`, `বি.দ্র.`, `খ্রি.পূ.`, `নং`, `পৃ.`, and `লি.`.
+8. **Stage 8: Decimals & Fractions:** Expands decimal numbers (`দশমিক`) and ratios (`৩/৪` -> `তিন বাই চার`).
+9. **Stage 9: Ordinals, Unary Negatives & Cardinals:** Expands tatsama ordinals (`১ম..২০শ`), `-তম` ordinals, unary negatives (`মাইনাস`), and comma-grouped South-Asian cardinals up to recursive `কোটি` (`10^15`).
+10. **Stage 10: Latin Loanwords, Acronyms & Alphanumerics:** Runs `shobdo_norm/latin.py` (`en_bn_lexicon.json` + letter-to-sound rules) for embedded English acronyms (`BBC`, `AI`, `PDF`) and alphanumerics (`COVID-19`) ahead of final cardinal cleanup.
+
+---
+
+## 2. Shobdo Voice v2.0: Multi-Locale Safe-INT8 TTS (`Lite 3.97M` & `Pro-A SF+ 4.64M`)
+
+### 2.1 Bengali Phonology v2.0 Front-End (`shobdo_voice/text.py` <-> `web/src/phonology.js`)
+
+- **Append-Only 67-Symbol Bilingual Schema (`schemas/symbols.json`, Schema v2):** Preserves all `46` v1 Standard Colloquial Bengali symbols (`FRONTEND_VERSION = 1`, `c9f5b3068331a4c31d5fbe977545d5c0885629a0034d45c4de68340e7417990d`: `5` specials, `5` punctuation, `7` oral vowels, `2` diphthongs, `7` phonemic nasalized vowels, `20` consonants with aspirates as `stop + h`) at IDs `0..45` and appends `18` English bridge phonemes (`46..63`) plus nasalized diphthongs (`oi~`, `ou~`) and `<br>` (`64..66`).
+- **Morphophonological Rule Engine (`rules="v2"`, `mode="phonological"` vs ablation `mode="naive"`):** Resolves word-final and open medial schwa deletion (`অ-লোপ`) with tatsama/cluster/visarga exceptions, two-pass progressive vowel harmony (`অ -> o`), `এ/ে -> E` (`/æ/`) lowering, conjunct/phala assimilation (`ক্ষ`, `জ্ঞ`, `হ্ম`, `হ্য`, `র‍্য`, `য/ব/ম-ফলা`, `স -> s`, `ৎ`, `ঃ`), and Hayes & Lahiri (1991) 3-level prosodic prominence (`syllable_weight in {0, 1, 2}`). Phonology v2.0 lifted CTC alignment acceptance on held-out studio speech from `75.83%` to **`78.75%`** (`+2.92 pp`, token probability `p = 0.001`).
+- **SSML-Lite (`shobdo_voice/ssml.py`):** Flat fail-closed parser supporting `<prosody rate pitch>`, `<break time>`, `<emphasis>`, `<lang>`, and `<phoneme>`, immune to DTD/XXE injection and clamping rates/breaks strictly.
+- **100% Python <-> JS <-> TS <-> Kotlin Parity:** Enforced continuously by `scripts/verify_js_parity.py`, `@shobdo/phonology`, and `ParityV2Test.kt`.
+
+### 2.2 Articulatory Weight Transplant (`shobdo_voice/transplant.py`)
+
+Derived from `n4ze3m/tiny-voca` (Apache-2.0) via articulatory lookup-table transplant (`77ethers/alpa`, Apache-2.0):
 - Retroflex stops `ট` (`w`), `ড` (`q`): `0.70 * dental_stop + 0.30 * ɹ`
 - Retroflex flap `ড়` (`R`): `0.60 * ɾ + 0.40 * ɹ`
 - Nasalized vowels (`O~..E~`): `0.75 * oral_vowel + 0.25 * ŋ`
 - `syllable_weight` initialized from `tiny-voca`'s `stress.weight` indices `(0, 0, 1)`.
 
-### 1.3 Backbone & Pruned Lite Architecture (`Config(acoustic_attention=False)`)
+### 2.3 Backbone, Acoustic Attention Paradox & Pruned Lite (`Config(acoustic_attention=False)`)
 
-- **Shared Backbone (`channels=192`, `heads=4`, `feedforward=640`, `kernel=7`):**
-  1. `encoder`: 4 RoPE Transformer + Depthwise Conv1d + GELU FFN blocks over phoneme + prosodic weight + voice embeddings.
-  2. `duration`: 2-layer Conv1d predictor (`predictor_channels=128`) emitting `log(1 + frames)` and pause-presence logit.
+- **Shared Backbone (`sample_rate=24,000 Hz`, `hop=256`, `channels=192`, `heads=4`, `feedforward=640`, `kernel=7`):**
+  1. `encoder`: 4 RoPE Transformer + Depthwise Conv1d + GELU FFN blocks conditioned via Multi-Locale Speaker FiLM (`in_female`, `in_male`, `bd_female`, `bd_male`).
+  2. `duration`: 2-layer Conv1d predictor (`predictor_channels=128`) emitting `log(1 + frames)` and pause logit.
   3. `expand`: deterministic length expansion with relative intra-token position features + frame voice embedding.
   4. `prosody_stack`: 2 RoPE Transformer + Depthwise Conv1d blocks predicting frame-level `log(F0 / 200 Hz)`, voicing logit, and log-RMS energy.
   5. `acoustic_stack`: 5 frame-level blocks conditioned on prosody.
-- **Acoustic Attention Paradox & Pruned Lite (`shobdo-voice-lite`):**
-  - Direct sublayer bypass lesions on 40 held-out sentences (`web/assets/inside_data.json`) showed muting **all 5 acoustic self-attentions** (`741,120` QKV+Out weights = `16.4%` of the model) raises PER by only **`+0.76%`** (`9.61% -> 10.37%`), whereas muting just acoustic blocks 1-3 Conv+FFN spikes PER by **`+7.80%`** (`9.61% -> 17.41%`).
-  - `Config(acoustic_attention=False)` (CLI flag `--no-acoustic-attention` in `shobdo_voice/transplant.py`) structurally removes `attention` and `norm1` from all 5 `acoustic_stack.blocks`, turning each acoustic block into a pure `LayerNorm -> Depthwise Conv1d (k=7) -> GELU FFN` stack with zero rotary-table allocation (`rotary_table` skipped when `use_attention=False`).
-  - **Exact parameter count:** Full = **`4,531,531`** (`4.53M`, `22.55 MB` ONNX); Pruned Lite SE-FiLM = **`3,936,571`** (`3.94M`, `20.07 MB` ONNX, `45.1x` 1-thread CPU RTF; base pruned `3,788,491` + dilated DW-conv + masked global SE FiLM).
+- **Acoustic Attention Paradox & Pruned Lite:**
+  - Direct sublayer bypass lesions on 40 held-out sentences (`web/assets/inside_data.json`) proved muting all 5 acoustic self-attentions (`741,120` QKV+Out weights = `16.4%` of v0.1 Full) raises PER by only `+0.76%` (`9.61% -> 10.37%`), whereas muting acoustic blocks 1-3 Conv+FFN spikes PER by `+7.80%` (`9.61% -> 17.41%`). On Voice v2.0 (`n=60`), muting encoder self-attention drops `retroflex_d` by `-35.30 pp` (`88.24% -> 52.94%`), while muting acoustic blocks 1-3 Conv+FFN raises PER `+4.72 pp` (`6.21% -> 10.93%`).
+  - `Config(acoustic_attention=False)` (`--no-acoustic-attention` in `shobdo_voice/transplant.py`) removes all 5 acoustic self-attentions and replaces them in Lite SE-FiLM with parallel dilated depthwise convolutions `(2, 4, 8, 4, 2)` and masked global Squeeze-and-Excitation FiLM.
+  - **Shipped Voice v2.0 vs Legacy v0.3:**
+    - **Voice v2.0 Lite Safe-INT8 (`shobdo-voice-v2-lite-int8.onnx`):** `3,967,933` train / `3,967,071` ONNX params, **`9.13 MB`**, **`43.7x`** L4 (`42.01x` T4) 1T CPU RTF, **`6.02%`** untruncated 4-speaker PER (`bn-IN 5.87%`, `bn-BD 6.12%`).
+    - **Voice v2.0 Pro-A SF+ Safe-INT8 (`shobdo-voice-v2-pro-int8.onnx`):** `4,640,469` train / `4,638,067` ONNX params (adds `excitation_net` + learned `flap_gate`), **`9.95 MB`**, **`29.7x`** L4 (`28.37x` T4) 1T CPU RTF, **`5.00%`** untruncated 4-speaker PER (`bn-IN 5.13%`, `bn-BD 4.92%`, `bd_female 3.17%`) vs Human studio speech **`10.54%`**.
+    - **Legacy v0.3 FP32 (`bn-IN`, Schema v1):** Full `4,531,531` params (`22.55 MB`); Pruned Lite SE-FiLM `3,936,571` params (`20.07 MB`, `45.1x` 1T RTF; base pruned `3,788,491`).
 
-### 1.4 Source-Filter Head & Bangla DSP `Polish`
+### 2.4 Source-Filter Head, Bangla DSP `Polish` & Safe-INT8 (`6` FP32 DSP Nodes)
 
-- **No neural vocoder:** A `25,862`-parameter `SourceFilter` head predicts `80` causal + `16` anti-causal harmonic cepstra (`synth_fft=512`, `synth_hop=128`) and `32` noise cepstra (`noise_fft=256`, `noise_hop=64`) to filter a band-limited harmonic pulse train (`harmonic_limit=0.47`) and breath noise in STFT space.
-- **Zero-retrain Bangla DSP `Polish` (compiled into the ONNX graph by `shobdo_voice/export.py`):** Per-phoneme-class harmonic/noise frequency cutoffs (full-band noise on sibilants/affricates `S s c`; `1000 Hz` cutoff on stops; `4500 Hz` cutoff on vowels/nasals/semivowels), 3-frame triangular pitch smoothing, `1.6x` cepstral sharpening across bins `8..40` with 4-band loudness restoration, `-15 dB` vowel noise cap, and `+4 dB` treble shelf (`2-5 kHz`).
-- **ONNX phase precision:** `Exportable._pulses` avoids float64 (unavailable in WebAssembly) by integrating oscillator phase in float32 within each frame and carrying exact 24-bit integer cycle fractions across frames.
-
-### 1.5 Mechanistic Interpretability & Objective Acoustic Verification (`v0.2.0`)
-
-- **22-Point Layer-by-Layer Sublayer Lesion Sweep (`scripts/run_voice_extreme.py::run_deep_interpretability`):** Extends the aggregate Acoustic Attention Paradox test by individually muting **Attention** and **Conv+FFN** in all **11 blocks** (`4` Encoder + `2` Prosody + `5` Acoustic = `22` targeted interventions), recording per-block `attn_delta_per` and `ffn_delta_per` into `inside_data.json["layer_lesion_sweep"]`.
-- **Objective Acoustic Evaluation Suite (`scripts/eval_voice_acoustics.py`):** Pure-PyTorch (zero `librosa` dependency) evaluator measuring DTW-aligned Mel-Cepstral Distortion (`mcd_db`, 24-bin DCT-II over 80-band log-mel with Sakoe-Chiba band DTW), aligned-length Multi-Resolution STFT distance (`mr_stft_loss`), Mel L1 (`mel_l1`), utterance duration ratio and relative MAE (`duration_mae_pct`), and utterance mean voiced log-F0 error in semitones (`f0_mean_err_semitones`).
-- **Embedding Geometry, Effective Rank & Ripple:** 46-phoneme 2D PCA, Step-0 vs Trained articulatory L2 distances, Roy-Vetterli SVD spectral-entropy effective rank across all 2D+ tensors (`>= 4,096` params), and 4-band spectral comb ripple depth (Raw vs `Polish`).
+- **Zero Neural Vocoder:** A compact `SourceFilter` head predicts `80` causal + `16` anti-causal harmonic cepstra (`synth_fft=512`, `synth_hop=128`) and `32` noise cepstra (`noise_fft=256`, `noise_hop=64`) to filter a band-limited Dirichlet pulse train (`harmonic_limit=0.47`) and breath noise in STFT space. `Exportable._pulses` uses exact 24-bit integer cycle carry in FP32 to prevent WebAssembly float64 phase drift.
+- **Zero-Retrain Bangla DSP `Polish`:** Per-phoneme harmonic/noise cutoffs (full-band sibilants `S s c`; `1000 Hz` stops; `4500 Hz` vowels/nasals/semivowels), 3-frame triangular pitch smoothing, `1.6x` cepstral sharpening (`bins 8..40`, suppressed on nasal frames), `-15 dB` vowel noise cap, and `+4 dB` treble shelf (`2-5 kHz`).
+- **Safe-INT8 Dynamic-Range Proof (`shobdo_voice/quantize.py`, `EXP-INTERP-001`):** Weight dynamic-range tomography reveals that Voice DSP projections span **`137.1 dB`** (`+88.94 dB` above the `48.16 dB` uniform 8-bit quantization ceiling). Pinning all **`6`** DSP vocoder projection nodes (`/harmonic/{MatMul,Add}`, `/noise/{MatMul,Add}`, `/flap_gate/{MatMul,Add}`) in FP32 while quantizing backbone `MatMul` ops to `QUInt8` achieves `-56%` compression with only **`+0.03 pp`** (Pro) / **`+0.08 pp`** (Lite) PER drift vs FP32.
+- **Mechanistic Interpretability & Objective Acoustics:** Supports both the **22-point** layer-by-layer sublayer lesion sweep (`scripts/run_voice_extreme.py::run_deep_interpretability` across 4 Encoder + 2 Prosody + 5 Acoustic blocks) and the pure-PyTorch objective acoustic evaluator (`scripts/eval_voice_acoustics.py`: DTW `mcd13_sptk_db = 31.308 dB`, `mel_l1 = 0.891`, `duration_mae = 10.95%`, `f0_err = 1.457 st`).
 
 ---
 
-## 2. Shobdo Sense: `3x4` (`v0.1.0`) & `5x4` (`v0.2.0`) Looped Seq2Seq
+## 3. Shobdo Sense v2.0: 10-Mode `6x4` Looped Seq2Seq (`48.13 MB` Pure-INT8)
 
-### 2.1 Character + 20-Dim Articulatory Front-End (`shobdo_sense/frontend.py` <-> `web/src/sense_frontend.js`)
+### 3.1 Character + 20-Dim Articulatory Front-End (`shobdo_sense/frontend.py` <-> `web/src/sense_frontend.js`)
 
-- Avoids subword fragmentation on non-standard Banglish (`bhalobashi` / `valobasi`) and noisy Bengali dictation by reading raw NFC + composed-nukta characters from a **187-symbol canonical vocabulary** (`4` specials + `4` task mode tags + `95` printable ASCII + `84` Bengali codepoints including `।`, `॥`, ZWNJ, ZWJ; `max_src_len=256`).
-- Every character is paired with a **20-dimensional binary script & articulatory vector**: script flags (Bengali, Latin, Latin uppercase, digit, space, punctuation), word boundaries (word-start, word-end), phonological class (vowel, dependent vowel sign, consonant, hasanta, chandrabindu/anusvara/visarga), place of articulation (velar, palatal/sibilant, retroflex/rhotic, dental/alveolar, labial), aspiration, and voicing/nasality/frication.
-- **Four Explicit Control Modes:** `<bn>` (Banglish -> Standard Bangla), `<mix>` (Code-Mixed BN+EN preservation), `<dialect>` (5 Bangladeshi regional dialects in Bangla or Banglish -> `[Region] Standard Bangla | English`), and `<fix>` (noisy ASR/dictation/spelling repair).
+- Avoids subword fragmentation on non-standard Banglish (`bhalobashi` / `valobasi`) and noisy ASR/OCR Bangla by reading raw NFC + composed-nukta characters from a **`197`-symbol v2 canonical vocabulary** (`max_src_len=384`, fingerprint `c843a5953d5b3412dffaad48d1b9d1768d746d20c32990e9260937a6fc628246`, extending v0.1's `187` symbols).
+- Every character pairs with a **20-dimensional binary script & articulatory vector** (script flags, word boundaries, phonological class, place of articulation, aspiration, voicing/nasality/frication).
+- **10 Explicit Control Modes:** `<bn>` (Banglish -> Bangla), `<mix>` (Code-Mixed BN+EN with `+1.5` Latin logit bias), `<dialect>` (5 Bangladeshi regions -> `[Region] Standard Bangla | English`), `<fix>` (ASR/OCR spelling repair), `<punct>` (punctuation restoration, **`2.32%` CER**), `<roman>`, `<norm>`, `<g2p>`, `<en>`, and `<register>`.
 
-### 2.2 Looped Articulatory Encoder (`3x4` vs `5x4`)
+### 3.2 Looped Articulatory Encoder Evolution (`3x4` -> `5x4` -> `6x4`)
 
-`LoopedArticulatoryEncoder` (`shobdo_sense/model.py`) sums `char_emb(src_ids) + feat_proj(src_feats)` and runs `enc_layers` Transformer+Depthwise-Conv1d blocks (`d_model=512`, `enc_n_heads=8`, `conv_kernel=5`, RoPE, RMSNorm) across `enc_loops` recurrent passes with **input-injection residuals** (`h = 0.5 * x + 0.5 * inp` for `loop_idx > 0`) and a learned per-loop embedding (`loop_emb`):
+`LoopedArticulatoryEncoder` (`shobdo_sense/model.py`) sums `char_emb(src_ids) + feat_proj(src_feats)` and runs `enc_layers` blocks (`d_model=512`, `enc_n_heads=8`, RoPE, RMSNorm) across `enc_loops=4` recurrent passes with input-injection residuals (`h = 0.5 * x + 0.5 * inp`) and learned per-loop embeddings (`loop_emb`):
 
-| Variant | Physical Blocks x Loops | Effective Encoder Layers | `enc_d_ff` | Encoder Params | Total Params |
-| :--- | :---: | :---: | ---: | ---: | ---: |
-| **v0.1.0 (shipped ONNX)** | `3 x 4` | **12** | `1,536` | `7,985,152` | **37,358,080** (`37.36M`) |
-| **v0.2.0 (scaled recipe)** | `5 x 4` | **20** | `2,048` | `15,857,664` | **45,230,592** (`45.23M`) |
+| Variant | Physical Blocks x Loops | Effective Encoder Layers | `enc_d_ff` | Parallel Conv / Heads | Total Params | Exported Bundle |
+| :--- | :---: | :---: | ---: | :--- | ---: | :--- |
+| **v0.1.0 (legacy)** | `3 x 4` | `12` | `1,536` | `k=5` DW-Conv | `37,358,080` (`37.36M`) | `39.01 MB` (`12.16 + 26.85 MB`) |
+| **v0.2.0 (scaled recipe)** | `5 x 4` | `20` | `2,048` | `k=5` DW-Conv | `45,230,592` (`45.23M`) | R-Drop + 5-pt SWA + Beam-4 |
+| **v2.0 (`v1.0.0` shipped)** | **`6 x 4`** | **`24`** | `1,536` | Parallel `k=5+k=3`, Loop-2 Region Head, `halt_head` | **`45,257,734`** (`45.26M`) | **`48.13 MB`** Pure-INT8 (`21.16 + 26.97 MB`) |
 
-At inference time, `forward(..., n_loops=k)` supports dynamic early-exit looping (`k in 1..enc_loops`) on the exact same trained weights for controlled depth-vs-latency ablations.
+- **Loop-2 Auxiliary Region Head:** Pools `[pool(h_loop2); pool(enc_out)]` to classify all 5 Bangladeshi regions at **`85.73%`** accuracy (`86.00%` end-to-end Vashantor dialect ID, `+1.80 pp` record over v0.3 `84.20%`).
+- **Power-Law Depth Scaling (`EXP-INTERP-001`):** Across loops `1..4` (`6 -> 12 -> 18 -> 24` effective layers) on `BanglaTLit`, CER drops `155.77% -> 64.26% -> 20.37% -> 16.03%` (`alpha = 1.729, R^2 = 0.9676`).
 
-### 2.3 KV-Cached 8-Layer Flan-T5 Decoder & Beam-4 Decoding
+### 3.3 8-Layer Flan-T5 Decoder, R-Drop, SWA, Beam-4 & Split Pure-INT8 Export
 
-- **Warm-Start:** All 8 `T5DecoderBlock` layers (`dec_n_heads=6`, `dec_d_kv=64`, `dec_d_ff=1024`, GeGLU FFN, RoPE) warm-start 1:1 from `google/flan-t5-small` (Apache-2.0) with a pruned **8,192-token bilingual Bangla+English SentencePiece unigram vocabulary** (`normalization_rule_name="identity"` preserving composed `ড়/ঢ়/য়`). Matched Flan-T5 target embeddings (`2,114` rows in `v0.1.0`) are direction-preservingly rescaled to `std = 1 / sqrt(d_model)` to prevent tied `lm_head` logit explosion; GeGLU runs in FP32 under FP16 AMP to prevent `float16` overflow.
-- **Decoding Modes:**
-  - `generate_greedy`: exact single-item KV-cached greedy decoding (1:1 with browser WASM and `shobdo.SenseONNX`).
-  - `generate_beam(beam_size=4, length_penalty=0.7)`: KV-cached length-penalized Beam-4 search in PyTorch (`shobdo_sense/model.py`) used for `v0.2.0` Beam-4 vs Greedy evaluation.
-- **v0.2.0 Regularization, SWA & Loop-Depth Ablations (`shobdo_sense/train.py`):**
-  - **R-Drop Symmetric KL Consistency (`--rdrop-alpha`):** After warmup, runs doubled dropout forward passes and adds ramped symmetric KL divergence (`0.5 * (ce1 + ce2) + (alpha * ramp) * sym_kl`) to stabilize `5x4` looped representations and reduce over-correction.
-  - **5-Point Cosine-Tail SWA (`--swa-points 5`):** Averages checkpoints at `80% / 85% / 90% / 95% / 100%` of training (`0.12 / 0.16 / 0.20 / 0.24 / 0.28`, extending `v0.1.0`'s 3-point SWA) and validates against the best single checkpoint before ONNX export.
-  - **Loop-Depth `1..4` Ablation (`--run-ablations`):** Evaluates `n_loops = 1, 2, 3, 4` on the exact same trained weights across BanglaTLit and Vashantor to quantify accuracy gained per recurrent pass without retraining.
-
-### 2.4 Split INT8 ONNX Graph Engineering (`<30 MB`/file)
-
-1. **`shobdo-sense-encoder-int8.onnx` (`12.16 MB` in `v0.1.0`):** Exports `EncoderOnnxWrapper`, which runs the looped encoder and precomputes all 16 cross-attention K/V tensors (`cross_k_0..7`, `cross_v_0..7`) once per utterance. `_canonicalize_onnx_weights` strips `Identity` wrappers and SHA-256 deduplicates shared looped initializers before and after dynamic per-channel `QUInt8` `MatMul` quantization.
-2. **`shobdo-sense-decoder-int8.onnx` (`26.85 MB` in `v0.1.0`):** Exports `DecoderStepOnnxWrapper` with explicit static-interface KV-cache tensors (`past_k_i`/`past_v_i` -> `present_k_i`/`present_v_i`). After dynamic per-channel `QUInt8` quantization, `_tie_decoder_embedding_int8` rewrites `tgt_emb` `Gather` to read directly from `lm_head`'s quantized INT8 weight and dequantize on the fly (`Gather(axis=1) -> Transpose -> Cast -> Sub -> Mul`), deleting the `16.8 MB` FP32 embedding duplicate and cutting total bundle size from **`86.8 MB`** to **`39.01 MB`** (`132.3 tok/s` on 1 CPU thread).
-3. **Full-Benchmark INT8 vs FP32 Audit:** `run_advanced_sense_ablations` (`shobdo_sense/train.py`, `--run-ablations`) runs 150 held-out items per task across `<bn>`, `<mix>`, `<fix>`, and `<dialect>` comparing PyTorch FP32 against ONNX Runtime INT8 (`delta_cer_pct`, `fp32_chrf2` vs `int8_chrf2`).
+- **Decoder:** 8 `T5DecoderBlock` layers (`dec_n_heads=6`, `dec_d_kv=64`, `dec_d_ff=1024`, GeGLU, RoPE) warm-started from `google/flan-t5-small` (Apache-2.0) over an `8,192`-piece bilingual SentencePiece Unigram vocabulary (`normalization_rule_name="identity"`). Mechanistic cross-attention probing (`EXP-INTERP-001`) shows Key Participation Ratio compressing `18.89 -> 8.23` while Value PR expands `3.13x` (`9.29 -> 29.11`).
+- **Regularization & Decoding:** Trained with **R-Drop** symmetric KL regularization (`--rdrop-alpha`) and 5-point cosine-tail **SWA** (`--swa-points 5`). Supports exact KV-cached greedy (`beam_size=1`), dynamic-batch ONNX **Beam-4** (`{0: "beam"}`, improving Vashantor `18.17% -> 17.35%` CER and BanglaTLit `16.41% -> 15.10%` CER), and unbounded document streaming via Myers overlap stitching (`shobdo_sense/streaming.py`, `chunk_chars=220, overlap_chars=36`) with `RegionEMA(decay=0.65)`.
+- **Split Pure-INT8 Graph Engineering (`shobdo_sense/export.py`):**
+  1. `shobdo-sense-encoder-int8.onnx` (**`21.16 MB`**): precomputes all 16 cross-attention `cross_k_0..7` / `cross_v_0..7` tensors once per utterance with SHA-256 deduplication of looped weights.
+  2. `shobdo-sense-decoder-int8.onnx` (**`26.97 MB`**): `_tie_decoder_embedding_int8` rewrites `tgt_emb` `Gather` to read directly from `lm_head`'s quantized INT8 weight, deleting `16.8 MB` of FP32 duplication (`90.2 tok/s` 1T CPU, `0 ConvInteger`, worst matched INT8 vs FP32 drift `0.28 pp`, Rambler-Bangla zero-shot WER `15.98% -> 9.66%`, CER `2.91%`).
 
 ---
 
-## 3. Shobdo Ear (`ShobdoEar-FC22`) & Shobdo Read (`DBNet-Lite` + `SVTR-LCNet`)
+## 4. Shobdo Ear v1.3 (`ShobdoEar-FC22`, `EXP-EAR-007`) & `CompactBigramLM`
 
-### 3.1 Shobdo Ear (`shobdo_ear/` <-> `web/src/{ear_frontend,onnx_ear}.js`)
-- **Frontend Parity:** 48->16 kHz windowed-sinc FIR resampler, pre-emphasis (`0.97`), 512-pt Hann STFT (`400`-sample window, `160`-sample hop), and 80-bin Slaney log-mel verified within `<= 1e-4` max absolute error against `tests/fixtures/ear_mel_golden.bin`.
-- **Architecture:** 8x causal depthwise-separable Conv2d stem (`80 ms` frames) + 14 cache-aware FastConformer blocks (`d_model=256`, `heads=4`, `d_ff=896`, `conv_k=9`, rolling KV `left_ctx=64`, `<2.1 MB` FP16 cache RAM) + Self-Conditioned Intermediate CTC at layers 5 & 10 over a bilingual BPE-1024 + `<blank>` vocabulary (`V=1025`).
-- **Selective INT8 Export:** `shobdo_ear/export.py` applies per-channel `MatMul`-only dynamic INT8 (`<= 25 MB`, `0` `ConvInteger` ops).
+### 4.1 Causal Audio Front-End & 14-Layer Cache-Aware FastConformer (`shobdo_ear/` <-> `web/src/{ear_frontend,onnx_ear}.js`)
 
-### 3.2 Shobdo Read (`shobdo_read/` <-> `web/src/{read_canvas,read_postprocess,onnx_read}.js`)
-- **Detector (`DBNet-Lite`):** Lightweight depthwise-separable FPN predicting shrunk text-line probability maps (Dice+BCE) expanded via anisotropic unclipping (`unclip_y=1.9, unclip_x=1.4`) to preserve Bengali upper *matra* and lower *kar* diacritics; exported cleanly with `0` `ConvInteger` ops.
-- **Recognizer (`SVTR-LCNet` + stripped `SGMHead`):** 5-stage `H=48` CNN + sinusoidal 1D positional encoding + 2 global MHSA blocks predicting 188 canonical NFC Unicode symbols in 1 non-autoregressive CTC pass. Training-only `SGMHead` is stripped prior to ONNX export (`<= 12 MB` combined det+rec, `0` SGM nodes).
-- **Confidence-Gated Chaining:** Valid NFC lines with mean CTC probability `>= 0.92` bypass `Sense <fix>` at zero overhead; uncertain or malformed-NFC lines automatically invoke neural repair.
+- **Frontend Parity:** 48->16 kHz windowed-sinc FIR resampler, pre-emphasis (`0.97`), 512-pt Hann STFT (`400`-sample window, `160`-sample hop), and 80-bin Slaney log-mel locked within `<= 1e-4` max absolute error against `tests/fixtures/ear_mel_golden.bin`.
+- **Architecture (`20,557,185` train / `20,672,385` ONNX params):**
+  - **3-Stage Causal 8x Depthwise-Separable Conv2d Stem (`_CausalSubsampling8x`):** Carries explicit ring-buffer caches `cache_s1` (`[1,1,2,80]`), `cache_s2` (`[1,128,2,40]`), and `cache_s3` (`[1,128,2,20]`) so `320 ms` (`32` mel frames) chunks produce `4` encoder frames (`80 ms/frame`) with deterministic streaming-vs-offline max logit error **`1.72e-05`**.
+  - **14 Pre-Norm Macaron FastConformer Blocks:** `d_model=256`, `heads=4`, `d_ff=896`, `conv_k=9`, Causal ALiBi attention with rolling `left_ctx=64` (`5.12 s`) and explicit `cache_len` mask blocking unpopulated slots, residual scaling $(2L)^{-1/2}$, plus Self-Conditioned Intermediate CTC at layers 5 & 10 over `V=1,025` (`1,024` bilingual BPE + `<blank>`). Total rolling cache RAM = **`1.01 MB`** (FP16).
+- **Shipped Ear v1.3 (`EXP-EAR-007 KEEP`):** Trained on `93.54 h` (`40,906` clean-room utterances from `SUBAK.KO` + `IndicTTS` + `Ben-10` + `5%` Voice v2.0 replay, `0` leakage, RIR-free `rir_prob=0.0`, SpecAugment v2, EMA `0.999`). Selective MatMul-INT8 (`ctc_head`/`sc_backproj` FP32) exports to **`23.31 MB`** (`0 ConvInteger`), running at **`9.33 ms` / `320 ms` chunk** (**`0.0296` 1T RTF**) with Beam-8 CER **`10.90%`** on `SUBAK.KO` (`29.21%` WER, Greedy `11.17%`), **`9.49%`** (sub-10%) on `IndicTTS`, and **`34.05%`** on zero-shot `FLEURS-bn`.
+
+### 4.2 Optional Clean-Room `CompactBigramLM` N-Best Rescorer (`EXP-EAR-006`, Py + JS Parity)
+
+- **Design (`shobdo_ear/lm_rescore.py` <-> `web/src/ear_lm.js`):** Zero-dependency interpolated Kneser-Ney word bigram model (`d=0.75`, `k=0.5`, `unk=-14.0756`) exported as a **`265,489 B` (`259.27 KB`)** JSON artifact (`web/models/shobdo-ear-lm-v1.json`, `5,501` unigrams, `2,571` bigrams, trained on `36,641` clean-room sentences with `0` leakage).
+- **Two-Pass Post-Beam N-Best Rescoring (`--nbest-lm` / `EarONNX(..., nbest_lm=True)`):** Runs acoustic-only CTC Prefix Beam-8 first, then rescores the top-N hypotheses in **`0.23-0.79 ms/utt`** (`lm_weight=0.10, word_bonus=0.20` default). In `EXP-EAR-006` (`N=600`), two-pass N-best rescoring cut WER across all 3 splits (`-1.01 pp` IndicTTS `p=0.033`, `-0.54 pp` SUBAK.KO, `-0.25 pp` FLEURS-bn), whereas step-wise shallow fusion was `4.5-9x` slower (`68-194 ms/utt`) and degraded CER by `+0.19` to `+3.96 pp`.
+- **100% Py <-> JS Parity:** Verified bit-exact across tokenization, log-probabilities, and N-best reranking in `tests/test_js_lm_and_guard_parity.py`.
 
 ---
 
-## 4. Unified SDK, Local OpenAI Server, TypeScript, Android & Browser Studio Pro v2
+## 5. Shobdo Read v2.1 (`DBNet-Lite` + SGM-Stripped `SVTR-LCNet`, `EXP-READ-004`)
 
-- **Python SDK (`shobdo==1.0.0`):** Zero-dependency core (`Phonology`, `shobdo_norm`), optional `[onnx]` engines (`VoiceONNX`, `SenseONNX`, `EarONNX`, `ReadONNX`, `ShobdoPipeline`), fail-closed SHA-256 `ModelHub`, unified `shobdo` CLI, and stdlib OpenAI-compatible local server `shobdo serve` (`127.0.0.1:8080`, 25 MB `HTTP 413` cap).
-- **Browser Studio Pro v2 (`web/`):** 2-lane ES-module Web Workers (`Lane A: Voice+Ear`, `Lane B: Sense+Read`), `AudioWorklet` ring buffers, automatic WebGPU -> single-thread WASM-SIMD fallback (zero COOP/COEP required), fail-closed `crypto.subtle` SHA-256 verification against `web/models/manifest.v2.json`, offline Service Worker (`web/sw.js`), 4-tab Inside X-Ray Lab v2, and 5 turnkey offline Bangla apps (`web/apps/*.html`).
-- **TypeScript & Mobile (`packages/`, `android/shobdo-android/`):** `@shobdo/{phonology,web,node}` strict TypeScript workspaces, Android/Kotlin SDK targeting `Rambler-Bangla`, and `scripts/export_rambler_bundle.py --include-all` emitting `rambler_manifest.v2.json` + `SHA256SUMS.txt` with hard `<30 MB`/file enforcement.
+- **Fail-Closed Input Guardrails & Canvas Parity (`shobdo_read/` <-> `web/src/{read_canvas,read_postprocess,onnx_read}.js`):** Rejects images exceeding **`16 MP`** (`16,000,000` px) or **`10 MB`** (`10,000,000` B) before PIL/canvas decode. Half-pixel bilinear `H=48` line resizing (`[-1, 1]` CHW) is locked within `<= 1e-4` against `tests/fixtures/read_canvas_golden.bin`.
+- **Detector (`DBNet-Lite`, `375,313` train / `372,961` ONNX params, `1.51 MB`):** Depthwise-separable Hardswish Light-FPN exported in clean FP32 (`105` ops, **`0 ConvInteger`**), paired with matra-safe anisotropic unclipping (`unclip_y=1.9, unclip_x=1.4`) and row-band reading-order sorting.
+- **Recognizer (`SVTR-LCNet` + Stripped `SGMHead`, `2,712,108` train -> `2,373,714` ONNX params, `4.69 MB`):** 5-stage vertical-collapse CNN (`H=48 -> 1`, `W' = W/4`) + sinusoidal 1D PE + **`2` global MHSA blocks** predicting `188` canonical NFC symbols in 1 non-autoregressive CTC pass. Training-only `SGMHead` is completely removed before ONNX export (**`0` SGM nodes**, **`0 ConvInteger`**).
+- **Shipped Read v2.1 (`EXP-READ-004 KEEP`):** Trained with Wild-Document Camera Augmentation (affine skew/shear, directional shadow, defocus, paper grain, stroke jitter), exact-valley-aligned `BN-HTRd` handwriting (`176/774` clean pages = `3,208` lines), and a 3-stage cosine warm-restart curriculum + Tail SWA (`k=5`). Combined bundle = **`6.19 MB`**, **`154.59 ms` / 10-line page** (`44.99 ms` det + `109.60 ms` rec), beating live `Tesseract 5 ben` across all 5 splits: UI **`1.75%`** (vs `16.20%`), Printed **`2.02%`** (`+0.01 pp` INT8 drift vs FP32; vs `12.85%`), Wild Camera **`7.33%`** (vs `21.02%`), SynTest **`4.14%`** (vs `50.08%`), and Handwritten `BN-HTRd` **`19.89%`** (vs `60.48%`).
+
+---
+
+## 6. Cross-Modal Chaining & `CalibratedRepairGuard` (`EXP-CHAIN-001`, Py + JS Parity)
+
+Unconditional chaining of `Ear -> Sense <fix>` or `Read -> Sense <fix>` degrades clean upstream outputs because neural seq2seq rewriters can over-correct valid Bangla or loop on out-of-distribution tokens. **`CalibratedRepairGuard`** (`shobdo/pipeline.py` <-> `web/src/repair_guard.js`, verified bit-exact in `tests/test_js_lm_and_guard_parity.py`) enforces a six-stage pure-Python / zero-dep JS safety boundary:
+
+1. **Confidence-Gated `0 ms` Bypass (`should_route`):** Bypasses `Sense <fix>` at zero latency whenever `is_valid_bengali_nfc(raw)` is true and `confidence >= conf_threshold`. Malformed NFC (leading kar/virama such as `িবাংলা`) always forces routing even at `conf = 0.99`.
+2. **Degenerate Repetition Defense:** Rejects newly introduced `>= 3x` unigram/bigram loops, `>= 2x` trigram/4-gram loops, no-space subword loops, `>= 4x` character runs, and double matra/virama spam while explicitly **preserving legitimate 2x Bengali reduplication** (`ধীরে ধীরে`, `বড় বড়`, `আস্তে আস্তে`).
+3. **Spurious Script-Switch & Control-Tag Guard:** Blocks unexpected Latin/Arabic/Devanagari script injection into pure Bangla inputs and rejects leaked Sense tags (`<fix>`, `[Barishal]`).
+4. **NFC Preservation:** Rejects rewrites that corrupt valid Bengali NFC.
+5. **Length-Ratio Bounds:** Enforces `min_length_ratio = 0.75 <= len(fixed) / len(raw) <= max_length_ratio = 1.30`.
+6. **Levenshtein Edit-Ratio Cap:** Rejects over-edits exceeding `max_edit_ratio` and rolls back safely to the raw transcript/line.
+
+- **Presets & `EXP-CHAIN-001` Calibration Proof (`results/telemetry/chain_calibration_v1.json`, `N=700`, `140` grid cells):** Built-in presets `for_ocr(0.92, 0.18)` and `for_asr(0.85, 0.22)` plus empirically optimal `tau=0.60, rho=0.08`, which recovers **`-4.79 pp`** CER on `SUBAK.KO` (`93.33%` bypass, `1.84x` speedup), **`-1.83 pp`** on `FLEURS-bn`, **`-4.07 pp`** on `Printed` (`99.50%` bypass, `5.24x`), and **`-5.05 pp`** on `SynTest` (`100.00%` bypass, `6.62x`, all paired bootstrap `p = 0.001`).
+
+---
+
+## 7. Unified SDK, Local OpenAI Server, TypeScript, Android & Browser Studio Pro v2
+
+- **Python SDK (`shobdo==1.0.0`):** Zero-dependency core (`Phonology`, `shobdo_norm`, `CalibratedRepairGuard`, `CompactBigramLM`, `shobdo doctor`), optional `[onnx]` engines (`VoiceONNX`, `SenseONNX`, `EarONNX`, `ReadONNX`, `ShobdoPipeline`), fail-closed SHA-256 `ModelHub`, unified `shobdo` CLI (`speak|sense|ear|read|phonology|serve|models|doctor|bench|demo`), and stdlib OpenAI-compatible local server `shobdo serve` (`127.0.0.1:8080`, `25 MB` `HTTP 413` cap).
+- **Browser Studio Pro v2 (`web/`):** 2-lane ES-module Web Workers (`Lane A: Voice+Ear`, `Lane B: Sense+Read`), `AudioWorklet` ring buffers, automatic `WebGPU -> 1T WASM-SIMD` fallback (zero `COOP`/`COEP` required), fail-closed `SubtleCrypto` SHA-256 verification against `web/models/manifest.v2.json`, offline Service Worker (`web/sw.js`), 4-tab Inside X-Ray Lab v2, and 5 turnkey offline Bangla apps (`web/apps/*.html`).
+- **TypeScript & Mobile (`packages/`, `android/shobdo-android/`):** `@shobdo/{phonology,web,node}` strict TypeScript workspaces, Android/Kotlin SDK (`minSdk 24`, `compileSdk 35`, `ParityV2Test.kt`), iOS CoreML + ORT guide (`docs/IOS_COREML_ORT_GUIDE.md`), and `scripts/export_rambler_bundle.py --include-all` emitting `rambler_manifest.v2.json` + `SHA256SUMS.txt` under the `< 30 MB`/file cap.
