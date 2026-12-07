@@ -11,6 +11,10 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from scripts.reporting.charts import render_all_v2_charts  # noqa: E402
+from scripts.reporting.charts.artistic import (  # noqa: E402
+    check_artistic_charts,
+    render_all_artistic_charts,
+)
 from scripts.reporting.ingest import load_unified_telemetry  # noqa: E402
 from scripts.reporting.renderers.latex import generate_paper_artifacts  # noqa: E402
 from scripts.reporting.renderers.web_assets import sync_web_metrics_v2  # noqa: E402
@@ -26,9 +30,14 @@ def main(argv: list[str] | None = None) -> int:
     telemetry = load_unified_telemetry(args.repo_root)
     drifts: list[str] = []
 
-    if args.target in ("all", "charts") and not args.check:
-        written = render_all_v2_charts(telemetry, args.repo_root / "docs" / "charts")
-        print(f"[reporting] Rendered {len(written)} v2 SVG charts.")
+    if args.target in ("all", "charts"):
+        charts_dir = args.repo_root / "docs" / "charts"
+        if args.check:
+            drifts.extend(check_artistic_charts(telemetry, charts_dir, repo_root=args.repo_root))
+        else:
+            written = render_all_v2_charts(telemetry, charts_dir)
+            artistic = render_all_artistic_charts(telemetry, charts_dir, repo_root=args.repo_root)
+            print(f"[reporting] Rendered {len(written)} v2 SVG charts and {len(artistic)} artistic SVG charts.")
 
     if args.target in ("all", "web"):
         drifts.extend(sync_web_metrics_v2(telemetry, args.repo_root, check_only=args.check))

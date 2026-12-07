@@ -1,0 +1,195 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 480" role="img" aria-label="Shobdo Sense v2.0 5-region Bangladesh dialect polar radar and 10-mode capability matrix">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070B19"/>
+      <stop offset="52%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#132238"/>
+    </linearGradient>
+    <linearGradient id="frameGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#334155" stop-opacity="0.85"/>
+      <stop offset="50%" stop-color="#1E293B" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.35"/>
+    </linearGradient>
+    <pattern id="archGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1E2D47" stroke-width="0.75" opacity="0.48"/>
+      <circle cx="0" cy="0" r="1.1" fill="#334155" opacity="0.55"/>
+    </pattern>
+    <radialGradient id="orbCrimson" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#EF4444" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#EF4444" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orbEmerald" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orbAmber" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orbSapphire" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="matraGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#EF4444"/>
+      <stop offset="36%" stop-color="#F59E0B"/>
+      <stop offset="70%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#3B82F6"/>
+    </linearGradient>
+  </defs>
+  <rect width="1100" height="480" rx="16" fill="url(#bgGrad)"/>
+  <rect width="1100" height="480" rx="16" fill="url(#archGrid)"/>
+  <rect x="1.0" y="1.0" width="1098" height="478" rx="15" fill="none" stroke="url(#frameGrad)" stroke-width="1.5"/>
+  <circle cx="260" cy="260" r="220" fill="url(#orbEmerald)"/>
+  <circle cx="840" cy="220" r="240" fill="url(#orbSapphire)"/>
+  <text x="28.0" y="34.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="19" font-weight="800" fill="#F8FAFC">Shobdo Sense v2.0 - Bangladesh Dialect Mastery &amp; 10-Mode Matrix</text>
+  <text x="28.0" y="54.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#94A3B8">45.26M params · 48.13 MB Pure-INT8 (21.16+26.97 MB) · 90.2 tok/s · 612,000 de-leaked rows</text>
+  <rect x="24.0" y="72.0" width="494.0" height="386.0" rx="13" fill="#0D1629" stroke="#23324D" stroke-width="1.1" opacity="0.92"/>
+  <line x1="37.0" y1="73.0" x2="505.0" y2="73.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.10"/>
+  <rect x="38.0" y="72.0" width="92.0" height="3.0" rx="1.5" fill="#34D399" opacity="0.95"/>
+  <text x="42.0" y="97.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11.5" font-weight="800" letter-spacing="0.8" fill="#F8FAFC">5-REGION DIALECT POLAR RADAR</text>
+  <rect x="352.0" y="83.0" width="150.0" height="21.0" rx="10.5" fill="#10B981" opacity="0.22"/>
+  <rect x="352.0" y="83.0" width="150.0" height="21.0" rx="10.5" fill="none" stroke="#34D399" stroke-width="1" opacity="0.80"/>
+  <text x="427.0" y="97.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="700" fill="#34D399">E2E 86.0% · L2 85.7%</text>
+  <polygon points="271.0,250.6 285.7,261.2 280.1,278.5 261.9,278.5 256.3,261.2" fill="none" stroke="#1E2D47" stroke-width="1.0" opacity="0.9"/>
+  <text x="271.0" y="275.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.2" fill="#64748B">40%</text>
+  <polygon points="271.0,219.7 315.0,251.7 298.2,303.4 243.8,303.4 227.0,251.7" fill="none" stroke="#1E2D47" stroke-width="1.0" opacity="0.9"/>
+  <text x="271.0" y="300.4" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.2" fill="#64748B">60%</text>
+  <polygon points="271.0,188.9 344.4,242.2 316.3,328.4 225.7,328.4 197.6,242.2" fill="none" stroke="#1E2D47" stroke-width="1.0" opacity="0.9"/>
+  <text x="271.0" y="338.4" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.2" fill="#64748B">80%</text>
+  <polygon points="271.0,158.0 373.7,232.6 334.5,353.4 207.5,353.4 168.3,232.6" fill="none" stroke="#1E2D47" stroke-width="1.0" opacity="0.9"/>
+  <text x="271.0" y="363.4" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.2" fill="#64748B">100%</text>
+  <line x1="271.0" y1="266.0" x2="271.0" y2="158.0" stroke="#1E2D47" stroke-width="1" opacity="0.85"/>
+  <line x1="271.0" y1="266.0" x2="373.7" y2="232.6" stroke="#1E2D47" stroke-width="1" opacity="0.85"/>
+  <line x1="271.0" y1="266.0" x2="334.5" y2="353.4" stroke="#1E2D47" stroke-width="1" opacity="0.85"/>
+  <line x1="271.0" y1="266.0" x2="207.5" y2="353.4" stroke="#1E2D47" stroke-width="1" opacity="0.85"/>
+  <line x1="271.0" y1="266.0" x2="168.3" y2="232.6" stroke="#1E2D47" stroke-width="1" opacity="0.85"/>
+  <polygon points="271.0,167.3 360.5,236.9 323.1,337.8 238.4,310.9 180.8,236.7" fill="#10B981" fill-opacity="0.24" stroke="#34D399" stroke-width="2.4"/>
+  <polygon points="271.0,165.4 360.0,237.1 322.1,336.3 239.0,310.0 181.2,236.8" fill="#F59E0B" fill-opacity="0.10" stroke="#FBBF24" stroke-width="1.9" stroke-dasharray="5,3"/>
+  <circle cx="271.0" cy="167.3" r="10.5" fill="#34D399" opacity="0.16"/>
+  <circle cx="271.0" cy="167.3" r="6.7" fill="#34D399" opacity="0.30"/>
+  <circle cx="271.0" cy="167.3" r="4.2" fill="#34D399" stroke="#0D1629" stroke-width="1.4"/>
+  <circle cx="360.5" cy="236.9" r="10.5" fill="#34D399" opacity="0.16"/>
+  <circle cx="360.5" cy="236.9" r="6.7" fill="#34D399" opacity="0.30"/>
+  <circle cx="360.5" cy="236.9" r="4.2" fill="#34D399" stroke="#0D1629" stroke-width="1.4"/>
+  <circle cx="323.1" cy="337.8" r="10.5" fill="#34D399" opacity="0.16"/>
+  <circle cx="323.1" cy="337.8" r="6.7" fill="#34D399" opacity="0.30"/>
+  <circle cx="323.1" cy="337.8" r="4.2" fill="#34D399" stroke="#0D1629" stroke-width="1.4"/>
+  <circle cx="238.4" cy="310.9" r="10.5" fill="#34D399" opacity="0.16"/>
+  <circle cx="238.4" cy="310.9" r="6.7" fill="#34D399" opacity="0.30"/>
+  <circle cx="238.4" cy="310.9" r="4.2" fill="#34D399" stroke="#0D1629" stroke-width="1.4"/>
+  <circle cx="180.8" cy="236.7" r="10.5" fill="#34D399" opacity="0.16"/>
+  <circle cx="180.8" cy="236.7" r="6.7" fill="#34D399" opacity="0.30"/>
+  <circle cx="180.8" cy="236.7" r="4.2" fill="#34D399" stroke="#0D1629" stroke-width="1.4"/>
+  <polygon points="271.0,161.4 275.0,165.4 271.0,169.4 267.0,165.4" fill="#FBBF24" stroke="#0D1629" stroke-width="1"/>
+  <polygon points="360.0,233.1 364.0,237.1 360.0,241.1 356.0,237.1" fill="#FBBF24" stroke="#0D1629" stroke-width="1"/>
+  <polygon points="322.1,332.3 326.1,336.3 322.1,340.3 318.1,336.3" fill="#FBBF24" stroke="#0D1629" stroke-width="1"/>
+  <polygon points="239.0,306.0 243.0,310.0 239.0,314.0 235.0,310.0" fill="#FBBF24" stroke="#0D1629" stroke-width="1"/>
+  <polygon points="181.2,232.8 185.2,236.8 181.2,240.8 177.2,236.8" fill="#FBBF24" stroke="#0D1629" stroke-width="1"/>
+  <text x="271.0" y="126.0" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="800" fill="#F8FAFC">Barishal</text>
+  <text x="271.0" y="140.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="600" fill="#34D399">ID 94.0% · L2 95.2%</text>
+  <text x="271.0" y="153.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#CBD5E1">CER 15.69%</text>
+  <text x="392.0" y="220.0" text-anchor="start" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="800" fill="#F8FAFC">Mymensingh</text>
+  <text x="392.0" y="234.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="600" fill="#34D399">ID 91.0% · L2 90.6%</text>
+  <text x="392.0" y="247.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#CBD5E1">CER 9.86%</text>
+  <text x="344.0" y="366.0" text-anchor="start" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="800" fill="#F8FAFC">Noakhali</text>
+  <text x="344.0" y="380.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="600" fill="#34D399">ID 87.5% · L2 86.4%</text>
+  <text x="344.0" y="393.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#CBD5E1">CER 22.63%</text>
+  <text x="198.0" y="366.0" text-anchor="end" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="800" fill="#F8FAFC">Sylhet</text>
+  <text x="198.0" y="380.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="600" fill="#34D399">ID 66.0% · L2 65.2%</text>
+  <text x="198.0" y="393.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#CBD5E1">CER 19.21%</text>
+  <text x="150.0" y="220.0" text-anchor="end" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="800" fill="#F8FAFC">Chittagong</text>
+  <text x="150.0" y="234.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="600" fill="#34D399">ID 91.5% · L2 91.2%</text>
+  <text x="150.0" y="247.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#CBD5E1">CER 23.35%</text>
+  <circle cx="48.0" cy="436.5" r="4.2" fill="#34D399"/>
+  <text x="58.0" y="440.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.8" fill="#CBD5E1">E2E Region ID (86.00%)</text>
+  <polygon points="248.0,432.3 252.2,436.5 248.0,440.7 243.8,436.5" fill="#FBBF24"/>
+  <text x="258.0" y="440.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.8" fill="#FBBF24">Loop-2 Aux Head (85.73%)</text>
+  <rect x="532.0" y="72.0" width="544.0" height="386.0" rx="13" fill="#0D1629" stroke="#23324D" stroke-width="1.1" opacity="0.92"/>
+  <line x1="545.0" y1="73.0" x2="1063.0" y2="73.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.10"/>
+  <rect x="546.0" y="72.0" width="92.0" height="3.0" rx="1.5" fill="#60A5FA" opacity="0.95"/>
+  <text x="550.0" y="97.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11.5" font-weight="800" letter-spacing="0.8" fill="#F8FAFC">10-MODE UNIFIED CAPABILITY MATRIX</text>
+  <rect x="902.0" y="83.0" width="158.0" height="21.0" rx="10.5" fill="#3B82F6" opacity="0.22"/>
+  <rect x="902.0" y="83.0" width="158.0" height="21.0" rx="10.5" fill="none" stroke="#60A5FA" stroke-width="1" opacity="0.80"/>
+  <text x="981.0" y="97.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" font-weight="700" fill="#60A5FA">LIVE CHRF2 &amp; CER TELEMETRY</text>
+  <text x="550.0" y="117.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#64748B">MODE</text>
+  <text x="634.0" y="117.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#64748B">TASK &amp; EXAMPLE</text>
+  <text x="834.0" y="117.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#64748B">CHRF2 (0–100)</text>
+  <text x="940.0" y="117.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#64748B">LIVE METRIC</text>
+  <line x1="546.0" y1="123.0" x2="1062.0" y2="123.0" stroke="#23324D" stroke-width="0.9"/>
+  <rect x="544.0" y="128.0" width="520.0" height="27.0" rx="6" fill="#131F38" opacity="0.55"/>
+  <rect x="548.0" y="132.0" width="78.0" height="19.0" rx="9.5" fill="#34D399" opacity="0.16"/>
+  <rect x="548.0" y="132.0" width="78.0" height="19.0" rx="9.5" fill="none" stroke="#34D399" stroke-width="1" opacity="0.80"/>
+  <text x="587.0" y="144.9" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="700" fill="#34D399">&lt;bn&gt;</text>
+  <text x="634.0" y="145.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.8" fill="#CBD5E1">Banglish → আমি বাংলায়</text>
+  <rect x="834.0" y="137.0" width="96.0" height="9.0" rx="4.5" fill="#1E2D47"/>
+  <rect x="834.0" y="137.0" width="65.5" height="9.0" rx="4.5" fill="#34D399" opacity="0.92"/>
+  <text x="940.0" y="145.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#F8FAFC">CER 16.41% · 68.3</text>
+  <rect x="548.0" y="163.8" width="78.0" height="19.0" rx="9.5" fill="#22D3EE" opacity="0.16"/>
+  <rect x="548.0" y="163.8" width="78.0" height="19.0" rx="9.5" fill="none" stroke="#22D3EE" stroke-width="1" opacity="0.80"/>
+  <text x="587.0" y="176.7" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="700" fill="#22D3EE">&lt;mix&gt;</text>
+  <text x="634.0" y="176.8" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.8" fill="#CBD5E1">Code-Mix → office-এ কাজ</text>
+  <rect x="834.0" y="168.8" width="96.0" height="9.0" rx="4.5" fill="#1E2D47"/>
+  <rect x="834.0" y="168.8" width="67.2" height="9.0" rx="4.5" fill="#22D3EE" opacity="0.92"/>
+  <text x="940.0" y="176.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#F8FAFC">CER 17.09% · 70.0</text>
+  <rect x="544.0" y="191.6" width="520.0" height="27.0" rx="6" fill="#131F38" opacity="0.55"/>
+  <rect x="548.0" y="195.6" width="78.0" height="19.0" rx="9.5" fill="#10B981" opacity="0.16"/>
+  <rect x="548.0" y="195.6" width="78.0" height="19.0" rx="9.5" fill="none" stroke="#10B981" stroke-width="1" opacity="0.80"/>
+  <text x="587.0" y="208.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="700" fill="#10B981">&lt;dialect&gt;</text>
+  <text x="634.0" y="208.6" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.8" fill="#CBD5E1">5-Region → [Sylhet] Std+EN</text>
+  <rect x="834.0" y="200.6" width="96.0" height="9.0" rx="4.5" fill="#1E2D47"/>
+  <rect x="834.0" y="200.6" width="67.2" height="9.0" rx="4.5" fill="#10B981" opacity="0.92"/>
+  <text x="940.0" y="208.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#F8FAFC">ID 86.0% · 70.0</text>
+  <rect x="548.0" y="227.4" width="78.0" height="19.0" rx="9.5" fill="#60A5FA" opacity="0.16"/>
+  <rect x="548.0" y="227.4" width="78.0" height="19.0" rx="9.5" fill="none" stroke="#60A5FA" stroke-width="1" opacity="0.80"/>
+  <text x="587.0" y="240.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="700" fill="#60A5FA">&lt;fix&gt;</text>
+  <text x="634.0" y="240.4" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.8" fill="#CBD5E1">Repair → সকালে বাড়ি যাব</text>
+  <rect x="834.0" y="232.4" width="96.0" height="9.0" rx="4.5" fill="#1E2D47"/>
+  <rect x="834.0" y="232.4" width="85.9" height="9.0" rx="4.5" fill="#60A5FA" opacity="0.92"/>
+  <text x="940.0" y="240.4" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#F8FAFC">CER 5.52% · 89.5</text>
+  <rect x="544.0" y="255.2" width="520.0" height="27.0" rx="6" fill="#131F38" opacity="0.55"/>
+  <rect x="548.0" y="259.2" width="78.0" height="19.0" rx="9.5" fill="#A78BFA" opacity="0.16"/>
+  <rect x="548.0" y="259.2" width="78.0" height="19.0" rx="9.5" fill="none" stroke="#A78BFA" stroke-width="1" opacity="0.80"/>
+  <text x="587.0" y="272.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="700" fill="#A78BFA">&lt;roman&gt;</text>
+  <text x="634.0" y="272.2" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.8" fill="#CBD5E1">Romanize → ami banglay</text>
+  <rect x="834.0" y="264.2" width="96.0" height="9.0" rx="4.5" fill="#1E2D47"/>
+  <rect x="834.0" y="264.2" width="14.6" height="9.0" rx="4.5" fill="#A78BFA" opacity="0.92"/>
+  <text x="940.0" y="272.2" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#F8FAFC">chrF2 15.2 · 138ms</text>
+  <rect x="548.0" y="291.0" width="78.0" height="19.0" rx="9.5" fill="#FBBF24" opacity="0.16"/>
+  <rect x="548.0" y="291.0" width="78.0" height="19.0" rx="9.5" fill="none" stroke="#FBBF24" stroke-width="1" opacity="0.80"/>
+  <text x="587.0" y="303.9" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="700" fill="#FBBF24">&lt;norm&gt;</text>
+  <text x="634.0" y="304.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.8" fill="#CBD5E1">Verbalize → আট হাজার টাকা</text>
+  <rect x="834.0" y="296.0" width="96.0" height="9.0" rx="4.5" fill="#1E2D47"/>
+  <rect x="834.0" y="296.0" width="59.0" height="9.0" rx="4.5" fill="#FBBF24" opacity="0.92"/>
+  <text x="940.0" y="304.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#F8FAFC">CER 27.52% · 61.5</text>
+  <rect x="544.0" y="318.8" width="520.0" height="27.0" rx="6" fill="#131F38" opacity="0.55"/>
+  <rect x="548.0" y="322.8" width="78.0" height="19.0" rx="9.5" fill="#F87171" opacity="0.16"/>
+  <rect x="548.0" y="322.8" width="78.0" height="19.0" rx="9.5" fill="none" stroke="#F87171" stroke-width="1" opacity="0.80"/>
+  <text x="587.0" y="335.7" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="700" fill="#F87171">&lt;g2p&gt;</text>
+  <text x="634.0" y="335.8" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.8" fill="#CBD5E1">Bangla G2P → b a N l a</text>
+  <rect x="834.0" y="327.8" width="96.0" height="9.0" rx="4.5" fill="#1E2D47"/>
+  <rect x="834.0" y="327.8" width="32.9" height="9.0" rx="4.5" fill="#F87171" opacity="0.92"/>
+  <text x="940.0" y="335.8" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#F8FAFC">chrF2 34.3 · 326ms</text>
+  <rect x="548.0" y="354.6" width="78.0" height="19.0" rx="9.5" fill="#93C5FD" opacity="0.16"/>
+  <rect x="548.0" y="354.6" width="78.0" height="19.0" rx="9.5" fill="none" stroke="#93C5FD" stroke-width="1" opacity="0.80"/>
+  <text x="587.0" y="367.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="700" fill="#93C5FD">&lt;en&gt;</text>
+  <text x="634.0" y="367.6" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.8" fill="#CBD5E1">Translate → Bangla to EN</text>
+  <rect x="834.0" y="359.6" width="96.0" height="9.0" rx="4.5" fill="#1E2D47"/>
+  <rect x="834.0" y="359.6" width="18.2" height="9.0" rx="4.5" fill="#93C5FD" opacity="0.92"/>
+  <text x="940.0" y="367.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#F8FAFC">chrF2 19.0 · 98ms</text>
+  <rect x="544.0" y="382.4" width="520.0" height="27.0" rx="6" fill="#131F38" opacity="0.55"/>
+  <rect x="548.0" y="386.4" width="78.0" height="19.0" rx="9.5" fill="#FDE68A" opacity="0.16"/>
+  <rect x="548.0" y="386.4" width="78.0" height="19.0" rx="9.5" fill="none" stroke="#FDE68A" stroke-width="1" opacity="0.80"/>
+  <text x="587.0" y="399.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="700" fill="#FDE68A">&lt;register&gt;</text>
+  <text x="634.0" y="399.4" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.8" fill="#CBD5E1">Register → সাধু ↔ চলিত</text>
+  <rect x="834.0" y="391.4" width="96.0" height="9.0" rx="4.5" fill="#1E2D47"/>
+  <rect x="834.0" y="391.4" width="24.2" height="9.0" rx="4.5" fill="#FDE68A" opacity="0.92"/>
+  <text x="940.0" y="399.4" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#F8FAFC">chrF2 25.2 · 131ms</text>
+  <rect x="548.0" y="418.2" width="78.0" height="19.0" rx="9.5" fill="#6EE7B7" opacity="0.16"/>
+  <rect x="548.0" y="418.2" width="78.0" height="19.0" rx="9.5" fill="none" stroke="#6EE7B7" stroke-width="1" opacity="0.80"/>
+  <text x="587.0" y="431.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="700" fill="#6EE7B7">&lt;punct&gt;</text>
+  <text x="634.0" y="431.2" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.8" fill="#CBD5E1">Punctuate → তুমি যাবে?</text>
+  <rect x="834.0" y="423.2" width="96.0" height="9.0" rx="4.5" fill="#1E2D47"/>
+  <rect x="834.0" y="423.2" width="88.9" height="9.0" rx="4.5" fill="#6EE7B7" opacity="0.92"/>
+  <text x="940.0" y="431.2" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#F8FAFC">CER 2.32% · 92.6</text>
+</svg>

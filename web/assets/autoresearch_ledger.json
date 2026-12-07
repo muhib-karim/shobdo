@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 13,
+  "total_experiments": 14,
   "status_counts": {
     "KEEP": 7,
     "BASELINE": 2,
-    "DISCARD": 4,
+    "DISCARD": 5,
     "CRASH": 0
   },
   "tracks": {
@@ -80,11 +80,11 @@
     },
     "voice": {
       "track": "voice",
-      "total": 4,
+      "total": 5,
       "counts": {
         "KEEP": 2,
         "BASELINE": 1,
-        "DISCARD": 1,
+        "DISCARD": 2,
         "CRASH": 0
       },
       "best": {
@@ -271,6 +271,19 @@
       "onnx_mb": 48.13,
       "status": "DISCARD",
       "description": "Deep 150m T4 cold-start (6517 S1 rdrop=0 + 1761 S2 rdrop=0.25 polish, 629.8k rows, 0 leakage, 8980 real EarONNX <fix> pairs) slashed <register> CER by -52.95pp (64.29%->11.34%) and improved BanglaTLit Beam-4 (15.10%->14.68%), but heavy synthetic polish upsampling regressed Vashantor CER (18.17%->21.67%); preserve EXP-SENSE-001 frontier"
+    },
+    {
+      "exp_id": "EXP-VOICE-003",
+      "track": "voice",
+      "commit": "12fa1f3",
+      "gpu": "Tesla T4",
+      "budget_s": 9738.1,
+      "primary_metric": "bangla_asr_per_pct",
+      "primary_val": 6.95,
+      "secondary_summary": "pro_fp32=5.68%(in=5.32%,bd=5.92%);lite_fp32=5.76%(in=5.15%,bd=6.14%,-0.34pp);lite_int8=4.98%(bd_m=3.85%);bd_f_multi=959_clips(d9+d12+c4+d3);bd_m_d1=289_clips;swa_promoted;repl=7",
+      "onnx_mb": 9.95,
+      "status": "DISCARD",
+      "description": "Multi-studio bn-BD expansion (bd_female 959 clips d9+d12+c4+d3 + pure bd_male d1 289 clips, 0 leakage, Tail SWA) cut Lite FP32 PER to 5.76% (-0.34pp vs EXP-VOICE-002; 4.98% Lite Safe-INT8; bd_male 3.85%), but 4-speaker female cluster diluted Pro-A Safe-INT8 under 5.6k T4 steps (6.95% vs 5.00% L4 frontier) and triggered lite_delta_per (+0.29) & 7 repl chars; preserve EXP-VOICE-001b frontier"
     }
   ]
 }

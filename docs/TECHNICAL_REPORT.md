@@ -1,6 +1,6 @@
 # Shobdo Technical Report
 
-Generated strictly from committed experimental telemetry (`web/assets/metrics.json`, timestamp `2026-12-06T12:14:34Z`).
+Generated strictly from committed experimental telemetry (`web/assets/metrics.json`, timestamp `2026-12-06T12:14:34Z`). See also [`RESEARCH_ATLAS.md`](RESEARCH_ATLAS.md) and [`ARCHITECTURE_DEEP_DIVE.md`](ARCHITECTURE_DEEP_DIVE.md).
 
 ## 1. Shobdo Voice: Bengali Acoustic Front-End, GAN, Pruned Lite & Ablations
 
@@ -199,6 +199,16 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 - **Forced-Alignment Lift (`240` IndicTTS clips):** `75.83%` -> **`78.75%`** (diff `2.9167%`, 95% CI `[0.4167, 5.8333]`, `p=0.1029`; mean token prob `0.6232 -> 0.6311`, `p=0.001`).
 - **Safe-INT8 & Track Verification (`NVIDIA L4`):** FP32 `n/a` -> Safe-INT8 **`9.13 MB`** at **`43.7x`** 1-thread CPU RTF (6 DSP vocoder projection nodes preserved in FP32; params: `lite_v2=3,967,933`, `pro_a_sf_plus=4,640,469`).
 
+#### Untruncated 4-Speaker Dual-ASR Re-Evaluation (`max_new_tokens=440`, `N=160`)
+
+| System (`N=160`, `max_new_tokens=440`) | Size | 1T CPU | Overall PER (↓) | bn-IN PER | bn-BD PER | CER (↓) | Whisper PER | Per-Voice PER |
+| :--- | :---: | :---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| Human Studio Reference (`IndicTTS` + `SUBAK.KO`) | Studio WAV | - | 10.54% | 6.72% | 12.84% | 13.77% | 42.92% | in-male: `5.59%` / in-female: `7.83%` / bd-female: `14.14%` / bd-male: `11.49%` |
+| **Shobdo Voice v2.0 Lite Safe-INT8** | 9.13 MB | 42.01x RT | **6.02%** | 5.87% | 6.12% | 10.37% | 36.19% | in-male: `5.41%` / in-female: `6.32%` / bd-female: `7.29%` / bd-male: `4.88%` |
+| **Shobdo Voice v2.0 Pro-A SF+ Safe-INT8** | 9.95 MB | 28.37x RT | **5.00%** | 5.13% | 4.92% | 10.33% | 43.23% | in-male: `4.77%` / in-female: `5.48%` / bd-female: `3.17%` / bd-male: `6.74%` |
+
+#### Safe-INT8 Parity Audit (Wave A Matched Slice)
+
 | Voice v2 Track | FP32 PER (↓) | Safe-INT8 PER (↓) | Delta PER | Safe-INT8 Size | 1T CPU RTF |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | Voice v2 Lite | 22.02% | 23.03% | 0.08% | 9.13 MB | 43.7x |
@@ -206,7 +216,7 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 
 ### 4.2 Shobdo Sense v2.0 (10-Mode Looped Seq2Seq & Loop-2 Region Peak)
 
-- **Verified Architecture (`Tesla T4`):** `45,257,734` params, Loop-2 5-region accuracy **`85.73%`**, `0` leakage violations, Pure-INT8 `21.16 + 26.97 MB` (`48.13 MB` total).
+- **Verified Architecture (`Tesla T4`):** `45,257,734` params, Loop-2 5-region accuracy **`85.73%`**, `0` leakage violations, Pure-INT8 `21.16 + 26.97 MB` (`48.13 MB` total), `90.2 tok/s` 1T CPU.
 
 | Bangladeshi Region | Loop-2 Region ID Acc (↑) |
 | :--- | ---: |
@@ -240,38 +250,51 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 | `<en>` | 150 | 70.67% | 86.08% | 0.0% | 18.99 |
 | `<register>` | 12 | 64.29% | 110.0% | 0.0% | 25.16 |
 
-### 4.3 Shobdo Ear (`ShobdoEar-FC22` Cache-Aware Streaming ASR)
+### 4.3 Shobdo Ear (`ShobdoEar-FC22` v1.2 Cache-Aware Streaming ASR)
 
 - **Artifact & Runtime (`Tesla T4`):** `20,557,185` params, `74.52 h` (`32825` utterances, `0` leakage violations), Selective INT8 **`23.31 MB`** (`2802` ops, `0` `ConvInteger`), cache RAM `1.01 MB`, **`8.44 ms`**/320 ms chunk (**`0.0267` 1T RTF**).
 
-| Held-Out ASR Split | N (FP32/INT8) | FP32 CER (↓) | FP32 WER (↓) | Stream INT8 CER (↓) | Stream INT8 WER (↓) | 1T RTF |
-| :--- | :---: | ---: | ---: | ---: | ---: | ---: |
-| SUBAK.KO (`bn-BD`) | 450 / 200 | 17.2% | 44.66% | 17.25% | 45.86% | 0.0267 |
-| IndicTTS (`bn-IN`) | 400 / 200 | 14.67% | 51.14% | 12.93% | 51.38% | 0.0275 |
-| FLEURS-bn (Zero-Shot) | 400 / 200 | 47.72% | 76.33% | 46.84% | 76.3% | 0.0267 |
+| Held-Out ASR Split | N (FP32/INT8) | FP32 Greedy CER | FP32 Beam-8 CER | Stream INT8 Greedy | Stream INT8 Beam-8 CER (↓) | Stream Beam-8 WER | 1T RTF |
+| :--- | :---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| IndicTTS (`bn-IN` studio) | 400 / 200 | 14.67% | 14.2% | 12.93% | **12.44%** | 50.33% | 0.0275 |
+| SUBAK.KO (`bn-BD` studio) | 450 / 200 | 17.2% | 16.62% | 17.25% | **16.59%** | 44.61% | 0.0267 |
+| FLEURS-bn (Zero-Shot OOD) | 400 / 200 | 47.72% | 46.94% | 46.84% | **46.14%** | 75.86% | 0.0267 |
 
-### 4.4 Shobdo Read (`DBNet-Lite` + `SVTR-LCNet` Bangla OCR)
+### 4.4 Shobdo Read v2.0 (`DBNet-Lite` + `SVTR-LCNet` Bangla OCR)
 
 - **Artifact & Runtime (`Tesla T4`):** Detector `375,313` params (val IoU `0.9126`), Recognizer `2,712,108` params (`0` SGM nodes in ONNX), Total INT8 **`6.19 MB`**, **`164.41 ms`** per 10-line page (det `33.41 ms` + 10-line rec `131.0 ms`).
 
-| Held-Out OCR Split | Items | FP32 CER (↓) | INT8 CER (↓) | Exact (↑) | 1T Line Latency | Tesseract 5 `ben` CER (↓) |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| UI Screenshots | 300 | 1.67% | **1.7%** | 73.0% | 10.89 ms | 16.39% |
-| Printed Multi-Font | 300 | 2.14% | **2.14%** | 69.33% | 13.1 ms | 13.45% |
-| Bengali OCR Synthetic Test | 400 | 3.72% | **3.67%** | 80.5% | 4.49 ms | 50.08% |
-| BN-HTRd Handwritten | 221 | 19.1% | **19.27%** | 0.9% | 14.87 ms | 73.15% |
+| Held-Out OCR Split | Items | FP32 CER (↓) | INT8 CER (↓) | INT8 Exact (↑) | Shobdo 1T/Line | Tesseract 5 `ben` CER (↓) | Tesseract/Line |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| UI Screenshots | 300 | 1.67% | **1.7%** | 73.0% | 10.89 ms | 16.39% | 76.85 ms |
+| Printed Multi-Font | 300 | 2.14% | **2.14%** | 69.33% | 13.1 ms | 13.45% | 84.22 ms |
+| Bengali OCR Synthetic Test | 400 | 3.72% | **3.67%** | 80.5% | 4.49 ms | 50.08% | 54.17 ms |
+| BN-HTRd Real Handwritten | 221 | 19.1% | **19.27%** | 0.9% | 14.87 ms | 73.15% | 159.76 ms |
 
 ### 4.5 Wave C Zero-Shot & Cross-Modal Repair Evaluation
 
 
-| Cross-Modal Chain | Split | Before CER | After `<fix>` CER | Before WER | After `<fix>` WER |
-| :--- | :--- | ---: | ---: | ---: | ---: |
-| Ear -> Sense `<fix>` | `subakko_bd_test` | 15.71% | 20.57% | 43.65% | 50.46% |
-| Ear -> Sense `<fix>` | `fleurs_bn_test` | 46.85% | 48.76% | 76.91% | 77.88% |
-| Read -> Sense `<fix>` | `printed_multifont` | 2.08% | 3.08% | 6.72% | 7.59% |
-| Read -> Sense `<fix>` | `bengali_ocr_synthetic_test` | 4.37% | 5.23% | 16.28% | 18.6% |
+| Cross-Modal Chain | Split | N | Before CER | After `<fix>` CER | Before WER | After `<fix>` WER | Routing / Speed |
+| :--- | :--- | :---: | ---: | ---: | ---: | ---: | :--- |
+| Ear v1.2 -> Sense v2 `<fix>` | `subakko_bd_test` | 150 | 15.71% | 20.57% | 43.65% | 50.46% | 100% `<fix>` (`RTF 0.1209`) |
+| Ear v1.2 -> Sense v2 `<fix>` | `fleurs_bn_test` | 150 | 46.85% | 48.76% | 76.91% | 77.88% | 100% `<fix>` (`RTF 0.101`) |
+| Read v2.0 -> Sense v2 `<fix>` | `printed_multifont` | 200 | 2.08% | 3.08% | 6.72% | 7.59% | 90.0% bypassed (`57.07 ms/line`) |
+| Read v2.0 -> Sense v2 `<fix>` | `bengali_ocr_synthetic_test` | 200 | 4.37% | 5.23% | 16.28% | 18.6% | 77.5% bypassed (`60.84 ms/line`) |
 
-### 4.6 AutoResearch Active Frontier (`autoresearch/results.tsv`)
+### 4.6 Shobdo-Bench v1.0 Eight-Axis Scorecard (`results/telemetry/bench_v1.json`)
+
+| Axis | Shobdo-Bench v1.0 Dimension | Status | Live Verified Telemetry |
+| :---: | :--- | :---: | :--- |
+| **1** | `phonology_and_normalization` | `ok` | 12/12 Phonology v2 probes · 3/3 10-stage `shobdo_norm` probes |
+| **2** | `tts_quality_and_safe_int8` | `ok` | Align `75.83% -> 78.75%` · Pro Safe-INT8 `9.95 MB` **`5.0%` PER** · Lite `9.13 MB` **`6.02%` PER** (vs Human `10.54%`) |
+| **3** | `asr_streaming_ear` | `ok` | `23.31 MB` INT8 (`1.01 MB` cache, `8.44 ms`/chunk, `0.0267` RTF) · Beam-8 CER IndicTTS **`12.44%`**, SUBAK **`16.59%`** |
+| **4** | `sense_multitask_and_dialects` | `ok` | Loop-2 Region ID **`85.73%`** · Vashantor Region ID **`86.0%`** · `<punct>` **`2.32%`** CER |
+| **5** | `ocr_bangla_read` | `ok` | `6.19 MB` INT8 (`164.41 ms`/10-line page) · UI **`1.7%`**, Printed **`2.14%`**, Handwritten **`19.27%`** |
+| **6** | `speech_to_speech_chain` | `ok` | 5/5 `route_to_sense_mode` probes · `8.44 ms` Ear chunk + `80.57 MB` combined 3-model INT8 |
+| **7** | `image_to_speech_chain` | `ok` | Confidence + NFC gate + 16 MP guard verified · `164.41 ms`/page · `15.32 MB` Read+Voice INT8 |
+| **8** | `edge_quant_and_size_caps` | `ok` | `all_shards_under_30mb: true` · Max shard **`26.97 MB < 30 MB`** · `0` `ConvInteger` ops across all 7 ONNX files |
+
+### 4.7 AutoResearch Active Frontier (`autoresearch/results.tsv`)
 
 | Track | Best Exp | Primary Metric | Value | ONNX Size | Status | Finding |
 | :--- | :--- | :--- | ---: | ---: | :---: | :--- |
@@ -280,4 +303,4 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 | `sense` | `EXP-SENSE-000` | `vashantor_cer_pct` | **10.67** | 38.68 MB | **BASELINE** | Shobdo Sense v0.3 4-mode looped INT8 baseline |
 | `voice` | `EXP-VOICE-001b` | `bangla_asr_per_pct` | **5.00** | 9.95 MB | **KEEP** | Untruncated (max_new_tokens=440, N=160) Dual-ASR audit of trained Voice v2.0 Safe-INT8 models confirms Pro-A (5.00% PER, bd_female 3.17%) and Lite (6.02% PER) beat human studio speech (10.54%) across all 4 bn-IN & bn-BD voices |
 
-_Total logged experiments: `13` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md))._
+_Total logged experiments: `14` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md) and [`docs/RESEARCH_ATLAS.md`](RESEARCH_ATLAS.md))._

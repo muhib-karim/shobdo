@@ -1,0 +1,186 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 520" role="img" aria-label="Shobdo v1.0 Edge Pareto Frontier comparing ONNX size against benchmark accuracy">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070B19"/>
+      <stop offset="52%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#132238"/>
+    </linearGradient>
+    <linearGradient id="frameGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#334155" stop-opacity="0.85"/>
+      <stop offset="50%" stop-color="#1E293B" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.35"/>
+    </linearGradient>
+    <pattern id="archGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1E2D47" stroke-width="0.75" opacity="0.48"/>
+      <circle cx="0" cy="0" r="1.1" fill="#334155" opacity="0.55"/>
+    </pattern>
+    <radialGradient id="orbCrimson" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#EF4444" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#EF4444" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orbEmerald" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orbAmber" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orbSapphire" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="matraGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#EF4444"/>
+      <stop offset="36%" stop-color="#F59E0B"/>
+      <stop offset="70%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#3B82F6"/>
+    </linearGradient>
+    <linearGradient id="edgeZoneGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0.03"/>
+    </linearGradient>
+    <linearGradient id="paretoStroke" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="45%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#FBBF24"/>
+    </linearGradient>
+  </defs>
+  <rect width="1100" height="520" rx="16" fill="url(#bgGrad)"/>
+  <rect width="1100" height="520" rx="16" fill="url(#archGrid)"/>
+  <rect x="1.0" y="1.0" width="1098" height="518" rx="15" fill="none" stroke="url(#frameGrad)" stroke-width="1.5"/>
+  <circle cx="200" cy="150" r="220" fill="url(#orbEmerald)"/>
+  <circle cx="940" cy="360" r="200" fill="url(#orbSapphire)"/>
+  <text x="32.0" y="36.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="19" font-weight="800" fill="#F8FAFC">Shobdo v1.0 Edge Pareto Frontier - Accuracy vs. ONNX Footprint</text>
+  <text x="32.0" y="58.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#94A3B8">Log-scale model size (4 MB – 3,500 MB) vs. held-out Bangla task fidelity (100% − Error %) · Every Shobdo shard &lt;30 MB</text>
+  <rect x="846.0" y="22.0" width="222.0" height="26.0" rx="13" fill="#10B981" opacity="0.22"/>
+  <rect x="846.0" y="22.0" width="222.0" height="26.0" rx="13" fill="none" stroke="#10B981" stroke-width="1" opacity="0.80"/>
+  <text x="957.0" y="39.7" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="700" fill="#34D399">20x–250x SMALLER THAN SERVER</text>
+  <rect x="86.0" y="96.0" width="968.0" height="340.0" rx="10" fill="#0D1629" stroke="#23324D" stroke-width="1.1" opacity="0.78"/>
+  <rect x="87.0" y="97.0" width="286.9" height="338.0" rx="8" fill="url(#edgeZoneGrad)"/>
+  <line x1="373.9" y1="96.0" x2="373.9" y2="436.0" stroke="#34D399" stroke-width="1.8" stroke-dasharray="6,4" opacity="0.85"/>
+  <line x1="86.0" y1="410.6" x2="1054.0" y2="410.6" stroke="#1E2D47" stroke-width="0.9" opacity="0.75"/>
+  <text x="74.0" y="414.6" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" fill="#94A3B8">40%</text>
+  <line x1="86.0" y1="359.9" x2="1054.0" y2="359.9" stroke="#1E2D47" stroke-width="0.9" opacity="0.75"/>
+  <text x="74.0" y="363.9" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" fill="#94A3B8">50%</text>
+  <line x1="86.0" y1="309.1" x2="1054.0" y2="309.1" stroke="#1E2D47" stroke-width="0.9" opacity="0.75"/>
+  <text x="74.0" y="313.1" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" fill="#94A3B8">60%</text>
+  <line x1="86.0" y1="258.4" x2="1054.0" y2="258.4" stroke="#1E2D47" stroke-width="0.9" opacity="0.75"/>
+  <text x="74.0" y="262.4" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" fill="#94A3B8">70%</text>
+  <line x1="86.0" y1="207.6" x2="1054.0" y2="207.6" stroke="#1E2D47" stroke-width="0.9" opacity="0.75"/>
+  <text x="74.0" y="211.6" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" fill="#94A3B8">80%</text>
+  <line x1="86.0" y1="156.9" x2="1054.0" y2="156.9" stroke="#1E2D47" stroke-width="0.9" opacity="0.75"/>
+  <text x="74.0" y="160.9" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" fill="#94A3B8">90%</text>
+  <line x1="86.0" y1="106.1" x2="1054.0" y2="106.1" stroke="#1E2D47" stroke-width="0.9" opacity="0.75"/>
+  <text x="74.0" y="110.1" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" fill="#94A3B8">100%</text>
+  <rect x="98.0" y="373.0" width="232.0" height="25.0" rx="12.5" fill="#070B19" opacity="0.96"/>
+  <rect x="98.0" y="373.0" width="232.0" height="25.0" rx="12.5" fill="#10B981" opacity="0.22"/>
+  <rect x="98.0" y="373.0" width="232.0" height="25.0" rx="12.5" fill="none" stroke="#34D399" stroke-width="1" opacity="0.80"/>
+  <text x="214.0" y="390.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.6" font-weight="700" fill="#34D399">&lt;30 MB EDGE BROWSER / MOBILE ZONE</text>
+  <line x1="117.9" y1="96.0" x2="117.9" y2="436.0" stroke="#1E2D47" stroke-width="0.9" opacity="0.65"/>
+  <text x="117.9" y="455.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" fill="#94A3B8">5 MB</text>
+  <line x1="216.9" y1="96.0" x2="216.9" y2="436.0" stroke="#1E2D47" stroke-width="0.9" opacity="0.65"/>
+  <text x="216.9" y="455.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" fill="#94A3B8">10 MB</text>
+  <text x="373.9" y="455.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" font-weight="700" fill="#34D399">30 MB Cap</text>
+  <line x1="546.0" y1="96.0" x2="546.0" y2="436.0" stroke="#1E2D47" stroke-width="0.9" opacity="0.65"/>
+  <text x="546.0" y="455.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" fill="#94A3B8">100 MB</text>
+  <line x1="775.9" y1="96.0" x2="775.9" y2="436.0" stroke="#1E2D47" stroke-width="0.9" opacity="0.65"/>
+  <text x="775.9" y="455.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" fill="#94A3B8">500 MB</text>
+  <line x1="875.0" y1="96.0" x2="875.0" y2="436.0" stroke="#1E2D47" stroke-width="0.9" opacity="0.65"/>
+  <text x="875.0" y="455.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" fill="#94A3B8">1,000 MB</text>
+  <line x1="1032.0" y1="96.0" x2="1032.0" y2="436.0" stroke="#1E2D47" stroke-width="0.9" opacity="0.65"/>
+  <text x="1032.0" y="455.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" fill="#94A3B8">3,000 MB</text>
+  <text x="570.0" y="474.0" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#CBD5E1">On-Disk Artifact Footprint (MB, Log Scale - Lower Left Is More Edge-Efficient)</text>
+  <text x="26" y="266.0" transform="rotate(-90 26 266.0)" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="600" fill="#CBD5E1">Benchmark Accuracy (100% − Error %)</text>
+  <path d="M148.4,117.0 L216.2,131.5 L337.9,169.3 L441.5,177.2" fill="none" stroke="url(#paretoStroke)" stroke-width="6.5" opacity="0.18" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M148.4,117.0 L216.2,131.5 L337.9,169.3 L441.5,177.2" fill="none" stroke="url(#paretoStroke)" stroke-width="2.4" stroke-dasharray="7,4" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="148.4" y1="117.0" x2="148.5" y2="242.0" stroke="#60A5FA" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.72"/>
+  <line x1="203.9" y1="136.7" x2="203.9" y2="178.0" stroke="#EF4444" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.72"/>
+  <line x1="216.2" y1="131.5" x2="392.0" y2="126.0" stroke="#F87171" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.72"/>
+  <line x1="441.5" y1="177.2" x2="536.0" y2="180.0" stroke="#34D399" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.72"/>
+  <line x1="337.9" y1="169.3" x2="386.0" y2="248.0" stroke="#FBBF24" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.72"/>
+  <line x1="300.9" y1="300.3" x2="344.0" y2="330.0" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.72"/>
+  <line x1="873.6" y1="186.7" x2="874.0" y2="254.0" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.72"/>
+  <line x1="1000.1" y1="176.0" x2="998.0" y2="150.0" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.72"/>
+  <line x1="942.1" y1="382.3" x2="916.0" y2="384.0" stroke="#F43F5E" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.72"/>
+  <circle cx="148.4" cy="117.0" r="17.0" fill="#60A5FA" opacity="0.16"/>
+  <circle cx="148.4" cy="117.0" r="10.9" fill="#60A5FA" opacity="0.30"/>
+  <circle cx="148.4" cy="117.0" r="6.8" fill="#60A5FA" stroke="#070B19" stroke-width="1.4"/>
+  <circle cx="203.9" cy="136.7" r="15.0" fill="#EF4444" opacity="0.16"/>
+  <circle cx="203.9" cy="136.7" r="9.6" fill="#EF4444" opacity="0.30"/>
+  <circle cx="203.9" cy="136.7" r="6.0" fill="#EF4444" stroke="#070B19" stroke-width="1.4"/>
+  <circle cx="216.2" cy="131.5" r="17.0" fill="#F87171" opacity="0.16"/>
+  <circle cx="216.2" cy="131.5" r="10.9" fill="#F87171" opacity="0.30"/>
+  <circle cx="216.2" cy="131.5" r="6.8" fill="#F87171" stroke="#070B19" stroke-width="1.4"/>
+  <circle cx="337.9" cy="169.3" r="17.0" fill="#FBBF24" opacity="0.16"/>
+  <circle cx="337.9" cy="169.3" r="10.9" fill="#FBBF24" opacity="0.30"/>
+  <circle cx="337.9" cy="169.3" r="6.8" fill="#FBBF24" stroke="#070B19" stroke-width="1.4"/>
+  <circle cx="441.5" cy="177.2" r="17.0" fill="#34D399" opacity="0.16"/>
+  <circle cx="441.5" cy="177.2" r="10.9" fill="#34D399" opacity="0.30"/>
+  <circle cx="441.5" cy="177.2" r="6.8" fill="#34D399" stroke="#070B19" stroke-width="1.4"/>
+  <circle cx="300.9" cy="300.3" r="10.5" fill="#94A3B8" opacity="0.14"/>
+  <polygon points="300.9,294.1 307.1,300.3 300.9,306.5 294.7,300.3" fill="#0D1629" stroke="#94A3B8" stroke-width="2"/>
+  <circle cx="873.6" cy="186.7" r="10.5" fill="#94A3B8" opacity="0.14"/>
+  <polygon points="873.6,180.5 879.8,186.7 873.6,192.9 867.4,186.7" fill="#0D1629" stroke="#94A3B8" stroke-width="2"/>
+  <circle cx="1000.1" cy="176.0" r="10.5" fill="#94A3B8" opacity="0.14"/>
+  <polygon points="1000.1,169.8 1006.3,176.0 1000.1,182.2 993.9,176.0" fill="#0D1629" stroke="#94A3B8" stroke-width="2"/>
+  <circle cx="942.1" cy="382.3" r="10.5" fill="#F43F5E" opacity="0.14"/>
+  <polygon points="942.1,376.1 948.3,382.3 942.1,388.5 935.9,382.3" fill="#0D1629" stroke="#F43F5E" stroke-width="2"/>
+  <rect x="94.0" y="242.0" width="178.0" height="50.0" rx="8" fill="#131F38" stroke="#60A5FA" stroke-width="1.1" opacity="0.96"/>
+  <rect x="98.5" y="249.0" width="2.8" height="36.0" rx="1.4" fill="#60A5FA"/>
+  <text x="107.0" y="258.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.3" font-weight="800" fill="#60A5FA">Read v2.0 · 6.19 MB</text>
+  <text x="107.0" y="272.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.6" font-weight="600" fill="#F8FAFC">Print 2.14% CER (97.9%)</text>
+  <text x="107.0" y="285.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#94A3B8">Hand 19.27% · 164 ms/pg</text>
+  <rect x="166.0" y="178.0" width="166.0" height="48.0" rx="8" fill="#131F38" stroke="#EF4444" stroke-width="1.1" opacity="0.96"/>
+  <rect x="170.5" y="185.0" width="2.8" height="34.0" rx="1.4" fill="#EF4444"/>
+  <text x="179.0" y="194.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.3" font-weight="800" fill="#EF4444">Voice Lite · 9.13 MB</text>
+  <text x="179.0" y="208.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.6" font-weight="600" fill="#F8FAFC">6.02% PER (94.0%)</text>
+  <text x="179.0" y="221.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#94A3B8">42.0x 1T RT · INT8</text>
+  <rect x="392.0" y="102.0" width="192.0" height="48.0" rx="8" fill="#131F38" stroke="#F87171" stroke-width="1.1" opacity="0.96"/>
+  <rect x="396.5" y="109.0" width="2.8" height="34.0" rx="1.4" fill="#F87171"/>
+  <text x="405.0" y="118.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.3" font-weight="800" fill="#F87171">Voice v2 Pro-A · 9.95 MB</text>
+  <text x="405.0" y="132.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.6" font-weight="600" fill="#F8FAFC">5.00% PER (95.0%)</text>
+  <text x="405.0" y="145.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#94A3B8">Beats Human · 28.4x 1T RT</text>
+  <rect x="536.0" y="158.0" width="224.0" height="50.0" rx="8" fill="#131F38" stroke="#34D399" stroke-width="1.1" opacity="0.96"/>
+  <rect x="540.5" y="165.0" width="2.8" height="36.0" rx="1.4" fill="#34D399"/>
+  <text x="549.0" y="174.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.3" font-weight="800" fill="#34D399">Sense v2.0 · 48.13 MB Split</text>
+  <text x="549.0" y="188.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.6" font-weight="600" fill="#F8FAFC">86.00% Dialect ID · 10 Modes</text>
+  <text x="549.0" y="201.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#94A3B8">21.2+27.0 MB (&lt;30) · 90.2 t/s</text>
+  <rect x="386.0" y="232.0" width="214.0" height="50.0" rx="8" fill="#131F38" stroke="#FBBF24" stroke-width="1.1" opacity="0.96"/>
+  <rect x="390.5" y="239.0" width="2.8" height="36.0" rx="1.4" fill="#FBBF24"/>
+  <text x="399.0" y="248.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.3" font-weight="800" fill="#FBBF24">Ear v1.2 FC22 · 23.31 MB</text>
+  <text x="399.0" y="262.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.6" font-weight="600" fill="#F8FAFC">Indic 12.44% (87.6%)</text>
+  <text x="399.0" y="275.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#94A3B8">SUBAK 16.59% · 8.44 ms/chunk</text>
+  <rect x="344.0" y="312.0" width="212.0" height="48.0" rx="8" fill="#131F38" stroke="#94A3B8" stroke-width="1.1" opacity="0.96"/>
+  <rect x="348.5" y="319.0" width="2.8" height="34.0" rx="1.4" fill="#94A3B8"/>
+  <text x="357.0" y="328.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.3" font-weight="800" fill="#94A3B8">Tesseract 5 ben · ~18 MB</text>
+  <text x="357.0" y="342.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.6" font-weight="600" fill="#F8FAFC">4-Split 38.3% CER (61.7%)</text>
+  <text x="357.0" y="355.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#94A3B8">Print 13.45% · Hand 73.15%</text>
+  <rect x="676.0" y="240.0" width="198.0" height="48.0" rx="8" fill="#131F38" stroke="#94A3B8" stroke-width="1.1" opacity="0.96"/>
+  <rect x="680.5" y="247.0" width="2.8" height="34.0" rx="1.4" fill="#94A3B8"/>
+  <text x="689.0" y="256.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.3" font-weight="800" fill="#94A3B8">BanglaT5 247M · ~990 MB</text>
+  <text x="689.0" y="270.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.6" font-weight="600" fill="#F8FAFC">Vashantor 15.9% (84.1%)</text>
+  <text x="689.0" y="283.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#94A3B8">Single-task · CC-BY-NC</text>
+  <rect x="818.0" y="102.0" width="218.0" height="48.0" rx="8" fill="#131F38" stroke="#94A3B8" stroke-width="1.1" opacity="0.96"/>
+  <rect x="822.5" y="109.0" width="2.8" height="34.0" rx="1.4" fill="#94A3B8"/>
+  <text x="831.0" y="118.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.3" font-weight="800" fill="#94A3B8">Server ASR / IndicConf · ~2.4 GB</text>
+  <text x="831.0" y="132.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.6" font-weight="600" fill="#F8FAFC">Studio Ref 13.77% (86.2%)</text>
+  <text x="831.0" y="145.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#94A3B8">Cloud GPU · &gt;100x Ear size</text>
+  <rect x="708.0" y="366.0" width="208.0" height="48.0" rx="8" fill="#131F38" stroke="#F43F5E" stroke-width="1.1" opacity="0.96"/>
+  <rect x="712.5" y="373.0" width="2.8" height="34.0" rx="1.4" fill="#F43F5E"/>
+  <text x="721.0" y="382.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.3" font-weight="800" fill="#F43F5E">Whisper-v3-turbo · ~1,600 MB</text>
+  <text x="721.0" y="396.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.6" font-weight="600" fill="#F8FAFC">Bangla 54.41% CER (45.6%)</text>
+  <text x="721.0" y="409.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#94A3B8">809M FP16 · Devanagari bleed</text>
+  <circle cx="42.0" cy="494.0" r="4.5" fill="#60A5FA"/>
+  <text x="54.0" y="498.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#CBD5E1">Read v2.0</text>
+  <circle cx="132.0" cy="494.0" r="4.5" fill="#F87171"/>
+  <text x="144.0" y="498.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#CBD5E1">Voice v2.0 (Lite/Pro)</text>
+  <circle cx="286.0" cy="494.0" r="4.5" fill="#FBBF24"/>
+  <text x="298.0" y="498.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#CBD5E1">Ear v1.2</text>
+  <circle cx="368.0" cy="494.0" r="4.5" fill="#34D399"/>
+  <text x="380.0" y="498.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#CBD5E1">Sense v2.0 (2x &lt;30 MB)</text>
+  <line x1="538.0" y1="494.0" x2="568.0" y2="494.0" stroke="#34D399" stroke-width="2.6" stroke-dasharray="6,3"/>
+  <text x="576.0" y="498.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" fill="#34D399">Edge Pareto Frontier</text>
+  <polygon points="724.0,489.2 728.8,494.0 724.0,498.8 719.2,494.0" fill="#0D1629" stroke="#94A3B8" stroke-width="1.8"/>
+  <text x="736.0" y="498.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#94A3B8">Server / Legacy Baselines (Published &amp; Measured)</text>
+</svg>

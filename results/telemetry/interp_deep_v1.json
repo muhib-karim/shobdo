@@ -1,0 +1,3679 @@
+{
+  "experiment_id": "EXP-INTERP-001",
+  "mode": "full",
+  "environment": {
+    "platform": "Linux 6.6.159+ (x86_64)",
+    "cpu_count": 2,
+    "python": "3.13.18",
+    "runtime_packages": {
+      "numpy": true,
+      "onnx": false,
+      "onnxruntime": true,
+      "PIL": true
+    }
+  },
+  "onnx_graph_and_weight_audit": {
+    "models_dir": "/content/shobdo/repo/web/models",
+    "expected_count": 7,
+    "audited_count": 7,
+    "missing_files": [],
+    "gates": {
+      "all_7_present": true,
+      "all_under_30mb": true,
+      "zero_conv_integer": true,
+      "max_file_bytes": 26973260,
+      "max_file_mb": 26.97,
+      "total_suite_mb": 96.71,
+      "total_parameters": 77437063,
+      "total_conv_integer": 0,
+      "total_quant_ops": 777
+    },
+    "models": {
+      "voice_v2_lite": {
+        "status": "ok",
+        "family": "voice",
+        "filename": "shobdo-voice-v2-lite-int8.onnx",
+        "quant_strategy": "safe_int8_fp32_dsp",
+        "anatomy": {
+          "file": "shobdo-voice-v2-lite-int8.onnx",
+          "path": "/content/shobdo/repo/web/models/shobdo-voice-v2-lite-int8.onnx",
+          "parser_backend": "pure_python_protobuf",
+          "size_bytes": 9130998,
+          "size_mb": 9.13,
+          "max_edge_bytes": 30000000,
+          "under_30mb": true,
+          "edge_compliant_30mb": true,
+          "headroom_mb": 20.87,
+          "ir_version": 8,
+          "opsets": {
+            "": 17
+          },
+          "node_count": 2297,
+          "op_count": 2297,
+          "unique_op_types": 60,
+          "op_histogram": {
+            "Constant": 710,
+            "Mul": 297,
+            "Add": 161,
+            "Cast": 155,
+            "Unsqueeze": 99,
+            "Slice": 75,
+            "Shape": 63,
+            "Div": 59,
+            "Gather": 59,
+            "Transpose": 54,
+            "Concat": 50,
+            "DynamicQuantizeLinear": 49,
+            "MatMulInteger": 49,
+            "Reshape": 41,
+            "Sub": 36,
+            "Where": 29,
+            "Conv": 26,
+            "MatMul": 23,
+            "ConstantOfShape": 22,
+            "LayerNormalization": 22,
+            "Sqrt": 21,
+            "Clip": 20,
+            "Erf": 18,
+            "Squeeze": 18,
+            "Equal": 10,
+            "ReduceSum": 9,
+            "Exp": 7,
+            "IsNaN": 6,
+            "Pad": 6,
+            "Sin": 6,
+            "Softmax": 6,
+            "Split": 6,
+            "Tanh": 6,
+            "Cos": 5,
+            "GatherElements": 5,
+            "Range": 5,
+            "And": 4,
+            "ConvTranspose": 4,
+            "Less": 4,
+            "Log": 4,
+            "Mod": 4,
+            "Not": 4,
+            "Pow": 4,
+            "CumSum": 3,
+            "Flatten": 3,
+            "Floor": 3,
+            "Greater": 3,
+            "Min": 3,
+            "Xor": 3,
+            "AveragePool": 2,
+            "Or": 2,
+            "RandomNormalLike": 2,
+            "Reciprocal": 2,
+            "ReduceMean": 2,
+            "Round": 2,
+            "Sigmoid": 2,
+            "Abs": 1,
+            "Expand": 1,
+            "LessOrEqual": 1,
+            "Resize": 1
+          },
+          "initializer_count": 287,
+          "parameter_count": 3967071,
+          "parameter_bytes": 4609449,
+          "parameter_bytes_pct": 50.48,
+          "constant_tensor_count": 710,
+          "constant_tensor_params": 1010069,
+          "constant_tensor_bytes": 4042317,
+          "constant_tensor_bytes_pct": 44.27,
+          "total_tensor_bytes": 8651766,
+          "graph_overhead_bytes": 479232,
+          "graph_overhead_pct": 5.25,
+          "precision_breakdown": {
+            "FP32": {
+              "tensors": 189,
+              "params": 214126,
+              "bytes": 856504,
+              "pct_params": 5.4,
+              "pct_bytes": 18.58
+            },
+            "INT8": {
+              "tensors": 0,
+              "params": 0,
+              "bytes": 0,
+              "pct_params": 0.0,
+              "pct_bytes": 0.0
+            },
+            "UINT8": {
+              "tensors": 98,
+              "params": 3752945,
+              "bytes": 3752945,
+              "pct_params": 94.6,
+              "pct_bytes": 81.42
+            },
+            "INT64": {
+              "tensors": 0,
+              "params": 0,
+              "bytes": 0,
+              "pct_params": 0.0,
+              "pct_bytes": 0.0
+            }
+          },
+          "conv_integer_count": 0,
+          "zero_conv_integer": true,
+          "quant_op_counts": {
+            "qlinear_ops": 0,
+            "qlinear_breakdown": {},
+            "dynamic_quantize_linear": 49,
+            "matmul_integer": 49,
+            "quantize_linear": 0,
+            "dequantize_linear": 0,
+            "conv_integer": 0,
+            "matmul_nbits": 0,
+            "total_quant_ops": 98
+          },
+          "dsp_fp32_node_count": 6,
+          "dsp_fp32_nodes_sample": [
+            "/flap_gate/Add",
+            "/flap_gate/MatMul",
+            "/harmonic/Add",
+            "/harmonic/MatMul",
+            "/noise/Add",
+            "/noise/MatMul"
+          ],
+          "inputs": [
+            "tokens",
+            "weight",
+            "voice",
+            "speed",
+            "pitch_shift",
+            "pitch_range"
+          ],
+          "outputs": [
+            "audio",
+            "durations"
+          ]
+        },
+        "weight_profile_summary": {
+          "mean_excess_kurtosis": 1.422,
+          "median_excess_kurtosis": 0.0784,
+          "max_excess_kurtosis": 104.7652,
+          "mean_outlier_ratio": 5.3435,
+          "max_outlier_ratio": 41.825,
+          "mean_dynamic_range_db": 46.58,
+          "max_dynamic_range_db": 137.1,
+          "mean_effective_rank_pct": 83.41,
+          "min_effective_rank_pct": 0.0,
+          "max_effective_rank_pct": 100.0,
+          "layers_exceeding_int8_ceiling": 23,
+          "sensitivity_counts": {
+            "fp32_recommended": 12,
+            "int8_sensitive": 26,
+            "int8_safe": 57
+          },
+          "top_outlier_layers": [
+            {
+              "layer": "onnx::MatMul_2755_quantized",
+              "shape": [
+                192,
+                3
+              ],
+              "excess_kurtosis": 8.8347,
+              "outlier_ratio_p999_to_median": 41.825,
+              "dynamic_range_db": 42.98,
+              "effective_rank_pct": 56.6,
+              "quantization_sensitivity": "fp32_recommended"
+            },
+            {
+              "layer": "onnx::MatMul_2791",
+              "shape": [
+                192,
+                98
+              ],
+              "excess_kurtosis": 5.8517,
+              "outlier_ratio_p999_to_median": 11.1516,
+              "dynamic_range_db": 60.61,
+              "effective_rank_pct": 71.8,
+              "quantization_sensitivity": "int8_sensitive"
+            },
+            {
+              "layer": "onnx::MatMul_2788_quantized",
+              "shape": [
+                640,
+                192
+              ],
+              "excess_kurtosis": 3.0979,
+              "outlier_ratio_p999_to_median": 10.0,
+              "dynamic_range_db": 42.73,
+              "effective_rank_pct": 70.1,
+              "quantization_sensitivity": "int8_sensitive"
+            },
+            {
+              "layer": "onnx::MatMul_2819",
+              "shape": [
+                192,
+                36
+              ],
+              "excess_kurtosis": 2.8973,
+              "outlier_ratio_p999_to_median": 9.7576,
+              "dynamic_range_db": 57.23,
+              "effective_rank_pct": 87.9,
+              "quantization_sensitivity": "int8_sensitive"
+            },
+            {
+              "layer": "model.acoustic_stack.blocks.4.depthwise.weight",
+              "shape": [
+                192,
+                1,
+                7
+              ],
+              "excess_kurtosis": 1.6985,
+              "outlier_ratio_p999_to_median": 8.4892,
+              "dynamic_range_db": 55.68,
+              "effective_rank_pct": 68.0,
+              "quantization_sensitivity": "int8_sensitive"
+            }
+          ]
+        },
+        "weight_profile_meta": {
+          "layer_count": 95,
+          "matrix_layer_count": 95,
+          "int8_theoretical_ceiling_db": 48.16
+        },
+        "fp32_vs_quantized_contrast": {
+          "fp32_retained_layers": {
+            "count": 46,
+            "mean_excess_kurtosis": 2.2605,
+            "max_excess_kurtosis": 104.7652,
+            "mean_outlier_ratio": 4.2242,
+            "max_outlier_ratio": 11.1516,
+            "mean_dynamic_range_db": 50.75,
+            "max_dynamic_range_db": 137.1,
+            "mean_effective_rank_pct": 83.32
+          },
+          "quantized_layers": {
+            "count": 49,
+            "mean_excess_kurtosis": 0.6347,
+            "max_excess_kurtosis": 8.8347,
+            "mean_outlier_ratio": 6.3942,
+            "max_outlier_ratio": 41.825,
+            "mean_dynamic_range_db": 42.66,
+            "max_dynamic_range_db": 45.44,
+            "mean_effective_rank_pct": 83.49
+          }
+        },
+        "top_outlier_layers": [
+          {
+            "layer": "onnx::MatMul_2755_quantized",
+            "shape": [
+              192,
+              3
+            ],
+            "excess_kurtosis": 8.8347,
+            "outlier_ratio_p999_to_median": 41.825,
+            "dynamic_range_db": 42.98,
+            "effective_rank_pct": 56.6,
+            "quantization_sensitivity": "fp32_recommended"
+          },
+          {
+            "layer": "onnx::MatMul_2791",
+            "shape": [
+              192,
+              98
+            ],
+            "excess_kurtosis": 5.8517,
+            "outlier_ratio_p999_to_median": 11.1516,
+            "dynamic_range_db": 60.61,
+            "effective_rank_pct": 71.8,
+            "quantization_sensitivity": "int8_sensitive"
+          },
+          {
+            "layer": "onnx::MatMul_2788_quantized",
+            "shape": [
+              640,
+              192
+            ],
+            "excess_kurtosis": 3.0979,
+            "outlier_ratio_p999_to_median": 10.0,
+            "dynamic_range_db": 42.73,
+            "effective_rank_pct": 70.1,
+            "quantization_sensitivity": "int8_sensitive"
+          },
+          {
+            "layer": "onnx::MatMul_2819",
+            "shape": [
+              192,
+              36
+            ],
+            "excess_kurtosis": 2.8973,
+            "outlier_ratio_p999_to_median": 9.7576,
+            "dynamic_range_db": 57.23,
+            "effective_rank_pct": 87.9,
+            "quantization_sensitivity": "int8_sensitive"
+          },
+          {
+            "layer": "model.acoustic_stack.blocks.4.depthwise.weight",
+            "shape": [
+              192,
+              1,
+              7
+            ],
+            "excess_kurtosis": 1.6985,
+            "outlier_ratio_p999_to_median": 8.4892,
+            "dynamic_range_db": 55.68,
+            "effective_rank_pct": 68.0,
+            "quantization_sensitivity": "int8_sensitive"
+          }
+        ]
+      },
+      "voice_v2_pro": {
+        "status": "ok",
+        "family": "voice",
+        "filename": "shobdo-voice-v2-pro-int8.onnx",
+        "quant_strategy": "safe_int8_fp32_dsp",
+        "anatomy": {
+          "file": "shobdo-voice-v2-pro-int8.onnx",
+          "path": "/content/shobdo/repo/web/models/shobdo-voice-v2-pro-int8.onnx",
+          "parser_backend": "pure_python_protobuf",
+          "size_bytes": 9947394,
+          "size_mb": 9.95,
+          "max_edge_bytes": 30000000,
+          "under_30mb": true,
+          "edge_compliant_30mb": true,
+          "headroom_mb": 20.05,
+          "ir_version": 8,
+          "opsets": {
+            "": 17
+          },
+          "node_count": 2833,
+          "op_count": 2833,
+          "unique_op_types": 60,
+          "op_histogram": {
+            "Constant": 917,
+            "Mul": 334,
+            "Cast": 202,
+            "Add": 160,
+            "Unsqueeze": 150,
+            "Slice": 100,
+            "Shape": 89,
+            "Concat": 80,
+            "Transpose": 73,
+            "Gather": 70,
+            "Reshape": 61,
+            "Div": 55,
+            "DynamicQuantizeLinear": 51,
+            "MatMulInteger": 51,
+            "Sub": 46,
+            "Where": 39,
+            "Sqrt": 36,
+            "MatMul": 33,
+            "Squeeze": 33,
+            "LayerNormalization": 27,
+            "Conv": 23,
+            "ConstantOfShape": 22,
+            "Clip": 19,
+            "Erf": 14,
+            "IsNaN": 11,
+            "Softmax": 11,
+            "Split": 11,
+            "Equal": 10,
+            "Exp": 7,
+            "Sin": 7,
+            "Cos": 6,
+            "Pad": 6,
+            "Range": 6,
+            "GatherElements": 5,
+            "And": 4,
+            "ConvTranspose": 4,
+            "Less": 4,
+            "Log": 4,
+            "Mod": 4,
+            "Not": 4,
+            "Pow": 4,
+            "CumSum": 3,
+            "Flatten": 3,
+            "Floor": 3,
+            "Greater": 3,
+            "Min": 3,
+            "ReduceSum": 3,
+            "Xor": 3,
+            "AveragePool": 2,
+            "Or": 2,
+            "RandomNormalLike": 2,
+            "Reciprocal": 2,
+            "ReduceMean": 2,
+            "Round": 2,
+            "Sigmoid": 2,
+            "Abs": 1,
+            "Expand": 1,
+            "LessOrEqual": 1,
+            "Resize": 1,
+            "Tanh": 1
+          },
+          "initializer_count": 299,
+          "parameter_count": 4638067,
+          "parameter_bytes": 5275123,
+          "parameter_bytes_pct": 53.03,
+          "constant_tensor_count": 917,
+          "constant_tensor_params": 1010309,
+          "constant_tensor_bytes": 4044125,
+          "constant_tensor_bytes_pct": 40.66,
+          "total_tensor_bytes": 9319248,
+          "graph_overhead_bytes": 628146,
+          "graph_overhead_pct": 6.31,
+          "precision_breakdown": {
+            "FP32": {
+              "tensors": 197,
+              "params": 212352,
+              "bytes": 849408,
+              "pct_params": 4.58,
+              "pct_bytes": 16.1
+            },
+            "INT8": {
+              "tensors": 0,
+              "params": 0,
+              "bytes": 0,
+              "pct_params": 0.0,
+              "pct_bytes": 0.0
+            },
+            "UINT8": {
+              "tensors": 102,
+              "params": 4425715,
+              "bytes": 4425715,
+              "pct_params": 95.42,
+              "pct_bytes": 83.9
+            },
+            "INT64": {
+              "tensors": 0,
+              "params": 0,
+              "bytes": 0,
+              "pct_params": 0.0,
+              "pct_bytes": 0.0
+            }
+          },
+          "conv_integer_count": 0,
+          "zero_conv_integer": true,
+          "quant_op_counts": {
+            "qlinear_ops": 0,
+            "qlinear_breakdown": {},
+            "dynamic_quantize_linear": 51,
+            "matmul_integer": 51,
+            "quantize_linear": 0,
+            "dequantize_linear": 0,
+            "conv_integer": 0,
+            "matmul_nbits": 0,
+            "total_quant_ops": 102
+          },
+          "dsp_fp32_node_count": 6,
+          "dsp_fp32_nodes_sample": [
+            "/flap_gate/Add",
+            "/flap_gate/MatMul",
+            "/harmonic/Add",
+            "/harmonic/MatMul",
+            "/noise/Add",
+            "/noise/MatMul"
+          ],
+          "inputs": [
+            "tokens",
+            "weight",
+            "voice",
+            "speed",
+            "pitch_shift",
+            "pitch_range"
+          ],
+          "outputs": [
+            "audio",
+            "durations"
+          ]
+        },
+        "weight_profile_summary": {
+          "mean_excess_kurtosis": 1.4526,
+          "median_excess_kurtosis": 0.0631,
+          "max_excess_kurtosis": 104.7652,
+          "mean_outlier_ratio": 5.1321,
+          "max_outlier_ratio": 32.125,
+          "mean_dynamic_range_db": 46.18,
+          "max_dynamic_range_db": 137.1,
+          "mean_effective_rank_pct": 83.4,
+          "min_effective_rank_pct": 0.0,
+          "max_effective_rank_pct": 100.0,
+          "layers_exceeding_int8_ceiling": 20,
+          "sensitivity_counts": {
+            "fp32_recommended": 13,
+            "int8_sensitive": 21,
+            "int8_safe": 60
+          },
+          "top_outlier_layers": [
+            {
+              "layer": "onnx::MatMul_3394_quantized",
+              "shape": [
+                192,
+                3
+              ],
+              "excess_kurtosis": 7.0991,
+              "outlier_ratio_p999_to_median": 32.125,
+              "dynamic_range_db": 42.92,
+              "effective_rank_pct": 57.2,
+              "quantization_sensitivity": "fp32_recommended"
+            },
+            {
+              "layer": "onnx::MatMul_3520_quantized",
+              "shape": [
+                192,
+                192
+              ],
+              "excess_kurtosis": 16.0029,
+              "outlier_ratio_p999_to_median": 20.0,
+              "dynamic_range_db": 42.14,
+              "effective_rank_pct": 31.5,
+              "quantization_sensitivity": "fp32_recommended"
+            },
+            {
+              "layer": "onnx::MatMul_3521",
+              "shape": [
+                192,
+                98
+              ],
+              "excess_kurtosis": 5.9633,
+              "outlier_ratio_p999_to_median": 11.283,
+              "dynamic_range_db": 61.89,
+              "effective_rank_pct": 72.9,
+              "quantization_sensitivity": "int8_sensitive"
+            },
+            {
+              "layer": "onnx::MatMul_3549",
+              "shape": [
+                192,
+                36
+              ],
+              "excess_kurtosis": 2.8561,
+              "outlier_ratio_p999_to_median": 9.7014,
+              "dynamic_range_db": 56.93,
+              "effective_rank_pct": 88.4,
+              "quantization_sensitivity": "int8_sensitive"
+            },
+            {
+              "layer": "onnx::MatMul_3516_quantized",
+              "shape": [
+                640,
+                192
+              ],
+              "excess_kurtosis": 3.029,
+              "outlier_ratio_p999_to_median": 9.4286,
+              "dynamic_range_db": 42.54,
+              "effective_rank_pct": 69.9,
+              "quantization_sensitivity": "int8_sensitive"
+            }
+          ]
+        },
+        "weight_profile_meta": {
+          "layer_count": 94,
+          "matrix_layer_count": 94,
+          "int8_theoretical_ceiling_db": 48.16
+        },
+        "fp32_vs_quantized_contrast": {
+          "fp32_retained_layers": {
+            "count": 43,
+            "mean_excess_kurtosis": 2.1387,
+            "max_excess_kurtosis": 104.7652,
+            "mean_outlier_ratio": 3.6747,
+            "max_outlier_ratio": 11.283,
+            "mean_dynamic_range_db": 50.43,
+            "max_dynamic_range_db": 137.1,
+            "mean_effective_rank_pct": 83.78
+          },
+          "quantized_layers": {
+            "count": 51,
+            "mean_excess_kurtosis": 0.8741,
+            "max_excess_kurtosis": 16.0029,
+            "mean_outlier_ratio": 6.361,
+            "max_outlier_ratio": 32.125,
+            "mean_dynamic_range_db": 42.59,
+            "max_dynamic_range_db": 45.34,
+            "mean_effective_rank_pct": 83.07
+          }
+        },
+        "top_outlier_layers": [
+          {
+            "layer": "onnx::MatMul_3394_quantized",
+            "shape": [
+              192,
+              3
+            ],
+            "excess_kurtosis": 7.0991,
+            "outlier_ratio_p999_to_median": 32.125,
+            "dynamic_range_db": 42.92,
+            "effective_rank_pct": 57.2,
+            "quantization_sensitivity": "fp32_recommended"
+          },
+          {
+            "layer": "onnx::MatMul_3520_quantized",
+            "shape": [
+              192,
+              192
+            ],
+            "excess_kurtosis": 16.0029,
+            "outlier_ratio_p999_to_median": 20.0,
+            "dynamic_range_db": 42.14,
+            "effective_rank_pct": 31.5,
+            "quantization_sensitivity": "fp32_recommended"
+          },
+          {
+            "layer": "onnx::MatMul_3521",
+            "shape": [
+              192,
+              98
+            ],
+            "excess_kurtosis": 5.9633,
+            "outlier_ratio_p999_to_median": 11.283,
+            "dynamic_range_db": 61.89,
+            "effective_rank_pct": 72.9,
+            "quantization_sensitivity": "int8_sensitive"
+          },
+          {
+            "layer": "onnx::MatMul_3549",
+            "shape": [
+              192,
+              36
+            ],
+            "excess_kurtosis": 2.8561,
+            "outlier_ratio_p999_to_median": 9.7014,
+            "dynamic_range_db": 56.93,
+            "effective_rank_pct": 88.4,
+            "quantization_sensitivity": "int8_sensitive"
+          },
+          {
+            "layer": "onnx::MatMul_3516_quantized",
+            "shape": [
+              640,
+              192
+            ],
+            "excess_kurtosis": 3.029,
+            "outlier_ratio_p999_to_median": 9.4286,
+            "dynamic_range_db": 42.54,
+            "effective_rank_pct": 69.9,
+            "quantization_sensitivity": "int8_sensitive"
+          }
+        ]
+      },
+      "sense_v2_encoder": {
+        "status": "ok",
+        "family": "sense",
+        "filename": "shobdo-sense-encoder-int8.onnx",
+        "quant_strategy": "pure_int8_looped",
+        "anatomy": {
+          "file": "shobdo-sense-encoder-int8.onnx",
+          "path": "/content/shobdo/repo/web/models/shobdo-sense-encoder-int8.onnx",
+          "parser_backend": "pure_python_protobuf",
+          "size_bytes": 21157960,
+          "size_mb": 21.16,
+          "max_edge_bytes": 30000000,
+          "under_30mb": true,
+          "edge_compliant_30mb": true,
+          "headroom_mb": 8.84,
+          "ir_version": 8,
+          "opsets": {
+            "": 17
+          },
+          "node_count": 4770,
+          "op_count": 4770,
+          "unique_op_types": 22,
+          "op_histogram": {
+            "Constant": 1721,
+            "Mul": 667,
+            "Unsqueeze": 347,
+            "Slice": 240,
+            "Add": 225,
+            "Gather": 225,
+            "Shape": 200,
+            "Concat": 160,
+            "Transpose": 136,
+            "Cast": 113,
+            "MatMulInteger": 113,
+            "Reshape": 112,
+            "DynamicQuantizeLinear": 98,
+            "Div": 73,
+            "Pow": 49,
+            "ReduceMean": 49,
+            "Sqrt": 49,
+            "Sub": 49,
+            "Conv": 48,
+            "MatMul": 48,
+            "Erf": 24,
+            "Softmax": 24
+          },
+          "initializer_count": 165,
+          "parameter_count": 19087360,
+          "parameter_bytes": 19601920,
+          "parameter_bytes_pct": 92.65,
+          "constant_tensor_count": 1721,
+          "constant_tensor_params": 132791,
+          "constant_tensor_bytes": 537044,
+          "constant_tensor_bytes_pct": 2.54,
+          "total_tensor_bytes": 20138964,
+          "graph_overhead_bytes": 1018996,
+          "graph_overhead_pct": 4.82,
+          "precision_breakdown": {
+            "FP32": {
+              "tensors": 83,
+              "params": 171520,
+              "bytes": 686080,
+              "pct_params": 0.9,
+              "pct_bytes": 3.5
+            },
+            "INT8": {
+              "tensors": 0,
+              "params": 0,
+              "bytes": 0,
+              "pct_params": 0.0,
+              "pct_bytes": 0.0
+            },
+            "UINT8": {
+              "tensors": 82,
+              "params": 18915840,
+              "bytes": 18915840,
+              "pct_params": 99.1,
+              "pct_bytes": 96.5
+            },
+            "INT64": {
+              "tensors": 0,
+              "params": 0,
+              "bytes": 0,
+              "pct_params": 0.0,
+              "pct_bytes": 0.0
+            }
+          },
+          "conv_integer_count": 0,
+          "zero_conv_integer": true,
+          "quant_op_counts": {
+            "qlinear_ops": 0,
+            "qlinear_breakdown": {},
+            "dynamic_quantize_linear": 98,
+            "matmul_integer": 113,
+            "quantize_linear": 0,
+            "dequantize_linear": 0,
+            "conv_integer": 0,
+            "matmul_nbits": 0,
+            "total_quant_ops": 211
+          },
+          "dsp_fp32_node_count": 0,
+          "dsp_fp32_nodes_sample": [],
+          "inputs": [
+            "src_ids",
+            "src_feats",
+            "src_mask"
+          ],
+          "outputs": [
+            "cross_k_0",
+            "cross_v_0",
+            "cross_k_1",
+            "cross_v_1",
+            "cross_k_2",
+            "cross_v_2",
+            "cross_k_3",
+            "cross_v_3",
+            "cross_k_4",
+            "cross_v_4",
+            "cross_k_5",
+            "cross_v_5",
+            "cross_k_6",
+            "cross_v_6",
+            "cross_k_7",
+            "cross_v_7"
+          ]
+        },
+        "weight_profile_summary": {
+          "mean_excess_kurtosis": -0.1681,
+          "median_excess_kurtosis": -0.0927,
+          "max_excess_kurtosis": 0.7892,
+          "mean_outlier_ratio": 4.4324,
+          "max_outlier_ratio": 6.2173,
+          "mean_dynamic_range_db": 46.28,
+          "max_dynamic_range_db": 51.74,
+          "mean_effective_rank_pct": 87.87,
+          "min_effective_rank_pct": 72.0,
+          "max_effective_rank_pct": 100.0,
+          "layers_exceeding_int8_ceiling": 16,
+          "sensitivity_counts": {
+            "fp32_recommended": 0,
+            "int8_sensitive": 16,
+            "int8_safe": 42
+          },
+          "top_outlier_layers": [
+            {
+              "layer": "onnx::MatMul_6309_quantized",
+              "shape": [
+                512,
+                384
+              ],
+              "excess_kurtosis": 0.7892,
+              "outlier_ratio_p999_to_median": 6.2173,
+              "dynamic_range_db": 49.47,
+              "effective_rank_pct": 78.9,
+              "quantization_sensitivity": "int8_sensitive"
+            },
+            {
+              "layer": "onnx::MatMul_6318_quantized",
+              "shape": [
+                512,
+                384
+              ],
+              "excess_kurtosis": 0.6541,
+              "outlier_ratio_p999_to_median": 6.1016,
+              "dynamic_range_db": 48.35,
+              "effective_rank_pct": 82.9,
+              "quantization_sensitivity": "int8_sensitive"
+            },
+            {
+              "layer": "onnx::MatMul_6327_quantized",
+              "shape": [
+                512,
+                384
+              ],
+              "excess_kurtosis": 0.621,
+              "outlier_ratio_p999_to_median": 5.9323,
+              "dynamic_range_db": 49.45,
+              "effective_rank_pct": 72.0,
+              "quantization_sensitivity": "int8_sensitive"
+            },
+            {
+              "layer": "onnx::MatMul_6306_quantized",
+              "shape": [
+                512,
+                384
+              ],
+              "excess_kurtosis": 0.5337,
+              "outlier_ratio_p999_to_median": 5.8528,
+              "dynamic_range_db": 47.53,
+              "effective_rank_pct": 83.9,
+              "quantization_sensitivity": "int8_safe"
+            },
+            {
+              "layer": "onnx::MatMul_6315_quantized",
+              "shape": [
+                512,
+                384
+              ],
+              "excess_kurtosis": 0.5039,
+              "outlier_ratio_p999_to_median": 5.8438,
+              "dynamic_range_db": 49.35,
+              "effective_rank_pct": 79.9,
+              "quantization_sensitivity": "int8_sensitive"
+            }
+          ]
+        },
+        "weight_profile_meta": {
+          "layer_count": 58,
+          "matrix_layer_count": 58,
+          "int8_theoretical_ceiling_db": 48.16
+        },
+        "fp32_vs_quantized_contrast": {
+          "fp32_retained_layers": {
+            "count": 17,
+            "mean_excess_kurtosis": -0.8337,
+            "max_excess_kurtosis": 0.1216,
+            "mean_outlier_ratio": 2.907,
+            "max_outlier_ratio": 4.9148,
+            "mean_dynamic_range_db": 43.2,
+            "max_dynamic_range_db": 51.74,
+            "mean_effective_rank_pct": 99.49
+          },
+          "quantized_layers": {
+            "count": 41,
+            "mean_excess_kurtosis": 0.1079,
+            "max_excess_kurtosis": 0.7892,
+            "mean_outlier_ratio": 5.0649,
+            "max_outlier_ratio": 6.2173,
+            "mean_dynamic_range_db": 47.56,
+            "max_dynamic_range_db": 51.73,
+            "mean_effective_rank_pct": 83.05
+          }
+        },
+        "top_outlier_layers": [
+          {
+            "layer": "onnx::MatMul_6309_quantized",
+            "shape": [
+              512,
+              384
+            ],
+            "excess_kurtosis": 0.7892,
+            "outlier_ratio_p999_to_median": 6.2173,
+            "dynamic_range_db": 49.47,
+            "effective_rank_pct": 78.9,
+            "quantization_sensitivity": "int8_sensitive"
+          },
+          {
+            "layer": "onnx::MatMul_6318_quantized",
+            "shape": [
+              512,
+              384
+            ],
+            "excess_kurtosis": 0.6541,
+            "outlier_ratio_p999_to_median": 6.1016,
+            "dynamic_range_db": 48.35,
+            "effective_rank_pct": 82.9,
+            "quantization_sensitivity": "int8_sensitive"
+          },
+          {
+            "layer": "onnx::MatMul_6327_quantized",
+            "shape": [
+              512,
+              384
+            ],
+            "excess_kurtosis": 0.621,
+            "outlier_ratio_p999_to_median": 5.9323,
+            "dynamic_range_db": 49.45,
+            "effective_rank_pct": 72.0,
+            "quantization_sensitivity": "int8_sensitive"
+          },
+          {
+            "layer": "onnx::MatMul_6306_quantized",
+            "shape": [
+              512,
+              384
+            ],
+            "excess_kurtosis": 0.5337,
+            "outlier_ratio_p999_to_median": 5.8528,
+            "dynamic_range_db": 47.53,
+            "effective_rank_pct": 83.9,
+            "quantization_sensitivity": "int8_safe"
+          },
+          {
+            "layer": "onnx::MatMul_6315_quantized",
+            "shape": [
+              512,
+              384
+            ],
+            "excess_kurtosis": 0.5039,
+            "outlier_ratio_p999_to_median": 5.8438,
+            "dynamic_range_db": 49.35,
+            "effective_rank_pct": 79.9,
+            "quantization_sensitivity": "int8_sensitive"
+          }
+        ]
+      },
+      "sense_v2_decoder": {
+        "status": "ok",
+        "family": "sense",
+        "filename": "shobdo-sense-decoder-int8.onnx",
+        "quant_strategy": "pure_int8_tied_emb",
+        "anatomy": {
+          "file": "shobdo-sense-decoder-int8.onnx",
+          "path": "/content/shobdo/repo/web/models/shobdo-sense-decoder-int8.onnx",
+          "parser_backend": "pure_python_protobuf",
+          "size_bytes": 26973260,
+          "size_mb": 26.97,
+          "max_edge_bytes": 30000000,
+          "under_30mb": true,
+          "edge_compliant_30mb": true,
+          "headroom_mb": 3.03,
+          "ir_version": 8,
+          "opsets": {
+            "": 17
+          },
+          "node_count": 2287,
+          "op_count": 2287,
+          "unique_op_types": 21,
+          "op_histogram": {
+            "Constant": 774,
+            "Mul": 334,
+            "Unsqueeze": 168,
+            "Shape": 128,
+            "Gather": 118,
+            "Concat": 96,
+            "Add": 89,
+            "Slice": 80,
+            "Cast": 75,
+            "MatMulInteger": 73,
+            "Transpose": 65,
+            "Reshape": 64,
+            "DynamicQuantizeLinear": 49,
+            "MatMul": 32,
+            "Div": 25,
+            "Pow": 25,
+            "ReduceMean": 25,
+            "Sqrt": 25,
+            "Sub": 18,
+            "Softmax": 16,
+            "Tanh": 8
+          },
+          "initializer_count": 245,
+          "parameter_count": 26325505,
+          "parameter_bytes": 26511368,
+          "parameter_bytes_pct": 98.29,
+          "constant_tensor_count": 774,
+          "constant_tensor_params": 25348,
+          "constant_tensor_bytes": 103980,
+          "constant_tensor_bytes_pct": 0.39,
+          "total_tensor_bytes": 26615348,
+          "graph_overhead_bytes": 357912,
+          "graph_overhead_pct": 1.33,
+          "precision_breakdown": {
+            "FP32": {
+              "tensors": 98,
+              "params": 61952,
+              "bytes": 247808,
+              "pct_params": 0.24,
+              "pct_bytes": 0.93
+            },
+            "INT8": {
+              "tensors": 0,
+              "params": 0,
+              "bytes": 0,
+              "pct_params": 0.0,
+              "pct_bytes": 0.0
+            },
+            "UINT8": {
+              "tensors": 146,
+              "params": 26263552,
+              "bytes": 26263552,
+              "pct_params": 99.76,
+              "pct_bytes": 99.07
+            },
+            "INT64": {
+              "tensors": 1,
+              "params": 1,
+              "bytes": 8,
+              "pct_params": 0.0,
+              "pct_bytes": 0.0
+            }
+          },
+          "conv_integer_count": 0,
+          "zero_conv_integer": true,
+          "quant_op_counts": {
+            "qlinear_ops": 0,
+            "qlinear_breakdown": {},
+            "dynamic_quantize_linear": 49,
+            "matmul_integer": 73,
+            "quantize_linear": 0,
+            "dequantize_linear": 0,
+            "conv_integer": 0,
+            "matmul_nbits": 0,
+            "total_quant_ops": 122
+          },
+          "dsp_fp32_node_count": 0,
+          "dsp_fp32_nodes_sample": [],
+          "inputs": [
+            "token_id",
+            "step_pos",
+            "src_mask",
+            "cross_k_0",
+            "cross_v_0",
+            "cross_k_1",
+            "cross_v_1",
+            "cross_k_2",
+            "cross_v_2",
+            "cross_k_3",
+            "cross_v_3",
+            "cross_k_4",
+            "cross_v_4",
+            "cross_k_5",
+            "cross_v_5",
+            "cross_k_6",
+            "cross_v_6",
+            "cross_k_7",
+            "cross_v_7",
+            "past_k_0",
+            "past_v_0",
+            "past_k_1",
+            "past_v_1",
+            "past_k_2",
+            "past_v_2",
+            "past_k_3",
+            "past_v_3",
+            "past_k_4",
+            "past_v_4",
+            "past_k_5",
+            "past_v_5",
+            "past_k_6",
+            "past_v_6",
+            "past_k_7",
+            "past_v_7"
+          ],
+          "outputs": [
+            "logits",
+            "present_k_0",
+            "present_v_0",
+            "present_k_1",
+            "present_v_1",
+            "present_k_2",
+            "present_v_2",
+            "present_k_3",
+            "present_v_3",
+            "present_k_4",
+            "present_v_4",
+            "present_k_5",
+            "present_v_5",
+            "present_k_6",
+            "present_v_6",
+            "present_k_7",
+            "present_v_7"
+          ]
+        },
+        "weight_profile_summary": {
+          "mean_excess_kurtosis": 6.2195,
+          "median_excess_kurtosis": 0.5751,
+          "max_excess_kurtosis": 76.6979,
+          "mean_outlier_ratio": 7.4603,
+          "max_outlier_ratio": 13.8814,
+          "mean_dynamic_range_db": 52.56,
+          "max_dynamic_range_db": 61.93,
+          "mean_effective_rank_pct": 81.93,
+          "min_effective_rank_pct": 71.5,
+          "max_effective_rank_pct": 89.6,
+          "layers_exceeding_int8_ceiling": 44,
+          "sensitivity_counts": {
+            "fp32_recommended": 18,
+            "int8_sensitive": 27,
+            "int8_safe": 28
+          },
+          "top_outlier_layers": [
+            {
+              "layer": "onnx::MatMul_2931_quantized",
+              "shape": [
+                384,
+                512
+              ],
+              "excess_kurtosis": 22.954,
+              "outlier_ratio_p999_to_median": 13.8814,
+              "dynamic_range_db": 58.56,
+              "effective_rank_pct": 74.8,
+              "quantization_sensitivity": "fp32_recommended"
+            },
+            {
+              "layer": "onnx::MatMul_2986_quantized",
+              "shape": [
+                1024,
+                512
+              ],
+              "excess_kurtosis": 76.6979,
+              "outlier_ratio_p999_to_median": 13.7042,
+              "dynamic_range_db": 61.93,
+              "effective_rank_pct": 83.4,
+              "quantization_sensitivity": "fp32_recommended"
+            },
+            {
+              "layer": "onnx::MatMul_2790_quantized",
+              "shape": [
+                384,
+                512
+              ],
+              "excess_kurtosis": 23.3531,
+              "outlier_ratio_p999_to_median": 13.635,
+              "dynamic_range_db": 60.07,
+              "effective_rank_pct": 78.7,
+              "quantization_sensitivity": "fp32_recommended"
+            },
+            {
+              "layer": "onnx::MatMul_2837_quantized",
+              "shape": [
+                384,
+                512
+              ],
+              "excess_kurtosis": 31.632,
+              "outlier_ratio_p999_to_median": 13.3721,
+              "dynamic_range_db": 59.66,
+              "effective_rank_pct": 77.9,
+              "quantization_sensitivity": "fp32_recommended"
+            },
+            {
+              "layer": "onnx::MatMul_2795_quantized",
+              "shape": [
+                384,
+                512
+              ],
+              "excess_kurtosis": 22.1787,
+              "outlier_ratio_p999_to_median": 13.1293,
+              "dynamic_range_db": 60.17,
+              "effective_rank_pct": 80.2,
+              "quantization_sensitivity": "fp32_recommended"
+            }
+          ]
+        },
+        "weight_profile_meta": {
+          "layer_count": 73,
+          "matrix_layer_count": 73,
+          "int8_theoretical_ceiling_db": 48.16
+        },
+        "fp32_vs_quantized_contrast": {
+          "fp32_retained_layers": {
+            "count": 0,
+            "mean_excess_kurtosis": null,
+            "max_excess_kurtosis": null,
+            "mean_outlier_ratio": null,
+            "max_outlier_ratio": null,
+            "mean_dynamic_range_db": null,
+            "max_dynamic_range_db": null,
+            "mean_effective_rank_pct": null
+          },
+          "quantized_layers": {
+            "count": 73,
+            "mean_excess_kurtosis": 6.2195,
+            "max_excess_kurtosis": 76.6979,
+            "mean_outlier_ratio": 7.4603,
+            "max_outlier_ratio": 13.8814,
+            "mean_dynamic_range_db": 52.56,
+            "max_dynamic_range_db": 61.93,
+            "mean_effective_rank_pct": 81.93
+          }
+        },
+        "top_outlier_layers": [
+          {
+            "layer": "onnx::MatMul_2931_quantized",
+            "shape": [
+              384,
+              512
+            ],
+            "excess_kurtosis": 22.954,
+            "outlier_ratio_p999_to_median": 13.8814,
+            "dynamic_range_db": 58.56,
+            "effective_rank_pct": 74.8,
+            "quantization_sensitivity": "fp32_recommended"
+          },
+          {
+            "layer": "onnx::MatMul_2986_quantized",
+            "shape": [
+              1024,
+              512
+            ],
+            "excess_kurtosis": 76.6979,
+            "outlier_ratio_p999_to_median": 13.7042,
+            "dynamic_range_db": 61.93,
+            "effective_rank_pct": 83.4,
+            "quantization_sensitivity": "fp32_recommended"
+          },
+          {
+            "layer": "onnx::MatMul_2790_quantized",
+            "shape": [
+              384,
+              512
+            ],
+            "excess_kurtosis": 23.3531,
+            "outlier_ratio_p999_to_median": 13.635,
+            "dynamic_range_db": 60.07,
+            "effective_rank_pct": 78.7,
+            "quantization_sensitivity": "fp32_recommended"
+          },
+          {
+            "layer": "onnx::MatMul_2837_quantized",
+            "shape": [
+              384,
+              512
+            ],
+            "excess_kurtosis": 31.632,
+            "outlier_ratio_p999_to_median": 13.3721,
+            "dynamic_range_db": 59.66,
+            "effective_rank_pct": 77.9,
+            "quantization_sensitivity": "fp32_recommended"
+          },
+          {
+            "layer": "onnx::MatMul_2795_quantized",
+            "shape": [
+              384,
+              512
+            ],
+            "excess_kurtosis": 22.1787,
+            "outlier_ratio_p999_to_median": 13.1293,
+            "dynamic_range_db": 60.17,
+            "effective_rank_pct": 80.2,
+            "quantization_sensitivity": "fp32_recommended"
+          }
+        ]
+      },
+      "ear_v12_fc22": {
+        "status": "ok",
+        "family": "ear",
+        "filename": "shobdo-ear-fc22-int8.onnx",
+        "quant_strategy": "selective_int8_causal",
+        "anatomy": {
+          "file": "shobdo-ear-fc22-int8.onnx",
+          "path": "/content/shobdo/repo/web/models/shobdo-ear-fc22-int8.onnx",
+          "parser_backend": "pure_python_protobuf",
+          "size_bytes": 23305558,
+          "size_mb": 23.31,
+          "max_edge_bytes": 30000000,
+          "under_30mb": true,
+          "edge_compliant_30mb": true,
+          "headroom_mb": 6.69,
+          "ir_version": 8,
+          "opsets": {
+            "": 17
+          },
+          "node_count": 2802,
+          "op_count": 2802,
+          "unique_op_types": 28,
+          "op_histogram": {
+            "Constant": 709,
+            "Mul": 495,
+            "Cast": 315,
+            "Add": 140,
+            "DynamicQuantizeLinear": 113,
+            "MatMulInteger": 113,
+            "Gather": 84,
+            "Div": 77,
+            "Pow": 77,
+            "ReduceMean": 77,
+            "Sqrt": 77,
+            "Transpose": 77,
+            "Unsqueeze": 71,
+            "Sigmoid": 59,
+            "Concat": 48,
+            "Slice": 45,
+            "MatMul": 33,
+            "Clip": 29,
+            "Reshape": 29,
+            "Sub": 28,
+            "Conv": 19,
+            "Softmax": 16,
+            "Less": 14,
+            "Max": 14,
+            "Or": 14,
+            "Split": 14,
+            "Where": 14,
+            "LogSoftmax": 1
+          },
+          "initializer_count": 456,
+          "parameter_count": 20672385,
+          "parameter_bytes": 22747908,
+          "parameter_bytes_pct": 97.61,
+          "constant_tensor_count": 709,
+          "constant_tensor_params": 9405,
+          "constant_tensor_bytes": 27716,
+          "constant_tensor_bytes_pct": 0.12,
+          "total_tensor_bytes": 22775624,
+          "graph_overhead_bytes": 529934,
+          "graph_overhead_pct": 2.27,
+          "precision_breakdown": {
+            "FP32": {
+              "tensors": 230,
+              "params": 691841,
+              "bytes": 2767364,
+              "pct_params": 3.35,
+              "pct_bytes": 12.17
+            },
+            "INT8": {
+              "tensors": 0,
+              "params": 0,
+              "bytes": 0,
+              "pct_params": 0.0,
+              "pct_bytes": 0.0
+            },
+            "UINT8": {
+              "tensors": 226,
+              "params": 19980544,
+              "bytes": 19980544,
+              "pct_params": 96.65,
+              "pct_bytes": 87.83
+            },
+            "INT64": {
+              "tensors": 0,
+              "params": 0,
+              "bytes": 0,
+              "pct_params": 0.0,
+              "pct_bytes": 0.0
+            }
+          },
+          "conv_integer_count": 0,
+          "zero_conv_integer": true,
+          "quant_op_counts": {
+            "qlinear_ops": 0,
+            "qlinear_breakdown": {},
+            "dynamic_quantize_linear": 113,
+            "matmul_integer": 113,
+            "quantize_linear": 0,
+            "dequantize_linear": 0,
+            "conv_integer": 0,
+            "matmul_nbits": 0,
+            "total_quant_ops": 226
+          },
+          "dsp_fp32_node_count": 0,
+          "dsp_fp32_nodes_sample": [],
+          "inputs": [
+            "mel",
+            "cache_k",
+            "cache_v",
+            "cache_conv",
+            "cache_len",
+            "cache_s1",
+            "cache_s2",
+            "cache_s3"
+          ],
+          "outputs": [
+            "log_probs",
+            "next_cache_k",
+            "next_cache_v",
+            "next_cache_conv",
+            "next_cache_len",
+            "next_cache_s1",
+            "next_cache_s2",
+            "next_cache_s3"
+          ]
+        },
+        "weight_profile_summary": {
+          "mean_excess_kurtosis": 0.2174,
+          "median_excess_kurtosis": 0.1369,
+          "max_excess_kurtosis": 1.3098,
+          "mean_outlier_ratio": 5.2889,
+          "max_outlier_ratio": 7.844,
+          "mean_dynamic_range_db": 47.94,
+          "max_dynamic_range_db": 57.87,
+          "mean_effective_rank_pct": 76.82,
+          "min_effective_rank_pct": 60.1,
+          "max_effective_rank_pct": 92.7,
+          "layers_exceeding_int8_ceiling": 37,
+          "sensitivity_counts": {
+            "fp32_recommended": 0,
+            "int8_sensitive": 38,
+            "int8_safe": 96
+          },
+          "top_outlier_layers": [
+            {
+              "layer": "blocks.1.conv_dw.weight",
+              "shape": [
+                256,
+                1,
+                9
+              ],
+              "excess_kurtosis": 1.3098,
+              "outlier_ratio_p999_to_median": 7.844,
+              "dynamic_range_db": 56.96,
+              "effective_rank_pct": 83.4,
+              "quantization_sensitivity": "int8_sensitive"
+            },
+            {
+              "layer": "blocks.2.conv_dw.weight",
+              "shape": [
+                256,
+                1,
+                9
+              ],
+              "excess_kurtosis": 0.8817,
+              "outlier_ratio_p999_to_median": 6.8794,
+              "dynamic_range_db": 53.37,
+              "effective_rank_pct": 83.5,
+              "quantization_sensitivity": "int8_sensitive"
+            },
+            {
+              "layer": "blocks.0.conv_dw.weight",
+              "shape": [
+                256,
+                1,
+                9
+              ],
+              "excess_kurtosis": 1.1689,
+              "outlier_ratio_p999_to_median": 6.8519,
+              "dynamic_range_db": 53.66,
+              "effective_rank_pct": 81.5,
+              "quantization_sensitivity": "int8_sensitive"
+            },
+            {
+              "layer": "subsampling.pw2.weight",
+              "shape": [
+                128,
+                128,
+                1,
+                1
+              ],
+              "excess_kurtosis": 0.9416,
+              "outlier_ratio_p999_to_median": 6.4441,
+              "dynamic_range_db": 56.88,
+              "effective_rank_pct": 65.5,
+              "quantization_sensitivity": "int8_sensitive"
+            },
+            {
+              "layer": "blocks.3.conv_dw.weight",
+              "shape": [
+                256,
+                1,
+                9
+              ],
+              "excess_kurtosis": 0.4799,
+              "outlier_ratio_p999_to_median": 6.3821,
+              "dynamic_range_db": 53.39,
+              "effective_rank_pct": 85.2,
+              "quantization_sensitivity": "int8_sensitive"
+            }
+          ]
+        },
+        "weight_profile_meta": {
+          "layer_count": 134,
+          "matrix_layer_count": 134,
+          "int8_theoretical_ceiling_db": 48.16
+        },
+        "fp32_vs_quantized_contrast": {
+          "fp32_retained_layers": {
+            "count": 21,
+            "mean_excess_kurtosis": 0.4531,
+            "max_excess_kurtosis": 1.3098,
+            "mean_outlier_ratio": 5.772,
+            "max_outlier_ratio": 7.844,
+            "mean_dynamic_range_db": 52.35,
+            "max_dynamic_range_db": 57.87,
+            "mean_effective_rank_pct": 84.97
+          },
+          "quantized_layers": {
+            "count": 113,
+            "mean_excess_kurtosis": 0.1737,
+            "max_excess_kurtosis": 0.7745,
+            "mean_outlier_ratio": 5.1992,
+            "max_outlier_ratio": 6.2366,
+            "mean_dynamic_range_db": 47.12,
+            "max_dynamic_range_db": 50.95,
+            "mean_effective_rank_pct": 75.31
+          }
+        },
+        "top_outlier_layers": [
+          {
+            "layer": "blocks.1.conv_dw.weight",
+            "shape": [
+              256,
+              1,
+              9
+            ],
+            "excess_kurtosis": 1.3098,
+            "outlier_ratio_p999_to_median": 7.844,
+            "dynamic_range_db": 56.96,
+            "effective_rank_pct": 83.4,
+            "quantization_sensitivity": "int8_sensitive"
+          },
+          {
+            "layer": "blocks.2.conv_dw.weight",
+            "shape": [
+              256,
+              1,
+              9
+            ],
+            "excess_kurtosis": 0.8817,
+            "outlier_ratio_p999_to_median": 6.8794,
+            "dynamic_range_db": 53.37,
+            "effective_rank_pct": 83.5,
+            "quantization_sensitivity": "int8_sensitive"
+          },
+          {
+            "layer": "blocks.0.conv_dw.weight",
+            "shape": [
+              256,
+              1,
+              9
+            ],
+            "excess_kurtosis": 1.1689,
+            "outlier_ratio_p999_to_median": 6.8519,
+            "dynamic_range_db": 53.66,
+            "effective_rank_pct": 81.5,
+            "quantization_sensitivity": "int8_sensitive"
+          },
+          {
+            "layer": "subsampling.pw2.weight",
+            "shape": [
+              128,
+              128,
+              1,
+              1
+            ],
+            "excess_kurtosis": 0.9416,
+            "outlier_ratio_p999_to_median": 6.4441,
+            "dynamic_range_db": 56.88,
+            "effective_rank_pct": 65.5,
+            "quantization_sensitivity": "int8_sensitive"
+          },
+          {
+            "layer": "blocks.3.conv_dw.weight",
+            "shape": [
+              256,
+              1,
+              9
+            ],
+            "excess_kurtosis": 0.4799,
+            "outlier_ratio_p999_to_median": 6.3821,
+            "dynamic_range_db": 53.39,
+            "effective_rank_pct": 85.2,
+            "quantization_sensitivity": "int8_sensitive"
+          }
+        ]
+      },
+      "read_v2_det": {
+        "status": "ok",
+        "family": "read",
+        "filename": "shobdo-read-det-int8.onnx",
+        "quant_strategy": "fp32_dbnet_lite",
+        "anatomy": {
+          "file": "shobdo-read-det-int8.onnx",
+          "path": "/content/shobdo/repo/web/models/shobdo-read-det-int8.onnx",
+          "parser_backend": "pure_python_protobuf",
+          "size_bytes": 1505779,
+          "size_mb": 1.51,
+          "max_edge_bytes": 30000000,
+          "under_30mb": true,
+          "edge_compliant_30mb": true,
+          "headroom_mb": 28.49,
+          "ir_version": 8,
+          "opsets": {
+            "": 17
+          },
+          "node_count": 105,
+          "op_count": 105,
+          "unique_op_types": 15,
+          "op_histogram": {
+            "Conv": 22,
+            "Constant": 21,
+            "HardSwish": 17,
+            "Shape": 9,
+            "Concat": 6,
+            "Gather": 6,
+            "Unsqueeze": 6,
+            "Add": 3,
+            "Cast": 3,
+            "Resize": 3,
+            "Slice": 3,
+            "ConvTranspose": 2,
+            "Relu": 2,
+            "BatchNormalization": 1,
+            "Sigmoid": 1
+          },
+          "initializer_count": 47,
+          "parameter_count": 372961,
+          "parameter_bytes": 1491844,
+          "parameter_bytes_pct": 99.07,
+          "constant_tensor_count": 21,
+          "constant_tensor_params": 21,
+          "constant_tensor_bytes": 168,
+          "constant_tensor_bytes_pct": 0.01,
+          "total_tensor_bytes": 1492012,
+          "graph_overhead_bytes": 13767,
+          "graph_overhead_pct": 0.91,
+          "precision_breakdown": {
+            "FP32": {
+              "tensors": 47,
+              "params": 372961,
+              "bytes": 1491844,
+              "pct_params": 100.0,
+              "pct_bytes": 100.0
+            },
+            "INT8": {
+              "tensors": 0,
+              "params": 0,
+              "bytes": 0,
+              "pct_params": 0.0,
+              "pct_bytes": 0.0
+            },
+            "UINT8": {
+              "tensors": 0,
+              "params": 0,
+              "bytes": 0,
+              "pct_params": 0.0,
+              "pct_bytes": 0.0
+            },
+            "INT64": {
+              "tensors": 0,
+              "params": 0,
+              "bytes": 0,
+              "pct_params": 0.0,
+              "pct_bytes": 0.0
+            }
+          },
+          "conv_integer_count": 0,
+          "zero_conv_integer": true,
+          "quant_op_counts": {
+            "qlinear_ops": 0,
+            "qlinear_breakdown": {},
+            "dynamic_quantize_linear": 0,
+            "matmul_integer": 0,
+            "quantize_linear": 0,
+            "dequantize_linear": 0,
+            "conv_integer": 0,
+            "matmul_nbits": 0,
+            "total_quant_ops": 0
+          },
+          "dsp_fp32_node_count": 0,
+          "dsp_fp32_nodes_sample": [],
+          "inputs": [
+            "image"
+          ],
+          "outputs": [
+            "prob_map"
+          ]
+        },
+        "weight_profile_summary": {
+          "mean_excess_kurtosis": 0.9087,
+          "median_excess_kurtosis": 0.0954,
+          "max_excess_kurtosis": 7.9596,
+          "mean_outlier_ratio": 5.9607,
+          "max_outlier_ratio": 13.4986,
+          "mean_dynamic_range_db": 50.22,
+          "max_dynamic_range_db": 59.27,
+          "mean_effective_rank_pct": 86.18,
+          "min_effective_rank_pct": 73.0,
+          "max_effective_rank_pct": 98.1,
+          "layers_exceeding_int8_ceiling": 16,
+          "sensitivity_counts": {
+            "fp32_recommended": 1,
+            "int8_sensitive": 16,
+            "int8_safe": 7
+          },
+          "top_outlier_layers": [
+            {
+              "layer": "onnx::Conv_272",
+              "shape": [
+                96,
+                1,
+                5,
+                5
+              ],
+              "excess_kurtosis": 7.9596,
+              "outlier_ratio_p999_to_median": 13.4986,
+              "dynamic_range_db": 59.12,
+              "effective_rank_pct": 86.0,
+              "quantization_sensitivity": "fp32_recommended"
+            },
+            {
+              "layer": "onnx::Conv_260",
+              "shape": [
+                48,
+                1,
+                3,
+                3
+              ],
+              "excess_kurtosis": 6.5104,
+              "outlier_ratio_p999_to_median": 11.6756,
+              "dynamic_range_db": 49.34,
+              "effective_rank_pct": 88.4,
+              "quantization_sensitivity": "int8_sensitive"
+            },
+            {
+              "layer": "onnx::Conv_266",
+              "shape": [
+                48,
+                1,
+                5,
+                5
+              ],
+              "excess_kurtosis": 3.9137,
+              "outlier_ratio_p999_to_median": 10.6048,
+              "dynamic_range_db": 59.27,
+              "effective_rank_pct": 75.9,
+              "quantization_sensitivity": "int8_sensitive"
+            },
+            {
+              "layer": "onnx::Conv_254",
+              "shape": [
+                24,
+                1,
+                3,
+                3
+              ],
+              "excess_kurtosis": 2.4529,
+              "outlier_ratio_p999_to_median": 9.8765,
+              "dynamic_range_db": 45.93,
+              "effective_rank_pct": 85.7,
+              "quantization_sensitivity": "int8_sensitive"
+            },
+            {
+              "layer": "onnx::Conv_302",
+              "shape": [
+                48,
+                96,
+                3,
+                3
+              ],
+              "excess_kurtosis": 1.4839,
+              "outlier_ratio_p999_to_median": 7.3588,
+              "dynamic_range_db": 56.94,
+              "effective_rank_pct": 87.6,
+              "quantization_sensitivity": "int8_sensitive"
+            }
+          ]
+        },
+        "weight_profile_meta": {
+          "layer_count": 24,
+          "matrix_layer_count": 24,
+          "int8_theoretical_ceiling_db": 48.16
+        },
+        "fp32_vs_quantized_contrast": {
+          "fp32_retained_layers": {
+            "count": 24,
+            "mean_excess_kurtosis": 0.9087,
+            "max_excess_kurtosis": 7.9596,
+            "mean_outlier_ratio": 5.9607,
+            "max_outlier_ratio": 13.4986,
+            "mean_dynamic_range_db": 50.22,
+            "max_dynamic_range_db": 59.27,
+            "mean_effective_rank_pct": 86.18
+          },
+          "quantized_layers": {
+            "count": 0,
+            "mean_excess_kurtosis": null,
+            "max_excess_kurtosis": null,
+            "mean_outlier_ratio": null,
+            "max_outlier_ratio": null,
+            "mean_dynamic_range_db": null,
+            "max_dynamic_range_db": null,
+            "mean_effective_rank_pct": null
+          }
+        },
+        "top_outlier_layers": [
+          {
+            "layer": "onnx::Conv_272",
+            "shape": [
+              96,
+              1,
+              5,
+              5
+            ],
+            "excess_kurtosis": 7.9596,
+            "outlier_ratio_p999_to_median": 13.4986,
+            "dynamic_range_db": 59.12,
+            "effective_rank_pct": 86.0,
+            "quantization_sensitivity": "fp32_recommended"
+          },
+          {
+            "layer": "onnx::Conv_260",
+            "shape": [
+              48,
+              1,
+              3,
+              3
+            ],
+            "excess_kurtosis": 6.5104,
+            "outlier_ratio_p999_to_median": 11.6756,
+            "dynamic_range_db": 49.34,
+            "effective_rank_pct": 88.4,
+            "quantization_sensitivity": "int8_sensitive"
+          },
+          {
+            "layer": "onnx::Conv_266",
+            "shape": [
+              48,
+              1,
+              5,
+              5
+            ],
+            "excess_kurtosis": 3.9137,
+            "outlier_ratio_p999_to_median": 10.6048,
+            "dynamic_range_db": 59.27,
+            "effective_rank_pct": 75.9,
+            "quantization_sensitivity": "int8_sensitive"
+          },
+          {
+            "layer": "onnx::Conv_254",
+            "shape": [
+              24,
+              1,
+              3,
+              3
+            ],
+            "excess_kurtosis": 2.4529,
+            "outlier_ratio_p999_to_median": 9.8765,
+            "dynamic_range_db": 45.93,
+            "effective_rank_pct": 85.7,
+            "quantization_sensitivity": "int8_sensitive"
+          },
+          {
+            "layer": "onnx::Conv_302",
+            "shape": [
+              48,
+              96,
+              3,
+              3
+            ],
+            "excess_kurtosis": 1.4839,
+            "outlier_ratio_p999_to_median": 7.3588,
+            "dynamic_range_db": 56.94,
+            "effective_rank_pct": 87.6,
+            "quantization_sensitivity": "int8_sensitive"
+          }
+        ]
+      },
+      "read_v2_rec": {
+        "status": "ok",
+        "family": "read",
+        "filename": "shobdo-read-rec-int8.onnx",
+        "quant_strategy": "selective_int8_svtr_lcnet",
+        "anatomy": {
+          "file": "shobdo-read-rec-int8.onnx",
+          "path": "/content/shobdo/repo/web/models/shobdo-read-rec-int8.onnx",
+          "parser_backend": "pure_python_protobuf",
+          "size_bytes": 4688970,
+          "size_mb": 4.69,
+          "max_edge_bytes": 30000000,
+          "under_30mb": true,
+          "edge_compliant_30mb": true,
+          "headroom_mb": 25.31,
+          "ir_version": 8,
+          "opsets": {
+            "": 17
+          },
+          "node_count": 341,
+          "op_count": 341,
+          "unique_op_types": 32,
+          "op_histogram": {
+            "Constant": 96,
+            "Mul": 33,
+            "Shape": 24,
+            "Gather": 20,
+            "Unsqueeze": 19,
+            "Cast": 18,
+            "Add": 11,
+            "Transpose": 11,
+            "Concat": 9,
+            "DynamicQuantizeLinear": 9,
+            "MatMulInteger": 9,
+            "Expand": 8,
+            "Reshape": 8,
+            "ConstantOfShape": 7,
+            "Conv": 7,
+            "Equal": 6,
+            "Range": 6,
+            "Slice": 6,
+            "Where": 6,
+            "HardSwish": 5,
+            "LayerNormalization": 5,
+            "MatMul": 4,
+            "Div": 2,
+            "Erf": 2,
+            "ScatterND": 2,
+            "Softmax": 2,
+            "Cos": 1,
+            "Exp": 1,
+            "LogSoftmax": 1,
+            "Reciprocal": 1,
+            "ReduceMean": 1,
+            "Sin": 1
+          },
+          "initializer_count": 51,
+          "parameter_count": 2373714,
+          "parameter_bytes": 4631853,
+          "parameter_bytes_pct": 98.78,
+          "constant_tensor_count": 96,
+          "constant_tensor_params": 98,
+          "constant_tensor_bytes": 732,
+          "constant_tensor_bytes_pct": 0.02,
+          "total_tensor_bytes": 4632585,
+          "graph_overhead_bytes": 56385,
+          "graph_overhead_pct": 1.2,
+          "precision_breakdown": {
+            "FP32": {
+              "tensors": 33,
+              "params": 752713,
+              "bytes": 3010852,
+              "pct_params": 31.71,
+              "pct_bytes": 65.0
+            },
+            "INT8": {
+              "tensors": 0,
+              "params": 0,
+              "bytes": 0,
+              "pct_params": 0.0,
+              "pct_bytes": 0.0
+            },
+            "UINT8": {
+              "tensors": 18,
+              "params": 1621001,
+              "bytes": 1621001,
+              "pct_params": 68.29,
+              "pct_bytes": 35.0
+            },
+            "INT64": {
+              "tensors": 0,
+              "params": 0,
+              "bytes": 0,
+              "pct_params": 0.0,
+              "pct_bytes": 0.0
+            }
+          },
+          "conv_integer_count": 0,
+          "zero_conv_integer": true,
+          "quant_op_counts": {
+            "qlinear_ops": 0,
+            "qlinear_breakdown": {},
+            "dynamic_quantize_linear": 9,
+            "matmul_integer": 9,
+            "quantize_linear": 0,
+            "dequantize_linear": 0,
+            "conv_integer": 0,
+            "matmul_nbits": 0,
+            "total_quant_ops": 18
+          },
+          "dsp_fp32_node_count": 0,
+          "dsp_fp32_nodes_sample": [],
+          "inputs": [
+            "line_img"
+          ],
+          "outputs": [
+            "log_probs"
+          ]
+        },
+        "weight_profile_summary": {
+          "mean_excess_kurtosis": 0.4108,
+          "median_excess_kurtosis": 0.4798,
+          "max_excess_kurtosis": 2.1361,
+          "mean_outlier_ratio": 5.5753,
+          "max_outlier_ratio": 8.4681,
+          "mean_dynamic_range_db": 47.04,
+          "max_dynamic_range_db": 57.51,
+          "mean_effective_rank_pct": 81.59,
+          "min_effective_rank_pct": 68.3,
+          "max_effective_rank_pct": 99.1,
+          "layers_exceeding_int8_ceiling": 5,
+          "sensitivity_counts": {
+            "fp32_recommended": 0,
+            "int8_sensitive": 5,
+            "int8_safe": 11
+          },
+          "top_outlier_layers": [
+            {
+              "layer": "onnx::Conv_407",
+              "shape": [
+                96,
+                48,
+                3,
+                3
+              ],
+              "excess_kurtosis": 2.1361,
+              "outlier_ratio_p999_to_median": 8.4681,
+              "dynamic_range_db": 56.75,
+              "effective_rank_pct": 78.6,
+              "quantization_sensitivity": "int8_sensitive"
+            },
+            {
+              "layer": "onnx::Conv_416",
+              "shape": [
+                256,
+                256,
+                3,
+                1
+              ],
+              "excess_kurtosis": 1.2195,
+              "outlier_ratio_p999_to_median": 7.0801,
+              "dynamic_range_db": 56.28,
+              "effective_rank_pct": 79.7,
+              "quantization_sensitivity": "int8_sensitive"
+            },
+            {
+              "layer": "onnx::Conv_410",
+              "shape": [
+                160,
+                96,
+                3,
+                3
+              ],
+              "excess_kurtosis": 0.8452,
+              "outlier_ratio_p999_to_median": 6.4699,
+              "dynamic_range_db": 55.35,
+              "effective_rank_pct": 80.3,
+              "quantization_sensitivity": "int8_sensitive"
+            },
+            {
+              "layer": "onnx::Conv_413",
+              "shape": [
+                256,
+                160,
+                3,
+                3
+              ],
+              "excess_kurtosis": 0.6678,
+              "outlier_ratio_p999_to_median": 6.1768,
+              "dynamic_range_db": 54.93,
+              "effective_rank_pct": 85.3,
+              "quantization_sensitivity": "int8_sensitive"
+            },
+            {
+              "layer": "onnx::Conv_404",
+              "shape": [
+                48,
+                3,
+                3,
+                3
+              ],
+              "excess_kurtosis": 0.7344,
+              "outlier_ratio_p999_to_median": 6.1416,
+              "dynamic_range_db": 57.51,
+              "effective_rank_pct": 80.4,
+              "quantization_sensitivity": "int8_sensitive"
+            }
+          ]
+        },
+        "weight_profile_meta": {
+          "layer_count": 16,
+          "matrix_layer_count": 16,
+          "int8_theoretical_ceiling_db": 48.16
+        },
+        "fp32_vs_quantized_contrast": {
+          "fp32_retained_layers": {
+            "count": 7,
+            "mean_excess_kurtosis": 0.5163,
+            "max_excess_kurtosis": 2.1361,
+            "mean_outlier_ratio": 5.6889,
+            "max_outlier_ratio": 8.4681,
+            "mean_dynamic_range_db": 52.79,
+            "max_dynamic_range_db": 57.51,
+            "mean_effective_rank_pct": 86.07
+          },
+          "quantized_layers": {
+            "count": 9,
+            "mean_excess_kurtosis": 0.3287,
+            "max_excess_kurtosis": 0.6547,
+            "mean_outlier_ratio": 5.4869,
+            "max_outlier_ratio": 5.9231,
+            "mean_dynamic_range_db": 42.58,
+            "max_dynamic_range_db": 42.92,
+            "mean_effective_rank_pct": 78.11
+          }
+        },
+        "top_outlier_layers": [
+          {
+            "layer": "onnx::Conv_407",
+            "shape": [
+              96,
+              48,
+              3,
+              3
+            ],
+            "excess_kurtosis": 2.1361,
+            "outlier_ratio_p999_to_median": 8.4681,
+            "dynamic_range_db": 56.75,
+            "effective_rank_pct": 78.6,
+            "quantization_sensitivity": "int8_sensitive"
+          },
+          {
+            "layer": "onnx::Conv_416",
+            "shape": [
+              256,
+              256,
+              3,
+              1
+            ],
+            "excess_kurtosis": 1.2195,
+            "outlier_ratio_p999_to_median": 7.0801,
+            "dynamic_range_db": 56.28,
+            "effective_rank_pct": 79.7,
+            "quantization_sensitivity": "int8_sensitive"
+          },
+          {
+            "layer": "onnx::Conv_410",
+            "shape": [
+              160,
+              96,
+              3,
+              3
+            ],
+            "excess_kurtosis": 0.8452,
+            "outlier_ratio_p999_to_median": 6.4699,
+            "dynamic_range_db": 55.35,
+            "effective_rank_pct": 80.3,
+            "quantization_sensitivity": "int8_sensitive"
+          },
+          {
+            "layer": "onnx::Conv_413",
+            "shape": [
+              256,
+              160,
+              3,
+              3
+            ],
+            "excess_kurtosis": 0.6678,
+            "outlier_ratio_p999_to_median": 6.1768,
+            "dynamic_range_db": 54.93,
+            "effective_rank_pct": 85.3,
+            "quantization_sensitivity": "int8_sensitive"
+          },
+          {
+            "layer": "onnx::Conv_404",
+            "shape": [
+              48,
+              3,
+              3,
+              3
+            ],
+            "excess_kurtosis": 0.7344,
+            "outlier_ratio_p999_to_median": 6.1416,
+            "dynamic_range_db": 57.51,
+            "effective_rank_pct": 80.4,
+            "quantization_sensitivity": "int8_sensitive"
+          }
+        ]
+      }
+    }
+  },
+  "thread_scaling": {
+    "status": "ok",
+    "threads_requested": [
+      1,
+      2,
+      4
+    ],
+    "repeats": 3,
+    "modalities": {
+      "voice_v2_lite": {
+        "status": "ok",
+        "file": "shobdo-voice-v2-lite-int8.onnx",
+        "scaling": {
+          "baseline_threads": 1,
+          "baseline_latency_ms": 110.5353,
+          "threads_tested": [
+            1,
+            2,
+            4
+          ],
+          "per_thread": {
+            "1": {
+              "threads": 1,
+              "latency_ms": 110.5353,
+              "speedup": 1.0,
+              "parallel_efficiency": 1.0,
+              "parallel_efficiency_pct": 100.0,
+              "implied_amdahl_parallel_fraction": null
+            },
+            "2": {
+              "threads": 2,
+              "latency_ms": 115.9234,
+              "speedup": 0.9535,
+              "parallel_efficiency": 0.4768,
+              "parallel_efficiency_pct": 47.68,
+              "implied_amdahl_parallel_fraction": -0.0975
+            },
+            "4": {
+              "threads": 4,
+              "latency_ms": 258.0914,
+              "speedup": 0.4283,
+              "parallel_efficiency": 0.1071,
+              "parallel_efficiency_pct": 10.71,
+              "implied_amdahl_parallel_fraction": -1.7799
+            }
+          },
+          "amdahl_parallel_fraction_raw": -1.2622,
+          "amdahl_parallel_fraction": 0.0,
+          "amdahl_serial_fraction": 1.0,
+          "amdahl_max_theoretical_speedup": 1.0,
+          "fastest_threads": 1,
+          "fastest_speedup": 1.0,
+          "recommended_edge_threads": 1,
+          "recommended_speedup": 1.0,
+          "recommended_efficiency": 1.0,
+          "throughput_gain_vs_1t_pct": 0.0,
+          "recommendation_reason": "1-thread sweet spot: multi-threading adds synchronization overhead with no latency reduction over 1 thread(s)."
+        },
+        "measurements": {
+          "1": {
+            "mean_latency_ms": 110.54,
+            "p50_latency_ms": 108.23,
+            "p95_latency_ms": 134.86,
+            "realtime_factor_x": 38.7,
+            "rtf": 0.0258
+          },
+          "2": {
+            "mean_latency_ms": 115.92,
+            "p50_latency_ms": 122.68,
+            "p95_latency_ms": 131.32,
+            "realtime_factor_x": 36.9,
+            "rtf": 0.0271
+          },
+          "4": {
+            "mean_latency_ms": 258.09,
+            "p50_latency_ms": 254.77,
+            "p95_latency_ms": 321.69,
+            "realtime_factor_x": 16.57,
+            "rtf": 0.0603
+          }
+        }
+      },
+      "voice_v2_pro": {
+        "status": "ok",
+        "file": "shobdo-voice-v2-pro-int8.onnx",
+        "scaling": {
+          "baseline_threads": 1,
+          "baseline_latency_ms": 149.0214,
+          "threads_tested": [
+            1,
+            2,
+            4
+          ],
+          "per_thread": {
+            "1": {
+              "threads": 1,
+              "latency_ms": 149.0214,
+              "speedup": 1.0,
+              "parallel_efficiency": 1.0,
+              "parallel_efficiency_pct": 100.0,
+              "implied_amdahl_parallel_fraction": null
+            },
+            "2": {
+              "threads": 2,
+              "latency_ms": 371.9013,
+              "speedup": 0.4007,
+              "parallel_efficiency": 0.2004,
+              "parallel_efficiency_pct": 20.04,
+              "implied_amdahl_parallel_fraction": -2.9912
+            },
+            "4": {
+              "threads": 4,
+              "latency_ms": 368.9065,
+              "speedup": 0.404,
+              "parallel_efficiency": 0.101,
+              "parallel_efficiency_pct": 10.1,
+              "implied_amdahl_parallel_fraction": -1.9674
+            }
+          },
+          "amdahl_parallel_fraction_raw": -2.2824,
+          "amdahl_parallel_fraction": 0.0,
+          "amdahl_serial_fraction": 1.0,
+          "amdahl_max_theoretical_speedup": 1.0,
+          "fastest_threads": 1,
+          "fastest_speedup": 1.0,
+          "recommended_edge_threads": 1,
+          "recommended_speedup": 1.0,
+          "recommended_efficiency": 1.0,
+          "throughput_gain_vs_1t_pct": 0.0,
+          "recommendation_reason": "1-thread sweet spot: multi-threading adds synchronization overhead with no latency reduction over 1 thread(s)."
+        },
+        "measurements": {
+          "1": {
+            "mean_latency_ms": 149.02,
+            "p50_latency_ms": 146.35,
+            "p95_latency_ms": 195.76,
+            "realtime_factor_x": 29.63,
+            "rtf": 0.0337
+          },
+          "2": {
+            "mean_latency_ms": 371.9,
+            "p50_latency_ms": 372.13,
+            "p95_latency_ms": 450.92,
+            "realtime_factor_x": 11.87,
+            "rtf": 0.0842
+          },
+          "4": {
+            "mean_latency_ms": 368.91,
+            "p50_latency_ms": 377.33,
+            "p95_latency_ms": 465.4,
+            "realtime_factor_x": 11.97,
+            "rtf": 0.0835
+          }
+        }
+      },
+      "sense_v2": {
+        "status": "ok",
+        "scaling": {
+          "baseline_threads": 1,
+          "baseline_latency_ms": 116.1852,
+          "threads_tested": [
+            1,
+            2,
+            4
+          ],
+          "per_thread": {
+            "1": {
+              "threads": 1,
+              "latency_ms": 116.1852,
+              "speedup": 1.0,
+              "parallel_efficiency": 1.0,
+              "parallel_efficiency_pct": 100.0,
+              "implied_amdahl_parallel_fraction": null
+            },
+            "2": {
+              "threads": 2,
+              "latency_ms": 193.4411,
+              "speedup": 0.6006,
+              "parallel_efficiency": 0.3003,
+              "parallel_efficiency_pct": 30.03,
+              "implied_amdahl_parallel_fraction": -1.3299
+            },
+            "4": {
+              "threads": 4,
+              "latency_ms": 602.5932,
+              "speedup": 0.1928,
+              "parallel_efficiency": 0.0482,
+              "parallel_efficiency_pct": 4.82,
+              "implied_amdahl_parallel_fraction": -5.582
+            }
+          },
+          "amdahl_parallel_fraction_raw": -4.2736,
+          "amdahl_parallel_fraction": 0.0,
+          "amdahl_serial_fraction": 1.0,
+          "amdahl_max_theoretical_speedup": 1.0,
+          "fastest_threads": 1,
+          "fastest_speedup": 1.0,
+          "recommended_edge_threads": 1,
+          "recommended_speedup": 1.0,
+          "recommended_efficiency": 1.0,
+          "throughput_gain_vs_1t_pct": 0.0,
+          "recommendation_reason": "1-thread sweet spot: multi-threading adds synchronization overhead with no latency reduction over 1 thread(s)."
+        },
+        "measurements": {
+          "1": {
+            "mean_latency_ms": 116.19,
+            "p50_latency_ms": 116.72,
+            "p95_latency_ms": 146.93
+          },
+          "2": {
+            "mean_latency_ms": 193.44,
+            "p50_latency_ms": 196.39,
+            "p95_latency_ms": 225.14
+          },
+          "4": {
+            "mean_latency_ms": 602.59,
+            "p50_latency_ms": 573.74,
+            "p95_latency_ms": 946.47
+          }
+        }
+      },
+      "ear_v12_fc22": {
+        "status": "ok",
+        "file": "shobdo-ear-fc22-int8.onnx",
+        "scaling": {
+          "baseline_threads": 1,
+          "baseline_latency_ms": 11.8919,
+          "threads_tested": [
+            1,
+            2,
+            4
+          ],
+          "per_thread": {
+            "1": {
+              "threads": 1,
+              "latency_ms": 11.8919,
+              "speedup": 1.0,
+              "parallel_efficiency": 1.0,
+              "parallel_efficiency_pct": 100.0,
+              "implied_amdahl_parallel_fraction": null
+            },
+            "2": {
+              "threads": 2,
+              "latency_ms": 11.5191,
+              "speedup": 1.0324,
+              "parallel_efficiency": 0.5162,
+              "parallel_efficiency_pct": 51.62,
+              "implied_amdahl_parallel_fraction": 0.0627
+            },
+            "4": {
+              "threads": 4,
+              "latency_ms": 30.0422,
+              "speedup": 0.3958,
+              "parallel_efficiency": 0.099,
+              "parallel_efficiency_pct": 9.9,
+              "implied_amdahl_parallel_fraction": -2.035
+            }
+          },
+          "amdahl_parallel_fraction_raw": -1.3896,
+          "amdahl_parallel_fraction": 0.0,
+          "amdahl_serial_fraction": 1.0,
+          "amdahl_max_theoretical_speedup": 1.0,
+          "fastest_threads": 2,
+          "fastest_speedup": 1.0324,
+          "recommended_edge_threads": 1,
+          "recommended_speedup": 1.0,
+          "recommended_efficiency": 1.0,
+          "throughput_gain_vs_1t_pct": 0.0,
+          "recommendation_reason": "1-thread sweet spot: 2 threads yields only 1.03x speedup (51.6% efficiency), below the 50% edge efficiency threshold."
+        },
+        "measurements": {
+          "1": {
+            "mean_chunk_320ms_ms": 11.892,
+            "p50_chunk_ms": 11.255,
+            "p95_chunk_ms": 15.12,
+            "streaming_rtf": 0.03716
+          },
+          "2": {
+            "mean_chunk_320ms_ms": 11.519,
+            "p50_chunk_ms": 11.311,
+            "p95_chunk_ms": 12.933,
+            "streaming_rtf": 0.036
+          },
+          "4": {
+            "mean_chunk_320ms_ms": 30.042,
+            "p50_chunk_ms": 28.659,
+            "p95_chunk_ms": 38.306,
+            "streaming_rtf": 0.09388
+          }
+        }
+      },
+      "read_v2": {
+        "status": "ok",
+        "scaling": {
+          "baseline_threads": 1,
+          "baseline_latency_ms": 177.8259,
+          "threads_tested": [
+            1,
+            2,
+            4
+          ],
+          "per_thread": {
+            "1": {
+              "threads": 1,
+              "latency_ms": 177.8259,
+              "speedup": 1.0,
+              "parallel_efficiency": 1.0,
+              "parallel_efficiency_pct": 100.0,
+              "implied_amdahl_parallel_fraction": null
+            },
+            "2": {
+              "threads": 2,
+              "latency_ms": 262.6146,
+              "speedup": 0.6771,
+              "parallel_efficiency": 0.3386,
+              "parallel_efficiency_pct": 33.86,
+              "implied_amdahl_parallel_fraction": -0.9536
+            },
+            "4": {
+              "threads": 4,
+              "latency_ms": 820.028,
+              "speedup": 0.2169,
+              "parallel_efficiency": 0.0542,
+              "parallel_efficiency_pct": 5.42,
+              "implied_amdahl_parallel_fraction": -4.8152
+            }
+          },
+          "amdahl_parallel_fraction_raw": -3.627,
+          "amdahl_parallel_fraction": 0.0,
+          "amdahl_serial_fraction": 1.0,
+          "amdahl_max_theoretical_speedup": 1.0,
+          "fastest_threads": 1,
+          "fastest_speedup": 1.0,
+          "recommended_edge_threads": 1,
+          "recommended_speedup": 1.0,
+          "recommended_efficiency": 1.0,
+          "throughput_gain_vs_1t_pct": 0.0,
+          "recommendation_reason": "1-thread sweet spot: multi-threading adds synchronization overhead with no latency reduction over 1 thread(s)."
+        },
+        "measurements": {
+          "1": {
+            "mean_det_512_ms": 53.32,
+            "mean_rec_10lines_ms": 124.51,
+            "mean_page_10lines_ms": 177.83,
+            "p95_page_ms": 190.43
+          },
+          "2": {
+            "mean_det_512_ms": 83.86,
+            "mean_rec_10lines_ms": 178.76,
+            "mean_page_10lines_ms": 262.61,
+            "p95_page_ms": 286.35
+          },
+          "4": {
+            "mean_det_512_ms": 187.63,
+            "mean_rec_10lines_ms": 632.4,
+            "mean_page_10lines_ms": 820.03,
+            "p95_page_ms": 1002.62
+          }
+        }
+      }
+    }
+  },
+  "modality_probes": {
+    "status": "ok",
+    "ear_ctc": {
+      "status": "ok",
+      "probe_count": 5,
+      "overall_mean_entropy_bits": 0.5303,
+      "clean_speech_mean_blank_ratio": 0.6413,
+      "noise_control_blank_ratio": 1.0,
+      "probes": [
+        {
+          "probe": "clean_voice_probe_0",
+          "kind": "clean_speech",
+          "audio_s": 3.68,
+          "frames": 45,
+          "spike_count": 13,
+          "blank_ratio": 0.7111,
+          "spikes_per_sec": 3.53,
+          "mean_entropy_bits": 0.5124,
+          "p50_entropy_bits": 0.1979,
+          "p95_entropy_bits": 1.8127,
+          "blank_frame_mean_entropy_bits": 0.4472,
+          "spike_frame_mean_entropy_bits": 0.6729,
+          "mean_spike_top1_prob": 0.8547,
+          "mean_spike_prob_margin": 0.7783,
+          "mean_inter_spike_frames": 2.67
+        },
+        {
+          "probe": "clean_voice_probe_1",
+          "kind": "clean_speech",
+          "audio_s": 4.875,
+          "frames": 60,
+          "spike_count": 18,
+          "blank_ratio": 0.7,
+          "spikes_per_sec": 3.69,
+          "mean_entropy_bits": 0.3232,
+          "p50_entropy_bits": 0.1624,
+          "p95_entropy_bits": 1.1914,
+          "blank_frame_mean_entropy_bits": 0.2405,
+          "spike_frame_mean_entropy_bits": 0.5161,
+          "mean_spike_top1_prob": 0.8995,
+          "mean_spike_prob_margin": 0.8336,
+          "mean_inter_spike_frames": 2.88
+        },
+        {
+          "probe": "clean_voice_probe_2",
+          "kind": "clean_speech",
+          "audio_s": 3.179,
+          "frames": 39,
+          "spike_count": 19,
+          "blank_ratio": 0.5128,
+          "spikes_per_sec": 5.98,
+          "mean_entropy_bits": 0.5302,
+          "p50_entropy_bits": 0.2567,
+          "p95_entropy_bits": 1.8059,
+          "blank_frame_mean_entropy_bits": 0.3689,
+          "spike_frame_mean_entropy_bits": 0.6999,
+          "mean_spike_top1_prob": 0.8365,
+          "mean_spike_prob_margin": 0.7182,
+          "mean_inter_spike_frames": 1.67
+        },
+        {
+          "probe": "synthetic_formant_chirp",
+          "kind": "synthetic_harmonic",
+          "audio_s": 2.0,
+          "frames": 24,
+          "spike_count": 2,
+          "blank_ratio": 0.9167,
+          "spikes_per_sec": 1.0,
+          "mean_entropy_bits": 1.2587,
+          "p50_entropy_bits": 0.666,
+          "p95_entropy_bits": 4.3007,
+          "blank_frame_mean_entropy_bits": 1.1707,
+          "spike_frame_mean_entropy_bits": 2.2272,
+          "mean_spike_top1_prob": 0.6315,
+          "mean_spike_prob_margin": 0.4859,
+          "mean_inter_spike_frames": 3
+        },
+        {
+          "probe": "synthetic_low_noise",
+          "kind": "noise_control",
+          "audio_s": 1.0,
+          "frames": 12,
+          "spike_count": 0,
+          "blank_ratio": 1.0,
+          "spikes_per_sec": 0.0,
+          "mean_entropy_bits": 0.1767,
+          "p50_entropy_bits": 0.201,
+          "p95_entropy_bits": 0.2553,
+          "blank_frame_mean_entropy_bits": 0.1767,
+          "spike_frame_mean_entropy_bits": 0.0,
+          "mean_spike_top1_prob": 0.0,
+          "mean_spike_prob_margin": 0.0,
+          "mean_inter_spike_frames": 0.0
+        }
+      ]
+    },
+    "read_svtr": {
+      "status": "ok",
+      "line_count": 6,
+      "confidence_distribution": {
+        "mean": 0.9416,
+        "std": 0.0168,
+        "p10": 0.9222,
+        "p50": 0.9432,
+        "p90": 0.9596,
+        "frac_ge_092_gate": 0.8333
+      },
+      "ctc_entropy_summary": {
+        "mean_frame_entropy_bits": 0.626,
+        "nonblank_mean_entropy_bits": 0.2355,
+        "nonblank_mean_top1_prob": 0.9394,
+        "mean_blank_ratio": 0.5965
+      },
+      "dbnet_probe": {
+        "prob_mean": 0.13,
+        "prob_p95": 0.999,
+        "prob_max": 0.9999,
+        "foreground_frac_ge_035": 0.131
+      },
+      "lines": [
+        {
+          "probe": "rendered_line_0",
+          "width_px": 377,
+          "timesteps": 95,
+          "nonblank_steps": 44,
+          "blank_ratio": 0.5368,
+          "decoded_conf": 0.9422,
+          "bypasses_sense_gate_092": true,
+          "mean_frame_entropy_bits": 0.4235,
+          "decoded_preview": "বাংলাদেশের রাজধানী ঢাকা।"
+        },
+        {
+          "probe": "rendered_line_1",
+          "width_px": 377,
+          "timesteps": 95,
+          "nonblank_steps": 46,
+          "blank_ratio": 0.5158,
+          "decoded_conf": 0.9481,
+          "bypasses_sense_gate_092": true,
+          "mean_frame_entropy_bits": 0.7463,
+          "decoded_preview": "বিজ্ঞান ও প্রযুক্তির উন্নতি"
+        },
+        {
+          "probe": "rendered_line_2",
+          "width_px": 377,
+          "timesteps": 95,
+          "nonblank_steps": 34,
+          "blank_ratio": 0.6421,
+          "decoded_conf": 0.971,
+          "bypasses_sense_gate_092": true,
+          "mean_frame_entropy_bits": 0.706,
+          "decoded_preview": "আমি বাংলায় গান গাই।"
+        },
+        {
+          "probe": "rendered_line_3",
+          "width_px": 377,
+          "timesteps": 95,
+          "nonblank_steps": 35,
+          "blank_ratio": 0.6316,
+          "decoded_conf": 0.9252,
+          "bypasses_sense_gate_092": true,
+          "mean_frame_entropy_bits": 0.6243,
+          "decoded_preview": "ড. করিমের জ্বর ৯৮.৬"
+        },
+        {
+          "probe": "rendered_line_4",
+          "width_px": 377,
+          "timesteps": 95,
+          "nonblank_steps": 38,
+          "blank_ratio": 0.6,
+          "decoded_conf": 0.9441,
+          "bypasses_sense_gate_092": true,
+          "mean_frame_entropy_bits": 0.4349,
+          "decoded_preview": "কাঁটা আর বাড়ি, আফশোস।"
+        },
+        {
+          "probe": "rendered_line_5",
+          "width_px": 377,
+          "timesteps": 95,
+          "nonblank_steps": 33,
+          "blank_ratio": 0.6526,
+          "decoded_conf": 0.9191,
+          "bypasses_sense_gate_092": false,
+          "mean_frame_entropy_bits": 0.8208,
+          "decoded_preview": "সকাল ৮:৩০ টায় অফিস"
+        }
+      ]
+    },
+    "sense_decoder": {
+      "status": "ok",
+      "modes_probed": 10,
+      "total_decoder_steps": 125,
+      "overall_mean_entropy_bits": 2.997,
+      "overall_perplexity": 7.9834,
+      "overall_mean_top1_prob": 0.6149,
+      "overall_mean_prob_margin": 0.5373,
+      "per_mode": {
+        "<bn>": {
+          "generated_tokens": 5,
+          "decoder_steps": 6,
+          "mean_entropy_bits": 1.4917,
+          "perplexity": 2.8123,
+          "mean_top1_prob": 0.8327,
+          "mean_prob_margin": 0.7794,
+          "output_preview": "আমি বাংলায় গান গাই"
+        },
+        "<mix>": {
+          "generated_tokens": 10,
+          "decoder_steps": 11,
+          "mean_entropy_bits": 0.8255,
+          "perplexity": 1.7721,
+          "mean_top1_prob": 0.9179,
+          "mean_prob_margin": 0.8973,
+          "output_preview": "কাল আমার office-এ meeting আছে।"
+        },
+        "<dialect>": {
+          "generated_tokens": 15,
+          "decoder_steps": 16,
+          "mean_entropy_bits": 2.6113,
+          "perplexity": 6.1107,
+          "mean_top1_prob": 0.6283,
+          "mean_prob_margin": 0.516,
+          "output_preview": "[Sylhet] তো কির নাম কি? | What is you do?"
+        },
+        "<fix>": {
+          "generated_tokens": 6,
+          "decoder_steps": 7,
+          "mean_entropy_bits": 0.9727,
+          "perplexity": 1.9625,
+          "mean_top1_prob": 0.903,
+          "mean_prob_margin": 0.8849,
+          "output_preview": "আমি আজ সকালে বাড়ি যাব।"
+        },
+        "<roman>": {
+          "generated_tokens": 10,
+          "decoder_steps": 11,
+          "mean_entropy_bits": 4.61,
+          "perplexity": 24.42,
+          "mean_top1_prob": 0.4695,
+          "mean_prob_margin": 0.3636,
+          "output_preview": "আমি banaly gan গাই।"
+        },
+        "<norm>": {
+          "generated_tokens": 13,
+          "decoder_steps": 14,
+          "mean_entropy_bits": 2.6035,
+          "perplexity": 6.0774,
+          "mean_top1_prob": 0.6575,
+          "mean_prob_margin": 0.5917,
+          "output_preview": "আজকে খরচ হয়েছে আট হাজার আটশো সাত টাকা পয়সা।"
+        },
+        "<g2p>": {
+          "generated_tokens": 37,
+          "decoder_steps": 38,
+          "mean_entropy_bits": 4.4315,
+          "perplexity": 21.5788,
+          "mean_top1_prob": 0.4071,
+          "mean_prob_margin": 0.3135,
+          "output_preview": "< < < < <| b i n a n a n <sp> k a k a <sp> k a k a <sp> k a k a "
+        },
+        "<en>": {
+          "generated_tokens": 4,
+          "decoder_steps": 5,
+          "mean_entropy_bits": 5.2436,
+          "perplexity": 37.8863,
+          "mean_top1_prob": 0.3676,
+          "mean_prob_margin": 0.2917,
+          "output_preview": "I go the song"
+        },
+        "<register>": {
+          "generated_tokens": 7,
+          "decoder_steps": 8,
+          "mean_entropy_bits": 2.0554,
+          "perplexity": 4.1567,
+          "mean_top1_prob": 0.7348,
+          "mean_prob_margin": 0.6565,
+          "output_preview": "তাহারা বিদ্যালয়ে যেতেছে।"
+        },
+        "<punct>": {
+          "generated_tokens": 8,
+          "decoder_steps": 9,
+          "mean_entropy_bits": 1.0873,
+          "perplexity": 2.1248,
+          "mean_top1_prob": 0.8708,
+          "mean_prob_margin": 0.8075,
+          "output_preview": "আমি কাল ঢাকা যাব তুমি কি যাবে?"
+        }
+      },
+      "cross_attention_key_cka": {
+        "num_layers": 8,
+        "num_samples": 239,
+        "layer_names": [
+          "dec_layer_0_cross_k",
+          "dec_layer_1_cross_k",
+          "dec_layer_2_cross_k",
+          "dec_layer_3_cross_k",
+          "dec_layer_4_cross_k",
+          "dec_layer_5_cross_k",
+          "dec_layer_6_cross_k",
+          "dec_layer_7_cross_k"
+        ],
+        "layer_dims": [
+          384,
+          384,
+          384,
+          384,
+          384,
+          384,
+          384,
+          384
+        ],
+        "cka_matrix": [
+          [
+            1.0,
+            0.92067,
+            0.918692,
+            0.905849,
+            0.836641,
+            0.814567,
+            0.789281,
+            0.74865
+          ],
+          [
+            0.92067,
+            1.0,
+            0.975226,
+            0.963655,
+            0.954978,
+            0.944709,
+            0.933544,
+            0.903563
+          ],
+          [
+            0.918692,
+            0.975226,
+            1.0,
+            0.954421,
+            0.947478,
+            0.938351,
+            0.927512,
+            0.900694
+          ],
+          [
+            0.905849,
+            0.963655,
+            0.954421,
+            1.0,
+            0.946347,
+            0.921428,
+            0.90964,
+            0.879069
+          ],
+          [
+            0.836641,
+            0.954978,
+            0.947478,
+            0.946347,
+            1.0,
+            0.981938,
+            0.973449,
+            0.961921
+          ],
+          [
+            0.814567,
+            0.944709,
+            0.938351,
+            0.921428,
+            0.981938,
+            1.0,
+            0.985627,
+            0.974798
+          ],
+          [
+            0.789281,
+            0.933544,
+            0.927512,
+            0.90964,
+            0.973449,
+            0.985627,
+            1.0,
+            0.986054
+          ],
+          [
+            0.74865,
+            0.903563,
+            0.900694,
+            0.879069,
+            0.961921,
+            0.974798,
+            0.986054,
+            1.0
+          ]
+        ],
+        "adjacent_cka": [
+          {
+            "from_layer": 0,
+            "to_layer": 1,
+            "from_name": "dec_layer_0_cross_k",
+            "to_name": "dec_layer_1_cross_k",
+            "linear_cka": 0.92067
+          },
+          {
+            "from_layer": 1,
+            "to_layer": 2,
+            "from_name": "dec_layer_1_cross_k",
+            "to_name": "dec_layer_2_cross_k",
+            "linear_cka": 0.975226
+          },
+          {
+            "from_layer": 2,
+            "to_layer": 3,
+            "from_name": "dec_layer_2_cross_k",
+            "to_name": "dec_layer_3_cross_k",
+            "linear_cka": 0.954421
+          },
+          {
+            "from_layer": 3,
+            "to_layer": 4,
+            "from_name": "dec_layer_3_cross_k",
+            "to_name": "dec_layer_4_cross_k",
+            "linear_cka": 0.946347
+          },
+          {
+            "from_layer": 4,
+            "to_layer": 5,
+            "from_name": "dec_layer_4_cross_k",
+            "to_name": "dec_layer_5_cross_k",
+            "linear_cka": 0.981938
+          },
+          {
+            "from_layer": 5,
+            "to_layer": 6,
+            "from_name": "dec_layer_5_cross_k",
+            "to_name": "dec_layer_6_cross_k",
+            "linear_cka": 0.985627
+          },
+          {
+            "from_layer": 6,
+            "to_layer": 7,
+            "from_name": "dec_layer_6_cross_k",
+            "to_name": "dec_layer_7_cross_k",
+            "linear_cka": 0.986054
+          }
+        ],
+        "first_to_last_cka": 0.74865,
+        "mean_off_diagonal_cka": 0.921384,
+        "min_adjacent_transition": {
+          "from_layer": 0,
+          "to_layer": 1,
+          "from_name": "dec_layer_0_cross_k",
+          "to_name": "dec_layer_1_cross_k",
+          "linear_cka": 0.92067
+        },
+        "participation_ratios": [
+          18.8902,
+          14.7813,
+          15.553,
+          14.3568,
+          10.6816,
+          11.0829,
+          10.419,
+          8.2345
+        ],
+        "normalized_participation_ratios_pct": [
+          7.94,
+          6.21,
+          6.53,
+          6.03,
+          4.49,
+          4.66,
+          4.38,
+          3.46
+        ],
+        "mean_participation_ratio": 12.9999,
+        "effective_depth_ratio": 0.25135
+      },
+      "cross_attention_value_cka": {
+        "num_layers": 8,
+        "num_samples": 239,
+        "layer_names": [
+          "dec_layer_0_cross_v",
+          "dec_layer_1_cross_v",
+          "dec_layer_2_cross_v",
+          "dec_layer_3_cross_v",
+          "dec_layer_4_cross_v",
+          "dec_layer_5_cross_v",
+          "dec_layer_6_cross_v",
+          "dec_layer_7_cross_v"
+        ],
+        "layer_dims": [
+          384,
+          384,
+          384,
+          384,
+          384,
+          384,
+          384,
+          384
+        ],
+        "cka_matrix": [
+          [
+            1.0,
+            0.926922,
+            0.889179,
+            0.900567,
+            0.905174,
+            0.847606,
+            0.815705,
+            0.738324
+          ],
+          [
+            0.926922,
+            1.0,
+            0.941685,
+            0.928624,
+            0.944685,
+            0.874267,
+            0.821269,
+            0.749273
+          ],
+          [
+            0.889179,
+            0.941685,
+            1.0,
+            0.913143,
+            0.920507,
+            0.87185,
+            0.828684,
+            0.762278
+          ],
+          [
+            0.900567,
+            0.928624,
+            0.913143,
+            1.0,
+            0.945159,
+            0.914585,
+            0.89011,
+            0.828148
+          ],
+          [
+            0.905174,
+            0.944685,
+            0.920507,
+            0.945159,
+            1.0,
+            0.909224,
+            0.87688,
+            0.813915
+          ],
+          [
+            0.847606,
+            0.874267,
+            0.87185,
+            0.914585,
+            0.909224,
+            1.0,
+            0.924157,
+            0.880208
+          ],
+          [
+            0.815705,
+            0.821269,
+            0.828684,
+            0.89011,
+            0.87688,
+            0.924157,
+            1.0,
+            0.936993
+          ],
+          [
+            0.738324,
+            0.749273,
+            0.762278,
+            0.828148,
+            0.813915,
+            0.880208,
+            0.936993,
+            1.0
+          ]
+        ],
+        "adjacent_cka": [
+          {
+            "from_layer": 0,
+            "to_layer": 1,
+            "from_name": "dec_layer_0_cross_v",
+            "to_name": "dec_layer_1_cross_v",
+            "linear_cka": 0.926922
+          },
+          {
+            "from_layer": 1,
+            "to_layer": 2,
+            "from_name": "dec_layer_1_cross_v",
+            "to_name": "dec_layer_2_cross_v",
+            "linear_cka": 0.941685
+          },
+          {
+            "from_layer": 2,
+            "to_layer": 3,
+            "from_name": "dec_layer_2_cross_v",
+            "to_name": "dec_layer_3_cross_v",
+            "linear_cka": 0.913143
+          },
+          {
+            "from_layer": 3,
+            "to_layer": 4,
+            "from_name": "dec_layer_3_cross_v",
+            "to_name": "dec_layer_4_cross_v",
+            "linear_cka": 0.945159
+          },
+          {
+            "from_layer": 4,
+            "to_layer": 5,
+            "from_name": "dec_layer_4_cross_v",
+            "to_name": "dec_layer_5_cross_v",
+            "linear_cka": 0.909224
+          },
+          {
+            "from_layer": 5,
+            "to_layer": 6,
+            "from_name": "dec_layer_5_cross_v",
+            "to_name": "dec_layer_6_cross_v",
+            "linear_cka": 0.924157
+          },
+          {
+            "from_layer": 6,
+            "to_layer": 7,
+            "from_name": "dec_layer_6_cross_v",
+            "to_name": "dec_layer_7_cross_v",
+            "linear_cka": 0.936993
+          }
+        ],
+        "first_to_last_cka": 0.738324,
+        "mean_off_diagonal_cka": 0.874969,
+        "min_adjacent_transition": {
+          "from_layer": 4,
+          "to_layer": 5,
+          "from_name": "dec_layer_4_cross_v",
+          "to_name": "dec_layer_5_cross_v",
+          "linear_cka": 0.909224
+        },
+        "participation_ratios": [
+          9.2927,
+          14.7744,
+          18.6712,
+          19.1048,
+          18.2876,
+          24.8148,
+          27.2263,
+          29.1148
+        ],
+        "normalized_participation_ratios_pct": [
+          3.9,
+          6.21,
+          7.85,
+          8.03,
+          7.68,
+          10.43,
+          11.44,
+          12.23
+        ],
+        "mean_participation_ratio": 20.1608,
+        "effective_depth_ratio": 0.261676
+      }
+    }
+  },
+  "pareto_dominance": {
+    "by_modality": {
+      "voice": {
+        "total_models": 5,
+        "pareto_frontier": [
+          {
+            "name": "Shobdo Voice v2 Pro-A SF+ (Safe-INT8)",
+            "size_mb": 9.95,
+            "latency_or_rtf": 0.0337,
+            "error_pct": 5.0,
+            "is_shobdo": true,
+            "family": "voice",
+            "metric_note": "1T CPU inv-RTF (29.7x RT), N=160 440-tok PER%",
+            "pareto_optimal": true,
+            "dominates": [
+              "MMS-TTS-ben (VITS FP32 ref)",
+              "XTTS-v2 Multilingual (ref)"
+            ],
+            "dominates_count": 2,
+            "dominated_by": []
+          },
+          {
+            "name": "Shobdo Voice v2 Lite (Safe-INT8)",
+            "size_mb": 9.13,
+            "latency_or_rtf": 0.0229,
+            "error_pct": 6.02,
+            "is_shobdo": true,
+            "family": "voice",
+            "metric_note": "1T CPU inv-RTF (43.7x RT), N=160 440-tok PER%",
+            "pareto_optimal": true,
+            "dominates": [
+              "MMS-TTS-ben (VITS FP32 ref)",
+              "XTTS-v2 Multilingual (ref)"
+            ],
+            "dominates_count": 2,
+            "dominated_by": []
+          },
+          {
+            "name": "Shobdo Voice Lite v0.3 (FP32)",
+            "size_mb": 20.07,
+            "latency_or_rtf": 0.0221,
+            "error_pct": 7.81,
+            "is_shobdo": true,
+            "family": "voice",
+            "metric_note": "1T CPU inv-RTF (45.3x RT), PER%",
+            "pareto_optimal": true,
+            "dominates": [
+              "MMS-TTS-ben (VITS FP32 ref)",
+              "XTTS-v2 Multilingual (ref)"
+            ],
+            "dominates_count": 2,
+            "dominated_by": []
+          }
+        ],
+        "dominated_models": [
+          {
+            "name": "XTTS-v2 Multilingual (ref)",
+            "size_mb": 1800.0,
+            "latency_or_rtf": 1.45,
+            "error_pct": 11.8,
+            "is_shobdo": false,
+            "family": "voice",
+            "metric_note": "Published autoregressive multilingual TTS CPU reference",
+            "pareto_optimal": false,
+            "dominates": [],
+            "dominates_count": 0,
+            "dominated_by": [
+              "Shobdo Voice v2 Lite (Safe-INT8)",
+              "Shobdo Voice v2 Pro-A SF+ (Safe-INT8)",
+              "Shobdo Voice Lite v0.3 (FP32)"
+            ]
+          },
+          {
+            "name": "MMS-TTS-ben (VITS FP32 ref)",
+            "size_mb": 145.0,
+            "latency_or_rtf": 0.18,
+            "error_pct": 12.4,
+            "is_shobdo": false,
+            "family": "voice",
+            "metric_note": "Published CPU VITS footprint & Bengali PER reference",
+            "pareto_optimal": false,
+            "dominates": [],
+            "dominates_count": 0,
+            "dominated_by": [
+              "Shobdo Voice v2 Lite (Safe-INT8)",
+              "Shobdo Voice v2 Pro-A SF+ (Safe-INT8)",
+              "Shobdo Voice Lite v0.3 (FP32)"
+            ]
+          }
+        ],
+        "frontier_names": [
+          "Shobdo Voice v2 Pro-A SF+ (Safe-INT8)",
+          "Shobdo Voice v2 Lite (Safe-INT8)",
+          "Shobdo Voice Lite v0.3 (FP32)"
+        ],
+        "dominated_names": [
+          "XTTS-v2 Multilingual (ref)",
+          "MMS-TTS-ben (VITS FP32 ref)"
+        ],
+        "best_by_axis": {
+          "min_size_mb": {
+            "name": "Shobdo Voice v2 Lite (Safe-INT8)",
+            "size_mb": 9.13
+          },
+          "min_latency_or_rtf": {
+            "name": "Shobdo Voice Lite v0.3 (FP32)",
+            "latency_or_rtf": 0.0221
+          },
+          "min_error_pct": {
+            "name": "Shobdo Voice v2 Pro-A SF+ (Safe-INT8)",
+            "error_pct": 5.0
+          }
+        },
+        "shobdo_summary": {
+          "shobdo_total": 3,
+          "shobdo_on_frontier": 3,
+          "shobdo_frontier_rate_pct": 100.0,
+          "baseline_total": 2,
+          "baseline_on_frontier": 0,
+          "baselines_dominated_by_shobdo": [
+            "MMS-TTS-ben (VITS FP32 ref)",
+            "XTTS-v2 Multilingual (ref)"
+          ],
+          "baselines_dominated_by_shobdo_pct": 100.0,
+          "shobdo_dominated_by_baseline": []
+        }
+      },
+      "sense": {
+        "total_models": 3,
+        "pareto_frontier": [
+          {
+            "name": "Shobdo Sense v2.0 (Pure-INT8 Split)",
+            "size_mb": 48.13,
+            "latency_or_rtf": 11.09,
+            "error_pct": 18.17,
+            "is_shobdo": true,
+            "family": "sense",
+            "metric_note": "1T CPU ms/tok (90.2 tok/s), Vashantor 5-region CER%",
+            "pareto_optimal": true,
+            "dominates": [
+              "BanglaT5-247M (FP32 ref)",
+              "mT5-base-580M (FP32 ref)"
+            ],
+            "dominates_count": 2,
+            "dominated_by": []
+          }
+        ],
+        "dominated_models": [
+          {
+            "name": "BanglaT5-247M (FP32 ref)",
+            "size_mb": 990.0,
+            "latency_or_rtf": 85.0,
+            "error_pct": 24.5,
+            "is_shobdo": false,
+            "family": "sense",
+            "metric_note": "Published BanglaT5 seq2seq CPU ms/tok & dialect CER ref",
+            "pareto_optimal": false,
+            "dominates": [
+              "mT5-base-580M (FP32 ref)"
+            ],
+            "dominates_count": 1,
+            "dominated_by": [
+              "Shobdo Sense v2.0 (Pure-INT8 Split)"
+            ]
+          },
+          {
+            "name": "mT5-base-580M (FP32 ref)",
+            "size_mb": 2320.0,
+            "latency_or_rtf": 160.0,
+            "error_pct": 31.2,
+            "is_shobdo": false,
+            "family": "sense",
+            "metric_note": "Published multilingual mT5-base CPU reference",
+            "pareto_optimal": false,
+            "dominates": [],
+            "dominates_count": 0,
+            "dominated_by": [
+              "Shobdo Sense v2.0 (Pure-INT8 Split)",
+              "BanglaT5-247M (FP32 ref)"
+            ]
+          }
+        ],
+        "frontier_names": [
+          "Shobdo Sense v2.0 (Pure-INT8 Split)"
+        ],
+        "dominated_names": [
+          "BanglaT5-247M (FP32 ref)",
+          "mT5-base-580M (FP32 ref)"
+        ],
+        "best_by_axis": {
+          "min_size_mb": {
+            "name": "Shobdo Sense v2.0 (Pure-INT8 Split)",
+            "size_mb": 48.13
+          },
+          "min_latency_or_rtf": {
+            "name": "Shobdo Sense v2.0 (Pure-INT8 Split)",
+            "latency_or_rtf": 11.09
+          },
+          "min_error_pct": {
+            "name": "Shobdo Sense v2.0 (Pure-INT8 Split)",
+            "error_pct": 18.17
+          }
+        },
+        "shobdo_summary": {
+          "shobdo_total": 1,
+          "shobdo_on_frontier": 1,
+          "shobdo_frontier_rate_pct": 100.0,
+          "baseline_total": 2,
+          "baseline_on_frontier": 0,
+          "baselines_dominated_by_shobdo": [
+            "BanglaT5-247M (FP32 ref)",
+            "mT5-base-580M (FP32 ref)"
+          ],
+          "baselines_dominated_by_shobdo_pct": 100.0,
+          "shobdo_dominated_by_baseline": []
+        }
+      },
+      "ear": {
+        "total_models": 4,
+        "pareto_frontier": [
+          {
+            "name": "IndicConformer-600M (FP32 ref)",
+            "size_mb": 2400.0,
+            "latency_or_rtf": 1.2,
+            "error_pct": 11.5,
+            "is_shobdo": false,
+            "family": "ear",
+            "metric_note": "Server-scale multilingual teacher reference (lowest CER)",
+            "pareto_optimal": true,
+            "dominates": [],
+            "dominates_count": 0,
+            "dominated_by": []
+          },
+          {
+            "name": "Shobdo Ear v1.2 FC22 (Selective INT8)",
+            "size_mb": 23.31,
+            "latency_or_rtf": 0.0267,
+            "error_pct": 17.25,
+            "is_shobdo": true,
+            "family": "ear",
+            "metric_note": "1T CPU streaming RTF, SUBAK.KO bn-BD CER%",
+            "pareto_optimal": true,
+            "dominates": [
+              "Whisper-tiny (FP32 ref)",
+              "Whisper-small (FP32 ref)"
+            ],
+            "dominates_count": 2,
+            "dominated_by": []
+          }
+        ],
+        "dominated_models": [
+          {
+            "name": "Whisper-small (FP32 ref)",
+            "size_mb": 967.0,
+            "latency_or_rtf": 0.85,
+            "error_pct": 24.8,
+            "is_shobdo": false,
+            "family": "ear",
+            "metric_note": "Published Whisper-small CPU RTF & Bengali CER reference",
+            "pareto_optimal": false,
+            "dominates": [],
+            "dominates_count": 0,
+            "dominated_by": [
+              "Shobdo Ear v1.2 FC22 (Selective INT8)"
+            ]
+          },
+          {
+            "name": "Whisper-tiny (FP32 ref)",
+            "size_mb": 151.0,
+            "latency_or_rtf": 0.21,
+            "error_pct": 41.5,
+            "is_shobdo": false,
+            "family": "ear",
+            "metric_note": "Published Whisper-tiny CPU RTF & Bengali CER reference",
+            "pareto_optimal": false,
+            "dominates": [],
+            "dominates_count": 0,
+            "dominated_by": [
+              "Shobdo Ear v1.2 FC22 (Selective INT8)"
+            ]
+          }
+        ],
+        "frontier_names": [
+          "IndicConformer-600M (FP32 ref)",
+          "Shobdo Ear v1.2 FC22 (Selective INT8)"
+        ],
+        "dominated_names": [
+          "Whisper-small (FP32 ref)",
+          "Whisper-tiny (FP32 ref)"
+        ],
+        "best_by_axis": {
+          "min_size_mb": {
+            "name": "Shobdo Ear v1.2 FC22 (Selective INT8)",
+            "size_mb": 23.31
+          },
+          "min_latency_or_rtf": {
+            "name": "Shobdo Ear v1.2 FC22 (Selective INT8)",
+            "latency_or_rtf": 0.0267
+          },
+          "min_error_pct": {
+            "name": "IndicConformer-600M (FP32 ref)",
+            "error_pct": 11.5
+          }
+        },
+        "shobdo_summary": {
+          "shobdo_total": 1,
+          "shobdo_on_frontier": 1,
+          "shobdo_frontier_rate_pct": 100.0,
+          "baseline_total": 3,
+          "baseline_on_frontier": 1,
+          "baselines_dominated_by_shobdo": [
+            "Whisper-tiny (FP32 ref)",
+            "Whisper-small (FP32 ref)"
+          ],
+          "baselines_dominated_by_shobdo_pct": 66.67,
+          "shobdo_dominated_by_baseline": []
+        }
+      },
+      "read": {
+        "total_models": 3,
+        "pareto_frontier": [
+          {
+            "name": "Shobdo Read v2.0 (DBNet + SVTR INT8)",
+            "size_mb": 6.19,
+            "latency_or_rtf": 26.62,
+            "error_pct": 2.14,
+            "is_shobdo": true,
+            "family": "read",
+            "metric_note": "1T CPU ms/line, Multi-Font Printed CER% (0.00% INT8 drift)",
+            "pareto_optimal": true,
+            "dominates": [
+              "Tesseract 5 ben (LSTM ref)",
+              "EasyOCR-bn (CRAFT + CRNN ref)"
+            ],
+            "dominates_count": 2,
+            "dominated_by": []
+          }
+        ],
+        "dominated_models": [
+          {
+            "name": "Tesseract 5 ben (LSTM ref)",
+            "size_mb": 15.8,
+            "latency_or_rtf": 185.0,
+            "error_pct": 14.2,
+            "is_shobdo": false,
+            "family": "read",
+            "metric_note": "Published Tesseract 5 Bengali CPU ms/line & printed CER ref",
+            "pareto_optimal": false,
+            "dominates": [
+              "EasyOCR-bn (CRAFT + CRNN ref)"
+            ],
+            "dominates_count": 1,
+            "dominated_by": [
+              "Shobdo Read v2.0 (DBNet + SVTR INT8)"
+            ]
+          },
+          {
+            "name": "EasyOCR-bn (CRAFT + CRNN ref)",
+            "size_mb": 112.0,
+            "latency_or_rtf": 340.0,
+            "error_pct": 18.6,
+            "is_shobdo": false,
+            "family": "read",
+            "metric_note": "Published EasyOCR Bengali CPU ms/line & printed CER ref",
+            "pareto_optimal": false,
+            "dominates": [],
+            "dominates_count": 0,
+            "dominated_by": [
+              "Shobdo Read v2.0 (DBNet + SVTR INT8)",
+              "Tesseract 5 ben (LSTM ref)"
+            ]
+          }
+        ],
+        "frontier_names": [
+          "Shobdo Read v2.0 (DBNet + SVTR INT8)"
+        ],
+        "dominated_names": [
+          "Tesseract 5 ben (LSTM ref)",
+          "EasyOCR-bn (CRAFT + CRNN ref)"
+        ],
+        "best_by_axis": {
+          "min_size_mb": {
+            "name": "Shobdo Read v2.0 (DBNet + SVTR INT8)",
+            "size_mb": 6.19
+          },
+          "min_latency_or_rtf": {
+            "name": "Shobdo Read v2.0 (DBNet + SVTR INT8)",
+            "latency_or_rtf": 26.62
+          },
+          "min_error_pct": {
+            "name": "Shobdo Read v2.0 (DBNet + SVTR INT8)",
+            "error_pct": 2.14
+          }
+        },
+        "shobdo_summary": {
+          "shobdo_total": 1,
+          "shobdo_on_frontier": 1,
+          "shobdo_frontier_rate_pct": 100.0,
+          "baseline_total": 2,
+          "baseline_on_frontier": 0,
+          "baselines_dominated_by_shobdo": [
+            "Tesseract 5 ben (LSTM ref)",
+            "EasyOCR-bn (CRAFT + CRNN ref)"
+          ],
+          "baselines_dominated_by_shobdo_pct": 100.0,
+          "shobdo_dominated_by_baseline": []
+        }
+      }
+    },
+    "cross_family_totals": {
+      "shobdo_total": 6,
+      "shobdo_on_frontier": 6,
+      "shobdo_frontier_rate_pct": 100.0,
+      "baselines_total": 9,
+      "baselines_dominated_by_shobdo": 8,
+      "baselines_dominated_by_shobdo_pct": 88.89
+    }
+  },
+  "elapsed_s": 84.88
+}

@@ -39,12 +39,12 @@ PROVISIONED_TIER=""
 for _t in "${TIER_LIST[@]}"; do
   echo "[shobdo-wave] Provisioning ${SESSION_NAME} (${_t})..."
   if [[ "${_t}" == "CPU" ]]; then
-    if timeout 90 colab --config "${SLOT_CFG}" new -s "${SESSION_NAME}" </dev/null; then
+    if timeout 120 colab --config "${SLOT_CFG}" new -s "${SESSION_NAME}" </dev/null; then
       PROVISIONED_TIER="${_t}"
       break
     fi
   else
-    if timeout 90 colab --config "${SLOT_CFG}" new -s "${SESSION_NAME}" --gpu "${_t}" </dev/null; then
+    if timeout 120 colab --config "${SLOT_CFG}" new -s "${SESSION_NAME}" --gpu "${_t}" </dev/null; then
       PROVISIONED_TIER="${_t}"
       break
     fi

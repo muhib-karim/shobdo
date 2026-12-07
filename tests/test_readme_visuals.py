@@ -1,0 +1,165 @@
+"""Tests for flagship README artistic visuals, Research Atlas & Architecture Deep Dive hubs, and build_report sync."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import re
+import subprocess
+import sys
+import unittest
+import xml.etree.ElementTree as ET
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+_PLACEHOLDER_RE = re.compile(r"\b(?:TODO|TBD|pending)\b", flags=re.IGNORECASE)
+
+REQUIRED_ARTISTIC_SVGS = (
+    "docs/charts/shobdo_hero_banner.svg",
+    "docs/charts/v2_pareto_frontier.svg",
+    "docs/charts/v2_autoresearch_trajectory.svg",
+    "docs/charts/v2_multimodal_pipeline.svg",
+    "docs/charts/v2_dialect_map_and_modes.svg",
+    "docs/charts/v2_mechanistic_xray.svg",
+)
+
+REQUIRED_DEEP_CHARTS = (
+    "docs/charts/architecture_overview.svg",
+    "docs/charts/v2_voice_per.svg",
+    "docs/charts/v2_ear_footprint.svg",
+    "docs/charts/v2_read_footprint.svg",
+    "docs/charts/v2_sense_dialects.svg",
+    "docs/charts/v2_edge_sizes.svg",
+    "docs/charts/layer_lesion_sweep.svg",
+    "docs/charts/sense_convergence.svg",
+)
+
+
+class TestReadmeVisualsAndDocs(unittest.TestCase):
+    def test_readme_embeds_hero_banner_artistic_svgs_and_doc_hubs(self) -> None:
+        readme_path = REPO_ROOT / "README.md"
+        self.assertTrue(readme_path.is_file(), "Missing README.md")
+        readme = readme_path.read_text(encoding="utf-8")
+
+        self.assertNotIn("\u2014", readme, "README.md must not contain em-dashes")
+        self.assertIsNone(
+            _PLACEHOLDER_RE.search(readme),
+            f"Placeholder found in README.md: {_PLACEHOLDER_RE.findall(readme)}",
+        )
+
+        # Centered hero banner + shields badges + section nav
+        self.assertIn('<p align="center">', readme)
+        self.assertIn("docs/charts/shobdo_hero_banner.svg", readme)
+        self.assertIn("img.shields.io/badge/", readme)
+
+        # All 6 flagship artistic SVG visuals + core deep telemetry charts
+        for svg_rel in (*REQUIRED_ARTISTIC_SVGS, *REQUIRED_DEEP_CHARTS):
+            self.assertIn(svg_rel, readme, f"README.md missing embedded visual {svg_rel!r}")
+
+        # Direct links to flagship documentation hubs & LaTeX paper
+        for doc_rel in (
+            "docs/RESEARCH_ATLAS.md",
+            "docs/ARCHITECTURE_DEEP_DIVE.md",
+            "docs/TECHNICAL_REPORT.md",
+            "docs/SHOBDO_BENCH.md",
+            "docs/AUTORESEARCH_LOG.md",
+            "paper/shobdo_paper.tex",
+        ):
+            self.assertIn(doc_rel, readme, f"README.md missing hub link {doc_rel!r}")
+
+        # All 6 Colab notebooks linked
+        for nb_idx in ("01_", "02_", "03_", "04_", "05_", "06_"):
+            self.assertIn(
+                f"https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/{nb_idx}",
+                readme,
+                f"README.md missing Colab notebook {nb_idx}*",
+            )
+
+    def test_research_atlas_and_architecture_deep_dive_complete_and_clean(self) -> None:
+        atlas_path = REPO_ROOT / "docs" / "RESEARCH_ATLAS.md"
+        deep_path = REPO_ROOT / "docs" / "ARCHITECTURE_DEEP_DIVE.md"
+        for p in (atlas_path, deep_path):
+            self.assertTrue(p.is_file(), f"Missing documentation hub: {p}")
+            txt = p.read_text(encoding="utf-8")
+            self.assertGreater(len(txt.strip()), 8000, f"{p.name} unexpectedly short")
+            self.assertNotIn("\u2014", txt, f"Found em-dash in {p.name}")
+            self.assertIsNone(
+                _PLACEHOLDER_RE.search(txt),
+                f"Placeholder found in {p.name}: {_PLACEHOLDER_RE.findall(txt)}",
+            )
+            self.assertIn("```mermaid", txt, f"{p.name} should contain at least one Mermaid diagram")
+
+        atlas = atlas_path.read_text(encoding="utf-8")
+        for needle in (
+            "charts/shobdo_hero_banner.svg",
+            "charts/v2_pareto_frontier.svg",
+            "charts/v2_autoresearch_trajectory.svg",
+            "charts/v2_multimodal_pipeline.svg",
+            "charts/v2_dialect_map_and_modes.svg",
+            "charts/v2_mechanistic_xray.svg",
+            "EXP-EAR-001",
+            "EXP-READ-002",
+            "EXP-VOICE-002",
+            "EXP-SENSE-003",
+            "EXP-EAR-004",
+            "EXP-READ-003",
+            "EXP-VOICE-001b",
+            "EXP-SENSE-001",
+            "MinHash",
+            "pHash",
+            "ECAPA",
+            "Apache-2.0",
+        ):
+            self.assertIn(needle, atlas, f"docs/RESEARCH_ATLAS.md missing {needle!r}")
+
+        deep = deep_path.read_text(encoding="utf-8")
+        for needle in (
+            "Safe-INT8",
+            "Loop-2",
+            "Myers",
+            "cache_s1",
+            "cache_len",
+            "Beam-8",
+            "DBNet-Lite",
+            "SVTR-LCNet",
+            "SGMHead",
+            "0.92",
+            "ConvInteger",
+            "26,973,260",
+            "1.01",
+            "ear_mel_golden.bin",
+            "read_canvas_golden.bin",
+        ):
+            self.assertIn(needle, deep, f"docs/ARCHITECTURE_DEEP_DIVE.md missing {needle!r}")
+
+    def test_present_artistic_svgs_parse_as_valid_xml(self) -> None:
+        for svg_rel in REQUIRED_ARTISTIC_SVGS:
+            svg_path = REPO_ROOT / svg_rel
+            if svg_path.is_file():
+                raw = svg_path.read_text(encoding="utf-8")
+                root = ET.fromstring(raw)
+                self.assertTrue(root.tag.endswith("svg"), f"Invalid SVG root tag in {svg_rel}")
+
+    def test_technical_report_clean_and_linked(self) -> None:
+        tech_path = REPO_ROOT / "docs" / "TECHNICAL_REPORT.md"
+        self.assertTrue(tech_path.is_file(), "Missing docs/TECHNICAL_REPORT.md")
+        txt = tech_path.read_text(encoding="utf-8")
+        self.assertNotIn("\u2014", txt, "docs/TECHNICAL_REPORT.md must not contain em-dashes")
+        self.assertIsNone(
+            _PLACEHOLDER_RE.search(txt),
+            f"Placeholder found in docs/TECHNICAL_REPORT.md: {_PLACEHOLDER_RE.findall(txt)}",
+        )
+        self.assertIn("RESEARCH_ATLAS.md", txt)
+        self.assertIn("ARCHITECTURE_DEEP_DIVE.md", txt)
+
+    def test_build_report_check_passes_cleanly(self) -> None:
+        res = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "scripts" / "build_report.py"), "--check"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(res.returncode, 0, f"build_report.py --check failed:\n{res.stdout}\n{res.stderr}")
+
+
+if __name__ == "__main__":
+    unittest.main()
