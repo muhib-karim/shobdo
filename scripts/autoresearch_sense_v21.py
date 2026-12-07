@@ -256,6 +256,73 @@ EXPERIMENTS: dict[str, dict[str, Any]] = {
         },
         "run_ablations": True,
     },
+    "EXP-SENSE-006": {
+        "exp_id": "EXP-SENSE-006",
+        "preset": "exp_sense_006_a100",
+        "track": "sense",
+        "description": (
+            "Sense v2.1 A100/L4 OOM-safe frontier (bf16, bsz=32x2 A100 / 16x4 L4 = eff 64): Stage-1 14k A100 / 12k L4 "
+            "steps rdrop=0.10 real-corpus-dominant (Vashantor/BanglaTLit/Aksharantar/CodeMix + split-isolated <register> "
+            "+ 18k 10-stage <norm> + 2500 real Ear v1.3 ONNX <fix> pairs) -> Stage-2 3.5k low-LR polish rdrop=0.20 with "
+            "strict Vashantor validation guard & Tail SWA k=4 inside 120m budget and 48.13MB Pure-INT8"
+        ),
+        "region_extra_upsample": {
+            "Sylhet": (3, 1),
+            "Noakhali": (2, 1),
+            "Chittagong": (1, 1),
+            "Barishal": (1, 0),
+            "Mymensingh": (1, 0),
+        },
+        "dialect_noisy_aug_copies": {},
+        "ear_mine_limit": 2500,
+        "ear_fix_upsample": 2,
+        "banglaasr_mine_limit": 0,
+        "banglagec_train_cap": 35000,
+        "banglapr_train_cap": 35000,
+        "banglapr_fix_cap": 8000,
+        "ocr_fix_train_cap": 6000,
+        "norm_train_cap": 18000,
+        "batch_size_a100": 32,
+        "grad_accum_a100": 2,
+        "batch_size_l4": 16,
+        "grad_accum_l4": 4,
+        "batch_size_t4": 16,
+        "grad_accum_t4": 4,
+        "precision": "bf16",
+        "warm_lr": 1.6e-4,
+        "cold_lr": 5.5e-4,
+        "polish_lr": 8.0e-5,
+        "warm_steps_l4": 12000,
+        "warm_steps_a100": 14000,
+        "cold_steps_l4": 12000,
+        "cold_steps_a100": 14000,
+        "polish_steps": 3500,
+        "stage1_rdrop_alpha": 0.10,
+        "rdrop_alpha": 0.20,
+        "region_loss_weight": 0.45,
+        "swa_points": 5,
+        "tail_swa_k": 4,
+        "vashantor_val_guard": True,
+        "max_vashantor_val_regression_pp": 0.0,
+        "eval_max_steps": 160,
+        "max_minutes": 120.0,
+        "polish_max_minutes": 30.0,
+        "polish_extra_dialect_cap": 4000,
+        "polish_max_rows": 220000,
+        "polish_real_dominant": True,
+        "polish_aux_caps": {
+            "banglagec": 15000,
+            "banglapr": 15000,
+            "banglapr_fix": 4000,
+            "ocr_fix_synth": 3500,
+            "shobdo_norm_v21": 10000,
+            "register": 8000,
+            "real_ear_onnx": 6000,
+            "fix_asr": 4000,
+            "fix_identity": 4000,
+        },
+        "run_ablations": True,
+    },
 }
 
 SENSE_PRESETS: dict[str, str] = {
@@ -264,6 +331,7 @@ SENSE_PRESETS: dict[str, str] = {
     "exp_sense_003": "EXP-SENSE-003",
     "exp_sense_004": "EXP-SENSE-004",
     "exp_sense_005_a100": "EXP-SENSE-005",
+    "exp_sense_006_a100": "EXP-SENSE-006",
 }
 
 REAL_CORE_POLISH_SOURCES: frozenset[str] = frozenset({
@@ -1881,7 +1949,12 @@ def _ensure_pkgs() -> None:
 
 
 def _run_py(cmd: list[str], repo_root: Path = REPO_ROOT) -> None:
-    env = {**os.environ, "PYTHONPATH": str(repo_root), "PYTHONUNBUFFERED": "1"}
+    env = {
+        **os.environ,
+        "PYTHONPATH": str(repo_root),
+        "PYTHONUNBUFFERED": "1",
+        "PYTORCH_CUDA_ALLOC_CONF": os.environ.get("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True"),
+    }
     print(f"[sense-v21] EXEC: {' '.join(cmd)}", flush=True)
     subprocess.check_call(cmd, cwd=str(repo_root), env=env)
 
