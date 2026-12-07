@@ -261,10 +261,10 @@ EXPERIMENTS: dict[str, dict[str, Any]] = {
         "preset": "exp_sense_006_a100",
         "track": "sense",
         "description": (
-            "Sense v2.1 A100/L4 OOM-safe frontier (bf16, bsz=32x2 A100 / 16x4 L4 = eff 64): Stage-1 14k A100 / 12k L4 "
-            "steps rdrop=0.10 real-corpus-dominant (Vashantor/BanglaTLit/Aksharantar/CodeMix + split-isolated <register> "
-            "+ 18k 10-stage <norm> + 2500 real Ear v1.3 ONNX <fix> pairs) -> Stage-2 3.5k low-LR polish rdrop=0.20 with "
-            "strict Vashantor validation guard & Tail SWA k=4 inside 120m budget and 48.13MB Pure-INT8"
+            "Sense v2.1 A100/L4/T4 OOM-safe 10-mode frontier (bf16 on A100/L4, bsz=32x2 A100 / 16x4 L4/T4 = eff 64): "
+            "Stage-1 14k A100 / 12k L4/T4 steps stage1_rdrop=0.0 (2.1x throughput, full 10-mode convergence) -> "
+            "Stage-2 3.5k real-dominant low-LR polish rdrop=0.20 preserving ALL 10 modes (<roman>/<g2p>/<en>/<norm>/"
+            "<register>/<punct>/<fix>) + 2500 real Ear v1.3 ONNX <fix> pairs + strict Vashantor validation guard & Tail SWA k=4"
         ),
         "region_extra_upsample": {
             "Sylhet": (3, 1),
@@ -297,7 +297,7 @@ EXPERIMENTS: dict[str, dict[str, Any]] = {
         "cold_steps_l4": 12000,
         "cold_steps_a100": 14000,
         "polish_steps": 3500,
-        "stage1_rdrop_alpha": 0.10,
+        "stage1_rdrop_alpha": 0.0,
         "rdrop_alpha": 0.20,
         "region_loss_weight": 0.45,
         "swa_points": 5,
@@ -305,21 +305,24 @@ EXPERIMENTS: dict[str, dict[str, Any]] = {
         "vashantor_val_guard": True,
         "max_vashantor_val_regression_pp": 0.0,
         "eval_max_steps": 160,
-        "max_minutes": 120.0,
-        "polish_max_minutes": 30.0,
+        "max_minutes": 175.0,
+        "polish_max_minutes": 35.0,
         "polish_extra_dialect_cap": 4000,
         "polish_max_rows": 220000,
         "polish_real_dominant": True,
         "polish_aux_caps": {
-            "banglagec": 15000,
-            "banglapr": 15000,
-            "banglapr_fix": 4000,
-            "ocr_fix_synth": 3500,
+            "banglagec": 12000,
+            "banglapr": 12000,
+            "banglapr_fix": 3500,
+            "ocr_fix_synth": 3000,
             "shobdo_norm_v21": 10000,
             "register": 8000,
             "real_ear_onnx": 6000,
-            "fix_asr": 4000,
-            "fix_identity": 4000,
+            "fix_asr": 3500,
+            "fix_identity": 3500,
+            "banglatlit_roman": 6000,
+            "phonology_v2_g2p": 6000,
+            "vashantor_en": 5000,
         },
         "run_ablations": True,
     },
@@ -504,7 +507,17 @@ def _polish_aux_bucket(source: str) -> str | None:
         return "register"
     if source.startswith("real_ear_onnx") or source.startswith("real_asr_"):
         return "real_ear_onnx"
-    if source in ("banglagec", "banglapr", "banglapr_fix", "ocr_fix_synth", "fix_asr", "fix_identity"):
+    if source in (
+        "banglagec",
+        "banglapr",
+        "banglapr_fix",
+        "ocr_fix_synth",
+        "fix_asr",
+        "fix_identity",
+        "banglatlit_roman",
+        "phonology_v2_g2p",
+        "vashantor_en",
+    ):
         return source
     return None
 
