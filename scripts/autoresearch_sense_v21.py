@@ -68,13 +68,14 @@ EXPERIMENTS: dict[str, dict[str, Any]] = {
         "warm_steps_a100": 8500,
         "cold_steps_l4": 14000,
         "cold_steps_a100": 18000,
-        "polish_steps": 2500,
-        "rdrop_alpha": 0.35,
+        "polish_steps": 3000,
+        "stage1_rdrop_alpha": 0.0,
+        "rdrop_alpha": 0.25,
         "region_loss_weight": 0.55,
         "swa_points": 5,
-        "max_minutes": 50.0,
-        "polish_max_minutes": 15.0,
-        "run_ablations": False,
+        "max_minutes": 58.0,
+        "polish_max_minutes": 18.0,
+        "run_ablations": True,
     },
     "EXP-SENSE-002": {
         "exp_id": "EXP-SENSE-002",
@@ -1390,8 +1391,11 @@ def main(argv: list[str] | None = None) -> int:
     from shobdo_sense.streaming import REGIONS
 
     exp_cfg = dict(EXPERIMENTS[args.exp_id])
+    env_mins = os.environ.get("SENSE_V21_MAX_MINUTES")
     if args.max_minutes is not None and args.max_minutes > 0:
         exp_cfg["max_minutes"] = float(args.max_minutes)
+    elif env_mins:
+        exp_cfg["max_minutes"] = float(env_mins)
     if args.run_ablations:
         exp_cfg["run_ablations"] = True
 
@@ -1416,7 +1420,7 @@ def main(argv: list[str] | None = None) -> int:
         "--data-dir", str(data_dir), "--output", str(run_s1),
         "--v2-preset", "pure_int8",
         "--batch-size", bsz, "--grad-accum", gacc,
-        "--rdrop-alpha", str(exp_cfg["rdrop_alpha"]),
+        "--rdrop-alpha", str(exp_cfg.get("stage1_rdrop_alpha", exp_cfg["rdrop_alpha"])),
         "--region-loss-weight", str(exp_cfg["region_loss_weight"]),
         "--swa-points", str(exp_cfg["swa_points"]),
         "--max-minutes", f"{stage1_mins:.1f}",
