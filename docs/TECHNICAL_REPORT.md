@@ -260,7 +260,17 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 | Printed Multi-Font | 300 | 2.54% | **2.56%** | 66.33% | 10.05 ms | 13.45% |
 | Bengali OCR Synthetic Test | 400 | 4.2% | **4.28%** | 76.75% | 4.36 ms | 50.08% |
 
-### 4.5 AutoResearch Active Frontier (`autoresearch/results.tsv`)
+### 4.5 Wave C Zero-Shot & Cross-Modal Repair Evaluation
+
+
+| Cross-Modal Chain | Split | Before CER | After `<fix>` CER | Before WER | After `<fix>` WER |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| Ear -> Sense `<fix>` | `subakko_bd_test` | 15.71% | 20.57% | 43.65% | 50.46% |
+| Ear -> Sense `<fix>` | `fleurs_bn_test` | 46.85% | 48.76% | 76.91% | 77.88% |
+| Read -> Sense `<fix>` | `printed_multifont` | 2.64% | 3.06% | 7.88% | 7.74% |
+| Read -> Sense `<fix>` | `bengali_ocr_synthetic_test` | 4.74% | 6.4% | 18.22% | 20.54% |
+
+### 4.6 AutoResearch Active Frontier (`autoresearch/results.tsv`)
 
 | Track | Best Exp | Primary Metric | Value | ONNX Size | Status | Finding |
 | :--- | :--- | :--- | ---: | ---: | :---: | :--- |
