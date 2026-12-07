@@ -101,6 +101,7 @@ def main() -> None:
         ("--max-minutes", dict(type=float, default=0.0, help="Hard wall-clock cap in minutes (0 = disabled)")),
         ("--v2-preset", dict(choices=("none", "pure_int8", "q4"), default="none", help="Sense v2.0 10-mode Loop-2 preset")),
         ("--region-loss-weight", dict(type=float, default=0.35, help="Class-balanced Focal Loss weight on Loop-2 region_head")),
+        ("--skip-final-eval", dict(action="store_true", help="Skip end-of-stage test benchmark & ONNX export (saves ~15 min in Stage 1)")),
         ("--seed", dict(type=int, default=20261205)),
     ):
         p.add_argument(flag, **kw)
@@ -252,7 +253,7 @@ def main() -> None:
                 if step % 1000 == 0 or step == 1 or step == args.steps:
                     train_curve.append({"step": step, "train_loss": round(avg_tr, 4), "lr": round(optimizer.param_groups[0]["lr"], 7), "elapsed_s": round(now - t0, 1)})
                 print(f"[step {step}/{args.steps}] train_loss={avg_tr:.4f} lr={optimizer.param_groups[0]['lr']:.2e} elapsed={now - t0:.0f}s", flush=True)
-            if step % 2000 == 0 or step == args.steps:
+            if step % 1000 == 0 or step == args.steps:
                 vl = eval_val_loss(model, val_loader, device, amp_dtype)
                 if train_curve and train_curve[-1]["step"] == step: train_curve[-1]["val_nll"] = round(vl, 4)
                 else: train_curve.append({"step": step, "val_nll": round(vl, 4), "elapsed_s": round(now - t0, 1)})
@@ -290,17 +291,22 @@ def main() -> None:
         model.load_state_dict(torch.load(args.output / "best.pt", map_location="cpu", weights_only=True)["model"])
 
     model.to(device).eval()
-    eval_res = evaluate_all_benchmarks(model, sp, args.data_dir / "test.jsonl", device, eval_scale=args.eval_scale)
-    export_meta = export_int8_onnx(model, sp, args.output / "export")
-    model.to(device).eval()
-    adv = run_advanced_sense_ablations(model, sp, args.data_dir / "test.jsonl", args.output / "export", device) if args.run_ablations else {}
+    if args.skip_final_eval:
+        eval_res, export_meta, adv = {}, {}, {}
+    else:
+        eval_res = evaluate_all_benchmarks(model, sp, args.data_dir / "test.jsonl", device, eval_scale=args.eval_scale)
+        export_meta = export_int8_onnx(model, sp, args.output / "export")
+        model.to(device).eval()
+        adv = run_advanced_sense_ablations(model, sp, args.data_dir / "test.jsonl", args.output / "export", device) if args.run_ablations else {}
     summary = {
         "params": n_params, "steps": args.steps, "batch_size": args.batch_size, "rdrop_alpha": args.rdrop_alpha,
-        "swa_points": args.swa_points, "config": cfg.to_dict(), "warm_start": warm_info, "best_val_nll": round(best_val, 4),
-        "soup_val_nll": round(soup_val, 4) if soup_val is not None else None, "elapsed_s": round(time.time() - t0, 1),
+        "swa_points": args.swa_points, "config": cfg.to_dict(), "warm_start": warm_info,
+        "best_val_nll": round(best_val, 4) if math.isfinite(best_val) else None,
+        "soup_val_nll": round(soup_val, 4) if (soup_val is not None and math.isfinite(soup_val)) else None,
+        "elapsed_s": round(time.time() - t0, 1),
         "training_curve": train_curve, "benchmarks": eval_res, "onnx_export": export_meta, **adv,
     }
-    (args.output / "sense_summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (args.output / "sense_summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

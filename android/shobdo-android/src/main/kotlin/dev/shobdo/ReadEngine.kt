@@ -21,16 +21,23 @@ class ReadEngine(
     data class LineResult(val text: String, val confidence: Float)
 
     init {
-        val opts = OrtSession.SessionOptions().apply {
-            setIntraOpNumThreads(threads)
-            setInterOpNumThreads(1)
+        OrtSession.SessionOptions().use { opts ->
+            opts.setIntraOpNumThreads(threads)
+            opts.setInterOpNumThreads(1)
+            detector = env.createSession(detFile.absolutePath, opts)
+            recognizer = env.createSession(recFile.absolutePath, opts)
         }
-        detector = env.createSession(detFile.absolutePath, opts)
-        recognizer = env.createSession(recFile.absolutePath, opts)
     }
 
     /** Run DBNet-Lite on a [1, 3, H, W] normalized RGB page tensor and return probability map [H * W]. */
     fun detectTextMap(chwImage: FloatArray, height: Int, width: Int): FloatArray {
+        require(height > 0 && width > 0) { "Invalid image dimensions: ${width}x$height" }
+        require(height.toLong() * width.toLong() <= MAX_IMAGE_PIXELS) {
+            "Image exceeds 16 MP safety cap: ${width}x$height"
+        }
+        require(chwImage.size == 3 * height * width) {
+            "chwImage size (${chwImage.size}) != 3 * $height * $width"
+        }
         val tIn = OnnxTensor.createTensor(env, FloatBuffer.wrap(chwImage), longArrayOf(1L, 3L, height.toLong(), width.toLong()))
         try {
             detector.run(mapOf("image" to tIn)).use { out ->
@@ -45,11 +52,41 @@ class ReadEngine(
     }
 
     companion object {
+        const val MAX_IMAGE_PIXELS: Long = 16_000_000L
+        const val MAX_IMAGE_BYTES: Long = 10_000_000L
+        const val SENSE_CONF_THRESHOLD: Float = 0.92f
         private val WHITESPACE_RE = Regex("\\s+")
+        private val KAR_SIGNS: Set<Char> = setOf(
+            '\u09be', '\u09bf', '\u09c0', '\u09c1', '\u09c2', '\u09c3',
+            '\u09c7', '\u09c8', '\u09cb', '\u09cc', '\u09d7'
+        )
+        private const val HASANTA: Char = '\u09cd'
+
+        fun isValidBengaliNfc(text: String): Boolean {
+            val s = text.trim()
+            if (s.isEmpty() || s.contains("\u09cd\u09cd")) return false
+            for (tok in s.split(WHITESPACE_RE)) {
+                if (tok.isNotEmpty() && (tok[0] in KAR_SIGNS || tok[0] == HASANTA)) return false
+            }
+            return true
+        }
+
+        fun shouldRouteToSenseFix(
+            text: String,
+            confidence: Float,
+            threshold: Float = SENSE_CONF_THRESHOLD
+        ): Boolean {
+            if (!isValidBengaliNfc(text)) return true
+            return confidence < threshold
+        }
     }
 
     /** Run SVTR-LCNet on an H=48 normalized line crop [1, 3, 48, W] and greedy-CTC decode to Bangla NFC text. */
     fun recognizeLine(chwLine: FloatArray, width: Int, height: Int = 48): LineResult {
+        require(height > 0 && width > 0) { "Invalid line dimensions: ${width}x$height" }
+        require(chwLine.size == 3 * height * width) {
+            "chwLine size (${chwLine.size}) != 3 * $height * $width"
+        }
         val tIn = OnnxTensor.createTensor(env, FloatBuffer.wrap(chwLine), longArrayOf(1L, 3L, height.toLong(), width.toLong()))
         try {
             recognizer.run(mapOf("line_img" to tIn)).use { out ->

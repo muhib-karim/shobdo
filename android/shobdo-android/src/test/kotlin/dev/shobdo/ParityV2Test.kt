@@ -143,7 +143,13 @@ class ParityV2Test {
         val senseMeta = resolveRepoFile("web/models/shobdo-sense-meta.json")
         if (senseMeta != null) {
             val txt = senseMeta.readText()
-            assertTrue(txt.contains("5019973461fce8a224a45f4dd08b27bee636f3b1ce80202690de799ea21157d8"))
+            val v1SenseFp = "5019973461fce8a224a45f4dd08b27bee636f3b1ce80202690de799ea21157d8"
+            val v2SenseFp = "c843a5953d5b3412dffaad48d1b9d1768d746d20c32990e9260937a6fc628246"
+            if (txt.contains("\"version\": 2")) {
+                assertTrue("Sense v2 meta missing v2 frontend fingerprint", txt.contains(v2SenseFp))
+            } else {
+                assertTrue("Sense v1 meta missing v1 frontend fingerprint", txt.contains(v1SenseFp))
+            }
             assertTrue(txt.contains("\"dec_layers\": 8"))
             assertTrue(txt.contains("\"dec_n_heads\": 6"))
             assertTrue(txt.contains("\"dec_d_kv\": 64"))
@@ -153,6 +159,7 @@ class ParityV2Test {
 
     @Test
     fun earFc22StreamingV1AndV11StemCacheContractsHold() {
+        assertEquals(8, EarEngine.BEAM_SIZE_DEFAULT)
         assertEquals(1e-6f, EarEngine.LOG_FLOOR, 1e-12f)
         assertEquals(ln(1e-6).toFloat(), EarEngine.SILENCE_LOG_MEL, 1e-5f)
 
@@ -218,6 +225,13 @@ class ParityV2Test {
 
     @Test
     fun readOcrDbnetAndSvtrLineImgContractsHold() {
+        assertEquals(16_000_000L, ReadEngine.MAX_IMAGE_PIXELS)
+        assertEquals(10_000_000L, ReadEngine.MAX_IMAGE_BYTES)
+        assertEquals(0.92f, ReadEngine.SENSE_CONF_THRESHOLD, 1e-6f)
+        assertFalse(ReadEngine.shouldRouteToSenseFix("আমি বাংলায় গান গাই।", 0.95f))
+        assertTrue(ReadEngine.shouldRouteToSenseFix("আমি বাংলায় গান গাই।", 0.85f))
+        assertTrue(ReadEngine.shouldRouteToSenseFix("\u09bfবাংলা", 0.99f))
+
         val line = ReadEngine.LineResult(text = "আমি বাংলায় গান গাই।", confidence = 0.98f)
         assertEquals("আমি বাংলায় গান গাই।", line.text)
         assertEquals(0.98f, line.confidence, 1e-6f)
@@ -258,6 +272,7 @@ class ParityV2Test {
         val allowedUrls = listOf(
             "https://github.com/muhib-karim/shobdo/releases/download/v1.0.0/shobdo-voice-v2-lite-int8.onnx",
             "https://objects.githubusercontent.com/github-production-release-asset/shobdo.onnx",
+            "https://raw.githubusercontent.com/muhib-karim/shobdo/main/shobdo/registry.v2.json",
             "https://release-assets.githubusercontent.com/github-production-release-asset/shobdo.onnx",
             "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-voice-v2-lite-int8.onnx",
             "https://cdn-lfs.hf.co/repos/shobdo.onnx",
@@ -295,6 +310,7 @@ class ParityV2Test {
             "https://10.0.0.1/shobdo.onnx",
             "https://localhost/shobdo.onnx",
             "https://evil.example/shobdo.onnx",
+            "https://evil@github.com/shobdo.onnx",
             "https://evilhf.co/shobdo.onnx",
             "https://hf.co/shobdo.onnx",
             "https://cdn-lfs.hf.co.evil.com/shobdo.onnx"

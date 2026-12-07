@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import binascii
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -11,7 +12,18 @@ from typing import Any
 from shobdo._version import __model_schema_version__, __version__
 from shobdo.voice import encode_pcm16_wav_bytes
 
+DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = 8080
 MAX_REQUEST_BYTES = 25 * 1024 * 1024
+
+
+def _parse_json_object(body: bytes) -> dict[str, Any]:
+    if not body:
+        raise ValueError("Empty JSON request body")
+    parsed = json.loads(body.decode("utf-8"))
+    if not isinstance(parsed, dict):
+        raise ValueError("JSON request body must be an object")
+    return parsed
 
 
 @dataclass
@@ -47,15 +59,20 @@ def _make_handler(backend: ShobdoBackend):
                 try:
                     n_bytes = int(raw_len)
                 except ValueError:
+                    self.close_connection = True
                     self._send_json(400, {"error": "Invalid Content-Length header"})
                     return None
                 if n_bytes > MAX_REQUEST_BYTES:
+                    self.close_connection = True
                     self._send_json(413, {"error": f"Payload exceeds {MAX_REQUEST_BYTES} bytes limit"})
                     return None
                 if n_bytes < 0:
+                    self.close_connection = True
                     self._send_json(400, {"error": "Negative Content-Length"})
                     return None
                 return self.rfile.read(n_bytes)
+            if self.request_version == "HTTP/1.1" and "chunked" not in (self.headers.get("Transfer-Encoding") or "").lower():
+                return b""
             chunks: list[bytes] = []
             total = 0
             while True:
@@ -64,6 +81,7 @@ def _make_handler(backend: ShobdoBackend):
                     break
                 total += len(buf)
                 if total > MAX_REQUEST_BYTES:
+                    self.close_connection = True
                     self._send_json(413, {"error": f"Payload exceeds {MAX_REQUEST_BYTES} bytes limit"})
                     return None
                 chunks.append(buf)
@@ -95,16 +113,20 @@ def _make_handler(backend: ShobdoBackend):
                     if backend.voice is None:
                         self._send_json(503, {"error": "Voice engine not loaded"})
                         return
-                    req = json.loads(body.decode("utf-8"))
+                    req = _parse_json_object(body)
                     text = str(req.get("input", "")).strip()
                     if not text:
                         self._send_json(400, {"error": "Missing 'input' text"})
                         return
-                    pcm, sr = backend.voice.speak(
-                        text,
-                        voice=str(req.get("voice", "female")),
-                        speed=float(req.get("speed", 1.0)),
-                    )
+                    voice_kw: dict[str, Any] = {
+                        "voice": str(req.get("voice", "female")),
+                        "speed": float(req.get("speed", 1.0)),
+                    }
+                    if "pitch_shift" in req:
+                        voice_kw["pitch_shift"] = float(req["pitch_shift"])
+                    if "pitch_range" in req:
+                        voice_kw["pitch_range"] = float(req["pitch_range"])
+                    pcm, sr = backend.voice.speak(text, **voice_kw)
                     wav = encode_pcm16_wav_bytes(pcm, sample_rate=int(sr))
                     self._send_bytes(200, wav, "audio/wav")
                     return
@@ -112,6 +134,9 @@ def _make_handler(backend: ShobdoBackend):
                 if path == "/v1/audio/transcriptions":
                     if backend.ear is None:
                         self._send_json(503, {"error": "Ear ASR engine not loaded"})
+                        return
+                    if not body:
+                        self._send_json(400, {"error": "Empty audio payload"})
                         return
                     text = backend.ear.transcribe(body)
                     self._send_json(200, {"text": text, "language": "bn"})
@@ -121,10 +146,15 @@ def _make_handler(backend: ShobdoBackend):
                     if backend.sense is None:
                         self._send_json(503, {"error": "Sense engine not loaded"})
                         return
-                    req = json.loads(body.decode("utf-8"))
+                    req = _parse_json_object(body)
                     text = str(req.get("text", ""))
                     mode = str(req.get("mode", "<bn>"))
-                    out = backend.sense.run(text, mode=mode)
+                    sense_kw: dict[str, Any] = {"mode": mode}
+                    if "beam_size" in req:
+                        sense_kw["beam_size"] = int(req["beam_size"])
+                    if "max_new_tokens" in req:
+                        sense_kw["max_new_tokens"] = int(req["max_new_tokens"])
+                    out = backend.sense.run(text, **sense_kw)
                     self._send_json(200, {"output": out, "mode": mode})
                     return
 
@@ -135,22 +165,31 @@ def _make_handler(backend: ShobdoBackend):
                     img_bytes = body
                     ctype = (self.headers.get("Content-Type") or "").lower()
                     if "application/json" in ctype:
-                        req = json.loads(body.decode("utf-8"))
-                        img_bytes = base64.b64decode(req["image_b64"])
+                        req = _parse_json_object(body)
+                        raw_b64 = req.get("image_b64")
+                        if not isinstance(raw_b64, str) or not raw_b64:
+                            self._send_json(400, {"error": "Missing 'image_b64' string"})
+                            return
+                        img_bytes = base64.b64decode(raw_b64, validate=True)
+                    if not img_bytes:
+                        self._send_json(400, {"error": "Empty image payload"})
+                        return
                     lines = backend.read.read_image(img_bytes)
                     self._send_json(200, {"lines": lines, "text": "\n".join(x["text"] for x in lines)})
                     return
 
                 self._send_json(404, {"error": f"Unknown route: {path}"})
+            except (ValueError, KeyError, TypeError, UnicodeDecodeError, json.JSONDecodeError, binascii.Error) as exc:
+                self._send_json(400, {"error": str(exc)})
             except Exception as exc:
                 self._send_json(500, {"error": str(exc)})
 
     return _ShobdoHandler
 
 
-def create_server(host: str = "127.0.0.1", port: int = 8080, backend: ShobdoBackend | None = None) -> ThreadingHTTPServer:
+def create_server(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT, backend: ShobdoBackend | None = None) -> ThreadingHTTPServer:
     """Create a local-only threaded HTTP server (default 127.0.0.1:8080)."""
     return ThreadingHTTPServer((host, int(port)), _make_handler(backend or ShobdoBackend()))
 
 
-__all__ = ["MAX_REQUEST_BYTES", "ShobdoBackend", "create_server"]
+__all__ = ["DEFAULT_HOST", "DEFAULT_PORT", "MAX_REQUEST_BYTES", "ShobdoBackend", "create_server"]

@@ -25,12 +25,12 @@ class SenseEngine(
     val decoder: OrtSession
 
     init {
-        val opts = OrtSession.SessionOptions().apply {
-            setIntraOpNumThreads(threads)
-            setInterOpNumThreads(1)
+        OrtSession.SessionOptions().use { opts ->
+            opts.setIntraOpNumThreads(threads)
+            opts.setInterOpNumThreads(1)
+            encoder = env.createSession(encoderFile.absolutePath, opts)
+            decoder = env.createSession(decoderFile.absolutePath, opts)
         }
-        encoder = env.createSession(encoderFile.absolutePath, opts)
-        decoder = env.createSession(decoderFile.absolutePath, opts)
     }
 
     /** Greedy KV-cached autoregressive decode for a pre-encoded Sense source sequence. */
@@ -39,6 +39,10 @@ class SenseEngine(
         srcFeats: FloatArray,
         maxNewTokens: Int = 128
     ): Pair<IntArray, String> {
+        require(srcIds.isNotEmpty()) { "srcIds must not be empty" }
+        require(srcFeats.size == srcIds.size * SenseFrontend.CHAR_FEAT_DIM) {
+            "srcFeats size (${srcFeats.size}) != srcIds.size * ${SenseFrontend.CHAR_FEAT_DIM}"
+        }
         val sLen = srcIds.size.toLong()
         val maskArr = FloatArray(srcIds.size) { 1.0f }
         val encInputs = mapOf(
@@ -73,9 +77,12 @@ class SenseEngine(
                             decIn["past_k_$i"] = pastTensors[2 * i]
                             decIn["past_v_$i"] = pastTensors[2 * i + 1]
                         }
-                        val nextRes = decoder.run(decIn)
-                        tokTensor.close()
-                        stepTensor.close()
+                        val nextRes = try {
+                            decoder.run(decIn)
+                        } finally {
+                            tokTensor.close()
+                            stepTensor.close()
+                        }
                         @Suppress("UNCHECKED_CAST")
                         val logits = (nextRes[0].value as Array<FloatArray>)[0]
                         if (padId in logits.indices) logits[padId] = -1e9f

@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 from typing import Callable
 from urllib.parse import urljoin, urlparse
 import urllib.request
@@ -14,10 +15,14 @@ ALLOWED_HOSTS = frozenset({
     "huggingface.co",
     "github.com",
     "objects.githubusercontent.com",
+    "raw.githubusercontent.com",
     "release-assets.githubusercontent.com",
 })
 
 ALLOWED_HOST_SUFFIXES = (".hf.co",)
+MAX_FILE_BYTES = 30_000_000
+MAX_REDIRECTS = 5
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 DEFAULT_REGISTRY_PATH = Path(__file__).resolve().parent / "registry.v2.json"
 DEFAULT_CACHE_DIR = Path.home() / ".cache" / "shobdo" / "models"
@@ -37,9 +42,16 @@ def is_allowed_host(host: str) -> bool:
 
 def validate_mirror_url(url: str) -> str:
     """Enforce HTTPS and strict mirror host allowlist (including *.hf.co LFS/Xet CDN redirects)."""
+    if not isinstance(url, str) or not url or any(ch.isspace() or ord(ch) < 32 for ch in url):
+        raise ValueError(f"Invalid mirror URL {url!r}")
     parsed = urlparse(url)
     host = (parsed.hostname or "").lower()
-    if parsed.scheme != "https" or not is_allowed_host(host):
+    if (
+        parsed.scheme != "https"
+        or parsed.username is not None
+        or parsed.password is not None
+        or not is_allowed_host(host)
+    ):
         raise ValueError(
             f"Mirror URL host {host!r} (scheme={parsed.scheme!r}) is not in HTTPS allowlist "
             f"{sorted(ALLOWED_HOSTS)} or *{ALLOWED_HOST_SUFFIXES}"
@@ -49,6 +61,9 @@ def validate_mirror_url(url: str) -> str:
 
 class _ValidatedRedirectHandler(urllib.request.HTTPRedirectHandler):
     """Validate every HTTP redirect hop against the HTTPS allowlist before opening it."""
+
+    max_redirections = MAX_REDIRECTS
+    http_error_308 = urllib.request.HTTPRedirectHandler.http_error_302
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         target = urljoin(req.full_url, newurl)
@@ -68,15 +83,39 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def _default_download(url: str) -> bytes:
+def _build_https_opener() -> urllib.request.OpenerDirector:
+    """Build an OpenerDirector restricted strictly to HTTPS + validated redirects (no file/ftp/http)."""
+    opener = urllib.request.OpenerDirector()
+    for handler in (
+        urllib.request.ProxyHandler(),
+        urllib.request.HTTPSHandler(),
+        _ValidatedRedirectHandler(),
+        urllib.request.HTTPDefaultErrorHandler(),
+        urllib.request.HTTPErrorProcessor(),
+    ):
+        opener.add_handler(handler)
+    return opener
+
+
+def _default_download(url: str, max_bytes: int = MAX_FILE_BYTES) -> bytes:
     validate_mirror_url(url)
-    opener = urllib.request.build_opener(_ValidatedRedirectHandler)
+    opener = _build_https_opener()
     req = urllib.request.Request(url, headers={"User-Agent": "shobdo-model-hub/1.0.0"})
     with opener.open(req, timeout=60) as resp:
         final_url = resp.geturl()
         if final_url:
             validate_mirror_url(final_url)
-        return resp.read()
+        chunks: list[bytes] = []
+        total = 0
+        while True:
+            buf = resp.read(65536)
+            if not buf:
+                break
+            total += len(buf)
+            if total >= max_bytes:
+                raise ValueError(f"Artifact from {url} exceeds {max_bytes:,} byte edge cap")
+            chunks.append(buf)
+        return b"".join(chunks)
 
 
 class ModelHub:
@@ -107,17 +146,21 @@ class ModelHub:
         return variants[variant]
 
     def _ensure_single(self, filename: str, expected_sha256: str, mirrors: list[str], verify_cached: bool = True) -> Path:
-        if not expected_sha256 or len(expected_sha256) != 64:
+        if not filename or Path(filename).name != filename or "/" in filename or "\\" in filename or filename in (".", ".."):
+            raise ValueError(f"Unsafe artifact filename: {filename!r}")
+        exp_sha = (expected_sha256 or "").strip().lower()
+        if not _SHA256_RE.fullmatch(exp_sha):
             raise ValueError(f"Fail-closed SHA-256 required for {filename}; registry sha256={expected_sha256!r}")
         if not mirrors:
             raise ValueError(f"No mirrors configured for {filename}")
         for url in mirrors:
             validate_mirror_url(url)
 
+        max_bytes = int(self.registry.get("max_file_bytes", MAX_FILE_BYTES))
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         dest = self.cache_dir / filename
         if dest.is_file():
-            if not verify_cached or sha256_file(dest) == expected_sha256:
+            if not verify_cached or sha256_file(dest) == exp_sha:
                 return dest
             dest.unlink(missing_ok=True)
 
@@ -126,11 +169,13 @@ class ModelHub:
             part = self.cache_dir / f"{filename}.part.{os.getpid()}"
             try:
                 data = self.downloader(url)
+                if len(data) >= max_bytes:
+                    raise ValueError(f"Artifact {filename} ({len(data):,} bytes) exceeds {max_bytes:,} byte edge cap")
                 part.write_bytes(data)
                 actual = sha256_file(part)
-                if actual != expected_sha256:
+                if actual != exp_sha:
                     part.unlink(missing_ok=True)
-                    raise ValueError(f"SHA-256 mismatch for {filename} from {url}: expected {expected_sha256}, got {actual}")
+                    raise ValueError(f"SHA-256 mismatch for {filename} from {url}: expected {exp_sha}, got {actual}")
                 os.replace(part, dest)
                 return dest
             except ValueError:
@@ -165,3 +210,18 @@ class ModelHub:
             )
             for f in files
         ]
+
+
+__all__ = [
+    "ALLOWED_HOSTS",
+    "ALLOWED_HOST_SUFFIXES",
+    "DEFAULT_CACHE_DIR",
+    "DEFAULT_REGISTRY_PATH",
+    "MAX_FILE_BYTES",
+    "MAX_REDIRECTS",
+    "ModelHub",
+    "is_allowed_host",
+    "sha256_bytes",
+    "sha256_file",
+    "validate_mirror_url",
+]

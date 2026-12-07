@@ -6,6 +6,7 @@ import io
 import json
 from pathlib import Path
 
+from shobdo_read.config import MAX_IMAGE_BYTES
 from shobdo_read.postprocess import (
     resize_and_normalize_line_rgb,
     should_route_to_sense_fix,
@@ -14,6 +15,8 @@ from shobdo_read.postprocess import (
     validate_image_limits,
 )
 from shobdo_read.vocab import ctc_decode_with_conf
+
+DEFAULT_CONF_THRESHOLD = 0.92
 
 
 def _extract_boxes_from_prob_map(pmap, thresh: float = 0.35, min_band_h: int = 4) -> list[tuple[float, float, float, float]]:
@@ -53,8 +56,9 @@ def _extract_boxes_from_prob_map(pmap, thresh: float = 0.35, min_band_h: int = 4
 class ReadONNX:
     """Local CPU ONNX Runtime inference wrapper for Shobdo Read Bangla OCR."""
 
-    def __init__(self, models_dir: str | Path = "web/models", threads: int = 1):
+    def __init__(self, models_dir: str | Path = "web/models", threads: int = 1, conf_threshold: float = DEFAULT_CONF_THRESHOLD):
         self.models_dir = Path(models_dir)
+        self.conf_threshold = float(conf_threshold)
         meta_path = self.models_dir / "shobdo-read-meta.json"
         self.meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
         import onnxruntime as ort
@@ -64,31 +68,39 @@ class ReadONNX:
         self.det = ort.InferenceSession(str(self.models_dir / self.meta.get("det_file", "shobdo-read-det-int8.onnx")), opts, providers=["CPUExecutionProvider"])
         self.rec = ort.InferenceSession(str(self.models_dir / self.meta.get("rec_file", "shobdo-read-rec-int8.onnx")), opts, providers=["CPUExecutionProvider"])
 
-    def read_image(self, image_or_bytes, sense=None) -> list[dict]:
+    def read_image(self, image_or_bytes, sense=None, conf_threshold: float | None = None) -> list[dict]:
         import numpy as np
         from PIL import Image
 
         raw_len = 0
         if isinstance(image_or_bytes, (bytes, bytearray)):
             raw_len = len(image_or_bytes)
-            img = Image.open(io.BytesIO(image_or_bytes)).convert("RGB")
+            if raw_len > MAX_IMAGE_BYTES:
+                raise ValueError(f"Image exceeds 10 MB safety cap: {raw_len:,} bytes")
+            raw_img = Image.open(io.BytesIO(image_or_bytes))
         elif isinstance(image_or_bytes, (str, Path)):
             p = Path(image_or_bytes)
             raw_len = p.stat().st_size
-            img = Image.open(p).convert("RGB")
+            if raw_len > MAX_IMAGE_BYTES:
+                raise ValueError(f"Image exceeds 10 MB safety cap: {raw_len:,} bytes")
+            raw_img = Image.open(p)
         else:
-            img = image_or_bytes.convert("RGB")
+            raw_img = image_or_bytes
 
-        w, h = img.size
+        # Enforce 16 MP / 10 MB safety limits BEFORE full RGB pixel decoding (decompression-bomb guard)
+        w, h = raw_img.size
         validate_image_limits(w, h, raw_len)
+        img = raw_img.convert("RGB")
         det_img = img.resize((512, 512))
         det_arr = (np.asarray(det_img, dtype=np.float32) / 255.0 - 0.5) / 0.5
         det_in = np.transpose(det_arr, (2, 0, 1))[None, ...]
         pmap = self.det.run(None, {"image": det_in})[0][0, 0]
+        p_h, p_w = int(pmap.shape[-2]), int(pmap.shape[-1])
         boxes = _extract_boxes_from_prob_map(pmap.tolist())
 
+        eff_thresh = float(self.conf_threshold if conf_threshold is None else conf_threshold)
         results: list[dict] = []
-        sx, sy = w / 512.0, h / 512.0
+        sx, sy = w / float(p_w), h / float(p_h)
         for x0, y0, x1, y1 in boxes:
             bx0 = max(0, int(x0 * sx))
             by0 = max(0, int(y0 * sy))
@@ -103,10 +115,10 @@ class ReadONNX:
             ids = np.argmax(lp, axis=-1).tolist()
             probs = np.exp(np.max(lp, axis=-1)).tolist()
             text, conf = ctc_decode_with_conf(list(zip(ids, probs)))
-            if sense is not None and text and should_route_to_sense_fix(text, conf):
+            if sense is not None and text and should_route_to_sense_fix(text, conf, threshold=eff_thresh):
                 text = sense.run(text, mode="<fix>")
             results.append({"text": text, "conf": conf, "box": [bx0, by0, bx1, by1]})
         return sort_reading_order(results)
 
 
-__all__ = ["ReadONNX"]
+__all__ = ["DEFAULT_CONF_THRESHOLD", "ReadONNX"]

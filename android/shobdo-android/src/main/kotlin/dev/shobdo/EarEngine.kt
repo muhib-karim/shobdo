@@ -7,7 +7,7 @@ import java.io.File
 import java.nio.FloatBuffer
 import kotlin.math.ln
 
-/** Local cache-aware streaming 320 ms chunk ONNX Runtime engine for Shobdo Ear (ShobdoEar-FC22 v1.0/v1.1). */
+/** Local cache-aware streaming 320 ms chunk ONNX Runtime engine for Shobdo Ear (ShobdoEar-FC22 v1.0/v1.1/v1.2). */
 class EarEngine(
     modelFile: File,
     private val pieces: List<String> = emptyList(),
@@ -23,6 +23,7 @@ class EarEngine(
     threads: Int = 2
 ) : AutoCloseable {
     companion object {
+        const val BEAM_SIZE_DEFAULT: Int = 8
         const val LOG_FLOOR: Float = 1e-6f
         val SILENCE_LOG_MEL: Float = ln(LOG_FLOOR.toDouble()).toFloat()
     }
@@ -55,11 +56,11 @@ class EarEngine(
         }
         if (melMean != null) require(melMean.size == nMels) { "melMean size (${melMean.size}) != nMels ($nMels)" }
         if (melInvStd != null) require(melInvStd.size == nMels) { "melInvStd size (${melInvStd.size}) != nMels ($nMels)" }
-        val opts = OrtSession.SessionOptions().apply {
-            setIntraOpNumThreads(threads)
-            setInterOpNumThreads(1)
+        session = OrtSession.SessionOptions().use { opts ->
+            opts.setIntraOpNumThreads(threads)
+            opts.setInterOpNumThreads(1)
+            env.createSession(modelFile.absolutePath, opts)
         }
-        session = env.createSession(modelFile.absolutePath, opts)
         val inputNames = session.inputNames
         hasCacheLen = "cache_len" in inputNames
         hasCacheS1 = "cache_s1" in inputNames

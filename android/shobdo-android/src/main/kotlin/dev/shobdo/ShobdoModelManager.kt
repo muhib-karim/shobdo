@@ -26,6 +26,7 @@ object ShobdoModelManager {
         "cas-bridge.xethub.hf.co",
         "github.com",
         "objects.githubusercontent.com",
+        "raw.githubusercontent.com",
         "release-assets.githubusercontent.com"
     )
 
@@ -41,7 +42,7 @@ object ShobdoModelManager {
 
     fun validateUrl(rawUrl: String): URL {
         val url = URL(rawUrl)
-        require(url.protocol == "https" && isAllowedHost(url.host)) {
+        require(url.protocol == "https" && url.userInfo == null && isAllowedHost(url.host)) {
             "Mirror URL rejected by HTTPS allowlist: $rawUrl"
         }
         return url
@@ -101,7 +102,12 @@ object ShobdoModelManager {
     }
 
     fun ensureVerified(cacheDir: File, filename: String, expectedSha256: String, mirrorUrl: String): File {
-        require(expectedSha256.length == 64) { "Fail-closed SHA-256 required for $filename" }
+        require(filename.isNotBlank() && !filename.contains('/') && !filename.contains('\\') && filename != "." && filename != "..") {
+            "Unsafe artifact filename: $filename"
+        }
+        require(expectedSha256.length == 64 && expectedSha256.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+            "Fail-closed SHA-256 required for $filename"
+        }
         val url = validateUrl(mirrorUrl)
         cacheDir.mkdirs()
         val dest = File(cacheDir, filename)
@@ -132,8 +138,10 @@ object ShobdoModelManager {
             require(actual.equals(expectedSha256, ignoreCase = true)) {
                 "SHA-256 mismatch for $filename: expected=$expectedSha256 actual=$actual"
             }
-            if (dest.exists()) dest.delete()
-            check(part.renameTo(dest)) { "Atomic rename failed for $filename" }
+            if (!part.renameTo(dest)) {
+                if (dest.exists()) dest.delete()
+                check(part.renameTo(dest)) { "Atomic rename failed for $filename" }
+            }
             return dest
         } catch (t: Throwable) {
             if (part.exists()) part.delete()

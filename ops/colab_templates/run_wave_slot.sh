@@ -98,7 +98,7 @@ done
 
 echo "[shobdo-wave] Extracting repo and running ${SCRIPT_REL}..."
 EXEC_SCRIPT="$(cat <<PYEOF
-import glob, os, subprocess, sys, tarfile, threading, time
+import glob, os, shlex, subprocess, sys, tarfile, threading, time
 if ${IS_CHUNKED}:
     parts = sorted(glob.glob("/content/shobdo_src.part_*"))
     with open("/content/shobdo_src.tar.gz", "wb") as out_f:
@@ -118,7 +118,7 @@ def _hb():
         print(f"[shobdo-wave-hb] running {int(time.monotonic() - t_start)}s...", flush=True)
 threading.Thread(target=_hb, daemon=True).start()
 proc = subprocess.Popen(
-    [sys.executable, "${SCRIPT_REL}"],
+    [sys.executable, "${SCRIPT_REL}", *shlex.split("""${SCRIPT_ARGS:-}""")],
     env=env,
     stdout=subprocess.PIPE,
     stderr=subprocess.STDOUT,

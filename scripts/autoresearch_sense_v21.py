@@ -1,6 +1,6 @@
-"""Karpathy AutoResearch Runner for Shobdo Sense v2.1 (EXP-SENSE-001 / EXP-SENSE-002).
+"""Karpathy AutoResearch Runner for Shobdo Sense v2.1 (EXP-SENSE-001 / EXP-SENSE-002 / EXP-SENSE-003).
 
-Targets Wave B's measured bottlenecks on a focused 45-60 minute L4/A100 budget:
+Targets Wave B's measured bottlenecks on focused 58m-150m T4/L4/A100 budgets:
   1. Stronger Sylhet & Noakhali dialect sampling + contrastive noisy dialect augmentation.
   2. Real EarONNX streaming ASR hypothesis mining into <fix> (closing the Ear -> Sense gap).
   3. Rich 10-stage <norm> coverage across all shobdo_norm stages + split-isolated <register>
@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from collections.abc import Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 import csv
 import gc
 import io
@@ -20,6 +22,7 @@ import json
 import math
 import os
 from pathlib import Path
+import queue
 import random
 import re
 import shutil
@@ -41,6 +44,9 @@ WAVE_B_WORK = Path("/content/shobdo/sense_v2_work")
 
 MAX_PURE_INT8_TOTAL_BYTES = 49_000_000
 MAX_EDGE_FILE_BYTES = 30_000_000
+DEFAULT_EXP_ID = "EXP-SENSE-001"
+DEFAULT_MINED_EAR_CACHE_NAME = "ear_mined_fix.jsonl"
+LEGACY_MINED_EAR_CACHE_NAME = "real_ear_onnx_pairs.jsonl"
 
 EXPERIMENTS: dict[str, dict[str, Any]] = {
     "EXP-SENSE-001": {
@@ -110,7 +116,160 @@ EXPERIMENTS: dict[str, dict[str, Any]] = {
         "polish_max_minutes": 18.0,
         "run_ablations": True,
     },
+    "EXP-SENSE-003": {
+        "exp_id": "EXP-SENSE-003",
+        "track": "sense",
+        "description": (
+            "Sense v2.1 deep 150m T4/L4 run: stage1_rdrop_alpha=0.0 (2x Stage-1 throughput, ~115m) + "
+            "R-Drop 0.25 Stage-2 polish (~35m) + Sylhet/Noakhali/Chittagong boost + fast EarONNX <fix> mining "
+            "+ 10-stage <norm> + rich split-isolated <register> + 5-pt SWA + full ablations"
+        ),
+        "region_extra_upsample": {
+            "Sylhet": (10, 5),
+            "Noakhali": (8, 4),
+            "Chittagong": (3, 1),
+            "Barishal": (0, 0),
+            "Mymensingh": (0, 0),
+        },
+        "dialect_noisy_aug_copies": {"Sylhet": 2, "Noakhali": 2, "Chittagong": 1},
+        "ear_mine_limit": 2400,
+        "ear_fix_upsample": 4,
+        "banglaasr_mine_limit": 0,
+        "warm_lr": 2.0e-4,
+        "cold_lr": 6.0e-4,
+        "polish_lr": 1.2e-4,
+        "warm_steps_l4": 10000,
+        "warm_steps_a100": 12000,
+        "cold_steps_l4": 16000,
+        "cold_steps_a100": 20000,
+        "polish_steps": 3500,
+        "stage1_rdrop_alpha": 0.0,
+        "rdrop_alpha": 0.25,
+        "region_loss_weight": 0.55,
+        "swa_points": 5,
+        "max_minutes": 150.0,
+        "polish_max_minutes": 35.0,
+        "run_ablations": True,
+    },
 }
+
+
+def sanitize_json_value(value: Any) -> Any:
+    """Recursively convert non-finite floats (Infinity/-Infinity/NaN) to None for strict JSON serialization."""
+    if value is None or isinstance(value, (bool, str)):
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, dict):
+        return {str(k): sanitize_json_value(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [sanitize_json_value(v) for v in value]
+    if hasattr(value, "item") and callable(value.item):
+        try:
+            scalar = value.item()
+            if scalar is not value:
+                return sanitize_json_value(scalar)
+        except Exception:
+            pass
+    return value
+
+
+def write_strict_json(path: Path, payload: Any) -> dict[str, Any] | Any:
+    """Sanitize non-finite floats recursively and write strict JSON (allow_nan=False) atomically."""
+    clean = sanitize_json_value(payload)
+    text = json.dumps(clean, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.tmp.{os.getpid()}")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
+    return clean
+
+
+def resolve_exp_id(
+    cli_exp_id: str | None = None,
+    env: Mapping[str, str] | None = None,
+    *,
+    default: str = DEFAULT_EXP_ID,
+) -> str:
+    """Resolve experiment preset: explicit CLI --exp-id > SENSE_V21_EXP_ID env > default."""
+    if cli_exp_id is not None and str(cli_exp_id).strip():
+        exp_id = str(cli_exp_id).strip()
+    else:
+        env_map = os.environ if env is None else env
+        env_val = str(env_map.get("SENSE_V21_EXP_ID", "")).strip()
+        exp_id = env_val if env_val else default
+    if exp_id not in EXPERIMENTS:
+        raise ValueError(f"Unknown experiment preset {exp_id!r}; expected one of {sorted(EXPERIMENTS)}")
+    return exp_id
+
+
+def resolve_mined_ear_cache_path(
+    work_dir: Path,
+    mined_ear_cache: Path | None = None,
+    env: Mapping[str, str] | None = None,
+) -> Path:
+    """Resolve EarONNX mined <fix> cache path: CLI --mined-ear-cache > SENSE_V21_MINED_EAR_CACHE > work_dir/ear_mined_fix.jsonl."""
+    if mined_ear_cache is not None:
+        return Path(mined_ear_cache)
+    env_map = os.environ if env is None else env
+    env_val = str(env_map.get("SENSE_V21_MINED_EAR_CACHE", "")).strip()
+    if env_val:
+        return Path(env_val)
+    return Path(work_dir) / DEFAULT_MINED_EAR_CACHE_NAME
+
+
+def _write_jsonl_atomic(path: Path, rows: Sequence[dict[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.tmp.{os.getpid()}")
+    content = "".join(json.dumps(sanitize_json_value(r), ensure_ascii=False, allow_nan=False) + "\n" for r in rows)
+    tmp.write_text(content, encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def load_mined_ear_cache(cache_path: Path) -> list[dict[str, str]] | None:
+    """Load and validate a non-empty cached EarONNX <fix> JSONL file; returns None if missing, empty, or invalid."""
+    if not cache_path.is_file():
+        return None
+    try:
+        if cache_path.stat().st_size == 0:
+            return None
+        raw_lines = cache_path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    rows: list[dict[str, str]] = []
+    for line in raw_lines:
+        stripped = line.strip()
+        if not stripped:
+            continue
+        try:
+            obj = json.loads(stripped)
+        except json.JSONDecodeError:
+            return None
+        if not isinstance(obj, dict):
+            return None
+        mode = obj.get("mode")
+        src = obj.get("src")
+        tgt = obj.get("tgt")
+        source = obj.get("source")
+        if (
+            not isinstance(mode, str) or mode != "<fix>"
+            or not isinstance(src, str) or not src.strip()
+            or not isinstance(tgt, str) or not tgt.strip()
+            or not isinstance(source, str) or not source.strip()
+        ):
+            return None
+        rows.append({"mode": mode, "src": src, "tgt": tgt, "source": source})
+    return rows if rows else None
+
+
+def _resolve_ear_mining_threads(threads: int | None = None) -> int:
+    """Compute ONNX Runtime intra-op threads for EarONNX mining (benchmark 1T latency paths remain untouched)."""
+    cpu_n = max(1, int(os.cpu_count() or 2))
+    if threads is None or int(threads) <= 0:
+        return min(4, cpu_n)
+    return max(1, min(int(threads), cpu_n))
 
 # 60 curated, authentic Sadhu -> Cholit parallel sentences (strictly split disjointly across train/val/test)
 CURATED_REGISTER_PAIRS: tuple[tuple[str, str], ...] = (
@@ -752,14 +911,11 @@ def boost_dialect_sampling(
     return train_rows + extra_rows, dict(counts)
 
 
-def _fast_log_mel_16k(pcm16_np):
+def _ensure_mel_tables() -> None:
     global _FB_NP, _WIN_NP
     import numpy as np
-    from shobdo_ear.frontend import HOP, LOG_FLOOR, N_BINS, N_FFT, N_MELS, PREEMPH, SR, WIN, build_hann_window, build_htk_mel_bank
+    from shobdo_ear.frontend import N_BINS, N_FFT, N_MELS, SR, WIN, build_hann_window, build_htk_mel_bank
 
-    x = np.asarray(pcm16_np, dtype=np.float32)
-    if x.size < WIN:
-        return np.zeros((0, N_MELS), dtype=np.float32)
     if _WIN_NP is None:
         _WIN_NP = np.asarray(build_hann_window(WIN), dtype=np.float32)
     if _FB_NP is None:
@@ -768,12 +924,21 @@ def _fast_log_mel_16k(pcm16_np):
             for k, w in sparse:
                 fb[m, k] = w
         _FB_NP = fb
+
+
+def _fast_log_mel_16k(pcm16_np):
+    import numpy as np
+    from shobdo_ear.frontend import HOP, LOG_FLOOR, N_FFT, N_MELS, PREEMPH, WIN
+
+    x = np.asarray(pcm16_np, dtype=np.float32)
+    if x.size < WIN:
+        return np.zeros((0, N_MELS), dtype=np.float32)
+    if _WIN_NP is None or _FB_NP is None:
+        _ensure_mel_tables()
     pe = np.empty_like(x)
     pe[0] = x[0]
     pe[1:] = x[1:] - PREEMPH * x[:-1]
-    n_frames = 1 + (len(pe) - WIN) // HOP
-    idx = np.arange(WIN)[None, :] + (np.arange(n_frames) * HOP)[:, None]
-    frames = pe[idx] * _WIN_NP[None, :]
+    frames = np.lib.stride_tricks.sliding_window_view(pe, WIN)[::HOP] * _WIN_NP[None, :]
     spec = np.fft.rfft(frames, n=N_FFT, axis=-1)
     power = (spec.real * spec.real + spec.imag * spec.imag).astype(np.float32)
     return np.log(np.maximum(power @ _FB_NP.T, LOG_FLOOR)).astype(np.float32)
@@ -784,49 +949,148 @@ def _decode_audio_16k(aud_bytes: bytes, max_sec: float = 13.0):
     import soundfile as sf
     from scipy.signal import resample_poly
 
-    wav, sr = sf.read(io.BytesIO(aud_bytes), dtype="float64", always_2d=True)
-    wav = wav.mean(axis=1) if wav.shape[1] > 1 else wav[:, 0]
-    if sr != 16000:
-        g = math.gcd(sr, 16000)
-        wav = resample_poly(wav, 16000 // g, sr // g)
-    dur = len(wav) / 16000.0
+    try:
+        wav, sr = sf.read(io.BytesIO(aud_bytes), dtype="float32", always_2d=True)
+    except Exception:
+        return None
+    if sr <= 0 or wav.shape[0] == 0:
+        return None
+    dur = wav.shape[0] / float(sr)
     if dur < 0.7 or dur > max_sec:
         return None
+    wav = wav.mean(axis=1) if wav.shape[1] > 1 else wav[:, 0]
+    if sr != 16000:
+        try:
+            g = math.gcd(sr, 16000)
+            wav = resample_poly(wav, 16000 // g, sr // g).astype(np.float32, copy=False)
+        except Exception:
+            return None
     peak = float(np.abs(wav).max()) if wav.size else 0.0
     if peak < 1e-4:
         return None
-    return (0.95 * wav / peak).astype(np.float32)
+    return (0.95 * wav / peak).astype(np.float32, copy=False)
 
 
-def _transcribe_ear_fast(ear_engine: Any, pcm16_np) -> str:
+class _EarMiningEngine:
+    """Throughput-optimized CPU ONNX Runtime session for EarONNX <fix> mining (greedy beam_size=1)."""
+
+    def __init__(self, model_path: Path, *, threads: int | None = None):
+        import numpy as np
+        import onnxruntime as ort
+        from shobdo_ear import EarConfig
+        from shobdo_ear.frontend import LOG_FLOOR
+
+        self.model_path = Path(model_path)
+        cand_meta = [self.model_path.parent / "shobdo-ear-meta.json", self.model_path.with_suffix(".json")]
+        meta_path = next((p for p in cand_meta if p.is_file()), None)
+        self.meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path else {}
+        self.pieces: list[str] = self.meta.get("pieces", ["<blank>"])
+        self.blank_id: int = int(self.meta.get("blank_id", 0))
+        self.threads = _resolve_ear_mining_threads(threads)
+
+        opts = ort.SessionOptions()
+        opts.intra_op_num_threads = self.threads
+        opts.inter_op_num_threads = 1
+        if hasattr(ort, "GraphOptimizationLevel"):
+            opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        if hasattr(ort, "ExecutionMode"):
+            opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+        opts.enable_mem_pattern = True
+        opts.enable_cpu_mem_arena = True
+        self.session = ort.InferenceSession(str(self.model_path), opts, providers=["CPUExecutionProvider"])
+        self._input_names = [inp.name for inp in self.session.get_inputs()]
+        self._cache_names = [n for n in self._input_names if n != "mel"]
+        self._output_names = [out.name for out in self.session.get_outputs()]
+        out_index = {name: idx for idx, name in enumerate(self._output_names)}
+        self._lp_out_idx = out_index.get("log_probs", 0)
+        self._cache_out_indices = [out_index.get(f"next_{k}", idx + 1) for idx, k in enumerate(self._cache_names)]
+
+        self.chunk_f = int(self.meta.get("chunk_mel_frames", 32))
+        n_mels = int(self.meta.get("n_mels", 80))
+        log_floor = math.log(LOG_FLOOR)
+        if (m_mean := self.meta.get("mel_mean")) and (m_inv := self.meta.get("mel_inv_std")):
+            self._mean_v = np.asarray(m_mean, dtype=np.float32)
+            self._inv_v = np.asarray(m_inv, dtype=np.float32)
+            self._pad_vec = ((log_floor - self._mean_v) * self._inv_v).astype(np.float32)
+        else:
+            self._mean_v = None
+            self._inv_v = None
+            self._pad_vec = np.full((n_mels,), log_floor, dtype=np.float32)
+
+        defaults = EarConfig().cache_shapes()
+        shapes = self.meta.get("cache_shapes", defaults)
+        self._zero_caches = {
+            k: np.zeros(tuple(shapes.get(k, defaults[k])), dtype=np.float32)
+            for k in self._cache_names
+        }
+
+    def reset_caches(self) -> dict[str, Any]:
+        return dict(self._zero_caches)
+
+
+def _transcribe_ear_fast(ear_engine: Any, pcm16_np, *, beam_size: int = 1) -> str:
+    """Fast streaming-parity EarONNX inference with pre-padded chunks, in-place feed reuse, and greedy decoding."""
     import numpy as np
-    from shobdo_ear.frontend import LOG_FLOOR, ctc_greedy_decode
+    from shobdo_ear.frontend import LOG_FLOOR, ctc_greedy_decode, ctc_prefix_beam_decode
 
     mel = _fast_log_mel_16k(pcm16_np)
     if len(mel) == 0:
         return ""
-    log_floor = math.log(LOG_FLOOR)
-    if (m_mean := ear_engine.meta.get("mel_mean")) and (m_inv := ear_engine.meta.get("mel_inv_std")):
-        mean_v = np.asarray(m_mean, dtype=np.float32)
-        inv_v = np.asarray(m_inv, dtype=np.float32)
+    mean_v = getattr(ear_engine, "_mean_v", None)
+    inv_v = getattr(ear_engine, "_inv_v", None)
+    pad_vec = getattr(ear_engine, "_pad_vec", None)
+    if pad_vec is None:
+        log_floor = math.log(LOG_FLOOR)
+        if (m_mean := ear_engine.meta.get("mel_mean")) and (m_inv := ear_engine.meta.get("mel_inv_std")):
+            mean_v = np.asarray(m_mean, dtype=np.float32)
+            inv_v = np.asarray(m_inv, dtype=np.float32)
+            pad_vec = ((log_floor - mean_v) * inv_v).astype(np.float32)
+        else:
+            pad_vec = np.full((mel.shape[1],), log_floor, dtype=np.float32)
+    if mean_v is not None and inv_v is not None:
         mel = (mel - mean_v[None, :]) * inv_v[None, :]
-        pad_vec = ((log_floor - mean_v) * inv_v).astype(np.float32)
-    else:
-        pad_vec = np.full((mel.shape[1],), log_floor, dtype=np.float32)
 
-    chunk_f = int(ear_engine.meta.get("chunk_mel_frames", 32))
-    caches = ear_engine.reset_caches()
-    ids: list[int] = []
+    chunk_f = int(getattr(ear_engine, "chunk_f", ear_engine.meta.get("chunk_mel_frames", 32)))
     raw_len = len(mel)
-    for st in range(0, raw_len, chunk_f):
-        chunk = mel[st : st + chunk_f]
-        if len(chunk) < chunk_f:
-            pad_n = chunk_f - len(chunk)
-            chunk = np.concatenate((chunk, np.broadcast_to(pad_vec[None, :], (pad_n, mel.shape[1]))), axis=0)
-        outs = ear_engine.session.run(None, {"mel": chunk[None, :, :], **caches})
-        caches = {k: outs[i + 1] for i, k in enumerate(ear_engine._cache_names)}
-        ids.extend(int(x) for x in np.argmax(outs[0][0], axis=-1).tolist())
-    return ctc_greedy_decode(ids[: max(raw_len // 8, 1)], ear_engine.pieces)
+    rem = raw_len % chunk_f
+    if rem:
+        pad_n = chunk_f - rem
+        mel = np.concatenate((mel, np.broadcast_to(pad_vec[None, :], (pad_n, mel.shape[1]))), axis=0)
+    n_chunks = len(mel) // chunk_f
+    mel_chunks = np.ascontiguousarray(mel, dtype=np.float32).reshape(n_chunks, 1, chunk_f, mel.shape[1])
+
+    cache_names = ear_engine._cache_names
+    feed = ear_engine.reset_caches()
+    out_names = getattr(ear_engine, "_output_names", None) or None
+    lp_idx = int(getattr(ear_engine, "_lp_out_idx", 0))
+    cache_out_indices = getattr(ear_engine, "_cache_out_indices", None)
+    if cache_out_indices is None:
+        out_index = {name: idx for idx, name in enumerate(out_names or ())}
+        lp_idx = out_index.get("log_probs", 0)
+        cache_out_indices = [out_index.get(f"next_{k}", idx + 1) for idx, k in enumerate(cache_names)]
+    cache_pairs = list(zip(cache_names, cache_out_indices))
+    run_fn = ear_engine.session.run
+    keep = max(raw_len // 8, 1)
+    blank_id = int(getattr(ear_engine, "blank_id", ear_engine.meta.get("blank_id", 0)))
+
+    if beam_size <= 1:
+        ids: list[int] = []
+        for ci in range(n_chunks):
+            feed["mel"] = mel_chunks[ci]
+            outs = run_fn(out_names, feed)
+            for k, oi in cache_pairs:
+                feed[k] = outs[oi]
+            ids.extend(np.argmax(outs[lp_idx][0], axis=-1).tolist())
+        return ctc_greedy_decode(ids[:keep], ear_engine.pieces, blank_id=blank_id)
+
+    lp_rows: list[list[float]] = []
+    for ci in range(n_chunks):
+        feed["mel"] = mel_chunks[ci]
+        outs = run_fn(out_names, feed)
+        for k, oi in cache_pairs:
+            feed[k] = outs[oi]
+        lp_rows.extend(outs[lp_idx][0].tolist())
+    return ctc_prefix_beam_decode(lp_rows[:keep], ear_engine.pieces, beam_size=beam_size, blank_id=blank_id)
 
 
 def discover_ear_onnx(
@@ -866,13 +1130,29 @@ def discover_ear_onnx(
     return None
 
 
-def mine_ear_onnx_fix_pairs(ear_onnx_path: Path, *, limit_clips: int = 2400, threads: int = 4) -> list[dict[str, str]]:
-    """Mine real streaming EarONNX CTC hypothesis -> clean target <fix> pairs strictly from train splits."""
+def mine_ear_onnx_fix_pairs(
+    ear_onnx_path: Path,
+    *,
+    limit_clips: int = 2400,
+    threads: int | None = None,
+    cache_path: Path | None = None,
+    beam_size: int = 1,
+) -> list[dict[str, str]]:
+    """Mine real streaming EarONNX CTC hypothesis -> clean target <fix> pairs strictly from train splits.
+
+    Uses multi-threaded ONNX Runtime mining sessions (intra_op_num_threads=min(4, os.cpu_count() or 2)),
+    greedy CTC decoding (beam_size=1), streaming Parquet batches, and optional atomic cache/resume.
+    """
+    if cache_path is not None:
+        cached = load_mined_ear_cache(cache_path)
+        if cached is not None:
+            print(f"[sense-v21] Reusing {len(cached)} cached EarONNX <fix> pairs from {cache_path}", flush=True)
+            return cached
+
     from huggingface_hub import HfApi, hf_hub_download
     import pyarrow as pa
     import pyarrow.parquet as pq
     from scripts.antileak_global import assert_registered_source
-    from shobdo import EarONNX
     from shobdo_ear.vocab import normalize_transcript_nfc
     from shobdo_sense.eval import edit_distance
     from shobdo_sense.frontend import MODE_FIX, normalize_input
@@ -883,11 +1163,50 @@ def mine_ear_onnx_fix_pairs(ear_onnx_path: Path, *, limit_clips: int = 2400, thr
     assert_registered_source("SUST-CSE-Speech/SUBAK.KO")
     assert_registered_source("SPRINGLab/IndicTTS_Bengali")
 
-    ear = EarONNX(ear_onnx_path, threads=threads)
+    t_mine = time.time()
+    eff_threads = _resolve_ear_mining_threads(threads)
+    cpu_n = max(1, int(os.cpu_count() or 2))
+    n_workers = max(1, min(3, cpu_n // eff_threads))
+    _ensure_mel_tables()
+
+    engines = [_EarMiningEngine(ear_onnx_path, threads=eff_threads) for _ in range(n_workers)]
+    engine_q: queue.SimpleQueue[_EarMiningEngine] = queue.SimpleQueue()
+    for eng in engines:
+        engine_q.put(eng)
+
     api = HfApi()
     pairs: list[dict[str, str]] = []
-    seen = 0
+    seen_subak = 0
+    seen_indictts = 0
+    subak_cursor = 0
+    indictts_cursor = 0
+    resume_subak_cursor = 0
+    resume_indictts_cursor = 0
     subak_cap = int(limit_clips * 0.6)
+
+    partial_rows_p = cache_path.with_name(cache_path.name + ".partial.jsonl") if cache_path is not None else None
+    partial_state_p = cache_path.with_name(cache_path.name + ".partial.json") if cache_path is not None else None
+    if partial_rows_p is not None and partial_state_p is not None and partial_rows_p.is_file() and partial_state_p.is_file():
+        try:
+            st = json.loads(partial_state_p.read_text(encoding="utf-8"))
+            prev_rows = load_mined_ear_cache(partial_rows_p)
+            if isinstance(st, dict) and int(st.get("limit_clips", -1)) == int(limit_clips) and prev_rows is not None:
+                pairs.extend(prev_rows)
+                seen_subak = max(0, int(st.get("seen_subak", 0)))
+                seen_indictts = max(0, int(st.get("seen_indictts", 0)))
+                resume_subak_cursor = max(seen_subak, int(st.get("subak_cursor", seen_subak)))
+                resume_indictts_cursor = max(seen_indictts, int(st.get("indictts_cursor", seen_indictts)))
+                subak_cursor = resume_subak_cursor
+                indictts_cursor = resume_indictts_cursor
+                print(
+                    f"[sense-v21] Resuming EarONNX mining from {partial_rows_p}: "
+                    f"{len(pairs)} pairs (subak={seen_subak}, indictts={seen_indictts})",
+                    flush=True,
+                )
+        except Exception:
+            pairs.clear()
+            seen_subak = seen_indictts = subak_cursor = indictts_cursor = 0
+            resume_subak_cursor = resume_indictts_cursor = 0
 
     def _record_pair(ref_raw: str, hyp_raw: str) -> None:
         r_n = normalize_input(ref_raw)
@@ -902,64 +1221,176 @@ def mine_ear_onnx_fix_pairs(ear_onnx_path: Path, *, limit_clips: int = 2400, thr
         elif cer < 0.01:
             pairs.append({"mode": MODE_FIX, "src": r_full, "tgt": r_full, "source": "real_ear_onnx_identity"})
 
-    # 1. SUST-CSE-Speech/SUBAK.KO strictly train split (excluding YT)
-    sub_tr = sorted(
-        f for f in api.list_repo_files("SUST-CSE-Speech/SUBAK.KO", repo_type="dataset")
-        if f.startswith("data/") and "/train-" in f and f.endswith(".parquet")
-    )[:4]
-    for rel in sub_tr:
-        if seen >= subak_cap:
-            break
-        lp = Path(hf_hub_download("SUST-CSE-Speech/SUBAK.KO", rel, repo_type="dataset"))
-        tbl = pq.read_table(lp)
-        for idx, row in enumerate(tbl.to_pylist()):
-            if seen >= subak_cap:
-                break
-            if not is_allowed_subak_row({"path": row.get("file_path", ""), "id": str(idx)}):
-                continue
-            txt = normalize_transcript_nfc(str(row.get("transcription") or row.get("text") or ""))
-            aud = row.get("audio")
-            if not txt or len(txt) < 6 or len(txt) > 180 or not isinstance(aud, dict) or not aud.get("bytes"):
-                continue
-            pcm = _decode_audio_16k(aud["bytes"])
-            if pcm is None:
-                continue
-            hyp = _transcribe_ear_fast(ear, pcm)
-            _record_pair(txt, hyp)
-            seen += 1
-        del tbl
-        pa.default_memory_pool().release_unused()
-        gc.collect()
+    def _mine_item(item: tuple[str, bytes]) -> tuple[str, str | None]:
+        ref_txt, aud_bytes = item
+        pcm = _decode_audio_16k(aud_bytes)
+        if pcm is None:
+            return ref_txt, None
+        eng = engine_q.get()
+        try:
+            hyp = _transcribe_ear_fast(eng, pcm, beam_size=beam_size)
+        finally:
+            engine_q.put(eng)
+        return ref_txt, hyp
 
-    # 2. SPRINGLab/IndicTTS_Bengali strictly train split via split_of
-    ind_shards = sorted(
-        f for f in api.list_repo_files("SPRINGLab/IndicTTS_Bengali", repo_type="dataset")
-        if f.startswith("data/") and f.endswith(".parquet")
+    last_ckpt_seen = seen_subak + seen_indictts
+
+    def _save_partial_if_needed(force: bool = False) -> None:
+        nonlocal last_ckpt_seen
+        total_seen = seen_subak + seen_indictts
+        if partial_rows_p is None or partial_state_p is None or not pairs:
+            return
+        if not force and (total_seen - last_ckpt_seen) < 256:
+            return
+        _write_jsonl_atomic(partial_rows_p, pairs)
+        write_strict_json(
+            partial_state_p,
+            {
+                "limit_clips": int(limit_clips),
+                "seen_subak": seen_subak,
+                "seen_indictts": seen_indictts,
+                "subak_cursor": subak_cursor,
+                "indictts_cursor": indictts_cursor,
+            },
+        )
+        last_ckpt_seen = total_seen
+
+    def _run_batch(pending: list[tuple[str, bytes]], cap_left: int, pool: ThreadPoolExecutor | None) -> int:
+        if not pending or cap_left <= 0:
+            return 0
+        results = list(pool.map(_mine_item, pending)) if pool is not None else [_mine_item(it) for it in pending]
+        used = 0
+        for ref_txt, hyp in results:
+            if hyp is None:
+                continue
+            _record_pair(ref_txt, hyp)
+            used += 1
+            if used >= cap_left:
+                break
+        return used
+
+    print(
+        f"[sense-v21] Mining up to {limit_clips} EarONNX clips "
+        f"(intra_op_threads={eff_threads}, workers={n_workers}, beam_size={beam_size})...",
+        flush=True,
     )
-    for rel in ind_shards:
-        if seen >= limit_clips:
-            break
-        lp = Path(hf_hub_download("SPRINGLab/IndicTTS_Bengali", rel, repo_type="dataset"))
-        tbl = pq.read_table(lp, columns=["text", "audio"])
-        for txt_raw, aud in zip(tbl.column("text").to_pylist(), tbl.column("audio").to_pylist()):
-            if seen >= limit_clips:
-                break
-            txt = normalize_input(str(txt_raw or ""))
-            if not txt or len(txt) < 6 or len(txt) > 180 or split_of(normalize_bangla(txt), 40, 40) != "train":
-                continue
-            if not isinstance(aud, dict) or not aud.get("bytes"):
-                continue
-            pcm = _decode_audio_16k(aud["bytes"])
-            if pcm is None:
-                continue
-            hyp = _transcribe_ear_fast(ear, pcm)
-            _record_pair(txt, hyp)
-            seen += 1
-        del tbl
-        pa.default_memory_pool().release_unused()
-        gc.collect()
+    pool_ctx = ThreadPoolExecutor(max_workers=n_workers) if n_workers > 1 else None
+    batch_sz = max(16, n_workers * 16)
+    try:
+        # 1. SUST-CSE-Speech/SUBAK.KO strictly train split (excluding YT)
+        if seen_subak < subak_cap:
+            subak_skipped = 0
+            sub_tr = sorted(
+                f for f in api.list_repo_files("SUST-CSE-Speech/SUBAK.KO", repo_type="dataset")
+                if f.startswith("data/") and "/train-" in f and f.endswith(".parquet")
+            )[:4]
+            for rel in sub_tr:
+                if seen_subak >= subak_cap:
+                    break
+                lp = Path(hf_hub_download("SUST-CSE-Speech/SUBAK.KO", rel, repo_type="dataset"))
+                pf = pq.ParquetFile(lp)
+                avail_cols = set(pf.schema_arrow.names)
+                text_col = "transcription" if "transcription" in avail_cols else ("text" if "text" in avail_cols else None)
+                if text_col is None or "audio" not in avail_cols:
+                    continue
+                read_cols = [c for c in ("file_path", text_col, "audio") if c in avail_cols]
+                row_idx = 0
+                pending: list[tuple[str, bytes]] = []
+                for rb in pf.iter_batches(batch_size=64, columns=read_cols):
+                    if seen_subak >= subak_cap:
+                        break
+                    bdict = rb.to_pydict()
+                    n_rows = rb.num_rows
+                    fpaths = bdict.get("file_path") or [""] * n_rows
+                    txts = bdict[text_col]
+                    auds = bdict["audio"]
+                    for i in range(n_rows):
+                        cur_idx = row_idx
+                        row_idx += 1
+                        if seen_subak >= subak_cap:
+                            break
+                        if not is_allowed_subak_row({"path": fpaths[i] or "", "id": str(cur_idx)}):
+                            continue
+                        txt = normalize_transcript_nfc(str(txts[i] or ""))
+                        aud = auds[i]
+                        if not txt or len(txt) < 6 or len(txt) > 180 or not isinstance(aud, dict) or not aud.get("bytes"):
+                            continue
+                        if subak_skipped < resume_subak_cursor:
+                            subak_skipped += 1
+                            continue
+                        subak_cursor += 1
+                        pending.append((txt, aud["bytes"]))
+                        if len(pending) >= batch_sz or (seen_subak + len(pending)) >= subak_cap:
+                            seen_subak += _run_batch(pending, subak_cap - seen_subak, pool_ctx)
+                            pending.clear()
+                            _save_partial_if_needed()
+                if pending and seen_subak < subak_cap:
+                    seen_subak += _run_batch(pending, subak_cap - seen_subak, pool_ctx)
+                    pending.clear()
+                    _save_partial_if_needed()
+                del pf
+                pa.default_memory_pool().release_unused()
+                gc.collect()
 
-    print(f"[sense-v21] Mined {len(pairs)} real EarONNX <fix> pairs from {seen} clean train clips.", flush=True)
+        # 2. SPRINGLab/IndicTTS_Bengali strictly train split via split_of
+        if (seen_subak + seen_indictts) < limit_clips:
+            indictts_skipped = 0
+            ind_shards = sorted(
+                f for f in api.list_repo_files("SPRINGLab/IndicTTS_Bengali", repo_type="dataset")
+                if f.startswith("data/") and f.endswith(".parquet")
+            )
+            for rel in ind_shards:
+                if (seen_subak + seen_indictts) >= limit_clips:
+                    break
+                lp = Path(hf_hub_download("SPRINGLab/IndicTTS_Bengali", rel, repo_type="dataset"))
+                pf = pq.ParquetFile(lp)
+                pending = []
+                for rb in pf.iter_batches(batch_size=64, columns=["text", "audio"]):
+                    if (seen_subak + seen_indictts) >= limit_clips:
+                        break
+                    bdict = rb.to_pydict()
+                    for txt_raw, aud in zip(bdict["text"], bdict["audio"]):
+                        if (seen_subak + seen_indictts) >= limit_clips:
+                            break
+                        txt = normalize_input(str(txt_raw or ""))
+                        if not txt or len(txt) < 6 or len(txt) > 180 or split_of(normalize_bangla(txt), 40, 40) != "train":
+                            continue
+                        if not isinstance(aud, dict) or not aud.get("bytes"):
+                            continue
+                        if indictts_skipped < resume_indictts_cursor:
+                            indictts_skipped += 1
+                            continue
+                        indictts_cursor += 1
+                        pending.append((txt, aud["bytes"]))
+                        rem_cap = limit_clips - (seen_subak + seen_indictts)
+                        if len(pending) >= batch_sz or len(pending) >= rem_cap:
+                            seen_indictts += _run_batch(pending, rem_cap, pool_ctx)
+                            pending.clear()
+                            _save_partial_if_needed()
+                if pending and (seen_subak + seen_indictts) < limit_clips:
+                    seen_indictts += _run_batch(pending, limit_clips - (seen_subak + seen_indictts), pool_ctx)
+                    pending.clear()
+                    _save_partial_if_needed()
+                del pf
+                pa.default_memory_pool().release_unused()
+                gc.collect()
+    finally:
+        if pool_ctx is not None:
+            pool_ctx.shutdown(wait=True)
+
+    seen_total = seen_subak + seen_indictts
+    elapsed = max(time.time() - t_mine, 1e-3)
+    if cache_path is not None and pairs:
+        _write_jsonl_atomic(cache_path, pairs)
+        if partial_rows_p is not None:
+            partial_rows_p.unlink(missing_ok=True)
+        if partial_state_p is not None:
+            partial_state_p.unlink(missing_ok=True)
+    print(
+        f"[sense-v21] Mined {len(pairs)} real EarONNX <fix> pairs from {seen_total} clean train clips "
+        f"in {elapsed:.1f}s ({seen_total / elapsed:.2f} clips/s, threads={eff_threads}, workers={n_workers}).",
+        flush=True,
+    )
     return pairs
 
 
@@ -1035,6 +1466,7 @@ def build_sense_v21_corpus(
     exp_cfg: dict[str, Any],
     *,
     ear_onnx_path: Path | None,
+    mined_ear_cache: Path | None = None,
     seed: int = 20261207,
 ) -> dict[str, Any]:
     """Build clean-room Sense v2.1 corpus with Sylhet/Noakhali boost, EarONNX <fix> mining, 10-stage <norm>, and rich <register>."""
@@ -1065,10 +1497,19 @@ def build_sense_v21_corpus(
     )
     extra_counts.update(dia_counts)
 
-    # 2. Real EarONNX hypothesis mining into <fix> (in isolated subprocess to keep RAM flat)
-    ear_cache = work_dir / "real_ear_onnx_pairs.jsonl"
-    if ear_onnx_path is not None and ear_onnx_path.is_file() and exp_cfg["ear_mine_limit"] > 0:
-        if not ear_cache.is_file():
+    # 2. Real EarONNX hypothesis mining into <fix> (reusable cache + isolated subprocess to keep RAM flat)
+    ear_cache = resolve_mined_ear_cache_path(work_dir, mined_ear_cache)
+    if exp_cfg["ear_mine_limit"] > 0:
+        ear_rows = load_mined_ear_cache(ear_cache)
+        if ear_rows is None and mined_ear_cache is None and not os.environ.get("SENSE_V21_MINED_EAR_CACHE"):
+            legacy_cache = work_dir / LEGACY_MINED_EAR_CACHE_NAME
+            legacy_rows = load_mined_ear_cache(legacy_cache)
+            if legacy_rows is not None:
+                print(f"[sense-v21] Reusing {len(legacy_rows)} legacy cached EarONNX <fix> pairs from {legacy_cache}", flush=True)
+                ear_rows = legacy_rows
+        elif ear_rows is not None:
+            print(f"[sense-v21] Reusing {len(ear_rows)} cached EarONNX <fix> pairs from {ear_cache}", flush=True)
+        if ear_rows is None and ear_onnx_path is not None and ear_onnx_path.is_file():
             _run_py([
                 sys.executable,
                 str(REPO_ROOT / "scripts" / "autoresearch_sense_v21.py"),
@@ -1079,8 +1520,8 @@ def build_sense_v21_corpus(
                 "--mine-limit",
                 str(exp_cfg["ear_mine_limit"]),
             ])
-        if ear_cache.is_file():
-            ear_rows = [json.loads(l) for l in ear_cache.read_text(encoding="utf-8").splitlines() if l.strip()]
+            ear_rows = load_mined_ear_cache(ear_cache)
+        if ear_rows:
             up = int(exp_cfg.get("ear_fix_upsample", 4))
             for r in ear_rows:
                 rep = up if r.get("source") == "real_ear_onnx_fix" else 1
@@ -1298,7 +1739,7 @@ def build_sense_v21_payload(
     if "<norm>" in new_mode_bench:
         sec_bits.append(f"norm_cer={new_mode_bench['<norm>'].get('cer_pct', 'n/a')}%")
 
-    return {
+    return sanitize_json_value({
         "family": "sense_v2",
         "version": "2.1",
         "exp_id": exp_cfg["exp_id"],
@@ -1340,12 +1781,17 @@ def build_sense_v21_payload(
             "decision": ledger_decision,
             "description": exp_cfg["description"],
         },
-    }
+    })
 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--exp-id", choices=sorted(EXPERIMENTS), default="EXP-SENSE-001", help="AutoResearch experiment preset")
+    p.add_argument(
+        "--exp-id",
+        choices=sorted(EXPERIMENTS),
+        default=None,
+        help=f"AutoResearch experiment preset (env SENSE_V21_EXP_ID; default {DEFAULT_EXP_ID})",
+    )
     p.add_argument("--work-dir", type=Path, default=DEFAULT_WORK)
     p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
     p.add_argument("--bundles-dir", type=Path, default=DEFAULT_BUNDLES)
@@ -1353,8 +1799,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--warm-start-ckpt", type=Path, default=None, help="Optional Wave B / Sense v2 .pt checkpoint")
     p.add_argument("--tokenizer", type=Path, default=None, help="Optional SentencePiece .model file matching checkpoint")
     p.add_argument("--ear-onnx", type=Path, default=None, help="Path to shobdo-ear-fc22-int8.onnx for real <fix> mining")
+    p.add_argument(
+        "--mined-ear-cache",
+        type=Path,
+        default=None,
+        help=f"Optional cached EarONNX mined <fix> JSONL (env SENSE_V21_MINED_EAR_CACHE; default <work-dir>/{DEFAULT_MINED_EAR_CACHE_NAME})",
+    )
     p.add_argument("--rambler-jsonl", type=Path, default=None, help="Optional Rambler-Bangla bangla_eval.jsonl")
-    p.add_argument("--max-minutes", type=float, default=None, help="Override wall-clock budget in minutes (default 50-58)")
+    p.add_argument("--max-minutes", type=float, default=None, help="Override wall-clock budget in minutes (default 58-150)")
     p.add_argument("--run-ablations", action="store_true", help="Force Beam-4/Loop-depth/INT8 ablations")
     p.add_argument("--seed", type=int, default=20261207)
     # Subprocess helper mode for clean memory isolation during EarONNX mining
@@ -1366,11 +1818,20 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.mine_ear_out is not None:
+        cached_rows = load_mined_ear_cache(args.mine_ear_out)
+        if cached_rows is not None:
+            print(f"[sense-v21] Reusing {len(cached_rows)} cached EarONNX <fix> pairs from {args.mine_ear_out}", flush=True)
+            return 0
         if args.ear_onnx is None or not args.ear_onnx.is_file():
             raise FileNotFoundError(f"Missing --ear-onnx for mining: {args.ear_onnx}")
-        rows = mine_ear_onnx_fix_pairs(args.ear_onnx, limit_clips=args.mine_limit)
-        args.mine_ear_out.parent.mkdir(parents=True, exist_ok=True)
-        args.mine_ear_out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+        rows = mine_ear_onnx_fix_pairs(
+            args.ear_onnx,
+            limit_clips=args.mine_limit,
+            cache_path=args.mine_ear_out,
+            beam_size=1,
+        )
+        if rows and not args.mine_ear_out.is_file():
+            _write_jsonl_atomic(args.mine_ear_out, rows)
         return 0
 
     t0 = time.time()
@@ -1390,7 +1851,8 @@ def main(argv: list[str] | None = None) -> int:
     from shobdo_sense.model import SenseConfig, ShobdoSenseModel
     from shobdo_sense.streaming import REGIONS
 
-    exp_cfg = dict(EXPERIMENTS[args.exp_id])
+    exp_id = resolve_exp_id(args.exp_id)
+    exp_cfg = dict(EXPERIMENTS[exp_id])
     env_mins = os.environ.get("SENSE_V21_MAX_MINUTES")
     if args.max_minutes is not None and args.max_minutes > 0:
         exp_cfg["max_minutes"] = float(args.max_minutes)
@@ -1407,7 +1869,15 @@ def main(argv: list[str] | None = None) -> int:
     ear_onnx = discover_ear_onnx(args.ear_onnx, args.work_dir, args.bundles_dir, args.uploaded_models_dir, repo_root=REPO_ROOT)
     data_dir = args.work_dir / "data_v21"
     polish_dir = args.work_dir / "polish_v21"
-    ds_info = build_sense_v21_corpus(args.work_dir, data_dir, polish_dir, exp_cfg, ear_onnx_path=ear_onnx, seed=args.seed)
+    ds_info = build_sense_v21_corpus(
+        args.work_dir,
+        data_dir,
+        polish_dir,
+        exp_cfg,
+        ear_onnx_path=ear_onnx,
+        mined_ear_cache=args.mined_ear_cache,
+        seed=args.seed,
+    )
 
     warm_ckpt, warm_tok = discover_warm_start_ckpt(args.warm_start_ckpt, args.tokenizer, args.bundles_dir, args.uploaded_models_dir)
     bsz, gacc = ("32", "2") if (is_a100 or is_l4) else ("16", "4")
@@ -1424,6 +1894,7 @@ def main(argv: list[str] | None = None) -> int:
         "--region-loss-weight", str(exp_cfg["region_loss_weight"]),
         "--swa-points", str(exp_cfg["swa_points"]),
         "--max-minutes", f"{stage1_mins:.1f}",
+        "--skip-final-eval",
         "--seed", str(args.seed),
     ]
     if warm_ckpt is not None and warm_tok is not None:
@@ -1540,7 +2011,11 @@ def main(argv: list[str] | None = None) -> int:
         rambler_eval = run_onnx_eval(exp_dir, ram_jsonl, args.out_dir / "rambler_eval_v21.json", limit=160, beam_size=4)
 
     # Karpathy AutoResearch KEEP/DISCARD gate
-    vash_cer = float((pol_summary.get("benchmarks") or {}).get("vashantor_dialect_bn", {}).get("cer_pct", 999.0))
+    raw_vash_cer = (pol_summary.get("benchmarks") or {}).get("vashantor_dialect_bn", {}).get("cer_pct", 999.0)
+    try:
+        vash_cer = float(raw_vash_cer) if raw_vash_cer is not None and math.isfinite(float(raw_vash_cer)) else 999.0
+    except (TypeError, ValueError):
+        vash_cer = 999.0
     gates_ok = (
         int(ds_info["leakage_violations"]) == 0
         and bool(bundle_gate.get("ok"))
@@ -1553,6 +2028,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     ledger_rows = load_results(DEFAULT_TSV) if DEFAULT_TSV.is_file() else []
     decision = decide_keep_or_discard(ledger_rows, "sense", vash_cer, gates_passed=gates_ok, lower_is_better=True)
+
+    # Ensure final_soup.pt is present in run_pol and args.out_dir for downstream warm-starts / downloads
+    run_pol_soup = run_pol / "final_soup.pt"
+    if final_pt.is_file():
+        if not run_pol_soup.is_file():
+            shutil.copy2(final_pt, run_pol_soup)
+        out_soup = args.out_dir / "final_soup.pt"
+        if final_pt.resolve() != out_soup.resolve():
+            shutil.copy2(final_pt, out_soup)
 
     # Package verified ONNX bundle tarball (both sense_v21_bundle.tar.gz and sense_v2_bundle.tar.gz)
     for bname in ("sense_v21_bundle.tar.gz", "sense_v2_bundle.tar.gz"):
@@ -1579,8 +2063,8 @@ def main(argv: list[str] | None = None) -> int:
         rambler_eval=rambler_eval,
         ledger_decision=decision,
     )
-    (args.out_dir / "sense_v2.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    (args.out_dir / "autoresearch_sense_v21.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    payload = write_strict_json(args.out_dir / "sense_v2.json", payload)
+    write_strict_json(args.out_dir / "autoresearch_sense_v21.json", payload)
     print(
         f"[sense-v21] DONE {exp_cfg['exp_id']} ({decision}) in {payload['elapsed_s']}s | "
         f"Vashantor CER={vash_cer}% Loop2={loop2_acc}% (Sylhet={loop2_per_reg.get('Sylhet')}%, Noakhali={loop2_per_reg.get('Noakhali')}%) | "

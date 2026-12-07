@@ -14,7 +14,9 @@ from shobdo_ear.frontend import LOG_FLOOR, SR, ctc_greedy_decode, ctc_prefix_bea
 
 
 def _decode_audio_input(audio) -> tuple[list[float], int]:
-    """Decode WAV bytes or float PCM sequence to (samples, sample_rate)."""
+    """Decode WAV path/bytes or float PCM sequence to (samples, sample_rate)."""
+    if isinstance(audio, (str, Path)):
+        audio = Path(audio).read_bytes()
     if isinstance(audio, (bytes, bytearray)):
         if audio[:4] == b"RIFF":
             try:
@@ -34,7 +36,7 @@ def _decode_audio_input(audio) -> tuple[list[float], int]:
 
 
 class EarONNX:
-    """Local CPU ONNX Runtime inference wrapper for ShobdoEar-FC22 streaming ASR."""
+    """Local CPU ONNX Runtime inference wrapper for ShobdoEar-FC22 streaming ASR (v1.0/v1.1/v1.2)."""
 
     def __init__(self, model_path: str | Path = "web/models/shobdo-ear-fc22-int8.onnx", threads: int = 1):
         self.model_path = Path(model_path)
@@ -42,6 +44,8 @@ class EarONNX:
         meta_path = next((p for p in cand_meta if p.is_file()), None)
         self.meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path else {}
         self.pieces: list[str] = self.meta.get("pieces", ["<blank>"])
+        self.blank_id: int = int(self.meta.get("blank_id", 0))
+        self.beam_size_default: int = int(self.meta.get("beam_size_default", 8))
         import onnxruntime as ort
 
         opts = ort.SessionOptions()
@@ -49,17 +53,23 @@ class EarONNX:
         self.session = ort.InferenceSession(str(self.model_path), opts, providers=["CPUExecutionProvider"])
         self._input_names = [inp.name for inp in self.session.get_inputs()]
         self._cache_names = [n for n in self._input_names if n != "mel"]
+        self._output_names = (
+            [out.name for out in self.session.get_outputs()]
+            if callable(getattr(self.session, "get_outputs", None))
+            else []
+        )
 
     def reset_caches(self):
         import numpy as np
 
         defaults = EarConfig().cache_shapes()
-        shapes = self.meta.get("cache_shapes", defaults)
-        return {k: np.zeros(tuple(shapes.get(k, defaults[k])), dtype=np.float32) for k in self._cache_names}
+        shapes = {**defaults, **(self.meta.get("cache_shapes") or {})}
+        return {k: np.zeros(tuple(shapes[k]), dtype=np.float32) for k in self._cache_names}
 
-    def transcribe(self, audio, sample_rate: int = SR, beam_size: int = 8) -> str:
+    def transcribe(self, audio, sample_rate: int = SR, beam_size: int | None = None) -> str:
         import numpy as np
 
+        eff_beam = int(self.beam_size_default if beam_size is None else beam_size)
         samples, sr = _decode_audio_input(audio)
         if isinstance(audio, (list, tuple)) or hasattr(audio, "__array__"):
             sr = sample_rate
@@ -83,6 +93,7 @@ class EarONNX:
         ids: list[int] = []
         lp_rows: list[list[float]] = []
         raw_len = len(mel)
+        out_index = {name: idx for idx, name in enumerate(getattr(self, "_output_names", ()))}
         for st in range(0, raw_len, chunk_frames):
             chunk = mel[st : st + chunk_frames]
             if len(chunk) < chunk_frames:
@@ -90,16 +101,18 @@ class EarONNX:
                 chunk = np.concatenate((chunk, np.broadcast_to(pad_vec[None, :], (pad_n, mel.shape[1]))), axis=0)
             feed = {"mel": chunk[None, :, :], **caches}
             outs = self.session.run(None, feed)
-            log_probs = outs[0][0]
-            caches = {k: outs[i + 1] for i, k in enumerate(self._cache_names)}
-            if beam_size > 1:
+            lp_idx = out_index.get("log_probs", 0)
+            log_probs = outs[lp_idx][0]
+            caches = {k: outs[out_index.get(f"next_{k}", i + 1)] for i, k in enumerate(self._cache_names)}
+            if eff_beam > 1:
                 lp_rows.extend(log_probs.tolist())
             else:
                 ids.extend(int(x) for x in np.argmax(log_probs, axis=-1).tolist())
         keep = max(raw_len // 8, 1)
-        if beam_size > 1:
-            return ctc_prefix_beam_decode(lp_rows[:keep], self.pieces, beam_size=beam_size)
-        return ctc_greedy_decode(ids[:keep], self.pieces)
+        blank_id = int(getattr(self, "blank_id", self.meta.get("blank_id", 0)))
+        if eff_beam > 1:
+            return ctc_prefix_beam_decode(lp_rows[:keep], self.pieces, beam_size=eff_beam, blank_id=blank_id)
+        return ctc_greedy_decode(ids[:keep], self.pieces, blank_id=blank_id)
 
 
 __all__ = ["EarONNX"]
