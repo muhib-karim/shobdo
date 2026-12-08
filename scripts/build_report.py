@@ -765,7 +765,7 @@ _LIVE_HUB = (
     "| **[Live Model Outputs Showcase](docs/SHOWCASE_OUTPUTS.md)** | Playable 24 kHz `.wav` audio samples + Mel/F0 spectrograms, real base64-PNG OCR line strips, all 10 Sense modes & 5 dialects (with honest failure diagnosis), streaming Ear transcripts, `shobdo doctor` & 10-category Red-Team audit |\n"
     "| **5 Turnkey Offline Apps** | [Dialect Translator](https://muhib-karim.github.io/shobdo/apps/dialect-translator.html) · [Audiobook Narrator](https://muhib-karim.github.io/shobdo/apps/narrator.html) · [Banglish IME Sandbox](https://muhib-karim.github.io/shobdo/apps/ime-sandbox.html) · [Voice Typing](https://muhib-karim.github.io/shobdo/apps/voice-typing.html) · [Accessibility Reader](https://muhib-karim.github.io/shobdo/apps/a11y-reader.html) |\n"
     "| **[Inside X-Ray Lab v2](https://muhib-karim.github.io/shobdo/inside.html)** · **[Benchmarks](https://muhib-karim.github.io/shobdo/benchmarks.html)** · **[Docs](https://muhib-karim.github.io/shobdo/docs.html)** | Live 24 kHz Radix-2 FFT spectrogram, 22-point lesion sweep, Loop-2 CKA, Ear CTC spikes & searchable SDK docs |\n"
-    "| **[Model Zoo & SHA-256 Spec](docs/MODEL_ZOO.md)** · **[Research Atlas](docs/RESEARCH_ATLAS.md)** · **[Architecture Deep Dive](docs/ARCHITECTURE_DEEP_DIVE.md)** | Full 14-artifact SHA-256 manifest, op anatomy & 1T/2T/4T scaling · flagship scientific compendium · exact ONNX tensor/memory blueprints |\n"
+    "| **[Model Zoo & SHA-256 Spec](docs/MODEL_ZOO.md)** · **[Research Atlas](docs/RESEARCH_ATLAS.md)** · **[Linguistic Error Anatomy](docs/BANGLA_LINGUISTIC_ERROR_ANATOMY.md)** · **[Architecture Deep Dive](docs/ARCHITECTURE_DEEP_DIVE.md)** | Full 14-artifact SHA-256 manifest, op anatomy & 1T/2T/4T scaling · flagship scientific compendium · 9-class Bengali phonological/conjunct error audit · exact ONNX tensor/memory blueprints |\n"
     "| **[Technical Report](docs/TECHNICAL_REPORT.md)** · **[LaTeX Paper](paper/shobdo_paper.tex)** · **[Shobdo-Bench v2.0](docs/SHOBDO_BENCH.md)** | Telemetry-synced technical report, zero-manual-numbers LaTeX manuscript, and 10-axis reproducible evaluation suite |\n"
     "| **Model Cards & Governance** | [Voice](docs/MODEL_CARD_VOICE.md) · [Sense](docs/MODEL_CARD_SENSE.md) · [Ear](docs/MODEL_CARD_EAR.md) · [Read](docs/MODEL_CARD_READ.md) · [Architecture](docs/ARCHITECTURE.md) · [Training](docs/TRAINING.md) · [Reproducibility](docs/REPRODUCIBILITY.md) · [iOS/CoreML](docs/IOS_COREML_ORT_GUIDE.md) · [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [Provenance](data/provenance_registry.json) |\n"
 )
@@ -796,6 +796,7 @@ _README_FOOTER = (
     'pip install -e ".[onnx]"\n\n'
     "# Verify 7/7 ONNX SHA-256, <30 MB caps, 0 ConvInteger & 5/5 linguistic probes (~350 ms)\n"
     "shobdo doctor\n"
+    "shobdo profile --threads 1,2,4\n"
     "shobdo demo\n"
     "shobdo bench\n\n"
     "# Zero-dependency Bengali phonological trace & 10-stage normalization\n"
@@ -808,9 +809,14 @@ _README_FOOTER = (
     "shobdo ear sample_16k.wav --beam-size 8 --nbest-lm\n"
     "shobdo read document_page.png\n"
     "```\n\n"
-    "### OpenAI-Compatible Local HTTP Server (`127.0.0.1:8080`, Zero Cloud Keys)\n"
+    "### OpenAI-Compatible Local HTTP Server (`127.0.0.1:8080`, Zero Cloud Keys) & Docker\n"
     "```bash\n"
-    "shobdo serve --models-dir web/models --host 127.0.0.1 --port 8080\n\n"
+    "shobdo serve --models-dir web/models --host 127.0.0.1 --port 8080\n"
+    "# Or turnkey privacy-first container (127.0.0.1:8080, non-root, read-only /models):\n"
+    "docker compose up --build\n\n"
+    "# Health, SHA-256 model catalog & Prometheus observability (/v1/health, /v1/models, /v1/metrics)\n"
+    "curl -s http://127.0.0.1:8080/v1/health\n"
+    'curl -s "http://127.0.0.1:8080/v1/metrics?format=prometheus"\n\n'
     "# Text-to-Speech (/v1/audio/speech) & Streaming ASR (/v1/audio/transcriptions)\n"
     'curl -s http://127.0.0.1:8080/v1/audio/speech -H "Content-Type: application/json" \\\n'
     '  -d \'{"input":"আমি বাংলায় গান গাই।","voice":"bd_female"}\' --output speech.wav\n'
@@ -850,7 +856,8 @@ _README_FOOTER = (
                 ["`eval/`", "10-category Adversarial Bangla Red-Team Suite (`redteam_suite.py`: `119/119` live ONNX / `107/107` pure-Python, `0` advisories) and `frozen_blocklist.json`"],
                 ["`autoresearch/`", "Fixed-budget keep/discard AutoResearch protocol (`program.md`) and chronological experiment ledger (`results.tsv`)"],
                 ["`paper/`", "Zero-manual-numbers LaTeX manuscript (`shobdo_paper.tex`) with CI-checked generated macros and tables"],
-                ["`docs/`", "`SHOWCASE_OUTPUTS.md`, `MODEL_ZOO.md`, `RESEARCH_ATLAS.md`, `ARCHITECTURE_DEEP_DIVE.md`, `REPRODUCIBILITY.md`, `TECHNICAL_REPORT.md`, `SHOBDO_BENCH.md`, `AUTORESEARCH_LOG.md`, 4 Model Cards, playable `.wav` samples, and 26 SVG charts"],
+                ["`docs/`", "`SHOWCASE_OUTPUTS.md`, `MODEL_ZOO.md`, `RESEARCH_ATLAS.md`, `BANGLA_LINGUISTIC_ERROR_ANATOMY.md`, `ARCHITECTURE_DEEP_DIVE.md`, `REPRODUCIBILITY.md`, `TECHNICAL_REPORT.md`, `SHOBDO_BENCH.md`, `AUTORESEARCH_LOG.md`, 4 Model Cards, playable `.wav` samples, and 27 SVG charts"],
+                ["`Dockerfile` / `Makefile`", "Multi-stage non-root container, loopback `docker-compose.yml`, and CI-mirroring `Makefile` (`make ci`, `make doctor`, `make bench`, `make redteam`, `make profile`, `make serve`)"],
                 ["`packages/`", "Strict TypeScript workspaces (`@shobdo/phonology`, `@shobdo/web`, `@shobdo/node`) sharing golden parity vectors"],
                 ["`android/`", "Android/Kotlin offline SDK (`android/shobdo-android/`) and `Rambler-Bangla` manifest integration"],
                 ["`web/`", "Production multi-page static PWA (`index.html`, `inside.html`, `benchmarks.html`, `docs.html`, `apps/*.html`) + 1:1 JS engines (`ear_lm.js`, `repair_guard.js`, WASM ONNX)"],
@@ -1028,6 +1035,8 @@ def render_v2_technical_sections(metrics: dict, repo_root: Path | None = None) -
             f"### 4.{sub_idx} Cross-Modal Calibration, Deep Mechanistic Audit, Statistical Rigor & Red-Team (`Shobdo-Bench v2.0`)",
             "",
             '<p align="center"><img src="charts/v2_redteam_and_error_anatomy.svg" alt="Shobdo v1.0.0 Adversarial Red-Team Matrix, Multi-Generation Error Collapse and Edge Shard Envelope" width="100%" /></p>',
+            "",
+            '<p align="center"><img src="charts/v2_bangla_linguistic_anatomy.svg" alt="Shobdo v1.0.0 9-Class Bengali Linguistic Error Anatomy, Top Confusions, Voice Hard Contrasts and Sense 5-Dialect Strip" width="100%" /></p>',
             "",
             render_rigor_and_redteam_table(stat_audit, interp_deep, redteam, chain_cal),
             "",
@@ -1284,6 +1293,10 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_ro
         "### Mechanistic Interpretability X-Ray",
         _img("docs/charts/v2_mechanistic_xray.svg", "Shobdo Mechanistic Interpretability X-Ray: Lesion Paradox, CKA & Phoneme Geometry"),
         f"> **Takeaway:** Sublayer bypass lesions expose a `{asym}x` intelligibility asymmetry between acoustic self-attention (`+{d_attn:.2f}%` PER) and local Conv+FFN (`+{d_ffn:.2f}%`), while token-encoder attention carries Bengali retroflex contrast (`-35.30 pp` on `ড`) and Sense Loop 2->3 marks the sharpest semantic shift (`CKA = {cka_23:.4f}`).",
+        "",
+        "### 9-Class Bengali Linguistic Error Anatomy & Hard Phonological Contrasts",
+        _img("docs/charts/v2_bangla_linguistic_anatomy.svg", "Shobdo v1.0.0 9-Class Bengali Linguistic Error Anatomy, Top Real Confusions, Voice Hard Contrasts and Sense 5-Dialect Strip"),
+        "> **Takeaway:** Exact NFC + composed-nukta minimal-edit decomposition across `116` real held-out pairs (`843` edits) pinpoints Bengali dependent vowel signs (`matra_vowel_sign` `24.44%`) and conjuncts (`virama_conjunct` `14.83%`, `-29.12 pp` handwritten penalty) as primary linguistic error drivers alongside retroflex flap `ড়` (`70.49%` Pro vs `75.41%` Human vs `0.00%` Whisper-v3-Turbo; see **[`docs/BANGLA_LINGUISTIC_ERROR_ANATOMY.md`](docs/BANGLA_LINGUISTIC_ERROR_ANATOMY.md)**).",
         "",
         "---",
         "",

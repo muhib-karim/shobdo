@@ -1,25 +1,809 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="theme-color" content="#0B132B" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://github.com https://objects.githubusercontent.com https://release-assets.githubusercontent.com; worker-src 'self' blob:;" />
-  <title>Shobdo Benchmarks | Measured Evaluation &amp; Scaling Explorer</title>
-  <meta name="description" content="Live measured benchmarks for Shobdo Voice v2.0, Sense v2.0, Ear v1.2 streaming ASR, Read v2.1 Bangla OCR, 10-axis Shobdo-Bench v2.0, 119/119 adversarial red-team, calibration, and the Karpathy AutoResearch ledger loaded directly from committed evaluation telemetry." />
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="theme-color" content="#060A13" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://raw.githubusercontent.com; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://github.com https://objects.githubusercontent.com https://release-assets.githubusercontent.com; worker-src 'self' blob:;" />
+  <title>Shobdo Benchmarks | Studio Pro v2.2 Flagship Research Dashboard</title>
+  <meta name="description" content="Live measured benchmarks for Shobdo Voice v2.0, Sense v2.0, Ear v1.3 streaming ASR, Read v2.1 Bangla OCR, 10-axis Shobdo-Bench v2.0, 119/119 adversarial red-team compliance, interactive Research Figure Explorer, live 24 kHz voice audition, calibration, and the Karpathy AutoResearch ledger loaded directly from committed evaluation telemetry." />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" /><link rel="manifest" href="./manifest.webmanifest" />
   <link rel="canonical" href="https://muhib-karim.github.io/shobdo/benchmarks.html" />
   <meta property="og:type" content="website" /><meta property="og:site_name" content="Shobdo" /><meta property="og:locale" content="en_US" />
   <meta property="og:url" content="https://muhib-karim.github.io/shobdo/benchmarks.html" />
-  <meta property="og:title" content="Shobdo Benchmarks | Measured Evaluation &amp; Scaling Explorer" />
-  <meta property="og:description" content="Live measured benchmarks for Shobdo Voice v2.0, Sense v2.0, Ear v1.2 streaming ASR, Read v2.1 Bangla OCR, 10-axis Shobdo-Bench v2.0, 119/119 adversarial red-team, calibration, and the Karpathy AutoResearch ledger loaded directly from committed evaluation telemetry." />
+  <meta property="og:title" content="Shobdo Benchmarks | Studio Pro v2.2 Flagship Research Dashboard" />
+  <meta property="og:description" content="Live measured benchmarks for Shobdo Voice v2.0, Sense v2.0, Ear v1.3 streaming ASR, Read v2.1 Bangla OCR, 10-axis Shobdo-Bench v2.0, 119/119 adversarial red-team compliance, Research Figure Explorer, and Karpathy AutoResearch ledger." />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="Shobdo Benchmarks | Measured Evaluation &amp; Scaling Explorer" />
-  <meta name="twitter:description" content="Measured Voice v2.0, Sense v2.0, Ear v1.2 streaming ASR, Read v2.1 Bangla OCR, Shobdo-Bench v2.0, adversarial red-team, and Karpathy AutoResearch benchmarks." />
+  <meta name="twitter:title" content="Shobdo Benchmarks | Studio Pro v2.2 Flagship Research Dashboard" />
+  <meta name="twitter:description" content="Measured Voice v2.0, Sense v2.0, Ear v1.3 streaming ASR, Read v2.1 Bangla OCR, Shobdo-Bench v2.0, 119/119 adversarial red-team, Research Figure Explorer, and Karpathy AutoResearch benchmarks." />
   <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
+  <style>
+    /* Studio Pro v2.2 Dark-Obsidian Flagship ML Research Theme (scoped strictly to benchmarks.html) */
+    body.bench-obsidian {
+      --bg: #060a13;
+      --surface: #0d1424;
+      --surface-subtle: #111b30;
+      --dark-stage: #04070e;
+      --ink: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #1e2c44;
+      --border-strong: #2d4061;
+      --accent: #f87171;
+      --accent-hover: #fca5a5;
+      --accent-soft: rgba(248, 113, 113, 0.14);
+      --emerald: #34d399;
+      --emerald-soft: rgba(52, 211, 153, 0.13);
+      --obs-amber: #fbbf24;
+      --obs-amber-soft: rgba(251, 191, 36, 0.13);
+      --obs-cyan: #38bdf8;
+      --obs-cyan-soft: rgba(56, 189, 248, 0.13);
+      --obs-card: #0c1322;
+      --obs-card-hover: #121d33;
+      background:
+        radial-gradient(ellipse 68% 36% at 18% 0%, rgba(16, 185, 129, 0.09), transparent 64%),
+        radial-gradient(ellipse 62% 32% at 84% 2%, rgba(239, 68, 68, 0.08), transparent 62%),
+        var(--bg);
+      color: var(--ink);
+    }
+    body.bench-obsidian .site-header {
+      background: rgba(6, 10, 19, 0.9);
+      backdrop-filter: blur(14px);
+      border-bottom-color: var(--border);
+    }
+    body.bench-obsidian .brand-bn { color: #ef4444; }
+    body.bench-obsidian .brand-en { color: var(--ink); }
+    body.bench-obsidian .nav-link:hover,
+    body.bench-obsidian .nav-link[aria-current="page"] {
+      color: #ffffff;
+      background: rgba(148, 163, 184, 0.14);
+    }
+    body.bench-obsidian code {
+      background: rgba(56, 189, 248, 0.11);
+      color: #bae6fd;
+      padding: 0.1rem 0.36rem;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+    }
+    body.bench-obsidian .workspace-head {
+      padding-top: 2.5rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    body.bench-obsidian .bench-eyebrow-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.9rem;
+    }
+    body.bench-obsidian .bench-eyebrow-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.38rem;
+      padding: 0.22rem 0.65rem;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--emerald);
+      background: var(--emerald-soft);
+      border: 1px solid rgba(52, 211, 153, 0.32);
+    }
+    body.bench-obsidian .bench-eyebrow-pill.cyan {
+      color: var(--obs-cyan);
+      background: var(--obs-cyan-soft);
+      border-color: rgba(56, 189, 248, 0.32);
+    }
+    body.bench-obsidian .bench-eyebrow-pill.amber {
+      color: var(--obs-amber);
+      background: var(--obs-amber-soft);
+      border-color: rgba(251, 191, 36, 0.32);
+    }
+    body.bench-obsidian .workspace-actions {
+      margin-top: 1.15rem;
+      gap: 0.55rem 0.75rem;
+    }
+    body.bench-obsidian .workspace-actions .link-action {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.38rem 0.78rem;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: rgba(17, 27, 48, 0.85);
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 0.82rem;
+      transition: border-color 160ms var(--ease), background-color 160ms var(--ease), color 160ms var(--ease);
+    }
+    body.bench-obsidian .workspace-actions .link-action:hover {
+      border-color: var(--emerald);
+      background: rgba(52, 211, 153, 0.12);
+      color: #ffffff;
+    }
+    body.bench-obsidian .section-band {
+      background: rgba(13, 20, 36, 0.72);
+      border-top-color: var(--border);
+      border-bottom-color: var(--border);
+    }
+    body.bench-obsidian .segmented {
+      background: #09101e;
+      border-color: var(--border-strong);
+      gap: 2px;
+    }
+    body.bench-obsidian .segmented button {
+      color: var(--muted);
+      font-size: 0.82rem;
+      transition: background-color 160ms var(--ease), color 160ms var(--ease);
+    }
+    body.bench-obsidian .segmented button:hover { color: #ffffff; }
+    body.bench-obsidian .segmented button[aria-pressed="true"] {
+      background: rgba(52, 211, 153, 0.18);
+      color: #ecfdf5;
+      box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.42);
+    }
+    body.bench-obsidian .ar-stat-card {
+      background: linear-gradient(180deg, rgba(17, 27, 48, 0.92) 0%, rgba(12, 19, 34, 0.96) 100%);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+    body.bench-obsidian .ar-stat-value { color: #f8fafc; }
+    body.bench-obsidian .ar-stat-value.keep { color: var(--emerald); }
+    body.bench-obsidian .ar-stat-value.discard { color: var(--accent); }
+    body.bench-obsidian .table-wrap,
+    body.bench-obsidian .viz-surface {
+      background: var(--obs-card);
+      border-color: var(--border-strong);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    }
+    body.bench-obsidian .data-table th {
+      background: #101b31;
+      color: #cbd5e1;
+      border-bottom-color: var(--border-strong);
+    }
+    body.bench-obsidian .data-table td {
+      border-bottom-color: var(--border);
+      color: #e2e8f0;
+    }
+    body.bench-obsidian .data-table tbody tr:hover td {
+      background: rgba(30, 44, 68, 0.48);
+    }
+    body.bench-obsidian .highlight-row td {
+      background: rgba(16, 185, 129, 0.11);
+      color: #f8fafc;
+    }
+    body.bench-obsidian .ar-badge-keep {
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(52, 211, 153, 0.42);
+    }
+    body.bench-obsidian .ar-badge-discard,
+    body.bench-obsidian .ar-badge-crash {
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(248, 113, 113, 0.4);
+    }
+    body.bench-obsidian .ar-badge-baseline {
+      color: #cbd5e1;
+      background: rgba(148, 163, 184, 0.14);
+      border-color: rgba(148, 163, 184, 0.35);
+    }
+    body.bench-obsidian .ar-track-tag {
+      background: rgba(56, 189, 248, 0.13);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    body.bench-obsidian .ar-frontier-tag {
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+    body.bench-obsidian .sense-output-area {
+      background: #09101f;
+      border-color: var(--border-strong);
+      border-left-color: var(--emerald);
+    }
+    body.bench-obsidian .site-footer {
+      background: #050811;
+      border-top-color: var(--border);
+    }
+    body.bench-obsidian .footer-inner a { color: #cbd5e1; }
+    body.bench-obsidian .footer-inner a:hover { color: var(--emerald); }
+
+    /* Multi-generation Error-Collapse Comparison Badges */
+    .collapse-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.85rem;
+      margin: 0 0 1.35rem;
+    }
+    .collapse-badge {
+      background: linear-gradient(155deg, rgba(16, 26, 46, 0.96) 0%, rgba(9, 15, 28, 0.98) 100%);
+      border: 1px solid var(--border-strong);
+      border-top: 2px solid var(--emerald);
+      border-radius: var(--radius-sm);
+      padding: 0.9rem 1rem;
+      transition: border-color 160ms var(--ease), transform 160ms var(--ease), opacity 160ms var(--ease);
+    }
+    .collapse-badge.is-dimmed { opacity: 0.42; }
+    .collapse-badge.is-highlighted {
+      border-color: rgba(52, 211, 153, 0.65);
+      box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.22), 0 12px 26px rgba(0, 0, 0, 0.34);
+    }
+    .collapse-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.4rem;
+    }
+    .collapse-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #e2e8f0;
+      letter-spacing: 0.01em;
+    }
+    .collapse-delta-pill {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: 999px;
+      padding: 0.12rem 0.48rem;
+      white-space: nowrap;
+    }
+    .collapse-numbers {
+      font-family: var(--font-mono);
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+    .collapse-numbers .collapse-from {
+      color: #94a3b8;
+      text-decoration: line-through;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+    .collapse-numbers .collapse-arrow {
+      color: var(--emerald);
+      margin: 0 0.35rem;
+    }
+    .collapse-numbers .collapse-to { color: var(--emerald); }
+    .collapse-bar-track {
+      margin-top: 0.55rem;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.16);
+      overflow: hidden;
+    }
+    .collapse-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #059669, #34d399);
+    }
+    .collapse-meta {
+      margin-top: 0.48rem;
+      font-size: 0.76rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    /* Edge Compliance Strip & Red-Team Interactive Category Pills */
+    .rt-compliance-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+      margin: 0 0 1.15rem;
+      padding: 0.75rem 0.95rem;
+      border-radius: var(--radius-sm);
+      background: #09101f;
+      border: 1px solid var(--border-strong);
+    }
+    .rt-compliance-label {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-right: 0.25rem;
+    }
+    .rt-compliance-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.32rem;
+      padding: 0.2rem 0.58rem;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #a7f3d0;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+    }
+    .rt-compliance-chip.cyan {
+      color: #bae6fd;
+      background: rgba(56, 189, 248, 0.13);
+      border-color: rgba(56, 189, 248, 0.3);
+    }
+    .rt-pills-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+      margin: 0 0 1.35rem;
+    }
+    .rt-pill-card {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      padding: 0.85rem 1rem;
+      border-radius: var(--radius-sm);
+      background: var(--obs-card);
+      border: 1px solid var(--border-strong);
+      border-left: 3px solid var(--emerald);
+      transition: border-color 160ms var(--ease), background-color 160ms var(--ease);
+    }
+    .rt-pill-card:hover {
+      background: var(--obs-card-hover);
+      border-color: rgba(52, 211, 153, 0.55);
+    }
+    .rt-pill-card.fail { border-left-color: var(--accent); }
+    .rt-pill-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.65rem;
+    }
+    .rt-pill-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #f8fafc;
+      line-height: 1.35;
+    }
+    .rt-pill-score {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.36);
+      border-radius: 999px;
+      padding: 0.14rem 0.55rem;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .rt-pill-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.42rem;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .rt-mod-chip {
+      display: inline-block;
+      padding: 0.1rem 0.45rem;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #fde68a;
+      background: rgba(251, 191, 36, 0.13);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+    }
+
+    /* Interactive 10-Axis Shobdo-Bench v2.0 Visual Scorecard Cards */
+    .bench-axis-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.8rem;
+      margin: 0.9rem 0 1.45rem;
+    }
+    .bench-axis-card {
+      background: var(--obs-card);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 0.9rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.42rem;
+      transition: border-color 160ms var(--ease), background-color 160ms var(--ease);
+    }
+    .bench-axis-card:hover {
+      background: var(--obs-card-hover);
+      border-color: rgba(56, 189, 248, 0.48);
+    }
+    .bench-axis-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .bench-axis-id {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #bae6fd;
+    }
+    .bench-axis-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.55rem;
+      height: 1.55rem;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      color: #7dd3fc;
+      font-size: 0.72rem;
+    }
+    .bench-axis-desc {
+      margin: 0;
+      font-size: 0.84rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .bench-axis-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.15rem;
+    }
+    .bench-ci-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.14rem 0.52rem;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: rgba(148, 163, 184, 0.12);
+      border: 1px solid var(--border-strong);
+      font-variant-numeric: tabular-nums;
+    }
+    .bench-ci-badge.ci {
+      color: #a7f3d0;
+      background: rgba(16, 185, 129, 0.13);
+      border-color: rgba(52, 211, 153, 0.32);
+    }
+
+    /* Interactive Research Figure Explorer */
+    .fig-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+    .fig-card {
+      background: var(--obs-card);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 160ms var(--ease), transform 160ms var(--ease);
+    }
+    .fig-card:hover {
+      border-color: rgba(52, 211, 153, 0.55);
+      transform: translateY(-2px);
+    }
+    .fig-thumb-wrap {
+      position: relative;
+      background: #070c17;
+      border-bottom: 1px solid var(--border);
+      aspect-ratio: 16 / 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .fig-thumb-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #f8fafc;
+      display: block;
+      transition: transform 200ms var(--ease);
+    }
+    .fig-card:hover .fig-thumb-img { transform: scale(1.02); }
+    .fig-offline-box {
+      padding: 1rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.5;
+    }
+    .fig-offline-code {
+      display: inline-block;
+      margin-top: 0.35rem;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: #7dd3fc;
+    }
+    .fig-body {
+      padding: 0.95rem 1rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      flex: 1;
+    }
+    .fig-cat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .fig-cat-pill {
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 5px;
+      padding: 0.12rem 0.48rem;
+    }
+    .fig-title {
+      margin: 0;
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: #f8fafc;
+      line-height: 1.3;
+    }
+    .fig-caption {
+      margin: 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.5;
+      flex: 1;
+    }
+    .fig-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+    .fig-meta-badge {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: #a7f3d0;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.28);
+      border-radius: 4px;
+      padding: 0.1rem 0.44rem;
+    }
+    .fig-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding-top: 0.55rem;
+      border-top: 1px solid var(--border);
+      margin-top: 0.15rem;
+    }
+    .fig-zoom-btn {
+      appearance: none;
+      cursor: pointer;
+      border: 1px solid rgba(52, 211, 153, 0.42);
+      background: rgba(16, 185, 129, 0.15);
+      color: #ecfdf5;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 0.34rem 0.72rem;
+      border-radius: 6px;
+      transition: background-color 160ms var(--ease), border-color 160ms var(--ease);
+    }
+    .fig-zoom-btn:hover {
+      background: rgba(16, 185, 129, 0.28);
+      border-color: var(--emerald);
+    }
+    .fig-src-link {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: #94a3b8;
+      text-decoration: none;
+    }
+    .fig-src-link:hover { color: #7dd3fc; text-decoration: underline; }
+
+    /* Pure-DOM Figure Lightbox / Zoom Modal */
+    .fig-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(3, 6, 12, 0.86);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
+    }
+    .fig-modal-backdrop[hidden] { display: none; }
+    .fig-modal-dialog {
+      width: min(1140px, 100%);
+      max-height: 92vh;
+      background: #0a101f;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .fig-modal-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.9rem 1.15rem;
+      border-bottom: 1px solid var(--border);
+      background: #0e172a;
+    }
+    .fig-modal-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    .fig-modal-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #ffffff;
+    }
+    .fig-modal-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+    }
+    .fig-modal-btn {
+      appearance: none;
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: #13203a;
+      color: #f1f5f9;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 0.36rem 0.74rem;
+      border-radius: 6px;
+      text-decoration: none;
+      transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
+    }
+    .fig-modal-btn:hover {
+      background: #1c2e52;
+      border-color: var(--emerald);
+      color: #ffffff;
+    }
+    .fig-modal-btn.primary {
+      border-color: rgba(52, 211, 153, 0.5);
+      background: rgba(16, 185, 129, 0.2);
+      color: #ecfdf5;
+    }
+    .fig-modal-stage {
+      flex: 1;
+      overflow: auto;
+      padding: 1rem;
+      background: #060a13;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .fig-modal-img {
+      max-width: 100%;
+      max-height: 64vh;
+      width: auto;
+      height: auto;
+      border-radius: 6px;
+      background: #f8fafc;
+      border: 1px solid var(--border-strong);
+      transition: transform 200ms var(--ease);
+    }
+    .fig-modal-stage.fig-modal-zoomed {
+      align-items: flex-start;
+      justify-content: flex-start;
+    }
+    .fig-modal-stage.fig-modal-zoomed .fig-modal-img {
+      max-width: none;
+      max-height: none;
+      width: 155%;
+    }
+    .fig-modal-foot {
+      padding: 0.85rem 1.15rem;
+      border-top: 1px solid var(--border);
+      background: #0d1527;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+    .fig-modal-caption {
+      margin: 0;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+
+    /* Live Voice v2.0 Audition Strip */
+    .audition-panel {
+      margin-top: 2.25rem;
+      padding-top: 1.85rem;
+      border-top: 1px solid var(--border-strong);
+    }
+    .audition-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.9rem;
+      margin-top: 1rem;
+    }
+    .audition-card {
+      background: var(--obs-card);
+      border: 1px solid var(--border-strong);
+      border-top: 2px solid var(--obs-cyan);
+      border-radius: var(--radius-sm);
+      padding: 0.95rem 1.05rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .audition-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .audition-name {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+    .audition-bn {
+      margin: 0;
+      font-family: var(--font-bn);
+      font-size: 0.96rem;
+      color: #cbd5e1;
+      line-height: 1.55;
+    }
+    .audition-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+    .audition-audio {
+      width: 100%;
+      height: 38px;
+      border-radius: 6px;
+    }
+
+    @media (max-width: 960px) {
+      .collapse-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .fig-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 820px) {
+      .rt-pills-grid, .bench-axis-grid, .audition-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .collapse-grid, .fig-grid { grid-template-columns: 1fr; }
+    }
+  </style>
   <script type="module" src="./src/benchmarks.js"></script>
 </head>
-<body class="page-workspace">
+<body class="page-workspace bench-obsidian">
   <header class="site-header"><div class="header-inner">
     <a class="brand" href="./index.html"><span class="brand-bn" lang="bn">শব্দ</span><span class="brand-en">Shobdo</span></a>
     <nav class="nav-links" aria-label="Primary navigation">
@@ -32,23 +816,109 @@
   </div></header>
   <main>
     <div class="workspace-head">
-      <h1>Measured benchmarks and scaling ablations</h1>
-      <p>Every score, curve, quantization audit, and AutoResearch experiment on this page renders directly from committed telemetry in <code>assets/metrics.json</code> and <code>assets/autoresearch_ledger.json</code> with zero synthetic placeholders.</p>
+      <div class="bench-eyebrow-row">
+        <span class="bench-eyebrow-pill">Studio Pro v2.2</span>
+        <span class="bench-eyebrow-pill cyan">100% Live Telemetry</span>
+        <span class="bench-eyebrow-pill amber">Apache-2.0 Clean-Room</span>
+      </div>
+      <h1>Measured benchmarks, adversarial red-team &amp; scaling explorer</h1>
+      <p>Every score, error-collapse trajectory, quantization permutation test, adversarial red-team check, and AutoResearch run on this dashboard renders directly from committed telemetry in <code>assets/metrics.json</code> and <code>assets/autoresearch_ledger.json</code> with zero synthetic placeholders.</p>
       <div class="workspace-actions">
         <a class="link-action" href="./assets/metrics.json" download="shobdo-metrics.json">Download metrics.json</a>
         <a class="link-action" href="./assets/autoresearch_ledger.json" download="shobdo-autoresearch-ledger.json">Download autoresearch_ledger.json</a>
-        <a class="link-action" href="#bench-v2-rigor">Shobdo-Bench v2.0 &amp; Rigor</a>
+        <a class="link-action" href="#redteam-scorecard">Red-Team &amp; Compliance</a>
+        <a class="link-action" href="#figure-explorer">Figure Explorer</a>
+        <a class="link-action" href="#voice-audition">Voice Audition</a>
+        <a class="link-action" href="#bench-v2-rigor">Shobdo-Bench v2.0</a>
         <a class="link-action" href="#calibration-lm">Calibration &amp; Ear LM</a>
-        <a class="link-action" href="#redteam-scorecard">Red-Team Scorecard</a>
         <a class="link-action" href="#autoresearch-ledger">AutoResearch Ledger</a>
       </div>
     </div>
+
+    <section class="section-wrap" id="redteam-scorecard">
+      <div class="controls-row">
+        <div>
+          <h2 class="section-title">10-Category Adversarial Bangla Red-Team &amp; Edge Compliance Scorecard</h2>
+          <p class="section-desc">Live ONNX and pure-Python adversarial stress tests covering Unicode spoofing, dense juktakkhor phonology, SSML injection, repair-guard loops, audio/image guardrails, multi-generation error collapse, and SHA-256 provenance.</p>
+        </div>
+        <div class="segmented" role="group" aria-label="Filter Red-Team Scorecard by modality" id="redteam-modality-filters">
+          <button type="button" data-rt-modality="all" aria-pressed="true">All</button>
+          <button type="button" data-rt-modality="voice" aria-pressed="false">Voice</button>
+          <button type="button" data-rt-modality="sense" aria-pressed="false">Sense</button>
+          <button type="button" data-rt-modality="ear" aria-pressed="false">Ear</button>
+          <button type="button" data-rt-modality="read" aria-pressed="false">Read</button>
+          <button type="button" data-rt-modality="cross-modal" aria-pressed="false">Cross-Modal</button>
+        </div>
+      </div>
+      <div id="redteam-summary-cards" class="ar-summary-grid" aria-live="polite"></div>
+      <div id="redteam-collapse-badges" class="collapse-grid" aria-live="polite"></div>
+      <div id="redteam-root"><p class="status-line">Loading adversarial red-team scorecard...</p></div>
+    </section>
+
+    <section class="section-band" id="figure-explorer">
+      <div class="section-wrap">
+        <div class="controls-row">
+          <div>
+            <h2 class="section-title">Interactive Research Figure Explorer &amp; Live Voice Audition</h2>
+            <p class="section-desc">Explore Shobdo's publication-grade editorial SVG figures across Pareto efficiency, AutoResearch progression, red-team anatomy, calibration heatmaps, mechanistic X-rays, and unedited live outputs. Click any figure to zoom.</p>
+          </div>
+          <span id="figure-explorer-count" class="bench-ci-badge ci tabular" aria-live="polite">Loading figures...</span>
+        </div>
+        <div class="segmented" role="group" aria-label="Filter Research Figure Explorer by category" id="figure-category-filters">
+          <button type="button" data-fig-cat="all" aria-pressed="true">All</button>
+          <button type="button" data-fig-cat="pareto" aria-pressed="false">Pareto Frontier</button>
+          <button type="button" data-fig-cat="autoresearch" aria-pressed="false">AutoResearch Trajectory</button>
+          <button type="button" data-fig-cat="redteam" aria-pressed="false">Red-Team &amp; Error Anatomy</button>
+          <button type="button" data-fig-cat="calibration" aria-pressed="false">Calibration Heatmaps</button>
+          <button type="button" data-fig-cat="cka" aria-pressed="false">CKA &amp; Weight Scaling</button>
+          <button type="button" data-fig-cat="xray" aria-pressed="false">Mechanistic X-Ray</button>
+          <button type="button" data-fig-cat="gallery" aria-pressed="false">Live Outputs Gallery</button>
+        </div>
+        <div id="figure-explorer-grid" class="fig-grid" aria-live="polite"></div>
+
+        <div class="audition-panel" id="voice-audition">
+          <div class="controls-row">
+            <div>
+              <h3 class="section-title" style="font-size: 1.25rem;">Live Voice v2.0 24 kHz Audition Strip (bn-BD &amp; bn-IN Safe-INT8)</h3>
+              <p class="section-desc">Pre-rendered 24 kHz studio WAV outputs from shipped Safe-INT8 weights paired with live untruncated <code>N=160</code> Dual-ASR PER badges from <code>assets/metrics.json</code>. <a href="./index.html#studio">Synthesize custom Bangla in Studio</a>.</p>
+            </div>
+            <div class="control-group">
+              <div class="segmented" role="group" aria-label="Filter Voice Audition Strip by locale" id="voice-audition-filters">
+                <button type="button" data-va-locale="all" aria-pressed="true">All (4)</button>
+                <button type="button" data-va-locale="bn-BD" aria-pressed="false">bn-BD</button>
+                <button type="button" data-va-locale="bn-IN" aria-pressed="false">bn-IN</button>
+              </div>
+              <div class="segmented" role="group" aria-label="Voice audition playback rate" id="voice-audition-speed">
+                <button type="button" data-va-rate="0.85" aria-pressed="false">0.85x</button>
+                <button type="button" data-va-rate="1.0" aria-pressed="true">1.0x</button>
+                <button type="button" data-va-rate="1.15" aria-pressed="false">1.15x</button>
+              </div>
+            </div>
+          </div>
+          <div id="voice-audition-grid" class="audition-grid" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
     <section class="section-wrap" id="bench-v2-rigor">
-      <h2 class="section-title">Shobdo-Bench v2.0 (10-Axis) &amp; Statistical Rigor</h2>
-      <p class="section-desc">Ten-axis reproducible verification suite paired with exact 2^10 quantization permutation testing, cross-family Pareto dominance, and Holm-Bonferroni significance loaded live from <code>assets/metrics.json</code>.</p>
+      <div class="controls-row">
+        <div>
+          <h2 class="section-title">Shobdo-Bench v2.0 (10-Axis) &amp; Statistical Rigor</h2>
+          <p class="section-desc">Interactive ten-axis reproducible verification scorecard with pass/fail indicators, bootstrap 95% confidence intervals, exact 2^10 quantization permutation testing, cross-family Pareto dominance, and Holm-Bonferroni significance loaded live from <code>assets/metrics.json</code>.</p>
+        </div>
+        <div class="segmented" role="group" aria-label="Filter Shobdo-Bench v2.0 axes by scope" id="bench-v2-filters">
+          <button type="button" data-b2-group="all" aria-pressed="true">All 10 Axes</button>
+          <button type="button" data-b2-group="voice" aria-pressed="false">Voice</button>
+          <button type="button" data-b2-group="sense" aria-pressed="false">Sense</button>
+          <button type="button" data-b2-group="ear" aria-pressed="false">Ear</button>
+          <button type="button" data-b2-group="read" aria-pressed="false">Read</button>
+          <button type="button" data-b2-group="cross-modal" aria-pressed="false">Cross-Modal &amp; Rigor</button>
+        </div>
+      </div>
       <div id="bench-v2-summary-cards" class="ar-summary-grid" aria-live="polite"></div>
       <div id="bench-v2-root"><p class="status-line">Loading Shobdo-Bench v2.0 and statistical rigor telemetry...</p></div>
     </section>
+
     <section class="section-band" id="calibration-lm">
       <div class="section-wrap">
         <h2 class="section-title">Cross-Modal Calibration (EXP-CHAIN-001) &amp; Ear N-Best LM Ablation (EXP-EAR-006)</h2>
@@ -57,44 +927,68 @@
         <div id="ear-lm-root" style="margin-top: 2rem;"><p class="status-line">Loading EXP-EAR-006 N-best LM telemetry...</p></div>
       </div>
     </section>
-    <section class="section-wrap" id="redteam-scorecard">
-      <h2 class="section-title">10-Category Adversarial Bangla Red-Team Scorecard</h2>
-      <p class="section-desc">Live ONNX and pure-Python adversarial stress tests covering Unicode spoofing, dense juktakkhor phonology, SSML injection, repair-guard loops, audio/image guardrails, and SHA-256 provenance.</p>
-      <div id="redteam-summary-cards" class="ar-summary-grid" aria-live="polite"></div>
-      <div id="redteam-root"><p class="status-line">Loading adversarial red-team scorecard...</p></div>
-    </section>
-    <section class="section-band" id="autoresearch-ledger">
-      <div class="section-wrap">
-        <div class="controls-row">
-          <div>
-            <h2 class="section-title">Karpathy AutoResearch experiment ledger</h2>
-            <p class="section-desc">Fixed-budget keep/discard frontier log loaded directly from <code>assets/autoresearch_ledger.json</code> (generated deterministically from <code>autoresearch/results.tsv</code>, preserving negative results).</p>
-          </div>
-          <div class="segmented" role="group" aria-label="Filter AutoResearch ledger by modality track" id="autoresearch-track-filters">
-            <button type="button" data-ar-track="all" aria-pressed="true">All</button>
-            <button type="button" data-ar-track="voice" aria-pressed="false">Voice</button>
-            <button type="button" data-ar-track="sense" aria-pressed="false">Sense</button>
-            <button type="button" data-ar-track="ear" aria-pressed="false">Ear</button>
-            <button type="button" data-ar-track="read" aria-pressed="false">Read</button>
-          </div>
+
+    <section class="section-wrap" id="autoresearch-ledger">
+      <div class="controls-row">
+        <div>
+          <h2 class="section-title">Karpathy AutoResearch experiment ledger</h2>
+          <p class="section-desc">Fixed-budget keep/discard frontier log loaded directly from <code>assets/autoresearch_ledger.json</code> (generated deterministically from <code>autoresearch/results.tsv</code>, preserving negative results).</p>
         </div>
-        <div id="autoresearch-summary" class="ar-summary-grid" aria-live="polite"></div>
-        <div id="autoresearch-root"><p class="status-line">Loading AutoResearch experiment ledger...</p></div>
+        <div class="segmented" role="group" aria-label="Filter AutoResearch ledger by modality track" id="autoresearch-track-filters">
+          <button type="button" data-ar-track="all" aria-pressed="true">All</button>
+          <button type="button" data-ar-track="voice" aria-pressed="false">Voice</button>
+          <button type="button" data-ar-track="sense" aria-pressed="false">Sense</button>
+          <button type="button" data-ar-track="ear" aria-pressed="false">Ear</button>
+          <button type="button" data-ar-track="read" aria-pressed="false">Read</button>
+        </div>
       </div>
+      <div id="autoresearch-summary" class="ar-summary-grid" aria-live="polite"></div>
+      <div id="autoresearch-root"><p class="status-line">Loading AutoResearch experiment ledger...</p></div>
     </section>
-    <section class="section-wrap"><div id="bench-root"><p class="status-line">Loading committed evaluation telemetry...</p></div></section>
-    <section class="section-band"><div class="section-wrap">
+
+    <section class="section-band">
+      <div class="section-wrap"><div id="bench-root"><p class="status-line">Loading committed evaluation telemetry...</p></div></div>
+    </section>
+
+    <section class="section-wrap">
       <h2 class="section-title">Known limits and honest caveats</h2>
       <ul class="prose-list">
         <li><strong>Accent coverage (bn-IN &amp; bn-BD):</strong> Shobdo Voice v0.2 uses <code>SPRINGLab/IndicTTS_Bengali</code> (<code>bn-IN</code>), while Voice v2.0 adds multi-locale <code>bn-BD</code> speakers alongside <code>bn-IN</code> under Apache-2.0 clean licensing; CC-BY-SA-4.0 audio remains intentionally excluded.</li>
-        <li><strong>Automated ASR is not a human ear:</strong> Dual ASR judges (<code>BanglaASR</code> and <code>whisper-large-v3-turbo</code>) plus DTW MCD and F0 metrics quantify intelligibility and acoustic fidelity, not expressive nuance. Listen directly in the <a href="./index.html#samples">Studio audio deck</a>.</li>
+        <li><strong>Automated ASR is not a human ear:</strong> Dual ASR judges (<code>BanglaASR</code> and <code>whisper-large-v3-turbo</code>) plus DTW MCD and F0 metrics quantify intelligibility and acoustic fidelity, not expressive nuance. Listen directly in the <a href="./index.html#samples">Studio audio deck</a> or the audition strip above.</li>
         <li><strong>Rule-based schwa exceptions:</strong> Uncommon archaic words and novel proper nouns may still retain or drop an unexpected medial schwa in the deterministic front-end.</li>
         <li><strong>Synthetic code-mix and repair bounds:</strong> Held-out <code>&lt;mix&gt;</code> and <code>&lt;fix&gt;</code> training augmentations cover common Banglish, phonetic confusions, and split suffixes; spontaneous dictation drift is tracked zero-shot via <code>Rambler-Bangla</code>.</li>
       </ul>
-    </div></section>
+    </section>
   </main>
+
+  <div id="figure-modal" class="fig-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="figure-modal-title" hidden>
+    <div class="fig-modal-dialog">
+      <div class="fig-modal-head">
+        <div class="fig-modal-title-wrap">
+          <span id="figure-modal-category" class="fig-cat-pill">Figure</span>
+          <h3 id="figure-modal-title" class="fig-modal-title">Research Figure Inspector</h3>
+        </div>
+        <div class="fig-modal-controls">
+          <button type="button" id="figure-modal-prev-btn" class="fig-modal-btn" aria-label="Previous figure">Prev</button>
+          <button type="button" id="figure-modal-next-btn" class="fig-modal-btn" aria-label="Next figure">Next</button>
+          <button type="button" id="figure-modal-zoom-btn" class="fig-modal-btn primary" aria-pressed="false">Zoom 150%</button>
+          <a id="figure-modal-source-link" class="fig-modal-btn" href="https://github.com/muhib-karim/shobdo/tree/main/docs/charts" target="_blank" rel="noopener">Open SVG</a>
+          <button type="button" id="figure-modal-close-btn" class="fig-modal-btn" aria-label="Close figure modal">Close</button>
+        </div>
+      </div>
+      <div id="figure-modal-stage" class="fig-modal-stage">
+        <img id="figure-modal-img" class="fig-modal-img" alt="Research figure preview" />
+        <div id="figure-modal-fallback" class="fig-offline-box" hidden></div>
+      </div>
+      <div class="fig-modal-foot">
+        <div id="figure-modal-badges" class="fig-badges"></div>
+        <p id="figure-modal-caption" class="fig-modal-caption"></p>
+      </div>
+    </div>
+  </div>
+
   <footer class="site-footer"><div class="footer-inner">
-    <span>Shobdo Benchmarks · Apache-2.0 · Telemetry timestamp: <span id="bench-ts" class="tabular">...</span></span>
+    <span>Shobdo Benchmarks · Studio Pro v2.2 · Apache-2.0 · Telemetry timestamp: <span id="bench-ts" class="tabular">...</span></span>
     <span><a href="./index.html">Studio</a> · <a href="./inside.html">Inside Lab</a> · <a href="./docs.html">Docs</a> · <a href="https://github.com/muhib-karim/shobdo" target="_blank" rel="noopener">GitHub</a></span>
   </div></footer>
 </body>

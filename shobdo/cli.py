@@ -1,7 +1,7 @@
 """Command-line entrypoints for Shobdo (`shobdo`, `shobdo-phonology`, `shobdo-voice`, `shobdo-sense`, `shobdo-ear`, `shobdo-read`, `shobdo-bench`)."""
 
 from __future__ import annotations
-import argparse, json, sys
+import argparse, importlib, importlib.util, json, sys
 from pathlib import Path
 from . import EarONNX, ModelHub, Phonology, ReadONNX, SenseONNX, VoiceONNX
 from .ear import DEFAULT_LM_WEIGHT, DEFAULT_WORD_BONUS
@@ -24,12 +24,12 @@ SENSE_MODES: tuple[str, ...] = (
 
 def _load_backend_from_dir(models_dir: Path | None, threads: int = 1) -> ShobdoBackend:
     """Auto-load available VoiceONNX, SenseONNX, EarONNX, and ReadONNX engines from models_dir."""
-    backend = ShobdoBackend()
     if models_dir is None:
-        return backend
+        return ShobdoBackend()
     mdir = Path(models_dir)
     if not mdir.is_dir():
         raise FileNotFoundError(f"Models directory does not exist: {mdir}")
+    backend = ShobdoBackend(models_dir=mdir.resolve())
 
     voice_candidates = [
         mdir / "shobdo-voice-v2-lite-int8.onnx",
@@ -268,11 +268,41 @@ def _build_main_parser() -> argparse.ArgumentParser:
     p_dm.add_argument("--text", default=DEFAULT_DEMO_TEXT, help="Bangla/mixed input text for the live demo")
     p_dm.add_argument("--json", action="store_true", help="Output strict JSON demo output")
 
+    p_pr = sub.add_parser("profile", help="Audit ONNX invariants and run 1T/2T/4T CPU latency or manifest profile")
+    p_pr.add_argument("--models-dir", type=Path, default=None, help="Directory of local Shobdo ONNX models")
+    p_pr.add_argument("--threads", default="1,2,4", help="Comma-separated CPU thread counts (default: 1,2,4)")
+    p_pr.add_argument("--repeats", type=int, default=3, help="Timed repeats per live ONNX benchmark")
+    p_pr.add_argument(
+        "--mode",
+        choices=("auto", "live", "manifest"),
+        default="auto",
+        help="Execution mode: auto (live ORT if available else manifest), live, or manifest",
+    )
+    p_pr.add_argument("--no-sha256", action="store_true", help="Skip SHA-256 verification")
+    p_pr.add_argument("--no-onnx-ops", action="store_true", help="Skip ONNX graph anatomy verification")
+    p_pr.add_argument("--json", action="store_true", help="Output strict finite JSON profile report")
+    p_pr.add_argument("--output", "-o", type=Path, default=None, help="Optional output file path")
+
     return parser
 
 
+def _load_profile_suite_module():
+    try:
+        return importlib.import_module("benchmarks.profile_onnx_suite")
+    except ImportError:
+        script_path = Path(__file__).resolve().parents[1] / "benchmarks" / "profile_onnx_suite.py"
+        if not script_path.is_file():
+            raise FileNotFoundError(f"Profiling harness not found: {script_path}")
+        spec = importlib.util.spec_from_file_location("shobdo_profile_onnx_suite", script_path)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"Unable to load profiling harness from {script_path}")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+
 def main(argv: list[str] | None = None) -> None:
-    """Unified Shobdo v1.0 CLI (`shobdo speak|sense|ear|read|phonology|serve|models|doctor|bench|demo`)."""
+    """Unified Shobdo v1.0 CLI (`shobdo speak|sense|ear|read|phonology|serve|models|doctor|bench|demo|profile`)."""
     args = _build_main_parser().parse_args(argv)
     if args.cmd == "phonology":
         tr = Phonology.trace(args.text)
@@ -294,7 +324,7 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps(ReadONNX(args.models_dir, threads=args.threads).read_image(args.image), ensure_ascii=False, indent=2))
     elif args.cmd == "serve":
         backend = _load_backend_from_dir(args.models_dir, threads=args.threads)
-        srv = create_server(args.host, args.port, backend=backend)
+        srv = create_server(args.host, args.port, backend=backend, models_dir=args.models_dir)
         loaded = [name for name, eng in (("voice", backend.voice), ("sense", backend.sense), ("ear", backend.ear), ("read", backend.read)) if eng is not None]
         print(f"Shobdo local server listening on http://{args.host}:{args.port} (loaded: {', '.join(loaded) or 'none'})")
         try:
@@ -349,3 +379,27 @@ def main(argv: list[str] | None = None) -> None:
             print(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False))
         else:
             print(format_demo_report(report))
+    elif args.cmd == "profile":
+        prof_mod = _load_profile_suite_module()
+        try:
+            report = prof_mod.run_onnx_suite_profile(
+                args.models_dir,
+                threads=args.threads,
+                repeats=args.repeats,
+                mode=args.mode,
+                verify_sha256=not args.no_sha256,
+                check_onnx_ops=not args.no_onnx_ops,
+            )
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            raise SystemExit(2) from exc
+        if args.json:
+            rendered = json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False)
+        else:
+            rendered = prof_mod.format_profile_markdown(report)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(rendered if rendered.endswith("\n") else rendered + "\n", encoding="utf-8")
+        print(rendered, end="" if rendered.endswith("\n") else "\n")
+        if report["status"] == "error":
+            raise SystemExit(1)

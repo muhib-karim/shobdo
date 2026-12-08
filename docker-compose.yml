@@ -1,0 +1,48 @@
+# Shobdo v1.0 offline local OpenAI-compatible 4-modality inference stack.
+# Privacy-first: binds strictly to host loopback (127.0.0.1) and mounts ONNX shards read-only.
+
+services:
+  shobdo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: shobdo:1.0.0-onnx
+    container_name: shobdo-local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - "./web/models:/models:ro"
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      OMP_NUM_THREADS: "1"
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 1024m
+    mem_reservation: 256m
+    cpus: 2.0
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: "2.0"
+        reservations:
+          memory: 256M
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python3",
+          "-c",
+          "import sys, urllib.request\nfor path in ('/health', '/v1/health', '/'):\n    try:\n        with urllib.request.urlopen('http://127.0.0.1:8080' + path, timeout=3) as resp:\n            if 200 <= resp.status < 300:\n                sys.exit(0)\n    except Exception:\n        pass\nsys.exit(1)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

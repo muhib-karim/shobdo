@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "count": 41,
+  "count": 43,
   "entries": [
     {
       "kind": "doc",
@@ -22,6 +22,13 @@
       "path": "docs/AUTORESEARCH_LOG.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/AUTORESEARCH_LOG.md",
       "snippet": "Shobdo 1000x AutoResearch Experiment Log Generated deterministically from autoresearch/results.tsv ../autoresearch/results.tsv following the fixed-budget keep/discard protocol in autoresearch/program.md ../autoresearch/p"
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo v1.0.0: Bangla Linguistic Error Anatomy & Phonological Diagnostics",
+      "path": "docs/BANGLA_LINGUISTIC_ERROR_ANATOMY.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/BANGLA_LINGUISTIC_ERROR_ANATOMY.md",
+      "snippet": "Shobdo v1.0.0: Bangla Linguistic Error Anatomy & Phonological Diagnostics <p align=\"center\"> <img src=\"charts/v2 bangla linguistic anatomy.svg\" alt=\"Shobdo v1.0.0 Bangla Linguistic Error Anatomy and Phonological Diagnost"
     },
     {
       "kind": "doc",
@@ -246,6 +253,13 @@
       "path": "examples/pdf_to_audiobook.py",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/pdf_to_audiobook.py",
       "snippet": "Turnkey Example 2: Offline Bangla Document/Image-to-Audiobook Narrator (Read -> Sense <fix> -> Voice)."
+    },
+    {
+      "kind": "example",
+      "title": "production multimodal pipeline",
+      "path": "examples/production_multimodal_pipeline.py",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/production_multimodal_pipeline.py",
+      "snippet": "#!/usr/bin/env python3"
     },
     {
       "kind": "example",

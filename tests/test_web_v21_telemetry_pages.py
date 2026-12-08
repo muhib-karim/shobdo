@@ -163,20 +163,64 @@ class TestWebV21TelemetryPages(unittest.TestCase):
         self.assertIn("Read v2.1", b_html)
         for cid in (
             'id="bench-v2-rigor"',
+            'id="bench-v2-filters"',
             'id="bench-v2-summary-cards"',
             'id="bench-v2-root"',
             'id="calibration-lm"',
             'id="calibration-root"',
             'id="ear-lm-root"',
             'id="redteam-scorecard"',
+            'id="redteam-modality-filters"',
+            'id="redteam-collapse-badges"',
             'id="redteam-summary-cards"',
             'id="redteam-root"',
+            'id="figure-explorer"',
+            'id="figure-category-filters"',
+            'id="figure-explorer-grid"',
+            'id="figure-explorer-count"',
+            'id="figure-modal"',
+            'id="figure-modal-zoom-btn"',
+            'id="figure-modal-img"',
+            'id="figure-modal-close-btn"',
+            'id="voice-audition"',
+            'id="voice-audition-filters"',
+            'id="voice-audition-speed"',
+            'id="voice-audition-grid"',
+            'data-rt-modality="all"',
+            'data-rt-modality="voice"',
+            'data-rt-modality="sense"',
+            'data-rt-modality="ear"',
+            'data-rt-modality="read"',
+            'data-rt-modality="cross-modal"',
+            'data-fig-cat="all"',
+            'data-fig-cat="pareto"',
+            'data-fig-cat="autoresearch"',
+            'data-fig-cat="redteam"',
+            'data-fig-cat="calibration"',
+            'data-fig-cat="cka"',
+            'data-fig-cat="xray"',
+            'data-fig-cat="gallery"',
         ):
-            self.assertIn(cid, b_html, f"web/benchmarks.html missing container {cid}")
+            self.assertIn(cid, b_html, f"web/benchmarks.html missing container/control {cid}")
+
+        # Strict CSP & zero inline script/event handler hygiene in benchmarks.html
+        csp_m = re.search(r'http-equiv="Content-Security-Policy"\s+content="([^"]+)"', b_html)
+        self.assertIsNotNone(csp_m, "web/benchmarks.html missing Content-Security-Policy")
+        csp_val = csp_m.group(1)
+        script_src_m = re.search(r"script-src\s+([^;]+)", csp_val)
+        self.assertIsNotNone(script_src_m, "CSP missing script-src directive")
+        self.assertNotIn("unsafe-inline", script_src_m.group(1), "CSP script-src must not allow unsafe-inline")
+        self.assertIsNone(re.search(r"<script(?![^>]*\bsrc=)", b_html, re.IGNORECASE), "Inline <script> forbidden in benchmarks.html")
+        self.assertIsNone(re.search(r"\son[a-z]+\s*=", b_html, re.IGNORECASE), "Inline on* event handler forbidden in benchmarks.html")
 
         b_js = (WEB_DIR / "src" / "benchmarks.js").read_text(encoding="utf-8")
         self.assertIn("wild_camera_printed", b_js)
         self.assertIn("Wild Camera Printed", b_js)
+        self.assertNotIn("innerHTML", b_js, "web/src/benchmarks.js must contain ZERO innerHTML")
+        self.assertNotIn("outerHTML", b_js, "web/src/benchmarks.js must contain ZERO outerHTML")
+        self.assertNotIn("insertAdjacentHTML", b_js, "web/src/benchmarks.js must contain ZERO insertAdjacentHTML")
+        self.assertIsNone(re.search(r"\beval\s*\(", b_js), "web/src/benchmarks.js must not call eval()")
+        self.assertIsNone(re.search(r"\b(?:new\s+)?Function\s*\(", b_js), "web/src/benchmarks.js must not call Function()")
 
         i_html = (WEB_DIR / "inside.html").read_text(encoding="utf-8")
         self.assertIn("Read v2.1", i_html)
@@ -310,6 +354,195 @@ console.log(JSON.stringify({ ok: true, drSvg, kvSvg }));
             self.assertTrue(root.tag.endswith("svg"), f"{name} root is not <svg>")
             for tok in expected_tokens:
                 self.assertIn(tok, svg_str, f"{name} missing live token {tok!r}")
+
+    def test_v22_redteam_modality_filter_figure_explorer_and_voice_audition_pure_dom(self) -> None:
+        node_script = """
+import fs from 'node:fs';
+import {
+  RESEARCH_FIGURES,
+  VOICE_AUDITION_SAMPLES,
+  renderRedteamScorecard,
+  renderErrorCollapseBadges,
+  renderFigureExplorer,
+  openFigureModal,
+  toggleFigureModalZoom,
+  closeFigureModal,
+  renderVoiceAuditionStrip,
+  renderBenchV2AndRigor,
+  renderFullTelemetryTables,
+} from './web/src/benchmarks.js';
+
+class StrictDomNode {
+  constructor(tag) {
+    this.tagName = tag;
+    this.className = '';
+    this.style = {};
+    this._text = '';
+    this.children = [];
+    this.attrs = {};
+    this.hidden = false;
+    this.listeners = {};
+  }
+  set textContent(v) { this._text = String(v); this.children = []; }
+  get textContent() { return this._text + this.children.map((c) => c.textContent).join(''); }
+  set innerHTML(_) { throw new Error('FORBIDDEN_INNERHTML'); }
+  set outerHTML(_) { throw new Error('FORBIDDEN_OUTERHTML'); }
+  setAttribute(k, v) { this.attrs[k] = String(v); }
+  getAttribute(k) { return this.attrs[k] ?? null; }
+  addEventListener(evt, fn) { (this.listeners[evt] ||= []).push(fn); }
+  appendChild(c) {
+    if (c && c.tagName === '#fragment') {
+      for (const ch of c.children) this.children.push(ch);
+      c.children = [];
+      return c;
+    }
+    this.children.push(c);
+    return c;
+  }
+  append(...nodes) { for (const n of nodes) this.appendChild(n); }
+  replaceChildren(...nodes) { this._text = ''; this.children = []; for (const n of nodes) this.appendChild(n); }
+}
+
+globalThis.document = {
+  createElement: (tag) => new StrictDomNode(tag),
+  createElementNS: (_ns, tag) => new StrictDomNode(tag),
+  createTextNode: (txt) => { const n = new StrictDomNode('#text'); n._text = String(txt); return n; },
+  createDocumentFragment: () => new StrictDomNode('#fragment'),
+};
+
+const metrics = JSON.parse(fs.readFileSync('./web/assets/metrics.json', 'utf8'));
+const ledger = JSON.parse(fs.readFileSync('./web/assets/autoresearch_ledger.json', 'utf8'));
+
+// 1. Multi-generation error-collapse badges & Red-Team modality filter
+const rtRoot = new StrictDomNode('div');
+const rtCards = new StrictDomNode('div');
+const rtCollapse = new StrictDomNode('div');
+renderRedteamScorecard(rtRoot, rtCards, metrics, 'all', rtCollapse, ledger);
+const collapseTxt = rtCollapse.textContent;
+for (const tok of ['Ear SUBAK', '40.87%', '10.90%', 'Ear IndicTTS', '29.62%', '9.49%', 'Read Wild Cam', '21.02%', '7.33%', 'Voice Pro', '10.54%', '5.00%']) {
+  if (!collapseTxt.includes(tok)) throw new Error('Error-collapse badges missing ' + tok);
+}
+const allRtTxt = rtCards.textContent + ' ' + rtRoot.textContent;
+for (const tok of ['119 / 119', '10 / 10', '119/119 (100%)', '0 Advisories', '0 ConvInteger']) {
+  if (!allRtTxt.includes(tok)) throw new Error('Red-team v2.2 missing ' + tok);
+}
+
+const modCounts = {};
+for (const mod of ['voice', 'sense', 'ear', 'read', 'cross-modal']) {
+  renderRedteamScorecard(rtRoot, rtCards, metrics, mod, rtCollapse, ledger);
+  const pillsGrid = rtRoot.children.find((c) => c.className === 'rt-pills-grid');
+  if (!pillsGrid) throw new Error('Missing rt-pills-grid for modality ' + mod);
+  const n = pillsGrid.children.length;
+  if (n < 1 || n >= 10) throw new Error(`Modality ${mod} expected 1..9 categories, got ${n}`);
+  if (pillsGrid.getAttribute('data-rt-active-modality') !== mod) throw new Error('Bad active modality attr');
+  modCounts[mod] = n;
+}
+
+// 2. Research Figure Explorer filtering + Pure-DOM Zoom Modal
+const figGrid = new StrictDomNode('div');
+const figCount = new StrictDomNode('span');
+let inspectedFig = null;
+const allFigs = renderFigureExplorer(figGrid, figCount, 'all', (f) => { inspectedFig = f; });
+if (allFigs.length !== RESEARCH_FIGURES.length || figGrid.children.length !== RESEARCH_FIGURES.length) {
+  throw new Error('Figure explorer all count mismatch');
+}
+for (const cat of ['pareto', 'autoresearch', 'redteam', 'calibration', 'cka', 'xray', 'gallery']) {
+  const vis = renderFigureExplorer(figGrid, figCount, cat, (f) => { inspectedFig = f; });
+  if (vis.length < 1 || figGrid.children.length !== vis.length) {
+    throw new Error('Figure explorer empty category ' + cat);
+  }
+}
+
+const modalEls = {
+  backdrop: new StrictDomNode('div'),
+  category: new StrictDomNode('span'),
+  title: new StrictDomNode('h3'),
+  badges: new StrictDomNode('div'),
+  caption: new StrictDomNode('p'),
+  stage: new StrictDomNode('div'),
+  img: new StrictDomNode('img'),
+  fallback: new StrictDomNode('div'),
+  zoomBtn: new StrictDomNode('button'),
+  sourceLink: new StrictDomNode('a'),
+};
+modalEls.backdrop.hidden = true;
+openFigureModal(modalEls, RESEARCH_FIGURES[0]);
+if (modalEls.backdrop.hidden !== false || modalEls.title.textContent !== RESEARCH_FIGURES[0].title) {
+  throw new Error('openFigureModal did not populate modal');
+}
+const z1 = toggleFigureModalZoom(modalEls);
+if (!z1 || !modalEls.stage.className.includes('fig-modal-zoomed') || modalEls.zoomBtn.getAttribute('aria-pressed') !== 'true') {
+  throw new Error('toggleFigureModalZoom zoom-in failed');
+}
+const z2 = toggleFigureModalZoom(modalEls);
+if (z2 || modalEls.stage.className.includes('fig-modal-zoomed') || modalEls.zoomBtn.getAttribute('aria-pressed') !== 'false') {
+  throw new Error('toggleFigureModalZoom zoom-out failed');
+}
+closeFigureModal(modalEls);
+if (modalEls.backdrop.hidden !== true) throw new Error('closeFigureModal failed');
+
+// 3. Live Voice Audition Strip
+const vaGrid = new StrictDomNode('div');
+renderVoiceAuditionStrip(vaGrid, metrics, 'all', 1.0);
+if (vaGrid.children.length !== 4) throw new Error('Voice audition strip expected 4 speakers');
+for (const tok of ['3.17%', '4.88%', '5.48%', '4.77%']) {
+  if (!vaGrid.textContent.includes(tok)) throw new Error('Voice audition missing live PER ' + tok);
+}
+renderVoiceAuditionStrip(vaGrid, metrics, 'bn-BD', 1.15);
+if (vaGrid.children.length !== 2) throw new Error('Voice audition bn-BD filter expected 2 speakers');
+
+// 4. Interactive Shobdo-Bench v2.0 10-Axis filter + CI badges
+const b2Root = new StrictDomNode('div');
+const b2Cards = new StrictDomNode('div');
+renderBenchV2AndRigor(b2Root, b2Cards, metrics, 'all');
+const b2FullTxt = b2Root.textContent;
+for (const tok of ['Wilson 95% CI [83.71%, 88.01%]', 'p=0.5000', 'p=0.001', 'PASS']) {
+  if (!b2FullTxt.includes(tok)) throw new Error('Bench v2.2 missing CI/pass badge ' + tok);
+}
+renderBenchV2AndRigor(b2Root, b2Cards, metrics, 'voice');
+const axisGrid = b2Root.children.find((c) => c.className === 'bench-axis-grid');
+if (!axisGrid || axisGrid.children.length !== 2) throw new Error('Bench v2 voice filter expected 2 axes');
+
+// 5. Full telemetry tables & all 4 inline SVG curves render with ZERO innerHTML
+const benchRoot = new StrictDomNode('div');
+renderFullTelemetryTables(benchRoot, metrics);
+const fullTxt = benchRoot.textContent;
+for (const tok of ['Shobdo v1.0 Four-Modality Edge Platform Telemetry', 'Wild Camera Printed', 'Vashantor', 'Rambler-Bangla']) {
+  if (!fullTxt.includes(tok)) throw new Error('renderFullTelemetryTables missing ' + tok);
+}
+
+console.log(JSON.stringify({
+  ok: true,
+  modCounts,
+  figureFiles: RESEARCH_FIGURES.map((f) => f.file),
+  voiceSamples: VOICE_AUDITION_SAMPLES.map((s) => s.src),
+}));
+"""
+        res = subprocess.run(
+            ["node", "--input-type=module", "-e", node_script],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res.returncode, 0, f"v2.2 Node pure-DOM check failed:\n{res.stdout}\n{res.stderr}")
+        payload = json.loads(res.stdout)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(len(payload["figureFiles"]), 12)
+        for chart_file in payload["figureFiles"]:
+            self.assertTrue(
+                (REPO_ROOT / "docs" / "charts" / chart_file).is_file(),
+                f"Research Figure Explorer references missing chart: docs/charts/{chart_file}",
+            )
+        for sample_src in payload["voiceSamples"]:
+            self.assertTrue(sample_src.startswith("./assets/samples/"))
+            self.assertTrue(
+                (WEB_DIR / sample_src[2:]).is_file(),
+                f"Voice Audition Strip references missing sample: {sample_src}",
+            )
+
+        # Confirm web/ stays well under 400 MB budget
+        total_web_bytes = sum(p.stat().st_size for p in WEB_DIR.rglob("*") if p.is_file())
+        self.assertLess(total_web_bytes, 400_000_000, f"web/ exceeded 400 MB cap: {total_web_bytes:,} B")
 
     def test_reporting_cli_and_build_report_zero_drift(self) -> None:
         r1 = subprocess.run(

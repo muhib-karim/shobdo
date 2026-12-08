@@ -28,6 +28,7 @@ REQUIRED_SHOWCASE_AND_CALIBRATION_SVGS = (
     "docs/charts/v2_calibration_heatmap.svg",
     "docs/charts/v2_cka_and_scaling.svg",
     "docs/charts/v2_redteam_and_error_anatomy.svg",
+    "docs/charts/v2_bangla_linguistic_anatomy.svg",
 )
 
 REQUIRED_AUDIO_WAVS = (
@@ -82,6 +83,7 @@ class TestReadmeVisualsAndDocs(unittest.TestCase):
         for doc_rel in (
             "docs/SHOWCASE_OUTPUTS.md",
             "docs/RESEARCH_ATLAS.md",
+            "docs/BANGLA_LINGUISTIC_ERROR_ANATOMY.md",
             "docs/ARCHITECTURE_DEEP_DIVE.md",
             "docs/REPRODUCIBILITY.md",
             "docs/TECHNICAL_REPORT.md",
