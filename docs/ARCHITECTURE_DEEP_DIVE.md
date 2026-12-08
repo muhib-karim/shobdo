@@ -43,7 +43,7 @@ flowchart LR
         EAR_FE --> EAR_NET --> EAR_DEC
     end
 
-    subgraph E2["Engine 4: Shobdo Read v2.0 (6.19 MB)"]
+    subgraph E2["Engine 4: Shobdo Read v2.1 (6.19 MB)"]
         RD_DET["DBNet-Lite (1.51 MB)<br/>Anisotropic Unclip (y=1.9, x=1.4)"]
         RD_REC["H=48 Bilinear -> SVTR-LCNet (4.69 MB)<br/>5-Stage CNN + 2 Global MHSA + 1-Pass CTC"]
         RD_GATE{"Valid NFC &<br/>conf >= 0.92?"}
@@ -220,7 +220,7 @@ Three ONNX graph transforms in `shobdo_sense/export.py` bring the `45.26M`-param
 
 ---
 
-## 5. Engine 4: Shobdo Read v2.0 (Anisotropic `DBNet-Lite` + SGM-Stripped `SVTR-LCNet`)
+## 5. Engine 4: Shobdo Read v2.1 (Anisotropic `DBNet-Lite` + SGM-Stripped `SVTR-LCNet`)
 
 ### 5.1 Fail-Closed Image Guardrails & Exact Canvas Preprocessing
 Before decoding any image, `validate_image_limits()` rejects inputs exceeding **`16,000,000` pixels (16 MP)** or **`10,000,000` bytes (10 MB)**. Line crops are resized via `resize_and_normalize_line_rgb()` (`shobdo_read/postprocess.py` <-> `web/src/read_canvas.js`) to exact height `H = 48`, width `W = clamp(round(in_w * 48 / in_h), 8, 640)` with half-pixel-centered bilinear sampling and `[-1, 1]` CHW normalization, locked within `<= 1e-4` against `tests/fixtures/read_canvas_golden.bin`.
