@@ -8,13 +8,18 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+from scripts.reporting.renderers.web_assets import sync_web_metrics_v2  # noqa: E402
 WEB_DIR = REPO_ROOT / "web"
 METRICS_PATH = WEB_DIR / "assets" / "metrics.json"
 INSIDE_V2_PATH = WEB_DIR / "assets" / "inside_data.v2.json"
+ANATOMY_WEB_PATH = WEB_DIR / "assets" / "bangla_error_anatomy_v1.json"
 TELEMETRY_DIR = REPO_ROOT / "results" / "telemetry"
 
 _BAD_SVG_TOK = re.compile(r"\b(?:NaN|undefined|Infinity)\b", re.IGNORECASE)
@@ -231,10 +236,42 @@ class TestWebV21TelemetryPages(unittest.TestCase):
             'id="inside-deep-kv-svg"',
             'id="inside-deep-threads-table"',
             'id="inside-deep-models-table"',
+            'id="inside-linguistic-anatomy"',
+            'id="inside-ling-summary"',
+            'id="inside-ling-split-filter"',
+            'id="inside-ling-bars"',
+            'id="inside-ling-confusions"',
+            'data-ling-split="all"',
+            'data-ling-split="ear_subakko_bd"',
+            'data-ling-split="ear_indictts_in"',
+            'data-ling-split="ear_fleurs_bn"',
+            'data-ling-split="read"',
+            'data-ling-split="sense"',
         ):
-            self.assertIn(cid, i_html, f"web/inside.html missing container {cid}")
+            self.assertIn(cid, i_html, f"web/inside.html missing container/control {cid}")
 
-        for js_rel in ("web/src/benchmarks.js", "web/src/inside.js", "web/src/inside_viz.js"):
+        # Strict CSP & zero inline script/event handler hygiene in inside.html and inside.js
+        i_csp_m = re.search(r'http-equiv="Content-Security-Policy"\s+content="([^"]+)"', i_html)
+        self.assertIsNotNone(i_csp_m, "web/inside.html missing Content-Security-Policy")
+        i_script_src_m = re.search(r"script-src\s+([^;]+)", i_csp_m.group(1))
+        self.assertIsNotNone(i_script_src_m, "inside.html CSP missing script-src directive")
+        self.assertNotIn("unsafe-inline", i_script_src_m.group(1), "inside.html CSP script-src must not allow unsafe-inline")
+        self.assertIsNone(re.search(r"<script(?![^>]*\bsrc=)", i_html, re.IGNORECASE), "Inline <script> forbidden in inside.html")
+        self.assertIsNone(re.search(r"\son[a-z]+\s*=", i_html, re.IGNORECASE), "Inline on* event handler forbidden in inside.html")
+
+        i_js = (WEB_DIR / "src" / "inside.js").read_text(encoding="utf-8")
+        self.assertIn("./assets/bangla_error_anatomy_v1.json", i_js)
+        self.assertNotIn("innerHTML", i_js, "web/src/inside.js must contain ZERO innerHTML")
+        self.assertNotIn("outerHTML", i_js, "web/src/inside.js must contain ZERO outerHTML")
+        self.assertNotIn("insertAdjacentHTML", i_js, "web/src/inside.js must contain ZERO insertAdjacentHTML")
+        self.assertIsNone(re.search(r"\beval\s*\(", i_js), "web/src/inside.js must not call eval()")
+        self.assertIsNone(re.search(r"\b(?:new\s+)?Function\s*\(", i_js), "web/src/inside.js must not call Function()")
+        self.assertIsNone(re.search(r"\.on[a-z]+\s*=", i_js), "web/src/inside.js must not assign inline .on* handlers")
+
+        sw_js = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
+        self.assertIn("./assets/bangla_error_anatomy_v1.json", sw_js, "web/sw.js must precache ./assets/bangla_error_anatomy_v1.json")
+
+        for js_rel in ("web/src/benchmarks.js", "web/src/inside.js", "web/src/inside_viz.js", "web/sw.js"):
             chk = subprocess.run(["node", "--check", str(REPO_ROOT / js_rel)], capture_output=True, text=True)
             self.assertEqual(chk.returncode, 0, f"node --check failed for {js_rel}:\n{chk.stderr}")
 
@@ -515,6 +552,7 @@ console.log(JSON.stringify({
   ok: true,
   modCounts,
   figureFiles: RESEARCH_FIGURES.map((f) => f.file),
+  figureTitles: RESEARCH_FIGURES.map((f) => f.title),
   voiceSamples: VOICE_AUDITION_SAMPLES.map((s) => s.src),
 }));
 """
@@ -527,7 +565,9 @@ console.log(JSON.stringify({
         self.assertEqual(res.returncode, 0, f"v2.2 Node pure-DOM check failed:\n{res.stdout}\n{res.stderr}")
         payload = json.loads(res.stdout)
         self.assertTrue(payload["ok"])
-        self.assertEqual(len(payload["figureFiles"]), 12)
+        self.assertEqual(len(payload["figureFiles"]), 13)
+        self.assertIn("v2_bangla_linguistic_anatomy.svg", payload["figureFiles"])
+        self.assertIn("9-Class Bengali Linguistic Error Anatomy", payload["figureTitles"])
         for chart_file in payload["figureFiles"]:
             self.assertTrue(
                 (REPO_ROOT / "docs" / "charts" / chart_file).is_file(),
@@ -543,6 +583,144 @@ console.log(JSON.stringify({
         # Confirm web/ stays well under 400 MB budget
         total_web_bytes = sum(p.stat().st_size for p in WEB_DIR.rglob("*") if p.is_file())
         self.assertLess(total_web_bytes, 400_000_000, f"web/ exceeded 400 MB cap: {total_web_bytes:,} B")
+
+    def test_v22_bangla_error_anatomy_web_asset_and_inside_pure_dom_renderer(self) -> None:
+        self.assertTrue(ANATOMY_WEB_PATH.is_file(), f"Missing synced web asset: {ANATOMY_WEB_PATH}")
+        anatomy_bytes = ANATOMY_WEB_PATH.stat().st_size
+        self.assertLess(anatomy_bytes, 150_000, f"bangla_error_anatomy_v1.json exceeded 150 KB cap: {anatomy_bytes:,} B")
+
+        raw_text = ANATOMY_WEB_PATH.read_text(encoding="utf-8")
+        self.assertNotIn("\u2014", raw_text, "web/assets/bangla_error_anatomy_v1.json contains forbidden em-dash")
+        anatomy = json.loads(raw_text)
+        _assert_all_finite(self, anatomy, "bangla_error_anatomy_v1")
+
+        src_anatomy = json.loads((TELEMETRY_DIR / "bangla_error_anatomy_v1.json").read_text(encoding="utf-8"))
+        self.assertEqual(anatomy["aggregate"]["n_pairs"], src_anatomy["aggregate"]["n_pairs"])
+        self.assertEqual(anatomy["aggregate"]["total_edits"], src_anatomy["aggregate"]["total_edits"])
+        self.assertEqual(anatomy["aggregate"]["class_counts"], src_anatomy["aggregate"]["class_counts"])
+        self.assertEqual(anatomy["aggregate"]["conjunct_stats"], src_anatomy["aggregate"]["conjunct_stats"])
+        for req_split in ("ear_subakko_bd", "ear_indictts_in", "ear_fleurs_bn"):
+            self.assertIn(req_split, anatomy["per_split"])
+        for req_mod in ("ear", "read", "sense", "voice"):
+            self.assertIn(req_mod, anatomy["by_modality"])
+
+        # Verify sync_web_metrics_v2 check_only=True detects drift on bangla_error_anatomy_v1.json cleanly
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            (tmp_root / "web" / "assets").mkdir(parents=True)
+            (tmp_root / "results" / "telemetry").mkdir(parents=True)
+            (tmp_root / "results" / "telemetry" / "bangla_error_anatomy_v1.json").write_text(
+                (TELEMETRY_DIR / "bangla_error_anatomy_v1.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            drifts_write = sync_web_metrics_v2({}, tmp_root, check_only=False)
+            self.assertEqual(drifts_write, [])
+            synced_tmp = tmp_root / "web" / "assets" / "bangla_error_anatomy_v1.json"
+            self.assertEqual(synced_tmp.read_bytes(), ANATOMY_WEB_PATH.read_bytes())
+            self.assertEqual(sync_web_metrics_v2({}, tmp_root, check_only=True), [])
+            synced_tmp.write_text('{"tampered": true}\n', encoding="utf-8")
+            drifts_tampered = sync_web_metrics_v2({}, tmp_root, check_only=True)
+            self.assertTrue(
+                any("bangla_error_anatomy_v1.json" in d for d in drifts_tampered),
+                f"Expected drift detection for bangla_error_anatomy_v1.json, got {drifts_tampered}",
+            )
+
+        node_script = """
+import fs from 'node:fs';
+import {
+  LINGUISTIC_CLASS_ORDER,
+  LINGUISTIC_SPLIT_SPECS,
+  renderLinguisticAnatomy,
+} from './web/src/inside.js';
+
+class StrictDomNode {
+  constructor(tag) {
+    this.tagName = tag;
+    this.className = '';
+    this.style = {};
+    this._text = '';
+    this.children = [];
+    this.attrs = {};
+  }
+  set textContent(v) { this._text = String(v); this.children = []; }
+  get textContent() { return this._text + this.children.map((c) => c.textContent).join(''); }
+  set innerHTML(_) { throw new Error('FORBIDDEN_INNERHTML'); }
+  set outerHTML(_) { throw new Error('FORBIDDEN_OUTERHTML'); }
+  insertAdjacentHTML() { throw new Error('FORBIDDEN_INSERT_ADJACENT_HTML'); }
+  setAttribute(k, v) { this.attrs[k] = String(v); }
+  getAttribute(k) { return this.attrs[k] ?? null; }
+  appendChild(c) {
+    if (c && c.tagName === '#fragment') {
+      for (const ch of c.children) this.children.push(ch);
+      c.children = [];
+      return c;
+    }
+    this.children.push(c);
+    return c;
+  }
+  append(...nodes) { for (const n of nodes) this.appendChild(n); }
+  replaceChildren(...nodes) { this._text = ''; this.children = []; for (const n of nodes) this.appendChild(n); }
+}
+
+globalThis.document = {
+  createElement: (tag) => new StrictDomNode(tag),
+  createElementNS: (_ns, tag) => new StrictDomNode(tag),
+  createTextNode: (txt) => { const n = new StrictDomNode('#text'); n._text = String(txt); return n; },
+  createDocumentFragment: () => new StrictDomNode('#fragment'),
+};
+
+const anatomy = JSON.parse(fs.readFileSync('./web/assets/bangla_error_anatomy_v1.json', 'utf8'));
+if (LINGUISTIC_CLASS_ORDER.length !== 9) throw new Error('Expected 9 linguistic classes');
+if (LINGUISTIC_SPLIT_SPECS.length !== 6) throw new Error('Expected 6 split selector specs');
+
+const summaryEl = new StrictDomNode('div');
+const barsEl = new StrictDomNode('div');
+const confEl = new StrictDomNode('div');
+
+for (const spec of LINGUISTIC_SPLIT_SPECS) {
+  const res = renderLinguisticAnatomy(summaryEl, barsEl, confEl, anatomy, spec.key);
+  if (!res || res.split !== spec.key) throw new Error('Failed to render split ' + spec.key);
+  const sumTxt = summaryEl.textContent;
+  const barsTxt = barsEl.textContent;
+  if (!sumTxt.includes('Conjunct') || !sumTxt.includes('Non-Conjunct')) {
+    throw new Error('Missing conjunct badges for split ' + spec.key);
+  }
+  for (const cid of LINGUISTIC_CLASS_ORDER) {
+    if (!barsTxt.includes(cid)) throw new Error(`Split ${spec.key} missing class ${cid}`);
+  }
+}
+
+// Verify aggregate verbatim Bengali substitution pairs & citations
+renderLinguisticAnatomy(summaryEl, barsEl, confEl, anatomy, 'all');
+const confTxt = confEl.textContent;
+for (const tok of ['◌ে -> ◌ি', 'ন -> ল', 'জ -> য', '◌ী -> ◌ি', 'নোবেল -> নবিল', 'বচ্চনের -> বচ্চলের']) {
+  if (!confTxt.includes(tok)) throw new Error('Aggregate confusions missing live token ' + tok);
+}
+
+// XSS safety: hostile markup stays inert literal textContent and never touches innerHTML
+const xss = '<img src=x onerror="window.__lingPwn=1">';
+const poisoned = {
+  ...anatomy,
+  aggregate: {
+    ...anatomy.aggregate,
+    top_confusions: [{ ...anatomy.aggregate.top_confusions[0], examples: [xss] }],
+  },
+};
+renderLinguisticAnatomy(summaryEl, barsEl, confEl, poisoned, 'all');
+if (!confEl.textContent.includes(xss)) throw new Error('XSS probe missing as inert textContent');
+
+console.log(JSON.stringify({ ok: true, splits: LINGUISTIC_SPLIT_SPECS.map((s) => s.key) }));
+"""
+        res = subprocess.run(
+            ["node", "--input-type=module", "-e", node_script],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res.returncode, 0, f"Inside linguistic anatomy Node check failed:\n{res.stdout}\n{res.stderr}")
+        payload = json.loads(res.stdout)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["splits"], ["all", "ear_subakko_bd", "ear_indictts_in", "ear_fleurs_bn", "read", "sense"])
 
     def test_reporting_cli_and_build_report_zero_drift(self) -> None:
         r1 = subprocess.run(

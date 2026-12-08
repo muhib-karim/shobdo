@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import re
 from typing import Any
@@ -28,7 +29,55 @@ def _esc_tex(s: str) -> str:
     )
 
 
-def build_macros_tex(telemetry: dict[str, Any]) -> str:
+_MODALITY_LABELS: dict[str, str] = {
+    "ear": "Ear",
+    "read": "Read",
+    "sense": "Sense",
+    "voice": "Voice",
+}
+
+_SPLIT_LABELS: dict[str, str] = {
+    "ear_subakko_bd": "SUBAK.KO",
+    "ear_indictts_in": "IndicTTS",
+    "ear_fleurs_bn": "FLEURS-bn",
+    "live_voice_to_ear": "Voice-to-Ear RT",
+    "read_ui_screenshots": "UI Screenshots",
+    "read_printed_multifont": "Multi-Font Print",
+    "read_synthetic_test": "Synth-Test",
+    "read_wild_camera": "Wild Camera",
+    "read_bn_htrd_handwritten": "BN-HTRd Handw.",
+    "live_read_ocr_specimens": "Live OCR",
+    "sense_banglatlit_bn": "BanglaTLit",
+    "sense_aksharantar_bn": "Aksharantar",
+    "sense_code_mix": "Code-Mix",
+    "sense_asr_fix": "ASR Fix",
+    "sense_vashantor_bn": "Vashantor BN",
+    "sense_vashantor_bl": "Vashantor BL",
+    "voice_pro_asr_reeval": "Pro ASR Re-Eval",
+}
+
+
+def _load_bangla_error_anatomy(telemetry: dict[str, Any], paper_dir: Path | None = None) -> dict[str, Any]:
+    embedded = telemetry.get("bangla_error_anatomy")
+    if isinstance(embedded, dict) and embedded:
+        return embedded
+    candidates: list[Path] = []
+    if paper_dir is not None:
+        candidates.append(paper_dir.resolve().parent / "results" / "telemetry" / "bangla_error_anatomy_v1.json")
+    candidates.append(Path(__file__).resolve().parents[3] / "results" / "telemetry" / "bangla_error_anatomy_v1.json")
+    for path in candidates:
+        if path.is_file():
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+    return {}
+
+
+def _ascii_tex(s: str) -> str:
+    return _esc_tex(s.replace("\u2014", " - ")).encode("ascii", "replace").decode("ascii")
+
+
+def build_macros_tex(telemetry: dict[str, Any], *, paper_dir: Path | None = None) -> str:
     v = telemetry.get("voice") or {}
     asr = v.get("asr_eval") or {}
     v_exp = v.get("onnx_export") or {}
@@ -131,6 +180,46 @@ def build_macros_tex(telemetry: dict[str, Any]) -> str:
     if rt_cats is None and isinstance(redteam.get("categories"), dict) and redteam["categories"]:
         rt_cats = len(redteam["categories"])
 
+    ling = _load_bangla_error_anatomy(telemetry, paper_dir=paper_dir)
+    ling_hl = ling.get("headline") or {}
+    ling_agg = ling.get("aggregate") or {}
+    ling_shares = ling_agg.get("class_shares_pct") or {}
+    ling_splits = ling.get("per_split") or {}
+
+    ling_pairs = ling_hl.get("total_primary_pairs")
+    if ling_pairs is None:
+        ling_pairs = ling_agg.get("n_pairs")
+    ling_ref_chars = ling_hl.get("total_ref_chars")
+    if ling_ref_chars is None:
+        ling_ref_chars = ling_agg.get("ref_chars")
+    ling_ref_chars_fmt = f"{int(ling_ref_chars):,}" if ling_ref_chars is not None else "pending"
+    ling_edits = ling_hl.get("total_edits")
+    if ling_edits is None:
+        ling_edits = ling_agg.get("total_edits")
+    ling_sample_cer = ling_hl.get("aggregate_sample_cer_pct")
+    if ling_sample_cer is None:
+        ling_sample_cer = ling_agg.get("sample_cer_pct")
+    ling_ger = ling_hl.get("aggregate_grapheme_error_rate_pct")
+    if ling_ger is None:
+        ling_ger = (ling_agg.get("grapheme_stats") or {}).get("grapheme_error_rate_pct")
+    ling_matra_share = ling_shares.get("matra_vowel_sign")
+    if ling_matra_share is None:
+        ling_matra_share = ling_hl.get("top_error_class_share_pct")
+    ling_conj_share = ling_shares.get("virama_conjunct")
+    if ling_conj_share is None:
+        ling_conj_share = ling_hl.get("conjunct_error_share_pct")
+    ling_nukta_share = ling_shares.get("nukta_flap_retroflex")
+    ling_conj_acc = ling_hl.get("aggregate_conjunct_acc_pct")
+    if ling_conj_acc is None:
+        ling_conj_acc = (ling_agg.get("conjunct_stats") or {}).get("conjunct_accuracy_pct")
+    ling_htrd_drop = (
+        ((ling_splits.get("read_bn_htrd_handwritten") or {}).get("conjunct_stats") or {}).get("conjunct_penalty_pp")
+    )
+    ling_flap_pro = ling_hl.get("hardest_voice_contrast_pro_pct")
+    ling_flap_whisper = ling_hl.get("hardest_voice_contrast_whisper_pct")
+    ling_hard_dialect = ling_hl.get("hardest_dialect_bn_cer_pct")
+    ling_easy_dialect = ling_hl.get("easiest_dialect_bn_cer_pct")
+
     reeval_bn = (v2.get("untruncated_reeval") or {}).get("bangla_asr_untruncated") or {}
     v2_lite_per = (
         ((reeval_bn.get("lite_v2_safe_int8") or {}).get("overall") or {}).get("per_pct")
@@ -196,6 +285,20 @@ def build_macros_tex(telemetry: dict[str, Any]) -> str:
         ("ShobdoQuantPermP", _fmt(quant_perm.get("p_value"), "", default="pending", precision=4)),
         ("ShobdoQuantMeanDriftPp", _fmt(quant_mean_drift, " pp", default="pending", precision=3)),
         ("ShobdoRedTeamCategories", _fmt(rt_cats, "", default="pending")),
+        ("ShobdoLingPairs", _fmt(ling_pairs, "", default="pending")),
+        ("ShobdoLingRefChars", ling_ref_chars_fmt),
+        ("ShobdoLingEdits", _fmt(ling_edits, "", default="pending")),
+        ("ShobdoLingSampleCer", _fmt(ling_sample_cer, "\\%", default="pending")),
+        ("ShobdoLingGraphemeGer", _fmt(ling_ger, "\\%", default="pending")),
+        ("ShobdoLingMatraShare", _fmt(ling_matra_share, "\\%", default="pending")),
+        ("ShobdoLingConjunctShare", _fmt(ling_conj_share, "\\%", default="pending")),
+        ("ShobdoLingNuktaShare", _fmt(ling_nukta_share, "\\%", default="pending")),
+        ("ShobdoLingConjunctAcc", _fmt(ling_conj_acc, "\\%", default="pending")),
+        ("ShobdoLingHandwrittenConjDrop", _fmt(ling_htrd_drop, " pp", default="pending")),
+        ("ShobdoLingVoiceFlapPro", _fmt(ling_flap_pro, "\\%", default="pending")),
+        ("ShobdoLingVoiceFlapWhisper", _fmt(ling_flap_whisper, "\\%", default="pending")),
+        ("ShobdoLingHardDialectCer", _fmt(ling_hard_dialect, "\\%", default="pending")),
+        ("ShobdoLingEasyDialectCer", _fmt(ling_easy_dialect, "\\%", default="pending")),
     ]
     lines = ["% AUTO-GENERATED BY scripts/reporting/renderers/latex.py - DO NOT EDIT BY HAND"]
     for name, val in macros:
@@ -400,6 +503,89 @@ def build_edge_table_tex(telemetry: dict[str, Any]) -> str:
     ])
 
 
+def build_linguistic_anatomy_table_tex(telemetry: dict[str, Any], *, paper_dir: Path | None = None) -> str:
+    ling = _load_bangla_error_anatomy(telemetry, paper_dir=paper_dir)
+    ranking = ling.get("vulnerability_ranking") or []
+    by_mod = ling.get("by_modality") or {}
+    per_split = ling.get("per_split") or {}
+    agg = ling.get("aggregate") or {}
+
+    rows: list[str] = []
+    for item in ranking:
+        if not isinstance(item, dict):
+            continue
+        cid = str(item.get("class_id") or "")
+        label = _ascii_tex(str(item.get("label") or cid))
+        edits = item.get("edits")
+        share_pct = item.get("share_pct")
+
+        top_mod_key: str | None = None
+        top_mod_share = -1.0
+        top_mod_cnt = -1
+        for mkey, mdata in by_mod.items():
+            if not isinstance(mdata, dict):
+                continue
+            mcnt = int((mdata.get("class_counts") or {}).get(cid, 0))
+            mshare = float((mdata.get("class_shares_pct") or {}).get(cid, 0.0))
+            if (mshare, mcnt) > (top_mod_share, top_mod_cnt):
+                top_mod_key = str(mkey)
+                top_mod_share = mshare
+                top_mod_cnt = mcnt
+
+        top_split_key: str | None = None
+        top_split_cnt = -1
+        top_split_share = -1.0
+        for skey, sdata in per_split.items():
+            if not isinstance(sdata, dict):
+                continue
+            if top_mod_key is not None and sdata.get("modality") != top_mod_key:
+                continue
+            scnt = int((sdata.get("class_counts") or {}).get(cid, 0))
+            sshare = float((sdata.get("class_shares_pct") or {}).get(cid, 0.0))
+            if scnt > 0 and (scnt, sshare) > (top_split_cnt, top_split_share):
+                top_split_key = str(skey)
+                top_split_cnt = scnt
+                top_split_share = sshare
+
+        if top_mod_key is not None:
+            mod_lbl = _MODALITY_LABELS.get(top_mod_key, _ascii_tex(top_mod_key.title()))
+            split_lbl = _SPLIT_LABELS.get(top_split_key or "", _ascii_tex(top_split_key or ""))
+            if split_lbl:
+                primary_cell = f"{mod_lbl} ({top_mod_share:.1f}\\%): {split_lbl}"
+            else:
+                primary_cell = f"{mod_lbl} ({top_mod_share:.1f}\\%)"
+        else:
+            primary_cell = "--"
+
+        rows.append(
+            f"{label} & {_fmt(edits, '', default='--')} & {_fmt(share_pct, '\\%', default='--')} & {primary_cell} \\\\"
+        )
+
+    if rows:
+        tot_edits = agg.get("total_edits")
+        tot_pairs = agg.get("n_pairs")
+        n_splits = len(per_split)
+        rows.append("\\midrule")
+        rows.append(
+            f"Total ({len(ranking)} Classes) & {_fmt(tot_edits, '', default='--')} & 100.00\\% & "
+            f"{_fmt(tot_pairs, '', default='--')} pairs across {n_splits} splits \\\\"
+        )
+    else:
+        rows.append("Pending telemetry & -- & -- & -- \\\\")
+
+    return "\n".join([
+        "% AUTO-GENERATED BY scripts/reporting/renderers/latex.py",
+        "\\begin{tabular}{lrrl}",
+        "\\toprule",
+        "Linguistic Error Class & Edits & Share & Primary Modality / Split \\\\",
+        "\\midrule",
+        *rows,
+        "\\bottomrule",
+        "\\end{tabular}",
+        "",
+    ])
+
+
 def lint_paper_sections(section_paths: list[Path]) -> list[str]:
     """Fail closed if any hand-authored LaTeX section contains hardcoded numeric percentages."""
     violations: list[str] = []
@@ -417,11 +603,14 @@ def lint_paper_sections(section_paths: list[Path]) -> list[str]:
 
 def generate_paper_artifacts(telemetry: dict[str, Any], paper_dir: Path, check_only: bool = False) -> list[str]:
     targets = {
-        paper_dir / "generated" / "macros.tex": build_macros_tex(telemetry),
+        paper_dir / "generated" / "macros.tex": build_macros_tex(telemetry, paper_dir=paper_dir),
         paper_dir / "generated" / "tables" / "tab_voice_ablation.tex": build_voice_table_tex(telemetry),
         paper_dir / "generated" / "tables" / "tab_sense_tasks.tex": build_sense_table_tex(telemetry),
         paper_dir / "generated" / "tables" / "tab_ear_read.tex": build_ear_read_table_tex(telemetry),
         paper_dir / "generated" / "tables" / "tab_edge_footprint.tex": build_edge_table_tex(telemetry),
+        paper_dir / "generated" / "tables" / "tab_linguistic_anatomy.tex": build_linguistic_anatomy_table_tex(
+            telemetry, paper_dir=paper_dir
+        ),
     }
     drifts: list[str] = []
     for path, expected in targets.items():

@@ -1,4 +1,4 @@
-"""Merge live results/telemetry/*.json into web/assets/metrics.json and web/assets/inside_data.v2.json."""
+"""Merge live results/telemetry/*.json into web/assets/metrics.json, inside_data.v2.json, and bangla_error_anatomy_v1.json."""
 
 from __future__ import annotations
 
@@ -455,6 +455,112 @@ def _build_deep_interp_summary(interp_deep: dict[str, Any]) -> dict[str, Any]:
     return summary
 
 
+def _compact_anatomy_corpus_block(
+    blk: Any,
+    *,
+    max_confusions: int = 12,
+    max_del_ins: int = 0,
+) -> dict[str, Any]:
+    if not isinstance(blk, dict) or not blk:
+        return {}
+    out: dict[str, Any] = {}
+    for key in (
+        "name",
+        "modality",
+        "source",
+        "n_pairs",
+        "exact_matches",
+        "exact_match_pct",
+        "ref_chars",
+        "hyp_chars",
+        "total_edits",
+        "substitutions",
+        "deletions",
+        "insertions",
+        "sample_cer_pct",
+        "grapheme_stats",
+        "conjunct_stats",
+        "class_counts",
+        "class_shares_pct",
+    ):
+        if key in blk:
+            out[key] = blk[key]
+
+    raw_confs = blk.get("top_confusions")
+    if isinstance(raw_confs, list):
+        out["top_confusions"] = [
+            {
+                "ref": str(c.get("ref", "")),
+                "hyp": str(c.get("hyp", "")),
+                "display_ref": str(c.get("display_ref", c.get("ref", ""))),
+                "display_hyp": str(c.get("display_hyp", c.get("hyp", ""))),
+                "ref_codepoint": str(c.get("ref_codepoint", "")),
+                "hyp_codepoint": str(c.get("hyp_codepoint", "")),
+                "error_class": str(c.get("error_class", "")),
+                "count": int(c.get("count") or 0),
+                "share_of_subs_pct": _num(c.get("share_of_subs_pct"), 2),
+                "examples": [str(ex) for ex in (c.get("examples") or [])[:3]],
+            }
+            for c in raw_confs[:max_confusions]
+            if isinstance(c, dict)
+        ]
+
+    if max_del_ins > 0:
+        for list_key in ("top_deletions", "top_insertions"):
+            raw_items = blk.get(list_key)
+            if isinstance(raw_items, list):
+                out[list_key] = [
+                    {
+                        "display": str(it.get("display", it.get("token", ""))),
+                        "codepoint": str(it.get("codepoint", "")),
+                        "error_class": str(it.get("error_class", "")),
+                        "count": int(it.get("count") or 0),
+                        "examples": [str(ex) for ex in (it.get("examples") or [])[:2]],
+                    }
+                    for it in raw_items[:max_del_ins]
+                    if isinstance(it, dict)
+                ]
+    return out
+
+
+def _build_bangla_error_anatomy_web(anatomy: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(anatomy, dict) or not anatomy.get("aggregate"):
+        return {}
+    voice_diag_raw = anatomy.get("voice_phonological_diagnostics") or {}
+    voice_diag = {
+        k: voice_diag_raw[k]
+        for k in ("source", "n_sentences", "total_contrast_tokens", "overall_per_pct", "contrasts", "by_locale")
+        if k in voice_diag_raw
+    }
+    compact: dict[str, Any] = {
+        "schema_version": int(anatomy.get("schema_version") or 1),
+        "generator": str(anatomy.get("generator") or "scripts/run_bangla_error_anatomy.py"),
+        "normalization": str(anatomy.get("normalization") or ""),
+        "linguistic_taxonomy": anatomy.get("linguistic_taxonomy") or {},
+        "headline": anatomy.get("headline") or {},
+        "aggregate": _compact_anatomy_corpus_block(
+            anatomy.get("aggregate"), max_confusions=15, max_del_ins=6
+        ),
+        "vulnerability_ranking": anatomy.get("vulnerability_ranking") or [],
+        "by_modality": {
+            mk: _compact_anatomy_corpus_block(mv, max_confusions=12, max_del_ins=0)
+            for mk, mv in (anatomy.get("by_modality") or {}).items()
+            if isinstance(mv, dict)
+        },
+        "per_split": {
+            sk: _compact_anatomy_corpus_block(sv, max_confusions=10, max_del_ins=0)
+            for sk, sv in (anatomy.get("per_split") or {}).items()
+            if isinstance(sv, dict)
+        },
+        "quantization_example_parity": anatomy.get("quantization_example_parity") or {},
+        "voice_phonological_diagnostics": voice_diag,
+        "sense_dialect_diagnostics": anatomy.get("sense_dialect_diagnostics") or {},
+        "read_ocr_diagnostics": anatomy.get("read_ocr_diagnostics") or {},
+    }
+    _assert_finite(compact, "bangla_error_anatomy_v1")
+    return compact
+
+
 def sync_web_metrics_v2(telemetry: dict[str, Any], repo_root: Path, check_only: bool = False) -> list[str]:
     drifts: list[str] = []
     m_path = repo_root / "web" / "assets" / "metrics.json"
@@ -530,4 +636,19 @@ def sync_web_metrics_v2(telemetry: dict[str, Any], repo_root: Path, check_only: 
             drifts.append(f"Drift detected in {iv2_path}")
     else:
         iv2_path.write_text(expected_iv2, encoding="utf-8")
+
+    anatomy_raw = _get_source(
+        telemetry, "bangla_error_anatomy", repo_root, "bangla_error_anatomy_v1.json"
+    )
+    anatomy_web = _build_bangla_error_anatomy_web(anatomy_raw)
+    if anatomy_web:
+        anatomy_path = repo_root / "web" / "assets" / "bangla_error_anatomy_v1.json"
+        expected_anatomy = json.dumps(anatomy_web, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+        if check_only:
+            actual_anatomy = anatomy_path.read_text(encoding="utf-8") if anatomy_path.is_file() else None
+            if actual_anatomy != expected_anatomy:
+                drifts.append(f"Drift detected in {anatomy_path}")
+        else:
+            anatomy_path.write_text(expected_anatomy, encoding="utf-8")
+
     return drifts

@@ -181,6 +181,32 @@
         <div id="inside-deep-models-table" class="table-wrap"></div>
       </div>
     </section>
+    <section class="section-wrap" id="inside-linguistic-anatomy">
+      <div class="controls-row">
+        <div>
+          <h2 class="section-title">Bengali Linguistic Error Anatomy X-Ray (9-Class Taxonomy)</h2>
+          <p class="section-desc">Live Unicode-NFC and composed-nukta orthographic edit decomposition across all four Shobdo modalities loaded directly from <code>assets/bangla_error_anatomy_v1.json</code>. Filter by split to inspect 9-class error shares, conjunct vs non-conjunct accuracy badges, and verbatim Bengali substitution pairs.</p>
+        </div>
+        <div class="segmented" role="group" aria-label="Filter linguistic error anatomy split" id="inside-ling-split-filter">
+          <button type="button" data-ling-split="all" aria-pressed="true">All 4 Modalities</button>
+          <button type="button" data-ling-split="ear_subakko_bd" aria-pressed="false">Ear SUBAK.KO</button>
+          <button type="button" data-ling-split="ear_indictts_in" aria-pressed="false">Ear IndicTTS</button>
+          <button type="button" data-ling-split="ear_fleurs_bn" aria-pressed="false">Ear FLEURS</button>
+          <button type="button" data-ling-split="read" aria-pressed="false">Read OCR</button>
+          <button type="button" data-ling-split="sense" aria-pressed="false">Sense v2</button>
+        </div>
+      </div>
+      <div id="inside-ling-summary" class="ar-summary-grid" aria-live="polite"></div>
+      <div class="editorial-split">
+        <div class="viz-surface">
+          <h3>9-Class Bengali Linguistic Error Breakdown</h3>
+          <div id="inside-ling-bars"><p class="status-line">Loading 9-class Bengali error breakdown...</p></div>
+        </div>
+        <div class="table-wrap">
+          <div id="inside-ling-confusions"><p class="status-line" style="padding:1rem;">Loading verbatim Bengali substitution pairs...</p></div>
+        </div>
+      </div>
+    </section>
   </main>
   <footer class="site-footer"><div class="footer-inner">
     <span>Inside Shobdo · Apache-2.0 · All traces computed locally on your CPU</span>

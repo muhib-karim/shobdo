@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "count": 43,
+  "count": 44,
   "entries": [
     {
       "kind": "doc",
@@ -85,6 +85,13 @@
       "path": "docs/MODEL_ZOO.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_ZOO.md",
       "snippet": "Shobdo v1.0.0 Model Zoo & Production Artifact Specification <p align=\"center\"> <img src=\"https://img.shields.io/badge/Release-v1.0.0 Schema v2 -0E6B50?style=flat-square\" alt=\"Release v1.0.0 Schema v2\" /> <img src=\"https:"
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo v1.0 Production Deployment & SRE Operations Guide",
+      "path": "docs/PRODUCTION_DEPLOYMENT.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/PRODUCTION_DEPLOYMENT.md",
+      "snippet": "Shobdo v1.0 Production Deployment & SRE Operations Guide This guide defines the authoritative production deployment, security hardening, HTTP serving, Prometheus observability, CPU thread-scaling, and CI/CD release-gate "
     },
     {
       "kind": "doc",

@@ -157,6 +157,15 @@ export const RESEARCH_FIGURES = [
     caption: "Real PNG line strips across crisp UI, multi-font print, wild camera distortion, and dark-inverted scans decoded at 154.59 ms per 10-line page.",
     badges: ["Read v2.1", "Wild Cam 7.33%", "154.59 ms/page"],
   },
+  {
+    id: "v2_bangla_linguistic_anatomy",
+    file: "v2_bangla_linguistic_anatomy.svg",
+    category: "redteam",
+    categoryLabel: "Red-Team & Error Anatomy",
+    title: "9-Class Bengali Linguistic Error Anatomy",
+    caption: "Unicode-NFC and composed-nukta 9-class edit decomposition across 116 live and held-out pairs (843 exact edits), top Bengali character confusions with verbatim citations, Voice hard-contrast recall, and 5-dialect difficulty.",
+    badges: ["9 Error Classes", "843 Live Edits", "Matras 24.4%"],
+  },
 ];
 
 export const VOICE_AUDITION_SAMPLES = [

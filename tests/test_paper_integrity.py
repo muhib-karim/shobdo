@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 import csv
+import json
 from pathlib import Path
 import re
 import unittest
@@ -270,6 +271,107 @@ class TestPaperIntegrity(unittest.TestCase):
             f"{counts['DISCARD']} \\texttt{{DISCARD}})"
         )
         self.assertIn(expected_summary, paper_main, f"shobdo_paper.tex out of sync with results.tsv: expected {expected_summary!r}")
+
+    def test_linguistic_anatomy_table_and_macros_integrity(self) -> None:
+        anat_path = REPO_ROOT / "results" / "telemetry" / "bangla_error_anatomy_v1.json"
+        tab_path = PAPER_DIR / "generated" / "tables" / "tab_linguistic_anatomy.tex"
+        macros_path = PAPER_DIR / "generated" / "macros.tex"
+        sec06_path = PAPER_DIR / "sections" / "06_bench_interp.tex"
+
+        self.assertTrue(anat_path.is_file(), f"Missing {anat_path}")
+        self.assertTrue(tab_path.is_file(), f"Missing {tab_path}")
+
+        # Pure-ASCII and em-dash hygiene
+        tab_raw = tab_path.read_bytes()
+        tab_text = tab_raw.decode("ascii")
+        self.assertNotIn("\u2014", tab_text)
+
+        # Verify column specification and strict per-row column consistency
+        spec_match = re.search(r"\\begin\{tabular\}\{([^}]+)\}", tab_text)
+        self.assertIsNotNone(spec_match, "tab_linguistic_anatomy.tex missing \\begin{tabular}{...}")
+        col_spec = re.sub(r"[^lcrp]", "", spec_match.group(1))
+        expected_cols = len(col_spec)
+        self.assertEqual(expected_cols, 4, f"Expected 4 columns in tab_linguistic_anatomy.tex, got {col_spec!r}")
+
+        data_rows: list[str] = []
+        for raw_line in _strip_latex_comments(tab_text).splitlines():
+            line = raw_line.strip()
+            if not line or not line.endswith("\\\\"):
+                continue
+            body_row = line[:-2]
+            cells = re.split(r"(?<!\\)&", body_row)
+            self.assertEqual(
+                len(cells),
+                expected_cols,
+                f"Column count mismatch in tab_linguistic_anatomy.tex row: {line!r}",
+            )
+            data_rows.append(line)
+
+        # Header + 9 linguistic classes + Total row = 11 tabular rows
+        self.assertEqual(len(data_rows), 11, f"Expected header + 9 classes + total row, got {len(data_rows)}")
+
+        # Cross-check live bangla_error_anatomy_v1.json values verbatim
+        anat = json.loads(anat_path.read_text(encoding="utf-8"))
+        ranking = anat["vulnerability_ranking"]
+        self.assertEqual(len(ranking), 9)
+        class_rows = data_rows[1:10]
+        for item, row in zip(ranking, class_rows):
+            self.assertIn(item["label"], row)
+            self.assertIn(f"& {item['edits']} & {item['share_pct']:.2f}\\% &", row)
+
+        total_row = data_rows[10]
+        self.assertIn(f"& {anat['aggregate']['total_edits']} & 100.00\\% &", total_row)
+
+        # Cross-check all \ShobdoLing* macros against live telemetry and ensure 100% are used in 06_bench_interp.tex
+        macros = dict(_MACRO_DEF_RE.findall(macros_path.read_text(encoding="ascii")))
+        ling_macros = {k: v for k, v in macros.items() if k.startswith("ShobdoLing")}
+        self.assertGreaterEqual(len(ling_macros), 8)
+
+        hl = anat["headline"]
+        shares = anat["aggregate"]["class_shares_pct"]
+        htrd_drop = anat["per_split"]["read_bn_htrd_handwritten"]["conjunct_stats"]["conjunct_penalty_pp"]
+        expected_ling_macros = {
+            "ShobdoLingPairs": str(hl["total_primary_pairs"]),
+            "ShobdoLingRefChars": f"{int(hl['total_ref_chars']):,}",
+            "ShobdoLingEdits": str(hl["total_edits"]),
+            "ShobdoLingSampleCer": f"{hl['aggregate_sample_cer_pct']:.2f}\\%",
+            "ShobdoLingGraphemeGer": f"{hl['aggregate_grapheme_error_rate_pct']:.2f}\\%",
+            "ShobdoLingMatraShare": f"{shares['matra_vowel_sign']:.2f}\\%",
+            "ShobdoLingConjunctShare": f"{shares['virama_conjunct']:.2f}\\%",
+            "ShobdoLingNuktaShare": f"{shares['nukta_flap_retroflex']:.2f}\\%",
+            "ShobdoLingConjunctAcc": f"{hl['aggregate_conjunct_acc_pct']:.2f}\\%",
+            "ShobdoLingHandwrittenConjDrop": f"{htrd_drop:.2f} pp",
+            "ShobdoLingVoiceFlapPro": f"{hl['hardest_voice_contrast_pro_pct']:.2f}\\%",
+            "ShobdoLingVoiceFlapWhisper": f"{hl['hardest_voice_contrast_whisper_pct']:.2f}\\%",
+            "ShobdoLingHardDialectCer": f"{hl['hardest_dialect_bn_cer_pct']:.2f}\\%",
+            "ShobdoLingEasyDialectCer": f"{hl['easiest_dialect_bn_cer_pct']:.2f}\\%",
+        }
+        for key, expected in expected_ling_macros.items():
+            self.assertEqual(ling_macros.get(key), expected, f"Macro \\{key} drifted from {expected!r}")
+
+        sec06_text = sec06_path.read_text(encoding="ascii")
+        self.assertIn("\\subsection{Bengali Linguistic Error Anatomy}", sec06_text)
+        self.assertIn("\\input{generated/tables/tab_linguistic_anatomy}", sec06_text)
+        self.assertIn("Table~\\ref{tab:linguistic_anatomy}", sec06_text)
+
+        used_ling = set(_MACRO_USE_RE.findall(_strip_latex_comments(sec06_text)))
+        unused_ling = sorted(k for k in ling_macros if k not in used_ling)
+        self.assertEqual(unused_ling, [], f"Unused \\ShobdoLing* macros not cited in 06_bench_interp.tex: {unused_ling}")
+
+        # Zero-manual-numbers check inside the linguistic anatomy subsection
+        ling_sub = sec06_text.split("\\subsection{Bengali Linguistic Error Anatomy}", 1)[1]
+        self.assertEqual(
+            _HARDCODED_PCT_RE.findall(ling_sub),
+            [],
+            "Hardcoded percentage found in Bengali Linguistic Error Anatomy subsection",
+        )
+        # Disallow raw decimal metrics outside model version strings (e.g. v2.0, v2.1)
+        ling_prose = re.sub(r"\bv\d+\.\d+\b", "", ling_sub)
+        self.assertEqual(
+            re.findall(r"(?<![A-Za-z0-9\\])\d+\.\d+", ling_prose),
+            [],
+            "Hardcoded decimal metric found in Bengali Linguistic Error Anatomy subsection",
+        )
 
 
 if __name__ == "__main__":
