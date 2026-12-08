@@ -343,6 +343,10 @@ class TestJsRepairGuardParity(unittest.TestCase):
             {"name": "leaked_dialect_tag_barishal", "preset": "asr", "raw": "আমি আজ সকালে বাড়ি যাব", "cand": "[Barishal] আমি আজ সকালে বাড়ি যাব", "conf": 0.50},
             {"name": "bengali_replaced_by_digits_only", "preset": "asr", "raw": "আমি বাড়ি যাব", "cand": "123456789012", "conf": 0.50},
             {"name": "codemixed_banglish_allows_latin", "preset": "asr", "raw": "আমার office এ আজকে meeting আচে", "cand": "আমার office এ আজকে meeting আছে", "conf": 0.55},
+            {"name": "codemixed_short_latin_pdf_deleted_long_sentence", "preset": "calibrated", "raw": "আজকে সকালে আমরা সবাই মিলে ঢাকার বড় বড় অফিসে গিয়ে একটি জরুরি PDF ফাইল জমা দিয়ে বাড়ি ফিরে আসব", "cand": "আজকে সকালে আমরা সবাই মিলে ঢাকার বড় বড় অফিসে গিয়ে একটি জরুরি ফাইল জমা দিয়ে বাড়ি ফিরে আসব", "conf": 0.50},
+            {"name": "codemixed_latin_overwritten_by_bengali", "preset": "asr", "raw": "আজকে সকালে আমরা সবাই মিলে ঢাকার অফিসে গিয়ে PDF ফাইল জমা দেব", "cand": "আজকে সকালে আমরা সবাই মিলে ঢাকার অফিসে গিয়ে পিডিএফ ফাইল জমা দেব", "conf": 0.50},
+            {"name": "codemixed_latin_typo_repair_allowed", "preset": "asr", "raw": "আজকের deeliveery-এর সময় সকাল দশটা", "cand": "আজকের delivery-এর সময় সকাল দশটা", "conf": 0.55},
+            {"name": "ocr_single_char_latin_glitch_removal_allowed", "preset": "calibrated", "raw": "আজকে সকালে শহরে অsংখ্য মানুষ জড়ো হয়েছে", "cand": "আজকে সকালে শহরে অসংখ্য মানুষ জড়ো হয়েছে", "conf": 0.55},
             # 35-38: Strict edit-ratio rho=0.08 vs relaxed rho=0.22 + length-ratio bounds
             {"name": "edit_ratio_rejected_at_rho_008", "preset": "calibrated", "raw": "আমি আজ সকালে বারি যাব", "cand": "আমি আজ সকালে বাড়ি যাব।", "conf": 0.55},
             {"name": "edit_ratio_accepted_at_rho_022", "preset": "asr", "raw": "আমি আজ সকালে বারি যাব", "cand": "আমি আজ সকালে বাড়ি যাব।", "conf": 0.55},

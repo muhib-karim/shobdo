@@ -364,24 +364,24 @@ export function validateSchemaIds(ids: readonly number[], expectedSchema: 1 | 2 
 
 export const BN_NUMS_0_99: readonly string[] = Object.freeze(
   (
-    "শূন্য এক দুই তিন চার পাঁচ ছয় সাত আট নয় দশ এগারো বারো তেরো চৌদ্দ পনেরো ষোলো সতেরো আঠারো উনিশ " +
-    "বিশ একুশ বাইশ তেইশ চব্বিশ পঁচিশ ছাব্বিশ সাতাশ আটাশ উনত্রিশ ত্রিশ একত্রিশ বত্রিশ তেত্রিশ চৌত্রিশ পঁয়ত্রিশ ছত্রিশ সাঁইত্রিশ আটত্রিশ উনচল্লিশ " +
-    "চল্লিশ একচল্লিশ বিয়াল্লিশ তেতাল্লিশ চুয়াল্লিশ পঁয়তাল্লিশ ছেচল্লিশ সাতচল্লিশ আটচল্লিশ উনপঞ্চাশ পঞ্চাশ একান্ন বায়ান্ন তিপ্পান্ন চুয়ান্ন পঞ্চান্ন ছাপ্পান্ন সাতান্ন আটান্ন উনষাট " +
-    "ষাট একষট্টি বাষট্টি তেষট্টি চৌষট্টি পঁয়ষট্টি ছেষট্টি সাতষট্টি আটষট্টি উনসত্তর সত্তর একাত্তর বাহাত্তর তিয়াত্তর চুয়াত্তর পঁচাত্তর ছিয়াত্তর সাতাত্তর আটাত্তর উনআশি " +
-    "আশি একাশি বিরাশি তিরাশি চুরাশি পঁচাশি ছিয়াশি সাতাশি আটাশি উননব্বই নব্বই একানব্বই বিরানব্বই তিরানব্বই চুরানব্বই পঁচানব্বই ছিয়ানব্বই সাতানব্বই আটানব্বই নিরানব্বই"
+    "শূন্য এক দুই তিন চার পাঁচ ছয় সাত আট নয় দশ এগারো বারো তেরো চৌদ্দ পনেরো ষোলো সতেরো আঠারো উনিশ " +
+    "বিশ একুশ বাইশ তেইশ চব্বিশ পঁচিশ ছাব্বিশ সাতাশ আটাশ উনত্রিশ ত্রিশ একত্রিশ বত্রিশ তেত্রিশ চৌত্রিশ পঁয়ত্রিশ ছত্রিশ সাঁইত্রিশ আটত্রিশ উনচল্লিশ " +
+    "চল্লিশ একচল্লিশ বিয়াল্লিশ তেতাল্লিশ চুয়াল্লিশ পঁয়তাল্লিশ ছেচল্লিশ সাতচল্লিশ আটচল্লিশ উনপঞ্চাশ পঞ্চাশ একান্ন বায়ান্ন তিপ্পান্ন চুয়ান্ন পঞ্চান্ন ছাপ্পান্ন সাতান্ন আটান্ন উনষাট " +
+    "ষাট একষট্টি বাষট্টি তেষট্টি চৌষট্টি পঁয়ষট্টি ছেষট্টি সাতষট্টি আটষট্টি উনসত্তর সত্তর একাত্তর বাহাত্তর তিয়াত্তর চুয়াত্তর পঁচাত্তর ছিয়াত্তর সাতাত্তর আটাত্তর উনআশি " +
+    "আশি একাশি বিরাশি তিরাশি চুরাশি পঁচাশি ছিয়াশি সাতাশি আটাশি উননব্বই নব্বই একানব্বই বিরানব্বই তিরানব্বই চুরানব্বই পঁচানব্বই ছিয়ানব্বই সাতানব্বই আটানব্বই নিরানব্বই"
   ).split(" ")
 );
 
 export const TATSAMA_ORDINALS: Readonly<Record<number, string>> = Object.freeze({
-  1: "প্রথম", 2: "দ্বিতীয়", 3: "তৃতীয়", 4: "চতুর্থ", 5: "পঞ্চম",
+  1: "প্রথম", 2: "দ্বিতীয়", 3: "তৃতীয়", 4: "চতুর্থ", 5: "পঞ্চম",
   6: "ষষ্ঠ", 7: "সপ্তম", 8: "অষ্টম", 9: "নবম", 10: "দশম",
-  11: "একাদশ", 12: "দ্বাদশ", 13: "ত্রয়োদশ", 14: "চতুর্দশ", 15: "পঞ্চদশ",
-  16: "ষোড়শ", 17: "সপ্তদশ", 18: "অষ্টাদশ", 19: "ঊনবিংশ", 20: "বিংশ",
+  11: "একাদশ", 12: "দ্বাদশ", 13: "ত্রয়োদশ", 14: "চতুর্দশ", 15: "পঞ্চদশ",
+  16: "ষোড়শ", 17: "সপ্তদশ", 18: "অষ্টাদশ", 19: "ঊনবিংশ", 20: "বিংশ",
 });
 
 export const DATE_ORDINALS: Readonly<Record<number, string>> = Object.freeze({
   1: "পহেলা", 2: "দোসরা", 3: "তেসরা", 4: "চৌঠা",
-  5: "পাঁচই", 6: "ছয়ই", 7: "সাতই", 8: "আটই", 9: "নয়ই", 10: "দশই",
+  5: "পাঁচই", 6: "ছয়ই", 7: "সাতই", 8: "আটই", 9: "নয়ই", 10: "দশই",
   11: "এগারোই", 12: "বারোই", 13: "তেরোই", 14: "চৌদ্দই", 15: "পনেরোই",
   16: "ষোলোই", 17: "সতেরোই", 18: "আঠারোই",
   19: "উনিশে", 20: "বিশে", 21: "একুশে", 22: "বাইশে", 23: "তেইশে",
@@ -390,14 +390,14 @@ export const DATE_ORDINALS: Readonly<Record<number, string>> = Object.freeze({
 });
 
 export const MONTH_NAMES: Readonly<Record<number, string>> = Object.freeze({
-  1: "জানুয়ারি", 2: "ফেব্রুয়ারি", 3: "মার্চ", 4: "এপ্রিল", 5: "মে", 6: "জুন",
+  1: "জানুয়ারি", 2: "ফেব্রুয়ারি", 3: "মার্চ", 4: "এপ্রিল", 5: "মে", 6: "জুন",
   7: "জুলাই", 8: "আগস্ট", 9: "সেপ্টেম্বর", 10: "অক্টোবর", 11: "নভেম্বর", 12: "ডিসেম্বর",
 });
 
 const ALL_MONTHS: readonly string[] = [
   ...Object.values(MONTH_NAMES),
-  "বৈশাখ", "জ্যৈষ্ঠ", "আষাঢ়", "শ্রাবণ", "ভাদ্র", "আশ্বিন",
-  "কার্তিক", "অগ্রহায়ণ", "পৌষ", "মাঘ", "ফাল্গুন", "চৈত্র",
+  "বৈশাখ", "জ্যৈষ্ঠ", "আষাঢ়", "শ্রাবণ", "ভাদ্র", "আশ্বিন",
+  "কার্তিক", "অগ্রহায়ণ", "পৌষ", "মাঘ", "ফাল্গুন", "চৈত্র",
 ].sort((a, b) => b.length - a.length);
 
 const ZWJ = "\u200d";
@@ -405,13 +405,13 @@ const ZWNJ = "\u200c";
 const RY_SEQ = "র\u200d\u09cdয";
 
 const CURRENCIES: Readonly<Record<string, readonly [string, string]>> = Object.freeze({
-  "৳": ["টাকা", "পয়সা"], "Tk.": ["টাকা", "পয়সা"], "Tk": ["টাকা", "পয়সা"], "BDT": ["টাকা", "পয়সা"],
-  "₹": ["রুপি", "পয়সা"], "Rs.": ["রুপি", "পয়সা"], "Rs": ["রুপি", "পয়সা"],
+  "৳": ["টাকা", "পয়সা"], "Tk.": ["টাকা", "পয়সা"], "Tk": ["টাকা", "পয়সা"], "BDT": ["টাকা", "পয়সা"],
+  "₹": ["রুপি", "পয়সা"], "Rs.": ["রুপি", "পয়সা"], "Rs": ["রুপি", "পয়সা"],
   "$": ["ডলার", "সেন্ট"], "USD": ["ডলার", "সেন্ট"], "€": ["ইউরো", "সেন্ট"], "£": ["পাউন্ড", "পেন্স"],
 });
 
 const UNITS: readonly (readonly [string, string])[] = [
-  ["°সে", "ডিগ্রি সেলসিয়াস"], ["°C", "ডিগ্রি সেলসিয়াস"], ["°F", "ডিগ্রি ফারেনহাইট"],
+  ["°সে", "ডিগ্রি সেলসিয়াস"], ["°C", "ডিগ্রি সেলসিয়াস"], ["°F", "ডিগ্রি ফারেনহাইট"],
   ["°ফা", "ডিগ্রি ফারেনহাইট"], ["°", "ডিগ্রি"],
   ["কি.মি.", "কিলোমিটার"], ["কিমি", "কিলোমিটার"], ["km", "কিলোমিটার"],
   ["কে.জি.", "কিলোগ্রাম"], ["কেজি", "কিলোগ্রাম"], ["kg", "কিলোগ্রাম"],
@@ -428,8 +428,8 @@ const UNIT_MAP: Readonly<Record<string, string>> = Object.freeze(Object.fromEntr
 
 const ABBREVS: readonly (readonly [string, string])[] = [
   ["খ্রি.পূ.", "খ্রিষ্টপূর্ব"], ["বি.দ্র.", "বিশেষ দ্রষ্টব্য"], ["অধ্যা.", "অধ্যাপক"],
-  ["ক্যাপ্ট.", "ক্যাপ্টেন"], ["অ্যাড.", "অ্যাডভোকেট"], ["ইঞ্জি.", "ইঞ্জিনিয়ার"],
-  ["ব্রি.", "ব্রিগেডিয়ার"], ["খ্রি.", "খ্রিষ্টাব্দ"], ["প্রো.", "প্রফেসর"],
+  ["ক্যাপ্ট.", "ক্যাপ্টেন"], ["অ্যাড.", "অ্যাডভোকেট"], ["ইঞ্জি.", "ইঞ্জিনিয়ার"],
+  ["ব্রি.", "ব্রিগেডিয়ার"], ["খ্রি.", "খ্রিষ্টাব্দ"], ["প্রো.", "প্রফেসর"],
   ["ডা.", "ডাক্তার"], ["মোঃ", "মোহাম্মদ"], ["মো.", "মোহাম্মদ"],
   ["লি.", "লিমিটেড"], ["পৃ.", "পৃষ্ঠা"], ["মে.", "মেজর"],
   ["নং.", "নম্বর"], ["নং", "নম্বর"], ["ড.", "ডক্টর"],
@@ -438,15 +438,15 @@ const ABBREV_MAP: Readonly<Record<string, string>> = Object.freeze(Object.fromEn
 
 const ACRONYMS_WORD: Readonly<Record<string, string>> = Object.freeze({
   COVID: "কোভিড", NASA: "নাসা", UNESCO: "ইউনেস্কো", UNICEF: "ইউনিসেফ",
-  SAARC: "সার্ক", NATO: "ন্যাটো", BRAC: "ব্র্যাক", BUET: "বুয়েট",
-  ASEAN: "আসিয়ান", FIFA: "ফিফা", ISRO: "ইসরো", OPEC: "ওপেক",
-  LASER: "লেজার", RADAR: "রাডার", WASM: "ওয়াজম", ONNX: "অনিক্স",
+  SAARC: "সার্ক", NATO: "ন্যাটো", BRAC: "ব্র্যাক", BUET: "বুয়েট",
+  ASEAN: "আসিয়ান", FIFA: "ফিফা", ISRO: "ইসরো", OPEC: "ওপেক",
+  LASER: "লেজার", RADAR: "রাডার", WASM: "ওয়াজম", ONNX: "অনিক্স",
 });
 
 const LATIN_LETTERS: Readonly<Record<string, string>> = Object.freeze({
   A: "এ", B: "বি", C: "সি", D: "ডি", E: "ই", F: "এফ", G: "জি", H: "এইচ", I: "আই",
   J: "জে", K: "কে", L: "এল", M: "এম", N: "এন", O: "ও", P: "পি", Q: "কিউ", R: "আর",
-  S: "এস", T: "টি", U: "ইউ", V: "ভি", W: "ডব্লিউ", X: "এক্স", Y: "ওয়াই", Z: "জেড",
+  S: "এস", T: "টি", U: "ইউ", V: "ভি", W: "ডব্লিউ", X: "এক্স", Y: "ওয়াই", Z: "জেড",
 });
 
 const CORE_EN_BN_WORDS: Readonly<Record<string, string>> = Object.freeze({
@@ -454,8 +454,8 @@ const CORE_EN_BN_WORDS: Readonly<Record<string, string>> = Object.freeze({
   server: "সার্ভার", browser: "ব্রাউজার", hospital: "হাসপাতাল", doctor: "ডক্টর",
   school: "স্কুল", college: "কলেজ", university: "ইউনিভার্সিটি", bank: "ব্যাংক",
   card: "কার্ড", order: "অর্ডার", delivery: "ডেলিভারি", ticket: "টিকিট",
-  project: "প্রজেক্ট", deadline: "ডেডলাইন", deploy: "ডিপ্লয়", download: "ডাউনলোড",
-  upload: "আপলোড", whatsapp: "হোয়াটসঅ্যাপ", hello: "হ্যালো",
+  project: "প্রজেক্ট", deadline: "ডেডলাইন", deploy: "ডিপ্লয়", download: "ডাউনলোড",
+  upload: "আপলোড", whatsapp: "হোয়াটসঅ্যাপ", hello: "হ্যালো",
 });
 
 const LTS_DIGRAPHS: readonly (readonly [string, string])[] = [
@@ -463,7 +463,7 @@ const LTS_DIGRAPHS: readonly (readonly [string, string])[] = [
   ["ph", "ফ"], ["kh", "খ"], ["gh", "ঘ"], ["bh", "ভ"], ["dh", "ধ"],
   ["ng", "ং"], ["ck", "ক"], ["qu", "কু"], ["ee", "ই"], ["oo", "উ"],
   ["ai", "আই"], ["au", "অ"], ["ea", "ই"], ["ou", "আউ"], ["ow", "আউ"],
-  ["oy", "অয়"], ["oi", "অয়"],
+  ["oy", "অয়"], ["oi", "অয়"],
 ];
 const LTS_CONS: Readonly<Record<string, string>> = Object.freeze({
   b: "ব", c: "ক", d: "ড", f: "ফ", g: "গ", h: "হ", j: "জ",
@@ -617,25 +617,27 @@ function expandCurrency(sym: string, intPart: string, fracPart: string | null, s
 
 const D = "[০-৯0-9]";
 const DGROUP = "[০-৯0-9]+(?:,[০-৯0-9]+)*";
+const NEG_BOUNDARY = "(?<![^\\s(\\[{])";
 const PHONE_BD_RE = new RegExp(`(?<![০-৯0-9])(\\+?(?:৮৮|88))?(?:০১|01)[৩-৯3-9]${D}{2}[-\\s]?${D}{6}(?![০-৯0-9])`, "g");
 const PHONE_INTL_RE = new RegExp(`(?<!\\S)\\+(${D}{1,3})[-\\s]?(${D}{3,5})[-\\s]?(${D}{4,8})(?![০-৯0-9])`, "g");
 const PHONE_ZERO_LONG_RE = new RegExp(`(?<![০-৯0-9])(?:০|0)${D}{9,14}(?![০-৯0-9])`, "g");
-const CURR_PREFIX_RE = new RegExp(`(৳|₹|\\$|€|£|Tk\\.|Tk|BDT|Rs\\.|Rs|USD)\\s*(${DGROUP})(?:\\.(${D}+))?(?:\\s*(কোটি|লক্ষ|লাখ|হাজার|মিলিয়ন|বিলিয়ন))?`, "g");
-const CURR_POSTFIX_RE = new RegExp(`(${DGROUP})(?:\\.(${D}+))?\\s*(৳|BDT|USD)(?!\\w)`, "g");
+const CURR_PREFIX_RE = new RegExp(`(${NEG_BOUNDARY}-)?(৳|₹|\\$|€|£|Tk\\.|Tk|BDT|Rs\\.|Rs|USD)\\s*(${DGROUP})(?:\\.(${D}+))?(?:\\s*(কোটি|লক্ষ|লাখ|হাজার|মিলিয়ন|বিলিয়ন))?`, "g");
+const CURR_POSTFIX_RE = new RegExp(`(${NEG_BOUNDARY}-)?(${DGROUP})(?:\\.(${D}+))?\\s*(৳|BDT|USD)(?!\\w)`, "g");
 const TIME_RE = new RegExp(`(?<![০-৯0-9])(${D}{1,2}):(${D}{2})(?::(${D}{2}))?(?:\\s*(AM|PM|am|pm))?(?![০-৯0-9A-Za-z])`, "g");
+const DATE_ISO_RE = new RegExp(`(?<![০-৯0-9])(?<![০-৯0-9][/-])(${D}{4})([/-])(${D}{1,2})\\2(${D}{1,2})(?![০-৯0-9]|[/-][০-৯0-9])`, "g");
 const DATE_NUM_RE = new RegExp(`(?<![০-৯0-9])(${D}{1,2})[/-](${D}{1,2})[/-](${D}{4})(?![০-৯0-9])`, "g");
 const DATE_ORD_RE = new RegExp(`(?<![০-৯0-9])(${D}{1,2})(লা|রা|ঠা|ই|শে)(?=\\s|$|[।|,?!])`, "g");
 const YEAR_AFTER_MONTH_RE = new RegExp(`(${ALL_MONTHS.map(escRe).join("|")})\\s+(${D}{4})(?![০-৯0-9])`, "g");
 const YEAR_BEFORE_SAL_RE = new RegExp(`(?<![০-৯0-9])(${D}{4})\\s+(সাল|সালে|সালের|খ্রি\\.|খ্রিষ্টাব্দ)`, "g");
-const PCT_RE = new RegExp(`(${DGROUP}(?:\\.${D}+)?)\\s*%`, "g");
+const PCT_RE = new RegExp(`(${NEG_BOUNDARY}-)?(${DGROUP}(?:\\.${D}+)?)\\s*%`, "g");
 const RANGE_RE = new RegExp(`(?<![০-৯0-9+A-Za-z])(${D}+)[-\u2013](${D}+)(?![০-৯0-9A-Za-z])`, "g");
 const UNIT_RE = new RegExp(`(${DGROUP}(?:\\.${D}+)?)\\s*(${UNITS.map(([k]) => escRe(k)).join("|")})(?![A-Za-z\\u0980-\\u09FF])`, "g");
 const ABBREV_RE = new RegExp(`(?<![\\u0980-\\u09FF])(${ABBREVS.map(([k]) => escRe(k)).join("|")})(?=\\s|$|[।|,?!])`, "g");
-const DECIMAL_RE = new RegExp(`(?<![০-৯0-9])(${DGROUP})\\.(${D}+)(?![০-৯0-9])`, "g");
-const FRACTION_RE = new RegExp(`(?<![০-৯0-9])(${D}+)\\/(${D}+)(?![০-৯0-9])`, "g");
-const TATSAMA_ORD_RE = new RegExp(`(?<![০-৯0-9])(${D}{1,2})(ম|য়|র্থ|ষ্ঠ|শ)(?=\\s|$|[।|,?!])`, "g");
+const DECIMAL_RE = new RegExp(`(${NEG_BOUNDARY}-)?(?<![০-৯0-9])(${DGROUP})\\.(${D}+)(?![০-৯0-9])`, "g");
+const FRACTION_RE = new RegExp(`(${NEG_BOUNDARY}-)?(?<![০-৯0-9])(${D}+)\\/(${D}+)(?![০-৯0-9])`, "g");
+const TATSAMA_ORD_RE = new RegExp(`(?<![০-৯0-9])(${D}{1,2})(ম|য়|র্থ|ষ্ঠ|শ)(?=\\s|$|[।|,?!])`, "g");
 const TOMO_ORD_RE = new RegExp(`(?<![০-৯0-9])(${D}+)তম(?=\\s|$|[।|,?!])`, "g");
-const NEG_NUM_RE = new RegExp(`(?<!\\S)-(${DGROUP})(?=\\s|$|[।|,?!])`, "g");
+const NEG_NUM_RE = new RegExp(`${NEG_BOUNDARY}-(${DGROUP})(?=\\s|$|[।|,?!)\\]}])`, "g");
 const CARDINAL_RE = new RegExp(`(?<![০-৯0-9])(${DGROUP})(?![০-৯0-9])`, "g");
 const DOTTED_ACRONYM_RE = /\b(?:[A-Za-z]\.){2,6}/g;
 const LATIN_BN_HYPHEN_RE = /\b([A-Za-z]{2,})-([\u0980-\u09FF]+)/g;
@@ -663,13 +665,13 @@ export function normalizeText(text: string, options: NormalizationOptions = {}):
   // Stage 3: Currency
   out = out.replace(
     CURR_PREFIX_RE,
-    (_m: string, sym: string, intPart: string, fracPart?: string, scale?: string) =>
-      expandCurrency(sym, intPart, fracPart ?? null, scale ?? null)
+    (_m: string, neg: string | undefined, sym: string, intPart: string, fracPart?: string, scale?: string) =>
+      `${neg ? "মাইনাস " : ""}${expandCurrency(sym, intPart, fracPart ?? null, scale ?? null)}`
   );
   out = out.replace(
     CURR_POSTFIX_RE,
-    (_m: string, intPart: string, fracPart: string | undefined, sym: string) =>
-      expandCurrency(sym, intPart, fracPart ?? null, null)
+    (_m: string, neg: string | undefined, intPart: string, fracPart: string | undefined, sym: string) =>
+      `${neg ? "মাইনাস " : ""}${expandCurrency(sym, intPart, fracPart ?? null, null)}`
   );
 
   // Stage 4: Times, dates, and years
@@ -688,6 +690,13 @@ export function normalizeText(text: string, options: NormalizationOptions = {}):
       return parts.join(" ");
     }
   );
+  out = out.replace(DATE_ISO_RE, (m: string, y: string, _sep: string, mo: string, d: string) => {
+    const yyyy = Number(toAsciiDigits(y));
+    const mm = Number(toAsciiDigits(mo));
+    const dd = Number(toAsciiDigits(d));
+    if (yyyy < 1000 || yyyy > 2999 || mm < 1 || mm > 12 || dd < 1 || dd > 31) return m;
+    return `${ordinalToBangla(dd, "date")} ${MONTH_NAMES[mm]} ${yearToBangla(yyyy, yearCenturyStyle)}`;
+  });
   out = out.replace(DATE_NUM_RE, (m: string, d: string, mo: string, y: string) => {
     const dd = Number(toAsciiDigits(d));
     const mm = Number(toAsciiDigits(mo));
@@ -712,12 +721,13 @@ export function normalizeText(text: string, options: NormalizationOptions = {}):
   });
 
   // Stage 5: Percentages & numeric ranges
-  out = out.replace(PCT_RE, (_m: string, raw: string) => {
+  out = out.replace(PCT_RE, (_m: string, neg: string | undefined, raw: string) => {
+    const prefix = neg ? "মাইনাস " : "";
     if (raw.includes(".")) {
       const [a, b] = raw.split(".");
-      return `${decimalToBangla(a, b)} শতাংশ`;
+      return `${prefix}${decimalToBangla(a, b)} শতাংশ`;
     }
-    return `${numberToBangla(Number(toAsciiDigits(raw).replace(/,/g, "")))} শতাংশ`;
+    return `${prefix}${numberToBangla(Number(toAsciiDigits(raw).replace(/,/g, "")))} শতাংশ`;
   });
   out = out.replace(
     RANGE_RE,
@@ -732,11 +742,15 @@ export function normalizeText(text: string, options: NormalizationOptions = {}):
   out = out.replace(ABBREV_RE, (_m: string, ab: string) => ABBREV_MAP[ab]);
 
   // Stage 8: Decimals & fractions
-  out = out.replace(DECIMAL_RE, (_m: string, a: string, b: string) => decimalToBangla(a, b));
+  out = out.replace(
+    DECIMAL_RE,
+    (_m: string, neg: string | undefined, a: string, b: string) =>
+      `${neg ? "মাইনাস " : ""}${decimalToBangla(a, b)}`
+  );
   out = out.replace(
     FRACTION_RE,
-    (_m: string, a: string, b: string) =>
-      `${numberToBangla(Number(toAsciiDigits(a)))} বাই ${numberToBangla(Number(toAsciiDigits(b)))}`
+    (_m: string, neg: string | undefined, a: string, b: string) =>
+      `${neg ? "মাইনাস " : ""}${numberToBangla(Number(toAsciiDigits(a)))} বাই ${numberToBangla(Number(toAsciiDigits(b)))}`
   );
 
   // Stage 9: Ordinals & unary negatives
@@ -776,7 +790,7 @@ export function normalizeText(text: string, options: NormalizationOptions = {}):
     return !hasComma && clean.length > 12 ? digitsToBangla(clean) : numberToBangla(Number(clean));
   });
 
-  return out.replace(/\s+/g, " ").trim();
+  return canonicalBanglaNfc(out).replace(/\s+/g, " ").trim();
 }
 
 /** Structured wrapper returning input, normalized text, and schema version. */

@@ -193,6 +193,25 @@ class TestBanglaLinguisticStressSuite(unittest.TestCase):
             case_ids = {c["id"] for c in res["cases"]}
             self.assertIn(required_case_id, case_ids, f"Missing anchor case {required_case_id} in {expected_cat}")
 
+    def test_five_fixed_linguistic_bugs_are_hard_passes_without_advisories(self) -> None:
+        report = run_linguistic_stress_suite(REPO_ROOT)
+        by_id = {
+            c["id"]: c
+            for cat in report["categories"].values()
+            for c in cat["cases"]
+        }
+        fixed_ids = (
+            "curr_taka_paisa_ascii",
+            "percentages_fractions_and_negatives",
+            "ordinals_tatsama_and_tomo",
+            "guard_latin_token_deletion_trap",
+            "zwj_canonical_ya_phala_preserved",
+        )
+        for cid in fixed_ids:
+            self.assertIn(cid, by_id, f"Missing fixed regression case {cid}")
+            self.assertTrue(by_id[cid]["passed"], f"Fixed case {cid} failed: {by_id[cid]['observed']}")
+            self.assertIsNone(by_id[cid]["advisory"], f"Fixed case {cid} still carries advisory: {by_id[cid]['advisory']}")
+
     def test_sanitize_finite_strips_non_finite_floats(self) -> None:
         dirty = {
             "ok": 1.25,

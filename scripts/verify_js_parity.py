@@ -45,6 +45,10 @@ VOICE_V2_SENTENCES = [
 NORM_CASES = [
     "১০-১৫",
     "-৪২",
+    "-12.5%",
+    "-42.5",
+    "-৳50",
+    "৳50.75",
     "৳১,২৫,০০০.৫০",
     "৳২.৫ কোটি",
     "ড. মো. করিমের জ্বর ৯৮.৬°F।",
@@ -55,7 +59,7 @@ NORM_CASES = [
     "BBC ও AI-এর COVID-19 meeting",
     "১০:৩০ AM",
     "৮:০০",
-    "১ম ২য় ১০ম ২০শ ২৫তম",
+    "১ম ২য় ৩য় ১০ম ২০শ ২৫তম",
     "৯৮.৬% এবং ৩/৪ অংশ",
     "৫ কিমি ও ১২ কেজি ও ২৫৬ MB",
 ]
@@ -104,6 +108,9 @@ for (const [src, exp] of Object.entries(pyNorm)) {{
   const got = normalizeText(src);
   if (got !== exp) {{
     console.error('NORM MISMATCH:', src, 'EXP:', exp, 'GOT:', got); process.exit(1);
+  }}
+  if (normalizeText(got) !== got) {{
+    console.error('NORM NOT IDEMPOTENT:', src, got); process.exit(1);
   }}
 }}
 const pyVoiceV2 = {json.dumps(py_voice_v2, ensure_ascii=False)};

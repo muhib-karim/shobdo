@@ -339,13 +339,21 @@ def segment_bangla_graphemes(text: str, *, normalize: bool = True) -> list[str]:
             if i < n and s[i] == NUKTA:
                 buf.append(s[i])
                 i += 1
-            # Consume conjunct chain: (HASANTA [ZW_CHAR] CONSONANT)*
-            while i < n and s[i] == HASANTA:
-                buf.append(s[i])
-                i += 1
-                if i < n and s[i] in ZW_CHARS:
+            # Consume conjunct chain: (HASANTA [ZW_CHAR] | ZWJ HASANTA) CONSONANT
+            while i < n:
+                if s[i] == HASANTA:
                     buf.append(s[i])
                     i += 1
+                    if i < n and s[i] in ZW_CHARS:
+                        buf.append(s[i])
+                        i += 1
+                elif s[i] == "\u200d" and i + 1 < n and s[i + 1] == HASANTA:
+                    # Canonical Bengali Ya-phala (e.g. র + ZWJ + ্ + য) places ZWJ before hasanta
+                    buf.append(s[i])
+                    buf.append(s[i + 1])
+                    i += 2
+                else:
+                    break
                 if i < n and s[i] in BENGALI_CONSONANTS:
                     buf.append(s[i])
                     i += 1
@@ -383,6 +391,8 @@ def is_conjunct_position(seq: Sequence[str], idx: int) -> bool:
         if idx > 0 and seq[idx - 1] == HASANTA:
             return True
         if idx + 1 < len(seq) and seq[idx + 1] == HASANTA:
+            return True
+        if idx + 2 < len(seq) and seq[idx + 1] == "\u200d" and seq[idx + 2] == HASANTA:
             return True
     return False
 

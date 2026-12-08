@@ -24,29 +24,30 @@ _D = r"[০-৯0-9]"
 _DGROUP = r"[০-৯0-9]+(?:,[০-৯0-9]+)*"
 
 _CURRENCIES: dict[str, tuple[str, str]] = {
-    "৳": ("টাকা", "পয়সা"),
-    "Tk.": ("টাকা", "পয়সা"),
-    "Tk": ("টাকা", "পয়সা"),
-    "BDT": ("টাকা", "পয়সা"),
-    "₹": ("রুপি", "পয়সা"),
-    "Rs.": ("রুপি", "পয়সা"),
-    "Rs": ("রুপি", "পয়সা"),
+    "৳": ("টাকা", "পয়সা"),
+    "Tk.": ("টাকা", "পয়সা"),
+    "Tk": ("টাকা", "পয়সা"),
+    "BDT": ("টাকা", "পয়সা"),
+    "₹": ("রুপি", "পয়সা"),
+    "Rs.": ("রুপি", "পয়সা"),
+    "Rs": ("রুপি", "পয়সা"),
     "$": ("ডলার", "সেন্ট"),
     "USD": ("ডলার", "সেন্ট"),
     "€": ("ইউরো", "সেন্ট"),
     "£": ("পাউন্ড", "পেন্স"),
 }
-_SCALE_WORDS = ("কোটি", "লক্ষ", "লাখ", "হাজার", "মিলিয়ন", "বিলিয়ন")
+_SCALE_WORDS = ("কোটি", "লক্ষ", "লাখ", "হাজার", "মিলিয়ন", "বিলিয়ন")
+_NEG_BOUNDARY = r"(?<![^\s(\[{])"
 
 _PHONE_BD_RE = re.compile(r"(?<!\d)(\+?(?:৮৮|88))?(?:০১|01)[৩-৯3-9][০-৯0-9]{2}[-\s]?[০-৯0-9]{6}(?!\d)")
 _PHONE_INTL_RE = re.compile(r"(?<!\S)\+([০-৯0-9]{1,3})[-\s]?([০-৯0-9]{3,5})[-\s]?([০-৯0-9]{4,8})(?!\d)")
 _PHONE_ZERO_LONG_RE = re.compile(r"(?<!\d)(?:০|0)[০-৯0-9]{9,14}(?!\d)")
 
 _CURR_PREFIX_RE = re.compile(
-    r"(৳|₹|\$|€|£|Tk\.|Tk|BDT|Rs\.|Rs|USD)\s*(" + _DGROUP + r")(?:\.(" + _D + r"+))?(?:\s*(কোটি|লক্ষ|লাখ|হাজার|মিলিয়ন|বিলিয়ন))?"
+    r"(" + _NEG_BOUNDARY + r"-)?(৳|₹|\$|€|£|Tk\.|Tk|BDT|Rs\.|Rs|USD)\s*(" + _DGROUP + r")(?:\.(" + _D + r"+))?(?:\s*(কোটি|লক্ষ|লাখ|হাজার|মিলিয়ন|বিলিয়ন))?"
 )
 _CURR_POSTFIX_RE = re.compile(
-    r"(" + _DGROUP + r")(?:\.(" + _D + r"+))?\s*(৳|BDT|USD)(?!\w)"
+    r"(" + _NEG_BOUNDARY + r"-)?(" + _DGROUP + r")(?:\.(" + _D + r"+))?\s*(৳|BDT|USD)(?!\w)"
 )
 
 _TIME_RE = re.compile(r"(?<!\d)(" + _D + r"{1,2}):(" + _D + r"{2})(?::(" + _D + r"{2}))?(?:\s*(AM|PM|am|pm))?(?![০-৯0-9A-Za-z])")
@@ -59,11 +60,11 @@ _MONTH_PATTERN = "|".join(sorted(ALL_MONTH_WORDS, key=len, reverse=True))
 _YEAR_AFTER_MONTH_RE = re.compile(r"(" + _MONTH_PATTERN + r")\s+(" + _D + r"{4})(?!\d)")
 _YEAR_BEFORE_SAL_RE = re.compile(r"(?<!\d)(" + _D + r"{4})\s+(সাল|সালে|সালের|খ্রি\.|খ্রিষ্টাব্দ)")
 
-_PCT_RE = re.compile(r"(" + _DGROUP + r"(?:\." + _D + r"+)?)\s*%")
+_PCT_RE = re.compile(r"(" + _NEG_BOUNDARY + r"-)?(" + _DGROUP + r"(?:\." + _D + r"+)?)\s*%")
 _RANGE_RE = re.compile(r"(?<![\d+A-Za-z])(" + _D + r"+)[-–](" + _D + r"+)(?![\dA-Za-z])")
 
 _UNITS: tuple[tuple[str, str], ...] = (
-    ("°সে", "ডিগ্রি সেলসিয়াস"), ("°C", "ডিগ্রি সেলসিয়াস"), ("°F", "ডিগ্রি ফারেনহাইট"),
+    ("°সে", "ডিগ্রি সেলসিয়াস"), ("°C", "ডিগ্রি সেলসিয়াস"), ("°F", "ডিগ্রি ফারেনহাইট"),
     ("°ফা", "ডিগ্রি ফারেনহাইট"), ("°", "ডিগ্রি"),
     ("কি.মি.", "কিলোমিটার"), ("কিমি", "কিলোমিটার"), ("km", "কিলোমিটার"),
     ("কে.জি.", "কিলোগ্রাম"), ("কেজি", "কিলোগ্রাম"), ("kg", "কিলোগ্রাম"),
@@ -87,8 +88,8 @@ _ABBREVS: tuple[tuple[str, str], ...] = (
     ("অধ্যা.", "অধ্যাপক"),
     ("ক্যাপ্ট.", "ক্যাপ্টেন"),
     ("অ্যাড.", "অ্যাডভোকেট"),
-    ("ইঞ্জি.", "ইঞ্জিনিয়ার"),
-    ("ব্রি.", "ব্রিগেডিয়ার"),
+    ("ইঞ্জি.", "ইঞ্জিনিয়ার"),
+    ("ব্রি.", "ব্রিগেডিয়ার"),
     ("খ্রি.", "খ্রিষ্টাব্দ"),
     ("প্রো.", "প্রফেসর"),
     ("ডা.", "ডাক্তার"),
@@ -106,11 +107,11 @@ _ABBREV_RE = re.compile(
 )
 _ABBREV_MAP = dict(_ABBREVS)
 
-_DECIMAL_RE = re.compile(r"(?<!\d)(" + _DGROUP + r")\.(" + _D + r"+)(?!\d)")
-_FRACTION_RE = re.compile(r"(?<!\d)(" + _D + r"+)/(" + _D + r"+)(?!\d)")
-_TATSAMA_ORD_RE = re.compile(r"(?<!\d)(" + _D + r"{1,2})(ম|য়|র্থ|ষ্ঠ|শ)(?=\s|$|[।|,?!])")
+_DECIMAL_RE = re.compile(r"(" + _NEG_BOUNDARY + r"-)?(?<!\d)(" + _DGROUP + r")\.(" + _D + r"+)(?!\d)")
+_FRACTION_RE = re.compile(r"(" + _NEG_BOUNDARY + r"-)?(?<!\d)(" + _D + r"+)/(" + _D + r"+)(?!\d)")
+_TATSAMA_ORD_RE = re.compile(r"(?<!\d)(" + _D + r"{1,2})(ম|য়|র্থ|ষ্ঠ|শ)(?=\s|$|[।|,?!])")
 _TOMO_ORD_RE = re.compile(r"(?<!\d)(" + _D + r"+)তম(?=\s|$|[।|,?!])")
-_NEG_NUM_RE = re.compile(r"(?<!\S)-(" + _DGROUP + r")(?=\s|$|[।|,?!])")
+_NEG_NUM_RE = re.compile(r"(?<![^\s(\[{])-(" + _DGROUP + r")(?=\s|$|[।|,?!)\]}])")
 _GROUPED_OR_CARDINAL_RE = re.compile(r"(?<!\d)(" + _DGROUP + r")(?!\d)")
 
 
@@ -121,12 +122,17 @@ class NormOptions:
     preserve_sentence_punct: bool = True
 
 
-def _stage1_unicode(text: str) -> str:
-    if not text.isascii():
-        text = unicodedata.normalize("NFC", text)
+def _compose_nukta(text: str) -> str:
+    if "\u09bc" in text:
         for src, dst in _NUKTA_COMPOSE:
             if src in text:
                 text = text.replace(src, dst)
+    return text
+
+
+def _stage1_unicode(text: str) -> str:
+    if not text.isascii():
+        text = _compose_nukta(unicodedata.normalize("NFC", text))
     text = text.replace("।।", "॥").replace("||", "॥")
     if _ZWJ in text or _ZWNJ in text:
         text = text.replace(_RY_SEQ, "\uE000").replace(_ZWJ, "").replace(_ZWNJ, "").replace("\uE000", _RY_SEQ)
@@ -170,13 +176,15 @@ def normalize_text(text: str, opts: NormOptions = NormOptions(), trace: list[dic
 
     # Stage 3: Currency
     def _curr_pre(m: re.Match) -> str:
-        rep = _expand_currency(m.group(1), m.group(2), m.group(3), m.group(4))
+        prefix = "মাইনাস " if m.group(1) else ""
+        rep = prefix + _expand_currency(m.group(2), m.group(3), m.group(4), m.group(5))
         if trace is not None:
             trace.append({"stage": "currency", "src": m.group(0), "dst": rep})
         return rep
 
     def _curr_post(m: re.Match) -> str:
-        rep = _expand_currency(m.group(3), m.group(1), m.group(2), None)
+        prefix = "মাইনাস " if m.group(1) else ""
+        rep = prefix + _expand_currency(m.group(4), m.group(2), m.group(3), None)
         if trace is not None:
             trace.append({"stage": "currency", "src": m.group(0), "dst": rep})
         return rep
@@ -259,13 +267,14 @@ def normalize_text(text: str, opts: NormOptions = NormOptions(), trace: list[dic
 
     # Stage 5: Percentages & Numeric Ranges
     def _pct_sub(m: re.Match) -> str:
-        raw = m.group(1)
+        prefix = "মাইনাস " if m.group(1) else ""
+        raw = m.group(2)
         if "." in raw:
             a, b = raw.split(".", 1)
             num = decimal_to_bangla(a, b)
         else:
             num = number_to_bangla(int(to_ascii_digits(raw).replace(",", "")))
-        rep = f"{num} শতাংশ"
+        rep = f"{prefix}{num} শতাংশ"
         if trace is not None:
             trace.append({"stage": "percent", "src": m.group(0), "dst": rep})
         return rep
@@ -300,14 +309,16 @@ def normalize_text(text: str, opts: NormOptions = NormOptions(), trace: list[dic
 
     # Stage 8: Decimals & Fractions
     def _dec_sub(m: re.Match) -> str:
-        rep = decimal_to_bangla(m.group(1), m.group(2))
+        prefix = "মাইনাস " if m.group(1) else ""
+        rep = prefix + decimal_to_bangla(m.group(2), m.group(3))
         if trace is not None:
             trace.append({"stage": "decimal", "src": m.group(0), "dst": rep})
         return rep
 
     def _frac_sub(m: re.Match) -> str:
-        a, b = int(to_ascii_digits(m.group(1))), int(to_ascii_digits(m.group(2)))
-        rep = f"{number_to_bangla(a)} বাই {number_to_bangla(b)}"
+        prefix = "মাইনাস " if m.group(1) else ""
+        a, b = int(to_ascii_digits(m.group(2))), int(to_ascii_digits(m.group(3)))
+        rep = f"{prefix}{number_to_bangla(a)} বাই {number_to_bangla(b)}"
         if trace is not None:
             trace.append({"stage": "fraction", "src": m.group(0), "dst": rep})
         return rep
@@ -361,4 +372,4 @@ def normalize_text(text: str, opts: NormOptions = NormOptions(), trace: list[dic
         return rep
 
     out = _GROUPED_OR_CARDINAL_RE.sub(_card_sub, out)
-    return " ".join(out.split())
+    return " ".join(_compose_nukta(out).split())

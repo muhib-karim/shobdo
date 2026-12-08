@@ -7,6 +7,7 @@ const DEPENDENT_MARKS = new Set("\u09bc\u09be\u09bf\u09c0\u09c1\u09c2\u09c3\u09c
 const KAR_SIGNS = new Set("\u09be\u09bf\u09c0\u09c1\u09c2\u09c3\u09c7\u09c8\u09cb\u09cc\u09d7");
 const HASANTA = "\u09cd";
 const SPECIAL_TAG_RE = /<[a-z][a-z0-9_]{0,15}>|\[[A-Za-z][A-Za-z0-9_-]{1,20}\]/g;
+const AUTHENTIC_LATIN_TOKEN_RE = /(?<![A-Za-z\u0980-\u09ff])[A-Za-z]{2,}(?![A-Za-z\u0980-\u09ff])/g;
 const ALPHA_RE = /^\p{L}$/u;
 
 export const CALIBRATED_DEFAULTS = Object.freeze({
@@ -209,6 +210,63 @@ export function hasSpuriousScriptSwitch(rawNorm, fixedNorm, maxSpuriousLatinRati
   return false;
 }
 
+function extractLatinTokens(text) {
+  const stripped = text.replace(SPECIAL_TAG_RE, " ");
+  return (stripped.match(AUTHENTIC_LATIN_TOKEN_RE) || []).map((tok) => tok.toLowerCase());
+}
+
+export function hasDeletedLatinToken(rawNorm, fixedNorm) {
+  const rawTokens = extractLatinTokens(rawNorm);
+  if (!rawTokens.length) return false;
+  const fixedTokens = extractLatinTokens(fixedNorm);
+  if (!fixedTokens.length) return true;
+
+  const fixedCounts = new Map();
+  for (const tok of fixedTokens) {
+    fixedCounts.set(tok, (fixedCounts.get(tok) || 0) + 1);
+  }
+  const unmatchedRaw = [];
+  for (const tok of rawTokens) {
+    const cnt = fixedCounts.get(tok) || 0;
+    if (cnt > 0) fixedCounts.set(tok, cnt - 1);
+    else unmatchedRaw.push(tok);
+  }
+  if (!unmatchedRaw.length) return false;
+
+  const unmatchedFixed = [];
+  for (const tok of fixedTokens) {
+    const cnt = fixedCounts.get(tok) || 0;
+    if (cnt > 0) {
+      unmatchedFixed.push(tok);
+      fixedCounts.set(tok, cnt - 1);
+    }
+  }
+  if (!unmatchedFixed.length) return true;
+
+  // Allow hyphen/space merge or split of identical Latin letter streams (e.g. Wi-Fi <-> WiFi)
+  if (unmatchedRaw.join("") === unmatchedFixed.join("")) return false;
+
+  // Allow close spelling repairs on an existing Latin token (<=2 edits and <=40% of token length)
+  const usedFixed = new Uint8Array(unmatchedFixed.length);
+  for (const rTok of unmatchedRaw) {
+    let bestIdx = -1;
+    let bestDist = 1e9;
+    for (let j = 0; j < unmatchedFixed.length; j++) {
+      if (usedFixed[j]) continue;
+      const fTok = unmatchedFixed[j];
+      const d = levenshtein(rTok, fTok);
+      const maxLen = Math.max(rTok.length, fTok.length);
+      if (d <= 2 && d * 5 <= maxLen * 2 && d < bestDist) {
+        bestDist = d;
+        bestIdx = j;
+      }
+    }
+    if (bestIdx < 0) return true;
+    usedFixed[bestIdx] = 1;
+  }
+  return false;
+}
+
 function makeDecision(text, accepted, bypassed, reason, editRatio, lengthRatio, confidence) {
   return Object.freeze({
     text,
@@ -295,6 +353,9 @@ export class CalibratedRepairGuard {
     }
     if (hasSpuriousScriptSwitch(rawNorm, fixedNorm, this.maxSpuriousLatinRatio)) {
       return makeDecision(rawText, false, false, "spurious_script_switch", round6(editRatio), round6(lengthRatio), confidence);
+    }
+    if (hasDeletedLatinToken(rawNorm, fixedNorm)) {
+      return makeDecision(rawText, false, false, "latin_token_deleted", round6(editRatio), round6(lengthRatio), confidence);
     }
     if (this.requireValidNfc && isValidBengaliNfc(rawNorm) && !isValidBengaliNfc(fixedNorm)) {
       return makeDecision(rawText, false, false, "invalid_bengali_nfc", round6(editRatio), round6(lengthRatio), confidence);

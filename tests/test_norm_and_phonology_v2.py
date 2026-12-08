@@ -77,7 +77,12 @@ def test_09_hyphen_compound_vs_range_vs_negative():
     p = phonemize("মা-বাবা", rules="v2", normalize=True)
     assert SP in p.symbols and "," not in p.symbols
     assert normalize_text("১০-১৫") == "দশ থেকে পনেরো"
-    assert normalize_text("-৪২") == "মাইনাস বিয়াল্লিশ"
+    assert normalize_text("-৪২") == "মাইনাস বিয়াল্লিশ"
+    assert normalize_text("-12.5%") == "মাইনাস বারো দশমিক পাঁচ শতাংশ"
+    assert normalize_text("-42.5") == "মাইনাস বিয়াল্লিশ দশমিক পাঁচ"
+    assert normalize_text("-৳50") == "মাইনাস পঞ্চাশ টাকা"
+    assert normalize_text("২য়") == "দ্বিতীয়"
+    assert normalize_text("৩য়") == "তৃতীয়"
 
 
 def test_10_taka_indian_grouping_and_paisa():
@@ -85,7 +90,11 @@ def test_10_taka_indian_grouping_and_paisa():
     from shobdo_voice.text import DANDA, phonemize
 
     norm = normalize_text("৳১,২৫,০০০.৫০")
-    assert norm == "এক লক্ষ পঁচিশ হাজার টাকা পঞ্চাশ পয়সা"
+    assert norm == "এক লক্ষ পঁচিশ হাজার টাকা পঞ্চাশ পয়সা"
+    assert normalize_text(norm) == norm
+    taka_50_75 = normalize_text("৳50.75")
+    assert taka_50_75 == "পঞ্চাশ টাকা পঁচাত্তর পয়সা"
+    assert normalize_text(taka_50_75) == taka_50_75
     p = phonemize("৳১,২৫,০০০.৫০", rules="v2", normalize=True)
     assert "," not in p.symbols and DANDA not in p.symbols and not p.unknown
 
@@ -95,7 +104,7 @@ def test_11_abbreviation_decimal_unit_and_trailing_danda():
     from shobdo_voice.text import DANDA, phonemize
 
     src = "ড. মো. করিমের জ্বর ৯৮.৬°F।"
-    exp = "ডক্টর মোহাম্মদ করিমের জ্বর আটানব্বই দশমিক ছয় ডিগ্রি ফারেনহাইট।"
+    exp = "ডক্টর মোহাম্মদ করিমের জ্বর আটানব্বই দশমিক ছয় ডিগ্রি ফারেনহাইট।"
     assert normalize_text(src) == exp
     p = phonemize(src, rules="v2", normalize=True)
     assert p.symbols.count(DANDA) == 1
@@ -125,7 +134,7 @@ def test_14_phone_vs_koti_bilingual_and_legacy_normalize_false():
     from shobdo_voice.text import UNK, phonemize
 
     phone = normalize_text("+৮৮০১৭১২-৩৪৫৬৭৮")
-    assert phone == "প্লাস আট আট শূন্য এক সাত এক দুই তিন চার পাঁচ ছয় সাত আট"
+    assert phone == "প্লাস আট আট শূন্য এক সাত এক দুই তিন চার পাঁচ ছয় সাত আট"
     assert normalize_text("১,০০,০০,০০,০০০") == "একশো কোটি"
 
     bilingual = normalize_text("BBC ও AI-এর COVID-19 meeting")
@@ -189,6 +198,12 @@ def test_15_append_only_schema_projection_split_and_py_js_parity():
     norm_cases = [
         "১০-১৫",
         "-৪২",
+        "-12.5%",
+        "-42.5",
+        "-৳50",
+        "৳50.75",
+        "২য়",
+        "৩য়",
         "৳১,২৫,০০০.৫০",
         "ড. মো. করিমের জ্বর ৯৮.৬°F।",
         "মোঃ কামাল",

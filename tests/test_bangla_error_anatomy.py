@@ -79,6 +79,8 @@ class TestBanglaNormalizationAndAlignment(unittest.TestCase):
         self.assertEqual(segment_bangla_graphemes("স্বাস্থ্য"), ["স্বা", "স্থ্য"])
         self.assertEqual(segment_bangla_graphemes("ক্ষ্মী"), ["ক্ষ্মী"])
         self.assertEqual(segment_bangla_graphemes("চাঁদ"), ["চাঁ", "দ"])
+        self.assertEqual(segment_bangla_graphemes("র\u200d\u09cdযাব"), ["র\u200d্যা", "ব"])
+        self.assertEqual(segment_bangla_graphemes("র\u200d\u09cdযাংক"), ["র\u200d্যাং", "ক"])
         self.assertEqual(segment_bangla_graphemes(""), [])
 
     def test_parse_dialect_output(self) -> None:

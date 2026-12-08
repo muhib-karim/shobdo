@@ -276,6 +276,14 @@ class TestCalibratedRepairGuard(unittest.TestCase):
         self.assertTrue(dec_mix.accepted)
         self.assertEqual(dec_mix.text, mix_fix)
 
+        # 9. Code-mixed input REJECTS dropping a short Latin token even inside a long sentence (low edit_ratio)
+        long_mix_raw = "আজকে সকালে আমরা সবাই মিলে ঢাকার বড় বড় অফিসে গিয়ে একটি জরুরি PDF ফাইল জমা দিয়ে বাড়ি ফিরে আসব"
+        long_mix_drop = "আজকে সকালে আমরা সবাই মিলে ঢাকার বড় বড় অফিসে গিয়ে একটি জরুরি ফাইল জমা দিয়ে বাড়ি ফিরে আসব"
+        dec_drop = guard.repair(long_mix_raw, lambda _t: long_mix_drop, confidence=0.50)
+        self.assertFalse(dec_drop.accepted)
+        self.assertEqual(dec_drop.reason, "latin_token_deleted")
+        self.assertEqual(dec_drop.text, long_mix_raw)
+
 
 class TestShobdoPipelineWithRepairGuard(unittest.TestCase):
     def test_speech_to_speech_and_image_to_speech_guard_integration(self) -> None:

@@ -804,20 +804,23 @@ def run_south_asian_numbers_currency_dates() -> dict[str, Any]:
     _norm_check("curr_taka_lakh_grouping", "taka_indian_grouping", "৳১,২৫,০০০", exact="এক লক্ষ পঁচিশ হাজার টাকা")
 
     taka_50_75 = normalize_text("৳50.75")
-    taka_adv = (
-        "shobdo_norm/rules.py _CURRENCIES['৳'][1] ('পয়সা') and shobdo_norm/numbers.py lookup tables contain "
-        "decomposed U+09AF+U+09BC after Stage 1, so normalize_text('৳50.75') is not strictly string-idempotent "
-        "(normalize_text(out) != out), though phonemize/Sense/error_anatomy re-compose cleanly."
-        if "\u09bc" in taka_50_75
-        else None
+    taka_50_75_idemp = normalize_text(taka_50_75)
+    taka_has_nukta = "\u09bc" in taka_50_75
+    taka_ok = (
+        taka_50_75 == "পঞ্চাশ টাকা পঁচাত্তর পয়সা"
+        and not taka_has_nukta
+        and taka_50_75_idemp == taka_50_75
+        and _DIGIT_RE.search(taka_50_75) is None
+        and len(phonemize("৳50.75", rules="v2", schema=2, normalize=True).unknown) == 0
     )
-    _norm_check(
+    cases.append(_case(
         "curr_taka_paisa_ascii",
         "taka_decimal_paisa",
         "৳50.75",
-        exact="পঞ্চাশ টাকা পঁচাত্তর পয়সা",
-        advisory=taka_adv,
-    )
+        "Exact composed NFC 'পঞ্চাশ টাকা পঁচাত্তর পয়সা', 0 U+09BC, strictly idempotent normalize_text(out)==out",
+        f"out={taka_50_75!r} idempotent={taka_50_75_idemp == taka_50_75} has_nukta={taka_has_nukta}",
+        taka_ok,
+    ))
 
     _norm_check(
         "curr_taka_postfix_and_bdt",
@@ -888,28 +891,27 @@ def run_south_asian_numbers_currency_dates() -> dict[str, Any]:
         exact="আটটা ত্রিশ, নয়টা এ এম, চৌদ্দটা পাঁচ ত্রিশ সেকেন্ড পি এম",
     )
 
-    # Case 10: Percentages, fractions, negative integer + negative percent ordering probe
-    pct_ok = (
-        normalize_bangla_text(normalize_text("45%")) == normalize_bangla_text("পঁয়তাল্লিশ শতাংশ")
-        and normalize_bangla_text(normalize_text("৯৯.৫%")) == normalize_bangla_text("নিরানব্বই দশমিক পাঁচ শতাংশ")
-        and normalize_text("৩/৪") == "তিন বাই চার"
-        and normalize_bangla_text(normalize_text("-৪২")) == normalize_bangla_text("মাইনাস বিয়াল্লিশ")
-    )
+    # Case 10: Percentages, fractions, negative integers, negative decimals, negative percents & negative currency
     neg_pct_out = normalize_text("-12.5%")
-    neg_pct_adv = (
-        "shobdo_norm/rules.py runs Stage 5 (_PCT_RE) and Stage 8 (_DECIMAL_RE) before Stage 9 (_NEG_NUM_RE), "
-        f"leaving a leading literal hyphen on '-12.5%' -> {neg_pct_out!r} instead of 'মাইনাস ...'."
-        if neg_pct_out.startswith("-")
-        else None
+    neg_dec_out = normalize_text("-42.5")
+    neg_curr_out = normalize_text("-৳50")
+    pct_ok = (
+        normalize_text("45%") == "পঁয়তাল্লিশ শতাংশ"
+        and normalize_text("৯৯.৫%") == "নিরানব্বই দশমিক পাঁচ শতাংশ"
+        and normalize_text("৩/৪") == "তিন বাই চার"
+        and normalize_text("-৪২") == "মাইনাস বিয়াল্লিশ"
+        and neg_pct_out == "মাইনাস বারো দশমিক পাঁচ শতাংশ"
+        and neg_dec_out == "মাইনাস বিয়াল্লিশ দশমিক পাঁচ"
+        and neg_curr_out == "মাইনাস পঞ্চাশ টাকা"
+        and all(normalize_text(v) == v and "\u09bc" not in v and _DIGIT_RE.search(v) is None for v in (neg_pct_out, neg_dec_out, neg_curr_out))
     )
     cases.append(_case(
         "percentages_fractions_and_negatives",
         "percent_fraction_negative",
-        "45%, ৯৯.৫%, ৩/৪, -৪২, -12.5%",
-        "Percentages, fractions, and negative integers expand cleanly with 0 remaining digits",
-        f"neg_pct={neg_pct_out!r}",
-        pct_ok and ("শতাংশ" in neg_pct_out) and (_DIGIT_RE.search(neg_pct_out) is None),
-        advisory=neg_pct_adv,
+        "45%, ৯৯.৫%, ৩/৪, -৪২, -12.5%, -42.5, -৳50",
+        "All percentages, fractions, negative integers/decimals/percents/currency emit 'মাইনাস' with 0 dangling '-' or digits",
+        f"neg_pct={neg_pct_out!r} neg_dec={neg_dec_out!r} neg_curr={neg_curr_out!r}",
+        pct_ok,
     ))
 
     _norm_check(
@@ -947,7 +949,7 @@ def run_south_asian_numbers_currency_dates() -> dict[str, Any]:
     hon_out = normalize_text(hon_src)
     hon_ph = phonemize(hon_src, rules="v2", schema=2, normalize=True)
     ok_hon = (
-        all(w in hon_out for w in ("ডক্টর", "মোহাম্মদ", "ডাক্তার", "অধ্যাপক", "ইঞ্জিনিয়ার", "বিশেষ দ্রষ্টব্য", "পৃষ্ঠা বারো", "খ্রিষ্টপূর্ব"))
+        all(w in hon_out for w in ("ডক্টর", "মোহাম্মদ", "ডাক্তার", "অধ্যাপক", "ইঞ্জিনিয়ার", "বিশেষ দ্রষ্টব্য", "পৃষ্ঠা বারো", "খ্রিষ্টপূর্ব"))
         and hon_ph.symbols.count(DANDA) == 1
         and hon_ph.symbols[-2] == DANDA
         and len(hon_ph.unknown) == 0
@@ -961,30 +963,28 @@ def run_south_asian_numbers_currency_dates() -> dict[str, Any]:
         ok_hon,
     ))
 
-    # Case 15: Tatsama & -tomo ordinals + decomposed-nukta regex bug probe on ২য়/৩য়
+    # Case 15: Tatsama & -tomo ordinals including composed ২য়/৩য় and strict idempotency
+    ord_2nd = normalize_text("২য়")
+    ord_3rd = normalize_text("৩য়")
     ord_ok = (
         normalize_text("১ম") == "প্রথম"
+        and ord_2nd == "দ্বিতীয়"
+        and ord_3rd == "তৃতীয়"
+        and normalize_text(ord_2nd) == ord_2nd
+        and normalize_text(ord_3rd) == ord_3rd
         and normalize_text("৪র্থ") == "চতুর্থ"
         and normalize_text("৬ষ্ঠ") == "ষষ্ঠ"
         and normalize_text("২৫তম") == "পঁচিশতম"
-    )
-    ord_2nd = normalize_text("২য়")
-    ord_3rd = normalize_text("৩য়")
-    ord_adv = (
-        "REAL BUG in shobdo_norm/rules.py line 111 (_TATSAMA_ORD_RE): suffix 'য়' in the regex uses decomposed "
-        "U+09AF+U+09BC while Stage 1 already composed input to U+09DF, so normalize_text('২য়') returns "
-        f"{ord_2nd!r} (expected 'দ্বিতীয়') and normalize_text('৩য়') returns {ord_3rd!r} (expected 'তৃতীয়')."
-        if normalize_bangla_text(ord_2nd) != normalize_bangla_text("দ্বিতীয়")
-        else None
+        and "\u09bc" not in ord_2nd
+        and "\u09bc" not in ord_3rd
     )
     cases.append(_case(
         "ordinals_tatsama_and_tomo",
         "bengali_ordinals",
-        "১ম, ৪র্থ, ৬ষ্ঠ, ২৫তম + probe ২য়, ৩য়",
-        "১ম/৪র্থ/৬ষ্ঠ/২৫তম expand accurately and ২য়/৩য় produce 0 digits without crashing",
+        "১ম, ২য়, ৩য়, ৪র্থ, ৬ষ্ঠ, ২৫তম",
+        "All tatsama and -tomo ordinals expand accurately (২য়=='দ্বিতীয়', ৩য়=='তৃতীয়') and are strictly idempotent",
         f"2nd={ord_2nd!r} 3rd={ord_3rd!r}",
-        ord_ok and _DIGIT_RE.search(ord_2nd) is None and _DIGIT_RE.search(ord_3rd) is None,
-        advisory=ord_adv,
+        ord_ok,
     ))
 
     _norm_check(
@@ -1475,7 +1475,7 @@ def run_repair_guard_hallucination_traps() -> dict[str, Any]:
         ok9,
     ))
 
-    # Case 10: Latin token deletion / Bengali transliteration overwrite trap
+    # Case 10: Latin token deletion / Bengali transliteration overwrite trap (including long-sentence short 'PDF')
     raw_lat1 = "আমার office এ আজকে meeting আছে"
     d_lat_del1 = g_cal.repair(raw_lat1, lambda _t: "আমার এ আজকে meeting আছে", confidence=0.50)
     raw_lat2 = "আমার office এ কাজ"
@@ -1483,27 +1483,25 @@ def run_repair_guard_hallucination_traps() -> dict[str, Any]:
     raw_lat_long = "আজকে সকালে আমরা সবাই মিলে ঢাকার বড় বড় অফিসে গিয়ে একটি জরুরি PDF ফাইল জমা দিয়ে বাড়ি ফিরে আসব"
     cand_lat_long = "আজকে সকালে আমরা সবাই মিলে ঢাকার বড় বড় অফিসে গিয়ে একটি জরুরি ফাইল জমা দিয়ে বাড়ি ফিরে আসব"
     d_lat_long = g_cal.repair(raw_lat_long, lambda _t: cand_lat_long, confidence=0.50)
-    lat_adv = (
-        "EDGE GAP in shobdo/pipeline.py (_has_spurious_script_switch): short Latin token deletion ('PDF', 3 chars) "
-        f"inside a 91-char code-mixed sentence has edit_ratio={d_lat_long.edit_ratio} <= 0.08 and is currently "
-        "accepted because _has_spurious_script_switch checks Latin insertion into pure Bengali, not Latin deletion when r_lat > 0."
-        if d_lat_long.accepted
-        else None
-    )
+    raw_lat_typo = "আজকের deeliveery-এর সময় সকাল দশটা"
+    d_lat_typo = g_asr.repair(raw_lat_typo, lambda _t: "আজকের delivery-এর সময় সকাল দশটা", confidence=0.55)
     ok10 = (
         not d_lat_del1.accepted
         and d_lat_del1.text == raw_lat1
         and not d_lat_del2.accepted
         and d_lat_del2.text == raw_lat2
+        and not d_lat_long.accepted
+        and d_lat_long.text == raw_lat_long
+        and d_lat_long.reason == "latin_token_deleted"
+        and d_lat_typo.accepted
     )
     cases.append(_case(
         "guard_latin_token_deletion_trap",
         "latin_token_deletion",
-        "Delete/overwrite 'office' + long-sentence 'PDF' deletion probe",
-        "Short/medium Latin token deletion/overwrite rejected preserving 'office'",
-        f"del1=({d_lat_del1.accepted},{d_lat_del1.reason}) del2=({d_lat_del2.accepted},{d_lat_del2.reason}) long_pdf={d_lat_long.accepted}",
+        "Delete/overwrite 'office' + 91-char 'PDF' deletion + typo repair 'deeliveery'->'delivery'",
+        "All authentic Latin deletions/overwrites rejected (incl. 91-char 'PDF' -> latin_token_deleted); typo fix accepted",
+        f"del1=({d_lat_del1.accepted},{d_lat_del1.reason}) del2=({d_lat_del2.accepted},{d_lat_del2.reason}) long_pdf=({d_lat_long.accepted},{d_lat_long.reason}) typo={d_lat_typo.accepted}",
         ok10,
-        advisory=lat_adv,
     ))
 
     # Case 11: Spurious script switches & leaked control/region tags
@@ -2111,33 +2109,27 @@ def run_unicode_control_zwj_adversarial(repo_root: Path) -> dict[str, Any]:
         ok1,
     ))
 
-    # Case 2: Canonical Ya-phala (র + ZWJ + ্ + য) preserved + error_anatomy grapheme probe
+    # Case 2: Canonical Ya-phala (র + ZWJ + ্ + য) preserved + exact single-akshara grapheme clustering
     ry_s = "র\u200d\u09cdযাব ও র\u200d\u09cdযাংক"
     ry_norm = normalize_text(ry_s)
     ry_ph = phonemize(ry_s, rules="v2", schema=2, normalize=True)
     ry_segs = segment_bangla_graphemes("র\u200d\u09cdযাব")
-    ry_adv = (
-        "EDGE GAP in shobdo_interp/error_anatomy.py (segment_bangla_graphemes): canonical Ya-phala "
-        f"'র+ZWJ+্+য+া' places ZWJ before hasanta, causing split into {ry_segs!r} with standalone '্' "
-        "(concatenation remains lossless)."
-        if "\u09cd" in ry_segs
-        else None
-    )
     ok2 = (
         ry_norm == ry_s
         and "r" in ry_ph.symbols
         and "y" in ry_ph.symbols
         and len(ry_ph.unknown) == 0
+        and ry_segs == ["র\u200d্যা", "ব"]
+        and "\u09cd" not in ry_segs
         and "".join(ry_segs) == normalize_bangla_text("র\u200d\u09cdযাব")
     )
     cases.append(_case(
         "zwj_canonical_ya_phala_preserved",
         "canonical_ry_zwj",
         repr(ry_s),
-        "Preserves canonical র+ZWJ+্+য through shobdo_norm and emits /r y/ with 0 <unk>",
+        "Preserves canonical র+ZWJ+্+য through shobdo_norm, emits /r y/ with 0 <unk>, segments as ['র\\u200d্যা', 'ব']",
         f"syms={ry_ph.symbols} grapheme_segs={ry_segs}",
         ok2,
-        advisory=ry_adv,
     ))
 
     # Case 3: Khanda-ta ৎ (U+09CE) coda semantics across Voice, Sense, and Error Anatomy

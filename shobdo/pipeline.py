@@ -15,6 +15,7 @@ from shobdo_read.vocab import is_valid_bengali_nfc
 
 _DEPENDENT_MARKS = frozenset("\u09bc\u09be\u09bf\u09c0\u09c1\u09c2\u09c3\u09c7\u09c8\u09cb\u09cc\u09cd\u09d7")
 _SPECIAL_TAG_RE = re.compile(r"<[a-z][a-z0-9_]{0,15}>|\[[A-Za-z][A-Za-z0-9_-]{1,20}\]")
+_AUTHENTIC_LATIN_TOKEN_RE = re.compile(r"(?<![A-Za-z\u0980-\u09ff])[A-Za-z]{2,}(?![A-Za-z\u0980-\u09ff])")
 
 
 def _normalize_nfc_bangla(text: str) -> str:
@@ -157,6 +158,60 @@ def _has_spurious_script_switch(raw_norm: str, fixed_norm: str, max_spurious_lat
     return False
 
 
+def _extract_latin_tokens(text: str) -> list[str]:
+    stripped = _SPECIAL_TAG_RE.sub(" ", text)
+    return [tok.lower() for tok in _AUTHENTIC_LATIN_TOKEN_RE.findall(stripped)]
+
+
+def _has_deleted_latin_token(raw_norm: str, fixed_norm: str) -> bool:
+    raw_tokens = _extract_latin_tokens(raw_norm)
+    if not raw_tokens:
+        return False
+    fixed_tokens = _extract_latin_tokens(fixed_norm)
+    if not fixed_tokens:
+        return True
+
+    fixed_counts = Counter(fixed_tokens)
+    unmatched_raw: list[str] = []
+    for tok in raw_tokens:
+        if fixed_counts.get(tok, 0) > 0:
+            fixed_counts[tok] -= 1
+        else:
+            unmatched_raw.append(tok)
+    if not unmatched_raw:
+        return False
+
+    unmatched_fixed: list[str] = []
+    for tok in fixed_tokens:
+        if fixed_counts.get(tok, 0) > 0:
+            unmatched_fixed.append(tok)
+            fixed_counts[tok] -= 1
+    if not unmatched_fixed:
+        return True
+
+    # Allow hyphen/space merge or split of identical Latin letter streams (e.g. Wi-Fi <-> WiFi)
+    if "".join(unmatched_raw) == "".join(unmatched_fixed):
+        return False
+
+    # Allow close spelling repairs on an existing Latin token (<=2 edits and <=40% of token length)
+    used_fixed = [False] * len(unmatched_fixed)
+    for r_tok in unmatched_raw:
+        best_idx = -1
+        best_dist = 10**9
+        for j, f_tok in enumerate(unmatched_fixed):
+            if used_fixed[j]:
+                continue
+            d = _levenshtein(r_tok, f_tok)
+            max_len = max(len(r_tok), len(f_tok))
+            if d <= 2 and d * 5 <= max_len * 2 and d < best_dist:
+                best_dist = d
+                best_idx = j
+        if best_idx < 0:
+            return True
+        used_fixed[best_idx] = True
+    return False
+
+
 @dataclass(frozen=True)
 class RepairDecision:
     """Outcome of CalibratedRepairGuard evaluation for a single transcript/line."""
@@ -238,6 +293,8 @@ class CalibratedRepairGuard:
             return RepairDecision(raw_text, False, False, "degenerate_repetition", round(edit_ratio, 6), round(length_ratio, 6), confidence)
         if _has_spurious_script_switch(raw_norm, fixed_norm, max_spurious_latin_ratio=self.max_spurious_latin_ratio):
             return RepairDecision(raw_text, False, False, "spurious_script_switch", round(edit_ratio, 6), round(length_ratio, 6), confidence)
+        if _has_deleted_latin_token(raw_norm, fixed_norm):
+            return RepairDecision(raw_text, False, False, "latin_token_deleted", round(edit_ratio, 6), round(length_ratio, 6), confidence)
         if self.require_valid_nfc and is_valid_bengali_nfc(raw_norm) and not is_valid_bengali_nfc(fixed_norm):
             return RepairDecision(raw_text, False, False, "invalid_bengali_nfc", round(edit_ratio, 6), round(length_ratio, 6), confidence)
         if length_ratio < self.min_length_ratio or length_ratio > self.max_length_ratio:
