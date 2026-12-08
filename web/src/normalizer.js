@@ -45,6 +45,7 @@ const ZWJ = "\u200d";
 const ZWNJ = "\u200c";
 const HASANTA = "\u09cd";
 const RY_SEQ = "র" + ZWJ + HASANTA + "য";
+const INVISIBLE_CONTROL_RE = /[\ufeff\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
 export function toAsciiDigits(s) {
   return s.replace(/[০-৯]/g, (d) => String(d.charCodeAt(0) - 0x09e6));
@@ -264,8 +265,8 @@ const ALNUM_SPLIT_RE = /(?<![A-Za-z০-৯0-9])([A-Za-z]+)-?([0-9০-৯]+)(?![A
 const LATIN_TOKEN_RE = /\b[A-Za-z]+\b/g;
 
 export function normalizeText(text, { expandLatin = true, yearCenturyStyle = true } = {}, trace = null) {
-  // Stage 1: Unicode & nukta normalization
-  let out = composeNukta(text.normalize("NFC"));
+  // Stage 1: Unicode, bidi/zero-width control sanitization & nukta normalization (preserving র‍্য)
+  let out = composeNukta(String(text ?? "").replace(INVISIBLE_CONTROL_RE, "").normalize("NFC"));
   out = out.replace(/।।/g, "॥").replace(/\|\|/g, "॥");
   if (out.includes(ZWJ) || out.includes(ZWNJ)) {
     out = out.replaceAll(RY_SEQ, "\uE000").replaceAll(ZWJ, "").replaceAll(ZWNJ, "").replaceAll("\uE000", RY_SEQ);

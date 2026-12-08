@@ -2154,22 +2154,22 @@ def run_unicode_control_zwj_adversarial(repo_root: Path) -> dict[str, Any]:
         ok3,
     ))
 
-    # Case 4: RTL bidi overrides & isolates (\u202e, \u202c, \u2066, \u2069, \u200e, \u200f)
+    # Case 4: RTL bidi overrides & isolates (\u202a-\u202e, \u2066-\u2069, \u200e, \u200f) stripped cleanly in Stage 1
     bidi_s = "\u202eবাংলাদেশ\u202c \u2066ঢাকা\u2069 \u200eকলকাতা\u200f"
     bidi_norm = normalize_text(bidi_s)
+    bidi_ry_norm = normalize_text("\u202eর\u200d\u09cdযাব\u202c \u2066বাংলা\u200bদেশ\u2069")
     bidi_ph = phonemize(bidi_s, rules="v2", schema=2, normalize=True)
     validate_schema_ids(bidi_ph.ids, expected_schema=2)
     bidi_s_ids, bidi_s_feats = encode_source(bidi_s, "<fix>", schema=2)
     bidi_lm = lm.score(bidi_s)
     bidi_ea = align_bangla_sequences(bidi_s, bidi_s)
-    bidi_adv = (
-        "EDGE NOTE: shobdo_norm/rules.py Stage 1 does not strip Unicode bidi override/isolate controls "
-        "(U+202E/U+202C/U+2066/U+2069/U+200E/U+200F); downstream Voice/Sense degrade them safely to <unk>."
-        if "\u202e" in bidi_norm
-        else None
-    )
+    bidi_controls = "\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
     ok4 = (
-        "b" in bidi_ph.symbols
+        bidi_norm == "বাংলাদেশ ঢাকা কলকাতা"
+        and all(ctrl not in bidi_norm for ctrl in bidi_controls)
+        and bidi_ry_norm == "র\u200d\u09cdযাব বাংলাদেশ"
+        and len(bidi_ph.unknown) == 0
+        and "b" in bidi_ph.symbols
         and "k" in bidi_ph.symbols
         and all(0 <= i < VOCAB_SIZE_V2 for i in bidi_s_ids)
         and all(len(f) == FEATURE_DIM and all(v in (0.0, 1.0) for v in f) for f in bidi_s_feats)
@@ -2180,10 +2180,9 @@ def run_unicode_control_zwj_adversarial(repo_root: Path) -> dict[str, Any]:
         "rtl_bidi_override_resilience",
         "rtl_bidi_controls",
         repr(bidi_s),
-        "All 5 deterministic engines handle bidi controls safely with valid IDs and finite scores",
-        f"ph_len={len(bidi_ph.ids)} ph_unk={len(bidi_ph.unknown)} lm={bidi_lm:.3f}",
+        "Stage 1 strips all bidi overrides/isolates while preserving র+ZWJ+্+য; 0 <unk> in Voice and finite/valid across all 5 engines",
+        f"norm={bidi_norm!r} ph_len={len(bidi_ph.ids)} ph_unk={len(bidi_ph.unknown)} lm={bidi_lm:.3f}",
         ok4,
-        advisory=bidi_adv,
     ))
 
     # Case 5: Zero-width space, BOM & NBSP resilience
@@ -2193,8 +2192,12 @@ def run_unicode_control_zwj_adversarial(repo_root: Path) -> dict[str, Any]:
     validate_schema_ids(zwsp_ph.ids, expected_schema=2)
     zwsp_ids, zwsp_feats = encode_source(zwsp_s, "<fix>", schema=2)
     ok5 = (
-        "\u00a0" not in zwsp_norm
+        zwsp_norm == "বাংলাদেশ সুন্দর"
+        and "\ufeff" not in zwsp_norm
+        and "\u200b" not in zwsp_norm
+        and "\u00a0" not in zwsp_norm
         and " " in zwsp_norm
+        and len(zwsp_ph.unknown) == 0
         and len(zwsp_ph.ids) > 5
         and all(0 <= i < VOCAB_SIZE_V2 for i in zwsp_ids)
         and all(all(v in (0.0, 1.0) for v in f) for f in zwsp_feats)
@@ -2203,8 +2206,8 @@ def run_unicode_control_zwj_adversarial(repo_root: Path) -> dict[str, Any]:
         "zwsp_bom_nbsp_resilience",
         "zwsp_bom_nbsp",
         repr(zwsp_s),
-        "NBSP normalized to ASCII space; BOM/ZWSP handled safely across Voice and Sense",
-        f"norm={zwsp_norm!r} ph_len={len(zwsp_ph.ids)}",
+        "Stage 1 strips BOM/ZWSP and normalizes NBSP to ASCII space -> 'বাংলাদেশ সুন্দর' with 0 <unk>",
+        f"norm={zwsp_norm!r} ph_len={len(zwsp_ph.ids)} ph_unk={len(zwsp_ph.unknown)}",
         ok5,
     ))
 
@@ -2227,7 +2230,7 @@ def run_unicode_control_zwj_adversarial(repo_root: Path) -> dict[str, Any]:
         ok6,
     ))
 
-    # Case 7: Combining Bengali matra (aa-kar) flood (40x U+09BE)
+    # Case 7: Combining Bengali matra (aa-kar) flood (40x U+09BE) & consecutive duplicate kar NFC rejection
     t_f2 = time.perf_counter()
     flood_kar = "ক" + ("\u09be" * 40) + "ল"
     f2_ph = phonemize(flood_kar, rules="v2", schema=2, normalize=True)
@@ -2235,28 +2238,29 @@ def run_unicode_control_zwj_adversarial(repo_root: Path) -> dict[str, Any]:
     f2_seg = segment_bangla_graphemes(flood_kar)
     f2_guard = CalibratedRepairGuard.for_asr().evaluate_rewrite("কল", flood_kar, confidence=0.50)
     f2_nfc_valid = is_valid_bengali_nfc("ক\u09be\u09beল")
+    f2_nfc_flood = is_valid_bengali_nfc(flood_kar)
+    f2_nfc_ik = is_valid_bengali_nfc("ক\u09bf\u09bf")
+    f2_nfc_legit = is_valid_bengali_nfc("কোথায় নৌকা গড়ো")
+    f2_route = CalibratedRepairGuard.for_ocr().should_route("ক\u09be\u09beল", confidence=0.99)
     f2_ms = (time.perf_counter() - t_f2) * 1000.0
-    kar_adv = (
-        "EDGE GAP in shobdo_read/vocab.py (is_valid_bengali_nfc): returns True on duplicate consecutive vowel-sign "
-        "kars ('ক\\u09be\\u09beল') because only leading kars and double hasanta are checked (CalibratedRepairGuard "
-        "does catch newly introduced double kars during rewrite)."
-        if f2_nfc_valid
-        else None
-    )
     ok7 = (
         f2_ms < 250.0
         and "".join(f2_seg) == normalize_bangla_text(flood_kar)
         and not f2_guard.accepted
         and f2_guard.reason == "degenerate_repetition"
+        and (f2_nfc_valid is False)
+        and (f2_nfc_flood is False)
+        and (f2_nfc_ik is False)
+        and (f2_nfc_legit is True)
+        and (f2_route is True)
     )
     cases.append(_case(
         "combining_matra_kar_flood",
         "matra_flood_u09be",
         "ক + 40*U+09BE + ল",
-        "Linear-time, valid Voice IDs, lossless grapheme concat, blocked by RepairGuard",
-        f"elapsed_ms={f2_ms:.2f} guard={f2_guard.reason} nfc_dup_kar={f2_nfc_valid}",
+        "Linear-time, valid Voice IDs, lossless grapheme concat, blocked by RepairGuard, is_valid_bengali_nfc rejects duplicate kars & forces Sense routing at conf=0.99",
+        f"elapsed_ms={f2_ms:.2f} guard={f2_guard.reason} nfc_dup_kar={f2_nfc_valid} forced_route={f2_route}",
         ok7,
-        advisory=kar_adv,
     ))
 
     # Case 8: Combining hasanta flood (40x U+09CD)

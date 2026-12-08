@@ -211,7 +211,15 @@ def test_15_append_only_schema_projection_split_and_py_js_parity():
         "+৮৮০১৭১২-৩৪৫৬৭৮",
         "১,০০,০০,০০,০০০",
         "BBC ও AI-এর COVID-19 meeting",
+        "\u202eবাংলাদেশ\u202c \u2066ঢাকা\u2069 \u200eকলকাতা\u200f",
+        "\ufeffবাংলা\u200bদেশ\u00a0সুন্দর",
+        "\u202a\u202b\u202dর\u200d\u09cdযাব\u202c \u2067\u2068আ\u200cমি\u2069",
     ]
+    assert normalize_text("\u202eবাংলাদেশ\u202c \u2066ঢাকা\u2069 \u200eকলকাতা\u200f") == "বাংলাদেশ ঢাকা কলকাতা"
+    assert normalize_text("\ufeffবাংলা\u200bদেশ\u00a0সুন্দর") == "বাংলাদেশ সুন্দর"
+    assert normalize_text("\u202a\u202b\u202dর\u200d\u09cdযাব\u202c \u2067\u2068আ\u200cমি\u2069") == "র\u200d\u09cdযাব আমি"
+    bidi_ph = phonemize("\u202eবাংলাদেশ\u202c \u2066ঢাকা\u2069 \u200eকলকাতা\u200f", rules="v2", schema=2, normalize=True)
+    assert not bidi_ph.unknown
     v2_cases = [
         "বিপরীত অপরাধী আশাহত প্রসারিত সংসদীয়।",
         "করছি বলছি করেছি দেখেছি দেখা নজরুল।",
@@ -219,6 +227,7 @@ def test_15_append_only_schema_projection_split_and_py_js_parity():
         "আফশোস মুখ লাভ ভারতসচিব মা-বাবা।",
         "ড. মো. করিমের জ্বর ৯৮.৬°F।",
         "BBC ও AI-এর COVID-19 meeting।",
+        "\u202eবাংলাদেশ\u202c \u2066র\u200d\u09cdযাব\u2069।",
     ]
     py_norm = {s: normalize_text(s) for s in norm_cases}
     py_v2 = {
@@ -231,10 +240,14 @@ def test_15_append_only_schema_projection_split_and_py_js_parity():
     js = f"""
 import {{ normalizeText }} from './web/src/normalizer.js';
 import {{ phonemize }} from './web/src/phonology.js';
+import {{ normalizeText as normalizeTextTs }} from './packages/phonology/src/index.ts';
 const pyNorm = {json.dumps(py_norm, ensure_ascii=False)};
 for (const [src, exp] of Object.entries(pyNorm)) {{
   const got = normalizeText(src);
   if (got !== exp) {{ console.error('NORM MISMATCH:', src, 'EXP:', exp, 'GOT:', got); process.exit(1); }}
+  const gotTs = normalizeTextTs(src);
+  if (gotTs !== exp) {{ console.error('TS NORM MISMATCH:', src, 'EXP:', exp, 'GOT:', gotTs); process.exit(1); }}
+  if (normalizeText(got) !== got || normalizeTextTs(gotTs) !== gotTs) {{ console.error('NORM NOT IDEMPOTENT:', src); process.exit(1); }}
 }}
 const pyV2 = {json.dumps(py_v2, ensure_ascii=False)};
 for (const [src, exp] of Object.entries(pyV2)) {{

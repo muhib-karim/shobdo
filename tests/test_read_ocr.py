@@ -73,15 +73,58 @@ def test_read_vocab_nfc_kar_validation_and_confidence_gate():
     assert len(OFL_BENGALI_FONTS) == 12
     assert canonicalize_ocr_label("বা\u09a1\u09bcি ক্ষৌ স্ত্রী") == "বা\u09dcি ক্ষৌ স্ত্রী"
 
-    # Valid NFC vs illegal dangling kar/virama
+    # Valid NFC vs illegal dangling kar/virama and consecutive duplicate vowel-sign kars
     assert is_valid_bengali_nfc("বিজ্ঞান ও শিক্ষা") is True
+    assert is_valid_bengali_nfc("কোথায় নৌকা গড়ো") is True  # legitimate NFC two-part vowels
+    assert is_valid_bengali_nfc("ক\u09c7\u09beল") is True  # distinct non-identical kars (e-kar + aa-kar)
+    assert is_valid_bengali_nfc("ক\u09c7\u09d7ল") is True  # distinct non-identical kars (e-kar + au-length-mark)
     assert is_valid_bengali_nfc("\u09bfবাংলা") is False  # leading dangling kar
     assert is_valid_bengali_nfc("বা\u09cd\u09cdলা") is False  # double hasanta
+    for dup_kar in ("ক\u09be\u09beল", "ক\u09bf\u09bf", "ক\u09c1\u09c1", "ক\u09c2\u09c2", "ক\u09c4\u09c4", "ক\u09cb\u09cb", "ক\u09cc\u09cc", "ক\u09d7\u09d7"):
+        assert is_valid_bengali_nfc(dup_kar) is False, f"Duplicate kar must fail NFC check: {dup_kar!r}"
 
     # Confidence gate: >=0.92 & valid NFC bypasses Sense <fix>; <0.92 or invalid NFC triggers <fix>
     assert should_route_to_sense_fix("বিজ্ঞান ও শিক্ষা", mean_conf=0.96) is False
     assert should_route_to_sense_fix("বিজ্ঞান ও শিক্ষা", mean_conf=0.84) is True
     assert should_route_to_sense_fix("\u09bfবাংলা", mean_conf=0.99) is True
+    assert should_route_to_sense_fix("ক\u09be\u09beল", mean_conf=0.99) is True
+
+    # 1:1 Py <-> JS parity for isValidBengaliNfc and shouldRouteToSenseFix across read_postprocess.js & repair_guard.js
+    nfc_probes = [
+        ("বিজ্ঞান ও শিক্ষা", True),
+        ("কোথায় নৌকা গড়ো", True),
+        ("ক\u09c7\u09beল", True),
+        ("ক\u09c7\u09d7ল", True),
+        ("", False),
+        ("\u09bfবাংলা", False),
+        ("\u09cdবাংলা", False),
+        ("বা\u09cd\u09cdলা", False),
+        ("ক\u09be\u09beল", False),
+        ("ক\u09bf\u09bf", False),
+        ("ক\u09c1\u09c1", False),
+        ("ক\u09c4\u09c4", False),
+        ("ক\u09cb\u09cb", False),
+        ("ক\u09cc\u09cc", False),
+        ("ক\u09d7\u09d7", False),
+    ]
+    js_nfc = f"""
+import {{ isValidBengaliNfc as readNfc, shouldRouteToSenseFix }} from './web/src/read_postprocess.js';
+import {{ isValidBengaliNfc as guardNfc, CalibratedRepairGuard }} from './web/src/repair_guard.js';
+const probes = {json.dumps(nfc_probes, ensure_ascii=False)};
+const guard = CalibratedRepairGuard.forOcr();
+for (const [text, expected] of probes) {{
+  if (readNfc(text) !== expected) {{ console.error('read_postprocess NFC mismatch:', JSON.stringify(text)); process.exit(1); }}
+  if (guardNfc(text) !== expected) {{ console.error('repair_guard NFC mismatch:', JSON.stringify(text)); process.exit(1); }}
+  if (text.trim()) {{
+    const expRoute = !expected;
+    if (shouldRouteToSenseFix(text, 0.99) !== expRoute) {{ console.error('shouldRouteToSenseFix mismatch:', JSON.stringify(text)); process.exit(1); }}
+    if (guard.shouldRoute(text, 0.99) !== expRoute) {{ console.error('guard.shouldRoute mismatch:', JSON.stringify(text)); process.exit(1); }}
+  }}
+}}
+console.log('READ NFC PARITY OK');
+"""
+    nfc_res = subprocess.run(["node", "--input-type=module", "-e", js_nfc], cwd=str(REPO_ROOT), capture_output=True, text=True)
+    assert nfc_res.returncode == 0, f"Read/Guard JS NFC parity failed:\n{nfc_res.stdout}\n{nfc_res.stderr}"
 
     # Anisotropic unclip expands height more than width (preserving upper/lower Bangla diacritics)
     ux0, uy0, ux1, uy1 = unclip_box_anisotropic((100.0, 100.0, 200.0, 120.0), unclip_x=1.4, unclip_y=1.9)

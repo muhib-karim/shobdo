@@ -87,6 +87,8 @@ class TestBanglaLinguisticStressSuite(unittest.TestCase):
         self.assertEqual(report["cases_failed"], 0)
         self.assertEqual(report["cases_skipped"], 0)
         self.assertEqual(report["pass_rate_pct"], 100.0)
+        self.assertEqual(report["advisories_count"], 0, f"Unexpected open advisories: {report['advisories']}")
+        self.assertEqual(report["advisories"], [])
 
         seen_ids: set[str] = set()
         sum_cases = 0
@@ -143,6 +145,8 @@ class TestBanglaLinguisticStressSuite(unittest.TestCase):
         self.assertGreaterEqual(data["cases_total"], 100)
         self.assertEqual(data["cases_failed"], 0)
         self.assertEqual(data["cases_skipped"], 0)
+        self.assertEqual(data["advisories_count"], 0)
+        self.assertEqual(data["advisories"], [])
         self.assertEqual(data["categories_total"], 10)
         self.assertEqual(tuple(data["categories"].keys()), EXPECTED_CATEGORIES)
 
@@ -206,7 +210,11 @@ class TestBanglaLinguisticStressSuite(unittest.TestCase):
             "ordinals_tatsama_and_tomo",
             "guard_latin_token_deletion_trap",
             "zwj_canonical_ya_phala_preserved",
+            "rtl_bidi_override_resilience",
+            "zwsp_bom_nbsp_resilience",
+            "combining_matra_kar_flood",
         )
+        self.assertEqual(report["advisories_count"], 0, f"Expected 0 open advisories, got: {report['advisories']}")
         for cid in fixed_ids:
             self.assertIn(cid, by_id, f"Missing fixed regression case {cid}")
             self.assertTrue(by_id[cid]["passed"], f"Fixed case {cid} failed: {by_id[cid]['observed']}")

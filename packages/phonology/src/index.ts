@@ -403,6 +403,7 @@ const ALL_MONTHS: readonly string[] = [
 const ZWJ = "\u200d";
 const ZWNJ = "\u200c";
 const RY_SEQ = "র\u200d\u09cdয";
+const INVISIBLE_CONTROL_RE = /[\ufeff\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
 const CURRENCIES: Readonly<Record<string, readonly [string, string]>> = Object.freeze({
   "৳": ["টাকা", "পয়সা"], "Tk.": ["টাকা", "পয়সা"], "Tk": ["টাকা", "পয়সা"], "BDT": ["টাকা", "পয়সা"],
@@ -649,8 +650,8 @@ export function normalizeText(text: string, options: NormalizationOptions = {}):
   const expandLatin = options.expandLatin ?? true;
   const yearCenturyStyle = options.yearCenturyStyle ?? true;
 
-  // Stage 1: Unicode NFC, nukta recomposition, double danda, and ZWJ/ZWNJ sanitization preserving র‍্য
-  let out = canonicalBanglaNfc(text);
+  // Stage 1: Unicode NFC, invisible/bidi control stripping, nukta recomposition, double danda, and ZWJ/ZWNJ sanitization preserving র‍্য
+  let out = canonicalBanglaNfc(String(text ?? "").replace(INVISIBLE_CONTROL_RE, ""));
   out = out.replace(/।।/g, "॥").replace(/\|\|/g, "॥");
   if (out.includes(ZWJ) || out.includes(ZWNJ)) {
     out = out.replaceAll(RY_SEQ, "\uE000").replaceAll(ZWJ, "").replaceAll(ZWNJ, "").replaceAll("\uE000", RY_SEQ);

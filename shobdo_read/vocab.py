@@ -12,7 +12,7 @@ READ_VOCAB_SIZE = len(READ_SYMBOLS)
 READ_CHAR_TO_ID = {ch: i for i, ch in enumerate(READ_SYMBOLS)}
 BLANK_ID = 0
 
-_KAR_SIGNS = frozenset("\u09be\u09bf\u09c0\u09c1\u09c2\u09c3\u09c7\u09c8\u09cb\u09cc\u09d7")
+_KAR_SIGNS = frozenset("\u09be\u09bf\u09c0\u09c1\u09c2\u09c3\u09c4\u09c7\u09c8\u09cb\u09cc\u09d7")
 _HASANTA = "\u09cd"
 
 
@@ -24,7 +24,7 @@ def normalize_ocr_nfc(text: str) -> str:
 
 
 def is_valid_bengali_nfc(text: str) -> bool:
-    """Reject illegal dangling vowel-signs (kar), repeated virama/hasanta, or empty strings."""
+    """Reject illegal dangling vowel-signs (kar), repeated virama/hasanta, duplicate kars, or empty strings."""
     s = text.strip()
     if not s:
         return False
@@ -33,6 +33,11 @@ def is_valid_bengali_nfc(text: str) -> bool:
     for tok in s.split():
         if tok[0] in _KAR_SIGNS or tok[0] == _HASANTA:
             return False
+        prev = ""
+        for ch in tok:
+            if ch == prev and ch in _KAR_SIGNS:
+                return False
+            prev = ch
     return True
 
 

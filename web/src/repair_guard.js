@@ -4,7 +4,7 @@
  */
 
 const DEPENDENT_MARKS = new Set("\u09bc\u09be\u09bf\u09c0\u09c1\u09c2\u09c3\u09c7\u09c8\u09cb\u09cc\u09cd\u09d7");
-const KAR_SIGNS = new Set("\u09be\u09bf\u09c0\u09c1\u09c2\u09c3\u09c7\u09c8\u09cb\u09cc\u09d7");
+const KAR_SIGNS = new Set("\u09be\u09bf\u09c0\u09c1\u09c2\u09c3\u09c4\u09c7\u09c8\u09cb\u09cc\u09d7");
 const HASANTA = "\u09cd";
 const SPECIAL_TAG_RE = /<[a-z][a-z0-9_]{0,15}>|\[[A-Za-z][A-Za-z0-9_-]{1,20}\]/g;
 const AUTHENTIC_LATIN_TOKEN_RE = /(?<![A-Za-z\u0980-\u09ff])[A-Za-z]{2,}(?![A-Za-z\u0980-\u09ff])/g;
@@ -43,6 +43,11 @@ export function isValidBengaliNfc(text) {
   if (!s || s.includes(HASANTA + HASANTA)) return false;
   for (const tok of s.split(/\s+/)) {
     if (KAR_SIGNS.has(tok[0]) || tok[0] === HASANTA) return false;
+    let prev = "";
+    for (const ch of tok) {
+      if (ch === prev && KAR_SIGNS.has(ch)) return false;
+      prev = ch;
+    }
   }
   return true;
 }

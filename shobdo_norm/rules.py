@@ -20,6 +20,7 @@ from .numbers import (
 
 _NUKTA_COMPOSE = (("\u09a1\u09bc", "\u09dc"), ("\u09a2\u09bc", "\u09dd"), ("\u09af\u09bc", "\u09df"))
 _ZWJ, _ZWNJ, _RY_SEQ = "\u200d", "\u200c", "র\u200d\u09cdয"
+_INVISIBLE_CONTROL_RE = re.compile(r"[\ufeff\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 _D = r"[০-৯0-9]"
 _DGROUP = r"[০-৯0-9]+(?:,[০-৯0-9]+)*"
 
@@ -132,6 +133,7 @@ def _compose_nukta(text: str) -> str:
 
 def _stage1_unicode(text: str) -> str:
     if not text.isascii():
+        text = _INVISIBLE_CONTROL_RE.sub("", text)
         text = _compose_nukta(unicodedata.normalize("NFC", text))
     text = text.replace("।।", "॥").replace("||", "॥")
     if _ZWJ in text or _ZWNJ in text:

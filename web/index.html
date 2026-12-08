@@ -140,7 +140,16 @@
           </div>
         </div>
         <div class="studio-panel" id="panel-ear" role="tabpanel" aria-labelledby="tab-ear">
-          <p class="panel-lead">Offline 16 kHz cache-aware streaming Bangla and Banglish ASR (Shobdo Ear v1.2 FC22, 23.31 MB Selective INT8, 16.59% SUBAK.KO Beam-8 CER) running locally with windowed-sinc FIR resampling and 320 ms streaming chunks.</p>
+          <p class="panel-lead">Offline 16 kHz cache-aware streaming Bangla and Banglish ASR (Shobdo Ear v1.3 FC22, 23.31 MB Selective INT8, 10.90% BD / 9.49% IN Beam-8 CER, 9.33 ms/chunk) with optional 259 KB N-Best LM rescoring (lw=0.10, wb=0.20) and 320 ms streaming chunks.</p>
+          <div class="controls-row">
+            <div class="control-group">
+              <label class="slider-wrap" for="ear-lm-toggle">
+                <input id="ear-lm-toggle" type="checkbox" data-lm-url="./models/shobdo-ear-lm-v1.json" data-lm-weight="0.10" data-word-bonus="0.20" />
+                <span>N-Best LM Rescore (259 KB)</span>
+              </label>
+              <span id="ear-lm-badge" class="ar-badge ar-badge-baseline">LM off (Beam-8 acoustic)</span>
+            </div>
+          </div>
           <div class="action-bar">
             <button id="ear-mic-btn" class="btn-primary" type="button">Start local microphone</button>
             <input id="ear-file-input" type="file" accept="audio/*" aria-label="Upload Bengali audio clip for offline transcription" />
@@ -150,30 +159,45 @@
             <div id="ear-transcript" class="sense-result-main">Live Bangla and Banglish transcripts stream locally here.</div>
             <div class="sense-meta-row">
               <span id="ear-metrics" class="tabular"></span>
-              <div class="control-group"><button id="ear-to-sense-btn" class="link-action" type="button" hidden>Polish in Sense &lt;fix&gt;</button></div>
+              <div class="control-group"><button id="ear-to-sense-btn" class="link-action" type="button" hidden>Guarded Polish in Sense &lt;fix&gt;</button></div>
+            </div>
+            <div class="sense-meta-row" id="ear-guard-bar" hidden>
+              <span id="ear-guard-badge" class="ar-badge ar-badge-baseline" data-guard-status="ready">Guard: tau=0.60, rho=0.08</span>
+              <span id="ear-guard-reason" class="status-line">CalibratedRepairGuard (tau=0.60, rho=0.08) ready for Ear-&gt;Sense &lt;fix&gt;</span>
             </div>
           </div>
         </div>
         <div class="studio-panel" id="panel-read" role="tabpanel" aria-labelledby="tab-read">
-          <p class="panel-lead">Offline Bangla OCR (Shobdo Read v2.0: DBNet-Lite + SVTR-LCNet CTC, 6.19 MB INT8, 2.14% printed CER / 19.27% handwritten CER) with anisotropic diacritic unclipping, strict 16 MP / 10 MB memory caps, and confidence-gated Sense repair.</p>
+          <p class="panel-lead">Offline Bangla OCR (Shobdo Read v2.1: DBNet-Lite + SVTR-LCNet CTC, 6.19 MB INT8, 2.02% Printed / 7.33% Wild Cam CER, 154.6 ms/page) with anisotropic diacritic unclipping, strict 16 MP / 10 MB memory caps, and CalibratedRepairGuard (tau=0.60, rho=0.08) gated Sense repair.</p>
           <div class="action-bar" id="read-dropzone" tabindex="0" aria-label="Drop or paste a Bengali document image">
             <input id="read-file-input" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Upload Bengali document image" />
             <span id="read-status" class="status-line">Upload, paste (Ctrl+V / Cmd+V), or drag-and-drop a Bengali document image (max 16 MP / 10 MB)</span>
           </div>
           <canvas id="read-preview-canvas" width="480" height="120" style="max-width:100%;border:1px solid var(--border);border-radius:8px;margin-bottom:0.75rem;" hidden></canvas>
           <div id="read-output-box" class="sense-output-area">Upload or paste an image above to extract canonical NFC Bangla locally.</div>
+          <div class="sense-meta-row" id="read-guard-bar" hidden>
+            <span id="read-guard-badge" class="ar-badge ar-badge-baseline" data-guard-status="ready">Guard: tau=0.60, rho=0.08</span>
+            <span id="read-guard-reason" class="status-line">CalibratedRepairGuard (tau=0.60, rho=0.08) active on Read-&gt;Sense &lt;fix&gt;</span>
+          </div>
           <div class="action-bar"><button id="read-speak-btn" class="link-action" type="button" hidden>Send extracted Bangla to Voice</button></div>
         </div>
         <div class="studio-panel" id="panel-pipeline" role="tabpanel" aria-labelledby="tab-pipeline">
-          <p class="panel-lead">Unified offline multimodal DAG pipelines chaining Normalizer, Ear, Read, Sense, and streaming Voice with zero cloud telemetry and full abort cancellation.</p>
+          <p class="panel-lead">Unified offline multimodal DAG pipelines chaining Normalizer, Ear v1.3, Read v2.1, CalibratedRepairGuard (tau=0.60, rho=0.08) gated Sense, and streaming Voice with zero cloud telemetry and full abort cancellation.</p>
           <div class="controls-row">
             <div class="control-group">
               <span class="field-label">Workflow</span>
               <div class="segmented" role="group" aria-label="Multimodal pipeline preset">
-                <button type="button" data-pipeline-preset="dialect_translator" aria-pressed="true">Dialect Translator (Sense + Voice)</button>
-                <button type="button" data-pipeline-preset="document_reader" aria-pressed="false">Document Reader (Norm + Sense + Voice)</button>
+                <button type="button" data-pipeline-preset="dialect_translator" aria-pressed="true">Dialect Translator (Ear-&gt;Sense + Voice)</button>
+                <button type="button" data-pipeline-preset="document_reader" aria-pressed="false">Document Reader (Read-&gt;Sense &lt;fix&gt; + Voice)</button>
                 <button type="button" data-pipeline-preset="audiobook_reader" aria-pressed="false">Long-Form Audiobook (Norm + Chunker + Voice)</button>
               </div>
+            </div>
+            <div class="control-group">
+              <label class="slider-wrap" for="pipeline-conf">
+                <span>Upstream conf</span>
+                <input id="pipeline-conf" type="range" min="0.00" max="1.00" step="0.05" value="0.55" aria-label="Upstream OCR or ASR confidence for CalibratedRepairGuard" />
+                <span id="pipeline-conf-val" class="tabular">0.55</span>
+              </label>
             </div>
           </div>
           <textarea id="pipeline-input" class="input-area" rows="3" spellcheck="false" aria-label="Input text for multimodal pipeline">afne kila asoin? ড. মো. করিম ১৬ই ডিসেম্বর ১৯৭১ সালে ১,২৫,০০০ টাকা দান করেন।</textarea>
@@ -181,6 +205,10 @@
             <button id="pipeline-run-btn" class="btn-primary" type="button">Run pipeline locally</button>
             <button id="pipeline-cancel-btn" class="link-action" type="button" hidden>Cancel</button>
             <span id="pipeline-status" class="status-line">All 4 modalities execute locally with fail-closed SHA-256 verification.</span>
+          </div>
+          <div class="sense-meta-row" id="pipeline-guard-bar">
+            <span id="pipeline-guard-badge" class="ar-badge ar-badge-baseline" data-guard-status="ready">Guard: tau=0.60, rho=0.08</span>
+            <span id="pipeline-guard-reason" class="status-line">CalibratedRepairGuard (tau=0.60, rho=0.08): conf &gt;= 0.60 triggers high_confidence_bypass; conf &lt; 0.60 gates Sense &lt;fix&gt; (accepted / abstained)</span>
           </div>
           <div id="pipeline-stages-box" class="sense-output-area" hidden></div>
           <div id="pipeline-audio-wrap" class="audio-controls" hidden><audio id="pipeline-audio" controls></audio></div>
@@ -230,8 +258,8 @@
             <div class="ledger-item"><div class="ledger-value" id="ledger-voice-speed">...</div><div class="ledger-label" id="ledger-voice-speed-lbl">1-thread CPU synthesis speed</div></div>
             <div class="ledger-item"><div class="ledger-value" id="ledger-sense-size">...</div><div class="ledger-label" id="ledger-sense-size-lbl">Shobdo Sense split INT8 size</div></div>
             <div class="ledger-item"><div class="ledger-value" id="ledger-sense-vash">...</div><div class="ledger-label" id="ledger-sense-vash-lbl">Vashantor 5-region dialect ID</div></div>
-            <div class="ledger-item"><div class="ledger-value" id="ledger-ear-cer">...</div><div class="ledger-label" id="ledger-ear-cer-lbl">Shobdo Ear v1.2 streaming ASR</div></div>
-            <div class="ledger-item"><div class="ledger-value" id="ledger-read-cer">...</div><div class="ledger-label" id="ledger-read-cer-lbl">Shobdo Read v2.0 Bangla OCR</div></div>
+            <div class="ledger-item"><div class="ledger-value" id="ledger-ear-cer">...</div><div class="ledger-label" id="ledger-ear-cer-lbl">Shobdo Ear v1.3 streaming ASR (10.90% BD / 9.49% IN, 9.33 ms)</div></div>
+            <div class="ledger-item"><div class="ledger-value" id="ledger-read-cer">...</div><div class="ledger-label" id="ledger-read-cer-lbl">Shobdo Read v2.1 Bangla OCR (2.02% Printed / 7.33% Wild Cam, 154.6 ms)</div></div>
           </div>
         </div>
       </div>
