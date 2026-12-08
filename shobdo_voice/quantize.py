@@ -8,6 +8,7 @@ from pathlib import Path
 _DSP_KEYWORDS = (
     "vocoder", "stft", "istft", "cepstrum", "dirichlet", "pulse",
     "treble", "polish", "analysis", "synthesis", "harmonic", "noise", "flap_gate",
+    "prosody_head", "prosody_projection", "frame_position", "speaker_film", "ap_head",
 )
 
 

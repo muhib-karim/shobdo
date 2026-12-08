@@ -412,7 +412,7 @@ Every chart below is generated deterministically from committed live evaluation 
 
 ## AutoResearch Chronicle
 
-Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard loop (`20` logged GPU experiments in [`autoresearch/results.tsv`](autoresearch/results.tsv)). Every negative `DISCARD` run is kept in the public ledger and analyzed in [`docs/RESEARCH_ATLAS.md`](docs/RESEARCH_ATLAS.md) because each failure directly uncovered a winning architectural invariant.
+Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard loop (`21` logged GPU experiments in [`autoresearch/results.tsv`](autoresearch/results.tsv)). Every negative `DISCARD` run is kept in the public ledger and analyzed in [`docs/RESEARCH_ATLAS.md`](docs/RESEARCH_ATLAS.md) because each failure directly uncovered a winning architectural invariant.
 
 | Track | Active Frontier | Primary Metric | Value | ONNX Size | Status | Breakthrough Summary |
 | :--- | :--- | :--- | ---: | ---: | :---: | :--- |
@@ -422,7 +422,7 @@ Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard
 | `voice` | `EXP-VOICE-001b` | `bangla_asr_per_pct` | **5.00** | `9.95 MB` | **KEEP** | Untruncated (max_new_tokens=440, N=160) Dual-ASR audit of trained Voice v2.0 Safe-INT8 models confirms Pro-A (5.00% PER, bd_female 3.17%) and Lite (6.02% PER) beat human studio speech (10.54%) across all 4 bn-IN & bn-BD voices |
 
 <details>
-<summary><strong>Complete Chronological AutoResearch Ledger (20 Runs Including Negative DISCARD Results)</strong></summary>
+<summary><strong>Complete Chronological AutoResearch Ledger (21 Runs Including Negative DISCARD Results)</strong></summary>
 
 | Exp ID | Track | GPU | Primary Metric | Value | ONNX MB | Decision | Hypothesis / Finding |
 | :--- | :--- | :--- | :--- | ---: | ---: | :---: | :--- |
@@ -446,6 +446,7 @@ Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard
 | `EXP-VOICE-004` | `voice` | `NVIDIA L4` | `bangla_asr_per_pct` | **5.15** | `9.95 MB` | **DISCARD** | NVIDIA L4 pure-speaker d9/d1 (365/388 clips, 9207 Lite / 8522 Pro steps) + RFC-3629 8-state UTF-8 LogitsProcessor + beam-3 loop retry achieved 0 U+FFFD chars across both ASRs (11 loops rescued), cut F0 error 2.15x (1.457->0.679st) & MCD-13 -2.55dB (28.76dB), and set new Lite FP32 (5.52%) & Pro bn-IN (4.86%) records (+0.01pp Pro Safe-INT8 drift), but Pro Safe-INT8 (5.15%) missed 5.00% frontier & Lite INT8 drift (+0.24pp) tripped 0.15pp gate; preserve EXP-VOICE-001b frontier |
 | `EXP-EAR-007` | `ear` | `Tesla T4` | `subakko_stream_int8_cer_pct` | **10.90** | `23.31 MB` | **KEEP** | Ear v1.3 breakthrough: RIR-free (rir_prob=0.0, lr=1.5e-3, spec_aug_start=1200, EMA=0.999) + 93.54h clean-room scale (36 SUBAK shards 76.12h + IndicTTS 18.46h + Ben-10 + 5% Voice v2.0 replay, 0 leakage) + 21500 steps shattered EXP-EAR-004 across all 3 splits: SUBAK 16.59%->10.90% (-5.69pp, 34.3% rel cut; WER 44.61%->29.21%), IndicTTS 12.44%->9.49% (-2.95pp, sub-10%), and zero-shot FLEURS-bn 46.14%->34.05% (-12.09pp) inside 23.31MB (0 ConvInteger, 1.72e-5 parity) |
 | `EXP-SENSE-005` | `sense` | `Tesla T4` | `vashantor_cer_pct` | **21.80** | `48.13 MB` | **DISCARD** | Tesla T4 fallback (4001/12000 Stage-1 cold-start steps + ~1600 Stage-2 real-dominant polish steps, 0 leakage, 48.13MB Pure-INT8, -0.21pp INT8 delta): Strict Vashantor Validation Guard cut val CER 25.40%->22.96% (val reg 84.0%->87.5%) and split-isolated <register> plunged 64.61%->16.58% CER (52.73 BLEU), while Barishal/Mymensingh Loop-2 hit 96.79%/93.05%; step-starved T4 cold-start (21.80% greedy / 19.31% Beam-4) trailed EXP-SENSE-001 (18.17% / 17.35%), motivating A100/L4 full 12k-step run |
+| `EXP-SENSE-006` | `sense` | `NVIDIA L4` | `vashantor_cer_pct` | **19.75** | `48.13 MB` | **DISCARD** | NVIDIA L4 full 10-mode preservation run (stage1_rdrop=0.0 2.1x speed + fixed Stage-2 aux buckets + 2500 real Ear v1.3 <fix> pairs + Validation Guard val_cer=22.58%, 0 leakage, 48.13MB Pure-INT8): set 9 new all-time records across Loop-2 region ID (87.12%), <g2p> (5.44%, -112.5pp), <register> (7.00%, 75.47 BLEU), <roman> (20.35%), <punct> (1.72%), asr_fix (4.70%), code_mix (13.46%, 81.31% En-Pres), banglatlit (14.85%), aksharantar (22.43%), and Vashantor BLEU (47.26) / English gloss chrF++ (32.81 vs 21.14), but strict primary Karpathy gate (Vashantor greedy CER 19.75% vs 18.17%) marks DISCARD to preserve EXP-SENSE-001 frontier |
 
 _See full AutoResearch narrative in [`docs/RESEARCH_ATLAS.md`](docs/RESEARCH_ATLAS.md) and [`docs/AUTORESEARCH_LOG.md`](docs/AUTORESEARCH_LOG.md)._
 

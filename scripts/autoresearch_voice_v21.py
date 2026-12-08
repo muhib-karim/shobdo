@@ -71,6 +71,27 @@ VOICE_PRESETS: dict[str, dict] = {
             "Tail SWA k=5 + UTF-8-constrained Whisper/BanglaASR decoding (max_new_tokens=440) inside 105m"
         ),
     },
+    "exp_voice_005_a100": {
+        "exp_id": "EXP-VOICE-005",
+        "preset": "exp_voice_005_a100",
+        "lite_steps": 18000,
+        "pro_steps": 16000,
+        "target_bd_clips": 0,
+        "min_bd_clips": 200,
+        "preferred_bd_speakers": {"bd_female": "d9", "bd_male": "d1"},
+        "swa_top_k": 5,
+        "swa_start_frac": 0.75,
+        "max_new_tokens": DEFAULT_MAX_NEW_TOKENS,
+        "max_minutes": 190.0,
+        "lite_max_minutes": 90.0,
+        "pro_max_minutes": 95.0,
+        "utf8_constrained_decoding": True,
+        "description": (
+            "Voice v2.1 A100/L4 full-convergence frontier (EXP-VOICE-005): pure single-speaker studio d9/d1 "
+            "(target_bd_clips=0) + full 18k Lite / 16k Pro-A SF+ steps (90m/95m budget) + FP32 prosody/FiLM/DSP Safe-INT8 + "
+            "Tail SWA k=5 + RFC-3629 UTF-8-constrained Dual-ASR (max_new_tokens=440)"
+        ),
+    },
 }
 
 _UTF8_STATE_MIN_BYTES: tuple[int, ...] = (0, 1, 2, 2, 2, 3, 3, 3)

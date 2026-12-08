@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 20,
+  "total_experiments": 21,
   "status_counts": {
     "KEEP": 9,
     "BASELINE": 2,
-    "DISCARD": 9,
+    "DISCARD": 10,
     "CRASH": 0
   },
   "tracks": {
@@ -57,11 +57,11 @@
     },
     "sense": {
       "track": "sense",
-      "total": 4,
+      "total": 5,
       "counts": {
         "KEEP": 1,
         "BASELINE": 1,
-        "DISCARD": 2,
+        "DISCARD": 3,
         "CRASH": 0
       },
       "best": {
@@ -362,6 +362,19 @@
       "onnx_mb": 48.13,
       "status": "DISCARD",
       "description": "Tesla T4 fallback (4001/12000 Stage-1 cold-start steps + ~1600 Stage-2 real-dominant polish steps, 0 leakage, 48.13MB Pure-INT8, -0.21pp INT8 delta): Strict Vashantor Validation Guard cut val CER 25.40%->22.96% (val reg 84.0%->87.5%) and split-isolated <register> plunged 64.61%->16.58% CER (52.73 BLEU), while Barishal/Mymensingh Loop-2 hit 96.79%/93.05%; step-starved T4 cold-start (21.80% greedy / 19.31% Beam-4) trailed EXP-SENSE-001 (18.17% / 17.35%), motivating A100/L4 full 12k-step run"
+    },
+    {
+      "exp_id": "EXP-SENSE-006",
+      "track": "sense",
+      "commit": "dc14246",
+      "gpu": "NVIDIA L4",
+      "budget_s": 14025.7,
+      "primary_metric": "vashantor_cer_pct",
+      "primary_val": 19.75,
+      "secondary_summary": "beam4=19.43%(bleu=48.37);vash_bleu=47.26(+0.51);gloss_chrf2=32.81(+11.67);loop2=87.12%(record,bar=97.59%,chi=94.40%,mym=95.45%,syl=68.18%);punct=1.72%;g2p=5.44%(-112.5pp);roman=20.35%(-50.6pp);register=7.00%(-57.3pp,bleu=75.47);asr_fix=4.70%;code_mix=13.46%(en_pres=81.31%);banglatlit=14.85%;aksharantar=22.43%;leak=0",
+      "onnx_mb": 48.13,
+      "status": "DISCARD",
+      "description": "NVIDIA L4 full 10-mode preservation run (stage1_rdrop=0.0 2.1x speed + fixed Stage-2 aux buckets + 2500 real Ear v1.3 <fix> pairs + Validation Guard val_cer=22.58%, 0 leakage, 48.13MB Pure-INT8): set 9 new all-time records across Loop-2 region ID (87.12%), <g2p> (5.44%, -112.5pp), <register> (7.00%, 75.47 BLEU), <roman> (20.35%), <punct> (1.72%), asr_fix (4.70%), code_mix (13.46%, 81.31% En-Pres), banglatlit (14.85%), aksharantar (22.43%), and Vashantor BLEU (47.26) / English gloss chrF++ (32.81 vs 21.14), but strict primary Karpathy gate (Vashantor greedy CER 19.75% vs 18.17%) marks DISCARD to preserve EXP-SENSE-001 frontier"
     }
   ]
 }
