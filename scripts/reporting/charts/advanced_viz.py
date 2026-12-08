@@ -1067,7 +1067,7 @@ def render_cka_and_scaling_svg(ctx: dict[str, Any]) -> str:
 
     # Axis ticks header
     ax_y = p3y + 60.0
-    lines.append(_txt(bx0 - 8.0, ax_y, "ONNX Model", size=8.5, fill=THEME["muted"], weight=700, anchor="end", family=FONT_MONO))
+    lines.append(_txt(bx0 - 18.0, ax_y, "ONNX Model", size=8.5, fill=THEME["muted"], weight=700, anchor="end", family=FONT_MONO))
     for tick_db in (0, 50, 100, 150):
         tx = _db_x(float(tick_db))
         lines.append(_txt(tx, ax_y, str(tick_db), size=8.4, fill=THEME["muted"], anchor="middle", family=FONT_MONO))
@@ -1112,10 +1112,10 @@ def render_cka_and_scaling_svg(ctx: dict[str, Any]) -> str:
     lines.append(_rect(p3x + 14, iy, p3w - 28, 80, THEME["subcard"], rx=8.0, stroke=THEME["border_hi"], sw=1.0))
     lines.append(_txt(p3x + 24, iy + 18, "Why Safe-INT8 Keeps 6 Voice DSP Nodes in FP32", size=9.6, fill=THEME["voice_soft"], weight=800))
     lines.append(_txt(p3x + 24, iy + 35, f"Voice Lite/Pro peak at {peak_db:.1f} dB ({peak_ratio:.2f}x INT8 ceiling),", size=8.9, fill=THEME["silver"], family=FONT_MONO))
-    sense_enc_db = next((r["max_db"] for r in model_rows if r["key"] == "sense_v2_encoder"), 51.7)
-    read_rec_db = next((r["max_db"] for r in model_rows if r["key"] == "read_v2_rec"), 57.5)
-    ear_db = next((r["max_db"] for r in model_rows if r["key"] == "ear_v12_fc22"), 57.9)
-    lines.append(_txt(p3x + 24, iy + 50, f"vs Sense {sense_enc_db:.1f}, Read {read_rec_db:.1f}, Ear {ear_db:.1f} dB (white = mean).", size=8.5, fill=THEME["silver"], family=FONT_MONO))
+    non_voice_dbs = [r["max_db"] for r in model_rows if not r["key"].startswith("voice_")]
+    nv_min_db = min(non_voice_dbs) if non_voice_dbs else 51.7
+    nv_max_db = max(non_voice_dbs) if non_voice_dbs else 61.9
+    lines.append(_txt(p3x + 24, iy + 50, f"vs {nv_min_db:.1f}-{nv_max_db:.1f} dB across Sense/Read/Ear (white = mean).", size=8.5, fill=THEME["silver"], family=FONT_MONO))
     lines.append(_txt(p3x + 24, iy + 68, f"Roy-Vetterli Effective Rank: {rank_min:.1f}%-{rank_max:.1f}% across all 7 models", size=8.4, fill=THEME["sense_soft"], weight=700, family=FONT_MONO))
 
     # Footer
@@ -1346,7 +1346,8 @@ def _extract_gallery_data(ctx: dict[str, Any]) -> dict[str, Any]:
             fx_ex = (((s2.get("benchmarks") or {}).get("asr_fix") or {}).get("examples") or [{}])[0]
             sense_rows.append({"mode": "<fix>", "meta": f"{s_fix_cer:.2f}% CER", "src": _clean(fx_ex.get("src", "")), "out": _clean(fx_ex.get("hyp", ""))})
 
-    # --- 3. EAR v1.2 ---
+    # --- 3. EAR ---
+    e_rev = str(e1.get("revision") or "v1.3")
     e_mb = _f((e1.get("onnx_export") or {}).get("size_mb"), 23.31)
     e_chunk_ms = _f(e1.get("cpu_1t_chunk_320ms_latency_ms"), 8.44)
     e_cache_mb = _f(e1.get("cache_ram_mb"), 1.01)
@@ -1384,14 +1385,20 @@ def _extract_gallery_data(ctx: dict[str, Any]) -> dict[str, Any]:
                 chosen_e.append(x)
         for item in chosen_e[:2]:
             cer_v = item.get("cer")
+            used_lm = False
             if not cer_v and item.get("beam8_lm_cer_pct") is not None:
                 cer_v = f"{_f(item.get('beam8_lm_cer_pct')):.2f}% CER"
+                used_lm = True
             elif not cer_v and item.get("beam8_cer_pct") is not None:
                 cer_v = f"{_f(item.get('beam8_cer_pct')):.2f}% CER"
+            if not item.get("hyp") and item.get("beam8_lm_rescore"):
+                used_lm = True
+            decode_label = "Streaming INT8 Beam-8 + LM" if used_lm else "Streaming INT8 Beam-8"
             split_lbl = _clean(item.get("split") or f"Live ({item.get('locale') or item.get('voice') or 'bn'})")
             ear_samples.append({
                 "split": split_lbl,
                 "cer": _clean(cer_v or f"{e_sub_cer:.2f}% CER"),
+                "decode_label": decode_label,
                 "ref": _clean(item.get("ref", "")),
                 "hyp": _clean(item.get("hyp") or item.get("beam8_lm_rescore") or item.get("beam8") or item.get("output") or ""),
             })
@@ -1403,18 +1410,21 @@ def _extract_gallery_data(ctx: dict[str, Any]) -> dict[str, Any]:
             {
                 "split": "SUBAK.KO (bn-BD)",
                 "cer": f"{e_sub_cer:.2f}% CER",
+                "decode_label": "Streaming INT8 Beam-8",
                 "ref": _clean(sub_ex.get("ref", "")),
                 "hyp": _clean(sub_ex.get("hyp", "")),
             },
             {
                 "split": "IndicTTS (bn-IN)",
                 "cer": f"{e_ind_cer:.2f}% CER",
+                "decode_label": "Streaming INT8 Beam-8",
                 "ref": _clean(ind_ex.get("ref", "")),
                 "hyp": _clean(ind_ex.get("hyp", "")),
             },
         ]
 
-    # --- 4. READ v2.1 ---
+    # --- 4. READ ---
+    r_rev = str(r1.get("revision") or "v2.1")
     r_mb = _f((r1.get("onnx_export") or {}).get("total_mb"), 6.19)
     r_b = r1.get("benchmarks_int8") or {}
     r_t = r1.get("tesseract_ben_baseline") or {}
@@ -1424,7 +1434,11 @@ def _extract_gallery_data(ctx: dict[str, Any]) -> dict[str, Any]:
     r_wc_tess = _f((r_t.get("wild_camera_printed") or {}).get("cer_pct"), 21.02)
     r_ht_cer = _f((r_b.get("bn_htrd_handwritten") or {}).get("cer_pct"), 19.89)
     r_ht_tess = _f((r_t.get("bn_htrd_handwritten") or {}).get("cer_pct"), 60.48)
-    r_page_ms = _f(((wc.get("four_modality_smoke_latency") or {}).get("read") or {}).get("cpu_1t_page_10lines_total_ms"), 187.78)
+    r_page_ms = _f(
+        r1.get("cpu_1t_page_10lines_total_ms")
+        or ((wc.get("four_modality_smoke_latency") or {}).get("read") or {}).get("cpu_1t_page_10lines_total_ms"),
+        154.59,
+    )
 
     read_rows: list[dict[str, Any]] = []
     sc_read = sc.get("read") if isinstance(sc.get("read"), (list, dict)) else None
@@ -1491,6 +1505,7 @@ def _extract_gallery_data(ctx: dict[str, Any]) -> dict[str, Any]:
             "rows": sense_rows,
         },
         "ear": {
+            "rev": e_rev,
             "mb": e_mb,
             "chunk_ms": e_chunk_ms,
             "cache_mb": e_cache_mb,
@@ -1501,6 +1516,7 @@ def _extract_gallery_data(ctx: dict[str, Any]) -> dict[str, Any]:
             "samples": ear_samples,
         },
         "read": {
+            "rev": r_rev,
             "mb": r_mb,
             "pr_cer": r_pr_cer,
             "wc_cer": r_wc_cer,
@@ -1622,12 +1638,12 @@ def render_live_outputs_gallery_svg(ctx: dict[str, Any]) -> str:
     ))
 
     # -----------------------------------------------------------------------
-    # Q3 (Bottom-Left): EAR v1.2
+    # Q3 (Bottom-Left): EAR
     # -----------------------------------------------------------------------
     q3x, q3y, qh_bot = 24.0, 356.0, 254.0
     e = g["ear"]
     lines.extend(_glass_panel(q3x, q3y, qw, qh_bot, accent=THEME["ear"]))
-    lines.append(_txt(q3x + 16, q3y + 24, "Ear v1.2", size=14.0, fill=THEME["ink"], weight=800))
+    lines.append(_txt(q3x + 16, q3y + 24, f"Ear {e['rev']}", size=14.0, fill=THEME["ink"], weight=800))
     lines.extend(_pill(q3x + 92, q3y + 10.5, 82, 20, f"{e['mb']:.2f} MB", fg=THEME["ear_soft"], bg=THEME["ear"], border=THEME["ear_hi"], size=8.8))
     lines.extend(_pill(q3x + 180, q3y + 10.5, 118, 20, f"{e['chunk_ms']:.2f} ms/chunk", fg=THEME["cyan_soft"], bg=THEME["cyan"], border=THEME["cyan_hi"], size=8.6))
     lines.extend(_pill(q3x + 304, q3y + 10.5, 134, 20, f"{_fmt_pct_clean(e['noise_blank'])} Noise Blank", fg=THEME["sense_soft"], bg=THEME["sense"], border=THEME["sense_hi"], size=8.6))
@@ -1638,7 +1654,7 @@ def render_live_outputs_gallery_svg(ctx: dict[str, Any]) -> str:
         lines.append(_rect(q3x + 14, sy, qw - 28, 86.0, THEME["subcard"], rx=8.0, stroke=THEME["border"], sw=0.9))
         lines.extend(_pill(q3x + 22, sy + 7, 134, 18, sample["split"], fg=THEME["ear_soft"], bg=THEME["ear"], border=THEME["ear_hi"], size=8.4))
         lines.extend(_pill(q3x + 164, sy + 7, 94, 18, sample["cer"], fg=THEME["sense_soft"], bg=THEME["sense"], border=THEME["sense_hi"], size=8.4))
-        lines.append(_txt(q3x + qw - 24, sy + 19.5, "Streaming INT8 Beam-8", size=8.4, fill=THEME["muted"], anchor="end", family=FONT_MONO))
+        lines.append(_txt(q3x + qw - 24, sy + 19.5, sample.get("decode_label", "Streaming INT8 Beam-8"), size=8.4, fill=THEME["muted"], anchor="end", family=FONT_MONO))
 
         # REF and EAR rows
         lines.append(_rect(q3x + 22, sy + 32, 42, 16, "#334155", rx=3.5))
@@ -1659,12 +1675,12 @@ def render_live_outputs_gallery_svg(ctx: dict[str, Any]) -> str:
     ))
 
     # -----------------------------------------------------------------------
-    # Q4 (Bottom-Right): READ v2.1
+    # Q4 (Bottom-Right): READ
     # -----------------------------------------------------------------------
     q4x, q4y = 590.0, 356.0
     r = g["read"]
     lines.extend(_glass_panel(q4x, q4y, qw, qh_bot, accent=THEME["read"]))
-    lines.append(_txt(q4x + 16, q4y + 24, "Read v2.1", size=14.0, fill=THEME["ink"], weight=800))
+    lines.append(_txt(q4x + 16, q4y + 24, f"Read {r['rev']}", size=14.0, fill=THEME["ink"], weight=800))
     lines.extend(_pill(q4x + 100, q4y + 10.5, 74, 20, f"{r['mb']:.2f} MB", fg=THEME["read_soft"], bg=THEME["read"], border=THEME["read_hi"], size=8.8))
     lines.extend(_pill(q4x + 180, q4y + 10.5, 122, 20, f"{r['pr_cer']:.2f}% Printed", fg=THEME["sense_soft"], bg=THEME["sense"], border=THEME["sense_hi"], size=8.6))
     lines.extend(_pill(q4x + 308, q4y + 10.5, 222, 20, f"{r['wc_cer']:.2f}% Wild vs Tess {r['wc_tess']:.2f}%", fg=THEME["cyan_soft"], bg=THEME["cyan"], border=THEME["cyan_hi"], size=8.4))

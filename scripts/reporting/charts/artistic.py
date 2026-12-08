@@ -472,7 +472,8 @@ def render_hero_banner_svg(ctx: dict[str, Any]) -> str:
     s_punct_cer = _f(((s2.get("new_modes_v2_benchmarks") or {}).get("<punct>") or {}).get("cer_pct"), 2.32)
     s_fix_cer = _f(((s2.get("benchmarks") or {}).get("asr_fix") or {}).get("cer_pct"), 5.52)
 
-    # Live Ear v1.2 metrics
+    # Live Ear metrics
+    ear_rev = str(e1.get("revision") or "v1.3")
     e_mb = _f((e1.get("onnx_export") or {}).get("size_mb"), 23.31)
     e_chunk_ms = _f(e1.get("cpu_1t_chunk_320ms_latency_ms"), 8.44)
     e_cache_mb = _f(e1.get("cache_ram_mb"), 1.01)
@@ -481,7 +482,8 @@ def render_hero_banner_svg(ctx: dict[str, Any]) -> str:
     e_in_cer = _f((e_b8.get("indictts_in_test") or {}).get("cer_pct") or (e_b8.get("indictts_in_test") or {}).get("beam8_cer_pct"), 12.44)
     e_bd_cer = _f((e_b8.get("subakko_bd_test") or {}).get("cer_pct") or (e_b8.get("subakko_bd_test") or {}).get("beam8_cer_pct"), 16.59)
 
-    # Live Read v2.0 metrics
+    # Live Read metrics
+    read_rev = str(r1.get("revision") or "v2.1")
     r_exp = r1.get("onnx_export") or {}
     r_mb = _f(r_exp.get("total_mb"), 6.19)
     r_page_ms = _f(r1.get("cpu_1t_page_10lines_total_ms"), 164.41)
@@ -626,7 +628,7 @@ def render_hero_banner_svg(ctx: dict[str, Any]) -> str:
             THEME["sense_hi"],
         ),
         (
-            "EAR v1.2",
+            f"EAR {ear_rev}",
             f"{e_mb:.2f} MB",
             f"{e_in_cer:.2f}%",
             "Indic CER",
@@ -636,7 +638,7 @@ def render_hero_banner_svg(ctx: dict[str, Any]) -> str:
             THEME["ear_hi"],
         ),
         (
-            "READ v2.0",
+            f"READ {read_rev}",
             f"{r_mb:.2f} MB",
             f"{r_print_cer:.2f}%",
             "Print CER",
@@ -680,6 +682,7 @@ def render_pareto_frontier_svg(ctx: dict[str, Any]) -> str:
     bn_reeval = reeval.get("bangla_asr_untruncated") or {}
     wh_reeval = reeval.get("whisper_turbo_untruncated") or {}
 
+    read_rev = str(r1.get("revision") or "v2.1")
     read_mb = _f((r1.get("onnx_export") or {}).get("total_mb"), 6.19)
     read_print_cer = _f(((r1.get("benchmarks_int8") or {}).get("printed_multifont") or {}).get("cer_pct"), 2.14)
     read_hand_cer = _f(((r1.get("benchmarks_int8") or {}).get("bn_htrd_handwritten") or {}).get("cer_pct"), 19.27)
@@ -696,6 +699,7 @@ def render_pareto_frontier_svg(ctx: dict[str, Any]) -> str:
     v_pro_rtf = _f((reeval.get("cpu_1t_rtf") or {}).get("pro_a_safe_int8"), 28.37)
     v_pro_acc = 100.0 - v_pro_per
 
+    ear_rev = str(e1.get("revision") or "v1.3")
     ear_mb = _f((e1.get("onnx_export") or {}).get("size_mb"), 23.31)
     ear_b8 = e1.get("benchmarks_streaming_int8_beam8") or e1.get("benchmarks_streaming_int8") or {}
     ear_in_cer = _f((ear_b8.get("indictts_in_test") or {}).get("cer_pct"), 12.44)
@@ -846,7 +850,7 @@ def render_pareto_frontier_svg(ctx: dict[str, Any]) -> str:
     callouts = [
         (
             p_read, 94.0, 242.0, 178.0, 50.0, THEME["read_hi"],
-            f"Read v2.0 · {read_mb:.2f} MB",
+            f"Read {read_rev} · {read_mb:.2f} MB",
             f"Print {read_print_cer:.2f}% CER ({read_acc:.1f}%)",
             f"Hand {read_hand_cer:.2f}% · {read_page_ms:.0f} ms/pg",
             (148.5, 242.0),
@@ -874,7 +878,7 @@ def render_pareto_frontier_svg(ctx: dict[str, Any]) -> str:
         ),
         (
             p_ear, 386.0, 232.0, 214.0, 50.0, THEME["ear_hi"],
-            f"Ear v1.2 FC22 · {ear_mb:.2f} MB",
+            f"Ear {ear_rev} FC22 · {ear_mb:.2f} MB",
             f"Indic {ear_in_cer:.2f}% ({ear_acc:.1f}%)",
             f"SUBAK {ear_bd_cer:.2f}% · {ear_ms:.2f} ms/chunk",
             (386.0, 248.0),
@@ -944,11 +948,11 @@ def render_pareto_frontier_svg(ctx: dict[str, Any]) -> str:
     # Bottom Legend Strip (solid color on horizontal line guarantees swatch visibility in all SVG renderers)
     ly = 498.0
     lines.append(_circle(42.0, ly - 4.0, 4.5, THEME["read_hi"]))
-    lines.append(_txt(54.0, ly, "Read v2.0", size=10.5, fill=THEME["silver"]))
+    lines.append(_txt(54.0, ly, f"Read {read_rev}", size=10.5, fill=THEME["silver"]))
     lines.append(_circle(132.0, ly - 4.0, 4.5, THEME["voice_hi"]))
     lines.append(_txt(144.0, ly, "Voice v2.0 (Lite/Pro)", size=10.5, fill=THEME["silver"]))
     lines.append(_circle(286.0, ly - 4.0, 4.5, THEME["ear_hi"]))
-    lines.append(_txt(298.0, ly, "Ear v1.2", size=10.5, fill=THEME["silver"]))
+    lines.append(_txt(298.0, ly, f"Ear {ear_rev}", size=10.5, fill=THEME["silver"]))
     lines.append(_circle(368.0, ly - 4.0, 4.5, THEME["sense_hi"]))
     lines.append(_txt(380.0, ly, "Sense v2.0 (2x <30 MB)", size=10.5, fill=THEME["silver"]))
     lines.append(_line(538.0, ly - 4.0, 568.0, ly - 4.0, THEME["sense_hi"], w=2.6, dash="6,3"))
@@ -970,6 +974,7 @@ def render_autoresearch_trajectory_svg(ctx: dict[str, Any]) -> str:
     rows = ctx["ar_rows"]
     reeval = ctx["voice_v2_reeval"]
     s2 = ctx["sense_v2"]
+    e1 = ctx["ear_v1"]
     r1 = ctx["read_v1"]
 
     n_total = len(rows)
@@ -989,6 +994,18 @@ def render_autoresearch_trajectory_svg(ctx: dict[str, Any]) -> str:
 
     e_keeps = [_f(r["primary_val"]) for r in by_track["ear"] if r.get("status") == "KEEP"]
     e_delta = (e_keeps[-1] - e_keeps[0]) if len(e_keeps) >= 2 else -24.28
+    e_keep_rows = [r for r in by_track["ear"] if r.get("status") == "KEEP"]
+    best_ear_row = min(e_keep_rows, key=lambda r: _f(r.get("primary_val"), 999.0)) if e_keep_rows else None
+    ear_hours = _f(e1.get("train_hours"), 93.54)
+    e_b8 = e1.get("benchmarks_streaming_int8_beam8") or e1.get("benchmarks_streaming_int8") or {}
+    e_subak_cer = _f(
+        (e_b8.get("subakko_bd_test") or {}).get("cer_pct") or (e_b8.get("subakko_bd_test") or {}).get("beam8_cer_pct"),
+        _f(best_ear_row["primary_val"], 10.90) if best_ear_row else 10.90,
+    )
+    e_indictts_cer = _f(
+        (e_b8.get("indictts_in_test") or {}).get("cer_pct") or (e_b8.get("indictts_in_test") or {}).get("beam8_cer_pct"),
+        9.49,
+    )
 
     r_hand = _f(((r1.get("benchmarks_int8") or {}).get("bn_htrd_handwritten") or {}).get("cer_pct"), 19.27)
     r_tess_hand = _f(((r1.get("tesseract_ben_baseline") or {}).get("bn_htrd_handwritten") or {}).get("cer_pct"), 73.15)
@@ -1090,6 +1107,10 @@ def render_autoresearch_trajectory_svg(ctx: dict[str, Any]) -> str:
         accepted_pts: list[tuple[float, float]] = []
         last_acc_pt: tuple[float, float] | None = None
         node_info: list[tuple[float, float, dict[str, str]]] = []
+        plotted_segs: list[tuple[float, float, float, float]] = []
+        if ref_line is not None:
+            ry_ref = map_y(ref_line[0])
+            plotted_segs.append((px0, ry_ref, px1, ry_ref))
         for idx, row in enumerate(track_rows):
             nx = xs[idx]
             val = _f(row.get("primary_val"))
@@ -1101,6 +1122,7 @@ def render_autoresearch_trajectory_svg(ctx: dict[str, Any]) -> str:
                 last_acc_pt = (nx, ny)
             elif st == "DISCARD" and last_acc_pt is not None:
                 lines.append(_line(last_acc_pt[0], last_acc_pt[1], nx, ny, THEME["discard"], w=1.4, dash="4,3", opacity=0.78))
+                plotted_segs.append((last_acc_pt[0], last_acc_pt[1], nx, ny))
 
         # Step curve for accepted frontier
         if len(accepted_pts) >= 2:
@@ -1110,28 +1132,76 @@ def render_autoresearch_trajectory_svg(ctx: dict[str, Any]) -> str:
                 cur_x, cur_y = accepted_pts[i]
                 step_pts.append((cur_x, prev_y))
                 step_pts.append((cur_x, cur_y))
+            for i in range(len(step_pts) - 1):
+                plotted_segs.append((step_pts[i][0], step_pts[i][1], step_pts[i + 1][0], step_pts[i + 1][1]))
             sd = _polyline_d(step_pts)
             lines.append(f'  <path d="{sd}" fill="none" stroke="{accent}" stroke-width="5.0" opacity="0.16" stroke-linejoin="round"/>')
             lines.append(f'  <path d="{sd}" fill="none" stroke="{THEME["sense_hi"]}" stroke-width="2.2" stroke-linejoin="round"/>')
         elif len(accepted_pts) == 1 and len(node_info) >= 2:
             # e.g., first point was DISCARD
             lines.append(_line(node_info[0][0], node_info[0][1], accepted_pts[0][0], accepted_pts[0][1], THEME["discard"], w=1.2, dash="4,3", opacity=0.6))
+            plotted_segs.append((node_info[0][0], node_info[0][1], accepted_pts[0][0], accepted_pts[0][1]))
 
-        # Track which nodes have an incoming downward vertical step so we offset their label cleanly to the left
-        down_drop_ids: set[str] = set()
+        # Track incoming downward vertical drops (prev_acc_y, drop_px) to avoid both step line & horizontal shelf
+        down_drop_info: dict[str, tuple[float, float]] = {}
         prev_acc_y: float | None = None
         for _nx, _ny, _row in node_info:
             if _row.get("status") in ("BASELINE", "KEEP"):
                 if prev_acc_y is not None and _ny > prev_acc_y + 4.0:
-                    down_drop_ids.add(_row.get("exp_id", ""))
+                    down_drop_info[_row.get("exp_id", "")] = (prev_acc_y, _ny - prev_acc_y)
                 prev_acc_y = _ny
 
-        # Plot markers & clean value labels (zero step-line intersections, zero edge overflow)
+        def _seg_hits_box(
+            sx1: float, sy1: float, sx2: float, sy2: float,
+            bx0: float, by0: float, bx1: float, by1: float,
+        ) -> bool:
+            dx, dy = sx2 - sx1, sy2 - sy1
+            t0, t1 = 0.0, 1.0
+            for p, q in (
+                (-dx, sx1 - bx0),
+                (dx, bx1 - sx1),
+                (-dy, sy1 - by0),
+                (dy, by1 - sy1),
+            ):
+                if abs(p) < 1e-9:
+                    if q < 0.0:
+                        return False
+                else:
+                    r = q / p
+                    if p < 0.0:
+                        if r > t1:
+                            return False
+                        if r > t0:
+                            t0 = r
+                    else:
+                        if r < t0:
+                            return False
+                        if r < t1:
+                            t1 = r
+            return t0 <= t1
+
+        def _boxes_overlap(
+            a: tuple[float, float, float, float],
+            b: tuple[float, float, float, float],
+        ) -> bool:
+            return not (a[2] < b[0] or b[2] < a[0] or a[3] < b[1] or b[3] < a[1])
+
+        def _label_box(lx: float, ly: float, anc: str, fsz: float, txt: str) -> tuple[float, float, float, float]:
+            tw = len(txt) * (fsz * 0.62)
+            pad_x = 3.5
+            by0 = ly - fsz * 0.90
+            by1 = ly + 2.8
+            if anc == "start":
+                return (lx - pad_x, by0, lx + tw + pad_x, by1)
+            if anc == "end":
+                return (lx - tw - pad_x, by0, lx + pad_x, by1)
+            return (lx - tw / 2.0 - pad_x, by0, lx + tw / 2.0 + pad_x, by1)
+
+        # Draw all node markers & x-axis short IDs first so value-label halos sit crisply on top
+        node_colors: list[str] = []
         for idx, (nx, ny, row) in enumerate(node_info):
-            val = _f(row.get("primary_val"))
             st = row.get("status", "")
-            eid = row.get("exp_id", "")
-            short = _short_id(eid)
+            short = _short_id(row.get("exp_id", ""))
             if st == "KEEP":
                 lines.extend(_glow_dot(nx, ny, 5.2, THEME["sense_hi"], ring_fill=THEME["card"]))
                 vcol = THEME["sense_hi"]
@@ -1141,25 +1211,110 @@ def render_autoresearch_trajectory_svg(ctx: dict[str, Any]) -> str:
             else:
                 lines.extend(_x_marker(nx, ny, 4.6, THEME["discard"], sw=2.0))
                 vcol = THEME["discard"]
+            node_colors.append(vcol)
+            lines.append(_txt(nx, py1 + 14.0, short, size=9.5, fill=THEME["silver"], weight=600, anchor="middle", family=FONT_MONO))
 
+        # Place collision-free value labels with dark pill halos so no line ever slices through digits
+        placed_boxes: list[tuple[float, float, float, float]] = []
+        marker_boxes = [(ox - 5.8, oy - 5.8, ox + 5.8, oy + 5.8) for ox, oy, _ in node_info]
+        for idx, (nx, ny, row) in enumerate(node_info):
+            val = _f(row.get("primary_val"))
+            eid = row.get("exp_id", "")
+            vcol = node_colors[idx]
             val_txt = f"{val:.2f}%"
             has_extra = bool(extra_per_node and eid in extra_per_node)
             if has_extra:
                 val_txt = f"{val:.2f}% · {extra_per_node[eid]}"
+            fsz = 9.4 if has_extra else 9.8
 
-            if eid in down_drop_ids:
-                # Incoming vertical step comes straight down from above -> place label cleanly left of the node
-                lbl_x, lbl_y, lbl_anc = nx - 11.0, ny + 3.5, "end"
+            if has_extra and idx == 0:
+                base_x, base_anc = max(px0 + 4.0, nx - 12.0), "start"
+            elif has_extra and idx == n - 1:
+                base_x, base_anc = min(px1 - 2.0, nx + 12.0), "end"
             else:
-                lbl_y = ny - 11.0 if ny > py0 + 18.0 else ny + 18.0
-                if has_extra and idx == 0:
-                    lbl_x, lbl_anc = max(px0 + 4.0, nx - 12.0), "start"
-                elif has_extra and idx == n - 1:
-                    lbl_x, lbl_anc = min(px1 - 2.0, nx + 12.0), "end"
+                base_x, base_anc = nx, "middle"
+
+            cands: list[tuple[float, float, str]] = []
+            if eid in down_drop_info:
+                prev_y, drop_px = down_drop_info[eid]
+                if drop_px >= 14.0:
+                    cands.extend([
+                        (nx - 14.0, ny + 3.5, "end"),
+                        (base_x, prev_y - 11.5, base_anc),
+                        (base_x, ny + 15.0, base_anc),
+                    ])
                 else:
-                    lbl_x, lbl_anc = nx, "middle"
-            lines.append(_txt(lbl_x, lbl_y, val_txt, size=9.4 if has_extra else 9.8, fill=vcol, weight=700, anchor=lbl_anc, family=FONT_MONO))
-            lines.append(_txt(nx, py1 + 14.0, short, size=9.5, fill=THEME["silver"], weight=600, anchor="middle", family=FONT_MONO))
+                    cands.extend([
+                        (base_x, prev_y - 11.5, base_anc),
+                        (base_x, ny + 15.0, base_anc),
+                        (nx - 14.0, ny + 3.5, "end"),
+                    ])
+            elif ny > py0 + 18.0:
+                cands.extend([
+                    (base_x, ny - 11.5, base_anc),
+                    (base_x, ny + 15.0, base_anc),
+                    (base_x, ny - 19.5, base_anc),
+                    (base_x, ny + 25.5, base_anc),
+                    (nx - 14.0, ny + 3.5, "end"),
+                    (nx + 14.0, ny + 3.5, "start"),
+                ])
+            else:
+                cands.extend([
+                    (base_x, ny + 17.5, base_anc),
+                    (base_x, ny + 27.5, base_anc),
+                    (nx + 12.0, ny + 3.5, "start"),
+                    (base_x, ny - 10.5, base_anc),
+                    (nx - 12.0, ny + 3.5, "end"),
+                ])
+
+            best_choice: tuple[int, float, float, str, tuple[float, float, float, float]] | None = None
+            for cand_x, cand_y, cand_anc in cands:
+                box = _label_box(cand_x, cand_y, cand_anc, fsz, val_txt)
+                # Clamp horizontally inside plot bounds
+                dx_shift = 0.0
+                if box[0] < px0 + 1.0:
+                    dx_shift = (px0 + 1.0) - box[0]
+                elif box[2] > px1 - 1.0:
+                    dx_shift = (px1 - 1.0) - box[2]
+                if dx_shift:
+                    cand_x += dx_shift
+                    box = (box[0] + dx_shift, box[1], box[2] + dx_shift, box[3])
+
+                pen = 0
+                if box[3] > py1 + 4.0:
+                    pen += 150
+                if box[1] < py0 - 11.0:
+                    pen += 150
+                pad_box = (box[0] - 1.5, box[1] - 1.5, box[2] + 1.5, box[3] + 1.5)
+                for sx1, sy1, sx2, sy2 in plotted_segs:
+                    if _seg_hits_box(sx1, sy1, sx2, sy2, *pad_box):
+                        pen += 100
+                for mb in marker_boxes:
+                    if _boxes_overlap(box, mb):
+                        pen += 80
+                for pb in placed_boxes:
+                    if _boxes_overlap(pad_box, pb):
+                        pen += 100
+                if best_choice is None or pen < best_choice[0]:
+                    best_choice = (pen, cand_x, cand_y, cand_anc, box)
+                    if pen == 0:
+                        break
+
+            assert best_choice is not None
+            _, lbl_x, lbl_y, lbl_anc, lbox = best_choice
+            placed_boxes.append(lbox)
+            lines.append(
+                _rect(
+                    lbox[0],
+                    lbox[1],
+                    lbox[2] - lbox[0],
+                    lbox[3] - lbox[1],
+                    "#0D1629",
+                    rx=3.0,
+                    opacity=0.92,
+                )
+            )
+            lines.append(_txt(lbl_x, lbl_y, val_txt, size=fsz, fill=vcol, weight=700, anchor=lbl_anc, family=FONT_MONO))
 
         if extra_note:
             lines.append(_txt(cx + cw - 16.0, cy + ch - 10.0, extra_note, size=8.9, fill=THEME["muted"], anchor="end", family=FONT_MONO))
@@ -1178,15 +1333,16 @@ def render_autoresearch_trajectory_svg(ctx: dict[str, Any]) -> str:
         extra_note="Pro 5.00% · Lite 6.02% · 9.13/9.95 MB",
     )
 
+    best_ear_id = _short_id(best_ear_row["exp_id"]) if best_ear_row else _short_id(str(e1.get("experiment_id") or "EXP-EAR-007"))
     _draw_track_card(
         558.0, 82.0, cw, ch,
         title="Ear Track · Streaming INT8 CER (↓)",
-        subtitle="SUBAK.KO bn-BD streaming CER (Pre-Norm ALiBi + 74.5h + Beam-8)",
+        subtitle=f"SUBAK.KO bn-BD streaming CER (Pre-Norm ALiBi + {ear_hours:.1f}h + Beam-8)",
         accent=THEME["ear"],
         badge_text=f"{e_delta:.2f} pp Ear",
         track_rows=by_track["ear"],
         y_lo=0.0, y_hi=108.0, y_ticks=(0.0, 25.0, 50.0, 75.0, 100.0),
-        extra_note="E-001 blank collapse -> E-004 16.59% BD / 12.44% IN",
+        extra_note=f"E-001 collapse -> {best_ear_id} {e_subak_cer:.2f}% BD / {e_indictts_cer:.2f}% IN",
     )
 
     _draw_track_card(
@@ -1264,6 +1420,7 @@ def render_multimodal_pipeline_svg(ctx: dict[str, Any]) -> str:
     r1 = ctx["read_v1"]
     wc = ctx["wave_c"]
 
+    ear_rev = str(e1.get("revision") or "v1.3")
     ear_mb = _f((e1.get("onnx_export") or {}).get("size_mb"), 23.31)
     ear_ms = _f(e1.get("cpu_1t_chunk_320ms_latency_ms"), 8.44)
     ear_cache = _f(e1.get("cache_ram_mb"), 1.01)
@@ -1374,8 +1531,8 @@ def render_multimodal_pipeline_svg(ctx: dict[str, Any]) -> str:
     ])
     _arrow_h(156.0, 180.0, mid1, THEME["ear_hi"])
 
-    # Stage 2: Shobdo Ear v1.2
-    _stage_box(180.0, sy1, 180.0, sh1, THEME["ear_hi"], "Shobdo Ear v1.2", [
+    # Stage 2: Shobdo Ear
+    _stage_box(180.0, sy1, 180.0, sh1, THEME["ear_hi"], f"Shobdo Ear {ear_rev}", [
         (f"{ear_mb:.2f} MB · {ear_ms:.2f} ms/320ms", THEME["ink"]),
         (f"{ear_cache:.2f} MB cache · Beam-8", THEME["silver"]),
         (f"IN {ear_in_cer:.2f}% / BD {ear_bd_cer:.2f}% CER", THEME["muted"]),

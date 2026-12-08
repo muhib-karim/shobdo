@@ -566,7 +566,7 @@ def render_live_voice_spectrogram_svg(voice_payload: dict[str, Any]) -> str:
 
     lines = _svg_canvas_open(w, h, "Shobdo Voice v2.0 Live 24 kHz Spectrogram and F0 Pitch Contours")
     lines.extend([
-        f'  <text x="34" y="54" font-family="{FONT_SANS}" font-size="22" font-weight="800" fill="{THEME["ink"]}">Shobdo Voice v2.0: Live 24 kHz Waveform, Mel-Spectrogram &amp; F0 Contours</text>',
+        f'  <text x="34" y="54" font-family="{FONT_SANS}" font-size="20" font-weight="800" fill="{THEME["ink"]}">Shobdo Voice v2.0: 24 kHz Waveforms, Mel-Spectrograms &amp; F0</text>',
         f'  <text x="34" y="76" font-family="{FONT_MONO}" font-size="11.5" fill="{THEME["muted"]}">{_esc(subtitle)}</text>',
     ])
 
@@ -778,6 +778,16 @@ def render_live_ocr_gallery_svg(ocr_payload: dict[str, Any]) -> str:
             ])
         else:
             meta_note = str(item.get("aug_summary", "HarfBuzz RAQM rendered input | H=48 bilinear CHW | CTC greedy"))
+            for raw_op, short_op in (
+                ("affine_skew_shear", "skew/shear"),
+                ("stroke_width_jitter", "stroke jitter"),
+                ("uneven_illumination_shadow", "shadow"),
+                ("paper_grain", "grain"),
+                ("gaussian_defocus", "defocus"),
+            ):
+                meta_note = meta_note.replace(raw_op, short_op)
+            if len(meta_note) > 96:
+                meta_note = meta_note[:93].rstrip(" ,|") + "..."
             lines.extend([
                 f'  <text x="{tx:.1f}" y="{ry + 110:.1f}" font-family="{FONT_MONO}" font-size="9.5" fill="{THEME["dim"]}">{_esc(meta_note)}</text>',
             ])
@@ -970,7 +980,14 @@ def _run_live_ocr_showcase(read_engine: Any, sense_engine: Any, work_dir: Path) 
         elif sid == "wild_camera":
             base_img, gt_norm = render_bangla_line_pil(gt, sans_font, rng, target_h=48, max_w=540, augment=False)
             img, aug_meta = apply_wild_document_aug(base_img, random.Random(20261208), severity="eval_stress", return_meta=True)
-            ops_str = ", ".join(aug_meta.get("ops") or [])
+            op_short = {
+                "affine_skew_shear": "skew/shear",
+                "stroke_width_jitter": "stroke jitter",
+                "uneven_illumination_shadow": "shadow",
+                "paper_grain": "grain",
+                "gaussian_defocus": "defocus",
+            }
+            ops_str = ", ".join(op_short.get(op, op) for op in (aug_meta.get("ops") or []))
             aug_summary = f"Wild-Camera eval_stress: {ops_str}"
         else:
             # Dark-mode inverted / low-contrast adversarial scan

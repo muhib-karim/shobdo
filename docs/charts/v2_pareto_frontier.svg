@@ -128,7 +128,7 @@
   <polygon points="942.1,376.1 948.3,382.3 942.1,388.5 935.9,382.3" fill="#0D1629" stroke="#F43F5E" stroke-width="2"/>
   <rect x="94.0" y="242.0" width="178.0" height="50.0" rx="8" fill="#131F38" stroke="#60A5FA" stroke-width="1.1" opacity="0.96"/>
   <rect x="98.5" y="249.0" width="2.8" height="36.0" rx="1.4" fill="#60A5FA"/>
-  <text x="107.0" y="258.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.3" font-weight="800" fill="#60A5FA">Read v2.0 · 6.19 MB</text>
+  <text x="107.0" y="258.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.3" font-weight="800" fill="#60A5FA">Read v2.1 · 6.19 MB</text>
   <text x="107.0" y="272.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.6" font-weight="600" fill="#F8FAFC">Print 2.02% CER (98.0%)</text>
   <text x="107.0" y="285.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#94A3B8">Hand 19.89% · 155 ms/pg</text>
   <rect x="166.0" y="178.0" width="166.0" height="48.0" rx="8" fill="#131F38" stroke="#EF4444" stroke-width="1.1" opacity="0.96"/>
@@ -148,7 +148,7 @@
   <text x="549.0" y="201.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#94A3B8">21.2+27.0 MB (&lt;30) · 90.2 t/s</text>
   <rect x="386.0" y="232.0" width="214.0" height="50.0" rx="8" fill="#131F38" stroke="#FBBF24" stroke-width="1.1" opacity="0.96"/>
   <rect x="390.5" y="239.0" width="2.8" height="36.0" rx="1.4" fill="#FBBF24"/>
-  <text x="399.0" y="248.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.3" font-weight="800" fill="#FBBF24">Ear v1.2 FC22 · 23.31 MB</text>
+  <text x="399.0" y="248.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.3" font-weight="800" fill="#FBBF24">Ear v1.3 FC22 · 23.31 MB</text>
   <text x="399.0" y="262.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.6" font-weight="600" fill="#F8FAFC">Indic 9.49% (90.5%)</text>
   <text x="399.0" y="275.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#94A3B8">SUBAK 10.90% · 9.33 ms/chunk</text>
   <rect x="344.0" y="312.0" width="212.0" height="48.0" rx="8" fill="#131F38" stroke="#94A3B8" stroke-width="1.1" opacity="0.96"/>
@@ -172,11 +172,11 @@
   <text x="721.0" y="396.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.6" font-weight="600" fill="#F8FAFC">Bangla 54.41% CER (45.6%)</text>
   <text x="721.0" y="409.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#94A3B8">809M FP16 · Devanagari bleed</text>
   <circle cx="42.0" cy="494.0" r="4.5" fill="#60A5FA"/>
-  <text x="54.0" y="498.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#CBD5E1">Read v2.0</text>
+  <text x="54.0" y="498.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#CBD5E1">Read v2.1</text>
   <circle cx="132.0" cy="494.0" r="4.5" fill="#F87171"/>
   <text x="144.0" y="498.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#CBD5E1">Voice v2.0 (Lite/Pro)</text>
   <circle cx="286.0" cy="494.0" r="4.5" fill="#FBBF24"/>
-  <text x="298.0" y="498.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#CBD5E1">Ear v1.2</text>
+  <text x="298.0" y="498.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#CBD5E1">Ear v1.3</text>
   <circle cx="368.0" cy="494.0" r="4.5" fill="#34D399"/>
   <text x="380.0" y="498.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#CBD5E1">Sense v2.0 (2x &lt;30 MB)</text>
   <line x1="538.0" y1="494.0" x2="568.0" y2="494.0" stroke="#34D399" stroke-width="2.6" stroke-dasharray="6,3"/>

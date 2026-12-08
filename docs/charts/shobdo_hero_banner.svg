@@ -167,7 +167,7 @@
   <circle cx="626.0" cy="246.0" r="10.0" fill="#FBBF24" opacity="0.16"/>
   <circle cx="626.0" cy="246.0" r="6.4" fill="#FBBF24" opacity="0.30"/>
   <circle cx="626.0" cy="246.0" r="4.0" fill="#FBBF24" stroke="#0D1629" stroke-width="1.4"/>
-  <text x="638.0" y="250.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="12" font-weight="800" letter-spacing="0.6" fill="#FBBF24">EAR v1.2</text>
+  <text x="638.0" y="250.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="12" font-weight="800" letter-spacing="0.6" fill="#FBBF24">EAR v1.3</text>
   <rect x="788.0" y="235.0" width="74.0" height="21.0" rx="10.5" fill="#F59E0B" opacity="0.22"/>
   <rect x="788.0" y="235.0" width="74.0" height="21.0" rx="10.5" fill="none" stroke="#FBBF24" stroke-width="1" opacity="0.80"/>
   <text x="825.0" y="249.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="700" fill="#F8FAFC">23.31 MB</text>
@@ -182,7 +182,7 @@
   <circle cx="908.0" cy="246.0" r="10.0" fill="#60A5FA" opacity="0.16"/>
   <circle cx="908.0" cy="246.0" r="6.4" fill="#60A5FA" opacity="0.30"/>
   <circle cx="908.0" cy="246.0" r="4.0" fill="#60A5FA" stroke="#0D1629" stroke-width="1.4"/>
-  <text x="920.0" y="250.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="12" font-weight="800" letter-spacing="0.6" fill="#60A5FA">READ v2.0</text>
+  <text x="920.0" y="250.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="12" font-weight="800" letter-spacing="0.6" fill="#60A5FA">READ v2.1</text>
   <rect x="1070.0" y="235.0" width="74.0" height="21.0" rx="10.5" fill="#3B82F6" opacity="0.22"/>
   <rect x="1070.0" y="235.0" width="74.0" height="21.0" rx="10.5" fill="none" stroke="#60A5FA" stroke-width="1" opacity="0.80"/>
   <text x="1107.0" y="249.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="700" fill="#F8FAFC">6.19 MB</text>
