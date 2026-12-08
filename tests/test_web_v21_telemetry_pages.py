@@ -565,8 +565,9 @@ console.log(JSON.stringify({
         self.assertEqual(res.returncode, 0, f"v2.2 Node pure-DOM check failed:\n{res.stdout}\n{res.stderr}")
         payload = json.loads(res.stdout)
         self.assertTrue(payload["ok"])
-        self.assertEqual(len(payload["figureFiles"]), 13)
+        self.assertEqual(len(payload["figureFiles"]), 14)
         self.assertIn("v2_bangla_linguistic_anatomy.svg", payload["figureFiles"])
+        self.assertIn("v2_pareto_and_multimodal_frontier.svg", payload["figureFiles"])
         self.assertIn("9-Class Bengali Linguistic Error Anatomy", payload["figureTitles"])
         for chart_file in payload["figureFiles"]:
             self.assertTrue(

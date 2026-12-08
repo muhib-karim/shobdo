@@ -35,6 +35,12 @@ Bengali (`বাংলা`) is spoken by **270M+ people** across Bangladesh (`bn
 **Statistical Quantization & Pareto Audit (`results/telemetry/statistical_audit_v1.json`):** Across all **10 matched FP32-vs-INT8 tasks** spanning Voice, Sense, and Read v2.1, an exact $2^{10}$ paired permutation test confirms **zero statistically significant quantization degradation** (`mean drift = +0.029 pp`, 95% bootstrap CI `[-0.037, +0.102] pp`, **`p = 0.5000`**, max absolute drift `0.28 pp <= 0.50 pp`). Across 3D Size-Latency-Error Pareto frontiers (`results/telemetry/interp_deep_v1.json`), **`6/6` (`100%`)** shipped Shobdo models sit on the Pareto frontier while dominating **`8/9` (`88.89%`)** published external baselines.
 
 <p align="center">
+  <img src="charts/v2_pareto_and_multimodal_frontier.svg" alt="Shobdo v1.0.0 3-Objective Edge Pareto Frontier, 1T/2T/4T CPU Thread Scaling Curves, and Sense Multi-Task Pareto Trade-Off (EXP-SENSE-001 vs -005 vs -006)" width="100%" />
+</p>
+
+*Above: 3-objective edge Pareto dominance under the `<30 MB` shard barrier (Panel A), `1T / 2T / 4T` ONNX Runtime CPU thread scaling curves highlighting the `1T` edge sweet spot across all 5 pipelines (Panel B), and the `EXP-SENSE-001` vs `-005` vs `-006` multi-task Pareto trade-off contrasting the primary Karpathy Vashantor CER gate (`18.17%` vs `19.75%` `DISCARD`) against `EXP-SENSE-006`'s 9 new all-time mode records (Panel C).*
+
+<p align="center">
   <img src="charts/v2_live_outputs_gallery.svg" alt="Shobdo v1.0.0 Live Unedited Four-Modality Model Outputs Gallery" width="100%" />
 </p>
 
@@ -223,10 +229,11 @@ Unconditional cross-modal chaining (`Ear -> Sense <fix>` or `Read -> Sense <fix>
 | **9** | `cross_modal_calibration` | `ok` | `EXP-CHAIN-001` (`700` items, `140` live grid cells): `(tau=0.60, rho=0.08)` recovers **`-3.93 pp`** mean CER (`p=0.001` all 4 splits) |
 | **10** | `deep_mechanistic_and_scaling` | `ok` | `EXP-INTERP-001` (`77.44M` params, `96.71 MB`): `137.1 dB` DSP range (`2.85x` INT8 ceiling), `76.8%-87.9%` eff. rank, **`6/6` (`100%`)** Pareto frontier |
 
-### 3.3 Ten-Category Adversarial Bangla Red-Team Suite (`eval/redteam_suite.py`)
+### 3.3 Ten-Category Adversarial Bangla Red-Team & 142-Case Bengali Linguistic Stress Suites
 
-Shobdo ships a dedicated 10-category adversarial test suite ([`eval/redteam_suite.py`](../eval/redteam_suite.py)) covering Unicode NFC/nukta/ZWNJ spoofing, 15 dense juktakkhor & loanword coda phonology traps, South-Asian Taka/date/`>10k`-char ReDoS overflow, SSML XXE/nesting injection, `CalibratedRepairGuard` loop/script/tag-leak rejection (while preserving legitimate 2x Bengali reduplication like `ধীরে ধীরে`), Ear silence/DC/clipping/0 dB noise safety, Read `16 MP`/`10 MB`/`1x1`/inverted-polarity guardrails, Sense code-mix & 200-token streaming boundary stress, cross-modal round-trip invariants, and SHA-256 + `0 ConvInteger` + frozen blocklist integrity:
+Shobdo ships both a 10-category adversarial security/runtime suite ([`eval/redteam_suite.py`](../eval/redteam_suite.py)) and a 10-category **142-case Bengali Linguistic Stress Suite** ([`eval/bangla_linguistic_stress_suite.py`](../eval/bangla_linguistic_stress_suite.py)) covering Unicode NFC/nukta/ZWNJ spoofing, dense juktakkhor & phala phonology traps, schwa deletion & vowel harmony, South-Asian Taka/ordinal/negative-decimal/date/`>10k`-char ReDoS overflow, SSML XXE/nesting injection, `CalibratedRepairGuard` loop/script/tag-leak rejection (while preserving legitimate 2x Bengali reduplication like `ধীরে ধীরে`), Ear `259 KB` `CompactBigramLM` OOV rescoring & audio edge cases, Read `16 MP`/`10 MB`/`1x1`/inverted-polarity guardrails, Sense 10-mode articulatory & 200-token streaming stress, error-anatomy invariants, and SHA-256 + `0 ConvInteger` + frozen blocklist integrity:
 
+- **142-Case Bengali Linguistic Stress Suite (`eval/bangla_linguistic_stress_suite.py`):** **`142/142` cases PASS (`100.0%`) across all `10/10` categories with `0` failures and `0` open advisories** (verified with 100% Python/JS/TS front-end parity across ordinals `২য়`/`৩য়`, nukta idempotency, negative percentages/decimals, Latin deletion guard, and `র‍্যা`-phala handling).
 - **Local Pure-Python Hardened Audit (`eval.redteam_suite.run_pure_python_redteam_audit('.')`):** **`107/107` cases PASS (`100.0%`) across all `10/10` categories with `0` open advisories** after immediately hardening both advisories discovered in the initial snapshot: (1) ISO `YYYY-MM-DD` date expansion (`2026-12-07 -> সাতই ডিসেম্বর দুই হাজার ছাব্বিশ`) in `shobdo_norm/rules.py` + `web/src/normalizer.js`, and (2) SSML `rate` clamping to `[0.25, 2.5]`, non-finite `NaN`/`Inf` rejection, and `break_ms <= 5000 ms` capping in `shobdo_voice/ssml.py` + `web/src/ssml.js`.
 - **Live Colab v1.0.0 ONNX Stress Snapshot ([`results/telemetry/redteam_audit_v1.json`](../results/telemetry/redteam_audit_v1.json)):** **`119/119` (`100.0%`) shipped v1.0.0 ONNX & security stress cases PASS across all `10/10` categories with `0` failures and `0` open advisories** (`98/98` functional + live-ONNX attacks across Ear/Read/Sense/Voice and `21/21` v2 shard SHA-256, `<30 MB`, `0 ConvInteger`, `0 MatMulNBits`, `0 SGM`, fingerprint, and blocklist checks in `5,153.72 ms`).
 
@@ -240,7 +247,7 @@ Shobdo ships a dedicated 10-category adversarial test suite ([`eval/redteam_suit
 
 ## 4. The Karpathy AutoResearch Chronicle: How Negative Results Built the Frontier
 
-Shobdo operates under a strict fixed-budget **Karpathy AutoResearch** protocol ([`autoresearch/program.md`](../autoresearch/program.md), [`autoresearch/results.tsv`](../autoresearch/results.tsv)): every hypothesis specifies a commit SHA, GPU/CPU budget, edge size gate, and primary held-out metric, and is adjudicated strictly as `KEEP` or `DISCARD` with **zero cherry-picking**. Across **19 logged runs** (`2 BASELINE`, `9 KEEP`, `8 DISCARD`, `0 CRASH`; **`29.15 compute-hours`** across NVIDIA L4, Tesla T4, and Colab CPU), all eight `DISCARD` experiments stayed in the ledger because each negative result exposed a root cause that directly shaped the shipped frontier.
+Shobdo operates under a strict fixed-budget **Karpathy AutoResearch** protocol ([`autoresearch/program.md`](../autoresearch/program.md), [`autoresearch/results.tsv`](../autoresearch/results.tsv)): every hypothesis specifies a commit SHA, GPU/CPU budget, edge size gate, and primary held-out metric, and is adjudicated strictly as `KEEP` or `DISCARD` with **zero cherry-picking**. Across **21 logged runs** (`2 BASELINE`, `9 KEEP`, `10 DISCARD`, `0 CRASH`; **`36.25 compute-hours`** / `130,482.1 s` across NVIDIA L4, Tesla T4, and Colab CPU; `47.37%` keep rate across `19` decisioned candidates), all ten `DISCARD` experiments stayed in the ledger because each negative result exposed a root cause or multi-task Pareto boundary that directly shaped the shipped frontier.
 
 <p align="center">
   <img src="charts/v2_autoresearch_trajectory.svg" alt="Karpathy AutoResearch Trajectory across all 4 tracks" width="100%" />
@@ -278,20 +285,23 @@ flowchart TD
         V1B["EXP-VOICE-001b [KEEP - FRONTIER]<br/>Untruncated 440-tok Dual-ASR (N=160)<br/>Pro-A 5.00% / Lite 6.02% vs Human 10.54%"]
         V2["EXP-VOICE-002 [DISCARD]<br/>Single-speaker d9/d1 + decoupled GAN<br/>Pro 5.04% (small 218/227 bn-BD pool)"]
         V3["EXP-VOICE-003 [DISCARD]<br/>Multi-studio bd_f (959) + d1 bd_m (289)<br/>Lite Safe-INT8 4.98%, but Pro regressed 6.95%"]
+        V4["EXP-VOICE-004 [DISCARD]<br/>L4 pure d9/d1 + RFC-3629 UTF-8 (0 U+FFFD)<br/>F0 0.679st, Lite FP32 5.52%, Pro 5.15% -> FP32 FiLM guard"]
         V0 --> V1 --> V1B
-        V1B -->|"Single-speaker purity vs pool size"| V2 -->|"4-speaker cluster dilution under 5.6k T4"| V3
+        V1B -->|"Single-speaker purity vs pool size"| V2 -->|"4-speaker cluster dilution under 5.6k T4"| V3 -->|"L4 + UTF-8 fix; exposed Lite FiLM INT8 drift"| V4
     end
 
     subgraph SENSE["Sense NLP Track (Primary: Vashantor CER / Region ID)"]
         S0["EXP-SENSE-000 [BASELINE]<br/>v0.3 4-Mode 5x4: 10.67% CER, 84.2% ID (38.68 MB)"]
         S1["EXP-SENSE-001 [KEEP - v2 FRONTIER]<br/>v2.0 10-Mode 6x4 + Loop-2 Head (48.13 MB)<br/>Record 86.0% Region ID, 2.32% punct, 18.17% Vashantor"]
         S3["EXP-SENSE-003 [DISCARD]<br/>150m T4 cold-start + 8,980 Ear fix pairs + synthetic polish<br/>register -52.95pp (11.34%), BanglaTLit B4 14.68%,<br/>but Vashantor shifted 18.17%->21.67%"]
+        S5["EXP-SENSE-005 [DISCARD]<br/>T4 fallback (4k S1 steps) + Vashantor Val Guard<br/>register 16.58%, val CER 25.40%->22.96%, test 21.80%"]
+        S6["EXP-SENSE-006 [DISCARD - 9 MODE RECORDS]<br/>L4 10-mode preservation: Loop-2 87.12%, g2p 5.44%,<br/>register 7.00%, roman 20.35%, punct 1.72%, fix 4.70%,<br/>mix 13.46%, BanglaTLit 14.85% (Vashantor 19.75% > 18.17%)"]
         S0 --> S1
-        S1 -->|"Proved synthetic oversampling shifts dialect prior"| S3
+        S1 -->|"Proved synthetic oversampling shifts dialect prior"| S3 -->|"Added Val Guard; step-starved on T4"| S5 -->|"Full L4 10-mode records; strict primary gate"| S6
     end
 ```
 
-### Deep Post-Mortems of the Eight Negative (`DISCARD`) Discoveries
+### Deep Post-Mortems of the Ten Negative (`DISCARD`) Discoveries
 
 1. **`EXP-EAR-001` (`DISCARD`, `val_cer = 100.00%` -> Unlocked `EXP-EAR-002` & `EXP-EAR-004`):**
    - *What failed:* A 14-layer Post-LN FastConformer stalled at CTC loss `5.76` by step 7,000 and collapsed completely onto `<blank>` predictions (`100%` CER).
@@ -308,10 +318,14 @@ flowchart TD
    - *What failed:* Pure single-speaker `SUBAK.KO` (`d9`/`d1`, `218/227` clips) + decoupled GAN + boosted nasal/flap/margin + Tail SWA improved `bn-IN` (`5.87% -> 5.49%` Lite, `5.13% -> 5.07%` Pro) and `0.703 st` F0 error, but missed the `5.00%` L4 frontier (`5.04%`) due to the small `bn-BD` pool.
 6. **`EXP-VOICE-003` (`DISCARD`, Pro Safe-INT8 `6.95%` vs `5.00%` -> Exposed Cluster Dilution on T4):**
    - *What failed:* Expanding `bn-BD` female to 4 studios (`959` clips `d9+d12+c4+d3` + pure `d1` `bd_male` `289` clips, `9,738.1 s` T4) cut Lite FP32 PER to `5.76%` (`4.98%` Lite Safe-INT8, `bd_male 3.85%`), but diluted Pro-A Safe-INT8 (`6.95%`) under 5.6k T4 steps and triggered `lite_delta_per` (`+0.29`); `EXP-VOICE-001b` (`5.00%` Pro / `6.02%` Lite) remains the shipped frontier.
-7. **`EXP-VOICE-004` (`DISCARD`, Pro Safe-INT8 `5.15%` vs `5.00%` -> Validated RFC-3629 UTF-8 ASR Decoding):**
-   - *What happened:* Scaling pure single-speaker `d9/d1` (`365/388` clips) to NVIDIA L4 with our RFC-3629 8-state UTF-8 `LogitsProcessor` + beam-3 loop retry achieved `0` `U+FFFD` replacement chars across both ASRs (`11` loops rescued), cut F0 error `2.15x` (`1.457 -> 0.679 st`) & MCD-13 `-2.55 dB` (`28.76 dB`), and set Lite FP32 (`5.52%`) & Pro `bn-IN` (`4.86%`, `+0.01 pp` INT8 drift) records, but Pro Safe-INT8 (`5.15%`) narrowly missed `5.00%` and Lite INT8 drift (`+0.24 pp`) tripped the `0.15 pp` gate.
-8. **`EXP-SENSE-003` (`DISCARD`, Vashantor `18.17% -> 21.67%` -> Defined Sense v1.1 Warm-Start Protocol):**
-   - *What failed:* A 150-minute T4 cold-start (`6,517` S1 + `1,761` S2 polish) with `8,980` real `EarONNX` `<fix>` pairs slashed `<register>` CER by **`-52.95 pp`** (`64.29% -> 11.34%`) and improved `BanglaTLit` Beam-4 (`15.10% -> 14.68%`), yet heavy Stage-2 synthetic polish shifted Vashantor dialect CER (`18.17% -> 21.67%`), proving warm-starting with capped replay ratios is required.
+7. **`EXP-VOICE-004` (`DISCARD`, Pro Safe-INT8 `5.15%` vs `5.00%` -> Validated RFC-3629 UTF-8 Decoding & FP32 Prosody/FiLM Safe-INT8 Guard):**
+   - *What happened:* Scaling pure single-speaker `d9/d1` (`365/388` clips) to NVIDIA L4 with our RFC-3629 8-state UTF-8 `LogitsProcessor` + beam-3 loop retry achieved `0` `U+FFFD` replacement chars across both ASRs (`11` loops rescued), cut F0 error `2.15x` (`1.457 -> 0.679 st`) & MCD-13 `-2.55 dB` (`28.76 dB`), and set Lite FP32 (`5.52%`) & Pro `bn-IN` (`4.86%`, `+0.01 pp` Pro INT8 drift) records, but Pro Safe-INT8 (`5.15%`) narrowly missed `5.00%` and Lite INT8 drift (`+0.24 pp`) tripped the `0.15 pp` gate - directly motivating the expanded FP32 prosody/FiLM Safe-INT8 exclusion guard (`prosody_head`, `prosody_projection`, `frame_position`, `speaker_film`, `ap_head`) in [`shobdo_voice/quantize.py`](../shobdo_voice/quantize.py) for `EXP-VOICE-005`.
+8. **`EXP-SENSE-003` (`DISCARD`, Vashantor `18.17% -> 21.67%` -> Defined Real-Dominant Polish & Validation Guard):**
+   - *What failed:* A 150-minute T4 cold-start (`6,517` S1 + `1,761` S2 polish) with `8,980` real `EarONNX` `<fix>` pairs slashed `<register>` CER by **`-52.95 pp`** (`64.29% -> 11.34%`) and improved `BanglaTLit` Beam-4 (`15.10% -> 14.68%`), yet heavy Stage-2 synthetic polish shifted Vashantor dialect CER (`18.17% -> 21.67%`), proving capped real-dominant replay and validation gating are required.
+9. **`EXP-SENSE-005` (`DISCARD`, Vashantor `21.80%` / Beam-4 `19.31%` -> Validated Strict Vashantor Validation Guard on T4):**
+   - *What happened:* Running the Sense v2.1 real-dominant polish curriculum on Tesla T4 (`4,001/12,000` Stage-1 steps + `~1,600` Stage-2 polish steps, `0` leakage, `-0.21 pp` INT8 drift) proved the Vashantor Validation Guard actively cut validation CER (`25.40% -> 22.96%`, val region ID `84.0% -> 87.5%`) and dropped `<register>` to `16.58%` CER (`52.73` BLEU), but the step-starved T4 budget left test CER at `21.80%`, directly motivating a full L4/A100 12k-step run.
+10. **`EXP-SENSE-006` (`DISCARD` on Primary Gate `19.75% > 18.17%` -> Set 9 All-Time Mode Records on L4):**
+    - *What happened:* Completing the full NVIDIA L4 10-mode preservation schedule (`14,025.7 s`, `stage1_rdrop=0.0` `2.1x` speed + fixed Stage-2 aux buckets + `2,500` real Ear v1.3 `<fix>` pairs + Val Guard `23.54% -> 22.58%`, `0` leakage, `48.13 MB` Pure-INT8, archived in [`results/telemetry/ar_sense_006/sense_v2.json`](../results/telemetry/ar_sense_006/sense_v2.json)) shattered **9 all-time Sense records**: **Loop-2 Region ID `87.12%`** (`Barishal 97.59%`, `Chittagong 94.40%`, `Mymensingh 95.45%`, `Sylhet 68.18%`), **`<g2p>` `5.44%`** (`-112.45 pp`), **`<register>` `7.00%`** (`75.47` BLEU, `-57.29 pp`), **`<roman>` `20.35%`** (`-50.64 pp`), **`<punct>` `1.72%`**, **`asr_fix` `4.70%`**, **`code_mix` `13.46%`** (`81.31%` En-Pres), **`BanglaTLit` `14.85%`**, and **`Aksharantar` `22.43%`**, plus Vashantor BLEU `47.26` (`+0.51`) and English gloss chrF++ `32.81` (`+11.67` vs `21.14`). Despite sweeping 9 secondary modes, Karpathy's strict single-metric primary gate (`19.75% > 18.17%` Vashantor greedy CER) honestly adjudicated `DISCARD` to preserve the shipped `EXP-SENSE-001` frontier without cherry-picking (visualized in Panel C of [`docs/charts/v2_pareto_and_multimodal_frontier.svg`](charts/v2_pareto_and_multimodal_frontier.svg)).
 
 ---
 

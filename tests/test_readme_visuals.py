@@ -29,6 +29,7 @@ REQUIRED_SHOWCASE_AND_CALIBRATION_SVGS = (
     "docs/charts/v2_cka_and_scaling.svg",
     "docs/charts/v2_redteam_and_error_anatomy.svg",
     "docs/charts/v2_bangla_linguistic_anatomy.svg",
+    "docs/charts/v2_pareto_and_multimodal_frontier.svg",
 )
 
 REQUIRED_AUDIO_WAVS = (

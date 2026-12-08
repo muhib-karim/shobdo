@@ -7,6 +7,8 @@ import binascii
 from collections import deque
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import inspect
+import io
 import ipaddress
 import json
 import math
@@ -14,10 +16,12 @@ from pathlib import Path
 import threading
 import time
 from typing import Any
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
+import wave
 
 from shobdo._version import __model_schema_version__, __version__
 from shobdo.hub import DEFAULT_CACHE_DIR, DEFAULT_REGISTRY_PATH, MAX_FILE_BYTES
+from shobdo.openapi_spec import build_openapi_spec
 from shobdo.pipeline import CalibratedRepairGuard, ShobdoPipeline
 from shobdo.voice import encode_pcm16_wav_bytes
 
@@ -26,6 +30,10 @@ DEFAULT_PORT = 8080
 MAX_REQUEST_BYTES = 25 * 1024 * 1024
 MAX_CHUNK_LINE_BYTES = 4096
 MAX_TRAILER_LINES = 64
+MAX_MULTIPART_PARTS = 64
+MAX_MULTIPART_PART_HEADERS = 64
+MAX_MULTIPART_HEADER_BYTES = 65536
+MAX_MULTIPART_BOUNDARY_LEN = 200
 DEFAULT_METRICS_RING_SIZE = 1024
 
 _KNOWN_ENDPOINTS = frozenset({
@@ -33,12 +41,26 @@ _KNOWN_ENDPOINTS = frozenset({
     "/v1/health",
     "/v1/models",
     "/v1/metrics",
+    "/v1/openapi.json",
     "/v1/audio/speech",
     "/v1/audio/transcriptions",
     "/v1/sense",
     "/v1/ocr",
     "/v1/pipeline/speech-to-speech",
     "/v1/pipeline/ocr-to-speech",
+})
+
+_TRANSCRIPTION_SINGLE_FIELDS = frozenset({
+    "model",
+    "language",
+    "response_format",
+    "nbest_lm",
+    "lm_weight",
+    "word_bonus",
+    "beam_size",
+    "sample_rate",
+    "temperature",
+    "prompt",
 })
 
 # Canonical shipped v1.0.0 modality -> (registry variants...) mapping.
@@ -107,7 +129,11 @@ def _load_registry() -> dict[str, Any]:
 def _parse_json_object(body: bytes) -> dict[str, Any]:
     if not body:
         raise ValueError("Empty JSON request body")
-    parsed = json.loads(body.decode("utf-8"))
+
+    def _reject_constant(token: str) -> None:
+        raise ValueError(f"Non-finite JSON constant not allowed: {token!r}")
+
+    parsed = json.loads(body.decode("utf-8"), parse_constant=_reject_constant)
     if not isinstance(parsed, dict):
         raise ValueError("JSON request body must be an object")
     return parsed
@@ -146,6 +172,282 @@ def _parse_bool(name: str, value: Any) -> bool:
     if not isinstance(value, bool):
         raise ValueError(f"Field '{name}' must be a boolean")
     return value
+
+
+def _parse_form_bool(name: str, value: str) -> bool:
+    norm = value.strip().lower()
+    if norm in ("1", "true", "yes", "on"):
+        return True
+    if norm in ("0", "false", "no", "off"):
+        return False
+    raise ValueError(f"Field '{name}' must be a boolean ('true'/'false' or '1'/'0'), got {value!r}")
+
+
+@dataclass(frozen=True)
+class MultipartPart:
+    """Single RFC 7578 multipart/form-data part."""
+
+    name: str
+    body: bytes
+    filename: str | None = None
+    content_type: str | None = None
+
+
+def _parse_header_params(header_value: str) -> tuple[str, dict[str, str]]:
+    """Parse an RFC 7230/9110 header value with optional `; key=value` or quoted parameters."""
+    if not header_value or not isinstance(header_value, str):
+        raise ValueError("Missing header value")
+    if "\r" in header_value or "\n" in header_value or "\x00" in header_value:
+        raise ValueError("Invalid control character in header value")
+
+    semi = header_value.find(";")
+    if semi == -1:
+        main = header_value.strip().lower()
+        if not main:
+            raise ValueError("Empty header media or disposition type")
+        return main, {}
+
+    main = header_value[:semi].strip().lower()
+    if not main:
+        raise ValueError("Empty header media or disposition type")
+
+    params: dict[str, str] = {}
+    rest = header_value[semi + 1 :]
+    n = len(rest)
+    i = 0
+    while i < n:
+        while i < n and rest[i] in " \t;":
+            i += 1
+        if i >= n:
+            break
+        eq = rest.find("=", i)
+        if eq == -1:
+            raise ValueError(f"Malformed header parameter in {header_value!r}")
+        key = rest[i:eq].strip().lower()
+        if not key or any(c in key for c in ' \t";='):
+            raise ValueError(f"Invalid header parameter name {key!r}")
+        i = eq + 1
+        while i < n and rest[i] in " \t":
+            i += 1
+        if i >= n:
+            raise ValueError(f"Missing value for header parameter {key!r}")
+        if rest[i] == '"':
+            i += 1
+            chars: list[str] = []
+            closed = False
+            while i < n:
+                ch = rest[i]
+                if ch == "\\" and i + 1 < n:
+                    chars.append(rest[i + 1])
+                    i += 2
+                    continue
+                if ch == '"':
+                    closed = True
+                    i += 1
+                    break
+                chars.append(ch)
+                i += 1
+            if not closed:
+                raise ValueError(f"Unterminated quoted value for header parameter {key!r}")
+            val = "".join(chars)
+            while i < n and rest[i] in " \t":
+                i += 1
+            if i < n and rest[i] != ";":
+                raise ValueError(f"Unexpected trailing characters after quoted parameter {key!r}")
+            if i < n and rest[i] == ";":
+                i += 1
+        else:
+            end = rest.find(";", i)
+            if end == -1:
+                raw_val = rest[i:].strip()
+                i = n
+            else:
+                raw_val = rest[i:end].strip()
+                i = end + 1
+            if '"' in raw_val:
+                raise ValueError(f"Unexpected quote in unquoted parameter {key!r}")
+            if " " in raw_val or "\t" in raw_val:
+                raise ValueError(f"Invalid whitespace in unquoted parameter {key!r}")
+            val = raw_val
+
+        if key in params:
+            raise ValueError(f"Duplicate header parameter {key!r}")
+        params[key] = val
+
+    return main, params
+
+
+def _extract_multipart_boundary(content_type: str) -> bytes:
+    media_type, params = _parse_header_params(content_type)
+    if media_type != "multipart/form-data":
+        raise ValueError(f"Expected 'multipart/form-data' Content-Type, got {media_type!r}")
+    boundary = params.get("boundary", "")
+    if not boundary:
+        raise ValueError("Missing or empty 'boundary' in multipart/form-data Content-Type")
+    if len(boundary) > MAX_MULTIPART_BOUNDARY_LEN:
+        raise ValueError(f"Multipart boundary exceeds {MAX_MULTIPART_BOUNDARY_LEN} characters")
+    if boundary.endswith(" ") or not boundary.strip():
+        raise ValueError("Invalid multipart boundary whitespace")
+    for ch in boundary:
+        code = ord(ch)
+        if code < 0x20 or code > 0x7E:
+            raise ValueError("Multipart boundary must contain printable ASCII characters only")
+    return boundary.encode("ascii")
+
+
+def _find_multipart_boundary(
+    body: bytes,
+    delim: bytes,
+    start: int,
+    *,
+    allow_at_start: bool,
+) -> tuple[int, int, bool] | None:
+    """Locate the next valid RFC 2046 boundary delimiter returning (content_end, next_pos, is_closing)."""
+    n = len(body)
+    dlen = len(delim)
+    search = start
+    while True:
+        idx = body.find(delim, search)
+        if idx == -1:
+            return None
+        if allow_at_start and idx == start:
+            content_end = idx
+        elif idx >= start + 2 and body[idx - 2 : idx] == b"\r\n":
+            content_end = idx - 2
+        elif idx >= start + 1 and body[idx - 1 : idx] == b"\n":
+            content_end = idx - 1
+        else:
+            search = idx + 1
+            continue
+
+        after = idx + dlen
+        if body[after : after + 2] == b"--":
+            tail = after + 2
+            while tail < n and body[tail : tail + 1] in (b" ", b"\t"):
+                tail += 1
+            if tail == n or body[tail : tail + 2] == b"\r\n" or body[tail : tail + 1] == b"\n":
+                return content_end, tail, True
+            search = idx + 1
+            continue
+
+        p = after
+        while p < n and body[p : p + 1] in (b" ", b"\t"):
+            p += 1
+        if body[p : p + 2] == b"\r\n":
+            return content_end, p + 2, False
+        if body[p : p + 1] == b"\n":
+            return content_end, p + 1, False
+        search = idx + 1
+
+
+def _parse_part_headers(body: bytes, pos: int) -> tuple[dict[str, str], int]:
+    headers: dict[str, str] = {}
+    start_pos = pos
+    count = 0
+    n = len(body)
+    while pos < n:
+        if pos - start_pos > MAX_MULTIPART_HEADER_BYTES:
+            raise ValueError("Multipart part headers exceed maximum allowed size")
+        nl = body.find(b"\n", pos)
+        if nl == -1:
+            raise ValueError("Malformed multipart/form-data: missing part header terminator")
+        line = body[pos:nl]
+        if line.endswith(b"\r"):
+            line = line[:-1]
+        pos = nl + 1
+        if not line:
+            return headers, pos
+        count += 1
+        if count > MAX_MULTIPART_PART_HEADERS:
+            raise ValueError("Too many headers in multipart part")
+        colon = line.find(b":")
+        if colon <= 0:
+            raise ValueError("Malformed header line in multipart part")
+        key = line[:colon].decode("ascii").strip().lower()
+        if not key or any(c in key for c in " \t\r\n"):
+            raise ValueError("Invalid header name in multipart part")
+        val = line[colon + 1 :].decode("utf-8").strip()
+        headers[key] = val
+    raise ValueError("Malformed multipart/form-data: unexpected EOF inside part headers")
+
+
+def parse_multipart_form_data(content_type: str, body: bytes) -> list[MultipartPart]:
+    """Parse an RFC 7578 multipart/form-data request body with pure Python stdlib (no `cgi`)."""
+    boundary = _extract_multipart_boundary(content_type)
+    if not body:
+        raise ValueError("Empty multipart/form-data body")
+
+    delim = b"--" + boundary
+    first = _find_multipart_boundary(body, delim, 0, allow_at_start=True)
+    if first is None:
+        raise ValueError("Malformed multipart/form-data: opening boundary not found")
+    _, pos, is_closing = first
+    if is_closing:
+        return []
+
+    parts: list[MultipartPart] = []
+    while True:
+        if len(parts) >= MAX_MULTIPART_PARTS:
+            raise ValueError(f"Multipart payload exceeds maximum of {MAX_MULTIPART_PARTS} parts")
+        headers, body_start = _parse_part_headers(body, pos)
+        disp_raw = headers.get("content-disposition")
+        if not disp_raw:
+            raise ValueError("Malformed multipart/form-data: part missing Content-Disposition header")
+        disp_type, disp_params = _parse_header_params(disp_raw)
+        if disp_type != "form-data":
+            raise ValueError(f"Unsupported multipart Content-Disposition {disp_type!r}; expected 'form-data'")
+        name = disp_params.get("name", "")
+        if not name:
+            raise ValueError("Malformed multipart/form-data: part missing 'name' parameter")
+        filename: str | None = disp_params.get("filename")
+        if filename is None and "filename*" in disp_params:
+            ext_val = disp_params["filename*"]
+            ext_parts = ext_val.split("'", 2)
+            filename = unquote(ext_parts[2]) if len(ext_parts) == 3 else unquote(ext_val)
+
+        cte = headers.get("content-transfer-encoding", "").strip().lower()
+        if cte and cte not in ("binary", "8bit", "7bit"):
+            raise ValueError(f"Unsupported Content-Transfer-Encoding {cte!r} in multipart part {name!r}")
+
+        nxt = _find_multipart_boundary(body, delim, body_start, allow_at_start=False)
+        if nxt is None:
+            raise ValueError("Malformed multipart/form-data: missing closing boundary")
+        content_end, next_pos, is_closing = nxt
+        parts.append(
+            MultipartPart(
+                name=name,
+                body=body[body_start:content_end],
+                filename=filename,
+                content_type=headers.get("content-type"),
+            )
+        )
+        if is_closing:
+            break
+        pos = next_pos
+
+    return parts
+
+
+def _callable_accepts_param(fn: Any, param_name: str) -> bool:
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return False
+    return param_name in sig.parameters
+
+
+def _probe_wav_duration_s(audio_bytes: bytes) -> float:
+    if len(audio_bytes) < 44 or audio_bytes[:4] != b"RIFF":
+        return 0.0
+    try:
+        with wave.open(io.BytesIO(audio_bytes), "rb") as wf:
+            sr = wf.getframerate()
+            n_frames = wf.getnframes()
+            if sr > 0 and n_frames >= 0:
+                return float(n_frames) / float(sr)
+    except (wave.Error, EOFError, ValueError, OSError):
+        return 0.0
+    return 0.0
 
 
 def _decode_base64_payload(raw_b64: Any, field_name: str) -> bytes:
@@ -629,6 +931,10 @@ def _make_handler(
                 self._send_json(400, {"error": f"Unsupported metrics format {fmt!r}; expected 'json' or 'prometheus'"})
                 return
 
+            if path == "/v1/openapi.json":
+                self._send_json(200, build_openapi_spec())
+                return
+
             self._send_json(404, {"error": f"Unknown route: {path}"})
 
         def _handle_speech_to_speech(self, body: bytes) -> None:
@@ -810,6 +1116,177 @@ def _make_handler(
                 payload["repair_decision"] = res["repair_decision"]
             self._send_json(200, payload)
 
+        def _handle_transcriptions(self, body: bytes) -> None:
+            if backend.ear is None:
+                self._send_json(503, {"error": "Ear ASR engine not loaded"})
+                return
+
+            raw_ctype = (self.headers.get("Content-Type") or "").strip()
+            media_type = raw_ctype.split(";", 1)[0].strip().lower() if raw_ctype else ""
+
+            model = "shobdo-ear"
+            language = "bn"
+            response_format = "json"
+            sample_rate: int | None = None
+            beam_size: int | None = None
+            nbest_lm: bool | None = None
+            lm_weight: float | None = None
+            word_bonus: float | None = None
+            filename: str | None = None
+
+            if media_type.startswith("multipart/"):
+                parts = parse_multipart_form_data(raw_ctype, body)
+                file_bytes: bytes | None = None
+                fields: dict[str, str] = {}
+                for part in parts:
+                    if part.name == "file":
+                        if file_bytes is not None:
+                            raise ValueError("Duplicate 'file' part in multipart/form-data request")
+                        file_bytes = part.body
+                        filename = part.filename
+                    else:
+                        if part.name in _TRANSCRIPTION_SINGLE_FIELDS and part.name in fields:
+                            raise ValueError(f"Duplicate form field {part.name!r} in multipart/form-data request")
+                        fields[part.name] = part.body.decode("utf-8")
+
+                if file_bytes is None:
+                    raise ValueError("Missing required 'file' part in multipart/form-data request")
+                if not file_bytes:
+                    raise ValueError("Empty 'file' audio payload")
+                audio_bytes = file_bytes
+
+                if "model" in fields and fields["model"].strip():
+                    model = fields["model"].strip()
+                if "language" in fields and fields["language"].strip():
+                    language = fields["language"].strip()
+                if "response_format" in fields:
+                    response_format = fields["response_format"].strip().lower()
+                if "nbest_lm" in fields:
+                    nbest_lm = _parse_form_bool("nbest_lm", fields["nbest_lm"])
+                if "lm_weight" in fields:
+                    lm_weight = _parse_finite_float("lm_weight", fields["lm_weight"].strip())
+                if "word_bonus" in fields:
+                    word_bonus = _parse_finite_float("word_bonus", fields["word_bonus"].strip())
+                if "beam_size" in fields:
+                    beam_size = _parse_positive_int("beam_size", fields["beam_size"].strip())
+                if "sample_rate" in fields:
+                    sample_rate = _parse_positive_int("sample_rate", fields["sample_rate"].strip())
+                if "temperature" in fields:
+                    _parse_finite_float("temperature", fields["temperature"].strip(), min_value=0.0)
+            elif media_type == "application/json":
+                req = _parse_json_object(body)
+                audio_bytes = _decode_base64_payload(req.get("audio_b64"), "audio_b64")
+                if "model" in req and req["model"] is not None:
+                    if not isinstance(req["model"], str) or not req["model"].strip():
+                        raise ValueError("Field 'model' must be a non-empty string")
+                    model = req["model"].strip()
+                if "language" in req and req["language"] is not None:
+                    if not isinstance(req["language"], str) or not req["language"].strip():
+                        raise ValueError("Field 'language' must be a non-empty string")
+                    language = req["language"].strip()
+                if "response_format" in req and req["response_format"] is not None:
+                    if not isinstance(req["response_format"], str):
+                        raise ValueError("Field 'response_format' must be a string")
+                    response_format = req["response_format"].strip().lower()
+                if "nbest_lm" in req and req["nbest_lm"] is not None:
+                    nbest_lm = _parse_bool("nbest_lm", req["nbest_lm"])
+                if "lm_weight" in req and req["lm_weight"] is not None:
+                    lm_weight = _parse_finite_float("lm_weight", req["lm_weight"])
+                if "word_bonus" in req and req["word_bonus"] is not None:
+                    word_bonus = _parse_finite_float("word_bonus", req["word_bonus"])
+                if "beam_size" in req and req["beam_size"] is not None:
+                    beam_size = _parse_positive_int("beam_size", req["beam_size"])
+                if "sample_rate" in req and req["sample_rate"] is not None:
+                    sample_rate = _parse_positive_int("sample_rate", req["sample_rate"])
+                if "temperature" in req and req["temperature"] is not None:
+                    _parse_finite_float("temperature", req["temperature"], min_value=0.0)
+            else:
+                if not body:
+                    self._send_json(400, {"error": "Empty audio payload"})
+                    return
+                audio_bytes = body
+
+            if response_format not in ("json", "text", "verbose_json"):
+                raise ValueError(
+                    f"Field 'response_format' must be 'json', 'text', or 'verbose_json', got {response_format!r}"
+                )
+
+            ear_kw: dict[str, Any] = {}
+            if sample_rate is not None:
+                ear_kw["sample_rate"] = sample_rate
+            if beam_size is not None:
+                ear_kw["beam_size"] = beam_size
+            if nbest_lm is not None:
+                ear_kw["nbest_lm"] = nbest_lm
+            if lm_weight is not None:
+                ear_kw["lm_weight"] = lm_weight
+            if word_bonus is not None:
+                ear_kw["word_bonus"] = word_bonus
+            if response_format == "verbose_json" and _callable_accepts_param(backend.ear.transcribe, "return_details"):
+                ear_kw["return_details"] = True
+
+            raw_res = backend.ear.transcribe(audio_bytes, **ear_kw)
+            details: dict[str, Any] | None = None
+            if isinstance(raw_res, dict):
+                details = raw_res
+                text = str(raw_res.get("text", ""))
+            else:
+                text = str(raw_res)
+                last_res = getattr(backend.ear, "last_result", None)
+                if isinstance(last_res, dict):
+                    details = last_res
+
+            if response_format == "text":
+                self._send_bytes(200, text.encode("utf-8"), "text/plain; charset=utf-8")
+                return
+
+            if response_format == "verbose_json":
+                duration_s = _probe_wav_duration_s(audio_bytes)
+                payload: dict[str, Any] = {
+                    "task": "transcribe",
+                    "language": language,
+                    "duration": round(duration_s, 3),
+                    "text": text,
+                    "model": model,
+                    "audio_bytes": len(audio_bytes),
+                    "lm_rescored": (
+                        bool(details.get("lm_rescored", False))
+                        if isinstance(details, dict)
+                        else bool(nbest_lm or False)
+                    ),
+                    "segments": [],
+                }
+                if filename is not None:
+                    payload["filename"] = filename
+                if nbest_lm is not None:
+                    payload["nbest_lm"] = nbest_lm
+                if lm_weight is not None:
+                    payload["lm_weight"] = lm_weight
+                elif isinstance(details, dict) and "lm_weight" in details and math.isfinite(float(details["lm_weight"])):
+                    payload["lm_weight"] = float(details["lm_weight"])
+                if word_bonus is not None:
+                    payload["word_bonus"] = word_bonus
+                elif isinstance(details, dict) and "word_bonus" in details and math.isfinite(float(details["word_bonus"])):
+                    payload["word_bonus"] = float(details["word_bonus"])
+                if isinstance(details, dict):
+                    if "beam_size" in details and details["beam_size"] is not None:
+                        payload["beam_size"] = int(details["beam_size"])
+                    if isinstance(details.get("nbest"), list):
+                        payload["nbest"] = details["nbest"]
+                self._send_json(200, payload)
+                return
+
+            payload = {
+                "text": text,
+                "language": language,
+                "model": model,
+            }
+            if nbest_lm is not None:
+                payload["nbest_lm"] = nbest_lm
+            if isinstance(details, dict) and "lm_rescored" in details:
+                payload["lm_rescored"] = bool(details["lm_rescored"])
+            self._send_json(200, payload)
+
         def _handle_post(self, path: str) -> None:
             body = self._read_bounded_body()
             if body is None:
@@ -838,14 +1315,7 @@ def _make_handler(
                     return
 
                 if path == "/v1/audio/transcriptions":
-                    if backend.ear is None:
-                        self._send_json(503, {"error": "Ear ASR engine not loaded"})
-                        return
-                    if not body:
-                        self._send_json(400, {"error": "Empty audio payload"})
-                        return
-                    text = backend.ear.transcribe(body)
-                    self._send_json(200, {"text": text, "language": "bn"})
+                    self._handle_transcriptions(body)
                     return
 
                 if path == "/v1/sense":
@@ -955,7 +1425,9 @@ __all__ = [
     "DEFAULT_METRICS_RING_SIZE",
     "DEFAULT_PORT",
     "MAX_REQUEST_BYTES",
+    "MultipartPart",
     "ServerMetrics",
     "ShobdoBackend",
     "create_server",
+    "parse_multipart_form_data",
 ]

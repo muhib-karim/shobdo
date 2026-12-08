@@ -166,6 +166,15 @@ export const RESEARCH_FIGURES = [
     caption: "Unicode-NFC and composed-nukta 9-class edit decomposition across 116 live and held-out pairs (843 exact edits), top Bengali character confusions with verbatim citations, Voice hard-contrast recall, and 5-dialect difficulty.",
     badges: ["9 Error Classes", "843 Live Edits", "Matras 24.4%"],
   },
+  {
+    id: "v2_pareto_and_multimodal_frontier",
+    file: "v2_pareto_and_multimodal_frontier.svg",
+    category: "scaling",
+    categoryLabel: "Scaling & Pareto Frontier",
+    title: "3-Objective Edge Pareto Frontier, CPU Thread Scaling & Sense Trade-Off",
+    caption: "Log-scale MB vs held-out error comparing 6/6 Pareto-optimal Shobdo models against 9 heavy baselines under the 30 MB shard cap, live 1T/2T/4T CPU scaling curves, and EXP-SENSE-001 vs -005 vs -006 multi-task Karpathy discipline.",
+    badges: ["6/6 Pareto", "1T/2T/4T Scaling", "21 AutoResearch Runs"],
+  },
 ];
 
 export const VOICE_AUDITION_SAMPLES = [

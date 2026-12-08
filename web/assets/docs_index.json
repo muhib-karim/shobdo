@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "count": 44,
+  "count": 46,
   "entries": [
     {
       "kind": "doc",
@@ -43,6 +43,13 @@
       "path": "docs/FINDINGS_AND_HANDOFF.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/FINDINGS_AND_HANDOFF.md",
       "snippet": "Shobdo Engineering Findings & Cloud Agent Handoff This document captures every verified scientific finding, dataset bug, numerical stability fix, and preliminary training curve measured so far on Google Colab GPUs, along"
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo `v1.0.0` - Clean-Room Apache-2.0 Bangla Edge-AI ONNX Suite",
+      "path": "docs/HF_MODEL_HUB_CARD.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/HF_MODEL_HUB_CARD.md",
+      "snippet": "--- license: apache-2.0 language: - bn - en library name: onnx pipeline tag: audio-to-audio tags: - bangla - bengali - onnx - int8 - edge-ai - wasm - tts - asr - ocr - clean-room - text-to-speech - automatic-speech-recog"
     },
     {
       "kind": "doc",
@@ -253,6 +260,13 @@
       "path": "examples/ocr_to_speech_offline.py",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/ocr_to_speech_offline.py",
       "snippet": "Offline Bangla Document/Image-to-Speech CLI Demo: Shobdo Read -> Sense <fix> -> Voice."
+    },
+    {
+      "kind": "example",
+      "title": "openai sdk quickstart",
+      "path": "examples/openai_sdk_quickstart.py",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/openai_sdk_quickstart.py",
+      "snippet": "Turnkey OpenAI-compatible Shobdo HTTP quickstart (pure Python stdlib)."
     },
     {
       "kind": "example",

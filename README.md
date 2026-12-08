@@ -155,6 +155,10 @@ Every chart below is generated deterministically from committed live evaluation 
 <p align="center"><img src="docs/charts/v2_bangla_linguistic_anatomy.svg" alt="Shobdo v1.0.0 9-Class Bengali Linguistic Error Anatomy, Top Real Confusions, Voice Hard Contrasts and Sense 5-Dialect Strip" width="100%" /></p>
 > **Takeaway:** Exact NFC + composed-nukta minimal-edit decomposition across `116` real held-out pairs (`843` edits) pinpoints Bengali dependent vowel signs (`matra_vowel_sign` `24.44%`) and conjuncts (`virama_conjunct` `14.83%`, `-29.12 pp` handwritten penalty) as primary linguistic error drivers alongside retroflex flap `ড়` (`70.49%` Pro vs `75.41%` Human vs `0.00%` Whisper-v3-Turbo; see **[`docs/BANGLA_LINGUISTIC_ERROR_ANATOMY.md`](docs/BANGLA_LINGUISTIC_ERROR_ANATOMY.md)**).
 
+### 3-Objective Edge Pareto Frontier, CPU Thread Scaling & Sense Multi-Task Trade-Off
+<p align="center"><img src="docs/charts/v2_pareto_and_multimodal_frontier.svg" alt="Shobdo v1.0.0 3-Objective Edge Pareto Frontier, 1T/2T/4T CPU Scaling and 10-Mode Sense Multi-Task Trade-Off" width="100%" /></p>
+> **Takeaway:** All `6/6` shipped `<30 MB/shard` Shobdo models sit on the 3-objective Pareto frontier (`8/9` heavy baselines dominated), `1T` CPU delivers the optimal sweet spot across Voice/Read/Sense while Ear scales cleanly to `2T` (`11.5 ms`), and `EXP-SENSE-006` proves Karpathy discipline (`9` new mode records including `87.12%` Loop-2 and `5.44%` `<g2p>` while strictly preserving the `18.17%` Vashantor frontier). OpenAPI 3.1 spec: **[`docs/openapi.v1.json`](docs/openapi.v1.json)** · HF Hub card: **[`docs/HF_MODEL_HUB_CARD.md`](docs/HF_MODEL_HUB_CARD.md)**.
+
 ---
 
 ## Cross-Modal Calibration, Mechanistic Scaling & Adversarial Red-Team

@@ -1,0 +1,1623 @@
+{
+  "components": {
+    "responses": {
+      "BadRequest": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        },
+        "description": "Malformed request framing, invalid multipart/JSON payload, or failed parameter validation."
+      },
+      "PayloadTooLarge": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        },
+        "description": "Request payload exceeds the hard 25 MB (26,214,400 byte) cap."
+      },
+      "ServiceUnavailable": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        },
+        "description": "Required ONNX engine or model artifact is not loaded or unavailable."
+      }
+    },
+    "schemas": {
+      "EndpointMetrics": {
+        "properties": {
+          "errors": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "latency_ms": {
+            "$ref": "#/components/schemas/LatencyStats"
+          },
+          "latency_sum_ms": {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "requests": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status_codes": {
+            "additionalProperties": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "requests",
+          "errors",
+          "status_codes",
+          "latency_sum_ms",
+          "latency_ms"
+        ],
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "description": "Human-readable error message.",
+            "type": "string"
+          },
+          "missing_engines": {
+            "description": "Optional list of unloaded engines for pipeline 503 responses.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "type": "object"
+      },
+      "HealthResponse": {
+        "properties": {
+          "schema_version": {
+            "type": "string"
+          },
+          "status": {
+            "const": "ok",
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "version",
+          "schema_version"
+        ],
+        "type": "object"
+      },
+      "LatencyStats": {
+        "properties": {
+          "count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "max": {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "mean": {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "min": {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "p50": {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "p95": {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "p99": {
+            "minimum": 0.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "count",
+          "mean",
+          "min",
+          "max",
+          "p50",
+          "p95",
+          "p99"
+        ],
+        "type": "object"
+      },
+      "MetricsSnapshot": {
+        "properties": {
+          "endpoints": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/EndpointMetrics"
+            },
+            "type": "object"
+          },
+          "ring_size": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "schema_version": {
+            "type": "string"
+          },
+          "status": {
+            "const": "ok",
+            "type": "string"
+          },
+          "total_errors": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total_requests": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "uptime_s": {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "version",
+          "schema_version",
+          "uptime_s",
+          "ring_size",
+          "total_requests",
+          "total_errors",
+          "endpoints"
+        ],
+        "type": "object"
+      },
+      "ModelArtifact": {
+        "properties": {
+          "bytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "conv_integer_nodes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "expected_bytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "family": {
+            "enum": [
+              "voice",
+              "sense",
+              "ear",
+              "read"
+            ],
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "matmul_nbits_nodes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "object": {
+            "const": "model_artifact",
+            "type": "string"
+          },
+          "on_disk": {
+            "type": "boolean"
+          },
+          "owned_by": {
+            "type": "string"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "under_30mb": {
+            "type": "boolean"
+          },
+          "variant": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "owned_by",
+          "family",
+          "variant",
+          "file",
+          "sha256",
+          "bytes",
+          "expected_bytes",
+          "on_disk",
+          "under_30mb",
+          "conv_integer_nodes",
+          "matmul_nbits_nodes",
+          "ready"
+        ],
+        "type": "object"
+      },
+      "ModelEntry": {
+        "properties": {
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/ModelArtifact"
+            },
+            "type": "array"
+          },
+          "bytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "conv_integer_nodes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "family": {
+            "enum": [
+              "voice",
+              "sense",
+              "ear",
+              "read"
+            ],
+            "type": "string"
+          },
+          "file": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "matmul_nbits_nodes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "object": {
+            "const": "model",
+            "type": "string"
+          },
+          "on_disk": {
+            "type": "boolean"
+          },
+          "owned_by": {
+            "type": "string"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "total_bytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "under_30mb": {
+            "type": "boolean"
+          },
+          "variant": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "owned_by",
+          "family",
+          "variant",
+          "file",
+          "sha256",
+          "bytes",
+          "total_bytes",
+          "ready",
+          "on_disk",
+          "under_30mb",
+          "conv_integer_nodes",
+          "matmul_nbits_nodes",
+          "artifacts"
+        ],
+        "type": "object"
+      },
+      "ModelsListResponse": {
+        "properties": {
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/ModelArtifact"
+            },
+            "type": "array"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ModelEntry"
+            },
+            "type": "array"
+          },
+          "max_file_bytes": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "models_dir": {
+            "type": "string"
+          },
+          "object": {
+            "const": "list",
+            "type": "string"
+          },
+          "release_tag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "release_tag",
+          "models_dir",
+          "max_file_bytes",
+          "data",
+          "artifacts"
+        ],
+        "type": "object"
+      },
+      "OcrJsonRequest": {
+        "properties": {
+          "image_b64": {
+            "contentEncoding": "base64",
+            "description": "Base64-encoded PNG, JPEG, or WebP image bytes.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "image_b64"
+        ],
+        "type": "object"
+      },
+      "OcrLine": {
+        "additionalProperties": true,
+        "properties": {
+          "box": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "type": "array"
+          },
+          "conf": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "OcrResponse": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/OcrLine"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lines",
+          "text"
+        ],
+        "type": "object"
+      },
+      "OcrToSpeechRequest": {
+        "properties": {
+          "conf_threshold": {
+            "default": 0.92,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "force_sense": {
+            "default": false,
+            "type": "boolean"
+          },
+          "image_b64": {
+            "contentEncoding": "base64",
+            "minLength": 1,
+            "type": "string"
+          },
+          "response_format": {
+            "default": "json",
+            "enum": [
+              "json",
+              "wav"
+            ],
+            "type": "string"
+          },
+          "sense_mode": {
+            "default": "<fix>",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "speed": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "type": "number"
+          },
+          "use_repair_guard": {
+            "default": true,
+            "type": "boolean"
+          },
+          "voice": {
+            "default": "female",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "image_b64"
+        ],
+        "type": "object"
+      },
+      "OcrToSpeechResponse": {
+        "properties": {
+          "audio_bytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "audio_wav_b64": {
+            "contentEncoding": "base64",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/OcrLine"
+            },
+            "type": "array"
+          },
+          "raw_text": {
+            "type": "string"
+          },
+          "repair_decision": {
+            "$ref": "#/components/schemas/RepairDecision"
+          },
+          "repair_decisions": {
+            "items": {
+              "$ref": "#/components/schemas/RepairDecision"
+            },
+            "type": "array"
+          },
+          "sample_rate": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "sense_loaded": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lines",
+          "raw_text",
+          "text",
+          "sample_rate",
+          "audio_wav_b64",
+          "audio_bytes",
+          "sense_loaded"
+        ],
+        "type": "object"
+      },
+      "RepairDecision": {
+        "additionalProperties": true,
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "applied": {
+            "type": "boolean"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SenseRequest": {
+        "properties": {
+          "beam_size": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "max_new_tokens": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "mode": {
+            "default": "<bn>",
+            "enum": [
+              "<bn>",
+              "<fix>",
+              "<mix>",
+              "<dialect>",
+              "<punct>",
+              "<norm>",
+              "<register>",
+              "<roman>",
+              "<en>",
+              "<g2p>"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "description": "Input Bangla, Banglish, or code-mixed text.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "SenseResponse": {
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "output": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "output",
+          "mode"
+        ],
+        "type": "object"
+      },
+      "SpeechRequest": {
+        "properties": {
+          "input": {
+            "description": "Bangla text or SSML-Lite markup to synthesize.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "model": {
+            "default": "shobdo-voice",
+            "description": "Model identifier (accepted for OpenAI SDK drop-in compatibility).",
+            "type": "string"
+          },
+          "pitch_range": {
+            "description": "Optional F0 pitch range scale.",
+            "type": "number"
+          },
+          "pitch_shift": {
+            "description": "Optional F0 pitch shift adjustment.",
+            "type": "number"
+          },
+          "response_format": {
+            "default": "wav",
+            "enum": [
+              "wav"
+            ],
+            "type": "string"
+          },
+          "speed": {
+            "default": 1.0,
+            "description": "Speaking rate multiplier.",
+            "exclusiveMinimum": 0.0,
+            "type": "number"
+          },
+          "voice": {
+            "default": "female",
+            "description": "Speaker ID or alias (female, male, in_female, in_male, bd_female, bd_male, bn-IN, bn-BD).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "type": "object"
+      },
+      "SpeechToSpeechRequest": {
+        "properties": {
+          "audio_b64": {
+            "contentEncoding": "base64",
+            "minLength": 1,
+            "type": "string"
+          },
+          "response_format": {
+            "default": "json",
+            "enum": [
+              "json",
+              "wav"
+            ],
+            "type": "string"
+          },
+          "sample_rate": {
+            "default": 16000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "sense_mode": {
+            "default": "<mix>",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "speed": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "type": "number"
+          },
+          "use_repair_guard": {
+            "default": true,
+            "type": "boolean"
+          },
+          "voice": {
+            "default": "female",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "audio_b64"
+        ],
+        "type": "object"
+      },
+      "SpeechToSpeechResponse": {
+        "properties": {
+          "audio_bytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "audio_wav_b64": {
+            "contentEncoding": "base64",
+            "type": "string"
+          },
+          "ear_text": {
+            "type": "string"
+          },
+          "repair_decision": {
+            "$ref": "#/components/schemas/RepairDecision"
+          },
+          "sample_rate": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "sense_loaded": {
+            "type": "boolean"
+          },
+          "sense_text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ear_text",
+          "sense_text",
+          "sample_rate",
+          "audio_wav_b64",
+          "audio_bytes",
+          "sense_loaded"
+        ],
+        "type": "object"
+      },
+      "TranscriptionJsonRequest": {
+        "properties": {
+          "audio_b64": {
+            "contentEncoding": "base64",
+            "description": "Base64-encoded audio payload (WAV recommended).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "beam_size": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "language": {
+            "default": "bn",
+            "type": "string"
+          },
+          "lm_weight": {
+            "default": 0.1,
+            "type": "number"
+          },
+          "model": {
+            "default": "shobdo-ear",
+            "type": "string"
+          },
+          "nbest_lm": {
+            "description": "Enable opt-in two-pass N-best bigram LM rescoring.",
+            "type": "boolean"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "response_format": {
+            "default": "json",
+            "enum": [
+              "json",
+              "text",
+              "verbose_json"
+            ],
+            "type": "string"
+          },
+          "sample_rate": {
+            "default": 16000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "temperature": {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "word_bonus": {
+            "default": 0.2,
+            "type": "number"
+          }
+        },
+        "required": [
+          "audio_b64"
+        ],
+        "type": "object"
+      },
+      "TranscriptionMultipartRequest": {
+        "properties": {
+          "beam_size": {
+            "description": "Optional positive CTC prefix beam size override.",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Audio binary file part (16 kHz PCM16 WAV recommended).",
+            "format": "binary",
+            "type": "string"
+          },
+          "language": {
+            "default": "bn",
+            "description": "ISO-639-1 language hint (default 'bn').",
+            "type": "string"
+          },
+          "lm_weight": {
+            "default": 0.1,
+            "description": "Finite LM score weight used when nbest_lm is enabled.",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "model": {
+            "default": "shobdo-ear",
+            "description": "ASR model identifier (e.g. shobdo-ear or whisper-1).",
+            "type": "string"
+          },
+          "nbest_lm": {
+            "description": "Enable opt-in two-pass N-best bigram LM rescoring ('true'/'false' or '1'/'0').",
+            "type": [
+              "boolean",
+              "string"
+            ]
+          },
+          "prompt": {
+            "description": "Accepted for OpenAI SDK compatibility.",
+            "type": "string"
+          },
+          "response_format": {
+            "default": "json",
+            "description": "Output format: 'json', 'text', or 'verbose_json'.",
+            "enum": [
+              "json",
+              "text",
+              "verbose_json"
+            ],
+            "type": "string"
+          },
+          "sample_rate": {
+            "default": 16000,
+            "description": "Optional positive sample rate hint in Hz.",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "temperature": {
+            "description": "Accepted for OpenAI SDK compatibility (validated as finite >= 0).",
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "word_bonus": {
+            "default": 0.2,
+            "description": "Finite per-word insertion bonus used when nbest_lm is enabled.",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
+      },
+      "TranscriptionNBestHypothesis": {
+        "additionalProperties": true,
+        "properties": {
+          "acoustic_score": {
+            "type": "number"
+          },
+          "lm_score": {
+            "type": "number"
+          },
+          "text": {
+            "type": "string"
+          },
+          "total_score": {
+            "type": "number"
+          },
+          "word_count": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "TranscriptionResponse": {
+        "properties": {
+          "language": {
+            "description": "Detected or requested language code.",
+            "type": "string"
+          },
+          "lm_rescored": {
+            "type": "boolean"
+          },
+          "model": {
+            "type": "string"
+          },
+          "nbest_lm": {
+            "type": "boolean"
+          },
+          "text": {
+            "description": "Transcribed Bangla text.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "language"
+        ],
+        "type": "object"
+      },
+      "TranscriptionVerboseResponse": {
+        "properties": {
+          "audio_bytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "beam_size": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "duration": {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "lm_rescored": {
+            "type": "boolean"
+          },
+          "lm_weight": {
+            "type": "number"
+          },
+          "model": {
+            "type": "string"
+          },
+          "nbest": {
+            "items": {
+              "$ref": "#/components/schemas/TranscriptionNBestHypothesis"
+            },
+            "type": "array"
+          },
+          "nbest_lm": {
+            "type": "boolean"
+          },
+          "segments": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "task": {
+            "const": "transcribe",
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "word_bonus": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "task",
+          "language",
+          "duration",
+          "text",
+          "model",
+          "audio_bytes",
+          "lm_rescored",
+          "segments"
+        ],
+        "type": "object"
+      },
+      "V1HealthResponse": {
+        "properties": {
+          "available_artifacts": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "loaded_modalities": {
+            "items": {
+              "enum": [
+                "voice",
+                "sense",
+                "ear",
+                "read"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "loopback_only": {
+            "type": "boolean"
+          },
+          "models_dir": {
+            "type": "string"
+          },
+          "schema_version": {
+            "type": "string"
+          },
+          "status": {
+            "const": "ok",
+            "type": "string"
+          },
+          "total_shipped_artifacts": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "uptime_s": {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "version",
+          "schema_version",
+          "uptime_s",
+          "models_dir",
+          "loaded_modalities",
+          "available_artifacts",
+          "total_shipped_artifacts",
+          "loopback_only"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Local loopback-first HTTP inference API served by `shobdo serve` (default 127.0.0.1:8080) with a fail-closed 25 MB (26,214,400 byte) request cap (HTTP 413), OpenAI drop-in TTS and multipart ASR endpoints, multi-task Bangla Sense, Read OCR, calibrated multimodal pipelines, and Prometheus/JSON observability.",
+    "license": {
+      "identifier": "Apache-2.0",
+      "name": "Apache-2.0"
+    },
+    "summary": "Zero-dependency OpenAI-compatible local HTTP API for Bangla Speech, Text, ASR, and OCR.",
+    "title": "Shobdo Local Inference API",
+    "version": "1.0.0",
+    "x-max-request-bytes": 26214400,
+    "x-model-schema-version": "2"
+  },
+  "jsonSchemaDialect": "https://spec.openapis.org/oas/3.1/dialect/base",
+  "openapi": "3.1.0",
+  "paths": {
+    "/health": {
+      "get": {
+        "description": "Minimal liveness check returning service status, package version, and model schema version.",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Server is alive."
+          }
+        },
+        "summary": "Legacy liveness probe",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/v1/audio/speech": {
+      "post": {
+        "description": "Generates 24 kHz PCM16 WAV audio from Bangla text using Shobdo Voice.",
+        "operationId": "createSpeech",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "audio/wav": {
+                "schema": {
+                  "contentMediaType": "audio/wav",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Synthesized PCM16 WAV audio bytes."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Synthesize Bangla speech audio (OpenAI-compatible TTS)",
+        "tags": [
+          "Audio"
+        ]
+      }
+    },
+    "/v1/audio/transcriptions": {
+      "post": {
+        "description": "Accepts OpenAI drop-in `multipart/form-data` uploads (`file` plus optional `model`, `language`, `response_format`, `nbest_lm`, `lm_weight`, `word_bonus`), JSON (`audio_b64`), or raw audio bytes (`audio/wav`, `application/octet-stream`).",
+        "operationId": "createTranscription",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TranscriptionJsonRequest"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "audio/wav": {
+              "schema": {
+                "contentMediaType": "audio/wav",
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/TranscriptionMultipartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/TranscriptionResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TranscriptionVerboseResponse"
+                    }
+                  ]
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Transcription result in JSON, verbose JSON, or plain UTF-8 text."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Transcribe Bangla speech audio (OpenAI-compatible ASR)",
+        "tags": [
+          "Audio"
+        ]
+      }
+    },
+    "/v1/health": {
+      "get": {
+        "description": "Returns uptime, resolved models directory, loaded modality engines, on-disk artifact counts, and loopback binding status.",
+        "operationId": "getV1Health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V1HealthResponse"
+                }
+              }
+            },
+            "description": "Server readiness summary."
+          }
+        },
+        "summary": "Detailed readiness and model-store probe",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/v1/metrics": {
+      "get": {
+        "description": "Returns bounded ring-buffer request counts, error totals, status histograms, and p50/p95/p99 latencies as JSON or Prometheus text exposition.",
+        "operationId": "getMetrics",
+        "parameters": [
+          {
+            "description": "Metrics output format (`json` or `prometheus`).",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "enum": [
+                "json",
+                "prometheus"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricsSnapshot"
+                }
+              },
+              "text/plain; version=0.0.4; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Metrics snapshot in JSON or Prometheus exposition format."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        },
+        "summary": "Read server request metrics",
+        "tags": [
+          "Observability"
+        ]
+      }
+    },
+    "/v1/models": {
+      "get": {
+        "description": "OpenAI-compatible model catalog enriched with SHA-256 digests, byte sizes, on-disk presence, and INT8 edge compliance metadata.",
+        "operationId": "listModels",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelsListResponse"
+                }
+              }
+            },
+            "description": "Model catalog response."
+          }
+        },
+        "summary": "List shipped Shobdo modalities and ONNX shards",
+        "tags": [
+          "Models"
+        ]
+      }
+    },
+    "/v1/ocr": {
+      "post": {
+        "description": "Accepts JSON with base64 `image_b64` or raw image bytes (`image/png`, `image/jpeg`, `image/webp`, `application/octet-stream`).",
+        "operationId": "runOcr",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OcrJsonRequest"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "contentMediaType": "image/jpeg",
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "contentMediaType": "image/png",
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "contentMediaType": "image/webp",
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrResponse"
+                }
+              }
+            },
+            "description": "Detected lines and joined Bangla text."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Recognize Bangla text lines from an image",
+        "tags": [
+          "Vision"
+        ]
+      }
+    },
+    "/v1/openapi.json": {
+      "get": {
+        "description": "Returns the canonical OpenAPI 3.1.0 JSON schema matching `docs/openapi.v1.json`.",
+        "operationId": "getOpenApiSpec",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OpenAPI 3.1.0 JSON document."
+          }
+        },
+        "summary": "Fetch live OpenAPI 3.1.0 specification",
+        "tags": [
+          "Metadata"
+        ]
+      }
+    },
+    "/v1/pipeline/ocr-to-speech": {
+      "post": {
+        "description": "Extracts text lines from an image, applies confidence/NFC-gated repair when enabled, and synthesizes 24 kHz WAV speech.",
+        "operationId": "runOcrToSpeechPipeline",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OcrToSpeechRequest"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "contentMediaType": "image/png",
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OcrToSpeechResponse"
+                }
+              },
+              "audio/wav": {
+                "schema": {
+                  "contentMediaType": "audio/wav",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Structured OCR-to-speech output JSON or raw WAV audio."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Run Read -> CalibratedRepairGuard -> Sense -> Voice pipeline",
+        "tags": [
+          "Pipelines"
+        ]
+      }
+    },
+    "/v1/pipeline/speech-to-speech": {
+      "post": {
+        "description": "Transcribes input audio, optionally normalizes or repairs text with Sense and CalibratedRepairGuard, and synthesizes 24 kHz WAV speech.",
+        "operationId": "runSpeechToSpeechPipeline",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechToSpeechRequest"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "audio/wav": {
+              "schema": {
+                "contentMediaType": "audio/wav",
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechToSpeechResponse"
+                }
+              },
+              "audio/wav": {
+                "schema": {
+                  "contentMediaType": "audio/wav",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Structured pipeline output JSON or raw WAV audio."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Run Ear -> CalibratedRepairGuard -> Sense -> Voice pipeline",
+        "tags": [
+          "Pipelines"
+        ]
+      }
+    },
+    "/v1/sense": {
+      "post": {
+        "description": "Executes transliteration, OCR/ASR repair, code-mix normalization, dialect standardization, punctuation, or G2P.",
+        "operationId": "runSense",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SenseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SenseResponse"
+                }
+              }
+            },
+            "description": "Transformed text output."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Run Shobdo Sense multi-task Bangla text model",
+        "tags": [
+          "Text"
+        ]
+      }
+    }
+  },
+  "servers": [
+    {
+      "description": "Default loopback-only local Shobdo server (`shobdo serve`)",
+      "url": "http://127.0.0.1:8080"
+    }
+  ],
+  "tags": [
+    {
+      "description": "Liveness and loaded modality readiness probes.",
+      "name": "Health"
+    },
+    {
+      "description": "OpenAI-compatible model listing and ONNX shard inventory.",
+      "name": "Models"
+    },
+    {
+      "description": "In-memory ring-buffer latency metrics in JSON or Prometheus format.",
+      "name": "Observability"
+    },
+    {
+      "description": "Machine-readable OpenAPI 3.1.0 contract discovery.",
+      "name": "Metadata"
+    },
+    {
+      "description": "OpenAI-compatible Bangla TTS and streaming/multipart ASR.",
+      "name": "Audio"
+    },
+    {
+      "description": "Multi-task Bangla Sense transliteration, repair, and dialect routing.",
+      "name": "Text"
+    },
+    {
+      "description": "Local Bangla document OCR line detection and recognition.",
+      "name": "Vision"
+    },
+    {
+      "description": "End-to-end multimodal speech-to-speech and OCR-to-speech chains.",
+      "name": "Pipelines"
+    }
+  ]
+}

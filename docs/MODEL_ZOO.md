@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/Red--Team_Audit-119%2F119_Live_%7C_0_Advisories-0E6B50?style=flat-square" alt="Red-Team 119/119 Live 0 Advisories" />
 </p>
 
-**Shobdo Model Zoo** is the authoritative cryptographic artifact specification, quantization fidelity audit, CPU thread-scaling profile, and deployment budget guide for **Shobdo `v1.0.0`** (four clean-room **Apache-2.0** Bangla Edge-AI engines: **Voice v2.0 TTS**, **Sense v2.0 10-Mode NLP**, **Ear FC22 v1.3 Streaming ASR**, and **Read v2.1 Bangla OCR**).
+**Shobdo Model Zoo** is the authoritative cryptographic artifact specification, quantization fidelity audit, CPU thread-scaling profile, and deployment budget guide for **Shobdo `v1.0.0`** (four clean-room **Apache-2.0** Bangla Edge-AI engines: **Voice v2.0 TTS**, **Sense v2.0 10-Mode NLP**, **Ear FC22 v1.3 Streaming ASR**, and **Read v2.1 Bangla OCR**). All shipped `v1.0.0` frontiers are backed by our **`21`-experiment** fixed-budget AutoResearch ledger ([`autoresearch/results.tsv`](../autoresearch/results.tsv) / [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md): `9 KEEP`, `10 DISCARD`, `2 BASELINE`, `0 CRASH`, `36.245` GPU-hours), capturing the **Ear FC22 v1.3 (`EXP-EAR-007`)** and **Read v2.1 (`EXP-READ-004`)** breakthroughs inside the strict `< 30 MB` universal ONNX shard cap.
 
 Every SHA-256 digest, byte count, operator count, spectral weight statistic, thread-scaling latency, and held-out benchmark figure below is grounded 100% in live committed manifests and telemetry:
 [`web/models/manifest.v2.json`](../web/models/manifest.v2.json),
@@ -279,10 +279,26 @@ reader = ReadONNX("web/models", threads=1)
 print(reader.read_image("path/to/bangla_page.png"))
 ```
 
-### 4.3 Model Cards, Deep Specifications & Registries
+### 4.3 Hugging Face Hub Export Pack
+
+Use the zero-dependency pure-Python packager [`scripts/export_hf_release_pack.py`](../scripts/export_hf_release_pack.py) to verify every shipped artifact (`7` ONNX shards + `6` required sidecars + optional `shobdo-ear-lm-v1.json`: exact `SHA-256`, `< 30,000,000` bytes, `0 ConvInteger`, `0 MatMulNBits`, `0 SGM`), keep [`docs/HF_MODEL_HUB_CARD.md`](HF_MODEL_HUB_CARD.md) synced with live telemetry, and assemble a complete upload-ready Hugging Face Hub repository (`README.md`, `config.json`, `manifest.v2.json`, `SHA256SUMS.txt`, and verified weights):
+
+```bash
+# 1. Verify all manifest artifacts & byte-for-byte sync of docs/HF_MODEL_HUB_CARD.md
+python3 scripts/export_hf_release_pack.py --check
+python3 scripts/export_hf_release_pack.py --dry-run
+
+# 2. Export an upload-ready Hugging Face Hub directory & verify SHA256SUMS.txt
+python3 scripts/export_hf_release_pack.py --out-dir dist/hf-shobdo-v1
+(cd dist/hf-shobdo-v1 && sha256sum -c SHA256SUMS.txt)
+```
+
+### 4.4 Model Cards, Deep Specifications & Registries
 
 | Document | Scope |
 | :--- | :--- |
+| **[Hugging Face Hub Model Card](HF_MODEL_HUB_CARD.md)** | Deterministic YAML frontmatter (`model-index`, clean-room SPDX datasets), quickstarts & SHA-256 table |
+| **[AutoResearch Experiment Log](AUTORESEARCH_LOG.md)** | Complete 21-experiment (`9 KEEP` / `10 DISCARD` / `2 BASELINE`) fixed-budget ledger (`Ear v1.3`, `Read v2.1`) |
 | **[Model Card: Shobdo Voice v2.0](MODEL_CARD_VOICE.md)** | 4-voice `bn-IN`/`bn-BD` Safe-INT8 TTS (`9.13 / 9.95 MB`), `5.00%` PER, DSP Polish & lesion sweep |
 | **[Model Card: Shobdo Sense v2.0](MODEL_CARD_SENSE.md)** | 10-mode `6x4` looped Pure-INT8 NLP (`48.13 MB`), `86.00%` 5-region ID & Rambler zero-shot WER |
 | **[Model Card: Shobdo Ear FC22 v1.3](MODEL_CARD_EAR.md)** | `320 ms` causal FastConformer ASR (`EXP-EAR-007`, `23.31 MB`, `1.01 MB` cache), `10.90%` SUBAK / `9.49%` IndicTTS / `34.05%` FLEURS Beam-8 CER |
