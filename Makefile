@@ -1,9 +1,10 @@
-.PHONY: help install doctor test test-ts parity provenance bench redteam charts report ci serve profile
+.PHONY: help install doctor test test-ts parity provenance bench redteam stress openapi-check hf-check charts report ci serve profile
 
 .DEFAULT_GOAL := help
 
 PYTHON ?= python3
 NODE ?= node
+NPM ?= npm
 EXTRAS ?= onnx
 MODELS_DIR ?= web/models
 HOST ?= 127.0.0.1
@@ -39,8 +40,17 @@ bench: ## Verify Shobdo-Bench SHA-256 lockfile and run standardized local benchm
 	$(PYTHON) -m bench.runner verify
 	$(SHOBDO_CLI) bench --models-dir $(MODELS_DIR) --threads $(THREADS)
 
-redteam: ## Run 10-category pure-Python adversarial Bangla red-team audit
-	$(PYTHON) -c 'from eval.redteam_suite import run_pure_python_redteam_audit; r = run_pure_python_redteam_audit("."); st = "PASS" if r["all_passed"] else "FAIL"; print("REDTEAM %s: %d/%d categories, %d/%d cases (%.2f%%), %d advisories, %.1f ms" % (st, r["categories_passed"], r["categories_total"], r["cases_passed"], r["cases_total"], r["pass_rate_pct"], r["advisories_count"], r["elapsed_ms"])); raise SystemExit(0 if r["all_passed"] else 1)'
+redteam: ## Run 10-category pure-Python adversarial Bangla red-team audit (fail-closed on advisories)
+	$(PYTHON) -c 'from eval.redteam_suite import run_pure_python_redteam_audit; r = run_pure_python_redteam_audit("."); ok = bool(r["all_passed"] and r["advisories_count"] == 0); st = "PASS" if ok else "FAIL"; print("REDTEAM %s: %d/%d categories, %d/%d cases (%.2f%%), %d advisories, %.1f ms" % (st, r["categories_passed"], r["categories_total"], r["cases_passed"], r["cases_total"], r["pass_rate_pct"], r["advisories_count"], r["elapsed_ms"])); raise SystemExit(0 if ok else 1)'
+
+stress: ## Run 142-case Bengali linguistic stress suite (fail-closed on advisories)
+	$(PYTHON) -c 'import json, subprocess, sys; p = subprocess.run([sys.executable, "eval/bangla_linguistic_stress_suite.py", "--json"], capture_output=True, text=True); assert p.returncode == 0, p.stderr or p.stdout; r = json.loads(p.stdout); ok = bool(r["all_passed"] and r["advisories_count"] == 0); st = "PASS" if ok else "FAIL"; print("STRESS %s: %d/%d categories, %d/%d cases (%.2f%%), %d advisories, %.1f ms" % (st, r["categories_passed"], r["categories_total"], r["cases_passed"], r["cases_total"], r["pass_rate_pct"], r["advisories_count"], r["elapsed_ms"])); raise SystemExit(0 if ok else 1)'
+
+openapi-check: ## Verify deterministic OpenAPI 3.1.0 JSON specification (zero drift)
+	$(PYTHON) -m shobdo.openapi_spec --check
+
+hf-check: ## Verify Hugging Face Model Hub card and manifest SHA-256 artifacts
+	$(PYTHON) scripts/export_hf_release_pack.py --check
 
 charts: ## Regenerate all telemetry-driven SVG charts under docs/charts
 	$(PYTHON) scripts/generate_charts.py
@@ -51,11 +61,14 @@ report: ## Regenerate modular web/paper reports, README.md, TECHNICAL_REPORT.md,
 	$(PYTHON) scripts/build_report.py
 	$(PYTHON) scripts/autoresearch_ledger.py
 
-ci: test provenance parity test-ts ## Run all read-only CI verification gates (mirrors .github/workflows/ci.yml)
+ci: test provenance parity test-ts openapi-check hf-check redteam stress ## Run all read-only CI verification gates (mirrors .github/workflows/ci.yml)
 	$(PYTHON) -m scripts.reporting.cli --target all --check
 	$(PYTHON) scripts/build_report.py --check
 	$(PYTHON) scripts/autoresearch_ledger.py --check
 	$(PYTHON) -m bench.runner verify
+	$(PYTHON) examples/openai_sdk_quickstart.py --dry-run
+	$(PYTHON) examples/production_multimodal_pipeline.py --dry-run
+	$(NPM) test --workspaces --if-present
 
 serve: ## Start local privacy-first OpenAI-compatible HTTP server (127.0.0.1:8080)
 	$(SHOBDO_CLI) serve --models-dir $(MODELS_DIR) --host $(HOST) --port $(PORT) --threads $(THREADS)

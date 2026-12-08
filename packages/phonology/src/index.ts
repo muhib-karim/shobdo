@@ -803,3 +803,857 @@ export function normalizeBanglaText(text: string, options: NormalizationOptions 
     schemaVersion: SHOBDO_SCHEMA_VERSION,
   };
 }
+
+// ---------------------------------------------------------------------------
+// CalibratedRepairGuard (1:1 bit-exact mirror of shobdo/pipeline.py & web/src/repair_guard.js)
+// ---------------------------------------------------------------------------
+
+export const DEFAULT_CONF_THRESHOLD = 0.60 as const;
+export const DEFAULT_MAX_EDIT_RATIO = 0.08 as const;
+
+export const CALIBRATED_DEFAULTS: Readonly<{
+  readonly confThreshold: typeof DEFAULT_CONF_THRESHOLD;
+  readonly maxEditRatio: typeof DEFAULT_MAX_EDIT_RATIO;
+}> = Object.freeze({
+  confThreshold: DEFAULT_CONF_THRESHOLD,
+  maxEditRatio: DEFAULT_MAX_EDIT_RATIO,
+});
+
+export type RepairGuardReason =
+  | "empty_input"
+  | "empty_rewrite"
+  | "identity"
+  | "high_confidence_bypass"
+  | "degenerate_repetition"
+  | "spurious_script_switch"
+  | "latin_token_deleted"
+  | "invalid_bengali_nfc"
+  | "length_ratio_out_of_bounds"
+  | "edit_ratio_exceeded"
+  | "accepted";
+
+export type RepairGuardPreset = "calibrated" | "asr" | "ocr" | "default";
+
+export interface RepairGuardOptions {
+  readonly confThreshold?: number;
+  readonly conf_threshold?: number;
+  readonly maxEditRatio?: number;
+  readonly max_edit_ratio?: number;
+  readonly minLengthRatio?: number;
+  readonly min_length_ratio?: number;
+  readonly maxLengthRatio?: number;
+  readonly max_length_ratio?: number;
+  readonly maxNgramRepeats?: number;
+  readonly max_ngram_repeats?: number;
+  readonly maxSpuriousLatinRatio?: number;
+  readonly max_spurious_latin_ratio?: number;
+  readonly requireValidNfc?: boolean;
+  readonly require_valid_nfc?: boolean;
+}
+
+export interface RepairCallOptions {
+  readonly forceSense?: boolean;
+  readonly force_sense?: boolean;
+}
+
+export interface EvaluateRepairGuardOptions extends RepairGuardOptions, RepairCallOptions {
+  readonly preset?: RepairGuardPreset;
+}
+
+export interface RepairGuardDecision {
+  readonly text: string;
+  readonly accepted: boolean;
+  readonly bypassed: boolean;
+  readonly reason: RepairGuardReason;
+  readonly edit_ratio: number;
+  readonly length_ratio: number;
+  readonly confidence: number | null;
+}
+
+export interface RepairGuardLike {
+  shouldRoute(rawText: string, confidence?: number | null): boolean;
+  evaluateRewrite(rawText: string, candidateText: string, confidence?: number | null): RepairGuardDecision;
+  repair(
+    rawText: string,
+    repairFn: ((rawText: string) => string) | string,
+    confidence?: number | null,
+    opts?: RepairCallOptions
+  ): RepairGuardDecision;
+}
+
+const RG_DEPENDENT_MARKS: ReadonlySet<string> = new Set(
+  "\u09bc\u09be\u09bf\u09c0\u09c1\u09c2\u09c3\u09c7\u09c8\u09cb\u09cc\u09cd\u09d7"
+);
+const RG_KAR_SIGNS: ReadonlySet<string> = new Set(
+  "\u09be\u09bf\u09c0\u09c1\u09c2\u09c3\u09c4\u09c7\u09c8\u09cb\u09cc\u09d7"
+);
+const RG_HASANTA = "\u09cd";
+const RG_SPECIAL_TAG_RE = /<[a-z][a-z0-9_]{0,15}>|\[[A-Za-z][A-Za-z0-9_-]{1,20}\]/g;
+const RG_AUTHENTIC_LATIN_TOKEN_RE = /(?<![A-Za-z\u0980-\u09ff])[A-Za-z]{2,}(?![A-Za-z\u0980-\u09ff])/g;
+const RG_ALPHA_RE = /^\p{L}$/u;
+
+function round6HalfToEven(x: number): number {
+  const scaled = x * 1e6;
+  const floored = Math.floor(scaled);
+  const diff = scaled - floored;
+  if (diff > 0.5) return (floored + 1) / 1e6;
+  if (diff < 0.5) return floored / 1e6;
+  return (floored % 2 === 0 ? floored : floored + 1) / 1e6;
+}
+
+function splitWhitespaceWords(text: string): string[] {
+  const s = String(text ?? "").trim();
+  return s ? s.split(/\s+/) : [];
+}
+
+/** Normalize Bangla text to canonical NFC with composed nuktas and single-space whitespace. */
+export function normalizeNfcBangla(text: string): string {
+  let s = String(text ?? "").normalize("NFC");
+  if (s.includes("\u09bc")) {
+    s = s.replace(/\u09a1\u09bc/g, "\u09dc").replace(/\u09a2\u09bc/g, "\u09dd").replace(/\u09af\u09bc/g, "\u09df");
+  }
+  const t = s.trim();
+  return t ? t.replace(/\s+/g, " ") : "";
+}
+
+/** Reject empty strings, double hasanta, dangling leading kar/hasanta, and duplicate consecutive kars. */
+export function isValidBengaliNfc(text: string): boolean {
+  const s = String(text ?? "").trim();
+  if (!s || s.includes(RG_HASANTA + RG_HASANTA)) return false;
+  for (const tok of s.split(/\s+/)) {
+    if (RG_KAR_SIGNS.has(tok[0]) || tok[0] === RG_HASANTA) return false;
+    let prev = "";
+    for (const ch of tok) {
+      if (ch === prev && RG_KAR_SIGNS.has(ch)) return false;
+      prev = ch;
+    }
+  }
+  return true;
+}
+
+/** Codepoint-level Levenshtein edit distance matching Python's str edit distance. */
+export function levenshtein(a: string, b: string): number {
+  if (a === b) return 0;
+  let sa = Array.from(a);
+  let sb = Array.from(b);
+  if (sa.length < sb.length) {
+    const tmp = sa;
+    sa = sb;
+    sb = tmp;
+  }
+  if (sb.length === 0) return sa.length;
+  const dp = new Int32Array(sb.length + 1);
+  for (let j = 0; j <= sb.length; j += 1) dp[j] = j;
+  for (let i = 1; i <= sa.length; i += 1) {
+    let prev = dp[0];
+    dp[0] = i;
+    const ca = sa[i - 1];
+    for (let j = 1; j <= sb.length; j += 1) {
+      const cur = dp[j];
+      if (ca === sb[j - 1]) {
+        dp[j] = prev;
+      } else {
+        let m = prev;
+        if (cur < m) m = cur;
+        if (dp[j - 1] < m) m = dp[j - 1];
+        dp[j] = 1 + m;
+      }
+      prev = cur;
+    }
+  }
+  return dp[sb.length];
+}
+
+function maxConsecutiveNgramRun(words: readonly string[], n: number): Map<string, number> {
+  const best = new Map<string, number>();
+  if (words.length < n) return best;
+  const limit = words.length - n + 1;
+  for (let offset = 0; offset < n; offset += 1) {
+    let idx = offset;
+    while (idx < limit) {
+      const ng = words.slice(idx, idx + n).join(" ");
+      let run = 1;
+      let nxt = idx + n;
+      while (nxt < limit && words.slice(nxt, nxt + n).join(" ") === ng) {
+        run += 1;
+        nxt += n;
+      }
+      if (run > (best.get(ng) ?? 0)) best.set(ng, run);
+      idx = nxt;
+    }
+  }
+  return best;
+}
+
+function hasCharOrSubwordLoop(rawNorm: string, fixedNorm: string, maxRepeats: number): boolean {
+  const chars = Array.from(fixedNorm);
+  // 1. Newly introduced consecutive Bengali dependent marks (e.g., double kar/hasanta)
+  for (let i = 0; i < chars.length - 1; i += 1) {
+    const ch = chars[i];
+    if (RG_DEPENDENT_MARKS.has(ch) && chars[i + 1] === ch) {
+      if (!rawNorm.includes(ch + ch)) return true;
+    }
+  }
+
+  // 2. Same character repeated >= 4 times back-to-back when not in raw
+  let run = 1;
+  for (let i = 1; i < chars.length; i += 1) {
+    if (chars[i] === chars[i - 1]) {
+      run += 1;
+      if (run >= 4 && !rawNorm.includes(chars[i].repeat(4))) return true;
+    } else {
+      run = 1;
+    }
+  }
+
+  // 3. No-space subword period loop inside a single token
+  const minRep = Math.max(3, maxRepeats);
+  for (const tok of splitWhitespaceWords(fixedNorm)) {
+    const tChars = Array.from(tok);
+    const tLen = tChars.length;
+    const maxK = Math.min(12, Math.floor(tLen / minRep));
+    for (let k = 2; k <= maxK; k += 1) {
+      const maxStart = tLen - k * minRep;
+      for (let start = 0; start <= maxStart; start += 1) {
+        let matched = true;
+        for (let m = k; m < k * minRep; m += 1) {
+          if (tChars[start + m] !== tChars[start + (m % k)]) {
+            matched = false;
+            break;
+          }
+        }
+        if (matched) {
+          const repBlock = tChars.slice(start, start + k).join("").repeat(minRep);
+          if (!rawNorm.includes(repBlock)) return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/** Detect newly introduced char, subword, consecutive n-gram, or non-consecutive n-gram decoder loops. */
+export function hasDegenerateRepetition(rawNorm: string, fixedNorm: string, maxNgramRepeats = 3): boolean {
+  if (hasCharOrSubwordLoop(rawNorm, fixedNorm, maxNgramRepeats)) return true;
+  const fWords = splitWhitespaceWords(fixedNorm);
+  const rWords = splitWhitespaceWords(rawNorm);
+  if (fWords.length < 3) return false;
+
+  // Consecutive word n-gram runs: allow 2x Bengali reduplication (n=1), reject >=3x (n=1,2) or >=2x (n=3,4)
+  for (const n of [1, 2, 3, 4]) {
+    if (fWords.length < n * 2) continue;
+    const reqRun = n <= 2 ? maxNgramRepeats : 2;
+    const fRuns = maxConsecutiveNgramRun(fWords, n);
+    const rRuns = maxConsecutiveNgramRun(rWords, n);
+    for (const [ng, cnt] of fRuns.entries()) {
+      if (cnt >= reqRun && cnt > (rRuns.get(ng) ?? 0)) return true;
+    }
+  }
+
+  // Non-consecutive n-gram explosion (n >= 2) introduced by decoder looping
+  for (const n of [2, 3, 4]) {
+    if (fWords.length < n * maxNgramRepeats) continue;
+    const fCounts = new Map<string, number>();
+    for (let i = 0; i <= fWords.length - n; i += 1) {
+      const ng = fWords.slice(i, i + n).join(" ");
+      fCounts.set(ng, (fCounts.get(ng) ?? 0) + 1);
+    }
+    const rCounts = new Map<string, number>();
+    for (let i = 0; i <= rWords.length - n; i += 1) {
+      const ng = rWords.slice(i, i + n).join(" ");
+      rCounts.set(ng, (rCounts.get(ng) ?? 0) + 1);
+    }
+    for (const [ng, cnt] of fCounts.entries()) {
+      if (cnt >= maxNgramRepeats && cnt > (rCounts.get(ng) ?? 0)) return true;
+    }
+  }
+  return false;
+}
+
+function scriptCounts(text: string): readonly [number, number, number] {
+  let bn = 0;
+  let latin = 0;
+  let other = 0;
+  for (const ch of text) {
+    const cp = ch.codePointAt(0) ?? 0;
+    if (cp >= 0x0980 && cp <= 0x09ff) bn += 1;
+    else if ((cp >= 0x41 && cp <= 0x5a) || (cp >= 0x61 && cp <= 0x7a)) latin += 1;
+    else if (RG_ALPHA_RE.test(ch)) other += 1;
+  }
+  return [bn, latin, other];
+}
+
+/** Detect leaked control/dialect tags or spurious non-Bangla/Latin script switches. */
+export function hasSpuriousScriptSwitch(rawNorm: string, fixedNorm: string, maxSpuriousLatinRatio = 0.0): boolean {
+  const rawTags = new Set(rawNorm.match(RG_SPECIAL_TAG_RE) ?? []);
+  for (const tag of fixedNorm.match(RG_SPECIAL_TAG_RE) ?? []) {
+    if (!rawTags.has(tag)) return true;
+  }
+
+  const [rBn, rLat, rOth] = scriptCounts(rawNorm);
+  const [fBn, fLat, fOth] = scriptCounts(fixedNorm);
+  if (fOth > rOth) return true;
+  if (rBn > 0 && rLat === 0) {
+    if (fBn === 0) return true;
+    if (fLat > 0) {
+      const latRatio = fLat / Math.max(fBn + fLat, 1);
+      if (latRatio > maxSpuriousLatinRatio) return true;
+    }
+  }
+  return false;
+}
+
+function extractLatinTokens(text: string): string[] {
+  const stripped = text.replace(RG_SPECIAL_TAG_RE, " ");
+  return (stripped.match(RG_AUTHENTIC_LATIN_TOKEN_RE) ?? []).map((tok) => tok.toLowerCase());
+}
+
+/** Guard against code-mixed authentic Latin tokens (len >= 2) being deleted or overwritten by Bangla. */
+export function hasDeletedLatinToken(rawNorm: string, fixedNorm: string): boolean {
+  const rawTokens = extractLatinTokens(rawNorm);
+  if (rawTokens.length === 0) return false;
+  const fixedTokens = extractLatinTokens(fixedNorm);
+  if (fixedTokens.length === 0) return true;
+
+  const fixedCounts = new Map<string, number>();
+  for (const tok of fixedTokens) {
+    fixedCounts.set(tok, (fixedCounts.get(tok) ?? 0) + 1);
+  }
+  const unmatchedRaw: string[] = [];
+  for (const tok of rawTokens) {
+    const cnt = fixedCounts.get(tok) ?? 0;
+    if (cnt > 0) fixedCounts.set(tok, cnt - 1);
+    else unmatchedRaw.push(tok);
+  }
+  if (unmatchedRaw.length === 0) return false;
+
+  const unmatchedFixed: string[] = [];
+  for (const tok of fixedTokens) {
+    const cnt = fixedCounts.get(tok) ?? 0;
+    if (cnt > 0) {
+      unmatchedFixed.push(tok);
+      fixedCounts.set(tok, cnt - 1);
+    }
+  }
+  if (unmatchedFixed.length === 0) return true;
+
+  // Allow hyphen/space merge or split of identical Latin letter streams (e.g. Wi-Fi <-> WiFi)
+  if (unmatchedRaw.join("") === unmatchedFixed.join("")) return false;
+
+  // Allow close spelling repairs on an existing Latin token (<=2 edits and <=40% of token length)
+  const usedFixed = new Uint8Array(unmatchedFixed.length);
+  for (const rTok of unmatchedRaw) {
+    let bestIdx = -1;
+    let bestDist = 1e9;
+    for (let j = 0; j < unmatchedFixed.length; j += 1) {
+      if (usedFixed[j]) continue;
+      const fTok = unmatchedFixed[j];
+      const d = levenshtein(rTok, fTok);
+      const maxLen = Math.max(rTok.length, fTok.length);
+      if (d <= 2 && d * 5 <= maxLen * 2 && d < bestDist) {
+        bestDist = d;
+        bestIdx = j;
+      }
+    }
+    if (bestIdx < 0) return true;
+    usedFixed[bestIdx] = 1;
+  }
+  return false;
+}
+
+function makeRepairDecision(
+  text: string,
+  accepted: boolean,
+  bypassed: boolean,
+  reason: RepairGuardReason,
+  editRatio: number,
+  lengthRatio: number,
+  confidence: number | null | undefined
+): RepairGuardDecision {
+  return Object.freeze({
+    text,
+    accepted,
+    bypassed,
+    reason,
+    edit_ratio: editRatio,
+    length_ratio: lengthRatio,
+    confidence: confidence === undefined ? null : confidence,
+  });
+}
+
+function isRepairGuardLike(value: unknown): value is RepairGuardLike {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Partial<RepairGuardLike>;
+  return (
+    typeof candidate.repair === "function" &&
+    typeof candidate.evaluateRewrite === "function" &&
+    typeof candidate.shouldRoute === "function"
+  );
+}
+
+/** Selective edit-guarded calibration layer for Ear -> Sense and Read -> Sense chains (EXP-CHAIN-001). */
+export class CalibratedRepairGuard implements RepairGuardLike {
+  public readonly confThreshold: number;
+  public readonly maxEditRatio: number;
+  public readonly minLengthRatio: number;
+  public readonly maxLengthRatio: number;
+  public readonly maxNgramRepeats: number;
+  public readonly maxSpuriousLatinRatio: number;
+  public readonly requireValidNfc: boolean;
+
+  constructor(opts: RepairGuardOptions = {}) {
+    const o = opts ?? {};
+    this.confThreshold = Number(o.confThreshold ?? o.conf_threshold ?? 0.90);
+    this.maxEditRatio = Number(o.maxEditRatio ?? o.max_edit_ratio ?? 0.20);
+    this.minLengthRatio = Number(o.minLengthRatio ?? o.min_length_ratio ?? 0.75);
+    this.maxLengthRatio = Number(o.maxLengthRatio ?? o.max_length_ratio ?? 1.30);
+    this.maxNgramRepeats = Math.trunc(Number(o.maxNgramRepeats ?? o.max_ngram_repeats ?? 3));
+    this.maxSpuriousLatinRatio = Number(o.maxSpuriousLatinRatio ?? o.max_spurious_latin_ratio ?? 0.0);
+    const reqNfc = o.requireValidNfc ?? o.require_valid_nfc;
+    this.requireValidNfc = reqNfc === undefined ? true : Boolean(reqNfc);
+
+    if (!(this.confThreshold >= 0.0 && this.confThreshold <= 1.0)) {
+      throw new RangeError(`confThreshold must be in [0, 1], got ${this.confThreshold}`);
+    }
+    if (!(this.maxEditRatio >= 0.0)) {
+      throw new RangeError(`maxEditRatio must be >= 0, got ${this.maxEditRatio}`);
+    }
+    if (!(this.minLengthRatio > 0.0 && this.minLengthRatio <= this.maxLengthRatio)) {
+      throw new RangeError(
+        `length ratio bounds must satisfy 0 < min <= max, got [${this.minLengthRatio}, ${this.maxLengthRatio}]`
+      );
+    }
+    if (!Number.isFinite(this.maxNgramRepeats) || this.maxNgramRepeats < 2) {
+      throw new RangeError(`maxNgramRepeats must be >= 2, got ${this.maxNgramRepeats}`);
+    }
+    Object.freeze(this);
+  }
+
+  static forOcr(opts?: RepairGuardOptions): CalibratedRepairGuard;
+  static forOcr(confThreshold?: number, maxEditRatio?: number, opts?: RepairGuardOptions): CalibratedRepairGuard;
+  static forOcr(
+    confThreshold: number | RepairGuardOptions = 0.92,
+    maxEditRatio = 0.18,
+    opts: RepairGuardOptions = {}
+  ): CalibratedRepairGuard {
+    if (typeof confThreshold === "object" && confThreshold !== null) {
+      return new CalibratedRepairGuard({ confThreshold: 0.92, maxEditRatio: 0.18, ...confThreshold });
+    }
+    return new CalibratedRepairGuard({ ...opts, confThreshold, maxEditRatio });
+  }
+
+  static forAsr(opts?: RepairGuardOptions): CalibratedRepairGuard;
+  static forAsr(confThreshold?: number, maxEditRatio?: number, opts?: RepairGuardOptions): CalibratedRepairGuard;
+  static forAsr(
+    confThreshold: number | RepairGuardOptions = 0.85,
+    maxEditRatio = 0.22,
+    opts: RepairGuardOptions = {}
+  ): CalibratedRepairGuard {
+    if (typeof confThreshold === "object" && confThreshold !== null) {
+      return new CalibratedRepairGuard({ confThreshold: 0.85, maxEditRatio: 0.22, ...confThreshold });
+    }
+    return new CalibratedRepairGuard({ ...opts, confThreshold, maxEditRatio });
+  }
+
+  static calibrated(opts: RepairGuardOptions = {}): CalibratedRepairGuard {
+    return new CalibratedRepairGuard({ ...CALIBRATED_DEFAULTS, ...(opts ?? {}) });
+  }
+
+  shouldRoute(rawText: string, confidence: number | null = null): boolean {
+    if (!String(rawText ?? "").trim()) return false;
+    if (this.requireValidNfc && !isValidBengaliNfc(rawText)) return true;
+    if (confidence === null || confidence === undefined) return true;
+    return Number(confidence) < this.confThreshold;
+  }
+
+  evaluateRewrite(rawText: string, candidateText: string, confidence: number | null = null): RepairGuardDecision {
+    const rawNorm = normalizeNfcBangla(rawText);
+    const fixedNorm = normalizeNfcBangla(candidateText);
+    if (!rawNorm) return makeRepairDecision("", false, true, "empty_input", 0.0, 1.0, confidence);
+    if (!fixedNorm) return makeRepairDecision(rawText, false, false, "empty_rewrite", 1.0, 0.0, confidence);
+
+    const rawLen = Array.from(rawNorm).length;
+    const fixedLen = Array.from(fixedNorm).length;
+    const denom = Math.max(rawLen, 1);
+    const lengthRatio = fixedLen / denom;
+    const editRatio = levenshtein(rawNorm, fixedNorm) / denom;
+
+    if (fixedNorm === rawNorm) {
+      return makeRepairDecision(fixedNorm, true, false, "identity", 0.0, 1.0, confidence);
+    }
+    if (hasDegenerateRepetition(rawNorm, fixedNorm, this.maxNgramRepeats)) {
+      return makeRepairDecision(
+        rawText,
+        false,
+        false,
+        "degenerate_repetition",
+        round6HalfToEven(editRatio),
+        round6HalfToEven(lengthRatio),
+        confidence
+      );
+    }
+    if (hasSpuriousScriptSwitch(rawNorm, fixedNorm, this.maxSpuriousLatinRatio)) {
+      return makeRepairDecision(
+        rawText,
+        false,
+        false,
+        "spurious_script_switch",
+        round6HalfToEven(editRatio),
+        round6HalfToEven(lengthRatio),
+        confidence
+      );
+    }
+    if (hasDeletedLatinToken(rawNorm, fixedNorm)) {
+      return makeRepairDecision(
+        rawText,
+        false,
+        false,
+        "latin_token_deleted",
+        round6HalfToEven(editRatio),
+        round6HalfToEven(lengthRatio),
+        confidence
+      );
+    }
+    if (this.requireValidNfc && isValidBengaliNfc(rawNorm) && !isValidBengaliNfc(fixedNorm)) {
+      return makeRepairDecision(
+        rawText,
+        false,
+        false,
+        "invalid_bengali_nfc",
+        round6HalfToEven(editRatio),
+        round6HalfToEven(lengthRatio),
+        confidence
+      );
+    }
+    if (lengthRatio < this.minLengthRatio || lengthRatio > this.maxLengthRatio) {
+      return makeRepairDecision(
+        rawText,
+        false,
+        false,
+        "length_ratio_out_of_bounds",
+        round6HalfToEven(editRatio),
+        round6HalfToEven(lengthRatio),
+        confidence
+      );
+    }
+    if (editRatio > this.maxEditRatio) {
+      return makeRepairDecision(
+        rawText,
+        false,
+        false,
+        "edit_ratio_exceeded",
+        round6HalfToEven(editRatio),
+        round6HalfToEven(lengthRatio),
+        confidence
+      );
+    }
+
+    return makeRepairDecision(
+      candidateText,
+      true,
+      false,
+      "accepted",
+      round6HalfToEven(editRatio),
+      round6HalfToEven(lengthRatio),
+      confidence
+    );
+  }
+
+  repair(
+    rawText: string,
+    repairFn: ((rawText: string) => string) | string,
+    confidence: number | null = null,
+    opts: RepairCallOptions = {}
+  ): RepairGuardDecision {
+    const forceSense = Boolean(opts && (opts.forceSense ?? opts.force_sense));
+    if (!String(rawText ?? "").trim()) {
+      return makeRepairDecision("", false, true, "empty_input", 0.0, 1.0, confidence);
+    }
+    if (!forceSense && !this.shouldRoute(rawText, confidence)) {
+      return makeRepairDecision(rawText, false, true, "high_confidence_bypass", 0.0, 1.0, confidence);
+    }
+    const candidate = typeof repairFn === "function" ? repairFn(rawText) : repairFn;
+    return this.evaluateRewrite(rawText, candidate, confidence);
+  }
+}
+
+/** Functional wrapper evaluating a candidate repair with calibrated defaults (tau=0.60, rho=0.08). */
+export function evaluateRepairGuard(
+  rawText: string,
+  candidateText: string,
+  confidence: number | null = null,
+  opts: RepairGuardLike | EvaluateRepairGuardOptions = {}
+): RepairGuardDecision {
+  let guard: RepairGuardLike;
+  let forceSense = false;
+  if (opts instanceof CalibratedRepairGuard || isRepairGuardLike(opts)) {
+    guard = opts;
+  } else {
+    const o = opts ?? {};
+    forceSense = Boolean(o.forceSense ?? o.force_sense);
+    if (o.preset === "asr") guard = CalibratedRepairGuard.forAsr(o);
+    else if (o.preset === "ocr") guard = CalibratedRepairGuard.forOcr(o);
+    else if (o.preset === "default") guard = new CalibratedRepairGuard(o);
+    else guard = CalibratedRepairGuard.calibrated(o);
+  }
+  return guard.repair(rawText, () => candidateText, confidence, { forceSense });
+}
+
+/** Alias of `evaluateRepairGuard` for ergonomic calibrated repair gating (tau=0.60, rho=0.08). */
+export function calibratedRepairDecision(
+  rawText: string,
+  candidateText: string,
+  confidence: number | null = null,
+  opts: RepairGuardLike | EvaluateRepairGuardOptions = {}
+): RepairGuardDecision {
+  return evaluateRepairGuard(rawText, candidateText, confidence, opts);
+}
+
+// ---------------------------------------------------------------------------
+// CompactBigramLM & CTC N-Best Rescorer (1:1 bit-exact mirror of shobdo_ear/lm_rescore.py & web/src/ear_lm.js)
+// ---------------------------------------------------------------------------
+
+export const BOS = "<s>" as const;
+export const EOS = "</s>" as const;
+export const DEFAULT_LM_WEIGHT = 0.10 as const;
+export const DEFAULT_WORD_BONUS = 0.20 as const;
+
+export interface CompactBigramLMJson {
+  readonly schema_version?: number;
+  readonly u?: Readonly<Record<string, number>>;
+  readonly b?: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  readonly bo?: Readonly<Record<string, number>>;
+  readonly unk?: number;
+  readonly d?: number;
+  readonly k?: number;
+  readonly meta?: Readonly<Record<string, unknown>>;
+}
+
+export interface CompactBigramLMOptions {
+  readonly unigrams?: ReadonlyMap<string, number> | Readonly<Record<string, number>> | null;
+  readonly bigrams?:
+    | ReadonlyMap<string, ReadonlyMap<string, number> | Readonly<Record<string, number>>>
+    | Readonly<Record<string, ReadonlyMap<string, number> | Readonly<Record<string, number>>>>
+    | null;
+  readonly backoff?: ReadonlyMap<string, number> | Readonly<Record<string, number>> | null;
+  readonly unkLogp?: number;
+  readonly discount?: number;
+  readonly addK?: number;
+  readonly meta?: Readonly<Record<string, unknown>> | null;
+}
+
+export interface ScoreTextOptions {
+  readonly includeEos?: boolean;
+}
+
+export type BeamHypothesisTuple = readonly [text: string, acousticScore: number];
+
+export interface BeamHypothesisObject {
+  readonly text: string;
+  readonly acoustic_score?: number;
+  readonly acousticScore?: number;
+  readonly score?: number;
+}
+
+export type BeamHypothesis = BeamHypothesisTuple | BeamHypothesisObject;
+
+export interface RescoredHypothesis {
+  readonly text: string;
+  readonly score: number;
+  readonly acoustic_score: number;
+  readonly lm_score: number;
+  readonly word_count: number;
+}
+
+const LM_TOKEN_RE = /[\u0980-\u09ff]+|[a-z0-9]+(?:[-'][a-z0-9]+)*/g;
+
+function lmLogAdd(a: number, b: number): number {
+  if (a === -Infinity) return b;
+  if (b === -Infinity) return a;
+  return a < b ? b + Math.log1p(Math.exp(a - b)) : a + Math.log1p(Math.exp(b - a));
+}
+
+function toFloatMap(
+  src: ReadonlyMap<string, number> | Readonly<Record<string, number>> | null | undefined
+): Map<string, number> {
+  const out = new Map<string, number>();
+  if (!src) return out;
+  const entries: Iterable<readonly [string, number]> =
+    src instanceof Map ? src.entries() : Object.entries(src);
+  for (const [k, v] of entries) {
+    out.set(String(k), Number(v));
+  }
+  return out;
+}
+
+function isBeamHypothesisTuple(item: BeamHypothesis): item is BeamHypothesisTuple {
+  return Array.isArray(item);
+}
+
+/** Normalize ASR transcript to canonical NFC Bangla with recomposed nuktas and single spaces. */
+export function normalizeTranscriptNfc(text: string): string {
+  let s = String(text ?? "").trim().normalize("NFC");
+  if (s.includes("\u09bc")) {
+    s = s.replace(/\u09a1\u09bc/g, "\u09dc").replace(/\u09a2\u09bc/g, "\u09dd").replace(/\u09af\u09bc/g, "\u09df");
+  }
+  return s.replace(/\s+/g, " ").trim();
+}
+
+/** Tokenize Bangla and Banglish text for CompactBigramLM scoring. */
+export function tokenizeLmText(text: string): string[] {
+  return normalizeTranscriptNfc(text).toLowerCase().match(LM_TOKEN_RE) ?? [];
+}
+
+/** Kneser-Ney / add-k smoothed compact Bangla+Banglish word bigram LM (<300 KB JSON). */
+export class CompactBigramLM {
+  public readonly unigrams: Map<string, number>;
+  public readonly bigrams: Map<string, Map<string, number>>;
+  public readonly backoff: Map<string, number>;
+  public readonly unkLogp: number;
+  public readonly discount: number;
+  public readonly addK: number;
+  public readonly meta: Record<string, unknown>;
+
+  constructor({
+    unigrams = null,
+    bigrams = null,
+    backoff = null,
+    unkLogp = -11.5,
+    discount = 0.75,
+    addK = 0.5,
+    meta = null,
+  }: CompactBigramLMOptions = {}) {
+    this.unigrams = toFloatMap(unigrams);
+    this.bigrams = new Map<string, Map<string, number>>();
+    if (bigrams) {
+      const outerEntries: Iterable<
+        readonly [string, ReadonlyMap<string, number> | Readonly<Record<string, number>>]
+      > = bigrams instanceof Map ? bigrams.entries() : Object.entries(bigrams);
+      for (const [p, nxt] of outerEntries) {
+        this.bigrams.set(String(p), toFloatMap(nxt));
+      }
+    }
+    this.backoff = toFloatMap(backoff);
+    this.unkLogp = Number(unkLogp);
+    this.discount = Number(discount);
+    this.addK = Number(addK);
+    this.meta = meta ? { ...meta } : {};
+  }
+
+  get vocabSize(): number {
+    return this.unigrams.size;
+  }
+
+  get bigramCount(): number {
+    let n = 0;
+    for (const m of this.bigrams.values()) n += m.size;
+    return n;
+  }
+
+  static fromDict(d: CompactBigramLMJson | null | undefined): CompactBigramLM {
+    const o = d ?? {};
+    return new CompactBigramLM({
+      unigrams: o.u ?? {},
+      bigrams: o.b ?? {},
+      backoff: o.bo ?? {},
+      unkLogp: o.unk ?? -11.5,
+      discount: o.d ?? 0.75,
+      addK: o.k ?? 0.5,
+      meta: o.meta ?? {},
+    });
+  }
+
+  static fromJSON(raw: string | CompactBigramLMJson): CompactBigramLM {
+    const parsed: CompactBigramLMJson =
+      typeof raw === "string" ? (JSON.parse(raw) as CompactBigramLMJson) : raw;
+    return CompactBigramLM.fromDict(parsed);
+  }
+
+  toDict(): CompactBigramLMJson {
+    const u: Record<string, number> = {};
+    for (const [k, v] of this.unigrams.entries()) u[k] = v;
+    const b: Record<string, Record<string, number>> = {};
+    for (const [prev, row] of this.bigrams.entries()) {
+      const inner: Record<string, number> = {};
+      for (const [nxt, lp] of row.entries()) inner[nxt] = lp;
+      b[prev] = inner;
+    }
+    const bo: Record<string, number> = {};
+    for (const [k, v] of this.backoff.entries()) bo[k] = v;
+    return {
+      schema_version: 1,
+      unk: this.unkLogp,
+      d: this.discount,
+      k: this.addK,
+      u,
+      b,
+      bo,
+      meta: { ...this.meta, vocab_size: this.vocabSize, bigram_count: this.bigramCount },
+    };
+  }
+
+  wordLogProb(word: string, prev: string | null = null): number {
+    const uni = this.unigrams.has(word) ? (this.unigrams.get(word) as number) : this.unkLogp;
+    if (prev === null || prev === undefined) return uni;
+    const row = this.bigrams.get(prev);
+    if (row && row.has(word)) return row.get(word) as number;
+    const bo = this.backoff.has(prev) ? (this.backoff.get(prev) as number) : 0.0;
+    return Math.min(0.0, bo + uni);
+  }
+
+  scoreWords(words: readonly string[] | null | undefined, includeEos: boolean | ScoreTextOptions = true): number {
+    const useEos =
+      typeof includeEos === "object" && includeEos !== null ? includeEos.includeEos !== false : Boolean(includeEos);
+    if (!words || words.length === 0) return 0.0;
+    let total = 0.0;
+    let prev: string = BOS;
+    for (let i = 0; i < words.length; i += 1) {
+      total += this.wordLogProb(words[i], prev);
+      prev = words[i];
+    }
+    return useEos ? total + this.wordLogProb(EOS, prev) : total;
+  }
+
+  score(text: string, includeEos: boolean | ScoreTextOptions = true): number {
+    return this.scoreWords(tokenizeLmText(text), includeEos);
+  }
+}
+
+/** Merge duplicate NFC hypotheses via log-sum-exp and rank with CompactBigramLM + word bonus. */
+export function rescoreCtcBeamHypotheses(
+  hypsWithAcousticScores: readonly BeamHypothesis[] | null | undefined,
+  lm: Pick<CompactBigramLM, "scoreWords"> | null | undefined,
+  lmWeight: number = DEFAULT_LM_WEIGHT,
+  wordBonus: number = DEFAULT_WORD_BONUS
+): RescoredHypothesis[] {
+  const merged = new Map<string, number>();
+  for (const item of hypsWithAcousticScores ?? []) {
+    const hyp = isBeamHypothesisTuple(item) ? item[0] : item.text;
+    const ac = Number(
+      isBeamHypothesisTuple(item) ? item[1] : (item.acoustic_score ?? item.acousticScore ?? item.score)
+    );
+    const norm = normalizeTranscriptNfc(hyp);
+    const prev = merged.get(norm);
+    merged.set(norm, prev !== undefined ? lmLogAdd(prev, ac) : ac);
+  }
+  const lw = Number(lmWeight);
+  const wb = Number(wordBonus);
+  const ranked: RescoredHypothesis[] = [];
+  for (const [text, ac] of merged.entries()) {
+    const toks = tokenizeLmText(text);
+    const lp = lm && toks.length > 0 ? lm.scoreWords(toks, true) : 0.0;
+    ranked.push({
+      text,
+      score: ac + (lm ? lw * lp : 0.0) + wb * toks.length,
+      acoustic_score: ac,
+      lm_score: lp,
+      word_count: toks.length,
+    });
+  }
+  ranked.sort((a, b) => {
+    if (a.score !== b.score) return b.score > a.score ? 1 : -1;
+    if (a.acoustic_score !== b.acoustic_score) return b.acoustic_score > a.acoustic_score ? 1 : -1;
+    return a.text < b.text ? -1 : a.text > b.text ? 1 : 0;
+  });
+  return ranked;
+}

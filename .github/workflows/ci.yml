@@ -56,6 +56,54 @@ jobs:
         run: python3 scripts/autoresearch_ledger.py --check
       - name: Verify Shobdo-Bench v1.0 SHA-256 lockfile
         run: python3 -m bench.runner verify
+      - name: Verify deterministic OpenAPI 3.1.0 specification
+        run: python3 -m shobdo.openapi_spec --check
+      - name: Verify Hugging Face Model Hub card and manifest artifacts
+        run: python3 scripts/export_hf_release_pack.py --check
+      - name: Run 10-category pure-Python adversarial Bangla red-team suite (fail-closed)
+        run: |
+          python3 - <<'PY'
+          from eval.redteam_suite import run_pure_python_redteam_audit
+
+          report = run_pure_python_redteam_audit(".")
+          ok = bool(report["all_passed"] and report["advisories_count"] == 0)
+          status = "PASS" if ok else "FAIL"
+          print(
+              f"REDTEAM {status}: {report['categories_passed']}/{report['categories_total']} categories, "
+              f"{report['cases_passed']}/{report['cases_total']} cases ({report['pass_rate_pct']:.2f}%), "
+              f"{report['advisories_count']} advisories, {report['elapsed_ms']:.1f} ms"
+          )
+          if not ok:
+              raise SystemExit(1)
+          PY
+      - name: Run 142-case Bengali linguistic stress suite (fail-closed)
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, sys
+
+          proc = subprocess.run(
+              [sys.executable, "eval/bangla_linguistic_stress_suite.py", "--json"],
+              capture_output=True,
+              text=True,
+          )
+          if proc.returncode != 0:
+              sys.stderr.write(proc.stderr or proc.stdout)
+              raise SystemExit(proc.returncode)
+          report = json.loads(proc.stdout)
+          ok = bool(report["all_passed"] and report["advisories_count"] == 0)
+          status = "PASS" if ok else "FAIL"
+          print(
+              f"STRESS {status}: {report['categories_passed']}/{report['categories_total']} categories, "
+              f"{report['cases_passed']}/{report['cases_total']} cases ({report['pass_rate_pct']:.2f}%), "
+              f"{report['advisories_count']} advisories, {report['elapsed_ms']:.1f} ms"
+          )
+          if not ok:
+              raise SystemExit(1)
+          PY
+      - name: Verify OpenAI quickstart and 4-modality pipeline dry-run examples
+        run: python3 examples/openai_sdk_quickstart.py --dry-run && python3 examples/production_multimodal_pipeline.py --dry-run
+      - name: Run Node/TypeScript workspace test suites
+        run: npm test --workspaces --if-present
       - name: Verify JavaScript syntax across web and browser extensions
         run: |
           python3 - <<'PY'
