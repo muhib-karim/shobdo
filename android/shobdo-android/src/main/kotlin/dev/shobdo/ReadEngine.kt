@@ -7,7 +7,13 @@ import java.io.File
 import java.nio.FloatBuffer
 import kotlin.math.exp
 
-/** Local offline Bangla OCR engine for Shobdo Read (DBNet-Lite detector + SVTR-LCNet recognizer). */
+/**
+ * Local offline Bangla OCR engine for Shobdo Read v2.1 (EXP-READ-004: DBNet-Lite 1.51 MB +
+ * SVTR-LCNet 4.69 MB = 6.19 MB INT8, 0 ConvInteger, 0 SGM nodes).
+ * Held-out INT8 CER: 2.02% Printed Multi-Font, 7.33% Wild Camera, 1.75% UI, 19.89% BN-HTRd;
+ * 154.6 ms/page (45.0 ms det + 109.6 ms 10-line rec on 1T CPU).
+ * Pairs with CalibratedRepairGuard (tau=0.60, rho=0.08) for selective Sense <fix> routing.
+ */
 class ReadEngine(
     detFile: File,
     recFile: File,
@@ -52,21 +58,31 @@ class ReadEngine(
     }
 
     companion object {
+        const val MODEL_VERSION: String = "2.1"
         const val MAX_IMAGE_PIXELS: Long = 16_000_000L
         const val MAX_IMAGE_BYTES: Long = 10_000_000L
         const val SENSE_CONF_THRESHOLD: Float = 0.92f
-        private val WHITESPACE_RE = Regex("\\s+")
+        const val CALIBRATED_CONF_THRESHOLD: Float = 0.60f
+        const val CALIBRATED_MAX_EDIT_RATIO: Float = 0.08f
+        private val WHITESPACE_RE = Regex("[\\s\\u00a0]+")
         private val KAR_SIGNS: Set<Char> = setOf(
-            '\u09be', '\u09bf', '\u09c0', '\u09c1', '\u09c2', '\u09c3',
+            '\u09be', '\u09bf', '\u09c0', '\u09c1', '\u09c2', '\u09c3', '\u09c4',
             '\u09c7', '\u09c8', '\u09cb', '\u09cc', '\u09d7'
         )
         private const val HASANTA: Char = '\u09cd'
 
+        /** Reject empty strings, double hasanta, leading kar/hasanta, and consecutive duplicate kars. */
         fun isValidBengaliNfc(text: String): Boolean {
             val s = text.trim()
             if (s.isEmpty() || s.contains("\u09cd\u09cd")) return false
             for (tok in s.split(WHITESPACE_RE)) {
-                if (tok.isNotEmpty() && (tok[0] in KAR_SIGNS || tok[0] == HASANTA)) return false
+                if (tok.isEmpty()) continue
+                if (tok[0] in KAR_SIGNS || tok[0] == HASANTA) return false
+                var prev = '\u0000'
+                for (ch in tok) {
+                    if (ch == prev && ch in KAR_SIGNS) return false
+                    prev = ch
+                }
             }
             return true
         }
@@ -79,6 +95,15 @@ class ReadEngine(
             if (!isValidBengaliNfc(text)) return true
             return confidence < threshold
         }
+
+        fun evaluateSenseRepair(
+            rawText: String,
+            candidateText: String,
+            confidence: Float,
+            guard: CalibratedRepairGuard = CalibratedRepairGuard.calibrated(),
+            forceSense: Boolean = false
+        ): CalibratedRepairGuard.RepairDecision =
+            guard.repair(rawText, confidence = confidence, forceSense = forceSense) { candidateText }
     }
 
     /** Run SVTR-LCNet on an H=48 normalized line crop [1, 3, 48, W] and greedy-CTC decode to Bangla NFC text. */

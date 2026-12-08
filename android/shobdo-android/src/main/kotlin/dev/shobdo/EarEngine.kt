@@ -7,7 +7,12 @@ import java.io.File
 import java.nio.FloatBuffer
 import kotlin.math.ln
 
-/** Local cache-aware streaming 320 ms chunk ONNX Runtime engine for Shobdo Ear (ShobdoEar-FC22 v1.0/v1.1/v1.2). */
+/**
+ * Local cache-aware streaming 320 ms chunk ONNX Runtime engine for Shobdo Ear v1.3
+ * (ShobdoEar-FC22 EXP-EAR-007, 23.31 MB selective-INT8, 0 ConvInteger).
+ * Held-out Streaming Beam-8 CER: 10.90% SUBAK.KO (bn-BD), 9.49% IndicTTS (bn-IN), 34.05% FLEURS-bn;
+ * 9.33 ms/chunk (0.0296 RTF on 1T CPU). Optional post-beam N-best WER rescoring via shobdo-ear-lm-v1.json.
+ */
 class EarEngine(
     modelFile: File,
     private val pieces: List<String> = emptyList(),
@@ -23,6 +28,10 @@ class EarEngine(
     threads: Int = 2
 ) : AutoCloseable {
     companion object {
+        const val MODEL_VERSION: String = "1.3"
+        const val LM_ARTIFACT_FILENAME: String = "shobdo-ear-lm-v1.json"
+        const val LM_WEIGHT_DEFAULT: Float = 0.10f
+        const val WORD_BONUS_DEFAULT: Float = 0.20f
         const val BEAM_SIZE_DEFAULT: Int = 8
         const val LOG_FLOOR: Float = 1e-6f
         val SILENCE_LOG_MEL: Float = ln(LOG_FLOOR.toDouble()).toFloat()

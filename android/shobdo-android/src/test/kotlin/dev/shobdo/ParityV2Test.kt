@@ -12,9 +12,10 @@ import java.nio.file.Files
 import kotlin.math.ln
 
 /**
- * Cross-platform Shobdo v1.0 parity & security contract test suite for Android/Kotlin SDK.
- * Covers all 4 modalities (Voice v2.0, Sense v2, Ear FC22 v1.0/v1.1, Read DBNet+SVTR),
- * Phonology v2.0 schema bounds, Voice v2.0 4-speaker IDs, and fail-closed HTTPS/redirect allowlist.
+ * Cross-platform Shobdo v1.0.0 parity & security contract test suite for Android/Kotlin SDK.
+ * Covers all 4 modalities (Voice v2.0, Sense v2, Ear FC22 v1.3, Read v2.1 DBNet+SVTR),
+ * Phonology v2.0 schema bounds, 10-stage BanglaNormalizer parity, CalibratedRepairGuard,
+ * Voice v2.0 4-speaker IDs, and fail-closed HTTPS/redirect allowlist.
  */
 class ParityV2Test {
 
@@ -46,6 +47,16 @@ class ParityV2Test {
         assertEquals("দৃ\u09dd", BanglaPhonology.canonicalNfc("দৃ\u09a2\u09bc"))
         assertEquals("বাংলা\u09df গান গাই", BanglaPhonology.canonicalNfc("বাংলা\u09af\u09bc গান গাই"))
         assertEquals("", BanglaPhonology.canonicalNfc(""))
+
+        // Stage-1 Unicode sanitization strips bidi/ZWSP/BOM while preserving Bengali rya-phala
+        assertEquals(
+            "বাংলাদেশ ঢাকা কলকাতা",
+            BanglaPhonology.stage1Unicode("\u202eবাংলাদেশ\u202c \u2066ঢাকা\u2069 \u200eকলকাতা\u200f")
+        )
+        assertEquals(
+            "র\u200d\u09cdযাব আমি",
+            BanglaPhonology.stage1Unicode("\u202a\u202b\u202dর\u200d\u09cdযাব\u202c \u2067\u2068আ\u200cমি\u2069")
+        )
 
         // Schema v1 valid bounds [0, 46)
         BanglaPhonology.validateIds(intArrayOf(0, 1, 2, 45), schema = 1)
@@ -158,7 +169,11 @@ class ParityV2Test {
     }
 
     @Test
-    fun earFc22StreamingV1AndV11StemCacheContractsHold() {
+    fun earFc22StreamingV13StemCacheAndLmContractsHold() {
+        assertEquals("1.3", EarEngine.MODEL_VERSION)
+        assertEquals("shobdo-ear-lm-v1.json", EarEngine.LM_ARTIFACT_FILENAME)
+        assertEquals(0.10f, EarEngine.LM_WEIGHT_DEFAULT, 1e-6f)
+        assertEquals(0.20f, EarEngine.WORD_BONUS_DEFAULT, 1e-6f)
         assertEquals(8, EarEngine.BEAM_SIZE_DEFAULT)
         assertEquals(1e-6f, EarEngine.LOG_FLOOR, 1e-12f)
         assertEquals(ln(1e-6).toFloat(), EarEngine.SILENCE_LOG_MEL, 1e-5f)
@@ -215,6 +230,7 @@ class ParityV2Test {
         val earMeta = resolveRepoFile("web/models/shobdo-ear-meta.json")
         if (earMeta != null) {
             val txt = earMeta.readText()
+            assertTrue(txt.contains("\"version\": \"1.3\""))
             assertTrue(txt.contains("\"vocab_size\": 1025"))
             assertTrue(txt.contains("\"n_mels\": 80"))
             assertTrue(txt.contains("\"num_layers\": 14"))
@@ -225,12 +241,19 @@ class ParityV2Test {
 
     @Test
     fun readOcrDbnetAndSvtrLineImgContractsHold() {
+        assertEquals("2.1", ReadEngine.MODEL_VERSION)
         assertEquals(16_000_000L, ReadEngine.MAX_IMAGE_PIXELS)
         assertEquals(10_000_000L, ReadEngine.MAX_IMAGE_BYTES)
         assertEquals(0.92f, ReadEngine.SENSE_CONF_THRESHOLD, 1e-6f)
+        assertEquals(0.60f, ReadEngine.CALIBRATED_CONF_THRESHOLD, 1e-6f)
+        assertEquals(0.08f, ReadEngine.CALIBRATED_MAX_EDIT_RATIO, 1e-6f)
         assertFalse(ReadEngine.shouldRouteToSenseFix("আমি বাংলায় গান গাই।", 0.95f))
         assertTrue(ReadEngine.shouldRouteToSenseFix("আমি বাংলায় গান গাই।", 0.85f))
         assertTrue(ReadEngine.shouldRouteToSenseFix("\u09bfবাংলা", 0.99f))
+        assertTrue(ReadEngine.shouldRouteToSenseFix("\u09c4বাংলা", 0.99f))
+        assertTrue(ReadEngine.shouldRouteToSenseFix("কা\u09be বাংলা", 0.99f))
+        assertFalse(ReadEngine.isValidBengaliNfc("কা\u09be"))
+        assertFalse(ReadEngine.isValidBengaliNfc("বাংলা\u09cd\u09cdদেশ"))
 
         val line = ReadEngine.LineResult(text = "আমি বাংলায় গান গাই।", confidence = 0.98f)
         assertEquals("আমি বাংলায় গান গাই।", line.text)
@@ -256,10 +279,121 @@ class ParityV2Test {
         val readMeta = resolveRepoFile("web/models/shobdo-read-meta.json")
         if (readMeta != null) {
             val txt = readMeta.readText()
+            assertTrue(txt.contains("\"version\": \"2.1\""))
             assertTrue(txt.contains("\"vocab_size\": 188"))
             assertTrue(txt.contains("\"shobdo-read-det-int8.onnx\""))
             assertTrue(txt.contains("\"shobdo-read-rec-int8.onnx\""))
         }
+    }
+
+    @Test
+    fun banglaNormalizerV1ParityAndIdempotencyHold() {
+        // Stage-1 bidi, ZWSP, BOM, NBSP stripping while preserving Bengali rya-phala
+        assertEquals(
+            "বাংলাদেশ ঢাকা কলকাতা",
+            BanglaNormalizer.normalizeText("\u202eবাংলাদেশ\u202c \u2066ঢাকা\u2069 \u200eকলকাতা\u200f")
+        )
+        assertEquals(
+            "বাংলাদেশ সুন্দর",
+            BanglaNormalizer.normalizeText("\ufeffবাংলা\u200bদেশ\u00a0সুন্দর")
+        )
+        assertEquals(
+            "র\u200d\u09cdযাব আমি",
+            BanglaNormalizer.normalizeText("\u202a\u202b\u202dর\u200d\u09cdযাব\u202c \u2067\u2068আ\u200cমি\u2069")
+        )
+
+        // Tatsama ordinals with decomposed or composed nukta \u09df (2yo/3yo)
+        assertEquals("দ্বিতী\u09df", BanglaNormalizer.normalizeText("২\u09af\u09bc"))
+        assertEquals("দ্বিতী\u09df", BanglaNormalizer.normalizeText("২\u09df"))
+        assertEquals("তৃতী\u09df", BanglaNormalizer.normalizeText("৩\u09af\u09bc"))
+        assertEquals("তৃতী\u09df", BanglaNormalizer.normalizeText("৩\u09df"))
+
+        // Negative percentages, decimals, currency, integers, ranges
+        assertEquals("মাইনাস বারো দশমিক পাঁচ শতাংশ", BanglaNormalizer.normalizeText("-12.5%"))
+        assertEquals("মাইনাস বি\u09dfাল্লিশ দশমিক পাঁচ", BanglaNormalizer.normalizeText("-42.5"))
+        assertEquals("মাইনাস পঞ্চাশ টাকা", BanglaNormalizer.normalizeText("-৳50"))
+        assertEquals("মাইনাস বি\u09dfাল্লিশ", BanglaNormalizer.normalizeText("-৪২"))
+        assertEquals("দশ থেকে পনেরো", BanglaNormalizer.normalizeText("১০-১৫"))
+
+        // Composed-nukta idempotency across currency, dates, phones, abbreviations, and koti
+        val idempotentCases = listOf(
+            "৳১,২৫,০০০.৫০" to "এক লক্ষ পঁচিশ হাজার টাকা পঞ্চাশ প\u09dfসা",
+            "৳50.75" to "পঞ্চাশ টাকা পঁচাত্তর প\u09dfসা",
+            "ড. মো. করিমের জ্বর ৯৮.৬°F।" to "ডক্টর মোহাম্মদ করিমের জ্বর আটানব্বই দশমিক ছ\u09df ডিগ্রি ফারেনহাইট।",
+            "১৬ই ডিসেম্বর ১৯৭১ ও ২৬/০৩/২০২৬" to "ষোলোই ডিসেম্বর উনিশশো একাত্তর ও ছাব্বিশে মার্চ দুই হাজার ছাব্বিশ",
+            "+৮৮০১৭১২-৩৪৫৬৭৮" to "প্লাস আট আট শূন্য এক সাত এক দুই তিন চার পাঁচ ছ\u09df সাত আট",
+            "১,০০,০০,০০,০০০" to "একশো কোটি"
+        )
+        for ((src, exp) in idempotentCases) {
+            val got = BanglaNormalizer.normalizeText(src)
+            assertEquals("Normalizer mismatch for $src", exp, got)
+            assertEquals("Normalizer not idempotent for $src", got, BanglaNormalizer.normalizeText(got))
+        }
+    }
+
+    @Test
+    fun calibratedRepairGuardV1ContractsHold() {
+        val calibrated = CalibratedRepairGuard.calibrated()
+        assertEquals(0.60f, calibrated.confThreshold, 1e-6f)
+        assertEquals(0.08f, calibrated.maxEditRatio, 1e-6f)
+
+        val ocr = CalibratedRepairGuard.forOcr()
+        assertEquals(0.92f, ocr.confThreshold, 1e-6f)
+        assertEquals(0.18f, ocr.maxEditRatio, 1e-6f)
+
+        val asr = CalibratedRepairGuard.forAsr()
+        assertEquals(0.85f, asr.confThreshold, 1e-6f)
+        assertEquals(0.22f, asr.maxEditRatio, 1e-6f)
+
+        // High-confidence valid NFC bypasses Sense at 0 ms overhead
+        val bypass = calibrated.repair("আমি আজ সকালে বা\u09dcি যাব", confidence = 0.65f) { "হ্যালো ও\u09dfার্ল্ড" }
+        assertTrue(bypass.bypassed)
+        assertFalse(bypass.accepted)
+        assertEquals("high_confidence_bypass", bypass.reason)
+
+        // Malformed Bengali NFC forces Sense repair even at 0.99 confidence
+        val fixedKar = calibrated.repair("\u09bfবাংলাদেশ আজ অনেক এগি\u09dfে", confidence = 0.99f) { "বাংলাদেশ আজ অনেক এগি\u09dfে" }
+        assertFalse(fixedKar.bypassed)
+        assertTrue(fixedKar.accepted)
+        assertEquals("accepted", fixedKar.reason)
+
+        // Reject degenerate repetition while preserving natural 2x Bengali reduplication
+        val loop = asr.repair("আমি আজ বাংলা শিখি", confidence = 0.50f) { "আমি আজ বাংলাবাংলাবাংলা শিখি" }
+        assertFalse(loop.accepted)
+        assertEquals("degenerate_repetition", loop.reason)
+
+        val redup = asr.repair("ধীরে ধীরে হেঁটে বারি যাব", confidence = 0.55f) { "ধীরে ধীরে হেঁটে বা\u09dcি যাব।" }
+        assertTrue(redup.accepted)
+        assertEquals("accepted", redup.reason)
+
+        // Reject mode/dialect tag leak and spurious Latin on pure Bengali input
+        val tagLeak = asr.repair("আমি আজ সকালে বা\u09dcি যাব", confidence = 0.50f) { "<fix> আমি আজ সকালে বা\u09dcি যাব" }
+        assertFalse(tagLeak.accepted)
+        assertEquals("spurious_script_switch", tagLeak.reason)
+
+        // Reject deletion of authentic code-mixed Latin token while permitting OCR 1-char glitch removal
+        val latinDel = calibrated.repair(
+            "আজকে সকালে আমরা সবাই মিলে ঢাকার ব\u09dc ব\u09dc অফিসে গি\u09dfে একটি জরুরি PDF ফাইল জমা দি\u09dfে বা\u09dcি ফিরে আসব",
+            confidence = 0.50f
+        ) {
+            "আজকে সকালে আমরা সবাই মিলে ঢাকার ব\u09dc ব\u09dc অফিসে গি\u09dfে একটি জরুরি ফাইল জমা দি\u09dfে বা\u09dcি ফিরে আসব"
+        }
+        assertFalse(latinDel.accepted)
+        assertEquals("latin_token_deleted", latinDel.reason)
+
+        val ocrGlitch = calibrated.repair(
+            "আজকে সকালে শহরে অsংখ্য মানুষ জ\u09dcো হ\u09dfেছে",
+            confidence = 0.55f
+        ) {
+            "আজকে সকালে শহরে অসংখ্য মানুষ জ\u09dcো হ\u09dfেছে"
+        }
+        assertTrue(ocrGlitch.accepted)
+        assertEquals("accepted", ocrGlitch.reason)
+
+        // Fail-closed parameter validation
+        assertThrowsIllegalArgument("invalid confThreshold") { CalibratedRepairGuard(confThreshold = 1.5f) }
+        assertThrowsIllegalArgument("invalid maxEditRatio") { CalibratedRepairGuard(maxEditRatio = -0.1f) }
+        assertThrowsIllegalArgument("invalid maxNgramRepeats") { CalibratedRepairGuard(maxNgramRepeats = 1) }
     }
 
     @Test

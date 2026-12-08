@@ -7,7 +7,11 @@ import java.io.File
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
 
-/** Local split-INT8 ONNX Runtime engine for Shobdo Sense v2 (10-mode Bangla/Banglish seq2seq). */
+/**
+ * Local split-INT8 ONNX Runtime engine for Shobdo Sense v2 (10-mode Bangla/Banglish seq2seq;
+ * 21.16 MB encoder + 26.97 MB decoder, both under 30 MB edge cap).
+ * Pair <fix> mode with CalibratedRepairGuard (tau=0.60, rho=0.08) for Ear v1.3 and Read v2.1 cascades.
+ */
 class SenseEngine(
     encoderFile: File,
     decoderFile: File,

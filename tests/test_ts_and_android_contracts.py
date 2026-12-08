@@ -20,23 +20,24 @@ MODELS_DIR = REPO_ROOT / "web" / "models"
 SCHEMAS_PATH = REPO_ROOT / "schemas" / "symbols.json"
 
 TS_PACKAGES = ("phonology", "web", "node")
-EXTRA_TSC_CANDIDATES = (
-    Path("/home/ubuntu/workspace/dsh-agy-link/node_modules/.bin/tsc"),
-)
+
+
+def _safe_is_file(path: Path) -> bool:
+    try:
+        return path.is_file()
+    except OSError:
+        return False
 
 
 def _find_tsc_binary() -> str | None:
     env_tsc = os.environ.get("SHOBDO_TSC_BIN")
-    if env_tsc and Path(env_tsc).is_file():
+    if env_tsc and _safe_is_file(Path(env_tsc)):
         return env_tsc
     if found := shutil.which("tsc"):
         return found
     local_tsc = REPO_ROOT / "node_modules" / ".bin" / "tsc"
-    if local_tsc.is_file():
+    if _safe_is_file(local_tsc):
         return str(local_tsc)
-    for candidate in EXTRA_TSC_CANDIDATES:
-        if candidate.is_file():
-            return str(candidate)
     return None
 
 
@@ -279,6 +280,8 @@ class TestTypeScriptAndAndroidContracts(unittest.TestCase):
         self.assertIn(f"SCHEMA_V2_VOCAB = {len(symbols_schema['voice']['v2'])}", phon_kt)
         for src, dst in (("\\u09a1\\u09bc", "\\u09dc"), ("\\u09a2\\u09bc", "\\u09dd"), ("\\u09af\\u09bc", "\\u09df")):
             self.assertIn(f'"{src}", "{dst}"', phon_kt)
+        for stage1_tok in ("stage1Unicode", "INVISIBLE_CONTROL_RE", "\\ufeff\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069", "RY_SEQ"):
+            self.assertIn(stage1_tok, phon_kt, f"BanglaPhonology.kt missing Stage-1 sanitization token {stage1_tok!r}")
 
         expected_inputs = ["tokens", "weight", "voice", "speed", "pitch_shift", "pitch_range"]
         for name in expected_inputs:
@@ -366,6 +369,13 @@ class TestTypeScriptAndAndroidContracts(unittest.TestCase):
         ear_kt = (ANDROID_MAIN / "EarEngine.kt").read_text(encoding="utf-8")
         ear_meta = json.loads((MODELS_DIR / "shobdo-ear-meta.json").read_text(encoding="utf-8"))
 
+        self.assertEqual(str(ear_meta.get("version")), "1.3")
+        self.assertIn('MODEL_VERSION: String = "1.3"', ear_kt)
+        self.assertIn('LM_ARTIFACT_FILENAME: String = "shobdo-ear-lm-v1.json"', ear_kt)
+        self.assertIn("10.90%", ear_kt)
+        self.assertIn("9.49%", ear_kt)
+        self.assertIn("9.33 ms/chunk", ear_kt)
+        self.assertNotIn("v1.0/v1.1/v1.2", ear_kt)
         self.assertIn(f"numLayers: Int = {ear_meta['num_layers']}", ear_kt)
         self.assertIn(f"leftCtx: Int = {ear_meta['left_context_frames']}", ear_kt)
         self.assertIn(f"dModel: Int = {ear_meta['d_model']}", ear_kt)
@@ -395,6 +405,13 @@ class TestTypeScriptAndAndroidContracts(unittest.TestCase):
         read_kt = (ANDROID_MAIN / "ReadEngine.kt").read_text(encoding="utf-8")
         read_meta = json.loads((MODELS_DIR / "shobdo-read-meta.json").read_text(encoding="utf-8"))
 
+        self.assertEqual(str(read_meta.get("version")), "2.1")
+        self.assertIn('MODEL_VERSION: String = "2.1"', read_kt)
+        self.assertIn("2.02%", read_kt)
+        self.assertIn("7.33%", read_kt)
+        self.assertIn("154.6 ms/page", read_kt)
+        self.assertIn("'\\u09c4'", read_kt, "ReadEngine.kt KAR_SIGNS missing U+09C4")
+        self.assertIn("if (ch == prev && ch in KAR_SIGNS) return false", read_kt, "ReadEngine.kt missing duplicate-kar guard")
         self.assertEqual(read_meta["vocab_size"], len(read_meta["symbols"]))
         self.assertEqual(read_meta["symbols"][0], "<blank>")
         self.assertIn('detector.run(mapOf("image" to tIn))', read_kt)
@@ -465,10 +482,12 @@ class TestTypeScriptAndAndroidContracts(unittest.TestCase):
                         )
         self.assertGreaterEqual(checked_urls, 10)
 
-        # ParityV2Test.kt coverage audit (no tautologies, all 4 modalities + 4 speakers + redirect allowlist)
+        # ParityV2Test.kt coverage audit (no tautologies, all 4 modalities + 4 speakers + redirect allowlist + v1.0.0 normalizer/guard)
         self.assertNotIn("|| true", test_kt, "ParityV2Test.kt must not contain tautological '|| true' assertions")
         for required_symbol in (
             "BanglaPhonology",
+            "BanglaNormalizer",
+            "CalibratedRepairGuard",
             "VoiceEngine",
             "SenseFrontend",
             "SenseEngine",
@@ -486,10 +505,81 @@ class TestTypeScriptAndAndroidContracts(unittest.TestCase):
             "cacheS1",
             "cacheS2",
             "cacheS3",
+            "shobdo-ear-lm-v1.json",
+            "stage1Unicode",
+            "latin_token_deleted",
+            "degenerate_repetition",
+            "high_confidence_bypass",
+            "-12.5%",
+            "-42.5",
+            "-৳50",
             "169.254.169.254",
             "file:///etc/passwd",
         ):
             self.assertIn(required_symbol, test_kt, f"ParityV2Test.kt missing coverage for {required_symbol!r}")
+
+    def test_android_normalizer_repair_guard_and_readme_v1_parity(self) -> None:
+        norm_kt = (ANDROID_MAIN / "BanglaNormalizer.kt").read_text(encoding="utf-8")
+        guard_kt = (ANDROID_MAIN / "CalibratedRepairGuard.kt").read_text(encoding="utf-8")
+        readme_md = (REPO_ROOT / "android" / "shobdo-android" / "README.md").read_text(encoding="utf-8")
+
+        # Zero Unicode em-dashes across every file under android/shobdo-android/
+        for path in sorted((REPO_ROOT / "android" / "shobdo-android").rglob("*")):
+            if path.is_file():
+                self.assertNotIn("\u2014", path.read_text(encoding="utf-8"), f"Em-dash found in {path}")
+
+        # BanglaNormalizer.kt composed-nukta idempotency & v1.0.0 fixes
+        self.assertNotIn("\u09bc", norm_kt, "BanglaNormalizer.kt must keep composed nuktas for idempotency")
+        for tok in (
+            '2 to "দ্বিতী\\u09df"',
+            '3 to "তৃতী\\u09df"',
+            "NEG_BOUNDARY",
+            "BanglaPhonology.stage1Unicode",
+            "PCT_RE",
+            "DECIMAL_RE",
+            "CURR_PREFIX_RE",
+            "TATSAMA_ORD_RE",
+            "মাইনাস",
+        ):
+            self.assertIn(tok, norm_kt, f"BanglaNormalizer.kt missing v1.0.0 parity token {tok!r}")
+
+        # CalibratedRepairGuard.kt 1:1 parity with shobdo/pipeline.py & web/src/repair_guard.js
+        for tok in (
+            "CALIBRATED_CONF_THRESHOLD: Float = 0.60f",
+            "CALIBRATED_MAX_EDIT_RATIO: Float = 0.08f",
+            "fun calibrated(",
+            "fun forOcr(",
+            "fun forAsr(",
+            "hasDegenerateRepetition",
+            "hasSpuriousScriptSwitch",
+            "hasDeletedLatinToken",
+            '"high_confidence_bypass"',
+            '"degenerate_repetition"',
+            '"spurious_script_switch"',
+            '"latin_token_deleted"',
+            '"invalid_bengali_nfc"',
+            '"length_ratio_out_of_bounds"',
+            '"edit_ratio_exceeded"',
+        ):
+            self.assertIn(tok, guard_kt, f"CalibratedRepairGuard.kt missing parity contract token {tok!r}")
+
+        # README documents v1.0.0 Ear v1.3, Read v2.1, normalizer fixes, and CalibratedRepairGuard
+        for tok in (
+            "Ear v1.3",
+            "10.90%",
+            "9.49%",
+            "9.33 ms/chunk",
+            "shobdo-ear-lm-v1.json",
+            "Read v2.1",
+            "2.02%",
+            "7.33%",
+            "154.6 ms/page",
+            "CalibratedRepairGuard",
+            "BanglaNormalizer",
+        ):
+            self.assertIn(tok, readme_md, f"android/shobdo-android/README.md missing {tok!r}")
+        self.assertNotIn("Ear v1.2", readme_md)
+        self.assertNotIn("Read v2.0", readme_md)
 
 
 if __name__ == "__main__":

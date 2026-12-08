@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import json
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
@@ -38,20 +39,118 @@ def test_five_turnkey_offline_web_apps_and_js_syntax():
 def test_mv3_browser_extensions_offline_and_valid():
     ime_dir = REPO_ROOT / "extensions" / "shobdo-ime"
     a11y_dir = REPO_ROOT / "extensions" / "shobdo-a11y"
+    unsafe_csp_patterns = (
+        r"\.innerHTML\b",
+        r"\.outerHTML\b",
+        r"\beval\s*\(",
+        r"\bnew\s+Function\s*\(",
+        r"\bFunction\s*\(",
+        r"\bdocument\.write\s*\(",
+    )
+    inline_handler_re = re.compile(r"\bon[a-z]+\s*=", flags=re.IGNORECASE)
+    inline_script_re = re.compile(r"<script\b(?![^>]*\bsrc=)[^>]*>.*?</script>", flags=re.IGNORECASE | re.DOTALL)
+    url_re = re.compile(r"https?://[^\s\"'`<>)]+")
+
     for d, files in (
-        (ime_dir, ("manifest.json", "background.js", "content.js", "offscreen.html", "popup.html")),
-        (a11y_dir, ("manifest.json", "reader_content.js", "sidepanel.html")),
+        (ime_dir, ("manifest.json", "background.js", "content.js", "offscreen.html", "popup.html", "popup.js", "README.md")),
+        (a11y_dir, ("manifest.json", "reader_content.js", "sidepanel.html", "sidepanel.js", "README.md")),
     ):
         for fn in files:
             p = d / fn
             assert p.is_file(), f"Missing extension asset: {p}"
-            assert "\u2014" not in p.read_text(encoding="utf-8")
+            txt = p.read_text(encoding="utf-8")
+            assert "\u2014" not in txt, f"Em-dash in {p}"
+            assert "Ear v1.2" not in txt and "Read v2.0" not in txt, f"Stale metric version string in {p}"
+            if p.suffix in (".js", ".html"):
+                for pat in unsafe_csp_patterns:
+                    assert not re.search(pat, txt), f"Forbidden MV3 CSP sink {pat!r} in {p}"
+            if p.suffix == ".html":
+                assert not inline_handler_re.search(txt), f"Forbidden inline on*= handler in {p}"
+                assert not inline_script_re.search(txt), f"Forbidden inline <script> in {p}"
+            if p.suffix == ".js":
+                for u in url_re.findall(txt):
+                    assert u.startswith("http://127.0.0.1:8080"), f"Non-loopback URL {u!r} in {p}"
+
         mf = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
         assert mf["manifest_version"] == 3
+        assert mf["version"] == "1.0.0"
         assert not mf.get("host_permissions"), f"Offline extension {d.name} must not request host_permissions"
+
+        readme = (d / "README.md").read_text(encoding="utf-8")
+        for req_tok in ("/v1/health", "/v1/models", "Ear v1.3", "10.90%", "9.49%", "shobdo-ear-lm-v1.json", "Read v2.1", "2.02%", "7.33%", "154.6 ms/page", "CalibratedRepairGuard"):
+            assert req_tok in readme, f"{d.name}/README.md missing {req_tok!r}"
+
         for js in sorted(d.glob("*.js")):
             res = subprocess.run(["node", "--check", str(js)], capture_output=True, text=True)
             assert res.returncode == 0, f"node --check failed for {js}: {res.stderr}"
+
+    # Verify live Stage-1 sanitization and local /v1/health + /v1/models + <fix> guard behavior in Node
+    node_smoke = """
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+// 1. Test shobdo-a11y reader_content.js Stage-1 sanitization (bidi/ZWSP/BOM + nukta + rya-phala)
+let a11yListener = null;
+const a11yCtx = {
+  chrome: { runtime: { onMessage: { addListener: (fn) => { a11yListener = fn; } } } },
+  window: { getSelection: () => '\\u202eবা\\u09a1\\u09bcি\\u202c \\ufeffর\\u200d\\u09cdযাব\\u200b' },
+  document: { querySelectorAll: () => [{ textContent: '\\u2066আমি বাংলা\\u09af\\u09bc গান গাই\\u2069' }, { textContent: 'English only' }] },
+};
+vm.runInNewContext(fs.readFileSync('extensions/shobdo-a11y/reader_content.js', 'utf8'), a11yCtx);
+let a11yResp = null;
+a11yListener({ type: 'SHOBDO_A11Y_EXTRACT' }, {}, (r) => { a11yResp = r; });
+if (!a11yResp || a11yResp.selection !== 'বা\\u09dcি র\\u200d\\u09cdযাব') {
+  console.error('A11Y_SEL_FAIL', a11yResp);
+  process.exit(1);
+}
+if (a11yResp.paragraphs.length !== 1 || a11yResp.paragraphs[0] !== 'আমি বাংলা\\u09df গান গাই') {
+  console.error('A11Y_PARA_FAIL', a11yResp);
+  process.exit(2);
+}
+
+// 2. Test shobdo-ime background.js /v1/health + /v1/models + guarded <fix> rejection
+let imeListener = null;
+const store = {};
+const calls = [];
+const imeCtx = {
+  chrome: {
+    runtime: { onMessage: { addListener: (fn) => { imeListener = fn; } } },
+    storage: { local: {
+      get: (_k, cb) => cb({ ...store }),
+      set: (obj, cb) => { Object.assign(store, obj); if (cb) cb(); },
+    } },
+  },
+  fetch: async (url, init) => {
+    calls.push(String(url));
+    if (String(url).endsWith('/v1/health')) {
+      return { ok: true, status: 200, json: async () => ({ status: 'ok', version: '1.0.0', loaded_modalities: ['sense'] }) };
+    }
+    if (String(url).endsWith('/v1/models')) {
+      return { ok: true, status: 200, json: async () => ({ object: 'list', data: [{ id: 'shobdo-sense' }] }) };
+    }
+    const body = JSON.parse(init.body);
+    if (body.mode === '<fix>') {
+      return { ok: true, status: 200, json: async () => ({ output: '<fix> leaked tag' }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ output: 'বাংলা\\u09df' }) };
+  },
+};
+vm.runInNewContext(fs.readFileSync('extensions/shobdo-ime/background.js', 'utf8'), imeCtx);
+
+const healthResp = await new Promise((resolve) => imeListener({ type: 'SHOBDO_IME_HEALTH' }, {}, resolve));
+if (!healthResp || !healthResp.ok || !calls.includes('http://127.0.0.1:8080/v1/health') || !calls.includes('http://127.0.0.1:8080/v1/models')) {
+  console.error('IME_HEALTH_FAIL', healthResp, calls);
+  process.exit(3);
+}
+const fixResp = await new Promise((resolve) => imeListener({ type: 'SHOBDO_IME_TRANSLITERATE', mode: '<fix>', text: 'আমি বাংলা\\u09af\\u09bc গান গাই' }, {}, resolve));
+if (!fixResp || !fixResp.ok || fixResp.guard_reason !== 'spurious_script_switch' || fixResp.output !== 'আমি বাংলা\\u09df গান গাই') {
+  console.error('IME_GUARD_FAIL', fixResp);
+  process.exit(4);
+}
+console.log('EXT_SMOKE_OK');
+"""
+    smoke = subprocess.run(["node", "--input-type=module", "-e", node_smoke], cwd=REPO_ROOT, capture_output=True, text=True)
+    assert smoke.returncode == 0 and "EXT_SMOKE_OK" in smoke.stdout, f"Extension smoke failed:\n{smoke.stdout}\n{smoke.stderr}"
 
 
 def test_four_new_python_examples_and_six_clean_notebooks():
