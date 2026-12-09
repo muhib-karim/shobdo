@@ -1095,6 +1095,28 @@
   "jsonSchemaDialect": "https://spec.openapis.org/oas/3.1/dialect/base",
   "openapi": "3.1.0",
   "paths": {
+    "/docs": {
+      "get": {
+        "description": "Serves a zero-CDN, zero-innerHTML dark-obsidian HTML explorer for inspecting live /v1/health, /v1/models, /v1/metrics, and /v1/openapi.json routes.",
+        "operationId": "getApiDocsExplorer",
+        "responses": {
+          "200": {
+            "content": {
+              "text/html; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Self-contained HTML API explorer page."
+          }
+        },
+        "summary": "Interactive offline OpenAPI 3.1.0 API explorer (HTML)",
+        "tags": [
+          "Metadata"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "description": "Minimal liveness check returning service status, package version, and model schema version.",

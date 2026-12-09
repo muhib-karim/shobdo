@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 import wave
 
 from shobdo._version import __model_schema_version__, __version__
+from shobdo.api_docs_html import API_DOCS_CSP, render_api_docs_html
 from shobdo.hub import DEFAULT_CACHE_DIR, DEFAULT_REGISTRY_PATH, MAX_FILE_BYTES
 from shobdo.openapi_spec import build_openapi_spec
 from shobdo.pipeline import CalibratedRepairGuard, ShobdoPipeline
@@ -37,6 +38,7 @@ MAX_MULTIPART_BOUNDARY_LEN = 200
 DEFAULT_METRICS_RING_SIZE = 1024
 
 _KNOWN_ENDPOINTS = frozenset({
+    "/docs",
     "/health",
     "/v1/health",
     "/v1/models",
@@ -933,6 +935,18 @@ def _make_handler(
 
             if path == "/v1/openapi.json":
                 self._send_json(200, build_openapi_spec())
+                return
+
+            if path == "/docs":
+                html_bytes = render_api_docs_html().encode("utf-8")
+                self._last_status = 200
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(html_bytes)))
+                self.send_header("Content-Security-Policy", API_DOCS_CSP)
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+                self.wfile.write(html_bytes)
                 return
 
             self._send_json(404, {"error": f"Unknown route: {path}"})

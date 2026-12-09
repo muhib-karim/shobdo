@@ -66,6 +66,7 @@ ci: test provenance parity test-ts openapi-check hf-check redteam stress ## Run 
 	$(PYTHON) scripts/build_report.py --check
 	$(PYTHON) scripts/autoresearch_ledger.py --check
 	$(PYTHON) -m bench.runner verify
+	$(PYTHON) scripts/verify_packaging.py
 	$(PYTHON) examples/openai_sdk_quickstart.py --dry-run
 	$(PYTHON) examples/production_multimodal_pipeline.py --dry-run
 	$(NPM) test --workspaces --if-present

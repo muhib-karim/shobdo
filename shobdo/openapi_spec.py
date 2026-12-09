@@ -167,6 +167,24 @@ def build_openapi_spec() -> dict[str, Any]:
                     },
                 }
             },
+            "/docs": {
+                "get": {
+                    "operationId": "getApiDocsExplorer",
+                    "summary": "Interactive offline OpenAPI 3.1.0 API explorer (HTML)",
+                    "description": "Serves a zero-CDN, zero-innerHTML dark-obsidian HTML explorer for inspecting live /v1/health, /v1/models, /v1/metrics, and /v1/openapi.json routes.",
+                    "tags": ["Metadata"],
+                    "responses": {
+                        "200": {
+                            "description": "Self-contained HTML API explorer page.",
+                            "content": {
+                                "text/html; charset=utf-8": {
+                                    "schema": {"type": "string"},
+                                }
+                            },
+                        }
+                    },
+                }
+            },
             "/v1/openapi.json": {
                 "get": {
                     "operationId": "getOpenApiSpec",

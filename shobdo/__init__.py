@@ -299,10 +299,11 @@ class SenseONNX:
 
 from shobdo.ear import CompactBigramLM, EarONNX, resolve_ear_lm_path
 from shobdo.hub import ModelHub
-from shobdo.pipeline import ShobdoPipeline
+from shobdo.pipeline import CalibratedRepairGuard, ShobdoPipeline
 from shobdo.read import ReadONNX
 
 __all__ = [
+    "CalibratedRepairGuard",
     "CompactBigramLM",
     "EarONNX",
     "ModelHub",

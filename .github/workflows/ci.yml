@@ -100,6 +100,8 @@ jobs:
           if not ok:
               raise SystemExit(1)
           PY
+      - name: Verify PyPI/npm packaging, version sync, and CLI entrypoints
+        run: python3 scripts/verify_packaging.py
       - name: Verify OpenAI quickstart and 4-modality pipeline dry-run examples
         run: python3 examples/openai_sdk_quickstart.py --dry-run && python3 examples/production_multimodal_pipeline.py --dry-run
       - name: Run Node/TypeScript workspace test suites
