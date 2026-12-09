@@ -292,7 +292,7 @@ class TestModelZooIntegrity(unittest.TestCase):
             interp_models["voice_v2_pro"]["weight_profile_summary"]["max_dynamic_range_db"],
         )
         self.assertEqual(max_voice_dr, 137.1)
-        self.assertEqual(quant_boot["p_value"], 0.5)
+        self.assertAlmostEqual(quant_boot["p_value"], 0.476562, places=5)
         self.assertEqual(quant_boot["n"], 10)
         self.assertEqual(quant_sens["shipped_v1_matched_task_count"], 10)
         self.assertEqual(self.redteam["cases_passed"], 119)

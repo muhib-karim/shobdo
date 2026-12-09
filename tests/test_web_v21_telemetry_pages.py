@@ -75,11 +75,11 @@ class TestWebV21TelemetryPages(unittest.TestCase):
             added_bytes += len(json.dumps(metrics[k], ensure_ascii=False, indent=2).encode("utf-8"))
         self.assertLess(added_bytes, 25_000, f"Added v2.1 summaries in metrics.json too large: {added_bytes:,} B")
 
-        # Verify Read v2.1 Wild Camera Printed live score (7.33% vs 21.02% Tesseract)
+        # Verify Read v2.2 Wild Camera Printed live score (3.96% vs 21.69% Tesseract)
         r1 = metrics["read_v1"]
-        self.assertEqual(r1.get("revision"), "v2.1")
-        self.assertAlmostEqual(float(r1["benchmarks_int8"]["wild_camera_printed"]["cer_pct"]), 7.33, places=2)
-        self.assertAlmostEqual(float(r1["tesseract_ben_baseline"]["wild_camera_printed"]["cer_pct"]), 21.02, places=2)
+        self.assertEqual(r1.get("revision"), "v2.2")
+        self.assertAlmostEqual(float(r1["benchmarks_int8"]["wild_camera_printed"]["cer_pct"]), 3.96, places=2)
+        self.assertAlmostEqual(float(r1["tesseract_ben_baseline"]["wild_camera_printed"]["cer_pct"]), 21.69, places=2)
 
         # Verify chain_calibration_summary
         cal = metrics["chain_calibration_summary"]
@@ -107,8 +107,8 @@ class TestWebV21TelemetryPages(unittest.TestCase):
         # Verify statistical_audit_summary (exact 2^10 p=0.5000, 6/6 Pareto, 8/9 baselines, 86.76 MB)
         st = metrics["statistical_audit_summary"]
         self.assertEqual(st["permutation_mode"], "exact_2^10")
-        self.assertAlmostEqual(float(st["quant_permutation_p_value"]), 0.5000, places=4)
-        self.assertAlmostEqual(float(st["quant_mean_drift_pp"]), 0.029, places=3)
+        self.assertAlmostEqual(float(st["quant_permutation_p_value"]), 0.4766, places=4)
+        self.assertAlmostEqual(float(st["quant_mean_drift_pp"]), 0.031, places=3)
         self.assertAlmostEqual(float(st["quant_max_abs_drift_pp"]), 0.28, places=2)
         self.assertEqual(st["pareto_shobdo_on_frontier"], 6)
         self.assertEqual(st["pareto_shobdo_total"], 6)
@@ -327,7 +327,7 @@ const insideV2 = JSON.parse(fs.readFileSync('./web/assets/inside_data.v2.json', 
 const b2Root = new StrictDomNode('div'), b2Cards = new StrictDomNode('div');
 renderBenchV2AndRigor(b2Root, b2Cards, metrics);
 const b2Txt = b2Cards.textContent + ' ' + b2Root.textContent;
-for (const tok of ['10 / 10', '0.5000', '6 / 6', '8/9', '86.76 MB', 'phonology_and_normalization', 'deep_mechanistic_and_scaling']) {
+for (const tok of ['10 / 10', '0.4766', '6 / 6', '8/9', '86.76 MB', 'phonology_and_normalization', 'deep_mechanistic_and_scaling']) {
   if (!b2Txt.includes(tok)) throw new Error('Bench v2 renderer missing ' + tok);
 }
 
@@ -458,7 +458,7 @@ renderRedteamScorecard(rtRoot, rtCards, metrics, 'all', rtCollapse, ledger);
 const collapseTxt = rtCollapse.textContent;
 const earSubakB8 = metrics.ear_v1.benchmarks_streaming_int8_beam8.subakko_bd_test.cer_pct.toFixed(2) + '%';
 const earIndicB8 = metrics.ear_v1.benchmarks_streaming_int8_beam8.indictts_in_test.cer_pct.toFixed(2) + '%';
-for (const tok of ['Ear SUBAK', '40.87%', earSubakB8, 'Ear IndicTTS', '29.62%', earIndicB8, 'Read Wild Cam', '21.02%', '7.33%', 'Voice Pro', '10.54%', '5.00%']) {
+for (const tok of ['Ear SUBAK', '40.87%', earSubakB8, 'Ear IndicTTS', '29.62%', earIndicB8, 'Read Wild Cam', '21.69%', '3.96%', 'Voice Pro', '10.54%', '5.00%']) {
   if (!collapseTxt.includes(tok)) throw new Error('Error-collapse badges missing ' + tok);
 }
 const allRtTxt = rtCards.textContent + ' ' + rtRoot.textContent;
@@ -535,7 +535,7 @@ const b2Root = new StrictDomNode('div');
 const b2Cards = new StrictDomNode('div');
 renderBenchV2AndRigor(b2Root, b2Cards, metrics, 'all');
 const b2FullTxt = b2Root.textContent;
-for (const tok of ['Wilson 95% CI [83.71%, 88.01%]', 'p=0.5000', 'p=0.001', 'PASS']) {
+for (const tok of ['Wilson 95% CI [83.71%, 88.01%]', 'p=0.4766', 'p=0.001', 'PASS']) {
   if (!b2FullTxt.includes(tok)) throw new Error('Bench v2.2 missing CI/pass badge ' + tok);
 }
 renderBenchV2AndRigor(b2Root, b2Cards, metrics, 'voice');

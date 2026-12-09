@@ -178,7 +178,7 @@ test("@shobdo/node: re-exports CalibratedRepairGuard, CompactBigramLM, and shipp
   const rawLmJson = readJson("web/models/shobdo-ear-lm-v1.json");
 
   assert.equal(nodePkg.EAR_MODEL_VERSION, "1.3");
-  assert.equal(nodePkg.READ_MODEL_VERSION, "2.1");
+  assert.equal(nodePkg.READ_MODEL_VERSION, "2.2");
   assert.equal(nodePkg.EAR_LM_ARTIFACT_FILENAME, "shobdo-ear-lm-v1.json");
   assert.equal(String(earMeta.version), nodePkg.EAR_MODEL_VERSION);
   assert.equal(String(readMeta.version), nodePkg.READ_MODEL_VERSION);
@@ -186,7 +186,7 @@ test("@shobdo/node: re-exports CalibratedRepairGuard, CompactBigramLM, and shipp
     voice: "2.0",
     sense: "2.0",
     ear: "1.3",
-    read: "2.1",
+    read: "2.2",
     earLmArtifact: "shobdo-ear-lm-v1.json",
   });
 

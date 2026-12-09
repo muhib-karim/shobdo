@@ -6,7 +6,7 @@
  */
 
 export const EAR_MODEL_VERSION = "1.3" as const;
-export const READ_MODEL_VERSION = "2.1" as const;
+export const READ_MODEL_VERSION = "2.2" as const;
 export const EAR_LM_ARTIFACT_FILENAME = "shobdo-ear-lm-v1.json" as const;
 
 export const SHIPPED_MODEL_REVISIONS: Readonly<{

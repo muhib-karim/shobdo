@@ -241,7 +241,7 @@ class ParityV2Test {
 
     @Test
     fun readOcrDbnetAndSvtrLineImgContractsHold() {
-        assertEquals("2.1", ReadEngine.MODEL_VERSION)
+        assertEquals("2.2", ReadEngine.MODEL_VERSION)
         assertEquals(16_000_000L, ReadEngine.MAX_IMAGE_PIXELS)
         assertEquals(10_000_000L, ReadEngine.MAX_IMAGE_BYTES)
         assertEquals(0.92f, ReadEngine.SENSE_CONF_THRESHOLD, 1e-6f)

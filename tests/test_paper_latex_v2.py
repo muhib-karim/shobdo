@@ -183,13 +183,13 @@ class TestPaperLatexV2(unittest.TestCase):
         sec05 = (PAPER_DIR / "sections" / "05_ear_read.tex").read_text(encoding="ascii")
         sec06 = (PAPER_DIR / "sections" / "06_bench_interp.tex").read_text(encoding="ascii")
 
-        self.assertIn("Shobdo Read v2.1", main_tex)
+        self.assertIn("Shobdo Read v2.2", main_tex)
         self.assertIn("Shobdo-Bench v2.0", main_tex)
         self.assertIn("\\ShobdoReadWildCamCer{}", main_tex)
         self.assertIn("\\ShobdoReadTessWildCamCer{}", main_tex)
         self.assertIn("\\ShobdoRedTeamCategories{}", main_tex)
 
-        self.assertIn("Shobdo Read v2.1", sec05)
+        self.assertIn("Shobdo Read v2.2", sec05)
         self.assertIn("\\ShobdoReadWildCamCer{}", sec05)
         self.assertIn("\\ShobdoReadTessWildCamCer{}", sec05)
         self.assertIn("\\ShobdoWaveCReadBypassPct{}", sec05)

@@ -200,7 +200,8 @@ class TestRedteamAnatomyChart(unittest.TestCase):
         self.assertIn("2 Open Advisories", rendered)
         self.assertIn("8.17%", rendered)
         self.assertIn("5.25%", rendered)
-        self.assertIn(_rel_delta_str(21.02, 5.25), rendered)
+        tess_wild = float(base_tel["read_v1"]["tesseract_ben_baseline"]["wild_camera_printed"]["cer_pct"])
+        self.assertIn(_rel_delta_str(tess_wild, 5.25), rendered)
 
     def test_byte_for_byte_determinism_and_cli_check(self) -> None:
         from scripts.reporting.charts.redteam_anatomy import (
