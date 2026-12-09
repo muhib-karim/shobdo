@@ -828,6 +828,7 @@
         <a class="link-action" href="./assets/autoresearch_ledger.json" download="shobdo-autoresearch-ledger.json">Download autoresearch_ledger.json</a>
         <a class="link-action" href="#redteam-scorecard">Red-Team &amp; Compliance</a>
         <a class="link-action" href="#figure-explorer">Figure Explorer</a>
+        <a class="link-action" href="#sotaParetoSection">External SOTA Pareto</a>
         <a class="link-action" href="#voice-audition">Voice Audition</a>
         <a class="link-action" href="#bench-v2-rigor">Shobdo-Bench v2.0</a>
         <a class="link-action" href="#calibration-lm">Calibration &amp; Ear LM</a>
@@ -898,6 +899,12 @@
           <div id="voice-audition-grid" class="audition-grid" aria-live="polite"></div>
         </div>
       </div>
+    </section>
+
+    <section class="section-wrap deepmind-section" id="sotaParetoSection">
+      <h2 class="section-title">Live Cross-Paradigm External SOTA Head-to-Head Pareto (EXP-SOTA-001)</h2>
+      <p class="section-desc">Live head-to-head external SOTA benchmarks across ASR (Whisper-tiny/base/small/v3-turbo, BanglaASR), pink-noise SNR sweeps (Clean to 0 dB), Bangla OCR (Tesseract 5, EasyOCR), and Bangla TTS (Meta MMS-TTS-ben) with <code>B=1,000</code> paired bootstrap p-values loaded directly from <code>assets/sota_baselines_v1.json</code>.</p>
+      <div id="sotaParetoMount" class="deepmind-panel-mount" aria-live="polite"><p class="status-line">Loading external SOTA head-to-head Pareto telemetry...</p></div>
     </section>
 
     <section class="section-wrap" id="bench-v2-rigor">

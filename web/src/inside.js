@@ -12,6 +12,7 @@ import { phonemize, traceText } from "./phonology.js";
 import { ShobdoVoiceEngine, encodeWavBlob } from "./onnx_voice.js";
 import { $, bindSegmented, bindSubmitShortcut, withProgress, FONT_SANS, FONT_MONO, reportDiagnostic } from "./shared.js";
 import { renderSenseLoopTrajectorySvg, renderEarSpikeRibbonSvg, renderReadBoxesOverlay, renderDynamicRangeSvg, renderSenseCrossAttnPrSvg, renderDeepInterpTables } from "./inside_viz.js";
+import { renderCausalLoopExplorer, renderActDepthFrontier } from "./deepmind_panels.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -983,6 +984,22 @@ function initInside() {
       reportDiagnostic("inside-linguistic-anatomy", err);
       if ($("inside-ling-bars")) $("inside-ling-bars").replaceChildren(makeEl("p", "status-line", `Linguistic error anatomy unavailable (${err.message}).`));
       if ($("inside-ling-confusions")) $("inside-ling-confusions").replaceChildren(makeEl("p", "status-line", `Substitution table unavailable (${err.message}).`));
+    }
+
+    try {
+      const rCausal = await fetch("./assets/causal_interp_v2.json");
+      if (!rCausal.ok) throw new Error(`HTTP ${rCausal.status}`);
+      const causalData = await rCausal.json();
+      const causalMount = $("causalLoopExplorerMount");
+      const actMount = $("actDepthFrontierMount");
+      if (causalMount) renderCausalLoopExplorer(causalMount, causalData, "loop_2");
+      if (actMount) renderActDepthFrontier(actMount, causalData, "all");
+    } catch (err) {
+      reportDiagnostic("inside-causal-interp", err);
+      const causalMount = $("causalLoopExplorerMount");
+      const actMount = $("actDepthFrontierMount");
+      if (causalMount) renderCausalLoopExplorer(causalMount, null);
+      if (actMount) renderActDepthFrontier(actMount, null);
     }
   })();
 

@@ -10,6 +10,7 @@
  */
 
 import { $, FONT_SANS, FONT_MONO, bindSegmented, reportDiagnostic } from "./shared.js";
+import { renderSotaParetoTable } from "./deepmind_panels.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const GITHUB_RAW_CHARTS_BASE = "https://raw.githubusercontent.com/muhib-karim/shobdo/main/docs/charts";
@@ -2255,13 +2256,27 @@ async function fetchJsonStrict(url) {
 async function initBenchmarksDashboard() {
   initFigureExplorerUi();
 
-  const [metricsRes, ledgerRes] = await Promise.allSettled([
+  const [metricsRes, ledgerRes, sotaRes] = await Promise.allSettled([
     fetchJsonStrict("./assets/metrics.json"),
     fetchJsonStrict("./assets/autoresearch_ledger.json"),
+    fetchJsonStrict("./assets/sota_baselines_v1.json"),
   ]);
 
   const metricsData = metricsRes.status === "fulfilled" ? metricsRes.value : null;
   const ledgerData = ledgerRes.status === "fulfilled" ? ledgerRes.value : null;
+  const sotaData = sotaRes.status === "fulfilled" ? sotaRes.value : null;
+
+  const sotaMount = $("sotaParetoMount");
+  if (sotaMount) {
+    if (sotaData) {
+      renderSotaParetoTable(sotaMount, sotaData, "asr");
+    } else {
+      if (sotaRes.status === "rejected") {
+        reportDiagnostic("benchmarks-sota-fetch", sotaRes.reason);
+      }
+      renderSotaParetoTable(sotaMount, null, "asr");
+    }
+  }
 
   if (metricsData) {
     const tsEl = $("bench-ts");

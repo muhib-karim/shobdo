@@ -19,7 +19,15 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-PANELS_JS = REPO_ROOT / "web" / "src" / "deepmind_panels.js"
+WEB_DIR = REPO_ROOT / "web"
+PANELS_JS = WEB_DIR / "src" / "deepmind_panels.js"
+INSIDE_HTML = WEB_DIR / "inside.html"
+INSIDE_JS = WEB_DIR / "src" / "inside.js"
+BENCHMARKS_HTML = WEB_DIR / "benchmarks.html"
+BENCHMARKS_JS = WEB_DIR / "src" / "benchmarks.js"
+STYLES_CSS = WEB_DIR / "styles.css"
+WEB_CAUSAL_JSON = WEB_DIR / "assets" / "causal_interp_v2.json"
+WEB_SOTA_JSON = WEB_DIR / "assets" / "sota_baselines_v1.json"
 CAUSAL_JSON = REPO_ROOT / "results" / "telemetry" / "causal_interp_v2.json"
 SOTA_SCRIPT = REPO_ROOT / "scripts" / "colab_exp_sota_baselines.py"
 
@@ -590,6 +598,136 @@ console.log(JSON.stringify({{ ok: true, xssProbesVerified: 3 }}));
             out = _run_node(script)
             self.assertTrue(out["ok"])
             self.assertEqual(out["xssProbesVerified"], 3)
+
+    def test_live_github_pages_mounting_inside_and_benchmarks_strict_csp(self) -> None:
+        for path in (
+            INSIDE_HTML,
+            INSIDE_JS,
+            BENCHMARKS_HTML,
+            BENCHMARKS_JS,
+            STYLES_CSS,
+            WEB_CAUSAL_JSON,
+            WEB_SOTA_JSON,
+        ):
+            self.assertTrue(path.is_file(), f"Missing required web file: {path}")
+
+        inside_html = INSIDE_HTML.read_text(encoding="utf-8")
+        benchmarks_html = BENCHMARKS_HTML.read_text(encoding="utf-8")
+        inside_js = INSIDE_JS.read_text(encoding="utf-8")
+        benchmarks_js = BENCHMARKS_JS.read_text(encoding="utf-8")
+        styles_css = STYLES_CSS.read_text(encoding="utf-8")
+
+        for label, txt in (
+            ("web/inside.html", inside_html),
+            ("web/benchmarks.html", benchmarks_html),
+            ("web/src/inside.js", inside_js),
+            ("web/src/benchmarks.js", benchmarks_js),
+            ("web/styles.css", styles_css),
+        ):
+            self.assertNotIn("\u2014", txt, f"Forbidden em-dash found in {label}")
+
+        # 1. web/inside.html mounts #causalLoopSection with #causalLoopExplorerMount & #actDepthFrontierMount
+        for tok in (
+            'id="causalLoopSection"',
+            'id="causalLoopExplorerMount"',
+            'id="actDepthFrontierMount"',
+            "assets/causal_interp_v2.json",
+        ):
+            self.assertIn(tok, inside_html, f"web/inside.html missing {tok}")
+        causal_sec_m = re.search(
+            r'<section[^>]*id="causalLoopSection"[^>]*>.*?</section>',
+            inside_html,
+            flags=re.DOTALL,
+        )
+        self.assertIsNotNone(causal_sec_m, "Could not locate #causalLoopSection block in web/inside.html")
+        self.assertNotIn("style=", causal_sec_m.group(0), "#causalLoopSection must contain zero inline styles")
+        self.assertIsNone(re.search(r"\son[a-z]+\s*=", causal_sec_m.group(0), re.IGNORECASE))
+
+        # 2. web/benchmarks.html mounts #sotaParetoSection with #sotaParetoMount
+        for tok in (
+            'id="sotaParetoSection"',
+            'id="sotaParetoMount"',
+            "assets/sota_baselines_v1.json",
+        ):
+            self.assertIn(tok, benchmarks_html, f"web/benchmarks.html missing {tok}")
+        sota_sec_m = re.search(
+            r'<section[^>]*id="sotaParetoSection"[^>]*>.*?</section>',
+            benchmarks_html,
+            flags=re.DOTALL,
+        )
+        self.assertIsNotNone(sota_sec_m, "Could not locate #sotaParetoSection block in web/benchmarks.html")
+        self.assertNotIn("style=", sota_sec_m.group(0), "#sotaParetoSection must contain zero inline styles")
+        self.assertIsNone(re.search(r"\son[a-z]+\s*=", sota_sec_m.group(0), re.IGNORECASE))
+
+        # 3. web/src/inside.js & web/src/benchmarks.js import deepmind_panels.js cleanly with zero innerHTML
+        self.assertRegex(
+            inside_js,
+            r'import\s*\{[^}]*\brenderCausalLoopExplorer\b[^}]*\brenderActDepthFrontier\b[^}]*\}\s*from\s*["\']\./deepmind_panels\.js["\']',
+            "web/src/inside.js must import renderCausalLoopExplorer & renderActDepthFrontier from ./deepmind_panels.js",
+        )
+        for tok in ("./assets/causal_interp_v2.json", "causalLoopExplorerMount", "actDepthFrontierMount"):
+            self.assertIn(tok, inside_js, f"web/src/inside.js missing {tok}")
+
+        self.assertRegex(
+            benchmarks_js,
+            r'import\s*\{[^}]*\brenderSotaParetoTable\b[^}]*\}\s*from\s*["\']\./deepmind_panels\.js["\']',
+            "web/src/benchmarks.js must import renderSotaParetoTable from ./deepmind_panels.js",
+        )
+        for tok in ("./assets/sota_baselines_v1.json", "sotaParetoMount"):
+            self.assertIn(tok, benchmarks_js, f"web/src/benchmarks.js missing {tok}")
+
+        for js_path, js_src in ((INSIDE_JS, inside_js), (BENCHMARKS_JS, benchmarks_js)):
+            chk = subprocess.run(["node", "--check", str(js_path)], cwd=str(REPO_ROOT), capture_output=True, text=True)
+            self.assertEqual(chk.returncode, 0, f"node --check failed for {js_path}:\n{chk.stderr}")
+            for forbidden in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function"):
+                self.assertNotIn(forbidden, js_src, f"Forbidden token {forbidden!r} found in {js_path}")
+
+        # 4. web/styles.css provides light & dark-obsidian styling for deepmind_panels.js
+        for css_tok in (".deepmind-panel-mount", "[data-deepmind-panel]", "body.bench-obsidian [data-deepmind-panel]"):
+            self.assertIn(css_tok, styles_css, f"web/styles.css missing DeepMind panel styling selector {css_tok!r}")
+
+        # 5. Live web/assets JSON renders cleanly through deepmind_panels.js and both page scripts import cleanly
+        script = _STRICT_DOM_HARNESS + """
+import fs from 'node:fs';
+import {
+  renderCausalLoopExplorer,
+  renderActDepthFrontier,
+  renderSotaParetoTable,
+} from './web/src/deepmind_panels.js';
+
+const causal = JSON.parse(fs.readFileSync('./web/assets/causal_interp_v2.json', 'utf8'));
+const sota = JSON.parse(fs.readFileSync('./web/assets/sota_baselines_v1.json', 'utf8'));
+
+const causalHost = new StrictDomNode('div');
+const actHost = new StrictDomNode('div');
+const sotaHost = new StrictDomNode('div');
+
+const cMeta = renderCausalLoopExplorer(causalHost, causal, 'loop_2');
+const aMeta = renderActDepthFrontier(actHost, causal, 'all');
+assertCleanText('WebCausalLive', causalHost.textContent);
+assertCleanText('WebActLive', actHost.textContent);
+if (!cMeta || cMeta.layersRendered.length !== 6) throw new Error('Expected 6 causal layers on web/assets JSON');
+if (!aMeta || aMeta.visibleModes.length !== 10) throw new Error('Expected 10 ACT modes on web/assets JSON');
+
+const sotaCounts = {};
+for (const mod of ['asr', 'snr', 'ocr', 'tts']) {
+  const mMeta = renderSotaParetoTable(sotaHost, sota, mod);
+  const txt = sotaHost.textContent;
+  assertCleanText('WebSotaLive_' + mod, txt);
+  if (!mMeta || mMeta.dryRun !== false || !txt.includes('LIVE TELEMETRY') || txt.includes('DRY-RUN PREVIEW')) {
+    throw new Error('Expected live SOTA telemetry without dry-run banner for modality ' + mod);
+  }
+  sotaCounts[mod] = mMeta.rowCount;
+}
+
+console.log(JSON.stringify({ ok: true, sotaCounts }));
+"""
+        out = _run_node(script)
+        self.assertTrue(out["ok"])
+        self.assertGreaterEqual(out["sotaCounts"]["asr"], 15)
+        self.assertGreaterEqual(out["sotaCounts"]["snr"], 3)
+        self.assertGreaterEqual(out["sotaCounts"]["ocr"], 6)
+        self.assertGreaterEqual(out["sotaCounts"]["tts"], 3)
 
 
 if __name__ == "__main__":
