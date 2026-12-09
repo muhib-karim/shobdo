@@ -137,6 +137,10 @@ os.makedirs(STATE_DIR, exist_ok=True)
 
 def _pid_alive(pid: int) -> bool:
     try:
+        with open(f"/proc/{pid}/stat", "r", encoding="utf-8") as sf:
+            parts = sf.read().rsplit(")", 1)
+            if len(parts) == 2 and parts[1].strip().startswith("Z"):
+                return False
         os.kill(pid, 0)
         return True
     except OSError:
@@ -195,7 +199,8 @@ while True:
                     of.write(str(offset))
                 sys.stdout.write(chunk.decode("utf-8", errors="replace"))
                 sys.stdout.flush()
-    if os.path.exists(RC_FILE) and not _pid_alive(pid):
+    if os.path.exists(RC_FILE):
+        time.sleep(0.5)
         # Drain any trailing bytes written right before exit
         if os.path.exists(LOG_FILE):
             with open(LOG_FILE, "rb") as lf:
@@ -230,7 +235,7 @@ for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
   : > "${EXEC_LOG}"
   timeout --kill-after=15 "$(( ${EXEC_TIMEOUT:-14400} + 60 ))" colab --config "${SLOT_CFG}" exec -s "${SESSION_NAME}" --timeout "${EXEC_TIMEOUT:-14400}" <<< "${EXEC_SCRIPT}" >"${EXEC_LOG}" 2>&1 &
   EXEC_PID=$!
-  ( tail -n +1 -f "${EXEC_LOG}" 2>/dev/null || true ) &
+  tail -n +1 -f "${EXEC_LOG}" 2>/dev/null &
   TAIL_PID=$!
   WS_DEAD=0
   while kill -0 "${EXEC_PID}" 2>/dev/null; do
@@ -249,6 +254,11 @@ for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
   kill "${TAIL_PID}" 2>/dev/null || true
   wait "${TAIL_PID}" 2>/dev/null || true
   cat "${EXEC_LOG}" >> "${OUT_DIR}/wave_exec_${SESSION_NAME}.log" 2>/dev/null || true
+  if grep -q "\[shobdo-wave-remote\] FAILED rc=" "${EXEC_LOG}" 2>/dev/null; then
+    log_err "[shobdo-wave] Remote script exited non-zero on ${SESSION_NAME}; aborting cleanly."
+    rm -f "${EXEC_LOG}"
+    exit 1
+  fi
   if [[ "${WS_DEAD}" -eq 0 && "${EXEC_RC}" -eq 0 ]] && ! grep -q "RuntimeError: Connection was lost\." "${EXEC_LOG}" 2>/dev/null; then
     rm -f "${EXEC_LOG}"
     EXEC_OK=1

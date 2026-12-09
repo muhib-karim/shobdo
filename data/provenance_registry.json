@@ -368,6 +368,42 @@
       "pinned_rev": "2026-12",
       "distillation_ok": true,
       "notes": "12 verified SIL OFL 1.1 Bengali fonts for HarfBuzz synthetic OCR rendering."
+    },
+    {
+      "id": "openai/whisper-tiny",
+      "kind": "eval_only",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/openai/whisper-tiny",
+      "pinned_rev": "main",
+      "distillation_ok": false,
+      "notes": "External SOTA ASR Pareto benchmark baseline only (39M params, ~151 MB); never trained or distilled into Shobdo."
+    },
+    {
+      "id": "openai/whisper-base",
+      "kind": "eval_only",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/openai/whisper-base",
+      "pinned_rev": "main",
+      "distillation_ok": false,
+      "notes": "External SOTA ASR Pareto benchmark baseline only (74M params, ~290 MB); never trained or distilled into Shobdo."
+    },
+    {
+      "id": "openai/whisper-small",
+      "kind": "eval_only",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/openai/whisper-small",
+      "pinned_rev": "main",
+      "distillation_ok": false,
+      "notes": "External SOTA ASR Pareto benchmark baseline only (244M params, ~967 MB); never trained or distilled into Shobdo."
+    },
+    {
+      "id": "facebook/mms-tts-ben",
+      "kind": "eval_only",
+      "spdx": "CC-BY-NC-4.0",
+      "canonical_url": "https://huggingface.co/facebook/mms-tts-ben",
+      "pinned_rev": "main",
+      "distillation_ok": false,
+      "notes": "External SOTA VITS Bengali TTS Pareto benchmark baseline only (~36M params, ~145 MB, eval_only); strictly never trained or distilled into Shobdo."
     }
   ]
 }

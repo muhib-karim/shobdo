@@ -770,10 +770,10 @@ def extract_clean_room_provenance(provenance: dict[str, Any]) -> dict[str, Any]:
     fonts_all: list[dict[str, Any]] = []
 
     for entry in entries:
-        spdx = str(entry.get("spdx", ""))
-        if spdx not in allowed_set:
-            raise ValueError(f"Provenance entry {entry.get('id')!r} uses disallowed SPDX license {spdx!r}")
         kind = str(entry.get("kind", ""))
+        spdx = str(entry.get("spdx", ""))
+        if kind != "eval_only" and spdx not in allowed_set:
+            raise ValueError(f"Provenance entry {entry.get('id')!r} uses disallowed SPDX license {spdx!r}")
         eid = str(entry.get("id", ""))
         url = str(entry.get("canonical_url", ""))
         if kind == "dataset":

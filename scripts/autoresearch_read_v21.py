@@ -27,6 +27,7 @@ import argparse
 from collections.abc import Mapping, Sequence
 import copy
 import gc
+import io
 import json
 import math
 import os
@@ -134,8 +135,116 @@ DEFAULT_MAX_PRINTED_REGRESSION_PP = 0.25
 
 DEFAULT_FRONTIER_PRINTED_CER_PCT = 2.14
 DEFAULT_TARGET_HTRD_CER_PCT = 19.27
+DEFAULT_TARGET_WILD_CER_PCT = 7.33
 DEFAULT_WILD_SPLIT_N = 200
 DEFAULT_WILD_SPLIT_SEED = 20261208
+
+BANGLA_HASANTA = "\u09cd"
+
+READ_PRESETS: dict[str, dict[str, Any]] = {
+    "exp_read_004": {
+        "exp_id": EXPERIMENT_ID,
+        "revision": READ_REVISION,
+        "preset": "exp_read_004",
+        "num_global_blocks": DEFAULT_NUM_GLOBAL_BLOCKS,
+        "stage1_steps": DEFAULT_STAGE1_STEPS,
+        "stage2_steps": DEFAULT_STAGE2_STEPS,
+        "stage3_steps": DEFAULT_STAGE3_STEPS,
+        "stage1_warmup": DEFAULT_STAGE1_WARMUP,
+        "stage2_warmup": DEFAULT_STAGE2_WARMUP,
+        "stage3_warmup": DEFAULT_STAGE3_WARMUP,
+        "stage2_htrd_prob": DEFAULT_STAGE2_HTRD_PROB,
+        "stage2_wild_prob": DEFAULT_STAGE2_WILD_PROB,
+        "stage3_htrd_prob": DEFAULT_STAGE3_HTRD_PROB,
+        "stage3_wild_prob": DEFAULT_STAGE3_WILD_PROB,
+        "swa_top_k": DEFAULT_SWA_TOP_K,
+        "batch_size": 32,
+        "max_w": 480,
+        "syn_train_cap": DEFAULT_SYN_TRAIN_CAP,
+        "htrd_line_cap": DEFAULT_HTRD_LINE_CAP,
+        "conjunct_boost": 1,
+        "wild_enhanced": False,
+        "max_minutes": 45.0,
+        "frontier_printed_cer_pct": DEFAULT_FRONTIER_PRINTED_CER_PCT,
+        "target_htrd_cer_pct": DEFAULT_TARGET_HTRD_CER_PCT,
+        "target_wild_cer_pct": DEFAULT_TARGET_WILD_CER_PCT,
+        "training_mode": "read_v21_wild_camera_3stage_cosine_warm_restart_swa_k5",
+        "description": (
+            "Lean num_global=2 (6.19MB, 0 SGM, 0 ConvInteger) + Wild-Document Camera Aug + exact-valley BN-HTRd + "
+            "3-Stage Cosine Warm-Restart Curriculum (7.5k clean -> 3.5k 70/30 wild+HTRd -> 2.5k low-LR polish + Tail SWA k=5)"
+        ),
+    },
+    "exp_read_005_a100": {
+        "exp_id": "EXP-READ-005",
+        "revision": "v2.2",
+        "preset": "exp_read_005_a100",
+        "num_global_blocks": DEFAULT_NUM_GLOBAL_BLOCKS,
+        "stage1_steps": 9500,
+        "stage2_steps": 7500,
+        "stage3_steps": 5000,
+        "stage1_warmup": 600,
+        "stage2_warmup": 200,
+        "stage3_warmup": 120,
+        "stage2_htrd_prob": 0.38,
+        "stage2_wild_prob": 0.28,
+        "stage3_htrd_prob": 0.28,
+        "stage3_wild_prob": 0.24,
+        "swa_top_k": 6,
+        "batch_size": 32,
+        "max_w": 480,
+        "syn_train_cap": 20000,
+        "htrd_line_cap": 4500,
+        "conjunct_boost": 2,
+        "wild_enhanced": True,
+        "max_minutes": 145.0,
+        "frontier_printed_cer_pct": 2.02,
+        "target_htrd_cer_pct": 14.0,
+        "target_wild_cer_pct": 4.5,
+        "training_mode": "read_v22_a100_conjunct_oversample_wild_jpeg_trap_22k_3stage_swa_k6",
+        "description": (
+            "Read v2.2 A100/L4 Frontier (EXP-READ-005): Lean num_global=2 (6.19MB, <7MB, 0 SGM, 0 ConvInteger) + "
+            "Bengali conjunct (hasanta) 2x oversampling + enhanced Wild-Document Camera Aug (JPEG block quant + perspective trapezoid jitter) + "
+            "22k-step 3-Stage Cosine Warm-Restart Curriculum (9.5k clean -> 7.5k htrd=0.38/wild=0.28 -> 5.0k joint polish + Tail SWA k=6) inside 145m"
+        ),
+    },
+}
+
+
+def has_bangla_conjunct(text: str) -> bool:
+    """Return True iff `text` contains a Bengali conjunct formed with hasanta (`\\u09cd`)."""
+    return BANGLA_HASANTA in str(text or "")
+
+
+def _extract_conjunct_row_text(row: Any) -> str:
+    if isinstance(row, str):
+        return row
+    if isinstance(row, Mapping):
+        for key in ("text", "label", "tgt", "transcript", "src"):
+            val = row.get(key)
+            if isinstance(val, str):
+                return val
+        return ""
+    if isinstance(row, (tuple, list)) and len(row) >= 2 and isinstance(row[1], str):
+        return row[1]
+    return ""
+
+
+def oversample_conjunct_lines(rows: Sequence[Any], boost: int = 2) -> list[Any]:
+    """Deterministically oversample Bengali conjunct (`\\u09cd` hasanta) lines by factor `boost`.
+
+    Supports `(image, text)` tuples, dict/Mapping records (`text`/`label`/`tgt`), and raw `str` lines.
+    Targets the -6.63 pp handwritten conjunct gap without mutating input sequences.
+    """
+    b = int(boost)
+    if b <= 1 or not rows:
+        return list(rows)
+    out: list[Any] = []
+    for row in rows:
+        out.append(row)
+        if has_bangla_conjunct(_extract_conjunct_row_text(row)):
+            for _ in range(b - 1):
+                out.append(row)
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -221,6 +330,7 @@ def _apply_wild_aug_pure_grid(
     rng: random.Random,
     *,
     severity: str = "train",
+    enhanced: bool = False,
 ) -> tuple[list[list[tuple[int, int, int]]], dict[str, Any]]:
     """Pure-Python reference implementation of Wild-Document Camera Augmentation on RGB pixel grids."""
     h = len(grid)
@@ -233,6 +343,8 @@ def _apply_wild_aug_pure_grid(
     cur = [[(int(c[0]), int(c[1]), int(c[2])) for c in row] for row in grid]
     ops: list[str] = []
     meta: dict[str, Any] = {"backend": "pure_python_grid", "severity": severity}
+    if enhanced:
+        meta["enhanced"] = True
 
     # 1. Affine skew / shear with bilinear interpolation
     if stress or rng.random() < 0.75:
@@ -366,6 +478,64 @@ def _apply_wild_aug_pure_grid(
         ops.append("paper_grain")
         meta["grain_sigma"] = round(sigma, 2)
 
+    # 6. Enhanced v2.2 ops (active only when enhanced=True): perspective trapezoid jitter + JPEG-like 8x8 block quantization
+    if enhanced:
+        if stress or rng.random() < 0.65:
+            trap_x = rng.uniform(0.03, 0.07) * rng.choice((-1.0, 1.0)) if stress else rng.uniform(-0.075, 0.075)
+            trap_y = rng.uniform(-0.04, 0.04)
+            cx, cy = (w - 1) * 0.5, (h - 1) * 0.5
+            warped_t: list[list[tuple[int, int, int]]] = []
+            for y in range(h):
+                ny = (y - cy) / max(h - 1, 1)
+                sx_row = max(0.82, min(1.18, 1.0 + trap_x * ny))
+                row_t: list[tuple[int, int, int]] = []
+                for x in range(w):
+                    nx = (x - cx) / max(w - 1, 1)
+                    sy_col = max(0.86, min(1.14, 1.0 + trap_y * nx))
+                    src_x = (x - cx) * sx_row + cx
+                    src_y = (y - cy) * sy_col + cy
+                    ix, iy = int(math.floor(src_x)), int(math.floor(src_y))
+                    if 0 <= ix < w - 1 and 0 <= iy < h - 1:
+                        fx, fy = src_x - ix, src_y - iy
+                        p00, p10 = cur[iy][ix], cur[iy][ix + 1]
+                        p01, p11 = cur[iy + 1][ix], cur[iy + 1][ix + 1]
+                        row_t.append((
+                            _clamp_u8((1 - fx) * (1 - fy) * p00[0] + fx * (1 - fy) * p10[0] + (1 - fx) * fy * p01[0] + fx * fy * p11[0]),
+                            _clamp_u8((1 - fx) * (1 - fy) * p00[1] + fx * (1 - fy) * p10[1] + (1 - fx) * fy * p01[1] + fx * fy * p11[1]),
+                            _clamp_u8((1 - fx) * (1 - fy) * p00[2] + fx * (1 - fy) * p10[2] + (1 - fx) * fy * p01[2] + fx * fy * p11[2]),
+                        ))
+                    else:
+                        row_t.append(bg)
+                warped_t.append(row_t)
+            cur = warped_t
+            ops.append("perspective_trapezoid_jitter")
+            meta["trapezoid_x"] = round(trap_x, 4)
+            meta["trapezoid_y"] = round(trap_y, 4)
+
+        if stress or rng.random() < 0.65:
+            q_step = rng.randint(8, 14) if stress else rng.randint(6, 14)
+            blk_alpha = rng.uniform(0.14, 0.26) if stress else rng.uniform(0.10, 0.24)
+            quant_grid: list[list[tuple[int, int, int]]] = [[(0, 0, 0)] * w for _ in range(h)]
+            for by in range(0, h, 8):
+                by1 = min(h, by + 8)
+                for bx in range(0, w, 8):
+                    bx1 = min(w, bx + 8)
+                    cnt = max(1, (by1 - by) * (bx1 - bx))
+                    mr = sum(cur[yy][xx][0] for yy in range(by, by1) for xx in range(bx, bx1)) / cnt
+                    mg = sum(cur[yy][xx][1] for yy in range(by, by1) for xx in range(bx, bx1)) / cnt
+                    mb = sum(cur[yy][xx][2] for yy in range(by, by1) for xx in range(bx, bx1)) / cnt
+                    for yy in range(by, by1):
+                        for xx in range(bx, bx1):
+                            p = cur[yy][xx]
+                            qr = round(((1.0 - blk_alpha) * p[0] + blk_alpha * mr) / q_step) * q_step
+                            qg = round(((1.0 - blk_alpha) * p[1] + blk_alpha * mg) / q_step) * q_step
+                            qb = round(((1.0 - blk_alpha) * p[2] + blk_alpha * mb) / q_step) * q_step
+                            quant_grid[yy][xx] = (_clamp_u8(qr), _clamp_u8(qg), _clamp_u8(qb))
+            cur = quant_grid
+            ops.append("jpeg_block_quantization")
+            meta["jpeg_quant_step"] = q_step
+            meta["jpeg_block_alpha"] = round(blk_alpha, 3)
+
     meta["ops"] = ops
     return cur, meta
 
@@ -376,14 +546,19 @@ def apply_wild_document_aug(
     *,
     severity: str = "train",
     return_meta: bool = False,
+    enhanced: bool = False,
 ) -> Any:
     """Wild-Document Camera Augmentation (affine skew/shear, shadow gradient, defocus, grain, stroke jitter).
+
+    When `enhanced=True` (active in `exp_read_005_a100`), also applies mild perspective trapezoid
+    jitter and JPEG-like 8x8 block quantization while keeping default `enhanced=False` bit-identical
+    to EXP-READ-004.
 
     Supports both PIL `Image.Image` (via PIL + NumPy fast path) and pure-Python RGB grids
     `list[list[tuple[int, int, int]]]` so deterministic tests run with zero binary dependencies.
     """
     if isinstance(img, list):
-        out_grid, meta = _apply_wild_aug_pure_grid(img, rng, severity=severity)
+        out_grid, meta = _apply_wild_aug_pure_grid(img, rng, severity=severity, enhanced=enhanced)
         return (out_grid, meta) if return_meta else out_grid
 
     import numpy as np
@@ -394,6 +569,8 @@ def apply_wild_document_aug(
     bg = _border_median_rgb(out)
     ops: list[str] = []
     meta: dict[str, Any] = {"backend": "pil_numpy", "severity": severity}
+    if enhanced:
+        meta["enhanced"] = True
 
     # 1. Affine skew / shear + mild perspective tilt
     if stress or rng.random() < 0.75:
@@ -460,6 +637,52 @@ def apply_wild_document_aug(
 
     if stress or rng.random() < 0.45:
         out = ImageEnhance.Contrast(out).enhance(rng.uniform(0.80, 1.25))
+
+    # 5. Enhanced v2.2 ops (active only when enhanced=True): perspective trapezoid jitter + JPEG block quantization
+    if enhanced:
+        if stress or rng.random() < 0.65:
+            w, h = out.size
+            dx_top = rng.uniform(-0.045, 0.045) * w
+            dx_bot = -dx_top
+            dy_l = rng.uniform(-0.06, 0.06) * h
+            dy_r = rng.uniform(-0.06, 0.06) * h
+            quad = (
+                dx_top,
+                dy_l,
+                dx_bot,
+                h - 1.0 + dy_l,
+                w - 1.0 - dx_bot,
+                h - 1.0 + dy_r,
+                w - 1.0 - dx_top,
+                dy_r,
+            )
+            out = out.transform(
+                (w, h),
+                Image.Transform.QUAD,
+                quad,
+                resample=Image.Resampling.BILINEAR,
+                fillcolor=bg,
+            )
+            ops.append("perspective_trapezoid_jitter")
+            meta["trapezoid_dx_top_px"] = round(dx_top, 2)
+            meta["trapezoid_dy_lr_px"] = [round(dy_l, 2), round(dy_r, 2)]
+
+        if stress or rng.random() < 0.65:
+            q_val = rng.randint(48, 72) if stress else rng.randint(50, 80)
+            try:
+                buf = io.BytesIO()
+                out.save(buf, format="JPEG", quality=q_val, subsampling=2)
+                buf.seek(0)
+                out = Image.open(buf).convert("RGB")
+                ops.append("jpeg_block_quantization")
+                meta["jpeg_quality"] = q_val
+            except OSError:
+                q_step = 10.0
+                q_arr = np.asarray(out, dtype=np.float32)
+                q_arr = np.clip(np.round(q_arr / q_step) * q_step, 0.0, 255.0).astype(np.uint8)
+                out = Image.fromarray(q_arr, mode="RGB")
+                ops.append("jpeg_block_quantization")
+                meta["jpeg_quant_step"] = int(q_step)
 
     meta["ops"] = ops
     return (out, meta) if return_meta else out
@@ -668,70 +891,170 @@ def select_read_v21_swa_candidates(
 def build_read_v21_plan(
     *,
     gpu_name: str = "Tesla T4",
-    num_global_blocks: int = DEFAULT_NUM_GLOBAL_BLOCKS,
-    stage1_steps: int = DEFAULT_STAGE1_STEPS,
-    stage2_steps: int = DEFAULT_STAGE2_STEPS,
-    stage3_steps: int = DEFAULT_STAGE3_STEPS,
-    batch_size: int = 32,
-    max_w: int = 480,
+    preset: str | None = None,
+    exp_id: str | None = None,
+    revision: str | None = None,
+    num_global_blocks: int | None = None,
+    stage1_steps: int | None = None,
+    stage2_steps: int | None = None,
+    stage3_steps: int | None = None,
+    stage1_warmup: int | None = None,
+    stage2_warmup: int | None = None,
+    stage3_warmup: int | None = None,
+    stage2_htrd_prob: float | None = None,
+    stage2_wild_prob: float | None = None,
+    stage3_htrd_prob: float | None = None,
+    stage3_wild_prob: float | None = None,
+    swa_top_k: int | None = None,
+    conjunct_boost: int | None = None,
+    wild_enhanced: bool | None = None,
+    max_minutes: float | None = None,
+    batch_size: int | None = None,
+    max_w: int | None = None,
     train_det: bool = False,
 ) -> dict[str, Any]:
-    """Build deterministic EXP-READ-004 architecture, wild-aug, 3-stage curriculum, and gate plan."""
-    total_steps = int(stage1_steps) + int(stage2_steps) + int(stage3_steps)
+    """Build deterministic Read v2.1/v2.2 architecture, wild-aug, 3-stage curriculum, and gate plan."""
+    preset_cfg: dict[str, Any] = {}
+    if preset is not None:
+        pkey = str(preset).strip()
+        if pkey not in READ_PRESETS:
+            raise ValueError(f"Unknown Read preset {pkey!r}; expected one of {sorted(READ_PRESETS)}")
+        preset_cfg = READ_PRESETS[pkey]
+
+    eff_exp_id = str(exp_id if exp_id is not None else preset_cfg.get("exp_id", EXPERIMENT_ID))
+    eff_rev = str(revision if revision is not None else preset_cfg.get("revision", READ_REVISION))
+    eff_ngb = int(num_global_blocks if num_global_blocks is not None else preset_cfg.get("num_global_blocks", DEFAULT_NUM_GLOBAL_BLOCKS))
+    s1 = int(stage1_steps if stage1_steps is not None else preset_cfg.get("stage1_steps", DEFAULT_STAGE1_STEPS))
+    s2 = int(stage2_steps if stage2_steps is not None else preset_cfg.get("stage2_steps", DEFAULT_STAGE2_STEPS))
+    s3 = int(stage3_steps if stage3_steps is not None else preset_cfg.get("stage3_steps", DEFAULT_STAGE3_STEPS))
+    w1 = int(stage1_warmup if stage1_warmup is not None else preset_cfg.get("stage1_warmup", DEFAULT_STAGE1_WARMUP))
+    w2 = int(stage2_warmup if stage2_warmup is not None else preset_cfg.get("stage2_warmup", DEFAULT_STAGE2_WARMUP))
+    w3 = int(stage3_warmup if stage3_warmup is not None else preset_cfg.get("stage3_warmup", DEFAULT_STAGE3_WARMUP))
+    s2_htrd = float(stage2_htrd_prob if stage2_htrd_prob is not None else preset_cfg.get("stage2_htrd_prob", DEFAULT_STAGE2_HTRD_PROB))
+    s2_wild = float(stage2_wild_prob if stage2_wild_prob is not None else preset_cfg.get("stage2_wild_prob", DEFAULT_STAGE2_WILD_PROB))
+    s3_htrd = float(stage3_htrd_prob if stage3_htrd_prob is not None else preset_cfg.get("stage3_htrd_prob", DEFAULT_STAGE3_HTRD_PROB))
+    s3_wild = float(stage3_wild_prob if stage3_wild_prob is not None else preset_cfg.get("stage3_wild_prob", DEFAULT_STAGE3_WILD_PROB))
+    eff_swa = int(swa_top_k if swa_top_k is not None else preset_cfg.get("swa_top_k", DEFAULT_SWA_TOP_K))
+    eff_conj = int(conjunct_boost if conjunct_boost is not None else preset_cfg.get("conjunct_boost", 1))
+    eff_wild_enh = bool(wild_enhanced if wild_enhanced is not None else preset_cfg.get("wild_enhanced", False))
+    eff_max_min = float(max_minutes if max_minutes is not None else preset_cfg.get("max_minutes", 45.0))
+    eff_bsz = int(batch_size if batch_size is not None else preset_cfg.get("batch_size", 32))
+    eff_max_w = int(max_w if max_w is not None else preset_cfg.get("max_w", 480))
+    eff_frontier_printed = float(preset_cfg.get("frontier_printed_cer_pct", DEFAULT_FRONTIER_PRINTED_CER_PCT))
+    eff_target_htrd = float(preset_cfg.get("target_htrd_cer_pct", DEFAULT_TARGET_HTRD_CER_PCT))
+    eff_target_wild = float(preset_cfg.get("target_wild_cer_pct", DEFAULT_TARGET_WILD_CER_PCT))
+
+    total_steps = s1 + s2 + s3
     cfg = ReadConfig()
+    wild_ops = ["affine_skew_shear", "uneven_illumination_shadow", "gaussian_defocus", "paper_grain", "stroke_width_jitter"]
+    if eff_wild_enh:
+        wild_ops = wild_ops + ["perspective_trapezoid_jitter", "jpeg_block_quantization"]
+
     return {
-        "experiment_id": EXPERIMENT_ID,
+        "experiment_id": eff_exp_id,
+        "preset": preset,
         "family": "read_v1",
-        "revision": READ_REVISION,
+        "revision": eff_rev,
         "track": TRACK,
         "gpu": gpu_name,
+        "max_minutes": eff_max_min,
         "corpora": list(VERIFIED_READ_CORPORA),
         "architecture": {
             "detector": "DBNetLite",
             "detector_mode": "train_fresh" if train_det else "reuse_verified_exp_read_001_or_train",
             "recognizer": "SVTRLCNetRec",
-            "num_global_blocks": int(num_global_blocks),
+            "num_global_blocks": eff_ngb,
             "with_sgm": True,
             "sgm_stripped_at_export": True,
             "d_model": cfg.d_model,
             "num_heads": cfg.num_heads,
             "vocab_size": cfg.vocab_size,
             "rec_height": cfg.rec_height,
-            "max_w": int(max_w),
+            "max_w": eff_max_w,
         },
         "wild_document_aug": {
             "function": "apply_wild_document_aug",
-            "ops": ["affine_skew_shear", "uneven_illumination_shadow", "gaussian_defocus", "paper_grain", "stroke_width_jitter"],
+            "enhanced": eff_wild_enh,
+            "ops": wild_ops,
             "stress_split_name": "wild_camera_printed",
             "stress_split_n": DEFAULT_WILD_SPLIT_N,
             "stress_split_seed": DEFAULT_WILD_SPLIT_SEED,
         },
+        "conjunct_oversampling": {
+            "helper": "oversample_conjunct_lines",
+            "enabled": eff_conj > 1,
+            "boost": eff_conj,
+            "target_codepoint": "U+09CD",
+        },
         "curriculum": {
             "total_steps": total_steps,
-            "batch_size": int(batch_size),
+            "batch_size": eff_bsz,
             "schedule_type": "3_stage_cosine_warm_restart",
             "stage1": {
-                "steps": [0, int(stage1_steps)],
-                "num_steps": int(stage1_steps),
+                "steps": [0, s1],
+                "num_steps": s1,
+                "warmup_steps": w1,
                 "peak_lr": DEFAULT_STAGE1_LR,
                 "min_lr": DEFAULT_STAGE1_MIN_LR,
-                "domain_weights": get_curriculum_v21_step_config(0, stage1_steps=stage1_steps, stage2_steps=stage2_steps, stage3_steps=stage3_steps)["domain_weights"],
+                "domain_weights": get_curriculum_v21_step_config(
+                    0,
+                    stage1_steps=s1,
+                    stage2_steps=s2,
+                    stage3_steps=s3,
+                    stage1_warmup=w1,
+                    stage2_warmup=w2,
+                    stage3_warmup=w3,
+                    stage2_htrd_prob=s2_htrd,
+                    stage2_wild_prob=s2_wild,
+                    stage3_htrd_prob=s3_htrd,
+                    stage3_wild_prob=s3_wild,
+                )["domain_weights"],
             },
             "stage2": {
-                "steps": [int(stage1_steps), int(stage1_steps) + int(stage2_steps)],
-                "num_steps": int(stage2_steps),
+                "steps": [s1, s1 + s2],
+                "num_steps": s2,
+                "warmup_steps": w2,
                 "peak_lr": DEFAULT_STAGE2_LR,
                 "min_lr": DEFAULT_STAGE2_MIN_LR,
-                "domain_weights": get_curriculum_v21_step_config(stage1_steps, stage1_steps=stage1_steps, stage2_steps=stage2_steps, stage3_steps=stage3_steps)["domain_weights"],
+                "htrd_prob": s2_htrd,
+                "wild_prob": s2_wild,
+                "domain_weights": get_curriculum_v21_step_config(
+                    s1,
+                    stage1_steps=s1,
+                    stage2_steps=s2,
+                    stage3_steps=s3,
+                    stage1_warmup=w1,
+                    stage2_warmup=w2,
+                    stage3_warmup=w3,
+                    stage2_htrd_prob=s2_htrd,
+                    stage2_wild_prob=s2_wild,
+                    stage3_htrd_prob=s3_htrd,
+                    stage3_wild_prob=s3_wild,
+                )["domain_weights"],
                 "ema_decay": DEFAULT_EMA_DECAY,
             },
             "stage3": {
-                "steps": [int(stage1_steps) + int(stage2_steps), total_steps],
-                "num_steps": int(stage3_steps),
+                "steps": [s1 + s2, total_steps],
+                "num_steps": s3,
+                "warmup_steps": w3,
                 "peak_lr": DEFAULT_STAGE3_LR,
                 "min_lr": DEFAULT_STAGE3_MIN_LR,
-                "domain_weights": get_curriculum_v21_step_config(stage1_steps + stage2_steps, stage1_steps=stage1_steps, stage2_steps=stage2_steps, stage3_steps=stage3_steps)["domain_weights"],
-                "swa_top_k": DEFAULT_SWA_TOP_K,
+                "htrd_prob": s3_htrd,
+                "wild_prob": s3_wild,
+                "domain_weights": get_curriculum_v21_step_config(
+                    s1 + s2,
+                    stage1_steps=s1,
+                    stage2_steps=s2,
+                    stage3_steps=s3,
+                    stage1_warmup=w1,
+                    stage2_warmup=w2,
+                    stage3_warmup=w3,
+                    stage2_htrd_prob=s2_htrd,
+                    stage2_wild_prob=s2_wild,
+                    stage3_htrd_prob=s3_htrd,
+                    stage3_wild_prob=s3_wild,
+                )["domain_weights"],
+                "swa_top_k": eff_swa,
                 "swa_printed_guard_pp": DEFAULT_MAX_PRINTED_REGRESSION_PP,
             },
         },
@@ -741,8 +1064,9 @@ def build_read_v21_plan(
             "max_edge_bytes": DEFAULT_MAX_EDGE_BYTES,
             "zero_conv_integer": True,
             "zero_sgm_nodes": True,
-            "frontier_printed_int8_cer_pct": DEFAULT_FRONTIER_PRINTED_CER_PCT,
-            "target_htrd_int8_cer_pct": DEFAULT_TARGET_HTRD_CER_PCT,
+            "frontier_printed_int8_cer_pct": eff_frontier_printed,
+            "target_htrd_int8_cer_pct": eff_target_htrd,
+            "target_wild_int8_cer_pct": eff_target_wild,
             "max_int8_fp32_delta_pct": DEFAULT_MAX_INT8_FP32_DELTA_PCT,
         },
     }
@@ -755,6 +1079,7 @@ def evaluate_read_v21_gates(
     max_edge_bytes: int = DEFAULT_MAX_EDGE_BYTES,
     frontier_printed_cer_pct: float = DEFAULT_FRONTIER_PRINTED_CER_PCT,
     target_htrd_cer_pct: float = DEFAULT_TARGET_HTRD_CER_PCT,
+    target_wild_cer_pct: float = DEFAULT_TARGET_WILD_CER_PCT,
     max_int8_fp32_delta_pct: float = DEFAULT_MAX_INT8_FP32_DELTA_PCT,
     strict: bool = False,
 ) -> dict[str, Any]:
@@ -810,9 +1135,12 @@ def evaluate_read_v21_gates(
 
     targets = {
         "total_mb_le_6_5": bool(total_mb is not None and float(total_mb) <= DEFAULT_TARGET_TOTAL_MB),
+        "total_mb_under_7_0": bool(total_mb is not None and float(total_mb) < 7.0),
         "page_10lines_le_150ms": bool(page_ms is not None and float(page_ms) <= DEFAULT_TARGET_PAGE_MS),
         "printed_cer_beats_2_14": bool(printed_cer is not None and float(printed_cer) < DEFAULT_FRONTIER_PRINTED_CER_PCT),
         "htrd_cer_under_19_27": bool(htrd_cer is not None and float(htrd_cer) < float(target_htrd_cer_pct)),
+        "htrd_cer_meets_target": bool(htrd_cer is not None and float(htrd_cer) < float(target_htrd_cer_pct)),
+        "wild_camera_meets_target": bool(wild_cer is not None and float(wild_cer) < float(target_wild_cer_pct)),
         "wild_camera_evaluated_n200": bool(wild_cer is not None and wild_n is not None and int(wild_n) >= DEFAULT_WILD_SPLIT_N),
     }
     result = {
@@ -835,6 +1163,7 @@ def evaluate_read_v21_gates(
             "htrd_int8_cer_pct": float(htrd_cer) if htrd_cer is not None else None,
             "target_htrd_cer_pct": float(target_htrd_cer_pct),
             "wild_camera_int8_cer_pct": float(wild_cer) if wild_cer is not None else None,
+            "target_wild_cer_pct": float(target_wild_cer_pct),
             "tess_wild_camera_cer_pct": float(tess_wild) if isinstance(tess_wild, (int, float)) else None,
             "delta_cer_int8_vs_fp32_printed": float(delta_printed) if delta_printed is not None else None,
             "cpu_1t_page_10lines_total_ms": float(page_ms) if page_ms is not None else None,
@@ -851,14 +1180,22 @@ def decide_read_v21_experiment(
     tsv_path: Path = DEFAULT_TSV,
     exp_id: str = EXPERIMENT_ID,
     commit: str = "HEAD",
+    target_htrd_cer_pct: float = DEFAULT_TARGET_HTRD_CER_PCT,
+    target_wild_cer_pct: float = DEFAULT_TARGET_WILD_CER_PCT,
+    description: str | None = None,
 ) -> dict[str, Any]:
-    """Compute Karpathy KEEP/DISCARD decision for `EXP-READ-004` against `autoresearch/results.tsv`."""
+    """Compute Karpathy KEEP/DISCARD decision for `EXP-READ-004` / `EXP-READ-005` against `autoresearch/results.tsv`."""
     rows = load_results(tsv_path) if tsv_path.is_file() else []
     frontier = best_by_track(rows).get(TRACK)
     frontier_val = float(frontier.primary_val) if frontier is not None else DEFAULT_FRONTIER_PRINTED_CER_PCT
     frontier_exp = frontier.exp_id if frontier is not None else "EXP-READ-003"
 
-    gate_res = evaluate_read_v21_gates(report, frontier_printed_cer_pct=frontier_val)
+    gate_res = evaluate_read_v21_gates(
+        report,
+        frontier_printed_cer_pct=frontier_val,
+        target_htrd_cer_pct=target_htrd_cer_pct,
+        target_wild_cer_pct=target_wild_cer_pct,
+    )
     cand_cer = gate_res["metrics"]["printed_int8_cer_pct"]
     if cand_cer is None:
         status = "DISCARD"
@@ -896,10 +1233,7 @@ def decide_read_v21_experiment(
         "secondary_summary": ";".join(sec_parts) or "read_v21_wild_3stage",
         "onnx_mb": round(float(m["total_mb"] or 0.0), 2),
         "status": status,
-        "description": (
-            "Lean num_global=2 (6.19MB, 0 SGM, 0 ConvInteger) + Wild-Document Camera Aug + exact-valley BN-HTRd + "
-            "3-Stage Cosine Warm-Restart Curriculum (7.5k clean -> 3.5k 70/30 wild+HTRd -> 2.5k low-LR polish + Tail SWA k=5)"
-        ),
+        "description": description or READ_PRESETS["exp_read_004"]["description"],
     }
     return {
         "status": status,
@@ -950,10 +1284,58 @@ def load_verified_tesseract_fallback(prior_telemetry_path: Path | None = None) -
     return {}, "Tesseract 5 ben unavailable and no committed prior baseline found."
 
 
-def run_dry_run_self_checks(tsv_path: Path = DEFAULT_TSV) -> dict[str, Any]:
-    """Zero-GPU / zero-network verification of provenance, wild aug, HTRd filter, 3-stage curriculum & gates."""
+def run_dry_run_self_checks(
+    tsv_path: Path = DEFAULT_TSV,
+    args: argparse.Namespace | None = None,
+) -> dict[str, Any]:
+    """Zero-GPU / zero-network verification of provenance, wild aug, conjunct oversampling, HTRd filter, 3-stage curriculum & gates."""
+    eff_args = apply_read_preset_to_args(args) if args is not None else apply_read_preset_to_args(build_arg_parser().parse_args([]))
+    preset_name = eff_args.preset
+    preset_cfg = READ_PRESETS[preset_name] if preset_name else READ_PRESETS["exp_read_004"]
+    eff_exp_id = str(eff_args.exp_id)
+    eff_rev = str(preset_cfg["revision"])
+    s1_steps = int(eff_args.stage1_steps)
+    s2_steps = int(eff_args.stage2_steps)
+    s3_steps = int(eff_args.stage3_steps)
+    tot_steps = s1_steps + s2_steps + s3_steps
+    w1 = int(eff_args.stage1_warmup)
+    w2 = int(eff_args.stage2_warmup)
+    w3 = int(eff_args.stage3_warmup)
+    s2_htrd = float(eff_args.stage2_htrd_prob)
+    s2_wild = float(eff_args.stage2_wild_prob)
+    s3_htrd = float(eff_args.stage3_htrd_prob)
+    s3_wild = float(eff_args.stage3_wild_prob)
+    swa_k = int(eff_args.swa_top_k)
+    conj_boost = int(eff_args.conjunct_boost)
+    wild_enh = bool(eff_args.wild_enhanced)
+    target_htrd = float(preset_cfg["target_htrd_cer_pct"])
+    target_wild = float(preset_cfg["target_wild_cer_pct"])
+
     prov = verify_read_v21_provenance()
-    plan = build_read_v21_plan()
+    plan = build_read_v21_plan(
+        gpu_name="NVIDIA A100-SXM4-40GB" if preset_name == "exp_read_005_a100" else "Tesla T4",
+        preset=preset_name,
+        exp_id=eff_exp_id,
+        revision=eff_rev,
+        num_global_blocks=eff_args.num_global_blocks,
+        stage1_steps=s1_steps,
+        stage2_steps=s2_steps,
+        stage3_steps=s3_steps,
+        stage1_warmup=w1,
+        stage2_warmup=w2,
+        stage3_warmup=w3,
+        stage2_htrd_prob=s2_htrd,
+        stage2_wild_prob=s2_wild,
+        stage3_htrd_prob=s3_htrd,
+        stage3_wild_prob=s3_wild,
+        swa_top_k=swa_k,
+        conjunct_boost=conj_boost,
+        wild_enhanced=wild_enh,
+        max_minutes=eff_args.max_minutes,
+        batch_size=eff_args.batch_size,
+        max_w=eff_args.max_w,
+        train_det=bool(eff_args.train_det),
+    )
 
     # 1. Pure-Python Wild-Document Camera Augmentation self-check on a synthetic 24x80 RGB line grid
     w, h = 80, 24
@@ -961,9 +1343,24 @@ def run_dry_run_self_checks(tsv_path: Path = DEFAULT_TSV) -> dict[str, Any]:
         [(20, 20, 22) if (6 <= y <= 17 and (x % 9 < 3 or y == 7)) else (248, 246, 242) for x in range(w)]
         for y in range(h)
     ]
-    aug_grid, aug_meta = apply_wild_document_aug(grid, random.Random(20261208), severity="eval_stress", return_meta=True)
+    aug_grid, aug_meta = apply_wild_document_aug(
+        grid,
+        random.Random(20261208),
+        severity="eval_stress",
+        return_meta=True,
+        enhanced=wild_enh,
+    )
     changed_px = sum(1 for y in range(h) for x in range(w) if aug_grid[y][x] != grid[y][x])
     wild_split = build_wild_camera_printed_split([(grid, "বাংলা পরীক্ষা")] * 5, n=5, seed=DEFAULT_WILD_SPLIT_SEED)
+
+    # 1b. Bengali conjunct (hasanta U+09CD) oversampling self-check
+    sample_lines = [
+        (grid, "বাংলা ভাষা সুন্দর"),
+        (grid, "বিজ্ঞান ও প্রযুক্তির উন্নতি"),
+        (grid, "নতুন দিন এসেছে"),
+        (grid, "আন্তর্জাতিক সম্মেলন"),
+    ]
+    boosted_lines = oversample_conjunct_lines(sample_lines, boost=max(conj_boost, 2))
 
     # 2. Exact-valley-match BN-HTRd filter check
     kept, htrd_summary = filter_aligned_htrd_pages([
@@ -971,38 +1368,59 @@ def run_dry_run_self_checks(tsv_path: Path = DEFAULT_TSV) -> dict[str, Any]:
         {"source_id": "htrd_shift", "gt_lines": ["এক।", "দুই।", "তিন।"], "bands": [(8, 12, 260, 48), (10, 62, 255, 98)]},
     ])
 
-    # 3. 3-Stage Cosine Warm-Restart Curriculum & Tail SWA (k=5) check
-    s1 = get_curriculum_v21_step_config(0)
-    s1_end = get_curriculum_v21_step_config(DEFAULT_STAGE1_STEPS - 1)
-    s2_peak = get_curriculum_v21_step_config(DEFAULT_STAGE1_STEPS + DEFAULT_STAGE2_WARMUP - 1)
-    s2_end = get_curriculum_v21_step_config(DEFAULT_STAGE1_STEPS + DEFAULT_STAGE2_STEPS - 1)
-    s3_peak = get_curriculum_v21_step_config(DEFAULT_STAGE1_STEPS + DEFAULT_STAGE2_STEPS + DEFAULT_STAGE3_WARMUP - 1)
-    s3_end = get_curriculum_v21_step_config(DEFAULT_TOTAL_STEPS - 1)
+    # 3. 3-Stage Cosine Warm-Restart Curriculum & Tail SWA check
+    sched_kw = {
+        "stage1_steps": s1_steps,
+        "stage2_steps": s2_steps,
+        "stage3_steps": s3_steps,
+        "stage1_warmup": w1,
+        "stage2_warmup": w2,
+        "stage3_warmup": w3,
+        "stage2_htrd_prob": s2_htrd,
+        "stage2_wild_prob": s2_wild,
+        "stage3_htrd_prob": s3_htrd,
+        "stage3_wild_prob": s3_wild,
+    }
+    s1 = get_curriculum_v21_step_config(0, **sched_kw)
+    s1_end = get_curriculum_v21_step_config(s1_steps - 1, **sched_kw)
+    s2_peak = get_curriculum_v21_step_config(s1_steps + w2 - 1, **sched_kw)
+    s2_end = get_curriculum_v21_step_config(s1_steps + s2_steps - 1, **sched_kw)
+    s3_start = s1_steps + s2_steps
+    s3_peak = get_curriculum_v21_step_config(s3_start + w3 - 1, **sched_kw)
+    s3_end = get_curriculum_v21_step_config(tot_steps - 1, **sched_kw)
 
     swa_hist = [
-        {"step": 11600, "composite_cer": 4.90, "val_printed_cer": 2.02, "val_htrd_cer": 18.90},
-        {"step": 11900, "composite_cer": 4.75, "val_printed_cer": 2.60, "val_htrd_cer": 17.80},  # regressed printed (> 2.05+0.25)
-        {"step": 12200, "composite_cer": 4.65, "val_printed_cer": 2.04, "val_htrd_cer": 18.40},
-        {"step": 12500, "composite_cer": 4.55, "val_printed_cer": 2.01, "val_htrd_cer": 18.10},
-        {"step": 12800, "composite_cer": 4.50, "val_printed_cer": 1.99, "val_htrd_cer": 17.95},
-        {"step": 13100, "composite_cer": 4.48, "val_printed_cer": 1.98, "val_htrd_cer": 17.85},
-        {"step": 13400, "composite_cer": 4.46, "val_printed_cer": 1.97, "val_htrd_cer": 17.75},
+        {"step": s3_start + int(s3_steps * 0.24), "composite_cer": 4.90, "val_printed_cer": 2.02, "val_htrd_cer": 14.40},
+        {"step": s3_start + int(s3_steps * 0.34), "composite_cer": 4.10, "val_printed_cer": 2.60, "val_htrd_cer": 13.80},  # regressed printed (> 2.05+0.25)
+        {"step": s3_start + int(s3_steps * 0.44), "composite_cer": 4.65, "val_printed_cer": 2.04, "val_htrd_cer": 13.90},
+        {"step": s3_start + int(s3_steps * 0.56), "composite_cer": 4.55, "val_printed_cer": 2.01, "val_htrd_cer": 13.70},
+        {"step": s3_start + int(s3_steps * 0.68), "composite_cer": 4.50, "val_printed_cer": 1.99, "val_htrd_cer": 13.50},
+        {"step": s3_start + int(s3_steps * 0.80), "composite_cer": 4.48, "val_printed_cer": 1.98, "val_htrd_cer": 13.35},
+        {"step": s3_start + int(s3_steps * 0.90), "composite_cer": 4.46, "val_printed_cer": 1.97, "val_htrd_cer": 13.20},
+        {"step": s3_start + int(s3_steps * 0.98), "composite_cer": 4.42, "val_printed_cer": 1.96, "val_htrd_cer": 13.10},
     ]
-    swa_chosen = select_read_v21_swa_candidates(swa_hist, best_stage1_printed_cer=2.05, top_k=DEFAULT_SWA_TOP_K)
+    swa_chosen = select_read_v21_swa_candidates(
+        swa_hist,
+        stage1_steps=s1_steps,
+        stage2_steps=s2_steps,
+        stage3_steps=s3_steps,
+        best_stage1_printed_cer=2.05,
+        top_k=swa_k,
+    )
 
-    # 4. Gates & Karpathy KEEP/DISCARD check against autoresearch/results.tsv (2.14% frontier)
+    # 4. Gates & Karpathy KEEP/DISCARD check against autoresearch/results.tsv
     mock_pass = {
         "family": "read_v1",
-        "gpu": "Tesla T4",
+        "gpu": "NVIDIA A100-SXM4-40GB" if preset_name == "exp_read_005_a100" else "Tesla T4",
         "elapsed_s": 2450.0,
         "onnx_export": {"ok": True, "det_bytes": 1_505_779, "rec_bytes": 4_688_970, "total_mb": 6.19, "conv_integer_nodes": 0, "sgm_nodes": 0},
         "cpu_1t_page_10lines_total_ms": 148.5,
         "delta_cer_int8_vs_fp32_printed": 0.02,
         "benchmarks_int8": {
             "ui_screenshots": {"n": 300, "cer_pct": 1.48},
-            "printed_multifont": {"n": 300, "cer_pct": 1.88},
-            "bengali_ocr_synthetic_test": {"n": 400, "cer_pct": 3.25},
-            "bn_htrd_handwritten": {"n": 221, "cer_pct": 17.40},
+            "printed_multifont": {"n": 300, "cer_pct": 1.82 if preset_name == "exp_read_005_a100" else 1.88},
+            "bengali_ocr_synthetic_test": {"n": 400, "cer_pct": 3.10},
+            "bn_htrd_handwritten": {"n": 221, "cer_pct": 13.20 if preset_name == "exp_read_005_a100" else 17.40},
             "wild_camera_printed": {"n": 200, "cer_pct": 4.10},
         },
         "tesseract_ben_baseline": {
@@ -1011,28 +1429,51 @@ def run_dry_run_self_checks(tsv_path: Path = DEFAULT_TSV) -> dict[str, Any]:
             "wild_camera_printed": {"n": 200, "cer_pct": 38.20},
         },
     }
-    keep_dec = decide_read_v21_experiment(mock_pass, tsv_path=tsv_path)
+    keep_dec = decide_read_v21_experiment(
+        mock_pass,
+        tsv_path=tsv_path,
+        exp_id=eff_exp_id,
+        target_htrd_cer_pct=target_htrd,
+        target_wild_cer_pct=target_wild,
+        description=preset_cfg["description"],
+    )
     mock_bad = copy.deepcopy(mock_pass)
     mock_bad["benchmarks_int8"]["printed_multifont"]["cer_pct"] = 2.35
-    discard_dec = decide_read_v21_experiment(mock_bad, tsv_path=tsv_path)
+    discard_dec = decide_read_v21_experiment(
+        mock_bad,
+        tsv_path=tsv_path,
+        exp_id=eff_exp_id,
+        target_htrd_cer_pct=target_htrd,
+        target_wild_cer_pct=target_wild,
+        description=preset_cfg["description"],
+    )
 
-    return sanitize_json_value({
+    result = sanitize_json_value({
         "mode": "dry_run",
-        "experiment_id": EXPERIMENT_ID,
-        "revision": READ_REVISION,
+        "experiment_id": eff_exp_id,
+        "preset": preset_name,
+        "revision": eff_rev,
         "provenance": prov,
         "plan": plan,
         "wild_aug_self_check": {
+            "enhanced": wild_enh,
             "grid_shape": [len(aug_grid), len(aug_grid[0])],
             "changed_pixels": changed_px,
             "ops": aug_meta["ops"],
             "wild_split_len": len(wild_split),
+        },
+        "conjunct_oversampling_self_check": {
+            "boost": conj_boost,
+            "input_lines": len(sample_lines),
+            "conjunct_lines_in_sample": sum(1 for _, t in sample_lines if has_bangla_conjunct(t)),
+            "boosted_2x_lines": len(boosted_lines),
         },
         "htrd_filter_self_check": {
             "kept_source_ids": [p["source_id"] for p in kept],
             "summary": htrd_summary,
         },
         "curriculum_self_check": {
+            "total_steps": tot_steps,
             "stage1_htrd_prob": s1["handwritten_prob"],
             "stage1_wild_prob": s1["wild_camera_prob"],
             "stage1_end_lr": round(s1_end["lr"], 6),
@@ -1042,19 +1483,26 @@ def run_dry_run_self_checks(tsv_path: Path = DEFAULT_TSV) -> dict[str, Any]:
             "stage2_end_lr": round(s2_end["lr"], 6),
             "stage3_peak_lr": round(s3_peak["lr"], 6),
             "stage3_htrd_prob": s3_peak["handwritten_prob"],
+            "stage3_wild_prob": s3_peak["wild_camera_prob"],
             "stage3_end_lr": round(s3_end["lr"], 6),
+            "swa_top_k": swa_k,
+            "swa_selected_steps": [c["step"] for c in swa_chosen],
             "swa_k5_selected_steps": [c["step"] for c in swa_chosen],
         },
         "gates_self_check": {
             "pass_case_passed": keep_dec["gates"]["passed"],
             "pass_case_status": keep_dec["status"],
-            "pass_case_htrd_target_met": keep_dec["gates"]["targets"]["htrd_cer_under_19_27"],
+            "pass_case_htrd_target_met": keep_dec["gates"]["targets"]["htrd_cer_meets_target"],
+            "pass_case_wild_target_met": keep_dec["gates"]["targets"]["wild_camera_meets_target"],
             "regress_case_passed": discard_dec["gates"]["passed"],
             "regress_case_status": discard_dec["status"],
             "frontier_exp_id": keep_dec["frontier_exp_id"],
             "frontier_printed_cer_pct": keep_dec["frontier_printed_cer_pct"],
         },
     })
+    if args is not None and eff_args.out_dir != DEFAULT_OUT:
+        write_strict_json(Path(eff_args.out_dir) / "read_dry_run_report.json", result)
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -1078,17 +1526,26 @@ def train_svtr_curriculum_v21(
     stage1_steps: int = DEFAULT_STAGE1_STEPS,
     stage2_steps: int = DEFAULT_STAGE2_STEPS,
     stage3_steps: int = DEFAULT_STAGE3_STEPS,
+    stage1_warmup: int = DEFAULT_STAGE1_WARMUP,
+    stage2_warmup: int = DEFAULT_STAGE2_WARMUP,
+    stage3_warmup: int = DEFAULT_STAGE3_WARMUP,
+    stage2_htrd_prob: float = DEFAULT_STAGE2_HTRD_PROB,
+    stage2_wild_prob: float = DEFAULT_STAGE2_WILD_PROB,
+    stage3_htrd_prob: float = DEFAULT_STAGE3_HTRD_PROB,
+    stage3_wild_prob: float = DEFAULT_STAGE3_WILD_PROB,
     batch_size: int = 32,
     sgm_weight: float = DEFAULT_SGM_WEIGHT,
     ema_decay: float = DEFAULT_EMA_DECAY,
     swa_top_k: int = DEFAULT_SWA_TOP_K,
+    conjunct_boost: int = 1,
+    wild_enhanced: bool = False,
     max_w: int = 480,
     seed: int = 20261208,
     device: str = "cuda",
     init_ckpt: Path | None = None,
     max_minutes: float = 45.0,
 ) -> tuple[Any, dict[str, Any]]:
-    """Train lean `num_global_blocks=2` SVTR-LCNet+SGM via 3-Stage Cosine Warm-Restart Curriculum + Tail SWA (k=5)."""
+    """Train lean `num_global_blocks=2` SVTR-LCNet+SGM via 3-Stage Cosine Warm-Restart Curriculum + Tail SWA."""
     import torch
     import torch.nn.functional as F
     from shobdo_read.rec_model import SVTRLCNetRec
@@ -1115,33 +1572,45 @@ def train_svtr_curriculum_v21(
     s12_steps = int(stage1_steps) + int(stage2_steps)
     t0 = time.time()
     deadline = t0 + max_minutes * 60.0 if max_minutes > 0 else math.inf
-    has_bong, has_htrd, has_syn = bool(bong_train), bool(htrd_train), bool(syn_train)
+
+    htrd_before = len(htrd_train)
+    htrd_conj_cnt = sum(1 for row in htrd_train if has_bangla_conjunct(_extract_conjunct_row_text(row)))
+    eff_tr_texts = oversample_conjunct_lines(tr_texts, boost=conjunct_boost) if conjunct_boost > 1 else tr_texts
+    eff_htrd_train = oversample_conjunct_lines(htrd_train, boost=conjunct_boost) if conjunct_boost > 1 else htrd_train
+    has_bong, has_htrd, has_syn = bool(bong_train), bool(eff_htrd_train), bool(syn_train)
+
+    sched_kw = {
+        "stage1_steps": stage1_steps,
+        "stage2_steps": stage2_steps,
+        "stage3_steps": stage3_steps,
+        "stage1_warmup": stage1_warmup,
+        "stage2_warmup": stage2_warmup,
+        "stage3_warmup": stage3_warmup,
+        "stage2_htrd_prob": stage2_htrd_prob,
+        "stage2_wild_prob": stage2_wild_prob,
+        "stage3_htrd_prob": stage3_htrd_prob,
+        "stage3_wild_prob": stage3_wild_prob,
+        "has_bongabdo": has_bong,
+        "has_htrd": has_htrd,
+    }
 
     def _draw_one(step_idx: int) -> tuple[Any, str]:
-        dom = sample_curriculum_v21_domain(
-            step_idx,
-            rng,
-            stage1_steps=stage1_steps,
-            stage2_steps=stage2_steps,
-            stage3_steps=stage3_steps,
-            has_bongabdo=has_bong,
-            has_htrd=has_htrd,
-        )
+        dom = sample_curriculum_v21_domain(step_idx, rng, **sched_kw)
         if dom == "ui_clean":
-            return render_bangla_line_pil(tr_texts[rng.randrange(len(tr_texts))], rng.choice(fonts), rng, target_h=48, max_w=max_w, augment=False)
+            return render_bangla_line_pil(eff_tr_texts[rng.randrange(len(eff_tr_texts))], rng.choice(fonts), rng, target_h=48, max_w=max_w, augment=False)
         if dom == "printed_wild":
-            im, norm_t = render_bangla_line_pil(tr_texts[rng.randrange(len(tr_texts))], rng.choice(fonts), rng, target_h=48, max_w=max_w, augment=True)
-            return apply_wild_document_aug(im, rng, severity="train"), norm_t
+            im, norm_t = render_bangla_line_pil(eff_tr_texts[rng.randrange(len(eff_tr_texts))], rng.choice(fonts), rng, target_h=48, max_w=max_w, augment=True)
+            return apply_wild_document_aug(im, rng, severity="train", enhanced=wild_enhanced), norm_t
         if dom == "syn_real" and has_syn:
             im, txt = syn_train[rng.randrange(len(syn_train))]
-            return (apply_wild_document_aug(im, rng, severity="train") if step_idx >= stage1_steps and rng.random() < 0.30 else augment_line_border_median(im, rng)), txt
+            return (apply_wild_document_aug(im, rng, severity="train", enhanced=wild_enhanced) if step_idx >= stage1_steps and rng.random() < 0.30 else augment_line_border_median(im, rng)), txt
         if dom == "bongabdo" and has_bong:
             im, txt = bong_train[rng.randrange(len(bong_train))]
             return augment_line_border_median(im, rng), txt
         if dom == "bn_htrd" and has_htrd:
-            im, txt = htrd_train[rng.randrange(len(htrd_train))]
-            return (apply_wild_document_aug(im, rng, severity="train") if rng.random() < 0.25 else augment_line_border_median(im, rng, is_handwritten=True)), txt
-        im, norm_t = render_bangla_line_pil(tr_texts[rng.randrange(len(tr_texts))], rng.choice(fonts), rng, target_h=48, max_w=max_w, augment=True)
+            im, txt = eff_htrd_train[rng.randrange(len(eff_htrd_train))]
+            return (apply_wild_document_aug(im, rng, severity="train", enhanced=wild_enhanced) if rng.random() < 0.25 else augment_line_border_median(im, rng, is_handwritten=True)), txt
+        im, norm_t = render_bangla_line_pil(eff_tr_texts[rng.randrange(len(eff_tr_texts))], rng.choice(fonts), rng, target_h=48, max_w=max_w, augment=True)
         return augment_line_border_median(im, rng), norm_t
 
     def _eval_val(m) -> dict[str, float]:
@@ -1192,14 +1661,7 @@ def train_svtr_curriculum_v21(
             ema_updates = 0
             model.train()
 
-        scfg = get_curriculum_v21_step_config(
-            step,
-            stage1_steps=stage1_steps,
-            stage2_steps=stage2_steps,
-            stage3_steps=stage3_steps,
-            has_bongabdo=has_bong,
-            has_htrd=has_htrd,
-        )
+        scfg = get_curriculum_v21_step_config(step, **sched_kw)
         opt.param_groups[0]["lr"] = scfg["lr"]
         collated = _collate_border_median([_draw_one(step) for _ in range(batch_size)], max_w=max_w, device=dev)
         if collated is None:
@@ -1320,6 +1782,14 @@ def train_svtr_curriculum_v21(
         "stage1_steps": int(stage1_steps),
         "stage2_steps": int(stage2_steps),
         "stage3_steps": int(stage3_steps),
+        "swa_top_k": int(swa_top_k),
+        "wild_enhanced": bool(wild_enhanced),
+        "conjunct_oversampling": {
+            "boost": int(conjunct_boost),
+            "htrd_before": htrd_before,
+            "htrd_conjunct_lines": htrd_conj_cnt,
+            "htrd_after": len(eff_htrd_train),
+        },
         "loss_start_end": [round(losses[0], 4), round(losses[-1], 4)] if losses else [],
         "best_val_cer_pct": round(winner_vm["val_printed_cer"], 2),
         "stage1_best_printed_val_cer_pct": round(stage1_best_printed, 2) if stage1_best_printed < 1e8 else None,
@@ -1331,7 +1801,10 @@ def train_svtr_curriculum_v21(
 
 
 def run_read_v21_autoresearch(args: argparse.Namespace) -> int:
-    """Execute full EXP-READ-004 3-stage wild-document curriculum, ONNX export, eval & drop-in bundle."""
+    """Execute full EXP-READ-004 / EXP-READ-005 3-stage wild-document curriculum, ONNX export, eval & drop-in bundle."""
+    args = apply_read_preset_to_args(args)
+    preset_cfg = READ_PRESETS[args.preset] if args.preset else READ_PRESETS["exp_read_004"]
+    eff_rev = str(preset_cfg["revision"])
     t0 = time.time()
     verify_read_v21_provenance()
     work_dir, out_dir = Path(args.work_dir), Path(args.out_dir)
@@ -1390,6 +1863,16 @@ def run_read_v21_autoresearch(args: argparse.Namespace) -> int:
         stage1_steps=args.stage1_steps,
         stage2_steps=args.stage2_steps,
         stage3_steps=args.stage3_steps,
+        stage1_warmup=args.stage1_warmup,
+        stage2_warmup=args.stage2_warmup,
+        stage3_warmup=args.stage3_warmup,
+        stage2_htrd_prob=args.stage2_htrd_prob,
+        stage2_wild_prob=args.stage2_wild_prob,
+        stage3_htrd_prob=args.stage3_htrd_prob,
+        stage3_wild_prob=args.stage3_wild_prob,
+        swa_top_k=args.swa_top_k,
+        conjunct_boost=args.conjunct_boost,
+        wild_enhanced=bool(args.wild_enhanced),
         batch_size=args.batch_size,
         max_w=args.max_w,
         init_ckpt=args.init_rec_ckpt,
@@ -1443,8 +1926,9 @@ def run_read_v21_autoresearch(args: argparse.Namespace) -> int:
     rec10_ms = round(10.0 * bench_int8["printed_multifont"]["ms_per_line_1t"], 2)
     meta = {
         "model": "shobdo-read",
-        "version": "2.1",
+        "version": eff_rev.lstrip("v"),
         "experiment_id": args.exp_id,
+        "preset": args.preset,
         "det_file": det_onnx.name,
         "rec_file": rec_onnx.name,
         "vocab_size": len(READ_SYMBOLS),
@@ -1463,9 +1947,10 @@ def run_read_v21_autoresearch(args: argparse.Namespace) -> int:
 
     payload: dict[str, Any] = {
         "family": "read_v1",
-        "revision": READ_REVISION,
+        "revision": eff_rev,
         "experiment_id": args.exp_id,
-        "training_mode": "read_v21_wild_camera_3stage_cosine_warm_restart_swa_k5",
+        "preset": args.preset,
+        "training_mode": str(preset_cfg["training_mode"]),
         "gpu": gpu_name,
         "elapsed_s": round(time.time() - t0, 1),
         "fonts_used": [f.name for f in fonts],
@@ -1479,10 +1964,24 @@ def run_read_v21_autoresearch(args: argparse.Namespace) -> int:
         "bong_filter_summary": ds["bong_filter_summary"],
         "curriculum_plan": build_read_v21_plan(
             gpu_name=gpu_name,
+            preset=args.preset,
+            exp_id=args.exp_id,
+            revision=eff_rev,
             num_global_blocks=args.num_global_blocks,
             stage1_steps=args.stage1_steps,
             stage2_steps=args.stage2_steps,
             stage3_steps=args.stage3_steps,
+            stage1_warmup=args.stage1_warmup,
+            stage2_warmup=args.stage2_warmup,
+            stage3_warmup=args.stage3_warmup,
+            stage2_htrd_prob=args.stage2_htrd_prob,
+            stage2_wild_prob=args.stage2_wild_prob,
+            stage3_htrd_prob=args.stage3_htrd_prob,
+            stage3_wild_prob=args.stage3_wild_prob,
+            swa_top_k=args.swa_top_k,
+            conjunct_boost=args.conjunct_boost,
+            wild_enhanced=bool(args.wild_enhanced),
+            max_minutes=args.max_minutes,
             batch_size=args.batch_size,
             max_w=args.max_w,
             train_det=bool(args.train_det),
@@ -1498,7 +1997,15 @@ def run_read_v21_autoresearch(args: argparse.Namespace) -> int:
         "delta_cer_int8_vs_fp32_printed": round(bench_int8["printed_multifont"]["cer_pct"] - bench_fp32["printed_multifont"]["cer_pct"], 2),
     }
 
-    decision = decide_read_v21_experiment(payload, tsv_path=args.results_tsv, exp_id=args.exp_id, commit=_git_short_commit(REPO_ROOT))
+    decision = decide_read_v21_experiment(
+        payload,
+        tsv_path=args.results_tsv,
+        exp_id=args.exp_id,
+        commit=_git_short_commit(REPO_ROOT),
+        target_htrd_cer_pct=float(preset_cfg["target_htrd_cer_pct"]),
+        target_wild_cer_pct=float(preset_cfg["target_wild_cer_pct"]),
+        description=str(preset_cfg["description"]),
+    )
     payload["read_v21_gates"] = decision["gates"]
     payload["karpathy_decision"] = decision
     write_strict_json(out_dir / "read_v1.json", payload)
@@ -1522,30 +2029,101 @@ def run_read_v21_autoresearch(args: argparse.Namespace) -> int:
 def build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dry-run", action="store_true", help="Zero-GPU / zero-network pure-Python self-checks")
-    p.add_argument("--exp-id", default=EXPERIMENT_ID)
+    p.add_argument(
+        "--preset",
+        choices=sorted(READ_PRESETS.keys()),
+        default=None,
+        help=f"Named Read frontier preset ({', '.join(sorted(READ_PRESETS.keys()))})",
+    )
+    p.add_argument("--exp-id", default=None)
     p.add_argument("--work-dir", type=Path, default=DEFAULT_WORK)
     p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
     p.add_argument("--results-tsv", type=Path, default=DEFAULT_TSV)
     p.add_argument("--record-ledger", action="store_true")
-    p.add_argument("--num-global-blocks", type=int, default=DEFAULT_NUM_GLOBAL_BLOCKS)
-    p.add_argument("--stage1-steps", type=int, default=DEFAULT_STAGE1_STEPS)
-    p.add_argument("--stage2-steps", type=int, default=DEFAULT_STAGE2_STEPS)
-    p.add_argument("--stage3-steps", type=int, default=DEFAULT_STAGE3_STEPS)
-    p.add_argument("--batch-size", type=int, default=32)
-    p.add_argument("--max-w", type=int, default=480)
-    p.add_argument("--syn-train-cap", type=int, default=DEFAULT_SYN_TRAIN_CAP)
-    p.add_argument("--htrd-line-cap", type=int, default=DEFAULT_HTRD_LINE_CAP)
+    p.add_argument("--num-global-blocks", type=int, default=None)
+    p.add_argument("--stage1-steps", type=int, default=None)
+    p.add_argument("--stage2-steps", type=int, default=None)
+    p.add_argument("--stage3-steps", type=int, default=None)
+    p.add_argument("--stage1-warmup", type=int, default=None)
+    p.add_argument("--stage2-warmup", type=int, default=None)
+    p.add_argument("--stage3-warmup", type=int, default=None)
+    p.add_argument("--stage2-htrd-prob", type=float, default=None)
+    p.add_argument("--stage2-wild-prob", type=float, default=None)
+    p.add_argument("--stage3-htrd-prob", type=float, default=None)
+    p.add_argument("--stage3-wild-prob", type=float, default=None)
+    p.add_argument("--swa-top-k", type=int, default=None)
+    p.add_argument("--conjunct-boost", type=int, default=None)
+    p.add_argument("--wild-enhanced", action="store_true", default=None)
+    p.add_argument("--batch-size", type=int, default=None)
+    p.add_argument("--max-w", type=int, default=None)
+    p.add_argument("--syn-train-cap", type=int, default=None)
+    p.add_argument("--htrd-line-cap", type=int, default=None)
     p.add_argument("--det-onnx", type=Path, default=None)
     p.add_argument("--init-rec-ckpt", type=Path, default=None)
     p.add_argument("--train-det", action="store_true")
-    p.add_argument("--max-minutes", type=float, default=45.0)
+    p.add_argument("--max-minutes", type=float, default=None)
     return p
 
 
-def main() -> int:
-    args = build_arg_parser().parse_args()
+def apply_read_preset_to_args(args: argparse.Namespace) -> argparse.Namespace:
+    """Resolve optional `--preset` defaults onto parsed CLI args while honoring explicit CLI overrides."""
+    preset_cfg: dict[str, Any] = {}
+    if getattr(args, "preset", None):
+        pkey = str(args.preset).strip()
+        if pkey not in READ_PRESETS:
+            raise ValueError(f"Unknown Read preset {pkey!r}; expected one of {sorted(READ_PRESETS)}")
+        preset_cfg = READ_PRESETS[pkey]
+    if args.exp_id is None:
+        args.exp_id = str(preset_cfg.get("exp_id", EXPERIMENT_ID))
+    if args.num_global_blocks is None:
+        args.num_global_blocks = int(preset_cfg.get("num_global_blocks", DEFAULT_NUM_GLOBAL_BLOCKS))
+    if args.stage1_steps is None:
+        args.stage1_steps = int(preset_cfg.get("stage1_steps", DEFAULT_STAGE1_STEPS))
+    if args.stage2_steps is None:
+        args.stage2_steps = int(preset_cfg.get("stage2_steps", DEFAULT_STAGE2_STEPS))
+    if args.stage3_steps is None:
+        args.stage3_steps = int(preset_cfg.get("stage3_steps", DEFAULT_STAGE3_STEPS))
+    if args.stage1_warmup is None:
+        args.stage1_warmup = int(preset_cfg.get("stage1_warmup", DEFAULT_STAGE1_WARMUP))
+    if args.stage2_warmup is None:
+        args.stage2_warmup = int(preset_cfg.get("stage2_warmup", DEFAULT_STAGE2_WARMUP))
+    if args.stage3_warmup is None:
+        args.stage3_warmup = int(preset_cfg.get("stage3_warmup", DEFAULT_STAGE3_WARMUP))
+    if args.stage2_htrd_prob is None:
+        args.stage2_htrd_prob = float(preset_cfg.get("stage2_htrd_prob", DEFAULT_STAGE2_HTRD_PROB))
+    if args.stage2_wild_prob is None:
+        args.stage2_wild_prob = float(preset_cfg.get("stage2_wild_prob", DEFAULT_STAGE2_WILD_PROB))
+    if args.stage3_htrd_prob is None:
+        args.stage3_htrd_prob = float(preset_cfg.get("stage3_htrd_prob", DEFAULT_STAGE3_HTRD_PROB))
+    if args.stage3_wild_prob is None:
+        args.stage3_wild_prob = float(preset_cfg.get("stage3_wild_prob", DEFAULT_STAGE3_WILD_PROB))
+    if args.swa_top_k is None:
+        args.swa_top_k = int(preset_cfg.get("swa_top_k", DEFAULT_SWA_TOP_K))
+    if args.conjunct_boost is None:
+        args.conjunct_boost = int(preset_cfg.get("conjunct_boost", 1))
+    if args.wild_enhanced is None:
+        args.wild_enhanced = bool(preset_cfg.get("wild_enhanced", False))
+    if args.batch_size is None:
+        args.batch_size = int(preset_cfg.get("batch_size", 32))
+    if args.max_w is None:
+        args.max_w = int(preset_cfg.get("max_w", 480))
+    if args.syn_train_cap is None:
+        args.syn_train_cap = int(preset_cfg.get("syn_train_cap", DEFAULT_SYN_TRAIN_CAP))
+    if args.htrd_line_cap is None:
+        args.htrd_line_cap = int(preset_cfg.get("htrd_line_cap", DEFAULT_HTRD_LINE_CAP))
+    if args.max_minutes is None:
+        args.max_minutes = float(preset_cfg.get("max_minutes", 45.0))
+    return args
+
+
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    return apply_read_preset_to_args(build_arg_parser().parse_args(argv))
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = parse_args(argv)
     if args.dry_run:
-        res = run_dry_run_self_checks(tsv_path=args.results_tsv)
+        res = run_dry_run_self_checks(tsv_path=args.results_tsv, args=args)
         print(json.dumps(res, ensure_ascii=False, indent=2, allow_nan=False), flush=True)
         return 0
     return run_read_v21_autoresearch(args)
