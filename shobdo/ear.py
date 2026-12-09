@@ -12,13 +12,26 @@ from typing import Any
 import wave
 
 from shobdo.hub import DEFAULT_CACHE_DIR
+from shobdo.kn_lm import ModifiedKneserNeyLM, rescore_ctc_nbest_with_kn_lm
 from shobdo_ear import EarConfig
 from shobdo_ear.frontend import LOG_FLOOR, SR, ctc_greedy_decode, ctc_prefix_beam_decode, extract_log_mel, resample_fir
 from shobdo_ear.lm_rescore import CompactBigramLM, ctc_prefix_beam_with_lm, rescore_ctc_beam_hypotheses
 
 DEFAULT_LM_FILENAME = "shobdo-ear-lm-v1.json"
+DEFAULT_KN3_LM_FILENAME = "shobdo-ear-kn3-lm.json.gz"
 DEFAULT_LM_WEIGHT = 0.10
 DEFAULT_WORD_BONUS = 0.20
+
+
+def load_ear_lm(path: str | Path) -> CompactBigramLM | ModifiedKneserNeyLM:
+    """Load either a ModifiedKneserNeyLM (.json.gz / 3-gram) or CompactBigramLM (.json)."""
+    p = Path(path)
+    if p.name.endswith(".gz"):
+        return ModifiedKneserNeyLM.load(p)
+    raw = json.loads(p.read_text(encoding="utf-8"))
+    if isinstance(raw, dict) and ("trigrams" in raw or "char_ngrams" in raw or raw.get("format") == "shobdo_kn3_lm_v1"):
+        return ModifiedKneserNeyLM.from_dict(raw)
+    return CompactBigramLM.from_dict(raw)
 
 
 def _validate_finite_float(name: str, value: float) -> float:
@@ -124,8 +137,8 @@ class EarONNX:
         self.lm_path: Path | None = Path(lm_path) if lm_path is not None else None
         self.lm_weight: float = _validate_finite_float("lm_weight", lm_weight)
         self.word_bonus: float = _validate_finite_float("word_bonus", word_bonus)
-        self._lm_cache: dict[Path, CompactBigramLM] = {}
-        self._lm: CompactBigramLM | None = None
+        self._lm_cache: dict[Path, CompactBigramLM | ModifiedKneserNeyLM] = {}
+        self._lm: CompactBigramLM | ModifiedKneserNeyLM | None = None
         self._lm_default_path: Path | None = None
         self.last_result: dict[str, Any] | None = None
 
@@ -161,8 +174,8 @@ class EarONNX:
                 models_dir = Path(model_path).parent
         return resolve_ear_lm_path(eff_path, models_dir=models_dir, lm_filename=lm_filename)
 
-    def _get_lm(self, lm_path: str | Path | None = None) -> tuple[CompactBigramLM, Path]:
-        cache: dict[Path, CompactBigramLM] | None = getattr(self, "_lm_cache", None)
+    def _get_lm(self, lm_path: str | Path | None = None) -> tuple[CompactBigramLM | ModifiedKneserNeyLM, Path]:
+        cache: dict[Path, CompactBigramLM | ModifiedKneserNeyLM] | None = getattr(self, "_lm_cache", None)
         if cache is None:
             cache = {}
             self._lm_cache = cache
@@ -177,7 +190,7 @@ class EarONNX:
             resolved = self._resolve_lm_path(None).resolve()
             lm = cache.get(resolved)
             if lm is None:
-                lm = CompactBigramLM.load(resolved)
+                lm = load_ear_lm(resolved)
                 cache[resolved] = lm
             self._lm_default_path = resolved
             self._lm = lm
@@ -186,7 +199,7 @@ class EarONNX:
         resolved = self._resolve_lm_path(eff_path).resolve()
         lm = cache.get(resolved)
         if lm is None:
-            lm = CompactBigramLM.load(resolved)
+            lm = load_ear_lm(resolved)
             cache[resolved] = lm
         self._lm = lm
         return lm, resolved
@@ -244,16 +257,22 @@ class EarONNX:
                 return_nbest=True,
             )
             pairs = [(str(h["text"]), float(h["acoustic_score"])) for h in nbest]
-            ranked = (
-                rescore_ctc_beam_hypotheses(
+            if not pairs:
+                ranked = []
+            elif isinstance(lm_obj, ModifiedKneserNeyLM):
+                ranked = rescore_ctc_nbest_with_kn_lm(
                     pairs,
                     lm_obj,
                     lm_weight=eff_lm_weight,
                     word_bonus=eff_word_bonus,
                 )
-                if pairs
-                else []
-            )
+            else:
+                ranked = rescore_ctc_beam_hypotheses(
+                    pairs,
+                    lm_obj,
+                    lm_weight=eff_lm_weight,
+                    word_bonus=eff_word_bonus,
+                )
             text = ranked[0]["text"] if ranked else ""
             result = {
                 "text": text,

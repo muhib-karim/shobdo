@@ -544,6 +544,19 @@ class TestHygieneAndProvenance(unittest.TestCase):
         prov_res = verify_registry_and_ast(REPO_ROOT)
         self.assertEqual(prov_res["violations"], [], f"Provenance violations: {prov_res['violations']}")
 
+    def test_sdk_load_ear_lm_supports_shipped_kn3_gzip_and_bigram_json(self) -> None:
+        from shobdo import CompactBigramLM, ModifiedKneserNeyLM, load_ear_lm
+
+        kn3_path = REPO_ROOT / "web" / "models" / "shobdo-ear-kn3-lm.json.gz"
+        bi_path = REPO_ROOT / "web" / "models" / "shobdo-ear-lm-v1.json"
+        self.assertTrue(kn3_path.is_file(), f"Missing shipped KN3 LM: {kn3_path}")
+        self.assertLess(kn3_path.stat().st_size, 1_500_000)
+        kn3 = load_ear_lm(kn3_path)
+        self.assertIsInstance(kn3, ModifiedKneserNeyLM)
+        self.assertGreater(len(kn3.unigrams), 10000)
+        bi = load_ear_lm(bi_path)
+        self.assertIsInstance(bi, CompactBigramLM)
+
 
 if __name__ == "__main__":
     unittest.main()

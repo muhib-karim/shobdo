@@ -298,7 +298,7 @@ class SenseONNX:
         return self._decode_sp(best, self.tok["pieces"])
 
 from shobdo.client import ShobdoClient, ShobdoClientError
-from shobdo.ear import CompactBigramLM, EarONNX, resolve_ear_lm_path
+from shobdo.ear import CompactBigramLM, EarONNX, ModifiedKneserNeyLM, load_ear_lm, resolve_ear_lm_path
 from shobdo.hub import ModelHub
 from shobdo.pipeline import CalibratedRepairGuard, ShobdoPipeline
 from shobdo.read import ReadONNX
@@ -308,6 +308,7 @@ __all__ = [
     "CompactBigramLM",
     "EarONNX",
     "ModelHub",
+    "ModifiedKneserNeyLM",
     "Phonology",
     "ReadONNX",
     "SenseONNX",
@@ -317,6 +318,7 @@ __all__ = [
     "VoiceONNX",
     "__model_schema_version__",
     "__version__",
+    "load_ear_lm",
     "resolve_ear_lm_path",
     "write_pcm16_wav",
 ]
