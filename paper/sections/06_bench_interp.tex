@@ -36,3 +36,13 @@ To connect system-level CER/PER metrics directly to Bengali orthographic and pho
 \label{tab:linguistic_anatomy}
 \input{generated/tables/tab_linguistic_anatomy}
 \end{table}
+
+\paragraph{Binary ONNX Protobuf Wire Audit and Edge Compression Roofline.}
+Direct pure-Python binary protobuf inspection across all seven shipped ONNX artifacts (\texttt{shobdo\_interp/onnx\_graph\_analyzer.py}, \texttt{results/telemetry/onnx\_graph\_audit\_v1.json}) verifies \ShobdoOnnxTotalParamsM{} parameters across \ShobdoOnnxTotalNodes{} graph operators, compressing a \ShobdoOnnxFpThreeTwoMb{} FP32 equivalent footprint by \ShobdoOnnxCompressionX{} down to \ShobdoOnnxShippedMb{} with \ShobdoOnnxIntEightPct{} INT8 parameter coverage and zero forbidden edge operators (\texttt{ConvInteger}, \texttt{MatMulNBits}, \texttt{SGM}) across WebAssembly SIMD, WebGPU, Android XNNPACK, iOS CoreML/XNNPACK, and CPU runtimes (Table~\ref{tab:onnx_roofline}).
+
+\begin{table}[t]
+\centering
+\caption{Pure-Python binary protobuf audit across all seven shipped Shobdo v1.0.0 ONNX shards (\texttt{results/telemetry/onnx\_graph\_audit\_v1.json}; Bad Ops counts \texttt{ConvInteger} + \texttt{MatMulNBits} + \texttt{SGM}).}
+\label{tab:onnx_roofline}
+\input{generated/tables/tab_onnx_roofline}
+\end{table}

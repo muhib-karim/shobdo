@@ -2100,4 +2100,96 @@ export class ShobdoHttpClient {
     }
     return (await res.json()) as OcrToSpeechResponse;
   }
+
+  /** POST /v1/sense/stream - Async generator yielding live SSE chunk and done events. */
+  async *senseStream(request: {
+    readonly text: string;
+    readonly mode?: string;
+    readonly beam_size?: number;
+    readonly chunk_chars?: number;
+    readonly overlap_chars?: number;
+  }): AsyncGenerator<SseEvent, void, void> {
+    if (!request.text || !request.text.trim()) {
+      throw new RangeError("senseStream requires non-empty 'text'");
+    }
+    const res = await this.request("/v1/sense/stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      body: JSON.stringify(request),
+    });
+    const txt = await res.text();
+    for (const ev of parseSseText(txt)) {
+      yield ev;
+    }
+  }
+
+  /** POST /v1/audio/speech/stream - Async generator yielding sentence-segmented SSE audio_chunk and done events. */
+  async *speechStream(request: {
+    readonly input: string;
+    readonly voice?: string;
+    readonly speed?: number;
+    readonly max_chunk_chars?: number;
+    readonly format?: "wav" | "pcm16";
+  }): AsyncGenerator<SseEvent, void, void> {
+    if (!request.input || !request.input.trim()) {
+      throw new RangeError("speechStream requires non-empty 'input'");
+    }
+    const res = await this.request("/v1/audio/speech/stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      body: JSON.stringify(request),
+    });
+    const txt = await res.text();
+    for (const ev of parseSseText(txt)) {
+      yield ev;
+    }
+  }
+}
+
+export interface SseEvent {
+  readonly event: string;
+  readonly id?: string;
+  readonly data: unknown;
+}
+
+/** Parse RFC-8895 Server-Sent Events UTF-8 text into structured event records. */
+export function parseSseText(raw: string): SseEvent[] {
+  const out: SseEvent[] = [];
+  let eventName = "message";
+  let eventId: string | undefined = undefined;
+  let dataLines: string[] = [];
+
+  const flush = (): void => {
+    if (dataLines.length === 0 && eventId === undefined && eventName === "message") return;
+    const joined = dataLines.join("\n");
+    let parsed: unknown = joined;
+    if (joined) {
+      try {
+        parsed = JSON.parse(joined);
+      } catch {
+        parsed = joined;
+      }
+    }
+    out.push(eventId !== undefined ? { event: eventName, id: eventId, data: parsed } : { event: eventName, data: parsed });
+    eventName = "message";
+    eventId = undefined;
+    dataLines = [];
+  };
+
+  for (const rawLine of String(raw ?? "").split(/\r?\n/)) {
+    if (rawLine === "") {
+      flush();
+      continue;
+    }
+    if (rawLine.startsWith(":")) continue;
+    const colonIdx = rawLine.indexOf(":");
+    const field = colonIdx >= 0 ? rawLine.slice(0, colonIdx) : rawLine;
+    let value = colonIdx >= 0 ? rawLine.slice(colonIdx + 1) : "";
+    if (value.startsWith(" ")) value = value.slice(1);
+    if (field === "event") eventName = value || "message";
+    else if (field === "id") eventId = value;
+    else if (field === "data") dataLines.push(value);
+  }
+  flush();
+  return out;
 }

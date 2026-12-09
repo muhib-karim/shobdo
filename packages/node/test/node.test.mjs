@@ -415,3 +415,34 @@ test("@shobdo/node: ShobdoHttpClient covers every /v1/* route, RFC-7578 multipar
     globalThis.fetch = origFetch;
   }
 });
+
+test("@shobdo/node: ShobdoHttpClient SSE streaming (senseStream & speechStream) and parseSseText", async () => {
+  const sseFetch = async (url) => {
+    const u = new URL(String(url));
+    if (u.pathname === "/v1/sense/stream") {
+      const sse =
+        'id: r1:0\nevent: chunk\ndata: {"index":0,"output":"আমি বাংলায়"}\n\n' +
+        'id: r1:done\nevent: done\ndata: {"chunks":1,"output":"আমি বাংলায়"}\n\n';
+      return new Response(sse, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+    }
+    if (u.pathname === "/v1/audio/speech/stream") {
+      const sse =
+        'id: r2:0\nevent: audio_chunk\ndata: {"index":0,"audio_b64":"UklGRg=="}\n\n' +
+        'id: r2:done\nevent: done\ndata: {"total_chunks":1}\n\n';
+      return new Response(sse, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+    }
+    return new Response("not found", { status: 404 });
+  };
+  const client = new nodePkg.ShobdoHttpClient({ baseUrl: "http://127.0.0.1:8080", fetchFn: sseFetch });
+  const snEvs = [];
+  for await (const ev of client.senseStream({ text: "ami banglay", mode: "<bn>" })) snEvs.push(ev);
+  assert.equal(snEvs.length, 2);
+  assert.equal(snEvs[0].event, "chunk");
+  assert.equal(snEvs[1].data.output, "আমি বাংলায়");
+
+  const spEvs = [];
+  for await (const ev of client.speechStream({ input: "আমি বাংলায় গান গাই।" })) spEvs.push(ev);
+  assert.equal(spEvs.length, 2);
+  assert.equal(spEvs[0].event, "audio_chunk");
+  assert.equal(spEvs[1].data.total_chunks, 1);
+});

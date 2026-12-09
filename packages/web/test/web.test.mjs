@@ -628,3 +628,32 @@ test("@shobdo/web: ShobdoHttpClient covers all /v1/* endpoints, RFC-7578 multipa
   assert.throws(() => webPkg.buildMultipartFormData([{ name: "a\r\nb", value: "x" }]), RangeError);
   assert.throws(() => webPkg.buildMultipartFormData([{ name: "a", value: "x" }], "bad boundary"), RangeError);
 });
+
+test("@shobdo/web: ShobdoHttpClient SSE streaming (senseStream & speechStream) and parseSseText", async () => {
+  const sseFetch = async (url) => {
+    const u = new URL(String(url));
+    if (u.pathname === "/v1/sense/stream") {
+      const sse =
+        'id: w1:0\nevent: chunk\ndata: {"index":0,"output":"শব্দ"}\n\n' +
+        'id: w1:done\nevent: done\ndata: {"chunks":1,"output":"শব্দ"}\n\n';
+      return new Response(sse, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+    }
+    if (u.pathname === "/v1/audio/speech/stream") {
+      const sse =
+        'id: w2:0\nevent: audio_chunk\ndata: {"index":0,"audio_b64":"UklGRg=="}\n\n' +
+        'id: w2:done\nevent: done\ndata: {"total_chunks":1}\n\n';
+      return new Response(sse, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+    }
+    return new Response("not found", { status: 404 });
+  };
+  const client = new webPkg.ShobdoHttpClient({ baseUrl: "http://127.0.0.1:8080", fetchFn: sseFetch });
+  const snEvs = [];
+  for await (const ev of client.senseStream({ text: "shobdo", mode: "<bn>" })) snEvs.push(ev);
+  assert.equal(snEvs.length, 2);
+  assert.equal(snEvs[1].data.output, "শব্দ");
+
+  const spEvs = [];
+  for await (const ev of client.speechStream({ input: "শব্দ।" })) spEvs.push(ev);
+  assert.equal(spEvs.length, 2);
+  assert.equal(spEvs[0].event, "audio_chunk");
+});
