@@ -1,3 +1,6 @@
+> [!WARNING]
+> **Repository history permanently purged.** GitHub Support permanently purged this repository's old history (ticket 5110786) to remove exposed data. **No agent or person may push any pre-purge local clone, any old history, or force-push any removed refs back to this repository. Fresh clones only.**
+
 <p align="center">
   <img src="docs/charts/shobdo_hero_banner.svg" alt="Shobdo v1.0.0: Clean-Room Apache-2.0 Four-Modality Bangla Edge-AI Platform" width="100%" />
 </p>
