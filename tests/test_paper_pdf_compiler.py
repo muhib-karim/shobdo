@@ -397,6 +397,7 @@ class TestPaperPdfCompiler(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             paper_copy = Path(tmp) / "paper_src"
             shutil.copytree(PAPER_DIR, paper_copy)
+            (paper_copy / "shobdo_paper.pdf").unlink(missing_ok=True)
             out_dir = Path(tmp) / "out_ok"
 
             with (
