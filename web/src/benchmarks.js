@@ -175,6 +175,15 @@ export const RESEARCH_FIGURES = [
     caption: "Log-scale MB vs held-out error comparing 6/6 Pareto-optimal Shobdo models against 9 heavy baselines under the 30 MB shard cap, live 1T/2T/4T CPU scaling curves, and EXP-SENSE-001 vs -005 vs -006 multi-task Karpathy discipline.",
     badges: ["6/6 Pareto", "1T/2T/4T Scaling", "21 AutoResearch Runs"],
   },
+  {
+    id: "v2_onnx_graph_roofline",
+    file: "v2_onnx_graph_roofline.svg",
+    category: "scaling",
+    categoryLabel: "Scaling & Pareto Frontier",
+    title: "Binary ONNX Protobuf Precision, Compression & EP Roofline",
+    caption: "Pure-Python binary protobuf wire audit of all 7 shipped ONNX shards (15,435 ops, 77.44M params): 321.52 MB FP32 compressed 3.32x to 96.71 MB (96.8% INT8 params) with 0 ConvInteger and 100% cross-runtime EP portability.",
+    badges: ["3.32x Compression", "96.8% INT8", "0 ConvInteger"],
+  },
 ];
 
 export const VOICE_AUDITION_SAMPLES = [

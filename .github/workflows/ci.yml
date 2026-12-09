@@ -102,6 +102,8 @@ jobs:
           PY
       - name: Verify PyPI/npm packaging, version sync, and CLI entrypoints
         run: python3 scripts/verify_packaging.py
+      - name: Verify binary ONNX protobuf precision and EP audit zero-drift
+        run: python3 scripts/run_onnx_graph_audit.py --check
       - name: Verify OpenAI quickstart and 4-modality pipeline dry-run examples
         run: python3 examples/openai_sdk_quickstart.py --dry-run && python3 examples/production_multimodal_pipeline.py --dry-run
       - name: Run Node/TypeScript workspace test suites

@@ -219,7 +219,7 @@ class TestCIAndReleaseHygiene(unittest.TestCase):
             "docker-compose.yml",
             "Studio Pro v2.2",
             "Linguistic X-Ray Lab",
-            "14-Figure Interactive Research Explorer",
+            "15-Figure Interactive Research Explorer",
             "BanglaNormalizer",
             "CalibratedRepairGuard",
             "Chrome MV3",

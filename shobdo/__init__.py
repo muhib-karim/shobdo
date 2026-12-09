@@ -297,6 +297,7 @@ class SenseONNX:
         best = max(finished, key=lambda it: it[0])[1] if finished else (seqs[0] if seqs else [])
         return self._decode_sp(best, self.tok["pieces"])
 
+from shobdo.client import ShobdoClient, ShobdoClientError
 from shobdo.ear import CompactBigramLM, EarONNX, resolve_ear_lm_path
 from shobdo.hub import ModelHub
 from shobdo.pipeline import CalibratedRepairGuard, ShobdoPipeline
@@ -310,6 +311,8 @@ __all__ = [
     "Phonology",
     "ReadONNX",
     "SenseONNX",
+    "ShobdoClient",
+    "ShobdoClientError",
     "ShobdoPipeline",
     "VoiceONNX",
     "__model_schema_version__",

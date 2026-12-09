@@ -1182,6 +1182,47 @@
         ]
       }
     },
+    "/v1/audio/speech/stream": {
+      "post": {
+        "description": "Splits Bangla/Banglish input into natural sentences and streams base64 WAV or PCM16 audio_chunk SSE frames plus a terminal done frame for low time-to-first-audio.",
+        "operationId": "createSpeechStream",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Server-Sent Events stream of audio_chunk and done frames."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Stream sentence-segmented Bangla speech over SSE (text/event-stream)",
+        "tags": [
+          "Audio"
+        ]
+      }
+    },
     "/v1/audio/transcriptions": {
       "post": {
         "description": "Accepts OpenAI drop-in `multipart/form-data` uploads (`file` plus optional `model`, `language`, `response_format`, `nbest_lm`, `lm_weight`, `word_bonus`), JSON (`audio_b64`), or raw audio bytes (`audio/wav`, `application/octet-stream`).",
@@ -1596,6 +1637,47 @@
           }
         },
         "summary": "Run Shobdo Sense multi-task Bangla text model",
+        "tags": [
+          "Text"
+        ]
+      }
+    },
+    "/v1/sense/stream": {
+      "post": {
+        "description": "Splits long Bangla/Banglish documents into overlap-aware chunks, streams each chunk SSE event live, and emits a Myers-merged done event.",
+        "operationId": "runSenseStream",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SenseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Server-Sent Events stream of chunk and done frames."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Stream long-text Shobdo Sense output over SSE (text/event-stream)",
         "tags": [
           "Text"
         ]

@@ -24,6 +24,12 @@ from shobdo.api_docs_html import API_DOCS_CSP, render_api_docs_html
 from shobdo.hub import DEFAULT_CACHE_DIR, DEFAULT_REGISTRY_PATH, MAX_FILE_BYTES
 from shobdo.openapi_spec import build_openapi_spec
 from shobdo.pipeline import CalibratedRepairGuard, ShobdoPipeline
+from shobdo.streaming_api import (
+    TokenBucketRateLimiter,
+    format_sse_event,
+    resolve_request_id,
+    split_bangla_sentences,
+)
 from shobdo.voice import encode_pcm16_wav_bytes
 
 DEFAULT_HOST = "127.0.0.1"
@@ -45,8 +51,10 @@ _KNOWN_ENDPOINTS = frozenset({
     "/v1/metrics",
     "/v1/openapi.json",
     "/v1/audio/speech",
+    "/v1/audio/speech/stream",
     "/v1/audio/transcriptions",
     "/v1/sense",
+    "/v1/sense/stream",
     "/v1/ocr",
     "/v1/pipeline/speech-to-speech",
     "/v1/pipeline/ocr-to-speech",
@@ -746,6 +754,7 @@ def _make_handler(
     host: str = DEFAULT_HOST,
     models_dir: Path | str | None = None,
     metrics: ServerMetrics | None = None,
+    rate_limiter: TokenBucketRateLimiter | None = None,
 ):
     resolved_models_dir = _resolve_models_dir(models_dir if models_dir is not None else backend.models_dir)
     loopback_only = _is_loopback_host(host)
@@ -757,12 +766,60 @@ def _make_handler(
         def log_message(self, format: str, *args) -> None:
             return
 
-        def _send_bytes(self, status: int, body: bytes, content_type: str) -> None:
+        def _client_key(self) -> str:
+            addr = getattr(self, "client_address", None)
+            if isinstance(addr, tuple) and addr:
+                return str(addr[0])
+            return "local"
+
+        def _check_rate_limit(self) -> bool:
+            if rate_limiter is None:
+                return True
+            allowed, remaining, retry_after = rate_limiter.allow(self._client_key())
+            self._rate_remaining = remaining
+            if allowed:
+                return True
+            raw = json.dumps(
+                {
+                    "error": "Rate limit exceeded",
+                    "retry_after_s": retry_after,
+                    "request_id": getattr(self, "_request_id", ""),
+                },
+                ensure_ascii=False,
+                allow_nan=False,
+            ).encode("utf-8")
+            self._send_bytes(
+                429,
+                raw,
+                "application/json; charset=utf-8",
+                extra_headers={
+                    "Retry-After": f"{retry_after:.3f}",
+                    "X-RateLimit-Remaining": f"{remaining:.3f}",
+                },
+            )
+            return False
+
+        def _send_bytes(
+            self,
+            status: int,
+            body: bytes,
+            content_type: str,
+            *,
+            extra_headers: dict[str, str] | None = None,
+        ) -> None:
             self._last_status = int(status)
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("X-Shobdo-Version", __version__)
+            req_id = getattr(self, "_request_id", None)
+            if req_id:
+                self.send_header("X-Request-ID", req_id)
+            if getattr(self, "_rate_remaining", None) is not None and status != 429:
+                self.send_header("X-RateLimit-Remaining", f"{self._rate_remaining:.3f}")
+            if extra_headers:
+                for hk, hv in extra_headers.items():
+                    self.send_header(hk, hv)
             if self.close_connection:
                 self.send_header("Connection", "close")
             self.end_headers()
@@ -770,6 +827,31 @@ def _make_handler(
                 self.wfile.write(body)
             except (BrokenPipeError, ConnectionResetError):
                 return
+
+        def _start_sse(self) -> None:
+            self._last_status = 200
+            self.close_connection = True
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("X-Accel-Buffering", "no")
+            self.send_header("X-Shobdo-Version", __version__)
+            req_id = getattr(self, "_request_id", None)
+            if req_id:
+                self.send_header("X-Request-ID", req_id)
+            if getattr(self, "_rate_remaining", None) is not None:
+                self.send_header("X-RateLimit-Remaining", f"{self._rate_remaining:.3f}")
+            self.send_header("Connection", "close")
+            self.end_headers()
+
+        def _write_sse(self, event: str, data: dict[str, Any], *, event_id: str | None = None) -> bool:
+            frame = format_sse_event(event, data, event_id=event_id)
+            try:
+                self.wfile.write(frame)
+                self.wfile.flush()
+                return True
+            except (BrokenPipeError, ConnectionResetError):
+                return False
 
         def _send_json(self, status: int, payload: dict[str, Any]) -> None:
             raw = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
@@ -939,14 +1021,15 @@ def _make_handler(
 
             if path == "/docs":
                 html_bytes = render_api_docs_html().encode("utf-8")
-                self._last_status = 200
-                self.send_response(200)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(html_bytes)))
-                self.send_header("Content-Security-Policy", API_DOCS_CSP)
-                self.send_header("X-Content-Type-Options", "nosniff")
-                self.end_headers()
-                self.wfile.write(html_bytes)
+                self._send_bytes(
+                    200,
+                    html_bytes,
+                    "text/html; charset=utf-8",
+                    extra_headers={
+                        "Content-Security-Policy": API_DOCS_CSP,
+                        "X-Content-Type-Options": "nosniff",
+                    },
+                )
                 return
 
             self._send_json(404, {"error": f"Unknown route: {path}"})
@@ -1301,6 +1384,135 @@ def _make_handler(
                 payload["lm_rescored"] = bool(details["lm_rescored"])
             self._send_json(200, payload)
 
+        def _handle_speech_stream(self, body: bytes) -> None:
+            if backend.voice is None:
+                self._send_json(503, {"error": "Voice engine not loaded"})
+                return
+            req = _parse_json_object(body)
+            text = str(req.get("input", "")).strip()
+            if not text:
+                self._send_json(400, {"error": "Missing 'input' text"})
+                return
+            voice = str(req.get("voice", "female"))
+            speed = _parse_finite_float("speed", req.get("speed", 1.0), min_value=0.25, max_value=2.5)
+            max_chunk_chars = _parse_positive_int("max_chunk_chars", req.get("max_chunk_chars", 220))
+            if max_chunk_chars < 16 or max_chunk_chars > 2000:
+                raise ValueError("max_chunk_chars must be within [16, 2000]")
+            fmt = str(req.get("format", "wav")).strip().lower()
+            if fmt not in ("wav", "pcm16"):
+                raise ValueError(f"Unsupported stream audio format {fmt!r}; expected 'wav' or 'pcm16'")
+            voice_kw: dict[str, Any] = {"voice": voice, "speed": speed}
+            if "pitch_shift" in req and req["pitch_shift"] is not None:
+                voice_kw["pitch_shift"] = _parse_finite_float("pitch_shift", req["pitch_shift"], min_value=-12.0, max_value=12.0)
+            if "pitch_range" in req and req["pitch_range"] is not None:
+                voice_kw["pitch_range"] = _parse_finite_float("pitch_range", req["pitch_range"], min_value=0.1, max_value=3.0)
+
+            chunks = split_bangla_sentences(text, max_chars=max_chunk_chars)
+            req_id = getattr(self, "_request_id", "")
+            self._start_sse()
+            t_all = time.perf_counter()
+            total_samples = 0
+            total_dur_s = 0.0
+            for idx, seg_text in enumerate(chunks):
+                t0 = time.perf_counter()
+                pcm, sr = backend.voice.speak(seg_text, **voice_kw)
+                lat_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+                sr_int = int(sr)
+                wav_bytes = encode_pcm16_wav_bytes(pcm, sample_rate=sr_int)
+                n_samples = len(pcm) if hasattr(pcm, "__len__") else max(0, (len(wav_bytes) - 44) // 2)
+                dur_s = round(n_samples / float(max(1, sr_int)), 4)
+                rtf = round((dur_s / max(1e-6, lat_ms / 1000.0)), 2) if dur_s > 0 else 0.0
+                out_bytes = wav_bytes if fmt == "wav" else wav_bytes[44:]
+                total_samples += n_samples
+                total_dur_s += dur_s
+                if not self._write_sse(
+                    "audio_chunk",
+                    {
+                        "index": idx,
+                        "total_chunks": len(chunks),
+                        "text": seg_text,
+                        "sample_rate": sr_int,
+                        "num_samples": n_samples,
+                        "duration_s": dur_s,
+                        "latency_ms": lat_ms,
+                        "rtf": rtf,
+                        "format": fmt,
+                        "audio_b64": base64.b64encode(out_bytes).decode("ascii"),
+                        "request_id": req_id,
+                    },
+                    event_id=f"{req_id}:{idx}",
+                ):
+                    return
+            self._write_sse(
+                "done",
+                {
+                    "total_chunks": len(chunks),
+                    "total_samples": total_samples,
+                    "total_duration_s": round(total_dur_s, 4),
+                    "total_latency_ms": round((time.perf_counter() - t_all) * 1000.0, 3),
+                    "request_id": req_id,
+                },
+                event_id=f"{req_id}:done",
+            )
+
+        def _handle_sense_stream(self, body: bytes) -> None:
+            if backend.sense is None:
+                self._send_json(503, {"error": "Sense engine not loaded"})
+                return
+            req = _parse_json_object(body)
+            text = str(req.get("text", ""))
+            if not text.strip():
+                self._send_json(400, {"error": "Missing 'text' string"})
+                return
+            mode = str(req.get("mode", "<bn>"))
+            beam_size = _parse_positive_int("beam_size", req.get("beam_size", 1))
+            max_new_tokens = _parse_positive_int("max_new_tokens", req.get("max_new_tokens", 128))
+            chunk_chars = _parse_positive_int("chunk_chars", req.get("chunk_chars", 220))
+            overlap_chars = int(req.get("overlap_chars", 36))
+            if overlap_chars < 0 or overlap_chars >= chunk_chars:
+                raise ValueError("overlap_chars must satisfy 0 <= overlap_chars < chunk_chars")
+
+            from shobdo_sense.frontend import encode_source_chunks
+            from shobdo_sense.streaming import stitch_overlap_words
+
+            windows = encode_source_chunks(text, mode, max_len=min(chunk_chars + 2, 384), overlap=overlap_chars)
+            spans = [chunk_txt for _, _, chunk_txt in windows] or [text]
+            sense_kw: dict[str, Any] = {"mode": mode, "beam_size": beam_size, "max_new_tokens": max_new_tokens}
+            req_id = getattr(self, "_request_id", "")
+            self._start_sse()
+            t_all = time.perf_counter()
+            stitched = ""
+            for idx, chunk_src in enumerate(spans):
+                t0 = time.perf_counter()
+                chunk_out = str(backend.sense.run(chunk_src, **sense_kw))
+                lat_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+                stitched = chunk_out.strip() if not stitched else stitch_overlap_words(stitched, chunk_out.strip())
+                if not self._write_sse(
+                    "chunk",
+                    {
+                        "index": idx,
+                        "total_chunks": len(spans),
+                        "mode": mode,
+                        "src_chunk": chunk_src,
+                        "output": chunk_out,
+                        "latency_ms": lat_ms,
+                        "request_id": req_id,
+                    },
+                    event_id=f"{req_id}:{idx}",
+                ):
+                    return
+            self._write_sse(
+                "done",
+                {
+                    "mode": mode,
+                    "chunks": len(spans),
+                    "output": stitched,
+                    "total_latency_ms": round((time.perf_counter() - t_all) * 1000.0, 3),
+                    "request_id": req_id,
+                },
+                event_id=f"{req_id}:done",
+            )
+
         def _handle_post(self, path: str) -> None:
             body = self._read_bounded_body()
             if body is None:
@@ -1328,6 +1540,10 @@ def _make_handler(
                     self._send_bytes(200, wav, "audio/wav")
                     return
 
+                if path == "/v1/audio/speech/stream":
+                    self._handle_speech_stream(body)
+                    return
+
                 if path == "/v1/audio/transcriptions":
                     self._handle_transcriptions(body)
                     return
@@ -1346,6 +1562,10 @@ def _make_handler(
                         sense_kw["max_new_tokens"] = int(req["max_new_tokens"])
                     out = backend.sense.run(text, **sense_kw)
                     self._send_json(200, {"output": out, "mode": mode})
+                    return
+
+                if path == "/v1/sense/stream":
+                    self._handle_sense_stream(body)
                     return
 
                 if path == "/v1/ocr":
@@ -1387,8 +1607,12 @@ def _make_handler(
         def do_GET(self) -> None:
             t0 = time.perf_counter()
             self._last_status = 500
+            self._rate_remaining = None
+            self._request_id = resolve_request_id(self.headers.get("X-Request-ID"))
             parts = urlsplit(self.path)
             try:
+                if not self._check_rate_limit():
+                    return
                 self._handle_get(parts.path, parts.query)
             except Exception as exc:
                 self._send_json(500, {"error": str(exc)})
@@ -1399,8 +1623,12 @@ def _make_handler(
         def do_POST(self) -> None:
             t0 = time.perf_counter()
             self._last_status = 500
+            self._rate_remaining = None
+            self._request_id = resolve_request_id(self.headers.get("X-Request-ID"))
             parts = urlsplit(self.path)
             try:
+                if not self._check_rate_limit():
+                    return
                 self._handle_post(parts.path)
             except Exception as exc:
                 self._send_json(500, {"error": str(exc)})
@@ -1418,15 +1646,19 @@ def create_server(
     *,
     models_dir: Path | str | None = None,
     metrics: ServerMetrics | None = None,
+    rate_limit_rps: float = 0.0,
+    rate_limit_burst: int = 20,
 ) -> ThreadingHTTPServer:
     """Create a local-only threaded HTTP server (default 127.0.0.1:8080)."""
     active_backend = backend or ShobdoBackend()
     active_metrics = metrics if metrics is not None else ServerMetrics()
+    limiter = TokenBucketRateLimiter(rate_limit_rps, burst=rate_limit_burst) if float(rate_limit_rps) > 0.0 else None
     handler_cls = _make_handler(
         active_backend,
         host=host,
         models_dir=models_dir,
         metrics=active_metrics,
+        rate_limiter=limiter,
     )
     srv = ThreadingHTTPServer((host, int(port)), handler_cls)
     srv.metrics = active_metrics  # type: ignore[attr-defined]

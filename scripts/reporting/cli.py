@@ -19,6 +19,10 @@ from scripts.reporting.charts.artistic import (  # noqa: E402
     check_artistic_charts,
     render_all_artistic_charts,
 )
+from scripts.reporting.charts.graph_roofline import (  # noqa: E402
+    check_graph_roofline_charts,
+    render_all_graph_roofline_charts,
+)
 from scripts.reporting.charts.linguistic_anatomy import (  # noqa: E402
     check_linguistic_anatomy_charts,
     render_all_linguistic_anatomy_charts,
@@ -57,6 +61,7 @@ def main(argv: list[str] | None = None) -> int:
             drifts.extend(check_redteam_anatomy_charts(telemetry, charts_dir, repo_root=args.repo_root))
             drifts.extend(check_linguistic_anatomy_charts(telemetry, charts_dir, repo_root=args.repo_root))
             drifts.extend(check_pareto_atlas_charts(telemetry, charts_dir, repo_root=args.repo_root))
+            drifts.extend(check_graph_roofline_charts(telemetry, charts_dir, repo_root=args.repo_root))
         else:
             written = render_all_v2_charts(telemetry, charts_dir)
             artistic = render_all_artistic_charts(telemetry, charts_dir, repo_root=args.repo_root)
@@ -64,13 +69,15 @@ def main(argv: list[str] | None = None) -> int:
             redteam = render_all_redteam_anatomy_charts(telemetry, charts_dir, repo_root=args.repo_root)
             ling = render_all_linguistic_anatomy_charts(telemetry, charts_dir, repo_root=args.repo_root)
             pareto = render_all_pareto_atlas_charts(telemetry, charts_dir, repo_root=args.repo_root)
+            roof = render_all_graph_roofline_charts(telemetry, charts_dir, repo_root=args.repo_root)
             print(
                 f"[reporting] Rendered {len(written)} v2 SVG charts, "
                 f"{len(artistic)} artistic SVG charts, "
                 f"{len(advanced)} advanced SVG charts, "
                 f"{len(redteam)} red-team anatomy SVG chart, "
-                f"{len(ling)} linguistic anatomy SVG chart, and "
-                f"{len(pareto)} pareto frontier SVG chart."
+                f"{len(ling)} linguistic anatomy SVG chart, "
+                f"{len(pareto)} pareto frontier SVG chart, and "
+                f"{len(roof)} ONNX graph roofline SVG chart."
             )
 
     if args.target in ("all", "paper"):

@@ -314,6 +314,8 @@ _Total logged experiments: `21` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_L
 
 <p align="center"><img src="charts/v2_pareto_and_multimodal_frontier.svg" alt="Shobdo v1.0.0 3-Objective Edge Pareto Frontier, 1T/2T/4T CPU Scaling and 10-Mode Sense Multi-Task Trade-Off" width="100%" /></p>
 
+<p align="center"><img src="charts/v2_onnx_graph_roofline.svg" alt="Shobdo v1.0.0 Binary ONNX Protobuf Precision, Compression and EP Compatibility Roofline" width="100%" /></p>
+
 | Verification Pillar | Scope / Telemetry Source | Verified Quantitative Outcome |
 | :--- | :--- | :--- |
 | **Cross-Modal Calibration** (`EXP-CHAIN-001`) | `140` live grid cells (`35` x `4` splits, `N=700`) | Optimal `(tau=0.60, rho=0.08)` recovers **`-3.93 pp`** mean CER vs unconditional (`p=0.001` all 4 splits; up to **`6.62x`** faster) |

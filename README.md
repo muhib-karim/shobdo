@@ -159,6 +159,10 @@ Every chart below is generated deterministically from committed live evaluation 
 <p align="center"><img src="docs/charts/v2_pareto_and_multimodal_frontier.svg" alt="Shobdo v1.0.0 3-Objective Edge Pareto Frontier, 1T/2T/4T CPU Scaling and 10-Mode Sense Multi-Task Trade-Off" width="100%" /></p>
 > **Takeaway:** All `6/6` shipped `<30 MB/shard` Shobdo models sit on the 3-objective Pareto frontier (`8/9` heavy baselines dominated), `1T` CPU delivers the optimal sweet spot across Voice/Read/Sense while Ear scales cleanly to `2T` (`11.5 ms`), and `EXP-SENSE-006` proves Karpathy discipline (`9` new mode records including `87.12%` Loop-2 and `5.44%` `<g2p>` while strictly preserving the `18.17%` Vashantor frontier). OpenAPI 3.1 spec: **[`docs/openapi.v1.json`](docs/openapi.v1.json)** · HF Hub card: **[`docs/HF_MODEL_HUB_CARD.md`](docs/HF_MODEL_HUB_CARD.md)**.
 
+### Binary ONNX Protobuf Precision, Compression & Cross-Runtime EP Roofline
+<p align="center"><img src="docs/charts/v2_onnx_graph_roofline.svg" alt="Shobdo v1.0.0 Binary ONNX Protobuf Precision, Compression and EP Compatibility Roofline" width="100%" /></p>
+> **Takeaway:** Pure-Python binary protobuf wire inspection across all `7` shipped ONNX shards (`15,435` ops, `77.44M` params) proves **`3.32x`** suite compression (`321.52 MB` theoretical FP32 -> `96.71 MB` shipped, `96.8%` INT8 parameter coverage, max shard `26.97 MB < 30 MB`) with `0 ConvInteger`, `0 MatMulNBits`, and `0 SGM` across WASM SIMD, WebGPU, Android, iOS, and CPU.
+
 ---
 
 ## Cross-Modal Calibration, Mechanistic Scaling & Adversarial Red-Team

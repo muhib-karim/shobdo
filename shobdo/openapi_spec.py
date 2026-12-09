@@ -237,6 +237,33 @@ def build_openapi_spec() -> dict[str, Any]:
                     },
                 }
             },
+            "/v1/audio/speech/stream": {
+                "post": {
+                    "operationId": "createSpeechStream",
+                    "summary": "Stream sentence-segmented Bangla speech over SSE (text/event-stream)",
+                    "description": "Splits Bangla/Banglish input into natural sentences and streams base64 WAV or PCM16 audio_chunk SSE frames plus a terminal done frame for low time-to-first-audio.",
+                    "tags": ["Audio"],
+                    "requestBody": {
+                        "required": True,
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/SpeechRequest"},
+                            }
+                        },
+                    },
+                    "responses": {
+                        "200": {
+                            "description": "Server-Sent Events stream of audio_chunk and done frames.",
+                            "content": {
+                                "text/event-stream; charset=utf-8": {
+                                    "schema": {"type": "string"},
+                                }
+                            },
+                        },
+                        **_error_response_refs(),
+                    },
+                }
+            },
             "/v1/audio/transcriptions": {
                 "post": {
                     "operationId": "createTranscription",
@@ -313,6 +340,33 @@ def build_openapi_spec() -> dict[str, Any]:
                             "content": {
                                 "application/json": {
                                     "schema": {"$ref": "#/components/schemas/SenseResponse"},
+                                }
+                            },
+                        },
+                        **_error_response_refs(),
+                    },
+                }
+            },
+            "/v1/sense/stream": {
+                "post": {
+                    "operationId": "runSenseStream",
+                    "summary": "Stream long-text Shobdo Sense output over SSE (text/event-stream)",
+                    "description": "Splits long Bangla/Banglish documents into overlap-aware chunks, streams each chunk SSE event live, and emits a Myers-merged done event.",
+                    "tags": ["Text"],
+                    "requestBody": {
+                        "required": True,
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/SenseRequest"},
+                            }
+                        },
+                    },
+                    "responses": {
+                        "200": {
+                            "description": "Server-Sent Events stream of chunk and done frames.",
+                            "content": {
+                                "text/event-stream; charset=utf-8": {
+                                    "schema": {"type": "string"},
                                 }
                             },
                         },
