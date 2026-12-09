@@ -53,7 +53,7 @@ from scripts.antileak_global import (  # noqa: E402
 from shobdo_ear import EarConfig  # noqa: E402
 from shobdo_ear.decode import ctc_confidence_metrics  # noqa: E402
 from shobdo_ear.frontend import LOG_FLOOR, ctc_greedy_decode  # noqa: E402
-from shobdo_ear.kn_lm import (  # noqa: E402
+from shobdo.kn_lm import (  # noqa: E402
     DEFAULT_MAX_BIGRAMS,
     DEFAULT_MAX_GZIP_BYTES,
     DEFAULT_MAX_TRIGRAMS,

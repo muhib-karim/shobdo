@@ -52,7 +52,7 @@ from scripts.build_ear_kn_lm import (
     verify_kn_lm_provenance,
 )
 from scripts.verify_provenance import verify_registry_and_ast
-from shobdo_ear.kn_lm import (
+from shobdo.kn_lm import (
     ModifiedKneserNeyLM,
     decode_ctc_nbest_with_kn_lm,
     normalize_kn_text,
@@ -529,7 +529,7 @@ class TestReadV22ExpRead005FrontierPreset(unittest.TestCase):
 class TestHygieneAndProvenance(unittest.TestCase):
     def test_compile_zero_em_dashes_and_provenance(self) -> None:
         owned = [
-            REPO_ROOT / "shobdo_ear" / "kn_lm.py",
+            REPO_ROOT / "shobdo" / "kn_lm.py",
             REPO_ROOT / "scripts" / "build_ear_kn_lm.py",
             REPO_ROOT / "scripts" / "autoresearch_read_v21.py",
             REPO_ROOT / "tests" / "test_ear_kn_lm_and_read_v22.py",
