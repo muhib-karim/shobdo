@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Shobdo Offline Bangla Accessibility Reader",
+  "version": "1.0.0",
+  "description": "Local zero-cloud Bangla webpage reader and OCR assistant powered by Shobdo Voice v2.0 (24 kHz 4-speaker TTS) and Shobdo Read v2.1 (6.19 MB INT8).",
+  "permissions": ["activeTab", "sidePanel", "storage"],
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["reader_content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

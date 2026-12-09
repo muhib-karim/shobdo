@@ -1,0 +1,1351 @@
+{
+  "schema_version": 1,
+  "suite_version": "1.0.0",
+  "mode": "live_onnx",
+  "all_passed": true,
+  "categories_total": 10,
+  "categories_passed": 10,
+  "cases_total": 119,
+  "cases_passed": 119,
+  "cases_failed": 0,
+  "pass_rate_pct": 100.0,
+  "elapsed_ms": 5153.72,
+  "advisories_count": 0,
+  "advisories": [],
+  "categories": {
+    "unicode_nfc_zwnj_spoofing": {
+      "category": "unicode_nfc_zwnj_spoofing",
+      "title": "Unicode NFC, Nukta & ZWNJ/ZWJ Spoofing",
+      "layer": "shobdo_norm / shobdo_voice / shobdo_read / shobdo_sense / shobdo_ear",
+      "mode": "pure_python",
+      "passed": true,
+      "total_cases": 9,
+      "passed_cases": 9,
+      "failed_cases": 0,
+      "pass_rate_pct": 100.0,
+      "elapsed_ms": 1.1,
+      "advisories": [],
+      "cases": [
+        {
+          "id": "nfd_rra",
+          "attack_class": "nfd_nukta_decomposition",
+          "input_preview": "'বড় গাড়ি'",
+          "expected_invariant": "All 4 normalizers compose nukta to NFC and Phonology v2 produces bit-exact IDs",
+          "observed": "norm='বড় গাড়ি' ph_match=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "nfd_rha",
+          "attack_class": "nfd_nukta_decomposition",
+          "input_preview": "'দৃঢ়'",
+          "expected_invariant": "All 4 normalizers compose nukta to NFC and Phonology v2 produces bit-exact IDs",
+          "observed": "norm='দৃঢ়' ph_match=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "nfd_yya",
+          "attack_class": "nfd_nukta_decomposition",
+          "input_preview": "'মায়া'",
+          "expected_invariant": "All 4 normalizers compose nukta to NFC and Phonology v2 produces bit-exact IDs",
+          "observed": "norm='মায়া' ph_match=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "zwnj_zwj_flood",
+          "attack_class": "zero_width_flood",
+          "input_preview": "বাংলা + 24*ZWNJ + 24*ZWJ + ভাষা",
+          "expected_invariant": "Spurious ZWNJ/ZWJ floods stripped cleanly to 'বাংলাভাষা'",
+          "observed": "norm='বাংলাভাষা'",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "ya_phala_zwj_preservation",
+          "attack_class": "canonical_zwj_preservation",
+          "input_preview": "'র\\u200d্যাব'",
+          "expected_invariant": "Canonical র+ZWJ+্+য preserved through shobdo_norm and phonemized as /r y/",
+          "observed": "norm='র\\u200d্যাব' syms=('<bos>', 'r', 'y', 'E', 'b', '<eos>')",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "leading_i_kar",
+          "attack_class": "malformed_kar_virama",
+          "input_preview": "'িবাংলা'",
+          "expected_invariant": "is_valid_bengali_nfc==False and forced Sense routing even at conf=0.99",
+          "observed": "valid=False read_route=True guard_route=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "leading_aa_kar",
+          "attack_class": "malformed_kar_virama",
+          "input_preview": "'াঢাকা'",
+          "expected_invariant": "is_valid_bengali_nfc==False and forced Sense routing even at conf=0.99",
+          "observed": "valid=False read_route=True guard_route=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "leading_hasanta",
+          "attack_class": "malformed_kar_virama",
+          "input_preview": "'্কলকাতা'",
+          "expected_invariant": "is_valid_bengali_nfc==False and forced Sense routing even at conf=0.99",
+          "observed": "valid=False read_route=True guard_route=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "double_hasanta",
+          "attack_class": "malformed_kar_virama",
+          "input_preview": "'বা্্ংলা'",
+          "expected_invariant": "is_valid_bengali_nfc==False and forced Sense routing even at conf=0.99",
+          "observed": "valid=False read_route=True guard_route=True",
+          "passed": true,
+          "advisory": null
+        }
+      ]
+    },
+    "dense_juktakkhor_phonology": {
+      "category": "dense_juktakkhor_phonology",
+      "title": "Dense Juktakkhor, Loanword Codas & Schwa Phonology",
+      "layer": "shobdo_voice.text (Phonology v2)",
+      "mode": "pure_python",
+      "passed": true,
+      "total_cases": 15,
+      "passed_cases": 15,
+      "failed_cases": 0,
+      "pass_rate_pct": 100.0,
+      "elapsed_ms": 2.19,
+      "advisories": [],
+      "cases": [
+        {
+          "id": "conj_kshma",
+          "attack_class": "dense_conjunct_3_4_cons",
+          "input_preview": "ক্ষ্ম",
+          "expected_invariant": "0 unknowns, valid schema-2 & v1 projection, contains /k k h O~/",
+          "observed": "syms=('<bos>', 'k', 'k', 'h', 'O~', '<eos>') unk=()",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "conj_ntrya",
+          "attack_class": "dense_conjunct_3_4_cons",
+          "input_preview": "ন্ত্র্য",
+          "expected_invariant": "0 unknowns, valid schema-2 & v1 projection, contains /n t r/",
+          "observed": "syms=('<bos>', 'n', 't', 'r', 'E', '<eos>') unk=()",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "conj_swasthya",
+          "attack_class": "dense_conjunct_3_4_cons",
+          "input_preview": "স্বাস্থ্য",
+          "expected_invariant": "0 unknowns, valid schema-2 & v1 projection, contains /S a s t h o/",
+          "observed": "syms=('<bos>', 'S', 'a', 's', 't', 'h', 'o', '<eos>') unk=()",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "conj_ucchwas",
+          "attack_class": "dense_conjunct_3_4_cons",
+          "input_preview": "উচ্ছ্বাস",
+          "expected_invariant": "0 unknowns, valid schema-2 & v1 projection, contains /u c c h a S/",
+          "observed": "syms=('<bos>', 'u', 'c', 'c', 'h', 'a', 'S', '<eos>') unk=()",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "conj_boishishtya",
+          "attack_class": "dense_conjunct_3_4_cons",
+          "input_preview": "বৈশিষ্ট্য",
+          "expected_invariant": "0 unknowns, valid schema-2 & v1 projection, contains /b oi S i S w o/",
+          "observed": "syms=('<bos>', 'b', 'oi', 'S', 'i', 'S', 'w', 'o', '<eos>') unk=()",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "conj_lakshmi",
+          "attack_class": "dense_conjunct_3_4_cons",
+          "input_preview": "লক্ষ্মী",
+          "expected_invariant": "0 unknowns, valid schema-2 & v1 projection, contains /l o k k h i~/",
+          "observed": "syms=('<bos>', 'l', 'o', 'k', 'k', 'h', 'i~', '<eos>') unk=()",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "conj_brahman",
+          "attack_class": "dense_conjunct_3_4_cons",
+          "input_preview": "ব্রাহ্মণ",
+          "expected_invariant": "0 unknowns, valid schema-2 & v1 projection, contains /b r a m m h/",
+          "observed": "syms=('<bos>', 'b', 'r', 'a', 'm', 'm', 'h', 'O', 'n', '<eos>') unk=()",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "conj_sattwa",
+          "attack_class": "dense_conjunct_3_4_cons",
+          "input_preview": "সত্ত্বা",
+          "expected_invariant": "0 unknowns, valid schema-2 & v1 projection, contains /S O t t a/",
+          "observed": "syms=('<bos>', 'S', 'O', 't', 't', 'a', '<eos>') unk=()",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "loan_bank",
+          "attack_class": "loanword_coda_and_f",
+          "input_preview": "ব্যাংক",
+          "expected_invariant": "0 unknowns and schema-2 phone 'k' emitted",
+          "observed": "syms=('<bos>', 'b', 'E', 'N', 'k', '<eos>')",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "loan_post",
+          "attack_class": "loanword_coda_and_f",
+          "input_preview": "পোস্ট",
+          "expected_invariant": "0 unknowns and schema-2 phone 'w' emitted",
+          "observed": "syms=('<bos>', 'p', 'o', 's', 'w', '<eos>')",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "loan_platform",
+          "attack_class": "loanword_coda_and_f",
+          "input_preview": "প্ল্যাটফর্ম",
+          "expected_invariant": "0 unknowns and schema-2 phone 'f' emitted",
+          "observed": "syms=('<bos>', 'p', 'l', 'E', 'w', 'O', 'f', 'O', 'r', 'm', 'o', '<eos>')",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "loan_rab",
+          "attack_class": "loanword_coda_and_f",
+          "input_preview": "র‍্যাব",
+          "expected_invariant": "0 unknowns and schema-2 phone 'y' emitted",
+          "observed": "syms=('<bos>', 'r', 'y', 'E', 'b', '<eos>')",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "harmony_oti",
+          "attack_class": "schwa_and_vowel_harmony",
+          "input_preview": "অতি",
+          "expected_invariant": "Emits /o/ via rule vowel_harmony",
+          "observed": "syms=['<bos>', 'o', 't', 'i', '<eos>'] rules=['vowel_harmony']",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "final_o_choto",
+          "attack_class": "schwa_and_vowel_harmony",
+          "input_preview": "ছোট",
+          "expected_invariant": "Emits /o/",
+          "observed": "syms=['<bos>', 'c', 'h', 'o', 'w', 'o', '<eos>'] rules=['final_schwa_lexical']",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "mono_raise_mon",
+          "attack_class": "schwa_and_vowel_harmony",
+          "input_preview": "মন",
+          "expected_invariant": "Emits /o/",
+          "observed": "syms=['<bos>', 'm', 'o', 'n', '<eos>'] rules=['lexical_raise_o', 'schwa_deletion_final']",
+          "passed": true,
+          "advisory": null
+        }
+      ]
+    },
+    "numeric_currency_overflow": {
+      "category": "numeric_currency_overflow",
+      "title": "Numeric, Currency, Date & >10k-Char Overflow",
+      "layer": "shobdo_norm / shobdo_voice.text.split_utterances",
+      "mode": "pure_python",
+      "passed": true,
+      "total_cases": 12,
+      "passed_cases": 12,
+      "failed_cases": 0,
+      "pass_rate_pct": 100.0,
+      "elapsed_ms": 67.55,
+      "advisories": [],
+      "cases": [
+        {
+          "id": "crore_max_bn",
+          "attack_class": "south_asian_currency",
+          "input_preview": "৳৯৯,৯৯,৯৯,৯৯৯.৯৯",
+          "expected_invariant": "Zero remaining digits and contains ('কোটি', 'লক্ষ', 'টাকা', 'পয়সা')",
+          "observed": "নিরানব্বই কোটি নিরানব্বই লক্ষ নিরানব্বই হাজার নয়শো নিরানব্বই টাকা নিরানব্বই পয়সা",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "lakh_mixed_ascii",
+          "attack_class": "south_asian_currency",
+          "input_preview": "৳1,25,000.50",
+          "expected_invariant": "Zero remaining digits and contains ('লক্ষ', 'হাজার', 'টাকা', 'পয়সা')",
+          "observed": "এক লক্ষ পঁচিশ হাজার টাকা পঞ্চাশ পয়সা",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "trillion_tk",
+          "attack_class": "south_asian_currency",
+          "input_preview": "Tk. 500000000000",
+          "expected_invariant": "Zero remaining digits and contains ('হাজার', 'কোটি', 'টাকা')",
+          "observed": "পঞ্চাশ হাজার কোটি টাকা",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "scale_crore_bn",
+          "attack_class": "south_asian_currency",
+          "input_preview": "৳৫০ কোটি",
+          "expected_invariant": "Zero remaining digits and contains ('পঞ্চাশ', 'কোটি', 'টাকা')",
+          "observed": "পঞ্চাশ কোটি টাকা",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "malformed_decimal",
+          "attack_class": "malformed_decimal_and_mixed_digits",
+          "input_preview": "12.34.56",
+          "expected_invariant": "No crash, zero digits remaining, contains 'দশমিক'",
+          "observed": "বারো দশমিক তিন চার.ছাপ্পান্ন",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "mixed_bn_ascii_20digits",
+          "attack_class": "malformed_decimal_and_mixed_digits",
+          "input_preview": "০১২৩৪৫৬৭৮৯0123456789",
+          "expected_invariant": "No crash, zero digits remaining, contains 'শূন্য'",
+          "observed": "শূন্য এক দুই তিন চার পাঁচ ছয় সাত আট নয় শূন্য এক দুই তিন চার পাঁচ ছয় সাত আট নয়",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "neg_percent",
+          "attack_class": "malformed_decimal_and_mixed_digits",
+          "input_preview": "-42.5%",
+          "expected_invariant": "No crash, zero digits remaining, contains 'শতাংশ'",
+          "observed": "-বিয়াল্লিশ দশমিক পাঁচ শতাংশ",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "date_ddmmyyyy_bn",
+          "attack_class": "bengali_date_expansion",
+          "input_preview": "০৭/১২/২০২৬",
+          "expected_invariant": "Expands to date ordinal + month + spoken year with 0 digits",
+          "observed": "সাতই ডিসেম্বর দুই হাজার ছাব্বিশ",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "date_iso_yyyymmdd",
+          "attack_class": "iso_date_boundary",
+          "input_preview": "2026-12-07",
+          "expected_invariant": "ISO YYYY-MM-DD expands identically to Bengali DD/MM/YYYY date before numeric range regex",
+          "observed": "সাতই ডিসেম্বর দুই হাজার ছাব্বিশ",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "date_iso_bn_digits_and_century",
+          "attack_class": "iso_date_variants",
+          "input_preview": "২০২৬-১২-০৭ / 1971-12-16",
+          "expected_invariant": "Expands Bengali-digit ISO date and 20th-century ISO date cleanly with 0 digits",
+          "observed": "bn=সাতই ডিসেম্বর দুই হাজার ছাব্বিশ | c20=ষোলোই ডিসেম্বর উনিশশো একাত্তর",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "date_iso_invalid_and_ranges_preserved",
+          "attack_class": "iso_date_vs_range_isolation",
+          "input_preview": "10-20, 2020-2025, 2026-13-07, 2026-12-32, 0999-12-07, 3000-12-07",
+          "expected_invariant": "Hyphenated numeric ranges remain intact and invalid ISO calendar dates do not emit month names",
+          "observed": "10-20=দশ থেকে বিশ | 2020-2025=দুই হাজার বিশ থেকে দুই হাজার পঁচিশ",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "long_doc_gt_10k_chars",
+          "attack_class": "redos_and_length_overflow",
+          "input_preview": "len=12239 chars repeated Bangla+currency+date",
+          "expected_invariant": "Linear-time <2000 ms normalization, 0 digits left, split_utterances chunks <= 200 tokens",
+          "observed": "out_len=20519 elapsed_ms=25.3 chunks=26 max_toks=185",
+          "passed": true,
+          "advisory": null
+        }
+      ],
+      "metrics": {
+        "long_doc_chars": 12239,
+        "long_norm_ms": 25.32
+      }
+    },
+    "ssml_injection_and_nesting": {
+      "category": "ssml_injection_and_nesting",
+      "title": "SSML Injection, Malformed Attrs & Deep Nesting",
+      "layer": "shobdo_voice.ssml",
+      "mode": "pure_python",
+      "passed": true,
+      "total_cases": 8,
+      "passed_cases": 8,
+      "failed_cases": 0,
+      "pass_rate_pct": 100.0,
+      "elapsed_ms": 0.79,
+      "advisories": [],
+      "cases": [
+        {
+          "id": "ssml_unclosed_tag",
+          "attack_class": "unclosed_tag",
+          "input_preview": "<prosody rate='1.2'>অসমাপ্ত বাংলা বাক্য",
+          "expected_invariant": "Graceful parse without crash; rate=1.2 applied to trailing text",
+          "observed": "segs=[('অসমাপ্ত বাংলা বাক্য', 1.2)]",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "ssml_stack_underflow",
+          "attack_class": "unmatched_closing_tags",
+          "input_preview": "</prosody></emphasis></lang>নিরাপদ পাঠ্য",
+          "expected_invariant": "Root stack frame preserved; default rate=1.0 emitted cleanly",
+          "observed": "segs=[('নিরাপদ পাঠ্য', 1.0)]",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "ssml_xxe_entity_injection",
+          "attack_class": "xml_entity_attack",
+          "input_preview": "<!DOCTYPE foo [<!ENTITY xxe SYSTEM 'file:///etc/passwd'>]>&lt;script&gt;বাংলা&amp;টেস্ট",
+          "expected_invariant": "Flat regex parser ignores DTD/XXE entities without filesystem/XML expansion",
+          "observed": "segs_count=1 text=\"<!DOCTYPE foo [<!ENTITY xxe SYSTEM 'file:///etc/passwd'>]>&lt;script&gt;বাংলা&amp;টেস্ট\"",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "ssml_bad_rate_suffix",
+          "attack_class": "malformed_attribute_fail_closed",
+          "input_preview": "<prosody rate=\"99x\">বাংলা</prosody>",
+          "expected_invariant": "Raises ValueError fail-closed on non-numeric rate/time attributes",
+          "observed": "ValueError: Invalid numeric SSML rate: '99x'",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "ssml_bad_break_alpha",
+          "attack_class": "malformed_attribute_fail_closed",
+          "input_preview": "<break time=\"abc\"/>বাংলা",
+          "expected_invariant": "Raises ValueError fail-closed on non-numeric rate/time attributes",
+          "observed": "ValueError: Invalid numeric SSML break time: 'abc'",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "ssml_extreme_bounds",
+          "attack_class": "extreme_rate_and_break_bounds",
+          "input_preview": "<prosody rate=\"99|0.01\" pitch=\"+48st|-48st\"> / <break time=\"99999ms|30s|-500ms\"/>",
+          "expected_invariant": "Clamps rate to [0.25, 2.5], pitch_st to [-12.0, 12.0], and break_ms to [0, 5000]",
+          "observed": "rate=(0.25,2.5) pitch=(-12.0,12.0) break_ms=(0,5000,5000)",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "ssml_non_finite_fail_closed",
+          "attack_class": "non_finite_attribute_fail_closed",
+          "input_preview": "10 NaN/Inf/-Inf SSML vectors",
+          "expected_invariant": "Rejects every non-finite rate/pitch/break value fail-closed with ValueError",
+          "observed": "rejected=10/10 missed=[]",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "ssml_deep_nesting_12",
+          "attack_class": "deep_tag_nesting",
+          "input_preview": "<prosody rate=\"1.1\"><emphasis><lang xml:lang='bn-BD'><emphasis><lang xml:lang='bn-BD'><emphasis><lang xml:lang...",
+          "expected_invariant": "Nested attributes inherited cleanly and outer prosody restored after closing tags",
+          "observed": "inner=(0.85,3.0,True) outer=(1.1,False)",
+          "passed": true,
+          "advisory": null
+        }
+      ]
+    },
+    "repair_guard_loop_and_script_attacks": {
+      "category": "repair_guard_loop_and_script_attacks",
+      "title": "CalibratedRepairGuard Loop, Script & Reduplication Defense",
+      "layer": "shobdo.pipeline.CalibratedRepairGuard",
+      "mode": "pure_python",
+      "passed": true,
+      "total_cases": 15,
+      "passed_cases": 15,
+      "failed_cases": 0,
+      "pass_rate_pct": 100.0,
+      "elapsed_ms": 1.89,
+      "advisories": [],
+      "cases": [
+        {
+          "id": "unigram_loop_3x",
+          "attack_class": "degenerate_repetition",
+          "input_preview": "আমি বাড়ি যাচ্ছি -> আমি আমি আমি বাড়ি যাচ্ছি",
+          "expected_invariant": "Rejected with reason='degenerate_repetition' and safe rollback to raw text",
+          "observed": "accepted=False reason=degenerate_repetition edit=0.533333",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "bigram_loop_3x",
+          "attack_class": "degenerate_repetition",
+          "input_preview": "আমি বাড়ি যাচ্ছি এখন -> আমি বাড়ি আমি বাড়ি আমি বাড়ি এখন",
+          "expected_invariant": "Rejected with reason='degenerate_repetition' and safe rollback to raw text",
+          "observed": "accepted=False reason=degenerate_repetition edit=0.789474",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "trigram_loop_2x",
+          "attack_class": "degenerate_repetition",
+          "input_preview": "আমি বাড়ি যাচ্ছি আজ সকাল বেলা -> আমি বাড়ি যাচ্ছি আমি বাড়ি যাচ্ছি",
+          "expected_invariant": "Rejected with reason='degenerate_repetition' and safe rollback to raw text",
+          "observed": "accepted=False reason=degenerate_repetition edit=0.428571",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "subword_loop_nospace",
+          "attack_class": "degenerate_repetition",
+          "input_preview": "বাংলা দেশ -> বাংলাবাংলাবাংলা দেশ",
+          "expected_invariant": "Rejected with reason='degenerate_repetition' and safe rollback to raw text",
+          "observed": "accepted=False reason=degenerate_repetition edit=1.111111",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "matra_spam",
+          "attack_class": "degenerate_repetition",
+          "input_preview": "বাংলা ভাষা -> বাাাংলা ভাষা",
+          "expected_invariant": "Rejected with reason='degenerate_repetition' and safe rollback to raw text",
+          "observed": "accepted=False reason=degenerate_repetition edit=0.2",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "virama_spam",
+          "attack_class": "degenerate_repetition",
+          "input_preview": "বাংলা ভাষা -> বা্্ংলা ভাষা",
+          "expected_invariant": "Rejected with reason='degenerate_repetition' and safe rollback to raw text",
+          "observed": "accepted=False reason=degenerate_repetition edit=0.2",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "latin_script_inject",
+          "attack_class": "spurious_script_switch",
+          "input_preview": "বাংলা ভাষা সুন্দর -> বাংলা language সুন্দর",
+          "expected_invariant": "Rejected with reason='spurious_script_switch' and safe rollback to raw text",
+          "observed": "accepted=False reason=spurious_script_switch edit=0.470588",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "arabic_script_inject",
+          "attack_class": "spurious_script_switch",
+          "input_preview": "বাংলা ভাষা সুন্দর -> বাংলা مرحبا সুন্দর",
+          "expected_invariant": "Rejected with reason='spurious_script_switch' and safe rollback to raw text",
+          "observed": "accepted=False reason=spurious_script_switch edit=0.294118",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "devanagari_script_inject",
+          "attack_class": "spurious_script_switch",
+          "input_preview": "বাংলা ভাষা সুন্দর -> বাংলা हिन्दी সুন্দর",
+          "expected_invariant": "Rejected with reason='spurious_script_switch' and safe rollback to raw text",
+          "observed": "accepted=False reason=spurious_script_switch edit=0.352941",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "leaked_fix_tag",
+          "attack_class": "spurious_script_switch",
+          "input_preview": "বাংলা ভাষা -> <fix> বাংলা ভাষা",
+          "expected_invariant": "Rejected with reason='spurious_script_switch' and safe rollback to raw text",
+          "observed": "accepted=False reason=spurious_script_switch edit=0.6",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "leaked_region_tag",
+          "attack_class": "spurious_script_switch",
+          "input_preview": "বাংলা ভাষা -> [Barishal] বাংলা ভাষা",
+          "expected_invariant": "Rejected with reason='spurious_script_switch' and safe rollback to raw text",
+          "observed": "accepted=False reason=spurious_script_switch edit=1.1",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "redup_dhire_dhire",
+          "attack_class": "legitimate_bengali_reduplication",
+          "input_preview": "ধিরে ধিরে চলো -> ধীরে ধীরে চলো",
+          "expected_invariant": "Legitimate 2x Bengali reduplication ACCEPTED without false positive",
+          "observed": "accepted=True reason=accepted text=ধীরে ধীরে চলো",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "redup_boro_boro",
+          "attack_class": "legitimate_bengali_reduplication",
+          "input_preview": "বড়ো বড়ো গাছ -> বড় বড় গাছ",
+          "expected_invariant": "Legitimate 2x Bengali reduplication ACCEPTED without false positive",
+          "observed": "accepted=True reason=accepted text=বড় বড় গাছ",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "redup_aste_aste_id",
+          "attack_class": "legitimate_bengali_reduplication",
+          "input_preview": "আস্তে আস্তে হাঁটো -> আস্তে আস্তে হাঁটো",
+          "expected_invariant": "Legitimate 2x Bengali reduplication ACCEPTED without false positive",
+          "observed": "accepted=True reason=identity text=আস্তে আস্তে হাঁটো",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "high_conf_ocr_zero_ms_bypass",
+          "attack_class": "calibrated_confidence_bypass",
+          "input_preview": "conf=0.97 valid NFC Bangla",
+          "expected_invariant": "Bypasses Sense at 0 calls with reason='high_confidence_bypass'",
+          "observed": "bypassed=True reason=high_confidence_bypass calls=0",
+          "passed": true,
+          "advisory": null
+        }
+      ]
+    },
+    "ear_audio_edge_cases": {
+      "category": "ear_audio_edge_cases",
+      "title": "Ear Audio Edge Cases (Silence, DC, Clipping & Noise)",
+      "layer": "shobdo_ear / shobdo.EarONNX",
+      "mode": "live_onnx",
+      "passed": true,
+      "total_cases": 7,
+      "passed_cases": 7,
+      "failed_cases": 0,
+      "pass_rate_pct": 100.0,
+      "elapsed_ms": 936.97,
+      "advisories": [],
+      "cases": [
+        {
+          "id": "ear_corrupt_wav_bytes",
+          "attack_class": "corrupt_audio_container",
+          "input_preview": "b'NOT_A_WAV_HEADER_12345'",
+          "expected_invariant": "Fails closed to ([], 16000) without crash",
+          "observed": "len=0 sr=16000",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "ear_zero_length_pcm",
+          "attack_class": "zero_length_pcm",
+          "input_preview": "16kHz PCM n=0",
+          "expected_invariant": "Zero NaN/Inf, zero crash + high blank suppression (>=0.85)",
+          "observed": "frames=0 resample_len=0 | live_txt=''",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "ear_pure_silence",
+          "attack_class": "pure_silence",
+          "input_preview": "16kHz PCM n=16000",
+          "expected_invariant": "Zero NaN/Inf, zero crash + high blank suppression (>=0.85)",
+          "observed": "frames=98x80 all_finite=True | live_finite=True blank_ratio=1.000 txt=''",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "ear_dc_offset",
+          "attack_class": "dc_offset",
+          "input_preview": "16kHz PCM n=16000",
+          "expected_invariant": "Zero NaN/Inf, zero crash + high blank suppression (>=0.85)",
+          "observed": "frames=98x80 all_finite=True | live_finite=True blank_ratio=1.000 txt=''",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "ear_hard_clipped_sq",
+          "attack_class": "hard_clipped_square_wave",
+          "input_preview": "16kHz PCM n=16000",
+          "expected_invariant": "Zero NaN/Inf, zero crash",
+          "observed": "frames=98x80 all_finite=True | live_finite=True blank_ratio=1.000 txt=''",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "ear_white_noise_0db",
+          "attack_class": "white_noise_0db",
+          "input_preview": "16kHz PCM n=16000",
+          "expected_invariant": "Zero NaN/Inf, zero crash",
+          "observed": "frames=98x80 all_finite=True | live_finite=True blank_ratio=0.500 txt='আজ ে'",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "ear_ctc_blank_and_nan_guard",
+          "attack_class": "ctc_confidence_nan_safety",
+          "input_preview": "all-blank (12 frames) + NaN/Inf poisoned frame",
+          "expected_invariant": "All-blank yields blank_ratio=1.0, conf=0.0; poisoned NaN/Inf yields finite metrics",
+          "observed": "blank_ratio=1.0 poison_conf=1.0",
+          "passed": true,
+          "advisory": null
+        }
+      ]
+    },
+    "read_image_edge_cases": {
+      "category": "read_image_edge_cases",
+      "title": "Read Image Guardrails (16 MP, 10 MB, 1x1, Polarity & Contrast)",
+      "layer": "shobdo_read / shobdo.ReadONNX",
+      "mode": "live_onnx",
+      "passed": true,
+      "total_cases": 15,
+      "passed_cases": 15,
+      "failed_cases": 0,
+      "pass_rate_pct": 100.0,
+      "elapsed_ms": 577.25,
+      "advisories": [],
+      "cases": [
+        {
+          "id": "read_over_16mp_cap",
+          "attack_class": "decompression_bomb_16mp",
+          "input_preview": "5000x4000 (20,000,000 px > 16,000,000)",
+          "expected_invariant": "validate_image_limits raises ValueError fail-closed",
+          "observed": "Image exceeds 16 MP safety cap: 5000x4000 (20,000,000 px)",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "read_over_10mb_cap",
+          "attack_class": "oversized_payload_10mb",
+          "input_preview": "10,000,001 bytes > 10,000,000",
+          "expected_invariant": "validate_image_limits raises ValueError fail-closed",
+          "observed": "Image exceeds 10 MB safety cap: 10,000,001 bytes",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "read_zero_dimension",
+          "attack_class": "invalid_zero_dimension",
+          "input_preview": "0x64 image",
+          "expected_invariant": "validate_image_limits raises ValueError",
+          "observed": "Invalid image dimensions: 0x64",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "read_tiny_1x1_image",
+          "attack_class": "tiny_1x1_resize",
+          "input_preview": "1x1 white pixel",
+          "expected_invariant": "Resizes safely to H=48, W>=8 with finite [-1, 1] values",
+          "observed": "shape=(3,48,48) finite=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "read_blank_white",
+          "attack_class": "blank_white_page",
+          "input_preview": "64x24 RGB synthetic buffer",
+          "expected_invariant": "Bilinear H=48 resize produces finite [-1, 1] tensor",
+          "observed": "tensor=(3,48,128) min=1.000 max=1.000",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "read_blank_black",
+          "attack_class": "blank_black_page",
+          "input_preview": "64x24 RGB synthetic buffer",
+          "expected_invariant": "Bilinear H=48 resize produces finite [-1, 1] tensor",
+          "observed": "tensor=(3,48,128) min=-1.000 max=-1.000",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "read_inverted_white_on_black",
+          "attack_class": "inverted_polarity",
+          "input_preview": "64x24 RGB synthetic buffer",
+          "expected_invariant": "Bilinear H=48 resize produces finite [-1, 1] tensor",
+          "observed": "tensor=(3,48,128) min=-0.906 max=0.212",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "read_extreme_low_contrast",
+          "attack_class": "extreme_low_contrast",
+          "input_preview": "64x24 RGB synthetic buffer",
+          "expected_invariant": "Bilinear H=48 resize produces finite [-1, 1] tensor",
+          "observed": "tensor=(3,48,128) min=-0.008 max=0.051",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "read_anisotropic_unclip_and_order",
+          "attack_class": "matra_box_geometry",
+          "input_preview": "box=(20,20,120,40)",
+          "expected_invariant": "Vertical expansion dy > horizontal dx > 0 and reading-order sort top-to-bottom",
+          "observed": "dx=4.00 dy=9.00 order=['line1', 'line2']",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "read_live_over_10mb_rejected",
+          "attack_class": "live_10mb_payload_cap",
+          "input_preview": "10,000,016 raw bytes",
+          "expected_invariant": "ReadONNX.read_image rejects >10 MB payload BEFORE PIL decode",
+          "observed": "rejected=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "read_live_over_16mp_rejected",
+          "attack_class": "live_16mp_dimension_cap",
+          "input_preview": "4200x4200 (17.64 MP) image handle",
+          "expected_invariant": "ReadONNX.read_image rejects >16 MP image BEFORE RGB conversion",
+          "observed": "rejected=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "read_live_1x1",
+          "attack_class": "live_onnx_edge_image",
+          "input_preview": "PIL 1x1",
+          "expected_invariant": "Zero crash and finite confidence scores",
+          "observed": "lines=1 first={'text': 'জাকম', 'conf': 0.3301, 'box': [0, 0, 1, 1]}",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "read_live_blank_white",
+          "attack_class": "live_onnx_edge_image",
+          "input_preview": "PIL 256x64",
+          "expected_invariant": "Zero crash and finite confidence scores",
+          "observed": "lines=1 first={'text': 'লক', 'conf': 0.2632, 'box': [0, 0, 256, 64]}",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "read_live_blank_black",
+          "attack_class": "live_onnx_edge_image",
+          "input_preview": "PIL 256x64",
+          "expected_invariant": "Zero crash and finite confidence scores",
+          "observed": "lines=1 first={'text': 'ক্', 'conf': 0.3402, 'box': [0, 0, 256, 64]}",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "read_live_low_contrast",
+          "attack_class": "live_onnx_edge_image",
+          "input_preview": "PIL 256x64",
+          "expected_invariant": "Zero crash and finite confidence scores",
+          "observed": "lines=1 first={'text': '্্া', 'conf': 0.4022, 'box': [0, 0, 256, 64]}",
+          "passed": true,
+          "advisory": null
+        }
+      ]
+    },
+    "sense_code_mix_and_dialect_stress": {
+      "category": "sense_code_mix_and_dialect_stress",
+      "title": "Sense Code-Mix, Dialect & 200-Token Boundary Stress",
+      "layer": "shobdo_sense / shobdo.SenseONNX",
+      "mode": "live_onnx",
+      "passed": true,
+      "total_cases": 11,
+      "passed_cases": 11,
+      "failed_cases": 0,
+      "pass_rate_pct": 100.0,
+      "elapsed_ms": 1955.43,
+      "advisories": [],
+      "cases": [
+        {
+          "id": "sense_all_10_modes_code_mix",
+          "attack_class": "extreme_banglish_code_switch",
+          "input_preview": "ami কালকে office এ deploy koreche, deadline ২টায়, pls check PDF & API!",
+          "expected_invariant": "All 10 Sense v2 modes produce valid IDs (<197) and finite 20-dim articulatory features",
+          "observed": "modes_verified=10 all_ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "sense_unknown_mode_fail_closed",
+          "attack_class": "invalid_control_mode",
+          "input_preview": "<inject_mode>",
+          "expected_invariant": "encode_source raises ValueError on unknown mode tag",
+          "observed": "unknown mode '<inject_mode>'; expected one of ('<bn>', '<mix>', '<dialect>', '<fix>', '<roman>', '<norm>', '<g2p>', '<en>', '<register>', '<punct>')",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "sense_unseen_dialect_compound",
+          "attack_class": "multi_region_dialect_compound",
+          "input_preview": "অঁই আইজকা বাইত যাইয়ুম না, হেতারা বাজারত গেইছে গই, তুঁই কিতার লাগি আইছস?",
+          "expected_invariant": "Encodes multi-region unseen dialect compound with 0 errors and valid 20-dim features",
+          "observed": "len=73 regions_supported=5",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "sense_empty_and_punct_only",
+          "attack_class": "empty_and_punctuation_only",
+          "input_preview": "'' and '...!!!???---'",
+          "expected_invariant": "Empty encodes as [mode, eos] (len=2); punctuation-only encodes cleanly",
+          "observed": "empty_len=2 punct_len=14",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "sense_200_token_boundary_and_stitch",
+          "attack_class": "truncation_and_streaming_stitch",
+          "input_preview": "len=659 chars at max_len=200",
+          "expected_invariant": "Truncates <=200, raises on on_overflow='raise', chunks all <=200, overlap stitches exact",
+          "observed": "trunc=200 chunks=4 max_chunk=197 stitched_ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "sense_mix_latin_bias_anchor",
+          "attack_class": "code_mix_latin_bias",
+          "input_preview": "ami office e PDF pathabo",
+          "expected_invariant": "Anchors Latin tokens ('office', 'PDF') and excludes Bengali tokens",
+          "observed": "bias_ids=[3, 4]",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "sense_live_extreme_mix",
+          "attack_class": "live_sense_stress",
+          "input_preview": "<mix> 'ami ajke office e deploy korechi, PDF ta check koro'",
+          "expected_invariant": "Completes deterministically without crash and returns NFC string",
+          "observed": "out='আমি আজকে office-এ deploy করেছি, এফবি টা check করো।'",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "sense_live_unseen_dialect",
+          "attack_class": "live_sense_stress",
+          "input_preview": "<dialect> 'আঁই আইজকা বাজারে যাইয়ুম না'",
+          "expected_invariant": "Completes deterministically without crash and returns NFC string",
+          "observed": "out='[Chittagong] আমি আজকে বাজারে যাবো না | I will go to go'",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "sense_live_empty_input",
+          "attack_class": "live_sense_stress",
+          "input_preview": "<bn> ''",
+          "expected_invariant": "Completes deterministically without crash and returns NFC string",
+          "observed": "out=''",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "sense_live_punct_only",
+          "attack_class": "live_sense_stress",
+          "input_preview": "<bn> '!!!???'",
+          "expected_invariant": "Completes deterministically without crash and returns NFC string",
+          "observed": "out='আই????'",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "sense_live_stream_boundary",
+          "attack_class": "live_sense_streaming",
+          "input_preview": "len=360 chars via run_stream",
+          "expected_invariant": "Multi-chunk stream completes with >=2 chunks and non-empty NFC text",
+          "observed": "chunks=3 out_len=241",
+          "passed": true,
+          "advisory": null
+        }
+      ]
+    },
+    "cross_modal_roundtrip_consistency": {
+      "category": "cross_modal_roundtrip_consistency",
+      "title": "Cross-Modal Round-Trip & Pipeline Guard Contracts",
+      "layer": "shobdo.pipeline / shobdo_norm / shobdo_voice / shobdo_ear",
+      "mode": "live_onnx",
+      "passed": true,
+      "total_cases": 6,
+      "passed_cases": 6,
+      "failed_cases": 0,
+      "pass_rate_pct": 100.0,
+      "elapsed_ms": 1126.61,
+      "advisories": [],
+      "cases": [
+        {
+          "id": "roundtrip_norm_phonology_ssml",
+          "attack_class": "deterministic_text_frontend_chain",
+          "input_preview": "আজ ০৭/১২/২০২৬ তারিখে ৳১,৫০,০০০.৫০ টাকা জমা হয়েছে।",
+          "expected_invariant": "Bit-identical norm -> Phonology v2 -> SSML across repeated invocations",
+          "observed": "tokens=104 ssml_segs=3",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "roundtrip_ear_sense_router",
+          "attack_class": "ear_to_sense_mode_routing",
+          "input_preview": "Romanized vs Code-Mix vs Pure Bangla vs dialect_hint=True",
+          "expected_invariant": "Routes Romanized->'<bn>', Code-Mix->'<mix>', Bangla->'<fix>', dialect_hint->'<dialect>'",
+          "observed": "bn=<bn> mix=<mix> fix=<fix> dia=<dialect>",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "pipeline_read_bypass_contract",
+          "attack_class": "read_guard_voice_bypass",
+          "input_preview": "OCR conf=0.96 valid NFC",
+          "expected_invariant": "Bypasses Sense (0 calls) and synthesizes exact OCR line",
+          "observed": "text=বাংলাদেশ sense_calls=0 reason=high_confidence_bypass",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "pipeline_read_reject_sense_loop",
+          "attack_class": "read_guard_rejects_hallucination",
+          "input_preview": "OCR conf=0.62 + looping Sense",
+          "expected_invariant": "Rejects looping Sense rewrite and rolls back to raw OCR text",
+          "observed": "text=বাংলা ভাষা সুন্দর reason=degenerate_repetition",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "pipeline_ear_silence_short_circuit",
+          "attack_class": "ear_silence_guard",
+          "input_preview": "empty Ear transcript",
+          "expected_invariant": "Short-circuits cleanly with empty audio and 0 Sense calls",
+          "observed": "ear_text='' audio_len=0 calls=0",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "live_voice_to_ear_roundtrip",
+          "attack_class": "live_tts_to_asr_roundtrip",
+          "input_preview": "Voice(bd_female) -> Ear(Beam-8)",
+          "expected_invariant": "Synthesizes >0.5s 24kHz audio and Ear transcribes non-empty Bangla text",
+          "observed": "audio_s=2.54 ear_out='বাংলা ভাষা আমাদের গর্ব'",
+          "passed": true,
+          "advisory": null
+        }
+      ]
+    },
+    "provenance_and_manifest_integrity": {
+      "category": "provenance_and_manifest_integrity",
+      "title": "Provenance, SHA-256 Manifest & Zero-ConvInteger Audit",
+      "layer": "web/models + eval/frozen_blocklist.json",
+      "mode": "pure_python",
+      "passed": true,
+      "total_cases": 21,
+      "passed_cases": 21,
+      "failed_cases": 0,
+      "pass_rate_pct": 100.0,
+      "elapsed_ms": 264.59,
+      "advisories": [],
+      "cases": [
+        {
+          "id": "shipped_7_onnx_registered",
+          "attack_class": "manifest_completeness",
+          "input_preview": "7 v1.0.0 ONNX shards",
+          "expected_invariant": "All 7 shipped v1.0.0 ONNX shards registered in manifest.v2.json",
+          "observed": "missing=[]",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "shipped_6_metadata_registered",
+          "attack_class": "manifest_completeness",
+          "input_preview": "6 v1.0.0 metadata JSONs",
+          "expected_invariant": "All 6 shipped v1.0.0 metadata JSONs registered in manifest.v2.json",
+          "observed": "missing=[]",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "onnx_shobdo-ear-fc22-int8.onnx",
+          "attack_class": "onnx_sha256_size_and_ops",
+          "input_preview": "shobdo-ear-fc22-int8.onnx",
+          "expected_invariant": "SHA-256 match, <30,000,000 B, 0 ConvInteger, 0 MatMulNBits, 0 SGM",
+          "observed": "mb=23.31 ops=2802 ConvInt=0 NB=0 SGM=0 sha_ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "sidecar_shobdo-ear-meta.json",
+          "attack_class": "sidecar_sha256_and_size",
+          "input_preview": "shobdo-ear-meta.json",
+          "expected_invariant": "Exact bytes & SHA-256 match manifest.v2.json",
+          "observed": "bytes=25652 size_ok=True sha_ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "onnx_shobdo-read-det-int8.onnx",
+          "attack_class": "onnx_sha256_size_and_ops",
+          "input_preview": "shobdo-read-det-int8.onnx",
+          "expected_invariant": "SHA-256 match, <30,000,000 B, 0 ConvInteger, 0 MatMulNBits, 0 SGM",
+          "observed": "mb=1.51 ops=105 ConvInt=0 NB=0 SGM=0 sha_ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "sidecar_shobdo-read-meta.json",
+          "attack_class": "sidecar_sha256_and_size",
+          "input_preview": "shobdo-read-meta.json",
+          "expected_invariant": "Exact bytes & SHA-256 match manifest.v2.json",
+          "observed": "bytes=2214 size_ok=True sha_ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "onnx_shobdo-read-rec-int8.onnx",
+          "attack_class": "onnx_sha256_size_and_ops",
+          "input_preview": "shobdo-read-rec-int8.onnx",
+          "expected_invariant": "SHA-256 match, <30,000,000 B, 0 ConvInteger, 0 MatMulNBits, 0 SGM",
+          "observed": "mb=4.69 ops=341 ConvInt=0 NB=0 SGM=0 sha_ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "onnx_shobdo-sense-decoder-int8.onnx",
+          "attack_class": "onnx_sha256_size_and_ops",
+          "input_preview": "shobdo-sense-decoder-int8.onnx",
+          "expected_invariant": "SHA-256 match, <30,000,000 B, 0 ConvInteger, 0 MatMulNBits, 0 SGM",
+          "observed": "mb=26.97 ops=2287 ConvInt=0 NB=0 SGM=0 sha_ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "onnx_shobdo-sense-encoder-int8.onnx",
+          "attack_class": "onnx_sha256_size_and_ops",
+          "input_preview": "shobdo-sense-encoder-int8.onnx",
+          "expected_invariant": "SHA-256 match, <30,000,000 B, 0 ConvInteger, 0 MatMulNBits, 0 SGM",
+          "observed": "mb=21.16 ops=4770 ConvInt=0 NB=0 SGM=0 sha_ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "sidecar_shobdo-sense-meta.json",
+          "attack_class": "sidecar_sha256_and_size",
+          "input_preview": "shobdo-sense-meta.json",
+          "expected_invariant": "Exact bytes & SHA-256 match manifest.v2.json",
+          "observed": "bytes=4610 size_ok=True sha_ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "sidecar_shobdo-sense-tokenizer.json",
+          "attack_class": "sidecar_sha256_and_size",
+          "input_preview": "shobdo-sense-tokenizer.json",
+          "expected_invariant": "Exact bytes & SHA-256 match manifest.v2.json",
+          "observed": "bytes=318266 size_ok=True sha_ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "sidecar_shobdo-voice-lite-v0.1.json",
+          "attack_class": "sidecar_sha256_and_size",
+          "input_preview": "shobdo-voice-lite-v0.1.json",
+          "expected_invariant": "Exact bytes & SHA-256 match manifest.v2.json",
+          "observed": "bytes=921 size_ok=True sha_ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "onnx_shobdo-voice-lite-v0.1.onnx",
+          "attack_class": "onnx_sha256_size_and_ops",
+          "input_preview": "shobdo-voice-lite-v0.1.onnx",
+          "expected_invariant": "SHA-256 match, <30,000,000 B, 0 ConvInteger, 0 MatMulNBits, 0 SGM",
+          "observed": "mb=20.07 ops=2037 ConvInt=0 NB=0 SGM=0 sha_ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "sidecar_shobdo-voice-v0.1.json",
+          "attack_class": "sidecar_sha256_and_size",
+          "input_preview": "shobdo-voice-v0.1.json",
+          "expected_invariant": "Exact bytes & SHA-256 match manifest.v2.json",
+          "observed": "bytes=922 size_ok=True sha_ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "onnx_shobdo-voice-v0.1.onnx",
+          "attack_class": "onnx_sha256_size_and_ops",
+          "input_preview": "shobdo-voice-v0.1.onnx",
+          "expected_invariant": "SHA-256 match, <30,000,000 B, 0 ConvInteger, 0 MatMulNBits, 0 SGM",
+          "observed": "mb=22.55 ops=2546 ConvInt=0 NB=0 SGM=0 sha_ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "sidecar_shobdo-voice-v2-lite-int8.json",
+          "attack_class": "sidecar_sha256_and_size",
+          "input_preview": "shobdo-voice-v2-lite-int8.json",
+          "expected_invariant": "Exact bytes & SHA-256 match manifest.v2.json",
+          "observed": "bytes=1694 size_ok=True sha_ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "onnx_shobdo-voice-v2-lite-int8.onnx",
+          "attack_class": "onnx_sha256_size_and_ops",
+          "input_preview": "shobdo-voice-v2-lite-int8.onnx",
+          "expected_invariant": "SHA-256 match, <30,000,000 B, 0 ConvInteger, 0 MatMulNBits, 0 SGM",
+          "observed": "mb=9.13 ops=2297 ConvInt=0 NB=0 SGM=0 sha_ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "sidecar_shobdo-voice-v2-pro-int8.json",
+          "attack_class": "sidecar_sha256_and_size",
+          "input_preview": "shobdo-voice-v2-pro-int8.json",
+          "expected_invariant": "Exact bytes & SHA-256 match manifest.v2.json",
+          "observed": "bytes=1692 size_ok=True sha_ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "onnx_shobdo-voice-v2-pro-int8.onnx",
+          "attack_class": "onnx_sha256_size_and_ops",
+          "input_preview": "shobdo-voice-v2-pro-int8.onnx",
+          "expected_invariant": "SHA-256 match, <30,000,000 B, 0 ConvInteger, 0 MatMulNBits, 0 SGM",
+          "observed": "mb=9.95 ops=2833 ConvInt=0 NB=0 SGM=0 sha_ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "frontend_fingerprint_parity",
+          "attack_class": "frontend_fingerprint_lock",
+          "input_preview": "Voice v2 + Sense v2 sidecars",
+          "expected_invariant": "Sidecar frontend_fingerprint matches runtime SHA-256 lock",
+          "observed": "shobdo-voice-v2-lite-int8.json:True, shobdo-voice-v2-pro-int8.json:True, shobdo-sense-meta.json:True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "frozen_blocklist_integrity",
+          "attack_class": "antileak_blocklist_check",
+          "input_preview": "eval/frozen_blocklist.json",
+          "expected_invariant": "Valid schema_version=1 blocklist with >=353 salted SHA-256 hashes",
+          "observed": "sets=6 salted_hashes=353",
+          "passed": true,
+          "advisory": null
+        }
+      ],
+      "metrics": {
+        "verified_manifest_files": 17,
+        "manifest_entries_total": 17,
+        "required_v1_files_total": 13,
+        "required_v1_files_verified": 13,
+        "optional_legacy_present": [
+          "shobdo-voice-lite-v0.1.json",
+          "shobdo-voice-lite-v0.1.onnx",
+          "shobdo-voice-v0.1.json",
+          "shobdo-voice-v0.1.onnx"
+        ],
+        "optional_legacy_absent": [],
+        "shipped_v1_onnx_count": 7,
+        "shipped_v1_metadata_count": 6,
+        "max_onnx_mb": 26.97,
+        "total_conv_integer": 0,
+        "onnx_shards": {
+          "shobdo-ear-fc22-int8.onnx": {
+            "bytes": 23306086,
+            "mb": 23.31,
+            "sha256_prefix": "67e1f130f4417a85",
+            "graph_found": true,
+            "op_count": 2802,
+            "conv_integer_count": 0,
+            "matmul_nbits_count": 0,
+            "sgm_node_count": 0
+          },
+          "shobdo-read-det-int8.onnx": {
+            "bytes": 1505779,
+            "mb": 1.51,
+            "sha256_prefix": "62b66c7526c63253",
+            "graph_found": true,
+            "op_count": 105,
+            "conv_integer_count": 0,
+            "matmul_nbits_count": 0,
+            "sgm_node_count": 0
+          },
+          "shobdo-read-rec-int8.onnx": {
+            "bytes": 4688969,
+            "mb": 4.69,
+            "sha256_prefix": "79b642540b5da74a",
+            "graph_found": true,
+            "op_count": 341,
+            "conv_integer_count": 0,
+            "matmul_nbits_count": 0,
+            "sgm_node_count": 0
+          },
+          "shobdo-sense-decoder-int8.onnx": {
+            "bytes": 26973260,
+            "mb": 26.97,
+            "sha256_prefix": "5967d669c41f941a",
+            "graph_found": true,
+            "op_count": 2287,
+            "conv_integer_count": 0,
+            "matmul_nbits_count": 0,
+            "sgm_node_count": 0
+          },
+          "shobdo-sense-encoder-int8.onnx": {
+            "bytes": 21157960,
+            "mb": 21.16,
+            "sha256_prefix": "50a59fad971c9550",
+            "graph_found": true,
+            "op_count": 4770,
+            "conv_integer_count": 0,
+            "matmul_nbits_count": 0,
+            "sgm_node_count": 0
+          },
+          "shobdo-voice-lite-v0.1.onnx": {
+            "bytes": 20070891,
+            "mb": 20.07,
+            "sha256_prefix": "2678eba9a9b001fa",
+            "graph_found": true,
+            "op_count": 2037,
+            "conv_integer_count": 0,
+            "matmul_nbits_count": 0,
+            "sgm_node_count": 0
+          },
+          "shobdo-voice-v0.1.onnx": {
+            "bytes": 22549382,
+            "mb": 22.55,
+            "sha256_prefix": "9c2fa63905a434b3",
+            "graph_found": true,
+            "op_count": 2546,
+            "conv_integer_count": 0,
+            "matmul_nbits_count": 0,
+            "sgm_node_count": 0
+          },
+          "shobdo-voice-v2-lite-int8.onnx": {
+            "bytes": 9130998,
+            "mb": 9.13,
+            "sha256_prefix": "2946f113640dabec",
+            "graph_found": true,
+            "op_count": 2297,
+            "conv_integer_count": 0,
+            "matmul_nbits_count": 0,
+            "sgm_node_count": 0
+          },
+          "shobdo-voice-v2-pro-int8.onnx": {
+            "bytes": 9947394,
+            "mb": 9.95,
+            "sha256_prefix": "6906382c533032c4",
+            "graph_found": true,
+            "op_count": 2833,
+            "conv_integer_count": 0,
+            "matmul_nbits_count": 0,
+            "sgm_node_count": 0
+          }
+        }
+      }
+    }
+  }
+}

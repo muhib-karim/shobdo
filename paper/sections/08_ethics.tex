@@ -1,0 +1,10 @@
+\section{Clean-Room Licensing, Privacy, and Ethical Considerations}
+\label{sec:ethics}
+\paragraph{Clean-Room Apache-2.0 Supply Chain.}
+Many widely used Bangla NLP and speech resources carry viral copyleft (\texttt{CC-BY-SA-4.0}: OpenSLR 53/37/104, Wikipedia, Dakshina, FLORES, BSTD) or non-commercial (\texttt{CC-BY-NC}: Samanantar, BanglaT5, NLLB-200, IndicSTR12) terms that legally contaminate commercial or Apache-2.0 derivative weights. Shobdo enforces machine-checked provenance via \texttt{data/provenance\_registry.json} and an AST scanner (\texttt{scripts/verify\_provenance.py}) that inspects every training and data-fetching script in CI, strictly allowlisting \texttt{Apache-2.0}, \texttt{MIT}, \texttt{BSD-3-Clause}, \texttt{CC0-1.0}, \texttt{CC-BY-4.0}, and \texttt{SIL OFL 1.1} (for rendered font glyphs) while hard-blocking copyleft, non-commercial, and custom-TOS teachers.
+
+\paragraph{Privacy by Construction and Dialect Equity.}
+Because Voice, Sense, Ear, and Read run entirely on local device hardware with zero telemetry endpoints, sensitive personal dictation, private medical or financial documents scanned via OCR, and regional dialect speech never leave the user's machine. Explicitly supporting Bangladeshi (\texttt{bn-BD}) alongside Indian (\texttt{bn-IN}) studio voices and five Bangladeshi regional dialects (\texttt{Sylhet}, \texttt{Chittagong}, \texttt{Noakhali}, \texttt{Barishal}, \texttt{Mymensingh}) counters historical under-representation of non-standard Bengali varieties in speech and text technology.
+
+\paragraph{Dual-Use Safeguards.}
+Shobdo Voice ships a fixed set of curated studio voices without arbitrary zero-shot speaker-cloning embeddings, mitigating unauthorized voice impersonation while preserving expressive accessibility, literacy, and assistive narration applications.

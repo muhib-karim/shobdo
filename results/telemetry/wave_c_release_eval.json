@@ -1,0 +1,552 @@
+{
+  "wave": "wave_c_zeroshot_crossmodal",
+  "schema_version": 2,
+  "elapsed_s": 478.8,
+  "models_dir": "/content/shobdo/wave_c_eval/models",
+  "model_sources": {
+    "web_models_copied": [
+      "shobdo-ear-fc22-int8.onnx",
+      "shobdo-ear-meta.json",
+      "shobdo-read-det-int8.onnx",
+      "shobdo-read-meta.json",
+      "shobdo-read-rec-int8.onnx",
+      "shobdo-sense-decoder-int8.onnx",
+      "shobdo-sense-encoder-int8.onnx",
+      "shobdo-sense-meta.json",
+      "shobdo-sense-tokenizer.json",
+      "shobdo-voice-v2-lite-int8.json",
+      "shobdo-voice-v2-lite-int8.onnx",
+      "shobdo-voice-v2-pro-int8.json",
+      "shobdo-voice-v2-pro-int8.onnx"
+    ],
+    "telemetry_bundles_extracted": [],
+    "uploaded_models_copied": [],
+    "bundles_extracted": [],
+    "explicit_models_copied": []
+  },
+  "rambler_blocklist_audit": {
+    "blocklist_path": "/content/shobdo/repo/eval/frozen_blocklist.json",
+    "blocklist_present": true,
+    "blocklist_schema_version": 1,
+    "blocklist_hashes": 353,
+    "eval_rows_checked": 0,
+    "eval_rows_protected_by_blocklist": 0,
+    "train_overlap_violations": 0,
+    "telemetry_leakage_violations": 0,
+    "zero_overlap_verified": true
+  },
+  "rambler_zero_shot_greedy": {},
+  "rambler_zero_shot_beam4": {},
+  "cross_modal_ear_to_sense": {
+    "subakko_bd_test": {
+      "before": {
+        "n": 150,
+        "cer_pct": 15.71,
+        "wer_pct": 43.65,
+        "exact_pct": 0.67,
+        "chrf2": 68.75
+      },
+      "after_sense_fix": {
+        "n": 150,
+        "cer_pct": 20.57,
+        "wer_pct": 50.46,
+        "exact_pct": 0.0,
+        "chrf2": 63.74
+      },
+      "delta_cer_pct": 4.86,
+      "delta_wer_pct": 6.81,
+      "route_mode_counts": {
+        "<fix>": 150
+      },
+      "ear_ms_per_utt": 601.26,
+      "sense_ms_per_utt": 770.37,
+      "combined_ms_per_utt": 1371.63,
+      "ear_rtf": 0.0579,
+      "combined_rtf": 0.1321,
+      "total_audio_s": 1557.84,
+      "examples": [
+        {
+          "ref": "ঊনিশ শতকে সুতিবস্ত্রের প্রধানত বিলাতি থান কাপড়ের ব্যবসাকেন্দ্র হিসেবে পানাম নগরের অভ্যুদয়ের ফলে সোনারগাঁও বাণিজ্য ক্ষেত্রে কিছুটা প্রাধান্য লাভ করে",
+          "ear_raw": "১৯তদিস্ত্রে প্রধানত বিলাতি কাের ব্যবসা কেন্দ্র হিসেবে পানামনগরের অভুদয়ের ফলে সোনারগাঁও বা বাণিজ্য্য ক্ষেত্রে কিছুটাাধান্য লাভ করে",
+          "routed_mode": "<fix>",
+          "sense_fixed": "১৯তদিস্ত্রে প্রধানত বিলাতি কাের ব্যবসা কেন্দ্র হিসেবে পানমনগরের অবুদয়ের ফলে সোনারগাঁও বা বাণিজ্য ক্ষেত্রে কিছুটাধাধান্ন লাভ করে।"
+        },
+        {
+          "ref": "রোগ যদি ধরতে চাও রোগীর ইতিহাস জেনে নাও তাতে কিছু তথ্য নাও সেই মত পথ্য দাও ডাক্তার কি করে জানব স্যার রোগী কোন কথাই বলে না",
+          "ear_raw": "রোগ যদিটি ধরতে চাও রোগীর ইতিহাস জেনে না তাতে কিছু তথ্যনাও সেই মত পথ দাও ডাক্তার কী করে জানব স্যার হ রগ রোগী কোনো কথাই বলে না",
+          "routed_mode": "<fix>",
+          "sense_fixed": "রোগ যদিটি ধরতে চাও রোগীর ইতিহাস জেনে না তাতে কিছু তথ্যনাও সেই মত পথ দাও ডাক্তার কী করে জানব স্যার হ রোগ রোগী কোনো কথাই বলে না।"
+        },
+        {
+          "ref": "‘আমাদের রেডিও কি আর শোনার উপায় আছে এই নাও বাবার পঁচিশ টাকা দলের প্রধান এমন ভাব করল যে সে খুবই অপমানিত হয়েছে মুখ বেঁকিয়ে বলল স্যার বুঝি ভিক্ষা দিচ্ছেন",
+          "ear_raw": "আমাদের রে এদের আমাদের রেদিন ক কিশনার উপায় আছে এওবার প্রতিষ্ঠান দলের প্রধান এমন ক্য যে সে খুবইবনিত হয়েছে মোকিয়েবেন বলল সার্বু বুঝিক ভিকাছেন",
+          "routed_mode": "<fix>",
+          "sense_fixed": "আমাদের রে এদের আমাদের রেদিন কেশন কেশনার উপায় আছে এওবার প্রতিষ্ঠান দলের প্রধান এমন দ্য যে সে খুবইবনিত হয়েছে মোকিয়েবেন বলল সার্বু বুঝিক ভিকাছেন।"
+        },
+        {
+          "ref": "তোমার খালা হয় না কিন্তু ততক্ষণে ওর মাথায় ব্যাপারটা ঢুকে গেছে কাজেই সে হাত পা ছুড়ে বিকট চিৎকার শুরু করেছে",
+          "ear_raw": "তোমার খা হয় না কিন্তু ততক্ষণে অর মা মাথায় ব্যাপারটা ঢুকে গেছে কাজেই সে হাত পা ছড়ে বিকট চিৎকার শুরু করেছে",
+          "routed_mode": "<fix>",
+          "sense_fixed": "তোমার খা হয় না কিন্তু ততক্ষণে অর মা মাথায় ব্যাপারটা ঢুকে গেছে কাজেই সে হাত পাড়ে বিকট চিৎকার শুরু করেছে।"
+        },
+        {
+          "ref": "ডক্টর অব লিটারেচার ডিগ্রি প্রদান করা হয় সম্মানসূচক ডিগ্রিপ্রাপ্তদের মধ্যে বিশেষভাবে উল্লেখযোগ্য হলেন বিশ্বকবি রবীন্দ্রনাথ ঠাকুর",
+          "ear_raw": "ট. অব্লিটারেচগ্রি প্রদান করা হয়্মান সুসূচকগ্রি প্রাপ্তদের মধ্যে বিশেষভাবে উল্লেখযোগ্য হলেন বিশ্বকাপবি রবীন্দ্রনাথ ঠাকুর",
+          "routed_mode": "<fix>",
+          "sense_fixed": "টবলিটারেচগ্রি প্রদান করা হয়মান সুূূকগ্রি প্রাপ্তদের মধ্যে বিশেষভাবে উল্লেখযোগ্য হলেন বিশ্বকাপবি রবীন্দ্রনাথ রৌণদ্রনাথ থাকুর।"
+        },
+        {
+          "ref": "এমনকি এও শোনা যাচ্ছিল আদিত্যর সঙ্গে রানির ঘনিষ্ঠতার জন্যই নাকি অভিষেক বচ্চনের বিয়েতে আমন্ত্রিত হননি রানি",
+          "ear_raw": "এমনকি এও সোনাচ্ছিল আদিত্ব তো সঙ্গে রাীরর ঘনিষ্ঠ তারর জন্যই নাকি অভিষে বচ্চের বি বিয়েতে আমন্ত্রিত হননি রানিী",
+          "routed_mode": "<fix>",
+          "sense_fixed": "এমনকি এও সোনাচ্ছিল আদিত্ব তো সঙ্গে রারর ঘনিষ্ঠ তাঁর জন্যই নাকি অভিষেকের বি বিয়েতে আমন্ত্রিত হননি রানী।"
+        },
+        {
+          "ref": "হ্যারি ও মেগান এ জন্য সাতটি দাতব্য পতিষ্ঠান বাছাই করেছেন এই সংস্থাগুলো নারীর ক্ষমতায়ন এইচআইভি পরিবেশ ও ঘরহীন মানুষদের নিয়ে কাজ করে বিয়ের ভোজ",
+          "ear_raw": "হ হ্যারি ওম মেগানে জন্য সাতটি দাতন প্রতিষ্ঠা বাছাাই করেছেন এই সংস্থাগুলো নারীর ক্ষমতায়ন এই যাভি পরিবেশ ও ঘণনী মানুষদের নিয়ে কাজ করেন বিয়ের ভোজ",
+          "routed_mode": "<fix>",
+          "sense_fixed": "হ্যারি ওম মেগানে জন্য সাতটি দান প্রতিষ্ঠান বাছাই করেছেন এই সংস্থাগুলো নারীর ক্ষমতায়ন এই যভি পরিবেশ ও ঘণী মানুষের নিয়ে কাজ করেন বিয়ের ভোজ।"
+        },
+        {
+          "ref": "গ্লাসের উপর একটা কার্ড রেখে কার্ডের উপর একটা ধাতব মুদ্রা রেখে কার্ডটিকে টোকা দিয়ে সরিয়ে দাও মুদ্রাটি গ্লাসের ভেতর পড়বে কেন",
+          "ear_raw": "গ্লাসের উপর একটা কারডে রেখে কার্ডর উপরেরতেধাতব মুদ্র রেখে কাটিকেটোকা দিয়ে সরিয়ে দাও মুদ্টি গ্লাসের ভেতর পড়বে কেন",
+          "routed_mode": "<fix>",
+          "sense_fixed": "গ্লাসের উপর একটা কারডে রেখে কার্ডর উপরেরতেধাতব মুদ্রা রেখে কাটাকেটোকা দিয়ে সরিয়ে দাও মুস্তি গ্লাসের ভেতর পড়বে কেন।"
+        }
+      ]
+    },
+    "fleurs_bn_test": {
+      "before": {
+        "n": 150,
+        "cer_pct": 46.85,
+        "wer_pct": 76.91,
+        "exact_pct": 0.0,
+        "chrf2": 35.55
+      },
+      "after_sense_fix": {
+        "n": 150,
+        "cer_pct": 48.76,
+        "wer_pct": 77.88,
+        "exact_pct": 0.0,
+        "chrf2": 34.35
+      },
+      "delta_cer_pct": 1.91,
+      "delta_wer_pct": 0.97,
+      "route_mode_counts": {
+        "<fix>": 150
+      },
+      "ear_ms_per_utt": 636.73,
+      "sense_ms_per_utt": 516.03,
+      "combined_ms_per_utt": 1152.75,
+      "ear_rtf": 0.0561,
+      "combined_rtf": 0.1016,
+      "total_audio_s": 1702.32,
+      "examples": [
+        {
+          "ref": "একজন শুধুমাত্র আশ্চর্য হতে পারে এই ভেবে যে যখন নতুন কিছু আসে তখন কী-বোর্ড কীরকম হবে",
+          "ear_raw": "শ নতুন আছে কক",
+          "routed_mode": "<fix>",
+          "sense_fixed": "শন নতুন আছেক"
+        },
+        {
+          "ref": "হাইতিয়ান ইনস্টিটিউট ফর জাস্টিস অ্যান্ড ডেমোক্রেসি এর স্বতন্ত্র সমীক্ষাতে উল্লেখ করা হয়েছে যে নেপালি জাতিসংঘের শান্তিরক্ষা বাহিনী অজান্তেই হাইতিতে এই রোগটি নিয়ে এসেছিল",
+          "ear_raw": "হাইতিয়ান ইনস্টিটিউটফ জাসিস অ্যান্ড ডেমোক্রেস এর সমক্ষাতে উল্লেখ করা হয়েছে যেপালি জাতীয়তিসংঘের শান্তি রক্ষা বাহিনী অজাই হাইটিতে এই রোগটি নিয়েছিল",
+          "routed_mode": "<fix>",
+          "sense_fixed": "হাইতিয়ান ইনস্টটিটফ জাসিস অ্যান্ড ডেমোক্রেস এর সমক্ষাতে উল্লেখ করা হয়েছে যেপালি জাতীয়তিসংঘের শান্তি রক্ষা বাহিনী অজাই হেঁটেতে এই রোগটি নিয়েছিল।"
+        },
+        {
+          "ref": "দুটি পয়েন্টের মাঝে দুজন ড্রাইভার এবং তাদের যানের মধ্যে যে চলন ও কথাবার্তা চলে সেই বিদ্যাকেই ট্রাফিক ফ্লো বলে",
+          "ear_raw": "টি পয়েন্টের মাঝে দুজন রাাই বা এবং তাদের জানের মধ্যে যে চলন ও কথাবাতা চলে সেই বিদ্যাকে ট্রাম্পট্রাফিকক্ষ বলে",
+          "routed_mode": "<fix>",
+          "sense_fixed": "টি পয়েন্টের মাঝে দুজন রাই বা এবং তাদের জানার মধ্যে যে চলন ও কথাবাতা চলে সেই বিদ্যাকে ট্রাম্পট্রাফকক্ষ বলে।"
+        },
+        {
+          "ref": "পুলিশ সুপার চন্দ্র শেখর সোলঙ্কি জানিয়েছিলেন অভিযুক্তরা মুখ ঢাকা অবস্থায় আদালতে হাজির হয়েছিল",
+          "ear_raw": "সুর চলন্দ্র শিক্ষকরসোলসটি জানিয়ে সিলে ও অভিযোগথা অবস্থাায় আদালতকে হাজি রসি",
+          "routed_mode": "<fix>",
+          "sense_fixed": "সুর চলচ্চিত্র শিক্ষকসসটি জানিয়ে মিলে ও অভিযোগথা অবস্থায় আদালতকে হাজি রসি।"
+        },
+        {
+          "ref": "জাপানের পারমানবিক সংস্থার সূত্রে জানা গিয়েছে প্ল্যান্টটিতে তেজস্ক্রিয় সিজিয়াম এবং আয়োডিন চিহ্নিত করা হয়েছে",
+          "ear_raw": "জাতীয়পানের পার সংস্থা শক্তিই জানা গিয়েছে লাটিতেসিত",
+          "routed_mode": "<fix>",
+          "sense_fixed": "জাতীয়পানের পার সংস্থা শক্তিই জানা গিয়েছে লাটিতেসিত।"
+        },
+        {
+          "ref": "বার্সেলোনার সরকারী ভাষা হলো কাতালান এবং স্প্যানিশ প্রায় অর্ধেক জনগোষ্ঠী কাতালান ভাষায় কথা বলে থাকে বহু সংখ্যক মানুষ এই ভাষা বোঝে এবং কার্যত সবাই স্প্যানিশ ভাষা জানে",
+          "ear_raw": "ফার ফাকা লা লাছাই কথালেচ এবং কা ফাই",
+          "routed_mode": "<fix>",
+          "sense_fixed": "ফার ফাঁকা লা লাছাই কথালেচ এবং কা পাই।"
+        },
+        {
+          "ref": "আনুষ্ঠানিকভাবে ফকল্যান্ডস এর মুদ্রা হল ফকল্যান্ড পাউন্ড এফকেপি যার মান 1 ব্রিটিশ পাউন্ড জিবিপি এর সমান।",
+          "ear_raw": "ভাবে খলা খ যা",
+          "routed_mode": "<fix>",
+          "sense_fixed": "ভাবে খোলা খ যা"
+        },
+        {
+          "ref": "\"তিনি আরো যোগ করেন \"যা তাদের উন্নয়নের স্তর দায়িত্ব এবং সক্ষমতার সীমা ছাড়িয়ে যায় সেইসব বিষয়ে তাদের বাধ্য করা উচিৎ না।\"\"",
+          "ear_raw": "যাতাদেরন্ননেস্তরই দায়িত্ব তো এবং শা্যমতা শ্রম ছড়িয়েিয়ে যাই সেই সব বিশায় তাদের বাধ্যা করা আছেতে",
+          "routed_mode": "<fix>",
+          "sense_fixed": "যাতাদেরন্ননেস্তরই দায়িত্ব তো এবং শামমতা শ্রম ছড়িয়েয়ে যাই সেই সব বিশালয় তাদের বাধ্য করা আছেতে।"
+        }
+      ]
+    }
+  },
+  "cross_modal_read_to_sense": {
+    "printed_multifont": {
+      "before": {
+        "n": 200,
+        "cer_pct": 2.16,
+        "wer_pct": 6.72,
+        "exact_pct": 67.0,
+        "chrf2": 94.67
+      },
+      "after_sense_fix": {
+        "n": 200,
+        "cer_pct": 3.03,
+        "wer_pct": 7.01,
+        "exact_pct": 65.5,
+        "chrf2": 93.99
+      },
+      "delta_cer_pct": 0.87,
+      "delta_wer_pct": 0.29,
+      "conf_threshold": 0.92,
+      "mean_conf": 0.9531,
+      "routed_count": 16,
+      "bypassed_count": 184,
+      "bypass_rate_pct": 92.0,
+      "read_ms_per_line": 27.37,
+      "sense_ms_per_routed_line": 334.21,
+      "total_ms_per_line": 54.11,
+      "examples": [
+        {
+          "ref": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
+          "read_raw": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
+          "conf": 0.9666,
+          "routed": false,
+          "sense_fixed": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো ."
+        },
+        {
+          "ref": "টেস্ট করে দেখবো",
+          "read_raw": "টেস্ট করে দেখবো",
+          "conf": 0.9624,
+          "routed": false,
+          "sense_fixed": "টেস্ট করে দেখবো"
+        },
+        {
+          "ref": "থ্যাংকস @ইউসার",
+          "read_raw": "থ্যাংকস @ইউসার",
+          "conf": 0.9952,
+          "routed": false,
+          "sense_fixed": "থ্যাংকস @ইউসার"
+        },
+        {
+          "ref": "ভাই জিপি এর একটা দেন প্লিজ যেন সবার চলে",
+          "read_raw": "ভাই জিপি এর একটা দেন প্লিজ যেন সবার চলে",
+          "conf": 0.9716,
+          "routed": false,
+          "sense_fixed": "ভাই জিপি এর একটা দেন প্লিজ যেন সবার চলে"
+        },
+        {
+          "ref": "খুব ই খারাপ ব্যাপার টা .",
+          "read_raw": "খুব ই খারাপ ব্যাপার টা ..",
+          "conf": 0.9567,
+          "routed": false,
+          "sense_fixed": "খুব ই খারাপ ব্যাপার টা .."
+        },
+        {
+          "ref": "কেউ কি ওয়াল্টন ফ্রিমো এফ ৬ ইউস করেন",
+          "read_raw": "কেউ কি ওয়াল্টন ফ্রিমো এফ ৬ ইউস করেন",
+          "conf": 0.9472,
+          "routed": false,
+          "sense_fixed": "কেউ কি ওয়াল্টন ফ্রিমো এফ ৬ ইউস করেন"
+        },
+        {
+          "ref": "নেক্সট প্রমাণ বিডি আই এক্স এর এখনো নিজের বলা দাবি করবেন।",
+          "read_raw": "নেক্সট প্রমাণ বিডি আই এক্স এর এখনো নিজের বলা দাবি করবেন।",
+          "conf": 0.9772,
+          "routed": false,
+          "sense_fixed": "নেক্সট প্রমাণ বিডি আই এক্স এর এখনো নিজের বলা দাবি করবেন।"
+        },
+        {
+          "ref": "এফবি তে আসেন আমারও নোকিয়া ই৫২",
+          "read_raw": "এফবি তে আসেন আমারও নোকিয়া ই৫২",
+          "conf": 0.983,
+          "routed": false,
+          "sense_fixed": "এফবি তে আসেন আমারও নোকিয়া ই৫২"
+        }
+      ]
+    },
+    "bengali_ocr_synthetic_test": {
+      "before": {
+        "n": 200,
+        "cer_pct": 5.05,
+        "wer_pct": 17.83,
+        "exact_pct": 77.5,
+        "chrf2": 87.09
+      },
+      "after_sense_fix": {
+        "n": 200,
+        "cer_pct": 6.47,
+        "wer_pct": 21.32,
+        "exact_pct": 73.5,
+        "chrf2": 84.37
+      },
+      "delta_cer_pct": 1.42,
+      "delta_wer_pct": 3.49,
+      "conf_threshold": 0.92,
+      "mean_conf": 0.9481,
+      "routed_count": 48,
+      "bypassed_count": 152,
+      "bypass_rate_pct": 76.0,
+      "read_ms_per_line": 17.88,
+      "sense_ms_per_routed_line": 202.08,
+      "total_ms_per_line": 66.38,
+      "examples": [
+        {
+          "ref": "আন্তর্জাতিক রেকর্ড",
+          "read_raw": "আন্তর্জাতিক রেকর্ড",
+          "conf": 0.9665,
+          "routed": false,
+          "sense_fixed": "আন্তর্জাতিক রেকর্ড"
+        },
+        {
+          "ref": "সিরিলিক",
+          "read_raw": "সিরিলিক",
+          "conf": 0.9884,
+          "routed": false,
+          "sense_fixed": "সিরিলিক"
+        },
+        {
+          "ref": "ভগবান",
+          "read_raw": "ভগবান",
+          "conf": 0.8891,
+          "routed": true,
+          "sense_fixed": "ভগবান"
+        },
+        {
+          "ref": "আত্মজীবনী",
+          "read_raw": "আহ্রজীবনী",
+          "conf": 0.7782,
+          "routed": true,
+          "sense_fixed": "আহরজীবনী"
+        },
+        {
+          "ref": "বিরত থাকা",
+          "read_raw": "বিরত থাকা",
+          "conf": 0.905,
+          "routed": true,
+          "sense_fixed": "বিরত থাকা"
+        },
+        {
+          "ref": "গুরুতর",
+          "read_raw": "গুরুতর",
+          "conf": 0.9911,
+          "routed": false,
+          "sense_fixed": "গুরুতর"
+        },
+        {
+          "ref": "হজম করা",
+          "read_raw": "হজম করা",
+          "conf": 0.9975,
+          "routed": false,
+          "sense_fixed": "হজম করা"
+        },
+        {
+          "ref": "রসিদ",
+          "read_raw": "রসিদ",
+          "conf": 0.9997,
+          "routed": false,
+          "sense_fixed": "রসিদ"
+        }
+      ]
+    }
+  },
+  "four_modality_smoke_latency": {
+    "onnx_audit": {
+      "files": {
+        "shobdo-ear-fc22-int8.onnx": {
+          "size_bytes": 23305558,
+          "size_mb": 23.31,
+          "under_30mb": true,
+          "op_count": 2802,
+          "conv_integer_count": 0,
+          "matmul_nbits_count": 0,
+          "sgm_node_count": 0
+        },
+        "shobdo-read-det-int8.onnx": {
+          "size_bytes": 1505779,
+          "size_mb": 1.51,
+          "under_30mb": true,
+          "op_count": 105,
+          "conv_integer_count": 0,
+          "matmul_nbits_count": 0,
+          "sgm_node_count": 0
+        },
+        "shobdo-read-rec-int8.onnx": {
+          "size_bytes": 4688968,
+          "size_mb": 4.69,
+          "under_30mb": true,
+          "op_count": 341,
+          "conv_integer_count": 0,
+          "matmul_nbits_count": 0,
+          "sgm_node_count": 0
+        },
+        "shobdo-sense-decoder-int8.onnx": {
+          "size_bytes": 26973260,
+          "size_mb": 26.97,
+          "under_30mb": true,
+          "op_count": 2287,
+          "conv_integer_count": 0,
+          "matmul_nbits_count": 0,
+          "sgm_node_count": 0
+        },
+        "shobdo-sense-encoder-int8.onnx": {
+          "size_bytes": 21157960,
+          "size_mb": 21.16,
+          "under_30mb": true,
+          "op_count": 4770,
+          "conv_integer_count": 0,
+          "matmul_nbits_count": 0,
+          "sgm_node_count": 0
+        },
+        "shobdo-voice-v2-lite-int8.onnx": {
+          "size_bytes": 9130998,
+          "size_mb": 9.13,
+          "under_30mb": true,
+          "op_count": 2297,
+          "conv_integer_count": 0,
+          "matmul_nbits_count": 0,
+          "sgm_node_count": 0
+        },
+        "shobdo-voice-v2-pro-int8.onnx": {
+          "size_bytes": 9947394,
+          "size_mb": 9.95,
+          "under_30mb": true,
+          "op_count": 2833,
+          "conv_integer_count": 0,
+          "matmul_nbits_count": 0,
+          "sgm_node_count": 0
+        }
+      },
+      "file_count": 7,
+      "max_file_bytes": 26973260,
+      "max_file_mb": 26.97,
+      "all_files_under_30mb": true,
+      "total_conv_integer": 0,
+      "zero_conv_integer": true
+    },
+    "voice": {
+      "voice_v2_lite": {
+        "file": "shobdo-voice-v2-lite-int8.onnx",
+        "size_mb": 9.13,
+        "symbol_schema": 2,
+        "voices_verified": {
+          "in_female": true,
+          "in_male": true,
+          "bd_female": true,
+          "bd_male": true
+        },
+        "cpu_1t_rtf_x": 34.96,
+        "cpu_1t_inv_rtf": 0.0286,
+        "mean_latency_ms": 115.11,
+        "smoke_ok": true
+      },
+      "voice_v2_pro": {
+        "file": "shobdo-voice-v2-pro-int8.onnx",
+        "size_mb": 9.95,
+        "symbol_schema": 2,
+        "voices_verified": {
+          "in_female": true,
+          "in_male": true,
+          "bd_female": true,
+          "bd_male": true
+        },
+        "cpu_1t_rtf_x": 25.92,
+        "cpu_1t_inv_rtf": 0.0386,
+        "mean_latency_ms": 157.85,
+        "smoke_ok": true
+      }
+    },
+    "sense": {
+      "encoder_file": "shobdo-sense-encoder-int8.onnx",
+      "decoder_file": "shobdo-sense-decoder-int8.onnx",
+      "encoder_mb": 21.16,
+      "decoder_mb": 26.97,
+      "total_mb": 48.13,
+      "frontend_schema": 2,
+      "modes_smoke_tested": [
+        "<bn>",
+        "<mix>",
+        "<dialect>",
+        "<fix>",
+        "<roman>",
+        "<norm>",
+        "<g2p>",
+        "<en>",
+        "<register>",
+        "<punct>"
+      ],
+      "cpu_1t_tokens_per_sec": 59.6,
+      "mean_latency_ms": 192.86,
+      "per_mode_mean_ms": {
+        "<bn>": 122.19,
+        "<mix>": 196.69,
+        "<dialect>": 179.55,
+        "<fix>": 138.64,
+        "<roman>": 163.33,
+        "<norm>": 214.59,
+        "<g2p>": 347.8,
+        "<en>": 148.44,
+        "<register>": 192.09,
+        "<punct>": 225.3
+      },
+      "sample_outputs": {
+        "<bn>": "আমি বাংলায় গান গাই",
+        "<mix>": "কাল আমার office-এ meeting আছে।",
+        "<dialect>": "[Sylhet] তো কির নাম কি? | What is you do?",
+        "<fix>": "আমি আজ সকালে বাড়ি যাব।",
+        "<roman>": "আমি banaly gan গাই।",
+        "<norm>": "আজকে খরচ হয়েছে আট হাজার আটশো সাত টাকা পয়সা।",
+        "<g2p>": "< < < < <| b i n a n a n <sp> k a k a <sp> k a k a <sp> k a k a <sp>",
+        "<en>": "I go the song",
+        "<register>": "তাহারা বিদ্যালয়ে যেতেছে।",
+        "<punct>": "আমি কাল ঢাকা যাব তুমি কি যাবে?"
+      },
+      "smoke_ok": true
+    },
+    "ear": {
+      "file": "shobdo-ear-fc22-int8.onnx",
+      "size_mb": 23.31,
+      "cache_ram_mb": 1.01,
+      "cpu_1t_chunk_320ms_ms": 12.78,
+      "cpu_1t_rtf": 0.0399,
+      "transcribe_smoke_ok": true,
+      "smoke_ok": true
+    },
+    "read": {
+      "det_file": "shobdo-read-det-int8.onnx",
+      "rec_file": "shobdo-read-rec-int8.onnx",
+      "det_mb": 1.51,
+      "rec_mb": 4.69,
+      "total_mb": 6.19,
+      "cpu_1t_det_512_ms": 57.76,
+      "cpu_1t_rec_10lines_ms": 130.03,
+      "cpu_1t_page_10lines_total_ms": 187.78,
+      "read_image_smoke_ok": true,
+      "smoke_ok": true
+    },
+    "gates": {
+      "all_files_under_30mb": true,
+      "zero_conv_integer": true,
+      "all_four_modalities_smoke_ok": true
+    }
+  },
+  "gates": {
+    "all_onnx_under_30mb": true,
+    "zero_conv_integer": true,
+    "rambler_blocklist_zero_overlap": true,
+    "all_four_modalities_smoke_ok": true
+  }
+}

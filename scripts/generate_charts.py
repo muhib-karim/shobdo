@@ -9,7 +9,7 @@ from pathlib import Path
 PALETTE = {
     "bg": "#F8F9FA", "surface": "#FFFFFF", "subtle": "#F1F3F6", "border": "#DCE2EA", "grid": "#E2E8F0",
     "ink": "#0B132B", "muted": "#475569", "red": "#C81D25", "red_soft": "#E5989B", "green": "#0E6B50",
-    "green_soft": "#6EB29C", "ochre": "#9A5B13", "slate": "#475569",
+    "green_soft": "#6EB29C", "ochre": "#9A5B13", "slate": "#475569", "blue": "#1D4ED8",
 }
 PUBLISHED_BANGLAT5_CER = {"Chittagong": 20.4, "Noakhali": 18.6, "Sylhet": 17.2, "Barishal": 15.0, "Mymensingh": 8.2}
 _SANS, _MONO = "Plus Jakarta Sans, Inter, sans-serif", "ui-monospace, Menlo, monospace"
@@ -91,32 +91,62 @@ def _hbar_svg(out_path: Path, w: int, top: int, rh: int, left: int, rpad: int, b
 
 
 def build_architecture_svg(out_path: Path, metrics: dict | None = None) -> None:
-    v, s = (metrics or {}).get("voice") or {}, (metrics or {}).get("sense") or {}
+    m = metrics or {}
+    v, s = m.get("voice") or {}, m.get("sense") or {}
+    v2, s2, e1, r1 = m.get("voice_v2") or {}, m.get("sense_v2") or {}, m.get("ear_v1") or {}, m.get("read_v1") or {}
     v_mb, vl_meta = (v.get("onnx_export") or {}).get("size_mb"), (v.get("onnx_export_lite") or {})
     vl_mb, vl_p = vl_meta.get("size_mb"), vl_meta.get("params")
-    s_mb, s_p, scfg = (s.get("onnx_export") or {}).get("total_mb"), s.get("params"), s.get("config") or {}
+    v2_mb = ((v2.get("lite_v2") or {}).get("eval") or {}).get("onnx_safe_int8_mb") or (v2.get("voice_v2_verification") or {}).get("onnx_safe_int8_mb")
+    v2_pro_mb = ((v2.get("pro_a_sf_plus") or {}).get("eval") or {}).get("onnx_safe_int8_mb")
+    v2_lite_p = (v2.get("lite_v2") or {}).get("params") or ((v2.get("voice_v2_verification") or {}).get("params") or {}).get("lite_v2")
+    v2_pro_p = (v2.get("pro_a_sf_plus") or {}).get("params") or ((v2.get("voice_v2_verification") or {}).get("params") or {}).get("pro_a_sf_plus")
+    s_mb, s_p, scfg = (s.get("onnx_export") or {}).get("total_mb"), s.get("params"), (s2.get("config") or s.get("config") or {})
     enc_l, enc_k = scfg.get("enc_layers", 3), scfg.get("enc_loops", 4)
-    v_lbl = f"{v_mb} MB Full" + (f" / {vl_mb} MB Lite" if vl_mb else "") if v_mb else "~22.5 MB ONNX"
-    vl_plbl = f"{vl_p / 1e6:.2f}M" if vl_p else "3.94M"
-    s_plbl, s_mlbl = (f"{s_p / 1e6:.2f}M params" if s_p else "37.36M params"), (f"{s_mb} MB INT8 ONNX" if s_mb else "~39 MB INT8 ONNX")
+    v_lbl = f"{v2_mb} MB Lite / {v2_pro_mb} MB Pro INT8" if (v2_mb and v2_pro_mb) else (f"{v_mb} MB Full" + (f" / {vl_mb} MB Lite" if vl_mb else "") + (f" / {v2_mb} MB v2 INT8" if v2_mb else "") if v_mb else "~22.5 MB ONNX")
+    v_plbl = f"{v2_lite_p / 1e6:.2f}M Lite / {v2_pro_p / 1e6:.2f}M Pro" if (v2_lite_p and v2_pro_p) else f"4.53M Full / {vl_p / 1e6:.2f}M Lite" if vl_p else "4.53M Full / 3.94M Lite"
+    s2_exp = s2.get("export_pure_int8") or {}
+    s_p_use = s2.get("params") or s_p
+    s_mb_use = s2_exp.get("total_mb") or s_mb
+    s_plbl = f"{s_p_use / 1e6:.2f}M params" if s_p_use else "45.23M params"
+    s_mlbl = f"{s_mb_use} MB INT8 ONNX" if s_mb_use else "Pure-INT8 ONNX"
+    e_p, e_mb = e1.get("params"), (e1.get("onnx_export") or {}).get("size_mb")
+    e_plbl = f"{e_p / 1e6:.2f}M params" if e_p else "20.56M params"
+    e_mlbl = f"{e_mb} MB Selective INT8" if e_mb else "<25 MB Selective INT8"
+    r_det_p, r_rec_p, r_mb = r1.get("det_params"), r1.get("rec_params_with_sgm"), (r1.get("onnx_export") or {}).get("total_mb")
+    r_plbl = f"{(r_det_p + r_rec_p) / 1e6:.2f}M params" if (r_det_p and r_rec_p) else "2.86M params"
+    r_mlbl = f"{r_mb} MB total INT8" if r_mb else "<12 MB total INT8"
 
-    lines = _start(960, 396, "Shobdo two-model architecture running locally in browser WASM, Python, and Android",
-                   "Shobdo Architecture: Two Compact Bangla Models, Zero Server Calls",
-                   "Bit-for-bit verified Python and JavaScript front-ends powering ONNX Runtime in browsers, CLI, and Android.", tsz=18, tx=28, ty=38, sy=59)
+    lines = _start(960, 704, "Shobdo four-modality edge architecture running locally in browser WASM, Python, Node, and Android",
+                   "Shobdo Architecture: Four Compact Bangla Edge Models, Zero Server Calls",
+                   "Clean-room Apache-2.0 Voice, Sense, Ear ASR, and Read OCR running locally under 30 MB per ONNX shard.", tsz=18, tx=28, ty=38, sy=59)
     tracks = (
-        (80, 136, PALETTE["red"], f"1. Shobdo Voice (4.53M Full / {vl_plbl} Lite SE-FiLM, {v_lbl}, 24 kHz)", (
-            ("Bengali Script", "Schwa deletion, harmony,\nphala, Hayes-Lahiri weight"),
-            ("4L Encoder + Dur", "46 phonemes, articulatory\nseeded from tiny-voca"),
+        (80, 136, PALETTE["red"], f"1. Shobdo Voice v2.0 ({v_plbl} Safe-INT8, {v_lbl}, 24 kHz)", (
+            ("shobdo_norm + G2P", "10-stage normalizer,\nschwa, 67-sym v2 schema"),
+            ("4L Encoder + Dur", "Articulatory transplant\n+ multi-locale FiLM"),
             ("2L Prosody Stack", "Log F0, voicing logit,\nframe RMS energy"),
             ("5L Acoustic Stack", "Complex cepstra + noise\n(Lite prunes all 5 attns)"),
-            ("Source-Filter + Polish", "Band-limited pulse train +\n24 kHz Bangla DSP Polish"),
+            ("Source-Filter + Polish", "Band-limited pulse train\n+ 24 kHz DSP Polish"),
         )),
-        (234, 138, PALETTE["green"], f"2. Shobdo Sense ({s_plbl}, {s_mlbl} split <30 MB/file)", (
-            ("Unified Input + Tag", "<bn>, <mix>, <dialect>,\n<fix> + 20-dim features"),
-            (f"{enc_l}x{enc_k} Looped Encoder", f"{enc_l} unique layers x {enc_k} loops\n({enc_l * enc_k}-layer effective depth)"),
-            ("Cross-Attn K/V Cache", "Precomputed once per\nutterance in Encoder ONNX"),
-            ("8L Flan-T5 Decoder", "Warm-started KV-cached\n8,192 bilingual SPM vocab"),
-            ("SWA + R-Drop Output", "Standard Bangla, BN+EN,\n[Region] Std | English"),
+        (234, 136, PALETTE["green"], f"2. Shobdo Sense ({s_plbl}, {s_mlbl} split <30 MB/file, 10 modes)", (
+            ("10-Mode Tag + Feats", "<bn> <mix> <dialect> <fix>\n+ 6 v2 tags, 20-d feats"),
+            (f"{enc_l}x{enc_k} Looped Encoder", f"{enc_l} blocks x {enc_k} loops\n({enc_l * enc_k}L effective depth)"),
+            ("Loop-2 Region + K/V", "Auxiliary 5-region head\n+ precomputed cross K/V"),
+            ("8L Flan-T5 Decoder", "Warm-started KV-cached\n8,192 bilingual SPM"),
+            ("Beam-4 + Myers Stitch", "Native ONNX Beam-4,\nunbounded stream stitch"),
+        )),
+        (388, 136, PALETTE["ochre"], f"3. Shobdo Ear Streaming ASR (ShobdoEar-FC22, {e_plbl}, {e_mlbl}, 16 kHz)", (
+            ("16 kHz HTK Log-Mel", "Windowed-sinc FIR +\n80-bin causal frames"),
+            ("8x Causal DW Stem", "RMSNorm downsampling\nto 80 ms frame rate"),
+            ("14L FastConformer", "Pre-Norm Causal ALiBi,\n<2.1 MB rolling cache"),
+            ("SC-CTC (L5, L10)", "Self-conditioned CTC,\n1,025 BPE + <blank>"),
+            ("Sense <fix> Router", "0 ConvInteger ops +\nauto <fix>/<mix> route"),
+        )),
+        (542, 136, PALETTE["blue"], f"4. Shobdo Read Bangla OCR (DBNet-Lite + SVTR-LCNet, {r_plbl}, {r_mlbl})", (
+            ("Image / Canvas In", "16 MP / 10 MB guard +\nexact Py/JS parity"),
+            ("DBNet-Lite (512)", "Anisotropic unclipping\ny=1.9, x=1.4 for kars"),
+            ("H=48 Line Crops", "Aspect-preserving RGB\n[-1, 1] CHW tensor"),
+            ("SVTR-LCNet (0 SGM)", "5-stage CNN + 2L MHSA\nreorders visual-left kars"),
+            ("NFC Gate + <fix>", "188 NFC CTC symbols;\nconf <0.92 -> Sense"),
         )),
     )
     for ty, th, col, heading, boxes in tracks:

@@ -26,7 +26,8 @@ Shobdo (শব্দ) builds upon and credits the following open-source models, 
    - License: MIT
    - Used for: Sentence-level Romanized Bangla (Banglish) back-transliteration training and evaluation splits.
 
-7. **Vashantor (`Mukaffi28/Vashantor-A-Large-scale-Multilingual-Benchmark-Dataset`)**
+7. **Vashantor (`10.17632/bj5jgk878b.2` / `Mukaffi28/Vashantor-A-Large-scale-Multilingual-Benchmark-Dataset`, HF mirror `zmsali/bangla-dialect-normalization`)**
+   - License: CC-BY-4.0 (canonical Mendeley Data DOI `10.17632/bj5jgk878b.2`; HF mirror Apache-2.0)
    - Used for: Bangladeshi regional dialect (Chittagong, Noakhali, Sylhet, Barishal, Mymensingh) to Standard Bangla + English pairs.
 
 8. **wav2vec2-lv-60-espeak-cv-ft (`facebook/wav2vec2-lv-60-espeak-cv-ft`)** by Meta AI

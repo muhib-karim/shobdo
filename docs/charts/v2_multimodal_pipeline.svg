@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 500" role="img" aria-label="Shobdo v1.0 end-to-end local offline multimodal Speech-to-Speech and Document-to-Speech pipelines">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070B19"/>
+      <stop offset="52%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#132238"/>
+    </linearGradient>
+    <linearGradient id="frameGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#334155" stop-opacity="0.85"/>
+      <stop offset="50%" stop-color="#1E293B" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.35"/>
+    </linearGradient>
+    <pattern id="archGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1E2D47" stroke-width="0.75" opacity="0.48"/>
+      <circle cx="0" cy="0" r="1.1" fill="#334155" opacity="0.55"/>
+    </pattern>
+    <radialGradient id="orbCrimson" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#EF4444" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#EF4444" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orbEmerald" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orbAmber" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orbSapphire" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="matraGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#EF4444"/>
+      <stop offset="36%" stop-color="#F59E0B"/>
+      <stop offset="70%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#3B82F6"/>
+    </linearGradient>
+  </defs>
+  <rect width="1100" height="500" rx="16" fill="url(#bgGrad)"/>
+  <rect width="1100" height="500" rx="16" fill="url(#archGrid)"/>
+  <rect x="1.0" y="1.0" width="1098" height="498" rx="15" fill="none" stroke="url(#frameGrad)" stroke-width="1.5"/>
+  <circle cx="240" cy="140" r="200" fill="url(#orbAmber)"/>
+  <circle cx="880" cy="140" r="200" fill="url(#orbCrimson)"/>
+  <circle cx="280" cy="390" r="210" fill="url(#orbSapphire)"/>
+  <circle cx="760" cy="390" r="200" fill="url(#orbEmerald)"/>
+  <text x="28.0" y="34.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="19" font-weight="800" fill="#F8FAFC">Shobdo v1.0 End-to-End Local Multimodal Architecture</text>
+  <text x="28.0" y="55.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#94A3B8">Both offline Bangla chains verified via Wave C cross-modal telemetry · Zero cloud APIs · Every ONNX shard strictly &lt;30 MB</text>
+  <rect x="24.0" y="74.0" width="1052.0" height="138.0" rx="13" fill="#0D1629" stroke="#23324D" stroke-width="1.1" opacity="0.88"/>
+  <line x1="37.0" y1="75.0" x2="1063.0" y2="75.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.10"/>
+  <rect x="38.0" y="74.0" width="92.0" height="3.0" rx="1.5" fill="#F59E0B" opacity="0.95"/>
+  <text x="42.0" y="97.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11" font-weight="800" letter-spacing="0.9" fill="#FBBF24">LANE 1 · SPEECH-TO-DIALECT / REPAIR-TO-SPEECH</text>
+  <rect x="842.0" y="83.0" width="218.0" height="21.0" rx="10.5" fill="#10B981" opacity="0.22"/>
+  <rect x="842.0" y="83.0" width="218.0" height="21.0" rx="10.5" fill="none" stroke="#10B981" stroke-width="1" opacity="0.80"/>
+  <text x="951.0" y="97.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="700" fill="#34D399">EAR+SENSE 0.13x RTF · 0 LEAKAGE</text>
+  <rect x="40.0" y="112.0" width="116.0" height="86.0" rx="9" fill="#131F38" stroke="#FDE68A" stroke-width="1.25" opacity="0.96"/>
+  <rect x="50.0" y="112.0" width="52.2" height="3.0" rx="1.5" fill="#FDE68A"/>
+  <text x="51.0" y="133.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800" fill="#FDE68A">16 kHz Mic</text>
+  <text x="51.0" y="151.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">PCM 320 ms</text>
+  <text x="51.0" y="166.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#94A3B8">80-bin HTK Mel</text>
+  <text x="51.0" y="181.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#94A3B8">Windowed FIR</text>
+  <line x1="156.0" y1="155.0" x2="174.0" y2="155.0" stroke="#FBBF24" stroke-width="2"/>
+  <polygon points="180.0,155.0 172.5,150.8 172.5,159.2" fill="#FBBF24"/>
+  <rect x="180.0" y="112.0" width="180.0" height="86.0" rx="9" fill="#131F38" stroke="#FBBF24" stroke-width="1.25" opacity="0.96"/>
+  <rect x="190.0" y="112.0" width="60.0" height="3.0" rx="1.5" fill="#FBBF24"/>
+  <text x="191.0" y="133.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800" fill="#FBBF24">Shobdo Ear v1.4</text>
+  <text x="191.0" y="151.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">23.31 MB · 8.66 ms/320ms</text>
+  <text x="191.0" y="166.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#CBD5E1">1.01 MB cache · Beam-8</text>
+  <text x="191.0" y="181.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#94A3B8">IN 7.76% / BD 7.71% CER</text>
+  <line x1="360.0" y1="155.0" x2="378.0" y2="155.0" stroke="#A78BFA" stroke-width="2"/>
+  <polygon points="384.0,155.0 376.5,150.8 376.5,159.2" fill="#A78BFA"/>
+  <rect x="384.0" y="112.0" width="134.0" height="86.0" rx="9" fill="#131F38" stroke="#A78BFA" stroke-width="1.25" opacity="0.96"/>
+  <rect x="394.0" y="112.0" width="60.0" height="3.0" rx="1.5" fill="#A78BFA"/>
+  <text x="395.0" y="133.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800" fill="#A78BFA">Script Router</text>
+  <text x="395.0" y="151.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">&lt;fix&gt; &lt;dialect&gt;</text>
+  <text x="395.0" y="166.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#CBD5E1">&lt;mix&gt; &lt;punct&gt;</text>
+  <text x="395.0" y="181.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#94A3B8">Auto Script Gate</text>
+  <line x1="518.0" y1="155.0" x2="536.0" y2="155.0" stroke="#34D399" stroke-width="2"/>
+  <polygon points="542.0,155.0 534.5,150.8 534.5,159.2" fill="#34D399"/>
+  <rect x="542.0" y="112.0" width="178.0" height="86.0" rx="9" fill="#131F38" stroke="#34D399" stroke-width="1.25" opacity="0.96"/>
+  <rect x="552.0" y="112.0" width="60.0" height="3.0" rx="1.5" fill="#34D399"/>
+  <text x="553.0" y="133.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800" fill="#34D399">Shobdo Sense v2.0</text>
+  <text x="553.0" y="151.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">10 Modes · 90.2 tok/s</text>
+  <text x="553.0" y="166.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#CBD5E1">48.13 MB (21.2+27.0)</text>
+  <text x="553.0" y="181.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#94A3B8">86.00% Dialect ID</text>
+  <line x1="720.0" y1="155.0" x2="738.0" y2="155.0" stroke="#F87171" stroke-width="2"/>
+  <polygon points="744.0,155.0 736.5,150.8 736.5,159.2" fill="#F87171"/>
+  <rect x="744.0" y="112.0" width="172.0" height="86.0" rx="9" fill="#131F38" stroke="#F87171" stroke-width="1.25" opacity="0.96"/>
+  <rect x="754.0" y="112.0" width="60.0" height="3.0" rx="1.5" fill="#F87171"/>
+  <text x="755.0" y="133.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800" fill="#F87171">Shobdo Voice v2.0</text>
+  <text x="755.0" y="151.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">9.13 MB · 42x 1T RT</text>
+  <text x="755.0" y="166.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#CBD5E1">5.00% Pro PER (9.95 MB)</text>
+  <text x="755.0" y="181.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#94A3B8">bn-BD + bn-IN FiLM</text>
+  <line x1="916.0" y1="155.0" x2="934.0" y2="155.0" stroke="#F87171" stroke-width="2"/>
+  <polygon points="940.0,155.0 932.5,150.8 932.5,159.2" fill="#F87171"/>
+  <rect x="940.0" y="112.0" width="120.0" height="86.0" rx="9" fill="#131F38" stroke="#FCA5A5" stroke-width="1.25" opacity="0.96"/>
+  <rect x="950.0" y="112.0" width="54.0" height="3.0" rx="1.5" fill="#FCA5A5"/>
+  <text x="951.0" y="133.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800" fill="#FCA5A5">24 kHz Audio</text>
+  <text x="951.0" y="151.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">Source-Filter</text>
+  <text x="951.0" y="166.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#CBD5E1">DSP Polish</text>
+  <text x="951.0" y="181.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#94A3B8">0 Neural Voc</text>
+  <line x1="350.0" y1="212.0" x2="350.0" y2="228.0" stroke="#33476B" stroke-width="1.5" stroke-dasharray="3,3" opacity="0.85"/>
+  <line x1="350.0" y1="270.0" x2="350.0" y2="286.0" stroke="#33476B" stroke-width="1.5" stroke-dasharray="3,3" opacity="0.85"/>
+  <polygon points="350.0,208.8 353.2,212.0 350.0,215.2 346.8,212.0" fill="#22D3EE"/>
+  <polygon points="350.0,282.8 353.2,286.0 350.0,289.2 346.8,286.0" fill="#22D3EE"/>
+  <line x1="550.0" y1="212.0" x2="550.0" y2="228.0" stroke="#33476B" stroke-width="1.5" stroke-dasharray="3,3" opacity="0.85"/>
+  <line x1="550.0" y1="270.0" x2="550.0" y2="286.0" stroke="#33476B" stroke-width="1.5" stroke-dasharray="3,3" opacity="0.85"/>
+  <polygon points="550.0,208.8 553.2,212.0 550.0,215.2 546.8,212.0" fill="#22D3EE"/>
+  <polygon points="550.0,282.8 553.2,286.0 550.0,289.2 546.8,286.0" fill="#22D3EE"/>
+  <line x1="750.0" y1="212.0" x2="750.0" y2="228.0" stroke="#33476B" stroke-width="1.5" stroke-dasharray="3,3" opacity="0.85"/>
+  <line x1="750.0" y1="270.0" x2="750.0" y2="286.0" stroke="#33476B" stroke-width="1.5" stroke-dasharray="3,3" opacity="0.85"/>
+  <polygon points="750.0,208.8 753.2,212.0 750.0,215.2 746.8,212.0" fill="#22D3EE"/>
+  <polygon points="750.0,282.8 753.2,286.0 750.0,289.2 746.8,286.0" fill="#22D3EE"/>
+  <rect x="24.0" y="234.0" width="156.0" height="30.0" rx="15" fill="#3B82F6" opacity="0.22"/>
+  <rect x="24.0" y="234.0" width="156.0" height="30.0" rx="15" fill="none" stroke="#60A5FA" stroke-width="1" opacity="0.80"/>
+  <text x="102.0" y="254.4" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="700" fill="#60A5FA">7 SHARDS · MAX 26.97 MB</text>
+  <rect x="192.0" y="228.0" width="716.0" height="42.0" rx="21" fill="#10B981" opacity="0.25"/>
+  <rect x="192.0" y="228.0" width="716.0" height="42.0" rx="21" fill="none" stroke="#34D399" stroke-width="1" opacity="0.80"/>
+  <text x="550.0" y="256.6" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="800" fill="#F8FAFC">100% On-Device · Browser WASM · Python · Node · Android · 0 ConvInteger</text>
+  <rect x="920.0" y="234.0" width="156.0" height="30.0" rx="15" fill="#F59E0B" opacity="0.22"/>
+  <rect x="920.0" y="234.0" width="156.0" height="30.0" rx="15" fill="none" stroke="#FBBF24" stroke-width="1" opacity="0.80"/>
+  <text x="998.0" y="254.4" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="700" fill="#FBBF24">0 SGM · 0 CLOUD CALLS</text>
+  <rect x="24.0" y="286.0" width="1052.0" height="194.0" rx="13" fill="#0D1629" stroke="#23324D" stroke-width="1.1" opacity="0.88"/>
+  <line x1="37.0" y1="287.0" x2="1063.0" y2="287.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.10"/>
+  <rect x="38.0" y="286.0" width="92.0" height="3.0" rx="1.5" fill="#3B82F6" opacity="0.95"/>
+  <text x="42.0" y="309.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11" font-weight="800" letter-spacing="0.9" fill="#60A5FA">LANE 2 · DOCUMENT / PHOTO-TO-SPEECH (CONFIDENCE-GATED OCR)</text>
+  <rect x="772.0" y="295.0" width="288.0" height="21.0" rx="10.5" fill="#3B82F6" opacity="0.22"/>
+  <rect x="772.0" y="295.0" width="288.0" height="21.0" rx="10.5" fill="none" stroke="#3B82F6" stroke-width="1" opacity="0.80"/>
+  <text x="916.0" y="309.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="700" fill="#60A5FA">92% BYPASS · 54.1 ms/LINE · 131.1 ms/PG</text>
+  <rect x="40.0" y="324.0" width="112.0" height="86.0" rx="9" fill="#131F38" stroke="#93C5FD" stroke-width="1.25" opacity="0.96"/>
+  <rect x="50.0" y="324.0" width="50.4" height="3.0" rx="1.5" fill="#93C5FD"/>
+  <text x="51.0" y="345.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800" fill="#93C5FD">Image / Canvas</text>
+  <text x="51.0" y="363.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">16 MP Guard</text>
+  <text x="51.0" y="378.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#CBD5E1">10 MB Cap</text>
+  <text x="51.0" y="393.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#94A3B8">Py/JS Parity</text>
+  <line x1="152.0" y1="367.0" x2="168.0" y2="367.0" stroke="#60A5FA" stroke-width="2"/>
+  <polygon points="174.0,367.0 166.5,362.8 166.5,371.2" fill="#60A5FA"/>
+  <rect x="174.0" y="324.0" width="148.0" height="86.0" rx="9" fill="#131F38" stroke="#60A5FA" stroke-width="1.25" opacity="0.96"/>
+  <rect x="184.0" y="324.0" width="60.0" height="3.0" rx="1.5" fill="#60A5FA"/>
+  <text x="185.0" y="345.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800" fill="#60A5FA">DBNet-Lite</text>
+  <text x="185.0" y="363.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">1.51 MB · 32.1 ms</text>
+  <text x="185.0" y="378.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#CBD5E1">Mask IoU 0.913</text>
+  <text x="185.0" y="393.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#94A3B8">y=1.9 Kar Unclip</text>
+  <line x1="322.0" y1="367.0" x2="340.0" y2="367.0" stroke="#22D3EE" stroke-width="2"/>
+  <polygon points="346.0,367.0 338.5,362.8 338.5,371.2" fill="#22D3EE"/>
+  <rect x="346.0" y="324.0" width="196.0" height="86.0" rx="9" fill="#131F38" stroke="#22D3EE" stroke-width="1.25" opacity="0.96"/>
+  <rect x="356.0" y="324.0" width="60.0" height="3.0" rx="1.5" fill="#22D3EE"/>
+  <text x="357.0" y="345.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800" fill="#22D3EE">SVTR-LCNet</text>
+  <text x="357.0" y="363.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">4.69 MB · 0 SGM</text>
+  <text x="357.0" y="378.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#CBD5E1">1.87% Print / 16.02% Hand</text>
+  <text x="357.0" y="393.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#94A3B8">1.57% UI · 188 NFC CTC</text>
+  <line x1="542.0" y1="367.0" x2="558.0" y2="367.0" stroke="#34D399" stroke-width="2"/>
+  <polygon points="564.0,367.0 556.5,362.8 556.5,371.2" fill="#34D399"/>
+  <rect x="564.0" y="324.0" width="156.0" height="86.0" rx="9" fill="#131F38" stroke="#34D399" stroke-width="1.25" opacity="0.96"/>
+  <rect x="574.0" y="324.0" width="60.0" height="3.0" rx="1.5" fill="#34D399"/>
+  <text x="575.0" y="345.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800" fill="#34D399">0.92 NFC/Conf Gate</text>
+  <text x="575.0" y="363.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">92% Fast Bypass</text>
+  <text x="575.0" y="378.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#CBD5E1">Mean Conf 0.953</text>
+  <text x="575.0" y="393.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#94A3B8">&lt;0.92 -&gt; &lt;fix&gt;</text>
+  <line x1="720.0" y1="367.0" x2="738.0" y2="367.0" stroke="#FBBF24" stroke-width="2"/>
+  <polygon points="744.0,367.0 736.5,362.8 736.5,371.2" fill="#FBBF24"/>
+  <text x="732.0" y="360.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#FBBF24">8%</text>
+  <rect x="744.0" y="324.0" width="146.0" height="86.0" rx="9" fill="#131F38" stroke="#10B981" stroke-width="1.25" stroke-dasharray="5,3" opacity="0.96"/>
+  <rect x="754.0" y="324.0" width="60.0" height="3.0" rx="1.5" fill="#10B981"/>
+  <text x="755.0" y="345.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800" fill="#10B981">Sense &lt;fix&gt;</text>
+  <text x="755.0" y="363.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">8% Routed Lines</text>
+  <text x="755.0" y="378.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#CBD5E1">5.52% Repair CER</text>
+  <text x="755.0" y="393.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#94A3B8">Pure-INT8 Fix</text>
+  <line x1="890.0" y1="367.0" x2="908.0" y2="367.0" stroke="#F87171" stroke-width="2"/>
+  <polygon points="914.0,367.0 906.5,362.8 906.5,371.2" fill="#F87171"/>
+  <rect x="914.0" y="324.0" width="146.0" height="86.0" rx="9" fill="#131F38" stroke="#F87171" stroke-width="1.25" opacity="0.96"/>
+  <rect x="924.0" y="324.0" width="60.0" height="3.0" rx="1.5" fill="#F87171"/>
+  <text x="925.0" y="345.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800" fill="#F87171">Voice v2.0</text>
+  <text x="925.0" y="363.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">9.13 MB · 42x RT</text>
+  <text x="925.0" y="378.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#CBD5E1">24 kHz Speech</text>
+  <text x="925.0" y="393.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#94A3B8">Offline Read-Aloud</text>
+  <path d="M642.0,410.0 Q642.0,448.0 814.5,448.0 Q987.0,448.0 987.0,415.0" fill="none" stroke="#34D399" stroke-width="5.5" opacity="0.16"/>
+  <path d="M642.0,410.0 Q642.0,448.0 814.5,448.0 Q987.0,448.0 987.0,415.0" fill="none" stroke="#34D399" stroke-width="2.1" stroke-dasharray="6,3"/>
+  <polygon points="987.0,411.0 982.5,418.5 991.5,418.5" fill="#34D399"/>
+  <rect x="694.0" y="437.0" width="242.0" height="21.0" rx="10.5" fill="#0D1629" opacity="0.96"/>
+  <rect x="694.0" y="437.0" width="242.0" height="21.0" rx="10.5" fill="#10B981" opacity="0.28"/>
+  <rect x="694.0" y="437.0" width="242.0" height="21.0" rx="10.5" fill="none" stroke="#34D399" stroke-width="1" opacity="0.80"/>
+  <text x="815.0" y="451.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="700" fill="#34D399">92% HIGH-CONF BYPASS (conf &gt;= 0.92)</text>
+</svg>

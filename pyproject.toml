@@ -5,26 +5,47 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "shobdo"
 dynamic = ["version"]
-description = "Tiny open-source Bangla speech (4.53M/3.94M 24 kHz TTS) and Banglish/code-mix/dialect/repair neural models (split INT8 ONNX) running locally in browsers, Python, and Android."
+description = "Clean-room Apache-2.0 four-modality Bangla Edge-AI platform (Voice TTS, Sense Banglish/code-mix/dialect/repair, Ear streaming ASR, Read OCR) running locally under 30 MB per shard in browsers, Python, Node, and Android."
 readme = "README.md"
 license = {text = "Apache-2.0"}
 requires-python = ">=3.10"
 authors = [{name = "Muhib Karim", email = "62206502+muhib-karim@users.noreply.github.com"}]
-keywords = ["bangla", "bengali", "tts", "onnx", "edge-ai", "transliteration", "dialect", "speech-synthesis"]
+keywords = [
+  "bangla",
+  "bengali",
+  "tts",
+  "asr",
+  "ocr",
+  "onnx",
+  "edge-ai",
+  "banglish",
+  "transliteration",
+  "dialect",
+  "phonology",
+  "normalization",
+  "speech-synthesis",
+]
 classifiers = [
-  "Development Status :: 4 - Beta",
+  "Development Status :: 5 - Production/Stable",
   "Intended Audience :: Developers",
   "Intended Audience :: Science/Research",
   "License :: OSI Approved :: Apache Software License",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
   "Topic :: Multimedia :: Sound/Audio :: Speech",
   "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
-dependencies = ["numpy>=1.24"]
+dependencies = []
 
 [project.optional-dependencies]
-onnx = ["onnxruntime>=1.19"]
+onnx = ["numpy>=1.24", "onnxruntime>=1.19"]
+ocr = ["numpy>=1.24", "onnxruntime>=1.19", "Pillow>=10.0"]
+serve = ["starlette>=0.38", "uvicorn>=0.30"]
+all = ["numpy>=1.24", "onnxruntime>=1.19", "Pillow>=10.0", "starlette>=0.38", "uvicorn>=0.30"]
 train = [
+  "numpy>=1.24",
   "torch>=2.4",
   "soundfile>=0.12",
   "scipy>=1.11",
@@ -35,20 +56,41 @@ train = [
   "onnx>=1.16",
   "onnxruntime>=1.19",
   "sacrebleu>=2.4",
+  "Pillow>=10.0",
 ]
 
 [project.scripts]
+shobdo = "shobdo.cli:main"
 shobdo-phonology = "shobdo.cli:main_phonology"
 shobdo-voice = "shobdo.cli:main_voice"
 shobdo-sense = "shobdo.cli:main_sense"
+shobdo-ear = "shobdo.cli:main_ear"
+shobdo-read = "shobdo.cli:main_read"
+shobdo-bench = "bench.runner:main"
 
 [project.urls]
 Homepage = "https://muhib-karim.github.io/shobdo/"
 Repository = "https://github.com/muhib-karim/shobdo"
 Documentation = "https://muhib-karim.github.io/shobdo/docs.html"
+Changelog = "https://github.com/muhib-karim/shobdo/blob/main/CHANGELOG.md"
+Issues = "https://github.com/muhib-karim/shobdo/issues"
 
 [tool.setuptools.dynamic]
 version = {attr = "shobdo._version.__version__"}
 
 [tool.setuptools.packages.find]
-include = ["shobdo*", "shobdo_voice*", "shobdo_sense*"]
+include = [
+  "shobdo*",
+  "shobdo_norm*",
+  "shobdo_voice*",
+  "shobdo_sense*",
+  "shobdo_ear*",
+  "shobdo_read*",
+  "shobdo_interp*",
+  "bench*",
+]
+
+[tool.setuptools.package-data]
+shobdo = ["registry.v2.json", "rules/*.json"]
+shobdo_norm = ["en_bn_lexicon.json"]
+bench = ["lockfile.json"]

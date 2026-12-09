@@ -1,0 +1,41 @@
+# Version control & CI metadata
+.git
+.gitignore
+.github
+.superpowers/
+
+# Python caches, virtualenvs, and build outputs
+__pycache__
+**/__pycache__
+*.py[cod]
+*$py.class
+*.egg-info
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov/
+dist/
+build/
+.venv
+venv/
+
+# JavaScript / Node dependencies
+node_modules
+**/node_modules
+
+# Heavy training runs, telemetry sweeps, archives, and temporary files
+results/telemetry/ar_*
+*.tar.gz
+*.pt
+*.pth
+*.ckpt
+*.tmp
+_ref_alpa/
+work/
+runs/
+.DS_Store
+
+# Runtime ONNX shards and audio samples are mounted read-only at /models
+web/models/*.onnx
+web/assets/samples/*.wav

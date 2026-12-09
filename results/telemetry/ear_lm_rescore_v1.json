@@ -1,0 +1,970 @@
+{
+  "experiment_id": "EXP-EAR-006",
+  "schema_version": 1,
+  "elapsed_s": 899.68,
+  "beam_size": 8,
+  "lm_artifact": {
+    "filename": "shobdo-ear-lm-v1.json",
+    "bytes": 265489,
+    "kb": 259.27,
+    "under_300kb": true,
+    "unigrams": 5501,
+    "bigrams": 2571,
+    "train_sentences_clean": 36641,
+    "leakage_violations": 0
+  },
+  "splits": {
+    "subakko_bd_test": {
+      "n": 200,
+      "audio_s": 2190.5,
+      "ear_1t_rtf": 0.0394,
+      "mean_calibrated_confidence": 0.7314,
+      "greedy": {
+        "n": 200,
+        "cer_pct": 18.13,
+        "wer_pct": 46.1,
+        "exact_pct": 0.5
+      },
+      "beam8": {
+        "n": 200,
+        "cer_pct": 17.65,
+        "wer_pct": 45.25,
+        "exact_pct": 0.5,
+        "decode_ms_per_utt": 21.36
+      },
+      "optimal_nbest_rescore": {
+        "lm_weight": 0.0,
+        "word_bonus": 0.2,
+        "method": "nbest_rescore",
+        "cer_pct": 17.56,
+        "wer_pct": 45.06,
+        "exact_pct": 0.5,
+        "delta_cer_vs_beam8_pp": -0.09,
+        "delta_wer_vs_beam8_pp": -0.19,
+        "rescore_ms_per_utt": 0.7936,
+        "decode_ms_per_utt": 22.16
+      },
+      "shallow_fusion_top2": [
+        {
+          "lm_weight": 0.1,
+          "word_bonus": 0.2,
+          "method": "step_shallow_fusion",
+          "cer_pct": 18.39,
+          "wer_pct": 45.51,
+          "exact_pct": 1.0,
+          "delta_cer_vs_beam8_pp": 0.74,
+          "delta_wer_vs_beam8_pp": 0.26,
+          "decode_ms_per_utt": 194.17
+        },
+        {
+          "lm_weight": 0.1,
+          "word_bonus": 0.1,
+          "method": "step_shallow_fusion",
+          "cer_pct": 18.59,
+          "wer_pct": 46.1,
+          "exact_pct": 0.5,
+          "delta_cer_vs_beam8_pp": 0.94,
+          "delta_wer_vs_beam8_pp": 0.85,
+          "decode_ms_per_utt": 192.08
+        }
+      ],
+      "optimal_beam8_lm": {
+        "lm_weight": 0.0,
+        "word_bonus": 0.2,
+        "method": "nbest_rescore",
+        "cer_pct": 17.56,
+        "wer_pct": 45.06,
+        "exact_pct": 0.5,
+        "delta_cer_vs_beam8_pp": -0.09,
+        "delta_wer_vs_beam8_pp": -0.19,
+        "rescore_ms_per_utt": 0.7936,
+        "decode_ms_per_utt": 22.16
+      },
+      "paired_bootstrap_cer_opt_minus_beam8": {
+        "n": 200,
+        "mean_a": 17.5084,
+        "mean_b": 17.5823,
+        "diff_mean": -0.0739,
+        "ci_low": -0.208,
+        "ci_high": 0.0521,
+        "p_value": 0.2438
+      },
+      "paired_bootstrap_wer_opt_minus_beam8": {
+        "n": 200,
+        "mean_a": 44.813,
+        "mean_b": 44.9421,
+        "diff_mean": -0.1291,
+        "ci_low": -0.495,
+        "ci_high": 0.2308,
+        "p_value": 0.4575
+      },
+      "grid": [
+        {
+          "lm_weight": 0.0,
+          "word_bonus": 0.0,
+          "method": "beam8_baseline",
+          "cer_pct": 17.65,
+          "wer_pct": 45.25,
+          "exact_pct": 0.5,
+          "delta_cer_vs_beam8_pp": 0.0,
+          "delta_wer_vs_beam8_pp": 0.0,
+          "rescore_ms_per_utt": 0.0,
+          "decode_ms_per_utt": 21.36
+        },
+        {
+          "lm_weight": 0.0,
+          "word_bonus": 0.1,
+          "method": "nbest_rescore",
+          "cer_pct": 17.6,
+          "wer_pct": 45.23,
+          "exact_pct": 0.5,
+          "delta_cer_vs_beam8_pp": -0.05,
+          "delta_wer_vs_beam8_pp": -0.02,
+          "rescore_ms_per_utt": 0.431,
+          "decode_ms_per_utt": 21.79
+        },
+        {
+          "lm_weight": 0.0,
+          "word_bonus": 0.2,
+          "method": "nbest_rescore",
+          "cer_pct": 17.56,
+          "wer_pct": 45.06,
+          "exact_pct": 0.5,
+          "delta_cer_vs_beam8_pp": -0.09,
+          "delta_wer_vs_beam8_pp": -0.19,
+          "rescore_ms_per_utt": 0.7936,
+          "decode_ms_per_utt": 22.16
+        },
+        {
+          "lm_weight": 0.1,
+          "word_bonus": 0.0,
+          "method": "nbest_rescore",
+          "cer_pct": 17.75,
+          "wer_pct": 44.99,
+          "exact_pct": 1.0,
+          "delta_cer_vs_beam8_pp": 0.1,
+          "delta_wer_vs_beam8_pp": -0.26,
+          "rescore_ms_per_utt": 0.7236,
+          "decode_ms_per_utt": 22.09
+        },
+        {
+          "lm_weight": 0.1,
+          "word_bonus": 0.1,
+          "method": "nbest_rescore",
+          "cer_pct": 17.73,
+          "wer_pct": 44.94,
+          "exact_pct": 1.0,
+          "delta_cer_vs_beam8_pp": 0.08,
+          "delta_wer_vs_beam8_pp": -0.31,
+          "rescore_ms_per_utt": 0.4171,
+          "decode_ms_per_utt": 21.78
+        },
+        {
+          "lm_weight": 0.1,
+          "word_bonus": 0.2,
+          "method": "nbest_rescore",
+          "cer_pct": 17.66,
+          "wer_pct": 44.71,
+          "exact_pct": 1.5,
+          "delta_cer_vs_beam8_pp": 0.01,
+          "delta_wer_vs_beam8_pp": -0.54,
+          "rescore_ms_per_utt": 0.4423,
+          "decode_ms_per_utt": 21.81
+        },
+        {
+          "lm_weight": 0.2,
+          "word_bonus": 0.0,
+          "method": "nbest_rescore",
+          "cer_pct": 17.81,
+          "wer_pct": 45.04,
+          "exact_pct": 1.5,
+          "delta_cer_vs_beam8_pp": 0.16,
+          "delta_wer_vs_beam8_pp": -0.21,
+          "rescore_ms_per_utt": 0.5389,
+          "decode_ms_per_utt": 21.9
+        },
+        {
+          "lm_weight": 0.2,
+          "word_bonus": 0.1,
+          "method": "nbest_rescore",
+          "cer_pct": 17.78,
+          "wer_pct": 44.9,
+          "exact_pct": 1.5,
+          "delta_cer_vs_beam8_pp": 0.13,
+          "delta_wer_vs_beam8_pp": -0.35,
+          "rescore_ms_per_utt": 0.4119,
+          "decode_ms_per_utt": 21.77
+        },
+        {
+          "lm_weight": 0.2,
+          "word_bonus": 0.2,
+          "method": "nbest_rescore",
+          "cer_pct": 17.78,
+          "wer_pct": 44.9,
+          "exact_pct": 1.5,
+          "delta_cer_vs_beam8_pp": 0.13,
+          "delta_wer_vs_beam8_pp": -0.35,
+          "rescore_ms_per_utt": 0.4547,
+          "decode_ms_per_utt": 21.82
+        },
+        {
+          "lm_weight": 0.3,
+          "word_bonus": 0.0,
+          "method": "nbest_rescore",
+          "cer_pct": 17.84,
+          "wer_pct": 45.11,
+          "exact_pct": 1.5,
+          "delta_cer_vs_beam8_pp": 0.19,
+          "delta_wer_vs_beam8_pp": -0.14,
+          "rescore_ms_per_utt": 0.415,
+          "decode_ms_per_utt": 21.78
+        },
+        {
+          "lm_weight": 0.3,
+          "word_bonus": 0.1,
+          "method": "nbest_rescore",
+          "cer_pct": 17.83,
+          "wer_pct": 45.01,
+          "exact_pct": 1.5,
+          "delta_cer_vs_beam8_pp": 0.18,
+          "delta_wer_vs_beam8_pp": -0.24,
+          "rescore_ms_per_utt": 0.412,
+          "decode_ms_per_utt": 21.77
+        },
+        {
+          "lm_weight": 0.3,
+          "word_bonus": 0.2,
+          "method": "nbest_rescore",
+          "cer_pct": 17.82,
+          "wer_pct": 44.97,
+          "exact_pct": 1.5,
+          "delta_cer_vs_beam8_pp": 0.17,
+          "delta_wer_vs_beam8_pp": -0.28,
+          "rescore_ms_per_utt": 0.4138,
+          "decode_ms_per_utt": 21.78
+        },
+        {
+          "lm_weight": 0.45,
+          "word_bonus": 0.0,
+          "method": "nbest_rescore",
+          "cer_pct": 17.86,
+          "wer_pct": 45.13,
+          "exact_pct": 1.5,
+          "delta_cer_vs_beam8_pp": 0.21,
+          "delta_wer_vs_beam8_pp": -0.12,
+          "rescore_ms_per_utt": 0.4086,
+          "decode_ms_per_utt": 21.77
+        },
+        {
+          "lm_weight": 0.45,
+          "word_bonus": 0.1,
+          "method": "nbest_rescore",
+          "cer_pct": 17.84,
+          "wer_pct": 45.01,
+          "exact_pct": 1.5,
+          "delta_cer_vs_beam8_pp": 0.19,
+          "delta_wer_vs_beam8_pp": -0.24,
+          "rescore_ms_per_utt": 0.4102,
+          "decode_ms_per_utt": 21.77
+        },
+        {
+          "lm_weight": 0.45,
+          "word_bonus": 0.2,
+          "method": "nbest_rescore",
+          "cer_pct": 17.83,
+          "wer_pct": 44.97,
+          "exact_pct": 1.5,
+          "delta_cer_vs_beam8_pp": 0.18,
+          "delta_wer_vs_beam8_pp": -0.28,
+          "rescore_ms_per_utt": 0.7391,
+          "decode_ms_per_utt": 22.1
+        }
+      ],
+      "examples": [
+        {
+          "ref": "ঊনিশ শতকে সুতিবস্ত্রের প্রধানত বিলাতি থান কাপড়ের ব্যবসাকেন্দ্র হিসেবে পানাম নগরের অভ্যুদয়ের ফলে সোনারগাঁও বাণিজ্য ক্ষেত্রে কিছুটা প্রাধান্য লাভ করে",
+          "beam8": "১৯তদিস্ত্রে প্রধানত বিলাতি কাের ব্যবসা কেন্দ্র হিসেবে পানামনগরের অভুদয়ের ফলে সোনারগাঁও বা বাণিজ্য্য ক্ষেত্রে কিছুটাাধান্য লাভ করে",
+          "beam8_lm": "১৯তদিস্ত্রে প্রধানত বিলাতি কাের ব্যবসা কেন্দ্র হিসেবে পানামনগরের অভুদয়ের ফলে সোনারগাঁও বা বাণিজ্য্য ক্ষেত্রে কিছুটাাধান্য লাভ করে",
+          "conf": 0.7493
+        },
+        {
+          "ref": "রোগ যদি ধরতে চাও রোগীর ইতিহাস জেনে নাও তাতে কিছু তথ্য নাও সেই মত পথ্য দাও ডাক্তার কি করে জানব স্যার রোগী কোন কথাই বলে না",
+          "beam8": "রোগ যদিটি ধরতে চাও রোগীর ইতিহাস জেনে না তাতে কিছু তথ্যনাও সেই মত পথ দাও ডাক্তার কী করে জানব স্যার হ রগ রোগী কোনো কথাই বলে না",
+          "beam8_lm": "রোগ যদিটি ধরতে চাও রোগীর ইতিহাস জেনে না তাতে কিছু তথ্যনাও সেই মত পথ দাও ডাক্তার কী করে জানব স্যার হ রগ রোগী কোনো কথাই বলে না",
+          "conf": 0.701
+        },
+        {
+          "ref": "‘আমাদের রেডিও কি আর শোনার উপায় আছে এই নাও বাবার পঁচিশ টাকা দলের প্রধান এমন ভাব করল যে সে খুবই অপমানিত হয়েছে মুখ বেঁকিয়ে বলল স্যার বুঝি ভিক্ষা দিচ্ছেন",
+          "beam8": "আমাদের রে এদের আমাদের রেদিন ক কিশনার উপায় আছে এওবার প্রতিষ্ঠান দলের প্রধান এমন ক্য যে সে খুবইবনিত হয়েছে মোকিয়েবেন বলল সার্বু বুঝিক ভিকাছেন",
+          "beam8_lm": "আমাদের রে এদের আমাদের রেদিন ক কিশনার উপায় আছে এওবার প্রতিষ্ঠান দলের প্রধান এমন ভাব ক্য যে সে খুবইবনিত হয়েছে মো মুখকিয়েবেন বলল সার্বু বুঝিক ভিকাছেন",
+          "conf": 0.6073
+        },
+        {
+          "ref": "তোমার খালা হয় না কিন্তু ততক্ষণে ওর মাথায় ব্যাপারটা ঢুকে গেছে কাজেই সে হাত পা ছুড়ে বিকট চিৎকার শুরু করেছে",
+          "beam8": "তোমার খা হয় না কিন্তু ততক্ষণে অর মা মাথায় ব্যাপারটা ঢুকে গেছে কাজেই সে হাত পা ছড়ে বিকট চিৎকার শুরু করেছে",
+          "beam8_lm": "তোমার খা হয় না কিন্তু ততক্ষণে অর মা মাথায় ব্যাপারটা ঢুকে গেছে কাজেই সে হাত পা ছড়ে বিকট চিৎকার শুরু করেছে",
+          "conf": 0.6977
+        },
+        {
+          "ref": "ডক্টর অব লিটারেচার ডিগ্রি প্রদান করা হয় সম্মানসূচক ডিগ্রিপ্রাপ্তদের মধ্যে বিশেষভাবে উল্লেখযোগ্য হলেন বিশ্বকবি রবীন্দ্রনাথ ঠাকুর",
+          "beam8": "ট. অব্লিটারেচগ্রি প্রদান করা হয়্মান সুসূচকগ্রি প্রাপ্তদের মধ্যে বিশেষভাবে উল্লেখযোগ্য হলেন বিশ্বকাপবি রবীন্দ্রনাথ ঠাকুর",
+          "beam8_lm": "ট. অব্লিটারেচগ্রি প্রদান করা হয়্মান সুসূচকগ্রি প্রাপ্তদের মধ্যে বিশেষভাবে উল্লেখযোগ্য হলেন বিশ্বকাপবি রবীন্দ্রনাথ ঠাকুর",
+          "conf": 0.7377
+        },
+        {
+          "ref": "এম আর এন এটা তৈরি করার পর যেটা হয় এখানে একটা টার্মিনেশন অংশ থাকে বা সমাপ্তি অংশ থাকে সমাপ্তি কোড থাকে এই কোডটা দেখলে আরএনএ পলিমারেজ এখানে আর কাজ করে না সে এখান থেকে সরে",
+          "beam8": "এর মােনেটন তর করার পর যেতে হয় এখানে একটা তাঁরমিেরস অংশ ছা থাকে এ বা সমওয়া এ অংশ থাকে সমপ্তি কো এই করতে ব্যক্তিলেে পলিবারে যে এখানেশ করে না সেইখান থেকে সোরে",
+          "beam8_lm": "এর মােনেটন তর করার পর যেতে হয় এখানে একটা তাঁরমিেরস অংশ ছা থাকে এ বা সমওয়া এ অংশ থাকে সমপ্তি কো এই করতে ব্যক্তিলেে পলিবারে যে এখানেশ করে না সেইখান থেকে সোরে",
+          "conf": 0.5605
+        },
+        {
+          "ref": "এমনকি এও শোনা যাচ্ছিল আদিত্যর সঙ্গে রানির ঘনিষ্ঠতার জন্যই নাকি অভিষেক বচ্চনের বিয়েতে আমন্ত্রিত হননি রানি",
+          "beam8": "এমনকি এও সোনাচ্ছিল আদিত্ব তো সঙ্গে রাীরর ঘনিষ্ঠ তারর জন্যই নাকি অভিষে বচ্চের বি বিয়েতে আমন্ত্রিত হননি রানিী",
+          "beam8_lm": "এমনকি এও সোনাচ্ছিল আদিত্ব তো সঙ্গে রাীরর ঘনিষ্ঠ তারর জন্যই নাকি অভিষে বচ্চের বি বিয়েতে আমন্ত্রিত হননি রানিী",
+          "conf": 0.7408
+        },
+        {
+          "ref": "হ্যারি ও মেগান এ জন্য সাতটি দাতব্য পতিষ্ঠান বাছাই করেছেন এই সংস্থাগুলো নারীর ক্ষমতায়ন এইচআইভি পরিবেশ ও ঘরহীন মানুষদের নিয়ে কাজ করে বিয়ের ভোজ",
+          "beam8": "হ হ্যারি ওম মেগানে জন্য সাতটি দাতন প্রতিষ্ঠা বাছাাই করেছেন এই সংস্থাগুলো নারীর ক্ষমতায়ন এই যাভি পরিবেশ ও ঘণনী মানুষদের নিয়ে কাজ করেন বিয়ের ভোজ",
+          "beam8_lm": "হ হ্যারি ওম মেগানে জন্য সাতটি দাতন প্রতিষ্ঠা বাছাাই করেছেন এই সংস্থাগুলো নারীর ক্ষমতায়ন এই যাভি পরিবেশ ও ঘণনী মানুষদের নিয়ে কাজ করেন বিয়ের ভোজ",
+          "conf": 0.6975
+        }
+      ]
+    },
+    "indictts_in_test": {
+      "n": 200,
+      "audio_s": 1184.4,
+      "ear_1t_rtf": 0.0478,
+      "mean_calibrated_confidence": 0.7782,
+      "greedy": {
+        "n": 200,
+        "cer_pct": 11.31,
+        "wer_pct": 50.39,
+        "exact_pct": 1.5
+      },
+      "beam8": {
+        "n": 200,
+        "cer_pct": 10.74,
+        "wer_pct": 49.04,
+        "exact_pct": 2.0,
+        "decode_ms_per_utt": 15.37
+      },
+      "optimal_nbest_rescore": {
+        "lm_weight": 0.1,
+        "word_bonus": 0.2,
+        "method": "nbest_rescore",
+        "cer_pct": 10.56,
+        "wer_pct": 48.03,
+        "exact_pct": 2.5,
+        "delta_cer_vs_beam8_pp": -0.18,
+        "delta_wer_vs_beam8_pp": -1.01,
+        "rescore_ms_per_utt": 0.2272,
+        "decode_ms_per_utt": 15.6
+      },
+      "shallow_fusion_top2": [
+        {
+          "lm_weight": 0.1,
+          "word_bonus": 0.2,
+          "method": "step_shallow_fusion",
+          "cer_pct": 10.93,
+          "wer_pct": 48.7,
+          "exact_pct": 2.0,
+          "delta_cer_vs_beam8_pp": 0.19,
+          "delta_wer_vs_beam8_pp": -0.34,
+          "decode_ms_per_utt": 68.37
+        },
+        {
+          "lm_weight": 0.1,
+          "word_bonus": 0.1,
+          "method": "step_shallow_fusion",
+          "cer_pct": 11.06,
+          "wer_pct": 49.21,
+          "exact_pct": 2.0,
+          "delta_cer_vs_beam8_pp": 0.32,
+          "delta_wer_vs_beam8_pp": 0.17,
+          "decode_ms_per_utt": 68.63
+        }
+      ],
+      "optimal_beam8_lm": {
+        "lm_weight": 0.1,
+        "word_bonus": 0.2,
+        "method": "nbest_rescore",
+        "cer_pct": 10.56,
+        "wer_pct": 48.03,
+        "exact_pct": 2.5,
+        "delta_cer_vs_beam8_pp": -0.18,
+        "delta_wer_vs_beam8_pp": -1.01,
+        "rescore_ms_per_utt": 0.2272,
+        "decode_ms_per_utt": 15.6
+      },
+      "paired_bootstrap_cer_opt_minus_beam8": {
+        "n": 200,
+        "mean_a": 9.2649,
+        "mean_b": 9.4911,
+        "diff_mean": -0.2262,
+        "ci_low": -0.4636,
+        "ci_high": 0.0151,
+        "p_value": 0.0579
+      },
+      "paired_bootstrap_wer_opt_minus_beam8": {
+        "n": 200,
+        "mean_a": 49.8804,
+        "mean_b": 50.9413,
+        "diff_mean": -1.0609,
+        "ci_low": -2.156,
+        "ci_high": -0.0276,
+        "p_value": 0.033
+      },
+      "grid": [
+        {
+          "lm_weight": 0.0,
+          "word_bonus": 0.0,
+          "method": "beam8_baseline",
+          "cer_pct": 10.74,
+          "wer_pct": 49.04,
+          "exact_pct": 2.0,
+          "delta_cer_vs_beam8_pp": 0.0,
+          "delta_wer_vs_beam8_pp": 0.0,
+          "rescore_ms_per_utt": 0.0,
+          "decode_ms_per_utt": 15.37
+        },
+        {
+          "lm_weight": 0.0,
+          "word_bonus": 0.1,
+          "method": "nbest_rescore",
+          "cer_pct": 10.72,
+          "wer_pct": 48.87,
+          "exact_pct": 2.0,
+          "delta_cer_vs_beam8_pp": -0.02,
+          "delta_wer_vs_beam8_pp": -0.17,
+          "rescore_ms_per_utt": 0.2454,
+          "decode_ms_per_utt": 15.61
+        },
+        {
+          "lm_weight": 0.0,
+          "word_bonus": 0.2,
+          "method": "nbest_rescore",
+          "cer_pct": 10.69,
+          "wer_pct": 48.7,
+          "exact_pct": 2.5,
+          "delta_cer_vs_beam8_pp": -0.05,
+          "delta_wer_vs_beam8_pp": -0.34,
+          "rescore_ms_per_utt": 0.2329,
+          "decode_ms_per_utt": 15.6
+        },
+        {
+          "lm_weight": 0.1,
+          "word_bonus": 0.0,
+          "method": "nbest_rescore",
+          "cer_pct": 10.67,
+          "wer_pct": 48.48,
+          "exact_pct": 2.0,
+          "delta_cer_vs_beam8_pp": -0.07,
+          "delta_wer_vs_beam8_pp": -0.56,
+          "rescore_ms_per_utt": 0.2461,
+          "decode_ms_per_utt": 15.62
+        },
+        {
+          "lm_weight": 0.1,
+          "word_bonus": 0.1,
+          "method": "nbest_rescore",
+          "cer_pct": 10.63,
+          "wer_pct": 48.31,
+          "exact_pct": 2.0,
+          "delta_cer_vs_beam8_pp": -0.11,
+          "delta_wer_vs_beam8_pp": -0.73,
+          "rescore_ms_per_utt": 0.2277,
+          "decode_ms_per_utt": 15.6
+        },
+        {
+          "lm_weight": 0.1,
+          "word_bonus": 0.2,
+          "method": "nbest_rescore",
+          "cer_pct": 10.56,
+          "wer_pct": 48.03,
+          "exact_pct": 2.5,
+          "delta_cer_vs_beam8_pp": -0.18,
+          "delta_wer_vs_beam8_pp": -1.01,
+          "rescore_ms_per_utt": 0.2272,
+          "decode_ms_per_utt": 15.6
+        },
+        {
+          "lm_weight": 0.2,
+          "word_bonus": 0.0,
+          "method": "nbest_rescore",
+          "cer_pct": 10.87,
+          "wer_pct": 48.93,
+          "exact_pct": 1.5,
+          "delta_cer_vs_beam8_pp": 0.13,
+          "delta_wer_vs_beam8_pp": -0.11,
+          "rescore_ms_per_utt": 0.264,
+          "decode_ms_per_utt": 15.63
+        },
+        {
+          "lm_weight": 0.2,
+          "word_bonus": 0.1,
+          "method": "nbest_rescore",
+          "cer_pct": 10.76,
+          "wer_pct": 48.53,
+          "exact_pct": 2.0,
+          "delta_cer_vs_beam8_pp": 0.02,
+          "delta_wer_vs_beam8_pp": -0.51,
+          "rescore_ms_per_utt": 0.255,
+          "decode_ms_per_utt": 15.62
+        },
+        {
+          "lm_weight": 0.2,
+          "word_bonus": 0.2,
+          "method": "nbest_rescore",
+          "cer_pct": 10.73,
+          "wer_pct": 48.59,
+          "exact_pct": 2.0,
+          "delta_cer_vs_beam8_pp": -0.01,
+          "delta_wer_vs_beam8_pp": -0.45,
+          "rescore_ms_per_utt": 0.2321,
+          "decode_ms_per_utt": 15.6
+        },
+        {
+          "lm_weight": 0.3,
+          "word_bonus": 0.0,
+          "method": "nbest_rescore",
+          "cer_pct": 10.96,
+          "wer_pct": 49.49,
+          "exact_pct": 1.5,
+          "delta_cer_vs_beam8_pp": 0.22,
+          "delta_wer_vs_beam8_pp": 0.45,
+          "rescore_ms_per_utt": 0.2292,
+          "decode_ms_per_utt": 15.6
+        },
+        {
+          "lm_weight": 0.3,
+          "word_bonus": 0.1,
+          "method": "nbest_rescore",
+          "cer_pct": 10.96,
+          "wer_pct": 49.49,
+          "exact_pct": 1.5,
+          "delta_cer_vs_beam8_pp": 0.22,
+          "delta_wer_vs_beam8_pp": 0.45,
+          "rescore_ms_per_utt": 0.235,
+          "decode_ms_per_utt": 15.6
+        },
+        {
+          "lm_weight": 0.3,
+          "word_bonus": 0.2,
+          "method": "nbest_rescore",
+          "cer_pct": 10.96,
+          "wer_pct": 49.49,
+          "exact_pct": 1.5,
+          "delta_cer_vs_beam8_pp": 0.22,
+          "delta_wer_vs_beam8_pp": 0.45,
+          "rescore_ms_per_utt": 0.2286,
+          "decode_ms_per_utt": 15.6
+        },
+        {
+          "lm_weight": 0.45,
+          "word_bonus": 0.0,
+          "method": "nbest_rescore",
+          "cer_pct": 10.97,
+          "wer_pct": 49.55,
+          "exact_pct": 1.5,
+          "delta_cer_vs_beam8_pp": 0.23,
+          "delta_wer_vs_beam8_pp": 0.51,
+          "rescore_ms_per_utt": 0.2287,
+          "decode_ms_per_utt": 15.6
+        },
+        {
+          "lm_weight": 0.45,
+          "word_bonus": 0.1,
+          "method": "nbest_rescore",
+          "cer_pct": 10.97,
+          "wer_pct": 49.55,
+          "exact_pct": 1.5,
+          "delta_cer_vs_beam8_pp": 0.23,
+          "delta_wer_vs_beam8_pp": 0.51,
+          "rescore_ms_per_utt": 0.227,
+          "decode_ms_per_utt": 15.6
+        },
+        {
+          "lm_weight": 0.45,
+          "word_bonus": 0.2,
+          "method": "nbest_rescore",
+          "cer_pct": 10.97,
+          "wer_pct": 49.55,
+          "exact_pct": 1.5,
+          "delta_cer_vs_beam8_pp": 0.23,
+          "delta_wer_vs_beam8_pp": 0.51,
+          "rescore_ms_per_utt": 0.3157,
+          "decode_ms_per_utt": 15.68
+        }
+      ],
+      "examples": [
+        {
+          "ref": "শিল্পাঞ্চলে ঢোকার মুখে, স্ন্যাক্সবারে খাবার কিনছিলেন, বহুজাতিক তথ্যপ্রযুক্তি সংস্থার কর্মী, শুভময় বন্দ্যোপাধ্যায়",
+          "beam8": "শিল্পাঞ্চললে ঢোকার মুখে, স্ন্যাক্সবাে খাবার কিন্ছিলেন,ব বহু যাতিক্ত তথ্যযুক্তিস সংস্থার কর্মী,সুভময় বন্দ্যোপাধ্যায়",
+          "beam8_lm": "শিল্পাঞ্চললে ঢোকার মুখে, স্ন্যাক্সবাে খাবার কিন্ছিলেন,ব বহু যাতিক্ত তথ্যযুক্তিস সংস্থার কর্মী,সুভময় বন্দ্যোপাধ্যায়",
+          "conf": 0.7598
+        },
+        {
+          "ref": "শুক্রবারে এয়ারলাইন্স ট্রফি, মহমেডান, পিয়ারলেস, দুর্গাপুর, জর্জ টেলিগ্রাফ, টালিগঞ্জ অগ্রগামী, বার্নপুর",
+          "beam8": "শুক্রবারে এয়ারলা্যা্স ট্রফি,মহনেড,পিয়াললেস,দর্গাপপুর, জজ টেলিগ্রাফ,টালিগঞ্জ অগ্রগামী,বানপুর",
+          "beam8_lm": "শুক্রবারে এয়ারলা্যা্স ট্রফি,মহনেড,পিয়াললেস,দর্গাপপুর, জজ টেলিগ্রাফ,টালিগঞ্জ অগ্রগামী,বানপুর",
+          "conf": 0.6839
+        },
+        {
+          "ref": "কম, আশ্চর্যের নয়, উলুন গাব্বার পর থেকে, সৌরভের সেঞ্চুরির খরা চলা",
+          "beam8": "কম আশ্চর্যের নয়,উলুগাব্বার পরর থেকে,সৌরভের সেঞ্চুুরির খরা চলা",
+          "beam8_lm": "কম আশ্চর্যের নয়,উলুগাব্বার পর থেকে,সৌরভের সেঞ্চুুরির খরা চলা",
+          "conf": 0.7851
+        },
+        {
+          "ref": "ষষ্ঠী দীপঙ্করদের কেলেঙ্কারির চাপ থেকে বেরোতে, ইস্টবেঙ্গল সময় নিল, ঠিক পঁয়তাল্লিশ মিনিট",
+          "beam8": "ষষ্ঠী দীপঙ্করদের কেলেঙ্কারির চাপ থেকে বেরোতে,ইস্টবেঙ্গল সময় নিল, ঠিক পঁয়তাল্লিমি মিনিট",
+          "beam8_lm": "ষষ্ঠী দীপঙ্করদের কেলেঙ্কারির চাপ থেকে বেরোতে,ইস্টবেঙ্গল সময় নিল, ঠিক পঁয়তাল্লিমি মিনিট",
+          "conf": 0.8196
+        },
+        {
+          "ref": "আর তরুণবাবু, আনরেকগনাইজড, হাইপারট্রপিক, অবস্ট্রাকটিভ, কার্ডিও মায়োপ্যাথি অসুখের উল্লেখ করলেন",
+          "beam8": "আর তরুণবাবু,আন্দ্র্রকগ নাইজড, হাইপারট্রপিক,অফস্ট্রাকটিভ,কডিও মায়োপ্যাথি অসুখের উল্লেখ করলেেন",
+          "beam8_lm": "আর তরুণবাবু,আন্দ্র্রকগ নাইজড, হাইপারট্রপিক,অফস্ট্রাকটিভ,কডিও মায়োপ্যাথি অসুখের উল্লেখ করলেন",
+          "conf": 0.7128
+        },
+        {
+          "ref": "গায়ত্রীমন্ত্র জপ করে, পুণ্য অর্জনের লোভ, বিনা ক্লেশে সংবৃত হয়ে গেল",
+          "beam8": "গাায়ত্রী মন্ত্র জব করে,ুণ্যঅর্জনের লভ,বিনা ক্ললেশৃত হয়ে গেল",
+          "beam8_lm": "গাায়ত্রী মন্ত্র জব করে,ুণ্যঅর্জনের লভ,বিনা ক্ললেশৃত হয়ে গেল",
+          "conf": 0.7516
+        },
+        {
+          "ref": "নায়ক হিসেবে পাল্লা দিচ্ছেন,পঁচিশ,আটাশ বছরের ঋত্বিক রোশন,অভিষেক বচ্চনদের সঙ্গে",
+          "beam8": "নায়ক হিসাব পাল্লাি দিচ্ছেন,পঁঁচিশ, আটাশ বছরের ঋত্তিক রোশন,অভিষেক বাচ্চন্দদের সঙ্গে",
+          "beam8_lm": "নায়ক হিসাব পাল্লাি দিচ্ছেন,পঁঁচিশ, আটাশ বছরের ঋত্তিক রোশন,অভিষেক বাচ্চন্দদের সঙ্গে",
+          "conf": 0.7183
+        },
+        {
+          "ref": "মূলত গ্রামীণ ক্ষেত্রের শিল্পকে উত্সাহ দিতেই,রিজার্ভ ব্যাঙ্কের,এই ব্যবস্থাপত্র",
+          "beam8": "মূলত গ্রামীণ ক্ষেত্রের শিল্পকেউত্সাহ দিতেই,রিজাভ ব্যাঙ্কের এই ব্যবস্থাপত্র",
+          "beam8_lm": "মূলত গ্রামীণ ক্ষেত্রের শিল্পকেউত্সাহ দিতেই,রিজাভ ব্যাঙ্কের এই ব্যবস্থাপত্র",
+          "conf": 0.8079
+        }
+      ]
+    },
+    "fleurs_bn_test": {
+      "n": 200,
+      "audio_s": 2279.5,
+      "ear_1t_rtf": 0.0402,
+      "mean_calibrated_confidence": 0.5687,
+      "greedy": {
+        "n": 200,
+        "cer_pct": 45.47,
+        "wer_pct": 75.68,
+        "exact_pct": 0.0
+      },
+      "beam8": {
+        "n": 200,
+        "cer_pct": 44.76,
+        "wer_pct": 75.34,
+        "exact_pct": 0.0,
+        "decode_ms_per_utt": 30.69
+      },
+      "optimal_nbest_rescore": {
+        "lm_weight": 0.0,
+        "word_bonus": 0.2,
+        "method": "nbest_rescore",
+        "cer_pct": 44.58,
+        "wer_pct": 75.4,
+        "exact_pct": 0.0,
+        "delta_cer_vs_beam8_pp": -0.18,
+        "delta_wer_vs_beam8_pp": 0.06,
+        "rescore_ms_per_utt": 0.4906,
+        "decode_ms_per_utt": 31.18
+      },
+      "shallow_fusion_top2": [
+        {
+          "lm_weight": 0.1,
+          "word_bonus": 0.2,
+          "method": "step_shallow_fusion",
+          "cer_pct": 48.22,
+          "wer_pct": 75.56,
+          "exact_pct": 0.0,
+          "delta_cer_vs_beam8_pp": 3.46,
+          "delta_wer_vs_beam8_pp": 0.22,
+          "decode_ms_per_utt": 140.9
+        },
+        {
+          "lm_weight": 0.1,
+          "word_bonus": 0.1,
+          "method": "step_shallow_fusion",
+          "cer_pct": 48.72,
+          "wer_pct": 76.02,
+          "exact_pct": 0.0,
+          "delta_cer_vs_beam8_pp": 3.96,
+          "delta_wer_vs_beam8_pp": 0.68,
+          "decode_ms_per_utt": 136.88
+        }
+      ],
+      "optimal_beam8_lm": {
+        "lm_weight": 0.0,
+        "word_bonus": 0.2,
+        "method": "nbest_rescore",
+        "cer_pct": 44.58,
+        "wer_pct": 75.4,
+        "exact_pct": 0.0,
+        "delta_cer_vs_beam8_pp": -0.18,
+        "delta_wer_vs_beam8_pp": 0.06,
+        "rescore_ms_per_utt": 0.4906,
+        "decode_ms_per_utt": 31.18
+      },
+      "paired_bootstrap_cer_opt_minus_beam8": {
+        "n": 200,
+        "mean_a": 46.5123,
+        "mean_b": 46.6852,
+        "diff_mean": -0.1729,
+        "ci_low": -0.3492,
+        "ci_high": 0.009,
+        "p_value": 0.0709
+      },
+      "paired_bootstrap_wer_opt_minus_beam8": {
+        "n": 200,
+        "mean_a": 76.4799,
+        "mean_b": 76.3693,
+        "diff_mean": 0.1106,
+        "ci_low": -0.3363,
+        "ci_high": 0.5817,
+        "p_value": 0.6284
+      },
+      "grid": [
+        {
+          "lm_weight": 0.0,
+          "word_bonus": 0.0,
+          "method": "beam8_baseline",
+          "cer_pct": 44.76,
+          "wer_pct": 75.34,
+          "exact_pct": 0.0,
+          "delta_cer_vs_beam8_pp": 0.0,
+          "delta_wer_vs_beam8_pp": 0.0,
+          "rescore_ms_per_utt": 0.0,
+          "decode_ms_per_utt": 30.69
+        },
+        {
+          "lm_weight": 0.0,
+          "word_bonus": 0.1,
+          "method": "nbest_rescore",
+          "cer_pct": 44.61,
+          "wer_pct": 75.28,
+          "exact_pct": 0.0,
+          "delta_cer_vs_beam8_pp": -0.15,
+          "delta_wer_vs_beam8_pp": -0.06,
+          "rescore_ms_per_utt": 0.4818,
+          "decode_ms_per_utt": 31.17
+        },
+        {
+          "lm_weight": 0.0,
+          "word_bonus": 0.2,
+          "method": "nbest_rescore",
+          "cer_pct": 44.58,
+          "wer_pct": 75.4,
+          "exact_pct": 0.0,
+          "delta_cer_vs_beam8_pp": -0.18,
+          "delta_wer_vs_beam8_pp": 0.06,
+          "rescore_ms_per_utt": 0.4906,
+          "decode_ms_per_utt": 31.18
+        },
+        {
+          "lm_weight": 0.1,
+          "word_bonus": 0.0,
+          "method": "nbest_rescore",
+          "cer_pct": 45.2,
+          "wer_pct": 75.12,
+          "exact_pct": 0.0,
+          "delta_cer_vs_beam8_pp": 0.44,
+          "delta_wer_vs_beam8_pp": -0.22,
+          "rescore_ms_per_utt": 0.4772,
+          "decode_ms_per_utt": 31.17
+        },
+        {
+          "lm_weight": 0.1,
+          "word_bonus": 0.1,
+          "method": "nbest_rescore",
+          "cer_pct": 45.18,
+          "wer_pct": 75.09,
+          "exact_pct": 0.0,
+          "delta_cer_vs_beam8_pp": 0.42,
+          "delta_wer_vs_beam8_pp": -0.25,
+          "rescore_ms_per_utt": 0.2798,
+          "decode_ms_per_utt": 30.97
+        },
+        {
+          "lm_weight": 0.1,
+          "word_bonus": 0.2,
+          "method": "nbest_rescore",
+          "cer_pct": 45.17,
+          "wer_pct": 75.09,
+          "exact_pct": 0.0,
+          "delta_cer_vs_beam8_pp": 0.41,
+          "delta_wer_vs_beam8_pp": -0.25,
+          "rescore_ms_per_utt": 0.2814,
+          "decode_ms_per_utt": 30.97
+        },
+        {
+          "lm_weight": 0.2,
+          "word_bonus": 0.0,
+          "method": "nbest_rescore",
+          "cer_pct": 45.24,
+          "wer_pct": 75.09,
+          "exact_pct": 0.0,
+          "delta_cer_vs_beam8_pp": 0.48,
+          "delta_wer_vs_beam8_pp": -0.25,
+          "rescore_ms_per_utt": 0.299,
+          "decode_ms_per_utt": 30.99
+        },
+        {
+          "lm_weight": 0.2,
+          "word_bonus": 0.1,
+          "method": "nbest_rescore",
+          "cer_pct": 45.24,
+          "wer_pct": 75.09,
+          "exact_pct": 0.0,
+          "delta_cer_vs_beam8_pp": 0.48,
+          "delta_wer_vs_beam8_pp": -0.25,
+          "rescore_ms_per_utt": 0.2724,
+          "decode_ms_per_utt": 30.96
+        },
+        {
+          "lm_weight": 0.2,
+          "word_bonus": 0.2,
+          "method": "nbest_rescore",
+          "cer_pct": 45.24,
+          "wer_pct": 75.09,
+          "exact_pct": 0.0,
+          "delta_cer_vs_beam8_pp": 0.48,
+          "delta_wer_vs_beam8_pp": -0.25,
+          "rescore_ms_per_utt": 0.2848,
+          "decode_ms_per_utt": 30.97
+        },
+        {
+          "lm_weight": 0.3,
+          "word_bonus": 0.0,
+          "method": "nbest_rescore",
+          "cer_pct": 45.24,
+          "wer_pct": 75.09,
+          "exact_pct": 0.0,
+          "delta_cer_vs_beam8_pp": 0.48,
+          "delta_wer_vs_beam8_pp": -0.25,
+          "rescore_ms_per_utt": 0.2722,
+          "decode_ms_per_utt": 30.96
+        },
+        {
+          "lm_weight": 0.3,
+          "word_bonus": 0.1,
+          "method": "nbest_rescore",
+          "cer_pct": 45.24,
+          "wer_pct": 75.09,
+          "exact_pct": 0.0,
+          "delta_cer_vs_beam8_pp": 0.48,
+          "delta_wer_vs_beam8_pp": -0.25,
+          "rescore_ms_per_utt": 0.2728,
+          "decode_ms_per_utt": 30.96
+        },
+        {
+          "lm_weight": 0.3,
+          "word_bonus": 0.2,
+          "method": "nbest_rescore",
+          "cer_pct": 45.24,
+          "wer_pct": 75.09,
+          "exact_pct": 0.0,
+          "delta_cer_vs_beam8_pp": 0.48,
+          "delta_wer_vs_beam8_pp": -0.25,
+          "rescore_ms_per_utt": 0.2729,
+          "decode_ms_per_utt": 30.96
+        },
+        {
+          "lm_weight": 0.45,
+          "word_bonus": 0.0,
+          "method": "nbest_rescore",
+          "cer_pct": 45.25,
+          "wer_pct": 75.09,
+          "exact_pct": 0.0,
+          "delta_cer_vs_beam8_pp": 0.49,
+          "delta_wer_vs_beam8_pp": -0.25,
+          "rescore_ms_per_utt": 0.2713,
+          "decode_ms_per_utt": 30.96
+        },
+        {
+          "lm_weight": 0.45,
+          "word_bonus": 0.1,
+          "method": "nbest_rescore",
+          "cer_pct": 45.25,
+          "wer_pct": 75.09,
+          "exact_pct": 0.0,
+          "delta_cer_vs_beam8_pp": 0.49,
+          "delta_wer_vs_beam8_pp": -0.25,
+          "rescore_ms_per_utt": 0.2727,
+          "decode_ms_per_utt": 30.96
+        },
+        {
+          "lm_weight": 0.45,
+          "word_bonus": 0.2,
+          "method": "nbest_rescore",
+          "cer_pct": 45.25,
+          "wer_pct": 75.09,
+          "exact_pct": 0.0,
+          "delta_cer_vs_beam8_pp": 0.49,
+          "delta_wer_vs_beam8_pp": -0.25,
+          "rescore_ms_per_utt": 0.2688,
+          "decode_ms_per_utt": 30.96
+        }
+      ],
+      "examples": [
+        {
+          "ref": "একজন শুধুমাত্র আশ্চর্য হতে পারে এই ভেবে যে যখন নতুন কিছু আসে তখন কী-বোর্ড কীরকম হবে",
+          "beam8": "শ নতুন আছে কক",
+          "beam8_lm": "শ এই নতুন আ আছে কক",
+          "conf": 0.3802
+        },
+        {
+          "ref": "হাইতিয়ান ইনস্টিটিউট ফর জাস্টিস অ্যান্ড ডেমোক্রেসি এর স্বতন্ত্র সমীক্ষাতে উল্লেখ করা হয়েছে যে নেপালি জাতিসংঘের শান্তিরক্ষা বাহিনী অজান্তেই হাইতিতে এই রোগটি নিয়ে এসেছিল",
+          "beam8": "হাইতিয়ান ইনস্টিটিউটফ জাসিস অ্যান্ড ডেমোক্রেস এর সমক্ষাতে উল্লেখ করা হয়েছে যেপালি জাতীয়তিসংঘের শান্তি রক্ষা বাহিনী অজাই হাইটিতে এই রোগটি নিয়েছিল",
+          "beam8_lm": "হাইতিয়ান ইনস্টিটিউটফ জাসিস অ্যান্ড ডেমোক্রেস এর সমক্ষাতে উল্লেখ করা হয়েছে যেপালি জাতীয়তিসংঘের শান্তি রক্ষা বাহিনী অজাই হাইটিতে এই রোগটি নিয়েছিল",
+          "conf": 0.7255
+        },
+        {
+          "ref": "দুটি পয়েন্টের মাঝে দুজন ড্রাইভার এবং তাদের যানের মধ্যে যে চলন ও কথাবার্তা চলে সেই বিদ্যাকেই ট্রাফিক ফ্লো বলে",
+          "beam8": "টি পয়েন্টের মাঝে দুজন রাাই বা এবং তাদের জানের মধ্যে যে চলন ও কথাবাতা চলে সেই বিদ্যাকে ট্রাম্পট্রাফিকক্ষ বলে",
+          "beam8_lm": "টি পয়েন্টের মাঝে দুজন রাাই বা এবং তাদের জানের মধ্যে যে চলন ও কথাবাতা চলে সেই বিদ্যাকে ট্রাম্পট্রাফিকক্ষ বলে",
+          "conf": 0.7186
+        },
+        {
+          "ref": "পুলিশ সুপার চন্দ্র শেখর সোলঙ্কি জানিয়েছিলেন অভিযুক্তরা মুখ ঢাকা অবস্থায় আদালতে হাজির হয়েছিল",
+          "beam8": "সুর চলন্দ্র শিক্ষকরসোলসটি জানিয়ে সিলে ও অভিযোগথা অবস্থাায় আদালতকে হাজি রসি",
+          "beam8_lm": "সুর চলন্দ্র শিক্ষকরসোলসটি জানিয়ে সিলে ও অভিযোগথা অবস্থাায় আদালতকে হাজি রসি",
+          "conf": 0.5577
+        },
+        {
+          "ref": "জাপানের পারমানবিক সংস্থার সূত্রে জানা গিয়েছে প্ল্যান্টটিতে তেজস্ক্রিয় সিজিয়াম এবং আয়োডিন চিহ্নিত করা হয়েছে",
+          "beam8": "জাতীয়পানের পার সংস্থা শক্তিই জানা গিয়েছে লাটিতেসিত",
+          "beam8_lm": "জাতীয়পানের পার সংস্থা শক্তিই জানা গিয়েছে লাটিতেসিত",
+          "conf": 0.5517
+        },
+        {
+          "ref": "বার্সেলোনার সরকারী ভাষা হলো কাতালান এবং স্প্যানিশ প্রায় অর্ধেক জনগোষ্ঠী কাতালান ভাষায় কথা বলে থাকে বহু সংখ্যক মানুষ এই ভাষা বোঝে এবং কার্যত সবাই স্প্যানিশ ভাষা জানে",
+          "beam8": "ফার ফাকা লা লাছাই কথালেচ এবং কা ফাই",
+          "beam8_lm": "ফার ফাকা লা লাছাই কথালেচ এবং কা ফাই",
+          "conf": 0.3501
+        },
+        {
+          "ref": "আনুষ্ঠানিকভাবে ফকল্যান্ডস এর মুদ্রা হল ফকল্যান্ড পাউন্ড এফকেপি যার মান 1 ব্রিটিশ পাউন্ড জিবিপি এর সমান।",
+          "beam8": "ভাবে খলা খ যা",
+          "beam8_lm": "ভাবে খলা খ যা",
+          "conf": 0.3609
+        },
+        {
+          "ref": "\"তিনি আরো যোগ করেন \"যা তাদের উন্নয়নের স্তর দায়িত্ব এবং সক্ষমতার সীমা ছাড়িয়ে যায় সেইসব বিষয়ে তাদের বাধ্য করা উচিৎ না।\"\"",
+          "beam8": "যাতাদেরন্ননেস্তরই দায়িত্ব তো এবং শা্যমতা শ্রম ছড়িয়েিয়ে যাই সেই সব বিশায় তাদের বাধ্যা করা আছেতে",
+          "beam8_lm": "আরও যাতাদেরন্ননেস্তরই দায়িত্ব তো এবং শা্যমতা শ্রম ছড়িয়েিয়ে যাই সেই সব বিশায় তাদের বাধ্যা করা আছেতে",
+          "conf": 0.5309
+        }
+      ]
+    }
+  },
+  "karpathy_verdict": "KEEP"
+}

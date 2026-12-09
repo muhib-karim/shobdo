@@ -1,0 +1,32 @@
+{
+  "name": "@shobdo/web",
+  "version": "1.0.0",
+  "description": "Browser WebWorker + AudioWorklet + fail-closed SHA-256 OPFS/Cache ONNX runtime for Shobdo Voice, Sense, Ear, and Read.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "src"],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@shobdo/phonology": "^1.0.0"
+  },
+  "peerDependencies": {
+    "onnxruntime-web": ">=1.20.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/muhib-karim/shobdo.git",
+    "directory": "packages/web"
+  }
+}

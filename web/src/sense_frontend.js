@@ -4,7 +4,33 @@
  * License: Apache-2.0
  */
 
+import { pyJsonDumpsSorted, sha256HexSync } from "./shared.js";
+
 export const FEATURE_DIM = 20;
+export const MODES_V1 = ["<bn>", "<mix>", "<dialect>", "<fix>"];
+export const MODES_V2 = [...MODES_V1, "<roman>", "<norm>", "<g2p>", "<en>", "<register>", "<punct>"];
+
+const _BN_RANGES = [
+  [0x0981, 0x0983], [0x0985, 0x098C], [0x098F, 0x0990], [0x0993, 0x09A8], [0x09AA, 0x09B0], [0x09B2, 0x09B2],
+  [0x09B6, 0x09B9], [0x09BC, 0x09C4], [0x09C7, 0x09C8], [0x09CB, 0x09CE], [0x09D7, 0x09D7], [0x09DC, 0x09DD],
+  [0x09DF, 0x09E3], [0x09E6, 0x09EF],
+];
+export const SYMBOLS_V1 = [
+  "<pad>", "<bos>", "<eos>", "<unk>", ...MODES_V1,
+  ...Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)),
+  ..._BN_RANGES.flatMap(([lo, hi]) => Array.from({ length: hi - lo + 1 }, (_, i) => String.fromCharCode(lo + i))),
+  "\u0964", "\u0965", "\u200c", "\u200d",
+];
+export const SYMBOLS_V2 = [
+  ...SYMBOLS_V1, "<roman>", "<norm>", "<g2p>", "<en>", "<register>", "<punct>",
+  "\u09f3", "\u2013", "\u2014", "\u2026",
+];
+export const SENSE_FRONTEND_FINGERPRINT = sha256HexSync(
+  pyJsonDumpsSorted({ feature_dim: FEATURE_DIM, frontend: "shobdo-sense", symbols: SYMBOLS_V1, version: 1 })
+);
+export const SENSE_FRONTEND_FINGERPRINT_V2 = sha256HexSync(
+  pyJsonDumpsSorted({ feature_dim: FEATURE_DIM, frontend: "shobdo-sense", symbols: SYMBOLS_V2, version: 2 })
+);
 
 const BN_INDEP_VOWELS = new Set("অআইঈউঊঋএঐওঔ");
 const BN_VOWEL_SIGNS = new Set("\u09be\u09bf\u09c0\u09c1\u09c2\u09c3\u09c7\u09c8\u09cb\u09cc\u09d7");
@@ -61,8 +87,10 @@ export function charFeatures(ch, isWordStart, isWordEnd) {
   ];
 }
 
-export function encodeSenseSource(text, mode, symbols, maxLen = 256) {
-  const charToId = new Map(symbols.map((s, i) => [s, i]));
+export function encodeSenseSource(text, mode, symbols = null, maxLen = 256, schema = 1) {
+  const effSchema = Number(schema) >= 2 || (!symbols && !MODES_V1.includes(mode) && MODES_V2.includes(mode)) ? 2 : 1;
+  const syms = symbols && symbols.length ? symbols : (effSchema === 2 ? SYMBOLS_V2 : SYMBOLS_V1);
+  const charToId = new Map(syms.map((s, i) => [s, i]));
   const unkId = charToId.get("<unk>");
   const eosId = charToId.get("<eos>");
   const modeId = charToId.get(mode);

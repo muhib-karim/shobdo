@@ -1,0 +1,328 @@
+{
+  "schema_version": 2,
+  "count": 46,
+  "entries": [
+    {
+      "kind": "doc",
+      "title": "Shobdo Architecture (`v1.0.0`)",
+      "path": "docs/ARCHITECTURE.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/ARCHITECTURE.md",
+      "snippet": "Shobdo Architecture v1.0.0 Shobdo ships four compact, independently usable clean-room Apache-2.0 neural model families Voice v2.0 , Sense v2.0 , Ear v1.3 , Read v2.1 , a deterministic 10-stage Bangla text normalizer shob"
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo Architecture Deep Dive (`v1.0.0`)",
+      "path": "docs/ARCHITECTURE_DEEP_DIVE.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/ARCHITECTURE_DEEP_DIVE.md",
+      "snippet": "Shobdo Architecture Deep Dive v1.0.0 > Complete engineering, mathematical, and ONNX runtime blueprint of all four Shobdo Edge-AI engines: Voice v2.0, Sense v2.0, Ear v1.3 ShobdoEar-FC22 , and Read v2.1 DBNet-Lite + SVTR-"
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo 1000x AutoResearch Experiment Log",
+      "path": "docs/AUTORESEARCH_LOG.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/AUTORESEARCH_LOG.md",
+      "snippet": "Shobdo 1000x AutoResearch Experiment Log Generated deterministically from autoresearch/results.tsv ../autoresearch/results.tsv following the fixed-budget keep/discard protocol in autoresearch/program.md ../autoresearch/p"
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo v1.0.0: Bangla Linguistic Error Anatomy & Phonological Diagnostics",
+      "path": "docs/BANGLA_LINGUISTIC_ERROR_ANATOMY.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/BANGLA_LINGUISTIC_ERROR_ANATOMY.md",
+      "snippet": "Shobdo v1.0.0: Bangla Linguistic Error Anatomy & Phonological Diagnostics <p align=\"center\"> <img src=\"charts/v2 bangla linguistic anatomy.svg\" alt=\"Shobdo v1.0.0 Bangla Linguistic Error Anatomy and Phonological Diagnost"
+    },
+    {
+      "kind": "doc",
+      "title": "Contributing New Regional Bangla Dialects & Open Voices to Shobdo",
+      "path": "docs/CONTRIBUTING_DIALECTS_AND_VOICES.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/CONTRIBUTING_DIALECTS_AND_VOICES.md",
+      "snippet": "Contributing New Regional Bangla Dialects & Open Voices to Shobdo Thank you for helping expand clean-room Apache-2.0 Bangla Edge-AI! Every new dialect, speaker voice, or benchmark dataset must pass four machine-enforced "
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo Engineering Findings & Cloud Agent Handoff",
+      "path": "docs/FINDINGS_AND_HANDOFF.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/FINDINGS_AND_HANDOFF.md",
+      "snippet": "Shobdo Engineering Findings & Cloud Agent Handoff This document captures every verified scientific finding, dataset bug, numerical stability fix, and preliminary training curve measured so far on Google Colab GPUs, along"
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo `v1.0.0` - Clean-Room Apache-2.0 Bangla Edge-AI ONNX Suite",
+      "path": "docs/HF_MODEL_HUB_CARD.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/HF_MODEL_HUB_CARD.md",
+      "snippet": "--- license: apache-2.0 language: - bn - en library name: onnx pipeline tag: audio-to-audio tags: - bangla - bengali - onnx - int8 - edge-ai - wasm - tts - asr - ocr - clean-room - text-to-speech - automatic-speech-recog"
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo v1.0 iOS Deployment Guide (CoreML EP + ONNX Runtime)",
+      "path": "docs/IOS_COREML_ORT_GUIDE.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/IOS_COREML_ORT_GUIDE.md",
+      "snippet": "Shobdo v1.0 iOS Deployment Guide CoreML EP + ONNX Runtime This guide covers running all four clean-room Apache-2.0 Shobdo ONNX families Voice , Sense , Ear , Read offline on iOS 16+ / iPadOS / macOS Catalyst with strict "
+    },
+    {
+      "kind": "doc",
+      "title": "Model Card for Shobdo Ear (`ShobdoEar-FC22` v1.3 Streaming ASR)",
+      "path": "docs/MODEL_CARD_EAR.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_EAR.md",
+      "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - automatic-speech-recognition - asr - streaming-asr - fastconformer - bangla - bengali - banglish - onnx - int8 - webassembly - edge-ai dataset"
+    },
+    {
+      "kind": "doc",
+      "title": "Model Card for Shobdo Read (`v2.2` `EXP-READ-005`: `DBNet-Lite` + `SVTR-LCNet`)",
+      "path": "docs/MODEL_CARD_READ.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_READ.md",
+      "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - ocr - optical-character-recognition - dbnet - svtr - bangla - bengali - handwriting-ocr - onnx - int8 - webassembly - edge-ai datasets: - rifa"
+    },
+    {
+      "kind": "doc",
+      "title": "Model Card for Shobdo Sense (`v2.0` 10-Mode Pure-INT8 & `v0.3` 4-Mode)",
+      "path": "docs/MODEL_CARD_SENSE.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_SENSE.md",
+      "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - text2text-generation - transliteration - bangla - bengali - banglish - code-mixing - dialect-normalization - asr-error-correction - punctuatio"
+    },
+    {
+      "kind": "doc",
+      "title": "Model Card for Shobdo Voice (`v2.0` Multi-Locale Safe-INT8 & `v0.3` Legacy)",
+      "path": "docs/MODEL_CARD_VOICE.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_VOICE.md",
+      "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - text-to-speech - tts - bangla - bengali - source-filter - onnx - int8 - webassembly - edge-ai - acoustic-attention-paradox datasets: - SPRINGL"
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo v1.0.0 Model Zoo & Production Artifact Specification",
+      "path": "docs/MODEL_ZOO.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_ZOO.md",
+      "snippet": "Shobdo v1.0.0 Model Zoo & Production Artifact Specification <p align=\"center\"> <img src=\"https://img.shields.io/badge/Release-v1.0.0 Schema v2 -0E6B50?style=flat-square\" alt=\"Release v1.0.0 Schema v2\" /> <img src=\"https:"
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo v1.0 Production Deployment & SRE Operations Guide",
+      "path": "docs/PRODUCTION_DEPLOYMENT.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/PRODUCTION_DEPLOYMENT.md",
+      "snippet": "Shobdo v1.0 Production Deployment & SRE Operations Guide This guide defines the authoritative production deployment, security hardening, HTTP serving, Prometheus observability, CPU thread-scaling, and CI/CD release-gate "
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo `v1.0.0` Reproducibility & Verification Guide",
+      "path": "docs/REPRODUCIBILITY.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/REPRODUCIBILITY.md",
+      "snippet": "Shobdo v1.0.0 Reproducibility & Verification Guide This guide provides copy-pasteable, fail-closed commands to verify every artifact, metric, security guardrail, multi-language parity invariant, deterministic report/LaTe"
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo Research Atlas (`v1.0.0` / Ear `v1.3` / Read `v2.1`)",
+      "path": "docs/RESEARCH_ATLAS.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/RESEARCH_ATLAS.md",
+      "snippet": "<p align=\"center\"> <img src=\"charts/shobdo hero banner.svg\" alt=\"Shobdo v1.0.0 Research Atlas Banner\" width=\"100%\" /> </p> Shobdo Research Atlas v1.0.0 / Ear v1.3 / Read v2.1 > A visual, telemetry-grounded scientific com"
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo-Bench v2.0: Ten-Axis Reproducible Bangla Edge-AI Suite",
+      "path": "docs/SHOBDO_BENCH.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/SHOBDO_BENCH.md",
+      "snippet": "Shobdo-Bench v2.0: Ten-Axis Reproducible Bangla Edge-AI Suite <p align=\"center\"> <img src=\"https://img.shields.io/badge/License-Apache--2.0-0E6B50?style=flat-square\" alt=\"Apache-2.0\" /> <img src=\"https://img.shields.io/b"
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo v1.0.0: Live Model Outputs, Playable Audio, OCR Gallery & Red-Team Showcase",
+      "path": "docs/SHOWCASE_OUTPUTS.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/SHOWCASE_OUTPUTS.md",
+      "snippet": "Shobdo v1.0.0: Live Model Outputs, Playable Audio, OCR Gallery & Red-Team Showcase <p align=\"center\"> <img src=\"charts/v2 live outputs gallery.svg\" alt=\"Shobdo v1.0.0 Actual Real Model Outputs Across All 4 Modalities\" wi"
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo Technical Report",
+      "path": "docs/TECHNICAL_REPORT.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/TECHNICAL_REPORT.md",
+      "snippet": "Shobdo Technical Report Generated strictly from committed experimental telemetry web/assets/metrics.json & results/telemetry/ .json , timestamp 2026-12-06T12:14:34Z . See also SHOWCASE OUTPUTS.md SHOWCASE OUTPUTS.md , RE"
+    },
+    {
+      "kind": "doc",
+      "title": "Training & AutoResearch Reproduction Guide (`v1.0.0`)",
+      "path": "docs/TRAINING.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/TRAINING.md",
+      "snippet": "Training & AutoResearch Reproduction Guide v1.0.0 Every command below reproduces all four shipped Shobdo v1.0.0 clean-room Apache-2.0 model families Voice v2.0 , Sense v2.0 , Ear v1.3 , Read v2.1 , the optional 259.27 KB"
+    },
+    {
+      "kind": "app",
+      "title": "Shobdo Accessibility Bangla Reader",
+      "path": "web/apps/a11y-reader.html",
+      "url": "./apps/a11y-reader.html",
+      "snippet": "Turnkey offline browser app: a11y reader"
+    },
+    {
+      "kind": "app",
+      "title": "Shobdo Offline Dialect Translator",
+      "path": "web/apps/dialect-translator.html",
+      "url": "./apps/dialect-translator.html",
+      "snippet": "Turnkey offline browser app: dialect translator"
+    },
+    {
+      "kind": "app",
+      "title": "Shobdo Banglish IME Sandbox",
+      "path": "web/apps/ime-sandbox.html",
+      "url": "./apps/ime-sandbox.html",
+      "snippet": "Turnkey offline browser app: ime sandbox"
+    },
+    {
+      "kind": "app",
+      "title": "Shobdo Offline Bangla Narrator",
+      "path": "web/apps/narrator.html",
+      "url": "./apps/narrator.html",
+      "snippet": "Turnkey offline browser app: narrator"
+    },
+    {
+      "kind": "app",
+      "title": "Shobdo Offline Bangla Voice Typing",
+      "path": "web/apps/voice-typing.html",
+      "url": "./apps/voice-typing.html",
+      "snippet": "Turnkey offline browser app: voice typing"
+    },
+    {
+      "kind": "notebook",
+      "title": "01 shobdo quickstart inference",
+      "path": "notebooks/01_shobdo_quickstart_inference.ipynb",
+      "url": "https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/01_shobdo_quickstart_inference.ipynb",
+      "snippet": "Interactive Colab/Jupyter notebook: 01_shobdo_quickstart_inference.ipynb"
+    },
+    {
+      "kind": "notebook",
+      "title": "02 shobdo mechanistic interpretability",
+      "path": "notebooks/02_shobdo_mechanistic_interpretability.ipynb",
+      "url": "https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/02_shobdo_mechanistic_interpretability.ipynb",
+      "snippet": "Interactive Colab/Jupyter notebook: 02_shobdo_mechanistic_interpretability.ipynb"
+    },
+    {
+      "kind": "notebook",
+      "title": "03 shobdo voice v2 finetune colab",
+      "path": "notebooks/03_shobdo_voice_v2_finetune_colab.ipynb",
+      "url": "https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/03_shobdo_voice_v2_finetune_colab.ipynb",
+      "snippet": "Interactive Colab/Jupyter notebook: 03_shobdo_voice_v2_finetune_colab.ipynb"
+    },
+    {
+      "kind": "notebook",
+      "title": "04 shobdo sense v2 regional dialect",
+      "path": "notebooks/04_shobdo_sense_v2_regional_dialect.ipynb",
+      "url": "https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/04_shobdo_sense_v2_regional_dialect.ipynb",
+      "snippet": "Interactive Colab/Jupyter notebook: 04_shobdo_sense_v2_regional_dialect.ipynb"
+    },
+    {
+      "kind": "notebook",
+      "title": "05 shobdo ear asr and read ocr",
+      "path": "notebooks/05_shobdo_ear_asr_and_read_ocr.ipynb",
+      "url": "https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/05_shobdo_ear_asr_and_read_ocr.ipynb",
+      "snippet": "Interactive Colab/Jupyter notebook: 05_shobdo_ear_asr_and_read_ocr.ipynb"
+    },
+    {
+      "kind": "notebook",
+      "title": "06 shobdo unified 4modality benchmark",
+      "path": "notebooks/06_shobdo_unified_4modality_benchmark.ipynb",
+      "url": "https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/06_shobdo_unified_4modality_benchmark.ipynb",
+      "snippet": "Interactive Colab/Jupyter notebook: 06_shobdo_unified_4modality_benchmark.ipynb"
+    },
+    {
+      "kind": "notebook",
+      "title": "07 shobdo research atlas and pareto",
+      "path": "notebooks/07_shobdo_research_atlas_and_pareto.ipynb",
+      "url": "https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/07_shobdo_research_atlas_and_pareto.ipynb",
+      "snippet": "Interactive Colab/Jupyter notebook: 07_shobdo_research_atlas_and_pareto.ipynb"
+    },
+    {
+      "kind": "example",
+      "title": "autoresearch quickstart",
+      "path": "examples/autoresearch_quickstart.py",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/autoresearch_quickstart.py",
+      "snippet": "Quickstart CLI for inspecting Shobdo's Karpathy-style AutoResearch ledger (`autoresearch/results.tsv`)."
+    },
+    {
+      "kind": "example",
+      "title": "desktop a11y clipboard tts",
+      "path": "examples/desktop_a11y_clipboard_tts.py",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/desktop_a11y_clipboard_tts.py",
+      "snippet": "Turnkey Example 3: Offline Desktop Accessibility Bangla Text-to-WAV Reader."
+    },
+    {
+      "kind": "example",
+      "title": "end to end banglish to speech",
+      "path": "examples/end_to_end_banglish_to_speech.py",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/end_to_end_banglish_to_speech.py",
+      "snippet": "End-to-end local Bangla pipeline: Banglish / Dialect / Noisy text -> Shobdo Sense -> Shobdo Voice WAV."
+    },
+    {
+      "kind": "example",
+      "title": "live dialect translator",
+      "path": "examples/live_dialect_translator.py",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/live_dialect_translator.py",
+      "snippet": "Turnkey Example 1: Offline Regional Bangla Dialect Translator (Ear -> Sense <dialect> -> Voice)."
+    },
+    {
+      "kind": "example",
+      "title": "ocr to speech offline",
+      "path": "examples/ocr_to_speech_offline.py",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/ocr_to_speech_offline.py",
+      "snippet": "Offline Bangla Document/Image-to-Speech CLI Demo: Shobdo Read -> Sense <fix> -> Voice."
+    },
+    {
+      "kind": "example",
+      "title": "openai sdk quickstart",
+      "path": "examples/openai_sdk_quickstart.py",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/openai_sdk_quickstart.py",
+      "snippet": "Turnkey OpenAI-compatible Shobdo HTTP quickstart (pure Python stdlib)."
+    },
+    {
+      "kind": "example",
+      "title": "pdf to audiobook",
+      "path": "examples/pdf_to_audiobook.py",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/pdf_to_audiobook.py",
+      "snippet": "Turnkey Example 2: Offline Bangla Document/Image-to-Audiobook Narrator (Read -> Sense <fix> -> Voice)."
+    },
+    {
+      "kind": "example",
+      "title": "production multimodal pipeline",
+      "path": "examples/production_multimodal_pipeline.py",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/production_multimodal_pipeline.py",
+      "snippet": "#!/usr/bin/env python3"
+    },
+    {
+      "kind": "example",
+      "title": "quickstart phonology",
+      "path": "examples/quickstart_phonology.py",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/quickstart_phonology.py",
+      "snippet": "Zero-dependency quickstart: inspect Bengali schwa deletion, vowel harmony,"
+    },
+    {
+      "kind": "example",
+      "title": "quickstart sense onnx",
+      "path": "examples/quickstart_sense_onnx.py",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/quickstart_sense_onnx.py",
+      "snippet": "Run Shobdo Sense v2.0 tasks locally on CPU via split INT8 ONNX (<30 MB/file)."
+    },
+    {
+      "kind": "example",
+      "title": "quickstart voice onnx",
+      "path": "examples/quickstart_voice_onnx.py",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/quickstart_voice_onnx.py",
+      "snippet": "Synthesize 24 kHz Bengali speech locally on CPU with Shobdo Voice ONNX."
+    },
+    {
+      "kind": "example",
+      "title": "speech to speech offline",
+      "path": "examples/speech_to_speech_offline.py",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/speech_to_speech_offline.py",
+      "snippet": "Offline Bangla Speech-to-Speech CLI Demo: Shobdo Ear -> Shobdo Sense -> Shobdo Voice."
+    },
+    {
+      "kind": "example",
+      "title": "voice typing dictation",
+      "path": "examples/voice_typing_dictation.py",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/examples/voice_typing_dictation.py",
+      "snippet": "Turnkey Example 4: Offline Bangla Voice Typing & Dictation Repair (Ear -> Sense <fix>)."
+    },
+    {
+      "kind": "cli",
+      "title": "shobdo serve (OpenAI-compatible local HTTP daemon)",
+      "path": "shobdo/server.py",
+      "url": "#local-server",
+      "snippet": "Run shobdo serve --host 127.0.0.1 --port 8080 for /v1/audio/speech, /v1/audio/transcriptions, /v1/sense, /v1/ocr."
+    }
+  ]
+}

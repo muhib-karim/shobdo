@@ -1,0 +1,32 @@
+{
+  "name": "@shobdo/node",
+  "version": "1.0.0",
+  "description": "Node.js CPU ONNX Runtime SDK and fail-closed ModelHub for Shobdo Voice, Sense, Ear, and Read.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "src"],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@shobdo/phonology": "^1.0.0"
+  },
+  "peerDependencies": {
+    "onnxruntime-node": ">=1.20.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/muhib-karim/shobdo.git",
+    "directory": "packages/node"
+  }
+}

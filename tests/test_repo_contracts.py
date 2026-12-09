@@ -210,13 +210,14 @@ def test_voice_full_block_has_no_lite_submodules():
 
 def test_sense_train_greedy_audit_bias_and_nfc_contracts():
     m_src = (REPO_ROOT / "shobdo_sense" / "model.py").read_text(encoding="utf-8")
-    t_src = (REPO_ROOT / "shobdo_sense" / "train.py").read_text(encoding="utf-8")
+    ev_src = (REPO_ROOT / "shobdo_sense" / "eval.py").read_text(encoding="utf-8")
+    ex_src = (REPO_ROOT / "shobdo_sense" / "export.py").read_text(encoding="utf-8")
     assert "def generate_greedy(" in m_src and "logit_bias: torch.Tensor | None = None" in m_src.split("def generate_greedy(")[1].split("def generate_beam(")[0]
-    assert "mix_latin_bias_ids" in t_src.split("def _mix_logit_bias")[1].split("def predict_one")[0]
-    assert "normalize_input(sp.decode(out))" in t_src
-    assert "predict_one(model, sp, s, m, device, beam_size=1)" in t_src
-    assert 'predict_one(model, sp, text, mode, torch.device("cpu"), beam_size=1)' in t_src
-    assert '"version": "0.3"' in t_src
+    assert "mix_latin_bias_ids" in ev_src.split("def _mix_logit_bias")[1].split("def predict_one")[0]
+    assert "normalize_input(sp.decode(out))" in ev_src
+    assert "predict_one(model, sp, s, m, device, beam_size=1)" in ev_src
+    assert 'predict_one(model, sp, text, mode, torch.device("cpu"), beam_size=1)' in ex_src
+    assert '"version": "0.3"' in ex_src
 
 
 def test_benchmarks_js_and_charts_dynamic_lite_and_greedy():
@@ -240,9 +241,9 @@ def test_model_cards_v02_internal_consistency():
 
 
 def test_sense_onnx_export_enables_dynamic_beam_batch_axis():
-    t_src = (REPO_ROOT / "shobdo_sense" / "train.py").read_text(encoding="utf-8")
+    ex_src = (REPO_ROOT / "shobdo_sense" / "export.py").read_text(encoding="utf-8")
     m_src = (REPO_ROOT / "shobdo_sense" / "model.py").read_text(encoding="utf-8")
-    exp_src = t_src.split("def export_int8_onnx(")[1].split("def main(")[0]
+    exp_src = ex_src.split("def export_int8_onnx(")[1]
     assert "def from_dict(" in m_src
     assert '"token_id": {0: "beam"}' in exp_src
     assert '"logits": {0: "beam"}' in exp_src

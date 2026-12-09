@@ -2,25 +2,39 @@
 """Offline phoneme-level forced alignment for Bengali recordings (annotation time only)."""
 from dataclasses import dataclass
 import math
-import numpy as np
+try:
+    import numpy as np
+except ImportError:
+    np = None
 
-from .text import PHONE_SET, PUNCTUATION, SP, UNK, VOICELESS, VOWEL_SET
+from .text import PHONE_SET, PHONE_SET_V2, PUNCTUATION, SP, UNK, VOICELESS, VOWEL_SET, VOWEL_SET_V2
 
 ALIGNER_MODEL = "facebook/wav2vec2-lv-60-espeak-cv-ft"
-ALIGNER_RATE, ALIGNER_STRIDE, ALIGNER_CENTER, ALIGNMENT_VERSION = 16000, 320, 200, 2
+ALIGNER_RATE, ALIGNER_STRIDE, ALIGNER_CENTER, ALIGNMENT_VERSION = 16000, 320, 200, 3
 PAUSING = PUNCTUATION
-_ORAL = {"O": "ɔ", "o": "oː", "a": "a", "i": "i", "u": "u", "e": "e", "E": "æ"}
+_ORAL = {"O": "ɔ", "o": "o", "a": "a", "i": "i", "u": "u", "e": "e", "E": "æ"}
+_NASAL_IPA = {"O~": "ɔ̃", "o~": "õ", "a~": "ã", "i~": "ĩ", "u~": "ũ", "e~": "ẽ", "E~": "æ̃", "oi~": "ɔɪ", "ou~": "oʊ"}
 ALIGNER_LABELS = {
-    **_ORAL, **{f"{v}~": e for v, e in _ORAL.items()}, "oi": "ɔɪ", "ou": "oʊ", UNK: "<unk>",
-    "k": "k", "g": "ɡ", "N": "ŋ", "c": "tʃ", "j": "dʒ", "w": "t", "q": "d", "R": "r",
+    **_ORAL, **_NASAL_IPA, "oi": "ɔɪ", "ou": "oʊ", UNK: "<unk>",
+    "k": "k", "g": "ɡ", "N": "ŋ", "c": "tʃ", "j": "dʒ", "w": "ʈ", "q": "ɖ", "R": "ɽ",
     "t": "t", "d": "d", "n": "n", "p": "p", "b": "b", "m": "m", "y": "j", "r": "r", "l": "l", "S": "ʃ", "s": "s", "h": "h",
+    # Schema v2 bilingual additions
+    "I": "ɪ", "U": "ʊ", "@": "ə", "3": "ɜ", "V": "ʌ", "A": "ɑ", "ai": "aɪ", "au": "aʊ", "ei": "eɪ",
+    "f": "f", "v": "v", "T": "θ", "D": "ð", "z": "z", "Z": "ʒ", "r\\": "ɹ", "W": "w", "L": "l",
 }
-_LABEL_FALLBACKS = {"ɔ": ("o", "a"), "æ": ("a", "e"), "ɔɪ": ("o", "aɪ"), "oʊ": ("oː", "o")}
+_LABEL_FALLBACKS = {
+    "ɔ": ("o", "a"), "o": ("oː", "ɔ"), "æ": ("a", "e"), "ɔɪ": ("o", "aɪ"), "oʊ": ("oː", "o"),
+    "ʈ": ("t",), "ɖ": ("d",), "ɽ": ("r", "ɾ"),
+    "ɔ̃": ("ɔ", "o"), "õ": ("o", "oː"), "ã": ("a",), "ĩ": ("i",), "ũ": ("u",), "ẽ": ("e",), "æ̃": ("æ", "a"),
+    "ɪ": ("i",), "ʊ": ("u",), "ə": ("a", "ɔ"), "ɜ": ("a", "e"), "ʌ": ("a",), "ɑ": ("a",),
+    "aɪ": ("a", "i"), "aʊ": ("a", "u"), "eɪ": ("e", "i"), "θ": ("t",), "ð": ("d",), "ʒ": ("dʒ", "z"), "ɹ": ("r",),
+}
+_DUAL_TARGET_SYMBOLS = {"o": ("o", "oː")}
 
 @dataclass(frozen=True)
 class AlignmentSettings:
     onset_offset_seconds: float = -0.019
-    min_pause_frames: int = 7
+    min_pause_frames: int = 5
     silence_below_peak_db: float = 45.0
     silence_above_floor_db: float = 8.0
     silence_ceiling_below_peak_db: float = 30.0
@@ -97,7 +111,7 @@ def pause_carrier(symbols, group):
     return group[0]
 
 def assemble(symbols, spans, frames, silent, hop, sample_rate, settings):
-    phones = [i for i, s in enumerate(symbols) if s in PHONE_SET or s == UNK]
+    phones = [i for i, s in enumerate(symbols) if s in PHONE_SET_V2 or s == UNK]
     count = len(phones)
     if count != len(spans) or count < 1: raise ValueError("phoneme count differs from alignment")
     emission = np.array([a for a, _ in spans], dtype=np.float64) * (ALIGNER_STRIDE / ALIGNER_RATE)
@@ -124,7 +138,7 @@ def quality(symbols, durations, spans, log_probs, labels, voiced, level_db, hop,
     durations = np.asarray(durations)
     ends = np.cumsum(durations); starts = ends - durations
     probs = np.array([float(np.exp(log_probs[a:b + 1, lbl]).mean()) for (a, b), lbl in zip(spans, labels)])
-    pframes = np.array([d for s, d in zip(symbols, durations) if s in PHONE_SET or s == UNK])
+    pframes = np.array([d for s, d in zip(symbols, durations) if s in PHONE_SET_V2 or s == UNK])
     def voiced_share(wanted):
         tot = hits = 0
         for s, a, b in zip(symbols, starts, ends):
@@ -132,13 +146,13 @@ def quality(symbols, durations, spans, log_probs, labels, voiced, level_db, hop,
         return round(hits / tot, 4) if tot else None
     pause = np.zeros(len(voiced), dtype=bool)
     for s, a, b in zip(symbols, starts, ends):
-        if s not in PHONE_SET and s != UNK: pause[a:b] = True
+        if s not in PHONE_SET_V2 and s != UNK: pause[a:b] = True
     return {
         "token_probability_mean": round(float(probs.mean()), 4), "weak_phone_fraction": round(float((probs < 0.1).mean()), 4),
         "max_phone_frames": int(pframes.max()), "one_frame_phone_fraction": round(float((pframes == 1).mean()), 4),
         "phones_per_second": round(len(pframes) / max(float((~pause).sum() * hop / sample_rate), 1e-6), 2), "pause_frames": int(pause.sum()),
         "leading_frames": int(durations[0]), "trailing_frames": int(durations[-1]),
-        "vowel_voiced": voiced_share(VOWEL_SET.__contains__), "voiceless_voiced": voiced_share(VOICELESS.__contains__),
+        "vowel_voiced": voiced_share(VOWEL_SET_V2.__contains__), "voiceless_voiced": voiced_share(VOICELESS.__contains__),
         "pause_voiced": round(float(voiced[pause].mean()), 4) if pause.any() else None,
         "pause_level_db": round(float(level_db[pause].mean()), 1) if pause.any() else None,
         "speech_level_db": round(float(np.percentile(level_db[~pause], 95)), 1) if (~pause).any() else None,
@@ -157,11 +171,17 @@ class PhoneRecognizer:
         vp = Path(hf_hub_download(name, "vocab.json", local_files_only=local_files_only))
         self.vocabulary, self.blank, self.name, self.revision = json.loads(vp.read_text(encoding="utf-8")), int(self.model.config.pad_token_id), name, vp.parent.name
         self.resolved = {}
-        for p in sorted(PHONE_SET | {UNK}):
+        self.dual_targets = {}
+        for p in sorted(PHONE_SET_V2 | {UNK}):
             t = ALIGNER_LABELS[p]
             sym = t if t in self.vocabulary else next((x for x in _LABEL_FALLBACKS.get(t, ()) if x in self.vocabulary), None)
-            if sym is None: raise ValueError(f"aligner missing label {t!r} for phone {p!r}")
+            if sym is None:
+                continue
             self.resolved[p] = int(self.vocabulary[sym])
+            if p in _DUAL_TARGET_SYMBOLS:
+                alt_ids = [int(self.vocabulary[a]) for a in _DUAL_TARGET_SYMBOLS[p] if a in self.vocabulary]
+                if len(alt_ids) >= 2:
+                    self.dual_targets[self.resolved[p]] = tuple(alt_ids)
 
     def label(self, symbol): return self.resolved[symbol]
 
@@ -171,12 +191,15 @@ class PhoneRecognizer:
         audio = resample_poly(np.asarray(wave, dtype=np.float64), ALIGNER_RATE // g, sample_rate // g)
         audio = (audio - audio.mean()) / np.sqrt(audio.var() + 1e-7)
         with self.torch.inference_mode():
-            return self.model(self.torch.from_numpy(audio.astype(np.float32))[None].to(self.device, self.model.dtype)).logits[0].float().log_softmax(-1).cpu().numpy()
+            lp = self.model(self.torch.from_numpy(audio.astype(np.float32))[None].to(self.device, self.model.dtype)).logits[0].float().log_softmax(-1).cpu().numpy()
+        for primary_id, alt_ids in self.dual_targets.items():
+            lp[:, primary_id] = np.maximum.reduce([lp[:, a] for a in alt_ids])
+        return lp
 
 def align_utterance(recognizer, phonemized, wave, voiced, config, settings):
     symbols, frames = phonemized.symbols, len(wave) // config.hop
     if len(wave) != frames * config.hop or len(voiced) != frames: raise ValueError("waveform length must be frames * hop")
-    labels = [recognizer.label(s) for s in symbols if s in PHONE_SET or s == UNK]
+    labels = [recognizer.label(s) for s in symbols if s in PHONE_SET_V2 or s == UNK]
     log_probs = recognizer.log_probs(wave, config.sample_rate)
     spans = token_spans(log_probs, labels, recognizer.blank)
     level = frame_energy_db(wave, config.hop, settings.energy_window)

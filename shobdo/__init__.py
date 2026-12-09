@@ -5,7 +5,13 @@ from array import array
 import json, sys, unicodedata, wave
 from pathlib import Path
 from shobdo._version import __model_schema_version__, __version__
-from shobdo_voice.text import Phonemized, phonemize, trace_text
+from shobdo_voice.text import (
+    Phonemized,
+    frontend_fingerprint as _voice_frontend_fingerprint,
+    phonemize,
+    trace_text,
+    validate_schema_ids,
+)
 
 _NP: object = ...
 _PCM_LO = -32767.5 / 32767.0
@@ -45,22 +51,136 @@ def _ort_session(path: Path, threads: int):
     return ort.InferenceSession(str(path), opts, providers=["CPUExecutionProvider"])
 
 class VoiceONNX:
-    """Local CPU ONNX Runtime inference wrapper for Shobdo Voice (Full or Pruned Lite)."""
+    """Local CPU ONNX Runtime inference wrapper for Shobdo Voice (v1 Full/Lite & v2 4-speaker Safe-INT8 + SSML-Lite)."""
     def __init__(self, model_path: str | Path = "web/models/shobdo-voice-v0.1.onnx", threads: int = 1):
         self.model_path = Path(model_path)
         meta_path = self.model_path.with_suffix(".json")
         if not meta_path.exists(): raise FileNotFoundError(f"Missing voice metadata sidecar: {meta_path}")
         self.meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        self.symbol_schema = int(self.meta.get("symbol_schema", 1))
+        if (meta_fp := self.meta.get("frontend_fingerprint")) is not None:
+            exp_fp = _voice_frontend_fingerprint(self.symbol_schema)
+            if meta_fp != exp_fp:
+                raise ValueError(f"Voice frontend_fingerprint mismatch: model={meta_fp!r}, runtime={exp_fp!r}")
         self.session = _ort_session(self.model_path, threads)
 
-    def speak(self, text: str, voice: str = "female", speed: float = 1.0, pitch_shift: float = 0.0, pitch_range: float = 1.0):
-        import numpy as np
+    _VOICE_ALIASES = {
+        "female": "in_female",
+        "male": "in_male",
+        "in_female": "female",
+        "bd_female": "female",
+        "in_male": "male",
+        "bd_male": "male",
+        "bn-IN": "in_female",
+        "bn-BD": "bd_female",
+        "bn-IN-female": "in_female",
+        "bn-IN-male": "in_male",
+        "bn-BD-female": "bd_female",
+        "bn-BD-male": "bd_male",
+    }
+
+    def _resolve_voice(self, voice: str) -> str:
         voices = self.meta["voices"]
-        if voice not in voices: raise ValueError(f"Unknown voice {voice!r}; expected one of {voices}")
-        ph = phonemize(text, mode="phonological")
+        if voice in voices:
+            return voice
+        alias = self._VOICE_ALIASES.get(voice)
+        if alias is not None:
+            if alias in voices:
+                return alias
+            alias2 = self._VOICE_ALIASES.get(alias)
+            if alias2 is not None and alias2 in voices:
+                return alias2
+        raise ValueError(f"Unknown voice {voice!r}; expected one of {voices}")
+
+    def _encode_ssml_segment(self, seg, use_norm: bool) -> Phonemized | None:
+        from shobdo_voice.text import (
+            BOS,
+            EOS,
+            SYMBOL_TO_ID,
+            SYMBOL_TO_ID_V2,
+            WEIGHT_NONE,
+            _BOS_ID,
+            _EOS_ID,
+            _UNK_ID,
+            _V2_TO_V1_MAP,
+            _weights_for_phones,
+        )
+
+        schema = getattr(self, "symbol_schema", int(self.meta.get("symbol_schema", 1)))
+        if seg.phonemes:
+            s2i = SYMBOL_TO_ID_V2 if schema >= 2 else SYMBOL_TO_ID
+            phones: list[str] = []
+            for p in seg.phonemes:
+                if p in s2i:
+                    phones.append(p)
+                elif schema == 1 and p in _V2_TO_V1_MAP:
+                    phones.extend(_V2_TO_V1_MAP[p])
+                else:
+                    phones.append(p)
+            syms = (BOS, *phones, EOS)
+            ids = (_BOS_ID, *(s2i.get(p, _UNK_ID) for p in phones), _EOS_ID)
+            weights = (WEIGHT_NONE, *_weights_for_phones(phones, schema=schema), WEIGHT_NONE)
+            validate_schema_ids(ids, expected_schema=schema)
+            return Phonemized(syms, ids, weights, ())
+        if not seg.text:
+            return None
+        try:
+            ph = phonemize(seg.text, mode="phonological", rules="v2" if schema >= 2 else "v1", schema=schema, normalize=use_norm)
+        except ValueError as exc:
+            if "nothing to pronounce" in str(exc):
+                return None
+            raise
+        validate_schema_ids(ph.ids, expected_schema=schema)
+        return ph
+
+    def speak_ssml(self, ssml_text: str, voice: str = "female", speed: float = 1.0, pitch_shift: float = 0.0, pitch_range: float = 1.0, normalize: bool | None = None):
+        import numpy as np
+        from shobdo_voice.ssml import parse_ssml
+
+        resolved = self._resolve_voice(voice)
+        voice_idx = self.meta["voices"].index(resolved)
+        sr = int(self.meta["sample_rate"])
+        schema = getattr(self, "symbol_schema", int(self.meta.get("symbol_schema", 1)))
+        use_norm = (schema >= 2) if normalize is None else bool(normalize)
+        segments = parse_ssml(ssml_text)
+        parts: list = []
+        for seg in segments:
+            if seg.break_ms > 0:
+                n_sil = int(round(seg.break_ms * sr / 1000.0))
+                if n_sil > 0:
+                    parts.append(np.zeros((n_sil,), dtype=np.float32))
+                continue
+            ph = self._encode_ssml_segment(seg, use_norm)
+            if ph is None:
+                continue
+            eff_speed = max(0.25, float(speed) * float(seg.rate))
+            eff_pitch = float(pitch_shift) + float(seg.pitch_st)
+            eff_range = float(pitch_range) * (1.15 if seg.emphasis else 1.0)
+            audio, _ = self.session.run(None, {
+                "tokens": np.array([ph.ids], dtype=np.int64), "weight": np.array([ph.weight], dtype=np.int64),
+                "voice": np.array([voice_idx], dtype=np.int64), "speed": np.array([eff_speed], dtype=np.float32),
+                "pitch_shift": np.array([eff_pitch], dtype=np.float32), "pitch_range": np.array([eff_range], dtype=np.float32),
+            })
+            parts.append(audio[0].astype(np.float32))
+        if not parts:
+            raise ValueError("nothing to pronounce")
+        return (parts[0] if len(parts) == 1 else np.concatenate(parts).astype(np.float32)), sr
+
+    def speak(self, text: str, voice: str = "female", speed: float = 1.0, pitch_shift: float = 0.0, pitch_range: float = 1.0, normalize: bool | None = None, ssml: bool | None = None):
+        from shobdo_voice.ssml import _TAG_RE
+
+        if ssml is True or (ssml is None and bool(_TAG_RE.search(text))):
+            return self.speak_ssml(text, voice=voice, speed=speed, pitch_shift=pitch_shift, pitch_range=pitch_range, normalize=normalize)
+        import numpy as np
+        resolved = self._resolve_voice(voice)
+        voices = self.meta["voices"]
+        schema = getattr(self, "symbol_schema", int(self.meta.get("symbol_schema", 1)))
+        use_norm = (schema >= 2) if normalize is None else bool(normalize)
+        ph = phonemize(text, mode="phonological", rules="v2" if schema >= 2 else "v1", schema=schema, normalize=use_norm)
+        validate_schema_ids(ph.ids, expected_schema=schema)
         audio, _ = self.session.run(None, {
             "tokens": np.array([ph.ids], dtype=np.int64), "weight": np.array([ph.weight], dtype=np.int64),
-            "voice": np.array([voices.index(voice)], dtype=np.int64), "speed": np.array([float(speed)], dtype=np.float32),
+            "voice": np.array([voices.index(resolved)], dtype=np.int64), "speed": np.array([float(speed)], dtype=np.float32),
             "pitch_shift": np.array([float(pitch_shift)], dtype=np.float32), "pitch_range": np.array([float(pitch_range)], dtype=np.float32),
         })
         return audio[0].astype(np.float32), int(self.meta["sample_rate"])
@@ -74,6 +194,12 @@ class SenseONNX:
     def __init__(self, models_dir: str | Path = "web/models", threads: int = 1):
         self.models_dir = Path(models_dir)
         self.meta = json.loads((self.models_dir / "shobdo-sense-meta.json").read_text(encoding="utf-8"))
+        from shobdo_sense.frontend import frontend_meta as _sense_frontend_meta
+        self.frontend_schema = int((self.meta.get("frontend") or {}).get("version", 1))
+        if (meta_fp := (self.meta.get("frontend") or {}).get("fingerprint")) is not None:
+            exp_fp = _sense_frontend_meta(self.frontend_schema)["fingerprint"]
+            if meta_fp != exp_fp:
+                raise ValueError(f"Sense frontend fingerprint mismatch: model={meta_fp!r}, runtime={exp_fp!r}")
         self.tok = json.loads((self.models_dir / "shobdo-sense-tokenizer.json").read_text(encoding="utf-8"))
         self.enc = _ort_session(self.models_dir / self.meta["encoder_file"], threads)
         self.dec = _ort_session(self.models_dir / self.meta["decoder_file"], threads)
@@ -85,11 +211,28 @@ class SenseONNX:
             raw = raw.replace("\u09a1\u09bc", "\u09dc").replace("\u09a2\u09bc", "\u09dd").replace("\u09af\u09bc", "\u09df")
         return raw
 
+    def run_stream(self, text: str, mode: str = "<bn>", chunk_chars: int = 220, overlap_chars: int = 36, **kwargs):
+        """Stream arbitrary-length Bangla/Banglish text without 256/384-char truncation."""
+        from shobdo_sense.streaming import stream_chunks
+
+        max_src = int((self.meta.get("config") or {}).get("max_src_len", 384))
+        return stream_chunks(
+            text,
+            mode,
+            lambda ch, m: self.run(ch, mode=m, **kwargs),
+            chunk_chars=chunk_chars,
+            overlap_chars=overlap_chars,
+            max_len=max_src,
+        )
+
     def run(self, text: str, mode: str = "<bn>", max_new_tokens: int = 128, mix_bias: float = 1.5, beam_size: int = 1, length_penalty: float = 1.0) -> str:
+        if beam_size < 1:
+            raise ValueError(f"beam_size must be >= 1, got {beam_size!r}")
         import numpy as np
         from shobdo_sense.frontend import MODE_MIX, encode_source, mix_latin_bias_ids
         cfg = self.meta["config"]
-        ids, feats = encode_source(text, mode, cfg["max_src_len"])
+        schema = getattr(self, "frontend_schema", int((self.meta.get("frontend") or {}).get("version", 1)))
+        ids, feats = encode_source(text, mode, cfg["max_src_len"], schema=schema)
         src_mask = np.ones((1, len(ids)), dtype=np.float32)
         cross = self.enc.run(None, {"src_ids": np.array([ids], dtype=np.int64), "src_feats": np.array([feats], dtype=np.float32), "src_mask": src_mask})
         n_layers, pad_id, eos_id, bos_id = int(cfg["dec_layers"]), int(cfg.get("pad_id", 0)), int(cfg["eos_id"]), int(cfg["bos_id"])
@@ -112,7 +255,9 @@ class SenseONNX:
             return self._decode_sp(gen, self.tok["pieces"])
 
         # Batched Beam Search (falls back cleanly to per-beam stepping on legacy batch=1 ONNX decoders)
-        dyn_batch = getattr(self.dec, "get_inputs", None) is None or not isinstance(self.dec.get_inputs()[0].shape[0], int) or self.dec.get_inputs()[0].shape[0] != 1
+        dec_ins = self.dec.get_inputs() if callable(getattr(self.dec, "get_inputs", None)) else []
+        tok_in = next((inp for inp in dec_ins if getattr(inp, "name", "") == "token_id"), dec_ins[0] if dec_ins else None)
+        dyn_batch = tok_in is None or not tok_in.shape or not isinstance(tok_in.shape[0], int) or tok_in.shape[0] != 1
         scores, seqs, finished = [0.0], [[]], []
         tok_arr = np.array([[bos_id]], dtype=np.int64)
         lp_norm = lambda n: ((5.0 + n) / 6.0) ** length_penalty
@@ -152,4 +297,28 @@ class SenseONNX:
         best = max(finished, key=lambda it: it[0])[1] if finished else (seqs[0] if seqs else [])
         return self._decode_sp(best, self.tok["pieces"])
 
-__all__ = ["Phonology", "SenseONNX", "VoiceONNX", "__model_schema_version__", "__version__", "write_pcm16_wav"]
+from shobdo.client import ShobdoClient, ShobdoClientError
+from shobdo.ear import CompactBigramLM, EarONNX, ModifiedKneserNeyLM, load_ear_lm, resolve_ear_lm_path
+from shobdo.hub import ModelHub
+from shobdo.pipeline import CalibratedRepairGuard, ShobdoPipeline
+from shobdo.read import ReadONNX
+
+__all__ = [
+    "CalibratedRepairGuard",
+    "CompactBigramLM",
+    "EarONNX",
+    "ModelHub",
+    "ModifiedKneserNeyLM",
+    "Phonology",
+    "ReadONNX",
+    "SenseONNX",
+    "ShobdoClient",
+    "ShobdoClientError",
+    "ShobdoPipeline",
+    "VoiceONNX",
+    "__model_schema_version__",
+    "__version__",
+    "load_ear_lm",
+    "resolve_ear_lm_path",
+    "write_pcm16_wav",
+]

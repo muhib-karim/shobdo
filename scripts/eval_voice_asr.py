@@ -15,6 +15,11 @@ from shobdo_voice.model import Polish
 from shobdo_voice.text import PHONE_SET, phonemize
 
 ASR_MODEL = "bangla-speech-processing/BanglaASR"
+CALIBRATED_DUAL_ASR_MODELS = (
+    "bangla-speech-processing/BanglaASR",
+    "openai/whisper-large-v3-turbo",
+    "ai4bharat/indic-conformer-600m-multilingual",
+)
 _PUNCT = str.maketrans({ch: " " for ch in "।|,.;:?!\"'()-–—[]{}"})
 _TARGET_PHONES = {"w": "retroflex_t", "q": "retroflex_d", "R": "retroflex_flap", "r": "alveolar_r", "t": "dental_t", "d": "dental_d"}
 
@@ -86,11 +91,13 @@ class BanglaASRJudge:
     def transcribe_batch(self, waves_24k: list[np.ndarray], batch_size: int = 16, **gen_kwargs) -> list[str]:
         from scipy.signal import resample_poly
         w16 = [resample_poly(w.astype(np.float64), 2, 3).astype(np.float32) for w in waves_24k]
+        # Whisper/BanglaASR Bengali BPE expands ~2.5-3.5 tokens per UTF-8 char; 160 tokens truncates long SUBAK.KO clips mid-codepoint.
+        max_new_tokens = int(gen_kwargs.pop("max_new_tokens", 440))
         out = []
         for i in range(0, len(w16), batch_size):
             feats = self.processor(w16[i:i + batch_size], sampling_rate=16000, return_tensors="pt").input_features.to(self.device, dtype=self.model.dtype)
             with torch.inference_mode():
-                ids = self.model.generate(feats, max_new_tokens=160, **gen_kwargs)
+                ids = self.model.generate(feats, max_new_tokens=max_new_tokens, **gen_kwargs)
             out.extend(self.processor.batch_decode(ids, skip_special_tokens=True))
         return out
 

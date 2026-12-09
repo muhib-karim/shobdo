@@ -1,0 +1,27 @@
+{
+  "name": "@shobdo/phonology",
+  "version": "1.0.0",
+  "description": "Zero-dependency Bengali text normalization (10-stage) and Phonology v2.0 G2P (Schema v1/v2) with 100% Python parity.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "src"],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {},
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/muhib-karim/shobdo.git",
+    "directory": "packages/phonology"
+  }
+}

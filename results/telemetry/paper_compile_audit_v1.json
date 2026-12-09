@@ -1,0 +1,432 @@
+{
+  "schema_version": 1,
+  "tool": "colab_compile_paper_pdf",
+  "mode": "compile",
+  "ok": true,
+  "strict_warnings": false,
+  "generated_utc": "2026-12-09T08:53:26Z",
+  "elapsed_s": 639.17,
+  "paper_dir": "/content/shobdo/repo/paper",
+  "tex_file": "shobdo_paper.tex",
+  "out_dir": "/content/shobdo/out",
+  "audit_json_path": "/content/shobdo/out/paper_compile_audit_v1.json",
+  "environment": {
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "python_version": "3.13.18",
+    "is_colab": true,
+    "tools": {
+      "pdflatex": "/usr/bin/pdflatex",
+      "bibtex": "/usr/bin/bibtex",
+      "pdfinfo": "/usr/bin/pdfinfo",
+      "pdftoppm": "/usr/bin/pdftoppm",
+      "pdftotext": "/usr/bin/pdftotext"
+    }
+  },
+  "texlive_install": {
+    "attempted": true,
+    "installed": false,
+    "packages": [
+      "texlive-latex-base",
+      "texlive-latex-recommended",
+      "texlive-latex-extra",
+      "texlive-fonts-recommended",
+      "poppler-utils"
+    ],
+    "returncode": null,
+    "elapsed_s": 626.922,
+    "error": "apt-get TeX Live installation timed out after 600s."
+  },
+  "preflight": {
+    "ok": true,
+    "paper_dir": "/content/shobdo/repo/paper",
+    "tex_file": "shobdo_paper.tex",
+    "has_documentclass": true,
+    "has_begin_document": true,
+    "has_end_document": true,
+    "document_order_ok": true,
+    "has_bibliography": true,
+    "ascii_clean": true,
+    "checked_tex_files": [
+      "shobdo_paper.tex",
+      "generated/macros.tex",
+      "sections/01_intro.tex",
+      "sections/02_phonology_norm.tex",
+      "sections/03_voice_v2.tex",
+      "generated/tables/tab_voice_ablation.tex",
+      "sections/04_sense_v2.tex",
+      "generated/tables/tab_sense_tasks.tex",
+      "sections/05_ear_read.tex",
+      "generated/tables/tab_ear_read.tex",
+      "sections/06_bench_interp.tex",
+      "generated/tables/tab_linguistic_anatomy.tex",
+      "generated/tables/tab_onnx_roofline.tex",
+      "generated/tables/tab_causal_interp.tex",
+      "generated/tables/tab_sota_baselines.tex",
+      "sections/07_edge_apps.tex",
+      "generated/tables/tab_edge_footprint.tex",
+      "sections/08_ethics.tex"
+    ],
+    "checked_bib_files": [
+      "references.bib"
+    ],
+    "bib_keys": [
+      "aksharantar2023",
+      "banglatlit2023",
+      "dbnet2020",
+      "fastconformer2023",
+      "flant52022",
+      "indictts2020",
+      "kornblith2019cka",
+      "royvetterli2007",
+      "shobdo2026",
+      "subakko2023",
+      "svtr2022",
+      "vashantor2023"
+    ],
+    "cited_keys": [
+      "aksharantar2023",
+      "banglatlit2023",
+      "dbnet2020",
+      "fastconformer2023",
+      "flant52022",
+      "indictts2020",
+      "kornblith2019cka",
+      "royvetterli2007",
+      "shobdo2026",
+      "subakko2023",
+      "svtr2022",
+      "vashantor2023"
+    ],
+    "unused_bib_keys": [],
+    "labels_defined": [
+      "sec:bench_interp",
+      "sec:ear_read",
+      "sec:edge_apps",
+      "sec:ethics",
+      "sec:intro",
+      "sec:linguistic_anatomy",
+      "sec:phonology",
+      "sec:sense",
+      "sec:voice",
+      "tab:causal_interp",
+      "tab:ear_read",
+      "tab:edge_footprint",
+      "tab:linguistic_anatomy",
+      "tab:onnx_roofline",
+      "tab:sense_tasks",
+      "tab:sota_baselines",
+      "tab:voice_ablation"
+    ],
+    "missing_inputs": [],
+    "input_cycles": [],
+    "missing_bib_files": [],
+    "duplicate_bib_keys": [],
+    "missing_citations": [],
+    "duplicate_labels": [],
+    "missing_refs": [],
+    "unbalanced_braces": [],
+    "unbalanced_environments": [],
+    "non_ascii_issues": [],
+    "em_dash_issues": [],
+    "unresolved_markers": [],
+    "undefined_shobdo_macros": [],
+    "structure_errors": [],
+    "counts": {
+      "tex_files_checked": 18,
+      "bib_files_checked": 1,
+      "bib_entries": 12,
+      "total_citations": 15,
+      "unique_cited_keys": 12,
+      "unused_bib_keys": 0,
+      "labels_defined": 17,
+      "refs_checked": 15,
+      "missing_inputs": 0,
+      "input_cycles": 0,
+      "missing_bib_files": 0,
+      "duplicate_bib_keys": 0,
+      "missing_citations": 0,
+      "duplicate_labels": 0,
+      "missing_refs": 0,
+      "unbalanced_braces": 0,
+      "unbalanced_environments": 0,
+      "non_ascii_issues": 0,
+      "em_dash_issues": 0,
+      "unresolved_markers": 0,
+      "undefined_shobdo_macros": 0,
+      "error_count": 0,
+      "warning_count": 0
+    },
+    "warnings": [],
+    "errors": []
+  },
+  "compile": {
+    "executed": true,
+    "skipped_reason": null,
+    "passes": [
+      {
+        "name": "pdflatex_pass_1",
+        "cmd": [
+          "/usr/bin/pdflatex",
+          "-interaction=nonstopmode",
+          "-halt-on-error",
+          "shobdo_paper.tex"
+        ],
+        "returncode": 0,
+        "elapsed_s": 9.668,
+        "stdout_tail": "ctt1200.600pk> </root/.texlive2023/texmf-var/fonts/pk/ljfour/jknappen/ec/ecrm1200.600pk> </root/.texlive2023/texmf-var/fonts/pk/ljfour/jknappen/ec/ecrm1728.600pk></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi6.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy9.pfb>\nOutput written on shobdo_paper.pdf (16 pages, 414649 bytes).\nTranscript written on shobdo_paper.log.\n",
+        "stderr_tail": "jknappen/ec/exsign.mf\n Ok [24] [34] [35] [36] [37] [64] [191] [159]) (/usr/share/texlive/texmf-dist/fonts/source/jknappen/ec/exrlig.mf\n Ok [25] [26] [28] [27] [29] [30] [31]) (/usr/share/texlive/texmf-dist/fonts/source/jknappen/ec/exromp.mf\n Ok [38] [63] [190]) (/usr/share/texlive/texmf-dist/fonts/source/jknappen/ec/exrulett.mf\n Ok [65] [66] [67] [68] [69] [70] [71] [72] [73] [74] [75] [76] [77] [78] [79] [80] [81] [82] [83] [84] [85] [86] [87] [88] [89] [90]) (/usr/share/texlive/texmf-dist/fonts/source/jknappen/ec/exrllett.mf\n Ok [97] [98] [99] [100] [101] [102] [103] [104] [105] [106] [107] [108] [109] [110] [111] [112] [113] [114] [115] [116] [117] [118] [119] [120] [121] [122]) (/usr/share/texlive/texmf-dist/fonts/source/jknappen/ec/exrdigit.mf\n Ok [48] [49] [50] [51] [52] [53] [54] [55] [56] [57]) (/usr/share/texlive/texmf-dist/fonts/source/jknappen/ec/exrligtb.mf\n Ok) ) ) )\n(some charht values had to be adjusted by as much as 0.0972pt)\nFont metrics written on ecrm1728.tfm.\nOutput written on ecrm1728.600gf (256 characters, 84608 bytes).\nTranscript written on ecrm1728.log.\nmktexpk: /root/.texlive2023/texmf-var/fonts/pk/ljfour/jknappen/ec/ecrm1728.600pk: successfully generated.\n",
+        "timed_out": false
+      },
+      {
+        "name": "bibtex_pass_2",
+        "cmd": [
+          "/usr/bin/bibtex",
+          "shobdo_paper"
+        ],
+        "returncode": 0,
+        "elapsed_s": 0.016,
+        "stdout_tail": "This is BibTeX, Version 0.99d (TeX Live 2023/Debian)\nThe top-level auxiliary file: shobdo_paper.aux\nThe style file: plain.bst\nDatabase file #1: references.bib\n",
+        "stderr_tail": "",
+        "timed_out": false
+      },
+      {
+        "name": "pdflatex_pass_3",
+        "cmd": [
+          "/usr/bin/pdflatex",
+          "-interaction=nonstopmode",
+          "-halt-on-error",
+          "shobdo_paper.tex"
+        ],
+        "returncode": 0,
+        "elapsed_s": 0.7,
+        "stdout_tail": "ctt1200.600pk> </root/.texlive2023/texmf-var/fonts/pk/ljfour/jknappen/ec/ecrm1200.600pk> </root/.texlive2023/texmf-var/fonts/pk/ljfour/jknappen/ec/ecrm1728.600pk></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi6.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy9.pfb>\nOutput written on shobdo_paper.pdf (17 pages, 426855 bytes).\nTranscript written on shobdo_paper.log.\n",
+        "stderr_tail": "",
+        "timed_out": false
+      },
+      {
+        "name": "pdflatex_pass_4",
+        "cmd": [
+          "/usr/bin/pdflatex",
+          "-interaction=nonstopmode",
+          "-halt-on-error",
+          "shobdo_paper.tex"
+        ],
+        "returncode": 0,
+        "elapsed_s": 0.69,
+        "stdout_tail": "ctt1200.600pk> </root/.texlive2023/texmf-var/fonts/pk/ljfour/jknappen/ec/ecrm1200.600pk> </root/.texlive2023/texmf-var/fonts/pk/ljfour/jknappen/ec/ecrm1728.600pk></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi6.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr9.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy9.pfb>\nOutput written on shobdo_paper.pdf (17 pages, 426983 bytes).\nTranscript written on shobdo_paper.log.\n",
+        "stderr_tail": "",
+        "timed_out": false
+      }
+    ],
+    "log_audit": {
+      "ok": true,
+      "strict_warnings_ok": false,
+      "blocking_reasons": [],
+      "fatal_error_count": 0,
+      "fatal_errors": [],
+      "no_pages_of_output": false,
+      "undefined_reference_count": 0,
+      "undefined_references": [],
+      "undefined_citation_count": 0,
+      "undefined_citations": [],
+      "multiply_defined_labels": [],
+      "rerun_needed": false,
+      "question_mark_placeholder_count": 0,
+      "question_mark_placeholders": [],
+      "overfull_hbox_count": 27,
+      "max_overfull_hbox_pt": 123.11115,
+      "overfull_hbox_warnings": [
+        {
+          "line": 364,
+          "overflow_pt": 81.55727,
+          "detail": "in paragraph at lines 7--8"
+        },
+        {
+          "line": 371,
+          "overflow_pt": 1.9339,
+          "detail": "in paragraph at lines 3--4"
+        },
+        {
+          "line": 378,
+          "overflow_pt": 32.69633,
+          "detail": "in paragraph at lines 21--23"
+        },
+        {
+          "line": 383,
+          "overflow_pt": 31.058,
+          "detail": "in paragraph at lines 21--23"
+        },
+        {
+          "line": 388,
+          "overflow_pt": 48.15887,
+          "detail": "in paragraph at lines 26--1"
+        },
+        {
+          "line": 393,
+          "overflow_pt": 10.74847,
+          "detail": "in paragraph at lines 26--1"
+        },
+        {
+          "line": 398,
+          "overflow_pt": 75.28839,
+          "detail": "in paragraph at lines 26--1"
+        },
+        {
+          "line": 403,
+          "overflow_pt": 15.72453,
+          "detail": "in paragraph at lines 1--1"
+        },
+        {
+          "line": 408,
+          "overflow_pt": 43.45148,
+          "detail": "in paragraph at lines 7--8"
+        },
+        {
+          "line": 413,
+          "overflow_pt": 36.63724,
+          "detail": "in paragraph at lines 10--11"
+        },
+        {
+          "line": 418,
+          "overflow_pt": 34.88432,
+          "detail": "in paragraph at lines 14--15"
+        },
+        {
+          "line": 423,
+          "overflow_pt": 22.21559,
+          "detail": "in paragraph at lines 17--18"
+        },
+        {
+          "line": 428,
+          "overflow_pt": 20.92082,
+          "detail": "in paragraph at lines 21--22"
+        },
+        {
+          "line": 433,
+          "overflow_pt": 44.69737,
+          "detail": "in paragraph at lines 21--22"
+        },
+        {
+          "line": 438,
+          "overflow_pt": 1.51033,
+          "detail": "in paragraph at lines 24--25"
+        },
+        {
+          "line": 443,
+          "overflow_pt": 0.66139,
+          "detail": "in paragraph at lines 24--25"
+        },
+        {
+          "line": 448,
+          "overflow_pt": 44.023,
+          "detail": "in paragraph at lines 24--25"
+        },
+        {
+          "line": 453,
+          "overflow_pt": 108.81818,
+          "detail": "in paragraph at lines 27--28"
+        },
+        {
+          "line": 458,
+          "overflow_pt": 29.43324,
+          "detail": "in paragraph at lines 31--32"
+        },
+        {
+          "line": 463,
+          "overflow_pt": 15.06653,
+          "detail": "in paragraph at lines 31--32"
+        },
+        {
+          "line": 478,
+          "overflow_pt": 103.64777,
+          "detail": "in paragraph at lines 41--42"
+        },
+        {
+          "line": 483,
+          "overflow_pt": 2.43285,
+          "detail": "in paragraph at lines 41--42"
+        },
+        {
+          "line": 488,
+          "overflow_pt": 3.40193,
+          "detail": "in paragraph at lines 61--62"
+        },
+        {
+          "line": 498,
+          "overflow_pt": 117.6582,
+          "detail": "in paragraph at lines 3--68"
+        },
+        {
+          "line": 503,
+          "overflow_pt": 16.32857,
+          "detail": "in paragraph at lines 8--9"
+        },
+        {
+          "line": 508,
+          "overflow_pt": 21.71513,
+          "detail": "in paragraph at lines 2--16"
+        },
+        {
+          "line": 513,
+          "overflow_pt": 123.11115,
+          "detail": "in paragraph at lines 4--5"
+        }
+      ],
+      "overfull_vbox_count": 0,
+      "underfull_hbox_count": 3,
+      "missing_character_count": 0,
+      "missing_characters": [],
+      "latex_warning_count": 0,
+      "latex_warnings": [],
+      "bibtex_entries_used": 12,
+      "bibtex_error_count": 0,
+      "bibtex_errors": [],
+      "bibtex_warning_count": 0,
+      "bibtex_warnings": [],
+      "bibtex_missing_entries": [],
+      "page_count": 17,
+      "output_bytes_from_log": 426983,
+      "output_filename_from_log": "shobdo_paper.pdf"
+    },
+    "pdf_text_placeholder_count": 0,
+    "errors": []
+  },
+  "pdf": {
+    "filename": "shobdo_paper.pdf",
+    "path": "/content/shobdo/out/shobdo_paper.pdf",
+    "published": true,
+    "exists": true,
+    "valid_pdf_header": true,
+    "bytes": 426983,
+    "size_mb": 0.4072,
+    "sha256": "682dcd87fa9fa2f76705e92bb5640b5ac9684bd4aff844751706674d29c28e78",
+    "page_count": 17,
+    "pdfinfo": {
+      "available": true,
+      "pages": 17,
+      "pdf_version": "1.5",
+      "page_size": "595.276 x 841.89 pts (A4)",
+      "title": null,
+      "error": null
+    }
+  },
+  "previews": [
+    {
+      "page": 1,
+      "filename": "page_01.png",
+      "path": "/content/shobdo/out/page_01.png",
+      "bytes": 208731,
+      "sha256": "68a4557bacc41f3204958556adfea86b313c8ac2ad3104bf67b6dada3fa7c6ea",
+      "dpi": 150
+    },
+    {
+      "page": 2,
+      "filename": "page_02.png",
+      "path": "/content/shobdo/out/page_02.png",
+      "bytes": 212622,
+      "sha256": "259a90434f2dbeef573269b0bffc19e52c68ef44bb40d5c729dab9531bb0adf2",
+      "dpi": 150
+    }
+  ],
+  "errors": []
+}

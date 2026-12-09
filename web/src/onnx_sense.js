@@ -4,8 +4,8 @@
  * License: Apache-2.0
  */
 
-import { decodeSentencePiece, encodeSenseSource, FEATURE_DIM, mixLatinBiasIds } from "./sense_frontend.js";
-import { fetchCachedBuffer } from "./shared.js";
+import { SENSE_FRONTEND_FINGERPRINT, SENSE_FRONTEND_FINGERPRINT_V2, SYMBOLS_V1, SYMBOLS_V2, decodeSentencePiece, encodeSenseSource, FEATURE_DIM, mixLatinBiasIds } from "./sense_frontend.js";
+import { fetchCachedBuffer, lookupManifestSha256 } from "./shared.js";
 
 const yieldFrame = () => new Promise((r) =>
   typeof requestAnimationFrame === "function" && (typeof document === "undefined" || !document.hidden)
@@ -34,9 +34,19 @@ export class ShobdoSenseEngine {
       if (!metaResp.ok) throw new Error(`Sense metadata missing (HTTP ${metaResp.status})`);
       if (!tokResp.ok) throw new Error(`Sense tokenizer missing (HTTP ${tokResp.status})`);
       this.meta = await metaResp.json();
+      const schema = Number(this.meta.frontend?.version || 1);
+      const expectedFp = schema >= 2 ? SENSE_FRONTEND_FINGERPRINT_V2 : SENSE_FRONTEND_FINGERPRINT;
+      if (this.meta.frontend?.fingerprint && this.meta.frontend.fingerprint !== expectedFp) {
+        throw new Error(`Sense frontend fingerprint mismatch: model=${this.meta.frontend.fingerprint} runtime=${expectedFp}`);
+      }
       this.tok = await tokResp.json();
-      const encBuf = await fetchCachedBuffer(`${this.basePath}/${this.meta.encoder_file}`, "Sense encoder", onProgress, 5, 42);
-      const decBuf = await fetchCachedBuffer(`${this.basePath}/${this.meta.decoder_file}`, "Sense decoder", onProgress, 47, 48);
+      const variants = schema >= 2 ? ["v2-pure-int8", "default"] : ["default", "v2-pure-int8"];
+      const [encSha, decSha] = await Promise.all([
+        lookupManifestSha256(this.basePath, "sense", variants, this.meta.encoder_file),
+        lookupManifestSha256(this.basePath, "sense", variants, this.meta.decoder_file),
+      ]);
+      const encBuf = await fetchCachedBuffer(`${this.basePath}/${this.meta.encoder_file}`, "Sense encoder", onProgress, 5, 42, encSha);
+      const decBuf = await fetchCachedBuffer(`${this.basePath}/${this.meta.decoder_file}`, "Sense decoder", onProgress, 47, 48, decSha);
       onProgress?.(96, "Initializing local Sense WASM sessions");
       const opts = { executionProviders: ["wasm"], graphOptimizationLevel: "all" };
       this.encSession = await ort.InferenceSession.create(encBuf, opts);
@@ -50,7 +60,9 @@ export class ShobdoSenseEngine {
   async run(text, mode, { maxNewTokens = 128, mixBias = 1.5, beamSize = 1, lengthPenalty = 1.0, onToken = null, onProgress = null } = {}) {
     await this.ensureLoaded(onProgress);
     const ort = window.ort, c = this.meta.config, t0 = performance.now();
-    const { ids, feats } = encodeSenseSource(text, mode, this.meta.frontend.symbols, c.max_src_len);
+    const schema = Number(this.meta.frontend?.version || 1);
+    const symbols = this.meta.frontend?.symbols || (schema >= 2 ? SYMBOLS_V2 : SYMBOLS_V1);
+    const { ids, feats } = encodeSenseSource(text, mode, symbols, c.max_src_len, schema);
     const seqLen = ids.length, srcIds = new BigInt64Array(seqLen), flatFeats = new Float32Array(seqLen * FEATURE_DIM);
     for (let i = 0; i < seqLen; i++) { srcIds[i] = BigInt(ids[i]); flatFeats.set(feats[i], i * FEATURE_DIM); }
 

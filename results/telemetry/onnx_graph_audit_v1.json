@@ -1,0 +1,1053 @@
+{
+  "schema_version": 1,
+  "models_dir": "web/models",
+  "shards_count": 7,
+  "summary": {
+    "total_onnx_bytes": 96710446,
+    "total_onnx_mb": 96.71,
+    "theoretical_fp32_mb": 321.52,
+    "suite_compression_ratio_x": 3.32,
+    "max_shard_mb": 26.97,
+    "all_under_30mb": true,
+    "total_nodes": 15435,
+    "total_params": 77437062,
+    "total_int8_params": 74959597,
+    "suite_quant_param_coverage_pct": 96.8,
+    "total_int8_weight_mb": 75.03,
+    "total_fp32_weight_mb": 9.91,
+    "total_conv_integer": 0,
+    "total_matmul_nbits": 0,
+    "total_sgm": 0,
+    "all_ep_universal": true
+  },
+  "shards": [
+    {
+      "file": "shobdo-voice-v2-lite-int8.onnx",
+      "family": "voice",
+      "label": "Voice v2 Lite",
+      "sha256": "2946f113640dabec5bfba4ae7adc8b9b9293a126f29de97d2a49a0371226ff96",
+      "ir_version": 8,
+      "producer": "onnx.quantize",
+      "opsets": [
+        {
+          "domain": "ai.onnx",
+          "version": 17
+        }
+      ],
+      "file_bytes": 9130998,
+      "file_mb": 9.13,
+      "under_30mb_cap": true,
+      "graph_inputs": 6,
+      "graph_outputs": 2,
+      "total_nodes": 2297,
+      "unique_op_types": 60,
+      "initializer_count": 287,
+      "total_params": 3967071,
+      "float_and_quant_params": 3967071,
+      "int8_params": 3752945,
+      "fp32_params": 214126,
+      "quant_param_coverage_pct": 94.6,
+      "bytes_breakdown": {
+        "int8_uint8": 3752968,
+        "fp32": 856504,
+        "fp16_bf16": 0,
+        "int32_int64": 0,
+        "graph_overhead": 4521526
+      },
+      "theoretical_fp32_mb": 20.39,
+      "compression_ratio_x": 2.23,
+      "forbidden_ops": {
+        "ConvInteger": 0,
+        "MatMulNBits": 0,
+        "SGM": 0
+      },
+      "quant_ops": {
+        "total": 98,
+        "DynamicQuantizeLinear": 49,
+        "MatMulInteger": 49,
+        "MatMul_fp32": 23,
+        "Conv_fp32": 26
+      },
+      "ep_compatibility": {
+        "wasm_simd": true,
+        "webgpu_or_wasm_fallback": true,
+        "android_xnnpack": true,
+        "ios_coreml_or_xnnpack": true,
+        "cpu_universal": true
+      },
+      "top_ops": [
+        {
+          "op_type": "Constant",
+          "count": 710
+        },
+        {
+          "op_type": "Mul",
+          "count": 297
+        },
+        {
+          "op_type": "Add",
+          "count": 161
+        },
+        {
+          "op_type": "Cast",
+          "count": 155
+        },
+        {
+          "op_type": "Unsqueeze",
+          "count": 99
+        },
+        {
+          "op_type": "Slice",
+          "count": 75
+        },
+        {
+          "op_type": "Shape",
+          "count": 63
+        },
+        {
+          "op_type": "Gather",
+          "count": 59
+        },
+        {
+          "op_type": "Div",
+          "count": 59
+        },
+        {
+          "op_type": "Transpose",
+          "count": 54
+        }
+      ],
+      "top_tensors": [
+        {
+          "name": "model.duration.conv1.weight",
+          "dims": [
+            128,
+            192,
+            3
+          ],
+          "dtype": "FLOAT32",
+          "kb": 294.91
+        },
+        {
+          "name": "model.duration.conv2.weight",
+          "dims": [
+            128,
+            128,
+            3
+          ],
+          "dtype": "FLOAT32",
+          "kb": 196.61
+        },
+        {
+          "name": "onnx::MatMul_2635_quantized",
+          "dims": [
+            192,
+            640
+          ],
+          "dtype": "UINT8",
+          "kb": 122.88
+        },
+        {
+          "name": "onnx::MatMul_2636_quantized",
+          "dims": [
+            640,
+            192
+          ],
+          "dtype": "UINT8",
+          "kb": 122.88
+        },
+        {
+          "name": "onnx::MatMul_2657_quantized",
+          "dims": [
+            192,
+            640
+          ],
+          "dtype": "UINT8",
+          "kb": 122.88
+        }
+      ]
+    },
+    {
+      "file": "shobdo-voice-v2-pro-int8.onnx",
+      "family": "voice",
+      "label": "Voice v2 Pro-A",
+      "sha256": "6906382c533032c41e6b5534f85f6d8fd27d6657b0e0e92eff33180ced56ec2f",
+      "ir_version": 8,
+      "producer": "onnx.quantize",
+      "opsets": [
+        {
+          "domain": "ai.onnx",
+          "version": 17
+        }
+      ],
+      "file_bytes": 9947394,
+      "file_mb": 9.95,
+      "under_30mb_cap": true,
+      "graph_inputs": 6,
+      "graph_outputs": 2,
+      "total_nodes": 2833,
+      "unique_op_types": 60,
+      "initializer_count": 299,
+      "total_params": 4638067,
+      "float_and_quant_params": 4638067,
+      "int8_params": 4425715,
+      "fp32_params": 212352,
+      "quant_param_coverage_pct": 95.42,
+      "bytes_breakdown": {
+        "int8_uint8": 4425740,
+        "fp32": 849408,
+        "fp16_bf16": 0,
+        "int32_int64": 0,
+        "graph_overhead": 4672246
+      },
+      "theoretical_fp32_mb": 23.22,
+      "compression_ratio_x": 2.33,
+      "forbidden_ops": {
+        "ConvInteger": 0,
+        "MatMulNBits": 0,
+        "SGM": 0
+      },
+      "quant_ops": {
+        "total": 102,
+        "DynamicQuantizeLinear": 51,
+        "MatMulInteger": 51,
+        "MatMul_fp32": 33,
+        "Conv_fp32": 23
+      },
+      "ep_compatibility": {
+        "wasm_simd": true,
+        "webgpu_or_wasm_fallback": true,
+        "android_xnnpack": true,
+        "ios_coreml_or_xnnpack": true,
+        "cpu_universal": true
+      },
+      "top_ops": [
+        {
+          "op_type": "Constant",
+          "count": 917
+        },
+        {
+          "op_type": "Mul",
+          "count": 334
+        },
+        {
+          "op_type": "Cast",
+          "count": 202
+        },
+        {
+          "op_type": "Add",
+          "count": 160
+        },
+        {
+          "op_type": "Unsqueeze",
+          "count": 150
+        },
+        {
+          "op_type": "Slice",
+          "count": 100
+        },
+        {
+          "op_type": "Shape",
+          "count": 89
+        },
+        {
+          "op_type": "Concat",
+          "count": 80
+        },
+        {
+          "op_type": "Transpose",
+          "count": 73
+        },
+        {
+          "op_type": "Gather",
+          "count": 70
+        }
+      ],
+      "top_tensors": [
+        {
+          "name": "model.duration.conv1.weight",
+          "dims": [
+            128,
+            192,
+            3
+          ],
+          "dtype": "FLOAT32",
+          "kb": 294.91
+        },
+        {
+          "name": "model.duration.conv2.weight",
+          "dims": [
+            128,
+            128,
+            3
+          ],
+          "dtype": "FLOAT32",
+          "kb": 196.61
+        },
+        {
+          "name": "onnx::MatMul_3274_quantized",
+          "dims": [
+            192,
+            640
+          ],
+          "dtype": "UINT8",
+          "kb": 122.88
+        },
+        {
+          "name": "onnx::MatMul_3275_quantized",
+          "dims": [
+            640,
+            192
+          ],
+          "dtype": "UINT8",
+          "kb": 122.88
+        },
+        {
+          "name": "onnx::MatMul_3296_quantized",
+          "dims": [
+            192,
+            640
+          ],
+          "dtype": "UINT8",
+          "kb": 122.88
+        }
+      ]
+    },
+    {
+      "file": "shobdo-sense-encoder-int8.onnx",
+      "family": "sense",
+      "label": "Sense v2 Enc",
+      "sha256": "50a59fad971c9550c1cf7146dc32755a5bccb149416423161f85f98425a4858e",
+      "ir_version": 8,
+      "producer": "onnx.quantize",
+      "opsets": [
+        {
+          "domain": "ai.onnx",
+          "version": 17
+        }
+      ],
+      "file_bytes": 21157960,
+      "file_mb": 21.16,
+      "under_30mb_cap": true,
+      "graph_inputs": 3,
+      "graph_outputs": 16,
+      "total_nodes": 4770,
+      "unique_op_types": 22,
+      "initializer_count": 165,
+      "total_params": 19087360,
+      "float_and_quant_params": 19087360,
+      "int8_params": 18915840,
+      "fp32_params": 171520,
+      "quant_param_coverage_pct": 99.1,
+      "bytes_breakdown": {
+        "int8_uint8": 18931439,
+        "fp32": 686080,
+        "fp16_bf16": 0,
+        "int32_int64": 0,
+        "graph_overhead": 1540441
+      },
+      "theoretical_fp32_mb": 77.89,
+      "compression_ratio_x": 3.68,
+      "forbidden_ops": {
+        "ConvInteger": 0,
+        "MatMulNBits": 0,
+        "SGM": 0
+      },
+      "quant_ops": {
+        "total": 211,
+        "DynamicQuantizeLinear": 98,
+        "MatMulInteger": 113,
+        "MatMul_fp32": 48,
+        "Conv_fp32": 48
+      },
+      "ep_compatibility": {
+        "wasm_simd": true,
+        "webgpu_or_wasm_fallback": true,
+        "android_xnnpack": true,
+        "ios_coreml_or_xnnpack": true,
+        "cpu_universal": true
+      },
+      "top_ops": [
+        {
+          "op_type": "Constant",
+          "count": 1721
+        },
+        {
+          "op_type": "Mul",
+          "count": 667
+        },
+        {
+          "op_type": "Unsqueeze",
+          "count": 347
+        },
+        {
+          "op_type": "Slice",
+          "count": 240
+        },
+        {
+          "op_type": "Gather",
+          "count": 225
+        },
+        {
+          "op_type": "Add",
+          "count": 225
+        },
+        {
+          "op_type": "Shape",
+          "count": 200
+        },
+        {
+          "op_type": "Concat",
+          "count": 160
+        },
+        {
+          "op_type": "Transpose",
+          "count": 136
+        },
+        {
+          "op_type": "MatMulInteger",
+          "count": 113
+        }
+      ],
+      "top_tensors": [
+        {
+          "name": "onnx::MatMul_5436_quantized",
+          "dims": [
+            512,
+            1536
+          ],
+          "dtype": "UINT8",
+          "kb": 786.43
+        },
+        {
+          "name": "onnx::MatMul_5469_quantized",
+          "dims": [
+            512,
+            1536
+          ],
+          "dtype": "UINT8",
+          "kb": 786.43
+        },
+        {
+          "name": "onnx::MatMul_5470_quantized",
+          "dims": [
+            1536,
+            512
+          ],
+          "dtype": "UINT8",
+          "kb": 786.43
+        },
+        {
+          "name": "onnx::MatMul_5471_quantized",
+          "dims": [
+            512,
+            1536
+          ],
+          "dtype": "UINT8",
+          "kb": 786.43
+        },
+        {
+          "name": "onnx::MatMul_5504_quantized",
+          "dims": [
+            512,
+            1536
+          ],
+          "dtype": "UINT8",
+          "kb": 786.43
+        }
+      ]
+    },
+    {
+      "file": "shobdo-sense-decoder-int8.onnx",
+      "family": "sense",
+      "label": "Sense v2 Dec",
+      "sha256": "5967d669c41f941aef7eb874ee1397c67a7ecc0b83686743a55b3179f7a1b3a3",
+      "ir_version": 8,
+      "producer": "onnx.quantize",
+      "opsets": [
+        {
+          "domain": "ai.onnx",
+          "version": 17
+        }
+      ],
+      "file_bytes": 26973260,
+      "file_mb": 26.97,
+      "under_30mb_cap": true,
+      "graph_inputs": 35,
+      "graph_outputs": 17,
+      "total_nodes": 2287,
+      "unique_op_types": 21,
+      "initializer_count": 245,
+      "total_params": 26325505,
+      "float_and_quant_params": 26325504,
+      "int8_params": 26263552,
+      "fp32_params": 61952,
+      "quant_param_coverage_pct": 99.76,
+      "bytes_breakdown": {
+        "int8_uint8": 26288251,
+        "fp32": 247808,
+        "fp16_bf16": 0,
+        "int32_int64": 8,
+        "graph_overhead": 437193
+      },
+      "theoretical_fp32_mb": 105.74,
+      "compression_ratio_x": 3.92,
+      "forbidden_ops": {
+        "ConvInteger": 0,
+        "MatMulNBits": 0,
+        "SGM": 0
+      },
+      "quant_ops": {
+        "total": 122,
+        "DynamicQuantizeLinear": 49,
+        "MatMulInteger": 73,
+        "MatMul_fp32": 32,
+        "Conv_fp32": 0
+      },
+      "ep_compatibility": {
+        "wasm_simd": true,
+        "webgpu_or_wasm_fallback": true,
+        "android_xnnpack": true,
+        "ios_coreml_or_xnnpack": true,
+        "cpu_universal": true
+      },
+      "top_ops": [
+        {
+          "op_type": "Constant",
+          "count": 774
+        },
+        {
+          "op_type": "Mul",
+          "count": 334
+        },
+        {
+          "op_type": "Unsqueeze",
+          "count": 168
+        },
+        {
+          "op_type": "Shape",
+          "count": 128
+        },
+        {
+          "op_type": "Gather",
+          "count": 118
+        },
+        {
+          "op_type": "Concat",
+          "count": 96
+        },
+        {
+          "op_type": "Add",
+          "count": 89
+        },
+        {
+          "op_type": "Slice",
+          "count": 80
+        },
+        {
+          "op_type": "Cast",
+          "count": 75
+        },
+        {
+          "op_type": "MatMulInteger",
+          "count": 73
+        }
+      ],
+      "top_tensors": [
+        {
+          "name": "onnx::MatMul_2987_quantized",
+          "dims": [
+            512,
+            8192
+          ],
+          "dtype": "UINT8",
+          "kb": 4194.3
+        },
+        {
+          "name": "onnx::MatMul_2655_quantized",
+          "dims": [
+            512,
+            1024
+          ],
+          "dtype": "UINT8",
+          "kb": 524.29
+        },
+        {
+          "name": "onnx::MatMul_2656_quantized",
+          "dims": [
+            512,
+            1024
+          ],
+          "dtype": "UINT8",
+          "kb": 524.29
+        },
+        {
+          "name": "onnx::MatMul_2657_quantized",
+          "dims": [
+            1024,
+            512
+          ],
+          "dtype": "UINT8",
+          "kb": 524.29
+        },
+        {
+          "name": "onnx::MatMul_2702_quantized",
+          "dims": [
+            512,
+            1024
+          ],
+          "dtype": "UINT8",
+          "kb": 524.29
+        }
+      ]
+    },
+    {
+      "file": "shobdo-ear-fc22-int8.onnx",
+      "family": "ear",
+      "label": "Ear v1.3 FC22",
+      "sha256": "67e1f130f4417a85f4e35056cafd88909cab18a5b91abfa2322c40dbc92c08ca",
+      "ir_version": 8,
+      "producer": "onnx.quantize",
+      "opsets": [
+        {
+          "domain": "ai.onnx",
+          "version": 17
+        }
+      ],
+      "file_bytes": 23306086,
+      "file_mb": 23.31,
+      "under_30mb_cap": true,
+      "graph_inputs": 8,
+      "graph_outputs": 8,
+      "total_nodes": 2802,
+      "unique_op_types": 28,
+      "initializer_count": 456,
+      "total_params": 20672385,
+      "float_and_quant_params": 20672385,
+      "int8_params": 19980544,
+      "fp32_params": 691841,
+      "quant_param_coverage_pct": 96.65,
+      "bytes_breakdown": {
+        "int8_uint8": 20009645,
+        "fp32": 2767364,
+        "fp16_bf16": 0,
+        "int32_int64": 0,
+        "graph_overhead": 529077
+      },
+      "theoretical_fp32_mb": 83.22,
+      "compression_ratio_x": 3.57,
+      "forbidden_ops": {
+        "ConvInteger": 0,
+        "MatMulNBits": 0,
+        "SGM": 0
+      },
+      "quant_ops": {
+        "total": 226,
+        "DynamicQuantizeLinear": 113,
+        "MatMulInteger": 113,
+        "MatMul_fp32": 33,
+        "Conv_fp32": 19
+      },
+      "ep_compatibility": {
+        "wasm_simd": true,
+        "webgpu_or_wasm_fallback": true,
+        "android_xnnpack": true,
+        "ios_coreml_or_xnnpack": true,
+        "cpu_universal": true
+      },
+      "top_ops": [
+        {
+          "op_type": "Constant",
+          "count": 709
+        },
+        {
+          "op_type": "Mul",
+          "count": 495
+        },
+        {
+          "op_type": "Cast",
+          "count": 315
+        },
+        {
+          "op_type": "Add",
+          "count": 140
+        },
+        {
+          "op_type": "DynamicQuantizeLinear",
+          "count": 113
+        },
+        {
+          "op_type": "MatMulInteger",
+          "count": 113
+        },
+        {
+          "op_type": "Gather",
+          "count": 84
+        },
+        {
+          "op_type": "Transpose",
+          "count": 77
+        },
+        {
+          "op_type": "Pow",
+          "count": 77
+        },
+        {
+          "op_type": "ReduceMean",
+          "count": 77
+        }
+      ],
+      "top_tensors": [
+        {
+          "name": "onnx::MatMul_3380",
+          "dims": [
+            256,
+            1025
+          ],
+          "dtype": "FLOAT32",
+          "kb": 1049.6
+        },
+        {
+          "name": "onnx::MatMul_3381",
+          "dims": [
+            1025,
+            256
+          ],
+          "dtype": "FLOAT32",
+          "kb": 1049.6
+        },
+        {
+          "name": "onnx::MatMul_3214_quantized",
+          "dims": [
+            2560,
+            256
+          ],
+          "dtype": "UINT8",
+          "kb": 655.36
+        },
+        {
+          "name": "onnx::MatMul_3215_quantized",
+          "dims": [
+            256,
+            896
+          ],
+          "dtype": "UINT8",
+          "kb": 229.38
+        },
+        {
+          "name": "onnx::MatMul_3216_quantized",
+          "dims": [
+            896,
+            256
+          ],
+          "dtype": "UINT8",
+          "kb": 229.38
+        }
+      ]
+    },
+    {
+      "file": "shobdo-read-det-int8.onnx",
+      "family": "read",
+      "label": "Read v2.1 Det",
+      "sha256": "62b66c7526c632538c66fff6af61fb3c0a976dba0bb7e0781b16b6eecdba5e43",
+      "ir_version": 8,
+      "producer": "pytorch",
+      "opsets": [
+        {
+          "domain": "ai.onnx",
+          "version": 17
+        }
+      ],
+      "file_bytes": 1505779,
+      "file_mb": 1.51,
+      "under_30mb_cap": true,
+      "graph_inputs": 1,
+      "graph_outputs": 1,
+      "total_nodes": 105,
+      "unique_op_types": 15,
+      "initializer_count": 47,
+      "total_params": 372961,
+      "float_and_quant_params": 372961,
+      "int8_params": 0,
+      "fp32_params": 372961,
+      "quant_param_coverage_pct": 0.0,
+      "bytes_breakdown": {
+        "int8_uint8": 0,
+        "fp32": 1491844,
+        "fp16_bf16": 0,
+        "int32_int64": 0,
+        "graph_overhead": 13935
+      },
+      "theoretical_fp32_mb": 1.51,
+      "compression_ratio_x": 1.0,
+      "forbidden_ops": {
+        "ConvInteger": 0,
+        "MatMulNBits": 0,
+        "SGM": 0
+      },
+      "quant_ops": {
+        "total": 0,
+        "DynamicQuantizeLinear": 0,
+        "MatMulInteger": 0,
+        "MatMul_fp32": 0,
+        "Conv_fp32": 22
+      },
+      "ep_compatibility": {
+        "wasm_simd": true,
+        "webgpu_or_wasm_fallback": true,
+        "android_xnnpack": true,
+        "ios_coreml_or_xnnpack": true,
+        "cpu_universal": true
+      },
+      "top_ops": [
+        {
+          "op_type": "Conv",
+          "count": 22
+        },
+        {
+          "op_type": "Constant",
+          "count": 21
+        },
+        {
+          "op_type": "HardSwish",
+          "count": 17
+        },
+        {
+          "op_type": "Shape",
+          "count": 9
+        },
+        {
+          "op_type": "Gather",
+          "count": 6
+        },
+        {
+          "op_type": "Unsqueeze",
+          "count": 6
+        },
+        {
+          "op_type": "Concat",
+          "count": 6
+        },
+        {
+          "op_type": "Slice",
+          "count": 3
+        },
+        {
+          "op_type": "Cast",
+          "count": 3
+        },
+        {
+          "op_type": "Resize",
+          "count": 3
+        }
+      ],
+      "top_tensors": [
+        {
+          "name": "onnx::Conv_299",
+          "dims": [
+            320,
+            320,
+            1,
+            1
+          ],
+          "dtype": "FLOAT32",
+          "kb": 409.6
+        },
+        {
+          "name": "onnx::Conv_293",
+          "dims": [
+            320,
+            192,
+            1,
+            1
+          ],
+          "dtype": "FLOAT32",
+          "kb": 245.76
+        },
+        {
+          "name": "onnx::Conv_302",
+          "dims": [
+            48,
+            96,
+            3,
+            3
+          ],
+          "dtype": "FLOAT32",
+          "kb": 165.89
+        },
+        {
+          "name": "onnx::Conv_287",
+          "dims": [
+            192,
+            192,
+            1,
+            1
+          ],
+          "dtype": "FLOAT32",
+          "kb": 147.46
+        },
+        {
+          "name": "l5.weight",
+          "dims": [
+            96,
+            320,
+            1,
+            1
+          ],
+          "dtype": "FLOAT32",
+          "kb": 122.88
+        }
+      ]
+    },
+    {
+      "file": "shobdo-read-rec-int8.onnx",
+      "family": "read",
+      "label": "Read v2.1 Rec",
+      "sha256": "79b642540b5da74a0ac39317363162976df8af7785beb37677c0ebf6fdab5457",
+      "ir_version": 8,
+      "producer": "onnx.quantize",
+      "opsets": [
+        {
+          "domain": "ai.onnx",
+          "version": 17
+        }
+      ],
+      "file_bytes": 4688969,
+      "file_mb": 4.69,
+      "under_30mb_cap": true,
+      "graph_inputs": 1,
+      "graph_outputs": 1,
+      "total_nodes": 341,
+      "unique_op_types": 32,
+      "initializer_count": 51,
+      "total_params": 2373714,
+      "float_and_quant_params": 2373714,
+      "int8_params": 1621001,
+      "fp32_params": 752713,
+      "quant_param_coverage_pct": 68.29,
+      "bytes_breakdown": {
+        "int8_uint8": 1621005,
+        "fp32": 3010852,
+        "fp16_bf16": 0,
+        "int32_int64": 0,
+        "graph_overhead": 57112
+      },
+      "theoretical_fp32_mb": 9.55,
+      "compression_ratio_x": 2.04,
+      "forbidden_ops": {
+        "ConvInteger": 0,
+        "MatMulNBits": 0,
+        "SGM": 0
+      },
+      "quant_ops": {
+        "total": 18,
+        "DynamicQuantizeLinear": 9,
+        "MatMulInteger": 9,
+        "MatMul_fp32": 4,
+        "Conv_fp32": 7
+      },
+      "ep_compatibility": {
+        "wasm_simd": true,
+        "webgpu_or_wasm_fallback": true,
+        "android_xnnpack": true,
+        "ios_coreml_or_xnnpack": true,
+        "cpu_universal": true
+      },
+      "top_ops": [
+        {
+          "op_type": "Constant",
+          "count": 96
+        },
+        {
+          "op_type": "Mul",
+          "count": 33
+        },
+        {
+          "op_type": "Shape",
+          "count": 24
+        },
+        {
+          "op_type": "Gather",
+          "count": 20
+        },
+        {
+          "op_type": "Unsqueeze",
+          "count": 19
+        },
+        {
+          "op_type": "Cast",
+          "count": 18
+        },
+        {
+          "op_type": "Transpose",
+          "count": 11
+        },
+        {
+          "op_type": "Add",
+          "count": 11
+        },
+        {
+          "op_type": "Concat",
+          "count": 9
+        },
+        {
+          "op_type": "DynamicQuantizeLinear",
+          "count": 9
+        }
+      ],
+      "top_tensors": [
+        {
+          "name": "onnx::Conv_413",
+          "dims": [
+            256,
+            160,
+            3,
+            3
+          ],
+          "dtype": "FLOAT32",
+          "kb": 1474.56
+        },
+        {
+          "name": "onnx::Conv_416",
+          "dims": [
+            256,
+            256,
+            3,
+            1
+          ],
+          "dtype": "FLOAT32",
+          "kb": 786.43
+        },
+        {
+          "name": "onnx::Conv_410",
+          "dims": [
+            160,
+            96,
+            3,
+            3
+          ],
+          "dtype": "FLOAT32",
+          "kb": 552.96
+        },
+        {
+          "name": "onnx::MatMul_442_quantized",
+          "dims": [
+            256,
+            1024
+          ],
+          "dtype": "UINT8",
+          "kb": 262.14
+        },
+        {
+          "name": "onnx::MatMul_443_quantized",
+          "dims": [
+            1024,
+            256
+          ],
+          "dtype": "UINT8",
+          "kb": 262.14
+        }
+      ]
+    }
+  ]
+}

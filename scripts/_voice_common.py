@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import threading
 import time
 import numpy as np
 
@@ -34,11 +35,22 @@ EXTREME_CONTRAST_PAIRS = (
 )
 
 
-def run_cmd(cmd: list, label: str, repo: Path = REPO, verbose: bool = True) -> float:
+def run_cmd(cmd: list, label: str, repo: Path = REPO, verbose: bool = True, heartbeat_s: float = 45.0) -> float:
     t0 = time.time()
     env = {**os.environ, "PYTHONPATH": str(repo), "PYTHONUNBUFFERED": "1"}
     print(f"\n=== [{label}]" + (f" {' '.join(map(str, cmd))}" if verbose else "") + " ===", flush=True)
-    subprocess.check_call([str(x) for x in cmd], env=env, cwd=str(repo))
+    stop_ev = threading.Event()
+
+    def _hb():
+        while not stop_ev.wait(heartbeat_s):
+            print(json.dumps({"event": "heartbeat", "label": label, "elapsed_s": round(time.time() - t0, 1)}), flush=True)
+
+    th = threading.Thread(target=_hb, daemon=True)
+    th.start()
+    try:
+        subprocess.check_call([str(x) for x in cmd], env=env, cwd=str(repo))
+    finally:
+        stop_ev.set()
     dt = time.time() - t0
     print(f"=== [{label}] DONE in {dt:.1f}s ===", flush=True)
     return dt

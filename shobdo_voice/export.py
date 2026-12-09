@@ -10,10 +10,13 @@ from .infer import load_model
 from .journal import add_args
 from .model import (ALL_PULSES, NO_PULSES, Polish, dirichlet_pulses, frame_pos_features,
                     mix_keep, pitch_smooth_kernel, polish_limits, sharpen_masks, treble_kernel)
-from .text import SYMBOLS, frontend_fingerprint
+from .quantize import find_dsp_nodes, quantize_safe_int8, verify_int8_parity
+from .text import SYMBOLS, SYMBOLS_V2, frontend_fingerprint
 
 INPUTS = ("tokens", "weight", "voice", "speed", "pitch_shift", "pitch_range")
 OUTPUTS = ("audio", "durations")
+INPUTS_V2 = ("tokens", "weight", "lang", "voice", "speed", "pitch_shift", "energy_shift", "pitch_range", "pause_frames", "prev_prosody", "init_phase")
+OUTPUTS_V2 = ("audio", "durations", "next_prosody", "final_phase")
 
 def _cepstrum_matrices(positions, fft):
     buf = torch.zeros(len(positions), fft, dtype=torch.float64)
@@ -79,15 +82,28 @@ class Exportable(nn.Module):
         cycles = within + (torch.remainder(torch.cumsum(steps, dim=1) - steps, self.phase_steps).to(within.dtype) / self.phase_steps)[:, :, None]
         return dirichlet_pulses((2 * math.pi * (cycles - torch.floor(cycles))).reshape(1, -1), freq.reshape(1, -1), c.sample_rate, c.harmonic_limit, 1e-6)
 
-    def _vocoder(self, hidden, f0, total, noise, breath=None, limits=None, open_=None, vowel=None):
+    def _vocoder(self, hidden, f0, total, noise, breath=None, limits=None, open_=None, vowel=None, nasal=None, flap=None):
         c, v, p, last = self.model.config, self.model.vocoder, self.polish, total - 1
+        if v.excitation_net is not None:
+            hidden, _ = v.excitation_net(hidden)
         h, split, hsteps = v.harmonic(hidden), c.cep_causal + c.cep_anti, v.harmonic_steps
         sub = torch.minimum(torch.arange(hsteps * total + 3, device=hidden.device), hsteps * total - 1)
         here, nxt = torch.div(sub, hsteps, rounding_mode="floor"), torch.minimum(torch.div(sub + 1, hsteps, rounding_mode="floor"), last)
         env = 0.5 * (h[..., :split].index_select(1, here) + h[..., :split].index_select(1, nxt)) * v._harmonic_lifter
-        env = torch.cat((env[..., :1] + h[..., split:].flatten(1).index_select(1, sub)[..., None], env[..., 1:]), dim=-1)
+        gain_sub = h[..., split:].flatten(1).index_select(1, sub)
+        if v.flap_gate is not None and flap is not None:
+            fg = torch.sigmoid(v.flap_gate(hidden)).flatten(1).index_select(1, sub).clamp_min(0.05).log()
+            gain_sub = gain_sub + flap.to(env.dtype).index_select(1, here) * fg
+        env = torch.cat((env[..., :1] + gain_sub[..., None], env[..., 1:]), dim=-1)
         if p is not None and p.sharpen != 1.0:
-            beta = (1.0 + (p.sharpen - 1.0) * open_.to(env.dtype)).index_select(1, here)[..., None]
+            open_f = open_.to(env.dtype)
+            if nasal is not None:
+                open_f = open_f * (1.0 - nasal.to(env.dtype))
+            if c.schema_version >= 2:
+                f0_scale = 1.0 - ((f0 - p.f0_adaptive_knee_hz).clamp_min(0.0) / 180.0).clamp(max=0.6)
+                beta = (1.0 + (p.sharpen - 1.0) * open_f * f0_scale).index_select(1, here)[..., None]
+            else:
+                beta = (1.0 + (p.sharpen - 1.0) * open_f).index_select(1, here)[..., None]
             sharp = env * (1 + self.stretched * (beta - 1))
             fl, sl = (env @ self.harmonic_real).clamp(-14, 6), (sharp @ self.harmonic_real).clamp(-14, 6)
             power = lambda lv: torch.exp(2 * lv) @ v.band_mask.T + 1e-20
@@ -111,7 +127,10 @@ class Exportable(nn.Module):
         harmonic = self._synthesis(pr * keep + br * other, pi * keep + bi * other, h_re, h_im, "synth", c.synth_fft, c.synth_hop, pulses.shape[1])
         if p.noise_cap is not None:
             level = lambda w: w.reshape(1, -1, c.hop).pow(2).mean(-1)
-            q = F.avg_pool1d(F.pad(torch.where(vowel, (level(harmonic) * 10 ** (p.noise_cap / 10) / level(hiss).clamp_min(1e-20)).clamp(max=1.0).sqrt(), torch.ones_like(limits))[:, None], (1, 1), mode="replicate"), 3, 1)
+            cap_db = torch.full_like(limits, p.noise_cap)
+            if nasal is not None and c.schema_version >= 2:
+                cap_db = torch.where(nasal, torch.full_like(cap_db, p.nasal_noise_cap), cap_db)
+            q = F.avg_pool1d(F.pad(torch.where(vowel, (level(harmonic) * (10.0 ** (cap_db / 10.0)) / level(hiss).clamp_min(1e-20)).clamp(max=1.0).sqrt(), torch.ones_like(limits))[:, None], (1, 1), mode="replicate"), 3, 1)
             hiss = hiss * F.interpolate(q, scale_factor=float(c.hop), mode="linear", align_corners=False)[:, 0]
         wave = harmonic + hiss
         return F.conv1d(wave[:, None], self.treble, padding=self.treble.shape[-1] // 2)[:, 0] if p.treble else wave
@@ -119,7 +138,11 @@ class Exportable(nn.Module):
     def forward(self, tokens, weight, voice, speed, pitch_shift, pitch_range, noise=None, breath=None):
         m, c, p = self.model, self.model.config, self.polish
         tmask = torch.ones_like(tokens, dtype=torch.bool)
-        hidden = m.encoder(m.tokens(tokens) + m.syllable_weight(weight) + m.voices(voice)[:, None], tmask)
+        x = m.tokens(tokens) + m.syllable_weight(weight) + m.voices(voice)[:, None]
+        if m.speaker_film is not None:
+            sc, sh = m.speaker_film(voice).chunk(2, dim=-1)
+            x = x * (1.0 + sc.tanh()[:, None]) + sh[:, None]
+        hidden = m.encoder(x, tmask)
         out = m.duration(hidden, tmask)
         frames = torch.round((torch.exp(out[..., 0].clamp(0, math.log1p(400))) - 1) / speed).long().clamp_min(1)
         durations = torch.where(m.phone_tokens[tokens] | (out[..., 1] > 0), frames, torch.zeros_like(frames))
@@ -141,14 +164,15 @@ class Exportable(nn.Module):
         f0 = m.frequency(pitch + pitch_shift)
         if p is None: return self._vocoder(acoustic, f0, total, noise), durations
         kind = m.sound_kind[tokens].gather(1, index)
-        return self._vocoder(acoustic, f0, total, noise, breath, polish_limits(kind, voicing > 0, p, pitch), kind == 1, vowel), durations
+        return self._vocoder(acoustic, f0, total, noise, breath, polish_limits(kind, voicing > 0, p, pitch), (kind == 1) | (kind == 6), vowel, nasal=(kind == 6), flap=(kind == 5)), durations
 
-def example_inputs(length=24):
-    tokens, one = torch.randint(5, len(SYMBOLS), (1, length)), lambda v: torch.tensor([v], dtype=torch.float32)
+def example_inputs(length=24, vocab_size=None):
+    v = int(vocab_size or len(SYMBOLS))
+    tokens, one = torch.randint(5, v, (1, length)), lambda v: torch.tensor([v], dtype=torch.float32)
     return tokens, torch.zeros_like(tokens), torch.tensor([0]), one(1.0), one(0.0), one(1.0)
 
 def export(model, path, external_noise=False, opset=17, polish=Polish()):
-    wrapper, inputs, names = Exportable(model, external_noise, polish).eval(), example_inputs(), list(INPUTS)
+    wrapper, inputs, names = Exportable(model, external_noise, polish).eval(), example_inputs(vocab_size=model.config.vocab_size), list(INPUTS)
     axes = {"tokens": {1: "tokens"}, "weight": {1: "tokens"}, "audio": {1: "samples"}, "durations": {1: "tokens"}}
     if external_noise:
         for name in ("noise",) if polish is None else ("noise", "breath"):
@@ -161,20 +185,28 @@ def export(model, path, external_noise=False, opset=17, polish=Polish()):
 
 def metadata(model, checkpoint, polish=Polish()):
     c, state = model.config, torch.load(checkpoint, map_location="cpu", weights_only=True)
-    return {"sample_rate": c.sample_rate, "hop": c.hop, "voices": list(c.speakers), "symbols": list(SYMBOLS),
-            "max_tokens": c.max_tokens, "max_frames": c.max_frames, "step": state.get("step"),
-            "frontend_fingerprint": frontend_fingerprint(), "inputs": list(INPUTS), "outputs": list(OUTPUTS),
+    syms = list(SYMBOLS_V2 if c.schema_version >= 2 else SYMBOLS)
+    return {"sample_rate": c.sample_rate, "hop": c.hop, "voices": list(c.speakers), "symbols": syms,
+            "symbol_schema": c.schema_version, "locales": list(c.locales), "max_tokens": c.max_tokens,
+            "max_frames": c.max_frames, "step": state.get("step"),
+            "frontend_fingerprint": frontend_fingerprint(c.schema_version), "inputs": list(INPUTS), "outputs": list(OUTPUTS),
             "polish": None if polish is None else dataclasses.asdict(polish)}
 
 def main():
     a = add_args(argparse.ArgumentParser(description="Export a Shobdo Voice inference checkpoint to ONNX"), (
         ("--checkpoint", dict(type=Path, required=True)), ("--output", dict(type=Path, required=True)),
-        ("--plain", dict(action="store_true")), ("--external-noise", dict(action="store_true")), ("--opset", dict(type=int, default=17)),
+        ("--plain", dict(action="store_true")), ("--external-noise", dict(action="store_true")),
+        ("--opset", dict(type=int, default=17)), ("--safe-int8", dict(type=Path, default=None)),
     )).parse_args()
     model, polish = load_model(a.checkpoint, "cpu"), None if a.plain else Polish()
     a.output.parent.mkdir(parents=True, exist_ok=True)
     export(model, a.output, a.external_noise, a.opset, polish)
-    a.output.with_suffix(".json").write_text(json.dumps(metadata(model, a.checkpoint, polish), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    meta = metadata(model, a.checkpoint, polish)
+    a.output.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    if a.safe_int8 is not None:
+        qinfo = quantize_safe_int8(a.output, a.safe_int8)
+        a.safe_int8.with_suffix(".json").write_text(json.dumps({**meta, "quantization": "safe_int8", **qinfo}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print(f"wrote Safe-INT8 {a.safe_int8} ({qinfo['size_bytes'] / 1e6:.2f} MB, excluded {qinfo['excluded_dsp_nodes']} DSP nodes)")
     print(f"wrote {a.output} ({a.output.stat().st_size / 1e6:.1f} MB) and {a.output.with_suffix('.json').name}")
 
 if __name__ == "__main__": main()

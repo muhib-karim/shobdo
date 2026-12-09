@@ -8,7 +8,6 @@ from pathlib import Path
 import time
 import numpy as np
 import torch
-import torch.nn.functional as F
 
 from shobdo_voice.infer import load_model, speak
 from shobdo_voice.losses import SpectralLoss
@@ -32,25 +31,42 @@ def _log_mel_cepstra(wave: np.ndarray, sr: int = 24000, n_fft: int = 1024, hop: 
     return (dct @ torch.log(torch.clamp(fb @ spec, min=1e-5))).T.numpy()
 
 
-def dtw_mcd_db(ref_cep: np.ndarray, hyp_cep: np.ndarray) -> float:
-    """Standard DTW-aligned Mel-Cepstral Distortion in dB (K = 10*sqrt(2)/ln(10))."""
+def dtw_alignment_path(ref_cep: np.ndarray, hyp_cep: np.ndarray) -> tuple[float, list[tuple[int, int]]]:
+    """DTW path & Mel-Cepstral Distortion in dB (K = 10*sqrt(2)/ln(10)) without waveform pitch warping."""
     n, m = len(ref_cep), len(hyp_cep)
     if not n or not m:
-        return 0.0
+        return 0.0, []
     dist, band = np.linalg.norm(ref_cep[:, None, :] - hyp_cep[None, :, :], axis=-1), max(abs(n - m) + 25, int(0.30 * max(n, m)))
-    dp, steps = np.full((n + 1, m + 1), 1e12, dtype=np.float64), np.zeros((n + 1, m + 1), dtype=np.int32)
+    dp = np.full((n + 1, m + 1), 1e12, dtype=np.float64)
+    back = np.zeros((n + 1, m + 1), dtype=np.int8)
     dp[0, 0] = 0.0
     for i in range(1, n + 1):
         c_j = int(i * m / n)
         for j in range(max(1, c_j - band), min(m, c_j + band) + 1):
             c, a, b, d = dist[i - 1, j - 1], dp[i - 1, j - 1], dp[i - 1, j], dp[i, j - 1]
             if a <= b and a <= d:
-                dp[i, j], steps[i, j] = a + c, steps[i - 1, j - 1] + 1
+                dp[i, j], back[i, j] = a + c, 1
             elif b <= d:
-                dp[i, j], steps[i, j] = b + c, steps[i - 1, j] + 1
+                dp[i, j], back[i, j] = b + c, 2
             else:
-                dp[i, j], steps[i, j] = d + c, steps[i, j - 1] + 1
-    return float((10.0 * np.sqrt(2.0) / np.log(10.0)) * (dp[n, m] / max(int(steps[n, m]), 1)))
+                dp[i, j], back[i, j] = d + c, 3
+    path, i, j = [], n, m
+    while i > 0 and j > 0:
+        path.append((i - 1, j - 1))
+        mv = back[i, j]
+        if mv == 1:
+            i, j = i - 1, j - 1
+        elif mv == 2:
+            i -= 1
+        else:
+            j -= 1
+    path.reverse()
+    mcd = float((10.0 * np.sqrt(2.0) / np.log(10.0)) * (dp[n, m] / max(len(path), 1)))
+    return mcd, path
+
+
+def dtw_mcd_db(ref_cep: np.ndarray, hyp_cep: np.ndarray) -> float:
+    return dtw_alignment_path(ref_cep, hyp_cep)[0]
 
 
 def evaluate_acoustics(checkpoint: Path, test_manifest: Path, acoustic_root: Path, polish: bool = True,
@@ -62,29 +78,40 @@ def evaluate_acoustics(checkpoint: Path, test_manifest: Path, acoustic_root: Pat
             by_sp.setdefault(r["speaker"], []).append(r)
     chosen = [r for sp in sorted(by_sp) for r in by_sp[sp][:max(1, limit // max(len(by_sp), 1))]]
     model, p_cfg, spec_loss = load_model(checkpoint, device=device), (Polish() if polish else None), SpectralLoss(24000).to(device)
-    mcds, dur_errs, dur_ratios, stfts, mels, f0_errs, t0 = [], [], [], [], [], [], time.time()
+    mcds24, mcds13, dur_errs, dur_ratios, mels, f0_errs, t0 = [], [], [], [], [], [], time.time()
     for r in chosen:
         sample = torch.load(acoustic_root / r["path"], map_location="cpu", weights_only=True)
         ref_w, ref_f0, ref_v = sample["wave"].numpy(), sample["prosody"][:, 0].numpy(), sample["prosody"][:, 1].numpy() > 0.5
         hyp_t, _, info = speak(model, r["text"], r["speaker"], polish=p_cfg, mode=mode)
         hyp_w = hyp_t.numpy()
-        mcds.append(dtw_mcd_db(_log_mel_cepstra(ref_w), _log_mel_cepstra(hyp_w)))
+        ref_c24, hyp_c24 = _log_mel_cepstra(ref_w, n_cep=24), _log_mel_cepstra(hyp_w, n_cep=24)
+        mcd24, path = dtw_alignment_path(ref_c24, hyp_c24)
+        mcd13, _ = dtw_alignment_path(ref_c24[:, :13], hyp_c24[:, :13])
+        mcds24.append(mcd24)
+        mcds13.append(mcd13)
         rl, hl = max(len(ref_w), 1), len(hyp_w)
         dur_ratios.append(hl / rl)
         dur_errs.append(abs(hl - rl) / rl)
-        w_h_al = F.interpolate(torch.from_numpy(hyp_w).float()[None, None].to(device), size=len(ref_w), mode="linear", align_corners=False)[:, 0]
+        # DTW frame-aligned Mel-L1 (eliminates pitch-warping waveform interpolation)
         with torch.no_grad():
-            stft_v, mel_v = spec_loss(w_h_al, torch.from_numpy(ref_w).float()[None].to(device), torch.tensor([len(ref_w)], device=device))
-        stfts.append(float(stft_v))
-        mels.append(float(mel_v))
+            ref_m = spec_loss.log_mel(torch.from_numpy(ref_w).float()[None].to(device))[0].cpu().numpy().T
+            hyp_m = spec_loss.log_mel(torch.from_numpy(hyp_w).float()[None].to(device))[0].cpu().numpy().T
+        if path:
+            mel_dtw = float(np.mean([np.abs(ref_m[min(i, len(ref_m) - 1)] - hyp_m[min(j, len(hyp_m) - 1)]).mean() for i, j in path]))
+            mels.append(mel_dtw)
         pros = info["prosody"][0].cpu().numpy()
         if ref_v.sum() >= 5 and (hyp_v := pros[:, 1] > 0.0).sum() >= 5:
             f0_errs.append(abs(float(pros[hyp_v, 0].mean()) - float(ref_f0[ref_v].mean())) * (12.0 / np.log(2.0)))
     return {
-        "n_sentences": len(chosen), "mcd_db": round(float(np.mean(mcds)), 3), "mr_stft_loss": round(float(np.mean(stfts)), 3),
-        "mel_l1": round(float(np.mean(mels)), 3), "duration_ratio": round(float(np.mean(dur_ratios)), 3),
+        "n_sentences": len(chosen),
+        "mcd_db": round(float(np.mean(mcds24)), 3),
+        "mcd24_legacy_db": round(float(np.mean(mcds24)), 3),
+        "mcd13_sptk_db": round(float(np.mean(mcds13)), 3),
+        "mel_l1": round(float(np.mean(mels)), 3) if mels else None,
+        "duration_ratio": round(float(np.mean(dur_ratios)), 3),
         "duration_mae_pct": round(100.0 * float(np.mean(dur_errs)), 2),
-        "f0_mean_err_semitones": round(float(np.mean(f0_errs)), 3) if f0_errs else None, "elapsed_s": round(time.time() - t0, 1),
+        "f0_mean_err_semitones": round(float(np.mean(f0_errs)), 3) if f0_errs else None,
+        "elapsed_s": round(time.time() - t0, 1),
     }
 
 

@@ -1,0 +1,41 @@
+\newif\ifinterspeech
+\interspeechfalse
+\ifinterspeech
+  \documentclass[10pt,twocolumn,a4paper]{article}
+\else
+  \documentclass[11pt,a4paper]{article}
+\fi
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{geometry}
+\geometry{margin=0.95in}
+
+\input{generated/macros}
+
+\title{Shobdo v1.0: A Clean-Room Apache-2.0 Four-Modality Bangla Edge-AI Platform Under 30 MB per Shard}
+\author{Muhib Karim\\Shobdo Open-Source Project\\\texttt{https://github.com/muhib-karim/shobdo}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present \textbf{Shobdo v1.0}, a clean-room \texttt{Apache-2.0}, zero-cloud, four-modality Bangla Edge-AI platform unifying 24 kHz source-filter speech synthesis (\textbf{Shobdo Voice v2.0}), 10-mode Banglish, code-mix, regional dialect, and dictation-repair seq2seq modeling (\textbf{Shobdo Sense v2.0}), 16 kHz cache-aware streaming speech recognition (\textbf{Shobdo Ear v1.4}), and printed/UI/wild-camera/handwritten optical character recognition (\textbf{Shobdo Read v2.2}). Every universal browser and mobile ONNX shard stays strictly below the \texttt{30 MB} edge-hosting cap (\ShobdoTotalBundleMb{} across all seven shipped shards) using universal standard operators (zero \texttt{ConvInteger}, zero mandatory \texttt{MatMulNBits}) and single-threaded CPU execution without requiring \texttt{SharedArrayBuffer}. Crucially, we show that explicit Bengali linguistic structure and mechanistic interpretability yield disproportionate gains over brute-force parameter scaling: (i) our 10-stage deterministic normalizer and Phonology v2.0 lift real IndicTTS forced-alignment acceptance from \ShobdoPhonVTwoAlignVOne{} to \ShobdoPhonVTwoAlignVTwo{}; (ii) sublayer bypass lesions expose an \emph{Acoustic Attention Paradox} in source-filter TTS, enabling a \ShobdoVoiceVTwoSafeIntEightMb{} Safe-INT8 Lite voice (\ShobdoVoiceVTwoRtf{} 1-thread CPU speed, \ShobdoVoiceVTwoLitePer{} untruncated PER) and a 9.95 MB Pro-A SF+ Safe-INT8 voice (\ShobdoVoiceVTwoProPer{} PER); (iii) exploiting a Loop-2 regional representation peak in our 48.13 MB (90.2 tok/s) split Pure-INT8 looped encoder sets a \ShobdoSenseVashantorRegionAcc{} 5-region Bangladeshi dialect identification record (\ShobdoSenseVTwoLoopTwoRegAcc{} via the Loop-2 auxiliary head), while our shipped 4-mode reference checkpoint lowers zero-shot \texttt{Rambler-Bangla} dictation WER from \ShobdoSenseRamblerRawWer{} to \ShobdoSenseRamblerBeamWer{}; and (iv) our streaming ASR (\texttt{EXP-EAR-008}, \ShobdoEarSizeMb{}, \ShobdoEarChunkMs{}/chunk, \ShobdoEarRtf{} RTF, \ShobdoEarSubakWer{} \texttt{SUBAK.KO} greedy WER, \ShobdoEarIndicTtsCer{} \texttt{IndicTTS} greedy CER, $1.72 \times 10^{-5}$ chunk parity) and SGM-stripped OCR (\texttt{EXP-READ-005}, \ShobdoReadTotalMb{}, \ShobdoReadUiCer{} UI, \ShobdoReadPrintedCer{} printed, \ShobdoReadWildCamCer{} wild-camera vs.\ \ShobdoReadTessWildCamCer{} Tesseract, and \ShobdoReadHandwrittenCer{} handwritten \texttt{BN-HTRd} CER at \ShobdoReadPageMs{}/page) complete a fully local Speech-Text-Vision-Speech loop backed by the 10-axis \texttt{Shobdo-Bench v2.0} suite, a \ShobdoRedTeamCategories{}-category adversarial red-team audit (119/119 live ONNX cases passing with zero advisories), 26 AutoResearch experiments (2 \texttt{BASELINE}, 12 \texttt{KEEP}, 12 \texttt{DISCARD}), and zero-manual-numbers CI verification.
+\end{abstract}
+
+\input{sections/01_intro}
+\input{sections/02_phonology_norm}
+\input{sections/03_voice_v2}
+\input{sections/04_sense_v2}
+\input{sections/05_ear_read}
+\input{sections/06_bench_interp}
+\input{sections/07_edge_apps}
+\input{sections/08_ethics}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

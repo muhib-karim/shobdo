@@ -1,21 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 396" role="img" aria-label="Shobdo two-model architecture running locally in browser WASM, Python, and Android">
-  <rect width="960" height="396" rx="10" fill="#F8F9FA" stroke="#DCE2EA" stroke-width="1.2"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 704" role="img" aria-label="Shobdo four-modality edge architecture running locally in browser WASM, Python, Node, and Android">
+  <rect width="960" height="704" rx="10" fill="#F8F9FA" stroke="#DCE2EA" stroke-width="1.2"/>
 
-  <text x="28.0" y="38.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="18" font-weight="800" fill="#0B132B">Shobdo Architecture: Two Compact Bangla Models, Zero Server Calls</text>
-  <text x="28.0" y="59.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#475569">Bit-for-bit verified Python and JavaScript front-ends powering ONNX Runtime in browsers, CLI, and Android.</text>
+  <text x="28.0" y="38.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="18" font-weight="800" fill="#0B132B">Shobdo Architecture: Four Compact Bangla Edge Models, Zero Server Calls</text>
+  <text x="28.0" y="59.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#475569">Clean-room Apache-2.0 Voice, Sense, Ear ASR, and Read OCR running locally under 30 MB per ONNX shard.</text>
   <rect x="24.0" y="80.0" width="912.0" height="136.0" rx="8" stroke="#DCE2EA" fill="#FFFFFF"/>
   <rect x="24.0" y="80.0" width="6.0" height="136.0" rx="2" fill="#C81D25"/>
-  <text x="44.0" y="104.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="14" font-weight="700" fill="#C81D25">1. Shobdo Voice (4.53M Full / 3.94M Lite SE-FiLM, 22.55 MB Full / 20.07 MB Lite, 24 kHz)</text>
+  <text x="44.0" y="104.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="14" font-weight="700" fill="#C81D25">1. Shobdo Voice v2.0 (3.97M Lite / 4.64M Pro Safe-INT8, 9.13 MB Lite / 9.95 MB Pro INT8, 24 kHz)</text>
   <rect x="44.0" y="118.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
-  <text x="54.0" y="138.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">Bengali Script</text>
-  <text x="54.0" y="158.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">Schwa deletion, harmony,</text>
-  <text x="54.0" y="174.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">phala, Hayes-Lahiri weight</text>
+  <text x="54.0" y="138.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">shobdo_norm + G2P</text>
+  <text x="54.0" y="158.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">10-stage normalizer,</text>
+  <text x="54.0" y="174.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">schwa, 67-sym v2 schema</text>
   <line x1="202.0" y1="158.0" x2="220.0" y2="158.0" stroke="#C81D25" stroke-width="1.8"/>
   <polygon points="222,158 215,154 215,162" fill="#C81D25"/>
   <rect x="224.0" y="118.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
   <text x="234.0" y="138.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">4L Encoder + Dur</text>
-  <text x="234.0" y="158.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">46 phonemes, articulatory</text>
-  <text x="234.0" y="174.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">seeded from tiny-voca</text>
+  <text x="234.0" y="158.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">Articulatory transplant</text>
+  <text x="234.0" y="174.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">+ multi-locale FiLM</text>
   <line x1="382.0" y1="158.0" x2="400.0" y2="158.0" stroke="#C81D25" stroke-width="1.8"/>
   <polygon points="402,158 395,154 395,162" fill="#C81D25"/>
   <rect x="404.0" y="118.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
@@ -32,37 +32,99 @@
   <polygon points="762,158 755,154 755,162" fill="#C81D25"/>
   <rect x="764.0" y="118.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
   <text x="774.0" y="138.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">Source-Filter + Polish</text>
-  <text x="774.0" y="158.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">Band-limited pulse train +</text>
-  <text x="774.0" y="174.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">24 kHz Bangla DSP Polish</text>
-  <rect x="24.0" y="234.0" width="912.0" height="138.0" rx="8" stroke="#DCE2EA" fill="#FFFFFF"/>
-  <rect x="24.0" y="234.0" width="6.0" height="138.0" rx="2" fill="#0E6B50"/>
-  <text x="44.0" y="258.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="14" font-weight="700" fill="#0E6B50">2. Shobdo Sense (45.23M params, 47.37 MB INT8 ONNX split &lt;30 MB/file)</text>
+  <text x="774.0" y="158.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">Band-limited pulse train</text>
+  <text x="774.0" y="174.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">+ 24 kHz DSP Polish</text>
+  <rect x="24.0" y="234.0" width="912.0" height="136.0" rx="8" stroke="#DCE2EA" fill="#FFFFFF"/>
+  <rect x="24.0" y="234.0" width="6.0" height="136.0" rx="2" fill="#0E6B50"/>
+  <text x="44.0" y="258.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="14" font-weight="700" fill="#0E6B50">2. Shobdo Sense (45.26M params, 48.13 MB INT8 ONNX split &lt;30 MB/file, 10 modes)</text>
   <rect x="44.0" y="272.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
-  <text x="54.0" y="292.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">Unified Input + Tag</text>
-  <text x="54.0" y="312.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">&lt;bn&gt;, &lt;mix&gt;, &lt;dialect&gt;,</text>
-  <text x="54.0" y="328.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">&lt;fix&gt; + 20-dim features</text>
+  <text x="54.0" y="292.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">10-Mode Tag + Feats</text>
+  <text x="54.0" y="312.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">&lt;bn&gt; &lt;mix&gt; &lt;dialect&gt; &lt;fix&gt;</text>
+  <text x="54.0" y="328.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">+ 6 v2 tags, 20-d feats</text>
   <line x1="202.0" y1="312.0" x2="220.0" y2="312.0" stroke="#0E6B50" stroke-width="1.8"/>
   <polygon points="222,312 215,308 215,316" fill="#0E6B50"/>
   <rect x="224.0" y="272.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
-  <text x="234.0" y="292.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">5x4 Looped Encoder</text>
-  <text x="234.0" y="312.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">5 unique layers x 4 loops</text>
-  <text x="234.0" y="328.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">(20-layer effective depth)</text>
+  <text x="234.0" y="292.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">6x4 Looped Encoder</text>
+  <text x="234.0" y="312.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">6 blocks x 4 loops</text>
+  <text x="234.0" y="328.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">(24L effective depth)</text>
   <line x1="382.0" y1="312.0" x2="400.0" y2="312.0" stroke="#0E6B50" stroke-width="1.8"/>
   <polygon points="402,312 395,308 395,316" fill="#0E6B50"/>
   <rect x="404.0" y="272.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
-  <text x="414.0" y="292.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">Cross-Attn K/V Cache</text>
-  <text x="414.0" y="312.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">Precomputed once per</text>
-  <text x="414.0" y="328.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">utterance in Encoder ONNX</text>
+  <text x="414.0" y="292.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">Loop-2 Region + K/V</text>
+  <text x="414.0" y="312.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">Auxiliary 5-region head</text>
+  <text x="414.0" y="328.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">+ precomputed cross K/V</text>
   <line x1="562.0" y1="312.0" x2="580.0" y2="312.0" stroke="#0E6B50" stroke-width="1.8"/>
   <polygon points="582,312 575,308 575,316" fill="#0E6B50"/>
   <rect x="584.0" y="272.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
   <text x="594.0" y="292.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">8L Flan-T5 Decoder</text>
   <text x="594.0" y="312.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">Warm-started KV-cached</text>
-  <text x="594.0" y="328.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">8,192 bilingual SPM vocab</text>
+  <text x="594.0" y="328.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">8,192 bilingual SPM</text>
   <line x1="742.0" y1="312.0" x2="760.0" y2="312.0" stroke="#0E6B50" stroke-width="1.8"/>
   <polygon points="762,312 755,308 755,316" fill="#0E6B50"/>
   <rect x="764.0" y="272.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
-  <text x="774.0" y="292.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">SWA + R-Drop Output</text>
-  <text x="774.0" y="312.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">Standard Bangla, BN+EN,</text>
-  <text x="774.0" y="328.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">[Region] Std | English</text>
+  <text x="774.0" y="292.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">Beam-4 + Myers Stitch</text>
+  <text x="774.0" y="312.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">Native ONNX Beam-4,</text>
+  <text x="774.0" y="328.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">unbounded stream stitch</text>
+  <rect x="24.0" y="388.0" width="912.0" height="136.0" rx="8" stroke="#DCE2EA" fill="#FFFFFF"/>
+  <rect x="24.0" y="388.0" width="6.0" height="136.0" rx="2" fill="#9A5B13"/>
+  <text x="44.0" y="412.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="14" font-weight="700" fill="#9A5B13">3. Shobdo Ear Streaming ASR (ShobdoEar-FC22, 20.56M params, 23.31 MB Selective INT8, 16 kHz)</text>
+  <rect x="44.0" y="426.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
+  <text x="54.0" y="446.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">16 kHz HTK Log-Mel</text>
+  <text x="54.0" y="466.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">Windowed-sinc FIR +</text>
+  <text x="54.0" y="482.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">80-bin causal frames</text>
+  <line x1="202.0" y1="466.0" x2="220.0" y2="466.0" stroke="#9A5B13" stroke-width="1.8"/>
+  <polygon points="222,466 215,462 215,470" fill="#9A5B13"/>
+  <rect x="224.0" y="426.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
+  <text x="234.0" y="446.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">8x Causal DW Stem</text>
+  <text x="234.0" y="466.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">RMSNorm downsampling</text>
+  <text x="234.0" y="482.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">to 80 ms frame rate</text>
+  <line x1="382.0" y1="466.0" x2="400.0" y2="466.0" stroke="#9A5B13" stroke-width="1.8"/>
+  <polygon points="402,466 395,462 395,470" fill="#9A5B13"/>
+  <rect x="404.0" y="426.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
+  <text x="414.0" y="446.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">14L FastConformer</text>
+  <text x="414.0" y="466.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">Pre-Norm Causal ALiBi,</text>
+  <text x="414.0" y="482.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">&lt;2.1 MB rolling cache</text>
+  <line x1="562.0" y1="466.0" x2="580.0" y2="466.0" stroke="#9A5B13" stroke-width="1.8"/>
+  <polygon points="582,466 575,462 575,470" fill="#9A5B13"/>
+  <rect x="584.0" y="426.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
+  <text x="594.0" y="446.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">SC-CTC (L5, L10)</text>
+  <text x="594.0" y="466.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">Self-conditioned CTC,</text>
+  <text x="594.0" y="482.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">1,025 BPE + &lt;blank&gt;</text>
+  <line x1="742.0" y1="466.0" x2="760.0" y2="466.0" stroke="#9A5B13" stroke-width="1.8"/>
+  <polygon points="762,466 755,462 755,470" fill="#9A5B13"/>
+  <rect x="764.0" y="426.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
+  <text x="774.0" y="446.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">Sense &lt;fix&gt; Router</text>
+  <text x="774.0" y="466.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">0 ConvInteger ops +</text>
+  <text x="774.0" y="482.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">auto &lt;fix&gt;/&lt;mix&gt; route</text>
+  <rect x="24.0" y="542.0" width="912.0" height="136.0" rx="8" stroke="#DCE2EA" fill="#FFFFFF"/>
+  <rect x="24.0" y="542.0" width="6.0" height="136.0" rx="2" fill="#1D4ED8"/>
+  <text x="44.0" y="566.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="14" font-weight="700" fill="#1D4ED8">4. Shobdo Read Bangla OCR (DBNet-Lite + SVTR-LCNet, 3.09M params, 6.19 MB total INT8)</text>
+  <rect x="44.0" y="580.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
+  <text x="54.0" y="600.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">Image / Canvas In</text>
+  <text x="54.0" y="620.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">16 MP / 10 MB guard +</text>
+  <text x="54.0" y="636.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">exact Py/JS parity</text>
+  <line x1="202.0" y1="620.0" x2="220.0" y2="620.0" stroke="#1D4ED8" stroke-width="1.8"/>
+  <polygon points="222,620 215,616 215,624" fill="#1D4ED8"/>
+  <rect x="224.0" y="580.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
+  <text x="234.0" y="600.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">DBNet-Lite (512)</text>
+  <text x="234.0" y="620.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">Anisotropic unclipping</text>
+  <text x="234.0" y="636.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">y=1.9, x=1.4 for kars</text>
+  <line x1="382.0" y1="620.0" x2="400.0" y2="620.0" stroke="#1D4ED8" stroke-width="1.8"/>
+  <polygon points="402,620 395,616 395,624" fill="#1D4ED8"/>
+  <rect x="404.0" y="580.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
+  <text x="414.0" y="600.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">H=48 Line Crops</text>
+  <text x="414.0" y="620.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">Aspect-preserving RGB</text>
+  <text x="414.0" y="636.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">[-1, 1] CHW tensor</text>
+  <line x1="562.0" y1="620.0" x2="580.0" y2="620.0" stroke="#1D4ED8" stroke-width="1.8"/>
+  <polygon points="582,620 575,616 575,624" fill="#1D4ED8"/>
+  <rect x="584.0" y="580.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
+  <text x="594.0" y="600.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">SVTR-LCNet (0 SGM)</text>
+  <text x="594.0" y="620.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">5-stage CNN + 2L MHSA</text>
+  <text x="594.0" y="636.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">reorders visual-left kars</text>
+  <line x1="742.0" y1="620.0" x2="760.0" y2="620.0" stroke="#1D4ED8" stroke-width="1.8"/>
+  <polygon points="762,620 755,616 755,624" fill="#1D4ED8"/>
+  <rect x="764.0" y="580.0" width="156.0" height="80.0" rx="6" stroke="#DCE2EA" fill="#F1F3F6"/>
+  <text x="774.0" y="600.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" font-weight="700" fill="#0B132B">NFC Gate + &lt;fix&gt;</text>
+  <text x="774.0" y="620.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">188 NFC CTC symbols;</text>
+  <text x="774.0" y="636.0" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="11" fill="#475569">conf &lt;0.92 -&gt; Sense</text>
 </svg>

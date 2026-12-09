@@ -1,0 +1,6 @@
+{
+  "sample_rate": 16000,
+  "samples": 5120,
+  "frames": 30,
+  "n_mels": 80
+}

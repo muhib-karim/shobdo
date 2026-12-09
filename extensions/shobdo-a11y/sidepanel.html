@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Shobdo Accessibility Side Panel</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 12px; margin: 0; color: #111827; }
+    h2 { margin: 0 0 6px; font-size: 16px; }
+    p { margin: 0 0 10px; font-size: 13px; color: #374151; }
+    label { display: block; font-size: 12px; font-weight: 600; margin: 8px 0 4px; }
+    select, button, input[type="file"] { width: 100%; padding: 6px 8px; font-size: 13px; box-sizing: border-box; }
+    button { margin-top: 8px; cursor: pointer; }
+    .panel-box { margin-top: 10px; font-size: 12px; padding: 8px; background: #f3f4f6; border-radius: 4px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h2>Shobdo Offline Bangla Reader v1.0.0</h2>
+  <p>Select any Bangla paragraph on the page to synthesize 24 kHz Voice v2.0 audio locally, or scan a Bangla image via Read v2.1 + CalibratedRepairGuard with zero cloud calls.</p>
+
+  <label for="a11y-voice-sel">Voice v2.0 Speaker (24 kHz):</label>
+  <select id="a11y-voice-sel">
+    <option value="bd_female">bd_female (bn-BD Female)</option>
+    <option value="bd_male">bd_male (bn-BD Male)</option>
+    <option value="in_female">in_female (bn-IN Female)</option>
+    <option value="in_male">in_male (bn-IN Male)</option>
+  </select>
+
+  <button id="a11y-speak-sel" type="button">Read Selection Aloud</button>
+
+  <label for="a11y-ocr-file">Local Image OCR-to-Speech (Read v2.1, max 10 MB):</label>
+  <input id="a11y-ocr-file" type="file" accept="image/png,image/jpeg,image/webp" />
+  <button id="a11y-ocr-speak" type="button">Scan Image and Read Aloud</button>
+
+  <button id="a11y-check-health" type="button">Check Local Server (/v1/health)</button>
+  <div id="a11y-status" class="panel-box" role="status">Checking 127.0.0.1:8080...</div>
+  <div id="a11y-preview" class="panel-box" aria-live="polite"></div>
+
+  <script src="sidepanel.js" defer></script>
+</body>
+</html>

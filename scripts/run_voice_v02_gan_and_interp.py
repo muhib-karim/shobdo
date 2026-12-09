@@ -34,11 +34,18 @@ def main():
     t0 = time.time()
     v01_dir, v02_dir, feat_dir, test_manifest = OUT / "runs" / "shobdo_v01", OUT / "runs" / "shobdo_v02_gan", OUT / "features", OUT / "ann_phon" / "test.jsonl"
 
+    deadline_file = OUT / "deadline.json"
+    stop_file = OUT / "stop.flag"
+    resilience_flags = ["--no-preload", "--stop-file", str(stop_file)]
+    if deadline_file.is_file():
+        resilience_flags.extend(["--deadline-file", str(deadline_file)])
+
     if not (v02_dir / "inference.pt").exists():
+        resume_args = ["--resume", str(v02_dir / "last.pt")] if (v02_dir / "last.pt").is_file() else ["--init-from", str(v01_dir / "last.pt")]
         run_cmd([
             sys.executable, "-m", "shobdo_voice.train", "--train", OUT / "ann_phon" / "train.jsonl",
-            "--validation", OUT / "ann_phon" / "validation.jsonl", "--output", v02_dir, "--init-from", v01_dir / "last.pt",
-            "--steps", "20000", "--device", "cuda", "--batch-frames", "8000", "--max-batch", "24",
+            "--validation", OUT / "ann_phon" / "validation.jsonl", "--output", v02_dir, *resume_args,
+            "--steps", "20000", "--device", "cuda", "--batch-frames", "8000", "--max-batch", "24", *resilience_flags,
             "--learning-rate", "1.5e-4", "--warmup", "200", "--teacher-hold", "0", "--teacher-ramp", "1", "--teacher-final", "0.0",
             "--gan-start", "10000", "--gan-ratio", "0.5", "--gan-ramp", "2000",
             "--validation-size", "64", "--save-every", "2500", "--keep-every", "5000", "--log-every", "250", "--max-seconds", "3600",

@@ -2,21 +2,22 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="theme-color" content="#0B132B" />
-  <title>Shobdo (শব্দ) | Private Local Bangla Speech &amp; Script Intelligence</title>
-  <meta name="description" content="Two compact open-source Bangla neural models running 100% locally in your browser via ONNX Runtime Web: Shobdo Voice (24 kHz Bengali TTS) and Shobdo Sense (Banglish, code-mix, 5 regional dialects, and dictation repair)." />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://github.com https://objects.githubusercontent.com https://release-assets.githubusercontent.com; worker-src 'self' blob:;" />
+  <title>Shobdo (শব্দ) v1.0.0 | Private Local Bangla Voice, Sense, Ear &amp; Read</title>
+  <meta name="description" content="Shobdo v1.0.0: four compact Apache-2.0 Bangla neural families running 100% locally in your browser via ONNX Runtime Web: Voice (24 kHz TTS), Sense (10-mode script &amp; dialect intelligence), Ear (16 kHz streaming ASR), and Read (offline Bangla OCR)." />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" /><link rel="manifest" href="./manifest.webmanifest" />
   <link rel="canonical" href="https://muhib-karim.github.io/shobdo/" />
   <meta property="og:type" content="website" /><meta property="og:site_name" content="Shobdo" /><meta property="og:locale" content="en_US" />
   <meta property="og:url" content="https://muhib-karim.github.io/shobdo/" />
-  <meta property="og:title" content="Shobdo (শব্দ) | Private Local Bangla Speech &amp; Script Intelligence" />
-  <meta property="og:description" content="Two compact open-source Bangla neural models running 100% locally in your browser via ONNX Runtime Web: Shobdo Voice (24 kHz Bengali TTS) and Shobdo Sense (Banglish, code-mix, 5 regional dialects, and dictation repair)." />
+  <meta property="og:title" content="Shobdo (শব্দ) v1.0.0 | Private Local Bangla Voice, Sense, Ear &amp; Read" />
+  <meta property="og:description" content="Shobdo v1.0.0: four compact Apache-2.0 Bangla neural families running 100% locally in your browser via ONNX Runtime Web: Voice (24 kHz TTS), Sense (10-mode script &amp; dialect intelligence), Ear (16 kHz streaming ASR), and Read (offline Bangla OCR)." />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="Shobdo (শব্দ) | Private Local Bangla Speech &amp; Script Intelligence" />
-  <meta name="twitter:description" content="Two compact open-source Bangla neural models running 100% locally in your browser via ONNX Runtime Web: Shobdo Voice (24 kHz Bengali TTS) and Shobdo Sense." />
+  <meta name="twitter:title" content="Shobdo (শব্দ) v1.0.0 | Private Local Bangla Voice, Sense, Ear &amp; Read" />
+  <meta name="twitter:description" content="Shobdo v1.0.0: private local Bangla Voice (TTS), Sense (script &amp; dialects), Ear (streaming ASR), and Read (OCR) in your browser via ONNX Runtime Web." />
   <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
-  <script defer src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js" integrity="sha384-RPL/K8tc0JVaNWsunkEmCzLeieefvFX2UCRLKLmLVChCI6P+CTKhzqF7VIeCc3Zp" crossorigin="anonymous"></script>
   <script type="module" src="./src/app.js"></script>
 </head>
 <body>
@@ -32,15 +33,25 @@
   </div></header>
   <main>
     <section class="hero-stage">
-      <h1 class="hero-title">Private <span class="bn-inline" lang="bn">বাংলা</span> speech and script in your browser</h1>
-      <p class="hero-subtitle">Two compact open-source neural models for Bengali speech, Banglish, regional dialects, and dictation repair on your CPU.</p>
-      <a class="btn-primary" href="#studio">Open live studio</a>
+      <h1 class="hero-title">Private <span class="bn-inline" lang="bn">বাংলা</span> speech, script, ASR &amp; OCR in your browser</h1>
+      <p class="hero-subtitle">Four compact clean-room Apache-2.0 neural families (Voice, Sense, Ear, Read) running 100% locally on your device under 30 MB per shard.</p>
+      <div class="action-bar" style="justify-content:center;gap:0.75rem;flex-wrap:wrap;">
+        <a class="btn-primary" href="#studio">Open live studio</a>
+        <a class="link-action" href="./apps/dialect-translator.html">Dialect Translator</a>
+        <a class="link-action" href="./apps/narrator.html">Audiobook Narrator</a>
+        <a class="link-action" href="./apps/ime-sandbox.html">Banglish IME</a>
+        <a class="link-action" href="./apps/voice-typing.html">Voice Typing</a>
+        <a class="link-action" href="./apps/a11y-reader.html">A11y Reader</a>
+      </div>
     </section>
     <section class="section-wrap" id="studio">
       <div class="studio-shell">
         <div class="studio-tabs" role="tablist" aria-label="Studio tools">
           <button class="studio-tab" role="tab" id="tab-voice" aria-selected="true" aria-controls="panel-voice" data-tab="voice" type="button">Voice synthesis</button>
           <button class="studio-tab" role="tab" id="tab-sense" aria-selected="false" aria-controls="panel-sense" data-tab="sense" type="button">Sense script intelligence</button>
+          <button class="studio-tab" role="tab" id="tab-ear" aria-selected="false" aria-controls="panel-ear" data-tab="ear" type="button">Ear streaming ASR</button>
+          <button class="studio-tab" role="tab" id="tab-read" aria-selected="false" aria-controls="panel-read" data-tab="read" type="button">Read Bangla OCR</button>
+          <button class="studio-tab" role="tab" id="tab-pipeline" aria-selected="false" aria-controls="panel-pipeline" data-tab="pipeline" type="button">Pipeline studio</button>
           <button class="studio-tab" role="tab" id="tab-phonology" aria-selected="false" aria-controls="panel-phonology" data-tab="phonology" type="button">Phonology lab</button>
           <button id="studio-share-btn" class="link-action studio-share-btn" type="button">Copy share link</button>
         </div>
@@ -49,11 +60,20 @@
           <div class="controls-row">
             <div class="control-group">
               <span class="field-label">Voice</span>
-              <div class="segmented" role="group" aria-label="Speaker voice"><button type="button" data-voice="female" aria-pressed="true">Female</button><button type="button" data-voice="male" aria-pressed="false">Male</button></div>
+              <div class="segmented" role="group" aria-label="Speaker voice" id="voice-speaker-group">
+                <button type="button" data-voice="female" data-voice-v1="1" aria-pressed="true">Female</button>
+                <button type="button" data-voice="male" data-voice-v1="1" aria-pressed="false">Male</button>
+                <button type="button" data-voice="in_female" data-voice-v2="1" aria-pressed="false" hidden>bn-IN Female</button>
+                <button type="button" data-voice="in_male" data-voice-v2="1" aria-pressed="false" hidden>bn-IN Male</button>
+                <button type="button" data-voice="bd_female" data-voice-v2="1" aria-pressed="false" hidden>bn-BD Female</button>
+                <button type="button" data-voice="bd_male" data-voice-v2="1" aria-pressed="false" hidden>bn-BD Male</button>
+              </div>
               <label class="field-label" for="voice-variant">Model</label>
               <select id="voice-variant" class="select-control" aria-label="Voice model variant">
                 <option value="full">Full flagship (4.53M)</option>
                 <option value="lite" id="opt-voice-lite" disabled>Pruned Lite SE-FiLM (3.94M, 45x CPU)</option>
+                <option value="v2-lite-int8" id="opt-voice-v2-lite" disabled hidden>Voice v2 Lite Safe-INT8 (9.13 MB, bn-IN + bn-BD)</option>
+                <option value="v2-pro-int8" id="opt-voice-v2-pro" disabled hidden>Voice v2 Pro Safe-INT8 (9.95 MB, bn-IN + bn-BD)</option>
               </select>
               <label class="slider-wrap"><span>Pace</span><input id="voice-speed" type="range" min="0.75" max="1.35" step="0.05" value="1.0" /><span id="voice-speed-val" class="tabular">1.00×</span></label>
             </div>
@@ -85,11 +105,17 @@
           <div class="controls-row">
             <div class="control-group">
               <span class="field-label">Mode</span>
-              <div class="segmented" role="group" aria-label="Shobdo Sense task mode">
+              <div class="segmented" role="group" aria-label="Shobdo Sense task mode" id="sense-mode-group" style="flex-wrap:wrap;">
                 <button type="button" data-sense-mode="<bn>" aria-pressed="true">Banglish to Bangla</button>
                 <button type="button" data-sense-mode="<mix>" aria-pressed="false">Code-mix BN+EN</button>
                 <button type="button" data-sense-mode="<dialect>" aria-pressed="false">Regional dialect</button>
                 <button type="button" data-sense-mode="<fix>" aria-pressed="false">Dictation fix</button>
+                <button type="button" data-sense-mode="<roman>" data-sense-v2="1" aria-pressed="false" disabled hidden>Romanize</button>
+                <button type="button" data-sense-mode="<norm>" data-sense-v2="1" aria-pressed="false" disabled hidden>Normalize</button>
+                <button type="button" data-sense-mode="<g2p>" data-sense-v2="1" aria-pressed="false" disabled hidden>Phonemes (G2P)</button>
+                <button type="button" data-sense-mode="<en>" data-sense-v2="1" aria-pressed="false" disabled hidden>Bangla to English</button>
+                <button type="button" data-sense-mode="<register>" data-sense-v2="1" aria-pressed="false" disabled hidden>Sadhu to Chalit</button>
+                <button type="button" data-sense-mode="<punct>" data-sense-v2="1" aria-pressed="false" disabled hidden>Punctuate</button>
               </div>
             </div>
             <div class="control-group"><label class="field-label" for="sense-preset">Example</label><select id="sense-preset" class="select-control"></select></div>
@@ -113,6 +139,80 @@
             </div>
           </div>
         </div>
+        <div class="studio-panel" id="panel-ear" role="tabpanel" aria-labelledby="tab-ear">
+          <p class="panel-lead">Offline 16 kHz cache-aware streaming Bangla and Banglish ASR (Shobdo Ear v1.3 FC22, 23.31 MB Selective INT8, 10.90% BD / 9.49% IN Beam-8 CER, 9.33 ms/chunk) with optional 259 KB N-Best LM rescoring (lw=0.10, wb=0.20) and 320 ms streaming chunks.</p>
+          <div class="controls-row">
+            <div class="control-group">
+              <label class="slider-wrap" for="ear-lm-toggle">
+                <input id="ear-lm-toggle" type="checkbox" data-lm-url="./models/shobdo-ear-lm-v1.json" data-lm-weight="0.10" data-word-bonus="0.20" />
+                <span>N-Best LM Rescore (259 KB)</span>
+              </label>
+              <span id="ear-lm-badge" class="ar-badge ar-badge-baseline">LM off (Beam-8 acoustic)</span>
+            </div>
+          </div>
+          <div class="action-bar">
+            <button id="ear-mic-btn" class="btn-primary" type="button">Start local microphone</button>
+            <input id="ear-file-input" type="file" accept="audio/*" aria-label="Upload Bengali audio clip for offline transcription" />
+            <span id="ear-status" class="status-line">Ready for offline 16 kHz streaming speech recognition</span>
+          </div>
+          <div class="sense-output-area">
+            <div id="ear-transcript" class="sense-result-main">Live Bangla and Banglish transcripts stream locally here.</div>
+            <div class="sense-meta-row">
+              <span id="ear-metrics" class="tabular"></span>
+              <div class="control-group"><button id="ear-to-sense-btn" class="link-action" type="button" hidden>Guarded Polish in Sense &lt;fix&gt;</button></div>
+            </div>
+            <div class="sense-meta-row" id="ear-guard-bar" hidden>
+              <span id="ear-guard-badge" class="ar-badge ar-badge-baseline" data-guard-status="ready">Guard: tau=0.60, rho=0.08</span>
+              <span id="ear-guard-reason" class="status-line">CalibratedRepairGuard (tau=0.60, rho=0.08) ready for Ear-&gt;Sense &lt;fix&gt;</span>
+            </div>
+          </div>
+        </div>
+        <div class="studio-panel" id="panel-read" role="tabpanel" aria-labelledby="tab-read">
+          <p class="panel-lead">Offline Bangla OCR (Shobdo Read v2.1: DBNet-Lite + SVTR-LCNet CTC, 6.19 MB INT8, 2.02% Printed / 7.33% Wild Cam CER, 154.6 ms/page) with anisotropic diacritic unclipping, strict 16 MP / 10 MB memory caps, and CalibratedRepairGuard (tau=0.60, rho=0.08) gated Sense repair.</p>
+          <div class="action-bar" id="read-dropzone" tabindex="0" aria-label="Drop or paste a Bengali document image">
+            <input id="read-file-input" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Upload Bengali document image" />
+            <span id="read-status" class="status-line">Upload, paste (Ctrl+V / Cmd+V), or drag-and-drop a Bengali document image (max 16 MP / 10 MB)</span>
+          </div>
+          <canvas id="read-preview-canvas" width="480" height="120" style="max-width:100%;border:1px solid var(--border);border-radius:8px;margin-bottom:0.75rem;" hidden></canvas>
+          <div id="read-output-box" class="sense-output-area">Upload or paste an image above to extract canonical NFC Bangla locally.</div>
+          <div class="sense-meta-row" id="read-guard-bar" hidden>
+            <span id="read-guard-badge" class="ar-badge ar-badge-baseline" data-guard-status="ready">Guard: tau=0.60, rho=0.08</span>
+            <span id="read-guard-reason" class="status-line">CalibratedRepairGuard (tau=0.60, rho=0.08) active on Read-&gt;Sense &lt;fix&gt;</span>
+          </div>
+          <div class="action-bar"><button id="read-speak-btn" class="link-action" type="button" hidden>Send extracted Bangla to Voice</button></div>
+        </div>
+        <div class="studio-panel" id="panel-pipeline" role="tabpanel" aria-labelledby="tab-pipeline">
+          <p class="panel-lead">Unified offline multimodal DAG pipelines chaining Normalizer, Ear v1.3, Read v2.1, CalibratedRepairGuard (tau=0.60, rho=0.08) gated Sense, and streaming Voice with zero cloud telemetry and full abort cancellation.</p>
+          <div class="controls-row">
+            <div class="control-group">
+              <span class="field-label">Workflow</span>
+              <div class="segmented" role="group" aria-label="Multimodal pipeline preset">
+                <button type="button" data-pipeline-preset="dialect_translator" aria-pressed="true">Dialect Translator (Ear-&gt;Sense + Voice)</button>
+                <button type="button" data-pipeline-preset="document_reader" aria-pressed="false">Document Reader (Read-&gt;Sense &lt;fix&gt; + Voice)</button>
+                <button type="button" data-pipeline-preset="audiobook_reader" aria-pressed="false">Long-Form Audiobook (Norm + Chunker + Voice)</button>
+              </div>
+            </div>
+            <div class="control-group">
+              <label class="slider-wrap" for="pipeline-conf">
+                <span>Upstream conf</span>
+                <input id="pipeline-conf" type="range" min="0.00" max="1.00" step="0.05" value="0.55" aria-label="Upstream OCR or ASR confidence for CalibratedRepairGuard" />
+                <span id="pipeline-conf-val" class="tabular">0.55</span>
+              </label>
+            </div>
+          </div>
+          <textarea id="pipeline-input" class="input-area" rows="3" spellcheck="false" aria-label="Input text for multimodal pipeline">afne kila asoin? ড. মো. করিম ১৬ই ডিসেম্বর ১৯৭১ সালে ১,২৫,০০০ টাকা দান করেন।</textarea>
+          <div class="action-bar">
+            <button id="pipeline-run-btn" class="btn-primary" type="button">Run pipeline locally</button>
+            <button id="pipeline-cancel-btn" class="link-action" type="button" hidden>Cancel</button>
+            <span id="pipeline-status" class="status-line">All 4 modalities execute locally with fail-closed SHA-256 verification.</span>
+          </div>
+          <div class="sense-meta-row" id="pipeline-guard-bar">
+            <span id="pipeline-guard-badge" class="ar-badge ar-badge-baseline" data-guard-status="ready">Guard: tau=0.60, rho=0.08</span>
+            <span id="pipeline-guard-reason" class="status-line">CalibratedRepairGuard (tau=0.60, rho=0.08): conf &gt;= 0.60 triggers high_confidence_bypass; conf &lt; 0.60 gates Sense &lt;fix&gt; (accepted / abstained)</span>
+          </div>
+          <div id="pipeline-stages-box" class="sense-output-area" hidden></div>
+          <div id="pipeline-audio-wrap" class="audio-controls" hidden><audio id="pipeline-audio" controls></audio></div>
+        </div>
         <div class="studio-panel" id="panel-phonology" role="tabpanel" aria-labelledby="tab-phonology">
           <p class="panel-lead">Inspect Bengali schwa deletion, vowel harmony, conjunct assimilation, and Hayes-Lahiri prosodic weight instantaneously in JavaScript. Verified 100% bit-for-bit against the Python training front-end with zero model downloads.</p>
           <div class="controls-row">
@@ -127,8 +227,9 @@
               </div>
             </div>
           </div>
-          <textarea id="phono-input" class="input-area" lang="bn" rows="2" spellcheck="false" aria-label="Bangla text to analyze">বিজ্ঞান ও স্বাধীন দেশের মানুষ, বাড়ি আর বারি, কাঁটা আর কাটা, ছোট গল্প, দুঃখ ও পদ্মা।</textarea>
+          <textarea id="phono-input" class="input-area" lang="bn" rows="2" spellcheck="false" aria-label="Bangla text to analyze">ড. মো. করিমের জ্বর ৯৮.৬°F। বিজ্ঞান ও স্বাধীন দেশের মানুষ, বাড়ি আর বারি, কাঁটা আর কাটা, পদ্মা।</textarea>
           <div class="action-bar"><span id="phono-summary" class="status-line ready"></span><button id="phono-speak-btn" class="link-action" type="button">Send to Voice synthesis</button></div>
+          <p id="phono-norm-preview" class="status-line" hidden></p>
           <p id="phono-contrast-note" class="status-line" hidden></p>
           <div class="table-wrap"><table class="data-table">
             <thead><tr><th>Word</th><th>Literal grapheme</th><th>Shobdo phonological</th><th>Rules applied</th></tr></thead>
@@ -157,6 +258,8 @@
             <div class="ledger-item"><div class="ledger-value" id="ledger-voice-speed">...</div><div class="ledger-label" id="ledger-voice-speed-lbl">1-thread CPU synthesis speed</div></div>
             <div class="ledger-item"><div class="ledger-value" id="ledger-sense-size">...</div><div class="ledger-label" id="ledger-sense-size-lbl">Shobdo Sense split INT8 size</div></div>
             <div class="ledger-item"><div class="ledger-value" id="ledger-sense-vash">...</div><div class="ledger-label" id="ledger-sense-vash-lbl">Vashantor 5-region dialect ID</div></div>
+            <div class="ledger-item"><div class="ledger-value" id="ledger-ear-cer">...</div><div class="ledger-label" id="ledger-ear-cer-lbl">Shobdo Ear v1.3 streaming ASR (10.90% BD / 9.49% IN, 9.33 ms)</div></div>
+            <div class="ledger-item"><div class="ledger-value" id="ledger-read-cer">...</div><div class="ledger-label" id="ledger-read-cer-lbl">Shobdo Read v2.1 Bangla OCR (2.02% Printed / 7.33% Wild Cam, 154.6 ms)</div></div>
           </div>
         </div>
       </div>
@@ -165,16 +268,22 @@
       <div class="controls-row">
         <div>
           <h2 class="section-title">Hear every training milestone</h2>
-          <p class="section-desc">Pre-rendered 24 kHz samples comparing spectral training, multi-critic adversarial GAN, pruned Lite, and zero-retrain Bangla DSP Polish.</p>
+          <p class="section-desc">Pre-rendered 24 kHz studio samples spanning Voice v2.0 (4-speaker bn-IN &amp; bn-BD Safe-INT8), spectral training, multi-critic adversarial GAN, pruned Lite, and zero-retrain Bangla DSP Polish.</p>
         </div>
         <div class="segmented" role="group" aria-label="Filter audio samples">
           <button type="button" data-sample-filter="all" aria-pressed="true">All samples</button>
+          <button type="button" data-sample-filter="v2" aria-pressed="false">Voice v2.0 (4 speakers)</button>
           <button type="button" data-sample-filter="gan" aria-pressed="false">Spectral vs GAN</button>
           <button type="button" data-sample-filter="lite" aria-pressed="false">Full vs Lite</button>
           <button type="button" data-sample-filter="polish" aria-pressed="false">Raw vs Polish</button>
         </div>
       </div>
-      <div class="sample-list" id="voice-samples-grid"></div>
+      <div class="sample-list" id="voice-samples-grid">
+        <div class="sample-item sample-item-v2"><div class="sample-head"><h3>Voice v2.0 · bn-IN Female (Safe-INT8 9.13 MB)</h3><span class="sample-badge">v2.0 · bn-IN</span></div><p class="sample-text" lang="bn">আমি বাংলায় গান গাই, কাঁটা আর বাড়ি, বিজ্ঞান ও শিক্ষা।</p><audio controls preload="none" src="./assets/samples/voice_v2_in_female.wav"></audio></div>
+        <div class="sample-item sample-item-v2"><div class="sample-head"><h3>Voice v2.0 · bn-IN Male (Safe-INT8 9.13 MB)</h3><span class="sample-badge">v2.0 · bn-IN</span></div><p class="sample-text" lang="bn">ড. মো. করিমের জ্বর ৯৮.৬°F, কিন্তু আজ আকাশ পরিষ্কার।</p><audio controls preload="none" src="./assets/samples/voice_v2_in_male.wav"></audio></div>
+        <div class="sample-item sample-item-v2"><div class="sample-head"><h3>Voice v2.0 · bn-BD Female (Safe-INT8 9.13 MB)</h3><span class="sample-badge">v2.0 · bn-BD</span></div><p class="sample-text" lang="bn">ঢাকা থেকে চট্টগ্রাম যাওয়ার ট্রেনটা সকাল আটটায় ছাড়বে।</p><audio controls preload="none" src="./assets/samples/voice_v2_bd_female.wav"></audio></div>
+        <div class="sample-item sample-item-v2"><div class="sample-head"><h3>Voice v2.0 · bn-BD Male (Safe-INT8 9.13 MB)</h3><span class="sample-badge">v2.0 · bn-BD</span></div><p class="sample-text" lang="bn">আমাদের অফিসে আজকে নতুন প্রজেক্টের মিটিং আছে।</p><audio controls preload="none" src="./assets/samples/voice_v2_bd_male.wav"></audio></div>
+      </div>
     </section>
     <section class="section-wrap"><div class="cache-strip"><span id="cache-summary">Checking local browser model cache...</span><button id="cache-clear-btn" class="link-action" type="button">Clear cached models</button></div></section>
   </main>

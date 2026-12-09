@@ -1,0 +1,3241 @@
+{
+  "experiment_id": "EXP-INTERP-002",
+  "schema_version": 2,
+  "dry_run": false,
+  "seed": 20261209,
+  "experiments_requested": [
+    "act",
+    "patching",
+    "roofline",
+    "ptq"
+  ],
+  "threads_requested": [
+    1,
+    2,
+    4,
+    8
+  ],
+  "repeats": 25,
+  "models_dir": "/content/shobdo/repo/web/models",
+  "environment": {
+    "platform": "Linux 6.6.159+ (x86_64)",
+    "cpu_count": 2,
+    "python": "3.13.18",
+    "runtime_packages": {
+      "numpy": true,
+      "onnx": true,
+      "onnxruntime": true,
+      "torch": true,
+      "huggingface_hub": true
+    }
+  },
+  "onnx_loop_discovery": {
+    "encoder_file": "shobdo-sense-encoder-int8.onnx",
+    "total_nodes": 4770,
+    "total_initializers": 165,
+    "discovery_method": "residual_injection_chain_plus_final_norm",
+    "num_loops": 4,
+    "loop_tensors": [
+      "/encoder/blocks.5/Mul_13_output_0",
+      "/encoder/blocks.5_1/Mul_13_output_0",
+      "/encoder/blocks.5_2/Mul_13_output_0",
+      "/encoder/blocks.5_3/Mul_13_output_0"
+    ],
+    "loop_tensor_map": {
+      "loop_1": "/encoder/blocks.5/Mul_13_output_0",
+      "loop_2": "/encoder/blocks.5_1/Mul_13_output_0",
+      "loop_3": "/encoder/blocks.5_2/Mul_13_output_0",
+      "loop_4": "/encoder/blocks.5_3/Mul_13_output_0"
+    },
+    "inp_embed_tensor": "/encoder/Mul_output_0",
+    "half_inp_tensor": "/encoder/Mul_2_output_0",
+    "mask_unsqueeze_tensor": "/encoder/Unsqueeze_output_0",
+    "enc_out_tensor": "/encoder/Mul_5_output_0",
+    "final_norm_start_node_idx": 4553,
+    "graph_inputs": [
+      "src_ids",
+      "src_feats",
+      "src_mask"
+    ],
+    "cross_kv_outputs": [
+      "cross_k_0",
+      "cross_v_0",
+      "cross_k_1",
+      "cross_v_1",
+      "cross_k_2",
+      "cross_v_2",
+      "cross_k_3",
+      "cross_v_3",
+      "cross_k_4",
+      "cross_v_4",
+      "cross_k_5",
+      "cross_v_5",
+      "cross_k_6",
+      "cross_v_6",
+      "cross_k_7",
+      "cross_v_7"
+    ],
+    "aux_heads": {
+      "loop2_region_logits_present": false,
+      "loop2_region_logits_tensor": null,
+      "halt_logits_present": false,
+      "halt_logits_tensor": null,
+      "decoder_step0_region_tokens_available": true
+    },
+    "early_exit_plan": {
+      "loop_1": {
+        "loop": 1,
+        "tensor_name": "/encoder/blocks.5/Mul_13_output_0",
+        "producer_node_idx": 2437,
+        "kept_nodes": 1444,
+        "matmul_integer_ops": 41,
+        "conv_ops": 12,
+        "actual_matmul_ratio": 0.3628,
+        "relative_encoder_flops": 0.25,
+        "boundary_inputs": [
+          "src_feats",
+          "src_ids",
+          "src_mask"
+        ]
+      },
+      "loop_2": {
+        "loop": 2,
+        "tensor_name": "/encoder/blocks.5_1/Mul_13_output_0",
+        "producer_node_idx": 3142,
+        "kept_nodes": 2554,
+        "matmul_integer_ops": 65,
+        "conv_ops": 24,
+        "actual_matmul_ratio": 0.5752,
+        "relative_encoder_flops": 0.5,
+        "boundary_inputs": [
+          "src_feats",
+          "src_ids",
+          "src_mask"
+        ]
+      },
+      "loop_3": {
+        "loop": 3,
+        "tensor_name": "/encoder/blocks.5_2/Mul_13_output_0",
+        "producer_node_idx": 3847,
+        "kept_nodes": 3662,
+        "matmul_integer_ops": 89,
+        "conv_ops": 36,
+        "actual_matmul_ratio": 0.7876,
+        "relative_encoder_flops": 0.75,
+        "boundary_inputs": [
+          "src_feats",
+          "src_ids",
+          "src_mask"
+        ]
+      },
+      "loop_4": {
+        "loop": 4,
+        "tensor_name": "/encoder/blocks.5_3/Mul_13_output_0",
+        "producer_node_idx": 4552,
+        "kept_nodes": 4770,
+        "matmul_integer_ops": 113,
+        "conv_ops": 48,
+        "actual_matmul_ratio": 1.0,
+        "relative_encoder_flops": 1.0,
+        "boundary_inputs": [
+          "src_feats",
+          "src_ids",
+          "src_mask"
+        ]
+      }
+    },
+    "suffix_patching_plan": {
+      "from_loop_1": {
+        "patch_loop": 1,
+        "patched_tensor": "/encoder/blocks.5/Mul_13_output_0",
+        "kept_nodes": 3655,
+        "matmul_integer_ops": 88,
+        "conv_ops": 36,
+        "boundary_inputs": [
+          "/encoder/Mul_2_output_0",
+          "/encoder/blocks.5/Mul_13_output_0",
+          "src_mask"
+        ]
+      },
+      "from_loop_2": {
+        "patch_loop": 2,
+        "patched_tensor": "/encoder/blocks.5_1/Mul_13_output_0",
+        "kept_nodes": 2547,
+        "matmul_integer_ops": 64,
+        "conv_ops": 24,
+        "boundary_inputs": [
+          "/encoder/Mul_2_output_0",
+          "/encoder/blocks.5_1/Mul_13_output_0",
+          "src_mask"
+        ]
+      },
+      "from_loop_3": {
+        "patch_loop": 3,
+        "patched_tensor": "/encoder/blocks.5_2/Mul_13_output_0",
+        "kept_nodes": 1439,
+        "matmul_integer_ops": 40,
+        "conv_ops": 12,
+        "boundary_inputs": [
+          "/encoder/Mul_2_output_0",
+          "/encoder/blocks.5_2/Mul_13_output_0",
+          "src_mask"
+        ]
+      },
+      "from_loop_4": {
+        "patch_loop": 4,
+        "patched_tensor": "/encoder/blocks.5_3/Mul_13_output_0",
+        "kept_nodes": 318,
+        "matmul_integer_ops": 16,
+        "conv_ops": 0,
+        "boundary_inputs": [
+          "/encoder/blocks.5_3/Mul_13_output_0",
+          "src_mask"
+        ]
+      }
+    }
+  },
+  "experiments": {
+    "act": {
+      "status": "ok",
+      "dataset_source": "builtin_curated+vashantor_test+banglatlit_test",
+      "threads": 1,
+      "loop_boundary_tensors": {
+        "loop_1": "/encoder/blocks.5/Mul_13_output_0",
+        "loop_2": "/encoder/blocks.5_1/Mul_13_output_0",
+        "loop_3": "/encoder/blocks.5_2/Mul_13_output_0",
+        "loop_4": "/encoder/blocks.5_3/Mul_13_output_0"
+      },
+      "aux_heads": {
+        "loop2_region_logits_present": false,
+        "loop2_region_logits_tensor": null,
+        "halt_logits_present": false,
+        "halt_logits_tensor": null,
+        "decoder_step0_region_tokens_available": true
+      },
+      "surgery_graphs": {
+        "loop_1": {
+          "exit_loop": 1,
+          "h_tensor": "/encoder/blocks.5/Mul_13_output_0",
+          "path": "/content/shobdo/interp2_work/onnx_act_early_exit/sense_encoder_exit_loop1.onnx",
+          "inputs": [
+            "src_feats",
+            "src_ids",
+            "src_mask"
+          ],
+          "kept_nodes": 1444,
+          "kept_initializers": 162,
+          "matmul_integer_ops": 41,
+          "conv_ops": 12
+        },
+        "loop_2": {
+          "exit_loop": 2,
+          "h_tensor": "/encoder/blocks.5_1/Mul_13_output_0",
+          "path": "/content/shobdo/interp2_work/onnx_act_early_exit/sense_encoder_exit_loop2.onnx",
+          "inputs": [
+            "src_feats",
+            "src_ids",
+            "src_mask"
+          ],
+          "kept_nodes": 2554,
+          "kept_initializers": 163,
+          "matmul_integer_ops": 65,
+          "conv_ops": 24
+        },
+        "loop_3": {
+          "exit_loop": 3,
+          "h_tensor": "/encoder/blocks.5_2/Mul_13_output_0",
+          "path": "/content/shobdo/interp2_work/onnx_act_early_exit/sense_encoder_exit_loop3.onnx",
+          "inputs": [
+            "src_feats",
+            "src_ids",
+            "src_mask"
+          ],
+          "kept_nodes": 3662,
+          "kept_initializers": 164,
+          "matmul_integer_ops": 89,
+          "conv_ops": 36
+        },
+        "loop_4": {
+          "exit_loop": 4,
+          "h_tensor": "/encoder/blocks.5_3/Mul_13_output_0",
+          "path": "/content/shobdo/interp2_work/onnx_act_early_exit/sense_encoder_exit_loop4.onnx",
+          "inputs": [
+            "src_feats",
+            "src_ids",
+            "src_mask"
+          ],
+          "kept_nodes": 4770,
+          "kept_initializers": 165,
+          "matmul_integer_ops": 113,
+          "conv_ops": 48
+        }
+      },
+      "per_mode": {
+        "<punct>": {
+          "loop_1": {
+            "loop": 1,
+            "n_probes": 8,
+            "cer_pct": 103.51,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 0.0,
+            "cer_vs_loop4_pct": 103.57,
+            "encoder_ms": 24.053,
+            "encoder_p50_ms": 22.402,
+            "total_ms": 197.426,
+            "relative_encoder_flops": 0.25,
+            "actual_matmul_ratio": 0.3628,
+            "encoder_speedup_vs_loop4": 2.856
+          },
+          "loop_2": {
+            "loop": 2,
+            "n_probes": 8,
+            "cer_pct": 70.88,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 0.0,
+            "cer_vs_loop4_pct": 71.07,
+            "encoder_ms": 45.593,
+            "encoder_p50_ms": 43.514,
+            "total_ms": 149.771,
+            "relative_encoder_flops": 0.5,
+            "actual_matmul_ratio": 0.5752,
+            "encoder_speedup_vs_loop4": 1.506
+          },
+          "loop_3": {
+            "loop": 3,
+            "n_probes": 8,
+            "cer_pct": 5.96,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 50.0,
+            "cer_vs_loop4_pct": 2.5,
+            "encoder_ms": 52.598,
+            "encoder_p50_ms": 47.777,
+            "total_ms": 100.502,
+            "relative_encoder_flops": 0.75,
+            "actual_matmul_ratio": 0.7876,
+            "encoder_speedup_vs_loop4": 1.306
+          },
+          "loop_4": {
+            "loop": 4,
+            "n_probes": 8,
+            "cer_pct": 3.51,
+            "exact_pct": 12.5,
+            "agreement_with_loop4_pct": 100.0,
+            "cer_vs_loop4_pct": 0.0,
+            "encoder_ms": 68.686,
+            "encoder_p50_ms": 62.577,
+            "total_ms": 120.111,
+            "relative_encoder_flops": 1.0,
+            "actual_matmul_ratio": 1.0,
+            "encoder_speedup_vs_loop4": 1.0
+          }
+        },
+        "<norm>": {
+          "loop_1": {
+            "loop": 1,
+            "n_probes": 8,
+            "cer_pct": 94.32,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 0.0,
+            "cer_vs_loop4_pct": 91.21,
+            "encoder_ms": 15.327,
+            "encoder_p50_ms": 15.148,
+            "total_ms": 119.279,
+            "relative_encoder_flops": 0.25,
+            "actual_matmul_ratio": 0.3628,
+            "encoder_speedup_vs_loop4": 3.183
+          },
+          "loop_2": {
+            "loop": 2,
+            "n_probes": 8,
+            "cer_pct": 59.85,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 0.0,
+            "cer_vs_loop4_pct": 54.95,
+            "encoder_ms": 26.567,
+            "encoder_p50_ms": 24.951,
+            "total_ms": 83.153,
+            "relative_encoder_flops": 0.5,
+            "actual_matmul_ratio": 0.5752,
+            "encoder_speedup_vs_loop4": 1.836
+          },
+          "loop_3": {
+            "loop": 3,
+            "n_probes": 8,
+            "cer_pct": 49.24,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 0.0,
+            "cer_vs_loop4_pct": 47.62,
+            "encoder_ms": 37.777,
+            "encoder_p50_ms": 36.539,
+            "total_ms": 92.465,
+            "relative_encoder_flops": 0.75,
+            "actual_matmul_ratio": 0.7876,
+            "encoder_speedup_vs_loop4": 1.291
+          },
+          "loop_4": {
+            "loop": 4,
+            "n_probes": 8,
+            "cer_pct": 54.55,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 100.0,
+            "cer_vs_loop4_pct": 0.0,
+            "encoder_ms": 48.779,
+            "encoder_p50_ms": 48.073,
+            "total_ms": 114.882,
+            "relative_encoder_flops": 1.0,
+            "actual_matmul_ratio": 1.0,
+            "encoder_speedup_vs_loop4": 1.0
+          }
+        },
+        "<g2p>": {
+          "loop_1": {
+            "loop": 1,
+            "n_probes": 8,
+            "cer_pct": 460.0,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 0.0,
+            "cer_vs_loop4_pct": 58.47,
+            "encoder_ms": 10.956,
+            "encoder_p50_ms": 10.607,
+            "total_ms": 351.901,
+            "relative_encoder_flops": 0.25,
+            "actual_matmul_ratio": 0.3628,
+            "encoder_speedup_vs_loop4": 3.425
+          },
+          "loop_2": {
+            "loop": 2,
+            "n_probes": 8,
+            "cer_pct": 345.38,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 0.0,
+            "cer_vs_loop4_pct": 31.47,
+            "encoder_ms": 19.611,
+            "encoder_p50_ms": 18.641,
+            "total_ms": 288.935,
+            "relative_encoder_flops": 0.5,
+            "actual_matmul_ratio": 0.5752,
+            "encoder_speedup_vs_loop4": 1.913
+          },
+          "loop_3": {
+            "loop": 3,
+            "n_probes": 8,
+            "cer_pct": 303.08,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 0.0,
+            "cer_vs_loop4_pct": 18.81,
+            "encoder_ms": 33.747,
+            "encoder_p50_ms": 32.62,
+            "total_ms": 313.747,
+            "relative_encoder_flops": 0.75,
+            "actual_matmul_ratio": 0.7876,
+            "encoder_speedup_vs_loop4": 1.112
+          },
+          "loop_4": {
+            "loop": 4,
+            "n_probes": 8,
+            "cer_pct": 352.31,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 100.0,
+            "cer_vs_loop4_pct": 0.0,
+            "encoder_ms": 37.523,
+            "encoder_p50_ms": 36.793,
+            "total_ms": 314.509,
+            "relative_encoder_flops": 1.0,
+            "actual_matmul_ratio": 1.0,
+            "encoder_speedup_vs_loop4": 1.0
+          }
+        },
+        "<roman>": {
+          "loop_1": {
+            "loop": 1,
+            "n_probes": 8,
+            "cer_pct": 76.07,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 0.0,
+            "cer_vs_loop4_pct": 84.0,
+            "encoder_ms": 11.497,
+            "encoder_p50_ms": 11.189,
+            "total_ms": 77.168,
+            "relative_encoder_flops": 0.25,
+            "actual_matmul_ratio": 0.3628,
+            "encoder_speedup_vs_loop4": 3.574
+          },
+          "loop_2": {
+            "loop": 2,
+            "n_probes": 8,
+            "cer_pct": 51.53,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 0.0,
+            "cer_vs_loop4_pct": 58.67,
+            "encoder_ms": 20.719,
+            "encoder_p50_ms": 21.289,
+            "total_ms": 74.372,
+            "relative_encoder_flops": 0.5,
+            "actual_matmul_ratio": 0.5752,
+            "encoder_speedup_vs_loop4": 1.983
+          },
+          "loop_3": {
+            "loop": 3,
+            "n_probes": 8,
+            "cer_pct": 52.15,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 12.5,
+            "cer_vs_loop4_pct": 18.67,
+            "encoder_ms": 30.195,
+            "encoder_p50_ms": 30.33,
+            "total_ms": 83.155,
+            "relative_encoder_flops": 0.75,
+            "actual_matmul_ratio": 0.7876,
+            "encoder_speedup_vs_loop4": 1.361
+          },
+          "loop_4": {
+            "loop": 4,
+            "n_probes": 8,
+            "cer_pct": 52.76,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 100.0,
+            "cer_vs_loop4_pct": 0.0,
+            "encoder_ms": 41.092,
+            "encoder_p50_ms": 41.425,
+            "total_ms": 95.066,
+            "relative_encoder_flops": 1.0,
+            "actual_matmul_ratio": 1.0,
+            "encoder_speedup_vs_loop4": 1.0
+          }
+        },
+        "<fix>": {
+          "loop_1": {
+            "loop": 1,
+            "n_probes": 8,
+            "cer_pct": 55.67,
+            "exact_pct": 12.5,
+            "agreement_with_loop4_pct": 12.5,
+            "cer_vs_loop4_pct": 54.68,
+            "encoder_ms": 14.525,
+            "encoder_p50_ms": 14.737,
+            "total_ms": 68.706,
+            "relative_encoder_flops": 0.25,
+            "actual_matmul_ratio": 0.3628,
+            "encoder_speedup_vs_loop4": 3.396
+          },
+          "loop_2": {
+            "loop": 2,
+            "n_probes": 8,
+            "cer_pct": 31.53,
+            "exact_pct": 25.0,
+            "agreement_with_loop4_pct": 25.0,
+            "cer_vs_loop4_pct": 29.06,
+            "encoder_ms": 26.902,
+            "encoder_p50_ms": 27.027,
+            "total_ms": 72.573,
+            "relative_encoder_flops": 0.5,
+            "actual_matmul_ratio": 0.5752,
+            "encoder_speedup_vs_loop4": 1.833
+          },
+          "loop_3": {
+            "loop": 3,
+            "n_probes": 8,
+            "cer_pct": 2.96,
+            "exact_pct": 75.0,
+            "agreement_with_loop4_pct": 100.0,
+            "cer_vs_loop4_pct": 0.0,
+            "encoder_ms": 41.161,
+            "encoder_p50_ms": 43.173,
+            "total_ms": 79.504,
+            "relative_encoder_flops": 0.75,
+            "actual_matmul_ratio": 0.7876,
+            "encoder_speedup_vs_loop4": 1.198
+          },
+          "loop_4": {
+            "loop": 4,
+            "n_probes": 8,
+            "cer_pct": 2.96,
+            "exact_pct": 75.0,
+            "agreement_with_loop4_pct": 100.0,
+            "cer_vs_loop4_pct": 0.0,
+            "encoder_ms": 49.321,
+            "encoder_p50_ms": 51.396,
+            "total_ms": 83.997,
+            "relative_encoder_flops": 1.0,
+            "actual_matmul_ratio": 1.0,
+            "encoder_speedup_vs_loop4": 1.0
+          }
+        },
+        "<bn>": {
+          "loop_1": {
+            "loop": 1,
+            "n_probes": 24,
+            "cer_pct": 122.57,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 0.0,
+            "cer_vs_loop4_pct": 124.82,
+            "encoder_ms": 25.054,
+            "encoder_p50_ms": 21.844,
+            "total_ms": 161.779,
+            "relative_encoder_flops": 0.25,
+            "actual_matmul_ratio": 0.3628,
+            "encoder_speedup_vs_loop4": 3.175
+          },
+          "loop_2": {
+            "loop": 2,
+            "n_probes": 24,
+            "cer_pct": 53.49,
+            "exact_pct": 8.33,
+            "agreement_with_loop4_pct": 4.17,
+            "cer_vs_loop4_pct": 53.51,
+            "encoder_ms": 40.848,
+            "encoder_p50_ms": 36.607,
+            "total_ms": 125.613,
+            "relative_encoder_flops": 0.5,
+            "actual_matmul_ratio": 0.5752,
+            "encoder_speedup_vs_loop4": 1.947
+          },
+          "loop_3": {
+            "loop": 3,
+            "n_probes": 24,
+            "cer_pct": 21.19,
+            "exact_pct": 8.33,
+            "agreement_with_loop4_pct": 37.5,
+            "cer_vs_loop4_pct": 10.19,
+            "encoder_ms": 60.51,
+            "encoder_p50_ms": 58.142,
+            "total_ms": 132.383,
+            "relative_encoder_flops": 0.75,
+            "actual_matmul_ratio": 0.7876,
+            "encoder_speedup_vs_loop4": 1.315
+          },
+          "loop_4": {
+            "loop": 4,
+            "n_probes": 24,
+            "cer_pct": 19.7,
+            "exact_pct": 4.17,
+            "agreement_with_loop4_pct": 100.0,
+            "cer_vs_loop4_pct": 0.0,
+            "encoder_ms": 79.546,
+            "encoder_p50_ms": 73.523,
+            "total_ms": 154.103,
+            "relative_encoder_flops": 1.0,
+            "actual_matmul_ratio": 1.0,
+            "encoder_speedup_vs_loop4": 1.0
+          }
+        },
+        "<mix>": {
+          "loop_1": {
+            "loop": 1,
+            "n_probes": 8,
+            "cer_pct": 137.94,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 0.0,
+            "cer_vs_loop4_pct": 144.73,
+            "encoder_ms": 29.303,
+            "encoder_p50_ms": 30.652,
+            "total_ms": 242.586,
+            "relative_encoder_flops": 0.25,
+            "actual_matmul_ratio": 0.3628,
+            "encoder_speedup_vs_loop4": 2.374
+          },
+          "loop_2": {
+            "loop": 2,
+            "n_probes": 8,
+            "cer_pct": 29.79,
+            "exact_pct": 25.0,
+            "agreement_with_loop4_pct": 25.0,
+            "cer_vs_loop4_pct": 32.36,
+            "encoder_ms": 41.231,
+            "encoder_p50_ms": 40.033,
+            "total_ms": 104.684,
+            "relative_encoder_flops": 0.5,
+            "actual_matmul_ratio": 0.5752,
+            "encoder_speedup_vs_loop4": 1.687
+          },
+          "loop_3": {
+            "loop": 3,
+            "n_probes": 8,
+            "cer_pct": 21.99,
+            "exact_pct": 25.0,
+            "agreement_with_loop4_pct": 37.5,
+            "cer_vs_loop4_pct": 8.36,
+            "encoder_ms": 53.601,
+            "encoder_p50_ms": 55.147,
+            "total_ms": 119.062,
+            "relative_encoder_flops": 0.75,
+            "actual_matmul_ratio": 0.7876,
+            "encoder_speedup_vs_loop4": 1.298
+          },
+          "loop_4": {
+            "loop": 4,
+            "n_probes": 8,
+            "cer_pct": 17.02,
+            "exact_pct": 37.5,
+            "agreement_with_loop4_pct": 100.0,
+            "cer_vs_loop4_pct": 0.0,
+            "encoder_ms": 69.566,
+            "encoder_p50_ms": 70.225,
+            "total_ms": 132.218,
+            "relative_encoder_flops": 1.0,
+            "actual_matmul_ratio": 1.0,
+            "encoder_speedup_vs_loop4": 1.0
+          }
+        },
+        "<dialect>": {
+          "loop_1": {
+            "loop": 1,
+            "n_probes": 25,
+            "cer_pct": 55.36,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 0.0,
+            "cer_vs_loop4_pct": 50.78,
+            "encoder_ms": 18.515,
+            "encoder_p50_ms": 16.148,
+            "total_ms": 121.35,
+            "relative_encoder_flops": 0.25,
+            "actual_matmul_ratio": 0.3628,
+            "encoder_speedup_vs_loop4": 3.855,
+            "region_acc_pct": 76.0
+          },
+          "loop_2": {
+            "loop": 2,
+            "n_probes": 25,
+            "cer_pct": 42.98,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 0.0,
+            "cer_vs_loop4_pct": 39.78,
+            "encoder_ms": 35.827,
+            "encoder_p50_ms": 31.395,
+            "total_ms": 129.631,
+            "relative_encoder_flops": 0.5,
+            "actual_matmul_ratio": 0.5752,
+            "encoder_speedup_vs_loop4": 1.992,
+            "region_acc_pct": 72.0
+          },
+          "loop_3": {
+            "loop": 3,
+            "n_probes": 25,
+            "cer_pct": 25.71,
+            "exact_pct": 16.0,
+            "agreement_with_loop4_pct": 8.0,
+            "cer_vs_loop4_pct": 19.28,
+            "encoder_ms": 63.096,
+            "encoder_p50_ms": 53.042,
+            "total_ms": 177.949,
+            "relative_encoder_flops": 0.75,
+            "actual_matmul_ratio": 0.7876,
+            "encoder_speedup_vs_loop4": 1.131,
+            "region_acc_pct": 76.0
+          },
+          "loop_4": {
+            "loop": 4,
+            "n_probes": 25,
+            "cer_pct": 23.57,
+            "exact_pct": 28.0,
+            "agreement_with_loop4_pct": 100.0,
+            "cer_vs_loop4_pct": 0.0,
+            "encoder_ms": 71.377,
+            "encoder_p50_ms": 66.037,
+            "total_ms": 178.021,
+            "relative_encoder_flops": 1.0,
+            "actual_matmul_ratio": 1.0,
+            "encoder_speedup_vs_loop4": 1.0,
+            "region_acc_pct": 76.0
+          }
+        },
+        "<register>": {
+          "loop_1": {
+            "loop": 1,
+            "n_probes": 8,
+            "cer_pct": 287.06,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 0.0,
+            "cer_vs_loop4_pct": 220.16,
+            "encoder_ms": 20.507,
+            "encoder_p50_ms": 20.891,
+            "total_ms": 258.256,
+            "relative_encoder_flops": 0.25,
+            "actual_matmul_ratio": 0.3628,
+            "encoder_speedup_vs_loop4": 4.635
+          },
+          "loop_2": {
+            "loop": 2,
+            "n_probes": 8,
+            "cer_pct": 79.1,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 0.0,
+            "cer_vs_loop4_pct": 58.89,
+            "encoder_ms": 35.249,
+            "encoder_p50_ms": 36.453,
+            "total_ms": 118.839,
+            "relative_encoder_flops": 0.5,
+            "actual_matmul_ratio": 0.5752,
+            "encoder_speedup_vs_loop4": 2.696
+          },
+          "loop_3": {
+            "loop": 3,
+            "n_probes": 8,
+            "cer_pct": 52.74,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 25.0,
+            "cer_vs_loop4_pct": 23.72,
+            "encoder_ms": 55.109,
+            "encoder_p50_ms": 56.35,
+            "total_ms": 130.127,
+            "relative_encoder_flops": 0.75,
+            "actual_matmul_ratio": 0.7876,
+            "encoder_speedup_vs_loop4": 1.725
+          },
+          "loop_4": {
+            "loop": 4,
+            "n_probes": 8,
+            "cer_pct": 53.73,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 100.0,
+            "cer_vs_loop4_pct": 0.0,
+            "encoder_ms": 95.04,
+            "encoder_p50_ms": 99.087,
+            "total_ms": 182.403,
+            "relative_encoder_flops": 1.0,
+            "actual_matmul_ratio": 1.0,
+            "encoder_speedup_vs_loop4": 1.0
+          }
+        },
+        "<en>": {
+          "loop_1": {
+            "loop": 1,
+            "n_probes": 8,
+            "cer_pct": 74.44,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 0.0,
+            "cer_vs_loop4_pct": 72.3,
+            "encoder_ms": 17.887,
+            "encoder_p50_ms": 16.775,
+            "total_ms": 62.384,
+            "relative_encoder_flops": 0.25,
+            "actual_matmul_ratio": 0.3628,
+            "encoder_speedup_vs_loop4": 2.543
+          },
+          "loop_2": {
+            "loop": 2,
+            "n_probes": 8,
+            "cer_pct": 73.54,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 12.5,
+            "cer_vs_loop4_pct": 33.78,
+            "encoder_ms": 23.55,
+            "encoder_p50_ms": 22.872,
+            "total_ms": 55.856,
+            "relative_encoder_flops": 0.5,
+            "actual_matmul_ratio": 0.5752,
+            "encoder_speedup_vs_loop4": 1.932
+          },
+          "loop_3": {
+            "loop": 3,
+            "n_probes": 8,
+            "cer_pct": 70.4,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 50.0,
+            "cer_vs_loop4_pct": 28.38,
+            "encoder_ms": 32.85,
+            "encoder_p50_ms": 30.607,
+            "total_ms": 60.77,
+            "relative_encoder_flops": 0.75,
+            "actual_matmul_ratio": 0.7876,
+            "encoder_speedup_vs_loop4": 1.385
+          },
+          "loop_4": {
+            "loop": 4,
+            "n_probes": 8,
+            "cer_pct": 71.3,
+            "exact_pct": 0.0,
+            "agreement_with_loop4_pct": 100.0,
+            "cer_vs_loop4_pct": 0.0,
+            "encoder_ms": 45.49,
+            "encoder_p50_ms": 46.018,
+            "total_ms": 79.36,
+            "relative_encoder_flops": 1.0,
+            "actual_matmul_ratio": 1.0,
+            "encoder_speedup_vs_loop4": 1.0
+          }
+        }
+      },
+      "pareto_summary": {
+        "cer_tolerance_pp": 1.0,
+        "modes_evaluated": 10,
+        "mean_optimal_exit_loop": 3.2,
+        "mean_relative_encoder_flops": 0.8,
+        "mean_encoder_flops_saved_pct": 20.0,
+        "mean_encoder_speedup_vs_loop4": 1.35,
+        "early_converging_modes": [
+          "<g2p>",
+          "<roman>"
+        ],
+        "deep_reasoning_modes": [
+          "<punct>",
+          "<norm>",
+          "<fix>",
+          "<bn>",
+          "<mix>",
+          "<dialect>",
+          "<register>",
+          "<en>"
+        ],
+        "per_mode_optimal": {
+          "<punct>": {
+            "optimal_exit_loop": 4,
+            "optimal_cer_pct": 3.51,
+            "loop4_cer_pct": 3.51,
+            "delta_cer_vs_loop4_pp": 0.0,
+            "agreement_with_loop4_pct": 100.0,
+            "relative_encoder_flops": 1.0,
+            "encoder_flops_saved_pct": 0.0,
+            "encoder_speedup_vs_loop4": 1.0,
+            "regime": "deep_reasoning"
+          },
+          "<norm>": {
+            "optimal_exit_loop": 3,
+            "optimal_cer_pct": 49.24,
+            "loop4_cer_pct": 54.55,
+            "delta_cer_vs_loop4_pp": -5.31,
+            "agreement_with_loop4_pct": 0.0,
+            "relative_encoder_flops": 0.75,
+            "encoder_flops_saved_pct": 25.0,
+            "encoder_speedup_vs_loop4": 1.291,
+            "regime": "deep_reasoning"
+          },
+          "<g2p>": {
+            "optimal_exit_loop": 2,
+            "optimal_cer_pct": 345.38,
+            "loop4_cer_pct": 352.31,
+            "delta_cer_vs_loop4_pp": -6.93,
+            "agreement_with_loop4_pct": 0.0,
+            "relative_encoder_flops": 0.5,
+            "encoder_flops_saved_pct": 50.0,
+            "encoder_speedup_vs_loop4": 1.913,
+            "regime": "early_converging"
+          },
+          "<roman>": {
+            "optimal_exit_loop": 2,
+            "optimal_cer_pct": 51.53,
+            "loop4_cer_pct": 52.76,
+            "delta_cer_vs_loop4_pp": -1.23,
+            "agreement_with_loop4_pct": 0.0,
+            "relative_encoder_flops": 0.5,
+            "encoder_flops_saved_pct": 50.0,
+            "encoder_speedup_vs_loop4": 1.983,
+            "regime": "early_converging"
+          },
+          "<fix>": {
+            "optimal_exit_loop": 3,
+            "optimal_cer_pct": 2.96,
+            "loop4_cer_pct": 2.96,
+            "delta_cer_vs_loop4_pp": 0.0,
+            "agreement_with_loop4_pct": 100.0,
+            "relative_encoder_flops": 0.75,
+            "encoder_flops_saved_pct": 25.0,
+            "encoder_speedup_vs_loop4": 1.198,
+            "regime": "deep_reasoning"
+          },
+          "<bn>": {
+            "optimal_exit_loop": 4,
+            "optimal_cer_pct": 19.7,
+            "loop4_cer_pct": 19.7,
+            "delta_cer_vs_loop4_pp": 0.0,
+            "agreement_with_loop4_pct": 100.0,
+            "relative_encoder_flops": 1.0,
+            "encoder_flops_saved_pct": 0.0,
+            "encoder_speedup_vs_loop4": 1.0,
+            "regime": "deep_reasoning"
+          },
+          "<mix>": {
+            "optimal_exit_loop": 4,
+            "optimal_cer_pct": 17.02,
+            "loop4_cer_pct": 17.02,
+            "delta_cer_vs_loop4_pp": 0.0,
+            "agreement_with_loop4_pct": 100.0,
+            "relative_encoder_flops": 1.0,
+            "encoder_flops_saved_pct": 0.0,
+            "encoder_speedup_vs_loop4": 1.0,
+            "regime": "deep_reasoning"
+          },
+          "<dialect>": {
+            "optimal_exit_loop": 4,
+            "optimal_cer_pct": 23.57,
+            "loop4_cer_pct": 23.57,
+            "delta_cer_vs_loop4_pp": 0.0,
+            "agreement_with_loop4_pct": 100.0,
+            "relative_encoder_flops": 1.0,
+            "encoder_flops_saved_pct": 0.0,
+            "encoder_speedup_vs_loop4": 1.0,
+            "regime": "deep_reasoning"
+          },
+          "<register>": {
+            "optimal_exit_loop": 3,
+            "optimal_cer_pct": 52.74,
+            "loop4_cer_pct": 53.73,
+            "delta_cer_vs_loop4_pp": -0.99,
+            "agreement_with_loop4_pct": 25.0,
+            "relative_encoder_flops": 0.75,
+            "encoder_flops_saved_pct": 25.0,
+            "encoder_speedup_vs_loop4": 1.725,
+            "regime": "deep_reasoning"
+          },
+          "<en>": {
+            "optimal_exit_loop": 3,
+            "optimal_cer_pct": 70.4,
+            "loop4_cer_pct": 71.3,
+            "delta_cer_vs_loop4_pp": -0.9,
+            "agreement_with_loop4_pct": 50.0,
+            "relative_encoder_flops": 0.75,
+            "encoder_flops_saved_pct": 25.0,
+            "encoder_speedup_vs_loop4": 1.385,
+            "regime": "deep_reasoning"
+          }
+        }
+      },
+      "sample_trajectories": {
+        "<punct>": [
+          {
+            "src": "আমি কাল ঢাকা যাব তুমি কি যাবে",
+            "ref": "আমি কাল ঢাকা যাব। তুমি কি যাবে?",
+            "loop_1": "আমি আমি কাল বাকা যাবে কি যা ভাবে।",
+            "loop_2": "আমি কাল ঢাকা যাবে কি যাবে।",
+            "loop_3": "আমি কাল ঢাকা যাব তুমি কি যাবে?",
+            "loop_4": "আমি কাল ঢাকা যাব তুমি কি যাবে?"
+          },
+          {
+            "src": "আজ আকাশে অনেক মেঘ জমেছে বৃষ্টি হতে পারে",
+            "ref": "আজ আকাশে অনেক মেঘ জমেছে, বৃষ্টি হতে পারে।",
+            "loop_1": "আজ আকাশে অনেকে অনেকেসে অনেকেশেসে অনেকে।",
+            "loop_2": "আজ আকাশে অনেক মেঘেছে অনেক মেঘি হতে পারে।",
+            "loop_3": "আজ আকাশে অনেক মেঘ কমেছে বৃষ্টি হতে পারে।",
+            "loop_4": "আজ আকাশে অনেক মেঘ কমেছে বৃষ্টি হতে পারে।"
+          }
+        ],
+        "<norm>": [
+          {
+            "src": "আজকে খরচ হয়েছে ৳১,২৫০ টাকা।",
+            "ref": "আজকে খরচ হয়েছে এক হাজার দুইশো পঞ্চাশ টাকা।",
+            "loop_1": "আট হয়েছে, আটকে খরচ হয়েছে, আট হাজার আট হাজার পছে।",
+            "loop_2": "আজকে খরচ হয়েছে আট হাজার আটশো ছিয়াত্তর টাকা পয়সা।",
+            "loop_3": "আজকে খরচ হয়েছে আট হাজার আটশো ছিয়াত্তর টাকা পয়সা।",
+            "loop_4": "আজকে খরচ হয়েছে আট হাজার আটশো সাত টাকা পয়সা।"
+          },
+          {
+            "src": "তার জন্ম ১৯৯৫ সালে ঢাকায়।",
+            "ref": "তার জন্ম উনিশশো পঁচানব্বই সালে ঢাকায়।",
+            "loop_1": "তার জন্মে ১৯ানব্বই পাঁচে চার হাজার পঁচে।",
+            "loop_2": "তার জন্মে ১৯ষট্টিে দুই হাজার নয়ায়।",
+            "loop_3": "তার জন্মে ১৯ানব্বই সাতায় ঢাকায়।",
+            "loop_4": "তার জন্মে উন h o h e <sp> e k h a l a <sp> d h a l a <sp> d h a k a <।"
+          }
+        ],
+        "<g2p>": [
+          {
+            "src": "বিজ্ঞান ও শিক্ষা",
+            "ref": "biggan o Sikkha",
+            "loop_1": "< < < < <> n a n a n a n <sp> a p i n a n <sp> a i k a n <sp> a k a n a n <sp> a k a n a <sp> a k a n <sp> a p i n a n <sp> a k a n <sp>",
+            "loop_2": "< < < < <> n a n a n <sp> a k a n a n <sp> k a k a <sp> a k a n a <sp>",
+            "loop_3": "< < < < <| b i n a n <sp> k a k a <sp> k a k a <sp> a k a k a <sp>",
+            "loop_4": "< < < < <| b i n a n a n <sp> k a k a <sp> k a k a <sp> k a k a <sp>"
+          },
+          {
+            "src": "আমি বাংলায় গান গাই",
+            "ref": "ami baNlay gan gai",
+            "loop_1": "< < < < < < < <> a n a <sp> a a n a n a <sp> a a n a <sp> a i n a <sp> a i n a <sp> a i n a <sp> a i n a <sp> a i n a <sp> a i n a <sp>",
+            "loop_2": "< < < < < < < < <> a m a <sp> b a n a <sp> a b a i <sp> g a i i <sp> a i i b i <sp> a i b i <sp> a i b i <sp> a i b i <sp> a i b i <sp>",
+            "loop_3": "< < < < <| a i m a <sp> b a b a <sp> g a i i <sp> g i i i <sp> g i i i <sp> b i i i <sp> b i i <sp>",
+            "loop_4": "< < < < <| a i i <sp> b a b a <sp> g a n a <sp> g i i i <sp> g i i i <sp> b i i i <sp> b i i <sp> b i b i <sp> b i b i <sp> b i b i <"
+          }
+        ],
+        "<roman>": [
+          {
+            "src": "আমি বাংলায় গান গাই।",
+            "ref": "ami banglay gan gai.",
+            "loop_1": "Aanyna aan.",
+            "loop_2": "I amany ganai.",
+            "loop_3": "আমি banaly gaani.",
+            "loop_4": "আমি banaly gan গাই।"
+          },
+          {
+            "src": "তুমি কেমন আছো?",
+            "ref": "tumi kemon acho?",
+            "loop_1": "mm mm knn an",
+            "loop_2": "tmi kmn aro আছো?",
+            "loop_3": "তুমি kmn amoo?",
+            "loop_4": "তুমি kmn aroo?"
+          }
+        ],
+        "<fix>": [
+          {
+            "src": "আমি আজ সকালে বারি যাব।",
+            "ref": "আমি আজ সকালে বাড়ি যাব।",
+            "loop_1": "আমি আমি,আকালে বার বাড়ি যায়।",
+            "loop_2": "আমি আমি আজ সকালে যাব।",
+            "loop_3": "আমি আজ সকালে বাড়ি যাব।",
+            "loop_4": "আমি আজ সকালে বাড়ি যাব।"
+          },
+          {
+            "src": "আকাস অনেক পরিস্কার আজকে।",
+            "ref": "আকাশ অনেক পরিষ্কার আজকে।",
+            "loop_1": "আকাস অনেক পরিস্কার পরিস্কে।",
+            "loop_2": "আকাশ অনেক পরিস্কার আজকে।",
+            "loop_3": "আকাশ অনেক পরিষ্কার আজকে।",
+            "loop_4": "আকাশ অনেক পরিষ্কার আজকে।"
+          }
+        ],
+        "<bn>": [
+          {
+            "src": "koi vaai, hoy nato…..! . . emoni somoy tuku nosto korailen",
+            "ref": "কই ভাই , হয় নাতো …..! . . এমনি সময় টুকু নষ্ট করাইলেন",
+            "loop_1": "ভাই ভাই... . এমনই নয়... এমনই নয়... এমন করাই পোস্ট করা...... এমনই নয়...",
+            "loop_2": "ভাই ভাই, . . এমননি... এমনই মতো পোস্ট করাইলেন",
+            "loop_3": "কই ভাই, হয় নাতো….. . . এমোনি সময়টুকু নষ্ট করালেন",
+            "loop_4": "কই ভাই, হয় নাতো….. . . . . ইমোনি সময়টুকু নষ্ট করালেন"
+          },
+          {
+            "src": "share kora asa ..necha free net tipes a gea dakan",
+            "ref": "শেয়ার করা আছে ..নিচে ফ্রী নেট টিপস এ গেয়ে দেখেন",
+            "loop_1": "সাথে আশারে ..নেরা আগে .. আপনি নেটে দেন .. আপনি ফেক দেখেন",
+            "loop_2": "শেয়ার করা আসা ..নেচে নেট টিপেস এ টিপেস এ দেখান",
+            "loop_3": "শেয়ার করা আসা ..নেছা ফ্রি নেট টিপেস এ গিয়ে দেখেন",
+            "loop_4": "শেয়ার করা আসে ..নেছা ফ্রি নেট টিপেস এ গিয়ে দেখেন"
+          }
+        ],
+        "<mix>": [
+          {
+            "src": "kal amar office e meeting ache",
+            "ref": "কাল আমার office-এ meeting আছে।",
+            "loop_1": "আমার apeing আমার aeinge আছে।",
+            "loop_2": "কাল আমার office-এ meeting আছে।",
+            "loop_3": "কাল আমার office-এ meeting আছে।",
+            "loop_4": "কাল আমার office-এ meeting আছে।"
+          },
+          {
+            "src": "tumi email ta check kore confirm koro",
+            "ref": "তুমি email-টা check করে confirm করো।",
+            "loop_1": "তুমি emi-টা eenim-টা confirm করো।",
+            "loop_2": "তুমি email-টা check করে confirm করো।",
+            "loop_3": "তুমি email-টা check করে confirm করো।",
+            "loop_4": "তুমি email-টা check করে confirm করো।"
+          }
+        ],
+        "<dialect>": [
+          {
+            "src": "মুই এউক্কা ভাল মানু হইতে চাই",
+            "ref": "[Barishal] আমি একজন ভালো মানুষ হতে চাই | I want to be a good person",
+            "loop_1": "[Barishal] আমি ভালো ভালো মানুষ হতে চাই | I want to like to like to go",
+            "loop_2": "[Barishal] আমি একজন ভালো ভালো চাই | I want to go to get ভাল",
+            "loop_3": "[Barishal] আমি একজন ভালো মানুষ হতে চাই | I want to good a good",
+            "loop_4": "[Barishal] আমি একজন ভালো মানুষ হতে চাই | I want to be a good"
+          },
+          {
+            "src": "আই একজন ভালা মানুষ অইতাম চাই",
+            "ref": "[Chittagong] আমি একজন ভালো মানুষ হতে চাই | I want to be a good person",
+            "loop_1": "[Noakhali] আমি একজন মানুষ থেকে খুব ভালবাসি | I am not not not be a good",
+            "loop_2": "[Noakhali] আমি একজন একজন মানুষ হতে চাই | I want to be a good",
+            "loop_3": "[Noakhali] আমি একজন ভালো মানুষ হতে চাই | I want to be a good",
+            "loop_4": "[Noakhali] আমি একজন ভালো মানুষ হতে চাই | I want to be a good person"
+          }
+        ],
+        "<register>": [
+          {
+            "src": "তাহারা বিদ্যালয়ে যাইতেছে।",
+            "ref": "তারা বিদ্যালয়ে যাচ্ছে।",
+            "loop_1": "তাহারারা, তায়েরাচেতেছে।",
+            "loop_2": "তাহারা হারিয়ে চাইছে।",
+            "loop_3": "তাহারা বিদ্যালয়ে যেতেছে।",
+            "loop_4": "তাহারা বিদ্যালয়ে যেতেছে।"
+          },
+          {
+            "src": "আমি তাহাকে একটি পুস্তক দিয়াছিলাম।",
+            "ref": "আমি তাকে একটি বই দিয়েছিলাম।",
+            "loop_1": "আমি তাহাকে তাস্তে, তাস্তে, তাস্তে, তাস্তে তাকিয়েছিলাম।",
+            "loop_2": "আমি তাহাকে, তাস্তক একটি ছুস্তক দিয়াছিলাম।",
+            "loop_3": "আমি তম তহাকে একটি পুস্তক দিয়াছিলাম।",
+            "loop_4": ">i tar ahakk pastk dlamlam."
+          }
+        ],
+        "<en>": [
+          {
+            "src": "আমি বাংলায় গান গাই।",
+            "ref": "I sing songs in Bengali.",
+            "loop_1": "I want to not to sing",
+            "loop_2": "I want to sing",
+            "loop_3": "I want to sing",
+            "loop_4": "I go the song"
+          },
+          {
+            "src": "বাংলাদেশের রাজধানী ঢাকা।",
+            "ref": "Dhaka is the capital of Bangladesh.",
+            "loop_1": "The Bangladesh is a Bangladesh",
+            "loop_2": "The Bangladesh is Bangladesh in Bangladesh",
+            "loop_3": "The Bangladesh is Bangladesh in Bangladesh",
+            "loop_4": "The Bangladesh is Bangladesh in Bangladesh"
+          }
+        ]
+      }
+    },
+    "patching": {
+      "status": "ok",
+      "dataset_source": "vashantor_test",
+      "threads": 1,
+      "regions": [
+        "Barishal",
+        "Chittagong",
+        "Mymensingh",
+        "Noakhali",
+        "Sylhet"
+      ],
+      "region_token_ids": {
+        "Barishal": 3,
+        "Chittagong": 4,
+        "Mymensingh": 5,
+        "Noakhali": 6,
+        "Sylhet": 7
+      },
+      "n_parallel_groups": 24,
+      "n_utterances_probed": 120,
+      "n_matched_pairs": 40,
+      "clean_region_accuracy_pct": 30.0,
+      "valid_both_correct_pairs": 4,
+      "probe_encoder_graph": {
+        "path": "/content/shobdo/interp2_work/onnx_causal_patching/sense_encoder_all_loops.onnx",
+        "added_outputs": [
+          "/encoder/blocks.5/Mul_13_output_0",
+          "/encoder/blocks.5_1/Mul_13_output_0",
+          "/encoder/blocks.5_2/Mul_13_output_0",
+          "/encoder/blocks.5_3/Mul_13_output_0",
+          "/encoder/Mul_output_0",
+          "/encoder/Mul_2_output_0",
+          "/encoder/Mul_5_output_0"
+        ],
+        "total_outputs": 23
+      },
+      "suffix_encoder_graphs": {
+        "from_loop_1": {
+          "patch_loop": 1,
+          "patched_tensor": "/encoder/blocks.5/Mul_13_output_0",
+          "path": "/content/shobdo/interp2_work/onnx_causal_patching/sense_encoder_suffix_from_loop1.onnx",
+          "inputs": [
+            "/encoder/Mul_2_output_0",
+            "/encoder/blocks.5/Mul_13_output_0",
+            "src_mask"
+          ],
+          "kept_nodes": 3655,
+          "kept_initializers": 160,
+          "matmul_integer_ops": 88,
+          "conv_ops": 36
+        },
+        "from_loop_2": {
+          "patch_loop": 2,
+          "patched_tensor": "/encoder/blocks.5_1/Mul_13_output_0",
+          "path": "/content/shobdo/interp2_work/onnx_causal_patching/sense_encoder_suffix_from_loop2.onnx",
+          "inputs": [
+            "/encoder/Mul_2_output_0",
+            "/encoder/blocks.5_1/Mul_13_output_0",
+            "src_mask"
+          ],
+          "kept_nodes": 2547,
+          "kept_initializers": 159,
+          "matmul_integer_ops": 64,
+          "conv_ops": 24
+        },
+        "from_loop_3": {
+          "patch_loop": 3,
+          "patched_tensor": "/encoder/blocks.5_2/Mul_13_output_0",
+          "path": "/content/shobdo/interp2_work/onnx_causal_patching/sense_encoder_suffix_from_loop3.onnx",
+          "inputs": [
+            "/encoder/Mul_2_output_0",
+            "/encoder/blocks.5_2/Mul_13_output_0",
+            "src_mask"
+          ],
+          "kept_nodes": 1439,
+          "kept_initializers": 158,
+          "matmul_integer_ops": 40,
+          "conv_ops": 12
+        },
+        "from_loop_4": {
+          "patch_loop": 4,
+          "patched_tensor": "/encoder/blocks.5_3/Mul_13_output_0",
+          "path": "/content/shobdo/interp2_work/onnx_causal_patching/sense_encoder_suffix_from_loop4.onnx",
+          "inputs": [
+            "/encoder/blocks.5_3/Mul_13_output_0",
+            "src_mask"
+          ],
+          "kept_nodes": 318,
+          "kept_initializers": 49,
+          "matmul_integer_ops": 16,
+          "conv_ops": 0
+        }
+      },
+      "causal_patching": {
+        "peak_causal_mediation_loop": 4,
+        "peak_region_flip_loop": 4,
+        "per_loop": {
+          "loop_1": {
+            "loop": 1,
+            "patched_tensor": "/encoder/blocks.5/Mul_13_output_0",
+            "n_pairs": 40,
+            "n_valid_pairs": 4,
+            "causal_region_flip_rate_pct": 35.0,
+            "causal_region_flip_rate_valid_pairs_pct": 75.0,
+            "causal_logit_mediation_mean": 0.6721,
+            "causal_logit_mediation_median": 0.5862,
+            "causal_logit_mediation_valid_mean": 0.7054,
+            "mean_logit_diff_shift": 0.848
+          },
+          "loop_2": {
+            "loop": 2,
+            "patched_tensor": "/encoder/blocks.5_1/Mul_13_output_0",
+            "n_pairs": 40,
+            "n_valid_pairs": 4,
+            "causal_region_flip_rate_pct": 37.5,
+            "causal_region_flip_rate_valid_pairs_pct": 75.0,
+            "causal_logit_mediation_mean": 0.8324,
+            "causal_logit_mediation_median": 0.7563,
+            "causal_logit_mediation_valid_mean": 0.7497,
+            "mean_logit_diff_shift": 1.1225
+          },
+          "loop_3": {
+            "loop": 3,
+            "patched_tensor": "/encoder/blocks.5_2/Mul_13_output_0",
+            "n_pairs": 40,
+            "n_valid_pairs": 4,
+            "causal_region_flip_rate_pct": 37.5,
+            "causal_region_flip_rate_valid_pairs_pct": 75.0,
+            "causal_logit_mediation_mean": 0.9143,
+            "causal_logit_mediation_median": 0.9148,
+            "causal_logit_mediation_valid_mean": 0.7788,
+            "mean_logit_diff_shift": 1.3084
+          },
+          "loop_4": {
+            "loop": 4,
+            "patched_tensor": "/encoder/blocks.5_3/Mul_13_output_0",
+            "n_pairs": 40,
+            "n_valid_pairs": 4,
+            "causal_region_flip_rate_pct": 45.0,
+            "causal_region_flip_rate_valid_pairs_pct": 100.0,
+            "causal_logit_mediation_mean": 1.0534,
+            "causal_logit_mediation_median": 1.0384,
+            "causal_logit_mediation_valid_mean": 1.1013,
+            "mean_logit_diff_shift": 1.5458
+          }
+        }
+      },
+      "causal_patching_mean_pooled_ablation": {
+        "peak_causal_mediation_loop": 4,
+        "peak_region_flip_loop": 4,
+        "per_loop": {
+          "loop_1": {
+            "loop": 1,
+            "patched_tensor": "/encoder/blocks.5/Mul_13_output_0",
+            "n_pairs": 40,
+            "n_valid_pairs": 4,
+            "causal_region_flip_rate_pct": 25.0,
+            "causal_region_flip_rate_valid_pairs_pct": 0.0,
+            "causal_logit_mediation_mean": 0.0371,
+            "causal_logit_mediation_median": 0.0371,
+            "causal_logit_mediation_valid_mean": 0.0363,
+            "mean_logit_diff_shift": 0.0637
+          },
+          "loop_2": {
+            "loop": 2,
+            "patched_tensor": "/encoder/blocks.5_1/Mul_13_output_0",
+            "n_pairs": 40,
+            "n_valid_pairs": 4,
+            "causal_region_flip_rate_pct": 30.0,
+            "causal_region_flip_rate_valid_pairs_pct": 50.0,
+            "causal_logit_mediation_mean": 0.1606,
+            "causal_logit_mediation_median": 0.1837,
+            "causal_logit_mediation_valid_mean": 0.2302,
+            "mean_logit_diff_shift": 0.231
+          },
+          "loop_3": {
+            "loop": 3,
+            "patched_tensor": "/encoder/blocks.5_2/Mul_13_output_0",
+            "n_pairs": 40,
+            "n_valid_pairs": 4,
+            "causal_region_flip_rate_pct": 40.0,
+            "causal_region_flip_rate_valid_pairs_pct": 100.0,
+            "causal_logit_mediation_mean": 0.485,
+            "causal_logit_mediation_median": 0.4273,
+            "causal_logit_mediation_valid_mean": 0.7467,
+            "mean_logit_diff_shift": 0.6538
+          },
+          "loop_4": {
+            "loop": 4,
+            "patched_tensor": "/encoder/blocks.5_3/Mul_13_output_0",
+            "n_pairs": 40,
+            "n_valid_pairs": 4,
+            "causal_region_flip_rate_pct": 67.5,
+            "causal_region_flip_rate_valid_pairs_pct": 100.0,
+            "causal_logit_mediation_mean": 1.8742,
+            "causal_logit_mediation_median": 1.6241,
+            "causal_logit_mediation_valid_mean": 2.439,
+            "mean_logit_diff_shift": 2.45
+          }
+        }
+      },
+      "representation_probing": {
+        "peak_fisher_loop": 2,
+        "peak_linear_probe_loop": 2,
+        "per_layer": {
+          "loop_0_embed": {
+            "layer": "loop_0_embed",
+            "n_utterances": 120,
+            "fisher_discriminant_ratio": 0.060213,
+            "silhouette_cosine": -0.036047,
+            "linear_probe_accuracy_pct": 39.17,
+            "linear_probe_grouped_by_meaning": true,
+            "linear_probe_folds": 6
+          },
+          "loop_1": {
+            "layer": "loop_1",
+            "n_utterances": 120,
+            "fisher_discriminant_ratio": 0.519267,
+            "silhouette_cosine": 0.174021,
+            "linear_probe_accuracy_pct": 65.83,
+            "linear_probe_grouped_by_meaning": true,
+            "linear_probe_folds": 6
+          },
+          "loop_2": {
+            "layer": "loop_2",
+            "n_utterances": 120,
+            "fisher_discriminant_ratio": 0.778939,
+            "silhouette_cosine": 0.257231,
+            "linear_probe_accuracy_pct": 67.5,
+            "linear_probe_grouped_by_meaning": true,
+            "linear_probe_folds": 6
+          },
+          "loop_3": {
+            "layer": "loop_3",
+            "n_utterances": 120,
+            "fisher_discriminant_ratio": 0.409827,
+            "silhouette_cosine": 0.150147,
+            "linear_probe_accuracy_pct": 62.5,
+            "linear_probe_grouped_by_meaning": true,
+            "linear_probe_folds": 6
+          },
+          "loop_4": {
+            "layer": "loop_4",
+            "n_utterances": 120,
+            "fisher_discriminant_ratio": 0.269248,
+            "silhouette_cosine": 0.094113,
+            "linear_probe_accuracy_pct": 60.83,
+            "linear_probe_grouped_by_meaning": true,
+            "linear_probe_folds": 6
+          },
+          "final_enc_out": {
+            "layer": "final_enc_out",
+            "n_utterances": 120,
+            "fisher_discriminant_ratio": 0.108963,
+            "silhouette_cosine": 0.027126,
+            "linear_probe_accuracy_pct": 60.83,
+            "linear_probe_grouped_by_meaning": true,
+            "linear_probe_folds": 6
+          }
+        },
+        "adjacent_loop_cka": [
+          {
+            "from_loop": 1,
+            "to_loop": 2,
+            "linear_cka": 0.959298
+          },
+          {
+            "from_loop": 2,
+            "to_loop": 3,
+            "linear_cka": 0.941919
+          },
+          {
+            "from_loop": 3,
+            "to_loop": 4,
+            "linear_cka": 0.962118
+          }
+        ]
+      },
+      "qualitative_counterfactuals": [
+        {
+          "meaning_id": "vash_f0166736",
+          "region_a": "Barishal",
+          "region_b": "Chittagong",
+          "text_a": "তোমার লগে ম্যালা দিন পর দ্যাহা",
+          "text_b": "তোওয়ার ফোয়ারিত বহুত দিন ফর দেহা অইয়েদে",
+          "clean_output": "[Barishal] তোমার সাথে অনেক দিন পর দেখা | You are your heart of your heart",
+          "source_output": "[Chittagong] তোমার সাথে অনেক দিন পর দেখা হয়েছে | I have very see a daughter",
+          "patched_outputs": {
+            "loop_1": "[Chittagong] তোমার সাথে অনেক দঁঁছছ | I have you's you's you",
+            "loop_2": "[Chittagong] তোমার সাথে অনেক দিন দেওয়া হচ্ছে | You have very see the hand",
+            "loop_3": "[Chittagong] তোমার সাথে অনেক দিন দেখা হয়েছে | You have very see a lot",
+            "loop_4": "[Chittagong] তোমার সাথে অনেক দিন অনেক দেখতে হয়েছে | I have very see a lot"
+          }
+        },
+        {
+          "meaning_id": "vash_b2c6e606",
+          "region_a": "Barishal",
+          "region_b": "Chittagong",
+          "text_a": "মুই আর মোর ছোডো বুইন আইজগো খালার বাসায় ঘোরতে যামু",
+          "text_b": "আই আর আর ছোড বইন ইবা আজিয়া হালামনির বাসাত ঘুইরত জাইব দে",
+          "clean_output": "[Barishal] আমি আর আমার ছোট বোন আজ খালার বাসায় ঘুরতে যাবো | I will my friend's sister's sister's house",
+          "source_output": "[Chittagong] আমি আমার আর ছোট বোনটা আজ খালালামনির বাসায় ঘুরতে যাবে | I will my sister will my sister will see my father",
+          "patched_outputs": {
+            "loop_1": "[Chittagong] আমি কন্যার ফোড় টি নটি কন্যা খাওয়ার বাসায় ঘুরতে চলে দেয় | I am many many many many from my father's house",
+            "loop_2": "[Chittagong] আমি আমার ছোট বোনটি আজ খালামুনির বাসায় ঘুরতে যাবে | I am my many many many from my father",
+            "loop_3": "[Chittagong] আমি আমার আর ছোট বোনটা আজ খালামুনির বাসায় ঘুরতে যাবে | I am my sister, I will see my father",
+            "loop_4": "[Chittagong] আমি আমার আর ছোট বোন আজ আজ খালালামনির বাসায় ঘুরতে যাবে | I will love my sister will see my father"
+          }
+        },
+        {
+          "meaning_id": "vash_c48d9657",
+          "region_a": "Barishal",
+          "region_b": "Mymensingh",
+          "text_a": "তুমি বেইন্নাহালে উইঠ্যা চা খাবা?",
+          "text_b": "তুমি কিতা সহালে উইত্থা চা খাইবা ?",
+          "clean_output": "[Barishal] তুমি সকালে উঠে চাবা খাবা ? | Do you want to eat the song?",
+          "source_output": "[Mymensingh] তুমি কি সকালে উঠে চা খেয়েছা ? | Do you want to eat to eat?",
+          "patched_outputs": {
+            "loop_1": "[Mymensingh] তুমি কি কি নারিকেল ঠে ঢধে ? | Do you want to eat you",
+            "loop_2": "[Mymensingh] তুমি কি কন্যা ঠেধে চা খেয়েছা ? | Do you want to eat you?",
+            "loop_3": "[Mymensingh] তুমি কি সকালে উঠে চা খেয়েছা ? | Do you want to eat?",
+            "loop_4": "[Mymensingh] তুমি কি সকালে উঠে চা খেয়েছা ? | Do you want to eat?"
+          }
+        },
+        {
+          "meaning_id": "vash_a73947c3",
+          "region_a": "Barishal",
+          "region_b": "Mymensingh",
+          "text_a": "আমনে একলা একলা বায়রায় ঘোরতে যান",
+          "text_b": "আফনে একলা একলা বাইরে ঘুরতে যান",
+          "clean_output": "[Barishal] আপনি একা একা বাইরে ঘুরতে যান | You want to go to go together",
+          "source_output": "[Mymensingh] আপনি একা একা বাইরে ঘুরতে যান | You can't go together",
+          "patched_outputs": {
+            "loop_1": "[Mymensingh] আপনি একজন একা বাইরে ঘুরতে যান | You can't go together",
+            "loop_2": "[Mymensingh] আপনি একজন একা বাইরে ঘুরতে যান | You can't go together",
+            "loop_3": "[Mymensingh] আপনি একজন একা বাইরে ঘুরতে যান | You can't go together",
+            "loop_4": "[Mymensingh] আপনি একজন একা বাইরে ঘুরতে যান | You can't go together"
+          }
+        },
+        {
+          "meaning_id": "vash_e4d763e3",
+          "region_a": "Barishal",
+          "region_b": "Noakhali",
+          "text_a": "মোগো বাড়ির চকিদার রাইতে মদ খায়",
+          "text_b": "আন্ডা বাসার দাওয়ান রাইচ্চা মদ খায়",
+          "clean_output": "[Barishal] আমাদের বাড়ির মুখের রাতে মদ খায় | My father's chicken",
+          "source_output": "[Noakhali] আমরা বাসার দাওয়াতর রান্না আছে | We have the father are the father",
+          "patched_outputs": {
+            "loop_1": "[Noakhali] আমার বাসার দাওয়াতর রাতে মদ খায় | We have the father's house",
+            "loop_2": "[Noakhali] আমার বাসার দাওয়াতর রাতে রাজি | There are the father's house",
+            "loop_3": "[Noakhali] আমার বাসার দাওয়াত রইলে দদ খায় | There is the father are the house",
+            "loop_4": "[Noakhali] আমরা বাসার দাওয়াত রয়েছে দের খোঁচা খায় | We have the father are the father"
+          }
+        }
+      ]
+    },
+    "roofline": {
+      "status": "ok",
+      "threads_requested": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "warmup": 3,
+      "repeats": 25,
+      "engines": {
+        "voice_v2_lite": {
+          "status": "ok",
+          "file": "shobdo-voice-v2-lite-int8.onnx",
+          "recommended_threads": 1,
+          "best_throughput_qps": 11.044,
+          "recommended_p50_ms": 93.561,
+          "recommended_p95_ms": 117.166,
+          "recommended_p99_ms": 121.665,
+          "tail_amplification_p99_to_p50": 1.3,
+          "amdahl_parallel_fraction": 0.0,
+          "amdahl_serial_fraction": 1.0,
+          "amdahl_max_theoretical_speedup": 1.0,
+          "per_thread": {
+            "1": {
+              "threads": 1,
+              "n_samples": 25,
+              "p50_ms": 93.561,
+              "p95_ms": 117.166,
+              "p99_ms": 121.665,
+              "mean_ms": 90.551,
+              "std_ms": 18.813,
+              "min_ms": 58.507,
+              "max_ms": 123.063,
+              "throughput_qps": 11.044,
+              "speedup_vs_1t": 1.0,
+              "amdahl_efficiency_pct": 100.0,
+              "rss_mb": 359.24,
+              "peak_rss_mb": 523.03,
+              "rtf": 0.022,
+              "realtime_factor_x": 45.5
+            },
+            "2": {
+              "threads": 2,
+              "n_samples": 25,
+              "p50_ms": 128.057,
+              "p95_ms": 285.22,
+              "p99_ms": 291.892,
+              "mean_ms": 152.185,
+              "std_ms": 70.645,
+              "min_ms": 65.263,
+              "max_ms": 292.876,
+              "throughput_qps": 6.571,
+              "speedup_vs_1t": 0.595,
+              "amdahl_efficiency_pct": 29.75,
+              "rss_mb": 359.91,
+              "peak_rss_mb": 523.03,
+              "rtf": 0.0369,
+              "realtime_factor_x": 27.07
+            },
+            "4": {
+              "threads": 4,
+              "n_samples": 25,
+              "p50_ms": 182.554,
+              "p95_ms": 284.13,
+              "p99_ms": 288.05,
+              "mean_ms": 197.316,
+              "std_ms": 45.816,
+              "min_ms": 136.983,
+              "max_ms": 289.027,
+              "throughput_qps": 5.068,
+              "speedup_vs_1t": 0.4589,
+              "amdahl_efficiency_pct": 11.47,
+              "rss_mb": 360.12,
+              "peak_rss_mb": 523.03,
+              "rtf": 0.0479,
+              "realtime_factor_x": 20.88
+            },
+            "8": {
+              "threads": 8,
+              "n_samples": 25,
+              "p50_ms": 474.963,
+              "p95_ms": 724.047,
+              "p99_ms": 887.305,
+              "mean_ms": 463.627,
+              "std_ms": 148.57,
+              "min_ms": 252.607,
+              "max_ms": 935.608,
+              "throughput_qps": 2.157,
+              "speedup_vs_1t": 0.1953,
+              "amdahl_efficiency_pct": 2.44,
+              "rss_mb": 360.79,
+              "peak_rss_mb": 523.03,
+              "rtf": 0.1125,
+              "realtime_factor_x": 8.89
+            }
+          }
+        },
+        "voice_v2_pro": {
+          "status": "ok",
+          "file": "shobdo-voice-v2-pro-int8.onnx",
+          "recommended_threads": 2,
+          "best_throughput_qps": 8.135,
+          "recommended_p50_ms": 110.189,
+          "recommended_p95_ms": 171.522,
+          "recommended_p99_ms": 183.584,
+          "tail_amplification_p99_to_p50": 1.666,
+          "amdahl_parallel_fraction": 0.2705,
+          "amdahl_serial_fraction": 0.7295,
+          "amdahl_max_theoretical_speedup": 1.37,
+          "per_thread": {
+            "1": {
+              "threads": 1,
+              "n_samples": 25,
+              "p50_ms": 143.697,
+              "p95_ms": 220.268,
+              "p99_ms": 227.338,
+              "mean_ms": 142.15,
+              "std_ms": 46.406,
+              "min_ms": 76.754,
+              "max_ms": 229.156,
+              "throughput_qps": 7.035,
+              "speedup_vs_1t": 1.0,
+              "amdahl_efficiency_pct": 100.0,
+              "rss_mb": 360.27,
+              "peak_rss_mb": 523.03,
+              "rtf": 0.034,
+              "realtime_factor_x": 29.41
+            },
+            "2": {
+              "threads": 2,
+              "n_samples": 25,
+              "p50_ms": 110.189,
+              "p95_ms": 171.522,
+              "p99_ms": 183.584,
+              "mean_ms": 122.925,
+              "std_ms": 32.595,
+              "min_ms": 72.109,
+              "max_ms": 187.124,
+              "throughput_qps": 8.135,
+              "speedup_vs_1t": 1.1564,
+              "amdahl_efficiency_pct": 57.82,
+              "rss_mb": 360.32,
+              "peak_rss_mb": 523.03,
+              "rtf": 0.0294,
+              "realtime_factor_x": 34.01
+            },
+            "4": {
+              "threads": 4,
+              "n_samples": 25,
+              "p50_ms": 257.771,
+              "p95_ms": 580.209,
+              "p99_ms": 680.949,
+              "mean_ms": 309.56,
+              "std_ms": 132.821,
+              "min_ms": 162.221,
+              "max_ms": 703.226,
+              "throughput_qps": 3.23,
+              "speedup_vs_1t": 0.4592,
+              "amdahl_efficiency_pct": 11.48,
+              "rss_mb": 360.43,
+              "peak_rss_mb": 523.03,
+              "rtf": 0.074,
+              "realtime_factor_x": 13.51
+            },
+            "8": {
+              "threads": 8,
+              "n_samples": 25,
+              "p50_ms": 638.012,
+              "p95_ms": 846.774,
+              "p99_ms": 1160.413,
+              "mean_ms": 609.559,
+              "std_ms": 192.842,
+              "min_ms": 343.455,
+              "max_ms": 1253.156,
+              "throughput_qps": 1.641,
+              "speedup_vs_1t": 0.2332,
+              "amdahl_efficiency_pct": 2.92,
+              "rss_mb": 360.8,
+              "peak_rss_mb": 523.03,
+              "rtf": 0.1458,
+              "realtime_factor_x": 6.86
+            }
+          }
+        },
+        "sense_v2_10mode": {
+          "status": "ok",
+          "file": "shobdo-sense-encoder-int8.onnx+shobdo-sense-decoder-int8.onnx",
+          "recommended_threads": 1,
+          "best_throughput_qps": 9.116,
+          "recommended_p50_ms": 103.501,
+          "recommended_p95_ms": 220.185,
+          "recommended_p99_ms": 237.506,
+          "tail_amplification_p99_to_p50": 2.295,
+          "amdahl_parallel_fraction": 0.0,
+          "amdahl_serial_fraction": 1.0,
+          "amdahl_max_theoretical_speedup": 1.0,
+          "per_thread": {
+            "1": {
+              "threads": 1,
+              "n_samples": 25,
+              "p50_ms": 103.501,
+              "p95_ms": 220.185,
+              "p99_ms": 237.506,
+              "mean_ms": 109.699,
+              "std_ms": 46.323,
+              "min_ms": 59.513,
+              "max_ms": 242.353,
+              "throughput_qps": 9.116,
+              "speedup_vs_1t": 1.0,
+              "amdahl_efficiency_pct": 100.0,
+              "rss_mb": 360.75,
+              "peak_rss_mb": 523.03,
+              "mean_chars_out": 31.9
+            },
+            "2": {
+              "threads": 2,
+              "n_samples": 25,
+              "p50_ms": 165.499,
+              "p95_ms": 287.793,
+              "p99_ms": 311.504,
+              "mean_ms": 176.92,
+              "std_ms": 47.146,
+              "min_ms": 120.843,
+              "max_ms": 316.308,
+              "throughput_qps": 5.652,
+              "speedup_vs_1t": 0.62,
+              "amdahl_efficiency_pct": 31.0,
+              "rss_mb": 360.86,
+              "peak_rss_mb": 523.03,
+              "mean_chars_out": 31.9
+            },
+            "4": {
+              "threads": 4,
+              "n_samples": 25,
+              "p50_ms": 438.362,
+              "p95_ms": 763.81,
+              "p99_ms": 863.766,
+              "mean_ms": 477.318,
+              "std_ms": 160.045,
+              "min_ms": 288.264,
+              "max_ms": 894.505,
+              "throughput_qps": 2.095,
+              "speedup_vs_1t": 0.2298,
+              "amdahl_efficiency_pct": 5.75,
+              "rss_mb": 365.7,
+              "peak_rss_mb": 523.03,
+              "mean_chars_out": 31.9
+            },
+            "8": {
+              "threads": 8,
+              "n_samples": 25,
+              "p50_ms": 893.683,
+              "p95_ms": 1485.653,
+              "p99_ms": 1989.221,
+              "mean_ms": 944.09,
+              "std_ms": 385.271,
+              "min_ms": 310.36,
+              "max_ms": 2146.718,
+              "throughput_qps": 1.059,
+              "speedup_vs_1t": 0.1162,
+              "amdahl_efficiency_pct": 1.45,
+              "rss_mb": 366.75,
+              "peak_rss_mb": 523.03,
+              "mean_chars_out": 31.9
+            }
+          }
+        },
+        "ear_v14_320ms": {
+          "status": "ok",
+          "file": "shobdo-ear-fc22-int8.onnx",
+          "recommended_threads": 1,
+          "best_throughput_qps": 106.472,
+          "recommended_p50_ms": 9.267,
+          "recommended_p95_ms": 11.617,
+          "recommended_p99_ms": 12.185,
+          "tail_amplification_p99_to_p50": 1.315,
+          "amdahl_parallel_fraction": 0.0,
+          "amdahl_serial_fraction": 1.0,
+          "amdahl_max_theoretical_speedup": 1.0,
+          "per_thread": {
+            "1": {
+              "threads": 1,
+              "n_samples": 25,
+              "p50_ms": 9.267,
+              "p95_ms": 11.617,
+              "p99_ms": 12.185,
+              "mean_ms": 9.392,
+              "std_ms": 1.159,
+              "min_ms": 7.816,
+              "max_ms": 12.358,
+              "throughput_qps": 106.472,
+              "speedup_vs_1t": 1.0,
+              "amdahl_efficiency_pct": 100.0,
+              "rss_mb": 367.6,
+              "peak_rss_mb": 523.03,
+              "streaming_rtf": 0.02935,
+              "realtime_factor_x": 34.07
+            },
+            "2": {
+              "threads": 2,
+              "n_samples": 25,
+              "p50_ms": 9.017,
+              "p95_ms": 11.652,
+              "p99_ms": 12.448,
+              "mean_ms": 9.411,
+              "std_ms": 1.409,
+              "min_ms": 7.552,
+              "max_ms": 12.689,
+              "throughput_qps": 106.258,
+              "speedup_vs_1t": 0.998,
+              "amdahl_efficiency_pct": 49.9,
+              "rss_mb": 367.67,
+              "peak_rss_mb": 523.03,
+              "streaming_rtf": 0.02941,
+              "realtime_factor_x": 34.0
+            },
+            "4": {
+              "threads": 4,
+              "n_samples": 25,
+              "p50_ms": 21.362,
+              "p95_ms": 40.148,
+              "p99_ms": 42.452,
+              "mean_ms": 22.733,
+              "std_ms": 7.555,
+              "min_ms": 8.769,
+              "max_ms": 42.659,
+              "throughput_qps": 43.989,
+              "speedup_vs_1t": 0.4131,
+              "amdahl_efficiency_pct": 10.33,
+              "rss_mb": 367.8,
+              "peak_rss_mb": 523.03,
+              "streaming_rtf": 0.07104,
+              "realtime_factor_x": 14.08
+            },
+            "8": {
+              "threads": 8,
+              "n_samples": 25,
+              "p50_ms": 49.291,
+              "p95_ms": 66.986,
+              "p99_ms": 73.989,
+              "mean_ms": 53.868,
+              "std_ms": 8.256,
+              "min_ms": 42.606,
+              "max_ms": 75.971,
+              "throughput_qps": 18.564,
+              "speedup_vs_1t": 0.1744,
+              "amdahl_efficiency_pct": 2.18,
+              "rss_mb": 368.03,
+              "peak_rss_mb": 523.03,
+              "streaming_rtf": 0.16834,
+              "realtime_factor_x": 5.94
+            }
+          }
+        },
+        "read_v21_page": {
+          "status": "ok",
+          "file": "shobdo-read-det-int8.onnx+shobdo-read-rec-int8.onnx",
+          "recommended_threads": 1,
+          "best_throughput_qps": 6.932,
+          "recommended_p50_ms": 144.633,
+          "recommended_p95_ms": 154.507,
+          "recommended_p99_ms": 155.996,
+          "tail_amplification_p99_to_p50": 1.079,
+          "amdahl_parallel_fraction": 0.0,
+          "amdahl_serial_fraction": 1.0,
+          "amdahl_max_theoretical_speedup": 1.0,
+          "per_thread": {
+            "1": {
+              "threads": 1,
+              "n_samples": 25,
+              "p50_ms": 144.633,
+              "p95_ms": 154.507,
+              "p99_ms": 155.996,
+              "mean_ms": 144.253,
+              "std_ms": 6.702,
+              "min_ms": 128.904,
+              "max_ms": 156.412,
+              "throughput_qps": 6.932,
+              "speedup_vs_1t": 1.0,
+              "amdahl_efficiency_pct": 100.0,
+              "rss_mb": 388.71,
+              "peak_rss_mb": 523.03,
+              "mean_det_512_ms": 41.068,
+              "mean_rec_10lines_ms": 103.185
+            },
+            "2": {
+              "threads": 2,
+              "n_samples": 25,
+              "p50_ms": 219.911,
+              "p95_ms": 417.016,
+              "p99_ms": 436.859,
+              "mean_ms": 253.458,
+              "std_ms": 73.911,
+              "min_ms": 181.719,
+              "max_ms": 441.527,
+              "throughput_qps": 3.945,
+              "speedup_vs_1t": 0.5691,
+              "amdahl_efficiency_pct": 28.46,
+              "rss_mb": 388.88,
+              "peak_rss_mb": 523.03,
+              "mean_det_512_ms": 78.42,
+              "mean_rec_10lines_ms": 175.037
+            },
+            "4": {
+              "threads": 4,
+              "n_samples": 25,
+              "p50_ms": 484.144,
+              "p95_ms": 809.383,
+              "p99_ms": 911.355,
+              "mean_ms": 520.854,
+              "std_ms": 123.369,
+              "min_ms": 375.81,
+              "max_ms": 933.602,
+              "throughput_qps": 1.92,
+              "speedup_vs_1t": 0.277,
+              "amdahl_efficiency_pct": 6.92,
+              "rss_mb": 389.21,
+              "peak_rss_mb": 523.03,
+              "mean_det_512_ms": 152.299,
+              "mean_rec_10lines_ms": 368.555
+            },
+            "8": {
+              "threads": 8,
+              "n_samples": 25,
+              "p50_ms": 1032.113,
+              "p95_ms": 1619.54,
+              "p99_ms": 1846.556,
+              "mean_ms": 1081.175,
+              "std_ms": 232.859,
+              "min_ms": 863.994,
+              "max_ms": 1898.946,
+              "throughput_qps": 0.925,
+              "speedup_vs_1t": 0.1334,
+              "amdahl_efficiency_pct": 1.67,
+              "rss_mb": 389.93,
+              "peak_rss_mb": 523.03,
+              "mean_det_512_ms": 275.652,
+              "mean_rec_10lines_ms": 805.523
+            }
+          }
+        }
+      }
+    },
+    "ptq": {
+      "status": "ok",
+      "shards_audited": 7,
+      "shards_expected": 7,
+      "missing_files": [],
+      "suite_module_anatomy": {
+        "attention": {
+          "tensor_count": 176,
+          "total_params": 25588480,
+          "int8_params": 25575424,
+          "fp32_params": 13056,
+          "int8_param_share_pct": 99.95,
+          "fp32_param_share_pct": 0.05,
+          "weight_sqnr_db": 42.65,
+          "dynamic_range_db": 71.54,
+          "excess_kurtosis": 36.7033,
+          "quantization_sensitivity_score": 33.599,
+          "quantization_sensitivity_rank": 1
+        },
+        "ffn": {
+          "tensor_count": 241,
+          "total_params": 42540016,
+          "int8_params": 42249472,
+          "fp32_params": 290544,
+          "int8_param_share_pct": 99.32,
+          "fp32_param_share_pct": 0.68,
+          "weight_sqnr_db": 41.97,
+          "dynamic_range_db": 62.06,
+          "excess_kurtosis": 76.6979,
+          "quantization_sensitivity_score": 32.388,
+          "quantization_sensitivity_rank": 2
+        },
+        "conv": {
+          "tensor_count": 204,
+          "total_params": 4236976,
+          "int8_params": 2752512,
+          "fp32_params": 1484464,
+          "int8_param_share_pct": 64.96,
+          "fp32_param_share_pct": 35.04,
+          "weight_sqnr_db": 43.73,
+          "dynamic_range_db": 65.75,
+          "excess_kurtosis": 7.9596,
+          "quantization_sensitivity_score": 24.233,
+          "quantization_sensitivity_rank": 6
+        },
+        "dsp_vocoder": {
+          "tensor_count": 18,
+          "total_params": 54800,
+          "int8_params": 0,
+          "fp32_params": 54800,
+          "int8_param_share_pct": 0.0,
+          "fp32_param_share_pct": 100.0,
+          "weight_sqnr_db": 43.17,
+          "dynamic_range_db": 64.79,
+          "excess_kurtosis": 54.5357,
+          "quantization_sensitivity_score": 30.346,
+          "quantization_sensitivity_rank": 3
+        },
+        "embedding": {
+          "tensor_count": 11,
+          "total_params": 131328,
+          "int8_params": 0,
+          "fp32_params": 131328,
+          "int8_param_share_pct": 0.0,
+          "fp32_param_share_pct": 100.0,
+          "weight_sqnr_db": 44.91,
+          "dynamic_range_db": 58.47,
+          "excess_kurtosis": 0.5911,
+          "quantization_sensitivity_score": 13.048,
+          "quantization_sensitivity_rank": 7
+        },
+        "output_head": {
+          "tensor_count": 21,
+          "total_params": 4553852,
+          "int8_params": 4244096,
+          "fp32_params": 309756,
+          "int8_param_share_pct": 93.2,
+          "fp32_param_share_pct": 6.8,
+          "weight_sqnr_db": 42.63,
+          "dynamic_range_db": 60.91,
+          "excess_kurtosis": 9.6502,
+          "quantization_sensitivity_score": 24.532,
+          "quantization_sensitivity_rank": 4
+        },
+        "norm": {
+          "tensor_count": 206,
+          "total_params": 55424,
+          "int8_params": 0,
+          "fp32_params": 55424,
+          "int8_param_share_pct": 0.0,
+          "fp32_param_share_pct": 100.0,
+          "weight_sqnr_db": 53.2,
+          "dynamic_range_db": 67.18,
+          "excess_kurtosis": 135.9417,
+          "quantization_sensitivity_score": 24.269,
+          "quantization_sensitivity_rank": 5
+        }
+      },
+      "shards": {
+        "voice_v2_lite": {
+          "status": "ok",
+          "file": "shobdo-voice-v2-lite-int8.onnx",
+          "family": "voice",
+          "label": "Voice v2 Lite",
+          "file_mb": 9.13,
+          "under_30mb_cap": true,
+          "total_nodes": 2297,
+          "total_params": 3967071,
+          "int8_param_share_pct": 94.6,
+          "fp32_param_share_pct": 5.4,
+          "compression_ratio_x": 2.23,
+          "forbidden_ops": {
+            "ConvInteger": 0,
+            "MatMulNBits": 0,
+            "SGM": 0
+          },
+          "modules": {
+            "attention": {
+              "tensor_count": 24,
+              "total_params": 889344,
+              "int8_params": 884736,
+              "fp32_params": 4608,
+              "int8_param_share_pct": 99.48,
+              "fp32_param_share_pct": 0.52,
+              "weight_sqnr_db": 39.15,
+              "dynamic_range_db": 62.32,
+              "excess_kurtosis": 31.8641,
+              "max_outlier_ratio": 28.1896,
+              "quantization_sensitivity_score": 35.577,
+              "quantization_sensitivity_rank": 2
+            },
+            "ffn": {
+              "tensor_count": 70,
+              "total_params": 2879408,
+              "int8_params": 2867328,
+              "fp32_params": 12080,
+              "int8_param_share_pct": 99.58,
+              "fp32_param_share_pct": 0.42,
+              "weight_sqnr_db": 37.85,
+              "dynamic_range_db": 62.06,
+              "excess_kurtosis": 42.7213,
+              "max_outlier_ratio": 20.6523,
+              "quantization_sensitivity_score": 38.904,
+              "quantization_sensitivity_rank": 1
+            },
+            "conv": {
+              "tensor_count": 36,
+              "total_params": 147712,
+              "int8_params": 0,
+              "fp32_params": 147712,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 100.0,
+              "weight_sqnr_db": 44.55,
+              "dynamic_range_db": 57.35,
+              "excess_kurtosis": 2.0946,
+              "max_outlier_ratio": 8.4892,
+              "quantization_sensitivity_score": 15.204,
+              "quantization_sensitivity_rank": 6
+            },
+            "dsp_vocoder": {
+              "tensor_count": 6,
+              "total_params": 26248,
+              "int8_params": 0,
+              "fp32_params": 26248,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 100.0,
+              "weight_sqnr_db": 42.79,
+              "dynamic_range_db": 60.61,
+              "excess_kurtosis": 54.5357,
+              "max_outlier_ratio": 30.1682,
+              "quantization_sensitivity_score": 29.016,
+              "quantization_sensitivity_rank": 3
+            },
+            "embedding": {
+              "tensor_count": 5,
+              "total_params": 15232,
+              "int8_params": 0,
+              "fp32_params": 15232,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 100.0,
+              "weight_sqnr_db": 47.61,
+              "dynamic_range_db": 55.3,
+              "excess_kurtosis": 0.5911,
+              "max_outlier_ratio": 5.8462,
+              "quantization_sensitivity_score": 6.063,
+              "quantization_sensitivity_rank": 7
+            },
+            "output_head": {
+              "tensor_count": 4,
+              "total_params": 837,
+              "int8_params": 832,
+              "fp32_params": 5,
+              "int8_param_share_pct": 99.4,
+              "fp32_param_share_pct": 0.6,
+              "weight_sqnr_db": 40.22,
+              "dynamic_range_db": 42.98,
+              "excess_kurtosis": 8.8347,
+              "max_outlier_ratio": 41.825,
+              "quantization_sensitivity_score": 22.738,
+              "quantization_sensitivity_rank": 4
+            },
+            "norm": {
+              "tensor_count": 44,
+              "total_params": 8192,
+              "int8_params": 0,
+              "fp32_params": 8192,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 100.0,
+              "weight_sqnr_db": 51.03,
+              "dynamic_range_db": 63.94,
+              "excess_kurtosis": 42.2378,
+              "max_outlier_ratio": 20.7388,
+              "quantization_sensitivity_score": 19.19,
+              "quantization_sensitivity_rank": 5
+            }
+          },
+          "most_sensitive_tensors": [
+            {
+              "name": "onnx::MatMul_2784_quantized",
+              "module": "ffn",
+              "dtype": "UINT8",
+              "numel": 122880,
+              "weight_sqnr_db": 32.03,
+              "dynamic_range_db": 42.73,
+              "excess_kurtosis": 2.3206
+            },
+            {
+              "name": "onnx::MatMul_2783_quantized",
+              "module": "ffn",
+              "dtype": "UINT8",
+              "numel": 122880,
+              "weight_sqnr_db": 32.18,
+              "dynamic_range_db": 45.44,
+              "excess_kurtosis": 1.3918
+            },
+            {
+              "name": "onnx::MatMul_2788_quantized",
+              "module": "ffn",
+              "dtype": "UINT8",
+              "numel": 122880,
+              "weight_sqnr_db": 33.9,
+              "dynamic_range_db": 42.73,
+              "excess_kurtosis": 3.0979
+            },
+            {
+              "name": "onnx::MatMul_2787_quantized",
+              "module": "ffn",
+              "dtype": "UINT8",
+              "numel": 122880,
+              "weight_sqnr_db": 34.78,
+              "dynamic_range_db": 42.28,
+              "excess_kurtosis": 1.4417
+            },
+            {
+              "name": "onnx::MatMul_2780_quantized",
+              "module": "ffn",
+              "dtype": "UINT8",
+              "numel": 122880,
+              "weight_sqnr_db": 35.41,
+              "dynamic_range_db": 42.86,
+              "excess_kurtosis": 1.0966
+            }
+          ],
+          "quant_strategy": "safe_int8_fp32_dsp"
+        },
+        "voice_v2_pro": {
+          "status": "ok",
+          "file": "shobdo-voice-v2-pro-int8.onnx",
+          "family": "voice",
+          "label": "Voice v2 Pro-A",
+          "file_mb": 9.95,
+          "under_30mb_cap": true,
+          "total_nodes": 2833,
+          "total_params": 4638067,
+          "int8_param_share_pct": 95.42,
+          "fp32_param_share_pct": 4.58,
+          "compression_ratio_x": 2.33,
+          "forbidden_ops": {
+            "ConvInteger": 0,
+            "MatMulNBits": 0,
+            "SGM": 0
+          },
+          "modules": {
+            "attention": {
+              "tensor_count": 44,
+              "total_params": 1630464,
+              "int8_params": 1622016,
+              "fp32_params": 8448,
+              "int8_param_share_pct": 99.48,
+              "fp32_param_share_pct": 0.52,
+              "weight_sqnr_db": 38.91,
+              "dynamic_range_db": 71.54,
+              "excess_kurtosis": 36.7033,
+              "max_outlier_ratio": 26.0212,
+              "quantization_sensitivity_score": 41.079,
+              "quantization_sensitivity_rank": 1
+            },
+            "ffn": {
+              "tensor_count": 52,
+              "total_params": 2812736,
+              "int8_params": 2802816,
+              "fp32_params": 9920,
+              "int8_param_share_pct": 99.65,
+              "fp32_param_share_pct": 0.35,
+              "weight_sqnr_db": 37.58,
+              "dynamic_range_db": 60.34,
+              "excess_kurtosis": 44.7204,
+              "max_outlier_ratio": 20.7794,
+              "quantization_sensitivity_score": 38.718,
+              "quantization_sensitivity_rank": 2
+            },
+            "conv": {
+              "tensor_count": 26,
+              "total_params": 140032,
+              "int8_params": 0,
+              "fp32_params": 140032,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 100.0,
+              "weight_sqnr_db": 44.12,
+              "dynamic_range_db": 65.75,
+              "excess_kurtosis": 1.6983,
+              "max_outlier_ratio": 7.7398,
+              "quantization_sensitivity_score": 19.853,
+              "quantization_sensitivity_rank": 5
+            },
+            "dsp_vocoder": {
+              "tensor_count": 12,
+              "total_params": 28552,
+              "int8_params": 0,
+              "fp32_params": 28552,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 100.0,
+              "weight_sqnr_db": 43.51,
+              "dynamic_range_db": 64.79,
+              "excess_kurtosis": 54.4203,
+              "max_outlier_ratio": 28.1987,
+              "quantization_sensitivity_score": 29.66,
+              "quantization_sensitivity_rank": 3
+            },
+            "embedding": {
+              "tensor_count": 5,
+              "total_params": 15232,
+              "int8_params": 0,
+              "fp32_params": 15232,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 100.0,
+              "weight_sqnr_db": 47.68,
+              "dynamic_range_db": 58.47,
+              "excess_kurtosis": 0.268,
+              "max_outlier_ratio": 5.1709,
+              "quantization_sensitivity_score": 6.827,
+              "quantization_sensitivity_rank": 7
+            },
+            "output_head": {
+              "tensor_count": 4,
+              "total_params": 837,
+              "int8_params": 832,
+              "fp32_params": 5,
+              "int8_param_share_pct": 99.4,
+              "fp32_param_share_pct": 0.6,
+              "weight_sqnr_db": 40.59,
+              "dynamic_range_db": 42.92,
+              "excess_kurtosis": 7.0991,
+              "max_outlier_ratio": 32.125,
+              "quantization_sensitivity_score": 21.415,
+              "quantization_sensitivity_rank": 4
+            },
+            "norm": {
+              "tensor_count": 54,
+              "total_params": 10112,
+              "int8_params": 0,
+              "fp32_params": 10112,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 100.0,
+              "weight_sqnr_db": 51.13,
+              "dynamic_range_db": 63.42,
+              "excess_kurtosis": 46.1611,
+              "max_outlier_ratio": 21.4916,
+              "quantization_sensitivity_score": 19.191,
+              "quantization_sensitivity_rank": 6
+            }
+          },
+          "most_sensitive_tensors": [
+            {
+              "name": "onnx::MatMul_3520_quantized",
+              "module": "ffn",
+              "dtype": "UINT8",
+              "numel": 36864,
+              "weight_sqnr_db": 31.13,
+              "dynamic_range_db": 42.14,
+              "excess_kurtosis": 16.0029
+            },
+            {
+              "name": "onnx::MatMul_3493_quantized",
+              "module": "ffn",
+              "dtype": "UINT8",
+              "numel": 122880,
+              "weight_sqnr_db": 31.66,
+              "dynamic_range_db": 45.34,
+              "excess_kurtosis": 1.6381
+            },
+            {
+              "name": "onnx::MatMul_3494_quantized",
+              "module": "ffn",
+              "dtype": "UINT8",
+              "numel": 122880,
+              "weight_sqnr_db": 31.8,
+              "dynamic_range_db": 43.75,
+              "excess_kurtosis": 2.2483
+            },
+            {
+              "name": "onnx::MatMul_3519_quantized",
+              "module": "ffn",
+              "dtype": "UINT8",
+              "numel": 36864,
+              "weight_sqnr_db": 33.04,
+              "dynamic_range_db": 42.73,
+              "excess_kurtosis": 2.3089
+            },
+            {
+              "name": "onnx::MatMul_3516_quantized",
+              "module": "ffn",
+              "dtype": "UINT8",
+              "numel": 122880,
+              "weight_sqnr_db": 33.27,
+              "dynamic_range_db": 42.54,
+              "excess_kurtosis": 3.029
+            }
+          ],
+          "quant_strategy": "safe_int8_fp32_dsp"
+        },
+        "sense_v2_encoder": {
+          "status": "ok",
+          "file": "shobdo-sense-encoder-int8.onnx",
+          "family": "sense",
+          "label": "Sense v2 Enc",
+          "file_mb": 21.16,
+          "under_30mb_cap": true,
+          "total_nodes": 4770,
+          "total_params": 19087360,
+          "int8_param_share_pct": 99.1,
+          "fp32_param_share_pct": 0.9,
+          "compression_ratio_x": 3.68,
+          "forbidden_ops": {
+            "ConvInteger": 0,
+            "MatMulNBits": 0,
+            "SGM": 0
+          },
+          "modules": {
+            "attention": {
+              "tensor_count": 28,
+              "total_params": 9437184,
+              "int8_params": 9437184,
+              "fp32_params": 0,
+              "int8_param_share_pct": 100.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 43.41,
+              "dynamic_range_db": 51.73,
+              "excess_kurtosis": 0.7892,
+              "max_outlier_ratio": 6.2173,
+              "quantization_sensitivity_score": 13.03,
+              "quantization_sensitivity_rank": 1
+            },
+            "ffn": {
+              "tensor_count": 17,
+              "total_params": 9449472,
+              "int8_params": 9447424,
+              "fp32_params": 2048,
+              "int8_param_share_pct": 99.98,
+              "fp32_param_share_pct": 0.02,
+              "weight_sqnr_db": 42.92,
+              "dynamic_range_db": 51.74,
+              "excess_kurtosis": 0.1216,
+              "max_outlier_ratio": 5.0015,
+              "quantization_sensitivity_score": 12.614,
+              "quantization_sensitivity_rank": 2
+            },
+            "conv": {
+              "tensor_count": 24,
+              "total_params": 30720,
+              "int8_params": 0,
+              "fp32_params": 30720,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 100.0,
+              "weight_sqnr_db": 53.58,
+              "dynamic_range_db": 46.51,
+              "excess_kurtosis": -1.0157,
+              "max_outlier_ratio": 2.4774,
+              "quantization_sensitivity_score": 0.0,
+              "quantization_sensitivity_rank": 5
+            },
+            "dsp_vocoder": {
+              "tensor_count": 0,
+              "total_params": 0,
+              "int8_params": 0,
+              "fp32_params": 0,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 48.16,
+              "dynamic_range_db": 0.0,
+              "excess_kurtosis": 0.0,
+              "max_outlier_ratio": 1.0,
+              "quantization_sensitivity_score": 0.0,
+              "quantization_sensitivity_rank": null
+            },
+            "embedding": {
+              "tensor_count": 1,
+              "total_params": 100864,
+              "int8_params": 0,
+              "fp32_params": 100864,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 100.0,
+              "weight_sqnr_db": 44.08,
+              "dynamic_range_db": 51.58,
+              "excess_kurtosis": 0.0336,
+              "max_outlier_ratio": 4.9148,
+              "quantization_sensitivity_score": 9.969,
+              "quantization_sensitivity_rank": 3
+            },
+            "output_head": {
+              "tensor_count": 0,
+              "total_params": 0,
+              "int8_params": 0,
+              "fp32_params": 0,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 48.16,
+              "dynamic_range_db": 0.0,
+              "excess_kurtosis": 0.0,
+              "max_outlier_ratio": 1.0,
+              "quantization_sensitivity_score": 0.0,
+              "quantization_sensitivity_rank": null
+            },
+            "norm": {
+              "tensor_count": 13,
+              "total_params": 6656,
+              "int8_params": 0,
+              "fp32_params": 6656,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 100.0,
+              "weight_sqnr_db": 60.0,
+              "dynamic_range_db": 2.73,
+              "excess_kurtosis": 2.307,
+              "max_outlier_ratio": 1.1536,
+              "quantization_sensitivity_score": 3.588,
+              "quantization_sensitivity_rank": 4
+            }
+          },
+          "most_sensitive_tensors": [
+            {
+              "name": "onnx::MatMul_6327_quantized",
+              "module": "attention",
+              "dtype": "UINT8",
+              "numel": 196608,
+              "weight_sqnr_db": 42.06,
+              "dynamic_range_db": 49.45,
+              "excess_kurtosis": 0.621
+            },
+            {
+              "name": "onnx::MatMul_6321_quantized",
+              "module": "attention",
+              "dtype": "UINT8",
+              "numel": 196608,
+              "weight_sqnr_db": 42.35,
+              "dynamic_range_db": 48.86,
+              "excess_kurtosis": 0.493
+            },
+            {
+              "name": "onnx::MatMul_5575_quantized",
+              "module": "ffn",
+              "dtype": "UINT8",
+              "numel": 786432,
+              "weight_sqnr_db": 42.41,
+              "dynamic_range_db": 49.28,
+              "excess_kurtosis": 0.0522
+            },
+            {
+              "name": "onnx::MatMul_5610_quantized",
+              "module": "ffn",
+              "dtype": "UINT8",
+              "numel": 786432,
+              "weight_sqnr_db": 42.41,
+              "dynamic_range_db": 47.85,
+              "excess_kurtosis": 0.043
+            },
+            {
+              "name": "onnx::MatMul_5505_quantized",
+              "module": "ffn",
+              "dtype": "UINT8",
+              "numel": 786432,
+              "weight_sqnr_db": 42.43,
+              "dynamic_range_db": 50.06,
+              "excess_kurtosis": 0.0956
+            }
+          ],
+          "quant_strategy": "pure_int8_looped"
+        },
+        "sense_v2_decoder": {
+          "status": "ok",
+          "file": "shobdo-sense-decoder-int8.onnx",
+          "family": "sense",
+          "label": "Sense v2 Dec",
+          "file_mb": 26.97,
+          "under_30mb_cap": true,
+          "total_nodes": 2287,
+          "total_params": 26325504,
+          "int8_param_share_pct": 99.76,
+          "fp32_param_share_pct": 0.24,
+          "compression_ratio_x": 3.92,
+          "forbidden_ops": {
+            "ConvInteger": 0,
+            "MatMulNBits": 0,
+            "SGM": 0
+          },
+          "modules": {
+            "attention": {
+              "tensor_count": 48,
+              "total_params": 9437184,
+              "int8_params": 9437184,
+              "fp32_params": 0,
+              "int8_param_share_pct": 100.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 42.76,
+              "dynamic_range_db": 60.85,
+              "excess_kurtosis": 31.632,
+              "max_outlier_ratio": 13.8814,
+              "quantization_sensitivity_score": 27.601,
+              "quantization_sensitivity_rank": 2
+            },
+            "ffn": {
+              "tensor_count": 24,
+              "total_params": 12582912,
+              "int8_params": 12582912,
+              "fp32_params": 0,
+              "int8_param_share_pct": 100.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 42.48,
+              "dynamic_range_db": 61.93,
+              "excess_kurtosis": 76.6979,
+              "max_outlier_ratio": 13.7042,
+              "quantization_sensitivity_score": 31.303,
+              "quantization_sensitivity_rank": 1
+            },
+            "conv": {
+              "tensor_count": 0,
+              "total_params": 0,
+              "int8_params": 0,
+              "fp32_params": 0,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 48.16,
+              "dynamic_range_db": 0.0,
+              "excess_kurtosis": 0.0,
+              "max_outlier_ratio": 1.0,
+              "quantization_sensitivity_score": 0.0,
+              "quantization_sensitivity_rank": null
+            },
+            "dsp_vocoder": {
+              "tensor_count": 0,
+              "total_params": 0,
+              "int8_params": 0,
+              "fp32_params": 0,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 48.16,
+              "dynamic_range_db": 0.0,
+              "excess_kurtosis": 0.0,
+              "max_outlier_ratio": 1.0,
+              "quantization_sensitivity_score": 0.0,
+              "quantization_sensitivity_rank": null
+            },
+            "embedding": {
+              "tensor_count": 0,
+              "total_params": 0,
+              "int8_params": 0,
+              "fp32_params": 0,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 48.16,
+              "dynamic_range_db": 0.0,
+              "excess_kurtosis": 0.0,
+              "max_outlier_ratio": 1.0,
+              "quantization_sensitivity_score": 0.0,
+              "quantization_sensitivity_rank": null
+            },
+            "output_head": {
+              "tensor_count": 1,
+              "total_params": 4194304,
+              "int8_params": 4194304,
+              "fp32_params": 0,
+              "int8_param_share_pct": 100.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 42.8,
+              "dynamic_range_db": 52.75,
+              "excess_kurtosis": 0.3442,
+              "max_outlier_ratio": 5.5529,
+              "quantization_sensitivity_score": 13.902,
+              "quantization_sensitivity_rank": 4
+            },
+            "norm": {
+              "tensor_count": 25,
+              "total_params": 12800,
+              "int8_params": 0,
+              "fp32_params": 12800,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 100.0,
+              "weight_sqnr_db": 48.53,
+              "dynamic_range_db": 34.37,
+              "excess_kurtosis": 135.9417,
+              "max_outlier_ratio": 6.4383,
+              "quantization_sensitivity_score": 14.759,
+              "quantization_sensitivity_rank": 3
+            }
+          },
+          "most_sensitive_tensors": [
+            {
+              "name": "onnx::MatMul_2986_quantized",
+              "module": "ffn",
+              "dtype": "UINT8",
+              "numel": 524288,
+              "weight_sqnr_db": 38.82,
+              "dynamic_range_db": 61.93,
+              "excess_kurtosis": 76.6979
+            },
+            {
+              "name": "onnx::MatMul_2884_quantized",
+              "module": "attention",
+              "dtype": "UINT8",
+              "numel": 196608,
+              "weight_sqnr_db": 40.45,
+              "dynamic_range_db": 55.08,
+              "excess_kurtosis": 10.223
+            },
+            {
+              "name": "onnx::MatMul_2846_quantized",
+              "module": "attention",
+              "dtype": "UINT8",
+              "numel": 196608,
+              "weight_sqnr_db": 40.75,
+              "dynamic_range_db": 55.79,
+              "excess_kurtosis": 3.3176
+            },
+            {
+              "name": "onnx::MatMul_2931_quantized",
+              "module": "attention",
+              "dtype": "UINT8",
+              "numel": 196608,
+              "weight_sqnr_db": 41.13,
+              "dynamic_range_db": 58.56,
+              "excess_kurtosis": 22.954
+            },
+            {
+              "name": "onnx::MatMul_2704_quantized",
+              "module": "ffn",
+              "dtype": "UINT8",
+              "numel": 524288,
+              "weight_sqnr_db": 41.49,
+              "dynamic_range_db": 60.13,
+              "excess_kurtosis": 7.4209
+            }
+          ],
+          "quant_strategy": "pure_int8_tied_emb"
+        },
+        "ear_v14_fc22": {
+          "status": "ok",
+          "file": "shobdo-ear-fc22-int8.onnx",
+          "family": "ear",
+          "label": "Ear v1.4 FC22",
+          "file_mb": 23.31,
+          "under_30mb_cap": true,
+          "total_nodes": 2802,
+          "total_params": 20672385,
+          "int8_param_share_pct": 96.65,
+          "fp32_param_share_pct": 3.35,
+          "compression_ratio_x": 3.57,
+          "forbidden_ops": {
+            "ConvInteger": 0,
+            "MatMulNBits": 0,
+            "SGM": 0
+          },
+          "modules": {
+            "attention": {
+              "tensor_count": 28,
+              "total_params": 3670016,
+              "int8_params": 3670016,
+              "fp32_params": 0,
+              "int8_param_share_pct": 100.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 43.63,
+              "dynamic_range_db": 52.22,
+              "excess_kurtosis": 1.1509,
+              "max_outlier_ratio": 7.086,
+              "quantization_sensitivity_score": 13.388,
+              "quantization_sensitivity_rank": 5
+            },
+            "ffn": {
+              "tensor_count": 74,
+              "total_params": 13766912,
+              "int8_params": 13500416,
+              "fp32_params": 266496,
+              "int8_param_share_pct": 98.06,
+              "fp32_param_share_pct": 1.94,
+              "weight_sqnr_db": 43.03,
+              "dynamic_range_db": 53.75,
+              "excess_kurtosis": 14.5721,
+              "max_outlier_ratio": 5.6105,
+              "quantization_sensitivity_score": 21.291,
+              "quantization_sensitivity_rank": 3
+            },
+            "conv": {
+              "tensor_count": 66,
+              "total_params": 2841728,
+              "int8_params": 2752512,
+              "fp32_params": 89216,
+              "int8_param_share_pct": 96.86,
+              "fp32_param_share_pct": 3.14,
+              "weight_sqnr_db": 43.82,
+              "dynamic_range_db": 65.2,
+              "excess_kurtosis": 3.0131,
+              "max_outlier_ratio": 18.4278,
+              "quantization_sensitivity_score": 21.369,
+              "quantization_sensitivity_rank": 2
+            },
+            "dsp_vocoder": {
+              "tensor_count": 0,
+              "total_params": 0,
+              "int8_params": 0,
+              "fp32_params": 0,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 48.16,
+              "dynamic_range_db": 0.0,
+              "excess_kurtosis": 0.0,
+              "max_outlier_ratio": 1.0,
+              "quantization_sensitivity_score": 0.0,
+              "quantization_sensitivity_rank": null
+            },
+            "embedding": {
+              "tensor_count": 0,
+              "total_params": 0,
+              "int8_params": 0,
+              "fp32_params": 0,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 48.16,
+              "dynamic_range_db": 0.0,
+              "excess_kurtosis": 0.0,
+              "max_outlier_ratio": 1.0,
+              "quantization_sensitivity_score": 0.0,
+              "quantization_sensitivity_rank": null
+            },
+            "output_head": {
+              "tensor_count": 2,
+              "total_params": 263425,
+              "int8_params": 0,
+              "fp32_params": 263425,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 100.0,
+              "weight_sqnr_db": 40.61,
+              "dynamic_range_db": 60.91,
+              "excess_kurtosis": 9.6502,
+              "max_outlier_ratio": 9.1193,
+              "quantization_sensitivity_score": 28.572,
+              "quantization_sensitivity_rank": 1
+            },
+            "norm": {
+              "tensor_count": 60,
+              "total_params": 15104,
+              "int8_params": 0,
+              "fp32_params": 15104,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 100.0,
+              "weight_sqnr_db": 56.86,
+              "dynamic_range_db": 67.18,
+              "excess_kurtosis": 15.4541,
+              "max_outlier_ratio": 3.1702,
+              "quantization_sensitivity_score": 17.912,
+              "quantization_sensitivity_rank": 4
+            }
+          },
+          "most_sensitive_tensors": [
+            {
+              "name": "onnx::MatMul_3380",
+              "module": "output_head",
+              "dtype": "FLOAT32",
+              "numel": 262400,
+              "weight_sqnr_db": 40.58,
+              "dynamic_range_db": 60.91,
+              "excess_kurtosis": 3.2792
+            },
+            {
+              "name": "blocks.12.conv_dw.bias",
+              "module": "conv",
+              "dtype": "FLOAT32",
+              "numel": 256,
+              "weight_sqnr_db": 40.69,
+              "dynamic_range_db": 53.25,
+              "excess_kurtosis": 2.7193
+            },
+            {
+              "name": "onnx::MatMul_3214_quantized",
+              "module": "ffn",
+              "dtype": "UINT8",
+              "numel": 655360,
+              "weight_sqnr_db": 41.36,
+              "dynamic_range_db": 47.34,
+              "excess_kurtosis": 0.2323
+            },
+            {
+              "name": "blocks.8.conv_dw.bias",
+              "module": "conv",
+              "dtype": "FLOAT32",
+              "numel": 256,
+              "weight_sqnr_db": 41.49,
+              "dynamic_range_db": 45.0,
+              "excess_kurtosis": 2.8364
+            },
+            {
+              "name": "blocks.10.conv_dw.bias",
+              "module": "conv",
+              "dtype": "FLOAT32",
+              "numel": 256,
+              "weight_sqnr_db": 41.79,
+              "dynamic_range_db": 47.97,
+              "excess_kurtosis": 2.5195
+            }
+          ],
+          "quant_strategy": "selective_int8_causal"
+        },
+        "read_v21_det": {
+          "status": "ok",
+          "file": "shobdo-read-det-int8.onnx",
+          "family": "read",
+          "label": "Read v2.1 Det",
+          "file_mb": 1.51,
+          "under_30mb_cap": true,
+          "total_nodes": 105,
+          "total_params": 372961,
+          "int8_param_share_pct": 0.0,
+          "fp32_param_share_pct": 100.0,
+          "compression_ratio_x": 1.0,
+          "forbidden_ops": {
+            "ConvInteger": 0,
+            "MatMulNBits": 0,
+            "SGM": 0
+          },
+          "modules": {
+            "attention": {
+              "tensor_count": 0,
+              "total_params": 0,
+              "int8_params": 0,
+              "fp32_params": 0,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 48.16,
+              "dynamic_range_db": 0.0,
+              "excess_kurtosis": 0.0,
+              "max_outlier_ratio": 1.0,
+              "quantization_sensitivity_score": 0.0,
+              "quantization_sensitivity_rank": null
+            },
+            "ffn": {
+              "tensor_count": 0,
+              "total_params": 0,
+              "int8_params": 0,
+              "fp32_params": 0,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 48.16,
+              "dynamic_range_db": 0.0,
+              "excess_kurtosis": 0.0,
+              "max_outlier_ratio": 1.0,
+              "quantization_sensitivity_score": 0.0,
+              "quantization_sensitivity_rank": null
+            },
+            "conv": {
+              "tensor_count": 38,
+              "total_params": 326640,
+              "int8_params": 0,
+              "fp32_params": 326640,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 100.0,
+              "weight_sqnr_db": 45.21,
+              "dynamic_range_db": 59.27,
+              "excess_kurtosis": 7.9596,
+              "max_outlier_ratio": 13.4986,
+              "quantization_sensitivity_score": 18.033,
+              "quantization_sensitivity_rank": 2
+            },
+            "dsp_vocoder": {
+              "tensor_count": 0,
+              "total_params": 0,
+              "int8_params": 0,
+              "fp32_params": 0,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 48.16,
+              "dynamic_range_db": 0.0,
+              "excess_kurtosis": 0.0,
+              "max_outlier_ratio": 1.0,
+              "quantization_sensitivity_score": 0.0,
+              "quantization_sensitivity_rank": null
+            },
+            "embedding": {
+              "tensor_count": 0,
+              "total_params": 0,
+              "int8_params": 0,
+              "fp32_params": 0,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 48.16,
+              "dynamic_range_db": 0.0,
+              "excess_kurtosis": 0.0,
+              "max_outlier_ratio": 1.0,
+              "quantization_sensitivity_score": 0.0,
+              "quantization_sensitivity_rank": null
+            },
+            "output_head": {
+              "tensor_count": 9,
+              "total_params": 46321,
+              "int8_params": 0,
+              "fp32_params": 46321,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 100.0,
+              "weight_sqnr_db": 42.44,
+              "dynamic_range_db": 56.94,
+              "excess_kurtosis": 1.4839,
+              "max_outlier_ratio": 7.3588,
+              "quantization_sensitivity_score": 18.559,
+              "quantization_sensitivity_rank": 1
+            },
+            "norm": {
+              "tensor_count": 0,
+              "total_params": 0,
+              "int8_params": 0,
+              "fp32_params": 0,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 48.16,
+              "dynamic_range_db": 0.0,
+              "excess_kurtosis": 0.0,
+              "max_outlier_ratio": 1.0,
+              "quantization_sensitivity_score": 0.0,
+              "quantization_sensitivity_rank": null
+            }
+          },
+          "most_sensitive_tensors": [
+            {
+              "name": "onnx::Conv_302",
+              "module": "output_head",
+              "dtype": "FLOAT32",
+              "numel": 41472,
+              "weight_sqnr_db": 41.93,
+              "dynamic_range_db": 56.94,
+              "excess_kurtosis": 1.4839
+            },
+            {
+              "name": "onnx::Conv_273",
+              "module": "conv",
+              "dtype": "FLOAT32",
+              "numel": 96,
+              "weight_sqnr_db": 43.41,
+              "dynamic_range_db": 40.92,
+              "excess_kurtosis": 0.5775
+            },
+            {
+              "name": "onnx::Conv_282",
+              "module": "conv",
+              "dtype": "FLOAT32",
+              "numel": 192,
+              "weight_sqnr_db": 44.01,
+              "dynamic_range_db": 46.95,
+              "excess_kurtosis": 0.9386
+            },
+            {
+              "name": "onnx::Conv_299",
+              "module": "conv",
+              "dtype": "FLOAT32",
+              "numel": 102400,
+              "weight_sqnr_db": 44.23,
+              "dynamic_range_db": 52.98,
+              "excess_kurtosis": 0.0605
+            },
+            {
+              "name": "onnx::Conv_287",
+              "module": "conv",
+              "dtype": "FLOAT32",
+              "numel": 36864,
+              "weight_sqnr_db": 44.58,
+              "dynamic_range_db": 51.73,
+              "excess_kurtosis": 0.1303
+            }
+          ],
+          "quant_strategy": "fp32_dbnet_lite"
+        },
+        "read_v21_rec": {
+          "status": "ok",
+          "file": "shobdo-read-rec-int8.onnx",
+          "family": "read",
+          "label": "Read v2.1 Rec",
+          "file_mb": 4.69,
+          "under_30mb_cap": true,
+          "total_nodes": 341,
+          "total_params": 2373714,
+          "int8_param_share_pct": 68.29,
+          "fp32_param_share_pct": 31.71,
+          "compression_ratio_x": 2.04,
+          "forbidden_ops": {
+            "ConvInteger": 0,
+            "MatMulNBits": 0,
+            "SGM": 0
+          },
+          "modules": {
+            "attention": {
+              "tensor_count": 4,
+              "total_params": 524288,
+              "int8_params": 524288,
+              "fp32_params": 0,
+              "int8_param_share_pct": 100.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 37.46,
+              "dynamic_range_db": 42.61,
+              "excess_kurtosis": 0.5096,
+              "max_outlier_ratio": 5.6923,
+              "quantization_sensitivity_score": 22.636,
+              "quantization_sensitivity_rank": 2
+            },
+            "ffn": {
+              "tensor_count": 4,
+              "total_params": 1048576,
+              "int8_params": 1048576,
+              "fp32_params": 0,
+              "int8_param_share_pct": 100.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 36.63,
+              "dynamic_range_db": 43.41,
+              "excess_kurtosis": 0.4906,
+              "max_outlier_ratio": 6.0,
+              "quantization_sensitivity_score": 24.258,
+              "quantization_sensitivity_rank": 1
+            },
+            "conv": {
+              "tensor_count": 14,
+              "total_params": 750144,
+              "int8_params": 0,
+              "fp32_params": 750144,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 100.0,
+              "weight_sqnr_db": 42.11,
+              "dynamic_range_db": 57.8,
+              "excess_kurtosis": 3.0707,
+              "max_outlier_ratio": 9.7801,
+              "quantization_sensitivity_score": 21.131,
+              "quantization_sensitivity_rank": 3
+            },
+            "dsp_vocoder": {
+              "tensor_count": 0,
+              "total_params": 0,
+              "int8_params": 0,
+              "fp32_params": 0,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 48.16,
+              "dynamic_range_db": 0.0,
+              "excess_kurtosis": 0.0,
+              "max_outlier_ratio": 1.0,
+              "quantization_sensitivity_score": 0.0,
+              "quantization_sensitivity_rank": null
+            },
+            "embedding": {
+              "tensor_count": 0,
+              "total_params": 0,
+              "int8_params": 0,
+              "fp32_params": 0,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 48.16,
+              "dynamic_range_db": 0.0,
+              "excess_kurtosis": 0.0,
+              "max_outlier_ratio": 1.0,
+              "quantization_sensitivity_score": 0.0,
+              "quantization_sensitivity_rank": null
+            },
+            "output_head": {
+              "tensor_count": 1,
+              "total_params": 48128,
+              "int8_params": 48128,
+              "fp32_params": 0,
+              "int8_param_share_pct": 100.0,
+              "fp32_param_share_pct": 0.0,
+              "weight_sqnr_db": 38.86,
+              "dynamic_range_db": 42.48,
+              "excess_kurtosis": 0.0217,
+              "max_outlier_ratio": 5.0,
+              "quantization_sensitivity_score": 18.664,
+              "quantization_sensitivity_rank": 4
+            },
+            "norm": {
+              "tensor_count": 10,
+              "total_params": 2560,
+              "int8_params": 0,
+              "fp32_params": 2560,
+              "int8_param_share_pct": 0.0,
+              "fp32_param_share_pct": 100.0,
+              "weight_sqnr_db": 52.33,
+              "dynamic_range_db": 62.8,
+              "excess_kurtosis": 0.8896,
+              "max_outlier_ratio": 5.913,
+              "quantization_sensitivity_score": 9.229,
+              "quantization_sensitivity_rank": 5
+            }
+          },
+          "most_sensitive_tensors": [
+            {
+              "name": "onnx::MatMul_449_quantized",
+              "module": "ffn",
+              "dtype": "UINT8",
+              "numel": 262144,
+              "weight_sqnr_db": 36.24,
+              "dynamic_range_db": 43.23,
+              "excess_kurtosis": 0.4548
+            },
+            {
+              "name": "onnx::MatMul_442_quantized",
+              "module": "ffn",
+              "dtype": "UINT8",
+              "numel": 262144,
+              "weight_sqnr_db": 36.43,
+              "dynamic_range_db": 43.05,
+              "excess_kurtosis": 0.3636
+            },
+            {
+              "name": "onnx::MatMul_450_quantized",
+              "module": "ffn",
+              "dtype": "UINT8",
+              "numel": 262144,
+              "weight_sqnr_db": 36.59,
+              "dynamic_range_db": 43.41,
+              "excess_kurtosis": 0.4906
+            },
+            {
+              "name": "onnx::MatMul_437_quantized",
+              "module": "attention",
+              "dtype": "UINT8",
+              "numel": 196608,
+              "weight_sqnr_db": 36.61,
+              "dynamic_range_db": 42.21,
+              "excess_kurtosis": 0.5096
+            },
+            {
+              "name": "onnx::MatMul_443_quantized",
+              "module": "ffn",
+              "dtype": "UINT8",
+              "numel": 262144,
+              "weight_sqnr_db": 37.26,
+              "dynamic_range_db": 42.73,
+              "excess_kurtosis": 0.3758
+            }
+          ],
+          "quant_strategy": "selective_int8_svtr_lcnet"
+        }
+      }
+    }
+  },
+  "elapsed_s": 287.075
+}

@@ -1,0 +1,16 @@
+\section{Cross-Platform Edge Architecture and Turnkey Offline Applications}
+\label{sec:edge_apps}
+Shipping compact neural weights is only half of edge deployment; runtime packaging, security, and browser threading constraints often break real-world adoption. Shobdo v1.0 enforces a unified deployment contract across five platforms:
+
+\begin{itemize}
+  \item \textbf{Zero-Backend Browser Studio Pro PWA:} Static GitHub Pages hosting cannot set COOP/COEP headers required for \texttt{SharedArrayBuffer}. Studio Pro therefore defaults deterministically to single-threaded WASM-SIMD (\texttt{numThreads=1}) with automatic capability-probed WebGPU acceleration, a two-lane ES-module Web Worker topology (\texttt{Lane A}: Voice + Ear; \texttt{Lane B}: Sense + Read), \texttt{AudioWorklet} streaming audio ring buffers, and an offline Service Worker (\texttt{web/sw.js}). Every ONNX shard passes fail-closed \texttt{crypto.subtle} SHA-256 verification against \texttt{web/models/manifest.v2.json} before \texttt{InferenceSession.create}, and all dynamic OCR/model outputs render strictly via \texttt{textContent} under Content Security Policy and SHA-384 Subresource Integrity.
+  \item \textbf{Zero-Dependency Python SDK and OpenAI-Compatible Local Server:} The core \texttt{shobdo==1.0.0} wheel declares zero third-party runtime dependencies for phonology and normalization, isolating \texttt{numpy}/\texttt{onnxruntime} into optional \texttt{[onnx]} extras. A stdlib local HTTP server (\texttt{shobdo serve}, bound to \texttt{127.0.0.1:8080} with a strict 25 MB \texttt{HTTP 413} payload cap) exposes OpenAI-compatible \texttt{/v1/audio/speech}, \texttt{/v1/audio/transcriptions}, \texttt{/v1/sense}, and \texttt{/v1/ocr} endpoints.
+  \item \textbf{TypeScript, Android/Kotlin, and Five Offline Bangla Apps:} Strict TypeScript workspaces (\texttt{@shobdo/phonology}, \texttt{@shobdo/web}, \texttt{@shobdo/node}) and an Android/Kotlin SDK (\texttt{android/shobdo-android/}, targeting \texttt{Rambler-Bangla} via \texttt{rambler\_manifest.v2.json}) share golden parity vectors (\texttt{tests/fixtures/parity\_v2.json}). Five turnkey offline web apps (Dialect Translator, Audiobook Narrator, Banglish IME Sandbox, Voice Typing, and High-Contrast Accessibility Reader) plus two offline Manifest V3 browser extensions demonstrate immediate end-user utility.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Measured cross-family ONNX edge footprint (strictly \textless{}30 MB/file) and single-threaded CPU execution speed.}
+\label{tab:edge_footprint}
+\input{generated/tables/tab_edge_footprint}
+\end{table}

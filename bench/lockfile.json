@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "files": {
+    "schemas/symbols.json": "13611e46b29393edfd1413c1254f14b29fa42e469854103da9f04b90f9c1840f",
+    "eval/frozen_blocklist.json": "20a386d626ad9a4b1e3ea50e44a520547d7f0f718ce3cdfb0e5d76ea53a00b5f",
+    "shobdo/rules/phonology_v2.json": "f30ce1fde3e363599cd31943e879bfce6567c2901026a235ed7719339acc0fea",
+    "tests/fixtures/ear_mel_golden.bin": "b001a2c3b2b737ec42b7fbac020ddacddb4e04b3c3bafe8f70aeeca8a7108332",
+    "tests/fixtures/read_canvas_golden.bin": "fbdfec381365f28f0965a6a308f44aa8b8e77a7c6db3863a6c7c368e2023e1cc"
+  }
+}

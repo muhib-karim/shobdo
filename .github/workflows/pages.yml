@@ -22,6 +22,52 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Enforce fail-closed <400 MB site budget and <30 MB single-file shard cap
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          MAX_SITE_BYTES = 400_000_000
+          MAX_SHARD_BYTES = 30_000_000
+
+          web = Path("web")
+          if not web.is_dir():
+              raise SystemExit("Missing web/ directory for GitHub Pages deploy.")
+
+          files = [p for p in sorted(web.rglob("*")) if p.is_file()]
+          if not files:
+              raise SystemExit("web/ contains no files.")
+
+          total = 0
+          largest_name = ""
+          largest_bytes = 0
+          for p in files:
+              sz = p.stat().st_size
+              total += sz
+              if sz > largest_bytes:
+                  largest_bytes = sz
+                  largest_name = str(p)
+              if sz >= MAX_SHARD_BYTES:
+                  raise SystemExit(
+                      f"Single-file shard gate FAILED: {p} ({sz:,} B) >= {MAX_SHARD_BYTES:,} B (30 MB)"
+                  )
+
+          if total >= MAX_SITE_BYTES:
+              raise SystemExit(
+                  f"Site size gate FAILED: staged web/ is {total:,} B >= {MAX_SITE_BYTES:,} B (400 MB)"
+              )
+
+          manifest = web / "models" / "manifest.v2.json"
+          if not manifest.is_file():
+              raise SystemExit("Missing web/models/manifest.v2.json")
+          json.loads(manifest.read_text(encoding="utf-8"))
+
+          print(
+              f"Pages gates PASSED: files={len(files)}, web={total / 1e6:.2f} MB (<400 MB), "
+              f"largest={largest_name} ({largest_bytes / 1e6:.2f} MB <30 MB)"
+          )
+          PY
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
