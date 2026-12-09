@@ -260,17 +260,17 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 | SUBAK.KO (`bn-BD` studio) | 450 / 200 | 8.46% | 8.03% | 8.13% | **7.71%** | 20.83% | 0.0274 |
 | FLEURS-bn (Zero-Shot OOD) | 400 / 200 | 31.26% | 30.66% | 30.78% | **30.18%** | 62.86% | 0.0258 |
 
-### 4.4 Shobdo Read v2.1 (`DBNet-Lite` + `SVTR-LCNet` Bangla OCR)
+### 4.4 Shobdo Read v2.2 (`DBNet-Lite` + `SVTR-LCNet` Bangla OCR)
 
-- **Artifact & Runtime (`Tesla T4`):** Detector `375,313` params (val IoU `0.9126`), Recognizer `2,712,108` params (`0` SGM nodes in ONNX), Total INT8 **`6.19 MB`**, **`154.59 ms`** per 10-line page (det `44.99 ms` + 10-line rec `109.6 ms`).
+- **Artifact & Runtime (`NVIDIA L4`):** Detector `375,313` params (val IoU `0.9126`), Recognizer `2,712,108` params (`0` SGM nodes in ONNX), Total INT8 **`6.19 MB`**, **`131.1 ms`** per 10-line page (det `32.1 ms` + 10-line rec `99.0 ms`).
 
 | Held-Out OCR Split | Items | FP32 CER (↓) | INT8 CER (↓) | INT8 Exact (↑) | Shobdo 1T/Line | Tesseract 5 `ben` CER (↓) | Tesseract/Line |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| UI Screenshots | 300 | 1.68% | **1.75%** | 71.33% | 11.72 ms | 16.2% | 84.49 ms |
-| Printed Multi-Font | 300 | 2.01% | **2.02%** | 68.67% | 10.96 ms | 12.85% | 93.16 ms |
-| Wild Camera Printed | 200 | 7.23% | **7.33%** | 36.0% | 11.26 ms | 21.02% | 95.32 ms |
-| Bengali OCR Synthetic Test | 400 | 4.11% | **4.14%** | 78.25% | 4.89 ms | 50.08% | 53.46 ms |
-| BN-HTRd Real Handwritten | 221 | 19.84% | **19.89%** | 0.0% | 14.97 ms | 60.48% | 166.41 ms |
+| UI Screenshots | 300 | 1.54% | **1.57%** | 75.33% | 10.39 ms | 17.95% | 37.8 ms |
+| Printed Multi-Font | 300 | 1.87% | **1.87%** | 70.0% | 9.9 ms | 14.91% | 39.08 ms |
+| Wild Camera Printed | 200 | 3.93% | **3.96%** | 52.0% | 9.93 ms | 21.69% | 41.64 ms |
+| Bengali OCR Synthetic Test | 400 | 3.47% | **3.47%** | 82.5% | 4.42 ms | 50.08% | 30.87 ms |
+| BN-HTRd Real Handwritten | 321 | 15.87% | **16.02%** | 0.62% | 12.46 ms | 60.48% | 66.22 ms |
 
 ### 4.5 Wave C Zero-Shot & Cross-Modal Repair Evaluation
 
@@ -288,9 +288,9 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 | :---: | :--- | :---: | :--- |
 | **1** | `phonology_and_normalization` | `ok` | 12/12 Phonology v2 probes · 3/3 10-stage `shobdo_norm` probes |
 | **2** | `tts_quality_and_safe_int8` | `ok` | Align `75.83% -> 78.75%` · Pro Safe-INT8 `9.95 MB` **`5.0%` PER** · Lite `9.13 MB` **`6.02%` PER** (vs Human `10.54%`) |
-| **3** | `asr_streaming_ear` | `ok` | `23.31 MB` INT8 (`1.01 MB` cache, `9.33 ms`/chunk, `0.0296` RTF) · Beam-8 CER IndicTTS **`9.49%`**, SUBAK **`10.9%`** |
+| **3** | `asr_streaming_ear` | `ok` | `23.31 MB` INT8 (`1.01 MB` cache, `8.66 ms`/chunk, `0.0274` RTF) · Beam-8 CER IndicTTS **`7.76%`**, SUBAK **`7.71%`** |
 | **4** | `sense_multitask_and_dialects` | `ok` | Loop-2 Region ID **`85.73%`** · Vashantor Region ID **`86.0%`** · `<punct>` **`2.32%`** CER |
-| **5** | `ocr_bangla_read` | `ok` | `6.19 MB` INT8 (`154.59 ms`/10-line page) · UI **`1.75%`**, Printed **`2.02%`**, Handwritten **`19.89%`** |
+| **5** | `ocr_bangla_read` | `ok` | `6.19 MB` INT8 (`131.1 ms`/10-line page) · UI **`1.57%`**, Printed **`1.87%`**, Handwritten **`16.02%`** |
 | **6** | `speech_to_speech_chain` | `ok` | 5/5 `route_to_sense_mode` probes · `8.44 ms` Ear chunk + `80.57 MB` combined 3-model INT8 |
 | **7** | `image_to_speech_chain` | `ok` | Confidence + NFC gate + 16 MP guard verified · `164.41 ms`/page · `15.32 MB` Read+Voice INT8 |
 | **8** | `edge_quant_and_size_caps` | `ok` | `all_shards_under_30mb: true` · Max shard **`26.97 MB < 30 MB`** · `0` `ConvInteger` ops across all 7 ONNX files |
@@ -300,11 +300,11 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 | Track | Best Exp | Primary Metric | Value | ONNX Size | Status | Finding |
 | :--- | :--- | :--- | ---: | ---: | :---: | :--- |
 | `ear` | `EXP-EAR-009` | `subakko_stream_int8_cer_pct` | **6.40** | 24.22 MB | **KEEP** | Ear v1.4 + 889.2KB Modified Kneser-Ney 3-gram LM (shobdo-ear-kn3-lm.json.gz, 207,071 clean-room Bangla sentences from BanglaPRCorpus+BanglaGEC+SUBAK.KO+IndicTTS, 0 leakage after scrubbing 15,130 exact + 11,287 MinHash near-dups, lw=0.20 wb=0.15): strictly improved BOTH CER and WER across all 3 held-out splits at <0.51ms/utt: SUBAK.KO 6.67%->6.40% CER / 18.31%->16.95% WER (-1.36pp, p=0.001), IndicTTS 6.79%->6.22% CER (-0.57pp, p=0.001) / 35.36%->34.09% WER (p=0.016), and zero-shot FLEURS-bn 30.83%->30.73% CER / 62.28%->61.35% WER (-0.93pp, p=0.003) |
-| `read` | `EXP-READ-004` | `printed_int8_cer_pct` | **2.02** | 6.19 MB | **KEEP** | Lean num_global=2 (6.19MB, 0 SGM, 0 ConvInteger) + Wild-Document Camera Aug (skew/shadow/defocus/grain/stroke) + exact-valley BN-HTRd + 3-Stage Cosine Warm-Restart Curriculum (11718 steps) set new Printed CER record (2.14%->2.02%, +0.01pp INT8 drift), cut page latency to 154.59ms, and beat Tesseract on Wild Camera by -13.69pp (7.33% vs 21.02%) |
+| `read` | `EXP-READ-005` | `printed_int8_cer_pct` | **1.87** | 6.19 MB | **KEEP** | Read v2.2 NVIDIA L4 Conjunct Frontier (6.19MB, 0 SGM, 0 ConvInteger, 22k-step 3-stage curriculum + Bengali U+09CD 2x conjunct oversampling 3414->6178 HTRD lines + enhanced Wild-Document JPEG/perspective aug + Tail SWA k=6): shattered all 5 OCR benchmarks simultaneously with 0.00pp INT8 drift on Printed (1.87% vs 2.02%) and SynTest (3.47% vs 4.14%), UI 1.57% (vs 1.75%), Wild Camera 3.96% (-3.37pp / -46% rel vs 7.33%, -17.73pp vs Tesseract 21.69%), and real handwritten BN-HTRd 16.02% (-3.87pp vs 19.89%, -44.46pp vs Tesseract 60.48%) at 131.10ms/10-line page (-23.5ms) |
 | `sense` | `EXP-SENSE-000` | `vashantor_cer_pct` | **10.67** | 38.68 MB | **BASELINE** | Shobdo Sense v0.3 4-mode looped INT8 baseline |
 | `voice` | `EXP-VOICE-001b` | `bangla_asr_per_pct` | **5.00** | 9.95 MB | **KEEP** | Untruncated (max_new_tokens=440, N=160) Dual-ASR audit of trained Voice v2.0 Safe-INT8 models confirms Pro-A (5.00% PER, bd_female 3.17%) and Lite (6.02% PER) beat human studio speech (10.54%) across all 4 bn-IN & bn-BD voices |
 
-_Total logged experiments: `24` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md) and [`docs/RESEARCH_ATLAS.md`](RESEARCH_ATLAS.md))._
+_Total logged experiments: `25` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md) and [`docs/RESEARCH_ATLAS.md`](RESEARCH_ATLAS.md))._
 
 ### 4.8 Cross-Modal Calibration, Deep Mechanistic Audit, Statistical Rigor & Red-Team (`Shobdo-Bench v2.0`)
 
@@ -324,7 +324,7 @@ _Total logged experiments: `24` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_L
 | :--- | :--- | :--- |
 | **Cross-Modal Calibration** (`EXP-CHAIN-001`) | `140` live grid cells (`35` x `4` splits, `N=700`) | Optimal `(tau=0.60, rho=0.08)` recovers **`-3.93 pp`** mean CER vs unconditional (`p=0.001` all 4 splits; up to **`6.62x`** faster) |
 | **Deep Mechanistic & Scaling** (`EXP-INTERP-001`) | `7/7` ONNX (`96.71 MB`, `0` `ConvInteger`) | Voice DSP peaks at **`137.1 dB`** (`2.85x` above `48.16 dB` INT8 ceiling); Keys compress **`18.89 -> 8.23`** vs Values expand **`9.29 -> 29.11`** (`3.13x`); `1T` CPU edge sweet spot |
-| **Statistical Audit** (`statistical_audit_v1.json`) | Exact `2^10` perm + Wilson 95% CIs + Holm-Bonferroni | INT8 vs FP32 mean drift **`+0.029 pp`** (`p=0.5000`, max `0.28 pp`); Read vs Tess `p_holm=1.71e-15`; **`6/6`** (`100%`) Pareto frontier |
+| **Statistical Audit** (`statistical_audit_v1.json`) | Exact `2^10` perm + Wilson 95% CIs + Holm-Bonferroni | INT8 vs FP32 mean drift **`+0.031 pp`** (`p=0.4766`, max `0.28 pp`); Read vs Tess `p_holm=5.40e-19`; **`6/6`** (`100%`) Pareto frontier |
 | **10-Category Adversarial Red-Team** (`redteam_audit_v1.json`) | **`119/119` live ONNX (`0` advisories)** | **`98/98` (`100%`)** across all 9 functional & live-ONNX attack classes + **`21/21` (`100%`)** shipped v2 ONNX/sidecar/blocklist checks (`107/107` pure-Python CI) |
 | **`Shobdo-Bench v2.0` & `shobdo doctor`** | `10/10` axes (`--suite v2 --axis all`) + `~350 ms` CLI doctor | `ONNX 7/7` SHA-256 + `<30 MB` + `0 ConvInteger` + `6/6` sidecars + `5/5` linguistic/guardrail probes verified in one command |
 

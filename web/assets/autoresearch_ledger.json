@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 24,
+  "total_experiments": 25,
   "status_counts": {
-    "KEEP": 11,
+    "KEEP": 12,
     "BASELINE": 2,
     "DISCARD": 11,
     "CRASH": 0
@@ -34,25 +34,25 @@
     },
     "read": {
       "track": "read",
-      "total": 4,
+      "total": 5,
       "counts": {
-        "KEEP": 3,
+        "KEEP": 4,
         "BASELINE": 0,
         "DISCARD": 1,
         "CRASH": 0
       },
       "best": {
-        "exp_id": "EXP-READ-004",
+        "exp_id": "EXP-READ-005",
         "track": "read",
-        "commit": "4512d8d",
-        "gpu": "Tesla T4",
-        "budget_s": 3217.4,
+        "commit": "a544cf0",
+        "gpu": "NVIDIA L4",
+        "budget_s": 4492.8,
         "primary_metric": "printed_int8_cer_pct",
-        "primary_val": 2.02,
-        "secondary_summary": "ui_cer=1.75%;syntest_cer=4.14%;bn_htrd_int8=19.89%_vs_tess_60.48%;wild_cam=7.33%_vs_tess_21.02%;int8_delta=+0.01%;page_ms=154.59",
+        "primary_val": 1.87,
+        "secondary_summary": "ui_cer=1.57%(exact=75.33%);syntest_cer=3.47%(exact=82.50%);bn_htrd_int8=16.02%(-3.87pp_vs_tess_60.48%);wild_cam=3.96%(-3.37pp_vs_tess_21.69%,exact=52.0%);int8_delta=0.00%;page_ms=131.10",
         "onnx_mb": 6.19,
         "status": "KEEP",
-        "description": "Lean num_global=2 (6.19MB, 0 SGM, 0 ConvInteger) + Wild-Document Camera Aug (skew/shadow/defocus/grain/stroke) + exact-valley BN-HTRd + 3-Stage Cosine Warm-Restart Curriculum (11718 steps) set new Printed CER record (2.14%->2.02%, +0.01pp INT8 drift), cut page latency to 154.59ms, and beat Tesseract on Wild Camera by -13.69pp (7.33% vs 21.02%)"
+        "description": "Read v2.2 NVIDIA L4 Conjunct Frontier (6.19MB, 0 SGM, 0 ConvInteger, 22k-step 3-stage curriculum + Bengali U+09CD 2x conjunct oversampling 3414->6178 HTRD lines + enhanced Wild-Document JPEG/perspective aug + Tail SWA k=6): shattered all 5 OCR benchmarks simultaneously with 0.00pp INT8 drift on Printed (1.87% vs 2.02%) and SynTest (3.47% vs 4.14%), UI 1.57% (vs 1.75%), Wild Camera 3.96% (-3.37pp / -46% rel vs 7.33%, -17.73pp vs Tesseract 21.69%), and real handwritten BN-HTRd 16.02% (-3.87pp vs 19.89%, -44.46pp vs Tesseract 60.48%) at 131.10ms/10-line page (-23.5ms)"
       }
     },
     "sense": {
@@ -414,6 +414,19 @@
       "onnx_mb": 9.95,
       "status": "DISCARD",
       "description": "NVIDIA L4 extended 190m frontier (13,788 Lite / 13,143 Pro steps, 14 FP32-protected DSP/FiLM/prosody nodes, RFC-3629 UTF-8 decoding with 0 U+FFFD chars, 0 leakage) shattered Lite records (5.22% FP32 / 5.68% Safe-INT8 at 45.3x RT vs 6.02% / 42.0x) and hit record 0.671 st F0 error (2.17x vs v2.0), but deeper GAN training widened dynamic-INT8 drift (+0.61/+0.56pp > 0.15pp gate) and Pro Safe-INT8 (6.17%, bd_female 8.19%) trailed 5.00% frontier; preserve EXP-VOICE-001b frontier"
+    },
+    {
+      "exp_id": "EXP-READ-005",
+      "track": "read",
+      "commit": "a544cf0",
+      "gpu": "NVIDIA L4",
+      "budget_s": 4492.8,
+      "primary_metric": "printed_int8_cer_pct",
+      "primary_val": 1.87,
+      "secondary_summary": "ui_cer=1.57%(exact=75.33%);syntest_cer=3.47%(exact=82.50%);bn_htrd_int8=16.02%(-3.87pp_vs_tess_60.48%);wild_cam=3.96%(-3.37pp_vs_tess_21.69%,exact=52.0%);int8_delta=0.00%;page_ms=131.10",
+      "onnx_mb": 6.19,
+      "status": "KEEP",
+      "description": "Read v2.2 NVIDIA L4 Conjunct Frontier (6.19MB, 0 SGM, 0 ConvInteger, 22k-step 3-stage curriculum + Bengali U+09CD 2x conjunct oversampling 3414->6178 HTRD lines + enhanced Wild-Document JPEG/perspective aug + Tail SWA k=6): shattered all 5 OCR benchmarks simultaneously with 0.00pp INT8 drift on Printed (1.87% vs 2.02%) and SynTest (3.47% vs 4.14%), UI 1.57% (vs 1.75%), Wild Camera 3.96% (-3.37pp / -46% rel vs 7.33%, -17.73pp vs Tesseract 21.69%), and real handwritten BN-HTRd 16.02% (-3.87pp vs 19.89%, -44.46pp vs Tesseract 60.48%) at 131.10ms/10-line page (-23.5ms)"
     }
   ]
 }

@@ -1044,7 +1044,7 @@
       "passed_cases": 21,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 265.24,
+      "elapsed_ms": 264.59,
       "advisories": [],
       "cases": [
         {
@@ -1097,7 +1097,7 @@
           "attack_class": "sidecar_sha256_and_size",
           "input_preview": "shobdo-read-meta.json",
           "expected_invariant": "Exact bytes & SHA-256 match manifest.v2.json",
-          "observed": "bytes=2181 size_ok=True sha_ok=True",
+          "observed": "bytes=2214 size_ok=True sha_ok=True",
           "passed": true,
           "advisory": null
         },
@@ -1275,9 +1275,9 @@
             "sgm_node_count": 0
           },
           "shobdo-read-rec-int8.onnx": {
-            "bytes": 4688968,
+            "bytes": 4688969,
             "mb": 4.69,
-            "sha256_prefix": "25ff545e23956b6f",
+            "sha256_prefix": "79b642540b5da74a",
             "graph_found": true,
             "op_count": 341,
             "conv_integer_count": 0,

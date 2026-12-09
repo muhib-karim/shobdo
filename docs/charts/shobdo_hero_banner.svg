@@ -182,13 +182,13 @@
   <circle cx="908.0" cy="246.0" r="10.0" fill="#60A5FA" opacity="0.16"/>
   <circle cx="908.0" cy="246.0" r="6.4" fill="#60A5FA" opacity="0.30"/>
   <circle cx="908.0" cy="246.0" r="4.0" fill="#60A5FA" stroke="#0D1629" stroke-width="1.4"/>
-  <text x="920.0" y="250.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="12" font-weight="800" letter-spacing="0.6" fill="#60A5FA">READ v2.1</text>
+  <text x="920.0" y="250.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="12" font-weight="800" letter-spacing="0.6" fill="#60A5FA">READ v2.2</text>
   <rect x="1070.0" y="235.0" width="74.0" height="21.0" rx="10.5" fill="#3B82F6" opacity="0.22"/>
   <rect x="1070.0" y="235.0" width="74.0" height="21.0" rx="10.5" fill="none" stroke="#60A5FA" stroke-width="1" opacity="0.80"/>
   <text x="1107.0" y="249.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="700" fill="#F8FAFC">6.19 MB</text>
-  <text x="906.0" y="294.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="27" font-weight="800" fill="#F8FAFC">2.02%</text>
+  <text x="906.0" y="294.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="27" font-weight="800" fill="#F8FAFC">1.87%</text>
   <text x="998.0" y="292.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#60A5FA">Print CER</text>
   <line x1="906.0" y1="307.0" x2="1140.0" y2="307.0" stroke="#23324D" stroke-width="0.9"/>
-  <text x="906.0" y="326.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.6" font-weight="600" fill="#CBD5E1">1.75% UI · 19.89% Hand (-40.6 pp)</text>
-  <text x="906.0" y="344.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" fill="#94A3B8">154.6 ms/10-line pg · 0 SGM</text>
+  <text x="906.0" y="326.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.6" font-weight="600" fill="#CBD5E1">1.57% UI · 16.02% Hand (-44.5 pp)</text>
+  <text x="906.0" y="344.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" fill="#94A3B8">131.1 ms/10-line pg · 0 SGM</text>
 </svg>

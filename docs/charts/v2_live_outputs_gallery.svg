@@ -189,16 +189,16 @@
   <rect x="590.0" y="356.0" width="546.0" height="254.0" rx="12" fill="#141C2E" stroke="#24334F" stroke-width="1.1" opacity="0.92"/>
   <line x1="602.0" y1="357.0" x2="1124.0" y2="357.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.09"/>
   <rect x="604.0" y="356.0" width="96.0" height="3.0" rx="1.5" fill="#3B82F6" opacity="0.96"/>
-  <text x="606.0" y="380.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="800" fill="#F8FAFC">Read v2.1</text>
+  <text x="606.0" y="380.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="800" fill="#F8FAFC">Read v2.2</text>
   <rect x="690.0" y="366.5" width="74.0" height="20.0" rx="10" fill="#3B82F6" opacity="0.20"/>
   <rect x="690.0" y="366.5" width="74.0" height="20.0" rx="10" fill="none" stroke="#60A5FA" stroke-width="1" opacity="0.82"/>
   <text x="727.0" y="380.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" font-weight="700" fill="#93C5FD">6.19 MB</text>
   <rect x="770.0" y="366.5" width="122.0" height="20.0" rx="10" fill="#10B981" opacity="0.20"/>
   <rect x="770.0" y="366.5" width="122.0" height="20.0" rx="10" fill="none" stroke="#34D399" stroke-width="1" opacity="0.82"/>
-  <text x="831.0" y="380.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#6EE7B7">2.02% Printed</text>
+  <text x="831.0" y="380.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#6EE7B7">1.87% Printed</text>
   <rect x="898.0" y="366.5" width="222.0" height="20.0" rx="10" fill="#06B6D4" opacity="0.20"/>
   <rect x="898.0" y="366.5" width="222.0" height="20.0" rx="10" fill="none" stroke="#22D3EE" stroke-width="1" opacity="0.82"/>
-  <text x="1009.0" y="380.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.4" font-weight="700" fill="#67E8F9">7.33% Wild vs Tess 21.02%</text>
+  <text x="1009.0" y="380.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.4" font-weight="700" fill="#67E8F9">3.96% Wild vs Tess 21.69%</text>
   <rect x="604.0" y="395.0" width="518.0" height="42.5" rx="7.5" fill="#0D1526" stroke="#24334F" stroke-width="0.9"/>
   <rect x="612.0" y="400.0" width="74.0" height="17.0" rx="8.5" fill="#10B981" opacity="0.20"/>
   <rect x="612.0" y="400.0" width="74.0" height="17.0" rx="8.5" fill="none" stroke="#34D399" stroke-width="1" opacity="0.82"/>
@@ -247,7 +247,7 @@
   <rect x="1044.0" y="547.0" width="70.0" height="20.5" rx="10.25" fill="#10B981" opacity="0.20"/>
   <rect x="1044.0" y="547.0" width="70.0" height="20.5" rx="10.25" fill="none" stroke="#34D399" stroke-width="1" opacity="0.82"/>
   <text x="1079.0" y="561.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.4" font-weight="700" fill="#6EE7B7">conf 0.99</text>
-  <text x="606.0" y="600.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" fill="#94A3B8">BN-HTRd 19.89% (Tess 60.48%) | 10-line page 154.6 ms 1T | 0 ConvInteger</text>
+  <text x="606.0" y="600.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" fill="#94A3B8">BN-HTRd 16.02% (Tess 60.48%) | 10-line page 131.1 ms 1T | 0 ConvInteger</text>
   <text x="24.0" y="628.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9.1" fill="#64748B">Source: results/telemetry/live_showcase_v1.json + committed telemetry</text>
   <text x="1136.0" y="628.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9.1" fill="#64748B">Auto-prefers results/telemetry/live_showcase_v1.json when present | 100% live ONNX INT8 outputs</text>
 </svg>

@@ -3,7 +3,7 @@
   "models_dir": "web/models",
   "shards_count": 7,
   "summary": {
-    "total_onnx_bytes": 96710445,
+    "total_onnx_bytes": 96710446,
     "total_onnx_mb": 96.71,
     "theoretical_fp32_mb": 321.52,
     "suite_compression_ratio_x": 3.32,
@@ -903,7 +903,7 @@
       "file": "shobdo-read-rec-int8.onnx",
       "family": "read",
       "label": "Read v2.1 Rec",
-      "sha256": "25ff545e23956b6f8e22896f2af8a742ffa8938afc20185f2874dad1df806c6e",
+      "sha256": "79b642540b5da74a0ac39317363162976df8af7785beb37677c0ebf6fdab5457",
       "ir_version": 8,
       "producer": "onnx.quantize",
       "opsets": [
@@ -912,7 +912,7 @@
           "version": 17
         }
       ],
-      "file_bytes": 4688968,
+      "file_bytes": 4688969,
       "file_mb": 4.69,
       "under_30mb_cap": true,
       "graph_inputs": 1,
@@ -926,7 +926,7 @@
       "fp32_params": 752713,
       "quant_param_coverage_pct": 68.29,
       "bytes_breakdown": {
-        "int8_uint8": 1621004,
+        "int8_uint8": 1621005,
         "fp32": 3010852,
         "fp16_bf16": 0,
         "int32_int64": 0,

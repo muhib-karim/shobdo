@@ -5,7 +5,7 @@
   "ear_fc22_int8_mb": 23.31,
   "ear_cpu_1t_rtf": 0.0274,
   "read_total_int8_mb": 6.19,
-  "read_10line_page_ms": 154.59,
+  "read_10line_page_ms": 131.1,
   "all_shards_under_30mb": true,
   "max_shard_bytes": 26973260,
   "voice_v2_lite_safe_int8_mb": 9.13,

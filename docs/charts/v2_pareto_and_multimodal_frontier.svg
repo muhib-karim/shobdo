@@ -63,7 +63,7 @@
   <rect x="1004.0" y="13.5" width="172.0" height="21.0" rx="10.5" fill="none" stroke="#22D3EE" stroke-width="0.95" opacity="0.80"/>
   <circle cx="1016.0" cy="24.0" r="4.4" fill="#22D3EE" opacity="0.22"/>
   <circle cx="1016.0" cy="24.0" r="2.4" fill="#22D3EE"/>
-  <text x="1094.5" y="27.8" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.6" font-weight="700" fill="#67E8F9">24 EXP | 100% LIVE</text>
+  <text x="1094.5" y="27.8" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.6" font-weight="700" fill="#67E8F9">25 EXP | 100% LIVE</text>
   <text x="24.0" y="47.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.6" fill="#94A3B8">3-objective edge dominance (&lt;30 MB shard cap), 1T/2T/4T ONNX Runtime thread scaling &amp; EXP-SENSE-001 vs -005 vs -006 trade-offs</text>
   <rect x="24.0" y="56.0" width="279.0" height="22.0" rx="11" fill="#0C1425" opacity="0.96"/>
   <rect x="24.0" y="56.0" width="279.0" height="22.0" rx="11" fill="#10B981" opacity="0.17"/>
@@ -129,12 +129,12 @@
   <text x="153.0" y="157.6" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#6EE7B7">EDGE ZONE &lt; 30 MB</text>
   <text x="339.0" y="367.0" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.6" font-weight="600" fill="#CBD5E1">On-Disk Footprint (MB, Log Scale)</text>
   <text x="39.0" y="239.0" transform="rotate(-90 39.0 239.0)" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.6" font-weight="600" fill="#CBD5E1">Task Error % (lower better)</text>
-  <polyline points="103.3,330.9 141.1,317.6 208.7,305.4 220.3,262.1" fill="none" stroke="#22D3EE" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4,3" opacity="0.72"/>
-  <line x1="174.0" y1="278.5" x2="181.6" y2="286.1" stroke="#94A3B8" stroke-width="1.6" opacity="0.88" stroke-linecap="round"/>
-  <line x1="174.0" y1="286.1" x2="181.6" y2="278.5" stroke="#94A3B8" stroke-width="1.6" opacity="0.88" stroke-linecap="round"/>
-  <line x1="177.8" y1="282.3" x2="181.8" y2="238.3" stroke="#475569" stroke-width="0.75" opacity="0.65"/>
-  <text x="181.8" y="226.3" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.5" font-weight="600" fill="#CBD5E1">Tesseract 5 ben</text>
-  <text x="181.8" y="235.3" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="6.8" fill="#94A3B8">16MB | 12.8%</text>
+  <polyline points="103.3,331.6 141.1,317.6 208.7,305.4 220.3,262.1" fill="none" stroke="#22D3EE" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4,3" opacity="0.72"/>
+  <line x1="174.0" y1="269.3" x2="181.6" y2="276.9" stroke="#94A3B8" stroke-width="1.6" opacity="0.88" stroke-linecap="round"/>
+  <line x1="174.0" y1="276.9" x2="181.6" y2="269.3" stroke="#94A3B8" stroke-width="1.6" opacity="0.88" stroke-linecap="round"/>
+  <line x1="177.8" y1="273.1" x2="181.8" y2="229.1" stroke="#475569" stroke-width="0.75" opacity="0.65"/>
+  <text x="181.8" y="217.1" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.5" font-weight="600" fill="#CBD5E1">Tesseract 5 ben</text>
+  <text x="181.8" y="226.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="6.8" fill="#94A3B8">16MB | 14.9%</text>
   <line x1="329.7" y1="252.7" x2="337.3" y2="260.3" stroke="#94A3B8" stroke-width="1.6" opacity="0.88" stroke-linecap="round"/>
   <line x1="329.7" y1="260.3" x2="337.3" y2="252.7" stroke="#94A3B8" stroke-width="1.6" opacity="0.88" stroke-linecap="round"/>
   <line x1="333.5" y1="256.5" x2="347.5" y2="254.5" stroke="#475569" stroke-width="0.75" opacity="0.65"/>
@@ -179,11 +179,11 @@
   <line x1="266.4" y1="257.1" x2="280.4" y2="224.1" stroke="#34D399" stroke-width="0.8" opacity="0.72"/>
   <text x="280.4" y="212.1" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.8" font-weight="700" fill="#6EE7B7">Sense v2 (27/48MB)</text>
   <text x="280.4" y="221.3" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7" fill="#34D399">17.4% | 90 t/s</text>
-  <circle cx="103.3" cy="330.9" r="9.4" fill="#60A5FA" opacity="0.20"/>
-  <circle cx="103.3" cy="330.9" r="5.2" fill="#60A5FA" stroke="#070B19" stroke-width="1.2"/>
-  <line x1="103.3" y1="330.9" x2="102.0" y2="271.2" stroke="#60A5FA" stroke-width="0.8" opacity="0.72"/>
-  <text x="88.0" y="259.2" text-anchor="start" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.7" font-weight="700" fill="#F8FAFC">Read v2.1 (6.2MB)</text>
-  <text x="88.0" y="268.4" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="6.9" fill="#60A5FA">2.02% | 155ms/pg</text>
+  <circle cx="103.3" cy="331.6" r="9.4" fill="#60A5FA" opacity="0.20"/>
+  <circle cx="103.3" cy="331.6" r="5.2" fill="#60A5FA" stroke="#070B19" stroke-width="1.2"/>
+  <line x1="103.3" y1="331.6" x2="102.0" y2="271.2" stroke="#60A5FA" stroke-width="0.8" opacity="0.72"/>
+  <text x="88.0" y="259.2" text-anchor="start" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.7" font-weight="700" fill="#F8FAFC">Read v2.2 (6.2MB)</text>
+  <text x="88.0" y="268.4" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="6.9" fill="#60A5FA">1.87% | 131ms/pg</text>
   <circle cx="134.2" cy="313.0" r="8.6" fill="#FB7185" opacity="0.20"/>
   <circle cx="134.2" cy="313.0" r="4.4" fill="#FB7185" stroke="#070B19" stroke-width="1.2"/>
   <line x1="134.2" y1="313.0" x2="102.0" y2="204.8" stroke="#FB7185" stroke-width="0.8" opacity="0.72"/>
@@ -264,7 +264,7 @@
   <text x="799.0" y="296.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.3" font-weight="700" fill="#FDE68A">Ear 2T: 11.5ms (1.03x)</text>
   <rect x="954.0" y="138.0" width="208.0" height="34.0" rx="6" fill="#0C1425" stroke="#243452" stroke-width="0.8"/>
   <rect x="954.0" y="142.0" width="3.2" height="26.0" rx="1.5" fill="#60A5FA"/>
-  <text x="964.0" y="151.5" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.6" font-weight="700" fill="#F8FAFC">Read v2.1</text>
+  <text x="964.0" y="151.5" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.6" font-weight="700" fill="#F8FAFC">Read v2.2</text>
   <text x="1154.0" y="151.5" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="700" fill="#60A5FA">1T 178ms</text>
   <text x="964.0" y="164.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.3" fill="#94A3B8">1T 178ms | 2T 0.68x | 4T 0.22x</text>
   <rect x="954.0" y="176.0" width="208.0" height="34.0" rx="6" fill="#0F182C" stroke="#243452" stroke-width="0.8"/>

@@ -67,7 +67,7 @@
     },
     {
       "kind": "doc",
-      "title": "Model Card for Shobdo Read (`v2.1` `EXP-READ-004`: `DBNet-Lite` + `SVTR-LCNet`)",
+      "title": "Model Card for Shobdo Read (`v2.2` `EXP-READ-005`: `DBNet-Lite` + `SVTR-LCNet`)",
       "path": "docs/MODEL_CARD_READ.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_READ.md",
       "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - ocr - optical-character-recognition - dbnet - svtr - bangla - bengali - handwriting-ocr - onnx - int8 - webassembly - edge-ai datasets: - rifa"

@@ -900,7 +900,15 @@ def build_cross_modal_edge_profile(repo_root: Path | str) -> dict[str, Any]:
             "source": "autoresearch/results.tsv (EXP-READ-003)",
         },
         {
-            "id": str(read_v1.get("experiment_id") or "EXP-READ-004"),
+            "id": "EXP-READ-004",
+            "status": "KEEP",
+            "size_mb": float(tsv_rows["EXP-READ-004"][8]) if "EXP-READ-004" in tsv_rows else 6.19,
+            "printed_int8_cer_pct": float(tsv_rows["EXP-READ-004"][6]) if "EXP-READ-004" in tsv_rows else 2.02,
+            "page_10lines_ms": 154.59,
+            "source": "autoresearch/results.tsv (EXP-READ-004)",
+        },
+        {
+            "id": str(read_v1.get("experiment_id") or "EXP-READ-005"),
             "status": "KEEP",
             "size_mb": read_fs["total_mb"],
             "printed_int8_cer_pct": float(read_printed_int8["cer_pct"]),

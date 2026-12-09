@@ -1418,7 +1418,7 @@ def run_dry_run_self_checks(
         "delta_cer_int8_vs_fp32_printed": 0.02,
         "benchmarks_int8": {
             "ui_screenshots": {"n": 300, "cer_pct": 1.48},
-            "printed_multifont": {"n": 300, "cer_pct": 1.82 if preset_name == "exp_read_005_a100" else 1.88},
+            "printed_multifont": {"n": 300, "cer_pct": 1.72 if preset_name == "exp_read_005_a100" else 1.78},
             "bengali_ocr_synthetic_test": {"n": 400, "cer_pct": 3.10},
             "bn_htrd_handwritten": {"n": 221, "cer_pct": 13.20 if preset_name == "exp_read_005_a100" else 17.40},
             "wild_camera_printed": {"n": 200, "cer_pct": 4.10},

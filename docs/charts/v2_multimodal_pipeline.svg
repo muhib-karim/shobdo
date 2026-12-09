@@ -126,7 +126,7 @@
   <text x="42.0" y="309.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11" font-weight="800" letter-spacing="0.9" fill="#60A5FA">LANE 2 · DOCUMENT / PHOTO-TO-SPEECH (CONFIDENCE-GATED OCR)</text>
   <rect x="772.0" y="295.0" width="288.0" height="21.0" rx="10.5" fill="#3B82F6" opacity="0.22"/>
   <rect x="772.0" y="295.0" width="288.0" height="21.0" rx="10.5" fill="none" stroke="#3B82F6" stroke-width="1" opacity="0.80"/>
-  <text x="916.0" y="309.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="700" fill="#60A5FA">92% BYPASS · 54.1 ms/LINE · 154.6 ms/PG</text>
+  <text x="916.0" y="309.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.2" font-weight="700" fill="#60A5FA">92% BYPASS · 54.1 ms/LINE · 131.1 ms/PG</text>
   <rect x="40.0" y="324.0" width="112.0" height="86.0" rx="9" fill="#131F38" stroke="#93C5FD" stroke-width="1.25" opacity="0.96"/>
   <rect x="50.0" y="324.0" width="50.4" height="3.0" rx="1.5" fill="#93C5FD"/>
   <text x="51.0" y="345.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800" fill="#93C5FD">Image / Canvas</text>
@@ -138,7 +138,7 @@
   <rect x="174.0" y="324.0" width="148.0" height="86.0" rx="9" fill="#131F38" stroke="#60A5FA" stroke-width="1.25" opacity="0.96"/>
   <rect x="184.0" y="324.0" width="60.0" height="3.0" rx="1.5" fill="#60A5FA"/>
   <text x="185.0" y="345.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800" fill="#60A5FA">DBNet-Lite</text>
-  <text x="185.0" y="363.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">1.51 MB · 45.0 ms</text>
+  <text x="185.0" y="363.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">1.51 MB · 32.1 ms</text>
   <text x="185.0" y="378.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#CBD5E1">Mask IoU 0.913</text>
   <text x="185.0" y="393.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#94A3B8">y=1.9 Kar Unclip</text>
   <line x1="322.0" y1="367.0" x2="340.0" y2="367.0" stroke="#22D3EE" stroke-width="2"/>
@@ -147,8 +147,8 @@
   <rect x="356.0" y="324.0" width="60.0" height="3.0" rx="1.5" fill="#22D3EE"/>
   <text x="357.0" y="345.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800" fill="#22D3EE">SVTR-LCNet</text>
   <text x="357.0" y="363.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">4.69 MB · 0 SGM</text>
-  <text x="357.0" y="378.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#CBD5E1">2.02% Print / 19.89% Hand</text>
-  <text x="357.0" y="393.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#94A3B8">1.75% UI · 188 NFC CTC</text>
+  <text x="357.0" y="378.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#CBD5E1">1.87% Print / 16.02% Hand</text>
+  <text x="357.0" y="393.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#94A3B8">1.57% UI · 188 NFC CTC</text>
   <line x1="542.0" y1="367.0" x2="558.0" y2="367.0" stroke="#34D399" stroke-width="2"/>
   <polygon points="564.0,367.0 556.5,362.8 556.5,371.2" fill="#34D399"/>
   <rect x="564.0" y="324.0" width="156.0" height="86.0" rx="9" fill="#131F38" stroke="#34D399" stroke-width="1.25" opacity="0.96"/>

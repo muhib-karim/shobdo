@@ -328,7 +328,12 @@ class TestLinguisticAnatomySVGChart(unittest.TestCase):
         self.assertIn("Chittagong", svg)
         self.assertIn("Mymensingh", svg)
         self.assertIn("Wh 0%", svg)
-        top_ex_escaped = report["aggregate"]["top_confusions"][0]["examples"][0].replace("->", "-&gt;")
+        exs = [str(e) for e in (report["aggregate"]["top_confusions"][0].get("examples") or []) if str(e).strip()]
+        short_exs = [e for e in exs if len(e) <= 22]
+        chosen_ex = short_exs[0] if short_exs else exs[0]
+        if len(chosen_ex) > 23:
+            chosen_ex = chosen_ex[:20] + "..."
+        top_ex_escaped = chosen_ex.replace("->", "-&gt;")
         self.assertIn(top_ex_escaped, svg)
 
         # Mutate in-memory report to prove 100% dynamic rendering (zero hardcoded telemetry)

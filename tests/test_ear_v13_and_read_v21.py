@@ -356,7 +356,7 @@ class TestReadV21AutoResearch(unittest.TestCase):
             "delta_cer_int8_vs_fp32_printed": 0.01,
             "benchmarks_int8": {
                 "ui_screenshots": {"n": 300, "cer_pct": 1.45},
-                "printed_multifont": {"n": 300, "cer_pct": 1.89},
+                "printed_multifont": {"n": 300, "cer_pct": 1.78},
                 "bengali_ocr_synthetic_test": {"n": 400, "cer_pct": 3.20},
                 "bn_htrd_handwritten": {"n": 221, "cer_pct": 17.50},
                 "wild_camera_printed": {"n": 200, "cer_pct": 4.20},

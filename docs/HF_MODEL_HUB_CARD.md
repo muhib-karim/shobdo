@@ -146,7 +146,7 @@ model-index:
             value: 0.0274
       - task:
           type: image-to-text
-          name: "Bangla Document & Wild-Camera OCR (Read v2.1 EXP-READ-004)"
+          name: "Bangla Document & Wild-Camera OCR (Read v2.2 EXP-READ-005)"
         dataset:
           name: "UI, Multi-Font Printed, Synthetic, Wild Camera & BN-HTRd Handwritten"
           type: Reza2kn/bangla-ocr-double-benchmark
@@ -154,22 +154,22 @@ model-index:
         metrics:
           - name: "UI Screenshots INT8 CER (%)"
             type: cer
-            value: 1.75
+            value: 1.57
           - name: "Printed Multi-Font INT8 CER (%)"
             type: cer
-            value: 2.02
+            value: 1.87
           - name: "Synthetic Bangla OCR INT8 CER (%)"
             type: cer
-            value: 4.14
+            value: 3.47
           - name: "Wild Camera Printed INT8 CER (%)"
             type: cer
-            value: 7.33
+            value: 3.96
           - name: "BN-HTRd Real Handwritten INT8 CER (%)"
             type: cer
-            value: 19.89
+            value: 16.02
           - name: CPU 1T 10-Line Page Latency (ms)
             type: latency_ms
-            value: 154.59
+            value: 131.1
       - task:
           type: other
           name: "Cross-Modal Quantization & Adversarial Red-Team Audit"
@@ -180,10 +180,10 @@ model-index:
         metrics:
           - name: Matched 10-Task INT8 vs FP32 Permutation p-value
             type: p_value
-            value: 0.5
+            value: 0.476562
           - name: Matched 10-Task Mean INT8 minus FP32 Drift (pp)
             type: delta_pp
-            value: 0.029
+            value: 0.031
           - name: "Live ONNX Red-Team Pass Rate (%)"
             type: pass_rate_pct
             value: 100.0
@@ -191,7 +191,7 @@ model-index:
 
 # Shobdo `v1.0.0` - Clean-Room Apache-2.0 Bangla Edge-AI ONNX Suite
 
-**Shobdo `v1.0.0`** is a unified, 100% clean-room **Apache-2.0** four-modality Bangla + Banglish Edge-AI ONNX suite covering **Voice TTS**, **Sense 10-Mode NLP**, **Ear Streaming ASR**, and **Read OCR** in **`7` universal INT8 ONNX shards (`96.71 MB` total; largest shard `26.97 MB < 30.00 MB`)** plus **`6` required metadata sidecars** (`345.80 KB`) + optional `shobdo-ear-lm-v1.json` (`259.27 KB`, `5,501` unigrams / `2,571` bigrams, `-1.01 pp` IndicTTS WER at `0.23 ms/utt`).
+**Shobdo `v1.0.0`** is a unified, 100% clean-room **Apache-2.0** four-modality Bangla + Banglish Edge-AI ONNX suite covering **Voice TTS**, **Sense 10-Mode NLP**, **Ear Streaming ASR**, and **Read OCR** in **`7` universal INT8 ONNX shards (`96.71 MB` total; largest shard `26.97 MB < 30.00 MB`)** plus **`6` required metadata sidecars** (`345.83 KB`) + optional `shobdo-ear-lm-v1.json` (`259.27 KB`, `5,501` unigrams / `2,571` bigrams, `-1.01 pp` IndicTTS WER at `0.23 ms/utt`).
 
 Every shipped shard uses standard ONNX opset 17 with **`0` `ConvInteger`**, **`0` `MatMulNBits`**, and **`0` SGM** training-only nodes across **`15,435` total graph ops** (`777` quant ops: `369` `DynamicQuantizeLinear` + `408` `MatMulInteger`), enabling identical binary execution on Python CPU, single-thread Browser WebAssembly (no `SharedArrayBuffer` / COOP / COEP headers required), Node.js, Android, and iOS.
 
@@ -209,7 +209,7 @@ Every shipped shard uses standard ONNX opset 17 with **`0` `ConvInteger`**, **`0
 | **Voice v2.0 TTS**<br/>4 voices (`bn-IN` / `bn-BD`), 24 kHz | `shobdo-voice-v2-lite-int8.onnx`<br/>`shobdo-voice-v2-pro-int8.onnx` | **`9.13` / `9.95 MB`** | **`43.7x` / `29.7x`** RT | Pro **`5.00%`** / Lite **`6.02%`** PER (Human `10.54%`, `N=160`); matched-80 INT8 drift `+0.03` / `+0.08 pp` |
 | **Sense v2.0 10-Mode NLP**<br/>`6x4` looped enc + 8L dec | `shobdo-sense-encoder-int8.onnx`<br/>`shobdo-sense-decoder-int8.onnx` | **`48.13 MB`**<br/>(`21.16` + `26.97`) | **`90.2 tok/s`** | 5-Region ID **`86.00%`** (record), `<punct>` **`2.32%`** CER, `<fix>` **`5.52%`** CER, BanglaTLit `16.41%`, Vashantor `18.17%` CER |
 | **Ear FC22 `v1.4` Streaming ASR**<br/>`EXP-EAR-008`, `320 ms` chunks | `shobdo-ear-fc22-int8.onnx` | **`23.31 MB`**<br/>(`1.01 MB` cache RAM) | **`8.66 ms`** / chunk<br/>(**`0.0274`** RTF) | Beam-8 CER: SUBAK.KO **`7.71%`** (WER `20.83%`), IndicTTS **`7.76%`**, FLEURS-bn **`30.18%`**; stream parity `1.72e-05` |
-| **Read `v2.1` Bangla OCR**<br/>`EXP-READ-004`, DBNet-Lite + SVTR | `shobdo-read-det-int8.onnx`<br/>`shobdo-read-rec-int8.onnx` | **`6.19 MB`**<br/>(`1.51` + `4.69`) | **`154.59 ms`** / 10-line page | CER: UI **`1.75%`**, Printed **`2.02%`** (Tess `12.85%`), Wild Camera **`7.33%`** (Tess `21.02%`), BN-HTRd **`19.89%`** (Tess `60.48%`) |
+| **Read `v2.2` Bangla OCR**<br/>`EXP-READ-005`, DBNet-Lite + SVTR | `shobdo-read-det-int8.onnx`<br/>`shobdo-read-rec-int8.onnx` | **`6.19 MB`**<br/>(`1.51` + `4.69`) | **`131.10 ms`** / 10-line page | CER: UI **`1.57%`**, Printed **`1.87%`** (Tess `14.91%`), Wild Camera **`3.96%`** (Tess `21.69%`), BN-HTRd **`16.02%`** (Tess `60.48%`) |
 
 ---
 
@@ -291,13 +291,13 @@ Verify every downloaded file with `sha256sum -c SHA256SUMS.txt`:
 | `shobdo-sense-decoder-int8.onnx` | `sense` (`ONNX`) | `26,973,260` | `26.97 MB` | `2,287` (`0 / 0 / 0`) | `5967d669c41f941aef7eb874ee1397c67a7ecc0b83686743a55b3179f7a1b3a3` |
 | `shobdo-ear-fc22-int8.onnx` | `ear` (`ONNX`) | `23,306,086` | `23.31 MB` | `2,802` (`0 / 0 / 0`) | `67e1f130f4417a85f4e35056cafd88909cab18a5b91abfa2322c40dbc92c08ca` |
 | `shobdo-read-det-int8.onnx` | `read` (`ONNX`) | `1,505,779` | `1.51 MB` | `105` (`0 / 0 / 0`) | `62b66c7526c632538c66fff6af61fb3c0a976dba0bb7e0781b16b6eecdba5e43` |
-| `shobdo-read-rec-int8.onnx` | `read` (`ONNX`) | `4,688,968` | `4.69 MB` | `341` (`0 / 0 / 0`) | `25ff545e23956b6f8e22896f2af8a742ffa8938afc20185f2874dad1df806c6e` |
+| `shobdo-read-rec-int8.onnx` | `read` (`ONNX`) | `4,688,969` | `4.69 MB` | `341` (`0 / 0 / 0`) | `79b642540b5da74a0ac39317363162976df8af7785beb37677c0ebf6fdab5457` |
 | `shobdo-voice-v2-lite-int8.json` | `voice` (`JSON`) | `1,694` | `1.65 KB` | `metadata` | `d9488af5839c14865343e9c45ad14b9490eca3673c14c4c6fe5fcf4c79e2185b` |
 | `shobdo-voice-v2-pro-int8.json` | `voice` (`JSON`) | `1,692` | `1.65 KB` | `metadata` | `f0b556635a6f63b7a369862e9c28937b2500457aa08e288d61f5001a29e3561c` |
 | `shobdo-sense-tokenizer.json` | `sense` (`JSON`) | `318,266` | `310.81 KB` | `metadata` | `adf28a4352b15cbd2a311264a8fad0f7a4f4be3a985ea1e9836e6228c84fa4fe` |
 | `shobdo-sense-meta.json` | `sense` (`JSON`) | `4,610` | `4.50 KB` | `metadata` | `aa4b4bde50ffe3b8449df5da2742ff243c7913d3ae3e35f3750c38d5012b53fa` |
 | `shobdo-ear-meta.json` | `ear` (`JSON`) | `25,652` | `25.05 KB` | `metadata` | `a3f263d3f0618f6073ac6d27fc8e0cc236534129a4aae90cf858f6cd1350d1a9` |
-| `shobdo-read-meta.json` | `read` (`JSON`) | `2,181` | `2.13 KB` | `metadata` | `da6ad4f781a045845b3c351cbd6dfd7ec5c3a6d5387e1846b841b4b15d7be40d` |
+| `shobdo-read-meta.json` | `read` (`JSON`) | `2,214` | `2.16 KB` | `metadata` | `6190edcddd4155180e3b81731b852613d85da16e53eebe8f7208a6d73a2a1ff6` |
 | `shobdo-ear-lm-v1.json` | `ear` (`optional LM`) | `265,489` | `259.27 KB` | `bigram LM` | `66b027e1ae03ece2b1ef4834469746b452307a802002b8d5537c358d4b6dd7d8` |
 
 ---
@@ -305,8 +305,8 @@ Verify every downloaded file with `sha256sum -c SHA256SUMS.txt`:
 ## 4. Red-Team Audit, Quantization Fidelity & Clean-Room Provenance
 
 - **10-Category Adversarial Bangla Red-Team Suite (`results/telemetry/redteam_audit_v1.json`):** **`119/119`** cases passed (**`100.0%`** across `10/10` categories, mode `live_onnx`, **`0` advisories**).
-- **Matched FP32-vs-INT8 Statistical Audit (`results/telemetry/statistical_audit_v1.json`):** Across **`10` matched tasks**, exact permutation **`p = 0.5000`**, mean INT8 - FP32 delta **`+0.029 pp`** (95% bootstrap CI `[-0.037, +0.102] pp`), worst-case drift **`0.28 pp <= 0.50 pp`**.
-- **24-Experiment AutoResearch Provenance (`autoresearch/results.tsv`):** **`24` fixed-budget experiments** (`11 KEEP`, `11 DISCARD`, `2 BASELINE`, `0 CRASH`; `43.438` GPU-hours), producing the shipped frontiers including Ear `v1.4` (`EXP-EAR-008`) and Read `v2.1` (`EXP-READ-004`).
+- **Matched FP32-vs-INT8 Statistical Audit (`results/telemetry/statistical_audit_v1.json`):** Across **`10` matched tasks**, exact permutation **`p = 0.4766`**, mean INT8 - FP32 delta **`+0.031 pp`** (95% bootstrap CI `[-0.038, +0.107] pp`), worst-case drift **`0.28 pp <= 0.50 pp`**.
+- **25-Experiment AutoResearch Provenance (`autoresearch/results.tsv`):** **`25` fixed-budget experiments** (`12 KEEP`, `11 DISCARD`, `2 BASELINE`, `0 CRASH`; `44.686` GPU-hours), producing the shipped frontiers including Ear `v1.4` (`EXP-EAR-008`) and Read `v2.2` (`EXP-READ-005`).
 - **Clean-Room SPDX Provenance (`data/provenance_registry.json`):** Strict allowlist (`Apache-2.0`, `MIT`, `BSD-3-Clause`, `CC0-1.0`, `CC-BY-4.0`, `OFL-1.1`) covering **`25` verified datasets**, **`11` verified base/teacher/eval models**, and **`1` OFL font pack**, with **`25` blocked non-commercial / copyleft sources** and **`0` data leakage violations**.
 
 ---
