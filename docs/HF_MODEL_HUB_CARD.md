@@ -306,7 +306,7 @@ Verify every downloaded file with `sha256sum -c SHA256SUMS.txt`:
 
 - **10-Category Adversarial Bangla Red-Team Suite (`results/telemetry/redteam_audit_v1.json`):** **`119/119`** cases passed (**`100.0%`** across `10/10` categories, mode `live_onnx`, **`0` advisories**).
 - **Matched FP32-vs-INT8 Statistical Audit (`results/telemetry/statistical_audit_v1.json`):** Across **`10` matched tasks**, exact permutation **`p = 0.4766`**, mean INT8 - FP32 delta **`+0.031 pp`** (95% bootstrap CI `[-0.038, +0.107] pp`), worst-case drift **`0.28 pp <= 0.50 pp`**.
-- **25-Experiment AutoResearch Provenance (`autoresearch/results.tsv`):** **`25` fixed-budget experiments** (`12 KEEP`, `11 DISCARD`, `2 BASELINE`, `0 CRASH`; `44.686` GPU-hours), producing the shipped frontiers including Ear `v1.4` (`EXP-EAR-008`) and Read `v2.2` (`EXP-READ-005`).
+- **26-Experiment AutoResearch Provenance (`autoresearch/results.tsv`):** **`26` fixed-budget experiments** (`12 KEEP`, `12 DISCARD`, `2 BASELINE`, `0 CRASH`; `49.196` GPU-hours), producing the shipped frontiers including Ear `v1.4` (`EXP-EAR-008`) and Read `v2.2` (`EXP-READ-005`).
 - **Clean-Room SPDX Provenance (`data/provenance_registry.json`):** Strict allowlist (`Apache-2.0`, `MIT`, `BSD-3-Clause`, `CC0-1.0`, `CC-BY-4.0`, `OFL-1.1`) covering **`25` verified datasets**, **`11` verified base/teacher/eval models**, and **`1` OFL font pack**, with **`25` blocked non-commercial / copyleft sources** and **`0` data leakage violations**.
 
 ---

@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 25,
+  "total_experiments": 26,
   "status_counts": {
     "KEEP": 12,
     "BASELINE": 2,
-    "DISCARD": 11,
+    "DISCARD": 12,
     "CRASH": 0
   },
   "tracks": {
@@ -57,11 +57,11 @@
     },
     "sense": {
       "track": "sense",
-      "total": 5,
+      "total": 6,
       "counts": {
         "KEEP": 1,
         "BASELINE": 1,
-        "DISCARD": 3,
+        "DISCARD": 4,
         "CRASH": 0
       },
       "best": {
@@ -427,6 +427,19 @@
       "onnx_mb": 6.19,
       "status": "KEEP",
       "description": "Read v2.2 NVIDIA L4 Conjunct Frontier (6.19MB, 0 SGM, 0 ConvInteger, 22k-step 3-stage curriculum + Bengali U+09CD 2x conjunct oversampling 3414->6178 HTRD lines + enhanced Wild-Document JPEG/perspective aug + Tail SWA k=6): shattered all 5 OCR benchmarks simultaneously with 0.00pp INT8 drift on Printed (1.87% vs 2.02%) and SynTest (3.47% vs 4.14%), UI 1.57% (vs 1.75%), Wild Camera 3.96% (-3.37pp / -46% rel vs 7.33%, -17.73pp vs Tesseract 21.69%), and real handwritten BN-HTRd 16.02% (-3.87pp vs 19.89%, -44.46pp vs Tesseract 60.48%) at 131.10ms/10-line page (-23.5ms)"
+    },
+    {
+      "exp_id": "EXP-SENSE-007",
+      "track": "sense",
+      "commit": "4f6b135",
+      "gpu": "NVIDIA L4",
+      "budget_s": 16237.0,
+      "primary_metric": "vashantor_cer_pct",
+      "primary_val": 20.93,
+      "secondary_summary": "beam4=19.90%(bleu=47.20,reg=85.4%);loop2_reg=88.0%(record,loop1=87.6%,loop3=86.8%,loop4=86.0%);banglatlit_int8=11.73%(-0.47pp_int8,chrf2=75.74);code_mix_int8=13.32%(-0.02pp);asr_fix_int8=11.27%(-2.01pp,chrf2=90.37);vash_int8=21.25%(-0.20pp);train_loss=1.1678;steps=10918+3828",
+      "onnx_mb": 48.13,
+      "status": "DISCARD",
+      "description": "NVIDIA L4 bf16 aggressive 215m 10-mode frontier (10,918 Stage-1 stage1_rdrop=0.0 + 3,828 Stage-2 Vashantor-dominant polish with 3,000 real Ear v1.4 <fix> pairs, final loss 1.1678, 0 leakage): set new all-time records in Loop-2 5-region dialect ID (88.0% vs 86.0%/87.12%, independently validating Two-Phase Crystallize-Then-Canonicalize 87.6->88.0->86.8->86.0%) and BanglaTLit INT8 (11.73% CER, 75.74 chrF++), with Pure-INT8 improving all 4 audited splits (-0.02 to -2.01pp), but Vashantor primary CER (20.93% greedy / 19.90% Beam-4) trailed 18.17% frontier; preserve EXP-SENSE-001 frontier"
     }
   ]
 }
