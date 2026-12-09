@@ -235,12 +235,13 @@ class TestTelemetryArtifactsAndCLIDeterminism(unittest.TestCase):
         self.assertEqual(sdiag["by_region"][0]["region"], "Chittagong")
         self.assertEqual(sdiag["by_region"][-1]["region"], "Mymensingh")
 
-        # Verify Markdown report embeds SVG, Mermaid diagram, and live numbers
+        # Verify Markdown report embeds SVG, Mermaid diagram, and live top confusion example
         doc = DOC_PATH.read_text(encoding="utf-8")
         self.assertIn("charts/v2_bangla_linguistic_anatomy.svg", doc)
         self.assertIn("```mermaid", doc)
         self.assertIn(f"{agg['total_edits']}", doc)
-        self.assertIn("নোবেল -> নবিল", doc)
+        top_ex = agg["top_confusions"][0]["examples"][0]
+        self.assertIn(top_ex, doc)
 
     def test_runner_cli_check_passes_and_detects_drift(self) -> None:
         res = subprocess.run(
@@ -327,7 +328,8 @@ class TestLinguisticAnatomySVGChart(unittest.TestCase):
         self.assertIn("Chittagong", svg)
         self.assertIn("Mymensingh", svg)
         self.assertIn("Wh 0%", svg)
-        self.assertIn("নোবেল -&gt; নবিল", svg)
+        top_ex_escaped = report["aggregate"]["top_confusions"][0]["examples"][0].replace("->", "-&gt;")
+        self.assertIn(top_ex_escaped, svg)
 
         # Mutate in-memory report to prove 100% dynamic rendering (zero hardcoded telemetry)
         mut = copy.deepcopy(report)

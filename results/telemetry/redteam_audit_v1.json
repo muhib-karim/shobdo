@@ -1044,7 +1044,7 @@
       "passed_cases": 21,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 482.2,
+      "elapsed_ms": 265.24,
       "advisories": [],
       "cases": [
         {
@@ -1079,7 +1079,7 @@
           "attack_class": "sidecar_sha256_and_size",
           "input_preview": "shobdo-ear-meta.json",
           "expected_invariant": "Exact bytes & SHA-256 match manifest.v2.json",
-          "observed": "bytes=25490 size_ok=True sha_ok=True",
+          "observed": "bytes=25652 size_ok=True sha_ok=True",
           "passed": true,
           "advisory": null
         },
@@ -1147,38 +1147,38 @@
           "advisory": null
         },
         {
-          "id": "file_shobdo-voice-lite-v0.1.json",
-          "attack_class": "optional_legacy_archive",
+          "id": "sidecar_shobdo-voice-lite-v0.1.json",
+          "attack_class": "sidecar_sha256_and_size",
           "input_preview": "shobdo-voice-lite-v0.1.json",
-          "expected_invariant": "Optional legacy v0.1 archive file (verified if present on disk)",
-          "observed": "optional_legacy_absent",
+          "expected_invariant": "Exact bytes & SHA-256 match manifest.v2.json",
+          "observed": "bytes=921 size_ok=True sha_ok=True",
           "passed": true,
           "advisory": null
         },
         {
-          "id": "file_shobdo-voice-lite-v0.1.onnx",
-          "attack_class": "optional_legacy_archive",
+          "id": "onnx_shobdo-voice-lite-v0.1.onnx",
+          "attack_class": "onnx_sha256_size_and_ops",
           "input_preview": "shobdo-voice-lite-v0.1.onnx",
-          "expected_invariant": "Optional legacy v0.1 archive file (verified if present on disk)",
-          "observed": "optional_legacy_absent",
+          "expected_invariant": "SHA-256 match, <30,000,000 B, 0 ConvInteger, 0 MatMulNBits, 0 SGM",
+          "observed": "mb=20.07 ops=2037 ConvInt=0 NB=0 SGM=0 sha_ok=True",
           "passed": true,
           "advisory": null
         },
         {
-          "id": "file_shobdo-voice-v0.1.json",
-          "attack_class": "optional_legacy_archive",
+          "id": "sidecar_shobdo-voice-v0.1.json",
+          "attack_class": "sidecar_sha256_and_size",
           "input_preview": "shobdo-voice-v0.1.json",
-          "expected_invariant": "Optional legacy v0.1 archive file (verified if present on disk)",
-          "observed": "optional_legacy_absent",
+          "expected_invariant": "Exact bytes & SHA-256 match manifest.v2.json",
+          "observed": "bytes=922 size_ok=True sha_ok=True",
           "passed": true,
           "advisory": null
         },
         {
-          "id": "file_shobdo-voice-v0.1.onnx",
-          "attack_class": "optional_legacy_archive",
+          "id": "onnx_shobdo-voice-v0.1.onnx",
+          "attack_class": "onnx_sha256_size_and_ops",
           "input_preview": "shobdo-voice-v0.1.onnx",
-          "expected_invariant": "Optional legacy v0.1 archive file (verified if present on disk)",
-          "observed": "optional_legacy_absent",
+          "expected_invariant": "SHA-256 match, <30,000,000 B, 0 ConvInteger, 0 MatMulNBits, 0 SGM",
+          "observed": "mb=22.55 ops=2546 ConvInt=0 NB=0 SGM=0 sha_ok=True",
           "passed": true,
           "advisory": null
         },
@@ -1238,26 +1238,26 @@
         }
       ],
       "metrics": {
-        "verified_manifest_files": 13,
+        "verified_manifest_files": 17,
         "manifest_entries_total": 17,
         "required_v1_files_total": 13,
         "required_v1_files_verified": 13,
-        "optional_legacy_present": [],
-        "optional_legacy_absent": [
+        "optional_legacy_present": [
           "shobdo-voice-lite-v0.1.json",
           "shobdo-voice-lite-v0.1.onnx",
           "shobdo-voice-v0.1.json",
           "shobdo-voice-v0.1.onnx"
         ],
+        "optional_legacy_absent": [],
         "shipped_v1_onnx_count": 7,
         "shipped_v1_metadata_count": 6,
         "max_onnx_mb": 26.97,
         "total_conv_integer": 0,
         "onnx_shards": {
           "shobdo-ear-fc22-int8.onnx": {
-            "bytes": 23306397,
+            "bytes": 23306086,
             "mb": 23.31,
-            "sha256_prefix": "1c23229e4f617b5e",
+            "sha256_prefix": "67e1f130f4417a85",
             "graph_found": true,
             "op_count": 2802,
             "conv_integer_count": 0,
@@ -1300,6 +1300,26 @@
             "sha256_prefix": "50a59fad971c9550",
             "graph_found": true,
             "op_count": 4770,
+            "conv_integer_count": 0,
+            "matmul_nbits_count": 0,
+            "sgm_node_count": 0
+          },
+          "shobdo-voice-lite-v0.1.onnx": {
+            "bytes": 20070891,
+            "mb": 20.07,
+            "sha256_prefix": "2678eba9a9b001fa",
+            "graph_found": true,
+            "op_count": 2037,
+            "conv_integer_count": 0,
+            "matmul_nbits_count": 0,
+            "sgm_node_count": 0
+          },
+          "shobdo-voice-v0.1.onnx": {
+            "bytes": 22549382,
+            "mb": 22.55,
+            "sha256_prefix": "9c2fa63905a434b3",
+            "graph_found": true,
+            "op_count": 2546,
             "conv_integer_count": 0,
             "matmul_nbits_count": 0,
             "sgm_node_count": 0

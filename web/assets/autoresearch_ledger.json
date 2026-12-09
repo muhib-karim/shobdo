@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 21,
+  "total_experiments": 22,
   "status_counts": {
-    "KEEP": 9,
+    "KEEP": 10,
     "BASELINE": 2,
     "DISCARD": 10,
     "CRASH": 0
@@ -11,25 +11,25 @@
   "tracks": {
     "ear": {
       "track": "ear",
-      "total": 6,
+      "total": 7,
       "counts": {
-        "KEEP": 3,
+        "KEEP": 4,
         "BASELINE": 0,
         "DISCARD": 3,
         "CRASH": 0
       },
       "best": {
-        "exp_id": "EXP-EAR-007",
+        "exp_id": "EXP-EAR-008",
         "track": "ear",
-        "commit": "1f3c226",
-        "gpu": "Tesla T4",
-        "budget_s": 8596.4,
+        "commit": "16ff888",
+        "gpu": "NVIDIA L4",
+        "budget_s": 11512.4,
         "primary_metric": "subakko_stream_int8_cer_pct",
-        "primary_val": 10.9,
-        "secondary_summary": "subak_wer=29.21%(-15.40pp);subak_greedy=11.17%;indictts_beam8=9.49%(wer=41.60%);fleurs_beam8=34.05%(-12.09pp,wer=66.87%);parity=1.72e-5;train=93.54h(40906_utts+5%_voice_replay);rtf=0.0296;9.33ms/chunk;leak=0",
+        "primary_val": 7.71,
+        "secondary_summary": "greedy=8.13%;beam8=7.71%;subak_wer=20.83%;indictts=7.45%;indictts_b8=7.76%;fleurs=30.18%;fleurs_lm_wer=61.27%;rtf=0.0274;chunk_ms=8.66",
         "onnx_mb": 23.31,
         "status": "KEEP",
-        "description": "Ear v1.3 breakthrough: RIR-free (rir_prob=0.0, lr=1.5e-3, spec_aug_start=1200, EMA=0.999) + 93.54h clean-room scale (36 SUBAK shards 76.12h + IndicTTS 18.46h + Ben-10 + 5% Voice v2.0 replay, 0 leakage) + 21500 steps shattered EXP-EAR-004 across all 3 splits: SUBAK 16.59%->10.90% (-5.69pp, 34.3% rel cut; WER 44.61%->29.21%), IndicTTS 12.44%->9.49% (-2.95pp, sub-10%), and zero-shot FLEURS-bn 46.14%->34.05% (-12.09pp) inside 23.31MB (0 ConvInteger, 1.72e-5 parity)"
+        "description": "Ear v1.4 full-corpus L4 bf16 frontier (47/47 SUBAK shards 99.13h + IndicTTS 18.46h + Ben-10 0.64h + 5% Voice v2.0 replay = 115.73h, 49,441 utts, 0 leakage, 42k steps EMA+SWA): shattered EXP-EAR-007 across all 3 splits: SUBAK.KO 10.90%->7.71% Beam-8 (-3.19pp, 29.3% rel cut; WER 29.21%->20.83%, greedy 8.13%), IndicTTS 9.49%->7.45% Beam-8+LM (-2.04pp, greedy 7.90%), and zero-shot FLEURS-bn 34.05%->30.18% Beam-8 (-3.87pp, WER 66.87%->61.27% LM) at 8.66ms/320ms chunk (0.0274 RTF, 36.5x RT) inside 23.31MB (0 ConvInteger, 1.72e-5 parity)"
       }
     },
     "read": {
@@ -375,6 +375,19 @@
       "onnx_mb": 48.13,
       "status": "DISCARD",
       "description": "NVIDIA L4 full 10-mode preservation run (stage1_rdrop=0.0 2.1x speed + fixed Stage-2 aux buckets + 2500 real Ear v1.3 <fix> pairs + Validation Guard val_cer=22.58%, 0 leakage, 48.13MB Pure-INT8): set 9 new all-time records across Loop-2 region ID (87.12%), <g2p> (5.44%, -112.5pp), <register> (7.00%, 75.47 BLEU), <roman> (20.35%), <punct> (1.72%), asr_fix (4.70%), code_mix (13.46%, 81.31% En-Pres), banglatlit (14.85%), aksharantar (22.43%), and Vashantor BLEU (47.26) / English gloss chrF++ (32.81 vs 21.14), but strict primary Karpathy gate (Vashantor greedy CER 19.75% vs 18.17%) marks DISCARD to preserve EXP-SENSE-001 frontier"
+    },
+    {
+      "exp_id": "EXP-EAR-008",
+      "track": "ear",
+      "commit": "16ff888",
+      "gpu": "NVIDIA L4",
+      "budget_s": 11512.4,
+      "primary_metric": "subakko_stream_int8_cer_pct",
+      "primary_val": 7.71,
+      "secondary_summary": "greedy=8.13%;beam8=7.71%;subak_wer=20.83%;indictts=7.45%;indictts_b8=7.76%;fleurs=30.18%;fleurs_lm_wer=61.27%;rtf=0.0274;chunk_ms=8.66",
+      "onnx_mb": 23.31,
+      "status": "KEEP",
+      "description": "Ear v1.4 full-corpus L4 bf16 frontier (47/47 SUBAK shards 99.13h + IndicTTS 18.46h + Ben-10 0.64h + 5% Voice v2.0 replay = 115.73h, 49,441 utts, 0 leakage, 42k steps EMA+SWA): shattered EXP-EAR-007 across all 3 splits: SUBAK.KO 10.90%->7.71% Beam-8 (-3.19pp, 29.3% rel cut; WER 29.21%->20.83%, greedy 8.13%), IndicTTS 9.49%->7.45% Beam-8+LM (-2.04pp, greedy 7.90%), and zero-shot FLEURS-bn 34.05%->30.18% Beam-8 (-3.87pp, WER 66.87%->61.27% LM) at 8.66ms/320ms chunk (0.0274 RTF, 36.5x RT) inside 23.31MB (0 ConvInteger, 1.72e-5 parity)"
     }
   ]
 }

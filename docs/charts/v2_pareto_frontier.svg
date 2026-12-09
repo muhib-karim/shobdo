@@ -92,13 +92,13 @@
   <text x="1032.0" y="455.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" fill="#94A3B8">3,000 MB</text>
   <text x="570.0" y="474.0" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#CBD5E1">On-Disk Artifact Footprint (MB, Log Scale - Lower Left Is More Edge-Efficient)</text>
   <text x="26" y="266.0" transform="rotate(-90 26 266.0)" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="600" fill="#CBD5E1">Benchmark Accuracy (100% − Error %)</text>
-  <path d="M148.4,116.4 L216.2,131.5 L337.9,154.3 L441.5,177.2" fill="none" stroke="url(#paretoStroke)" stroke-width="6.5" opacity="0.18" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M148.4,116.4 L216.2,131.5 L337.9,154.3 L441.5,177.2" fill="none" stroke="url(#paretoStroke)" stroke-width="2.4" stroke-dasharray="7,4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M148.4,116.4 L216.2,131.5 L337.9,145.5 L441.5,177.2" fill="none" stroke="url(#paretoStroke)" stroke-width="6.5" opacity="0.18" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M148.4,116.4 L216.2,131.5 L337.9,145.5 L441.5,177.2" fill="none" stroke="url(#paretoStroke)" stroke-width="2.4" stroke-dasharray="7,4" stroke-linecap="round" stroke-linejoin="round"/>
   <line x1="148.4" y1="116.4" x2="148.5" y2="242.0" stroke="#60A5FA" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.72"/>
   <line x1="203.9" y1="136.7" x2="203.9" y2="178.0" stroke="#EF4444" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.72"/>
   <line x1="216.2" y1="131.5" x2="392.0" y2="126.0" stroke="#F87171" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.72"/>
   <line x1="441.5" y1="177.2" x2="536.0" y2="180.0" stroke="#34D399" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.72"/>
-  <line x1="337.9" y1="154.3" x2="386.0" y2="248.0" stroke="#FBBF24" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.72"/>
+  <line x1="337.9" y1="145.5" x2="386.0" y2="248.0" stroke="#FBBF24" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.72"/>
   <line x1="300.9" y1="283.3" x2="344.0" y2="330.0" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.72"/>
   <line x1="873.6" y1="186.7" x2="874.0" y2="254.0" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.72"/>
   <line x1="1000.1" y1="176.0" x2="998.0" y2="150.0" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.72"/>
@@ -112,9 +112,9 @@
   <circle cx="216.2" cy="131.5" r="17.0" fill="#F87171" opacity="0.16"/>
   <circle cx="216.2" cy="131.5" r="10.9" fill="#F87171" opacity="0.30"/>
   <circle cx="216.2" cy="131.5" r="6.8" fill="#F87171" stroke="#070B19" stroke-width="1.4"/>
-  <circle cx="337.9" cy="154.3" r="17.0" fill="#FBBF24" opacity="0.16"/>
-  <circle cx="337.9" cy="154.3" r="10.9" fill="#FBBF24" opacity="0.30"/>
-  <circle cx="337.9" cy="154.3" r="6.8" fill="#FBBF24" stroke="#070B19" stroke-width="1.4"/>
+  <circle cx="337.9" cy="145.5" r="17.0" fill="#FBBF24" opacity="0.16"/>
+  <circle cx="337.9" cy="145.5" r="10.9" fill="#FBBF24" opacity="0.30"/>
+  <circle cx="337.9" cy="145.5" r="6.8" fill="#FBBF24" stroke="#070B19" stroke-width="1.4"/>
   <circle cx="441.5" cy="177.2" r="17.0" fill="#34D399" opacity="0.16"/>
   <circle cx="441.5" cy="177.2" r="10.9" fill="#34D399" opacity="0.30"/>
   <circle cx="441.5" cy="177.2" r="6.8" fill="#34D399" stroke="#070B19" stroke-width="1.4"/>
@@ -148,9 +148,9 @@
   <text x="549.0" y="201.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#94A3B8">21.2+27.0 MB (&lt;30) · 90.2 t/s</text>
   <rect x="386.0" y="232.0" width="214.0" height="50.0" rx="8" fill="#131F38" stroke="#FBBF24" stroke-width="1.1" opacity="0.96"/>
   <rect x="390.5" y="239.0" width="2.8" height="36.0" rx="1.4" fill="#FBBF24"/>
-  <text x="399.0" y="248.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.3" font-weight="800" fill="#FBBF24">Ear v1.3 FC22 · 23.31 MB</text>
-  <text x="399.0" y="262.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.6" font-weight="600" fill="#F8FAFC">Indic 9.49% (90.5%)</text>
-  <text x="399.0" y="275.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#94A3B8">SUBAK 10.90% · 9.33 ms/chunk</text>
+  <text x="399.0" y="248.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.3" font-weight="800" fill="#FBBF24">Ear v1.4 FC22 · 23.31 MB</text>
+  <text x="399.0" y="262.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.6" font-weight="600" fill="#F8FAFC">Indic 7.76% (92.2%)</text>
+  <text x="399.0" y="275.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" fill="#94A3B8">SUBAK 7.71% · 8.66 ms/chunk</text>
   <rect x="344.0" y="312.0" width="212.0" height="48.0" rx="8" fill="#131F38" stroke="#94A3B8" stroke-width="1.1" opacity="0.96"/>
   <rect x="348.5" y="319.0" width="2.8" height="34.0" rx="1.4" fill="#94A3B8"/>
   <text x="357.0" y="328.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.3" font-weight="800" fill="#94A3B8">Tesseract 5 ben · ~18 MB</text>
@@ -176,7 +176,7 @@
   <circle cx="132.0" cy="494.0" r="4.5" fill="#F87171"/>
   <text x="144.0" y="498.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#CBD5E1">Voice v2.0 (Lite/Pro)</text>
   <circle cx="286.0" cy="494.0" r="4.5" fill="#FBBF24"/>
-  <text x="298.0" y="498.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#CBD5E1">Ear v1.3</text>
+  <text x="298.0" y="498.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#CBD5E1">Ear v1.4</text>
   <circle cx="368.0" cy="494.0" r="4.5" fill="#34D399"/>
   <text x="380.0" y="498.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#CBD5E1">Sense v2.0 (2x &lt;30 MB)</text>
   <line x1="538.0" y1="494.0" x2="568.0" y2="494.0" stroke="#34D399" stroke-width="2.6" stroke-dasharray="6,3"/>

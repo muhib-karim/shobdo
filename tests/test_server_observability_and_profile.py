@@ -535,7 +535,7 @@ class TestProfileOnnxSuiteAndCli(unittest.TestCase):
         self.assertEqual(summ["onnx_under_30mb_passed"], 7)
         self.assertEqual(summ["onnx_zero_conv_integer_passed"], 7)
         self.assertEqual(summ["onnx_zero_matmul_nbits_passed"], 7)
-        self.assertEqual(summ["total_onnx_bytes"], 96710756)
+        self.assertEqual(summ["total_onnx_bytes"], 96710445)
         self.assertAlmostEqual(summ["total_onnx_mb"], 96.71, places=2)
         self.assertEqual(summ["max_shard_bytes"], 26973260)
         self.assertEqual(summ["total_parameters"], 77437063)

@@ -3,7 +3,7 @@
   "elapsed_s": 311.1,
   "sense_v2_enc_mb": 21.16,
   "ear_fc22_int8_mb": 23.31,
-  "ear_cpu_1t_rtf": 0.0296,
+  "ear_cpu_1t_rtf": 0.0274,
   "read_total_int8_mb": 6.19,
   "read_10line_page_ms": 154.59,
   "all_shards_under_30mb": true,

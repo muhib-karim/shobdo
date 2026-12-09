@@ -252,13 +252,13 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 
 ### 4.3 Shobdo Ear (`ShobdoEar-FC22` v1.2 Cache-Aware Streaming ASR)
 
-- **Artifact & Runtime (`Tesla T4`):** `20,557,185` params, `93.54 h` (`40906` utterances, `0` leakage violations), Selective INT8 **`23.31 MB`** (`2802` ops, `0` `ConvInteger`), cache RAM `1.01 MB`, **`9.33 ms`**/320 ms chunk (**`0.0296` 1T RTF**).
+- **Artifact & Runtime (`NVIDIA L4`):** `20,557,185` params, `115.73 h` (`49441` utterances, `0` leakage violations), Selective INT8 **`23.31 MB`** (`2802` ops, `0` `ConvInteger`), cache RAM `1.01 MB`, **`8.66 ms`**/320 ms chunk (**`0.0274` 1T RTF**).
 
 | Held-Out ASR Split | N (FP32/INT8) | FP32 Greedy CER | FP32 Beam-8 CER | Stream INT8 Greedy | Stream INT8 Beam-8 CER (↓) | Stream Beam-8 WER | 1T RTF |
 | :--- | :---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| IndicTTS (`bn-IN` studio) | 400 / 200 | 10.79% | 10.48% | 9.78% | **9.49%** | 41.6% | 0.0294 |
-| SUBAK.KO (`bn-BD` studio) | 450 / 200 | 11.2% | 10.92% | 11.17% | **10.9%** | 29.21% | 0.0296 |
-| FLEURS-bn (Zero-Shot OOD) | 400 / 200 | 35.1% | 34.39% | 34.7% | **34.05%** | 66.87% | 0.0303 |
+| IndicTTS (`bn-IN` studio) | 400 / 200 | 9.01% | 8.75% | 7.9% | **7.76%** | 35.69% | 0.0269 |
+| SUBAK.KO (`bn-BD` studio) | 450 / 200 | 8.46% | 8.03% | 8.13% | **7.71%** | 20.83% | 0.0274 |
+| FLEURS-bn (Zero-Shot OOD) | 400 / 200 | 31.26% | 30.66% | 30.78% | **30.18%** | 62.86% | 0.0258 |
 
 ### 4.4 Shobdo Read v2.1 (`DBNet-Lite` + `SVTR-LCNet` Bangla OCR)
 
@@ -299,12 +299,12 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 
 | Track | Best Exp | Primary Metric | Value | ONNX Size | Status | Finding |
 | :--- | :--- | :--- | ---: | ---: | :---: | :--- |
-| `ear` | `EXP-EAR-007` | `subakko_stream_int8_cer_pct` | **10.90** | 23.31 MB | **KEEP** | Ear v1.3 breakthrough: RIR-free (rir_prob=0.0, lr=1.5e-3, spec_aug_start=1200, EMA=0.999) + 93.54h clean-room scale (36 SUBAK shards 76.12h + IndicTTS 18.46h + Ben-10 + 5% Voice v2.0 replay, 0 leakage) + 21500 steps shattered EXP-EAR-004 across all 3 splits: SUBAK 16.59%->10.90% (-5.69pp, 34.3% rel cut; WER 44.61%->29.21%), IndicTTS 12.44%->9.49% (-2.95pp, sub-10%), and zero-shot FLEURS-bn 46.14%->34.05% (-12.09pp) inside 23.31MB (0 ConvInteger, 1.72e-5 parity) |
+| `ear` | `EXP-EAR-008` | `subakko_stream_int8_cer_pct` | **7.71** | 23.31 MB | **KEEP** | Ear v1.4 full-corpus L4 bf16 frontier (47/47 SUBAK shards 99.13h + IndicTTS 18.46h + Ben-10 0.64h + 5% Voice v2.0 replay = 115.73h, 49,441 utts, 0 leakage, 42k steps EMA+SWA): shattered EXP-EAR-007 across all 3 splits: SUBAK.KO 10.90%->7.71% Beam-8 (-3.19pp, 29.3% rel cut; WER 29.21%->20.83%, greedy 8.13%), IndicTTS 9.49%->7.45% Beam-8+LM (-2.04pp, greedy 7.90%), and zero-shot FLEURS-bn 34.05%->30.18% Beam-8 (-3.87pp, WER 66.87%->61.27% LM) at 8.66ms/320ms chunk (0.0274 RTF, 36.5x RT) inside 23.31MB (0 ConvInteger, 1.72e-5 parity) |
 | `read` | `EXP-READ-004` | `printed_int8_cer_pct` | **2.02** | 6.19 MB | **KEEP** | Lean num_global=2 (6.19MB, 0 SGM, 0 ConvInteger) + Wild-Document Camera Aug (skew/shadow/defocus/grain/stroke) + exact-valley BN-HTRd + 3-Stage Cosine Warm-Restart Curriculum (11718 steps) set new Printed CER record (2.14%->2.02%, +0.01pp INT8 drift), cut page latency to 154.59ms, and beat Tesseract on Wild Camera by -13.69pp (7.33% vs 21.02%) |
 | `sense` | `EXP-SENSE-000` | `vashantor_cer_pct` | **10.67** | 38.68 MB | **BASELINE** | Shobdo Sense v0.3 4-mode looped INT8 baseline |
 | `voice` | `EXP-VOICE-001b` | `bangla_asr_per_pct` | **5.00** | 9.95 MB | **KEEP** | Untruncated (max_new_tokens=440, N=160) Dual-ASR audit of trained Voice v2.0 Safe-INT8 models confirms Pro-A (5.00% PER, bd_female 3.17%) and Lite (6.02% PER) beat human studio speech (10.54%) across all 4 bn-IN & bn-BD voices |
 
-_Total logged experiments: `21` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md) and [`docs/RESEARCH_ATLAS.md`](RESEARCH_ATLAS.md))._
+_Total logged experiments: `22` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md) and [`docs/RESEARCH_ATLAS.md`](RESEARCH_ATLAS.md))._
 
 ### 4.8 Cross-Modal Calibration, Deep Mechanistic Audit, Statistical Rigor & Red-Team (`Shobdo-Bench v2.0`)
 

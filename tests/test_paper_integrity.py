@@ -242,7 +242,7 @@ class TestPaperIntegrity(unittest.TestCase):
         macros = dict(_MACRO_DEF_RE.findall((PAPER_DIR / "generated" / "macros.tex").read_text(encoding="ascii")))
         expected_macros = {
             "ShobdoEarSizeMb": "23.31 MB",
-            "ShobdoEarChunkMs": "9.33 ms",
+            "ShobdoEarChunkMs": "8.66 ms",
             "ShobdoReadTotalMb": "6.19 MB",
             "ShobdoReadUiCer": "1.75\\%",
             "ShobdoReadPrintedCer": "2.02\\%",

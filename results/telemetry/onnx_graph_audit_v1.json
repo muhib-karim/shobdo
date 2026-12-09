@@ -3,7 +3,7 @@
   "models_dir": "web/models",
   "shards_count": 7,
   "summary": {
-    "total_onnx_bytes": 96710756,
+    "total_onnx_bytes": 96710445,
     "total_onnx_mb": 96.71,
     "theoretical_fp32_mb": 321.52,
     "suite_compression_ratio_x": 3.32,
@@ -605,7 +605,7 @@
       "file": "shobdo-ear-fc22-int8.onnx",
       "family": "ear",
       "label": "Ear v1.3 FC22",
-      "sha256": "1c23229e4f617b5ed1c3bf85faff6d5491a9e59c9088962e035e077a8124ed57",
+      "sha256": "67e1f130f4417a85f4e35056cafd88909cab18a5b91abfa2322c40dbc92c08ca",
       "ir_version": 8,
       "producer": "onnx.quantize",
       "opsets": [
@@ -614,7 +614,7 @@
           "version": 17
         }
       ],
-      "file_bytes": 23306397,
+      "file_bytes": 23306086,
       "file_mb": 23.31,
       "under_30mb_cap": true,
       "graph_inputs": 8,
@@ -628,7 +628,7 @@
       "fp32_params": 691841,
       "quant_param_coverage_pct": 96.65,
       "bytes_breakdown": {
-        "int8_uint8": 20009956,
+        "int8_uint8": 20009645,
         "fp32": 2767364,
         "fp16_bf16": 0,
         "int32_int64": 0,

@@ -183,9 +183,9 @@ class TestCIAndReleaseHygiene(unittest.TestCase):
             ar_rows = list(csv.DictReader(fh, delimiter="\t"))
         svg_count = len(list((REPO_ROOT / "docs" / "charts").glob("*.svg")))
 
-        ear_subak = f"{ear['benchmarks_streaming_int8']['subakko_bd_test']['beam8_cer_pct']:.2f}%"
-        ear_indictts = f"{ear['benchmarks_streaming_int8']['indictts_in_test']['beam8_cer_pct']:.2f}%"
-        ear_fleurs = f"{ear['benchmarks_streaming_int8']['fleurs_bn_test']['beam8_cer_pct']:.2f}%"
+        ear_subak = f"{ear['benchmarks_streaming_int8_beam8']['subakko_bd_test']['cer_pct']:.2f}%"
+        ear_indictts = f"{ear['benchmarks_streaming_int8_beam8']['indictts_in_test']['cer_pct']:.2f}%"
+        ear_fleurs = f"{ear['benchmarks_streaming_int8_beam8']['fleurs_bn_test']['cer_pct']:.2f}%"
         read_printed = f"{read['benchmarks_int8']['printed_multifont']['cer_pct']:.2f}%"
         read_wild = f"{read['benchmarks_int8']['wild_camera_printed']['cer_pct']:.2f}%"
         voice_pro = f"{voice['bangla_asr_untruncated']['pro_a_safe_int8']['overall']['per_pct']:.2f}%"
@@ -193,7 +193,7 @@ class TestCIAndReleaseHygiene(unittest.TestCase):
         rt_ratio = f"{redteam['cases_passed']}/{redteam['cases_total']}"
 
         required_v1_metrics = (
-            "Ear v1.3",
+            f"Ear {ear['revision']}",
             ear["experiment_id"],
             ear_subak,
             ear_indictts,

@@ -456,7 +456,9 @@ const rtCards = new StrictDomNode('div');
 const rtCollapse = new StrictDomNode('div');
 renderRedteamScorecard(rtRoot, rtCards, metrics, 'all', rtCollapse, ledger);
 const collapseTxt = rtCollapse.textContent;
-for (const tok of ['Ear SUBAK', '40.87%', '10.90%', 'Ear IndicTTS', '29.62%', '9.49%', 'Read Wild Cam', '21.02%', '7.33%', 'Voice Pro', '10.54%', '5.00%']) {
+const earSubakB8 = metrics.ear_v1.benchmarks_streaming_int8_beam8.subakko_bd_test.cer_pct.toFixed(2) + '%';
+const earIndicB8 = metrics.ear_v1.benchmarks_streaming_int8_beam8.indictts_in_test.cer_pct.toFixed(2) + '%';
+for (const tok of ['Ear SUBAK', '40.87%', earSubakB8, 'Ear IndicTTS', '29.62%', earIndicB8, 'Read Wild Cam', '21.02%', '7.33%', 'Voice Pro', '10.54%', '5.00%']) {
   if (!collapseTxt.includes(tok)) throw new Error('Error-collapse badges missing ' + tok);
 }
 const allRtTxt = rtCards.textContent + ' ' + rtRoot.textContent;
@@ -692,11 +694,15 @@ for (const spec of LINGUISTIC_SPLIT_SPECS) {
   }
 }
 
-// Verify aggregate verbatim Bengali substitution pairs & citations
+// Verify aggregate verbatim Bengali substitution pairs & citations dynamically against live telemetry
 renderLinguisticAnatomy(summaryEl, barsEl, confEl, anatomy, 'all');
 const confTxt = confEl.textContent;
-for (const tok of ['◌ে -> ◌ি', 'ন -> ল', 'জ -> য', '◌ী -> ◌ি', 'নোবেল -> নবিল', 'বচ্চনের -> বচ্চলের']) {
-  if (!confTxt.includes(tok)) throw new Error('Aggregate confusions missing live token ' + tok);
+for (const c of anatomy.aggregate.top_confusions.slice(0, 4)) {
+  const pairTok = `${c.display_ref} -> ${c.display_hyp}`;
+  if (!confTxt.includes(pairTok)) throw new Error('Aggregate confusions missing live pair ' + pairTok);
+  if (c.examples && c.examples[0] && !confTxt.includes(c.examples[0])) {
+    throw new Error('Aggregate confusions missing live example ' + c.examples[0]);
+  }
 }
 
 // XSS safety: hostile markup stays inert literal textContent and never touches innerHTML

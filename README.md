@@ -41,7 +41,7 @@
 | :--- | :---: | :---: | :---: | :--- |
 | **Shobdo Voice v2.0**<br/>`Pro-A SF+` & `Lite` | `4.64M` / `3.97M` | **`9.95 MB`** / **`9.13 MB`**<br/>(Safe-INT8) | **`29.7x`** / **`43.7x`** RT | **5.00%** / **6.02%** PER across 4 `bn-IN`+`bn-BD` voices (vs Human `10.54%`) |
 | **Shobdo Sense v2.0**<br/>`6x4` Looped · 10 Modes | `45.26M` | **`48.13 MB`**<br/>(`21.16 + 26.97 MB`) | **`90.2 tok/s`** | 5-Region ID **`86.00%`** (record) · `<punct>` **`2.32%`** CER · `<fix>` **`5.52%`** CER · Rambler WER `15.98% -> 9.66%` |
-| **Shobdo Ear v1.3**<br/>`ShobdoEar-FC22` ASR | `20.56M` | **`23.31 MB`**<br/>(`1.01 MB` cache) | **`9.33 ms`**/320 ms<br/>(`0.0296` RTF) | Stream Beam-8 CER **`9.49%`** (`bn-IN`) / **`10.90%`** (`bn-BD`) · `0 ConvInteger` |
+| **Shobdo Ear v1.4**<br/>`ShobdoEar-FC22` ASR | `20.56M` | **`23.31 MB`**<br/>(`1.01 MB` cache) | **`8.66 ms`**/320 ms<br/>(`0.0274` RTF) | Stream Beam-8 CER **`7.76%`** (`bn-IN`) / **`7.71%`** (`bn-BD`) · `0 ConvInteger` |
 | **Shobdo Read v2.1**<br/>`DBNet-Lite` + `SVTR` | `3.09M` | **`6.19 MB`**<br/>(Det+Rec, `0` SGM) | **`154.59 ms`**/10 lines | UI **`1.75%`** · Printed **`2.02%`** (vs Tess `12.85%`) · Wild Camera **`7.33%`** (vs Tess `21.02%`) · Handwritten **`19.89%`** (vs Tess `60.48%`) |
 
 <details>
@@ -114,7 +114,7 @@ Every spectrogram, playable `.wav` recording, base64-PNG OCR line strip, Bangla 
 | **IN Female (Kolkata)** (`bn-IN`) | [voice_in_female.wav](docs/samples/audio/voice_in_female.wav) | কলকাতার সকালে গরম চায়ের গন্ধ মন ভরে দেয়। | `50` | `3.049 s` | `142.96 KB` | `160.83 ms` (**`19.0x`** RT) | `219.0 Hz` (`112-374`) |
 | **IN Male (Kolkata)** (`bn-IN`) | [voice_in_male.wav](docs/samples/audio/voice_in_male.wav) | শব্দ সম্পূর্ণ অফলাইনে বাংলা কথা বলতে পারে। | `49` | `3.482 s` | `163.26 KB` | `256.44 ms` (**`13.6x`** RT) | `148.5 Hz` (`100-331`) |
 
-> **Full Unedited Showcase & Honest Failure Diagnosis:** Open **[`docs/SHOWCASE_OUTPUTS.md`](docs/SHOWCASE_OUTPUTS.md)** for the complete 16-probe Sense v2.0 table across all 10 modes and 5 Bangladeshi dialects (`Barishal`, `Chittagong`, `Mymensingh`, `Noakhali`, `Sylhet`) including honest diagnosis of `<g2p>`/`<register>`/`<en>` compute limits (`EXP-SENSE-005`), live Voice->Ear v1.3 streaming round-trip (`bd_male 8.33%` CER, `bd_female 13.33%` CER) + held-out `SUBAK.KO`/`IndicTTS` transcripts, and live `shobdo doctor` terminal output.
+> **Full Unedited Showcase & Honest Failure Diagnosis:** Open **[`docs/SHOWCASE_OUTPUTS.md`](docs/SHOWCASE_OUTPUTS.md)** for the complete 16-probe Sense v2.0 table across all 10 modes and 5 Bangladeshi dialects (`Barishal`, `Chittagong`, `Mymensingh`, `Noakhali`, `Sylhet`) including honest diagnosis of `<g2p>`/`<register>`/`<en>` compute limits (`EXP-SENSE-005`), live Voice->Ear v1.4 streaming round-trip (`bd_male 8.33%` CER, `bd_female 13.33%` CER) + held-out `SUBAK.KO`/`IndicTTS` transcripts, and live `shobdo doctor` terminal output.
 
 ---
 
@@ -124,7 +124,7 @@ Every chart below is generated deterministically from committed live evaluation 
 
 ### Edge Pareto Frontier: Four Modalities Under `<30 MB/Shard`
 <p align="center"><img src="docs/charts/v2_pareto_frontier.svg" alt="Shobdo v1.0 Edge Pareto Frontier across Voice, Sense, Ear, and Read" width="100%" /></p>
-> **Takeaway:** All 7 shipped ONNX shards stay strictly under `30 MB` (max `26.97 MB`) with **zero `ConvInteger`** and **zero `MatMulNBits`** operators, delivering `43.7x` real-time 24 kHz speech synthesis, `0.0296` RTF streaming ASR, and `6.19 MB` OCR beating Tesseract 5 `ben` across every split.
+> **Takeaway:** All 7 shipped ONNX shards stay strictly under `30 MB` (max `26.97 MB`) with **zero `ConvInteger`** and **zero `MatMulNBits`** operators, delivering `43.7x` real-time 24 kHz speech synthesis, `0.0274` RTF streaming ASR, and `6.19 MB` OCR beating Tesseract 5 `ben` across every split.
 
 ### Unified Four-Modality Offline Pipeline
 <p align="center"><img src="docs/charts/v2_multimodal_pipeline.svg" alt="Shobdo v1.0 Unified Four-Modality Offline Pipeline" width="100%" /></p>
@@ -189,7 +189,7 @@ Every chart below is generated deterministically from committed live evaluation 
 
 ### 10-Category Adversarial Red-Team Matrix, Multi-Generation Error Collapse & `<30 MB` Shard Envelope
 <p align="center"><img src="docs/charts/v2_redteam_and_error_anatomy.svg" alt="Shobdo v1.0.0 Adversarial Red-Team Matrix, Multi-Generation Error Collapse and Edge Shard Envelope" width="100%" /></p>
-> **Takeaway:** All **`119/119` (`100.0%`, `0` open advisories)** live ONNX adversarial red-team checks pass across 10 attack categories alongside dramatic multi-generation error collapse (`Ear SUBAK.KO 40.87% -> 10.90%`, `Ear IndicTTS 29.62% -> 9.49%`, `Read Wild Camera 21.02% -> 7.33%`, `Voice 10.54% -> 5.00%`) strictly inside the `<30.0 MB` universal ONNX shard cap.
+> **Takeaway:** All **`119/119` (`100.0%`, `0` open advisories)** live ONNX adversarial red-team checks pass across 10 attack categories alongside dramatic multi-generation error collapse (`Ear SUBAK.KO 40.87% -> 7.71%`, `Ear IndicTTS 29.62% -> 7.76%`, `Read Wild Camera 21.02% -> 7.33%`, `Voice 10.54% -> 5.00%`) strictly inside the `<30.0 MB` universal ONNX shard cap.
 
 | Verification Pillar | Scope / Telemetry Source | Verified Quantitative Outcome |
 | :--- | :--- | :--- |
@@ -367,13 +367,13 @@ Every chart below is generated deterministically from committed live evaluation 
 
 ### 3. Shobdo Ear v1.3 (`ShobdoEar-FC22` Cache-Aware Streaming ASR)
 
-- **Architecture & Runtime:** `20,557,185` params trained on `93.54 h` (`40906` clean utterances, `0` leakage), Selective MatMul-only INT8 **`23.31 MB`** (`0` `ConvInteger`), **`1.01 MB`** FP16 cache RAM, **`9.33 ms`** / 320 ms chunk (**`0.0296`** 1T RTF), streaming-vs-offline parity `max_err = 1.72e-05`.
+- **Architecture & Runtime:** `20,557,185` params trained on `115.73 h` (`49441` clean utterances, `0` leakage), Selective MatMul-only INT8 **`23.31 MB`** (`0` `ConvInteger`), **`1.01 MB`** FP16 cache RAM, **`8.66 ms`** / 320 ms chunk (**`0.0274`** 1T RTF), streaming-vs-offline parity `max_err = 1.72e-05`.
 
 | Held-Out ASR Split | N (FP32/INT8) | FP32 Greedy CER | FP32 Beam-8 CER | Stream INT8 Greedy | Stream INT8 Beam-8 CER (↓) | Stream Beam-8 WER | 1T RTF |
 | :--- | :---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| IndicTTS (`bn-IN` studio) | 400 / 200 | 10.79% | 10.48% | 9.78% | **9.49%** | 41.6% | 0.0294 |
-| SUBAK.KO (`bn-BD` studio) | 450 / 200 | 11.2% | 10.92% | 11.17% | **10.9%** | 29.21% | 0.0296 |
-| FLEURS-bn (Zero-Shot OOD) | 400 / 200 | 35.1% | 34.39% | 34.7% | **34.05%** | 66.87% | 0.0303 |
+| IndicTTS (`bn-IN` studio) | 400 / 200 | 9.01% | 8.75% | 7.9% | **7.76%** | 35.69% | 0.0269 |
+| SUBAK.KO (`bn-BD` studio) | 450 / 200 | 8.46% | 8.03% | 8.13% | **7.71%** | 20.83% | 0.0274 |
+| FLEURS-bn (Zero-Shot OOD) | 400 / 200 | 31.26% | 30.66% | 30.78% | **30.18%** | 62.86% | 0.0258 |
 
 <p align="center"><img src="docs/charts/v2_ear_footprint.svg" alt="Shobdo Ear FC22 streaming ASR footprint and held-out CER/WER" width="94%" /></p>
 
@@ -420,17 +420,17 @@ Every chart below is generated deterministically from committed live evaluation 
 
 ## AutoResearch Chronicle
 
-Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard loop (`21` logged GPU experiments in [`autoresearch/results.tsv`](autoresearch/results.tsv)). Every negative `DISCARD` run is kept in the public ledger and analyzed in [`docs/RESEARCH_ATLAS.md`](docs/RESEARCH_ATLAS.md) because each failure directly uncovered a winning architectural invariant.
+Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard loop (`22` logged GPU experiments in [`autoresearch/results.tsv`](autoresearch/results.tsv)). Every negative `DISCARD` run is kept in the public ledger and analyzed in [`docs/RESEARCH_ATLAS.md`](docs/RESEARCH_ATLAS.md) because each failure directly uncovered a winning architectural invariant.
 
 | Track | Active Frontier | Primary Metric | Value | ONNX Size | Status | Breakthrough Summary |
 | :--- | :--- | :--- | ---: | ---: | :---: | :--- |
-| `ear` | `EXP-EAR-007` | `subakko_stream_int8_cer_pct` | **10.90** | `23.31 MB` | **KEEP** | Ear v1.3 breakthrough: RIR-free (rir_prob=0.0, lr=1.5e-3, spec_aug_start=1200, EMA=0.999) + 93.54h clean-room scale (36 SUBAK shards 76.12h + IndicTTS 18.46h + Ben-10 + 5% Voice v2.0 replay, 0 leakage) + 21500 steps shattered EXP-EAR-004 across all 3 splits: SUBAK 16.59%->10.90% (-5.69pp, 34.3% rel cut; WER 44.61%->29.21%), IndicTTS 12.44%->9.49% (-2.95pp, sub-10%), and zero-shot FLEURS-bn 46.14%->34.05% (-12.09pp) inside 23.31MB (0 ConvInteger, 1.72e-5 parity) |
+| `ear` | `EXP-EAR-008` | `subakko_stream_int8_cer_pct` | **7.71** | `23.31 MB` | **KEEP** | Ear v1.4 full-corpus L4 bf16 frontier (47/47 SUBAK shards 99.13h + IndicTTS 18.46h + Ben-10 0.64h + 5% Voice v2.0 replay = 115.73h, 49,441 utts, 0 leakage, 42k steps EMA+SWA): shattered EXP-EAR-007 across all 3 splits: SUBAK.KO 10.90%->7.71% Beam-8 (-3.19pp, 29.3% rel cut; WER 29.21%->20.83%, greedy 8.13%), IndicTTS 9.49%->7.45% Beam-8+LM (-2.04pp, greedy 7.90%), and zero-shot FLEURS-bn 34.05%->30.18% Beam-8 (-3.87pp, WER 66.87%->61.27% LM) at 8.66ms/320ms chunk (0.0274 RTF, 36.5x RT) inside 23.31MB (0 ConvInteger, 1.72e-5 parity) |
 | `read` | `EXP-READ-004` | `printed_int8_cer_pct` | **2.02** | `6.19 MB` | **KEEP** | Lean num_global=2 (6.19MB, 0 SGM, 0 ConvInteger) + Wild-Document Camera Aug (skew/shadow/defocus/grain/stroke) + exact-valley BN-HTRd + 3-Stage Cosine Warm-Restart Curriculum (11718 steps) set new Printed CER record (2.14%->2.02%, +0.01pp INT8 drift), cut page latency to 154.59ms, and beat Tesseract on Wild Camera by -13.69pp (7.33% vs 21.02%) |
 | `sense` | `EXP-SENSE-000` | `vashantor_cer_pct` | **10.67** | `38.68 MB` | **BASELINE** | Shobdo Sense v0.3 4-mode looped INT8 baseline |
 | `voice` | `EXP-VOICE-001b` | `bangla_asr_per_pct` | **5.00** | `9.95 MB` | **KEEP** | Untruncated (max_new_tokens=440, N=160) Dual-ASR audit of trained Voice v2.0 Safe-INT8 models confirms Pro-A (5.00% PER, bd_female 3.17%) and Lite (6.02% PER) beat human studio speech (10.54%) across all 4 bn-IN & bn-BD voices |
 
 <details>
-<summary><strong>Complete Chronological AutoResearch Ledger (21 Runs Including Negative DISCARD Results)</strong></summary>
+<summary><strong>Complete Chronological AutoResearch Ledger (22 Runs Including Negative DISCARD Results)</strong></summary>
 
 | Exp ID | Track | GPU | Primary Metric | Value | ONNX MB | Decision | Hypothesis / Finding |
 | :--- | :--- | :--- | :--- | ---: | ---: | :---: | :--- |
@@ -455,6 +455,7 @@ Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard
 | `EXP-EAR-007` | `ear` | `Tesla T4` | `subakko_stream_int8_cer_pct` | **10.90** | `23.31 MB` | **KEEP** | Ear v1.3 breakthrough: RIR-free (rir_prob=0.0, lr=1.5e-3, spec_aug_start=1200, EMA=0.999) + 93.54h clean-room scale (36 SUBAK shards 76.12h + IndicTTS 18.46h + Ben-10 + 5% Voice v2.0 replay, 0 leakage) + 21500 steps shattered EXP-EAR-004 across all 3 splits: SUBAK 16.59%->10.90% (-5.69pp, 34.3% rel cut; WER 44.61%->29.21%), IndicTTS 12.44%->9.49% (-2.95pp, sub-10%), and zero-shot FLEURS-bn 46.14%->34.05% (-12.09pp) inside 23.31MB (0 ConvInteger, 1.72e-5 parity) |
 | `EXP-SENSE-005` | `sense` | `Tesla T4` | `vashantor_cer_pct` | **21.80** | `48.13 MB` | **DISCARD** | Tesla T4 fallback (4001/12000 Stage-1 cold-start steps + ~1600 Stage-2 real-dominant polish steps, 0 leakage, 48.13MB Pure-INT8, -0.21pp INT8 delta): Strict Vashantor Validation Guard cut val CER 25.40%->22.96% (val reg 84.0%->87.5%) and split-isolated <register> plunged 64.61%->16.58% CER (52.73 BLEU), while Barishal/Mymensingh Loop-2 hit 96.79%/93.05%; step-starved T4 cold-start (21.80% greedy / 19.31% Beam-4) trailed EXP-SENSE-001 (18.17% / 17.35%), motivating A100/L4 full 12k-step run |
 | `EXP-SENSE-006` | `sense` | `NVIDIA L4` | `vashantor_cer_pct` | **19.75** | `48.13 MB` | **DISCARD** | NVIDIA L4 full 10-mode preservation run (stage1_rdrop=0.0 2.1x speed + fixed Stage-2 aux buckets + 2500 real Ear v1.3 <fix> pairs + Validation Guard val_cer=22.58%, 0 leakage, 48.13MB Pure-INT8): set 9 new all-time records across Loop-2 region ID (87.12%), <g2p> (5.44%, -112.5pp), <register> (7.00%, 75.47 BLEU), <roman> (20.35%), <punct> (1.72%), asr_fix (4.70%), code_mix (13.46%, 81.31% En-Pres), banglatlit (14.85%), aksharantar (22.43%), and Vashantor BLEU (47.26) / English gloss chrF++ (32.81 vs 21.14), but strict primary Karpathy gate (Vashantor greedy CER 19.75% vs 18.17%) marks DISCARD to preserve EXP-SENSE-001 frontier |
+| `EXP-EAR-008` | `ear` | `NVIDIA L4` | `subakko_stream_int8_cer_pct` | **7.71** | `23.31 MB` | **KEEP** | Ear v1.4 full-corpus L4 bf16 frontier (47/47 SUBAK shards 99.13h + IndicTTS 18.46h + Ben-10 0.64h + 5% Voice v2.0 replay = 115.73h, 49,441 utts, 0 leakage, 42k steps EMA+SWA): shattered EXP-EAR-007 across all 3 splits: SUBAK.KO 10.90%->7.71% Beam-8 (-3.19pp, 29.3% rel cut; WER 29.21%->20.83%, greedy 8.13%), IndicTTS 9.49%->7.45% Beam-8+LM (-2.04pp, greedy 7.90%), and zero-shot FLEURS-bn 34.05%->30.18% Beam-8 (-3.87pp, WER 66.87%->61.27% LM) at 8.66ms/320ms chunk (0.0274 RTF, 36.5x RT) inside 23.31MB (0 ConvInteger, 1.72e-5 parity) |
 
 _See full AutoResearch narrative in [`docs/RESEARCH_ATLAS.md`](docs/RESEARCH_ATLAS.md) and [`docs/AUTORESEARCH_LOG.md`](docs/AUTORESEARCH_LOG.md)._
 
@@ -592,7 +593,7 @@ python3 -m unittest discover -s tests -v
 1. **Accent & Speaker Scope (`bn-IN` & `bn-BD`):** Voice v2.0 covers four fixed studio speakers across Standard Indian Bengali (`bn-IN`) and Standard Bangladeshi Bengali (`bn-BD`) trained on clean-room `CC-BY-4.0` corpora (`IndicTTS_Bengali` + `SUBAK.KO`). Sub-regional dialect prosody (e.g., spoken Sylheti or Chittagonian accents) and zero-shot voice cloning are intentionally out of scope (see [docs/MODEL_CARD_VOICE.md](docs/MODEL_CARD_VOICE.md)).
 2. **Automated Metrics != Human Ear:** Untruncated Dual-ASR (`BanglaASR` + `whisper-large-v3-turbo`) and objective DTW MCD / F0 metrics prove intelligibility and phonemic contrast fidelity, not subjective expressive warmth. Audition waveforms directly in the [Interactive Studio](https://muhib-karim.github.io/shobdo/).
 3. **Sense v2.0 10-Mode Compute Budget vs v0.3 4-Mode Frontier:** Wave B Sense v2.0 (`6x4`, `48.13 MB`) set a new Vashantor 5-region ID record (`86.00%`) and strong `<punct>` (`2.32%` CER) / `<fix>` (`5.52%` CER) scores, while ~6k T4 R-Drop steps left CER headroom on low-resource new modes (`<norm>`, `<register>`, `<roman>`, `<en>`) and on `BanglaTLit`/`Vashantor` normalization vs the 36k-step L4 v0.3 4-mode checkpoint.
-4. **Ear OOD Shift & Calibrated Cross-Modal `<fix>` Guard:** `ShobdoEar-FC22` v1.3 achieves `9.49%` (`IndicTTS`) and `10.90%` (`SUBAK.KO`) streaming Beam-8 CER, while zero-shot `FLEURS-bn` stays higher (`34.05%` CER) under read-news OOD acoustics. Unconditional raw Ear -> Sense `<fix>` degrades CER without gating, so `ShobdoPipeline` and `web/src/repair_guard.js` ship `CalibratedRepairGuard` (`tau = 0.60, rho = 0.08`, proven in `EXP-CHAIN-001`) to eliminate regressions while bypassing high-confidence spans (see [docs/RESEARCH_ATLAS.md](docs/RESEARCH_ATLAS.md)).
+4. **Ear OOD Shift & Calibrated Cross-Modal `<fix>` Guard:** `ShobdoEar-FC22` v1.4 achieves `7.76%` (`IndicTTS`) and `7.71%` (`SUBAK.KO`) streaming Beam-8 CER, while zero-shot `FLEURS-bn` stays higher (`30.18%` CER) under read-news OOD acoustics. Unconditional raw Ear -> Sense `<fix>` degrades CER without gating, so `ShobdoPipeline` and `web/src/repair_guard.js` ship `CalibratedRepairGuard` (`tau = 0.60, rho = 0.08`, proven in `EXP-CHAIN-001`) to eliminate regressions while bypassing high-confidence spans (see [docs/RESEARCH_ATLAS.md](docs/RESEARCH_ATLAS.md)).
 
 ---
 

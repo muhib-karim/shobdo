@@ -124,48 +124,108 @@ for k_att in 1 2 3 4 5; do
   sleep 5
 done
 
-log_out "[shobdo-wave] Extracting repo and running ${SCRIPT_REL}..."
+log_out "[shobdo-wave] Extracting repo and running ${SCRIPT_REL} (WS-reconnect detached remote runner)..."
 EXEC_SCRIPT="$(cat <<PYEOF
-import glob, os, shlex, subprocess, sys, tarfile, threading, time
-if ${IS_CHUNKED}:
-    parts = sorted(glob.glob("/content/shobdo_src.part_*"))
-    with open("/content/shobdo_src.tar.gz", "wb") as out_f:
-        for p in parts:
-            with open(p, "rb") as in_f:
-                out_f.write(in_f.read())
-            os.remove(p)
-os.makedirs("/content/shobdo/repo", exist_ok=True)
-with tarfile.open("/content/shobdo_src.tar.gz", "r:gz") as tf:
-    tf.extractall("/content/shobdo/repo")
-os.chdir("/content/shobdo/repo")
-env = {**os.environ, "PYTHONPATH": "/content/shobdo/repo", "PYTHONUNBUFFERED": "1"}
-stop_hb = threading.Event()
+import glob, os, shlex, subprocess, sys, tarfile, time
+
+STATE_DIR = "/content/shobdo"
+PID_FILE = os.path.join(STATE_DIR, "remote_job.pid")
+RC_FILE = os.path.join(STATE_DIR, "remote_job.rc")
+LOG_FILE = os.path.join(STATE_DIR, "remote_job.log")
+OFF_FILE = os.path.join(STATE_DIR, "remote_job.offset")
+os.makedirs(STATE_DIR, exist_ok=True)
+
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+if not os.path.exists(PID_FILE):
+    if ${IS_CHUNKED} and not os.path.exists("/content/shobdo_src.tar.gz"):
+        parts = sorted(glob.glob("/content/shobdo_src.part_*"))
+        with open("/content/shobdo_src.tar.gz", "wb") as out_f:
+            for p in parts:
+                with open(p, "rb") as in_f:
+                    out_f.write(in_f.read())
+                os.remove(p)
+    if not os.path.isdir("/content/shobdo/repo"):
+        os.makedirs("/content/shobdo/repo", exist_ok=True)
+        with tarfile.open("/content/shobdo_src.tar.gz", "r:gz") as tf:
+            tf.extractall("/content/shobdo/repo")
+    for f in (RC_FILE, OFF_FILE):
+        if os.path.exists(f):
+            os.remove(f)
+    cmd = [sys.executable, "${SCRIPT_REL}", *shlex.split("""${SCRIPT_ARGS:-}""")]
+    wrapper = (
+        "import os, subprocess, sys; "
+        "os.chdir('/content/shobdo/repo'); "
+        "env = {**os.environ, 'PYTHONPATH': '/content/shobdo/repo', 'PYTHONUNBUFFERED': '1'}; "
+        f"rc = subprocess.call({cmd!r}, env=env); "
+        f"open({RC_FILE!r}, 'w').write(str(rc))"
+    )
+    log_fh = open(LOG_FILE, "ab", buffering=0)
+    proc = subprocess.Popen(
+        [sys.executable, "-c", wrapper],
+        stdout=log_fh,
+        stderr=subprocess.STDOUT,
+        stdin=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    with open(PID_FILE, "w") as pf:
+        pf.write(str(proc.pid))
+    print(f"[shobdo-wave-remote] Launched detached PID {proc.pid}", flush=True)
+else:
+    print(f"[shobdo-wave-remote] Re-attached to detached PID {open(PID_FILE).read().strip()}", flush=True)
+
+pid = int(open(PID_FILE).read().strip())
+offset = int(open(OFF_FILE).read().strip()) if os.path.exists(OFF_FILE) else 0
 t_start = time.monotonic()
-def _hb():
-    while not stop_hb.wait(20.0):
-        print(f"[shobdo-wave-hb] running {int(time.monotonic() - t_start)}s...", flush=True)
-threading.Thread(target=_hb, daemon=True).start()
-proc = subprocess.Popen(
-    [sys.executable, "${SCRIPT_REL}", *shlex.split("""${SCRIPT_ARGS:-}""")],
-    env=env,
-    stdout=subprocess.PIPE,
-    stderr=subprocess.STDOUT,
-    text=True,
-    bufsize=1,
-)
-assert proc.stdout is not None
-for line in proc.stdout:
-    print(line, end="", flush=True)
-rc = proc.wait()
-stop_hb.set()
-if rc != 0:
-    print(f"[shobdo-wave-remote] FAILED rc={rc}", flush=True)
-    raise RuntimeError(f"Remote wave script exited with {rc}")
+last_hb = t_start
+
+while True:
+    if os.path.exists(LOG_FILE):
+        with open(LOG_FILE, "rb") as lf:
+            lf.seek(offset)
+            chunk = lf.read(131072)
+            if chunk:
+                offset += len(chunk)
+                with open(OFF_FILE, "w") as of:
+                    of.write(str(offset))
+                sys.stdout.write(chunk.decode("utf-8", errors="replace"))
+                sys.stdout.flush()
+    if os.path.exists(RC_FILE) and not _pid_alive(pid):
+        # Drain any trailing bytes written right before exit
+        if os.path.exists(LOG_FILE):
+            with open(LOG_FILE, "rb") as lf:
+                lf.seek(offset)
+                tail = lf.read()
+                if tail:
+                    offset += len(tail)
+                    with open(OFF_FILE, "w") as of:
+                        of.write(str(offset))
+                    sys.stdout.write(tail.decode("utf-8", errors="replace"))
+                    sys.stdout.flush()
+        rc = int(open(RC_FILE).read().strip() or "1")
+        if rc != 0:
+            print(f"[shobdo-wave-remote] FAILED rc={rc}", flush=True)
+            raise RuntimeError(f"Remote wave script exited with {rc}")
+        print("[shobdo-wave-remote] DONE rc=0", flush=True)
+        break
+    if not _pid_alive(pid) and not os.path.exists(RC_FILE):
+        raise RuntimeError(f"Remote detached PID {pid} vanished without writing rc file")
+    now = time.monotonic()
+    if now - last_hb >= 20.0:
+        print(f"[shobdo-wave-hb] running {int(now - t_start)}s...", flush=True)
+        last_hb = now
+    time.sleep(1.5)
 PYEOF
 )"
 
 EXEC_OK=0
-for attempt in 1 2 3 4; do
+: > "${OUT_DIR}/wave_exec_${SESSION_NAME}.log"
+for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
   EXEC_LOG="/tmp/shobdo_exec_${SESSION_NAME}_$$_${attempt}.log"
   : > "${EXEC_LOG}"
   timeout --kill-after=15 "$(( ${EXEC_TIMEOUT:-14400} + 60 ))" colab --config "${SLOT_CFG}" exec -s "${SESSION_NAME}" --timeout "${EXEC_TIMEOUT:-14400}" <<< "${EXEC_SCRIPT}" >"${EXEC_LOG}" 2>&1 &
@@ -176,7 +236,7 @@ for attempt in 1 2 3 4; do
   while kill -0 "${EXEC_PID}" 2>/dev/null; do
     if grep -q "RuntimeError: Connection was lost\." "${EXEC_LOG}" 2>/dev/null; then
       WS_DEAD=1
-      log_err "[shobdo-wave] Detected hung colab-cli WS disconnect on ${SESSION_NAME} (attempt ${attempt}/4); force-killing client PID ${EXEC_PID}..."
+      log_err "[shobdo-wave] Detected colab-cli WS disconnect on ${SESSION_NAME} (attempt ${attempt}/12); force-killing client PID ${EXEC_PID} and re-attaching..."
       pkill -9 -P "${EXEC_PID}" 2>/dev/null || true
       kill -9 "${EXEC_PID}" 2>/dev/null || true
       break
@@ -188,7 +248,7 @@ for attempt in 1 2 3 4; do
   sleep 1
   kill "${TAIL_PID}" 2>/dev/null || true
   wait "${TAIL_PID}" 2>/dev/null || true
-  cp -f "${EXEC_LOG}" "${OUT_DIR}/wave_exec_${SESSION_NAME}.log" 2>/dev/null || true
+  cat "${EXEC_LOG}" >> "${OUT_DIR}/wave_exec_${SESSION_NAME}.log" 2>/dev/null || true
   if [[ "${WS_DEAD}" -eq 0 && "${EXEC_RC}" -eq 0 ]] && ! grep -q "RuntimeError: Connection was lost\." "${EXEC_LOG}" 2>/dev/null; then
     rm -f "${EXEC_LOG}"
     EXEC_OK=1
@@ -196,8 +256,8 @@ for attempt in 1 2 3 4; do
   fi
   if [[ "${WS_DEAD}" -eq 1 ]] || grep -q "RuntimeError: Connection was lost\." "${EXEC_LOG}" 2>/dev/null; then
     rm -f "${EXEC_LOG}"
-    if [[ "${attempt}" -lt 4 ]]; then
-      log_err "[shobdo-wave] WS handshake lost on ${SESSION_NAME}; retrying exec in 6s (attempt $((attempt + 1))/4)..."
+    if [[ "${attempt}" -lt 12 ]]; then
+      log_err "[shobdo-wave] WS token/stream dropped on ${SESSION_NAME}; re-attaching to detached remote job in 6s (attempt $((attempt + 1))/12)..."
       sleep 6
       continue
     fi
