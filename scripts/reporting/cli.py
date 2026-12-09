@@ -23,6 +23,9 @@ from scripts.reporting.charts.artistic import (  # noqa: E402
 from scripts.reporting.charts.causal_interp import (  # noqa: E402
     render_causal_patching_and_act_svg,
 )
+from scripts.reporting.charts.sota_pareto import (  # noqa: E402
+    render_sota_pareto_head_to_head_svg,
+)
 from scripts.reporting.charts.graph_roofline import (  # noqa: E402
     check_graph_roofline_charts,
     render_all_graph_roofline_charts,
@@ -44,6 +47,7 @@ from scripts.reporting.renderers.latex import generate_paper_artifacts  # noqa: 
 from scripts.reporting.renderers.web_assets import sync_web_metrics_v2  # noqa: E402
 
 CAUSAL_INTERP_SVG_NAME = "v2_causal_patching_and_act_frontier.svg"
+SOTA_PARETO_SVG_NAME = "v2_sota_pareto_head_to_head.svg"
 
 
 def _render_causal_interp_charts(charts_dir: Path, *, repo_root: Path) -> list[Path]:
@@ -72,6 +76,32 @@ def _check_causal_interp_charts(charts_dir: Path, *, repo_root: Path) -> list[st
     return []
 
 
+def _render_sota_pareto_charts(charts_dir: Path, *, repo_root: Path) -> list[Path]:
+    src = repo_root / "results" / "telemetry" / "sota_baselines_v1.json"
+    if not src.is_file():
+        return []
+    payload = json.loads(src.read_text(encoding="utf-8"))
+    svg = render_sota_pareto_head_to_head_svg(payload)
+    charts_dir.mkdir(parents=True, exist_ok=True)
+    out = charts_dir / SOTA_PARETO_SVG_NAME
+    out.write_text(svg, encoding="utf-8")
+    return [out]
+
+
+def _check_sota_pareto_charts(charts_dir: Path, *, repo_root: Path) -> list[str]:
+    src = repo_root / "results" / "telemetry" / "sota_baselines_v1.json"
+    if not src.is_file():
+        return []
+    payload = json.loads(src.read_text(encoding="utf-8"))
+    expected = render_sota_pareto_head_to_head_svg(payload)
+    out = charts_dir / SOTA_PARETO_SVG_NAME
+    if not out.is_file():
+        return [f"Missing SOTA pareto SVG: {out}"]
+    if out.read_text(encoding="utf-8") != expected:
+        return [f"Drift detected in {out}; run python3 -m scripts.reporting.cli --target charts"]
+    return []
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--target", choices=("all", "charts", "paper", "web"), default="all")
@@ -95,6 +125,7 @@ def main(argv: list[str] | None = None) -> int:
             drifts.extend(check_pareto_atlas_charts(telemetry, charts_dir, repo_root=args.repo_root))
             drifts.extend(check_graph_roofline_charts(telemetry, charts_dir, repo_root=args.repo_root))
             drifts.extend(_check_causal_interp_charts(charts_dir, repo_root=args.repo_root))
+            drifts.extend(_check_sota_pareto_charts(charts_dir, repo_root=args.repo_root))
         else:
             written = render_all_v2_charts(telemetry, charts_dir)
             artistic = render_all_artistic_charts(telemetry, charts_dir, repo_root=args.repo_root)
@@ -104,6 +135,7 @@ def main(argv: list[str] | None = None) -> int:
             pareto = render_all_pareto_atlas_charts(telemetry, charts_dir, repo_root=args.repo_root)
             roof = render_all_graph_roofline_charts(telemetry, charts_dir, repo_root=args.repo_root)
             causal = _render_causal_interp_charts(charts_dir, repo_root=args.repo_root)
+            sota = _render_sota_pareto_charts(charts_dir, repo_root=args.repo_root)
             print(
                 f"[reporting] Rendered {len(written)} v2 SVG charts, "
                 f"{len(artistic)} artistic SVG charts, "
@@ -111,8 +143,9 @@ def main(argv: list[str] | None = None) -> int:
                 f"{len(redteam)} red-team anatomy SVG chart, "
                 f"{len(ling)} linguistic anatomy SVG chart, "
                 f"{len(pareto)} pareto frontier SVG chart, "
-                f"{len(roof)} ONNX graph roofline SVG chart, and "
-                f"{len(causal)} causal interp SVG chart."
+                f"{len(roof)} ONNX graph roofline SVG chart, "
+                f"{len(causal)} causal interp SVG chart, and "
+                f"{len(sota)} SOTA pareto SVG chart."
             )
 
     if args.target in ("all", "paper"):

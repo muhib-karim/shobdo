@@ -567,11 +567,12 @@ console.log(JSON.stringify({
         self.assertEqual(res.returncode, 0, f"v2.2 Node pure-DOM check failed:\n{res.stdout}\n{res.stderr}")
         payload = json.loads(res.stdout)
         self.assertTrue(payload["ok"])
-        self.assertEqual(len(payload["figureFiles"]), 16)
+        self.assertEqual(len(payload["figureFiles"]), 17)
         self.assertIn("v2_bangla_linguistic_anatomy.svg", payload["figureFiles"])
         self.assertIn("v2_pareto_and_multimodal_frontier.svg", payload["figureFiles"])
         self.assertIn("v2_onnx_graph_roofline.svg", payload["figureFiles"])
         self.assertIn("v2_causal_patching_and_act_frontier.svg", payload["figureFiles"])
+        self.assertIn("v2_sota_pareto_head_to_head.svg", payload["figureFiles"])
         self.assertIn("9-Class Bengali Linguistic Error Anatomy", payload["figureTitles"])
 
         causal_web_path = WEB_DIR / "assets" / "causal_interp_v2.json"
@@ -580,6 +581,15 @@ console.log(JSON.stringify({
         causal_raw_txt = causal_web_path.read_text(encoding="utf-8")
         self.assertNotIn("\u2014", causal_raw_txt, "web/assets/causal_interp_v2.json contains forbidden em-dash")
         _assert_all_finite(self, json.loads(causal_raw_txt), "causal_interp_v2")
+
+        sota_web_path = WEB_DIR / "assets" / "sota_baselines_v1.json"
+        self.assertTrue(sota_web_path.is_file(), f"Missing synced web asset: {sota_web_path}")
+        self.assertLess(sota_web_path.stat().st_size, 150_000, "sota_baselines_v1.json exceeded 150 KB cap")
+        sota_raw_txt = sota_web_path.read_text(encoding="utf-8")
+        self.assertNotIn("\u2014", sota_raw_txt, "web/assets/sota_baselines_v1.json contains forbidden em-dash")
+        sota_obj = json.loads(sota_raw_txt)
+        _assert_all_finite(self, sota_obj, "sota_baselines_v1")
+        self.assertIs(sota_obj.get("dry_run"), False, "web/assets/sota_baselines_v1.json must be live (dry_run=False)")
         for chart_file in payload["figureFiles"]:
             self.assertTrue(
                 (REPO_ROOT / "docs" / "charts" / chart_file).is_file(),

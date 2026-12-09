@@ -193,6 +193,15 @@ export const RESEARCH_FIGURES = [
     caption: "Live ONNX graph surgery on Sense v2.0 exposing Two-Phase Crystallize-Then-Canonicalize dialect geometry (12.9x Loop-2 Fisher peak 0.060 -> 0.779 -> 0.109, 67.50% probe, 45.0% L4 causal flip / 100.0% valid, 1.053 mediation), 10-mode ACT early-exit (20.0% FLOPs saved, 1.35x speedup, <fix> L3 100.0% agreement), 1T/2T/4T/8T CPU roofline, and 7-shard PTQ SQNR anatomy.",
     badges: ["EXP-INTERP-002", "12.9x Loop-2 Peak", "-20.0% ACT FLOPs"],
   },
+  {
+    id: "v2_sota_pareto_head_to_head",
+    file: "v2_sota_pareto_head_to_head.svg",
+    category: "pareto",
+    categoryLabel: "Pareto Frontier",
+    title: "EXP-SOTA-001 Live External SOTA Head-to-Head Edge Pareto Frontier",
+    caption: "Live Tesla T4 & 1T CPU head-to-head external SOTA benchmark (sota_baselines_v1.json, B=1,000 paired bootstrap): Ear v1.4 (23.3 MB, 7.01% SUBAK CER, 5/5 ASR baselines dominated including 1,617.8 MB Whisper-v3-turbo at 105.8x speedup & 967 MB BanglaASR at 77.3x, p=0.001), Pink-Noise 0 dB (89.58% vs 179.43%-237.64%), Read v2.1 (6.19 MB, 2.22% print / 23.41% handwritten vs Tesseract 69.10% & EasyOCR 53.49% at 277.9x faster), and Voice v2 Pro/Lite (5.35%/5.51% PER vs Meta MMS-TTS 18.36%, 14.6x smaller, 15.4x faster, p=0.001).",
+    badges: ["EXP-SOTA-001", "5/5 ASR Dominated", "14.6x Smaller TTS"],
+  },
 ];
 
 export const VOICE_AUDITION_SAMPLES = [

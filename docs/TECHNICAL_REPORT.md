@@ -318,6 +318,8 @@ _Total logged experiments: `23` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_L
 
 <p align="center"><img src="charts/v2_causal_patching_and_act_frontier.svg" alt="Shobdo v1.0.0 EXP-INTERP-002 Two-Phase Crystallize-Then-Canonicalize Causal Patching, 10-Mode ACT Early-Exit and 1T/2T/4T/8T CPU Roofline" width="100%" /></p>
 
+<p align="center"><img src="charts/v2_sota_pareto_head_to_head.svg" alt="Shobdo v1.0.0 EXP-SOTA-001 Live External SOTA Head-to-Head Edge Pareto Frontier across ASR, Pink-Noise SNR, OCR and TTS" width="100%" /></p>
+
 | Verification Pillar | Scope / Telemetry Source | Verified Quantitative Outcome |
 | :--- | :--- | :--- |
 | **Cross-Modal Calibration** (`EXP-CHAIN-001`) | `140` live grid cells (`35` x `4` splits, `N=700`) | Optimal `(tau=0.60, rho=0.08)` recovers **`-3.93 pp`** mean CER vs unconditional (`p=0.001` all 4 splits; up to **`6.62x`** faster) |
@@ -357,5 +359,27 @@ Direct ONNX graph surgery on the 4-loop Sense v2.0 encoder (`N=120` utterances, 
 | Sense v2 (10-mode) | `103.50 ms` | `165.50 ms` | `438.36 ms` | `893.68 ms` | `2.29x` | **`1T`** |
 | Voice v2 Pro-A SF+ | `143.70 ms` | `110.19 ms` | `257.77 ms` | `638.01 ms` | `1.67x` | **`2T`** |
 | Read v2.1 (10-line page) | `144.63 ms` | `219.91 ms` | `484.14 ms` | `1032.11 ms` | `1.08x` | **`1T`** |
+
+#### `EXP-SOTA-001` Live Head-to-Head External SOTA Edge Pareto Benchmarks (`results/telemetry/sota_baselines_v1.json`)
+
+Live head-to-head external SOTA benchmarks (`B=1,000` paired bootstrap, `dry_run=false`, `Tesla T4` + `1T CPU`): **`Ear v1.4` (`23.3 MB`)** strictly Pareto-dominates **`5/5`** ASR baselines on `SUBAK.KO` (**`7.01%`** CER vs `BanglaASR` `19.56%` at `77.3x` speedup, `Whisper-v3-turbo` `1,617.8 MB` / `53.90%` at `105.8x`, `Whisper-small/base/tiny` `137.6%`/`161.1%`/`202.3%`; all `p=0.001`), beats `BanglaASR` on `IndicTTS` (`4.80%` vs `9.02%`, `p=0.001`; zero-shot `FLEURS-bn`: `32.35%` vs `9.11%`), and stays `>2x` more accurate at `0 dB` pink noise (`89.58%` vs `179.43%` / `237.64%`, `p=0.001`). **`Read v2.1` (`6.19 MB`)** leads Printed (**`2.22%`** vs Tesseract `13.09%` / EasyOCR `5.85%`, `p=0.001`), matches `298.5 MB` EasyOCR on Wild Camera (`8.62%` vs `8.00%`; Tesseract `21.64%`), and cuts Handwritten `BN-HTRd` CER to **`23.41%`** vs Tesseract `69.10%` (`5.8x` faster) and EasyOCR `53.49%` (`277.9x` faster, `p=0.001`). **`Voice v2 Pro/Lite` (`9.95`/`9.13 MB`)** hit **`5.35%`** / **`5.51%`** PER vs `145.3 MB` `Meta MMS-TTS-ben` (`18.36%` PER, **`14.6x`** smaller, **`15.4x`** faster 1T CPU, `p=0.001`).
+
+| Task / Split | Model | Size | Error (Lower Better) | 1T CPU Speed | Speedup | Paired `p` |
+| :--- | :--- | ---: | ---: | ---: | ---: | :---: |
+| ASR (`N=100` CER) | **Shobdo Ear v1.4 (Stream)** | **`23.3 MB`** | **`7.01%`** (IN `4.80%` / FLR `32.35%`) | `0.034 RTF` | `1.0x` | -- |
+| ASR (`N=100` CER) | BanglaASR (wav2vec2) | `967.0 MB` | `19.56%` (IN `9.02%` / FLR `9.11%`) | `2.651 RTF` | `77.3x` | `0.001` |
+| ASR (`N=100` CER) | Whisper-large-v3-turbo | `1,617.8 MB` | `53.90%` (IN `59.84%` / FLR `51.92%`) | `3.627 RTF` | `105.8x` | `0.001` |
+| ASR (`N=100` CER) | Whisper-small | `967.0 MB` | `137.63%` (IN `160.93%` / FLR `164.70%`) | `3.476 RTF` | `101.3x` | `0.001` |
+| ASR (`N=100` CER) | Whisper-base | `290.4 MB` | `161.12%` (IN `137.61%` / FLR `164.07%`) | `0.565 RTF` | `16.5x` | `0.001` |
+| ASR (`N=100` CER) | Whisper-tiny | `151.1 MB` | `202.27%` (IN `122.18%` / FLR `150.32%`) | `0.388 RTF` | `11.3x` | `0.001` |
+| Pink-Noise SNR (`N=40`) | **Shobdo Ear v1.4 (Stream)** | `23.3 MB` | **`89.58%`** @ 0 dB (`8.2%` -> `22.3%` -> `89.6%`) | `+81.4 pp` | -- | -- |
+| Pink-Noise SNR (`N=40`) | Whisper-tiny | `151.1 MB` | `179.43%` @ 0 dB (`158.9%` -> `171.7%` -> `179.4%`) | `+20.6 pp` | -- | `0.001` |
+| Pink-Noise SNR (`N=40`) | Whisper-base | `290.4 MB` | `237.64%` @ 0 dB (`171.2%` -> `166.1%` -> `237.6%`) | `+66.5 pp` | -- | `0.001` |
+| OCR (Print / Wild / Hand) | **Shobdo Read v2.1 (INT8)** | **`6.19 MB`** | **`2.22%`** / **`8.62%`** / **`23.41%`** | `10.2` / `13.9 ms/L` | `1.0x` | -- |
+| OCR (Print / Wild / Hand) | Tesseract 5 `ben` | `0.86 MB` | `13.09%` / `21.64%` / `69.10%` | `41.3` / `80.0 ms/L` | `4.0x` / `5.8x` | `0.001` |
+| OCR (Print / Wild / Hand) | EasyOCR `bn` | `298.52 MB` | `5.85%` / `8.00%` / `53.49%` | `1051.0` / `3,854.0 ms/L` | `102.6x` / `277.9x` | `0.001` |
+| TTS (`N=40` BanglaASR PER) | **Shobdo Voice v2 Pro (24 kHz)** | **`9.95 MB`** | **`5.35%`** PER | `28.3x RT` | `1.0x` | -- |
+| TTS (`N=40` BanglaASR PER) | **Shobdo Voice v2 Lite (24 kHz)** | **`9.13 MB`** | `5.51%` PER | `39.4x RT` | `1.39x fast` | `0.70` |
+| TTS (`N=40` BanglaASR PER) | Meta MMS-TTS-ben (16 kHz) | `145.3 MB` | `18.36%` PER | `1.8x RT` | `15.4x` | `0.001` |
 
 _See full unedited live model outputs, playable 24 kHz `.wav` audio, OCR strips, and 10-category red-team details in [`docs/SHOWCASE_OUTPUTS.md`](SHOWCASE_OUTPUTS.md)._

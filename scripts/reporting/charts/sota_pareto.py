@@ -1,4 +1,4 @@
-"""30th dark-obsidian flagship SVG: Live Head-to-Head SOTA Baselines & Edge Pareto Frontier.
+"""31st dark-obsidian flagship SVG: Live Head-to-Head SOTA Baselines & Edge Pareto Frontier.
 
 Pure Python stdlib; 100% dynamically driven from the JSON schema emitted by
 ``scripts/colab_exp_sota_baselines.py`` (``sota_baselines_v1.json``). Zero hardcoded
@@ -23,7 +23,7 @@ import sys
 from typing import Any
 
 REPO_ROOT_DEFAULT = Path(__file__).resolve().parents[3]
-SVG_NAME = "v3_sota_pareto_head_to_head.svg"
+SVG_NAME = "v2_sota_pareto_head_to_head.svg"
 SOTA_PARETO_CHART_NAMES: tuple[str, ...] = (SVG_NAME,)
 
 # Dark-obsidian Google-Research / ICLR-Spotlight palette matching pareto_atlas.py & graph_roofline.py
@@ -720,6 +720,7 @@ def _render_panel_a_asr(
 
     # Plot secondary split (FLEURS-bn) dumbbells + primary split (SUBAK.KO) dots
     marker_boxes: list[tuple[float, float, float, float]] = [edge_badge_box]
+    dumbbell_segs: list[tuple[tuple[float, float], tuple[float, float]]] = []
     for r in rows:
         px = px_map[r["id"]]
         py = map_y(r["cer"])
@@ -727,6 +728,8 @@ def _render_panel_a_asr(
         if r["sec_cer"] is not None:
             sy = map_y(r["sec_cer"])
             marker_boxes.append((px - 6.0, sy - 6.0, px + 6.0, sy + 6.0))
+            if abs(py - sy) > 4.0:
+                dumbbell_segs.append(((px, py), (px, sy)))
             lines.append(_line(px, py, px, sy, r["color"], w=1.2, dash="2,2", opacity=0.70))
             lines.append(_diamond(px, sy, 4.0, THEME["subcard"], stroke=r["color"], sw=1.45))
         if r["is_shobdo"]:
@@ -742,19 +745,20 @@ def _render_panel_a_asr(
     callout_draw: list[tuple[dict[str, Any], tuple[float, float, float, float], tuple[tuple[float, float], tuple[float, float]], str, str]] = []
     # Preferred local search directions per model (dx, dy from marker center to box center)
     pref_offsets: dict[str, list[tuple[float, float]]] = {
-        "shobdo_ear_v14_beam8": [(96.0, -34.0), (102.0, -50.0), (104.0, -18.0), (88.0, -70.0)],
-        "whisper_tiny": [(-68.0, -34.0), (-42.0, -34.0), (0.0, -34.0), (-96.0, -18.0)],
-        "whisper_base": [(44.0, -60.0), (62.0, -64.0), (92.0, -64.0), (-102.0, -24.0)],
-        "whisper_small": [(-32.0, -40.0), (-44.0, -42.0), (-104.0, -34.0), (-96.0, -52.0)],
-        "bangla_asr": [(-124.0, 12.0), (-124.0, -8.0), (-118.0, 28.0), (-124.0, -26.0)],
-        "whisper_large_v3_turbo": [(-48.0, -172.0), (-16.0, -76.0), (-20.0, -104.0), (-124.0, -14.0)],
+        "shobdo_ear_v14_beam8": [(118.0, -48.0), (118.0, -64.0), (112.0, -34.0), (96.0, -76.0)],
+        "whisper_tiny": [(-86.0, -48.0), (-72.0, -48.0), (-42.0, -46.0), (-96.0, -24.0)],
+        "whisper_base": [(26.0, -82.0), (42.0, -80.0), (54.0, -72.0), (-96.0, -34.0)],
+        "whisper_small": [(16.0, -56.0), (24.0, -62.0), (-96.0, 26.0), (-112.0, 12.0)],
+        "bangla_asr": [(-106.0, -18.0), (-118.0, -24.0), (-124.0, -10.0), (-118.0, -34.0)],
+        "whisper_large_v3_turbo": [(-48.0, -42.0), (-58.0, -50.0), (-36.0, -56.0), (-116.0, -18.0)],
     }
     fallback_ring = [
-        (0.0, -34.0), (94.0, -28.0), (-94.0, -28.0), (94.0, 26.0), (-94.0, 26.0),
-        (0.0, 34.0), (118.0, -48.0), (-118.0, -48.0), (118.0, 42.0), (-118.0, 42.0),
-        (-136.0, -14.0), (136.0, -14.0), (-136.0, 14.0), (136.0, 14.0),
+        (0.0, -38.0), (94.0, -32.0), (-94.0, -32.0), (94.0, 26.0), (-94.0, 26.0),
+        (0.0, 34.0), (118.0, -52.0), (-118.0, -52.0), (118.0, 42.0), (-118.0, 42.0),
+        (-136.0, -16.0), (136.0, -16.0), (-136.0, 14.0), (136.0, 14.0),
     ]
 
+    pareto_y_floor = map_y(min(r["cer"] for r in rows))
     for r in rows:
         px = px_map[r["id"]]
         py = map_y(r["cer"])
@@ -777,11 +781,11 @@ def _render_panel_a_asr(
                 bits.append(p_s)
             l2 = " | ".join(bits)
 
-        bw = max(124.0, min(186.0, max(len(l1) * 5.0, len(l2) * 4.5) + 14.0))
+        bw = max(124.0, min(184.0, max(len(l1) * 5.0, len(l2) * 4.5) + 14.0))
         bh = 26.5
 
         cands = list(pref_offsets.get(r["id"], [])) + fallback_ring
-        for gx_frac in (0.20, 0.42, 0.64, 0.84):
+        for gx_frac in (0.24, 0.44, 0.64, 0.82):
             for gy_frac in (0.14, 0.34, 0.56, 0.78):
                 cx_g = ax0 + gx_frac * (ax1 - ax0)
                 cy_g = ay0 + gy_frac * (ay1 - ay0)
@@ -800,24 +804,46 @@ def _render_panel_a_asr(
             ly_t = (by0 + bh) if py > (by0 + bh) else (by0 if py < by0 else (by0 + bh / 2.0))
             cand_seg = ((px, py), (lx_t, ly_t))
 
-            ov_lbl = sum(_box_overlap_area(cand_box, pb, pad=4.0) for pb in placed_boxes)
-            ov_mrk = sum(_box_overlap_area(cand_box, mb, pad=3.0) for mb in marker_boxes)
+            ov_lbl = sum(_box_overlap_area(cand_box, pb, pad=5.0) for pb in placed_boxes)
+            ov_mrk = sum(_box_overlap_area(cand_box, mb, pad=4.0) for mb in marker_boxes)
             cross_l = sum(1 for seg in placed_leaders if _segments_intersect(cand_seg[0], cand_seg[1], seg[0], seg[1]))
+            cross_db = sum(
+                1 for dseg in dumbbell_segs
+                if abs(dseg[0][0] - px) > 1.0 and (
+                    _segments_intersect(cand_seg[0], cand_seg[1], dseg[0], dseg[1])
+                    or _segment_hits_box(dseg[0], dseg[1], (cand_box[0] - 2.0, cand_box[1] - 2.0, cand_box[2] + 2.0, cand_box[3] + 2.0))
+                )
+            )
             hit_pb = sum(1 for pb in placed_boxes if _segment_hits_box(cand_seg[0], cand_seg[1], (pb[0] - 2.0, pb[1] - 2.0, pb[2] + 2.0, pb[3] + 2.0)))
             hit_old = sum(1 for seg in placed_leaders if _segment_hits_box(seg[0], seg[1], (cand_box[0] - 2.0, cand_box[1] - 2.0, cand_box[2] + 2.0, cand_box[3] + 2.0)))
+            hit_cap = 1 if (cand_box[0] < x_cap + 3.0 < cand_box[2]) else 0
+            hit_pareto = 1 if (cand_box[3] > pareto_y_floor - 4.0 and cand_box[2] > px_map.get("shobdo_ear_v14_beam8", ax0)) else 0
             dist = math.hypot((bx0 + bw / 2.0) - px, (by0 + bh / 2.0) - py)
             cost = (
                 ov_lbl * 6000.0
                 + ov_mrk * 1600.0
-                + cross_l * 12000.0
+                + cross_l * 14000.0
+                + cross_db * 9000.0
                 + (hit_pb + hit_old) * 14000.0
-                + dist * 2.2
+                + hit_cap * 1800.0
+                + hit_pareto * 1400.0
+                + dist * 4.0
             )
             if cost < best_cost:
                 best_cost = cost
                 best_box = cand_box
                 best_leader = cand_seg
-                if ov_lbl == 0.0 and ov_mrk == 0.0 and cross_l == 0 and hit_pb == 0 and hit_old == 0 and dist < 135.0:
+                if (
+                    ov_lbl == 0.0
+                    and ov_mrk == 0.0
+                    and cross_l == 0
+                    and cross_db == 0
+                    and hit_pb == 0
+                    and hit_old == 0
+                    and hit_cap == 0
+                    and hit_pareto == 0
+                    and dist < 135.0
+                ):
                     break
 
         placed_boxes.append(best_box)
@@ -1036,11 +1062,11 @@ def _render_panel_b_snr(
         for s in series:
             match = next((cer for idx, cer in s["pts"] if idx == l_idx), None)
             if match is not None:
-                # Default badge slightly above the point
-                col_items.append((map_y(match) - 10.5, f"{match:.1f}%", s["color"], s["is_shobdo"]))
+                # Default badge cleanly above the point
+                col_items.append((map_y(match) - 13.5, f"{match:.1f}%", s["color"], s["is_shobdo"]))
         if not col_items:
             continue
-        ys = _relax_vertical_positions([it[0] for it in col_items], by0 + 11.0, by1 - 8.0, min_gap=16.5)
+        ys = _relax_vertical_positions([it[0] for it in col_items], by0 + 10.5, by1 - 9.0, min_gap=16.5)
         gx = x_positions[l_idx]
         for (orig_y, val_txt, col, is_sh), ny in zip(col_items, ys):
             bw = 34.0

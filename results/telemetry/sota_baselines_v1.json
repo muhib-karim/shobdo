@@ -1,0 +1,2599 @@
+{
+  "experiment_id": "EXP-SOTA-001",
+  "schema_version": 1,
+  "dry_run": false,
+  "data_provenance": "live_measured_head_to_head",
+  "seed": 20261209,
+  "bootstrap_resamples": 1000,
+  "tasks_requested": [
+    "asr",
+    "snr",
+    "ocr",
+    "tts"
+  ],
+  "models_dir": "/content/shobdo/repo/web/models",
+  "elapsed_s": 3635.58,
+  "environment": {
+    "python": "3.13.16",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "cpu_count": 2,
+    "gpu": "Tesla T4"
+  },
+  "provenance": {
+    "registry_path": "/content/shobdo/repo/data/provenance_registry.json",
+    "verified_count": 13,
+    "eval_only_ids": [
+      "openai/whisper-tiny",
+      "openai/whisper-base",
+      "openai/whisper-small",
+      "facebook/mms-tts-ben"
+    ],
+    "violations": [],
+    "ok": true,
+    "sources": {
+      "SUST-CSE-Speech/SUBAK.KO": {
+        "kind": "dataset",
+        "spdx": "CC-BY-4.0",
+        "distillation_ok": true
+      },
+      "SPRINGLab/IndicTTS_Bengali": {
+        "kind": "dataset",
+        "spdx": "CC-BY-4.0",
+        "distillation_ok": true
+      },
+      "google/fleurs": {
+        "kind": "dataset",
+        "spdx": "CC-BY-4.0",
+        "distillation_ok": true
+      },
+      "aplycaebous/BanglaTLit": {
+        "kind": "dataset",
+        "spdx": "MIT",
+        "distillation_ok": true
+      },
+      "zmsali/bangla-dialect-normalization": {
+        "kind": "dataset",
+        "spdx": "Apache-2.0",
+        "distillation_ok": true
+      },
+      "Reza2kn/bangla-ocr-double-benchmark": {
+        "kind": "dataset",
+        "spdx": "CC-BY-4.0",
+        "distillation_ok": true
+      },
+      "google-fonts/bengali-ofl-12": {
+        "kind": "font",
+        "spdx": "OFL-1.1",
+        "distillation_ok": true
+      },
+      "bangla-speech-processing/BanglaASR": {
+        "kind": "model",
+        "spdx": "MIT",
+        "distillation_ok": true
+      },
+      "openai/whisper-large-v3-turbo": {
+        "kind": "model",
+        "spdx": "MIT",
+        "distillation_ok": true
+      },
+      "openai/whisper-tiny": {
+        "kind": "eval_only",
+        "spdx": "Apache-2.0",
+        "distillation_ok": false
+      },
+      "openai/whisper-base": {
+        "kind": "eval_only",
+        "spdx": "Apache-2.0",
+        "distillation_ok": false
+      },
+      "openai/whisper-small": {
+        "kind": "eval_only",
+        "spdx": "Apache-2.0",
+        "distillation_ok": false
+      },
+      "facebook/mms-tts-ben": {
+        "kind": "eval_only",
+        "spdx": "CC-BY-NC-4.0",
+        "distillation_ok": false
+      }
+    }
+  },
+  "tasks": {
+    "asr": {
+      "task_name": "asr_head_to_head_pareto",
+      "anchor_model": "shobdo_ear_v14_beam8",
+      "splits": {
+        "subakko_bd_test": {
+          "n": 100,
+          "total_audio_s": 1059.4,
+          "anchor_model": "shobdo_ear_v14_beam8",
+          "models": {
+            "shobdo_ear_v14_beam8": {
+              "model_id": "shobdo_ear_v14_beam8",
+              "source_id": "shobdo-ear-fc22-int8.onnx",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 7.01,
+              "wer_pct": 19.13,
+              "exact_pct": 12.0,
+              "cpu_1t_rtf": 0.0343,
+              "encoder_only_cpu_1t_rtf": 0.0319,
+              "cpu_1t_ms_per_utt": 363.61,
+              "cpu_1t_timing_n": 100,
+              "streaming_chunk_ms": 10.07,
+              "disk_mb": 23.31,
+              "peak_rss_mb": 1337.87,
+              "param_millions": 20.56,
+              "license": "Apache-2.0",
+              "is_streaming": true,
+              "accuracy_device": "cpu",
+              "size_ratio_vs_shobdo": 1.0,
+              "cpu_speedup_vs_shobdo": 1.0,
+              "pareto_dominated_by_shobdo": false,
+              "paired_vs_shobdo_beam8": null,
+              "examples": [
+                {
+                  "ref": "ঊনিশ শতকে সুতিবস্ত্রের প্রধানত বিলাতি থান কাপড়ের ব্যবসাকেন্দ্র হিসেবে পানাম নগরের অভ্যুদয়ের ফলে সোনারগাঁও বাণিজ্য ক্ষেত্রে কিছুটা প্রাধান্য লাভ করে",
+                  "hyp": "শত সবস্ত্রের প্রধানত বিলাতি থাকাপুর পড়েের ব্যবসা কেন্দ্র হিসেবে পানাম নগরের ও্যুদয়ের ফলে সোনারগাঁও বাণিজ্য ক্ষেত্রে কিছুটা প্রাধান্য লাভ করে"
+                },
+                {
+                  "ref": "রোগ যদি ধরতে চাও রোগীর ইতিহাস জেনে নাও তাতে কিছু তথ্য নাও সেই মত পথ্য দাও ডাক্তার কি করে জানব স্যার রোগী কোন কথাই বলে না",
+                  "hyp": "রোগ যদি ধরতে চাও রোগীর ইতিহাস জেনে নাও তাতে কিছু তথ্য নাও সেই মত পথ্য দাও ডাক্তার কি করে জানব স্যার হ রোগগী কোন কথাই বলে না"
+                },
+                {
+                  "ref": "‘আমাদের রেডিও কি আর শোনার উপায় আছে এই নাও বাবার পঁচিশ টাকা দলের প্রধান এমন ভাব করল যে সে খুবই অপমানিত হয়েছে মুখ বেঁকিয়ে বলল স্যার বুঝি ভিক্ষা দিচ্ছেন",
+                  "hyp": "আমাদের রেড আমাদের রেডিম কি আর শোের উপায় আছে এই নাও আবারবারঁচ প্রতিষ্ঠান দলের প্রধান এমন ভাব করল যে খুবইবভানিত হয়েছে ম মুখ বেঁকিয়েন বলল্যার বুঝি ভিক্ষা দিচ্ছেন"
+                }
+              ]
+            },
+            "shobdo_ear_v14_greedy": {
+              "model_id": "shobdo_ear_v14_greedy",
+              "source_id": "shobdo-ear-fc22-int8.onnx",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 7.38,
+              "wer_pct": 19.72,
+              "exact_pct": 9.0,
+              "cpu_1t_rtf": 0.0341,
+              "encoder_only_cpu_1t_rtf": 0.0319,
+              "cpu_1t_ms_per_utt": 361.32,
+              "cpu_1t_timing_n": 100,
+              "streaming_chunk_ms": 10.07,
+              "disk_mb": 23.31,
+              "peak_rss_mb": 1337.87,
+              "param_millions": 20.56,
+              "license": "Apache-2.0",
+              "is_streaming": true,
+              "accuracy_device": "cpu",
+              "size_ratio_vs_shobdo": 1.0,
+              "cpu_speedup_vs_shobdo": 0.99,
+              "pareto_dominated_by_shobdo": false,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 7.5111,
+                  "mean_b": 8.0086,
+                  "diff_mean": -0.4975,
+                  "ci_low": -0.931,
+                  "ci_high": -0.1696,
+                  "p_value": 0.006,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 19.1244,
+                  "mean_b": 19.836,
+                  "diff_mean": -0.7116,
+                  "ci_low": -1.4201,
+                  "ci_high": -0.0211,
+                  "p_value": 0.043,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "ঊনিশ শতকে সুতিবস্ত্রের প্রধানত বিলাতি থান কাপড়ের ব্যবসাকেন্দ্র হিসেবে পানাম নগরের অভ্যুদয়ের ফলে সোনারগাঁও বাণিজ্য ক্ষেত্রে কিছুটা প্রাধান্য লাভ করে",
+                  "hyp": "১৯ শত সবস্ত্রের প্রধানত বিলাতি থাকাপুর পড়েের ব্যবসা কেন্দ্র হিসেবে পানাম নগরের ও্যুদয়ের ফলে সোনারগাঁও বাণিজ্য ক্ষেত্রে কিছুটা প্রাধান্য লাভ করে"
+                },
+                {
+                  "ref": "রোগ যদি ধরতে চাও রোগীর ইতিহাস জেনে নাও তাতে কিছু তথ্য নাও সেই মত পথ্য দাও ডাক্তার কি করে জানব স্যার রোগী কোন কথাই বলে না",
+                  "hyp": "রোগ যদি ধরতে চাও রোগীর ইতিহাস জেনেও তাতে কিছু তথ্য নাও সেই মত পথ্য দাও ডাক্তার কি করে জানব স্যার হ রোগগী কোন কথাই বলে না"
+                },
+                {
+                  "ref": "‘আমাদের রেডিও কি আর শোনার উপায় আছে এই নাও বাবার পঁচিশ টাকা দলের প্রধান এমন ভাব করল যে সে খুবই অপমানিত হয়েছে মুখ বেঁকিয়ে বলল স্যার বুঝি ভিক্ষা দিচ্ছেন",
+                  "hyp": "আমাদের রে আমাদের রেডিউম কি আর শোের উপায় আছে এই নাও আবারবারঁচিশ দলের প্রধান এমন ভাব করল যে খুবইবভানিত হয়েছে ম মুখ বেঁকিয়েন বলল্যার বুঝি ভিক্ষা দিচ্ছেন"
+                }
+              ]
+            },
+            "whisper_tiny": {
+              "model_id": "whisper_tiny",
+              "source_id": "openai/whisper-tiny",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 202.27,
+              "wer_pct": 257.35,
+              "exact_pct": 0.0,
+              "cpu_1t_rtf": 0.3884,
+              "cpu_1t_ms_per_utt": 4069.76,
+              "cpu_1t_timing_n": 20,
+              "streaming_chunk_ms": null,
+              "disk_mb": 151.06,
+              "peak_rss_mb": 2500.02,
+              "param_millions": 37.76,
+              "license": "Apache-2.0",
+              "is_streaming": false,
+              "accuracy_device": "cuda",
+              "size_ratio_vs_shobdo": 6.48,
+              "cpu_speedup_vs_shobdo": 11.32,
+              "pareto_dominated_by_shobdo": true,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 7.5111,
+                  "mean_b": 206.1825,
+                  "diff_mean": -198.6714,
+                  "ci_low": -260.1956,
+                  "ci_high": -148.3651,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 19.1244,
+                  "mean_b": 267.5308,
+                  "diff_mean": -248.4064,
+                  "ci_low": -331.5778,
+                  "ci_high": -174.5888,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "ঊনিশ শতকে সুতিবস্ত্রের প্রধানত বিলাতি থান কাপড়ের ব্যবসাকেন্দ্র হিসেবে পানাম নগরের অভ্যুদয়ের ফলে সোনারগাঁও বাণিজ্য ক্ষেত্রে কিছুটা প্রাধান্য লাভ করে",
+                  "hyp": "1.冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰冰"
+                },
+                {
+                  "ref": "রোগ যদি ধরতে চাও রোগীর ইতিহাস জেনে নাও তাতে কিছু তথ্য নাও সেই মত পথ্য দাও ডাক্তার কি করে জানব স্যার রোগী কোন কথাই বলে না",
+                  "hyp": "Hello, we did not have any idea of whether we should be able to do this."
+                },
+                {
+                  "ref": "‘আমাদের রেডিও কি আর শোনার উপায় আছে এই নাও বাবার পঁচিশ টাকা দলের প্রধান এমন ভাব করল যে সে খুবই অপমানিত হয়েছে মুখ বেঁকিয়ে বলল স্যার বুঝি ভিক্ষা দিচ্ছেন",
+                  "hyp": "Amade radio stationeru pa'ya tea, e-nao bavara pozishtega. Doller Prothaneamon bhabkolloji se jubuyo pa' ma'ni tohye tea. Mok beki ebel bollo, sarbuji beka de Chen."
+                }
+              ]
+            },
+            "whisper_base": {
+              "model_id": "whisper_base",
+              "source_id": "openai/whisper-base",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 161.12,
+              "wer_pct": 197.04,
+              "exact_pct": 0.0,
+              "cpu_1t_rtf": 0.565,
+              "cpu_1t_ms_per_utt": 5887.8,
+              "cpu_1t_timing_n": 17,
+              "streaming_chunk_ms": null,
+              "disk_mb": 290.4,
+              "peak_rss_mb": 2677.45,
+              "param_millions": 72.59,
+              "license": "Apache-2.0",
+              "is_streaming": false,
+              "accuracy_device": "cuda",
+              "size_ratio_vs_shobdo": 12.46,
+              "cpu_speedup_vs_shobdo": 16.47,
+              "pareto_dominated_by_shobdo": true,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 7.5111,
+                  "mean_b": 168.1094,
+                  "diff_mean": -160.5983,
+                  "ci_low": -194.9416,
+                  "ci_high": -131.2791,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 19.1244,
+                  "mean_b": 217.6444,
+                  "diff_mean": -198.52,
+                  "ci_low": -282.5244,
+                  "ci_high": -138.6654,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "ঊনিশ শতকে সুতিবস্ত্রের প্রধানত বিলাতি থান কাপড়ের ব্যবসাকেন্দ্র হিসেবে পানাম নগরের অভ্যুদয়ের ফলে সোনারগাঁও বাণিজ্য ক্ষেত্রে কিছুটা প্রাধান্য লাভ করে",
+                  "hyp": "19.5% Prodhanu, bilati, tanka, pepsha, kendro, hisebe, panam nagore, obhudair, fale, sonarga, vanejo khitre, kichuta, pradhanu, labkade."
+                },
+                {
+                  "ref": "রোগ যদি ধরতে চাও রোগীর ইতিহাস জেনে নাও তাতে কিছু তথ্য নাও সেই মত পথ্য দাও ডাক্তার কি করে জানব স্যার রোগী কোন কথাই বলে না",
+                  "hyp": "hiru gudid hurtetchao hiru gid ithiais jene nao. Tataki chi dotto nao, si, motto, botto dao, dr. kikore janbhosar hiru gidko no kathaib hiru nao."
+                },
+                {
+                  "ref": "‘আমাদের রেডিও কি আর শোনার উপায় আছে এই নাও বাবার পঁচিশ টাকা দলের প্রধান এমন ভাব করল যে সে খুবই অপমানিত হয়েছে মুখ বেঁকিয়ে বলল স্যার বুঝি ভিক্ষা দিচ্ছেন",
+                  "hyp": "Amade radiva ka asuna rupaya che ena bhabara puji shita ka. Doleprothan eman bhabkoluji shi khu bhi abhama ni tohe che. Mokbe ke bel bholu sarbhuji bhi ka di che."
+                }
+              ]
+            },
+            "whisper_small": {
+              "model_id": "whisper_small",
+              "source_id": "openai/whisper-small",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 137.63,
+              "wer_pct": 130.82,
+              "exact_pct": 0.0,
+              "cpu_1t_rtf": 3.4763,
+              "cpu_1t_ms_per_utt": 43077.7,
+              "cpu_1t_timing_n": 3,
+              "streaming_chunk_ms": null,
+              "disk_mb": 967.0,
+              "peak_rss_mb": 3400.77,
+              "param_millions": 241.73,
+              "license": "Apache-2.0",
+              "is_streaming": false,
+              "accuracy_device": "cuda",
+              "size_ratio_vs_shobdo": 41.48,
+              "cpu_speedup_vs_shobdo": 101.35,
+              "pareto_dominated_by_shobdo": true,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 7.5111,
+                  "mean_b": 140.9482,
+                  "diff_mean": -133.4371,
+                  "ci_low": -145.5246,
+                  "ci_high": -120.619,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 19.1244,
+                  "mean_b": 139.5571,
+                  "diff_mean": -120.4327,
+                  "ci_low": -161.8591,
+                  "ci_high": -94.6654,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "ঊনিশ শতকে সুতিবস্ত্রের প্রধানত বিলাতি থান কাপড়ের ব্যবসাকেন্দ্র হিসেবে পানাম নগরের অভ্যুদয়ের ফলে সোনারগাঁও বাণিজ্য ক্ষেত্রে কিছুটা প্রাধান্য লাভ করে",
+                  "hyp": "उनी सव्दोके सुतिबस्च्रे प्रदनोतो भिलाति तान्कापोरे बैप्षाकेंच्रो फिषे भे पानामनगोरे अब भूदायर प्फले शोनारगा बानिज्यो किच्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च्च"
+                },
+                {
+                  "ref": "রোগ যদি ধরতে চাও রোগীর ইতিহাস জেনে নাও তাতে কিছু তথ্য নাও সেই মত পথ্য দাও ডাক্তার কি করে জানব স্যার রোগী কোন কথাই বলে না",
+                  "hyp": "ḍ្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្�"
+                },
+                {
+                  "ref": "‘আমাদের রেডিও কি আর শোনার উপায় আছে এই নাও বাবার পঁচিশ টাকা দলের প্রধান এমন ভাব করল যে সে খুবই অপমানিত হয়েছে মুখ বেঁকিয়ে বলল স্যার বুঝি ভিক্ষা দিচ্ছেন",
+                  "hyp": "ḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍḍ�"
+                }
+              ]
+            },
+            "bangla_asr": {
+              "model_id": "bangla_asr",
+              "source_id": "bangla-speech-processing/BanglaASR",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 19.56,
+              "wer_pct": 43.98,
+              "exact_pct": 1.0,
+              "cpu_1t_rtf": 2.6506,
+              "cpu_1t_ms_per_utt": 32845.24,
+              "cpu_1t_timing_n": 3,
+              "streaming_chunk_ms": null,
+              "disk_mb": 967.0,
+              "peak_rss_mb": 3373.33,
+              "param_millions": 241.73,
+              "license": "MIT",
+              "is_streaming": false,
+              "accuracy_device": "cuda",
+              "size_ratio_vs_shobdo": 41.48,
+              "cpu_speedup_vs_shobdo": 77.28,
+              "pareto_dominated_by_shobdo": true,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 7.5111,
+                  "mean_b": 21.8517,
+                  "diff_mean": -14.3406,
+                  "ci_low": -20.6595,
+                  "ci_high": -9.5807,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 19.1244,
+                  "mean_b": 45.5435,
+                  "diff_mean": -26.4192,
+                  "ci_low": -32.798,
+                  "ci_high": -20.4299,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "ঊনিশ শতকে সুতিবস্ত্রের প্রধানত বিলাতি থান কাপড়ের ব্যবসাকেন্দ্র হিসেবে পানাম নগরের অভ্যুদয়ের ফলে সোনারগাঁও বাণিজ্য ক্ষেত্রে কিছুটা প্রাধান্য লাভ করে",
+                  "hyp": "উনিশ শতকে সুতিবস্ত্রের প্রধানত বিলাতী থান কাপড়ের ব্যবসাকেন্দ্র হিসাবে পানাম নগরের অভ্যুদয়ের ফলে সোনারগাঁও বাণিজ্য ক্ষেত্রে কিছুটা প্রাধারণ লাভ করে।"
+                },
+                {
+                  "ref": "রোগ যদি ধরতে চাও রোগীর ইতিহাস জেনে নাও তাতে কিছু তথ্য নাও সেই মত পথ্য দাও ডাক্তার কি করে জানব স্যার রোগী কোন কথাই বলে না",
+                  "hyp": "রোগ যেদি ধরতে চাও, রোগীর ইতিহাস জেনে নাও, তাতে কিছু তথ্য নাও, সেই মতো পথ্য দেও, ডাক্টার, কি করে যানবসার, রোগী কোনো কথায় বলে না।"
+                },
+                {
+                  "ref": "‘আমাদের রেডিও কি আর শোনার উপায় আছে এই নাও বাবার পঁচিশ টাকা দলের প্রধান এমন ভাব করল যে সে খুবই অপমানিত হয়েছে মুখ বেঁকিয়ে বলল স্যার বুঝি ভিক্ষা দিচ্ছেন",
+                  "hyp": "আমাদের রেডিও কিয়ার শূনার উপায় আছে, এই নাউপ বাবরা পঁচিষ্টাকা।দলের প্রধান এমনভাব করল যেসে খুবই বপমানিত হয়েছে।মোক ব্যকিয়েবেল বললো, সার্বচি ভিকাধি ছেন।"
+                }
+              ]
+            },
+            "whisper_large_v3_turbo": {
+              "model_id": "whisper_large_v3_turbo",
+              "source_id": "openai/whisper-large-v3-turbo",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 53.9,
+              "wer_pct": 111.83,
+              "exact_pct": 0.0,
+              "cpu_1t_rtf": 3.6272,
+              "cpu_1t_ms_per_utt": 44947.15,
+              "cpu_1t_timing_n": 3,
+              "streaming_chunk_ms": null,
+              "disk_mb": 1617.82,
+              "peak_rss_mb": 5650.86,
+              "param_millions": 808.88,
+              "license": "MIT",
+              "is_streaming": false,
+              "accuracy_device": "cuda",
+              "size_ratio_vs_shobdo": 69.4,
+              "cpu_speedup_vs_shobdo": 105.75,
+              "pareto_dominated_by_shobdo": true,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 7.5111,
+                  "mean_b": 57.0573,
+                  "diff_mean": -49.5462,
+                  "ci_low": -61.4897,
+                  "ci_high": -39.9736,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 19.1244,
+                  "mean_b": 121.4333,
+                  "diff_mean": -102.3089,
+                  "ci_low": -138.9791,
+                  "ci_high": -73.8144,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "ঊনিশ শতকে সুতিবস্ত্রের প্রধানত বিলাতি থান কাপড়ের ব্যবসাকেন্দ্র হিসেবে পানাম নগরের অভ্যুদয়ের ফলে সোনারগাঁও বাণিজ্য ক্ষেত্রে কিছুটা প্রাধান্য লাভ করে",
+                  "hyp": "उनी সদোগে সুতি বস্ত্রের প্রধানোতো বিলাতি থান কাপরের ব্যাপশাকেন্রো হিশে বে পানাম নগোরের ওব্বূ দাএর ফলে সোনারগাও বানিজো খেত্রে কিছুটা প্রাধার্নো লাপ করে।"
+                },
+                {
+                  "ref": "রোগ যদি ধরতে চাও রোগীর ইতিহাস জেনে নাও তাতে কিছু তথ্য নাও সেই মত পথ্য দাও ডাক্তার কি করে জানব স্যার রোগী কোন কথাই বলে না",
+                  "hyp": "रोग জদি ধুর্তে চাও রুগির ইতিযাস জেনে নাও তাতে কিছু তথো নাও সেই মতো পথো দাও ডাক্টার কিকরে জানবো সার রুগি কুনো কথাই বলে না"
+                },
+                {
+                  "ref": "‘আমাদের রেডিও কি আর শোনার উপায় আছে এই নাও বাবার পঁচিশ টাকা দলের প্রধান এমন ভাব করল যে সে খুবই অপমানিত হয়েছে মুখ বেঁকিয়ে বলল স্যার বুঝি ভিক্ষা দিচ্ছেন",
+                  "hyp": "आमাদে রেডেয় কেয় সুনার উপাযা ছে এ নাউ বাবরা পচিষ্টাকা। দলের প্রধান এমন ভাপ করলো জেশে খুবে অবামানি তহেছে। মক বেকিয়ে বোলো সারবোঝি বিকা দিছেন।"
+                }
+              ]
+            }
+          },
+          "pareto_frontier": {
+            "minimize_keys": [
+              "disk_mb",
+              "cpu_1t_rtf",
+              "cer_pct"
+            ],
+            "point_count": 7,
+            "frontier_count": 2,
+            "frontier_ids": [
+              "shobdo_ear_v14_beam8",
+              "shobdo_ear_v14_greedy"
+            ],
+            "dominated_ids": [
+              "whisper_tiny",
+              "whisper_base",
+              "whisper_small",
+              "bangla_asr",
+              "whisper_large_v3_turbo"
+            ],
+            "hypervolume_normalized": 1.0
+          }
+        },
+        "indictts_in_test": {
+          "n": 100,
+          "total_audio_s": 604.69,
+          "anchor_model": "shobdo_ear_v14_beam8",
+          "models": {
+            "shobdo_ear_v14_beam8": {
+              "model_id": "shobdo_ear_v14_beam8",
+              "source_id": "shobdo-ear-fc22-int8.onnx",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 4.8,
+              "wer_pct": 22.86,
+              "exact_pct": 14.0,
+              "cpu_1t_rtf": 0.0361,
+              "encoder_only_cpu_1t_rtf": 0.0336,
+              "cpu_1t_ms_per_utt": 218.51,
+              "cpu_1t_timing_n": 100,
+              "streaming_chunk_ms": 10.55,
+              "disk_mb": 23.31,
+              "peak_rss_mb": 1337.88,
+              "param_millions": 20.56,
+              "license": "Apache-2.0",
+              "is_streaming": true,
+              "accuracy_device": "cpu",
+              "size_ratio_vs_shobdo": 1.0,
+              "cpu_speedup_vs_shobdo": 1.0,
+              "pareto_dominated_by_shobdo": false,
+              "paired_vs_shobdo_beam8": null,
+              "examples": [
+                {
+                  "ref": "শিল্পাঞ্চলে ঢোকার মুখে, স্ন্যাক্সবারে খাবার কিনছিলেন, বহুজাতিক তথ্যপ্রযুক্তি সংস্থার কর্মী, শুভময় বন্দ্যোপাধ্যায়",
+                  "hyp": "শিল্পাঞ্চলে ঢোকার মুখে, স্ন্যাক্সবারে খাবার কিনছিলেন, বহুজাতিক তথ্যপ্রযুক্তিস সংস্থার কর্মী,সুভময় বন্দ্যোপাধ্যায়"
+                },
+                {
+                  "ref": "শুক্রবারে এয়ারলাইন্স ট্রফি, মহমেডান, পিয়ারলেস, দুর্গাপুর, জর্জ টেলিগ্রাফ, টালিগঞ্জ অগ্রগামী, বার্নপুর",
+                  "hyp": "শুক্রবারে এয়ারলায়েন্স ট্রফি,মহম্যাডন, পিয়ারলেস, দুাপুর,জর্জ টেলিগ্রাফ, টালিগঞ্জ অগ্রোগামী,বানপুর"
+                },
+                {
+                  "ref": "কম, আশ্চর্যের নয়, উলুন গাব্বার পর থেকে, সৌরভের সেঞ্চুরির খরা চলা",
+                  "hyp": "কম আশ্চর্যের নয়, উলুন গাব্বরার পর থেকে,সৌরভের সেঞ্চুুরির খরা চলা"
+                }
+              ]
+            },
+            "shobdo_ear_v14_greedy": {
+              "model_id": "shobdo_ear_v14_greedy",
+              "source_id": "shobdo-ear-fc22-int8.onnx",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 5.04,
+              "wer_pct": 23.76,
+              "exact_pct": 13.0,
+              "cpu_1t_rtf": 0.0359,
+              "encoder_only_cpu_1t_rtf": 0.0336,
+              "cpu_1t_ms_per_utt": 217.19,
+              "cpu_1t_timing_n": 100,
+              "streaming_chunk_ms": 10.55,
+              "disk_mb": 23.31,
+              "peak_rss_mb": 1337.88,
+              "param_millions": 20.56,
+              "license": "Apache-2.0",
+              "is_streaming": true,
+              "accuracy_device": "cpu",
+              "size_ratio_vs_shobdo": 1.0,
+              "cpu_speedup_vs_shobdo": 0.99,
+              "pareto_dominated_by_shobdo": false,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 4.7758,
+                  "mean_b": 5.0307,
+                  "diff_mean": -0.2549,
+                  "ci_low": -0.549,
+                  "ci_high": 0.0006,
+                  "p_value": 0.0639,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 23.1736,
+                  "mean_b": 24.0916,
+                  "diff_mean": -0.9179,
+                  "ci_low": -1.9768,
+                  "ci_high": -0.048,
+                  "p_value": 0.0639,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "শিল্পাঞ্চলে ঢোকার মুখে, স্ন্যাক্সবারে খাবার কিনছিলেন, বহুজাতিক তথ্যপ্রযুক্তি সংস্থার কর্মী, শুভময় বন্দ্যোপাধ্যায়",
+                  "hyp": "শিল্পাঞ্চলে ঢোকার মুখে, স্ন্যাক্সবারে খাবার কিনছিলেন, বহুজাতিক তথ্যপ্রযুক্তিস সংস্থার কর্মী,সুভময় বন্দ্যোপাধ্যায়"
+                },
+                {
+                  "ref": "শুক্রবারে এয়ারলাইন্স ট্রফি, মহমেডান, পিয়ারলেস, দুর্গাপুর, জর্জ টেলিগ্রাফ, টালিগঞ্জ অগ্রগামী, বার্নপুর",
+                  "hyp": "শুক্রবারে এয়ারলায়েন্স ট্রফি,মহম্যাডন, পিয়ারলেস, দুাপুর,জর্জ টেলিগ্রাফ, টালিগঞ্জ অগ্রোগামী,বানপুর"
+                },
+                {
+                  "ref": "কম, আশ্চর্যের নয়, উলুন গাব্বার পর থেকে, সৌরভের সেঞ্চুরির খরা চলা",
+                  "hyp": "কম আশ্চর্যের নয়, উলুন গাব্বরার পর থেকে,সৌরভের সেঞ্চুুরির খরা চলা"
+                }
+              ]
+            },
+            "whisper_tiny": {
+              "model_id": "whisper_tiny",
+              "source_id": "openai/whisper-tiny",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 122.18,
+              "wer_pct": 172.96,
+              "exact_pct": 0.0,
+              "cpu_1t_rtf": 0.2003,
+              "cpu_1t_ms_per_utt": 1351.57,
+              "cpu_1t_timing_n": 20,
+              "streaming_chunk_ms": null,
+              "disk_mb": 151.06,
+              "peak_rss_mb": 2535.47,
+              "param_millions": 37.76,
+              "license": "Apache-2.0",
+              "is_streaming": false,
+              "accuracy_device": "cuda",
+              "size_ratio_vs_shobdo": 6.48,
+              "cpu_speedup_vs_shobdo": 5.55,
+              "pareto_dominated_by_shobdo": true,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 4.7758,
+                  "mean_b": 126.8284,
+                  "diff_mean": -122.0526,
+                  "ci_low": -147.7585,
+                  "ci_high": -104.7608,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 23.1736,
+                  "mean_b": 179.3846,
+                  "diff_mean": -156.211,
+                  "ci_low": -244.5074,
+                  "ci_high": -88.7943,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "শিল্পাঞ্চলে ঢোকার মুখে, স্ন্যাক্সবারে খাবার কিনছিলেন, বহুজাতিক তথ্যপ্রযুক্তি সংস্থার কর্মী, শুভময় বন্দ্যোপাধ্যায়",
+                  "hyp": "SILPAN CHOLID HOKAR MUKH, STNACZBAR E KHABAR KINCHILEN, BOOH JATI KTOT THO PROJUKTI SHONGSH HAR KORMI, SHOOB HOMOI BONDO PADH DHAI."
+                },
+                {
+                  "ref": "শুক্রবারে এয়ারলাইন্স ট্রফি, মহমেডান, পিয়ারলেস, দুর্গাপুর, জর্জ টেলিগ্রাফ, টালিগঞ্জ অগ্রগামী, বার্নপুর",
+                  "hyp": "Schukeborre Airlines trophy Mohamedn, Peerless Durgapur George Telegram, Talligansh Ogrugami Boundpur"
+                },
+                {
+                  "ref": "কম, আশ্চর্যের নয়, উলুন গাব্বার পর থেকে, সৌরভের সেঞ্চুরির খরা চলা",
+                  "hyp": "Com ashore jenohe ulun gabbar porthe ke shorobher sen churir kharachala"
+                }
+              ]
+            },
+            "whisper_base": {
+              "model_id": "whisper_base",
+              "source_id": "openai/whisper-base",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 137.61,
+              "wer_pct": 163.02,
+              "exact_pct": 0.0,
+              "cpu_1t_rtf": 0.3975,
+              "cpu_1t_ms_per_utt": 2681.91,
+              "cpu_1t_timing_n": 20,
+              "streaming_chunk_ms": null,
+              "disk_mb": 290.4,
+              "peak_rss_mb": 2677.45,
+              "param_millions": 72.59,
+              "license": "Apache-2.0",
+              "is_streaming": false,
+              "accuracy_device": "cuda",
+              "size_ratio_vs_shobdo": 12.46,
+              "cpu_speedup_vs_shobdo": 11.01,
+              "pareto_dominated_by_shobdo": true,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 4.7758,
+                  "mean_b": 137.5697,
+                  "diff_mean": -132.7939,
+                  "ci_low": -193.212,
+                  "ci_high": -101.6573,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 23.1736,
+                  "mean_b": 168.1682,
+                  "diff_mean": -144.9945,
+                  "ci_low": -243.6062,
+                  "ci_high": -93.6343,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "শিল্পাঞ্চলে ঢোকার মুখে, স্ন্যাক্সবারে খাবার কিনছিলেন, বহুজাতিক তথ্যপ্রযুক্তি সংস্থার কর্মী, শুভময় বন্দ্যোপাধ্যায়",
+                  "hyp": "Shilpanchole Dhokarmukhe, Snacksbare Khabarkinchilin, Buhu Jati Ktothto Projukti Shangstar Kormi, Shubho Moai Bandopadhyay."
+                },
+                {
+                  "ref": "শুক্রবারে এয়ারলাইন্স ট্রফি, মহমেডান, পিয়ারলেস, দুর্গাপুর, জর্জ টেলিগ্রাফ, টালিগঞ্জ অগ্রগামী, বার্নপুর",
+                  "hyp": "Shukrobare Airlines Trophy, Mohamedin, Pirlis, Durgapur, George Telegraph, Taliban Ogrogami, Bandpur."
+                },
+                {
+                  "ref": "কম, আশ্চর্যের নয়, উলুন গাব্বার পর থেকে, সৌরভের সেঞ্চুরির খরা চলা",
+                  "hyp": "کم اشچور جنوے اُلون گببار پورتے کے شورو بھر سنچوری خورا چاولا"
+                }
+              ]
+            },
+            "whisper_small": {
+              "model_id": "whisper_small",
+              "source_id": "openai/whisper-small",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 160.93,
+              "wer_pct": 141.05,
+              "exact_pct": 0.0,
+              "cpu_1t_rtf": 1.7305,
+              "cpu_1t_ms_per_utt": 12952.49,
+              "cpu_1t_timing_n": 7,
+              "streaming_chunk_ms": null,
+              "disk_mb": 967.0,
+              "peak_rss_mb": 3462.16,
+              "param_millions": 241.73,
+              "license": "Apache-2.0",
+              "is_streaming": false,
+              "accuracy_device": "cuda",
+              "size_ratio_vs_shobdo": 41.48,
+              "cpu_speedup_vs_shobdo": 47.94,
+              "pareto_dominated_by_shobdo": true,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 4.7758,
+                  "mean_b": 164.4153,
+                  "diff_mean": -159.6396,
+                  "ci_low": -179.8615,
+                  "ci_high": -140.6393,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 23.1736,
+                  "mean_b": 138.6495,
+                  "diff_mean": -115.4758,
+                  "ci_low": -147.8945,
+                  "ci_high": -94.4037,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "শিল্পাঞ্চলে ঢোকার মুখে, স্ন্যাক্সবারে খাবার কিনছিলেন, বহুজাতিক তথ্যপ্রযুক্তি সংস্থার কর্মী, শুভময় বন্দ্যোপাধ্যায়",
+                  "hyp": "Shilpan chale dhokar mukhe snacks bare khabar kinshilen bohu jatik tot thho prujukti shangsthar kormi shubhomay bandopaddha hai."
+                },
+                {
+                  "ref": "শুক্রবারে এয়ারলাইন্স ট্রফি, মহমেডান, পিয়ারলেস, দুর্গাপুর, জর্জ টেলিগ্রাফ, টালিগঞ্জ অগ্রগামী, বার্নপুর",
+                  "hyp": "Shukro bare airlines trophy, Mohammedin, Peerless, Durgapur, George Telegraph, Taliganj Ogrogami, Banpur."
+                },
+                {
+                  "ref": "কম, আশ্চর্যের নয়, উলুন গাব্বার পর থেকে, সৌরভের সেঞ্চুরির খরা চলা",
+                  "hyp": "kon aschur jen noe ulun gabbar parte ke shorabher sen churir khara chola."
+                }
+              ]
+            },
+            "bangla_asr": {
+              "model_id": "bangla_asr",
+              "source_id": "bangla-speech-processing/BanglaASR",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 9.02,
+              "wer_pct": 41.35,
+              "exact_pct": 2.0,
+              "cpu_1t_rtf": 3.1568,
+              "cpu_1t_ms_per_utt": 24590.87,
+              "cpu_1t_timing_n": 4,
+              "streaming_chunk_ms": null,
+              "disk_mb": 967.0,
+              "peak_rss_mb": 3373.33,
+              "param_millions": 241.73,
+              "license": "MIT",
+              "is_streaming": false,
+              "accuracy_device": "cuda",
+              "size_ratio_vs_shobdo": 41.48,
+              "cpu_speedup_vs_shobdo": 87.45,
+              "pareto_dominated_by_shobdo": true,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 4.7758,
+                  "mean_b": 9.0893,
+                  "diff_mean": -4.3135,
+                  "ci_low": -5.6856,
+                  "ci_high": -2.856,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 23.1736,
+                  "mean_b": 41.4512,
+                  "diff_mean": -18.2775,
+                  "ci_low": -22.6571,
+                  "ci_high": -13.842,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "শিল্পাঞ্চলে ঢোকার মুখে, স্ন্যাক্সবারে খাবার কিনছিলেন, বহুজাতিক তথ্যপ্রযুক্তি সংস্থার কর্মী, শুভময় বন্দ্যোপাধ্যায়",
+                  "hyp": "শিল্পাঞ্চলে ঢোকার মুখে স্ন্যাক্স বারে খাবার কীনছিলেন বহু জাতিক তথ্য প্রযুক্তি সংস্থার কর্মী সুভূময় বন্ধপাধ্যায়।"
+                },
+                {
+                  "ref": "শুক্রবারে এয়ারলাইন্স ট্রফি, মহমেডান, পিয়ারলেস, দুর্গাপুর, জর্জ টেলিগ্রাফ, টালিগঞ্জ অগ্রগামী, বার্নপুর",
+                  "hyp": "শুক্রবারের এয়লাইন্ড স্ট্রফি, মোহামেদন, পিআরলিস, দুর্গাপুর, জর্জ টেলিগ্রাফ, টালিগ্রাঞ্জ অগ্রগামী, বার্নপুর।"
+                },
+                {
+                  "ref": "কম, আশ্চর্যের নয়, উলুন গাব্বার পর থেকে, সৌরভের সেঞ্চুরির খরা চলা",
+                  "hyp": "কম-আশ্বর্যের নয় উলুন গাব্যার পর থেকে স্মরভের সেঞ্চুরির খড়া চলা।"
+                }
+              ]
+            },
+            "whisper_large_v3_turbo": {
+              "model_id": "whisper_large_v3_turbo",
+              "source_id": "openai/whisper-large-v3-turbo",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 59.84,
+              "wer_pct": 100.99,
+              "exact_pct": 0.0,
+              "cpu_1t_rtf": 4.5631,
+              "cpu_1t_ms_per_utt": 37294.65,
+              "cpu_1t_timing_n": 3,
+              "streaming_chunk_ms": null,
+              "disk_mb": 1617.82,
+              "peak_rss_mb": 5650.86,
+              "param_millions": 808.88,
+              "license": "MIT",
+              "is_streaming": false,
+              "accuracy_device": "cuda",
+              "size_ratio_vs_shobdo": 69.4,
+              "cpu_speedup_vs_shobdo": 126.4,
+              "pareto_dominated_by_shobdo": true,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 4.7758,
+                  "mean_b": 61.4812,
+                  "diff_mean": -56.7054,
+                  "ci_low": -70.2021,
+                  "ci_high": -44.5289,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 23.1736,
+                  "mean_b": 102.8938,
+                  "diff_mean": -79.7201,
+                  "ci_low": -97.8371,
+                  "ci_high": -67.2358,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "শিল্পাঞ্চলে ঢোকার মুখে, স্ন্যাক্সবারে খাবার কিনছিলেন, বহুজাতিক তথ্যপ্রযুক্তি সংস্থার কর্মী, শুভময় বন্দ্যোপাধ্যায়",
+                  "hyp": "शिल्पान चले ঢোকার মুখে, स्नैक्स বারে খাবার কিন ছিলেন, বহু জাতিক ত্থো প্রজুক্তি সংগ্সথার করমি, শুবহ মায় বন্দপাদ ধায়ে।"
+                },
+                {
+                  "ref": "শুক্রবারে এয়ারলাইন্স ট্রফি, মহমেডান, পিয়ারলেস, দুর্গাপুর, জর্জ টেলিগ্রাফ, টালিগঞ্জ অগ্রগামী, বার্নপুর",
+                  "hyp": "शुक्रो बारे एरलाइन्स ट्रोफी, मोहमैदन, पीरलेस, दुर्गापूर, जॉर्ज टेलिग्राफ, टाली गंज अग्रोगामी, बार्नपूर।"
+                },
+                {
+                  "ref": "কম, আশ্চর্যের নয়, উলুন গাব্বার পর থেকে, সৌরভের সেঞ্চুরির খরা চলা",
+                  "hyp": "कौम আস্চ্চ্য়ে নায়ে উলুন গাবব্বার পর্থেকে শোরভের সেন্চুরির খরা চলা।"
+                }
+              ]
+            }
+          },
+          "pareto_frontier": {
+            "minimize_keys": [
+              "disk_mb",
+              "cpu_1t_rtf",
+              "cer_pct"
+            ],
+            "point_count": 7,
+            "frontier_count": 2,
+            "frontier_ids": [
+              "shobdo_ear_v14_beam8",
+              "shobdo_ear_v14_greedy"
+            ],
+            "dominated_ids": [
+              "whisper_tiny",
+              "whisper_base",
+              "whisper_small",
+              "bangla_asr",
+              "whisper_large_v3_turbo"
+            ],
+            "hypervolume_normalized": 1.0
+          }
+        },
+        "fleurs_bn_test": {
+          "n": 100,
+          "total_audio_s": 1131.36,
+          "anchor_model": "shobdo_ear_v14_beam8",
+          "models": {
+            "shobdo_ear_v14_beam8": {
+              "model_id": "shobdo_ear_v14_beam8",
+              "source_id": "shobdo-ear-fc22-int8.onnx",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 32.35,
+              "wer_pct": 63.78,
+              "exact_pct": 0.0,
+              "cpu_1t_rtf": 0.0345,
+              "encoder_only_cpu_1t_rtf": 0.0316,
+              "cpu_1t_ms_per_utt": 390.82,
+              "cpu_1t_timing_n": 100,
+              "streaming_chunk_ms": 9.99,
+              "disk_mb": 23.31,
+              "peak_rss_mb": 1339.13,
+              "param_millions": 20.56,
+              "license": "Apache-2.0",
+              "is_streaming": true,
+              "accuracy_device": "cpu",
+              "size_ratio_vs_shobdo": 1.0,
+              "cpu_speedup_vs_shobdo": 1.0,
+              "pareto_dominated_by_shobdo": false,
+              "paired_vs_shobdo_beam8": null,
+              "examples": [
+                {
+                  "ref": "একজন শুধুমাত্র আশ্চর্য হতে পারে এই ভেবে যে যখন নতুন কিছু আসে তখন কী-বোর্ড কীরকম হবে",
+                  "hyp": "তোমাত্র আস করতে পারে এই নেবেে যখন নতুন কিছু আস তখনরকমভাবে"
+                },
+                {
+                  "ref": "হাইতিয়ান ইনস্টিটিউট ফর জাস্টিস অ্যান্ড ডেমোক্রেসি এর স্বতন্ত্র সমীক্ষাতে উল্লেখ করা হয়েছে যে নেপালি জাতিসংঘের শান্তিরক্ষা বাহিনী অজান্তেই হাইতিতে এই রোগটি নিয়ে এসেছিল",
+                  "hyp": "হাইিয়ান স্টিটিউট ফ জািজ অ্যান্ডডেমোক্রেস এর শ সমীক্ষাতে উল্লেখ করা হয়েছে যেপাল জাতিসংঘের শান্তি রক্ষা বাহিনী অজাই হাইকটে এই রোগটি নিয়েছিল"
+                },
+                {
+                  "ref": "দুটি পয়েন্টের মাঝে দুজন ড্রাইভার এবং তাদের যানের মধ্যে যে চলন ও কথাবার্তা চলে সেই বিদ্যাকেই ট্রাফিক ফ্লো বলে",
+                  "hyp": "পুঁটি পয়েন্টের মাঝে দুজন রাই বা এবং তাদেরদের জানের মধ্যে যে চল ও কথাবার্ তা চলে সেই বিদ্যাকে ট্রাফিক্লাো বলে"
+                }
+              ]
+            },
+            "shobdo_ear_v14_greedy": {
+              "model_id": "shobdo_ear_v14_greedy",
+              "source_id": "shobdo-ear-fc22-int8.onnx",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 33.09,
+              "wer_pct": 64.35,
+              "exact_pct": 0.0,
+              "cpu_1t_rtf": 0.0338,
+              "encoder_only_cpu_1t_rtf": 0.0316,
+              "cpu_1t_ms_per_utt": 382.55,
+              "cpu_1t_timing_n": 100,
+              "streaming_chunk_ms": 9.99,
+              "disk_mb": 23.31,
+              "peak_rss_mb": 1339.13,
+              "param_millions": 20.56,
+              "license": "Apache-2.0",
+              "is_streaming": true,
+              "accuracy_device": "cpu",
+              "size_ratio_vs_shobdo": 1.0,
+              "cpu_speedup_vs_shobdo": 0.98,
+              "pareto_dominated_by_shobdo": false,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 32.6023,
+                  "mean_b": 33.3619,
+                  "diff_mean": -0.7596,
+                  "ci_low": -1.2309,
+                  "ci_high": -0.3827,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 64.484,
+                  "mean_b": 65.2154,
+                  "diff_mean": -0.7315,
+                  "ci_low": -1.5447,
+                  "ci_high": -0.023,
+                  "p_value": 0.0629,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "একজন শুধুমাত্র আশ্চর্য হতে পারে এই ভেবে যে যখন নতুন কিছু আসে তখন কী-বোর্ড কীরকম হবে",
+                  "hyp": "তোমাত্র আস করতে পারে এই নেবেে যখন নতুন কিছু আস তখনরকমভাবে"
+                },
+                {
+                  "ref": "হাইতিয়ান ইনস্টিটিউট ফর জাস্টিস অ্যান্ড ডেমোক্রেসি এর স্বতন্ত্র সমীক্ষাতে উল্লেখ করা হয়েছে যে নেপালি জাতিসংঘের শান্তিরক্ষা বাহিনী অজান্তেই হাইতিতে এই রোগটি নিয়ে এসেছিল",
+                  "hyp": "হাইিয়ান ই স্টিটিউট ফ জািজ অ্যান্ডডেমোক্রেস এর শ সমীক্ষাতে উল্লেখ করা হয়েছে যেপাল জাতিসংঘের শান্তি রক্ষা বাহিনী অজাই হাইকটে এই রোগটি নিয়েছিল"
+                },
+                {
+                  "ref": "দুটি পয়েন্টের মাঝে দুজন ড্রাইভার এবং তাদের যানের মধ্যে যে চলন ও কথাবার্তা চলে সেই বিদ্যাকেই ট্রাফিক ফ্লো বলে",
+                  "hyp": "পুঁটি পয়েন্টের মাঝে দুজন রাই বা এবং তাদেরদের জানের মধ্যে যে চল ও কথাবার্ তা চলে সেই বিদ্যাকে ট্রাফিক ফ্লাো বলে"
+                }
+              ]
+            },
+            "whisper_tiny": {
+              "model_id": "whisper_tiny",
+              "source_id": "openai/whisper-tiny",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 150.32,
+              "wer_pct": 251.96,
+              "exact_pct": 0.0,
+              "cpu_1t_rtf": 0.2824,
+              "cpu_1t_ms_per_utt": 3422.15,
+              "cpu_1t_timing_n": 20,
+              "streaming_chunk_ms": null,
+              "disk_mb": 151.06,
+              "peak_rss_mb": 2535.49,
+              "param_millions": 37.76,
+              "license": "Apache-2.0",
+              "is_streaming": false,
+              "accuracy_device": "cuda",
+              "size_ratio_vs_shobdo": 6.48,
+              "cpu_speedup_vs_shobdo": 8.19,
+              "pareto_dominated_by_shobdo": true,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 32.6023,
+                  "mean_b": 144.8509,
+                  "diff_mean": -112.2486,
+                  "ci_low": -136.7312,
+                  "ci_high": -88.1543,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 64.484,
+                  "mean_b": 236.7647,
+                  "diff_mean": -172.2808,
+                  "ci_low": -258.229,
+                  "ci_high": -97.4681,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "একজন শুধুমাত্র আশ্চর্য হতে পারে এই ভেবে যে যখন নতুন কিছু আসে তখন কী-বোর্ড কীরকম হবে",
+                  "hyp": "A.M.J.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R.R."
+                },
+                {
+                  "ref": "হাইতিয়ান ইনস্টিটিউট ফর জাস্টিস অ্যান্ড ডেমোক্রেসি এর স্বতন্ত্র সমীক্ষাতে উল্লেখ করা হয়েছে যে নেপালি জাতিসংঘের শান্তিরক্ষা বাহিনী অজান্তেই হাইতিতে এই রোগটি নিয়ে এসেছিল",
+                  "hyp": "HiTian Institute for Justice and Democracy, Ershatan Troshomi Kate, Ullekarahue Seji, Nepalese Jati Shonger Shantirak Kavahi Nih Ajantai, HiTi Te A. Rokti Nije Shehlo."
+                },
+                {
+                  "ref": "দুটি পয়েন্টের মাঝে দুজন ড্রাইভার এবং তাদের যানের মধ্যে যে চলন ও কথাবার্তা চলে সেই বিদ্যাকেই ট্রাফিক ফ্লো বলে",
+                  "hyp": "2.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert, 4.2mm divert divert, 4.2mm divert, 4.2mm divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert divert di"
+                }
+              ]
+            },
+            "whisper_base": {
+              "model_id": "whisper_base",
+              "source_id": "openai/whisper-base",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 164.07,
+              "wer_pct": 205.69,
+              "exact_pct": 0.0,
+              "cpu_1t_rtf": 0.4729,
+              "cpu_1t_ms_per_utt": 5693.92,
+              "cpu_1t_timing_n": 18,
+              "streaming_chunk_ms": null,
+              "disk_mb": 290.4,
+              "peak_rss_mb": 2678.62,
+              "param_millions": 72.59,
+              "license": "Apache-2.0",
+              "is_streaming": false,
+              "accuracy_device": "cuda",
+              "size_ratio_vs_shobdo": 12.46,
+              "cpu_speedup_vs_shobdo": 13.71,
+              "pareto_dominated_by_shobdo": true,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 32.6023,
+                  "mean_b": 171.4492,
+                  "diff_mean": -138.8469,
+                  "ci_low": -183.1653,
+                  "ci_high": -103.3417,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 64.484,
+                  "mean_b": 198.7527,
+                  "diff_mean": -134.2688,
+                  "ci_low": -208.8854,
+                  "ci_high": -74.733,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "একজন শুধুমাত্র আশ্চর্য হতে পারে এই ভেবে যে যখন নতুন কিছু আসে তখন কী-বোর্ড কীরকম হবে",
+                  "hyp": "1.10.18.18.18.18.1818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818"
+                },
+                {
+                  "ref": "হাইতিয়ান ইনস্টিটিউট ফর জাস্টিস অ্যান্ড ডেমোক্রেসি এর স্বতন্ত্র সমীক্ষাতে উল্লেখ করা হয়েছে যে নেপালি জাতিসংঘের শান্তিরক্ষা বাহিনী অজান্তেই হাইতিতে এই রোগটি নিয়ে এসেছিল",
+                  "hyp": "haitian institute for justice and democracy, airshotantroshomikh kate, ulle kar hae seje, nepalijati shangar shantirakka bhai ni ojan tei haitite ae rokti niye se chilo."
+                },
+                {
+                  "ref": "দুটি পয়েন্টের মাঝে দুজন ড্রাইভার এবং তাদের যানের মধ্যে যে চলন ও কথাবার্তা চলে সেই বিদ্যাকেই ট্রাফিক ফ্লো বলে",
+                  "hyp": "2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti, 2.3 mahti,"
+                }
+              ]
+            },
+            "whisper_small": {
+              "model_id": "whisper_small",
+              "source_id": "openai/whisper-small",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 164.7,
+              "wer_pct": 120.29,
+              "exact_pct": 0.0,
+              "cpu_1t_rtf": 3.6225,
+              "cpu_1t_ms_per_utt": 42672.8,
+              "cpu_1t_timing_n": 3,
+              "streaming_chunk_ms": null,
+              "disk_mb": 967.0,
+              "peak_rss_mb": 3462.16,
+              "param_millions": 241.73,
+              "license": "Apache-2.0",
+              "is_streaming": false,
+              "accuracy_device": "cuda",
+              "size_ratio_vs_shobdo": 41.48,
+              "cpu_speedup_vs_shobdo": 105.0,
+              "pareto_dominated_by_shobdo": true,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 32.6023,
+                  "mean_b": 169.7341,
+                  "diff_mean": -137.1317,
+                  "ci_low": -153.7344,
+                  "ci_high": -122.7371,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 64.484,
+                  "mean_b": 124.8859,
+                  "diff_mean": -60.402,
+                  "ci_low": -80.8062,
+                  "ci_high": -45.4021,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "একজন শুধুমাত্র আশ্চর্য হতে পারে এই ভেবে যে যখন নতুন কিছু আসে তখন কী-বোর্ড কীরকম হবে",
+                  "hyp": "ḍ្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្្�"
+                },
+                {
+                  "ref": "হাইতিয়ান ইনস্টিটিউট ফর জাস্টিস অ্যান্ড ডেমোক্রেসি এর স্বতন্ত্র সমীক্ষাতে উল্লেখ করা হয়েছে যে নেপালি জাতিসংঘের শান্তিরক্ষা বাহিনী অজান্তেই হাইতিতে এই রোগটি নিয়ে এসেছিল",
+                  "hyp": "ḍᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃᵃ�"
+                },
+                {
+                  "ref": "দুটি পয়েন্টের মাঝে দুজন ড্রাইভার এবং তাদের যানের মধ্যে যে চলন ও কথাবার্তা চলে সেই বিদ্যাকেই ট্রাফিক ফ্লো বলে",
+                  "hyp": "2 మారిల్లు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మారిలు మా�"
+                }
+              ]
+            },
+            "bangla_asr": {
+              "model_id": "bangla_asr",
+              "source_id": "bangla-speech-processing/BanglaASR",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 9.11,
+              "wer_pct": 29.71,
+              "exact_pct": 1.0,
+              "cpu_1t_rtf": 2.4084,
+              "cpu_1t_ms_per_utt": 27636.02,
+              "cpu_1t_timing_n": 4,
+              "streaming_chunk_ms": null,
+              "disk_mb": 967.0,
+              "peak_rss_mb": 3373.33,
+              "param_millions": 241.73,
+              "license": "MIT",
+              "is_streaming": false,
+              "accuracy_device": "cuda",
+              "size_ratio_vs_shobdo": 41.48,
+              "cpu_speedup_vs_shobdo": 69.81,
+              "pareto_dominated_by_shobdo": false,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 32.6023,
+                  "mean_b": 9.1414,
+                  "diff_mean": 23.4609,
+                  "ci_low": 20.1035,
+                  "ci_high": 26.7479,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 64.484,
+                  "mean_b": 29.7987,
+                  "diff_mean": 34.6853,
+                  "ci_low": 30.697,
+                  "ci_high": 38.9211,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "একজন শুধুমাত্র আশ্চর্য হতে পারে এই ভেবে যে যখন নতুন কিছু আসে তখন কী-বোর্ড কীরকম হবে",
+                  "hyp": "একজন শুধুমাত্র আঁশচর্য হতে পারে এই ভেবে যে, যখন নতুন কিছু আসে তখন কি বোর কিরকম হবে।"
+                },
+                {
+                  "ref": "হাইতিয়ান ইনস্টিটিউট ফর জাস্টিস অ্যান্ড ডেমোক্রেসি এর স্বতন্ত্র সমীক্ষাতে উল্লেখ করা হয়েছে যে নেপালি জাতিসংঘের শান্তিরক্ষা বাহিনী অজান্তেই হাইতিতে এই রোগটি নিয়ে এসেছিল",
+                  "hyp": "হাইতিয়ান ইনস্টিটিউট ফর জাস্টিস ডেমোক্রেসি এর স্বতন্ত্র সমীক্ষাতে উল্লেখ করা হয়েছে যে নেপালি জাতিসংঘের শান্তিরক্ষা বাহিনী অজানতেই হাইতিতে এই রোগটি নিয়েছেিল।"
+                },
+                {
+                  "ref": "দুটি পয়েন্টের মাঝে দুজন ড্রাইভার এবং তাদের যানের মধ্যে যে চলন ও কথাবার্তা চলে সেই বিদ্যাকেই ট্রাফিক ফ্লো বলে",
+                  "hyp": "দুটি পয়েন্টের মাঝে দুজন ড্রাইভার এবং তাদের জানের মধ্যে যে চলন ও কথাবাত্তা চলে সেই বিদ্যাকেই ট্রাফিক ফ্ল বলে।"
+                }
+              ]
+            },
+            "whisper_large_v3_turbo": {
+              "model_id": "whisper_large_v3_turbo",
+              "source_id": "openai/whisper-large-v3-turbo",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 51.92,
+              "wer_pct": 90.64,
+              "exact_pct": 0.0,
+              "cpu_1t_rtf": 3.664,
+              "cpu_1t_ms_per_utt": 43162.5,
+              "cpu_1t_timing_n": 3,
+              "streaming_chunk_ms": null,
+              "disk_mb": 1617.82,
+              "peak_rss_mb": 5650.86,
+              "param_millions": 808.88,
+              "license": "MIT",
+              "is_streaming": false,
+              "accuracy_device": "cuda",
+              "size_ratio_vs_shobdo": 69.4,
+              "cpu_speedup_vs_shobdo": 106.2,
+              "pareto_dominated_by_shobdo": true,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 32.6023,
+                  "mean_b": 52.2053,
+                  "diff_mean": -19.603,
+                  "ci_low": -28.2582,
+                  "ci_high": -11.6788,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 64.484,
+                  "mean_b": 92.3013,
+                  "diff_mean": -27.8173,
+                  "ci_low": -33.6251,
+                  "ci_high": -22.3193,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "একজন শুধুমাত্র আশ্চর্য হতে পারে এই ভেবে যে যখন নতুন কিছু আসে তখন কী-বোর্ড কীরকম হবে",
+                  "hyp": "1 জন সুদোমাত্র আস্টার্জ হতে পারে এই ভেবে জে জখন নতুন কিসু আসে তখন কিবোর কিরকম হোরে"
+                },
+                {
+                  "ref": "হাইতিয়ান ইনস্টিটিউট ফর জাস্টিস অ্যান্ড ডেমোক্রেসি এর স্বতন্ত্র সমীক্ষাতে উল্লেখ করা হয়েছে যে নেপালি জাতিসংঘের শান্তিরক্ষা বাহিনী অজান্তেই হাইতিতে এই রোগটি নিয়ে এসেছিল",
+                  "hyp": "हैিতিযান ইনিস্টিটিয়্ট ফর জাস্টিস এন ডেমক্রেসি এর সতন্ত্র সমিখাতে উল্লে করা হোয়েছে জে নেপালি জাতি সংগের সান্তি রখা বাহিনি অজান্তেই হাইতিতে এই রক্টি নিএসে ছিলো"
+                },
+                {
+                  "ref": "দুটি পয়েন্টের মাঝে দুজন ড্রাইভার এবং তাদের যানের মধ্যে যে চলন ও কথাবার্তা চলে সেই বিদ্যাকেই ট্রাফিক ফ্লো বলে",
+                  "hyp": "तूटी পউইন্টের মাঝে দুজন ড্রাইবার এবং তাদের জানের মধ্ধে জে চলন ও কথাবাত তরা চলে সেই বিদাকেই ট্রাফিক ফ্লো বলে"
+                }
+              ]
+            }
+          },
+          "pareto_frontier": {
+            "minimize_keys": [
+              "disk_mb",
+              "cpu_1t_rtf",
+              "cer_pct"
+            ],
+            "point_count": 7,
+            "frontier_count": 3,
+            "frontier_ids": [
+              "shobdo_ear_v14_beam8",
+              "shobdo_ear_v14_greedy",
+              "bangla_asr"
+            ],
+            "dominated_ids": [
+              "whisper_tiny",
+              "whisper_base",
+              "whisper_small",
+              "whisper_large_v3_turbo"
+            ],
+            "hypervolume_normalized": 0.871719
+          }
+        }
+      }
+    },
+    "snr": {
+      "task_name": "noise_robustness_snr_sweep",
+      "split": "subakko_bd_test",
+      "n": 40,
+      "noise_type": "pink",
+      "snr_levels": [
+        "clean",
+        20,
+        10,
+        5,
+        0
+      ],
+      "achieved_mean_snr_db": {
+        "clean": null,
+        "20db": 20.0,
+        "10db": 10.0,
+        "5db": 5.0,
+        "0db": 0.0
+      },
+      "models": {
+        "shobdo_ear_v14_beam8": {
+          "levels": {
+            "clean": {
+              "status": "ok",
+              "snr_db": null,
+              "achieved_mean_snr_db": null,
+              "n": 40,
+              "cer_pct": 8.21,
+              "wer_pct": 22.28,
+              "exact_pct": 10.0,
+              "cer_degradation_pp": 0.0,
+              "wer_degradation_pp": 0.0,
+              "paired_vs_shobdo_beam8": null
+            },
+            "20db": {
+              "status": "ok",
+              "snr_db": 20,
+              "achieved_mean_snr_db": 20.0,
+              "n": 40,
+              "cer_pct": 9.87,
+              "wer_pct": 24.6,
+              "exact_pct": 5.0,
+              "cer_degradation_pp": 1.66,
+              "wer_degradation_pp": 2.32,
+              "paired_vs_shobdo_beam8": null
+            },
+            "10db": {
+              "status": "ok",
+              "snr_db": 10,
+              "achieved_mean_snr_db": 10.0,
+              "n": 40,
+              "cer_pct": 22.3,
+              "wer_pct": 43.57,
+              "exact_pct": 0.0,
+              "cer_degradation_pp": 14.09,
+              "wer_degradation_pp": 21.29,
+              "paired_vs_shobdo_beam8": null
+            },
+            "5db": {
+              "status": "ok",
+              "snr_db": 5,
+              "achieved_mean_snr_db": 5.0,
+              "n": 40,
+              "cer_pct": 46.95,
+              "wer_pct": 71.24,
+              "exact_pct": 0.0,
+              "cer_degradation_pp": 38.74,
+              "wer_degradation_pp": 48.96,
+              "paired_vs_shobdo_beam8": null
+            },
+            "0db": {
+              "status": "ok",
+              "snr_db": 0,
+              "achieved_mean_snr_db": 0.0,
+              "n": 40,
+              "cer_pct": 89.58,
+              "wer_pct": 97.06,
+              "exact_pct": 0.0,
+              "cer_degradation_pp": 81.37,
+              "wer_degradation_pp": 74.78,
+              "paired_vs_shobdo_beam8": null
+            }
+          },
+          "cer_degradation_clean_to_0db_pp": 81.37,
+          "wer_degradation_clean_to_0db_pp": 74.78
+        },
+        "whisper_tiny": {
+          "levels": {
+            "clean": {
+              "status": "ok",
+              "snr_db": null,
+              "achieved_mean_snr_db": null,
+              "n": 40,
+              "cer_pct": 158.88,
+              "wer_pct": 240.39,
+              "exact_pct": 0.0,
+              "cer_degradation_pp": 0.0,
+              "wer_degradation_pp": 0.0,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 40,
+                  "mean_a": 8.9856,
+                  "mean_b": 160.6391,
+                  "diff_mean": -151.6535,
+                  "ci_low": -213.8791,
+                  "ci_high": -107.4148,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 40,
+                  "mean_a": 22.2404,
+                  "mean_b": 251.4115,
+                  "diff_mean": -229.1711,
+                  "ci_low": -347.225,
+                  "ci_high": -132.2117,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              }
+            },
+            "20db": {
+              "status": "ok",
+              "snr_db": 20,
+              "achieved_mean_snr_db": 20.0,
+              "n": 40,
+              "cer_pct": 257.88,
+              "wer_pct": 303.3,
+              "exact_pct": 0.0,
+              "cer_degradation_pp": 99.0,
+              "wer_degradation_pp": 62.91,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 40,
+                  "mean_a": 10.6063,
+                  "mean_b": 264.3909,
+                  "diff_mean": -253.7846,
+                  "ci_low": -373.4667,
+                  "ci_high": -148.7128,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 40,
+                  "mean_a": 24.5447,
+                  "mean_b": 291.3175,
+                  "diff_mean": -266.7728,
+                  "ci_low": -446.9722,
+                  "ci_high": -123.7461,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              }
+            },
+            "10db": {
+              "status": "ok",
+              "snr_db": 10,
+              "achieved_mean_snr_db": 10.0,
+              "n": 40,
+              "cer_pct": 171.69,
+              "wer_pct": 251.29,
+              "exact_pct": 0.0,
+              "cer_degradation_pp": 12.81,
+              "wer_degradation_pp": 10.9,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 40,
+                  "mean_a": 23.4391,
+                  "mean_b": 169.2994,
+                  "diff_mean": -145.8603,
+                  "ci_low": -225.5381,
+                  "ci_high": -90.6215,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 40,
+                  "mean_a": 44.3031,
+                  "mean_b": 247.4393,
+                  "diff_mean": -203.1362,
+                  "ci_low": -314.1152,
+                  "ci_high": -97.4527,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              }
+            },
+            "5db": {
+              "status": "ok",
+              "snr_db": 5,
+              "achieved_mean_snr_db": 5.0,
+              "n": 40,
+              "cer_pct": 225.05,
+              "wer_pct": 233.78,
+              "exact_pct": 0.0,
+              "cer_degradation_pp": 66.17,
+              "wer_degradation_pp": -6.61,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 40,
+                  "mean_a": 48.9162,
+                  "mean_b": 229.2367,
+                  "diff_mean": -180.3205,
+                  "ci_low": -273.5207,
+                  "ci_high": -103.2992,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 40,
+                  "mean_a": 71.6368,
+                  "mean_b": 225.9591,
+                  "diff_mean": -154.3223,
+                  "ci_low": -245.741,
+                  "ci_high": -80.8478,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              }
+            },
+            "0db": {
+              "status": "ok",
+              "snr_db": 0,
+              "achieved_mean_snr_db": 0.0,
+              "n": 40,
+              "cer_pct": 179.43,
+              "wer_pct": 220.32,
+              "exact_pct": 0.0,
+              "cer_degradation_pp": 20.55,
+              "wer_degradation_pp": -20.07,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 40,
+                  "mean_a": 89.5453,
+                  "mean_b": 192.8138,
+                  "diff_mean": -103.2685,
+                  "ci_low": -187.2376,
+                  "ci_high": -39.9879,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 40,
+                  "mean_a": 97.1938,
+                  "mean_b": 222.603,
+                  "diff_mean": -125.4091,
+                  "ci_low": -217.4486,
+                  "ci_high": -53.1477,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              }
+            }
+          },
+          "cer_degradation_clean_to_0db_pp": 20.55,
+          "wer_degradation_clean_to_0db_pp": -20.07
+        },
+        "whisper_base": {
+          "levels": {
+            "clean": {
+              "status": "ok",
+              "snr_db": null,
+              "achieved_mean_snr_db": null,
+              "n": 40,
+              "cer_pct": 171.19,
+              "wer_pct": 190.82,
+              "exact_pct": 0.0,
+              "cer_degradation_pp": 0.0,
+              "wer_degradation_pp": 0.0,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 40,
+                  "mean_a": 8.9856,
+                  "mean_b": 171.9365,
+                  "diff_mean": -162.9509,
+                  "ci_low": -211.3218,
+                  "ci_high": -124.6138,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 40,
+                  "mean_a": 22.2404,
+                  "mean_b": 179.5776,
+                  "diff_mean": -157.3371,
+                  "ci_low": -209.3114,
+                  "ci_high": -108.2739,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              }
+            },
+            "20db": {
+              "status": "ok",
+              "snr_db": 20,
+              "achieved_mean_snr_db": 20.0,
+              "n": 40,
+              "cer_pct": 218.66,
+              "wer_pct": 225.09,
+              "exact_pct": 0.0,
+              "cer_degradation_pp": 47.47,
+              "wer_degradation_pp": 34.27,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 40,
+                  "mean_a": 10.6063,
+                  "mean_b": 229.4133,
+                  "diff_mean": -218.807,
+                  "ci_low": -297.739,
+                  "ci_high": -150.6045,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 40,
+                  "mean_a": 24.5447,
+                  "mean_b": 212.2398,
+                  "diff_mean": -187.6951,
+                  "ci_low": -267.2913,
+                  "ci_high": -120.5685,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              }
+            },
+            "10db": {
+              "status": "ok",
+              "snr_db": 10,
+              "achieved_mean_snr_db": 10.0,
+              "n": 40,
+              "cer_pct": 166.12,
+              "wer_pct": 225.95,
+              "exact_pct": 0.0,
+              "cer_degradation_pp": -5.07,
+              "wer_degradation_pp": 35.13,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 40,
+                  "mean_a": 23.4391,
+                  "mean_b": 162.2068,
+                  "diff_mean": -138.7677,
+                  "ci_low": -191.6939,
+                  "ci_high": -97.7004,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 40,
+                  "mean_a": 44.3031,
+                  "mean_b": 210.0939,
+                  "diff_mean": -165.7908,
+                  "ci_low": -247.4811,
+                  "ci_high": -97.7781,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              }
+            },
+            "5db": {
+              "status": "ok",
+              "snr_db": 5,
+              "achieved_mean_snr_db": 5.0,
+              "n": 40,
+              "cer_pct": 160.44,
+              "wer_pct": 185.19,
+              "exact_pct": 0.0,
+              "cer_degradation_pp": -10.75,
+              "wer_degradation_pp": -5.63,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 40,
+                  "mean_a": 48.9162,
+                  "mean_b": 176.3508,
+                  "diff_mean": -127.4346,
+                  "ci_low": -200.8636,
+                  "ci_high": -68.9652,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 40,
+                  "mean_a": 71.6368,
+                  "mean_b": 208.6181,
+                  "diff_mean": -136.9813,
+                  "ci_low": -258.1452,
+                  "ci_high": -51.3315,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              }
+            },
+            "0db": {
+              "status": "ok",
+              "snr_db": 0,
+              "achieved_mean_snr_db": 0.0,
+              "n": 40,
+              "cer_pct": 237.64,
+              "wer_pct": 278.7,
+              "exact_pct": 0.0,
+              "cer_degradation_pp": 66.45,
+              "wer_degradation_pp": 87.88,
+              "paired_vs_shobdo_beam8": {
+                "cer": {
+                  "n": 40,
+                  "mean_a": 89.5453,
+                  "mean_b": 254.9692,
+                  "diff_mean": -165.4239,
+                  "ci_low": -253.7373,
+                  "ci_high": -93.7573,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 40,
+                  "mean_a": 97.1938,
+                  "mean_b": 317.1565,
+                  "diff_mean": -219.9627,
+                  "ci_low": -369.0601,
+                  "ci_high": -89.8341,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              }
+            }
+          },
+          "cer_degradation_clean_to_0db_pp": 66.45,
+          "wer_degradation_clean_to_0db_pp": 87.88
+        }
+      }
+    },
+    "ocr": {
+      "task_name": "ocr_head_to_head_pareto",
+      "anchor_model": "shobdo_read_v21_int8",
+      "splits": {
+        "printed_multifont": {
+          "n": 100,
+          "anchor_model": "shobdo_read_v21_int8",
+          "models": {
+            "shobdo_read_v21_int8": {
+              "model_id": "shobdo_read_v21_int8",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 2.22,
+              "wer_pct": 6.42,
+              "exact_pct": 68.0,
+              "cpu_1t_ms_per_line": 10.24,
+              "det_512_ms": 33.72,
+              "page_10lines_ms": 136.12,
+              "cpu_1t_timing_n": 100,
+              "disk_mb": 6.19,
+              "peak_rss_mb": 5243.76,
+              "param_millions": 3.09,
+              "license": "Apache-2.0",
+              "size_ratio_vs_shobdo": 1.0,
+              "cpu_speedup_vs_shobdo": 1.0,
+              "pareto_dominated_by_shobdo": false,
+              "paired_vs_shobdo_read": null,
+              "examples": [
+                {
+                  "ref": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
+                  "hyp": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো ."
+                },
+                {
+                  "ref": "টেস্ট করে দেখবো",
+                  "hyp": "টেস্ট করে দেখবো"
+                },
+                {
+                  "ref": "থ্যাংকস @ইউসার",
+                  "hyp": "থ্যাংকস @ইউসার"
+                }
+              ]
+            },
+            "tesseract_5_ben": {
+              "model_id": "tesseract_5_ben",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 13.09,
+              "wer_pct": 30.58,
+              "exact_pct": 30.0,
+              "cpu_1t_ms_per_line": 41.31,
+              "page_10lines_ms": 413.1,
+              "cpu_1t_timing_n": 100,
+              "disk_mb": 0.86,
+              "peak_rss_mb": 5240.97,
+              "param_millions": null,
+              "license": "Apache-2.0",
+              "size_ratio_vs_shobdo": 0.14,
+              "cpu_speedup_vs_shobdo": 4.03,
+              "pareto_dominated_by_shobdo": false,
+              "paired_vs_shobdo_read": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 2.0656,
+                  "mean_b": 11.9401,
+                  "diff_mean": -9.8745,
+                  "ci_low": -13.8959,
+                  "ci_high": -6.6568,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 7.5643,
+                  "mean_b": 30.7352,
+                  "diff_mean": -23.1708,
+                  "ci_low": -28.6225,
+                  "ci_high": -17.9794,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
+                  "hyp": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো ."
+                },
+                {
+                  "ref": "টেস্ট করে দেখবো",
+                  "hyp": "টেস্ট করে দেখবো"
+                },
+                {
+                  "ref": "থ্যাংকস @ইউসার",
+                  "hyp": "থ্যাংকস €ইউসার"
+                }
+              ]
+            },
+            "easyocr_bn": {
+              "model_id": "easyocr_bn",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 5.85,
+              "wer_pct": 17.89,
+              "exact_pct": 44.0,
+              "cpu_1t_ms_per_line": 1051.01,
+              "page_10lines_ms": 10510.1,
+              "cpu_1t_timing_n": 20,
+              "disk_mb": 298.52,
+              "peak_rss_mb": 5268.33,
+              "param_millions": 65.03,
+              "license": "Apache-2.0",
+              "size_ratio_vs_shobdo": 48.23,
+              "cpu_speedup_vs_shobdo": 102.64,
+              "pareto_dominated_by_shobdo": true,
+              "paired_vs_shobdo_read": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 2.0656,
+                  "mean_b": 4.7189,
+                  "diff_mean": -2.6533,
+                  "ci_low": -4.4234,
+                  "ci_high": -1.4278,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 7.5643,
+                  "mean_b": 17.9158,
+                  "diff_mean": -10.3514,
+                  "ci_low": -13.9419,
+                  "ci_high": -7.0406,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
+                  "hyp": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো ."
+                },
+                {
+                  "ref": "টেস্ট করে দেখবো",
+                  "hyp": "টেষ্ট করে দেখবো"
+                },
+                {
+                  "ref": "থ্যাংকস @ইউসার",
+                  "hyp": "থ্যাংকস @ইউসার"
+                }
+              ]
+            }
+          },
+          "pareto_frontier": {
+            "minimize_keys": [
+              "disk_mb",
+              "cpu_1t_ms_per_line",
+              "cer_pct"
+            ],
+            "point_count": 3,
+            "frontier_count": 2,
+            "frontier_ids": [
+              "shobdo_read_v21_int8",
+              "tesseract_5_ben"
+            ],
+            "dominated_ids": [
+              "easyocr_bn"
+            ],
+            "hypervolume_normalized": 0.982094
+          }
+        },
+        "wild_camera_printed": {
+          "n": 100,
+          "anchor_model": "shobdo_read_v21_int8",
+          "models": {
+            "shobdo_read_v21_int8": {
+              "model_id": "shobdo_read_v21_int8",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 8.62,
+              "wer_pct": 22.17,
+              "exact_pct": 48.0,
+              "cpu_1t_ms_per_line": 9.91,
+              "det_512_ms": 33.72,
+              "page_10lines_ms": 132.82,
+              "cpu_1t_timing_n": 100,
+              "disk_mb": 6.19,
+              "peak_rss_mb": 5243.76,
+              "param_millions": 3.09,
+              "license": "Apache-2.0",
+              "size_ratio_vs_shobdo": 1.0,
+              "cpu_speedup_vs_shobdo": 1.0,
+              "pareto_dominated_by_shobdo": false,
+              "paired_vs_shobdo_read": null,
+              "examples": [
+                {
+                  "ref": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
+                  "hyp": "আমার ইউিউব চ্যানেল এর লিংক কিভাবে পাবো"
+                },
+                {
+                  "ref": "টেস্ট করে দেখবো",
+                  "hyp": "টেস্ট করে দেখবো"
+                },
+                {
+                  "ref": "থ্যাংকস @ইউসার",
+                  "hyp": "থ্যাংকস @েইউসার"
+                }
+              ]
+            },
+            "tesseract_5_ben": {
+              "model_id": "tesseract_5_ben",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 21.64,
+              "wer_pct": 41.9,
+              "exact_pct": 22.0,
+              "cpu_1t_ms_per_line": 52.8,
+              "page_10lines_ms": 528.0,
+              "cpu_1t_timing_n": 100,
+              "disk_mb": 0.86,
+              "peak_rss_mb": 5240.97,
+              "param_millions": null,
+              "license": "Apache-2.0",
+              "size_ratio_vs_shobdo": 0.14,
+              "cpu_speedup_vs_shobdo": 5.33,
+              "pareto_dominated_by_shobdo": false,
+              "paired_vs_shobdo_read": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 6.9351,
+                  "mean_b": 20.2069,
+                  "diff_mean": -13.2718,
+                  "ci_low": -18.7812,
+                  "ci_high": -8.2851,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 23.0371,
+                  "mean_b": 41.0176,
+                  "diff_mean": -17.9806,
+                  "ci_low": -25.9074,
+                  "ci_high": -10.375,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
+                  "hyp": "আমার ইউটিউব চ্যানেল এরর লিংক কিভাবে পাবো ."
+                },
+                {
+                  "ref": "টেস্ট করে দেখবো",
+                  "hyp": "টেষ্ট করে দেখবো"
+                },
+                {
+                  "ref": "থ্যাংকস @ইউসার",
+                  "hyp": "থ্যাংকস ঞ্ইউসার"
+                }
+              ]
+            },
+            "easyocr_bn": {
+              "model_id": "easyocr_bn",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 8.0,
+              "wer_pct": 24.46,
+              "exact_pct": 34.0,
+              "cpu_1t_ms_per_line": 1026.24,
+              "page_10lines_ms": 10262.4,
+              "cpu_1t_timing_n": 20,
+              "disk_mb": 298.52,
+              "peak_rss_mb": 5268.33,
+              "param_millions": 65.03,
+              "license": "Apache-2.0",
+              "size_ratio_vs_shobdo": 48.23,
+              "cpu_speedup_vs_shobdo": 103.56,
+              "pareto_dominated_by_shobdo": false,
+              "paired_vs_shobdo_read": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 6.9351,
+                  "mean_b": 6.7222,
+                  "diff_mean": 0.2129,
+                  "ci_low": -1.6824,
+                  "ci_high": 2.3902,
+                  "p_value": 0.8442,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 23.0371,
+                  "mean_b": 25.6602,
+                  "diff_mean": -2.6232,
+                  "ci_low": -8.1654,
+                  "ci_high": 3.158,
+                  "p_value": 0.3477,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
+                  "hyp": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো ."
+                },
+                {
+                  "ref": "টেস্ট করে দেখবো",
+                  "hyp": "টেষ্ট করে দেখবো"
+                },
+                {
+                  "ref": "থ্যাংকস @ইউসার",
+                  "hyp": "থ্যাংকস @ইউসার"
+                }
+              ]
+            }
+          },
+          "pareto_frontier": {
+            "minimize_keys": [
+              "disk_mb",
+              "cpu_1t_ms_per_line",
+              "cer_pct"
+            ],
+            "point_count": 3,
+            "frontier_count": 3,
+            "frontier_ids": [
+              "shobdo_read_v21_int8",
+              "tesseract_5_ben",
+              "easyocr_bn"
+            ],
+            "dominated_ids": [],
+            "hypervolume_normalized": 0.937453
+          }
+        },
+        "bn_htrd_handwritten": {
+          "n": 41,
+          "anchor_model": "shobdo_read_v21_int8",
+          "models": {
+            "shobdo_read_v21_int8": {
+              "model_id": "shobdo_read_v21_int8",
+              "status": "ok",
+              "n": 41,
+              "cer_pct": 23.41,
+              "wer_pct": 60.0,
+              "exact_pct": 0.0,
+              "cpu_1t_ms_per_line": 13.87,
+              "det_512_ms": 33.72,
+              "page_10lines_ms": 172.42,
+              "cpu_1t_timing_n": 41,
+              "disk_mb": 6.19,
+              "peak_rss_mb": 5243.76,
+              "param_millions": 3.09,
+              "license": "Apache-2.0",
+              "size_ratio_vs_shobdo": 1.0,
+              "cpu_speedup_vs_shobdo": 1.0,
+              "pareto_dominated_by_shobdo": false,
+              "paired_vs_shobdo_read": null,
+              "examples": [
+                {
+                  "ref": "করা থেকে মানুষ বিরত থাকে , সেই নির্দেশ দিয়েছিলেন",
+                  "hyp": "করা থেকে সালুষ বিরত থাকে , সেই নিরদেশ দিরেছিলেন"
+                },
+                {
+                  "ref": "বাংলাদেশের প্রধানমন্ত্রী শেখ হাসিনা ।",
+                  "hyp": "বাংলাদেশের প্েিালমন্তরী শেখ হাসিনা।"
+                },
+                {
+                  "ref": "এর মধ্যেই তৈরি পোশাক খাতের অনেক কারখানার",
+                  "hyp": "এর ম্তিই ঠরি পোশাক খাতের অনেক কারখানার"
+                }
+              ]
+            },
+            "tesseract_5_ben": {
+              "model_id": "tesseract_5_ben",
+              "status": "ok",
+              "n": 41,
+              "cer_pct": 69.1,
+              "wer_pct": 99.12,
+              "exact_pct": 0.0,
+              "cpu_1t_ms_per_line": 80.0,
+              "page_10lines_ms": 800.0,
+              "cpu_1t_timing_n": 41,
+              "disk_mb": 0.86,
+              "peak_rss_mb": 5240.97,
+              "param_millions": null,
+              "license": "Apache-2.0",
+              "size_ratio_vs_shobdo": 0.14,
+              "cpu_speedup_vs_shobdo": 5.77,
+              "pareto_dominated_by_shobdo": false,
+              "paired_vs_shobdo_read": {
+                "cer": {
+                  "n": 41,
+                  "mean_a": 23.3087,
+                  "mean_b": 70.026,
+                  "diff_mean": -46.7174,
+                  "ci_low": -51.4891,
+                  "ci_high": -41.9461,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 41,
+                  "mean_a": 61.2138,
+                  "mean_b": 100.387,
+                  "diff_mean": -39.1732,
+                  "ci_low": -45.9866,
+                  "ci_high": -33.0972,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "করা থেকে মানুষ বিরত থাকে , সেই নির্দেশ দিয়েছিলেন",
+                  "hyp": "করণ (গোকে গালুধ খবর গ্য্ঞ্ পে নির্ঘন দযীছলণ"
+                },
+                {
+                  "ref": "বাংলাদেশের প্রধানমন্ত্রী শেখ হাসিনা ।",
+                  "hyp": "কালার গ্খালমন্ী। 75৬ গন"
+                },
+                {
+                  "ref": "এর মধ্যেই তৈরি পোশাক খাতের অনেক কারখানার",
+                  "hyp": "শ্বর মনি (1 পোশাক থ্ঘাতর আতিক কারার"
+                }
+              ]
+            },
+            "easyocr_bn": {
+              "model_id": "easyocr_bn",
+              "status": "ok",
+              "n": 41,
+              "cer_pct": 53.49,
+              "wer_pct": 97.65,
+              "exact_pct": 0.0,
+              "cpu_1t_ms_per_line": 3854.02,
+              "page_10lines_ms": 38540.2,
+              "cpu_1t_timing_n": 20,
+              "disk_mb": 298.52,
+              "peak_rss_mb": 5271.68,
+              "param_millions": 65.03,
+              "license": "Apache-2.0",
+              "size_ratio_vs_shobdo": 48.23,
+              "cpu_speedup_vs_shobdo": 277.87,
+              "pareto_dominated_by_shobdo": true,
+              "paired_vs_shobdo_read": {
+                "cer": {
+                  "n": 41,
+                  "mean_a": 23.3087,
+                  "mean_b": 53.2856,
+                  "diff_mean": -29.9769,
+                  "ci_low": -33.9518,
+                  "ci_high": -26.0141,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 41,
+                  "mean_a": 61.2138,
+                  "mean_b": 98.5302,
+                  "diff_mean": -37.3164,
+                  "ci_low": -43.5335,
+                  "ci_high": -31.0503,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "ref": "করা থেকে মানুষ বিরত থাকে , সেই নির্দেশ দিয়েছিলেন",
+                  "hyp": "( করা থকে মানস 1449 থ7ক , [সং নেদেশ দদয়াঢলেন"
+                },
+                {
+                  "ref": "বাংলাদেশের প্রধানমন্ত্রী শেখ হাসিনা ।",
+                  "hyp": "বাংশাদশের পষাণমন্ড\" শখ '21[সন1"
+                },
+                {
+                  "ref": "এর মধ্যেই তৈরি পোশাক খাতের অনেক কারখানার",
+                  "hyp": "এর মব্যিং তব পো্াক খাতব নক কাবখানার"
+                }
+              ]
+            }
+          },
+          "pareto_frontier": {
+            "minimize_keys": [
+              "disk_mb",
+              "cpu_1t_ms_per_line",
+              "cer_pct"
+            ],
+            "point_count": 3,
+            "frontier_count": 2,
+            "frontier_ids": [
+              "shobdo_read_v21_int8",
+              "tesseract_5_ben"
+            ],
+            "dominated_ids": [
+              "easyocr_bn"
+            ],
+            "hypervolume_normalized": 0.982094
+          }
+        }
+      }
+    },
+    "tts": {
+      "task_name": "tts_head_to_head_pareto",
+      "evaluator_asr": "bangla-speech-processing/BanglaASR",
+      "anchor_model": "shobdo_voice_v2_pro_int8",
+      "n": 40,
+      "datasets": [
+        "SPRINGLab/IndicTTS_Bengali",
+        "SUST-CSE-Speech/SUBAK.KO"
+      ],
+      "models": {
+        "shobdo_voice_v2_pro_int8": {
+          "model_id": "shobdo_voice_v2_pro_int8",
+          "source_id": "shobdo-voice-v2-pro-int8.onnx",
+          "status": "ok",
+          "n": 40,
+          "cpu_1t_rtf": 0.0354,
+          "cpu_1t_speed_x_rt": 28.27,
+          "cpu_1t_ms_per_utt": 277.54,
+          "sample_rate_hz": 24000,
+          "disk_mb": 9.95,
+          "peak_rss_mb": 5270.15,
+          "param_millions": 4.64,
+          "license": "Apache-2.0",
+          "per_pct": 5.35,
+          "cer_pct": 9.54,
+          "wer_pct": 34.92,
+          "exact_pct": 2.5,
+          "size_ratio_vs_shobdo": 1.0,
+          "cpu_speedup_vs_shobdo": 1.0,
+          "pareto_dominated_by_shobdo": false,
+          "paired_vs_shobdo_pro": null,
+          "examples": [
+            {
+              "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+              "asr_hyp": "ভারত শচিব এডুইনস্যামুয়েল-মন্টেগুড়, পূর্ণাকৃতি, ব্রঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্টভাস্কর্য নিদর্শন।"
+            },
+            {
+              "ref": "সঞ্জীববাবুর শ্বশুর প্রদ্যুত্ ঘোষ ওই রাতেই খড়দা থানায় অভিযোগ দায়ের করেন",
+              "asr_hyp": "সঞ্জিব বাবুর শ্বশুর প্রদ্যুৎ ঘোষ ওই রাতেই খরদা থানায় অভিযোগ দায়ের করেন।"
+            },
+            {
+              "ref": "সেমিনারের মুখ্য আয়োজক ছিল আইএনপিটির ছাত্র সংগঠন তুইপ্রা স্টুডেন্টস ফেডারেশন টিএসএফ",
+              "asr_hyp": "সেমিনারের মুখ্য আয়োজক ছিলো আইএনপিটির ছাত্র সংগঠন তুইপ্রা স্টুডেন্টোস ফেডারেশন টিএসওয়েভ।"
+            }
+          ]
+        },
+        "shobdo_voice_v2_lite_int8": {
+          "model_id": "shobdo_voice_v2_lite_int8",
+          "source_id": "shobdo-voice-v2-lite-int8.onnx",
+          "status": "ok",
+          "n": 40,
+          "cpu_1t_rtf": 0.0254,
+          "cpu_1t_speed_x_rt": 39.35,
+          "cpu_1t_ms_per_utt": 195.47,
+          "sample_rate_hz": 24000,
+          "disk_mb": 9.13,
+          "peak_rss_mb": 5270.15,
+          "param_millions": 3.97,
+          "license": "Apache-2.0",
+          "per_pct": 5.51,
+          "cer_pct": 10.25,
+          "wer_pct": 37.62,
+          "exact_pct": 0.0,
+          "size_ratio_vs_shobdo": 0.92,
+          "cpu_speedup_vs_shobdo": 0.72,
+          "pareto_dominated_by_shobdo": false,
+          "paired_vs_shobdo_pro": {
+            "per": {
+              "n": 40,
+              "mean_a": 5.2223,
+              "mean_b": 5.4498,
+              "diff_mean": -0.2275,
+              "ci_low": -1.282,
+              "ci_high": 0.8744,
+              "p_value": 0.6953,
+              "direction": "shobdo_minus_baseline_negative_is_better",
+              "n_resamples": 1000
+            },
+            "cer": {
+              "n": 40,
+              "mean_a": 9.3117,
+              "mean_b": 10.1797,
+              "diff_mean": -0.868,
+              "ci_low": -2.0343,
+              "ci_high": 0.4489,
+              "p_value": 0.1748,
+              "direction": "shobdo_minus_baseline_negative_is_better",
+              "n_resamples": 1000
+            },
+            "wer": {
+              "n": 40,
+              "mean_a": 34.4078,
+              "mean_b": 37.9147,
+              "diff_mean": -3.507,
+              "ci_low": -7.2383,
+              "ci_high": -0.0054,
+              "p_value": 0.0519,
+              "direction": "shobdo_minus_baseline_negative_is_better",
+              "n_resamples": 1000
+            }
+          },
+          "examples": [
+            {
+              "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+              "asr_hyp": "ভারত শচীব এডুইন স্যামুয়েল মন্টিগুর পূর্ণাকৃতি ব্রঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনী দর্শন।"
+            },
+            {
+              "ref": "সঞ্জীববাবুর শ্বশুর প্রদ্যুত্ ঘোষ ওই রাতেই খড়দা থানায় অভিযোগ দায়ের করেন",
+              "asr_hyp": "সঞ্জিম বাবুর শ্বসুর প্রদ্ধুত খুশ ওই রাতেই খরদা থানায় অভিযোগ দায়ের করেন।"
+            },
+            {
+              "ref": "সেমিনারের মুখ্য আয়োজক ছিল আইএনপিটির ছাত্র সংগঠন তুইপ্রা স্টুডেন্টস ফেডারেশন টিএসএফ",
+              "asr_hyp": "সেমিনারের মুখ্য আয়োজক ছিল আইএনপিটির ছাত্র সংগঠন তুইপ্রা স্টুডেন্ট্রস ফেডারেশন টিএসওয়েভ।"
+            }
+          ]
+        },
+        "mms_tts_ben": {
+          "model_id": "mms_tts_ben",
+          "source_id": "facebook/mms-tts-ben",
+          "status": "ok",
+          "n": 40,
+          "cpu_1t_rtf": 0.5461,
+          "cpu_1t_speed_x_rt": 1.83,
+          "cpu_1t_ms_per_utt": 5220.7,
+          "sample_rate_hz": 16000,
+          "disk_mb": 145.26,
+          "peak_rss_mb": 5646.26,
+          "param_millions": 36.29,
+          "license": "CC-BY-NC-4.0",
+          "eval_only": true,
+          "per_pct": 18.36,
+          "cer_pct": 21.42,
+          "wer_pct": 60.48,
+          "exact_pct": 0.0,
+          "size_ratio_vs_shobdo": 14.6,
+          "cpu_speedup_vs_shobdo": 15.43,
+          "pareto_dominated_by_shobdo": true,
+          "paired_vs_shobdo_pro": {
+            "per": {
+              "n": 40,
+              "mean_a": 5.2223,
+              "mean_b": 18.0009,
+              "diff_mean": -12.7786,
+              "ci_low": -15.3071,
+              "ci_high": -10.4391,
+              "p_value": 0.001,
+              "direction": "shobdo_minus_baseline_negative_is_better",
+              "n_resamples": 1000
+            },
+            "cer": {
+              "n": 40,
+              "mean_a": 9.3117,
+              "mean_b": 21.6088,
+              "diff_mean": -12.2972,
+              "ci_low": -15.4298,
+              "ci_high": -9.1222,
+              "p_value": 0.001,
+              "direction": "shobdo_minus_baseline_negative_is_better",
+              "n_resamples": 1000
+            },
+            "wer": {
+              "n": 40,
+              "mean_a": 34.4078,
+              "mean_b": 60.8531,
+              "diff_mean": -26.4453,
+              "ci_low": -31.8381,
+              "ci_high": -21.2256,
+              "p_value": 0.001,
+              "direction": "shobdo_minus_baseline_negative_is_better",
+              "n_resamples": 1000
+            }
+          },
+          "examples": [
+            {
+              "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
+              "asr_hyp": "ভাতশিব, এদুইন সাম্রিল, মনটেভুর পূর্ণা কৃতি ব্রঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্য নিদর্শ।"
+            },
+            {
+              "ref": "সঞ্জীববাবুর শ্বশুর প্রদ্যুত্ ঘোষ ওই রাতেই খড়দা থানায় অভিযোগ দায়ের করেন",
+              "asr_hyp": "সঞ্জি বভাবুর সসুর প্রদ্ধুত ঘোষ ওই রাতেই খদা থানা অভিযোগ দায়ের করেন।"
+            },
+            {
+              "ref": "সেমিনারের মুখ্য আয়োজক ছিল আইএনপিটির ছাত্র সংগঠন তুইপ্রা স্টুডেন্টস ফেডারেশন টিএসএফ",
+              "asr_hyp": "সেমিনারের মুখ্যো আজক ছিলো আইএনপিটির ছাত্র সংগঠন পুইপ রাস্তুদেন্দ্র্যের ক্রেলেশন টিশ অচ্ছ।"
+            }
+          ]
+        }
+      },
+      "pareto_frontier": {
+        "minimize_keys": [
+          "disk_mb",
+          "cpu_1t_rtf",
+          "per_pct"
+        ],
+        "point_count": 3,
+        "frontier_count": 2,
+        "frontier_ids": [
+          "shobdo_voice_v2_pro_int8",
+          "shobdo_voice_v2_lite_int8"
+        ],
+        "dominated_ids": [
+          "mms_tts_ben"
+        ],
+        "hypervolume_normalized": 0.999691
+      }
+    }
+  },
+  "summary": {
+    "asr_models_pareto_dominated_by_shobdo": {
+      "subakko_bd_test": [
+        "whisper_tiny",
+        "whisper_base",
+        "whisper_small",
+        "bangla_asr",
+        "whisper_large_v3_turbo"
+      ],
+      "indictts_in_test": [
+        "whisper_tiny",
+        "whisper_base",
+        "whisper_small",
+        "bangla_asr",
+        "whisper_large_v3_turbo"
+      ],
+      "fleurs_bn_test": [
+        "whisper_tiny",
+        "whisper_base",
+        "whisper_small",
+        "whisper_large_v3_turbo"
+      ]
+    },
+    "ocr_models_pareto_dominated_by_shobdo": {
+      "printed_multifont": [
+        "easyocr_bn"
+      ],
+      "wild_camera_printed": [],
+      "bn_htrd_handwritten": [
+        "easyocr_bn"
+      ]
+    },
+    "tts_models_pareto_dominated_by_shobdo": [
+      "mms_tts_ben"
+    ],
+    "snr_clean_to_0db_cer_degradation_pp": {
+      "shobdo_ear_v14_beam8": 81.37,
+      "whisper_tiny": 20.55,
+      "whisper_base": 66.45
+    }
+  }
+}

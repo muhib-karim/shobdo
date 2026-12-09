@@ -219,8 +219,10 @@ class TestCIAndReleaseHygiene(unittest.TestCase):
             "docker-compose.yml",
             "Studio Pro v2.2",
             "Linguistic X-Ray Lab",
-            "16-Figure Interactive Research Explorer",
+            "17-Figure Interactive Research Explorer",
             "v2_causal_patching_and_act_frontier.svg",
+            "v2_sota_pareto_head_to_head.svg",
+            "EXP-SOTA-001",
             "BanglaNormalizer",
             "CalibratedRepairGuard",
             "Chrome MV3",
@@ -237,6 +239,8 @@ class TestCIAndReleaseHygiene(unittest.TestCase):
         for required_asset in (
             "./assets/docs_index.json",
             "./assets/bangla_error_anatomy_v1.json",
+            "./assets/causal_interp_v2.json",
+            "./assets/sota_baselines_v1.json",
             "./assets/autoresearch_ledger.json",
             "./models/manifest.v2.json",
         ):
@@ -248,6 +252,10 @@ class TestCIAndReleaseHygiene(unittest.TestCase):
         self.assertTrue(
             (REPO_ROOT / "docs" / "charts" / "v2_causal_patching_and_act_frontier.svg").is_file(),
             "Missing 30th flagship SVG docs/charts/v2_causal_patching_and_act_frontier.svg",
+        )
+        self.assertTrue(
+            (REPO_ROOT / "docs" / "charts" / "v2_sota_pareto_head_to_head.svg").is_file(),
+            "Missing 31st flagship SVG docs/charts/v2_sota_pareto_head_to_head.svg",
         )
 
 

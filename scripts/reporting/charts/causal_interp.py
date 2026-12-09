@@ -1,4 +1,4 @@
-"""31st dark-obsidian flagship SVG: Mechanistic Interpretability, ACT & Systems Roofline.
+"""30th dark-obsidian flagship SVG: Mechanistic Interpretability, ACT & Systems Roofline.
 
 Pure Python stdlib; 100% dynamically driven from the JSON schema emitted by
 ``scripts/colab_exp_causal_interp.py`` (``causal_interp_v2.json``). Zero hardcoded
@@ -23,7 +23,7 @@ import sys
 from typing import Any
 
 REPO_ROOT_DEFAULT = Path(__file__).resolve().parents[3]
-SVG_NAME = "v3_causal_interp_and_act.svg"
+SVG_NAME = "v2_causal_patching_and_act_frontier.svg"
 CAUSAL_INTERP_CHART_NAMES: tuple[str, ...] = (SVG_NAME,)
 
 THEME: dict[str, str] = {
@@ -528,7 +528,7 @@ def _render_panel_a_act(
     lines.append(_txt(ax0 + 8.0, ay0 + 13.0, "FAST EXIT (<=50% FLOPs)", size=7.0, fill=THEME["sense_soft"], weight=700, family=FONT_MONO))
 
     # Horizontal gridlines on compressed scale
-    candidate_ticks = [0.0, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 50.0]
+    candidate_ticks = [0.0, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 50.0, 100.0, 200.0]
     ticks = [t for t in candidate_ticks if t <= cer_top * 0.99]
     for tick in ticks:
         gy = map_y(tick)
@@ -703,7 +703,8 @@ def _render_panel_b_patching(
         lines.append(_rect(px_pk - 34.0, by0 + 1.0, 68.0, by1 - by0 - 2.0, "url(#ciPeakBand)", rx=5.0))
         peak_fdr = fdr_by_loop.get(peak_loop)
         pk_lbl = f"PEAK L{peak_loop} (FDR {peak_fdr:.2f})" if peak_fdr is not None else f"PEAK MEDIATION L{peak_loop}"
-        lines.extend(_pill(px_pk - 58.0, by0 + 6.0, 116.0, 16.5, pk_lbl, fg=THEME["violet_soft"], bg=THEME["violet"], border=THEME["violet_hi"], size=7.0, bg_opacity=0.22))
+        pk_x = max(bx0 + 6.0, min(bx1 - 122.0, px_pk - 58.0))
+        lines.extend(_pill(pk_x, by0 + 6.0, 116.0, 16.5, pk_lbl, fg=THEME["violet_soft"], bg=THEME["violet"], border=THEME["violet_hi"], size=7.0, bg_opacity=0.22))
 
     # Horizontal gridlines (0, 25, 50, 75, 100%)
     for tick in (0, 25, 50, 75, 100):
@@ -1144,10 +1145,11 @@ def _render_panel_d_ptq(
 
         # Right status annotation
         if is_top:
-            ann_s = f"FP32 | DR {r['dyn_db']:.0f}dB"
+            prec_tag = "FP32" if r["fp32_pct"] >= 50.0 else "INT8"
+            ann_s = f"{prec_tag} | DR {r['dyn_db']:.0f}dB"
             ann_c = THEME["ear_hi"]
         elif r["fp32_pct"] >= 99.0:
-            ann_s = f"100% FP32"
+            ann_s = "100% FP32"
             ann_c = THEME["ear_soft"]
         else:
             ann_s = f"{r['int8_pct']:.1f}% INT8"
@@ -1157,10 +1159,18 @@ def _render_panel_d_ptq(
     # Bottom justification strip + legend inside Panel D
     bot_y = y + h - 32.0
     if top_mod:
-        just = (
-            f"Safe Selective-INT8: {top_mod['module']} ranks #1 sensitivity "
-            f"(kurtosis {top_mod['kurt']:.1f}, DR {top_mod['dyn_db']:.1f} dB) -> {top_mod['fp32_pct']:.0f}% FP32"
-        )
+        if top_mod["fp32_pct"] >= 50.0:
+            just = (
+                f"Safe Selective-INT8: {top_mod['module']} ranks #1 sensitivity "
+                f"(kurtosis {top_mod['kurt']:.1f}, DR {top_mod['dyn_db']:.1f} dB) -> {top_mod['fp32_pct']:.0f}% FP32"
+            )
+        else:
+            dsp_row = next((r for r in rows if r["module"] == "dsp_vocoder"), None)
+            dsp_note = f"; dsp_vocoder {dsp_row['fp32_pct']:.0f}% FP32" if dsp_row is not None else ""
+            just = (
+                f"Safe Selective-INT8: {top_mod['module']} #1 sensitivity "
+                f"(kurt {top_mod['kurt']:.1f}, DR {top_mod['dyn_db']:.1f} dB, {top_mod['int8_pct']:.0f}% INT8){dsp_note}"
+            )
         lines.append(_txt(x + 18.0, bot_y + 4.0, just, size=7.4, fill=THEME["ear_soft"], weight=600, family=FONT_MONO))
 
     leg_y = y + h - 10.5
@@ -1169,12 +1179,14 @@ def _render_panel_d_ptq(
     lines.append(_rect(x + 162.0, leg_y - 7.5, 10.0, 7.5, "url(#ciBarAmber)", rx=2.0))
     lines.append(_txt(x + 176.0, leg_y, "FP32 Retained %", size=7.4, fill=THEME["ear_soft"], family=FONT_MONO))
     lines.append(_rect(x + 306.0, leg_y - 7.5, 10.0, 7.5, "url(#ciBarRose)", rx=2.0))
-    lines.append(_txt(x + 320.0, leg_y, "#1 Sensitivity (Protected FP32)", size=7.4, fill=THEME["rose_soft"], family=FONT_MONO))
+    top_leg = "#1 Sensitivity (Protected FP32)" if (top_mod and top_mod["fp32_pct"] >= 50.0) else "#1 Sensitivity (Peak DR/Kurt)"
+    lines.append(_txt(x + 320.0, leg_y, top_leg, size=7.4, fill=THEME["rose_soft"], family=FONT_MONO))
 
     return {
         "top_module": top_mod["module"] if top_mod else None,
         "top_dr": top_mod["dyn_db"] if top_mod else None,
         "top_fp32": top_mod["fp32_pct"] if top_mod else None,
+        "top_int8": top_mod["int8_pct"] if top_mod else None,
     }
 
 
@@ -1359,7 +1371,11 @@ def render_causal_patching_and_act_svg(payload: Mapping[str, Any]) -> str:
             THEME["sense_hi"],
         ),
         (
-            f"PTQ #1: {meta_d['top_module']} ({meta_d['top_fp32']:.0f}% FP32 | {meta_d['top_dr']:.0f}dB)"
+            (
+                f"PTQ #1: {meta_d['top_module']} ({meta_d['top_fp32']:.0f}% FP32 | {meta_d['top_dr']:.0f}dB)"
+                if (meta_d.get("top_fp32") or 0.0) >= 50.0
+                else f"PTQ #1: {meta_d['top_module']} ({meta_d['top_int8']:.0f}% INT8 | {meta_d['top_dr']:.0f}dB)"
+            )
             if meta_d.get("top_module") is not None
             else "PTQ Safe Selective-INT8",
             THEME["ear_soft"],

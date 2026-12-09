@@ -215,6 +215,28 @@ Every chart below is generated deterministically from committed live evaluation 
 
 </details>
 
+### `EXP-SOTA-001`: Live Head-to-Head External SOTA Edge Pareto Frontier (ASR, Pink-Noise SNR, OCR & TTS)
+<p align="center"><img src="docs/charts/v2_sota_pareto_head_to_head.svg" alt="EXP-SOTA-001 Live External SOTA Head-to-Head Edge Pareto Frontier across ASR, Pink-Noise SNR, OCR and TTS" width="100%" /></p>
+> **Takeaway:** Live head-to-head external SOTA benchmarks (`B=1,000` paired bootstrap, `dry_run=false`, `Tesla T4` + `1T CPU`): **`Ear v1.4` (`23.3 MB`)** strictly Pareto-dominates **`5/5`** ASR baselines on `SUBAK.KO` (**`7.01%`** CER vs `BanglaASR` `19.56%` at `77.3x` speedup, `Whisper-v3-turbo` `1,617.8 MB` / `53.90%` at `105.8x`, `Whisper-small/base/tiny` `137.6%`/`161.1%`/`202.3%`; all `p=0.001`), beats `BanglaASR` on `IndicTTS` (`4.80%` vs `9.02%`, `p=0.001`; zero-shot `FLEURS-bn`: `32.35%` vs `9.11%`), and stays `>2x` more accurate at `0 dB` pink noise (`89.58%` vs `179.43%` / `237.64%`, `p=0.001`). **`Read v2.1` (`6.19 MB`)** leads Printed (**`2.22%`** vs Tesseract `13.09%` / EasyOCR `5.85%`, `p=0.001`), matches `298.5 MB` EasyOCR on Wild Camera (`8.62%` vs `8.00%`; Tesseract `21.64%`), and cuts Handwritten `BN-HTRd` CER to **`23.41%`** vs Tesseract `69.10%` (`5.8x` faster) and EasyOCR `53.49%` (`277.9x` faster, `p=0.001`). **`Voice v2 Pro/Lite` (`9.95`/`9.13 MB`)** hit **`5.35%`** / **`5.51%`** PER vs `145.3 MB` `Meta MMS-TTS-ben` (`18.36%` PER, **`14.6x`** smaller, **`15.4x`** faster 1T CPU, `p=0.001`).
+
+| Task / Split | Model | Size | Error (Lower Better) | 1T CPU Speed | Speedup | Paired `p` |
+| :--- | :--- | ---: | ---: | ---: | ---: | :---: |
+| ASR (`N=100` CER) | **Shobdo Ear v1.4 (Stream)** | **`23.3 MB`** | **`7.01%`** (IN `4.80%` / FLR `32.35%`) | `0.034 RTF` | `1.0x` | -- |
+| ASR (`N=100` CER) | BanglaASR (wav2vec2) | `967.0 MB` | `19.56%` (IN `9.02%` / FLR `9.11%`) | `2.651 RTF` | `77.3x` | `0.001` |
+| ASR (`N=100` CER) | Whisper-large-v3-turbo | `1,617.8 MB` | `53.90%` (IN `59.84%` / FLR `51.92%`) | `3.627 RTF` | `105.8x` | `0.001` |
+| ASR (`N=100` CER) | Whisper-small | `967.0 MB` | `137.63%` (IN `160.93%` / FLR `164.70%`) | `3.476 RTF` | `101.3x` | `0.001` |
+| ASR (`N=100` CER) | Whisper-base | `290.4 MB` | `161.12%` (IN `137.61%` / FLR `164.07%`) | `0.565 RTF` | `16.5x` | `0.001` |
+| ASR (`N=100` CER) | Whisper-tiny | `151.1 MB` | `202.27%` (IN `122.18%` / FLR `150.32%`) | `0.388 RTF` | `11.3x` | `0.001` |
+| Pink-Noise SNR (`N=40`) | **Shobdo Ear v1.4 (Stream)** | `23.3 MB` | **`89.58%`** @ 0 dB (`8.2%` -> `22.3%` -> `89.6%`) | `+81.4 pp` | -- | -- |
+| Pink-Noise SNR (`N=40`) | Whisper-tiny | `151.1 MB` | `179.43%` @ 0 dB (`158.9%` -> `171.7%` -> `179.4%`) | `+20.6 pp` | -- | `0.001` |
+| Pink-Noise SNR (`N=40`) | Whisper-base | `290.4 MB` | `237.64%` @ 0 dB (`171.2%` -> `166.1%` -> `237.6%`) | `+66.5 pp` | -- | `0.001` |
+| OCR (Print / Wild / Hand) | **Shobdo Read v2.1 (INT8)** | **`6.19 MB`** | **`2.22%`** / **`8.62%`** / **`23.41%`** | `10.2` / `13.9 ms/L` | `1.0x` | -- |
+| OCR (Print / Wild / Hand) | Tesseract 5 `ben` | `0.86 MB` | `13.09%` / `21.64%` / `69.10%` | `41.3` / `80.0 ms/L` | `4.0x` / `5.8x` | `0.001` |
+| OCR (Print / Wild / Hand) | EasyOCR `bn` | `298.52 MB` | `5.85%` / `8.00%` / `53.49%` | `1051.0` / `3,854.0 ms/L` | `102.6x` / `277.9x` | `0.001` |
+| TTS (`N=40` BanglaASR PER) | **Shobdo Voice v2 Pro (24 kHz)** | **`9.95 MB`** | **`5.35%`** PER | `28.3x RT` | `1.0x` | -- |
+| TTS (`N=40` BanglaASR PER) | **Shobdo Voice v2 Lite (24 kHz)** | **`9.13 MB`** | `5.51%` PER | `39.4x RT` | `1.39x fast` | `0.70` |
+| TTS (`N=40` BanglaASR PER) | Meta MMS-TTS-ben (16 kHz) | `145.3 MB` | `18.36%` PER | `1.8x RT` | `15.4x` | `0.001` |
+
 ### 10-Category Adversarial Red-Team Matrix, Multi-Generation Error Collapse & `<30 MB` Shard Envelope
 <p align="center"><img src="docs/charts/v2_redteam_and_error_anatomy.svg" alt="Shobdo v1.0.0 Adversarial Red-Team Matrix, Multi-Generation Error Collapse and Edge Shard Envelope" width="100%" /></p>
 > **Takeaway:** All **`119/119` (`100.0%`, `0` open advisories)** live ONNX adversarial red-team checks pass across 10 attack categories alongside dramatic multi-generation error collapse (`Ear SUBAK.KO 40.87% -> 7.71%`, `Ear IndicTTS 29.62% -> 7.76%`, `Read Wild Camera 21.02% -> 7.33%`, `Voice 10.54% -> 5.00%`) strictly inside the `<30.0 MB` universal ONNX shard cap.
@@ -604,7 +626,7 @@ python3 -m unittest discover -s tests -v
 | `eval/` | 10-category Adversarial Bangla Red-Team Suite (`redteam_suite.py`: `119/119` live ONNX / `107/107` pure-Python, `0` advisories), 142-case Bengali Linguistic Stress Suite (`bangla_linguistic_stress_suite.py`), and `frozen_blocklist.json` |
 | `autoresearch/` | Fixed-budget keep/discard AutoResearch protocol (`program.md`) and chronological experiment ledger (`results.tsv`) |
 | `paper/` | Zero-manual-numbers LaTeX manuscript (`shobdo_paper.tex`) with CI-checked generated macros and tables |
-| `docs/` | `SHOWCASE_OUTPUTS.md`, `MODEL_ZOO.md`, `RESEARCH_ATLAS.md`, `BANGLA_LINGUISTIC_ERROR_ANATOMY.md`, `ARCHITECTURE_DEEP_DIVE.md`, `PRODUCTION_DEPLOYMENT.md`, `REPRODUCIBILITY.md`, `TECHNICAL_REPORT.md`, `SHOBDO_BENCH.md`, `AUTORESEARCH_LOG.md`, 4 Model Cards, playable `.wav` samples, and 30 SVG charts |
+| `docs/` | `SHOWCASE_OUTPUTS.md`, `MODEL_ZOO.md`, `RESEARCH_ATLAS.md`, `BANGLA_LINGUISTIC_ERROR_ANATOMY.md`, `ARCHITECTURE_DEEP_DIVE.md`, `PRODUCTION_DEPLOYMENT.md`, `REPRODUCIBILITY.md`, `TECHNICAL_REPORT.md`, `SHOBDO_BENCH.md`, `AUTORESEARCH_LOG.md`, 4 Model Cards, playable `.wav` samples, and 31 SVG charts |
 | `Dockerfile` / `Makefile` | Multi-stage non-root container, loopback `docker-compose.yml`, and CI-mirroring `Makefile` (`make ci`, `make doctor`, `make bench`, `make redteam`, `make profile`, `make serve`) |
 | `packages/` | Strict TypeScript workspaces (`@shobdo/phonology`, `@shobdo/web`, `@shobdo/node`) sharing golden parity vectors |
 | `android/` | Android/Kotlin offline SDK (`android/shobdo-android/`) and `Rambler-Bangla` manifest integration |

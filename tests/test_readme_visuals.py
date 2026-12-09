@@ -32,6 +32,7 @@ REQUIRED_SHOWCASE_AND_CALIBRATION_SVGS = (
     "docs/charts/v2_pareto_and_multimodal_frontier.svg",
     "docs/charts/v2_onnx_graph_roofline.svg",
     "docs/charts/v2_causal_patching_and_act_frontier.svg",
+    "docs/charts/v2_sota_pareto_head_to_head.svg",
 )
 
 REQUIRED_AUDIO_WAVS = (
