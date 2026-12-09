@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 23,
+  "total_experiments": 24,
   "status_counts": {
     "KEEP": 11,
     "BASELINE": 2,
-    "DISCARD": 10,
+    "DISCARD": 11,
     "CRASH": 0
   },
   "tracks": {
@@ -80,11 +80,11 @@
     },
     "voice": {
       "track": "voice",
-      "total": 6,
+      "total": 7,
       "counts": {
         "KEEP": 2,
         "BASELINE": 1,
-        "DISCARD": 3,
+        "DISCARD": 4,
         "CRASH": 0
       },
       "best": {
@@ -401,6 +401,19 @@
       "onnx_mb": 24.22,
       "status": "KEEP",
       "description": "Ear v1.4 + 889.2KB Modified Kneser-Ney 3-gram LM (shobdo-ear-kn3-lm.json.gz, 207,071 clean-room Bangla sentences from BanglaPRCorpus+BanglaGEC+SUBAK.KO+IndicTTS, 0 leakage after scrubbing 15,130 exact + 11,287 MinHash near-dups, lw=0.20 wb=0.15): strictly improved BOTH CER and WER across all 3 held-out splits at <0.51ms/utt: SUBAK.KO 6.67%->6.40% CER / 18.31%->16.95% WER (-1.36pp, p=0.001), IndicTTS 6.79%->6.22% CER (-0.57pp, p=0.001) / 35.36%->34.09% WER (p=0.016), and zero-shot FLEURS-bn 30.83%->30.73% CER / 62.28%->61.35% WER (-0.93pp, p=0.003)"
+    },
+    {
+      "exp_id": "EXP-VOICE-005",
+      "track": "voice",
+      "commit": "4f6b135",
+      "gpu": "NVIDIA L4",
+      "budget_s": 13121.1,
+      "primary_metric": "bangla_asr_per_pct",
+      "primary_val": 6.17,
+      "secondary_summary": "lite_fp32=5.22%(record);lite_int8=5.68%(record,45.3x_rt,dint8=+0.61pp);pro_fp32=5.39%;pro_int8=6.17%(31.4x_rt,dint8=+0.56pp);f0_err=0.671st(record);mcd13=29.27dB;utf8_repl=0;steps=13788/13143",
+      "onnx_mb": 9.95,
+      "status": "DISCARD",
+      "description": "NVIDIA L4 extended 190m frontier (13,788 Lite / 13,143 Pro steps, 14 FP32-protected DSP/FiLM/prosody nodes, RFC-3629 UTF-8 decoding with 0 U+FFFD chars, 0 leakage) shattered Lite records (5.22% FP32 / 5.68% Safe-INT8 at 45.3x RT vs 6.02% / 42.0x) and hit record 0.671 st F0 error (2.17x vs v2.0), but deeper GAN training widened dynamic-INT8 drift (+0.61/+0.56pp > 0.15pp gate) and Pro Safe-INT8 (6.17%, bd_female 8.19%) trailed 5.00% frontier; preserve EXP-VOICE-001b frontier"
     }
   ]
 }

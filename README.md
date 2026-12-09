@@ -470,7 +470,7 @@ Every chart below is generated deterministically from committed live evaluation 
 
 ## AutoResearch Chronicle
 
-Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard loop (`23` logged GPU experiments in [`autoresearch/results.tsv`](autoresearch/results.tsv)). Every negative `DISCARD` run is kept in the public ledger and analyzed in [`docs/RESEARCH_ATLAS.md`](docs/RESEARCH_ATLAS.md) because each failure directly uncovered a winning architectural invariant.
+Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard loop (`24` logged GPU experiments in [`autoresearch/results.tsv`](autoresearch/results.tsv)). Every negative `DISCARD` run is kept in the public ledger and analyzed in [`docs/RESEARCH_ATLAS.md`](docs/RESEARCH_ATLAS.md) because each failure directly uncovered a winning architectural invariant.
 
 | Track | Active Frontier | Primary Metric | Value | ONNX Size | Status | Breakthrough Summary |
 | :--- | :--- | :--- | ---: | ---: | :---: | :--- |
@@ -480,7 +480,7 @@ Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard
 | `voice` | `EXP-VOICE-001b` | `bangla_asr_per_pct` | **5.00** | `9.95 MB` | **KEEP** | Untruncated (max_new_tokens=440, N=160) Dual-ASR audit of trained Voice v2.0 Safe-INT8 models confirms Pro-A (5.00% PER, bd_female 3.17%) and Lite (6.02% PER) beat human studio speech (10.54%) across all 4 bn-IN & bn-BD voices |
 
 <details>
-<summary><strong>Complete Chronological AutoResearch Ledger (23 Runs Including Negative DISCARD Results)</strong></summary>
+<summary><strong>Complete Chronological AutoResearch Ledger (24 Runs Including Negative DISCARD Results)</strong></summary>
 
 | Exp ID | Track | GPU | Primary Metric | Value | ONNX MB | Decision | Hypothesis / Finding |
 | :--- | :--- | :--- | :--- | ---: | ---: | :---: | :--- |
@@ -507,6 +507,7 @@ Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard
 | `EXP-SENSE-006` | `sense` | `NVIDIA L4` | `vashantor_cer_pct` | **19.75** | `48.13 MB` | **DISCARD** | NVIDIA L4 full 10-mode preservation run (stage1_rdrop=0.0 2.1x speed + fixed Stage-2 aux buckets + 2500 real Ear v1.3 <fix> pairs + Validation Guard val_cer=22.58%, 0 leakage, 48.13MB Pure-INT8): set 9 new all-time records across Loop-2 region ID (87.12%), <g2p> (5.44%, -112.5pp), <register> (7.00%, 75.47 BLEU), <roman> (20.35%), <punct> (1.72%), asr_fix (4.70%), code_mix (13.46%, 81.31% En-Pres), banglatlit (14.85%), aksharantar (22.43%), and Vashantor BLEU (47.26) / English gloss chrF++ (32.81 vs 21.14), but strict primary Karpathy gate (Vashantor greedy CER 19.75% vs 18.17%) marks DISCARD to preserve EXP-SENSE-001 frontier |
 | `EXP-EAR-008` | `ear` | `NVIDIA L4` | `subakko_stream_int8_cer_pct` | **7.71** | `23.31 MB` | **KEEP** | Ear v1.4 full-corpus L4 bf16 frontier (47/47 SUBAK shards 99.13h + IndicTTS 18.46h + Ben-10 0.64h + 5% Voice v2.0 replay = 115.73h, 49,441 utts, 0 leakage, 42k steps EMA+SWA): shattered EXP-EAR-007 across all 3 splits: SUBAK.KO 10.90%->7.71% Beam-8 (-3.19pp, 29.3% rel cut; WER 29.21%->20.83%, greedy 8.13%), IndicTTS 9.49%->7.45% Beam-8+LM (-2.04pp, greedy 7.90%), and zero-shot FLEURS-bn 34.05%->30.18% Beam-8 (-3.87pp, WER 66.87%->61.27% LM) at 8.66ms/320ms chunk (0.0274 RTF, 36.5x RT) inside 23.31MB (0 ConvInteger, 1.72e-5 parity) |
 | `EXP-EAR-009` | `ear` | `Colab CPU` | `subakko_stream_int8_cer_pct` | **6.40** | `24.22 MB` | **KEEP** | Ear v1.4 + 889.2KB Modified Kneser-Ney 3-gram LM (shobdo-ear-kn3-lm.json.gz, 207,071 clean-room Bangla sentences from BanglaPRCorpus+BanglaGEC+SUBAK.KO+IndicTTS, 0 leakage after scrubbing 15,130 exact + 11,287 MinHash near-dups, lw=0.20 wb=0.15): strictly improved BOTH CER and WER across all 3 held-out splits at <0.51ms/utt: SUBAK.KO 6.67%->6.40% CER / 18.31%->16.95% WER (-1.36pp, p=0.001), IndicTTS 6.79%->6.22% CER (-0.57pp, p=0.001) / 35.36%->34.09% WER (p=0.016), and zero-shot FLEURS-bn 30.83%->30.73% CER / 62.28%->61.35% WER (-0.93pp, p=0.003) |
+| `EXP-VOICE-005` | `voice` | `NVIDIA L4` | `bangla_asr_per_pct` | **6.17** | `9.95 MB` | **DISCARD** | NVIDIA L4 extended 190m frontier (13,788 Lite / 13,143 Pro steps, 14 FP32-protected DSP/FiLM/prosody nodes, RFC-3629 UTF-8 decoding with 0 U+FFFD chars, 0 leakage) shattered Lite records (5.22% FP32 / 5.68% Safe-INT8 at 45.3x RT vs 6.02% / 42.0x) and hit record 0.671 st F0 error (2.17x vs v2.0), but deeper GAN training widened dynamic-INT8 drift (+0.61/+0.56pp > 0.15pp gate) and Pro Safe-INT8 (6.17%, bd_female 8.19%) trailed 5.00% frontier; preserve EXP-VOICE-001b frontier |
 
 _See full AutoResearch narrative in [`docs/RESEARCH_ATLAS.md`](docs/RESEARCH_ATLAS.md) and [`docs/AUTORESEARCH_LOG.md`](docs/AUTORESEARCH_LOG.md)._
 

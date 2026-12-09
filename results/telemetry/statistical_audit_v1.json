@@ -1,8 +1,8 @@
 {
   "autoresearch_trajectory": {
     "baseline_gpu_budget_s": 9000.0,
-    "decisioned_candidates": 21,
-    "discarded_gpu_budget_s": 72972.3,
+    "decisioned_candidates": 22,
+    "discarded_gpu_budget_s": 86093.4,
     "gpu_breakdown": {
       "Colab CPU": {
         "budget_hours": 0.5998,
@@ -19,10 +19,10 @@
         "keep_count": 0
       },
       "NVIDIA L4": {
-        "budget_hours": 12.5217,
-        "budget_s": 45078.0,
-        "discard_count": 3,
-        "experiments": 5,
+        "budget_hours": 16.1664,
+        "budget_s": 58199.1,
+        "discard_count": 4,
+        "experiments": 6,
         "keep_count": 2
       },
       "Tesla T4": {
@@ -34,33 +34,33 @@
       }
     },
     "kept_gpu_budget_s": 61281.9,
-    "kept_share_of_non_baseline_budget_pct": 45.6462,
-    "non_baseline_gpu_budget_s": 134254.2,
-    "overall_discard_rate_pct": 47.619,
+    "kept_share_of_non_baseline_budget_pct": 41.5822,
+    "non_baseline_gpu_budget_s": 147375.3,
+    "overall_discard_rate_pct": 50.0,
     "overall_keep_rate_ci_95": {
-      "center": 0.520128,
-      "ci_high_pct": 71.656,
-      "ci_low_pct": 32.3695,
-      "half_width": 0.196432,
+      "center": 0.5,
+      "ci_high_pct": 69.2779,
+      "ci_low_pct": 30.7221,
+      "half_width": 0.192779,
       "k": 11,
-      "lower": 0.323695,
-      "n": 21,
-      "pct": 52.381,
-      "proportion": 0.52381,
-      "upper": 0.71656,
+      "lower": 0.307221,
+      "n": 22,
+      "pct": 50.0,
+      "proportion": 0.5,
+      "upper": 0.692779,
       "z": 1.959964
     },
-    "overall_keep_rate_pct": 52.381,
+    "overall_keep_rate_pct": 50.0,
     "source": "results.tsv",
     "status_counts": {
       "BASELINE": 2,
       "CRASH": 0,
-      "DISCARD": 10,
+      "DISCARD": 11,
       "KEEP": 11
     },
-    "total_experiments": 23,
-    "total_gpu_budget_hours": 39.7928,
-    "total_gpu_budget_s": 143254.2,
+    "total_experiments": 24,
+    "total_gpu_budget_hours": 43.4376,
+    "total_gpu_budget_s": 156375.3,
     "tracks": {
       "ear": {
         "baseline_exp_id": "EXP-EAR-001",
@@ -419,44 +419,44 @@
         "best_frontier_onnx_mb": 9.95,
         "best_frontier_status": "KEEP",
         "best_frontier_val": 5.0,
-        "decisioned_candidates": 5,
-        "discard_rate_pct": 60.0,
+        "decisioned_candidates": 6,
+        "discard_rate_pct": 66.6667,
         "error_reduction_vs_baseline": 2.81,
         "error_reduction_vs_first_valid": 2.81,
         "first_valid_exp_id": "EXP-VOICE-000",
         "first_valid_val": 7.81,
         "frontier_delta_vs_baseline": -2.81,
         "keep_rate_ci_95": {
-          "center": 0.443448,
-          "ci_high_pct": 76.9276,
-          "ci_low_pct": 11.7621,
-          "half_width": 0.325827,
+          "center": 0.398389,
+          "ci_high_pct": 70.0007,
+          "ci_low_pct": 9.6771,
+          "half_width": 0.301618,
           "k": 2,
-          "lower": 0.117621,
-          "n": 5,
-          "pct": 40.0,
-          "proportion": 0.4,
-          "upper": 0.769276,
+          "lower": 0.096771,
+          "n": 6,
+          "pct": 33.3333,
+          "proportion": 0.333333,
+          "upper": 0.700007,
           "z": 1.959964
         },
-        "keep_rate_pct": 40.0,
-        "non_baseline_gpu_budget_hours": 10.6351,
-        "non_baseline_gpu_budget_s": 38286.3,
+        "keep_rate_pct": 33.3333,
+        "non_baseline_gpu_budget_hours": 14.2798,
+        "non_baseline_gpu_budget_s": 51407.4,
         "onnx_mb_delta_vs_baseline": -12.6,
-        "progress_per_gpu_hour": 0.2415,
-        "progress_per_non_baseline_gpu_hour": 0.2642,
-        "progress_vs_first_valid_per_gpu_hour": 0.2415,
+        "progress_per_gpu_hour": 0.1839,
+        "progress_per_non_baseline_gpu_hour": 0.1968,
+        "progress_vs_first_valid_per_gpu_hour": 0.1839,
         "relative_error_reduction_pct": 35.9795,
         "relative_error_reduction_vs_first_valid_pct": 35.9795,
         "status_counts": {
           "BASELINE": 1,
           "CRASH": 0,
-          "DISCARD": 3,
+          "DISCARD": 4,
           "KEEP": 2
         },
-        "total_experiments": 6,
-        "total_gpu_budget_hours": 11.6351,
-        "total_gpu_budget_s": 41886.3,
+        "total_experiments": 7,
+        "total_gpu_budget_hours": 15.2798,
+        "total_gpu_budget_s": 55007.4,
         "track": "voice",
         "trajectory": [
           {
@@ -523,6 +523,17 @@
             "onnx_mb": 9.95,
             "primary_metric": "bangla_asr_per_pct",
             "primary_val": 5.15,
+            "status": "DISCARD"
+          },
+          {
+            "budget_s": 13121.1,
+            "cumulative_gpu_hours": 15.2798,
+            "exp_id": "EXP-VOICE-005",
+            "gpu": "NVIDIA L4",
+            "is_new_frontier": false,
+            "onnx_mb": 9.95,
+            "primary_metric": "bangla_asr_per_pct",
+            "primary_val": 6.17,
             "status": "DISCARD"
           }
         ]
@@ -1743,8 +1754,8 @@
   "headline_findings": {
     "platform_edge_and_quantization": {
       "all_shards_under_30mb": true,
-      "autoresearch_overall_keep_rate_pct": 52.381,
-      "autoresearch_total_gpu_hours": 39.7928,
+      "autoresearch_overall_keep_rate_pct": 50.0,
+      "autoresearch_total_gpu_hours": 43.4376,
       "four_modality_default_lite_mb": 86.76,
       "matched_quant_max_abs_drift_pp": 0.28,
       "matched_quant_mean_delta_pp": 0.029,
@@ -6149,8 +6160,8 @@
   },
   "input_provenance": {
     "autoresearch/results.tsv": {
-      "bytes": 12229,
-      "sha256": "c3e889720be56f0fa65eab8cb2359bbf14b2680b6f4c197dbaac977f9e82c2f0"
+      "bytes": 12982,
+      "sha256": "69fb72022d43cb1bd4cbfd4a348e27823168e990bbe413c9cbc03a71332dc3ad"
     },
     "results/rambler_eval.json": {
       "bytes": 2709,

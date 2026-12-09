@@ -63,7 +63,7 @@
   <rect x="1004.0" y="13.5" width="172.0" height="21.0" rx="10.5" fill="none" stroke="#22D3EE" stroke-width="0.95" opacity="0.80"/>
   <circle cx="1016.0" cy="24.0" r="4.4" fill="#22D3EE" opacity="0.22"/>
   <circle cx="1016.0" cy="24.0" r="2.4" fill="#22D3EE"/>
-  <text x="1094.5" y="27.8" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.6" font-weight="700" fill="#67E8F9">23 EXP | 100% LIVE</text>
+  <text x="1094.5" y="27.8" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.6" font-weight="700" fill="#67E8F9">24 EXP | 100% LIVE</text>
   <text x="24.0" y="47.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.6" fill="#94A3B8">3-objective edge dominance (&lt;30 MB shard cap), 1T/2T/4T ONNX Runtime thread scaling &amp; EXP-SENSE-001 vs -005 vs -006 trade-offs</text>
   <rect x="24.0" y="56.0" width="279.0" height="22.0" rx="11" fill="#0C1425" opacity="0.96"/>
   <rect x="24.0" y="56.0" width="279.0" height="22.0" rx="11" fill="#10B981" opacity="0.17"/>
