@@ -31,7 +31,7 @@ def load_ear_lm(path: str | Path) -> CompactBigramLM | ModifiedKneserNeyLM:
     raw = json.loads(p.read_text(encoding="utf-8"))
     if isinstance(raw, dict) and ("trigrams" in raw or "char_ngrams" in raw or raw.get("format") == "shobdo_kn3_lm_v1"):
         return ModifiedKneserNeyLM.from_dict(raw)
-    return CompactBigramLM.from_dict(raw)
+    return CompactBigramLM.load(p)
 
 
 def _validate_finite_float(name: str, value: float) -> float:
