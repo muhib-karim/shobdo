@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 import sys
 
@@ -18,6 +19,9 @@ from scripts.reporting.charts.advanced_viz import (  # noqa: E402
 from scripts.reporting.charts.artistic import (  # noqa: E402
     check_artistic_charts,
     render_all_artistic_charts,
+)
+from scripts.reporting.charts.causal_interp import (  # noqa: E402
+    render_causal_patching_and_act_svg,
 )
 from scripts.reporting.charts.graph_roofline import (  # noqa: E402
     check_graph_roofline_charts,
@@ -38,6 +42,34 @@ from scripts.reporting.charts.redteam_anatomy import (  # noqa: E402
 from scripts.reporting.ingest import load_unified_telemetry  # noqa: E402
 from scripts.reporting.renderers.latex import generate_paper_artifacts  # noqa: E402
 from scripts.reporting.renderers.web_assets import sync_web_metrics_v2  # noqa: E402
+
+CAUSAL_INTERP_SVG_NAME = "v2_causal_patching_and_act_frontier.svg"
+
+
+def _render_causal_interp_charts(charts_dir: Path, *, repo_root: Path) -> list[Path]:
+    src = repo_root / "results" / "telemetry" / "causal_interp_v2.json"
+    if not src.is_file():
+        return []
+    payload = json.loads(src.read_text(encoding="utf-8"))
+    svg = render_causal_patching_and_act_svg(payload)
+    charts_dir.mkdir(parents=True, exist_ok=True)
+    out = charts_dir / CAUSAL_INTERP_SVG_NAME
+    out.write_text(svg, encoding="utf-8")
+    return [out]
+
+
+def _check_causal_interp_charts(charts_dir: Path, *, repo_root: Path) -> list[str]:
+    src = repo_root / "results" / "telemetry" / "causal_interp_v2.json"
+    if not src.is_file():
+        return []
+    payload = json.loads(src.read_text(encoding="utf-8"))
+    expected = render_causal_patching_and_act_svg(payload)
+    out = charts_dir / CAUSAL_INTERP_SVG_NAME
+    if not out.is_file():
+        return [f"Missing causal interp SVG: {out}"]
+    if out.read_text(encoding="utf-8") != expected:
+        return [f"Drift detected in {out}; run python3 -m scripts.reporting.cli --target charts"]
+    return []
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -62,6 +94,7 @@ def main(argv: list[str] | None = None) -> int:
             drifts.extend(check_linguistic_anatomy_charts(telemetry, charts_dir, repo_root=args.repo_root))
             drifts.extend(check_pareto_atlas_charts(telemetry, charts_dir, repo_root=args.repo_root))
             drifts.extend(check_graph_roofline_charts(telemetry, charts_dir, repo_root=args.repo_root))
+            drifts.extend(_check_causal_interp_charts(charts_dir, repo_root=args.repo_root))
         else:
             written = render_all_v2_charts(telemetry, charts_dir)
             artistic = render_all_artistic_charts(telemetry, charts_dir, repo_root=args.repo_root)
@@ -70,14 +103,16 @@ def main(argv: list[str] | None = None) -> int:
             ling = render_all_linguistic_anatomy_charts(telemetry, charts_dir, repo_root=args.repo_root)
             pareto = render_all_pareto_atlas_charts(telemetry, charts_dir, repo_root=args.repo_root)
             roof = render_all_graph_roofline_charts(telemetry, charts_dir, repo_root=args.repo_root)
+            causal = _render_causal_interp_charts(charts_dir, repo_root=args.repo_root)
             print(
                 f"[reporting] Rendered {len(written)} v2 SVG charts, "
                 f"{len(artistic)} artistic SVG charts, "
                 f"{len(advanced)} advanced SVG charts, "
                 f"{len(redteam)} red-team anatomy SVG chart, "
                 f"{len(ling)} linguistic anatomy SVG chart, "
-                f"{len(pareto)} pareto frontier SVG chart, and "
-                f"{len(roof)} ONNX graph roofline SVG chart."
+                f"{len(pareto)} pareto frontier SVG chart, "
+                f"{len(roof)} ONNX graph roofline SVG chart, and "
+                f"{len(causal)} causal interp SVG chart."
             )
 
     if args.target in ("all", "paper"):

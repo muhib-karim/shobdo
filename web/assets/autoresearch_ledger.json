@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 22,
+  "total_experiments": 23,
   "status_counts": {
-    "KEEP": 10,
+    "KEEP": 11,
     "BASELINE": 2,
     "DISCARD": 10,
     "CRASH": 0
@@ -11,25 +11,25 @@
   "tracks": {
     "ear": {
       "track": "ear",
-      "total": 7,
+      "total": 8,
       "counts": {
-        "KEEP": 4,
+        "KEEP": 5,
         "BASELINE": 0,
         "DISCARD": 3,
         "CRASH": 0
       },
       "best": {
-        "exp_id": "EXP-EAR-008",
+        "exp_id": "EXP-EAR-009",
         "track": "ear",
-        "commit": "16ff888",
-        "gpu": "NVIDIA L4",
-        "budget_s": 11512.4,
+        "commit": "ba41c13",
+        "gpu": "Colab CPU",
+        "budget_s": 1259.7,
         "primary_metric": "subakko_stream_int8_cer_pct",
-        "primary_val": 7.71,
-        "secondary_summary": "greedy=8.13%;beam8=7.71%;subak_wer=20.83%;indictts=7.45%;indictts_b8=7.76%;fleurs=30.18%;fleurs_lm_wer=61.27%;rtf=0.0274;chunk_ms=8.66",
-        "onnx_mb": 23.31,
+        "primary_val": 6.4,
+        "secondary_summary": "subak_wer=16.95%(p=0.001);indictts_cer=6.22%(p=0.001);indictts_wer=34.09%(p=0.016);fleurs_cer=30.73%;fleurs_wer=61.35%(p=0.003);lm_kb=889.2;rescore_ms=0.28-0.51",
+        "onnx_mb": 24.22,
         "status": "KEEP",
-        "description": "Ear v1.4 full-corpus L4 bf16 frontier (47/47 SUBAK shards 99.13h + IndicTTS 18.46h + Ben-10 0.64h + 5% Voice v2.0 replay = 115.73h, 49,441 utts, 0 leakage, 42k steps EMA+SWA): shattered EXP-EAR-007 across all 3 splits: SUBAK.KO 10.90%->7.71% Beam-8 (-3.19pp, 29.3% rel cut; WER 29.21%->20.83%, greedy 8.13%), IndicTTS 9.49%->7.45% Beam-8+LM (-2.04pp, greedy 7.90%), and zero-shot FLEURS-bn 34.05%->30.18% Beam-8 (-3.87pp, WER 66.87%->61.27% LM) at 8.66ms/320ms chunk (0.0274 RTF, 36.5x RT) inside 23.31MB (0 ConvInteger, 1.72e-5 parity)"
+        "description": "Ear v1.4 + 889.2KB Modified Kneser-Ney 3-gram LM (shobdo-ear-kn3-lm.json.gz, 207,071 clean-room Bangla sentences from BanglaPRCorpus+BanglaGEC+SUBAK.KO+IndicTTS, 0 leakage after scrubbing 15,130 exact + 11,287 MinHash near-dups, lw=0.20 wb=0.15): strictly improved BOTH CER and WER across all 3 held-out splits at <0.51ms/utt: SUBAK.KO 6.67%->6.40% CER / 18.31%->16.95% WER (-1.36pp, p=0.001), IndicTTS 6.79%->6.22% CER (-0.57pp, p=0.001) / 35.36%->34.09% WER (p=0.016), and zero-shot FLEURS-bn 30.83%->30.73% CER / 62.28%->61.35% WER (-0.93pp, p=0.003)"
       }
     },
     "read": {
@@ -388,6 +388,19 @@
       "onnx_mb": 23.31,
       "status": "KEEP",
       "description": "Ear v1.4 full-corpus L4 bf16 frontier (47/47 SUBAK shards 99.13h + IndicTTS 18.46h + Ben-10 0.64h + 5% Voice v2.0 replay = 115.73h, 49,441 utts, 0 leakage, 42k steps EMA+SWA): shattered EXP-EAR-007 across all 3 splits: SUBAK.KO 10.90%->7.71% Beam-8 (-3.19pp, 29.3% rel cut; WER 29.21%->20.83%, greedy 8.13%), IndicTTS 9.49%->7.45% Beam-8+LM (-2.04pp, greedy 7.90%), and zero-shot FLEURS-bn 34.05%->30.18% Beam-8 (-3.87pp, WER 66.87%->61.27% LM) at 8.66ms/320ms chunk (0.0274 RTF, 36.5x RT) inside 23.31MB (0 ConvInteger, 1.72e-5 parity)"
+    },
+    {
+      "exp_id": "EXP-EAR-009",
+      "track": "ear",
+      "commit": "ba41c13",
+      "gpu": "Colab CPU",
+      "budget_s": 1259.7,
+      "primary_metric": "subakko_stream_int8_cer_pct",
+      "primary_val": 6.4,
+      "secondary_summary": "subak_wer=16.95%(p=0.001);indictts_cer=6.22%(p=0.001);indictts_wer=34.09%(p=0.016);fleurs_cer=30.73%;fleurs_wer=61.35%(p=0.003);lm_kb=889.2;rescore_ms=0.28-0.51",
+      "onnx_mb": 24.22,
+      "status": "KEEP",
+      "description": "Ear v1.4 + 889.2KB Modified Kneser-Ney 3-gram LM (shobdo-ear-kn3-lm.json.gz, 207,071 clean-room Bangla sentences from BanglaPRCorpus+BanglaGEC+SUBAK.KO+IndicTTS, 0 leakage after scrubbing 15,130 exact + 11,287 MinHash near-dups, lw=0.20 wb=0.15): strictly improved BOTH CER and WER across all 3 held-out splits at <0.51ms/utt: SUBAK.KO 6.67%->6.40% CER / 18.31%->16.95% WER (-1.36pp, p=0.001), IndicTTS 6.79%->6.22% CER (-0.57pp, p=0.001) / 35.36%->34.09% WER (p=0.016), and zero-shot FLEURS-bn 30.83%->30.73% CER / 62.28%->61.35% WER (-0.93pp, p=0.003)"
     }
   ]
 }

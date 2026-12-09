@@ -187,6 +187,34 @@ Every chart below is generated deterministically from committed live evaluation 
 <p align="center"><img src="docs/charts/v2_cka_and_scaling.svg" alt="EXP-INTERP-001 Sense 8x8 Cross-Attention CKA, Key vs Value Participation Ratios, and 7-Model Weight Dynamic Range" width="100%" /></p>
 > **Takeaway:** Weight-spectrum profiling across all `7` shipped ONNX models (`77.44M` params, `96.71 MB`, `0` `ConvInteger`) proves Voice DSP weights peak at **`137.1 dB`** (`2.85x` above the `48.16 dB` INT8 theoretical ceiling, explaining why 6 DSP projections must stay FP32), while Sense decoder cross-attention Keys compress (**`18.89 -> 8.23`**) as Values expand **`3.13x`** (**`9.29 -> 29.11`**) and exact `2^10` permutation testing confirms zero statistically significant INT8 degradation (`+0.029 pp`, `p = 0.5000`).
 
+### `EXP-INTERP-002`: Two-Phase Crystallize-Then-Canonicalize Causal Patching, ACT Early-Exit & `1T/2T/4T/8T` Roofline
+<p align="center"><img src="docs/charts/v2_causal_patching_and_act_frontier.svg" alt="EXP-INTERP-002 Two-Phase Crystallize-Then-Canonicalize ONNX Causal Patching, 10-Mode ACT Early-Exit and 1T/2T/4T/8T CPU Roofline" width="100%" /></p>
+> **Takeaway:** Direct ONNX graph surgery on the 4-loop Sense v2.0 encoder (`N=120` utterances, `40` counterfactual pairs) reveals **Two-Phase Crystallize-Then-Canonicalize**: Loop 2 peaks with a **`12.9x`** Fisher surge (`0.060 -> 0.779`, Silhouette `0.257`, 6-fold probe **`67.50%`**) before collapsing **`7.1x`** to `0.109` at final output (`L2->L3` CKA `0.9419`), while causal patching reaches **`45.0%`** flip rate (**`100.0%`** valid pairs) and **`1.053`** logit mediation (`0.832` at Loop 2). 10-mode ACT early-exit averages **`3.2`** loops saving **`20.0%`** encoder FLOPs (**`1.35x`** speedup; `<fix>` hits **`100.0%`** Loop-4 agreement at Loop 3), and `1T/2T/4T/8T` roofline sweeps (`25`x) confirm **`4/5`** ONNX engines are `1T`-optimal (`Ear v1.4` `9.27 ms` at 1T vs `49.29 ms` at 8T).
+
+<details>
+<summary><strong>Full EXP-INTERP-002 6-Stage Dialect Geometry, ACT Early-Exit &amp; 1T/2T/4T/8T Roofline Tables</strong></summary>
+
+| Sense v2 Encoder Stage | Fisher Ratio (↑) | Cosine Silhouette | 6-Fold Probe Acc | Causal Flip Rate | Logit Mediation |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Loop 0 (Embed) | `0.060` | `-0.036` | `39.17%` | -- | -- |
+| Loop 1 | `0.519` | `+0.174` | `65.83%` | `35.0%` | `0.672` |
+| **Loop 2 (Peak)** | **`0.779`** | **`+0.257`** | **`67.50%`** | `37.5%` | `0.832` |
+| Loop 3 | `0.410` | `+0.150` | `62.50%` | `37.5%` | `0.914` |
+| Loop 4 | `0.269` | `+0.094` | `60.83%` | **`45.0%`** | **`1.053`** |
+| Final Enc Out | `0.109` | `+0.027` | `60.83%` | -- | -- |
+
+- **ACT 10-Mode Early-Exit (`<= 1.0 pp` vs Loop 4):** Mean exit **`3.2L`**, **`20.0%`** encoder FLOPs saved (**`1.35x`** speedup); `<fix>` achieves **`100.0%`** Loop-4 agreement at Loop 3 (`25.0%` FLOPs saved).
+
+| ONNX Engine (`1T/2T/4T/8T` P50) | 1T P50 | 2T P50 | 4T P50 | 8T P50 | P99/P50 | Rec |
+| :--- | ---: | ---: | ---: | ---: | ---: | :---: |
+| Ear v1.4 (320 ms chunk) | `9.27 ms` | `9.02 ms` | `21.36 ms` | `49.29 ms` | `1.31x` | **`1T`** |
+| Voice v2 Lite (Safe-INT8) | `93.56 ms` | `128.06 ms` | `182.55 ms` | `474.96 ms` | `1.30x` | **`1T`** |
+| Sense v2 (10-mode) | `103.50 ms` | `165.50 ms` | `438.36 ms` | `893.68 ms` | `2.29x` | **`1T`** |
+| Voice v2 Pro-A SF+ | `143.70 ms` | `110.19 ms` | `257.77 ms` | `638.01 ms` | `1.67x` | **`2T`** |
+| Read v2.1 (10-line page) | `144.63 ms` | `219.91 ms` | `484.14 ms` | `1032.11 ms` | `1.08x` | **`1T`** |
+
+</details>
+
 ### 10-Category Adversarial Red-Team Matrix, Multi-Generation Error Collapse & `<30 MB` Shard Envelope
 <p align="center"><img src="docs/charts/v2_redteam_and_error_anatomy.svg" alt="Shobdo v1.0.0 Adversarial Red-Team Matrix, Multi-Generation Error Collapse and Edge Shard Envelope" width="100%" /></p>
 > **Takeaway:** All **`119/119` (`100.0%`, `0` open advisories)** live ONNX adversarial red-team checks pass across 10 attack categories alongside dramatic multi-generation error collapse (`Ear SUBAK.KO 40.87% -> 7.71%`, `Ear IndicTTS 29.62% -> 7.76%`, `Read Wild Camera 21.02% -> 7.33%`, `Voice 10.54% -> 5.00%`) strictly inside the `<30.0 MB` universal ONNX shard cap.
@@ -420,17 +448,17 @@ Every chart below is generated deterministically from committed live evaluation 
 
 ## AutoResearch Chronicle
 
-Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard loop (`22` logged GPU experiments in [`autoresearch/results.tsv`](autoresearch/results.tsv)). Every negative `DISCARD` run is kept in the public ledger and analyzed in [`docs/RESEARCH_ATLAS.md`](docs/RESEARCH_ATLAS.md) because each failure directly uncovered a winning architectural invariant.
+Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard loop (`23` logged GPU experiments in [`autoresearch/results.tsv`](autoresearch/results.tsv)). Every negative `DISCARD` run is kept in the public ledger and analyzed in [`docs/RESEARCH_ATLAS.md`](docs/RESEARCH_ATLAS.md) because each failure directly uncovered a winning architectural invariant.
 
 | Track | Active Frontier | Primary Metric | Value | ONNX Size | Status | Breakthrough Summary |
 | :--- | :--- | :--- | ---: | ---: | :---: | :--- |
-| `ear` | `EXP-EAR-008` | `subakko_stream_int8_cer_pct` | **7.71** | `23.31 MB` | **KEEP** | Ear v1.4 full-corpus L4 bf16 frontier (47/47 SUBAK shards 99.13h + IndicTTS 18.46h + Ben-10 0.64h + 5% Voice v2.0 replay = 115.73h, 49,441 utts, 0 leakage, 42k steps EMA+SWA): shattered EXP-EAR-007 across all 3 splits: SUBAK.KO 10.90%->7.71% Beam-8 (-3.19pp, 29.3% rel cut; WER 29.21%->20.83%, greedy 8.13%), IndicTTS 9.49%->7.45% Beam-8+LM (-2.04pp, greedy 7.90%), and zero-shot FLEURS-bn 34.05%->30.18% Beam-8 (-3.87pp, WER 66.87%->61.27% LM) at 8.66ms/320ms chunk (0.0274 RTF, 36.5x RT) inside 23.31MB (0 ConvInteger, 1.72e-5 parity) |
+| `ear` | `EXP-EAR-009` | `subakko_stream_int8_cer_pct` | **6.40** | `24.22 MB` | **KEEP** | Ear v1.4 + 889.2KB Modified Kneser-Ney 3-gram LM (shobdo-ear-kn3-lm.json.gz, 207,071 clean-room Bangla sentences from BanglaPRCorpus+BanglaGEC+SUBAK.KO+IndicTTS, 0 leakage after scrubbing 15,130 exact + 11,287 MinHash near-dups, lw=0.20 wb=0.15): strictly improved BOTH CER and WER across all 3 held-out splits at <0.51ms/utt: SUBAK.KO 6.67%->6.40% CER / 18.31%->16.95% WER (-1.36pp, p=0.001), IndicTTS 6.79%->6.22% CER (-0.57pp, p=0.001) / 35.36%->34.09% WER (p=0.016), and zero-shot FLEURS-bn 30.83%->30.73% CER / 62.28%->61.35% WER (-0.93pp, p=0.003) |
 | `read` | `EXP-READ-004` | `printed_int8_cer_pct` | **2.02** | `6.19 MB` | **KEEP** | Lean num_global=2 (6.19MB, 0 SGM, 0 ConvInteger) + Wild-Document Camera Aug (skew/shadow/defocus/grain/stroke) + exact-valley BN-HTRd + 3-Stage Cosine Warm-Restart Curriculum (11718 steps) set new Printed CER record (2.14%->2.02%, +0.01pp INT8 drift), cut page latency to 154.59ms, and beat Tesseract on Wild Camera by -13.69pp (7.33% vs 21.02%) |
 | `sense` | `EXP-SENSE-000` | `vashantor_cer_pct` | **10.67** | `38.68 MB` | **BASELINE** | Shobdo Sense v0.3 4-mode looped INT8 baseline |
 | `voice` | `EXP-VOICE-001b` | `bangla_asr_per_pct` | **5.00** | `9.95 MB` | **KEEP** | Untruncated (max_new_tokens=440, N=160) Dual-ASR audit of trained Voice v2.0 Safe-INT8 models confirms Pro-A (5.00% PER, bd_female 3.17%) and Lite (6.02% PER) beat human studio speech (10.54%) across all 4 bn-IN & bn-BD voices |
 
 <details>
-<summary><strong>Complete Chronological AutoResearch Ledger (22 Runs Including Negative DISCARD Results)</strong></summary>
+<summary><strong>Complete Chronological AutoResearch Ledger (23 Runs Including Negative DISCARD Results)</strong></summary>
 
 | Exp ID | Track | GPU | Primary Metric | Value | ONNX MB | Decision | Hypothesis / Finding |
 | :--- | :--- | :--- | :--- | ---: | ---: | :---: | :--- |
@@ -456,6 +484,7 @@ Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard
 | `EXP-SENSE-005` | `sense` | `Tesla T4` | `vashantor_cer_pct` | **21.80** | `48.13 MB` | **DISCARD** | Tesla T4 fallback (4001/12000 Stage-1 cold-start steps + ~1600 Stage-2 real-dominant polish steps, 0 leakage, 48.13MB Pure-INT8, -0.21pp INT8 delta): Strict Vashantor Validation Guard cut val CER 25.40%->22.96% (val reg 84.0%->87.5%) and split-isolated <register> plunged 64.61%->16.58% CER (52.73 BLEU), while Barishal/Mymensingh Loop-2 hit 96.79%/93.05%; step-starved T4 cold-start (21.80% greedy / 19.31% Beam-4) trailed EXP-SENSE-001 (18.17% / 17.35%), motivating A100/L4 full 12k-step run |
 | `EXP-SENSE-006` | `sense` | `NVIDIA L4` | `vashantor_cer_pct` | **19.75** | `48.13 MB` | **DISCARD** | NVIDIA L4 full 10-mode preservation run (stage1_rdrop=0.0 2.1x speed + fixed Stage-2 aux buckets + 2500 real Ear v1.3 <fix> pairs + Validation Guard val_cer=22.58%, 0 leakage, 48.13MB Pure-INT8): set 9 new all-time records across Loop-2 region ID (87.12%), <g2p> (5.44%, -112.5pp), <register> (7.00%, 75.47 BLEU), <roman> (20.35%), <punct> (1.72%), asr_fix (4.70%), code_mix (13.46%, 81.31% En-Pres), banglatlit (14.85%), aksharantar (22.43%), and Vashantor BLEU (47.26) / English gloss chrF++ (32.81 vs 21.14), but strict primary Karpathy gate (Vashantor greedy CER 19.75% vs 18.17%) marks DISCARD to preserve EXP-SENSE-001 frontier |
 | `EXP-EAR-008` | `ear` | `NVIDIA L4` | `subakko_stream_int8_cer_pct` | **7.71** | `23.31 MB` | **KEEP** | Ear v1.4 full-corpus L4 bf16 frontier (47/47 SUBAK shards 99.13h + IndicTTS 18.46h + Ben-10 0.64h + 5% Voice v2.0 replay = 115.73h, 49,441 utts, 0 leakage, 42k steps EMA+SWA): shattered EXP-EAR-007 across all 3 splits: SUBAK.KO 10.90%->7.71% Beam-8 (-3.19pp, 29.3% rel cut; WER 29.21%->20.83%, greedy 8.13%), IndicTTS 9.49%->7.45% Beam-8+LM (-2.04pp, greedy 7.90%), and zero-shot FLEURS-bn 34.05%->30.18% Beam-8 (-3.87pp, WER 66.87%->61.27% LM) at 8.66ms/320ms chunk (0.0274 RTF, 36.5x RT) inside 23.31MB (0 ConvInteger, 1.72e-5 parity) |
+| `EXP-EAR-009` | `ear` | `Colab CPU` | `subakko_stream_int8_cer_pct` | **6.40** | `24.22 MB` | **KEEP** | Ear v1.4 + 889.2KB Modified Kneser-Ney 3-gram LM (shobdo-ear-kn3-lm.json.gz, 207,071 clean-room Bangla sentences from BanglaPRCorpus+BanglaGEC+SUBAK.KO+IndicTTS, 0 leakage after scrubbing 15,130 exact + 11,287 MinHash near-dups, lw=0.20 wb=0.15): strictly improved BOTH CER and WER across all 3 held-out splits at <0.51ms/utt: SUBAK.KO 6.67%->6.40% CER / 18.31%->16.95% WER (-1.36pp, p=0.001), IndicTTS 6.79%->6.22% CER (-0.57pp, p=0.001) / 35.36%->34.09% WER (p=0.016), and zero-shot FLEURS-bn 30.83%->30.73% CER / 62.28%->61.35% WER (-0.93pp, p=0.003) |
 
 _See full AutoResearch narrative in [`docs/RESEARCH_ATLAS.md`](docs/RESEARCH_ATLAS.md) and [`docs/AUTORESEARCH_LOG.md`](docs/AUTORESEARCH_LOG.md)._
 
@@ -575,7 +604,7 @@ python3 -m unittest discover -s tests -v
 | `eval/` | 10-category Adversarial Bangla Red-Team Suite (`redteam_suite.py`: `119/119` live ONNX / `107/107` pure-Python, `0` advisories), 142-case Bengali Linguistic Stress Suite (`bangla_linguistic_stress_suite.py`), and `frozen_blocklist.json` |
 | `autoresearch/` | Fixed-budget keep/discard AutoResearch protocol (`program.md`) and chronological experiment ledger (`results.tsv`) |
 | `paper/` | Zero-manual-numbers LaTeX manuscript (`shobdo_paper.tex`) with CI-checked generated macros and tables |
-| `docs/` | `SHOWCASE_OUTPUTS.md`, `MODEL_ZOO.md`, `RESEARCH_ATLAS.md`, `BANGLA_LINGUISTIC_ERROR_ANATOMY.md`, `ARCHITECTURE_DEEP_DIVE.md`, `PRODUCTION_DEPLOYMENT.md`, `REPRODUCIBILITY.md`, `TECHNICAL_REPORT.md`, `SHOBDO_BENCH.md`, `AUTORESEARCH_LOG.md`, 4 Model Cards, playable `.wav` samples, and 27 SVG charts |
+| `docs/` | `SHOWCASE_OUTPUTS.md`, `MODEL_ZOO.md`, `RESEARCH_ATLAS.md`, `BANGLA_LINGUISTIC_ERROR_ANATOMY.md`, `ARCHITECTURE_DEEP_DIVE.md`, `PRODUCTION_DEPLOYMENT.md`, `REPRODUCIBILITY.md`, `TECHNICAL_REPORT.md`, `SHOBDO_BENCH.md`, `AUTORESEARCH_LOG.md`, 4 Model Cards, playable `.wav` samples, and 30 SVG charts |
 | `Dockerfile` / `Makefile` | Multi-stage non-root container, loopback `docker-compose.yml`, and CI-mirroring `Makefile` (`make ci`, `make doctor`, `make bench`, `make redteam`, `make profile`, `make serve`) |
 | `packages/` | Strict TypeScript workspaces (`@shobdo/phonology`, `@shobdo/web`, `@shobdo/node`) sharing golden parity vectors |
 | `android/` | Android/Kotlin offline SDK (`android/shobdo-android/`) and `Rambler-Bangla` manifest integration |

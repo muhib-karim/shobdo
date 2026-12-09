@@ -4,7 +4,7 @@
  * License: Apache-2.0
  */
 
-const SHELL_CACHE = "shobdo-shell-v2-1.0.2";
+const SHELL_CACHE = "shobdo-shell-v2-1.0.3";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -24,6 +24,7 @@ const PRECACHE_URLS = [
   "./assets/inside_data.json",
   "./assets/inside_data.v2.json",
   "./assets/bangla_error_anatomy_v1.json",
+  "./assets/causal_interp_v2.json",
   "./assets/docs_index.json",
   "./assets/autoresearch_ledger.json",
   "./assets/samples/voice_v2_in_female.wav",
@@ -60,6 +61,7 @@ const PRECACHE_URLS = [
   "./src/apps/voice_typing.js",
   "./src/app.js",
   "./src/inside.js",
+  "./src/deepmind_panels.js",
   "./src/benchmarks.js",
   "./src/docs.js",
 ];

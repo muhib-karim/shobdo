@@ -1,4 +1,4 @@
-"""Merge live results/telemetry/*.json into web/assets/metrics.json, inside_data.v2.json, and bangla_error_anatomy_v1.json."""
+"""Merge live results/telemetry/*.json into web/assets/metrics.json, inside_data.v2.json, bangla_error_anatomy_v1.json, and causal_interp_v2.json."""
 
 from __future__ import annotations
 
@@ -650,5 +650,21 @@ def sync_web_metrics_v2(telemetry: dict[str, Any], repo_root: Path, check_only: 
                 drifts.append(f"Drift detected in {anatomy_path}")
         else:
             anatomy_path.write_text(expected_anatomy, encoding="utf-8")
+
+    causal_src = repo_root / "results" / "telemetry" / "causal_interp_v2.json"
+    if causal_src.is_file() and causal_src.stat().st_size < 150_000:
+        causal_raw = json.loads(causal_src.read_text(encoding="utf-8"))
+        if isinstance(causal_raw, dict) and causal_raw:
+            _assert_finite(causal_raw, "causal_interp_v2")
+            expected_causal = json.dumps(causal_raw, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+            if len(expected_causal.encode("utf-8")) < 150_000:
+                causal_web_path = repo_root / "web" / "assets" / "causal_interp_v2.json"
+                if check_only:
+                    actual_causal = causal_web_path.read_text(encoding="utf-8") if causal_web_path.is_file() else None
+                    if actual_causal != expected_causal:
+                        drifts.append(f"Drift detected in {causal_web_path}")
+                else:
+                    causal_web_path.parent.mkdir(parents=True, exist_ok=True)
+                    causal_web_path.write_text(expected_causal, encoding="utf-8")
 
     return drifts

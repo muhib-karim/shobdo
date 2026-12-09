@@ -567,11 +567,19 @@ console.log(JSON.stringify({
         self.assertEqual(res.returncode, 0, f"v2.2 Node pure-DOM check failed:\n{res.stdout}\n{res.stderr}")
         payload = json.loads(res.stdout)
         self.assertTrue(payload["ok"])
-        self.assertEqual(len(payload["figureFiles"]), 15)
+        self.assertEqual(len(payload["figureFiles"]), 16)
         self.assertIn("v2_bangla_linguistic_anatomy.svg", payload["figureFiles"])
         self.assertIn("v2_pareto_and_multimodal_frontier.svg", payload["figureFiles"])
         self.assertIn("v2_onnx_graph_roofline.svg", payload["figureFiles"])
+        self.assertIn("v2_causal_patching_and_act_frontier.svg", payload["figureFiles"])
         self.assertIn("9-Class Bengali Linguistic Error Anatomy", payload["figureTitles"])
+
+        causal_web_path = WEB_DIR / "assets" / "causal_interp_v2.json"
+        self.assertTrue(causal_web_path.is_file(), f"Missing synced web asset: {causal_web_path}")
+        self.assertLess(causal_web_path.stat().st_size, 150_000, "causal_interp_v2.json exceeded 150 KB cap")
+        causal_raw_txt = causal_web_path.read_text(encoding="utf-8")
+        self.assertNotIn("\u2014", causal_raw_txt, "web/assets/causal_interp_v2.json contains forbidden em-dash")
+        _assert_all_finite(self, json.loads(causal_raw_txt), "causal_interp_v2")
         for chart_file in payload["figureFiles"]:
             self.assertTrue(
                 (REPO_ROOT / "docs" / "charts" / chart_file).is_file(),

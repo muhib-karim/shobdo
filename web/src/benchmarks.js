@@ -184,6 +184,15 @@ export const RESEARCH_FIGURES = [
     caption: "Pure-Python binary protobuf wire audit of all 7 shipped ONNX shards (15,435 ops, 77.44M params): 321.52 MB FP32 compressed 3.32x to 96.71 MB (96.8% INT8 params) with 0 ConvInteger and 100% cross-runtime EP portability.",
     badges: ["3.32x Compression", "96.8% INT8", "0 ConvInteger"],
   },
+  {
+    id: "v2_causal_patching_and_act_frontier",
+    file: "v2_causal_patching_and_act_frontier.svg",
+    category: "xray",
+    categoryLabel: "Mechanistic X-Ray",
+    title: "EXP-INTERP-002 Causal Loop Patching, ACT Early-Exit & 1T-8T Roofline",
+    caption: "Live ONNX graph surgery on Sense v2.0 exposing Two-Phase Crystallize-Then-Canonicalize dialect geometry (12.9x Loop-2 Fisher peak 0.060 -> 0.779 -> 0.109, 67.50% probe, 45.0% L4 causal flip / 100.0% valid, 1.053 mediation), 10-mode ACT early-exit (20.0% FLOPs saved, 1.35x speedup, <fix> L3 100.0% agreement), 1T/2T/4T/8T CPU roofline, and 7-shard PTQ SQNR anatomy.",
+    badges: ["EXP-INTERP-002", "12.9x Loop-2 Peak", "-20.0% ACT FLOPs"],
+  },
 ];
 
 export const VOICE_AUDITION_SAMPLES = [

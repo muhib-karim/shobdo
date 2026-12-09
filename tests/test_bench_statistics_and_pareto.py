@@ -349,8 +349,8 @@ class TestLiveTelemetryLedgerAndAuditContract(unittest.TestCase):
             self.assertEqual(pf["frontier_ids"], ["shobdo_read_v2_int8"], msg=f"OCR split {sp}")
             self.assertEqual(pf["dominated_ids"], ["tesseract_5_ben"], msg=f"OCR split {sp}")
 
-        # Ear EXP-EAR-008 strictly dominates all earlier Ear runs
-        self.assertEqual(edge["pareto_frontiers"]["ear_autoresearch_size_cer"]["frontier_ids"], ["EXP-EAR-008"])
+        # Ear EXP-EAR-008 (23.31 MB acoustic) and EXP-EAR-009 (24.22 MB + 889 KB KN-3Gram LM) form the Ear Pareto frontier
+        self.assertEqual(edge["pareto_frontiers"]["ear_autoresearch_size_cer"]["frontier_ids"], ["EXP-EAR-008", "EXP-EAR-009"])
 
         # BanglaT5 reference must carry explicit repo documentation source
         self.assertIn("MODEL_CARD_SENSE.md", PUBLISHED_BANGLAT5_REF["source"])

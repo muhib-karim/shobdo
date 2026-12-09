@@ -625,6 +625,150 @@ def render_calibration_table(chain_cal: dict) -> str:
     )
 
 
+def _causal_interp_takeaway(causal_interp: dict) -> str:
+    exps = causal_interp.get("experiments") or {}
+    patching = exps.get("patching") or {}
+    cp_loops = (patching.get("causal_patching") or {}).get("per_loop") or {}
+    rp = patching.get("representation_probing") or {}
+    rp_layers = rp.get("per_layer") or {}
+    cka_list = rp.get("adjacent_loop_cka") or []
+    act = exps.get("act") or {}
+    act_ps = act.get("pareto_summary") or {}
+    fix_l3 = ((act.get("per_mode") or {}).get("<fix>") or {}).get("loop_3") or {}
+    roof_engines = (exps.get("roofline") or {}).get("engines") or {}
+
+    l0 = rp_layers.get("loop_0_embed") or {}
+    l2 = rp_layers.get("loop_2") or {}
+    lf = rp_layers.get("final_enc_out") or {}
+    cp2 = cp_loops.get("loop_2") or {}
+    cp4 = cp_loops.get("loop_4") or {}
+
+    f0 = float(l0.get("fisher_discriminant_ratio") or 0.0)
+    f2 = float(l2.get("fisher_discriminant_ratio") or 0.0)
+    ff = float(lf.get("fisher_discriminant_ratio") or 0.0)
+    surge = (f2 / f0) if f0 > 0 else 0.0
+    collapse = (f2 / ff) if ff > 0 else 0.0
+    cka_23 = next(
+        (float(c["linear_cka"]) for c in cka_list if isinstance(c, dict) and c.get("from_loop") == 2 and c.get("to_loop") == 3),
+        0.0,
+    )
+    one_t_cnt = sum(
+        1 for ev in roof_engines.values()
+        if isinstance(ev, dict) and int(ev.get("recommended_threads") or 0) == 1
+    )
+    ear_1t = float((((roof_engines.get("ear_v14_320ms") or {}).get("per_thread") or {}).get("1") or {}).get("p50_ms") or 0.0)
+    ear_8t = float((((roof_engines.get("ear_v14_320ms") or {}).get("per_thread") or {}).get("8") or {}).get("p50_ms") or 0.0)
+
+    return (
+        f"Direct ONNX graph surgery on the 4-loop Sense v2.0 encoder (`N={l2.get('n_utterances', 120)}` utterances, "
+        f"`{patching.get('n_matched_pairs', 40)}` counterfactual pairs) reveals **Two-Phase Crystallize-Then-Canonicalize**: "
+        f"Loop 2 peaks with a **`{surge:.1f}x`** Fisher surge (`{f0:.3f} -> {f2:.3f}`, Silhouette `{float(l2.get('silhouette_cosine') or 0.0):.3f}`, "
+        f"6-fold probe **`{float(l2.get('linear_probe_accuracy_pct') or 0.0):.2f}%`**) before collapsing **`{collapse:.1f}x`** to `{ff:.3f}` "
+        f"at final output (`L2->L3` CKA `{cka_23:.4f}`), while causal patching reaches **`{float(cp4.get('causal_region_flip_rate_pct') or 0.0):.1f}%`** "
+        f"flip rate (**`{float(cp4.get('causal_region_flip_rate_valid_pairs_pct') or 0.0):.1f}%`** valid pairs) and **`{float(cp4.get('causal_logit_mediation_mean') or 0.0):.3f}`** "
+        f"logit mediation (`{float(cp2.get('causal_logit_mediation_mean') or 0.0):.3f}` at Loop 2). "
+        f"10-mode ACT early-exit averages **`{float(act_ps.get('mean_optimal_exit_loop') or 0.0):.1f}`** loops saving **`{float(act_ps.get('mean_encoder_flops_saved_pct') or 0.0):.1f}%`** "
+        f"encoder FLOPs (**`{float(act_ps.get('mean_encoder_speedup_vs_loop4') or 0.0):.2f}x`** speedup; `<fix>` hits **`{float(fix_l3.get('agreement_with_loop4_pct') or 0.0):.1f}%`** "
+        f"Loop-4 agreement at Loop 3), and `1T/2T/4T/8T` roofline sweeps (`{causal_interp.get('repeats', 25)}`x) confirm **`{one_t_cnt}/{len(roof_engines)}`** "
+        f"ONNX engines are `1T`-optimal (`Ear v1.4` `{ear_1t:.2f} ms` at 1T vs `{ear_8t:.2f} ms` at 8T)."
+    )
+
+
+def render_causal_interp_table(causal_interp: dict) -> str:
+    exps = causal_interp.get("experiments") or {}
+    patching = exps.get("patching") or {}
+    cp_loops = (patching.get("causal_patching") or {}).get("per_loop") or {}
+    rp = patching.get("representation_probing") or {}
+    rp_layers = rp.get("per_layer") or {}
+    act = exps.get("act") or {}
+    act_ps = act.get("pareto_summary") or {}
+    fix_l3 = ((act.get("per_mode") or {}).get("<fix>") or {}).get("loop_3") or {}
+    roof = exps.get("roofline") or {}
+    roof_engines = roof.get("engines") or {}
+
+    stage_rows = []
+    for key, lbl, lnum in (
+        ("loop_0_embed", "Loop 0 (Embed)", None),
+        ("loop_1", "Loop 1", 1),
+        ("loop_2", "**Loop 2 (Peak)**", 2),
+        ("loop_3", "Loop 3", 3),
+        ("loop_4", "Loop 4", 4),
+        ("final_enc_out", "Final Enc Out", None),
+    ):
+        rrec = rp_layers.get(key)
+        if not isinstance(rrec, dict):
+            continue
+        crec = (cp_loops.get(f"loop_{lnum}") or {}) if lnum is not None else {}
+        fdr = rrec.get("fisher_discriminant_ratio")
+        sil = rrec.get("silhouette_cosine")
+        prb = rrec.get("linear_probe_accuracy_pct")
+        flp = crec.get("causal_region_flip_rate_pct")
+        med = crec.get("causal_logit_mediation_mean")
+        stage_rows.append([
+            lbl,
+            f"**`{float(fdr):.3f}`**" if lnum == 2 and fdr is not None else (f"`{float(fdr):.3f}`" if fdr is not None else "--"),
+            f"**`{float(sil):+.3f}`**" if lnum == 2 and sil is not None else (f"`{float(sil):+.3f}`" if sil is not None else "--"),
+            f"**`{float(prb):.2f}%`**" if lnum == 2 and prb is not None else (f"`{float(prb):.2f}%`" if prb is not None else "--"),
+            f"**`{float(flp):.1f}%`**" if lnum == 4 and flp is not None else (f"`{float(flp):.1f}%`" if flp is not None else "--"),
+            f"**`{float(med):.3f}`**" if lnum == 4 and med is not None else (f"`{float(med):.3f}`" if med is not None else "--"),
+        ])
+
+    parts: list[str] = []
+    if stage_rows:
+        parts.append(
+            md_table(
+                ["Sense v2 Encoder Stage", "Fisher Ratio (↑)", "Cosine Silhouette", "6-Fold Probe Acc", "Causal Flip Rate", "Logit Mediation"],
+                "lrrrrr",
+                stage_rows,
+            )
+        )
+    if act_ps:
+        fix_opt = (act_ps.get("per_mode_optimal") or {}).get("<fix>") or {}
+        fix_saved = float(fix_opt.get("encoder_flops_saved_pct", 25.0))
+        parts.append(
+            f"- **ACT 10-Mode Early-Exit (`<= {float(act_ps.get('cer_tolerance_pp', 1.0)):.1f} pp` vs Loop 4):** "
+            f"Mean exit **`{float(act_ps.get('mean_optimal_exit_loop', 0.0)):.1f}L`**, "
+            f"**`{float(act_ps.get('mean_encoder_flops_saved_pct', 0.0)):.1f}%`** encoder FLOPs saved "
+            f"(**`{float(act_ps.get('mean_encoder_speedup_vs_loop4', 1.0)):.2f}x`** speedup); "
+            f"`<fix>` achieves **`{float(fix_l3.get('agreement_with_loop4_pct', 0.0)):.1f}%`** Loop-4 agreement at Loop 3 (`{fix_saved:.1f}%` FLOPs saved)."
+        )
+
+    roof_rows = []
+    for eid, lbl in (
+        ("ear_v14_320ms", "Ear v1.4 (320 ms chunk)"),
+        ("voice_v2_lite", "Voice v2 Lite (Safe-INT8)"),
+        ("sense_v2_10mode", "Sense v2 (10-mode)"),
+        ("voice_v2_pro", "Voice v2 Pro-A SF+"),
+        ("read_v21_page", "Read v2.1 (10-line page)"),
+    ):
+        ev = roof_engines.get(eid)
+        if not isinstance(ev, dict):
+            continue
+        pt = ev.get("per_thread") or {}
+        if not pt:
+            continue
+        rec_t = int(ev.get("recommended_threads") or 1)
+        tail = float(ev.get("tail_amplification_p99_to_p50") or 1.0)
+        roof_rows.append([
+            lbl,
+            f"`{float((pt.get('1') or {}).get('p50_ms', 0.0)):.2f} ms`",
+            f"`{float((pt.get('2') or {}).get('p50_ms', 0.0)):.2f} ms`",
+            f"`{float((pt.get('4') or {}).get('p50_ms', 0.0)):.2f} ms`",
+            f"`{float((pt.get('8') or {}).get('p50_ms', 0.0)):.2f} ms`",
+            f"`{tail:.2f}x`",
+            f"**`{rec_t}T`**",
+        ])
+    if roof_rows:
+        parts.append(
+            md_table(
+                ["ONNX Engine (`1T/2T/4T/8T` P50)", "1T P50", "2T P50", "4T P50", "8T P50", "P99/P50", "Rec"],
+                "lrrrrrc",
+                roof_rows,
+            )
+        )
+    return "\n\n".join(parts)
+
+
 def render_rigor_and_redteam_table(stat_audit: dict, interp_deep: dict, redteam: dict, chain_cal: dict) -> str:
     rows = []
     # 1. EXP-CHAIN-001
@@ -856,7 +1000,7 @@ _README_FOOTER = (
                 ["`eval/`", "10-category Adversarial Bangla Red-Team Suite (`redteam_suite.py`: `119/119` live ONNX / `107/107` pure-Python, `0` advisories), 142-case Bengali Linguistic Stress Suite (`bangla_linguistic_stress_suite.py`), and `frozen_blocklist.json`"],
                 ["`autoresearch/`", "Fixed-budget keep/discard AutoResearch protocol (`program.md`) and chronological experiment ledger (`results.tsv`)"],
                 ["`paper/`", "Zero-manual-numbers LaTeX manuscript (`shobdo_paper.tex`) with CI-checked generated macros and tables"],
-                ["`docs/`", "`SHOWCASE_OUTPUTS.md`, `MODEL_ZOO.md`, `RESEARCH_ATLAS.md`, `BANGLA_LINGUISTIC_ERROR_ANATOMY.md`, `ARCHITECTURE_DEEP_DIVE.md`, `PRODUCTION_DEPLOYMENT.md`, `REPRODUCIBILITY.md`, `TECHNICAL_REPORT.md`, `SHOBDO_BENCH.md`, `AUTORESEARCH_LOG.md`, 4 Model Cards, playable `.wav` samples, and 27 SVG charts"],
+                ["`docs/`", "`SHOWCASE_OUTPUTS.md`, `MODEL_ZOO.md`, `RESEARCH_ATLAS.md`, `BANGLA_LINGUISTIC_ERROR_ANATOMY.md`, `ARCHITECTURE_DEEP_DIVE.md`, `PRODUCTION_DEPLOYMENT.md`, `REPRODUCIBILITY.md`, `TECHNICAL_REPORT.md`, `SHOBDO_BENCH.md`, `AUTORESEARCH_LOG.md`, 4 Model Cards, playable `.wav` samples, and 30 SVG charts"],
                 ["`Dockerfile` / `Makefile`", "Multi-stage non-root container, loopback `docker-compose.yml`, and CI-mirroring `Makefile` (`make ci`, `make doctor`, `make bench`, `make redteam`, `make profile`, `make serve`)"],
                 ["`packages/`", "Strict TypeScript workspaces (`@shobdo/phonology`, `@shobdo/web`, `@shobdo/node`) sharing golden parity vectors"],
                 ["`android/`", "Android/Kotlin offline SDK (`android/shobdo-android/`) and `Rambler-Bangla` manifest integration"],
@@ -1029,7 +1173,8 @@ def render_v2_technical_sections(metrics: dict, repo_root: Path | None = None) -
     interp_deep = _load_telemetry_json(root, "interp_deep_v1.json")
     stat_audit = _load_telemetry_json(root, "statistical_audit_v1.json")
     redteam = _load_telemetry_json(root, "redteam_audit_v1.json")
-    if any((chain_cal, interp_deep, stat_audit, redteam)):
+    causal_interp = _load_telemetry_json(root, "causal_interp_v2.json")
+    if any((chain_cal, interp_deep, stat_audit, redteam, causal_interp)):
         sub_idx += 1
         lines += [
             f"### 4.{sub_idx} Cross-Modal Calibration, Deep Mechanistic Audit, Statistical Rigor & Red-Team (`Shobdo-Bench v2.0`)",
@@ -1042,11 +1187,22 @@ def render_v2_technical_sections(metrics: dict, repo_root: Path | None = None) -
             "",
             '<p align="center"><img src="charts/v2_onnx_graph_roofline.svg" alt="Shobdo v1.0.0 Binary ONNX Protobuf Precision, Compression and EP Compatibility Roofline" width="100%" /></p>',
             "",
+            '<p align="center"><img src="charts/v2_causal_patching_and_act_frontier.svg" alt="Shobdo v1.0.0 EXP-INTERP-002 Two-Phase Crystallize-Then-Canonicalize Causal Patching, 10-Mode ACT Early-Exit and 1T/2T/4T/8T CPU Roofline" width="100%" /></p>',
+            "",
             render_rigor_and_redteam_table(stat_audit, interp_deep, redteam, chain_cal),
             "",
         ]
         if cal_tbl := render_calibration_table(chain_cal):
             lines += ["#### `EXP-CHAIN-001` 35-Cell Cross-Modal Calibration Summary (`results/telemetry/chain_calibration_v1.json`)", "", cal_tbl, ""]
+        if causal_tbl := render_causal_interp_table(causal_interp):
+            lines += [
+                "#### `EXP-INTERP-002` Two-Phase Crystallize-Then-Canonicalize, ACT Early-Exit & `1T/2T/4T/8T` Roofline (`results/telemetry/causal_interp_v2.json`)",
+                "",
+                _causal_interp_takeaway(causal_interp),
+                "",
+                causal_tbl,
+                "",
+            ]
         lines.append("_See full unedited live model outputs, playable 24 kHz `.wav` audio, OCR strips, and 10-category red-team details in [`docs/SHOWCASE_OUTPUTS.md`](SHOWCASE_OUTPUTS.md)._")
         lines.append("")
 
@@ -1119,6 +1275,7 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_ro
     chain_cal = _load_telemetry_json(root, "chain_calibration_v1.json")
     interp_deep = _load_telemetry_json(root, "interp_deep_v1.json")
     stat_audit = _load_telemetry_json(root, "statistical_audit_v1.json")
+    causal_interp = _load_telemetry_json(root, "causal_interp_v2.json")
 
     # Executive 4-modality flagship scorecard
     flagship_rows = []
@@ -1203,6 +1360,8 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_ro
     live_wav_tbl = render_live_voice_audio_table(live_showcase)
     live_ocr_tbl = render_live_ocr_samples_table(live_showcase)
     cal_tbl = render_calibration_table(chain_cal)
+    causal_tbl = render_causal_interp_table(causal_interp)
+    causal_takeaway = _causal_interp_takeaway(causal_interp) if causal_interp else ""
     rigor_tbl = render_rigor_and_redteam_table(stat_audit, interp_deep, redteam, chain_cal)
     sd_probe = (interp_deep.get("modality_probes") or {}).get("sense_decoder") or {}
     k_pr = (sd_probe.get("cross_attention_key_cka") or {}).get("participation_ratios") or [18.89, 8.23]
@@ -1326,6 +1485,19 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_ro
         "### `EXP-INTERP-001`: Sense 8x8 Cross-Attention CKA, KV Rank Divergence & `137.1 dB` DSP Dynamic Range",
         _img("docs/charts/v2_cka_and_scaling.svg", "EXP-INTERP-001 Sense 8x8 Cross-Attention CKA, Key vs Value Participation Ratios, and 7-Model Weight Dynamic Range"),
         f"> **Takeaway:** Weight-spectrum profiling across all `7` shipped ONNX models (`77.44M` params, `96.71 MB`, `0` `ConvInteger`) proves Voice DSP weights peak at **`137.1 dB`** (`2.85x` above the `48.16 dB` INT8 theoretical ceiling, explaining why 6 DSP projections must stay FP32), while Sense decoder cross-attention Keys compress (**`{k_pr[0]:.2f} -> {k_pr[-1]:.2f}`**) as Values expand **`{v_pr[-1] / v_pr[0]:.2f}x`** (**`{v_pr[0]:.2f} -> {v_pr[-1]:.2f}`**) and exact `2^10` permutation testing confirms zero statistically significant INT8 degradation (`{float(qperm.get('diff_mean', 0.029)):+.3f} pp`, `p = {float(qperm.get('p_value', 0.5)):.4f}`).",
+        "",
+        "### `EXP-INTERP-002`: Two-Phase Crystallize-Then-Canonicalize Causal Patching, ACT Early-Exit & `1T/2T/4T/8T` Roofline",
+        _img("docs/charts/v2_causal_patching_and_act_frontier.svg", "EXP-INTERP-002 Two-Phase Crystallize-Then-Canonicalize ONNX Causal Patching, 10-Mode ACT Early-Exit and 1T/2T/4T/8T CPU Roofline"),
+        *(
+            [f"> **Takeaway:** {causal_takeaway}"]
+            if causal_takeaway
+            else []
+        ),
+        *(
+            ["", _details("Full EXP-INTERP-002 6-Stage Dialect Geometry, ACT Early-Exit & 1T/2T/4T/8T Roofline Tables", causal_tbl)]
+            if causal_tbl
+            else []
+        ),
         "",
         "### 10-Category Adversarial Red-Team Matrix, Multi-Generation Error Collapse & `<30 MB` Shard Envelope",
         _img("docs/charts/v2_redteam_and_error_anatomy.svg", "Shobdo v1.0.0 Adversarial Red-Team Matrix, Multi-Generation Error Collapse and Edge Shard Envelope"),

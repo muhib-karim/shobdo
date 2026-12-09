@@ -299,12 +299,12 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 
 | Track | Best Exp | Primary Metric | Value | ONNX Size | Status | Finding |
 | :--- | :--- | :--- | ---: | ---: | :---: | :--- |
-| `ear` | `EXP-EAR-008` | `subakko_stream_int8_cer_pct` | **7.71** | 23.31 MB | **KEEP** | Ear v1.4 full-corpus L4 bf16 frontier (47/47 SUBAK shards 99.13h + IndicTTS 18.46h + Ben-10 0.64h + 5% Voice v2.0 replay = 115.73h, 49,441 utts, 0 leakage, 42k steps EMA+SWA): shattered EXP-EAR-007 across all 3 splits: SUBAK.KO 10.90%->7.71% Beam-8 (-3.19pp, 29.3% rel cut; WER 29.21%->20.83%, greedy 8.13%), IndicTTS 9.49%->7.45% Beam-8+LM (-2.04pp, greedy 7.90%), and zero-shot FLEURS-bn 34.05%->30.18% Beam-8 (-3.87pp, WER 66.87%->61.27% LM) at 8.66ms/320ms chunk (0.0274 RTF, 36.5x RT) inside 23.31MB (0 ConvInteger, 1.72e-5 parity) |
+| `ear` | `EXP-EAR-009` | `subakko_stream_int8_cer_pct` | **6.40** | 24.22 MB | **KEEP** | Ear v1.4 + 889.2KB Modified Kneser-Ney 3-gram LM (shobdo-ear-kn3-lm.json.gz, 207,071 clean-room Bangla sentences from BanglaPRCorpus+BanglaGEC+SUBAK.KO+IndicTTS, 0 leakage after scrubbing 15,130 exact + 11,287 MinHash near-dups, lw=0.20 wb=0.15): strictly improved BOTH CER and WER across all 3 held-out splits at <0.51ms/utt: SUBAK.KO 6.67%->6.40% CER / 18.31%->16.95% WER (-1.36pp, p=0.001), IndicTTS 6.79%->6.22% CER (-0.57pp, p=0.001) / 35.36%->34.09% WER (p=0.016), and zero-shot FLEURS-bn 30.83%->30.73% CER / 62.28%->61.35% WER (-0.93pp, p=0.003) |
 | `read` | `EXP-READ-004` | `printed_int8_cer_pct` | **2.02** | 6.19 MB | **KEEP** | Lean num_global=2 (6.19MB, 0 SGM, 0 ConvInteger) + Wild-Document Camera Aug (skew/shadow/defocus/grain/stroke) + exact-valley BN-HTRd + 3-Stage Cosine Warm-Restart Curriculum (11718 steps) set new Printed CER record (2.14%->2.02%, +0.01pp INT8 drift), cut page latency to 154.59ms, and beat Tesseract on Wild Camera by -13.69pp (7.33% vs 21.02%) |
 | `sense` | `EXP-SENSE-000` | `vashantor_cer_pct` | **10.67** | 38.68 MB | **BASELINE** | Shobdo Sense v0.3 4-mode looped INT8 baseline |
 | `voice` | `EXP-VOICE-001b` | `bangla_asr_per_pct` | **5.00** | 9.95 MB | **KEEP** | Untruncated (max_new_tokens=440, N=160) Dual-ASR audit of trained Voice v2.0 Safe-INT8 models confirms Pro-A (5.00% PER, bd_female 3.17%) and Lite (6.02% PER) beat human studio speech (10.54%) across all 4 bn-IN & bn-BD voices |
 
-_Total logged experiments: `22` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md) and [`docs/RESEARCH_ATLAS.md`](RESEARCH_ATLAS.md))._
+_Total logged experiments: `23` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md) and [`docs/RESEARCH_ATLAS.md`](RESEARCH_ATLAS.md))._
 
 ### 4.8 Cross-Modal Calibration, Deep Mechanistic Audit, Statistical Rigor & Red-Team (`Shobdo-Bench v2.0`)
 
@@ -315,6 +315,8 @@ _Total logged experiments: `22` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_L
 <p align="center"><img src="charts/v2_pareto_and_multimodal_frontier.svg" alt="Shobdo v1.0.0 3-Objective Edge Pareto Frontier, 1T/2T/4T CPU Scaling and 10-Mode Sense Multi-Task Trade-Off" width="100%" /></p>
 
 <p align="center"><img src="charts/v2_onnx_graph_roofline.svg" alt="Shobdo v1.0.0 Binary ONNX Protobuf Precision, Compression and EP Compatibility Roofline" width="100%" /></p>
+
+<p align="center"><img src="charts/v2_causal_patching_and_act_frontier.svg" alt="Shobdo v1.0.0 EXP-INTERP-002 Two-Phase Crystallize-Then-Canonicalize Causal Patching, 10-Mode ACT Early-Exit and 1T/2T/4T/8T CPU Roofline" width="100%" /></p>
 
 | Verification Pillar | Scope / Telemetry Source | Verified Quantitative Outcome |
 | :--- | :--- | :--- |
@@ -332,5 +334,28 @@ _Total logged experiments: `22` (see [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_L
 | Ear v1.2 -> Sense v2 (`fleurs_bn_test`) | 150 | 46.85% | 48.76% | **46.93%** | **-1.83 pp** (`p=0.001`) | 44.0% | **1.26x** (`512.8 ms`) |
 | Read v2.1 -> Sense v2 (`printed_multifont`) | 200 | 2.08% | 6.18% | **2.11%** | **-4.07 pp** (`p=0.001`) | 99.5% | **5.24x** (`39.1 ms`) |
 | Read v2.1 -> Sense v2 (`bengali_ocr_synthetic_test`) | 200 | 4.37% | 9.42% | **4.37%** | **-5.05 pp** (`p=0.001`) | 100.0% | **6.62x** (`17.1 ms`) |
+
+#### `EXP-INTERP-002` Two-Phase Crystallize-Then-Canonicalize, ACT Early-Exit & `1T/2T/4T/8T` Roofline (`results/telemetry/causal_interp_v2.json`)
+
+Direct ONNX graph surgery on the 4-loop Sense v2.0 encoder (`N=120` utterances, `40` counterfactual pairs) reveals **Two-Phase Crystallize-Then-Canonicalize**: Loop 2 peaks with a **`12.9x`** Fisher surge (`0.060 -> 0.779`, Silhouette `0.257`, 6-fold probe **`67.50%`**) before collapsing **`7.1x`** to `0.109` at final output (`L2->L3` CKA `0.9419`), while causal patching reaches **`45.0%`** flip rate (**`100.0%`** valid pairs) and **`1.053`** logit mediation (`0.832` at Loop 2). 10-mode ACT early-exit averages **`3.2`** loops saving **`20.0%`** encoder FLOPs (**`1.35x`** speedup; `<fix>` hits **`100.0%`** Loop-4 agreement at Loop 3), and `1T/2T/4T/8T` roofline sweeps (`25`x) confirm **`4/5`** ONNX engines are `1T`-optimal (`Ear v1.4` `9.27 ms` at 1T vs `49.29 ms` at 8T).
+
+| Sense v2 Encoder Stage | Fisher Ratio (↑) | Cosine Silhouette | 6-Fold Probe Acc | Causal Flip Rate | Logit Mediation |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Loop 0 (Embed) | `0.060` | `-0.036` | `39.17%` | -- | -- |
+| Loop 1 | `0.519` | `+0.174` | `65.83%` | `35.0%` | `0.672` |
+| **Loop 2 (Peak)** | **`0.779`** | **`+0.257`** | **`67.50%`** | `37.5%` | `0.832` |
+| Loop 3 | `0.410` | `+0.150` | `62.50%` | `37.5%` | `0.914` |
+| Loop 4 | `0.269` | `+0.094` | `60.83%` | **`45.0%`** | **`1.053`** |
+| Final Enc Out | `0.109` | `+0.027` | `60.83%` | -- | -- |
+
+- **ACT 10-Mode Early-Exit (`<= 1.0 pp` vs Loop 4):** Mean exit **`3.2L`**, **`20.0%`** encoder FLOPs saved (**`1.35x`** speedup); `<fix>` achieves **`100.0%`** Loop-4 agreement at Loop 3 (`25.0%` FLOPs saved).
+
+| ONNX Engine (`1T/2T/4T/8T` P50) | 1T P50 | 2T P50 | 4T P50 | 8T P50 | P99/P50 | Rec |
+| :--- | ---: | ---: | ---: | ---: | ---: | :---: |
+| Ear v1.4 (320 ms chunk) | `9.27 ms` | `9.02 ms` | `21.36 ms` | `49.29 ms` | `1.31x` | **`1T`** |
+| Voice v2 Lite (Safe-INT8) | `93.56 ms` | `128.06 ms` | `182.55 ms` | `474.96 ms` | `1.30x` | **`1T`** |
+| Sense v2 (10-mode) | `103.50 ms` | `165.50 ms` | `438.36 ms` | `893.68 ms` | `2.29x` | **`1T`** |
+| Voice v2 Pro-A SF+ | `143.70 ms` | `110.19 ms` | `257.77 ms` | `638.01 ms` | `1.67x` | **`2T`** |
+| Read v2.1 (10-line page) | `144.63 ms` | `219.91 ms` | `484.14 ms` | `1032.11 ms` | `1.08x` | **`1T`** |
 
 _See full unedited live model outputs, playable 24 kHz `.wav` audio, OCR strips, and 10-category red-team details in [`docs/SHOWCASE_OUTPUTS.md`](SHOWCASE_OUTPUTS.md)._

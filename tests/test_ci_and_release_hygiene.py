@@ -219,7 +219,8 @@ class TestCIAndReleaseHygiene(unittest.TestCase):
             "docker-compose.yml",
             "Studio Pro v2.2",
             "Linguistic X-Ray Lab",
-            "15-Figure Interactive Research Explorer",
+            "16-Figure Interactive Research Explorer",
+            "v2_causal_patching_and_act_frontier.svg",
             "BanglaNormalizer",
             "CalibratedRepairGuard",
             "Chrome MV3",
@@ -243,6 +244,10 @@ class TestCIAndReleaseHygiene(unittest.TestCase):
         self.assertTrue(
             (REPO_ROOT / "docs" / "charts" / "v2_pareto_and_multimodal_frontier.svg").is_file(),
             "Missing 28th flagship SVG docs/charts/v2_pareto_and_multimodal_frontier.svg",
+        )
+        self.assertTrue(
+            (REPO_ROOT / "docs" / "charts" / "v2_causal_patching_and_act_frontier.svg").is_file(),
+            "Missing 30th flagship SVG docs/charts/v2_causal_patching_and_act_frontier.svg",
         )
 
 
