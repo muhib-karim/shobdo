@@ -277,10 +277,11 @@ Probe sentence: `শান্তি, শিক্ষা, শাসন, শেষ
 
 | Cross-Modal Chain | Split | N | Before CER | After `<fix>` CER | Before WER | After `<fix>` WER | Routing / Speed |
 | :--- | :--- | :---: | ---: | ---: | ---: | ---: | :--- |
-| Ear v1.2 -> Sense v2 `<fix>` | `subakko_bd_test` | 150 | 15.71% | 20.57% | 43.65% | 50.46% | 100% `<fix>` (`RTF 0.1321`) |
-| Ear v1.2 -> Sense v2 `<fix>` | `fleurs_bn_test` | 150 | 46.85% | 48.76% | 76.91% | 77.88% | 100% `<fix>` (`RTF 0.1016`) |
-| Read v2.0 -> Sense v2 `<fix>` | `printed_multifont` | 200 | 2.16% | 3.03% | 6.72% | 7.01% | 92.0% bypassed (`54.11 ms/line`) |
-| Read v2.0 -> Sense v2 `<fix>` | `bengali_ocr_synthetic_test` | 200 | 5.05% | 6.47% | 17.83% | 21.32% | 76.0% bypassed (`66.38 ms/line`) |
+| Ear v1.2 -> Sense v2 `<fix>` | `subakko_bd_test` | 150 | 6.72% | 12.39% | 18.65% | 31.15% | 100% `<fix>` (`RTF 0.1304`) |
+| Ear v1.2 -> Sense v2 `<fix>` | `fleurs_bn_test` | 150 | 31.03% | 33.06% | 63.64% | 65.95% | 100% `<fix>` (`RTF 0.0939`) |
+| Read v2.0 -> Sense v2 `<fix>` | `printed_multifont` | 200 | 1.76% | 2.82% | 4.99% | 5.78% | 91.0% bypassed (`76.75 ms/line`) |
+| Read v2.0 -> Sense v2 `<fix>` | `wild_camera_printed` | 200 | 3.5% | 4.75% | 10.27% | 11.14% | 83.0% bypassed (`40.11 ms/line`) |
+| Read v2.0 -> Sense v2 `<fix>` | `bengali_ocr_synthetic_test` | 200 | 4.93% | 5.91% | 17.44% | 18.6% | 75.0% bypassed (`67.9 ms/line`) |
 
 ### 4.6 Shobdo-Bench v1.0 Eight-Axis Scorecard (`results/telemetry/bench_v1.json`)
 

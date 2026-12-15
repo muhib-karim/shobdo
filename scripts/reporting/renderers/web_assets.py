@@ -561,6 +561,19 @@ def _build_bangla_error_anatomy_web(anatomy: dict[str, Any]) -> dict[str, Any]:
     return compact
 
 
+def _compact_wave_c_for_web(wave_c: dict[str, Any]) -> dict[str, Any]:
+    """Keep all Wave C v2 metrics/guards/LM stats while dropping verbose per-item examples from metrics.json."""
+    out = dict(wave_c)
+    for grp_k in ("cross_modal_ear_to_sense", "cross_modal_read_to_sense"):
+        grp = out.get(grp_k)
+        if isinstance(grp, dict):
+            out[grp_k] = {
+                sp: ({k: v for k, v in obj.items() if k != "examples"} if isinstance(obj, dict) else obj)
+                for sp, obj in grp.items()
+            }
+    return out
+
+
 def sync_web_metrics_v2(telemetry: dict[str, Any], repo_root: Path, check_only: bool = False) -> list[str]:
     drifts: list[str] = []
     m_path = repo_root / "web" / "assets" / "metrics.json"
@@ -569,6 +582,8 @@ def sync_web_metrics_v2(telemetry: dict[str, Any], repo_root: Path, check_only: 
     for key in ("voice_v2", "sense_v2", "ear_v1", "read_v1", "edge_quant", "wave_c", "rambler_eval"):
         val = telemetry.get(key)
         if val:
+            if key == "wave_c" and isinstance(val, dict):
+                val = _compact_wave_c_for_web(val)
             if metrics.get(key) != val:
                 metrics[key] = val
                 changed = True
