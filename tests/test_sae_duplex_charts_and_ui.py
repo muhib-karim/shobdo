@@ -115,6 +115,9 @@ console.log(JSON.stringify({ ok: true, bargeEvents, summaryText: summary.summary
             ET.fromstring(txt)
             self.assertNotIn("QUEUED", txt.upper(), f"Live SVG {fname} still shows QUEUED placeholder")
             self.assertNotIn("\u2014", txt, f"Live SVG {fname} contains Unicode em-dash")
+        dup_txt = (REPO_ROOT / "docs" / "charts" / "v2_duplex_and_snr_robustness.svg").read_text(encoding="utf-8")
+        self.assertIn("Live Pulse v1.0 VAD", dup_txt)
+        self.assertIn("0.9542", dup_txt)
 
 
 if __name__ == "__main__":

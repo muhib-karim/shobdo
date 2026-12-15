@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/Red--Team_Audit-119%2F119_Live_%7C_0_Advisories-0E6B50?style=flat-square" alt="Red-Team 119/119 Live 0 Advisories" />
 </p>
 
-**Shobdo Model Zoo** is the authoritative cryptographic artifact specification, quantization fidelity audit, CPU thread-scaling profile, and deployment budget guide for **Shobdo `v1.0.0`** (four clean-room **Apache-2.0** Bangla Edge-AI engines: **Voice v2.0 TTS**, **Sense v2.0 10-Mode NLP**, **Ear FC22 v1.4 Streaming ASR** + optional `KN3-LM v2`, and **Read v2.3 Bangla OCR**). All shipped `v1.0.0` frontiers are backed by our **`28`-experiment** fixed-budget AutoResearch ledger ([`autoresearch/results.tsv`](../autoresearch/results.tsv) / [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md): `14 KEEP`, `12 DISCARD`, `2 BASELINE`, `0 CRASH`), capturing the **Ear FC22 v1.4 (`EXP-EAR-008` + `EXP-EAR-011`)** and **Read v2.3 (`EXP-READ-006`)** breakthroughs inside the strict `< 30 MB` universal ONNX shard cap.
+**Shobdo Model Zoo** is the authoritative cryptographic artifact specification, quantization fidelity audit, CPU thread-scaling profile, and deployment budget guide for **Shobdo `v1.0.0`** (four clean-room **Apache-2.0** Bangla Edge-AI engines: **Voice v2.0 TTS**, **Sense v2.0 10-Mode NLP**, **Ear FC22 v1.4 Streaming ASR** + optional `KN3-LM v2`, and **Read v2.3 Bangla OCR**, plus optional Modality #5 **Shobdo Pulse v1.0** `256.59 KB` streaming VAD). All shipped frontiers are backed by our **`29`-experiment** fixed-budget AutoResearch ledger ([`autoresearch/results.tsv`](../autoresearch/results.tsv) / [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md): `15 KEEP`, `12 DISCARD`, `2 BASELINE`, `0 CRASH`), capturing **Ear FC22 v1.4 (`EXP-EAR-008` + `EXP-EAR-011`)**, **Read v2.3 (`EXP-READ-006`)**, and **Pulse v1.0 (`EXP-VAD-001`)** inside the strict `< 30 MB` universal ONNX shard cap.
 
 Every SHA-256 digest, byte count, operator count, spectral weight statistic, thread-scaling latency, and held-out benchmark figure below is grounded 100% in live committed manifests and telemetry:
 [`web/models/manifest.v2.json`](../web/models/manifest.v2.json),
@@ -139,7 +139,20 @@ a3f263d3f0618f6073ac6d27fc8e0cc236534129a4aae90cf858f6cd1350d1a9  shobdo-ear-met
 # --- 2 Optional Clean-Room Ear N-Best LM Sidecars ---
 d0853b0999dcc066e7d334859eb04a239d149f3fe04ea8bf7460aa07407a0255  shobdo-ear-kn3-lm.json.gz
 66b027e1ae03ece2b1ef4834469746b452307a802002b8d5537c358d4b6dd7d8  shobdo-ear-lm-v1.json
+
+# --- Optional Modality #5: Shobdo Pulse v1.0 (<500 KB INT8 Streaming VAD, EXP-VAD-001 KEEP) ---
+1074826a5ee7d7b77bc2962c3bd803af5999cdce6d843a471910e469e52605f1  shobdo-pulse-v1-int8.onnx
+6d54944b9374e36eafbc0d699a43ce9e2d62e15f337dda14e18d1b070ec6b151  shobdo-pulse-meta.json
 ```
+
+### 1.5b Optional Modality #5: Shobdo Pulse v1.0 (`EXP-VAD-001 KEEP`, `256.59 KB` INT8)
+
+Auto-discovered via `PulseONNX("web/models")` for causal 20 ms full-duplex VAD, endpointing, 6-class accent probing, and live SNR estimation (`results/telemetry/pulse_v1.json`, `0` leakage across `350,430` held-out frames):
+
+| File | Bytes | Size | Ops (`DQL`+`MMI` / `ConvInteger`) | Runtime & Quality (`results/telemetry/pulse_v1.json`) | Full SHA-256 Digest |
+| :--- | ---: | ---: | :---: | :--- | :--- |
+| `shobdo-pulse-v1-int8.onnx` | `262,750` | **`256.59 KB`** (`0.26 MB`) | `402` (`17`+`17` / `0`) | **`0.5286 ms/frame`** (**`37.8x` RT**), streaming parity `5.72e-06`, **`0.9542` AUROC** (`+10 dB: 0.9769`, `0 dB: 0.9362`, `-5 dB: 0.8953`, F1 `0.8922`) | `1074826a5ee7d7b77bc2962c3bd803af5999cdce6d843a471910e469e52605f1` |
+| `shobdo-pulse-meta.json` | `2,618` | `2.56 KB` | JSON | `171,881` params, `40`-bin log-mel frontend, `6` accent labels | `6d54944b9374e36eafbc0d699a43ce9e2d62e15f337dda14e18d1b070ec6b151` |
 
 ### 1.6 Optional Legacy `v0.3.0` Voice Artifacts (Backward Compatibility Only)
 
@@ -228,6 +241,7 @@ Ship only the shards your target application needs. All bundle sizes below are c
 | **Dialect / Sense-Only (10-Mode)** | `shobdo-sense-{encoder,decoder}-int8.onnx` (`2`) | `48,131,220` | **`48.13 MB`** (`21.16 + 26.97`) | `322,876 B` (`0.32 MB`) | **`90.2 tok/s`** 1T CPU, **`86.00%`** 5-region ID, `20.78x` smaller than BanglaT5-247M, `<punct>` `2.32%` CER |
 | **Offline Speech-to-Speech Chain** | Ear + Sense Enc/Dec + Voice Lite (`4`) | `80,568,304` | **`80.57 MB`** | `350,222 B` (`0.35 MB`) | Full offline `Mic -> Ear -> Sense (<dialect>/<fix>) -> Voice` pipeline |
 | **Offline Image-to-Speech Chain** | Read Det/Rec + Voice Lite (`3`) | `15,325,746` | **`15.33 MB`** | `3,908 B` | Offline camera/PDF accessibility reader (`Read -> Voice`) with `91.0%` clean Wave C bypass |
+| **Full-Duplex VAD Gate (Pulse v1.0 Optional)** | `shobdo-pulse-v1-int8.onnx` (`1`) | `262,750` | **`0.26 MB`** (`256.59 KB`) | `2,618 B` | **`0.5286 ms`/20ms frame (`37.8x` RT)**, **`0.9542` AUROC** (`0.9769` @ 10 dB / `0.8953` @ -5 dB), `0` `ConvInteger` |
 
 ### 3.2 Hardware & Runtime Execution Matrix
 
@@ -320,7 +334,7 @@ python3 scripts/export_hf_release_pack.py --out-dir dist/hf-shobdo-v1
 | Document | Scope |
 | :--- | :--- |
 | **[Hugging Face Hub Model Card](HF_MODEL_HUB_CARD.md)** | Deterministic YAML frontmatter (`model-index`, clean-room SPDX datasets), quickstarts & SHA-256 table |
-| **[AutoResearch Experiment Log](AUTORESEARCH_LOG.md)** | Complete 28-experiment (`14 KEEP` / `12 DISCARD` / `2 BASELINE`) fixed-budget ledger (`Ear v1.4 + KN3-LM v2`, `Read v2.3`) |
+| **[AutoResearch Experiment Log](AUTORESEARCH_LOG.md)** | Complete 29-experiment (`15 KEEP` / `12 DISCARD` / `2 BASELINE`) fixed-budget ledger (`Ear v1.4 + KN3-LM v2`, `Read v2.3`, `Pulse v1.0`) |
 | **[Model Card: Shobdo Voice v2.0](MODEL_CARD_VOICE.md)** | 4-voice `bn-IN`/`bn-BD` Safe-INT8 TTS (`9.13 / 9.95 MB`), `5.00%` PER, DSP Polish & lesion sweep |
 | **[Model Card: Shobdo Sense v2.0](MODEL_CARD_SENSE.md)** | 10-mode `6x4` looped Pure-INT8 NLP (`48.13 MB`), `86.00%` 5-region ID & Rambler zero-shot WER |
 | **[Model Card: Shobdo Ear FC22 v1.4](MODEL_CARD_EAR.md)** | `320 ms` causal FastConformer ASR (`EXP-EAR-008` + `EXP-EAR-011`, `23.31 MB` + `1.29 MB` `KN3-LM v2`), `6.38%` SUBAK / `6.19%` IndicTTS / `30.63%` FLEURS CER (`7.71%` / `7.76%` / `30.18%` Beam-8) |

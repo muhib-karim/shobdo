@@ -1150,9 +1150,14 @@ def _render_panel_c_ocr(
             if isinstance(sobj, Mapping):
                 active_splits.append((sk, sk.replace("_", " ").title(), sobj))
 
+    read_rev = str(
+        ocr.get("read_revision")
+        or (active_splits[0][2].get("read_revision") if active_splits else None)
+        or "v2.1"
+    )
     # Determine which models are active across splits (gracefully handle skipped/missing EasyOCR!)
     model_defs = (
-        ("shobdo_read_v21_int8", "Shobdo Read v2.1", "url(#spBarRead)", THEME["read_hi"], True),
+        ("shobdo_read_v21_int8", f"Shobdo Read {read_rev}", "url(#spBarRead)", THEME["read_hi"], True),
         ("tesseract_5_ben", "Tesseract 5 ben", "url(#spBarEar)", THEME["ear_hi"], False),
         ("easyocr_bn", "EasyOCR bn", "url(#spBarViolet)", THEME["violet_hi"], False),
     )
@@ -1178,7 +1183,7 @@ def _render_panel_c_ocr(
         if _is_active(tm) and tess_speedup is None:
             tess_speedup = _f(tm.get("cpu_speedup_vs_shobdo"))
 
-    pill_txt = f"READ v2.1: {read_mb:.2f} MB" if read_mb is not None else "OCR HEAD-TO-HEAD"
+    pill_txt = f"READ {read_rev}: {read_mb:.2f} MB" if read_mb is not None else "OCR HEAD-TO-HEAD"
     lines.append(_txt(x + 16.0, y + 23.0, "C. OCR Head-to-Head Across 3 Bengali Domains (CER %)", size=12.2, fill=THEME["ink"], weight=800))
     lines.extend(_pill(x + w - 156.0, y + 9.5, 142.0, 19.5, pill_txt, fg=THEME["read_soft"], bg=THEME["read"], border=THEME["read_hi"], size=7.8))
     lines.append(
@@ -1302,6 +1307,7 @@ def _render_panel_c_ocr(
 
     return {
         "read_mb": read_mb,
+        "read_rev": read_rev,
         "tess_speedup": tess_speedup,
         "min_p": min(ocr_ps) if ocr_ps else None,
     }
@@ -1675,9 +1681,13 @@ def render_sota_pareto_head_to_head_svg(payload: Mapping[str, Any]) -> str:
             THEME["cyan_hi"],
         ),
         (
-            f"Read v2.1: {meta_c['read_mb']:.2f}MB | {meta_c['tess_speedup']:.1f}x vs Tess"
+            f"Read {meta_c.get('read_rev', 'v2.1')}: {meta_c['read_mb']:.2f}MB | {meta_c['tess_speedup']:.1f}x vs Tess"
             if meta_c.get("read_mb") is not None and meta_c.get("tess_speedup") is not None
-            else (f"Read v2.1: {meta_c['read_mb']:.2f} MB Edge OCR" if meta_c.get("read_mb") is not None else "OCR Head-to-Head"),
+            else (
+                f"Read {meta_c.get('read_rev', 'v2.1')}: {meta_c['read_mb']:.2f} MB Edge OCR"
+                if meta_c.get("read_mb") is not None
+                else "OCR Head-to-Head"
+            ),
             THEME["read_soft"],
             THEME["read"],
             THEME["read_hi"],

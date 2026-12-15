@@ -9,25 +9,28 @@
     "asr",
     "snr",
     "ocr",
-    "tts"
+    "tts",
+    "sense"
   ],
   "models_dir": "/content/shobdo/repo/web/models",
-  "elapsed_s": 3635.58,
+  "elapsed_s": 3693.92,
   "environment": {
-    "python": "3.13.16",
+    "python": "3.13.18",
     "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
     "cpu_count": 2,
     "gpu": "Tesla T4"
   },
   "provenance": {
     "registry_path": "/content/shobdo/repo/data/provenance_registry.json",
-    "verified_count": 13,
+    "verified_count": 14,
     "eval_only_ids": [
       "openai/whisper-tiny",
       "openai/whisper-base",
       "openai/whisper-small",
       "facebook/mms-tts-ben"
     ],
+    "sense_cleanroom_baseline": "google/flan-t5-small",
+    "banglat5_blocked_reference_only": true,
     "violations": [],
     "ok": true,
     "sources": {
@@ -95,6 +98,11 @@
         "kind": "eval_only",
         "spdx": "CC-BY-NC-4.0",
         "distillation_ok": false
+      },
+      "google/flan-t5-small": {
+        "kind": "model",
+        "spdx": "Apache-2.0",
+        "distillation_ok": true
       }
     }
   },
@@ -102,6 +110,52 @@
     "asr": {
       "task_name": "asr_head_to_head_pareto",
       "anchor_model": "shobdo_ear_v14_beam8",
+      "ear_kn3_lm": {
+        "lm_artifact": "shobdo-ear-kn3-lm.json.gz",
+        "loaded": true,
+        "lm_schema_version": 2,
+        "lm_disk_mb": 1.32,
+        "lm_gzip_bytes": 1321901,
+        "lm_weight": 0.2,
+        "word_bonus": 0.15,
+        "char_backoff_weight": 0.7,
+        "skip_reason": null,
+        "per_split": {
+          "subakko_bd_test": {
+            "beam8_cer_pct": 7.01,
+            "beam8_wer_pct": 19.13,
+            "kn3_cer_pct": 6.72,
+            "kn3_wer_pct": 17.75,
+            "delta_cer_pp": -0.29,
+            "delta_wer_pp": -1.38,
+            "rescore_ms_per_utt": 3.0685,
+            "p_value_cer": 0.5135,
+            "p_value_wer": 0.001
+          },
+          "indictts_in_test": {
+            "beam8_cer_pct": 4.82,
+            "beam8_wer_pct": 22.86,
+            "kn3_cer_pct": 4.18,
+            "kn3_wer_pct": 21.37,
+            "delta_cer_pp": -0.64,
+            "delta_wer_pp": -1.49,
+            "rescore_ms_per_utt": 3.7824,
+            "p_value_cer": 0.002,
+            "p_value_wer": 0.1469
+          },
+          "fleurs_bn_test": {
+            "beam8_cer_pct": 32.35,
+            "beam8_wer_pct": 63.78,
+            "kn3_cer_pct": 32.09,
+            "kn3_wer_pct": 62.45,
+            "delta_cer_pp": -0.26,
+            "delta_wer_pp": -1.33,
+            "rescore_ms_per_utt": 13.9013,
+            "p_value_cer": 0.2428,
+            "p_value_wer": 0.002
+          }
+        }
+      },
       "splits": {
         "subakko_bd_test": {
           "n": 100,
@@ -116,13 +170,13 @@
               "cer_pct": 7.01,
               "wer_pct": 19.13,
               "exact_pct": 12.0,
-              "cpu_1t_rtf": 0.0343,
-              "encoder_only_cpu_1t_rtf": 0.0319,
-              "cpu_1t_ms_per_utt": 363.61,
+              "cpu_1t_rtf": 0.0326,
+              "encoder_only_cpu_1t_rtf": 0.03,
+              "cpu_1t_ms_per_utt": 344.98,
               "cpu_1t_timing_n": 100,
-              "streaming_chunk_ms": 10.07,
+              "streaming_chunk_ms": 9.48,
               "disk_mb": 23.31,
-              "peak_rss_mb": 1337.87,
+              "peak_rss_mb": 1372.37,
               "param_millions": 20.56,
               "license": "Apache-2.0",
               "is_streaming": true,
@@ -154,13 +208,13 @@
               "cer_pct": 7.38,
               "wer_pct": 19.72,
               "exact_pct": 9.0,
-              "cpu_1t_rtf": 0.0341,
-              "encoder_only_cpu_1t_rtf": 0.0319,
-              "cpu_1t_ms_per_utt": 361.32,
+              "cpu_1t_rtf": 0.0322,
+              "encoder_only_cpu_1t_rtf": 0.03,
+              "cpu_1t_ms_per_utt": 340.68,
               "cpu_1t_timing_n": 100,
-              "streaming_chunk_ms": 10.07,
+              "streaming_chunk_ms": 9.48,
               "disk_mb": 23.31,
-              "peak_rss_mb": 1337.87,
+              "peak_rss_mb": 1372.37,
               "param_millions": 20.56,
               "license": "Apache-2.0",
               "is_streaming": true,
@@ -215,18 +269,18 @@
               "cer_pct": 202.27,
               "wer_pct": 257.35,
               "exact_pct": 0.0,
-              "cpu_1t_rtf": 0.3884,
-              "cpu_1t_ms_per_utt": 4069.76,
+              "cpu_1t_rtf": 0.3758,
+              "cpu_1t_ms_per_utt": 3938.07,
               "cpu_1t_timing_n": 20,
               "streaming_chunk_ms": null,
               "disk_mb": 151.06,
-              "peak_rss_mb": 2500.02,
+              "peak_rss_mb": 2516.02,
               "param_millions": 37.76,
               "license": "Apache-2.0",
               "is_streaming": false,
               "accuracy_device": "cuda",
               "size_ratio_vs_shobdo": 6.48,
-              "cpu_speedup_vs_shobdo": 11.32,
+              "cpu_speedup_vs_shobdo": 11.53,
               "pareto_dominated_by_shobdo": true,
               "paired_vs_shobdo_beam8": {
                 "cer": {
@@ -275,18 +329,18 @@
               "cer_pct": 161.12,
               "wer_pct": 197.04,
               "exact_pct": 0.0,
-              "cpu_1t_rtf": 0.565,
-              "cpu_1t_ms_per_utt": 5887.8,
+              "cpu_1t_rtf": 0.5378,
+              "cpu_1t_ms_per_utt": 5604.85,
               "cpu_1t_timing_n": 17,
               "streaming_chunk_ms": null,
               "disk_mb": 290.4,
-              "peak_rss_mb": 2677.45,
+              "peak_rss_mb": 2679.24,
               "param_millions": 72.59,
               "license": "Apache-2.0",
               "is_streaming": false,
               "accuracy_device": "cuda",
               "size_ratio_vs_shobdo": 12.46,
-              "cpu_speedup_vs_shobdo": 16.47,
+              "cpu_speedup_vs_shobdo": 16.5,
               "pareto_dominated_by_shobdo": true,
               "paired_vs_shobdo_beam8": {
                 "cer": {
@@ -335,18 +389,18 @@
               "cer_pct": 137.63,
               "wer_pct": 130.82,
               "exact_pct": 0.0,
-              "cpu_1t_rtf": 3.4763,
-              "cpu_1t_ms_per_utt": 43077.7,
+              "cpu_1t_rtf": 3.3233,
+              "cpu_1t_ms_per_utt": 41181.97,
               "cpu_1t_timing_n": 3,
               "streaming_chunk_ms": null,
               "disk_mb": 967.0,
-              "peak_rss_mb": 3400.77,
+              "peak_rss_mb": 3627.36,
               "param_millions": 241.73,
               "license": "Apache-2.0",
               "is_streaming": false,
               "accuracy_device": "cuda",
               "size_ratio_vs_shobdo": 41.48,
-              "cpu_speedup_vs_shobdo": 101.35,
+              "cpu_speedup_vs_shobdo": 101.94,
               "pareto_dominated_by_shobdo": true,
               "paired_vs_shobdo_beam8": {
                 "cer": {
@@ -395,18 +449,18 @@
               "cer_pct": 19.56,
               "wer_pct": 43.98,
               "exact_pct": 1.0,
-              "cpu_1t_rtf": 2.6506,
-              "cpu_1t_ms_per_utt": 32845.24,
+              "cpu_1t_rtf": 2.5178,
+              "cpu_1t_ms_per_utt": 31199.86,
               "cpu_1t_timing_n": 3,
               "streaming_chunk_ms": null,
               "disk_mb": 967.0,
-              "peak_rss_mb": 3373.33,
+              "peak_rss_mb": 3557.37,
               "param_millions": 241.73,
               "license": "MIT",
               "is_streaming": false,
               "accuracy_device": "cuda",
               "size_ratio_vs_shobdo": 41.48,
-              "cpu_speedup_vs_shobdo": 77.28,
+              "cpu_speedup_vs_shobdo": 77.23,
               "pareto_dominated_by_shobdo": true,
               "paired_vs_shobdo_beam8": {
                 "cer": {
@@ -455,18 +509,18 @@
               "cer_pct": 53.9,
               "wer_pct": 111.83,
               "exact_pct": 0.0,
-              "cpu_1t_rtf": 3.6272,
-              "cpu_1t_ms_per_utt": 44947.15,
+              "cpu_1t_rtf": 3.4407,
+              "cpu_1t_ms_per_utt": 42636.02,
               "cpu_1t_timing_n": 3,
               "streaming_chunk_ms": null,
               "disk_mb": 1617.82,
-              "peak_rss_mb": 5650.86,
+              "peak_rss_mb": 5816.42,
               "param_millions": 808.88,
               "license": "MIT",
               "is_streaming": false,
               "accuracy_device": "cuda",
               "size_ratio_vs_shobdo": 69.4,
-              "cpu_speedup_vs_shobdo": 105.75,
+              "cpu_speedup_vs_shobdo": 105.54,
               "pareto_dominated_by_shobdo": true,
               "paired_vs_shobdo_beam8": {
                 "cer": {
@@ -508,6 +562,80 @@
               ]
             }
           },
+          "ear_kn3_lm": {
+            "model_id": "shobdo_ear_v14_beam8_kn3_lm",
+            "display_name": "Shobdo Ear v1.4 INT8 (Beam-8 + KN3 LM, 320ms Streaming)",
+            "source_id": "shobdo-ear-fc22-int8.onnx + shobdo-ear-kn3-lm.json.gz",
+            "lm_artifact": "shobdo-ear-kn3-lm.json.gz",
+            "lm_schema_version": 2,
+            "lm_gzip_bytes": 1321901,
+            "lm_disk_mb": 1.32,
+            "lm_weight": 0.2,
+            "word_bonus": 0.15,
+            "char_backoff_weight": 0.7,
+            "status": "ok",
+            "n": 100,
+            "cer_pct": 6.72,
+            "wer_pct": 17.75,
+            "exact_pct": 20.0,
+            "delta_cer_vs_beam8_pp": -0.29,
+            "delta_wer_vs_beam8_pp": -1.38,
+            "cpu_1t_rtf": 0.0329,
+            "rescore_ms_per_utt": 3.0685,
+            "cpu_1t_ms_per_utt": 348.04,
+            "cpu_1t_timing_n": 100,
+            "streaming_chunk_ms": 9.48,
+            "disk_mb": 24.63,
+            "peak_rss_mb": 1372.37,
+            "param_millions": 20.56,
+            "license": "Apache-2.0",
+            "is_streaming": true,
+            "accuracy_device": "cpu",
+            "size_ratio_vs_shobdo": 1.06,
+            "cpu_speedup_vs_shobdo": 1.01,
+            "pareto_dominated_by_shobdo": false,
+            "paired_vs_shobdo_beam8": {
+              "cer": {
+                "n": 100,
+                "mean_a": 7.3583,
+                "mean_b": 7.5111,
+                "diff_mean": -0.1528,
+                "ci_low": -0.5547,
+                "ci_high": 0.3239,
+                "p_value": 0.5135,
+                "direction": "shobdo_minus_baseline_negative_is_better",
+                "n_resamples": 1000
+              },
+              "wer": {
+                "n": 100,
+                "mean_a": 17.607,
+                "mean_b": 19.1244,
+                "diff_mean": -1.5174,
+                "ci_low": -2.2588,
+                "ci_high": -0.726,
+                "p_value": 0.001,
+                "direction": "shobdo_minus_baseline_negative_is_better",
+                "n_resamples": 1000
+              }
+            },
+            "examples": [
+              {
+                "ref": "ঊনিশ শতকে সুতিবস্ত্রের প্রধানত বিলাতি থান কাপড়ের ব্যবসাকেন্দ্র হিসেবে পানাম নগরের অভ্যুদয়ের ফলে সোনারগাঁও বাণিজ্য ক্ষেত্রে কিছুটা প্রাধান্য লাভ করে",
+                "beam8": "শত সবস্ত্রের প্রধানত বিলাতি থাকাপুর পড়েের ব্যবসা কেন্দ্র হিসেবে পানাম নগরের ও্যুদয়ের ফলে সোনারগাঁও বাণিজ্য ক্ষেত্রে কিছুটা প্রাধান্য লাভ করে",
+                "kn3_lm": "শতবস্ত্রের প্রধানত বিলাতি থাকাপুর পড়েের ব্যবসা কেন্দ্র হিসেবে পানাম নগরের ও্যুদয়ের ফলে সোনারগাঁও বাণিজ্য ক্ষেত্রে কিছুটা প্রাধান্য লাভ করে"
+              },
+              {
+                "ref": "রোগ যদি ধরতে চাও রোগীর ইতিহাস জেনে নাও তাতে কিছু তথ্য নাও সেই মত পথ্য দাও ডাক্তার কি করে জানব স্যার রোগী কোন কথাই বলে না",
+                "beam8": "রোগ যদি ধরতে চাও রোগীর ইতিহাস জেনে নাও তাতে কিছু তথ্য নাও সেই মত পথ্য দাও ডাক্তার কি করে জানব স্যার হ রোগগী কোন কথাই বলে না",
+                "kn3_lm": "রোগ যদি ধরতে চাও রোগীর ইতিহাস জেনে নাও তাতে কিছু তথ্য নাও সেই মত পথ্য দাও ডাক্তার কি করে জানব স্যার হ রোগগী কোন কথাই বলে না"
+              },
+              {
+                "ref": "‘আমাদের রেডিও কি আর শোনার উপায় আছে এই নাও বাবার পঁচিশ টাকা দলের প্রধান এমন ভাব করল যে সে খুবই অপমানিত হয়েছে মুখ বেঁকিয়ে বলল স্যার বুঝি ভিক্ষা দিচ্ছেন",
+                "beam8": "আমাদের রেড আমাদের রেডিম কি আর শোের উপায় আছে এই নাও আবারবারঁচ প্রতিষ্ঠান দলের প্রধান এমন ভাব করল যে খুবইবভানিত হয়েছে ম মুখ বেঁকিয়েন বলল্যার বুঝি ভিক্ষা দিচ্ছেন",
+                "kn3_lm": "আমাদের রেড আমাদের রেডিম কি আর শোের উপায় আছে এই নাও আবারবারঁচ প্রতিষ্ঠান দলের প্রধান এমন ভাব করল যে খুবইবভানিত হয়েছে ম মুখ বেঁকিয়েন বলল্যার বুঝি ভিক্ষা দিচ্ছেন"
+              }
+            ]
+          },
           "pareto_frontier": {
             "minimize_keys": [
               "disk_mb",
@@ -528,6 +656,28 @@
               "whisper_large_v3_turbo"
             ],
             "hypervolume_normalized": 1.0
+          },
+          "pareto_frontier_with_kn3_lm": {
+            "minimize_keys": [
+              "disk_mb",
+              "cpu_1t_rtf",
+              "cer_pct"
+            ],
+            "point_count": 8,
+            "frontier_count": 3,
+            "frontier_ids": [
+              "shobdo_ear_v14_beam8",
+              "shobdo_ear_v14_greedy",
+              "shobdo_ear_v14_beam8_kn3_lm"
+            ],
+            "dominated_ids": [
+              "whisper_tiny",
+              "whisper_base",
+              "whisper_small",
+              "bangla_asr",
+              "whisper_large_v3_turbo"
+            ],
+            "hypervolume_normalized": 0.999998
           }
         },
         "indictts_in_test": {
@@ -540,16 +690,16 @@
               "source_id": "shobdo-ear-fc22-int8.onnx",
               "status": "ok",
               "n": 100,
-              "cer_pct": 4.8,
+              "cer_pct": 4.82,
               "wer_pct": 22.86,
               "exact_pct": 14.0,
-              "cpu_1t_rtf": 0.0361,
-              "encoder_only_cpu_1t_rtf": 0.0336,
-              "cpu_1t_ms_per_utt": 218.51,
+              "cpu_1t_rtf": 0.0354,
+              "encoder_only_cpu_1t_rtf": 0.0327,
+              "cpu_1t_ms_per_utt": 213.82,
               "cpu_1t_timing_n": 100,
-              "streaming_chunk_ms": 10.55,
+              "streaming_chunk_ms": 10.25,
               "disk_mb": 23.31,
-              "peak_rss_mb": 1337.88,
+              "peak_rss_mb": 1372.37,
               "param_millions": 20.56,
               "license": "Apache-2.0",
               "is_streaming": true,
@@ -581,13 +731,13 @@
               "cer_pct": 5.04,
               "wer_pct": 23.76,
               "exact_pct": 13.0,
-              "cpu_1t_rtf": 0.0359,
-              "encoder_only_cpu_1t_rtf": 0.0336,
-              "cpu_1t_ms_per_utt": 217.19,
+              "cpu_1t_rtf": 0.035,
+              "encoder_only_cpu_1t_rtf": 0.0327,
+              "cpu_1t_ms_per_utt": 211.52,
               "cpu_1t_timing_n": 100,
-              "streaming_chunk_ms": 10.55,
+              "streaming_chunk_ms": 10.25,
               "disk_mb": 23.31,
-              "peak_rss_mb": 1337.88,
+              "peak_rss_mb": 1372.37,
               "param_millions": 20.56,
               "license": "Apache-2.0",
               "is_streaming": true,
@@ -598,12 +748,12 @@
               "paired_vs_shobdo_beam8": {
                 "cer": {
                   "n": 100,
-                  "mean_a": 4.7758,
+                  "mean_a": 4.8061,
                   "mean_b": 5.0307,
-                  "diff_mean": -0.2549,
-                  "ci_low": -0.549,
-                  "ci_high": 0.0006,
-                  "p_value": 0.0639,
+                  "diff_mean": -0.2246,
+                  "ci_low": -0.5246,
+                  "ci_high": 0.0391,
+                  "p_value": 0.1239,
                   "direction": "shobdo_minus_baseline_negative_is_better",
                   "n_resamples": 1000
                 },
@@ -642,25 +792,25 @@
               "cer_pct": 122.18,
               "wer_pct": 172.96,
               "exact_pct": 0.0,
-              "cpu_1t_rtf": 0.2003,
-              "cpu_1t_ms_per_utt": 1351.57,
+              "cpu_1t_rtf": 0.192,
+              "cpu_1t_ms_per_utt": 1295.38,
               "cpu_1t_timing_n": 20,
               "streaming_chunk_ms": null,
               "disk_mb": 151.06,
-              "peak_rss_mb": 2535.47,
+              "peak_rss_mb": 2551.48,
               "param_millions": 37.76,
               "license": "Apache-2.0",
               "is_streaming": false,
               "accuracy_device": "cuda",
               "size_ratio_vs_shobdo": 6.48,
-              "cpu_speedup_vs_shobdo": 5.55,
+              "cpu_speedup_vs_shobdo": 5.42,
               "pareto_dominated_by_shobdo": true,
               "paired_vs_shobdo_beam8": {
                 "cer": {
                   "n": 100,
-                  "mean_a": 4.7758,
+                  "mean_a": 4.8061,
                   "mean_b": 126.8284,
-                  "diff_mean": -122.0526,
+                  "diff_mean": -122.0223,
                   "ci_low": -147.7585,
                   "ci_high": -104.7608,
                   "p_value": 0.001,
@@ -702,27 +852,27 @@
               "cer_pct": 137.61,
               "wer_pct": 163.02,
               "exact_pct": 0.0,
-              "cpu_1t_rtf": 0.3975,
-              "cpu_1t_ms_per_utt": 2681.91,
+              "cpu_1t_rtf": 0.385,
+              "cpu_1t_ms_per_utt": 2598.03,
               "cpu_1t_timing_n": 20,
               "streaming_chunk_ms": null,
               "disk_mb": 290.4,
-              "peak_rss_mb": 2677.45,
+              "peak_rss_mb": 2680.32,
               "param_millions": 72.59,
               "license": "Apache-2.0",
               "is_streaming": false,
               "accuracy_device": "cuda",
               "size_ratio_vs_shobdo": 12.46,
-              "cpu_speedup_vs_shobdo": 11.01,
+              "cpu_speedup_vs_shobdo": 10.88,
               "pareto_dominated_by_shobdo": true,
               "paired_vs_shobdo_beam8": {
                 "cer": {
                   "n": 100,
-                  "mean_a": 4.7758,
+                  "mean_a": 4.8061,
                   "mean_b": 137.5697,
-                  "diff_mean": -132.7939,
-                  "ci_low": -193.212,
-                  "ci_high": -101.6573,
+                  "diff_mean": -132.7636,
+                  "ci_low": -193.1832,
+                  "ci_high": -101.6263,
                   "p_value": 0.001,
                   "direction": "shobdo_minus_baseline_negative_is_better",
                   "n_resamples": 1000
@@ -762,27 +912,27 @@
               "cer_pct": 160.93,
               "wer_pct": 141.05,
               "exact_pct": 0.0,
-              "cpu_1t_rtf": 1.7305,
-              "cpu_1t_ms_per_utt": 12952.49,
-              "cpu_1t_timing_n": 7,
+              "cpu_1t_rtf": 1.6216,
+              "cpu_1t_ms_per_utt": 11721.42,
+              "cpu_1t_timing_n": 8,
               "streaming_chunk_ms": null,
               "disk_mb": 967.0,
-              "peak_rss_mb": 3462.16,
+              "peak_rss_mb": 3627.36,
               "param_millions": 241.73,
               "license": "Apache-2.0",
               "is_streaming": false,
               "accuracy_device": "cuda",
               "size_ratio_vs_shobdo": 41.48,
-              "cpu_speedup_vs_shobdo": 47.94,
+              "cpu_speedup_vs_shobdo": 45.81,
               "pareto_dominated_by_shobdo": true,
               "paired_vs_shobdo_beam8": {
                 "cer": {
                   "n": 100,
-                  "mean_a": 4.7758,
+                  "mean_a": 4.8061,
                   "mean_b": 164.4153,
-                  "diff_mean": -159.6396,
-                  "ci_low": -179.8615,
-                  "ci_high": -140.6393,
+                  "diff_mean": -159.6093,
+                  "ci_low": -179.8083,
+                  "ci_high": -140.5787,
                   "p_value": 0.001,
                   "direction": "shobdo_minus_baseline_negative_is_better",
                   "n_resamples": 1000
@@ -822,27 +972,27 @@
               "cer_pct": 9.02,
               "wer_pct": 41.35,
               "exact_pct": 2.0,
-              "cpu_1t_rtf": 3.1568,
-              "cpu_1t_ms_per_utt": 24590.87,
+              "cpu_1t_rtf": 2.969,
+              "cpu_1t_ms_per_utt": 23127.78,
               "cpu_1t_timing_n": 4,
               "streaming_chunk_ms": null,
               "disk_mb": 967.0,
-              "peak_rss_mb": 3373.33,
+              "peak_rss_mb": 3605.58,
               "param_millions": 241.73,
               "license": "MIT",
               "is_streaming": false,
               "accuracy_device": "cuda",
               "size_ratio_vs_shobdo": 41.48,
-              "cpu_speedup_vs_shobdo": 87.45,
+              "cpu_speedup_vs_shobdo": 83.87,
               "pareto_dominated_by_shobdo": true,
               "paired_vs_shobdo_beam8": {
                 "cer": {
                   "n": 100,
-                  "mean_a": 4.7758,
+                  "mean_a": 4.8061,
                   "mean_b": 9.0893,
-                  "diff_mean": -4.3135,
-                  "ci_low": -5.6856,
-                  "ci_high": -2.856,
+                  "diff_mean": -4.2832,
+                  "ci_low": -5.6578,
+                  "ci_high": -2.844,
                   "p_value": 0.001,
                   "direction": "shobdo_minus_baseline_negative_is_better",
                   "n_resamples": 1000
@@ -882,27 +1032,27 @@
               "cer_pct": 59.84,
               "wer_pct": 100.99,
               "exact_pct": 0.0,
-              "cpu_1t_rtf": 4.5631,
-              "cpu_1t_ms_per_utt": 37294.65,
+              "cpu_1t_rtf": 4.3127,
+              "cpu_1t_ms_per_utt": 35248.47,
               "cpu_1t_timing_n": 3,
               "streaming_chunk_ms": null,
               "disk_mb": 1617.82,
-              "peak_rss_mb": 5650.86,
+              "peak_rss_mb": 5816.42,
               "param_millions": 808.88,
               "license": "MIT",
               "is_streaming": false,
               "accuracy_device": "cuda",
               "size_ratio_vs_shobdo": 69.4,
-              "cpu_speedup_vs_shobdo": 126.4,
+              "cpu_speedup_vs_shobdo": 121.83,
               "pareto_dominated_by_shobdo": true,
               "paired_vs_shobdo_beam8": {
                 "cer": {
                   "n": 100,
-                  "mean_a": 4.7758,
+                  "mean_a": 4.8061,
                   "mean_b": 61.4812,
-                  "diff_mean": -56.7054,
-                  "ci_low": -70.2021,
-                  "ci_high": -44.5289,
+                  "diff_mean": -56.6751,
+                  "ci_low": -70.1718,
+                  "ci_high": -44.4683,
                   "p_value": 0.001,
                   "direction": "shobdo_minus_baseline_negative_is_better",
                   "n_resamples": 1000
@@ -935,6 +1085,80 @@
               ]
             }
           },
+          "ear_kn3_lm": {
+            "model_id": "shobdo_ear_v14_beam8_kn3_lm",
+            "display_name": "Shobdo Ear v1.4 INT8 (Beam-8 + KN3 LM, 320ms Streaming)",
+            "source_id": "shobdo-ear-fc22-int8.onnx + shobdo-ear-kn3-lm.json.gz",
+            "lm_artifact": "shobdo-ear-kn3-lm.json.gz",
+            "lm_schema_version": 2,
+            "lm_gzip_bytes": 1321901,
+            "lm_disk_mb": 1.32,
+            "lm_weight": 0.2,
+            "word_bonus": 0.15,
+            "char_backoff_weight": 0.7,
+            "status": "ok",
+            "n": 100,
+            "cer_pct": 4.18,
+            "wer_pct": 21.37,
+            "exact_pct": 17.0,
+            "delta_cer_vs_beam8_pp": -0.64,
+            "delta_wer_vs_beam8_pp": -1.49,
+            "cpu_1t_rtf": 0.036,
+            "rescore_ms_per_utt": 3.7824,
+            "cpu_1t_ms_per_utt": 217.61,
+            "cpu_1t_timing_n": 100,
+            "streaming_chunk_ms": 10.25,
+            "disk_mb": 24.63,
+            "peak_rss_mb": 1372.37,
+            "param_millions": 20.56,
+            "license": "Apache-2.0",
+            "is_streaming": true,
+            "accuracy_device": "cpu",
+            "size_ratio_vs_shobdo": 1.06,
+            "cpu_speedup_vs_shobdo": 1.02,
+            "pareto_dominated_by_shobdo": false,
+            "paired_vs_shobdo_beam8": {
+              "cer": {
+                "n": 100,
+                "mean_a": 4.1763,
+                "mean_b": 4.8061,
+                "diff_mean": -0.6298,
+                "ci_low": -1.0514,
+                "ci_high": -0.2474,
+                "p_value": 0.002,
+                "direction": "shobdo_minus_baseline_negative_is_better",
+                "n_resamples": 1000
+              },
+              "wer": {
+                "n": 100,
+                "mean_a": 21.8071,
+                "mean_b": 23.1736,
+                "diff_mean": -1.3666,
+                "ci_low": -3.0896,
+                "ci_high": 0.5854,
+                "p_value": 0.1469,
+                "direction": "shobdo_minus_baseline_negative_is_better",
+                "n_resamples": 1000
+              }
+            },
+            "examples": [
+              {
+                "ref": "শিল্পাঞ্চলে ঢোকার মুখে, স্ন্যাক্সবারে খাবার কিনছিলেন, বহুজাতিক তথ্যপ্রযুক্তি সংস্থার কর্মী, শুভময় বন্দ্যোপাধ্যায়",
+                "beam8": "শিল্পাঞ্চলে ঢোকার মুখে, স্ন্যাক্সবারে খাবার কিনছিলেন, বহুজাতিক তথ্যপ্রযুক্তিস সংস্থার কর্মী,সুভময় বন্দ্যোপাধ্যায়",
+                "kn3_lm": "শিল্পাঞ্চলে ঢোকার মুখে, স্ন্যাক্সবারে খাবার কিনছিলেন, বহুজাতিক তথ্যপ্রযুক্তিস সংস্থার কর্মী,সুভময় বন্দ্যোপাধ্যায়"
+              },
+              {
+                "ref": "শুক্রবারে এয়ারলাইন্স ট্রফি, মহমেডান, পিয়ারলেস, দুর্গাপুর, জর্জ টেলিগ্রাফ, টালিগঞ্জ অগ্রগামী, বার্নপুর",
+                "beam8": "শুক্রবারে এয়ারলায়েন্স ট্রফি,মহম্যাডন, পিয়ারলেস, দুাপুর,জর্জ টেলিগ্রাফ, টালিগঞ্জ অগ্রোগামী,বানপুর",
+                "kn3_lm": "শুক্রবারে এয়ারলায়েন্স ট্রফি,মহম্যাডন, পিয়ারলেস, দুর্গাপুর,জর্জ টেলিগ্রাফ, টালিগঞ্জঅগ্রোগামী,বানপুর"
+              },
+              {
+                "ref": "কম, আশ্চর্যের নয়, উলুন গাব্বার পর থেকে, সৌরভের সেঞ্চুরির খরা চলা",
+                "beam8": "কম আশ্চর্যের নয়, উলুন গাব্বরার পর থেকে,সৌরভের সেঞ্চুুরির খরা চলা",
+                "kn3_lm": "কম আশ্চর্যের নয়, উলুন গাব্বরার পর থেকে,সৌরভের সেঞ্চুরির খরা চলা"
+              }
+            ]
+          },
           "pareto_frontier": {
             "minimize_keys": [
               "disk_mb",
@@ -955,6 +1179,28 @@
               "whisper_large_v3_turbo"
             ],
             "hypervolume_normalized": 1.0
+          },
+          "pareto_frontier_with_kn3_lm": {
+            "minimize_keys": [
+              "disk_mb",
+              "cpu_1t_rtf",
+              "cer_pct"
+            ],
+            "point_count": 8,
+            "frontier_count": 3,
+            "frontier_ids": [
+              "shobdo_ear_v14_beam8",
+              "shobdo_ear_v14_greedy",
+              "shobdo_ear_v14_beam8_kn3_lm"
+            ],
+            "dominated_ids": [
+              "whisper_tiny",
+              "whisper_base",
+              "whisper_small",
+              "bangla_asr",
+              "whisper_large_v3_turbo"
+            ],
+            "hypervolume_normalized": 0.999996
           }
         },
         "fleurs_bn_test": {
@@ -970,13 +1216,13 @@
               "cer_pct": 32.35,
               "wer_pct": 63.78,
               "exact_pct": 0.0,
-              "cpu_1t_rtf": 0.0345,
-              "encoder_only_cpu_1t_rtf": 0.0316,
-              "cpu_1t_ms_per_utt": 390.82,
+              "cpu_1t_rtf": 0.0313,
+              "encoder_only_cpu_1t_rtf": 0.0284,
+              "cpu_1t_ms_per_utt": 353.67,
               "cpu_1t_timing_n": 100,
-              "streaming_chunk_ms": 9.99,
+              "streaming_chunk_ms": 8.97,
               "disk_mb": 23.31,
-              "peak_rss_mb": 1339.13,
+              "peak_rss_mb": 1372.64,
               "param_millions": 20.56,
               "license": "Apache-2.0",
               "is_streaming": true,
@@ -1008,19 +1254,19 @@
               "cer_pct": 33.09,
               "wer_pct": 64.35,
               "exact_pct": 0.0,
-              "cpu_1t_rtf": 0.0338,
-              "encoder_only_cpu_1t_rtf": 0.0316,
-              "cpu_1t_ms_per_utt": 382.55,
+              "cpu_1t_rtf": 0.0304,
+              "encoder_only_cpu_1t_rtf": 0.0284,
+              "cpu_1t_ms_per_utt": 344.31,
               "cpu_1t_timing_n": 100,
-              "streaming_chunk_ms": 9.99,
+              "streaming_chunk_ms": 8.97,
               "disk_mb": 23.31,
-              "peak_rss_mb": 1339.13,
+              "peak_rss_mb": 1372.64,
               "param_millions": 20.56,
               "license": "Apache-2.0",
               "is_streaming": true,
               "accuracy_device": "cpu",
               "size_ratio_vs_shobdo": 1.0,
-              "cpu_speedup_vs_shobdo": 0.98,
+              "cpu_speedup_vs_shobdo": 0.97,
               "pareto_dominated_by_shobdo": false,
               "paired_vs_shobdo_beam8": {
                 "cer": {
@@ -1069,18 +1315,18 @@
               "cer_pct": 150.32,
               "wer_pct": 251.96,
               "exact_pct": 0.0,
-              "cpu_1t_rtf": 0.2824,
-              "cpu_1t_ms_per_utt": 3422.15,
+              "cpu_1t_rtf": 0.2737,
+              "cpu_1t_ms_per_utt": 3317.02,
               "cpu_1t_timing_n": 20,
               "streaming_chunk_ms": null,
               "disk_mb": 151.06,
-              "peak_rss_mb": 2535.49,
+              "peak_rss_mb": 2551.49,
               "param_millions": 37.76,
               "license": "Apache-2.0",
               "is_streaming": false,
               "accuracy_device": "cuda",
               "size_ratio_vs_shobdo": 6.48,
-              "cpu_speedup_vs_shobdo": 8.19,
+              "cpu_speedup_vs_shobdo": 8.74,
               "pareto_dominated_by_shobdo": true,
               "paired_vs_shobdo_beam8": {
                 "cer": {
@@ -1129,18 +1375,18 @@
               "cer_pct": 164.07,
               "wer_pct": 205.69,
               "exact_pct": 0.0,
-              "cpu_1t_rtf": 0.4729,
-              "cpu_1t_ms_per_utt": 5693.92,
+              "cpu_1t_rtf": 0.4418,
+              "cpu_1t_ms_per_utt": 5319.5,
               "cpu_1t_timing_n": 18,
               "streaming_chunk_ms": null,
               "disk_mb": 290.4,
-              "peak_rss_mb": 2678.62,
+              "peak_rss_mb": 2681.24,
               "param_millions": 72.59,
               "license": "Apache-2.0",
               "is_streaming": false,
               "accuracy_device": "cuda",
               "size_ratio_vs_shobdo": 12.46,
-              "cpu_speedup_vs_shobdo": 13.71,
+              "cpu_speedup_vs_shobdo": 14.12,
               "pareto_dominated_by_shobdo": true,
               "paired_vs_shobdo_beam8": {
                 "cer": {
@@ -1189,18 +1435,18 @@
               "cer_pct": 164.7,
               "wer_pct": 120.29,
               "exact_pct": 0.0,
-              "cpu_1t_rtf": 3.6225,
-              "cpu_1t_ms_per_utt": 42672.8,
+              "cpu_1t_rtf": 3.4275,
+              "cpu_1t_ms_per_utt": 40375.53,
               "cpu_1t_timing_n": 3,
               "streaming_chunk_ms": null,
               "disk_mb": 967.0,
-              "peak_rss_mb": 3462.16,
+              "peak_rss_mb": 3627.36,
               "param_millions": 241.73,
               "license": "Apache-2.0",
               "is_streaming": false,
               "accuracy_device": "cuda",
               "size_ratio_vs_shobdo": 41.48,
-              "cpu_speedup_vs_shobdo": 105.0,
+              "cpu_speedup_vs_shobdo": 109.5,
               "pareto_dominated_by_shobdo": true,
               "paired_vs_shobdo_beam8": {
                 "cer": {
@@ -1249,18 +1495,18 @@
               "cer_pct": 9.11,
               "wer_pct": 29.71,
               "exact_pct": 1.0,
-              "cpu_1t_rtf": 2.4084,
-              "cpu_1t_ms_per_utt": 27636.02,
+              "cpu_1t_rtf": 2.2584,
+              "cpu_1t_ms_per_utt": 25914.86,
               "cpu_1t_timing_n": 4,
               "streaming_chunk_ms": null,
               "disk_mb": 967.0,
-              "peak_rss_mb": 3373.33,
+              "peak_rss_mb": 3605.58,
               "param_millions": 241.73,
               "license": "MIT",
               "is_streaming": false,
               "accuracy_device": "cuda",
               "size_ratio_vs_shobdo": 41.48,
-              "cpu_speedup_vs_shobdo": 69.81,
+              "cpu_speedup_vs_shobdo": 72.15,
               "pareto_dominated_by_shobdo": false,
               "paired_vs_shobdo_beam8": {
                 "cer": {
@@ -1309,18 +1555,18 @@
               "cer_pct": 51.92,
               "wer_pct": 90.64,
               "exact_pct": 0.0,
-              "cpu_1t_rtf": 3.664,
-              "cpu_1t_ms_per_utt": 43162.5,
+              "cpu_1t_rtf": 3.5558,
+              "cpu_1t_ms_per_utt": 41886.78,
               "cpu_1t_timing_n": 3,
               "streaming_chunk_ms": null,
               "disk_mb": 1617.82,
-              "peak_rss_mb": 5650.86,
+              "peak_rss_mb": 5816.42,
               "param_millions": 808.88,
               "license": "MIT",
               "is_streaming": false,
               "accuracy_device": "cuda",
               "size_ratio_vs_shobdo": 69.4,
-              "cpu_speedup_vs_shobdo": 106.2,
+              "cpu_speedup_vs_shobdo": 113.6,
               "pareto_dominated_by_shobdo": true,
               "paired_vs_shobdo_beam8": {
                 "cer": {
@@ -1362,6 +1608,80 @@
               ]
             }
           },
+          "ear_kn3_lm": {
+            "model_id": "shobdo_ear_v14_beam8_kn3_lm",
+            "display_name": "Shobdo Ear v1.4 INT8 (Beam-8 + KN3 LM, 320ms Streaming)",
+            "source_id": "shobdo-ear-fc22-int8.onnx + shobdo-ear-kn3-lm.json.gz",
+            "lm_artifact": "shobdo-ear-kn3-lm.json.gz",
+            "lm_schema_version": 2,
+            "lm_gzip_bytes": 1321901,
+            "lm_disk_mb": 1.32,
+            "lm_weight": 0.2,
+            "word_bonus": 0.15,
+            "char_backoff_weight": 0.7,
+            "status": "ok",
+            "n": 100,
+            "cer_pct": 32.09,
+            "wer_pct": 62.45,
+            "exact_pct": 0.0,
+            "delta_cer_vs_beam8_pp": -0.26,
+            "delta_wer_vs_beam8_pp": -1.33,
+            "cpu_1t_rtf": 0.0325,
+            "rescore_ms_per_utt": 13.9013,
+            "cpu_1t_ms_per_utt": 367.57,
+            "cpu_1t_timing_n": 100,
+            "streaming_chunk_ms": 8.97,
+            "disk_mb": 24.63,
+            "peak_rss_mb": 1372.64,
+            "param_millions": 20.56,
+            "license": "Apache-2.0",
+            "is_streaming": true,
+            "accuracy_device": "cpu",
+            "size_ratio_vs_shobdo": 1.06,
+            "cpu_speedup_vs_shobdo": 1.04,
+            "pareto_dominated_by_shobdo": false,
+            "paired_vs_shobdo_beam8": {
+              "cer": {
+                "n": 100,
+                "mean_a": 32.3182,
+                "mean_b": 32.6023,
+                "diff_mean": -0.2842,
+                "ci_low": -0.7738,
+                "ci_high": 0.1683,
+                "p_value": 0.2428,
+                "direction": "shobdo_minus_baseline_negative_is_better",
+                "n_resamples": 1000
+              },
+              "wer": {
+                "n": 100,
+                "mean_a": 62.9208,
+                "mean_b": 64.484,
+                "diff_mean": -1.5631,
+                "ci_low": -2.5287,
+                "ci_high": -0.5592,
+                "p_value": 0.002,
+                "direction": "shobdo_minus_baseline_negative_is_better",
+                "n_resamples": 1000
+              }
+            },
+            "examples": [
+              {
+                "ref": "একজন শুধুমাত্র আশ্চর্য হতে পারে এই ভেবে যে যখন নতুন কিছু আসে তখন কী-বোর্ড কীরকম হবে",
+                "beam8": "তোমাত্র আস করতে পারে এই নেবেে যখন নতুন কিছু আস তখনরকমভাবে",
+                "kn3_lm": "তোমাত্র আস করতে পারে এই নেবেে যখন নতুন কিছু আসে তখনরকমভাবে"
+              },
+              {
+                "ref": "হাইতিয়ান ইনস্টিটিউট ফর জাস্টিস অ্যান্ড ডেমোক্রেসি এর স্বতন্ত্র সমীক্ষাতে উল্লেখ করা হয়েছে যে নেপালি জাতিসংঘের শান্তিরক্ষা বাহিনী অজান্তেই হাইতিতে এই রোগটি নিয়ে এসেছিল",
+                "beam8": "হাইিয়ান স্টিটিউট ফ জািজ অ্যান্ডডেমোক্রেস এর শ সমীক্ষাতে উল্লেখ করা হয়েছে যেপাল জাতিসংঘের শান্তি রক্ষা বাহিনী অজাই হাইকটে এই রোগটি নিয়েছিল",
+                "kn3_lm": "হাইিয়ান স্টিটিউট ফ জািজ অ্যান্ডডেমোক্রেস এর শ সমীক্ষাতে উল্লেখ করা হয়েছে যেপাল জাতিসংঘের শান্তি রক্ষা বাহিনী অজাই হাইকটে এই রোগটি নিয়েছিল"
+              },
+              {
+                "ref": "দুটি পয়েন্টের মাঝে দুজন ড্রাইভার এবং তাদের যানের মধ্যে যে চলন ও কথাবার্তা চলে সেই বিদ্যাকেই ট্রাফিক ফ্লো বলে",
+                "beam8": "পুঁটি পয়েন্টের মাঝে দুজন রাই বা এবং তাদেরদের জানের মধ্যে যে চল ও কথাবার্ তা চলে সেই বিদ্যাকে ট্রাফিক্লাো বলে",
+                "kn3_lm": "পুঁটি পয়েন্টের মাঝে দুজন রাই বা এবং তাদেরদের জানের মধ্যে যে চল ও কথাবার্তা চলে সেই বিদ্যাকে ট্রাফিক্লাো বলে"
+              }
+            ]
+          },
           "pareto_frontier": {
             "minimize_keys": [
               "disk_mb",
@@ -1381,7 +1701,29 @@
               "whisper_small",
               "whisper_large_v3_turbo"
             ],
-            "hypervolume_normalized": 0.871719
+            "hypervolume_normalized": 0.873068
+          },
+          "pareto_frontier_with_kn3_lm": {
+            "minimize_keys": [
+              "disk_mb",
+              "cpu_1t_rtf",
+              "cer_pct"
+            ],
+            "point_count": 8,
+            "frontier_count": 4,
+            "frontier_ids": [
+              "shobdo_ear_v14_beam8",
+              "shobdo_ear_v14_greedy",
+              "bangla_asr",
+              "shobdo_ear_v14_beam8_kn3_lm"
+            ],
+            "dominated_ids": [
+              "whisper_tiny",
+              "whisper_base",
+              "whisper_small",
+              "whisper_large_v3_turbo"
+            ],
+            "hypervolume_normalized": 0.874486
           }
         }
       }
@@ -1839,24 +2181,36 @@
     "ocr": {
       "task_name": "ocr_head_to_head_pareto",
       "anchor_model": "shobdo_read_v21_int8",
+      "read_revision": "v2.3",
+      "read_experiment_id": "EXP-READ-006",
+      "read_preset": "exp_read_006_h100",
+      "read_meta_path": "/content/shobdo/repo/web/models/shobdo-read-meta.json",
       "splits": {
         "printed_multifont": {
           "n": 100,
           "anchor_model": "shobdo_read_v21_int8",
+          "read_revision": "v2.3",
           "models": {
             "shobdo_read_v21_int8": {
               "model_id": "shobdo_read_v21_int8",
+              "model_revision": "v2.3",
+              "experiment_id": "EXP-READ-006",
+              "preset": "exp_read_006_h100",
+              "display_name": "Shobdo Read v2.3 INT8 (DBNet-Lite + SVTR-LCNet)",
+              "source_id": "shobdo-read-det-int8.onnx + shobdo-read-rec-int8.onnx",
+              "det_file": "shobdo-read-det-int8.onnx",
+              "rec_file": "shobdo-read-rec-int8.onnx",
               "status": "ok",
               "n": 100,
-              "cer_pct": 2.22,
-              "wer_pct": 6.42,
-              "exact_pct": 68.0,
-              "cpu_1t_ms_per_line": 10.24,
-              "det_512_ms": 33.72,
-              "page_10lines_ms": 136.12,
+              "cer_pct": 2.76,
+              "wer_pct": 7.19,
+              "exact_pct": 70.0,
+              "cpu_1t_ms_per_line": 15.83,
+              "det_512_ms": 47.31,
+              "page_10lines_ms": 205.61,
               "cpu_1t_timing_n": 100,
-              "disk_mb": 6.19,
-              "peak_rss_mb": 5243.76,
+              "disk_mb": 7.01,
+              "peak_rss_mb": 5399.87,
               "param_millions": 3.09,
               "license": "Apache-2.0",
               "size_ratio_vs_shobdo": 1.0,
@@ -1866,7 +2220,7 @@
               "examples": [
                 {
                   "ref": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
-                  "hyp": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো ."
+                  "hyp": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .."
                 },
                 {
                   "ref": "টেস্ট করে দেখবো",
@@ -1885,35 +2239,35 @@
               "cer_pct": 13.09,
               "wer_pct": 30.58,
               "exact_pct": 30.0,
-              "cpu_1t_ms_per_line": 41.31,
-              "page_10lines_ms": 413.1,
+              "cpu_1t_ms_per_line": 50.34,
+              "page_10lines_ms": 503.4,
               "cpu_1t_timing_n": 100,
               "disk_mb": 0.86,
-              "peak_rss_mb": 5240.97,
+              "peak_rss_mb": 5398.11,
               "param_millions": null,
               "license": "Apache-2.0",
-              "size_ratio_vs_shobdo": 0.14,
-              "cpu_speedup_vs_shobdo": 4.03,
+              "size_ratio_vs_shobdo": 0.12,
+              "cpu_speedup_vs_shobdo": 3.18,
               "pareto_dominated_by_shobdo": false,
               "paired_vs_shobdo_read": {
                 "cer": {
                   "n": 100,
-                  "mean_a": 2.0656,
+                  "mean_a": 2.2792,
                   "mean_b": 11.9401,
-                  "diff_mean": -9.8745,
-                  "ci_low": -13.8959,
-                  "ci_high": -6.6568,
+                  "diff_mean": -9.6608,
+                  "ci_low": -13.4785,
+                  "ci_high": -6.4022,
                   "p_value": 0.001,
                   "direction": "shobdo_minus_baseline_negative_is_better",
                   "n_resamples": 1000
                 },
                 "wer": {
                   "n": 100,
-                  "mean_a": 7.5643,
+                  "mean_a": 7.557,
                   "mean_b": 30.7352,
-                  "diff_mean": -23.1708,
-                  "ci_low": -28.6225,
-                  "ci_high": -17.9794,
+                  "diff_mean": -23.1782,
+                  "ci_low": -28.7735,
+                  "ci_high": -18.1989,
                   "p_value": 0.001,
                   "direction": "shobdo_minus_baseline_negative_is_better",
                   "n_resamples": 1000
@@ -1941,35 +2295,35 @@
               "cer_pct": 5.85,
               "wer_pct": 17.89,
               "exact_pct": 44.0,
-              "cpu_1t_ms_per_line": 1051.01,
-              "page_10lines_ms": 10510.1,
+              "cpu_1t_ms_per_line": 974.04,
+              "page_10lines_ms": 9740.4,
               "cpu_1t_timing_n": 20,
               "disk_mb": 298.52,
-              "peak_rss_mb": 5268.33,
+              "peak_rss_mb": 5427.09,
               "param_millions": 65.03,
               "license": "Apache-2.0",
-              "size_ratio_vs_shobdo": 48.23,
-              "cpu_speedup_vs_shobdo": 102.64,
+              "size_ratio_vs_shobdo": 42.58,
+              "cpu_speedup_vs_shobdo": 61.53,
               "pareto_dominated_by_shobdo": true,
               "paired_vs_shobdo_read": {
                 "cer": {
                   "n": 100,
-                  "mean_a": 2.0656,
+                  "mean_a": 2.2792,
                   "mean_b": 4.7189,
-                  "diff_mean": -2.6533,
-                  "ci_low": -4.4234,
-                  "ci_high": -1.4278,
+                  "diff_mean": -2.4396,
+                  "ci_low": -3.8846,
+                  "ci_high": -1.389,
                   "p_value": 0.001,
                   "direction": "shobdo_minus_baseline_negative_is_better",
                   "n_resamples": 1000
                 },
                 "wer": {
                   "n": 100,
-                  "mean_a": 7.5643,
+                  "mean_a": 7.557,
                   "mean_b": 17.9158,
-                  "diff_mean": -10.3514,
-                  "ci_low": -13.9419,
-                  "ci_high": -7.0406,
+                  "diff_mean": -10.3588,
+                  "ci_low": -15.1748,
+                  "ci_high": -6.3388,
                   "p_value": 0.001,
                   "direction": "shobdo_minus_baseline_negative_is_better",
                   "n_resamples": 1000
@@ -2006,26 +2360,34 @@
             "dominated_ids": [
               "easyocr_bn"
             ],
-            "hypervolume_normalized": 0.982094
+            "hypervolume_normalized": 0.979339
           }
         },
         "wild_camera_printed": {
           "n": 100,
           "anchor_model": "shobdo_read_v21_int8",
+          "read_revision": "v2.3",
           "models": {
             "shobdo_read_v21_int8": {
               "model_id": "shobdo_read_v21_int8",
+              "model_revision": "v2.3",
+              "experiment_id": "EXP-READ-006",
+              "preset": "exp_read_006_h100",
+              "display_name": "Shobdo Read v2.3 INT8 (DBNet-Lite + SVTR-LCNet)",
+              "source_id": "shobdo-read-det-int8.onnx + shobdo-read-rec-int8.onnx",
+              "det_file": "shobdo-read-det-int8.onnx",
+              "rec_file": "shobdo-read-rec-int8.onnx",
               "status": "ok",
               "n": 100,
-              "cer_pct": 8.62,
-              "wer_pct": 22.17,
-              "exact_pct": 48.0,
-              "cpu_1t_ms_per_line": 9.91,
-              "det_512_ms": 33.72,
-              "page_10lines_ms": 132.82,
+              "cer_pct": 6.0,
+              "wer_pct": 15.14,
+              "exact_pct": 56.0,
+              "cpu_1t_ms_per_line": 15.92,
+              "det_512_ms": 47.31,
+              "page_10lines_ms": 206.51,
               "cpu_1t_timing_n": 100,
-              "disk_mb": 6.19,
-              "peak_rss_mb": 5243.76,
+              "disk_mb": 7.01,
+              "peak_rss_mb": 5399.87,
               "param_millions": 3.09,
               "license": "Apache-2.0",
               "size_ratio_vs_shobdo": 1.0,
@@ -2035,7 +2397,7 @@
               "examples": [
                 {
                   "ref": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
-                  "hyp": "আমার ইউিউব চ্যানেল এর লিংক কিভাবে পাবো"
+                  "hyp": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো ."
                 },
                 {
                   "ref": "টেস্ট করে দেখবো",
@@ -2043,7 +2405,7 @@
                 },
                 {
                   "ref": "থ্যাংকস @ইউসার",
-                  "hyp": "থ্যাংকস @েইউসার"
+                  "hyp": "থ্যাংকস @ইউসার"
                 }
               ]
             },
@@ -2051,38 +2413,38 @@
               "model_id": "tesseract_5_ben",
               "status": "ok",
               "n": 100,
-              "cer_pct": 21.64,
-              "wer_pct": 41.9,
-              "exact_pct": 22.0,
-              "cpu_1t_ms_per_line": 52.8,
-              "page_10lines_ms": 528.0,
+              "cer_pct": 23.42,
+              "wer_pct": 42.81,
+              "exact_pct": 19.0,
+              "cpu_1t_ms_per_line": 40.95,
+              "page_10lines_ms": 409.5,
               "cpu_1t_timing_n": 100,
               "disk_mb": 0.86,
-              "peak_rss_mb": 5240.97,
+              "peak_rss_mb": 5398.11,
               "param_millions": null,
               "license": "Apache-2.0",
-              "size_ratio_vs_shobdo": 0.14,
-              "cpu_speedup_vs_shobdo": 5.33,
+              "size_ratio_vs_shobdo": 0.12,
+              "cpu_speedup_vs_shobdo": 2.57,
               "pareto_dominated_by_shobdo": false,
               "paired_vs_shobdo_read": {
                 "cer": {
                   "n": 100,
-                  "mean_a": 6.9351,
-                  "mean_b": 20.2069,
-                  "diff_mean": -13.2718,
-                  "ci_low": -18.7812,
-                  "ci_high": -8.2851,
+                  "mean_a": 4.5941,
+                  "mean_b": 21.7106,
+                  "diff_mean": -17.1166,
+                  "ci_low": -23.0003,
+                  "ci_high": -11.6249,
                   "p_value": 0.001,
                   "direction": "shobdo_minus_baseline_negative_is_better",
                   "n_resamples": 1000
                 },
                 "wer": {
                   "n": 100,
-                  "mean_a": 23.0371,
-                  "mean_b": 41.0176,
-                  "diff_mean": -17.9806,
-                  "ci_low": -25.9074,
-                  "ci_high": -10.375,
+                  "mean_a": 15.0276,
+                  "mean_b": 41.5825,
+                  "diff_mean": -26.5549,
+                  "ci_low": -33.3084,
+                  "ci_high": -20.6697,
                   "p_value": 0.001,
                   "direction": "shobdo_minus_baseline_negative_is_better",
                   "n_resamples": 1000
@@ -2091,7 +2453,7 @@
               "examples": [
                 {
                   "ref": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
-                  "hyp": "আমার ইউটিউব চ্যানেল এরর লিংক কিভাবে পাবো ."
+                  "hyp": ""
                 },
                 {
                   "ref": "টেস্ট করে দেখবো",
@@ -2099,7 +2461,7 @@
                 },
                 {
                   "ref": "থ্যাংকস @ইউসার",
-                  "hyp": "থ্যাংকস ঞ্ইউসার"
+                  "hyp": "থ্যাংকস ব্েইউসার"
                 }
               ]
             },
@@ -2107,39 +2469,39 @@
               "model_id": "easyocr_bn",
               "status": "ok",
               "n": 100,
-              "cer_pct": 8.0,
-              "wer_pct": 24.46,
-              "exact_pct": 34.0,
-              "cpu_1t_ms_per_line": 1026.24,
-              "page_10lines_ms": 10262.4,
+              "cer_pct": 8.18,
+              "wer_pct": 25.84,
+              "exact_pct": 33.0,
+              "cpu_1t_ms_per_line": 1099.87,
+              "page_10lines_ms": 10998.7,
               "cpu_1t_timing_n": 20,
               "disk_mb": 298.52,
-              "peak_rss_mb": 5268.33,
+              "peak_rss_mb": 5428.05,
               "param_millions": 65.03,
               "license": "Apache-2.0",
-              "size_ratio_vs_shobdo": 48.23,
-              "cpu_speedup_vs_shobdo": 103.56,
-              "pareto_dominated_by_shobdo": false,
+              "size_ratio_vs_shobdo": 42.58,
+              "cpu_speedup_vs_shobdo": 69.09,
+              "pareto_dominated_by_shobdo": true,
               "paired_vs_shobdo_read": {
                 "cer": {
                   "n": 100,
-                  "mean_a": 6.9351,
-                  "mean_b": 6.7222,
-                  "diff_mean": 0.2129,
-                  "ci_low": -1.6824,
-                  "ci_high": 2.3902,
-                  "p_value": 0.8442,
+                  "mean_a": 4.5941,
+                  "mean_b": 6.9093,
+                  "diff_mean": -2.3153,
+                  "ci_low": -3.7513,
+                  "ci_high": -0.6758,
+                  "p_value": 0.004,
                   "direction": "shobdo_minus_baseline_negative_is_better",
                   "n_resamples": 1000
                 },
                 "wer": {
                   "n": 100,
-                  "mean_a": 23.0371,
-                  "mean_b": 25.6602,
-                  "diff_mean": -2.6232,
-                  "ci_low": -8.1654,
-                  "ci_high": 3.158,
-                  "p_value": 0.3477,
+                  "mean_a": 15.0276,
+                  "mean_b": 26.0367,
+                  "diff_mean": -11.0091,
+                  "ci_low": -15.6113,
+                  "ci_high": -6.649,
+                  "p_value": 0.001,
                   "direction": "shobdo_minus_baseline_negative_is_better",
                   "n_resamples": 1000
                 }
@@ -2167,33 +2529,42 @@
               "cer_pct"
             ],
             "point_count": 3,
-            "frontier_count": 3,
+            "frontier_count": 2,
             "frontier_ids": [
               "shobdo_read_v21_int8",
-              "tesseract_5_ben",
+              "tesseract_5_ben"
+            ],
+            "dominated_ids": [
               "easyocr_bn"
             ],
-            "dominated_ids": [],
-            "hypervolume_normalized": 0.937453
+            "hypervolume_normalized": 0.979339
           }
         },
         "bn_htrd_handwritten": {
           "n": 41,
           "anchor_model": "shobdo_read_v21_int8",
+          "read_revision": "v2.3",
           "models": {
             "shobdo_read_v21_int8": {
               "model_id": "shobdo_read_v21_int8",
+              "model_revision": "v2.3",
+              "experiment_id": "EXP-READ-006",
+              "preset": "exp_read_006_h100",
+              "display_name": "Shobdo Read v2.3 INT8 (DBNet-Lite + SVTR-LCNet)",
+              "source_id": "shobdo-read-det-int8.onnx + shobdo-read-rec-int8.onnx",
+              "det_file": "shobdo-read-det-int8.onnx",
+              "rec_file": "shobdo-read-rec-int8.onnx",
               "status": "ok",
               "n": 41,
-              "cer_pct": 23.41,
-              "wer_pct": 60.0,
-              "exact_pct": 0.0,
-              "cpu_1t_ms_per_line": 13.87,
-              "det_512_ms": 33.72,
-              "page_10lines_ms": 172.42,
+              "cer_pct": 9.25,
+              "wer_pct": 29.41,
+              "exact_pct": 9.76,
+              "cpu_1t_ms_per_line": 19.83,
+              "det_512_ms": 47.31,
+              "page_10lines_ms": 245.61,
               "cpu_1t_timing_n": 41,
-              "disk_mb": 6.19,
-              "peak_rss_mb": 5243.76,
+              "disk_mb": 7.01,
+              "peak_rss_mb": 5399.87,
               "param_millions": 3.09,
               "license": "Apache-2.0",
               "size_ratio_vs_shobdo": 1.0,
@@ -2203,15 +2574,15 @@
               "examples": [
                 {
                   "ref": "করা থেকে মানুষ বিরত থাকে , সেই নির্দেশ দিয়েছিলেন",
-                  "hyp": "করা থেকে সালুষ বিরত থাকে , সেই নিরদেশ দিরেছিলেন"
+                  "hyp": "করা থেকে মানুষ বিরত থাকে , সেই নির্দেশ দিয়েছিলেন"
                 },
                 {
                   "ref": "বাংলাদেশের প্রধানমন্ত্রী শেখ হাসিনা ।",
-                  "hyp": "বাংলাদেশের প্েিালমন্তরী শেখ হাসিনা।"
+                  "hyp": "বাংলাদেশের প্রধানমন্ত্রী শেখ হাসিনা ।"
                 },
                 {
                   "ref": "এর মধ্যেই তৈরি পোশাক খাতের অনেক কারখানার",
-                  "hyp": "এর ম্তিই ঠরি পোশাক খাতের অনেক কারখানার"
+                  "hyp": "এর মক্যেই তরি পোশক খাতের অনেক কারখানার"
                 }
               ]
             },
@@ -2222,35 +2593,35 @@
               "cer_pct": 69.1,
               "wer_pct": 99.12,
               "exact_pct": 0.0,
-              "cpu_1t_ms_per_line": 80.0,
-              "page_10lines_ms": 800.0,
+              "cpu_1t_ms_per_line": 82.67,
+              "page_10lines_ms": 826.7,
               "cpu_1t_timing_n": 41,
               "disk_mb": 0.86,
-              "peak_rss_mb": 5240.97,
+              "peak_rss_mb": 5398.11,
               "param_millions": null,
               "license": "Apache-2.0",
-              "size_ratio_vs_shobdo": 0.14,
-              "cpu_speedup_vs_shobdo": 5.77,
+              "size_ratio_vs_shobdo": 0.12,
+              "cpu_speedup_vs_shobdo": 4.17,
               "pareto_dominated_by_shobdo": false,
               "paired_vs_shobdo_read": {
                 "cer": {
                   "n": 41,
-                  "mean_a": 23.3087,
+                  "mean_a": 9.3054,
                   "mean_b": 70.026,
-                  "diff_mean": -46.7174,
-                  "ci_low": -51.4891,
-                  "ci_high": -41.9461,
+                  "diff_mean": -60.7206,
+                  "ci_low": -65.1321,
+                  "ci_high": -56.4186,
                   "p_value": 0.001,
                   "direction": "shobdo_minus_baseline_negative_is_better",
                   "n_resamples": 1000
                 },
                 "wer": {
                   "n": 41,
-                  "mean_a": 61.2138,
+                  "mean_a": 30.9906,
                   "mean_b": 100.387,
-                  "diff_mean": -39.1732,
-                  "ci_low": -45.9866,
-                  "ci_high": -33.0972,
+                  "diff_mean": -69.3965,
+                  "ci_low": -75.4652,
+                  "ci_high": -63.1996,
                   "p_value": 0.001,
                   "direction": "shobdo_minus_baseline_negative_is_better",
                   "n_resamples": 1000
@@ -2278,35 +2649,35 @@
               "cer_pct": 53.49,
               "wer_pct": 97.65,
               "exact_pct": 0.0,
-              "cpu_1t_ms_per_line": 3854.02,
-              "page_10lines_ms": 38540.2,
+              "cpu_1t_ms_per_line": 3686.9,
+              "page_10lines_ms": 36869.0,
               "cpu_1t_timing_n": 20,
               "disk_mb": 298.52,
-              "peak_rss_mb": 5271.68,
+              "peak_rss_mb": 5431.31,
               "param_millions": 65.03,
               "license": "Apache-2.0",
-              "size_ratio_vs_shobdo": 48.23,
-              "cpu_speedup_vs_shobdo": 277.87,
+              "size_ratio_vs_shobdo": 42.58,
+              "cpu_speedup_vs_shobdo": 185.93,
               "pareto_dominated_by_shobdo": true,
               "paired_vs_shobdo_read": {
                 "cer": {
                   "n": 41,
-                  "mean_a": 23.3087,
+                  "mean_a": 9.3054,
                   "mean_b": 53.2856,
-                  "diff_mean": -29.9769,
-                  "ci_low": -33.9518,
-                  "ci_high": -26.0141,
+                  "diff_mean": -43.9802,
+                  "ci_low": -47.6797,
+                  "ci_high": -40.3332,
                   "p_value": 0.001,
                   "direction": "shobdo_minus_baseline_negative_is_better",
                   "n_resamples": 1000
                 },
                 "wer": {
                   "n": 41,
-                  "mean_a": 61.2138,
+                  "mean_a": 30.9906,
                   "mean_b": 98.5302,
-                  "diff_mean": -37.3164,
-                  "ci_low": -43.5335,
-                  "ci_high": -31.0503,
+                  "diff_mean": -67.5397,
+                  "ci_low": -72.5887,
+                  "ci_high": -61.3081,
                   "p_value": 0.001,
                   "direction": "shobdo_minus_baseline_negative_is_better",
                   "n_resamples": 1000
@@ -2343,7 +2714,7 @@
             "dominated_ids": [
               "easyocr_bn"
             ],
-            "hypervolume_normalized": 0.982094
+            "hypervolume_normalized": 0.979339
           }
         }
       }
@@ -2363,17 +2734,17 @@
           "source_id": "shobdo-voice-v2-pro-int8.onnx",
           "status": "ok",
           "n": 40,
-          "cpu_1t_rtf": 0.0354,
-          "cpu_1t_speed_x_rt": 28.27,
-          "cpu_1t_ms_per_utt": 277.54,
+          "cpu_1t_rtf": 0.0355,
+          "cpu_1t_speed_x_rt": 28.13,
+          "cpu_1t_ms_per_utt": 278.93,
           "sample_rate_hz": 24000,
           "disk_mb": 9.95,
-          "peak_rss_mb": 5270.15,
+          "peak_rss_mb": 5424.13,
           "param_millions": 4.64,
           "license": "Apache-2.0",
-          "per_pct": 5.35,
-          "cer_pct": 9.54,
-          "wer_pct": 34.92,
+          "per_pct": 5.51,
+          "cer_pct": 9.99,
+          "wer_pct": 35.71,
           "exact_pct": 2.5,
           "size_ratio_vs_shobdo": 1.0,
           "cpu_speedup_vs_shobdo": 1.0,
@@ -2382,15 +2753,15 @@
           "examples": [
             {
               "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
-              "asr_hyp": "ভারত শচিব এডুইনস্যামুয়েল-মন্টেগুড়, পূর্ণাকৃতি, ব্রঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্টভাস্কর্য নিদর্শন।"
+              "asr_hyp": "ভারত সচিব এডুইনস্যামুয়েল-মন্টেগুড়, পূর্ণাকৃতি, ব্রঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্টভাষ্ট্রজনী দর্শন।"
             },
             {
               "ref": "সঞ্জীববাবুর শ্বশুর প্রদ্যুত্ ঘোষ ওই রাতেই খড়দা থানায় অভিযোগ দায়ের করেন",
-              "asr_hyp": "সঞ্জিব বাবুর শ্বশুর প্রদ্যুৎ ঘোষ ওই রাতেই খরদা থানায় অভিযোগ দায়ের করেন।"
+              "asr_hyp": "সঞ্জিব বাবুর শসুর প্রদ্যুত ঘোষ ওই রাতেই খরদা থানায় অভিযোগ দায়ের করেন।"
             },
             {
               "ref": "সেমিনারের মুখ্য আয়োজক ছিল আইএনপিটির ছাত্র সংগঠন তুইপ্রা স্টুডেন্টস ফেডারেশন টিএসএফ",
-              "asr_hyp": "সেমিনারের মুখ্য আয়োজক ছিলো আইএনপিটির ছাত্র সংগঠন তুইপ্রা স্টুডেন্টোস ফেডারেশন টিএসওয়েভ।"
+              "asr_hyp": "সেমিনারের মুখ্য আয়োজক ছিলো আইএনপিটির ছাত্র সংগঠন তুইপ্রা স্টুডেন্টোস ফেডারেশন-টিএসওয়েভ।"
             }
           ]
         },
@@ -2399,52 +2770,52 @@
           "source_id": "shobdo-voice-v2-lite-int8.onnx",
           "status": "ok",
           "n": 40,
-          "cpu_1t_rtf": 0.0254,
-          "cpu_1t_speed_x_rt": 39.35,
-          "cpu_1t_ms_per_utt": 195.47,
+          "cpu_1t_rtf": 0.0237,
+          "cpu_1t_speed_x_rt": 42.2,
+          "cpu_1t_ms_per_utt": 182.27,
           "sample_rate_hz": 24000,
           "disk_mb": 9.13,
-          "peak_rss_mb": 5270.15,
+          "peak_rss_mb": 5424.13,
           "param_millions": 3.97,
           "license": "Apache-2.0",
-          "per_pct": 5.51,
-          "cer_pct": 10.25,
-          "wer_pct": 37.62,
-          "exact_pct": 0.0,
+          "per_pct": 5.38,
+          "cer_pct": 9.84,
+          "wer_pct": 37.3,
+          "exact_pct": 2.5,
           "size_ratio_vs_shobdo": 0.92,
-          "cpu_speedup_vs_shobdo": 0.72,
+          "cpu_speedup_vs_shobdo": 0.67,
           "pareto_dominated_by_shobdo": false,
           "paired_vs_shobdo_pro": {
             "per": {
               "n": 40,
-              "mean_a": 5.2223,
-              "mean_b": 5.4498,
-              "diff_mean": -0.2275,
-              "ci_low": -1.282,
-              "ci_high": 0.8744,
-              "p_value": 0.6953,
+              "mean_a": 5.5426,
+              "mean_b": 5.2238,
+              "diff_mean": 0.3188,
+              "ci_low": -0.7644,
+              "ci_high": 1.4603,
+              "p_value": 0.5714,
               "direction": "shobdo_minus_baseline_negative_is_better",
               "n_resamples": 1000
             },
             "cer": {
               "n": 40,
-              "mean_a": 9.3117,
-              "mean_b": 10.1797,
-              "diff_mean": -0.868,
-              "ci_low": -2.0343,
-              "ci_high": 0.4489,
-              "p_value": 0.1748,
+              "mean_a": 9.8175,
+              "mean_b": 9.5798,
+              "diff_mean": 0.2378,
+              "ci_low": -0.9348,
+              "ci_high": 1.4776,
+              "p_value": 0.7033,
               "direction": "shobdo_minus_baseline_negative_is_better",
               "n_resamples": 1000
             },
             "wer": {
               "n": 40,
-              "mean_a": 34.4078,
-              "mean_b": 37.9147,
-              "diff_mean": -3.507,
-              "ci_low": -7.2383,
-              "ci_high": -0.0054,
-              "p_value": 0.0519,
+              "mean_a": 35.4578,
+              "mean_b": 37.5797,
+              "diff_mean": -2.1219,
+              "ci_low": -5.7444,
+              "ci_high": 1.5035,
+              "p_value": 0.2867,
               "direction": "shobdo_minus_baseline_negative_is_better",
               "n_resamples": 1000
             }
@@ -2452,11 +2823,11 @@
           "examples": [
             {
               "ref": "ভারতসচিব এডুইন স্যামুয়েল মন্টেগুর পূর্ণাকৃতি ব্রোঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনিদর্শন",
-              "asr_hyp": "ভারত শচীব এডুইন স্যামুয়েল মন্টিগুর পূর্ণাকৃতি ব্রঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনী দর্শন।"
+              "asr_hyp": "ভারত সচিব এডুইন-স্যামুয়েল-মন্টেগুর পূর্ণাকৃতি ব্রঞ্জ মূর্তিটি ব্রিটিশ শাসনকালের অন্যতম বিশিষ্ট ভাস্কর্যনী দর্শন।"
             },
             {
               "ref": "সঞ্জীববাবুর শ্বশুর প্রদ্যুত্ ঘোষ ওই রাতেই খড়দা থানায় অভিযোগ দায়ের করেন",
-              "asr_hyp": "সঞ্জিম বাবুর শ্বসুর প্রদ্ধুত খুশ ওই রাতেই খরদা থানায় অভিযোগ দায়ের করেন।"
+              "asr_hyp": "সংজীব বাবুর শ্বসুর প্রদ্ধুত ঘোষ ওই রাতেই খরদা থানায় অভিযোগ দায়ের করেন।"
             },
             {
               "ref": "সেমিনারের মুখ্য আয়োজক ছিল আইএনপিটির ছাত্র সংগঠন তুইপ্রা স্টুডেন্টস ফেডারেশন টিএসএফ",
@@ -2469,12 +2840,12 @@
           "source_id": "facebook/mms-tts-ben",
           "status": "ok",
           "n": 40,
-          "cpu_1t_rtf": 0.5461,
-          "cpu_1t_speed_x_rt": 1.83,
-          "cpu_1t_ms_per_utt": 5220.7,
+          "cpu_1t_rtf": 0.5249,
+          "cpu_1t_speed_x_rt": 1.91,
+          "cpu_1t_ms_per_utt": 5017.76,
           "sample_rate_hz": 16000,
           "disk_mb": 145.26,
-          "peak_rss_mb": 5646.26,
+          "peak_rss_mb": 5797.93,
           "param_millions": 36.29,
           "license": "CC-BY-NC-4.0",
           "eval_only": true,
@@ -2483,38 +2854,38 @@
           "wer_pct": 60.48,
           "exact_pct": 0.0,
           "size_ratio_vs_shobdo": 14.6,
-          "cpu_speedup_vs_shobdo": 15.43,
+          "cpu_speedup_vs_shobdo": 14.79,
           "pareto_dominated_by_shobdo": true,
           "paired_vs_shobdo_pro": {
             "per": {
               "n": 40,
-              "mean_a": 5.2223,
+              "mean_a": 5.5426,
               "mean_b": 18.0009,
-              "diff_mean": -12.7786,
-              "ci_low": -15.3071,
-              "ci_high": -10.4391,
+              "diff_mean": -12.4583,
+              "ci_low": -15.5402,
+              "ci_high": -9.7005,
               "p_value": 0.001,
               "direction": "shobdo_minus_baseline_negative_is_better",
               "n_resamples": 1000
             },
             "cer": {
               "n": 40,
-              "mean_a": 9.3117,
+              "mean_a": 9.8175,
               "mean_b": 21.6088,
-              "diff_mean": -12.2972,
-              "ci_low": -15.4298,
-              "ci_high": -9.1222,
+              "diff_mean": -11.7913,
+              "ci_low": -14.9879,
+              "ci_high": -8.6292,
               "p_value": 0.001,
               "direction": "shobdo_minus_baseline_negative_is_better",
               "n_resamples": 1000
             },
             "wer": {
               "n": 40,
-              "mean_a": 34.4078,
+              "mean_a": 35.4578,
               "mean_b": 60.8531,
-              "diff_mean": -26.4453,
-              "ci_low": -31.8381,
-              "ci_high": -21.2256,
+              "diff_mean": -25.3953,
+              "ci_low": -29.8905,
+              "ci_high": -20.8569,
               "p_value": 0.001,
               "direction": "shobdo_minus_baseline_negative_is_better",
               "n_resamples": 1000
@@ -2543,15 +2914,353 @@
           "per_pct"
         ],
         "point_count": 3,
-        "frontier_count": 2,
+        "frontier_count": 1,
         "frontier_ids": [
-          "shobdo_voice_v2_pro_int8",
           "shobdo_voice_v2_lite_int8"
         ],
         "dominated_ids": [
+          "shobdo_voice_v2_pro_int8",
           "mms_tts_ben"
         ],
-        "hypervolume_normalized": 0.999691
+        "hypervolume_normalized": 1.0
+      }
+    },
+    "sense": {
+      "task_name": "sense_head_to_head_pareto",
+      "anchor_model": "shobdo_sense_v2_int8",
+      "sense_revision": "v2.0",
+      "sense_disk_mb": 48.13,
+      "cleanroom_live_baseline": "google/flan-t5-small",
+      "provenance_note": "csebuetnlp/banglat5 is strictly blocked in data/provenance_registry.json and never downloaded or distilled; head-to-head combines live clean-room Apache-2.0 google/flan-t5-small with verified published BanglaT5 (247M, 1000 MB) Vashantor figures.",
+      "published_banglat5_reference": {
+        "model_id": "banglat5_247m_published",
+        "source_id": "docs/MODEL_CARD_SENSE.md#L171-L179; docs/TECHNICAL_REPORT.md#L160-L166; bench/axes/axis_04_sense.py#L8-L14",
+        "status": "published_reference",
+        "blocked_from_download": true,
+        "provenance_policy": "csebuetnlp/banglat5 is blocked in data/provenance_registry.json and never downloaded or distilled; numbers cite verified published Vashantor 5-region benchmarks only.",
+        "n_regions": 5,
+        "cer_pct": 15.88,
+        "wer_pct": 26.82,
+        "bleu": 53.02,
+        "disk_mb": 1000.0,
+        "param_millions": 247.0,
+        "num_modes": 1,
+        "size_ratio_vs_shobdo": 20.78,
+        "license": "published_reference_only",
+        "per_region": {
+          "Barishal": {
+            "shobdo_sense_cer_pct": 12.34,
+            "published_banglat5_cer_pct": 15.0,
+            "delta_cer_sense_minus_banglat5_pp": -2.66,
+            "shobdo_sense_wer_pct": 23.2,
+            "published_banglat5_wer_pct": 24.6,
+            "delta_wer_sense_minus_banglat5_pp": -1.4
+          },
+          "Chittagong": {
+            "shobdo_sense_cer_pct": 30.84,
+            "published_banglat5_cer_pct": 20.4,
+            "delta_cer_sense_minus_banglat5_pp": 10.44,
+            "shobdo_sense_wer_pct": 43.2,
+            "published_banglat5_wer_pct": 33.9,
+            "delta_wer_sense_minus_banglat5_pp": 9.3
+          },
+          "Mymensingh": {
+            "shobdo_sense_cer_pct": 10.09,
+            "published_banglat5_cer_pct": 8.2,
+            "delta_cer_sense_minus_banglat5_pp": 1.89,
+            "shobdo_sense_wer_pct": 22.4,
+            "published_banglat5_wer_pct": 15.5,
+            "delta_wer_sense_minus_banglat5_pp": 6.9
+          },
+          "Noakhali": {
+            "shobdo_sense_cer_pct": 26.54,
+            "published_banglat5_cer_pct": 18.6,
+            "delta_cer_sense_minus_banglat5_pp": 7.94,
+            "shobdo_sense_wer_pct": 41.6,
+            "published_banglat5_wer_pct": 32.1,
+            "delta_wer_sense_minus_banglat5_pp": 9.5
+          },
+          "Sylhet": {
+            "shobdo_sense_cer_pct": 14.77,
+            "published_banglat5_cer_pct": 17.2,
+            "delta_cer_sense_minus_banglat5_pp": -2.43,
+            "shobdo_sense_wer_pct": 28.8,
+            "published_banglat5_wer_pct": 28.0,
+            "delta_wer_sense_minus_banglat5_pp": 0.8
+          }
+        },
+        "paired_5region_vs_shobdo_sense": {
+          "cer": {
+            "n": 5,
+            "mean_a": 18.916,
+            "mean_b": 15.88,
+            "diff_mean": 3.036,
+            "ci_low": -1.658,
+            "ci_high": 7.73,
+            "p_value": 0.4346,
+            "direction": "shobdo_minus_baseline_negative_is_better",
+            "n_resamples": 1000,
+            "unit": "vashantor_region"
+          },
+          "wer": {
+            "n": 5,
+            "mean_a": 31.84,
+            "mean_b": 26.82,
+            "diff_mean": 5.02,
+            "ci_low": 1.18,
+            "ci_high": 8.86,
+            "p_value": 0.1858,
+            "direction": "shobdo_minus_baseline_negative_is_better",
+            "n_resamples": 1000,
+            "unit": "vashantor_region"
+          }
+        }
+      },
+      "splits": {
+        "vashantor_dialect_test": {
+          "n": 100,
+          "anchor_model": "shobdo_sense_v2_int8",
+          "models": {
+            "shobdo_sense_v2_int8": {
+              "model_id": "shobdo_sense_v2_int8",
+              "model_revision": "v2.0",
+              "display_name": "Shobdo Sense v2.0 INT8 (4-Loop Hybrid Encoder + 8-Layer Decoder)",
+              "source_id": "shobdo-sense-encoder-int8.onnx + shobdo-sense-decoder-int8.onnx",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 18.92,
+              "wer_pct": 31.84,
+              "exact_pct": 17.0,
+              "cpu_1t_ms_per_sent": 142.05,
+              "cpu_1t_timing_n": 100,
+              "disk_mb": 48.13,
+              "peak_rss_mb": 5649.23,
+              "param_millions": 45.26,
+              "num_modes": 10,
+              "license": "Apache-2.0",
+              "region_id_acc_pct": 88.0,
+              "per_region": {
+                "Barishal": {
+                  "n": 20,
+                  "cer_pct": 12.34,
+                  "wer_pct": 23.2,
+                  "exact_pct": 20.0,
+                  "region_id_acc_pct": 100.0
+                },
+                "Chittagong": {
+                  "n": 20,
+                  "cer_pct": 30.84,
+                  "wer_pct": 43.2,
+                  "exact_pct": 15.0,
+                  "region_id_acc_pct": 90.0
+                },
+                "Mymensingh": {
+                  "n": 20,
+                  "cer_pct": 10.09,
+                  "wer_pct": 22.4,
+                  "exact_pct": 30.0,
+                  "region_id_acc_pct": 85.0
+                },
+                "Noakhali": {
+                  "n": 20,
+                  "cer_pct": 26.54,
+                  "wer_pct": 41.6,
+                  "exact_pct": 5.0,
+                  "region_id_acc_pct": 90.0
+                },
+                "Sylhet": {
+                  "n": 20,
+                  "cer_pct": 14.77,
+                  "wer_pct": 28.8,
+                  "exact_pct": 15.0,
+                  "region_id_acc_pct": 75.0
+                }
+              },
+              "size_ratio_vs_shobdo": 1.0,
+              "cpu_speedup_vs_shobdo": 1.0,
+              "pareto_dominated_by_shobdo": false,
+              "paired_vs_shobdo_sense": null,
+              "examples": [
+                {
+                  "src": "তোমার আব্বায় ক্যামন আছে?",
+                  "ref": "তোমার আব্বু কেমন আছে?",
+                  "hyp": "তোমার বাবা কেমন আছে?"
+                },
+                {
+                  "src": "মোর বড় বুইনের আইজগো মন ভালো নাই",
+                  "ref": "আমার বড় বোনের আজকে মন ভালো নেই",
+                  "hyp": "আমার বড় বোনের মনের মন ভালো নেই"
+                },
+                {
+                  "src": "তুমি কি মোরে এই কামডা কইররা দেতে পারবা?",
+                  "ref": "তুমি কি আমাকে এই কাজটি করে দিতে পারবে?",
+                  "hyp": "তুমি কি আমাকে এই কাজটা করে দিতে পারবি?"
+                }
+              ]
+            },
+            "flan_t5_small_cleanroom": {
+              "model_id": "flan_t5_small_cleanroom",
+              "source_id": "google/flan-t5-small",
+              "status": "ok",
+              "n": 100,
+              "cer_pct": 100.0,
+              "wer_pct": 100.0,
+              "exact_pct": 0.0,
+              "cpu_1t_ms_per_sent": 1488.39,
+              "cpu_1t_timing_n": 20,
+              "disk_mb": 307.87,
+              "peak_rss_mb": 5710.14,
+              "param_millions": 76.96,
+              "num_modes": 1,
+              "license": "Apache-2.0",
+              "accuracy_device": "cuda",
+              "size_ratio_vs_shobdo": 6.4,
+              "cpu_speedup_vs_shobdo": 10.48,
+              "pareto_dominated_by_shobdo": true,
+              "paired_vs_shobdo_sense": {
+                "cer": {
+                  "n": 100,
+                  "mean_a": 17.8751,
+                  "mean_b": 100.0,
+                  "diff_mean": -82.1249,
+                  "ci_low": -84.9509,
+                  "ci_high": -79.085,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                },
+                "wer": {
+                  "n": 100,
+                  "mean_a": 30.754,
+                  "mean_b": 100.0,
+                  "diff_mean": -69.246,
+                  "ci_low": -73.0075,
+                  "ci_high": -65.1702,
+                  "p_value": 0.001,
+                  "direction": "shobdo_minus_baseline_negative_is_better",
+                  "n_resamples": 1000
+                }
+              },
+              "examples": [
+                {
+                  "src": "তোমার আব্বায় ক্যামন আছে?",
+                  "ref": "তোমার আব্বু কেমন আছে?",
+                  "hyp": ""
+                },
+                {
+                  "src": "মোর বড় বুইনের আইজগো মন ভালো নাই",
+                  "ref": "আমার বড় বোনের আজকে মন ভালো নেই",
+                  "hyp": ""
+                },
+                {
+                  "src": "তুমি কি মোরে এই কামডা কইররা দেতে পারবা?",
+                  "ref": "তুমি কি আমাকে এই কাজটি করে দিতে পারবে?",
+                  "hyp": ""
+                }
+              ]
+            }
+          },
+          "published_banglat5_reference": {
+            "model_id": "banglat5_247m_published",
+            "source_id": "docs/MODEL_CARD_SENSE.md#L171-L179; docs/TECHNICAL_REPORT.md#L160-L166; bench/axes/axis_04_sense.py#L8-L14",
+            "status": "published_reference",
+            "blocked_from_download": true,
+            "provenance_policy": "csebuetnlp/banglat5 is blocked in data/provenance_registry.json and never downloaded or distilled; numbers cite verified published Vashantor 5-region benchmarks only.",
+            "n_regions": 5,
+            "cer_pct": 15.88,
+            "wer_pct": 26.82,
+            "bleu": 53.02,
+            "disk_mb": 1000.0,
+            "param_millions": 247.0,
+            "num_modes": 1,
+            "size_ratio_vs_shobdo": 20.78,
+            "license": "published_reference_only",
+            "per_region": {
+              "Barishal": {
+                "shobdo_sense_cer_pct": 12.34,
+                "published_banglat5_cer_pct": 15.0,
+                "delta_cer_sense_minus_banglat5_pp": -2.66,
+                "shobdo_sense_wer_pct": 23.2,
+                "published_banglat5_wer_pct": 24.6,
+                "delta_wer_sense_minus_banglat5_pp": -1.4
+              },
+              "Chittagong": {
+                "shobdo_sense_cer_pct": 30.84,
+                "published_banglat5_cer_pct": 20.4,
+                "delta_cer_sense_minus_banglat5_pp": 10.44,
+                "shobdo_sense_wer_pct": 43.2,
+                "published_banglat5_wer_pct": 33.9,
+                "delta_wer_sense_minus_banglat5_pp": 9.3
+              },
+              "Mymensingh": {
+                "shobdo_sense_cer_pct": 10.09,
+                "published_banglat5_cer_pct": 8.2,
+                "delta_cer_sense_minus_banglat5_pp": 1.89,
+                "shobdo_sense_wer_pct": 22.4,
+                "published_banglat5_wer_pct": 15.5,
+                "delta_wer_sense_minus_banglat5_pp": 6.9
+              },
+              "Noakhali": {
+                "shobdo_sense_cer_pct": 26.54,
+                "published_banglat5_cer_pct": 18.6,
+                "delta_cer_sense_minus_banglat5_pp": 7.94,
+                "shobdo_sense_wer_pct": 41.6,
+                "published_banglat5_wer_pct": 32.1,
+                "delta_wer_sense_minus_banglat5_pp": 9.5
+              },
+              "Sylhet": {
+                "shobdo_sense_cer_pct": 14.77,
+                "published_banglat5_cer_pct": 17.2,
+                "delta_cer_sense_minus_banglat5_pp": -2.43,
+                "shobdo_sense_wer_pct": 28.8,
+                "published_banglat5_wer_pct": 28.0,
+                "delta_wer_sense_minus_banglat5_pp": 0.8
+              }
+            },
+            "paired_5region_vs_shobdo_sense": {
+              "cer": {
+                "n": 5,
+                "mean_a": 18.916,
+                "mean_b": 15.88,
+                "diff_mean": 3.036,
+                "ci_low": -1.658,
+                "ci_high": 7.73,
+                "p_value": 0.4346,
+                "direction": "shobdo_minus_baseline_negative_is_better",
+                "n_resamples": 1000,
+                "unit": "vashantor_region"
+              },
+              "wer": {
+                "n": 5,
+                "mean_a": 31.84,
+                "mean_b": 26.82,
+                "diff_mean": 5.02,
+                "ci_low": 1.18,
+                "ci_high": 8.86,
+                "p_value": 0.1858,
+                "direction": "shobdo_minus_baseline_negative_is_better",
+                "n_resamples": 1000,
+                "unit": "vashantor_region"
+              }
+            }
+          },
+          "pareto_frontier": {
+            "minimize_keys": [
+              "disk_mb",
+              "cpu_1t_ms_per_sent",
+              "cer_pct"
+            ],
+            "point_count": 2,
+            "frontier_count": 1,
+            "frontier_ids": [
+              "shobdo_sense_v2_int8"
+            ],
+            "dominated_ids": [
+              "flan_t5_small_cleanroom"
+            ],
+            "hypervolume_normalized": 1.0
+          }
+        }
       }
     }
   },
@@ -2578,15 +3287,32 @@
         "whisper_large_v3_turbo"
       ]
     },
+    "asr_ear_kn3_lm_delta_vs_beam8": {
+      "subakko_bd_test": {
+        "delta_cer_vs_beam8_pp": -0.29,
+        "delta_wer_vs_beam8_pp": -1.38
+      },
+      "indictts_in_test": {
+        "delta_cer_vs_beam8_pp": -0.64,
+        "delta_wer_vs_beam8_pp": -1.49
+      },
+      "fleurs_bn_test": {
+        "delta_cer_vs_beam8_pp": -0.26,
+        "delta_wer_vs_beam8_pp": -1.33
+      }
+    },
     "ocr_models_pareto_dominated_by_shobdo": {
       "printed_multifont": [
         "easyocr_bn"
       ],
-      "wild_camera_printed": [],
+      "wild_camera_printed": [
+        "easyocr_bn"
+      ],
       "bn_htrd_handwritten": [
         "easyocr_bn"
       ]
     },
+    "ocr_read_revision": "v2.3",
     "tts_models_pareto_dominated_by_shobdo": [
       "mms_tts_ben"
     ],
@@ -2594,6 +3320,12 @@
       "shobdo_ear_v14_beam8": 81.37,
       "whisper_tiny": 20.55,
       "whisper_base": 66.45
-    }
+    },
+    "sense_models_pareto_dominated_by_shobdo": {
+      "vashantor_dialect_test": [
+        "flan_t5_small_cleanroom"
+      ]
+    },
+    "sense_size_ratio_vs_banglat5_247m": 20.78
   }
 }

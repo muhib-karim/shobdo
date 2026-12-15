@@ -864,6 +864,9 @@ def _sota_baselines_macros(paper_dir: Path | None = None) -> list[tuple[str, str
     ear_s = sm.get("shobdo_ear_v14_beam8") or {}
     ear_i = im.get("shobdo_ear_v14_beam8") or {}
     ear_f = fm.get("shobdo_ear_v14_beam8") or {}
+    ear_kn_s = subak.get("ear_kn3_lm") or {}
+    ear_kn_i = indic.get("ear_kn3_lm") or {}
+    ear_kn_f = fleurs.get("ear_kn3_lm") or {}
     wt_s = sm.get("whisper_tiny") or {}
     wb_s = sm.get("whisper_base") or {}
     ws_s = sm.get("whisper_small") or {}
@@ -906,6 +909,10 @@ def _sota_baselines_macros(paper_dir: Path | None = None) -> list[tuple[str, str
     b_fmt = f"{int(b_resamples):,}" if isinstance(b_resamples, (int, float)) else "pending"
     w3_mb = w3_s.get("disk_mb")
     w3_mb_fmt = f"{float(w3_mb):,.1f} MB" if isinstance(w3_mb, (int, float)) else "pending"
+    sense_v = ((tasks.get("sense") or {}).get("splits") or {}).get("vashantor_dialect_test") or {}
+    sense_m = (sense_v.get("models") or {}).get("shobdo_sense_v2_int8") or {}
+    flan_m = (sense_v.get("models") or {}).get("flan_t5_small_cleanroom") or {}
+    bt5_ref = sense_v.get("published_banglat5_reference") or {}
 
     return [
         ("ShobdoSotaBootstrapB", b_fmt),
@@ -960,6 +967,13 @@ def _sota_baselines_macros(paper_dir: Path | None = None) -> list[tuple[str, str
         ("ShobdoSotaMmsSizeRatio", _fmt(mms.get("size_ratio_vs_shobdo"), "$\\times$", default="pending", precision=1)),
         ("ShobdoSotaMmsSpeedup", _fmt(mms.get("cpu_speedup_vs_shobdo"), "$\\times$", default="pending", precision=1)),
         ("ShobdoSotaMmsP", _fmt(mms_p, "", default="pending", precision=3)),
+        ("ShobdoSotaEarKnSubakCer", _fmt(ear_kn_s.get("cer_pct"), "\\%", default="pending", precision=2)),
+        ("ShobdoSotaEarKnSubakWer", _fmt(ear_kn_s.get("wer_pct"), "\\%", default="pending", precision=2)),
+        ("ShobdoSotaEarKnIndicCer", _fmt(ear_kn_i.get("cer_pct"), "\\%", default="pending", precision=2)),
+        ("ShobdoSotaEarKnFleursCer", _fmt(ear_kn_f.get("cer_pct"), "\\%", default="pending", precision=2)),
+        ("ShobdoSotaSenseCer", _fmt(sense_m.get("cer_pct"), "\\%", default="pending", precision=2)),
+        ("ShobdoSotaSenseFlanMb", _fmt(flan_m.get("disk_mb"), " MB", default="pending", precision=1)),
+        ("ShobdoSotaSenseBanglaTFiveRatio", _fmt(bt5_ref.get("size_ratio_vs_shobdo"), "$\\times$", default="pending", precision=2)),
     ]
 
 
@@ -1009,8 +1023,9 @@ def build_sota_baselines_table_tex(paper_dir: Path | None = None) -> str:
         rows.append(f"{task_s} & {name_s} & {mb_s} & {cer_s} & {rtf_s} & {spd_s} & {_fmt_p_tex(p_val)} \\\\")
 
     # OCR rows (Printed + Handwritten BN-HTRd)
+    read_rev = str((tasks.get("ocr") or {}).get("read_revision") or (ocr_splits.get("printed_multifont") or {}).get("read_revision") or "v2.1")
     ocr_specs = (
-        ("shobdo_read_v21_int8", "Shobdo Read v2.1", True),
+        ("shobdo_read_v21_int8", f"Shobdo Read {read_rev}", True),
         ("tesseract_5_ben", "Tesseract 5 ben", False),
         ("easyocr_bn", "EasyOCR bn", False),
     )

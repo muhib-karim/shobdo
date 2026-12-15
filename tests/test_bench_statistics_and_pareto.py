@@ -305,7 +305,7 @@ class TestLiveTelemetryLedgerAndAuditContract(unittest.TestCase):
         summary = analyze_autoresearch_ledger(tsv)
         self.assertEqual(summary["total_experiments"], len(rows))
         self.assertGreaterEqual(summary["total_experiments"], 14)
-        self.assertEqual(summary["tracks_count"], 4)
+        self.assertEqual(summary["tracks_count"], 5)
         self.assertEqual(
             summary["status_counts"],
             {
@@ -331,6 +331,8 @@ class TestLiveTelemetryLedgerAndAuditContract(unittest.TestCase):
         self.assertGreater(tracks["voice"]["progress_per_gpu_hour"], 0.0)
 
         self.assertLessEqual(tracks["sense"]["best_frontier_val"], 10.67)
+        self.assertIn("pulse", tracks)
+        self.assertGreaterEqual(tracks["pulse"]["best_frontier_val"], 0.90)
 
     def test_cross_modal_edge_profile_and_quantization_live_integrity(self) -> None:
         edge = build_cross_modal_edge_profile(REPO_ROOT)

@@ -143,6 +143,39 @@ class TestPulseAndDuplex(unittest.TestCase):
         self.assertTrue(any(t["interrupted_by_barge_in"] for t in dx_out["turns"]))
         self.assertTrue(callable(main))
 
+    def test_shipped_pulse_v1_onnx_and_live_telemetry(self) -> None:
+        import importlib.util
+        onnx_p = REPO_ROOT / "web" / "models" / "shobdo-pulse-v1-int8.onnx"
+        meta_p = REPO_ROOT / "web" / "models" / "shobdo-pulse-meta.json"
+        tel_p = REPO_ROOT / "results" / "telemetry" / "pulse_v1.json"
+        self.assertTrue(onnx_p.is_file(), f"Missing Pulse ONNX: {onnx_p}")
+        self.assertTrue(meta_p.is_file(), f"Missing Pulse meta: {meta_p}")
+        self.assertTrue(tel_p.is_file(), f"Missing Pulse telemetry: {tel_p}")
+        self.assertGreater(onnx_p.stat().st_size, 0)
+        self.assertLess(onnx_p.stat().st_size, 512_000)
+
+        meta = json.loads(meta_p.read_text(encoding="utf-8"))
+        self.assertEqual(meta.get("experiment_id"), "EXP-VAD-001")
+        tel = json.loads(tel_p.read_text(encoding="utf-8"))
+        json.dumps(tel, ensure_ascii=False, allow_nan=False)
+        self.assertFalse(tel.get("dry_run", True))
+        self.assertTrue(tel["pulse_v1_gates"]["all_passed"])
+        self.assertGreaterEqual(float(tel["heldout_overall"]["auroc"]), 0.95)
+        self.assertEqual(int(tel["onnx_export"]["conv_integer_nodes"]), 0)
+        self.assertEqual(int(tel["leakage_violations"]), 0)
+
+        if importlib.util.find_spec("onnxruntime") is not None:
+            from shobdo_pulse import PulseONNX
+
+            pulse = PulseONNX(REPO_ROOT / "web" / "models", threads=1)
+            self.assertFalse(pulse.fallback_mode)
+            frames = pulse.process_chunk([0.2 * math.sin(2.0 * math.pi * 220.0 * i / 16000.0) for i in range(640)])
+            self.assertGreaterEqual(len(frames), 2)
+            for fr in frames:
+                self.assertTrue(math.isfinite(float(fr.speech_prob)))
+                self.assertTrue(math.isfinite(float(fr.endpoint_prob)))
+                self.assertTrue(math.isfinite(float(fr.snr_est_db)))
+
 
 if __name__ == "__main__":
     unittest.main()

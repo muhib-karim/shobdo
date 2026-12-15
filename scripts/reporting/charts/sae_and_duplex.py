@@ -1739,13 +1739,25 @@ def _render_duplex_panel_a(
         else pulse.get("vad_chunk_ms")
         if pulse.get("vad_chunk_ms") is not None
         else pulse.get("cpu_1t_vad_ms")
+        if pulse.get("cpu_1t_vad_ms") is not None
+        else pulse.get("cpu_1t_ms_per_frame")
     )
     pulse_barge_ms = _f(
         pulse.get("barge_in_ms")
         if pulse.get("barge_in_ms") is not None
         else pulse.get("barge_in_latency_ms")
     )
-    pulse_active = bool(pulse) and (pulse_vad_ms is not None or pulse_barge_ms is not None)
+    pulse_auroc = _f((pulse.get("heldout_overall") or {}).get("auroc") if isinstance(pulse.get("heldout_overall"), Mapping) else None)
+    pulse_kb = _f((pulse.get("onnx_export") or {}).get("size_kb") if isinstance(pulse.get("onnx_export"), Mapping) else None)
+    pulse_rtf = _f(pulse.get("cpu_1t_rtf"))
+    snr_m = pulse.get("heldout_snr_metrics") if isinstance(pulse.get("heldout_snr_metrics"), Mapping) else {}
+    pulse_10db = _f((snr_m.get("snr_10db") or {}).get("auroc") if isinstance(snr_m.get("snr_10db"), Mapping) else None)
+    pulse_0db = _f((snr_m.get("snr_0db") or {}).get("auroc") if isinstance(snr_m.get("snr_0db"), Mapping) else None)
+    pulse_active = (
+        bool(pulse)
+        and not bool(pulse.get("dry_run"))
+        and (pulse_vad_ms is not None or pulse_barge_ms is not None or pulse_auroc is not None)
+    )
 
     badge = "Live Pulse VAD + 1T CPU" if pulse_active else "Strict 1T Edge CPU"
     lines = _panel_card(x, y, w, h, "A. 1-Thread Edge CPU End-to-End Full-Duplex Waterfall", badge, THEME["sky"])
@@ -1968,13 +1980,25 @@ def _render_duplex_panel_a(
     lines.append(_rect(x + 24.0, sb_y, w - 48.0, 44.0, THEME["panel"], rx=6, stroke=THEME["border_hi"], sw=0.85))
     if pulse_active:
         lines.append(_rect(x + 24.0, sb_y, 4.0, 44.0, THEME["rose"], rx=2))
-        p_parts = ["Live Pulse Full-Duplex Telemetry"]
+        p_parts = ["Live Pulse v1.0 VAD"]
         if pulse_vad_ms is not None:
-            p_parts.append(f"VAD Frame: {pulse_vad_ms:.2f}ms")
+            rt_note = f" ({1.0 / pulse_rtf:.1f}x RT)" if (pulse_rtf is not None and pulse_rtf > 0.0) else ""
+            p_parts.append(f"{pulse_vad_ms:.2f}ms/f{rt_note}")
+        if pulse_auroc is not None:
+            p_parts.append(f"AUROC {pulse_auroc:.4f}")
+        if pulse_kb is not None:
+            p_parts.append(f"{pulse_kb:.1f} KB INT8")
         if pulse_barge_ms is not None:
-            p_parts.append(f"Barge-In Interrupt: {pulse_barge_ms:.1f}ms")
-        lines.append(_txt(x + 36.0, sb_y + 18.0, "  |  ".join(p_parts), size=8.6, fill=THEME["rose_soft"], weight=700, family=FONT_MONO))
-        p_sub = _clean(pulse.get("device") or pulse.get("notes") or "Grounded directly in pulse_v1.json (1-thread CPU)")
+            p_parts.append(f"Barge-In {pulse_barge_ms:.1f}ms")
+        lines.append(_txt(x + 36.0, sb_y + 18.0, "  |  ".join(p_parts), size=8.4, fill=THEME["rose_soft"], weight=700, family=FONT_MONO))
+        if pulse.get("device") or pulse.get("notes"):
+            p_sub = _clean(pulse.get("device") or pulse.get("notes"))
+        elif pulse_10db is not None and pulse_0db is not None:
+            p_sub = _clean(
+                f"10dB AUROC {pulse_10db:.4f} | 0dB AUROC {pulse_0db:.4f} | 0 ConvInteger | {pulse.get('gpu') or '1T CPU'} (pulse_v1.json)"
+            )
+        else:
+            p_sub = "Grounded directly in pulse_v1.json (1-thread CPU)"
         lines.append(_txt(x + 36.0, sb_y + 34.0, p_sub, size=7.8, fill=THEME["muted"], family=FONT_MONO))
     else:
         lines.append(_rect(x + 24.0, sb_y, 4.0, 44.0, THEME["sky"], rx=2))

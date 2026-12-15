@@ -796,6 +796,7 @@ def _sota_pareto_takeaway(sota: dict) -> str:
     sn_wb = ((snr_m.get("whisper_base") or {}).get("levels") or {}).get("0db") or {}
 
     ocr_splits = (tasks.get("ocr") or {}).get("splits") or {}
+    read_rev = str((tasks.get("ocr") or {}).get("read_revision") or (ocr_splits.get("printed_multifont") or {}).get("read_revision") or "v2.1")
     ocr_p = (ocr_splits.get("printed_multifont") or {}).get("models") or {}
     ocr_w = (ocr_splits.get("wild_camera_printed") or {}).get("models") or {}
     ocr_h = (ocr_splits.get("bn_htrd_handwritten") or {}).get("models") or {}
@@ -816,8 +817,8 @@ def _sota_pareto_takeaway(sota: dict) -> str:
         f"`Whisper-small/base/tiny` `{float(ws_s.get('cer_pct', 0)):.1f}%`/`{float(wb_s.get('cer_pct', 0)):.1f}%`/`{float(wt_s.get('cer_pct', 0)):.1f}%`; all `p=0.001`), "
         f"beats `BanglaASR` on `IndicTTS` (`{float(ear_i.get('cer_pct', 0)):.2f}%` vs `{float(ba_i.get('cer_pct', 0)):.2f}%`, `p=0.001`; zero-shot `FLEURS-bn`: `{float(ear_f.get('cer_pct', 0)):.2f}%` vs `{float(ba_f.get('cer_pct', 0)):.2f}%`), "
         f"and stays `>2x` more accurate at `0 dB` pink noise (`{float(sn_ear.get('cer_pct', 0)):.2f}%` vs `{float(sn_wt.get('cer_pct', 0)):.2f}%` / `{float(sn_wb.get('cer_pct', 0)):.2f}%`, `p=0.001`). "
-        f"**`Read v2.1` (`{float(rd_p.get('disk_mb', 0)):.2f} MB`)** leads Printed (**`{float(rd_p.get('cer_pct', 0)):.2f}%`** vs Tesseract `{float(ts_p.get('cer_pct', 0)):.2f}%` / EasyOCR `{float(ez_p.get('cer_pct', 0)):.2f}%`, `p=0.001`), "
-        f"matches `{float(ez_w.get('disk_mb', 0)):.1f} MB` EasyOCR on Wild Camera (`{float(rd_w.get('cer_pct', 0)):.2f}%` vs `{float(ez_w.get('cer_pct', 0)):.2f}%`; Tesseract `{float(ts_w.get('cer_pct', 0)):.2f}%`), "
+        f"**`Read {read_rev}` (`{float(rd_p.get('disk_mb', 0)):.2f} MB`)** leads Printed (**`{float(rd_p.get('cer_pct', 0)):.2f}%`** vs Tesseract `{float(ts_p.get('cer_pct', 0)):.2f}%` / EasyOCR `{float(ez_p.get('cer_pct', 0)):.2f}%`, `p=0.001`), "
+        f"{'beats' if float(rd_w.get('cer_pct', 999)) < float(ez_w.get('cer_pct', 0)) else 'matches'} `{float(ez_w.get('disk_mb', 0)):.1f} MB` EasyOCR on Wild Camera (`{float(rd_w.get('cer_pct', 0)):.2f}%` vs `{float(ez_w.get('cer_pct', 0)):.2f}%`; Tesseract `{float(ts_w.get('cer_pct', 0)):.2f}%`), "
         f"and cuts Handwritten `BN-HTRd` CER to **`{float(rd_h.get('cer_pct', 0)):.2f}%`** vs Tesseract `{float(ts_h.get('cer_pct', 0)):.2f}%` (`{float(ts_h.get('cpu_speedup_vs_shobdo', 0)):.1f}x` faster) and EasyOCR `{float(ez_h.get('cer_pct', 0)):.2f}%` (`{float(ez_h.get('cpu_speedup_vs_shobdo', 0)):.1f}x` faster, `p=0.001`). "
         f"**`Voice v2 Pro/Lite` (`{float(vp.get('disk_mb', 0)):.2f}`/`{float(vl.get('disk_mb', 0)):.2f} MB`)** hit **`{float(vp.get('per_pct', 0)):.2f}%`** / **`{float(vl.get('per_pct', 0)):.2f}%`** PER vs `{float(mms.get('disk_mb', 0)):.1f} MB` `Meta MMS-TTS-ben` (`{float(mms.get('per_pct', 0)):.2f}%` PER, **`{float(mms.get('size_ratio_vs_shobdo', 0)):.1f}x`** smaller, **`{float(mms.get('cpu_speedup_vs_shobdo', 0)):.1f}x`** faster 1T CPU, `p=0.001`)."
     )
@@ -831,6 +832,7 @@ def render_sota_pareto_table(sota: dict) -> str:
     fm = (asr_splits.get("fleurs_bn_test") or {}).get("models") or {}
     snr_m = (tasks.get("snr") or {}).get("models") or {}
     ocr_splits = (tasks.get("ocr") or {}).get("splits") or {}
+    read_rev = str((tasks.get("ocr") or {}).get("read_revision") or (ocr_splits.get("printed_multifont") or {}).get("read_revision") or "v2.1")
     ocr_p = (ocr_splits.get("printed_multifont") or {}).get("models") or {}
     ocr_w = (ocr_splits.get("wild_camera_printed") or {}).get("models") or {}
     ocr_h = (ocr_splits.get("bn_htrd_handwritten") or {}).get("models") or {}
@@ -903,8 +905,9 @@ def render_sota_pareto_table(sota: dict) -> str:
         ])
 
     # OCR 3-domain head-to-head
+    read_rev = str((tasks.get("ocr") or {}).get("read_revision") or (ocr_splits.get("printed_multifont") or {}).get("read_revision") or "v2.1")
     for mid, lbl, is_sh in (
-        ("shobdo_read_v21_int8", "**Shobdo Read v2.1 (INT8)**", True),
+        ("shobdo_read_v21_int8", f"**Shobdo Read {read_rev} (INT8)**", True),
         ("tesseract_5_ben", "Tesseract 5 `ben`", False),
         ("easyocr_bn", "EasyOCR `bn`", False),
     ):

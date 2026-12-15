@@ -1,0 +1,231 @@
+{
+  "family": "pulse_v1",
+  "mode": "live",
+  "dry_run": false,
+  "experiment_id": "EXP-VAD-001",
+  "revision": "v1.0",
+  "preset": "exp_vad_001_t4",
+  "license": "Apache-2.0",
+  "gpu": "Tesla T4",
+  "commit": "unknown",
+  "elapsed_s": 2694.48,
+  "provenance": {
+    "verified": true,
+    "corpora": [
+      "SUST-CSE-Speech/SUBAK.KO",
+      "SPRINGLab/IndicTTS_Bengali",
+      "google/fleurs"
+    ],
+    "entries": [
+      {
+        "id": "SUST-CSE-Speech/SUBAK.KO",
+        "spdx": "CC-BY-4.0",
+        "canonical_url": "https://huggingface.co/datasets/SUST-CSE-Speech/SUBAK.KO",
+        "distillation_ok": true
+      },
+      {
+        "id": "SPRINGLab/IndicTTS_Bengali",
+        "spdx": "CC-BY-4.0",
+        "canonical_url": "https://huggingface.co/datasets/SPRINGLab/IndicTTS_Bengali",
+        "distillation_ok": true
+      },
+      {
+        "id": "google/fleurs",
+        "spdx": "CC-BY-4.0",
+        "canonical_url": "https://huggingface.co/datasets/google/fleurs",
+        "distillation_ok": true
+      }
+    ],
+    "fleurs_train_only_policy": true,
+    "subak_youtube_excluded": true
+  },
+  "data_summary": {
+    "source_counts": {
+      "fleurs_train": 2204,
+      "fleurs_test_heldout": 646,
+      "indictts_train": 2000,
+      "subakko_train": 4000
+    },
+    "scrub_stats": {
+      "exact_dropped": 0,
+      "blocklist_dropped": 0,
+      "near_dup_dropped": 0
+    },
+    "leakage_violations": 0
+  },
+  "leakage_violations": 0,
+  "config": {
+    "sample_rate": 16000,
+    "frame_ms": 20,
+    "n_fft": 512,
+    "n_mels": 40,
+    "fmin": 50.0,
+    "fmax": 7600.0,
+    "preemph": 0.97,
+    "d_model": 48,
+    "n_blocks": 3,
+    "conv_kernel": 5,
+    "d_ff": 192,
+    "gru_hidden": 128,
+    "n_accent_classes": 6,
+    "dropout": 0.05,
+    "frame_samples": 320,
+    "cache_dim": 704,
+    "accent_labels": [
+      "standard_bd",
+      "standard_in",
+      "sylhet",
+      "chittagong",
+      "noakhali_barishal",
+      "non_speech"
+    ]
+  },
+  "params": 171881,
+  "cache_ram_bytes": 2816,
+  "training": {
+    "steps": 8000,
+    "batch_size": 32,
+    "lr": 0.002,
+    "ema_decay": 0.999,
+    "loss_start_end": [
+      2.09527,
+      0.69044
+    ]
+  },
+  "streaming_parity_max_err": 5.7220458984375e-06,
+  "onnx_export": {
+    "ok": true,
+    "size_bytes": 262750,
+    "size_kb": 256.59,
+    "size_mb": 0.2627,
+    "conv_integer_nodes": 0,
+    "matmul_nbits_nodes": 0,
+    "matmul_integer_nodes": 17,
+    "dynamic_quantize_nodes": 17,
+    "conv_nodes": 3,
+    "total_nodes": 402,
+    "op_histogram": {
+      "Add": 44,
+      "Cast": 45,
+      "Concat": 5,
+      "Constant": 85,
+      "Conv": 3,
+      "Div": 14,
+      "DynamicQuantizeLinear": 17,
+      "Gather": 6,
+      "MatMul": 4,
+      "MatMulInteger": 17,
+      "Mul": 78,
+      "Pow": 12,
+      "ReduceMean": 12,
+      "Reshape": 2,
+      "Shape": 2,
+      "Sigmoid": 14,
+      "Slice": 11,
+      "Split": 3,
+      "Sqrt": 12,
+      "Squeeze": 3,
+      "Sub": 1,
+      "Tanh": 2,
+      "Transpose": 6,
+      "Unsqueeze": 4
+    },
+    "fp32_size_bytes": 723829,
+    "params": 171881,
+    "streaming_parity_max_err": 5.7220458984375e-06,
+    "onnx_path": "/content/shobdo/out/pulse_v1_models/shobdo-pulse-v1-int8.onnx",
+    "meta_path": "/content/shobdo/out/pulse_v1_models/shobdo-pulse-meta.json"
+  },
+  "eval_snrs_db": [
+    -5,
+    0,
+    5,
+    10,
+    20
+  ],
+  "noise_types": [
+    "white",
+    "pink",
+    "babble",
+    "room_reverb"
+  ],
+  "heldout_snr_metrics": {
+    "snr_-5db": {
+      "auroc": 0.895277,
+      "f1": 0.824973,
+      "precision": 0.913283,
+      "recall": 0.752236,
+      "far": 0.109988,
+      "frr": 0.247764,
+      "accuracy": 0.806481,
+      "n_frames": 70086
+    },
+    "snr_0db": {
+      "auroc": 0.93623,
+      "f1": 0.870028,
+      "precision": 0.949992,
+      "recall": 0.80248,
+      "far": 0.06505,
+      "frr": 0.19752,
+      "accuracy": 0.854636,
+      "n_frames": 70086
+    },
+    "snr_5db": {
+      "auroc": 0.959807,
+      "f1": 0.905283,
+      "precision": 0.965771,
+      "recall": 0.851925,
+      "far": 0.046496,
+      "frr": 0.148075,
+      "accuracy": 0.891919,
+      "n_frames": 70086
+    },
+    "snr_10db": {
+      "auroc": 0.97693,
+      "f1": 0.926726,
+      "precision": 0.975423,
+      "recall": 0.88266,
+      "far": 0.034247,
+      "frr": 0.11734,
+      "accuracy": 0.915375,
+      "n_frames": 70086
+    },
+    "snr_20db": {
+      "auroc": 0.979871,
+      "f1": 0.930687,
+      "precision": 0.981795,
+      "recall": 0.884637,
+      "far": 0.025259,
+      "frr": 0.115363,
+      "accuracy": 0.920112,
+      "n_frames": 70086
+    }
+  },
+  "heldout_overall": {
+    "auroc": 0.954163,
+    "f1": 0.892206,
+    "precision": 0.958107,
+    "recall": 0.834788,
+    "far": 0.056208,
+    "frr": 0.165212,
+    "accuracy": 0.877705,
+    "n_frames": 350430
+  },
+  "heldout_accent_accuracy": 0.496018,
+  "heldout_snr_mae_db": 1.6563,
+  "cpu_1t_ms_per_frame": 0.5286,
+  "cpu_1t_rtf": 0.026428,
+  "pulse_v1_gates": {
+    "clean_room_provenance": true,
+    "zero_leakage": true,
+    "onnx_size_under_500kb": true,
+    "zero_conv_integer": true,
+    "zero_matmul_nbits": true,
+    "streaming_parity_le_1e4": true,
+    "all_5_snrs_evaluated": true,
+    "cpu_1t_realtime": true,
+    "vad_auroc_10db_ok": true,
+    "vad_overall_auroc_ok": true,
+    "all_passed": true
+  }
+}

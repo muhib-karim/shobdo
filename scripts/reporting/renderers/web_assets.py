@@ -683,11 +683,13 @@ def sync_web_metrics_v2(telemetry: dict[str, Any], repo_root: Path, check_only: 
                     causal_web_path.write_text(expected_causal, encoding="utf-8")
 
     sota_src = repo_root / "results" / "telemetry" / "sota_baselines_v1.json"
-    if sota_src.is_file() and sota_src.stat().st_size < 150_000:
+    if sota_src.is_file():
         sota_raw = json.loads(sota_src.read_text(encoding="utf-8"))
         if isinstance(sota_raw, dict) and sota_raw:
             _assert_finite(sota_raw, "sota_baselines_v1")
             expected_sota = json.dumps(sota_raw, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+            if len(expected_sota.encode("utf-8")) >= 150_000:
+                expected_sota = json.dumps(sota_raw, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n"
             if len(expected_sota.encode("utf-8")) < 150_000:
                 sota_web_path = repo_root / "web" / "assets" / "sota_baselines_v1.json"
                 if check_only:

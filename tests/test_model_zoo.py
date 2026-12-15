@@ -48,6 +48,8 @@ REQUIRED_V1_SIDECARS: tuple[str, ...] = (
 
 OPTIONAL_EAR_LM_FILE = "shobdo-ear-lm-v1.json"
 OPTIONAL_EAR_KN3_LM_FILE = "shobdo-ear-kn3-lm.json.gz"
+OPTIONAL_PULSE_ONNX_FILE = "shobdo-pulse-v1-int8.onnx"
+OPTIONAL_PULSE_META_FILE = "shobdo-pulse-meta.json"
 
 _EM_DASH = "\u2014"
 _MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
@@ -301,6 +303,21 @@ class TestModelZooIntegrity(unittest.TestCase):
             self.assertIn(f"{kn_op[sp_key]['cer_pct']:.2f}%", self.zoo_text)
             self.assertIn(f"{kn_op[sp_key]['wer_pct']:.2f}%", self.zoo_text)
 
+        # Optional Modality #5: Shobdo Pulse v1.0 (<500 KB INT8 streaming VAD/endpointer, EXP-VAD-001)
+        pulse_path = MODELS_DIR / OPTIONAL_PULSE_ONNX_FILE
+        pulse_meta_path = MODELS_DIR / OPTIONAL_PULSE_META_FILE
+        self.assertTrue(pulse_path.is_file(), f"Missing optional Pulse ONNX file: {pulse_path}")
+        self.assertTrue(pulse_meta_path.is_file(), f"Missing optional Pulse meta file: {pulse_meta_path}")
+        pulse_bytes = pulse_path.stat().st_size
+        self.assertGreater(pulse_bytes, 0)
+        self.assertLess(pulse_bytes, 500_000, f"Shobdo Pulse ONNX exceeded 500 KB cap: {pulse_bytes}")
+        pulse_sha256 = _sha256_file(pulse_path)
+        pulse_meta_sha256 = _sha256_file(pulse_meta_path)
+        self.assertIn(OPTIONAL_PULSE_ONNX_FILE, self.zoo_text)
+        self.assertIn(pulse_sha256, self.zoo_text)
+        self.assertIn(OPTIONAL_PULSE_META_FILE, self.zoo_text)
+        self.assertIn(pulse_meta_sha256, self.zoo_text)
+
     def test_exact_live_telemetry_figures_grounded(self) -> None:
         footprint = self.stat_audit["cross_modal_edge_pareto"]["combined_platform_footprint"]
         quant_sens = self.stat_audit["quantization_sensitivity"]
@@ -362,7 +379,14 @@ class TestModelZooIntegrity(unittest.TestCase):
     def test_sha256sum_block_and_matched_quant_entries_exact(self) -> None:
         # Every entry in the copy-paste sha256sum block must parse and match disk byte-for-byte
         checksum_pairs = re.findall(r"^([0-9a-f]{64})  (\S+)$", self.zoo_text, flags=re.MULTILINE)
-        expected_files = {*SHIPPED_V1_ONNX_SHARDS, *REQUIRED_V1_SIDECARS, OPTIONAL_EAR_LM_FILE, OPTIONAL_EAR_KN3_LM_FILE}
+        expected_files = {
+            *SHIPPED_V1_ONNX_SHARDS,
+            *REQUIRED_V1_SIDECARS,
+            OPTIONAL_EAR_LM_FILE,
+            OPTIONAL_EAR_KN3_LM_FILE,
+            OPTIONAL_PULSE_ONNX_FILE,
+            OPTIONAL_PULSE_META_FILE,
+        }
         parsed_files = {fname for _, fname in checksum_pairs}
         self.assertEqual(
             parsed_files,

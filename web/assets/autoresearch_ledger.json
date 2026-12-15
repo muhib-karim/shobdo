@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 28,
+  "total_experiments": 29,
   "status_counts": {
-    "KEEP": 14,
+    "KEEP": 15,
     "BASELINE": 2,
     "DISCARD": 12,
     "CRASH": 0
@@ -30,6 +30,29 @@
         "onnx_mb": 24.63,
         "status": "KEEP",
         "description": "Ear v1.4 + 1,290.9KB (1.32MB) scaled Modified Kneser-Ney 3-gram LM v2 (shobdo-ear-kn3-lm.json.gz, 556,278 clean-room Bangla sentences from BanglaPRCorpus+BanglaGEC+SUBAK.KO+IndicTTS+BanglaTLit+Vashantor+60k Sangraha CC-BY-4.0, 50,001 uni / 80,000 bi / 45,500 tri / 11,218 char-4g, 0 leakage after scrubbing 17,649 exact + 11,299 MinHash near-dups, lw=0.20 wb=0.15 cw=0.0): beat EXP-EAR-009 on ALL 6 CER/WER metrics across all 3 held-out splits at <0.76ms/utt: SUBAK.KO 6.40%->6.38% CER (6.35% opt) / 16.95%->16.90% WER (p=0.001), IndicTTS 6.22%->6.19% CER (p=0.001) / 34.09%->33.92% WER (p=0.004), and zero-shot FLEURS-bn 30.73%->30.63% CER (p=0.049) / 61.35%->60.95% WER (-1.58pp, p=0.001)"
+      }
+    },
+    "pulse": {
+      "track": "pulse",
+      "total": 1,
+      "counts": {
+        "KEEP": 1,
+        "BASELINE": 0,
+        "DISCARD": 0,
+        "CRASH": 0
+      },
+      "best": {
+        "exp_id": "EXP-VAD-001",
+        "track": "pulse",
+        "commit": "984ab86",
+        "gpu": "Tesla T4",
+        "budget_s": 2694.5,
+        "primary_metric": "vad_auroc",
+        "primary_val": 0.95,
+        "secondary_summary": "10dB_AUROC=0.9769;0dB_AUROC=0.9362;-5dB_AUROC=0.8953;F1=0.8922;SNR_MAE=1.66dB;1T=0.529ms/f",
+        "onnx_mb": 0.26,
+        "status": "KEEP",
+        "description": "Shobdo Pulse v1.0 Modality #5 (<500KB INT8 streaming Bangla VAD/endpointer/accent/SNR, 256.59 KB, 171,881 params, 0 ConvInteger, 0 MatMulNBits, 5.72e-06 streaming parity, 37.8x RT 1T CPU, 350,430 held-out frames across 5 SNRs, 0 leakage)"
       }
     },
     "read": {
@@ -466,6 +489,19 @@
       "onnx_mb": 7.01,
       "status": "KEEP",
       "description": "Read v2.3 H100/A100 Frontier (EXP-READ-006): 3-GlobalBlock SVTR-LCNet (~7.01MB <= 8.5MB, 0 SGM, 0 ConvInteger) + max_w=640 (T=160) + dropout=0.10 + SGM label_smoothing=0.05 + Full CC-BY-4.0 Mendeley BN-HTRd GT-boxed lines (0 leakage vs 75 Reza2kn pages) + uncapped syn_train=27007 + scrubbed BanglaPR/BanglaGEC prose + handwriting elastic/ink/cutout aug + >=8px right margin + parallel PIL prefetch + view-consistency CTC KL (0.05) + 34k 3-stage curriculum (14k/12k/8k, bs=64, bf16, EMA 0.997, Tail SWA k=8)"
+    },
+    {
+      "exp_id": "EXP-VAD-001",
+      "track": "pulse",
+      "commit": "984ab86",
+      "gpu": "Tesla T4",
+      "budget_s": 2694.5,
+      "primary_metric": "vad_auroc",
+      "primary_val": 0.95,
+      "secondary_summary": "10dB_AUROC=0.9769;0dB_AUROC=0.9362;-5dB_AUROC=0.8953;F1=0.8922;SNR_MAE=1.66dB;1T=0.529ms/f",
+      "onnx_mb": 0.26,
+      "status": "KEEP",
+      "description": "Shobdo Pulse v1.0 Modality #5 (<500KB INT8 streaming Bangla VAD/endpointer/accent/SNR, 256.59 KB, 171,881 params, 0 ConvInteger, 0 MatMulNBits, 5.72e-06 streaming parity, 37.8x RT 1T CPU, 350,430 held-out frames across 5 SNRs, 0 leakage)"
     }
   ]
 }

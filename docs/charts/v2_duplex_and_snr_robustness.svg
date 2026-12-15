@@ -35,12 +35,12 @@
   <rect x="962.0" y="12.0" width="218.0" height="22.0" rx="11" fill="#10B981" opacity="0.16"/>
   <rect x="962.0" y="12.0" width="218.0" height="22.0" rx="11" fill="none" stroke="#10B981" stroke-width="0.9" opacity="0.72"/>
   <circle cx="973.0" cy="23.0" r="2.8" fill="#10B981"/>
-  <text x="1076.0" y="26.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#A7F3D0">LIVE MULTI-SNR FRONTIER</text>
+  <text x="1076.0" y="26.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#A7F3D0">LIVE PULSE + MULTI-SNR</text>
   <text x="22.0" y="47.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.7" fill="#94A3B8">Ear 320ms: 8.66ms | KN3-LM v2: 0.76ms | Voice Lite 42.0x / Pro 28.4x RT | Read v2.2 7.01 MB INT8</text>
   <rect x="20.0" y="58.0" width="278.0" height="22.0" rx="11" fill="#10B981" opacity="0.16"/>
   <rect x="20.0" y="58.0" width="278.0" height="22.0" rx="11" fill="none" stroke="#10B981" stroke-width="0.9" opacity="0.72"/>
   <circle cx="31.0" cy="69.0" r="2.8" fill="#10B981"/>
-  <text x="164.0" y="72.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#A7F3D0">Fast Duplex TTFA: 112.7ms (1T)</text>
+  <text x="164.0" y="72.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#A7F3D0">Fast Duplex TTFA: 113.3ms (1T)</text>
   <rect x="314.0" y="58.0" width="278.0" height="22.0" rx="11" fill="#38BDF8" opacity="0.16"/>
   <rect x="314.0" y="58.0" width="278.0" height="22.0" rx="11" fill="none" stroke="#38BDF8" stroke-width="0.9" opacity="0.72"/>
   <circle cx="325.0" cy="69.0" r="2.8" fill="#38BDF8"/>
@@ -56,17 +56,19 @@
   <rect x="20.0" y="92.0" width="572.0" height="554.0" rx="12" fill="#111827" stroke="#1E293B" stroke-width="1.2" opacity="0.95"/>
   <rect x="21.0" y="93.0" width="570.0" height="2.5" rx="1.5" fill="#38BDF8" opacity="0.80"/>
   <text x="34.0" y="115.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.6" font-weight="700" fill="#F8FAFC">A. 1-Thread Edge CPU End-to-End Full-Duplex Waterfall</text>
-  <rect x="457.2" y="101.0" width="122.8" height="18.0" rx="9" fill="#38BDF8" opacity="0.14"/>
-  <rect x="457.2" y="101.0" width="122.8" height="18.0" rx="9" fill="none" stroke="#38BDF8" stroke-width="0.9" opacity="0.72"/>
-  <text x="518.6" y="113.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">Strict 1T Edge CPU</text>
-  <rect x="36.0" y="125.5" width="9.0" height="7.5" rx="2" fill="#F59E0B"/>
-  <text x="49.0" y="133.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.9" font-weight="600" fill="#E2E8F0">Ear 320ms</text>
-  <rect x="110.4" y="125.5" width="9.0" height="7.5" rx="2" fill="#38BDF8"/>
-  <text x="123.4" y="133.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.9" font-weight="600" fill="#E2E8F0">KN3-LM v2</text>
-  <rect x="184.8" y="125.5" width="9.0" height="7.5" rx="2" fill="#10B981"/>
-  <text x="197.8" y="133.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.9" font-weight="600" fill="#E2E8F0">Sense ACT/L4</text>
-  <rect x="276.0" y="125.5" width="9.0" height="7.5" rx="2" fill="#A78BFA"/>
-  <text x="289.0" y="133.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.9" font-weight="600" fill="#E2E8F0">Voice 1s Audio</text>
+  <rect x="429.2" y="101.0" width="150.8" height="18.0" rx="9" fill="#38BDF8" opacity="0.14"/>
+  <rect x="429.2" y="101.0" width="150.8" height="18.0" rx="9" fill="none" stroke="#38BDF8" stroke-width="0.9" opacity="0.72"/>
+  <text x="504.6" y="113.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">Live Pulse VAD + 1T CPU</text>
+  <rect x="36.0" y="125.5" width="9.0" height="7.5" rx="2" fill="#F43F5E"/>
+  <text x="49.0" y="133.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.9" font-weight="600" fill="#E2E8F0">Pulse VAD</text>
+  <rect x="110.4" y="125.5" width="9.0" height="7.5" rx="2" fill="#F59E0B"/>
+  <text x="123.4" y="133.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.9" font-weight="600" fill="#E2E8F0">Ear 320ms</text>
+  <rect x="184.8" y="125.5" width="9.0" height="7.5" rx="2" fill="#38BDF8"/>
+  <text x="197.8" y="133.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.9" font-weight="600" fill="#E2E8F0">KN3-LM v2</text>
+  <rect x="259.2" y="125.5" width="9.0" height="7.5" rx="2" fill="#10B981"/>
+  <text x="272.2" y="133.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.9" font-weight="600" fill="#E2E8F0">Sense ACT/L4</text>
+  <rect x="350.4" y="125.5" width="9.0" height="7.5" rx="2" fill="#A78BFA"/>
+  <text x="363.4" y="133.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.9" font-weight="600" fill="#E2E8F0">Voice 1s Audio</text>
   <line x1="188.0" y1="146.0" x2="188.0" y2="464.0" stroke="#1B2942" stroke-width="0.9"/>
   <text x="188.0" y="477.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" fill="#94A3B8">0ms</text>
   <line x1="248.3" y1="146.0" x2="248.3" y2="464.0" stroke="#1B2942" stroke-width="0.9"/>
@@ -84,48 +86,53 @@
   <line x1="549.9" y1="146.0" x2="549.9" y2="464.0" stroke="#F43F5E" stroke-width="1.4" stroke-dasharray="5,3" opacity="0.85"/>
   <text x="545.9" y="156.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.5" font-weight="700" fill="#FECDD3">300ms Human Turn Budget</text>
   <text x="34.0" y="166.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#A7F3D0">PATH 1: FAST EDGE (ACT-LOOP3 + VOICE LITE)</text>
-  <text x="180.0" y="185.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.1" fill="#E2E8F0">Ear v1.4 (320ms Chunk)</text>
+  <text x="180.0" y="185.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.1" fill="#E2E8F0">Pulse VAD Frame</text>
   <rect x="188.0" y="176.0" width="386.0" height="12.0" rx="3" fill="#17243D" opacity="0.45"/>
-  <rect x="188.0" y="176.0" width="10.4" height="12.0" rx="3" fill="#F59E0B"/>
-  <text x="204.4" y="185.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#F8FAFC">8.66ms</text>
-  <text x="180.0" y="209.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.1" fill="#E2E8F0">KN3-LM v2 Rescore</text>
-  <rect x="188.0" y="200.0" width="386.0" height="12.0" rx="3" fill="#17243D" opacity="0.45"/>
-  <rect x="198.4" y="200.0" width="3.0" height="12.0" rx="3" fill="#38BDF8"/>
-  <text x="207.4" y="209.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#F8FAFC">0.76ms</text>
-  <text x="180.0" y="233.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.1" fill="#E2E8F0">Sense v2 ACT-Loop3</text>
-  <rect x="188.0" y="224.0" width="386.0" height="12.0" rx="3" fill="#17243D" opacity="0.45"/>
-  <rect x="199.4" y="224.0" width="95.9" height="12.0" rx="3" fill="#10B981"/>
-  <text x="301.3" y="233.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#F8FAFC">79.5ms</text>
-  <text x="180.0" y="257.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.1" fill="#E2E8F0">Voice v2 Lite (1s Audio)</text>
-  <rect x="188.0" y="248.0" width="386.0" height="12.0" rx="3" fill="#17243D" opacity="0.45"/>
-  <rect x="295.3" y="248.0" width="28.7" height="12.0" rx="3" fill="#A78BFA"/>
-  <text x="330.0" y="257.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#F8FAFC">23.8ms</text>
-  <text x="180.0" y="282.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.3" font-weight="700" fill="#A7F3D0">Fast Compute TTFA</text>
-  <rect x="188.0" y="272.0" width="386.0" height="14.0" rx="4" fill="#17243D" stroke="#10B981" stroke-width="0.8" opacity="0.60"/>
-  <rect x="188.0" y="272.0" width="10.4" height="14.0" rx="2" fill="#F59E0B"/>
-  <rect x="198.4" y="272.0" width="1.5" height="14.0" rx="2" fill="#38BDF8"/>
-  <rect x="199.4" y="272.0" width="95.9" height="14.0" rx="2" fill="#10B981"/>
-  <rect x="295.3" y="272.0" width="28.7" height="14.0" rx="2" fill="#A78BFA"/>
-  <text x="331.0" y="282.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#A7F3D0">112.7ms (2.66x under 300ms)</text>
-  <text x="34.0" y="304.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">PATH 2: MAX FIDELITY (FULL LOOP-4 + VOICE PRO)</text>
-  <text x="180.0" y="323.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.1" fill="#E2E8F0">Ear v1.4 + KN3-LM v2</text>
-  <rect x="188.0" y="314.0" width="386.0" height="12.0" rx="3" fill="#17243D" opacity="0.45"/>
-  <rect x="188.0" y="314.0" width="11.4" height="12.0" rx="3" fill="#F59E0B"/>
-  <text x="205.4" y="323.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#F8FAFC">9.42ms</text>
-  <text x="180.0" y="347.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.1" fill="#E2E8F0">Sense v2 Full Loop-4</text>
-  <rect x="188.0" y="338.0" width="386.0" height="12.0" rx="3" fill="#17243D" opacity="0.45"/>
-  <rect x="199.4" y="338.0" width="124.8" height="12.0" rx="3" fill="#10B981"/>
-  <text x="330.2" y="347.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#F8FAFC">103.5ms</text>
-  <text x="180.0" y="371.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.1" fill="#E2E8F0">Voice v2 Pro (1s Audio)</text>
-  <rect x="188.0" y="362.0" width="386.0" height="12.0" rx="3" fill="#17243D" opacity="0.45"/>
-  <rect x="324.2" y="362.0" width="42.5" height="12.0" rx="3" fill="#A78BFA"/>
-  <text x="372.7" y="371.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#F8FAFC">35.2ms</text>
-  <text x="180.0" y="396.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.3" font-weight="700" fill="#DDD6FE">Pro Compute TTFA</text>
-  <rect x="188.0" y="386.0" width="386.0" height="14.0" rx="4" fill="#17243D" stroke="#A78BFA" stroke-width="0.8" opacity="0.60"/>
-  <rect x="188.0" y="386.0" width="11.4" height="14.0" rx="2" fill="#F59E0B"/>
-  <rect x="199.4" y="386.0" width="124.8" height="14.0" rx="2" fill="#10B981"/>
-  <rect x="324.2" y="386.0" width="42.5" height="14.0" rx="2" fill="#A78BFA"/>
-  <text x="373.7" y="396.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#DDD6FE">148.2ms (2.02x under 300ms)</text>
+  <rect x="188.0" y="176.0" width="3.0" height="12.0" rx="3" fill="#F43F5E"/>
+  <text x="197.0" y="185.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#F8FAFC">0.53ms</text>
+  <text x="180.0" y="206.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.1" fill="#E2E8F0">Ear v1.4 (320ms Chunk)</text>
+  <rect x="188.0" y="197.0" width="386.0" height="12.0" rx="3" fill="#17243D" opacity="0.45"/>
+  <rect x="188.6" y="197.0" width="10.4" height="12.0" rx="3" fill="#F59E0B"/>
+  <text x="205.1" y="206.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#F8FAFC">8.66ms</text>
+  <text x="180.0" y="227.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.1" fill="#E2E8F0">KN3-LM v2 Rescore</text>
+  <rect x="188.0" y="218.0" width="386.0" height="12.0" rx="3" fill="#17243D" opacity="0.45"/>
+  <rect x="199.1" y="218.0" width="3.0" height="12.0" rx="3" fill="#38BDF8"/>
+  <text x="208.1" y="227.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#F8FAFC">0.76ms</text>
+  <text x="180.0" y="248.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.1" fill="#E2E8F0">Sense v2 ACT-Loop3</text>
+  <rect x="188.0" y="239.0" width="386.0" height="12.0" rx="3" fill="#17243D" opacity="0.45"/>
+  <rect x="200.0" y="239.0" width="95.9" height="12.0" rx="3" fill="#10B981"/>
+  <text x="301.9" y="248.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#F8FAFC">79.5ms</text>
+  <text x="180.0" y="269.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.1" fill="#E2E8F0">Voice v2 Lite (1s Audio)</text>
+  <rect x="188.0" y="260.0" width="386.0" height="12.0" rx="3" fill="#17243D" opacity="0.45"/>
+  <rect x="295.9" y="260.0" width="28.7" height="12.0" rx="3" fill="#A78BFA"/>
+  <text x="330.6" y="269.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#F8FAFC">23.8ms</text>
+  <text x="180.0" y="291.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.3" font-weight="700" fill="#A7F3D0">Fast Compute TTFA</text>
+  <rect x="188.0" y="281.0" width="386.0" height="14.0" rx="4" fill="#17243D" stroke="#10B981" stroke-width="0.8" opacity="0.60"/>
+  <rect x="188.0" y="281.0" width="1.5" height="14.0" rx="2" fill="#F43F5E"/>
+  <rect x="188.6" y="281.0" width="10.4" height="14.0" rx="2" fill="#F59E0B"/>
+  <rect x="199.1" y="281.0" width="1.5" height="14.0" rx="2" fill="#38BDF8"/>
+  <rect x="200.0" y="281.0" width="95.9" height="14.0" rx="2" fill="#10B981"/>
+  <rect x="295.9" y="281.0" width="28.7" height="14.0" rx="2" fill="#A78BFA"/>
+  <text x="331.6" y="291.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#A7F3D0">113.3ms (2.65x under 300ms)</text>
+  <text x="34.0" y="313.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">PATH 2: MAX FIDELITY (FULL LOOP-4 + VOICE PRO)</text>
+  <text x="180.0" y="332.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.1" fill="#E2E8F0">Pulse VAD + Ear + KN3</text>
+  <rect x="188.0" y="323.0" width="386.0" height="12.0" rx="3" fill="#17243D" opacity="0.45"/>
+  <rect x="188.0" y="323.0" width="12.0" height="12.0" rx="3" fill="#F59E0B"/>
+  <text x="206.0" y="332.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#F8FAFC">9.94ms</text>
+  <text x="180.0" y="356.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.1" fill="#E2E8F0">Sense v2 Full Loop-4</text>
+  <rect x="188.0" y="347.0" width="386.0" height="12.0" rx="3" fill="#17243D" opacity="0.45"/>
+  <rect x="200.0" y="347.0" width="124.8" height="12.0" rx="3" fill="#10B981"/>
+  <text x="330.8" y="356.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#F8FAFC">103.5ms</text>
+  <text x="180.0" y="380.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.1" fill="#E2E8F0">Voice v2 Pro (1s Audio)</text>
+  <rect x="188.0" y="371.0" width="386.0" height="12.0" rx="3" fill="#17243D" opacity="0.45"/>
+  <rect x="324.8" y="371.0" width="42.5" height="12.0" rx="3" fill="#A78BFA"/>
+  <text x="373.4" y="380.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#F8FAFC">35.2ms</text>
+  <text x="180.0" y="405.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.3" font-weight="700" fill="#DDD6FE">Pro Compute TTFA</text>
+  <rect x="188.0" y="395.0" width="386.0" height="14.0" rx="4" fill="#17243D" stroke="#A78BFA" stroke-width="0.8" opacity="0.60"/>
+  <rect x="188.0" y="395.0" width="12.0" height="14.0" rx="2" fill="#F59E0B"/>
+  <rect x="200.0" y="395.0" width="124.8" height="14.0" rx="2" fill="#10B981"/>
+  <rect x="324.8" y="395.0" width="42.5" height="14.0" rx="2" fill="#A78BFA"/>
+  <text x="374.4" y="405.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#DDD6FE">148.7ms (2.02x under 300ms)</text>
   <rect x="34.0" y="486.0" width="544.0" height="146.0" rx="8" fill="#0D1526" stroke="#1E293B" stroke-width="0.9"/>
   <rect x="44.0" y="496.0" width="169.3" height="72.0" rx="6" fill="#111827" stroke="#1E293B" stroke-width="0.8"/>
   <rect x="44.0" y="496.0" width="169.3" height="2.5" rx="1.5" fill="#F59E0B" opacity="0.85"/>
@@ -143,9 +150,9 @@
   <text x="408.7" y="537.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#F8FAFC">28.37x RT</text>
   <text x="408.7" y="555.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.5" fill="#94A3B8">Full Utt P50: 143.7ms</text>
   <rect x="44.0" y="578.0" width="524.0" height="44.0" rx="6" fill="#111827" stroke="#334155" stroke-width="0.85"/>
-  <rect x="44.0" y="578.0" width="4.0" height="44.0" rx="2" fill="#38BDF8"/>
-  <text x="56.0" y="596.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.4" font-weight="700" fill="#BAE6FD">4-Modality Edge Bundle: 86.76 MB | Sense 1T: 90.2 tok/s | Zero ConvInteger</text>
-  <text x="56.0" y="612.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" fill="#94A3B8">All shards &lt; 30 MB | Barge-in ready at 1 Ear chunk (8.66ms) | Auto-links pulse_v1.json when present</text>
+  <rect x="44.0" y="578.0" width="4.0" height="44.0" rx="2" fill="#F43F5E"/>
+  <text x="56.0" y="596.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.4" font-weight="700" fill="#FECDD3">Live Pulse v1.0 VAD | 0.53ms/f (37.8x RT) | AUROC 0.9542 | 256.6 KB INT8</text>
+  <text x="56.0" y="612.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" fill="#94A3B8">10dB AUROC 0.9769 | 0dB AUROC 0.9362 | 0 ConvInteger | Tesla T4 (pulse_v1.json)</text>
   <rect x="608.0" y="92.0" width="572.0" height="554.0" rx="12" fill="#111827" stroke="#1E293B" stroke-width="1.2" opacity="0.95"/>
   <rect x="609.0" y="93.0" width="570.0" height="2.5" rx="1.5" fill="#10B981" opacity="0.80"/>
   <text x="622.0" y="115.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.6" font-weight="700" fill="#F8FAFC">B. Cross-Modal Robustness &amp; Pareto Compression Frontier</text>
@@ -252,5 +259,5 @@
   <text x="1054.0" y="434.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#F59E0B">White Greedy 95.1%</text>
   <text x="1054.0" y="449.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#10B981">Babble KN3-LM 94.4%</text>
   <text x="1054.0" y="464.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#F43F5E">Babble Greedy 93.9%</text>
-  <text x="600.0" y="668.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" fill="#64748B">Chart #33 | Sources: ear_v1.json, ear_kn_lm_eval_v1.json, sense_v2.json, voice_v2_reeval.json, read_v1.json, multimodal_robustness_v1.json | 100% telemetry-grounded stdlib SVG</text>
+  <text x="600.0" y="668.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" fill="#64748B">Chart #33 | Sources: ear_v1.json, ear_kn_lm_eval_v1.json, sense_v2.json, voice_v2_reeval.json, read_v1.json, pulse_v1.json, multimodal_robustness_v1.json | 100% telemetry-grounded stdlib SVG</text>
 </svg>
