@@ -465,7 +465,7 @@ const loadedKn3 = await loadEarLm('./models/shobdo-ear-kn3-lm.json.gz', async ()
   status: 200,
   arrayBuffer: async () => gzBuf.buffer.slice(gzBuf.byteOffset, gzBuf.byteOffset + gzBuf.byteLength),
 }));
-if (loadedKn3.kind !== 'kn3' || loadedKn3.vocabSize !== 30001 || loadedKn3.bigramCount !== 45000 || loadedKn3.trigramCount !== 35000) {
+if (loadedKn3.kind !== 'kn3' || loadedKn3.vocabSize < 50000 || loadedKn3.bigramCount < 80000 || loadedKn3.trigramCount < 45000) {
   throw new Error('Unexpected KN3 loaded stats: ' + JSON.stringify({
     kind: loadedKn3.kind, vocab: loadedKn3.vocabSize, bi: loadedKn3.bigramCount, tri: loadedKn3.trigramCount,
   }));

@@ -650,7 +650,7 @@ function initStudio() {
       return cached.lm;
     }
     if (earLmPromises.has(lmUrl)) return earLmPromises.get(lmUrl);
-    syncEarLmBadge("loading", lmUrl.endsWith(".gz") ? "Loading 889 KB KN3 LM..." : "Loading 259 KB LM...");
+    syncEarLmBadge("loading", lmUrl.endsWith(".gz") ? "Loading 1.29 MB KN3 LM..." : "Loading 259 KB LM...");
     const p = loadEarLm(lmUrl)
       .then((loaded) => {
         earLmCache.set(lmUrl, loaded);
@@ -725,7 +725,7 @@ function initStudio() {
     if (earGuardBar) earGuardBar.hidden = true;
     earStatus.className = "status-line ready";
     earStatus.textContent = lmKind === "kn3"
-      ? "Transcribed locally with Ear v1.3 FC22 INT8 + 889 KB KN3 3-Gram LM"
+      ? "Transcribed locally with Ear v1.3 FC22 INT8 + 1.29 MB KN3 3-Gram LM"
       : (lmTag
         ? "Transcribed locally with Ear v1.3 FC22 INT8 + 259 KB N-Best LM"
         : "Transcribed locally with Ear v1.3 FC22 INT8 ONNX (Beam-8)");

@@ -1,9 +1,16 @@
 {
   "autoresearch_trajectory": {
     "baseline_gpu_budget_s": 9000.0,
-    "decisioned_candidates": 24,
+    "decisioned_candidates": 25,
     "discarded_gpu_budget_s": 102330.4,
     "gpu_breakdown": {
+      "ARM64 CPU": {
+        "budget_hours": 0.5957,
+        "budget_s": 2144.4,
+        "discard_count": 0,
+        "experiments": 1,
+        "keep_count": 1
+      },
       "Colab CPU": {
         "budget_hours": 0.5998,
         "budget_s": 2159.4,
@@ -33,34 +40,34 @@
         "keep_count": 8
       }
     },
-    "kept_gpu_budget_s": 65774.7,
-    "kept_share_of_non_baseline_budget_pct": 39.1271,
-    "non_baseline_gpu_budget_s": 168105.1,
-    "overall_discard_rate_pct": 50.0,
+    "kept_gpu_budget_s": 67919.1,
+    "kept_share_of_non_baseline_budget_pct": 39.8939,
+    "non_baseline_gpu_budget_s": 170249.5,
+    "overall_discard_rate_pct": 48.0,
     "overall_keep_rate_ci_95": {
-      "center": 0.5,
-      "ci_high_pct": 68.5726,
-      "ci_low_pct": 31.4274,
-      "half_width": 0.185726,
-      "k": 12,
-      "lower": 0.314274,
-      "n": 24,
-      "pct": 50.0,
-      "proportion": 0.5,
-      "upper": 0.685726,
+      "center": 0.517336,
+      "ci_high_pct": 69.9687,
+      "ci_low_pct": 33.4985,
+      "half_width": 0.182351,
+      "k": 13,
+      "lower": 0.334985,
+      "n": 25,
+      "pct": 52.0,
+      "proportion": 0.52,
+      "upper": 0.699687,
       "z": 1.959964
     },
-    "overall_keep_rate_pct": 50.0,
+    "overall_keep_rate_pct": 52.0,
     "source": "results.tsv",
     "status_counts": {
       "BASELINE": 2,
       "CRASH": 0,
       "DISCARD": 12,
-      "KEEP": 12
+      "KEEP": 13
     },
-    "total_experiments": 26,
-    "total_gpu_budget_hours": 49.1959,
-    "total_gpu_budget_s": 177105.1,
+    "total_experiments": 27,
+    "total_gpu_budget_hours": 49.7915,
+    "total_gpu_budget_s": 179249.5,
     "tracks": {
       "ear": {
         "baseline_exp_id": "EXP-EAR-001",
@@ -68,49 +75,49 @@
         "baseline_metric": "val_cer_pct",
         "baseline_onnx_mb": 23.9,
         "baseline_val": 100.0,
-        "best_frontier_exp_id": "EXP-EAR-009",
+        "best_frontier_exp_id": "EXP-EAR-011",
         "best_frontier_metric": "subakko_stream_int8_cer_pct",
-        "best_frontier_onnx_mb": 24.22,
+        "best_frontier_onnx_mb": 24.63,
         "best_frontier_status": "KEEP",
-        "best_frontier_val": 6.4,
-        "decisioned_candidates": 8,
-        "discard_rate_pct": 37.5,
-        "error_reduction_vs_baseline": 93.6,
-        "error_reduction_vs_first_valid": 34.47,
+        "best_frontier_val": 6.38,
+        "decisioned_candidates": 9,
+        "discard_rate_pct": 33.3333,
+        "error_reduction_vs_baseline": 93.62,
+        "error_reduction_vs_first_valid": 34.49,
         "first_valid_exp_id": "EXP-EAR-002",
         "first_valid_val": 40.87,
-        "frontier_delta_vs_baseline": -93.6,
+        "frontier_delta_vs_baseline": -93.62,
         "keep_rate_ci_95": {
-          "center": 0.584449,
-          "ci_high_pct": 86.3156,
-          "ci_low_pct": 30.5742,
-          "half_width": 0.278707,
-          "k": 5,
-          "lower": 0.305742,
-          "n": 8,
-          "pct": 62.5,
-          "proportion": 0.625,
-          "upper": 0.863156,
+          "center": 0.616809,
+          "ci_high_pct": 87.9416,
+          "ci_low_pct": 35.4202,
+          "half_width": 0.262607,
+          "k": 6,
+          "lower": 0.354202,
+          "n": 9,
+          "pct": 66.6667,
+          "proportion": 0.666667,
+          "upper": 0.879416,
           "z": 1.959964
         },
-        "keep_rate_pct": 62.5,
-        "non_baseline_gpu_budget_hours": 9.4282,
-        "non_baseline_gpu_budget_s": 33941.7,
-        "onnx_mb_delta_vs_baseline": 0.32,
-        "progress_per_gpu_hour": 9.9276,
-        "progress_per_non_baseline_gpu_hour": 9.9276,
-        "progress_vs_first_valid_per_gpu_hour": 3.656,
-        "relative_error_reduction_pct": 93.6,
-        "relative_error_reduction_vs_first_valid_pct": 84.3406,
+        "keep_rate_pct": 66.6667,
+        "non_baseline_gpu_budget_hours": 10.0239,
+        "non_baseline_gpu_budget_s": 36086.1,
+        "onnx_mb_delta_vs_baseline": 0.73,
+        "progress_per_gpu_hour": 9.3397,
+        "progress_per_non_baseline_gpu_hour": 9.3397,
+        "progress_vs_first_valid_per_gpu_hour": 3.4408,
+        "relative_error_reduction_pct": 93.62,
+        "relative_error_reduction_vs_first_valid_pct": 84.3895,
         "status_counts": {
           "BASELINE": 0,
           "CRASH": 0,
           "DISCARD": 3,
-          "KEEP": 5
+          "KEEP": 6
         },
-        "total_experiments": 8,
-        "total_gpu_budget_hours": 9.4282,
-        "total_gpu_budget_s": 33941.7,
+        "total_experiments": 9,
+        "total_gpu_budget_hours": 10.0239,
+        "total_gpu_budget_s": 36086.1,
         "track": "ear",
         "trajectory": [
           {
@@ -199,6 +206,17 @@
             "onnx_mb": 24.22,
             "primary_metric": "subakko_stream_int8_cer_pct",
             "primary_val": 6.4,
+            "status": "KEEP"
+          },
+          {
+            "budget_s": 2144.4,
+            "cumulative_gpu_hours": 10.0239,
+            "exp_id": "EXP-EAR-011",
+            "gpu": "ARM64 CPU",
+            "is_new_frontier": true,
+            "onnx_mb": 24.63,
+            "primary_metric": "subakko_stream_int8_cer_pct",
+            "primary_val": 6.38,
             "status": "KEEP"
           }
         ]
@@ -590,19 +608,20 @@
           "EXP-EAR-006",
           "EXP-EAR-007"
         ],
-        "frontier_count": 2,
+        "frontier_count": 3,
         "frontier_ids": [
           "EXP-EAR-008",
-          "EXP-EAR-009"
+          "EXP-EAR-009",
+          "EXP-EAR-011"
         ],
-        "hypervolume_normalized": 0.986004,
-        "hypervolume_raw": 101.87086,
+        "hypervolume_normalized": 0.99014,
+        "hypervolume_raw": 148.311364,
         "maximize_keys": [],
         "minimize_keys": [
           "size_mb",
           "subakko_stream_int8_cer_pct"
         ],
-        "point_count": 8,
+        "point_count": 9,
         "points": [
           {
             "dominated_by": [
@@ -740,11 +759,22 @@
             "source": "autoresearch/results.tsv",
             "status": "KEEP",
             "subakko_stream_int8_cer_pct": 6.4
+          },
+          {
+            "dominated_by": [],
+            "dominates": [],
+            "id": "EXP-EAR-011",
+            "pareto_optimal": true,
+            "pareto_rank": 1,
+            "size_mb": 24.63,
+            "source": "autoresearch/results.tsv",
+            "status": "KEEP",
+            "subakko_stream_int8_cer_pct": 6.38
           }
         ],
         "reference_point_raw": {
-          "size_mb": 24.311,
-          "subakko_stream_int8_cer_pct": 109.36
+          "size_mb": 24.762,
+          "subakko_stream_int8_cer_pct": 109.362
         }
       },
       "read_autoresearch_size_cer_latency": {
@@ -1800,8 +1830,8 @@
   "headline_findings": {
     "platform_edge_and_quantization": {
       "all_shards_under_30mb": true,
-      "autoresearch_overall_keep_rate_pct": 50.0,
-      "autoresearch_total_gpu_hours": 49.1959,
+      "autoresearch_overall_keep_rate_pct": 52.0,
+      "autoresearch_total_gpu_hours": 49.7915,
       "four_modality_default_lite_mb": 86.76,
       "matched_quant_max_abs_drift_pp": 0.28,
       "matched_quant_mean_delta_pp": 0.031,
@@ -6206,8 +6236,8 @@
   },
   "input_provenance": {
     "autoresearch/results.tsv": {
-      "bytes": 14769,
-      "sha256": "fa2adea48a9440a27d9fa28aaf3f519279753ae2f7aedc2d49d4bcfa262e06e4"
+      "bytes": 15739,
+      "sha256": "c752a768777e5571c27ae3597403e2ca069d94db16124f3024bc30828676f8b2"
     },
     "results/rambler_eval.json": {
       "bytes": 2709,
