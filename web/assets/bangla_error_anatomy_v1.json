@@ -61,18 +61,18 @@
   "headline": {
     "total_primary_pairs": 116,
     "total_ref_chars": 5937,
-    "total_edits": 787,
-    "aggregate_sample_cer_pct": 13.26,
-    "aggregate_grapheme_error_rate_pct": 15.88,
+    "total_edits": 759,
+    "aggregate_sample_cer_pct": 12.78,
+    "aggregate_grapheme_error_rate_pct": 15.33,
     "top_error_class_id": "matra_vowel_sign",
     "top_error_class_label": "Matra Vowel Signs",
-    "top_error_class_share_pct": 24.52,
-    "conjunct_error_share_pct": 16.9,
-    "aggregate_conjunct_acc_pct": 85.94,
-    "aggregate_non_conjunct_acc_pct": 89.27,
-    "read_conjunct_penalty_pp": -5.5,
+    "top_error_class_share_pct": 24.9,
+    "conjunct_error_share_pct": 15.02,
+    "aggregate_conjunct_acc_pct": 88.02,
+    "aggregate_non_conjunct_acc_pct": 89.55,
+    "read_conjunct_penalty_pp": 1.08,
     "ear_fleurs_conjunct_penalty_pp": -20.11,
-    "live_roundtrip_conjunct_penalty_pp": -16.16,
+    "live_roundtrip_conjunct_penalty_pp": 10.22,
     "hardest_voice_contrast": "retroflex_flap",
     "hardest_voice_contrast_pro_pct": 70.49,
     "hardest_voice_contrast_whisper_pct": 0.0,
@@ -86,50 +86,50 @@
     "modality": "all",
     "source": "Non-overlapping primary corpus across Ear v1.3, Read v2.1, Sense v2.0, Voice v2.0 & Live Showcase",
     "n_pairs": 116,
-    "exact_matches": 39,
-    "exact_match_pct": 33.62,
+    "exact_matches": 42,
+    "exact_match_pct": 36.21,
     "ref_chars": 5937,
-    "hyp_chars": 5580,
-    "total_edits": 787,
-    "substitutions": 194,
-    "deletions": 475,
-    "insertions": 118,
-    "sample_cer_pct": 13.26,
+    "hyp_chars": 5606,
+    "total_edits": 759,
+    "substitutions": 180,
+    "deletions": 455,
+    "insertions": 124,
+    "sample_cer_pct": 12.78,
     "grapheme_stats": {
       "ref_graphemes": 3829,
-      "grapheme_edits": 608,
-      "grapheme_error_rate_pct": 15.88
+      "grapheme_edits": 587,
+      "grapheme_error_rate_pct": 15.33
     },
     "conjunct_stats": {
       "conjunct_ref_chars": 960,
-      "conjunct_correct": 825,
-      "conjunct_accuracy_pct": 85.94,
+      "conjunct_correct": 845,
+      "conjunct_accuracy_pct": 88.02,
       "non_conjunct_ref_chars": 4977,
-      "non_conjunct_correct": 4443,
-      "non_conjunct_accuracy_pct": 89.27,
-      "conjunct_penalty_pp": -3.33
+      "non_conjunct_correct": 4457,
+      "non_conjunct_accuracy_pct": 89.55,
+      "conjunct_penalty_pp": -1.53
     },
     "class_counts": {
-      "virama_conjunct": 133,
-      "matra_vowel_sign": 193,
-      "nukta_flap_retroflex": 71,
-      "nasal_chandrabindu": 61,
-      "sibilant_merger": 30,
-      "aspiration_voicing": 34,
-      "latin_codeswitch": 11,
-      "whitespace_punct": 122,
-      "other_grapheme": 132
+      "virama_conjunct": 114,
+      "matra_vowel_sign": 189,
+      "nukta_flap_retroflex": 68,
+      "nasal_chandrabindu": 56,
+      "sibilant_merger": 32,
+      "aspiration_voicing": 31,
+      "latin_codeswitch": 12,
+      "whitespace_punct": 131,
+      "other_grapheme": 126
     },
     "class_shares_pct": {
-      "virama_conjunct": 16.9,
-      "matra_vowel_sign": 24.52,
-      "nukta_flap_retroflex": 9.02,
-      "nasal_chandrabindu": 7.75,
-      "sibilant_merger": 3.81,
-      "aspiration_voicing": 4.32,
-      "latin_codeswitch": 1.4,
-      "whitespace_punct": 15.5,
-      "other_grapheme": 16.77
+      "virama_conjunct": 15.02,
+      "matra_vowel_sign": 24.9,
+      "nukta_flap_retroflex": 8.96,
+      "nasal_chandrabindu": 7.38,
+      "sibilant_merger": 4.22,
+      "aspiration_voicing": 4.08,
+      "latin_codeswitch": 1.58,
+      "whitespace_punct": 17.26,
+      "other_grapheme": 16.6
     },
     "top_confusions": [
       {
@@ -141,11 +141,27 @@
         "hyp_codepoint": "U+09B8",
         "error_class": "sibilant_merger",
         "count": 4,
-        "share_of_subs_pct": 2.06,
+        "share_of_subs_pct": 2.22,
         "examples": [
           "বিশেষজ্ঞ,শল্য -> বিশেষজ্ঞ,সল্য",
           "আশ্চর্য -> আস",
           "শেখর -> সের"
+        ]
+      },
+      {
+        "ref": "া",
+        "hyp": "ো",
+        "display_ref": "◌া",
+        "display_hyp": "◌ো",
+        "ref_codepoint": "U+09BE",
+        "hyp_codepoint": "U+09CB",
+        "error_class": "matra_vowel_sign",
+        "count": 4,
+        "share_of_subs_pct": 2.22,
+        "examples": [
+          "ফকল্যান্ডস -> খোক",
+          "ফকল্যান্ড -> হোম",
+          "লোকচলাচল -> লোকলোলে"
         ]
       },
       {
@@ -157,7 +173,7 @@
         "hyp_codepoint": "U+09BF",
         "error_class": "matra_vowel_sign",
         "count": 4,
-        "share_of_subs_pct": 2.06,
+        "share_of_subs_pct": 2.22,
         "examples": [
           "গিয়েছে -> গিয়েছি",
           "তেজস্ক্রিয় -> টিজ্",
@@ -173,27 +189,11 @@
         "hyp_codepoint": "U+0996",
         "error_class": "aspiration_voicing",
         "count": 3,
-        "share_of_subs_pct": 1.55,
+        "share_of_subs_pct": 1.67,
         "examples": [
           "কফির -> কাবারাখন",
           "ফকল্যান্ডস -> খোক",
           "করা -> খাওয়া"
-        ]
-      },
-      {
-        "ref": "ল",
-        "hyp": "ন",
-        "display_ref": "ল",
-        "display_hyp": "ন",
-        "ref_codepoint": "U+09B2",
-        "hyp_codepoint": "U+09A8",
-        "error_class": "nasal_chandrabindu",
-        "count": 3,
-        "share_of_subs_pct": 1.55,
-        "examples": [
-          "দিলে -> দিনে",
-          "পুলিশ -> পুনিশ",
-          "চুলায় -> দিনে"
         ]
       },
       {
@@ -205,27 +205,11 @@
         "hyp_codepoint": "U+09C7",
         "error_class": "matra_vowel_sign",
         "count": 3,
-        "share_of_subs_pct": 1.55,
+        "share_of_subs_pct": 1.67,
         "examples": [
           "জানে -> দেন",
           "চুলায় -> দিনে",
           "ইচ্ছা -> ইচ্ছে"
-        ]
-      },
-      {
-        "ref": "া",
-        "hyp": "ো",
-        "display_ref": "◌া",
-        "display_hyp": "◌ো",
-        "ref_codepoint": "U+09BE",
-        "hyp_codepoint": "U+09CB",
-        "error_class": "matra_vowel_sign",
-        "count": 3,
-        "share_of_subs_pct": 1.55,
-        "examples": [
-          "ফকল্যান্ডস -> খোক",
-          "ফকল্যান্ড -> হোম",
-          "বললাম -> ফেলো"
         ]
       },
       {
@@ -237,7 +221,7 @@
         "hyp_codepoint": "U+09CB",
         "error_class": "matra_vowel_sign",
         "count": 3,
-        "share_of_subs_pct": 1.55,
+        "share_of_subs_pct": 1.67,
         "examples": [
           "শুধুমাত্র -> তোমাত্র",
           "অভিযুক্তরা -> অভিযোগরা",
@@ -253,7 +237,7 @@
         "hyp_codepoint": "U+09BE",
         "error_class": "matra_vowel_sign",
         "count": 3,
-        "share_of_subs_pct": 1.55,
+        "share_of_subs_pct": 1.67,
         "examples": [
           "বাদামের -> বারাাম",
           "চেটের -> চেটার",
@@ -269,7 +253,7 @@
         "hyp_codepoint": "U+002D",
         "error_class": "whitespace_punct",
         "count": 2,
-        "share_of_subs_pct": 1.03,
+        "share_of_subs_pct": 1.11,
         "examples": [
           "স্যামুয়েল মন্টেগুর -> এডুইনস্যামুয়েল-মন্টেগুড়",
           "রোদ মিষ্টি -> রোদ-মিষ্টি"
@@ -284,7 +268,7 @@
         "hyp_codepoint": "U+09A4",
         "error_class": "nukta_flap_retroflex",
         "count": 2,
-        "share_of_subs_pct": 1.03,
+        "share_of_subs_pct": 1.11,
         "examples": [
           "ইনফোটেক -> ইনফতেচ",
           "ছুটতে -> ছুতুতাতে"
@@ -299,7 +283,7 @@
         "hyp_codepoint": "U+099F",
         "error_class": "nukta_flap_retroflex",
         "count": 2,
-        "share_of_subs_pct": 1.03,
+        "share_of_subs_pct": 1.11,
         "examples": [
           "হাইতিতে -> হাইকটে",
           "তেজস্ক্রিয় -> টিজ্"
@@ -314,7 +298,7 @@
         "hyp_codepoint": "U+09B0",
         "error_class": "nukta_flap_retroflex",
         "count": 2,
-        "share_of_subs_pct": 1.03,
+        "share_of_subs_pct": 1.11,
         "examples": [
           "বাদামের -> বারাাম",
           "কাঁদছে -> করছে"
@@ -322,17 +306,17 @@
       },
       {
         "ref": "ন",
-        "hyp": "ল",
+        "hyp": "ণ",
         "display_ref": "ন",
-        "display_hyp": "ল",
+        "display_hyp": "ণ",
         "ref_codepoint": "U+09A8",
-        "hyp_codepoint": "U+09B2",
+        "hyp_codepoint": "U+09A3",
         "error_class": "nasal_chandrabindu",
         "count": 2,
-        "share_of_subs_pct": 1.03,
+        "share_of_subs_pct": 1.11,
         "examples": [
-          "প্ল্যান্টটিতে -> লাল্টিতে",
-          "মানুষ -> যালুষ"
+          "পারমানবিক -> কারণহ",
+          "দেন -> দেণা"
         ]
       },
       {
@@ -344,7 +328,7 @@
         "hyp_codepoint": "U+09AC",
         "error_class": "aspiration_voicing",
         "count": 2,
-        "share_of_subs_pct": 1.03,
+        "share_of_subs_pct": 1.11,
         "examples": [
           "কাপ -> কাবারাখন",
           "পুলিশ -> বুঝ"
@@ -359,10 +343,25 @@
         "hyp_codepoint": "U+09A8",
         "error_class": "nasal_chandrabindu",
         "count": 2,
-        "share_of_subs_pct": 1.03,
+        "share_of_subs_pct": 1.11,
         "examples": [
           "ঘরহীন -> ওনহীন",
           "কফির -> কাবারাখন"
+        ]
+      },
+      {
+        "ref": "র",
+        "hyp": "ড়",
+        "display_ref": "র",
+        "display_hyp": "ড়",
+        "ref_codepoint": "U+09B0",
+        "hyp_codepoint": "U+09DC",
+        "error_class": "nukta_flap_retroflex",
+        "count": 2,
+        "share_of_subs_pct": 1.11,
+        "examples": [
+          "মন্টেগুর -> এডুইনস্যামুয়েল-মন্টেগুড়",
+          "ওর -> ওড়"
         ]
       }
     ],
@@ -371,35 +370,35 @@
         "display": "<sp>",
         "codepoint": "U+0020",
         "error_class": "whitespace_punct",
-        "count": 74,
-        "examples": []
-      },
-      {
-        "display": "◌্",
-        "codepoint": "U+09CD",
-        "error_class": "virama_conjunct",
-        "count": 38,
+        "count": 73,
         "examples": []
       },
       {
         "display": "◌া",
         "codepoint": "U+09BE",
         "error_class": "matra_vowel_sign",
-        "count": 31,
+        "count": 33,
+        "examples": []
+      },
+      {
+        "display": "◌্",
+        "codepoint": "U+09CD",
+        "error_class": "virama_conjunct",
+        "count": 32,
         "examples": []
       },
       {
         "display": "◌ি",
         "codepoint": "U+09BF",
         "error_class": "matra_vowel_sign",
-        "count": 26,
+        "count": 25,
         "examples": []
       },
       {
         "display": "◌ে",
         "codepoint": "U+09C7",
         "error_class": "matra_vowel_sign",
-        "count": 23,
+        "count": 22,
         "examples": []
       },
       {
@@ -415,7 +414,7 @@
         "display": "<sp>",
         "codepoint": "U+0020",
         "error_class": "whitespace_punct",
-        "count": 19,
+        "count": 24,
         "examples": []
       },
       {
@@ -423,13 +422,6 @@
         "codepoint": "U+09BE",
         "error_class": "matra_vowel_sign",
         "count": 12,
-        "examples": []
-      },
-      {
-        "display": "◌ে",
-        "codepoint": "U+09C7",
-        "error_class": "matra_vowel_sign",
-        "count": 9,
         "examples": []
       },
       {
@@ -447,10 +439,17 @@
         "examples": []
       },
       {
+        "display": "◌ে",
+        "codepoint": "U+09C7",
+        "error_class": "matra_vowel_sign",
+        "count": 6,
+        "examples": []
+      },
+      {
         "display": ",",
         "codepoint": "U+002C",
         "error_class": "whitespace_punct",
-        "count": 4,
+        "count": 5,
         "examples": []
       }
     ]
@@ -462,19 +461,19 @@
       "label": "Matra Vowel Signs",
       "short_label": "Matras",
       "bangla_tag": "কার (◌া-◌ৌ)",
-      "edits": 193,
-      "share_pct": 24.52,
+      "edits": 189,
+      "share_pct": 24.9,
       "description": "Dependent vowel signs (U+09BE..U+09CC), including left-rendered i/e/oi-kars and i/ii length"
     },
     {
       "rank": 2,
-      "class_id": "virama_conjunct",
-      "label": "Conjuncts / Hasanta",
-      "short_label": "Conjuncts",
-      "bangla_tag": "যুক্তাক্ষর / ◌্",
-      "edits": 133,
-      "share_pct": 16.9,
-      "description": "Hasanta (U+09CD), khanda-ta (U+09CE), ZWNJ/ZWJ, and consonant cluster breaks/epenthesis"
+      "class_id": "whitespace_punct",
+      "label": "Whitespace / Punct",
+      "short_label": "Space/Punct",
+      "bangla_tag": "শব্দসীমা / । ,",
+      "edits": 131,
+      "share_pct": 17.26,
+      "description": "Word segmentation splits/merges, danda (।), comma, ellipsis, and hyphenation drift"
     },
     {
       "rank": 3,
@@ -482,19 +481,19 @@
       "label": "Other Graphemes",
       "short_label": "Other",
       "bangla_tag": "স্বরবর্ণ / অন্যান্য",
-      "edits": 132,
-      "share_pct": 16.77,
+      "edits": 126,
+      "share_pct": 16.6,
       "description": "Independent vowels, non-contrastive Bengali consonant swaps (e.g. জ/য), and digits"
     },
     {
       "rank": 4,
-      "class_id": "whitespace_punct",
-      "label": "Whitespace / Punct",
-      "short_label": "Space/Punct",
-      "bangla_tag": "শব্দসীমা / । ,",
-      "edits": 122,
-      "share_pct": 15.5,
-      "description": "Word segmentation splits/merges, danda (।), comma, ellipsis, and hyphenation drift"
+      "class_id": "virama_conjunct",
+      "label": "Conjuncts / Hasanta",
+      "short_label": "Conjuncts",
+      "bangla_tag": "যুক্তাক্ষর / ◌্",
+      "edits": 114,
+      "share_pct": 15.02,
+      "description": "Hasanta (U+09CD), khanda-ta (U+09CE), ZWNJ/ZWJ, and consonant cluster breaks/epenthesis"
     },
     {
       "rank": 5,
@@ -502,8 +501,8 @@
       "label": "Nukta / Flap / Retroflex",
       "short_label": "Nukta/Retroflex",
       "bangla_tag": "ড় ঢ় য় র / ট-ত",
-      "edits": 71,
-      "share_pct": 9.02,
+      "edits": 68,
+      "share_pct": 8.96,
       "description": "Retroflex flaps (ড়/ঢ়), glide য়, alveolar র, and retroflex-vs-dental stop place swaps"
     },
     {
@@ -512,29 +511,29 @@
       "label": "Nasals / Chandrabindu",
       "short_label": "Nasals",
       "bangla_tag": "◌ঁ ◌ং ঙ ঞ ণ ন ম",
-      "edits": 61,
-      "share_pct": 7.75,
+      "edits": 56,
+      "share_pct": 7.38,
       "description": "Vowel nasalization (chandrabindu), anusvara, dental-retroflex nasal merger, and n/l swaps"
     },
     {
       "rank": 7,
-      "class_id": "aspiration_voicing",
-      "label": "Aspiration / Voicing",
-      "short_label": "Asp/Voicing",
-      "bangla_tag": "ক/খ, গ/ঘ, দ/ধ",
-      "edits": 34,
-      "share_pct": 4.32,
-      "description": "Laryngeal stop/affricate aspiration and voicing contrasts at matched place of articulation"
-    },
-    {
-      "rank": 8,
       "class_id": "sibilant_merger",
       "label": "Sibilant Merger",
       "short_label": "Sibilants",
       "bangla_tag": "শ ষ স",
-      "edits": 30,
-      "share_pct": 3.81,
+      "edits": 32,
+      "share_pct": 4.22,
       "description": "Bengali three-way sibilant merger (/sh/ for শ/ষ/স) and sibilant-affricate confusions"
+    },
+    {
+      "rank": 8,
+      "class_id": "aspiration_voicing",
+      "label": "Aspiration / Voicing",
+      "short_label": "Asp/Voicing",
+      "bangla_tag": "ক/খ, গ/ঘ, দ/ধ",
+      "edits": 31,
+      "share_pct": 4.08,
+      "description": "Laryngeal stop/affricate aspiration and voicing contrasts at matched place of articulation"
     },
     {
       "rank": 9,
@@ -542,8 +541,8 @@
       "label": "Latin Code-Switch",
       "short_label": "Code-Switch",
       "bangla_tag": "ASCII / Banglish",
-      "edits": 11,
-      "share_pct": 1.4,
+      "edits": 12,
+      "share_pct": 1.58,
       "description": "ASCII Latin token corruptions, script leakage, and ASCII-vs-Bengali numeral swaps"
     }
   ],
@@ -556,12 +555,12 @@
       "exact_matches": 0,
       "exact_match_pct": 0.0,
       "ref_chars": 2758,
-      "hyp_chars": 2418,
-      "total_edits": 548,
-      "substitutions": 96,
-      "deletions": 396,
-      "insertions": 56,
-      "sample_cer_pct": 19.87,
+      "hyp_chars": 2430,
+      "total_edits": 543,
+      "substitutions": 95,
+      "deletions": 388,
+      "insertions": 60,
+      "sample_cer_pct": 19.69,
       "grapheme_stats": {
         "ref_graphemes": 1697,
         "grapheme_edits": 409,
@@ -569,34 +568,34 @@
       },
       "conjunct_stats": {
         "conjunct_ref_chars": 545,
-        "conjunct_correct": 437,
-        "conjunct_accuracy_pct": 80.18,
+        "conjunct_correct": 443,
+        "conjunct_accuracy_pct": 81.28,
         "non_conjunct_ref_chars": 2213,
-        "non_conjunct_correct": 1829,
-        "non_conjunct_accuracy_pct": 82.65,
-        "conjunct_penalty_pp": -2.47
+        "non_conjunct_correct": 1832,
+        "non_conjunct_accuracy_pct": 82.78,
+        "conjunct_penalty_pp": -1.5
       },
       "class_counts": {
-        "virama_conjunct": 99,
-        "matra_vowel_sign": 129,
+        "virama_conjunct": 93,
+        "matra_vowel_sign": 130,
         "nukta_flap_retroflex": 44,
-        "nasal_chandrabindu": 44,
-        "sibilant_merger": 25,
-        "aspiration_voicing": 29,
+        "nasal_chandrabindu": 43,
+        "sibilant_merger": 27,
+        "aspiration_voicing": 28,
         "latin_codeswitch": 1,
-        "whitespace_punct": 79,
-        "other_grapheme": 98
+        "whitespace_punct": 80,
+        "other_grapheme": 97
       },
       "class_shares_pct": {
-        "virama_conjunct": 18.07,
-        "matra_vowel_sign": 23.54,
-        "nukta_flap_retroflex": 8.03,
-        "nasal_chandrabindu": 8.03,
-        "sibilant_merger": 4.56,
-        "aspiration_voicing": 5.29,
+        "virama_conjunct": 17.13,
+        "matra_vowel_sign": 23.94,
+        "nukta_flap_retroflex": 8.1,
+        "nasal_chandrabindu": 7.92,
+        "sibilant_merger": 4.97,
+        "aspiration_voicing": 5.16,
         "latin_codeswitch": 0.18,
-        "whitespace_punct": 14.42,
-        "other_grapheme": 17.88
+        "whitespace_punct": 14.73,
+        "other_grapheme": 17.86
       },
       "top_confusions": [
         {
@@ -608,7 +607,7 @@
           "hyp_codepoint": "U+09B8",
           "error_class": "sibilant_merger",
           "count": 4,
-          "share_of_subs_pct": 4.17,
+          "share_of_subs_pct": 4.21,
           "examples": [
             "বিশেষজ্ঞ,শল্য -> বিশেষজ্ঞ,সল্য",
             "আশ্চর্য -> আস",
@@ -624,7 +623,7 @@
           "hyp_codepoint": "U+0996",
           "error_class": "aspiration_voicing",
           "count": 2,
-          "share_of_subs_pct": 2.08,
+          "share_of_subs_pct": 2.11,
           "examples": [
             "কফির -> কাবারাখন",
             "ফকল্যান্ডস -> খোক"
@@ -639,7 +638,7 @@
           "hyp_codepoint": "U+099F",
           "error_class": "nukta_flap_retroflex",
           "count": 2,
-          "share_of_subs_pct": 2.08,
+          "share_of_subs_pct": 2.11,
           "examples": [
             "হাইতিতে -> হাইকটে",
             "তেজস্ক্রিয় -> টিজ্"
@@ -654,7 +653,7 @@
           "hyp_codepoint": "U+09AC",
           "error_class": "aspiration_voicing",
           "count": 2,
-          "share_of_subs_pct": 2.08,
+          "share_of_subs_pct": 2.11,
           "examples": [
             "কাপ -> কাবারাখন",
             "পুলিশ -> বুঝ"
@@ -669,7 +668,7 @@
           "hyp_codepoint": "U+09A8",
           "error_class": "nasal_chandrabindu",
           "count": 2,
-          "share_of_subs_pct": 2.08,
+          "share_of_subs_pct": 2.11,
           "examples": [
             "ঘরহীন -> ওনহীন",
             "কফির -> কাবারাখন"
@@ -684,7 +683,7 @@
           "hyp_codepoint": "U+09B8",
           "error_class": "sibilant_merger",
           "count": 2,
-          "share_of_subs_pct": 2.08,
+          "share_of_subs_pct": 2.11,
           "examples": [
             "ভাষায় -> লাসই",
             "আনুষ্ঠানিকভাবে -> স্থািকভাবে"
@@ -699,7 +698,7 @@
           "hyp_codepoint": "U+09CB",
           "error_class": "matra_vowel_sign",
           "count": 2,
-          "share_of_subs_pct": 2.08,
+          "share_of_subs_pct": 2.11,
           "examples": [
             "ফকল্যান্ডস -> খোক",
             "ফকল্যান্ড -> হোম"
@@ -714,7 +713,7 @@
           "hyp_codepoint": "U+09CB",
           "error_class": "matra_vowel_sign",
           "count": 2,
-          "share_of_subs_pct": 2.08,
+          "share_of_subs_pct": 2.11,
           "examples": [
             "শুধুমাত্র -> তোমাত্র",
             "অভিযুক্তরা -> অভিযোগরা"
@@ -729,7 +728,7 @@
           "hyp_codepoint": "U+09C1",
           "error_class": "matra_vowel_sign",
           "count": 2,
-          "share_of_subs_pct": 2.08,
+          "share_of_subs_pct": 2.11,
           "examples": [
             "পূরস্কার -> পুরস্কার",
             "সূত্রে -> চুক্তিেই"
@@ -744,7 +743,7 @@
           "hyp_codepoint": "U+09BF",
           "error_class": "matra_vowel_sign",
           "count": 2,
-          "share_of_subs_pct": 2.08,
+          "share_of_subs_pct": 2.11,
           "examples": [
             "গিয়েছে -> গিয়েছি",
             "তেজস্ক্রিয় -> টিজ্"
@@ -759,7 +758,7 @@
           "hyp_codepoint": "U+09AD",
           "error_class": "whitespace_punct",
           "count": 1,
-          "share_of_subs_pct": 1.04,
+          "share_of_subs_pct": 1.05,
           "examples": [
             "কীরকম হবে -> তখনরকমভাবে"
           ]
@@ -773,7 +772,7 @@
           "hyp_codepoint": "U+09C7",
           "error_class": "matra_vowel_sign",
           "count": 1,
-          "share_of_subs_pct": 1.04,
+          "share_of_subs_pct": 1.05,
           "examples": [
             "মেগান এ -> মেগানের"
           ]
@@ -785,66 +784,63 @@
       "modality": "read",
       "source": "Primary committed read examples",
       "n_pairs": 44,
-      "exact_matches": 29,
-      "exact_match_pct": 65.91,
+      "exact_matches": 32,
+      "exact_match_pct": 72.73,
       "ref_chars": 1356,
-      "hyp_chars": 1342,
-      "total_edits": 55,
-      "substitutions": 21,
-      "deletions": 24,
-      "insertions": 10,
-      "sample_cer_pct": 4.06,
+      "hyp_chars": 1356,
+      "total_edits": 32,
+      "substitutions": 8,
+      "deletions": 12,
+      "insertions": 12,
+      "sample_cer_pct": 2.36,
       "grapheme_stats": {
         "ref_graphemes": 897,
-        "grapheme_edits": 53,
-        "grapheme_error_rate_pct": 5.91
+        "grapheme_edits": 32,
+        "grapheme_error_rate_pct": 3.57
       },
       "conjunct_stats": {
         "conjunct_ref_chars": 186,
-        "conjunct_correct": 171,
-        "conjunct_accuracy_pct": 91.94,
+        "conjunct_correct": 185,
+        "conjunct_accuracy_pct": 99.46,
         "non_conjunct_ref_chars": 1170,
-        "non_conjunct_correct": 1140,
-        "non_conjunct_accuracy_pct": 97.44,
-        "conjunct_penalty_pp": -5.5
+        "non_conjunct_correct": 1151,
+        "non_conjunct_accuracy_pct": 98.38,
+        "conjunct_penalty_pp": 1.08
       },
       "class_counts": {
-        "virama_conjunct": 15,
-        "matra_vowel_sign": 14,
-        "nukta_flap_retroflex": 5,
-        "nasal_chandrabindu": 5,
+        "virama_conjunct": 2,
+        "matra_vowel_sign": 9,
+        "nukta_flap_retroflex": 2,
+        "nasal_chandrabindu": 1,
         "sibilant_merger": 0,
-        "aspiration_voicing": 2,
-        "latin_codeswitch": 0,
-        "whitespace_punct": 7,
-        "other_grapheme": 7
+        "aspiration_voicing": 0,
+        "latin_codeswitch": 1,
+        "whitespace_punct": 15,
+        "other_grapheme": 2
       },
       "class_shares_pct": {
-        "virama_conjunct": 27.27,
-        "matra_vowel_sign": 25.45,
-        "nukta_flap_retroflex": 9.09,
-        "nasal_chandrabindu": 9.09,
+        "virama_conjunct": 6.25,
+        "matra_vowel_sign": 28.12,
+        "nukta_flap_retroflex": 6.25,
+        "nasal_chandrabindu": 3.12,
         "sibilant_merger": 0.0,
-        "aspiration_voicing": 3.64,
-        "latin_codeswitch": 0.0,
-        "whitespace_punct": 12.73,
-        "other_grapheme": 12.73
+        "aspiration_voicing": 0.0,
+        "latin_codeswitch": 3.12,
+        "whitespace_punct": 46.88,
+        "other_grapheme": 6.25
       },
       "top_confusions": [
         {
-          "ref": "ল",
-          "hyp": "ন",
-          "display_ref": "ল",
-          "display_hyp": "ন",
-          "ref_codepoint": "U+09B2",
-          "hyp_codepoint": "U+09A8",
-          "error_class": "nasal_chandrabindu",
-          "count": 2,
-          "share_of_subs_pct": 9.52,
-          "examples": [
-            "দিলে -> দিনে",
-            "পুলিশ -> পুনিশ"
-          ]
+          "ref": " ",
+          "hyp": ".",
+          "display_ref": "<sp>",
+          "display_hyp": ".",
+          "ref_codepoint": "U+0020",
+          "hyp_codepoint": "U+002E",
+          "error_class": "whitespace_punct",
+          "count": 1,
+          "share_of_subs_pct": 12.5,
+          "examples": []
         },
         {
           "ref": ",",
@@ -855,50 +851,20 @@
           "hyp_codepoint": "U+0964",
           "error_class": "whitespace_punct",
           "count": 1,
-          "share_of_subs_pct": 4.76,
+          "share_of_subs_pct": 12.5,
           "examples": []
         },
         {
-          "ref": "ঐ",
-          "hyp": "এ",
-          "display_ref": "ঐ",
-          "display_hyp": "এ",
-          "ref_codepoint": "U+0990",
-          "hyp_codepoint": "U+098F",
-          "error_class": "other_grapheme",
+          "ref": "।",
+          "hyp": "া",
+          "display_ref": "।",
+          "display_hyp": "◌া",
+          "ref_codepoint": "U+0964",
+          "hyp_codepoint": "U+09BE",
+          "error_class": "matra_vowel_sign",
           "count": 1,
-          "share_of_subs_pct": 4.76,
-          "examples": [
-            "ঐতিহ্য -> এতিহ্য"
-          ]
-        },
-        {
-          "ref": "খ",
-          "hyp": "থ",
-          "display_ref": "খ",
-          "display_hyp": "থ",
-          "ref_codepoint": "U+0996",
-          "hyp_codepoint": "U+09A5",
-          "error_class": "aspiration_voicing",
-          "count": 1,
-          "share_of_subs_pct": 4.76,
-          "examples": [
-            "খারাপ -> থারাপ"
-          ]
-        },
-        {
-          "ref": "জ",
-          "hyp": "ল",
-          "display_ref": "জ",
-          "display_hyp": "ল",
-          "ref_codepoint": "U+099C",
-          "hyp_codepoint": "U+09B2",
-          "error_class": "other_grapheme",
-          "count": 1,
-          "share_of_subs_pct": 4.76,
-          "examples": [
-            "কাজে -> কাল"
-          ]
+          "share_of_subs_pct": 12.5,
+          "examples": []
         },
         {
           "ref": "ঢ",
@@ -909,93 +875,65 @@
           "hyp_codepoint": "U+09A6",
           "error_class": "nukta_flap_retroflex",
           "count": 1,
-          "share_of_subs_pct": 4.76,
+          "share_of_subs_pct": 12.5,
           "examples": [
             "ঢুকতে -> দুকতে"
           ]
         },
         {
-          "ref": "ত",
-          "hyp": "আ",
-          "display_ref": "ত",
-          "display_hyp": "আ",
-          "ref_codepoint": "U+09A4",
-          "hyp_codepoint": "U+0986",
+          "ref": "ধ",
+          "hyp": "ক",
+          "display_ref": "ধ",
+          "display_hyp": "ক",
+          "ref_codepoint": "U+09A7",
+          "hyp_codepoint": "U+0995",
           "error_class": "virama_conjunct",
           "count": 1,
-          "share_of_subs_pct": 4.76,
+          "share_of_subs_pct": 12.5,
           "examples": [
-            "আত্মজীবনী -> আআ্মর্জীবনী"
-          ]
-        },
-        {
-          "ref": "ত",
-          "hyp": "ঞ",
-          "display_ref": "ত",
-          "display_hyp": "ঞ",
-          "ref_codepoint": "U+09A4",
-          "hyp_codepoint": "U+099E",
-          "error_class": "nasal_chandrabindu",
-          "count": 1,
-          "share_of_subs_pct": 4.76,
-          "examples": [
-            "ভেতরে -> তেঞর"
-          ]
-        },
-        {
-          "ref": "ত",
-          "hyp": "ঠ",
-          "display_ref": "ত",
-          "display_hyp": "ঠ",
-          "ref_codepoint": "U+09A4",
-          "hyp_codepoint": "U+09A0",
-          "error_class": "nukta_flap_retroflex",
-          "count": 1,
-          "share_of_subs_pct": 4.76,
-          "examples": [
-            "তৈরি -> ঠেরি"
-          ]
-        },
-        {
-          "ref": "দ",
-          "hyp": "া",
-          "display_ref": "দ",
-          "display_hyp": "◌া",
-          "ref_codepoint": "U+09A6",
-          "hyp_codepoint": "U+09BE",
-          "error_class": "matra_vowel_sign",
-          "count": 1,
-          "share_of_subs_pct": 4.76,
-          "examples": [
-            "সদর -> সার"
-          ]
-        },
-        {
-          "ref": "ধ",
-          "hyp": "ব",
-          "display_ref": "ধ",
-          "display_hyp": "ব",
-          "ref_codepoint": "U+09A7",
-          "hyp_codepoint": "U+09AC",
-          "error_class": "other_grapheme",
-          "count": 1,
-          "share_of_subs_pct": 4.76,
-          "examples": [
-            "প্রধানমন্ত্রী -> প্রেবানমন্তী"
+            "মধ্যেই -> মক্যেই"
           ]
         },
         {
           "ref": "ন",
-          "hyp": "ল",
+          "hyp": "ণ",
           "display_ref": "ন",
-          "display_hyp": "ল",
+          "display_hyp": "ণ",
           "ref_codepoint": "U+09A8",
-          "hyp_codepoint": "U+09B2",
+          "hyp_codepoint": "U+09A3",
           "error_class": "nasal_chandrabindu",
           "count": 1,
-          "share_of_subs_pct": 4.76,
+          "share_of_subs_pct": 12.5,
           "examples": [
-            "মানুষ -> যালুষ"
+            "দেন -> দেণা"
+          ]
+        },
+        {
+          "ref": "র",
+          "hyp": "ব",
+          "display_ref": "র",
+          "display_hyp": "ব",
+          "ref_codepoint": "U+09B0",
+          "hyp_codepoint": "U+09AC",
+          "error_class": "nukta_flap_retroflex",
+          "count": 1,
+          "share_of_subs_pct": 12.5,
+          "examples": [
+            "রওনা -> বওনা"
+          ]
+        },
+        {
+          "ref": "া",
+          "hyp": "ো",
+          "display_ref": "◌া",
+          "display_hyp": "◌ো",
+          "ref_codepoint": "U+09BE",
+          "hyp_codepoint": "U+09CB",
+          "error_class": "matra_vowel_sign",
+          "count": 1,
+          "share_of_subs_pct": 12.5,
+          "examples": [
+            "লোকচলাচল -> লোকলোলে"
           ]
         }
       ]
@@ -1892,12 +1830,12 @@
       "exact_matches": 0,
       "exact_match_pct": 0.0,
       "ref_chars": 158,
-      "hyp_chars": 139,
-      "total_edits": 25,
-      "substitutions": 2,
-      "deletions": 21,
-      "insertions": 2,
-      "sample_cer_pct": 15.82,
+      "hyp_chars": 151,
+      "total_edits": 20,
+      "substitutions": 1,
+      "deletions": 13,
+      "insertions": 6,
+      "sample_cer_pct": 12.66,
       "grapheme_stats": {
         "ref_graphemes": 104,
         "grapheme_edits": 19,
@@ -1905,50 +1843,36 @@
       },
       "conjunct_stats": {
         "conjunct_ref_chars": 21,
-        "conjunct_correct": 15,
-        "conjunct_accuracy_pct": 71.43,
+        "conjunct_correct": 21,
+        "conjunct_accuracy_pct": 100.0,
         "non_conjunct_ref_chars": 137,
-        "non_conjunct_correct": 120,
-        "non_conjunct_accuracy_pct": 87.59,
-        "conjunct_penalty_pp": -16.16
+        "non_conjunct_correct": 123,
+        "non_conjunct_accuracy_pct": 89.78,
+        "conjunct_penalty_pp": 10.22
       },
       "class_counts": {
-        "virama_conjunct": 6,
-        "matra_vowel_sign": 4,
+        "virama_conjunct": 0,
+        "matra_vowel_sign": 5,
         "nukta_flap_retroflex": 2,
-        "nasal_chandrabindu": 2,
-        "sibilant_merger": 0,
-        "aspiration_voicing": 2,
+        "nasal_chandrabindu": 1,
+        "sibilant_merger": 2,
+        "aspiration_voicing": 1,
         "latin_codeswitch": 0,
-        "whitespace_punct": 4,
-        "other_grapheme": 5
+        "whitespace_punct": 5,
+        "other_grapheme": 4
       },
       "class_shares_pct": {
-        "virama_conjunct": 24.0,
-        "matra_vowel_sign": 16.0,
-        "nukta_flap_retroflex": 8.0,
-        "nasal_chandrabindu": 8.0,
-        "sibilant_merger": 0.0,
-        "aspiration_voicing": 8.0,
+        "virama_conjunct": 0.0,
+        "matra_vowel_sign": 25.0,
+        "nukta_flap_retroflex": 10.0,
+        "nasal_chandrabindu": 5.0,
+        "sibilant_merger": 10.0,
+        "aspiration_voicing": 5.0,
         "latin_codeswitch": 0.0,
-        "whitespace_punct": 16.0,
+        "whitespace_punct": 25.0,
         "other_grapheme": 20.0
       },
       "top_confusions": [
-        {
-          "ref": "ভ",
-          "hyp": "ধ",
-          "display_ref": "ভ",
-          "display_hyp": "ধ",
-          "ref_codepoint": "U+09AD",
-          "hyp_codepoint": "U+09A7",
-          "error_class": "aspiration_voicing",
-          "count": 1,
-          "share_of_subs_pct": 50.0,
-          "examples": [
-            "ভরে -> ধরে"
-          ]
-        },
         {
           "ref": "ী",
           "hyp": "ি",
@@ -1958,7 +1882,7 @@
           "hyp_codepoint": "U+09BF",
           "error_class": "matra_vowel_sign",
           "count": 1,
-          "share_of_subs_pct": 50.0,
+          "share_of_subs_pct": 100.0,
           "examples": [
             "প্রতীক -> প্রতি"
           ]
@@ -2022,19 +1946,19 @@
       "modality": "read",
       "source": "results/telemetry/read_v1.json#benchmarks_fp32.printed_multifont.examples",
       "n_pairs": 8,
-      "exact_matches": 8,
-      "exact_match_pct": 100.0,
+      "exact_matches": 7,
+      "exact_match_pct": 87.5,
       "ref_chars": 253,
-      "hyp_chars": 253,
-      "total_edits": 0,
+      "hyp_chars": 254,
+      "total_edits": 1,
       "substitutions": 0,
       "deletions": 0,
-      "insertions": 0,
-      "sample_cer_pct": 0.0,
+      "insertions": 1,
+      "sample_cer_pct": 0.4,
       "grapheme_stats": {
         "ref_graphemes": 176,
-        "grapheme_edits": 0,
-        "grapheme_error_rate_pct": 0.0
+        "grapheme_edits": 1,
+        "grapheme_error_rate_pct": 0.57
       },
       "conjunct_stats": {
         "conjunct_ref_chars": 30,
@@ -2042,6 +1966,58 @@
         "conjunct_accuracy_pct": 100.0,
         "non_conjunct_ref_chars": 223,
         "non_conjunct_correct": 223,
+        "non_conjunct_accuracy_pct": 100.0,
+        "conjunct_penalty_pp": 0.0
+      },
+      "class_counts": {
+        "virama_conjunct": 0,
+        "matra_vowel_sign": 0,
+        "nukta_flap_retroflex": 0,
+        "nasal_chandrabindu": 0,
+        "sibilant_merger": 0,
+        "aspiration_voicing": 0,
+        "latin_codeswitch": 0,
+        "whitespace_punct": 1,
+        "other_grapheme": 0
+      },
+      "class_shares_pct": {
+        "virama_conjunct": 0.0,
+        "matra_vowel_sign": 0.0,
+        "nukta_flap_retroflex": 0.0,
+        "nasal_chandrabindu": 0.0,
+        "sibilant_merger": 0.0,
+        "aspiration_voicing": 0.0,
+        "latin_codeswitch": 0.0,
+        "whitespace_punct": 100.0,
+        "other_grapheme": 0.0
+      },
+      "top_confusions": []
+    },
+    "read_synthetic_test": {
+      "name": "read_synthetic_test",
+      "modality": "read",
+      "source": "results/telemetry/read_v1.json#benchmarks_fp32.bengali_ocr_synthetic_test.examples",
+      "n_pairs": 8,
+      "exact_matches": 8,
+      "exact_match_pct": 100.0,
+      "ref_chars": 65,
+      "hyp_chars": 65,
+      "total_edits": 0,
+      "substitutions": 0,
+      "deletions": 0,
+      "insertions": 0,
+      "sample_cer_pct": 0.0,
+      "grapheme_stats": {
+        "ref_graphemes": 41,
+        "grapheme_edits": 0,
+        "grapheme_error_rate_pct": 0.0
+      },
+      "conjunct_stats": {
+        "conjunct_ref_chars": 12,
+        "conjunct_correct": 12,
+        "conjunct_accuracy_pct": 100.0,
+        "non_conjunct_ref_chars": 53,
+        "non_conjunct_correct": 53,
         "non_conjunct_accuracy_pct": 100.0,
         "conjunct_penalty_pp": 0.0
       },
@@ -2069,73 +2045,6 @@
       },
       "top_confusions": []
     },
-    "read_synthetic_test": {
-      "name": "read_synthetic_test",
-      "modality": "read",
-      "source": "results/telemetry/read_v1.json#benchmarks_fp32.bengali_ocr_synthetic_test.examples",
-      "n_pairs": 8,
-      "exact_matches": 7,
-      "exact_match_pct": 87.5,
-      "ref_chars": 65,
-      "hyp_chars": 67,
-      "total_edits": 3,
-      "substitutions": 1,
-      "deletions": 0,
-      "insertions": 2,
-      "sample_cer_pct": 4.62,
-      "grapheme_stats": {
-        "ref_graphemes": 41,
-        "grapheme_edits": 4,
-        "grapheme_error_rate_pct": 9.76
-      },
-      "conjunct_stats": {
-        "conjunct_ref_chars": 12,
-        "conjunct_correct": 11,
-        "conjunct_accuracy_pct": 91.67,
-        "non_conjunct_ref_chars": 53,
-        "non_conjunct_correct": 53,
-        "non_conjunct_accuracy_pct": 100.0,
-        "conjunct_penalty_pp": -8.33
-      },
-      "class_counts": {
-        "virama_conjunct": 3,
-        "matra_vowel_sign": 0,
-        "nukta_flap_retroflex": 0,
-        "nasal_chandrabindu": 0,
-        "sibilant_merger": 0,
-        "aspiration_voicing": 0,
-        "latin_codeswitch": 0,
-        "whitespace_punct": 0,
-        "other_grapheme": 0
-      },
-      "class_shares_pct": {
-        "virama_conjunct": 100.0,
-        "matra_vowel_sign": 0.0,
-        "nukta_flap_retroflex": 0.0,
-        "nasal_chandrabindu": 0.0,
-        "sibilant_merger": 0.0,
-        "aspiration_voicing": 0.0,
-        "latin_codeswitch": 0.0,
-        "whitespace_punct": 0.0,
-        "other_grapheme": 0.0
-      },
-      "top_confusions": [
-        {
-          "ref": "ত",
-          "hyp": "আ",
-          "display_ref": "ত",
-          "display_hyp": "আ",
-          "ref_codepoint": "U+09A4",
-          "hyp_codepoint": "U+0986",
-          "error_class": "virama_conjunct",
-          "count": 1,
-          "share_of_subs_pct": 100.0,
-          "examples": [
-            "আত্মজীবনী -> আআ্মর্জীবনী"
-          ]
-        }
-      ]
-    },
     "read_wild_camera": {
       "name": "read_wild_camera",
       "modality": "read",
@@ -2144,76 +2053,60 @@
       "exact_matches": 5,
       "exact_match_pct": 62.5,
       "ref_chars": 253,
-      "hyp_chars": 251,
-      "total_edits": 4,
-      "substitutions": 2,
-      "deletions": 2,
-      "insertions": 0,
-      "sample_cer_pct": 1.58,
+      "hyp_chars": 255,
+      "total_edits": 3,
+      "substitutions": 1,
+      "deletions": 0,
+      "insertions": 2,
+      "sample_cer_pct": 1.19,
       "grapheme_stats": {
         "ref_graphemes": 176,
-        "grapheme_edits": 4,
-        "grapheme_error_rate_pct": 2.27
+        "grapheme_edits": 3,
+        "grapheme_error_rate_pct": 1.7
       },
       "conjunct_stats": {
         "conjunct_ref_chars": 30,
         "conjunct_correct": 30,
         "conjunct_accuracy_pct": 100.0,
         "non_conjunct_ref_chars": 223,
-        "non_conjunct_correct": 219,
-        "non_conjunct_accuracy_pct": 98.21,
-        "conjunct_penalty_pp": 1.79
+        "non_conjunct_correct": 222,
+        "non_conjunct_accuracy_pct": 99.55,
+        "conjunct_penalty_pp": 0.45
       },
       "class_counts": {
         "virama_conjunct": 0,
-        "matra_vowel_sign": 0,
-        "nukta_flap_retroflex": 1,
+        "matra_vowel_sign": 1,
+        "nukta_flap_retroflex": 0,
         "nasal_chandrabindu": 0,
         "sibilant_merger": 0,
-        "aspiration_voicing": 1,
+        "aspiration_voicing": 0,
         "latin_codeswitch": 0,
         "whitespace_punct": 2,
         "other_grapheme": 0
       },
       "class_shares_pct": {
         "virama_conjunct": 0.0,
-        "matra_vowel_sign": 0.0,
-        "nukta_flap_retroflex": 25.0,
+        "matra_vowel_sign": 33.33,
+        "nukta_flap_retroflex": 0.0,
         "nasal_chandrabindu": 0.0,
         "sibilant_merger": 0.0,
-        "aspiration_voicing": 25.0,
+        "aspiration_voicing": 0.0,
         "latin_codeswitch": 0.0,
-        "whitespace_punct": 50.0,
+        "whitespace_punct": 66.67,
         "other_grapheme": 0.0
       },
       "top_confusions": [
         {
-          "ref": "খ",
-          "hyp": "থ",
-          "display_ref": "খ",
-          "display_hyp": "থ",
-          "ref_codepoint": "U+0996",
-          "hyp_codepoint": "U+09A5",
-          "error_class": "aspiration_voicing",
+          "ref": " ",
+          "hyp": ".",
+          "display_ref": "<sp>",
+          "display_hyp": ".",
+          "ref_codepoint": "U+0020",
+          "hyp_codepoint": "U+002E",
+          "error_class": "whitespace_punct",
           "count": 1,
-          "share_of_subs_pct": 50.0,
-          "examples": [
-            "খারাপ -> থারাপ"
-          ]
-        },
-        {
-          "ref": "য",
-          "hyp": "য়",
-          "display_ref": "য",
-          "display_hyp": "য়",
-          "ref_codepoint": "U+09AF",
-          "hyp_codepoint": "U+09DF",
-          "error_class": "nukta_flap_retroflex",
-          "count": 1,
-          "share_of_subs_pct": 50.0,
-          "examples": [
-            "যেন -> য়েন"
-          ]
+          "share_of_subs_pct": 100.0,
+          "examples": []
         }
       ]
     },
@@ -2222,67 +2115,52 @@
       "modality": "read",
       "source": "results/telemetry/read_v1.json#benchmarks_fp32.bn_htrd_handwritten.examples",
       "n_pairs": 8,
-      "exact_matches": 0,
-      "exact_match_pct": 0.0,
+      "exact_matches": 2,
+      "exact_match_pct": 25.0,
       "ref_chars": 334,
-      "hyp_chars": 325,
-      "total_edits": 42,
-      "substitutions": 17,
-      "deletions": 17,
-      "insertions": 8,
-      "sample_cer_pct": 12.57,
+      "hyp_chars": 333,
+      "total_edits": 22,
+      "substitutions": 7,
+      "deletions": 8,
+      "insertions": 7,
+      "sample_cer_pct": 6.59,
       "grapheme_stats": {
         "ref_graphemes": 212,
-        "grapheme_edits": 38,
-        "grapheme_error_rate_pct": 17.92
+        "grapheme_edits": 22,
+        "grapheme_error_rate_pct": 10.38
       },
       "conjunct_stats": {
         "conjunct_ref_chars": 41,
-        "conjunct_correct": 28,
-        "conjunct_accuracy_pct": 68.29,
+        "conjunct_correct": 40,
+        "conjunct_accuracy_pct": 97.56,
         "non_conjunct_ref_chars": 293,
-        "non_conjunct_correct": 272,
-        "non_conjunct_accuracy_pct": 92.83,
-        "conjunct_penalty_pp": -24.54
+        "non_conjunct_correct": 279,
+        "non_conjunct_accuracy_pct": 95.22,
+        "conjunct_penalty_pp": 2.34
       },
       "class_counts": {
-        "virama_conjunct": 11,
-        "matra_vowel_sign": 14,
-        "nukta_flap_retroflex": 4,
-        "nasal_chandrabindu": 5,
+        "virama_conjunct": 2,
+        "matra_vowel_sign": 8,
+        "nukta_flap_retroflex": 2,
+        "nasal_chandrabindu": 1,
         "sibilant_merger": 0,
-        "aspiration_voicing": 1,
+        "aspiration_voicing": 0,
         "latin_codeswitch": 0,
-        "whitespace_punct": 1,
-        "other_grapheme": 6
+        "whitespace_punct": 7,
+        "other_grapheme": 2
       },
       "class_shares_pct": {
-        "virama_conjunct": 26.19,
-        "matra_vowel_sign": 33.33,
-        "nukta_flap_retroflex": 9.52,
-        "nasal_chandrabindu": 11.9,
+        "virama_conjunct": 9.09,
+        "matra_vowel_sign": 36.36,
+        "nukta_flap_retroflex": 9.09,
+        "nasal_chandrabindu": 4.55,
         "sibilant_merger": 0.0,
-        "aspiration_voicing": 2.38,
+        "aspiration_voicing": 0.0,
         "latin_codeswitch": 0.0,
-        "whitespace_punct": 2.38,
-        "other_grapheme": 14.29
+        "whitespace_punct": 31.82,
+        "other_grapheme": 9.09
       },
       "top_confusions": [
-        {
-          "ref": "ল",
-          "hyp": "ন",
-          "display_ref": "ল",
-          "display_hyp": "ন",
-          "ref_codepoint": "U+09B2",
-          "hyp_codepoint": "U+09A8",
-          "error_class": "nasal_chandrabindu",
-          "count": 2,
-          "share_of_subs_pct": 11.76,
-          "examples": [
-            "দিলে -> দিনে",
-            "পুলিশ -> পুনিশ"
-          ]
-        },
         {
           "ref": ",",
           "hyp": "।",
@@ -2292,22 +2170,20 @@
           "hyp_codepoint": "U+0964",
           "error_class": "whitespace_punct",
           "count": 1,
-          "share_of_subs_pct": 5.88,
+          "share_of_subs_pct": 14.29,
           "examples": []
         },
         {
-          "ref": "জ",
-          "hyp": "ল",
-          "display_ref": "জ",
-          "display_hyp": "ল",
-          "ref_codepoint": "U+099C",
-          "hyp_codepoint": "U+09B2",
-          "error_class": "other_grapheme",
+          "ref": "।",
+          "hyp": "া",
+          "display_ref": "।",
+          "display_hyp": "◌া",
+          "ref_codepoint": "U+0964",
+          "hyp_codepoint": "U+09BE",
+          "error_class": "matra_vowel_sign",
           "count": 1,
-          "share_of_subs_pct": 5.88,
-          "examples": [
-            "কাজে -> কাল"
-          ]
+          "share_of_subs_pct": 14.29,
+          "examples": []
         },
         {
           "ref": "ঢ",
@@ -2318,93 +2194,65 @@
           "hyp_codepoint": "U+09A6",
           "error_class": "nukta_flap_retroflex",
           "count": 1,
-          "share_of_subs_pct": 5.88,
+          "share_of_subs_pct": 14.29,
           "examples": [
             "ঢুকতে -> দুকতে"
           ]
         },
         {
-          "ref": "ত",
-          "hyp": "ঞ",
-          "display_ref": "ত",
-          "display_hyp": "ঞ",
-          "ref_codepoint": "U+09A4",
-          "hyp_codepoint": "U+099E",
-          "error_class": "nasal_chandrabindu",
-          "count": 1,
-          "share_of_subs_pct": 5.88,
-          "examples": [
-            "ভেতরে -> তেঞর"
-          ]
-        },
-        {
-          "ref": "ত",
-          "hyp": "ঠ",
-          "display_ref": "ত",
-          "display_hyp": "ঠ",
-          "ref_codepoint": "U+09A4",
-          "hyp_codepoint": "U+09A0",
-          "error_class": "nukta_flap_retroflex",
-          "count": 1,
-          "share_of_subs_pct": 5.88,
-          "examples": [
-            "তৈরি -> ঠেরি"
-          ]
-        },
-        {
-          "ref": "দ",
-          "hyp": "া",
-          "display_ref": "দ",
-          "display_hyp": "◌া",
-          "ref_codepoint": "U+09A6",
-          "hyp_codepoint": "U+09BE",
-          "error_class": "matra_vowel_sign",
-          "count": 1,
-          "share_of_subs_pct": 5.88,
-          "examples": [
-            "সদর -> সার"
-          ]
-        },
-        {
           "ref": "ধ",
-          "hyp": "ব",
+          "hyp": "ক",
           "display_ref": "ধ",
-          "display_hyp": "ব",
+          "display_hyp": "ক",
           "ref_codepoint": "U+09A7",
-          "hyp_codepoint": "U+09AC",
-          "error_class": "other_grapheme",
+          "hyp_codepoint": "U+0995",
+          "error_class": "virama_conjunct",
           "count": 1,
-          "share_of_subs_pct": 5.88,
+          "share_of_subs_pct": 14.29,
           "examples": [
-            "প্রধানমন্ত্রী -> প্রেবানমন্তী"
+            "মধ্যেই -> মক্যেই"
           ]
         },
         {
           "ref": "ন",
-          "hyp": "ল",
+          "hyp": "ণ",
           "display_ref": "ন",
-          "display_hyp": "ল",
+          "display_hyp": "ণ",
           "ref_codepoint": "U+09A8",
-          "hyp_codepoint": "U+09B2",
+          "hyp_codepoint": "U+09A3",
           "error_class": "nasal_chandrabindu",
           "count": 1,
-          "share_of_subs_pct": 5.88,
+          "share_of_subs_pct": 14.29,
           "examples": [
-            "মানুষ -> যালুষ"
+            "দেন -> দেণা"
           ]
         },
         {
-          "ref": "প",
-          "hyp": "গ",
-          "display_ref": "প",
-          "display_hyp": "গ",
-          "ref_codepoint": "U+09AA",
-          "hyp_codepoint": "U+0997",
-          "error_class": "virama_conjunct",
+          "ref": "র",
+          "hyp": "ব",
+          "display_ref": "র",
+          "display_hyp": "ব",
+          "ref_codepoint": "U+09B0",
+          "hyp_codepoint": "U+09AC",
+          "error_class": "nukta_flap_retroflex",
           "count": 1,
-          "share_of_subs_pct": 5.88,
+          "share_of_subs_pct": 14.29,
           "examples": [
-            "দপ্তর -> পদগ্তর"
+            "রওনা -> বওনা"
+          ]
+        },
+        {
+          "ref": "া",
+          "hyp": "ো",
+          "display_ref": "◌া",
+          "display_hyp": "◌ো",
+          "ref_codepoint": "U+09BE",
+          "hyp_codepoint": "U+09CB",
+          "error_class": "matra_vowel_sign",
+          "count": 1,
+          "share_of_subs_pct": 14.29,
+          "examples": [
+            "লোকচলাচল -> লোকলোলে"
           ]
         }
       ]
@@ -2414,67 +2262,52 @@
       "modality": "read",
       "source": "results/telemetry/live_showcase_v1.json#read.samples",
       "n_pairs": 4,
-      "exact_matches": 2,
-      "exact_match_pct": 50.0,
+      "exact_matches": 3,
+      "exact_match_pct": 75.0,
       "ref_chars": 163,
-      "hyp_chars": 162,
+      "hyp_chars": 165,
       "total_edits": 2,
-      "substitutions": 1,
-      "deletions": 1,
-      "insertions": 0,
+      "substitutions": 0,
+      "deletions": 0,
+      "insertions": 2,
       "sample_cer_pct": 1.23,
       "grapheme_stats": {
         "ref_graphemes": 91,
-        "grapheme_edits": 3,
-        "grapheme_error_rate_pct": 3.3
+        "grapheme_edits": 2,
+        "grapheme_error_rate_pct": 2.2
       },
       "conjunct_stats": {
         "conjunct_ref_chars": 41,
-        "conjunct_correct": 40,
-        "conjunct_accuracy_pct": 97.56,
+        "conjunct_correct": 41,
+        "conjunct_accuracy_pct": 100.0,
         "non_conjunct_ref_chars": 122,
-        "non_conjunct_correct": 121,
-        "non_conjunct_accuracy_pct": 99.18,
-        "conjunct_penalty_pp": -1.62
+        "non_conjunct_correct": 122,
+        "non_conjunct_accuracy_pct": 100.0,
+        "conjunct_penalty_pp": 0.0
       },
       "class_counts": {
-        "virama_conjunct": 1,
+        "virama_conjunct": 0,
         "matra_vowel_sign": 0,
         "nukta_flap_retroflex": 0,
         "nasal_chandrabindu": 0,
         "sibilant_merger": 0,
         "aspiration_voicing": 0,
-        "latin_codeswitch": 0,
-        "whitespace_punct": 0,
-        "other_grapheme": 1
+        "latin_codeswitch": 1,
+        "whitespace_punct": 1,
+        "other_grapheme": 0
       },
       "class_shares_pct": {
-        "virama_conjunct": 50.0,
+        "virama_conjunct": 0.0,
         "matra_vowel_sign": 0.0,
         "nukta_flap_retroflex": 0.0,
         "nasal_chandrabindu": 0.0,
         "sibilant_merger": 0.0,
         "aspiration_voicing": 0.0,
-        "latin_codeswitch": 0.0,
-        "whitespace_punct": 0.0,
-        "other_grapheme": 50.0
+        "latin_codeswitch": 50.0,
+        "whitespace_punct": 50.0,
+        "other_grapheme": 0.0
       },
-      "top_confusions": [
-        {
-          "ref": "ঐ",
-          "hyp": "এ",
-          "display_ref": "ঐ",
-          "display_hyp": "এ",
-          "ref_codepoint": "U+0990",
-          "hyp_codepoint": "U+098F",
-          "error_class": "other_grapheme",
-          "count": 1,
-          "share_of_subs_pct": 100.0,
-          "examples": [
-            "ঐতিহ্য -> এতিহ্য"
-          ]
-        }
-      ]
+      "top_confusions": []
     },
     "sense_banglatlit_bn": {
       "name": "sense_banglatlit_bn",
@@ -3565,8 +3398,8 @@
   },
   "quantization_example_parity": {
     "read_fp32_vs_int8_matched_examples": 30,
-    "read_identical_examples": 28,
-    "read_identical_pct": 93.33,
+    "read_identical_examples": 30,
+    "read_identical_pct": 100.0,
     "ear_fp32_vs_stream_int8_beam8_matched_examples": 18,
     "ear_identical_examples": 10,
     "ear_identical_pct": 55.56
@@ -3873,73 +3706,73 @@
   },
   "read_ocr_diagnostics": {
     "source": "results/telemetry/read_v1.json",
-    "experiment_id": "EXP-READ-005",
-    "total_mb": 6.19,
+    "experiment_id": "EXP-READ-006",
+    "total_mb": 7.01,
     "splits": [
       {
         "split": "ui_screenshots",
         "n": 300,
-        "fp32_cer_pct": 1.54,
-        "int8_cer_pct": 1.57,
-        "int8_exact_pct": 75.33,
-        "tesseract_cer_pct": 17.95,
-        "tesseract_exact_pct": 21.33,
-        "cer_reduction_vs_tesseract_pp": -16.38,
-        "int8_ms_per_line": 10.39,
-        "tesseract_ms_per_line": 37.8,
-        "speedup_x": 3.64
+        "fp32_cer_pct": 1.58,
+        "int8_cer_pct": 1.58,
+        "int8_exact_pct": 76.67,
+        "tesseract_cer_pct": 16.06,
+        "tesseract_exact_pct": 22.0,
+        "cer_reduction_vs_tesseract_pp": -14.48,
+        "int8_ms_per_line": 17.99,
+        "tesseract_ms_per_line": 79.35,
+        "speedup_x": 4.41
       },
       {
         "split": "printed_multifont",
         "n": 300,
-        "fp32_cer_pct": 1.87,
-        "int8_cer_pct": 1.87,
-        "int8_exact_pct": 70.0,
-        "tesseract_cer_pct": 14.91,
-        "tesseract_exact_pct": 25.33,
-        "cer_reduction_vs_tesseract_pp": -13.04,
-        "int8_ms_per_line": 9.9,
-        "tesseract_ms_per_line": 39.08,
-        "speedup_x": 3.95
+        "fp32_cer_pct": 1.81,
+        "int8_cer_pct": 1.81,
+        "int8_exact_pct": 68.33,
+        "tesseract_cer_pct": 12.46,
+        "tesseract_exact_pct": 30.0,
+        "cer_reduction_vs_tesseract_pp": -10.65,
+        "int8_ms_per_line": 13.12,
+        "tesseract_ms_per_line": 88.6,
+        "speedup_x": 6.75
       },
       {
         "split": "bengali_ocr_synthetic_test",
         "n": 400,
-        "fp32_cer_pct": 3.47,
-        "int8_cer_pct": 3.47,
-        "int8_exact_pct": 82.5,
+        "fp32_cer_pct": 1.99,
+        "int8_cer_pct": 2.1,
+        "int8_exact_pct": 88.75,
         "tesseract_cer_pct": 50.08,
         "tesseract_exact_pct": 15.33,
-        "cer_reduction_vs_tesseract_pp": -46.61,
-        "int8_ms_per_line": 4.42,
-        "tesseract_ms_per_line": 30.87,
-        "speedup_x": 6.98
+        "cer_reduction_vs_tesseract_pp": -47.98,
+        "int8_ms_per_line": 5.22,
+        "tesseract_ms_per_line": 55.62,
+        "speedup_x": 10.66
       },
       {
         "split": "wild_camera_printed",
         "n": 200,
-        "fp32_cer_pct": 3.93,
-        "int8_cer_pct": 3.96,
-        "int8_exact_pct": 52.0,
-        "tesseract_cer_pct": 21.69,
-        "tesseract_exact_pct": 15.5,
-        "cer_reduction_vs_tesseract_pp": -17.73,
-        "int8_ms_per_line": 9.93,
-        "tesseract_ms_per_line": 41.64,
-        "speedup_x": 4.19
+        "fp32_cer_pct": 3.31,
+        "int8_cer_pct": 3.23,
+        "int8_exact_pct": 54.5,
+        "tesseract_cer_pct": 17.65,
+        "tesseract_exact_pct": 17.0,
+        "cer_reduction_vs_tesseract_pp": -14.42,
+        "int8_ms_per_line": 13.55,
+        "tesseract_ms_per_line": 90.35,
+        "speedup_x": 6.67
       },
       {
         "split": "bn_htrd_handwritten",
         "n": 321,
-        "fp32_cer_pct": 15.87,
-        "int8_cer_pct": 16.02,
-        "int8_exact_pct": 0.62,
+        "fp32_cer_pct": 6.88,
+        "int8_cer_pct": 6.86,
+        "int8_exact_pct": 7.79,
         "tesseract_cer_pct": 60.48,
         "tesseract_exact_pct": 0.0,
-        "cer_reduction_vs_tesseract_pp": -44.46,
-        "int8_ms_per_line": 12.46,
-        "tesseract_ms_per_line": 66.22,
-        "speedup_x": 5.31
+        "cer_reduction_vs_tesseract_pp": -53.62,
+        "int8_ms_per_line": 23.48,
+        "tesseract_ms_per_line": 159.37,
+        "speedup_x": 6.79
       }
     ]
   }

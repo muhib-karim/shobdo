@@ -10,11 +10,11 @@
 
 ## 1. Executive Cross-Modal Linguistic Findings
 
-Across **116 non-overlapping held-out and live evaluation pairs** (`5,937` normalized reference characters, **`787`** exact minimal Levenshtein edits; aggregate sample CER **`13.26%`**, akshara/grapheme GER **`15.88%`**), decomposing every substitution, deletion, and insertion into Bengali's 9 linguistic feature classes reveals four structural laws:
+Across **116 non-overlapping held-out and live evaluation pairs** (`5,937` normalized reference characters, **`759`** exact minimal Levenshtein edits; aggregate sample CER **`12.78%`**, akshara/grapheme GER **`15.33%`**), decomposing every substitution, deletion, and insertion into Bengali's 9 linguistic feature classes reveals four structural laws:
 
-1. **Dependent Vowel Signs (*Matras*, `কার`) Are the #1 Cross-Modal Vulnerability (`24.52%` of All Edits):** `matra_vowel_sign` accounts for `193/787` edits across Ear, Read, Sense, and Voice transcripts, led by left-rendered pre-base vowel swaps (`◌ে -> ◌ি`), rounded height drift (`◌ু -> ◌ো`), and Bengali's phonemically neutralized vowel-length pair (`◌ী <-> ◌ি`).
-2. **The Bengali Conjunct Penalty (`যুক্তাক্ষর`) Concentrates Sharply in Handwriting, OOD Speech, and OOV Transliteration:** While `virama_conjunct` drives `16.90%` of total edits overall, conjunct character accuracy collapses by **`-24.54 pp`** on real handwritten Bangla (`BN-HTRd`: `68.29%` vs `92.83%`), **`-19.82 pp`** on rare loanword transliteration (`Aksharantar`), **`-16.16 pp`** in live Voice->Ear round-trips, and **`-20.11 pp`** on zero-shot `FLEURS-bn` OOD speech.
-3. **Acoustic Phonology Directly Predicts Orthographic Vulnerability (`ড়` Retroflex Flap Bottleneck):** In untruncated `N=160` Dual-ASR evaluation (`2,294` contrast tokens), Voice Pro-A SF+ Safe-INT8 surpasses human studio recordings on dental/alveolar stops (`র 98.48%`, `ত 98.61%`, `দ 98.91%`), yet the sub-25 ms ballistic retroflex flap `ড়` remains the universal hardest phoneme (`70.49%` Pro, `75.41%` Human, and **`0.00%`** on Whisper-v3-Turbo). That exact retroflex/nukta axis explains `nukta_flap_retroflex` (`9.02%` of cross-modal edits).
+1. **Dependent Vowel Signs (*Matras*, `কার`) Are the #1 Cross-Modal Vulnerability (`24.90%` of All Edits):** `matra_vowel_sign` accounts for `189/759` edits across Ear, Read, Sense, and Voice transcripts, led by left-rendered pre-base vowel swaps (`◌ে -> ◌ি`), rounded height drift (`◌ু -> ◌ো`), and Bengali's phonemically neutralized vowel-length pair (`◌ী <-> ◌ি`).
+2. **The Bengali Conjunct Penalty (`যুক্তাক্ষর`) Concentrates Sharply in Handwriting, OOD Speech, and OOV Transliteration:** While `virama_conjunct` drives `15.02%` of total edits overall, conjunct character accuracy collapses by **`+2.34 pp`** on real handwritten Bangla (`BN-HTRd`: `97.56%` vs `95.22%`), **`-19.82 pp`** on rare loanword transliteration (`Aksharantar`), **`+10.22 pp`** in live Voice->Ear round-trips, and **`-20.11 pp`** on zero-shot `FLEURS-bn` OOD speech.
+3. **Acoustic Phonology Directly Predicts Orthographic Vulnerability (`ড়` Retroflex Flap Bottleneck):** In untruncated `N=160` Dual-ASR evaluation (`2,294` contrast tokens), Voice Pro-A SF+ Safe-INT8 surpasses human studio recordings on dental/alveolar stops (`র 98.48%`, `ত 98.61%`, `দ 98.91%`), yet the sub-25 ms ballistic retroflex flap `ড়` remains the universal hardest phoneme (`70.49%` Pro, `75.41%` Human, and **`0.00%`** on Whisper-v3-Turbo). That exact retroflex/nukta axis explains `nukta_flap_retroflex` (`8.96%` of cross-modal edits).
 4. **Dialectal Divergence vs Regional Identifiability Decouple Cleanly in Sense v2.0:** Across `N=1,000` Vashantor utterances, `Chittagong` (`23.35%` BN CER) and `Noakhali` (`22.63%`) exhibit the steepest morphological distance from Standard Bangla (2.3x higher than `Mymensingh` at `9.86%`), yet achieve `91.5%` and `87.5%` Region-ID accuracy; conversely `Sylhet` sits mid-pack in CER (`19.21%`) while showing the lowest Region-ID (`66.0%`) due to lexical overlap with neighboring Eastern varieties.
 
 ### Cross-Modal Error Propagation Architecture
@@ -26,8 +26,8 @@ flowchart TD
   A --> D["Visual Script OCR: Read v2.1 (UI / Print / Wild-Cam / BN-HTRd)"]
   A --> E["Dialect & Script Repair: Sense v2.0 (10 Modes + 5 Dialects)"]
   B --> F["Flap/Retroflex Axis: ড়=70.5% Pro vs 0.0% Whisper"]
-  C --> G["Matras 23.5% + Conjuncts 18.1% + Space/Punct 14.4%"]
-  D --> H["Handwritten Conjunct Penalty -24.5 pp (61.0% vs 90.1%)"]
+  C --> G["Matras 23.9% + Conjuncts 17.1% + Space/Punct 14.7%"]
+  D --> H["Handwritten Conjunct Penalty +2.3 pp (61.0% vs 90.1%)"]
   E --> I["Matras 31.8% + Code-Mix Latin 69.2% + Dialects 9.9%-23.4%"]
   F --> J["Unified 9-Class Error Anatomy (bangla_error_anatomy_v1.json)"]
   G --> J
@@ -41,17 +41,17 @@ flowchart TD
 
 | Rank | Class ID | Linguistic Class | Script Cue | Total Edits | Aggregate Share | Ear Share | Read Share | Sense Share | Voice ASR Share |
 | ---: | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `#1` | `matra_vowel_sign` | **Matra Vowel Signs** | `কার (◌া-◌ৌ)` | `193` | **`24.52%`** | `23.5%` | `25.4%` | `31.8%` | `8.3%` |
-| `#2` | `virama_conjunct` | **Conjuncts / Hasanta** | `যুক্তাক্ষর / ◌্` | `133` | **`16.90%`** | `18.1%` | `27.3%` | `8.1%` | `19.4%` |
-| `#3` | `other_grapheme` | **Other Graphemes** | `স্বরবর্ণ / অন্যান্য` | `132` | **`16.77%`** | `17.9%` | `12.7%` | `18.2%` | `0.0%` |
-| `#4` | `whitespace_punct` | **Whitespace / Punct** | `শব্দসীমা / । ,` | `122` | **`15.50%`** | `14.4%` | `12.7%` | `10.1%` | `58.3%` |
-| `#5` | `nukta_flap_retroflex` | **Nukta / Flap / Retroflex** | `ড় ঢ় য় র / ট-ত` | `71` | **`9.02%`** | `8.0%` | `9.1%` | `12.8%` | `8.3%` |
-| `#6` | `nasal_chandrabindu` | **Nasals / Chandrabindu** | `◌ঁ ◌ং ঙ ঞ ণ ন ম` | `61` | **`7.75%`** | `8.0%` | `9.1%` | `7.4%` | `2.8%` |
-| `#7` | `aspiration_voicing` | **Aspiration / Voicing** | `ক/খ, গ/ঘ, দ/ধ` | `34` | **`4.32%`** | `5.3%` | `3.6%` | `2.0%` | `0.0%` |
-| `#8` | `sibilant_merger` | **Sibilant Merger** | `শ ষ স` | `30` | **`3.81%`** | `4.6%` | `0.0%` | `2.7%` | `2.8%` |
-| `#9` | `latin_codeswitch` | **Latin Code-Switch** | `ASCII / Banglish` | `11` | **`1.40%`** | `0.2%` | `0.0%` | `6.8%` | `0.0%` |
+| `#1` | `matra_vowel_sign` | **Matra Vowel Signs** | `কার (◌া-◌ৌ)` | `189` | **`24.90%`** | `23.9%` | `28.1%` | `31.8%` | `8.3%` |
+| `#2` | `whitespace_punct` | **Whitespace / Punct** | `শব্দসীমা / । ,` | `131` | **`17.26%`** | `14.7%` | `46.9%` | `10.1%` | `58.3%` |
+| `#3` | `other_grapheme` | **Other Graphemes** | `স্বরবর্ণ / অন্যান্য` | `126` | **`16.60%`** | `17.9%` | `6.2%` | `18.2%` | `0.0%` |
+| `#4` | `virama_conjunct` | **Conjuncts / Hasanta** | `যুক্তাক্ষর / ◌্` | `114` | **`15.02%`** | `17.1%` | `6.2%` | `8.1%` | `19.4%` |
+| `#5` | `nukta_flap_retroflex` | **Nukta / Flap / Retroflex** | `ড় ঢ় য় র / ট-ত` | `68` | **`8.96%`** | `8.1%` | `6.2%` | `12.8%` | `8.3%` |
+| `#6` | `nasal_chandrabindu` | **Nasals / Chandrabindu** | `◌ঁ ◌ং ঙ ঞ ণ ন ম` | `56` | **`7.38%`** | `7.9%` | `3.1%` | `7.4%` | `2.8%` |
+| `#7` | `sibilant_merger` | **Sibilant Merger** | `শ ষ স` | `32` | **`4.22%`** | `5.0%` | `0.0%` | `2.7%` | `2.8%` |
+| `#8` | `aspiration_voicing` | **Aspiration / Voicing** | `ক/খ, গ/ঘ, দ/ধ` | `31` | **`4.08%`** | `5.2%` | `0.0%` | `2.0%` | `0.0%` |
+| `#9` | `latin_codeswitch` | **Latin Code-Switch** | `ASCII / Banglish` | `12` | **`1.58%`** | `0.2%` | `3.1%` | `6.8%` | `0.0%` |
 
-**Exact Partition Invariant:** Every edit (`194` substitutions + `475` deletions + `118` insertions = **`787`** edits across `5,937` reference chars) maps deterministically to exactly one of the 9 classes above (sum = `787`). Lexicographic `(edit_distance, linguistic_tie_cost)` DP preserves exact unit Levenshtein distance while eliminating cross-category alignment noise.
+**Exact Partition Invariant:** Every edit (`180` substitutions + `455` deletions + `124` insertions = **`759`** edits across `5,937` reference chars) maps deterministically to exactly one of the 9 classes above (sum = `759`). Lexicographic `(edit_distance, linguistic_tie_cost)` DP preserves exact unit Levenshtein distance while eliminating cross-category alignment noise.
 
 ---
 
@@ -62,13 +62,13 @@ flowchart TD
 | `ear_subakko_bd` | `ear` | `8` | `1017` | `131` (`8/109/14`) | `12.88%` | `16.25%` | `95.8%` | `86.8%` | **`+9.0 pp`** | Matras (`36`, `27.5%`) |
 | `ear_indictts_in` | `ear` | `8` | `617` | `47` (`3/27/17`) | `7.62%` | `12.60%` | `96.8%` | `94.6%` | **`+2.1 pp`** | Space/Punct (`14`, `29.8%`) |
 | `ear_fleurs_bn` | `ear` | `8` | `966` | `345` (`83/239/23`) | `35.71%` | `40.57%` | `50.3%` | `70.4%` | **`-20.1 pp`** | Matras (`80`, `23.2%`) |
-| `live_voice_to_ear` | `ear` | `4` | `158` | `25` (`2/21/2`) | `15.82%` | `18.27%` | `71.4%` | `87.6%` | **`-16.2 pp`** | Conjuncts (`6`, `24.0%`) |
+| `live_voice_to_ear` | `ear` | `4` | `158` | `20` (`1/13/6`) | `12.66%` | `18.27%` | `100.0%` | `89.8%` | **`+10.2 pp`** | Matras (`5`, `25.0%`) |
 | `read_ui_screenshots` | `read` | `8` | `288` | `4` (`0/4/0`) | `1.39%` | `1.99%` | `100.0%` | `98.4%` | **`+1.6 pp`** | Space/Punct (`4`, `100.0%`) |
-| `read_printed_multifont` | `read` | `8` | `253` | `0` (`0/0/0`) | `0.00%` | `0.00%` | `100.0%` | `100.0%` | **`+0.0 pp`** | Exact (`0` edits) |
-| `read_synthetic_test` | `read` | `8` | `65` | `3` (`1/0/2`) | `4.62%` | `9.76%` | `91.7%` | `100.0%` | **`-8.3 pp`** | Conjuncts (`3`, `100.0%`) |
-| `read_wild_camera` | `read` | `8` | `253` | `4` (`2/2/0`) | `1.58%` | `2.27%` | `100.0%` | `98.2%` | **`+1.8 pp`** | Space/Punct (`2`, `50.0%`) |
-| `read_bn_htrd_handwritten` | `read` | `8` | `334` | `42` (`17/17/8`) | `12.57%` | `17.92%` | `68.3%` | `92.8%` | **`-24.5 pp`** | Matras (`14`, `33.3%`) |
-| `live_read_ocr_specimens` | `read` | `4` | `163` | `2` (`1/1/0`) | `1.23%` | `3.30%` | `97.6%` | `99.2%` | **`-1.6 pp`** | Conjuncts (`1`, `50.0%`) |
+| `read_printed_multifont` | `read` | `8` | `253` | `1` (`0/0/1`) | `0.40%` | `0.57%` | `100.0%` | `100.0%` | **`+0.0 pp`** | Space/Punct (`1`, `100.0%`) |
+| `read_synthetic_test` | `read` | `8` | `65` | `0` (`0/0/0`) | `0.00%` | `0.00%` | `100.0%` | `100.0%` | **`+0.0 pp`** | Exact (`0` edits) |
+| `read_wild_camera` | `read` | `8` | `253` | `3` (`1/0/2`) | `1.19%` | `1.70%` | `100.0%` | `99.5%` | **`+0.5 pp`** | Space/Punct (`2`, `66.7%`) |
+| `read_bn_htrd_handwritten` | `read` | `8` | `334` | `22` (`7/8/7`) | `6.59%` | `10.38%` | `97.6%` | `95.2%` | **`+2.3 pp`** | Matras (`8`, `36.4%`) |
+| `live_read_ocr_specimens` | `read` | `4` | `163` | `2` (`0/0/2`) | `1.23%` | `2.20%` | `100.0%` | `100.0%` | **`+0.0 pp`** | Code-Switch (`1`, `50.0%`) |
 | `sense_banglatlit_bn` | `sense` | `6` | `265` | `14` (`8/4/2`) | `5.28%` | `7.18%` | `93.5%` | `95.7%` | **`-2.2 pp`** | Space/Punct (`7`, `50.0%`) |
 | `sense_aksharantar_bn` | `sense` | `6` | `72` | `24` (`11/5/8`) | `33.33%` | `39.53%` | `61.5%` | `81.4%` | **`-19.8 pp`** | Matras (`9`, `37.5%`) |
 | `sense_code_mix` | `sense` | `6` | `228` | `13` (`3/6/4`) | `5.70%` | `6.60%` | `100.0%` | `96.0%` | **`+4.0 pp`** | Code-Switch (`9`, `69.2%`) |
@@ -91,21 +91,21 @@ Every substitution below was extracted verbatim from the committed held-out and 
 
 | Rank | Ref -> Hyp | Codepoints | Count | Share of Subs | Linguistic Class | Real Telemetry Word Citations (`ref -> hyp`) |
 | ---: | :---: | :---: | ---: | ---: | :--- | :--- |
-| `#1` | **`শ -> স`** | `U+09B6 -> U+09B8` | `4` | `2.1%` | `Sibilants` | `বিশেষজ্ঞ,শল্য -> বিশেষজ্ঞ,সল্য`; `আশ্চর্য -> আস`; `শেখর -> সের` |
-| `#2` | **`◌ে -> ◌ি`** | `U+09C7 -> U+09BF` | `4` | `2.1%` | `Matras` | `গিয়েছে -> গিয়েছি`; `তেজস্ক্রিয় -> টিজ্`; `রেইল্ল্য -> রিইললি` |
-| `#3` | **`ক -> খ`** | `U+0995 -> U+0996` | `3` | `1.6%` | `Asp/Voicing` | `কফির -> কাবারাখন`; `ফকল্যান্ডস -> খোক`; `করা -> খাওয়া` |
-| `#4` | **`ল -> ন`** | `U+09B2 -> U+09A8` | `3` | `1.6%` | `Nasals` | `দিলে -> দিনে`; `পুলিশ -> পুনিশ`; `চুলায় -> দিনে` |
-| `#5` | **`◌া -> ◌ে`** | `U+09BE -> U+09C7` | `3` | `1.6%` | `Matras` | `জানে -> দেন`; `চুলায় -> দিনে`; `ইচ্ছা -> ইচ্ছে` |
-| `#6` | **`◌া -> ◌ো`** | `U+09BE -> U+09CB` | `3` | `1.6%` | `Matras` | `ফকল্যান্ডস -> খোক`; `ফকল্যান্ড -> হোম`; `বললাম -> ফেলো` |
-| `#7` | **`◌ু -> ◌ো`** | `U+09C1 -> U+09CB` | `3` | `1.6%` | `Matras` | `শুধুমাত্র -> তোমাত্র`; `অভিযুক্তরা -> অভিযোগরা`; `করমু -> করবো` |
-| `#8` | **`◌ে -> ◌া`** | `U+09C7 -> U+09BE` | `3` | `1.6%` | `Matras` | `বাদামের -> বারাাম`; `চেটের -> চেটার`; `বলে -> বলা` |
-| `#9` | **`<sp> -> -`** | `U+0020 -> U+002D` | `2` | `1.0%` | `Space/Punct` | `স্যামুয়েল মন্টেগুর -> এডুইনস্যামুয়েল-মন্টেগুড়`; `রোদ মিষ্টি -> রোদ-মিষ্টি` |
-| `#10` | **`ট -> ত`** | `U+099F -> U+09A4` | `2` | `1.0%` | `Nukta/Retroflex` | `ইনফোটেক -> ইনফতেচ`; `ছুটতে -> ছুতুতাতে` |
-| `#11` | **`ত -> ট`** | `U+09A4 -> U+099F` | `2` | `1.0%` | `Nukta/Retroflex` | `হাইতিতে -> হাইকটে`; `তেজস্ক্রিয় -> টিজ্` |
-| `#12` | **`দ -> র`** | `U+09A6 -> U+09B0` | `2` | `1.0%` | `Nukta/Retroflex` | `বাদামের -> বারাাম`; `কাঁদছে -> করছে` |
-| `#13` | **`ন -> ল`** | `U+09A8 -> U+09B2` | `2` | `1.0%` | `Nasals` | `প্ল্যান্টটিতে -> লাল্টিতে`; `মানুষ -> যালুষ` |
-| `#14` | **`প -> ব`** | `U+09AA -> U+09AC` | `2` | `1.0%` | `Asp/Voicing` | `কাপ -> কাবারাখন`; `পুলিশ -> বুঝ` |
-| `#15` | **`র -> ন`** | `U+09B0 -> U+09A8` | `2` | `1.0%` | `Nasals` | `ঘরহীন -> ওনহীন`; `কফির -> কাবারাখন` |
+| `#1` | **`শ -> স`** | `U+09B6 -> U+09B8` | `4` | `2.2%` | `Sibilants` | `বিশেষজ্ঞ,শল্য -> বিশেষজ্ঞ,সল্য`; `আশ্চর্য -> আস`; `শেখর -> সের` |
+| `#2` | **`◌া -> ◌ো`** | `U+09BE -> U+09CB` | `4` | `2.2%` | `Matras` | `ফকল্যান্ডস -> খোক`; `ফকল্যান্ড -> হোম`; `লোকচলাচল -> লোকলোলে` |
+| `#3` | **`◌ে -> ◌ি`** | `U+09C7 -> U+09BF` | `4` | `2.2%` | `Matras` | `গিয়েছে -> গিয়েছি`; `তেজস্ক্রিয় -> টিজ্`; `রেইল্ল্য -> রিইললি` |
+| `#4` | **`ক -> খ`** | `U+0995 -> U+0996` | `3` | `1.7%` | `Asp/Voicing` | `কফির -> কাবারাখন`; `ফকল্যান্ডস -> খোক`; `করা -> খাওয়া` |
+| `#5` | **`◌া -> ◌ে`** | `U+09BE -> U+09C7` | `3` | `1.7%` | `Matras` | `জানে -> দেন`; `চুলায় -> দিনে`; `ইচ্ছা -> ইচ্ছে` |
+| `#6` | **`◌ু -> ◌ো`** | `U+09C1 -> U+09CB` | `3` | `1.7%` | `Matras` | `শুধুমাত্র -> তোমাত্র`; `অভিযুক্তরা -> অভিযোগরা`; `করমু -> করবো` |
+| `#7` | **`◌ে -> ◌া`** | `U+09C7 -> U+09BE` | `3` | `1.7%` | `Matras` | `বাদামের -> বারাাম`; `চেটের -> চেটার`; `বলে -> বলা` |
+| `#8` | **`<sp> -> -`** | `U+0020 -> U+002D` | `2` | `1.1%` | `Space/Punct` | `স্যামুয়েল মন্টেগুর -> এডুইনস্যামুয়েল-মন্টেগুড়`; `রোদ মিষ্টি -> রোদ-মিষ্টি` |
+| `#9` | **`ট -> ত`** | `U+099F -> U+09A4` | `2` | `1.1%` | `Nukta/Retroflex` | `ইনফোটেক -> ইনফতেচ`; `ছুটতে -> ছুতুতাতে` |
+| `#10` | **`ত -> ট`** | `U+09A4 -> U+099F` | `2` | `1.1%` | `Nukta/Retroflex` | `হাইতিতে -> হাইকটে`; `তেজস্ক্রিয় -> টিজ্` |
+| `#11` | **`দ -> র`** | `U+09A6 -> U+09B0` | `2` | `1.1%` | `Nukta/Retroflex` | `বাদামের -> বারাাম`; `কাঁদছে -> করছে` |
+| `#12` | **`ন -> ণ`** | `U+09A8 -> U+09A3` | `2` | `1.1%` | `Nasals` | `পারমানবিক -> কারণহ`; `দেন -> দেণা` |
+| `#13` | **`প -> ব`** | `U+09AA -> U+09AC` | `2` | `1.1%` | `Asp/Voicing` | `কাপ -> কাবারাখন`; `পুলিশ -> বুঝ` |
+| `#14` | **`র -> ন`** | `U+09B0 -> U+09A8` | `2` | `1.1%` | `Nasals` | `ঘরহীন -> ওনহীন`; `কফির -> কাবারাখন` |
+| `#15` | **`র -> ড়`** | `U+09B0 -> U+09DC` | `2` | `1.1%` | `Nukta/Retroflex` | `মন্টেগুর -> এডুইনস্যামুয়েল-মন্টেগুড়`; `ওর -> ওড়` |
 
 ### Representative Concrete Utterance-Level Errors Across All 4 Modalities
 
@@ -114,11 +114,10 @@ Every substitution below was extracted verbatim from the committed held-out and 
 | `ear_subakko_bd` | `8.65%` | `Matras` | `এও শোনা -> এওষ`; `শোনা -> এওষ`; `শোনা -> এওষ যাচ্ছিল` | `এমনকি এও শোনা যাচ্ছিল আদিত্যর সঙ্গে রানির ঘনিষ্ঠতার জন্যই নাক...` -> `এমনকি এওষ যাচ্ছিল আদিিত্য সঙ্গে রানির ঘনিষ্ঠতার জন্যই নাকি অভ...` |
 | `ear_indictts_in` | `9.20%` | `Matras` | `ঢেনকানলের ট্যাঙ্গরপাড়ায় -> ঢেনকানলের,ট্যাঙ্গারপাড়ায়`; `ক্রোমো -> ক্রমকরিকের`; `ক্রোমো আকরিকের -> ক্রমকরিকের` | `ঢেনকানলের, ট্যাঙ্গরপাড়ায়, ক্রোমো আকরিকের খনি লিজ কেলেঙ্কারি ন...` -> `ঢেনকানলের,ট্যাঙ্গারপাড়ায়, ক্রমকরিকের খনি লিজেলেঙ্কারি নিয়ে, ও...` |
 | `ear_fleurs_bn` | `42.07%` | `Matras` | `বার্সেলোনার -> ফা`; `বার্সেলোনার -> ফা না`; `বার্সেলোনার -> না ফকারতা` | `বার্সেলোনার সরকারী ভাষা হলো কাতালান এবং স্প্যানিশ প্রায় অর্ধে...` -> `ফা না ফকারতা হল কাতা লাগ এবং্প্যানি্যা অধেক জনগবর্তী লাসই কথা...` |
-| `live_voice_to_ear` | `20.51%` | `Nukta/Retroflex` | `গরম চায়ের -> গরমায়য়ের`; `চায়ের -> গরমায়য়ের`; `ভরে -> ধরে` | `কলকাতার সকালে গরম চায়ের গন্ধ মন ভরে দেয়` -> `কলকাতার সকালে গরমায়য়ের গন্ধ মন ধরে` |
-| `read_synthetic_test` | `33.33%` | `Conjuncts` | `আত্মজীবনী -> আআ্মর্জীবনী` | `আত্মজীবনী` -> `আআ্মর্জীবনী` |
-| `read_wild_camera` | `2.56%` | `Nukta/Retroflex` | `যেন -> য়েন` | `ভাই জিপি এর একটা দেন প্লিজ যেন সবার চলে` -> `ভাই জিপি এর একটা দেন প্লিজ য়েন সবার চলে` |
-| `read_bn_htrd_handwritten` | `19.57%` | `Conjuncts` | `লোকচলাচল -> লোকলালে`; `পুলিশ -> পুনিশ`; `সদর -> সার` | `লোকচলাচল ঠেকাতে পুলিশ সদর দপ্তর থেকে নির্দেশনা` -> `লোকলালে ঠেকাতে পুনিশ সার পদগ্তর থেকে নিদেশনা` |
-| `live_read_ocr_specimens` | `2.38%` | `Other` | `ঐতিহ্য -> এতিহ্য` | `ঢাকা ও কলকাতার সাহিত্যে বাংলা ভাষার ঐতিহ্য` -> `ঢাকা ও কলকাতার সাহিত্যে বাংলা ভাষার এতিহ্য` |
+| `live_voice_to_ear` | `15.38%` | `Nukta/Retroflex` | `মন ভরে -> মনভে`; `ভরে -> মনভে`; `ভরে দেয় -> মনভে` | `কলকাতার সকালে গরম চায়ের গন্ধ মন ভরে দেয়` -> `কলকাতার সকালে গরম চায়ের গন্ধ মনভে` |
+| `read_wild_camera` | `2.44%` | `Space/Punct` | `-` | `আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .` -> `আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো..` |
+| `read_bn_htrd_handwritten` | `25.00%` | `Matras` | `ঢাকার -> ঢাকর`; `রওনা -> বওনা`; `দেন -> দেণা` | `ঢাকার পথে রওনা দেন ।` -> `ঢাকর পথে বওনা দেণা` |
+| `live_read_ocr_specimens` | `5.41%` | `Code-Switch` | `-` | `শব্দ সম্পূর্ণ অফলাইনে বাংলা পড়তে পারে` -> `শব্দ সম্পূর্ণ অফলাইনে বাংলা পড়তে পারে f` |
 | `sense_aksharantar_bn` | `24.32%` | `Matras` | `হোলোওয়ে -> হললোওয়ে`; `ইনফোটেক -> ইনফতেচ`; `ছুটতে -> ছুতুতাতে` | `হোলোওয়ে রাখলাম ইনফোটেক জানিয়েছি ছুটতে` -> `হললোওয়ে রাখালাম ইনফতেচ জানিয়েছি ছুতুতাতে` |
 | `sense_code_mix` | `11.11%` | `Code-Switch` | `ভাই …অথর -> ভাই…আথর`; `…অথর -> ভাই…আথর`; `delivery-এর -> deeliveery এর` | `ভাই …অথর হতে কি কি করা লাগবে delivery-এর জন্য` -> `ভাই…আথর হতে কি কি করা লাগবে deeliveery এর জন্য` |
 | `voice_pro_asr_reeval` | `11.70%` | `Space/Punct` | `বলছেন -> বলছেন এক`; `দায়ী -> দায়ী খাদ্দাভ`; `খাদ্যাভ্যাস -> খাদ্দাভ` | `বিশেষজ্ঞেরা বলছেন, একতৃতীয়াংশ ক্যানসারের জন্য দায়ী, খাদ্যাভ্য...` -> `বিশেষজ্ঞেরা বলছেন এক তৃতীয়াংশ ক্যান্সারের জন্য দায়ী খাদ্দাভ ভ...` |
@@ -136,7 +135,7 @@ Evaluating the matched 18 streaming INT8 utterances across `SUBAK.KO`, `IndicTTS
 | Beam-8 + Step Shallow-Fusion LM (`w=0.25`) | `290` | `52 / 217 / 21` | **`14.66%`** | `65` | `57` | `50` |
 
 - **Why Beam-8 Wins & Step-Level Shallow Fusion Hurts:** Shipped Beam-8 reduces matra edits (`73 -> 70`) and spurious insertions (`42 -> 38`) over greedy decoding. In contrast, step-level shallow fusion with a small `5,501`-word bigram LM spikes deletions from `174 -> 299` (`+125` extra deletions) and nearly doubles `whitespace_punct` errors (`44 -> 84`, `+90.9%`) by pruning out-of-vocabulary words and spaces mid-beam. This directly explains why Shobdo ships Beam-8 with optional post-beam N-best rescoring (`shobdo_ear/lm_rescore.py`).
-- **FP32-vs-INT8 Character Parity:** Across all **`30`** matched Read v2.1 lines (5 splits), INT8 reproduces FP32 with **`28/30` (`93.3%`) character-for-character identity** (`0` quantization-induced linguistic errors). On matched Ear v1.3 utterances, Streaming INT8 Beam-8 matches offline FP32 Beam-8 identically on **`10/18` (`55.56%`)** utterances.
+- **FP32-vs-INT8 Character Parity:** Across all **`30`** matched Read v2.1 lines (5 splits), INT8 reproduces FP32 with **`30/30` (`100.0%`) character-for-character identity** (`0` quantization-induced linguistic errors). On matched Ear v1.3 utterances, Streaming INT8 Beam-8 matches offline FP32 Beam-8 identically on **`10/18` (`55.56%`)** utterances.
 
 ---
 
@@ -198,15 +197,15 @@ Overall Vashantor dialect normalization (`sense_v2.json`, `N=1,000` each): Bangl
 
 ## 8. Read v2.1 5-Split OCR Benchmark vs Tesseract 5 `ben`
 
-Shipped `6.19 MB` INT8 (`EXP-READ-005`, `0` `ConvInteger`, `0` SGM nodes) evaluated across all 5 Bangla script domains:
+Shipped `6.19 MB` INT8 (`EXP-READ-006`, `0` `ConvInteger`, `0` SGM nodes) evaluated across all 5 Bangla script domains:
 
 | OCR Domain Split | N | FP32 CER | INT8 CER | INT8 Exact | Tesseract 5 `ben` CER | CER Cut vs Tesseract | INT8 1T ms/line | Speedup |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `ui_screenshots` | `300` | `1.54%` | **`1.57%`** | `75.33%` | `17.95%` | **`-16.38 pp`** | `10.39 ms` | **`3.6x`** |
-| `printed_multifont` | `300` | `1.87%` | **`1.87%`** | `70.00%` | `14.91%` | **`-13.04 pp`** | `9.90 ms` | **`4.0x`** |
-| `bengali_ocr_synthetic_test` | `400` | `3.47%` | **`3.47%`** | `82.50%` | `50.08%` | **`-46.61 pp`** | `4.42 ms` | **`7.0x`** |
-| `wild_camera_printed` | `200` | `3.93%` | **`3.96%`** | `52.00%` | `21.69%` | **`-17.73 pp`** | `9.93 ms` | **`4.2x`** |
-| `bn_htrd_handwritten` | `321` | `15.87%` | **`16.02%`** | `0.62%` | `60.48%` | **`-44.46 pp`** | `12.46 ms` | **`5.3x`** |
+| `ui_screenshots` | `300` | `1.58%` | **`1.58%`** | `76.67%` | `16.06%` | **`-14.48 pp`** | `17.99 ms` | **`4.4x`** |
+| `printed_multifont` | `300` | `1.81%` | **`1.81%`** | `68.33%` | `12.46%` | **`-10.65 pp`** | `13.12 ms` | **`6.8x`** |
+| `bengali_ocr_synthetic_test` | `400` | `1.99%` | **`2.10%`** | `88.75%` | `50.08%` | **`-47.98 pp`** | `5.22 ms` | **`10.7x`** |
+| `wild_camera_printed` | `200` | `3.31%` | **`3.23%`** | `54.50%` | `17.65%` | **`-14.42 pp`** | `13.55 ms` | **`6.7x`** |
+| `bn_htrd_handwritten` | `321` | `6.88%` | **`6.86%`** | `7.79%` | `60.48%` | **`-53.62 pp`** | `23.48 ms` | **`6.8x`** |
 
 ---
 
@@ -232,8 +231,8 @@ python3 -m unittest -v tests/test_bangla_error_anatomy.py
 | Committed Telemetry File | Bytes | SHA-256 (Prefix) |
 | :--- | ---: | :--- |
 | `results/telemetry/ear_v1.json` | `81,792` | `9606e49e2d4df891...` |
-| `results/telemetry/live_showcase_v1.json` | `298,277` | `3141cd651c532555...` |
-| `results/telemetry/read_v1.json` | `29,919` | `28cf0953d28aed1c...` |
+| `results/telemetry/live_showcase_v1.json` | `298,827` | `e8b199cc7e555c47...` |
+| `results/telemetry/read_v1.json` | `32,086` | `32bc500e1d75dfd2...` |
 | `results/telemetry/sense_v2.json` | `31,210` | `6b30e14060245bb4...` |
 | `results/telemetry/voice_v2.json` | `29,024` | `059d3f07e43a8c5b...` |
 | `results/telemetry/voice_v2_reeval.json` | `42,422` | `5db2887aeea0dc33...` |
