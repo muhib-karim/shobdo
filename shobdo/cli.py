@@ -283,6 +283,29 @@ def _build_main_parser() -> argparse.ArgumentParser:
     p_pr.add_argument("--json", action="store_true", help="Output strict finite JSON profile report")
     p_pr.add_argument("--output", "-o", type=Path, default=None, help="Optional output file path")
 
+    p_mc = sub.add_parser("mcp", help="Run zero-dep offline Bangla AI MCP server (stdio JSON-RPC)", add_help=False)
+    p_mc.add_argument("mcp_args", nargs=argparse.REMAINDER)
+
+    p_bt = sub.add_parser("batch", help="Run resumable offline folder/JSONL batch engine", add_help=False)
+    p_bt.add_argument("batch_args", nargs=argparse.REMAINDER)
+
+    p_pl = sub.add_parser("pulse", help="Run or inspect Shobdo Pulse v1.0 (<500 KB) streaming VAD & accent estimator")
+    p_pl.add_argument("audio", nargs="?", type=Path, default=None, help="Optional input WAV audio path")
+    p_pl.add_argument("--model", type=Path, default=None, help="Optional Pulse INT8 ONNX path or dir")
+    p_pl.add_argument("--threads", type=int, default=1)
+    p_pl.add_argument("--fallback", action="store_true", help="Force zero-dep pure-Python fallback mode")
+    p_pl.add_argument("--json", action="store_true", help="Output strict JSON report")
+
+    p_dx = sub.add_parser("duplex", help="Run or inspect Shobdo full-duplex Bangla Voice-to-Voice pipeline")
+    p_dx.add_argument("audio", nargs="?", type=Path, default=None, help="Optional input WAV audio path")
+    p_dx.add_argument("--models-dir", type=Path, default=None, help="Directory of ONNX models")
+    p_dx.add_argument("--voice", default="bd_female")
+    p_dx.add_argument("--speed", type=float, default=1.0)
+    p_dx.add_argument("--sense-mode", default="auto", help="Sense mode ('auto', '<bn>', '<dialect>', '<fix>', or 'none')")
+    p_dx.add_argument("--threads", type=int, default=1)
+    p_dx.add_argument("--barge-in-test", action="store_true", help="Run deterministic synthetic barge-in smoke simulation")
+    p_dx.add_argument("--json", action="store_true", help="Output strict JSON report")
+
     return parser
 
 
@@ -301,8 +324,115 @@ def _load_profile_suite_module():
         return mod
 
 
+def _run_pulse_command(args: argparse.Namespace) -> dict:
+    from shobdo_pulse import PulseConfig, PulseONNX, estimate_pulse_int8_bytes, estimate_pulse_param_count
+
+    if args.audio is not None:
+        from .ear import _decode_audio_input
+
+        samples, sr = _decode_audio_input(args.audio)
+        eng = PulseONNX(
+            model_path=args.model,
+            threads=args.threads,
+            fallback_mode=True if (args.fallback or args.model is None) else False,
+        )
+        segments = eng.detect_speech_segments(samples, sample_rate=sr)
+        return {
+            "status": "ok",
+            "mode": "fallback" if eng.fallback_mode else "onnx",
+            "audio": str(args.audio),
+            "sample_rate": sr,
+            "num_samples": len(samples),
+            "segments": segments,
+        }
+    cfg = PulseConfig()
+    return {
+        "status": "ok",
+        "config": {
+            "sample_rate": cfg.sample_rate,
+            "frame_ms": cfg.frame_ms,
+            "n_fft": cfg.n_fft,
+            "n_mels": cfg.n_mels,
+            "d_model": cfg.d_model,
+            "n_blocks": cfg.n_blocks,
+            "gru_hidden": cfg.gru_hidden,
+            "n_accent_classes": cfg.n_accent_classes,
+        },
+        "estimated_params": estimate_pulse_param_count(cfg),
+        "estimated_int8_bytes": estimate_pulse_int8_bytes(cfg),
+    }
+
+
+def _run_duplex_command(args: argparse.Namespace) -> dict:
+    import math as _math
+    from .duplex import DuplexConfig, ShobdoDuplexEngine
+
+    eff_sense = None if str(args.sense_mode).strip().lower() == "none" else str(args.sense_mode)
+    cfg = DuplexConfig(voice=args.voice, speed=args.speed, sense_mode=eff_sense)
+
+    if args.barge_in_test:
+        def _fake_asr(_pcm, _sr):
+            return "আমি বাংলায় গান গাই"
+
+        def _fake_sense(text, _mode):
+            return text
+
+        def _fake_tts(_text, _voice, _speed):
+            return [0.02 * _math.sin(2.0 * _math.pi * 220.0 * i / 24000.0) for i in range(4800)], 24000
+
+        def _probe(chunk_idx: int):
+            if chunk_idx == 0:
+                return [0.25 * _math.sin(2.0 * _math.pi * 260.0 * i / 16000.0) for i in range(3200)]
+            return None
+
+        eng = ShobdoDuplexEngine(
+            config=cfg,
+            asr_fn=_fake_asr,
+            sense_fn=_fake_sense,
+            tts_fn=_fake_tts,
+            barge_in_probe_fn=_probe,
+        )
+        speech_chunk = [0.25 * _math.sin(2.0 * _math.pi * 220.0 * i / 16000.0) for i in range(4800)]
+        silence_chunk = [0.0] * 9600
+        turns = eng.stream_session([speech_chunk, silence_chunk], sample_rate=16000, flush_tail=True)
+        return {
+            "status": "ok",
+            "mode": "barge_in_test",
+            "config": cfg.to_dict(),
+            "turns": [t.to_dict(include_audio=False) for t in turns],
+            "barge_in_events": list(eng.barge_in_events),
+        }
+
+    if args.audio is not None:
+        from .ear import _decode_audio_input
+
+        samples, sr = _decode_audio_input(args.audio)
+        backend = _load_backend_from_dir(args.models_dir, threads=args.threads) if args.models_dir else ShobdoBackend()
+        asr_fallback = None if backend.ear is not None else (lambda _p, _sr: "")
+        tts_fallback = None if backend.voice is not None else (lambda _t, _v, _sp: ((), cfg.output_sample_rate))
+        eng = ShobdoDuplexEngine(
+            config=cfg,
+            ear=backend.ear,
+            sense=backend.sense,
+            voice=backend.voice,
+            asr_fn=asr_fallback,
+            tts_fn=tts_fallback,
+        )
+        turns = eng.stream_session([samples, [0.0] * int(cfg.input_sample_rate * 0.6)], sample_rate=sr, flush_tail=True)
+        return {
+            "status": "ok",
+            "mode": "audio",
+            "audio": str(args.audio),
+            "sample_rate": sr,
+            "num_samples": len(samples),
+            "turns": [t.to_dict(include_audio=False) for t in turns],
+        }
+
+    return {"status": "ok", "mode": "inspect", "config": cfg.to_dict()}
+
+
 def main(argv: list[str] | None = None) -> None:
-    """Unified Shobdo v1.0 CLI (`shobdo speak|sense|ear|read|phonology|serve|models|doctor|bench|demo|profile`)."""
+    """Unified Shobdo CLI (`shobdo speak|sense|ear|read|phonology|serve|models|doctor|bench|demo|profile|mcp|batch|pulse|duplex`)."""
     args = _build_main_parser().parse_args(argv)
     if args.cmd == "phonology":
         tr = Phonology.trace(args.text)
@@ -403,3 +533,25 @@ def main(argv: list[str] | None = None) -> None:
         print(rendered, end="" if rendered.endswith("\n") else "\n")
         if report["status"] == "error":
             raise SystemExit(1)
+    elif args.cmd == "mcp":
+        from .mcp_server import main as _mcp_main
+
+        rc = _mcp_main(args.mcp_args)
+        if rc:
+            raise SystemExit(rc)
+    elif args.cmd == "batch":
+        from .batch import main as _batch_main
+
+        rc = _batch_main(args.batch_args)
+        if rc:
+            raise SystemExit(rc)
+    elif args.cmd == "pulse":
+        out_pl = _run_pulse_command(args)
+        print(json.dumps(out_pl, ensure_ascii=False, indent=2, allow_nan=False))
+    elif args.cmd == "duplex":
+        out_dx = _run_duplex_command(args)
+        print(json.dumps(out_dx, ensure_ascii=False, indent=2, allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()

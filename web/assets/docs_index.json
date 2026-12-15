@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "count": 46,
+  "count": 47,
   "entries": [
     {
       "kind": "doc",
@@ -57,6 +57,13 @@
       "path": "docs/IOS_COREML_ORT_GUIDE.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/IOS_COREML_ORT_GUIDE.md",
       "snippet": "Shobdo v1.0 iOS Deployment Guide CoreML EP + ONNX Runtime This guide covers running all four clean-room Apache-2.0 Shobdo ONNX families Voice , Sense , Ear , Read offline on iOS 16+ / iPadOS / macOS Catalyst with strict "
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo Offline MCP Server & Batch Agent Integration Guide",
+      "path": "docs/MCP_AND_AGENT_INTEGRATION.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MCP_AND_AGENT_INTEGRATION.md",
+      "snippet": "Shobdo Offline MCP Server & Batch Agent Integration Guide Shobdo ships a zero-dependency local offline Model Context Protocol MCP server shobdo/mcp server.py and a resumable offline JSONL batch engine shobdo/batch.py . B"
     },
     {
       "kind": "doc",

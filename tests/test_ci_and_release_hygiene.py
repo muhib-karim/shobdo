@@ -37,6 +37,7 @@ EXPECTED_CONSOLE_SCRIPTS: dict[str, str] = {
     "shobdo-ear": "shobdo.cli:main_ear",
     "shobdo-read": "shobdo.cli:main_read",
     "shobdo-bench": "bench.runner:main",
+    "shobdo-mcp": "shobdo.mcp_server:main",
 }
 
 

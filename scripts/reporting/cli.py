@@ -26,6 +26,13 @@ from scripts.reporting.charts.causal_interp import (  # noqa: E402
 from scripts.reporting.charts.sota_pareto import (  # noqa: E402
     render_sota_pareto_head_to_head_svg,
 )
+from scripts.reporting.charts.sae_and_duplex import (  # noqa: E402
+    SVG_DUPLEX_NAME,
+    SVG_SAE_NAME,
+    build_duplex_and_robustness_svg,
+    build_sae_circuit_svg,
+    render_all_v4_charts,
+)
 from scripts.reporting.charts.graph_roofline import (  # noqa: E402
     check_graph_roofline_charts,
     render_all_graph_roofline_charts,
@@ -102,6 +109,21 @@ def _check_sota_pareto_charts(charts_dir: Path, *, repo_root: Path) -> list[str]
     return []
 
 
+def _check_v4_charts(telemetry: dict, charts_dir: Path, *, repo_root: Path) -> list[str]:
+    drifts: list[str] = []
+    expected = {
+        SVG_SAE_NAME: build_sae_circuit_svg(telemetry, repo_root=repo_root),
+        SVG_DUPLEX_NAME: build_duplex_and_robustness_svg(telemetry, repo_root=repo_root),
+    }
+    for name, content in expected.items():
+        out = charts_dir / name
+        if not out.is_file():
+            drifts.append(f"Missing v4 SVG: {out}")
+        elif out.read_text(encoding="utf-8") != content:
+            drifts.append(f"Drift detected in {out}; run python3 -m scripts.reporting.cli --target charts")
+    return drifts
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--target", choices=("all", "charts", "paper", "web"), default="all")
@@ -126,6 +148,7 @@ def main(argv: list[str] | None = None) -> int:
             drifts.extend(check_graph_roofline_charts(telemetry, charts_dir, repo_root=args.repo_root))
             drifts.extend(_check_causal_interp_charts(charts_dir, repo_root=args.repo_root))
             drifts.extend(_check_sota_pareto_charts(charts_dir, repo_root=args.repo_root))
+            drifts.extend(_check_v4_charts(telemetry, charts_dir, repo_root=args.repo_root))
         else:
             written = render_all_v2_charts(telemetry, charts_dir)
             artistic = render_all_artistic_charts(telemetry, charts_dir, repo_root=args.repo_root)
@@ -136,6 +159,7 @@ def main(argv: list[str] | None = None) -> int:
             roof = render_all_graph_roofline_charts(telemetry, charts_dir, repo_root=args.repo_root)
             causal = _render_causal_interp_charts(charts_dir, repo_root=args.repo_root)
             sota = _render_sota_pareto_charts(charts_dir, repo_root=args.repo_root)
+            v4 = render_all_v4_charts(telemetry, charts_dir, repo_root=args.repo_root)
             print(
                 f"[reporting] Rendered {len(written)} v2 SVG charts, "
                 f"{len(artistic)} artistic SVG charts, "
@@ -144,8 +168,9 @@ def main(argv: list[str] | None = None) -> int:
                 f"{len(ling)} linguistic anatomy SVG chart, "
                 f"{len(pareto)} pareto frontier SVG chart, "
                 f"{len(roof)} ONNX graph roofline SVG chart, "
-                f"{len(causal)} causal interp SVG chart, and "
-                f"{len(sota)} SOTA pareto SVG chart."
+                f"{len(causal)} causal interp SVG chart, "
+                f"{len(sota)} SOTA pareto SVG chart, and "
+                f"{len(v4)} v4 SAE/duplex SVG charts."
             )
 
     if args.target in ("all", "paper"):

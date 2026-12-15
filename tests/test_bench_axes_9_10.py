@@ -301,7 +301,7 @@ class TestBenchRunnerV2AndBackwardCompat(unittest.TestCase):
         self.assertEqual(r10["status"], "ok")
 
         with self.assertRaises(ValueError):
-            run_axis(11)
+            run_axis(99)
         with self.assertRaises(ValueError):
             list_axes("v99")
 
