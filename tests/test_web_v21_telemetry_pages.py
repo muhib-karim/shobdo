@@ -89,7 +89,7 @@ class TestWebV21TelemetryPages(unittest.TestCase):
         for sp in cal["splits"]:
             self.assertAlmostEqual(float(sp["p_value"]), 0.001, places=3)
             self.assertLess(float(sp["recovery_delta_cer_pp"]), 0.0)
-        self.assertAlmostEqual(float(cal["max_speedup_vs_unconditional_x"]), 6.62, places=2)
+        self.assertAlmostEqual(float(cal["max_speedup_vs_unconditional_x"]), 4.83, places=2)
 
         # Verify redteam_summary (119/119, 10/10 categories, 0 advisories, no raw cases arrays)
         rt = metrics["redteam_summary"]
@@ -334,7 +334,7 @@ for (const tok of ['10 / 10', '0.4766', '6 / 6', '8/9', '86.76 MB', 'phonology_a
 const calRoot = new StrictDomNode('div'), lmRoot = new StrictDomNode('div');
 renderCalibrationAndEarLm(calRoot, lmRoot, metrics);
 const calTxt = calRoot.textContent, lmTxt = lmRoot.textContent;
-for (const tok of ['EXP-CHAIN-001', 'tau=0.60, rho=0.08', 'subakko_bd_test', 'bengali_ocr_synthetic_test', '6.62x', '0.001']) {
+for (const tok of ['EXP-CHAIN-001', 'tau=0.60, rho=0.08', 'subakko_bd_test', 'bengali_ocr_synthetic_test', '4.83x', '0.001']) {
   if (!calTxt.includes(tok)) throw new Error('Calibration renderer missing ' + tok);
 }
 for (const tok of ['EXP-EAR-006', '259.27 KB', 'indictts_in_test', 'subakko_bd_test', 'fleurs_bn_test', 'shallow fusion']) {

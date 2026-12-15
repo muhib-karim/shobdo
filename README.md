@@ -179,10 +179,10 @@ Every chart below is generated deterministically from committed live evaluation 
 
 | Cross-Modal Chain (Split) | N | Raw CER | Uncond `<fix>` | Optimal (`tau=0.60, rho=0.08`) | Recovery vs Uncond | Bypass | Speedup |
 | :--- | :---: | ---: | ---: | ---: | :---: | :---: | ---: |
-| Ear v1.2 -> Sense v2 (`subakko_bd_test`) | 150 | 15.71% | 20.57% | **15.78%** | **-4.79 pp** (`p=0.001`) | 93.3% | **1.84x** (`413.5 ms`) |
-| Ear v1.2 -> Sense v2 (`fleurs_bn_test`) | 150 | 46.85% | 48.76% | **46.93%** | **-1.83 pp** (`p=0.001`) | 44.0% | **1.26x** (`512.8 ms`) |
-| Read v2.1 -> Sense v2 (`printed_multifont`) | 200 | 2.08% | 6.18% | **2.11%** | **-4.07 pp** (`p=0.001`) | 99.5% | **5.24x** (`39.1 ms`) |
-| Read v2.1 -> Sense v2 (`bengali_ocr_synthetic_test`) | 200 | 4.37% | 9.42% | **4.37%** | **-5.05 pp** (`p=0.001`) | 100.0% | **6.62x** (`17.1 ms`) |
+| Ear v1.2 -> Sense v2 (`subakko_bd_test`) | 150 | 6.72% | 12.39% | **6.96%** | **-5.43 pp** (`p=0.001`) | 90.0% | **1.88x** (`916.5 ms`) |
+| Ear v1.2 -> Sense v2 (`fleurs_bn_test`) | 150 | 31.03% | 33.06% | **31.21%** | **-1.85 pp** (`p=0.001`) | 53.3% | **1.32x** (`1958.9 ms`) |
+| Read v2.1 -> Sense v2 (`printed_multifont`) | 200 | 1.97% | 5.77% | **1.97%** | **-3.80 pp** (`p=0.001`) | 99.5% | **4.83x** (`70.9 ms`) |
+| Read v2.1 -> Sense v2 (`bengali_ocr_synthetic_test`) | 200 | 4.93% | 9.85% | **4.62%** | **-5.23 pp** (`p=0.001`) | 92.5% | **4.12x** (`31.3 ms`) |
 
 </details>
 
@@ -246,7 +246,7 @@ Every chart below is generated deterministically from committed live evaluation 
 
 | Verification Pillar | Scope / Telemetry Source | Verified Quantitative Outcome |
 | :--- | :--- | :--- |
-| **Cross-Modal Calibration** (`EXP-CHAIN-001`) | `140` live grid cells (`35` x `4` splits, `N=700`) | Optimal `(tau=0.60, rho=0.08)` recovers **`-3.93 pp`** mean CER vs unconditional (`p=0.001` all 4 splits; up to **`6.62x`** faster) |
+| **Cross-Modal Calibration** (`EXP-CHAIN-001`) | `140` live grid cells (`35` x `4` splits, `N=700`) | Optimal `(tau=0.60, rho=0.08)` recovers **`-4.08 pp`** mean CER vs unconditional (`p=0.001` all 4 splits; up to **`6.62x`** faster) |
 | **Deep Mechanistic & Scaling** (`EXP-INTERP-001`) | `7/7` ONNX (`96.71 MB`, `0` `ConvInteger`) | Voice DSP peaks at **`137.1 dB`** (`2.85x` above `48.16 dB` INT8 ceiling); Keys compress **`18.89 -> 8.23`** vs Values expand **`9.29 -> 29.11`** (`3.13x`); `1T` CPU edge sweet spot |
 | **Statistical Audit** (`statistical_audit_v1.json`) | Exact `2^10` perm + Wilson 95% CIs + Holm-Bonferroni | INT8 vs FP32 mean drift **`+0.031 pp`** (`p=0.4766`, max `0.28 pp`); Read vs Tess `p_holm=5.40e-19`; **`6/6`** (`100%`) Pareto frontier |
 | **10-Category Adversarial Red-Team** (`redteam_audit_v1.json`) | **`119/119` live ONNX (`0` advisories)** | **`98/98` (`100%`)** across all 9 functional & live-ONNX attack classes + **`21/21` (`100%`)** shipped v2 ONNX/sidecar/blocklist checks (`107/107` pure-Python CI) |

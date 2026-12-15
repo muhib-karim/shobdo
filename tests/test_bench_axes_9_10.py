@@ -76,14 +76,14 @@ class TestAxis09Calibration(unittest.TestCase):
             self.assertAlmostEqual(got["rejection_rate_pct"], src["optimal_guard"]["rejection_rate_pct"], places=4)
             self.assertAlmostEqual(got["amortized_ms_per_item"], src["optimal_guard"]["amortized_ms_per_item"], places=4)
 
-        # Spot-check headline recovery & bypass values
-        self.assertAlmostEqual(splits["ear_to_sense/subakko_bd_test"]["recovery_pp_vs_unconditional"], 4.785, places=3)
-        self.assertAlmostEqual(splits["ear_to_sense/fleurs_bn_test"]["recovery_pp_vs_unconditional"], 1.8309, places=3)
-        self.assertAlmostEqual(splits["read_to_sense/printed_multifont"]["recovery_pp_vs_unconditional"], 4.0655, places=3)
+        # Spot-check headline recovery & bypass values (live Ear v1.4 + Read v2.2 EXP-CHAIN-002 calibration)
+        self.assertAlmostEqual(splits["ear_to_sense/subakko_bd_test"]["recovery_pp_vs_unconditional"], 5.4293, places=3)
+        self.assertAlmostEqual(splits["ear_to_sense/fleurs_bn_test"]["recovery_pp_vs_unconditional"], 1.8460, places=3)
+        self.assertAlmostEqual(splits["read_to_sense/printed_multifont"]["recovery_pp_vs_unconditional"], 3.8015, places=3)
         self.assertAlmostEqual(
-            splits["read_to_sense/bengali_ocr_synthetic_test"]["recovery_pp_vs_unconditional"], 5.0493, places=3
+            splits["read_to_sense/bengali_ocr_synthetic_test"]["recovery_pp_vs_unconditional"], 5.2340, places=3
         )
-        self.assertAlmostEqual(splits["read_to_sense/bengali_ocr_synthetic_test"]["bypass_rate_pct"], 100.0, places=2)
+        self.assertAlmostEqual(splits["read_to_sense/bengali_ocr_synthetic_test"]["bypass_rate_pct"], 92.5, places=2)
 
         # Pure-Python CalibratedRepairGuard & ctc_confidence_metrics probes
         probes = metrics["guard_unit_probes"]
