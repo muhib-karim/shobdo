@@ -50,6 +50,10 @@ OPTIONAL_EAR_LM_FILE = "shobdo-ear-lm-v1.json"
 OPTIONAL_EAR_KN3_LM_FILE = "shobdo-ear-kn3-lm.json.gz"
 OPTIONAL_PULSE_ONNX_FILE = "shobdo-pulse-v1-int8.onnx"
 OPTIONAL_PULSE_META_FILE = "shobdo-pulse-meta.json"
+OPTIONAL_EMBED_ONNX_FILE = "shobdo-embed-v1-int8.onnx"
+OPTIONAL_EMBED_META_FILE = "shobdo-embed-meta.json"
+OPTIONAL_GUARD_ONNX_FILE = "shobdo-guard-v1-int8.onnx"
+OPTIONAL_GUARD_META_FILE = "shobdo-guard-meta.json"
 
 _EM_DASH = "\u2014"
 _MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
@@ -318,6 +322,36 @@ class TestModelZooIntegrity(unittest.TestCase):
         self.assertIn(OPTIONAL_PULSE_META_FILE, self.zoo_text)
         self.assertIn(pulse_meta_sha256, self.zoo_text)
 
+        # Optional Modality #6: Shobdo Embed v1.0 (<15 MB INT8 MRL + 1-bit Binary, EXP-EMBED-001)
+        embed_path = MODELS_DIR / OPTIONAL_EMBED_ONNX_FILE
+        embed_meta_path = MODELS_DIR / OPTIONAL_EMBED_META_FILE
+        self.assertTrue(embed_path.is_file(), f"Missing optional Embed ONNX file: {embed_path}")
+        self.assertTrue(embed_meta_path.is_file(), f"Missing optional Embed meta file: {embed_meta_path}")
+        embed_bytes = embed_path.stat().st_size
+        self.assertGreater(embed_bytes, 0)
+        self.assertLess(embed_bytes, 15_000_000, f"Shobdo Embed ONNX exceeded 15 MB cap: {embed_bytes}")
+        embed_sha256 = _sha256_file(embed_path)
+        embed_meta_sha256 = _sha256_file(embed_meta_path)
+        self.assertIn(OPTIONAL_EMBED_ONNX_FILE, self.zoo_text)
+        self.assertIn(embed_sha256, self.zoo_text)
+        self.assertIn(OPTIONAL_EMBED_META_FILE, self.zoo_text)
+        self.assertIn(embed_meta_sha256, self.zoo_text)
+
+        # Optional Modality #7: Shobdo Guard v1.0 (<8 MB INT8 safety/PII/intent firewall, EXP-GUARD-001)
+        guard_path = MODELS_DIR / OPTIONAL_GUARD_ONNX_FILE
+        guard_meta_path = MODELS_DIR / OPTIONAL_GUARD_META_FILE
+        self.assertTrue(guard_path.is_file(), f"Missing optional Guard ONNX file: {guard_path}")
+        self.assertTrue(guard_meta_path.is_file(), f"Missing optional Guard meta file: {guard_meta_path}")
+        guard_bytes = guard_path.stat().st_size
+        self.assertGreater(guard_bytes, 0)
+        self.assertLess(guard_bytes, 8_000_000, f"Shobdo Guard ONNX exceeded 8 MB cap: {guard_bytes}")
+        guard_sha256 = _sha256_file(guard_path)
+        guard_meta_sha256 = _sha256_file(guard_meta_path)
+        self.assertIn(OPTIONAL_GUARD_ONNX_FILE, self.zoo_text)
+        self.assertIn(guard_sha256, self.zoo_text)
+        self.assertIn(OPTIONAL_GUARD_META_FILE, self.zoo_text)
+        self.assertIn(guard_meta_sha256, self.zoo_text)
+
     def test_exact_live_telemetry_figures_grounded(self) -> None:
         footprint = self.stat_audit["cross_modal_edge_pareto"]["combined_platform_footprint"]
         quant_sens = self.stat_audit["quantization_sensitivity"]
@@ -386,6 +420,10 @@ class TestModelZooIntegrity(unittest.TestCase):
             OPTIONAL_EAR_KN3_LM_FILE,
             OPTIONAL_PULSE_ONNX_FILE,
             OPTIONAL_PULSE_META_FILE,
+            OPTIONAL_EMBED_ONNX_FILE,
+            OPTIONAL_EMBED_META_FILE,
+            OPTIONAL_GUARD_ONNX_FILE,
+            OPTIONAL_GUARD_META_FILE,
         }
         parsed_files = {fname for _, fname in checksum_pairs}
         self.assertEqual(

@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/Red--Team_Audit-119%2F119_Live_%7C_0_Advisories-0E6B50?style=flat-square" alt="Red-Team 119/119 Live 0 Advisories" />
 </p>
 
-**Shobdo Model Zoo** is the authoritative cryptographic artifact specification, quantization fidelity audit, CPU thread-scaling profile, and deployment budget guide for **Shobdo `v1.0.0`** (four clean-room **Apache-2.0** Bangla Edge-AI engines: **Voice v2.1 TTS**, **Sense v2.3 10-Mode NLP**, **Ear FC22 v1.4 Streaming ASR** + optional `KN3-LM v2`, and **Read v2.3 Bangla OCR**, plus optional Modality #5 **Shobdo Pulse v1.0** `256.59 KB` streaming VAD). All shipped frontiers are backed by our **`31`-experiment** fixed-budget AutoResearch ledger ([`autoresearch/results.tsv`](../autoresearch/results.tsv) / [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md): `17 KEEP`, `12 DISCARD`, `2 BASELINE`, `0 CRASH`), capturing **Voice v2.1 (`EXP-VOICE-006`)**, **Sense v2.3 (`EXP-SENSE-008`)**, **Ear FC22 v1.4 (`EXP-EAR-008` + `EXP-EAR-011`)**, **Read v2.3 (`EXP-READ-006`)**, and **Pulse v1.0 (`EXP-VAD-001`)** inside the strict `< 30 MB` universal ONNX shard cap.
+**Shobdo Model Zoo** is the authoritative cryptographic artifact specification, quantization fidelity audit, CPU thread-scaling profile, and deployment budget guide for **Shobdo `v1.0.0`** (four clean-room **Apache-2.0** Bangla Edge-AI engines: **Voice v2.1 TTS**, **Sense v2.3 10-Mode NLP**, **Ear FC22 v1.4 Streaming ASR** + optional `KN3-LM v2`, and **Read v2.3 Bangla OCR**, plus optional **Shobdo Pulse v1.0** `256.59 KB` streaming VAD, **Shobdo Embed v1.0** `10.81 MB` MRL/binary retriever, and **Shobdo Guard v1.0** `2.05 MB` Bangla/Banglish safety & PII firewall). All shipped frontiers are backed by our **`33`-experiment** fixed-budget AutoResearch ledger ([`autoresearch/results.tsv`](../autoresearch/results.tsv) / [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md): `19 KEEP`, `12 DISCARD`, `2 BASELINE`, `0 CRASH`), capturing **Voice v2.1 (`EXP-VOICE-006`)**, **Sense v2.3 (`EXP-SENSE-008`)**, **Ear FC22 v1.4 (`EXP-EAR-008` + `EXP-EAR-011`)**, **Read v2.3 (`EXP-READ-006`)**, **Pulse v1.0 (`EXP-VAD-001`)**, **Embed v1.0 (`EXP-EMBED-001`)**, and **Guard v1.0 (`EXP-GUARD-001`)** inside the strict `< 30 MB` universal ONNX shard cap.
 
 Every SHA-256 digest, byte count, operator count, spectral weight statistic, thread-scaling latency, and held-out benchmark figure below is grounded 100% in live committed manifests and telemetry:
 [`web/models/manifest.v2.json`](../web/models/manifest.v2.json),
@@ -143,6 +143,14 @@ d0853b0999dcc066e7d334859eb04a239d149f3fe04ea8bf7460aa07407a0255  shobdo-ear-kn3
 # --- Optional Modality #5: Shobdo Pulse v1.0 (<500 KB INT8 Streaming VAD, EXP-VAD-001 KEEP) ---
 1074826a5ee7d7b77bc2962c3bd803af5999cdce6d843a471910e469e52605f1  shobdo-pulse-v1-int8.onnx
 6d54944b9374e36eafbc0d699a43ce9e2d62e15f337dda14e18d1b070ec6b151  shobdo-pulse-meta.json
+
+# --- Optional Modality #6: Shobdo Embed v1.0 (<15 MB INT8 MRL/Binary Embeddings, EXP-EMBED-001 KEEP) ---
+ef7abebd66b5166d99b9563b556af3dfc529b663fd0b18329055743db73669a7  shobdo-embed-v1-int8.onnx
+aeba22372f33d0922405f78d3d5cecd6fc6a7b2c2ffc06f9d8452dcc65165530  shobdo-embed-meta.json
+
+# --- Optional Modality #7: Shobdo Guard v1.0 (<8 MB INT8 Safety/PII/Intent Firewall, EXP-GUARD-001 KEEP) ---
+06aef2fb56e1cd50b2a4d9b48a3fcc2a8a9e8edf0578f2236b62ed73c0d7ed73  shobdo-guard-v1-int8.onnx
+d3e2578e78184a2e382447efd7e7769d603869645d380ce22129079a04e6c241  shobdo-guard-meta.json
 ```
 
 ### 1.5b Optional Modality #5: Shobdo Pulse v1.0 (`EXP-VAD-001 KEEP`, `256.59 KB` INT8)
@@ -153,6 +161,24 @@ Auto-discovered via `PulseONNX("web/models")` for causal 20 ms full-duplex VAD, 
 | :--- | ---: | ---: | :---: | :--- | :--- |
 | `shobdo-pulse-v1-int8.onnx` | `262,750` | **`256.59 KB`** (`0.26 MB`) | `402` (`17`+`17` / `0`) | **`0.5286 ms/frame`** (**`37.8x` RT**), streaming parity `5.72e-06`, **`0.9542` AUROC** (`+10 dB: 0.9769`, `0 dB: 0.9362`, `-5 dB: 0.8953`, F1 `0.8922`) | `1074826a5ee7d7b77bc2962c3bd803af5999cdce6d843a471910e469e52605f1` |
 | `shobdo-pulse-meta.json` | `2,618` | `2.56 KB` | JSON | `171,881` params, `40`-bin log-mel frontend, `6` accent labels | `6d54944b9374e36eafbc0d699a43ce9e2d62e15f337dda14e18d1b070ec6b151` |
+
+### 1.5c Optional Modality #6: Shobdo Embed v1.0 (`EXP-EMBED-001 KEEP`, `10.81 MB` INT8)
+
+Auto-discovered via `EmbedONNX("web/models")` for Bangla/Banglish/dialect Matryoshka (`64/128/256/384-d`) + 1-bit Binary (`48 B`) semantic retrieval and Hybrid BM25+Dense `ShobdoRAGIndex` (`results/telemetry/embed_v1.json`, `0` leakage across `147,160` clean-room training pairs):
+
+| File | Bytes | Size | Ops (`DQL`+`MMI` / `ConvInteger`) | Runtime & Quality (`results/telemetry/embed_v1.json`) | Full SHA-256 Digest |
+| :--- | ---: | ---: | :---: | :--- | :--- |
+| `shobdo-embed-v1-int8.onnx` | `10,810,489` | **`10.81 MB`** | `551` (`19`+`27` / `0`) | Parity `8.94e-08`, min INT8/FP32 cosine **`0.999972`**, **`0.7971` MRR@10** (`92.33%` R@10; Banglish **`0.9615` MRR@10** beats 470 MB `e5-small` `0.7349`; beats `MiniLM-L12-v2` `+0.5394`, `p=0.000999`), `64-d` **`0.7973`**, 1-bit Binary **`0.7825`** | `ef7abebd66b5166d99b9563b556af3dfc529b663fd0b18329055743db73669a7` |
+| `shobdo-embed-meta.json` | `1,341` | `1.31 KB` | JSON | `7,154,048` params, MRL dims `(64, 128, 256, 384)`, hybrid BM25+RRF config | `aeba22372f33d0922405f78d3d5cecd6fc6a7b2c2ffc06f9d8452dcc65165530` |
+
+### 1.5d Optional Modality #7: Shobdo Guard v1.0 (`EXP-GUARD-001 KEEP`, `2.05 MB` INT8)
+
+Auto-discovered via `GuardONNX("web/models")` for Bangla/Banglish/English multi-head safety moderation, prompt-injection detection, 7-entity BIO PII redaction, and 6-class commercial vertical intent routing (`results/telemetry/guard_v1.json`, `0` leakage across `13,231` clean-room training rows and `360` held-out evaluation rows, `13/13` gates passing):
+
+| File | Bytes | Size | Ops (`DQL`+`MMI` / `ConvInteger`) | Runtime & Quality (`results/telemetry/guard_v1.json`) | Full SHA-256 Digest |
+| :--- | ---: | ---: | :---: | :--- | :--- |
+| `shobdo-guard-v1-int8.onnx` | `2,047,579` | **`2.05 MB`** (`1,999.59 KB`) | `596` (`18`+`27` / `0`) | Parity `4.77e-06`, `3.0127 ms`/sample 1T CPU, Safety Macro-F1 **`1.0000`**, Injection AUROC **`1.0000`**, PII Span F1 **`0.9870`** (Precision `0.9744`, Recall `1.0000`), Intent Acc **`0.8083`**, Benign FPR **`0.0000`** | `06aef2fb56e1cd50b2a4d9b48a3fcc2a8a9e8edf0578f2236b62ed73c0d7ed73` |
+| `shobdo-guard-meta.json` | `2,279` | `2.23 KB` | JSON | `884,507` params, `6` safety classes, `6` commercial intents, `15` BIO PII tags | `d3e2578e78184a2e382447efd7e7769d603869645d380ce22129079a04e6c241` |
 
 ### 1.6 Optional Legacy `v0.3.0` Voice Artifacts (Backward Compatibility Only)
 
@@ -242,6 +268,8 @@ Ship only the shards your target application needs. All bundle sizes below are c
 | **Offline Speech-to-Speech Chain** | Ear + Sense Enc/Dec + Voice Lite (`4`) | `80,281,755` | **`80.28 MB`** | `345,354 B` (`0.35 MB`) | Full offline `Mic -> Ear -> Sense (<dialect>/<fix>) -> Voice` pipeline |
 | **Offline Image-to-Speech Chain** | Read Det/Rec + Voice Lite (`3`) | `15,831,286` | **`15.83 MB`** | `4,060 B` | Offline camera/PDF accessibility reader (`Read -> Voice`) with `91.0%` clean Wave C bypass |
 | **Full-Duplex VAD Gate (Pulse v1.0 Optional)** | `shobdo-pulse-v1-int8.onnx` (`1`) | `262,750` | **`0.26 MB`** (`256.59 KB`) | `2,618 B` | **`0.5286 ms`/20ms frame (`37.8x` RT)**, **`0.9542` AUROC** (`0.9769` @ 10 dB / `0.8953` @ -5 dB), `0` `ConvInteger` |
+| **Multilingual Embeddings (Embed v1.0 Optional)** | `shobdo-embed-v1-int8.onnx` (`1`) | `10,810,489` | **`10.81 MB`** | `1,341 B` | **`0.7971` MRR@10** (`64-d`: `0.7973`, 1-bit Binary: `0.7825`), Banglish **`0.9615` MRR@10** vs `e5-small` `0.7349`, `0` `ConvInteger` |
+| **Safety & PII Guardrail (Guard v1.0 Optional)** | `shobdo-guard-v1-int8.onnx` (`1`) | `2,047,579` | **`2.05 MB`** | `2,279 B` | **`1.0000` Safety Macro-F1**, **`1.0000` Injection AUROC**, **`0.9870` PII F1**, **`0.8083` Intent Acc**, `0.0000` Benign FPR, `3.01 ms`/sample 1T |
 
 ### 3.2 Hardware & Runtime Execution Matrix
 

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 31,
+  "total_experiments": 33,
   "status_counts": {
-    "KEEP": 17,
+    "KEEP": 19,
     "BASELINE": 2,
     "DISCARD": 12,
     "CRASH": 0
@@ -30,6 +30,52 @@
         "onnx_mb": 24.63,
         "status": "KEEP",
         "description": "Ear v1.4 + 1,290.9KB (1.32MB) scaled Modified Kneser-Ney 3-gram LM v2 (shobdo-ear-kn3-lm.json.gz, 556,278 clean-room Bangla sentences from BanglaPRCorpus+BanglaGEC+SUBAK.KO+IndicTTS+BanglaTLit+Vashantor+60k Sangraha CC-BY-4.0, 50,001 uni / 80,000 bi / 45,500 tri / 11,218 char-4g, 0 leakage after scrubbing 17,649 exact + 11,299 MinHash near-dups, lw=0.20 wb=0.15 cw=0.0): beat EXP-EAR-009 on ALL 6 CER/WER metrics across all 3 held-out splits at <0.76ms/utt: SUBAK.KO 6.40%->6.38% CER (6.35% opt) / 16.95%->16.90% WER (p=0.001), IndicTTS 6.22%->6.19% CER (p=0.001) / 34.09%->33.92% WER (p=0.004), and zero-shot FLEURS-bn 30.73%->30.63% CER (p=0.049) / 61.35%->60.95% WER (-1.58pp, p=0.001)"
+      }
+    },
+    "embed": {
+      "track": "embed",
+      "total": 1,
+      "counts": {
+        "KEEP": 1,
+        "BASELINE": 0,
+        "DISCARD": 0,
+        "CRASH": 0
+      },
+      "best": {
+        "exp_id": "EXP-EMBED-001",
+        "track": "embed",
+        "commit": "7fba4cc",
+        "gpu": "Tesla T4",
+        "budget_s": 3218.5,
+        "primary_metric": "mrr_at_10_384d",
+        "primary_val": 0.7971,
+        "secondary_summary": "r1=73.67%;r10=92.33%;ndcg10=0.8275;mrl64=0.7973(p=0.899);bin_mrr10=0.7825;banglish_mrr10=0.9615(vs_e5_0.7349);dialect_r10=99.2%;vs_minilm=+0.5394(p=0.001);cos_int8=0.999972;pairs=147160;leak=0",
+        "onnx_mb": 10.81,
+        "status": "KEEP",
+        "description": "Shobdo Embed v1.0 Modality #6 (<15 MB INT8 MRL 64/128/256/384-d + 1-bit Binary biometric/RAG retriever, 7.15M params, 0 ConvInteger, 8.94e-08 parity, 147,160 de-leaked pairs across 6 permissive corpora, 14/14 gates PASS): 0.7971 overall MRR@10 (92.33% R@10), crushes 470MB MiniLM-L12-v2 (+0.5394, p=0.000999) and beats e5-small on Banglish (0.9615 vs 0.7349 MRR@10) with lossless 64-d MRL truncation (0.7973)"
+      }
+    },
+    "guard": {
+      "track": "guard",
+      "total": 1,
+      "counts": {
+        "KEEP": 1,
+        "BASELINE": 0,
+        "DISCARD": 0,
+        "CRASH": 0
+      },
+      "best": {
+        "exp_id": "EXP-GUARD-001",
+        "track": "guard",
+        "commit": "7fba4cc",
+        "gpu": "Tesla T4",
+        "budget_s": 270.8,
+        "primary_metric": "safety_macro_f1",
+        "primary_val": 1.0,
+        "secondary_summary": "inj_auroc=1.0000;pii_f1=0.9870(p=0.9744,r=1.0000);intent_acc=0.8083;benign_fpr=0.0000;cpu_1t_ms=3.0127;parity=4.77e-6;train=13231;eval=360;leak=0;gates=13/13",
+        "onnx_mb": 2.05,
+        "status": "KEEP",
+        "description": "Shobdo Guard v1.0 Modality #7 (<8 MB INT8 multi-head safety/prompt-injection/PII-BIO/6-intent firewall, 2.05 MB / 1,999.59 KB, 884,507 params, 0 ConvInteger, 0 MatMulNBits, 4.77e-06 parity, 3.01 ms 1T CPU, 1.0000 safety F1, 1.0000 injection AUROC, 0.9870 PII span F1, 0.8083 intent acc, 0.0000 benign FPR, 13,231 de-leaked train rows, 0 leakage)"
       }
     },
     "pulse": {
@@ -528,6 +574,32 @@
       "onnx_mb": 9.48,
       "status": "KEEP",
       "description": "Voice v2.1 Pure-Speaker SWA GAN (SUBAK d9/d1 + IndicTTS, 17.81h, 0 leakage, 108/67 FP32 DSP/FiLM/Prosody nodes protected, 0 ConvInteger, 10/10 v21_gates PASS): beat EXP-VOICE-001b frontier on size, speed & PER across BOTH models -- Pro-A SF+ shrunk 9.95->9.48MB, sped up 28.4x->33.5x RT, cut Matched80 Safe-INT8 PER to 4.45% (-0.02pp vs FP32 4.47%) & N=160 FP32 PER to 4.61% (bd=4.37%); Lite shrunk 9.13->8.82MB, sped up 42.0x->50.2x RT, cut Matched80 Safe-INT8 PER to 4.52% (-0.07pp vs FP32 4.59%) & N=160 FP32 to 5.43% while halving F0 error (1.45->0.72st) and cutting MCD-13 by -3dB (28.22/28.46dB)"
+    },
+    {
+      "exp_id": "EXP-EMBED-001",
+      "track": "embed",
+      "commit": "7fba4cc",
+      "gpu": "Tesla T4",
+      "budget_s": 3218.5,
+      "primary_metric": "mrr_at_10_384d",
+      "primary_val": 0.7971,
+      "secondary_summary": "r1=73.67%;r10=92.33%;ndcg10=0.8275;mrl64=0.7973(p=0.899);bin_mrr10=0.7825;banglish_mrr10=0.9615(vs_e5_0.7349);dialect_r10=99.2%;vs_minilm=+0.5394(p=0.001);cos_int8=0.999972;pairs=147160;leak=0",
+      "onnx_mb": 10.81,
+      "status": "KEEP",
+      "description": "Shobdo Embed v1.0 Modality #6 (<15 MB INT8 MRL 64/128/256/384-d + 1-bit Binary biometric/RAG retriever, 7.15M params, 0 ConvInteger, 8.94e-08 parity, 147,160 de-leaked pairs across 6 permissive corpora, 14/14 gates PASS): 0.7971 overall MRR@10 (92.33% R@10), crushes 470MB MiniLM-L12-v2 (+0.5394, p=0.000999) and beats e5-small on Banglish (0.9615 vs 0.7349 MRR@10) with lossless 64-d MRL truncation (0.7973)"
+    },
+    {
+      "exp_id": "EXP-GUARD-001",
+      "track": "guard",
+      "commit": "7fba4cc",
+      "gpu": "Tesla T4",
+      "budget_s": 270.8,
+      "primary_metric": "safety_macro_f1",
+      "primary_val": 1.0,
+      "secondary_summary": "inj_auroc=1.0000;pii_f1=0.9870(p=0.9744,r=1.0000);intent_acc=0.8083;benign_fpr=0.0000;cpu_1t_ms=3.0127;parity=4.77e-6;train=13231;eval=360;leak=0;gates=13/13",
+      "onnx_mb": 2.05,
+      "status": "KEEP",
+      "description": "Shobdo Guard v1.0 Modality #7 (<8 MB INT8 multi-head safety/prompt-injection/PII-BIO/6-intent firewall, 2.05 MB / 1,999.59 KB, 884,507 params, 0 ConvInteger, 0 MatMulNBits, 4.77e-06 parity, 3.01 ms 1T CPU, 1.0000 safety F1, 1.0000 injection AUROC, 0.9870 PII span F1, 0.8083 intent acc, 0.0000 benign FPR, 13,231 de-leaked train rows, 0 leakage)"
     }
   ]
 }

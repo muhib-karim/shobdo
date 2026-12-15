@@ -26,16 +26,55 @@ from shobdo_guard.pii import (
     classify_safety,
     detect_pii,
     detect_prompt_injection,
+    normalize_bengali_digits,
 )
+
+
+def _is_valid_neural_pii_span(span: dict[str, Any]) -> bool:
+    """Validate structural invariants of neural BIO PII spans before merging."""
+    raw = str(span.get("text") or "")
+    if not raw or "\n" in raw or "\r" in raw:
+        return False
+    s = raw.strip()
+    if not s:
+        return False
+    norm = normalize_bengali_digits(s)
+    digits = "".join(ch for ch in norm if ch.isdigit())
+    sp_type = str(span.get("type") or "")
+
+    if sp_type == "EMAIL":
+        return "@" in s and "." in s.split("@", 1)[-1] and len(s) >= 5 and " " not in s
+    if sp_type in ("BD_PHONE", "MOBILE_WALLET"):
+        return "." not in norm and 10 <= len(digits) <= 14 and (
+            digits.startswith("01") or digits.startswith("8801")
+        )
+    if sp_type == "IN_PHONE":
+        return "." not in norm and 10 <= len(digits) <= 13 and (
+            digits.startswith("91") or (len(digits) == 10 and digits[0] in "6789")
+        )
+    if sp_type == "BD_NID":
+        return "." not in norm and len(digits) in (10, 13, 17)
+    if sp_type == "BANK_ACCOUNT_IBAN":
+        return "." not in norm and (
+            len(digits) >= 8
+            or (len(norm) >= 12 and norm[:2].isalpha() and norm[2:4].isdigit())
+        )
+    if sp_type == "DATE":
+        return "." not in norm and len(digits) >= 4 and any(
+            sep in norm for sep in ("/", "-", " ")
+        )
+    return False
 
 
 def _merge_spans(
     det_spans: list[dict[str, Any]],
     neural_spans: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    """Preserve all deterministic spans and append non-overlapping high-confidence neural spans."""
+    """Preserve all deterministic spans and append non-overlapping validated neural spans."""
     merged = [dict(s) for s in det_spans]
     for ns in neural_spans:
+        if not _is_valid_neural_pii_span(ns):
+            continue
         s, e = int(ns["start"]), int(ns["end"])
         overlaps = any(not (e <= int(ds["start"]) or s >= int(ds["end"])) for ds in merged)
         if not overlaps:
@@ -119,16 +158,24 @@ class GuardONNX:
             self.config = GuardConfig(**filtered) if filtered else GuardConfig()
 
         if not self.fallback_mode and self.model_path is not None:
-            import numpy as np
-            import onnxruntime as ort
+            try:
+                import numpy as np
+                import onnxruntime as ort
 
-            self._np = np
-            opts = ort.SessionOptions()
-            opts.intra_op_num_threads = self.threads
-            opts.inter_op_num_threads = 1
-            self.session = ort.InferenceSession(
-                str(self.model_path), opts, providers=["CPUExecutionProvider"]
-            )
+                self._np = np
+                opts = ort.SessionOptions()
+                opts.intra_op_num_threads = self.threads
+                opts.inter_op_num_threads = 1
+                self.session = ort.InferenceSession(
+                    str(self.model_path), opts, providers=["CPUExecutionProvider"]
+                )
+            except ImportError:
+                if fallback_mode is False:
+                    raise
+                self.fallback_mode = True
+                self.session = None
+                self._np = None
+                self.model_path = None
 
     def _infer_onnx_chunks(
         self, text: str

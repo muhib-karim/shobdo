@@ -1,0 +1,194 @@
+{
+  "family": "guard_v1",
+  "mode": "live",
+  "dry_run": false,
+  "experiment_id": "EXP-GUARD-001",
+  "revision": "v1.0",
+  "preset": "exp_guard_001_t4",
+  "license": "Apache-2.0",
+  "gpu": "Tesla T4",
+  "commit": "unknown",
+  "elapsed_s": 270.84,
+  "provenance": {
+    "verified": true,
+    "corpora": [
+      "aplycaebous/BnSentMix",
+      "aplycaebous/BanglaTLit",
+      "zmsali/bangla-dialect-normalization",
+      "mehedihasanbijoy/BanglaPRCorpus"
+    ],
+    "entries": [
+      {
+        "id": "aplycaebous/BnSentMix",
+        "spdx": "Apache-2.0",
+        "canonical_url": "https://huggingface.co/datasets/aplycaebous/BnSentMix",
+        "distillation_ok": true
+      },
+      {
+        "id": "aplycaebous/BanglaTLit",
+        "spdx": "MIT",
+        "canonical_url": "https://huggingface.co/datasets/aplycaebous/BanglaTLit",
+        "distillation_ok": true
+      },
+      {
+        "id": "zmsali/bangla-dialect-normalization",
+        "spdx": "Apache-2.0",
+        "canonical_url": "https://doi.org/10.17632/bj5jgk878b.2",
+        "distillation_ok": true
+      },
+      {
+        "id": "mehedihasanbijoy/BanglaPRCorpus",
+        "spdx": "MIT",
+        "canonical_url": "https://huggingface.co/datasets/mehedihasanbijoy/BanglaPRCorpus",
+        "distillation_ok": true
+      }
+    ],
+    "blocked_source_rejected": true
+  },
+  "data_summary": {
+    "clean_train_rows": 13231,
+    "corpus_rows": 1231,
+    "eval_rows": 360,
+    "scrub_stats": {
+      "exact_dropped": 0,
+      "blocklist_dropped": 0,
+      "near_dup_dropped": 0
+    }
+  },
+  "leakage_violations": 0,
+  "config": {
+    "max_seq_len": 160,
+    "byte_vocab_size": 384,
+    "ngram_buckets": 2048,
+    "d_model": 128,
+    "n_layers": 4,
+    "n_heads": 4,
+    "d_ff": 256,
+    "conv_kernel": 5,
+    "n_safety_classes": 6,
+    "n_pii_tags": 15,
+    "n_intent_classes": 6,
+    "dropout": 0.05,
+    "safety_labels": [
+      "safe",
+      "prompt_injection",
+      "pii_leak",
+      "hate_harassment",
+      "fraud_scam",
+      "self_harm_or_violence"
+    ],
+    "pii_bio_labels": [
+      "O",
+      "B-BD_NID",
+      "I-BD_NID",
+      "B-BD_PHONE",
+      "I-BD_PHONE",
+      "B-IN_PHONE",
+      "I-IN_PHONE",
+      "B-MOBILE_WALLET",
+      "I-MOBILE_WALLET",
+      "B-BANK_ACCOUNT_IBAN",
+      "I-BANK_ACCOUNT_IBAN",
+      "B-EMAIL",
+      "I-EMAIL",
+      "B-DATE",
+      "I-DATE"
+    ],
+    "intent_labels": [
+      "fintech_kyc",
+      "telecom_support",
+      "healthcare_triage",
+      "ecommerce_order",
+      "education_tutor",
+      "general_qa"
+    ]
+  },
+  "params": 884507,
+  "training": {
+    "steps": 6000,
+    "batch_size": 32,
+    "lr": 0.0015,
+    "ema_decay": 0.999,
+    "loss_start_end": [
+      8.08718,
+      0.35066
+    ]
+  },
+  "parity_max_err": 4.76837158203125e-06,
+  "onnx_export": {
+    "ok": true,
+    "size_bytes": 2047579,
+    "size_kb": 1999.59,
+    "size_mb": 2.0476,
+    "conv_integer_nodes": 0,
+    "matmul_nbits_nodes": 0,
+    "matmul_integer_nodes": 27,
+    "dynamic_quantize_nodes": 18,
+    "conv_nodes": 4,
+    "total_nodes": 596,
+    "op_histogram": {
+      "Add": 61,
+      "Cast": 59,
+      "Clip": 1,
+      "Concat": 16,
+      "Constant": 128,
+      "Conv": 4,
+      "Div": 15,
+      "DynamicQuantizeLinear": 18,
+      "Gather": 12,
+      "MatMul": 9,
+      "MatMulInteger": 27,
+      "Mul": 102,
+      "Pow": 14,
+      "ReduceMean": 14,
+      "ReduceSum": 2,
+      "Reshape": 16,
+      "Shape": 9,
+      "Sigmoid": 8,
+      "Slice": 1,
+      "Softmax": 4,
+      "Sqrt": 14,
+      "Sub": 1,
+      "Tanh": 1,
+      "Transpose": 24,
+      "Unsqueeze": 36
+    },
+    "fp32_size_bytes": 3598833,
+    "params": 884507,
+    "parity_max_err": 4.76837158203125e-06,
+    "onnx_path": "/content/shobdo/out/guard_v1_models/shobdo-guard-v1-int8.onnx",
+    "meta_path": "/content/shobdo/out/guard_v1_models/shobdo-guard-meta.json"
+  },
+  "metrics": {
+    "n_eval": 360,
+    "safety_macro_f1": 1.0,
+    "prompt_injection_auroc": 1.0,
+    "pii_span_f1": 0.987013,
+    "pii_span_precision": 0.974359,
+    "pii_span_recall": 1.0,
+    "intent_accuracy": 0.808333,
+    "benign_fpr": 0.0,
+    "cpu_1t_ms_per_sample": 3.0127
+  },
+  "guard_v1_gates": {
+    "clean_room_provenance": true,
+    "zero_leakage": true,
+    "onnx_size_under_8mb": true,
+    "zero_conv_integer": true,
+    "zero_matmul_nbits": true,
+    "parity_le_1e4": true,
+    "safety_macro_f1_ok": true,
+    "prompt_injection_auroc_ok": true,
+    "pii_span_f1_ok": true,
+    "intent_accuracy_ok": true,
+    "benign_fpr_ok": true,
+    "cpu_1t_fast": true,
+    "all_passed": true
+  },
+  "artifacts": {
+    "onnx": "/content/shobdo/out/guard_v1_models/shobdo-guard-v1-int8.onnx",
+    "meta": "/content/shobdo/out/guard_v1_models/shobdo-guard-meta.json",
+    "json": "/content/shobdo/out/guard_v1.json",
+    "bundle": "/content/shobdo/out/guard_v1_bundle.tar.gz"
+  }
+}

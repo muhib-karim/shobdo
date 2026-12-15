@@ -1,0 +1,71 @@
+{
+  "model": "shobdo-embed-v1",
+  "version": "1.0",
+  "experiment_id": "EXP-EMBED-001",
+  "license": "Apache-2.0",
+  "onnx_file": "shobdo-embed-v1-int8.onnx",
+  "opset": 17,
+  "params": 7154048,
+  "size_bytes": 10810489,
+  "size_kb": 10557.12,
+  "size_mb": 10.8105,
+  "conv_integer_nodes": 0,
+  "matmul_nbits_nodes": 0,
+  "parity_max_err": 8.940696716308594e-08,
+  "mrl_dims": [
+    64,
+    128,
+    256,
+    384
+  ],
+  "inputs": {
+    "input_ids": [
+      "batch_size",
+      "seq_len"
+    ],
+    "attention_mask": [
+      "batch_size",
+      "seq_len"
+    ]
+  },
+  "outputs": {
+    "embedding": [
+      "batch_size",
+      384
+    ]
+  },
+  "tokenizer": {
+    "kind": "deterministic_char_ngram_subword_v1",
+    "normalizer": "NFKC+NFC+BanglaNukta+Lower",
+    "vocab_size": 8192,
+    "max_seq_len": 256
+  },
+  "config": {
+    "vocab_size": 8192,
+    "d_model": 384,
+    "n_layers": 4,
+    "n_heads": 6,
+    "d_ff": 1024,
+    "max_seq_len": 256,
+    "mrl_dims": [
+      64,
+      128,
+      256,
+      384
+    ],
+    "emb_dim": 128,
+    "dropout": 0.05,
+    "char_ngram_min": 2,
+    "char_ngram_max": 4,
+    "pad_id": 0,
+    "bos_id": 1,
+    "eos_id": 2,
+    "unk_id": 3,
+    "reserved_tokens": 16,
+    "norm_eps": 1e-06,
+    "head_dim": 64
+  },
+  "int8_fp32_min_cosine": 0.999972,
+  "preset": "exp_embed_001_t4",
+  "steps_completed": 7107
+}

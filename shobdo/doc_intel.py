@@ -520,8 +520,11 @@ class ShobdoDocumentIntelligence:
                     nid_number = digits
                     field_confidences["nid_number"] = sp_conf
             elif sp_type in ("BD_PHONE", "IN_PHONE") and phone is None:
-                phone = _normalize_phone_digits(sp["text"])
-                field_confidences["phone"] = sp_conf
+                cand_phone = _normalize_phone_digits(sp["text"])
+                cand_digits = "".join(ch for ch in cand_phone if ch.isdigit())
+                if len(cand_digits) >= 10:
+                    phone = cand_phone
+                    field_confidences["phone"] = sp_conf
             elif sp_type in ("MOBILE_WALLET", "BANK_ACCOUNT_IBAN") and wallet_or_account is None:
                 wallet_or_account = _normalize_phone_digits(sp["text"]) if sp_type == "MOBILE_WALLET" else normalize_bengali_digits(sp["text"]).replace(" ", "")
                 field_confidences["wallet_or_account"] = sp_conf

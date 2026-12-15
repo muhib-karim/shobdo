@@ -1,0 +1,467 @@
+{
+  "family": "embed_v1",
+  "mode": "live",
+  "dry_run": false,
+  "experiment_id": "EXP-EMBED-001",
+  "revision": "v1.0",
+  "preset": "exp_embed_001_t4",
+  "license": "Apache-2.0",
+  "commit": "unknown",
+  "elapsed_s": 3218.517,
+  "provenance": {
+    "verified": true,
+    "corpora": [
+      "zmsali/bangla-dialect-normalization",
+      "aplycaebous/BanglaTLit",
+      "ai4bharat/Aksharantar",
+      "ai4bharat/sangraha",
+      "SUST-CSE-Speech/SUBAK.KO",
+      "SPRINGLab/IndicTTS_Bengali"
+    ],
+    "entries": [
+      {
+        "id": "zmsali/bangla-dialect-normalization",
+        "spdx": "Apache-2.0",
+        "canonical_url": "https://doi.org/10.17632/bj5jgk878b.2",
+        "distillation_ok": true
+      },
+      {
+        "id": "aplycaebous/BanglaTLit",
+        "spdx": "MIT",
+        "canonical_url": "https://huggingface.co/datasets/aplycaebous/BanglaTLit",
+        "distillation_ok": true
+      },
+      {
+        "id": "ai4bharat/Aksharantar",
+        "spdx": "CC-BY-4.0",
+        "canonical_url": "https://huggingface.co/datasets/ai4bharat/Aksharantar/resolve/main/ben.zip",
+        "distillation_ok": true
+      },
+      {
+        "id": "ai4bharat/sangraha",
+        "spdx": "CC-BY-4.0",
+        "canonical_url": "https://huggingface.co/datasets/ai4bharat/sangraha",
+        "distillation_ok": true
+      },
+      {
+        "id": "SUST-CSE-Speech/SUBAK.KO",
+        "spdx": "CC-BY-4.0",
+        "canonical_url": "https://huggingface.co/datasets/SUST-CSE-Speech/SUBAK.KO",
+        "distillation_ok": true
+      },
+      {
+        "id": "SPRINGLab/IndicTTS_Bengali",
+        "spdx": "CC-BY-4.0",
+        "canonical_url": "https://huggingface.co/datasets/SPRINGLab/IndicTTS_Bengali",
+        "distillation_ok": true
+      }
+    ],
+    "aksharantar_dakshina_samanantar_filtered": true,
+    "subak_youtube_excluded": true,
+    "unapproved_source_blocked": true
+  },
+  "leakage_violations": 0,
+  "antileak_scrub_stats": {
+    "exact_dropped": 477,
+    "blocklist_dropped": 0,
+    "near_dup_dropped": 47
+  },
+  "config": {
+    "vocab_size": 8192,
+    "d_model": 384,
+    "n_layers": 4,
+    "n_heads": 6,
+    "d_ff": 1024,
+    "max_seq_len": 256,
+    "mrl_dims": [
+      64,
+      128,
+      256,
+      384
+    ],
+    "emb_dim": 128,
+    "dropout": 0.05,
+    "char_ngram_min": 2,
+    "char_ngram_max": 4,
+    "pad_id": 0,
+    "bos_id": 1,
+    "eos_id": 2,
+    "unk_id": 3,
+    "reserved_tokens": 16,
+    "norm_eps": 1e-06,
+    "head_dim": 64
+  },
+  "params": 7154048,
+  "steps_completed": 7107,
+  "final_loss": 0.748771,
+  "parity_max_err": 8.940696716308594e-08,
+  "onnx_export": {
+    "ok": true,
+    "size_bytes": 10810489,
+    "size_kb": 10557.12,
+    "size_mb": 10.8105,
+    "conv_integer_nodes": 0,
+    "matmul_nbits_nodes": 0,
+    "matmul_integer_nodes": 27,
+    "dynamic_quantize_nodes": 19,
+    "total_nodes": 551,
+    "op_histogram": {
+      "Add": 38,
+      "Cast": 50,
+      "Clip": 3,
+      "Concat": 17,
+      "Constant": 133,
+      "Div": 16,
+      "DynamicQuantizeLinear": 19,
+      "Erf": 4,
+      "Expand": 1,
+      "Gather": 15,
+      "MatMul": 9,
+      "MatMulInteger": 27,
+      "Mul": 89,
+      "Pow": 10,
+      "Range": 1,
+      "ReduceL2": 1,
+      "ReduceMean": 10,
+      "ReduceSum": 3,
+      "Reshape": 16,
+      "Shape": 14,
+      "Softmax": 5,
+      "Sqrt": 10,
+      "Squeeze": 1,
+      "Sub": 1,
+      "Tanh": 1,
+      "Transpose": 16,
+      "Unsqueeze": 41
+    },
+    "fp32_size_bytes": 28674931,
+    "params": 7154048,
+    "parity_max_err": 8.940696716308594e-08,
+    "int8_fp32_min_cosine": 0.999972,
+    "onnx_path": "/content/shobdo/out/shobdo-embed-v1-int8.onnx",
+    "meta_path": "/content/shobdo/out/shobdo-embed-meta.json"
+  },
+  "heldout_tracks": {
+    "cross_dialect": {
+      "64d": {
+        "n_queries": 250,
+        "recall_at_1": 0.884,
+        "recall_at_5": 0.976,
+        "recall_at_10": 0.992,
+        "mrr_at_10": 0.925871,
+        "ndcg_at_10": 0.942293
+      },
+      "128d": {
+        "n_queries": 250,
+        "recall_at_1": 0.888,
+        "recall_at_5": 0.98,
+        "recall_at_10": 0.996,
+        "mrr_at_10": 0.927833,
+        "ndcg_at_10": 0.944616
+      },
+      "256d": {
+        "n_queries": 250,
+        "recall_at_1": 0.896,
+        "recall_at_5": 0.976,
+        "recall_at_10": 0.992,
+        "mrr_at_10": 0.931467,
+        "ndcg_at_10": 0.946453
+      },
+      "384d": {
+        "n_queries": 250,
+        "recall_at_1": 0.888,
+        "recall_at_5": 0.98,
+        "recall_at_10": 0.992,
+        "mrr_at_10": 0.927505,
+        "ndcg_at_10": 0.943532
+      },
+      "binary_384b": {
+        "n_queries": 250,
+        "recall_at_1": 0.872,
+        "recall_at_5": 0.944,
+        "recall_at_10": 0.992,
+        "mrr_at_10": 0.905883,
+        "ndcg_at_10": 0.926247
+      }
+    },
+    "banglish_to_bangla": {
+      "64d": {
+        "n_queries": 400,
+        "recall_at_1": 0.94,
+        "recall_at_5": 0.985,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 0.961093,
+        "ndcg_at_10": 0.970561
+      },
+      "128d": {
+        "n_queries": 400,
+        "recall_at_1": 0.94,
+        "recall_at_5": 0.985,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 0.961569,
+        "ndcg_at_10": 0.970945
+      },
+      "256d": {
+        "n_queries": 400,
+        "recall_at_1": 0.9425,
+        "recall_at_5": 0.985,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 0.962492,
+        "ndcg_at_10": 0.9716
+      },
+      "384d": {
+        "n_queries": 400,
+        "recall_at_1": 0.94,
+        "recall_at_5": 0.985,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 0.96145,
+        "ndcg_at_10": 0.970831
+      },
+      "binary_384b": {
+        "n_queries": 400,
+        "recall_at_1": 0.9125,
+        "recall_at_5": 0.985,
+        "recall_at_10": 1.0,
+        "mrr_at_10": 0.944552,
+        "ndcg_at_10": 0.958113
+      }
+    },
+    "cross_lingual_bn_en": {
+      "64d": {
+        "n_queries": 250,
+        "recall_at_1": 0.268,
+        "recall_at_5": 0.612,
+        "recall_at_10": 0.732,
+        "mrr_at_10": 0.406786,
+        "ndcg_at_10": 0.484365
+      },
+      "128d": {
+        "n_queries": 250,
+        "recall_at_1": 0.272,
+        "recall_at_5": 0.6,
+        "recall_at_10": 0.728,
+        "mrr_at_10": 0.40801,
+        "ndcg_at_10": 0.48418
+      },
+      "256d": {
+        "n_queries": 250,
+        "recall_at_1": 0.264,
+        "recall_at_5": 0.612,
+        "recall_at_10": 0.728,
+        "mrr_at_10": 0.406114,
+        "ndcg_at_10": 0.483056
+      },
+      "384d": {
+        "n_queries": 250,
+        "recall_at_1": 0.26,
+        "recall_at_5": 0.612,
+        "recall_at_10": 0.732,
+        "mrr_at_10": 0.403857,
+        "ndcg_at_10": 0.482223
+      },
+      "binary_384b": {
+        "n_queries": 250,
+        "recall_at_1": 0.28,
+        "recall_at_5": 0.556,
+        "recall_at_10": 0.696,
+        "mrr_at_10": 0.39977,
+        "ndcg_at_10": 0.470161
+      }
+    }
+  },
+  "heldout_overall": {
+    "64d": {
+      "n_queries": 900,
+      "recall_at_1": 0.737778,
+      "recall_at_5": 0.878889,
+      "recall_at_10": 0.923333,
+      "mrr_at_10": 0.797335,
+      "ndcg_at_10": 0.827654
+    },
+    "128d": {
+      "n_queries": 900,
+      "recall_at_1": 0.74,
+      "recall_at_5": 0.876667,
+      "recall_at_10": 0.923333,
+      "mrr_at_10": 0.798432,
+      "ndcg_at_10": 0.828419
+    },
+    "256d": {
+      "n_queries": 900,
+      "recall_at_1": 0.741111,
+      "recall_at_5": 0.878889,
+      "recall_at_10": 0.922222,
+      "mrr_at_10": 0.799325,
+      "ndcg_at_10": 0.828908
+    },
+    "384d": {
+      "n_queries": 900,
+      "recall_at_1": 0.736667,
+      "recall_at_5": 0.88,
+      "recall_at_10": 0.923333,
+      "mrr_at_10": 0.797134,
+      "ndcg_at_10": 0.827524
+    },
+    "binary_384b": {
+      "n_queries": 900,
+      "recall_at_1": 0.725556,
+      "recall_at_5": 0.854444,
+      "recall_at_10": 0.913333,
+      "mrr_at_10": 0.782482,
+      "ndcg_at_10": 0.813719
+    }
+  },
+  "mrl_384d_vs_64d_bootstrap_ci": {
+    "n": 900,
+    "seed": 42,
+    "n_resamples": 1000,
+    "alpha": 0.05,
+    "mean_a": 0.797134,
+    "mean_b": 0.797335,
+    "diff_mean": -0.000201,
+    "diff_std": 0.040154,
+    "bootstrap_se": 0.001348,
+    "ci_low": -0.002889,
+    "ci_high": 0.002374,
+    "excludes_zero": false,
+    "cohens_dz": -0.005007,
+    "p_value": 0.899101,
+    "permutation_mode": "monte_carlo"
+  },
+  "baselines": {
+    "intfloat/multilingual-e5-small": {
+      "status": "evaluated",
+      "tracks": {
+        "cross_dialect": {
+          "n_queries": 250,
+          "recall_at_1": 0.9,
+          "recall_at_5": 0.976,
+          "recall_at_10": 0.984,
+          "mrr_at_10": 0.933871,
+          "ndcg_at_10": 0.946396
+        },
+        "banglish_to_bangla": {
+          "n_queries": 400,
+          "recall_at_1": 0.67,
+          "recall_at_5": 0.805,
+          "recall_at_10": 0.8625,
+          "mrr_at_10": 0.734897,
+          "ndcg_at_10": 0.765476
+        },
+        "cross_lingual_bn_en": {
+          "n_queries": 250,
+          "recall_at_1": 0.996,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "mrr_at_10": 0.998,
+          "ndcg_at_10": 0.998524
+        }
+      },
+      "overall": {
+        "n_queries": 900,
+        "recall_at_1": 0.824444,
+        "recall_at_5": 0.906667,
+        "recall_at_10": 0.934444,
+        "mrr_at_10": 0.863252,
+        "ndcg_at_10": 0.880467
+      },
+      "paired_bootstrap_ci_vs_shobdo_mrr10": {
+        "n": 900,
+        "seed": 42,
+        "n_resamples": 1000,
+        "alpha": 0.05,
+        "mean_a": 0.797134,
+        "mean_b": 0.863252,
+        "diff_mean": -0.066118,
+        "diff_std": 0.51386,
+        "bootstrap_se": 0.017351,
+        "ci_low": -0.100613,
+        "ci_high": -0.031043,
+        "excludes_zero": true,
+        "cohens_dz": -0.128669,
+        "p_value": 0.000999,
+        "permutation_mode": "monte_carlo"
+      }
+    },
+    "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2": {
+      "status": "evaluated",
+      "tracks": {
+        "cross_dialect": {
+          "n_queries": 250,
+          "recall_at_1": 0.204,
+          "recall_at_5": 0.308,
+          "recall_at_10": 0.352,
+          "mrr_at_10": 0.247592,
+          "ndcg_at_10": 0.272425
+        },
+        "banglish_to_bangla": {
+          "n_queries": 400,
+          "recall_at_1": 0.1275,
+          "recall_at_5": 0.2375,
+          "recall_at_10": 0.3,
+          "mrr_at_10": 0.174979,
+          "ndcg_at_10": 0.204476
+        },
+        "cross_lingual_bn_en": {
+          "n_queries": 250,
+          "recall_at_1": 0.292,
+          "recall_at_5": 0.544,
+          "recall_at_10": 0.68,
+          "mrr_at_10": 0.400217,
+          "ndcg_at_10": 0.466088
+        }
+      },
+      "overall": {
+        "n_queries": 900,
+        "recall_at_1": 0.194444,
+        "recall_at_5": 0.342222,
+        "recall_at_10": 0.42,
+        "mrr_at_10": 0.257716,
+        "ndcg_at_10": 0.296021
+      },
+      "paired_bootstrap_ci_vs_shobdo_mrr10": {
+        "n": 900,
+        "seed": 42,
+        "n_resamples": 1000,
+        "alpha": 0.05,
+        "mean_a": 0.797134,
+        "mean_b": 0.257716,
+        "diff_mean": 0.539418,
+        "diff_std": 0.5551,
+        "bootstrap_se": 0.0187,
+        "ci_low": 0.502949,
+        "ci_high": 0.577133,
+        "excludes_zero": true,
+        "cohens_dz": 0.971751,
+        "p_value": 0.000999,
+        "permutation_mode": "monte_carlo"
+      }
+    }
+  },
+  "rag_smoke": {
+    "ok": true,
+    "count": 5
+  },
+  "embed_v1_gates": {
+    "clean_room_provenance": true,
+    "unapproved_source_blocked": true,
+    "zero_leakage": true,
+    "onnx_size_under_15mb": true,
+    "zero_conv_integer": true,
+    "zero_matmul_nbits": true,
+    "parity_le_1e4": true,
+    "all_mrl_dims_evaluated": true,
+    "binary_1bit_evaluated": true,
+    "all_3_tracks_evaluated": true,
+    "rag_hybrid_roundtrip": true,
+    "mrl_384d_non_trivial": true,
+    "mrl_64d_non_trivial": true,
+    "all_passed": true
+  },
+  "artifacts": {
+    "onnx": "/content/shobdo/out/shobdo-embed-v1-int8.onnx",
+    "meta": "/content/shobdo/out/shobdo-embed-meta.json",
+    "json": "/content/shobdo/out/embed_v1.json",
+    "bundle": "/content/shobdo/out/embed_v1_bundle.tar.gz"
+  }
+}
