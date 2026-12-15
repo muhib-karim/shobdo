@@ -8,10 +8,10 @@ import java.nio.FloatBuffer
 import kotlin.math.exp
 
 /**
- * Local offline Bangla OCR engine for Shobdo Read v2.2 (EXP-READ-005: DBNet-Lite 1.51 MB +
- * SVTR-LCNet 4.69 MB = 6.19 MB INT8, 0 ConvInteger, 0 SGM nodes).
- * Held-out INT8 CER: 1.87% Printed Multi-Font (0.00pp INT8 drift), 3.96% Wild Camera, 1.57% UI, 16.02% BN-HTRd;
- * 131.1 ms/page (32.1 ms det + 99.0 ms 10-line rec on 1T CPU).
+ * Local offline Bangla OCR engine for Shobdo Read v2.3 (EXP-READ-006: DBNet-Lite 1.51 MB +
+ * SVTR-LCNet 5.50 MB = 7.01 MB INT8, 0 ConvInteger, 0 SGM nodes).
+ * Held-out INT8 CER: 1.81% Printed Multi-Font (0.00pp INT8 drift), 3.23% Wild Camera, 1.58% UI, 6.86% BN-HTRd;
+ * 162.77 ms/page (31.57 ms det + 131.20 ms 10-line rec on 1T CPU).
  * Pairs with CalibratedRepairGuard (tau=0.60, rho=0.08) for selective Sense <fix> routing.
  */
 class ReadEngine(
@@ -58,7 +58,7 @@ class ReadEngine(
     }
 
     companion object {
-        const val MODEL_VERSION: String = "2.2"
+        const val MODEL_VERSION: String = "2.3"
         const val MAX_IMAGE_PIXELS: Long = 16_000_000L
         const val MAX_IMAGE_BYTES: Long = 10_000_000L
         const val SENSE_CONF_THRESHOLD: Float = 0.92f

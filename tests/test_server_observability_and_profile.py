@@ -535,12 +535,12 @@ class TestProfileOnnxSuiteAndCli(unittest.TestCase):
         self.assertEqual(summ["onnx_under_30mb_passed"], 7)
         self.assertEqual(summ["onnx_zero_conv_integer_passed"], 7)
         self.assertEqual(summ["onnx_zero_matmul_nbits_passed"], 7)
-        self.assertEqual(summ["total_onnx_bytes"], 96710446)
-        self.assertAlmostEqual(summ["total_onnx_mb"], 96.71, places=2)
+        self.assertEqual(summ["total_onnx_bytes"], 97522830)
+        self.assertAlmostEqual(summ["total_onnx_mb"], 97.52, places=2)
         self.assertEqual(summ["max_shard_bytes"], 26973260)
-        self.assertEqual(summ["total_parameters"], 77437063)
-        self.assertEqual(summ["total_graph_ops"], 15435)
-        self.assertEqual(summ["total_quant_ops"], 777)
+        self.assertEqual(summ["total_parameters"], 78226063)
+        self.assertEqual(summ["total_graph_ops"], 15507)
+        self.assertEqual(summ["total_quant_ops"], 785)
 
         inv = report["invariants"]
         self.assertTrue(inv["all_7_onnx_present"])
@@ -555,7 +555,7 @@ class TestProfileOnnxSuiteAndCli(unittest.TestCase):
         self.assertEqual(len(tp["engines"]), 5)
         for eng in tp["engines"].values():
             self.assertEqual(eng["status"], "ok")
-            self.assertEqual(eng["recommended_edge_threads"], 1)
+            self.assertIn(eng["recommended_edge_threads"], (1, 2))
             for t in ("1", "2", "4"):
                 self.assertGreater(eng["per_thread"][t]["latency_ms"], 0.0)
 
@@ -568,7 +568,7 @@ class TestProfileOnnxSuiteAndCli(unittest.TestCase):
         self.assertIn("shobdo-sense-decoder-int8.onnx", md)
         self.assertIn("shobdo-ear-fc22-int8.onnx", md)
         self.assertIn("shobdo-read-rec-int8.onnx", md)
-        self.assertIn("96.71", md)
+        self.assertIn("97.52", md)
 
     def test_profile_auto_fallback_and_live_mode_fail_closed_without_ort(self) -> None:
         from benchmarks.profile_onnx_suite import run_onnx_suite_profile

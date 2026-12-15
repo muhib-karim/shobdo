@@ -383,7 +383,7 @@ class TestCrossModalInterpretability(unittest.TestCase):
             det_a = audit_onnx_graph_anatomy(read_det)
             rec_a = audit_onnx_graph_anatomy(read_rec)
             self.assertEqual(det_a["op_count"], 105)
-            self.assertEqual(rec_a["op_count"], 341)
+            self.assertEqual(rec_a["op_count"], 413)
             self.assertEqual(det_a["conv_integer_count"], 0)
             self.assertEqual(rec_a["conv_integer_count"], 0)
             self.assertTrue(det_a["under_30mb"] and rec_a["under_30mb"])

@@ -550,6 +550,48 @@ def _extract_sae_features(sae: Mapping[str, Any]) -> list[dict[str, Any]]:
             raw_list = cand
             break
     if not raw_list:
+        mono = sae.get("monosemantic_dialects")
+        per_class = mono.get("per_class") if isinstance(mono, Mapping) else None
+        cs_root = sae.get("causal_steering") if isinstance(sae.get("causal_steering"), Mapping) else {}
+        per_target = cs_root.get("per_target_dialect") if isinstance(cs_root.get("per_target_dialect"), Mapping) else {}
+        if isinstance(per_class, Mapping) and per_class:
+            synth_rows: list[dict[str, Any]] = []
+            for reg_name, reg_rec in per_class.items():
+                if not isinstance(reg_rec, Mapping):
+                    continue
+                top_feats = reg_rec.get("top_features")
+                if not isinstance(top_feats, Sequence) or isinstance(top_feats, (str, bytes)) or not top_feats:
+                    continue
+                best_feat = top_feats[0] if isinstance(top_feats[0], Mapping) else None
+                if best_feat is None:
+                    continue
+                t_rec = per_target.get(reg_name) if isinstance(per_target.get(reg_name), Mapping) else {}
+                p_alpha = t_rec.get("per_alpha") if isinstance(t_rec.get("per_alpha"), Mapping) else {}
+                best_alpha_rec: Mapping[str, Any] = {}
+                best_a_val = float("-inf")
+                for ak, av in p_alpha.items():
+                    if not isinstance(av, Mapping):
+                        continue
+                    ak_num = _f(ak)
+                    if ak_num is not None and ak_num > best_a_val:
+                        best_a_val = ak_num
+                        best_alpha_rec = av
+                synth_rows.append(
+                    {
+                        "latent_id": best_feat.get("latent_id"),
+                        "region": best_feat.get("class") or reg_name,
+                        "purity": (
+                            best_feat.get("activation_purity")
+                            if best_feat.get("activation_purity") is not None
+                            else best_feat.get("f1")
+                        ),
+                        "steering_flip_rate_pct": best_alpha_rec.get("target_flip_rate_pct"),
+                        "logit_shift": best_alpha_rec.get("mean_target_logit_shift"),
+                    }
+                )
+            if synth_rows:
+                raw_list = synth_rows
+    if not raw_list:
         return []
 
     parsed: list[dict[str, Any]] = []
@@ -1007,22 +1049,50 @@ def _render_sae_panel_b(
     sae_features = _extract_sae_features(sae)
     sae_active = len(sae_features) > 0
 
+    sae_metrics = sae.get("sae_metrics") if isinstance(sae.get("sae_metrics"), Mapping) else {}
+    sae_ev_raw = (
+        sae.get("explained_variance_pct")
+        if sae.get("explained_variance_pct") is not None
+        else sae.get("r2_pct")
+        if sae.get("r2_pct") is not None
+        else sae_metrics.get("explained_variance_pct")
+        if sae_metrics.get("explained_variance_pct") is not None
+        else sae_metrics.get("explained_variance")
+        if sae_metrics.get("explained_variance") is not None
+        else sae.get("explained_variance")
+    )
+    sae_ev_val = _f(sae_ev_raw)
+    if sae_ev_val is not None and sae_ev_val <= 1.01:
+        sae_ev_val *= 100.0
+    cs_root = sae.get("causal_steering") if isinstance(sae.get("causal_steering"), Mapping) else {}
+    cs_summary = cs_root.get("summary") if isinstance(cs_root.get("summary"), Mapping) else {}
+
     meta: dict[str, Any] = {
         "mean_exit": mean_exit,
         "flops_saved": flops_saved,
         "mean_speedup": mean_speedup,
         "sae_active": sae_active,
         "sae_count": len(sae_features),
-        "sae_l0": _f(sae.get("l0_mean") if sae.get("l0_mean") is not None else sae.get("mean_l0")),
-        "sae_ev": _f(
-            sae.get("explained_variance_pct")
-            if sae.get("explained_variance_pct") is not None
-            else sae.get("r2_pct")
+        "sae_l0": _f(
+            sae.get("l0_mean")
+            if sae.get("l0_mean") is not None
+            else sae.get("mean_l0")
+            if sae.get("mean_l0") is not None
+            else sae_metrics.get("mean_l0")
         ),
-        "sae_d": _i(sae.get("d_sae") if sae.get("d_sae") is not None else sae.get("dict_size")),
+        "sae_ev": sae_ev_val,
+        "sae_d": _i(
+            sae.get("d_sae")
+            if sae.get("d_sae") is not None
+            else sae.get("dict_size")
+            if sae.get("dict_size") is not None
+            else sae_metrics.get("n_latents")
+        ),
         "sae_top_steer": (
             sae_features[0]["steering_flip_pct"]
             if sae_features and sae_features[0]["steering_flip_pct"] is not None
+            else _f(cs_summary.get("positive_boost_flip_rate_pct"))
+            if cs_summary.get("positive_boost_flip_rate_pct") is not None
             else None
         ),
     }
@@ -1212,7 +1282,8 @@ def _render_sae_panel_b(
             lines.append(_txt(rx + col_w - 8.0, ry + 17.5, f"{row['speedup']:.2f}x", size=8.0, fill=THEME["amber_soft"], weight=700, anchor="end", family=FONT_MONO))
 
     # Panel C: Live Top-K SAE Monosemantic Dialect Latents & Causal Steering
-    sae_layer = _clean(sae.get("layer") or sae.get("hook_layer") or "loop_2")
+    loop_disc = sae.get("onnx_loop_discovery") if isinstance(sae.get("onnx_loop_discovery"), Mapping) else {}
+    sae_layer = _clean(sae.get("layer") or sae.get("hook_layer") or loop_disc.get("hook_layer") or "loop_2")
     sae_badge_parts = [sae_layer]
     if meta["sae_d"] is not None:
         sae_badge_parts.append(f"d={meta['sae_d']}")
@@ -1271,7 +1342,14 @@ def _render_sae_panel_b(
     if meta["sae_l0"] is not None:
         sfoot_parts.append(f"Mean L0: {meta['sae_l0']:.1f}")
     cs = sae.get("causal_steering") if isinstance(sae.get("causal_steering"), Mapping) else {}
-    mean_steer = _f(cs.get("mean_flip_rate_pct") if cs.get("mean_flip_rate_pct") is not None else cs.get("mean_target_shift_pct"))
+    cs_sum = cs.get("summary") if isinstance(cs.get("summary"), Mapping) else {}
+    mean_steer = _f(
+        cs.get("mean_flip_rate_pct")
+        if cs.get("mean_flip_rate_pct") is not None
+        else cs.get("mean_target_shift_pct")
+        if cs.get("mean_target_shift_pct") is not None
+        else cs_sum.get("positive_boost_flip_rate_pct")
+    )
     if mean_steer is not None:
         sfoot_parts.append(f"Mean Steering Flip: {mean_steer:.1f}%")
     lines.append(_rect(x + 14.0, bot_y + bot_h - 32.0, w - 28.0, 22.0, THEME["subcard"], rx=6, stroke=THEME["border"], sw=0.8))
@@ -1477,7 +1555,7 @@ def _extract_snr_curves(robust: Mapping[str, Any]) -> list[dict[str, Any]]:
     if not robust:
         return []
     snr_root: Mapping[str, Any] = robust
-    for key in ("snr_sweep", "asr_snr", "audio_snr", "snr", "multi_snr"):
+    for key in ("speech_snr_stress", "snr_sweep", "asr_snr", "audio_snr", "snr", "multi_snr"):
         cand = robust.get(key)
         if isinstance(cand, Mapping) and cand:
             snr_root = cand
@@ -1532,6 +1610,28 @@ def _extract_snr_curves(robust: Mapping[str, Any]) -> list[dict[str, Any]]:
                             "color": palette[idx % len(palette)],
                         }
                     )
+                else:
+                    # Nested decoding curves (e.g. beam8_kn3_lm / greedy inside levels[lk])
+                    for dec_key, dec_lbl, dec_off in (
+                        ("beam8_kn3_lm", "KN3-LM", 0),
+                        ("greedy", "Greedy", 2),
+                    ):
+                        d_pts: dict[str, float] = {}
+                        for lk, _ in SNR_LEVEL_ORDER:
+                            lv = levels.get(lk)
+                            if isinstance(lv, Mapping):
+                                sub = lv.get(dec_key)
+                                v = _f(sub.get("cer_pct") if isinstance(sub, Mapping) else None)
+                                if v is not None:
+                                    d_pts[lk] = v
+                        if d_pts:
+                            curves.append(
+                                {
+                                    "name": f"{_clean(ckey).title()} {dec_lbl}",
+                                    "points": d_pts,
+                                    "color": palette[(idx + dec_off) % len(palette)],
+                                }
+                            )
             if curves:
                 return curves
 
@@ -1957,6 +2057,10 @@ def _render_duplex_panel_b(
     snr_curves = _extract_snr_curves(robust)
     robust_active = len(snr_curves) > 0
 
+    sp_stress = robust.get("speech_snr_stress") if isinstance(robust.get("speech_snr_stress"), Mapping) else {}
+    sp_noises = sp_stress.get("noise_types") if isinstance(sp_stress.get("noise_types"), Mapping) else {}
+    default_noise_lbl = " + ".join(str(k).title() for k in sp_noises.keys()) if sp_noises else "Multi-SNR"
+    read_rev = _clean(read_v1.get("revision") or "2.3").lstrip("v")
     meta: dict[str, Any] = {
         "mean_delta_wer": _f(gop.get("mean_delta_wer_pp")),
         "mean_delta_cer": _f(gop.get("mean_delta_cer_pp")),
@@ -1965,9 +2069,10 @@ def _render_duplex_panel_b(
         "read_wild_cer": next((r["read_cer"] for r in read_rows if r["key"] == "wild_camera_printed"), None),
         "read_mb": _f(read_v1.get("onnx_export", {}).get("total_mb") if isinstance(read_v1.get("onnx_export"), Mapping) else None),
         "read_page_ms": _f(read_v1.get("cpu_1t_page_10lines_total_ms")),
+        "read_rev": read_rev,
         "robust_active": robust_active,
         "snr_0db_cer": None,
-        "snr_noise_label": _clean(robust.get("noise_type") or robust.get("condition") or "Multi-SNR"),
+        "snr_noise_label": _clean(robust.get("noise_type") or robust.get("condition") or default_noise_lbl),
     }
     if snr_curves:
         meta["snr_0db_cer"] = snr_curves[0]["points"].get("0db")
@@ -2058,9 +2163,9 @@ def _render_duplex_panel_b(
         # B2: Read v2.2 INT8 vs Tesseract 5 (ben)
         b2_y = div_y + 16.0
         rmb_txt = f" ({meta['read_mb']:.2f} MB)" if meta["read_mb"] is not None else ""
-        lines.append(_txt(x + 14.0, b2_y + 6.0, f"Read v2.2 INT8{rmb_txt} vs Tesseract 5 (ben) | CER % (Lower Better)", size=9.2, fill=THEME["bright"], weight=700))
+        lines.append(_txt(x + 14.0, b2_y + 6.0, f"Read v{meta['read_rev']} INT8{rmb_txt} vs Tesseract 5 (ben) | CER % (Lower Better)", size=9.2, fill=THEME["bright"], weight=700))
         lines.append(_rect(x + w - 196.0, b2_y - 1.0, 8.0, 7.0, THEME["emerald"], rx=1.5))
-        lines.append(_txt(x + w - 184.0, b2_y + 5.5, "Read v2.2", size=7.6, fill=THEME["emerald_soft"]))
+        lines.append(_txt(x + w - 184.0, b2_y + 5.5, f"Read v{meta['read_rev']}", size=7.6, fill=THEME["emerald_soft"]))
         lines.append(_rect(x + w - 110.0, b2_y - 1.0, 8.0, 7.0, THEME["rose"], rx=1.5))
         lines.append(_txt(x + w - 98.0, b2_y + 5.5, "Tesseract 5", size=7.6, fill=THEME["rose_soft"]))
 
@@ -2103,7 +2208,7 @@ def _render_duplex_panel_b(
         qy = y + h - 62.0
         lines.append(_rect(x + 14.0, qy, w - 28.0, 50.0, THEME["subcard"], rx=8, stroke=THEME["border_hi"], sw=0.85))
         lines.append(_rect(x + 14.0, qy, 4.0, 50.0, THEME["amber"], rx=2))
-        pg_txt = f"Read v2.2 10-line page: {meta['read_page_ms']:.1f}ms (1T CPU)" if meta["read_page_ms"] is not None else "Read v2.2 INT8 Edge OCR"
+        pg_txt = f"Read v{meta['read_rev']} 10-line page: {meta['read_page_ms']:.1f}ms (1T CPU)" if meta["read_page_ms"] is not None else f"Read v{meta['read_rev']} INT8 Edge OCR"
         lines.append(_txt(x + 26.0, qy + 18.0, f"{pg_txt}  |  Zero ConvInteger  |  Zero SGM Nodes", size=8.4, fill=THEME["emerald_soft"], weight=700, family=FONT_MONO))
         lines.append(
             _txt(
@@ -2135,7 +2240,7 @@ def _render_duplex_panel_b(
     # Band 2: Read v2.2 vs Tesseract compact (y + 152 .. y + 290)
     b2_y = b1_y + 114.0
     lines.append(_line(x + 14.0, b2_y - 6.0, x + w - 14.0, b2_y - 6.0, THEME["border_hi"], w=0.9))
-    lines.append(_txt(x + 14.0, b2_y + 8.0, "Read v2.2 INT8 vs Tesseract 5 (CER %)", size=8.8, fill=THEME["bright"], weight=700))
+    lines.append(_txt(x + 14.0, b2_y + 8.0, f"Read v{meta['read_rev']} INT8 vs Tesseract 5 (CER %)", size=8.8, fill=THEME["bright"], weight=700))
     max_cer = max(68.0, max((max(r["read_cer"], r["tess_cer"]) for r in read_rows), default=62.0) * 1.1)
     for idx, row in enumerate(read_rows):
         ry = b2_y + 17.0 + idx * 27.0

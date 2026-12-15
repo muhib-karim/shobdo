@@ -182,7 +182,7 @@ class TestNotebooksAndDocs(unittest.TestCase):
             self.assertIn(needle, ear_txt, f"MODEL_CARD_EAR.md missing {needle!r}")
 
         read_txt = (DOCS_DIR / "MODEL_CARD_READ.md").read_text(encoding="utf-8")
-        for needle in ("EXP-READ-005", "6.19 MB", "1.87%", "3.96%", "16.02%", "shobdo-read-det-int8.onnx", "shobdo-read-rec-int8.onnx"):
+        for needle in ("EXP-READ-006", "7.01 MB", "1.81%", "3.23%", "6.86%", "shobdo-read-det-int8.onnx", "shobdo-read-rec-int8.onnx"):
             self.assertIn(needle, read_txt, f"MODEL_CARD_READ.md missing {needle!r}")
 
         bench_txt = (DOCS_DIR / "SHOBDO_BENCH.md").read_text(encoding="utf-8")

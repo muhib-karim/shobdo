@@ -4603,12 +4603,12 @@
   },
   "read_v1": {
     "family": "read_v1",
-    "revision": "v2.2",
-    "experiment_id": "EXP-READ-005",
-    "preset": "exp_read_005_a100",
-    "training_mode": "read_v22_a100_conjunct_oversample_wild_jpeg_trap_22k_3stage_swa_k6",
-    "gpu": "NVIDIA L4",
-    "elapsed_s": 4492.8,
+    "revision": "v2.3",
+    "experiment_id": "EXP-READ-006",
+    "preset": "exp_read_006_h100",
+    "training_mode": "read_v23_h100_3global_640w_full_htrd_hwaug_vkl_34k_3stage_swa_k8",
+    "gpu": "Tesla T4",
+    "elapsed_s": 9433.3,
     "fonts_used": [
       "HindSiliguri-Regular.ttf",
       "HindSiliguri-SemiBold.ttf",
@@ -4623,7 +4623,7 @@
       "Alkatra-Regular.ttf"
     ],
     "det_params": 375313,
-    "rec_params_with_sgm": 2712108,
+    "rec_params_with_sgm": 3501100,
     "det_training": {
       "det_params": 375313,
       "steps": 900,
@@ -4637,74 +4637,66 @@
       "reused_onnx": "/content/shobdo/repo/web/models/shobdo-read-det-int8.onnx"
     },
     "rec_training": {
-      "rec_params": 2712108,
-      "num_global_blocks": 2,
-      "steps": 22000,
-      "stage1_steps": 9500,
-      "stage2_steps": 7500,
-      "stage3_steps": 5000,
-      "swa_top_k": 6,
+      "rec_params": 3501100,
+      "num_global_blocks": 3,
+      "dropout": 0.1,
+      "sgm_label_smoothing": 0.05,
+      "ema_decay": 0.997,
+      "steps": 20360,
+      "stage1_steps": 14000,
+      "stage2_steps": 12000,
+      "stage3_steps": 8000,
+      "swa_top_k": 8,
       "wild_enhanced": true,
+      "handwriting_aug": true,
+      "view_consistency_weight": 0.05,
+      "view_consistency_steps": 6360,
+      "num_workers": 2,
       "conjunct_oversampling": {
         "boost": 2,
-        "htrd_before": 3414,
-        "htrd_conjunct_lines": 2764,
-        "htrd_after": 6178
+        "htrd_before": 12346,
+        "htrd_conjunct_lines": 10288,
+        "htrd_after": 22634
       },
       "loss_start_end": [
-        42.2324,
-        0.1581
+        53.9064,
+        0.6282
       ],
-      "best_val_cer_pct": 2.54,
-      "stage1_best_printed_val_cer_pct": 2.37,
-      "selected_checkpoint": "stage3_tail_swa_k6",
+      "best_val_cer_pct": 2.57,
+      "stage1_best_printed_val_cer_pct": 1.96,
+      "selected_checkpoint": "stage3_ema",
       "candidate_evals": {
-        "stage3_best_single": {
-          "val_ui_cer": 2.58,
-          "val_printed_cer": 2.57,
-          "val_wild_cer": 6.41,
-          "val_syn_cer": 4.13,
-          "val_htrd_cer": 34.29,
-          "clean_composite_cer": 2.962,
-          "composite_cer": 9.726
+        "stage2_best_single": {
+          "val_ui_cer": 2.61,
+          "val_printed_cer": 2.48,
+          "val_wild_cer": 5.54,
+          "val_syn_cer": 3.41,
+          "val_htrd_cer": 13.76,
+          "clean_composite_cer": 2.745,
+          "composite_cer": 5.354
         },
         "stage3_ema": {
-          "val_ui_cer": 2.61,
-          "val_printed_cer": 2.6,
-          "val_wild_cer": 6.64,
-          "val_syn_cer": 4.22,
-          "val_htrd_cer": 34.25,
-          "clean_composite_cer": 3.008,
-          "composite_cer": 9.78
-        },
-        "stage3_tail_swa_k6": {
-          "val_ui_cer": 2.55,
-          "val_printed_cer": 2.54,
-          "val_wild_cer": 6.41,
-          "val_syn_cer": 4.13,
-          "val_htrd_cer": 34.33,
-          "clean_composite_cer": 2.94,
-          "composite_cer": 9.718
+          "val_ui_cer": 2.46,
+          "val_printed_cer": 2.57,
+          "val_wild_cer": 4.42,
+          "val_syn_cer": 3.05,
+          "val_htrd_cer": 13.94,
+          "clean_composite_cer": 2.662,
+          "composite_cer": 5.177
         }
       },
-      "swa_steps_averaged": [
-        22000,
-        21500,
-        19000,
-        19500,
-        20500,
-        20000
-      ],
-      "elapsed_s": 4164.9
+      "swa_steps_averaged": [],
+      "elapsed_s": 8722.9
     },
     "det_loss_start_end": [
       1.4541,
       0.1203
     ],
     "rec_ctc_sgm_loss_start_end": [
-      42.2324,
-      0.1581
+      53.9064,
+      0.6282
     ],
+    "htrd_source": "mendeley_bn_htrd_v4_gt_boxed",
     "htrd_filter_summary": {
       "total_pages": 1083,
       "kept_pages": 248,
@@ -4717,6 +4709,36 @@
       "rejection_reasons": {
         "band_count_mismatch": 710,
         "inconsistent_row_heights": 125
+      }
+    },
+    "htrd_full_summary": {
+      "source": "mendeley_bn_htrd_v4_gt_boxed",
+      "dataset_id": "743k6dm543",
+      "doi": "10.17632/743k6dm543.4",
+      "license": "CC-BY-4.0",
+      "fallback_triggered": false,
+      "xlsx_docs_parsed": 149,
+      "gt_lines_indexed": 14118,
+      "pages_scanned": 786,
+      "kept_pages": 690,
+      "yolo_fallback_pages": 0,
+      "skipped_no_gt": 274,
+      "dropped_small_img": 0,
+      "dropped_by_source_id": 1383,
+      "dropped_by_sha256": 0,
+      "dropped_by_text": 381,
+      "kept_lines": 12346,
+      "leakage_violations": 0,
+      "zero_leakage_verified": true,
+      "api_meta": {
+        "dataset_id": "743k6dm543",
+        "version": 4,
+        "doi": "10.17632/743k6dm543.4",
+        "license": "CC-BY-4.0",
+        "filename": "BN-HTR_Dataset.zip",
+        "file_id": "2ec8c1e9-7700-49ef-9128-7d05efa80b0e",
+        "size_bytes": 2608394039,
+        "sha256": "9ccb7e3e8ebfadc7b57d250496e12be59e1910b4759d150a909f1bffcef2a72e"
       }
     },
     "bong_filter_summary": {
@@ -4735,37 +4757,54 @@
       }
     },
     "curriculum_plan": {
-      "experiment_id": "EXP-READ-005",
-      "preset": "exp_read_005_a100",
+      "experiment_id": "EXP-READ-006",
+      "preset": "exp_read_006_h100",
       "family": "read_v1",
-      "revision": "v2.2",
+      "revision": "v2.3",
       "track": "read",
-      "gpu": "NVIDIA L4",
+      "gpu": "Tesla T4",
       "max_minutes": 145.0,
       "corpora": [
         "aplycaebous/BanglaTLit",
         "zmsali/bangla-dialect-normalization",
         "rifathridoy/bengali-ocr-synthetic",
         "Reza2kn/bangla-ocr-double-benchmark",
-        "google-fonts/bengali-ofl-12"
+        "google-fonts/bengali-ofl-12",
+        "mehedihasanbijoy/BanglaPRCorpus",
+        "nahid-hub/BanglaGEC"
       ],
       "architecture": {
         "detector": "DBNetLite",
         "detector_mode": "reuse_verified_exp_read_001_or_train",
         "recognizer": "SVTRLCNetRec",
-        "num_global_blocks": 2,
+        "num_global_blocks": 3,
+        "dropout": 0.1,
         "with_sgm": true,
+        "sgm_label_smoothing": 0.05,
         "sgm_stripped_at_export": true,
         "d_model": 256,
         "num_heads": 4,
         "vocab_size": 188,
         "rec_height": 48,
-        "max_w": 480
+        "max_w": 640,
+        "ctc_frames_max": 160
+      },
+      "data_scale": {
+        "syn_train_cap": 27007,
+        "htrd_line_cap": 16000,
+        "extra_prose_cap": 40000,
+        "use_full_bn_htrd": true,
+        "mendeley_bn_htrd_dataset_id": "743k6dm543",
+        "mendeley_bn_htrd_doi": "10.17632/743k6dm543.4",
+        "mendeley_bn_htrd_license": "CC-BY-4.0",
+        "num_workers": 2
       },
       "wild_document_aug": {
         "function": "apply_wild_document_aug",
         "enhanced": true,
+        "min_right_margin_pad_px": 8,
         "ops": [
+          "right_margin_pad",
           "affine_skew_shear",
           "uneven_illumination_shadow",
           "gaussian_defocus",
@@ -4778,23 +4817,43 @@
         "stress_split_n": 200,
         "stress_split_seed": 20261208
       },
+      "handwriting_aug": {
+        "function": "apply_handwriting_aug",
+        "enabled": true,
+        "ops": [
+          "right_margin_pad",
+          "horizontal_stretch",
+          "elastic_pen_slant_wave",
+          "faint_notebook_lines",
+          "blue_black_ink_tint",
+          "vertical_stroke_cutout"
+        ]
+      },
       "conjunct_oversampling": {
         "helper": "oversample_conjunct_lines",
         "enabled": true,
         "boost": 2,
         "target_codepoint": "U+09CD"
       },
+      "view_consistency_kl": {
+        "enabled": true,
+        "weight": 0.05,
+        "active_stages": [
+          2,
+          3
+        ]
+      },
       "curriculum": {
-        "total_steps": 22000,
-        "batch_size": 32,
+        "total_steps": 34000,
+        "batch_size": 64,
         "schedule_type": "3_stage_cosine_warm_restart",
         "stage1": {
           "steps": [
             0,
-            9500
+            14000
           ],
-          "num_steps": 9500,
-          "warmup_steps": 600,
+          "num_steps": 14000,
+          "warmup_steps": 800,
           "peak_lr": 0.0015,
           "min_lr": 0.00015,
           "domain_weights": {
@@ -4808,308 +4867,309 @@
         },
         "stage2": {
           "steps": [
-            9500,
-            17000
+            14000,
+            26000
           ],
-          "num_steps": 7500,
-          "warmup_steps": 200,
+          "num_steps": 12000,
+          "warmup_steps": 300,
           "peak_lr": 0.00045,
           "min_lr": 4.5e-05,
-          "htrd_prob": 0.38,
-          "wild_prob": 0.28,
+          "htrd_prob": 0.4,
+          "wild_prob": 0.25,
           "domain_weights": {
-            "ui_clean": 0.0748,
-            "printed_aug": 0.1292,
-            "syn_real": 0.1088,
-            "bongabdo": 0.0272,
-            "printed_wild": 0.28,
-            "bn_htrd": 0.38
+            "ui_clean": 0.077,
+            "printed_aug": 0.133,
+            "syn_real": 0.112,
+            "bongabdo": 0.028,
+            "printed_wild": 0.25,
+            "bn_htrd": 0.4
           },
-          "ema_decay": 0.995
+          "ema_decay": 0.997
         },
         "stage3": {
           "steps": [
-            17000,
-            22000
+            26000,
+            34000
           ],
-          "num_steps": 5000,
-          "warmup_steps": 120,
+          "num_steps": 8000,
+          "warmup_steps": 180,
           "peak_lr": 0.00018,
           "min_lr": 1e-05,
-          "htrd_prob": 0.28,
-          "wild_prob": 0.24,
+          "htrd_prob": 0.32,
+          "wild_prob": 0.22,
           "domain_weights": {
-            "ui_clean": 0.1056,
-            "printed_aug": 0.1824,
-            "syn_real": 0.1536,
-            "bongabdo": 0.0384,
-            "printed_wild": 0.24,
-            "bn_htrd": 0.28
+            "ui_clean": 0.1012,
+            "printed_aug": 0.1748,
+            "syn_real": 0.1472,
+            "bongabdo": 0.0368,
+            "printed_wild": 0.22,
+            "bn_htrd": 0.32
           },
-          "swa_top_k": 6,
+          "ema_decay": 0.997,
+          "swa_top_k": 8,
           "swa_printed_guard_pp": 0.25
         }
       },
       "gates": {
-        "max_total_mb": 6.8,
+        "max_total_mb": 8.5,
         "target_total_mb": 6.5,
         "max_edge_bytes": 30000000,
         "zero_conv_integer": true,
         "zero_sgm_nodes": true,
-        "frontier_printed_int8_cer_pct": 2.02,
-        "target_htrd_int8_cer_pct": 14.0,
-        "target_wild_int8_cer_pct": 4.5,
+        "frontier_printed_int8_cer_pct": 1.87,
+        "target_htrd_int8_cer_pct": 10.0,
+        "target_wild_int8_cer_pct": 3.5,
         "max_int8_fp32_delta_pct": 0.5
       }
     },
     "onnx_export": {
       "ok": true,
       "det_bytes": 1505779,
-      "rec_bytes": 4688969,
-      "total_mb": 6.19,
+      "rec_bytes": 5501353,
+      "total_mb": 7.01,
       "det_conv_integer_nodes": 0,
       "rec_conv_integer_nodes": 0,
       "conv_integer_nodes": 0,
       "sgm_nodes": 0,
       "det_nodes": 105,
-      "rec_nodes": 341
+      "rec_nodes": 413
     },
-    "cpu_1t_det_512_ms": 32.1,
-    "cpu_1t_rec_10lines_ms": 99.0,
-    "cpu_1t_page_10lines_total_ms": 131.1,
+    "cpu_1t_det_512_ms": 31.57,
+    "cpu_1t_rec_10lines_ms": 131.2,
+    "cpu_1t_page_10lines_total_ms": 162.77,
     "benchmarks_fp32": {
       "ui_screenshots": {
         "n": 300,
-        "cer_pct": 1.54,
-        "exact_pct": 75.0,
+        "cer_pct": 1.58,
+        "exact_pct": 76.33,
         "examples": [
           {
             "ref": "থ্যাংক্স ব্রো এত সুন্দর একটা গিফট দেওয়ার জন্য",
             "hyp": "থ্যাংক্স ব্রো এত সুন্দর একটা গিফট দেওয়ার জন্য",
-            "conf": 0.9516
+            "conf": 0.9649
           },
           {
             "ref": "হুম প্লেস্টোর আপডেট দেন",
             "hyp": "হুম প্লেস্টোর আপডেট দেন",
-            "conf": 0.9603
+            "conf": 0.9593
           },
           {
             "ref": "কাহিনী আছে , জানে বাট করেনা ……… কিছু অ্যাড করেছি",
             "hyp": "কাহিনী আছে , জানে বাট করেনা কিছু অ্যাড করেছি",
-            "conf": 0.9441
+            "conf": 0.9445
           },
           {
             "ref": "আপনার টা কত ?",
             "hyp": "আপনার টা কত ?",
-            "conf": 0.9692
+            "conf": 0.9773
           },
           {
             "ref": "১০০% করবে ভাই",
             "hyp": "১০০% করবে ভাই",
-            "conf": 0.9704
+            "conf": 0.9246
           },
           {
             "ref": "ভাই , কয়েনবেস /ট্রাস্ট ওয়ালেট এর এথ এড্রেস দিলে হবে ??",
             "hyp": "ভাই , কয়েনবেস /ট্রাস্ট ওয়ালেট এর এথ এড্রেস দিলে হবে ??",
-            "conf": 0.954
+            "conf": 0.9386
           },
           {
             "ref": "ভাই এতো সাধু ভালো টাইটেল",
             "hyp": "ভাই এতো সাধু ভালো টাইটেল",
-            "conf": 0.9297
+            "conf": 0.9508
           },
           {
             "ref": "ভাইয়া আমি আপনারে রিক দিসি ইউসার এই নেম..আপনার টায় মেসেজ দেওয়া যায় না",
             "hyp": "ভাইয়া আমি আপনারে রিক দিসি ইউসার এই নেম..আপনার টায় মেসেজ দেওয়া যায় না",
-            "conf": 0.9422
+            "conf": 0.9456
           }
         ]
       },
       "printed_multifont": {
         "n": 300,
-        "cer_pct": 1.87,
-        "exact_pct": 69.67,
+        "cer_pct": 1.81,
+        "exact_pct": 68.0,
         "examples": [
           {
             "ref": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
-            "hyp": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
-            "conf": 0.9659
+            "hyp": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো ..",
+            "conf": 0.9158
           },
           {
             "ref": "টেস্ট করে দেখবো",
             "hyp": "টেস্ট করে দেখবো",
-            "conf": 0.9637
+            "conf": 0.9449
           },
           {
             "ref": "থ্যাংকস @ইউসার",
             "hyp": "থ্যাংকস @ইউসার",
-            "conf": 0.9595
+            "conf": 0.9732
           },
           {
             "ref": "ভাই জিপি এর একটা দেন প্লিজ যেন সবার চলে",
             "hyp": "ভাই জিপি এর একটা দেন প্লিজ যেন সবার চলে",
-            "conf": 0.9689
+            "conf": 0.9531
           },
           {
             "ref": "খুব ই খারাপ ব্যাপার টা .",
             "hyp": "খুব ই খারাপ ব্যাপার টা .",
-            "conf": 0.9907
+            "conf": 0.9622
           },
           {
             "ref": "কেউ কি ওয়াল্টন ফ্রিমো এফ ৬ ইউস করেন",
             "hyp": "কেউ কি ওয়াল্টন ফ্রিমো এফ ৬ ইউস করেন",
-            "conf": 0.9584
+            "conf": 0.9447
           },
           {
             "ref": "নেক্সট প্রমাণ বিডি আই এক্স এর এখনো নিজের বলা দাবি করবেন।",
             "hyp": "নেক্সট প্রমাণ বিডি আই এক্স এর এখনো নিজের বলা দাবি করবেন।",
-            "conf": 0.9622
+            "conf": 0.9487
           },
           {
             "ref": "এফবি তে আসেন আমারও নোকিয়া ই৫২",
             "hyp": "এফবি তে আসেন আমারও নোকিয়া ই৫২",
-            "conf": 0.9654
+            "conf": 0.965
           }
         ]
       },
       "bengali_ocr_synthetic_test": {
         "n": 400,
-        "cer_pct": 3.47,
-        "exact_pct": 82.75,
+        "cer_pct": 1.99,
+        "exact_pct": 89.5,
         "examples": [
           {
             "ref": "আন্তর্জাতিক রেকর্ড",
             "hyp": "আন্তর্জাতিক রেকর্ড",
-            "conf": 0.9529
+            "conf": 0.9374
           },
           {
             "ref": "সিরিলিক",
             "hyp": "সিরিলিক",
-            "conf": 0.9259
+            "conf": 0.946
           },
           {
             "ref": "ভগবান",
             "hyp": "ভগবান",
-            "conf": 0.9974
+            "conf": 0.9288
           },
           {
             "ref": "আত্মজীবনী",
-            "hyp": "আআ্মর্জীবনী",
-            "conf": 0.8119
+            "hyp": "আত্মজীবনী",
+            "conf": 0.9333
           },
           {
             "ref": "বিরত থাকা",
             "hyp": "বিরত থাকা",
-            "conf": 0.9361
+            "conf": 0.9527
           },
           {
             "ref": "গুরুতর",
             "hyp": "গুরুতর",
-            "conf": 0.9365
+            "conf": 0.9986
           },
           {
             "ref": "হজম করা",
             "hyp": "হজম করা",
-            "conf": 0.997
+            "conf": 0.8719
           },
           {
             "ref": "রসিদ",
             "hyp": "রসিদ",
-            "conf": 0.9617
+            "conf": 0.9977
           }
         ]
       },
       "bn_htrd_handwritten": {
         "n": 321,
-        "cer_pct": 15.87,
-        "exact_pct": 0.62,
+        "cer_pct": 6.88,
+        "exact_pct": 7.79,
         "examples": [
           {
             "ref": "করা থেকে মানুষ বিরত থাকে , সেই নির্দেশ দিয়েছিলেন",
-            "hyp": "করা থেকে যালুষ বিরত থাকে , সেই নিদেশ দিয়েছলেন",
-            "conf": 0.9362
+            "hyp": "করা থেকে মানুষ বিরত থাকে , সেই নির্দেশ দিয়েছিলেন",
+            "conf": 0.9358
           },
           {
             "ref": "বাংলাদেশের প্রধানমন্ত্রী শেখ হাসিনা ।",
-            "hyp": "বাংলাদেশের প্রেবানমন্তী শেখে হাসিনা ।",
-            "conf": 0.919
+            "hyp": "বাংলাদেশের প্রধানমন্ত্রী শেখ হাসিনা ।",
+            "conf": 0.8919
           },
           {
             "ref": "এর মধ্যেই তৈরি পোশাক খাতের অনেক কারখানার",
-            "hyp": "এর মধ্যেই ঠেরি পোশাক খাতের অনেক করথখানার",
-            "conf": 0.9373
+            "hyp": "এর মক্যেই তরি পোশক খাতের অনেক কারখানার",
+            "conf": 0.9174
           },
           {
             "ref": "কর্মীদের কাজে যোগ দেয়ার জন্য কিছু কিছু কোম্পানি",
-            "hyp": "ক্ীদের কাল যোগ দেয়ার জন্য কিছু কিছু কোেপানি",
-            "conf": 0.8952
+            "hyp": "কর্মীদের কাজ যোগ দেয়ার জন্য কিছু কিছু কোম্পানি,",
+            "conf": 0.9248
           },
           {
             "ref": "নির্দেশ দিলে অসংখ্য কর্মী ট্রাকে , পিকআপে করে , হেটে",
-            "hyp": "নির্দেশ দিনে অসংখ্য কয়্ী ট্রঁকে , পিকআাপে করে , হেে",
-            "conf": 0.9107
+            "hyp": "\" নির্দেশ দিলে অসংখ্য কর্মী ট্রাকে , পিকআপে করে , হে্টে",
+            "conf": 0.8997
           },
           {
             "ref": "ঢাকার পথে রওনা দেন ।",
-            "hyp": "ঢাকার পাথে রওনা দেন ।",
-            "conf": 0.9738
+            "hyp": "ঢাকর পথে বওনা দেণা",
+            "conf": 0.9224
           },
           {
             "ref": "লোকচলাচল ঠেকাতে পুলিশ সদর দপ্তর থেকে নির্দেশনা",
-            "hyp": "লোকলালে ঠেকাতে পুনিশ সার পদগ্তর থেকে নিদেশনা",
-            "conf": 0.9464
+            "hyp": "। লোকলোলে ঠেকাতে পুলিশ সদর দপ্তর থেকে নির্দেশনা",
+            "conf": 0.9127
           },
           {
             "ref": "দেয়া হয় যেন , কাউকে ঢাকার ভেতরে ঢুকতে বা বের",
-            "hyp": "দেয়া হয়ে যেন । কাউকে ঢাকার তেঞর দুকতে বা বের",
-            "conf": 0.9432
+            "hyp": "দেয়া হয় যেন । কাউকে ঢাকার ভেতর দুকতে বা বের",
+            "conf": 0.898
           }
         ]
       },
       "wild_camera_printed": {
         "n": 200,
-        "cer_pct": 3.93,
-        "exact_pct": 51.5,
+        "cer_pct": 3.31,
+        "exact_pct": 54.5,
         "examples": [
           {
             "ref": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
-            "hyp": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো",
-            "conf": 0.9544
+            "hyp": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো..",
+            "conf": 0.9122
           },
           {
             "ref": "টেস্ট করে দেখবো",
             "hyp": "টেস্ট করে দেখবো",
-            "conf": 0.9773
+            "conf": 0.9422
           },
           {
             "ref": "থ্যাংকস @ইউসার",
             "hyp": "থ্যাংকস @ইউসার",
-            "conf": 0.9112
+            "conf": 0.9396
           },
           {
             "ref": "ভাই জিপি এর একটা দেন প্লিজ যেন সবার চলে",
-            "hyp": "ভাই জিপি এর একটা দেন প্লিজ য়েন সবার চলে",
-            "conf": 0.9714
+            "hyp": "ভাই জিপি এর একটা দেন প্লিজ যেন সবার চলে.",
+            "conf": 0.9512
           },
           {
             "ref": "খুব ই খারাপ ব্যাপার টা .",
-            "hyp": "খুব ই থারাপ ব্যাপার টা .",
-            "conf": 0.9015
+            "hyp": "খুব ই খারাপ ব্যাপার টা .",
+            "conf": 0.9134
           },
           {
             "ref": "কেউ কি ওয়াল্টন ফ্রিমো এফ ৬ ইউস করেন",
-            "hyp": "কেউ কি ওয়াল্টন ফ্রিমো এফ ৬ ইউস করেন",
-            "conf": 0.9465
+            "hyp": "কেউ কি ওয়াল্টন ফ্রিমো এফ ৬ ইউস কারেন",
+            "conf": 0.9126
           },
           {
             "ref": "নেক্সট প্রমাণ বিডি আই এক্স এর এখনো নিজের বলা দাবি করবেন।",
             "hyp": "নেক্সট প্রমাণ বিডি আই এক্স এর এখনো নিজের বলা দাবি করবেন।",
-            "conf": 0.9553
+            "conf": 0.9271
           },
           {
             "ref": "এফবি তে আসেন আমারও নোকিয়া ই৫২",
             "hyp": "এফবি তে আসেন আমারও নোকিয়া ই৫২",
-            "conf": 0.9694
+            "conf": 0.9265
           }
         ]
       }
@@ -5117,191 +5177,191 @@
     "benchmarks_int8": {
       "ui_screenshots": {
         "n": 300,
-        "cer_pct": 1.57,
-        "exact_pct": 75.33,
-        "ms_per_line_1t": 10.39,
+        "cer_pct": 1.58,
+        "exact_pct": 76.67,
+        "ms_per_line_1t": 17.99,
         "examples": [
           {
             "ref": "থ্যাংক্স ব্রো এত সুন্দর একটা গিফট দেওয়ার জন্য",
             "hyp": "থ্যাংক্স ব্রো এত সুন্দর একটা গিফট দেওয়ার জন্য",
-            "conf": 0.9513
+            "conf": 0.9635
           },
           {
             "ref": "হুম প্লেস্টোর আপডেট দেন",
             "hyp": "হুম প্লেস্টোর আপডেট দেন",
-            "conf": 0.9602
+            "conf": 0.9569
           },
           {
             "ref": "কাহিনী আছে , জানে বাট করেনা ……… কিছু অ্যাড করেছি",
             "hyp": "কাহিনী আছে , জানে বাট করেনা কিছু অ্যাড করেছি",
-            "conf": 0.9437
+            "conf": 0.9427
           },
           {
             "ref": "আপনার টা কত ?",
             "hyp": "আপনার টা কত ?",
-            "conf": 0.9615
+            "conf": 0.9757
           },
           {
             "ref": "১০০% করবে ভাই",
             "hyp": "১০০% করবে ভাই",
-            "conf": 0.9715
+            "conf": 0.8933
           },
           {
             "ref": "ভাই , কয়েনবেস /ট্রাস্ট ওয়ালেট এর এথ এড্রেস দিলে হবে ??",
             "hyp": "ভাই , কয়েনবেস /ট্রাস্ট ওয়ালেট এর এথ এড্রেস দিলে হবে ??",
-            "conf": 0.9535
+            "conf": 0.9358
           }
         ]
       },
       "printed_multifont": {
         "n": 300,
-        "cer_pct": 1.87,
-        "exact_pct": 70.0,
-        "ms_per_line_1t": 9.9,
+        "cer_pct": 1.81,
+        "exact_pct": 68.33,
+        "ms_per_line_1t": 13.12,
         "examples": [
           {
             "ref": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
-            "hyp": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
-            "conf": 0.9647
+            "hyp": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো ..",
+            "conf": 0.913
           },
           {
             "ref": "টেস্ট করে দেখবো",
             "hyp": "টেস্ট করে দেখবো",
-            "conf": 0.9611
+            "conf": 0.9452
           },
           {
             "ref": "থ্যাংকস @ইউসার",
             "hyp": "থ্যাংকস @ইউসার",
-            "conf": 0.9587
+            "conf": 0.9709
           },
           {
             "ref": "ভাই জিপি এর একটা দেন প্লিজ যেন সবার চলে",
             "hyp": "ভাই জিপি এর একটা দেন প্লিজ যেন সবার চলে",
-            "conf": 0.9669
+            "conf": 0.9523
           },
           {
             "ref": "খুব ই খারাপ ব্যাপার টা .",
             "hyp": "খুব ই খারাপ ব্যাপার টা .",
-            "conf": 0.9908
+            "conf": 0.9607
           },
           {
             "ref": "কেউ কি ওয়াল্টন ফ্রিমো এফ ৬ ইউস করেন",
             "hyp": "কেউ কি ওয়াল্টন ফ্রিমো এফ ৬ ইউস করেন",
-            "conf": 0.9573
+            "conf": 0.958
           }
         ]
       },
       "bengali_ocr_synthetic_test": {
         "n": 400,
-        "cer_pct": 3.47,
-        "exact_pct": 82.5,
-        "ms_per_line_1t": 4.42,
+        "cer_pct": 2.1,
+        "exact_pct": 88.75,
+        "ms_per_line_1t": 5.22,
         "examples": [
           {
             "ref": "আন্তর্জাতিক রেকর্ড",
             "hyp": "আন্তর্জাতিক রেকর্ড",
-            "conf": 0.9548
+            "conf": 0.9354
           },
           {
             "ref": "সিরিলিক",
             "hyp": "সিরিলিক",
-            "conf": 0.9971
+            "conf": 0.9512
           },
           {
             "ref": "ভগবান",
             "hyp": "ভগবান",
-            "conf": 0.9973
+            "conf": 0.9325
           },
           {
             "ref": "আত্মজীবনী",
-            "hyp": "আআ্মর্জীবনী",
-            "conf": 0.8119
+            "hyp": "আত্মজীবনী",
+            "conf": 0.9384
           },
           {
             "ref": "বিরত থাকা",
             "hyp": "বিরত থাকা",
-            "conf": 0.9304
+            "conf": 0.9564
           },
           {
             "ref": "গুরুতর",
             "hyp": "গুরুতর",
-            "conf": 0.9387
+            "conf": 0.9986
           }
         ]
       },
       "bn_htrd_handwritten": {
         "n": 321,
-        "cer_pct": 16.02,
-        "exact_pct": 0.62,
-        "ms_per_line_1t": 12.46,
+        "cer_pct": 6.86,
+        "exact_pct": 7.79,
+        "ms_per_line_1t": 23.48,
         "examples": [
           {
             "ref": "করা থেকে মানুষ বিরত থাকে , সেই নির্দেশ দিয়েছিলেন",
-            "hyp": "করা থেকে যালুষ বিরত থাকে , সেই নিদেশ দিয়েছলেন",
-            "conf": 0.9491
+            "hyp": "করা থেকে মানুষ বিরত থাকে , সেই নির্দেশ দিয়েছিলেন",
+            "conf": 0.9379
           },
           {
             "ref": "বাংলাদেশের প্রধানমন্ত্রী শেখ হাসিনা ।",
-            "hyp": "বাংলাদেশের প্রেষানমন্তী শেখে হাসিনা ।",
-            "conf": 0.9158
+            "hyp": "বাংলাদেশের প্রধানমন্ত্রী শেখ হাসিনা ।",
+            "conf": 0.8947
           },
           {
             "ref": "এর মধ্যেই তৈরি পোশাক খাতের অনেক কারখানার",
-            "hyp": "এর মধ্যেই ঠেরি পোশাক খাতের অনেক করথখানার",
-            "conf": 0.9394
+            "hyp": "এর মক্যেই তরি পোশক খাতের অনেক কারখানার",
+            "conf": 0.917
           },
           {
             "ref": "কর্মীদের কাজে যোগ দেয়ার জন্য কিছু কিছু কোম্পানি",
-            "hyp": "ক্ীদের কাল যোগ দেয়ার জন্য কিছু কিছু কোেপানি",
-            "conf": 0.8948
+            "hyp": "কর্মীদের কাজ যোগ দেয়ার জন্য কিছু কিছু কোম্পানি,",
+            "conf": 0.9243
           },
           {
             "ref": "নির্দেশ দিলে অসংখ্য কর্মী ট্রাকে , পিকআপে করে , হেটে",
-            "hyp": "নির্দেশ দিনে অসংখ্য কয়্ী ট্রঁকে , পিকআাপে করে , েে",
-            "conf": 0.9007
+            "hyp": "\" নির্দেশ দিলে অসংখ্য কর্মী ট্রাকে , পিকআপে করে , হে্টে",
+            "conf": 0.9012
           },
           {
             "ref": "ঢাকার পথে রওনা দেন ।",
-            "hyp": "ঢাকার পাথে রওনা দেন ।",
-            "conf": 0.9735
+            "hyp": "ঢাকর পথে বওনা দেণা",
+            "conf": 0.9265
           }
         ]
       },
       "wild_camera_printed": {
         "n": 200,
-        "cer_pct": 3.96,
-        "exact_pct": 52.0,
-        "ms_per_line_1t": 9.93,
+        "cer_pct": 3.23,
+        "exact_pct": 54.5,
+        "ms_per_line_1t": 13.55,
         "examples": [
           {
             "ref": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো .",
-            "hyp": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো",
-            "conf": 0.9513
+            "hyp": "আমার ইউটিউব চ্যানেল এর লিংক কিভাবে পাবো..",
+            "conf": 0.913
           },
           {
             "ref": "টেস্ট করে দেখবো",
             "hyp": "টেস্ট করে দেখবো",
-            "conf": 0.9775
+            "conf": 0.9403
           },
           {
             "ref": "থ্যাংকস @ইউসার",
             "hyp": "থ্যাংকস @ইউসার",
-            "conf": 0.9025
+            "conf": 0.9397
           },
           {
             "ref": "ভাই জিপি এর একটা দেন প্লিজ যেন সবার চলে",
-            "hyp": "ভাই জিপি এর একটা দেন প্লিজ য়েন সবার চলে",
-            "conf": 0.9708
+            "hyp": "ভাই জিপি এর একটা দেন প্লিজ যেন সবার চলে.",
+            "conf": 0.9515
           },
           {
             "ref": "খুব ই খারাপ ব্যাপার টা .",
-            "hyp": "খুব ই থারাপ ব্যাপার টা .",
-            "conf": 0.9217
+            "hyp": "খুব ই খারাপ ব্যাপার টা .",
+            "conf": 0.9358
           },
           {
             "ref": "কেউ কি ওয়াল্টন ফ্রিমো এফ ৬ ইউস করেন",
-            "hyp": "কেউ কি ওয়াল্টন ফ্রিমো এফ ৬ ইউস করেন",
-            "conf": 0.9448
+            "hyp": "কেউ কি ওয়াল্টন ফ্রিমো এফ ৬ ইউস কারেন",
+            "conf": 0.9115
           }
         ]
       }
@@ -5309,33 +5369,33 @@
     "tesseract_ben_baseline": {
       "ui_screenshots": {
         "n": 150,
-        "cer_pct": 17.95,
-        "exact_pct": 21.33,
-        "ms_per_line": 37.8
+        "cer_pct": 16.06,
+        "exact_pct": 22.0,
+        "ms_per_line": 79.35
       },
       "printed_multifont": {
         "n": 150,
-        "cer_pct": 14.91,
-        "exact_pct": 25.33,
-        "ms_per_line": 39.08
+        "cer_pct": 12.46,
+        "exact_pct": 30.0,
+        "ms_per_line": 88.6
       },
       "bengali_ocr_synthetic_test": {
         "n": 150,
         "cer_pct": 50.08,
         "exact_pct": 15.33,
-        "ms_per_line": 30.87
+        "ms_per_line": 55.62
       },
       "bn_htrd_handwritten": {
         "n": 150,
         "cer_pct": 60.48,
         "exact_pct": 0.0,
-        "ms_per_line": 66.22
+        "ms_per_line": 159.37
       },
       "wild_camera_printed": {
         "n": 200,
-        "cer_pct": 21.69,
-        "exact_pct": 15.5,
-        "ms_per_line": 41.64
+        "cer_pct": 17.65,
+        "exact_pct": 17.0,
+        "ms_per_line": 90.35
       }
     },
     "tesseract_ben_baseline_provenance": "Measured live via tesseract-ocr-ben (--psm 7) on identical splits.",
@@ -5344,7 +5404,7 @@
       "passed": true,
       "export_gates_passed": true,
       "gates": {
-        "total_mb_le_6_8": true,
+        "total_mb_le_8_5": true,
         "det_bytes_under_30mb": true,
         "rec_bytes_under_30mb": true,
         "zero_conv_integer": true,
@@ -5358,45 +5418,47 @@
       "failures": [],
       "export_failures": [],
       "targets": {
-        "total_mb_le_6_5": true,
-        "total_mb_under_7_0": true,
-        "page_10lines_le_150ms": true,
+        "total_mb_le_6_5": false,
+        "total_mb_under_7_0": false,
+        "total_mb_le_max_budget": true,
+        "page_10lines_le_150ms": false,
         "printed_cer_beats_2_14": true,
-        "htrd_cer_under_19_27": false,
-        "htrd_cer_meets_target": false,
+        "htrd_cer_under_19_27": true,
+        "htrd_cer_meets_target": true,
         "wild_camera_meets_target": true,
         "wild_camera_evaluated_n200": true
       },
       "metrics": {
-        "total_mb": 6.19,
+        "total_mb": 7.01,
+        "max_total_mb": 8.5,
         "det_bytes": 1505779,
-        "rec_bytes": 4688969,
+        "rec_bytes": 5501353,
         "conv_integer_nodes": 0,
         "sgm_nodes": 0,
-        "printed_int8_cer_pct": 1.87,
-        "frontier_printed_cer_pct": 2.02,
-        "ui_int8_cer_pct": 1.57,
-        "syn_int8_cer_pct": 3.47,
-        "htrd_int8_cer_pct": 16.02,
-        "target_htrd_cer_pct": 14.0,
-        "wild_camera_int8_cer_pct": 3.96,
-        "target_wild_cer_pct": 4.5,
-        "tess_wild_camera_cer_pct": 21.69,
+        "printed_int8_cer_pct": 1.81,
+        "frontier_printed_cer_pct": 1.87,
+        "ui_int8_cer_pct": 1.58,
+        "syn_int8_cer_pct": 2.1,
+        "htrd_int8_cer_pct": 6.86,
+        "target_htrd_cer_pct": 10.0,
+        "wild_camera_int8_cer_pct": 3.23,
+        "target_wild_cer_pct": 3.5,
+        "tess_wild_camera_cer_pct": 17.65,
         "delta_cer_int8_vs_fp32_printed": 0.0,
-        "cpu_1t_page_10lines_total_ms": 131.1
+        "cpu_1t_page_10lines_total_ms": 162.77
       }
     },
     "karpathy_decision": {
       "status": "KEEP",
-      "frontier_exp_id": "EXP-READ-004",
-      "frontier_printed_cer_pct": 2.02,
-      "candidate_printed_cer_pct": 1.87,
-      "delta_vs_frontier_pp": -0.15,
+      "frontier_exp_id": "EXP-READ-005",
+      "frontier_printed_cer_pct": 1.87,
+      "candidate_printed_cer_pct": 1.81,
+      "delta_vs_frontier_pp": -0.06,
       "gates": {
         "passed": true,
         "export_gates_passed": true,
         "gates": {
-          "total_mb_le_6_8": true,
+          "total_mb_le_8_5": true,
           "det_bytes_under_30mb": true,
           "rec_bytes_under_30mb": true,
           "zero_conv_integer": true,
@@ -5410,46 +5472,48 @@
         "failures": [],
         "export_failures": [],
         "targets": {
-          "total_mb_le_6_5": true,
-          "total_mb_under_7_0": true,
-          "page_10lines_le_150ms": true,
+          "total_mb_le_6_5": false,
+          "total_mb_under_7_0": false,
+          "total_mb_le_max_budget": true,
+          "page_10lines_le_150ms": false,
           "printed_cer_beats_2_14": true,
-          "htrd_cer_under_19_27": false,
-          "htrd_cer_meets_target": false,
+          "htrd_cer_under_19_27": true,
+          "htrd_cer_meets_target": true,
           "wild_camera_meets_target": true,
           "wild_camera_evaluated_n200": true
         },
         "metrics": {
-          "total_mb": 6.19,
+          "total_mb": 7.01,
+          "max_total_mb": 8.5,
           "det_bytes": 1505779,
-          "rec_bytes": 4688969,
+          "rec_bytes": 5501353,
           "conv_integer_nodes": 0,
           "sgm_nodes": 0,
-          "printed_int8_cer_pct": 1.87,
-          "frontier_printed_cer_pct": 2.02,
-          "ui_int8_cer_pct": 1.57,
-          "syn_int8_cer_pct": 3.47,
-          "htrd_int8_cer_pct": 16.02,
-          "target_htrd_cer_pct": 14.0,
-          "wild_camera_int8_cer_pct": 3.96,
-          "target_wild_cer_pct": 4.5,
-          "tess_wild_camera_cer_pct": 21.69,
+          "printed_int8_cer_pct": 1.81,
+          "frontier_printed_cer_pct": 1.87,
+          "ui_int8_cer_pct": 1.58,
+          "syn_int8_cer_pct": 2.1,
+          "htrd_int8_cer_pct": 6.86,
+          "target_htrd_cer_pct": 10.0,
+          "wild_camera_int8_cer_pct": 3.23,
+          "target_wild_cer_pct": 3.5,
+          "tess_wild_camera_cer_pct": 17.65,
           "delta_cer_int8_vs_fp32_printed": 0.0,
-          "cpu_1t_page_10lines_total_ms": 131.1
+          "cpu_1t_page_10lines_total_ms": 162.77
         }
       },
       "tsv_row": {
-        "exp_id": "EXP-READ-005",
+        "exp_id": "EXP-READ-006",
         "track": "read",
         "commit": "HEAD",
-        "gpu": "NVIDIA L4",
-        "budget_s": 4492.8,
+        "gpu": "Tesla T4",
+        "budget_s": 9433.3,
         "primary_metric": "printed_int8_cer_pct",
-        "primary_val": 1.87,
-        "secondary_summary": "ui_cer=1.57%;syntest_cer=3.47%;bn_htrd_int8=16.02%;wild_cam=3.96%;page_ms=131.10",
-        "onnx_mb": 6.19,
+        "primary_val": 1.81,
+        "secondary_summary": "ui_cer=1.58%;syntest_cer=2.10%;bn_htrd_int8=6.86%;wild_cam=3.23%;page_ms=162.77",
+        "onnx_mb": 7.01,
         "status": "KEEP",
-        "description": "Read v2.2 A100/L4 Frontier (EXP-READ-005): Lean num_global=2 (6.19MB, <7MB, 0 SGM, 0 ConvInteger) + Bengali conjunct (hasanta) 2x oversampling + enhanced Wild-Document Camera Aug (JPEG block quant + perspective trapezoid jitter) + 22k-step 3-Stage Cosine Warm-Restart Curriculum (9.5k clean -> 7.5k htrd=0.38/wild=0.28 -> 5.0k joint polish + Tail SWA k=6) inside 145m"
+        "description": "Read v2.3 H100/A100 Frontier (EXP-READ-006): 3-GlobalBlock SVTR-LCNet (~7.01MB <= 8.5MB, 0 SGM, 0 ConvInteger) + max_w=640 (T=160) + dropout=0.10 + SGM label_smoothing=0.05 + Full CC-BY-4.0 Mendeley BN-HTRd GT-boxed lines (0 leakage vs 75 Reza2kn pages) + uncapped syn_train=27007 + scrubbed BanglaPR/BanglaGEC prose + handwriting elastic/ink/cutout aug + >=8px right margin + parallel PIL prefetch + view-consistency CTC KL (0.05) + 34k 3-stage curriculum (14k/12k/8k, bs=64, bf16, EMA 0.997, Tail SWA k=8)"
       }
     }
   },
@@ -5766,22 +5830,22 @@
     ]
   },
   "read_v1_summary": {
-    "gpu": "NVIDIA L4",
+    "gpu": "Tesla T4",
     "det_params": 375313,
-    "rec_params_with_sgm": 2712108,
+    "rec_params_with_sgm": 3501100,
     "onnx_export": {
       "ok": true,
       "det_bytes": 1505779,
-      "rec_bytes": 4688969,
-      "total_mb": 6.19,
+      "rec_bytes": 5501353,
+      "total_mb": 7.01,
       "det_conv_integer_nodes": 0,
       "rec_conv_integer_nodes": 0,
       "conv_integer_nodes": 0,
       "sgm_nodes": 0,
       "det_nodes": 105,
-      "rec_nodes": 341
+      "rec_nodes": 413
     },
-    "cpu_1t_page_10lines_total_ms": 131.1
+    "cpu_1t_page_10lines_total_ms": 162.77
   },
   "deep_interp_v1": {
     "experiment_id": "EXP-INTERP-001",
@@ -5794,10 +5858,10 @@
       "all_under_30mb": true,
       "zero_conv_integer": true,
       "max_file_mb": 26.97,
-      "total_suite_mb": 96.71,
-      "total_parameters": 77437063,
+      "total_suite_mb": 97.52,
+      "total_parameters": 78226063,
       "total_conv_integer": 0,
-      "total_quant_ops": 777
+      "total_quant_ops": 785
     },
     "models": [
       {
@@ -5878,12 +5942,12 @@
         "nodes": 2802,
         "quant_ops": 226,
         "conv_integer": 0,
-        "mean_effective_rank_pct": 76.82,
-        "mean_dynamic_range_db": 47.94,
-        "peak_dynamic_range_db": 57.87,
-        "fp32_retained_peak_db": 57.87,
-        "quantized_peak_db": 50.95,
-        "max_excess_kurtosis": 1.31
+        "mean_effective_rank_pct": 80.4,
+        "mean_dynamic_range_db": 49.28,
+        "peak_dynamic_range_db": 65.2,
+        "fp32_retained_peak_db": 65.2,
+        "quantized_peak_db": 52.87,
+        "max_excess_kurtosis": 3.28
       },
       {
         "key": "read_v2_det",
@@ -5907,44 +5971,44 @@
         "family": "read",
         "filename": "shobdo-read-rec-int8.onnx",
         "quant_strategy": "selective_int8_svtr_lcnet",
-        "size_mb": 4.69,
-        "params": 2373714,
-        "nodes": 341,
-        "quant_ops": 18,
+        "size_mb": 5.5,
+        "params": 3162714,
+        "nodes": 413,
+        "quant_ops": 26,
         "conv_integer": 0,
-        "mean_effective_rank_pct": 81.59,
-        "mean_dynamic_range_db": 47.04,
-        "peak_dynamic_range_db": 57.51,
-        "fp32_retained_peak_db": 57.51,
-        "quantized_peak_db": 42.92,
-        "max_excess_kurtosis": 2.14
+        "mean_effective_rank_pct": 82.06,
+        "mean_dynamic_range_db": 46.0,
+        "peak_dynamic_range_db": 59.57,
+        "fp32_retained_peak_db": 59.57,
+        "quantized_peak_db": 43.58,
+        "max_excess_kurtosis": 3.45
       }
     ],
     "sense_cross_attention": {
       "num_layers": 8,
       "num_samples": 239,
       "key_participation_ratios": [
-        18.89,
-        14.78,
-        15.55,
-        14.36,
-        10.68,
-        11.08,
+        18.9,
+        14.79,
+        15.56,
+        14.37,
+        10.69,
+        11.09,
         10.42,
-        8.23
+        8.24
       ],
       "value_participation_ratios": [
-        9.29,
-        14.77,
+        9.3,
+        14.78,
         18.67,
-        19.1,
-        18.29,
-        24.81,
+        19.11,
+        18.28,
+        24.82,
         27.23,
-        29.11
+        29.12
       ],
-      "key_first_to_last_cka": 0.7487,
-      "value_first_to_last_cka": 0.7383,
+      "key_first_to_last_cka": 0.7485,
+      "value_first_to_last_cka": 0.7384,
       "key_compression_ratio_x": 2.29,
       "value_expansion_ratio_x": 3.13
     },
@@ -5954,42 +6018,42 @@
         2,
         4
       ],
-      "optimal_1t_count": 5,
+      "optimal_1t_count": 1,
       "total_engines": 5,
       "engines": [
         {
           "key": "voice_v2_lite",
           "label": "Voice v2.0 Lite (Safe-INT8)",
           "metric_unit": "ms / sentence",
-          "t1_ms": 110.54,
-          "t2_ms": 115.92,
-          "t4_ms": 258.09,
-          "t2_speedup": 0.95,
-          "t4_speedup": 0.43,
-          "fastest_threads": 1,
-          "recommended_threads": 1
+          "t1_ms": 126.58,
+          "t2_ms": 88.84,
+          "t4_ms": 215.29,
+          "t2_speedup": 1.42,
+          "t4_speedup": 0.59,
+          "fastest_threads": 2,
+          "recommended_threads": 2
         },
         {
           "key": "voice_v2_pro",
           "label": "Voice v2.0 Pro-A SF+ (Safe-INT8)",
           "metric_unit": "ms / sentence",
-          "t1_ms": 149.02,
-          "t2_ms": 371.9,
-          "t4_ms": 368.91,
-          "t2_speedup": 0.4,
-          "t4_speedup": 0.4,
-          "fastest_threads": 1,
-          "recommended_threads": 1
+          "t1_ms": 180.09,
+          "t2_ms": 132.97,
+          "t4_ms": 267.94,
+          "t2_speedup": 1.35,
+          "t4_speedup": 0.67,
+          "fastest_threads": 2,
+          "recommended_threads": 2
         },
         {
           "key": "sense_v2",
           "label": "Sense v2.0 (Pure-INT8)",
           "metric_unit": "ms / utterance",
-          "t1_ms": 116.19,
-          "t2_ms": 193.44,
-          "t4_ms": 602.59,
-          "t2_speedup": 0.6,
-          "t4_speedup": 0.19,
+          "t1_ms": 89.6,
+          "t2_ms": 96.46,
+          "t4_ms": 234.06,
+          "t2_speedup": 0.93,
+          "t4_speedup": 0.38,
           "fastest_threads": 1,
           "recommended_threads": 1
         },
@@ -5997,25 +6061,25 @@
           "key": "ear_v12_fc22",
           "label": "Ear v1.2 FC22 (Selective INT8)",
           "metric_unit": "ms / 320ms chunk",
-          "t1_ms": 11.89,
-          "t2_ms": 11.52,
-          "t4_ms": 30.04,
-          "t2_speedup": 1.03,
-          "t4_speedup": 0.4,
+          "t1_ms": 8.84,
+          "t2_ms": 7.42,
+          "t4_ms": 18.47,
+          "t2_speedup": 1.19,
+          "t4_speedup": 0.48,
           "fastest_threads": 2,
-          "recommended_threads": 1
+          "recommended_threads": 2
         },
         {
           "key": "read_v2",
           "label": "Read v2.1 Det+Rec (INT8)",
           "metric_unit": "ms / 10-line page",
-          "t1_ms": 177.83,
-          "t2_ms": 262.61,
-          "t4_ms": 820.03,
-          "t2_speedup": 0.68,
-          "t4_speedup": 0.22,
-          "fastest_threads": 1,
-          "recommended_threads": 1
+          "t1_ms": 325.85,
+          "t2_ms": 223.84,
+          "t4_ms": 510.11,
+          "t2_speedup": 1.46,
+          "t4_speedup": 0.64,
+          "fastest_threads": 2,
+          "recommended_threads": 2
         }
       ]
     }

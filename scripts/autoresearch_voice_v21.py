@@ -2982,8 +2982,13 @@ def run_dry_run_self_check(args: argparse.Namespace) -> dict:
     args = apply_voice_preset_to_args(args)
     for cid in CLEAN_ROOM_CORPORA:
         assert_registered_source(cid)
+    resolved_gpu_name = args.gpu_name or (
+        "NVIDIA H100 80GB HBM3"
+        if getattr(args, "preset", None) == "exp_voice_006_h100"
+        else "NVIDIA L4"
+    )
     plan = build_voice_v21_plan(
-        gpu_name=args.gpu_name,
+        gpu_name=resolved_gpu_name,
         warm_start=bool(args.init_lite or args.init_pro),
         preset=getattr(args, "preset", None),
         exp_id=args.exp_id,
@@ -3131,7 +3136,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--pro-max-minutes", type=float, default=None)
     p.add_argument("--max-new-tokens", type=int, default=None)
     p.add_argument("--swa-top-k", type=int, default=None)
-    p.add_argument("--gpu-name", type=str, default="NVIDIA L4")
+    p.add_argument("--gpu-name", type=str, default=None)
     p.add_argument("--plan-out", type=Path, default=None)
     return p
 

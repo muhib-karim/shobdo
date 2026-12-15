@@ -1,0 +1,3046 @@
+{
+  "experiment_id": "EXP-INTERP-003",
+  "schema_version": 1,
+  "dry_run": false,
+  "seed": 42,
+  "models_dir": "web/models",
+  "environment": {
+    "platform": "Linux 7.0.0-1013-oracle (aarch64)",
+    "cpu_count": 2,
+    "python": "3.12.3",
+    "runtime_packages": {
+      "numpy": true,
+      "torch": false,
+      "onnx": true,
+      "onnxruntime": true,
+      "huggingface_hub": true,
+      "torch_cuda": false
+    },
+    "sae_backend": "numpy",
+    "sae_device": "cpu"
+  },
+  "onnx_loop_discovery": {
+    "encoder_file": "shobdo-sense-encoder-int8.onnx",
+    "num_loops": 4,
+    "loop_2_tensor": "/encoder/blocks.5_1/Mul_13_output_0",
+    "half_inp_tensor": "/encoder/Mul_2_output_0",
+    "enc_out_tensor": "/encoder/Mul_5_output_0",
+    "probe_graph": {
+      "path": "/tmp/exp_sae_003_work/onnx_sae_loop2/sense_encoder_probe_loop2.onnx",
+      "added_outputs": [
+        "/encoder/blocks.5/Mul_13_output_0",
+        "/encoder/blocks.5_1/Mul_13_output_0",
+        "/encoder/blocks.5_2/Mul_13_output_0",
+        "/encoder/blocks.5_3/Mul_13_output_0",
+        "/encoder/Mul_output_0",
+        "/encoder/Mul_2_output_0",
+        "/encoder/Mul_5_output_0"
+      ],
+      "total_outputs": 23
+    },
+    "suffix_from_loop_2_graph": {
+      "patch_loop": 2,
+      "patched_tensor": "/encoder/blocks.5_1/Mul_13_output_0",
+      "path": "/tmp/exp_sae_003_work/onnx_sae_loop2/sense_encoder_suffix_from_loop2.onnx",
+      "inputs": [
+        "/encoder/Mul_2_output_0",
+        "/encoder/blocks.5_1/Mul_13_output_0",
+        "src_mask"
+      ],
+      "kept_nodes": 2547,
+      "kept_initializers": 159,
+      "matmul_integer_ops": 64,
+      "conv_ops": 24
+    },
+    "region_token_ids": {
+      "Barishal": 3,
+      "Chittagong": 4,
+      "Mymensingh": 5,
+      "Noakhali": 6,
+      "Sylhet": 7
+    }
+  },
+  "dataset": {
+    "sources": {
+      "vashantor": "vashantor_test",
+      "banglatlit": "banglatlit_test",
+      "bnsentmix": "builtin_curated"
+    },
+    "data_leakage_guard": {
+      "vashantor_split": "test.jsonl_only",
+      "banglatlit_split": "BanglaTLiT_test.csv_only",
+      "bnsentmix_split": "heldout_tail_after_row_12000",
+      "zero_train_overlap_enforced": true
+    },
+    "d_model": 512,
+    "n_examples": 316,
+    "n_dialect_examples": 200,
+    "n_tokens_extracted": 13297,
+    "n_tokens_trained": 10638,
+    "n_tokens_val": 2659,
+    "dialects": [
+      "Barishal",
+      "Chittagong",
+      "Mymensingh",
+      "Noakhali",
+      "Sylhet"
+    ],
+    "modes": [
+      "<bn>",
+      "<dialect>",
+      "<mix>",
+      "<fix>",
+      "<roman>"
+    ]
+  },
+  "sae_config": {
+    "tap_layer": "loop_2",
+    "d_in": 512,
+    "expansion": 4,
+    "n_latents": 2048,
+    "top_k": 16,
+    "steps_requested": 2500,
+    "steps_executed": 2500,
+    "batch_size": 64,
+    "lr": 0.001,
+    "k_steer": 3
+  },
+  "sae_metrics": {
+    "backend": "numpy",
+    "device": "cpu",
+    "n_samples": 13297,
+    "d_in": 512,
+    "n_latents": 2048,
+    "expansion": 4.0,
+    "target_top_k": 16,
+    "mse": 3.893639,
+    "baseline_variance": 51.284264,
+    "r2": 0.924077,
+    "explained_variance": 0.924089,
+    "cosine_similarity_mean": 0.950275,
+    "mean_l0": 16.0,
+    "min_l0": 16,
+    "max_l0": 16,
+    "dead_latent_count": 346,
+    "active_latent_count": 1702,
+    "dead_latent_pct": 16.89,
+    "training_dead_latent_count": 0,
+    "training_dead_latent_pct": 0.0,
+    "decoder_norm_min": 1.0,
+    "decoder_norm_max": 1.0,
+    "decoder_norm_max_err": 0.0,
+    "steps_trained": 2500,
+    "resample_events": 2,
+    "initial_loss": 206.215036,
+    "final_loss": 3.380763,
+    "loss_curve_samples": [
+      206.215036,
+      6.93855,
+      5.533347,
+      5.304625,
+      4.5512,
+      4.393681,
+      4.119767,
+      4.271274,
+      3.7456,
+      3.659394,
+      3.380763
+    ],
+    "val_explained_variance": 0.898034,
+    "val_r2": 0.897985,
+    "val_mse": 5.170662,
+    "val_dead_latent_pct": 18.55
+  },
+  "monosemantic_dialects": {
+    "n_examples": 200,
+    "n_latents": 2048,
+    "classes": [
+      "Barishal",
+      "Chittagong",
+      "Mymensingh",
+      "Noakhali",
+      "Sylhet"
+    ],
+    "class_counts": {
+      "Barishal": 40,
+      "Chittagong": 40,
+      "Mymensingh": 40,
+      "Noakhali": 40,
+      "Sylhet": 40
+    },
+    "per_class": {
+      "Barishal": {
+        "n_examples": 40,
+        "best_latent": 909,
+        "best_f1": 0.83951,
+        "best_precision": 0.82927,
+        "best_recall": 0.85,
+        "best_selectivity_ratio": 24.3195,
+        "monosemantic_count_f1_ge_05": 36,
+        "top_features": [
+          {
+            "latent_id": 909,
+            "class": "Barishal",
+            "precision": 0.82927,
+            "recall": 0.85,
+            "f1": 0.83951,
+            "selectivity_ratio": 24.3195,
+            "activation_purity": 0.96069,
+            "tp": 34,
+            "fp": 7,
+            "fn": 6,
+            "fire_count": 41,
+            "mean_act_in_class": 5.00768,
+            "mean_act_out_of_class": 0.20491,
+            "mean_active_in_class": 5.83236,
+            "threshold": 1.213433,
+            "top_examples": [
+              {
+                "index": 113,
+                "label": "Barishal",
+                "activation": 12.13433,
+                "text": "আইজগো মুই বাইরে যামুই",
+                "mode": "<dialect>",
+                "region": "Barishal"
+              },
+              {
+                "index": 2,
+                "label": "Barishal",
+                "activation": 9.18064,
+                "text": "মোগো বাড়ির পেরতেক ঘর ফুল দিয়া সাজাইয়া থুইছি",
+                "mode": "<dialect>",
+                "region": "Barishal"
+              },
+              {
+                "index": 46,
+                "label": "Barishal",
+                "activation": 9.0945,
+                "text": "যদি তুমি মোর ধারে ফিররা আও, তয় হ্যারে ছাইররা দেও",
+                "mode": "<dialect>",
+                "region": "Barishal"
+              }
+            ]
+          },
+          {
+            "latent_id": 959,
+            "class": "Barishal",
+            "precision": 0.7037,
+            "recall": 0.95,
+            "f1": 0.80851,
+            "selectivity_ratio": 14.3523,
+            "activation_purity": 0.93509,
+            "tp": 38,
+            "fp": 16,
+            "fn": 2,
+            "fire_count": 54,
+            "mean_act_in_class": 3.91203,
+            "mean_act_out_of_class": 0.27157,
+            "mean_active_in_class": 4.11793,
+            "threshold": 0.793717,
+            "top_examples": [
+              {
+                "index": 117,
+                "label": "Barishal",
+                "activation": 7.93717,
+                "text": "মোগো গেরামের বাড়িতে বেমালা মুরহার ছাও আছে",
+                "mode": "<dialect>",
+                "region": "Barishal"
+              },
+              {
+                "index": 2,
+                "label": "Barishal",
+                "activation": 6.16836,
+                "text": "মোগো বাড়ির পেরতেক ঘর ফুল দিয়া সাজাইয়া থুইছি",
+                "mode": "<dialect>",
+                "region": "Barishal"
+              },
+              {
+                "index": 86,
+                "label": "Barishal",
+                "activation": 5.67447,
+                "text": "মুই যেই পোলারে পছন্দ করি হ্যায় মোর পরিবারের কাউরে সম্মান করেনা",
+                "mode": "<dialect>",
+                "region": "Barishal"
+              }
+            ]
+          },
+          {
+            "latent_id": 694,
+            "class": "Barishal",
+            "precision": 0.89655,
+            "recall": 0.65,
+            "f1": 0.75362,
+            "selectivity_ratio": 27.539,
+            "activation_purity": 0.96553,
+            "tp": 26,
+            "fp": 3,
+            "fn": 14,
+            "fire_count": 29,
+            "mean_act_in_class": 1.63891,
+            "mean_act_out_of_class": 0.05851,
+            "mean_active_in_class": 2.47706,
+            "threshold": 0.549666,
+            "top_examples": [
+              {
+                "index": 95,
+                "label": "Barishal",
+                "activation": 5.49666,
+                "text": "আমনে কি এই বিয়ায় রাজি হইছেন?",
+                "mode": "<dialect>",
+                "region": "Barishal"
+              },
+              {
+                "index": 133,
+                "label": "Barishal",
+                "activation": 5.22818,
+                "text": "হ্যায় বিয়াইত্যা হেইতে মামলা করতে চাইতেয়াছে না",
+                "mode": "<dialect>",
+                "region": "Barishal"
+              },
+              {
+                "index": 141,
+                "label": "Barishal",
+                "activation": 4.97863,
+                "text": "দিন দিন মুই বেমালা অসুস্থ হইয়া যাইতেয়াছি",
+                "mode": "<dialect>",
+                "region": "Barishal"
+              }
+            ]
+          },
+          {
+            "latent_id": 1153,
+            "class": "Barishal",
+            "precision": 0.70455,
+            "recall": 0.775,
+            "f1": 0.7381,
+            "selectivity_ratio": 11.889,
+            "activation_purity": 0.92322,
+            "tp": 31,
+            "fp": 13,
+            "fn": 9,
+            "fire_count": 44,
+            "mean_act_in_class": 1.05653,
+            "mean_act_out_of_class": 0.08787,
+            "mean_active_in_class": 1.337,
+            "threshold": 0.361568,
+            "top_examples": [
+              {
+                "index": 191,
+                "label": "Barishal",
+                "activation": 3.61568,
+                "text": "মোর ভাই মাইয়াডার লগে গ্যাছেকাইল যোগাযোগ করে",
+                "mode": "<dialect>",
+                "region": "Barishal"
+              },
+              {
+                "index": 6,
+                "label": "Barishal",
+                "activation": 3.54384,
+                "text": "গ্যাছেকাইল বিয়ালে মোগো এইহানে বেমালা বইশ্যা হইছে",
+                "mode": "<dialect>",
+                "region": "Barishal"
+              },
+              {
+                "index": 138,
+                "label": "Barishal",
+                "activation": 3.52081,
+                "text": "মোর পেরতেকদিন খ্যালতে ভাল্লাগে",
+                "mode": "<dialect>",
+                "region": "Barishal"
+              }
+            ]
+          },
+          {
+            "latent_id": 486,
+            "class": "Barishal",
+            "precision": 0.66,
+            "recall": 0.825,
+            "f1": 0.73333,
+            "selectivity_ratio": 6.8826,
+            "activation_purity": 0.87332,
+            "tp": 33,
+            "fp": 17,
+            "fn": 7,
+            "fire_count": 50,
+            "mean_act_in_class": 4.09611,
+            "mean_act_out_of_class": 0.59414,
+            "mean_active_in_class": 4.85358,
+            "threshold": 1.085152,
+            "top_examples": [
+              {
+                "index": 138,
+                "label": "Barishal",
+                "activation": 10.85152,
+                "text": "মোর পেরতেকদিন খ্যালতে ভাল্লাগে",
+                "mode": "<dialect>",
+                "region": "Barishal"
+              },
+              {
+                "index": 31,
+                "label": "Barishal",
+                "activation": 8.51991,
+                "text": "মোর গেরামের বাড়ির উডান বেমালা বড়",
+                "mode": "<dialect>",
+                "region": "Barishal"
+              },
+              {
+                "index": 117,
+                "label": "Barishal",
+                "activation": 8.43604,
+                "text": "মোগো গেরামের বাড়িতে বেমালা মুরহার ছাও আছে",
+                "mode": "<dialect>",
+                "region": "Barishal"
+              }
+            ]
+          }
+        ]
+      },
+      "Chittagong": {
+        "n_examples": 40,
+        "best_latent": 899,
+        "best_f1": 0.74359,
+        "best_precision": 0.76316,
+        "best_recall": 0.725,
+        "best_selectivity_ratio": 12.5712,
+        "monosemantic_count_f1_ge_05": 37,
+        "top_features": [
+          {
+            "latent_id": 899,
+            "class": "Chittagong",
+            "precision": 0.76316,
+            "recall": 0.725,
+            "f1": 0.74359,
+            "selectivity_ratio": 12.5712,
+            "activation_purity": 0.92675,
+            "tp": 29,
+            "fp": 9,
+            "fn": 11,
+            "fire_count": 38,
+            "mean_act_in_class": 1.9901,
+            "mean_act_out_of_class": 0.15731,
+            "mean_active_in_class": 2.74496,
+            "threshold": 0.668185,
+            "top_examples": [
+              {
+                "index": 97,
+                "label": "Chittagong",
+                "activation": 6.68185,
+                "text": "ছোড শিশু ইবা অসুস্ত অই ফইজ্জে",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              },
+              {
+                "index": 118,
+                "label": "Chittagong",
+                "activation": 6.39373,
+                "text": "কিছু মানুষ বহুত সারত ফত অয়দে",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              },
+              {
+                "index": 177,
+                "label": "Chittagong",
+                "activation": 6.13511,
+                "text": "আর ছোড ভাই ইবার ফ্রিও ফল অইল জামরুল",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              }
+            ]
+          },
+          {
+            "latent_id": 907,
+            "class": "Chittagong",
+            "precision": 0.57143,
+            "recall": 0.8,
+            "f1": 0.66667,
+            "selectivity_ratio": 5.8899,
+            "activation_purity": 0.85516,
+            "tp": 32,
+            "fp": 24,
+            "fn": 8,
+            "fire_count": 56,
+            "mean_act_in_class": 2.46991,
+            "mean_act_out_of_class": 0.41835,
+            "mean_active_in_class": 2.98825,
+            "threshold": 0.816101,
+            "top_examples": [
+              {
+                "index": 75,
+                "label": "Chittagong",
+                "activation": 8.16101,
+                "text": "আর বান্ধবির তার জামাইরে বহুত ভালবাসেদে",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              },
+              {
+                "index": 104,
+                "label": "Chittagong",
+                "activation": 6.89296,
+                "text": "আই জতদিন বাসি তাহি অনেরে মনত রাইক্কুম",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              },
+              {
+                "index": 24,
+                "label": "Chittagong",
+                "activation": 6.34416,
+                "text": "আর চাচা গতহালিয়া বিদেশেত্তুন বাংলাদেশত আইসসে",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              }
+            ]
+          },
+          {
+            "latent_id": 1443,
+            "class": "Chittagong",
+            "precision": 0.47561,
+            "recall": 0.975,
+            "f1": 0.63934,
+            "selectivity_ratio": 5.2308,
+            "activation_purity": 0.83974,
+            "tp": 39,
+            "fp": 43,
+            "fn": 1,
+            "fire_count": 82,
+            "mean_act_in_class": 3.03568,
+            "mean_act_out_of_class": 0.57935,
+            "mean_active_in_class": 3.10635,
+            "threshold": 0.753185,
+            "top_examples": [
+              {
+                "index": 188,
+                "label": "Noakhali",
+                "activation": 7.53185,
+                "text": "আর হছন্দ ওয় এক্কা হোলা আর বাপ মার হছন্দ ওয় নাহ",
+                "mode": "<dialect>",
+                "region": "Noakhali"
+              },
+              {
+                "index": 199,
+                "label": "Chittagong",
+                "activation": 6.55925,
+                "text": "ফোয়া ইবা আর এক্কেরে গম ন লাগে",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              },
+              {
+                "index": 40,
+                "label": "Chittagong",
+                "activation": 5.35383,
+                "text": "আর ডর বইন ইবা ফ্রচন্ড আলস এক্কান হাম সময়মতন গরিত ন ফারে",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              }
+            ]
+          },
+          {
+            "latent_id": 1583,
+            "class": "Chittagong",
+            "precision": 0.49315,
+            "recall": 0.9,
+            "f1": 0.63717,
+            "selectivity_ratio": 6.309,
+            "activation_purity": 0.86357,
+            "tp": 36,
+            "fp": 37,
+            "fn": 4,
+            "fire_count": 73,
+            "mean_act_in_class": 1.9355,
+            "mean_act_out_of_class": 0.30578,
+            "mean_active_in_class": 2.13113,
+            "threshold": 0.528174,
+            "top_examples": [
+              {
+                "index": 97,
+                "label": "Chittagong",
+                "activation": 5.28174,
+                "text": "ছোড শিশু ইবা অসুস্ত অই ফইজ্জে",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              },
+              {
+                "index": 121,
+                "label": "Chittagong",
+                "activation": 4.67151,
+                "text": "ফোয়া ইবা গারির তলত ফরিয়েরে মারা গিয়ি",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              },
+              {
+                "index": 189,
+                "label": "Chittagong",
+                "activation": 4.11431,
+                "text": "আর আব্বুর মাথা গরম তাহে দে",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              }
+            ]
+          },
+          {
+            "latent_id": 944,
+            "class": "Chittagong",
+            "precision": 0.67647,
+            "recall": 0.575,
+            "f1": 0.62162,
+            "selectivity_ratio": 7.3214,
+            "activation_purity": 0.88056,
+            "tp": 23,
+            "fp": 11,
+            "fn": 17,
+            "fire_count": 34,
+            "mean_act_in_class": 1.05738,
+            "mean_act_out_of_class": 0.14342,
+            "mean_active_in_class": 1.59424,
+            "threshold": 0.658501,
+            "top_examples": [
+              {
+                "index": 64,
+                "label": "Chittagong",
+                "activation": 6.58501,
+                "text": "অনেরে ভালোদবাসি হতা ইবা হন বাকি",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              },
+              {
+                "index": 183,
+                "label": "Chittagong",
+                "activation": 3.20229,
+                "text": "আম্মু আজিয়া খাবারত লবণ হম দিয়ি",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              },
+              {
+                "index": 24,
+                "label": "Chittagong",
+                "activation": 2.90254,
+                "text": "আর চাচা গতহালিয়া বিদেশেত্তুন বাংলাদেশত আইসসে",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              }
+            ]
+          }
+        ]
+      },
+      "Mymensingh": {
+        "n_examples": 40,
+        "best_latent": 996,
+        "best_f1": 0.83333,
+        "best_precision": 0.79545,
+        "best_recall": 0.875,
+        "best_selectivity_ratio": 22.9761,
+        "monosemantic_count_f1_ge_05": 31,
+        "top_features": [
+          {
+            "latent_id": 996,
+            "class": "Mymensingh",
+            "precision": 0.79545,
+            "recall": 0.875,
+            "f1": 0.83333,
+            "selectivity_ratio": 22.9761,
+            "activation_purity": 0.9586,
+            "tp": 35,
+            "fp": 9,
+            "fn": 5,
+            "fire_count": 44,
+            "mean_act_in_class": 2.95313,
+            "mean_act_out_of_class": 0.12753,
+            "mean_active_in_class": 3.35832,
+            "threshold": 0.537883,
+            "top_examples": [
+              {
+                "index": 91,
+                "label": "Mymensingh",
+                "activation": 5.37883,
+                "text": "আফনেরে কিসু কওন লাগে না , আফনে এমনিতেই আমার মনের কথা বুইজ্ঝা যান",
+                "mode": "<dialect>",
+                "region": "Mymensingh"
+              },
+              {
+                "index": 148,
+                "label": "Mymensingh",
+                "activation": 5.19628,
+                "text": "ইস্কুল জীবন থাইক্কা আমার ভাইয়ের লগে তোমার বইনের প্রেম আসিল",
+                "mode": "<dialect>",
+                "region": "Mymensingh"
+              },
+              {
+                "index": 71,
+                "label": "Mymensingh",
+                "activation": 5.10205,
+                "text": "আমার আব্বা , আম্মা , ভাই, বইন ড্রয়িংরুমে বয়া আসে",
+                "mode": "<dialect>",
+                "region": "Mymensingh"
+              }
+            ]
+          },
+          {
+            "latent_id": 666,
+            "class": "Mymensingh",
+            "precision": 0.76316,
+            "recall": 0.725,
+            "f1": 0.74359,
+            "selectivity_ratio": 9.2509,
+            "activation_purity": 0.90274,
+            "tp": 29,
+            "fp": 9,
+            "fn": 11,
+            "fire_count": 38,
+            "mean_act_in_class": 2.7627,
+            "mean_act_out_of_class": 0.29764,
+            "mean_active_in_class": 3.56823,
+            "threshold": 1.1828,
+            "top_examples": [
+              {
+                "index": 109,
+                "label": "Sylhet",
+                "activation": 11.828,
+                "text": "আমার বাইরে ঘুরার কোন ইচ্চা আসিল না",
+                "mode": "<dialect>",
+                "region": "Sylhet"
+              },
+              {
+                "index": 106,
+                "label": "Mymensingh",
+                "activation": 9.77619,
+                "text": "আফনে কি আমারে চিনতে পারসেন?",
+                "mode": "<dialect>",
+                "region": "Mymensingh"
+              },
+              {
+                "index": 66,
+                "label": "Mymensingh",
+                "activation": 8.25661,
+                "text": "আমার কালকে প্রচণ্ড মাথা ব্যথা করতাসিল",
+                "mode": "<dialect>",
+                "region": "Mymensingh"
+              }
+            ]
+          },
+          {
+            "latent_id": 177,
+            "class": "Mymensingh",
+            "precision": 0.5,
+            "recall": 0.9,
+            "f1": 0.64286,
+            "selectivity_ratio": 5.3569,
+            "activation_purity": 0.84283,
+            "tp": 36,
+            "fp": 36,
+            "fn": 4,
+            "fire_count": 72,
+            "mean_act_in_class": 5.10711,
+            "mean_act_out_of_class": 0.95236,
+            "mean_active_in_class": 5.61516,
+            "threshold": 1.467803,
+            "top_examples": [
+              {
+                "index": 93,
+                "label": "Mymensingh",
+                "activation": 14.67803,
+                "text": "আমার ছোট বইন কেমন যেন শান্ত হয়া গেসে",
+                "mode": "<dialect>",
+                "region": "Mymensingh"
+              },
+              {
+                "index": 109,
+                "label": "Sylhet",
+                "activation": 11.90665,
+                "text": "আমার বাইরে ঘুরার কোন ইচ্চা আসিল না",
+                "mode": "<dialect>",
+                "region": "Sylhet"
+              },
+              {
+                "index": 18,
+                "label": "Mymensingh",
+                "activation": 10.76804,
+                "text": "বাবা মার আদর ভালবাসা ছাড়া আমি বড় হইসি",
+                "mode": "<dialect>",
+                "region": "Mymensingh"
+              }
+            ]
+          },
+          {
+            "latent_id": 681,
+            "class": "Mymensingh",
+            "precision": 0.60465,
+            "recall": 0.65,
+            "f1": 0.62651,
+            "selectivity_ratio": 5.9308,
+            "activation_purity": 0.85723,
+            "tp": 26,
+            "fp": 17,
+            "fn": 14,
+            "fire_count": 43,
+            "mean_act_in_class": 0.48578,
+            "mean_act_out_of_class": 0.08091,
+            "mean_active_in_class": 0.69079,
+            "threshold": 0.256245,
+            "top_examples": [
+              {
+                "index": 66,
+                "label": "Mymensingh",
+                "activation": 2.56245,
+                "text": "আমার কালকে প্রচণ্ড মাথা ব্যথা করতাসিল",
+                "mode": "<dialect>",
+                "region": "Mymensingh"
+              },
+              {
+                "index": 109,
+                "label": "Sylhet",
+                "activation": 1.60344,
+                "text": "আমার বাইরে ঘুরার কোন ইচ্চা আসিল না",
+                "mode": "<dialect>",
+                "region": "Sylhet"
+              },
+              {
+                "index": 111,
+                "label": "Mymensingh",
+                "activation": 1.42777,
+                "text": "আমি আমার বন্ধুরে একটা লাল গোলাপ কিন্না উপহার দিসি",
+                "mode": "<dialect>",
+                "region": "Mymensingh"
+              }
+            ]
+          },
+          {
+            "latent_id": 850,
+            "class": "Mymensingh",
+            "precision": 0.54902,
+            "recall": 0.7,
+            "f1": 0.61538,
+            "selectivity_ratio": 5.777,
+            "activation_purity": 0.85345,
+            "tp": 28,
+            "fp": 23,
+            "fn": 12,
+            "fire_count": 51,
+            "mean_act_in_class": 0.72238,
+            "mean_act_out_of_class": 0.12404,
+            "mean_active_in_class": 1.0277,
+            "threshold": 0.252731,
+            "top_examples": [
+              {
+                "index": 106,
+                "label": "Mymensingh",
+                "activation": 2.52731,
+                "text": "আফনে কি আমারে চিনতে পারসেন?",
+                "mode": "<dialect>",
+                "region": "Mymensingh"
+              },
+              {
+                "index": 156,
+                "label": "Sylhet",
+                "activation": 1.81323,
+                "text": "আফনারে কুন্তা কওয়া লাগে না, আফনে এমনই আমার হক্কলতা বুজুইন",
+                "mode": "<dialect>",
+                "region": "Sylhet"
+              },
+              {
+                "index": 91,
+                "label": "Mymensingh",
+                "activation": 1.74366,
+                "text": "আফনেরে কিসু কওন লাগে না , আফনে এমনিতেই আমার মনের কথা বুইজ্ঝা যান",
+                "mode": "<dialect>",
+                "region": "Mymensingh"
+              }
+            ]
+          }
+        ]
+      },
+      "Noakhali": {
+        "n_examples": 40,
+        "best_latent": 1736,
+        "best_f1": 0.70886,
+        "best_precision": 0.71795,
+        "best_recall": 0.7,
+        "best_selectivity_ratio": 10.2125,
+        "monosemantic_count_f1_ge_05": 7,
+        "top_features": [
+          {
+            "latent_id": 1736,
+            "class": "Noakhali",
+            "precision": 0.71795,
+            "recall": 0.7,
+            "f1": 0.70886,
+            "selectivity_ratio": 10.2125,
+            "activation_purity": 0.91127,
+            "tp": 28,
+            "fp": 11,
+            "fn": 12,
+            "fire_count": 39,
+            "mean_act_in_class": 1.82954,
+            "mean_act_out_of_class": 0.17815,
+            "mean_active_in_class": 2.5566,
+            "threshold": 0.584255,
+            "top_examples": [
+              {
+                "index": 140,
+                "label": "Noakhali",
+                "activation": 5.84255,
+                "text": "আংগ্গো ঘরের বেক রুম হুল দি সাজাই রাইকছি",
+                "mode": "<dialect>",
+                "region": "Noakhali"
+              },
+              {
+                "index": 131,
+                "label": "Noakhali",
+                "activation": 4.81821,
+                "text": "আইয়ো দেন বাইচ্চার মা এইডার লাই আই বাইচ্চার মুকে রেনি মেলা কিছু বুইঝদাম হারি",
+                "mode": "<dialect>",
+                "region": "Noakhali"
+              },
+              {
+                "index": 63,
+                "label": "Noakhali",
+                "activation": 4.14413,
+                "text": "অই হোলা ইয়ার ঘটনা হুনি আন্ডা হেতেরে সাহায্য কইচ্ছি",
+                "mode": "<dialect>",
+                "region": "Noakhali"
+              }
+            ]
+          },
+          {
+            "latent_id": 230,
+            "class": "Noakhali",
+            "precision": 0.74286,
+            "recall": 0.65,
+            "f1": 0.69333,
+            "selectivity_ratio": 7.9281,
+            "activation_purity": 0.88813,
+            "tp": 26,
+            "fp": 9,
+            "fn": 14,
+            "fire_count": 35,
+            "mean_act_in_class": 5.84302,
+            "mean_act_out_of_class": 0.736,
+            "mean_active_in_class": 8.429,
+            "threshold": 2.29404,
+            "top_examples": [
+              {
+                "index": 131,
+                "label": "Noakhali",
+                "activation": 22.9404,
+                "text": "আইয়ো দেন বাইচ্চার মা এইডার লাই আই বাইচ্চার মুকে রেনি মেলা কিছু বুইঝদাম হারি",
+                "mode": "<dialect>",
+                "region": "Noakhali"
+              },
+              {
+                "index": 144,
+                "label": "Noakhali",
+                "activation": 22.64338,
+                "text": "আই যেই হোলা ইয়ারে হসন্দ হেতে আর হরিবারের কাওরে সম্মান করে না",
+                "mode": "<dialect>",
+                "region": "Noakhali"
+              },
+              {
+                "index": 63,
+                "label": "Noakhali",
+                "activation": 20.3095,
+                "text": "অই হোলা ইয়ার ঘটনা হুনি আন্ডা হেতেরে সাহায্য কইচ্ছি",
+                "mode": "<dialect>",
+                "region": "Noakhali"
+              }
+            ]
+          },
+          {
+            "latent_id": 345,
+            "class": "Noakhali",
+            "precision": 0.40244,
+            "recall": 0.825,
+            "f1": 0.54098,
+            "selectivity_ratio": 3.2616,
+            "activation_purity": 0.76642,
+            "tp": 33,
+            "fp": 49,
+            "fn": 7,
+            "fire_count": 82,
+            "mean_act_in_class": 0.54761,
+            "mean_act_out_of_class": 0.1669,
+            "mean_active_in_class": 0.66377,
+            "threshold": 0.154001,
+            "top_examples": [
+              {
+                "index": 128,
+                "label": "Chittagong",
+                "activation": 1.54001,
+                "text": "আর বিয়ার আরেক্কান দিন আগাইয়ে",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              },
+              {
+                "index": 136,
+                "label": "Noakhali",
+                "activation": 1.51658,
+                "text": "আর বউ আরে ভালোবাসে নাহ",
+                "mode": "<dialect>",
+                "region": "Noakhali"
+              },
+              {
+                "index": 175,
+                "label": "Noakhali",
+                "activation": 1.37685,
+                "text": "আর বান্ধুবির এক্কান ছোট বিলাই আসে",
+                "mode": "<dialect>",
+                "region": "Noakhali"
+              }
+            ]
+          },
+          {
+            "latent_id": 115,
+            "class": "Noakhali",
+            "precision": 0.40541,
+            "recall": 0.75,
+            "f1": 0.52632,
+            "selectivity_ratio": 3.4475,
+            "activation_purity": 0.7754,
+            "tp": 30,
+            "fp": 44,
+            "fn": 10,
+            "fire_count": 74,
+            "mean_act_in_class": 2.4705,
+            "mean_act_out_of_class": 0.7156,
+            "mean_active_in_class": 3.25641,
+            "threshold": 0.671821,
+            "top_examples": [
+              {
+                "index": 104,
+                "label": "Chittagong",
+                "activation": 6.71821,
+                "text": "আই জতদিন বাসি তাহি অনেরে মনত রাইক্কুম",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              },
+              {
+                "index": 80,
+                "label": "Chittagong",
+                "activation": 5.84473,
+                "text": "আই তহন খুব ছোডযহন আর মা মারা গিয়ি",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              },
+              {
+                "index": 94,
+                "label": "Noakhali",
+                "activation": 5.47659,
+                "text": "আন্নের লগে আর ইজ্ঞা জরুরি কথা আসে",
+                "mode": "<dialect>",
+                "region": "Noakhali"
+              }
+            ]
+          },
+          {
+            "latent_id": 216,
+            "class": "Noakhali",
+            "precision": 0.35922,
+            "recall": 0.925,
+            "f1": 0.51748,
+            "selectivity_ratio": 2.0479,
+            "activation_purity": 0.67199,
+            "tp": 37,
+            "fp": 66,
+            "fn": 3,
+            "fire_count": 103,
+            "mean_act_in_class": 5.231,
+            "mean_act_out_of_class": 2.55333,
+            "mean_active_in_class": 5.63343,
+            "threshold": 1.199661,
+            "top_examples": [
+              {
+                "index": 13,
+                "label": "Chittagong",
+                "activation": 11.99661,
+                "text": "আর স্কুলত হোনো খেলা হাইবার মঠ নাই দে",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              },
+              {
+                "index": 40,
+                "label": "Chittagong",
+                "activation": 11.77046,
+                "text": "আর ডর বইন ইবা ফ্রচন্ড আলস এক্কান হাম সময়মতন গরিত ন ফারে",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              },
+              {
+                "index": 87,
+                "label": "Chittagong",
+                "activation": 11.3794,
+                "text": "আর ডর ভাই ইবা বেগুনর তরহারির ঝোল দুইজ্জা ভাত হাইয়ে",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              }
+            ]
+          }
+        ]
+      },
+      "Sylhet": {
+        "n_examples": 40,
+        "best_latent": 1771,
+        "best_f1": 0.65882,
+        "best_precision": 0.62222,
+        "best_recall": 0.7,
+        "best_selectivity_ratio": 9.1348,
+        "monosemantic_count_f1_ge_05": 5,
+        "top_features": [
+          {
+            "latent_id": 1771,
+            "class": "Sylhet",
+            "precision": 0.62222,
+            "recall": 0.7,
+            "f1": 0.65882,
+            "selectivity_ratio": 9.1348,
+            "activation_purity": 0.9014,
+            "tp": 28,
+            "fp": 17,
+            "fn": 12,
+            "fire_count": 45,
+            "mean_act_in_class": 12.05095,
+            "mean_act_out_of_class": 1.31823,
+            "mean_active_in_class": 16.57556,
+            "threshold": 3.423944,
+            "top_examples": [
+              {
+                "index": 88,
+                "label": "Sylhet",
+                "activation": 34.23944,
+                "text": "বিয়ার লাগি মাই মুর লাগি ফুয়া খুজিরা",
+                "mode": "<dialect>",
+                "region": "Sylhet"
+              },
+              {
+                "index": 184,
+                "label": "Sylhet",
+                "activation": 27.98649,
+                "text": "এই ফুঙ্গা ফুয়াটা দুইদিন ধরিয়া ফড়ালেখা করছইন না",
+                "mode": "<dialect>",
+                "region": "Sylhet"
+              },
+              {
+                "index": 60,
+                "label": "Sylhet",
+                "activation": 27.02823,
+                "text": "ফুরি ইগুর চ্যাত বেশি",
+                "mode": "<dialect>",
+                "region": "Sylhet"
+              }
+            ]
+          },
+          {
+            "latent_id": 888,
+            "class": "Sylhet",
+            "precision": 0.4507,
+            "recall": 0.8,
+            "f1": 0.57658,
+            "selectivity_ratio": 3.6239,
+            "activation_purity": 0.78562,
+            "tp": 32,
+            "fp": 39,
+            "fn": 8,
+            "fire_count": 71,
+            "mean_act_in_class": 0.32659,
+            "mean_act_out_of_class": 0.08912,
+            "mean_active_in_class": 0.40417,
+            "threshold": 0.144512,
+            "top_examples": [
+              {
+                "index": 8,
+                "label": "Sylhet",
+                "activation": 1.44512,
+                "text": "আমি বহুত বড় ভুল করছি",
+                "mode": "<dialect>",
+                "region": "Sylhet"
+              },
+              {
+                "index": 107,
+                "label": "Mymensingh",
+                "activation": 1.26998,
+                "text": "আমার ছোট বইন খুবই বোকা",
+                "mode": "<dialect>",
+                "region": "Mymensingh"
+              },
+              {
+                "index": 122,
+                "label": "Chittagong",
+                "activation": 1.03718,
+                "text": "আর বন্ধু তারা খুব মেধাবি",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              }
+            ]
+          },
+          {
+            "latent_id": 1239,
+            "class": "Sylhet",
+            "precision": 0.42254,
+            "recall": 0.75,
+            "f1": 0.54054,
+            "selectivity_ratio": 4.9138,
+            "activation_purity": 0.83203,
+            "tp": 30,
+            "fp": 41,
+            "fn": 10,
+            "fire_count": 71,
+            "mean_act_in_class": 0.61558,
+            "mean_act_out_of_class": 0.12428,
+            "mean_active_in_class": 0.79689,
+            "threshold": 0.214139,
+            "top_examples": [
+              {
+                "index": 60,
+                "label": "Sylhet",
+                "activation": 2.14139,
+                "text": "ফুরি ইগুর চ্যাত বেশি",
+                "mode": "<dialect>",
+                "region": "Sylhet"
+              },
+              {
+                "index": 184,
+                "label": "Sylhet",
+                "activation": 2.06686,
+                "text": "এই ফুঙ্গা ফুয়াটা দুইদিন ধরিয়া ফড়ালেখা করছইন না",
+                "mode": "<dialect>",
+                "region": "Sylhet"
+              },
+              {
+                "index": 88,
+                "label": "Sylhet",
+                "activation": 1.90864,
+                "text": "বিয়ার লাগি মাই মুর লাগি ফুয়া খুজিরা",
+                "mode": "<dialect>",
+                "region": "Sylhet"
+              }
+            ]
+          },
+          {
+            "latent_id": 1042,
+            "class": "Sylhet",
+            "precision": 0.57143,
+            "recall": 0.5,
+            "f1": 0.53333,
+            "selectivity_ratio": 7.7145,
+            "activation_purity": 0.88587,
+            "tp": 20,
+            "fp": 15,
+            "fn": 20,
+            "fire_count": 35,
+            "mean_act_in_class": 1.27009,
+            "mean_act_out_of_class": 0.16364,
+            "mean_active_in_class": 2.45121,
+            "threshold": 0.521365,
+            "top_examples": [
+              {
+                "index": 12,
+                "label": "Sylhet",
+                "activation": 5.21365,
+                "text": "আফনে থুরা ওদিকে আইতা ফারবা নি?",
+                "mode": "<dialect>",
+                "region": "Sylhet"
+              },
+              {
+                "index": 108,
+                "label": "Sylhet",
+                "activation": 3.75237,
+                "text": "আমার বড় বইনর আইজ মন ভালা নায়",
+                "mode": "<dialect>",
+                "region": "Sylhet"
+              },
+              {
+                "index": 88,
+                "label": "Sylhet",
+                "activation": 3.46574,
+                "text": "বিয়ার লাগি মাই মুর লাগি ফুয়া খুজিরা",
+                "mode": "<dialect>",
+                "region": "Sylhet"
+              }
+            ]
+          },
+          {
+            "latent_id": 1963,
+            "class": "Sylhet",
+            "precision": 0.39744,
+            "recall": 0.775,
+            "f1": 0.52542,
+            "selectivity_ratio": 4.6218,
+            "activation_purity": 0.82285,
+            "tp": 31,
+            "fp": 47,
+            "fn": 9,
+            "fire_count": 78,
+            "mean_act_in_class": 0.9348,
+            "mean_act_out_of_class": 0.20126,
+            "mean_active_in_class": 1.18753,
+            "threshold": 0.295266,
+            "top_examples": [
+              {
+                "index": 172,
+                "label": "Sylhet",
+                "activation": 2.95266,
+                "text": "আব্বুয়ে সম্মানোর লাগি মামলা করছইন না",
+                "mode": "<dialect>",
+                "region": "Sylhet"
+              },
+              {
+                "index": 88,
+                "label": "Sylhet",
+                "activation": 2.81671,
+                "text": "বিয়ার লাগি মাই মুর লাগি ফুয়া খুজিরা",
+                "mode": "<dialect>",
+                "region": "Sylhet"
+              },
+              {
+                "index": 73,
+                "label": "Sylhet",
+                "activation": 2.35836,
+                "text": "তুই ইন তাকি যা",
+                "mode": "<dialect>",
+                "region": "Sylhet"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "summary": {
+      "macro_best_f1": 0.75682,
+      "min_class_best_f1": 0.65882,
+      "max_class_best_f1": 0.83951,
+      "mean_best_precision": 0.74561,
+      "mean_best_recall": 0.77,
+      "mean_best_selectivity_ratio": 15.8428,
+      "total_monosemantic_features_f1_ge_05": 116,
+      "unique_monosemantic_latents_f1_ge_05": 112
+    }
+  },
+  "monosemantic_modes": {
+    "n_examples": 316,
+    "n_latents": 2048,
+    "classes": [
+      "<bn>",
+      "<dialect>",
+      "<mix>",
+      "<fix>",
+      "<roman>"
+    ],
+    "class_counts": {
+      "<bn>": 50,
+      "<dialect>": 200,
+      "<mix>": 8,
+      "<fix>": 8,
+      "<roman>": 50
+    },
+    "per_class": {
+      "<bn>": {
+        "n_examples": 50,
+        "best_latent": 252,
+        "best_f1": 0.97087,
+        "best_precision": 0.9434,
+        "best_recall": 1.0,
+        "best_selectivity_ratio": 140.7809,
+        "monosemantic_count_f1_ge_05": 90,
+        "top_features": [
+          {
+            "latent_id": 252,
+            "class": "<bn>",
+            "precision": 0.9434,
+            "recall": 1.0,
+            "f1": 0.97087,
+            "selectivity_ratio": 140.7809,
+            "activation_purity": 0.99454,
+            "tp": 50,
+            "fp": 3,
+            "fn": 0,
+            "fire_count": 53,
+            "mean_act_in_class": 0.62111,
+            "mean_act_out_of_class": 0.00341,
+            "mean_active_in_class": 0.62111,
+            "threshold": 0.126218,
+            "top_examples": [
+              {
+                "index": 194,
+                "label": "<bn>",
+                "activation": 1.26218,
+                "text": "eta khali copy",
+                "mode": "<bn>",
+                "region": "None"
+              },
+              {
+                "index": 139,
+                "label": "<bn>",
+                "activation": 1.22226,
+                "text": "ok abar dakhan",
+                "mode": "<bn>",
+                "region": "None"
+              },
+              {
+                "index": 131,
+                "label": "<bn>",
+                "activation": 1.20488,
+                "text": "Plugin Use koro.",
+                "mode": "<bn>",
+                "region": "None"
+              }
+            ]
+          },
+          {
+            "latent_id": 1618,
+            "class": "<bn>",
+            "precision": 0.89286,
+            "recall": 1.0,
+            "f1": 0.9434,
+            "selectivity_ratio": 67.6903,
+            "activation_purity": 0.98704,
+            "tp": 50,
+            "fp": 6,
+            "fn": 0,
+            "fire_count": 56,
+            "mean_act_in_class": 0.60953,
+            "mean_act_out_of_class": 0.008,
+            "mean_active_in_class": 0.60953,
+            "threshold": 0.130104,
+            "top_examples": [
+              {
+                "index": 194,
+                "label": "<bn>",
+                "activation": 1.30104,
+                "text": "eta khali copy",
+                "mode": "<bn>",
+                "region": "None"
+              },
+              {
+                "index": 139,
+                "label": "<bn>",
+                "activation": 1.2562,
+                "text": "ok abar dakhan",
+                "mode": "<bn>",
+                "region": "None"
+              },
+              {
+                "index": 77,
+                "label": "<bn>",
+                "activation": 1.23684,
+                "text": "J kono simei??",
+                "mode": "<bn>",
+                "region": "None"
+              }
+            ]
+          },
+          {
+            "latent_id": 72,
+            "class": "<bn>",
+            "precision": 0.86207,
+            "recall": 1.0,
+            "f1": 0.92593,
+            "selectivity_ratio": 65.1219,
+            "activation_purity": 0.98637,
+            "tp": 50,
+            "fp": 8,
+            "fn": 0,
+            "fire_count": 58,
+            "mean_act_in_class": 0.65091,
+            "mean_act_out_of_class": 0.009,
+            "mean_active_in_class": 0.65091,
+            "threshold": 0.131063,
+            "top_examples": [
+              {
+                "index": 131,
+                "label": "<bn>",
+                "activation": 1.31063,
+                "text": "Plugin Use koro.",
+                "mode": "<bn>",
+                "region": "None"
+              },
+              {
+                "index": 77,
+                "label": "<bn>",
+                "activation": 1.27609,
+                "text": "J kono simei??",
+                "mode": "<bn>",
+                "region": "None"
+              },
+              {
+                "index": 139,
+                "label": "<bn>",
+                "activation": 1.27419,
+                "text": "ok abar dakhan",
+                "mode": "<bn>",
+                "region": "None"
+              }
+            ]
+          },
+          {
+            "latent_id": 109,
+            "class": "<bn>",
+            "precision": 0.83333,
+            "recall": 1.0,
+            "f1": 0.90909,
+            "selectivity_ratio": 39.0899,
+            "activation_purity": 0.97647,
+            "tp": 50,
+            "fp": 10,
+            "fn": 0,
+            "fire_count": 60,
+            "mean_act_in_class": 0.67564,
+            "mean_act_out_of_class": 0.01628,
+            "mean_active_in_class": 0.67564,
+            "threshold": 0.146661,
+            "top_examples": [
+              {
+                "index": 77,
+                "label": "<bn>",
+                "activation": 1.46661,
+                "text": "J kono simei??",
+                "mode": "<bn>",
+                "region": "None"
+              },
+              {
+                "index": 139,
+                "label": "<bn>",
+                "activation": 1.43906,
+                "text": "ok abar dakhan",
+                "mode": "<bn>",
+                "region": "None"
+              },
+              {
+                "index": 194,
+                "label": "<bn>",
+                "activation": 1.3745,
+                "text": "eta khali copy",
+                "mode": "<bn>",
+                "region": "None"
+              }
+            ]
+          },
+          {
+            "latent_id": 1449,
+            "class": "<bn>",
+            "precision": 0.85714,
+            "recall": 0.96,
+            "f1": 0.90566,
+            "selectivity_ratio": 41.5301,
+            "activation_purity": 0.97781,
+            "tp": 48,
+            "fp": 8,
+            "fn": 2,
+            "fire_count": 56,
+            "mean_act_in_class": 0.72358,
+            "mean_act_out_of_class": 0.01642,
+            "mean_active_in_class": 0.74681,
+            "threshold": 0.1782,
+            "top_examples": [
+              {
+                "index": 77,
+                "label": "<bn>",
+                "activation": 1.782,
+                "text": "J kono simei??",
+                "mode": "<bn>",
+                "region": "None"
+              },
+              {
+                "index": 139,
+                "label": "<bn>",
+                "activation": 1.55068,
+                "text": "ok abar dakhan",
+                "mode": "<bn>",
+                "region": "None"
+              },
+              {
+                "index": 194,
+                "label": "<bn>",
+                "activation": 1.49214,
+                "text": "eta khali copy",
+                "mode": "<bn>",
+                "region": "None"
+              }
+            ]
+          }
+        ]
+      },
+      "<dialect>": {
+        "n_examples": 200,
+        "best_latent": 1446,
+        "best_f1": 0.99751,
+        "best_precision": 0.99502,
+        "best_recall": 1.0,
+        "best_selectivity_ratio": 32.5724,
+        "monosemantic_count_f1_ge_05": 231,
+        "top_features": [
+          {
+            "latent_id": 1446,
+            "class": "<dialect>",
+            "precision": 0.99502,
+            "recall": 1.0,
+            "f1": 0.99751,
+            "selectivity_ratio": 32.5724,
+            "activation_purity": 0.97138,
+            "tp": 200,
+            "fp": 1,
+            "fn": 0,
+            "fire_count": 201,
+            "mean_act_in_class": 0.80749,
+            "mean_act_out_of_class": 0.02379,
+            "mean_active_in_class": 0.80749,
+            "threshold": 0.281046,
+            "top_examples": [
+              {
+                "index": 271,
+                "label": "<dialect>",
+                "activation": 2.81046,
+                "text": "তোমার বয়স কত?",
+                "mode": "<dialect>",
+                "region": "Barishal"
+              },
+              {
+                "index": 122,
+                "label": "<dialect>",
+                "activation": 2.38301,
+                "text": "তুই ইন তাকি যা",
+                "mode": "<dialect>",
+                "region": "Sylhet"
+              },
+              {
+                "index": 216,
+                "label": "<dialect>",
+                "activation": 2.02666,
+                "text": "তোমার অনেক ভুল আছিল",
+                "mode": "<dialect>",
+                "region": "Sylhet"
+              }
+            ]
+          },
+          {
+            "latent_id": 323,
+            "class": "<dialect>",
+            "precision": 0.99,
+            "recall": 0.99,
+            "f1": 0.99,
+            "selectivity_ratio": 89.8224,
+            "activation_purity": 0.9901,
+            "tp": 198,
+            "fp": 2,
+            "fn": 2,
+            "fire_count": 200,
+            "mean_act_in_class": 0.88289,
+            "mean_act_out_of_class": 0.00883,
+            "mean_active_in_class": 0.88902,
+            "threshold": 0.293934,
+            "top_examples": [
+              {
+                "index": 271,
+                "label": "<dialect>",
+                "activation": 2.93934,
+                "text": "তোমার বয়স কত?",
+                "mode": "<dialect>",
+                "region": "Barishal"
+              },
+              {
+                "index": 122,
+                "label": "<dialect>",
+                "activation": 2.51454,
+                "text": "তুই ইন তাকি যা",
+                "mode": "<dialect>",
+                "region": "Sylhet"
+              },
+              {
+                "index": 269,
+                "label": "<dialect>",
+                "activation": 2.15471,
+                "text": "লও মোরা হগলডি গান গাই",
+                "mode": "<dialect>",
+                "region": "Barishal"
+              }
+            ]
+          },
+          {
+            "latent_id": 1006,
+            "class": "<dialect>",
+            "precision": 0.98485,
+            "recall": 0.975,
+            "f1": 0.9799,
+            "selectivity_ratio": 79.9504,
+            "activation_purity": 0.98918,
+            "tp": 195,
+            "fp": 3,
+            "fn": 5,
+            "fire_count": 198,
+            "mean_act_in_class": 0.63725,
+            "mean_act_out_of_class": 0.00697,
+            "mean_active_in_class": 0.65359,
+            "threshold": 0.11924,
+            "top_examples": [
+              {
+                "index": 219,
+                "label": "<dialect>",
+                "activation": 1.1924,
+                "text": "আর আম্মু আর ফন্নাফরার হরছ নিত ন চায়",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              },
+              {
+                "index": 268,
+                "label": "<dialect>",
+                "activation": 1.12453,
+                "text": "আর আব্বু গাত সরিষার তেল দে",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              },
+              {
+                "index": 256,
+                "label": "<dialect>",
+                "activation": 1.11541,
+                "text": "আর বন্ধু এহন ঘুম জাইব দে",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              }
+            ]
+          },
+          {
+            "latent_id": 32,
+            "class": "<dialect>",
+            "precision": 0.99485,
+            "recall": 0.965,
+            "f1": 0.9797,
+            "selectivity_ratio": 99.548,
+            "activation_purity": 0.99182,
+            "tp": 193,
+            "fp": 1,
+            "fn": 7,
+            "fire_count": 194,
+            "mean_act_in_class": 0.55602,
+            "mean_act_out_of_class": 0.00459,
+            "mean_active_in_class": 0.57619,
+            "threshold": 0.168261,
+            "top_examples": [
+              {
+                "index": 269,
+                "label": "<dialect>",
+                "activation": 1.68261,
+                "text": "লও মোরা হগলডি গান গাই",
+                "mode": "<dialect>",
+                "region": "Barishal"
+              },
+              {
+                "index": 191,
+                "label": "<dialect>",
+                "activation": 1.46261,
+                "text": "আইজগো মুই বাইরে যামুই",
+                "mode": "<dialect>",
+                "region": "Barishal"
+              },
+              {
+                "index": 232,
+                "label": "<dialect>",
+                "activation": 1.26414,
+                "text": "দিন দিন মুই বেমালা অসুস্থ হইয়া যাইতেয়াছি",
+                "mode": "<dialect>",
+                "region": "Barishal"
+              }
+            ]
+          },
+          {
+            "latent_id": 422,
+            "class": "<dialect>",
+            "precision": 0.99454,
+            "recall": 0.91,
+            "f1": 0.95039,
+            "selectivity_ratio": 20.6171,
+            "activation_purity": 0.95469,
+            "tp": 182,
+            "fp": 1,
+            "fn": 18,
+            "fire_count": 183,
+            "mean_act_in_class": 0.95914,
+            "mean_act_out_of_class": 0.04552,
+            "mean_active_in_class": 1.03866,
+            "threshold": 0.339855,
+            "top_examples": [
+              {
+                "index": 174,
+                "label": "<dialect>",
+                "activation": 3.39855,
+                "text": "বেডি ওগগা মরি গেছে",
+                "mode": "<dialect>",
+                "region": "Noakhali"
+              },
+              {
+                "index": 265,
+                "label": "<dialect>",
+                "activation": 2.98415,
+                "text": "শশা খাইতে অনেক ভালা",
+                "mode": "<dialect>",
+                "region": "Noakhali"
+              },
+              {
+                "index": 166,
+                "label": "<dialect>",
+                "activation": 2.72246,
+                "text": "ছোড শিশু ইবা অসুস্ত অই ফইজ্জে",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              }
+            ]
+          }
+        ]
+      },
+      "<mix>": {
+        "n_examples": 8,
+        "best_latent": 140,
+        "best_f1": 0.7619,
+        "best_precision": 0.61538,
+        "best_recall": 1.0,
+        "best_selectivity_ratio": 192.4009,
+        "monosemantic_count_f1_ge_05": 2,
+        "top_features": [
+          {
+            "latent_id": 140,
+            "class": "<mix>",
+            "precision": 0.61538,
+            "recall": 1.0,
+            "f1": 0.7619,
+            "selectivity_ratio": 192.4009,
+            "activation_purity": 0.99545,
+            "tp": 8,
+            "fp": 5,
+            "fn": 0,
+            "fire_count": 13,
+            "mean_act_in_class": 1.59736,
+            "mean_act_out_of_class": 0.0073,
+            "mean_active_in_class": 1.59736,
+            "threshold": 0.257792,
+            "top_examples": [
+              {
+                "index": 143,
+                "label": "<mix>",
+                "activation": 2.57792,
+                "text": "kal amar office e meeting ache",
+                "mode": "<mix>",
+                "region": "None"
+              },
+              {
+                "index": 175,
+                "label": "<mix>",
+                "activation": 1.88093,
+                "text": "tumi email ta check kore confirm koro",
+                "mode": "<mix>",
+                "region": "None"
+              },
+              {
+                "index": 249,
+                "label": "<mix>",
+                "activation": 1.75654,
+                "text": "amader project er deadline kal sokale",
+                "mode": "<mix>",
+                "region": "None"
+              }
+            ]
+          },
+          {
+            "latent_id": 1467,
+            "class": "<mix>",
+            "precision": 0.34783,
+            "recall": 1.0,
+            "f1": 0.51613,
+            "selectivity_ratio": 16.0824,
+            "activation_purity": 0.9441,
+            "tp": 8,
+            "fp": 15,
+            "fn": 0,
+            "fire_count": 23,
+            "mean_act_in_class": 0.33688,
+            "mean_act_out_of_class": 0.01995,
+            "mean_active_in_class": 0.33688,
+            "threshold": 0.06433,
+            "top_examples": [
+              {
+                "index": 282,
+                "label": "<dialect>",
+                "activation": 0.6433,
+                "text": "আর বান্ধুবির এক্কান ছোট বিলাই আসে",
+                "mode": "<dialect>",
+                "region": "Noakhali"
+              },
+              {
+                "index": 97,
+                "label": "<dialect>",
+                "activation": 0.63271,
+                "text": "বাইচ্চা এক্কান বিলাইর সারে আদর কইচ্ছে",
+                "mode": "<dialect>",
+                "region": "Noakhali"
+              },
+              {
+                "index": 213,
+                "label": "<dialect>",
+                "activation": 0.61201,
+                "text": "আর বিয়ার আরেক্কান দিন আগাইয়ে",
+                "mode": "<dialect>",
+                "region": "Chittagong"
+              }
+            ]
+          },
+          {
+            "latent_id": 1240,
+            "class": "<mix>",
+            "precision": 0.30435,
+            "recall": 0.875,
+            "f1": 0.45161,
+            "selectivity_ratio": 34.8463,
+            "activation_purity": 0.97324,
+            "tp": 7,
+            "fp": 16,
+            "fn": 1,
+            "fire_count": 23,
+            "mean_act_in_class": 0.83277,
+            "mean_act_out_of_class": 0.0229,
+            "mean_active_in_class": 0.95174,
+            "threshold": 0.169454,
+            "top_examples": [
+              {
+                "index": 37,
+                "label": "<mix>",
+                "activation": 1.69454,
+                "text": "doctor hospital e patient er report check korchen",
+                "mode": "<mix>",
+                "region": "None"
+              },
+              {
+                "index": 175,
+                "label": "<mix>",
+                "activation": 1.08455,
+                "text": "tumi email ta check kore confirm koro",
+                "mode": "<mix>",
+                "region": "None"
+              },
+              {
+                "index": 249,
+                "label": "<mix>",
+                "activation": 1.03891,
+                "text": "amader project er deadline kal sokale",
+                "mode": "<mix>",
+                "region": "None"
+              }
+            ]
+          },
+          {
+            "latent_id": 157,
+            "class": "<mix>",
+            "precision": 0.28571,
+            "recall": 1.0,
+            "f1": 0.44444,
+            "selectivity_ratio": 24.7394,
+            "activation_purity": 0.96165,
+            "tp": 8,
+            "fp": 20,
+            "fn": 0,
+            "fire_count": 28,
+            "mean_act_in_class": 1.84492,
+            "mean_act_out_of_class": 0.07357,
+            "mean_active_in_class": 1.84492,
+            "threshold": 0.414401,
+            "top_examples": [
+              {
+                "index": 143,
+                "label": "<mix>",
+                "activation": 4.14401,
+                "text": "kal amar office e meeting ache",
+                "mode": "<mix>",
+                "region": "None"
+              },
+              {
+                "index": 37,
+                "label": "<mix>",
+                "activation": 2.55427,
+                "text": "doctor hospital e patient er report check korchen",
+                "mode": "<mix>",
+                "region": "None"
+              },
+              {
+                "index": 175,
+                "label": "<mix>",
+                "activation": 1.84459,
+                "text": "tumi email ta check kore confirm koro",
+                "mode": "<mix>",
+                "region": "None"
+              }
+            ]
+          },
+          {
+            "latent_id": 1413,
+            "class": "<mix>",
+            "precision": 0.29167,
+            "recall": 0.875,
+            "f1": 0.4375,
+            "selectivity_ratio": 26.2148,
+            "activation_purity": 0.96375,
+            "tp": 7,
+            "fp": 17,
+            "fn": 1,
+            "fire_count": 24,
+            "mean_act_in_class": 1.86783,
+            "mean_act_out_of_class": 0.07025,
+            "mean_active_in_class": 2.08126,
+            "threshold": 0.392756,
+            "top_examples": [
+              {
+                "index": 143,
+                "label": "<mix>",
+                "activation": 3.92756,
+                "text": "kal amar office e meeting ache",
+                "mode": "<mix>",
+                "region": "None"
+              },
+              {
+                "index": 249,
+                "label": "<mix>",
+                "activation": 3.03738,
+                "text": "amader project er deadline kal sokale",
+                "mode": "<mix>",
+                "region": "None"
+              },
+              {
+                "index": 65,
+                "label": "<mix>",
+                "activation": 2.34584,
+                "text": "amar laptop er battery charge shesh hoye geche",
+                "mode": "<mix>",
+                "region": "None"
+              }
+            ]
+          }
+        ]
+      },
+      "<fix>": {
+        "n_examples": 8,
+        "best_latent": 1874,
+        "best_f1": 0.8,
+        "best_precision": 0.66667,
+        "best_recall": 1.0,
+        "best_selectivity_ratio": 258.1596,
+        "monosemantic_count_f1_ge_05": 4,
+        "top_features": [
+          {
+            "latent_id": 1874,
+            "class": "<fix>",
+            "precision": 0.66667,
+            "recall": 1.0,
+            "f1": 0.8,
+            "selectivity_ratio": 258.1596,
+            "activation_purity": 0.9971,
+            "tp": 8,
+            "fp": 4,
+            "fn": 0,
+            "fire_count": 12,
+            "mean_act_in_class": 1.03167,
+            "mean_act_out_of_class": 0.003,
+            "mean_active_in_class": 1.03167,
+            "threshold": 0.153235,
+            "top_examples": [
+              {
+                "index": 251,
+                "label": "<fix>",
+                "activation": 1.53235,
+                "text": "আমি আজ সকালে বারি যাব।",
+                "mode": "<fix>",
+                "region": "None"
+              },
+              {
+                "index": 246,
+                "label": "<fix>",
+                "activation": 1.3665,
+                "text": "আকাস অনেক পরিস্কার আজকে।",
+                "mode": "<fix>",
+                "region": "None"
+              },
+              {
+                "index": 152,
+                "label": "<fix>",
+                "activation": 1.24989,
+                "text": "আমি পরিক্ষা দিয়ে বাসায় ফিরেছি।",
+                "mode": "<fix>",
+                "region": "None"
+              }
+            ]
+          },
+          {
+            "latent_id": 1906,
+            "class": "<fix>",
+            "precision": 0.42105,
+            "recall": 1.0,
+            "f1": 0.59259,
+            "selectivity_ratio": 81.0643,
+            "activation_purity": 0.98859,
+            "tp": 8,
+            "fp": 11,
+            "fn": 0,
+            "fire_count": 19,
+            "mean_act_in_class": 1.26591,
+            "mean_act_out_of_class": 0.01462,
+            "mean_active_in_class": 1.26591,
+            "threshold": 0.187757,
+            "top_examples": [
+              {
+                "index": 251,
+                "label": "<fix>",
+                "activation": 1.87757,
+                "text": "আমি আজ সকালে বারি যাব।",
+                "mode": "<fix>",
+                "region": "None"
+              },
+              {
+                "index": 152,
+                "label": "<fix>",
+                "activation": 1.55283,
+                "text": "আমি পরিক্ষা দিয়ে বাসায় ফিরেছি।",
+                "mode": "<fix>",
+                "region": "None"
+              },
+              {
+                "index": 214,
+                "label": "<fix>",
+                "activation": 1.43124,
+                "text": "নদির পানি আজ খুব বর হয়ে গেছে।",
+                "mode": "<fix>",
+                "region": "None"
+              }
+            ]
+          },
+          {
+            "latent_id": 902,
+            "class": "<fix>",
+            "precision": 0.38889,
+            "recall": 0.875,
+            "f1": 0.53846,
+            "selectivity_ratio": 24.6217,
+            "activation_purity": 0.96157,
+            "tp": 7,
+            "fp": 11,
+            "fn": 1,
+            "fire_count": 18,
+            "mean_act_in_class": 1.53599,
+            "mean_act_out_of_class": 0.06138,
+            "mean_active_in_class": 1.75541,
+            "threshold": 0.488259,
+            "top_examples": [
+              {
+                "index": 188,
+                "label": "<fix>",
+                "activation": 4.88259,
+                "text": "ধন্নবাদ আপনাকে অনেক সাহায্য করার জন্য।",
+                "mode": "<fix>",
+                "region": "None"
+              },
+              {
+                "index": 152,
+                "label": "<fix>",
+                "activation": 1.95887,
+                "text": "আমি পরিক্ষা দিয়ে বাসায় ফিরেছি।",
+                "mode": "<fix>",
+                "region": "None"
+              },
+              {
+                "index": 106,
+                "label": "<dialect>",
+                "activation": 1.94333,
+                "text": "অই হোলা ইয়ার ঘটনা হুনি আন্ডা হেতেরে সাহায্য কইচ্ছি",
+                "mode": "<dialect>",
+                "region": "Noakhali"
+              }
+            ]
+          },
+          {
+            "latent_id": 1256,
+            "class": "<fix>",
+            "precision": 0.41667,
+            "recall": 0.625,
+            "f1": 0.5,
+            "selectivity_ratio": 65.7931,
+            "activation_purity": 0.98612,
+            "tp": 5,
+            "fp": 7,
+            "fn": 3,
+            "fire_count": 12,
+            "mean_act_in_class": 0.89159,
+            "mean_act_out_of_class": 0.01255,
+            "mean_active_in_class": 1.42655,
+            "threshold": 0.245193,
+            "top_examples": [
+              {
+                "index": 146,
+                "label": "<fix>",
+                "activation": 2.45193,
+                "text": "কাটা ফুটে আমার পায়ে ব্যথা করছে।",
+                "mode": "<fix>",
+                "region": "None"
+              },
+              {
+                "index": 152,
+                "label": "<fix>",
+                "activation": 2.07191,
+                "text": "আমি পরিক্ষা দিয়ে বাসায় ফিরেছি।",
+                "mode": "<fix>",
+                "region": "None"
+              },
+              {
+                "index": 214,
+                "label": "<fix>",
+                "activation": 1.65814,
+                "text": "নদির পানি আজ খুব বর হয়ে গেছে।",
+                "mode": "<fix>",
+                "region": "None"
+              }
+            ]
+          },
+          {
+            "latent_id": 579,
+            "class": "<fix>",
+            "precision": 0.25806,
+            "recall": 1.0,
+            "f1": 0.41026,
+            "selectivity_ratio": 31.3264,
+            "activation_purity": 0.96988,
+            "tp": 8,
+            "fp": 23,
+            "fn": 0,
+            "fire_count": 31,
+            "mean_act_in_class": 1.14863,
+            "mean_act_out_of_class": 0.03567,
+            "mean_active_in_class": 1.14863,
+            "threshold": 0.183334,
+            "top_examples": [
+              {
+                "index": 246,
+                "label": "<fix>",
+                "activation": 1.83334,
+                "text": "আকাস অনেক পরিস্কার আজকে।",
+                "mode": "<fix>",
+                "region": "None"
+              },
+              {
+                "index": 251,
+                "label": "<fix>",
+                "activation": 1.25074,
+                "text": "আমি আজ সকালে বারি যাব।",
+                "mode": "<fix>",
+                "region": "None"
+              },
+              {
+                "index": 146,
+                "label": "<fix>",
+                "activation": 1.16492,
+                "text": "কাটা ফুটে আমার পায়ে ব্যথা করছে।",
+                "mode": "<fix>",
+                "region": "None"
+              }
+            ]
+          }
+        ]
+      },
+      "<roman>": {
+        "n_examples": 50,
+        "best_latent": 387,
+        "best_f1": 1.0,
+        "best_precision": 1.0,
+        "best_recall": 1.0,
+        "best_selectivity_ratio": 649.6749,
+        "monosemantic_count_f1_ge_05": 65,
+        "top_features": [
+          {
+            "latent_id": 387,
+            "class": "<roman>",
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "selectivity_ratio": 649.6749,
+            "activation_purity": 1.0,
+            "tp": 50,
+            "fp": 0,
+            "fn": 0,
+            "fire_count": 50,
+            "mean_act_in_class": 0.64967,
+            "mean_act_out_of_class": 0.0,
+            "mean_active_in_class": 0.64967,
+            "threshold": 0.136757,
+            "top_examples": [
+              {
+                "index": 121,
+                "label": "<roman>",
+                "activation": 1.36757,
+                "text": "কি হয়েসে বাই",
+                "mode": "<roman>",
+                "region": "None"
+              },
+              {
+                "index": 90,
+                "label": "<roman>",
+                "activation": 1.30611,
+                "text": "থ্যাংকস ভাই ?",
+                "mode": "<roman>",
+                "region": "None"
+              },
+              {
+                "index": 260,
+                "label": "<roman>",
+                "activation": 1.24724,
+                "text": "নাইস আমি পাইসি",
+                "mode": "<roman>",
+                "region": "None"
+              }
+            ]
+          },
+          {
+            "latent_id": 233,
+            "class": "<roman>",
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "selectivity_ratio": 645.9991,
+            "activation_purity": 1.0,
+            "tp": 50,
+            "fp": 0,
+            "fn": 0,
+            "fire_count": 50,
+            "mean_act_in_class": 0.646,
+            "mean_act_out_of_class": 0.0,
+            "mean_active_in_class": 0.646,
+            "threshold": 0.133693,
+            "top_examples": [
+              {
+                "index": 121,
+                "label": "<roman>",
+                "activation": 1.33693,
+                "text": "কি হয়েসে বাই",
+                "mode": "<roman>",
+                "region": "None"
+              },
+              {
+                "index": 90,
+                "label": "<roman>",
+                "activation": 1.31139,
+                "text": "থ্যাংকস ভাই ?",
+                "mode": "<roman>",
+                "region": "None"
+              },
+              {
+                "index": 260,
+                "label": "<roman>",
+                "activation": 1.22713,
+                "text": "নাইস আমি পাইসি",
+                "mode": "<roman>",
+                "region": "None"
+              }
+            ]
+          },
+          {
+            "latent_id": 424,
+            "class": "<roman>",
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "selectivity_ratio": 640.9186,
+            "activation_purity": 1.0,
+            "tp": 50,
+            "fp": 0,
+            "fn": 0,
+            "fire_count": 50,
+            "mean_act_in_class": 0.64092,
+            "mean_act_out_of_class": 0.0,
+            "mean_active_in_class": 0.64092,
+            "threshold": 0.126309,
+            "top_examples": [
+              {
+                "index": 90,
+                "label": "<roman>",
+                "activation": 1.26309,
+                "text": "থ্যাংকস ভাই ?",
+                "mode": "<roman>",
+                "region": "None"
+              },
+              {
+                "index": 121,
+                "label": "<roman>",
+                "activation": 1.25698,
+                "text": "কি হয়েসে বাই",
+                "mode": "<roman>",
+                "region": "None"
+              },
+              {
+                "index": 260,
+                "label": "<roman>",
+                "activation": 1.24887,
+                "text": "নাইস আমি পাইসি",
+                "mode": "<roman>",
+                "region": "None"
+              }
+            ]
+          },
+          {
+            "latent_id": 818,
+            "class": "<roman>",
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "selectivity_ratio": 638.7212,
+            "activation_purity": 1.0,
+            "tp": 50,
+            "fp": 0,
+            "fn": 0,
+            "fire_count": 50,
+            "mean_act_in_class": 0.63872,
+            "mean_act_out_of_class": 0.0,
+            "mean_active_in_class": 0.63872,
+            "threshold": 0.128945,
+            "top_examples": [
+              {
+                "index": 90,
+                "label": "<roman>",
+                "activation": 1.28945,
+                "text": "থ্যাংকস ভাই ?",
+                "mode": "<roman>",
+                "region": "None"
+              },
+              {
+                "index": 121,
+                "label": "<roman>",
+                "activation": 1.25824,
+                "text": "কি হয়েসে বাই",
+                "mode": "<roman>",
+                "region": "None"
+              },
+              {
+                "index": 159,
+                "label": "<roman>",
+                "activation": 1.24632,
+                "text": "৪০ টাকা লাভ ?",
+                "mode": "<roman>",
+                "region": "None"
+              }
+            ]
+          },
+          {
+            "latent_id": 1545,
+            "class": "<roman>",
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "selectivity_ratio": 634.0323,
+            "activation_purity": 1.0,
+            "tp": 50,
+            "fp": 0,
+            "fn": 0,
+            "fire_count": 50,
+            "mean_act_in_class": 0.63403,
+            "mean_act_out_of_class": 0.0,
+            "mean_active_in_class": 0.63403,
+            "threshold": 0.126793,
+            "top_examples": [
+              {
+                "index": 90,
+                "label": "<roman>",
+                "activation": 1.26793,
+                "text": "থ্যাংকস ভাই ?",
+                "mode": "<roman>",
+                "region": "None"
+              },
+              {
+                "index": 121,
+                "label": "<roman>",
+                "activation": 1.24222,
+                "text": "কি হয়েসে বাই",
+                "mode": "<roman>",
+                "region": "None"
+              },
+              {
+                "index": 159,
+                "label": "<roman>",
+                "activation": 1.19447,
+                "text": "৪০ টাকা লাভ ?",
+                "mode": "<roman>",
+                "region": "None"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "summary": {
+      "macro_best_f1": 0.90606,
+      "min_class_best_f1": 0.7619,
+      "max_class_best_f1": 1.0,
+      "mean_best_precision": 0.84409,
+      "mean_best_recall": 1.0,
+      "mean_best_selectivity_ratio": 254.7177,
+      "total_monosemantic_features_f1_ge_05": 392,
+      "unique_monosemantic_latents_f1_ge_05": 392
+    }
+  },
+  "causal_steering": {
+    "alphas": [
+      -2.0,
+      0.0,
+      1.0,
+      2.0,
+      3.0
+    ],
+    "clamp_mode": "additive",
+    "n_trials": 40,
+    "per_alpha": {
+      "-2": {
+        "alpha": -2.0,
+        "n_trials": 40,
+        "mean_target_logit": -0.022034,
+        "mean_target_logit_shift": 0.003258,
+        "mean_target_prob": 0.169571,
+        "mean_target_prob_shift": -0.001746,
+        "mean_logit_margin_shift": -0.007345,
+        "target_flip_rate_pct": 15.0,
+        "mean_char_ngram_cosine": 0.984177,
+        "mean_char_ngram_jaccard": 0.969867,
+        "mean_semantic_embedding_cosine": 0.999299,
+        "mean_semantic_preservation": 0.991738
+      },
+      "0": {
+        "alpha": 0.0,
+        "n_trials": 40,
+        "mean_target_logit": -0.025292,
+        "mean_target_logit_shift": 0.0,
+        "mean_target_prob": 0.171316,
+        "mean_target_prob_shift": 0.0,
+        "mean_logit_margin_shift": 0.0,
+        "target_flip_rate_pct": 15.0,
+        "mean_char_ngram_cosine": 1.0,
+        "mean_char_ngram_jaccard": 1.0,
+        "mean_semantic_embedding_cosine": 1.0,
+        "mean_semantic_preservation": 1.0
+      },
+      "1": {
+        "alpha": 1.0,
+        "n_trials": 40,
+        "mean_target_logit": -0.024348,
+        "mean_target_logit_shift": 0.000944,
+        "mean_target_prob": 0.172966,
+        "mean_target_prob_shift": 0.00165,
+        "mean_logit_margin_shift": 0.014648,
+        "target_flip_rate_pct": 15.0,
+        "mean_char_ngram_cosine": 0.990625,
+        "mean_char_ngram_jaccard": 0.983784,
+        "mean_semantic_embedding_cosine": 0.999794,
+        "mean_semantic_preservation": 0.99521
+      },
+      "2": {
+        "alpha": 2.0,
+        "n_trials": 40,
+        "mean_target_logit": -0.023718,
+        "mean_target_logit_shift": 0.001575,
+        "mean_target_prob": 0.173295,
+        "mean_target_prob_shift": 0.001979,
+        "mean_logit_margin_shift": 0.015944,
+        "target_flip_rate_pct": 15.0,
+        "mean_char_ngram_cosine": 0.981552,
+        "mean_char_ngram_jaccard": 0.966541,
+        "mean_semantic_embedding_cosine": 0.999304,
+        "mean_semantic_preservation": 0.990428
+      },
+      "3": {
+        "alpha": 3.0,
+        "n_trials": 40,
+        "mean_target_logit": -0.021468,
+        "mean_target_logit_shift": 0.003825,
+        "mean_target_prob": 0.174739,
+        "mean_target_prob_shift": 0.003423,
+        "mean_logit_margin_shift": 0.029754,
+        "target_flip_rate_pct": 15.0,
+        "mean_char_ngram_cosine": 0.98011,
+        "mean_char_ngram_jaccard": 0.963675,
+        "mean_semantic_embedding_cosine": 0.998495,
+        "mean_semantic_preservation": 0.989302
+      }
+    },
+    "per_target_dialect": {
+      "Barishal": {
+        "steered_latents": [
+          909,
+          959,
+          694
+        ],
+        "per_alpha": {
+          "-2": {
+            "mean_target_logit_shift": 0.00275,
+            "mean_target_prob_shift": -0.003148,
+            "target_flip_rate_pct": 0.0,
+            "mean_semantic_preservation": 0.999693
+          },
+          "0": {
+            "mean_target_logit_shift": 0.0,
+            "mean_target_prob_shift": 0.0,
+            "target_flip_rate_pct": 0.0,
+            "mean_semantic_preservation": 1.0
+          },
+          "1": {
+            "mean_target_logit_shift": -0.014241,
+            "mean_target_prob_shift": 0.0002,
+            "target_flip_rate_pct": 0.0,
+            "mean_semantic_preservation": 0.99991
+          },
+          "2": {
+            "mean_target_logit_shift": 0.001113,
+            "mean_target_prob_shift": 0.002187,
+            "target_flip_rate_pct": 0.0,
+            "mean_semantic_preservation": 0.985758
+          },
+          "3": {
+            "mean_target_logit_shift": -0.008797,
+            "mean_target_prob_shift": 0.003626,
+            "target_flip_rate_pct": 0.0,
+            "mean_semantic_preservation": 0.977497
+          }
+        }
+      },
+      "Chittagong": {
+        "steered_latents": [
+          899,
+          907,
+          1443
+        ],
+        "per_alpha": {
+          "-2": {
+            "mean_target_logit_shift": 0.007138,
+            "mean_target_prob_shift": 0.00027,
+            "target_flip_rate_pct": 0.0,
+            "mean_semantic_preservation": 0.997339
+          },
+          "0": {
+            "mean_target_logit_shift": 0.0,
+            "mean_target_prob_shift": 0.0,
+            "target_flip_rate_pct": 0.0,
+            "mean_semantic_preservation": 1.0
+          },
+          "1": {
+            "mean_target_logit_shift": 0.019641,
+            "mean_target_prob_shift": 0.000307,
+            "target_flip_rate_pct": 0.0,
+            "mean_semantic_preservation": 0.999937
+          },
+          "2": {
+            "mean_target_logit_shift": 0.006798,
+            "mean_target_prob_shift": -0.00032,
+            "target_flip_rate_pct": 0.0,
+            "mean_semantic_preservation": 0.999805
+          },
+          "3": {
+            "mean_target_logit_shift": 0.014006,
+            "mean_target_prob_shift": 0.000528,
+            "target_flip_rate_pct": 0.0,
+            "mean_semantic_preservation": 0.999582
+          }
+        }
+      },
+      "Mymensingh": {
+        "steered_latents": [
+          996,
+          666,
+          177
+        ],
+        "per_alpha": {
+          "-2": {
+            "mean_target_logit_shift": 0.013856,
+            "mean_target_prob_shift": -0.002639,
+            "target_flip_rate_pct": 12.5,
+            "mean_semantic_preservation": 0.993179
+          },
+          "0": {
+            "mean_target_logit_shift": 0.0,
+            "mean_target_prob_shift": 0.0,
+            "target_flip_rate_pct": 12.5,
+            "mean_semantic_preservation": 1.0
+          },
+          "1": {
+            "mean_target_logit_shift": -0.009899,
+            "mean_target_prob_shift": 0.002013,
+            "target_flip_rate_pct": 12.5,
+            "mean_semantic_preservation": 0.999908
+          },
+          "2": {
+            "mean_target_logit_shift": 0.000256,
+            "mean_target_prob_shift": 0.003235,
+            "target_flip_rate_pct": 12.5,
+            "mean_semantic_preservation": 0.987967
+          },
+          "3": {
+            "mean_target_logit_shift": -0.007854,
+            "mean_target_prob_shift": 0.001825,
+            "target_flip_rate_pct": 12.5,
+            "mean_semantic_preservation": 0.985378
+          }
+        }
+      },
+      "Noakhali": {
+        "steered_latents": [
+          1736,
+          230,
+          345
+        ],
+        "per_alpha": {
+          "-2": {
+            "mean_target_logit_shift": 0.000874,
+            "mean_target_prob_shift": 0.001503,
+            "target_flip_rate_pct": 0.0,
+            "mean_semantic_preservation": 0.980786
+          },
+          "0": {
+            "mean_target_logit_shift": 0.0,
+            "mean_target_prob_shift": 0.0,
+            "target_flip_rate_pct": 0.0,
+            "mean_semantic_preservation": 1.0
+          },
+          "1": {
+            "mean_target_logit_shift": -0.002347,
+            "mean_target_prob_shift": 0.000122,
+            "target_flip_rate_pct": 0.0,
+            "mean_semantic_preservation": 0.988179
+          },
+          "2": {
+            "mean_target_logit_shift": -0.013551,
+            "mean_target_prob_shift": -0.001472,
+            "target_flip_rate_pct": 0.0,
+            "mean_semantic_preservation": 0.990903
+          },
+          "3": {
+            "mean_target_logit_shift": -0.00714,
+            "mean_target_prob_shift": -0.001163,
+            "target_flip_rate_pct": 0.0,
+            "mean_semantic_preservation": 0.997018
+          }
+        }
+      },
+      "Sylhet": {
+        "steered_latents": [
+          1771,
+          888,
+          1239
+        ],
+        "per_alpha": {
+          "-2": {
+            "mean_target_logit_shift": -0.008327,
+            "mean_target_prob_shift": -0.004714,
+            "target_flip_rate_pct": 62.5,
+            "mean_semantic_preservation": 0.987692
+          },
+          "0": {
+            "mean_target_logit_shift": 0.0,
+            "mean_target_prob_shift": 0.0,
+            "target_flip_rate_pct": 62.5,
+            "mean_semantic_preservation": 1.0
+          },
+          "1": {
+            "mean_target_logit_shift": 0.011568,
+            "mean_target_prob_shift": 0.005605,
+            "target_flip_rate_pct": 62.5,
+            "mean_semantic_preservation": 0.988113
+          },
+          "2": {
+            "mean_target_logit_shift": 0.013256,
+            "mean_target_prob_shift": 0.006266,
+            "target_flip_rate_pct": 62.5,
+            "mean_semantic_preservation": 0.987706
+          },
+          "3": {
+            "mean_target_logit_shift": 0.028907,
+            "mean_target_prob_shift": 0.0123,
+            "target_flip_rate_pct": 62.5,
+            "mean_semantic_preservation": 0.987038
+          }
+        }
+      }
+    },
+    "summary": {
+      "spearman_alpha_vs_logit_shift": 0.4,
+      "spearman_alpha_vs_prob_shift": 1.0,
+      "monotonic_logit_shift_strict": false,
+      "monotonic_logit_shift_non_decreasing": false,
+      "steering_sign_correct": false,
+      "positive_boost_alpha": 3.0,
+      "positive_boost_logit_shift": 0.003825,
+      "positive_boost_prob_shift": 0.003423,
+      "positive_boost_flip_rate_pct": 15.0,
+      "positive_boost_semantic_preservation": 0.989302,
+      "negative_suppress_alpha": -2.0,
+      "negative_suppress_logit_shift": 0.003258,
+      "negative_suppress_prob_shift": -0.001746
+    },
+    "qualitative_examples": [
+      {
+        "source_region": "Noakhali",
+        "target_region": "Barishal",
+        "steered_latents": [
+          909,
+          959,
+          694
+        ],
+        "source_text": "আই হারাজীবন আন্নের ভালোবাসা হাইতাম চাই",
+        "standard_bangla": "আমি সারা জীবন আপনার ভালবাসা পেতে চাই",
+        "by_alpha": {
+          "-2": {
+            "pred_region": "Sylhet",
+            "target_logit": -0.0364,
+            "target_logit_shift": 0.0716,
+            "target_prob": 0.1479,
+            "semantic_preservation": 0.9997,
+            "decoded_text": "আমি সারাদিন আপনার ভালোবাসা হতে চাই"
+          },
+          "0": {
+            "pred_region": "Sylhet",
+            "target_logit": -0.1081,
+            "target_logit_shift": 0.0,
+            "target_prob": 0.15323,
+            "semantic_preservation": 1.0,
+            "decoded_text": "আমি সারাদিন আপনার ভালোবাসা হতে চাই"
+          },
+          "1": {
+            "pred_region": "Sylhet",
+            "target_logit": -0.1011,
+            "target_logit_shift": 0.0069,
+            "target_prob": 0.146,
+            "semantic_preservation": 0.9999,
+            "decoded_text": "আমি সারাদিন আপনার ভালোবাসা হতে চাই"
+          },
+          "2": {
+            "pred_region": "Sylhet",
+            "target_logit": -0.0891,
+            "target_logit_shift": 0.019,
+            "target_prob": 0.15399,
+            "semantic_preservation": 0.9997,
+            "decoded_text": "আমি সারাদিন আপনার ভালোবাসা হতে চাই"
+          },
+          "3": {
+            "pred_region": "Sylhet",
+            "target_logit": -0.0469,
+            "target_logit_shift": 0.0612,
+            "target_prob": 0.1586,
+            "semantic_preservation": 0.9994,
+            "decoded_text": "আমি সারাদিন আপনার ভালোবাসা হতে চাই"
+          }
+        }
+      },
+      {
+        "source_region": "Noakhali",
+        "target_region": "Chittagong",
+        "steered_latents": [
+          899,
+          907,
+          1443
+        ],
+        "source_text": "আই হারাজীবন আন্নের ভালোবাসা হাইতাম চাই",
+        "standard_bangla": "আমি সারা জীবন আপনার ভালবাসা পেতে চাই",
+        "by_alpha": {
+          "-2": {
+            "pred_region": "Sylhet",
+            "target_logit": -0.6404,
+            "target_logit_shift": 0.0548,
+            "target_prob": 0.08631,
+            "semantic_preservation": 0.9998,
+            "decoded_text": "আমি সারাদিন আপনার ভালোবাসা হতে চাই"
+          },
+          "0": {
+            "pred_region": "Sylhet",
+            "target_logit": -0.6952,
+            "target_logit_shift": 0.0,
+            "target_prob": 0.08518,
+            "semantic_preservation": 1.0,
+            "decoded_text": "আমি সারাদিন আপনার ভালোবাসা হতে চাই"
+          },
+          "1": {
+            "pred_region": "Sylhet",
+            "target_logit": -0.6749,
+            "target_logit_shift": 0.0203,
+            "target_prob": 0.08378,
+            "semantic_preservation": 0.9999,
+            "decoded_text": "আমি সারাদিন আপনার ভালোবাসা হতে চাই"
+          },
+          "2": {
+            "pred_region": "Sylhet",
+            "target_logit": -0.6635,
+            "target_logit_shift": 0.0317,
+            "target_prob": 0.08683,
+            "semantic_preservation": 0.9998,
+            "decoded_text": "আমি সারাদিন আপনার ভালোবাসা হতে চাই"
+          },
+          "3": {
+            "pred_region": "Sylhet",
+            "target_logit": -0.6602,
+            "target_logit_shift": 0.035,
+            "target_prob": 0.08425,
+            "semantic_preservation": 0.9996,
+            "decoded_text": "আমি সারাদিন আপনার ভালোবাসা হতে চাই"
+          }
+        }
+      },
+      {
+        "source_region": "Noakhali",
+        "target_region": "Mymensingh",
+        "steered_latents": [
+          996,
+          666,
+          177
+        ],
+        "source_text": "আই হারাজীবন আন্নের ভালোবাসা হাইতাম চাই",
+        "standard_bangla": "আমি সারা জীবন আপনার ভালবাসা পেতে চাই",
+        "by_alpha": {
+          "-2": {
+            "pred_region": "Sylhet",
+            "target_logit": 0.6546,
+            "target_logit_shift": 0.0798,
+            "target_prob": 0.30726,
+            "semantic_preservation": 0.9997,
+            "decoded_text": "আমি সারাদিন আপনার ভালোবাসা হতে চাই"
+          },
+          "0": {
+            "pred_region": "Sylhet",
+            "target_logit": 0.5748,
+            "target_logit_shift": 0.0,
+            "target_prob": 0.30333,
+            "semantic_preservation": 1.0,
+            "decoded_text": "আমি সারাদিন আপনার ভালোবাসা হতে চাই"
+          },
+          "1": {
+            "pred_region": "Sylhet",
+            "target_logit": 0.5899,
+            "target_logit_shift": 0.0151,
+            "target_prob": 0.30296,
+            "semantic_preservation": 0.9999,
+            "decoded_text": "আমি সারাদিন আপনার ভালোবাসা হতে চাই"
+          },
+          "2": {
+            "pred_region": "Sylhet",
+            "target_logit": 0.6369,
+            "target_logit_shift": 0.0621,
+            "target_prob": 0.30722,
+            "semantic_preservation": 0.9997,
+            "decoded_text": "আমি সারাদিন আপনার ভালোবাসা হতে চাই"
+          },
+          "3": {
+            "pred_region": "Sylhet",
+            "target_logit": 0.6543,
+            "target_logit_shift": 0.0795,
+            "target_prob": 0.30925,
+            "semantic_preservation": 0.9994,
+            "decoded_text": "আমি সারাদিন আপনার ভালোবাসা হতে চাই"
+          }
+        }
+      },
+      {
+        "source_region": "Noakhali",
+        "target_region": "Sylhet",
+        "steered_latents": [
+          1771,
+          888,
+          1239
+        ],
+        "source_text": "আই হারাজীবন আন্নের ভালোবাসা হাইতাম চাই",
+        "standard_bangla": "আমি সারা জীবন আপনার ভালবাসা পেতে চাই",
+        "by_alpha": {
+          "-2": {
+            "pred_region": "Sylhet",
+            "target_logit": 0.8262,
+            "target_logit_shift": 0.0569,
+            "target_prob": 0.36762,
+            "semantic_preservation": 0.9995,
+            "decoded_text": "আমি সারাদিন আপনার ভালোবাসা হতে চাই"
+          },
+          "0": {
+            "pred_region": "Sylhet",
+            "target_logit": 0.7693,
+            "target_logit_shift": 0.0,
+            "target_prob": 0.36845,
+            "semantic_preservation": 1.0,
+            "decoded_text": "আমি সারাদিন আপনার ভালোবাসা হতে চাই"
+          },
+          "1": {
+            "pred_region": "Sylhet",
+            "target_logit": 0.8433,
+            "target_logit_shift": 0.074,
+            "target_prob": 0.37609,
+            "semantic_preservation": 0.9999,
+            "decoded_text": "আমি সারাদিন আপনার ভালোবাসা হতে চাই"
+          },
+          "2": {
+            "pred_region": "Sylhet",
+            "target_logit": 0.8245,
+            "target_logit_shift": 0.0552,
+            "target_prob": 0.38162,
+            "semantic_preservation": 0.9995,
+            "decoded_text": "আমি সারাদিন আপনার ভালোবাসা হতে চাই"
+          },
+          "3": {
+            "pred_region": "Sylhet",
+            "target_logit": 0.8356,
+            "target_logit_shift": 0.0663,
+            "target_prob": 0.38309,
+            "semantic_preservation": 0.9989,
+            "decoded_text": "আমি সারাদিন আপনার ভালোবাসা হতে চাই"
+          }
+        }
+      },
+      {
+        "source_region": "Noakhali",
+        "target_region": "Barishal",
+        "steered_latents": [
+          909,
+          959,
+          694
+        ],
+        "source_text": "তোর মতো মাইনসেরা জীবনও ভালা ওইতো নো",
+        "standard_bangla": "তোমার মত মানুষেরা কখনো ঠিক হবে না",
+        "by_alpha": {
+          "-2": {
+            "pred_region": "Sylhet",
+            "target_logit": -0.5754,
+            "target_logit_shift": -0.0036,
+            "target_prob": 0.16807,
+            "semantic_preservation": 0.9997,
+            "decoded_text": "তোর মতো মানুষের জীবনে ভালো হবে না"
+          },
+          "0": {
+            "pred_region": "Sylhet",
+            "target_logit": -0.5718,
+            "target_logit_shift": 0.0,
+            "target_prob": 0.16937,
+            "semantic_preservation": 1.0,
+            "decoded_text": "তোর মতো মানুষের জীবনে ভালো হবে না"
+          },
+          "1": {
+            "pred_region": "Sylhet",
+            "target_logit": -0.5852,
+            "target_logit_shift": -0.0134,
+            "target_prob": 0.16949,
+            "semantic_preservation": 0.9999,
+            "decoded_text": "তোর মতো মানুষের জীবনে ভালো হবে না"
+          },
+          "2": {
+            "pred_region": "Sylhet",
+            "target_logit": -0.5173,
+            "target_logit_shift": 0.0545,
+            "target_prob": 0.17475,
+            "semantic_preservation": 0.9997,
+            "decoded_text": "তোর মতো মানুষের জীবনে ভালো হবে না"
+          },
+          "3": {
+            "pred_region": "Sylhet",
+            "target_logit": -0.525,
+            "target_logit_shift": 0.0469,
+            "target_prob": 0.1783,
+            "semantic_preservation": 0.9993,
+            "decoded_text": "তোর মতো মানুষের জীবনে ভালো হবে না"
+          }
+        }
+      }
+    ]
+  },
+  "gates": {
+    "explained_variance_ge_070": true,
+    "dead_latent_pct_le_25": true,
+    "unit_norm_decoder": true,
+    "topk_sparsity_valid": true,
+    "finite_json": true,
+    "zero_fabricated_metrics": true,
+    "all_passed": true
+  },
+  "elapsed_s": 469.439
+}

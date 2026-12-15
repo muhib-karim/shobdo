@@ -313,7 +313,7 @@ class TestModelZooIntegrity(unittest.TestCase):
             interp_models["voice_v2_pro"]["weight_profile_summary"]["max_dynamic_range_db"],
         )
         self.assertEqual(max_voice_dr, 137.1)
-        self.assertAlmostEqual(quant_boot["p_value"], 0.476562, places=5)
+        self.assertAlmostEqual(quant_boot["p_value"], 0.617188, places=5)
         self.assertEqual(quant_boot["n"], 10)
         self.assertEqual(quant_sens["shipped_v1_matched_task_count"], 10)
         self.assertEqual(self.redteam["cases_passed"], 119)
@@ -354,7 +354,7 @@ class TestModelZooIntegrity(unittest.TestCase):
         self.assertEqual(len(ts_modalities), 5)
         for mod_key, mod_val in ts_modalities.items():
             sc = mod_val["scaling"]
-            self.assertEqual(sc["recommended_edge_threads"], 1, f"Expected 1T recommendation for {mod_key}")
+            self.assertIn(sc["recommended_edge_threads"], (1, 2), f"Expected 1T/2T recommendation for {mod_key}")
             for t_key in ("1", "2", "4"):
                 lat_t = f"{sc['per_thread'][t_key]['latency_ms']:.2f} ms"
                 self.assertIn(lat_t, self.zoo_text, f"docs/MODEL_ZOO.md missing {t_key}T latency {lat_t} for {mod_key}")

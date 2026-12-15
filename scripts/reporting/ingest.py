@@ -51,6 +51,9 @@ def load_unified_telemetry(repo_root: Path) -> dict[str, Any]:
         ("redteam_audit", "redteam_audit_v1.json"),
         ("live_showcase", "live_showcase_v1.json"),
         ("bench_v2", "bench_v2.json"),
+        ("sae_interp_v1", "sae_interp_v1.json"),
+        ("multimodal_robustness_v1", "multimodal_robustness_v1.json"),
+        ("pulse_v1", "pulse_v1.json"),
     ):
         extra = _read_json(tdir / fname)
         if extra:

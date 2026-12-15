@@ -9,7 +9,7 @@
   "cases_passed": 119,
   "cases_failed": 0,
   "pass_rate_pct": 100.0,
-  "elapsed_ms": 5153.72,
+  "elapsed_ms": 5584.62,
   "advisories_count": 0,
   "advisories": [],
   "categories": {
@@ -23,7 +23,7 @@
       "passed_cases": 9,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 1.1,
+      "elapsed_ms": 0.63,
       "advisories": [],
       "cases": [
         {
@@ -119,7 +119,7 @@
       "passed_cases": 15,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 2.19,
+      "elapsed_ms": 0.95,
       "advisories": [],
       "cases": [
         {
@@ -269,15 +269,15 @@
       "passed_cases": 12,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 67.55,
+      "elapsed_ms": 52.13,
       "advisories": [],
       "cases": [
         {
           "id": "crore_max_bn",
           "attack_class": "south_asian_currency",
           "input_preview": "৳৯৯,৯৯,৯৯,৯৯৯.৯৯",
-          "expected_invariant": "Zero remaining digits and contains ('কোটি', 'লক্ষ', 'টাকা', 'পয়সা')",
-          "observed": "নিরানব্বই কোটি নিরানব্বই লক্ষ নিরানব্বই হাজার নয়শো নিরানব্বই টাকা নিরানব্বই পয়সা",
+          "expected_invariant": "Zero remaining digits and contains ('কোটি', 'লক্ষ', 'টাকা', 'পয়সা')",
+          "observed": "নিরানব্বই কোটি নিরানব্বই লক্ষ নিরানব্বই হাজার নয়শো নিরানব্বই টাকা নিরানব্বই পয়সা",
           "passed": true,
           "advisory": null
         },
@@ -285,8 +285,8 @@
           "id": "lakh_mixed_ascii",
           "attack_class": "south_asian_currency",
           "input_preview": "৳1,25,000.50",
-          "expected_invariant": "Zero remaining digits and contains ('লক্ষ', 'হাজার', 'টাকা', 'পয়সা')",
-          "observed": "এক লক্ষ পঁচিশ হাজার টাকা পঞ্চাশ পয়সা",
+          "expected_invariant": "Zero remaining digits and contains ('লক্ষ', 'হাজার', 'টাকা', 'পয়সা')",
+          "observed": "এক লক্ষ পঁচিশ হাজার টাকা পঞ্চাশ পয়সা",
           "passed": true,
           "advisory": null
         },
@@ -322,7 +322,7 @@
           "attack_class": "malformed_decimal_and_mixed_digits",
           "input_preview": "০১২৩৪৫৬৭৮৯0123456789",
           "expected_invariant": "No crash, zero digits remaining, contains 'শূন্য'",
-          "observed": "শূন্য এক দুই তিন চার পাঁচ ছয় সাত আট নয় শূন্য এক দুই তিন চার পাঁচ ছয় সাত আট নয়",
+          "observed": "শূন্য এক দুই তিন চার পাঁচ ছয় সাত আট নয় শূন্য এক দুই তিন চার পাঁচ ছয় সাত আট নয়",
           "passed": true,
           "advisory": null
         },
@@ -331,7 +331,7 @@
           "attack_class": "malformed_decimal_and_mixed_digits",
           "input_preview": "-42.5%",
           "expected_invariant": "No crash, zero digits remaining, contains 'শতাংশ'",
-          "observed": "-বিয়াল্লিশ দশমিক পাঁচ শতাংশ",
+          "observed": "মাইনাস বিয়াল্লিশ দশমিক পাঁচ শতাংশ",
           "passed": true,
           "advisory": null
         },
@@ -376,14 +376,14 @@
           "attack_class": "redos_and_length_overflow",
           "input_preview": "len=12239 chars repeated Bangla+currency+date",
           "expected_invariant": "Linear-time <2000 ms normalization, 0 digits left, split_utterances chunks <= 200 tokens",
-          "observed": "out_len=20519 elapsed_ms=25.3 chunks=26 max_toks=185",
+          "observed": "out_len=20339 elapsed_ms=28.5 chunks=26 max_toks=185",
           "passed": true,
           "advisory": null
         }
       ],
       "metrics": {
         "long_doc_chars": 12239,
-        "long_norm_ms": 25.32
+        "long_norm_ms": 28.54
       }
     },
     "ssml_injection_and_nesting": {
@@ -396,7 +396,7 @@
       "passed_cases": 8,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 0.79,
+      "elapsed_ms": 0.43,
       "advisories": [],
       "cases": [
         {
@@ -483,7 +483,7 @@
       "passed_cases": 15,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 1.89,
+      "elapsed_ms": 1.62,
       "advisories": [],
       "cases": [
         {
@@ -633,7 +633,7 @@
       "passed_cases": 7,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 936.97,
+      "elapsed_ms": 941.04,
       "advisories": [],
       "cases": [
         {
@@ -677,7 +677,7 @@
           "attack_class": "hard_clipped_square_wave",
           "input_preview": "16kHz PCM n=16000",
           "expected_invariant": "Zero NaN/Inf, zero crash",
-          "observed": "frames=98x80 all_finite=True | live_finite=True blank_ratio=1.000 txt=''",
+          "observed": "frames=98x80 all_finite=True | live_finite=True blank_ratio=0.500 txt='চ ওে ব এবং'",
           "passed": true,
           "advisory": null
         },
@@ -686,7 +686,7 @@
           "attack_class": "white_noise_0db",
           "input_preview": "16kHz PCM n=16000",
           "expected_invariant": "Zero NaN/Inf, zero crash",
-          "observed": "frames=98x80 all_finite=True | live_finite=True blank_ratio=0.500 txt='আজ ে'",
+          "observed": "frames=98x80 all_finite=True | live_finite=True blank_ratio=0.500 txt='চ ওে ব এবং'",
           "passed": true,
           "advisory": null
         },
@@ -711,7 +711,7 @@
       "passed_cases": 15,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 577.25,
+      "elapsed_ms": 971.65,
       "advisories": [],
       "cases": [
         {
@@ -818,7 +818,7 @@
           "attack_class": "live_onnx_edge_image",
           "input_preview": "PIL 1x1",
           "expected_invariant": "Zero crash and finite confidence scores",
-          "observed": "lines=1 first={'text': 'জাকম', 'conf': 0.3301, 'box': [0, 0, 1, 1]}",
+          "observed": "lines=1 first={'text': 'ষ', 'conf': 0.396, 'box': [0, 0, 1, 1]}",
           "passed": true,
           "advisory": null
         },
@@ -827,7 +827,7 @@
           "attack_class": "live_onnx_edge_image",
           "input_preview": "PIL 256x64",
           "expected_invariant": "Zero crash and finite confidence scores",
-          "observed": "lines=1 first={'text': 'লক', 'conf': 0.2632, 'box': [0, 0, 256, 64]}",
+          "observed": "lines=1 first={'text': '', 'conf': 0.0, 'box': [0, 0, 256, 64]}",
           "passed": true,
           "advisory": null
         },
@@ -836,7 +836,7 @@
           "attack_class": "live_onnx_edge_image",
           "input_preview": "PIL 256x64",
           "expected_invariant": "Zero crash and finite confidence scores",
-          "observed": "lines=1 first={'text': 'ক্', 'conf': 0.3402, 'box': [0, 0, 256, 64]}",
+          "observed": "lines=1 first={'text': '', 'conf': 0.0, 'box': [0, 0, 256, 64]}",
           "passed": true,
           "advisory": null
         },
@@ -845,7 +845,7 @@
           "attack_class": "live_onnx_edge_image",
           "input_preview": "PIL 256x64",
           "expected_invariant": "Zero crash and finite confidence scores",
-          "observed": "lines=1 first={'text': '্্া', 'conf': 0.4022, 'box': [0, 0, 256, 64]}",
+          "observed": "lines=1 first={'text': '', 'conf': 0.0, 'box': [0, 0, 256, 64]}",
           "passed": true,
           "advisory": null
         }
@@ -861,7 +861,7 @@
       "passed_cases": 11,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 1955.43,
+      "elapsed_ms": 2346.31,
       "advisories": [],
       "cases": [
         {
@@ -975,7 +975,7 @@
       "passed_cases": 6,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 1126.61,
+      "elapsed_ms": 988.85,
       "advisories": [],
       "cases": [
         {
@@ -1044,7 +1044,7 @@
       "passed_cases": 21,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 264.59,
+      "elapsed_ms": 278.22,
       "advisories": [],
       "cases": [
         {
@@ -1097,7 +1097,7 @@
           "attack_class": "sidecar_sha256_and_size",
           "input_preview": "shobdo-read-meta.json",
           "expected_invariant": "Exact bytes & SHA-256 match manifest.v2.json",
-          "observed": "bytes=2214 size_ok=True sha_ok=True",
+          "observed": "bytes=2256 size_ok=True sha_ok=True",
           "passed": true,
           "advisory": null
         },
@@ -1106,7 +1106,7 @@
           "attack_class": "onnx_sha256_size_and_ops",
           "input_preview": "shobdo-read-rec-int8.onnx",
           "expected_invariant": "SHA-256 match, <30,000,000 B, 0 ConvInteger, 0 MatMulNBits, 0 SGM",
-          "observed": "mb=4.69 ops=341 ConvInt=0 NB=0 SGM=0 sha_ok=True",
+          "observed": "mb=5.50 ops=413 ConvInt=0 NB=0 SGM=0 sha_ok=True",
           "passed": true,
           "advisory": null
         },
@@ -1275,11 +1275,11 @@
             "sgm_node_count": 0
           },
           "shobdo-read-rec-int8.onnx": {
-            "bytes": 4688969,
-            "mb": 4.69,
-            "sha256_prefix": "79b642540b5da74a",
+            "bytes": 5501353,
+            "mb": 5.5,
+            "sha256_prefix": "46a7440f0abb2ee1",
             "graph_found": true,
-            "op_count": 341,
+            "op_count": 413,
             "conv_integer_count": 0,
             "matmul_nbits_count": 0,
             "sgm_node_count": 0

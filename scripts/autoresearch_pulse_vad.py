@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 from collections.abc import Sequence
 import gc
+import importlib.util
 import json
 import math
 from pathlib import Path
@@ -1035,8 +1036,20 @@ def _build_frame_targets_np(clean_wav: Any, *, sample_rate: int = 16000, frame_m
     return speech, endpoint
 
 
+def _ensure_pulse_packages() -> None:
+    """Fail-fast ensure ONNX export & clean-room dataset packages are installed before training."""
+    required = ("onnx", "onnxruntime", "soundfile", "datasets")
+    missing = [pkg for pkg in required if importlib.util.find_spec(pkg) is None]
+    if missing:
+        print(f"[pulse-v1] Installing missing packages: {missing}", flush=True)
+        subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", *missing])
+    import onnx  # noqa: F401
+    import onnxruntime  # noqa: F401
+
+
 def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
     """Train Shobdo Pulse v1.0 on GPU, export <500 KB INT8 ONNX, benchmark 5 SNRs, write artifacts."""
+    _ensure_pulse_packages()
     import copy
     import numpy as np
     import torch

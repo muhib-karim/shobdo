@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 27,
+  "total_experiments": 28,
   "status_counts": {
-    "KEEP": 13,
+    "KEEP": 14,
     "BASELINE": 2,
     "DISCARD": 12,
     "CRASH": 0
@@ -34,25 +34,25 @@
     },
     "read": {
       "track": "read",
-      "total": 5,
+      "total": 6,
       "counts": {
-        "KEEP": 4,
+        "KEEP": 5,
         "BASELINE": 0,
         "DISCARD": 1,
         "CRASH": 0
       },
       "best": {
-        "exp_id": "EXP-READ-005",
+        "exp_id": "EXP-READ-006",
         "track": "read",
-        "commit": "a544cf0",
-        "gpu": "NVIDIA L4",
-        "budget_s": 4492.8,
+        "commit": "f9d5d5e",
+        "gpu": "Tesla T4",
+        "budget_s": 9433.3,
         "primary_metric": "printed_int8_cer_pct",
-        "primary_val": 1.87,
-        "secondary_summary": "ui_cer=1.57%(exact=75.33%);syntest_cer=3.47%(exact=82.50%);bn_htrd_int8=16.02%(-3.87pp_vs_tess_60.48%);wild_cam=3.96%(-3.37pp_vs_tess_21.69%,exact=52.0%);int8_delta=0.00%;page_ms=131.10",
-        "onnx_mb": 6.19,
+        "primary_val": 1.81,
+        "secondary_summary": "ui_cer=1.58%;syntest_cer=2.10%;bn_htrd_int8=6.86%;wild_cam=3.23%;page_ms=162.77",
+        "onnx_mb": 7.01,
         "status": "KEEP",
-        "description": "Read v2.2 NVIDIA L4 Conjunct Frontier (6.19MB, 0 SGM, 0 ConvInteger, 22k-step 3-stage curriculum + Bengali U+09CD 2x conjunct oversampling 3414->6178 HTRD lines + enhanced Wild-Document JPEG/perspective aug + Tail SWA k=6): shattered all 5 OCR benchmarks simultaneously with 0.00pp INT8 drift on Printed (1.87% vs 2.02%) and SynTest (3.47% vs 4.14%), UI 1.57% (vs 1.75%), Wild Camera 3.96% (-3.37pp / -46% rel vs 7.33%, -17.73pp vs Tesseract 21.69%), and real handwritten BN-HTRd 16.02% (-3.87pp vs 19.89%, -44.46pp vs Tesseract 60.48%) at 131.10ms/10-line page (-23.5ms)"
+        "description": "Read v2.3 H100/A100 Frontier (EXP-READ-006): 3-GlobalBlock SVTR-LCNet (~7.01MB <= 8.5MB, 0 SGM, 0 ConvInteger) + max_w=640 (T=160) + dropout=0.10 + SGM label_smoothing=0.05 + Full CC-BY-4.0 Mendeley BN-HTRd GT-boxed lines (0 leakage vs 75 Reza2kn pages) + uncapped syn_train=27007 + scrubbed BanglaPR/BanglaGEC prose + handwriting elastic/ink/cutout aug + >=8px right margin + parallel PIL prefetch + view-consistency CTC KL (0.05) + 34k 3-stage curriculum (14k/12k/8k, bs=64, bf16, EMA 0.997, Tail SWA k=8)"
       }
     },
     "sense": {
@@ -453,6 +453,19 @@
       "onnx_mb": 24.63,
       "status": "KEEP",
       "description": "Ear v1.4 + 1,290.9KB (1.32MB) scaled Modified Kneser-Ney 3-gram LM v2 (shobdo-ear-kn3-lm.json.gz, 556,278 clean-room Bangla sentences from BanglaPRCorpus+BanglaGEC+SUBAK.KO+IndicTTS+BanglaTLit+Vashantor+60k Sangraha CC-BY-4.0, 50,001 uni / 80,000 bi / 45,500 tri / 11,218 char-4g, 0 leakage after scrubbing 17,649 exact + 11,299 MinHash near-dups, lw=0.20 wb=0.15 cw=0.0): beat EXP-EAR-009 on ALL 6 CER/WER metrics across all 3 held-out splits at <0.76ms/utt: SUBAK.KO 6.40%->6.38% CER (6.35% opt) / 16.95%->16.90% WER (p=0.001), IndicTTS 6.22%->6.19% CER (p=0.001) / 34.09%->33.92% WER (p=0.004), and zero-shot FLEURS-bn 30.73%->30.63% CER (p=0.049) / 61.35%->60.95% WER (-1.58pp, p=0.001)"
+    },
+    {
+      "exp_id": "EXP-READ-006",
+      "track": "read",
+      "commit": "f9d5d5e",
+      "gpu": "Tesla T4",
+      "budget_s": 9433.3,
+      "primary_metric": "printed_int8_cer_pct",
+      "primary_val": 1.81,
+      "secondary_summary": "ui_cer=1.58%;syntest_cer=2.10%;bn_htrd_int8=6.86%;wild_cam=3.23%;page_ms=162.77",
+      "onnx_mb": 7.01,
+      "status": "KEEP",
+      "description": "Read v2.3 H100/A100 Frontier (EXP-READ-006): 3-GlobalBlock SVTR-LCNet (~7.01MB <= 8.5MB, 0 SGM, 0 ConvInteger) + max_w=640 (T=160) + dropout=0.10 + SGM label_smoothing=0.05 + Full CC-BY-4.0 Mendeley BN-HTRd GT-boxed lines (0 leakage vs 75 Reza2kn pages) + uncapped syn_train=27007 + scrubbed BanglaPR/BanglaGEC prose + handwriting elastic/ink/cutout aug + >=8px right margin + parallel PIL prefetch + view-consistency CTC KL (0.05) + 34k 3-stage curriculum (14k/12k/8k, bs=64, bf16, EMA 0.997, Tail SWA k=8)"
     }
   ]
 }

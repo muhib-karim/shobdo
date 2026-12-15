@@ -278,10 +278,10 @@ class TestSotaBaselinesV2Upgrades(unittest.TestCase):
     def test_read_eval_reads_live_shipped_meta_v22_and_v23_dynamically(self) -> None:
         # 1. Live shipped repo meta (`web/models/shobdo-read-meta.json` is currently v2.2 / EXP-READ-005)
         shipped_meta = sota.load_shipped_read_meta(REPO_ROOT / "web" / "models")
-        self.assertEqual(shipped_meta["revision"], "v2.2")
-        self.assertEqual(shipped_meta["experiment_id"], "EXP-READ-005")
-        self.assertAlmostEqual(shipped_meta["disk_mb"], 6.19, places=2)
-        self.assertIn("v2.2", shipped_meta["display_label"])
+        self.assertEqual(shipped_meta["revision"], "v2.3")
+        self.assertEqual(shipped_meta["experiment_id"], "EXP-READ-006")
+        self.assertAlmostEqual(shipped_meta["disk_mb"], 7.01, places=2)
+        self.assertIn("v2.3", shipped_meta["display_label"])
 
         # 2. Simulated v2.3 upgrade in a temp models dir propagates dynamically without code edits
         with tempfile.TemporaryDirectory() as tmp:

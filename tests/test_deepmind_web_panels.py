@@ -419,7 +419,7 @@ if (!snrMeta || snrMeta.rowCount < 3) throw new Error('Expected >=3 SNR rows');
 const ocrMeta = renderSotaParetoTable(host, sota, 'ocr');
 const ocrTxt = host.textContent;
 assertCleanText('SotaOCR', ocrTxt);
-for (const tok of ['Shobdo Read v2.1', 'Tesseract 5', 'EasyOCR', '6.19 MB', '18.5 ms/line', 'Dominated by Shobdo', 'p = ']) {{
+for (const tok of ['Shobdo Read v2.1', 'Tesseract 5', 'EasyOCR', '7.01 MB', '18.5 ms/line', 'Dominated by Shobdo', 'p = ']) {{
   if (!ocrTxt.includes(tok)) throw new Error('OCR SOTA table missing token: ' + tok);
 }}
 if (!ocrMeta || ocrMeta.splitsRendered.length !== 3) throw new Error('Expected 3 OCR splits');

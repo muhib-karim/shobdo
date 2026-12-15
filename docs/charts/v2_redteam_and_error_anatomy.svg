@@ -73,7 +73,7 @@
   <circle cx="1026.0" cy="27.5" r="5.2" fill="#34D399" opacity="0.22"/>
   <circle cx="1026.0" cy="27.5" r="2.8" fill="#34D399"/>
   <text x="1099.0" y="31.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" font-weight="700" fill="#6EE7B7">LIVE ONNX | 100% PASS</text>
-  <text x="24.0" y="52.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#94A3B8">100% live committed telemetry: 10/10 adversarial categories (5.15s ONNX), 4-modality error collapse, and &lt;30.0 MB edge shard envelope</text>
+  <text x="24.0" y="52.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#94A3B8">100% live committed telemetry: 10/10 adversarial categories (5.58s ONNX), 4-modality error collapse, and &lt;30.0 MB edge shard envelope</text>
   <rect x="24.0" y="62.0" width="279.0" height="24.0" rx="12" fill="#0C1425" opacity="0.94"/>
   <rect x="24.0" y="62.0" width="279.0" height="24.0" rx="12" fill="#10B981" opacity="0.17"/>
   <rect x="24.0" y="62.0" width="279.0" height="24.0" rx="12" fill="none" stroke="#34D399" stroke-width="1" opacity="0.80"/>
@@ -106,7 +106,7 @@
   <rect x="470.0" y="107.0" width="108.0" height="20.0" rx="10" fill="#10B981" opacity="0.18"/>
   <rect x="470.0" y="107.0" width="108.0" height="20.0" rx="10" fill="none" stroke="#34D399" stroke-width="1" opacity="0.80"/>
   <text x="524.0" y="120.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" font-weight="700" fill="#6EE7B7">119/119 (100%)</text>
-  <text x="36.0" y="135.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9.2" fill="#94A3B8">redteam_audit_v1.json | 4 live ONNX + 6 core guardrail suites | 5.15s total</text>
+  <text x="36.0" y="135.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9.2" fill="#94A3B8">redteam_audit_v1.json | 4 live ONNX + 6 core guardrail suites | 5.58s total</text>
   <rect x="32.0" y="147.0" width="550.0" height="24.0" rx="6" fill="#0C1425" stroke="#243452" stroke-width="0.75"/>
   <text x="41.0" y="162.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.4" font-weight="700" fill="#64748B">01</text>
   <text x="59.0" y="162.6" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" font-weight="600" fill="#F8FAFC">Unicode NFC, Nukta &amp; ZWNJ/ZWJ Spoofing</text>
@@ -342,11 +342,11 @@
   <rect x="623.0" y="264.5" width="3.0" height="22.0" rx="1.5" fill="#60A5FA"/>
   <text x="632.0" y="273.5" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.5" font-weight="700" fill="#F8FAFC">Read Wild Camera</text>
   <text x="632.0" y="285.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" fill="#94A3B8">Tesseract -&gt; INT8 CER</text>
-  <rect x="770.0" y="265.0" width="85.5" height="8.5" rx="2.8" fill="url(#rtGradSlate)" stroke="#64748B" stroke-width="0.6"/>
-  <text x="861.0" y="272.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.5" fill="#94A3B8">21.69%</text>
-  <rect x="770.0" y="276.5" width="15.6" height="9.5" rx="3" fill="url(#rtGradBlue)"/>
-  <line x1="772.0" y1="277.8" x2="783.6" y2="277.8" stroke="#FFFFFF" stroke-width="0.65" opacity="0.22"/>
-  <text x="791.1" y="284.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9.1" font-weight="700" fill="#F8FAFC">3.96%</text>
+  <rect x="770.0" y="265.0" width="69.6" height="8.5" rx="2.8" fill="url(#rtGradSlate)" stroke="#64748B" stroke-width="0.6"/>
+  <text x="845.1" y="272.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.5" fill="#94A3B8">17.65%</text>
+  <rect x="770.0" y="276.5" width="12.7" height="9.5" rx="3" fill="url(#rtGradBlue)"/>
+  <line x1="772.0" y1="277.8" x2="780.7" y2="277.8" stroke="#FFFFFF" stroke-width="0.65" opacity="0.22"/>
+  <text x="788.2" y="284.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9.1" font-weight="700" fill="#F8FAFC">3.23%</text>
   <rect x="1112.0" y="265.5" width="50.0" height="20.0" rx="10" fill="#0C1425" opacity="0.94"/>
   <rect x="1112.0" y="265.5" width="50.0" height="20.0" rx="10" fill="#10B981" opacity="0.22"/>
   <rect x="1112.0" y="265.5" width="50.0" height="20.0" rx="10" fill="none" stroke="#34D399" stroke-width="1" opacity="0.80"/>
@@ -360,13 +360,13 @@
   <text x="632.0" y="322.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" fill="#94A3B8">Tesseract -&gt; INT8 CER</text>
   <rect x="770.0" y="302.0" width="238.5" height="8.5" rx="2.8" fill="url(#rtGradSlate)" stroke="#64748B" stroke-width="0.6"/>
   <text x="1014.0" y="309.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.5" fill="#94A3B8">60.48%</text>
-  <rect x="770.0" y="313.5" width="63.2" height="9.5" rx="3" fill="url(#rtGradBlue)"/>
-  <line x1="772.0" y1="314.8" x2="831.2" y2="314.8" stroke="#FFFFFF" stroke-width="0.65" opacity="0.22"/>
-  <text x="838.7" y="321.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9.1" font-weight="700" fill="#F8FAFC">16.02%</text>
+  <rect x="770.0" y="313.5" width="27.0" height="9.5" rx="3" fill="url(#rtGradBlue)"/>
+  <line x1="772.0" y1="314.8" x2="795.0" y2="314.8" stroke="#FFFFFF" stroke-width="0.65" opacity="0.22"/>
+  <text x="802.5" y="321.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9.1" font-weight="700" fill="#F8FAFC">6.86%</text>
   <rect x="1112.0" y="302.5" width="50.0" height="20.0" rx="10" fill="#0C1425" opacity="0.94"/>
   <rect x="1112.0" y="302.5" width="50.0" height="20.0" rx="10" fill="#10B981" opacity="0.22"/>
   <rect x="1112.0" y="302.5" width="50.0" height="20.0" rx="10" fill="none" stroke="#34D399" stroke-width="1" opacity="0.80"/>
-  <text x="1137.0" y="316.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9" font-weight="700" fill="#6EE7B7">-74%</text>
+  <text x="1137.0" y="316.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9" font-weight="700" fill="#6EE7B7">-89%</text>
   <rect x="618.0" y="333.0" width="550.0" height="33.0" rx="6.5" fill="#0F182C" stroke="#243452" stroke-width="0.75"/>
   <line x1="848.9" y1="335.0" x2="848.9" y2="364.0" stroke="#1B2942" stroke-width="0.65" opacity="0.55"/>
   <line x1="927.7" y1="335.0" x2="927.7" y2="364.0" stroke="#1B2942" stroke-width="0.65" opacity="0.55"/>
@@ -410,7 +410,7 @@
   <rect x="812.0" y="454.5" width="352.0" height="20.0" rx="10" fill="#0C1425" opacity="0.94"/>
   <rect x="812.0" y="454.5" width="352.0" height="20.0" rx="10" fill="#3B82F6" opacity="0.18"/>
   <rect x="812.0" y="454.5" width="352.0" height="20.0" rx="10" fill="none" stroke="#60A5FA" stroke-width="1" opacity="0.80"/>
-  <text x="988.0" y="468.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.5" font-weight="700" fill="#93C5FD">9 ONNX (139.33 MB) + LM (259.3 KB) | Max 26.97 MB</text>
+  <text x="988.0" y="468.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.5" font-weight="700" fill="#93C5FD">9 ONNX (140.14 MB) + LM (259.3 KB) | Max 26.97 MB</text>
   <line x1="600.0" y1="482.0" x2="600.0" y2="630.5" stroke="#243452" stroke-width="1" opacity="0.55"/>
   <text x="230.0" y="484.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="7.8" fill="#64748B">0 MB</text>
   <text x="310.0" y="484.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="7.8" fill="#64748B">10</text>
@@ -499,10 +499,10 @@
   <rect x="812.0" y="555.2" width="252.0" height="10.0" rx="4" fill="#17243D"/>
   <line x1="892.0" y1="555.2" x2="892.0" y2="565.2" stroke="#243452" stroke-width="0.7" opacity="0.60"/>
   <line x1="972.0" y1="555.2" x2="972.0" y2="565.2" stroke="#243452" stroke-width="0.7" opacity="0.60"/>
-  <rect x="812.0" y="555.2" width="37.5" height="10.0" rx="4" fill="url(#rtGradBlue)"/>
-  <line x1="814.5" y1="556.5" x2="847.0" y2="556.5" stroke="#FFFFFF" stroke-width="0.65" opacity="0.22"/>
-  <text x="1126.0" y="563.8" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9.3" font-weight="700" fill="#F8FAFC">4.69 MB</text>
-  <text x="1160.0" y="563.6" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" fill="#94A3B8">16%</text>
+  <rect x="812.0" y="555.2" width="44.0" height="10.0" rx="4" fill="url(#rtGradBlue)"/>
+  <line x1="814.5" y1="556.5" x2="853.5" y2="556.5" stroke="#FFFFFF" stroke-width="0.65" opacity="0.22"/>
+  <text x="1126.0" y="563.8" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9.3" font-weight="700" fill="#F8FAFC">5.50 MB</text>
+  <text x="1160.0" y="563.6" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" fill="#94A3B8">18%</text>
   <rect x="616.0" y="576.5" width="550.0" height="24.5" rx="5.5" fill="#0C1425" stroke="#243452" stroke-width="0.75"/>
   <circle cx="627.0" cy="588.8" r="3.6" fill="#60A5FA"/>
   <text x="637.0" y="592.1" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.9" font-weight="600" fill="#CBD5E1">shobdo-read-det-int8.onnx</text>

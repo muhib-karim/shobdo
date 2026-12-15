@@ -107,5 +107,15 @@ console.log(JSON.stringify({ ok: true, bargeEvents, summaryText: summary.summary
         self.assertEqual(parsed["bargeEvents"], 1)
 
 
+    def test_live_v4_chart_svgs_have_no_queued_banner(self) -> None:
+        for fname in ("v2_sae_monosemantic_circuits.svg", "v2_duplex_and_snr_robustness.svg"):
+            p = REPO_ROOT / "docs" / "charts" / fname
+            self.assertTrue(p.is_file(), f"Missing live SVG {p}")
+            txt = p.read_text(encoding="utf-8")
+            ET.fromstring(txt)
+            self.assertNotIn("QUEUED", txt.upper(), f"Live SVG {fname} still shows QUEUED placeholder")
+            self.assertNotIn("\u2014", txt, f"Live SVG {fname} contains Unicode em-dash")
+
+
 if __name__ == "__main__":
     unittest.main()

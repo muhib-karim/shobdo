@@ -24,6 +24,6 @@
   <rect x="210" y="290" width="341.9" height="18" rx="4" fill="#0E6B50"/>
   <text x="559.9" y="303" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">23.31 MB</text>
   <text x="198" y="336" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Read OCR Total INT8</text>
-  <rect x="210" y="324" width="90.8" height="18" rx="4" fill="#1D4ED8"/>
-  <text x="308.8" y="337" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">6.19 MB</text>
+  <rect x="210" y="324" width="102.8" height="18" rx="4" fill="#1D4ED8"/>
+  <text x="320.8" y="337" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">7.01 MB</text>
 </svg>

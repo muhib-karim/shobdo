@@ -214,6 +214,12 @@ def _extract_sae_steering_summary(sae_data: dict[str, Any] | None) -> dict[str, 
     layers = sae_data.get("layers")
     if isinstance(layers, dict) and isinstance(layers.get("loop_2"), dict):
         candidate_dicts.append(layers["loop_2"])
+    mono = sae_data.get("monosemantic_dialects")
+    if isinstance(mono, dict) and isinstance(mono.get("summary"), dict):
+        candidate_dicts.append(mono["summary"])
+    cs = sae_data.get("causal_steering")
+    if isinstance(cs, dict) and isinstance(cs.get("summary"), dict):
+        candidate_dicts.append(cs["summary"])
 
     explained_var = _first_numeric(
         candidate_dicts,
@@ -230,18 +236,18 @@ def _extract_sae_steering_summary(sae_data: dict[str, Any] | None) -> dict[str, 
 
     dialect_f1 = _first_numeric(
         candidate_dicts,
-        ("monosemantic_dialect_f1", "dialect_f1", "mean_monosemantic_f1", "macro_f1", "mean_f1"),
+        ("monosemantic_dialect_f1", "dialect_f1", "mean_monosemantic_f1", "macro_f1", "mean_f1", "macro_best_f1"),
     )
     steering_shift = _first_numeric(
         candidate_dicts,
-        ("steering_shift", "causal_steering_shift", "mean_logit_shift", "logit_shift", "mean_steering_shift"),
+        ("steering_shift", "causal_steering_shift", "mean_logit_shift", "logit_shift", "mean_steering_shift", "positive_boost_logit_shift"),
     )
     steering_flip_rate = _first_numeric(
         candidate_dicts,
-        ("steering_flip_rate_pct", "causal_flip_rate_pct", "flip_rate_pct"),
+        ("steering_flip_rate_pct", "causal_flip_rate_pct", "flip_rate_pct", "positive_boost_flip_rate_pct"),
     )
     l0_sparsity = _first_numeric(candidate_dicts, ("l0_sparsity", "mean_l0", "l0"))
-    dead_feature_pct = _first_numeric(candidate_dicts, ("dead_feature_pct", "dead_latents_pct"))
+    dead_feature_pct = _first_numeric(candidate_dicts, ("dead_feature_pct", "dead_latents_pct", "dead_latent_pct"))
     dict_size_val = _first_numeric(candidate_dicts, ("dict_size", "n_features", "num_latents", "n_latents"))
 
     sae_gates = {

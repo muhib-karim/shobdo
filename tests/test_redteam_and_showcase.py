@@ -339,7 +339,7 @@ console.log('SSML_HARDENING_PARITY_OK:' + Object.keys(pyClamped).length + ':' + 
         det_info = inspect_onnx_file(REPO_ROOT / "web" / "models" / "shobdo-read-det-int8.onnx")
         rec_info = inspect_onnx_file(REPO_ROOT / "web" / "models" / "shobdo-read-rec-int8.onnx")
         self.assertEqual(det_info["op_count"], 105)
-        self.assertEqual(rec_info["op_count"], 341)
+        self.assertEqual(rec_info["op_count"], 413)
         self.assertEqual(det_info["conv_integer_count"], 0)
         self.assertEqual(rec_info["conv_integer_count"], 0)
         self.assertEqual(rec_info["sgm_node_count"], 0)
