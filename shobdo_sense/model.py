@@ -69,12 +69,15 @@ class SenseConfig:
 def _lin(i: int, o: int) -> nn.Linear: return nn.Linear(i, o, bias=False)
 def _pad_bias(mask: torch.Tensor) -> torch.Tensor: return (1.0 - mask[:, None, None, :]) * (-1e4)
 
-def _sdp(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, scale: float, bias: torch.Tensor | None = None, drop: nn.Module | None = None) -> torch.Tensor:
+def _sdp(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, scale: float, bias: torch.Tensor | None = None, drop: nn.Module | None = None, *, is_causal: bool = False) -> torch.Tensor:
     if torch.is_grad_enabled() and not torch.onnx.is_in_onnx_export():
-        attn_mask = None if bias is None else (bias if bias.dtype == q.dtype else bias.to(q.dtype))
+        attn_mask = None if (bias is None or is_causal) else (bias if bias.dtype == q.dtype else bias.to(q.dtype))
         dp = float(getattr(drop, "p", 0.0)) if (drop is not None and getattr(drop, "training", False)) else 0.0
-        return F.scaled_dot_product_attention(q, k, v, attn_mask=attn_mask, dropout_p=dp, scale=scale)
+        return F.scaled_dot_product_attention(q, k, v, attn_mask=attn_mask, dropout_p=dp, is_causal=bool(is_causal and attn_mask is None), scale=scale)
     s = torch.matmul(q, k.transpose(-2, -1)) * scale
+    if is_causal and bias is None:
+        t_len = q.shape[-2]
+        bias = torch.triu(torch.full((t_len, t_len), -1e4, device=s.device, dtype=s.dtype), diagonal=1)[None, None]
     a = torch.softmax(s if bias is None else s + bias, dim=-1)
     return torch.matmul(drop(a) if drop is not None else a, v)
 
@@ -243,10 +246,10 @@ class T5DecoderBlock(nn.Module):
         out = self.cross_o(self._merge(_sdp(self._split(self.cross_q(self.norm2(x))), ck, cv, self.scale, _pad_bias(src_mask), drop)))
         return x + (drop(out) if drop is not None else out)
 
-    def forward_train(self, x: torch.Tensor, enc_out: torch.Tensor, src_mask: torch.Tensor, causal_bias: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor) -> torch.Tensor:
+    def forward_train(self, x: torch.Tensor, enc_out: torch.Tensor, src_mask: torch.Tensor, causal_bias: torch.Tensor | None, cos: torch.Tensor, sin: torch.Tensor) -> torch.Tensor:
         h = self.norm1(x)
         q, k, v = apply_rope(self._split(self.self_q(h)), cos, sin), apply_rope(self._split(self.self_k(h)), cos, sin), self._split(self.self_v(h))
-        x = x + self.drop(self.self_o(self._merge(_sdp(q, k, v, self.scale, causal_bias, self.drop))))
+        x = x + self.drop(self.self_o(self._merge(_sdp(q, k, v, self.scale, causal_bias, self.drop, is_causal=(causal_bias is None)))))
         x = self._cross(x, *self.project_cross_kv(enc_out), src_mask, self.drop)
         h3 = self.norm3(x)
         # Compute GeGLU in float32 under AMP to prevent float16 overflow on sm_75 (T4)
@@ -310,7 +313,7 @@ class ShobdoSenseModel(nn.Module):
         else:
             enc_out, reg_logits, halt_logits = self.encoder(src_ids, src_feats, src_mask), None, None
         x, t = self.drop(self.tgt_emb(dec_in_ids)), dec_in_ids.shape[1]
-        causal = torch.triu(torch.full((t, t), -1e4, device=x.device, dtype=x.dtype), diagonal=1)[None, None]
+        causal = None if (torch.is_grad_enabled() and not torch.onnx.is_in_onnx_export()) else torch.triu(torch.full((t, t), -1e4, device=x.device, dtype=x.dtype), diagonal=1)[None, None]
         for blk in self.decoder_blocks: x = blk.forward_train(x, enc_out, src_mask, causal, self.dec_rope_cos, self.dec_rope_sin)
         logits = self.lm_head(self.dec_final_norm(x))
         return (logits, reg_logits, halt_logits) if return_aux else logits

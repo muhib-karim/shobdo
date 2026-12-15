@@ -200,7 +200,7 @@ def export_int8_onnx(model: ShobdoSenseModel, sp: spm.SentencePieceProcessor, ex
         "encoder_mb": round(es / 1e6, 2), "decoder_mb": round(ds / 1e6, 2), "total_mb": round((es + ds) / 1e6, 2),
     }
     if schema_ver == 2:
-        meta["version"] = "2.0"
+        meta["version"] = "2.3" if getattr(c, "use_region_cond", False) else "2.0"
     (export_dir / "shobdo-sense-meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     onnx_decode, parity, tot_ms, tot_tok = make_onnx_decoder(export_dir, c, sp, threads=1), [], 0.0, 0
     for mode, text in ((MODE_BN, "ami banglay gan gai"), (MODE_MIX, "kal amar office e meeting ache"), (MODE_DIALECT, "তোর নাম কিতা?"), (MODE_FIX, "আমি আজ সকালে বারি যাব।")):

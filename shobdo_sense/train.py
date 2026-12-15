@@ -234,7 +234,7 @@ def main() -> None:
                     bsz = s_ids.shape[0]; l1, l2 = l2_all[:bsz].float(), l2_all[bsz:].float()
                     valid = (labels != -100).reshape(-1)
                     lp1, lp2 = F.log_softmax(l1.reshape(-1, l1.size(-1))[valid], dim=-1), F.log_softmax(l2.reshape(-1, l2.size(-1))[valid], dim=-1)
-                    kl = 0.5 * (F.kl_div(lp1, lp2.exp(), reduction="batchmean") + F.kl_div(lp2, lp1.exp(), reduction="batchmean"))
+                    kl = 0.5 * (F.kl_div(lp1, lp2, log_target=True, reduction="batchmean") + F.kl_div(lp2, lp1, log_target=True, reduction="batchmean"))
                     base_loss = 0.5 * (ce(l1) + ce(l2)) + args.rdrop_alpha * min(1.0, (step - args.warmup + 1) / max(args.warmup, 1)) * kl
                     reg_lg = reg_all[:bsz].float() if reg_all is not None else None
                 else:
@@ -261,6 +261,8 @@ def main() -> None:
             if scaler.is_enabled():
                 scaler.unscale_(optimizer); gnorm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)); scaler.step(optimizer); scaler.update()
                 bad_steps = 0 if math.isfinite(gnorm) else bad_steps + 1
+                if bad_steps >= 25 and scaler.get_scale() <= 1.0:
+                    raise RuntimeError(f"Non-finite fp16 grad_norm ({bad_steps} consecutive) at step {step}")
             else:
                 gnorm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0))
                 if math.isfinite(gnorm):

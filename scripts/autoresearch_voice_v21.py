@@ -1206,7 +1206,10 @@ def build_voice_v21_plan(
     else:
         resolved_pro_mins = None
 
-    is_fast_gpu = any(tag in str(gpu_name).upper() for tag in ("A100", "L4", "H100", "H200", "B200", "RTX PRO", "BLACKWELL", "G4"))
+    g_up = str(gpu_name or "").upper()
+    is_h100_a100 = any(tag in g_up for tag in ("A100", "H100", "H200", "B200", "RTX PRO", "BLACKWELL", "G4"))
+    is_l4 = "L4" in g_up
+    is_fast_gpu = is_h100_a100 or is_l4
     cfg_lite, cfg_pro = make_voice_v21_configs()
 
     def _variant_schedule(
@@ -1221,6 +1224,28 @@ def build_voice_v21_plan(
         sched_ov = dict(preset_cfg.get("schedule_overrides") or {})
         v_ov = dict((preset_cfg.get("variant_schedule_overrides") or {}).get(variant_key) or {})
         merged_ov = {**sched_ov, **v_ov}
+        # Scale exp_voice_006_h100 steps/gan_start/batch_frames cleanly on L4 and T4 so full GAN + Tail SWA complete inside wall budget
+        if str(preset_cfg.get("preset") or "") == "exp_voice_006_h100" and not warm_start:
+            if is_l4 and not is_h100_a100:
+                if lite_steps is None and variant_key == "lite_v2":
+                    steps = 16000
+                elif pro_steps is None and variant_key == "pro_a_sf_plus":
+                    steps = 15000
+                merged_ov["batch_frames"] = min(int(merged_ov.get("batch_frames", 9000)), 9000)
+                merged_ov["gan_start"] = 9500 if variant_key == "lite_v2" else 9000
+                merged_ov["gan_ramp"] = 2500
+                merged_ov["teacher_hold"] = 2000
+                merged_ov["teacher_ramp"] = 3500
+            elif not is_fast_gpu:
+                if lite_steps is None and variant_key == "lite_v2":
+                    steps = 9000
+                elif pro_steps is None and variant_key == "pro_a_sf_plus":
+                    steps = 8000
+                merged_ov["batch_frames"] = min(int(merged_ov.get("batch_frames", 6000)), 6000)
+                merged_ov["gan_start"] = 5000 if variant_key == "lite_v2" else 4500
+                merged_ov["gan_ramp"] = 1800
+                merged_ov["teacher_hold"] = 1200
+                merged_ov["teacher_ramp"] = 2200
         if warm_start:
             base_lr, min_lr = 1.5e-4, 1.0e-5
             warmup = max(100, min(600, steps // 20))
@@ -1240,7 +1265,10 @@ def build_voice_v21_plan(
             prosody_settle_gap = max(400, int(steps * 0.08))
             gan_start = int(merged_ov.get("gan_start", teacher_hold + teacher_ramp + prosody_settle_gap))
             gan_ramp = int(merged_ov.get("gan_ramp", max(800, int(steps * 0.14))))
-        if warm_start or "gan_start" not in merged_ov:
+        if warm_start or "gan_start" not in merged_ov or (
+            (variant_key == "lite_v2" and lite_steps is not None)
+            or (variant_key == "pro_a_sf_plus" and pro_steps is not None)
+        ):
             gan_start = min(gan_start, max(1, int(steps * 0.65)))
         else:
             gan_start = min(gan_start, max(1, steps - 1))
@@ -1984,6 +2012,7 @@ def ingest_clean_v21_corpus(
         del tbl
         pa.default_memory_pool().release_unused()
         gc.collect()
+    shutil.rmtree(work_dir / "indictts_dl", ignore_errors=True)
 
     # 2. SUST-CSE-Speech/SUBAK.KO (CC-BY-4.0, bn-BD clean studio excl. YouTube -> pure single female + male speaker)
     api = HfApi()
@@ -2015,8 +2044,10 @@ def ingest_clean_v21_corpus(
 
     cand_audio_dir = work_dir / "subak_cand_audio"
     cand_audio_dir.mkdir(parents=True, exist_ok=True)
+    subak_tmp_dir = work_dir / "_subak_tmp"
+    subak_tmp_dir.mkdir(parents=True, exist_ok=True)
     for rel in tr_shards:
-        lp = Path(hf_hub_download("SUST-CSE-Speech/SUBAK.KO", rel, repo_type="dataset"))
+        lp = Path(hf_hub_download("SUST-CSE-Speech/SUBAK.KO", rel, repo_type="dataset", local_dir=str(subak_tmp_dir)))
         rows_to_decode: list[tuple[int, dict]] = []
         if use_prefilter:
             schema_names = pq.read_schema(lp).names
@@ -2169,8 +2200,18 @@ def ingest_clean_v21_corpus(
                 "mfcc": mfcc13,
             })
         del rows_to_decode
+        try:
+            if lp.is_symlink():
+                real_p = lp.resolve()
+                lp.unlink(missing_ok=True)
+                real_p.unlink(missing_ok=True)
+            else:
+                lp.unlink(missing_ok=True)
+        except Exception:
+            pass
         pa.default_memory_pool().release_unused()
         gc.collect()
+    shutil.rmtree(subak_tmp_dir, ignore_errors=True)
 
     del f0_ext
     if torch.cuda.is_available():
@@ -2412,7 +2453,11 @@ def train_voice_v21_variant(
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.allow_tf32 = True
 
-    train_ds = AnnotatedDataset(train_manifest, cfg, cache=False, voiced_vowels=True)
+    try:
+        _ram_gb = (os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")) / (1024.0 ** 3)
+    except Exception:
+        _ram_gb = 0.0
+    train_ds = AnnotatedDataset(train_manifest, cfg, cache=(_ram_gb >= 24.0), voiced_vowels=True)
     val_ds = AnnotatedDataset(val_manifest, cfg, cache=True, voiced_vowels=True)
     check_leakage(train_ds, val_ds)
     if train_ds.annotation != val_ds.annotation:

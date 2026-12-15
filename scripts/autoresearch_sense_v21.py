@@ -433,8 +433,8 @@ EXPERIMENTS: dict[str, dict[str, Any]] = {
         "grad_accum_a100": 2,
         "batch_size_l4": 16,
         "grad_accum_l4": 4,
-        "batch_size_t4": 16,
-        "grad_accum_t4": 4,
+        "batch_size_t4": 8,
+        "grad_accum_t4": 8,
         "precision": "bf16",
         "warm_lr": 2.0e-4,
         "cold_lr": 6.0e-4,
@@ -442,11 +442,15 @@ EXPERIMENTS: dict[str, dict[str, Any]] = {
         "warm_warmup": 500,
         "cold_warmup": 1000,
         "polish_warmup": 200,
-        "warm_steps_l4": 20000,
+        "warm_steps_l4": 9000,
+        "warm_steps_t4": 7000,
         "warm_steps_a100": 28000,
-        "cold_steps_l4": 20000,
+        "cold_steps_l4": 9000,
+        "cold_steps_t4": 7000,
         "cold_steps_a100": 28000,
         "polish_steps": 5000,
+        "polish_steps_l4": 2500,
+        "polish_steps_t4": 2000,
         "stage1_rdrop_alpha": 0.30,
         "rdrop_alpha": 0.35,
         "stage1_label_smoothing": 0.05,
@@ -624,18 +628,21 @@ def resolve_sense_stage_schedule(
 ) -> dict[str, Any]:
     """Compute deterministic Stage 1 + Stage 2 schedule, wall-clock split, and Vashantor guard config."""
     batch_cfg = resolve_sense_batch_config(exp_cfg, gpu_name)
-    is_a100 = any(k in str(gpu_name or "").upper() for k in ("A100", "H100", "H200", "B200", "RTX PRO", "BLACKWELL", "G4"))
+    g_up = str(gpu_name or "").upper()
+    is_a100 = any(k in g_up for k in ("A100", "H100", "H200", "B200", "RTX PRO", "BLACKWELL", "G4"))
+    is_l4 = "L4" in g_up
     max_mins = float(exp_cfg["max_minutes"])
     pol_mins = min(float(exp_cfg["polish_max_minutes"]), max(10.0, max_mins * 0.30))
     stage1_mins = max(15.0, max_mins - pol_mins)
     if warm_start:
-        s1_steps = int(exp_cfg["warm_steps_a100"] if is_a100 else exp_cfg["warm_steps_l4"])
+        s1_steps = int(exp_cfg["warm_steps_a100"] if is_a100 else (exp_cfg["warm_steps_l4"] if is_l4 else exp_cfg.get("warm_steps_t4", exp_cfg["warm_steps_l4"])))
         s1_lr = float(exp_cfg["warm_lr"])
         s1_warmup = int(exp_cfg.get("warm_warmup", 250))
     else:
-        s1_steps = int(exp_cfg["cold_steps_a100"] if is_a100 else exp_cfg["cold_steps_l4"])
+        s1_steps = int(exp_cfg["cold_steps_a100"] if is_a100 else (exp_cfg["cold_steps_l4"] if is_l4 else exp_cfg.get("cold_steps_t4", exp_cfg["cold_steps_l4"])))
         s1_lr = float(exp_cfg["cold_lr"])
         s1_warmup = int(exp_cfg.get("cold_warmup", 600))
+    s2_steps = int(exp_cfg["polish_steps"] if is_a100 else (exp_cfg.get("polish_steps_l4", exp_cfg["polish_steps"]) if is_l4 else exp_cfg.get("polish_steps_t4", exp_cfg.get("polish_steps_l4", exp_cfg["polish_steps"]))))
     swa_cli = int(exp_cfg.get("swa_points", 5))
     if swa_cli not in (3, 4, 5, 6):
         raise ValueError(f"Unsupported swa_points={swa_cli}; expected one of (3, 4, 5, 6)")
@@ -658,7 +665,7 @@ def resolve_sense_stage_schedule(
         "stage1_rdrop_alpha": float(exp_cfg.get("stage1_rdrop_alpha", exp_cfg["rdrop_alpha"])),
         "stage1_label_smoothing": float(exp_cfg.get("stage1_label_smoothing", 0.05)),
         "stage1_src_char_drop": float(exp_cfg.get("stage1_src_char_drop", exp_cfg.get("src_char_drop", 0.0))),
-        "stage2_steps": int(exp_cfg["polish_steps"]),
+        "stage2_steps": s2_steps,
         "stage2_lr": float(exp_cfg["polish_lr"]),
         "stage2_warmup": int(exp_cfg.get("polish_warmup", 150)),
         "stage2_rdrop_alpha": float(exp_cfg["rdrop_alpha"]),
@@ -3002,7 +3009,9 @@ def main(argv: list[str] | None = None) -> int:
         "--max-minutes", f"{pol_mins:.1f}",
         "--seed", str(args.seed + 1),
     ]
-    if exp_cfg.get("run_ablations"):
+    if stage_sched["vashantor_val_guard"]:
+        pol_cmd.append("--skip-final-eval")
+    elif exp_cfg.get("run_ablations"):
         pol_cmd.append("--run-ablations")
     _run_py(pol_cmd)
 
@@ -3042,8 +3051,8 @@ def main(argv: list[str] | None = None) -> int:
     model.to(dev).eval()
     sp = spm.SentencePieceProcessor(model_file=str(sp_model_path))
 
-    # Re-run test benchmarks & ONNX export if Vashantor guard / Tail SWA k=4 selected a different checkpoint
-    if final_pt.resolve() != default_final_pt.resolve():
+    # Run final test benchmarks & ONNX export ONCE on the Vashantor-guarded / selected checkpoint
+    if stage_sched["vashantor_val_guard"] or final_pt.resolve() != default_final_pt.resolve() or not pol_summary.get("benchmarks"):
         pol_summary["benchmarks"] = evaluate_all_benchmarks(model, sp, data_dir / "test.jsonl", dev, eval_scale=2)
         pol_summary["onnx_export"] = export_int8_onnx(model, sp, run_pol / "export")
         model.to(dev).eval()

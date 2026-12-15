@@ -1530,12 +1530,16 @@ def train_ear_fc22_v13(
                     bad_streak, stepped = 0, True
                 else:
                     bad_streak += 1
+                    if bad_streak >= 25:
+                        raise RuntimeError(f"Ear v1.3 diverged: {bad_streak} non-finite grad norms at step {step}")
                 scaler.update()
             else:
                 loss.backward()
                 gnorm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0))
                 if not math.isfinite(gnorm):
                     bad_streak += 1
+                    if bad_streak >= 25:
+                        raise RuntimeError(f"Ear v1.3 diverged: {bad_streak} non-finite grad norms at step {step}")
                     continue
                 opt.step()
                 bad_streak, stepped = 0, True
@@ -1929,13 +1933,24 @@ def main(argv: Sequence[str] | None = None) -> int:
         flush=True,
     )
 
+    ram_gb = _system_ram_gb()
+    eff_subak_cap = int(args.subak_cap)
+    eff_ben10_cap = int(args.ben10_cap)
+    eff_cv_cap = int(args.common_voice_cap)
+    if ram_gb < 28.0 and (eff_cv_cap > 15000 or eff_subak_cap == 0):
+        eff_cv_cap = min(eff_cv_cap, 15000)
+        eff_ben10_cap = min(eff_ben10_cap, 5000)
+        if eff_subak_cap == 0:
+            eff_subak_cap = 35000
+        print(f"[ear-{resolved_revision}] RAM guard ({ram_gb:.1f}GB < 28GB): capped subak={eff_subak_cap}, ben10={eff_ben10_cap}, cv={eff_cv_cap}", flush=True)
+
     data = _load_scale_asr_corpora(
         args.work_dir,
         subak_shards=args.subak_shards,
-        subak_cap=args.subak_cap,
+        subak_cap=eff_subak_cap,
         indictts_cap=args.indictts_cap,
-        ben10_cap=args.ben10_cap,
-        common_voice_cap=args.common_voice_cap,
+        ben10_cap=eff_ben10_cap,
+        common_voice_cap=eff_cv_cap,
         target_hours=args.target_hours,
         max_sec=args.max_sec,
     )
@@ -1975,15 +1990,21 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     def _normalize_inplace(items: list[dict], *, require_ids: bool = True) -> list[dict]:
         out = []
+        seen_ids: set[int] = set()
         while items:
             it = items.pop()
             if len(it["mel"]) < 24:
                 continue
-            ids = [i for i in sp.encode(it["text"], out_type=int) if 0 < i < len(pieces)]
-            if require_ids and not ids:
+            obj_id = id(it)
+            if obj_id not in seen_ids:
+                ids = [i for i in sp.encode(it["text"], out_type=int) if 0 < i < len(pieces)]
+                if require_ids and not ids:
+                    continue
+                it["mel"] = ((it["mel"].astype(np.float32) - mean_vec[None, :]) * inv_std_vec[None, :]).astype(np.float16)
+                it["ids"] = ids
+                seen_ids.add(obj_id)
+            elif require_ids and not it.get("ids"):
                 continue
-            it["mel"] = ((it["mel"].astype(np.float32) - mean_vec[None, :]) * inv_std_vec[None, :]).astype(np.float16)
-            it["ids"] = ids
             out.append(it)
         out.reverse()
         return out
@@ -1998,6 +2019,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     cfg = EarConfig(vocab_size=len(pieces), sc_ctc_layers=args.sc_ctc_layers)
     steps = args.steps if args.steps > 0 else (28000 if is_fast else 20000)
     batch_size = args.batch_size if args.batch_size > 0 else (28 if is_fast else 16)
+    g_up = str(gpu_name or "").upper()
+    is_h100_a100 = any(tag in g_up for tag in ("A100", "H100", "H200", "B200", "RTX PRO", "BLACKWELL", "G4"))
+    is_l4 = "L4" in g_up
+    if getattr(args, "preset", None) == "exp_ear_010_h100" and not is_h100_a100:
+        if is_l4:
+            batch_size = min(batch_size, 32)
+            steps = min(steps, 32000)
+        else:
+            batch_size = min(batch_size, 16)
+            steps = min(steps, 20000)
+        print(f"[ear-{resolved_revision}] GPU-adaptive schedule on {gpu_name}: steps={steps}, batch_size={batch_size}", flush=True)
     model, tr_info = train_ear_fc22_v13(
         tr_prep,
         va_prep,

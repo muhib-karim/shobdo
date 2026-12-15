@@ -77,7 +77,7 @@ def train_tokenizer(
         input=str(corpus_txt), model_prefix=str(out_dir / "shobdo_sense_sp"), vocab_size=vocab_size,
         model_type="unigram", normalization_rule_name="identity", character_coverage=0.9998,
         pad_id=0, eos_id=1, unk_id=2, bos_id=-1, input_sentence_size=220000, shuffle_input_sentence=True,
-        user_defined_symbols=[*_DIALECT_REG_SYMS, "|"],
+        user_defined_symbols=[*_DIALECT_REG_SYMS, "|", "<bos>", "<sp>", "<eos>", "~"],
     )
     corpus_txt.unlink(missing_ok=True)
     return model_path
@@ -217,8 +217,8 @@ StreamingParquetSenseDataset = StreamingJsonlSenseDataset
 
 def collate_sense(batch: list[dict]) -> dict:
     bsz = len(batch)
-    max_s = max(len(x["src_ids"]) for x in batch)
-    max_t = max(len(x["labels"]) for x in batch)
+    max_s = ((max(len(x["src_ids"]) for x in batch) + 7) // 8) * 8
+    max_t = ((max(len(x["labels"]) for x in batch) + 7) // 8) * 8
     src_ids = torch.zeros((bsz, max_s), dtype=torch.long)
     dec_in = torch.zeros((bsz, max_t), dtype=torch.long)
     src_feats = torch.zeros((bsz, max_s, FEATURE_DIM))

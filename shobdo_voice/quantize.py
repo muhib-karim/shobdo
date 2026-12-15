@@ -204,6 +204,8 @@ def quantize_safe_int8(
 
     model = onnx.load(str(fp32_onnx))
     exclude = find_dsp_nodes(n.name for n in model.graph.node if n.name)
+    # ORT's replace_gemm_with_matmul rewrites excluded Gemm nodes to `<name>_MatMul` before checking nodes_to_exclude
+    exclude = sorted(set(exclude) | {f"{nm}_MatMul" for nm in exclude if "gemm" in nm.lower()})
     out_int8_onnx.parent.mkdir(parents=True, exist_ok=True)
     quantize_dynamic(
         model_input=str(fp32_onnx),
