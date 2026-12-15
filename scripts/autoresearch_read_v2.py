@@ -1658,6 +1658,12 @@ def extract_bn_htrd_lines_from_zip(
                                 continue
                             crop = page_im.crop(box)
                             rgb_sha = f"rgb:{crop.width}x{crop.height}:{hashlib.sha256(crop.tobytes()).hexdigest()}"
+                            if crop.height > 64 or crop.width > 768:
+                                sc = min(64.0 / float(max(crop.height, 1)), 768.0 / float(max(crop.width, 1)))
+                                crop = crop.resize(
+                                    (max(24, int(round(crop.width * sc))), max(14, int(round(crop.height * sc)))),
+                                    Image.Resampling.BILINEAR,
+                                )
                             raw_records.append({
                                 "source_id": pid,
                                 "line_id": lid,
@@ -1668,6 +1674,7 @@ def extract_bn_htrd_lines_from_zip(
                                 "pil_image": crop,
                                 "mode": "yolo_box",
                             })
+                    page_im.close()
 
     clean_records, scrub_summary = scrub_bn_htrd_records(
         raw_records,
@@ -1697,12 +1704,23 @@ def extract_bn_htrd_lines_from_zip(
                 except Exception:
                     continue
             if im.width < 24 or im.height < 14:
+                rec.pop("raw_bytes", None)
+                rec.pop("pil_image", None)
                 dropped_small_img += 1
                 continue
             rgb_sha = rec.get("rgb_sha256") or f"rgb:{im.width}x{im.height}:{hashlib.sha256(im.tobytes()).hexdigest()}"
+            rec.pop("raw_bytes", None)
+            rec.pop("pil_image", None)
             if rgb_sha.lower() in forb_shas:
                 dropped_rgb_sha += 1
                 continue
+            # Downscale full-resolution scans to <=64px height (1.33x above 48px model input)
+            # to cut RAM ~15x (from ~16 GB uncompressed RGB to <1.1 GB) without losing detail.
+            if im.height > 64 or im.width > 768:
+                scale = min(64.0 / float(max(im.height, 1)), 768.0 / float(max(im.width, 1)))
+                nw = max(24, int(round(im.width * scale)))
+                nh = max(14, int(round(im.height * scale)))
+                im = im.resize((nw, nh), Image.Resampling.BILINEAR)
             pairs.append((im, rec["text"]))
             final_meta.append({
                 "source_id": rec["source_id"],
