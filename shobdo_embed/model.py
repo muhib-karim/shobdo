@@ -459,7 +459,6 @@ def _get_embed_net_cls() -> type:
             self,
             input_ids: torch.Tensor,
             attention_mask: torch.Tensor | None = None,
-            *,
             mrl_dim: int | None = None,
         ) -> torch.Tensor:
             """Encode `[B, L]` token IDs into L2-normalized `[B, d_model]` (or `mrl_dim`) embeddings."""

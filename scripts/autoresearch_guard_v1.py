@@ -25,6 +25,7 @@ import json
 import math
 from pathlib import Path
 import random
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -846,6 +847,22 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
 
     model = build_guard_model(cfg).to(device)
     n_params = count_parameters(model)
+    smoke_dir = work_dir / "_onnx_smoke"
+    shutil.rmtree(smoke_dir, ignore_errors=True)
+    smoke_res = export_guard_onnx(
+        model.cpu().eval(),
+        smoke_dir / "smoke.onnx",
+        smoke_dir / "smoke_meta.json",
+        version="1.0",
+        experiment_id=str(args.exp_id),
+    )
+    shutil.rmtree(smoke_dir, ignore_errors=True)
+    print(
+        f"[guard-v1] Pre-flight ONNX export smoke OK: {smoke_res['size_bytes']:,} B, "
+        f"parity={smoke_res['parity_max_err']:.2e}",
+        flush=True,
+    )
+    model = model.to(device)
     ema_model = copy.deepcopy(model).eval()
     opt = torch.optim.AdamW(model.parameters(), lr=float(args.lr), weight_decay=1e-2)
 

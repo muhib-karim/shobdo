@@ -279,9 +279,18 @@ def export_embed_onnx(
     dummy_ids = torch.ones(2, min(32, cfg.max_seq_len), dtype=torch.long)
     dummy_mask = torch.ones_like(dummy_ids, dtype=torch.long)
 
+    class _EmbedExportWrapper(torch.nn.Module):
+        def __init__(self, inner: torch.nn.Module) -> None:
+            super().__init__()
+            self.inner = inner
+
+        def forward(self, input_ids: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:
+            return self.inner(input_ids, attention_mask)
+
+    export_mod = _EmbedExportWrapper(model).eval()
     with torch.no_grad():
         torch.onnx.export(
-            model,
+            export_mod,
             (dummy_ids, dummy_mask),
             str(fp32_path),
             input_names=["input_ids", "attention_mask"],

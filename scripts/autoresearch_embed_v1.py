@@ -29,6 +29,7 @@ import json
 import math
 from pathlib import Path
 import random
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -1035,7 +1036,27 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
         flush=True,
     )
     model = build_embed_model(cfg).to(device)
+    work_dir = Path(args.work_dir)
+    work_dir.mkdir(parents=True, exist_ok=True)
+    smoke_dir = work_dir / "_onnx_smoke"
+    shutil.rmtree(smoke_dir, ignore_errors=True)
+    smoke_info = export_embed_onnx(
+        model.cpu().eval(),
+        smoke_dir / "smoke.onnx",
+        smoke_dir / "smoke_meta.json",
+        version="1.0",
+        experiment_id=str(args.exp_id),
+    )
+    shutil.rmtree(smoke_dir, ignore_errors=True)
+    print(
+        f"[embed-v1] Pre-flight ONNX export smoke OK: {smoke_info['size_bytes']:,} B, "
+        f"parity={smoke_info['parity_max_err']:.2e}",
+        flush=True,
+    )
+    model = model.to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=float(args.lr), weight_decay=0.01)
+    use_amp = device.type == "cuda"
+    scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
 
     total_steps = int(args.steps)
     bsz = int(args.batch_size)
@@ -1065,13 +1086,14 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
         t_id_t = torch.tensor(tgt_ids, dtype=torch.long, device=device)
         t_mk_t = torch.tensor(tgt_mask, dtype=torch.long, device=device)
 
-        q_mrl = model.encode_mrl(s_id_t, s_mk_t)
-        p_mrl = model.encode_mrl(t_id_t, t_mk_t)
+        with torch.amp.autocast("cuda", dtype=torch.float16, enabled=use_amp):
+            q_mrl = model.encode_mrl(s_id_t, s_mk_t)
+            p_mrl = model.encode_mrl(t_id_t, t_mk_t)
         labels = torch.arange(bsz, device=device)
 
-        step_loss = torch.zeros((), device=device)
+        step_loss = torch.zeros((), device=device, dtype=torch.float32)
         for dim in cfg.mrl_dims:
-            logits = torch.matmul(q_mrl[dim], p_mrl[dim].T) / temp
+            logits = torch.matmul(q_mrl[dim].float(), p_mrl[dim].float().T) / temp
             ce = 0.5 * (F.cross_entropy(logits, labels) + F.cross_entropy(logits.T, labels))
             # In-batch hard-negative margin sharpening on off-diagonal top-1 confusers
             eye_mask = torch.eye(bsz, device=device, dtype=torch.bool)
@@ -1082,14 +1104,18 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
             step_loss = step_loss + (ce + hard_w * hard_loss) / float(len(cfg.mrl_dims))
 
         optimizer.zero_grad(set_to_none=True)
-        step_loss.backward()
+        scaler.scale(step_loss).backward()
+        scaler.unscale_(optimizer)
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-        optimizer.step()
+        scaler.step(optimizer)
+        scaler.update()
         lv = float(step_loss.item())
         losses.append(lv)
         if step == 0 or (step + 1) % 500 == 0:
             print(f"[embed-v1] step={step + 1}/{total_steps} lr={lr:.2e} loss={lv:.4f}", flush=True)
 
+    ckpt_path = work_dir / "shobdo_embed_v1_final.pt"
+    torch.save({"config": cfg.to_dict(), "state_dict": model.cpu().state_dict()}, ckpt_path)
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     onnx_path = out_dir / "shobdo-embed-v1-int8.onnx"
