@@ -80,16 +80,16 @@
   <rect x="542.0" y="112.0" width="178.0" height="86.0" rx="9" fill="#131F38" stroke="#34D399" stroke-width="1.25" opacity="0.96"/>
   <rect x="552.0" y="112.0" width="60.0" height="3.0" rx="1.5" fill="#34D399"/>
   <text x="553.0" y="133.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800" fill="#34D399">Shobdo Sense v2.0</text>
-  <text x="553.0" y="151.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">10 Modes · 90.2 tok/s</text>
-  <text x="553.0" y="166.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#CBD5E1">48.13 MB (21.2+27.0)</text>
-  <text x="553.0" y="181.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#94A3B8">86.00% Dialect ID</text>
+  <text x="553.0" y="151.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">10 Modes · 92.4 tok/s</text>
+  <text x="553.0" y="166.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#CBD5E1">48.15 MB (21.2+27.0)</text>
+  <text x="553.0" y="181.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#94A3B8">86.10% Dialect ID</text>
   <line x1="720.0" y1="155.0" x2="738.0" y2="155.0" stroke="#F87171" stroke-width="2"/>
   <polygon points="744.0,155.0 736.5,150.8 736.5,159.2" fill="#F87171"/>
   <rect x="744.0" y="112.0" width="172.0" height="86.0" rx="9" fill="#131F38" stroke="#F87171" stroke-width="1.25" opacity="0.96"/>
   <rect x="754.0" y="112.0" width="60.0" height="3.0" rx="1.5" fill="#F87171"/>
   <text x="755.0" y="133.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800" fill="#F87171">Shobdo Voice v2.0</text>
-  <text x="755.0" y="151.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">9.13 MB · 42x 1T RT</text>
-  <text x="755.0" y="166.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#CBD5E1">5.00% Pro PER (9.95 MB)</text>
+  <text x="755.0" y="151.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">8.82 MB · 42x 1T RT</text>
+  <text x="755.0" y="166.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#CBD5E1">5.00% Pro PER (9.48 MB)</text>
   <text x="755.0" y="181.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#94A3B8">bn-BD + bn-IN FiLM</text>
   <line x1="916.0" y1="155.0" x2="934.0" y2="155.0" stroke="#F87171" stroke-width="2"/>
   <polygon points="940.0,155.0 932.5,150.8 932.5,159.2" fill="#F87171"/>
@@ -164,14 +164,14 @@
   <rect x="754.0" y="324.0" width="60.0" height="3.0" rx="1.5" fill="#10B981"/>
   <text x="755.0" y="345.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800" fill="#10B981">Sense &lt;fix&gt;</text>
   <text x="755.0" y="363.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">9% Routed Lines</text>
-  <text x="755.0" y="378.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#CBD5E1">5.52% Repair CER</text>
+  <text x="755.0" y="378.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#CBD5E1">5.44% Repair CER</text>
   <text x="755.0" y="393.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#94A3B8">Pure-INT8 Fix</text>
   <line x1="890.0" y1="367.0" x2="908.0" y2="367.0" stroke="#F87171" stroke-width="2"/>
   <polygon points="914.0,367.0 906.5,362.8 906.5,371.2" fill="#F87171"/>
   <rect x="914.0" y="324.0" width="146.0" height="86.0" rx="9" fill="#131F38" stroke="#F87171" stroke-width="1.25" opacity="0.96"/>
   <rect x="924.0" y="324.0" width="60.0" height="3.0" rx="1.5" fill="#F87171"/>
   <text x="925.0" y="345.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800" fill="#F87171">Voice v2.0</text>
-  <text x="925.0" y="363.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">9.13 MB · 42x RT</text>
+  <text x="925.0" y="363.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" fill="#F8FAFC">8.82 MB · 42x RT</text>
   <text x="925.0" y="378.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#CBD5E1">24 kHz Speech</text>
   <text x="925.0" y="393.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.4" fill="#94A3B8">Offline Read-Aloud</text>
   <path d="M642.0,410.0 Q642.0,448.0 814.5,448.0 Q987.0,448.0 987.0,415.0" fill="none" stroke="#34D399" stroke-width="5.5" opacity="0.16"/>

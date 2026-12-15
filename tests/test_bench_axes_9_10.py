@@ -167,30 +167,30 @@ class TestAxis10DeepInterp(unittest.TestCase):
         m = res["metrics"]
         self.assertEqual(m["experiment_id"], "EXP-INTERP-001")
         self.assertEqual(m["audited_onnx_count"], 7)
-        self.assertAlmostEqual(m["total_suite_mb"], 97.52, places=2)
-        self.assertEqual(m["total_parameters"], 78226063)
+        self.assertAlmostEqual(m["total_suite_mb"], 96.77, places=2)
+        self.assertEqual(m["total_parameters"], 78298588)
         self.assertEqual(m["total_conv_integer"], 0)
-        self.assertEqual(m["total_quant_ops"], 785)
+        self.assertEqual(m["total_quant_ops"], 747)
 
         # Voice DSP dynamic range proof (137.1 dB > 48.16 dB INT8 ceiling)
         self.assertAlmostEqual(m["voice_peak_dsp_dynamic_range_db"], 137.1, places=1)
         self.assertAlmostEqual(m["int8_theoretical_ceiling_db"], 48.16, places=2)
         self.assertGreater(m["voice_peak_dsp_dynamic_range_db"], m["int8_theoretical_ceiling_db"])
 
-        # Roy-Vetterli effective rank across all 7 models (76.82% .. 87.87%)
+        # Roy-Vetterli effective rank across all 7 models (80.40% .. 87.73%)
         self.assertEqual(len(m["per_model_effective_rank_pct"]), 7)
         self.assertAlmostEqual(m["min_model_effective_rank_pct"], 80.40, places=2)
         self.assertEqual(m["min_model_effective_rank_model"], "ear_v12_fc22")
-        self.assertAlmostEqual(m["max_model_effective_rank_pct"], 87.87, places=2)
+        self.assertAlmostEqual(m["max_model_effective_rank_pct"], 87.73, places=2)
         self.assertEqual(m["max_model_effective_rank_model"], "sense_v2_encoder")
 
-        # Sense 8-layer cross-attention Key compression (18.89 -> 8.23) vs Value expansion (9.29 -> 29.11)
+        # Sense 8-layer cross-attention Key compression (25.32 -> 11.12) vs Value expansion (12.44 -> 38.55)
         sa = m["sense_cross_attention"]
         self.assertEqual(sa["num_layers"], 8)
-        self.assertAlmostEqual(sa["key_pr_layer0"], 18.9017, places=2)
-        self.assertAlmostEqual(sa["key_pr_layer_last"], 8.2373, places=2)
-        self.assertAlmostEqual(sa["value_pr_layer0"], 9.2959, places=2)
-        self.assertAlmostEqual(sa["value_pr_layer_last"], 29.1168, places=2)
+        self.assertAlmostEqual(sa["key_pr_layer0"], 25.3161, places=2)
+        self.assertAlmostEqual(sa["key_pr_layer_last"], 11.1212, places=2)
+        self.assertAlmostEqual(sa["value_pr_layer0"], 12.4427, places=2)
+        self.assertAlmostEqual(sa["value_pr_layer_last"], 38.5477, places=2)
         self.assertTrue(sa["key_compresses_and_value_expands"])
 
         # Ear CTC noise blank suppression (1.000) & Read SVTR non-blank entropy + confidence
@@ -220,7 +220,7 @@ class TestAxis10DeepInterp(unittest.TestCase):
         # Optional statistical_audit_v1.json integration
         stat = m["statistical_audit"]
         self.assertTrue(stat["present"])
-        self.assertAlmostEqual(stat["four_modality_default_lite_mb"], 87.58, places=2)
+        self.assertAlmostEqual(stat["four_modality_default_lite_mb"], 87.29, places=2)
 
         # Strict finite JSON round-trip
         dumped = json.dumps(res, ensure_ascii=False, allow_nan=False)

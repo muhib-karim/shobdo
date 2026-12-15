@@ -1014,81 +1014,179 @@
   },
   "voice_v2": {
     "family": "voice_v2",
-    "training_mode": "full_multi_locale_gan",
-    "gpu": "NVIDIA L4",
-    "elapsed_s": 10091.5,
+    "revision": "v2.2",
+    "experiment_id": "EXP-VOICE-006",
+    "preset": "exp_voice_006_h100",
+    "training_mode": "voice_v21_pure_speaker_swa_gan",
+    "utf8_constrained_decoding": true,
+    "gpu": "Tesla T4",
+    "elapsed_s": 15617.4,
+    "eval_max_new_tokens": 440,
     "corpus": {
       "train": {
-        "in_male": 5562,
-        "in_female": 5999,
-        "bd_male": 716,
-        "bd_female": 2146
+        "in_male": 5556,
+        "in_female": 5997,
+        "bd_female": 922,
+        "bd_male": 1050
       },
       "validation": {
         "in_male": 252,
         "in_female": 237,
-        "bd_female": 118,
-        "bd_male": 115
+        "bd_female": 73,
+        "bd_male": 54
       },
       "test": {
         "in_male": 229,
         "in_female": 276,
-        "bd_female": 150,
-        "bd_male": 107
+        "bd_female": 80,
+        "bd_male": 82
+      }
+    },
+    "speaker_selection": {
+      "input_rows": 2297,
+      "youtube_excluded": 0,
+      "eligible_studio_rows": 2297,
+      "min_bd_clips": 200,
+      "bd_female": {
+        "selection_mode": "metadata",
+        "speaker_key": "d9",
+        "candidate_pool": 1100,
+        "meets_min_bd_clips": true,
+        "candidates_evaluated": 2,
+        "count": 1079,
+        "median_f0_hz": 305.73,
+        "f0_iqr_semitones": 1.096,
+        "median_centroid_hz": 485.54,
+        "centroid_iqr_octaves": 0.214,
+        "mfcc_dispersion": 0.9038,
+        "dispersion": 0.6137,
+        "purity_score": 0.6197,
+        "quality_score": 2.682243
+      },
+      "bd_male": {
+        "selection_mode": "metadata",
+        "speaker_key": "d1",
+        "candidate_pool": 1189,
+        "meets_min_bd_clips": true,
+        "candidates_evaluated": 1,
+        "count": 1189,
+        "median_f0_hz": 142.43,
+        "f0_iqr_semitones": 1.022,
+        "median_centroid_hz": 289.79,
+        "centroid_iqr_octaves": 0.14,
+        "mfcc_dispersion": 1.0,
+        "dispersion": 0.5701,
+        "purity_score": 0.6369,
+        "quality_score": 2.872548
+      },
+      "shards_scanned": 47,
+      "prefilter": {
+        "enabled": true,
+        "preferred_bd_speakers": {
+          "bd_female": "d9",
+          "bd_male": "d1"
+        },
+        "shards_total_available": 47,
+        "shards_scanned": 47,
+        "total_rows": 64491,
+        "youtube_excluded": 2834,
+        "speaker_skipped": 57937,
+        "text_filtered": 253,
+        "kept_rows": 3467,
+        "kept_by_speaker": {
+          "d1": 1828,
+          "d9": 1639
+        }
+      }
+    },
+    "leakage_audit": {
+      "status": "CLEAN",
+      "violations": 0,
+      "youtube_excluded": 0,
+      "train_scrub": {
+        "exact_dropped": 0,
+        "blocklist_dropped": 0,
+        "near_dup_dropped": 15
+      },
+      "validation_scrub": {
+        "exact_dropped": 0,
+        "blocklist_dropped": 0,
+        "near_dup_dropped": 0
+      },
+      "blocklist_hashes": 353,
+      "bd_val_permille": 60,
+      "bd_test_permille": 70,
+      "counts": {
+        "train": {
+          "in_male": 5556,
+          "in_female": 5997,
+          "bd_female": 922,
+          "bd_male": 1050
+        },
+        "validation": {
+          "in_male": 252,
+          "in_female": 237,
+          "bd_female": 73,
+          "bd_male": 54
+        },
+        "test": {
+          "in_male": 229,
+          "in_female": 276,
+          "bd_female": 80,
+          "bd_male": 82
+        }
       }
     },
     "annotation_summary": {
       "train": {
-        "accepted": 10582,
-        "rejected": 3841,
+        "accepted": 10221,
+        "rejected": 3304,
         "accepted_by_voice": {
-          "in_female": 3483,
-          "in_male": 5145,
-          "bd_female": 1467,
-          "bd_male": 487
+          "in_female": 3482,
+          "in_male": 5141,
+          "bd_female": 749,
+          "bd_male": 849
         },
-        "accepted_hours": 18.689,
+        "accepted_hours": 17.813,
         "rejection_reasons": {
-          "weak_alignment": 3275,
-          "low_confidence": 2309,
-          "overlong_phone": 199,
-          "vowels_not_voiced": 78,
-          "implausible_rate": 4
+          "weak_alignment": 2837,
+          "low_confidence": 1988,
+          "overlong_phone": 105,
+          "vowels_not_voiced": 64
         }
       },
       "validation": {
-        "accepted": 526,
-        "rejected": 196,
+        "accepted": 475,
+        "rejected": 141,
         "accepted_by_voice": {
           "in_female": 134,
           "in_male": 231,
-          "bd_female": 81,
-          "bd_male": 80
+          "bd_female": 64,
+          "bd_male": 46
         },
-        "accepted_hours": 0.982,
+        "accepted_hours": 0.859,
         "rejection_reasons": {
-          "weak_alignment": 173,
-          "low_confidence": 104,
+          "weak_alignment": 130,
+          "low_confidence": 74,
           "vowels_not_voiced": 1,
-          "overlong_phone": 10,
-          "implausible_rate": 2
+          "overlong_phone": 1
         }
       },
       "test": {
-        "accepted": 540,
-        "rejected": 222,
+        "accepted": 495,
+        "rejected": 172,
         "accepted_by_voice": {
           "in_female": 160,
           "in_male": 210,
-          "bd_female": 95,
-          "bd_male": 75
+          "bd_female": 60,
+          "bd_male": 65
         },
-        "accepted_hours": 1.004,
+        "accepted_hours": 0.9,
         "rejection_reasons": {
-          "weak_alignment": 186,
-          "low_confidence": 144,
-          "overlong_phone": 21,
-          "vowels_not_voiced": 7
+          "weak_alignment": 146,
+          "low_confidence": 103,
+          "overlong_phone": 9,
+          "vowels_not_voiced": 3
         }
       }
     },
@@ -1117,335 +1215,186 @@
     },
     "lite_v2": {
       "params": 3967933,
-      "steps_requested": 22000,
-      "eval": {
-        "bangla_asr_fp32": {
-          "overall": {
-            "n_sentences": 160,
-            "cer_pct": 25.04,
-            "wer_pct": 45.36,
-            "per_pct": 22.02,
-            "contrast_accuracy_pct": {
-              "alveolar_r": 80.28,
-              "dental_d": 80.57,
-              "dental_t": 77.58,
-              "retroflex_d": 68.42,
-              "retroflex_flap": 44.64,
-              "retroflex_t": 74.75
-            },
-            "contrast_counts": {
-              "dental_t": 611,
-              "alveolar_r": 1009,
-              "retroflex_t": 202,
-              "retroflex_d": 38,
-              "retroflex_flap": 56,
-              "dental_d": 386
-            }
-          },
-          "by_voice": {
-            "bd_female": {
-              "n_sentences": 40,
-              "cer_pct": 33.87,
-              "wer_pct": 48.48,
-              "per_pct": 31.03,
-              "contrast_accuracy_pct": {
-                "alveolar_r": 71.2,
-                "dental_d": 71.93,
-                "dental_t": 65.43,
-                "retroflex_d": 75.0,
-                "retroflex_flap": 28.57,
-                "retroflex_t": 63.93
-              },
-              "contrast_counts": {
-                "dental_t": 188,
-                "alveolar_r": 316,
-                "retroflex_t": 61,
-                "retroflex_d": 12,
-                "retroflex_flap": 14,
-                "dental_d": 114
-              }
-            },
-            "bd_male": {
-              "n_sentences": 40,
-              "cer_pct": 33.78,
-              "wer_pct": 49.19,
-              "per_pct": 29.68,
-              "contrast_accuracy_pct": {
-                "alveolar_r": 71.7,
-                "dental_d": 74.8,
-                "dental_t": 71.82,
-                "retroflex_d": 44.44,
-                "retroflex_flap": 23.08,
-                "retroflex_t": 73.02
-              },
-              "contrast_counts": {
-                "alveolar_r": 311,
-                "dental_d": 127,
-                "retroflex_t": 63,
-                "dental_t": 181,
-                "retroflex_flap": 13,
-                "retroflex_d": 9
-              }
-            },
-            "in_female": {
-              "n_sentences": 40,
-              "cer_pct": 13.07,
-              "wer_pct": 41.81,
-              "per_pct": 9.75,
-              "contrast_accuracy_pct": {
-                "alveolar_r": 94.74,
-                "dental_d": 87.3,
-                "dental_t": 92.2,
-                "retroflex_d": 100.0,
-                "retroflex_flap": 50.0,
-                "retroflex_t": 86.49
-              },
-              "contrast_counts": {
-                "alveolar_r": 190,
-                "dental_t": 141,
-                "retroflex_d": 6,
-                "retroflex_t": 37,
-                "dental_d": 63,
-                "retroflex_flap": 8
-              }
-            },
-            "in_male": {
-              "n_sentences": 40,
-              "cer_pct": 9.87,
-              "wer_pct": 37.06,
-              "per_pct": 7.43,
-              "contrast_accuracy_pct": {
-                "alveolar_r": 94.79,
-                "dental_d": 96.34,
-                "dental_t": 90.1,
-                "retroflex_d": 63.64,
-                "retroflex_flap": 66.67,
-                "retroflex_t": 82.93
-              },
-              "contrast_counts": {
-                "alveolar_r": 192,
-                "dental_t": 101,
-                "dental_d": 82,
-                "retroflex_t": 41,
-                "retroflex_flap": 21,
-                "retroflex_d": 11
-              }
-            }
-          },
-          "sample_transcripts": [
-            {
-              "voice": "bd_female",
-              "ref": "তোমার খালা হয় না  কিন্তু ততক্ষণে ওর মাথায় ব্যাপারটা ঢুকে গেছে কাজেই সে হাত পা ছুড়ে বিকট চিৎকার শুরু করেছে",
-              "hyp": "তোমার খালা হয় না, কিন্তু ততক্ষণে ওর মাথায় ব্যাপারটা ঢুকে গেছে কাজেই সে হাত পা ছুর"
-            },
-            {
-              "voice": "bd_female",
-              "ref": "এমনকি এও শোনা যাচ্ছিল আদিত্যর সঙ্গে রানির ঘনিষ্ঠতার জন্যই নাকি অভিষেক বচ্চনের বিয়েতে আমন্ত্রিত হননি রানি",
-              "hyp": "এমনকি এও সোনা যাচ্ছিল আদিত্যের সঙ্গে রাণীর ঘনিষ্ঠতার জন্য ইন্যাকী অভিষেক বচ্চনে�"
-            },
-            {
-              "voice": "bd_female",
-              "ref": "বলা হয় ওই বছরের ১০ ডিসেম্বর সিরিয়ার রাকায় চালানো হামলায় নিহত হন এই বাংলাদেশি নাগরিক কর্নেল ওয়ারেন বলেছেন সাইফুল",
-              "hyp": "বলা হয় ওই বছরের দশ ডিসেম্বর সিরিয়ার রাকায় চালানো হামলায় নিহত হন, এই বাংলাদেশী নাগ"
-            },
-            {
-              "voice": "bd_female",
-              "ref": "আর এই পরীক্ষা করা হয়ে থাকে অনেকটা গা ছমছম করা পরিবেশে ভারী ভারী ও দামি যন্ত্রপাতির সাহায্যে",
-              "hyp": "আর এই পরীক্ষা করা হয়ে থাকে অনেকটা গাঠ ছমছম করা পরিবেশে ভারী-ভারী ও দামী যন্ত্রপাতি�"
-            },
-            {
-              "voice": "bd_female",
-              "ref": "২০১৫ সালের ১০ ডিসেম্বর সিরিয়ায় সাইফুলের ওপর ড্রোন হামলা চালানোর দিনই যুক্তরাজ্যে আটক করা হয় সামাদকে কিন্তু কিছুদিন পর ছাড়া পান তিনি",
-              "hyp": "দুহাজার পনেরোশালের দশ ডিসেম্বর সিরিয়ায় সাইফুল এর উপর ড্রোন হামলা চালানোর দিনি যু"
-            },
-            {
-              "voice": "bd_female",
-              "ref": "এই অধ্যায়ে আমরা দেখব বস্তু গতিশীল হয় বলের কারণে এবং বল নিয়ে আইজাক নিউটনের তিনটি যুগান্তকারী সূত্র নিয়ে আলোচনা করব",
-              "hyp": "এই অধ্যয় আমরা দেখোপ বস্তু গতিশীল হয়, বলের কারণে এবং বল নিয়ে আইজাক নিউটনের তিনটি য"
-            },
-            {
-              "voice": "bd_female",
-              "ref": "আয়রন সাইটোক্রোমের সাংগঠনিক উপাদান কাজেই বায়বীয় শ্বসন এর উপর নির্ভরশীল ক্লোরোফিল সৃষ্টিতেও আয়রনের ভূমিকা অপরিসীম",
-              "hyp": "আয়রন সাইটক্রমের সাংগঠনিক উপাদান কাজেই বায়বীয় শসন এর উপর নির্ভরশীল ক্লোরোফিল সৃ�"
-            },
-            {
-              "voice": "bd_female",
-              "ref": "যতদূর উক্ত বিরোধের সহিত সংশ্লিষ্ট ততদূর উক্ত রিসিভার দ্বারা বা রিসিভারের বিরুদ্ধে তাহার দ্বারা বা তাহার বিরুদ্ধে প্রযোজ্য হইবে",
-              "hyp": "যদ্যুর উক্ত বিরুদ্ধের সহিত সংশ্লিষ্ট তদ্যুর উক্ত রীশীভার দ্বারা বা রীশীভারের বির�"
-            }
-          ]
+      "steps_requested": 24000,
+      "steps_completed": 12914,
+      "swa": {
+        "selected_steps": [
+          12000,
+          12914,
+          7000,
+          10000,
+          11000
+        ],
+        "swa_ranking": "worst_voice_mel",
+        "promoted_swa": true,
+        "best_single_step": 12000,
+        "best_single_score": 0.895158,
+        "best_single_worst_voice": "in_female",
+        "swa_val_score": 0.889988,
+        "swa_per_voice_val_mel": {
+          "bd_female": 0.617719,
+          "bd_male": 0.546347,
+          "in_female": 0.608974,
+          "in_male": 0.551474
         },
-        "bangla_asr_fp32_matched80": {
-          "n_sentences": 80,
-          "cer_pct": 26.18,
-          "wer_pct": 45.75,
-          "per_pct": 22.95,
-          "contrast_accuracy_pct": {
-            "alveolar_r": 78.77,
-            "dental_d": 77.5,
-            "dental_t": 76.95,
-            "retroflex_d": 68.18,
-            "retroflex_flap": 60.0,
-            "retroflex_t": 72.22
-          },
-          "contrast_counts": {
-            "dental_t": 321,
-            "alveolar_r": 504,
-            "retroflex_t": 108,
-            "retroflex_d": 22,
-            "retroflex_flap": 30,
-            "dental_d": 200
-          }
-        },
-        "bangla_asr_safe_int8": {
-          "n_sentences": 80,
-          "cer_pct": 26.15,
-          "wer_pct": 46.29,
-          "per_pct": 23.03,
-          "contrast_accuracy_pct": {
-            "alveolar_r": 78.37,
-            "dental_d": 77.0,
-            "dental_t": 77.88,
-            "retroflex_d": 68.18,
-            "retroflex_flap": 56.67,
-            "retroflex_t": 71.3
-          },
-          "contrast_counts": {
-            "dental_t": 321,
-            "alveolar_r": 504,
-            "retroflex_t": 108,
-            "retroflex_d": 22,
-            "retroflex_flap": 30,
-            "dental_d": 200
-          }
-        },
-        "delta_per_int8_vs_fp32": 0.08,
-        "whisper_turbo_safe_int8": {
-          "n_sentences": 64,
-          "cer_pct": 26.15,
-          "wer_pct": 74.4,
-          "per_pct": 14.28,
-          "contrast_accuracy_pct": {
-            "alveolar_r": 94.69,
-            "dental_d": 86.71,
-            "dental_t": 92.47,
-            "retroflex_d": 64.71,
-            "retroflex_flap": 0.0,
-            "retroflex_t": 79.12
-          },
-          "contrast_counts": {
-            "dental_t": 279,
-            "alveolar_r": 433,
-            "retroflex_t": 91,
-            "retroflex_d": 17,
-            "retroflex_flap": 22,
-            "dental_d": 173
-          }
-        },
-        "acoustics_dtw": {
-          "n_sentences": 120,
-          "mcd_db": 37.692,
-          "mcd24_legacy_db": 37.692,
-          "mcd13_sptk_db": 31.308,
-          "mel_l1": 0.891,
-          "duration_ratio": 0.94,
-          "duration_mae_pct": 10.95,
-          "f0_mean_err_semitones": 1.457,
-          "elapsed_s": 83.2
-        },
-        "cpu_1t_rtf": 43.7,
-        "onnx_safe_int8_mb": 9.13
+        "swa_mean_val_mel": 0.581129,
+        "swa_max_voice_val_mel": 0.617719,
+        "swa_worst_voice": "bd_female"
       },
-      "safe_int8": {
-        "input": "/content/shobdo/out/voice_v2_models/shobdo-voice-v2-lite-fp32.onnx",
-        "output": "/content/shobdo/out/voice_v2_models/shobdo-voice-v2-lite-int8.onnx",
-        "excluded_dsp_nodes": 6,
-        "size_bytes": 9130998
-      }
-    },
-    "pro_a_sf_plus": {
-      "params": 4640469,
-      "steps_requested": 18000,
       "eval": {
+        "max_new_tokens": 440,
+        "utf8_replacement_chars": 0,
+        "utf8_decoder_audit": {
+          "bangla_asr_fp32": {
+            "utf8_constrained_decoding": true,
+            "safe_max_new_tokens": 440,
+            "max_target_positions": 448,
+            "repetition_loops_detected": 0,
+            "repetition_loop_retries": 0,
+            "begin_suppress_tokens_count": 2
+          },
+          "bangla_asr_safe_int8": {
+            "utf8_constrained_decoding": true,
+            "safe_max_new_tokens": 440,
+            "max_target_positions": 448,
+            "repetition_loops_detected": 0,
+            "repetition_loop_retries": 0,
+            "begin_suppress_tokens_count": 2
+          },
+          "whisper_turbo_safe_int8": {
+            "utf8_constrained_decoding": true,
+            "safe_max_new_tokens": 440,
+            "max_target_positions": 448,
+            "repetition_loops_detected": 5,
+            "repetition_loop_retries": 5,
+            "begin_suppress_tokens_count": 2
+          }
+        },
         "bangla_asr_fp32": {
           "overall": {
             "n_sentences": 160,
-            "cer_pct": 25.06,
-            "wer_pct": 44.76,
-            "per_pct": 21.78,
+            "cer_pct": 9.61,
+            "wer_pct": 30.73,
+            "per_pct": 5.43,
             "contrast_accuracy_pct": {
-              "alveolar_r": 79.88,
-              "dental_d": 81.61,
-              "dental_t": 79.05,
-              "retroflex_d": 78.95,
-              "retroflex_flap": 46.43,
-              "retroflex_t": 75.74
+              "alveolar_r": 98.12,
+              "dental_d": 98.42,
+              "dental_t": 97.34,
+              "retroflex_d": 61.29,
+              "retroflex_flap": 69.57,
+              "retroflex_t": 93.71
             },
             "contrast_counts": {
-              "dental_t": 611,
-              "alveolar_r": 1009,
-              "retroflex_t": 202,
-              "retroflex_d": 38,
-              "retroflex_flap": 56,
-              "dental_d": 386
+              "dental_t": 602,
+              "retroflex_t": 175,
+              "dental_d": 380,
+              "alveolar_r": 1013,
+              "retroflex_d": 31,
+              "retroflex_flap": 46
+            }
+          },
+          "by_locale": {
+            "bn-IN": {
+              "n_sentences": 80,
+              "cer_pct": 8.09,
+              "wer_pct": 35.34,
+              "per_pct": 5.15,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 97.91,
+                "dental_d": 96.55,
+                "dental_t": 95.87,
+                "retroflex_d": 58.82,
+                "retroflex_flap": 68.97,
+                "retroflex_t": 92.31
+              },
+              "contrast_counts": {
+                "alveolar_r": 382,
+                "dental_t": 242,
+                "retroflex_d": 17,
+                "retroflex_t": 78,
+                "dental_d": 145,
+                "retroflex_flap": 29
+              }
+            },
+            "bn-BD": {
+              "n_sentences": 80,
+              "cer_pct": 10.63,
+              "wer_pct": 27.95,
+              "per_pct": 5.61,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 98.26,
+                "dental_d": 99.57,
+                "dental_t": 98.33,
+                "retroflex_d": 64.29,
+                "retroflex_flap": 70.59,
+                "retroflex_t": 94.85
+              },
+              "contrast_counts": {
+                "dental_t": 360,
+                "retroflex_t": 97,
+                "dental_d": 235,
+                "alveolar_r": 631,
+                "retroflex_d": 14,
+                "retroflex_flap": 17
+              }
             }
           },
           "by_voice": {
             "bd_female": {
               "n_sentences": 40,
-              "cer_pct": 34.77,
-              "wer_pct": 50.94,
-              "per_pct": 31.54,
+              "cer_pct": 11.98,
+              "wer_pct": 29.29,
+              "per_pct": 6.82,
               "contrast_accuracy_pct": {
-                "alveolar_r": 69.94,
-                "dental_d": 72.81,
-                "dental_t": 66.49,
+                "alveolar_r": 97.26,
+                "dental_d": 100.0,
+                "dental_t": 98.91,
                 "retroflex_d": 75.0,
-                "retroflex_flap": 28.57,
-                "retroflex_t": 68.85
+                "retroflex_flap": 70.0,
+                "retroflex_t": 96.15
               },
               "contrast_counts": {
-                "dental_t": 188,
-                "alveolar_r": 316,
-                "retroflex_t": 61,
-                "retroflex_d": 12,
-                "retroflex_flap": 14,
-                "dental_d": 114
+                "dental_t": 184,
+                "retroflex_t": 52,
+                "dental_d": 123,
+                "alveolar_r": 328,
+                "retroflex_d": 8,
+                "retroflex_flap": 10
               }
             },
             "bd_male": {
               "n_sentences": 40,
-              "cer_pct": 33.49,
-              "wer_pct": 46.39,
-              "per_pct": 29.37,
+              "cer_pct": 9.21,
+              "wer_pct": 26.6,
+              "per_pct": 4.34,
               "contrast_accuracy_pct": {
-                "alveolar_r": 72.35,
-                "dental_d": 75.59,
-                "dental_t": 73.48,
-                "retroflex_d": 77.78,
-                "retroflex_flap": 38.46,
-                "retroflex_t": 66.67
+                "alveolar_r": 99.34,
+                "dental_d": 99.11,
+                "dental_t": 97.73,
+                "retroflex_d": 50.0,
+                "retroflex_flap": 71.43,
+                "retroflex_t": 93.33
               },
               "contrast_counts": {
-                "alveolar_r": 311,
-                "dental_d": 127,
-                "retroflex_t": 63,
-                "dental_t": 181,
-                "retroflex_flap": 13,
-                "retroflex_d": 9
+                "dental_t": 176,
+                "alveolar_r": 303,
+                "dental_d": 112,
+                "retroflex_d": 6,
+                "retroflex_t": 45,
+                "retroflex_flap": 7
               }
             },
             "in_female": {
               "n_sentences": 40,
-              "cer_pct": 12.02,
-              "wer_pct": 41.33,
-              "per_pct": 8.75,
+              "cer_pct": 8.85,
+              "wer_pct": 38.48,
+              "per_pct": 5.71,
               "contrast_accuracy_pct": {
-                "alveolar_r": 94.21,
-                "dental_d": 88.89,
+                "alveolar_r": 97.89,
+                "dental_d": 93.65,
                 "dental_t": 94.33,
                 "retroflex_d": 83.33,
-                "retroflex_flap": 50.0,
+                "retroflex_flap": 62.5,
                 "retroflex_t": 89.19
               },
               "contrast_counts": {
@@ -1459,16 +1408,16 @@
             },
             "in_male": {
               "n_sentences": 40,
-              "cer_pct": 10.05,
-              "wer_pct": 34.77,
-              "per_pct": 6.87,
+              "cer_pct": 7.27,
+              "wer_pct": 31.98,
+              "per_pct": 4.55,
               "contrast_accuracy_pct": {
-                "alveolar_r": 94.27,
-                "dental_d": 97.56,
-                "dental_t": 91.09,
-                "retroflex_d": 81.82,
-                "retroflex_flap": 61.9,
-                "retroflex_t": 87.8
+                "alveolar_r": 97.92,
+                "dental_d": 98.78,
+                "dental_t": 98.02,
+                "retroflex_d": 45.45,
+                "retroflex_flap": 71.43,
+                "retroflex_t": 95.12
               },
               "contrast_counts": {
                 "alveolar_r": 192,
@@ -1480,135 +1429,592 @@
               }
             }
           },
-          "sample_transcripts": [
-            {
-              "voice": "bd_female",
-              "ref": "তোমার খালা হয় না  কিন্তু ততক্ষণে ওর মাথায় ব্যাপারটা ঢুকে গেছে কাজেই সে হাত পা ছুড়ে বিকট চিৎকার শুরু করেছে",
-              "hyp": "তোমার খালা হয়ে না, কিন্তু ততক্ষণে ওড় মাথায়ে ব্যাপারটার ঢুকে গেছে, কাজেই সেহাত �"
-            },
-            {
-              "voice": "bd_female",
-              "ref": "এমনকি এও শোনা যাচ্ছিল আদিত্যর সঙ্গে রানির ঘনিষ্ঠতার জন্যই নাকি অভিষেক বচ্চনের বিয়েতে আমন্ত্রিত হননি রানি",
-              "hyp": "এমন কিয়েও সোনা যাচ্ছিল, আদিত্যর সঙ্গে রানির ঘনিষ্ঠ তার জন্য ইনাকি অভিষেক বচ্চনের"
-            },
-            {
-              "voice": "bd_female",
-              "ref": "বলা হয় ওই বছরের ১০ ডিসেম্বর সিরিয়ার রাকায় চালানো হামলায় নিহত হন এই বাংলাদেশি নাগরিক কর্নেল ওয়ারেন বলেছেন সাইফুল",
-              "hyp": "বলা হয় ওই বছরের দশ ডিসেম্বর সিরিয়ার রাকায় চালানো হামলায় নিহত হন, এই বাংলাদেশী নাগ"
-            },
-            {
-              "voice": "bd_female",
-              "ref": "আর এই পরীক্ষা করা হয়ে থাকে অনেকটা গা ছমছম করা পরিবেশে ভারী ভারী ও দামি যন্ত্রপাতির সাহায্যে",
-              "hyp": "আর এই পরীক্ষা করা হয়ে থাকে, অনেকটা গাছ অনিছম করা পরিবেশে ভারী-ভারী ও দামী যন্ত্রপাত"
-            },
-            {
-              "voice": "bd_female",
-              "ref": "২০১৫ সালের ১০ ডিসেম্বর সিরিয়ায় সাইফুলের ওপর ড্রোন হামলা চালানোর দিনই যুক্তরাজ্যে আটক করা হয় সামাদকে কিন্তু কিছুদিন পর ছাড়া পান তিনি",
-              "hyp": "দুই হাজার পনেরোসালের দশ ডিসেম্বর সিরিয়ায় সাইফুলের উপর ড্রন হামলা চালানোর দিনি যু"
-            },
-            {
-              "voice": "bd_female",
-              "ref": "এই অধ্যায়ে আমরা দেখব বস্তু গতিশীল হয় বলের কারণে এবং বল নিয়ে আইজাক নিউটনের তিনটি যুগান্তকারী সূত্র নিয়ে আলোচনা করব",
-              "hyp": "এই অধ্যায় আমরা দেখব বস্তু গতিশীল হয়ে বলের কারণে এবং বলও নিয়ে আয়্জাগ নির্টনের ত"
-            },
-            {
-              "voice": "bd_female",
-              "ref": "আয়রন সাইটোক্রোমের সাংগঠনিক উপাদান কাজেই বায়বীয় শ্বসন এর উপর নির্ভরশীল ক্লোরোফিল সৃষ্টিতেও আয়রনের ভূমিকা অপরিসীম",
-              "hyp": "আয়রণ সায়িত্যক্রমের সাংগঠনিক উপাদান- কাজেই বায়বীয় শসন এর উপর নির্ভরশীল- ক্লোরোফ"
-            },
-            {
-              "voice": "bd_female",
-              "ref": "যতদূর উক্ত বিরোধের সহিত সংশ্লিষ্ট ততদূর উক্ত রিসিভার দ্বারা বা রিসিভারের বিরুদ্ধে তাহার দ্বারা বা তাহার বিরুদ্ধে প্রযোজ্য হইবে",
-              "hyp": "যত্দুর উক্ত বিরোধের সহিত শমশ্লিষ্ঠ তদ্মুর উক্ত রীশীভার দ্বারা বা রীশীভারের বিরুদ�"
-            }
-          ]
+          "utf8_replacement_chars": 0
         },
         "bangla_asr_fp32_matched80": {
           "n_sentences": 80,
-          "cer_pct": 26.4,
-          "wer_pct": 46.02,
-          "per_pct": 22.88,
+          "cer_pct": 9.18,
+          "wer_pct": 30.47,
+          "per_pct": 4.59,
           "contrast_accuracy_pct": {
-            "alveolar_r": 78.37,
-            "dental_d": 79.5,
-            "dental_t": 78.5,
-            "retroflex_d": 77.27,
-            "retroflex_flap": 63.33,
-            "retroflex_t": 75.0
+            "alveolar_r": 98.74,
+            "dental_d": 98.32,
+            "dental_t": 99.34,
+            "retroflex_d": 58.82,
+            "retroflex_flap": 76.0,
+            "retroflex_t": 92.08
           },
           "contrast_counts": {
-            "dental_t": 321,
-            "alveolar_r": 504,
-            "retroflex_t": 108,
-            "retroflex_d": 22,
-            "retroflex_flap": 30,
-            "dental_d": 200
+            "dental_t": 301,
+            "retroflex_t": 101,
+            "dental_d": 179,
+            "alveolar_r": 475,
+            "retroflex_d": 17,
+            "retroflex_flap": 25
           }
         },
         "bangla_asr_safe_int8": {
           "n_sentences": 80,
-          "cer_pct": 26.38,
-          "wer_pct": 45.3,
-          "per_pct": 22.91,
+          "cer_pct": 9.43,
+          "wer_pct": 30.18,
+          "per_pct": 4.52,
           "contrast_accuracy_pct": {
-            "alveolar_r": 78.77,
-            "dental_d": 79.0,
-            "dental_t": 76.95,
-            "retroflex_d": 72.73,
-            "retroflex_flap": 63.33,
-            "retroflex_t": 73.15
+            "alveolar_r": 98.74,
+            "dental_d": 97.77,
+            "dental_t": 99.0,
+            "retroflex_d": 70.59,
+            "retroflex_flap": 80.0,
+            "retroflex_t": 93.07
           },
           "contrast_counts": {
-            "dental_t": 321,
-            "alveolar_r": 504,
-            "retroflex_t": 108,
-            "retroflex_d": 22,
-            "retroflex_flap": 30,
-            "dental_d": 200
+            "dental_t": 301,
+            "retroflex_t": 101,
+            "dental_d": 179,
+            "alveolar_r": 475,
+            "retroflex_d": 17,
+            "retroflex_flap": 25
+          },
+          "utf8_replacement_chars": 0,
+          "by_voice": {
+            "bd_female": {
+              "n_sentences": 20,
+              "cer_pct": 11.08,
+              "wer_pct": 27.91,
+              "per_pct": 4.57,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 98.62,
+                "dental_d": 100.0,
+                "dental_t": 100.0,
+                "retroflex_d": 75.0,
+                "retroflex_flap": 80.0,
+                "retroflex_t": 94.29
+              },
+              "contrast_counts": {
+                "dental_t": 91,
+                "retroflex_t": 35,
+                "dental_d": 49,
+                "alveolar_r": 145,
+                "retroflex_d": 4,
+                "retroflex_flap": 5
+              }
+            },
+            "bd_male": {
+              "n_sentences": 20,
+              "cer_pct": 10.17,
+              "wer_pct": 24.76,
+              "per_pct": 3.9,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 97.95,
+                "dental_d": 96.08,
+                "dental_t": 98.8,
+                "retroflex_d": 50.0,
+                "retroflex_flap": 66.67,
+                "retroflex_t": 100.0
+              },
+              "contrast_counts": {
+                "dental_t": 83,
+                "alveolar_r": 146,
+                "dental_d": 51,
+                "retroflex_d": 4,
+                "retroflex_t": 25,
+                "retroflex_flap": 3
+              }
+            },
+            "in_female": {
+              "n_sentences": 20,
+              "cer_pct": 9.63,
+              "wer_pct": 41.98,
+              "per_pct": 5.51,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 100.0,
+                "dental_d": 94.29,
+                "dental_t": 97.1,
+                "retroflex_d": 100.0,
+                "retroflex_flap": 83.33,
+                "retroflex_t": 80.95
+              },
+              "contrast_counts": {
+                "alveolar_r": 89,
+                "dental_t": 69,
+                "retroflex_d": 4,
+                "retroflex_t": 21,
+                "dental_d": 35,
+                "retroflex_flap": 6
+              }
+            },
+            "in_male": {
+              "n_sentences": 20,
+              "cer_pct": 5.84,
+              "wer_pct": 29.9,
+              "per_pct": 4.26,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 98.95,
+                "dental_d": 100.0,
+                "dental_t": 100.0,
+                "retroflex_d": 60.0,
+                "retroflex_flap": 81.82,
+                "retroflex_t": 95.0
+              },
+              "contrast_counts": {
+                "alveolar_r": 95,
+                "dental_t": 58,
+                "dental_d": 44,
+                "retroflex_t": 20,
+                "retroflex_flap": 11,
+                "retroflex_d": 5
+              }
+            }
           }
         },
-        "delta_per_int8_vs_fp32": 0.03,
+        "delta_per_int8_vs_fp32": -0.07,
         "whisper_turbo_safe_int8": {
           "n_sentences": 64,
-          "cer_pct": 32.84,
-          "wer_pct": 75.44,
-          "per_pct": 18.72,
+          "cer_pct": 49.72,
+          "wer_pct": 82.29,
+          "per_pct": 38.06,
           "contrast_accuracy_pct": {
-            "alveolar_r": 90.3,
-            "dental_d": 79.19,
-            "dental_t": 86.74,
-            "retroflex_d": 52.94,
+            "alveolar_r": 68.56,
+            "dental_d": 59.21,
+            "dental_t": 64.09,
+            "retroflex_d": 25.0,
             "retroflex_flap": 0.0,
-            "retroflex_t": 79.12
+            "retroflex_t": 64.29
           },
           "contrast_counts": {
-            "dental_t": 279,
-            "alveolar_r": 433,
-            "retroflex_t": 91,
-            "retroflex_d": 17,
-            "retroflex_flap": 22,
-            "dental_d": 173
-          }
+            "dental_t": 259,
+            "retroflex_t": 84,
+            "dental_d": 152,
+            "alveolar_r": 404,
+            "retroflex_d": 12,
+            "retroflex_flap": 17
+          },
+          "utf8_replacement_chars": 0
         },
         "acoustics_dtw": {
           "n_sentences": 120,
-          "mcd_db": 37.828,
-          "mcd24_legacy_db": 37.828,
-          "mcd13_sptk_db": 31.421,
-          "mel_l1": 0.909,
-          "duration_ratio": 0.965,
-          "duration_mae_pct": 10.99,
-          "f0_mean_err_semitones": 1.448,
+          "mcd_db": 33.735,
+          "mcd24_legacy_db": 33.735,
+          "mcd13_sptk_db": 28.216,
+          "mel_l1": 0.784,
+          "duration_ratio": 0.939,
+          "duration_mae_pct": 9.73,
+          "f0_mean_err_semitones": 0.715,
+          "elapsed_s": 84.5
+        },
+        "cpu_1t_rtf": 50.2,
+        "onnx_safe_int8_mb": 8.82
+      },
+      "safe_int8": {
+        "input": "/content/shobdo/out/voice_v2_models/shobdo-voice-v2-lite-fp32.onnx",
+        "output": "/content/shobdo/out/voice_v2_models/shobdo-voice-v2-lite-int8.onnx",
+        "excluded_dsp_nodes": 108,
+        "per_channel": true,
+        "conv_integer_nodes": 0,
+        "deduplicated_constants": 0,
+        "deduplicated_bytes": 0,
+        "size_bytes": 8824154
+      }
+    },
+    "pro_a_sf_plus": {
+      "params": 4640469,
+      "steps_requested": 22000,
+      "steps_completed": 10094,
+      "swa": {
+        "selected_steps": [
+          10094,
+          10000,
+          7000,
+          6000,
+          8000
+        ],
+        "swa_ranking": "worst_voice_mel",
+        "promoted_swa": true,
+        "best_single_step": 10094,
+        "best_single_score": 0.887602,
+        "best_single_worst_voice": "bd_female",
+        "swa_val_score": 0.878221,
+        "swa_per_voice_val_mel": {
+          "bd_female": 0.608645,
+          "bd_male": 0.536133,
+          "in_female": 0.59916,
+          "in_male": 0.551655
+        },
+        "swa_mean_val_mel": 0.573898,
+        "swa_max_voice_val_mel": 0.608645,
+        "swa_worst_voice": "bd_female"
+      },
+      "eval": {
+        "max_new_tokens": 440,
+        "utf8_replacement_chars": 0,
+        "utf8_decoder_audit": {
+          "bangla_asr_fp32": {
+            "utf8_constrained_decoding": true,
+            "safe_max_new_tokens": 440,
+            "max_target_positions": 448,
+            "repetition_loops_detected": 0,
+            "repetition_loop_retries": 0,
+            "begin_suppress_tokens_count": 2
+          },
+          "bangla_asr_safe_int8": {
+            "utf8_constrained_decoding": true,
+            "safe_max_new_tokens": 440,
+            "max_target_positions": 448,
+            "repetition_loops_detected": 1,
+            "repetition_loop_retries": 1,
+            "begin_suppress_tokens_count": 2
+          },
+          "whisper_turbo_safe_int8": {
+            "utf8_constrained_decoding": true,
+            "safe_max_new_tokens": 440,
+            "max_target_positions": 448,
+            "repetition_loops_detected": 3,
+            "repetition_loop_retries": 3,
+            "begin_suppress_tokens_count": 2
+          }
+        },
+        "bangla_asr_fp32": {
+          "overall": {
+            "n_sentences": 160,
+            "cer_pct": 9.26,
+            "wer_pct": 30.87,
+            "per_pct": 4.61,
+            "contrast_accuracy_pct": {
+              "alveolar_r": 98.12,
+              "dental_d": 98.68,
+              "dental_t": 96.68,
+              "retroflex_d": 74.19,
+              "retroflex_flap": 67.39,
+              "retroflex_t": 93.71
+            },
+            "contrast_counts": {
+              "dental_t": 602,
+              "retroflex_t": 175,
+              "dental_d": 380,
+              "alveolar_r": 1013,
+              "retroflex_d": 31,
+              "retroflex_flap": 46
+            }
+          },
+          "by_locale": {
+            "bn-IN": {
+              "n_sentences": 80,
+              "cer_pct": 8.17,
+              "wer_pct": 35.34,
+              "per_pct": 4.99,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 98.69,
+                "dental_d": 97.93,
+                "dental_t": 96.69,
+                "retroflex_d": 76.47,
+                "retroflex_flap": 65.52,
+                "retroflex_t": 91.03
+              },
+              "contrast_counts": {
+                "alveolar_r": 382,
+                "dental_t": 242,
+                "retroflex_d": 17,
+                "retroflex_t": 78,
+                "dental_d": 145,
+                "retroflex_flap": 29
+              }
+            },
+            "bn-BD": {
+              "n_sentences": 80,
+              "cer_pct": 10.0,
+              "wer_pct": 28.17,
+              "per_pct": 4.37,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 97.78,
+                "dental_d": 99.15,
+                "dental_t": 96.67,
+                "retroflex_d": 71.43,
+                "retroflex_flap": 70.59,
+                "retroflex_t": 95.88
+              },
+              "contrast_counts": {
+                "dental_t": 360,
+                "retroflex_t": 97,
+                "dental_d": 235,
+                "alveolar_r": 631,
+                "retroflex_d": 14,
+                "retroflex_flap": 17
+              }
+            }
+          },
+          "by_voice": {
+            "bd_female": {
+              "n_sentences": 40,
+              "cer_pct": 10.69,
+              "wer_pct": 30.18,
+              "per_pct": 4.83,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 96.65,
+                "dental_d": 100.0,
+                "dental_t": 97.28,
+                "retroflex_d": 87.5,
+                "retroflex_flap": 70.0,
+                "retroflex_t": 94.23
+              },
+              "contrast_counts": {
+                "dental_t": 184,
+                "retroflex_t": 52,
+                "dental_d": 123,
+                "alveolar_r": 328,
+                "retroflex_d": 8,
+                "retroflex_flap": 10
+              }
+            },
+            "bd_male": {
+              "n_sentences": 40,
+              "cer_pct": 9.27,
+              "wer_pct": 26.15,
+              "per_pct": 3.88,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 99.01,
+                "dental_d": 98.21,
+                "dental_t": 96.02,
+                "retroflex_d": 50.0,
+                "retroflex_flap": 71.43,
+                "retroflex_t": 97.78
+              },
+              "contrast_counts": {
+                "dental_t": 176,
+                "alveolar_r": 303,
+                "dental_d": 112,
+                "retroflex_d": 6,
+                "retroflex_t": 45,
+                "retroflex_flap": 7
+              }
+            },
+            "in_female": {
+              "n_sentences": 40,
+              "cer_pct": 8.39,
+              "wer_pct": 37.77,
+              "per_pct": 5.11,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 98.95,
+                "dental_d": 96.83,
+                "dental_t": 95.04,
+                "retroflex_d": 100.0,
+                "retroflex_flap": 62.5,
+                "retroflex_t": 91.89
+              },
+              "contrast_counts": {
+                "alveolar_r": 190,
+                "dental_t": 141,
+                "retroflex_d": 6,
+                "retroflex_t": 37,
+                "dental_d": 63,
+                "retroflex_flap": 8
+              }
+            },
+            "in_male": {
+              "n_sentences": 40,
+              "cer_pct": 7.94,
+              "wer_pct": 32.74,
+              "per_pct": 4.85,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 98.44,
+                "dental_d": 98.78,
+                "dental_t": 99.01,
+                "retroflex_d": 63.64,
+                "retroflex_flap": 66.67,
+                "retroflex_t": 90.24
+              },
+              "contrast_counts": {
+                "alveolar_r": 192,
+                "dental_t": 101,
+                "dental_d": 82,
+                "retroflex_t": 41,
+                "retroflex_flap": 21,
+                "retroflex_d": 11
+              }
+            }
+          },
+          "utf8_replacement_chars": 0
+        },
+        "bangla_asr_fp32_matched80": {
+          "n_sentences": 80,
+          "cer_pct": 9.81,
+          "wer_pct": 30.47,
+          "per_pct": 4.47,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 98.11,
+            "dental_d": 97.77,
+            "dental_t": 97.34,
+            "retroflex_d": 70.59,
+            "retroflex_flap": 76.0,
+            "retroflex_t": 93.07
+          },
+          "contrast_counts": {
+            "dental_t": 301,
+            "retroflex_t": 101,
+            "dental_d": 179,
+            "alveolar_r": 475,
+            "retroflex_d": 17,
+            "retroflex_flap": 25
+          }
+        },
+        "bangla_asr_safe_int8": {
+          "n_sentences": 80,
+          "cer_pct": 10.12,
+          "wer_pct": 30.18,
+          "per_pct": 4.45,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 98.32,
+            "dental_d": 97.21,
+            "dental_t": 97.34,
+            "retroflex_d": 64.71,
+            "retroflex_flap": 68.0,
+            "retroflex_t": 91.09
+          },
+          "contrast_counts": {
+            "dental_t": 301,
+            "retroflex_t": 101,
+            "dental_d": 179,
+            "alveolar_r": 475,
+            "retroflex_d": 17,
+            "retroflex_flap": 25
+          },
+          "utf8_replacement_chars": 0,
+          "by_voice": {
+            "bd_female": {
+              "n_sentences": 20,
+              "cer_pct": 12.19,
+              "wer_pct": 27.61,
+              "per_pct": 4.79,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 97.93,
+                "dental_d": 100.0,
+                "dental_t": 96.7,
+                "retroflex_d": 100.0,
+                "retroflex_flap": 60.0,
+                "retroflex_t": 94.29
+              },
+              "contrast_counts": {
+                "dental_t": 91,
+                "retroflex_t": 35,
+                "dental_d": 49,
+                "alveolar_r": 145,
+                "retroflex_d": 4,
+                "retroflex_flap": 5
+              }
+            },
+            "bd_male": {
+              "n_sentences": 20,
+              "cer_pct": 10.43,
+              "wer_pct": 25.71,
+              "per_pct": 3.04,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 98.63,
+                "dental_d": 96.08,
+                "dental_t": 96.39,
+                "retroflex_d": 50.0,
+                "retroflex_flap": 66.67,
+                "retroflex_t": 96.0
+              },
+              "contrast_counts": {
+                "dental_t": 83,
+                "alveolar_r": 146,
+                "dental_d": 51,
+                "retroflex_d": 4,
+                "retroflex_t": 25,
+                "retroflex_flap": 3
+              }
+            },
+            "in_female": {
+              "n_sentences": 20,
+              "cer_pct": 9.55,
+              "wer_pct": 41.51,
+              "per_pct": 5.21,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 96.63,
+                "dental_d": 91.43,
+                "dental_t": 97.1,
+                "retroflex_d": 100.0,
+                "retroflex_flap": 83.33,
+                "retroflex_t": 85.71
+              },
+              "contrast_counts": {
+                "alveolar_r": 89,
+                "dental_t": 69,
+                "retroflex_d": 4,
+                "retroflex_t": 21,
+                "dental_d": 35,
+                "retroflex_flap": 6
+              }
+            },
+            "in_male": {
+              "n_sentences": 20,
+              "cer_pct": 7.35,
+              "wer_pct": 29.38,
+              "per_pct": 5.2,
+              "contrast_accuracy_pct": {
+                "alveolar_r": 100.0,
+                "dental_d": 100.0,
+                "dental_t": 100.0,
+                "retroflex_d": 20.0,
+                "retroflex_flap": 63.64,
+                "retroflex_t": 85.0
+              },
+              "contrast_counts": {
+                "alveolar_r": 95,
+                "dental_t": 58,
+                "dental_d": 44,
+                "retroflex_t": 20,
+                "retroflex_flap": 11,
+                "retroflex_d": 5
+              }
+            }
+          }
+        },
+        "delta_per_int8_vs_fp32": -0.02,
+        "whisper_turbo_safe_int8": {
+          "n_sentences": 64,
+          "cer_pct": 48.98,
+          "wer_pct": 83.18,
+          "per_pct": 37.57,
+          "contrast_accuracy_pct": {
+            "alveolar_r": 67.33,
+            "dental_d": 58.55,
+            "dental_t": 64.48,
+            "retroflex_d": 33.33,
+            "retroflex_flap": 0.0,
+            "retroflex_t": 55.95
+          },
+          "contrast_counts": {
+            "dental_t": 259,
+            "retroflex_t": 84,
+            "dental_d": 152,
+            "alveolar_r": 404,
+            "retroflex_d": 12,
+            "retroflex_flap": 17
+          },
+          "utf8_replacement_chars": 0
+        },
+        "acoustics_dtw": {
+          "n_sentences": 120,
+          "mcd_db": 33.952,
+          "mcd24_legacy_db": 33.952,
+          "mcd13_sptk_db": 28.46,
+          "mel_l1": 0.792,
+          "duration_ratio": 0.939,
+          "duration_mae_pct": 9.65,
+          "f0_mean_err_semitones": 0.738,
           "elapsed_s": 84.1
         },
-        "cpu_1t_rtf": 29.7,
-        "onnx_safe_int8_mb": 9.95
+        "cpu_1t_rtf": 33.5,
+        "onnx_safe_int8_mb": 9.48
       },
       "safe_int8": {
         "input": "/content/shobdo/out/voice_v2_models/shobdo-voice-v2-pro-fp32.onnx",
         "output": "/content/shobdo/out/voice_v2_models/shobdo-voice-v2-pro-int8.onnx",
-        "excluded_dsp_nodes": 6,
-        "size_bytes": 9947394
+        "excluded_dsp_nodes": 67,
+        "per_channel": true,
+        "conv_integer_nodes": 0,
+        "deduplicated_constants": 0,
+        "deduplicated_bytes": 0,
+        "size_bytes": 9478200
       }
     },
     "voice_v2_verification": {
@@ -1616,104 +2022,104 @@
         "lite_v2": 3967933,
         "pro_a_sf_plus": 4640469
       },
-      "onnx_safe_int8_mb": 9.13,
-      "excluded_dsp_nodes": 6,
-      "cpu_1t_rtf": 43.7,
+      "onnx_safe_int8_mb": 8.82,
+      "excluded_dsp_nodes": 108,
+      "cpu_1t_rtf": 50.2,
       "interpretability": {
         "weight_effective_ranks": {
           "tokens.weight": {
-            "rank_pct": 75.4,
-            "effective_rank": 50.544,
+            "rank_pct": 76.7,
+            "effective_rank": 51.382,
             "max_rank": 67
           },
           "encoder.blocks.0.attention.qkv.weight": {
-            "rank_pct": 79.0,
-            "effective_rank": 151.59,
+            "rank_pct": 79.3,
+            "effective_rank": 152.175,
             "max_rank": 192
           },
           "encoder.blocks.0.expand.weight": {
-            "rank_pct": 92.6,
-            "effective_rank": 177.813,
+            "rank_pct": 92.8,
+            "effective_rank": 178.087,
             "max_rank": 192
           },
           "encoder.blocks.1.attention.qkv.weight": {
             "rank_pct": 84.9,
-            "effective_rank": 163.024,
+            "effective_rank": 163.088,
             "max_rank": 192
           },
           "encoder.blocks.1.expand.weight": {
-            "rank_pct": 92.9,
-            "effective_rank": 178.43,
+            "rank_pct": 93.1,
+            "effective_rank": 178.739,
             "max_rank": 192
           },
           "encoder.blocks.2.attention.qkv.weight": {
-            "rank_pct": 88.8,
-            "effective_rank": 170.533,
+            "rank_pct": 88.7,
+            "effective_rank": 170.367,
             "max_rank": 192
           },
           "encoder.blocks.2.expand.weight": {
-            "rank_pct": 93.2,
-            "effective_rank": 179.01,
+            "rank_pct": 93.3,
+            "effective_rank": 179.176,
             "max_rank": 192
           },
           "encoder.blocks.3.attention.qkv.weight": {
-            "rank_pct": 89.9,
-            "effective_rank": 172.568,
+            "rank_pct": 90.0,
+            "effective_rank": 172.708,
             "max_rank": 192
           },
           "encoder.blocks.3.expand.weight": {
-            "rank_pct": 93.3,
-            "effective_rank": 179.076,
+            "rank_pct": 93.4,
+            "effective_rank": 179.36,
             "max_rank": 192
           },
           "prosody_stack.blocks.0.attention.qkv.weight": {
-            "rank_pct": 89.3,
-            "effective_rank": 171.507,
+            "rank_pct": 89.6,
+            "effective_rank": 172.083,
             "max_rank": 192
           },
           "prosody_stack.blocks.0.expand.weight": {
-            "rank_pct": 91.1,
-            "effective_rank": 175.004,
+            "rank_pct": 91.3,
+            "effective_rank": 175.341,
             "max_rank": 192
           },
           "prosody_stack.blocks.1.attention.qkv.weight": {
-            "rank_pct": 90.6,
-            "effective_rank": 173.993,
+            "rank_pct": 90.8,
+            "effective_rank": 174.308,
             "max_rank": 192
           },
           "prosody_stack.blocks.1.expand.weight": {
-            "rank_pct": 90.2,
-            "effective_rank": 173.098,
+            "rank_pct": 90.5,
+            "effective_rank": 173.674,
             "max_rank": 192
           },
           "acoustic_stack.blocks.0.expand.weight": {
-            "rank_pct": 89.8,
-            "effective_rank": 172.454,
+            "rank_pct": 90.5,
+            "effective_rank": 173.747,
             "max_rank": 192
           },
           "acoustic_stack.blocks.1.expand.weight": {
-            "rank_pct": 89.4,
-            "effective_rank": 171.646,
+            "rank_pct": 89.8,
+            "effective_rank": 172.386,
             "max_rank": 192
           },
           "acoustic_stack.blocks.2.expand.weight": {
-            "rank_pct": 88.2,
-            "effective_rank": 169.342,
+            "rank_pct": 88.3,
+            "effective_rank": 169.514,
             "max_rank": 192
           },
           "acoustic_stack.blocks.3.expand.weight": {
-            "rank_pct": 87.6,
-            "effective_rank": 168.184,
+            "rank_pct": 87.8,
+            "effective_rank": 168.627,
             "max_rank": 192
           },
           "acoustic_stack.blocks.4.expand.weight": {
             "rank_pct": 86.2,
-            "effective_rank": 165.428,
+            "effective_rank": 165.469,
             "max_rank": 192
           },
           "vocoder.harmonic.weight": {
-            "rank_pct": 71.8,
-            "effective_rank": 70.395,
+            "rank_pct": 73.0,
+            "effective_rank": 71.51,
             "max_rank": 98
           }
         }
@@ -1723,16 +2129,16 @@
       "n_sentences": 60,
       "baseline": {
         "n_sentences": 60,
-        "cer_pct": 9.12,
-        "wer_pct": 34.01,
-        "per_pct": 6.21,
+        "cer_pct": 7.32,
+        "wer_pct": 32.83,
+        "per_pct": 4.38,
         "contrast_accuracy_pct": {
-          "alveolar_r": 95.76,
-          "dental_d": 96.43,
-          "dental_t": 93.25,
-          "retroflex_d": 88.24,
-          "retroflex_flap": 62.5,
-          "retroflex_t": 90.77
+          "alveolar_r": 98.59,
+          "dental_d": 98.21,
+          "dental_t": 97.55,
+          "retroflex_d": 70.59,
+          "retroflex_flap": 70.83,
+          "retroflex_t": 93.85
         },
         "contrast_counts": {
           "alveolar_r": 283,
@@ -1746,16 +2152,16 @@
       "ablations": {
         "mute_encoder_attentions": {
           "n_sentences": 60,
-          "cer_pct": 9.27,
-          "wer_pct": 34.85,
-          "per_pct": 5.84,
+          "cer_pct": 7.86,
+          "wer_pct": 34.18,
+          "per_pct": 4.67,
           "contrast_accuracy_pct": {
-            "alveolar_r": 96.82,
-            "dental_d": 98.21,
-            "dental_t": 93.87,
-            "retroflex_d": 52.94,
-            "retroflex_flap": 70.83,
-            "retroflex_t": 83.08
+            "alveolar_r": 98.59,
+            "dental_d": 99.11,
+            "dental_t": 96.93,
+            "retroflex_d": 41.18,
+            "retroflex_flap": 66.67,
+            "retroflex_t": 89.23
           },
           "contrast_counts": {
             "alveolar_r": 283,
@@ -1768,16 +2174,16 @@
         },
         "mute_acoustic_1_to_3_conv_ffn": {
           "n_sentences": 60,
-          "cer_pct": 15.19,
-          "wer_pct": 45.79,
-          "per_pct": 10.93,
+          "cer_pct": 13.27,
+          "wer_pct": 46.97,
+          "per_pct": 9.87,
           "contrast_accuracy_pct": {
-            "alveolar_r": 92.23,
-            "dental_d": 90.18,
-            "dental_t": 92.64,
-            "retroflex_d": 47.06,
+            "alveolar_r": 95.05,
+            "dental_d": 92.86,
+            "dental_t": 90.8,
+            "retroflex_d": 35.29,
             "retroflex_flap": 62.5,
-            "retroflex_t": 70.77
+            "retroflex_t": 81.54
           },
           "contrast_counts": {
             "alveolar_r": 283,
@@ -1788,6 +2194,34 @@
             "retroflex_d": 17
           }
         }
+      }
+    },
+    "v21_gates": {
+      "passed": true,
+      "gates": {
+        "lite_size_under_10_5mb": true,
+        "lite_delta_per_le_0_15": true,
+        "utf8_replacement_chars_zero": true,
+        "lite_dsp_nodes_fp32_ge_6": true,
+        "zero_conv_integer": true,
+        "zero_leakage": true,
+        "untruncated_max_new_tokens": true,
+        "pro_size_under_14mb": true,
+        "pro_delta_per_le_0_15": true,
+        "pro_dsp_nodes_fp32_ge_6": true
+      },
+      "failures": [],
+      "metrics": {
+        "lite_onnx_safe_int8_mb": 8.82,
+        "lite_delta_per_int8_vs_fp32": -0.07,
+        "lite_excluded_dsp_nodes": 108,
+        "pro_onnx_safe_int8_mb": 9.48,
+        "pro_delta_per_int8_vs_fp32": -0.02,
+        "pro_excluded_dsp_nodes": 67,
+        "utf8_replacement_chars": 0,
+        "conv_integer_nodes": 0,
+        "leakage_violations": 0,
+        "eval_max_new_tokens": 440
       }
     },
     "untruncated_reeval": {
@@ -2906,50 +3340,88 @@
   },
   "sense_v2": {
     "family": "sense_v2",
-    "training_mode": "full_10mode_rdrop_swa",
+    "version": "2.3",
+    "exp_id": "EXP-SENSE-008",
+    "training_mode": "autoresearch_v21_coldstart",
+    "warm_started_from": null,
     "gpu": "Tesla T4",
-    "elapsed_s": 12726.9,
+    "elapsed_s": 17356.6,
     "dataset": {
       "totals": {
-        "train": 612000,
-        "validation": 9442,
-        "test": 12951
+        "train": 436768,
+        "validation": 9630,
+        "test": 13143
+      },
+      "polish_train_rows": 80000,
+      "polish_composition": {
+        "mode": "balanced_35_35_30",
+        "total_rows": 80000,
+        "real_core_rows": 56000,
+        "vashantor_rows": 28000,
+        "other_real_rows": 28000,
+        "aux_rows": 24000,
+        "vashantor_share_pct": 35.0,
+        "other_real_share_pct": 35.0,
+        "aux_share_pct": 30.0,
+        "real_core_share_pct": 70.0,
+        "other_real_bucket_counts": {
+          "aksharantar": 7000,
+          "banglatlit": 7000,
+          "mix": 7000,
+          "other_real": 7000
+        },
+        "aux_bucket_counts": {
+          "banglagec": 3000,
+          "banglapr": 3500,
+          "banglapr_fix": 1000,
+          "banglatlit_roman": 2200,
+          "fix_asr": 700,
+          "fix_identity": 600,
+          "ocr_fix_synth": 800,
+          "phonology_v2_g2p": 2000,
+          "real_ear_onnx": 3000,
+          "register": 2600,
+          "shobdo_norm_v21": 2800,
+          "vashantor_en": 1800
+        }
       },
       "extra_counts": {
-        "real_asr_banglaasr": 12432,
-        "real_asr_identity": 1,
-        "banglagec_train": 90000,
-        "banglagec_validation": 600,
-        "banglagec_test": 800,
-        "banglapr_train": 80000,
-        "banglapr_validation": 500,
-        "banglapr_test": 600,
-        "roman_train": 18000,
-        "ocr_fix_train": 14808,
-        "g2p_train": 11808,
+        "vash_raw_capped_after": 61802,
+        "vashantor_concat2_added": 12000,
+        "real_ear_onnx_fix": 3884,
+        "real_ear_onnx_identity": 971,
+        "banglagec_train": 30000,
+        "banglagec_validation": 500,
+        "banglagec_test": 600,
+        "banglapr_train": 30000,
+        "banglapr_validation": 450,
+        "banglapr_test": 550,
+        "roman_train": 15000,
+        "g2p_train": 9418,
+        "ocr_fix_train": 6000,
         "en_train": 7520,
-        "roman_validation": 300,
-        "g2p_validation": 199,
+        "roman_validation": 250,
+        "g2p_validation": 181,
         "en_validation": 251,
-        "roman_test": 300,
-        "g2p_test": 204,
+        "roman_test": 250,
+        "g2p_test": 180,
         "en_test": 383,
-        "norm_train": 12000,
-        "norm_validation": 200,
-        "norm_test": 250,
-        "register_train": 1800,
-        "register_validation": 12,
-        "register_test": 12
+        "norm_v21_train": 18000,
+        "register_v21_train": 7891,
+        "norm_v21_validation": 300,
+        "register_v21_validation": 318,
+        "norm_v21_test": 350,
+        "register_v21_test": 428
       },
       "scrub_stats": {
-        "exact_dropped": 7190,
+        "exact_dropped": 87,
         "blocklist_dropped": 0,
-        "near_dup_dropped": 259
+        "near_dup_dropped": 97
       },
       "leakage_violations": 0
     },
     "leakage_violations": 0,
-    "params": 45257734,
+    "params": 45260811,
     "config": {
       "src_vocab_size": 197,
       "feature_dim": 20,
@@ -2975,584 +3447,587 @@
       "num_regions": 5,
       "use_parallel_conv": true,
       "use_loop2_region_head": true,
-      "use_halt_head": true
+      "use_halt_head": true,
+      "use_region_attn_pool": true,
+      "use_region_cond": true,
+      "use_learned_loop_gate": true
     },
-    "best_val_nll": null,
-    "soup_val_nll": null,
+    "best_val_nll": 1.4343,
+    "soup_val_nll": 1.4425,
     "benchmarks": {
       "banglatlit_bn": {
         "n": 800,
-        "cer_pct": 16.41,
-        "wer_pct": 41.63,
-        "exact_pct": 8.75,
-        "chrf2": 68.26,
-        "bleu": 43.69,
+        "cer_pct": 14.6,
+        "wer_pct": 38.12,
+        "exact_pct": 12.0,
+        "chrf2": 73.2,
+        "bleu": 51.86,
         "examples": [
           {
-            "src": "Bai onek kossto Kore account khulte pari nai. help",
-            "ref": "ভাই অনেক কষ্ট করে একাউন্ট খুলতে পারি নাই . হেল্প",
-            "hyp": "ভাই অনেক কষ্ট করে একাউন্ট খুলতে পারি নাই। হেল্প"
+            "src": "nicer taital bar kivabe add korbo kou jodi bolten upkar hoyto…",
+            "ref": "নাইস টাইটেল কিভাবে এড করব কেউ যদি বলতেন উপকার হইত...?",
+            "hyp": "নাইসর তাইটাল বার কিভাবে অ্যাড করবো কেউ যদি বলতেন উপকার হয়তো...."
           },
           {
-            "src": "download hotei thake r khali mb khay… ki kormo?",
-            "ref": "ডাউনলোড হতেই থাকে আর খালি এমবি খায় … কি করমু ?",
-            "hyp": "ডাউনলোড হতেই থাকে আর খালি এমবি খায়… কি করবো?"
+            "src": "vaiya apnar 500 takar jaygay 1700 tk holo kivabe??",
+            "ref": "ভাইয়া আপনার ৫০০টাকার জায়গায় ১৭০০ টাকা হলো কিভাবে ??",
+            "hyp": "ভাইয়া আপনার ৫০০ টাকার জায়গায় ১৭০ টাকা হলো কিভাবে??"
           },
           {
-            "src": "root korle ki phone slw hoye jabe naki aro fst hobe :/",
-            "ref": "রুট করলে কি ফোন স্লো হয়ে যাবে নাকি আরো ফাস্ট হবে:/",
-            "hyp": "রুট করলে কি ফোন অললে হয়ে যাবে নাকি আরো ফাস্ট হবে ://"
+            "src": "trickbd te Ami 2012 theke asi .apnar Moto amon free net Diya bebsha Kora Lok kom dekhsi",
+            "ref": "ট্রিকবিডিতে আমি ২০১২ থেকে আছি। আপনার মত এমন ফ্রি নেট দিয়া ব্যবসা করার লোক কম দেখসি",
+            "hyp": "ট্রিকবিডি তে আমি ২০১২ থেকে আছি।আপনার মতো এমন ফ্রি নেট দিয়ে ব্যবহার করা লোক কম দেখছি"
           },
           {
-            "src": "Jodi kaj na kore tomar kintu kobor ase mia",
-            "ref": "যদি কাজ না করে তোমার কিন্তু খবর আসে মিয়া",
-            "hyp": "যদি কাজ না করে তোমার কিন্তু খবর আছে মিয়া"
+            "src": "na bro mobile root nai.. ki kore korbo plz akta post koren are pc diye twrp ki kore install korbo plz bolen plz plz",
+            "ref": "না ব্রো মোবাইল রুট নাই .. কি করে করবো প্লিজ একটা পোস্ট করেন আর পিসি দিয়ে টিডাবলিউআরপি কি করে ইনস্টল করবো প্লিজ বলেন প্লিজ প্লিজ",
+            "hyp": "না ব্রো মোবাইল রুট নাই.. কি করে করবো প্লিজ একটা পোস্ট করেন আর পিসি দিয়ে টোআরপি কি করে ইনস্টল করবো প্লিজ প্লিজ"
           },
           {
-            "src": "Vai ami trickbd te notun post a screenshot add krbo kibave?",
-            "ref": "ভাই আমি ট্রিকবিডি তে নতুন পোস্ট এ স্ক্রিনশট অ্যাড করবো কিভাবে ?",
-            "hyp": "ভাই আমি ট্রিকবিডি তে নতুন পোস্ট এ স্ক্রিনশট অ্যাড করবো কিভাবে?"
+            "src": "User, kar sathe kotha chilo? amar sathe..?",
+            "ref": "ইউজার, কার সাথে কথা ছিল? আমার সাথে..?",
+            "hyp": "ইউজার, কার সাথে কথা ছিল? আমার সাথে..?"
           },
           {
-            "src": "cheter diye ki hoi??",
-            "ref": "চেটের দিয়ে কি হয়??",
-            "hyp": "চেটার দিয়ে কি হয়??"
+            "src": "EkTa acoount a 200 mb daily….",
+            "ref": "একটা একউন্ট এ ২০০ এমবি ডেইলি ….",
+            "hyp": "একটা একাউন্ট এ ২০০ এমবি দিলে...."
           }
         ]
       },
       "aksharantar_bn": {
         "n": 600,
-        "cer_pct": 33.24,
-        "wer_pct": 87.49,
-        "exact_pct": 9.67,
-        "chrf2": 33.43,
-        "bleu": 1.03,
+        "cer_pct": 21.97,
+        "wer_pct": 77.11,
+        "exact_pct": 15.5,
+        "chrf2": 46.1,
+        "bleu": 3.16,
         "examples": [
           {
-            "src": "reilly",
-            "ref": "রেইল্ল্য",
-            "hyp": "রিইললি"
+            "src": "carson taliye",
+            "ref": "কার্সোন তলিয়ে",
+            "hyp": "কারসন তালিয়ে"
           },
           {
-            "src": "accidents",
-            "ref": "অ্যাক্সিডেন্টস",
-            "hyp": "অ্যাসিডেন্টস"
+            "src": "oyaaliyaate",
+            "ref": "ওয়ালিয়াতে",
+            "hyp": "ওয়ায়ালিয়াতে"
           },
           {
-            "src": "holloway raakhalaam infotech janiyechhi chhutate",
-            "ref": "হোলোওয়ে রাখলাম ইনফোটেক জানিয়েছি ছুটতে",
-            "hyp": "হললোওয়ে রাখালাম ইনফতেচ জানিয়েছি ছুতুতাতে"
+            "src": "shreekhetrer",
+            "ref": "শ্রীক্ষেত্রের",
+            "hyp": "শ্রীখেত্রের"
           },
           {
-            "src": "drid",
-            "ref": "দৃঢ়",
-            "hyp": "ড্রিদ"
+            "src": "byabasaayeeraa",
+            "ref": "ব্যবসায়ীরা",
+            "hyp": "ব্যবসায়য়েররা"
           },
           {
-            "src": "dhamane",
-            "ref": "ঢামানে",
-            "hyp": "ধামানে"
+            "src": "hanul",
+            "ref": "হানুল",
+            "hyp": "হানুল"
           },
           {
-            "src": "mangan",
-            "ref": "মনগন",
-            "hyp": "মঙ্গান"
+            "src": "mantabyasamuh",
+            "ref": "মন্তব্যসমুহ",
+            "hyp": "মন্ত্রব্যসমূহ"
           }
         ]
       },
       "code_mix": {
         "n": 700,
-        "cer_pct": 17.09,
-        "wer_pct": 35.23,
-        "exact_pct": 20.57,
-        "chrf2": 69.96,
-        "bleu": 45.21,
-        "english_preservation_pct": 62.19,
+        "cer_pct": 13.14,
+        "wer_pct": 30.71,
+        "exact_pct": 39.57,
+        "chrf2": 76.74,
+        "bleu": 58.32,
+        "english_preservation_pct": 78.73,
         "examples": [
           {
-            "src": "Vi…author hote ki ki kora lagbe delivery er jonno",
-            "ref": "ভাই …অথর হতে কি কি করা লাগবে delivery-এর জন্য",
-            "hyp": "ভাই…আথর হতে কি কি করা লাগবে deeliveery এর জন্য"
+            "src": "phn ki rooted? preparation er jonno",
+            "ref": "ফোন কি রুটেড ? preparation-এর জন্য",
+            "hyp": "ফোন কি রুটেড? preparation-এর জন্য"
           },
           {
-            "src": "vi submit bola football",
-            "ref": "ভাই submit বলে football",
-            "hyp": "ভাই submit বলা footal"
+            "src": "sshot review ucit cilo",
+            "ref": "এসশট review উচিত ছিল",
+            "hyp": "শট রিভিউ ucit ছিল"
           },
           {
-            "src": "sokale furnish er jonno tentative miss hoye geche",
-            "ref": "সকালে furnish-এর জন্য tentative miss হয়ে গেছে।",
-            "hyp": "সকালে furnish-এর জন্য tentative miss হয়ে গেছে।"
+            "src": "aj racing e onek historic chilo",
+            "ref": "আজ racing-এ অনেক historic ছিল।",
+            "hyp": "আজ racing-এ অনেক historic ছিল।"
           },
           {
-            "src": "ami aj feature backup korbo",
-            "ref": "আমি আজ feature backup করব।",
-            "hyp": "আমি আজ feature backup করব।"
+            "src": "amar notun branch e furnished kaj korche na",
+            "ref": "আমার নতুন branch-এ furnished কাজ করছে না।",
+            "hyp": "আমার নতুন branch-এ furnished কাজ করছে না।"
           },
           {
-            "src": "amar bestimmte er market shesh hoye geche",
-            "ref": "আমার bestimmte-এর market শেষ হয়ে গেছে।",
-            "hyp": "আমার beestmte-এর market শেষ হয়ে গেছে।"
+            "src": "please productive ta vibration kore confirm koro",
+            "ref": "Please productive-টা vibration করে confirm করো।",
+            "hyp": "Please productive-টা vibration করে confirm করো।"
           },
           {
-            "src": "tumi equipped theke reschedule ta download kore nao",
-            "ref": "তুমি equipped থেকে reschedule-টা download করে নাও।",
-            "hyp": "তুমি equiped থেকে reschedulle-টা download করে নাও।"
+            "src": "ok. manuscript rokom next post korbo",
+            "ref": "ওকে. manuscript রকম নেক্সট পোস্ট করব",
+            "hyp": "ওকে। manuscript রকম নেক্সট পোস্ট করবো"
           }
         ]
       },
       "asr_fix": {
         "n": 700,
-        "cer_pct": 5.52,
-        "wer_pct": 13.28,
-        "exact_pct": 32.43,
-        "chrf2": 89.47,
-        "bleu": 75.98,
-        "cer_before_repair_pct": 4.34,
-        "wer_before_repair_pct": 13.48,
+        "cer_pct": 5.44,
+        "wer_pct": 11.96,
+        "exact_pct": 39.43,
+        "chrf2": 90.71,
+        "bleu": 79.54,
+        "cer_before_repair_pct": 3.83,
+        "wer_before_repair_pct": 13.12,
         "examples": [
           {
-            "src": "আমার বন্ধু এখন ঘুমাতে যাবে",
-            "ref": "আমার বন্ধু এখন ঘুমাতে যাবে।",
-            "hyp": "আমার বন্ধু এখন ঘুমাতে যাবে।"
+            "src": "আমরা কাল link থেকে music-এ যাব",
+            "ref": "আমরা কাল link থেকে music-এ যাব।",
+            "hyp": "আমরা কাল link থেকে music-এ যাব।"
           },
           {
-            "src": "তিনি আমাকে অনেক অপমান করেছে।",
-            "ref": "তিনি আমাকে অনেক অপমান করেছে।",
-            "hyp": "তিনি আমাকে অনেক অপমান করেছে।"
+            "src": "ভাই আমার ফোন ইসি নেট হঠাৎ চলে আবার চলে না ।আইপি এড্রেস গুলা ঠিক আসে বাট ইসি নেট একটিভ হচ্ছে না কি প্রব্লেম সল্যুসন থাকলে দেন ।আগের নিয়মে কাজ করসি একটিভ হয় না।",
+            "ref": "ভাই আমার ফোন ইসি নেট হঠাৎ চলে আবার চলে না ।আইপি এড্রেস গুলা ঠিক আসে বাট ইসি নেট একটিভ হচ্ছে না কি প্রব্লেম সল্যুশন থাকলে দেন ।আগের নিয়মে কাজ করসি একটিভ হয় না।",
+            "hyp": "ভাই আমার ফোন ইসি নেট হঠাৎ চলে আবার চলে না ।আইপি এড্রেস গুলা ঠিক আসে বাট ইসি নেট একটিভ হচ্ছে না কি প্রব্লেম স্যুসন থাকলে দেন ।আগের নিয়মে কাজ করছি একটাভ হয় না।"
           },
           {
-            "src": "ফ্রন্ট লাইনেকে ভারতীয় সেনাদের ডানে প্রতিরক্ষামূলক অবস্থানে নিয়োজিত করা হয় ।",
-            "ref": "ফ্রন্ট লাইনের ভারতীয় সেনাদের ডানে প্রতিরক্ষামূলক অবস্থানে নিয়োজিত করা হয় ।",
-            "hyp": "ফ্রন্ট লাইনের ভারতীয় সেনাদের ডানে প্রতিরক্ষামূলক অবস্থানে নিয়োগিত করা হয় ।"
+            "src": "এটা ফিউচারড দেয়ার কি দরকার ?",
+            "ref": "এটা ফিউচারড দেয়ার কি দরকার ?",
+            "hyp": "এটা ফিউচারড দেয়ার কি দরকার ?"
           },
           {
-            "src": "তবে সমস্যা হচ্ছে: এই অপরিহার্য কাপড়ের ভবিষ্যৎ অত্যন্ত জটিল ।",
-            "ref": "তবে সমস্যা হচ্ছে, এই অপরিহার্য কাপড়ের ভবিষ্যৎ অত্যন্ত জটিল ।",
-            "hyp": "তবে সমস্যা হচ্ছে, এই অপরিহার্য কাপড়ের ভবিষ্যৎ অত্যন্ত জটিল ।"
+            "src": "আজ কে কি কেউ এভাবে নিছো …প্লিজ বলো ??",
+            "ref": "আজকে কি কেউ এভাবে নিছো …প্লিজ বলো ???",
+            "hyp": "আজকে কি কেউ এভাবে নিছো …প্লিজ বলো ??"
           },
           {
-            "src": "ভারতীয় হিন্দু বা মুসলমানদের খ্রিস্টধর্মে ধর্মান্তরিত ক্ষেত্রে করার ধর্মপ্রচারকগণ তেমন সাফল্য অর্জন করেন নি ।",
-            "ref": "ভারতীয় হিন্দু বা মুসলমানদের খ্রিস্টধর্মে ধর্মান্তরিত করার ক্ষেত্রে ধর্মপ্রচারকগণ তেমন সাফল্য অর্জন করেন নি ।",
-            "hyp": "ভারতীয় হিন্দু বা মুসলমানদের খ্রিস্টধর্মে ধর্মান্তরিত ক্ষেত্রে করার ধর্মপ্রচারকগণ তেমন সাফল্য অর্জন করেন নি ।"
+            "src": "ব্রো স্ক্রিন সট গুলা বুঝা যাচ্ছেনা এমনি ডিফল্ট ফন্ট ইউস করে স্ক্রিন শট আপডেট দেন এটা একটু বুঝতে সুবিধা হয়",
+            "ref": "ব্রো স্ক্রিন শট গুলা বুঝা যাচ্ছেনা এমনি ডিফল্ট ফন্ট ইউস করে স্ক্রিন শট আপডেট দেন এটা একটু বুঝতে সুবিধা হয়",
+            "hyp": "ব্রো স্ক্রিন সট গুলা বুঝা যাচ্ছেনা এমনি ডিফলল্ট ফন্ট ইউস করে স্ক্রিন শট আপডেট দেন এটা একটু বুঝতে সুবিধা হয়।"
           },
           {
-            "src": "ভাই আপনার এফবি লিঙক টা দিন রুট নিয়ে একটু দরকার ছিল",
-            "ref": "ভাই আপনার এফবি লিংক টা দিন রুট নিয়ে একটু দরকার ছিল",
-            "hyp": "ভাই আপনার এফবি লিংক টা দিন রুট নিয়ে একটু দরকার ছিল"
+            "src": "রাতে treatment শেষ করে awareness নিয়ে কথা বলব।",
+            "ref": "রাতে treatment শেষ করে awareness নিয়ে কথা বলব।",
+            "hyp": "রাতে triatment শেষ করে awarenes নিয়ে কথা বলব।"
           }
         ]
       },
       "vashantor_dialect_bn": {
         "n": 1000,
-        "cer_pct": 18.17,
-        "wer_pct": 31.14,
-        "exact_pct": 14.8,
-        "chrf2": 70.0,
-        "bleu": 46.75,
-        "region_acc_pct": 86.0,
-        "english_gloss_chrf2": 21.14,
+        "cer_pct": 17.78,
+        "wer_pct": 30.89,
+        "exact_pct": 15.5,
+        "chrf2": 70.39,
+        "bleu": 47.05,
+        "region_acc_pct": 86.1,
+        "english_gloss_chrf2": 16.24,
         "by_region": {
           "Barishal": {
             "n": 200,
-            "cer_pct": 15.69,
-            "wer_pct": 25.76,
-            "exact_pct": 16.0,
-            "chrf2": 71.95,
-            "bleu": 49.81,
-            "region_acc_pct": 94.0
+            "cer_pct": 16.26,
+            "wer_pct": 27.45,
+            "exact_pct": 14.0,
+            "chrf2": 71.69,
+            "bleu": 48.56,
+            "region_acc_pct": 96.5
           },
           "Chittagong": {
             "n": 200,
-            "cer_pct": 23.35,
-            "wer_pct": 40.0,
-            "exact_pct": 6.5,
-            "chrf2": 63.83,
-            "bleu": 35.61,
-            "region_acc_pct": 91.5
+            "cer_pct": 24.37,
+            "wer_pct": 42.21,
+            "exact_pct": 5.5,
+            "chrf2": 62.69,
+            "bleu": 35.22,
+            "region_acc_pct": 94.0
           },
           "Mymensingh": {
             "n": 200,
-            "cer_pct": 9.86,
-            "wer_pct": 18.84,
-            "exact_pct": 30.0,
-            "chrf2": 80.94,
-            "bleu": 63.47,
-            "region_acc_pct": 91.0
+            "cer_pct": 9.07,
+            "wer_pct": 17.35,
+            "exact_pct": 33.0,
+            "chrf2": 82.31,
+            "bleu": 65.32,
+            "region_acc_pct": 93.0
           },
           "Noakhali": {
             "n": 200,
-            "cer_pct": 22.63,
-            "wer_pct": 38.48,
-            "exact_pct": 7.0,
-            "chrf2": 63.79,
-            "bleu": 37.7,
-            "region_acc_pct": 87.5
+            "cer_pct": 20.46,
+            "wer_pct": 37.01,
+            "exact_pct": 10.0,
+            "chrf2": 65.55,
+            "bleu": 38.53,
+            "region_acc_pct": 77.0
           },
           "Sylhet": {
             "n": 200,
-            "cer_pct": 19.21,
-            "wer_pct": 32.29,
-            "exact_pct": 14.5,
-            "chrf2": 69.65,
-            "bleu": 46.52,
-            "region_acc_pct": 66.0
+            "cer_pct": 18.63,
+            "wer_pct": 30.49,
+            "exact_pct": 15.0,
+            "chrf2": 69.82,
+            "bleu": 46.45,
+            "region_acc_pct": 70.0
           }
         },
         "examples": [
           {
             "region": "Barishal",
-            "src": "এউক্কা আহত গেদু রাস্তায় খারাইয়া কানতেয়াছে",
-            "ref": "[Barishal] একটি আহত শিশুটি রাস্তায় দাঁড়িয়ে কাঁদছে | An injured child is crying on the street",
-            "hyp": "[Barishal] এক হাত শিশু রাস্তায় দাঁড়িয়ে করছে | A boy is sitting to the village"
+            "src": "মোর সত্যর ভালবাসা কোন্দিনো ঠকবে না",
+            "ref": "[Barishal] আমার সত্যের ভালবাসা কোনদিনও হারবে না | My true love will never fail",
+            "hyp": "[Barishal] আমার সত্যের ভালোবাসা করে যাবে না | My husband't not not not not not not"
           },
           {
             "region": "Barishal",
-            "src": "তুমি কি মোরে এউক্কা ছবি তুইল্লা দেতে পারবা?",
-            "ref": "[Barishal] তুমি কি আমাকে একটি ছবি তুলে দিতে পারবে | Can you send me a picture",
-            "hyp": "[Barishal] তুমি কি আমাকে একটা ছবি তুলতে দিতে পারবি? | Do you want to give you you you?"
+            "src": "মোর হাউরি বেমালা ভালো রান্দে",
+            "ref": "[Barishal] আমার শাশুড়ি অনেক ভালো রান্না করে | My mother-in-law cooks very well",
+            "hyp": "[Barishal] আমার শাশুড়ি অনেক ভালো রান্না করে | My husband is very good"
           },
           {
             "region": "Barishal",
-            "src": "হুদা তোমার ভালোর লইজ্ঞা বিয়াডা কইররা হালাইতে কইলাম",
-            "ref": "[Barishal] শুধু তোমার ভালোর জন্য বিয়েটা করে ফেলতে বললাম | I asked to do the marriage just for your sake",
-            "hyp": "[Barishal] শুধু তোমার ভালোর জন্য বিয়েটা করে ফেলো | I love to love with your good"
+            "src": "মোর বায়রায় ঘোরতে যাওয়ার কোন ইচ্ছা আল্লেহ না",
+            "ref": "[Barishal] আমার বাহিরে ঘুরতে যাওয়ার কোন ইচ্ছা ছিল না | I had no desire to go outside",
+            "hyp": "[Barishal] আমার বাহিরে ঘুরতে যাওয়ার কোন ইচ্ছা ছিল না | My father't my father't to my father"
           },
           {
             "region": "Barishal",
-            "src": "মোর বুইন গেরামের বাড়ি যাইয়া পুহুইরে নাইতে যায়",
-            "ref": "[Barishal] আমার বোন গ্রামের বাড়ীতে গিয়ে পুকুরে গোসল করে | My sister went to the village house and bathed in the pond",
-            "hyp": "[Barishal] আমার বোন গ্রামের বাসায় গিয়ে পুকুরে নিতে যায় | My sister can't go to the house"
+            "src": "গেরামে গোনে আওয়া পোলাডা এহন ঢাকায় পড়াল্যাহা করতেয়াছে",
+            "ref": "[Barishal] গ্রামের থেকে আসা ছেলেটি এখন ঢাকায় পড়াশুনা করছে | The boy from the village is now studying in Dhaka",
+            "hyp": "[Barishal] গ্রামে থেকে ছেলে ছেলেটা। এখন ঢাকায় পড়ালেখা করতেছে | There is the village is the village of the village"
           },
           {
             "region": "Barishal",
-            "src": "দাউরের উনানে রান্দা খাওন একছের মজা",
-            "ref": "[Barishal] লাকড়ির চুলায় রান্না করা খাবার খুব মজা | Cooking food on a wood stove is so much fun",
-            "hyp": "[Barishal] দার দিনে রান্না খাওয়া খুব সুস্বাদু | There are the girl are the road of the road"
+            "src": "পোলাডায় মোরে চেনতে পারল না",
+            "ref": "[Barishal] ছেলেটি আমাকে চিনতে পারল না | The boy did not recognize me",
+            "hyp": "[Barishal] ছেলেটি আমাকে চিনতে পারলাম না | The boy't the boy't"
           },
           {
             "region": "Barishal",
-            "src": "বাস্তব জীবনে বিয়ার পরই কাইজ্জা শুরু হয়",
-            "ref": "[Barishal] বাস্তব জীবনে বিয়ের পরই ঝগড়া শুরু হয় | In real life quarrels start only after marriage",
-            "hyp": "[Mymensingh] বাস্তব জীবনে বিয়ের পরই ঝগড়া শুরু হয় | I have been married after the marriage"
+            "src": "মোর মায় মোরে বেবাকটির সামনে পিডাইতে পিডাইতে বাড়ি লইয়া আইছে",
+            "ref": "[Barishal] আমার আম্মু আমাকে সবার সামনে মারতে মারতে বাসায় নিয়ে আসে | My mom brought me home beating me in front of everyone",
+            "hyp": "[Barishal] আমার মা আমাকে সবার সামনে পিডাতে বাসায় নিয়ে আসে | My husband't me to the father and the house"
           },
           {
             "region": "Barishal",
-            "src": "হ্যায় তোমার লইজ্ঞা হগল কিছু করতে পারে",
-            "ref": "[Barishal] সে তোমার জন্য সব কিছু করতে পারে | He can do anything for you",
-            "hyp": "[Barishal] সে তোমার জন্য সব কিছু করতে পারে | He can can like his lot"
+            "src": "তোমার বেমালা ভুল আল্লেহ",
+            "ref": "[Barishal] তোমার অনেক ভুল ছিল | You were wrong a lot",
+            "hyp": "[Barishal] তোমার অনেক ভুল ছিল | You was very good"
           },
           {
             "region": "Barishal",
-            "src": "ব্যাডাডা কয় দিন আগে বিয়া করছে",
-            "ref": "[Barishal] লোকটি কিছু দিন আগে বিয়ে করেন | The man got married a few days ago",
-            "hyp": "[Noakhali] ছেলেটি বলে দিন আগে বিয়ে করেছে | The boy is a lot ago ago"
+            "src": "আমনেরে কিছু কওয়া লাগেনা আমনে এমনেই মোর মনের কথা বুইজঝা যান",
+            "ref": "[Barishal] আপনাকে কিছু বলা লাগে না , আপনি এমনিতেই আমার মনের কথা বুঝে যান | You don't need to say anything, you already understand what I mean",
+            "hyp": "[Barishal] আপনাকে কিছু কথা হয় না। আপনি এমনিই আমার মনের কথা বুঝে যান | You don't you't you't you't you"
           }
         ]
       },
       "vashantor_dialect_bl": {
         "n": 1000,
-        "cer_pct": 20.06,
-        "wer_pct": 34.07,
-        "exact_pct": 12.9,
-        "chrf2": 67.13,
-        "bleu": 42.77,
-        "region_acc_pct": 86.0,
-        "english_gloss_chrf2": 20.42,
+        "cer_pct": 19.0,
+        "wer_pct": 32.63,
+        "exact_pct": 14.6,
+        "chrf2": 69.01,
+        "bleu": 45.98,
+        "region_acc_pct": 86.8,
+        "english_gloss_chrf2": 15.4,
         "by_region": {
           "Barishal": {
             "n": 200,
-            "cer_pct": 16.77,
-            "wer_pct": 27.38,
-            "exact_pct": 18.0,
-            "chrf2": 70.85,
-            "bleu": 48.1,
-            "region_acc_pct": 94.5
+            "cer_pct": 17.41,
+            "wer_pct": 29.32,
+            "exact_pct": 16.0,
+            "chrf2": 70.07,
+            "bleu": 46.99,
+            "region_acc_pct": 95.0
           },
           "Chittagong": {
             "n": 200,
-            "cer_pct": 26.98,
-            "wer_pct": 44.92,
-            "exact_pct": 6.0,
-            "chrf2": 59.8,
-            "bleu": 31.68,
-            "region_acc_pct": 92.5
+            "cer_pct": 24.75,
+            "wer_pct": 40.65,
+            "exact_pct": 5.5,
+            "chrf2": 63.4,
+            "bleu": 38.17,
+            "region_acc_pct": 95.0
           },
           "Mymensingh": {
             "n": 200,
-            "cer_pct": 11.83,
-            "wer_pct": 21.61,
-            "exact_pct": 24.0,
-            "chrf2": 77.43,
-            "bleu": 57.54,
-            "region_acc_pct": 90.5
+            "cer_pct": 10.89,
+            "wer_pct": 19.95,
+            "exact_pct": 28.0,
+            "chrf2": 80.01,
+            "bleu": 62.98,
+            "region_acc_pct": 94.0
           },
           "Noakhali": {
             "n": 200,
-            "cer_pct": 25.07,
-            "wer_pct": 43.15,
-            "exact_pct": 5.5,
-            "chrf2": 59.86,
-            "bleu": 31.98,
-            "region_acc_pct": 85.5
+            "cer_pct": 21.48,
+            "wer_pct": 39.05,
+            "exact_pct": 10.5,
+            "chrf2": 64.43,
+            "bleu": 37.74,
+            "region_acc_pct": 82.0
           },
           "Sylhet": {
             "n": 200,
-            "cer_pct": 19.49,
-            "wer_pct": 33.26,
-            "exact_pct": 11.0,
-            "chrf2": 67.87,
-            "bleu": 43.38,
-            "region_acc_pct": 67.0
+            "cer_pct": 20.5,
+            "wer_pct": 34.28,
+            "exact_pct": 13.0,
+            "chrf2": 67.01,
+            "bleu": 42.9,
+            "region_acc_pct": 68.0
           }
         },
         "examples": [
           {
             "region": "Barishal",
-            "src": "hego poribare kono kaijja hoy na",
-            "ref": "[Barishal] তাদের পরিবারে কোন ঝগড়া হয় না | There is no quarrel in their family",
-            "hyp": "[Barishal] তাদের পরিবারে কোন ঝগড়া হয় না | He does not not be not not not"
+            "src": "gormer kale nun diya hoya khaite bemala valo lage",
+            "ref": "[Barishal] গরমের দিনে লবণ দিয়ে শশা খেতে খুব ভালো লাগে | It is very good to eat cucumber with salt on hot days",
+            "hyp": "[Barishal] গরমের সময় নুন দিয়ে হয়ে খেতে অনেক ভালো লাগে | I have a lot and the boy"
           },
           {
             "region": "Barishal",
-            "src": "mor abbar matha gorom thahe",
-            "ref": "[Barishal] আমার আব্বুর মাথা গরম থাকে | My father has a hot head",
-            "hyp": "[Barishal] আমার বাবার মাথা গরম থাকে | My father are the father"
+            "src": "hobri mor priyo fol",
+            "ref": "[Barishal] পেয়ারা আমার প্রিয় ফল | Guava is my favorite fruit",
+            "hyp": "[Barishal] সবাই আমার প্রিয় ফল | I was a favorite fruit"
           },
           {
             "region": "Barishal",
-            "src": "amne bemala sundor koirra kotha kon",
-            "ref": "[Barishal] আপনি খুব সুন্দর করে কথা বলেন | You speak very nicely",
-            "hyp": "[Barishal] আপনি খুব সুন্দর করে কথা বলুন | You are very talk to the lot"
+            "src": "tomare eukka golap ful kinna dimu",
+            "ref": "[Barishal] তোমাকে একটি গোলাপ ফুল কিনে দিবো | I will buy you a rose flower",
+            "hyp": "[Barishal] তোমাকে একটা গোলাপ ফুল কিনে দেবো | You will you like to you"
           },
           {
             "region": "Barishal",
-            "src": "erohom gorome bayray bair hoite iccha kore na",
-            "ref": "[Barishal] এই গরমে বাহিরে বের হতে ইচ্ছা করে না | Don't want to go out in this summer",
-            "hyp": "[Barishal] এমন গরমে বাইরে বের হতে ইচ্ছে করে না | I don't want to get married"
+            "src": "tomar sundor sundor chobi gula deikha bemala anondo paichi",
+            "ref": "[Barishal] তোমার সুন্দর সুন্দর ছবিগুলো দেখে খুব আনন্দ পেয়েছি | I am very happy to see your beautiful pictures",
+            "hyp": "[Barishal] তোমার সুন্দর সুন্দর ছবি। গুলা দেখে খুব আনন্দ পেয়েছি | I have a beautiful in your beautiful"
           },
           {
             "region": "Barishal",
-            "src": "aijgo sylhet e boissha hoibe",
-            "ref": "[Barishal] আজ সিলেটে বৃষ্টি হবে | Today it will rain in Sylhet",
-            "hyp": "[Barishal] আজ সিলেট থেকে বৃষ্টি হবে | Today is been married"
+            "src": "eukka matari moira geche",
+            "ref": "[Barishal] একজন মহিলা মারা গেছেন | A woman died",
+            "hyp": "[Barishal] একটি মাথা মারা গেছে | There is the girl"
           },
           {
             "region": "Barishal",
-            "src": "mor boro vai sat mash prem koirra ekjonre biya korche",
-            "ref": "[Barishal] আমার বড় ভাই সাত মাস প্রেম করে একজনকে বিয়ে করেছে | My elder brother married someone after dating for seven months",
-            "hyp": "[Barishal] আমার বড় ভাই সাত মাস প্রেম করে একজনকে বিয়ে করেছে | My elder brother is a lot of his months"
+            "src": "amar boro vai eukka cheta lok",
+            "ref": "[Barishal] আমার বড় ভাই একজন বদমেজাজি লোক | My elder brother is a bad-tempered man",
+            "hyp": "[Mymensingh] আমার বড় ভাই একটা ছেলে লক | My brother is very good"
           },
           {
             "region": "Barishal",
-            "src": "mor abbar bemala gorom lagteyache",
-            "ref": "[Barishal] আমার আব্বুর খুব গরম লাগছে | My father feels very hot",
-            "hyp": "[Barishal] আমার বাবার অনেক গরম লাগছে | My father is very much"
+            "src": "mor bou more valobase na",
+            "ref": "[Barishal] আমার স্ত্রী আমাকে ভালোবাসে না | My wife doesn't love me",
+            "hyp": "[Barishal] আমার স্ত্রী আমাকে ভালবাসে না | I don't love"
           },
           {
             "region": "Barishal",
-            "src": "maiyada ehon sylhet jaibe",
-            "ref": "[Barishal] মেয়েটি এখন সিলেট যাবে | The girl will now go to Sylhet",
-            "hyp": "[Barishal] মেয়েটি এখন সিলেটe যাবে | The girl will be be the girl"
+            "src": "tomar loge mela din por deha",
+            "ref": "[Barishal] তোমার সাথে অনেক দিন পর দেখা | See you after a long time",
+            "hyp": "[Barishal] তোমার সাথে অনেক দিন পর দেখা | You are very good"
           }
         ]
       }
     },
     "new_modes_v2_benchmarks": {
       "<punct>": {
-        "n": 150,
-        "cer_pct": 2.32,
-        "wer_pct": 9.05,
-        "exact_pct": 43.33,
-        "chrf2": 92.61,
-        "bleu": 79.99
+        "n": 200,
+        "cer_pct": 2.06,
+        "wer_pct": 7.71,
+        "exact_pct": 50.5,
+        "chrf2": 93.36,
+        "bleu": 81.75
       },
       "<norm>": {
-        "n": 150,
-        "cer_pct": 27.52,
-        "wer_pct": 32.18,
-        "exact_pct": 2.0,
-        "chrf2": 61.45,
-        "bleu": 38.73
+        "n": 200,
+        "cer_pct": 46.16,
+        "wer_pct": 57.33,
+        "exact_pct": 0.0,
+        "chrf2": 42.65,
+        "bleu": 17.1
       },
       "<g2p>": {
-        "n": 150,
-        "cer_pct": 117.89,
-        "wer_pct": 149.04,
+        "n": 180,
+        "cer_pct": 28.04,
+        "wer_pct": 54.62,
         "exact_pct": 0.0,
-        "chrf2": 34.29,
-        "bleu": 19.38
+        "chrf2": 51.0,
+        "bleu": 50.01
       },
       "<roman>": {
-        "n": 150,
-        "cer_pct": 70.99,
-        "wer_pct": 101.87,
-        "exact_pct": 0.0,
-        "chrf2": 15.21,
-        "bleu": 7.58
+        "n": 200,
+        "cer_pct": 23.48,
+        "wer_pct": 57.27,
+        "exact_pct": 3.0,
+        "chrf2": 53.87,
+        "bleu": 26.01
       },
       "<en>": {
-        "n": 150,
-        "cer_pct": 70.67,
-        "wer_pct": 86.08,
+        "n": 200,
+        "cer_pct": 71.69,
+        "wer_pct": 87.52,
         "exact_pct": 0.0,
-        "chrf2": 18.99,
-        "bleu": 2.8
+        "chrf2": 18.86,
+        "bleu": 3.56
       },
       "<register>": {
-        "n": 12,
-        "cer_pct": 64.29,
-        "wer_pct": 110.0,
-        "exact_pct": 0.0,
-        "chrf2": 25.16,
-        "bleu": 1.89
+        "n": 200,
+        "cer_pct": 9.88,
+        "wer_pct": 16.72,
+        "exact_pct": 7.5,
+        "chrf2": 81.53,
+        "bleu": 69.6
       }
     },
-    "loop2_region_id_acc_pct": 85.73,
+    "loop2_region_id_acc_pct": 86.64,
     "loop2_region_per_region_pct": {
-      "Barishal": 95.19,
-      "Chittagong": 91.2,
-      "Mymensingh": 90.64,
-      "Noakhali": 86.36,
-      "Sylhet": 65.24
+      "Barishal": 95.72,
+      "Chittagong": 89.87,
+      "Mymensingh": 91.18,
+      "Noakhali": 83.42,
+      "Sylhet": 72.99
     },
     "advanced_ablations": {
       "loop_depth_ablation": [
         {
           "loops": 1,
           "effective_encoder_layers": 6,
-          "banglatlit_cer_pct": 155.77,
-          "banglatlit_chrf2": 20.37,
-          "vashantor_cer_pct": 53.36,
-          "vashantor_bleu": 6.32,
-          "vashantor_region_acc_pct": 76.4
+          "banglatlit_cer_pct": 87.01,
+          "banglatlit_chrf2": 10.42,
+          "vashantor_cer_pct": 86.69,
+          "vashantor_bleu": 0.48,
+          "vashantor_region_acc_pct": 69.6
         },
         {
           "loops": 2,
           "effective_encoder_layers": 12,
-          "banglatlit_cer_pct": 64.26,
-          "banglatlit_chrf2": 43.43,
-          "vashantor_cer_pct": 47.26,
-          "vashantor_bleu": 13.65,
-          "vashantor_region_acc_pct": 78.8
+          "banglatlit_cer_pct": 92.89,
+          "banglatlit_chrf2": 34.54,
+          "vashantor_cer_pct": 704.37,
+          "vashantor_bleu": 0.16,
+          "vashantor_region_acc_pct": 86.0
         },
         {
           "loops": 3,
           "effective_encoder_layers": 18,
-          "banglatlit_cer_pct": 20.37,
-          "banglatlit_chrf2": 65.77,
-          "vashantor_cer_pct": 22.3,
-          "vashantor_bleu": 41.37,
-          "vashantor_region_acc_pct": 79.2
+          "banglatlit_cer_pct": 18.17,
+          "banglatlit_chrf2": 66.91,
+          "vashantor_cer_pct": 30.7,
+          "vashantor_bleu": 36.53,
+          "vashantor_region_acc_pct": 86.4
         },
         {
           "loops": 4,
           "effective_encoder_layers": 24,
-          "banglatlit_cer_pct": 16.03,
-          "banglatlit_chrf2": 68.51,
-          "vashantor_cer_pct": 18.6,
-          "vashantor_bleu": 47.61,
-          "vashantor_region_acc_pct": 81.6
+          "banglatlit_cer_pct": 14.14,
+          "banglatlit_chrf2": 71.34,
+          "vashantor_cer_pct": 18.51,
+          "vashantor_bleu": 47.44,
+          "vashantor_region_acc_pct": 86.8
         }
       ],
       "beam_search_eval": {
         "vashantor_dialect_bn_beam4": {
           "n": 500,
-          "cer_pct": 17.35,
-          "wer_pct": 30.03,
-          "exact_pct": 15.8,
-          "chrf2": 71.33,
-          "bleu": 49.34,
-          "region_acc_pct": 84.8,
+          "cer_pct": 17.47,
+          "wer_pct": 30.35,
+          "exact_pct": 16.4,
+          "chrf2": 71.36,
+          "bleu": 47.89,
+          "region_acc_pct": 88.0,
           "by_region": {
             "Barishal": {
               "n": 100,
-              "cer_pct": 14.58,
-              "wer_pct": 24.04,
-              "exact_pct": 21.0,
-              "chrf2": 74.82,
-              "bleu": 56.13,
-              "region_acc_pct": 92.0
+              "cer_pct": 16.01,
+              "wer_pct": 27.68,
+              "exact_pct": 14.0,
+              "chrf2": 71.87,
+              "bleu": 49.66,
+              "region_acc_pct": 97.0
             },
             "Chittagong": {
               "n": 100,
-              "cer_pct": 22.95,
-              "wer_pct": 38.58,
-              "exact_pct": 6.0,
-              "chrf2": 64.49,
-              "bleu": 36.6,
-              "region_acc_pct": 91.0
+              "cer_pct": 24.31,
+              "wer_pct": 41.83,
+              "exact_pct": 7.0,
+              "chrf2": 63.78,
+              "bleu": 34.31,
+              "region_acc_pct": 97.0
             },
             "Mymensingh": {
               "n": 100,
-              "cer_pct": 8.78,
-              "wer_pct": 17.14,
-              "exact_pct": 34.0,
-              "chrf2": 82.55,
-              "bleu": 67.39,
-              "region_acc_pct": 91.0
+              "cer_pct": 8.49,
+              "wer_pct": 16.23,
+              "exact_pct": 35.0,
+              "chrf2": 83.88,
+              "bleu": 66.91,
+              "region_acc_pct": 97.0
             },
             "Noakhali": {
               "n": 100,
-              "cer_pct": 22.09,
-              "wer_pct": 38.25,
-              "exact_pct": 4.0,
-              "chrf2": 64.78,
-              "bleu": 38.73,
-              "region_acc_pct": 88.0
+              "cer_pct": 20.8,
+              "wer_pct": 37.41,
+              "exact_pct": 10.0,
+              "chrf2": 66.09,
+              "bleu": 39.61,
+              "region_acc_pct": 77.0
             },
             "Sylhet": {
               "n": 100,
-              "cer_pct": 18.58,
-              "wer_pct": 32.54,
-              "exact_pct": 14.0,
-              "chrf2": 69.6,
-              "bleu": 45.16,
-              "region_acc_pct": 62.0
+              "cer_pct": 17.85,
+              "wer_pct": 28.73,
+              "exact_pct": 16.0,
+              "chrf2": 70.97,
+              "bleu": 46.95,
+              "region_acc_pct": 72.0
             }
           }
         },
         "banglatlit_bn_beam4": {
           "n": 250,
-          "cer_pct": 15.1,
-          "wer_pct": 40.37,
-          "exact_pct": 7.2,
-          "chrf2": 69.32,
-          "bleu": 43.77
+          "cer_pct": 13.41,
+          "wer_pct": 38.17,
+          "exact_pct": 8.4,
+          "chrf2": 71.93,
+          "bleu": 48.67
         }
       },
       "int8_quantization_audit": {
         "banglatlit_bn": {
           "n": 150,
-          "fp32_cer_pct": 16.27,
-          "int8_cer_pct": 16.11,
-          "delta_cer_pct": -0.16,
-          "fp32_chrf2": 68.16,
-          "int8_chrf2": 68.26
+          "fp32_cer_pct": 14.03,
+          "int8_cer_pct": 14.37,
+          "delta_cer_pct": 0.34,
+          "fp32_chrf2": 72.32,
+          "int8_chrf2": 72.02
         },
         "code_mix": {
           "n": 150,
-          "fp32_cer_pct": 15.61,
-          "int8_cer_pct": 15.5,
-          "delta_cer_pct": -0.11,
-          "fp32_chrf2": 71.91,
-          "int8_chrf2": 71.66
+          "fp32_cer_pct": 12.4,
+          "int8_cer_pct": 11.46,
+          "delta_cer_pct": -0.94,
+          "fp32_chrf2": 78.47,
+          "int8_chrf2": 79.12
         },
         "asr_fix": {
           "n": 150,
-          "fp32_cer_pct": 5.15,
-          "int8_cer_pct": 5.16,
-          "delta_cer_pct": 0.01,
-          "fp32_chrf2": 89.94,
-          "int8_chrf2": 89.93
+          "fp32_cer_pct": 4.53,
+          "int8_cer_pct": 4.45,
+          "delta_cer_pct": -0.08,
+          "fp32_chrf2": 91.67,
+          "int8_chrf2": 91.69
         },
         "vashantor_dialect_bn": {
           "n": 150,
-          "fp32_cer_pct": 16.0,
-          "int8_cer_pct": 16.28,
-          "delta_cer_pct": 0.28,
-          "fp32_chrf2": 72.86,
-          "int8_chrf2": 72.64
+          "fp32_cer_pct": 17.0,
+          "int8_cer_pct": 17.15,
+          "delta_cer_pct": 0.15,
+          "fp32_chrf2": 72.71,
+          "int8_chrf2": 72.39
         }
       }
     },
@@ -3584,7 +4059,10 @@
         "num_regions": 5,
         "use_parallel_conv": true,
         "use_loop2_region_head": true,
-        "use_halt_head": true
+        "use_halt_head": true,
+        "use_region_attn_pool": true,
+        "use_region_cond": true,
+        "use_learned_loop_gate": true
       },
       "frontend": {
         "frontend": "shobdo-sense",
@@ -3794,51 +4272,51 @@
       "encoder_file": "shobdo-sense-encoder-int8.onnx",
       "decoder_file": "shobdo-sense-decoder-int8.onnx",
       "tokenizer_file": "shobdo-sense-tokenizer.json",
-      "encoder_mb": 21.16,
+      "encoder_mb": 21.18,
       "decoder_mb": 26.97,
-      "total_mb": 48.13,
-      "cpu_1t_tokens_per_sec": 90.2,
+      "total_mb": 48.15,
+      "cpu_1t_tokens_per_sec": 92.4,
       "parity_probes": [
         {
           "mode": "<bn>",
           "src": "ami banglay gan gai",
           "pytorch": "আমি বাংলায় গান গাই",
           "onnx_int8": "আমি বাংলায় গান গাই",
-          "latency_ms": 75.1
+          "latency_ms": 75.9
         },
         {
           "mode": "<mix>",
           "src": "kal amar office e meeting ache",
           "pytorch": "কাল আমার office-এ meeting আছে।",
           "onnx_int8": "কাল আমার office-এ meeting আছে।",
-          "latency_ms": 116.8
+          "latency_ms": 101.3
         },
         {
           "mode": "<dialect>",
           "src": "তোর নাম কিতা?",
-          "pytorch": "[Sylhet] তো কির নাম কি? | What is you do?",
-          "onnx_int8": "[Sylhet] তো কির নাম কি? | What is you do?",
-          "latency_ms": 109.9
+          "pytorch": "[Mymensingh] তোর নাম কি ? | Do you not not your name?",
+          "onnx_int8": "[Mymensingh] তোর নাম কি ? | Do you not your name?",
+          "latency_ms": 99.1
         },
         {
           "mode": "<fix>",
           "src": "আমি আজ সকালে বারি যাব।",
           "pytorch": "আমি আজ সকালে বাড়ি যাব।",
           "onnx_int8": "আমি আজ সকালে বাড়ি যাব।",
-          "latency_ms": 86.0
+          "latency_ms": 80.7
         }
       ]
     },
     "export_pure_int8": {
-      "enc_mb": 21.16,
+      "enc_mb": 21.18,
       "dec_mb": 26.97,
-      "total_mb": 48.13,
+      "total_mb": 48.15,
       "bundle_gate": {
         "ok": true,
         "mode": "pure_int8",
         "files": 2,
-        "total_bytes": 48131220,
-        "total_mb": 48.13
+        "total_bytes": 48151515,
+        "total_mb": 48.15
       }
     },
     "interpretability": {
@@ -3846,19 +4324,139 @@
         {
           "from_loop": 1,
           "to_loop": 2,
-          "linear_cka": 0.979389
+          "linear_cka": 0.780808
         },
         {
           "from_loop": 2,
           "to_loop": 3,
-          "linear_cka": 0.944422
+          "linear_cka": 0.759378
         },
         {
           "from_loop": 3,
           "to_loop": 4,
-          "linear_cka": 0.973318
+          "linear_cka": 0.979738
         }
       ]
+    },
+    "rambler_zero_shot": {},
+    "eval_max_steps": 160,
+    "stage_schedule": {
+      "exp_id": "EXP-SENSE-008",
+      "preset": "exp_sense_008_h100",
+      "v2_preset": "pure_int8_v23",
+      "warm_start": false,
+      "gpu": "Tesla T4",
+      "batch_size": 16,
+      "grad_accum": 4,
+      "effective_batch_size": 64,
+      "precision": "fp16",
+      "bf16_capable": false,
+      "max_minutes": 185.0,
+      "stage1_minutes": 145.0,
+      "stage2_minutes": 40.0,
+      "stage1_steps": 20000,
+      "stage1_lr": 0.0006,
+      "stage1_warmup": 1000,
+      "stage1_rdrop_alpha": 0.3,
+      "stage1_label_smoothing": 0.05,
+      "stage1_src_char_drop": 0.04,
+      "stage2_steps": 5000,
+      "stage2_lr": 9e-05,
+      "stage2_warmup": 200,
+      "stage2_rdrop_alpha": 0.35,
+      "stage2_label_smoothing": 0.02,
+      "stage2_src_char_drop": 0.04,
+      "region_loss_weight": 0.5,
+      "stage2_region_loss_weight": 0.6,
+      "swa_points_cli": 6,
+      "tail_swa_k": 5,
+      "vashantor_val_guard": true,
+      "max_vashantor_val_regression_pp": 0.0,
+      "ear_mine_limit": 3000,
+      "eval_max_steps": 160
+    },
+    "vashantor_val_guard": {
+      "selected": {
+        "name": "stage2_tail_swa_k5",
+        "stage": "stage2",
+        "path": "/content/shobdo/sense_v21_work/run_exp-sense-008_polish/tail_swa_k5.pt",
+        "vashantor_val_cer_pct": 22.66,
+        "vashantor_val_region_acc_pct": 88.0,
+        "register_val_cer_pct": 12.76
+      },
+      "guard_triggered_fallback": false,
+      "stage1_val_cer_pct": 25.77,
+      "max_regression_pp": 0.0,
+      "evaluated_candidates": [
+        {
+          "name": "stage1_best",
+          "stage": "stage1",
+          "path": "/content/shobdo/sense_v21_work/run_exp-sense-008_stage1/best.pt",
+          "vashantor_val_cer_pct": 25.77,
+          "vashantor_val_region_acc_pct": 85.0,
+          "register_val_cer_pct": 14.21
+        },
+        {
+          "name": "stage1_best_vashantor",
+          "stage": "stage1",
+          "path": "/content/shobdo/sense_v21_work/run_exp-sense-008_stage1/best_vashantor.pt",
+          "vashantor_val_cer_pct": 25.77,
+          "vashantor_val_region_acc_pct": 85.0,
+          "register_val_cer_pct": 14.21
+        },
+        {
+          "name": "stage2_best",
+          "stage": "stage2",
+          "path": "/content/shobdo/sense_v21_work/run_exp-sense-008_polish/best.pt",
+          "vashantor_val_cer_pct": 23.2,
+          "vashantor_val_region_acc_pct": 88.0,
+          "register_val_cer_pct": 12.83
+        },
+        {
+          "name": "stage2_best_vashantor",
+          "stage": "stage2",
+          "path": "/content/shobdo/sense_v21_work/run_exp-sense-008_polish/best_vashantor.pt",
+          "vashantor_val_cer_pct": 23.2,
+          "vashantor_val_region_acc_pct": 88.0,
+          "register_val_cer_pct": 12.83
+        },
+        {
+          "name": "stage2_final_soup",
+          "stage": "stage2",
+          "path": "/content/shobdo/sense_v21_work/run_exp-sense-008_polish/final_soup.pt",
+          "vashantor_val_cer_pct": 22.91,
+          "vashantor_val_region_acc_pct": 88.0,
+          "register_val_cer_pct": 12.76
+        },
+        {
+          "name": "stage2_tail_swa_k5",
+          "stage": "stage2",
+          "path": "/content/shobdo/sense_v21_work/run_exp-sense-008_polish/tail_swa_k5.pt",
+          "vashantor_val_cer_pct": 22.66,
+          "vashantor_val_region_acc_pct": 88.0,
+          "register_val_cer_pct": 12.76
+        }
+      ],
+      "rejected_candidates": [],
+      "tail_swa_checkpoints": [
+        "tail_000500.pt",
+        "tail_001000.pt",
+        "tail_001500.pt",
+        "tail_002000.pt",
+        "tail_002197.pt"
+      ],
+      "vashantor_val_n": 200,
+      "register_val_n": 100
+    },
+    "autoresearch": {
+      "exp_id": "EXP-SENSE-008",
+      "track": "sense",
+      "primary_metric": "vashantor_cer_pct",
+      "primary_val": 17.78,
+      "secondary_summary": "reg_acc=86.1%;loop2=86.64%;sylhet_l2=72.99%;noakhali_l2=83.42%;banglatlit_cer=14.6%;register_cer=9.88%;norm_cer=46.16%",
+      "onnx_mb": 48.15,
+      "decision": "KEEP",
+      "description": "Sense v2.3 Mechanistic-Arch H100/A100 Frontier (pure_int8_v23: Flash SDPA + Attention-Pooled Loop-2 Region Head + Loop-2->Loop-3/4 Conditioning + Learned Loop Gate): Full R-Drop BOTH stages (0.30->0.35), label_smoothing 0.05->0.02, src_char_drop=0.04 on <dialect>/<bn>, raw Vashantor capped at 5/2 & 4/2 + 12k deterministic same-region 2-sentence Vashantor concats, balanced Stage-2 (35% Vashantor / 35% Core Real / 30% 10-mode Aux), S1=28k (145m) -> S2=5k (40m) with rolling Tail SWA k=5 & best_vashantor.pt guard"
     }
   },
   "ear_v1": {
@@ -5520,98 +6118,98 @@
   "voice_v2_interp": {
     "weight_effective_ranks": {
       "tokens.weight": {
-        "rank_pct": 75.4,
-        "effective_rank": 50.544,
+        "rank_pct": 76.7,
+        "effective_rank": 51.382,
         "max_rank": 67
       },
       "encoder.blocks.0.attention.qkv.weight": {
-        "rank_pct": 79.0,
-        "effective_rank": 151.59,
+        "rank_pct": 79.3,
+        "effective_rank": 152.175,
         "max_rank": 192
       },
       "encoder.blocks.0.expand.weight": {
-        "rank_pct": 92.6,
-        "effective_rank": 177.813,
+        "rank_pct": 92.8,
+        "effective_rank": 178.087,
         "max_rank": 192
       },
       "encoder.blocks.1.attention.qkv.weight": {
         "rank_pct": 84.9,
-        "effective_rank": 163.024,
+        "effective_rank": 163.088,
         "max_rank": 192
       },
       "encoder.blocks.1.expand.weight": {
-        "rank_pct": 92.9,
-        "effective_rank": 178.43,
+        "rank_pct": 93.1,
+        "effective_rank": 178.739,
         "max_rank": 192
       },
       "encoder.blocks.2.attention.qkv.weight": {
-        "rank_pct": 88.8,
-        "effective_rank": 170.533,
+        "rank_pct": 88.7,
+        "effective_rank": 170.367,
         "max_rank": 192
       },
       "encoder.blocks.2.expand.weight": {
-        "rank_pct": 93.2,
-        "effective_rank": 179.01,
+        "rank_pct": 93.3,
+        "effective_rank": 179.176,
         "max_rank": 192
       },
       "encoder.blocks.3.attention.qkv.weight": {
-        "rank_pct": 89.9,
-        "effective_rank": 172.568,
+        "rank_pct": 90.0,
+        "effective_rank": 172.708,
         "max_rank": 192
       },
       "encoder.blocks.3.expand.weight": {
-        "rank_pct": 93.3,
-        "effective_rank": 179.076,
+        "rank_pct": 93.4,
+        "effective_rank": 179.36,
         "max_rank": 192
       },
       "prosody_stack.blocks.0.attention.qkv.weight": {
-        "rank_pct": 89.3,
-        "effective_rank": 171.507,
+        "rank_pct": 89.6,
+        "effective_rank": 172.083,
         "max_rank": 192
       },
       "prosody_stack.blocks.0.expand.weight": {
-        "rank_pct": 91.1,
-        "effective_rank": 175.004,
+        "rank_pct": 91.3,
+        "effective_rank": 175.341,
         "max_rank": 192
       },
       "prosody_stack.blocks.1.attention.qkv.weight": {
-        "rank_pct": 90.6,
-        "effective_rank": 173.993,
+        "rank_pct": 90.8,
+        "effective_rank": 174.308,
         "max_rank": 192
       },
       "prosody_stack.blocks.1.expand.weight": {
-        "rank_pct": 90.2,
-        "effective_rank": 173.098,
+        "rank_pct": 90.5,
+        "effective_rank": 173.674,
         "max_rank": 192
       },
       "acoustic_stack.blocks.0.expand.weight": {
-        "rank_pct": 89.8,
-        "effective_rank": 172.454,
+        "rank_pct": 90.5,
+        "effective_rank": 173.747,
         "max_rank": 192
       },
       "acoustic_stack.blocks.1.expand.weight": {
-        "rank_pct": 89.4,
-        "effective_rank": 171.646,
+        "rank_pct": 89.8,
+        "effective_rank": 172.386,
         "max_rank": 192
       },
       "acoustic_stack.blocks.2.expand.weight": {
-        "rank_pct": 88.2,
-        "effective_rank": 169.342,
+        "rank_pct": 88.3,
+        "effective_rank": 169.514,
         "max_rank": 192
       },
       "acoustic_stack.blocks.3.expand.weight": {
-        "rank_pct": 87.6,
-        "effective_rank": 168.184,
+        "rank_pct": 87.8,
+        "effective_rank": 168.627,
         "max_rank": 192
       },
       "acoustic_stack.blocks.4.expand.weight": {
         "rank_pct": 86.2,
-        "effective_rank": 165.428,
+        "effective_rank": 165.469,
         "max_rank": 192
       },
       "vocoder.harmonic.weight": {
-        "rank_pct": 71.8,
-        "effective_rank": 70.395,
+        "rank_pct": 73.0,
+        "effective_rank": 71.51,
         "max_rank": 98
       }
     }
@@ -5621,17 +6219,17 @@
       {
         "from_loop": 1,
         "to_loop": 2,
-        "linear_cka": 0.979389
+        "linear_cka": 0.780808
       },
       {
         "from_loop": 2,
         "to_loop": 3,
-        "linear_cka": 0.944422
+        "linear_cka": 0.759378
       },
       {
         "from_loop": 3,
         "to_loop": 4,
-        "linear_cka": 0.973318
+        "linear_cka": 0.979738
       }
     ]
   },
@@ -5858,10 +6456,10 @@
       "all_under_30mb": true,
       "zero_conv_integer": true,
       "max_file_mb": 26.97,
-      "total_suite_mb": 97.52,
-      "total_parameters": 78226063,
+      "total_suite_mb": 96.77,
+      "total_parameters": 78298588,
       "total_conv_integer": 0,
-      "total_quant_ops": 785
+      "total_quant_ops": 747
     },
     "models": [
       {
@@ -5869,16 +6467,16 @@
         "family": "voice",
         "filename": "shobdo-voice-v2-lite-int8.onnx",
         "quant_strategy": "safe_int8_fp32_dsp",
-        "size_mb": 9.13,
-        "params": 3967071,
-        "nodes": 2297,
-        "quant_ops": 98,
+        "size_mb": 8.82,
+        "params": 3994877,
+        "nodes": 2233,
+        "quant_ops": 68,
         "conv_integer": 0,
-        "mean_effective_rank_pct": 83.41,
-        "mean_dynamic_range_db": 46.58,
+        "mean_effective_rank_pct": 83.4,
+        "mean_dynamic_range_db": 50.22,
         "peak_dynamic_range_db": 137.1,
         "fp32_retained_peak_db": 137.1,
-        "quantized_peak_db": 45.44,
+        "quantized_peak_db": 57.71,
         "max_excess_kurtosis": 104.77
       },
       {
@@ -5886,16 +6484,16 @@
         "family": "voice",
         "filename": "shobdo-voice-v2-pro-int8.onnx",
         "quant_strategy": "safe_int8_fp32_dsp",
-        "size_mb": 9.95,
-        "params": 4638067,
-        "nodes": 2833,
-        "quant_ops": 102,
+        "size_mb": 9.48,
+        "params": 4673549,
+        "nodes": 2801,
+        "quant_ops": 88,
         "conv_integer": 0,
-        "mean_effective_rank_pct": 83.4,
-        "mean_dynamic_range_db": 46.18,
+        "mean_effective_rank_pct": 83.54,
+        "mean_dynamic_range_db": 49.54,
         "peak_dynamic_range_db": 137.1,
         "fp32_retained_peak_db": 137.1,
-        "quantized_peak_db": 45.34,
+        "quantized_peak_db": 57.5,
         "max_excess_kurtosis": 104.77
       },
       {
@@ -5903,17 +6501,17 @@
         "family": "sense",
         "filename": "shobdo-sense-encoder-int8.onnx",
         "quant_strategy": "pure_int8_looped",
-        "size_mb": 21.16,
-        "params": 19087360,
-        "nodes": 4770,
-        "quant_ops": 211,
+        "size_mb": 21.18,
+        "params": 19096597,
+        "nodes": 4824,
+        "quant_ops": 217,
         "conv_integer": 0,
-        "mean_effective_rank_pct": 87.87,
-        "mean_dynamic_range_db": 46.28,
-        "peak_dynamic_range_db": 51.74,
-        "fp32_retained_peak_db": 51.74,
-        "quantized_peak_db": 51.73,
-        "max_excess_kurtosis": 0.79
+        "mean_effective_rank_pct": 87.73,
+        "mean_dynamic_range_db": 46.9,
+        "peak_dynamic_range_db": 56.04,
+        "fp32_retained_peak_db": 56.04,
+        "quantized_peak_db": 52.01,
+        "max_excess_kurtosis": 0.96
       },
       {
         "key": "sense_v2_decoder",
@@ -5925,12 +6523,12 @@
         "nodes": 2287,
         "quant_ops": 122,
         "conv_integer": 0,
-        "mean_effective_rank_pct": 81.93,
-        "mean_dynamic_range_db": 52.56,
-        "peak_dynamic_range_db": 61.93,
+        "mean_effective_rank_pct": 81.84,
+        "mean_dynamic_range_db": 52.47,
+        "peak_dynamic_range_db": 61.94,
         "fp32_retained_peak_db": null,
-        "quantized_peak_db": 61.93,
-        "max_excess_kurtosis": 76.7
+        "quantized_peak_db": 61.94,
+        "max_excess_kurtosis": 76.05
       },
       {
         "key": "ear_v12_fc22",
@@ -5988,29 +6586,29 @@
       "num_layers": 8,
       "num_samples": 239,
       "key_participation_ratios": [
-        18.9,
-        14.79,
-        15.56,
-        14.37,
-        10.69,
-        11.09,
-        10.42,
-        8.24
+        25.32,
+        21.75,
+        24.81,
+        17.34,
+        15.52,
+        12.9,
+        11.36,
+        11.12
       ],
       "value_participation_ratios": [
-        9.3,
-        14.78,
-        18.67,
-        19.11,
-        18.28,
-        24.82,
-        27.23,
-        29.12
+        12.44,
+        21.94,
+        28.7,
+        28.56,
+        29.12,
+        33.34,
+        39.61,
+        38.55
       ],
-      "key_first_to_last_cka": 0.7485,
-      "value_first_to_last_cka": 0.7384,
-      "key_compression_ratio_x": 2.29,
-      "value_expansion_ratio_x": 3.13
+      "key_first_to_last_cka": 0.7117,
+      "value_first_to_last_cka": 0.5258,
+      "key_compression_ratio_x": 2.28,
+      "value_expansion_ratio_x": 3.1
     },
     "thread_scaling": {
       "threads_tested": [
@@ -6018,18 +6616,18 @@
         2,
         4
       ],
-      "optimal_1t_count": 1,
+      "optimal_1t_count": 2,
       "total_engines": 5,
       "engines": [
         {
           "key": "voice_v2_lite",
           "label": "Voice v2.0 Lite (Safe-INT8)",
           "metric_unit": "ms / sentence",
-          "t1_ms": 126.58,
-          "t2_ms": 88.84,
-          "t4_ms": 215.29,
-          "t2_speedup": 1.42,
-          "t4_speedup": 0.59,
+          "t1_ms": 125.34,
+          "t2_ms": 81.08,
+          "t4_ms": 165.85,
+          "t2_speedup": 1.55,
+          "t4_speedup": 0.76,
           "fastest_threads": 2,
           "recommended_threads": 2
         },
@@ -6037,11 +6635,11 @@
           "key": "voice_v2_pro",
           "label": "Voice v2.0 Pro-A SF+ (Safe-INT8)",
           "metric_unit": "ms / sentence",
-          "t1_ms": 180.09,
-          "t2_ms": 132.97,
-          "t4_ms": 267.94,
-          "t2_speedup": 1.35,
-          "t4_speedup": 0.67,
+          "t1_ms": 162.42,
+          "t2_ms": 103.26,
+          "t4_ms": 227.32,
+          "t2_speedup": 1.57,
+          "t4_speedup": 0.71,
           "fastest_threads": 2,
           "recommended_threads": 2
         },
@@ -6049,11 +6647,11 @@
           "key": "sense_v2",
           "label": "Sense v2.0 (Pure-INT8)",
           "metric_unit": "ms / utterance",
-          "t1_ms": 89.6,
-          "t2_ms": 96.46,
-          "t4_ms": 234.06,
-          "t2_speedup": 0.93,
-          "t4_speedup": 0.38,
+          "t1_ms": 83.73,
+          "t2_ms": 90.88,
+          "t4_ms": 237.61,
+          "t2_speedup": 0.92,
+          "t4_speedup": 0.35,
           "fastest_threads": 1,
           "recommended_threads": 1
         },
@@ -6061,23 +6659,23 @@
           "key": "ear_v12_fc22",
           "label": "Ear v1.2 FC22 (Selective INT8)",
           "metric_unit": "ms / 320ms chunk",
-          "t1_ms": 8.84,
-          "t2_ms": 7.42,
-          "t4_ms": 18.47,
-          "t2_speedup": 1.19,
-          "t4_speedup": 0.48,
+          "t1_ms": 8.42,
+          "t2_ms": 7.41,
+          "t4_ms": 19.39,
+          "t2_speedup": 1.14,
+          "t4_speedup": 0.43,
           "fastest_threads": 2,
-          "recommended_threads": 2
+          "recommended_threads": 1
         },
         {
           "key": "read_v2",
           "label": "Read v2.1 Det+Rec (INT8)",
           "metric_unit": "ms / 10-line page",
-          "t1_ms": 325.85,
-          "t2_ms": 223.84,
-          "t4_ms": 510.11,
-          "t2_speedup": 1.46,
-          "t4_speedup": 0.64,
+          "t1_ms": 350.92,
+          "t2_ms": 218.48,
+          "t4_ms": 478.4,
+          "t2_speedup": 1.61,
+          "t4_speedup": 0.73,
           "fastest_threads": 2,
           "recommended_threads": 2
         }

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 29,
+  "total_experiments": 31,
   "status_counts": {
-    "KEEP": 15,
+    "KEEP": 17,
     "BASELINE": 2,
     "DISCARD": 12,
     "CRASH": 0
@@ -80,9 +80,9 @@
     },
     "sense": {
       "track": "sense",
-      "total": 6,
+      "total": 7,
       "counts": {
-        "KEEP": 1,
+        "KEEP": 2,
         "BASELINE": 1,
         "DISCARD": 4,
         "CRASH": 0
@@ -103,25 +103,25 @@
     },
     "voice": {
       "track": "voice",
-      "total": 7,
+      "total": 8,
       "counts": {
-        "KEEP": 2,
+        "KEEP": 3,
         "BASELINE": 1,
         "DISCARD": 4,
         "CRASH": 0
       },
       "best": {
-        "exp_id": "EXP-VOICE-001b",
+        "exp_id": "EXP-VOICE-006",
         "track": "voice",
-        "commit": "99bc5e9",
+        "commit": "0581a48",
         "gpu": "Tesla T4",
-        "budget_s": 876.7,
+        "budget_s": 15617.4,
         "primary_metric": "bangla_asr_per_pct",
-        "primary_val": 5.0,
-        "secondary_summary": "pro_bd=4.92%;pro_in=5.13%;lite_overall=6.02%;lite_bd=6.12%;human_ref=10.54%(bd=12.84%);lite_42x_rt;pro_28x_rt",
-        "onnx_mb": 9.95,
+        "primary_val": 4.45,
+        "secondary_summary": "pro_fp32_n160=4.61%(in=4.99%,bd=4.37%);lite_int8_m80=4.52%(fp32=4.59%,d=-0.07pp);lite_fp32_n160=5.43%(bd=5.61%);pro_d=-0.02pp;lite_50.2x_8.82MB;pro_33.5x_9.48MB;mcd13=28.22/28.46dB;f0=0.715/0.738st;gates=10/10;utf8_repl=0;leak=0",
+        "onnx_mb": 9.48,
         "status": "KEEP",
-        "description": "Untruncated (max_new_tokens=440, N=160) Dual-ASR audit of trained Voice v2.0 Safe-INT8 models confirms Pro-A (5.00% PER, bd_female 3.17%) and Lite (6.02% PER) beat human studio speech (10.54%) across all 4 bn-IN & bn-BD voices"
+        "description": "Voice v2.1 Pure-Speaker SWA GAN (SUBAK d9/d1 + IndicTTS, 17.81h, 0 leakage, 108/67 FP32 DSP/FiLM/Prosody nodes protected, 0 ConvInteger, 10/10 v21_gates PASS): beat EXP-VOICE-001b frontier on size, speed & PER across BOTH models -- Pro-A SF+ shrunk 9.95->9.48MB, sped up 28.4x->33.5x RT, cut Matched80 Safe-INT8 PER to 4.45% (-0.02pp vs FP32 4.47%) & N=160 FP32 PER to 4.61% (bd=4.37%); Lite shrunk 9.13->8.82MB, sped up 42.0x->50.2x RT, cut Matched80 Safe-INT8 PER to 4.52% (-0.07pp vs FP32 4.59%) & N=160 FP32 to 5.43% while halving F0 error (1.45->0.72st) and cutting MCD-13 by -3dB (28.22/28.46dB)"
       }
     }
   },
@@ -502,6 +502,32 @@
       "onnx_mb": 0.26,
       "status": "KEEP",
       "description": "Shobdo Pulse v1.0 Modality #5 (<500KB INT8 streaming Bangla VAD/endpointer/accent/SNR, 256.59 KB, 171,881 params, 0 ConvInteger, 0 MatMulNBits, 5.72e-06 streaming parity, 37.8x RT 1T CPU, 350,430 held-out frames across 5 SNRs, 0 leakage)"
+    },
+    {
+      "exp_id": "EXP-SENSE-008",
+      "track": "sense",
+      "commit": "0581a48",
+      "gpu": "Tesla T4",
+      "budget_s": 17356.6,
+      "primary_metric": "vashantor_cer_pct",
+      "primary_val": 17.78,
+      "secondary_summary": "beam4=17.47%(reg=88.0%);reg_acc=86.1%;loop2=86.64%;banglatlit=14.60%(b4=13.41%);aksharantar=21.97%;code_mix=13.14%(en_pres=78.73%);fix=5.44%;punct=2.06%;g2p=28.04%;roman=23.48%;register=9.88%(bleu=69.6);92.4tok/s;leak=0",
+      "onnx_mb": 48.15,
+      "status": "KEEP",
+      "description": "Sense v2.3 Mechanistic-Arch (45.26M params, 48.15MB Pure-INT8, 0 ConvInteger, 92.4 tok/s, Flash SDPA + Attention-Pooled Loop-2 Region Head + Loop-2->3/4 Conditioning + Learned Loop Gate, Full R-Drop 0.30->0.35 + Tail SWA k=5 + Val Guard): shattered EXP-SENSE-001 on Vashantor CER (18.17%->17.78% greedy / 17.47% Beam-4), Region ID (86.0%->86.1% greedy / 88.0% Beam-4), Loop-2 head (85.73%->86.64%), Vashantor BL (20.06%->19.00%), BanglaTLit (16.41%->14.60%), Aksharantar (33.24%->21.97%), Code-Mix (17.09%->13.14%, EN 78.73%), ASR-Fix (5.52%->5.44%), Punct (2.32%->2.06%), G2P (117.89%->28.04%), Roman (70.99%->23.48%), and Register (64.29%->9.88%)"
+    },
+    {
+      "exp_id": "EXP-VOICE-006",
+      "track": "voice",
+      "commit": "0581a48",
+      "gpu": "Tesla T4",
+      "budget_s": 15617.4,
+      "primary_metric": "bangla_asr_per_pct",
+      "primary_val": 4.45,
+      "secondary_summary": "pro_fp32_n160=4.61%(in=4.99%,bd=4.37%);lite_int8_m80=4.52%(fp32=4.59%,d=-0.07pp);lite_fp32_n160=5.43%(bd=5.61%);pro_d=-0.02pp;lite_50.2x_8.82MB;pro_33.5x_9.48MB;mcd13=28.22/28.46dB;f0=0.715/0.738st;gates=10/10;utf8_repl=0;leak=0",
+      "onnx_mb": 9.48,
+      "status": "KEEP",
+      "description": "Voice v2.1 Pure-Speaker SWA GAN (SUBAK d9/d1 + IndicTTS, 17.81h, 0 leakage, 108/67 FP32 DSP/FiLM/Prosody nodes protected, 0 ConvInteger, 10/10 v21_gates PASS): beat EXP-VOICE-001b frontier on size, speed & PER across BOTH models -- Pro-A SF+ shrunk 9.95->9.48MB, sped up 28.4x->33.5x RT, cut Matched80 Safe-INT8 PER to 4.45% (-0.02pp vs FP32 4.47%) & N=160 FP32 PER to 4.61% (bd=4.37%); Lite shrunk 9.13->8.82MB, sped up 42.0x->50.2x RT, cut Matched80 Safe-INT8 PER to 4.52% (-0.07pp vs FP32 4.59%) & N=160 FP32 to 5.43% while halving F0 error (1.45->0.72st) and cutting MCD-13 by -3dB (28.22/28.46dB)"
     }
   ]
 }

@@ -535,12 +535,12 @@ class TestProfileOnnxSuiteAndCli(unittest.TestCase):
         self.assertEqual(summ["onnx_under_30mb_passed"], 7)
         self.assertEqual(summ["onnx_zero_conv_integer_passed"], 7)
         self.assertEqual(summ["onnx_zero_matmul_nbits_passed"], 7)
-        self.assertEqual(summ["total_onnx_bytes"], 97522830)
-        self.assertAlmostEqual(summ["total_onnx_mb"], 97.52, places=2)
-        self.assertEqual(summ["max_shard_bytes"], 26973260)
-        self.assertEqual(summ["total_parameters"], 78226063)
-        self.assertEqual(summ["total_graph_ops"], 15507)
-        self.assertEqual(summ["total_quant_ops"], 785)
+        self.assertEqual(summ["total_onnx_bytes"], 96767087)
+        self.assertAlmostEqual(summ["total_onnx_mb"], 96.77, places=2)
+        self.assertEqual(summ["max_shard_bytes"], 26972332)
+        self.assertEqual(summ["total_parameters"], 78298588)
+        self.assertEqual(summ["total_graph_ops"], 15465)
+        self.assertEqual(summ["total_quant_ops"], 747)
 
         inv = report["invariants"]
         self.assertTrue(inv["all_7_onnx_present"])
@@ -568,7 +568,7 @@ class TestProfileOnnxSuiteAndCli(unittest.TestCase):
         self.assertIn("shobdo-sense-decoder-int8.onnx", md)
         self.assertIn("shobdo-ear-fc22-int8.onnx", md)
         self.assertIn("shobdo-read-rec-int8.onnx", md)
-        self.assertIn("97.52", md)
+        self.assertIn("96.77", md)
 
     def test_profile_auto_fallback_and_live_mode_fail_closed_without_ort(self) -> None:
         from benchmarks.profile_onnx_suite import run_onnx_suite_profile

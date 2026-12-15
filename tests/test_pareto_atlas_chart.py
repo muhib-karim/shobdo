@@ -155,8 +155,8 @@ class TestParetoAtlasChart(unittest.TestCase):
         self.assertNotIn("ar_sense_00", MODULE_PATH.read_text(encoding="utf-8"))
 
         self.assertIn(f"{len(ar_rows)} EXP | 100% LIVE", svg)
-        # Primary Vashantor CER gate values
-        self.assertIn(f"{float(ar_rows['EXP-SENSE-001']['primary_val']):.2f}%", svg)
+        # Primary Vashantor CER gate values (shipped frontier bound dynamically to sense_v2.json)
+        self.assertIn(f"{float(s1['benchmarks']['vashantor_dialect_bn']['cer_pct']):.2f}%", svg)
         self.assertIn(f"{float(ar_rows['EXP-SENSE-005']['primary_val']):.2f}%", svg)
         self.assertIn(f"{float(ar_rows['EXP-SENSE-006']['primary_val']):.2f}%", svg)
         self.assertIn("DISCARD", svg)

@@ -247,11 +247,11 @@ class TestPaperIntegrity(unittest.TestCase):
             "ShobdoReadUiCer": "1.58\\%",
             "ShobdoReadPrintedCer": "1.81\\%",
             "ShobdoReadHandwrittenCer": "6.86\\%",
-            "ShobdoVoiceVTwoSafeIntEightMb": "9.13 MB",
+            "ShobdoVoiceVTwoSafeIntEightMb": "8.82 MB",
             "ShobdoVoiceVTwoLitePer": "6.02\\%",
             "ShobdoVoiceVTwoProPer": "5.00\\%",
-            "ShobdoSenseVashantorRegionAcc": "86.00\\%",
-            "ShobdoSenseVTwoLoopTwoRegAcc": "85.73\\%",
+            "ShobdoSenseVashantorRegionAcc": "86.10\\%",
+            "ShobdoSenseVTwoLoopTwoRegAcc": "86.64\\%",
         }
         for key, expected in expected_macros.items():
             self.assertEqual(macros.get(key), expected, f"Macro \\{key} drifted from expected {expected!r}")

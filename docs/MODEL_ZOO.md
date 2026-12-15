@@ -3,14 +3,14 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Release-v1.0.0_(Schema_v2)-0E6B50?style=flat-square" alt="Release v1.0.0 Schema v2" />
   <img src="https://img.shields.io/badge/License-Apache--2.0_(Clean--Room)-0E6B50?style=flat-square" alt="Apache-2.0 Clean-Room" />
-  <img src="https://img.shields.io/badge/Shipped_ONNX_Suite-7_Shards_%7C_97.52_MB_Total-1D4ED8?style=flat-square" alt="7 Shards 97.52 MB Total" />
+  <img src="https://img.shields.io/badge/Shipped_ONNX_Suite-7_Shards_%7C_96.77_MB_Total-1D4ED8?style=flat-square" alt="7 Shards 96.77 MB Total" />
   <img src="https://img.shields.io/badge/Max_Shard-26.97_MB_(%3C30_MB_Gate)-1D4ED8?style=flat-square" alt="Max Shard 26.97 MB" />
   <img src="https://img.shields.io/badge/Universal_Ops-0_ConvInteger_%7C_0_MatMulNBits_%7C_0_SGM-0E6B50?style=flat-square" alt="0 ConvInteger 0 MatMulNBits 0 SGM" />
-  <img src="https://img.shields.io/badge/INT8_vs_FP32_Perm-p_%3D_0.6172_(%2B0.022_pp)-9A5B13?style=flat-square" alt="INT8 vs FP32 Perm p = 0.6172" />
+  <img src="https://img.shields.io/badge/INT8_vs_FP32_Perm-p_%3D_0.8203_(-0.053_pp)-9A5B13?style=flat-square" alt="INT8 vs FP32 Perm p = 0.8203" />
   <img src="https://img.shields.io/badge/Red--Team_Audit-119%2F119_Live_%7C_0_Advisories-0E6B50?style=flat-square" alt="Red-Team 119/119 Live 0 Advisories" />
 </p>
 
-**Shobdo Model Zoo** is the authoritative cryptographic artifact specification, quantization fidelity audit, CPU thread-scaling profile, and deployment budget guide for **Shobdo `v1.0.0`** (four clean-room **Apache-2.0** Bangla Edge-AI engines: **Voice v2.0 TTS**, **Sense v2.0 10-Mode NLP**, **Ear FC22 v1.4 Streaming ASR** + optional `KN3-LM v2`, and **Read v2.3 Bangla OCR**, plus optional Modality #5 **Shobdo Pulse v1.0** `256.59 KB` streaming VAD). All shipped frontiers are backed by our **`29`-experiment** fixed-budget AutoResearch ledger ([`autoresearch/results.tsv`](../autoresearch/results.tsv) / [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md): `15 KEEP`, `12 DISCARD`, `2 BASELINE`, `0 CRASH`), capturing **Ear FC22 v1.4 (`EXP-EAR-008` + `EXP-EAR-011`)**, **Read v2.3 (`EXP-READ-006`)**, and **Pulse v1.0 (`EXP-VAD-001`)** inside the strict `< 30 MB` universal ONNX shard cap.
+**Shobdo Model Zoo** is the authoritative cryptographic artifact specification, quantization fidelity audit, CPU thread-scaling profile, and deployment budget guide for **Shobdo `v1.0.0`** (four clean-room **Apache-2.0** Bangla Edge-AI engines: **Voice v2.1 TTS**, **Sense v2.3 10-Mode NLP**, **Ear FC22 v1.4 Streaming ASR** + optional `KN3-LM v2`, and **Read v2.3 Bangla OCR**, plus optional Modality #5 **Shobdo Pulse v1.0** `256.59 KB` streaming VAD). All shipped frontiers are backed by our **`31`-experiment** fixed-budget AutoResearch ledger ([`autoresearch/results.tsv`](../autoresearch/results.tsv) / [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md): `17 KEEP`, `12 DISCARD`, `2 BASELINE`, `0 CRASH`), capturing **Voice v2.1 (`EXP-VOICE-006`)**, **Sense v2.3 (`EXP-SENSE-008`)**, **Ear FC22 v1.4 (`EXP-EAR-008` + `EXP-EAR-011`)**, **Read v2.3 (`EXP-READ-006`)**, and **Pulse v1.0 (`EXP-VAD-001`)** inside the strict `< 30 MB` universal ONNX shard cap.
 
 Every SHA-256 digest, byte count, operator count, spectral weight statistic, thread-scaling latency, and held-out benchmark figure below is grounded 100% in live committed manifests and telemetry:
 [`web/models/manifest.v2.json`](../web/models/manifest.v2.json),
@@ -37,13 +37,13 @@ Every shipped `v1.0.0` ONNX shard satisfies six fail-closed deployment gates enf
 
 | Release Invariant | Verified Live Value | Source Telemetry / Gate |
 | :--- | :--- | :--- |
-| **Shipped v1.0.0 ONNX Shards** | **7 shards** (`97,522,830 B` / **`97.52 MB`** / `93.01 MiB`) | `manifest.v2.json`, `registry.v2.json`, `interp_deep_v1.json` |
-| **Hard Per-File Edge Cap** | **`< 30,000,000 B`** (`30.00 MB`); largest shard **`26,973,260 B`** (**`26.97 MB`**, `3.03 MB` headroom) | `all_under_30mb: true` |
-| **Universal ONNX Runtime Ops** | IR `8`, Opset `17`; **`15,507`** graph ops; **`785`** quant ops (`373` `DynamicQuantizeLinear` + `412` `MatMulInteger`) | `interp_deep_v1.json`, `redteam_audit_v1.json` |
+| **Shipped v1.0.0 ONNX Shards** | **7 shards** (`96,767,087 B` / **`96.77 MB`** / `92.28 MiB`) | `manifest.v2.json`, `registry.v2.json`, `interp_deep_v1.json` |
+| **Hard Per-File Edge Cap** | **`< 30,000,000 B`** (`30.00 MB`); largest shard **`26,972,332 B`** (**`26.97 MB`**, `3.03 MB` headroom) | `all_under_30mb: true` |
+| **Universal ONNX Runtime Ops** | IR `8`, Opset `17`; **`15,465`** graph ops; **`747`** quant ops (`354` `DynamicQuantizeLinear` + `393` `MatMulInteger`) | `interp_deep_v1.json`, `redteam_audit_v1.json` |
 | **Forbidden Legacy / NPU-Locked Ops** | **`0` `ConvInteger`**, **`0` `MatMulNBits`**, **`0` SGM** training-only nodes across all 7 shards | `zero_conv_integer: true`, `sgm_nodes: 0` |
-| **Total ONNX Initializer Parameters** | **`78,226,063`** (`78.23M`) across all 7 shipped graphs | `interp_deep_v1.json` (`total_parameters`) |
-| **Spectral & Dynamic Range Profile** | Mean effective rank **`80.40%-87.87%`** (`80.4%-87.9%`); peak FP32-retained DSP dynamic range **`137.1 dB`** | `interp_deep_v1.json` (8-bit ceiling `48.16 dB`) |
-| **Required Metadata Sidecars** | **6 JSON files** (`354,170 B` / `0.35 MB`) with locked `frontend_fingerprint` hashes | `manifest.v2.json`, `registry.v2.json` |
+| **Total ONNX Initializer Parameters** | **`78,298,588`** (`78.30M`) across all 7 shipped graphs | `interp_deep_v1.json` (`total_parameters`) |
+| **Spectral & Dynamic Range Profile** | Mean effective rank **`80.40%-87.73%`** (`80.4%-87.7%`); peak FP32-retained DSP dynamic range **`137.1 dB`** | `interp_deep_v1.json` (8-bit ceiling `48.16 dB`) |
+| **Required Metadata Sidecars** | **6 JSON files** (`349,411 B` / `0.35 MB` / `341.22 KB`) with locked `frontend_fingerprint` hashes | `manifest.v2.json`, `registry.v2.json` |
 | **Optional Clean-Room Ear LM Sidecars** | **2 files:** `shobdo-ear-kn3-lm.json.gz` (**`1,321,901 B`** / **`1,290.92 KB`** / `1.29 MB`, `EXP-EAR-011` `KN3-LM v2`) + `shobdo-ear-lm-v1.json` (**`265,489 B`** / **`259.27 KB`** `< 300 KB`, `EXP-EAR-006` compact bigram); both **`0` leakage** | `ear_kn_lm_eval_v1.json` (`EXP-EAR-011`), `ear_lm_rescore_v1.json` (`EXP-EAR-006`) |
 | **Mirrors & Integrity Verification** | Dual HTTPS allowlist (`github.com` release `v1.0.0` + `huggingface.co/muhib-karim/shobdo`) with atomic `.part` + SHA-256 | [`shobdo/hub.py`](../shobdo/hub.py) |
 
@@ -53,16 +53,16 @@ All 7 ONNX shards are verified bit-for-bit on disk (`web/models/`), in [`web/mod
 
 | Shard Filename (`web/models/`) | Family / Variant | Exact Bytes | Size (MB) | ONNX Params | Graph Ops | Quant Ops (`DQL`+`MMI`) | `ConvInt` / `NBits` / `SGM` | Mean Eff. Rank | Peak Weight DR (dB) | SHA-256 Prefix (`16` hex) & Quant Policy |
 | :--- | :--- | ---: | ---: | ---: | ---: | :---: | :---: | ---: | ---: | :--- |
-| `shobdo-voice-v2-lite-int8.onnx` | `voice:v2-lite-int8` | `9,130,998` | **9.13** | `3,967,071` | `2,297` | `98` (`49`+`49`) | `0 / 0 / 0` | `83.41%` | **`137.1 dB`** | `2946f113640dabec` (Safe-INT8; 6 DSP ops FP32) |
-| `shobdo-voice-v2-pro-int8.onnx` | `voice:v2-pro-int8` | `9,947,394` | **9.95** | `4,638,067` | `2,833` | `102` (`51`+`51`) | `0 / 0 / 0` | `83.40%` | **`137.1 dB`** | `6906382c533032c4` (Safe-INT8; 6 DSP ops FP32) |
-| `shobdo-sense-encoder-int8.onnx` | `sense:v2-pure-int8` | `21,157,960` | **21.16** | `19,087,360` | `4,770` | `211` (`98`+`113`) | `0 / 0 / 0` | **`87.87%`** | `51.74 dB` | `50a59fad971c9550` (Pure-INT8 6x4 looped enc) |
-| `shobdo-sense-decoder-int8.onnx` | `sense:v2-pure-int8` | `26,973,260` | **26.97** | `26,325,505` | `2,287` | `122` (`49`+`73`) | `0 / 0 / 0` | `81.93%` | `61.93 dB` | `5967d669c41f941a` (Pure-INT8 + tied `tgt_emb`) |
+| `shobdo-voice-v2-lite-int8.onnx` | `voice:v2-lite-int8` | `8,824,154` | **8.82** | `3,994,877` | `2,233` | `68` (`34`+`34`) | `0 / 0 / 0` | `83.40%` | **`137.1 dB`** | `eac613b6acdfe2fa` (Safe-INT8; 108 DSP/FiLM ops FP32) |
+| `shobdo-voice-v2-pro-int8.onnx` | `voice:v2-pro-int8` | `9,478,200` | **9.48** | `4,673,549` | `2,801` | `88` (`44`+`44`) | `0 / 0 / 0` | `83.54%` | **`137.1 dB`** | `d7ef35a91e49db2d` (Safe-INT8; 67 DSP/FiLM ops FP32) |
+| `shobdo-sense-encoder-int8.onnx` | `sense:v2-pure-int8` | `21,179,183` | **21.18** | `19,096,597` | `4,824` | `217` (`101`+`116`) | `0 / 0 / 0` | **`87.73%`** | `56.04 dB` | `24667a2ef795c3f3` (Pure-INT8 6x4 looped enc + Loop-2 cond) |
+| `shobdo-sense-decoder-int8.onnx` | `sense:v2-pure-int8` | `26,972,332` | **26.97** | `26,325,505` | `2,287` | `122` (`49`+`73`) | `0 / 0 / 0` | `81.84%` | `61.94 dB` | `18b816c8cab1d72f` (Pure-INT8 + tied `tgt_emb`) |
 | `shobdo-ear-fc22-int8.onnx` | `ear:fc22-int8` | `23,306,086` | **23.31** | `20,672,385` | `2,802` | `226` (`113`+`113`) | `0 / 0 / 0` | **`80.40%`** | `65.20 dB` | `67e1f130f4417a85` (Selective INT8; FP32 CTC/conv) |
 | `shobdo-read-det-int8.onnx` | `read:v1-int8` / `default` | `1,505,779` | **1.51** | `372,961` | `105` | `0` (`0`+`0`) | `0 / 0 / 0` | `86.18%` | `59.27 dB` | `62b66c7526c63253` (FP32 DBNet-Lite Conv2d FPN) |
 | `shobdo-read-rec-int8.onnx` | `read:v1-int8` / `default` | `5,501,353` | **5.50** | `3,162,714` | `413` | `26` (`13`+`13`) | `0 / 0 / 0` | `82.06%` | `59.57 dB` | `46a7440f0abb2ee1` (Selective INT8; `SGMHead` stripped) |
-| **Total / Envelope (All 7 Shards)** | **4 Modalities (`v1.0.0`)** | **`97,522,830`** | **`97.52`** | **`78,226,063`** | **`15,507`** | **`785` (`373`+`412`)** | **`0 / 0 / 0`** | **`80.4%-87.9%`** | **`137.1 dB`** | **Max shard `26.97 MB < 30.00 MB` cap** |
+| **Total / Envelope (All 7 Shards)** | **4 Modalities (`v1.0.0`)** | **`96,767,087`** | **`96.77`** | **`78,298,588`** | **`15,465`** | **`747` (`354`+`393`)** | **`0 / 0 / 0`** | **`80.4%-87.7%`** | **`137.1 dB`** | **Max shard `26.97 MB < 30.00 MB` cap** |
 
-*Parameter count provenance notes:* PyTorch training checkpoints report `3,967,933` (Voice Lite), `4,640,469` (Voice Pro-A SF+), `45,257,734` (combined Sense v2.0 before encoder/decoder ONNX split + quantization scale initializers), `20,557,185` (Ear FC22), `375,313` (Read Det), and `2,712,108` (Read Rec including the training-only `SGMHead` stripped before ONNX export, leaving `2,373,714` inference parameters in `shobdo-read-rec-int8.onnx`).
+*Parameter count provenance notes:* PyTorch training checkpoints report `3,967,933` (Voice v2.1 Lite), `4,640,469` (Voice v2.1 Pro-A SF+), `45,260,811` (combined Sense v2.3 before encoder/decoder ONNX split + quantization scale initializers), `20,557,185` (Ear FC22), `375,313` (Read Det), and `2,712,108` (Read Rec v2.1; `3,503,722` training params in Read v2.3 before stripping `SGMHead`, leaving `3,162,714` inference parameters in `shobdo-read-rec-int8.onnx`).
 
 ### 1.3 Required `v1.0.0` JSON Metadata Sidecars (6 Files)
 
@@ -70,13 +70,13 @@ Every ONNX runtime loader requires its paired metadata JSON sidecar(s) verified 
 
 | Sidecar Filename (`web/models/`) | Family | Exact Bytes | Size (KB) | Schema / Contract Contents | Full SHA-256 Digest |
 | :--- | :--- | ---: | ---: | :--- | :--- |
-| `shobdo-voice-v2-lite-int8.json` | `voice` | `1,694` | `1.65` | 67-sym schema v2, 4 voices (`bn-IN`/`bn-BD`), DSP Polish, `fp=ebda3248...` | `d9488af5839c14865343e9c45ad14b9490eca3673c14c4c6fe5fcf4c79e2185b` |
-| `shobdo-voice-v2-pro-int8.json` | `voice` | `1,692` | `1.65` | 67-sym schema v2, 4 voices (`bn-IN`/`bn-BD`), DSP Polish, `fp=ebda3248...` | `f0b556635a6f63b7a369862e9c28937b2500457aa08e288d61f5001a29e3561c` |
-| `shobdo-sense-tokenizer.json` | `sense` | `318,266` | `310.81` | 8,192-piece SentencePiece target subword vocabulary | `adf28a4352b15cbd2a311264a8fad0f7a4f4be3a985ea1e9836e6228c84fa4fe` |
-| `shobdo-sense-meta.json` | `sense` | `4,610` | `4.50` | 197-char + 20-dim articulatory frontend, 10 modes, `fp=c843a595...` | `aa4b4bde50ffe3b8449df5da2742ff243c7913d3ae3e35f3750c38d5012b53fa` |
+| `shobdo-voice-v2-lite-int8.json` | `voice` | `1,804` | `1.76` | 67-sym schema v2, 4 voices (`bn-IN`/`bn-BD`), DSP Polish, `EXP-VOICE-006`, `fp=ebda3248...` | `d01d70499eabf2705830f1a9e331966954d7c0324331d2692597363e034ebf00` |
+| `shobdo-voice-v2-pro-int8.json` | `voice` | `1,801` | `1.76` | 67-sym schema v2, 4 voices (`bn-IN`/`bn-BD`), DSP Polish, `EXP-VOICE-006`, `fp=ebda3248...` | `f8256177d7dd3366c6a2293f8aaf971f4572fefe71b52f1be74363da11d1b5c3` |
+| `shobdo-sense-tokenizer.json` | `sense` | `313,179` | `305.84` | 8,192-piece SentencePiece target subword vocabulary (`EXP-SENSE-008`) | `968e2e0d562df433e5aa50b99069aa6de8ff3f3a888a7e19b9ad86e5cb4b0d10` |
+| `shobdo-sense-meta.json` | `sense` | `4,719` | `4.61` | 197-char + 20-dim articulatory frontend, 10 modes, `EXP-SENSE-008`, `fp=c843a595...` | `808d54eb23f0d7a002923706348d24f747f18166ff296dc6867898d16ff264c6` |
 | `shobdo-ear-meta.json` | `ear` | `25,652` | `25.05` | 1,025-piece CTC vocab, 16 kHz 80-bin mel / 32-frame streaming config, `EXP-EAR-008` v1.4 | `a3f263d3f0618f6073ac6d27fc8e0cc236534129a4aae90cf858f6cd1350d1a9` |
 | `shobdo-read-meta.json` | `read` | `2,256` | `2.20` | 188-symbol Bangla+Latin CTC vocab, `EXP-READ-006` v2.3 metadata | `73bf94d4f51cf7860fa87d55cc5b1637661015ad07f60dff8c34635310dbb7b7` |
-| **Total (6 Required Sidecars)** | **All 4** | **`354,170`** | **`345.87`** | **Required by `shobdo doctor` & `manifest.v2.json` (`13/13` files)** | **All 6 hashes CI-locked** |
+| **Total (6 Required Sidecars)** | **All 4** | **`349,411`** | **`341.22`** | **Required by `shobdo doctor` & `manifest.v2.json` (`13/13` files)** | **All 6 hashes CI-locked** |
 
 ### 1.4 Optional Clean-Room Ear N-Best Rescorers (`EXP-EAR-011` `KN3-LM v2` & `EXP-EAR-006` Compact Bigram)
 
@@ -119,20 +119,20 @@ Two zero-dependency, clean-room post-beam N-best language models ship under `web
 Run `sha256sum -c` inside `web/models/` against the exact 64-character SHA-256 digests below:
 
 ```text
-# --- 7 Shipped v1.0.0 ONNX Shards (97,522,830 bytes / 97.52 MB total) ---
-2946f113640dabec5bfba4ae7adc8b9b9293a126f29de97d2a49a0371226ff96  shobdo-voice-v2-lite-int8.onnx
-6906382c533032c41e6b5534f85f6d8fd27d6657b0e0e92eff33180ced56ec2f  shobdo-voice-v2-pro-int8.onnx
-50a59fad971c9550c1cf7146dc32755a5bccb149416423161f85f98425a4858e  shobdo-sense-encoder-int8.onnx
-5967d669c41f941aef7eb874ee1397c67a7ecc0b83686743a55b3179f7a1b3a3  shobdo-sense-decoder-int8.onnx
+# --- 7 Shipped v1.0.0 ONNX Shards (96,767,087 bytes / 96.77 MB total) ---
+eac613b6acdfe2fa09bd5f997296b0ff1741e7d85c457e84338fafd04ac45cc0  shobdo-voice-v2-lite-int8.onnx
+d7ef35a91e49db2d5f41f73839b051091c1a6dd20b8dc5e1af719ce26554d95c  shobdo-voice-v2-pro-int8.onnx
+24667a2ef795c3f38a369c7f21d9c2bac2604b68dc628ed4bb1c49bbc85c1d80  shobdo-sense-encoder-int8.onnx
+18b816c8cab1d72fa61102a600eeb3f097b899ebf4e5e9476bad9bb9baab38cc  shobdo-sense-decoder-int8.onnx
 67e1f130f4417a85f4e35056cafd88909cab18a5b91abfa2322c40dbc92c08ca  shobdo-ear-fc22-int8.onnx
 62b66c7526c632538c66fff6af61fb3c0a976dba0bb7e0781b16b6eecdba5e43  shobdo-read-det-int8.onnx
 46a7440f0abb2ee1fdeaa9fda6ff9b6a999b8f555ea4b2cd1ae729a532cf9387  shobdo-read-rec-int8.onnx
 
-# --- 6 Required v1.0.0 JSON Metadata Sidecars (354,170 bytes / 0.35 MB total) ---
-d9488af5839c14865343e9c45ad14b9490eca3673c14c4c6fe5fcf4c79e2185b  shobdo-voice-v2-lite-int8.json
-f0b556635a6f63b7a369862e9c28937b2500457aa08e288d61f5001a29e3561c  shobdo-voice-v2-pro-int8.json
-adf28a4352b15cbd2a311264a8fad0f7a4f4be3a985ea1e9836e6228c84fa4fe  shobdo-sense-tokenizer.json
-aa4b4bde50ffe3b8449df5da2742ff243c7913d3ae3e35f3750c38d5012b53fa  shobdo-sense-meta.json
+# --- 6 Required v1.0.0 JSON Metadata Sidecars (349,411 bytes / 0.35 MB total) ---
+d01d70499eabf2705830f1a9e331966954d7c0324331d2692597363e034ebf00  shobdo-voice-v2-lite-int8.json
+f8256177d7dd3366c6a2293f8aaf971f4572fefe71b52f1be74363da11d1b5c3  shobdo-voice-v2-pro-int8.json
+968e2e0d562df433e5aa50b99069aa6de8ff3f3a888a7e19b9ad86e5cb4b0d10  shobdo-sense-tokenizer.json
+808d54eb23f0d7a002923706348d24f747f18166ff296dc6867898d16ff264c6  shobdo-sense-meta.json
 a3f263d3f0618f6073ac6d27fc8e0cc236534129a4aae90cf858f6cd1350d1a9  shobdo-ear-meta.json
 73bf94d4f51cf7860fa87d55cc5b1637661015ad07f60dff8c34635310dbb7b7  shobdo-read-meta.json
 
@@ -171,42 +171,42 @@ Legacy FP32 `bn-IN` Schema v1 voice models remain registered in `manifest.v2.jso
 
 ### 2.1 Matched FP32-vs-INT8 Statistical Audit (`statistical_audit_v1.json`)
 
-Across all **`10` matched FP32-vs-INT8 tasks** spanning Voice v2.0, Sense v2.0, and Read v2.3, an exact **`2^10` paired permutation test** (`paired_bootstrap_analyses.quantization_int8_minus_fp32_10matched_tasks`, `2,000` bootstrap resamples, `seed=20261206`) confirms **zero statistically significant quantization degradation**:
+Across all **`10` matched FP32-vs-INT8 tasks** spanning Voice v2.1, Sense v2.3, and Read v2.3, an exact **`2^10` paired permutation test** (`paired_bootstrap_analyses.quantization_int8_minus_fp32_10matched_tasks`, `2,000` bootstrap resamples, `seed=20261206`) confirms **zero statistically significant quantization degradation**:
 
-- **Exact `2^10` Permutation p-value:** **`p = 0.6172`**
-- **Mean INT8 - FP32 Drift:** **`+0.022 pp`** (median **`+0.005 pp`**, bootstrap SE `0.0357 pp`, Cohen's $d_z = 0.1822$)
-- **95% Paired Bootstrap CI:** **`[-0.045, +0.095] pp`** (straddles zero; `excludes_zero: false`)
-- **Worst-Case Single-Task Drift:** **`0.28 pp`** (strictly inside the `<= 0.50 pp` release gate; `shipped_v1_all_within_0_5pp: true`)
+- **Exact `2^10` Permutation p-value:** **`p = 0.8203`**
+- **Mean INT8 - FP32 Drift:** **`-0.053 pp`** (median **`-0.010 pp`**, bootstrap SE `0.1000 pp`, Cohen's $d_z = -0.1576$)
+- **95% Paired Bootstrap CI:** **`[-0.274, +0.105] pp`** (straddles zero; `excludes_zero: false`)
+- **Worst-Case Drift / Degradation:** **`+0.34 pp`** degradation (`BanglaTLit`; max abs delta **`0.94 pp`** improvement on `code_mix`, `shipped_v1_all_within_0_5pp: true`)
 
 | # | Modality & Model | Matched Eval Split (`N`) | Metric (Lower is Better) | FP32 | Shipped INT8 | Delta (`INT8 - FP32`) | Quantization Strategy |
 | :-: | :--- | :--- | :--- | ---: | ---: | ---: | :--- |
-| 1 | Voice v2.0 Lite | `bangla_asr_matched80` (`80`) | PER (`%`) | `22.95%` | `23.03%` | `+0.08 pp` | Safe-INT8 (`6` DSP ops FP32) |
-| 2 | Voice v2.0 Pro-A SF+ | `bangla_asr_matched80` (`80`) | PER (`%`) | `22.88%` | `22.91%` | `+0.03 pp` | Safe-INT8 (`6` DSP ops FP32) |
-| 3 | Sense v2.0 Pure-INT8 | `asr_fix` (`150`) | CER (`%`) | `5.15%` | `5.16%` | `+0.01 pp` | Pure-INT8 + tied `tgt_emb` |
-| 4 | Sense v2.0 Pure-INT8 | `banglatlit_bn` (`150`) | CER (`%`) | `16.27%` | `16.11%` | `-0.16 pp` | Pure-INT8 + tied `tgt_emb` |
-| 5 | Sense v2.0 Pure-INT8 | `code_mix` (`150`) | CER (`%`) | `15.61%` | `15.50%` | `-0.11 pp` | Pure-INT8 + tied `tgt_emb` |
-| 6 | Sense v2.0 Pure-INT8 | `vashantor_dialect_bn` (`150`) | CER (`%`) | `16.00%` | `16.28%` | `+0.28 pp` | Pure-INT8 + tied `tgt_emb` |
+| 1 | Voice v2.1 Lite (`EXP-VOICE-006`) | `bangla_asr_matched80` (`80`) | PER (`%`) | `4.59%` | `4.52%` | `-0.07 pp` | Safe-INT8 (`108` DSP/FiLM ops FP32) |
+| 2 | Voice v2.1 Pro-A SF+ (`EXP-VOICE-006`) | `bangla_asr_matched80` (`80`) | PER (`%`) | `4.47%` | `4.45%` | `-0.02 pp` | Safe-INT8 (`67` DSP/FiLM ops FP32) |
+| 3 | Sense v2.3 Pure-INT8 (`EXP-SENSE-008`) | `asr_fix` (`150`) | CER (`%`) | `4.53%` | `4.45%` | `-0.08 pp` | Pure-INT8 + tied `tgt_emb` |
+| 4 | Sense v2.3 Pure-INT8 (`EXP-SENSE-008`) | `banglatlit_bn` (`150`) | CER (`%`) | `14.03%` | `14.37%` | `+0.34 pp` | Pure-INT8 + tied `tgt_emb` |
+| 5 | Sense v2.3 Pure-INT8 (`EXP-SENSE-008`) | `code_mix` (`150`) | CER (`%`) | `12.40%` | `11.46%` | `-0.94 pp` | Pure-INT8 + tied `tgt_emb` |
+| 6 | Sense v2.3 Pure-INT8 (`EXP-SENSE-008`) | `vashantor_dialect_bn` (`150`) | CER (`%`) | `17.00%` | `17.15%` | `+0.15 pp` | Pure-INT8 + tied `tgt_emb` |
 | 7 | Read v2.3 (`EXP-READ-006`) | `ui_screenshots` (`300`) | CER (`%`) | `1.58%` | `1.58%` | `+0.00 pp` | Universal INT8 (`0` SGM) |
 | 8 | Read v2.3 (`EXP-READ-006`) | `printed_multifont` (`300`) | CER (`%`) | `1.81%` | `1.81%` | `+0.00 pp` | Universal INT8 (`0` SGM) |
 | 9 | Read v2.3 (`EXP-READ-006`) | `bengali_ocr_synthetic_test` (`400`) | CER (`%`) | `1.99%` | `2.10%` | `+0.11 pp` | Universal INT8 (`0` SGM) |
 | 10 | Read v2.3 (`EXP-READ-006`) | `bn_htrd_handwritten` (`321`) | CER (`%`) | `6.88%` | `6.86%` | `-0.02 pp` | Universal INT8 (`0` SGM) |
 
 *Additional modality transparency notes:*
-- **Why Safe-INT8 pins 6 Voice DSP nodes to FP32:** Weight dynamic-range tomography (`interp_deep_v1.json`) reveals that Voice v2.0 FP32-retained DSP layers reach **`137.1 dB`** peak dynamic range (excess kurtosis **`104.77`**), far exceeding the `48.16 dB` (`20 * log10(256)`) 8-bit uniform quantization ceiling (`23` Lite / `20` Pro layers exceed `48.16 dB`). Pinning `/harmonic/{MatMul,Add}`, `/noise/{MatMul,Add}`, and `/flap_gate/{MatMul,Add}` in FP32 while quantizing backbone `MatMul` ops to `QUInt8` achieves `-56%` compression with `+0.03` / `+0.08 pp` PER drift.
+- **Why Safe-INT8 pins Voice DSP & FiLM nodes to FP32:** Weight dynamic-range tomography (`interp_deep_v1.json`) reveals that Voice FP32-retained DSP layers reach **`137.1 dB`** peak dynamic range, far exceeding the `48.16 dB` (`20 * log10(256)`) 8-bit uniform quantization ceiling. Pinning DSP projections (`harmonic`, `noise`, `flap_gate`) plus `prosody` / `speaker_film` / `ap_head` in FP32 while quantizing backbone `MatMul` ops to `QUInt8` achieves Safe-INT8 compression (`8.82 MB` Lite / `9.48 MB` Pro) with **`-0.07 pp` / `-0.02 pp`** matched PER drift (note historical Wave A v2.0 `N=160` untruncated baseline `5.00%` Pro / `6.02%` Lite vs Human `10.54%`).
 - **Read v2.3 Wild-Camera Stress Split (`read_v1.json`, `n=200`):** `3.31%` FP32 -> `3.23%` INT8 (`-0.08 pp` drift, beating live `Tesseract 5 ben` `17.65%` by `-14.42 pp`).
 - **Ear FC22 v1.4 Streaming-INT8 (`EXP-EAR-008`, `ear_v1.json`):** Excluded from the 10-task matched test because FP32 evaluated full-utterance (`n=400..450`) while Selective-INT8 evaluated `320 ms` chunked streaming (`n=200` subset: SUBAK.KO **`7.71%`** Beam-8 CER vs `8.03%` FP32; IndicTTS **`7.76%`** Beam-8 / **`7.45%`** Beam-8+LM vs `8.75%` FP32; FLEURS-bn **`30.18%`** Beam-8 vs `30.66%` FP32), with deterministic streaming-vs-offline max absolute logit parity error **`1.72e-05`** (`1.7166e-05`).
 
 ### 2.2 1T / 2T / 4T Edge CPU Thread Scaling (`interp_deep_v1.json`)
 
-Measured live on `onnxruntime` CPU (`repeats = 3`, `Linux aarch64`, `cpu_count = 2`) across all **5 shipped inference engines** (`thread_scaling.modalities`):
+Measured live on `onnxruntime` CPU (`repeats = 3`, `Linux`, `cpu_count = 4`) across all **5 shipped inference engines** (`thread_scaling.modalities`):
 
 | Inference Engine | ONNX Artifact(s) | `1T` Latency | `2T` Latency (`Speedup` / `Eff.`) | `4T` Latency (`Speedup` / `Eff.`) | Recommended Edge Threads | Engineering Diagnosis |
 | :--- | :--- | ---: | :---: | :---: | :---: | :--- |
-| **Voice v2.0 Lite** | `shobdo-voice-v2-lite-int8.onnx` | `126.58 ms` | **`88.84 ms`** (`1.42x` / `71.2%`) | `215.29 ms` (`0.59x` / `14.7%`) | **`2T`** (`1T` single-thread WASM safe) | `2T` accelerates HiFi-GAN/ISTFT on native dual-core CPU (`4T` oversubscribes) |
-| **Voice v2.0 Pro-A SF+** | `shobdo-voice-v2-pro-int8.onnx` | `180.09 ms` | **`132.97 ms`** (`1.35x` / `67.7%`) | `267.94 ms` (`0.67x` / `16.8%`) | **`2T`** (`1T` single-thread WASM safe) | `2T` speeds up Matcha-Lite flow + DSP blocks by `+35.4%` (`4T` degrades) |
-| **Sense v2.0 (10-Mode)** | `shobdo-sense-{encoder,decoder}-int8.onnx` | **`89.60 ms`** | `96.46 ms` (`0.93x` / `46.4%`) | `234.06 ms` (`0.38x` / `9.6%`) | **`1T`** | Autoregressive token-by-token KV decode is barrier-bound on `>1T` |
-| **Ear FC22 v1.4 (320 ms)** | `shobdo-ear-fc22-int8.onnx` | `8.84 ms` | **`7.42 ms`** (`1.19x` / `59.6%`) | `18.47 ms` (`0.48x` / `12.0%`) | **`2T`** (`1T` single-thread WASM safe) | `2T` reduces 320 ms chunk latency by `19.1%`; `1T` remains lock-free for WASM |
-| **Read v2.3 (DBNet+SVTR)** | `shobdo-read-{det,rec}-int8.onnx` | `325.85 ms` | **`223.84 ms`** (`1.46x` / `72.8%`) | `510.11 ms` (`0.64x` / `16.0%`) | **`2T`** (`1T` single-thread WASM safe) | `2T` speeds up `7.01 MB` DBNet+3L SVTR by `+45.6%`; `4T` oversubscribes 2 cores |
+| **Voice v2.1 Lite** | `shobdo-voice-v2-lite-int8.onnx` | `125.34 ms` | **`81.08 ms`** (`1.55x` / `77.3%`) | `165.85 ms` (`0.76x` / `18.9%`) | **`2T`** (`1T` single-thread WASM safe) | `2T` accelerates HiFi-GAN/ISTFT (`4T` oversubscribes) |
+| **Voice v2.1 Pro-A SF+** | `shobdo-voice-v2-pro-int8.onnx` | `162.42 ms` | **`103.26 ms`** (`1.57x` / `78.7%`) | `227.32 ms` (`0.71x` / `17.9%`) | **`2T`** (`1T` single-thread WASM safe) | `2T` speeds up Matcha-Lite flow + DSP blocks by `+57.3%` |
+| **Sense v2.3 (10-Mode)** | `shobdo-sense-{encoder,decoder}-int8.onnx` | **`83.73 ms`** | `90.88 ms` (`0.92x` / `46.1%`) | `237.61 ms` (`0.35x` / `8.8%`) | **`1T`** | Autoregressive token-by-token KV decode is barrier-bound on `>1T` |
+| **Ear FC22 v1.4 (320 ms)** | `shobdo-ear-fc22-int8.onnx` | **`8.42 ms`** | `7.41 ms` (`1.14x` / `56.8%`) | `19.39 ms` (`0.43x` / `10.9%`) | **`1T`** | `<10 ms` streaming chunk favors lock-free `1T` execution |
+| **Read v2.3 (DBNet+SVTR)** | `shobdo-read-{det,rec}-int8.onnx` | `350.92 ms` | **`218.48 ms`** (`1.61x` / `80.3%`) | `478.40 ms` (`0.73x` / `18.3%`) | **`2T`** (`1T` single-thread WASM safe) | `2T` speeds up `7.01 MB` DBNet+3L SVTR by `+60.6%` |
 
 **Architectural Takeaway (`1T` browser WASM / `2T` native dual-core):** Single-thread execution (`intra_op_num_threads = 1, inter_op_num_threads = 1`) requires zero `SharedArrayBuffer`, `Cross-Origin-Opener-Policy`, or `Cross-Origin-Embedder-Policy` headers in static browsers and remains optimal for autoregressive `Sense v2.0`, while `2T` achieves `1.19x-1.46x` speedups on Voice, Ear, and Read on 2-core native `Linux aarch64` (`4T` consistently degrades on 2 physical cores).
 
@@ -232,15 +232,15 @@ Ship only the shards your target application needs. All bundle sizes below are c
 
 | Deployment Profile | Included ONNX Shards (Count) | ONNX Bytes | ONNX Size (MB) | Required JSON Sidecars | Key Verified Runtime & Quality Specs |
 | :--- | :--- | ---: | ---: | ---: | :--- |
-| **Lite 4-Modality (Default Edge)** | Voice Lite + Sense Enc/Dec + Ear + Read Det/Rec (`6`) | `87,575,436` | **`87.58 MB`** (`83.52 MiB`) | `352,478 B` (`0.35 MB`) | **`11.42x` smaller than `247M` BanglaT5 (`~1 GB`) alone**; full 4-modality offline stack |
-| **Pro 4-Modality (Flagship TTS)** | Voice Pro + Sense Enc/Dec + Ear + Read Det/Rec (`6`) | `88,391,832` | **`88.39 MB`** | `352,476 B` (`0.35 MB`) | Upgrades Voice TTS from `6.02%` to **`5.00%` PER** (`+0.82 MB` over Lite 4-Modality) |
-| **Full All-7 Suite (Complete Zoo)** | Voice Lite + Pro + Sense Enc/Dec + Ear + Read Det/Rec (`7`) | `97,522,830` | **`97.52 MB`** (`93.01 MiB`) | `354,170 B` (`0.35 MB`) | Ships every v1.0.0 ONNX shard (`97.88 MB` with 6 sidecars; `99.20 MB` with `KN3-LM v2`; `99.46 MB` with both optional LMs) |
-| **Voice-Only (Offline TTS)** | `shobdo-voice-v2-lite-int8.onnx` or `pro` (`1`) | `9,130,998` / `9,947,394` | **`9.13` / `9.95 MB`** | `1,694` / `1,692 B` | `24 kHz` 4-voice (`bn-IN`+`bn-BD`), **`43.7x` / `29.7x`** 1T RT (L4; `42.01x` / `28.37x` T4), **`6.02%` / `5.00%`** PER |
-| **OCR-Only (Read v2.3)** | `shobdo-read-{det,rec}-int8.onnx` (`2`) | `7,007,132` | **`7.01 MB`** (`1.51 + 5.50`) | `2,256 B` | **`162.77 ms`** / 10-line page (**`16.14 MB`** with Voice Lite `9.13 MB` for offline narration); **`1.81%`** Printed, **`1.58%`** UI, **`3.23%`** Wild Camera, **`6.86%`** HTR CER |
+| **Lite 4-Modality (Default Edge)** | Voice Lite + Sense Enc/Dec + Ear + Read Det/Rec (`6`) | `87,288,887` | **`87.29 MB`** (`83.25 MiB`) | `347,610 B` (`0.35 MB`) | **`11.46x` smaller than `247M` BanglaT5 (`~1 GB`) alone**; full 4-modality offline stack |
+| **Pro 4-Modality (Flagship TTS)** | Voice Pro + Sense Enc/Dec + Ear + Read Det/Rec (`6`) | `87,942,933` | **`87.94 MB`** | `347,607 B` (`0.35 MB`) | Upgrades Voice TTS to **`4.45%`** Matched80 / **`4.61%`** Pro PER (`+0.65 MB` over Lite; `5.00%` v2.0 `N=160` ref) |
+| **Full All-7 Suite (Complete Zoo)** | Voice Lite + Pro + Sense Enc/Dec + Ear + Read Det/Rec (`7`) | `96,767,087` | **`96.77 MB`** (`92.28 MiB`) | `349,411 B` (`0.35 MB`) | Ships every v1.0.0 ONNX shard (`97.12 MB` with 6 sidecars; `98.44 MB` with `KN3-LM v2`; `98.70 MB` with both optional LMs) |
+| **Voice-Only (Offline TTS)** | `shobdo-voice-v2-lite-int8.onnx` or `pro` (`1`) | `8,824,154` / `9,478,200` | **`8.82` / `9.48 MB`** | `1,804` / `1,801 B` | `24 kHz` 4-voice (`bn-IN`+`bn-BD`), **`50.2x` / `33.5x`** 1T RT (`EXP-VOICE-006`: **`4.52%` / `4.45%`** Matched80 PER; v2.0 `N=160` ref `6.02%` / `5.00%`) |
+| **OCR-Only (Read v2.3)** | `shobdo-read-{det,rec}-int8.onnx` (`2`) | `7,007,132` | **`7.01 MB`** (`1.51 + 5.50`) | `2,256 B` | **`162.77 ms`** / 10-line page (**`15.83 MB`** with Voice Lite `8.82 MB` for offline narration); **`1.81%`** Printed, **`1.58%`** UI, **`3.23%`** Wild Camera, **`6.86%`** HTR CER |
 | **Streaming ASR-Only (Ear v1.4)** | `shobdo-ear-fc22-int8.onnx` (`1`) | `23,306,086` | **`23.31 MB`** (+ `1.29 MB` `KN3-LM v2` / `0.26 MB` bigram) | `25,652 B` (+ `1,321,901 B` KN3 / `265,489 B` bigram) | `1.01 MB` cache RAM, **`8.66 ms`** / 320 ms chunk (**`0.0274`** RTF), **`6.38%`** `bn-BD` / **`6.19%`** `bn-IN` / **`30.63%`** `FLEURS-bn` with `KN3-LM v2` (`7.71%` / `7.76%` / `30.18%` Beam-8) |
-| **Dialect / Sense-Only (10-Mode)** | `shobdo-sense-{encoder,decoder}-int8.onnx` (`2`) | `48,131,220` | **`48.13 MB`** (`21.16 + 26.97`) | `322,876 B` (`0.32 MB`) | **`90.2 tok/s`** 1T CPU, **`86.00%`** 5-region ID, `20.78x` smaller than BanglaT5-247M, `<punct>` `2.32%` CER |
-| **Offline Speech-to-Speech Chain** | Ear + Sense Enc/Dec + Voice Lite (`4`) | `80,568,304` | **`80.57 MB`** | `350,222 B` (`0.35 MB`) | Full offline `Mic -> Ear -> Sense (<dialect>/<fix>) -> Voice` pipeline |
-| **Offline Image-to-Speech Chain** | Read Det/Rec + Voice Lite (`3`) | `15,325,746` | **`15.33 MB`** | `3,908 B` | Offline camera/PDF accessibility reader (`Read -> Voice`) with `91.0%` clean Wave C bypass |
+| **Dialect / Sense-Only (10-Mode)** | `shobdo-sense-{encoder,decoder}-int8.onnx` (`2`) | `48,151,515` | **`48.15 MB`** (`21.18 + 26.97`) | `317,898 B` (`0.32 MB`) | **`92.4 tok/s`** 1T CPU, **`86.10%`** 5-region ID (`88.0%` Beam-4), `20.77x` smaller than BanglaT5-247M, `<punct>` `2.06%` CER (`EXP-SENSE-008`) |
+| **Offline Speech-to-Speech Chain** | Ear + Sense Enc/Dec + Voice Lite (`4`) | `80,281,755` | **`80.28 MB`** | `345,354 B` (`0.35 MB`) | Full offline `Mic -> Ear -> Sense (<dialect>/<fix>) -> Voice` pipeline |
+| **Offline Image-to-Speech Chain** | Read Det/Rec + Voice Lite (`3`) | `15,831,286` | **`15.83 MB`** | `4,060 B` | Offline camera/PDF accessibility reader (`Read -> Voice`) with `91.0%` clean Wave C bypass |
 | **Full-Duplex VAD Gate (Pulse v1.0 Optional)** | `shobdo-pulse-v1-int8.onnx` (`1`) | `262,750` | **`0.26 MB`** (`256.59 KB`) | `2,618 B` | **`0.5286 ms`/20ms frame (`37.8x` RT)**, **`0.9542` AUROC** (`0.9769` @ 10 dB / `0.8953` @ -5 dB), `0` `ConvInteger` |
 
 ### 3.2 Hardware & Runtime Execution Matrix

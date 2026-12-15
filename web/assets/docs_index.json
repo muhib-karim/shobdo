@@ -88,14 +88,14 @@
     },
     {
       "kind": "doc",
-      "title": "Model Card for Shobdo Sense (`v2.0` 10-Mode Pure-INT8 & `v0.3` 4-Mode)",
+      "title": "Model Card for Shobdo Sense (`v2.3` 10-Mode Pure-INT8, `v2.0` & `v0.3`)",
       "path": "docs/MODEL_CARD_SENSE.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_SENSE.md",
       "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - text2text-generation - transliteration - bangla - bengali - banglish - code-mixing - dialect-normalization - asr-error-correction - punctuatio"
     },
     {
       "kind": "doc",
-      "title": "Model Card for Shobdo Voice (`v2.0` Multi-Locale Safe-INT8 & `v0.3` Legacy)",
+      "title": "Model Card for Shobdo Voice (`v2.1` Multi-Locale Safe-INT8, `v2.0` & `v0.3`)",
       "path": "docs/MODEL_CARD_VOICE.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_VOICE.md",
       "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - text-to-speech - tts - bangla - bengali - source-filter - onnx - int8 - webassembly - edge-ai - acoustic-attention-paradox datasets: - SPRINGL"

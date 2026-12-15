@@ -428,7 +428,7 @@ if (!ocrMeta || ocrMeta.splitsRendered.length !== 3) throw new Error('Expected 3
 const ttsMeta = renderSotaParetoTable(host, sota, 'tts');
 const ttsTxt = host.textContent;
 assertCleanText('SotaTTS', ttsTxt);
-for (const tok of ['Shobdo Voice v2 Pro', 'Shobdo Voice v2 Lite', 'Meta MMS-TTS-ben', '9.95 MB', '145.00 MB', 'CC-BY-NC-4.0', 'Dominated by Shobdo', 'p = ']) {{
+for (const tok of ['Shobdo Voice v2 Pro', 'Shobdo Voice v2 Lite', 'Meta MMS-TTS-ben', '9.48 MB', '145.00 MB', 'CC-BY-NC-4.0', 'Dominated by Shobdo', 'p = ']) {{
   if (!ttsTxt.includes(tok)) throw new Error('TTS SOTA table missing token: ' + tok);
 }}
 

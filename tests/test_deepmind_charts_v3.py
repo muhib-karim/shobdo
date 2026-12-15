@@ -155,7 +155,7 @@ class TestDeepMindChartsV3(unittest.TestCase):
             "Voice v2 Pro",
             "Voice v2 Lite",
             "Meta MMS-TTS",
-            "14.6x",
+            "15.3x",
         ):
             self.assertIn(expected, svg_dry, f"Expected {expected!r} in SOTA Pareto SVG")
 

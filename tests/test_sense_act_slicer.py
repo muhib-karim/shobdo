@@ -242,9 +242,9 @@ class TestSenseActSlicerAndRuntime(unittest.TestCase):
             self.assertEqual(shards["loop_2"]["modes_served"], ["<g2p>", "<roman>"])
             self.assertEqual(shards["loop_3"]["modes_served"], ["<norm>", "<fix>", "<register>", "<en>"])
             self.assertEqual(shards["loop_4"]["modes_served"], ["<dialect>", "<bn>", "<mix>", "<punct>"])
-            self.assertEqual(shards["loop_2"]["matmul_integer_ops"], 65)
-            self.assertEqual(shards["loop_3"]["matmul_integer_ops"], 89)
-            self.assertEqual(shards["loop_4"]["matmul_integer_ops"], 113)
+            self.assertEqual(shards["loop_2"]["matmul_integer_ops"], 68)
+            self.assertEqual(shards["loop_3"]["matmul_integer_ops"], 92)
+            self.assertEqual(shards["loop_4"]["matmul_integer_ops"], 116)
             self.assertEqual(shards["loop_2"]["conv_ops"], 24)
             self.assertEqual(shards["loop_3"]["conv_ops"], 36)
             self.assertEqual(shards["loop_4"]["conv_ops"], 48)
@@ -303,7 +303,13 @@ class TestSenseActSlicerAndRuntime(unittest.TestCase):
             out_dir = td / "sliced"
 
             # 1. Live export via mocked onnx slices real pruned protobuf files + SHA-256 checksums
-            with patch.dict(sys.modules, {"onnx": fake_onnx}):
+            with (
+                patch.dict(sys.modules, {"onnx": fake_onnx}),
+                patch(
+                    "scripts.export_sense_early_exit._run_ort_smoke_verify",
+                    return_value={"ran": False, "passed": True, "reason": "mocked_unit_test"},
+                ),
+            ):
                 mf = export_sense_early_exit(
                     encoder_onnx=src_path,
                     out_dir=out_dir,

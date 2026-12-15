@@ -140,12 +140,12 @@
   <text x="74.0" y="250.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="12" font-weight="800" letter-spacing="0.6" fill="#F87171">VOICE v2.0</text>
   <rect x="224.0" y="235.0" width="74.0" height="21.0" rx="10.5" fill="#EF4444" opacity="0.22"/>
   <rect x="224.0" y="235.0" width="74.0" height="21.0" rx="10.5" fill="none" stroke="#F87171" stroke-width="1" opacity="0.80"/>
-  <text x="261.0" y="249.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="700" fill="#F8FAFC">9.13 MB</text>
+  <text x="261.0" y="249.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="700" fill="#F8FAFC">8.82 MB</text>
   <text x="60.0" y="294.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="27" font-weight="800" fill="#F8FAFC">5.00%</text>
   <text x="152.0" y="292.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#F87171">Pro PER</text>
   <line x1="60.0" y1="307.0" x2="294.0" y2="307.0" stroke="#23324D" stroke-width="0.9"/>
   <text x="60.0" y="326.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.6" font-weight="600" fill="#CBD5E1">Lite 6.02% vs 10.54% Human</text>
-  <text x="60.0" y="344.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" fill="#94A3B8">42.0x 1T RT · Safe-INT8 (9.95 MB Pro)</text>
+  <text x="60.0" y="344.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" fill="#94A3B8">42.0x 1T RT · Safe-INT8 (9.48 MB Pro)</text>
   <rect x="326.0" y="222.0" width="266.0" height="134.0" rx="12" fill="#0D1629" stroke="#23324D" stroke-width="1.1" opacity="0.92"/>
   <line x1="338.0" y1="223.0" x2="580.0" y2="223.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.10"/>
   <rect x="340.0" y="222.0" width="90.4" height="3.0" rx="1.5" fill="#10B981" opacity="0.95"/>
@@ -155,12 +155,12 @@
   <text x="356.0" y="250.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="12" font-weight="800" letter-spacing="0.6" fill="#34D399">SENSE v2.0</text>
   <rect x="506.0" y="235.0" width="74.0" height="21.0" rx="10.5" fill="#10B981" opacity="0.22"/>
   <rect x="506.0" y="235.0" width="74.0" height="21.0" rx="10.5" fill="none" stroke="#34D399" stroke-width="1" opacity="0.80"/>
-  <text x="543.0" y="249.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="700" fill="#F8FAFC">48.13 MB</text>
-  <text x="342.0" y="294.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="27" font-weight="800" fill="#F8FAFC">86.00%</text>
+  <text x="543.0" y="249.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="700" fill="#F8FAFC">48.15 MB</text>
+  <text x="342.0" y="294.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="27" font-weight="800" fill="#F8FAFC">86.10%</text>
   <text x="450.4" y="292.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#34D399">Dialect ID</text>
   <line x1="342.0" y1="307.0" x2="576.0" y2="307.0" stroke="#23324D" stroke-width="0.9"/>
-  <text x="342.0" y="326.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.6" font-weight="600" fill="#CBD5E1">10 Modes · 2.32% &lt;punct&gt; · 5.52% &lt;fix&gt;</text>
-  <text x="342.0" y="344.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" fill="#94A3B8">90.2 tok/s · 21.16+26.97 MB Split</text>
+  <text x="342.0" y="326.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.6" font-weight="600" fill="#CBD5E1">10 Modes · 2.06% &lt;punct&gt; · 5.44% &lt;fix&gt;</text>
+  <text x="342.0" y="344.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" fill="#94A3B8">92.4 tok/s · 21.18+26.97 MB Split</text>
   <rect x="608.0" y="222.0" width="266.0" height="134.0" rx="12" fill="#0D1629" stroke="#23324D" stroke-width="1.1" opacity="0.92"/>
   <line x1="620.0" y1="223.0" x2="862.0" y2="223.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.10"/>
   <rect x="622.0" y="222.0" width="90.4" height="3.0" rx="1.5" fill="#F59E0B" opacity="0.95"/>

@@ -330,7 +330,7 @@ class TestModelZooIntegrity(unittest.TestCase):
             interp_models["voice_v2_pro"]["weight_profile_summary"]["max_dynamic_range_db"],
         )
         self.assertEqual(max_voice_dr, 137.1)
-        self.assertAlmostEqual(quant_boot["p_value"], 0.617188, places=5)
+        self.assertAlmostEqual(quant_boot["p_value"], 0.820312, places=5)
         self.assertEqual(quant_boot["n"], 10)
         self.assertEqual(quant_sens["shipped_v1_matched_task_count"], 10)
         self.assertEqual(self.redteam["cases_passed"], 119)
@@ -348,7 +348,7 @@ class TestModelZooIntegrity(unittest.TestCase):
             f"{interp_gates['total_parameters']:,}",
             f"{max_voice_dr:.1f} dB",
             f"{quant_boot['p_value']:.4f}",
-            f"+{quant_sens['shipped_v1_mean_delta_pp']:.3f} pp",
+            f"{quant_sens['shipped_v1_mean_delta_pp']:+.3f} pp",
             f"{quant_sens['shipped_v1_max_abs_drift_pp']:.2f} pp",
             f"{self.redteam['cases_passed']}/{self.redteam['cases_total']}",
             "107/107",

@@ -84,7 +84,7 @@
   ],
   "max_tokens": 512,
   "max_frames": 3000,
-  "step": 11384,
+  "step": 10094,
   "frontend_fingerprint": "ebda3248dd817da20ecc2a4d0dfe6332c6942b556e6dd67c19465d8606ae66dd",
   "inputs": [
     "tokens",
@@ -113,6 +113,10 @@
   "quantization": "safe_int8",
   "input": "/content/shobdo/out/voice_v2_models/shobdo-voice-v2-pro-fp32.onnx",
   "output": "/content/shobdo/out/voice_v2_models/shobdo-voice-v2-pro-int8.onnx",
-  "excluded_dsp_nodes": 6,
-  "size_bytes": 9947394
+  "excluded_dsp_nodes": 67,
+  "per_channel": true,
+  "conv_integer_nodes": 0,
+  "deduplicated_constants": 0,
+  "deduplicated_bytes": 0,
+  "size_bytes": 9478200
 }

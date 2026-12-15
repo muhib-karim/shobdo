@@ -114,65 +114,65 @@
   "cka_matrix": {
     "Ear": {
       "Ear": 1.0,
-      "Voice": 0.585324,
-      "Sense_Loop0": 0.362204,
-      "Sense_Loop2": 0.6095,
-      "Sense_Loop4": 0.640228,
-      "Read": 0.664675,
-      "Pulse": 0.315167
+      "Voice": 0.656959,
+      "Sense_Loop0": 0.37562,
+      "Sense_Loop2": 0.486612,
+      "Sense_Loop4": 0.704615,
+      "Read": 0.673592,
+      "Pulse": 0.251622
     },
     "Voice": {
-      "Ear": 0.585324,
+      "Ear": 0.656959,
       "Voice": 1.0,
-      "Sense_Loop0": 0.250373,
-      "Sense_Loop2": 0.427182,
-      "Sense_Loop4": 0.421218,
-      "Read": 0.520709,
-      "Pulse": 0.279856
+      "Sense_Loop0": 0.347519,
+      "Sense_Loop2": 0.397908,
+      "Sense_Loop4": 0.651175,
+      "Read": 0.692411,
+      "Pulse": 0.259958
     },
     "Sense_Loop0": {
-      "Ear": 0.362204,
-      "Voice": 0.250373,
+      "Ear": 0.37562,
+      "Voice": 0.347519,
       "Sense_Loop0": 1.0,
-      "Sense_Loop2": 0.440221,
-      "Sense_Loop4": 0.45792,
-      "Read": 0.340974,
-      "Pulse": 0.103351
+      "Sense_Loop2": 0.389064,
+      "Sense_Loop4": 0.462926,
+      "Read": 0.348817,
+      "Pulse": 0.076262
     },
     "Sense_Loop2": {
-      "Ear": 0.6095,
-      "Voice": 0.427182,
-      "Sense_Loop0": 0.440221,
+      "Ear": 0.486612,
+      "Voice": 0.397908,
+      "Sense_Loop0": 0.389064,
       "Sense_Loop2": 1.0,
-      "Sense_Loop4": 0.901333,
-      "Read": 0.613357,
-      "Pulse": 0.202093
+      "Sense_Loop4": 0.619324,
+      "Read": 0.45643,
+      "Pulse": 0.116516
     },
     "Sense_Loop4": {
-      "Ear": 0.640228,
-      "Voice": 0.421218,
-      "Sense_Loop0": 0.45792,
-      "Sense_Loop2": 0.901333,
+      "Ear": 0.704615,
+      "Voice": 0.651175,
+      "Sense_Loop0": 0.462926,
+      "Sense_Loop2": 0.619324,
       "Sense_Loop4": 1.0,
-      "Read": 0.617037,
-      "Pulse": 0.219176
+      "Read": 0.719004,
+      "Pulse": 0.167662
     },
     "Read": {
-      "Ear": 0.664675,
-      "Voice": 0.520709,
-      "Sense_Loop0": 0.340974,
-      "Sense_Loop2": 0.613357,
-      "Sense_Loop4": 0.617037,
+      "Ear": 0.673592,
+      "Voice": 0.692411,
+      "Sense_Loop0": 0.348817,
+      "Sense_Loop2": 0.45643,
+      "Sense_Loop4": 0.719004,
       "Read": 1.0,
-      "Pulse": 0.261605
+      "Pulse": 0.174558
     },
     "Pulse": {
-      "Ear": 0.315167,
-      "Voice": 0.279856,
-      "Sense_Loop0": 0.103351,
-      "Sense_Loop2": 0.202093,
-      "Sense_Loop4": 0.219176,
-      "Read": 0.261605,
+      "Ear": 0.251622,
+      "Voice": 0.259958,
+      "Sense_Loop0": 0.076262,
+      "Sense_Loop2": 0.116516,
+      "Sense_Loop4": 0.167662,
+      "Read": 0.174558,
       "Pulse": 1.0
     }
   },
@@ -182,65 +182,65 @@
   "mknn_matrix": {
     "Ear": {
       "Ear": 1.0,
-      "Voice": 0.361667,
-      "Sense_Loop0": 0.41,
-      "Sense_Loop2": 0.39,
-      "Sense_Loop4": 0.401667,
-      "Read": 0.45,
-      "Pulse": 0.288333
+      "Voice": 0.391667,
+      "Sense_Loop0": 0.45,
+      "Sense_Loop2": 0.341667,
+      "Sense_Loop4": 0.46,
+      "Read": 0.455,
+      "Pulse": 0.285
     },
     "Voice": {
-      "Ear": 0.361667,
+      "Ear": 0.391667,
       "Voice": 1.0,
-      "Sense_Loop0": 0.325,
-      "Sense_Loop2": 0.311667,
-      "Sense_Loop4": 0.29,
-      "Read": 0.358333,
-      "Pulse": 0.348333
+      "Sense_Loop0": 0.361667,
+      "Sense_Loop2": 0.306667,
+      "Sense_Loop4": 0.361667,
+      "Read": 0.406667,
+      "Pulse": 0.343333
     },
     "Sense_Loop0": {
-      "Ear": 0.41,
-      "Voice": 0.325,
+      "Ear": 0.45,
+      "Voice": 0.361667,
       "Sense_Loop0": 1.0,
-      "Sense_Loop2": 0.55,
-      "Sense_Loop4": 0.501667,
-      "Read": 0.416667,
-      "Pulse": 0.248333
+      "Sense_Loop2": 0.488333,
+      "Sense_Loop4": 0.541667,
+      "Read": 0.41,
+      "Pulse": 0.265
     },
     "Sense_Loop2": {
-      "Ear": 0.39,
-      "Voice": 0.311667,
-      "Sense_Loop0": 0.55,
+      "Ear": 0.341667,
+      "Voice": 0.306667,
+      "Sense_Loop0": 0.488333,
       "Sense_Loop2": 1.0,
-      "Sense_Loop4": 0.733333,
-      "Read": 0.373333,
-      "Pulse": 0.25
+      "Sense_Loop4": 0.586667,
+      "Read": 0.331667,
+      "Pulse": 0.228333
     },
     "Sense_Loop4": {
-      "Ear": 0.401667,
-      "Voice": 0.29,
-      "Sense_Loop0": 0.501667,
-      "Sense_Loop2": 0.733333,
+      "Ear": 0.46,
+      "Voice": 0.361667,
+      "Sense_Loop0": 0.541667,
+      "Sense_Loop2": 0.586667,
       "Sense_Loop4": 1.0,
-      "Read": 0.403333,
-      "Pulse": 0.25
+      "Read": 0.431667,
+      "Pulse": 0.283333
     },
     "Read": {
-      "Ear": 0.45,
-      "Voice": 0.358333,
-      "Sense_Loop0": 0.416667,
-      "Sense_Loop2": 0.373333,
-      "Sense_Loop4": 0.403333,
+      "Ear": 0.455,
+      "Voice": 0.406667,
+      "Sense_Loop0": 0.41,
+      "Sense_Loop2": 0.331667,
+      "Sense_Loop4": 0.431667,
       "Read": 1.0,
-      "Pulse": 0.288333
+      "Pulse": 0.285
     },
     "Pulse": {
-      "Ear": 0.288333,
-      "Voice": 0.348333,
-      "Sense_Loop0": 0.248333,
-      "Sense_Loop2": 0.25,
-      "Sense_Loop4": 0.25,
-      "Read": 0.288333,
+      "Ear": 0.285,
+      "Voice": 0.343333,
+      "Sense_Loop0": 0.265,
+      "Sense_Loop2": 0.228333,
+      "Sense_Loop4": 0.283333,
+      "Read": 0.285,
       "Pulse": 1.0
     }
   },
@@ -312,235 +312,235 @@
   "mknn_lift_matrix": {
     "Ear": {
       "Ear": 5.9,
-      "Voice": 2.1338,
-      "Sense_Loop0": 2.419,
-      "Sense_Loop2": 2.301,
-      "Sense_Loop4": 2.3698,
-      "Read": 2.655,
-      "Pulse": 1.7012
+      "Voice": 2.3108,
+      "Sense_Loop0": 2.655,
+      "Sense_Loop2": 2.0158,
+      "Sense_Loop4": 2.714,
+      "Read": 2.6845,
+      "Pulse": 1.6815
     },
     "Voice": {
-      "Ear": 2.1338,
+      "Ear": 2.3108,
       "Voice": 5.9,
-      "Sense_Loop0": 1.9175,
-      "Sense_Loop2": 1.8388,
-      "Sense_Loop4": 1.711,
-      "Read": 2.1142,
-      "Pulse": 2.0552
+      "Sense_Loop0": 2.1338,
+      "Sense_Loop2": 1.8093,
+      "Sense_Loop4": 2.1338,
+      "Read": 2.3993,
+      "Pulse": 2.0257
     },
     "Sense_Loop0": {
-      "Ear": 2.419,
-      "Voice": 1.9175,
+      "Ear": 2.655,
+      "Voice": 2.1338,
       "Sense_Loop0": 5.9,
-      "Sense_Loop2": 3.245,
-      "Sense_Loop4": 2.9598,
-      "Read": 2.4583,
-      "Pulse": 1.4652
+      "Sense_Loop2": 2.8812,
+      "Sense_Loop4": 3.1958,
+      "Read": 2.419,
+      "Pulse": 1.5635
     },
     "Sense_Loop2": {
-      "Ear": 2.301,
-      "Voice": 1.8388,
-      "Sense_Loop0": 3.245,
+      "Ear": 2.0158,
+      "Voice": 1.8093,
+      "Sense_Loop0": 2.8812,
       "Sense_Loop2": 5.9,
-      "Sense_Loop4": 4.3267,
-      "Read": 2.2027,
-      "Pulse": 1.475
+      "Sense_Loop4": 3.4613,
+      "Read": 1.9568,
+      "Pulse": 1.3472
     },
     "Sense_Loop4": {
-      "Ear": 2.3698,
-      "Voice": 1.711,
-      "Sense_Loop0": 2.9598,
-      "Sense_Loop2": 4.3267,
+      "Ear": 2.714,
+      "Voice": 2.1338,
+      "Sense_Loop0": 3.1958,
+      "Sense_Loop2": 3.4613,
       "Sense_Loop4": 5.9,
-      "Read": 2.3797,
-      "Pulse": 1.475
+      "Read": 2.5468,
+      "Pulse": 1.6717
     },
     "Read": {
-      "Ear": 2.655,
-      "Voice": 2.1142,
-      "Sense_Loop0": 2.4583,
-      "Sense_Loop2": 2.2027,
-      "Sense_Loop4": 2.3797,
+      "Ear": 2.6845,
+      "Voice": 2.3993,
+      "Sense_Loop0": 2.419,
+      "Sense_Loop2": 1.9568,
+      "Sense_Loop4": 2.5468,
       "Read": 5.9,
-      "Pulse": 1.7012
+      "Pulse": 1.6815
     },
     "Pulse": {
-      "Ear": 1.7012,
-      "Voice": 2.0552,
-      "Sense_Loop0": 1.4652,
-      "Sense_Loop2": 1.475,
-      "Sense_Loop4": 1.475,
-      "Read": 1.7012,
+      "Ear": 1.6815,
+      "Voice": 2.0257,
+      "Sense_Loop0": 1.5635,
+      "Sense_Loop2": 1.3472,
+      "Sense_Loop4": 1.6717,
+      "Read": 1.6815,
       "Pulse": 5.9
     }
   },
   "procrustes_r2_matrix": {
     "Ear": {
       "Ear": 1.0,
-      "Voice": 0.430871,
-      "Sense_Loop0": 0.202791,
-      "Sense_Loop2": 0.269452,
-      "Sense_Loop4": 0.372829,
-      "Read": 0.392305,
-      "Pulse": 0.522635
+      "Voice": 0.474763,
+      "Sense_Loop0": 0.210889,
+      "Sense_Loop2": 0.145669,
+      "Sense_Loop4": 0.437351,
+      "Read": 0.391994,
+      "Pulse": 0.518453
     },
     "Voice": {
-      "Ear": 0.154851,
+      "Ear": 0.154446,
       "Voice": 1.0,
-      "Sense_Loop0": 0.008063,
-      "Sense_Loop2": 0.154876,
-      "Sense_Loop4": 0.17907,
-      "Read": 0.346891,
-      "Pulse": 0.548152
+      "Sense_Loop0": 0.052281,
+      "Sense_Loop2": 0.103151,
+      "Sense_Loop4": 0.361469,
+      "Read": 0.388264,
+      "Pulse": 0.671958
     },
     "Sense_Loop0": {
-      "Ear": 0.10354,
-      "Voice": 0.253534,
+      "Ear": 0.097005,
+      "Voice": 0.343184,
       "Sense_Loop0": 1.0,
-      "Sense_Loop2": 0.4701,
-      "Sense_Loop4": 0.454366,
-      "Read": 0.334274,
-      "Pulse": 0.277971
+      "Sense_Loop2": 0.372254,
+      "Sense_Loop4": 0.502507,
+      "Read": 0.324525,
+      "Pulse": 0.2055
     },
     "Sense_Loop2": {
-      "Ear": 0.189132,
-      "Voice": 0.284705,
-      "Sense_Loop0": 0.563369,
+      "Ear": 0.142623,
+      "Voice": 0.349077,
+      "Sense_Loop0": 0.546962,
       "Sense_Loop2": 1.0,
-      "Sense_Loop4": 0.695849,
-      "Read": 0.402391,
-      "Pulse": 0.348402
+      "Sense_Loop4": 0.617206,
+      "Read": 0.339368,
+      "Pulse": 0.238753
     },
     "Sense_Loop4": {
-      "Ear": 0.201343,
-      "Voice": 0.279792,
-      "Sense_Loop0": 0.515963,
-      "Sense_Loop2": 0.670389,
+      "Ear": 0.211222,
+      "Voice": 0.449565,
+      "Sense_Loop0": 0.533251,
+      "Sense_Loop2": 0.456912,
       "Sense_Loop4": 1.0,
-      "Read": 0.38034,
-      "Pulse": 0.285573
+      "Read": 0.392489,
+      "Pulse": 0.382823
     },
     "Read": {
-      "Ear": 0.138953,
-      "Voice": 0.355098,
-      "Sense_Loop0": 0.11123,
-      "Sense_Loop2": 0.245863,
-      "Sense_Loop4": 0.291718,
+      "Ear": 0.145864,
+      "Voice": 0.480634,
+      "Sense_Loop0": 0.111432,
+      "Sense_Loop2": 0.093603,
+      "Sense_Loop4": 0.366905,
       "Read": 1.0,
-      "Pulse": 0.383321
+      "Pulse": 0.426427
     },
     "Pulse": {
-      "Ear": 0.098787,
-      "Voice": 0.428739,
-      "Sense_Loop0": 0.03743,
-      "Sense_Loop2": 0.086855,
-      "Sense_Loop4": 0.117713,
-      "Read": 0.203337,
+      "Ear": 0.109429,
+      "Voice": 0.462179,
+      "Sense_Loop0": 0.075602,
+      "Sense_Loop2": 0.06079,
+      "Sense_Loop4": 0.209884,
+      "Read": 0.247264,
       "Pulse": 1.0
     }
   },
   "procrustes_cosine_matrix": {
     "Ear": {
       "Ear": 1.0,
-      "Voice": 0.493668,
-      "Sense_Loop0": 0.42755,
-      "Sense_Loop2": 0.531827,
-      "Sense_Loop4": 0.562903,
-      "Read": 0.518635,
-      "Pulse": 0.390525
+      "Voice": 0.527706,
+      "Sense_Loop0": 0.406595,
+      "Sense_Loop2": 0.44996,
+      "Sense_Loop4": 0.621059,
+      "Read": 0.516221,
+      "Pulse": 0.319497
     },
     "Voice": {
-      "Ear": 0.493668,
+      "Ear": 0.527706,
       "Voice": 1.0,
-      "Sense_Loop0": 0.319527,
-      "Sense_Loop2": 0.401411,
-      "Sense_Loop4": 0.391139,
-      "Read": 0.471189,
-      "Pulse": 0.489059
+      "Sense_Loop0": 0.393983,
+      "Sense_Loop2": 0.391621,
+      "Sense_Loop4": 0.508766,
+      "Read": 0.490905,
+      "Pulse": 0.476433
     },
     "Sense_Loop0": {
-      "Ear": 0.42755,
-      "Voice": 0.319527,
+      "Ear": 0.406595,
+      "Voice": 0.393983,
       "Sense_Loop0": 1.0,
-      "Sense_Loop2": 0.644073,
-      "Sense_Loop4": 0.590355,
-      "Read": 0.415234,
-      "Pulse": 0.237523
+      "Sense_Loop2": 0.575222,
+      "Sense_Loop4": 0.598184,
+      "Read": 0.405403,
+      "Pulse": 0.16458
     },
     "Sense_Loop2": {
-      "Ear": 0.531827,
-      "Voice": 0.401411,
-      "Sense_Loop0": 0.644073,
+      "Ear": 0.44996,
+      "Voice": 0.391621,
+      "Sense_Loop0": 0.575222,
       "Sense_Loop2": 1.0,
-      "Sense_Loop4": 0.905253,
-      "Read": 0.476666,
-      "Pulse": 0.307919
+      "Sense_Loop4": 0.735692,
+      "Read": 0.421897,
+      "Pulse": 0.18308
     },
     "Sense_Loop4": {
-      "Ear": 0.562903,
-      "Voice": 0.391139,
-      "Sense_Loop0": 0.590355,
-      "Sense_Loop2": 0.905253,
+      "Ear": 0.621059,
+      "Voice": 0.508766,
+      "Sense_Loop0": 0.598184,
+      "Sense_Loop2": 0.735692,
       "Sense_Loop4": 1.0,
-      "Read": 0.492152,
-      "Pulse": 0.318462
+      "Read": 0.530248,
+      "Pulse": 0.266137
     },
     "Read": {
-      "Ear": 0.518635,
-      "Voice": 0.471189,
-      "Sense_Loop0": 0.415234,
-      "Sense_Loop2": 0.476666,
-      "Sense_Loop4": 0.492152,
+      "Ear": 0.516221,
+      "Voice": 0.490905,
+      "Sense_Loop0": 0.405403,
+      "Sense_Loop2": 0.421897,
+      "Sense_Loop4": 0.530248,
       "Read": 1.0,
-      "Pulse": 0.332043
+      "Pulse": 0.281917
     },
     "Pulse": {
-      "Ear": 0.390525,
-      "Voice": 0.489059,
-      "Sense_Loop0": 0.237523,
-      "Sense_Loop2": 0.307919,
-      "Sense_Loop4": 0.318462,
-      "Read": 0.332043,
+      "Ear": 0.319497,
+      "Voice": 0.476433,
+      "Sense_Loop0": 0.16458,
+      "Sense_Loop2": 0.18308,
+      "Sense_Loop4": 0.266137,
+      "Read": 0.281917,
       "Pulse": 1.0
     }
   },
   "cross_manifold_summary": {
-    "acoustic_to_visual_r2": 0.314178,
-    "visual_to_acoustic_r2": 0.292457,
-    "acoustic_to_semantic_r2": 0.223204,
-    "semantic_to_acoustic_r2": 0.255569,
-    "visual_to_semantic_r2": 0.291718,
-    "semantic_to_visual_r2": 0.38034,
+    "acoustic_to_visual_r2": 0.342507,
+    "visual_to_acoustic_r2": 0.350975,
+    "acoustic_to_semantic_r2": 0.336235,
+    "semantic_to_acoustic_r2": 0.34787,
+    "visual_to_semantic_r2": 0.366905,
+    "semantic_to_visual_r2": 0.392489,
     "pairs": [
       {
         "src": "Ear (Acoustic)",
         "tgt": "Read (Visual)",
-        "r2": 0.392305
+        "r2": 0.391994
       },
       {
         "src": "Voice (Phonology)",
         "tgt": "Read (Visual)",
-        "r2": 0.346891
+        "r2": 0.388264
       },
       {
         "src": "Read (Visual)",
         "tgt": "Sense_Loop4 (Text)",
-        "r2": 0.291718
+        "r2": 0.366905
       },
       {
         "src": "Ear (Acoustic)",
         "tgt": "Sense_Loop4 (Text)",
-        "r2": 0.372829
+        "r2": 0.437351
       },
       {
         "src": "Voice (Phonology)",
         "tgt": "Sense_Loop4 (Text)",
-        "r2": 0.17907
+        "r2": 0.361469
       },
       {
         "src": "Pulse (Prosody)",
         "tgt": "Sense_Loop4 (Text)",
-        "r2": 0.117713
+        "r2": 0.209884
       }
     ]
   },
@@ -558,26 +558,26 @@
         "label": "L0 Embed",
         "phase": "Phase 1: Surface Crystallization (L0-L2)",
         "cka_vs": {
-          "Read": 0.340974,
-          "Ear": 0.362204,
-          "Pulse": 0.103351,
-          "Voice": 0.250373
+          "Read": 0.348817,
+          "Ear": 0.37562,
+          "Pulse": 0.076262,
+          "Voice": 0.347519
         },
         "mknn_vs": {
-          "Read": 0.416667,
-          "Ear": 0.41,
-          "Pulse": 0.248333,
-          "Voice": 0.325
+          "Read": 0.41,
+          "Ear": 0.45,
+          "Pulse": 0.265,
+          "Voice": 0.361667
         },
         "r2_vs": {
-          "Read": 0.334274,
-          "Ear": 0.10354,
-          "Pulse": 0.277971,
-          "Voice": 0.253534
+          "Read": 0.324525,
+          "Ear": 0.097005,
+          "Pulse": 0.2055,
+          "Voice": 0.343184
         },
-        "mean_cross_modal_cka": 0.264226,
-        "mean_cross_modal_mknn": 0.35,
-        "mean_cross_modal_r2": 0.24233
+        "mean_cross_modal_cka": 0.287054,
+        "mean_cross_modal_mknn": 0.371667,
+        "mean_cross_modal_r2": 0.242554
       },
       {
         "loop": 1,
@@ -585,26 +585,26 @@
         "label": "Loop 1",
         "phase": "Phase 1: Surface Crystallization (L0-L2)",
         "cka_vs": {
-          "Read": 0.63282,
-          "Ear": 0.566965,
-          "Pulse": 0.156346,
-          "Voice": 0.427189
+          "Read": 0.550039,
+          "Ear": 0.516107,
+          "Pulse": 0.131332,
+          "Voice": 0.513845
         },
         "mknn_vs": {
-          "Read": 0.386667,
-          "Ear": 0.385,
-          "Pulse": 0.24,
-          "Voice": 0.338333
+          "Read": 0.36,
+          "Ear": 0.383333,
+          "Pulse": 0.251667,
+          "Voice": 0.298333
         },
         "r2_vs": {
-          "Read": 0.368852,
-          "Ear": 0.166996,
-          "Pulse": 0.385676,
-          "Voice": 0.286482
+          "Read": 0.328267,
+          "Ear": 0.120719,
+          "Pulse": 0.270484,
+          "Voice": 0.309721
         },
-        "mean_cross_modal_cka": 0.44583,
-        "mean_cross_modal_mknn": 0.3375,
-        "mean_cross_modal_r2": 0.302002
+        "mean_cross_modal_cka": 0.427831,
+        "mean_cross_modal_mknn": 0.323333,
+        "mean_cross_modal_r2": 0.257298
       },
       {
         "loop": 2,
@@ -612,26 +612,26 @@
         "label": "Loop 2",
         "phase": "Phase 1: Surface Crystallization (L0-L2)",
         "cka_vs": {
-          "Read": 0.613357,
-          "Ear": 0.6095,
-          "Pulse": 0.202093,
-          "Voice": 0.427182
+          "Read": 0.45643,
+          "Ear": 0.486612,
+          "Pulse": 0.116516,
+          "Voice": 0.397908
         },
         "mknn_vs": {
-          "Read": 0.373333,
-          "Ear": 0.39,
-          "Pulse": 0.25,
-          "Voice": 0.311667
+          "Read": 0.331667,
+          "Ear": 0.341667,
+          "Pulse": 0.228333,
+          "Voice": 0.306667
         },
         "r2_vs": {
-          "Read": 0.402391,
-          "Ear": 0.189132,
-          "Pulse": 0.348402,
-          "Voice": 0.284705
+          "Read": 0.339368,
+          "Ear": 0.142623,
+          "Pulse": 0.238753,
+          "Voice": 0.349077
         },
-        "mean_cross_modal_cka": 0.463033,
-        "mean_cross_modal_mknn": 0.33125,
-        "mean_cross_modal_r2": 0.306157
+        "mean_cross_modal_cka": 0.364366,
+        "mean_cross_modal_mknn": 0.302084,
+        "mean_cross_modal_r2": 0.267455
       },
       {
         "loop": 3,
@@ -639,26 +639,26 @@
         "label": "Loop 3",
         "phase": "Phase 2: Platonic Canonicalization (L2-L4)",
         "cka_vs": {
-          "Read": 0.649089,
-          "Ear": 0.649999,
-          "Pulse": 0.21906,
-          "Voice": 0.437228
+          "Read": 0.66447,
+          "Ear": 0.683408,
+          "Pulse": 0.156475,
+          "Voice": 0.607499
         },
         "mknn_vs": {
-          "Read": 0.396667,
-          "Ear": 0.406667,
-          "Pulse": 0.253333,
-          "Voice": 0.296667
+          "Read": 0.406667,
+          "Ear": 0.441667,
+          "Pulse": 0.291667,
+          "Voice": 0.35
         },
         "r2_vs": {
-          "Read": 0.399116,
-          "Ear": 0.198595,
-          "Pulse": 0.299233,
-          "Voice": 0.272769
+          "Read": 0.37946,
+          "Ear": 0.208139,
+          "Pulse": 0.385619,
+          "Voice": 0.454877
         },
-        "mean_cross_modal_cka": 0.488844,
-        "mean_cross_modal_mknn": 0.338334,
-        "mean_cross_modal_r2": 0.292428
+        "mean_cross_modal_cka": 0.527963,
+        "mean_cross_modal_mknn": 0.3725,
+        "mean_cross_modal_r2": 0.357024
       },
       {
         "loop": 4,
@@ -666,52 +666,52 @@
         "label": "Loop 4",
         "phase": "Phase 2: Platonic Canonicalization (L2-L4)",
         "cka_vs": {
-          "Read": 0.617037,
-          "Ear": 0.640228,
-          "Pulse": 0.219176,
-          "Voice": 0.421218
+          "Read": 0.719004,
+          "Ear": 0.704615,
+          "Pulse": 0.167662,
+          "Voice": 0.651175
         },
         "mknn_vs": {
-          "Read": 0.403333,
-          "Ear": 0.401667,
-          "Pulse": 0.25,
-          "Voice": 0.29
+          "Read": 0.431667,
+          "Ear": 0.46,
+          "Pulse": 0.283333,
+          "Voice": 0.361667
         },
         "r2_vs": {
-          "Read": 0.38034,
-          "Ear": 0.201343,
-          "Pulse": 0.285573,
-          "Voice": 0.279792
+          "Read": 0.392489,
+          "Ear": 0.211222,
+          "Pulse": 0.382823,
+          "Voice": 0.449565
         },
-        "mean_cross_modal_cka": 0.474415,
-        "mean_cross_modal_mknn": 0.33625,
-        "mean_cross_modal_r2": 0.286762
+        "mean_cross_modal_cka": 0.560614,
+        "mean_cross_modal_mknn": 0.384167,
+        "mean_cross_modal_r2": 0.359025
       }
     ],
-    "loop0_mean_cka": 0.264226,
-    "loop2_mean_cka": 0.463033,
-    "loop4_mean_cka": 0.474415,
-    "cka_gain_loop0_to_loop4": 0.210189,
-    "cka_gain_loop2_to_loop4": 0.011382,
+    "loop0_mean_cka": 0.287054,
+    "loop2_mean_cka": 0.364366,
+    "loop4_mean_cka": 0.560614,
+    "cka_gain_loop0_to_loop4": 0.27356,
+    "cka_gain_loop2_to_loop4": 0.196248,
     "monotonic_phase2_convergence": true
   },
   "headline": {
     "n_modalities": 7,
     "n_concepts": 60,
-    "mean_off_diag_cka": 0.439691,
-    "max_cross_family_cka": 0.664675,
-    "max_cross_family_pair": "Ear <-> Read",
-    "mean_off_diag_mknn": 0.378571,
+    "mean_off_diag_cka": 0.429931,
+    "max_cross_family_cka": 0.719004,
+    "max_cross_family_pair": "Sense_Loop4 <-> Read",
+    "mean_off_diag_mknn": 0.381667,
     "mknn_random_baseline": 0.169492,
-    "mean_mknn_lift_ratio": 2.2336,
+    "mean_mknn_lift_ratio": 2.2518,
     "significant_pairs_p05": 21,
     "total_off_diag_pairs": 21,
     "above_random_pairs": 21,
-    "acoustic_visual_mean_r2": 0.303318,
-    "visual_semantic_mean_r2": 0.336029,
-    "acoustic_semantic_mean_r2": 0.239387,
-    "sense_loop0_to_loop4_cka_gain": 0.210189,
-    "platonic_hub_modality": "Ear"
+    "acoustic_visual_mean_r2": 0.346741,
+    "visual_semantic_mean_r2": 0.379697,
+    "acoustic_semantic_mean_r2": 0.342052,
+    "sense_loop0_to_loop4_cka_gain": 0.27356,
+    "platonic_hub_modality": "Sense_Loop4"
   },
   "gates": {
     "provenance_clean_room_verified": true,
@@ -722,5 +722,5 @@
     "phase2_platonic_convergence": true,
     "all_passed": true
   },
-  "elapsed_s": 87.587
+  "elapsed_s": 83.263
 }

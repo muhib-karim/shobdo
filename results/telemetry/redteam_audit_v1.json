@@ -9,7 +9,7 @@
   "cases_passed": 119,
   "cases_failed": 0,
   "pass_rate_pct": 100.0,
-  "elapsed_ms": 5584.62,
+  "elapsed_ms": 4501.23,
   "advisories_count": 0,
   "advisories": [],
   "categories": {
@@ -23,7 +23,7 @@
       "passed_cases": 9,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 0.63,
+      "elapsed_ms": 0.6,
       "advisories": [],
       "cases": [
         {
@@ -119,7 +119,7 @@
       "passed_cases": 15,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 0.95,
+      "elapsed_ms": 0.96,
       "advisories": [],
       "cases": [
         {
@@ -269,7 +269,7 @@
       "passed_cases": 12,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 52.13,
+      "elapsed_ms": 52.19,
       "advisories": [],
       "cases": [
         {
@@ -376,14 +376,14 @@
           "attack_class": "redos_and_length_overflow",
           "input_preview": "len=12239 chars repeated Bangla+currency+date",
           "expected_invariant": "Linear-time <2000 ms normalization, 0 digits left, split_utterances chunks <= 200 tokens",
-          "observed": "out_len=20339 elapsed_ms=28.5 chunks=26 max_toks=185",
+          "observed": "out_len=20339 elapsed_ms=28.6 chunks=26 max_toks=185",
           "passed": true,
           "advisory": null
         }
       ],
       "metrics": {
         "long_doc_chars": 12239,
-        "long_norm_ms": 28.54
+        "long_norm_ms": 28.62
       }
     },
     "ssml_injection_and_nesting": {
@@ -396,7 +396,7 @@
       "passed_cases": 8,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 0.43,
+      "elapsed_ms": 0.39,
       "advisories": [],
       "cases": [
         {
@@ -483,7 +483,7 @@
       "passed_cases": 15,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 1.62,
+      "elapsed_ms": 1.57,
       "advisories": [],
       "cases": [
         {
@@ -633,7 +633,7 @@
       "passed_cases": 7,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 941.04,
+      "elapsed_ms": 769.18,
       "advisories": [],
       "cases": [
         {
@@ -711,7 +711,7 @@
       "passed_cases": 15,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 971.65,
+      "elapsed_ms": 786.99,
       "advisories": [],
       "cases": [
         {
@@ -861,7 +861,7 @@
       "passed_cases": 11,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 2346.31,
+      "elapsed_ms": 1552.99,
       "advisories": [],
       "cases": [
         {
@@ -923,7 +923,7 @@
           "attack_class": "live_sense_stress",
           "input_preview": "<mix> 'ami ajke office e deploy korechi, PDF ta check koro'",
           "expected_invariant": "Completes deterministically without crash and returns NFC string",
-          "observed": "out='আমি আজকে office-এ deploy করেছি, এফবি টা check করো।'",
+          "observed": "out='আমি আজকে office-এ deplloy করেছি, পিডিএফ টা check করো।'",
           "passed": true,
           "advisory": null
         },
@@ -932,7 +932,7 @@
           "attack_class": "live_sense_stress",
           "input_preview": "<dialect> 'আঁই আইজকা বাজারে যাইয়ুম না'",
           "expected_invariant": "Completes deterministically without crash and returns NFC string",
-          "observed": "out='[Chittagong] আমি আজকে বাজারে যাবো না | I will go to go'",
+          "observed": "out=\"[Chittagong] আমি আজকে বাজারে যাবো না | I't got go\"",
           "passed": true,
           "advisory": null
         },
@@ -941,7 +941,7 @@
           "attack_class": "live_sense_stress",
           "input_preview": "<bn> ''",
           "expected_invariant": "Completes deterministically without crash and returns NFC string",
-          "observed": "out=''",
+          "observed": "out='ও'",
           "passed": true,
           "advisory": null
         },
@@ -950,7 +950,7 @@
           "attack_class": "live_sense_stress",
           "input_preview": "<bn> '!!!???'",
           "expected_invariant": "Completes deterministically without crash and returns NFC string",
-          "observed": "out='আই????'",
+          "observed": "out='!!!!'",
           "passed": true,
           "advisory": null
         },
@@ -959,7 +959,7 @@
           "attack_class": "live_sense_streaming",
           "input_preview": "len=360 chars via run_stream",
           "expected_invariant": "Multi-chunk stream completes with >=2 chunks and non-empty NFC text",
-          "observed": "chunks=3 out_len=241",
+          "observed": "chunks=3 out_len=233",
           "passed": true,
           "advisory": null
         }
@@ -975,7 +975,7 @@
       "passed_cases": 6,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 988.85,
+      "elapsed_ms": 1011.41,
       "advisories": [],
       "cases": [
         {
@@ -1028,7 +1028,7 @@
           "attack_class": "live_tts_to_asr_roundtrip",
           "input_preview": "Voice(bd_female) -> Ear(Beam-8)",
           "expected_invariant": "Synthesizes >0.5s 24kHz audio and Ear transcribes non-empty Bangla text",
-          "observed": "audio_s=2.54 ear_out='বাংলা ভাষা আমাদের গর্ব'",
+          "observed": "audio_s=2.70 ear_out='বাংলা ভাষা আমাদের গর্ব'",
           "passed": true,
           "advisory": null
         }
@@ -1044,7 +1044,7 @@
       "passed_cases": 21,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 278.22,
+      "elapsed_ms": 322.67,
       "advisories": [],
       "cases": [
         {
@@ -1124,7 +1124,7 @@
           "attack_class": "onnx_sha256_size_and_ops",
           "input_preview": "shobdo-sense-encoder-int8.onnx",
           "expected_invariant": "SHA-256 match, <30,000,000 B, 0 ConvInteger, 0 MatMulNBits, 0 SGM",
-          "observed": "mb=21.16 ops=4770 ConvInt=0 NB=0 SGM=0 sha_ok=True",
+          "observed": "mb=21.18 ops=4824 ConvInt=0 NB=0 SGM=0 sha_ok=True",
           "passed": true,
           "advisory": null
         },
@@ -1133,7 +1133,7 @@
           "attack_class": "sidecar_sha256_and_size",
           "input_preview": "shobdo-sense-meta.json",
           "expected_invariant": "Exact bytes & SHA-256 match manifest.v2.json",
-          "observed": "bytes=4610 size_ok=True sha_ok=True",
+          "observed": "bytes=4719 size_ok=True sha_ok=True",
           "passed": true,
           "advisory": null
         },
@@ -1142,7 +1142,7 @@
           "attack_class": "sidecar_sha256_and_size",
           "input_preview": "shobdo-sense-tokenizer.json",
           "expected_invariant": "Exact bytes & SHA-256 match manifest.v2.json",
-          "observed": "bytes=318266 size_ok=True sha_ok=True",
+          "observed": "bytes=313179 size_ok=True sha_ok=True",
           "passed": true,
           "advisory": null
         },
@@ -1187,7 +1187,7 @@
           "attack_class": "sidecar_sha256_and_size",
           "input_preview": "shobdo-voice-v2-lite-int8.json",
           "expected_invariant": "Exact bytes & SHA-256 match manifest.v2.json",
-          "observed": "bytes=1694 size_ok=True sha_ok=True",
+          "observed": "bytes=1804 size_ok=True sha_ok=True",
           "passed": true,
           "advisory": null
         },
@@ -1196,7 +1196,7 @@
           "attack_class": "onnx_sha256_size_and_ops",
           "input_preview": "shobdo-voice-v2-lite-int8.onnx",
           "expected_invariant": "SHA-256 match, <30,000,000 B, 0 ConvInteger, 0 MatMulNBits, 0 SGM",
-          "observed": "mb=9.13 ops=2297 ConvInt=0 NB=0 SGM=0 sha_ok=True",
+          "observed": "mb=8.82 ops=2233 ConvInt=0 NB=0 SGM=0 sha_ok=True",
           "passed": true,
           "advisory": null
         },
@@ -1205,7 +1205,7 @@
           "attack_class": "sidecar_sha256_and_size",
           "input_preview": "shobdo-voice-v2-pro-int8.json",
           "expected_invariant": "Exact bytes & SHA-256 match manifest.v2.json",
-          "observed": "bytes=1692 size_ok=True sha_ok=True",
+          "observed": "bytes=1801 size_ok=True sha_ok=True",
           "passed": true,
           "advisory": null
         },
@@ -1214,7 +1214,7 @@
           "attack_class": "onnx_sha256_size_and_ops",
           "input_preview": "shobdo-voice-v2-pro-int8.onnx",
           "expected_invariant": "SHA-256 match, <30,000,000 B, 0 ConvInteger, 0 MatMulNBits, 0 SGM",
-          "observed": "mb=9.95 ops=2833 ConvInt=0 NB=0 SGM=0 sha_ok=True",
+          "observed": "mb=9.48 ops=2801 ConvInt=0 NB=0 SGM=0 sha_ok=True",
           "passed": true,
           "advisory": null
         },
@@ -1285,9 +1285,9 @@
             "sgm_node_count": 0
           },
           "shobdo-sense-decoder-int8.onnx": {
-            "bytes": 26973260,
+            "bytes": 26972332,
             "mb": 26.97,
-            "sha256_prefix": "5967d669c41f941a",
+            "sha256_prefix": "18b816c8cab1d72f",
             "graph_found": true,
             "op_count": 2287,
             "conv_integer_count": 0,
@@ -1295,11 +1295,11 @@
             "sgm_node_count": 0
           },
           "shobdo-sense-encoder-int8.onnx": {
-            "bytes": 21157960,
-            "mb": 21.16,
-            "sha256_prefix": "50a59fad971c9550",
+            "bytes": 21179183,
+            "mb": 21.18,
+            "sha256_prefix": "24667a2ef795c3f3",
             "graph_found": true,
-            "op_count": 4770,
+            "op_count": 4824,
             "conv_integer_count": 0,
             "matmul_nbits_count": 0,
             "sgm_node_count": 0
@@ -1325,21 +1325,21 @@
             "sgm_node_count": 0
           },
           "shobdo-voice-v2-lite-int8.onnx": {
-            "bytes": 9130998,
-            "mb": 9.13,
-            "sha256_prefix": "2946f113640dabec",
+            "bytes": 8824154,
+            "mb": 8.82,
+            "sha256_prefix": "eac613b6acdfe2fa",
             "graph_found": true,
-            "op_count": 2297,
+            "op_count": 2233,
             "conv_integer_count": 0,
             "matmul_nbits_count": 0,
             "sgm_node_count": 0
           },
           "shobdo-voice-v2-pro-int8.onnx": {
-            "bytes": 9947394,
-            "mb": 9.95,
-            "sha256_prefix": "6906382c533032c4",
+            "bytes": 9478200,
+            "mb": 9.48,
+            "sha256_prefix": "d7ef35a91e49db2d",
             "graph_found": true,
-            "op_count": 2833,
+            "op_count": 2801,
             "conv_integer_count": 0,
             "matmul_nbits_count": 0,
             "sgm_node_count": 0

@@ -826,6 +826,8 @@ def discover_sense_encoder_loops(encoder_onnx_path: Path, expected_loops: int = 
     )
     enc_out_tensor = ""
     mask_unsqueeze_tensor = ""
+    post_fn_add_out = ""
+    reg_bias_tensor = ""
     if final_norm_scale_node is not None and final_norm_scale_node["outputs"]:
         fn_out = final_norm_scale_node["outputs"][0]
         mask_mul = next((n for n in nodes if n["op"] == "Mul" and fn_out in n["inputs"]), None)
@@ -834,10 +836,27 @@ def discover_sense_encoder_loops(encoder_onnx_path: Path, expected_loops: int = 
             other = [i for i in mask_mul["inputs"] if i != fn_out]
             if other:
                 mask_unsqueeze_tensor = other[0]
+            post_fn_add = next(
+                (
+                    n
+                    for n in nodes
+                    if n["idx"] >= final_norm_start_idx
+                    and n["op"] == "Add"
+                    and enc_out_tensor in n["inputs"]
+                    and n["outputs"]
+                ),
+                None,
+            )
+            if post_fn_add is not None:
+                post_fn_add_out = post_fn_add["outputs"][0]
+                rb_other = [i for i in post_fn_add["inputs"] if i != enc_out_tensor]
+                if rb_other:
+                    reg_bias_tensor = rb_other[0]
 
-    # Locate input embedding tensor & half_inp (0.5 * inp) residual injection tensor
+    # Locate input embedding tensor & half_inp / residual_boundary tensor
     inp_embed_tensor = ""
     half_inp_tensor = ""
+    residual_boundary_tensor = ""
     char_gather = next((n for n in nodes if n["op"] == "Gather" and "char_emb" in " ".join(n["inputs"])), None)
     if char_gather is not None and char_gather["outputs"]:
         cg_out = char_gather["outputs"][0]
@@ -846,18 +865,20 @@ def discover_sense_encoder_loops(encoder_onnx_path: Path, expected_loops: int = 
             emb_mul = next((n for n in nodes if n["op"] == "Mul" and emb_add["outputs"][0] in n["inputs"]), None)
             if emb_mul is not None and emb_mul["outputs"]:
                 inp_embed_tensor = emb_mul["outputs"][0]
-                half_mul = next(
-                    (
-                        n
-                        for n in nodes
-                        if n["op"] == "Mul"
-                        and inp_embed_tensor in n["inputs"]
-                        and n["idx"] > emb_mul["idx"]
-                    ),
-                    None,
-                )
+                residual_muls = [
+                    n
+                    for n in nodes
+                    if n["op"] == "Mul"
+                    and inp_embed_tensor in n["inputs"]
+                    and n["idx"] > emb_mul["idx"]
+                ]
+                half_mul = residual_muls[0] if residual_muls else None
                 if half_mul is not None and half_mul["outputs"]:
                     half_inp_tensor = half_mul["outputs"][0]
+                if len(residual_muls) > 1:
+                    residual_boundary_tensor = inp_embed_tensor
+                elif half_inp_tensor:
+                    residual_boundary_tensor = half_inp_tensor
 
     # 2. Primary strategy: trace unrolled last-block exits matching h_last's structural pattern
     loop_tensors: list[str] = []
@@ -930,13 +951,24 @@ def discover_sense_encoder_loops(encoder_onnx_path: Path, expected_loops: int = 
         )
 
     # Check whether auxiliary heads (loop2_region_logits / halt_logits) exist in the ONNX graph
-    all_names = [n["name"] for n in nodes] + [o for n in nodes for o in n["outputs"]] + graph_outputs
+    output_tensors = [o for n in nodes for o in n["outputs"]] + graph_outputs
+    _aux_exclude = ("_quantized", "_scale", "scales", "_zero_point")
     region_head_tensor = next(
-        (nm for nm in all_names if "region_head" in nm.lower() or "region_logits" in nm.lower()),
+        (
+            nm
+            for nm in reversed(output_tensors)
+            if ("region_head" in nm.lower() or "region_logits" in nm.lower())
+            and not any(s in nm for s in _aux_exclude)
+        ),
         None,
     )
     halt_head_tensor = next(
-        (nm for nm in all_names if "halt_head" in nm.lower() or "halt_logits" in nm.lower()),
+        (
+            nm
+            for nm in reversed(output_tensors)
+            if ("halt_head" in nm.lower() or "halt_logits" in nm.lower())
+            and not any(s in nm for s in _aux_exclude)
+        ),
         None,
     )
 
@@ -946,6 +978,8 @@ def discover_sense_encoder_loops(encoder_onnx_path: Path, expected_loops: int = 
     full_matmul_cnt = sum(1 for n in nodes if n["op"] == "MatMulInteger")
     for loop_num, h_tensor in enumerate(loop_tensors, start=1):
         rewire = {loop_tensors[-1]: h_tensor} if loop_num < expected_loops else {}
+        if loop_num == 1 and post_fn_add_out and enc_out_tensor:
+            rewire[post_fn_add_out] = enc_out_tensor
         ee_vis, ee_bound = _backward_reachable_nodes(
             nodes,
             init_names,
@@ -968,7 +1002,9 @@ def discover_sense_encoder_loops(encoder_onnx_path: Path, expected_loops: int = 
             "boundary_inputs": sorted(ee_bound),
         }
 
-        stops = {h_tensor, half_inp_tensor} if (loop_num < expected_loops and half_inp_tensor) else {h_tensor}
+        stops = {h_tensor, residual_boundary_tensor} if (loop_num < expected_loops and residual_boundary_tensor) else {h_tensor}
+        if reg_bias_tensor and loop_num >= 3:
+            stops.add(reg_bias_tensor)
         sf_vis, sf_bound = _backward_reachable_nodes(
             nodes,
             init_names,
@@ -997,6 +1033,8 @@ def discover_sense_encoder_loops(encoder_onnx_path: Path, expected_loops: int = 
         "loop_tensor_map": {f"loop_{i}": t for i, t in enumerate(loop_tensors, start=1)},
         "inp_embed_tensor": inp_embed_tensor,
         "half_inp_tensor": half_inp_tensor,
+        "residual_boundary_tensor": residual_boundary_tensor,
+        "reg_bias_tensor": reg_bias_tensor,
         "mask_unsqueeze_tensor": mask_unsqueeze_tensor,
         "enc_out_tensor": enc_out_tensor,
         "final_norm_start_node_idx": final_norm_start_idx,
@@ -1125,15 +1163,23 @@ def build_all_loops_probe_encoder_onnx(
         tname = discovery.get(key) or ""
         if tname and tname not in extra_names:
             extra_names.append(tname)
+    reg_bias_t = discovery.get("reg_bias_tensor") or ""
+    added: list[str] = []
+    if reg_bias_t and reg_bias_t not in existing_outs and reg_bias_t not in extra_names:
+        model.graph.output.append(
+            helper.make_tensor_value_info(reg_bias_t, TensorProto.FLOAT, [1, 1, int(d_model)])
+        )
+        existing_outs.add(reg_bias_t)
+        added.append(reg_bias_t)
 
+    valid_tensors = {o for n in model.graph.node for o in n.output} | existing_outs
     aux_heads = discovery.get("aux_heads") or {}
     aux_names: list[str] = []
     for akey in ("loop2_region_logits_tensor", "halt_logits_tensor"):
         aname = aux_heads.get(akey) or ""
-        if aname and aname not in existing_outs and aname not in extra_names:
+        if aname and aname in valid_tensors and aname not in existing_outs and aname not in extra_names:
             aux_names.append(aname)
 
-    added: list[str] = []
     for name in extra_names:
         if name and name not in existing_outs:
             model.graph.output.append(
@@ -1179,8 +1225,11 @@ def build_patching_suffix_encoder_onnx(
 
     model = onnx.load(str(src_onnx))
     h_l = loop_tensors[patch_loop - 1]
-    half_inp = discovery.get("half_inp_tensor") or ""
-    stops = {h_l, half_inp} if (patch_loop < len(loop_tensors) and half_inp) else {h_l}
+    res_bnd = discovery.get("residual_boundary_tensor") or discovery.get("half_inp_tensor") or ""
+    reg_bias_t = discovery.get("reg_bias_tensor") or ""
+    stops = {h_l, res_bnd} if (patch_loop < len(loop_tensors) and res_bnd) else {h_l}
+    if reg_bias_t and patch_loop >= 3:
+        stops.add(reg_bias_t)
 
     nodes_meta = [
         {"idx": i, "op": n.op_type, "name": n.name, "inputs": list(n.input), "outputs": list(n.output)}
@@ -1203,8 +1252,9 @@ def build_patching_suffix_encoder_onnx(
         if bname in orig_inputs:
             new_inputs.append(orig_inputs[bname])
         else:
+            bshape = [1, 1, int(d_model)] if bname == reg_bias_t else [1, "src_len", int(d_model)]
             new_inputs.append(
-                helper.make_tensor_value_info(bname, TensorProto.FLOAT, [1, "src_len", int(d_model)])
+                helper.make_tensor_value_info(bname, TensorProto.FLOAT, bshape)
             )
 
     stats = _prune_onnx_model_to_kept_nodes(model, kept_indices, new_inputs=new_inputs)
@@ -2630,6 +2680,7 @@ def run_experiment_patching(
     loop_tensors: list[str] = discovery["loop_tensors"]
     half_inp_name: str = discovery.get("half_inp_tensor") or ""
     inp_embed_name: str = discovery.get("inp_embed_tensor") or ""
+    reg_bias_name: str = discovery.get("reg_bias_tensor") or ""
     enc_out_name: str = discovery.get("enc_out_tensor") or ""
     cross_kv_names: list[str] = discovery["cross_kv_outputs"]
 
@@ -2664,6 +2715,7 @@ def run_experiment_patching(
                     "loop_h": {lnum: outs[probe_out_idx[loop_tensors[lnum - 1]]] for lnum in range(1, num_loops + 1)},
                     "inp_embed": outs[probe_out_idx[inp_embed_name]] if inp_embed_name in probe_out_idx else None,
                     "half_inp": outs[probe_out_idx[half_inp_name]] if half_inp_name in probe_out_idx else None,
+                    "reg_bias": outs[probe_out_idx[reg_bias_name]] if reg_bias_name in probe_out_idx else None,
                     "enc_out": outs[probe_out_idx[enc_out_name]] if enc_out_name in probe_out_idx else None,
                     "cross_kv": cross,
                     "region_logits": reg_logits,
@@ -2712,6 +2764,10 @@ def run_experiment_patching(
                     feed["src_mask"] = ca["src_mask"]
                 if half_inp_name and half_inp_name in sf_ins:
                     feed[half_inp_name] = ca["half_inp"]
+                if inp_embed_name and inp_embed_name in sf_ins:
+                    feed[inp_embed_name] = ca["inp_embed"]
+                if reg_bias_name and reg_bias_name in sf_ins:
+                    feed[reg_bias_name] = ca["reg_bias"]
 
                 cross_patched = sf_sess.run(None, feed)
                 lg_patched = _decoder_step0_logits(dec_sess, cross_patched, ca["src_mask"], cfg)

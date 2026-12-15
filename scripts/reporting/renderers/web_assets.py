@@ -574,6 +574,22 @@ def _compact_wave_c_for_web(wave_c: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _compact_voice_v2_for_web(voice_v2: dict[str, Any]) -> dict[str, Any]:
+    """Strip long per-sentence sample_transcripts arrays from metrics.json while retaining all numerical evaluations."""
+    out = dict(voice_v2)
+    for branch in ("lite_v2", "pro_a_sf_plus"):
+        blk = out.get(branch)
+        if isinstance(blk, dict) and isinstance(blk.get("eval"), dict):
+            ev = {}
+            for ek, eval_v in blk["eval"].items():
+                if isinstance(eval_v, dict) and "sample_transcripts" in eval_v:
+                    ev[ek] = {k: v for k, v in eval_v.items() if k != "sample_transcripts"}
+                else:
+                    ev[ek] = eval_v
+            out[branch] = {**blk, "eval": ev}
+    return out
+
+
 def sync_web_metrics_v2(telemetry: dict[str, Any], repo_root: Path, check_only: bool = False) -> list[str]:
     drifts: list[str] = []
     m_path = repo_root / "web" / "assets" / "metrics.json"
@@ -584,6 +600,8 @@ def sync_web_metrics_v2(telemetry: dict[str, Any], repo_root: Path, check_only: 
         if val:
             if key == "wave_c" and isinstance(val, dict):
                 val = _compact_wave_c_for_web(val)
+            elif key == "voice_v2" and isinstance(val, dict):
+                val = _compact_voice_v2_for_web(val)
             if metrics.get(key) != val:
                 metrics[key] = val
                 changed = True
@@ -627,7 +645,7 @@ def sync_web_metrics_v2(telemetry: dict[str, Any], repo_root: Path, check_only: 
     inside_v2: dict[str, Any] = {
         "schema_version": 2,
         "voice": (telemetry.get("inside") or {}),
-        "voice_v2": v2,
+        "voice_v2": _compact_voice_v2_for_web(v2) if isinstance(v2, dict) else v2,
         "sense_v2": s2,
         "ear_v1": e1_compact,
         "read_v1": r1,

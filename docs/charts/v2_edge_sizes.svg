@@ -9,14 +9,14 @@
   <rect x="210" y="120" width="294.4" height="18" rx="4" fill="#0E6B50"/>
   <text x="512.4" y="133" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">20.07 MB</text>
   <text x="198" y="166" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Voice v2 Lite Safe-INT8</text>
-  <rect x="210" y="154" width="133.9" height="18" rx="4" fill="#0E6B50"/>
-  <text x="351.9" y="167" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">9.13 MB</text>
+  <rect x="210" y="154" width="129.4" height="18" rx="4" fill="#0E6B50"/>
+  <text x="347.4" y="167" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">8.82 MB</text>
   <text x="198" y="200" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Voice v2 Pro Safe-INT8</text>
-  <rect x="210" y="188" width="145.9" height="18" rx="4" fill="#1D4ED8"/>
-  <text x="363.9" y="201" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">9.95 MB</text>
+  <rect x="210" y="188" width="139.0" height="18" rx="4" fill="#1D4ED8"/>
+  <text x="357.0" y="201" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">9.48 MB</text>
   <text x="198" y="234" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Sense v2 Encoder INT8</text>
-  <rect x="210" y="222" width="310.3" height="18" rx="4" fill="#0E6B50"/>
-  <text x="528.3" y="235" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">21.16 MB</text>
+  <rect x="210" y="222" width="310.6" height="18" rx="4" fill="#0E6B50"/>
+  <text x="528.6" y="235" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">21.18 MB</text>
   <text x="198" y="268" text-anchor="end" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="12" fill="#0B132B">Sense v2 Decoder INT8</text>
   <rect x="210" y="256" width="395.6" height="18" rx="4" fill="#9A5B13"/>
   <text x="613.6" y="269" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#475569">26.97 MB</text>

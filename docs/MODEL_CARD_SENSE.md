@@ -35,18 +35,18 @@ metrics:
 - bleu
 ---
 
-# Model Card for Shobdo Sense (`v2.0` 10-Mode Pure-INT8 & `v0.3` 4-Mode)
+# Model Card for Shobdo Sense (`v2.3` 10-Mode Pure-INT8, `v2.0` & `v0.3`)
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-Apache--2.0-0E6B50?style=flat-square" alt="Apache-2.0" />
-  <img src="https://img.shields.io/badge/ONNX_Pure--INT8-48.13_MB_(21.16%2B26.97_MB)-1D4ED8?style=flat-square" alt="48.13 MB Pure-INT8" />
+  <img src="https://img.shields.io/badge/ONNX_Pure--INT8-48.15_MB_(21.18%2B26.97_MB)-1D4ED8?style=flat-square" alt="48.15 MB Pure-INT8" />
   <img src="https://img.shields.io/badge/ConvInteger-0_Nodes-0E6B50?style=flat-square" alt="0 ConvInteger" />
   <img src="https://img.shields.io/badge/Data_Leakage-0_Violations-0E6B50?style=flat-square" alt="0 Leakage" />
-  <img src="https://img.shields.io/badge/5--Region_ID-86.00%25_(Record)-C81D25?style=flat-square" alt="86.00% Region ID" />
-  <img src="https://img.shields.io/badge/CPU_1T_Speed-90.2_tok%2Fs-9A5B13?style=flat-square" alt="90.2 tok/s" />
+  <img src="https://img.shields.io/badge/5--Region_ID-86.10%25_(Beam4_88.0%25)-C81D25?style=flat-square" alt="86.10% Region ID" />
+  <img src="https://img.shields.io/badge/CPU_1T_Speed-92.4_tok%2Fs-9A5B13?style=flat-square" alt="92.4 tok/s" />
 </p>
 
-**Shobdo Sense** is a clean-room **Apache-2.0** multi-task neural text model for **Bengali, Banglish, code-mixed BN+EN, and 5-region Bangladeshi dialect intelligence**, engineered to run 100% locally on CPU, browser WebAssembly (`onnxruntime-web`), Android (`onnxruntime-android`), and iOS. Its split Pure-INT8 ONNX bundle keeps every shard strictly `< 30 MB` (`21.16 MB` encoder + `26.97 MB` decoder = **`48.13 MB`**) with zero `ConvInteger` operators. Every metric below matches committed telemetry verbatim ([`results/telemetry/sense_v2.json`](../results/telemetry/sense_v2.json), [`results/telemetry/live_showcase_v1.json`](../results/telemetry/live_showcase_v1.json), [`results/telemetry/chain_calibration_v1.json`](../results/telemetry/chain_calibration_v1.json), [`results/telemetry/interp_deep_v1.json`](../results/telemetry/interp_deep_v1.json), [`results/telemetry/wave_c_release_eval.json`](../results/telemetry/wave_c_release_eval.json), and [`web/assets/metrics.json`](../web/assets/metrics.json)). For all 16 unedited live probes across every mode and dialect, see **[Live Outputs Showcase](SHOWCASE_OUTPUTS.md)**.
+**Shobdo Sense** (`v2.3` `EXP-SENSE-008 KEEP`, upgrading `v2.0` `EXP-SENSE-001` `48.13 MB` / `86.00%`) is a clean-room **Apache-2.0** multi-task neural text model for **Bengali, Banglish, code-mixed BN+EN, and 5-region Bangladeshi dialect intelligence**, engineered to run 100% locally on CPU, browser WebAssembly (`onnxruntime-web`), Android (`onnxruntime-android`), and iOS. Its split Pure-INT8 ONNX bundle keeps every shard strictly `< 30 MB` (`21.18 MB` encoder + `26.97 MB` decoder = **`48.15 MB`**) with zero `ConvInteger` operators. Every metric below matches committed telemetry verbatim ([`results/telemetry/sense_v2.json`](../results/telemetry/sense_v2.json), [`results/telemetry/live_showcase_v1.json`](../results/telemetry/live_showcase_v1.json), [`results/telemetry/chain_calibration_v1.json`](../results/telemetry/chain_calibration_v1.json), [`results/telemetry/interp_deep_v1.json`](../results/telemetry/interp_deep_v1.json), [`results/telemetry/wave_c_release_eval.json`](../results/telemetry/wave_c_release_eval.json), and [`web/assets/metrics.json`](../web/assets/metrics.json)). For all 16 unedited live probes across every mode and dialect, see **[Live Outputs Showcase](SHOWCASE_OUTPUTS.md)**.
 
 <p align="center">
   <img src="charts/v2_sense_dialects.svg" alt="Shobdo Sense v2.0 5-Region Bangladeshi Dialect CER across Mymensingh, Barishal, Sylhet, Noakhali, and Chittagong" width="96%" />
@@ -294,14 +294,16 @@ SenseEngine(
 
 ---
 
-## Artifact Manifest & SHA-256 Verification (`v1.0.0` Sense v2.0 Pure-INT8)
+## Artifact Manifest & SHA-256 Verification (`v1.0.0` Sense v2.3 Pure-INT8, `EXP-SENSE-008`)
 
 | File | Size | SHA-256 |
 | :--- | ---: | :--- |
-| `shobdo-sense-encoder-int8.onnx` | `21,157,960` B (`21.16 MB`) | `50a59fad971c9550c1cf7146dc32755a5bccb149416423161f85f98425a4858e` |
-| `shobdo-sense-decoder-int8.onnx` | `26,973,260` B (`26.97 MB`) | `5967d669c41f941aef7eb874ee1397c67a7ecc0b83686743a55b3179f7a1b3a3` |
-| `shobdo-sense-tokenizer.json` | `318,266` B (`0.32 MB`) | `adf28a4352b15cbd2a311264a8fad0f7a4f4be3a985ea1e9836e6228c84fa4fe` |
-| `shobdo-sense-meta.json` | `4,610` B | `aa4b4bde50ffe3b8449df5da2742ff243c7913d3ae3e35f3750c38d5012b53fa` |
+| `shobdo-sense-encoder-int8.onnx` | `21,179,183` B (`21.18 MB`) | `24667a2ef795c3f38a369c7f21d9c2bac2604b68dc628ed4bb1c49bbc85c1d80` |
+| `shobdo-sense-decoder-int8.onnx` | `26,972,332` B (`26.97 MB`) | `18b816c8cab1d72fa61102a600eeb3f097b899ebf4e5e9476bad9bb9baab38cc` |
+| `shobdo-sense-tokenizer.json` | `313,179` B (`0.31 MB`) | `968e2e0d562df433e5aa50b99069aa6de8ff3f3a888a7e19b9ad86e5cb4b0d10` |
+| `shobdo-sense-meta.json` | `4,719` B | `808d54eb23f0d7a002923706348d24f747f18166ff296dc6867898d16ff264c6` |
+
+*Previous `EXP-SENSE-001` `v2.0` (`48.13 MB`: `21.16` + `26.97 MB`, `86.00%` ID, `18.17%` Vashantor CER) and `v0.3.0` (`47.37 MB`: `20.43` + `26.94 MB`) baselines are superseded on `vashantor_dialect_bn` (`17.78%` / `17.47%` Beam-4 CER, `86.10%` / `88.0%` Region ID, `86.64%` Loop-2), `banglatlit_bn` (`14.60%` / `13.41%` Beam-4), `code_mix` (`13.14%`), `asr_fix` (`5.44%`), `<punct>` (`2.06%`), `<register>` (`9.88%`), `<g2p>` (`28.04%`), and `<roman>` (`23.48%`).*
 
 *Legacy `v0.3.0` 4-mode archive (`47.37 MB`): `shobdo-sense-encoder-int8.onnx` (`20.43 MB`, `92584559...640ab`), `shobdo-sense-decoder-int8.onnx` (`26.94 MB`, `ea90edc5...1470f`), `shobdo-sense-tokenizer.json` (`0.31 MB`, `4a638f3e...d08`), `shobdo-sense-meta.json` (`d88e6af3...056`).*
 

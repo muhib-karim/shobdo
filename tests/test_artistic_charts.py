@@ -140,7 +140,7 @@ class TestArtisticCharts(unittest.TestCase):
         # 6. Mechanistic X-Ray
         xray = (CHARTS_DIR / "v2_mechanistic_xray.svg").read_text(encoding="utf-8")
         cka_vals = [f"{step['linear_cka']:.4f}" for step in iv2["sense_v2_interp"]["loop_cka_steps"]]
-        for token in (*cka_vals, e_blank_pct, e_parity, "+1.28 pp", "+9.23 pp", "-35.30 pp", "71.8%", "93.3%"):
+        for token in (*cka_vals, e_blank_pct, e_parity, "+1.28 pp", "+9.23 pp", "-29.41 pp", "73.0%", "93.4%"):
             self.assertIn(token, xray, f"Mechanistic X-Ray missing live metric {token!r}")
 
     def test_cli_check_and_byte_for_byte_determinism(self) -> None:

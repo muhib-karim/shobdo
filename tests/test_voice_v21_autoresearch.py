@@ -411,12 +411,22 @@ class TestVoiceV21PlanScheduleAndGates(unittest.TestCase):
         self.assertTrue(v2_json.is_file())
         data = json.loads(v2_json.read_text(encoding="utf-8"))
         res = check_voice_v21_gates(data)
-        # v2.0 passed size, delta PER, and DSP gates, but FAILED utf8_replacement_chars due to max_new_tokens=160!
         self.assertTrue(res["gates"]["lite_size_under_10_5mb"])
         self.assertTrue(res["gates"]["lite_delta_per_le_0_15"])
         self.assertTrue(res["gates"]["lite_dsp_nodes_fp32_ge_6"])
-        self.assertFalse(res["gates"]["utf8_replacement_chars_zero"])
-        self.assertGreater(res["metrics"]["utf8_replacement_chars"], 0)
+        self.assertTrue(res["gates"]["utf8_replacement_chars_zero"])
+        self.assertEqual(res["metrics"]["utf8_replacement_chars"], 0)
+
+        # Simulated v2.0-style truncated telemetry (max_new_tokens=160 + UTF-8 U+FFFD severance) must fail gate
+        trunc_sim = json.loads(json.dumps(data))
+        trunc_sim["eval_max_new_tokens"] = 160
+        trunc_sim.setdefault("lite_v2", {}).setdefault("eval", {})["bangla_asr_fp32"] = {
+            "sample_transcripts": [{"voice": "bd_female", "ref": "বাংলা", "hyp": "বাংলা\ufffd"}]
+        }
+        res_trunc = check_voice_v21_gates(trunc_sim)
+        self.assertFalse(res_trunc["gates"]["utf8_replacement_chars_zero"])
+        self.assertFalse(res_trunc["gates"]["untruncated_max_new_tokens"])
+        self.assertGreater(res_trunc["metrics"]["utf8_replacement_chars"], 0)
 
 
 class TestVoiceV21SyntaxAndDryRunCLI(unittest.TestCase):

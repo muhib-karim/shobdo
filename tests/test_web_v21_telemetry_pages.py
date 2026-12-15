@@ -104,17 +104,17 @@ class TestWebV21TelemetryPages(unittest.TestCase):
             self.assertNotIn("cases", cat, "redteam_summary must stay compact and omit raw per-case arrays")
             self.assertEqual(cat["passed_cases"], cat["total_cases"])
 
-        # Verify statistical_audit_summary (exact 2^10 p=0.5000, 6/6 Pareto, 8/9 baselines, 86.76 MB)
+        # Verify statistical_audit_summary (exact 2^10 p=0.8203, 6/6 Pareto, 8/9 baselines, 87.29 MB)
         st = metrics["statistical_audit_summary"]
         self.assertEqual(st["permutation_mode"], "exact_2^10")
-        self.assertAlmostEqual(float(st["quant_permutation_p_value"]), 0.6172, places=4)
-        self.assertAlmostEqual(float(st["quant_mean_drift_pp"]), 0.022, places=3)
-        self.assertAlmostEqual(float(st["quant_max_abs_drift_pp"]), 0.28, places=2)
+        self.assertAlmostEqual(float(st["quant_permutation_p_value"]), 0.8203, places=4)
+        self.assertAlmostEqual(float(st["quant_mean_drift_pp"]), -0.053, places=3)
+        self.assertAlmostEqual(float(st["quant_max_abs_drift_pp"]), 0.94, places=2)
         self.assertEqual(st["pareto_shobdo_on_frontier"], 6)
         self.assertEqual(st["pareto_shobdo_total"], 6)
         self.assertEqual(st["pareto_baselines_dominated"], 8)
         self.assertEqual(st["pareto_baselines_total"], 9)
-        self.assertAlmostEqual(float(st["four_modality_default_lite_mb"]), 87.58, places=2)
+        self.assertAlmostEqual(float(st["four_modality_default_lite_mb"]), 87.29, places=2)
 
         # Verify ear_lm_ablation_summary (259.27 KB, 0 leakage, 3 splits + finding)
         lm = metrics["ear_lm_ablation_summary"]
@@ -141,12 +141,12 @@ class TestWebV21TelemetryPages(unittest.TestCase):
         sca = di["sense_cross_attention"]
         self.assertEqual(len(sca["key_participation_ratios"]), 8)
         self.assertEqual(len(sca["value_participation_ratios"]), 8)
-        self.assertAlmostEqual(float(sca["key_participation_ratios"][0]), 18.90, places=2)
-        self.assertAlmostEqual(float(sca["key_participation_ratios"][-1]), 8.24, places=2)
-        self.assertAlmostEqual(float(sca["value_participation_ratios"][0]), 9.30, places=2)
-        self.assertAlmostEqual(float(sca["value_participation_ratios"][-1]), 29.12, places=2)
+        self.assertAlmostEqual(float(sca["key_participation_ratios"][0]), 25.32, places=2)
+        self.assertAlmostEqual(float(sca["key_participation_ratios"][-1]), 11.12, places=2)
+        self.assertAlmostEqual(float(sca["value_participation_ratios"][0]), 12.44, places=2)
+        self.assertAlmostEqual(float(sca["value_participation_ratios"][-1]), 38.55, places=2)
         ts = di["thread_scaling"]
-        self.assertEqual(ts["optimal_1t_count"], 1)
+        self.assertEqual(ts["optimal_1t_count"], 2)
         self.assertEqual(ts["total_engines"], 5)
         self.assertEqual(len(ts["engines"]), 5)
 
@@ -327,7 +327,7 @@ const insideV2 = JSON.parse(fs.readFileSync('./web/assets/inside_data.v2.json', 
 const b2Root = new StrictDomNode('div'), b2Cards = new StrictDomNode('div');
 renderBenchV2AndRigor(b2Root, b2Cards, metrics);
 const b2Txt = b2Cards.textContent + ' ' + b2Root.textContent;
-for (const tok of ['10 / 10', '0.6172', '6 / 6', '8/9', '87.58 MB', 'phonology_and_normalization', 'deep_mechanistic_and_scaling']) {
+for (const tok of ['10 / 10', '0.8203', '6 / 6', '8/9', '87.29 MB', 'phonology_and_normalization', 'deep_mechanistic_and_scaling']) {
   if (!b2Txt.includes(tok)) throw new Error('Bench v2 renderer missing ' + tok);
 }
 
@@ -364,7 +364,7 @@ const kvSvg = renderSenseCrossAttnPrSvg(insideV2.deep_interp_v1.sense_cross_atte
 const kpis = new StrictDomNode('div'), thr = new StrictDomNode('div'), mods = new StrictDomNode('div');
 renderDeepInterpTables(kpis, thr, mods, insideV2.deep_interp_v1);
 const diTxt = kpis.textContent + ' ' + thr.textContent + ' ' + mods.textContent;
-for (const tok of ['137.1 dB', '48.16 dB', '18.9 -> 8.24', '9.3 -> 29.12', '1 / 5 at 1T', '1T OPTIMAL']) {
+for (const tok of ['137.1 dB', '48.16 dB', '25.32 -> 11.12', '12.44 -> 38.55', '2 / 5 at 1T', '1T OPTIMAL']) {
   if (!diTxt.includes(tok)) throw new Error('Deep interp table missing ' + tok);
 }
 
@@ -383,7 +383,7 @@ console.log(JSON.stringify({ ok: true, drSvg, kvSvg }));
         # Validate both generated SVGs parse as well-formed XML with zero NaN/undefined/Infinity
         for name, svg_str, expected_tokens in (
             ("drSvg", payload["drSvg"], ("137.1 dB", "48.16 dB", "Voice v2 Lite", "Sense v2 Encoder")),
-            ("kvSvg", payload["kvSvg"], ("18.90", "8.24", "9.30", "29.12", "L0", "L7")),
+            ("kvSvg", payload["kvSvg"], ("25.32", "11.12", "12.44", "38.55", "L0", "L7")),
         ):
             self.assertIsNone(_BAD_SVG_TOK.search(svg_str), f"{name} contains invalid numeric token")
             self.assertNotIn("\u2014", svg_str, f"{name} contains em-dash")
@@ -535,7 +535,7 @@ const b2Root = new StrictDomNode('div');
 const b2Cards = new StrictDomNode('div');
 renderBenchV2AndRigor(b2Root, b2Cards, metrics, 'all');
 const b2FullTxt = b2Root.textContent;
-for (const tok of ['Wilson 95% CI [83.71%, 88.01%]', 'p=0.6172', 'p=0.001', 'PASS']) {
+for (const tok of ['Wilson 95% CI [83.82%, 88.11%]', 'p=0.8203', 'p=0.001', 'PASS']) {
   if (!b2FullTxt.includes(tok)) throw new Error('Bench v2.2 missing CI/pass badge ' + tok);
 }
 renderBenchV2AndRigor(b2Root, b2Cards, metrics, 'voice');

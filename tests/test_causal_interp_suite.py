@@ -198,40 +198,39 @@ class TestCausalInterpSuite(unittest.TestCase):
                 ],
             )
             self.assertEqual(disc["half_inp_tensor"], "/encoder/Mul_2_output_0")
-            self.assertEqual(disc["enc_out_tensor"], "/encoder/Mul_5_output_0")
+            self.assertEqual(disc["enc_out_tensor"], "/encoder/Mul_11_output_0")
             self.assertEqual(len(disc["cross_kv_outputs"]), 16)
-            self.assertFalse(disc["aux_heads"]["loop2_region_logits_present"])
+            self.assertTrue(disc["aux_heads"]["loop2_region_logits_present"])
             self.assertTrue(disc["aux_heads"]["decoder_step0_region_tokens_available"])
 
-            # Verify exact monotonic early-exit op pruning (+24 MatMulInt, +12 Conv per loop)
+            # Verify exact monotonic early-exit op pruning (Loop 1 without reg_bias -> Loops 2..4)
             ee = disc["early_exit_plan"]
             self.assertEqual(ee["loop_1"]["matmul_integer_ops"], 41)
-            self.assertEqual(ee["loop_2"]["matmul_integer_ops"], 65)
-            self.assertEqual(ee["loop_3"]["matmul_integer_ops"], 89)
-            self.assertEqual(ee["loop_4"]["matmul_integer_ops"], 113)
+            self.assertEqual(ee["loop_2"]["matmul_integer_ops"], 68)
+            self.assertEqual(ee["loop_3"]["matmul_integer_ops"], 92)
+            self.assertEqual(ee["loop_4"]["matmul_integer_ops"], 116)
             self.assertEqual(ee["loop_1"]["conv_ops"], 12)
             self.assertEqual(ee["loop_4"]["conv_ops"], 48)
             for k in ("loop_1", "loop_2", "loop_3", "loop_4"):
                 self.assertEqual(ee[k]["boundary_inputs"], ["src_feats", "src_ids", "src_mask"])
 
             # Verify suffix patching boundaries (zero dependency on src_ids/src_feats!)
+            res_bnd = disc.get("residual_boundary_tensor") or disc["half_inp_tensor"]
+            reg_bnd = disc.get("reg_bias_tensor") or ""
             sf = disc["suffix_patching_plan"]
-            self.assertEqual(
-                sf["from_loop_1"]["boundary_inputs"],
-                ["/encoder/Mul_2_output_0", "/encoder/blocks.5/Mul_13_output_0", "src_mask"],
-            )
-            self.assertEqual(
-                sf["from_loop_2"]["boundary_inputs"],
-                ["/encoder/Mul_2_output_0", "/encoder/blocks.5_1/Mul_13_output_0", "src_mask"],
-            )
-            self.assertEqual(
-                sf["from_loop_3"]["boundary_inputs"],
-                ["/encoder/Mul_2_output_0", "/encoder/blocks.5_2/Mul_13_output_0", "src_mask"],
-            )
-            self.assertEqual(
-                sf["from_loop_4"]["boundary_inputs"],
-                ["/encoder/blocks.5_3/Mul_13_output_0", "src_mask"],
-            )
+            for k, h_t in (
+                ("from_loop_1", "/encoder/blocks.5/Mul_13_output_0"),
+                ("from_loop_2", "/encoder/blocks.5_1/Mul_13_output_0"),
+                ("from_loop_3", "/encoder/blocks.5_2/Mul_13_output_0"),
+            ):
+                expected = {res_bnd, h_t, "src_mask"}
+                if k == "from_loop_3" and reg_bnd:
+                    expected.add(reg_bnd)
+                self.assertEqual(sf[k]["boundary_inputs"], sorted(expected))
+            expected_4 = {"/encoder/blocks.5_3/Mul_13_output_0", "src_mask"}
+            if reg_bnd:
+                expected_4.add(reg_bnd)
+            self.assertEqual(sf["from_loop_4"]["boundary_inputs"], sorted(expected_4))
             self.assertGreater(sf["from_loop_1"]["kept_nodes"], sf["from_loop_2"]["kept_nodes"])
             self.assertGreater(sf["from_loop_2"]["kept_nodes"], sf["from_loop_3"]["kept_nodes"])
             self.assertGreater(sf["from_loop_3"]["kept_nodes"], sf["from_loop_4"]["kept_nodes"])
