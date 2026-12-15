@@ -177,10 +177,23 @@ class TestWebAssetsIntegrity(unittest.TestCase):
 
         self.assertGreaterEqual(len(verified_files), 15)
 
-        # Every model filename referenced in web/src/**/*.js must exist in manifest.v2.json
+        # Optional shipped Ear LM artifacts (gzipped KN3 & compact bigram) live in web/models/
+        optional_lm_files = ("shobdo-ear-lm-v1.json", "shobdo-ear-kn3-lm.json.gz")
+        for lm_name in optional_lm_files:
+            lm_path = MODELS_DIR / lm_name
+            if lm_path.is_file():
+                self.assertGreater(lm_path.stat().st_size, 0, f"Empty LM file: {lm_path}")
+                self.assertLess(
+                    lm_path.stat().st_size,
+                    MAX_EDGE_MODEL_BYTES,
+                    f"LM file {lm_name} exceeds {MAX_EDGE_MODEL_BYTES:,} B cap",
+                )
+                verified_files.add(lm_name)
+
+        # Every model filename referenced in web/src/**/*.js must exist in manifest.v2.json (or verified LMs)
         for js_file in sorted((WEB_DIR / "src").rglob("*.js")):
             txt = js_file.read_text(encoding="utf-8")
-            for match in re.finditer(r"(shobdo-[a-z0-9_.-]+\.(?:onnx|json))", txt):
+            for match in re.finditer(r"(shobdo-[a-z0-9_.-]+\.(?:onnx|json(?:\.gz)?))", txt):
                 fn = match.group(1)
                 self.assertIn(
                     fn,
