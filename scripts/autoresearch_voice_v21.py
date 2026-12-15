@@ -1,4 +1,4 @@
-"""EXP-VOICE-002 / EXP-VOICE-004 (Karpathy AutoResearch): Shobdo Voice v2.1 Pure-Speaker bn-BD, Decoupled Prosody/GAN, Boosted Phonological Contrastive Losses, Tail SWA & UTF-8-Safe Untruncated Dual-ASR."""
+"""EXP-VOICE-002 / EXP-VOICE-004 / EXP-VOICE-005 / EXP-VOICE-006 (Karpathy AutoResearch): Shobdo Voice v2.1/v2.2 Pure-Speaker bn-BD, Fast 47-Shard Pre-Filtering, Decoupled Prosody/GAN, Balanced Contrastive Losses, Worst-Voice Tail SWA & UTF-8-Safe Untruncated Dual-ASR."""
 
 from __future__ import annotations
 
@@ -34,6 +34,7 @@ from scripts.antileak_global import (
 )
 from shobdo_voice.config import Config
 from shobdo_voice.ingest import is_allowed_subak_row
+from shobdo_voice.quantize import _DSP_KEYWORDS
 from shobdo_voice.text import normalize_bangla
 
 EXPERIMENT_ID = "EXP-VOICE-002"
@@ -90,6 +91,57 @@ VOICE_PRESETS: dict[str, dict] = {
             "Voice v2.1 A100/L4 full-convergence frontier (EXP-VOICE-005): pure single-speaker studio d9/d1 "
             "(target_bd_clips=0) + full 18k Lite / 16k Pro-A SF+ steps (90m/95m budget) + FP32 prosody/FiLM/DSP Safe-INT8 + "
             "Tail SWA k=5 + RFC-3629 UTF-8-constrained Dual-ASR (max_new_tokens=440)"
+        ),
+    },
+    "exp_voice_006_h100": {
+        "exp_id": "EXP-VOICE-006",
+        "preset": "exp_voice_006_h100",
+        "revision": "v2.2",
+        "lite_steps": 24000,
+        "pro_steps": 22000,
+        "target_bd_clips": 0,
+        "min_bd_clips": 200,
+        "max_subak_train_shards": 47,
+        "preferred_bd_speakers": {"bd_female": "d9", "bd_male": "d1"},
+        "metadata_prefilter_bd_speakers": True,
+        "swa_top_k": 5,
+        "swa_start_frac": 0.65,
+        "swa_ranking": "worst_voice_mel",
+        "max_new_tokens": DEFAULT_MAX_NEW_TOKENS,
+        "max_minutes": 230.0,
+        "lite_max_minutes": 110.0,
+        "pro_max_minutes": 120.0,
+        "utf8_constrained_decoding": True,
+        "schedule_overrides": {
+            "batch_frames": 12000,
+            "base_lr": 3.0e-4,
+            "min_lr": 1.5e-5,
+            "weight_decay": 0.02,
+            "grad_clip": 5.0,
+            "teacher_hold": 2500,
+            "teacher_ramp": 4500,
+            "gan_ramp": 3000,
+            "gan_ratio": 0.5,
+            "save_every": 1000,
+        },
+        "variant_schedule_overrides": {
+            "lite_v2": {"gan_start": 15000},
+            "pro_a_sf_plus": {"gan_start": 14000},
+        },
+        "losses": {
+            "nasal_loss_weight": 0.8,
+            "nasal_band_multiplier": 6.0,
+            "flap_loss_weight": 0.9,
+            "flap_band_multiplier": 6.0,
+            "margin_loss_weight": 0.05,
+            "articulatory_margin": 8.0,
+        },
+        "description": (
+            "Voice v2.2 H100/A100 frontier (EXP-VOICE-006): all 47/47 SUBAK.KO shards with fast metadata "
+            "pre-filtering for pure single-speaker d9/d1 (~950-1,100+ clips each, 0 leakage) + 24k Lite / 22k Pro "
+            "(batch_frames=12000, lr=3e-4->1.5e-5 cosine, wd=0.02, grad_clip=5.0) + late gentler decoupled GAN "
+            "(teacher_hold=2500, teacher_ramp=4500, gan_start=15k/14k, gan_ramp=3000, gan_ratio=0.5) + "
+            "balanced v2 losses + worst-voice-aware Tail SWA [0.65, 1.0] every 1k steps + per-channel Safe-INT8"
         ),
     },
 }
@@ -244,6 +296,99 @@ def extract_subak_speaker_key(row: Mapping) -> str | None:
             if tok is not None:
                 return tok
     return None
+
+
+def should_decode_subak_row(
+    row: Mapping,
+    *,
+    preferred_bd_speakers: Mapping[str, str] | None = None,
+) -> tuple[bool, str | None]:
+    """Fast metadata gate evaluated BEFORE audio decode / YIN extraction.
+
+    1. Always enforces strict YouTube exclusion (`is_allowed_subak_row_strict`).
+    2. When `preferred_bd_speakers` specifies target speakers (e.g. `{"bd_female": "d9", "bd_male": "d1"}`),
+       keeps only rows whose `extract_subak_speaker_key(row)` matches a preferred speaker (case-insensitive).
+    """
+    if not is_allowed_subak_row_strict(row):
+        return False, None
+    spk_key = extract_subak_speaker_key(row)
+    if preferred_bd_speakers:
+        wanted = {
+            str(v).strip().lower()
+            for v in preferred_bd_speakers.values()
+            if v is not None and str(v).strip()
+        }
+        if wanted:
+            if spk_key is None or spk_key.strip().lower() not in wanted:
+                return False, spk_key
+    return True, spk_key
+
+
+def prefilter_subak_metadata_rows(
+    rows: Sequence[Mapping],
+    *,
+    preferred_bd_speakers: Mapping[str, str] | None = None,
+    min_text_len: int = 8,
+    max_text_len: int = 160,
+    check_text: bool = True,
+) -> tuple[list[int], dict]:
+    """Pre-filter a SUBAK.KO shard's metadata rows BEFORE decoding audio bytes or running YIN."""
+    wanted = {
+        str(v).strip().lower()
+        for v in (preferred_bd_speakers or {}).values()
+        if v is not None and str(v).strip()
+    }
+    kept_indices: list[int] = []
+    youtube_excluded = 0
+    speaker_skipped = 0
+    text_filtered = 0
+    rows_with_speaker_key = 0
+    kept_by_speaker: Counter[str] = Counter()
+
+    for idx, row in enumerate(rows):
+        audio_field = row.get("audio")
+        audio_path = audio_field.get("path", "") if isinstance(audio_field, Mapping) else ""
+        probe = {
+            "file_path": row.get("file_path", ""),
+            "path": row.get("path", ""),
+            "audio_path": row.get("audio_path", ""),
+            "audio": {"path": audio_path} if audio_path else "",
+            "subset": row.get("subset", ""),
+            "source": row.get("source", ""),
+            "split": row.get("split", ""),
+            "speaker_id": row.get("speaker_id", ""),
+            "speaker": row.get("speaker", ""),
+            "reader_id": row.get("reader_id", ""),
+            "client_id": row.get("client_id", ""),
+            "gender": row.get("gender", ""),
+            "id": str(row.get("id") or idx),
+        }
+        if not is_allowed_subak_row_strict(probe):
+            youtube_excluded += 1
+            continue
+        spk_key = extract_subak_speaker_key(probe)
+        if spk_key is not None:
+            rows_with_speaker_key += 1
+        if wanted and (spk_key is None or spk_key.strip().lower() not in wanted):
+            speaker_skipped += 1
+            continue
+        if check_text:
+            text = str(row.get("transcription") or row.get("text") or "").strip()
+            if not text or len(text) < int(min_text_len) or len(text) > int(max_text_len):
+                text_filtered += 1
+                continue
+        kept_indices.append(idx)
+        kept_by_speaker[spk_key or "unknown"] += 1
+
+    return kept_indices, {
+        "total_rows": len(rows),
+        "rows_with_speaker_key": rows_with_speaker_key,
+        "youtube_excluded": youtube_excluded,
+        "speaker_skipped": speaker_skipped,
+        "text_filtered": text_filtered,
+        "kept_rows": len(kept_indices),
+        "kept_by_speaker": dict(kept_by_speaker),
+    }
 
 
 def _quantile(sorted_vals: Sequence[float], q: float) -> float:
@@ -491,6 +636,7 @@ def _select_best_gender_cluster(
     max_clips_per_voice: int | None,
     allow_acoustic_fallback: bool,
     target_bd_clips: int = 0,
+    preferred_speaker_key: str | None = None,
 ) -> tuple[list[dict], dict]:
     if not pool:
         return [], {
@@ -526,13 +672,15 @@ def _select_best_gender_cluster(
             meta_groups[sk].append(r)
 
     meta_candidates: list[tuple[tuple, str, list[dict], dict]] = []
+    pref_norm = preferred_speaker_key.strip().lower() if isinstance(preferred_speaker_key, str) and preferred_speaker_key.strip() else None
     for sk in sorted(meta_groups):
         grp = meta_groups[sk]
         m = _cluster_metrics(grp, pool_rms)
         is_pure_f0 = m["f0_iqr_semitones"] <= max_f0_iqr_semitones
         is_pure_mfcc = m["mfcc_dispersion"] <= max_mfcc_dispersion
         if len(grp) >= min_bd_clips and is_pure_f0 and is_pure_mfcc:
-            rank = (1, m["quality_score"], m["count"], -m["dispersion"], sk)
+            pref_match = int(pref_norm is not None and sk.strip().lower() == pref_norm)
+            rank = (1, pref_match, m["quality_score"], m["count"], -m["dispersion"], sk)
             meta_candidates.append((rank, sk, grp, m))
 
     if meta_candidates:
@@ -611,7 +759,7 @@ def _select_best_gender_cluster(
             meets_min = int(len(trimmed) >= min_bd_clips)
             is_tight = int(m["f0_iqr_semitones"] <= max_f0_iqr_semitones and m["mfcc_dispersion"] <= max_mfcc_dispersion)
             tag = f"acoustic_k{k}_c{cid}"
-            rank = (meets_min, is_tight, m["quality_score"], m["count"], -m["dispersion"], -k, -cid)
+            rank = (meets_min, is_tight, 0, m["quality_score"], m["count"], -m["dispersion"], -k, -cid)
             candidates.append((rank, tag, trimmed, m))
 
     # Also consider best metadata group (even if slightly below min_bd_clips or slightly above threshold) in fallback comparison
@@ -620,7 +768,8 @@ def _select_best_gender_cluster(
         m = _cluster_metrics(grp, pool_rms)
         meets_min = int(len(grp) >= min_bd_clips)
         is_tight = int(m["f0_iqr_semitones"] <= max_f0_iqr_semitones and m["mfcc_dispersion"] <= max_mfcc_dispersion)
-        rank = (meets_min, is_tight, m["quality_score"], m["count"], -m["dispersion"], 0, 0)
+        pref_match = int(pref_norm is not None and sk.strip().lower() == pref_norm)
+        rank = (meets_min, is_tight, pref_match, m["quality_score"], m["count"], -m["dispersion"], 0, 0)
         candidates.append((rank, f"meta:{sk}", grp, m))
 
     candidates.sort(key=lambda x: x[0], reverse=True)
@@ -654,6 +803,7 @@ def select_dominant_subak_speakers(
     max_clips_per_voice: int | None = None,
     allow_acoustic_fallback: bool = True,
     target_bd_clips: int = 0,
+    preferred_bd_speakers: Mapping[str, str] | None = None,
 ) -> dict:
     """Select the single cleanest, largest, most consistent female and male studio speakers from SUBAK.KO.
 
@@ -707,6 +857,7 @@ def select_dominant_subak_speakers(
         max_clips_per_voice=max_clips_per_voice,
         allow_acoustic_fallback=allow_acoustic_fallback,
         target_bd_clips=target_bd_clips,
+        preferred_speaker_key=(preferred_bd_speakers or {}).get("bd_female"),
     )
     mal_rows, mal_summary = _select_best_gender_cluster(
         "bd_male",
@@ -718,6 +869,7 @@ def select_dominant_subak_speakers(
         max_clips_per_voice=max_clips_per_voice,
         allow_acoustic_fallback=allow_acoustic_fallback,
         target_bd_clips=target_bd_clips,
+        preferred_speaker_key=(preferred_bd_speakers or {}).get("bd_male"),
     )
 
     return {
@@ -892,19 +1044,78 @@ def decoupled_gan_ramp(local_step: int, *, gan_start: int, gan_ramp: int) -> flo
     return min(1.0, float(local_step - gan_start + 1) / float(max(gan_ramp, 1)))
 
 
+def compute_swa_score(
+    val_metrics: Mapping,
+    *,
+    ranking_mode: str = "mean_stft",
+) -> float:
+    """Compute Tail SWA checkpoint ranking score (lower is better).
+
+    - `mean_stft` (legacy EXP-VOICE-002/004/005):
+        `validation_predicted_mel + 0.5 * validation_predicted_stft`
+    - `worst_voice_mel` (EXP-VOICE-006):
+        `mean_val_mel + 0.5 * max_voice_val_mel`
+      computed across per-voice validation predicted mel losses so no single voice
+      (e.g. `bd_female`) can silently overfit while aggregate mel drops.
+    """
+    mode = str(ranking_mode or "mean_stft").strip().lower()
+    if mode == "worst_voice_mel":
+        pv = val_metrics.get("per_voice_val_mel")
+        if isinstance(pv, Mapping) and pv:
+            vals = [float(v) for v in pv.values() if isinstance(v, (int, float)) and math.isfinite(float(v))]
+            if vals:
+                mean_v = sum(vals) / len(vals)
+                max_v = max(vals)
+                return float(mean_v + 0.5 * max_v)
+        mean_m = val_metrics.get("mean_val_mel")
+        max_m = val_metrics.get("max_voice_val_mel")
+        if isinstance(mean_m, (int, float)) and isinstance(max_m, (int, float)):
+            mf, xf = float(mean_m), float(max_m)
+            if math.isfinite(mf) and math.isfinite(xf):
+                return float(mf + 0.5 * xf)
+        if isinstance(val_metrics.get("swa_score"), (int, float)):
+            return float(val_metrics["swa_score"])
+    if (
+        isinstance(val_metrics.get("validation_predicted_mel"), (int, float))
+        and isinstance(val_metrics.get("validation_predicted_stft"), (int, float))
+    ):
+        return float(val_metrics["validation_predicted_mel"]) + 0.5 * float(val_metrics["validation_predicted_stft"])
+    if isinstance(val_metrics.get("swa_score"), (int, float)):
+        return float(val_metrics["swa_score"])
+    return float("nan")
+
+
 def select_swa_candidates(
     val_history: Sequence[Mapping],
     *,
     total_steps: int,
     swa_start_frac: float = 0.75,
     top_k: int = 4,
+    ranking_mode: str | None = None,
 ) -> list[dict]:
     """Select top-K tail validation checkpoints for Stochastic Weight Averaging (lower val score wins)."""
-    valid = [
-        dict(rec)
-        for rec in val_history
-        if isinstance(rec.get("swa_score"), (int, float)) and math.isfinite(float(rec["swa_score"]))
-    ]
+    valid: list[dict] = []
+    for rec in val_history:
+        d = dict(rec)
+        if ranking_mode is not None:
+            score = compute_swa_score(d, ranking_mode=ranking_mode)
+            if not math.isfinite(score):
+                continue
+            d["swa_score"] = round(score, 6)
+        else:
+            raw_s = d.get("swa_score")
+            if isinstance(raw_s, (int, float)) and math.isfinite(float(raw_s)):
+                score = float(raw_s)
+            elif isinstance(d.get("per_voice_val_mel"), Mapping) or (
+                isinstance(d.get("mean_val_mel"), (int, float)) and isinstance(d.get("max_voice_val_mel"), (int, float))
+            ):
+                score = compute_swa_score(d, ranking_mode="worst_voice_mel")
+                if not math.isfinite(score):
+                    continue
+                d["swa_score"] = round(score, 6)
+            else:
+                continue
+        valid.append(d)
     if not valid:
         return []
     tail_cutoff = int(total_steps * swa_start_frac)
@@ -942,6 +1153,7 @@ def build_voice_v21_plan(
     exp_id: str | None = None,
     min_bd_clips: int | None = None,
     target_bd_clips: int | None = None,
+    max_subak_train_shards: int | None = None,
     lite_steps: int | None = None,
     pro_steps: int | None = None,
     max_minutes: float | None = None,
@@ -949,10 +1161,10 @@ def build_voice_v21_plan(
     pro_max_minutes: float | None = None,
     max_new_tokens: int | None = None,
     swa_top_k: int | None = None,
-    swa_start_frac: float = 0.75,
+    swa_start_frac: float | None = None,
     utf8_constrained_decoding: bool = True,
 ) -> dict:
-    """Build deterministic Voice v2.1 plan (EXP-VOICE-002 / EXP-VOICE-004) with decoupled prosody/GAN schedules, boosted v2.1 losses, UTF-8-safe Dual-ASR, and gates."""
+    """Build deterministic Voice v2.1/v2.2 plan (EXP-VOICE-002..006) with decoupled prosody/GAN schedules, balanced v2 losses, UTF-8-safe Dual-ASR, and gates."""
     preset_cfg: dict = {}
     if preset is not None and str(preset).strip():
         pkey = str(preset).strip()
@@ -961,13 +1173,18 @@ def build_voice_v21_plan(
         preset_cfg = dict(VOICE_PRESETS[pkey])
 
     resolved_exp_id = str(exp_id).strip() if (exp_id is not None and str(exp_id).strip()) else str(preset_cfg.get("exp_id", EXPERIMENT_ID))
+    resolved_revision = str(preset_cfg.get("revision", VOICE_REVISION))
     resolved_min_bd = int(min_bd_clips if min_bd_clips is not None else preset_cfg.get("min_bd_clips", 250))
     resolved_target_bd = int(target_bd_clips if target_bd_clips is not None else preset_cfg.get("target_bd_clips", 0))
+    resolved_subak_shards = int(
+        max_subak_train_shards if max_subak_train_shards is not None else preset_cfg.get("max_subak_train_shards", 16)
+    )
     resolved_lite_steps = lite_steps if lite_steps is not None else preset_cfg.get("lite_steps")
     resolved_pro_steps = pro_steps if pro_steps is not None else preset_cfg.get("pro_steps")
     resolved_max_new = int(max_new_tokens if max_new_tokens is not None else preset_cfg.get("max_new_tokens", DEFAULT_MAX_NEW_TOKENS))
     resolved_swa_k = int(swa_top_k if swa_top_k is not None else preset_cfg.get("swa_top_k", 4))
-    resolved_swa_frac = float(preset_cfg.get("swa_start_frac", swa_start_frac))
+    resolved_swa_frac = float(swa_start_frac) if swa_start_frac is not None else float(preset_cfg.get("swa_start_frac", 0.75))
+    resolved_swa_ranking = str(preset_cfg.get("swa_ranking", "mean_stft"))
     resolved_total_mins = float(max_minutes) if (max_minutes is not None and max_minutes > 0) else (
         float(preset_cfg["max_minutes"]) if "max_minutes" in preset_cfg else None
     )
@@ -992,8 +1209,18 @@ def build_voice_v21_plan(
     is_fast_gpu = ("A100" in gpu_name) or ("L4" in gpu_name) or ("H100" in gpu_name)
     cfg_lite, cfg_pro = make_voice_v21_configs()
 
-    def _variant_schedule(default_fast: int, default_t4: int, override: int | None, default_mins: float, mins_override: float | None) -> dict:
+    def _variant_schedule(
+        variant_key: str,
+        default_fast: int,
+        default_t4: int,
+        override: int | None,
+        default_mins: float,
+        mins_override: float | None,
+    ) -> dict:
         steps = int(override) if override is not None else (default_fast if is_fast_gpu else default_t4)
+        sched_ov = dict(preset_cfg.get("schedule_overrides") or {})
+        v_ov = dict((preset_cfg.get("variant_schedule_overrides") or {}).get(variant_key) or {})
+        merged_ov = {**sched_ov, **v_ov}
         if warm_start:
             base_lr, min_lr = 1.5e-4, 1.0e-5
             warmup = max(100, min(600, steps // 20))
@@ -1004,15 +1231,19 @@ def build_voice_v21_plan(
             gan_start = teacher_hold + teacher_ramp + prosody_settle_gap
             gan_ramp = max(400, int(steps * 0.18))
         else:
-            base_lr, min_lr = 3.0e-4, 1.5e-5
-            warmup = max(200, min(1000, steps // 18))
-            teacher_start = 1.0
-            teacher_hold = max(500, int(steps * 0.12))
-            teacher_ramp = max(1000, int(steps * 0.25))
+            base_lr = float(merged_ov.get("base_lr", 3.0e-4))
+            min_lr = float(merged_ov.get("min_lr", 1.5e-5))
+            warmup = int(merged_ov.get("warmup_steps", max(200, min(1000, steps // 18))))
+            teacher_start = float(merged_ov.get("teacher_start", 1.0))
+            teacher_hold = int(merged_ov.get("teacher_hold", max(500, int(steps * 0.12))))
+            teacher_ramp = int(merged_ov.get("teacher_ramp", max(1000, int(steps * 0.25))))
             prosody_settle_gap = max(400, int(steps * 0.08))
-            gan_start = teacher_hold + teacher_ramp + prosody_settle_gap
-            gan_ramp = max(800, int(steps * 0.14))
-        gan_start = min(gan_start, max(1, int(steps * 0.65)))
+            gan_start = int(merged_ov.get("gan_start", teacher_hold + teacher_ramp + prosody_settle_gap))
+            gan_ramp = int(merged_ov.get("gan_ramp", max(800, int(steps * 0.14))))
+        if warm_start or "gan_start" not in merged_ov:
+            gan_start = min(gan_start, max(1, int(steps * 0.65)))
+        else:
+            gan_start = min(gan_start, max(1, steps - 1))
         if gan_start <= teacher_hold + teacher_ramp:
             # Guarantee strict decoupling even for tiny step overrides
             teacher_hold = max(0, int(steps * 0.10))
@@ -1024,6 +1255,7 @@ def build_voice_v21_plan(
             "base_lr": base_lr,
             "min_lr": min_lr,
             "warmup_steps": warmup,
+            "weight_decay": float(merged_ov.get("weight_decay", 0.01)),
             "teacher_start": teacher_start,
             "teacher_hold": teacher_hold,
             "teacher_ramp": teacher_ramp,
@@ -1032,24 +1264,26 @@ def build_voice_v21_plan(
             "gan_start": gan_start,
             "gan_ramp": gan_ramp,
             "decoupled_gap_steps": gan_start - (teacher_hold + teacher_ramp),
-            "gan_ratio": 0.7,
+            "gan_ratio": float(merged_ov.get("gan_ratio", 0.7)),
             "feature_matching": 30.0,
             "gan_scale_max": 2000.0,
             "crop_samples": 8192,
             "crops": 2,
-            "batch_frames": 9000,
+            "batch_frames": int(merged_ov.get("batch_frames", 9000)),
             "max_batch": 32,
-            "grad_clip": 10.0,
-            "save_every": max(200, min(1500, steps // 10)),
+            "grad_clip": float(merged_ov.get("grad_clip", 10.0)),
+            "save_every": int(merged_ov.get("save_every", max(200, min(1500, steps // 10)))),
             "keep_every": max(500, min(4000, steps // 4)),
             "log_every": 100,
             "max_minutes": float(mins_override if mins_override is not None else default_mins),
             "swa_start_frac": resolved_swa_frac,
             "swa_top_k": resolved_swa_k,
+            "swa_ranking": resolved_swa_ranking,
             "speaker_balanced": True,
         }
 
     lite_sched = _variant_schedule(
+        "lite_v2",
         12000 if warm_start else 24000,
         8000 if warm_start else 14000,
         resolved_lite_steps,
@@ -1057,6 +1291,7 @@ def build_voice_v21_plan(
         resolved_lite_mins,
     )
     pro_sched = _variant_schedule(
+        "pro_a_sf_plus",
         10000 if warm_start else 20000,
         7000 if warm_start else 12000,
         resolved_pro_steps,
@@ -1064,37 +1299,49 @@ def build_voice_v21_plan(
         resolved_pro_mins,
     )
 
+    resolved_losses: dict = {
+        "nasal_loss_weight": 1.0,
+        "nasal_band_multiplier": 6.0,
+        "flap_loss_weight": 1.2,
+        "flap_band_multiplier": 6.0,
+        "margin_loss_weight": 0.10,
+        "articulatory_margin": 9.0,
+        "minimal_pairs": [list(p) for p in DEFAULT_V21_MINIMAL_PAIRS],
+    }
+    if isinstance(preset_cfg.get("losses"), Mapping):
+        resolved_losses.update(dict(preset_cfg["losses"]))
+
     return {
         "experiment_id": resolved_exp_id,
         "preset": preset_cfg.get("preset"),
         "family": "voice_v2",
-        "revision": VOICE_REVISION,
+        "revision": resolved_revision,
         "gpu": gpu_name,
         "warm_start_mode": "voice_v2_checkpoint" if warm_start else "step0_transplant",
         "corpora": list(CLEAN_ROOM_CORPORA),
         "exclude_subak_youtube": True,
+        "max_subak_train_shards": resolved_subak_shards,
         "pure_bd_speaker_selection": resolved_target_bd == 0,
         "single_speaker_bd_mode": resolved_target_bd == 0,
         "target_bd_clips": resolved_target_bd,
         "preferred_bd_speakers": dict(preset_cfg.get("preferred_bd_speakers") or {"bd_female": "d9", "bd_male": "d1"}),
+        "metadata_prefilter_bd_speakers": bool(preset_cfg.get("metadata_prefilter_bd_speakers", False) and resolved_target_bd == 0),
         "min_bd_clips": resolved_min_bd,
         "max_minutes": round(resolved_total_mins if resolved_total_mins is not None else (lite_sched["max_minutes"] + pro_sched["max_minutes"]), 2),
         "speaker_balanced_oversampling": True,
+        "swa_ranking": resolved_swa_ranking,
         "eval_max_new_tokens": resolved_max_new,
         "utf8_constrained_decoding": bool(preset_cfg.get("utf8_constrained_decoding", utf8_constrained_decoding)),
         "dual_asr_judges": [
             "bangla-speech-processing/BanglaASR",
             "openai/whisper-large-v3-turbo",
         ],
-        "losses": {
-            "nasal_loss_weight": 1.0,
-            "nasal_band_multiplier": 6.0,
-            "flap_loss_weight": 1.2,
-            "flap_band_multiplier": 6.0,
-            "margin_loss_weight": 0.10,
-            "articulatory_margin": 9.0,
-            "minimal_pairs": [list(p) for p in DEFAULT_V21_MINIMAL_PAIRS],
+        "safe_int8": {
+            "per_channel": True,
+            "deduplicate_constants": True,
+            "fp32_protected_keywords": list(_DSP_KEYWORDS),
         },
+        "losses": resolved_losses,
         "variants": {
             "lite_v2": {"config": cfg_lite.to_dict(), "schedule": lite_sched, "max_parameters": 5_000_000, "max_onnx_mb": DEFAULT_LITE_MAX_MB},
             "pro_a_sf_plus": {"config": cfg_pro.to_dict(), "schedule": pro_sched, "max_parameters": 6_000_000, "max_onnx_mb": DEFAULT_PRO_MAX_MB},
@@ -1649,6 +1896,8 @@ def ingest_clean_v21_corpus(
     target_bd_clips: int = 0,
     max_subak_train_shards: int = 16,
     max_bd_clips_per_voice: int = 2400,
+    preferred_bd_speakers: Mapping[str, str] | None = None,
+    metadata_prefilter: bool = False,
     device: str = "cuda",
 ) -> tuple[Path, dict, dict, dict]:
     """Ingest clean-room IndicTTS (bn-IN) + pure-speaker SUBAK.KO studio (bn-BD, excl. YT) with zero leakage."""
@@ -1737,24 +1986,119 @@ def ingest_clean_v21_corpus(
         gc.collect()
 
     # 2. SUST-CSE-Speech/SUBAK.KO (CC-BY-4.0, bn-BD clean studio excl. YouTube -> pure single female + male speaker)
-    print(f"[voice-v21] Scanning SUST-CSE-Speech/SUBAK.KO studio shards (up to {max_subak_train_shards})...", flush=True)
     api = HfApi()
     subak_files = sorted(
         f for f in api.list_repo_files("SUST-CSE-Speech/SUBAK.KO", repo_type="dataset")
         if f.startswith("data/") and f.endswith(".parquet")
     )
-    tr_shards = [f for f in subak_files if "/train-" in f][:max_subak_train_shards]
+    all_tr_shards = [f for f in subak_files if "/train-" in f]
+    tr_shards = all_tr_shards if int(max_subak_train_shards) <= 0 else all_tr_shards[: int(max_subak_train_shards)]
+    use_prefilter = bool(metadata_prefilter and preferred_bd_speakers and int(target_bd_clips) == 0)
+    prefilter_totals: dict = {
+        "enabled": use_prefilter,
+        "preferred_bd_speakers": dict(preferred_bd_speakers or {}),
+        "shards_total_available": len(all_tr_shards),
+        "shards_scanned": len(tr_shards),
+        "total_rows": 0,
+        "youtube_excluded": 0,
+        "speaker_skipped": 0,
+        "text_filtered": 0,
+        "kept_rows": 0,
+        "kept_by_speaker": {},
+    }
+    print(
+        f"[voice-v21] Scanning SUST-CSE-Speech/SUBAK.KO studio shards ({len(tr_shards)}/{len(all_tr_shards)}, "
+        f"prefilter={use_prefilter}, preferred={dict(preferred_bd_speakers or {})})...",
+        flush=True,
+    )
     f0_ext = TorchFeatureExtractor(cfg, device=device)
 
     cand_audio_dir = work_dir / "subak_cand_audio"
     cand_audio_dir.mkdir(parents=True, exist_ok=True)
     for rel in tr_shards:
         lp = Path(hf_hub_download("SUST-CSE-Speech/SUBAK.KO", rel, repo_type="dataset"))
-        tbl = pq.read_table(lp)
-        for idx, row in enumerate(tbl.to_pylist()):
+        rows_to_decode: list[tuple[int, dict]] = []
+        if use_prefilter:
+            schema_names = pq.read_schema(lp).names
+            meta_cols = [c for c in schema_names if c != "audio"]
+            has_meta_speaker_col = any(
+                c in schema_names
+                for c in ("file_path", "path", "speaker_id", "speaker", "reader_id", "client_id", "audio_path")
+            )
+            if "audio" in schema_names and has_meta_speaker_col:
+                meta_tbl = pq.read_table(lp, columns=meta_cols)
+                meta_rows = meta_tbl.to_pylist()
+                del meta_tbl
+                keep_indices, shard_pf = prefilter_subak_metadata_rows(
+                    meta_rows,
+                    preferred_bd_speakers=preferred_bd_speakers,
+                )
+                if shard_pf["rows_with_speaker_key"] > 0 or not meta_rows:
+                    prefilter_totals["total_rows"] += shard_pf["total_rows"]
+                    prefilter_totals["youtube_excluded"] += shard_pf["youtube_excluded"]
+                    prefilter_totals["speaker_skipped"] += shard_pf["speaker_skipped"]
+                    prefilter_totals["text_filtered"] += shard_pf["text_filtered"]
+                    prefilter_totals["kept_rows"] += shard_pf["kept_rows"]
+                    for sk, cnt in shard_pf["kept_by_speaker"].items():
+                        prefilter_totals["kept_by_speaker"][sk] = prefilter_totals["kept_by_speaker"].get(sk, 0) + cnt
+                    if keep_indices:
+                        audio_tbl = pq.read_table(lp, columns=["audio"])
+                        audio_col = audio_tbl.column("audio")
+                        for idx in keep_indices:
+                            row = dict(meta_rows[idx])
+                            row["audio"] = audio_col[idx].as_py()
+                            rows_to_decode.append((idx, row))
+                        del audio_tbl
+                    del meta_rows
+                else:
+                    # Fallback when speaker identifier is embedded in audio["path"]
+                    del meta_rows
+                    tbl = pq.read_table(lp)
+                    all_rows = tbl.to_pylist()
+                    del tbl
+                    keep_indices, shard_pf = prefilter_subak_metadata_rows(
+                        all_rows,
+                        preferred_bd_speakers=preferred_bd_speakers,
+                    )
+                    prefilter_totals["total_rows"] += shard_pf["total_rows"]
+                    prefilter_totals["youtube_excluded"] += shard_pf["youtube_excluded"]
+                    prefilter_totals["speaker_skipped"] += shard_pf["speaker_skipped"]
+                    prefilter_totals["text_filtered"] += shard_pf["text_filtered"]
+                    prefilter_totals["kept_rows"] += shard_pf["kept_rows"]
+                    for sk, cnt in shard_pf["kept_by_speaker"].items():
+                        prefilter_totals["kept_by_speaker"][sk] = prefilter_totals["kept_by_speaker"].get(sk, 0) + cnt
+                    rows_to_decode = [(idx, all_rows[idx]) for idx in keep_indices]
+                    del all_rows
+            else:
+                tbl = pq.read_table(lp)
+                all_rows = tbl.to_pylist()
+                del tbl
+                keep_indices, shard_pf = prefilter_subak_metadata_rows(
+                    all_rows,
+                    preferred_bd_speakers=preferred_bd_speakers,
+                )
+                prefilter_totals["total_rows"] += shard_pf["total_rows"]
+                prefilter_totals["youtube_excluded"] += shard_pf["youtube_excluded"]
+                prefilter_totals["speaker_skipped"] += shard_pf["speaker_skipped"]
+                prefilter_totals["text_filtered"] += shard_pf["text_filtered"]
+                prefilter_totals["kept_rows"] += shard_pf["kept_rows"]
+                for sk, cnt in shard_pf["kept_by_speaker"].items():
+                    prefilter_totals["kept_by_speaker"][sk] = prefilter_totals["kept_by_speaker"].get(sk, 0) + cnt
+                rows_to_decode = [(idx, all_rows[idx]) for idx in keep_indices]
+                del all_rows
+        else:
+            tbl = pq.read_table(lp)
+            rows_to_decode = list(enumerate(tbl.to_pylist()))
+            del tbl
+
+        for idx, row in rows_to_decode:
+            rec = row.get("audio")
+            audio_path = rec.get("path", "") if isinstance(rec, dict) else ""
             meta_probe = {
                 "file_path": row.get("file_path", ""),
                 "path": row.get("path", ""),
+                "audio_path": row.get("audio_path", ""),
+                "audio": {"path": audio_path} if audio_path else "",
                 "subset": row.get("subset", ""),
                 "source": row.get("source", ""),
                 "split": row.get("split", ""),
@@ -1775,7 +2119,6 @@ def ingest_clean_v21_corpus(
                 continue
             if ph.unknown or len(ph) < 6 or len(ph) > cfg.max_tokens:
                 continue
-            rec = row.get("audio")
             if not isinstance(rec, dict) or not rec.get("bytes"):
                 continue
             try:
@@ -1815,7 +2158,7 @@ def ingest_clean_v21_corpus(
                 "origin": "SUBAK.KO",
                 "locale": "bn-BD",
                 "source_license": "CC-BY-4.0",
-                "file_path": meta_probe["file_path"],
+                "file_path": meta_probe["file_path"] or audio_path,
                 "speaker_id": meta_probe["speaker_id"],
                 "speaker": meta_probe["speaker"],
                 "gender": meta_probe["gender"],
@@ -1825,7 +2168,7 @@ def ingest_clean_v21_corpus(
                 "spectral_centroid_hz": round(centroid_hz, 2),
                 "mfcc": mfcc13,
             })
-        del tbl
+        del rows_to_decode
         pa.default_memory_pool().release_unused()
         gc.collect()
 
@@ -1838,7 +2181,10 @@ def ingest_clean_v21_corpus(
         min_bd_clips=min_bd_clips,
         max_clips_per_voice=max_bd_clips_per_voice,
         target_bd_clips=target_bd_clips,
+        preferred_bd_speakers=preferred_bd_speakers,
     )
+    selection["summary"]["shards_scanned"] = len(tr_shards)
+    selection["summary"]["prefilter"] = prefilter_totals
     print("[voice-v21] Pure-speaker SUBAK.KO selection:", json.dumps(selection["summary"], ensure_ascii=False), flush=True)
 
     bn_bd_rows: list[dict] = []
@@ -2005,6 +2351,40 @@ def _load_warm_start_checkpoint(system, init_path: Path, device: str) -> dict:
     return {"init_path": str(init_path), "init_kind": kind, "origin_step": origin_step, "load_report": rep}
 
 
+def _validate_with_per_voice(system, val_ds, val_idx: Sequence[int], device: str, weights: Mapping) -> dict:
+    """Validate grouped by voice so aggregate metrics match pooled validation while tracking per-voice val_mel."""
+    from shobdo_voice.train import validate
+
+    by_voice_idx: dict[str, list[int]] = defaultdict(list)
+    for i in val_idx:
+        by_voice_idx[str(val_ds.rows[i]["speaker"])].append(i)
+    if not by_voice_idx:
+        return validate(system, val_ds, val_idx, device, weights)
+
+    weighted_totals: dict[str, float] = defaultdict(float)
+    total_n = 0
+    per_voice_val_mel: dict[str, float] = {}
+    for spk in sorted(by_voice_idx):
+        idxs = by_voice_idx[spk]
+        sub_m = validate(system, val_ds, idxs, device, weights)
+        n = len(idxs)
+        total_n += n
+        for k, v in sub_m.items():
+            weighted_totals[k] += float(v) * n
+        if "validation_predicted_mel" in sub_m:
+            per_voice_val_mel[spk] = round(float(sub_m["validation_predicted_mel"]), 6)
+
+    merged: dict = {k: v / max(total_n, 1) for k, v in weighted_totals.items()}
+    if per_voice_val_mel:
+        vals = list(per_voice_val_mel.values())
+        worst_voice = max(per_voice_val_mel, key=per_voice_val_mel.__getitem__)
+        merged["per_voice_val_mel"] = per_voice_val_mel
+        merged["mean_val_mel"] = round(sum(vals) / len(vals), 6)
+        merged["max_voice_val_mel"] = round(max(vals), 6)
+        merged["worst_voice"] = worst_voice
+    return merged
+
+
 def train_voice_v21_variant(
     variant_name: str,
     cfg: Config,
@@ -2070,8 +2450,10 @@ def train_voice_v21_variant(
     max_seconds = float(schedule["max_minutes"]) * 60.0
     swa_start_frac = float(schedule.get("swa_start_frac", 0.75))
     swa_top_k = int(schedule.get("swa_top_k", 4))
+    swa_ranking = str(schedule.get("swa_ranking", "mean_stft"))
+    weight_decay = float(schedule.get("weight_decay", 0.01))
 
-    optimizer = torch.optim.AdamW(system.parameters(), lr=base_lr, betas=(0.8, 0.99), weight_decay=0.01)
+    optimizer = torch.optim.AdamW(system.parameters(), lr=base_lr, betas=(0.8, 0.99), weight_decay=weight_decay)
     critic_opt = torch.optim.AdamW(critics.parameters(), lr=base_lr, betas=(0.8, 0.99), weight_decay=0.0)
     sampler = SpeakerBalancedBucketSampler(
         [train_ds.lengths[i] for i in pool],
@@ -2181,22 +2563,34 @@ def train_voice_v21_variant(
                     teacher_prob=t_prob,
                 )
                 if do_save:
-                    val_m = validate(system, val_ds, val_idx, device, WEIGHTS)
-                    swa_score = float(val_m["validation_predicted_mel"]) + 0.5 * float(val_m["validation_predicted_stft"])
+                    val_m = _validate_with_per_voice(system, val_ds, val_idx, device, WEIGHTS)
+                    swa_score = compute_swa_score(val_m, ranking_mode=swa_ranking)
                     rec.update(val_m)
                     rec["swa_score"] = round(swa_score, 6)
+                    rec["swa_ranking"] = swa_ranking
                     val_history.append({
                         "local_step": local_step,
                         "global_step": origin_step + local_step,
                         "swa_score": swa_score,
+                        "swa_ranking": swa_ranking,
                         "validation_predicted_mel": float(val_m["validation_predicted_mel"]),
                         "validation_predicted_stft": float(val_m["validation_predicted_stft"]),
+                        "per_voice_val_mel": dict(val_m.get("per_voice_val_mel") or {}),
+                        "mean_val_mel": val_m.get("mean_val_mel"),
+                        "max_voice_val_mel": val_m.get("max_voice_val_mel"),
+                        "worst_voice": val_m.get("worst_voice"),
                     })
                     # Retain CPU weights for tail SWA selection (keep bounded memory: only top-K+2 + latest)
                     ckpt_states[local_step] = {k: v.detach().cpu().clone() for k, v in system.model.state_dict().items()}
                     keep_steps = {
                         c["local_step"]
-                        for c in select_swa_candidates(val_history, total_steps=total_steps, swa_start_frac=swa_start_frac, top_k=swa_top_k + 2)
+                        for c in select_swa_candidates(
+                            val_history,
+                            total_steps=total_steps,
+                            swa_start_frac=swa_start_frac,
+                            top_k=swa_top_k + 2,
+                            ranking_mode=swa_ranking,
+                        )
                     }
                     keep_steps.add(local_step)
                     for old_s in list(ckpt_states):
@@ -2209,7 +2603,7 @@ def train_voice_v21_variant(
                     )
                 with (output_dir / "metrics.jsonl").open("a", encoding="utf-8") as fh:
                     fh.write(json.dumps(rec) + "\n")
-                print(json.dumps({k: rec[k] for k in ("local_step", "loss", "mel", "nasal", "flap", "margin", "learning_rate", "teacher_prob", "swa_score") if k in rec}), flush=True)
+                print(json.dumps({k: rec[k] for k in ("local_step", "loss", "mel", "nasal", "flap", "margin", "learning_rate", "teacher_prob", "swa_score", "worst_voice", "max_voice_val_mel") if k in rec}), flush=True)
                 win, wsteps, wstart = defaultdict(float), 0, time.monotonic()
             if stop:
                 break
@@ -2218,10 +2612,16 @@ def train_voice_v21_variant(
 
     # Tail SWA over top-K validation checkpoints (fail-closed: promote SWA iff val score <= best single)
     swa_cands = [
-        c for c in select_swa_candidates(val_history, total_steps=total_steps, swa_start_frac=swa_start_frac, top_k=swa_top_k)
+        c for c in select_swa_candidates(
+            val_history,
+            total_steps=total_steps,
+            swa_start_frac=swa_start_frac,
+            top_k=swa_top_k,
+            ranking_mode=swa_ranking,
+        )
         if c["local_step"] in ckpt_states
     ]
-    swa_summary: dict = {"selected_steps": [c["local_step"] for c in swa_cands], "promoted_swa": False}
+    swa_summary: dict = {"selected_steps": [c["local_step"] for c in swa_cands], "swa_ranking": swa_ranking, "promoted_swa": False}
     if swa_cands:
         best_single = swa_cands[0]
         best_single_score = float(best_single["swa_score"])
@@ -2229,12 +2629,17 @@ def train_voice_v21_variant(
         if len(swa_cands) >= 2:
             swa_sd = _average_model_state_dicts([ckpt_states[c["local_step"]] for c in swa_cands])
             system.model.load_state_dict(swa_sd)
-            swa_val = validate(system, val_ds, val_idx, device, WEIGHTS)
-            swa_val_score = float(swa_val["validation_predicted_mel"]) + 0.5 * float(swa_val["validation_predicted_stft"])
+            swa_val = _validate_with_per_voice(system, val_ds, val_idx, device, WEIGHTS)
+            swa_val_score = compute_swa_score(swa_val, ranking_mode=swa_ranking)
             swa_summary.update(
                 best_single_step=best_single["local_step"],
                 best_single_score=round(best_single_score, 6),
+                best_single_worst_voice=best_single.get("worst_voice"),
                 swa_val_score=round(swa_val_score, 6),
+                swa_per_voice_val_mel=swa_val.get("per_voice_val_mel"),
+                swa_mean_val_mel=swa_val.get("mean_val_mel"),
+                swa_max_voice_val_mel=swa_val.get("max_voice_val_mel"),
+                swa_worst_voice=swa_val.get("worst_voice"),
             )
             if swa_val_score <= best_single_score:
                 swa_summary["promoted_swa"] = True
@@ -2491,12 +2896,15 @@ def apply_voice_preset_to_args(args: argparse.Namespace) -> argparse.Namespace:
         if pkey not in VOICE_PRESETS:
             raise ValueError(f"Unknown Voice preset {pkey!r}; expected one of {sorted(VOICE_PRESETS)}")
         preset_cfg = VOICE_PRESETS[pkey]
+    cli_max_minutes = args.max_minutes
     if args.exp_id is None:
         args.exp_id = str(preset_cfg.get("exp_id", EXPERIMENT_ID))
     if args.min_bd_clips is None:
         args.min_bd_clips = int(preset_cfg.get("min_bd_clips", 250))
     if args.target_bd_clips is None:
         args.target_bd_clips = int(preset_cfg.get("target_bd_clips", 0))
+    if getattr(args, "max_subak_train_shards", None) is None:
+        args.max_subak_train_shards = int(preset_cfg.get("max_subak_train_shards", 16))
     if args.lite_steps is None and "lite_steps" in preset_cfg:
         args.lite_steps = int(preset_cfg["lite_steps"])
     if args.pro_steps is None and "pro_steps" in preset_cfg:
@@ -2504,15 +2912,19 @@ def apply_voice_preset_to_args(args: argparse.Namespace) -> argparse.Namespace:
     if args.max_minutes is None and "max_minutes" in preset_cfg:
         args.max_minutes = float(preset_cfg["max_minutes"])
     if args.lite_max_minutes is None:
-        if args.max_minutes is not None and args.max_minutes > 0:
-            args.lite_max_minutes = round(float(args.max_minutes) * (50.0 / 105.0), 1)
+        if cli_max_minutes is not None and cli_max_minutes > 0:
+            args.lite_max_minutes = round(float(cli_max_minutes) * (50.0 / 105.0), 1)
         elif "lite_max_minutes" in preset_cfg:
             args.lite_max_minutes = float(preset_cfg["lite_max_minutes"])
+        elif args.max_minutes is not None and args.max_minutes > 0:
+            args.lite_max_minutes = round(float(args.max_minutes) * (50.0 / 105.0), 1)
     if args.pro_max_minutes is None:
-        if args.max_minutes is not None and args.max_minutes > 0:
-            args.pro_max_minutes = round(float(args.max_minutes) - float(args.lite_max_minutes or 0.0), 1)
+        if cli_max_minutes is not None and cli_max_minutes > 0:
+            args.pro_max_minutes = round(float(cli_max_minutes) - float(args.lite_max_minutes or 0.0), 1)
         elif "pro_max_minutes" in preset_cfg:
             args.pro_max_minutes = float(preset_cfg["pro_max_minutes"])
+        elif args.max_minutes is not None and args.max_minutes > 0:
+            args.pro_max_minutes = round(float(args.max_minutes) - float(args.lite_max_minutes or 0.0), 1)
     if args.max_new_tokens is None:
         args.max_new_tokens = int(preset_cfg.get("max_new_tokens", DEFAULT_MAX_NEW_TOKENS))
     if args.swa_top_k is None:
@@ -2521,7 +2933,7 @@ def apply_voice_preset_to_args(args: argparse.Namespace) -> argparse.Namespace:
 
 
 def run_dry_run_self_check(args: argparse.Namespace) -> dict:
-    """Zero-GPU, zero-network self-check validating plan, speaker selector, leakage split, UTF-8 decoder automaton, and gate evaluator."""
+    """Zero-GPU, zero-network self-check validating plan, speaker selector, prefilter, leakage split, worst-voice SWA, UTF-8 decoder automaton, and gate evaluator."""
     args = apply_voice_preset_to_args(args)
     for cid in CLEAN_ROOM_CORPORA:
         assert_registered_source(cid)
@@ -2532,6 +2944,7 @@ def run_dry_run_self_check(args: argparse.Namespace) -> dict:
         exp_id=args.exp_id,
         min_bd_clips=args.min_bd_clips,
         target_bd_clips=args.target_bd_clips,
+        max_subak_train_shards=args.max_subak_train_shards,
         lite_steps=args.lite_steps,
         pro_steps=args.pro_steps,
         max_minutes=args.max_minutes,
@@ -2622,10 +3035,31 @@ def run_dry_run_self_check(args: argparse.Namespace) -> dict:
         and detect_whisper_repetition_loop("ভারত " + "্" * 20)
         and not detect_whisper_repetition_loop("নানা রোদ মিষ্টি হয় কী করে নানা")
     )
+    # Fast metadata pre-filter & worst-voice Tail SWA self-checks (EXP-VOICE-006)
+    pf_probe_rows = [
+        {"id": "p0", "file_path": "studio/d9/utt_0001.wav", "transcription": "ঢাকা শহরের সকালের রোদ আজ বেশ সুন্দর।"},
+        {"id": "p1", "file_path": "studio/d1/utt_0002.wav", "transcription": "চট্টগ্রাম বন্দর থেকে নতুন জাহাজ ছাড়ল।"},
+        {"id": "p2", "file_path": "studio/d12/utt_0003.wav", "transcription": "অন্য বক্তার বাক্য ডিকোড হওয়ার আগেই বাদ পড়বে।"},
+        {"id": "p3", "file_path": "youtube/d9/yt_0004.wav", "transcription": "ইউটিউব নমুনা বাদ দিতে হবে।"},
+    ]
+    pf_kept, pf_stats = prefilter_subak_metadata_rows(pf_probe_rows, preferred_bd_speakers=plan["preferred_bd_speakers"])
+    wv_history = [
+        {"local_step": 15000, "per_voice_val_mel": {"in_female": 0.40, "in_male": 0.40, "bd_female": 0.41, "bd_male": 0.40}},
+        {"local_step": 18000, "per_voice_val_mel": {"in_female": 0.46, "in_male": 0.46, "bd_female": 0.48, "bd_male": 0.46}},
+        {"local_step": 22000, "per_voice_val_mel": {"in_female": 0.40, "in_male": 0.40, "bd_female": 0.64, "bd_male": 0.40}},
+    ]
+    wv_ranked = select_swa_candidates(wv_history, total_steps=24000, swa_start_frac=0.65, top_k=5, ranking_mode="worst_voice_mel")
+
     return {
         "mode": "dry_run",
         "plan": plan,
         "selector_self_check": sel["summary"],
+        "prefilter_self_check": {"ok": pf_kept == [0, 1], **pf_stats},
+        "worst_voice_swa_self_check": {
+            "ok": [c["local_step"] for c in wv_ranked] == [18000, 22000],
+            "selected_steps": [c["local_step"] for c in wv_ranked],
+            "scores": [c["swa_score"] for c in wv_ranked],
+        },
         "leakage_self_check": leak,
         "gates_self_check": gates,
         "utf8_decoder_self_check": {"ok": utf8_ok, "utf8_constrained_decoding": True},
@@ -2644,7 +3078,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--exp-id", type=str, default=None)
     p.add_argument("--min-bd-clips", type=int, default=None)
     p.add_argument("--target-bd-clips", type=int, default=None, help="Merge top pure studio SUBAK.KO speakers per gender up to this clip target (0=single speaker)")
-    p.add_argument("--max-subak-train-shards", type=int, default=16)
+    p.add_argument("--max-subak-train-shards", type=int, default=None, help="SUBAK.KO train shards to scan (preset default: 47 for exp_voice_006_h100, 16 otherwise; 0=all)")
     p.add_argument("--lite-steps", type=int, default=None)
     p.add_argument("--pro-steps", type=int, default=None)
     p.add_argument("--max-minutes", type=float, default=None, help="Combined wall-clock budget split across Lite + Pro-A SF+")
@@ -2694,6 +3128,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         exp_id=args.exp_id,
         min_bd_clips=args.min_bd_clips,
         target_bd_clips=args.target_bd_clips,
+        max_subak_train_shards=args.max_subak_train_shards,
         lite_steps=args.lite_steps,
         pro_steps=args.pro_steps,
         max_minutes=args.max_minutes,
@@ -2710,13 +3145,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     cfg_lite_p.write_text(json.dumps(cfg_lite.to_dict(), indent=2) + "\n", encoding="utf-8")
     cfg_pro_p.write_text(json.dumps(cfg_pro.to_dict(), indent=2) + "\n", encoding="utf-8")
 
-    # 1. Clean-room ingest with pure-speaker bn-BD selection & leakage-free splitting
+    # 1. Clean-room ingest with pure-speaker bn-BD selection, optional 47-shard metadata pre-filtering & leakage-free splitting
     raw_dir, corpus_summary, speaker_sel_summary, leak_audit = ingest_clean_v21_corpus(
         cfg_lite,
         work_dir,
         min_bd_clips=args.min_bd_clips,
         target_bd_clips=args.target_bd_clips,
         max_subak_train_shards=args.max_subak_train_shards,
+        preferred_bd_speakers=plan.get("preferred_bd_speakers"),
+        metadata_prefilter=bool(plan.get("metadata_prefilter_bd_speakers", False)),
         device=device,
     )
 
@@ -2855,7 +3292,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     payload = {
         "family": "voice_v2",
-        "revision": VOICE_REVISION,
+        "revision": plan["revision"],
         "experiment_id": plan["experiment_id"],
         "preset": plan.get("preset"),
         "training_mode": "voice_v21_pure_speaker_swa_gan",

@@ -42,13 +42,7 @@ class _CausalSubsampling8x(nn.Module):
     def _norm_bctf(x: torch.Tensor, norm: _RMSNorm) -> torch.Tensor:
         return norm(x.permute(0, 2, 3, 1)).permute(0, 3, 1, 2)
 
-    def forward(
-        self,
-        mel: torch.Tensor,
-        cache_s1: torch.Tensor | None = None,
-        cache_s2: torch.Tensor | None = None,
-        cache_s3: torch.Tensor | None = None,
-    ):
+    def forward(self, mel: torch.Tensor, cache_s1: torch.Tensor | None = None, cache_s2: torch.Tensor | None = None, cache_s3: torch.Tensor | None = None):
         x = mel[:, None]  # [B, 1, T, F]
         if cache_s1 is not None and cache_s2 is not None and cache_s3 is not None:
             x1_in, ns1 = torch.cat((cache_s1, x), dim=2), x[:, :, -2:, :]
@@ -94,14 +88,7 @@ class _CausalFastConformerBlock(nn.Module):
     def _ff(self, x: torch.Tensor, norm, w1, w2) -> torch.Tensor:
         return self.drop(w2(self.drop(F.silu(w1(norm(x))))))
 
-    def forward(
-        self,
-        x: torch.Tensor,
-        cache_k: torch.Tensor | None = None,
-        cache_v: torch.Tensor | None = None,
-        cache_conv: torch.Tensor | None = None,
-        cache_len: torch.Tensor | None = None,
-    ):
+    def forward(self, x: torch.Tensor, cache_k: torch.Tensor | None = None, cache_v: torch.Tensor | None = None, cache_conv: torch.Tensor | None = None, cache_len: torch.Tensor | None = None):
         b, t, d = x.shape
         x = x + 0.5 * self._ff(x, self.ff1_n, self.ff1_1, self.ff1_2)
         qkv = self.qkv(self.attn_n(x)).view(b, t, 3, self.n_heads, self.head_dim).permute(2, 0, 3, 1, 4)
@@ -147,9 +134,13 @@ class _CausalFastConformerBlock(nn.Module):
 class ShobdoEarFC22(nn.Module):
     """22.48M Cache-Aware Streaming FastConformer with Self-Conditioned Intermediate CTC."""
 
-    def __init__(self, config: EarConfig = EarConfig()):
+    def __init__(self, config: EarConfig = EarConfig(), sc_ctc_layers: tuple[int, ...] | None = None):
         super().__init__()
         self.config = config
+        layers = tuple(int(i) for i in (config.sc_ctc_layers if sc_ctc_layers is None else sc_ctc_layers))
+        if any(i < 1 or i >= config.num_layers for i in layers):
+            raise ValueError(f"sc_ctc_layers={layers} must satisfy 1 <= layer < {config.num_layers}")
+        self.sc_ctc_layers = layers
         self.subsampling = _CausalSubsampling8x(config.n_mels, config.d_model)
         self.blocks = nn.ModuleList([_CausalFastConformerBlock(config) for _ in range(config.num_layers)])
         self.final_norm = _RMSNorm(config.d_model)
@@ -160,16 +151,10 @@ class ShobdoEarFC22(nn.Module):
         self.sc_backproj.weight.data.mul_(0.1)
 
     def forward(
-        self,
-        mel: torch.Tensor,
-        cache_k: torch.Tensor | None = None,
-        cache_v: torch.Tensor | None = None,
-        cache_conv: torch.Tensor | None = None,
-        cache_len: torch.Tensor | None = None,
-        cache_s1: torch.Tensor | None = None,
-        cache_s2: torch.Tensor | None = None,
-        cache_s3: torch.Tensor | None = None,
-        return_inter: bool = False,
+        self, mel: torch.Tensor, cache_k: torch.Tensor | None = None, cache_v: torch.Tensor | None = None,
+        cache_conv: torch.Tensor | None = None, cache_len: torch.Tensor | None = None,
+        cache_s1: torch.Tensor | None = None, cache_s2: torch.Tensor | None = None,
+        cache_s3: torch.Tensor | None = None, return_inter: bool = False,
     ):
         has_stem_cache = cache_s1 is not None and cache_s2 is not None and cache_s3 is not None
         if has_stem_cache:
@@ -185,7 +170,7 @@ class ShobdoEarFC22(nn.Module):
             x, nk, nv, nc = blk(x, ck, cv, cc, cache_len)
             if nk is not None:
                 nk_list.append(nk); nv_list.append(nv); nc_list.append(nc)
-            if (idx + 1) in self.config.sc_ctc_layers:
+            if (idx + 1) in self.sc_ctc_layers:
                 logits_i = self.ctc_head(self.final_norm(x)).float()
                 probs_i = torch.softmax(logits_i, dim=-1).to(x.dtype)
                 x = x + self.sc_backproj(probs_i)

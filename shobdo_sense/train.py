@@ -14,13 +14,16 @@ import time
 
 from shobdo_sense.dataset import (
     LengthBucketBatchSampler,
+    RollingTailBuffer,
     SenseDataset,
     StreamingJsonlSenseDataset,
     _DIALECT_BN_W,
     _DIALECT_GLOSS_W,
     _DIALECT_REG_SYMS,
     _DIALECT_REG_W,
+    apply_src_char_drop,
     collate_sense,
+    eval_vashantor_val,
     export_tokenizer_json,
     train_tokenizer,
 )
@@ -53,10 +56,10 @@ except ImportError:
 try:
     import torch
     import torch.nn.functional as F
-    from torch.utils.data import DataLoader
+    from torch.utils.data import DataLoader, Subset
     from shobdo_sense.model import SenseConfig, ShobdoSenseModel
 except ImportError:
-    torch = F = DataLoader = SenseConfig = ShobdoSenseModel = None
+    torch = F = DataLoader = Subset = SenseConfig = ShobdoSenseModel = None
 
 
 def _atomic_save(payload: dict, target: Path) -> None:
@@ -89,7 +92,9 @@ def main() -> None:
         ("--warmup", dict(type=int, default=800)), ("--enc-layers", dict(type=int, default=3)),
         ("--enc-loops", dict(type=int, default=4)), ("--enc-d-ff", dict(type=int, default=1536)),
         ("--rdrop-alpha", dict(type=float, default=0.0, help="R-Drop KL consistency weight (e.g. 0.4)")),
-        ("--swa-points", dict(type=int, default=3, choices=(3, 5))),
+        ("--label-smoothing", dict(type=float, default=0.05, help="Token cross-entropy label smoothing")),
+        ("--src-char-drop", dict(type=float, default=0.0, help="Character dropout on <dialect>/<bn> source tokens")),
+        ("--swa-points", dict(type=int, default=3, choices=(3, 4, 5, 6))),
         ("--eval-scale", dict(type=int, default=1, help="Multiplier for test evaluation sample sizes")),
         ("--run-ablations", dict(action="store_true", help="Also run Beam-4, Loop-Depth, and INT8 vs FP32 audit")),
         ("--resume-from", dict(type=Path, default=None, help="Warm-start or full-resume checkpoint .pt")),
@@ -99,7 +104,7 @@ def main() -> None:
         ("--deadline-file", dict(type=Path, default=None, help="JSON file holding epoch deadline timestamp")),
         ("--stop-file", dict(type=Path, default=None, help="Presence triggers clean atomic save and exit")),
         ("--max-minutes", dict(type=float, default=0.0, help="Hard wall-clock cap in minutes (0 = disabled)")),
-        ("--v2-preset", dict(choices=("none", "pure_int8", "q4"), default="none", help="Sense v2.0 10-mode Loop-2 preset")),
+        ("--v2-preset", dict(choices=("none", "pure_int8", "q4", "pure_int8_v23"), default="none", help="Sense v2.0/v2.3 10-mode Loop-2 preset")),
         ("--region-loss-weight", dict(type=float, default=0.35, help="Class-balanced Focal Loss weight on Loop-2 region_head")),
         ("--skip-final-eval", dict(action="store_true", help="Skip end-of-stage test benchmark & ONNX export (saves ~15 min in Stage 1)")),
         ("--seed", dict(type=int, default=20261205)),
@@ -133,7 +138,7 @@ def main() -> None:
             shutil.copy2(args.tokenizer, tok_dst)
         sp_path = tok_dst
     else:
-        sp_path = train_tokenizer(args.data_dir / "train.jsonl", args.output / "tok", vocab_size=8192)
+        sp_path = train_tokenizer(args.data_dir / "train.jsonl", args.output / "tok", vocab_size=8192, exclude_g2p_from_spm=(args.v2_preset == "pure_int8_v23"))
     sp = spm.SentencePieceProcessor(model_file=str(sp_path))
 
     resumed_ckpt = None
@@ -158,6 +163,8 @@ def main() -> None:
     schema_ver = 2 if cfg.src_vocab_size >= 197 else 1
     val_ds = SenseDataset(args.data_dir / "validation.jsonl", sp, cfg.max_src_len, cfg.max_tgt_len, schema=schema_ver)
     val_loader = DataLoader(val_ds, batch_sampler=LengthBucketBatchSampler(val_ds.rows, args.batch_size, args.seed, False), num_workers=0, pin_memory=True, collate_fn=collate_sense)
+    vash_idx = [i for i, r in enumerate(val_ds.rows) if r.get("mode") == "<dialect>" and r.get("source") == "vashantor_bn"] or [i for i, r in enumerate(val_ds.rows) if r.get("mode") == "<dialect>"]
+    vash_val_loader = DataLoader(Subset(val_ds, vash_idx), batch_size=args.batch_size, shuffle=False, num_workers=0, pin_memory=True, collate_fn=collate_sense) if vash_idx else None
     if args.streaming:
         train_ds = StreamingJsonlSenseDataset(args.data_dir / "train.jsonl", sp, cfg.max_src_len, cfg.max_tgt_len, schema=schema_ver)
         train_loader = DataLoader(train_ds, batch_size=args.batch_size, num_workers=0, pin_memory=True, collate_fn=collate_sense)
@@ -167,42 +174,59 @@ def main() -> None:
 
     enc_params = list(model.encoder.parameters()); enc_ids = {id(p) for p in enc_params}
     optimizer = torch.optim.AdamW([{"params": enc_params, "lr": args.lr}, {"params": [p for p in model.parameters() if id(p) not in enc_ids], "lr": args.lr * 0.65}], weight_decay=0.01, betas=(0.9, 0.98))
-    step = 0
-    best_val = float("inf")
+    step, best_val, best_vash_val, best_vash_reg_acc = 0, float("inf"), float("inf"), None
     if resumed_ckpt is not None and "optimizer" in resumed_ckpt and int(resumed_ckpt.get("step", 0)) < args.steps:
         optimizer.load_state_dict(resumed_ckpt["optimizer"])
         if "scaler" in resumed_ckpt and scaler.is_enabled():
             scaler.load_state_dict(resumed_ckpt["scaler"])
         step = int(resumed_ckpt.get("step", 0))
         best_val = float(resumed_ckpt.get("best_val", best_val))
+        best_vash_val = float(resumed_ckpt.get("best_vash_val", best_vash_val))
 
     lr_scale = lambda st: (st + 1) / max(args.warmup, 1) if st < args.warmup else 0.06 + 0.94 * 0.5 * (1.0 + math.cos(math.pi * min(1.0, (st - args.warmup) / max(args.steps - args.warmup, 1))))
-    tail_paths, train_curve = [], []
-    tail_points, swa_weights = (
-        ({int(args.steps * q) for q in (0.80, 0.85, 0.90, 0.95)} | {args.steps}, (0.12, 0.16, 0.20, 0.24, 0.28))
-        if args.swa_points == 5
-        else ({int(args.steps * 0.85), int(args.steps * 0.93), args.steps}, (0.25, 0.35, 0.40))
-    )
+    tail_buf, train_curve = RollingTailBuffer(swa_dir, max_keep=args.swa_points, total_steps=args.steps), []
     micro = 0; running_loss = 0.0; use_amp = device.type == "cuda" and amp_dtype is not None
     model.train(); optimizer.zero_grad(set_to_none=True)
 
     def _save_state(tag: str = "last.pt") -> None:
         _atomic_save({
-            "config": cfg.to_dict(), "step": step, "best_val": best_val,
+            "config": cfg.to_dict(), "step": step, "best_val": best_val, "best_vash_val": best_vash_val,
             "model": {k: v.cpu() for k, v in model.state_dict().items()},
-            "optimizer": optimizer.state_dict(), "scaler": scaler.state_dict(),
-            "rng_torch": torch.get_rng_state(),
+            "optimizer": optimizer.state_dict(), "scaler": scaler.state_dict(), "rng_torch": torch.get_rng_state(),
         }, args.output / tag)
 
-    reg_cls_w = torch.tensor([1.0, 1.15, 1.0, 1.5, 1.5], device=device)
+    def _run_eval() -> None:
+        nonlocal best_val, best_vash_val, best_vash_reg_acc
+        vl = eval_val_loss(model, val_loader, device, amp_dtype)
+        if train_curve and train_curve[-1]["step"] == step:
+            entry = train_curve[-1]
+        else:
+            entry = {"step": step, "elapsed_s": round(time.time() - t0, 1)}; train_curve.append(entry)
+        entry["val_nll"] = round(vl, 4)
+        if math.isfinite(vl) and vl < best_val:
+            best_val = vl
+            _atomic_save({"config": cfg.to_dict(), "step": step, "val_nll": vl, "model": {k: v.cpu() for k, v in model.state_dict().items()}}, args.output / "best.pt")
+        if vash_val_loader is not None:
+            vn, vr = eval_vashantor_val(model, vash_val_loader, device, amp_dtype)
+            entry["vashantor_val_nll"] = round(vn, 4)
+            if vr is not None:
+                entry["vashantor_val_reg_acc"] = round(vr, 2)
+            if math.isfinite(vn) and vn < best_vash_val:
+                best_vash_val, best_vash_reg_acc = vn, vr
+                _atomic_save({"config": cfg.to_dict(), "step": step, "val_nll": vl, "vashantor_val_nll": vn, "vashantor_val_reg_acc": vr, "model": {k: v.cpu() for k, v in model.state_dict().items()}}, args.output / "best_vashantor.pt")
+            print(f"[eval step {step}] val_nll={vl:.4f} vash_nll={vn:.4f} vash_reg_acc={vr if vr is not None else -1:.2f}%", flush=True)
+
+    reg_cls_w = torch.tensor([1.0, 1.2, 1.0, 1.6, 2.4], device=device)
     bad_steps = 0
     while step < args.steps and not stop_requested["flag"]:
         for batch in train_loader:
             micro += 1
             s_ids, s_feats, s_mask, d_in, labels, tok_w = (batch[k].to(device, non_blocking=True) for k in ("src_ids", "src_feats", "src_mask", "dec_in", "labels", "tok_w"))
+            if args.src_char_drop > 0.0:
+                s_ids, s_feats = apply_src_char_drop(s_ids, s_feats, s_mask, args.src_char_drop)
             reg_y = batch["region_id"].to(device, non_blocking=True)
             valid_n, tok_w_f = (labels != -100).sum().clamp_min(1), tok_w.reshape(-1)
-            ce = lambda lg: (F.cross_entropy(lg.reshape(-1, lg.size(-1)), labels.reshape(-1), ignore_index=-100, label_smoothing=0.05, reduction="none") * tok_w_f).sum() / valid_n
+            ce = lambda lg: (F.cross_entropy(lg.reshape(-1, lg.size(-1)), labels.reshape(-1), ignore_index=-100, label_smoothing=args.label_smoothing, reduction="none") * tok_w_f).sum() / valid_n
             with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=use_amp):
                 reg_loss = 0.0
                 if args.rdrop_alpha > 0.0 and step >= args.warmup:
@@ -254,16 +278,9 @@ def main() -> None:
                     train_curve.append({"step": step, "train_loss": round(avg_tr, 4), "lr": round(optimizer.param_groups[0]["lr"], 7), "elapsed_s": round(now - t0, 1)})
                 print(f"[step {step}/{args.steps}] train_loss={avg_tr:.4f} lr={optimizer.param_groups[0]['lr']:.2e} elapsed={now - t0:.0f}s", flush=True)
             if step % 1000 == 0 or step == args.steps:
-                vl = eval_val_loss(model, val_loader, device, amp_dtype)
-                if train_curve and train_curve[-1]["step"] == step: train_curve[-1]["val_nll"] = round(vl, 4)
-                else: train_curve.append({"step": step, "val_nll": round(vl, 4), "elapsed_s": round(now - t0, 1)})
-                if math.isfinite(vl) and vl < best_val:
-                    best_val = vl
-                    _atomic_save({"config": cfg.to_dict(), "step": step, "val_nll": vl, "model": {k: v.cpu() for k, v in model.state_dict().items()}}, args.output / "best.pt")
-            if step in tail_points:
-                tp = swa_dir / f"tail_{step:06d}.pt"
-                _atomic_save({"step": step, "model": {k: v.detach().cpu() for k, v in model.state_dict().items()}}, tp)
-                tail_paths.append(tp)
+                _run_eval()
+            if tail_buf.should_save(step, args.steps):
+                tail_buf.record(step, lambda tp: _atomic_save({"step": step, "model": {k: v.detach().cpu() for k, v in model.state_dict().items()}}, tp))
             hit_deadline = now >= _deadline_ts(args.deadline_file, t0, args.max_minutes or None)
             hit_stop = args.stop_file is not None and args.stop_file.exists()
             if (now - last_save_t >= args.save_every_seconds) or stop_requested["flag"] or hit_deadline or hit_stop:
@@ -271,6 +288,10 @@ def main() -> None:
                 if stop_requested["flag"] or hit_stop:
                     print(f"Graceful checkpoint exit at step {step}", flush=True); return
                 if hit_deadline:
+                    if tail_buf.should_save(step, args.steps, force=True):
+                        tail_buf.record(step, lambda tp: _atomic_save({"step": step, "model": {k: v.detach().cpu() for k, v in model.state_dict().items()}}, tp))
+                    if not (train_curve and train_curve[-1]["step"] == step and "val_nll" in train_curve[-1]):
+                        _run_eval()
                     print(f"Reached max_minutes/deadline at step {step}; proceeding to eval & ONNX export", flush=True)
                     stop_requested["flag"] = True
                     break
@@ -281,9 +302,10 @@ def main() -> None:
         _atomic_save({"config": cfg.to_dict(), "step": step, "val_nll": best_val, "model": {k: v.cpu() for k, v in model.state_dict().items()}}, args.output / "best.pt")
 
     soup_val = None
-    if len(tail_paths) == len(swa_weights):
-        loaded = [torch.load(tp, map_location="cpu", weights_only=True)["model"] for tp in tail_paths]
-        soup = {k: sum(w * ck[k].float() for w, ck in zip(swa_weights, loaded)).to(loaded[0][k].dtype) for k in loaded[0]}
+    if len(tail_buf.paths) >= 2:
+        swa_w = RollingTailBuffer.swa_weights(len(tail_buf.paths))
+        loaded = [torch.load(tp, map_location="cpu", weights_only=True)["model"] for tp in tail_buf.paths]
+        soup = {k: sum(w * ck[k].float() for w, ck in zip(swa_w, loaded)).to(loaded[0][k].dtype) for k in loaded[0]}
         model.load_state_dict(soup); soup_val = eval_val_loss(model, val_loader, device, amp_dtype)
         if soup_val <= best_val + 0.01:
             _atomic_save({"config": cfg.to_dict(), "step": step, "val_nll": soup_val, "model": soup}, args.output / "final_soup.pt")
@@ -300,8 +322,12 @@ def main() -> None:
         adv = run_advanced_sense_ablations(model, sp, args.data_dir / "test.jsonl", args.output / "export", device) if args.run_ablations else {}
     summary = {
         "params": n_params, "steps": args.steps, "batch_size": args.batch_size, "rdrop_alpha": args.rdrop_alpha,
-        "swa_points": args.swa_points, "config": cfg.to_dict(), "warm_start": warm_info,
+        "label_smoothing": args.label_smoothing, "src_char_drop": args.src_char_drop,
+        "swa_points": args.swa_points, "tail_checkpoints_saved": len(tail_buf.paths),
+        "config": cfg.to_dict(), "warm_start": warm_info,
         "best_val_nll": round(best_val, 4) if math.isfinite(best_val) else None,
+        "best_vashantor_val_nll": round(best_vash_val, 4) if math.isfinite(best_vash_val) else None,
+        "best_vashantor_val_reg_acc": round(best_vash_reg_acc, 2) if best_vash_reg_acc is not None else None,
         "soup_val_nll": round(soup_val, 4) if (soup_val is not None and math.isfinite(soup_val)) else None,
         "elapsed_s": round(time.time() - t0, 1),
         "training_curve": train_curve, "benchmarks": eval_res, "onnx_export": export_meta, **adv,

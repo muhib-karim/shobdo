@@ -446,3 +446,54 @@ test("@shobdo/node: ShobdoHttpClient SSE streaming (senseStream & speechStream) 
   assert.equal(spEvs[0].event, "audio_chunk");
   assert.equal(spEvs[1].data.total_chunks, 1);
 });
+
+test("@shobdo/node: loadEarLmFile auto-decodes gzip KN3 and legacy bigram with bit-exact parity to web/src/kn_lm.js", async () => {
+  const webKnMod = await import(pathToFileURL(path.join(REPO_ROOT, "web/src/kn_lm.js")).href);
+  const kn3Path = path.join(REPO_ROOT, "web/models/shobdo-ear-kn3-lm.json.gz");
+  const biPath = path.join(REPO_ROOT, "web/models/shobdo-ear-lm-v1.json");
+
+  assert.equal(nodePkg.EAR_KN3_LM_ARTIFACT_FILENAME, "shobdo-ear-kn3-lm.json.gz");
+  assert.equal(nodePkg.DEFAULT_KN3_LM_WEIGHT, 0.20);
+  assert.equal(nodePkg.DEFAULT_KN3_WORD_BONUS, 0.15);
+  assert.equal(nodePkg.DEFAULT_CHAR_BACKOFF_WEIGHT, 0.70);
+
+  const nodeKn3 = await nodePkg.loadEarLmFile(kn3Path);
+  const nodeBigram = await nodePkg.loadEarLmFile(biPath);
+  const jsKn3 = await webKnMod.loadEarLmFromBytes(fs.readFileSync(kn3Path));
+
+  assert.ok(nodeKn3 instanceof nodePkg.ModifiedKneserNeyLM);
+  assert.ok(nodeKn3.charLm instanceof nodePkg.Char4GramBackoffLM);
+  assert.ok(nodeBigram instanceof nodePkg.CompactBigramLM);
+  assert.equal(nodeKn3.vocabSize, jsKn3.vocabSize);
+  assert.equal(nodeKn3.bigramCount, jsKn3.bigramCount);
+  assert.equal(nodeKn3.trigramCount, jsKn3.trigramCount);
+  assert.equal(nodeKn3.charNgramCount, jsKn3.charNgramCount);
+  assert.equal(nodeBigram.vocabSize, 5501);
+  assert.equal(nodeBigram.bigramCount, 2571);
+
+  const probes = [
+    "আমি আজ সকালে বাড়ি যাব",
+    "শিক্ষা ও প্রযুক্তির উন্নতির জন্য দেশের প্রতিটি বিদ্যালয়ে নতুন গবেষণাগার স্থাপন করা হবে",
+    "অপরিচিতশব্দ৯৯৯ ফ্লেউর্সবন",
+    "__proto__ constructor toString valueOf hasOwnProperty",
+  ];
+  for (const cw of [0.0, 0.5, 0.7]) {
+    for (const s of probes) {
+      assert.equal(nodeKn3.score(s, true, cw), jsKn3.score(s, true, cw));
+      assert.equal(nodeKn3.score(s, false, cw), jsKn3.score(s, false, cw));
+    }
+  }
+
+  const hyps = [
+    ["এই কাজ কড়া হইছে", -2.10],
+    ["এই কাজ করা হয়েছে", -2.25],
+    ["এই কাজ কোরা হইছে", -2.50],
+    ["__proto__ constructor", -2.60],
+  ];
+  for (const cw of [0.0, 0.5, 0.7]) {
+    assert.deepEqual(
+      nodePkg.rescoreCtcNbestWithKnLm(hyps, nodeKn3, 0.20, 0.15, cw),
+      webKnMod.rescoreCtcNbestWithKnLm(hyps, jsKn3, 0.20, 0.15, cw)
+    );
+  }
+});

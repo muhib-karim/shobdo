@@ -13,10 +13,33 @@ const yieldFrame = () => new Promise((r) =>
     : setTimeout(r, 0)
 );
 
+export const SENSE_ACT_EXIT_LOOP = Object.freeze({
+  "<g2p>": 2,
+  "<roman>": 2,
+  "<norm>": 3,
+  "<fix>": 3,
+  "<register>": 3,
+  "<en>": 3,
+  "<dialect>": 4,
+  "<bn>": 4,
+  "<mix>": 4,
+  "<punct>": 4,
+});
+
+export function getSenseActTelemetry(mode, encLoops = 4) {
+  const loops = Math.max(1, Math.trunc(Number(encLoops) || 4));
+  const target = Object.prototype.hasOwnProperty.call(SENSE_ACT_EXIT_LOOP, mode)
+    ? SENSE_ACT_EXIT_LOOP[mode]
+    : loops;
+  const recommendedExitLoop = Math.min(loops, target);
+  const estimatedFlopsSavedPct = Math.round(Math.max(0, (loops - recommendedExitLoop) / loops) * 1000) / 10;
+  return { encLoops: loops, recommendedExitLoop, estimatedFlopsSavedPct };
+}
+
 export class ShobdoSenseEngine {
   constructor(basePath = "./models") {
     this.basePath = basePath;
-    this.encSession = this.decSession = this.meta = this.tok = this.loading = null;
+    this.encSession = this.decSession = this.meta = this.tok = this.loading = this.lastTelemetry = null;
   }
 
   async ensureLoaded(onProgress) {
@@ -73,6 +96,7 @@ export class ShobdoSenseEngine {
       src_mask: srcMaskTensor,
     });
     const encodeMs = performance.now() - t0;
+    const tDec0 = performance.now();
 
     const nLayers = c.dec_layers, stepLimit = Math.min(maxNewTokens, c.max_tgt_len - 1);
     const padId = c.pad_id ?? 0;
@@ -187,8 +211,21 @@ export class ShobdoSenseEngine {
       generated = finished.length ? finished.reduce((a, b) => (b[0] > a[0] ? b : a))[1] : (seqs[0] || []);
     }
 
+    const decodeMs = performance.now() - tDec0;
     const totalMs = performance.now() - t0, output = decodeSentencePiece(generated, this.tok.pieces);
     if (onToken && generated.length > paintedLen) onToken(output);
-    return { output, tokens: generated.length, encodeMs, totalMs, tokensPerSec: generated.length / Math.max((totalMs - encodeMs) / 1000, 1e-4) };
+    const { encLoops, recommendedExitLoop, estimatedFlopsSavedPct } = getSenseActTelemetry(mode, c.enc_loops ?? 4);
+    this.lastTelemetry = { mode, encLoops, recommendedExitLoop, estimatedFlopsSavedPct, encodeMs, decodeMs };
+    return {
+      output,
+      tokens: generated.length,
+      encodeMs,
+      decodeMs,
+      totalMs,
+      tokensPerSec: generated.length / Math.max(decodeMs / 1000, 1e-4),
+      encLoops,
+      recommendedExitLoop,
+      estimatedFlopsSavedPct,
+    };
   }
 }

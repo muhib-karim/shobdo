@@ -657,3 +657,68 @@ test("@shobdo/web: ShobdoHttpClient SSE streaming (senseStream & speechStream) a
   assert.equal(spEvs.length, 2);
   assert.equal(spEvs[0].event, "audio_chunk");
 });
+
+test("@shobdo/web: ModifiedKneserNeyLM gzip load, Char4GramBackoffLM, and bit-exact parity with web/src/kn_lm.js", async () => {
+  const webKnMod = await import(pathToFileURL(path.join(REPO_ROOT, "web/src/kn_lm.js")).href);
+  const kn3GzBytes = fs.readFileSync(path.join(REPO_ROOT, "web/models/shobdo-ear-kn3-lm.json.gz"));
+  const bigramBytes = fs.readFileSync(path.join(REPO_ROOT, "web/models/shobdo-ear-lm-v1.json"));
+
+  assert.equal(webPkg.EAR_KN3_LM_ARTIFACT_FILENAME, "shobdo-ear-kn3-lm.json.gz");
+  assert.equal(webPkg.DEFAULT_KN3_LM_WEIGHT, 0.20);
+  assert.equal(webPkg.DEFAULT_KN3_WORD_BONUS, 0.15);
+  assert.equal(webPkg.DEFAULT_CHAR_BACKOFF_WEIGHT, 0.70);
+
+  // Auto-detect gzip KN3 (from Uint8Array and ArrayBuffer) and plain JSON bigram
+  const tsKn3 = await webPkg.loadEarLmFromBytes(kn3GzBytes);
+  const tsKn3FromAb = await webPkg.loadEarLmFromBytes(
+    kn3GzBytes.buffer.slice(kn3GzBytes.byteOffset, kn3GzBytes.byteOffset + kn3GzBytes.byteLength)
+  );
+  const jsKn3 = await webKnMod.loadEarLmFromBytes(kn3GzBytes);
+  const tsBigram = await webPkg.loadEarLmFromBytes(bigramBytes);
+
+  assert.ok(tsKn3 instanceof webPkg.ModifiedKneserNeyLM);
+  assert.ok(tsKn3FromAb instanceof webPkg.ModifiedKneserNeyLM);
+  assert.ok(tsKn3.charLm instanceof webPkg.Char4GramBackoffLM);
+  assert.ok(tsBigram instanceof webPkg.CompactBigramLM);
+  assert.equal(tsKn3.vocabSize, jsKn3.vocabSize);
+  assert.equal(tsKn3.bigramCount, jsKn3.bigramCount);
+  assert.equal(tsKn3.trigramCount, jsKn3.trigramCount);
+  assert.equal(tsKn3.charNgramCount, jsKn3.charNgramCount);
+  assert.ok(tsKn3.vocabSize >= 30000);
+  assert.ok(tsKn3.trigramCount >= 30000);
+
+  // Bit-exact scoring parity across cw in {0.0, 0.5, 0.7}, OOV proper nouns, orthography glitches, and prototype keys
+  const probes = [
+    "এই কাজ করা হয়েছে এবং তা থেকে অনেক মানুষ উপকৃত হবে",
+    "বাড\u09bcি এবং গাড\u09bcি করে যায\u09bc",
+    "ফ্লেউর্সবন অপরিচিতনামকরণ চাঁদপুরবাসী",
+    "ক\u09cd\u09cdষ \u09beভুল \u09cdভুল ক\u09be\u09bfর",
+    "constructor toString valueOf hasOwnProperty __proto__",
+  ];
+  for (const cw of [0.0, 0.5, 0.7]) {
+    for (const s of probes) {
+      assert.equal(tsKn3.score(s, true, cw), jsKn3.score(s, true, cw));
+      assert.equal(tsKn3.score(s, false, cw), jsKn3.score(s, false, cw));
+    }
+  }
+  // Valid unseen Bangla word beats malformed double-hasanta CTC glitch under char backoff
+  assert.ok(
+    tsKn3.oovLogProb("ফ্লেউর্সবন", 0.7) > tsKn3.oovLogProb("ক\u09cd\u09cdষ\u09be\u09bf", 0.7),
+    "Char4GramBackoffLM must rank valid OOV above malformed CTC glitch"
+  );
+
+  // N-best rescoring parity across cw values
+  const hyps = [
+    ["এই কাজ কড়া হইছে", -2.10],
+    ["এই কাজ করা হয়েছে", -2.25],
+    ["বাড\u09bcি থেকে যায\u09bc", -1.90],
+    ["বাড়ি থেকে যায়", -1.90],
+    ["constructor __proto__", -2.40],
+  ];
+  for (const cw of [0.0, 0.5, 0.7]) {
+    assert.deepEqual(
+      webPkg.rescoreCtcNbestWithKnLm(hyps, tsKn3, webPkg.DEFAULT_KN3_LM_WEIGHT, webPkg.DEFAULT_KN3_WORD_BONUS, cw),
+      webKnMod.rescoreCtcNbestWithKnLm(hyps, jsKn3, 0.20, 0.15, cw)
+    );
+  }
+});

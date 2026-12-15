@@ -172,6 +172,15 @@
       "notes": "79+h bn-BD 10-district regional speech."
     },
     {
+      "id": "fsicoli/common_voice_17_0",
+      "kind": "dataset",
+      "spdx": "CC0-1.0",
+      "canonical_url": "https://huggingface.co/datasets/fsicoli/common_voice_17_0",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Mozilla Common Voice 17.0 Bengali (bn) CC0-1.0 ungated crowd-mic multi-speaker ASR corpus (29 audio/bn tars + validated/train/other TSVs)."
+    },
+    {
       "id": "zenodo.4526477/SUBESCO",
       "kind": "dataset",
       "spdx": "CC-BY-4.0",

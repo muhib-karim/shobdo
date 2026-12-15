@@ -396,6 +396,94 @@ EXPERIMENTS: dict[str, dict[str, Any]] = {
         },
         "run_ablations": True,
     },
+    "EXP-SENSE-008": {
+        "exp_id": "EXP-SENSE-008",
+        "preset": "exp_sense_008_h100",
+        "track": "sense",
+        "v2_preset": "pure_int8_v23",
+        "description": (
+            "Sense v2.3 Mechanistic-Arch H100/A100 Frontier (pure_int8_v23: Flash SDPA + Attention-Pooled "
+            "Loop-2 Region Head + Loop-2->Loop-3/4 Conditioning + Learned Loop Gate): Full R-Drop BOTH stages "
+            "(0.30->0.35), label_smoothing 0.05->0.02, src_char_drop=0.04 on <dialect>/<bn>, raw Vashantor "
+            "capped at 5/2 & 4/2 + 12k deterministic same-region 2-sentence Vashantor concats, balanced Stage-2 "
+            "(35% Vashantor / 35% Core Real / 30% 10-mode Aux), S1=28k (145m) -> S2=5k (40m) with rolling "
+            "Tail SWA k=5 & best_vashantor.pt guard"
+        ),
+        "vash_region_upsample_cap": {
+            "Sylhet": (5, 2),
+            "Chittagong": (5, 2),
+            "Noakhali": (5, 2),
+            "Barishal": (4, 2),
+            "Mymensingh": (4, 2),
+        },
+        "vash_concat2_count": 12000,
+        "region_extra_upsample": {},
+        "dialect_noisy_aug_copies": {},
+        "ear_mine_limit": 3000,
+        "ear_fix_upsample": 2,
+        "banglaasr_mine_limit": 0,
+        "banglagec_train_cap": 30000,
+        "banglapr_train_cap": 30000,
+        "banglapr_fix_cap": 7000,
+        "ocr_fix_train_cap": 6000,
+        "norm_train_cap": 18000,
+        "batch_size_h100": 64,
+        "grad_accum_h100": 1,
+        "batch_size_a100": 32,
+        "grad_accum_a100": 2,
+        "batch_size_l4": 16,
+        "grad_accum_l4": 4,
+        "batch_size_t4": 16,
+        "grad_accum_t4": 4,
+        "precision": "bf16",
+        "warm_lr": 2.0e-4,
+        "cold_lr": 6.0e-4,
+        "polish_lr": 9.0e-5,
+        "warm_warmup": 500,
+        "cold_warmup": 1000,
+        "polish_warmup": 200,
+        "warm_steps_l4": 20000,
+        "warm_steps_a100": 28000,
+        "cold_steps_l4": 20000,
+        "cold_steps_a100": 28000,
+        "polish_steps": 5000,
+        "stage1_rdrop_alpha": 0.30,
+        "rdrop_alpha": 0.35,
+        "stage1_label_smoothing": 0.05,
+        "stage2_label_smoothing": 0.02,
+        "stage1_src_char_drop": 0.04,
+        "stage2_src_char_drop": 0.04,
+        "region_loss_weight": 0.50,
+        "polish_region_loss_weight": 0.60,
+        "swa_points": 6,
+        "tail_swa_k": 5,
+        "vashantor_val_guard": True,
+        "max_vashantor_val_regression_pp": 0.0,
+        "eval_max_steps": 160,
+        "max_minutes": 185.0,
+        "polish_max_minutes": 40.0,
+        "polish_extra_dialect_cap": 4000,
+        "polish_max_rows": 80000,
+        "polish_real_dominant": True,
+        "polish_vashantor_max_share": 0.35,
+        "polish_core_real_target_share": 0.35,
+        "polish_aux_target_share": 0.30,
+        "polish_aux_caps": {
+            "banglapr": 3500,
+            "banglagec": 3000,
+            "real_ear_onnx": 3000,
+            "shobdo_norm_v21": 2800,
+            "register": 2600,
+            "banglatlit_roman": 2200,
+            "phonology_v2_g2p": 2000,
+            "vashantor_en": 1800,
+            "banglapr_fix": 1000,
+            "ocr_fix_synth": 800,
+            "fix_asr": 700,
+            "fix_identity": 600,
+        },
+        "run_ablations": True,
+    },
 }
 
 SENSE_PRESETS: dict[str, str] = {
@@ -406,6 +494,7 @@ SENSE_PRESETS: dict[str, str] = {
     "exp_sense_005_a100": "EXP-SENSE-005",
     "exp_sense_006_a100": "EXP-SENSE-006",
     "exp_sense_007_a100": "EXP-SENSE-007",
+    "exp_sense_008_h100": "EXP-SENSE-008",
 }
 
 REAL_CORE_POLISH_SOURCES: frozenset[str] = frozenset({
@@ -413,6 +502,8 @@ REAL_CORE_POLISH_SOURCES: frozenset[str] = frozenset({
     "vashantor_bn_up",
     "vashantor_bl",
     "vashantor_bl_up",
+    "vashantor_bn_concat2",
+    "vashantor_bl_concat2",
     "vashantor_bn_v21_boost",
     "vashantor_bl_v21_boost",
     "vashantor_std_bn",
@@ -489,12 +580,17 @@ def resolve_exp_id(
 
 
 def resolve_sense_batch_config(exp_cfg: Mapping[str, Any], gpu_name: str) -> dict[str, Any]:
-    """Resolve GPU-appropriate batch_size, grad_accum, and precision (bf16 on A100/H100/L4)."""
+    """Resolve GPU-appropriate batch_size, grad_accum, and precision (bf16 on H100/A100/L4)."""
     g = str(gpu_name or "").upper()
-    is_a100 = ("A100" in g) or ("H100" in g)
+    is_h100 = "H100" in g
+    is_a100 = "A100" in g
     is_l4 = "L4" in g
     is_cpu = (not g) or (g == "CPU")
-    if is_a100:
+    if is_h100:
+        bsz = int(exp_cfg.get("batch_size_h100", exp_cfg.get("batch_size_a100", 32)))
+        gacc = int(exp_cfg.get("grad_accum_h100", exp_cfg.get("grad_accum_a100", 2)))
+        prec = str(exp_cfg.get("precision", "bf16"))
+    elif is_a100:
         bsz = int(exp_cfg.get("batch_size_a100", 32))
         gacc = int(exp_cfg.get("grad_accum_a100", 2))
         prec = str(exp_cfg.get("precision", "bf16"))
@@ -516,7 +612,7 @@ def resolve_sense_batch_config(exp_cfg: Mapping[str, Any], gpu_name: str) -> dic
         "grad_accum": gacc,
         "effective_batch_size": bsz * gacc,
         "precision": prec,
-        "bf16_capable": bool(is_a100 or is_l4),
+        "bf16_capable": bool(is_h100 or is_a100 or is_l4),
     }
 
 
@@ -535,19 +631,22 @@ def resolve_sense_stage_schedule(
     if warm_start:
         s1_steps = int(exp_cfg["warm_steps_a100"] if is_a100 else exp_cfg["warm_steps_l4"])
         s1_lr = float(exp_cfg["warm_lr"])
-        s1_warmup = 250
+        s1_warmup = int(exp_cfg.get("warm_warmup", 250))
     else:
         s1_steps = int(exp_cfg["cold_steps_a100"] if is_a100 else exp_cfg["cold_steps_l4"])
         s1_lr = float(exp_cfg["cold_lr"])
-        s1_warmup = 600
+        s1_warmup = int(exp_cfg.get("cold_warmup", 600))
     swa_cli = int(exp_cfg.get("swa_points", 5))
-    if swa_cli not in (3, 5):
-        swa_cli = 5
+    if swa_cli not in (3, 4, 5, 6):
+        raise ValueError(f"Unsupported swa_points={swa_cli}; expected one of (3, 4, 5, 6)")
     tail_swa_k = int(exp_cfg.get("tail_swa_k", swa_cli))
     eval_max_steps = max(32, min(384, int(exp_cfg.get("eval_max_steps", 160))))
+    s1_reg_w = float(exp_cfg["region_loss_weight"])
+    s2_reg_w = float(exp_cfg.get("polish_region_loss_weight", min(0.75, s1_reg_w + 0.05)))
     return {
         "exp_id": str(exp_cfg["exp_id"]),
         "preset": exp_cfg.get("preset"),
+        "v2_preset": str(exp_cfg.get("v2_preset", "pure_int8")),
         "warm_start": bool(warm_start),
         **batch_cfg,
         "max_minutes": round(max_mins, 2),
@@ -557,11 +656,16 @@ def resolve_sense_stage_schedule(
         "stage1_lr": s1_lr,
         "stage1_warmup": s1_warmup,
         "stage1_rdrop_alpha": float(exp_cfg.get("stage1_rdrop_alpha", exp_cfg["rdrop_alpha"])),
+        "stage1_label_smoothing": float(exp_cfg.get("stage1_label_smoothing", 0.05)),
+        "stage1_src_char_drop": float(exp_cfg.get("stage1_src_char_drop", exp_cfg.get("src_char_drop", 0.0))),
         "stage2_steps": int(exp_cfg["polish_steps"]),
         "stage2_lr": float(exp_cfg["polish_lr"]),
-        "stage2_warmup": 150,
+        "stage2_warmup": int(exp_cfg.get("polish_warmup", 150)),
         "stage2_rdrop_alpha": float(exp_cfg["rdrop_alpha"]),
-        "region_loss_weight": float(exp_cfg["region_loss_weight"]),
+        "stage2_label_smoothing": float(exp_cfg.get("stage2_label_smoothing", 0.05)),
+        "stage2_src_char_drop": float(exp_cfg.get("stage2_src_char_drop", exp_cfg.get("src_char_drop", 0.0))),
+        "region_loss_weight": s1_reg_w,
+        "stage2_region_loss_weight": s2_reg_w,
         "swa_points_cli": swa_cli,
         "tail_swa_k": tail_swa_k,
         "vashantor_val_guard": bool(exp_cfg.get("vashantor_val_guard", False)),
@@ -593,14 +697,134 @@ def _polish_aux_bucket(source: str) -> str | None:
     return None
 
 
+def _balanced_bucket_sample(
+    buckets: Mapping[str, list[dict[str, Any]]],
+    target: int,
+    rng: random.Random,
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Water-filling balanced sampler across non-empty buckets so no mode or real family is starved."""
+    non_empty = {k: list(v) for k, v in sorted(buckets.items()) if v}
+    if not non_empty or target <= 0:
+        return [], {}
+    for v in non_empty.values():
+        rng.shuffle(v)
+    total_avail = sum(len(v) for v in non_empty.values())
+    if total_avail <= target:
+        return [r for k in non_empty for r in non_empty[k]], {k: len(non_empty[k]) for k in non_empty}
+
+    alloc = {k: 0 for k in non_empty}
+    rem = int(target)
+    active = list(non_empty)
+    while rem > 0 and active:
+        share = max(1, rem // len(active))
+        next_active: list[str] = []
+        for k in active:
+            if rem <= 0:
+                break
+            room = len(non_empty[k]) - alloc[k]
+            take = min(room, share, rem)
+            alloc[k] += take
+            rem -= take
+            if alloc[k] < len(non_empty[k]):
+                next_active.append(k)
+        active = next_active
+
+    picked = [r for k in non_empty for r in non_empty[k][: alloc[k]]]
+    return picked, {k: alloc[k] for k in non_empty if alloc[k] > 0}
+
+
 def build_stage2_polish_rows(
     train_rows: Sequence[dict[str, Any]],
     exp_cfg: Mapping[str, Any],
     rng: random.Random,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Build Stage-2 polish rows; when `polish_real_dominant` is True, preserve real Vashantor/BanglaTLit dominance."""
+    """Build Stage-2 polish rows; supports balanced 35/35/30 cap (EXP-SENSE-008) and legacy real-dominant mode."""
     pol_extra_cap = int(exp_cfg.get("polish_extra_dialect_cap", 25000))
     pol_max_rows = int(exp_cfg.get("polish_max_rows", 160000))
+
+    if exp_cfg.get("polish_real_dominant") and exp_cfg.get("polish_vashantor_max_share") is not None:
+        max_vash_share = float(exp_cfg["polish_vashantor_max_share"])
+        aux_target_share = float(exp_cfg.get("polish_aux_target_share", 0.30))
+        core_real_target_share = float(exp_cfg.get("polish_core_real_target_share", max(0.0, 1.0 - max_vash_share - aux_target_share)))
+
+        vash_rows: list[dict[str, Any]] = []
+        other_real_buckets: dict[str, list[dict[str, Any]]] = {}
+        aux_buckets: dict[str, list[dict[str, Any]]] = {}
+        for r in train_rows:
+            src = str(r.get("source", ""))
+            if src in REAL_CORE_POLISH_SOURCES:
+                if src.startswith("vashantor_") and r.get("mode") == "<dialect>":
+                    vash_rows.append(r)
+                else:
+                    fam = (
+                        "banglatlit" if src == "banglatlit"
+                        else ("mix" if src.startswith("mix_") else ("aksharantar" if src.startswith("aksharantar_") else "other_real"))
+                    )
+                    other_real_buckets.setdefault(fam, []).append(r)
+                continue
+            bkt = _polish_aux_bucket(src)
+            if bkt is not None:
+                aux_buckets.setdefault(bkt, []).append(r)
+
+        if pol_extra_cap > 0:
+            dia_pool = [
+                r for r in vash_rows
+                if r.get("source") in ("vashantor_bn", "vashantor_bl", "vashantor_bn_concat2", "vashantor_bl_concat2")
+            ]
+            if dia_pool:
+                rng.shuffle(dia_pool)
+                vash_rows.extend(dia_pool[:pol_extra_cap])
+
+        # Prioritize diverse canonical + 2-sentence concat Vashantor rows ahead of raw duplicates
+        vash_diverse = [r for r in vash_rows if not str(r.get("source", "")).endswith("_up")]
+        vash_dups = [r for r in vash_rows if str(r.get("source", "")).endswith("_up")]
+        rng.shuffle(vash_diverse)
+        rng.shuffle(vash_dups)
+        vash_ordered = vash_diverse + vash_dups
+
+        other_real_target = int(round(pol_max_rows * core_real_target_share))
+        final_other_real, other_real_counts = _balanced_bucket_sample(other_real_buckets, other_real_target, rng)
+
+        aux_caps = dict(exp_cfg.get("polish_aux_caps") or {})
+        capped_aux_buckets: dict[str, list[dict[str, Any]]] = {}
+        for bkt in sorted(aux_buckets):
+            rows_b = list(aux_buckets[bkt])
+            rng.shuffle(rows_b)
+            cap = int(aux_caps.get(bkt, len(rows_b)))
+            if cap > 0 and rows_b:
+                capped_aux_buckets[bkt] = rows_b[:cap]
+        aux_target = int(round(pol_max_rows * aux_target_share))
+        if final_other_real and core_real_target_share > 0.0:
+            aux_cap_by_core = int(math.floor(len(final_other_real) * aux_target_share / core_real_target_share + 1e-9))
+            aux_target = min(aux_target, aux_cap_by_core)
+        final_aux, aux_counts = _balanced_bucket_sample(capped_aux_buckets, aux_target, rng)
+
+        non_vash_n = len(final_other_real) + len(final_aux)
+        vash_cap_total = int(math.floor(pol_max_rows * max_vash_share + 1e-9))
+        if non_vash_n > 0:
+            vash_cap_share = int(math.floor(non_vash_n * max_vash_share / max(1e-6, 1.0 - max_vash_share) + 1e-9))
+            vash_limit = min(len(vash_ordered), vash_cap_total, vash_cap_share, max(0, pol_max_rows - non_vash_n))
+        else:
+            vash_limit = min(len(vash_ordered), pol_max_rows)
+        final_vash = vash_ordered[:vash_limit]
+
+        combined = final_vash + final_other_real + final_aux
+        rng.shuffle(combined)
+        total_n = max(1, len(combined))
+        return combined, {
+            "mode": "balanced_35_35_30",
+            "total_rows": len(combined),
+            "real_core_rows": len(final_vash) + len(final_other_real),
+            "vashantor_rows": len(final_vash),
+            "other_real_rows": len(final_other_real),
+            "aux_rows": len(final_aux),
+            "vashantor_share_pct": round(100.0 * len(final_vash) / total_n, 2),
+            "other_real_share_pct": round(100.0 * len(final_other_real) / total_n, 2),
+            "aux_share_pct": round(100.0 * len(final_aux) / total_n, 2),
+            "real_core_share_pct": round(100.0 * (len(final_vash) + len(final_other_real)) / total_n, 2),
+            "other_real_bucket_counts": other_real_counts,
+            "aux_bucket_counts": aux_counts,
+        }
 
     if exp_cfg.get("polish_real_dominant"):
         real_rows: list[dict[str, Any]] = []
@@ -2057,13 +2281,19 @@ def build_sense_v21_corpus(
     from huggingface_hub import hf_hub_download, snapshot_download
     from scripts.antileak_global import DEFAULT_BLOCKLIST, assert_registered_source, assert_zero_leakage, filter_leaked_train_rows
     from shobdo_read.synth import corrupt_bangla_ocr
-    from shobdo_sense.data_builder import build_datasets
+    from shobdo_sense.data_builder import build_datasets, build_vashantor_2sent_concat_rows, cap_vashantor_raw_upsample
     from shobdo_sense.frontend import MODE_BN, MODE_DIALECT, MODE_EN, MODE_FIX, MODE_G2P, MODE_MIX, MODE_NORM, MODE_PUNCT, MODE_REGISTER, MODE_ROMAN, normalize_input
     from shobdo_voice.text import phonemize
 
     base_dir = work_dir / "base_data"
     if not (base_dir / "train.jsonl").is_file():
-        build_datasets(work_dir / "dl_cache", base_dir, seed=seed, skip_indictts=False)
+        build_datasets(
+            work_dir / "dl_cache",
+            base_dir,
+            seed=seed,
+            skip_indictts=False,
+            vash_region_upsample=exp_cfg.get("vash_region_upsample_cap"),
+        )
 
     splits = {
         sp: [json.loads(l) for l in (base_dir / f"{sp}.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
@@ -2071,6 +2301,23 @@ def build_sense_v21_corpus(
     }
     rng = random.Random(seed)
     extra_counts: Counter[str] = Counter()
+    blocklist = REPO_ROOT / "eval" / "frozen_blocklist.json" if (REPO_ROOT / "eval" / "frozen_blocklist.json").is_file() else DEFAULT_BLOCKLIST
+
+    # 0. Sense v2.3 anti-memorization: enforce raw Vashantor upsampling cap & add deterministic same-region 2-sentence concats
+    if exp_cfg.get("vash_region_upsample_cap"):
+        splits["train"], cap_stats = cap_vashantor_raw_upsample(splits["train"], exp_cfg["vash_region_upsample_cap"])
+        extra_counts["vash_raw_capped_after"] = int(cap_stats["after_raw"])
+    if int(exp_cfg.get("vash_concat2_count", 0)) > 0:
+        concat_rows, concat_stats = build_vashantor_2sent_concat_rows(
+            splits["train"],
+            target_count=int(exp_cfg["vash_concat2_count"]),
+            seed=seed + 23,
+            heldout_rows=splits["validation"] + splits["test"],
+            blocklist_path=blocklist,
+            verify_zero_leakage=True,
+        )
+        splits["train"].extend(concat_rows)
+        extra_counts["vashantor_concat2_added"] = int(concat_stats["added"])
 
     # 1. Targeted Sylhet / Noakhali / Chittagong dialect upsampling + contrastive noisy augmentation
     splits["train"], dia_counts = boost_dialect_sampling(
@@ -2249,7 +2496,6 @@ def build_sense_v21_corpus(
 
     # 6. Global strict anti-leakage scrub & 0-violation assertion against heldout + frozen_blocklist.json
     heldout = splits["validation"] + splits["test"]
-    blocklist = REPO_ROOT / "eval" / "frozen_blocklist.json" if (REPO_ROOT / "eval" / "frozen_blocklist.json").is_file() else DEFAULT_BLOCKLIST
     splits["train"], scrub_stats = filter_leaked_train_rows(splits["train"], heldout, blocklist_path=blocklist)
     leak_audit = assert_zero_leakage(splits["train"], heldout, blocklist_path=blocklist, audit_path=data_dir / "leakage_audit.json")
 
@@ -2318,7 +2564,7 @@ def build_sense_v21_payload(
 
     return sanitize_json_value({
         "family": "sense_v2",
-        "version": "2.1",
+        "version": "2.3" if exp_cfg.get("v2_preset") == "pure_int8_v23" else "2.1",
         "exp_id": exp_cfg["exp_id"],
         "training_mode": "autoresearch_v21_warmstart" if warm_started_from else "autoresearch_v21_coldstart",
         "warm_started_from": warm_started_from,
@@ -2371,7 +2617,8 @@ def run_sense_dry_run_self_check(args: argparse.Namespace) -> dict[str, Any]:
     if args.max_minutes is not None and args.max_minutes > 0:
         exp_cfg["max_minutes"] = float(args.max_minutes)
 
-    gpu_name = getattr(args, "gpu_name", None) or "NVIDIA A100-SXM4-40GB"
+    gpu_name = getattr(args, "gpu_name", None) or ("NVIDIA H100 80GB HBM3" if exp_id == "EXP-SENSE-008" else "NVIDIA A100-SXM4-40GB")
+    sched_h100 = resolve_sense_stage_schedule(exp_cfg, "NVIDIA H100 80GB HBM3", warm_start=bool(args.warm_start_ckpt))
     sched_a100 = resolve_sense_stage_schedule(exp_cfg, "NVIDIA A100-SXM4-40GB", warm_start=bool(args.warm_start_ckpt))
     sched_l4 = resolve_sense_stage_schedule(exp_cfg, "NVIDIA L4", warm_start=bool(args.warm_start_ckpt))
     sched_active = resolve_sense_stage_schedule(exp_cfg, gpu_name, warm_start=bool(args.warm_start_ckpt))
@@ -2380,18 +2627,39 @@ def run_sense_dry_run_self_check(args: argparse.Namespace) -> dict[str, Any]:
     reg_splits = build_rich_register_splits(rng)
     norm_splits = build_rich_norm_splits(rng, n_train=40, n_val=10, n_test=10)
 
-    # Synthetic Stage-2 real-corpus-dominance check
+    # Synthetic Stage-2 balance check covering all 10 modes
     synth_train: list[dict[str, Any]] = []
     for i in range(60):
         reg = ("Barishal", "Chittagong", "Mymensingh", "Noakhali", "Sylhet")[i % 5]
         synth_train.append({"mode": "<dialect>", "src": f"dia_{i}", "tgt": f"[{reg}] std_{i}", "source": "vashantor_bn", "region": reg})
         synth_train.append({"mode": "<bn>", "src": f"tlit_{i}", "tgt": f"bn_{i}", "source": "banglatlit"})
+        synth_train.append({"mode": "<mix>", "src": f"mix_{i}", "tgt": f"mix_bn_{i}", "source": "mix_inline"})
+        synth_train.append({"mode": "<bn>", "src": f"ak_{i}", "tgt": f"ak_bn_{i}", "source": "aksharantar_word"})
         synth_train.append({"mode": "<fix>", "src": f"gec_{i}", "tgt": f"gec_ok_{i}", "source": "banglagec"})
         synth_train.append({"mode": "<punct>", "src": f"pr_{i}", "tgt": f"pr_ok_{i}", "source": "banglapr"})
         synth_train.append({"mode": "<fix>", "src": f"ocr_{i}", "tgt": f"ocr_ok_{i}", "source": "ocr_fix_synth"})
+        synth_train.append({"mode": "<fix>", "src": f"ear_{i}", "tgt": f"ear_ok_{i}", "source": "real_ear_onnx_fix"})
+        synth_train.append({"mode": "<norm>", "src": f"nrm_{i}", "tgt": f"nrm_ok_{i}", "source": "shobdo_norm_v21_currency"})
+        synth_train.append({"mode": "<register>", "src": f"reg_{i}", "tgt": f"reg_ok_{i}", "source": "register_curated"})
+        synth_train.append({"mode": "<roman>", "src": f"rom_{i}", "tgt": f"rom_ok_{i}", "source": "banglatlit_roman"})
+        synth_train.append({"mode": "<g2p>", "src": f"g2p_{i}", "tgt": f"g2p_ok_{i}", "source": "phonology_v2_g2p"})
+        synth_train.append({"mode": "<en>", "src": f"en_{i}", "tgt": f"en_ok_{i}", "source": "vashantor_en"})
+    concat2_check: dict[str, Any] = {}
+    if int(exp_cfg.get("vash_concat2_count", 0)) > 0:
+        from shobdo_sense.data_builder import build_vashantor_2sent_concat_rows
+        c_rows, c_stats = build_vashantor_2sent_concat_rows(
+            synth_train,
+            target_count=80,
+            seed=args.seed + 23,
+            heldout_rows=[{"mode": "<dialect>", "src": "heldout_only_sentence_xyz", "tgt": "[Sylhet] heldout_std_xyz"}],
+            blocklist_path=None,
+            verify_zero_leakage=True,
+        )
+        synth_train.extend(c_rows)
+        concat2_check = {"added": len(c_rows), "by_region": c_stats["by_region"], "leakage_violations": c_stats["leakage_violations"]}
     _, polish_comp = build_stage2_polish_rows(synth_train, exp_cfg, random.Random(args.seed))
 
-    # Tail SWA k=4 + Strict Vashantor validation guard check (both promotion and fallback)
+    # Tail SWA + Strict Vashantor validation guard check (both promotion and fallback)
     dummy_tails = [Path(f"tail_{s:06d}.pt") for s in (2800, 2975, 3150, 3325, 3500)]
     tail_weights = select_tail_swa_checkpoints(dummy_tails, k=int(exp_cfg.get("tail_swa_k", 4)))
     guard_promote = select_vashantor_guarded_candidate(
@@ -2418,6 +2686,7 @@ def run_sense_dry_run_self_check(args: argparse.Namespace) -> dict[str, Any]:
         "exp_id": exp_id,
         "preset": exp_cfg.get("preset"),
         "schedule": sched_active,
+        "schedule_h100": sched_h100,
         "schedule_a100": sched_a100,
         "schedule_l4": sched_l4,
         "eval_max_steps": sched_active["eval_max_steps"],
@@ -2427,6 +2696,7 @@ def run_sense_dry_run_self_check(args: argparse.Namespace) -> dict[str, Any]:
             "norm_splits": {k: len(v) for k, v in norm_splits.items()},
             "leakage_violations": 0,
         },
+        "vashantor_concat2_self_check": concat2_check,
         "polish_composition_self_check": polish_comp,
         "tail_swa_self_check": {
             "k": len(tail_weights),
@@ -2491,8 +2761,9 @@ def _evaluate_sense_vashantor_val_guard(
     tail_swa_k: int = 4,
     eval_max_steps: int = 160,
     max_regression_pp: float = 0.0,
+    stage1_vashantor_ckpt: Path | None = None,
 ) -> dict[str, Any]:
-    """Evaluate Stage-1 best, Stage-2 best/soup, and Tail SWA k=4 on held-out validation.jsonl (zero test touch)."""
+    """Evaluate Stage-1 best/best_vashantor, Stage-2 best/best_vashantor/soup, and Tail SWA on validation.jsonl."""
     import sentencepiece as spm
     import torch
     from shobdo_sense.eval import _eval_dialect_rows, _score_pair_list
@@ -2527,7 +2798,14 @@ def _evaluate_sense_vashantor_val_guard(
         torch.save({"config": ref_ck["config"], "step": loaded_states[-1].get("step", 0), "model": soup_sd}, tail_k_path)
 
     cand_paths: list[tuple[str, str, Path]] = [("stage1_best", "stage1", stage1_ckpt)]
-    for cname, fname in (("stage2_best", "best.pt"), ("stage2_final_soup", "final_soup.pt")):
+    s1_vash = stage1_vashantor_ckpt if stage1_vashantor_ckpt is not None else (stage1_ckpt.parent / "best_vashantor.pt")
+    if s1_vash.is_file() and s1_vash.resolve() != stage1_ckpt.resolve():
+        cand_paths.append(("stage1_best_vashantor", "stage1", s1_vash))
+    for cname, fname in (
+        ("stage2_best", "best.pt"),
+        ("stage2_best_vashantor", "best_vashantor.pt"),
+        ("stage2_final_soup", "final_soup.pt"),
+    ):
         cp = run_pol / fname
         if cp.is_file():
             cand_paths.append((cname, "stage2", cp))
@@ -2566,8 +2844,8 @@ def _evaluate_sense_vashantor_val_guard(
     stage1_cer: float | None = None
     for cname, stage, cp in cand_paths:
         v_cer, v_reg, r_cer = _eval_ckpt(cp)
-        if stage == "stage1":
-            stage1_cer = v_cer
+        if stage == "stage1" and math.isfinite(v_cer):
+            stage1_cer = v_cer if stage1_cer is None else min(stage1_cer, v_cer)
         scored.append({
             "name": cname,
             "stage": stage,
@@ -2650,6 +2928,14 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     warm_ckpt, warm_tok = discover_warm_start_ckpt(args.warm_start_ckpt, args.tokenizer, args.bundles_dir, args.uploaded_models_dir)
+    if warm_ckpt is not None and exp_cfg.get("v2_preset") == "pure_int8_v23" and args.warm_start_ckpt is None:
+        try:
+            w_cfg = torch.load(warm_ckpt, map_location="cpu", weights_only=True).get("config") or {}
+        except Exception:
+            w_cfg = {}
+        if not (w_cfg.get("use_region_attn_pool") and w_cfg.get("use_region_cond") and w_cfg.get("use_learned_loop_gate")):
+            print(f"[sense-v21] Ignoring legacy non-v2.3 auto-discovered checkpoint {warm_ckpt} for pure_int8_v23 cold start", flush=True)
+            warm_ckpt, warm_tok = None, None
     stage_sched = resolve_sense_stage_schedule(exp_cfg, gpu_name, warm_start=bool(warm_ckpt is not None and warm_tok is not None))
     bsz, gacc = str(stage_sched["batch_size"]), str(stage_sched["grad_accum"])
     pol_mins = float(stage_sched["stage2_minutes"])
@@ -2666,9 +2952,11 @@ def main(argv: list[str] | None = None) -> int:
     s1_cmd = [
         sys.executable, "-m", "shobdo_sense.train",
         "--data-dir", str(data_dir), "--output", str(run_s1),
-        "--v2-preset", "pure_int8",
+        "--v2-preset", str(stage_sched["v2_preset"]),
         "--batch-size", bsz, "--grad-accum", gacc,
         "--rdrop-alpha", str(stage_sched["stage1_rdrop_alpha"]),
+        "--label-smoothing", str(stage_sched["stage1_label_smoothing"]),
+        "--src-char-drop", str(stage_sched["stage1_src_char_drop"]),
         "--region-loss-weight", str(stage_sched["region_loss_weight"]),
         "--swa-points", str(stage_sched["swa_points_cli"]),
         "--max-minutes", f"{stage1_mins:.1f}",
@@ -2701,12 +2989,14 @@ def main(argv: list[str] | None = None) -> int:
         "--data-dir", str(polish_dir), "--output", str(run_pol),
         "--resume-from", str(s1_weights),
         "--tokenizer", str(run_s1 / "tok" / "shobdo_sense_sp.model"),
-        "--v2-preset", "pure_int8",
+        "--v2-preset", str(stage_sched["v2_preset"]),
         "--steps", str(stage_sched["stage2_steps"]),
         "--batch-size", bsz, "--grad-accum", gacc,
         "--lr", str(stage_sched["stage2_lr"]), "--warmup", str(stage_sched["stage2_warmup"]),
         "--rdrop-alpha", str(stage_sched["stage2_rdrop_alpha"]),
-        "--region-loss-weight", str(min(0.75, float(stage_sched["region_loss_weight"]) + 0.05)),
+        "--label-smoothing", str(stage_sched["stage2_label_smoothing"]),
+        "--src-char-drop", str(stage_sched["stage2_src_char_drop"]),
+        "--region-loss-weight", str(stage_sched["stage2_region_loss_weight"]),
         "--swa-points", str(stage_sched["swa_points_cli"]),
         "--eval-scale", "2",
         "--max-minutes", f"{pol_mins:.1f}",
@@ -2716,7 +3006,7 @@ def main(argv: list[str] | None = None) -> int:
         pol_cmd.append("--run-ablations")
     _run_py(pol_cmd)
 
-    # Load polished checkpoint (or strict Vashantor-guarded Stage-1/Tail-SWA k=4 winner)
+    # Load polished checkpoint (or strict Vashantor-guarded Stage-1/Tail-SWA winner)
     pol_summary = json.loads((run_pol / "sense_summary.json").read_text(encoding="utf-8"))
     default_final_pt = next(p for p in (run_pol / "final_soup.pt", run_pol / "best.pt", run_pol / "last.pt") if p.is_file())
     final_pt = default_final_pt
@@ -2726,6 +3016,7 @@ def main(argv: list[str] | None = None) -> int:
     if stage_sched["vashantor_val_guard"]:
         vashantor_guard_info = _evaluate_sense_vashantor_val_guard(
             stage1_ckpt=s1_best,
+            stage1_vashantor_ckpt=run_s1 / "best_vashantor.pt",
             run_pol=run_pol,
             sp_path=sp_model_path,
             val_jsonl=data_dir / "validation.jsonl",
@@ -2786,8 +3077,12 @@ def main(argv: list[str] | None = None) -> int:
             if i == 0:
                 x = inp = model.encoder.encode_embed(s_ids[:16], s_feats[:16], s_mask[:16])
                 m = s_mask[:16, :, None]
+                reg_bias = None
                 for li in range(cfg.enc_loops):
-                    x = model.encoder.run_loop_step(x, inp, s_mask[:16], li)
+                    x = model.encoder.run_loop_step(x, inp, s_mask[:16], li, reg_bias=reg_bias if li >= 2 else None)
+                    if li == 1 and model.encoder.region_cond is not None and model.encoder.region_head is not None:
+                        rlg = model.encoder._compute_loop2_region(x, s_mask[:16])
+                        reg_bias = (0.25 * model.encoder.region_cond(torch.softmax(rlg, dim=-1)))[:, None, :]
                     loop_reps[li] = ((x * m).sum(dim=1) / m.sum(dim=1).clamp_min(1.0)).cpu().float().numpy().tolist()
 
     loop2_acc = round(100.0 * sum(per_hit.values()) / max(sum(per_tot.values()), 1), 2)

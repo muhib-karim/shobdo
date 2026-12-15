@@ -74,48 +74,23 @@ def export_ear_streaming_onnx(model, out_int8: Path, opset: int = 17) -> dict:
     out_int8.parent.mkdir(parents=True, exist_ok=True)
     sh = c.cache_shapes()
     mel = torch.zeros(1, c.chunk_mel_frames, c.n_mels)
-    ck = torch.zeros(*sh["cache_k"])
-    cv = torch.zeros(*sh["cache_v"])
-    cc = torch.zeros(*sh["cache_conv"])
-    cl = torch.zeros(*sh["cache_len"])
-    cs1 = torch.zeros(*sh["cache_s1"])
-    cs2 = torch.zeros(*sh["cache_s2"])
-    cs3 = torch.zeros(*sh["cache_s3"])
+    ck, cv, cc, cl = (torch.zeros(*sh[k]) for k in ("cache_k", "cache_v", "cache_conv", "cache_len"))
+    cs1, cs2, cs3 = (torch.zeros(*sh[k]) for k in ("cache_s1", "cache_s2", "cache_s3"))
+    in_names = ["mel", "cache_k", "cache_v", "cache_conv", "cache_len", "cache_s1", "cache_s2", "cache_s3"]
+    out_names = ["log_probs", "next_cache_k", "next_cache_v", "next_cache_conv", "next_cache_len", "next_cache_s1", "next_cache_s2", "next_cache_s3"]
 
     with torch.no_grad():
         torch.onnx.export(
-            model,
-            (mel, ck, cv, cc, cl, cs1, cs2, cs3),
-            str(fp32),
-            input_names=["mel", "cache_k", "cache_v", "cache_conv", "cache_len", "cache_s1", "cache_s2", "cache_s3"],
-            output_names=[
-                "log_probs",
-                "next_cache_k",
-                "next_cache_v",
-                "next_cache_conv",
-                "next_cache_len",
-                "next_cache_s1",
-                "next_cache_s2",
-                "next_cache_s3",
-            ],
-            opset_version=opset,
-            do_constant_folding=True,
-            dynamo=False,
+            model, (mel, ck, cv, cc, cl, cs1, cs2, cs3), str(fp32),
+            input_names=in_names, output_names=out_names,
+            opset_version=opset, do_constant_folding=True, dynamo=False,
         )
     _canonicalize_ear_onnx(fp32)
     fp32_g = onnx.load(str(fp32))
-    exclude = [
-        n.name
-        for n in fp32_g.graph.node
-        if n.op_type == "MatMul" and any(k in n.name for k in ("ctc_head", "sc_backproj"))
-    ]
+    exclude = [n.name for n in fp32_g.graph.node if n.op_type == "MatMul" and any(k in n.name for k in ("ctc_head", "sc_backproj"))]
     quantize_dynamic(
-        str(fp32),
-        str(out_int8),
-        weight_type=QuantType.QUInt8,
-        per_channel=True,
-        op_types_to_quantize=["MatMul"],
-        nodes_to_exclude=exclude,
+        str(fp32), str(out_int8), weight_type=QuantType.QUInt8,
+        per_channel=True, op_types_to_quantize=["MatMul"], nodes_to_exclude=exclude,
     )
     _canonicalize_ear_onnx(out_int8)
     fp32.unlink(missing_ok=True)

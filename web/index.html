@@ -140,13 +140,17 @@
           </div>
         </div>
         <div class="studio-panel" id="panel-ear" role="tabpanel" aria-labelledby="tab-ear">
-          <p class="panel-lead">Offline 16 kHz cache-aware streaming Bangla and Banglish ASR (Shobdo Ear v1.3 FC22, 23.31 MB Selective INT8, 10.90% BD / 9.49% IN Beam-8 CER, 9.33 ms/chunk) with optional 259 KB N-Best LM rescoring (lw=0.10, wb=0.20) and 320 ms streaming chunks.</p>
+          <p class="panel-lead">Offline 16 kHz cache-aware streaming Bangla and Banglish ASR (Shobdo Ear v1.3 FC22, 23.31 MB Selective INT8, 10.90% BD / 9.49% IN Beam-8 CER, 9.33 ms/chunk) with optional 889 KB KN3 3-Gram + Char4 LM (lw=0.20, wb=0.15) or 259 KB bigram LM (lw=0.10, wb=0.20) rescoring and 320 ms streaming chunks.</p>
           <div class="controls-row">
             <div class="control-group">
               <label class="slider-wrap" for="ear-lm-toggle">
-                <input id="ear-lm-toggle" type="checkbox" data-lm-url="./models/shobdo-ear-lm-v1.json" data-lm-weight="0.10" data-word-bonus="0.20" />
+                <input id="ear-lm-toggle" type="checkbox" data-lm-url="./models/shobdo-ear-lm-v1.json" data-kn3-url="./models/shobdo-ear-kn3-lm.json.gz" data-lm-weight="0.10" data-word-bonus="0.20" />
                 <span>N-Best LM Rescore (259 KB)</span>
               </label>
+              <select id="ear-lm-model" class="select-control" aria-label="Ear N-Best language model artifact">
+                <option value="kn3" data-lm-url="./models/shobdo-ear-kn3-lm.json.gz" data-lm-weight="0.20" data-word-bonus="0.15" data-char-weight="0.0" selected>KN3 3-Gram + Char4 (889 KB .gz · lw=0.20, wb=0.15)</option>
+                <option value="bigram" data-lm-url="./models/shobdo-ear-lm-v1.json" data-lm-weight="0.10" data-word-bonus="0.20">Compact Bigram v1 (259 KB .json · lw=0.10, wb=0.20)</option>
+              </select>
               <span id="ear-lm-badge" class="ar-badge ar-badge-baseline">LM off (Beam-8 acoustic)</span>
             </div>
           </div>

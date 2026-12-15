@@ -9,6 +9,7 @@ import { traceText, splitUtterances } from "./phonology.js";
 import { normalizeText } from "./normalizer.js";
 import { extractLogMel, resampleFir } from "./ear_frontend.js";
 import { CompactBigramLM, normalizeTranscriptNfc, rescoreCtcBeamHypotheses } from "./ear_lm.js";
+import { ModifiedKneserNeyLM, loadEarLmFromBytes, rescoreCtcNbestWithKnLm } from "./kn_lm.js";
 import { EarONNXEngine } from "./onnx_ear.js";
 import { ReadONNXEngine } from "./onnx_read.js";
 import { validateImageLimits } from "./read_canvas.js";
@@ -130,6 +131,7 @@ export function drawWaveform(canvas, pcm) {
 }
 
 export const EAR_NBEST_LM_DEFAULTS = Object.freeze({ lmWeight: 0.10, wordBonus: 0.20 });
+export const EAR_KN3_LM_DEFAULTS = Object.freeze({ lmWeight: 0.20, wordBonus: 0.15, charBackoffWeight: 0.0 });
 export const REPAIR_GUARD_DEFAULTS = CALIBRATED_DEFAULTS;
 
 const CTC_NEG_INF = -Infinity;
@@ -274,26 +276,66 @@ export async function loadEarLm(lmUrl, fetchFn = globalThis.fetch) {
   if (!resp || !resp.ok) {
     throw new Error(`ERR_EAR_LM_FETCH: Failed to load Ear N-Best LM (${resp?.status || "network"})`);
   }
-  const raw = await resp.json();
-  const lm = CompactBigramLM.fromDict(raw);
-  return { lm, vocabSize: lm.vocabSize, bigramCount: lm.bigramCount };
+  let lm;
+  if (typeof resp.arrayBuffer === "function") {
+    lm = await loadEarLmFromBytes(await resp.arrayBuffer());
+  } else {
+    const raw = await resp.json();
+    lm = raw && (raw.schema_version === 2 || Array.isArray(raw.v))
+      ? ModifiedKneserNeyLM.fromDict(raw)
+      : CompactBigramLM.fromDict(raw);
+  }
+  const isKn3 = lm instanceof ModifiedKneserNeyLM;
+  return {
+    lm,
+    kind: isKn3 ? "kn3" : "bigram",
+    vocabSize: lm.vocabSize,
+    bigramCount: lm.bigramCount,
+    trigramCount: isKn3 ? lm.trigramCount : 0,
+    charNgramCount: isKn3 ? lm.charNgramCount : 0,
+  };
 }
 
 export function rescoreEarNBest(logProbFrames, vocabSize, pieces, lm, opts = {}) {
   const beamSize = Number(opts.beamSize ?? 8);
   const blankId = Number(opts.blankId ?? 0);
-  const lmWeight = Number(opts.lmWeight ?? EAR_NBEST_LM_DEFAULTS.lmWeight);
-  const wordBonus = Number(opts.wordBonus ?? EAR_NBEST_LM_DEFAULTS.wordBonus);
+  const isKn3 = lm instanceof ModifiedKneserNeyLM;
+  const defaults = isKn3 ? EAR_KN3_LM_DEFAULTS : EAR_NBEST_LM_DEFAULTS;
+  const lmWeight = Number(opts.lmWeight ?? defaults.lmWeight);
+  const wordBonus = Number(opts.wordBonus ?? defaults.wordBonus);
+  const charBackoffWeight = Number(opts.charBackoffWeight ?? EAR_KN3_LM_DEFAULTS.charBackoffWeight);
   const nbest = extractCtcNBestHypotheses(logProbFrames, vocabSize, pieces, beamSize, blankId);
   if (!nbest.length) {
-    return { text: "", acousticTop1: "", changed: false, ranked: [], lmWeight: 0.0, wordBonus: 0.0 };
+    return { text: "", acousticTop1: "", changed: false, ranked: [], lmWeight: 0.0, wordBonus: 0.0, lmKind: isKn3 ? "kn3" : (lm ? "bigram" : "none") };
   }
   const acousticTop1 = nbest[0].text;
   const effLw = lm ? lmWeight : 0.0;
   const effWb = lm ? wordBonus : 0.0;
-  const ranked = rescoreCtcBeamHypotheses(nbest, lm || null, effLw, effWb);
+  const ranked = isKn3
+    ? rescoreCtcNbestWithKnLm(nbest, lm, effLw, effWb, charBackoffWeight)
+    : rescoreCtcBeamHypotheses(nbest, lm || null, effLw, effWb);
   const text = ranked.length ? ranked[0].text : acousticTop1;
-  return { text, acousticTop1, changed: text !== acousticTop1, ranked, lmWeight: effLw, wordBonus: effWb };
+  return {
+    text,
+    acousticTop1,
+    changed: text !== acousticTop1,
+    ranked,
+    lmWeight: effLw,
+    wordBonus: effWb,
+    ...(isKn3 ? { charBackoffWeight } : {}),
+    lmKind: isKn3 ? "kn3" : (lm ? "bigram" : "none"),
+  };
+}
+
+export function formatSenseMetrics(res, beamSize = 1) {
+  const encLoops = Number(res.encLoops ?? 4);
+  const recExit = Number(res.recommendedExitLoop ?? encLoops);
+  const savedPct = Number(res.estimatedFlopsSavedPct ?? 0);
+  const decodeMs = Math.round(Number(res.decodeMs ?? Math.max(0, (res.totalMs || 0) - (res.encodeMs || 0))));
+  const actTag = savedPct > 0
+    ? ` · ${encLoops}L enc (ACT exit L${recExit}, -${savedPct}% FLOPs)`
+    : ` · ${encLoops}L enc (ACT full L${recExit}, 0% skip)`;
+  return `${res.tokens} tokens in ${Math.round(res.totalMs)} ms (enc ${Math.round(res.encodeMs)} ms / dec ${decodeMs} ms · ${res.tokensPerSec.toFixed(1)} tok/s${beamSize > 1 ? ` · Beam-${beamSize}` : ""}${actTag})`;
 }
 
 export function classifyGuardDecision(decision) {
@@ -507,7 +549,7 @@ function initStudio() {
       const f = applyOut(res.output, "(empty output)");
       lastSenseBangla = f.speakable; lastSenseCopy = f.main || res.output || "";
       sCopyBtn.hidden = !lastSenseCopy.trim(); sSpeakBtn.hidden = !/[\u0980-\u09ff]/.test(lastSenseBangla);
-      $("sense-metrics").textContent = `${res.tokens} tokens in ${Math.round(res.totalMs)} ms (encode ${Math.round(res.encodeMs)} ms · ${res.tokensPerSec.toFixed(1)} tok/s${currentSenseBeam > 1 ? ` · Beam-${currentSenseBeam}` : ""})`;
+      $("sense-metrics").textContent = formatSenseMetrics(res, currentSenseBeam);
       status.className = "status-line ready"; status.textContent = "Computed locally via split INT8 ONNX WASM";
       refreshCacheStatus();
     });
@@ -561,52 +603,72 @@ function initStudio() {
   pInput.addEventListener("input", () => { syncPairs(); renderPhonologyLab(); });
   $("phono-speak-btn").addEventListener("click", () => { vInput.value = normalizeText(pInput.value); selectTab("voice"); });
 
-  // --- Ear Streaming ASR Workbench (16 kHz FIR + Log-Mel + Ear v1.3 ONNX + Optional 259 KB N-Best LM) ---
+  // --- Ear Streaming ASR Workbench (16 kHz FIR + Log-Mel + Ear v1.3 ONNX + Optional KN3 / Bigram N-Best LM) ---
   const earBtn = $("ear-mic-btn"), earFile = $("ear-file-input"), earStatus = $("ear-status"), earTx = $("ear-transcript"), earMetrics = $("ear-metrics"), earToSense = $("ear-to-sense-btn");
-  const earLmToggle = $("ear-lm-toggle"), earLmBadge = $("ear-lm-badge");
+  const earLmToggle = $("ear-lm-toggle"), earLmModel = $("ear-lm-model"), earLmBadge = $("ear-lm-badge");
   const earGuardBar = $("ear-guard-bar"), earGuardBadge = $("ear-guard-badge"), earGuardReason = $("ear-guard-reason");
   let earStream = null, earAudioCtx = null, earEngine = null, earActive = false, earMicSessionId = 0, earQueue = Promise.resolve();
-  let earLm = null, earLmPromise = null, lastEarConfidence = null, lastEarAudioSec = 0, lastEarFrames = 0;
+  const earLmCache = new Map(), earLmPromises = new Map();
+  let lastEarConfidence = null, lastEarAudioSec = 0, lastEarFrames = 0;
 
-  const getEarLmParams = () => ({
-    lmUrl: earLmToggle?.dataset?.lmUrl || "",
-    lmWeight: Number(earLmToggle?.dataset?.lmWeight ?? EAR_NBEST_LM_DEFAULTS.lmWeight),
-    wordBonus: Number(earLmToggle?.dataset?.wordBonus ?? EAR_NBEST_LM_DEFAULTS.wordBonus),
-  });
+  const getEarLmParams = () => {
+    const sel = earLmModel?.selectedOptions?.[0] || null;
+    const lmUrl = sel?.dataset?.lmUrl || earLmToggle?.dataset?.kn3Url || earLmToggle?.dataset?.lmUrl || "";
+    const isKn3Hint = lmUrl.endsWith(".gz") || sel?.value === "kn3";
+    const def = isKn3Hint ? EAR_KN3_LM_DEFAULTS : EAR_NBEST_LM_DEFAULTS;
+    return {
+      lmUrl,
+      lmWeight: Number(sel?.dataset?.lmWeight ?? earLmToggle?.dataset?.lmWeight ?? def.lmWeight),
+      wordBonus: Number(sel?.dataset?.wordBonus ?? earLmToggle?.dataset?.wordBonus ?? def.wordBonus),
+      charBackoffWeight: Number(sel?.dataset?.charWeight ?? EAR_KN3_LM_DEFAULTS.charBackoffWeight),
+    };
+  };
   function syncEarLmBadge(state, detail = "") {
     if (!earLmBadge) return;
     if (state === "active") {
       earLmBadge.className = "ar-badge ar-badge-keep";
-      earLmBadge.textContent = detail || "LM active (lw=0.10, wb=0.20)";
+      earLmBadge.textContent = detail || "LM active";
     } else if (state === "error") {
       earLmBadge.className = "ar-badge ar-badge-discard";
       earLmBadge.textContent = detail || "LM unavailable (acoustic fallback)";
     } else if (state === "loading") {
       earLmBadge.className = "ar-badge ar-badge-baseline";
-      earLmBadge.textContent = "Loading 259 KB LM...";
+      earLmBadge.textContent = detail || "Loading N-Best LM...";
     } else {
       earLmBadge.className = "ar-badge ar-badge-baseline";
       earLmBadge.textContent = "LM off (Beam-8 acoustic)";
     }
   }
   async function ensureEarLm() {
-    if (earLm) return earLm;
-    if (earLmPromise) return earLmPromise;
-    const { lmUrl, lmWeight, wordBonus } = getEarLmParams();
-    syncEarLmBadge("loading");
-    earLmPromise = loadEarLm(lmUrl)
+    const { lmUrl, lmWeight, wordBonus, charBackoffWeight } = getEarLmParams();
+    const cached = earLmCache.get(lmUrl);
+    if (cached) {
+      const badgeText = cached.kind === "kn3"
+        ? `KN3 active (lw=${lmWeight.toFixed(2)}, wb=${wordBonus.toFixed(2)}, cw=${charBackoffWeight.toFixed(2)} · ${cached.vocabSize} uni / ${cached.bigramCount} bi / ${cached.trigramCount} tri)`
+        : `LM active (lw=${lmWeight.toFixed(2)}, wb=${wordBonus.toFixed(2)} · ${cached.vocabSize} uni / ${cached.bigramCount} bi)`;
+      syncEarLmBadge("active", badgeText);
+      return cached.lm;
+    }
+    if (earLmPromises.has(lmUrl)) return earLmPromises.get(lmUrl);
+    syncEarLmBadge("loading", lmUrl.endsWith(".gz") ? "Loading 889 KB KN3 LM..." : "Loading 259 KB LM...");
+    const p = loadEarLm(lmUrl)
       .then((loaded) => {
-        earLm = loaded.lm;
-        syncEarLmBadge("active", `LM active (lw=${lmWeight.toFixed(2)}, wb=${wordBonus.toFixed(2)} · ${loaded.vocabSize} uni / ${loaded.bigramCount} bi)`);
-        return earLm;
+        earLmCache.set(lmUrl, loaded);
+        earLmPromises.delete(lmUrl);
+        const badgeText = loaded.kind === "kn3"
+          ? `KN3 active (lw=${lmWeight.toFixed(2)}, wb=${wordBonus.toFixed(2)}, cw=${charBackoffWeight.toFixed(2)} · ${loaded.vocabSize} uni / ${loaded.bigramCount} bi / ${loaded.trigramCount} tri)`
+          : `LM active (lw=${lmWeight.toFixed(2)}, wb=${wordBonus.toFixed(2)} · ${loaded.vocabSize} uni / ${loaded.bigramCount} bi)`;
+        syncEarLmBadge("active", badgeText);
+        return loaded.lm;
       })
       .catch((err) => {
-        earLmPromise = null;
+        earLmPromises.delete(lmUrl);
         reportDiagnostic("ear-lm-load", err);
         syncEarLmBadge("error");
         return null;
       });
-    return earLmPromise;
+    earLmPromises.set(lmUrl, p);
+    return p;
   }
   function enqueueEar(fn) {
     const next = earQueue.then(fn);
@@ -632,7 +694,8 @@ function initStudio() {
   async function applyEarDecoding(eng, baseText, elapsedMs, audioSec, frames) {
     let finalText = baseText;
     let lmTag = "";
-    const { lmWeight, wordBonus } = getEarLmParams();
+    let lmKind = "none";
+    const { lmWeight, wordBonus, charBackoffWeight } = getEarLmParams();
     if (earLmToggle?.checked && eng.logProbFrames?.length) {
       const lm = await ensureEarLm();
       if (lm) {
@@ -642,10 +705,14 @@ function initStudio() {
           blankId: eng.meta?.blank_id ?? 0,
           lmWeight,
           wordBonus,
+          charBackoffWeight,
         });
         const lmMs = (performance.now() - tLm).toFixed(1);
         finalText = rescored.text || finalText;
-        lmTag = ` · N-Best LM (lw=${lmWeight.toFixed(2)}, wb=${wordBonus.toFixed(2)}, ${lmMs} ms)`;
+        lmKind = rescored.lmKind;
+        lmTag = lmKind === "kn3"
+          ? ` · KN3 LM (lw=${lmWeight.toFixed(2)}, wb=${wordBonus.toFixed(2)}, cw=${charBackoffWeight.toFixed(2)}, ${lmMs} ms)`
+          : ` · N-Best LM (lw=${lmWeight.toFixed(2)}, wb=${wordBonus.toFixed(2)}, ${lmMs} ms)`;
       }
     }
     lastEarConfidence = estimateEarConfidence(eng.logProbFrames, eng.meta?.blank_id ?? 0);
@@ -657,9 +724,11 @@ function initStudio() {
     earToSense.hidden = !finalText;
     if (earGuardBar) earGuardBar.hidden = true;
     earStatus.className = "status-line ready";
-    earStatus.textContent = lmTag
-      ? "Transcribed locally with Ear v1.3 FC22 INT8 + 259 KB N-Best LM"
-      : "Transcribed locally with Ear v1.3 FC22 INT8 ONNX (Beam-8)";
+    earStatus.textContent = lmKind === "kn3"
+      ? "Transcribed locally with Ear v1.3 FC22 INT8 + 889 KB KN3 3-Gram LM"
+      : (lmTag
+        ? "Transcribed locally with Ear v1.3 FC22 INT8 + 259 KB N-Best LM"
+        : "Transcribed locally with Ear v1.3 FC22 INT8 ONNX (Beam-8)");
   }
   function transcribeAudioBuffer(pcmFloat, sr, { reset = false, sessionId = null } = {}) {
     return enqueueEar(async () => {
@@ -682,27 +751,27 @@ function initStudio() {
       }
     });
   }
-  if (earLmToggle) {
-    earLmToggle.addEventListener("change", async () => {
-      if (earLmToggle.checked) {
-        const lm = await ensureEarLm();
-        if (!lm) {
-          earLmToggle.checked = false;
-          return;
-        }
-      } else {
-        syncEarLmBadge("off");
+  const refreshEarLmDecode = async () => {
+    if (earLmToggle?.checked) {
+      const lm = await ensureEarLm();
+      if (!lm) {
+        earLmToggle.checked = false;
+        return;
       }
-      if (earEngine?.logProbFrames?.length) {
-        const t0 = performance.now();
-        const base = rescoreEarNBest(earEngine.logProbFrames, earEngine.vocabSize, earEngine.pieces, null, {
-          beamSize: earEngine.beamSize,
-          blankId: earEngine.meta?.blank_id ?? 0,
-        }).acousticTop1;
-        await applyEarDecoding(earEngine, base, Math.round(performance.now() - t0), lastEarAudioSec, lastEarFrames);
-      }
-    });
-  }
+    } else {
+      syncEarLmBadge("off");
+    }
+    if (earEngine?.logProbFrames?.length) {
+      const t0 = performance.now();
+      const base = rescoreEarNBest(earEngine.logProbFrames, earEngine.vocabSize, earEngine.pieces, null, {
+        beamSize: earEngine.beamSize,
+        blankId: earEngine.meta?.blank_id ?? 0,
+      }).acousticTop1;
+      await applyEarDecoding(earEngine, base, Math.round(performance.now() - t0), lastEarAudioSec, lastEarFrames);
+    }
+  };
+  if (earLmToggle) earLmToggle.addEventListener("change", refreshEarLmDecode);
+  if (earLmModel) earLmModel.addEventListener("change", () => { if (earLmToggle?.checked) refreshEarLmDecode(); });
   if (earBtn) {
     earBtn.addEventListener("click", async () => {
       if (earActive) {

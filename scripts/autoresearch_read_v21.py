@@ -24,7 +24,8 @@ Extends `scripts/autoresearch_read_v2.py` while preserving the lean `num_global_
 from __future__ import annotations
 
 import argparse
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 import copy
 import gc
 import io
@@ -32,6 +33,7 @@ import json
 import math
 import os
 from pathlib import Path
+import queue
 import random
 import shutil
 import signal
@@ -39,6 +41,7 @@ import statistics
 import subprocess
 import sys
 import tarfile
+import threading
 import time
 from typing import Any
 
@@ -71,6 +74,9 @@ from scripts.autoresearch_read_v2 import (
     DEFAULT_SYN_TRAIN_CAP,
     DEFAULT_TARGET_PAGE_MS,
     DEFAULT_TARGET_TOTAL_MB,
+    MENDELEY_BN_HTRD_DATASET_ID,
+    MENDELEY_BN_HTRD_DOI,
+    MENDELEY_BN_HTRD_LICENSE,
     _atomic_save_pt,
     _border_median_rgb,
     _collate_border_median,
@@ -84,7 +90,13 @@ from scripts.autoresearch_read_v2 import (
     _refresh_batchnorm_stats,
     augment_line_border_median,
     cosine_lr_with_warmup,
+    extract_bn_htrd_lines_from_zip,
     filter_aligned_htrd_pages,
+    normalize_htrd_scrub_text,
+    parse_bn_htrd_xlsx_lines,
+    parse_yolo_line_boxes,
+    scrub_bn_htrd_records,
+    verify_htrd_zero_leakage,
 )
 from shobdo_read.config import ReadConfig
 from shobdo_read.vocab import READ_SYMBOLS
@@ -107,6 +119,12 @@ VERIFIED_READ_CORPORA: tuple[str, ...] = (
     "Reza2kn/bangla-ocr-double-benchmark",
     "google-fonts/bengali-ofl-12",
 )
+VERIFIED_READ_V23_EXTRA_CORPORA: tuple[str, ...] = (
+    "mehedihasanbijoy/BanglaPRCorpus",
+    "nahid-hub/BanglaGEC",
+)
+DEFAULT_MIN_WILD_RIGHT_PAD_PX = 8
+DEFAULT_READ_WORKERS = min(8, os.cpu_count() or 4)
 
 DEFAULT_STAGE1_STEPS = 7500
 DEFAULT_STAGE2_STEPS = 3500
@@ -147,6 +165,9 @@ READ_PRESETS: dict[str, dict[str, Any]] = {
         "revision": READ_REVISION,
         "preset": "exp_read_004",
         "num_global_blocks": DEFAULT_NUM_GLOBAL_BLOCKS,
+        "max_total_mb": DEFAULT_MAX_TOTAL_MB,
+        "dropout": 0.0,
+        "sgm_label_smoothing": 0.0,
         "stage1_steps": DEFAULT_STAGE1_STEPS,
         "stage2_steps": DEFAULT_STAGE2_STEPS,
         "stage3_steps": DEFAULT_STAGE3_STEPS,
@@ -157,13 +178,19 @@ READ_PRESETS: dict[str, dict[str, Any]] = {
         "stage2_wild_prob": DEFAULT_STAGE2_WILD_PROB,
         "stage3_htrd_prob": DEFAULT_STAGE3_HTRD_PROB,
         "stage3_wild_prob": DEFAULT_STAGE3_WILD_PROB,
+        "ema_decay": DEFAULT_EMA_DECAY,
         "swa_top_k": DEFAULT_SWA_TOP_K,
         "batch_size": 32,
         "max_w": 480,
         "syn_train_cap": DEFAULT_SYN_TRAIN_CAP,
         "htrd_line_cap": DEFAULT_HTRD_LINE_CAP,
+        "extra_prose_cap": 0,
+        "use_full_bn_htrd": False,
         "conjunct_boost": 1,
         "wild_enhanced": False,
+        "handwriting_aug": False,
+        "view_consistency_weight": 0.0,
+        "num_workers": 1,
         "max_minutes": 45.0,
         "frontier_printed_cer_pct": DEFAULT_FRONTIER_PRINTED_CER_PCT,
         "target_htrd_cer_pct": DEFAULT_TARGET_HTRD_CER_PCT,
@@ -179,6 +206,9 @@ READ_PRESETS: dict[str, dict[str, Any]] = {
         "revision": "v2.2",
         "preset": "exp_read_005_a100",
         "num_global_blocks": DEFAULT_NUM_GLOBAL_BLOCKS,
+        "max_total_mb": DEFAULT_MAX_TOTAL_MB,
+        "dropout": 0.0,
+        "sgm_label_smoothing": 0.0,
         "stage1_steps": 9500,
         "stage2_steps": 7500,
         "stage3_steps": 5000,
@@ -189,13 +219,19 @@ READ_PRESETS: dict[str, dict[str, Any]] = {
         "stage2_wild_prob": 0.28,
         "stage3_htrd_prob": 0.28,
         "stage3_wild_prob": 0.24,
+        "ema_decay": DEFAULT_EMA_DECAY,
         "swa_top_k": 6,
         "batch_size": 32,
         "max_w": 480,
         "syn_train_cap": 20000,
         "htrd_line_cap": 4500,
+        "extra_prose_cap": 0,
+        "use_full_bn_htrd": False,
         "conjunct_boost": 2,
         "wild_enhanced": True,
+        "handwriting_aug": False,
+        "view_consistency_weight": 0.0,
+        "num_workers": 1,
         "max_minutes": 145.0,
         "frontier_printed_cer_pct": 2.02,
         "target_htrd_cer_pct": 14.0,
@@ -205,6 +241,49 @@ READ_PRESETS: dict[str, dict[str, Any]] = {
             "Read v2.2 A100/L4 Frontier (EXP-READ-005): Lean num_global=2 (6.19MB, <7MB, 0 SGM, 0 ConvInteger) + "
             "Bengali conjunct (hasanta) 2x oversampling + enhanced Wild-Document Camera Aug (JPEG block quant + perspective trapezoid jitter) + "
             "22k-step 3-Stage Cosine Warm-Restart Curriculum (9.5k clean -> 7.5k htrd=0.38/wild=0.28 -> 5.0k joint polish + Tail SWA k=6) inside 145m"
+        ),
+    },
+    "exp_read_006_h100": {
+        "exp_id": "EXP-READ-006",
+        "revision": "v2.3",
+        "preset": "exp_read_006_h100",
+        "num_global_blocks": 3,
+        "max_total_mb": 8.5,
+        "dropout": 0.10,
+        "sgm_label_smoothing": 0.05,
+        "stage1_steps": 14000,
+        "stage2_steps": 12000,
+        "stage3_steps": 8000,
+        "stage1_warmup": 800,
+        "stage2_warmup": 300,
+        "stage3_warmup": 180,
+        "stage2_htrd_prob": 0.40,
+        "stage2_wild_prob": 0.25,
+        "stage3_htrd_prob": 0.32,
+        "stage3_wild_prob": 0.22,
+        "ema_decay": 0.997,
+        "swa_top_k": 8,
+        "batch_size": 64,
+        "max_w": 640,
+        "syn_train_cap": 27007,
+        "htrd_line_cap": 16000,
+        "extra_prose_cap": 40000,
+        "use_full_bn_htrd": True,
+        "conjunct_boost": 2,
+        "wild_enhanced": True,
+        "handwriting_aug": True,
+        "view_consistency_weight": 0.05,
+        "num_workers": DEFAULT_READ_WORKERS,
+        "max_minutes": 145.0,
+        "frontier_printed_cer_pct": 1.87,
+        "target_htrd_cer_pct": 10.0,
+        "target_wild_cer_pct": 3.5,
+        "training_mode": "read_v23_h100_3global_640w_full_htrd_hwaug_vkl_34k_3stage_swa_k8",
+        "description": (
+            "Read v2.3 H100/A100 Frontier (EXP-READ-006): 3-GlobalBlock SVTR-LCNet (~7.01MB <= 8.5MB, 0 SGM, 0 ConvInteger) + "
+            "max_w=640 (T=160) + dropout=0.10 + SGM label_smoothing=0.05 + Full CC-BY-4.0 Mendeley BN-HTRd GT-boxed lines (0 leakage vs 75 Reza2kn pages) + "
+            "uncapped syn_train=27007 + scrubbed BanglaPR/BanglaGEC prose + handwriting elastic/ink/cutout aug + >=8px right margin + "
+            "parallel PIL prefetch + view-consistency CTC KL (0.05) + 34k 3-stage curriculum (14k/12k/8k, bs=64, bf16, EMA 0.997, Tail SWA k=8)"
         ),
     },
 }
@@ -284,14 +363,21 @@ def write_strict_json(path: Path, payload: Mapping[str, Any]) -> None:
     os.replace(tmp, path)
 
 
-def verify_read_v21_provenance(registry_path: Path | None = None) -> dict[str, Any]:
-    """Assert every Read v2.1 training/eval corpus and font pack is clean-room registered."""
+def verify_read_v21_provenance(
+    registry_path: Path | None = None,
+    *,
+    include_v23_extra: bool = False,
+) -> dict[str, Any]:
+    """Assert every Read v2.1/v2.2/v2.3 training/eval corpus and font pack is clean-room registered."""
+    corpora = list(VERIFIED_READ_CORPORA)
+    if include_v23_extra:
+        corpora.extend(VERIFIED_READ_V23_EXTRA_CORPORA)
     entries: dict[str, dict[str, Any]] = {}
     kwargs = {"registry_path": registry_path} if registry_path is not None else {}
-    for cid in VERIFIED_READ_CORPORA:
+    for cid in corpora:
         ent = assert_registered_source(cid, **kwargs)
         entries[cid] = {"spdx": ent["spdx"], "kind": ent["kind"]}
-    return {"verified_corpora": list(VERIFIED_READ_CORPORA), "entries": entries, "ok": True}
+    return {"verified_corpora": corpora, "entries": entries, "ok": True}
 
 
 # ---------------------------------------------------------------------------
@@ -331,6 +417,7 @@ def _apply_wild_aug_pure_grid(
     *,
     severity: str = "train",
     enhanced: bool = False,
+    right_pad_px: int | None = None,
 ) -> tuple[list[list[tuple[int, int, int]]], dict[str, Any]]:
     """Pure-Python reference implementation of Wild-Document Camera Augmentation on RGB pixel grids."""
     h = len(grid)
@@ -345,6 +432,13 @@ def _apply_wild_aug_pure_grid(
     meta: dict[str, Any] = {"backend": "pure_python_grid", "severity": severity}
     if enhanced:
         meta["enhanced"] = True
+
+    eff_rpad = 0 if right_pad_px is None else max(0, int(right_pad_px))
+    if eff_rpad > 0:
+        cur = [row + [bg] * eff_rpad for row in cur]
+        w = len(cur[0])
+        ops.append("right_margin_pad")
+        meta["right_margin_pad_px"] = eff_rpad
 
     # 1. Affine skew / shear with bilinear interpolation
     if stress or rng.random() < 0.75:
@@ -547,18 +641,18 @@ def apply_wild_document_aug(
     severity: str = "train",
     return_meta: bool = False,
     enhanced: bool = False,
+    right_pad_px: int | None = None,
 ) -> Any:
     """Wild-Document Camera Augmentation (affine skew/shear, shadow gradient, defocus, grain, stroke jitter).
 
-    When `enhanced=True` (active in `exp_read_005_a100`), also applies mild perspective trapezoid
-    jitter and JPEG-like 8x8 block quantization while keeping default `enhanced=False` bit-identical
-    to EXP-READ-004.
-
-    Supports both PIL `Image.Image` (via PIL + NumPy fast path) and pure-Python RGB grids
-    `list[list[tuple[int, int, int]]]` so deterministic tests run with zero binary dependencies.
+    Ensures >=8px right-margin border-median padding on PIL images by default (or explicit `right_pad_px`
+    on pure-Python RGB grids) before affine/perspective warps to prevent trailing-period clipping.
+    When `enhanced=True`, also applies mild perspective trapezoid jitter and JPEG-like 8x8 block quantization.
     """
     if isinstance(img, list):
-        out_grid, meta = _apply_wild_aug_pure_grid(img, rng, severity=severity, enhanced=enhanced)
+        out_grid, meta = _apply_wild_aug_pure_grid(
+            img, rng, severity=severity, enhanced=enhanced, right_pad_px=right_pad_px
+        )
         return (out_grid, meta) if return_meta else out_grid
 
     import numpy as np
@@ -571,6 +665,20 @@ def apply_wild_document_aug(
     meta: dict[str, Any] = {"backend": "pil_numpy", "severity": severity}
     if enhanced:
         meta["enhanced"] = True
+
+    # 0. Safe >=8px right-margin border-median padding before geometric warps (stops trailing-period clipping)
+    eff_rpad = (
+        (DEFAULT_MIN_WILD_RIGHT_PAD_PX if stress else rng.randint(DEFAULT_MIN_WILD_RIGHT_PAD_PX, 16))
+        if right_pad_px is None
+        else max(0, int(right_pad_px))
+    )
+    if eff_rpad > 0:
+        w0, h0 = out.size
+        padded = Image.new("RGB", (w0 + eff_rpad, h0), bg)
+        padded.paste(out, (0, 0))
+        out = padded
+        ops.append("right_margin_pad")
+        meta["right_margin_pad_px"] = eff_rpad
 
     # 1. Affine skew / shear + mild perspective tilt
     if stress or rng.random() < 0.75:
@@ -698,6 +806,426 @@ def build_wild_camera_printed_split(
     rng = random.Random(int(seed))
     chosen = list(base_printed_samples)[: max(0, int(n))]
     return [(apply_wild_document_aug(img, rng, severity="eval_stress"), txt) for img, txt in chosen]
+
+
+# ---------------------------------------------------------------------------
+# Handwriting Augmentation (Read v2.3: Elastic Slant/Wave, Stretch, Ink, Cutout)
+# ---------------------------------------------------------------------------
+
+def _apply_handwriting_aug_pure_grid(
+    grid: list[list[tuple[int, int, int]]],
+    rng: random.Random,
+    *,
+    severity: str = "train",
+    right_pad_px: int | None = None,
+) -> tuple[list[list[tuple[int, int, int]]], dict[str, Any]]:
+    """Pure-Python reference implementation of `apply_handwriting_aug` on RGB pixel grids."""
+    h = len(grid)
+    w = len(grid[0]) if h else 0
+    if h == 0 or w == 0:
+        return grid, {"backend": "pure_python_grid", "ops": []}
+
+    stress = severity == "eval_stress"
+    bg = _grid_border_median_rgb(grid)
+    cur = [[(int(c[0]), int(c[1]), int(c[2])) for c in row] for row in grid]
+    ops: list[str] = []
+    meta: dict[str, Any] = {"backend": "pure_python_grid", "severity": severity}
+
+    eff_rpad = (
+        DEFAULT_MIN_WILD_RIGHT_PAD_PX
+        if right_pad_px is None
+        else max(0, int(right_pad_px))
+    )
+    if eff_rpad > 0:
+        cur = [row + [bg] * eff_rpad for row in cur]
+        w = len(cur[0])
+        ops.append("right_margin_pad")
+        meta["right_margin_pad_px"] = eff_rpad
+
+    # 1. Horizontal stretch 0.82-1.18x (bilinear)
+    if stress or rng.random() < 0.70:
+        scale_x = rng.uniform(0.82, 1.18)
+        new_w = max(16, int(round(w * scale_x)))
+        stretched: list[list[tuple[int, int, int]]] = []
+        denom = max(new_w - 1, 1)
+        for y in range(h):
+            row_s: list[tuple[int, int, int]] = []
+            for x in range(new_w):
+                src_x = (x * (w - 1)) / denom
+                ix = min(w - 2, max(0, int(math.floor(src_x)))) if w > 1 else 0
+                fx = src_x - ix if w > 1 else 0.0
+                p0, p1 = cur[y][ix], cur[y][min(w - 1, ix + 1)]
+                row_s.append((
+                    _clamp_u8((1.0 - fx) * p0[0] + fx * p1[0]),
+                    _clamp_u8((1.0 - fx) * p0[1] + fx * p1[1]),
+                    _clamp_u8((1.0 - fx) * p0[2] + fx * p1[2]),
+                ))
+            stretched.append(row_s)
+        cur = stretched
+        w = new_w
+        ops.append("horizontal_stretch")
+        meta["horiz_stretch"] = round(scale_x, 4)
+
+    # 2. Smooth elastic pen-slant & baseline wave
+    if stress or rng.random() < 0.80:
+        slant = rng.uniform(0.08, 0.20) * rng.choice((-1.0, 1.0)) if stress else rng.uniform(-0.22, 0.22)
+        amp_y = rng.uniform(0.035, 0.075) * h
+        freq_x = rng.uniform(0.8, 2.0)
+        phase_y = rng.uniform(0.0, 2.0 * math.pi)
+        amp_x = rng.uniform(0.5, 1.8)
+        phase_x = rng.uniform(0.0, 2.0 * math.pi)
+        cy = (h - 1) * 0.5
+        warped: list[list[tuple[int, int, int]]] = []
+        for y in range(h):
+            dy_c = y - cy
+            dx_row = slant * dy_c + amp_x * math.sin(2.0 * math.pi * y / max(h, 1) + phase_x)
+            row_w: list[tuple[int, int, int]] = []
+            for x in range(w):
+                src_x = x + dx_row
+                src_y = y + amp_y * math.sin(2.0 * math.pi * freq_x * x / max(w, 1) + phase_y)
+                ix, iy = int(math.floor(src_x)), int(math.floor(src_y))
+                if 0 <= ix < w - 1 and 0 <= iy < h - 1:
+                    fx, fy = src_x - ix, src_y - iy
+                    p00, p10 = cur[iy][ix], cur[iy][ix + 1]
+                    p01, p11 = cur[iy + 1][ix], cur[iy + 1][ix + 1]
+                    row_w.append((
+                        _clamp_u8((1 - fx) * (1 - fy) * p00[0] + fx * (1 - fy) * p10[0] + (1 - fx) * fy * p01[0] + fx * fy * p11[0]),
+                        _clamp_u8((1 - fx) * (1 - fy) * p00[1] + fx * (1 - fy) * p10[1] + (1 - fx) * fy * p01[1] + fx * fy * p11[1]),
+                        _clamp_u8((1 - fx) * (1 - fy) * p00[2] + fx * (1 - fy) * p10[2] + (1 - fx) * fy * p01[2] + fx * fy * p11[2]),
+                    ))
+                else:
+                    row_w.append(bg)
+            warped.append(row_w)
+        cur = warped
+        ops.append("elastic_pen_slant_wave")
+        meta["pen_slant"] = round(slant, 4)
+        meta["baseline_wave_amp_px"] = round(amp_y, 3)
+
+    # 3. Faint notebook ruled lines (soft light-blue rule blended primarily over paper pixels)
+    if stress or rng.random() < 0.55:
+        n_lines = rng.choice((1, 2))
+        line_ys = sorted({max(1, min(h - 2, int(round(h * rng.uniform(0.18, 0.86))))) for _ in range(n_lines)})
+        rule_rgb = (180, 198, 226)
+        rule_alpha = rng.uniform(0.16, 0.28)
+        bg_luma = max(80.0, 0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2])
+        for ly in line_ys:
+            for x in range(w):
+                p = cur[ly][x]
+                pluma = 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]
+                paper_w = max(0.0, min(1.0, (pluma - 60.0) / max(bg_luma - 60.0, 40.0)))
+                a = rule_alpha * paper_w
+                cur[ly][x] = (
+                    _clamp_u8((1.0 - a) * p[0] + a * rule_rgb[0]),
+                    _clamp_u8((1.0 - a) * p[1] + a * rule_rgb[1]),
+                    _clamp_u8((1.0 - a) * p[2] + a * rule_rgb[2]),
+                )
+        ops.append("faint_notebook_lines")
+        meta["notebook_line_ys"] = line_ys
+
+    # 4. Blue-black / ballpoint ink tint on dark stroke pixels
+    if stress or rng.random() < 0.65:
+        ink_rgb = (rng.randint(14, 46), rng.randint(24, 66), rng.randint(82, 152))
+        tint_alpha = rng.uniform(0.30, 0.58)
+        bg_luma = max(90.0, 0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2])
+        for y in range(h):
+            for x in range(w):
+                p = cur[y][x]
+                pluma = 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]
+                ink_w = max(0.0, min(1.0, (bg_luma - pluma) / max(bg_luma - 35.0, 40.0)))
+                if ink_w > 0.12:
+                    a = tint_alpha * ink_w
+                    cur[y][x] = (
+                        _clamp_u8((1.0 - a) * p[0] + a * ink_rgb[0]),
+                        _clamp_u8((1.0 - a) * p[1] + a * ink_rgb[1]),
+                        _clamp_u8((1.0 - a) * p[2] + a * ink_rgb[2]),
+                    )
+        ops.append("blue_black_ink_tint")
+        meta["ink_tint_rgb"] = list(ink_rgb)
+
+    # 5. Thin 2-6px vertical stroke cutout (mimics ballpoint pen skips; preserves right margin)
+    if (stress or rng.random() < 0.50) and w >= 28:
+        n_cuts = rng.choice((1, 2))
+        cut_widths: list[int] = []
+        safe_x_hi = max(8, w - max(10, eff_rpad + 4))
+        safe_x_lo = min(safe_x_hi - 6, max(4, int(w * 0.08)))
+        if safe_x_hi > safe_x_lo + 4:
+            for _ in range(n_cuts):
+                cw = rng.randint(2, 6)
+                cx0 = rng.randint(safe_x_lo, max(safe_x_lo, safe_x_hi - cw))
+                for y in range(h):
+                    for x in range(cx0, min(w, cx0 + cw)):
+                        p = cur[y][x]
+                        cur[y][x] = (
+                            _clamp_u8(0.10 * p[0] + 0.90 * bg[0]),
+                            _clamp_u8(0.10 * p[1] + 0.90 * bg[1]),
+                            _clamp_u8(0.10 * p[2] + 0.90 * bg[2]),
+                        )
+                cut_widths.append(cw)
+            ops.append("vertical_stroke_cutout")
+            meta["cutout_widths"] = cut_widths
+
+    meta["ops"] = ops
+    return cur, meta
+
+
+def apply_handwriting_aug(
+    img: Any,
+    rng: random.Random,
+    *,
+    severity: str = "train",
+    return_meta: bool = False,
+    right_pad_px: int | None = None,
+) -> Any:
+    """Handwriting-specific augmentation for BN-HTRd: elastic pen-slant/baseline-wave,
+    horizontal stretch (0.82-1.18x), faint notebook lines, blue-black ink tint, and thin 2-6px vertical stroke cutout.
+
+    Supports both PIL `Image.Image` (vectorized NumPy fast path) and pure-Python RGB grids.
+    """
+    if isinstance(img, list):
+        out_grid, meta = _apply_handwriting_aug_pure_grid(
+            img, rng, severity=severity, right_pad_px=right_pad_px
+        )
+        return (out_grid, meta) if return_meta else out_grid
+
+    import numpy as np
+    from PIL import Image, ImageEnhance
+
+    stress = severity == "eval_stress"
+    out = img.convert("RGB")
+    bg = _border_median_rgb(out)
+    ops: list[str] = []
+    meta: dict[str, Any] = {"backend": "pil_numpy", "severity": severity}
+
+    eff_rpad = (
+        (DEFAULT_MIN_WILD_RIGHT_PAD_PX if stress else rng.randint(DEFAULT_MIN_WILD_RIGHT_PAD_PX, 14))
+        if right_pad_px is None
+        else max(0, int(right_pad_px))
+    )
+    if eff_rpad > 0:
+        w0, h0 = out.size
+        padded = Image.new("RGB", (w0 + eff_rpad, h0), bg)
+        padded.paste(out, (0, 0))
+        out = padded
+        ops.append("right_margin_pad")
+        meta["right_margin_pad_px"] = eff_rpad
+
+    # 1. Horizontal stretch 0.82-1.18x
+    if stress or rng.random() < 0.70:
+        scale_x = rng.uniform(0.82, 1.18)
+        w0, h0 = out.size
+        new_w = max(16, int(round(w0 * scale_x)))
+        out = out.resize((new_w, h0), Image.Resampling.BILINEAR)
+        ops.append("horizontal_stretch")
+        meta["horiz_stretch"] = round(scale_x, 4)
+
+    arr = np.asarray(out, dtype=np.float32)
+    h, w = arr.shape[:2]
+    bg_vec = np.array(bg, dtype=np.float32)
+
+    # 2. Smooth elastic pen-slant & baseline wave (vectorized bilinear remap)
+    if (stress or rng.random() < 0.80) and h >= 4 and w >= 8:
+        slant = rng.uniform(0.08, 0.20) * rng.choice((-1.0, 1.0)) if stress else rng.uniform(-0.22, 0.22)
+        amp_y = rng.uniform(0.035, 0.075) * h
+        freq_x = rng.uniform(0.8, 2.0)
+        phase_y = rng.uniform(0.0, 2.0 * math.pi)
+        amp_x = rng.uniform(0.5, 1.8)
+        phase_x = rng.uniform(0.0, 2.0 * math.pi)
+        yy = np.arange(h, dtype=np.float32)[:, None]
+        xx = np.arange(w, dtype=np.float32)[None, :]
+        cy = (h - 1) * 0.5
+        dx_row = slant * (yy - cy) + amp_x * np.sin((2.0 * math.pi / max(h, 1)) * yy + phase_x)
+        dy_col = amp_y * np.sin((2.0 * math.pi * freq_x / max(w, 1)) * xx + phase_y)
+        src_x = xx + dx_row
+        src_y = yy + dy_col
+        valid = (src_x >= 0.0) & (src_x < w - 1) & (src_y >= 0.0) & (src_y < h - 1)
+        x0 = np.clip(np.floor(src_x).astype(np.int32), 0, max(w - 2, 0))
+        y0 = np.clip(np.floor(src_y).astype(np.int32), 0, max(h - 2, 0))
+        fx = (src_x - x0)[:, :, None]
+        fy = (src_y - y0)[:, :, None]
+        p00 = arr[y0, x0]
+        p10 = arr[y0, x0 + 1]
+        p01 = arr[y0 + 1, x0]
+        p11 = arr[y0 + 1, x0 + 1]
+        interp = (
+            (1.0 - fx) * (1.0 - fy) * p00
+            + fx * (1.0 - fy) * p10
+            + (1.0 - fx) * fy * p01
+            + fx * fy * p11
+        )
+        arr = np.where(valid[:, :, None], interp, bg_vec[None, None, :])
+        ops.append("elastic_pen_slant_wave")
+        meta["pen_slant"] = round(slant, 4)
+        meta["baseline_wave_amp_px"] = round(amp_y, 3)
+
+    bg_luma = max(90.0, float(0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2]))
+    luma = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
+
+    # 3. Faint notebook ruled lines
+    if (stress or rng.random() < 0.55) and h >= 10:
+        n_lines = rng.choice((1, 2))
+        line_ys = sorted({max(1, min(h - 2, int(round(h * rng.uniform(0.18, 0.86))))) for _ in range(n_lines)})
+        rule_rgb = np.array([180.0, 198.0, 226.0], dtype=np.float32)
+        rule_alpha = rng.uniform(0.16, 0.28)
+        for ly in line_ys:
+            paper_w = np.clip((luma[ly] - 60.0) / max(bg_luma - 60.0, 40.0), 0.0, 1.0)[:, None]
+            a = rule_alpha * paper_w
+            arr[ly] = (1.0 - a) * arr[ly] + a * rule_rgb[None, :]
+        ops.append("faint_notebook_lines")
+        meta["notebook_line_ys"] = line_ys
+
+    # 4. Blue-black / ballpoint ink tint
+    if stress or rng.random() < 0.65:
+        ink_rgb = np.array([rng.randint(14, 46), rng.randint(24, 66), rng.randint(82, 152)], dtype=np.float32)
+        tint_alpha = rng.uniform(0.30, 0.58)
+        ink_w = np.clip((bg_luma - luma) / max(bg_luma - 35.0, 40.0), 0.0, 1.0)
+        ink_w = np.where(ink_w > 0.12, ink_w, 0.0)[:, :, None]
+        a = tint_alpha * ink_w
+        arr = (1.0 - a) * arr + a * ink_rgb[None, None, :]
+        ops.append("blue_black_ink_tint")
+        meta["ink_tint_rgb"] = [int(x) for x in ink_rgb.tolist()]
+
+    # 5. Thin 2-6px vertical stroke cutout (preserves right margin)
+    if (stress or rng.random() < 0.50) and w >= 28:
+        n_cuts = rng.choice((1, 2))
+        cut_widths: list[int] = []
+        safe_x_hi = max(8, w - max(10, eff_rpad + 4))
+        safe_x_lo = min(safe_x_hi - 6, max(4, int(w * 0.08)))
+        if safe_x_hi > safe_x_lo + 4:
+            for _ in range(n_cuts):
+                cw = rng.randint(2, 6)
+                cx0 = rng.randint(safe_x_lo, max(safe_x_lo, safe_x_hi - cw))
+                arr[:, cx0 : min(w, cx0 + cw), :] = (
+                    0.10 * arr[:, cx0 : min(w, cx0 + cw), :] + 0.90 * bg_vec[None, None, :]
+                )
+                cut_widths.append(cw)
+            ops.append("vertical_stroke_cutout")
+            meta["cutout_widths"] = cut_widths
+
+    out = Image.fromarray(np.clip(arr, 0.0, 255.0).astype(np.uint8), mode="RGB")
+    if not stress and rng.random() < 0.45:
+        out = ImageEnhance.Contrast(out).enhance(rng.uniform(0.82, 1.24))
+        out = ImageEnhance.Brightness(out).enhance(rng.uniform(0.86, 1.15))
+
+    meta["ops"] = ops
+    return (out, meta) if return_meta else out
+
+
+# ---------------------------------------------------------------------------
+# View-Consistency CTC KL Loss & Parallel PIL Batch Prefetcher (Read v2.3)
+# ---------------------------------------------------------------------------
+
+def compute_view_consistency_kl_loss(logp_clean: Any, logp_wild: Any) -> Any:
+    """Frame-mean stop-gradient CTC KL consistency loss: KL(stopgrad(p_clean) || p_wild).
+
+    Protects clean printed accuracy by detaching the clean teacher distribution while pulling
+    the wild-camera view distribution toward clean alignment frames.
+    """
+    lc = logp_clean.detach().float()
+    lw = logp_wild.float()
+    t = min(int(lc.shape[1]), int(lw.shape[1]))
+    if t <= 0 or int(lc.shape[0]) == 0:
+        return lw.sum() * 0.0
+    lc_t = lc[:, :t, :]
+    lw_t = lw[:, :t, :]
+    p_clean = lc_t.exp()
+    kl = (p_clean * (lc_t - lw_t)).sum(dim=-1).mean()
+    return kl.clamp_min(0.0)
+
+
+class ParallelReadBatchPrefetcher:
+    """ThreadPoolExecutor + bounded Queue batch prefetcher so H100/A100 is never CPU-starved on PIL rendering."""
+
+    def __init__(
+        self,
+        *,
+        total_steps: int,
+        batch_size: int,
+        draw_sample_fn: Callable[[int, int, random.Random], Any],
+        collate_batch_fn: Callable[[int, list[Any]], Any],
+        seed: int = 20261208,
+        num_workers: int = DEFAULT_READ_WORKERS,
+        prefetch_batches: int = 4,
+    ) -> None:
+        self.total_steps = max(0, int(total_steps))
+        self.batch_size = max(1, int(batch_size))
+        self.draw_sample_fn = draw_sample_fn
+        self.collate_batch_fn = collate_batch_fn
+        self.seed = int(seed)
+        self.num_workers = max(1, int(num_workers))
+        self.prefetch_batches = max(1, int(prefetch_batches))
+        self._stop = threading.Event()
+        self._q: queue.Queue[tuple[int, Any] | Exception | None] = queue.Queue(maxsize=self.prefetch_batches)
+        self._pool: ThreadPoolExecutor | None = (
+            ThreadPoolExecutor(max_workers=self.num_workers, thread_name_prefix="read-pil")
+            if self.num_workers > 1
+            else None
+        )
+        self._thread = threading.Thread(target=self._produce, name="read-prefetch", daemon=True)
+        self._thread.start()
+
+    def _sample_rng(self, step_idx: int, sample_idx: int) -> random.Random:
+        mixed = (self.seed ^ ((step_idx + 1) * 1315423911 + (sample_idx + 1) * 2654435761)) & 0xFFFFFFFFFFFFFFFF
+        return random.Random(mixed)
+
+    def _render_one_batch(self, step_idx: int) -> Any:
+        if self._pool is not None:
+            futs = [
+                self._pool.submit(self.draw_sample_fn, step_idx, idx, self._sample_rng(step_idx, idx))
+                for idx in range(self.batch_size)
+            ]
+            samples = [f.result() for f in futs]
+        else:
+            samples = [
+                self.draw_sample_fn(step_idx, idx, self._sample_rng(step_idx, idx))
+                for idx in range(self.batch_size)
+            ]
+        return self.collate_batch_fn(step_idx, samples)
+
+    def _put_item(self, item: tuple[int, Any] | Exception | None) -> bool:
+        while not self._stop.is_set():
+            try:
+                self._q.put(item, timeout=0.1)
+                return True
+            except queue.Full:
+                continue
+        return False
+
+    def _produce(self) -> None:
+        try:
+            for step_idx in range(self.total_steps):
+                if self._stop.is_set():
+                    break
+                batch = self._render_one_batch(step_idx)
+                if not self._put_item((step_idx, batch)):
+                    break
+        except Exception as exc:
+            self._put_item(exc)
+        finally:
+            try:
+                self._q.put_nowait(None)
+            except queue.Full:
+                pass
+
+    def next_batch(self) -> tuple[int, Any] | None:
+        item = self._q.get()
+        if item is None:
+            return None
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+    def close(self) -> None:
+        self._stop.set()
+        while True:
+            try:
+                self._q.get_nowait()
+            except queue.Empty:
+                break
+        if self._thread.is_alive():
+            self._thread.join(timeout=2.0)
+        if self._pool is not None:
+            self._pool.shutdown(wait=False, cancel_futures=True)
+            self._pool = None
 
 
 # ---------------------------------------------------------------------------
@@ -895,6 +1423,9 @@ def build_read_v21_plan(
     exp_id: str | None = None,
     revision: str | None = None,
     num_global_blocks: int | None = None,
+    max_total_mb: float | None = None,
+    dropout: float | None = None,
+    sgm_label_smoothing: float | None = None,
     stage1_steps: int | None = None,
     stage2_steps: int | None = None,
     stage3_steps: int | None = None,
@@ -905,15 +1436,23 @@ def build_read_v21_plan(
     stage2_wild_prob: float | None = None,
     stage3_htrd_prob: float | None = None,
     stage3_wild_prob: float | None = None,
+    ema_decay: float | None = None,
     swa_top_k: int | None = None,
     conjunct_boost: int | None = None,
     wild_enhanced: bool | None = None,
+    handwriting_aug: bool | None = None,
+    view_consistency_weight: float | None = None,
+    use_full_bn_htrd: bool | None = None,
+    syn_train_cap: int | None = None,
+    htrd_line_cap: int | None = None,
+    extra_prose_cap: int | None = None,
+    num_workers: int | None = None,
     max_minutes: float | None = None,
     batch_size: int | None = None,
     max_w: int | None = None,
     train_det: bool = False,
 ) -> dict[str, Any]:
-    """Build deterministic Read v2.1/v2.2 architecture, wild-aug, 3-stage curriculum, and gate plan."""
+    """Build deterministic Read v2.1/v2.2/v2.3 architecture, wild+handwriting aug, 3-stage curriculum, and gate plan."""
     preset_cfg: dict[str, Any] = {}
     if preset is not None:
         pkey = str(preset).strip()
@@ -924,6 +1463,9 @@ def build_read_v21_plan(
     eff_exp_id = str(exp_id if exp_id is not None else preset_cfg.get("exp_id", EXPERIMENT_ID))
     eff_rev = str(revision if revision is not None else preset_cfg.get("revision", READ_REVISION))
     eff_ngb = int(num_global_blocks if num_global_blocks is not None else preset_cfg.get("num_global_blocks", DEFAULT_NUM_GLOBAL_BLOCKS))
+    eff_max_total_mb = float(max_total_mb if max_total_mb is not None else preset_cfg.get("max_total_mb", DEFAULT_MAX_TOTAL_MB))
+    eff_dropout = float(dropout if dropout is not None else preset_cfg.get("dropout", 0.0))
+    eff_sgm_ls = float(sgm_label_smoothing if sgm_label_smoothing is not None else preset_cfg.get("sgm_label_smoothing", 0.0))
     s1 = int(stage1_steps if stage1_steps is not None else preset_cfg.get("stage1_steps", DEFAULT_STAGE1_STEPS))
     s2 = int(stage2_steps if stage2_steps is not None else preset_cfg.get("stage2_steps", DEFAULT_STAGE2_STEPS))
     s3 = int(stage3_steps if stage3_steps is not None else preset_cfg.get("stage3_steps", DEFAULT_STAGE3_STEPS))
@@ -934,9 +1476,17 @@ def build_read_v21_plan(
     s2_wild = float(stage2_wild_prob if stage2_wild_prob is not None else preset_cfg.get("stage2_wild_prob", DEFAULT_STAGE2_WILD_PROB))
     s3_htrd = float(stage3_htrd_prob if stage3_htrd_prob is not None else preset_cfg.get("stage3_htrd_prob", DEFAULT_STAGE3_HTRD_PROB))
     s3_wild = float(stage3_wild_prob if stage3_wild_prob is not None else preset_cfg.get("stage3_wild_prob", DEFAULT_STAGE3_WILD_PROB))
+    eff_ema = float(ema_decay if ema_decay is not None else preset_cfg.get("ema_decay", DEFAULT_EMA_DECAY))
     eff_swa = int(swa_top_k if swa_top_k is not None else preset_cfg.get("swa_top_k", DEFAULT_SWA_TOP_K))
     eff_conj = int(conjunct_boost if conjunct_boost is not None else preset_cfg.get("conjunct_boost", 1))
     eff_wild_enh = bool(wild_enhanced if wild_enhanced is not None else preset_cfg.get("wild_enhanced", False))
+    eff_hw_aug = bool(handwriting_aug if handwriting_aug is not None else preset_cfg.get("handwriting_aug", False))
+    eff_vc_w = float(view_consistency_weight if view_consistency_weight is not None else preset_cfg.get("view_consistency_weight", 0.0))
+    eff_full_htrd = bool(use_full_bn_htrd if use_full_bn_htrd is not None else preset_cfg.get("use_full_bn_htrd", False))
+    eff_syn_cap = int(syn_train_cap if syn_train_cap is not None else preset_cfg.get("syn_train_cap", DEFAULT_SYN_TRAIN_CAP))
+    eff_htrd_cap = int(htrd_line_cap if htrd_line_cap is not None else preset_cfg.get("htrd_line_cap", DEFAULT_HTRD_LINE_CAP))
+    eff_prose_cap = int(extra_prose_cap if extra_prose_cap is not None else preset_cfg.get("extra_prose_cap", 0))
+    eff_workers = int(num_workers if num_workers is not None else preset_cfg.get("num_workers", 1))
     eff_max_min = float(max_minutes if max_minutes is not None else preset_cfg.get("max_minutes", 45.0))
     eff_bsz = int(batch_size if batch_size is not None else preset_cfg.get("batch_size", 32))
     eff_max_w = int(max_w if max_w is not None else preset_cfg.get("max_w", 480))
@@ -946,9 +1496,27 @@ def build_read_v21_plan(
 
     total_steps = s1 + s2 + s3
     cfg = ReadConfig()
-    wild_ops = ["affine_skew_shear", "uneven_illumination_shadow", "gaussian_defocus", "paper_grain", "stroke_width_jitter"]
+    corpora = list(VERIFIED_READ_CORPORA)
+    if eff_prose_cap > 0:
+        corpora.extend(VERIFIED_READ_V23_EXTRA_CORPORA)
+    wild_ops = [
+        "right_margin_pad",
+        "affine_skew_shear",
+        "uneven_illumination_shadow",
+        "gaussian_defocus",
+        "paper_grain",
+        "stroke_width_jitter",
+    ]
     if eff_wild_enh:
         wild_ops = wild_ops + ["perspective_trapezoid_jitter", "jpeg_block_quantization"]
+    hw_ops = [
+        "right_margin_pad",
+        "horizontal_stretch",
+        "elastic_pen_slant_wave",
+        "faint_notebook_lines",
+        "blue_black_ink_tint",
+        "vertical_stroke_cutout",
+    ]
 
     return {
         "experiment_id": eff_exp_id,
@@ -958,33 +1526,57 @@ def build_read_v21_plan(
         "track": TRACK,
         "gpu": gpu_name,
         "max_minutes": eff_max_min,
-        "corpora": list(VERIFIED_READ_CORPORA),
+        "corpora": corpora,
         "architecture": {
             "detector": "DBNetLite",
             "detector_mode": "train_fresh" if train_det else "reuse_verified_exp_read_001_or_train",
             "recognizer": "SVTRLCNetRec",
             "num_global_blocks": eff_ngb,
+            "dropout": eff_dropout,
             "with_sgm": True,
+            "sgm_label_smoothing": eff_sgm_ls,
             "sgm_stripped_at_export": True,
             "d_model": cfg.d_model,
             "num_heads": cfg.num_heads,
             "vocab_size": cfg.vocab_size,
             "rec_height": cfg.rec_height,
             "max_w": eff_max_w,
+            "ctc_frames_max": eff_max_w // 4,
+        },
+        "data_scale": {
+            "syn_train_cap": eff_syn_cap,
+            "htrd_line_cap": eff_htrd_cap,
+            "extra_prose_cap": eff_prose_cap,
+            "use_full_bn_htrd": eff_full_htrd,
+            "mendeley_bn_htrd_dataset_id": MENDELEY_BN_HTRD_DATASET_ID if eff_full_htrd else None,
+            "mendeley_bn_htrd_doi": MENDELEY_BN_HTRD_DOI if eff_full_htrd else None,
+            "mendeley_bn_htrd_license": MENDELEY_BN_HTRD_LICENSE if eff_full_htrd else None,
+            "num_workers": eff_workers,
         },
         "wild_document_aug": {
             "function": "apply_wild_document_aug",
             "enhanced": eff_wild_enh,
+            "min_right_margin_pad_px": DEFAULT_MIN_WILD_RIGHT_PAD_PX,
             "ops": wild_ops,
             "stress_split_name": "wild_camera_printed",
             "stress_split_n": DEFAULT_WILD_SPLIT_N,
             "stress_split_seed": DEFAULT_WILD_SPLIT_SEED,
+        },
+        "handwriting_aug": {
+            "function": "apply_handwriting_aug",
+            "enabled": eff_hw_aug,
+            "ops": hw_ops if eff_hw_aug else [],
         },
         "conjunct_oversampling": {
             "helper": "oversample_conjunct_lines",
             "enabled": eff_conj > 1,
             "boost": eff_conj,
             "target_codepoint": "U+09CD",
+        },
+        "view_consistency_kl": {
+            "enabled": eff_vc_w > 0.0,
+            "weight": eff_vc_w,
+            "active_stages": [2, 3] if eff_vc_w > 0.0 else [],
         },
         "curriculum": {
             "total_steps": total_steps,
@@ -1031,7 +1623,7 @@ def build_read_v21_plan(
                     stage3_htrd_prob=s3_htrd,
                     stage3_wild_prob=s3_wild,
                 )["domain_weights"],
-                "ema_decay": DEFAULT_EMA_DECAY,
+                "ema_decay": eff_ema,
             },
             "stage3": {
                 "steps": [s1 + s2, total_steps],
@@ -1054,12 +1646,13 @@ def build_read_v21_plan(
                     stage3_htrd_prob=s3_htrd,
                     stage3_wild_prob=s3_wild,
                 )["domain_weights"],
+                "ema_decay": eff_ema,
                 "swa_top_k": eff_swa,
                 "swa_printed_guard_pp": DEFAULT_MAX_PRINTED_REGRESSION_PP,
             },
         },
         "gates": {
-            "max_total_mb": DEFAULT_MAX_TOTAL_MB,
+            "max_total_mb": eff_max_total_mb,
             "target_total_mb": DEFAULT_TARGET_TOTAL_MB,
             "max_edge_bytes": DEFAULT_MAX_EDGE_BYTES,
             "zero_conv_integer": True,
@@ -1108,8 +1701,13 @@ def evaluate_read_v21_gates(
     delta_printed = report.get("delta_cer_int8_vs_fp32_printed")
     page_ms = report.get("cpu_1t_page_10lines_total_ms")
 
+    size_gate_key = (
+        "total_mb_le_6_8"
+        if float(max_total_mb) <= DEFAULT_MAX_TOTAL_MB + 1e-9
+        else f"total_mb_le_{str(round(float(max_total_mb), 2)).replace('.', '_')}"
+    )
     export_gates: dict[str, bool] = {
-        "total_mb_le_6_8": bool(total_mb is not None and float(total_mb) <= float(max_total_mb)),
+        size_gate_key: bool(total_mb is not None and float(total_mb) <= float(max_total_mb)),
         "det_bytes_under_30mb": bool(det_bytes is not None and 0 < int(det_bytes) < int(max_edge_bytes)),
         "rec_bytes_under_30mb": bool(rec_bytes is not None and 0 < int(rec_bytes) < int(max_edge_bytes)),
         "zero_conv_integer": bool(conv_int is not None and int(conv_int) == 0),
@@ -1136,6 +1734,7 @@ def evaluate_read_v21_gates(
     targets = {
         "total_mb_le_6_5": bool(total_mb is not None and float(total_mb) <= DEFAULT_TARGET_TOTAL_MB),
         "total_mb_under_7_0": bool(total_mb is not None and float(total_mb) < 7.0),
+        "total_mb_le_max_budget": bool(total_mb is not None and float(total_mb) <= float(max_total_mb)),
         "page_10lines_le_150ms": bool(page_ms is not None and float(page_ms) <= DEFAULT_TARGET_PAGE_MS),
         "printed_cer_beats_2_14": bool(printed_cer is not None and float(printed_cer) < DEFAULT_FRONTIER_PRINTED_CER_PCT),
         "htrd_cer_under_19_27": bool(htrd_cer is not None and float(htrd_cer) < float(target_htrd_cer_pct)),
@@ -1152,6 +1751,7 @@ def evaluate_read_v21_gates(
         "targets": targets,
         "metrics": {
             "total_mb": float(total_mb) if total_mb is not None else None,
+            "max_total_mb": float(max_total_mb),
             "det_bytes": int(det_bytes) if det_bytes is not None else None,
             "rec_bytes": int(rec_bytes) if rec_bytes is not None else None,
             "conv_integer_nodes": int(conv_int) if conv_int is not None else None,
@@ -1180,11 +1780,12 @@ def decide_read_v21_experiment(
     tsv_path: Path = DEFAULT_TSV,
     exp_id: str = EXPERIMENT_ID,
     commit: str = "HEAD",
+    max_total_mb: float = DEFAULT_MAX_TOTAL_MB,
     target_htrd_cer_pct: float = DEFAULT_TARGET_HTRD_CER_PCT,
     target_wild_cer_pct: float = DEFAULT_TARGET_WILD_CER_PCT,
     description: str | None = None,
 ) -> dict[str, Any]:
-    """Compute Karpathy KEEP/DISCARD decision for `EXP-READ-004` / `EXP-READ-005` against `autoresearch/results.tsv`."""
+    """Compute Karpathy KEEP/DISCARD decision for `EXP-READ-004` / `EXP-READ-005` / `EXP-READ-006`."""
     rows = load_results(tsv_path) if tsv_path.is_file() else []
     frontier = best_by_track(rows).get(TRACK)
     frontier_val = float(frontier.primary_val) if frontier is not None else DEFAULT_FRONTIER_PRINTED_CER_PCT
@@ -1192,6 +1793,7 @@ def decide_read_v21_experiment(
 
     gate_res = evaluate_read_v21_gates(
         report,
+        max_total_mb=max_total_mb,
         frontier_printed_cer_pct=frontier_val,
         target_htrd_cer_pct=target_htrd_cer_pct,
         target_wild_cer_pct=target_wild_cer_pct,
@@ -1288,12 +1890,13 @@ def run_dry_run_self_checks(
     tsv_path: Path = DEFAULT_TSV,
     args: argparse.Namespace | None = None,
 ) -> dict[str, Any]:
-    """Zero-GPU / zero-network verification of provenance, wild aug, conjunct oversampling, HTRd filter, 3-stage curriculum & gates."""
+    """Zero-GPU / zero-network verification of provenance, wild+handwriting aug, full-HTRd scrub, curriculum & gates."""
     eff_args = apply_read_preset_to_args(args) if args is not None else apply_read_preset_to_args(build_arg_parser().parse_args([]))
     preset_name = eff_args.preset
     preset_cfg = READ_PRESETS[preset_name] if preset_name else READ_PRESETS["exp_read_004"]
     eff_exp_id = str(eff_args.exp_id)
     eff_rev = str(preset_cfg["revision"])
+    eff_max_total_mb = float(eff_args.max_total_mb)
     s1_steps = int(eff_args.stage1_steps)
     s2_steps = int(eff_args.stage2_steps)
     s3_steps = int(eff_args.stage3_steps)
@@ -1308,16 +1911,27 @@ def run_dry_run_self_checks(
     swa_k = int(eff_args.swa_top_k)
     conj_boost = int(eff_args.conjunct_boost)
     wild_enh = bool(eff_args.wild_enhanced)
+    hw_aug = bool(eff_args.handwriting_aug)
+    vc_w = float(eff_args.view_consistency_weight)
+    use_full_htrd = bool(eff_args.use_full_bn_htrd)
     target_htrd = float(preset_cfg["target_htrd_cer_pct"])
     target_wild = float(preset_cfg["target_wild_cer_pct"])
 
-    prov = verify_read_v21_provenance()
+    prov = verify_read_v21_provenance(include_v23_extra=int(eff_args.extra_prose_cap) > 0)
+    dry_gpu = (
+        "NVIDIA H100 80GB HBM3"
+        if preset_name == "exp_read_006_h100"
+        else ("NVIDIA A100-SXM4-40GB" if preset_name == "exp_read_005_a100" else "Tesla T4")
+    )
     plan = build_read_v21_plan(
-        gpu_name="NVIDIA A100-SXM4-40GB" if preset_name == "exp_read_005_a100" else "Tesla T4",
+        gpu_name=dry_gpu,
         preset=preset_name,
         exp_id=eff_exp_id,
         revision=eff_rev,
         num_global_blocks=eff_args.num_global_blocks,
+        max_total_mb=eff_max_total_mb,
+        dropout=eff_args.dropout,
+        sgm_label_smoothing=eff_args.sgm_label_smoothing,
         stage1_steps=s1_steps,
         stage2_steps=s2_steps,
         stage3_steps=s3_steps,
@@ -1328,16 +1942,24 @@ def run_dry_run_self_checks(
         stage2_wild_prob=s2_wild,
         stage3_htrd_prob=s3_htrd,
         stage3_wild_prob=s3_wild,
+        ema_decay=eff_args.ema_decay,
         swa_top_k=swa_k,
         conjunct_boost=conj_boost,
         wild_enhanced=wild_enh,
+        handwriting_aug=hw_aug,
+        view_consistency_weight=vc_w,
+        use_full_bn_htrd=use_full_htrd,
+        syn_train_cap=eff_args.syn_train_cap,
+        htrd_line_cap=eff_args.htrd_line_cap,
+        extra_prose_cap=eff_args.extra_prose_cap,
+        num_workers=eff_args.num_workers,
         max_minutes=eff_args.max_minutes,
         batch_size=eff_args.batch_size,
         max_w=eff_args.max_w,
         train_det=bool(eff_args.train_det),
     )
 
-    # 1. Pure-Python Wild-Document Camera Augmentation self-check on a synthetic 24x80 RGB line grid
+    # 1. Pure-Python Wild-Document Camera Augmentation + >=8px right margin self-check
     w, h = 80, 24
     grid: list[list[tuple[int, int, int]]] = [
         [(20, 20, 22) if (6 <= y <= 17 and (x % 9 < 3 or y == 7)) else (248, 246, 242) for x in range(w)]
@@ -1349,9 +1971,18 @@ def run_dry_run_self_checks(
         severity="eval_stress",
         return_meta=True,
         enhanced=wild_enh,
+        right_pad_px=DEFAULT_MIN_WILD_RIGHT_PAD_PX if hw_aug else None,
     )
     changed_px = sum(1 for y in range(h) for x in range(w) if aug_grid[y][x] != grid[y][x])
     wild_split = build_wild_camera_printed_split([(grid, "বাংলা পরীক্ষা")] * 5, n=5, seed=DEFAULT_WILD_SPLIT_SEED)
+
+    # 1a. Handwriting augmentation self-check (elastic pen-slant/wave, stretch, notebook lines, blue-black ink, cutout)
+    hw_grid, hw_meta = apply_handwriting_aug(
+        grid,
+        random.Random(20261209),
+        severity="eval_stress",
+        return_meta=True,
+    )
 
     # 1b. Bengali conjunct (hasanta U+09CD) oversampling self-check
     sample_lines = [
@@ -1362,11 +1993,42 @@ def run_dry_run_self_checks(
     ]
     boosted_lines = oversample_conjunct_lines(sample_lines, boost=max(conj_boost, 2))
 
-    # 2. Exact-valley-match BN-HTRd filter check
+    # 2. Exact-valley-match BN-HTRd filter check + 3-axis Full BN-HTRd zero-leakage scrub check
     kept, htrd_summary = filter_aligned_htrd_pages([
         {"source_id": "htrd_ok", "gt_lines": ["বাংলা ভাষা সুন্দর।", "নতুন দিন এসেছে।"], "bands": [(8, 12, 260, 48), (10, 62, 255, 98)]},
         {"source_id": "htrd_shift", "gt_lines": ["এক।", "দুই।", "তিন।"], "bands": [(8, 12, 260, 48), (10, 62, 255, 98)]},
     ])
+    scrub_kept, scrub_summary = scrub_bn_htrd_records(
+        [
+            {"source_id": "76_1", "line_id": "76_1_1", "text": "নতুন বাংলা লেখা।", "image_sha256": "aaa"},
+            {"source_id": "12_1", "line_id": "12_1_1", "text": "অন্য লাইন।", "image_sha256": "deadbeef"},
+            {"source_id": "12_2", "line_id": "12_2_1", "text": "মঙ্গলের পথে ।", "image_sha256": "bbb"},
+            {"source_id": "12_3", "line_id": "12_3_1", "text": "স্বাধীন বাংলা বিজ্ঞান গবেষণা।", "image_sha256": "ccc"},
+        ],
+        forbidden_source_ids={"76_1"},
+        forbidden_sha256={"deadbeef"},
+        forbidden_texts={"মঙ্গলের পথে।"},
+    )
+
+    # 2b. Parallel PIL batch prefetcher self-check
+    pf = ParallelReadBatchPrefetcher(
+        total_steps=3,
+        batch_size=4,
+        draw_sample_fn=lambda st, idx, lrng: (st, idx, lrng.randint(0, 9999)),
+        collate_batch_fn=lambda st, items: items,
+        seed=20261208,
+        num_workers=max(1, min(4, int(eff_args.num_workers))),
+        prefetch_batches=2,
+    )
+    pf_steps: list[int] = []
+    try:
+        while True:
+            item = pf.next_batch()
+            if item is None:
+                break
+            pf_steps.append(item[0])
+    finally:
+        pf.close()
 
     # 3. 3-Stage Cosine Warm-Restart Curriculum & Tail SWA check
     sched_kw = {
@@ -1390,14 +2052,16 @@ def run_dry_run_self_checks(
     s3_end = get_curriculum_v21_step_config(tot_steps - 1, **sched_kw)
 
     swa_hist = [
-        {"step": s3_start + int(s3_steps * 0.24), "composite_cer": 4.90, "val_printed_cer": 2.02, "val_htrd_cer": 14.40},
-        {"step": s3_start + int(s3_steps * 0.34), "composite_cer": 4.10, "val_printed_cer": 2.60, "val_htrd_cer": 13.80},  # regressed printed (> 2.05+0.25)
-        {"step": s3_start + int(s3_steps * 0.44), "composite_cer": 4.65, "val_printed_cer": 2.04, "val_htrd_cer": 13.90},
-        {"step": s3_start + int(s3_steps * 0.56), "composite_cer": 4.55, "val_printed_cer": 2.01, "val_htrd_cer": 13.70},
-        {"step": s3_start + int(s3_steps * 0.68), "composite_cer": 4.50, "val_printed_cer": 1.99, "val_htrd_cer": 13.50},
-        {"step": s3_start + int(s3_steps * 0.80), "composite_cer": 4.48, "val_printed_cer": 1.98, "val_htrd_cer": 13.35},
-        {"step": s3_start + int(s3_steps * 0.90), "composite_cer": 4.46, "val_printed_cer": 1.97, "val_htrd_cer": 13.20},
-        {"step": s3_start + int(s3_steps * 0.98), "composite_cer": 4.42, "val_printed_cer": 1.96, "val_htrd_cer": 13.10},
+        {"step": s3_start + int(s3_steps * 0.22), "composite_cer": 4.92, "val_printed_cer": 2.02, "val_htrd_cer": 14.50},
+        {"step": s3_start + int(s3_steps * 0.30), "composite_cer": 4.10, "val_printed_cer": 2.60, "val_htrd_cer": 13.80},  # regressed printed (> 2.05+0.25)
+        {"step": s3_start + int(s3_steps * 0.38), "composite_cer": 4.72, "val_printed_cer": 2.04, "val_htrd_cer": 14.10},
+        {"step": s3_start + int(s3_steps * 0.46), "composite_cer": 4.65, "val_printed_cer": 2.03, "val_htrd_cer": 13.90},
+        {"step": s3_start + int(s3_steps * 0.54), "composite_cer": 4.58, "val_printed_cer": 2.02, "val_htrd_cer": 13.75},
+        {"step": s3_start + int(s3_steps * 0.62), "composite_cer": 4.52, "val_printed_cer": 2.01, "val_htrd_cer": 13.60},
+        {"step": s3_start + int(s3_steps * 0.70), "composite_cer": 4.48, "val_printed_cer": 1.99, "val_htrd_cer": 13.45},
+        {"step": s3_start + int(s3_steps * 0.80), "composite_cer": 4.45, "val_printed_cer": 1.98, "val_htrd_cer": 13.30},
+        {"step": s3_start + int(s3_steps * 0.90), "composite_cer": 4.42, "val_printed_cer": 1.97, "val_htrd_cer": 13.15},
+        {"step": s3_start + int(s3_steps * 0.98), "composite_cer": 4.38, "val_printed_cer": 1.96, "val_htrd_cer": 13.00},
     ]
     swa_chosen = select_read_v21_swa_candidates(
         swa_hist,
@@ -1409,19 +2073,29 @@ def run_dry_run_self_checks(
     )
 
     # 4. Gates & Karpathy KEEP/DISCARD check against autoresearch/results.tsv
+    is_v23 = preset_name == "exp_read_006_h100"
+    mock_rec_bytes = 5_504_000 if int(eff_args.num_global_blocks) >= 3 else 4_688_970
+    mock_total_mb = round((1_505_779 + mock_rec_bytes) / 1e6, 2)
     mock_pass = {
         "family": "read_v1",
-        "gpu": "NVIDIA A100-SXM4-40GB" if preset_name == "exp_read_005_a100" else "Tesla T4",
+        "gpu": dry_gpu,
         "elapsed_s": 2450.0,
-        "onnx_export": {"ok": True, "det_bytes": 1_505_779, "rec_bytes": 4_688_970, "total_mb": 6.19, "conv_integer_nodes": 0, "sgm_nodes": 0},
+        "onnx_export": {
+            "ok": True,
+            "det_bytes": 1_505_779,
+            "rec_bytes": mock_rec_bytes,
+            "total_mb": mock_total_mb,
+            "conv_integer_nodes": 0,
+            "sgm_nodes": 0,
+        },
         "cpu_1t_page_10lines_total_ms": 148.5,
         "delta_cer_int8_vs_fp32_printed": 0.02,
         "benchmarks_int8": {
-            "ui_screenshots": {"n": 300, "cer_pct": 1.48},
-            "printed_multifont": {"n": 300, "cer_pct": 1.72 if preset_name == "exp_read_005_a100" else 1.78},
-            "bengali_ocr_synthetic_test": {"n": 400, "cer_pct": 3.10},
-            "bn_htrd_handwritten": {"n": 221, "cer_pct": 13.20 if preset_name == "exp_read_005_a100" else 17.40},
-            "wild_camera_printed": {"n": 200, "cer_pct": 4.10},
+            "ui_screenshots": {"n": 300, "cer_pct": 1.35 if is_v23 else 1.48},
+            "printed_multifont": {"n": 300, "cer_pct": 1.55 if is_v23 else (1.72 if preset_name == "exp_read_005_a100" else 1.78)},
+            "bengali_ocr_synthetic_test": {"n": 400, "cer_pct": 2.75 if is_v23 else 3.10},
+            "bn_htrd_handwritten": {"n": 221, "cer_pct": 8.90 if is_v23 else (13.20 if preset_name == "exp_read_005_a100" else 17.40)},
+            "wild_camera_printed": {"n": 200, "cer_pct": 2.95 if is_v23 else 4.10},
         },
         "tesseract_ben_baseline": {
             "printed_multifont": {"n": 150, "cer_pct": 13.45},
@@ -1433,6 +2107,7 @@ def run_dry_run_self_checks(
         mock_pass,
         tsv_path=tsv_path,
         exp_id=eff_exp_id,
+        max_total_mb=eff_max_total_mb,
         target_htrd_cer_pct=target_htrd,
         target_wild_cer_pct=target_wild,
         description=preset_cfg["description"],
@@ -1443,6 +2118,7 @@ def run_dry_run_self_checks(
         mock_bad,
         tsv_path=tsv_path,
         exp_id=eff_exp_id,
+        max_total_mb=eff_max_total_mb,
         target_htrd_cer_pct=target_htrd,
         target_wild_cer_pct=target_wild,
         description=preset_cfg["description"],
@@ -1458,9 +2134,17 @@ def run_dry_run_self_checks(
         "wild_aug_self_check": {
             "enhanced": wild_enh,
             "grid_shape": [len(aug_grid), len(aug_grid[0])],
+            "right_margin_pad_px": aug_meta.get("right_margin_pad_px", 0),
             "changed_pixels": changed_px,
             "ops": aug_meta["ops"],
             "wild_split_len": len(wild_split),
+        },
+        "handwriting_aug_self_check": {
+            "enabled": hw_aug,
+            "grid_shape": [len(hw_grid), len(hw_grid[0])],
+            "ops": hw_meta["ops"],
+            "horiz_stretch": hw_meta.get("horiz_stretch"),
+            "cutout_widths": hw_meta.get("cutout_widths", []),
         },
         "conjunct_oversampling_self_check": {
             "boost": conj_boost,
@@ -1472,8 +2156,23 @@ def run_dry_run_self_checks(
             "kept_source_ids": [p["source_id"] for p in kept],
             "summary": htrd_summary,
         },
+        "full_bn_htrd_scrub_self_check": {
+            "enabled": use_full_htrd,
+            "kept_source_ids": [r["source_id"] for r in scrub_kept],
+            "summary": scrub_summary,
+        },
+        "parallel_prefetch_self_check": {
+            "num_workers": int(eff_args.num_workers),
+            "ordered_steps": pf_steps,
+        },
         "curriculum_self_check": {
             "total_steps": tot_steps,
+            "batch_size": int(eff_args.batch_size),
+            "max_w": int(eff_args.max_w),
+            "dropout": float(eff_args.dropout),
+            "sgm_label_smoothing": float(eff_args.sgm_label_smoothing),
+            "ema_decay": float(eff_args.ema_decay),
+            "view_consistency_weight": vc_w,
             "stage1_htrd_prob": s1["handwritten_prob"],
             "stage1_wild_prob": s1["wild_camera_prob"],
             "stage1_end_lr": round(s1_end["lr"], 6),
@@ -1490,6 +2189,8 @@ def run_dry_run_self_checks(
             "swa_k5_selected_steps": [c["step"] for c in swa_chosen],
         },
         "gates_self_check": {
+            "max_total_mb": eff_max_total_mb,
+            "pass_case_total_mb": mock_total_mb,
             "pass_case_passed": keep_dec["gates"]["passed"],
             "pass_case_status": keep_dec["status"],
             "pass_case_htrd_target_met": keep_dec["gates"]["targets"]["htrd_cer_meets_target"],
@@ -1523,6 +2224,8 @@ def train_svtr_curriculum_v21(
     val_htrd: list[tuple[Any, str]],
     out_dir: Path,
     num_global_blocks: int = DEFAULT_NUM_GLOBAL_BLOCKS,
+    dropout: float = 0.0,
+    sgm_label_smoothing: float = 0.0,
     stage1_steps: int = DEFAULT_STAGE1_STEPS,
     stage2_steps: int = DEFAULT_STAGE2_STEPS,
     stage3_steps: int = DEFAULT_STAGE3_STEPS,
@@ -1539,18 +2242,23 @@ def train_svtr_curriculum_v21(
     swa_top_k: int = DEFAULT_SWA_TOP_K,
     conjunct_boost: int = 1,
     wild_enhanced: bool = False,
+    handwriting_aug: bool = False,
+    view_consistency_weight: float = 0.0,
+    num_workers: int = 1,
     max_w: int = 480,
     seed: int = 20261208,
     device: str = "cuda",
     init_ckpt: Path | None = None,
     max_minutes: float = 45.0,
 ) -> tuple[Any, dict[str, Any]]:
-    """Train lean `num_global_blocks=2` SVTR-LCNet+SGM via 3-Stage Cosine Warm-Restart Curriculum + Tail SWA."""
+    """Train SVTR-LCNet+SGM via 3-Stage Cosine Warm-Restart Curriculum + Parallel PIL Prefetch + Tail SWA."""
+    import numpy as np
     import torch
     import torch.nn.functional as F
+    from PIL import Image
     from shobdo_read.rec_model import SVTRLCNetRec
     from shobdo_read.synth import render_bangla_line_pil
-    from shobdo_read.train_rec import evaluate_rec_samples
+    from shobdo_read.train_rec import encode_ocr_target, evaluate_rec_samples
 
     stop_flag = {"hit": False}
     signal.signal(signal.SIGTERM, lambda _s, _f: stop_flag.__setitem__("hit", True))
@@ -1562,7 +2270,13 @@ def train_svtr_curriculum_v21(
     torch.manual_seed(seed)
     rng = random.Random(seed)
     cfg = ReadConfig()
-    model = SVTRLCNetRec(cfg, with_sgm=True, num_global_blocks=num_global_blocks).to(dev)
+    model = SVTRLCNetRec(
+        cfg,
+        with_sgm=True,
+        num_global_blocks=num_global_blocks,
+        dropout=dropout,
+        sgm_label_smoothing=sgm_label_smoothing,
+    ).to(dev)
     if init_ckpt is not None and init_ckpt.is_file():
         sd = torch.load(init_ckpt, map_location="cpu", weights_only=True)
         model.load_state_dict(sd.get("model", sd), strict=False)
@@ -1578,6 +2292,10 @@ def train_svtr_curriculum_v21(
     eff_tr_texts = oversample_conjunct_lines(tr_texts, boost=conjunct_boost) if conjunct_boost > 1 else tr_texts
     eff_htrd_train = oversample_conjunct_lines(htrd_train, boost=conjunct_boost) if conjunct_boost > 1 else htrd_train
     has_bong, has_htrd, has_syn = bool(bong_train), bool(eff_htrd_train), bool(syn_train)
+    eff_min_rpad = DEFAULT_MIN_WILD_RIGHT_PAD_PX if (handwriting_aug or wild_enhanced) else -2
+    vc_weight = float(view_consistency_weight)
+    vc_cap = min(16, max(4, int(batch_size) // 4))
+    eff_workers = max(1, int(num_workers))
 
     sched_kw = {
         "stage1_steps": stage1_steps,
@@ -1594,24 +2312,118 @@ def train_svtr_curriculum_v21(
         "has_htrd": has_htrd,
     }
 
-    def _draw_one(step_idx: int) -> tuple[Any, str]:
-        dom = sample_curriculum_v21_domain(step_idx, rng, **sched_kw)
+    def _pad_right_rgb(pil_im: Any, pad_r: int) -> Any:
+        rgb = pil_im.convert("RGB")
+        if pad_r <= 0:
+            return rgb
+        bg = _border_median_rgb(rgb)
+        canvas = Image.new("RGB", (rgb.width + pad_r, rgb.height), bg)
+        canvas.paste(rgb, (0, 0))
+        return canvas
+
+    def _draw_one(step_idx: int, sample_idx: int = 0, local_rng: random.Random | None = None) -> tuple[Any, str, Any | None]:
+        rr = local_rng if local_rng is not None else rng
+        dom = sample_curriculum_v21_domain(step_idx, rr, **sched_kw)
         if dom == "ui_clean":
-            return render_bangla_line_pil(eff_tr_texts[rng.randrange(len(eff_tr_texts))], rng.choice(fonts), rng, target_h=48, max_w=max_w, augment=False)
+            im, norm_t = render_bangla_line_pil(eff_tr_texts[rr.randrange(len(eff_tr_texts))], rr.choice(fonts), rr, target_h=48, max_w=max_w, augment=False)
+            return im, norm_t, None
         if dom == "printed_wild":
-            im, norm_t = render_bangla_line_pil(eff_tr_texts[rng.randrange(len(eff_tr_texts))], rng.choice(fonts), rng, target_h=48, max_w=max_w, augment=True)
-            return apply_wild_document_aug(im, rng, severity="train", enhanced=wild_enhanced), norm_t
+            im_raw, norm_t = render_bangla_line_pil(eff_tr_texts[rr.randrange(len(eff_tr_texts))], rr.choice(fonts), rr, target_h=48, max_w=max_w, augment=True)
+            if vc_weight > 0.0 and step_idx >= stage1_steps:
+                im_clean = _pad_right_rgb(im_raw, DEFAULT_MIN_WILD_RIGHT_PAD_PX)
+                im_wild = apply_wild_document_aug(im_clean, rr, severity="train", enhanced=wild_enhanced, right_pad_px=0)
+                return im_wild, norm_t, im_clean
+            return apply_wild_document_aug(im_raw, rr, severity="train", enhanced=wild_enhanced), norm_t, None
         if dom == "syn_real" and has_syn:
-            im, txt = syn_train[rng.randrange(len(syn_train))]
-            return (apply_wild_document_aug(im, rng, severity="train", enhanced=wild_enhanced) if step_idx >= stage1_steps and rng.random() < 0.30 else augment_line_border_median(im, rng)), txt
+            im, txt = syn_train[rr.randrange(len(syn_train))]
+            aug_im = (
+                apply_wild_document_aug(im, rr, severity="train", enhanced=wild_enhanced)
+                if step_idx >= stage1_steps and rr.random() < 0.30
+                else augment_line_border_median(im, rr, min_right_pad=eff_min_rpad)
+            )
+            return aug_im, txt, None
         if dom == "bongabdo" and has_bong:
-            im, txt = bong_train[rng.randrange(len(bong_train))]
-            return augment_line_border_median(im, rng), txt
+            im, txt = bong_train[rr.randrange(len(bong_train))]
+            return augment_line_border_median(im, rr, min_right_pad=eff_min_rpad), txt, None
         if dom == "bn_htrd" and has_htrd:
-            im, txt = eff_htrd_train[rng.randrange(len(eff_htrd_train))]
-            return (apply_wild_document_aug(im, rng, severity="train", enhanced=wild_enhanced) if rng.random() < 0.25 else augment_line_border_median(im, rng, is_handwritten=True)), txt
-        im, norm_t = render_bangla_line_pil(eff_tr_texts[rng.randrange(len(eff_tr_texts))], rng.choice(fonts), rng, target_h=48, max_w=max_w, augment=True)
-        return augment_line_border_median(im, rng), norm_t
+            im, txt = eff_htrd_train[rr.randrange(len(eff_htrd_train))]
+            if handwriting_aug:
+                r_hw = rr.random()
+                if r_hw < 0.65:
+                    return apply_handwriting_aug(im, rr, severity="train"), txt, None
+                if r_hw < 0.85:
+                    return apply_wild_document_aug(im, rr, severity="train", enhanced=wild_enhanced), txt, None
+                return augment_line_border_median(im, rr, is_handwritten=True, min_right_pad=DEFAULT_MIN_WILD_RIGHT_PAD_PX), txt, None
+            aug_im = (
+                apply_wild_document_aug(im, rr, severity="train", enhanced=wild_enhanced)
+                if rr.random() < 0.25
+                else augment_line_border_median(im, rr, is_handwritten=True, min_right_pad=eff_min_rpad)
+            )
+            return aug_im, txt, None
+        im, norm_t = render_bangla_line_pil(eff_tr_texts[rr.randrange(len(eff_tr_texts))], rr.choice(fonts), rr, target_h=48, max_w=max_w, augment=True)
+        return augment_line_border_median(im, rr, min_right_pad=eff_min_rpad), norm_t, None
+
+    def _collate_cpu_batch(step_idx: int, drawn: list[tuple[Any, str, Any | None]]):
+        arrs: list[Any] = []
+        pads: list[Any] = []
+        tgts: list[list[int]] = []
+        tlens: list[int] = []
+        clean_arrs: list[Any] = []
+        clean_pads: list[Any] = []
+        vc_indices: list[int] = []
+        max_bw = 32
+        want_vc = vc_weight > 0.0 and step_idx >= stage1_steps
+
+        for img, txt, clean_im in drawn:
+            ids = encode_ocr_target(txt)
+            if not ids:
+                continue
+            im = img.convert("RGB")
+            w = max(16, min(max_w, int(round(im.width * (48.0 / max(im.height, 1))))))
+            w = max(w, (len(ids) + 2) * 4)
+            w = min(max_w, ((w + 3) // 4) * 4)
+            if w // 4 <= len(ids):
+                ids = ids[: max(1, w // 4 - 1)]
+            arr = (np.asarray(im.resize((w, 48)), dtype=np.float32) / 255.0 - 0.5) / 0.5
+            chw = np.transpose(arr, (2, 0, 1))
+            idx_in_batch = len(arrs)
+            pads.append(np.median(chw[:, :, -3:], axis=(1, 2)))
+            arrs.append(chw)
+            tgts.append(ids)
+            tlens.append(len(ids))
+            max_bw = max(max_bw, w)
+            if want_vc and clean_im is not None and len(vc_indices) < vc_cap:
+                c_im = clean_im.convert("RGB")
+                c_arr = (np.asarray(c_im.resize((w, 48)), dtype=np.float32) / 255.0 - 0.5) / 0.5
+                c_chw = np.transpose(c_arr, (2, 0, 1))
+                clean_pads.append(np.median(c_chw[:, :, -3:], axis=(1, 2)))
+                clean_arrs.append(c_chw)
+                vc_indices.append(idx_in_batch)
+
+        if not arrs:
+            return None
+        x = np.empty((len(arrs), 3, 48, max_bw), dtype=np.float32)
+        for i, (a, pcol) in enumerate(zip(arrs, pads)):
+            x[i] = pcol[:, None, None]
+            x[i, :, :, : a.shape[2]] = a
+        xb_clean = None
+        if len(clean_arrs) >= 2:
+            xc = np.empty((len(clean_arrs), 3, 48, max_bw), dtype=np.float32)
+            for i, (a, pcol) in enumerate(zip(clean_arrs, clean_pads)):
+                xc[i] = pcol[:, None, None]
+                xc[i, :, :, : a.shape[2]] = a
+            xb_clean = torch.from_numpy(xc)
+        else:
+            vc_indices = []
+        flat_t = [tid for seq in tgts for tid in seq]
+        return (
+            torch.from_numpy(x),
+            torch.tensor(flat_t, dtype=torch.long),
+            torch.tensor(tlens, dtype=torch.long),
+            tgts,
+            xb_clean,
+            vc_indices,
+        )
 
     def _eval_val(m) -> dict[str, float]:
         r_ui = evaluate_rec_samples(m, val_ui, dev, max_w=max_w)["cer_pct"] if val_ui else 0.0
@@ -1633,106 +2445,154 @@ def train_svtr_curriculum_v21(
 
     opt = torch.optim.AdamW(model.parameters(), lr=DEFAULT_STAGE1_LR, weight_decay=1e-4)
     losses: list[float] = []
+    vc_kl_steps = 0
     stage1_best_clean = stage1_best_printed = stage2_best_comp = stage3_best_comp = 1e9
     stage3_history: list[dict[str, Any]] = []
     ema_state: dict[str, Any] | None = None
     ema_updates = 0
     stage1_ckpt, stage2_ckpt, stage3_ckpt = out_dir / "rec_s1_best.pt", out_dir / "rec_s2_best.pt", out_dir / "rec_s3_best.pt"
     s2_init = s3_init = False
+    s3_eval_slots = max(10, int(swa_top_k) + 4)
+    non_block = dev.type == "cuda"
+
+    prefetcher = (
+        ParallelReadBatchPrefetcher(
+            total_steps=total_steps,
+            batch_size=batch_size,
+            draw_sample_fn=_draw_one,
+            collate_batch_fn=_collate_cpu_batch,
+            seed=seed,
+            num_workers=eff_workers,
+            prefetch_batches=4,
+        )
+        if eff_workers > 1
+        else None
+    )
 
     model.train()
-    for step in range(total_steps):
-        if stop_flag["hit"] or time.time() >= deadline:
-            break
-        if step == stage1_steps and not s2_init:
-            s2_init = True
-            if stage1_ckpt.is_file():
-                model.load_state_dict(torch.load(stage1_ckpt, map_location="cpu", weights_only=True)["model"])
-            opt = torch.optim.AdamW(model.parameters(), lr=DEFAULT_STAGE2_LR, weight_decay=1e-4)
-            ema_state = {k: v.detach().float().cpu().clone() for k, v in model.state_dict().items()}
-            ema_updates = 0
-            model.train()
-        elif step == s12_steps and not s3_init:
-            s3_init = True
-            if stage2_ckpt.is_file():
-                model.load_state_dict(torch.load(stage2_ckpt, map_location="cpu", weights_only=True)["model"])
-            opt = torch.optim.AdamW(model.parameters(), lr=DEFAULT_STAGE3_LR, weight_decay=1e-4)
-            ema_state = {k: v.detach().float().cpu().clone() for k, v in model.state_dict().items()}
-            ema_updates = 0
-            model.train()
+    try:
+        for step in range(total_steps):
+            if stop_flag["hit"] or time.time() >= deadline:
+                break
+            if step == stage1_steps and not s2_init:
+                s2_init = True
+                if stage1_ckpt.is_file():
+                    model.load_state_dict(torch.load(stage1_ckpt, map_location="cpu", weights_only=True)["model"])
+                opt = torch.optim.AdamW(model.parameters(), lr=DEFAULT_STAGE2_LR, weight_decay=1e-4)
+                ema_state = {k: v.detach().float().cpu().clone() for k, v in model.state_dict().items()}
+                ema_updates = 0
+                model.train()
+            elif step == s12_steps and not s3_init:
+                s3_init = True
+                if stage2_ckpt.is_file():
+                    model.load_state_dict(torch.load(stage2_ckpt, map_location="cpu", weights_only=True)["model"])
+                opt = torch.optim.AdamW(model.parameters(), lr=DEFAULT_STAGE3_LR, weight_decay=1e-4)
+                ema_state = {k: v.detach().float().cpu().clone() for k, v in model.state_dict().items()}
+                ema_updates = 0
+                model.train()
 
-        scfg = get_curriculum_v21_step_config(step, **sched_kw)
-        opt.param_groups[0]["lr"] = scfg["lr"]
-        collated = _collate_border_median([_draw_one(step) for _ in range(batch_size)], max_w=max_w, device=dev)
-        if collated is None:
-            continue
-        xb, flat_t, tlens, tgts = collated
-        opt.zero_grad(set_to_none=True)
-        with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=amp_dtype is not None):
-            lp, sgm = model(xb, return_sgm=True, sgm_len=max((len(s) for s in tgts), default=1))
-            in_lens = torch.full((xb.shape[0],), lp.shape[1], dtype=torch.long, device=dev)
-            loss = F.ctc_loss(lp.float().transpose(0, 1), flat_t, in_lens, tlens, blank=0, zero_infinity=True) + float(sgm_weight) * _compute_sgm_ce_loss(sgm, tgts, dev)
-        if not math.isfinite(float(loss.item())):
-            continue
-        if scaler.is_enabled():
-            scaler.scale(loss).backward()
-            scaler.unscale_(opt)
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 2.0)
-            scaler.step(opt)
-            scaler.update()
-        else:
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 2.0)
-            opt.step()
-        losses.append(float(loss.item()))
+            scfg = get_curriculum_v21_step_config(step, **sched_kw)
+            opt.param_groups[0]["lr"] = scfg["lr"]
+            if prefetcher is not None:
+                fetched = prefetcher.next_batch()
+                if fetched is None:
+                    break
+                _, collated = fetched
+            else:
+                collated = _collate_cpu_batch(step, [_draw_one(step, idx) for idx in range(batch_size)])
+            if collated is None:
+                continue
+            xb_cpu, flat_t_cpu, tlens_cpu, tgts, xb_clean_cpu, vc_indices = collated
+            xb = xb_cpu.to(dev, non_blocking=non_block)
+            flat_t = flat_t_cpu.to(dev, non_blocking=non_block)
+            tlens = tlens_cpu.to(dev, non_blocking=non_block)
+            xb_clean = xb_clean_cpu.to(dev, non_blocking=non_block) if xb_clean_cpu is not None else None
 
-        if scfg["use_ema"] and ema_state is not None:
-            ema_updates += 1
-            d_eff = min(float(ema_decay), float(1 + ema_updates) / float(10 + ema_updates))
-            with torch.no_grad():
-                for k, v in model.state_dict().items():
-                    if v.is_floating_point():
-                        ema_state[k].mul_(d_eff).add_(v.detach().float().cpu(), alpha=1.0 - d_eff)
-                    else:
-                        ema_state[k].copy_(v.detach().cpu())
+            opt.zero_grad(set_to_none=True)
+            with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=amp_dtype is not None):
+                lp, sgm = model(xb, return_sgm=True, sgm_len=max((len(s) for s in tgts), default=1))
+                in_lens = torch.full((xb.shape[0],), lp.shape[1], dtype=torch.long, device=dev)
+                loss = F.ctc_loss(
+                    lp.float().transpose(0, 1), flat_t, in_lens, tlens, blank=0, zero_infinity=True
+                ) + float(sgm_weight) * _compute_sgm_ce_loss(
+                    sgm, tgts, dev, label_smoothing=sgm_label_smoothing
+                )
+                if vc_weight > 0.0 and scfg["stage"] >= 2 and xb_clean is not None and len(vc_indices) >= 2:
+                    with torch.no_grad():
+                        lp_clean = model(xb_clean, return_sgm=False)
+                    vc_idx_t = torch.tensor(vc_indices, dtype=torch.long, device=dev)
+                    loss = loss + vc_weight * compute_view_consistency_kl_loss(lp_clean, lp.index_select(0, vc_idx_t))
+                    vc_kl_steps += 1
+            if not math.isfinite(float(loss.item())):
+                continue
+            if scaler.is_enabled():
+                scaler.scale(loss).backward()
+                scaler.unscale_(opt)
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 2.0)
+                scaler.step(opt)
+                scaler.update()
+            else:
+                loss.backward()
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 2.0)
+                opt.step()
+            losses.append(float(loss.item()))
 
-        step_1 = step + 1
-        stg = scfg["stage"]
-        do_eval = (
-            (stg == 1 and (step_1 % max(1, stage1_steps // 10) == 0 or step_1 == stage1_steps))
-            or (stg == 2 and ((step_1 - stage1_steps) % max(1, stage2_steps // 8) == 0 or step_1 == s12_steps))
-            or (stg == 3 and ((step_1 - s12_steps) % max(1, stage3_steps // 10) == 0 or step_1 == total_steps))
-        )
-        if do_eval:
-            vm = _eval_val(model)
-            if stg == 1 and vm["clean_composite_cer"] < stage1_best_clean:
-                stage1_best_clean = vm["clean_composite_cer"]
-                stage1_best_printed = min(stage1_best_printed, vm["val_printed_cer"])
-                _atomic_save_pt({"config": cfg.to_dict(), "num_global_blocks": num_global_blocks, "model": {k: v.cpu() for k, v in model.state_dict().items()}, "step": step_1, **vm}, stage1_ckpt)
-            elif stg == 2 and vm["composite_cer"] < stage2_best_comp:
-                stage2_best_comp = vm["composite_cer"]
-                _atomic_save_pt({"config": cfg.to_dict(), "num_global_blocks": num_global_blocks, "model": {k: v.cpu() for k, v in model.state_dict().items()}, "step": step_1, **vm}, stage2_ckpt)
-            elif stg == 3:
-                ckpt_p = out_dir / f"rec_s3_step_{step_1}.pt"
-                stage3_history.append({"step": step_1, "ckpt": str(ckpt_p), **vm})
-                _atomic_save_pt({"config": cfg.to_dict(), "num_global_blocks": num_global_blocks, "model": {k: v.cpu() for k, v in model.state_dict().items()}, "step": step_1, **vm}, ckpt_p)
-                if vm["composite_cer"] < stage3_best_comp:
-                    stage3_best_comp = vm["composite_cer"]
-                    shutil.copy2(ckpt_p, stage3_ckpt)
-            print(
-                f"[read-v21 S{stg}] step={step_1}/{total_steps} lr={scfg['lr']:.2e} "
-                f"print={vm['val_printed_cer']}% wild={vm['val_wild_cer']}% htrd={vm['val_htrd_cer']}%",
-                flush=True,
+            if scfg["use_ema"] and ema_state is not None:
+                ema_updates += 1
+                d_eff = min(float(ema_decay), float(1 + ema_updates) / float(10 + ema_updates))
+                with torch.no_grad():
+                    for k, v in model.state_dict().items():
+                        if v.is_floating_point():
+                            ema_state[k].mul_(d_eff).add_(v.detach().float().cpu(), alpha=1.0 - d_eff)
+                        else:
+                            ema_state[k].copy_(v.detach().cpu())
+
+            step_1 = step + 1
+            stg = scfg["stage"]
+            do_eval = (
+                (stg == 1 and (step_1 % max(1, stage1_steps // 10) == 0 or step_1 == stage1_steps))
+                or (stg == 2 and ((step_1 - stage1_steps) % max(1, stage2_steps // 8) == 0 or step_1 == s12_steps))
+                or (stg == 3 and ((step_1 - s12_steps) % max(1, stage3_steps // s3_eval_slots) == 0 or step_1 == total_steps))
             )
-            model.train()
+            if do_eval:
+                vm = _eval_val(model)
+                if stg == 1 and vm["clean_composite_cer"] < stage1_best_clean:
+                    stage1_best_clean = vm["clean_composite_cer"]
+                    stage1_best_printed = min(stage1_best_printed, vm["val_printed_cer"])
+                    _atomic_save_pt({"config": cfg.to_dict(), "num_global_blocks": num_global_blocks, "model": {k: v.cpu() for k, v in model.state_dict().items()}, "step": step_1, **vm}, stage1_ckpt)
+                elif stg == 2 and vm["composite_cer"] < stage2_best_comp:
+                    stage2_best_comp = vm["composite_cer"]
+                    _atomic_save_pt({"config": cfg.to_dict(), "num_global_blocks": num_global_blocks, "model": {k: v.cpu() for k, v in model.state_dict().items()}, "step": step_1, **vm}, stage2_ckpt)
+                elif stg == 3:
+                    ckpt_p = out_dir / f"rec_s3_step_{step_1}.pt"
+                    stage3_history.append({"step": step_1, "ckpt": str(ckpt_p), **vm})
+                    _atomic_save_pt({"config": cfg.to_dict(), "num_global_blocks": num_global_blocks, "model": {k: v.cpu() for k, v in model.state_dict().items()}, "step": step_1, **vm}, ckpt_p)
+                    if vm["composite_cer"] < stage3_best_comp:
+                        stage3_best_comp = vm["composite_cer"]
+                        shutil.copy2(ckpt_p, stage3_ckpt)
+                print(
+                    f"[read-v21 S{stg}] step={step_1}/{total_steps} lr={scfg['lr']:.2e} "
+                    f"print={vm['val_printed_cer']}% wild={vm['val_wild_cer']}% htrd={vm['val_htrd_cer']}%",
+                    flush=True,
+                )
+                model.train()
+    finally:
+        if prefetcher is not None:
+            prefetcher.close()
 
     candidates: list[tuple[str, dict[str, Any], dict[str, float]]] = []
 
     def _score_cand(label: str, sd_cpu: dict[str, Any], refresh_bn: bool = False) -> None:
-        cand_m = SVTRLCNetRec(cfg, with_sgm=True, num_global_blocks=num_global_blocks).to(dev)
+        cand_m = SVTRLCNetRec(cfg, with_sgm=True, num_global_blocks=num_global_blocks, dropout=0.0).to(dev)
         cand_m.load_state_dict(sd_cpu)
         if refresh_bn:
-            _refresh_batchnorm_stats(cand_m, lambda: _collate_border_median([_draw_one(total_steps - 1) for _ in range(batch_size)], max_w=max_w, device=dev), dev, num_batches=32, amp_dtype=amp_dtype)
+            _refresh_batchnorm_stats(
+                cand_m,
+                lambda: _collate_border_median([_draw_one(total_steps - 1, idx)[:2] for idx in range(batch_size)], max_w=max_w, device=dev),
+                dev,
+                num_batches=32,
+                amp_dtype=amp_dtype,
+            )
         vm = _eval_val(cand_m)
         candidates.append((label, {k: v.detach().cpu().clone() for k, v in cand_m.state_dict().items()}, vm))
         del cand_m
@@ -1778,12 +2638,19 @@ def train_svtr_curriculum_v21(
     return model, {
         "rec_params": sum(p.numel() for p in model.parameters()),
         "num_global_blocks": int(num_global_blocks),
+        "dropout": float(dropout),
+        "sgm_label_smoothing": float(sgm_label_smoothing),
+        "ema_decay": float(ema_decay),
         "steps": len(losses),
         "stage1_steps": int(stage1_steps),
         "stage2_steps": int(stage2_steps),
         "stage3_steps": int(stage3_steps),
         "swa_top_k": int(swa_top_k),
         "wild_enhanced": bool(wild_enhanced),
+        "handwriting_aug": bool(handwriting_aug),
+        "view_consistency_weight": vc_weight,
+        "view_consistency_steps": vc_kl_steps,
+        "num_workers": eff_workers,
         "conjunct_oversampling": {
             "boost": int(conjunct_boost),
             "htrd_before": htrd_before,
@@ -1801,12 +2668,12 @@ def train_svtr_curriculum_v21(
 
 
 def run_read_v21_autoresearch(args: argparse.Namespace) -> int:
-    """Execute full EXP-READ-004 / EXP-READ-005 3-stage wild-document curriculum, ONNX export, eval & drop-in bundle."""
+    """Execute full EXP-READ-004 / EXP-READ-005 / EXP-READ-006 3-stage curriculum, ONNX export, eval & drop-in bundle."""
     args = apply_read_preset_to_args(args)
     preset_cfg = READ_PRESETS[args.preset] if args.preset else READ_PRESETS["exp_read_004"]
     eff_rev = str(preset_cfg["revision"])
     t0 = time.time()
-    verify_read_v21_provenance()
+    verify_read_v21_provenance(include_v23_extra=int(args.extra_prose_cap) > 0)
     work_dir, out_dir = Path(args.work_dir), Path(args.out_dir)
     work_dir.mkdir(parents=True, exist_ok=True)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1828,8 +2695,20 @@ def run_read_v21_autoresearch(args: argparse.Namespace) -> int:
     if not fonts:
         raise RuntimeError("No SIL OFL Bengali fonts available")
 
-    tr_texts, te_texts = _load_clean_bangla_sentences(work_dir)
-    ds = _load_real_ocr_datasets_v2(syn_train_cap=args.syn_train_cap, htrd_line_cap=args.htrd_line_cap)
+    tr_texts, te_texts = _load_clean_bangla_sentences(work_dir, extra_prose_cap=args.extra_prose_cap)
+    ds = _load_real_ocr_datasets_v2(
+        syn_train_cap=args.syn_train_cap,
+        htrd_line_cap=args.htrd_line_cap,
+        use_full_bn_htrd=bool(args.use_full_bn_htrd),
+        work_dir=work_dir,
+    )
+    # Extra zero-leakage safeguard: scrub synthetic text pool against held-out HTRd/SynTest lines
+    held_ocr_txts = {t for _, t in (ds["htrd_test"] + ds["htrd_val"] + ds["syn_test"] + ds["syn_val"])}
+    held_ocr_canon = {c for t in held_ocr_txts if len(c := normalize_htrd_scrub_text(t)) >= 6}
+    tr_texts = [
+        t for t in tr_texts
+        if t not in held_ocr_txts and (len(normalize_htrd_scrub_text(t)) < 6 or normalize_htrd_scrub_text(t) not in held_ocr_canon)
+    ]
 
     eval_rng = random.Random(20261206)
     ui_all = [render_bangla_line_pil(te_texts[i], fonts[i % len(fonts)], eval_rng, target_h=48, max_w=args.max_w, augment=False) for i in range(400)]
@@ -1860,6 +2739,8 @@ def run_read_v21_autoresearch(args: argparse.Namespace) -> int:
         val_htrd=ds["htrd_val"][:120],
         out_dir=work_dir / "rec_run",
         num_global_blocks=args.num_global_blocks,
+        dropout=args.dropout,
+        sgm_label_smoothing=args.sgm_label_smoothing,
         stage1_steps=args.stage1_steps,
         stage2_steps=args.stage2_steps,
         stage3_steps=args.stage3_steps,
@@ -1870,9 +2751,13 @@ def run_read_v21_autoresearch(args: argparse.Namespace) -> int:
         stage2_wild_prob=args.stage2_wild_prob,
         stage3_htrd_prob=args.stage3_htrd_prob,
         stage3_wild_prob=args.stage3_wild_prob,
+        ema_decay=args.ema_decay,
         swa_top_k=args.swa_top_k,
         conjunct_boost=args.conjunct_boost,
         wild_enhanced=bool(args.wild_enhanced),
+        handwriting_aug=bool(args.handwriting_aug),
+        view_consistency_weight=args.view_consistency_weight,
+        num_workers=args.num_workers,
         batch_size=args.batch_size,
         max_w=args.max_w,
         init_ckpt=args.init_rec_ckpt,
@@ -1929,6 +2814,8 @@ def run_read_v21_autoresearch(args: argparse.Namespace) -> int:
         "version": eff_rev.lstrip("v"),
         "experiment_id": args.exp_id,
         "preset": args.preset,
+        "num_global_blocks": int(args.num_global_blocks),
+        "max_w": int(args.max_w),
         "det_file": det_onnx.name,
         "rec_file": rec_onnx.name,
         "vocab_size": len(READ_SYMBOLS),
@@ -1960,7 +2847,9 @@ def run_read_v21_autoresearch(args: argparse.Namespace) -> int:
         "rec_training": rec_info,
         "det_loss_start_end": det_info["loss_start_end"],
         "rec_ctc_sgm_loss_start_end": rec_info["loss_start_end"],
+        "htrd_source": ds.get("htrd_source", "reza2kn_valley_filtered"),
         "htrd_filter_summary": ds["htrd_filter_summary"],
+        "htrd_full_summary": ds.get("htrd_full_summary"),
         "bong_filter_summary": ds["bong_filter_summary"],
         "curriculum_plan": build_read_v21_plan(
             gpu_name=gpu_name,
@@ -1968,6 +2857,9 @@ def run_read_v21_autoresearch(args: argparse.Namespace) -> int:
             exp_id=args.exp_id,
             revision=eff_rev,
             num_global_blocks=args.num_global_blocks,
+            max_total_mb=args.max_total_mb,
+            dropout=args.dropout,
+            sgm_label_smoothing=args.sgm_label_smoothing,
             stage1_steps=args.stage1_steps,
             stage2_steps=args.stage2_steps,
             stage3_steps=args.stage3_steps,
@@ -1978,9 +2870,17 @@ def run_read_v21_autoresearch(args: argparse.Namespace) -> int:
             stage2_wild_prob=args.stage2_wild_prob,
             stage3_htrd_prob=args.stage3_htrd_prob,
             stage3_wild_prob=args.stage3_wild_prob,
+            ema_decay=args.ema_decay,
             swa_top_k=args.swa_top_k,
             conjunct_boost=args.conjunct_boost,
             wild_enhanced=bool(args.wild_enhanced),
+            handwriting_aug=bool(args.handwriting_aug),
+            view_consistency_weight=args.view_consistency_weight,
+            use_full_bn_htrd=bool(args.use_full_bn_htrd),
+            syn_train_cap=args.syn_train_cap,
+            htrd_line_cap=args.htrd_line_cap,
+            extra_prose_cap=args.extra_prose_cap,
+            num_workers=args.num_workers,
             max_minutes=args.max_minutes,
             batch_size=args.batch_size,
             max_w=args.max_w,
@@ -2002,6 +2902,7 @@ def run_read_v21_autoresearch(args: argparse.Namespace) -> int:
         tsv_path=args.results_tsv,
         exp_id=args.exp_id,
         commit=_git_short_commit(REPO_ROOT),
+        max_total_mb=float(args.max_total_mb),
         target_htrd_cer_pct=float(preset_cfg["target_htrd_cer_pct"]),
         target_wild_cer_pct=float(preset_cfg["target_wild_cer_pct"]),
         description=str(preset_cfg["description"]),
@@ -2041,6 +2942,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--results-tsv", type=Path, default=DEFAULT_TSV)
     p.add_argument("--record-ledger", action="store_true")
     p.add_argument("--num-global-blocks", type=int, default=None)
+    p.add_argument("--max-total-mb", type=float, default=None)
+    p.add_argument("--dropout", type=float, default=None)
+    p.add_argument("--sgm-label-smoothing", type=float, default=None)
     p.add_argument("--stage1-steps", type=int, default=None)
     p.add_argument("--stage2-steps", type=int, default=None)
     p.add_argument("--stage3-steps", type=int, default=None)
@@ -2051,9 +2955,16 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--stage2-wild-prob", type=float, default=None)
     p.add_argument("--stage3-htrd-prob", type=float, default=None)
     p.add_argument("--stage3-wild-prob", type=float, default=None)
+    p.add_argument("--ema-decay", type=float, default=None)
     p.add_argument("--swa-top-k", type=int, default=None)
     p.add_argument("--conjunct-boost", type=int, default=None)
     p.add_argument("--wild-enhanced", action="store_true", default=None)
+    p.add_argument("--handwriting-aug", action="store_true", default=None)
+    p.add_argument("--view-consistency-weight", type=float, default=None)
+    p.add_argument("--full-bn-htrd", dest="use_full_bn_htrd", action="store_true", default=None)
+    p.add_argument("--no-full-bn-htrd", dest="use_full_bn_htrd", action="store_false")
+    p.add_argument("--extra-prose-cap", type=int, default=None)
+    p.add_argument("--num-workers", type=int, default=None)
     p.add_argument("--batch-size", type=int, default=None)
     p.add_argument("--max-w", type=int, default=None)
     p.add_argument("--syn-train-cap", type=int, default=None)
@@ -2077,6 +2988,12 @@ def apply_read_preset_to_args(args: argparse.Namespace) -> argparse.Namespace:
         args.exp_id = str(preset_cfg.get("exp_id", EXPERIMENT_ID))
     if args.num_global_blocks is None:
         args.num_global_blocks = int(preset_cfg.get("num_global_blocks", DEFAULT_NUM_GLOBAL_BLOCKS))
+    if args.max_total_mb is None:
+        args.max_total_mb = float(preset_cfg.get("max_total_mb", DEFAULT_MAX_TOTAL_MB))
+    if args.dropout is None:
+        args.dropout = float(preset_cfg.get("dropout", 0.0))
+    if args.sgm_label_smoothing is None:
+        args.sgm_label_smoothing = float(preset_cfg.get("sgm_label_smoothing", 0.0))
     if args.stage1_steps is None:
         args.stage1_steps = int(preset_cfg.get("stage1_steps", DEFAULT_STAGE1_STEPS))
     if args.stage2_steps is None:
@@ -2097,12 +3014,24 @@ def apply_read_preset_to_args(args: argparse.Namespace) -> argparse.Namespace:
         args.stage3_htrd_prob = float(preset_cfg.get("stage3_htrd_prob", DEFAULT_STAGE3_HTRD_PROB))
     if args.stage3_wild_prob is None:
         args.stage3_wild_prob = float(preset_cfg.get("stage3_wild_prob", DEFAULT_STAGE3_WILD_PROB))
+    if args.ema_decay is None:
+        args.ema_decay = float(preset_cfg.get("ema_decay", DEFAULT_EMA_DECAY))
     if args.swa_top_k is None:
         args.swa_top_k = int(preset_cfg.get("swa_top_k", DEFAULT_SWA_TOP_K))
     if args.conjunct_boost is None:
         args.conjunct_boost = int(preset_cfg.get("conjunct_boost", 1))
     if args.wild_enhanced is None:
         args.wild_enhanced = bool(preset_cfg.get("wild_enhanced", False))
+    if args.handwriting_aug is None:
+        args.handwriting_aug = bool(preset_cfg.get("handwriting_aug", False))
+    if args.view_consistency_weight is None:
+        args.view_consistency_weight = float(preset_cfg.get("view_consistency_weight", 0.0))
+    if args.use_full_bn_htrd is None:
+        args.use_full_bn_htrd = bool(preset_cfg.get("use_full_bn_htrd", False))
+    if args.extra_prose_cap is None:
+        args.extra_prose_cap = int(preset_cfg.get("extra_prose_cap", 0))
+    if args.num_workers is None:
+        args.num_workers = int(preset_cfg.get("num_workers", 1))
     if args.batch_size is None:
         args.batch_size = int(preset_cfg.get("batch_size", 32))
     if args.max_w is None:

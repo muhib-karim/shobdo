@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 from array import array
-import json, sys, unicodedata, wave
+import json, sys, time, unicodedata, wave
 from pathlib import Path
 from shobdo._version import __model_schema_version__, __version__
 from shobdo_voice.text import (
@@ -189,6 +189,25 @@ class VoiceONNX:
         pcm, sr = self.speak(text, **kwargs)
         return write_pcm16_wav(output_path, pcm, sr)
 
+SENSE_ACT_EXIT_LOOP: dict[str, int] = {
+    "<g2p>": 2,
+    "<roman>": 2,
+    "<norm>": 3,
+    "<fix>": 3,
+    "<register>": 3,
+    "<en>": 3,
+    "<dialect>": 4,
+    "<bn>": 4,
+    "<mix>": 4,
+    "<punct>": 4,
+}
+
+def _sense_act_telemetry(mode: str, enc_loops: int) -> tuple[int, float]:
+    loops = max(1, int(enc_loops))
+    rec = min(loops, SENSE_ACT_EXIT_LOOP.get(str(mode), loops))
+    saved_pct = round(max(0.0, (loops - rec) / float(loops)) * 100.0, 1)
+    return rec, saved_pct
+
 class SenseONNX:
     """Local CPU ONNX Runtime inference wrapper for Shobdo Sense split INT8 models."""
     def __init__(self, models_dir: str | Path = "web/models", threads: int = 1):
@@ -203,6 +222,7 @@ class SenseONNX:
         self.tok = json.loads((self.models_dir / "shobdo-sense-tokenizer.json").read_text(encoding="utf-8"))
         self.enc = _ort_session(self.models_dir / self.meta["encoder_file"], threads)
         self.dec = _ort_session(self.models_dir / self.meta["decoder_file"], threads)
+        self.last_telemetry: dict[str, object] | None = None
 
     @staticmethod
     def _decode_sp(ids: list[int], pieces: list[str]) -> str:
@@ -225,16 +245,39 @@ class SenseONNX:
             max_len=max_src,
         )
 
+    def _record_telemetry(self, text: str, mode: str, enc_loops: int, encode_ms: float, decode_ms: float) -> str:
+        rec_loop, saved_pct = _sense_act_telemetry(mode, enc_loops)
+        self.last_telemetry = {
+            "text": text,
+            "mode": mode,
+            "enc_loops": int(enc_loops),
+            "recommended_exit_loop": rec_loop,
+            "estimated_flops_saved_pct": saved_pct,
+            "encode_ms": round(float(encode_ms), 3),
+            "decode_ms": round(float(decode_ms), 3),
+        }
+        return text
+
+    def run_with_details(self, text: str, mode: str = "<bn>", max_new_tokens: int = 128, mix_bias: float = 1.5, beam_size: int = 1, length_penalty: float = 1.0) -> dict[str, object]:
+        """Run Sense ONNX inference and return text plus loop-depth & EXP-INTERP-002 ACT telemetry."""
+        self.run(text, mode=mode, max_new_tokens=max_new_tokens, mix_bias=mix_bias, beam_size=beam_size, length_penalty=length_penalty)
+        assert isinstance(self.last_telemetry, dict)
+        return dict(self.last_telemetry)
+
     def run(self, text: str, mode: str = "<bn>", max_new_tokens: int = 128, mix_bias: float = 1.5, beam_size: int = 1, length_penalty: float = 1.0) -> str:
         if beam_size < 1:
             raise ValueError(f"beam_size must be >= 1, got {beam_size!r}")
         import numpy as np
         from shobdo_sense.frontend import MODE_MIX, encode_source, mix_latin_bias_ids
         cfg = self.meta["config"]
+        enc_loops = int(cfg.get("enc_loops", 4))
         schema = getattr(self, "frontend_schema", int((self.meta.get("frontend") or {}).get("version", 1)))
         ids, feats = encode_source(text, mode, cfg["max_src_len"], schema=schema)
         src_mask = np.ones((1, len(ids)), dtype=np.float32)
+        t_enc0 = time.perf_counter()
         cross = self.enc.run(None, {"src_ids": np.array([ids], dtype=np.int64), "src_feats": np.array([feats], dtype=np.float32), "src_mask": src_mask})
+        encode_ms = (time.perf_counter() - t_enc0) * 1000.0
+        t_dec0 = time.perf_counter()
         n_layers, pad_id, eos_id, bos_id = int(cfg["dec_layers"]), int(cfg.get("pad_id", 0)), int(cfg["eos_id"]), int(cfg["bos_id"])
         bias_ids = mix_latin_bias_ids(text, self.tok["pieces"]) if (mode == MODE_MIX and mix_bias != 0.0) else []
         base = {"src_mask": src_mask, **{f"cross_{'kv'[o]}_{i}": cross[2 * i + o] for i in range(n_layers) for o in (0, 1)}}
@@ -252,7 +295,8 @@ class SenseONNX:
                 if bias_ids: logits[bias_ids] += mix_bias
                 if (nxt := int(np.argmax(logits))) == eos_id: break
                 gen.append(nxt); cur_tok = nxt; past = outs[1:]
-            return self._decode_sp(gen, self.tok["pieces"])
+            out_text = self._decode_sp(gen, self.tok["pieces"])
+            return self._record_telemetry(out_text, mode, enc_loops, encode_ms, (time.perf_counter() - t_dec0) * 1000.0)
 
         # Batched Beam Search (falls back cleanly to per-beam stepping on legacy batch=1 ONNX decoders)
         dec_ins = self.dec.get_inputs() if callable(getattr(self.dec, "get_inputs", None)) else []
@@ -295,7 +339,8 @@ class SenseONNX:
             scores, seqs = [c[0] for c in top_c], [c[2] for c in top_c]
             tok_arr = np.array([[c[3]] for c in top_c], dtype=np.int64)
         best = max(finished, key=lambda it: it[0])[1] if finished else (seqs[0] if seqs else [])
-        return self._decode_sp(best, self.tok["pieces"])
+        out_text = self._decode_sp(best, self.tok["pieces"])
+        return self._record_telemetry(out_text, mode, enc_loops, encode_ms, (time.perf_counter() - t_dec0) * 1000.0)
 
 from shobdo.client import ShobdoClient, ShobdoClientError
 from shobdo.ear import CompactBigramLM, EarONNX, ModifiedKneserNeyLM, load_ear_lm, resolve_ear_lm_path
@@ -311,6 +356,7 @@ __all__ = [
     "ModifiedKneserNeyLM",
     "Phonology",
     "ReadONNX",
+    "SENSE_ACT_EXIT_LOOP",
     "SenseONNX",
     "ShobdoClient",
     "ShobdoClientError",

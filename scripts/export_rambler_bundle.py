@@ -24,6 +24,7 @@ VOICE_V2_LITE_FILES = ("shobdo-voice-v2-lite-int8.onnx", "shobdo-voice-v2-lite-i
 VOICE_V2_PRO_FILES = ("shobdo-voice-v2-pro-int8.onnx", "shobdo-voice-v2-pro-int8.json")
 EAR_FILES = ("shobdo-ear-fc22-int8.onnx", "shobdo-ear-meta.json")
 EAR_FILES_ALT = ("shobdo-ear-fc22-int8.onnx", "shobdo-ear-fc22-int8.json")
+EAR_OPTIONAL_LM_FILES = ("shobdo-ear-lm-v1.json", "shobdo-ear-kn3-lm.json.gz")
 READ_FILES = ("shobdo-read-det-int8.onnx", "shobdo-read-rec-int8.onnx", "shobdo-read-meta.json")
 
 
@@ -97,10 +98,14 @@ def export_bundle(
         selected.extend(voice_sel)
 
     if include_ear:
-        ear_sel = EAR_FILES if all((models_dir / n).is_file() for n in EAR_FILES) else EAR_FILES_ALT
-        if missing_e := [n for n in ear_sel if not (models_dir / n).is_file()]:
+        ear_base = EAR_FILES if all((models_dir / n).is_file() for n in EAR_FILES) else EAR_FILES_ALT
+        if missing_e := [n for n in ear_base if not (models_dir / n).is_file()]:
             raise FileNotFoundError(f"Missing Shobdo Ear files in {models_dir}: {missing_e}")
-        family_lists["ear"] = list(ear_sel)
+        ear_sel = list(ear_base)
+        for lm_name in EAR_OPTIONAL_LM_FILES:
+            if (models_dir / lm_name).is_file():
+                ear_sel.append(lm_name)
+        family_lists["ear"] = ear_sel
         selected.extend(ear_sel)
 
     if include_read:

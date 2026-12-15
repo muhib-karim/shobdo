@@ -66,7 +66,205 @@ _MIX_TEMPLATES = tuple(tuple(p.split("|")) for p in (
 _MIX_CLAUSES = (("{w} er jonno", "{w}-এর জন্য"), ("{w} e", "{w}-এ"), ("{w} ta", "{w}-টা"), ("{w} check kore", "{w} check করে"))
 _LOAN_SUFFIX = (("-এ", "ে"), ("-এর", "ের"), ("-টা", "টা"), ("-গুলো", "গুলো"))
 _VASH_REGION_UPSAMPLE = {"Chittagong": (10, 5), "Sylhet": (10, 5), "Noakhali": (9, 5), "Barishal": (7, 4), "Mymensingh": (7, 4)}
+_VASH_REGION_UPSAMPLE_V23 = {"Sylhet": (5, 2), "Chittagong": (5, 2), "Noakhali": (5, 2), "Barishal": (4, 2), "Mymensingh": (4, 2)}
+_VASH_CONCAT2_REGION_SHARE = {"Sylhet": 0.24, "Chittagong": 0.22, "Noakhali": 0.22, "Barishal": 0.16, "Mymensingh": 0.16}
 _SPLITS = ("train", "validation", "test")
+
+
+def _parse_dialect_target(tgt: str, region: str) -> tuple[str, str]:
+    prefix = f"[{region}]"
+    body = tgt[len(prefix) :].strip() if tgt.startswith(prefix) else tgt.strip()
+    if " | " in body:
+        bn_part, en_part = body.split(" | ", 1)
+        return bn_part.strip(), en_part.strip()
+    return body.strip(), ""
+
+
+def _join_sentence_pair(a: str, b: str, end_punct: str, valid_ends: tuple[str, ...]) -> str:
+    a_s, b_s = a.strip(), b.strip()
+    if a_s and not a_s.endswith(valid_ends):
+        a_s = a_s + end_punct
+    return f"{a_s} {b_s}".strip()
+
+
+def cap_vashantor_raw_upsample(
+    train_rows: list[dict],
+    region_caps: dict[str, tuple[int, int]] | None = None,
+) -> tuple[list[dict], dict[str, int]]:
+    """Rebuild raw Vashantor train copies to exact per-region (n_bn, n_bl) caps without touching other rows."""
+    caps = region_caps if region_caps is not None else _VASH_REGION_UPSAMPLE_V23
+    raw_tags = frozenset(("vashantor_bn", "vashantor_bn_up", "vashantor_bl", "vashantor_bl_up"))
+    kept: list[dict] = []
+    uniq_bn: dict[tuple[str, str, str], dict] = {}
+    uniq_bl: dict[tuple[str, str, str], dict] = {}
+    before_raw = 0
+    for r in train_rows:
+        src_tag = str(r.get("source", ""))
+        if r.get("mode") == MODE_DIALECT and src_tag in raw_tags:
+            before_raw += 1
+            reg = str(r.get("region") or "").strip()
+            key = (reg, str(r.get("src") or ""), str(r.get("tgt") or ""))
+            if src_tag.startswith("vashantor_bn"):
+                uniq_bn.setdefault(key, {**r, "source": "vashantor_bn", "region": reg})
+            else:
+                uniq_bl.setdefault(key, {**r, "source": "vashantor_bl", "region": reg})
+        else:
+            kept.append(r)
+
+    stats: Counter[str] = Counter()
+    after_raw = 0
+    for base in uniq_bn.values():
+        reg = str(base.get("region") or "")
+        n_bn = max(1, int(caps.get(reg, (4, 2))[0]))
+        for k in range(n_bn):
+            kept.append({**base, "source": "vashantor_bn" if k == 0 else "vashantor_bn_up"})
+            after_raw += 1
+        stats[f"bn_{reg}"] += n_bn
+    for base in uniq_bl.values():
+        reg = str(base.get("region") or "")
+        n_bl = max(0, int(caps.get(reg, (4, 2))[1]))
+        for k in range(n_bl):
+            kept.append({**base, "source": "vashantor_bl" if k == 0 else "vashantor_bl_up"})
+            after_raw += 1
+        stats[f"bl_{reg}"] += n_bl
+    return kept, {"before_raw": before_raw, "after_raw": after_raw, **dict(stats)}
+
+
+def build_vashantor_2sent_concat_rows(
+    train_rows: list[dict],
+    *,
+    target_count: int = 12000,
+    seed: int = 20261205,
+    max_src_chars: int = 340,
+    max_tgt_chars: int = 340,
+    bl_fraction: float = 0.20,
+    heldout_rows: list[dict] | None = None,
+    blocklist_path: Path | None = DEFAULT_BLOCKLIST,
+    verify_zero_leakage: bool = True,
+) -> tuple[list[dict], dict]:
+    """Generate deterministic, unique same-region 2-sentence Vashantor train rows with strict anti-leakage."""
+    if target_count <= 0:
+        return [], {"added": 0, "by_region": {}}
+    rng = random.Random(seed)
+    bn_by_reg: dict[str, list[dict]] = {}
+    bl_by_reg: dict[str, list[dict]] = {}
+    seen_bn: set[tuple[str, str]] = set()
+    seen_bl: set[tuple[str, str]] = set()
+    for r in train_rows:
+        if r.get("mode") != MODE_DIALECT:
+            continue
+        reg = str(r.get("region") or "").strip()
+        src_tag = str(r.get("source") or "")
+        if not reg:
+            continue
+        if src_tag in ("vashantor_bn", "vashantor_bn_up") and (reg, r["src"]) not in seen_bn:
+            seen_bn.add((reg, r["src"]))
+            bn_by_reg.setdefault(reg, []).append({**r, "source": "vashantor_bn", "region": reg})
+        elif src_tag in ("vashantor_bl", "vashantor_bl_up") and (reg, r["src"]) not in seen_bl:
+            seen_bl.add((reg, r["src"]))
+            bl_by_reg.setdefault(reg, []).append({**r, "source": "vashantor_bl", "region": reg})
+
+    # Scrub component sentences first so no heldout/blocklisted sentence enters any pair
+    held = list(heldout_rows or [])
+    use_scrub = bool(held) or (blocklist_path is not None and Path(blocklist_path).is_file())
+    if use_scrub:
+        for reg in sorted(bn_by_reg):
+            bn_by_reg[reg], _ = filter_leaked_train_rows(bn_by_reg[reg], held, blocklist_path=blocklist_path)
+        for reg in sorted(bl_by_reg):
+            bl_by_reg[reg], _ = filter_leaked_train_rows(bl_by_reg[reg], held, blocklist_path=blocklist_path)
+
+    avail_regs = sorted(reg for reg in set(bn_by_reg) | set(bl_by_reg) if len(bn_by_reg.get(reg, ())) >= 2 or len(bl_by_reg.get(reg, ())) >= 2)
+    if not avail_regs:
+        return [], {"added": 0, "by_region": {}}
+
+    w_sum = sum(_VASH_CONCAT2_REGION_SHARE.get(reg, 1.0 / len(avail_regs)) for reg in avail_regs)
+    quotas = {reg: int(target_count * _VASH_CONCAT2_REGION_SHARE.get(reg, 1.0 / len(avail_regs)) / max(w_sum, 1e-9)) for reg in avail_regs}
+    rem = target_count - sum(quotas.values())
+    for reg in avail_regs[:rem]:
+        quotas[reg] += 1
+
+    out_rows: list[dict] = []
+    by_region: Counter[str] = Counter()
+    seen_comb: set[tuple[str, str]] = set()
+
+    for reg in avail_regs:
+        q_reg = quotas[reg]
+        bn_pool = sorted(bn_by_reg.get(reg, ()), key=lambda x: (x["src"], x["tgt"]))
+        bl_pool = sorted(bl_by_reg.get(reg, ()), key=lambda x: (x["src"], x["tgt"]))
+        q_bl = int(round(q_reg * bl_fraction)) if len(bl_pool) >= 2 else 0
+        q_bn = q_reg - q_bl if len(bn_pool) >= 2 else 0
+        if len(bn_pool) < 2 and len(bl_pool) >= 2:
+            q_bl = q_reg
+
+        for pool, quota, src_tag, is_bl in ((bn_pool, q_bn, "vashantor_bn_concat2", False), (bl_pool, q_bl, "vashantor_bl_concat2", True)):
+            if quota <= 0 or len(pool) < 2:
+                continue
+            n = len(pool)
+            added_here = 0
+            if n * (n - 1) <= quota * 4:
+                pairs = [(i, j) for i in range(n) for j in range(n) if i != j]
+                rng.shuffle(pairs)
+                pair_iter = iter(pairs)
+                max_tries = len(pairs)
+            else:
+                pair_iter = None
+                max_tries = max(quota * 20, 2000)
+
+            used_idx: set[tuple[int, int]] = set()
+            for _ in range(max_tries):
+                if added_here >= quota:
+                    break
+                if pair_iter is not None:
+                    i, j = next(pair_iter)
+                else:
+                    i = rng.randrange(n)
+                    j = rng.randrange(n - 1)
+                    if j >= i:
+                        j += 1
+                    if (i, j) in used_idx:
+                        continue
+                    used_idx.add((i, j))
+                r1, r2 = pool[i], pool[j]
+                if r1["src"] == r2["src"]:
+                    continue
+                bn1, en1 = _parse_dialect_target(r1["tgt"], reg)
+                bn2, en2 = _parse_dialect_target(r2["tgt"], reg)
+                if not bn1 or not bn2 or bn1 == bn2:
+                    continue
+                if is_bl or r1["src"].endswith(("।", "?", "!", ".")):
+                    comb_src = normalize_input(f"{r1['src']} {r2['src']}")
+                elif rng.random() < 0.5:
+                    comb_src = normalize_input(f"{r1['src']}। {r2['src']}")
+                else:
+                    comb_src = normalize_input(f"{r1['src']} {r2['src']}")
+                if not comb_src or len(comb_src) > max_src_chars or (reg, comb_src) in seen_comb:
+                    continue
+                comb_bn = normalize_input(_join_sentence_pair(bn1, bn2, "।", ("।", "?", "!")))
+                if en1 and en2:
+                    comb_en = normalize_input(_join_sentence_pair(en1, en2, ".", (".", "?", "!")))
+                    comb_tgt = f"[{reg}] {comb_bn} | {comb_en}"
+                else:
+                    comb_tgt = f"[{reg}] {comb_bn}"
+                if len(comb_tgt) > max_tgt_chars:
+                    continue
+                seen_comb.add((reg, comb_src))
+                out_rows.append({"mode": MODE_DIALECT, "src": comb_src, "tgt": comb_tgt, "source": src_tag, "region": reg})
+                added_here += 1
+                by_region[reg] += 1
+
+    post_scrub = {"exact_dropped": 0, "blocklist_dropped": 0, "near_dup_dropped": 0}
+    leak_violations = 0
+    if use_scrub and out_rows:
+        out_rows, post_scrub = filter_leaked_train_rows(out_rows, held, blocklist_path=blocklist_path)
+        if verify_zero_leakage:
+            audit = assert_zero_leakage(out_rows, held, blocklist_path=blocklist_path)
+            leak_violations = int(audit["violations"])
+    return out_rows, {
+        "added": len(out_rows),
+        "by_region": dict(Counter(r["region"] for r in out_rows)),
+        "scrub": post_scrub,
+        "leakage_violations": leak_violations,
+    }
 
 
 def assert_no_split_overlap(name: str, split_sets: dict[str, set]) -> None:
@@ -137,7 +335,15 @@ def _load_json_line(line: str) -> dict | None:
         return None
 
 
-def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205, skip_indictts: bool = False) -> dict:
+def build_datasets(
+    work_dir: Path,
+    out_dir: Path,
+    seed: int = 20261205,
+    skip_indictts: bool = False,
+    *,
+    vash_region_upsample: dict[str, tuple[int, int]] | None = None,
+    vash_concat2_count: int = 0,
+) -> dict:
     from huggingface_hub import snapshot_download
 
     rng = random.Random(seed)
@@ -182,11 +388,12 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205, skip_ind
             if std_bn and dia_bn:
                 vash_raw[sp].append((reg, std_bn, std_en, std_bl, dia_bn, dia_bl))
     _deleak_dict("vashantor", vash_raw, lambda x: (x[0], x[4]))
+    upsample_map = vash_region_upsample if vash_region_upsample is not None else _VASH_REGION_UPSAMPLE
     for sp in _SPLITS:
         for reg, std_bn, std_en, std_bl, dia_bn, dia_bl in vash_raw[sp]:
             vash_pool[sp].append(std_bn)
             tgt = f"[{reg}] {std_bn} | {std_en}" if std_en else f"[{reg}] {std_bn}"
-            n_bn, n_bl = _VASH_REGION_UPSAMPLE.get(reg, (6, 4)) if sp == "train" else (1, 1)
+            n_bn, n_bl = upsample_map.get(reg, (6, 4)) if sp == "train" else (1, 1)
             for k in range(n_bn):
                 add(sp, MODE_DIALECT, dia_bn, tgt, "vashantor_bn" if k == 0 else "vashantor_bn_up", region=reg)
             for k in range(n_bl if dia_bl else 0):
@@ -309,6 +516,16 @@ def build_datasets(work_dir: Path, out_dir: Path, seed: int = 20261205, skip_ind
 
     # Scrub any upstream cross-split exact/MinHash/blocklist near-duplicates from train, then assert 0 violations
     heldout_all = splits["validation"] + splits["test"]
+    if vash_concat2_count > 0:
+        concat_rows, stats["vashantor_concat2"] = build_vashantor_2sent_concat_rows(
+            splits["train"],
+            target_count=vash_concat2_count,
+            seed=seed + 23,
+            heldout_rows=heldout_all,
+            blocklist_path=DEFAULT_BLOCKLIST,
+            verify_zero_leakage=True,
+        )
+        splits["train"].extend(concat_rows)
     splits["train"], stats["leakage_scrub"] = filter_leaked_train_rows(
         splits["train"], heldout_all, blocklist_path=DEFAULT_BLOCKLIST,
     )

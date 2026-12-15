@@ -10,7 +10,7 @@ from .infer import load_model
 from .journal import add_args
 from .model import (ALL_PULSES, NO_PULSES, Polish, dirichlet_pulses, frame_pos_features,
                     mix_keep, pitch_smooth_kernel, polish_limits, sharpen_masks, treble_kernel)
-from .quantize import find_dsp_nodes, quantize_safe_int8, verify_int8_parity
+from .quantize import deduplicate_onnx_constants, find_dsp_nodes, quantize_safe_int8, verify_int8_parity
 from .text import SYMBOLS, SYMBOLS_V2, frontend_fingerprint
 
 INPUTS = ("tokens", "weight", "voice", "speed", "pitch_shift", "pitch_range")
@@ -54,9 +54,11 @@ class Exportable(nn.Module):
                          ("rumble_cut", v._rumble_cut[None]), ("treble", treble_kernel(polish.treble, c.sample_rate)[None, None])):
                 self.register_buffer(k, b, persistent=False)
 
-    def _analysis(self, source, name, fft, hop):
+    def _analysis(self, source, name, fft, hop, real_k=None, imag_k=None):
         padded = F.pad(source[:, None], (fft // 2, fft))
-        return F.conv1d(padded, getattr(self, f"{name}_analysis_real"), stride=hop), F.conv1d(padded, getattr(self, f"{name}_analysis_imaginary"), stride=hop)
+        re = getattr(self, f"{name}_analysis_real") if real_k is None else real_k
+        im = getattr(self, f"{name}_analysis_imaginary") if imag_k is None else imag_k
+        return F.conv1d(padded, re, stride=hop), F.conv1d(padded, im, stride=hop)
 
     def _synthesis(self, sr, si, re, im, name, fft, hop, samples):
         re, im = re.transpose(1, 2), im.transpose(1, 2)
@@ -105,7 +107,8 @@ class Exportable(nn.Module):
             else:
                 beta = (1.0 + (p.sharpen - 1.0) * open_f).index_select(1, here)[..., None]
             sharp = env * (1 + self.stretched * (beta - 1))
-            fl, sl = (env @ self.harmonic_real).clamp(-14, 6), (sharp @ self.harmonic_real).clamp(-14, 6)
+            h_real = self.harmonic_real
+            fl, sl = (env @ h_real).clamp(-14, 6), (sharp @ h_real).clamp(-14, 6)
             power = lambda lv: torch.exp(2 * lv) @ v.band_mask.T + 1e-20
             mag, ang = torch.exp(sl + (0.5 * torch.log(power(fl) / power(sl))) @ v.band_weight), sharp @ self.harmonic_imaginary
             h_re, h_im = mag * torch.cos(ang), mag * torch.sin(ang)
@@ -122,8 +125,9 @@ class Exportable(nn.Module):
         breath = torch.randn_like(pulses) if breath is None else breath.index_select(1, size)
         keep = mix_keep(limits.index_select(1, here), v.synth_frequency)
         other = torch.sqrt((1 - keep ** 2).clamp_min(0)) * self.rumble_cut
-        pr, pi = self._analysis(pulses, "synth", c.synth_fft, c.synth_hop)
-        br, bi = self._analysis(breath * math.sqrt(0.5 / c.harmonic_limit), "synth", c.synth_fft, c.synth_hop)
+        s_re, s_im = self.synth_analysis_real, self.synth_analysis_imaginary
+        pr, pi = self._analysis(pulses, "synth", c.synth_fft, c.synth_hop, s_re, s_im)
+        br, bi = self._analysis(breath * math.sqrt(0.5 / c.harmonic_limit), "synth", c.synth_fft, c.synth_hop, s_re, s_im)
         harmonic = self._synthesis(pr * keep + br * other, pi * keep + bi * other, h_re, h_im, "synth", c.synth_fft, c.synth_hop, pulses.shape[1])
         if p.noise_cap is not None:
             level = lambda w: w.reshape(1, -1, c.hop).pow(2).mean(-1)
@@ -181,6 +185,7 @@ def export(model, path, external_noise=False, opset=17, polish=Polish()):
     with torch.no_grad():
         torch.onnx.export(wrapper, inputs, str(path), input_names=names, output_names=list(OUTPUTS),
                           dynamic_axes=axes, opset_version=opset, do_constant_folding=True, dynamo=False)
+    deduplicate_onnx_constants(Path(path))
     return path
 
 def metadata(model, checkpoint, polish=Polish()):

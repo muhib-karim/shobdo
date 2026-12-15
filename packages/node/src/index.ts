@@ -8,6 +8,7 @@
 export const EAR_MODEL_VERSION = "1.3" as const;
 export const READ_MODEL_VERSION = "2.2" as const;
 export const EAR_LM_ARTIFACT_FILENAME = "shobdo-ear-lm-v1.json" as const;
+export const EAR_KN3_LM_ARTIFACT_FILENAME = "shobdo-ear-kn3-lm.json.gz" as const;
 
 export const SHIPPED_MODEL_REVISIONS: Readonly<{
   readonly voice: "2.0";
@@ -1314,6 +1315,649 @@ export function rescoreCtcBeamHypotheses(
     return a.text < b.text ? -1 : a.text > b.text ? 1 : 0;
   });
   return ranked;
+}
+
+// ---------------------------------------------------------------------------
+// ModifiedKneserNeyLM & Char4GramBackoffLM (1:1 bit-exact port of shobdo/kn_lm.py & web/src/kn_lm.js)
+// ---------------------------------------------------------------------------
+
+export const CHAR_BOS = "^" as const;
+export const CHAR_EOS = "$" as const;
+export const DEFAULT_KN3_LM_WEIGHT = 0.20 as const;
+export const DEFAULT_KN3_WORD_BONUS = 0.15 as const;
+export const DEFAULT_CHAR_BACKOFF_WEIGHT = 0.70 as const;
+
+export interface Char4GramBackoffLMJson {
+  readonly u?: Readonly<Record<string, number>>;
+  readonly n2?: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  readonly n3?: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  readonly n4?: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  readonly bo2?: Readonly<Record<string, number>>;
+  readonly bo3?: Readonly<Record<string, number>>;
+  readonly bo4?: Readonly<Record<string, number>>;
+  readonly unk?: number;
+  readonly ref?: number;
+}
+
+export interface Char4GramBackoffLMOptions {
+  readonly unigrams?: ReadonlyMap<string, number> | Readonly<Record<string, number>> | null;
+  readonly n2?:
+    | ReadonlyMap<string, ReadonlyMap<string, number> | Readonly<Record<string, number>>>
+    | Readonly<Record<string, ReadonlyMap<string, number> | Readonly<Record<string, number>>>>
+    | null;
+  readonly n3?:
+    | ReadonlyMap<string, ReadonlyMap<string, number> | Readonly<Record<string, number>>>
+    | Readonly<Record<string, ReadonlyMap<string, number> | Readonly<Record<string, number>>>>
+    | null;
+  readonly n4?:
+    | ReadonlyMap<string, ReadonlyMap<string, number> | Readonly<Record<string, number>>>
+    | Readonly<Record<string, ReadonlyMap<string, number> | Readonly<Record<string, number>>>>
+    | null;
+  readonly bo2?: ReadonlyMap<string, number> | Readonly<Record<string, number>> | null;
+  readonly bo3?: ReadonlyMap<string, number> | Readonly<Record<string, number>> | null;
+  readonly bo4?: ReadonlyMap<string, number> | Readonly<Record<string, number>> | null;
+  readonly unkCharLogp?: number;
+  readonly refAvgLogp?: number;
+}
+
+export type KnIndexedPair = readonly [number, number];
+export type KnBigramEntry = readonly [number, readonly KnIndexedPair[], number];
+export type KnTrigramEntry = readonly [number, number, readonly KnIndexedPair[], number];
+
+export interface ModifiedKneserNeyLMJson {
+  readonly schema_version?: number;
+  readonly v?: readonly string[];
+  readonly u?: readonly KnIndexedPair[];
+  readonly b?: readonly KnBigramEntry[];
+  readonly t?: readonly KnTrigramEntry[];
+  readonly c?: Char4GramBackoffLMJson | null;
+  readonly unk?: number;
+  readonly tail?: number;
+  readonly ceil?: number;
+  readonly slope?: number;
+  readonly cw?: number;
+  readonly d2?: readonly number[];
+  readonly d3?: readonly number[];
+  readonly meta?: Readonly<Record<string, unknown>>;
+}
+
+export interface ModifiedKneserNeyLMOptions {
+  readonly unigrams?: ReadonlyMap<string, number> | Readonly<Record<string, number>> | null;
+  readonly bigrams?:
+    | ReadonlyMap<string, ReadonlyMap<string, number> | Readonly<Record<string, number>>>
+    | Readonly<Record<string, ReadonlyMap<string, number> | Readonly<Record<string, number>>>>
+    | null;
+  readonly backoff2?: ReadonlyMap<string, number> | Readonly<Record<string, number>> | null;
+  readonly trigrams?: ReadonlyMap<string, ReadonlyMap<string, ReadonlyMap<string, number>>> | null;
+  readonly backoff3?:
+    | ReadonlyMap<string, ReadonlyMap<string, number> | Readonly<Record<string, number>>>
+    | Readonly<Record<string, ReadonlyMap<string, number> | Readonly<Record<string, number>>>>
+    | null;
+  readonly charLm?: Char4GramBackoffLM | Char4GramBackoffLMJson | null;
+  readonly unkLogp?: number;
+  readonly tailUniLogp?: number;
+  readonly oovCeilLogp?: number;
+  readonly charSlope?: number;
+  readonly defaultCharBackoffWeight?: number;
+  readonly discounts2?: readonly number[];
+  readonly discounts3?: readonly number[];
+  readonly meta?: Readonly<Record<string, unknown>> | null;
+}
+
+export interface KnScoreOptions {
+  readonly includeEos?: boolean;
+  readonly include_eos?: boolean;
+  readonly charBackoffWeight?: number | null;
+  readonly char_backoff_weight?: number | null;
+}
+
+export interface KnRescoreOptions {
+  readonly lmWeight?: number;
+  readonly lm_weight?: number;
+  readonly wordBonus?: number;
+  readonly word_bonus?: number;
+  readonly charBackoffWeight?: number;
+  readonly char_backoff_weight?: number;
+  readonly includeEos?: boolean;
+  readonly include_eos?: boolean;
+}
+
+export interface KnRescoredHypothesis extends RescoredHypothesis {
+  readonly oov_count: number;
+}
+
+export type EarLanguageModel = CompactBigramLM | ModifiedKneserNeyLM;
+
+const KN_BN_MATRAS: ReadonlySet<string> = new Set("\u09be\u09bf\u09c0\u09c1\u09c2\u09c3\u09c4\u09c7\u09c8\u09cb\u09cc\u09d7");
+const KN_BN_HASANTA = "\u09cd";
+const KN_BN_SIGNS: ReadonlySet<string> = new Set("\u0981\u0982\u0983");
+
+function toNestedFloatMap(
+  src:
+    | ReadonlyMap<string, ReadonlyMap<string, number> | Readonly<Record<string, number>>>
+    | Readonly<Record<string, ReadonlyMap<string, number> | Readonly<Record<string, number>>>>
+    | null
+    | undefined
+): Map<string, Map<string, number>> {
+  const out = new Map<string, Map<string, number>>();
+  if (!src) return out;
+  const entries: Iterable<readonly [string, ReadonlyMap<string, number> | Readonly<Record<string, number>>]> =
+    src instanceof Map ? src.entries() : Object.entries(src);
+  for (const [k, row] of entries) {
+    out.set(String(k), toFloatMap(row));
+  }
+  return out;
+}
+
+/** Normalize text with NFC + Bengali nukta canonicalization matching shobdo/kn_lm.py. */
+export function normalizeKnText(text: string): string {
+  return normalizeTranscriptNfc(text);
+}
+
+/** Tokenize NFC+nukta normalized Bangla + Banglish text into KN3 LM word tokens. */
+export function tokenizeKnText(text: string): string[] {
+  return normalizeKnText(text).toLowerCase().match(LM_TOKEN_RE) ?? [];
+}
+
+/** Non-positive structural penalty per char for impossible Bengali CTC glitch clusters. */
+export function banglaOrthographyPenaltyPerChar(word: string): number {
+  const chars = Array.from(String(word ?? ""));
+  const n = chars.length;
+  if (n === 0) return -4.0;
+  let violations = 0.0;
+  const first = chars[0];
+  if (KN_BN_MATRAS.has(first) || first === KN_BN_HASANTA || KN_BN_SIGNS.has(first)) violations += 1.5;
+  if (chars[n - 1] === KN_BN_HASANTA) violations += 1.0;
+  for (let i = 0; i < n - 1; i += 1) {
+    const prevC = chars[i];
+    const curC = chars[i + 1];
+    if (prevC === KN_BN_HASANTA && curC === KN_BN_HASANTA) violations += 2.5;
+    else if (KN_BN_MATRAS.has(prevC) && curC === KN_BN_HASANTA) violations += 2.0;
+    else if (KN_BN_MATRAS.has(prevC) && KN_BN_MATRAS.has(curC)) violations += 2.0;
+    else if (prevC === KN_BN_HASANTA && KN_BN_MATRAS.has(curC)) violations += 2.0;
+    else if (KN_BN_SIGNS.has(prevC) && curC === KN_BN_HASANTA) violations += 1.5;
+  }
+  if (violations <= 0.0) return 0.0;
+  return -Math.min(6.0, (2.2 * violations) / Math.max(n, 1));
+}
+
+/** Compact 4-gram character backoff LM for OOV Bengali/Banglish word scoring. */
+export class Char4GramBackoffLM {
+  public readonly unigrams: Map<string, number>;
+  public readonly n2: Map<string, Map<string, number>>;
+  public readonly n3: Map<string, Map<string, number>>;
+  public readonly n4: Map<string, Map<string, number>>;
+  public readonly bo2: Map<string, number>;
+  public readonly bo3: Map<string, number>;
+  public readonly bo4: Map<string, number>;
+  public readonly unkCharLogp: number;
+  public readonly refAvgLogp: number;
+
+  constructor({
+    unigrams = null,
+    n2 = null,
+    n3 = null,
+    n4 = null,
+    bo2 = null,
+    bo3 = null,
+    bo4 = null,
+    unkCharLogp = -7.5,
+    refAvgLogp = -2.2,
+  }: Char4GramBackoffLMOptions = {}) {
+    this.unigrams = toFloatMap(unigrams);
+    this.n2 = toNestedFloatMap(n2);
+    this.n3 = toNestedFloatMap(n3);
+    this.n4 = toNestedFloatMap(n4);
+    this.bo2 = toFloatMap(bo2);
+    this.bo3 = toFloatMap(bo3);
+    this.bo4 = toFloatMap(bo4);
+    this.unkCharLogp = Number(unkCharLogp);
+    this.refAvgLogp = Number(refAvgLogp);
+  }
+
+  get numEntries(): number {
+    let n = this.unigrams.size;
+    for (const m of this.n2.values()) n += m.size;
+    for (const m of this.n3.values()) n += m.size;
+    for (const m of this.n4.values()) n += m.size;
+    return n;
+  }
+
+  static fromDict(data: Char4GramBackoffLMJson | null | undefined): Char4GramBackoffLM {
+    const d = data ?? {};
+    return new Char4GramBackoffLM({
+      unigrams: d.u,
+      n2: d.n2,
+      n3: d.n3,
+      n4: d.n4,
+      bo2: d.bo2,
+      bo3: d.bo3,
+      bo4: d.bo4,
+      unkCharLogp: d.unk ?? -7.5,
+      refAvgLogp: d.ref ?? -2.2,
+    });
+  }
+
+  charLogProb(ch: string, ctx = ""): number {
+    let c = Array.from(String(ctx ?? ""));
+    if (c.length >= 3) {
+      c = c.slice(c.length - 3);
+      const k3 = c.join("");
+      const row4 = this.n4.get(k3);
+      if (row4 !== undefined) {
+        const hit = row4.get(ch);
+        if (hit !== undefined) return hit;
+        return Math.min(0.0, (this.bo4.get(k3) ?? 0.0) + this.charLogProb(ch, c.slice(1).join("")));
+      }
+      c = c.slice(1);
+    }
+    if (c.length === 2) {
+      const k2 = c.join("");
+      const row3 = this.n3.get(k2);
+      if (row3 !== undefined) {
+        const hit = row3.get(ch);
+        if (hit !== undefined) return hit;
+        return Math.min(0.0, (this.bo3.get(k2) ?? 0.0) + this.charLogProb(ch, c.slice(1).join("")));
+      }
+      c = c.slice(1);
+    }
+    if (c.length === 1) {
+      const k1 = c[0];
+      const row2 = this.n2.get(k1);
+      if (row2 !== undefined) {
+        const hit = row2.get(ch);
+        if (hit !== undefined) return hit;
+        return Math.min(0.0, (this.bo2.get(k1) ?? 0.0) + (this.unigrams.get(ch) ?? this.unkCharLogp));
+      }
+    }
+    return this.unigrams.get(ch) ?? this.unkCharLogp;
+  }
+
+  avgWordCharLogProb(word: string, maxOrder: number | { readonly maxOrder?: number; readonly max_order?: number } = 4): number {
+    const order = typeof maxOrder === "object" && maxOrder !== null
+      ? Number(maxOrder.maxOrder ?? maxOrder.max_order ?? 4)
+      : Number(maxOrder);
+    const w = normalizeKnText(word).toLowerCase();
+    const wChars = Array.from(w);
+    if (wChars.length === 0) return this.unkCharLogp;
+    const padded = [CHAR_BOS, CHAR_BOS, CHAR_BOS, ...wChars, CHAR_EOS];
+    let total = 0.0;
+    const nSteps = wChars.length + 1;
+    const ctxLen = Math.max(0, Math.min(Math.trunc(order) - 1, 3));
+    for (let idx = 3; idx < 3 + nSteps; idx += 1) {
+      const ctx = ctxLen > 0 ? padded.slice(idx - ctxLen, idx).join("") : "";
+      total += this.charLogProb(padded[idx], ctx);
+    }
+    return total / nSteps + banglaOrthographyPenaltyPerChar(w);
+  }
+}
+
+/** Modified Kneser-Ney Interpolated 3-Gram + Character 4-Gram Backoff LM (<1.5 MB .json.gz). */
+export class ModifiedKneserNeyLM {
+  public readonly unigrams: Map<string, number>;
+  public readonly bigrams: Map<string, Map<string, number>>;
+  public readonly backoff2: Map<string, number>;
+  public readonly trigrams: Map<string, Map<string, Map<string, number>>>;
+  public readonly backoff3: Map<string, Map<string, number>>;
+  public readonly charLm: Char4GramBackoffLM;
+  public readonly unkLogp: number;
+  public readonly tailUniLogp: number;
+  public readonly oovCeilLogp: number;
+  public readonly charSlope: number;
+  public readonly defaultCharBackoffWeight: number;
+  public readonly discounts2: readonly [number, number, number];
+  public readonly discounts3: readonly [number, number, number];
+  public readonly meta: Record<string, unknown>;
+
+  constructor({
+    unigrams = null,
+    bigrams = null,
+    backoff2 = null,
+    trigrams = null,
+    backoff3 = null,
+    charLm = null,
+    unkLogp = -11.5,
+    tailUniLogp = -9.5,
+    oovCeilLogp = -7.0,
+    charSlope = 2.5,
+    defaultCharBackoffWeight = DEFAULT_CHAR_BACKOFF_WEIGHT,
+    discounts2 = [0.5, 1.0, 1.5],
+    discounts3 = [0.5, 1.0, 1.5],
+    meta = null,
+  }: ModifiedKneserNeyLMOptions = {}) {
+    this.unigrams = toFloatMap(unigrams);
+    this.bigrams = toNestedFloatMap(bigrams);
+    this.backoff2 = toFloatMap(backoff2);
+    this.trigrams = new Map<string, Map<string, Map<string, number>>>();
+    if (trigrams instanceof Map) {
+      for (const [u, byV] of trigrams.entries()) {
+        this.trigrams.set(String(u), toNestedFloatMap(byV));
+      }
+    }
+    this.backoff3 = toNestedFloatMap(backoff3);
+    this.charLm = charLm instanceof Char4GramBackoffLM ? charLm : Char4GramBackoffLM.fromDict(charLm);
+    this.unkLogp = Number(unkLogp);
+    this.tailUniLogp = Number(tailUniLogp);
+    this.oovCeilLogp = Number(oovCeilLogp);
+    this.charSlope = Number(charSlope);
+    this.defaultCharBackoffWeight = Number(defaultCharBackoffWeight);
+    this.discounts2 = [Number(discounts2[0]), Number(discounts2[1]), Number(discounts2[2])] as const;
+    this.discounts3 = [Number(discounts3[0]), Number(discounts3[1]), Number(discounts3[2])] as const;
+    this.meta = meta ? { ...meta } : {};
+  }
+
+  get vocabSize(): number {
+    return this.unigrams.size;
+  }
+
+  get bigramCount(): number {
+    let n = 0;
+    for (const m of this.bigrams.values()) n += m.size;
+    return n;
+  }
+
+  get trigramCount(): number {
+    let n = 0;
+    for (const byV of this.trigrams.values()) {
+      for (const m of byV.values()) n += m.size;
+    }
+    return n;
+  }
+
+  get charNgramCount(): number {
+    return this.charLm.numEntries;
+  }
+
+  static fromDict(data: ModifiedKneserNeyLMJson | null | undefined): ModifiedKneserNeyLM {
+    const d = data ?? {};
+    const vocab = (d.v ?? []).map((w) => String(w));
+    const unigrams = new Map<string, number>();
+    for (const pair of d.u ?? []) {
+      unigrams.set(vocab[Math.trunc(Number(pair[0]))], Number(pair[1]));
+    }
+    const bigrams = new Map<string, Map<string, number>>();
+    const backoff2 = new Map<string, number>();
+    for (const entry of d.b ?? []) {
+      const v = vocab[Math.trunc(Number(entry[0]))];
+      const row = new Map<string, number>();
+      for (const pair of entry[1] ?? []) row.set(vocab[Math.trunc(Number(pair[0]))], Number(pair[1]));
+      bigrams.set(v, row);
+      backoff2.set(v, Number(entry[2]));
+    }
+    const trigrams = new Map<string, Map<string, Map<string, number>>>();
+    const backoff3 = new Map<string, Map<string, number>>();
+    for (const entry of d.t ?? []) {
+      const u = vocab[Math.trunc(Number(entry[0]))];
+      const v = vocab[Math.trunc(Number(entry[1]))];
+      const row = new Map<string, number>();
+      for (const pair of entry[2] ?? []) row.set(vocab[Math.trunc(Number(pair[0]))], Number(pair[1]));
+      let byV = trigrams.get(u);
+      if (!byV) {
+        byV = new Map<string, Map<string, number>>();
+        trigrams.set(u, byV);
+      }
+      byV.set(v, row);
+      let boByV = backoff3.get(u);
+      if (!boByV) {
+        boByV = new Map<string, number>();
+        backoff3.set(u, boByV);
+      }
+      boByV.set(v, Number(entry[3]));
+    }
+    return new ModifiedKneserNeyLM({
+      unigrams,
+      bigrams,
+      backoff2,
+      trigrams,
+      backoff3,
+      charLm: Char4GramBackoffLM.fromDict(d.c),
+      unkLogp: d.unk ?? -11.5,
+      tailUniLogp: d.tail ?? -9.5,
+      oovCeilLogp: d.ceil ?? -7.0,
+      charSlope: d.slope ?? 2.5,
+      defaultCharBackoffWeight: d.cw ?? DEFAULT_CHAR_BACKOFF_WEIGHT,
+      discounts2: d.d2 ?? [0.5, 1.0, 1.5],
+      discounts3: d.d3 ?? [0.5, 1.0, 1.5],
+      meta: d.meta ?? {},
+    });
+  }
+
+  static fromJSON(raw: string | ModifiedKneserNeyLMJson): ModifiedKneserNeyLM {
+    const parsed: ModifiedKneserNeyLMJson =
+      typeof raw === "string" ? (JSON.parse(raw) as ModifiedKneserNeyLMJson) : raw;
+    return ModifiedKneserNeyLM.fromDict(parsed);
+  }
+
+  oovLogProb(
+    word: string,
+    charBackoffWeight: number | null | { readonly charBackoffWeight?: number | null; readonly char_backoff_weight?: number | null } = null
+  ): number {
+    const rawCw = typeof charBackoffWeight === "object" && charBackoffWeight !== null
+      ? (charBackoffWeight.charBackoffWeight ?? charBackoffWeight.char_backoff_weight ?? null)
+      : charBackoffWeight;
+    const cw = rawCw === null || rawCw === undefined ? this.defaultCharBackoffWeight : Math.max(0.0, Number(rawCw));
+    if (cw <= 0.0 || this.charLm.numEntries === 0) return this.unkLogp;
+    const avgClp = this.charLm.avgWordCharLogProb(word);
+    const alpha = Math.min(cw, 1.0);
+    const baseOov = (1.0 - alpha) * this.unkLogp + alpha * this.tailUniLogp;
+    const lp = baseOov + cw * this.charSlope * (avgClp - this.charLm.refAvgLogp);
+    const floorLp = this.unkLogp - 8.0;
+    const ceilLp = Math.min(this.oovCeilLogp, -0.5);
+    return lp < floorLp ? floorLp : lp > ceilLp ? ceilLp : lp;
+  }
+
+  unigramLogProb(word: string, charBackoffWeight: number | null = null): number {
+    const hit = this.unigrams.get(word);
+    return hit !== undefined ? hit : this.oovLogProb(word, charBackoffWeight);
+  }
+
+  bigramLogProb(word: string, prev: string | null = null, charBackoffWeight: number | null = null): number {
+    if (prev === null || prev === undefined) return this.unigramLogProb(word, charBackoffWeight);
+    const row = this.bigrams.get(prev);
+    if (row !== undefined) {
+      const hit = row.get(word);
+      if (hit !== undefined) return hit;
+      return Math.min(0.0, (this.backoff2.get(prev) ?? 0.0) + this.unigramLogProb(word, charBackoffWeight));
+    }
+    return this.unigramLogProb(word, charBackoffWeight);
+  }
+
+  wordLogProb(
+    word: string,
+    prev: string | null = null,
+    prev2: string | null = null,
+    charBackoffWeight: number | null = null
+  ): number {
+    if (prev2 !== null && prev2 !== undefined && prev !== null && prev !== undefined) {
+      const row3 = this.trigrams.get(prev2)?.get(prev);
+      if (row3 !== undefined) {
+        const hit3 = row3.get(word);
+        if (hit3 !== undefined) return hit3;
+        const bo3 = this.backoff3.get(prev2)?.get(prev) ?? 0.0;
+        return Math.min(0.0, bo3 + this.bigramLogProb(word, prev, charBackoffWeight));
+      }
+    }
+    return this.bigramLogProb(word, prev, charBackoffWeight);
+  }
+
+  scoreWords(
+    words: readonly string[] | null | undefined,
+    includeEos: boolean | KnScoreOptions = true,
+    charBackoffWeight: number | null = null
+  ): number {
+    let useEos = true;
+    let cw: number | null = charBackoffWeight;
+    if (typeof includeEos === "object" && includeEos !== null) {
+      useEos = (includeEos.includeEos ?? includeEos.include_eos) !== false;
+      cw = includeEos.charBackoffWeight ?? includeEos.char_backoff_weight ?? null;
+    } else {
+      useEos = Boolean(includeEos);
+    }
+    if (!words || words.length === 0) return 0.0;
+    let total = 0.0;
+    let p2: string = BOS;
+    let p1: string = BOS;
+    for (let i = 0; i < words.length; i += 1) {
+      total += this.wordLogProb(words[i], p1, p2, cw);
+      p2 = p1;
+      p1 = words[i];
+    }
+    return useEos ? total + this.wordLogProb(EOS, p1, p2, cw) : total;
+  }
+
+  score(text: string, includeEos: boolean | KnScoreOptions = true, charBackoffWeight: number | null = null): number {
+    return this.scoreWords(tokenizeKnText(text), includeEos, charBackoffWeight);
+  }
+
+  countOovWords(words: readonly string[] | null | undefined): number {
+    let n = 0;
+    for (const w of words ?? []) {
+      if (!this.unigrams.has(w)) n += 1;
+    }
+    return n;
+  }
+}
+
+/** Merge duplicate NFC hypotheses via log-sum-exp and rank with ModifiedKneserNeyLM + char backoff. */
+export function rescoreCtcNbestWithKnLm(
+  nbestHyps: readonly BeamHypothesis[] | null | undefined,
+  lm: Pick<ModifiedKneserNeyLM, "scoreWords" | "countOovWords"> | null | undefined,
+  lmWeight: number | KnRescoreOptions = DEFAULT_KN3_LM_WEIGHT,
+  wordBonus: number = DEFAULT_KN3_WORD_BONUS,
+  charBackoffWeight: number = DEFAULT_CHAR_BACKOFF_WEIGHT,
+  includeEos: boolean | { readonly includeEos?: boolean; readonly include_eos?: boolean } = true
+): KnRescoredHypothesis[] {
+  let lw: number = DEFAULT_KN3_LM_WEIGHT;
+  let wb: number = DEFAULT_KN3_WORD_BONUS;
+  let cw: number = DEFAULT_CHAR_BACKOFF_WEIGHT;
+  let useEos = true;
+  if (typeof lmWeight === "object" && lmWeight !== null) {
+    lw = Number(lmWeight.lmWeight ?? lmWeight.lm_weight ?? DEFAULT_KN3_LM_WEIGHT);
+    wb = Number(lmWeight.wordBonus ?? lmWeight.word_bonus ?? DEFAULT_KN3_WORD_BONUS);
+    cw = Number(lmWeight.charBackoffWeight ?? lmWeight.char_backoff_weight ?? DEFAULT_CHAR_BACKOFF_WEIGHT);
+    useEos = (lmWeight.includeEos ?? lmWeight.include_eos) !== false;
+  } else {
+    lw = Number(lmWeight);
+    wb = Number(wordBonus);
+    cw = Number(charBackoffWeight);
+    useEos = typeof includeEos === "object" && includeEos !== null
+      ? (includeEos.includeEos ?? includeEos.include_eos) !== false
+      : Boolean(includeEos);
+  }
+
+  const merged = new Map<string, number>();
+  for (const item of nbestHyps ?? []) {
+    const hyp = isBeamHypothesisTuple(item) ? item[0] : item.text;
+    const ac = Number(
+      isBeamHypothesisTuple(item) ? item[1] : (item.acoustic_score ?? item.acousticScore ?? item.score ?? 0.0)
+    );
+    const norm = normalizeKnText(hyp);
+    const prev = merged.get(norm);
+    merged.set(norm, prev !== undefined ? lmLogAdd(prev, ac) : ac);
+  }
+
+  const ranked: KnRescoredHypothesis[] = [];
+  for (const [text, ac] of merged.entries()) {
+    const toks = tokenizeKnText(text);
+    let lp = 0.0;
+    let oovCount = 0;
+    if (lm && toks.length > 0) {
+      lp = lm.scoreWords(toks, useEos, cw);
+      oovCount = typeof lm.countOovWords === "function" ? lm.countOovWords(toks) : 0;
+    }
+    ranked.push({
+      text,
+      score: ac + (lm ? lw * lp : 0.0) + wb * toks.length,
+      acoustic_score: ac,
+      lm_score: lp,
+      word_count: toks.length,
+      oov_count: oovCount,
+    });
+  }
+  ranked.sort((a, b) => {
+    if (a.score !== b.score) return b.score > a.score ? 1 : -1;
+    if (a.acoustic_score !== b.acoustic_score) return b.acoustic_score > a.acoustic_score ? 1 : -1;
+    return a.text < b.text ? -1 : a.text > b.text ? 1 : 0;
+  });
+  return ranked;
+}
+
+interface DecompressionStreamLike {
+  readonly writable: {
+    getWriter(): {
+      write(chunk: Uint8Array): Promise<void>;
+      close(): Promise<void>;
+    };
+  };
+  readonly readable: {
+    getReader(): {
+      read(): Promise<{ value?: Uint8Array; done: boolean }>;
+    };
+  };
+}
+
+async function gunzipLmBytes(u8: Uint8Array): Promise<Uint8Array> {
+  const slice = new Uint8Array(u8.buffer, u8.byteOffset, u8.byteLength);
+  const dsCtor = (globalThis as unknown as {
+    DecompressionStream?: new (format: string) => DecompressionStreamLike;
+  }).DecompressionStream;
+  if (typeof dsCtor === "function") {
+    const ds = new dsCtor("gzip");
+    const writeAll = async (): Promise<void> => {
+      const w = ds.writable.getWriter();
+      await w.write(slice);
+      await w.close();
+    };
+    const readAll = async (): Promise<Uint8Array> => {
+      const r = ds.readable.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      for (;;) {
+        const { value, done } = await r.read();
+        if (done) break;
+        if (value) {
+          chunks.push(value);
+          total += value.byteLength;
+        }
+      }
+      const out = new Uint8Array(total);
+      let off = 0;
+      for (const c of chunks) {
+        out.set(c, off);
+        off += c.byteLength;
+      }
+      return out;
+    };
+    const [, out] = await Promise.all([writeAll(), readAll()]);
+    return out;
+  }
+  const zlibSpec: string = "node:zlib";
+  const zlibMod = (await import(zlibSpec)) as { gunzipSync(buf: Uint8Array): Uint8Array };
+  const out = zlibMod.gunzipSync(slice);
+  return new Uint8Array(out.buffer, out.byteOffset, out.byteLength);
+}
+
+/** Auto-decode gzip (.json.gz) or plain JSON bytes into ModifiedKneserNeyLM or CompactBigramLM. */
+export async function loadEarLmFromBytes(bytes: ArrayBuffer | ArrayBufferView): Promise<EarLanguageModel> {
+  let u8: Uint8Array;
+  if (bytes instanceof Uint8Array) u8 = bytes;
+  else if (bytes instanceof ArrayBuffer) u8 = new Uint8Array(bytes);
+  else if (ArrayBuffer.isView(bytes)) u8 = new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  else throw new TypeError("loadEarLmFromBytes expects ArrayBuffer or ArrayBufferView bytes");
+  const rawBytes = u8.byteLength >= 2 && u8[0] === 0x1f && u8[1] === 0x8b ? await gunzipLmBytes(u8) : u8;
+  const raw = JSON.parse(new TextDecoder("utf-8").decode(rawBytes)) as Record<string, unknown> | null;
+  if (raw && (raw.schema_version === 2 || Array.isArray(raw.v))) {
+    return ModifiedKneserNeyLM.fromDict(raw as unknown as ModifiedKneserNeyLMJson);
+  }
+  return CompactBigramLM.fromDict((raw ?? {}) as unknown as CompactBigramLMJson);
+}
+
+/** Load and auto-decode a local .json.gz (ModifiedKneserNeyLM) or .json (CompactBigramLM) file in Node.js. */
+export async function loadEarLmFile(filePath: string | URL): Promise<EarLanguageModel> {
+  const fsSpec: string = "node:fs/promises";
+  const fsPromises = (await import(fsSpec)) as { readFile(p: string | URL): Promise<Uint8Array> };
+  const rawBytes = await fsPromises.readFile(filePath);
+  return loadEarLmFromBytes(rawBytes);
 }
 
 // ---------------------------------------------------------------------------

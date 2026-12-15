@@ -15,6 +15,14 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from shobdo.kn_lm import (
+    Char4GramBackoffLM,
+    ModifiedKneserNeyLM,
+    _bangla_orthography_penalty_per_char,
+    normalize_kn_text,
+    rescore_ctc_nbest_with_kn_lm,
+    tokenize_kn_text,
+)
 from shobdo.pipeline import CalibratedRepairGuard
 from shobdo_ear.lm_rescore import (
     CompactBigramLM,
@@ -23,7 +31,9 @@ from shobdo_ear.lm_rescore import (
 )
 
 EAR_LM_JSON = REPO_ROOT / "web" / "models" / "shobdo-ear-lm-v1.json"
+EAR_KN3_LM_GZ = REPO_ROOT / "web" / "models" / "shobdo-ear-kn3-lm.json.gz"
 EAR_LM_JS = REPO_ROOT / "web" / "src" / "ear_lm.js"
+KN_LM_JS = REPO_ROOT / "web" / "src" / "kn_lm.js"
 REPAIR_GUARD_JS = REPO_ROOT / "web" / "src" / "repair_guard.js"
 DOCS_INDEX_JSON = REPO_ROOT / "web" / "assets" / "docs_index.json"
 
@@ -436,16 +446,410 @@ console.log(JSON.stringify({ results, badRejected, badTotal: badConfigs.length }
             self.assertEqual(js_dec, py_dec, f"Decision mismatch in {c['name']}:\nPY={py_dec}\nJS={js_dec}")
 
 
+class TestJsKn3LmParity(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.kn_lm = ModifiedKneserNeyLM.load(EAR_KN3_LM_GZ)
+
+    def test_kn3_gzip_load_scores_oov_orthography_and_proto_safety_parity(self) -> None:
+        texts = [
+            "",
+            "   । , ! ? - ",
+            "আমি আজ সকালে বাড়ি যাব",
+            "বাড\u09bcি এবং গাড\u09bcি করে যায\u09bc",
+            "এই কাজ করা হয়েছে এবং তা থেকে অনেক মানুষ উপকৃত হবে",
+            "বাংলাদেশ",
+            "ফ্লেউর্সবন অপরিচিতনামকরণ চাঁদপুরবাসী",
+            "অপরিচিতশব্দ৯৯৯",
+            "আজকে office এ নতুন project এর meeting আছে",
+            "We don't need e-mail or Wi-Fi for offline-first v2",
+            "constructor toString valueOf hasOwnProperty __proto__",
+            "ঢাকা থেকে চট্টগ্রাম, সকাল ৮:৩০ - ১০০% নিশ্চিত!",
+            "শিক্ষা ও প্রযুক্তির উন্নতির জন্য দেশের প্রতিটি বিদ্যালয়ে নতুন গবেষণাগার স্থাপন করা হবে",
+            "ক\u09cd\u09cdষ \u09beভুল \u09cdভুল বাংলা\u09cd ক\u09be\u09bfর ক\u09be\u09cdর ক\u0982\u09cdর",
+            "ধীরে ধীরে এগিয়ে যেতে হবে",
+        ]
+        ortho_words = [
+            "",
+            "বাংলাদেশ",
+            "বিজ্ঞান",
+            "ফ্লেউর্সবন",
+            "office",
+            "__proto__",
+            "constructor",
+            "\u09beক",
+            "\u09cdক",
+            "\u0982ক",
+            "বাংলা\u09cd",
+            "\u09cd",
+            "ক\u09cd\u09cdষ",
+            "ক\u09be\u09cdর",
+            "ক\u09be\u09bfর",
+            "ক\u09cd\u09beর",
+            "ক\u0982\u09cdর",
+            "\u09beক\u09cd\u09cd\u09be\u09bf\u09cd",
+        ]
+        # Sample live observed trigram, bigram, backoff, OOV, and prototype-pollution queries
+        tri_ctx = next(iter(self.kn_lm.trigrams))
+        tri_w = next(iter(self.kn_lm.trigrams[tri_ctx]))
+        bi_ctx = next(iter(self.kn_lm.bigrams))
+        bi_w = next(iter(self.kn_lm.bigrams[bi_ctx]))
+        word_queries = [
+            (tri_w, tri_ctx[1], tri_ctx[0]),
+            ("unseen_oov_xyz", tri_ctx[1], tri_ctx[0]),
+            (bi_w, bi_ctx, None),
+            ("ফ্লেউর্সবন", bi_ctx, "unseen_prev2"),
+            ("ক\u09cd\u09cdষ", None, None),
+            ("__proto__", "constructor", "toString"),
+            ("hasOwnProperty", "valueOf", "__proto__"),
+            ("</s>", tri_ctx[1], tri_ctx[0]),
+            ("</s>", "unseen_ctx", "unseen_ctx2"),
+        ]
+        cw_grid = [0.0, 0.5, 0.7]
+
+        js_code = """
+import fs from 'node:fs';
+import {
+  CompactBigramLM,
+  ModifiedKneserNeyLM,
+  loadEarLmFromBytes as loadViaEar,
+} from './web/src/ear_lm.js';
+import {
+  Char4GramBackoffLM,
+  banglaOrthographyPenaltyPerChar,
+  loadEarLmFromBytes,
+  normalizeKnText,
+  tokenizeKnText,
+} from './web/src/kn_lm.js';
+
+const req = JSON.parse(fs.readFileSync(0, 'utf8'));
+const gzBytes = fs.readFileSync(req.kn3_path);
+const biBytes = fs.readFileSync(req.bigram_path);
+const lm = await loadEarLmFromBytes(gzBytes);
+const lmViaEar = await loadViaEar(gzBytes);
+const bi = await loadEarLmFromBytes(biBytes);
+if (!(lm instanceof ModifiedKneserNeyLM) || !(lmViaEar instanceof ModifiedKneserNeyLM)) {
+  throw new Error('Expected ModifiedKneserNeyLM for .json.gz');
+}
+if (!(lm.charLm instanceof Char4GramBackoffLM)) {
+  throw new Error('Expected Char4GramBackoffLM on lm.charLm');
+}
+if (!(bi instanceof CompactBigramLM)) {
+  throw new Error('Expected CompactBigramLM for legacy bigram .json');
+}
+
+const byCw = req.cw_grid.map((cw) => ({
+  scores_eos: req.texts.map((t) => lm.score(t, true, cw)),
+  scores_no_eos: req.texts.map((t) => lm.score(t, false, cw)),
+  word_probs: req.word_queries.map(([w, p1, p2]) => lm.wordLogProb(w, p1, p2, cw)),
+  oov_probs: req.ortho_words.map((w) => lm.oovLogProb(w, cw)),
+}));
+const out = {
+  vocab_size: lm.vocabSize,
+  bigram_count: lm.bigramCount,
+  trigram_count: lm.trigramCount,
+  char_ngram_count: lm.charNgramCount,
+  unk_logp: lm.unkLogp,
+  tail_uni_logp: lm.tailUniLogp,
+  oov_ceil_logp: lm.oovCeilLogp,
+  char_slope: lm.charSlope,
+  default_cw: lm.defaultCharBackoffWeight,
+  norm: req.texts.map((t) => normalizeKnText(t)),
+  tokens: req.texts.map((t) => tokenizeKnText(t)),
+  ortho: req.ortho_words.map((w) => banglaOrthographyPenaltyPerChar(w)),
+  char_avg4: req.ortho_words.map((w) => lm.charLm.avgWordCharLogProb(w, 4)),
+  char_avg1: req.ortho_words.map((w) => lm.charLm.avgWordCharLogProb(w, 1)),
+  by_cw: byCw,
+};
+console.log(JSON.stringify(out));
+"""
+        got = _run_node_json(
+            js_code,
+            {
+                "kn3_path": str(EAR_KN3_LM_GZ),
+                "bigram_path": str(EAR_LM_JSON),
+                "texts": texts,
+                "ortho_words": ortho_words,
+                "word_queries": word_queries,
+                "cw_grid": cw_grid,
+            },
+        )
+        self.assertEqual(got["vocab_size"], self.kn_lm.vocab_size)
+        self.assertEqual(got["bigram_count"], self.kn_lm.bigram_count)
+        self.assertEqual(got["trigram_count"], self.kn_lm.trigram_count)
+        self.assertEqual(got["char_ngram_count"], self.kn_lm.char_ngram_count)
+        self.assertAlmostEqual(got["unk_logp"], self.kn_lm.unk_logp, delta=1e-12)
+        self.assertAlmostEqual(got["tail_uni_logp"], self.kn_lm.tail_uni_logp, delta=1e-12)
+        self.assertAlmostEqual(got["oov_ceil_logp"], self.kn_lm.oov_ceil_logp, delta=1e-12)
+        self.assertAlmostEqual(got["char_slope"], self.kn_lm.char_slope, delta=1e-12)
+        self.assertAlmostEqual(got["default_cw"], self.kn_lm.default_char_backoff_weight, delta=1e-12)
+
+        for idx, text in enumerate(texts):
+            self.assertEqual(got["norm"][idx], normalize_kn_text(text))
+            self.assertEqual(got["tokens"][idx], tokenize_kn_text(text))
+
+        for idx, w in enumerate(ortho_words):
+            self.assertLessEqual(abs(got["ortho"][idx] - _bangla_orthography_penalty_per_char(w)), 1e-12)
+            self.assertLessEqual(abs(got["char_avg4"][idx] - self.kn_lm.char_lm.avg_word_char_log_prob(w, max_order=4)), 1e-12)
+            self.assertLessEqual(abs(got["char_avg1"][idx] - self.kn_lm.char_lm.avg_word_char_log_prob(w, max_order=1)), 1e-12)
+
+        max_diff = 0.0
+        for cw, bucket in zip(cw_grid, got["by_cw"]):
+            for idx, text in enumerate(texts):
+                py_eos = self.kn_lm.score(text, include_eos=True, char_backoff_weight=cw)
+                py_no = self.kn_lm.score(text, include_eos=False, char_backoff_weight=cw)
+                d_eos = abs(bucket["scores_eos"][idx] - py_eos)
+                d_no = abs(bucket["scores_no_eos"][idx] - py_no)
+                max_diff = max(max_diff, d_eos, d_no)
+                self.assertLessEqual(d_eos, 1e-12, f"KN3 EOS mismatch cw={cw} text={text!r}")
+                self.assertLessEqual(d_no, 1e-12, f"KN3 no-EOS mismatch cw={cw} text={text!r}")
+            for idx, (w, p1, p2) in enumerate(word_queries):
+                py_lp = self.kn_lm.word_log_prob(w, prev=p1, prev2=p2, char_backoff_weight=cw)
+                d = abs(bucket["word_probs"][idx] - py_lp)
+                max_diff = max(max_diff, d)
+                self.assertLessEqual(d, 1e-12, f"KN3 wordLogProb mismatch cw={cw} q={(w, p1, p2)!r}")
+            for idx, w in enumerate(ortho_words):
+                py_oov = self.kn_lm.oov_log_prob(w, char_backoff_weight=cw)
+                d = abs(bucket["oov_probs"][idx] - py_oov)
+                max_diff = max(max_diff, d)
+                self.assertLessEqual(d, 1e-12, f"KN3 oovLogProb mismatch cw={cw} w={w!r}")
+        self.assertLessEqual(max_diff, 1e-12)
+
+    def test_kn3_nbest_rescoring_parity_across_cw_grid(self) -> None:
+        base_cases = [
+            {
+                "name": "bangla_real_nbest_rescue",
+                "use_lm": True,
+                "lm_weight": 0.20,
+                "word_bonus": 0.15,
+                "hyps": [
+                    ["এই কাজ কড়া হইছে", -2.10],
+                    ["এই কাজ করা হয়েছে", -2.25],
+                    ["এই কাজ কোরা হইছে", -2.50],
+                ],
+            },
+            {
+                "name": "nfc_nukta_merge_and_oov_orthography_separation",
+                "use_lm": True,
+                "lm_weight": 0.20,
+                "word_bonus": 0.15,
+                "hyps": [
+                    ["বাড\u09bcি থেকে ফ্লেউর্সবন যায\u09bc", -1.90],
+                    ["বাড়ি থেকে ফ্লেউর্সবন যায়", -1.90],
+                    ["বাড়ি থেকে ক\u09cd\u09cdষ\u09be\u09bf যায়", -1.55],
+                ],
+            },
+            {
+                "name": "prototype_pollution_tokens_and_neg_inf",
+                "use_lm": True,
+                "lm_weight": 0.20,
+                "word_bonus": 0.15,
+                "hyps": [
+                    ["__proto__ constructor toString", -2.20],
+                    ["hasOwnProperty valueOf", "-inf"],
+                    ["hasOwnProperty valueOf", -2.35],
+                    ["তিনি এই কাজের জন্য", -2.40],
+                ],
+            },
+            {
+                "name": "null_lm_and_tiebreak",
+                "use_lm": False,
+                "lm_weight": 0.20,
+                "word_bonus": 0.15,
+                "hyps": [
+                    ["কমল", -1.25],
+                    ["অমল", -1.25],
+                    ["আমল", -1.25],
+                ],
+            },
+            {
+                "name": "empty_hyps",
+                "use_lm": True,
+                "lm_weight": 0.20,
+                "word_bonus": 0.15,
+                "hyps": [],
+            },
+        ]
+        cases = []
+        for cw in (0.0, 0.5, 0.7):
+            for bc in base_cases:
+                cases.append({**bc, "name": f"{bc['name']}_cw_{cw}", "cw": cw})
+
+        js_code = """
+import fs from 'node:fs';
+import { loadEarLmFromBytes, rescoreCtcNbestWithKnLm } from './web/src/kn_lm.js';
+const req = JSON.parse(fs.readFileSync(0, 'utf8'));
+const lm = await loadEarLmFromBytes(fs.readFileSync(req.kn3_path));
+const decodeScore = (v) => (v === '-inf' ? -Infinity : Number(v));
+const encodeNum = (v) => (v === -Infinity ? '-inf' : v);
+const out = req.cases.map((c) => {
+  const pairs = c.hyps.map(([h, s]) => [h, decodeScore(s)]);
+  const ranked = rescoreCtcNbestWithKnLm(pairs, c.use_lm ? lm : null, c.lm_weight, c.word_bonus, c.cw);
+  return ranked.map((r) => ({
+    text: r.text,
+    score: encodeNum(r.score),
+    acoustic_score: encodeNum(r.acoustic_score),
+    lm_score: encodeNum(r.lm_score),
+    word_count: r.word_count,
+    oov_count: r.oov_count,
+  }));
+});
+console.log(JSON.stringify(out));
+"""
+        got_all = _run_node_json(js_code, {"kn3_path": str(EAR_KN3_LM_GZ), "cases": cases})
+        for c, js_ranked in zip(cases, got_all):
+            py_pairs = [(h, (-math.inf if s == "-inf" else float(s))) for h, s in c["hyps"]]
+            py_ranked = rescore_ctc_nbest_with_kn_lm(
+                py_pairs,
+                self.kn_lm if c["use_lm"] else None,
+                lm_weight=c["lm_weight"],
+                word_bonus=c["word_bonus"],
+                char_backoff_weight=c["cw"],
+            )
+            self.assertEqual(len(js_ranked), len(py_ranked), f"Length mismatch in {c['name']}")
+            for rank, (py_r, js_r) in enumerate(zip(py_ranked, js_ranked)):
+                self.assertEqual(js_r["text"], py_r["text"], f"Text mismatch in {c['name']} rank {rank}")
+                self.assertEqual(js_r["word_count"], py_r["word_count"])
+                self.assertEqual(js_r["oov_count"], py_r["oov_count"])
+                for key in ("score", "acoustic_score", "lm_score"):
+                    js_val = -math.inf if js_r[key] == "-inf" else float(js_r[key])
+                    py_val = float(py_r[key])
+                    if math.isinf(py_val):
+                        self.assertEqual(js_val, py_val)
+                    else:
+                        self.assertLessEqual(abs(js_val - py_val), 1e-12, f"{key} mismatch in {c['name']}")
+
+
+class TestSenseActTelemetryParity(unittest.TestCase):
+    def test_python_and_js_sense_act_pareto_telemetry_all_10_modes(self) -> None:
+        import importlib.util
+
+        expected = {
+            "<g2p>": (2, 50.0),
+            "<roman>": (2, 50.0),
+            "<norm>": (3, 25.0),
+            "<fix>": (3, 25.0),
+            "<register>": (3, 25.0),
+            "<en>": (3, 25.0),
+            "<dialect>": (4, 0.0),
+            "<bn>": (4, 0.0),
+            "<mix>": (4, 0.0),
+            "<punct>": (4, 0.0),
+        }
+        js_code = """
+import fs from 'node:fs';
+import { ShobdoSenseEngine } from './web/src/onnx_sense.js';
+const req = JSON.parse(fs.readFileSync(0, 'utf8'));
+const pieces = ['<pad>', '</s>', '<unk>', '\\u2581শব্দ'];
+globalThis.window = {
+  ort: { Tensor: class Tensor { constructor(type, data, dims) { this.type = type; this.data = data; this.dims = dims; } } },
+};
+const eng = new ShobdoSenseEngine('./models');
+eng.meta = {
+  config: { max_src_len: 64, max_tgt_len: 16, enc_loops: 4, dec_layers: 1, dec_n_heads: 2, dec_d_kv: 4, pad_id: 0, bos_id: 0, eos_id: 1 },
+  frontend: { version: 2 },
+};
+eng.tok = { pieces };
+eng.encSession = {
+  async run(feed) {
+    const s = feed.src_ids.dims[1];
+    const z = new window.ort.Tensor('float32', new Float32Array(2 * s * 4), [1, 2, s, 4]);
+    return { cross_k_0: z, cross_v_0: z };
+  },
+};
+eng.decSession = {
+  async run(feed) {
+    const step = Number(feed.step_pos.data[0]);
+    const logits = new Float32Array(pieces.length).fill(-10);
+    logits[step === 0 ? 3 : 1] = 10;
+    const p = feed.past_k_0.dims[2];
+    const pres = new window.ort.Tensor('float32', new Float32Array(2 * (p + 1) * 4), [1, 2, p + 1, 4]);
+    return { logits: new window.ort.Tensor('float32', logits, [1, pieces.length]), present_k_0: pres, present_v_0: pres };
+  },
+};
+const out = {};
+for (const mode of req.modes) {
+  const res = await eng.run('shobdo', mode, { beamSize: 1 });
+  out[mode] = {
+    output: res.output,
+    encLoops: res.encLoops,
+    recommendedExitLoop: res.recommendedExitLoop,
+    estimatedFlopsSavedPct: res.estimatedFlopsSavedPct,
+    encodeMs: res.encodeMs,
+    decodeMs: res.decodeMs,
+  };
+}
+console.log(JSON.stringify(out));
+"""
+        js_out = _run_node_json(js_code, {"modes": list(expected.keys())})
+        for mode, (rec_loop, saved_pct) in expected.items():
+            item = js_out[mode]
+            self.assertEqual(item["output"], "শব্দ")
+            self.assertEqual(item["encLoops"], 4)
+            self.assertEqual(item["recommendedExitLoop"], rec_loop)
+            self.assertAlmostEqual(item["estimatedFlopsSavedPct"], saved_pct, delta=1e-9)
+            self.assertGreaterEqual(item["encodeMs"], 0.0)
+            self.assertGreaterEqual(item["decodeMs"], 0.0)
+
+        if importlib.util.find_spec("numpy") is None:
+            return
+        import numpy as np
+        from shobdo import SenseONNX
+
+        pieces = ["<pad>", "</s>", "<unk>", "\u2581শব্দ"]
+
+        class _Enc:
+            def run(self, _o, feed):
+                s = feed["src_ids"].shape[1]
+                return [np.zeros((1, 2, s, 4), dtype=np.float32) for _ in range(2)]
+
+        class _Dec:
+            def run(self, _o, feed):
+                b = feed["token_id"].shape[0]
+                step = int(feed["step_pos"][0])
+                lg = np.full((b, len(pieces)), -10.0, dtype=np.float32)
+                lg[:, 3 if step == 0 else 1] = 10.0
+                p = feed["past_k_0"].shape[2]
+                pres = np.zeros((b, 2, p + 1, 4), dtype=np.float32)
+                return [lg, pres, pres]
+
+        s = SenseONNX.__new__(SenseONNX)
+        s.meta = {
+            "config": {"max_src_len": 64, "max_tgt_len": 16, "enc_loops": 4, "dec_layers": 1, "dec_n_heads": 2, "dec_d_kv": 4, "pad_id": 0, "bos_id": 0, "eos_id": 1},
+            "frontend": {"version": 2},
+        }
+        s.frontend_schema = 2
+        s.tok = {"pieces": pieces}
+        s.enc = _Enc()
+        s.dec = _Dec()
+        s.last_telemetry = None
+
+        for mode, (rec_loop, saved_pct) in expected.items():
+            details = s.run_with_details("shobdo", mode=mode, beam_size=1)
+            self.assertEqual(details, s.last_telemetry)
+            self.assertEqual(details["text"], "শব্দ")
+            self.assertEqual(details["mode"], mode)
+            self.assertEqual(details["enc_loops"], 4)
+            self.assertEqual(details["recommended_exit_loop"], rec_loop)
+            self.assertAlmostEqual(details["estimated_flops_saved_pct"], saved_pct, delta=1e-9)
+            self.assertGreaterEqual(details["encode_ms"], 0.0)
+            self.assertGreaterEqual(details["decode_ms"], 0.0)
+            # Also confirm beam_size=2 populates identical ACT telemetry
+            details_b = s.run_with_details("shobdo", mode=mode, beam_size=2)
+            self.assertEqual(details_b["recommended_exit_loop"], rec_loop)
+            self.assertAlmostEqual(details_b["estimated_flops_saved_pct"], saved_pct, delta=1e-9)
+
+
 class TestJsAssetsHygieneAndSync(unittest.TestCase):
     def test_node_syntax_no_emdash_loc_budget_docs_index_and_voice_v2_wavs(self) -> None:
-        # 1. Node syntax check on both new modules
-        for js_path in (EAR_LM_JS, REPAIR_GUARD_JS):
+        # 1. Node syntax check on JS modules
+        for js_path in (EAR_LM_JS, KN_LM_JS, REPAIR_GUARD_JS):
             self.assertTrue(js_path.is_file(), f"Missing {js_path}")
             chk = subprocess.run(["node", "--check", str(js_path)], capture_output=True, text=True, check=False)
             self.assertEqual(chk.returncode, 0, f"node --check failed for {js_path}: {chk.stderr}")
 
         # 2. Zero em-dashes across owned files
-        for path in (EAR_LM_JS, REPAIR_GUARD_JS, DOCS_INDEX_JSON, Path(__file__).resolve()):
+        for path in (EAR_LM_JS, KN_LM_JS, REPAIR_GUARD_JS, DOCS_INDEX_JSON, Path(__file__).resolve()):
             self.assertNotIn("\u2014", path.read_text(encoding="utf-8"), f"Raw em-dash found in {path}")
 
         # 3. Ear JS LOC budget (web/src/*ear*.js <= 500 LOC)

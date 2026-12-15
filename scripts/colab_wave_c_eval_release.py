@@ -17,6 +17,7 @@ import statistics
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 from typing import Any
 
@@ -33,9 +34,18 @@ MAX_EDGE_FILE_BYTES = 30_000_000
 READ_CONF_THRESHOLD = 0.92
 WAVE_C_GUARD_CONF_THRESHOLD = 0.60
 WAVE_C_GUARD_MAX_EDIT_RATIO = 0.08
+WAVE_C_EAR_KN3_LM_FILENAME = "shobdo-ear-kn3-lm.json.gz"
+WAVE_C_EAR_KN3_LM_WEIGHT = 0.20
+WAVE_C_EAR_KN3_WORD_BONUS = 0.15
+WAVE_C_EAR_KN3_CHAR_BACKOFF_WEIGHT = 0.0
 WAVE_C_EAR_LM_FILENAME = "shobdo-ear-lm-v1.json"
 WAVE_C_EAR_LM_WEIGHT = 0.10
 WAVE_C_EAR_WORD_BONUS = 0.20
+WAVE_C_READ_SPLIT_KEYS: tuple[str, ...] = (
+    "printed_multifont",
+    "wild_camera_printed",
+    "bengali_ocr_synthetic_test",
+)
 
 BUNDLE_TARBALL_ORDER: tuple[str, ...] = (
     "voice_v2_bundle.tar.gz",
@@ -138,7 +148,11 @@ def _copy_model_files(src_dir: Path, dst_dir: Path) -> list[str]:
         return copied
     dst_dir.mkdir(parents=True, exist_ok=True)
     for p in sorted(src_dir.iterdir()):
-        if p.is_file() and p.suffix in (".onnx", ".json") and p.name != "manifest.v2.json":
+        if (
+            p.is_file()
+            and (p.suffix in (".onnx", ".json") or p.name.endswith(".json.gz"))
+            and p.name != "manifest.v2.json"
+        ):
             shutil.copy2(p, dst_dir / p.name)
             copied.append(p.name)
     return copied
@@ -481,13 +495,19 @@ def evaluate_guarded_repair_chain(
 
 
 def _load_optional_ear_lm(models_root: Path) -> tuple[Any | None, str | None, int]:
-    """Load optional shobdo-ear-lm-v1.json from staged models_root without failing if absent."""
-    lm_path = Path(models_root) / WAVE_C_EAR_LM_FILENAME
-    if not lm_path.is_file():
+    """Load optional Ear LM from staged models_root, preferring shobdo-ear-kn3-lm.json.gz with fallback to bigram v1."""
+    root = Path(models_root)
+    lm_path: Path | None = None
+    for fname in (WAVE_C_EAR_KN3_LM_FILENAME, WAVE_C_EAR_LM_FILENAME):
+        cand = root / fname
+        if cand.is_file():
+            lm_path = cand
+            break
+    if lm_path is None:
         return None, None, 0
-    from shobdo_ear.lm_rescore import CompactBigramLM
+    from shobdo.ear import load_ear_lm
 
-    lm = CompactBigramLM.load(lm_path)
+    lm = load_ear_lm(lm_path)
     return lm, lm_path.name, int(lm_path.stat().st_size)
 
 
@@ -498,14 +518,33 @@ def evaluate_ear_nbest_lm_rescoring(
     *,
     lm_source: str | None = None,
     lm_bytes: int = 0,
-    lm_weight: float = WAVE_C_EAR_LM_WEIGHT,
-    word_bonus: float = WAVE_C_EAR_WORD_BONUS,
+    lm_weight: float | None = None,
+    word_bonus: float | None = None,
+    char_backoff_weight: float | None = None,
 ) -> dict[str, Any]:
-    """Optionally compute Beam-8 N-best LM rescoring metrics with CompactBigramLM (lw=0.10, wb=0.20)."""
+    """Optionally compute Beam-8 N-best LM rescoring via KN3 (lw=0.20, wb=0.15, cw=0.0) or CompactBigramLM fallback."""
     if lm is None:
         return {}
     from scripts.eval_sense_rambler import score_lists
+    from shobdo.kn_lm import ModifiedKneserNeyLM, rescore_ctc_nbest_with_kn_lm
     from shobdo_ear.lm_rescore import rescore_ctc_beam_hypotheses
+
+    is_kn3 = isinstance(lm, ModifiedKneserNeyLM)
+    eff_lw = float(
+        (WAVE_C_EAR_KN3_LM_WEIGHT if is_kn3 else WAVE_C_EAR_LM_WEIGHT)
+        if lm_weight is None
+        else lm_weight
+    )
+    eff_wb = float(
+        (WAVE_C_EAR_KN3_WORD_BONUS if is_kn3 else WAVE_C_EAR_WORD_BONUS)
+        if word_bonus is None
+        else word_bonus
+    )
+    eff_cw = float(
+        WAVE_C_EAR_KN3_CHAR_BACKOFF_WEIGHT
+        if char_backoff_weight is None
+        else char_backoff_weight
+    )
 
     beam_hyps: list[str] = []
     lm_hyps: list[str] = []
@@ -513,30 +552,51 @@ def evaluate_ear_nbest_lm_rescoring(
         base_hyp = nb_pairs[0][0] if nb_pairs else ""
         beam_hyps.append(base_hyp)
         if nb_pairs:
-            rescored = rescore_ctc_beam_hypotheses(
-                nb_pairs,
-                lm,
-                lm_weight=lm_weight,
-                word_bonus=word_bonus,
-            )
+            if is_kn3:
+                rescored = rescore_ctc_nbest_with_kn_lm(
+                    nb_pairs,
+                    lm,
+                    lm_weight=eff_lw,
+                    word_bonus=eff_wb,
+                    char_backoff_weight=eff_cw,
+                )
+            else:
+                rescored = rescore_ctc_beam_hypotheses(
+                    nb_pairs,
+                    lm,
+                    lm_weight=eff_lw,
+                    word_bonus=eff_wb,
+                )
             lm_hyps.append(rescored[0]["text"] if rescored else base_hyp)
         else:
             lm_hyps.append("")
 
     beam_scores = score_lists(refs, beam_hyps)
     lm_scores = score_lists(refs, lm_hyps)
-    eff_bytes = int(lm_bytes) if lm_bytes > 0 else len(lm.to_json_bytes())
-    return {
+    if int(lm_bytes) > 0:
+        eff_bytes = int(lm_bytes)
+    elif hasattr(lm, "to_gzip_bytes"):
+        eff_bytes = len(lm.to_gzip_bytes())
+    elif hasattr(lm, "to_json_bytes"):
+        eff_bytes = len(lm.to_json_bytes())
+    else:
+        eff_bytes = 0
+    default_src = WAVE_C_EAR_KN3_LM_FILENAME if is_kn3 else WAVE_C_EAR_LM_FILENAME
+    res: dict[str, Any] = {
         "beam8_lm_cer_pct": lm_scores["cer_pct"],
         "beam8_lm_wer_pct": lm_scores["wer_pct"],
         "beam8_lm_exact_pct": lm_scores["exact_pct"],
         "beam8_lm_delta_cer_pct": round(lm_scores["cer_pct"] - beam_scores["cer_pct"], 2),
         "beam8_lm_delta_wer_pct": round(lm_scores["wer_pct"] - beam_scores["wer_pct"], 2),
-        "lm_source": str(lm_source or WAVE_C_EAR_LM_FILENAME),
+        "lm_source": str(lm_source or default_src),
+        "lm_kind": "kn3" if is_kn3 else "bigram",
         "lm_bytes": eff_bytes,
-        "lm_weight": float(lm_weight),
-        "word_bonus": float(word_bonus),
+        "lm_weight": eff_lw,
+        "word_bonus": eff_wb,
     }
+    if is_kn3:
+        res["char_backoff_weight"] = eff_cw
+    return res
 
 
 def _load_heldout_ear_splits(n_per_split: int = 150) -> dict[str, list[dict[str, Any]]]:
@@ -696,8 +756,6 @@ def eval_cross_modal_ear_to_sense(
             ear_lm,
             lm_source=ear_lm_source,
             lm_bytes=ear_lm_bytes,
-            lm_weight=WAVE_C_EAR_LM_WEIGHT,
-            word_bonus=WAVE_C_EAR_WORD_BONUS,
         )
         n = max(len(items), 1)
         out[split_k] = {
@@ -732,11 +790,12 @@ def eval_cross_modal_ear_to_sense(
 
 
 def _load_heldout_read_splits(work_dir: Path, n_per_split: int = 200) -> dict[str, list[tuple[Any, str]]]:
-    """Load held-out bengali-ocr-synthetic test lines + rendered multi-font printed held-out lines."""
+    """Load held-out bengali-ocr-synthetic test lines + rendered multi-font printed + wild_camera_printed splits."""
     from huggingface_hub import hf_hub_download, snapshot_download
     from PIL import Image
     import pyarrow.parquet as pq
     from scripts.antileak_global import assert_registered_source
+    from scripts.autoresearch_read_v21 import DEFAULT_WILD_SPLIT_SEED, build_wild_camera_printed_split
     from shobdo_read.synth import assert_raqm_available, fetch_ofl_bengali_fonts, render_bangla_line_pil
     from shobdo_read.vocab import normalize_ocr_nfc
 
@@ -744,7 +803,11 @@ def _load_heldout_read_splits(work_dir: Path, n_per_split: int = 200) -> dict[st
     assert_registered_source("aplycaebous/BanglaTLit")
     assert_registered_source("zmsali/bangla-dialect-normalization")
 
-    splits: dict[str, list[tuple[Any, str]]] = {"printed_multifont": [], "bengali_ocr_synthetic_test": []}
+    splits: dict[str, list[tuple[Any, str]]] = {
+        "printed_multifont": [],
+        "wild_camera_printed": [],
+        "bengali_ocr_synthetic_test": [],
+    }
 
     # 1. rifathridoy/bengali-ocr-synthetic held-out test split (CC-BY-4.0)
     syn_te_p = Path(hf_hub_download("rifathridoy/bengali-ocr-synthetic", "data/test-00000-of-00001.parquet", repo_type="dataset"))
@@ -763,7 +826,7 @@ def _load_heldout_read_splits(work_dir: Path, n_per_split: int = 200) -> dict[st
             splits["bengali_ocr_synthetic_test"].append((im, t))
     del tbl
 
-    # 2. Multi-font printed test lines rendered via HarfBuzz/RAQM + SIL OFL Bengali fonts on held-out test sentences
+    # 2. Multi-font printed + deterministic Wild Camera Printed stress test lines
     try:
         assert_raqm_available()
         fonts = fetch_ofl_bengali_fonts(work_dir / "ofl_fonts")
@@ -791,10 +854,16 @@ def _load_heldout_read_splits(work_dir: Path, n_per_split: int = 200) -> dict[st
                     fonts[i % len(fonts)],
                     eval_rng,
                     target_h=48,
-                    max_w=480,
+                    max_w=640,
                     augment=True,
                 )
                 splits["printed_multifont"].append((im, lbl))
+            if splits["printed_multifont"]:
+                splits["wild_camera_printed"] = build_wild_camera_printed_split(
+                    splits["printed_multifont"],
+                    n=min(n_per_split, len(splits["printed_multifont"])),
+                    seed=DEFAULT_WILD_SPLIT_SEED,
+                )
     except Exception as exc:
         print(f"[wave-c] Multi-font rendering skipped: {exc}", flush=True)
 
@@ -808,7 +877,8 @@ def _recognize_read_line_fast(read_engine: Any, img: Any) -> tuple[str, float, f
     from shobdo_read.vocab import ctc_decode_with_conf
 
     im = img.convert("RGB")
-    w = max(16, min(512, int(round(im.width * (48.0 / max(im.height, 1))))))
+    max_w = int((getattr(read_engine, "meta", None) or {}).get("max_w", 640))
+    w = max(16, min(max_w, int(round(im.width * (48.0 / max(im.height, 1))))))
     w = ((w + 3) // 4) * 4
     arr = (np.asarray(im.resize((w, 48)), dtype=np.float32) / 255.0 - 0.5) / 0.5
     x = np.transpose(arr, (2, 0, 1))[None].astype(np.float32)
@@ -1251,8 +1321,143 @@ def validate_wave_c_payload(payload: dict[str, Any], rambler_payload: dict[str, 
     return errors
 
 
+def run_wave_c_dry_run(args: argparse.Namespace) -> dict[str, Any]:
+    """Zero-GPU / zero-network contract self-check for Wave C v2 staging (.json.gz), KN3 LM rescoring, and Wild Camera split."""
+    from scripts.autoresearch_read_v21 import DEFAULT_WILD_SPLIT_SEED, build_wild_camera_printed_split
+
+    with tempfile.TemporaryDirectory(prefix="shobdo_wave_c_dry_") as td:
+        tmp_root = Path(td)
+        staged, sources = resolve_models_dir(
+            tmp_root / "work",
+            models_dir=args.models_dir,
+            bundles_dir=tmp_root / "no_bundles",
+            uploaded_models_dir=tmp_root / "no_uploaded",
+            repo_root=REPO_ROOT,
+            include_telemetry_bundles=False,
+        )
+        copied = list(sources.get("web_models_copied") or [])
+        kn3_copied = WAVE_C_EAR_KN3_LM_FILENAME in copied or (staged / WAVE_C_EAR_KN3_LM_FILENAME).is_file()
+
+        ear_lm, lm_source, lm_bytes = _load_optional_ear_lm(staged)
+        lm_rescore_check: dict[str, Any] = {}
+        if ear_lm is not None:
+            lm_rescore_check = evaluate_ear_nbest_lm_rescoring(
+                ["বিজ্ঞান ও প্রযুক্তির উন্নতি"],
+                [[("বিগ্যান ও প্রযুক্তির উন্নতি", -1.10), ("বিজ্ঞান ও প্রযুক্তির উন্নতি", -1.20)]],
+                ear_lm,
+                lm_source=lm_source,
+                lm_bytes=lm_bytes,
+            )
+
+        # Verify clean fallback to bigram v1 when KN3 gzip file is absent
+        fb_dir = tmp_root / "fallback_bigram"
+        fb_dir.mkdir(parents=True, exist_ok=True)
+        bi_src = staged / WAVE_C_EAR_LM_FILENAME
+        fb_info: dict[str, Any] = {"tested": False}
+        if bi_src.is_file():
+            shutil.copy2(bi_src, fb_dir / WAVE_C_EAR_LM_FILENAME)
+            fb_lm, fb_name, fb_bytes = _load_optional_ear_lm(fb_dir)
+            fb_metrics = evaluate_ear_nbest_lm_rescoring(
+                ["আমি আজ অফিসে যাব"],
+                [[("আমি আজ অফিসে যাব", -1.0), ("আমি আজ অপিসে যাব", -1.1)]],
+                fb_lm,
+                lm_source=fb_name,
+                lm_bytes=fb_bytes,
+            )
+            fb_info = {
+                "tested": True,
+                "lm_source": fb_name,
+                "lm_kind": fb_metrics.get("lm_kind"),
+                "lm_weight": fb_metrics.get("lm_weight"),
+                "word_bonus": fb_metrics.get("word_bonus"),
+            }
+
+        # Verify Wild Camera Printed split builder deterministically without PIL/network
+        grid = [
+            [(20, 20, 22) if (5 <= y <= 17 and (x % 8 < 3 or y == 6)) else (246, 244, 240) for x in range(64)]
+            for y in range(24)
+        ]
+        wild_sample = build_wild_camera_printed_split([(grid, "বাংলা পরীক্ষা")] * 3, n=3, seed=DEFAULT_WILD_SPLIT_SEED)
+
+        blocklist_audit = verify_rambler_blocklist_integrity(
+            [],
+            REPO_ROOT / "eval" / "frozen_blocklist.json",
+            telemetry_dir=None,
+        )
+
+        # Validate synthetic Wave C v2 payload containing wild_camera_printed & KN3 LM fields
+        mock_payload = build_wave_c_payload(
+            elapsed_s=1.0,
+            models_dir=str(staged),
+            model_sources=sources,
+            rambler_blocklist_audit=blocklist_audit,
+            rambler_greedy={},
+            rambler_beam4={},
+            ear_to_sense={
+                "subakko_bd_test": {
+                    "before": {"n": 1, "cer_pct": 6.67, "wer_pct": 18.31, "exact_pct": 40.0},
+                    "after_sense_fix": {"n": 1, "cer_pct": 6.40, "wer_pct": 16.95, "exact_pct": 42.0},
+                    "route_mode_counts": {"<fix>": 1},
+                    "combined_ms_per_utt": 120.0,
+                    **lm_rescore_check,
+                }
+            },
+            read_to_sense={
+                sp: {
+                    "before": {"n": 3, "cer_pct": 1.87, "wer_pct": 6.5, "exact_pct": 70.0},
+                    "after_sense_fix": {"n": 3, "cer_pct": 1.75, "wer_pct": 6.0, "exact_pct": 73.0},
+                    "bypass_rate_pct": 80.0,
+                    "total_ms_per_line": 18.5,
+                    "conf_threshold": READ_CONF_THRESHOLD,
+                }
+                for sp in WAVE_C_READ_SPLIT_KEYS
+            },
+            four_modality_smoke_latency={
+                "onnx_audit": {"all_files_under_30mb": True, "zero_conv_integer": True},
+                "voice": {},
+                "sense": {},
+                "ear": {},
+                "read": {},
+                "gates": {"all_files_under_30mb": True, "zero_conv_integer": True, "all_four_modalities_smoke_ok": True},
+            },
+        )
+        schema_errs = validate_wave_c_payload(mock_payload)
+        if schema_errs:
+            raise RuntimeError(f"Wave C dry-run schema validation failed: {schema_errs}")
+
+    return {
+        "mode": "dry_run",
+        "wave": "wave_c_v2_zeroshot_crossmodal",
+        "staged_copy_self_check": {
+            "copied_files_count": len(copied),
+            "kn3_gzip_copied": kn3_copied,
+            "json_gz_files": sorted(f for f in copied if f.endswith(".json.gz")),
+        },
+        "ear_lm_self_check": {
+            "preferred_lm_source": lm_source,
+            "preferred_lm_bytes": lm_bytes,
+            "preferred_lm_kind": lm_rescore_check.get("lm_kind"),
+            "preferred_lm_weight": lm_rescore_check.get("lm_weight"),
+            "preferred_word_bonus": lm_rescore_check.get("word_bonus"),
+            "preferred_char_backoff_weight": lm_rescore_check.get("char_backoff_weight"),
+            "bigram_fallback": fb_info,
+        },
+        "read_splits_self_check": {
+            "declared_splits": list(WAVE_C_READ_SPLIT_KEYS),
+            "wild_camera_printed_included": "wild_camera_printed" in WAVE_C_READ_SPLIT_KEYS,
+            "wild_camera_sample_len": len(wild_sample),
+        },
+        "rambler_blocklist_self_check": {
+            "zero_overlap_verified": bool(blocklist_audit.get("zero_overlap_verified")),
+            "blocklist_hashes": int(blocklist_audit.get("blocklist_hashes", 0)),
+        },
+        "schema_errors": schema_errs,
+    }
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--dry-run", action="store_true", help="Zero-GPU / zero-network self-checks for Wave C v2")
     p.add_argument("--models-dir", type=Path, default=None, help="Explicit ONNX models directory (highest precedence)")
     p.add_argument("--bundles-dir", type=Path, default=DEFAULT_BUNDLES, help="Directory holding *_bundle.tar.gz & bangla_eval.jsonl")
     p.add_argument("--uploaded-models-dir", type=Path, default=DEFAULT_UPLOADED_MODELS, help="Optional uploaded unpacked models dir")
@@ -1262,7 +1467,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sense-train-jsonl", type=Path, default=None, help="Optional Sense train.jsonl for live zero-overlap audit")
     p.add_argument("--rambler-limit", type=int, default=160, help="Max Rambler-Bangla utterances to evaluate")
     p.add_argument("--ear-n", type=int, default=150, help="Held-out audio utterances per split (SUBAK.KO & FLEURS)")
-    p.add_argument("--read-n", type=int, default=200, help="Held-out OCR lines per split (bengali-ocr-synthetic & multi-font)")
+    p.add_argument("--read-n", type=int, default=200, help="Held-out OCR lines per split (bengali-ocr-synthetic, multi-font & wild_camera_printed)")
     p.add_argument("--threads", type=int, default=2, help="ORT threads for cross-modal eval (smoke latency always uses 1 thread)")
     p.add_argument("--smoke-repeats", type=int, default=2, help="Timed repeats for 4-modality 1T smoke/latency matrix")
     p.add_argument("--skip-hf", action="store_true", help="Skip HuggingFace cross-modal dataset downloads (run local Rambler + smoke only)")
@@ -1271,6 +1476,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.dry_run:
+        res = run_wave_c_dry_run(args)
+        print(json.dumps(res, ensure_ascii=False, indent=2), flush=True)
+        return 0
     t0 = time.time()
     args.work_dir.mkdir(parents=True, exist_ok=True)
     args.out_dir.mkdir(parents=True, exist_ok=True)

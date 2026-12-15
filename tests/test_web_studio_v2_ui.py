@@ -435,6 +435,80 @@ console.log('STUDIO_EAR_LM_AND_GUARD_OK');
         self.assertEqual(res.returncode, 0, f"Studio Ear LM + RepairGuard Node test failed:\n{res.stdout}\n{res.stderr}")
         self.assertIn("STUDIO_EAR_LM_AND_GUARD_OK", res.stdout)
 
+    def test_studio_kn3_gzip_load_rescore_and_sense_act_metrics(self) -> None:
+        idx_html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+        sw_js = (WEB_DIR / "sw.js").read_text(encoding="utf-8")
+        self.assertIn('id="ear-lm-model"', idx_html)
+        self.assertIn("./models/shobdo-ear-kn3-lm.json.gz", idx_html)
+        self.assertIn("./src/kn_lm.js", sw_js)
+
+        node_script = """
+import fs from 'node:fs';
+import {
+  EAR_KN3_LM_DEFAULTS,
+  formatSenseMetrics,
+  loadEarLm,
+  rescoreEarNBest,
+} from './web/src/app.js';
+
+if (
+  Math.abs(EAR_KN3_LM_DEFAULTS.lmWeight - 0.20) > 1e-9 ||
+  Math.abs(EAR_KN3_LM_DEFAULTS.wordBonus - 0.15) > 1e-9 ||
+  Math.abs(EAR_KN3_LM_DEFAULTS.charBackoffWeight - 0.0) > 1e-9
+) {
+  throw new Error('Unexpected EAR_KN3_LM_DEFAULTS: ' + JSON.stringify(EAR_KN3_LM_DEFAULTS));
+}
+
+const gzBuf = fs.readFileSync('./web/models/shobdo-ear-kn3-lm.json.gz');
+const loadedKn3 = await loadEarLm('./models/shobdo-ear-kn3-lm.json.gz', async () => ({
+  ok: true,
+  status: 200,
+  arrayBuffer: async () => gzBuf.buffer.slice(gzBuf.byteOffset, gzBuf.byteOffset + gzBuf.byteLength),
+}));
+if (loadedKn3.kind !== 'kn3' || loadedKn3.vocabSize !== 30001 || loadedKn3.bigramCount !== 45000 || loadedKn3.trigramCount !== 35000) {
+  throw new Error('Unexpected KN3 loaded stats: ' + JSON.stringify({
+    kind: loadedKn3.kind, vocab: loadedKn3.vocabSize, bi: loadedKn3.bigramCount, tri: loadedKn3.trigramCount,
+  }));
+}
+
+const pieces = ['<blank>', '\\u2581এই\\u2581কাজ', '\\u2581কড়া\\u2581হইছে', '\\u2581করা\\u2581হয়েছে'];
+const frames = [
+  new Float32Array([-8.0, -0.02, -9.0, -9.0]),
+  new Float32Array([-8.0, -9.0, -0.65, -0.78]),
+];
+const resKn3 = rescoreEarNBest(frames, pieces.length, pieces, loadedKn3.lm, { beamSize: 8, blankId: 0 });
+if (resKn3.lmKind !== 'kn3' || resKn3.text !== 'এই কাজ করা হয়েছে' || resKn3.changed !== true) {
+  throw new Error('KN3 N-Best rescue failed: ' + JSON.stringify(resKn3));
+}
+if (typeof resKn3.ranked[0].oov_count !== 'number') {
+  throw new Error('Expected oov_count from rescoreCtcNbestWithKnLm');
+}
+
+const mEarly = formatSenseMetrics({
+  tokens: 12, totalMs: 42, encodeMs: 14, decodeMs: 28, tokensPerSec: 428.5,
+  encLoops: 4, recommendedExitLoop: 2, estimatedFlopsSavedPct: 50,
+}, 1);
+if (!mEarly.includes('4L enc (ACT exit L2, -50% FLOPs)') || !mEarly.includes('enc 14 ms / dec 28 ms')) {
+  throw new Error('Unexpected early-exit Sense metrics string: ' + mEarly);
+}
+const mFull = formatSenseMetrics({
+  tokens: 10, totalMs: 50, encodeMs: 20, decodeMs: 30, tokensPerSec: 333.3,
+  encLoops: 4, recommendedExitLoop: 4, estimatedFlopsSavedPct: 0,
+}, 4);
+if (!mFull.includes('Beam-4') || !mFull.includes('4L enc (ACT full L4, 0% skip)')) {
+  throw new Error('Unexpected full-depth Sense metrics string: ' + mFull);
+}
+console.log('STUDIO_KN3_AND_SENSE_ACT_OK');
+"""
+        res = subprocess.run(
+            ["node", "--input-type=module", "-e", node_script],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res.returncode, 0, f"Studio KN3/ACT Node test failed:\n{res.stdout}\n{res.stderr}")
+        self.assertIn("STUDIO_KN3_AND_SENSE_ACT_OK", res.stdout)
+
     def test_node_check_all_web_js_and_sw(self) -> None:
         js_files = sorted(list((WEB_DIR / "src").rglob("*.js")) + [WEB_DIR / "sw.js"])
         self.assertGreater(len(js_files), 15)

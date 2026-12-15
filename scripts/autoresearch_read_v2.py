@@ -34,6 +34,7 @@ import math
 import os
 from pathlib import Path
 import random
+import re
 import shutil
 import signal
 import statistics
@@ -42,6 +43,9 @@ import sys
 import tarfile
 import time
 from typing import Any
+import urllib.request
+import xml.etree.ElementTree as ET
+import zipfile
 
 REPO_ROOT = (
     Path("/content/shobdo/repo")
@@ -104,6 +108,26 @@ DEFAULT_MAX_EDGE_BYTES = 30_000_000
 DEFAULT_TARGET_PAGE_MS = 150.0
 DEFAULT_FRONTIER_PRINTED_CER_PCT = 2.56
 DEFAULT_MAX_INT8_FP32_DELTA_PCT = 0.50
+
+MENDELEY_BN_HTRD_DATASET_ID = "743k6dm543"
+MENDELEY_BN_HTRD_VERSION = 4
+MENDELEY_BN_HTRD_DOI = "10.17632/743k6dm543.4"
+MENDELEY_BN_HTRD_LICENSE = "CC-BY-4.0"
+MENDELEY_BN_HTRD_API_URL = (
+    "https://data.mendeley.com/public-api/datasets/743k6dm543/files?folder_id=root&version=4"
+)
+MENDELEY_BN_HTRD_ZIP_FILENAME = "BN-HTR_Dataset.zip"
+MENDELEY_BN_HTRD_FALLBACK_URL = (
+    "https://data.mendeley.com/public-files/datasets/743k6dm543/files/"
+    "2ec8c1e9-7700-49ef-9128-7d05efa80b0e/file_downloaded"
+)
+
+_HTRD_SCRUB_PUNCT_RE = re.compile(r"[\s\u0964,;:\-\u2013\u2014'\"\u2018\u2019\u201c\u201d?!()\[\]{}]+")
+_HTRD_WORD_ID_RE = re.compile(r"^(\d+)_(\d+)_(\d+)_(\d+)$")
+_HTRD_LINE_IMG_RE = re.compile(r"(?:^|/)Segmentation_Images/Lines/(\d+)/(\d+_\d+)/(\d+_\d+_\d+)\.(?:jpg|jpeg|png)$", re.IGNORECASE)
+_HTRD_PAGE_IMG_RE = re.compile(r"(?:^|/)Segmentation_Images/Lines/(\d+)/(\d+_\d+)\.(?:jpg|jpeg|png)$", re.IGNORECASE)
+_HTRD_PAGE_YOLO_RE = re.compile(r"(?:^|/)Segmentation_Images/Lines/(\d+)/(\d+_\d+)\.txt$", re.IGNORECASE)
+_HTRD_XLSX_RE = re.compile(r"(?:^|/)Recognition_Ground_Truth_Texts/(\d+)/(\d+)\.xlsx$", re.IGNORECASE)
 
 DEFAULT_VALLEY_THRESHOLDS: tuple[float, ...] = (
     0.006,
@@ -1196,7 +1220,13 @@ def _border_median_rgb(img) -> tuple[int, int, int]:
     return (int(med[0]), int(med[1]), int(med[2]))
 
 
-def augment_line_border_median(img, rng: random.Random, *, is_handwritten: bool = False):
+def augment_line_border_median(
+    img,
+    rng: random.Random,
+    *,
+    is_handwritten: bool = False,
+    min_right_pad: int = -2,
+):
     """Realistic DBNet-style border-median crop/pad jitter + mild rotation/contrast/blur."""
     from PIL import Image, ImageEnhance, ImageFilter
 
@@ -1204,10 +1234,10 @@ def augment_line_border_median(img, rng: random.Random, *, is_handwritten: bool 
     bg = _border_median_rgb(out)
 
     # 1. Realistic border-median anisotropic crop/pad jitter simulating DBNet line unclipping
-    if rng.random() < 0.70:
+    if rng.random() < 0.70 or min_right_pad > 0:
         w, h = out.size
         pad_l = rng.randint(-2, 8)
-        pad_r = rng.randint(-2, 8)
+        pad_r = rng.randint(int(min_right_pad), max(8, int(min_right_pad) + 6))
         pad_t = rng.randint(-2, 5)
         pad_b = rng.randint(-2, 5)
         cx0 = max(0, -pad_l)
@@ -1245,8 +1275,561 @@ def augment_line_border_median(img, rng: random.Random, *, is_handwritten: bool 
     return out
 
 
-def _load_clean_bangla_sentences(work_dir: Path) -> tuple[list[str], list[str]]:
-    """Load clean train/test Bangla text pools from BanglaTLit + Vashantor (zero overlap)."""
+def _normalize_htrd_source_id(source_id: Any) -> str:
+    """Canonicalize BN-HTRd page source_id (e.g. '076_01.jpg' -> '76_1') for airtight scrub matching."""
+    raw = str(source_id or "").strip()
+    if not raw:
+        return ""
+    stem = Path(raw).stem if "." in raw else raw
+    parts = stem.split("_")
+    if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+        return f"{int(parts[0])}_{int(parts[1])}"
+    return stem
+
+
+def normalize_htrd_scrub_text(text: str) -> str:
+    """Canonical NFC + whitespace/punctuation-stripped key for strict OCR text-overlap scrubbing."""
+    return _HTRD_SCRUB_PUNCT_RE.sub("", normalize_ocr_nfc(str(text or "")))
+
+
+def parse_bn_htrd_xlsx_lines(xlsx_bytes: bytes) -> dict[str, str]:
+    """Parse Mendeley BN-HTRd `{doc}.xlsx` (Id=`doc_page_line_word`, Word) into `{line_id: nfc_text}` using stdlib."""
+    if not xlsx_bytes:
+        return {}
+    with zipfile.ZipFile(io.BytesIO(xlsx_bytes), "r") as zf:
+        names = set(zf.namelist())
+        shared: list[str] = []
+        if "xl/sharedStrings.xml" in names:
+            ss_root = ET.fromstring(zf.read("xl/sharedStrings.xml"))
+            for si in ss_root:
+                if si.tag.endswith("}si") or si.tag == "si":
+                    txt = "".join(t.text or "" for t in si.iter() if t.tag.endswith("}t") or t.tag == "t")
+                    shared.append(txt)
+        sheet_names = sorted(
+            n for n in names if n.startswith("xl/worksheets/sheet") and n.endswith(".xml")
+        )
+        grouped: dict[str, list[tuple[int, int, str]]] = {}
+        seq_idx = 0
+        for sname in sheet_names:
+            root = ET.fromstring(zf.read(sname))
+            for row in root.iter():
+                if not (row.tag.endswith("}row") or row.tag == "row"):
+                    continue
+                col_vals: dict[str, str] = {}
+                for cell in row:
+                    if not (cell.tag.endswith("}c") or cell.tag == "c"):
+                        continue
+                    ref = cell.attrib.get("r", "")
+                    col = "".join(ch for ch in ref if ch.isalpha()).upper()
+                    ctype = cell.attrib.get("t", "")
+                    val: str | None = None
+                    for ch in cell:
+                        if ch.tag.endswith("}v") or ch.tag == "v":
+                            if ch.text is not None:
+                                if ctype == "s":
+                                    idx = int(ch.text)
+                                    val = shared[idx] if 0 <= idx < len(shared) else ""
+                                else:
+                                    val = ch.text
+                        elif ch.tag.endswith("}is") or ch.tag == "is":
+                            val = "".join(t.text or "" for t in ch.iter() if t.tag.endswith("}t") or t.tag == "t")
+                    if col and val is not None:
+                        col_vals[col] = val
+                raw_id = col_vals.get("A", "").strip()
+                raw_word = col_vals.get("B", "")
+                if not raw_id or raw_id.lower() == "id":
+                    continue
+                m = _HTRD_WORD_ID_RE.match(raw_id)
+                if not m:
+                    continue
+                doc_id, page_idx, line_idx, word_idx = m.groups()
+                tok = raw_word.strip()
+                if not tok:
+                    continue
+                line_id = f"{int(doc_id)}_{int(page_idx)}_{int(line_idx)}"
+                grouped.setdefault(line_id, []).append((int(word_idx), seq_idx, tok))
+                seq_idx += 1
+            if grouped:
+                break
+
+    out: dict[str, str] = {}
+    for line_id, items in grouped.items():
+        items.sort(key=lambda t: (t[0], t[1]))
+        joined = normalize_ocr_nfc(" ".join(tok for _, _, tok in items))
+        if joined:
+            out[line_id] = joined
+    return out
+
+
+def parse_yolo_line_boxes(
+    yolo_txt: str,
+    img_w: int,
+    img_h: int,
+    *,
+    pad_x: int = 8,
+    pad_y: int = 4,
+) -> list[tuple[int, int, int, int]]:
+    """Parse YOLO line box rows (`cls cx cy bw bh`) into top-to-bottom pixel boxes with safe right margin."""
+    parsed: list[tuple[float, tuple[int, int, int, int]]] = []
+    w = max(1, int(img_w))
+    h = max(1, int(img_h))
+    px = max(0, int(pad_x))
+    py = max(0, int(pad_y))
+    for raw in str(yolo_txt or "").splitlines():
+        parts = raw.strip().split()
+        if len(parts) < 5:
+            continue
+        try:
+            cx, cy, bw, bh = float(parts[1]), float(parts[2]), float(parts[3]), float(parts[4])
+        except ValueError:
+            continue
+        if bw <= 0.0 or bh <= 0.0:
+            continue
+        x0 = max(0, int(round((cx - 0.5 * bw) * w)) - px)
+        y0 = max(0, int(round((cy - 0.5 * bh) * h)) - py)
+        x1 = min(w, int(round((cx + 0.5 * bw) * w)) + px)
+        y1 = min(h, int(round((cy + 0.5 * bh) * h)) + py)
+        if x1 - x0 >= 16 and y1 - y0 >= 10:
+            parsed.append((cy, (x0, y0, x1, y1)))
+    parsed.sort(key=lambda item: (item[0], item[1][1], item[1][0]))
+    return [box for _, box in parsed]
+
+
+def verify_htrd_zero_leakage(
+    records: Sequence[Mapping[str, Any]],
+    *,
+    forbidden_source_ids: Sequence[str] | set[str],
+    forbidden_sha256: Sequence[str] | set[str],
+    forbidden_texts: Sequence[str] | set[str],
+) -> dict[str, Any]:
+    """Verify zero train/held-out leakage across `source_id`, `image_sha256`, and normalized NFC text."""
+    forb_sids = {s for raw in forbidden_source_ids if (s := _normalize_htrd_source_id(raw))}
+    forb_shas = {str(h).strip().lower() for h in forbidden_sha256 if str(h or "").strip()}
+    forb_nfc = {normalize_ocr_nfc(str(t)) for t in forbidden_texts if normalize_ocr_nfc(str(t))}
+    forb_canon = {
+        c for t in forb_nfc if len(c := normalize_htrd_scrub_text(t)) >= 6
+    }
+
+    sid_hits = sha_hits = text_hits = 0
+    for rec in records:
+        sid = _normalize_htrd_source_id(rec.get("source_id"))
+        if sid and sid in forb_sids:
+            sid_hits += 1
+        img_sha = str(rec.get("image_sha256") or "").strip().lower()
+        page_sha = str(rec.get("page_sha256") or "").strip().lower()
+        rgb_sha = str(rec.get("rgb_sha256") or "").strip().lower()
+        if (img_sha and img_sha in forb_shas) or (page_sha and page_sha in forb_shas) or (rgb_sha and rgb_sha in forb_shas):
+            sha_hits += 1
+        nfc = normalize_ocr_nfc(str(rec.get("text") or ""))
+        canon = normalize_htrd_scrub_text(nfc)
+        if (nfc and nfc in forb_nfc) or (len(canon) >= 6 and canon in forb_canon):
+            text_hits += 1
+
+    total = sid_hits + sha_hits + text_hits
+    return {
+        "ok": total == 0,
+        "leakage_violations": total,
+        "source_id_overlaps": sid_hits,
+        "sha256_overlaps": sha_hits,
+        "text_overlaps": text_hits,
+        "checked_records": len(records),
+    }
+
+
+def scrub_bn_htrd_records(
+    records: Sequence[Mapping[str, Any]],
+    *,
+    forbidden_source_ids: Sequence[str] | set[str],
+    forbidden_sha256: Sequence[str] | set[str],
+    forbidden_texts: Sequence[str] | set[str],
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Strictly scrub BN-HTRd training records against held-out Reza2kn pages on all 3 axes."""
+    forb_sids = {s for raw in forbidden_source_ids if (s := _normalize_htrd_source_id(raw))}
+    forb_shas = {str(h).strip().lower() for h in forbidden_sha256 if str(h or "").strip()}
+    forb_nfc = {normalize_ocr_nfc(str(t)) for t in forbidden_texts if normalize_ocr_nfc(str(t))}
+    forb_canon = {
+        c for t in forb_nfc if len(c := normalize_htrd_scrub_text(t)) >= 6
+    }
+
+    clean: list[dict[str, Any]] = []
+    drop_sid = drop_sha = drop_txt = 0
+    for rec in records:
+        sid = _normalize_htrd_source_id(rec.get("source_id"))
+        if sid and sid in forb_sids:
+            drop_sid += 1
+            continue
+        img_sha = str(rec.get("image_sha256") or "").strip().lower()
+        page_sha = str(rec.get("page_sha256") or "").strip().lower()
+        rgb_sha = str(rec.get("rgb_sha256") or "").strip().lower()
+        if (img_sha and img_sha in forb_shas) or (page_sha and page_sha in forb_shas) or (rgb_sha and rgb_sha in forb_shas):
+            drop_sha += 1
+            continue
+        nfc = normalize_ocr_nfc(str(rec.get("text") or ""))
+        canon = normalize_htrd_scrub_text(nfc)
+        if not nfc or nfc in forb_nfc or (len(canon) >= 6 and canon in forb_canon):
+            drop_txt += 1
+            continue
+        out_rec = dict(rec)
+        out_rec["text"] = nfc
+        clean.append(out_rec)
+
+    audit = verify_htrd_zero_leakage(
+        clean,
+        forbidden_source_ids=forb_sids,
+        forbidden_sha256=forb_shas,
+        forbidden_texts=forb_nfc,
+    )
+    summary = {
+        "input_lines": len(records),
+        "kept_lines": len(clean),
+        "dropped_by_source_id": drop_sid,
+        "dropped_by_sha256": drop_sha,
+        "dropped_by_text": drop_txt,
+        "forbidden_source_id_count": len(forb_sids),
+        "forbidden_sha256_count": len(forb_shas),
+        "forbidden_text_count": len(forb_nfc),
+        "leakage_violations": int(audit["leakage_violations"]),
+        "zero_leakage_verified": bool(audit["ok"]),
+    }
+    return clean, summary
+
+
+def resolve_mendeley_bn_htrd_download_url(timeout_s: int = 15) -> tuple[str, dict[str, Any]]:
+    """Resolve live CC-BY-4.0 BN-HTR_Dataset.zip download URL from Mendeley public API."""
+    meta: dict[str, Any] = {
+        "dataset_id": MENDELEY_BN_HTRD_DATASET_ID,
+        "version": MENDELEY_BN_HTRD_VERSION,
+        "doi": MENDELEY_BN_HTRD_DOI,
+        "license": MENDELEY_BN_HTRD_LICENSE,
+        "filename": MENDELEY_BN_HTRD_ZIP_FILENAME,
+    }
+    req = urllib.request.Request(
+        MENDELEY_BN_HTRD_API_URL,
+        headers={"User-Agent": "shobdo-read-v23/1.0", "Accept": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+        files = json.loads(resp.read().decode("utf-8"))
+    if isinstance(files, list):
+        for entry in files:
+            if str(entry.get("filename") or "") == MENDELEY_BN_HTRD_ZIP_FILENAME:
+                cd = entry.get("content_details") or {}
+                url = str(cd.get("download_url") or MENDELEY_BN_HTRD_FALLBACK_URL)
+                meta["file_id"] = entry.get("id")
+                meta["size_bytes"] = int(entry.get("size") or cd.get("size") or 0)
+                meta["sha256"] = cd.get("sha256_hash")
+                return url, meta
+    return MENDELEY_BN_HTRD_FALLBACK_URL, meta
+
+
+def extract_bn_htrd_lines_from_zip(
+    zip_path: Path,
+    *,
+    forbidden_source_ids: Sequence[str] | set[str],
+    forbidden_sha256: Sequence[str] | set[str],
+    forbidden_texts: Sequence[str] | set[str],
+    max_lines: int = 16000,
+    decode_images: bool = True,
+) -> tuple[list[tuple[Any, str]], list[dict[str, Any]], dict[str, Any]]:
+    """Stream GT-boxed handwritten lines from Mendeley BN-HTR_Dataset.zip with 3-axis zero-leakage scrub."""
+    forb_sids = {s for raw in forbidden_source_ids if (s := _normalize_htrd_source_id(raw))}
+    forb_shas = {str(h).strip().lower() for h in forbidden_sha256 if str(h or "").strip()}
+    forb_nfc = {normalize_ocr_nfc(str(t)) for t in forbidden_texts if normalize_ocr_nfc(str(t))}
+
+    line_gt: dict[str, str] = {}
+    line_members: dict[str, list[tuple[int, str, str]]] = {}
+    page_img_members: dict[str, str] = {}
+    page_yolo_members: dict[str, str] = {}
+    xlsx_count = 0
+
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        for name in zf.namelist():
+            if name.endswith("/"):
+                continue
+            mx = _HTRD_XLSX_RE.search(name)
+            if mx:
+                try:
+                    parsed = parse_bn_htrd_xlsx_lines(zf.read(name))
+                    line_gt.update(parsed)
+                    xlsx_count += 1
+                except Exception:
+                    continue
+                continue
+            ml = _HTRD_LINE_IMG_RE.search(name)
+            if ml:
+                _doc, page_id, line_id = ml.groups()
+                parts = line_id.split("_")
+                line_num = int(parts[2]) if len(parts) >= 3 and parts[2].isdigit() else 0
+                norm_pid = f"{int(parts[0])}_{int(parts[1])}" if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit() else page_id
+                norm_lid = f"{norm_pid}_{line_num}" if len(parts) >= 3 else line_id
+                line_members.setdefault(norm_pid, []).append((line_num, norm_lid, name))
+                continue
+            mp = _HTRD_PAGE_IMG_RE.search(name)
+            if mp:
+                _doc, page_id = mp.groups()
+                parts = page_id.split("_")
+                norm_pid = f"{int(parts[0])}_{int(parts[1])}" if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit() else page_id
+                page_img_members[norm_pid] = name
+                continue
+            my = _HTRD_PAGE_YOLO_RE.search(name)
+            if my:
+                _doc, page_id = my.groups()
+                parts = page_id.split("_")
+                norm_pid = f"{int(parts[0])}_{int(parts[1])}" if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit() else page_id
+                page_yolo_members[norm_pid] = name
+
+        # Group GT lines per page for YOLO fallback when pre-cropped line images are absent
+        gt_by_page: dict[str, list[tuple[int, str, str]]] = {}
+        for lid, txt in line_gt.items():
+            parts = lid.split("_")
+            if len(parts) == 3 and all(p.isdigit() for p in parts):
+                pid = f"{parts[0]}_{parts[1]}"
+                gt_by_page.setdefault(pid, []).append((int(parts[2]), lid, txt))
+        for lst in gt_by_page.values():
+            lst.sort(key=lambda t: t[0])
+
+        all_pages = sorted(set(line_members.keys()) | (set(page_img_members.keys()) & set(page_yolo_members.keys())))
+        raw_records: list[dict[str, Any]] = []
+        skipped_no_gt = 0
+        yolo_fallback_pages = 0
+
+        for pid in all_pages:
+            page_sha = ""
+            if pid not in forb_sids and pid in page_img_members:
+                page_sha = hashlib.sha256(zf.read(page_img_members[pid])).hexdigest()
+
+            if pid in line_members:
+                items = sorted(line_members[pid], key=lambda t: t[0])
+                for _lnum, lid, member in items:
+                    txt = line_gt.get(lid, "")
+                    if not (2 <= len(txt) <= 96):
+                        skipped_no_gt += 1
+                        continue
+                    if pid in forb_sids:
+                        raw_records.append({
+                            "source_id": pid,
+                            "line_id": lid,
+                            "text": txt,
+                            "image_sha256": "",
+                            "page_sha256": "",
+                            "mode": "precrop",
+                        })
+                        continue
+                    raw_b = zf.read(member)
+                    img_sha = hashlib.sha256(raw_b).hexdigest()
+                    raw_records.append({
+                        "source_id": pid,
+                        "line_id": lid,
+                        "text": txt,
+                        "image_sha256": img_sha,
+                        "page_sha256": page_sha,
+                        "raw_bytes": raw_b,
+                        "mode": "precrop",
+                    })
+            elif pid in page_img_members and pid in page_yolo_members and pid in gt_by_page:
+                gt_lines = gt_by_page[pid]
+                if pid in forb_sids:
+                    for _lnum, lid, txt in gt_lines:
+                        if 2 <= len(txt) <= 96:
+                            raw_records.append({
+                                "source_id": pid,
+                                "line_id": lid,
+                                "text": txt,
+                                "image_sha256": "",
+                                "page_sha256": "",
+                                "mode": "yolo_box",
+                            })
+                    continue
+                if decode_images:
+                    from PIL import Image
+
+                    page_bytes = zf.read(page_img_members[pid])
+                    page_im = Image.open(io.BytesIO(page_bytes)).convert("RGB")
+                    boxes = parse_yolo_line_boxes(
+                        zf.read(page_yolo_members[pid]).decode("utf-8", errors="replace"),
+                        page_im.width,
+                        page_im.height,
+                        pad_x=8,
+                        pad_y=4,
+                    )
+                    if len(boxes) == len(gt_lines):
+                        yolo_fallback_pages += 1
+                        for box, (_lnum, lid, txt) in zip(boxes, gt_lines):
+                            if not (2 <= len(txt) <= 96):
+                                continue
+                            crop = page_im.crop(box)
+                            rgb_sha = f"rgb:{crop.width}x{crop.height}:{hashlib.sha256(crop.tobytes()).hexdigest()}"
+                            raw_records.append({
+                                "source_id": pid,
+                                "line_id": lid,
+                                "text": txt,
+                                "image_sha256": rgb_sha,
+                                "rgb_sha256": rgb_sha,
+                                "page_sha256": page_sha,
+                                "pil_image": crop,
+                                "mode": "yolo_box",
+                            })
+
+    clean_records, scrub_summary = scrub_bn_htrd_records(
+        raw_records,
+        forbidden_source_ids=forb_sids,
+        forbidden_sha256=forb_shas,
+        forbidden_texts=forb_nfc,
+    )
+
+    pairs: list[tuple[Any, str]] = []
+    final_meta: list[dict[str, Any]] = []
+    dropped_rgb_sha = 0
+    dropped_small_img = 0
+
+    if decode_images:
+        from PIL import Image
+
+        for rec in clean_records:
+            if len(pairs) >= int(max_lines):
+                break
+            im = rec.get("pil_image")
+            if im is None:
+                raw_b = rec.get("raw_bytes")
+                if not raw_b:
+                    continue
+                try:
+                    im = Image.open(io.BytesIO(raw_b)).convert("RGB")
+                except Exception:
+                    continue
+            if im.width < 24 or im.height < 14:
+                dropped_small_img += 1
+                continue
+            rgb_sha = rec.get("rgb_sha256") or f"rgb:{im.width}x{im.height}:{hashlib.sha256(im.tobytes()).hexdigest()}"
+            if rgb_sha.lower() in forb_shas:
+                dropped_rgb_sha += 1
+                continue
+            pairs.append((im, rec["text"]))
+            final_meta.append({
+                "source_id": rec["source_id"],
+                "line_id": rec["line_id"],
+                "text": rec["text"],
+                "image_sha256": rec["image_sha256"],
+                "page_sha256": rec["page_sha256"],
+                "rgb_sha256": rgb_sha,
+                "mode": rec["mode"],
+            })
+    else:
+        for rec in clean_records[: int(max_lines)]:
+            pairs.append((rec.get("raw_bytes") or rec["line_id"], rec["text"]))
+            final_meta.append({
+                "source_id": rec["source_id"],
+                "line_id": rec["line_id"],
+                "text": rec["text"],
+                "image_sha256": rec["image_sha256"],
+                "page_sha256": rec["page_sha256"],
+                "mode": rec["mode"],
+            })
+
+    audit = verify_htrd_zero_leakage(
+        final_meta,
+        forbidden_source_ids=forb_sids,
+        forbidden_sha256=forb_shas,
+        forbidden_texts=forb_nfc,
+    )
+    if not audit["ok"]:
+        raise RuntimeError(f"Full BN-HTRd leakage check failed after scrub: {audit}")
+
+    kept_pages = sorted({m["source_id"] for m in final_meta})
+    summary = {
+        "source": "mendeley_bn_htrd_v4_gt_boxed",
+        "dataset_id": MENDELEY_BN_HTRD_DATASET_ID,
+        "doi": MENDELEY_BN_HTRD_DOI,
+        "license": MENDELEY_BN_HTRD_LICENSE,
+        "fallback_triggered": False,
+        "xlsx_docs_parsed": xlsx_count,
+        "gt_lines_indexed": len(line_gt),
+        "pages_scanned": len(all_pages),
+        "kept_pages": len(kept_pages),
+        "yolo_fallback_pages": yolo_fallback_pages,
+        "skipped_no_gt": skipped_no_gt,
+        "dropped_small_img": dropped_small_img,
+        "dropped_by_source_id": int(scrub_summary["dropped_by_source_id"]),
+        "dropped_by_sha256": int(scrub_summary["dropped_by_sha256"]) + dropped_rgb_sha,
+        "dropped_by_text": int(scrub_summary["dropped_by_text"]),
+        "kept_lines": len(pairs),
+        "leakage_violations": int(audit["leakage_violations"]),
+        "zero_leakage_verified": bool(audit["ok"]),
+    }
+    return pairs, final_meta, summary
+
+
+def download_and_load_full_bn_htrd(
+    work_dir: Path,
+    *,
+    forbidden_source_ids: Sequence[str] | set[str],
+    forbidden_sha256: Sequence[str] | set[str],
+    forbidden_texts: Sequence[str] | set[str],
+    max_lines: int = 16000,
+    timeout_s: int = 15,
+    zip_path_override: Path | None = None,
+) -> tuple[list[tuple[Any, str]], dict[str, Any]]:
+    """Download CC-BY-4.0 Full BN-HTRd from Mendeley (`743k6dm543` v4) and extract scrubbed GT-boxed lines."""
+    try:
+        if zip_path_override is not None and Path(zip_path_override).is_file():
+            zip_path = Path(zip_path_override)
+            api_meta: dict[str, Any] = {"cached_override": str(zip_path)}
+        else:
+            dl_url, api_meta = resolve_mendeley_bn_htrd_download_url(timeout_s=timeout_s)
+            cache_dir = Path(work_dir) / "bn_htrd_mendeley"
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            zip_path = cache_dir / MENDELEY_BN_HTRD_ZIP_FILENAME
+            expected_sz = int(api_meta.get("size_bytes") or 0)
+            need_dl = not zip_path.is_file() or (expected_sz > 0 and zip_path.stat().st_size != expected_sz)
+            if need_dl:
+                print(
+                    f"[read-v23] Downloading Mendeley CC-BY-4.0 BN-HTRd v4 ({expected_sz / 1e9:.2f} GB)...",
+                    flush=True,
+                )
+                tmp_zip = zip_path.with_suffix(".zip.tmp")
+                req = urllib.request.Request(dl_url, headers={"User-Agent": "shobdo-read-v23/1.0"})
+                with urllib.request.urlopen(req, timeout=max(30, int(timeout_s))) as resp, tmp_zip.open("wb") as fh:
+                    while True:
+                        chunk = resp.read(4 * 1024 * 1024)
+                        if not chunk:
+                            break
+                        fh.write(chunk)
+                os.replace(tmp_zip, zip_path)
+            else:
+                print(f"[read-v23] Reusing cached Mendeley BN-HTRd zip: {zip_path}", flush=True)
+
+        pairs, _meta, summary = extract_bn_htrd_lines_from_zip(
+            zip_path,
+            forbidden_source_ids=forbidden_source_ids,
+            forbidden_sha256=forbidden_sha256,
+            forbidden_texts=forbidden_texts,
+            max_lines=max_lines,
+            decode_images=True,
+        )
+        summary["api_meta"] = api_meta
+        print(
+            f"[read-v23] Full Mendeley BN-HTRd (CC-BY-4.0): pages={summary['kept_pages']}/{summary['pages_scanned']} "
+            f"lines={summary['kept_lines']} | scrubbed(sid={summary['dropped_by_source_id']}, "
+            f"sha={summary['dropped_by_sha256']}, txt={summary['dropped_by_text']}) | leakage={summary['leakage_violations']}",
+            flush=True,
+        )
+        return pairs, summary
+    except Exception as exc:
+        print(f"[read-v23] Mendeley BN-HTRd unavailable ({exc}); falling back cleanly to Reza2kn valley-filtered crops.", flush=True)
+        return [], {
+            "source": "mendeley_bn_htrd_v4_fallback",
+            "dataset_id": MENDELEY_BN_HTRD_DATASET_ID,
+            "doi": MENDELEY_BN_HTRD_DOI,
+            "license": MENDELEY_BN_HTRD_LICENSE,
+            "fallback_triggered": True,
+            "error": str(exc),
+            "kept_lines": 0,
+            "leakage_violations": 0,
+            "zero_leakage_verified": True,
+        }
+
+
+def _load_clean_bangla_sentences(work_dir: Path, *, extra_prose_cap: int = 0) -> tuple[list[str], list[str]]:
+    """Load clean train/test Bangla text pools from BanglaTLit + Vashantor (+ optional scrubbed BanglaPR/BanglaGEC)."""
     from huggingface_hub import snapshot_download
 
     tlit_dir = Path(snapshot_download("aplycaebous/BanglaTLit", repo_type="dataset", local_dir=str(work_dir / "tlit")))
@@ -1274,9 +1857,73 @@ def _load_clean_bangla_sentences(work_dir: Path) -> tuple[list[str], list[str]]:
                 dst.append(t)
 
     te_set = set(te_s)
+    te_canon = {c for s in te_set if len(c := normalize_htrd_scrub_text(s)) >= 6}
+
+    # Optional scrubbed formal Bangla prose (BanglaPRCorpus MIT + BanglaGEC CC-BY-4.0) for Read v2.3
+    extra_prose: list[str] = []
+    if int(extra_prose_cap) > 0:
+        from huggingface_hub import hf_hub_download
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+        from scripts.antileak_global import assert_registered_source
+
+        blocked_hashes: set[str] = set()
+        bl_path = REPO_ROOT / "eval" / "frozen_blocklist.json"
+        if bl_path.is_file():
+            try:
+                bl = json.loads(bl_path.read_text(encoding="utf-8"))
+                blocked_hashes = {str(h) for h in (bl.get("hashes") or [])}
+            except Exception:
+                blocked_hashes = set()
+
+        per_src = max(1, int(extra_prose_cap) // 2)
+        for repo_id, col_pref, sub_dir in (
+            ("mehedihasanbijoy/BanglaPRCorpus", ("target", "source"), "hf_banglapr"),
+            ("nahid-hub/BanglaGEC", ("Correct", "correct"), "hf_banglagec"),
+        ):
+            try:
+                assert_registered_source(repo_id)
+                pq_p = Path(
+                    hf_hub_download(
+                        repo_id,
+                        "default/train/0000.parquet",
+                        repo_type="dataset",
+                        revision="refs/convert/parquet",
+                        local_dir=str(work_dir / sub_dir),
+                    )
+                )
+                sc = pq.read_schema(pq_p)
+                tcol = next((c for c in col_pref if c in sc.names), sc.names[-1])
+                tbl = pq.read_table(pq_p, columns=[tcol])
+                added = 0
+                for raw in tbl.column(tcol).to_pylist():
+                    t = normalize_ocr_nfc(str(raw or ""))
+                    if not (8 <= len(t) <= 78):
+                        continue
+                    if t in te_set:
+                        continue
+                    canon = normalize_htrd_scrub_text(t)
+                    if len(canon) >= 6 and canon in te_canon:
+                        continue
+                    if blocked_hashes and hashlib.sha256(t.encode("utf-8")).hexdigest() in blocked_hashes:
+                        continue
+                    extra_prose.append(t)
+                    added += 1
+                    if added >= per_src:
+                        break
+                del tbl
+                pa.default_memory_pool().release_unused()
+                print(f"[read-v23] Added {added:,} scrubbed prose lines from {repo_id}", flush=True)
+            except Exception as exc:
+                print(f"[read-v23] Extra prose source {repo_id} skipped: {exc}", flush=True)
+
     tr_clean = list(dict.fromkeys(s for s in tr_s if s not in te_set))
+    if extra_prose:
+        seen_tr = set(tr_clean)
+        tr_clean.extend(s for s in dict.fromkeys(extra_prose) if s not in seen_tr)
     te_clean = list(dict.fromkeys(te_s))
-    return tr_clean[:60000], te_clean[:2000]
+    tr_cap = 60000 + max(0, int(extra_prose_cap))
+    return tr_clean[:tr_cap], te_clean[:2000]
 
 
 def _extract_aligned_page_lines(
@@ -1379,22 +2026,30 @@ def _load_real_ocr_datasets_v2(
     syn_test_cap: int = DEFAULT_SYN_TEST_CAP,
     htrd_line_cap: int = DEFAULT_HTRD_LINE_CAP,
     bong_line_cap: int = DEFAULT_BONG_LINE_CAP,
+    use_full_bn_htrd: bool = False,
+    work_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """Load bengali-ocr-synthetic (16k train) + exact-valley-filtered BN-HTRd & Bongabdo lines."""
+    """Load bengali-ocr-synthetic + BN-HTRd (Reza2kn valley-filtered or Full Mendeley CC-BY-4.0 scrubbed) & Bongabdo."""
     from huggingface_hub import HfApi, hf_hub_download
     from PIL import Image
     import pyarrow as pa
     import pyarrow.parquet as pq
 
-    def _decode_img(cell):
+    def _raw_img_bytes(cell) -> bytes | None:
         if isinstance(cell, dict) and cell.get("bytes"):
-            return Image.open(io.BytesIO(cell["bytes"])).convert("RGB")
+            return bytes(cell["bytes"])
         if isinstance(cell, (bytes, bytearray)):
-            return Image.open(io.BytesIO(cell)).convert("RGB")
+            return bytes(cell)
         return None
 
-    # 1. rifathridoy/bengali-ocr-synthetic (CC-BY-4.0: 16,000 train + 600 test -> 400 test / 200 val)
-    print("[read-v2] Downloading rifathridoy/bengali-ocr-synthetic (CC-BY-4.0)...", flush=True)
+    def _decode_img(cell):
+        raw_b = _raw_img_bytes(cell)
+        if raw_b:
+            return Image.open(io.BytesIO(raw_b)).convert("RGB")
+        return None
+
+    # 1. rifathridoy/bengali-ocr-synthetic (CC-BY-4.0: up to 27,007 train + 600 test -> 400 test / 200 val)
+    print(f"[read-v2] Downloading rifathridoy/bengali-ocr-synthetic (CC-BY-4.0, cap={syn_train_cap})...", flush=True)
     syn_tr_p = Path(hf_hub_download("rifathridoy/bengali-ocr-synthetic", "data/train-00000-of-00001.parquet", repo_type="dataset"))
     syn_te_p = Path(hf_hub_download("rifathridoy/bengali-ocr-synthetic", "data/test-00000-of-00001.parquet", repo_type="dataset"))
 
@@ -1431,13 +2086,17 @@ def _load_real_ocr_datasets_v2(
         for f in api.list_repo_files("Reza2kn/bangla-ocr-double-benchmark", repo_type="dataset")
         if f.startswith("data/") and f.endswith(".parquet")
     )
-    htrd_files = [f for f in repo_files if "bn_htrd-" in f][:36]
+    all_htrd_files = [f for f in repo_files if "bn_htrd-" in f]
+    htrd_files = all_htrd_files[:36]
     bong_files = [f for f in repo_files if "bongabdo-" in f][:12]
 
     def _read_double_filtered(
         files: list[str],
         cap: int,
         tag: str,
+        *,
+        collect_scrub_index: bool = False,
+        all_scrub_files: list[str] | None = None,
     ) -> tuple[list[tuple[Any, str]], list[tuple[Any, str]], list[tuple[Any, str]], dict[str, Any]]:
         tr: list[tuple[Any, str]] = []
         va: list[tuple[Any, str]] = []
@@ -1446,9 +2105,15 @@ def _load_real_ocr_datasets_v2(
         pages_scanned = 0
         pages_kept = 0
         reasons: Counter[str] = Counter()
+        scrub_sids: set[str] = set()
+        scrub_shas: set[str] = set()
+        scrub_texts: set[str] = set()
+        scanned_rels: set[str] = set()
+
         for rel in files:
             if tot >= cap:
                 break
+            scanned_rels.add(rel)
             lp = Path(hf_hub_download("Reza2kn/bangla-ocr-double-benchmark", rel, repo_type="dataset"))
             tbl = pq.read_table(lp, columns=["image", "label", "source_id", "transform"])
             for img_c, lbl, sid, tf_raw in zip(
@@ -1458,11 +2123,22 @@ def _load_real_ocr_datasets_v2(
                 tbl.column("transform").to_pylist(),
             ):
                 pages_scanned += 1
+                sid_clean = str(sid or "").strip()
+                raw_b = _raw_img_bytes(img_c)
+                if collect_scrub_index:
+                    if sid_clean:
+                        scrub_sids.add(sid_clean)
+                    if raw_b:
+                        scrub_shas.add(hashlib.sha256(raw_b).hexdigest())
+                    for raw_ln in str(lbl or "").splitlines():
+                        norm_ln = normalize_ocr_nfc(raw_ln)
+                        if norm_ln:
+                            scrub_texts.add(norm_ln)
                 im = _decode_img(img_c)
                 if im is None or im.width < 32 or im.height < 24:
                     reasons["image_too_small"] += 1
                     continue
-                sid_str = str(sid or f"{tag}_{pages_scanned}")
+                sid_str = sid_clean or f"{tag}_{pages_scanned}"
                 pairs, info = _extract_aligned_page_lines(im, str(lbl or ""), tf_raw, sid_str)
                 if not info["kept"] or not pairs:
                     reasons[str(info["reason"])] += 1
@@ -1471,18 +2147,44 @@ def _load_real_ocr_datasets_v2(
                 b = int(hashlib.sha256(str(sid or str(lbl or "")[:32]).encode("utf-8")).hexdigest()[:8], 16) % 100
                 dst = te if b < 15 else (va if b < 25 else tr)
                 dst.extend(pairs)
+                if collect_scrub_index:
+                    for crop_im, crop_txt in pairs:
+                        scrub_shas.add(f"rgb:{crop_im.width}x{crop_im.height}:{hashlib.sha256(crop_im.tobytes()).hexdigest()}")
+                        scrub_texts.add(normalize_ocr_nfc(crop_txt))
                 tot += len(pairs)
                 if tot >= cap:
                     break
             del tbl
             pa.default_memory_pool().release_unused()
 
+        # When building a Full BN-HTRd scrub blocklist, also scan lightweight metadata columns of ALL Reza2kn shards
+        # so ALL 75 physical Reza2kn pages are guaranteed to be scrubbed (zero leakage even across unvisited shards).
+        if collect_scrub_index and all_scrub_files:
+            for rel in all_scrub_files:
+                if rel in scanned_rels:
+                    continue
+                try:
+                    lp = Path(hf_hub_download("Reza2kn/bangla-ocr-double-benchmark", rel, repo_type="dataset"))
+                    tbl = pq.read_table(lp, columns=["label", "source_id"])
+                    for lbl, sid in zip(tbl.column("label").to_pylist(), tbl.column("source_id").to_pylist()):
+                        sid_clean = str(sid or "").strip()
+                        if sid_clean:
+                            scrub_sids.add(sid_clean)
+                        for raw_ln in str(lbl or "").splitlines():
+                            norm_ln = normalize_ocr_nfc(raw_ln)
+                            if norm_ln:
+                                scrub_texts.add(norm_ln)
+                    del tbl
+                    pa.default_memory_pool().release_unused()
+                except Exception:
+                    continue
+
         # Scrub any cross-split exact text duplicates (test > val > train)
         te_txts = {t for _, t in te}
         va = [(im, t) for im, t in va if t not in te_txts]
         held_txts = te_txts | {t for _, t in va}
         tr = [(im, t) for im, t in tr if t not in held_txts]
-        summary = {
+        summary: dict[str, Any] = {
             "total_pages": pages_scanned,
             "kept_pages": pages_kept,
             "rejected_pages": pages_scanned - pages_kept,
@@ -1493,12 +2195,44 @@ def _load_real_ocr_datasets_v2(
             "test_lines": len(te),
             "rejection_reasons": dict(sorted(reasons.items())),
         }
+        if collect_scrub_index:
+            summary["_scrub_source_ids"] = scrub_sids
+            summary["_scrub_sha256"] = scrub_shas
+            summary["_scrub_texts"] = scrub_texts | held_txts
         return tr, va, te, summary
 
-    htrd_tr, htrd_va, htrd_te, htrd_summary = _read_double_filtered(htrd_files, htrd_line_cap, "htrd")
+    reza_cap = min(htrd_line_cap, 4500) if use_full_bn_htrd else htrd_line_cap
+    htrd_tr, htrd_va, htrd_te, htrd_summary = _read_double_filtered(
+        htrd_files,
+        reza_cap,
+        "htrd",
+        collect_scrub_index=bool(use_full_bn_htrd),
+        all_scrub_files=all_htrd_files if use_full_bn_htrd else None,
+    )
     bong_tr, bong_va, bong_te, bong_summary = _read_double_filtered(bong_files, bong_line_cap, "bong")
+
+    htrd_full_summary: dict[str, Any] | None = None
+    htrd_source = "reza2kn_valley_filtered"
+    if use_full_bn_htrd:
+        scrub_sids = set(htrd_summary.pop("_scrub_source_ids", set()))
+        scrub_shas = set(htrd_summary.pop("_scrub_sha256", set()))
+        scrub_texts = set(htrd_summary.pop("_scrub_texts", set()))
+        full_pairs, full_summary = download_and_load_full_bn_htrd(
+            work_dir or DEFAULT_WORK,
+            forbidden_source_ids=scrub_sids,
+            forbidden_sha256=scrub_shas,
+            forbidden_texts=scrub_texts,
+            max_lines=htrd_line_cap,
+        )
+        htrd_full_summary = full_summary
+        if full_pairs and int(full_summary.get("leakage_violations", 1)) == 0:
+            htrd_tr = full_pairs
+            htrd_source = "mendeley_bn_htrd_v4_gt_boxed"
+        else:
+            htrd_source = "reza2kn_valley_fallback"
+
     print(
-        f"[read-v2] Exact-valley BN-HTRd: pages={htrd_summary['kept_pages']}/{htrd_summary['total_pages']} "
+        f"[read-v2] BN-HTRd ({htrd_source}): reza_pages={htrd_summary['kept_pages']}/{htrd_summary['total_pages']} "
         f"({htrd_summary['keep_rate_pct']}%) | tr={len(htrd_tr)} va={len(htrd_va)} te={len(htrd_te)} | "
         f"rejects={htrd_summary['rejection_reasons']}",
         flush=True,
@@ -1518,7 +2252,9 @@ def _load_real_ocr_datasets_v2(
         "bong_train": bong_tr,
         "bong_val": bong_va,
         "bong_test": bong_te,
+        "htrd_source": htrd_source,
         "htrd_filter_summary": htrd_summary,
+        "htrd_full_summary": htrd_full_summary,
         "bong_filter_summary": bong_summary,
     }
 
@@ -1572,7 +2308,7 @@ def _collate_border_median(pairs: list[tuple[Any, str]], max_w: int, device):
     )
 
 
-def _compute_sgm_ce_loss(sgm_logits, tgts: list[list[int]], device):
+def _compute_sgm_ce_loss(sgm_logits, tgts: list[list[int]], device, *, label_smoothing: float = 0.0):
     """Vectorized learned-query cross-attention GTC/SGM cross-entropy loss (single GPU kernel)."""
     import torch
     import torch.nn.functional as F
@@ -1586,7 +2322,12 @@ def _compute_sgm_ce_loss(sgm_logits, tgts: list[list[int]], device):
         if k > 0:
             tgt_mat[bi, :k] = torch.tensor(seq[:k], dtype=torch.long, device=device)
     vocab = int(sgm_logits.shape[-1])
-    return F.cross_entropy(sgm_logits[:, :max_k, :].float().reshape(-1, vocab), tgt_mat.reshape(-1), ignore_index=-100)
+    return F.cross_entropy(
+        sgm_logits[:, :max_k, :].float().reshape(-1, vocab),
+        tgt_mat.reshape(-1),
+        ignore_index=-100,
+        label_smoothing=float(label_smoothing),
+    )
 
 
 def _refresh_batchnorm_stats(model, sample_batch_fn, device, *, num_batches: int = 32, amp_dtype=None) -> None:

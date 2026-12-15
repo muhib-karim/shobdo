@@ -79,8 +79,18 @@ VERIFIED_PUBLIC_CORPORA: tuple[str, ...] = (
     "SUST-CSE-Speech/SUBAK.KO",
     "SPRINGLab/IndicTTS_Bengali",
     "bengaliAI/Ben-10",
+    "fsicoli/common_voice_17_0",
     "google/fleurs",
 )
+
+EAR_V20_REVISION = "v2.0"
+DEFAULT_SC_CTC_LAYERS: tuple[int, ...] = (5, 10)
+DEFAULT_SC_CTC_WEIGHT = 0.15
+DEFAULT_AUG_START_STEP = 2000
+DEFAULT_ACOUSTIC_AUG_PROB = 0.0
+DEFAULT_SWA_TAIL_K = 3
+DEFAULT_MAX_SEC = 12.0
+DEFAULT_MEL_STAT_SAMPLES = 3000
 
 DEFAULT_MAX_ONNX_BYTES = 25_000_000
 DEFAULT_MAX_ONNX_MB = 25.0
@@ -105,6 +115,7 @@ EAR_PRESETS: dict[str, dict[str, Any]] = {
     "exp_ear_007_a100": {
         "exp_id": "EXP-EAR-007",
         "preset": "exp_ear_007_a100",
+        "revision": EAR_REVISION,
         "steps": 28000,
         "batch_size": 32,
         "lr": 1.5e-3,
@@ -121,6 +132,80 @@ EAR_PRESETS: dict[str, dict[str, Any]] = {
             "Ear v1.3 A100/L4 RIR-free frontier (EXP-EAR-007): 100h clean-room scale (36 SUBAK shards) + "
             "28k steps bsz=32 lr=1.5e-3 rir_prob=0.0 spec_aug_start=1200 replay=5% EMA=0.999 + "
             "Early Blank-Collapse Watchdog (>=4500) + CompactBigramLM shallow fusion inside 105m"
+        ),
+    },
+    "exp_ear_008_a100": {
+        "exp_id": "EXP-EAR-008",
+        "preset": "exp_ear_008_a100",
+        "revision": "v1.4",
+        "steps": 42000,
+        "batch_size": 32,
+        "lr": 1.5e-3,
+        "min_lr": 7.5e-5,
+        "warmup_steps": 1000,
+        "rir_prob": 0.0,
+        "rir_start_step": 4000,
+        "spec_aug_start_step": 1200,
+        "aug_start_step": 2000,
+        "acoustic_aug_prob": 0.0,
+        "sc_ctc_layers": (5, 10),
+        "sc_ctc_weight": 0.15,
+        "swa_tail_k": 3,
+        "subak_shards": 47,
+        "subak_cap": 48000,
+        "indictts_cap": 12000,
+        "ben10_cap": 1500,
+        "common_voice_cap": 0,
+        "max_sec": 12.0,
+        "target_hours": 135.0,
+        "synth_replay_ratio": 0.05,
+        "ema_decay": 0.999,
+        "max_minutes": 175.0,
+        "collapse_watchdog_step": 4500,
+        "mel_stat_samples": 3000,
+        "balanced_bpe_vocab": False,
+        "description": (
+            "Ear v1.4 A100/L4 full-SUBAK frontier (EXP-EAR-008): 47/47 SUBAK shards + IndicTTS + Ben-10 + "
+            "5% Voice replay, 42k steps bsz=32 lr=1.5e-3 rir_prob=0.0 EMA=0.999 inside 175m"
+        ),
+    },
+    "exp_ear_010_h100": {
+        "exp_id": "EXP-EAR-010",
+        "preset": "exp_ear_010_h100",
+        "revision": EAR_V20_REVISION,
+        "steps": 80000,
+        "batch_size": 64,
+        "lr": 2.0e-3,
+        "min_lr": 5.0e-5,
+        "warmup_steps": 2000,
+        "rir_prob": 0.0,
+        "rir_start_step": 4000,
+        "spec_aug_start_step": 1500,
+        "aug_start_step": 2000,
+        "acoustic_aug_prob": 0.65,
+        "sc_ctc_layers": (4, 8, 12),
+        "sc_ctc_weight": 0.30,
+        "swa_tail_k": 8,
+        "subak_shards": 47,
+        "subak_cap": 0,
+        "indictts_cap": 20000,
+        "ben10_cap": 15000,
+        "common_voice_cap": 45000,
+        "max_sec": 20.0,
+        "target_hours": 0.0,
+        "synth_replay_ratio": 0.05,
+        "ema_decay": 0.9995,
+        "max_minutes": 175.0,
+        "collapse_watchdog_step": 4500,
+        "mel_stat_samples": 3000,
+        "balanced_bpe_vocab": True,
+        "cold_start": True,
+        "description": (
+            "Ear v2.0 H100/A100 frontier (EXP-EAR-010): ALL 47 SUBAK shards (max_sec=20s, uncapped ~175h) + "
+            "IndicTTS + ALL Ben-10 folder_1+2 (<=15k CC0) + CommonVoice 17.0 bn (<=45k CC0 crowd-mic), "
+            "stratified 3000-clip mel stats, cold-start balanced BPE-1024, bsz=64 bf16 80k steps "
+            "lr=2.0e-3->5e-5 cosine (warmup=2000), EMA=0.9995, top-8 tail SWA, SC-CTC (4,8,12)@0.30, "
+            "VTLP+micEQ+gain+colored-noise (aug_start=2000, rir_prob=0.0), spec_aug_start=1500, 175m"
         ),
     },
 }
@@ -475,6 +560,106 @@ def compute_ctc_confidence_histogram(
     }
 
 
+def parse_sc_ctc_layers(raw: str | Sequence[int] | None, *, num_layers: int = 14) -> tuple[int, ...]:
+    """Parse and validate intermediate SC-CTC layer depths (e.g. `(4, 8, 12)` or `'4,8,12'`)."""
+    if raw is None:
+        return DEFAULT_SC_CTC_LAYERS
+    if isinstance(raw, str):
+        parts = [p.strip() for p in raw.split(",") if p.strip()]
+        layers = tuple(int(p) for p in parts)
+    else:
+        layers = tuple(int(x) for x in raw)
+    if not layers or any(i < 1 or i >= num_layers for i in layers):
+        raise ValueError(f"Invalid sc_ctc_layers={layers!r}; must be non-empty ints in 1..{num_layers - 1}")
+    return tuple(sorted(set(layers)))
+
+
+def compute_cosine_lr(
+    step: int,
+    total_steps: int,
+    *,
+    peak_lr: float,
+    min_lr: float,
+    warmup_steps: int,
+) -> float:
+    """Linear warmup followed by cosine decay from `peak_lr` down to `min_lr`."""
+    st = max(0, int(step))
+    tot = max(1, int(total_steps))
+    wu = max(1, int(warmup_steps))
+    lo = max(0.0, min(float(peak_lr), float(min_lr)))
+    if st < wu:
+        return float(peak_lr) * ((st + 1) / float(wu))
+    if st >= tot:
+        return lo
+    progress = (st - wu) / float(max(tot - wu, 1))
+    return lo + (float(peak_lr) - lo) * 0.5 * (1.0 + math.cos(math.pi * progress))
+
+
+def compute_swa_tail_steps(total_steps: int, swa_tail_k: int = DEFAULT_SWA_TAIL_K) -> list[int]:
+    """Return sorted tail checkpoint steps for SWA (3 legacy points, or K evenly spaced across final 20%)."""
+    tot = max(1, int(total_steps))
+    k = max(1, int(swa_tail_k))
+    if k == 1:
+        return [tot]
+    if k == 3:
+        return sorted({max(1, int(tot * 0.85)), max(1, int(tot * 0.93)), tot})
+    start = max(1, int(round(tot * 0.80)))
+    if tot <= start:
+        return [tot]
+    steps_set = {
+        max(1, min(tot, int(round(start + (tot - start) * i / float(k - 1)))))
+        for i in range(k)
+    }
+    return sorted(steps_set)
+
+
+def build_balanced_bpe_corpus_texts(
+    items: Sequence[Mapping[str, Any]],
+    *,
+    max_per_source: int = 50000,
+    max_repeat: int = 4,
+    replay_max_share: float = 0.10,
+    seed: int = 20261215,
+) -> tuple[list[str], dict[str, Any]]:
+    """Build balanced multi-domain transcript list for cold-start BPE-1024 vocab training."""
+    grouped: dict[str, list[str]] = {}
+    for it in items:
+        txt = normalize_transcript_nfc(str(it.get("text") or ""))
+        if not txt:
+            continue
+        src = str(it.get("source") or "unknown").strip().lower()
+        key = "voice_replay" if src.startswith("voice_v2_replay") else (src or "unknown")
+        grouped.setdefault(key, []).append(txt)
+
+    real_keys = sorted(k for k in grouped if k != "voice_replay")
+    rng = random.Random(seed)
+    out: list[str] = []
+    counts: dict[str, int] = {}
+    if real_keys:
+        target = min(int(max_per_source), max(len(grouped[k]) for k in real_keys))
+        for k in real_keys:
+            pool = list(grouped[k])
+            rng.shuffle(pool)
+            n = len(pool)
+            want = min(target, n * max(1, int(max_repeat)))
+            if want <= n:
+                chosen = pool[:want]
+            else:
+                chosen = (pool * ((want // n) + 1))[:want]
+            counts[k] = len(chosen)
+            out.extend(chosen)
+
+    replay_pool = grouped.get("voice_replay") or []
+    if replay_pool:
+        rng.shuffle(replay_pool)
+        cap_rep = int(round(len(out) * float(replay_max_share) / max(1.0 - float(replay_max_share), 0.1))) if out else len(replay_pool)
+        chosen_rep = replay_pool[: max(1, min(len(replay_pool), cap_rep))]
+        counts["voice_replay"] = len(chosen_rep)
+        out.extend(chosen_rep)
+    rng.shuffle(out)
+    return out, {"total_lines": len(out), "per_source": counts}
+
+
 def build_ear_v13_plan(
     *,
     gpu_name: str = "Tesla T4",
@@ -483,11 +668,25 @@ def build_ear_v13_plan(
     steps: int | None = None,
     batch_size: int | None = None,
     lr: float | None = None,
+    min_lr: float | None = None,
+    warmup_steps: int | None = None,
     rir_prob: float | None = None,
     rir_start_step: int | None = None,
     spec_aug_start_step: int | None = None,
+    aug_start_step: int | None = None,
+    acoustic_aug_prob: float | None = None,
+    sc_ctc_layers: str | Sequence[int] | None = None,
+    sc_ctc_weight: float | None = None,
+    swa_tail_k: int | None = None,
     subak_shards: int | None = None,
+    subak_cap: int | None = None,
+    indictts_cap: int | None = None,
+    ben10_cap: int | None = None,
+    common_voice_cap: int | None = None,
+    max_sec: float | None = None,
     target_hours: float | None = None,
+    mel_stat_samples: int | None = None,
+    balanced_bpe_vocab: bool | None = None,
     max_minutes: float | None = None,
     collapse_watchdog_step: int | None = None,
     ema_decay: float | None = None,
@@ -497,7 +696,7 @@ def build_ear_v13_plan(
     synth_replay_ratio: float | None = None,
     voice_onnx_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Build deterministic Ear v1.3 training, LM, SpecAugment v2, watchdog, and promotion-gate plan."""
+    """Build deterministic Ear v1.3/v1.4/v2.0 training, LM, SpecAugment v2, watchdog, and promotion-gate plan."""
     preset_cfg: dict[str, Any] = {}
     if preset is not None and str(preset).strip():
         pkey = str(preset).strip()
@@ -506,32 +705,55 @@ def build_ear_v13_plan(
         preset_cfg = dict(EAR_PRESETS[pkey])
 
     resolved_exp_id = str(exp_id).strip() if (exp_id is not None and str(exp_id).strip()) else str(preset_cfg.get("exp_id", EXPERIMENT_ID))
+    resolved_revision = str(preset_cfg.get("revision", EAR_REVISION))
     resolved_steps = int(steps if (steps is not None and steps > 0) else preset_cfg.get("steps", 22000))
     resolved_bsz = int(batch_size if (batch_size is not None and batch_size > 0) else preset_cfg.get("batch_size", 16))
     resolved_lr = float(lr if lr is not None else preset_cfg.get("lr", DEFAULT_LR))
+    resolved_min_lr = float(min_lr if min_lr is not None else preset_cfg.get("min_lr", round(resolved_lr * 0.05, 8)))
+    resolved_warmup = int(warmup_steps if warmup_steps is not None else preset_cfg.get("warmup_steps", max(200, min(1000, resolved_steps // 10))))
     resolved_rir_prob = float(rir_prob if rir_prob is not None else preset_cfg.get("rir_prob", DEFAULT_RIR_PROB))
     resolved_rir_start = int(rir_start_step if rir_start_step is not None else preset_cfg.get("rir_start_step", DEFAULT_RIR_START_STEP))
     resolved_spec_start = int(spec_aug_start_step if spec_aug_start_step is not None else preset_cfg.get("spec_aug_start_step", DEFAULT_SPEC_AUG_START_STEP))
+    resolved_aug_start = int(aug_start_step if aug_start_step is not None else preset_cfg.get("aug_start_step", DEFAULT_AUG_START_STEP))
+    resolved_aug_prob = float(acoustic_aug_prob if acoustic_aug_prob is not None else preset_cfg.get("acoustic_aug_prob", DEFAULT_ACOUSTIC_AUG_PROB))
+    resolved_sc_layers = parse_sc_ctc_layers(sc_ctc_layers if sc_ctc_layers is not None else preset_cfg.get("sc_ctc_layers", DEFAULT_SC_CTC_LAYERS))
+    resolved_sc_weight = float(sc_ctc_weight if sc_ctc_weight is not None else preset_cfg.get("sc_ctc_weight", DEFAULT_SC_CTC_WEIGHT))
+    resolved_swa_k = int(swa_tail_k if swa_tail_k is not None else preset_cfg.get("swa_tail_k", DEFAULT_SWA_TAIL_K))
     resolved_shards = int(subak_shards if subak_shards is not None else preset_cfg.get("subak_shards", 36))
+    resolved_subak_cap = int(subak_cap if subak_cap is not None else preset_cfg.get("subak_cap", 48000))
+    resolved_ind_cap = int(indictts_cap if indictts_cap is not None else preset_cfg.get("indictts_cap", 12000))
+    resolved_ben10_cap = int(ben10_cap if ben10_cap is not None else preset_cfg.get("ben10_cap", 1500))
+    resolved_cv_cap = int(common_voice_cap if common_voice_cap is not None else preset_cfg.get("common_voice_cap", 0))
+    resolved_max_sec = float(max_sec if max_sec is not None else preset_cfg.get("max_sec", DEFAULT_MAX_SEC))
     resolved_hours = float(target_hours if target_hours is not None else preset_cfg.get("target_hours", 120.0))
+    resolved_stat_n = int(mel_stat_samples if mel_stat_samples is not None else preset_cfg.get("mel_stat_samples", DEFAULT_MEL_STAT_SAMPLES))
+    resolved_bal_bpe = bool(balanced_bpe_vocab if balanced_bpe_vocab is not None else preset_cfg.get("balanced_bpe_vocab", False))
     resolved_max_mins = float(max_minutes if max_minutes is not None else preset_cfg.get("max_minutes", 115.0))
     resolved_watchdog_step = int(collapse_watchdog_step if collapse_watchdog_step is not None else preset_cfg.get("collapse_watchdog_step", DEFAULT_COLLAPSE_WATCHDOG_STEP))
     resolved_ema = float(ema_decay if ema_decay is not None else preset_cfg.get("ema_decay", DEFAULT_EMA_DECAY))
     resolved_replay = float(synth_replay_ratio if synth_replay_ratio is not None else preset_cfg.get("synth_replay_ratio", DEFAULT_SYNTH_REPLAY_RATIO))
 
-    cfg = EarConfig()
+    cfg = EarConfig(sc_ctc_layers=resolved_sc_layers)
     voice_found = discover_voice_v2_lite_onnx(voice_onnx_path)
+    bf16_gpu = any(tag in str(gpu_name) for tag in ("H100", "A100", "L4", "H200", "B200"))
     return {
         "experiment_id": resolved_exp_id,
         "preset": preset_cfg.get("preset"),
         "family": "ear_v1",
-        "revision": EAR_REVISION,
+        "revision": resolved_revision,
         "track": TRACK,
         "gpu": gpu_name,
         "corpora": list(VERIFIED_PUBLIC_CORPORA),
         "data_scale": {
             "subak_shards": resolved_shards,
+            "subak_cap": resolved_subak_cap,
+            "indictts_cap": resolved_ind_cap,
+            "ben10_cap": resolved_ben10_cap,
+            "common_voice_cap": resolved_cv_cap,
+            "max_sec": resolved_max_sec,
             "target_hours": resolved_hours,
+            "mel_stat_samples": resolved_stat_n,
+            "balanced_bpe_vocab": resolved_bal_bpe,
         },
         "architecture": {
             "model": "ShobdoEarFC22",
@@ -541,16 +763,28 @@ def build_ear_v13_plan(
             "d_ff": cfg.d_ff,
             "vocab_size": cfg.vocab_size,
             "chunk_mel_frames": cfg.chunk_mel_frames,
+            "sc_ctc_layers": list(resolved_sc_layers),
+            "sc_ctc_weight": resolved_sc_weight,
             "cache_ram_mb": round(cfg.cache_ram_bytes(dtype_bytes=2) / 1e6, 2),
         },
         "training": {
+            "precision": "bf16" if bf16_gpu else "fp16",
+            "cold_start": bool(preset_cfg.get("cold_start", False)),
             "steps": resolved_steps,
             "batch_size": resolved_bsz,
             "lr": resolved_lr,
+            "min_lr": resolved_min_lr,
+            "warmup_steps": resolved_warmup,
             "ema_decay": resolved_ema,
+            "swa_tail_k": resolved_swa_k,
+            "swa_tail_steps": compute_swa_tail_steps(resolved_steps, resolved_swa_k),
             "rir_prob": resolved_rir_prob,
             "rir_start_step": resolved_rir_start,
             "spec_aug_start_step": resolved_spec_start,
+            "aug_start_step": resolved_aug_start,
+            "acoustic_aug_prob": resolved_aug_prob,
+            "sc_ctc_layers": list(resolved_sc_layers),
+            "sc_ctc_weight": resolved_sc_weight,
             "max_minutes": resolved_max_mins,
             "collapse_watchdog": {
                 "enabled": resolved_watchdog_step > 0,
@@ -730,8 +964,13 @@ def decide_ear_v13_experiment(
         "onnx_mb": round(float(gate_res["metrics"]["size_mb"] or 0.0), 2),
         "status": status,
         "description": (
-            "Ear v1.3 ShobdoEar-FC22 + de-leaked CompactBigramLM (<300KB) shallow fusion + "
-            "SpecAugment v2 (adaptive masks, 0.9/1.0/1.1 speed, RIR/SNR, EMA 0.999) + optional Voice v2.0 8% replay"
+            "Ear v2.0 ShobdoEar-FC22 (ALL 47 SUBAK max_sec=20s + IndicTTS + Ben-10 f1+f2 + CommonVoice 17.0 bn CC0, "
+            "stratified 3k mel stats, balanced BPE-1024, SC-CTC (4,8,12)@0.30, VTLP+micEQ+noise, EMA 0.9995, top-8 SWA)"
+            if str(report.get("revision") or "") == EAR_V20_REVISION
+            else (
+                "Ear v1.3 ShobdoEar-FC22 + de-leaked CompactBigramLM (<300KB) shallow fusion + "
+                "SpecAugment v2 (adaptive masks, 0.9/1.0/1.1 speed, RIR/SNR, EMA 0.999) + optional Voice v2.0 8% replay"
+            )
         ),
     }
     return {
@@ -754,18 +993,33 @@ def run_dry_run_self_checks(
     """Zero-GPU / zero-network verification of provenance, LM shallow fusion, SpecAugment v2, watchdog, histograms & gates."""
     prov = verify_ear_v13_provenance()
     if args is not None:
+        default_gpu = "NVIDIA H100 80GB HBM3" if getattr(args, "preset", None) == "exp_ear_010_h100" else "NVIDIA A100-SXM4-40GB"
         plan = build_ear_v13_plan(
-            gpu_name=getattr(args, "gpu_name", "NVIDIA A100-SXM4-40GB") or "NVIDIA A100-SXM4-40GB",
+            gpu_name=getattr(args, "gpu_name", None) or default_gpu,
             preset=getattr(args, "preset", None),
             exp_id=getattr(args, "exp_id", None),
             steps=getattr(args, "steps", None),
             batch_size=getattr(args, "batch_size", None),
             lr=getattr(args, "lr", None),
+            min_lr=getattr(args, "min_lr", None),
+            warmup_steps=getattr(args, "warmup_steps", None),
             rir_prob=getattr(args, "rir_prob", None),
             rir_start_step=getattr(args, "rir_start_step", None),
             spec_aug_start_step=getattr(args, "spec_aug_start_step", None),
+            aug_start_step=getattr(args, "aug_start_step", None),
+            acoustic_aug_prob=getattr(args, "acoustic_aug_prob", None),
+            sc_ctc_layers=getattr(args, "sc_ctc_layers", None),
+            sc_ctc_weight=getattr(args, "sc_ctc_weight", None),
+            swa_tail_k=getattr(args, "swa_tail_k", None),
             subak_shards=getattr(args, "subak_shards", None),
+            subak_cap=getattr(args, "subak_cap", None),
+            indictts_cap=getattr(args, "indictts_cap", None),
+            ben10_cap=getattr(args, "ben10_cap", None),
+            common_voice_cap=getattr(args, "common_voice_cap", None),
+            max_sec=getattr(args, "max_sec", None),
             target_hours=getattr(args, "target_hours", None),
+            mel_stat_samples=getattr(args, "mel_stat_samples", None),
+            balanced_bpe_vocab=getattr(args, "balanced_bpe_vocab", None),
             max_minutes=getattr(args, "max_minutes", None),
             collapse_watchdog_step=getattr(args, "collapse_watchdog_step", None),
             ema_decay=getattr(args, "ema_decay", None),
@@ -847,11 +1101,49 @@ def run_dry_run_self_checks(
     wd_healthy.observe(6000, 42.5)
     wd_healthy.observe(7500, 98.5)
 
+    # 2c. Ear v2.0 stratified mel stats, balanced BPE corpus, cosine schedule & multi-corpus parser self-check
+    from scripts.autoresearch_ear_scale import (
+        compute_stratified_mel_stats,
+        parse_ben10_csv_rows,
+        parse_common_voice_tsv_stream,
+        sort_cv_other_tars,
+    )
+
+    synth_pool = [
+        {"mel": [[float(i % 4), float((i % 4) + 1)]] * 4, "text": f"সুবাক বাক্য {i}", "source": "subakko"}
+        for i in range(40)
+    ] + [
+        {"mel": [[1.0, 2.0]] * 4, "text": f"ইন্ডিক বাক্য {i}", "source": "indictts"}
+        for i in range(10)
+    ] + [
+        {"mel": [[2.0, 3.0]] * 4, "text": f"বেনটেন বাক্য {i}", "source": "ben10"}
+        for i in range(10)
+    ] + [
+        {"mel": [[3.0, 4.0]] * 4, "text": f"কমনভয়েস বাক্য {i}", "source": "common_voice"}
+        for i in range(20)
+    ]
+    _, _, strat_summary = compute_stratified_mel_stats(synth_pool, total_n=40)
+    _, bpe_summary = build_balanced_bpe_corpus_texts(synth_pool, max_per_source=40)
+    tr_plan = plan["training"]
+    lr_start = compute_cosine_lr(0, tr_plan["steps"], peak_lr=tr_plan["lr"], min_lr=tr_plan["min_lr"], warmup_steps=tr_plan["warmup_steps"])
+    lr_peak = compute_cosine_lr(tr_plan["warmup_steps"] - 1, tr_plan["steps"], peak_lr=tr_plan["lr"], min_lr=tr_plan["min_lr"], warmup_steps=tr_plan["warmup_steps"])
+    lr_end = compute_cosine_lr(tr_plan["steps"], tr_plan["steps"], peak_lr=tr_plan["lr"], min_lr=tr_plan["min_lr"], warmup_steps=tr_plan["warmup_steps"])
+    b10_ok = len(parse_ben10_csv_rows(
+        ["file_name,transcripts,district\na.wav,<> বাংলা বাক্য এক,barishal\n", "file_name,transcripts,district\nb.wav,বাংলা বাক্য দুই,sylhet\n"],
+        {"a.wav": "train/folder_1/a.wav", "b.wav": "train/folder_2/b.wav"},
+    )) == 2
+    cv_ok = len(parse_common_voice_tsv_stream(
+        ["path\tsentence\tup_votes\tdown_votes", "c1.mp3\tবাংলা কথা ভালো\t2\t0", "c2.mp3\tখারাপ ক্লিপ\t0\t1"],
+        excluded_paths=set(), excluded_sentences=set(), min_up_votes=1, max_down_votes=0,
+    )) == 1 and sort_cv_other_tars(["audio/bn/other/bn_other_10.tar", "audio/bn/other/bn_other_2.tar"]) == [
+        "audio/bn/other/bn_other_2.tar", "audio/bn/other/bn_other_10.tar"
+    ]
+
     return sanitize_json_value({
         "mode": "dry_run",
         "experiment_id": plan["experiment_id"],
         "preset": plan.get("preset"),
-        "revision": EAR_REVISION,
+        "revision": plan["revision"],
         "provenance": prov,
         "plan": plan,
         "lm_self_check": {
@@ -866,7 +1158,19 @@ def run_dry_run_self_checks(
             "replay_count_for_1000_real": replay_n,
             "rir_prob": plan["training"]["rir_prob"],
             "spec_aug_start_step": plan["training"]["spec_aug_start_step"],
+            "aug_start_step": plan["training"]["aug_start_step"],
+            "acoustic_aug_prob": plan["training"]["acoustic_aug_prob"],
             "voice_v2_onnx_found": discover_voice_v2_lite_onnx() is not None,
+        },
+        "ear_v20_self_check": {
+            "stratified_mel_stats": strat_summary,
+            "balanced_bpe_vocab": bpe_summary,
+            "cosine_lr": {"step0": round(lr_start, 8), "warmup_peak": round(lr_peak, 8), "end": round(lr_end, 8)},
+            "sc_ctc_layers": plan["architecture"]["sc_ctc_layers"],
+            "sc_ctc_weight": plan["architecture"]["sc_ctc_weight"],
+            "swa_tail_k": plan["training"]["swa_tail_k"],
+            "swa_tail_steps": plan["training"]["swa_tail_steps"],
+            "ben10_and_cv17_parsers_ok": bool(b10_ok and cv_ok),
         },
         "watchdog_self_check": {
             "before_start_step_triggered": wd_early["triggered"],
@@ -1078,6 +1382,8 @@ def train_ear_fc22_v13(
     steps: int = 22000,
     batch_size: int = 16,
     lr: float = DEFAULT_LR,
+    min_lr: float | None = None,
+    warmup_steps: int | None = None,
     seed: int = 20261208,
     device: str = "cuda",
     max_minutes: float = 115.0,
@@ -1086,19 +1392,24 @@ def train_ear_fc22_v13(
     rir_prob: float = DEFAULT_RIR_PROB,
     rir_start_step: int = DEFAULT_RIR_START_STEP,
     spec_aug_start_step: int = DEFAULT_SPEC_AUG_START_STEP,
+    aug_start_step: int = DEFAULT_AUG_START_STEP,
+    acoustic_aug_prob: float = DEFAULT_ACOUSTIC_AUG_PROB,
+    sc_ctc_weight: float = DEFAULT_SC_CTC_WEIGHT,
+    swa_tail_k: int = DEFAULT_SWA_TAIL_K,
     collapse_watchdog_step: int = DEFAULT_COLLAPSE_WATCHDOG_STEP,
     collapse_watchdog_cer_pct: float = DEFAULT_COLLAPSE_WATCHDOG_CER_PCT,
     collapse_watchdog_patience: int = DEFAULT_COLLAPSE_WATCHDOG_PATIENCE,
 ) -> tuple[Any, dict[str, Any]]:
-    """Train ShobdoEarFC22 with RIR-free default, delayed SpecAugment v2, discrete SpeedPerturb, SNR, EMA 0.999, and Early Blank-Collapse Watchdog."""
+    """Train ShobdoEarFC22 with RIR-free default, VTLP/mic-EQ/colored-noise aug, SC-CTC, cosine LR, EMA, top-K SWA, and Watchdog."""
     import torch
-    from shobdo_ear.distill import compute_ear_kd_loss
     from shobdo_ear.model import ShobdoEarFC22
     from shobdo_ear.train import (
         ModelEMA,
         _atomic_save,
         _load_init_checkpoint,
         add_gaussian_snr_jitter,
+        apply_acoustic_robustness_mel,
+        compute_sc_ctc_loss,
         evaluate_ear_samples,
         speed_perturb_mel,
     )
@@ -1127,9 +1438,12 @@ def train_ear_fc22_v13(
     buckets = [order[i : i + batch_size] for i in range(0, len(order), batch_size) if len(order[i : i + batch_size]) >= 2]
     t0 = time.time()
     deadline = t0 + max_minutes * 60.0 if max_minutes > 0 else math.inf
-    warmup = max(200, min(1000, steps // 10))
-    tail_steps = {int(steps * 0.85), int(steps * 0.93), steps}
+    warmup = int(warmup_steps) if warmup_steps is not None else max(200, min(1000, steps // 10))
+    resolved_min_lr = float(min_lr) if min_lr is not None else (0.05 * float(lr))
+    resolved_swa_k = max(1, int(swa_tail_k))
+    tail_steps = set(compute_swa_tail_steps(steps, resolved_swa_k))
     tail_paths: list[Path] = []
+    top_k_tails: list[tuple[float, int, Path]] = []
     losses: list[float] = []
     best_wer = 1e9
     best_source = "live"
@@ -1184,6 +1498,8 @@ def train_ear_fc22_v13(
 
             if rir_prob > 0.0 and step >= rir_start_step:
                 mel_t = apply_synthetic_rir_mel_torch(mel_t, rng, valid_lens=valid_lens, prob=rir_prob, renormalize=True)
+            if acoustic_aug_prob > 0.0 and step >= aug_start_step:
+                mel_t = apply_acoustic_robustness_mel(mel_t, rng, valid_lens=valid_lens, prob=acoustic_aug_prob)
             mel_t = add_gaussian_snr_jitter(mel_t, rng, sigma_min=0.01, sigma_max=0.07, valid_lens=valid_lens)
             if step >= spec_aug_start_step:
                 mel_t = apply_spec_augment_v2_torch(mel_t, rng, valid_lens=valid_lens)
@@ -1191,12 +1507,13 @@ def train_ear_fc22_v13(
             tgt_t = torch.tensor(tgts, dtype=torch.long, device=dev)
             in_t = torch.tensor(in_lens, dtype=torch.long, device=dev)
             tl_t = torch.tensor(tgt_lens, dtype=torch.long, device=dev)
-            sc = ((step + 1) / warmup) if step < warmup else (0.05 + 0.95 * 0.5 * (1.0 + math.cos(math.pi * (step - warmup) / max(steps - warmup, 1))))
-            opt.param_groups[0]["lr"] = lr * sc
+            opt.param_groups[0]["lr"] = compute_cosine_lr(
+                step, steps, peak_lr=lr, min_lr=resolved_min_lr, warmup_steps=warmup
+            )
             opt.zero_grad(set_to_none=True)
             with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=amp_dtype is not None):
                 lp, inter = model(mel_t, return_inter=True)
-                loss = compute_ear_kd_loss(lp.float(), [x.float() for x in inter], tgt_t, in_t, tl_t)
+                loss = compute_sc_ctc_loss(lp.float(), [x.float() for x in inter], tgt_t, in_t, tl_t, sc_ctc_weight=sc_ctc_weight)
             loss_val = float(loss.item())
             if not math.isfinite(loss_val):
                 bad_streak += 1
@@ -1239,10 +1556,21 @@ def train_ear_fc22_v13(
                 if ema is not None:
                     ema.copy_to(model)
                 v_res = evaluate_ear_samples(model, val_samples[:160], pieces, dev)
-                if v_res["wer_pct"] < best_wer:
-                    best_wer = v_res["wer_pct"]
+                cur_wer = float(v_res["wer_pct"])
+                if cur_wer < best_wer:
+                    best_wer = cur_wer
                     best_source = "ema" if ema is not None else "live"
                     _atomic_save({"config": cfg.to_dict(), "step": step, "val_wer": best_wer, "model": {k: v.cpu() for k, v in model.state_dict().items()}}, out_dir / "best.pt")
+                if resolved_swa_k > 3 and cur_wer < 95.0:
+                    qualifies = len(top_k_tails) < resolved_swa_k or cur_wer < max(x[0] for x in top_k_tails)
+                    if qualifies:
+                        tk_path = swa_dir / f"topk_{step:06d}.pt"
+                        _atomic_save({"step": step, "val_wer": cur_wer, "model": {k: v.cpu() for k, v in model.state_dict().items()}}, tk_path)
+                        top_k_tails.append((cur_wer, step, tk_path))
+                        top_k_tails.sort(key=lambda x: (x[0], -x[1]))
+                        while len(top_k_tails) > resolved_swa_k:
+                            _, _, evicted = top_k_tails.pop()
+                            evicted.unlink(missing_ok=True)
                 if live_sd is not None:
                     model.load_state_dict(live_sd)
                 print(f"[ear-v13 eval] step={step}/{steps} val_cer={v_res['cer_pct']}% val_wer={v_res['wer_pct']}% best_wer={best_wer:.2f}% ({best_source})", flush=True)
@@ -1261,18 +1589,21 @@ def train_ear_fc22_v13(
                 model.train()
 
     candidates: list[tuple[str, dict]] = []
+    swa_used_count = 0
     if not watchdog.triggered:
         ema_sd = ema.state_dict(model.state_dict()) if ema is not None else None
         if ema_sd is not None:
             candidates.append(("ema_final", ema_sd))
-        if len(tail_paths) >= 2:
-            loaded = [torch.load(tp, map_location="cpu", weights_only=True)["model"] for tp in tail_paths]
+        swa_sources = [p for _, _, p in top_k_tails if p.is_file()] if len(top_k_tails) >= 2 else [p for p in tail_paths if p.is_file()]
+        if len(swa_sources) >= 2:
+            loaded = [torch.load(tp, map_location="cpu", weights_only=True)["model"] for tp in swa_sources]
+            swa_used_count = len(loaded)
             w = 1.0 / len(loaded)
             soup = {k: sum(w * ck[k].float() for ck in loaded).to(loaded[0][k].dtype) for k in loaded[0]}
-            candidates.append(("swa_soup", soup))
+            candidates.append((f"swa_top{swa_used_count}", soup))
             if ema_sd is not None:
                 blend = {k: (0.5 * ema_sd[k].float() + 0.5 * soup[k].float()).to(soup[k].dtype) for k in soup}
-                candidates.append(("ema_swa_blend", blend))
+                candidates.append((f"ema_swa_top{swa_used_count}_blend", blend))
         for cname, csd in candidates:
             model.load_state_dict(csd)
             vc = evaluate_ear_samples(model.to(dev), val_samples[:160], pieces, dev)
@@ -1289,9 +1620,18 @@ def train_ear_fc22_v13(
         "best_val_wer_pct": round(best_wer, 2),
         "best_source": best_source,
         "ema_decay": float(ema_decay) if ema is not None else 0.0,
+        "lr": float(lr),
+        "min_lr": float(resolved_min_lr),
+        "warmup_steps": int(warmup),
+        "sc_ctc_layers": list(cfg.sc_ctc_layers),
+        "sc_ctc_weight": float(sc_ctc_weight),
+        "swa_tail_k": int(resolved_swa_k),
+        "swa_used_count": int(swa_used_count),
         "rir_prob": float(rir_prob),
         "rir_start_step": int(rir_start_step),
         "spec_aug_start_step": int(spec_aug_start_step),
+        "aug_start_step": int(aug_start_step),
+        "acoustic_aug_prob": float(acoustic_aug_prob),
         "collapse_watchdog": watchdog.summary(),
         "spec_augment_v2": spec_augment_v2_config(
             rir_prob=rir_prob,
@@ -1447,16 +1787,27 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--results-tsv", type=Path, default=DEFAULT_TSV)
     p.add_argument("--record-ledger", action="store_true")
     p.add_argument("--subak-shards", type=int, default=None)
-    p.add_argument("--subak-cap", type=int, default=48000)
-    p.add_argument("--indictts-cap", type=int, default=12000)
-    p.add_argument("--ben10-cap", type=int, default=1500)
-    p.add_argument("--target-hours", type=float, default=None)
+    p.add_argument("--subak-cap", type=int, default=None, help="0 = uncapped utterances (default 48000 for v1.3, 0 for v2.0)")
+    p.add_argument("--indictts-cap", type=int, default=None)
+    p.add_argument("--ben10-cap", type=int, default=None)
+    p.add_argument("--common-voice-cap", type=int, default=None, help="fsicoli/common_voice_17_0 CC0 Bengali clip cap (0=off, 45000 in v2.0)")
+    p.add_argument("--max-sec", type=float, default=None, help="Max utterance duration in seconds (12.0 default, 20.0 in v2.0)")
+    p.add_argument("--target-hours", type=float, default=None, help="0 = uncapped hours")
+    p.add_argument("--mel-stat-samples", type=int, default=None, help="Stratified clip count for mel_mean/mel_inv_std (default 3000)")
+    p.add_argument("--balanced-bpe-vocab", action="store_true", default=None, help="Balance multi-domain transcripts for cold-start BPE-1024")
     p.add_argument("--steps", type=int, default=None, help="0 or unset = auto (28000 on A100/L4, 20000 on T4)")
     p.add_argument("--batch-size", type=int, default=None, help="0 or unset = auto (28 on A100/L4, 16 on T4)")
     p.add_argument("--lr", type=float, default=None, help=f"AdamW peak LR (default {DEFAULT_LR})")
+    p.add_argument("--min-lr", type=float, default=None, help="Cosine final min LR (default 5% of peak LR; 5e-5 in v2.0)")
+    p.add_argument("--warmup-steps", type=int, default=None, help="Linear LR warmup steps (default auto; 2000 in v2.0)")
     p.add_argument("--rir-prob", type=float, default=None, help=f"Optional synthetic mel RIR probability (default {DEFAULT_RIR_PROB}; disabled unless >0 and step>=rir-start-step)")
     p.add_argument("--rir-start-step", type=int, default=None, help=f"Step gate before optional RIR activates (default {DEFAULT_RIR_START_STEP})")
     p.add_argument("--spec-aug-start-step", type=int, default=None, help=f"Step gate before SpecAugment v2 activates (default {DEFAULT_SPEC_AUG_START_STEP})")
+    p.add_argument("--aug-start-step", type=int, default=None, help=f"Step gate before VTLP/mic-EQ/colored-noise aug activates (default {DEFAULT_AUG_START_STEP})")
+    p.add_argument("--acoustic-aug-prob", type=float, default=None, help="Probability of VTLP+micEQ+gain+colored-noise aug after aug-start-step (0.0 default, 0.65 in v2.0)")
+    p.add_argument("--sc-ctc-layers", type=str, default=None, help="Comma-separated SC-CTC depths (default '5,10'; '4,8,12' in v2.0)")
+    p.add_argument("--sc-ctc-weight", type=float, default=None, help=f"SC-CTC auxiliary loss weight (default {DEFAULT_SC_CTC_WEIGHT}; 0.30 in v2.0)")
+    p.add_argument("--swa-tail-k", type=int, default=None, help=f"Top-K tail SWA checkpoints (default {DEFAULT_SWA_TAIL_K}; 8 in v2.0)")
     p.add_argument("--collapse-watchdog-step", type=int, default=None, help=f"Early blank-collapse watchdog start step (default {DEFAULT_COLLAPSE_WATCHDOG_STEP}; 0=disabled)")
     p.add_argument("--ema-decay", type=float, default=None)
     p.add_argument("--beam-size", type=int, default=DEFAULT_BEAM_SIZE)
@@ -1477,24 +1828,54 @@ def apply_ear_preset_to_args(args: argparse.Namespace) -> argparse.Namespace:
         if pkey not in EAR_PRESETS:
             raise ValueError(f"Unknown Ear preset {pkey!r}; expected one of {sorted(EAR_PRESETS)}")
         preset_cfg = EAR_PRESETS[pkey]
+    args.revision = str(preset_cfg.get("revision", EAR_REVISION))
     if args.exp_id is None:
         args.exp_id = str(preset_cfg.get("exp_id", EXPERIMENT_ID))
     if args.subak_shards is None:
         args.subak_shards = int(preset_cfg.get("subak_shards", 36))
+    if args.subak_cap is None:
+        args.subak_cap = int(preset_cfg.get("subak_cap", 48000))
+    if args.indictts_cap is None:
+        args.indictts_cap = int(preset_cfg.get("indictts_cap", 12000))
+    if args.ben10_cap is None:
+        args.ben10_cap = int(preset_cfg.get("ben10_cap", 1500))
+    if args.common_voice_cap is None:
+        args.common_voice_cap = int(preset_cfg.get("common_voice_cap", 0))
+    if args.max_sec is None:
+        args.max_sec = float(preset_cfg.get("max_sec", DEFAULT_MAX_SEC))
     if args.target_hours is None:
         args.target_hours = float(preset_cfg.get("target_hours", 120.0))
+    if args.mel_stat_samples is None:
+        args.mel_stat_samples = int(preset_cfg.get("mel_stat_samples", DEFAULT_MEL_STAT_SAMPLES))
+    if args.balanced_bpe_vocab is None:
+        args.balanced_bpe_vocab = bool(preset_cfg.get("balanced_bpe_vocab", False))
     if args.steps is None:
         args.steps = int(preset_cfg.get("steps", 0))
     if args.batch_size is None:
         args.batch_size = int(preset_cfg.get("batch_size", 0))
     if args.lr is None:
         args.lr = float(preset_cfg.get("lr", DEFAULT_LR))
+    if args.min_lr is None:
+        args.min_lr = float(preset_cfg["min_lr"]) if "min_lr" in preset_cfg else None
+    if args.warmup_steps is None:
+        args.warmup_steps = int(preset_cfg["warmup_steps"]) if "warmup_steps" in preset_cfg else None
     if args.rir_prob is None:
         args.rir_prob = float(preset_cfg.get("rir_prob", DEFAULT_RIR_PROB))
     if args.rir_start_step is None:
         args.rir_start_step = int(preset_cfg.get("rir_start_step", DEFAULT_RIR_START_STEP))
     if args.spec_aug_start_step is None:
         args.spec_aug_start_step = int(preset_cfg.get("spec_aug_start_step", DEFAULT_SPEC_AUG_START_STEP))
+    if args.aug_start_step is None:
+        args.aug_start_step = int(preset_cfg.get("aug_start_step", DEFAULT_AUG_START_STEP))
+    if args.acoustic_aug_prob is None:
+        args.acoustic_aug_prob = float(preset_cfg.get("acoustic_aug_prob", DEFAULT_ACOUSTIC_AUG_PROB))
+    args.sc_ctc_layers = parse_sc_ctc_layers(
+        args.sc_ctc_layers if args.sc_ctc_layers is not None else preset_cfg.get("sc_ctc_layers", DEFAULT_SC_CTC_LAYERS)
+    )
+    if args.sc_ctc_weight is None:
+        args.sc_ctc_weight = float(preset_cfg.get("sc_ctc_weight", DEFAULT_SC_CTC_WEIGHT))
+    if args.swa_tail_k is None:
+        args.swa_tail_k = int(preset_cfg.get("swa_tail_k", DEFAULT_SWA_TAIL_K))
     if args.collapse_watchdog_step is None:
         args.collapse_watchdog_step = int(preset_cfg.get("collapse_watchdog_step", DEFAULT_COLLAPSE_WATCHDOG_STEP))
     if args.ema_decay is None:
@@ -1519,7 +1900,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     t0 = time.time()
     verify_ear_v13_provenance()
-    from scripts.autoresearch_ear_scale import _ensure_pkgs, _load_scale_asr_corpora, _system_ram_gb
+    from scripts.autoresearch_ear_scale import (
+        _ensure_pkgs,
+        _load_scale_asr_corpora,
+        _system_ram_gb,
+        compute_stratified_mel_stats,
+    )
 
     _ensure_pkgs()
     import numpy as np
@@ -1535,7 +1921,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
     is_fast = ("A100" in gpu_name) or ("L4" in gpu_name) or ("H100" in gpu_name)
-    print(f"[ear-v13] Starting {args.exp_id} on {gpu_name} (RAM={_system_ram_gb():.1f}GB)", flush=True)
+    resolved_revision = getattr(args, "revision", EAR_REVISION)
+    print(
+        f"[ear-{resolved_revision}] Starting {args.exp_id} on {gpu_name} "
+        f"(RAM={_system_ram_gb():.1f}GB, sc_ctc={args.sc_ctc_layers}@{args.sc_ctc_weight}, "
+        f"max_sec={args.max_sec}s, cv_cap={args.common_voice_cap}, ben10_cap={args.ben10_cap})",
+        flush=True,
+    )
 
     data = _load_scale_asr_corpora(
         args.work_dir,
@@ -1543,33 +1935,40 @@ def main(argv: Sequence[str] | None = None) -> int:
         subak_cap=args.subak_cap,
         indictts_cap=args.indictts_cap,
         ben10_cap=args.ben10_cap,
+        common_voice_cap=args.common_voice_cap,
         target_hours=args.target_hours,
+        max_sec=args.max_sec,
     )
     train_items, val_items, test_sets = data["train"], data["val"], data["tests"]
     heldout_texts = [x["text"] for x in val_items] + [x["text"] for items in test_sets.values() for x in items]
 
-    # 1. Optional Voice v2.0 synthetic hard-phoneme / Banglish replay at 8% train ratio
+    # 1. Optional Voice v2.0 synthetic hard-phoneme / Banglish replay
     replay_items, replay_summary = synthesize_voice_v2_replay_items(args.voice_onnx, heldout_texts)
     train_mixed, mix_info = mix_replay_training_pool(train_items, replay_items, target_ratio=args.synth_replay_ratio)
     replay_summary.update(mix_info)
-    print(f"[ear-v13] Voice v2.0 synthetic replay: {replay_summary}", flush=True)
+    print(f"[ear-{resolved_revision}] Voice v2.0 synthetic replay: {replay_summary}", flush=True)
 
     # 2. Build clean-room de-leaked CompactBigramLM (<300 KB JSON)
     lm, lm_summary = build_clean_room_ear_lm([x["text"] for x in train_mixed], heldout_texts)
-    print(f"[ear-v13] CompactBigramLM ready: {lm_summary}", flush=True)
+    print(f"[ear-{resolved_revision}] CompactBigramLM ready: {lm_summary}", flush=True)
 
-    # 3. Compute corpus log-mel normalization stats & SentencePiece vocab
-    stat_slice = train_mixed[:2000]
-    sample_mels = np.concatenate([x["mel"].astype(np.float32) for x in stat_slice], axis=0)
-    mean_vec = sample_mels.mean(axis=0).astype(np.float32)
-    inv_std_vec = (1.0 / np.maximum(sample_mels.std(axis=0), 1e-4)).astype(np.float32)
-    del sample_mels, stat_slice
+    # 3. Compute stratified log-mel normalization stats across ALL sources & fresh BPE-1024 vocab
+    mean_vec, inv_std_vec, mel_stat_summary = compute_stratified_mel_stats(
+        train_mixed, total_n=args.mel_stat_samples
+    )
+    print(f"[ear-{resolved_revision}] Stratified mel stats: {mel_stat_summary}", flush=True)
     gc.collect()
 
     vocab_dir = args.work_dir / "vocab"
     vocab_dir.mkdir(parents=True, exist_ok=True)
     corpus_txt = vocab_dir / "train_transcripts.txt"
-    corpus_txt.write_text("\n".join(x["text"] for x in train_mixed) + "\n", encoding="utf-8")
+    if args.balanced_bpe_vocab:
+        bpe_texts, bpe_vocab_summary = build_balanced_bpe_corpus_texts(train_mixed)
+    else:
+        bpe_texts = [x["text"] for x in train_mixed]
+        bpe_vocab_summary = {"total_lines": len(bpe_texts), "balanced": False}
+    corpus_txt.write_text("\n".join(bpe_texts) + "\n", encoding="utf-8")
+    del bpe_texts
     vocab_json_p = train_ear_bpe_vocab(corpus_txt, vocab_dir, vocab_size=1025)
     pieces = json.loads(vocab_json_p.read_text(encoding="utf-8"))["pieces"]
     sp = spm.SentencePieceProcessor(model_file=str(vocab_dir / "shobdo_ear_bpe1024.model"))
@@ -1595,8 +1994,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     del train_items, val_items, test_sets
     gc.collect()
 
-    # 4. Train ShobdoEarFC22 with RIR-free default + delayed SpecAugment v2 + SNR + EMA 0.999 + Blank-Collapse Watchdog
-    cfg = EarConfig(vocab_size=len(pieces))
+    # 4. Train ShobdoEarFC22 with RIR-free default + VTLP/mic-EQ/colored-noise + SC-CTC + EMA + Top-K SWA + Watchdog
+    cfg = EarConfig(vocab_size=len(pieces), sc_ctc_layers=args.sc_ctc_layers)
     steps = args.steps if args.steps > 0 else (28000 if is_fast else 20000)
     batch_size = args.batch_size if args.batch_size > 0 else (28 if is_fast else 16)
     model, tr_info = train_ear_fc22_v13(
@@ -1608,35 +2007,43 @@ def main(argv: Sequence[str] | None = None) -> int:
         steps=steps,
         batch_size=batch_size,
         lr=args.lr,
+        min_lr=args.min_lr,
+        warmup_steps=args.warmup_steps,
         max_minutes=args.max_minutes,
         init_from=args.init_from,
         ema_decay=args.ema_decay,
         rir_prob=args.rir_prob,
         rir_start_step=args.rir_start_step,
         spec_aug_start_step=args.spec_aug_start_step,
+        aug_start_step=args.aug_start_step,
+        acoustic_aug_prob=args.acoustic_aug_prob,
+        sc_ctc_weight=args.sc_ctc_weight,
+        swa_tail_k=args.swa_tail_k,
         collapse_watchdog_step=args.collapse_watchdog_step,
     )
     if not all(torch.isfinite(p).all() for p in model.parameters()):
-        raise RuntimeError("Non-finite weights detected in ShobdoEarFC22 v1.3 before export")
+        raise RuntimeError(f"Non-finite weights detected in ShobdoEarFC22 {resolved_revision} before export")
 
     if (tr_info.get("collapse_watchdog") or {}).get("triggered"):
         print(
-            f"[ear-v13] Watchdog triggered early blank-collapse exit at step={tr_info['steps']}; "
+            f"[ear-{resolved_revision}] Watchdog triggered early blank-collapse exit at step={tr_info['steps']}; "
             f"writing DISCARD telemetry and skipping slow beam+LM evals to conserve GPU CU.",
             flush=True,
         )
         early_payload: dict[str, Any] = {
             "family": "ear_v1",
-            "revision": EAR_REVISION,
+            "revision": resolved_revision,
             "experiment_id": args.exp_id,
             "experiment_ids": [args.exp_id],
             "preset": args.preset,
-            "training_mode": "ear_v13_early_blank_collapse_terminated",
+            "training_mode": f"ear_{resolved_revision}_early_blank_collapse_terminated",
             "gpu": gpu_name,
             "elapsed_s": round(time.time() - t0, 1),
             "train_utterances": len(tr_prep),
             "train_hours": round(sum(x["dur"] for x in tr_prep) / 3600.0, 2),
             "source_hours": data["source_hours"],
+            "mel_stat_summary": mel_stat_summary,
+            "bpe_vocab_summary": bpe_vocab_summary,
             "leakage_violations": int(data["leakage_violations"]) + int(lm_summary["leakage_violations"]),
             "params": tr_info["ear_params"],
             "training": tr_info,
@@ -1681,7 +2088,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     meta = {
         "model": "shobdo-ear-fc22",
-        "version": "1.3",
+        "version": resolved_revision.lstrip("v"),
         "experiment_id": args.exp_id,
         "onnx_file": ear_int8.name,
         "lm_file": lm_path.name,
@@ -1748,16 +2155,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     ref_int8 = bench_int8.get("subakko_bd_test") or bench_int8.get("fleurs_bn_test") or {}
     payload: dict[str, Any] = {
         "family": "ear_v1",
-        "revision": EAR_REVISION,
+        "revision": resolved_revision,
         "experiment_id": args.exp_id,
         "experiment_ids": [args.exp_id],
         "preset": args.preset,
-        "training_mode": "ear_v13_rir_free_specaug_v2_snr_ema999_voice_replay_compact_bigram_lm",
+        "training_mode": (
+            "ear_v20_full_subak_ben10_cv17_stratified_vtlp_eq_sc_ctc3_ema9995_top8swa"
+            if resolved_revision == EAR_V20_REVISION
+            else "ear_v13_rir_free_specaug_v2_snr_ema999_voice_replay_compact_bigram_lm"
+        ),
         "gpu": gpu_name,
         "elapsed_s": round(time.time() - t0, 1),
         "train_utterances": len(tr_prep),
         "train_hours": round(sum(x["dur"] for x in tr_prep) / 3600.0, 2),
         "source_hours": data["source_hours"],
+        "mel_stat_summary": mel_stat_summary,
+        "bpe_vocab_summary": bpe_vocab_summary,
         "leakage_violations": int(data["leakage_violations"]) + int(lm_summary["leakage_violations"]),
         "streaming_parity_max_err": parity_max_err,
         "params": tr_info["ear_params"],

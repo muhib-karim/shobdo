@@ -7,6 +7,7 @@ Selective-INT8 ONNX Export, and Greedy + CTC Prefix Beam-8 Eval on FLEURS / SUBA
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import csv
 import gc
@@ -16,6 +17,7 @@ import math
 import os
 from pathlib import Path
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -35,6 +37,7 @@ VERIFIED_PUBLIC_CORPORA = (
     "SUST-CSE-Speech/SUBAK.KO",
     "SPRINGLab/IndicTTS_Bengali",
     "bengaliAI/Ben-10",
+    "fsicoli/common_voice_17_0",
     "google/fleurs",
 )
 PROBED_GATED_CORPORA = (
@@ -130,11 +133,28 @@ def _decode_audio_to_mel(aud_bytes: bytes, max_sec: float = 12.0):
     import soundfile as sf
     from scipy.signal import resample_poly
 
+    wav = None
+    sr = 16000
     try:
-        wav, sr = sf.read(io.BytesIO(aud_bytes), dtype="float64", always_2d=True)
+        arr, sr = sf.read(io.BytesIO(aud_bytes), dtype="float64", always_2d=True)
+        wav = arr.mean(axis=1) if arr.shape[1] > 1 else arr[:, 0]
     except Exception:
+        # Fast ffmpeg fallback for MP3/OGG streams when libsndfile lacks mpg123
+        try:
+            proc = subprocess.run(
+                ["ffmpeg", "-v", "error", "-i", "pipe:0", "-f", "s16le", "-ac", "1", "-ar", "16000", "pipe:1"],
+                input=aud_bytes,
+                capture_output=True,
+                timeout=15,
+                check=False,
+            )
+            if proc.returncode == 0 and len(proc.stdout) >= 640:
+                wav = np.frombuffer(proc.stdout, dtype=np.int16).astype(np.float64) / 32768.0
+                sr = 16000
+        except Exception:
+            return None, 0.0
+    if wav is None or wav.size == 0:
         return None, 0.0
-    wav = wav.mean(axis=1) if wav.shape[1] > 1 else wav[:, 0]
     if sr != 16000:
         g = math.gcd(int(sr), 16000)
         wav = resample_poly(wav, 16000 // g, int(sr) // g)
@@ -146,6 +166,428 @@ def _decode_audio_to_mel(aud_bytes: bytes, max_sec: float = 12.0):
         return None, 0.0
     wav = (0.95 * wav / peak).astype(np.float32)
     return _fast_log_mel_16k(wav), dur
+
+
+_TAG_RE = re.compile(r"<[^>]*>")
+_CV_OTHER_TAR_RE = re.compile(r"^audio/bn/other/bn_other_(\d+)\.tar$")
+
+
+def clean_ben10_transcript(raw: str) -> str:
+    """Strip Ben-10 inline markup (e.g. `<>`), collapse whitespace, and normalize NFC."""
+    from shobdo_ear.vocab import normalize_transcript_nfc
+
+    cleaned = _TAG_RE.sub(" ", str(raw or ""))
+    return normalize_transcript_nfc(" ".join(cleaned.split()))
+
+
+def parse_ben10_csv_rows(
+    csv_texts: Sequence[str],
+    wav_map: Mapping[str, str],
+    *,
+    max_chars: int = 360,
+) -> list[tuple[str, str]]:
+    """Parse Ben-10 train folder_1 + folder_2 CSVs, deduplicating by filename and matching train wavs only."""
+    seen: set[str] = set()
+    cands: list[tuple[str, str]] = []
+    for text in csv_texts:
+        if not text:
+            continue
+        for r in csv.DictReader(io.StringIO(text)):
+            fn = (r.get("file_name") or "").strip()
+            if not fn or fn in seen or fn not in wav_map:
+                continue
+            rel = wav_map[fn]
+            if not (rel.startswith("train/folder_1/") or rel.startswith("train/folder_2/")):
+                continue
+            txt = clean_ben10_transcript(r.get("transcripts") or "")
+            if 6 <= len(txt) <= max_chars:
+                seen.add(fn)
+                cands.append((rel, txt))
+    return cands
+
+
+def sort_cv_other_tars(repo_files: Iterable[str]) -> list[str]:
+    """Return `audio/bn/other/bn_other_<N>.tar` sorted numerically by shard index N."""
+    matched: list[tuple[int, str]] = []
+    for rel in repo_files:
+        m = _CV_OTHER_TAR_RE.match(str(rel))
+        if m:
+            matched.append((int(m.group(1)), str(rel)))
+    matched.sort(key=lambda pair: pair[0])
+    return [rel for _, rel in matched]
+
+
+def _has_bengali_char(text: str) -> bool:
+    return any("\u0980" <= ch <= "\u09ff" for ch in text)
+
+
+def parse_common_voice_tsv_exclusions(tsv_lines: Iterable[str]) -> tuple[set[str], set[str]]:
+    """Extract clip basenames and normalized sentences from Common Voice dev/test/invalidated TSVs."""
+    from shobdo_ear.vocab import normalize_transcript_nfc
+
+    ex_paths: set[str] = set()
+    ex_sents: set[str] = set()
+    it = iter(tsv_lines)
+    header_line = next(it, None)
+    if header_line is None:
+        return ex_paths, ex_sents
+    hdr = header_line.rstrip("\r\n").split("\t")
+    try:
+        ip, isent = hdr.index("path"), hdr.index("sentence")
+    except ValueError:
+        return ex_paths, ex_sents
+    for line in it:
+        parts = line.rstrip("\r\n").split("\t")
+        if len(parts) <= max(ip, isent):
+            continue
+        bn = Path(parts[ip].strip()).name
+        if bn:
+            ex_paths.add(bn)
+        txt = normalize_transcript_nfc(parts[isent])
+        if txt:
+            ex_sents.add(txt)
+    return ex_paths, ex_sents
+
+
+def parse_common_voice_tsv_stream(
+    tsv_lines: Iterable[str],
+    *,
+    excluded_paths: set[str],
+    excluded_sentences: set[str],
+    seen_paths: set[str] | None = None,
+    min_up_votes: int = 0,
+    max_down_votes: int = 0,
+    max_per_sentence: int = 5,
+    max_chars: int = 360,
+    max_rows: int = 0,
+) -> dict[str, str]:
+    """Stream Common Voice 17.0 Bengali TSV rows into a clean `{basename.mp3: nfc_sentence}` lookup map."""
+    from shobdo_ear.vocab import normalize_transcript_nfc
+
+    out: dict[str, str] = {}
+    sent_counts: dict[str, int] = {}
+    seen = seen_paths if seen_paths is not None else set()
+    it = iter(tsv_lines)
+    header_line = next(it, None)
+    if header_line is None:
+        return out
+    hdr = header_line.rstrip("\r\n").split("\t")
+    try:
+        ip, isent = hdr.index("path"), hdr.index("sentence")
+    except ValueError:
+        return out
+    iup = hdr.index("up_votes") if "up_votes" in hdr else -1
+    idn = hdr.index("down_votes") if "down_votes" in hdr else -1
+    req_len = max(ip, isent, iup, idn) + 1
+    for line in it:
+        if max_rows > 0 and len(out) >= max_rows:
+            break
+        parts = line.rstrip("\r\n").split("\t")
+        if len(parts) < req_len:
+            continue
+        bn = Path(parts[ip].strip()).name
+        if not bn or bn in excluded_paths or bn in seen or bn in out:
+            continue
+        try:
+            up = int(parts[iup] or 0) if iup >= 0 else 0
+            dn = int(parts[idn] or 0) if idn >= 0 else 0
+        except ValueError:
+            continue
+        if up < min_up_votes or dn > max_down_votes:
+            continue
+        txt = normalize_transcript_nfc(parts[isent])
+        if not (4 <= len(txt) <= max_chars) or txt in excluded_sentences or not _has_bengali_char(txt):
+            continue
+        if max_per_sentence > 0 and sent_counts.get(txt, 0) >= max_per_sentence:
+            continue
+        sent_counts[txt] = sent_counts.get(txt, 0) + 1
+        out[bn] = txt
+    return out
+
+
+def _norm_source_bucket(source: str) -> str:
+    s = str(source or "unknown").strip().lower()
+    if s.startswith("voice_v2_replay"):
+        return "voice_replay"
+    return s or "unknown"
+
+
+def select_stratified_stat_items(
+    items: Sequence[dict],
+    *,
+    total_n: int = 3000,
+    seed: int = 20261215,
+) -> tuple[list[dict], dict[str, int]]:
+    """Select up to `total_n` items stratified evenly across all real acoustic sources (water-filling quotas)."""
+    if not items or total_n <= 0:
+        return [], {}
+    grouped: dict[str, list[int]] = {}
+    for idx, it in enumerate(items):
+        grouped.setdefault(_norm_source_bucket(it.get("source", "unknown")), []).append(idx)
+    real_keys = sorted(k for k in grouped if k != "voice_replay")
+    keys = real_keys if real_keys else sorted(grouped)
+    rng = random.Random(seed)
+    pools: dict[str, list[int]] = {}
+    for k in keys:
+        idxs = list(grouped[k])
+        rng.shuffle(idxs)
+        pools[k] = idxs
+
+    target = min(int(total_n), sum(len(pools[k]) for k in keys))
+    alloc = {k: 0 for k in keys}
+    remaining = target
+    active = list(keys)
+    while remaining > 0 and active:
+        share = max(1, remaining // len(active))
+        next_active = []
+        progressed = False
+        for k in active:
+            if remaining <= 0:
+                break
+            avail = len(pools[k]) - alloc[k]
+            take = min(avail, share, remaining)
+            if take > 0:
+                alloc[k] += take
+                remaining -= take
+                progressed = True
+            if alloc[k] < len(pools[k]):
+                next_active.append(k)
+        if not progressed:
+            break
+        active = next_active
+
+    selected: list[dict] = []
+    counts: dict[str, int] = {}
+    for k in keys:
+        n_k = alloc[k]
+        if n_k > 0:
+            counts[k] = n_k
+            selected.extend(items[i] for i in pools[k][:n_k])
+    return selected, counts
+
+
+def compute_stratified_mel_stats(
+    items: Sequence[dict],
+    *,
+    total_n: int = 3000,
+    seed: int = 20261215,
+):
+    """Compute float64-accumulated stratified per-bin mel_mean & mel_inv_std across all acoustic sources."""
+    selected, counts = select_stratified_stat_items(items, total_n=total_n, seed=seed)
+    if not selected:
+        raise ValueError("Cannot compute stratified mel stats from empty item list")
+    try:
+        import numpy as np
+    except ImportError:
+        np = None
+
+    if np is not None:
+        first = np.asarray(selected[0]["mel"], dtype=np.float64)
+        n_mels = int(first.shape[-1])
+        s1 = np.zeros(n_mels, dtype=np.float64)
+        s2 = np.zeros(n_mels, dtype=np.float64)
+        n_frames = 0
+        for it in selected:
+            m = np.asarray(it["mel"], dtype=np.float64)
+            if m.ndim != 2 or m.shape[0] == 0:
+                continue
+            s1 += m.sum(axis=0)
+            s2 += (m * m).sum(axis=0)
+            n_frames += int(m.shape[0])
+        mean = s1 / max(n_frames, 1)
+        var = np.maximum(s2 / max(n_frames, 1) - mean * mean, 0.0)
+        std = np.sqrt(var)
+        mean_vec = mean.astype(np.float32)
+        inv_std_vec = (1.0 / np.maximum(std, 1e-4)).astype(np.float32)
+    else:
+        n_mels = len(selected[0]["mel"][0])
+        s1 = [0.0] * n_mels
+        s2 = [0.0] * n_mels
+        n_frames = 0
+        for it in selected:
+            for row in it["mel"]:
+                n_frames += 1
+                for j, val in enumerate(row):
+                    fv = float(val)
+                    s1[j] += fv
+                    s2[j] += fv * fv
+        mean_vec = [s1[j] / max(n_frames, 1) for j in range(n_mels)]
+        inv_std_vec = [
+            1.0 / max(math.sqrt(max(s2[j] / max(n_frames, 1) - mean_vec[j] * mean_vec[j], 0.0)), 1e-4)
+            for j in range(n_mels)
+        ]
+    return mean_vec, inv_std_vec, {
+        "total_clips": len(selected),
+        "total_frames": n_frames,
+        "per_source": counts,
+    }
+
+
+def _load_common_voice_17_bn(
+    api,
+    shard_tmp: Path,
+    *,
+    cap: int = 45000,
+    max_sec: float = 20.0,
+) -> tuple[list[dict], float]:
+    """Stream `fsicoli/common_voice_17_0` (CC0-1.0) Bengali clips tar-by-tar with fast batched MP3 decoding."""
+    from huggingface_hub import hf_hub_download
+    from scripts.antileak_global import assert_registered_source
+
+    assert_registered_source("fsicoli/common_voice_17_0")
+    if cap <= 0:
+        return [], 0.0
+
+    max_chars = max(140, int(round(max_sec * 20)))
+    excluded_paths: set[str] = set()
+    excluded_sentences: set[str] = set()
+    for ex_rel in ("transcript/bn/dev.tsv", "transcript/bn/test.tsv", "transcript/bn/invalidated.tsv"):
+        p = Path(hf_hub_download("fsicoli/common_voice_17_0", ex_rel, repo_type="dataset", local_dir=str(shard_tmp)))
+        try:
+            with p.open("r", encoding="utf-8", errors="replace") as fh:
+                ep, es = parse_common_voice_tsv_exclusions(fh)
+            excluded_paths.update(ep)
+            excluded_sentences.update(es)
+        finally:
+            _cleanup_downloaded_file(p)
+
+    # Load validated + train TSVs (strictly excluding dev/test/invalidated)
+    train_lookup: dict[str, str] = {}
+    for tr_rel in ("transcript/bn/train.tsv", "transcript/bn/validated.tsv"):
+        p = Path(hf_hub_download("fsicoli/common_voice_17_0", tr_rel, repo_type="dataset", local_dir=str(shard_tmp)))
+        try:
+            with p.open("r", encoding="utf-8", errors="replace") as fh:
+                parsed = parse_common_voice_tsv_stream(
+                    fh,
+                    excluded_paths=excluded_paths,
+                    excluded_sentences=excluded_sentences,
+                    seen_paths=set(train_lookup),
+                    min_up_votes=0,
+                    max_down_votes=0,
+                    max_per_sentence=5,
+                    max_chars=max_chars,
+                )
+            train_lookup.update(parsed)
+        finally:
+            _cleanup_downloaded_file(p)
+
+    out: list[dict] = []
+    seen_clips: set[str] = set()
+    cv_sec = 0.0
+    n_workers = max(2, min(8, os.cpu_count() or 4))
+
+    def _decode_one(pair: tuple[bytes, str]):
+        raw_b, txt = pair
+        mel, dur = _decode_audio_to_mel(raw_b, max_sec=max_sec)
+        if mel is not None and len(mel) >= 24:
+            return {"mel": mel, "text": txt, "dur": dur, "source": "common_voice"}
+        return None
+
+    def _stream_tar(rel_tar: str, lookup: dict[str, str]) -> int:
+        nonlocal cv_sec
+        if len(out) >= cap or not lookup:
+            return 0
+        tp = Path(hf_hub_download("fsicoli/common_voice_17_0", rel_tar, repo_type="dataset", local_dir=str(shard_tmp)))
+        added_here = 0
+        try:
+            with ThreadPoolExecutor(max_workers=n_workers) as pool, tarfile.open(tp, "r:") as tf:
+                batch: list[tuple[bytes, str]] = []
+
+                def _flush() -> None:
+                    nonlocal added_here, cv_sec
+                    if not batch or len(out) >= cap:
+                        batch.clear()
+                        return
+                    for res in pool.map(_decode_one, batch):
+                        if res is not None and len(out) < cap:
+                            out.append(res)
+                            added_here += 1
+                            cv_sec += res["dur"]
+                    batch.clear()
+
+                for member in tf:
+                    if len(out) >= cap:
+                        break
+                    if not member.isfile():
+                        continue
+                    bn = Path(member.name).name
+                    txt = lookup.get(bn)
+                    if txt is None or bn in seen_clips:
+                        continue
+                    seen_clips.add(bn)
+                    ef = tf.extractfile(member)
+                    if ef is None:
+                        continue
+                    raw_b = ef.read()
+                    if raw_b:
+                        batch.append((raw_b, txt))
+                    if len(batch) >= 128:
+                        _flush()
+                _flush()
+        finally:
+            _cleanup_downloaded_file(tp)
+        return added_here
+
+    # Phase 1: stream validated bn_train_0.tar (~22k validated crowd-mic clips in 1 tar)
+    n_tr = _stream_tar("audio/bn/train/bn_train_0.tar", train_lookup)
+    print(f"[ear-scale] CommonVoice 17.0 bn_train_0.tar: +{n_tr} clips ({cv_sec / 3600.0:.2f}h)", flush=True)
+
+    # Phase 2: stream high-quality other.tsv (up_votes>=1, down_votes==0) + bn_other_*.tar tar-by-tar
+    if len(out) < cap:
+        other_p = Path(hf_hub_download("fsicoli/common_voice_17_0", "transcript/bn/other.tsv", repo_type="dataset", local_dir=str(shard_tmp)))
+        rem = cap - len(out)
+        other_hq: dict[str, str] = {}
+        try:
+            with other_p.open("r", encoding="utf-8", errors="replace") as fh:
+                other_hq = parse_common_voice_tsv_stream(
+                    fh,
+                    excluded_paths=excluded_paths,
+                    excluded_sentences=excluded_sentences,
+                    seen_paths=seen_clips,
+                    min_up_votes=1,
+                    max_down_votes=0,
+                    max_per_sentence=5,
+                    max_chars=max_chars,
+                    max_rows=0,
+                )
+            # Keep any remaining validated.tsv clips that reside in other tars
+            for bn, txt in train_lookup.items():
+                if bn not in seen_clips and bn not in other_hq:
+                    other_hq[bn] = txt
+            if len(other_hq) < rem * 2:
+                with other_p.open("r", encoding="utf-8", errors="replace") as fh:
+                    tier2 = parse_common_voice_tsv_stream(
+                        fh,
+                        excluded_paths=excluded_paths,
+                        excluded_sentences=excluded_sentences,
+                        seen_paths=seen_clips | set(other_hq),
+                        min_up_votes=0,
+                        max_down_votes=0,
+                        max_per_sentence=4,
+                        max_chars=max_chars,
+                        max_rows=max(rem * 3, 60000),
+                    )
+                other_hq.update(tier2)
+        finally:
+            _cleanup_downloaded_file(other_p)
+
+        del train_lookup
+        gc.collect()
+
+        cv_files = api.list_repo_files("fsicoli/common_voice_17_0", repo_type="dataset")
+        other_tars = sort_cv_other_tars(cv_files)
+        for ti, rel_tar in enumerate(other_tars, 1):
+            if len(out) >= cap:
+                break
+            n_add = _stream_tar(rel_tar, other_hq)
+            print(
+                f"[ear-scale] CommonVoice 17.0 {Path(rel_tar).name} ({ti}/{len(other_tars)}): "
+                f"+{n_add} -> total={len(out)}/{cap} ({cv_sec / 3600.0:.2f}h)",
+                flush=True,
+            )
+        del other_hq
+        gc.collect()
+    return out, cv_sec / 3600.0
 
 
 def _cleanup_downloaded_file(path: Path) -> None:
@@ -168,9 +610,11 @@ def _load_scale_asr_corpora(
     subak_cap: int = 55000,
     indictts_cap: int = 12000,
     ben10_cap: int = 1200,
+    common_voice_cap: int = 0,
     target_hours: float = 135.0,
+    max_sec: float = 12.0,
 ) -> dict:
-    """Stream 100h+ verified ungated clean-room corpora with float16 mels, PyArrow release, and zero leakage."""
+    """Stream 100h-300h+ verified ungated clean-room corpora with float16 mels, PyArrow release, and zero leakage."""
     from huggingface_hub import HfApi, hf_hub_download
     import pyarrow as pa
     import pyarrow.parquet as pq
@@ -189,9 +633,12 @@ def _load_scale_asr_corpora(
     train_raw: list[dict] = []
     val_raw: list[dict] = []
     test_sets: dict[str, list[dict]] = {"fleurs_bn_test": [], "subakko_bd_test": [], "indictts_in_test": []}
-    source_hours: dict[str, float] = {"subakko": 0.0, "indictts": 0.0, "ben10": 0.0}
+    source_hours: dict[str, float] = {"subakko": 0.0, "indictts": 0.0, "ben10": 0.0, "common_voice": 0.0}
     total_tr_sec = 0.0
-    subak_target_sec = max(10.0, float(target_hours) - 18.0) * 3600.0
+    subak_target_sec = (max(10.0, float(target_hours) - 18.0) * 3600.0) if float(target_hours) > 0.0 else math.inf
+    subak_limit = int(subak_cap) if int(subak_cap) > 0 else 10**9
+    indictts_limit = int(indictts_cap) if int(indictts_cap) > 0 else 10**9
+    eval_max_sec = max(18.0, float(max_sec))
 
     # 1. google/fleurs bn_in (CC-BY-4.0, STRICTLY HELD-OUT EVAL ONLY)
     print("[ear-scale] Downloading google/fleurs bn_in test (strict held-out)...", flush=True)
@@ -207,7 +654,7 @@ def _load_scale_asr_corpora(
         aud = row.get("audio")
         if not txt or not isinstance(aud, dict) or not aud.get("bytes"):
             continue
-        mel, dur = _decode_audio_to_mel(aud["bytes"], max_sec=18.0)
+        mel, dur = _decode_audio_to_mel(aud["bytes"], max_sec=eval_max_sec)
         if mel is not None and len(mel) >= 24:
             test_sets["fleurs_bn_test"].append({"mel": mel, "text": txt, "dur": dur, "source": "fleurs"})
         if len(test_sets["fleurs_bn_test"]) >= 400:
@@ -216,10 +663,15 @@ def _load_scale_asr_corpora(
     _cleanup_downloaded_file(fl_pq)
     print(f"[ear-scale] FLEURS bn_in held-out test: {len(test_sets['fleurs_bn_test'])} utts", flush=True)
 
-    # 2. SUST-CSE-Speech/SUBAK.KO (CC-BY-4.0, bn-BD studio speech, excl. YouTube; up to 40 train shards!)
-    print(f"[ear-scale] Streaming SUST-CSE-Speech/SUBAK.KO (up to {subak_shards} train shards, cap={subak_cap})...", flush=True)
+    # 2. SUST-CSE-Speech/SUBAK.KO (CC-BY-4.0, bn-BD studio speech, excl. YouTube; up to all 47 train shards!)
+    print(
+        f"[ear-scale] Streaming SUST-CSE-Speech/SUBAK.KO (shards={subak_shards}, "
+        f"cap={'uncapped' if subak_cap <= 0 else subak_cap}, max_sec={max_sec}s)...",
+        flush=True,
+    )
     sub_files = sorted(f for f in api.list_repo_files("SUST-CSE-Speech/SUBAK.KO", repo_type="dataset") if f.startswith("data/") and f.endswith(".parquet"))
-    sub_tr = [f for f in sub_files if "/train-" in f][:subak_shards]
+    all_sub_tr = [f for f in sub_files if "/train-" in f]
+    sub_tr = all_sub_tr[:subak_shards] if subak_shards > 0 else all_sub_tr
     sub_va = [f for f in sub_files if "/validation-" in f][:1]
     sub_te = [f for f in sub_files if "/test-" in f][:1]
 
@@ -239,7 +691,7 @@ def _load_scale_asr_corpora(
                 aud = row.get("audio")
                 if not txt or len(txt) < 4 or not isinstance(aud, dict) or not aud.get("bytes"):
                     continue
-                mel, dur = _decode_audio_to_mel(aud["bytes"], max_sec=12.0)
+                mel, dur = _decode_audio_to_mel(aud["bytes"], max_sec=max_sec)
                 if mel is not None and len(mel) >= 24:
                     dst.append({"mel": mel, "text": txt, "dur": dur, "source": "subakko"})
                     if is_train:
@@ -250,7 +702,7 @@ def _load_scale_asr_corpora(
             if is_train and (si % 5 == 0 or si == len(shards)):
                 print(f"[ear-scale] SUBAK.KO shard {si}/{len(shards)}: utts={len(dst)} hrs={source_hours['subakko']:.2f}h", flush=True)
 
-    _read_subak(sub_tr, train_raw, cap=subak_cap, is_train=True)
+    _read_subak(sub_tr, train_raw, cap=subak_limit, is_train=True)
     _read_subak(sub_va, val_raw, cap=400)
     _read_subak(sub_te, test_sets["subakko_bd_test"], cap=450)
     print(f"[ear-scale] SUBAK.KO loaded: train={len(train_raw)} ({source_hours['subakko']:.2f}h) val={len(val_raw)} test={len(test_sets['subakko_bd_test'])}", flush=True)
@@ -267,13 +719,13 @@ def _load_scale_asr_corpora(
             if not txt or len(txt) < 4 or not isinstance(aud, dict) or not aud.get("bytes"):
                 continue
             sp = split_of(normalize_bangla(txt), 40, 40)
-            if sp == "train" and ind_tr_added >= indictts_cap:
+            if sp == "train" and ind_tr_added >= indictts_limit:
                 continue
             if sp == "test" and len(test_sets["indictts_in_test"]) >= 400:
                 continue
             if sp == "validation" and len(val_raw) >= 650:
                 continue
-            mel, dur = _decode_audio_to_mel(aud["bytes"], max_sec=12.0)
+            mel, dur = _decode_audio_to_mel(aud["bytes"], max_sec=max_sec)
             if mel is None or len(mel) < 24:
                 continue
             item = {"mel": mel, "text": txt, "dur": dur, "source": "indictts"}
@@ -290,23 +742,29 @@ def _load_scale_asr_corpora(
         _cleanup_downloaded_file(lp)
     print(f"[ear-scale] IndicTTS loaded: train={ind_tr_added} ({source_hours['indictts']:.2f}h) test={len(test_sets['indictts_in_test'])}", flush=True)
 
-    # 4. bengaliAI/Ben-10 (CC0-1.0, ungated 10-district bn-BD regional speech supplement)
+    # 4. bengaliAI/Ben-10 (CC0-1.0, ungated 10-district bn-BD regional speech: folder_1 + folder_2)
     if ben10_cap > 0:
-        print(f"[ear-scale] Streaming bengaliAI/Ben-10 regional bn-BD slice (cap={ben10_cap})...", flush=True)
+        print(f"[ear-scale] Streaming bengaliAI/Ben-10 regional bn-BD folder_1+folder_2 (cap={ben10_cap}, max_sec={max_sec}s)...", flush=True)
         try:
             b10_files = api.list_repo_files("bengaliAI/Ben-10", repo_type="dataset")
-            wav_map = {fn.split("/")[-1]: fn for fn in b10_files if fn.startswith("train/") and fn.endswith(".wav")}
-            csv_p = Path(hf_hub_download("bengaliAI/Ben-10", "train/folder_1/train.csv", repo_type="dataset", local_dir=str(shard_tmp)))
-            rows = list(csv.DictReader(io.StringIO(csv_p.read_text(encoding="utf-8-sig", errors="replace"))))
-            _cleanup_downloaded_file(csv_p)
-            cands = []
-            for r in rows:
-                fn = (r.get("file_name") or "").strip()
-                txt = normalize_transcript_nfc(str(r.get("transcripts") or ""))
-                if fn in wav_map and 6 <= len(txt) <= 140:
-                    cands.append((wav_map[fn], txt))
+            wav_map = {
+                fn.split("/")[-1]: fn
+                for fn in b10_files
+                if (fn.startswith("train/folder_1/") or fn.startswith("train/folder_2/")) and fn.endswith(".wav")
+            }
+            csv_texts: list[str] = []
+            for csv_rel in ("train/folder_1/train.csv", "train/folder_2/train.csv"):
+                try:
+                    csv_p = Path(hf_hub_download("bengaliAI/Ben-10", csv_rel, repo_type="dataset", local_dir=str(shard_tmp)))
+                    csv_texts.append(csv_p.read_text(encoding="utf-8-sig", errors="replace"))
+                    _cleanup_downloaded_file(csv_p)
+                except Exception:
+                    continue
+            max_chars = max(140, int(round(max_sec * 20)))
+            cands = parse_ben10_csv_rows(csv_texts, wav_map, max_chars=max_chars)
             random.Random(20261206).shuffle(cands)
-            cands = cands[: int(ben10_cap * 1.4)]
+            if ben10_cap < len(cands):
+                cands = cands[: int(ben10_cap * 1.35)]
 
             def _fetch_b10(pair: tuple[str, str]):
                 rel, txt = pair
@@ -314,7 +772,7 @@ def _load_scale_asr_corpora(
                     wp = Path(hf_hub_download("bengaliAI/Ben-10", rel, repo_type="dataset", local_dir=str(shard_tmp)))
                     raw = wp.read_bytes()
                     _cleanup_downloaded_file(wp)
-                    mel, dur = _decode_audio_to_mel(raw, max_sec=12.0)
+                    mel, dur = _decode_audio_to_mel(raw, max_sec=max_sec)
                     if mel is not None and len(mel) >= 24:
                         return {"mel": mel, "text": txt, "dur": dur, "source": "ben10"}
                 except Exception:
@@ -322,7 +780,7 @@ def _load_scale_asr_corpora(
                 return None
 
             b10_added = 0
-            with ThreadPoolExecutor(max_workers=8) as pool:
+            with ThreadPoolExecutor(max_workers=12) as pool:
                 futs = [pool.submit(_fetch_b10, pair) for pair in cands]
                 for fut in as_completed(futs):
                     it = fut.result()
@@ -331,9 +789,23 @@ def _load_scale_asr_corpora(
                         b10_added += 1
                         total_tr_sec += it["dur"]
                         source_hours["ben10"] += it["dur"] / 3600.0
+                        if b10_added % 2000 == 0:
+                            print(f"[ear-scale] Ben-10 progress: {b10_added}/{ben10_cap} ({source_hours['ben10']:.2f}h)", flush=True)
             print(f"[ear-scale] Ben-10 loaded: train={b10_added} ({source_hours['ben10']:.2f}h)", flush=True)
         except Exception as exc:
             print(f"[ear-scale] Ben-10 optional slice skipped cleanly: {exc}", flush=True)
+
+    # 5. fsicoli/common_voice_17_0 (CC0-1.0, ungated multi-speaker crowd-mic Bengali, streamed tar-by-tar)
+    if common_voice_cap > 0:
+        print(f"[ear-scale] Streaming fsicoli/common_voice_17_0 bn crowd-mic (cap={common_voice_cap}, max_sec={max_sec}s)...", flush=True)
+        try:
+            cv_items, cv_hrs = _load_common_voice_17_bn(api, shard_tmp, cap=common_voice_cap, max_sec=max_sec)
+            train_raw.extend(cv_items)
+            source_hours["common_voice"] += cv_hrs
+            total_tr_sec += cv_hrs * 3600.0
+            print(f"[ear-scale] CommonVoice 17.0 loaded: train={len(cv_items)} ({source_hours['common_voice']:.2f}h)", flush=True)
+        except Exception as exc:
+            print(f"[ear-scale] CommonVoice 17.0 slice failed cleanly: {exc}", flush=True)
 
     shutil.rmtree(shard_tmp, ignore_errors=True)
     gc.collect()
@@ -480,6 +952,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--subak-cap", type=int, default=(55000 if ram_gb >= 24.0 else 36000))
     p.add_argument("--indictts-cap", type=int, default=12000)
     p.add_argument("--ben10-cap", type=int, default=1200)
+    p.add_argument("--common-voice-cap", type=int, default=0)
+    p.add_argument("--max-sec", type=float, default=12.0)
     p.add_argument("--target-hours", type=float, default=(135.0 if ram_gb >= 24.0 else 105.0))
     p.add_argument("--steps", type=int, default=0, help="0 = auto (30000 on A100/L4, 18000 on T4)")
     p.add_argument("--batch-size", type=int, default=0, help="0 = auto (28 on A100/L4, 16 on T4)")
@@ -525,16 +999,16 @@ def main() -> None:
         subak_cap=args.subak_cap,
         indictts_cap=args.indictts_cap,
         ben10_cap=args.ben10_cap,
+        common_voice_cap=args.common_voice_cap,
         target_hours=args.target_hours,
+        max_sec=args.max_sec,
     )
     train_items, val_items, test_sets = data["train"], data["val"], data["tests"]
 
-    # Compute exact corpus-wide log-mel normalization stats (saved into shobdo-ear-meta.json for Py & JS parity)
-    stat_slice = train_items[:2000]
-    sample_mels = np.concatenate([x["mel"].astype(np.float32) for x in stat_slice], axis=0)
-    mean_vec = sample_mels.mean(axis=0).astype(np.float32)
-    inv_std_vec = (1.0 / np.maximum(sample_mels.std(axis=0), 1e-4)).astype(np.float32)
-    del sample_mels, stat_slice; gc.collect()
+    # Compute stratified corpus-wide log-mel normalization stats across all sources (Py & JS parity)
+    mean_vec, inv_std_vec, mel_stat_summary = compute_stratified_mel_stats(train_items, total_n=3000)
+    print(f"[ear-scale] Stratified mel stats: {mel_stat_summary}", flush=True)
+    gc.collect()
 
     vocab_dir = args.work_dir / "vocab"
     vocab_dir.mkdir(parents=True, exist_ok=True)

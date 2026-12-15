@@ -38,6 +38,10 @@ class SenseConfig:
     use_parallel_conv: bool = False
     use_loop2_region_head: bool = False
     use_halt_head: bool = False
+    # Sense v2.3 mechanistic controls (default False so shipped EXP-SENSE-001 checkpoints load identically)
+    use_region_attn_pool: bool = False
+    use_region_cond: bool = False
+    use_learned_loop_gate: bool = False
 
     def to_dict(self) -> dict: return asdict(self)
 
@@ -48,6 +52,13 @@ class SenseConfig:
 
     @classmethod
     def v2_preset(cls, tier: str = "pure_int8") -> SenseConfig:
+        if tier == "pure_int8_v23":
+            return cls(
+                src_vocab_size=VOCAB_SIZE_V2, enc_layers=6, enc_loops=4, enc_d_ff=1536,
+                max_src_len=384, max_tgt_len=384, schema_version=2, num_regions=5,
+                use_parallel_conv=True, use_loop2_region_head=True, use_halt_head=True,
+                use_region_attn_pool=True, use_region_cond=True, use_learned_loop_gate=True,
+            )
         enc_layers = 8 if tier == "q4" else 6
         return cls(
             src_vocab_size=VOCAB_SIZE_V2, enc_layers=enc_layers, enc_loops=4, enc_d_ff=1536,
@@ -59,6 +70,10 @@ def _lin(i: int, o: int) -> nn.Linear: return nn.Linear(i, o, bias=False)
 def _pad_bias(mask: torch.Tensor) -> torch.Tensor: return (1.0 - mask[:, None, None, :]) * (-1e4)
 
 def _sdp(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, scale: float, bias: torch.Tensor | None = None, drop: nn.Module | None = None) -> torch.Tensor:
+    if torch.is_grad_enabled() and not torch.onnx.is_in_onnx_export():
+        attn_mask = None if bias is None else (bias if bias.dtype == q.dtype else bias.to(q.dtype))
+        dp = float(getattr(drop, "p", 0.0)) if (drop is not None and getattr(drop, "training", False)) else 0.0
+        return F.scaled_dot_product_attention(q, k, v, attn_mask=attn_mask, dropout_p=dp, scale=scale)
     s = torch.matmul(q, k.transpose(-2, -1)) * scale
     a = torch.softmax(s if bias is None else s + bias, dim=-1)
     return torch.matmul(drop(a) if drop is not None else a, v)
@@ -115,6 +130,12 @@ class LoopedArticulatoryEncoder(nn.Module):
         # Sense v2.0: Loop-2 region classifier (taps h_2 fused with h_last) + Matryoshka early-exit halt head
         self.region_head = nn.Linear(2 * c.d_model, c.num_regions) if c.use_loop2_region_head else None
         self.halt_head = nn.Linear(c.d_model, 1) if c.use_halt_head else None
+        # Sense v2.3: Attention-pooled Loop-2 region head + Loop-2 -> Loop-3/4 conditioning + learned loop gate
+        self.region_attn = nn.Linear(c.d_model, 1) if (c.use_loop2_region_head and c.use_region_attn_pool) else None
+        self.region_cond = nn.Linear(c.num_regions, c.d_model, bias=False) if (c.use_loop2_region_head and c.use_region_cond) else None
+        self.loop_gate = nn.Parameter(torch.zeros(c.enc_loops)) if c.use_learned_loop_gate else None
+        if self.region_cond is not None:
+            nn.init.normal_(self.region_cond.weight, std=0.02)
         cos, sin = build_rope_cache(max(c.max_src_len, 2048 if c.schema_version >= 2 else c.max_src_len), c.d_model // c.enc_n_heads)
         self.register_buffer("rope_cos", cos, persistent=False); self.register_buffer("rope_sin", sin, persistent=False)
 
@@ -126,9 +147,39 @@ class LoopedArticulatoryEncoder(nn.Module):
     def encode_embed(self, src_ids: torch.Tensor, src_feats: torch.Tensor, src_mask: torch.Tensor) -> torch.Tensor:
         return self.drop((self.char_emb(src_ids) + self.feat_proj(src_feats)) * src_mask[..., None])
 
-    def run_loop_step(self, x: torch.Tensor, inp: torch.Tensor, src_mask: torch.Tensor, loop_idx: int) -> torch.Tensor:
+    def _pool_region(self, h: torch.Tensor, src_mask: torch.Tensor) -> torch.Tensor:
+        m = src_mask[..., None]
+        if self.region_attn is None:
+            return (h * m).sum(dim=1) / m.sum(dim=1).clamp_min(1.0)
+        scores = self.region_attn(h).squeeze(-1) + (1.0 - src_mask) * (-1e4)
+        w = torch.softmax(scores, dim=-1).unsqueeze(-1).to(h.dtype)
+        return (h * w).sum(dim=1)
+
+    def _compute_loop2_region(self, h2: torch.Tensor, src_mask: torch.Tensor) -> torch.Tensor:
+        m = src_mask[..., None]
+        p2_attn = self._pool_region(h2, src_mask)
+        p2_mean = (h2 * m).sum(dim=1) / m.sum(dim=1).clamp_min(1.0)
+        return self.region_head(torch.cat((p2_attn, p2_mean), dim=-1))
+
+    def run_loop_step(
+        self,
+        x: torch.Tensor,
+        inp: torch.Tensor,
+        src_mask: torch.Tensor,
+        loop_idx: int,
+        reg_bias: torch.Tensor | None = None,
+    ) -> torch.Tensor:
         cos, sin = self._get_rope(x.shape[1], x.device)
-        h = (x if loop_idx == 0 else (0.5 * x + 0.5 * inp)) + self.loop_emb.weight[loop_idx][None, None, :]
+        if loop_idx == 0:
+            mix = x
+        elif self.loop_gate is not None:
+            g = torch.sigmoid(self.loop_gate[loop_idx])
+            mix = g * x + (1.0 - g) * inp
+        else:
+            mix = 0.5 * x + 0.5 * inp
+        h = mix + self.loop_emb.weight[loop_idx][None, None, :]
+        if reg_bias is not None:
+            h = h + reg_bias
         for blk in self.blocks:
             h = blk(h, src_mask, cos, sin)
         return h
@@ -138,23 +189,33 @@ class LoopedArticulatoryEncoder(nn.Module):
         x = inp = self.encode_embed(src_ids, src_feats, src_mask)
         loops = self.config.enc_loops if n_loops is None else max(1, min(int(n_loops), self.config.enc_loops))
         h_loop2 = None
+        reg_lg_l2 = None
+        reg_bias = None
         halt_list = []
         for loop_idx in range(loops):
-            x = self.run_loop_step(x, inp, src_mask, loop_idx)
+            x = self.run_loop_step(x, inp, src_mask, loop_idx, reg_bias=reg_bias if loop_idx >= 2 else None)
             if loop_idx == 1:
                 h_loop2 = x
+                if self.region_cond is not None and self.region_head is not None:
+                    reg_lg_l2 = self._compute_loop2_region(h_loop2, src_mask)
+                    reg_bias = (0.25 * self.region_cond(torch.softmax(reg_lg_l2, dim=-1)))[:, None, :]
             if return_aux and self.halt_head is not None:
                 pooled = (x * m).sum(dim=1) / m.sum(dim=1).clamp_min(1.0)
                 halt_list.append(self.halt_head(pooled))
         enc_out = self.final_norm(x) * m
+        if reg_bias is not None:
+            enc_out = (enc_out + reg_bias) * m
         if not return_aux:
             return enc_out
-        region_logits = None
-        if self.region_head is not None:
+        region_logits = reg_lg_l2
+        if region_logits is None and self.region_head is not None:
             h2 = h_loop2 if h_loop2 is not None else x
-            p2 = (h2 * m).sum(dim=1) / m.sum(dim=1).clamp_min(1.0)
-            pl = (enc_out * m).sum(dim=1) / m.sum(dim=1).clamp_min(1.0)
-            region_logits = self.region_head(torch.cat((p2, pl), dim=-1))
+            if self.region_cond is not None:
+                region_logits = self._compute_loop2_region(h2, src_mask)
+            else:
+                p2 = self._pool_region(h2, src_mask)
+                pl = self._pool_region(enc_out, src_mask)
+                region_logits = self.region_head(torch.cat((p2, pl), dim=-1))
         halt_logits = torch.cat(halt_list, dim=-1) if halt_list else None
         return enc_out, region_logits, halt_logits
 
@@ -333,7 +394,12 @@ class EncoderStepOnnxWrapper(_OnnxWrap):
     """Split-loop Sense v2 single-iteration block wrapper (keeps every ONNX file <28 MB)."""
     def forward(self, x: torch.Tensor, inp: torch.Tensor, src_mask: torch.Tensor, loop_idx: torch.Tensor):
         cos, sin = self.model.encoder._get_rope(x.shape[1], x.device)
-        h = (x + inp) * 0.5 + self.model.encoder.loop_emb(loop_idx)[:, None, :]
+        if self.model.encoder.loop_gate is not None:
+            g = torch.sigmoid(self.model.encoder.loop_gate.index_select(0, loop_idx))[:, None, None]
+            mix = g * x + (1.0 - g) * inp
+        else:
+            mix = (x + inp) * 0.5
+        h = mix + self.model.encoder.loop_emb(loop_idx)[:, None, :]
         for blk in self.model.encoder.blocks:
             h = blk(h, src_mask, cos, sin)
         return h
