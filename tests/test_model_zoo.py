@@ -47,6 +47,7 @@ REQUIRED_V1_SIDECARS: tuple[str, ...] = (
 )
 
 OPTIONAL_EAR_LM_FILE = "shobdo-ear-lm-v1.json"
+OPTIONAL_EAR_KN3_LM_FILE = "shobdo-ear-kn3-lm.json.gz"
 
 _EM_DASH = "\u2014"
 _MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
@@ -106,6 +107,7 @@ class TestModelZooIntegrity(unittest.TestCase):
         cls.interp = _strict_json_load(TELEMETRY_DIR / "interp_deep_v1.json")
         cls.stat_audit = _strict_json_load(TELEMETRY_DIR / "statistical_audit_v1.json")
         cls.ear_lm_tel = _strict_json_load(TELEMETRY_DIR / "ear_lm_rescore_v1.json")
+        cls.ear_kn_tel = _strict_json_load(TELEMETRY_DIR / "ear_kn_lm_eval_v1.json")
         cls.redteam = _strict_json_load(TELEMETRY_DIR / "redteam_audit_v1.json")
         cls.voice_reeval = _strict_json_load(TELEMETRY_DIR / "voice_v2_reeval.json")
         cls.sense_tel = _strict_json_load(TELEMETRY_DIR / "sense_v2.json")
@@ -280,6 +282,25 @@ class TestModelZooIntegrity(unittest.TestCase):
         self.assertIn(f"{lm_meta['kb']:.2f} KB", self.zoo_text)
         self.assertIn(lm_sha256, self.zoo_text)
 
+        # Optional flagship clean-room Ear KN3-LM v2 rescorer (EXP-EAR-011)
+        kn_path = MODELS_DIR / OPTIONAL_EAR_KN3_LM_FILE
+        self.assertTrue(kn_path.is_file(), f"Missing optional Ear KN3-LM file: {kn_path}")
+        kn_bytes = kn_path.stat().st_size
+        kn_sha256 = _sha256_file(kn_path)
+        kn_meta = self.ear_kn_tel["lm_artifact"]
+        kn_op = self.ear_kn_tel["global_operating_point"]["per_split"]
+
+        self.assertEqual(kn_bytes, kn_meta["gzip_bytes"], "Disk bytes mismatch for shobdo-ear-kn3-lm.json.gz")
+        self.assertEqual(kn_bytes, 1_321_901)
+        self.assertEqual(kn_meta["leakage_violations"], 0)
+        self.assertIn(OPTIONAL_EAR_KN3_LM_FILE, self.zoo_text)
+        self.assertIn(f"{kn_bytes:,}", self.zoo_text)
+        self.assertIn(f"{kn_meta['gzip_kb']:,.2f} KB", self.zoo_text)
+        self.assertIn(kn_sha256, self.zoo_text)
+        for sp_key in ("subakko_bd_test", "indictts_in_test", "fleurs_bn_test"):
+            self.assertIn(f"{kn_op[sp_key]['cer_pct']:.2f}%", self.zoo_text)
+            self.assertIn(f"{kn_op[sp_key]['wer_pct']:.2f}%", self.zoo_text)
+
     def test_exact_live_telemetry_figures_grounded(self) -> None:
         footprint = self.stat_audit["cross_modal_edge_pareto"]["combined_platform_footprint"]
         quant_sens = self.stat_audit["quantization_sensitivity"]
@@ -341,7 +362,7 @@ class TestModelZooIntegrity(unittest.TestCase):
     def test_sha256sum_block_and_matched_quant_entries_exact(self) -> None:
         # Every entry in the copy-paste sha256sum block must parse and match disk byte-for-byte
         checksum_pairs = re.findall(r"^([0-9a-f]{64})  (\S+)$", self.zoo_text, flags=re.MULTILINE)
-        expected_files = {*SHIPPED_V1_ONNX_SHARDS, *REQUIRED_V1_SIDECARS, OPTIONAL_EAR_LM_FILE}
+        expected_files = {*SHIPPED_V1_ONNX_SHARDS, *REQUIRED_V1_SIDECARS, OPTIONAL_EAR_LM_FILE, OPTIONAL_EAR_KN3_LM_FILE}
         parsed_files = {fname for _, fname in checksum_pairs}
         self.assertEqual(
             parsed_files,

@@ -208,10 +208,89 @@ def _sense_act_telemetry(mode: str, enc_loops: int) -> tuple[int, float]:
     saved_pct = round(max(0.0, (loops - rec) / float(loops)) * 100.0, 1)
     return rec, saved_pct
 
+def _safe_manifest_act_shard(manifest_path: Path, models_dir_resolved: Path, loop: int) -> Path | None:
+    if not manifest_path.is_file():
+        return None
+    try:
+        resolved_mf = manifest_path.resolve()
+        if not resolved_mf.is_relative_to(models_dir_resolved):
+            return None
+        data = json.loads(resolved_mf.read_text(encoding="utf-8"))
+    except (OSError, ValueError, json.JSONDecodeError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    shards = data.get("shards")
+    if not isinstance(shards, dict):
+        return None
+    entry = shards.get(f"loop_{loop}")
+    if entry is None:
+        entry = shards.get(str(loop))
+    raw_rel: object = None
+    if isinstance(entry, str):
+        raw_rel = entry
+    elif isinstance(entry, dict):
+        raw_rel = entry.get("filename") or entry.get("file") or entry.get("path")
+    if not isinstance(raw_rel, str):
+        return None
+    rel_clean = raw_rel.strip()
+    if not rel_clean or "\x00" in rel_clean or "\\" in rel_clean:
+        return None
+    rel_path = Path(rel_clean)
+    if rel_path.is_absolute() or ".." in rel_path.parts:
+        return None
+    try:
+        cand = (resolved_mf.parent / rel_path).resolve()
+    except OSError:
+        return None
+    if not cand.is_relative_to(models_dir_resolved):
+        return None
+    return cand if cand.is_file() else None
+
+def discover_sense_act_encoders(
+    models_dir: str | Path,
+    encoder_file: str = "shobdo-sense-encoder-int8.onnx",
+) -> dict[int, Path]:
+    """Discover optional Sense ACT early-exit sliced ONNX encoder shards (Loop-2 / Loop-3)."""
+    mdir = Path(models_dir).expanduser()
+    if not mdir.is_dir():
+        return {}
+    mdir_resolved = mdir.resolve()
+    enc_stem = Path(str(encoder_file or "shobdo-sense-encoder-int8.onnx")).stem
+    shards_dir = mdir / "sense_act_shards"
+    manifest_paths = (mdir / "sense_act_manifest.json", shards_dir / "sense_act_manifest.json")
+
+    discovered: dict[int, Path] = {}
+    for loop in (2, 3):
+        probes = (
+            mdir / f"shobdo-sense-encoder-loop{loop}-int8.onnx",
+            mdir / f"{enc_stem}-loop{loop}.onnx",
+            shards_dir / f"shobdo-sense-encoder-loop{loop}-int8.onnx",
+            shards_dir / f"{enc_stem}-loop{loop}.onnx",
+        )
+        matched = next((p for p in probes if p.is_file()), None)
+        if matched is None:
+            for mf_path in manifest_paths:
+                matched = _safe_manifest_act_shard(mf_path, mdir_resolved, loop)
+                if matched is not None:
+                    break
+        if matched is not None:
+            discovered[loop] = matched
+    return discovered
+
 class SenseONNX:
     """Local CPU ONNX Runtime inference wrapper for Shobdo Sense split INT8 models."""
-    def __init__(self, models_dir: str | Path = "web/models", threads: int = 1):
+    def __init__(
+        self,
+        models_dir: str | Path = "web/models",
+        threads: int = 1,
+        act_early_exit: bool = True,
+        act_encoder_paths: dict[int, str | Path] | None = None,
+        loop2_encoder_path: str | Path | None = None,
+        loop3_encoder_path: str | Path | None = None,
+    ):
         self.models_dir = Path(models_dir)
+        self._threads = int(threads)
         self.meta = json.loads((self.models_dir / "shobdo-sense-meta.json").read_text(encoding="utf-8"))
         from shobdo_sense.frontend import frontend_meta as _sense_frontend_meta
         self.frontend_schema = int((self.meta.get("frontend") or {}).get("version", 1))
@@ -220,9 +299,98 @@ class SenseONNX:
             if meta_fp != exp_fp:
                 raise ValueError(f"Sense frontend fingerprint mismatch: model={meta_fp!r}, runtime={exp_fp!r}")
         self.tok = json.loads((self.models_dir / "shobdo-sense-tokenizer.json").read_text(encoding="utf-8"))
-        self.enc = _ort_session(self.models_dir / self.meta["encoder_file"], threads)
-        self.dec = _ort_session(self.models_dir / self.meta["decoder_file"], threads)
+        enc_file = str(self.meta["encoder_file"])
+        self.enc = _ort_session(self.models_dir / enc_file, self._threads)
+        self.dec = _ort_session(self.models_dir / self.meta["decoder_file"], self._threads)
+        self.act_early_exit: bool = bool(act_early_exit)
+        self._act_encoders: dict[int, object] = {}
+
+        resolved_act: dict[int, Path] = discover_sense_act_encoders(self.models_dir, encoder_file=enc_file)
+        if act_encoder_paths is not None:
+            for raw_loop, raw_path in act_encoder_paths.items():
+                if isinstance(raw_loop, bool):
+                    raise ValueError(f"ACT loop index must be an integer, got {raw_loop!r}")
+                loop_idx = int(raw_loop)
+                if loop_idx < 1:
+                    raise ValueError(f"ACT loop index must be >= 1, got {raw_loop!r}")
+                if raw_path is None:
+                    resolved_act.pop(loop_idx, None)
+                    continue
+                p = Path(raw_path).expanduser()
+                if not p.is_file():
+                    raise FileNotFoundError(f"Explicit Sense ACT loop-{loop_idx} encoder not found: {p}")
+                resolved_act[loop_idx] = p
+        if loop2_encoder_path is not None:
+            p2 = Path(loop2_encoder_path).expanduser()
+            if not p2.is_file():
+                raise FileNotFoundError(f"Explicit Sense ACT loop-2 encoder not found: {p2}")
+            resolved_act[2] = p2
+        if loop3_encoder_path is not None:
+            p3 = Path(loop3_encoder_path).expanduser()
+            if not p3.is_file():
+                raise FileNotFoundError(f"Explicit Sense ACT loop-3 encoder not found: {p3}")
+            resolved_act[3] = p3
+
+        self._act_encoder_paths: dict[int, Path] = resolved_act
         self.last_telemetry: dict[str, object] | None = None
+
+    def resolve_act_route(
+        self,
+        mode: str,
+        *,
+        act_early_exit: bool | None = None,
+        exit_loop: int | None = None,
+    ) -> tuple[int, bool]:
+        """Resolve (executed_loop, act_sliced_used) mirroring web/src/sense_act_runtime.js escalation."""
+        meta = getattr(self, "meta", None) or {}
+        cfg = meta.get("config") if isinstance(meta, dict) else None
+        raw_enc_loops = cfg.get("enc_loops", 4) if isinstance(cfg, dict) else 4
+        enc_loops = max(1, int(raw_enc_loops))
+
+        target: int | None = None
+        if exit_loop is not None:
+            if isinstance(exit_loop, bool):
+                raise ValueError(f"exit_loop must be a positive integer, got {exit_loop!r}")
+            parsed_loop = int(exit_loop)
+            if parsed_loop < 1:
+                raise ValueError(f"exit_loop must be >= 1, got {exit_loop!r}")
+            target = min(enc_loops, parsed_loop)
+
+        use_act = bool(getattr(self, "act_early_exit", True) if act_early_exit is None else act_early_exit)
+        if not use_act:
+            return enc_loops, False
+
+        if target is None:
+            target = min(enc_loops, int(SENSE_ACT_EXIT_LOOP.get(str(mode), enc_loops)))
+
+        avail_set: set[int] = {enc_loops}
+        paths_map = getattr(self, "_act_encoder_paths", None)
+        if isinstance(paths_map, dict):
+            for k, v in paths_map.items():
+                if v is not None and isinstance(k, int) and not isinstance(k, bool) and 1 <= k < enc_loops:
+                    avail_set.add(k)
+        enc_map = getattr(self, "_act_encoders", None)
+        if isinstance(enc_map, dict):
+            for k, v in enc_map.items():
+                if v is not None and isinstance(k, int) and not isinstance(k, bool) and 1 <= k < enc_loops:
+                    avail_set.add(k)
+
+        chosen = next((loop for loop in sorted(avail_set) if loop >= target), enc_loops)
+        return chosen, bool(chosen < enc_loops)
+
+    def _get_act_encoder(self, loop: int):
+        enc_map = getattr(self, "_act_encoders", None)
+        if isinstance(enc_map, dict) and enc_map.get(loop) is not None:
+            return enc_map[loop]
+        paths_map = getattr(self, "_act_encoder_paths", None)
+        if not isinstance(paths_map, dict) or paths_map.get(loop) is None:
+            return None
+        sess = _ort_session(Path(paths_map[loop]), int(getattr(self, "_threads", 1)))
+        if not isinstance(enc_map, dict):
+            enc_map = {}
+            self._act_encoders = enc_map
+        enc_map[loop] = sess
+        return sess
 
     @staticmethod
     def _decode_sp(ids: list[int], pieces: list[str]) -> str:
@@ -245,26 +413,74 @@ class SenseONNX:
             max_len=max_src,
         )
 
-    def _record_telemetry(self, text: str, mode: str, enc_loops: int, encode_ms: float, decode_ms: float) -> str:
+    def _record_telemetry(
+        self,
+        text: str,
+        mode: str,
+        enc_loops: int,
+        encode_ms: float,
+        decode_ms: float,
+        *,
+        act_exit_loop: int | None = None,
+        act_sliced_used: bool = False,
+        act_encoder_file: str | None = None,
+    ) -> str:
         rec_loop, saved_pct = _sense_act_telemetry(mode, enc_loops)
+        loops = max(1, int(enc_loops))
+        eff_exit = min(loops, max(1, int(loops if act_exit_loop is None else act_exit_loop)))
+        realized_pct = round(max(0.0, (loops - eff_exit) / float(loops)) * 100.0, 1) if act_sliced_used else 0.0
+        default_enc = str((getattr(self, "meta", None) or {}).get("encoder_file") or "shobdo-sense-encoder-int8.onnx")
         self.last_telemetry = {
             "text": text,
             "mode": mode,
             "enc_loops": int(enc_loops),
             "recommended_exit_loop": rec_loop,
             "estimated_flops_saved_pct": saved_pct,
+            "act_exit_loop": eff_exit,
+            "act_sliced_used": bool(act_sliced_used),
+            "act_realized_flops_saved_pct": realized_pct,
+            "act_encoder_file": str(act_encoder_file or default_enc),
             "encode_ms": round(float(encode_ms), 3),
             "decode_ms": round(float(decode_ms), 3),
         }
         return text
 
-    def run_with_details(self, text: str, mode: str = "<bn>", max_new_tokens: int = 128, mix_bias: float = 1.5, beam_size: int = 1, length_penalty: float = 1.0) -> dict[str, object]:
+    def run_with_details(
+        self,
+        text: str,
+        mode: str = "<bn>",
+        max_new_tokens: int = 128,
+        mix_bias: float = 1.5,
+        beam_size: int = 1,
+        length_penalty: float = 1.0,
+        act_early_exit: bool | None = None,
+        exit_loop: int | None = None,
+    ) -> dict[str, object]:
         """Run Sense ONNX inference and return text plus loop-depth & EXP-INTERP-002 ACT telemetry."""
-        self.run(text, mode=mode, max_new_tokens=max_new_tokens, mix_bias=mix_bias, beam_size=beam_size, length_penalty=length_penalty)
+        self.run(
+            text,
+            mode=mode,
+            max_new_tokens=max_new_tokens,
+            mix_bias=mix_bias,
+            beam_size=beam_size,
+            length_penalty=length_penalty,
+            act_early_exit=act_early_exit,
+            exit_loop=exit_loop,
+        )
         assert isinstance(self.last_telemetry, dict)
         return dict(self.last_telemetry)
 
-    def run(self, text: str, mode: str = "<bn>", max_new_tokens: int = 128, mix_bias: float = 1.5, beam_size: int = 1, length_penalty: float = 1.0) -> str:
+    def run(
+        self,
+        text: str,
+        mode: str = "<bn>",
+        max_new_tokens: int = 128,
+        mix_bias: float = 1.5,
+        beam_size: int = 1,
+        length_penalty: float = 1.0,
+        act_early_exit: bool | None = None,
+        exit_loop: int | None = None,
+    ) -> str:
         if beam_size < 1:
             raise ValueError(f"beam_size must be >= 1, got {beam_size!r}")
         import numpy as np
@@ -274,8 +490,32 @@ class SenseONNX:
         schema = getattr(self, "frontend_schema", int((self.meta.get("frontend") or {}).get("version", 1)))
         ids, feats = encode_source(text, mode, cfg["max_src_len"], schema=schema)
         src_mask = np.ones((1, len(ids)), dtype=np.float32)
+        enc_feed = {"src_ids": np.array([ids], dtype=np.int64), "src_feats": np.array([feats], dtype=np.float32), "src_mask": src_mask}
+        act_exit_loop, act_sliced_used = self.resolve_act_route(mode, act_early_exit=act_early_exit, exit_loop=exit_loop)
+        default_enc_file = str(self.meta.get("encoder_file") or "shobdo-sense-encoder-int8.onnx")
+        act_encoder_file = default_enc_file
+
         t_enc0 = time.perf_counter()
-        cross = self.enc.run(None, {"src_ids": np.array([ids], dtype=np.int64), "src_feats": np.array([feats], dtype=np.float32), "src_mask": src_mask})
+        if act_sliced_used:
+            try:
+                act_enc = self._get_act_encoder(act_exit_loop)
+                if act_enc is None:
+                    raise RuntimeError(f"Sense ACT loop-{act_exit_loop} encoder unavailable")
+                cross = act_enc.run(None, enc_feed)
+                paths_map = getattr(self, "_act_encoder_paths", None)
+                act_path = paths_map.get(act_exit_loop) if isinstance(paths_map, dict) else None
+                if act_path is not None:
+                    act_encoder_file = Path(act_path).name
+                else:
+                    act_encoder_file = str(getattr(act_enc, "encoder_file", f"{Path(default_enc_file).stem}-loop{act_exit_loop}.onnx"))
+            except Exception:
+                act_exit_loop = enc_loops
+                act_sliced_used = False
+                act_encoder_file = default_enc_file
+                t_enc0 = time.perf_counter()
+                cross = self.enc.run(None, enc_feed)
+        else:
+            cross = self.enc.run(None, enc_feed)
         encode_ms = (time.perf_counter() - t_enc0) * 1000.0
         t_dec0 = time.perf_counter()
         n_layers, pad_id, eos_id, bos_id = int(cfg["dec_layers"]), int(cfg.get("pad_id", 0)), int(cfg["eos_id"]), int(cfg["bos_id"])
@@ -296,7 +536,16 @@ class SenseONNX:
                 if (nxt := int(np.argmax(logits))) == eos_id: break
                 gen.append(nxt); cur_tok = nxt; past = outs[1:]
             out_text = self._decode_sp(gen, self.tok["pieces"])
-            return self._record_telemetry(out_text, mode, enc_loops, encode_ms, (time.perf_counter() - t_dec0) * 1000.0)
+            return self._record_telemetry(
+                out_text,
+                mode,
+                enc_loops,
+                encode_ms,
+                (time.perf_counter() - t_dec0) * 1000.0,
+                act_exit_loop=act_exit_loop,
+                act_sliced_used=act_sliced_used,
+                act_encoder_file=act_encoder_file,
+            )
 
         # Batched Beam Search (falls back cleanly to per-beam stepping on legacy batch=1 ONNX decoders)
         dec_ins = self.dec.get_inputs() if callable(getattr(self.dec, "get_inputs", None)) else []
@@ -340,7 +589,16 @@ class SenseONNX:
             tok_arr = np.array([[c[3]] for c in top_c], dtype=np.int64)
         best = max(finished, key=lambda it: it[0])[1] if finished else (seqs[0] if seqs else [])
         out_text = self._decode_sp(best, self.tok["pieces"])
-        return self._record_telemetry(out_text, mode, enc_loops, encode_ms, (time.perf_counter() - t_dec0) * 1000.0)
+        return self._record_telemetry(
+            out_text,
+            mode,
+            enc_loops,
+            encode_ms,
+            (time.perf_counter() - t_dec0) * 1000.0,
+            act_exit_loop=act_exit_loop,
+            act_sliced_used=act_sliced_used,
+            act_encoder_file=act_encoder_file,
+        )
 
 from shobdo.client import ShobdoClient, ShobdoClientError
 from shobdo.ear import CompactBigramLM, EarONNX, ModifiedKneserNeyLM, load_ear_lm, resolve_ear_lm_path
@@ -364,6 +622,7 @@ __all__ = [
     "VoiceONNX",
     "__model_schema_version__",
     "__version__",
+    "discover_sense_act_encoders",
     "load_ear_lm",
     "resolve_ear_lm_path",
     "write_pcm16_wav",

@@ -23,6 +23,7 @@ if str(REPO_ROOT) not in sys.path:
 
 MODELS_DIR = REPO_ROOT / "web" / "models"
 LM_ARTIFACT_PATH = MODELS_DIR / "shobdo-ear-lm-v1.json"
+KN3_LM_ARTIFACT_PATH = MODELS_DIR / "shobdo-ear-kn3-lm.json.gz"
 
 
 def _probs_to_log_probs(rows: list[list[float]]) -> list[list[float]]:
@@ -322,20 +323,21 @@ class TestEarONNXNBestRescoringContracts(unittest.TestCase):
         self.assertEqual(ear2.decode_log_probs(lp_2, beam_size=8, nbest_lm=False), "প্রদান করাহয়")
         self.assertEqual(ear3.decode_log_probs(lp_3, beam_size=8, nbest_lm=False), "আম")
 
-        # 2. With nbest_lm=True, MUST call ctc_prefix_beam_with_lm(..., lm=None, return_nbest=True)
+        # 2. With nbest_lm=True and explicit bigram lm_path, MUST call ctc_prefix_beam_with_lm(..., lm=None, return_nbest=True)
         #    (ZERO step-level shallow fusion!) followed by rescore_ctc_beam_hypotheses(..., lm, lm_weight=0.10, word_bonus=0.20).
         with (
             mock.patch.object(ear_mod, "ctc_prefix_beam_with_lm", wraps=ctc_prefix_beam_with_lm) as spy_beam,
             mock.patch.object(ear_mod, "rescore_ctc_beam_hypotheses", wraps=rescore_ctc_beam_hypotheses) as spy_rescore,
         ):
-            out1 = ear1.decode_log_probs(lp_1, beam_size=8, nbest_lm=True)
-            det1 = ear1.decode_log_probs(lp_1, beam_size=8, nbest_lm=True, return_details=True)
-            out2 = ear2.decode_log_probs(lp_2, beam_size=8, nbest_lm=True)
-            det2 = ear2.decode_log_probs(lp_2, beam_size=8, nbest_lm=True, return_details=True)
+            out1 = ear1.decode_log_probs(lp_1, beam_size=8, nbest_lm=True, lm_path=LM_ARTIFACT_PATH)
+            det1 = ear1.decode_log_probs(lp_1, beam_size=8, nbest_lm=True, lm_path=LM_ARTIFACT_PATH, return_details=True)
+            out2 = ear2.decode_log_probs(lp_2, beam_size=8, nbest_lm=True, lm_path=LM_ARTIFACT_PATH)
+            det2 = ear2.decode_log_probs(lp_2, beam_size=8, nbest_lm=True, lm_path=LM_ARTIFACT_PATH, return_details=True)
 
         self.assertEqual(out1, "পর থেকে")
         self.assertEqual(det1["text"], out1)
         self.assertTrue(det1["lm_rescored"])
+        self.assertEqual(det1["lm_type"], "bigram")
         self.assertAlmostEqual(det1["lm_weight"], 0.10, places=6)
         self.assertAlmostEqual(det1["word_bonus"], 0.20, places=6)
         self.assertEqual(Path(det1["lm_path"]).resolve(), LM_ARTIFACT_PATH.resolve())
@@ -345,6 +347,7 @@ class TestEarONNXNBestRescoringContracts(unittest.TestCase):
         self.assertEqual(out2, "প্রদান করা হয়")
         self.assertEqual(det2["text"], out2)
         self.assertTrue(det2["lm_rescored"])
+        self.assertEqual(det2["lm_type"], "bigram")
         self.assertAlmostEqual(det2["lm_weight"], 0.10, places=6)
         self.assertAlmostEqual(det2["word_bonus"], 0.20, places=6)
 
@@ -426,14 +429,30 @@ class TestEarONNXNBestRescoringContracts(unittest.TestCase):
                     eng.transcribe(wav, nbest_lm=True, word_bonus=float("inf"))
 
     def test_auto_discovery_fail_closed_missing_file_and_single_load_caching(self) -> None:
-        from shobdo.ear import CompactBigramLM, EarONNX, resolve_ear_lm_path
+        from shobdo.ear import CompactBigramLM, EarONNX, ModifiedKneserNeyLM, resolve_ear_lm_path
 
-        # 1. Global repo auto-discovery finds web/models/shobdo-ear-lm-v1.json
+        # 1. Global repo auto-discovery prefers web/models/shobdo-ear-kn3-lm.json.gz when present,
+        #    while prefer_kn3=False selects legacy shobdo-ear-lm-v1.json.
         discovered = resolve_ear_lm_path()
-        self.assertEqual(discovered.resolve(), LM_ARTIFACT_PATH.resolve())
+        if KN3_LM_ARTIFACT_PATH.is_file():
+            self.assertEqual(discovered.resolve(), KN3_LM_ARTIFACT_PATH.resolve())
+        else:
+            self.assertEqual(discovered.resolve(), LM_ARTIFACT_PATH.resolve())
+        self.assertEqual(resolve_ear_lm_path(prefer_kn3=False).resolve(), LM_ARTIFACT_PATH.resolve())
 
-        # 2. Explicit models_dir auto-discovery finds shobdo-ear-lm-v1.json inside models_dir
+        # 2. Explicit models_dir auto-discovery prefers KN3 when both exist and falls back to bigram when only bigram exists
         with tempfile.TemporaryDirectory() as tmp:
+            both_dir = Path(tmp) / "both_models"
+            both_dir.mkdir()
+            copied_both_bi = both_dir / "shobdo-ear-lm-v1.json"
+            shutil.copy2(LM_ARTIFACT_PATH, copied_both_bi)
+            mini_kn3 = ModifiedKneserNeyLM.from_texts(["পর থেকে আমাদের কাজ শুরু হবে"] * 3)
+            mini_kn3_path = both_dir / "shobdo-ear-kn3-lm.json.gz"
+            mini_kn3.save(mini_kn3_path)
+            self.assertEqual(resolve_ear_lm_path(models_dir=both_dir).resolve(), mini_kn3_path.resolve())
+            self.assertEqual(resolve_ear_lm_path(lm_path=both_dir).resolve(), mini_kn3_path.resolve())
+            self.assertEqual(resolve_ear_lm_path(models_dir=both_dir, prefer_kn3=False).resolve(), copied_both_bi.resolve())
+
             populated = Path(tmp) / "populated"
             populated.mkdir()
             copied_lm = populated / "shobdo-ear-lm-v1.json"

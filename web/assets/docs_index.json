@@ -60,7 +60,7 @@
     },
     {
       "kind": "doc",
-      "title": "Model Card for Shobdo Ear (`ShobdoEar-FC22` v1.3 Streaming ASR)",
+      "title": "Model Card for Shobdo Ear (`ShobdoEar-FC22` v1.4 Streaming ASR + Optional `KN3-LM v2`)",
       "path": "docs/MODEL_CARD_EAR.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_EAR.md",
       "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - automatic-speech-recognition - asr - streaming-asr - fastconformer - bangla - bengali - banglish - onnx - int8 - webassembly - edge-ai dataset"

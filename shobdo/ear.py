@@ -21,6 +21,16 @@ DEFAULT_LM_FILENAME = "shobdo-ear-lm-v1.json"
 DEFAULT_KN3_LM_FILENAME = "shobdo-ear-kn3-lm.json.gz"
 DEFAULT_LM_WEIGHT = 0.10
 DEFAULT_WORD_BONUS = 0.20
+DEFAULT_KN3_LM_WEIGHT = 0.20
+DEFAULT_KN3_WORD_BONUS = 0.15
+
+
+def _ear_lm_type(lm_obj: CompactBigramLM | ModifiedKneserNeyLM | None) -> str:
+    if lm_obj is None:
+        return "none"
+    if isinstance(lm_obj, ModifiedKneserNeyLM):
+        return "kn3"
+    return "bigram"
 
 
 def load_ear_lm(path: str | Path) -> CompactBigramLM | ModifiedKneserNeyLM:
@@ -29,7 +39,12 @@ def load_ear_lm(path: str | Path) -> CompactBigramLM | ModifiedKneserNeyLM:
     if p.name.endswith(".gz"):
         return ModifiedKneserNeyLM.load(p)
     raw = json.loads(p.read_text(encoding="utf-8"))
-    if isinstance(raw, dict) and ("trigrams" in raw or "char_ngrams" in raw or raw.get("format") == "shobdo_kn3_lm_v1"):
+    if isinstance(raw, dict) and (
+        (raw.get("schema_version") == 2 and all(k in raw for k in ("v", "u", "b", "t")))
+        or "trigrams" in raw
+        or "char_ngrams" in raw
+        or raw.get("format") == "shobdo_kn3_lm_v1"
+    ):
         return ModifiedKneserNeyLM.from_dict(raw)
     return CompactBigramLM.load(p)
 
@@ -46,37 +61,53 @@ def resolve_ear_lm_path(
     *,
     models_dir: str | Path | None = None,
     lm_filename: str = DEFAULT_LM_FILENAME,
+    prefer_kn3: bool = True,
 ) -> Path:
-    """Resolve Shobdo Ear N-best bigram LM JSON path, failing closed with FileNotFoundError if absent."""
+    """Resolve Shobdo Ear N-best LM path (preferring KN3 .json.gz over bigram .json), failing closed if absent."""
+    filenames: list[str] = []
+    if prefer_kn3:
+        filenames.append(DEFAULT_KN3_LM_FILENAME)
+    if lm_filename and lm_filename not in filenames:
+        filenames.append(lm_filename)
+    if DEFAULT_LM_FILENAME not in filenames:
+        filenames.append(DEFAULT_LM_FILENAME)
+
     if lm_path is not None:
         raw = Path(lm_path).expanduser()
-        target = (raw / lm_filename) if raw.is_dir() else raw
-        if target.is_file():
-            return target
+        if raw.is_dir():
+            dir_cands = [raw / fname for fname in filenames]
+            for cand in dir_cands:
+                if cand.is_file():
+                    return cand
+            searched = ", ".join(str(c) for c in dir_cands)
+            raise FileNotFoundError(
+                f"Shobdo Ear N-best LM artifact ({DEFAULT_KN3_LM_FILENAME} or {DEFAULT_LM_FILENAME}) not found in "
+                f"{raw}; searched: {searched}. Provide a valid lm_path or place {DEFAULT_KN3_LM_FILENAME} "
+                f"or {DEFAULT_LM_FILENAME} inside your models directory."
+            )
+        if raw.is_file():
+            return raw
         raise FileNotFoundError(
-            f"Shobdo Ear N-best LM file not found: {target}. "
-            f"Provide a valid lm_path or place {lm_filename} inside your models directory."
+            f"Shobdo Ear N-best LM file not found: {raw}. "
+            f"Provide a valid lm_path or place {DEFAULT_KN3_LM_FILENAME} or {DEFAULT_LM_FILENAME} "
+            f"inside your models directory."
         )
 
     candidates: list[Path] = []
     if models_dir is not None:
-        mdir = Path(models_dir).expanduser()
-        candidates.append(mdir / lm_filename)
-        if lm_filename != DEFAULT_LM_FILENAME:
-            candidates.append(mdir / DEFAULT_LM_FILENAME)
+        search_dirs = (Path(models_dir).expanduser(),)
     else:
-        for base in (
+        search_dirs = (
             Path.cwd() / "web" / "models",
             Path(__file__).resolve().parents[1] / "web" / "models",
             DEFAULT_CACHE_DIR,
-        ):
-            cand = base / lm_filename
+        )
+
+    for base in search_dirs:
+        for fname in filenames:
+            cand = base / fname
             if cand not in candidates:
                 candidates.append(cand)
-            if lm_filename != DEFAULT_LM_FILENAME:
-                fallback = base / DEFAULT_LM_FILENAME
-                if fallback not in candidates:
-                    candidates.append(fallback)
 
     for cand in candidates:
         if cand.is_file():
@@ -84,8 +115,9 @@ def resolve_ear_lm_path(
 
     searched = ", ".join(str(c) for c in candidates)
     raise FileNotFoundError(
-        f"Shobdo Ear N-best LM artifact ({lm_filename}) not found; searched: {searched}. "
-        f"Pass lm_path=... or place {DEFAULT_LM_FILENAME} inside models_dir."
+        f"Shobdo Ear N-best LM artifact ({DEFAULT_KN3_LM_FILENAME} or {DEFAULT_LM_FILENAME}) not found; "
+        f"searched: {searched}. "
+        f"Pass lm_path=... or place {DEFAULT_KN3_LM_FILENAME} or {DEFAULT_LM_FILENAME} inside models_dir."
     )
 
 
@@ -122,6 +154,7 @@ class EarONNX:
         lm_path: str | Path | None = None,
         lm_weight: float = DEFAULT_LM_WEIGHT,
         word_bonus: float = DEFAULT_WORD_BONUS,
+        char_backoff_weight: float | None = None,
     ):
         raw_path = Path(model_path)
         self.model_path = (raw_path / "shobdo-ear-fc22-int8.onnx") if raw_path.is_dir() else raw_path
@@ -137,6 +170,11 @@ class EarONNX:
         self.lm_path: Path | None = Path(lm_path) if lm_path is not None else None
         self.lm_weight: float = _validate_finite_float("lm_weight", lm_weight)
         self.word_bonus: float = _validate_finite_float("word_bonus", word_bonus)
+        self.char_backoff_weight: float | None = (
+            _validate_finite_float("char_backoff_weight", char_backoff_weight)
+            if char_backoff_weight is not None
+            else None
+        )
         self._lm_cache: dict[Path, CompactBigramLM | ModifiedKneserNeyLM] = {}
         self._lm: CompactBigramLM | ModifiedKneserNeyLM | None = None
         self._lm_default_path: Path | None = None
@@ -159,11 +197,16 @@ class EarONNX:
         )
 
     @property
-    def lm(self) -> CompactBigramLM | None:
-        """Return the cached CompactBigramLM instance if loaded."""
+    def lm(self) -> CompactBigramLM | ModifiedKneserNeyLM | None:
+        """Return the cached Ear LM instance (ModifiedKneserNeyLM or CompactBigramLM) if loaded."""
         return getattr(self, "_lm", None)
 
-    def _resolve_lm_path(self, lm_path: str | Path | None = None) -> Path:
+    def _resolve_lm_path(
+        self,
+        lm_path: str | Path | None = None,
+        *,
+        prefer_kn3: bool = True,
+    ) -> Path:
         eff_path = lm_path if lm_path is not None else getattr(self, "lm_path", None)
         meta = getattr(self, "meta", None) or {}
         lm_filename = str(meta.get("lm_file") or DEFAULT_LM_FILENAME)
@@ -172,7 +215,12 @@ class EarONNX:
             model_path = getattr(self, "model_path", None)
             if model_path is not None:
                 models_dir = Path(model_path).parent
-        return resolve_ear_lm_path(eff_path, models_dir=models_dir, lm_filename=lm_filename)
+        return resolve_ear_lm_path(
+            eff_path,
+            models_dir=models_dir,
+            lm_filename=lm_filename,
+            prefer_kn3=prefer_kn3,
+        )
 
     def _get_lm(self, lm_path: str | Path | None = None) -> tuple[CompactBigramLM | ModifiedKneserNeyLM, Path]:
         cache: dict[Path, CompactBigramLM | ModifiedKneserNeyLM] | None = getattr(self, "_lm_cache", None)
@@ -219,7 +267,8 @@ class EarONNX:
         use_nbest_lm: bool,
         eff_lm_weight: float,
         eff_word_bonus: float,
-        lm_pair: tuple[CompactBigramLM, Path] | None,
+        eff_char_backoff_weight: float,
+        lm_pair: tuple[CompactBigramLM | ModifiedKneserNeyLM, Path] | None,
         return_details: bool,
     ) -> str | dict[str, Any]:
         rows = log_probs.tolist() if hasattr(log_probs, "tolist") else list(log_probs)
@@ -228,12 +277,14 @@ class EarONNX:
         blank_id = int(getattr(self, "blank_id", meta.get("blank_id", 0)))
         lm_obj = lm_pair[0] if lm_pair is not None else None
         resolved_lm_path = lm_pair[1] if lm_pair is not None else None
+        lm_kind = _ear_lm_type(lm_obj) if use_nbest_lm else "none"
 
         if not rows or eff_beam <= 0:
             result: dict[str, Any] = {
                 "text": "",
                 "beam_size": eff_beam,
                 "lm_rescored": False,
+                "lm_type": lm_kind,
                 "lm_weight": eff_lm_weight if use_nbest_lm else 0.0,
                 "word_bonus": eff_word_bonus if use_nbest_lm else 0.0,
                 "lm_path": str(resolved_lm_path) if resolved_lm_path is not None else None,
@@ -243,9 +294,9 @@ class EarONNX:
             return result if return_details else ""
 
         if use_nbest_lm:
-            # Strict two-pass N-best rescoring (EXP-EAR-006):
+            # Strict two-pass N-best rescoring (EXP-EAR-006 / EXP-EAR-011):
             # 1) Acoustic-only CTC prefix beam search with lm=None (zero step-level shallow fusion).
-            # 2) Millisecond N-best rescoring via rescore_ctc_beam_hypotheses().
+            # 2) Millisecond N-best rescoring via KN3 ModifiedKneserNeyLM or CompactBigramLM.
             nbest = ctc_prefix_beam_with_lm(
                 rows,
                 pieces,
@@ -265,6 +316,7 @@ class EarONNX:
                     lm_obj,
                     lm_weight=eff_lm_weight,
                     word_bonus=eff_word_bonus,
+                    char_backoff_weight=eff_char_backoff_weight,
                 )
             else:
                 ranked = rescore_ctc_beam_hypotheses(
@@ -278,6 +330,7 @@ class EarONNX:
                 "text": text,
                 "beam_size": eff_beam,
                 "lm_rescored": True,
+                "lm_type": lm_kind,
                 "lm_weight": eff_lm_weight,
                 "word_bonus": eff_word_bonus,
                 "lm_path": str(resolved_lm_path) if resolved_lm_path is not None else None,
@@ -296,6 +349,7 @@ class EarONNX:
             "text": text,
             "beam_size": eff_beam,
             "lm_rescored": False,
+            "lm_type": "none",
             "lm_weight": 0.0,
             "word_bonus": 0.0,
             "lm_path": None,
@@ -313,9 +367,10 @@ class EarONNX:
         lm_path: str | Path | None = None,
         lm_weight: float | None = None,
         word_bonus: float | None = None,
+        char_backoff_weight: float | None = None,
         return_details: bool = False,
     ) -> str | dict[str, Any]:
-        """Decode [T, V] CTC log-probs with pure Beam-K/greedy or opt-in N-best bigram LM rescoring."""
+        """Decode [T, V] CTC log-probs with pure Beam-K/greedy or opt-in N-best KN3/bigram LM rescoring."""
         meta = getattr(self, "meta", None) or {}
         default_beam = int(getattr(self, "beam_size_default", meta.get("beam_size_default", 8)))
         eff_beam = int(default_beam if beam_size is None else beam_size)
@@ -326,6 +381,8 @@ class EarONNX:
         eff_word_bonus = _validate_finite_float(
             "word_bonus", getattr(self, "word_bonus", DEFAULT_WORD_BONUS) if word_bonus is None else word_bonus
         )
+        raw_cbw = getattr(self, "char_backoff_weight", None) if char_backoff_weight is None else char_backoff_weight
+        eff_char_backoff_weight = 0.0 if raw_cbw is None else _validate_finite_float("char_backoff_weight", raw_cbw)
         lm_pair = self._get_lm(lm_path) if use_nbest_lm else None
         return self._decode_log_probs_impl(
             log_probs,
@@ -333,6 +390,7 @@ class EarONNX:
             use_nbest_lm=use_nbest_lm,
             eff_lm_weight=eff_lm_weight,
             eff_word_bonus=eff_word_bonus,
+            eff_char_backoff_weight=eff_char_backoff_weight,
             lm_pair=lm_pair,
             return_details=return_details,
         )
@@ -346,6 +404,7 @@ class EarONNX:
         lm_path: str | Path | None = None,
         lm_weight: float | None = None,
         word_bonus: float | None = None,
+        char_backoff_weight: float | None = None,
         return_details: bool = False,
     ) -> str | dict[str, Any]:
         import numpy as np
@@ -360,8 +419,12 @@ class EarONNX:
         eff_word_bonus = _validate_finite_float(
             "word_bonus", getattr(self, "word_bonus", DEFAULT_WORD_BONUS) if word_bonus is None else word_bonus
         )
+        raw_cbw = getattr(self, "char_backoff_weight", None) if char_backoff_weight is None else char_backoff_weight
+        eff_char_backoff_weight = 0.0 if raw_cbw is None else _validate_finite_float("char_backoff_weight", raw_cbw)
         lm_pair = self._get_lm(lm_path) if use_nbest_lm else None
+        lm_obj = lm_pair[0] if lm_pair is not None else None
         resolved_lm_path = lm_pair[1] if lm_pair is not None else None
+        lm_kind = _ear_lm_type(lm_obj) if use_nbest_lm else "none"
 
         samples, sr = _decode_audio_input(audio)
         if isinstance(audio, (list, tuple)) or hasattr(audio, "__array__"):
@@ -371,6 +434,7 @@ class EarONNX:
                 "text": "",
                 "beam_size": eff_beam,
                 "lm_rescored": False,
+                "lm_type": lm_kind,
                 "lm_weight": eff_lm_weight if use_nbest_lm else 0.0,
                 "word_bonus": eff_word_bonus if use_nbest_lm else 0.0,
                 "lm_path": str(resolved_lm_path) if resolved_lm_path is not None else None,
@@ -385,6 +449,7 @@ class EarONNX:
                 "text": "",
                 "beam_size": eff_beam,
                 "lm_rescored": False,
+                "lm_type": lm_kind,
                 "lm_weight": eff_lm_weight if use_nbest_lm else 0.0,
                 "word_bonus": eff_word_bonus if use_nbest_lm else 0.0,
                 "lm_path": str(resolved_lm_path) if resolved_lm_path is not None else None,
@@ -430,6 +495,7 @@ class EarONNX:
                 "text": text,
                 "beam_size": eff_beam,
                 "lm_rescored": False,
+                "lm_type": "none",
                 "lm_weight": 0.0,
                 "word_bonus": 0.0,
                 "lm_path": None,
@@ -443,6 +509,7 @@ class EarONNX:
             use_nbest_lm=use_nbest_lm,
             eff_lm_weight=eff_lm_weight,
             eff_word_bonus=eff_word_bonus,
+            eff_char_backoff_weight=eff_char_backoff_weight,
             lm_pair=lm_pair,
             return_details=return_details,
         )
@@ -456,8 +523,9 @@ class EarONNX:
         lm_path: str | Path | None = None,
         lm_weight: float | None = None,
         word_bonus: float | None = None,
+        char_backoff_weight: float | None = None,
     ) -> dict[str, Any]:
-        """Transcribe audio and return structured metadata including lm_rescored, lm_weight, and word_bonus."""
+        """Transcribe audio and return structured metadata including lm_rescored, lm_type, lm_weight, and word_bonus."""
         res = self.transcribe(
             audio,
             sample_rate=sample_rate,
@@ -466,6 +534,7 @@ class EarONNX:
             lm_path=lm_path,
             lm_weight=lm_weight,
             word_bonus=word_bonus,
+            char_backoff_weight=char_backoff_weight,
             return_details=True,
         )
         assert isinstance(res, dict)
@@ -474,9 +543,14 @@ class EarONNX:
 
 __all__ = [
     "CompactBigramLM",
+    "DEFAULT_KN3_LM_FILENAME",
+    "DEFAULT_KN3_LM_WEIGHT",
+    "DEFAULT_KN3_WORD_BONUS",
     "DEFAULT_LM_FILENAME",
     "DEFAULT_LM_WEIGHT",
     "DEFAULT_WORD_BONUS",
     "EarONNX",
+    "ModifiedKneserNeyLM",
+    "load_ear_lm",
     "resolve_ear_lm_path",
 ]
