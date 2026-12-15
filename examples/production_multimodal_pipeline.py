@@ -30,12 +30,14 @@ if str(REPO_ROOT) not in sys.path:
 from shobdo import (  # noqa: E402
     CompactBigramLM,
     EarONNX,
+    ModifiedKneserNeyLM,
     Phonology,
     ReadONNX,
     SenseONNX,
     ShobdoPipeline,
     VoiceONNX,
     __version__,
+    load_ear_lm,
     resolve_ear_lm_path,
     write_pcm16_wav,
 )
@@ -122,10 +124,10 @@ def _load_ear_lm(
     lm_path: Path | None,
     *,
     allow_fallback: bool,
-) -> tuple[CompactBigramLM, str, float, str | None]:
+) -> tuple[CompactBigramLM | ModifiedKneserNeyLM, str, float, str | None]:
     try:
         resolved = resolve_ear_lm_path(lm_path, models_dir=models_dir)
-        lm = CompactBigramLM.load(resolved)
+        lm = load_ear_lm(resolved)
         size_kb = round(resolved.stat().st_size / 1024.0, 2)
         return lm, "artifact", size_kb, str(resolved)
     except FileNotFoundError:
@@ -482,7 +484,7 @@ def _run_stage_4_ear_asr(
     }
 
     if dry_run:
-        lm_obj: CompactBigramLM | None = None
+        lm_obj: CompactBigramLM | ModifiedKneserNeyLM | None = None
         if args.nbest_lm:
             lm_obj, lm_source, lm_size_kb, lm_resolved = _load_ear_lm(
                 args.models_dir,
