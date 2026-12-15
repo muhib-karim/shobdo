@@ -33,6 +33,10 @@ from scripts.reporting.charts.sae_and_duplex import (  # noqa: E402
     build_sae_circuit_svg,
     render_all_v4_charts,
 )
+from scripts.reporting.charts.frontier_v3_charts import (  # noqa: E402
+    check_v5_frontier_charts,
+    render_all_v5_frontier_charts,
+)
 from scripts.reporting.charts.graph_roofline import (  # noqa: E402
     check_graph_roofline_charts,
     render_all_graph_roofline_charts,
@@ -149,6 +153,7 @@ def main(argv: list[str] | None = None) -> int:
             drifts.extend(_check_causal_interp_charts(charts_dir, repo_root=args.repo_root))
             drifts.extend(_check_sota_pareto_charts(charts_dir, repo_root=args.repo_root))
             drifts.extend(_check_v4_charts(telemetry, charts_dir, repo_root=args.repo_root))
+            drifts.extend(check_v5_frontier_charts(telemetry, charts_dir, repo_root=args.repo_root))
         else:
             written = render_all_v2_charts(telemetry, charts_dir)
             artistic = render_all_artistic_charts(telemetry, charts_dir, repo_root=args.repo_root)
@@ -160,6 +165,7 @@ def main(argv: list[str] | None = None) -> int:
             causal = _render_causal_interp_charts(charts_dir, repo_root=args.repo_root)
             sota = _render_sota_pareto_charts(charts_dir, repo_root=args.repo_root)
             v4 = render_all_v4_charts(telemetry, charts_dir, repo_root=args.repo_root)
+            v5 = render_all_v5_frontier_charts(telemetry, charts_dir, repo_root=args.repo_root)
             print(
                 f"[reporting] Rendered {len(written)} v2 SVG charts, "
                 f"{len(artistic)} artistic SVG charts, "
@@ -169,8 +175,9 @@ def main(argv: list[str] | None = None) -> int:
                 f"{len(pareto)} pareto frontier SVG chart, "
                 f"{len(roof)} ONNX graph roofline SVG chart, "
                 f"{len(causal)} causal interp SVG chart, "
-                f"{len(sota)} SOTA pareto SVG chart, and "
-                f"{len(v4)} v4 SAE/duplex SVG charts."
+                f"{len(sota)} SOTA pareto SVG chart, "
+                f"{len(v4)} v4 SAE/duplex SVG charts, and "
+                f"{len(v5)} v5 frontier SVG charts."
             )
 
     if args.target in ("all", "paper"):

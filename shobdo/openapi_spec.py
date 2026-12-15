@@ -76,6 +76,9 @@ def build_openapi_spec() -> dict[str, Any]:
             {"name": "Text", "description": "Multi-task Bangla Sense transliteration, repair, and dialect routing."},
             {"name": "Vision", "description": "Local Bangla document OCR line detection and recognition."},
             {"name": "Pipelines", "description": "End-to-end multimodal speech-to-speech and OCR-to-speech chains."},
+            {"name": "Retrieval", "description": "Matryoshka + 1-bit binary multilingual embeddings and hybrid BM25+Dense RAG."},
+            {"name": "Safety", "description": "Zero-cloud Bangla/Banglish prompt-injection defense and PII redaction."},
+            {"name": "Billing", "description": "Multi-tenant USD/BDT plan tiers and metered API usage analytics."},
         ],
         "paths": {
             "/health": {
@@ -522,6 +525,228 @@ def build_openapi_spec() -> dict[str, Any]:
                             },
                         },
                         **_error_response_refs(),
+                    },
+                }
+            },
+            "/v1/embeddings": {
+                "post": {
+                    "operationId": "createEmbeddings",
+                    "summary": "Generate Bangla/Banglish/English Matryoshka embeddings",
+                    "description": "Encodes text into 64/128/256/384-d L2-normalized floats or 1-bit packed binary hex strings.",
+                    "tags": ["Retrieval"],
+                    "requestBody": {
+                        "required": True,
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/EmbeddingsRequest"},
+                            }
+                        },
+                    },
+                    "responses": {
+                        "200": {
+                            "description": "Embedding vectors in OpenAI list format.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/EmbeddingsResponse"},
+                                }
+                            },
+                        },
+                        **_error_response_refs(),
+                    },
+                }
+            },
+            "/v1/rag/index": {
+                "post": {
+                    "operationId": "indexRagDocuments",
+                    "summary": "Index documents into the Hybrid Bangla/Banglish RAG store",
+                    "description": "Indexes strings or document records with Bangla BM25 + Matryoshka dense and 1-bit binary vectors.",
+                    "tags": ["Retrieval"],
+                    "requestBody": {
+                        "required": True,
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/RagIndexRequest"},
+                            }
+                        },
+                    },
+                    "responses": {
+                        "200": {
+                            "description": "Document indexing summary.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/GenericObjectResponse"},
+                                }
+                            },
+                        },
+                        **_error_response_refs(),
+                    },
+                }
+            },
+            "/v1/rag/query": {
+                "post": {
+                    "operationId": "queryRagDocuments",
+                    "summary": "Search indexed Bangla/Banglish documents via Hybrid BM25+Dense RRF",
+                    "description": "Retrieves top-k ranked documents using hybrid RRF, dense MRL, BM25, or binary shortlist search.",
+                    "tags": ["Retrieval"],
+                    "requestBody": {
+                        "required": True,
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/RagQueryRequest"},
+                            }
+                        },
+                    },
+                    "responses": {
+                        "200": {
+                            "description": "Ranked retrieval results.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/GenericObjectResponse"},
+                                }
+                            },
+                        },
+                        **_error_response_refs(),
+                    },
+                }
+            },
+            "/v1/guard/scan": {
+                "post": {
+                    "operationId": "guardScanText",
+                    "summary": "Scan text for Bangla/Banglish prompt injection, PII, safety, and intent",
+                    "description": "Runs hybrid Shobdo Guard safety, prompt-injection, PII span, and intent classification.",
+                    "tags": ["Safety"],
+                    "requestBody": {
+                        "required": True,
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/GuardScanRequest"},
+                            }
+                        },
+                    },
+                    "responses": {
+                        "200": {
+                            "description": "Structured safety and PII scan output.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/GenericObjectResponse"},
+                                }
+                            },
+                        },
+                        **_error_response_refs(),
+                    },
+                }
+            },
+            "/v1/guard/redact": {
+                "post": {
+                    "operationId": "guardRedactPii",
+                    "summary": "Redact BD/IN NID, phone, wallet, bank IBAN, email, and dates",
+                    "description": "Replaces detected PII spans across ASCII and Bengali digits with configurable placeholders.",
+                    "tags": ["Safety"],
+                    "requestBody": {
+                        "required": True,
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/GuardRedactRequest"},
+                            }
+                        },
+                    },
+                    "responses": {
+                        "200": {
+                            "description": "Redacted text and detected PII spans.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/GenericObjectResponse"},
+                                }
+                            },
+                        },
+                        **_error_response_refs(),
+                    },
+                }
+            },
+            "/v1/ocr/extract-document": {
+                "post": {
+                    "operationId": "extractStructuredDocument",
+                    "summary": "Extract structured KYC, BD/IN NID, and Bangla Invoice JSON",
+                    "description": "Runs Read OCR, Sense repair, and Guard PII parsing to emit typed document fields and reconciliation.",
+                    "tags": ["Vision"],
+                    "requestBody": {
+                        "required": True,
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/DocExtractRequest"},
+                            },
+                            "application/octet-stream": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary",
+                                    "contentMediaType": "application/octet-stream",
+                                }
+                            },
+                        },
+                    },
+                    "responses": {
+                        "200": {
+                            "description": "Structured document extraction JSON.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/GenericObjectResponse"},
+                                }
+                            },
+                        },
+                        **_error_response_refs(),
+                    },
+                }
+            },
+            "/v1/billing/pricing": {
+                "get": {
+                    "operationId": "getBillingPricing",
+                    "summary": "Inspect USD and BDT commercial tiers and overage rate cards",
+                    "description": "Returns plan tiers (Free, Starter, Pro, Enterprise) and per-modality USD/BDT rates.",
+                    "tags": ["Billing"],
+                    "responses": {
+                        "200": {
+                            "description": "Pricing catalog JSON.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/GenericObjectResponse"},
+                                }
+                            },
+                        }
+                    },
+                }
+            },
+            "/v1/billing/usage": {
+                "get": {
+                    "operationId": "getBillingUsage",
+                    "summary": "Query monthly metered usage and USD/BDT invoice summary for a tenant",
+                    "description": "Resolves tenant from query parameter or Bearer API key and returns usage, quotas, and subtotal.",
+                    "tags": ["Billing"],
+                    "parameters": [
+                        {
+                            "name": "tenant_id",
+                            "in": "query",
+                            "required": False,
+                            "schema": {"type": "string"},
+                            "description": "Tenant identifier if not authenticating via Bearer API key.",
+                        },
+                        {
+                            "name": "month",
+                            "in": "query",
+                            "required": False,
+                            "schema": {"type": "string"},
+                            "description": "Billing month YYYY-MM.",
+                        },
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": "Tenant usage and invoice summary.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/GenericObjectResponse"},
+                                }
+                            },
+                        },
+                        "400": {"$ref": "#/components/responses/BadRequest"},
                     },
                 }
             },
@@ -1119,6 +1344,79 @@ def build_openapi_spec() -> dict[str, Any]:
                             "items": {"$ref": "#/components/schemas/RepairDecision"},
                         },
                         "repair_decision": {"$ref": "#/components/schemas/RepairDecision"},
+                    },
+                },
+                "GenericObjectResponse": {
+                    "type": "object",
+                    "additionalProperties": True,
+                },
+                "EmbeddingsRequest": {
+                    "type": "object",
+                    "required": ["input"],
+                    "properties": {
+                        "input": {
+                            "type": ["string", "array"],
+                            "items": {"type": "string"},
+                        },
+                        "dim": {"type": "integer", "enum": [64, 128, 256, 384], "default": 384},
+                        "binary": {"type": "boolean", "default": False},
+                    },
+                },
+                "EmbeddingsResponse": {
+                    "type": "object",
+                    "required": ["object", "model", "dim", "data"],
+                    "properties": {
+                        "object": {"type": "string", "const": "list"},
+                        "model": {"type": "string"},
+                        "dim": {"type": "integer"},
+                        "binary": {"type": "boolean"},
+                        "fallback_mode": {"type": "boolean"},
+                        "data": {"type": "array", "items": {"type": "object"}},
+                        "usage": {"type": "object"},
+                    },
+                },
+                "RagIndexRequest": {
+                    "type": "object",
+                    "required": ["documents"],
+                    "properties": {
+                        "documents": {"type": "array", "items": {"type": ["string", "object"]}},
+                        "reset": {"type": "boolean", "default": False},
+                    },
+                },
+                "RagQueryRequest": {
+                    "type": "object",
+                    "required": ["query"],
+                    "properties": {
+                        "query": {"type": "string", "minLength": 1},
+                        "top_k": {"type": "integer", "minimum": 1, "default": 5},
+                        "dim": {"type": "integer", "enum": [64, 128, 256, 384], "default": 384},
+                        "alpha": {"type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.5},
+                        "mode": {"type": "string", "enum": ["hybrid", "dense", "bm25", "binary"], "default": "hybrid"},
+                        "use_binary_shortlist": {"type": ["boolean", "null"], "default": False},
+                    },
+                },
+                "GuardScanRequest": {
+                    "type": "object",
+                    "properties": {
+                        "text": {"type": "string"},
+                        "texts": {"type": "array", "items": {"type": "string"}},
+                    },
+                },
+                "GuardRedactRequest": {
+                    "type": "object",
+                    "required": ["text"],
+                    "properties": {
+                        "text": {"type": "string"},
+                        "mask_format": {"type": "string", "default": "[REDACTED:{type}]"},
+                    },
+                },
+                "DocExtractRequest": {
+                    "type": "object",
+                    "properties": {
+                        "text": {"type": "string"},
+                        "lines": {"type": "array", "items": {"type": ["string", "object"]}},
+                        "image_b64": {"type": "string", "contentEncoding": "base64"},
+                        "redact": {"type": "boolean", "default": False},
                     },
                 },
             },

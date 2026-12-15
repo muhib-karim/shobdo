@@ -1937,7 +1937,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     eff_subak_cap = int(args.subak_cap)
     eff_ben10_cap = int(args.ben10_cap)
     eff_cv_cap = int(args.common_voice_cap)
-    if ram_gb < 28.0 and (eff_cv_cap > 15000 or eff_subak_cap == 0):
+    if ram_gb < 18.0:
+        eff_subak_cap = min(eff_subak_cap, 16000) if eff_subak_cap > 0 else 16000
+        eff_ben10_cap = min(eff_ben10_cap, 4000) if eff_ben10_cap > 0 else 4000
+        eff_cv_cap = min(eff_cv_cap, 6000) if eff_cv_cap > 0 else 6000
+        print(
+            f"[ear-{resolved_revision}] Tight RAM guard ({ram_gb:.1f}GB < 18GB): "
+            f"capped subak={eff_subak_cap}, ben10={eff_ben10_cap}, cv={eff_cv_cap}",
+            flush=True,
+        )
+    elif ram_gb < 28.0 and (eff_cv_cap > 15000 or eff_subak_cap == 0):
         eff_cv_cap = min(eff_cv_cap, 15000)
         eff_ben10_cap = min(eff_ben10_cap, 5000)
         if eff_subak_cap == 0:
@@ -1955,6 +1964,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         max_sec=args.max_sec,
     )
     train_items, val_items, test_sets = data["train"], data["val"], data["tests"]
+    del data
+    gc.collect()
     heldout_texts = [x["text"] for x in val_items] + [x["text"] for items in test_sets.values() for x in items]
 
     # 1. Optional Voice v2.0 synthetic hard-phoneme / Banglish replay

@@ -11,6 +11,7 @@ const PRECACHE_URLS = [
   "./inside.html",
   "./benchmarks.html",
   "./docs.html",
+  "./pricing.html",
   "./apps/a11y-reader.html",
   "./apps/dialect-translator.html",
   "./apps/ime-sandbox.html",
@@ -68,6 +69,7 @@ const PRECACHE_URLS = [
   "./src/deepmind_panels.js",
   "./src/benchmarks.js",
   "./src/docs.js",
+  "./src/pricing_roi.js",
 ];
 
 self.addEventListener("install", (event) => {

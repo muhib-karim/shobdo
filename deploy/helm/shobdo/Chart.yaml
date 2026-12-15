@@ -1,0 +1,21 @@
+apiVersion: v2
+name: shobdo
+description: Clean-room Apache-2.0 CPU-first multi-modal Bangla Edge-AI inference and enterprise metering chart
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+kubeVersion: ">=1.25.0-0"
+keywords:
+  - bangla
+  - bengali
+  - speech
+  - asr
+  - tts
+  - ocr
+  - onnx
+  - edge-ai
+maintainers:
+  - name: Muhib Karim
+    email: 62206502+muhib-karim@users.noreply.github.com
+annotations:
+  licenses: Apache-2.0

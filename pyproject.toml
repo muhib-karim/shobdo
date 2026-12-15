@@ -89,6 +89,8 @@ include = [
   "shobdo_read*",
   "shobdo_interp*",
   "shobdo_pulse*",
+  "shobdo_embed*",
+  "shobdo_guard*",
   "bench*",
 ]
 

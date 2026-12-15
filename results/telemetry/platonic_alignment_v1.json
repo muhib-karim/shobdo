@@ -1,0 +1,726 @@
+{
+  "experiment_id": "EXP-INTERP-004",
+  "schema_version": 1,
+  "license": "Apache-2.0",
+  "dry_run": false,
+  "seed": 42,
+  "models_dir": "web/models",
+  "environment": {
+    "platform": "Linux 7.0.0-1013-oracle (aarch64)",
+    "cpu_count": 2,
+    "python": "3.12.3",
+    "runtime_packages": {
+      "numpy": true,
+      "onnx": true,
+      "onnxruntime": true,
+      "PIL": true,
+      "scipy": true,
+      "huggingface_hub": true
+    }
+  },
+  "provenance": {
+    "verified": true,
+    "registry_path": "data/provenance_registry.json",
+    "sources": [
+      "zmsali/bangla-dialect-normalization",
+      "aplycaebous/BanglaTLit",
+      "aplycaebous/BnSentMix",
+      "SUST-CSE-Speech/SUBAK.KO",
+      "google-fonts/bengali-ofl-12"
+    ],
+    "entries": [
+      {
+        "id": "zmsali/bangla-dialect-normalization",
+        "kind": "dataset",
+        "spdx": "Apache-2.0",
+        "distillation_ok": true
+      },
+      {
+        "id": "aplycaebous/BanglaTLit",
+        "kind": "dataset",
+        "spdx": "MIT",
+        "distillation_ok": true
+      },
+      {
+        "id": "aplycaebous/BnSentMix",
+        "kind": "dataset",
+        "spdx": "Apache-2.0",
+        "distillation_ok": true
+      },
+      {
+        "id": "SUST-CSE-Speech/SUBAK.KO",
+        "kind": "dataset",
+        "spdx": "CC-BY-4.0",
+        "distillation_ok": true
+      },
+      {
+        "id": "google-fonts/bengali-ofl-12",
+        "kind": "font",
+        "spdx": "OFL-1.1",
+        "distillation_ok": true
+      }
+    ]
+  },
+  "dataset": {
+    "n_concepts": 60,
+    "categories": {
+      "dialect_noakhali": 2,
+      "norm": 9,
+      "codemix": 2,
+      "dialect_barishal": 3,
+      "dialect_chittagong": 4,
+      "standard": 6,
+      "banglish": 19,
+      "punctuation": 5,
+      "register": 4,
+      "dialect_mymensingh": 2,
+      "orthography": 2,
+      "dialect_sylhet": 2
+    },
+    "sources": [
+      "builtin_curated"
+    ],
+    "zero_leakage_enforced": true,
+    "read_font_path": "/home/ubuntu/.dsh/agy-accounts/acc_1796328941490_wdnah/.local/share/fonts/NotoSansBengali-Regular.ttf"
+  },
+  "modalities": [
+    "Ear",
+    "Voice",
+    "Sense_Loop0",
+    "Sense_Loop2",
+    "Sense_Loop4",
+    "Read",
+    "Pulse"
+  ],
+  "modality_dims": {
+    "Ear": 256,
+    "Voice": 192,
+    "Sense_Loop0": 512,
+    "Sense_Loop2": 512,
+    "Sense_Loop4": 512,
+    "Read": 256,
+    "Pulse": 48
+  },
+  "optional_modalities_detected": {
+    "Embed": {
+      "present": false,
+      "status": "not_present"
+    },
+    "Guard": {
+      "present": false,
+      "status": "not_present"
+    }
+  },
+  "cka_matrix": {
+    "Ear": {
+      "Ear": 1.0,
+      "Voice": 0.585324,
+      "Sense_Loop0": 0.362204,
+      "Sense_Loop2": 0.6095,
+      "Sense_Loop4": 0.640228,
+      "Read": 0.664675,
+      "Pulse": 0.315167
+    },
+    "Voice": {
+      "Ear": 0.585324,
+      "Voice": 1.0,
+      "Sense_Loop0": 0.250373,
+      "Sense_Loop2": 0.427182,
+      "Sense_Loop4": 0.421218,
+      "Read": 0.520709,
+      "Pulse": 0.279856
+    },
+    "Sense_Loop0": {
+      "Ear": 0.362204,
+      "Voice": 0.250373,
+      "Sense_Loop0": 1.0,
+      "Sense_Loop2": 0.440221,
+      "Sense_Loop4": 0.45792,
+      "Read": 0.340974,
+      "Pulse": 0.103351
+    },
+    "Sense_Loop2": {
+      "Ear": 0.6095,
+      "Voice": 0.427182,
+      "Sense_Loop0": 0.440221,
+      "Sense_Loop2": 1.0,
+      "Sense_Loop4": 0.901333,
+      "Read": 0.613357,
+      "Pulse": 0.202093
+    },
+    "Sense_Loop4": {
+      "Ear": 0.640228,
+      "Voice": 0.421218,
+      "Sense_Loop0": 0.45792,
+      "Sense_Loop2": 0.901333,
+      "Sense_Loop4": 1.0,
+      "Read": 0.617037,
+      "Pulse": 0.219176
+    },
+    "Read": {
+      "Ear": 0.664675,
+      "Voice": 0.520709,
+      "Sense_Loop0": 0.340974,
+      "Sense_Loop2": 0.613357,
+      "Sense_Loop4": 0.617037,
+      "Read": 1.0,
+      "Pulse": 0.261605
+    },
+    "Pulse": {
+      "Ear": 0.315167,
+      "Voice": 0.279856,
+      "Sense_Loop0": 0.103351,
+      "Sense_Loop2": 0.202093,
+      "Sense_Loop4": 0.219176,
+      "Read": 0.261605,
+      "Pulse": 1.0
+    }
+  },
+  "mknn_k": 10,
+  "mknn_random_baseline": 0.169492,
+  "mknn_n_permutations": 200,
+  "mknn_matrix": {
+    "Ear": {
+      "Ear": 1.0,
+      "Voice": 0.361667,
+      "Sense_Loop0": 0.41,
+      "Sense_Loop2": 0.39,
+      "Sense_Loop4": 0.401667,
+      "Read": 0.45,
+      "Pulse": 0.288333
+    },
+    "Voice": {
+      "Ear": 0.361667,
+      "Voice": 1.0,
+      "Sense_Loop0": 0.325,
+      "Sense_Loop2": 0.311667,
+      "Sense_Loop4": 0.29,
+      "Read": 0.358333,
+      "Pulse": 0.348333
+    },
+    "Sense_Loop0": {
+      "Ear": 0.41,
+      "Voice": 0.325,
+      "Sense_Loop0": 1.0,
+      "Sense_Loop2": 0.55,
+      "Sense_Loop4": 0.501667,
+      "Read": 0.416667,
+      "Pulse": 0.248333
+    },
+    "Sense_Loop2": {
+      "Ear": 0.39,
+      "Voice": 0.311667,
+      "Sense_Loop0": 0.55,
+      "Sense_Loop2": 1.0,
+      "Sense_Loop4": 0.733333,
+      "Read": 0.373333,
+      "Pulse": 0.25
+    },
+    "Sense_Loop4": {
+      "Ear": 0.401667,
+      "Voice": 0.29,
+      "Sense_Loop0": 0.501667,
+      "Sense_Loop2": 0.733333,
+      "Sense_Loop4": 1.0,
+      "Read": 0.403333,
+      "Pulse": 0.25
+    },
+    "Read": {
+      "Ear": 0.45,
+      "Voice": 0.358333,
+      "Sense_Loop0": 0.416667,
+      "Sense_Loop2": 0.373333,
+      "Sense_Loop4": 0.403333,
+      "Read": 1.0,
+      "Pulse": 0.288333
+    },
+    "Pulse": {
+      "Ear": 0.288333,
+      "Voice": 0.348333,
+      "Sense_Loop0": 0.248333,
+      "Sense_Loop2": 0.25,
+      "Sense_Loop4": 0.25,
+      "Read": 0.288333,
+      "Pulse": 1.0
+    }
+  },
+  "mknn_p_perm_matrix": {
+    "Ear": {
+      "Ear": 0.004975,
+      "Voice": 0.004975,
+      "Sense_Loop0": 0.004975,
+      "Sense_Loop2": 0.004975,
+      "Sense_Loop4": 0.004975,
+      "Read": 0.004975,
+      "Pulse": 0.004975
+    },
+    "Voice": {
+      "Ear": 0.004975,
+      "Voice": 0.004975,
+      "Sense_Loop0": 0.004975,
+      "Sense_Loop2": 0.004975,
+      "Sense_Loop4": 0.004975,
+      "Read": 0.004975,
+      "Pulse": 0.004975
+    },
+    "Sense_Loop0": {
+      "Ear": 0.004975,
+      "Voice": 0.004975,
+      "Sense_Loop0": 0.004975,
+      "Sense_Loop2": 0.004975,
+      "Sense_Loop4": 0.004975,
+      "Read": 0.004975,
+      "Pulse": 0.004975
+    },
+    "Sense_Loop2": {
+      "Ear": 0.004975,
+      "Voice": 0.004975,
+      "Sense_Loop0": 0.004975,
+      "Sense_Loop2": 0.004975,
+      "Sense_Loop4": 0.004975,
+      "Read": 0.004975,
+      "Pulse": 0.004975
+    },
+    "Sense_Loop4": {
+      "Ear": 0.004975,
+      "Voice": 0.004975,
+      "Sense_Loop0": 0.004975,
+      "Sense_Loop2": 0.004975,
+      "Sense_Loop4": 0.004975,
+      "Read": 0.004975,
+      "Pulse": 0.004975
+    },
+    "Read": {
+      "Ear": 0.004975,
+      "Voice": 0.004975,
+      "Sense_Loop0": 0.004975,
+      "Sense_Loop2": 0.004975,
+      "Sense_Loop4": 0.004975,
+      "Read": 0.004975,
+      "Pulse": 0.004975
+    },
+    "Pulse": {
+      "Ear": 0.004975,
+      "Voice": 0.004975,
+      "Sense_Loop0": 0.004975,
+      "Sense_Loop2": 0.004975,
+      "Sense_Loop4": 0.004975,
+      "Read": 0.004975,
+      "Pulse": 0.004975
+    }
+  },
+  "mknn_lift_matrix": {
+    "Ear": {
+      "Ear": 5.9,
+      "Voice": 2.1338,
+      "Sense_Loop0": 2.419,
+      "Sense_Loop2": 2.301,
+      "Sense_Loop4": 2.3698,
+      "Read": 2.655,
+      "Pulse": 1.7012
+    },
+    "Voice": {
+      "Ear": 2.1338,
+      "Voice": 5.9,
+      "Sense_Loop0": 1.9175,
+      "Sense_Loop2": 1.8388,
+      "Sense_Loop4": 1.711,
+      "Read": 2.1142,
+      "Pulse": 2.0552
+    },
+    "Sense_Loop0": {
+      "Ear": 2.419,
+      "Voice": 1.9175,
+      "Sense_Loop0": 5.9,
+      "Sense_Loop2": 3.245,
+      "Sense_Loop4": 2.9598,
+      "Read": 2.4583,
+      "Pulse": 1.4652
+    },
+    "Sense_Loop2": {
+      "Ear": 2.301,
+      "Voice": 1.8388,
+      "Sense_Loop0": 3.245,
+      "Sense_Loop2": 5.9,
+      "Sense_Loop4": 4.3267,
+      "Read": 2.2027,
+      "Pulse": 1.475
+    },
+    "Sense_Loop4": {
+      "Ear": 2.3698,
+      "Voice": 1.711,
+      "Sense_Loop0": 2.9598,
+      "Sense_Loop2": 4.3267,
+      "Sense_Loop4": 5.9,
+      "Read": 2.3797,
+      "Pulse": 1.475
+    },
+    "Read": {
+      "Ear": 2.655,
+      "Voice": 2.1142,
+      "Sense_Loop0": 2.4583,
+      "Sense_Loop2": 2.2027,
+      "Sense_Loop4": 2.3797,
+      "Read": 5.9,
+      "Pulse": 1.7012
+    },
+    "Pulse": {
+      "Ear": 1.7012,
+      "Voice": 2.0552,
+      "Sense_Loop0": 1.4652,
+      "Sense_Loop2": 1.475,
+      "Sense_Loop4": 1.475,
+      "Read": 1.7012,
+      "Pulse": 5.9
+    }
+  },
+  "procrustes_r2_matrix": {
+    "Ear": {
+      "Ear": 1.0,
+      "Voice": 0.430871,
+      "Sense_Loop0": 0.202791,
+      "Sense_Loop2": 0.269452,
+      "Sense_Loop4": 0.372829,
+      "Read": 0.392305,
+      "Pulse": 0.522635
+    },
+    "Voice": {
+      "Ear": 0.154851,
+      "Voice": 1.0,
+      "Sense_Loop0": 0.008063,
+      "Sense_Loop2": 0.154876,
+      "Sense_Loop4": 0.17907,
+      "Read": 0.346891,
+      "Pulse": 0.548152
+    },
+    "Sense_Loop0": {
+      "Ear": 0.10354,
+      "Voice": 0.253534,
+      "Sense_Loop0": 1.0,
+      "Sense_Loop2": 0.4701,
+      "Sense_Loop4": 0.454366,
+      "Read": 0.334274,
+      "Pulse": 0.277971
+    },
+    "Sense_Loop2": {
+      "Ear": 0.189132,
+      "Voice": 0.284705,
+      "Sense_Loop0": 0.563369,
+      "Sense_Loop2": 1.0,
+      "Sense_Loop4": 0.695849,
+      "Read": 0.402391,
+      "Pulse": 0.348402
+    },
+    "Sense_Loop4": {
+      "Ear": 0.201343,
+      "Voice": 0.279792,
+      "Sense_Loop0": 0.515963,
+      "Sense_Loop2": 0.670389,
+      "Sense_Loop4": 1.0,
+      "Read": 0.38034,
+      "Pulse": 0.285573
+    },
+    "Read": {
+      "Ear": 0.138953,
+      "Voice": 0.355098,
+      "Sense_Loop0": 0.11123,
+      "Sense_Loop2": 0.245863,
+      "Sense_Loop4": 0.291718,
+      "Read": 1.0,
+      "Pulse": 0.383321
+    },
+    "Pulse": {
+      "Ear": 0.098787,
+      "Voice": 0.428739,
+      "Sense_Loop0": 0.03743,
+      "Sense_Loop2": 0.086855,
+      "Sense_Loop4": 0.117713,
+      "Read": 0.203337,
+      "Pulse": 1.0
+    }
+  },
+  "procrustes_cosine_matrix": {
+    "Ear": {
+      "Ear": 1.0,
+      "Voice": 0.493668,
+      "Sense_Loop0": 0.42755,
+      "Sense_Loop2": 0.531827,
+      "Sense_Loop4": 0.562903,
+      "Read": 0.518635,
+      "Pulse": 0.390525
+    },
+    "Voice": {
+      "Ear": 0.493668,
+      "Voice": 1.0,
+      "Sense_Loop0": 0.319527,
+      "Sense_Loop2": 0.401411,
+      "Sense_Loop4": 0.391139,
+      "Read": 0.471189,
+      "Pulse": 0.489059
+    },
+    "Sense_Loop0": {
+      "Ear": 0.42755,
+      "Voice": 0.319527,
+      "Sense_Loop0": 1.0,
+      "Sense_Loop2": 0.644073,
+      "Sense_Loop4": 0.590355,
+      "Read": 0.415234,
+      "Pulse": 0.237523
+    },
+    "Sense_Loop2": {
+      "Ear": 0.531827,
+      "Voice": 0.401411,
+      "Sense_Loop0": 0.644073,
+      "Sense_Loop2": 1.0,
+      "Sense_Loop4": 0.905253,
+      "Read": 0.476666,
+      "Pulse": 0.307919
+    },
+    "Sense_Loop4": {
+      "Ear": 0.562903,
+      "Voice": 0.391139,
+      "Sense_Loop0": 0.590355,
+      "Sense_Loop2": 0.905253,
+      "Sense_Loop4": 1.0,
+      "Read": 0.492152,
+      "Pulse": 0.318462
+    },
+    "Read": {
+      "Ear": 0.518635,
+      "Voice": 0.471189,
+      "Sense_Loop0": 0.415234,
+      "Sense_Loop2": 0.476666,
+      "Sense_Loop4": 0.492152,
+      "Read": 1.0,
+      "Pulse": 0.332043
+    },
+    "Pulse": {
+      "Ear": 0.390525,
+      "Voice": 0.489059,
+      "Sense_Loop0": 0.237523,
+      "Sense_Loop2": 0.307919,
+      "Sense_Loop4": 0.318462,
+      "Read": 0.332043,
+      "Pulse": 1.0
+    }
+  },
+  "cross_manifold_summary": {
+    "acoustic_to_visual_r2": 0.314178,
+    "visual_to_acoustic_r2": 0.292457,
+    "acoustic_to_semantic_r2": 0.223204,
+    "semantic_to_acoustic_r2": 0.255569,
+    "visual_to_semantic_r2": 0.291718,
+    "semantic_to_visual_r2": 0.38034,
+    "pairs": [
+      {
+        "src": "Ear (Acoustic)",
+        "tgt": "Read (Visual)",
+        "r2": 0.392305
+      },
+      {
+        "src": "Voice (Phonology)",
+        "tgt": "Read (Visual)",
+        "r2": 0.346891
+      },
+      {
+        "src": "Read (Visual)",
+        "tgt": "Sense_Loop4 (Text)",
+        "r2": 0.291718
+      },
+      {
+        "src": "Ear (Acoustic)",
+        "tgt": "Sense_Loop4 (Text)",
+        "r2": 0.372829
+      },
+      {
+        "src": "Voice (Phonology)",
+        "tgt": "Sense_Loop4 (Text)",
+        "r2": 0.17907
+      },
+      {
+        "src": "Pulse (Prosody)",
+        "tgt": "Sense_Loop4 (Text)",
+        "r2": 0.117713
+      }
+    ]
+  },
+  "loop_convergence": {
+    "targets": [
+      "Read",
+      "Ear",
+      "Pulse",
+      "Voice"
+    ],
+    "loops": [
+      {
+        "loop": 0,
+        "modality": "Sense_Loop0",
+        "label": "L0 Embed",
+        "phase": "Phase 1: Surface Crystallization (L0-L2)",
+        "cka_vs": {
+          "Read": 0.340974,
+          "Ear": 0.362204,
+          "Pulse": 0.103351,
+          "Voice": 0.250373
+        },
+        "mknn_vs": {
+          "Read": 0.416667,
+          "Ear": 0.41,
+          "Pulse": 0.248333,
+          "Voice": 0.325
+        },
+        "r2_vs": {
+          "Read": 0.334274,
+          "Ear": 0.10354,
+          "Pulse": 0.277971,
+          "Voice": 0.253534
+        },
+        "mean_cross_modal_cka": 0.264226,
+        "mean_cross_modal_mknn": 0.35,
+        "mean_cross_modal_r2": 0.24233
+      },
+      {
+        "loop": 1,
+        "modality": "Sense_Loop1",
+        "label": "Loop 1",
+        "phase": "Phase 1: Surface Crystallization (L0-L2)",
+        "cka_vs": {
+          "Read": 0.63282,
+          "Ear": 0.566965,
+          "Pulse": 0.156346,
+          "Voice": 0.427189
+        },
+        "mknn_vs": {
+          "Read": 0.386667,
+          "Ear": 0.385,
+          "Pulse": 0.24,
+          "Voice": 0.338333
+        },
+        "r2_vs": {
+          "Read": 0.368852,
+          "Ear": 0.166996,
+          "Pulse": 0.385676,
+          "Voice": 0.286482
+        },
+        "mean_cross_modal_cka": 0.44583,
+        "mean_cross_modal_mknn": 0.3375,
+        "mean_cross_modal_r2": 0.302002
+      },
+      {
+        "loop": 2,
+        "modality": "Sense_Loop2",
+        "label": "Loop 2",
+        "phase": "Phase 1: Surface Crystallization (L0-L2)",
+        "cka_vs": {
+          "Read": 0.613357,
+          "Ear": 0.6095,
+          "Pulse": 0.202093,
+          "Voice": 0.427182
+        },
+        "mknn_vs": {
+          "Read": 0.373333,
+          "Ear": 0.39,
+          "Pulse": 0.25,
+          "Voice": 0.311667
+        },
+        "r2_vs": {
+          "Read": 0.402391,
+          "Ear": 0.189132,
+          "Pulse": 0.348402,
+          "Voice": 0.284705
+        },
+        "mean_cross_modal_cka": 0.463033,
+        "mean_cross_modal_mknn": 0.33125,
+        "mean_cross_modal_r2": 0.306157
+      },
+      {
+        "loop": 3,
+        "modality": "Sense_Loop3",
+        "label": "Loop 3",
+        "phase": "Phase 2: Platonic Canonicalization (L2-L4)",
+        "cka_vs": {
+          "Read": 0.649089,
+          "Ear": 0.649999,
+          "Pulse": 0.21906,
+          "Voice": 0.437228
+        },
+        "mknn_vs": {
+          "Read": 0.396667,
+          "Ear": 0.406667,
+          "Pulse": 0.253333,
+          "Voice": 0.296667
+        },
+        "r2_vs": {
+          "Read": 0.399116,
+          "Ear": 0.198595,
+          "Pulse": 0.299233,
+          "Voice": 0.272769
+        },
+        "mean_cross_modal_cka": 0.488844,
+        "mean_cross_modal_mknn": 0.338334,
+        "mean_cross_modal_r2": 0.292428
+      },
+      {
+        "loop": 4,
+        "modality": "Sense_Loop4",
+        "label": "Loop 4",
+        "phase": "Phase 2: Platonic Canonicalization (L2-L4)",
+        "cka_vs": {
+          "Read": 0.617037,
+          "Ear": 0.640228,
+          "Pulse": 0.219176,
+          "Voice": 0.421218
+        },
+        "mknn_vs": {
+          "Read": 0.403333,
+          "Ear": 0.401667,
+          "Pulse": 0.25,
+          "Voice": 0.29
+        },
+        "r2_vs": {
+          "Read": 0.38034,
+          "Ear": 0.201343,
+          "Pulse": 0.285573,
+          "Voice": 0.279792
+        },
+        "mean_cross_modal_cka": 0.474415,
+        "mean_cross_modal_mknn": 0.33625,
+        "mean_cross_modal_r2": 0.286762
+      }
+    ],
+    "loop0_mean_cka": 0.264226,
+    "loop2_mean_cka": 0.463033,
+    "loop4_mean_cka": 0.474415,
+    "cka_gain_loop0_to_loop4": 0.210189,
+    "cka_gain_loop2_to_loop4": 0.011382,
+    "monotonic_phase2_convergence": true
+  },
+  "headline": {
+    "n_modalities": 7,
+    "n_concepts": 60,
+    "mean_off_diag_cka": 0.439691,
+    "max_cross_family_cka": 0.664675,
+    "max_cross_family_pair": "Ear <-> Read",
+    "mean_off_diag_mknn": 0.378571,
+    "mknn_random_baseline": 0.169492,
+    "mean_mknn_lift_ratio": 2.2336,
+    "significant_pairs_p05": 21,
+    "total_off_diag_pairs": 21,
+    "above_random_pairs": 21,
+    "acoustic_visual_mean_r2": 0.303318,
+    "visual_semantic_mean_r2": 0.336029,
+    "acoustic_semantic_mean_r2": 0.239387,
+    "sense_loop0_to_loop4_cka_gain": 0.210189,
+    "platonic_hub_modality": "Ear"
+  },
+  "gates": {
+    "provenance_clean_room_verified": true,
+    "finite_json_verified": true,
+    "zero_em_dash_verified": true,
+    "mknn_above_random_majority": true,
+    "significant_permutation_alignment": true,
+    "phase2_platonic_convergence": true,
+    "all_passed": true
+  },
+  "elapsed_s": 87.587
+}

@@ -12,6 +12,7 @@ import io
 import ipaddress
 import json
 import math
+import os
 from pathlib import Path
 import threading
 import time
@@ -57,15 +58,49 @@ _KNOWN_ENDPOINTS = frozenset({
     "/v1/models",
     "/v1/metrics",
     "/v1/openapi.json",
+    "/v1/billing/pricing",
+    "/v1/billing/usage",
     "/v1/audio/speech",
     "/v1/audio/speech/stream",
     "/v1/audio/transcriptions",
     "/v1/sense",
     "/v1/sense/stream",
     "/v1/ocr",
+    "/v1/ocr/extract-document",
+    "/v1/embeddings",
+    "/v1/rag/index",
+    "/v1/rag/query",
+    "/v1/guard/scan",
+    "/v1/guard/redact",
     "/v1/pipeline/speech-to-speech",
     "/v1/pipeline/ocr-to-speech",
 })
+
+_BILLING_EXEMPT_GET_PATHS = frozenset({
+    "/health",
+    "/v1/health",
+    "/v1/metrics",
+    "/v1/openapi.json",
+    "/docs",
+    "/v1/billing/pricing",
+})
+
+_PATH_TO_BILLING_METRIC: dict[str, str] = {
+    "/v1/audio/speech": "tts_1k_chars",
+    "/v1/audio/speech/stream": "tts_1k_chars",
+    "/v1/audio/transcriptions": "asr_audio_sec",
+    "/v1/sense": "sense_1k_tokens",
+    "/v1/sense/stream": "sense_1k_tokens",
+    "/v1/ocr": "ocr_pages",
+    "/v1/ocr/extract-document": "doc_extractions",
+    "/v1/embeddings": "embed_1k_tokens",
+    "/v1/rag/index": "embed_1k_tokens",
+    "/v1/rag/query": "rag_queries",
+    "/v1/guard/scan": "guard_scans",
+    "/v1/guard/redact": "guard_scans",
+    "/v1/pipeline/speech-to-speech": "asr_audio_sec",
+    "/v1/pipeline/ocr-to-speech": "ocr_pages",
+}
 
 _TRANSCRIPTION_SINGLE_FIELDS = frozenset({
     "model",
@@ -837,6 +872,10 @@ class ShobdoBackend:
     ear: Any = None
     read: Any = None
     models_dir: Path | str | None = None
+    embed: Any = None
+    guard: Any = None
+    rag: Any = None
+    doc_intel: Any = None
 
     def loaded_modalities(self) -> list[str]:
         return [
@@ -940,12 +979,71 @@ def _make_handler(
     models_dir: Path | str | None = None,
     metrics: ServerMetrics | None = None,
     rate_limiter: TokenBucketRateLimiter | None = None,
+    billing: Any | None = None,
+    require_api_key: bool = False,
 ):
     explicit_models_dir = models_dir if models_dir is not None else backend.models_dir
     resolved_models_dir = _resolve_models_dir(explicit_models_dir)
     has_explicit_models_dir = explicit_models_dir is not None
     loopback_only = _is_loopback_host(host)
     server_metrics = metrics if metrics is not None else ServerMetrics()
+    ext_lock = threading.RLock()
+    ext_cache: dict[str, Any] = {}
+
+    def _get_billing():
+        if billing is not None:
+            return billing
+        with ext_lock:
+            if "billing" not in ext_cache:
+                from shobdo.billing import BillingManager
+
+                ext_cache["billing"] = BillingManager(":memory:")
+            return ext_cache["billing"]
+
+    def _get_embed():
+        if getattr(backend, "embed", None) is not None:
+            return backend.embed
+        with ext_lock:
+            if "embed" not in ext_cache:
+                from shobdo_embed import EmbedONNX
+
+                ext_cache["embed"] = EmbedONNX(models_dir=resolved_models_dir)
+            return ext_cache["embed"]
+
+    def _get_guard():
+        if getattr(backend, "guard", None) is not None:
+            return backend.guard
+        with ext_lock:
+            if "guard" not in ext_cache:
+                from shobdo_guard import GuardONNX
+
+                ext_cache["guard"] = GuardONNX(models_dir=resolved_models_dir)
+            return ext_cache["guard"]
+
+    def _get_rag():
+        if getattr(backend, "rag", None) is not None:
+            return backend.rag
+        with ext_lock:
+            if "rag" not in ext_cache:
+                from shobdo.rag import ShobdoRAGIndex
+
+                ext_cache["rag"] = ShobdoRAGIndex(embedder=_get_embed())
+            return ext_cache["rag"]
+
+    def _get_doc_intel():
+        if getattr(backend, "doc_intel", None) is not None:
+            return backend.doc_intel
+        with ext_lock:
+            if "doc_intel" not in ext_cache:
+                from shobdo.doc_intel import ShobdoDocumentIntelligence
+
+                ext_cache["doc_intel"] = ShobdoDocumentIntelligence(
+                    read=backend.read,
+                    sense=backend.sense,
+                    guard=_get_guard(),
+                    models_dir=resolved_models_dir,
+                )
+            return ext_cache["doc_intel"]
 
     class _ShobdoHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -958,6 +1056,58 @@ def _make_handler(
             if isinstance(addr, tuple) and addr:
                 return str(addr[0])
             return "local"
+
+        def _record_metrics_once(self, path: str | None = None) -> None:
+            if getattr(self, "_metrics_recorded", False):
+                return
+            self._metrics_recorded = True
+            target_path = path if path is not None else getattr(self, "_request_path", "/")
+            t0 = getattr(self, "_request_t0", None)
+            elapsed_ms = ((time.perf_counter() - t0) * 1000.0) if isinstance(t0, float) else 0.0
+            server_metrics.record(target_path, getattr(self, "_last_status", 500), elapsed_ms)
+
+        def _bearer_token(self) -> str | None:
+            auth = (self.headers.get("Authorization") or "").strip()
+            if auth.lower().startswith("bearer "):
+                tok = auth[7:].strip()
+                return tok or None
+            x_key = (self.headers.get("X-API-Key") or "").strip()
+            return x_key or None
+
+        def _check_billing_auth(self, path: str) -> bool:
+            if path in _BILLING_EXEMPT_GET_PATHS:
+                return True
+            tok = self._bearer_token()
+            if not require_api_key and (billing is None or tok is None):
+                return True
+            bm = _get_billing()
+            if not tok:
+                self._send_json(401, {"error": "Missing Bearer API key"})
+                return False
+            metric = _PATH_TO_BILLING_METRIC.get(path)
+            if metric is None:
+                vr = bm.verify_key(tok)
+                if not vr.get("valid"):
+                    self._send_json(int(vr.get("status_code", 401)), {"error": vr.get("reason", "invalid_api_key")})
+                    return False
+                self._auth_tenant_id = vr["tenant_id"]
+                return True
+            res = bm.authorize_request(
+                tok,
+                metric,
+                1.0,
+                record=True,
+                request_id=getattr(self, "_request_id", None),
+            )
+            if res.get("allowed"):
+                self._auth_tenant_id = res["tenant_id"]
+                return True
+            st = int(res.get("status_code", 401))
+            extra: dict[str, str] = {}
+            if st == 429 and res.get("retry_after_s") is not None:
+                extra["Retry-After"] = f"{float(res['retry_after_s']):.3f}"
+            self._send_json(st, {"error": res.get("error", "unauthorized"), "details": res}, extra_headers=extra or None)
+            return False
 
         def _check_rate_limit(self) -> bool:
             if rate_limiter is None:
@@ -1009,6 +1159,7 @@ def _make_handler(
                     self.send_header(hk, hv)
             if self.close_connection:
                 self.send_header("Connection", "close")
+            self._record_metrics_once()
             self.end_headers()
             try:
                 self.wfile.write(body)
@@ -1226,6 +1377,46 @@ def _make_handler(
                         "X-Content-Type-Options": "nosniff",
                     },
                 )
+                return
+
+            if path == "/v1/billing/pricing":
+                from shobdo.billing import BDT_PER_USD, PLAN_TIERS
+
+                self._send_json(
+                    200,
+                    {
+                        "object": "pricing_catalog",
+                        "bdt_per_usd": BDT_PER_USD,
+                        "tiers": PLAN_TIERS,
+                    },
+                )
+                return
+
+            if path == "/v1/billing/usage":
+                qs = parse_qs(query, keep_blank_values=False)
+                tenant_id = (qs.get("tenant_id", [""])[0] or getattr(self, "_auth_tenant_id", "") or "").strip()
+                month = (qs.get("month", [None])[0] or None)
+                bm = _get_billing()
+                if not tenant_id:
+                    tok = self._bearer_token()
+                    if tok:
+                        vr = bm.verify_key(tok)
+                        if not vr.get("valid"):
+                            self._send_json(401, {"error": vr.get("reason", "invalid_api_key")})
+                            return
+                        tenant_id = str(vr["tenant_id"])
+                if not tenant_id:
+                    self._send_json(400, {"error": "Missing 'tenant_id' query parameter or Bearer API key"})
+                    return
+                try:
+                    summary = bm.get_usage_summary(tenant_id, month=month)
+                except KeyError as exc:
+                    self._send_json(404, {"error": str(exc)})
+                    return
+                except ValueError as exc:
+                    self._send_json(400, {"error": str(exc)})
+                    return
+                self._send_json(200, summary)
                 return
 
             self._send_json(404, {"error": f"Unknown route: {path}"})
@@ -1811,6 +2002,141 @@ def _make_handler(
                     self._send_json(200, {"lines": lines, "text": "\n".join(x["text"] for x in lines)})
                     return
 
+                if path == "/v1/embeddings":
+                    req = _parse_json_object(body)
+                    raw_in = req.get("input")
+                    if isinstance(raw_in, str):
+                        texts_in = [raw_in]
+                    elif isinstance(raw_in, list) and raw_in and all(isinstance(x, str) for x in raw_in):
+                        texts_in = list(raw_in)
+                    else:
+                        self._send_json(400, {"error": "Expected non-empty string or list of strings for 'input'"})
+                        return
+                    dim = int(req.get("dim", 384))
+                    binary_flag = bool(req.get("binary", False))
+                    embedder = _get_embed()
+                    vecs = embedder.encode_batch(texts_in, dim=dim, binary=binary_flag)
+                    data_items = []
+                    for i, vec in enumerate(vecs):
+                        emb_out: Any = vec.hex() if isinstance(vec, (bytes, bytearray)) else vec
+                        data_items.append({"object": "embedding", "index": i, "embedding": emb_out})
+                    prompt_tokens = sum(max(1, len(t.split())) for t in texts_in)
+                    self._send_json(
+                        200,
+                        {
+                            "object": "list",
+                            "model": "shobdo-embed-v1",
+                            "dim": dim,
+                            "binary": binary_flag,
+                            "fallback_mode": bool(embedder.fallback_mode),
+                            "data": data_items,
+                            "usage": {"prompt_tokens": prompt_tokens, "total_tokens": prompt_tokens},
+                        },
+                    )
+                    return
+
+                if path == "/v1/rag/index":
+                    req = _parse_json_object(body)
+                    docs = req.get("documents")
+                    if not isinstance(docs, list) or not docs:
+                        self._send_json(400, {"error": "Expected non-empty 'documents' array"})
+                        return
+                    if bool(req.get("reset", False)):
+                        with ext_lock:
+                            ext_cache.pop("rag", None)
+                        if getattr(backend, "rag", None) is not None:
+                            from shobdo.rag import ShobdoRAGIndex
+
+                            backend.rag = ShobdoRAGIndex(embedder=_get_embed())
+                    idx_obj = _get_rag()
+                    added_ids = idx_obj.add_documents(docs)
+                    self._send_json(
+                        200,
+                        {
+                            "object": "rag_index_result",
+                            "indexed_ids": added_ids,
+                            "indexed_count": len(added_ids),
+                            "total_documents": idx_obj.count(),
+                        },
+                    )
+                    return
+
+                if path == "/v1/rag/query":
+                    req = _parse_json_object(body)
+                    q_txt = str(req.get("query", "")).strip()
+                    if not q_txt:
+                        self._send_json(400, {"error": "Missing non-empty 'query' string"})
+                        return
+                    idx_obj = _get_rag()
+                    hits = idx_obj.search(
+                        q_txt,
+                        top_k=int(req.get("top_k", 5)),
+                        dim=int(req.get("dim", 384)),
+                        alpha=float(req.get("alpha", 0.5)),
+                        mode=str(req.get("mode", "hybrid")),
+                        use_binary_shortlist=req.get("use_binary_shortlist"),
+                    )
+                    self._send_json(
+                        200,
+                        {
+                            "object": "list",
+                            "query": q_txt,
+                            "total_documents": idx_obj.count(),
+                            "count": len(hits),
+                            "results": hits,
+                        },
+                    )
+                    return
+
+                if path == "/v1/guard/scan":
+                    req = _parse_json_object(body)
+                    gd = _get_guard()
+                    if "texts" in req:
+                        raw_ts = req.get("texts")
+                        if not isinstance(raw_ts, list) or not raw_ts or not all(isinstance(t, str) for t in raw_ts):
+                            self._send_json(400, {"error": "Expected non-empty string array for 'texts'"})
+                            return
+                        self._send_json(200, {"results": gd.scan_batch(raw_ts)})
+                        return
+                    if "text" not in req or not isinstance(req.get("text"), str):
+                        self._send_json(400, {"error": "Missing 'text' string"})
+                        return
+                    self._send_json(200, gd.scan(req["text"]))
+                    return
+
+                if path == "/v1/guard/redact":
+                    req = _parse_json_object(body)
+                    if "text" not in req or not isinstance(req.get("text"), str):
+                        self._send_json(400, {"error": "Missing 'text' string"})
+                        return
+                    mask_fmt = str(req.get("mask_format", "[REDACTED:{type}]"))
+                    self._send_json(200, _get_guard().redact(req["text"], mask_format=mask_fmt))
+                    return
+
+                if path == "/v1/ocr/extract-document":
+                    di = _get_doc_intel()
+                    ctype = (self.headers.get("Content-Type") or "").lower()
+                    if "application/json" in ctype:
+                        req = _parse_json_object(body)
+                        redact_flag = bool(req.get("redact", False))
+                        if isinstance(req.get("lines"), list):
+                            out_doc = di.extract_from_lines(req["lines"], redact=redact_flag)
+                        elif isinstance(req.get("text"), str) and req["text"].strip():
+                            out_doc = di.extract(req["text"], redact=redact_flag)
+                        elif isinstance(req.get("image_b64"), str) and req["image_b64"]:
+                            img_bytes = base64.b64decode(req["image_b64"], validate=True)
+                            out_doc = di.extract(img_bytes, redact=redact_flag)
+                        else:
+                            self._send_json(400, {"error": "Provide 'text', 'lines', or 'image_b64'"})
+                            return
+                    else:
+                        if not body:
+                            self._send_json(400, {"error": "Empty document payload"})
+                            return
+                        out_doc = di.extract(body)
+                    self._send_json(200, out_doc)
+                    return
+
                 if path == "/v1/pipeline/speech-to-speech":
                     self._handle_speech_to_speech(body)
                     return
@@ -1829,35 +2155,45 @@ def _make_handler(
 
         def do_GET(self) -> None:
             t0 = time.perf_counter()
+            self._request_t0 = t0
             self._last_status = 500
+            self._metrics_recorded = False
+            self._auth_tenant_id = None
             self._rate_remaining = None
             self._request_id = resolve_request_id(self.headers.get("X-Request-ID"))
             parts = urlsplit(self.path)
+            self._request_path = parts.path
             try:
                 if not self._check_rate_limit():
+                    return
+                if not self._check_billing_auth(parts.path):
                     return
                 self._handle_get(parts.path, parts.query)
             except Exception as exc:
                 self._send_json(500, {"error": str(exc)})
             finally:
-                elapsed_ms = (time.perf_counter() - t0) * 1000.0
-                server_metrics.record(parts.path, self._last_status, elapsed_ms)
+                self._record_metrics_once(parts.path)
 
         def do_POST(self) -> None:
             t0 = time.perf_counter()
+            self._request_t0 = t0
             self._last_status = 500
+            self._metrics_recorded = False
+            self._auth_tenant_id = None
             self._rate_remaining = None
             self._request_id = resolve_request_id(self.headers.get("X-Request-ID"))
             parts = urlsplit(self.path)
+            self._request_path = parts.path
             try:
                 if not self._check_rate_limit():
+                    return
+                if not self._check_billing_auth(parts.path):
                     return
                 self._handle_post(parts.path)
             except Exception as exc:
                 self._send_json(500, {"error": str(exc)})
             finally:
-                elapsed_ms = (time.perf_counter() - t0) * 1000.0
-                server_metrics.record(parts.path, self._last_status, elapsed_ms)
+                self._record_metrics_once(parts.path)
 
     return _ShobdoHandler
 
@@ -1871,17 +2207,26 @@ def create_server(
     metrics: ServerMetrics | None = None,
     rate_limit_rps: float = 0.0,
     rate_limit_burst: int = 20,
+    billing: Any | None = None,
+    require_api_key: bool | None = None,
 ) -> ThreadingHTTPServer:
     """Create a local-only threaded HTTP server (default 127.0.0.1:8080)."""
     active_backend = backend or ShobdoBackend()
     active_metrics = metrics if metrics is not None else ServerMetrics()
     limiter = TokenBucketRateLimiter(rate_limit_rps, burst=rate_limit_burst) if float(rate_limit_rps) > 0.0 else None
+    eff_require_key = (
+        bool(require_api_key)
+        if require_api_key is not None
+        else (os.environ.get("SHOBDO_REQUIRE_API_KEY", "").strip().lower() in ("1", "true", "yes"))
+    )
     handler_cls = _make_handler(
         active_backend,
         host=host,
         models_dir=models_dir,
         metrics=active_metrics,
         rate_limiter=limiter,
+        billing=billing,
+        require_api_key=eff_require_key,
     )
     srv = ThreadingHTTPServer((host, int(port)), handler_cls)
     srv.metrics = active_metrics  # type: ignore[attr-defined]

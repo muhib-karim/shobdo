@@ -306,6 +306,34 @@ def _build_main_parser() -> argparse.ArgumentParser:
     p_dx.add_argument("--barge-in-test", action="store_true", help="Run deterministic synthetic barge-in smoke simulation")
     p_dx.add_argument("--json", action="store_true", help="Output strict JSON report")
 
+    p_em = sub.add_parser("embed", help="Encode Bangla/Banglish text via Shobdo Embed Matryoshka ONNX")
+    p_em.add_argument("text")
+    p_em.add_argument("--models-dir", type=Path, default=Path("web/models"))
+    p_em.add_argument("--dim", type=int, default=384, choices=(64, 128, 256, 384))
+    p_em.add_argument("--binary", action="store_true")
+    p_em.add_argument("--threads", type=int, default=1)
+
+    p_rg = sub.add_parser("rag", help="Query a saved Shobdo Hybrid BM25+Dense RAG index")
+    p_rg.add_argument("query")
+    p_rg.add_argument("--index", type=Path, required=True, help="Path to saved ShobdoRAGIndex JSON/SQLite file")
+    p_rg.add_argument("--top-k", type=int, default=5)
+    p_rg.add_argument("--dim", type=int, default=384, choices=(64, 128, 256, 384))
+    p_rg.add_argument("--mode", choices=("hybrid", "dense", "bm25", "binary"), default="hybrid")
+
+    p_gd = sub.add_parser("guard", help="Scan or PII-redact Bangla/Banglish text via Shobdo Guard")
+    p_gd.add_argument("text")
+    p_gd.add_argument("--models-dir", type=Path, default=Path("web/models"))
+    p_gd.add_argument("--redact", action="store_true", help="Return PII-masked text")
+    p_gd.add_argument("--threads", type=int, default=1)
+
+    p_de = sub.add_parser("doc-extract", help="Extract structured BD/IN NID, KYC, or Invoice JSON from text/lines")
+    p_de.add_argument("text_or_path", help="Raw text or path to UTF-8 OCR text file")
+    p_de.add_argument("--redact-pii", action="store_true")
+
+    p_bl = sub.add_parser("billing", help="Inspect commercial USD/BDT tiers, rate card, or Stripe billing preview")
+    p_bl.add_argument("--db", type=Path, default=None, help="Optional BillingManager SQLite path")
+    p_bl.add_argument("--tenant", default=None, help="Optional tenant_id for usage summary")
+
     return parser
 
 
@@ -551,6 +579,39 @@ def main(argv: list[str] | None = None) -> None:
     elif args.cmd == "duplex":
         out_dx = _run_duplex_command(args)
         print(json.dumps(out_dx, ensure_ascii=False, indent=2, allow_nan=False))
+    elif args.cmd == "embed":
+        from shobdo_embed import EmbedONNX
+
+        eng_em = EmbedONNX(models_dir=args.models_dir, threads=args.threads)
+        vecs = eng_em.encode([args.text], dim=args.dim, binary=args.binary)
+        out_em = {"dim": args.dim, "binary": bool(args.binary), "fallback_mode": bool(eng_em.fallback_mode), "embedding": vecs[0]}
+        print(json.dumps(out_em, ensure_ascii=False, indent=2, allow_nan=False))
+    elif args.cmd == "rag":
+        from .rag import ShobdoRAGIndex
+
+        idx = ShobdoRAGIndex.load(args.index)
+        hits = idx.search(args.query, top_k=args.top_k, dim=args.dim, mode=args.mode)
+        print(json.dumps({"query": args.query, "count": idx.count(), "results": hits}, ensure_ascii=False, indent=2, allow_nan=False))
+    elif args.cmd == "guard":
+        from shobdo_guard import GuardONNX
+
+        eng_gd = GuardONNX(models_dir=args.models_dir, threads=args.threads)
+        out_gd = eng_gd.redact(args.text) if args.redact else eng_gd.scan(args.text)
+        print(json.dumps(out_gd, ensure_ascii=False, indent=2, allow_nan=False))
+    elif args.cmd == "doc-extract":
+        from .doc_intel import ShobdoDocumentIntelligence
+
+        src_p = Path(args.text_or_path)
+        raw_txt = src_p.read_text(encoding="utf-8") if src_p.is_file() else args.text_or_path
+        di = ShobdoDocumentIntelligence()
+        out_di = di.extract(raw_txt, redact=args.redact_pii)
+        print(json.dumps(out_di, ensure_ascii=False, indent=2, allow_nan=False))
+    elif args.cmd == "billing":
+        from .billing import PLAN_TIERS, BillingManager
+
+        bm = BillingManager(args.db)
+        out_bl = bm.get_usage_summary(args.tenant) if args.tenant else {"plan_tiers": PLAN_TIERS}
+        print(json.dumps(out_bl, ensure_ascii=False, indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":

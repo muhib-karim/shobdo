@@ -1,0 +1,255 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 740" width="1280" height="740" role="img" aria-label="EXP-INTERP-004 Platonic Representation Alignment Across Shobdo Multimodal Fleet">
+  <metadata>{&quot;chart&quot;:&quot;v2_platonic_cross_modal_alignment.svg&quot;,&quot;chart_id&quot;:36,&quot;experiment_id&quot;:&quot;EXP-INTERP-004&quot;,&quot;mode&quot;:&quot;live&quot;,&quot;n_concepts&quot;:60,&quot;mean_cka&quot;:0.4397,&quot;mean_mknn&quot;:0.3786,&quot;loop_gain&quot;:0.2102}</metadata>
+  <defs>
+    <linearGradient id="pltBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070B19"/>
+      <stop offset="52%" stop-color="#0B1020"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <pattern id="pltGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.6" opacity="0.45"/>
+    </pattern>
+    <radialGradient id="pltOrbA" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="pltOrbB" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.13"/>
+      <stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pltFrame" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.52"/>
+      <stop offset="50%" stop-color="#334155" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0.48"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="740" rx="14" fill="url(#pltBg)"/>
+  <rect width="1280" height="740" rx="14" fill="url(#pltGrid)"/>
+  <circle cx="260" cy="190" r="250" fill="url(#pltOrbA)"/>
+  <circle cx="1020" cy="520" r="260" fill="url(#pltOrbB)"/>
+  <rect x="1.0" y="1.0" width="1278" height="738" rx="13" fill="none" stroke="url(#pltFrame)" stroke-width="1.4"/>
+  <text x="24.0" y="32.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16.4" font-weight="800" fill="#F8FAFC">Platonic Representation Alignment Across Shobdo&#x27;s Multimodal Fleet (EXP-INTERP-004)</text>
+  <rect x="980.0" y="13.0" width="278.0" height="22.0" rx="11" fill="#10B981" opacity="0.16"/>
+  <rect x="980.0" y="13.0" width="278.0" height="22.0" rx="11" fill="none" stroke="#10B981" stroke-width="0.9" opacity="0.72"/>
+  <circle cx="991.0" cy="24.0" r="2.8" fill="#10B981"/>
+  <text x="1124.0" y="27.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#A7F3D0">EXP-INTERP-004 | LIVE TELEMETRY</text>
+  <text x="24.0" y="50.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.9" fill="#94A3B8">N=60 Paired Bangla Concepts | 7 Modalities | mKNN@10 Rand=0.169</text>
+  <rect x="24.0" y="61.0" width="296.0" height="22.0" rx="11" fill="#38BDF8" opacity="0.16"/>
+  <rect x="24.0" y="61.0" width="296.0" height="22.0" rx="11" fill="none" stroke="#38BDF8" stroke-width="0.9" opacity="0.72"/>
+  <circle cx="35.0" cy="72.0" r="2.8" fill="#38BDF8"/>
+  <text x="177.0" y="75.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#BAE6FD">Mean Off-Diag CKA: 0.440</text>
+  <rect x="336.0" y="61.0" width="296.0" height="22.0" rx="11" fill="#A78BFA" opacity="0.16"/>
+  <rect x="336.0" y="61.0" width="296.0" height="22.0" rx="11" fill="none" stroke="#A78BFA" stroke-width="0.9" opacity="0.72"/>
+  <circle cx="347.0" cy="72.0" r="2.8" fill="#A78BFA"/>
+  <text x="489.0" y="75.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#DDD6FE">mKNN@10: 0.379 (2.2x Rand)</text>
+  <rect x="648.0" y="61.0" width="296.0" height="22.0" rx="11" fill="#10B981" opacity="0.16"/>
+  <rect x="648.0" y="61.0" width="296.0" height="22.0" rx="11" fill="none" stroke="#10B981" stroke-width="0.9" opacity="0.72"/>
+  <circle cx="659.0" cy="72.0" r="2.8" fill="#10B981"/>
+  <text x="801.0" y="75.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#A7F3D0">Perm p&lt;0.05: 21/21 Pairs</text>
+  <rect x="960.0" y="61.0" width="296.0" height="22.0" rx="11" fill="#F59E0B" opacity="0.16"/>
+  <rect x="960.0" y="61.0" width="296.0" height="22.0" rx="11" fill="none" stroke="#F59E0B" stroke-width="0.9" opacity="0.72"/>
+  <circle cx="971.0" cy="72.0" r="2.8" fill="#F59E0B"/>
+  <text x="1113.0" y="75.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#FDE68A">Sense L0-&gt;L4 Gain: +0.210 CKA</text>
+  <rect x="24.0" y="96.0" width="608.0" height="604.0" rx="12" fill="#111827" stroke="#1E293B" stroke-width="1.2" opacity="0.95"/>
+  <rect x="25.0" y="97.0" width="606.0" height="2.5" rx="1.5" fill="#38BDF8" opacity="0.82"/>
+  <text x="38.0" y="119.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#F8FAFC">A. Pairwise Linear CKA (Upper) &amp; mKNN@10 (Lower) Matrix</text>
+  <rect x="512.0" y="105.0" width="108.0" height="18.0" rx="9" fill="#38BDF8" opacity="0.14"/>
+  <rect x="512.0" y="105.0" width="108.0" height="18.0" rx="9" fill="none" stroke="#38BDF8" stroke-width="0.9" opacity="0.72"/>
+  <text x="566.0" y="117.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">7x7 MATRIX</text>
+  <text x="38.0" y="138.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.3" fill="#94A3B8">Upper triangle: Centered Linear CKA (cyan/emerald) | Lower triangle: mKNN@10 (* p&lt;0.05, ** p&lt;0.01 vs perm)</text>
+  <text x="168.3" y="170.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="700" fill="#E2E8F0">Ear</text>
+  <text x="132.0" y="211.3" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="700" fill="#E2E8F0">Ear</text>
+  <text x="224.9" y="170.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="700" fill="#E2E8F0">Voice</text>
+  <text x="132.0" y="267.9" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="700" fill="#E2E8F0">Voice</text>
+  <text x="281.4" y="170.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="700" fill="#E2E8F0">Sense L0</text>
+  <text x="132.0" y="324.4" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="700" fill="#E2E8F0">Sense L0</text>
+  <text x="338.0" y="170.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="700" fill="#E2E8F0">Sense L2</text>
+  <text x="132.0" y="381.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="700" fill="#E2E8F0">Sense L2</text>
+  <text x="394.6" y="170.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="700" fill="#E2E8F0">Sense L4</text>
+  <text x="132.0" y="437.6" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="700" fill="#E2E8F0">Sense L4</text>
+  <text x="451.1" y="170.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="700" fill="#E2E8F0">Read</text>
+  <text x="132.0" y="494.1" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="700" fill="#E2E8F0">Read</text>
+  <text x="507.7" y="170.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="700" fill="#E2E8F0">Pulse</text>
+  <text x="132.0" y="550.7" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="700" fill="#E2E8F0">Pulse</text>
+  <rect x="141.5" y="181.5" width="53.6" height="53.6" rx="4" fill="#162136" stroke="#334155" stroke-width="1"/>
+  <text x="168.3" y="211.3" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#64748B">1.00</text>
+  <rect x="198.1" y="181.5" width="53.6" height="53.6" rx="4" fill="#10886A" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="224.9" y="211.3" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#F8FAFC">0.59</text>
+  <rect x="254.6" y="181.5" width="53.6" height="53.6" rx="4" fill="#0F5F56" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="281.4" y="211.3" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#F8FAFC">0.36</text>
+  <rect x="311.2" y="181.5" width="53.6" height="53.6" rx="4" fill="#108D6C" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="338.0" y="211.3" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#F8FAFC">0.61</text>
+  <rect x="367.8" y="181.5" width="53.6" height="53.6" rx="4" fill="#10936E" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="394.6" y="211.3" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#F8FAFC">0.64</text>
+  <rect x="424.4" y="181.5" width="53.6" height="53.6" rx="4" fill="#109771" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="451.1" y="211.3" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#F8FAFC">0.66</text>
+  <rect x="480.9" y="181.5" width="53.6" height="53.6" rx="4" fill="#0F5752" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="507.7" y="211.3" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#F8FAFC">0.32</text>
+  <rect x="141.5" y="238.1" width="53.6" height="53.6" rx="4" fill="#402E75" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="168.3" y="267.9" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">0.36**</text>
+  <rect x="198.1" y="238.1" width="53.6" height="53.6" rx="4" fill="#162136" stroke="#334155" stroke-width="1"/>
+  <text x="224.9" y="267.9" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#64748B">1.00</text>
+  <rect x="254.6" y="238.1" width="53.6" height="53.6" rx="4" fill="#0F4B4C" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="281.4" y="267.9" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#F8FAFC">0.25</text>
+  <rect x="311.2" y="238.1" width="53.6" height="53.6" rx="4" fill="#106B5C" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="338.0" y="267.9" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#F8FAFC">0.43</text>
+  <rect x="367.8" y="238.1" width="53.6" height="53.6" rx="4" fill="#0F6A5B" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="394.6" y="267.9" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#F8FAFC">0.42</text>
+  <rect x="424.4" y="238.1" width="53.6" height="53.6" rx="4" fill="#107D64" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="451.1" y="267.9" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#F8FAFC">0.52</text>
+  <rect x="480.9" y="238.1" width="53.6" height="53.6" rx="4" fill="#0F504F" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="507.7" y="267.9" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#F8FAFC">0.28</text>
+  <rect x="141.5" y="294.6" width="53.6" height="53.6" rx="4" fill="#4A3487" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="168.3" y="324.4" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">0.41**</text>
+  <rect x="198.1" y="294.6" width="53.6" height="53.6" rx="4" fill="#382968" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="224.9" y="324.4" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">0.33**</text>
+  <rect x="254.6" y="294.6" width="53.6" height="53.6" rx="4" fill="#162136" stroke="#334155" stroke-width="1"/>
+  <text x="281.4" y="324.4" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#64748B">1.00</text>
+  <rect x="311.2" y="294.6" width="53.6" height="53.6" rx="4" fill="#106E5D" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="338.0" y="324.4" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#F8FAFC">0.44</text>
+  <rect x="367.8" y="294.6" width="53.6" height="53.6" rx="4" fill="#10715E" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="394.6" y="324.4" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#F8FAFC">0.46</text>
+  <rect x="424.4" y="294.6" width="53.6" height="53.6" rx="4" fill="#0F5C54" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="451.1" y="324.4" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#F8FAFC">0.34</text>
+  <rect x="480.9" y="294.6" width="53.6" height="53.6" rx="4" fill="#0F303F" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="507.7" y="324.4" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#F8FAFC">0.10</text>
+  <rect x="141.5" y="351.2" width="53.6" height="53.6" rx="4" fill="#46317F" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="168.3" y="381.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">0.39**</text>
+  <rect x="198.1" y="351.2" width="53.6" height="53.6" rx="4" fill="#352763" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="224.9" y="381.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">0.31**</text>
+  <rect x="254.6" y="351.2" width="53.6" height="53.6" rx="4" fill="#6746B9" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="281.4" y="381.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">0.55**</text>
+  <rect x="311.2" y="351.2" width="53.6" height="53.6" rx="4" fill="#162136" stroke="#334155" stroke-width="1"/>
+  <text x="338.0" y="381.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#64748B">1.00</text>
+  <rect x="367.8" y="351.2" width="53.6" height="53.6" rx="4" fill="#10B981" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="394.6" y="381.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#F8FAFC">0.90</text>
+  <rect x="424.4" y="351.2" width="53.6" height="53.6" rx="4" fill="#108E6C" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="451.1" y="381.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#F8FAFC">0.61</text>
+  <rect x="480.9" y="351.2" width="53.6" height="53.6" rx="4" fill="#0F4248" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="507.7" y="381.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#F8FAFC">0.20</text>
+  <rect x="141.5" y="407.8" width="53.6" height="53.6" rx="4" fill="#483384" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="168.3" y="437.6" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">0.40**</text>
+  <rect x="198.1" y="407.8" width="53.6" height="53.6" rx="4" fill="#30255B" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="224.9" y="437.6" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">0.29**</text>
+  <rect x="254.6" y="407.8" width="53.6" height="53.6" rx="4" fill="#5D40A8" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="281.4" y="437.6" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">0.50**</text>
+  <rect x="311.2" y="407.8" width="53.6" height="53.6" rx="4" fill="#8B5CF6" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="338.0" y="437.6" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">0.73**</text>
+  <rect x="367.8" y="407.8" width="53.6" height="53.6" rx="4" fill="#162136" stroke="#334155" stroke-width="1"/>
+  <text x="394.6" y="437.6" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#64748B">1.00</text>
+  <rect x="424.4" y="407.8" width="53.6" height="53.6" rx="4" fill="#108E6C" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="451.1" y="437.6" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#F8FAFC">0.62</text>
+  <rect x="480.9" y="407.8" width="53.6" height="53.6" rx="4" fill="#0F4549" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="507.7" y="437.6" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#F8FAFC">0.22</text>
+  <rect x="141.5" y="464.4" width="53.6" height="53.6" rx="4" fill="#523995" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="168.3" y="494.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">0.45**</text>
+  <rect x="198.1" y="464.4" width="53.6" height="53.6" rx="4" fill="#3F2D74" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="224.9" y="494.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">0.36**</text>
+  <rect x="254.6" y="464.4" width="53.6" height="53.6" rx="4" fill="#4B3589" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="281.4" y="494.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">0.42**</text>
+  <rect x="311.2" y="464.4" width="53.6" height="53.6" rx="4" fill="#422F79" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="338.0" y="494.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">0.37**</text>
+  <rect x="367.8" y="464.4" width="53.6" height="53.6" rx="4" fill="#483384" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="394.6" y="494.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">0.40**</text>
+  <rect x="424.4" y="464.4" width="53.6" height="53.6" rx="4" fill="#162136" stroke="#334155" stroke-width="1"/>
+  <text x="451.1" y="494.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#64748B">1.00</text>
+  <rect x="480.9" y="464.4" width="53.6" height="53.6" rx="4" fill="#0F4D4D" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="507.7" y="494.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#F8FAFC">0.26</text>
+  <rect x="141.5" y="520.9" width="53.6" height="53.6" rx="4" fill="#30245B" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="168.3" y="550.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">0.29**</text>
+  <rect x="198.1" y="520.9" width="53.6" height="53.6" rx="4" fill="#3D2C70" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="224.9" y="550.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">0.35**</text>
+  <rect x="254.6" y="520.9" width="53.6" height="53.6" rx="4" fill="#281F4C" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="281.4" y="550.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">0.25**</text>
+  <rect x="311.2" y="520.9" width="53.6" height="53.6" rx="4" fill="#281F4D" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="338.0" y="550.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">0.25**</text>
+  <rect x="367.8" y="520.9" width="53.6" height="53.6" rx="4" fill="#281F4D" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="394.6" y="550.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">0.25**</text>
+  <rect x="424.4" y="520.9" width="53.6" height="53.6" rx="4" fill="#30245B" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="451.1" y="550.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#DDD6FE">0.29**</text>
+  <rect x="480.9" y="520.9" width="53.6" height="53.6" rx="4" fill="#162136" stroke="#334155" stroke-width="1"/>
+  <text x="507.7" y="550.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#64748B">1.00</text>
+  <rect x="38.0" y="598.0" width="580.0" height="86.0" rx="8" fill="#0D1526" stroke="#334155" stroke-width="0.85"/>
+  <text x="48.0" y="617.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.4" font-weight="700" fill="#F8FAFC">5-FOLD CV PROCRUSTES / RIDGE CROSS-MANIFOLD PREDICTABILITY (R^2)</text>
+  <rect x="48.0" y="626.0" width="180.0" height="48.0" rx="6" fill="#162136" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="58.0" y="643.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8" font-weight="600" fill="#94A3B8">Acoustic &lt;-&gt; Visual</text>
+  <text x="58.0" y="663.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700" fill="#F59E0B">R^2 = +0.314</text>
+  <rect x="238.0" y="626.0" width="180.0" height="48.0" rx="6" fill="#162136" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="248.0" y="643.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8" font-weight="600" fill="#94A3B8">Visual &lt;-&gt; Semantic</text>
+  <text x="248.0" y="663.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700" fill="#38BDF8">R^2 = +0.292</text>
+  <rect x="428.0" y="626.0" width="180.0" height="48.0" rx="6" fill="#162136" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="438.0" y="643.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8" font-weight="600" fill="#94A3B8">Acoustic &lt;-&gt; Semantic</text>
+  <text x="438.0" y="663.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700" fill="#10B981">R^2 = +0.223</text>
+  <rect x="648.0" y="96.0" width="608.0" height="604.0" rx="12" fill="#111827" stroke="#1E293B" stroke-width="1.2" opacity="0.95"/>
+  <rect x="649.0" y="97.0" width="606.0" height="2.5" rx="1.5" fill="#10B981" opacity="0.82"/>
+  <text x="662.0" y="119.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#F8FAFC">B. Sense Loop 0-&gt;4 Platonic Convergence Toward Audio &amp; Vision</text>
+  <rect x="1136.0" y="105.0" width="108.0" height="18.0" rx="9" fill="#10B981" opacity="0.14"/>
+  <rect x="1136.0" y="105.0" width="108.0" height="18.0" rx="9" fill="none" stroke="#10B981" stroke-width="0.9" opacity="0.72"/>
+  <text x="1190.0" y="117.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">PHASE 2 HUB</text>
+  <text x="662.0" y="138.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.6" fill="#94A3B8">Universal Transformer depth trajectory: Phase 1 Crystallization (L0-L2) -&gt; Phase 2 Canonical Hub (L2-L4)</text>
+  <rect x="704.0" y="168.0" width="209.0" height="368.0" fill="#F59E0B" opacity="0.05"/>
+  <rect x="913.0" y="168.0" width="209.0" height="368.0" fill="#10B981" opacity="0.07"/>
+  <text x="808.5" y="184.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#FDE68A">Phase 1: Surface</text>
+  <text x="1017.5" y="184.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#A7F3D0">Phase 2: Canonical Hub</text>
+  <line x1="704.0" y1="536.0" x2="1122.0" y2="536.0" stroke="#1B2942" stroke-width="0.85"/>
+  <text x="697.0" y="539.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" fill="#94A3B8">0.05</text>
+  <line x1="704.0" y1="444.0" x2="1122.0" y2="444.0" stroke="#1B2942" stroke-width="0.85"/>
+  <text x="697.0" y="447.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" fill="#94A3B8">0.23</text>
+  <line x1="704.0" y1="352.0" x2="1122.0" y2="352.0" stroke="#1B2942" stroke-width="0.85"/>
+  <text x="697.0" y="355.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" fill="#94A3B8">0.41</text>
+  <line x1="704.0" y1="260.0" x2="1122.0" y2="260.0" stroke="#1B2942" stroke-width="0.85"/>
+  <text x="697.0" y="263.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" fill="#94A3B8">0.60</text>
+  <line x1="704.0" y1="168.0" x2="1122.0" y2="168.0" stroke="#1B2942" stroke-width="0.85"/>
+  <text x="697.0" y="171.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" fill="#94A3B8">0.78</text>
+  <line x1="704.0" y1="168.0" x2="704.0" y2="536.0" stroke="#1B2942" stroke-width="0.75" opacity="0.70"/>
+  <text x="704.0" y="553.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.3" font-weight="700" fill="#F8FAFC">L0 Embed</text>
+  <line x1="808.5" y1="168.0" x2="808.5" y2="536.0" stroke="#1B2942" stroke-width="0.75" opacity="0.70"/>
+  <text x="808.5" y="553.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.3" font-weight="700" fill="#F8FAFC">Loop 1</text>
+  <line x1="913.0" y1="168.0" x2="913.0" y2="536.0" stroke="#1B2942" stroke-width="0.75" opacity="0.70"/>
+  <text x="913.0" y="553.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.3" font-weight="700" fill="#F8FAFC">Loop 2</text>
+  <line x1="1017.5" y1="168.0" x2="1017.5" y2="536.0" stroke="#1B2942" stroke-width="0.75" opacity="0.70"/>
+  <text x="1017.5" y="553.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.3" font-weight="700" fill="#F8FAFC">Loop 3</text>
+  <line x1="1122.0" y1="168.0" x2="1122.0" y2="536.0" stroke="#1B2942" stroke-width="0.75" opacity="0.70"/>
+  <text x="1122.0" y="553.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.3" font-weight="700" fill="#F8FAFC">Loop 4</text>
+  <polyline points="704.0,389.3 808.5,242.2 913.0,252.0 1017.5,234.0 1122.0,250.2" fill="none" stroke="#38BDF8" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="704.0" cy="389.3" r="3.6" fill="#38BDF8" stroke="#0B1020" stroke-width="1"/>
+  <circle cx="808.5" cy="242.2" r="3.6" fill="#38BDF8" stroke="#0B1020" stroke-width="1"/>
+  <circle cx="913.0" cy="252.0" r="3.6" fill="#38BDF8" stroke="#0B1020" stroke-width="1"/>
+  <circle cx="1017.5" cy="234.0" r="3.6" fill="#38BDF8" stroke="#0B1020" stroke-width="1"/>
+  <circle cx="1122.0" cy="250.2" r="3.6" fill="#38BDF8" stroke="#0B1020" stroke-width="1"/>
+  <polyline points="704.0,378.6 808.5,275.4 913.0,254.0 1017.5,233.5 1122.0,238.5" fill="none" stroke="#F59E0B" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="704.0" cy="378.6" r="3.6" fill="#F59E0B" stroke="#0B1020" stroke-width="1"/>
+  <circle cx="808.5" cy="275.4" r="3.6" fill="#F59E0B" stroke="#0B1020" stroke-width="1"/>
+  <circle cx="913.0" cy="254.0" r="3.6" fill="#F59E0B" stroke="#0B1020" stroke-width="1"/>
+  <circle cx="1017.5" cy="233.5" r="3.6" fill="#F59E0B" stroke="#0B1020" stroke-width="1"/>
+  <circle cx="1122.0" cy="238.5" r="3.6" fill="#F59E0B" stroke="#0B1020" stroke-width="1"/>
+  <polyline points="704.0,435.0 808.5,345.9 913.0,345.9 1017.5,340.8 1122.0,348.9" fill="none" stroke="#F43F5E" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="704.0" cy="435.0" r="3.6" fill="#F43F5E" stroke="#0B1020" stroke-width="1"/>
+  <circle cx="808.5" cy="345.9" r="3.6" fill="#F43F5E" stroke="#0B1020" stroke-width="1"/>
+  <circle cx="913.0" cy="345.9" r="3.6" fill="#F43F5E" stroke="#0B1020" stroke-width="1"/>
+  <circle cx="1017.5" cy="340.8" r="3.6" fill="#F43F5E" stroke="#0B1020" stroke-width="1"/>
+  <circle cx="1122.0" cy="348.9" r="3.6" fill="#F43F5E" stroke="#0B1020" stroke-width="1"/>
+  <polyline points="704.0,509.1 808.5,482.4 913.0,459.3 1017.5,450.8 1122.0,450.7" fill="none" stroke="#A78BFA" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="704.0" cy="509.1" r="3.6" fill="#A78BFA" stroke="#0B1020" stroke-width="1"/>
+  <circle cx="808.5" cy="482.4" r="3.6" fill="#A78BFA" stroke="#0B1020" stroke-width="1"/>
+  <circle cx="913.0" cy="459.3" r="3.6" fill="#A78BFA" stroke="#0B1020" stroke-width="1"/>
+  <circle cx="1017.5" cy="450.8" r="3.6" fill="#A78BFA" stroke="#0B1020" stroke-width="1"/>
+  <circle cx="1122.0" cy="450.7" r="3.6" fill="#A78BFA" stroke="#0B1020" stroke-width="1"/>
+  <polyline points="704.0,428.0 808.5,336.5 913.0,327.8 1017.5,314.8 1122.0,322.0" fill="none" stroke="#10B981" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6,3"/>
+  <circle cx="704.0" cy="428.0" r="4.4" fill="#10B981" stroke="#0B1020" stroke-width="1"/>
+  <circle cx="808.5" cy="336.5" r="4.4" fill="#10B981" stroke="#0B1020" stroke-width="1"/>
+  <circle cx="913.0" cy="327.8" r="4.4" fill="#10B981" stroke="#0B1020" stroke-width="1"/>
+  <circle cx="1017.5" cy="314.8" r="4.4" fill="#10B981" stroke="#0B1020" stroke-width="1"/>
+  <circle cx="1122.0" cy="322.0" r="4.4" fill="#10B981" stroke="#0B1020" stroke-width="1"/>
+  <text x="1130.0" y="256.3" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#38BDF8">Read (Vision): 0.62</text>
+  <text x="1130.0" y="238.3" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#F59E0B">Ear (ASR): 0.64</text>
+  <text x="1130.0" y="351.9" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#F43F5E">Voice (TTS): 0.42</text>
+  <text x="1130.0" y="453.7" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#A78BFA">Pulse (VAD): 0.22</text>
+  <text x="1130.0" y="325.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#10B981">Mean Hub: 0.47</text>
+  <rect x="662.0" y="576.0" width="580.0" height="108.0" rx="8" fill="#0D1526" stroke="#334155" stroke-width="0.9"/>
+  <text x="674.0" y="598.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.6" font-weight="700" fill="#F8FAFC">PLATONIC CONVERGENCE &amp; PERMUTATION SIGNIFICANCE SUMMARY</text>
+  <text x="674.0" y="621.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.4" font-weight="700" fill="#A7F3D0">Loop 0 -&gt; Loop 4 Cross-Modal CKA Gain: +0.2102 (L0=0.264 -&gt; L4=0.474)</text>
+  <text x="674.0" y="643.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.3" fill="#DDD6FE">Mean mKNN@10 Overlap: 0.3786 vs Random Baseline 0.1695 (2.23x Lift)</text>
+  <text x="674.0" y="665.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.3" fill="#BAE6FD">Deterministic Permutation Test (p &lt; 0.05): 21 / 21 Cross-Modal Pairs Significant</text>
+  <text x="640.0" y="727.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" fill="#64748B">Chart #36 | Source: platonic_alignment_v1.json (LIVE) | Pure-stdlib dark-obsidian SVG (1280x740)</text>
+</svg>

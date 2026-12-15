@@ -1,0 +1,67 @@
+# Copyright 2026 Muhib Karim and Shobdo Contributors
+# Licensed under the Apache License, Version 2.0
+apiVersion: v1
+kind: Service
+metadata:
+  name: shobdo
+  labels:
+    app.kubernetes.io/name: shobdo
+    app.kubernetes.io/component: inference-server
+    app.kubernetes.io/version: "1.0.0"
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/path: "/v1/metrics?format=prometheus"
+    prometheus.io/port: "8080"
+    prometheus.io/scheme: "http"
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: shobdo
+    app.kubernetes.io/component: inference-server
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: shobdo-hpa
+  labels:
+    app.kubernetes.io/name: shobdo
+    app.kubernetes.io/component: inference-server
+    app.kubernetes.io/version: "1.0.0"
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: shobdo
+  minReplicas: 2
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 30
+      policies:
+        - type: Pods
+          value: 4
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Percent
+          value: 25
+          periodSeconds: 60

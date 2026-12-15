@@ -600,16 +600,24 @@ class SenseONNX:
             act_encoder_file=act_encoder_file,
         )
 
+from shobdo.billing import BillingManager
 from shobdo.client import ShobdoClient, ShobdoClientError
+from shobdo.doc_intel import ShobdoDocumentIntelligence
 from shobdo.ear import CompactBigramLM, EarONNX, ModifiedKneserNeyLM, load_ear_lm, resolve_ear_lm_path
 from shobdo.hub import ModelHub
 from shobdo.pipeline import CalibratedRepairGuard, ShobdoPipeline
+from shobdo.rag import ShobdoRAGIndex
 from shobdo.read import ReadONNX
+from shobdo_embed import EmbedONNX
+from shobdo_guard import GuardONNX
 
 __all__ = [
+    "BillingManager",
     "CalibratedRepairGuard",
     "CompactBigramLM",
     "EarONNX",
+    "EmbedONNX",
+    "GuardONNX",
     "ModelHub",
     "ModifiedKneserNeyLM",
     "Phonology",
@@ -618,7 +626,9 @@ __all__ = [
     "SenseONNX",
     "ShobdoClient",
     "ShobdoClientError",
+    "ShobdoDocumentIntelligence",
     "ShobdoPipeline",
+    "ShobdoRAGIndex",
     "VoiceONNX",
     "__model_schema_version__",
     "__version__",

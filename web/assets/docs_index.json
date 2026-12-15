@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "count": 47,
+  "count": 48,
   "entries": [
     {
       "kind": "doc",
@@ -29,6 +29,13 @@
       "path": "docs/BANGLA_LINGUISTIC_ERROR_ANATOMY.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/BANGLA_LINGUISTIC_ERROR_ANATOMY.md",
       "snippet": "Shobdo v1.0.0: Bangla Linguistic Error Anatomy & Phonological Diagnostics <p align=\"center\"> <img src=\"charts/v2 bangla linguistic anatomy.svg\" alt=\"Shobdo v1.0.0 Bangla Linguistic Error Anatomy and Phonological Diagnost"
+    },
+    {
+      "kind": "doc",
+      "title": "Shobdo Commercial Playbook: Open-Core Apache-2.0, Enterprise On-Prem Licensing & SaaS Economics",
+      "path": "docs/COMMERCIAL_PLAYBOOK.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/COMMERCIAL_PLAYBOOK.md",
+      "snippet": "Shobdo Commercial Playbook: Open-Core Apache-2.0, Enterprise On-Prem Licensing & SaaS Economics This playbook defines the commercial licensing architecture, SaaS & API pricing schedule USD and BDT , competitor TCO compar"
     },
     {
       "kind": "doc",
