@@ -986,7 +986,7 @@ def main() -> None:
     args.work_dir.mkdir(parents=True, exist_ok=True)
     args.out_dir.mkdir(parents=True, exist_ok=True)
     gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
-    is_fast = ("A100" in gpu_name) or ("L4" in gpu_name) or ("H100" in gpu_name)
+    is_fast = any(tag in str(gpu_name).upper() for tag in ("A100", "L4", "H100", "H200", "B200", "RTX PRO", "BLACKWELL", "G4"))
     print(
         f"[ear-scale] Starting 100h+ ShobdoEar-FC22 AutoResearch Scale on {gpu_name} "
         f"(RAM={_system_ram_gb():.1f}GB, subak_shards={args.subak_shards}, ema={args.ema_decay}, beam={args.beam_size})",

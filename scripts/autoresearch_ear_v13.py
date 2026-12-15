@@ -735,7 +735,7 @@ def build_ear_v13_plan(
 
     cfg = EarConfig(sc_ctc_layers=resolved_sc_layers)
     voice_found = discover_voice_v2_lite_onnx(voice_onnx_path)
-    bf16_gpu = any(tag in str(gpu_name) for tag in ("H100", "A100", "L4", "H200", "B200"))
+    bf16_gpu = any(tag in str(gpu_name).upper() for tag in ("H100", "A100", "L4", "H200", "B200", "RTX PRO", "BLACKWELL", "G4"))
     return {
         "experiment_id": resolved_exp_id,
         "preset": preset_cfg.get("preset"),
@@ -1920,7 +1920,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args.work_dir.mkdir(parents=True, exist_ok=True)
     args.out_dir.mkdir(parents=True, exist_ok=True)
     gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
-    is_fast = ("A100" in gpu_name) or ("L4" in gpu_name) or ("H100" in gpu_name)
+    is_fast = any(tag in str(gpu_name).upper() for tag in ("A100", "L4", "H100", "H200", "B200", "RTX PRO", "BLACKWELL", "G4"))
     resolved_revision = getattr(args, "revision", EAR_REVISION)
     print(
         f"[ear-{resolved_revision}] Starting {args.exp_id} on {gpu_name} "

@@ -1206,7 +1206,7 @@ def build_voice_v21_plan(
     else:
         resolved_pro_mins = None
 
-    is_fast_gpu = ("A100" in gpu_name) or ("L4" in gpu_name) or ("H100" in gpu_name)
+    is_fast_gpu = any(tag in str(gpu_name).upper() for tag in ("A100", "L4", "H100", "H200", "B200", "RTX PRO", "BLACKWELL", "G4"))
     cfg_lite, cfg_pro = make_voice_v21_configs()
 
     def _variant_schedule(

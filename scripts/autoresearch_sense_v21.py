@@ -580,9 +580,9 @@ def resolve_exp_id(
 
 
 def resolve_sense_batch_config(exp_cfg: Mapping[str, Any], gpu_name: str) -> dict[str, Any]:
-    """Resolve GPU-appropriate batch_size, grad_accum, and precision (bf16 on H100/A100/L4)."""
+    """Resolve GPU-appropriate batch_size, grad_accum, and precision (bf16 on H100/G4/A100/L4)."""
     g = str(gpu_name or "").upper()
-    is_h100 = "H100" in g
+    is_h100 = any(k in g for k in ("H100", "H200", "B200", "RTX PRO", "BLACKWELL", "G4"))
     is_a100 = "A100" in g
     is_l4 = "L4" in g
     is_cpu = (not g) or (g == "CPU")
@@ -624,7 +624,7 @@ def resolve_sense_stage_schedule(
 ) -> dict[str, Any]:
     """Compute deterministic Stage 1 + Stage 2 schedule, wall-clock split, and Vashantor guard config."""
     batch_cfg = resolve_sense_batch_config(exp_cfg, gpu_name)
-    is_a100 = ("A100" in str(gpu_name or "").upper()) or ("H100" in str(gpu_name or "").upper())
+    is_a100 = any(k in str(gpu_name or "").upper() for k in ("A100", "H100", "H200", "B200", "RTX PRO", "BLACKWELL", "G4"))
     max_mins = float(exp_cfg["max_minutes"])
     pol_mins = min(float(exp_cfg["polish_max_minutes"]), max(10.0, max_mins * 0.30))
     stage1_mins = max(15.0, max_mins - pol_mins)
