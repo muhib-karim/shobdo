@@ -795,12 +795,16 @@ def _load_clean_room_guard_rows(corpus_cap: int, seed: int) -> list[dict[str, An
 
 
 def _ensure_guard_packages() -> None:
-    required = ("torch", "numpy", "onnx", "onnxruntime")
+    """Fail-fast ensure ONNX export & clean-room dataset packages are installed before training."""
+    required = ("onnx", "onnxruntime", "datasets", "huggingface_hub")
     missing = [pkg for pkg in required if importlib.util.find_spec(pkg) is None]
     if missing:
-        raise RuntimeError(
-            f"Missing required packages for live EXP-GUARD-001 training: {missing}"
-        )
+        print(f"[guard-v1] Installing missing packages: {missing}", flush=True)
+        subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", *missing])
+    import numpy  # noqa: F401
+    import onnx  # noqa: F401
+    import onnxruntime  # noqa: F401
+    import torch  # noqa: F401
 
 
 def run_live_training(args: argparse.Namespace) -> dict[str, Any]:

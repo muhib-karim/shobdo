@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Callable, Sequence
+import importlib.util
 import json
 import math
 from pathlib import Path
@@ -722,7 +723,7 @@ def run_dry_run(
         "commit": _git_short_commit(REPO_ROOT),
         "elapsed_s": round(time.perf_counter() - t0, 3),
         "provenance": prov,
-        "leakage_violations": int(leak_audit.get("violations", 0)),
+        "leakage_violations": int(leak_audit.get("total_violations", leak_audit.get("violations", 0))),
         "antileak_scrub_stats": scrub_stats,
         "config": cfg.to_dict(),
         "params": est_params,
@@ -768,6 +769,21 @@ def run_dry_run(
 # ---------------------------------------------------------------------------
 
 
+def _ensure_embed_packages(install_baselines: bool = True) -> None:
+    """Fail-fast ensure ONNX export & clean-room dataset packages are installed before training."""
+    required = ("onnx", "onnxruntime", "datasets", "huggingface_hub", "pyarrow")
+    missing = [pkg for pkg in required if importlib.util.find_spec(pkg) is None]
+    if missing:
+        print(f"[embed-v1] Installing missing packages: {missing}", flush=True)
+        subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", *missing])
+    if install_baselines and importlib.util.find_spec("sentence_transformers") is None:
+        print("[embed-v1] Installing optional sentence-transformers baseline pkg...", flush=True)
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "sentence-transformers"], check=False)
+    import onnx  # noqa: F401
+    import onnxruntime  # noqa: F401
+    import pyarrow.parquet  # noqa: F401
+
+
 def _load_clean_room_embed_pairs(args: argparse.Namespace) -> dict[str, Any]:
     """Load clean-room multi-view pairs from all 6 verified corpora with strict anti-leakage."""
     import csv
@@ -776,7 +792,8 @@ def _load_clean_room_embed_pairs(args: argparse.Namespace) -> dict[str, Any]:
     import zipfile
 
     from datasets import load_dataset
-    from huggingface_hub import snapshot_download
+    from huggingface_hub import HfApi, HfFileSystem, snapshot_download
+    import pyarrow.parquet as pq
 
     verify_embed_provenance(CLEAN_ROOM_CORPORA)
     rng = random.Random(int(args.seed))
@@ -886,39 +903,76 @@ def _load_clean_room_embed_pairs(args: argparse.Namespace) -> dict[str, Any]:
                 break
 
     # 4. Sangraha (CC-BY-4.0 verified Bangla prose): multi-view sentence/span crops
-    sang = load_dataset("ai4bharat/sangraha", "verified", split="ben", streaming=True)
+    t_sang0 = time.perf_counter()
     sang_added = 0
-    for row in sang:
-        txt = normalize_embed_text(str(row.get("text") or ""))
-        words = txt.split()
-        if len(words) >= 12:
-            mid = len(words) // 2
-            left = " ".join(words[:mid])
-            right = " ".join(words[max(0, mid - 2) :])
-            train_pairs.append({"src": left, "tgt": right, "source": "sangraha_multiview"})
-            sang_added += 1
-        if sang_added >= int(args.sangraha_cap):
-            break
+    try:
+        try:
+            sang = load_dataset("ai4bharat/sangraha", data_dir="verified/ben", split="train", streaming=True)
+        except Exception:
+            sang = load_dataset("ai4bharat/sangraha", "verified", split="ben", streaming=True)
+        for row in sang:
+            if (time.perf_counter() - t_sang0) > 90.0:
+                print(f"[embed-v1] Sangraha 90s time cap reached ({sang_added} pairs)", flush=True)
+                break
+            txt = normalize_embed_text(str(row.get("doc") or row.get("text") or ""))
+            words = txt.split()
+            if len(words) >= 12:
+                mid = len(words) // 2
+                left = " ".join(words[:mid])
+                right = " ".join(words[max(0, mid - 2) :])
+                train_pairs.append({"src": left, "tgt": right, "source": "sangraha_multiview"})
+                sang_added += 1
+            if sang_added >= int(args.sangraha_cap):
+                break
+    except Exception as exc:
+        print(f"[embed-v1] Warning loading ai4bharat/sangraha ({sang_added} pairs kept): {exc}", flush=True)
+    print(f"[embed-v1] Corpus counts after Sangraha: {len(train_pairs):,} pairs (+{sang_added:,} sangraha)", flush=True)
 
-    # 5. SUBAK.KO (exclude YouTube split) + IndicTTS transcripts
+    # 5. SUBAK.KO (exclude YouTube split) + IndicTTS transcripts via non-audio parquet column pruning
+    api = HfApi()
+    hffs = HfFileSystem()
     for cid, cap in (
         ("SUST-CSE-Speech/SUBAK.KO", int(args.subak_cap)),
         ("SPRINGLab/IndicTTS_Bengali", int(args.indictts_cap)),
     ):
-        ds = load_dataset(cid, split="train", streaming=True)
+        if cap <= 0:
+            continue
+        t_ds0 = time.perf_counter()
         n_added = 0
-        for row in ds:
-            if cid.endswith("SUBAK.KO") and not is_clean_subak_row(row):
-                continue
-            txt = normalize_embed_text(str(row.get("transcript") or row.get("text") or row.get("sentence") or ""))
-            words = txt.split()
-            if len(words) >= 6:
-                drop_idx = rng.randrange(len(words))
-                aug = " ".join(w for i, w in enumerate(words) if i != drop_idx)
-                train_pairs.append({"src": txt, "tgt": aug, "source": cid})
-                n_added += 1
-            if n_added >= cap:
-                break
+        try:
+            repo_files = api.list_repo_files(cid, repo_type="dataset")
+            pq_files = sorted(
+                f for f in repo_files if f.endswith(".parquet") and "train" in Path(f).name.lower()
+            )
+            for rel in pq_files:
+                if n_added >= cap or (time.perf_counter() - t_ds0) > 60.0:
+                    break
+                with hffs.open(f"datasets/{cid}/{rel}", "rb") as fh:
+                    pf = pq.ParquetFile(fh)
+                    text_cols = [c for c in pf.schema_arrow.names if c.lower() != "audio"]
+                    if not text_cols:
+                        continue
+                    for rg in range(pf.num_row_groups):
+                        if n_added >= cap or (time.perf_counter() - t_ds0) > 60.0:
+                            break
+                        tbl = pf.read_row_group(rg, columns=text_cols)
+                        for row in tbl.to_pylist():
+                            if cid.endswith("SUBAK.KO") and not is_clean_subak_row(row):
+                                continue
+                            txt = normalize_embed_text(
+                                str(row.get("transcript") or row.get("text") or row.get("sentence") or "")
+                            )
+                            words = txt.split()
+                            if len(words) >= 6:
+                                drop_idx = rng.randrange(len(words))
+                                aug = " ".join(w for i, w in enumerate(words) if i != drop_idx)
+                                train_pairs.append({"src": txt, "tgt": aug, "source": cid})
+                                n_added += 1
+                            if n_added >= cap or (time.perf_counter() - t_ds0) > 60.0:
+                                break
+        except Exception as exc:
+            print(f"[embed-v1] Warning reading non-audio parquet columns from {cid}: {exc}", flush=True)
+        print(f"[embed-v1] Loaded {cid}: +{n_added:,} text pairs in {time.perf_counter() - t_ds0:.1f}s", flush=True)
 
     heldout_rows = [
         {"text": p["query"], "source": tname}
@@ -954,6 +1008,7 @@ def _compute_cosine_lr(step: int, total_steps: int, warmup_steps: int, base_lr: 
 
 def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
     """Train ShobdoEmbedNet via Multi-View Matryoshka InfoNCE + in-batch hard negatives and export ONNX."""
+    _ensure_embed_packages(install_baselines=not bool(args.skip_baselines))
     import numpy as np
     import torch
     import torch.nn.functional as F
@@ -973,6 +1028,12 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
         raise RuntimeError("No clean-room training pairs remained after anti-leakage filtering")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
+    print(
+        f"[embed-v1] Device={gpu_name} preset={args.preset} pairs={len(train_pairs):,} "
+        f"eval={ {k: len(v) for k, v in eval_tracks.items()} }",
+        flush=True,
+    )
     model = build_embed_model(cfg).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=float(args.lr), weight_decay=0.01)
 
@@ -984,9 +1045,13 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
 
     model.train()
     losses: list[float] = []
+    t_train0 = time.perf_counter()
     for step in range(total_steps):
-        if (time.perf_counter() - t0) > max_s:
+        if (time.perf_counter() - t_train0) > max_s * 0.85:
+            print(f"[embed-v1] Wall-clock safety stop at step {step}/{total_steps}", flush=True)
             break
+        if step > 0 and ((step * bsz) % len(train_pairs)) < bsz:
+            rng.shuffle(train_pairs)
         lr = _compute_cosine_lr(step, total_steps, int(args.warmup_steps), float(args.lr), float(args.min_lr))
         for pg in optimizer.param_groups:
             pg["lr"] = lr
@@ -1020,7 +1085,10 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
         step_loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
-        losses.append(float(step_loss.item()))
+        lv = float(step_loss.item())
+        losses.append(lv)
+        if step == 0 or (step + 1) % 500 == 0:
+            print(f"[embed-v1] step={step + 1}/{total_steps} lr={lr:.2e} loss={lv:.4f}", flush=True)
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1071,7 +1139,7 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
         "commit": _git_short_commit(REPO_ROOT),
         "elapsed_s": round(time.perf_counter() - t0, 3),
         "provenance": {**prov, "unapproved_source_blocked": True},
-        "leakage_violations": int(data["leak_audit"].get("violations", 0)),
+        "leakage_violations": int(data["leak_audit"].get("total_violations", data["leak_audit"].get("violations", 0))),
         "antileak_scrub_stats": data["scrub_stats"],
         "config": cfg.to_dict(),
         "params": count_parameters(model),
