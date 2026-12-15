@@ -10,12 +10,15 @@ from typing import Any
 
 from shobdo_ear.frontend import resample_fir
 from shobdo_pulse.model import (
+    PULSE_LOG_FLOOR,
     PULSE_SNR_MAX_DB,
     PULSE_SNR_MIN_DB,
     PulseConfig,
     PulseFrameResult,
     StreamingEndpointer,
     _softmax,
+    build_pulse_hann_window,
+    build_pulse_mel_bank,
     extract_pulse_logmel_frame,
 )
 
@@ -133,6 +136,34 @@ class PulseONNX:
             )
             self._input_names = [i.name for i in self.session.get_inputs()]
             self._output_names = [o.name for o in self.session.get_outputs()]
+            self._win_np = np.asarray(
+                build_pulse_hann_window(self.config.frame_samples), dtype=np.float32
+            )
+            mel_bank = build_pulse_mel_bank(
+                self.config.sample_rate,
+                self.config.n_fft,
+                self.config.n_mels,
+                self.config.fmin,
+                self.config.fmax,
+            )
+            mel_mat = np.zeros(
+                (self.config.n_fft // 2 + 1, self.config.n_mels), dtype=np.float32
+            )
+            for m, sparse in enumerate(mel_bank):
+                for k, w in sparse:
+                    mel_mat[int(k), m] = np.float32(w)
+            self._mel_mat_np = mel_mat
+            self._mel_mean_np = (
+                np.asarray(self.mel_mean, dtype=np.float32)
+                if self.mel_mean is not None
+                else None
+            )
+            self._mel_inv_std_np = (
+                np.asarray(self.mel_inv_std, dtype=np.float32)
+                if self.mel_inv_std is not None
+                else None
+            )
+            self._log_floor_f32 = float(math.log(PULSE_LOG_FLOOR))
 
         self.reset_state()
 
@@ -150,9 +181,44 @@ class PulseONNX:
         else:
             self._cache = None
 
-    def _infer_frame_onnx(self, mel_40: list[float]) -> tuple[float, float, tuple[float, ...], float]:
+    def _extract_frame_mel_np(self, frame_pcm: Sequence[float]) -> tuple[Any, float]:
+        """Vectorized NumPy 40-bin causal log-mel extraction matching extract_pulse_logmel_frame."""
         np = self._np
-        mel_arr = np.asarray(mel_40, dtype=np.float32).reshape(1, 1, self.config.n_mels)
+        win_len = self.config.frame_samples
+        preemph = np.float32(self.config.preemph)
+        prev0 = float(self._prev_sample) if math.isfinite(float(self._prev_sample)) else 0.0
+        raw = np.asarray(frame_pcm, dtype=np.float32).reshape(-1)
+        if raw.size >= win_len:
+            buf = raw[:win_len]
+            if not bool(np.all(np.isfinite(buf))):
+                buf = np.where(np.isfinite(buf), buf, np.float32(0.0))
+            next_prev = float(buf[-1])
+        else:
+            buf = np.zeros((win_len,), dtype=np.float32)
+            if raw.size > 0:
+                clean_raw = raw if bool(np.all(np.isfinite(raw))) else np.where(np.isfinite(raw), raw, np.float32(0.0))
+                buf[: raw.size] = clean_raw
+            next_prev = 0.0
+        prev_arr = np.empty((win_len,), dtype=np.float32)
+        prev_arr[0] = np.float32(prev0)
+        prev_arr[1:] = buf[:-1]
+        windowed = (buf - preemph * prev_arr) * self._win_np
+        spec = np.fft.rfft(windowed, n=self.config.n_fft)
+        pwr = (spec.real * spec.real + spec.imag * spec.imag).astype(np.float32)
+        mel = np.log(np.maximum(pwr @ self._mel_mat_np, np.float32(PULSE_LOG_FLOOR)))
+        if self._mel_mean_np is not None and self._mel_inv_std_np is not None:
+            mel = (mel - self._mel_mean_np) * self._mel_inv_std_np
+        if not bool(np.all(np.isfinite(mel))):
+            mel = np.where(np.isfinite(mel), mel, np.float32(self._log_floor_f32))
+        return mel.astype(np.float32, copy=False).reshape(1, 1, self.config.n_mels), next_prev
+
+    def _infer_frame_onnx(self, mel_40: Any) -> tuple[float, float, tuple[float, ...], float]:
+        np = self._np
+        mel_arr = (
+            mel_40
+            if (hasattr(mel_40, "shape") and mel_40.shape == (1, 1, self.config.n_mels))
+            else np.asarray(mel_40, dtype=np.float32).reshape(1, 1, self.config.n_mels)
+        )
         feed = {"mel": mel_arr, "cache_in": self._cache}
         outs = self.session.run(None, feed)
         out_map = {name: outs[idx] for idx, name in enumerate(self._output_names)}
@@ -264,20 +330,24 @@ class PulseONNX:
         tts_active: bool = False,
     ) -> PulseFrameResult:
         """Process a single 20 ms causal PCM frame and step the StreamingEndpointer."""
-        mel_40, next_prev = extract_pulse_logmel_frame(
-            frame_pcm,
-            config=self.config,
-            prev_sample=self._prev_sample,
-            mean=self.mel_mean,
-            inv_std=self.mel_inv_std,
-            return_state=True,
-        )
-        self._prev_sample = next_prev
-
-        if self.fallback_mode:
-            sp, ep, acc_logits, snr_db = self._infer_frame_fallback(frame_pcm, mel_40)
+        if self.fallback_mode or self._np is None:
+            mel_40, next_prev = extract_pulse_logmel_frame(
+                frame_pcm,
+                config=self.config,
+                prev_sample=self._prev_sample,
+                mean=self.mel_mean,
+                inv_std=self.mel_inv_std,
+                return_state=True,
+            )
+            self._prev_sample = next_prev
+            if self.fallback_mode:
+                sp, ep, acc_logits, snr_db = self._infer_frame_fallback(frame_pcm, mel_40)
+            else:
+                sp, ep, acc_logits, snr_db = self._infer_frame_onnx(mel_40)
         else:
-            sp, ep, acc_logits, snr_db = self._infer_frame_onnx(mel_40)
+            mel_arr, next_prev = self._extract_frame_mel_np(frame_pcm)
+            self._prev_sample = next_prev
+            sp, ep, acc_logits, snr_db = self._infer_frame_onnx(mel_arr)
 
         state = self.endpointer.step(sp, ep, tts_active=tts_active)
         acc_probs = _softmax(acc_logits)
@@ -311,7 +381,7 @@ class PulseONNX:
     ) -> list[PulseFrameResult]:
         """Stream an arbitrary-length float32 PCM chunk into 20 ms causal Pulse frames."""
         sr = self.config.sample_rate if sample_rate is None else int(sample_rate)
-        samples = [float(x) for x in pcm_f32]
+        samples = pcm_f32.tolist() if hasattr(pcm_f32, "tolist") else [float(x) for x in pcm_f32]
         if sr != self.config.sample_rate and samples:
             samples = resample_fir(samples, sr, self.config.sample_rate)
 
@@ -338,7 +408,7 @@ class PulseONNX:
         """Offline utterance segmenter returning start/end ms, speech prob, SNR, and accent summary."""
         self.reset_state()
         sr = self.config.sample_rate if sample_rate is None else int(sample_rate)
-        samples = [float(x) for x in pcm_f32]
+        samples = pcm_f32.tolist() if hasattr(pcm_f32, "tolist") else [float(x) for x in pcm_f32]
         if sr != self.config.sample_rate and samples:
             samples = resample_fir(samples, sr, self.config.sample_rate)
         if not samples:

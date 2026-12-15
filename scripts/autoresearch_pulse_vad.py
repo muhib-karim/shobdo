@@ -1082,9 +1082,6 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
     n_params = count_parameters(model)
     ema_model = copy.deepcopy(model).eval()
     opt = torch.optim.AdamW(model.parameters(), lr=float(args.lr), weight_decay=1e-2)
-    use_amp = device.type == "cuda"
-    amp_dtype = torch.bfloat16 if (use_amp and torch.cuda.is_bf16_supported()) else torch.float16
-    scaler = torch.cuda.amp.GradScaler(enabled=(use_amp and amp_dtype == torch.float16))
 
     seq_frames = 120  # 2.4 s causal sequence per training item
     seq_samples = seq_frames * cfg.frame_samples
@@ -1190,26 +1187,22 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
         t_snr = torch.from_numpy(batch_snr).to(device)
 
         opt.zero_grad(set_to_none=True)
-        with torch.cuda.amp.autocast(enabled=use_amp, dtype=amp_dtype):
-            p_sp, p_ep, p_acc, p_snr = model(t_mel, None)
-            p_sp_c = p_sp.clamp(1e-6, 1.0 - 1e-6)
-            p_ep_c = p_ep.clamp(1e-6, 1.0 - 1e-6)
-            l_sp = F.binary_cross_entropy(p_sp_c, t_sp)
-            ep_w = torch.where(t_ep > 0.5, 4.0, 1.0)
-            l_ep = (F.binary_cross_entropy(p_ep_c, t_ep, reduction="none") * ep_w).mean()
-            l_acc = F.cross_entropy(
-                p_acc.reshape(-1, cfg.n_accent_classes),
-                t_acc.reshape(-1),
-                label_smoothing=0.05,
-            )
-            l_snr = F.smooth_l1_loss(p_snr, t_snr) / 10.0
-            loss = l_sp + 0.5 * l_ep + 0.35 * l_acc + 0.15 * l_snr
-
-        scaler.scale(loss).backward()
-        scaler.unscale_(opt)
+        p_sp, p_ep, p_acc, p_snr = model(t_mel, None)
+        p_sp_c = p_sp.clamp(1e-6, 1.0 - 1e-6)
+        p_ep_c = p_ep.clamp(1e-6, 1.0 - 1e-6)
+        l_sp = F.binary_cross_entropy(p_sp_c, t_sp)
+        ep_w = torch.where(t_ep > 0.5, 4.0, 1.0)
+        l_ep = (F.binary_cross_entropy(p_ep_c, t_ep, reduction="none") * ep_w).mean()
+        l_acc = F.cross_entropy(
+            p_acc.reshape(-1, cfg.n_accent_classes),
+            t_acc.reshape(-1),
+            label_smoothing=0.05,
+        )
+        l_snr = F.smooth_l1_loss(p_snr, t_snr) / 10.0
+        loss = l_sp + 0.5 * l_ep + 0.35 * l_acc + 0.15 * l_snr
+        loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-        scaler.step(opt)
-        scaler.update()
+        opt.step()
 
         with torch.no_grad():
             decay = float(args.ema_decay)
