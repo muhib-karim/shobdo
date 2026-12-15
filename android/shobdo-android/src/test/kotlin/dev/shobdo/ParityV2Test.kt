@@ -6,9 +6,11 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.URL
 import java.nio.file.Files
+import java.util.zip.GZIPOutputStream
 import kotlin.math.ln
 
 /**
@@ -533,5 +535,179 @@ class ParityV2Test {
         assertTrue(txt.contains("\"voice_v2_cases\""))
         assertTrue(txt.contains("\"sense_v2_cases\""))
         assertEquals("আমি বাংলা\u09df গান গাই।", BanglaPhonology.canonicalNfc("আমি বাংলা\u09af\u09bc গান গাই।"))
+    }
+
+    @Test
+    fun modifiedKneserNeyLmAndEarRescoringContractsHold() {
+        assertEquals(2, ModifiedKneserNeyLM.SCHEMA_VERSION)
+        assertEquals("shobdo-ear-kn3-lm.json.gz", ModifiedKneserNeyLM.ARTIFACT_FILENAME)
+        assertEquals(0.20, ModifiedKneserNeyLM.DEFAULT_LM_WEIGHT, 1e-12)
+        assertEquals(0.15, ModifiedKneserNeyLM.DEFAULT_WORD_BONUS, 1e-12)
+        assertEquals(0.70, ModifiedKneserNeyLM.DEFAULT_CHAR_BACKOFF_WEIGHT, 1e-12)
+        assertEquals(0.0, ModifiedKneserNeyLM.FAST_CHAR_BACKOFF_WEIGHT, 1e-12)
+
+        assertEquals("shobdo-ear-kn3-lm.json.gz", EarEngine.KN3_LM_ARTIFACT_FILENAME)
+        assertEquals(0.20, EarEngine.KN3_LM_WEIGHT_DEFAULT, 1e-12)
+        assertEquals(0.15, EarEngine.KN3_WORD_BONUS_DEFAULT, 1e-12)
+        assertEquals(0.70, EarEngine.KN3_CHAR_BACKOFF_WEIGHT_DEFAULT, 1e-12)
+        assertEquals(0.0, EarEngine.KN3_CHAR_BACKOFF_WEIGHT_FAST, 1e-12)
+
+        // NFC + Bengali nukta normalization and tokenization parity with shobdo/kn_lm.py
+        assertEquals("আমি বাংলা\u09df গান গাই", normalizeKnText("  আমি   বাংলা\u09af\u09bc  গান গাই  "))
+        assertEquals("ডা\u09dcি দৃ\u09dd বাংলা\u09df", normalizeKnText("ডা\u09a1\u09bcি দৃ\u09a2\u09bc বাংলা\u09af\u09bc"))
+        assertEquals(
+            listOf("ডা\u09dcি", "office", "এ", "যাব"),
+            tokenizeKnText("ডা\u09a1\u09bcি Office-এ যাব")
+        )
+
+        // Orthography penalty parity for clean Bengali vs malformed CTC clusters
+        assertEquals(0.0, banglaOrthographyPenaltyPerChar("বাংলাদেশ"), 1e-12)
+        assertEquals(-0.55, banglaOrthographyPenaltyPerChar("\u09bfবাংলা"), 1e-12)
+        assertEquals(-0.99, banglaOrthographyPenaltyPerChar("বাংলা\u09cd\u09cdদেশ"), 1e-12)
+        assertEquals(-4.4 / 3.0, banglaOrthographyPenaltyPerChar("কা\u09be"), 1e-12)
+        assertEquals(-1.1, banglaOrthographyPenaltyPerChar("বাংলা\u09cd"), 1e-12)
+        assertEquals(-4.0, banglaOrthographyPenaltyPerChar(""), 1e-12)
+
+        // Synthetic schema_version=2 gzipped KN3 LM round-trip & char-4gram OOV backoff check
+        val syntheticJson = "{" +
+            "\"schema_version\":2," +
+            "\"v\":[\"<s>\",\"</s>\",\"আমি\",\"বাংলা\u09df\",\"গান\",\"গাই\"]," +
+            "\"u\":[[1,-1.5],[2,-2.0],[3,-2.5],[4,-2.2],[5,-2.3]]," +
+            "\"b\":[[0,[[2,-0.6]],-0.5],[2,[[3,-0.4]],-0.5],[3,[[4,-0.3]],-0.5],[4,[[5,-0.3]],-0.5],[5,[[1,-0.2]],-0.5]]," +
+            "\"t\":[[0,0,[[2,-0.5]],-0.4],[0,2,[[3,-0.3]],-0.4],[2,3,[[4,-0.25]],-0.4],[3,4,[[5,-0.25]],-0.4]]," +
+            "\"c\":{\"u\":{\"ব\":-2.0,\"া\":-2.0,\"ং\":-2.2,\"ল\":-2.1,\"দ\":-2.2,\"ে\":-2.1,\"শ\":-2.3,\"\$\":-2.0}," +
+            "\"n2\":{\"^\":{\"ব\":-1.2}},\"n3\":{\"^^\":{\"ব\":-1.1}},\"n4\":{\"^^^\":{\"ব\":-1.0}}," +
+            "\"bo2\":{\"^\":-0.5},\"bo3\":{\"^^\":-0.5},\"bo4\":{\"^^^\":-0.5},\"unk\":-8.0,\"ref\":-2.5}," +
+            "\"unk\":-12.0,\"tail\":-9.5,\"ceil\":-7.0,\"slope\":2.5,\"cw\":0.70," +
+            "\"d2\":[0.5,1.0,1.5],\"d3\":[0.5,1.0,1.5],\"meta\":{\"schema_version\":2}" +
+            "}"
+        val bos = ByteArrayOutputStream()
+        GZIPOutputStream(bos).use { gz -> gz.write(syntheticJson.toByteArray(Charsets.UTF_8)) }
+        val synLm = ModifiedKneserNeyLM.fromGzipBytes(bos.toByteArray())
+        val synCharLm: Char4GramBackoffLM = synLm.charLm
+        assertEquals(2, synLm.schemaVersion)
+        assertEquals(5, synLm.vocabSize)
+        assertEquals(5, synLm.bigramCount)
+        assertEquals(4, synLm.trigramCount)
+        assertEquals(11, synCharLm.numEntries)
+        assertEquals(-1.0, synCharLm.charLogProb("ব", "^^^"), 1e-12)
+        assertEquals(-0.25, synLm.wordLogProb("গান", prev = "বাংলা\u09df", prev2 = "আমি"), 1e-12)
+        assertEquals(-12.0, synLm.oovLogProb("বাংলাদেশ", charBackoffWeight = 0.0), 1e-12)
+        assertTrue(
+            synLm.oovLogProb("বাংলাদেশ", charBackoffWeight = 0.70) >
+                synLm.oovLogProb("\u09bfবাংলা\u09cd\u09cd", charBackoffWeight = 0.70)
+        )
+
+        // Fail-closed checks for empty bytes and unsupported schema_version
+        assertThrowsIllegalArgument("empty KN3 LM bytes") {
+            ModifiedKneserNeyLM.fromGzipBytes(ByteArray(0))
+        }
+        assertThrowsIllegalArgument("unsupported schema_version") {
+            ModifiedKneserNeyLM.fromJson("{\"schema_version\":99,\"v\":[]}")
+        }
+
+        // Verify EarEngine KN3 rescoring reflection signature & NFC duplicate log-sum-exp merge
+        assertNotNull(
+            EarEngine::class.java.getDeclaredMethod(
+                "rescoreHypothesesWithKnLm",
+                List::class.java,
+                ModifiedKneserNeyLM::class.java,
+                java.lang.Double.TYPE,
+                java.lang.Double.TYPE,
+                java.lang.Double.TYPE,
+                java.lang.Boolean.TYPE
+            )
+        )
+        val synRanked = EarEngine.rescoreHypothesesWithKnLm(
+            hypotheses = listOf(
+                "আমি বাংলা\u09af\u09bc গান গাই" to -2.5,
+                "আমি বাংলা\u09df গান গাই" to -3.0,
+                "আমি বংলা\u09df গান গাই" to -2.3
+            ),
+            lm = synLm
+        )
+        assertEquals(2, synRanked.size)
+        assertEquals("আমি বাংলা\u09df গান গাই", synRanked[0].text)
+        assertEquals(0, synRanked[0].oovCount)
+        assertEquals(1, synRanked[1].oovCount)
+
+        // Verify shipped shobdo-ear-kn3-lm.json.gz bit-exact parity when running inside repository
+        val kn3File = resolveRepoFile("web/models/shobdo-ear-kn3-lm.json.gz")
+        if (kn3File != null) {
+            val shippedLm = ModifiedKneserNeyLM.fromFile(kn3File)
+            assertEquals(30_001, shippedLm.vocabSize)
+            assertEquals(45_000, shippedLm.bigramCount)
+            assertEquals(35_000, shippedLm.trigramCount)
+            assertEquals(11_212, shippedLm.charNgramCount)
+            assertEquals(-40.819, shippedLm.score("আমি বাংলা\u09df গান গাই"), 1e-6)
+            assertEquals(-13.077161363636364, shippedLm.oovLogProb("অপরিচিতনাম", charBackoffWeight = 0.70), 1e-6)
+            assertEquals(-16.9344, shippedLm.oovLogProb("অপরিচিতনাম", charBackoffWeight = 0.0), 1e-6)
+            assertEquals(-23.248775, shippedLm.oovLogProb("ক\u09cd\u09cdখ\u09be\u09bf", charBackoffWeight = 0.70), 1e-6)
+
+            val hyps = listOf(
+                "আমি বাংলা\u09af\u09bc গান গাই" to -2.5,
+                "আমি বাংলা\u09df গান গাই" to -3.0,
+                "আমি বংলা\u09df গান গাই" to -2.3
+            )
+            val rankedDefault = rescoreCtcNbestWithKnLm(hyps, shippedLm)
+            assertEquals("আমি বাংলা\u09df গান গাই", rankedDefault[0].text)
+            assertEquals(-9.589723015819894, rankedDefault[0].score, 1e-6)
+            assertEquals(-10.722046666666666, rankedDefault[1].score, 1e-6)
+
+            val rankedFast = EarEngine.rescoreHypothesesWithKnLm(
+                hyps,
+                shippedLm,
+                charBackoffWeight = EarEngine.KN3_CHAR_BACKOFF_WEIGHT_FAST
+            )
+            assertEquals("আমি বাংলা\u09df গান গাই", rankedFast[0].text)
+            assertEquals(-11.26548, rankedFast[1].score, 1e-6)
+        }
+    }
+
+    @Test
+    fun senseActParetoPolicyContractsHold() {
+        assertEquals(4, SenseEngine.ACT_MAX_LOOPS)
+        assertEquals(10, SenseEngine.SENSE_ACT_EXIT_LOOP.size)
+
+        // Exact EXP-INTERP-002 ACT Pareto policy matching shobdo/__init__.py & web/src/onnx_sense.js
+        val expected = mapOf(
+            "<g2p>" to (2 to 50.0),
+            "<roman>" to (2 to 50.0),
+            "<norm>" to (3 to 25.0),
+            "<fix>" to (3 to 25.0),
+            "<register>" to (3 to 25.0),
+            "<en>" to (3 to 25.0),
+            "<dialect>" to (4 to 0.0),
+            "<bn>" to (4 to 0.0),
+            "<mix>" to (4 to 0.0),
+            "<punct>" to (4 to 0.0)
+        )
+        var loopSum = 0.0
+        var savedSum = 0.0
+        for ((mode, pair) in expected) {
+            val (expLoop, expSaved) = pair
+            val gotLoop = SenseEngine.recommendActExitLoop(mode)
+            val gotSaved = SenseEngine.estimateActFlopsSavedPct(gotLoop, SenseEngine.ACT_MAX_LOOPS)
+            assertEquals("ACT exit loop mismatch for $mode", expLoop, gotLoop)
+            assertEquals("ACT FLOPs saved mismatch for $mode", expSaved, gotSaved, 1e-9)
+
+            val tel = SenseEngine.actTelemetry(mode)
+            assertEquals(mode, tel.mode)
+            assertEquals(4, tel.maxLoops)
+            assertEquals(expLoop, tel.recommendedExitLoop)
+            assertEquals(expSaved, tel.estimatedFlopsSavedPct, 1e-9)
+            loopSum += gotLoop
+            savedSum += gotSaved
+        }
+        assertEquals(3.2, loopSum / expected.size, 1e-9)
+        assertEquals(20.0, savedSum / expected.size, 1e-9)
+
+        // Unknown mode fallback & maxLoops clamping
+        assertEquals(4, SenseEngine.recommendActExitLoop("<unknown>"))
+        assertEquals(3, SenseEngine.recommendActExitLoop("<bn>", maxLoops = 3))
+        assertEquals(1, SenseEngine.recommendActExitLoop("<g2p>", maxLoops = 1))
+        assertEquals(33.3, SenseEngine.estimateActFlopsSavedPct(2, 3), 1e-9)
+        assertEquals(0.0, SenseEngine.estimateActFlopsSavedPct(5, 4), 1e-9)
+        assertEquals(75.0, SenseEngine.estimateActFlopsSavedPct(0, 4), 1e-9)
     }
 }

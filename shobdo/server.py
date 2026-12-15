@@ -21,7 +21,13 @@ import wave
 
 from shobdo._version import __model_schema_version__, __version__
 from shobdo.api_docs_html import API_DOCS_CSP, render_api_docs_html
+from shobdo.ear import (
+    DEFAULT_KN3_LM_FILENAME,
+    DEFAULT_LM_FILENAME,
+    load_ear_lm,
+)
 from shobdo.hub import DEFAULT_CACHE_DIR, DEFAULT_REGISTRY_PATH, MAX_FILE_BYTES
+from shobdo.kn_lm import ModifiedKneserNeyLM
 from shobdo.openapi_spec import build_openapi_spec
 from shobdo.pipeline import CalibratedRepairGuard, ShobdoPipeline
 from shobdo.streaming_api import (
@@ -31,6 +37,7 @@ from shobdo.streaming_api import (
     split_bangla_sentences,
 )
 from shobdo.voice import encode_pcm16_wav_bytes
+from shobdo_ear.lm_rescore import CompactBigramLM
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8080
@@ -83,6 +90,8 @@ _V1_MODALITY_SPECS: tuple[tuple[str, str, tuple[str, ...], str], ...] = (
 
 _REGISTRY_LOCK = threading.Lock()
 _REGISTRY_CACHE: dict[str, Any] | None = None
+_EAR_LM_CACHE_LOCK = threading.Lock()
+_EAR_LM_CACHE: dict[tuple[str, int, int], tuple[CompactBigramLM | ModifiedKneserNeyLM, str]] = {}
 
 
 def _is_loopback_host(host: str) -> bool:
@@ -446,6 +455,182 @@ def _callable_accepts_param(fn: Any, param_name: str) -> bool:
     return param_name in sig.parameters
 
 
+def _callable_accepts_kwarg(fn: Any, param_name: str) -> bool:
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return False
+    if param_name in sig.parameters:
+        return True
+    return any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+
+
+def _classify_ear_lm_obj(lm_obj: Any) -> str:
+    """Classify a loaded Ear LM object as 'kn3', 'bigram', or 'none'."""
+    if lm_obj is None:
+        return "none"
+    if isinstance(lm_obj, ModifiedKneserNeyLM) or hasattr(lm_obj, "trigrams") or hasattr(lm_obj, "char_ngrams"):
+        return "kn3"
+    if isinstance(lm_obj, CompactBigramLM) or hasattr(lm_obj, "bigrams"):
+        return "bigram"
+    return "none"
+
+
+def _load_and_classify_ear_lm(path: Path) -> tuple[CompactBigramLM | ModifiedKneserNeyLM, str]:
+    """Load an Ear LM artifact via `shobdo.ear.load_ear_lm` using a thread-safe mtime/size cache."""
+    resolved = path.expanduser().resolve()
+    st = resolved.stat()
+    key = (str(resolved), int(st.st_mtime_ns), int(st.st_size))
+    with _EAR_LM_CACHE_LOCK:
+        cached = _EAR_LM_CACHE.get(key)
+        if cached is not None:
+            return cached
+    lm_obj = load_ear_lm(resolved)
+    kind = _classify_ear_lm_obj(lm_obj)
+    with _EAR_LM_CACHE_LOCK:
+        if len(_EAR_LM_CACHE) >= 16:
+            _EAR_LM_CACHE.pop(next(iter(_EAR_LM_CACHE)))
+        _EAR_LM_CACHE[key] = (lm_obj, kind)
+    return lm_obj, kind
+
+
+def _discover_ear_lm_path(
+    ear: Any,
+    resolved_models_dir: Path,
+    *,
+    has_explicit_models_dir: bool,
+) -> Path | None:
+    """Auto-discover Ear LM artifact, preferring shobdo-ear-kn3-lm.json.gz over shobdo-ear-lm-v1.json."""
+    explicit_lm = getattr(ear, "lm_path", None)
+    if explicit_lm is not None:
+        raw = Path(explicit_lm).expanduser()
+        if raw.is_dir():
+            for fname in (DEFAULT_KN3_LM_FILENAME, DEFAULT_LM_FILENAME):
+                cand = raw / fname
+                if cand.is_file():
+                    return cand.resolve()
+            return None
+        return raw.resolve() if raw.is_file() else None
+
+    if has_explicit_models_dir:
+        search_dir: Path | None = resolved_models_dir
+    else:
+        ear_models_dir = getattr(ear, "models_dir", None)
+        if ear_models_dir is not None:
+            search_dir = Path(ear_models_dir).expanduser().resolve()
+        else:
+            ear_model_path = getattr(ear, "model_path", None)
+            if ear_model_path is not None:
+                search_dir = Path(ear_model_path).expanduser().resolve().parent
+            else:
+                search_dir = resolved_models_dir
+
+    if search_dir is not None and search_dir.is_dir():
+        for fname in (DEFAULT_KN3_LM_FILENAME, DEFAULT_LM_FILENAME):
+            cand = search_dir / fname
+            if cand.is_file():
+                return cand.resolve()
+    return None
+
+
+def _resolve_ear_lm_header(
+    ear: Any,
+    details: dict[str, Any] | None,
+    *,
+    nbest_lm_requested: bool | None,
+    discovered_kind: str,
+) -> str:
+    """Determine the X-Shobdo-Ear-Lm response header value ('kn3', 'bigram', or 'none')."""
+    if nbest_lm_requested is False:
+        return "none"
+    if isinstance(details, dict):
+        used_path = details.get("lm_path")
+        if used_path:
+            p = Path(str(used_path))
+            if p.is_file():
+                try:
+                    _, kind = _load_and_classify_ear_lm(p)
+                    if kind != "none":
+                        return kind
+                except (OSError, ValueError, json.JSONDecodeError):
+                    pass
+            if p.name.endswith(".gz") or "kn3" in p.name.lower():
+                return "kn3"
+            return "bigram"
+        if details.get("lm_rescored") is False and discovered_kind == "none":
+            return "none"
+    if discovered_kind != "none":
+        return discovered_kind
+    ear_lm = getattr(ear, "lm", None)
+    if ear_lm is not None and (nbest_lm_requested is True or getattr(ear, "nbest_lm", False)):
+        return _classify_ear_lm_obj(ear_lm)
+    return "none"
+
+
+def _build_sense_act_headers(sense: Any, mode: str) -> dict[str, str]:
+    """Compute non-breaking EXP-INTERP-002 Sense ACT observability headers."""
+    from shobdo import SENSE_ACT_EXIT_LOOP
+
+    last_tel = getattr(sense, "last_telemetry", None)
+    enc_loops: int | None = None
+    rec_loop: int | None = None
+    saved_pct: float | None = None
+
+    if isinstance(last_tel, dict) and last_tel.get("mode") in (None, mode):
+        raw_loops = last_tel.get("enc_loops")
+        if raw_loops is not None and not isinstance(raw_loops, bool):
+            try:
+                val = int(raw_loops)
+                if val >= 1:
+                    enc_loops = val
+            except (TypeError, ValueError):
+                pass
+        raw_rec = last_tel.get("recommended_exit_loop")
+        if raw_rec is not None and not isinstance(raw_rec, bool):
+            try:
+                val = int(raw_rec)
+                if val >= 1:
+                    rec_loop = val
+            except (TypeError, ValueError):
+                pass
+        raw_saved = last_tel.get("estimated_flops_saved_pct")
+        if raw_saved is not None and not isinstance(raw_saved, bool):
+            try:
+                fval = float(raw_saved)
+                if math.isfinite(fval) and fval >= 0.0:
+                    saved_pct = fval
+            except (TypeError, ValueError):
+                pass
+
+    if enc_loops is None:
+        meta = getattr(sense, "meta", None)
+        cfg = meta.get("config") if isinstance(meta, dict) else None
+        raw_cfg_loops = cfg.get("enc_loops") if isinstance(cfg, dict) else getattr(sense, "enc_loops", None)
+        if raw_cfg_loops is not None and not isinstance(raw_cfg_loops, bool):
+            try:
+                val = int(raw_cfg_loops)
+                if val >= 1:
+                    enc_loops = val
+            except (TypeError, ValueError):
+                pass
+        if enc_loops is None:
+            enc_loops = 4
+
+    if rec_loop is None:
+        rec_loop = min(enc_loops, int(SENSE_ACT_EXIT_LOOP.get(str(mode), enc_loops)))
+    else:
+        rec_loop = min(enc_loops, rec_loop)
+
+    if saved_pct is None:
+        saved_pct = round(max(0.0, (enc_loops - rec_loop) / float(enc_loops)) * 100.0, 1)
+
+    return {
+        "X-Shobdo-Enc-Loops": str(enc_loops),
+        "X-Shobdo-Act-Recommended-Loop": str(rec_loop),
+        "X-Shobdo-Act-Flops-Saved-Pct": f"{saved_pct:.1f}",
+    }
+
+
 def _probe_wav_duration_s(audio_bytes: bytes) -> float:
     if len(audio_bytes) < 44 or audio_bytes[:4] != b"RIFF":
         return 0.0
@@ -756,7 +941,9 @@ def _make_handler(
     metrics: ServerMetrics | None = None,
     rate_limiter: TokenBucketRateLimiter | None = None,
 ):
-    resolved_models_dir = _resolve_models_dir(models_dir if models_dir is not None else backend.models_dir)
+    explicit_models_dir = models_dir if models_dir is not None else backend.models_dir
+    resolved_models_dir = _resolve_models_dir(explicit_models_dir)
+    has_explicit_models_dir = explicit_models_dir is not None
     loopback_only = _is_loopback_host(host)
     server_metrics = metrics if metrics is not None else ServerMetrics()
 
@@ -828,7 +1015,7 @@ def _make_handler(
             except (BrokenPipeError, ConnectionResetError):
                 return
 
-        def _start_sse(self) -> None:
+        def _start_sse(self, *, extra_headers: dict[str, str] | None = None) -> None:
             self._last_status = 200
             self.close_connection = True
             self.send_response(200)
@@ -841,6 +1028,9 @@ def _make_handler(
                 self.send_header("X-Request-ID", req_id)
             if getattr(self, "_rate_remaining", None) is not None:
                 self.send_header("X-RateLimit-Remaining", f"{self._rate_remaining:.3f}")
+            if extra_headers:
+                for hk, hv in extra_headers.items():
+                    self.send_header(hk, hv)
             self.send_header("Connection", "close")
             self.end_headers()
 
@@ -853,9 +1043,15 @@ def _make_handler(
             except (BrokenPipeError, ConnectionResetError):
                 return False
 
-        def _send_json(self, status: int, payload: dict[str, Any]) -> None:
+        def _send_json(
+            self,
+            status: int,
+            payload: dict[str, Any],
+            *,
+            extra_headers: dict[str, str] | None = None,
+        ) -> None:
             raw = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
-            self._send_bytes(status, raw, "application/json; charset=utf-8")
+            self._send_bytes(status, raw, "application/json; charset=utf-8", extra_headers=extra_headers)
 
         def _read_exact(self, n_bytes: int) -> bytes | None:
             buf = bytearray()
@@ -1319,6 +1515,24 @@ def _make_handler(
                 ear_kw["lm_weight"] = lm_weight
             if word_bonus is not None:
                 ear_kw["word_bonus"] = word_bonus
+
+            discovered_lm_kind = "none"
+            if nbest_lm is not False:
+                discovered_lm_path = _discover_ear_lm_path(
+                    backend.ear,
+                    resolved_models_dir,
+                    has_explicit_models_dir=has_explicit_models_dir,
+                )
+                if discovered_lm_path is not None:
+                    lm_obj, discovered_lm_kind = _load_and_classify_ear_lm(discovered_lm_path)
+                    ear_cache = getattr(backend.ear, "_lm_cache", None)
+                    if isinstance(ear_cache, dict) and discovered_lm_path not in ear_cache:
+                        ear_cache[discovered_lm_path] = lm_obj
+                    if nbest_lm is None and _callable_accepts_kwarg(backend.ear.transcribe, "nbest_lm"):
+                        ear_kw["nbest_lm"] = True
+                    if _callable_accepts_kwarg(backend.ear.transcribe, "lm_path"):
+                        ear_kw["lm_path"] = discovered_lm_path
+
             if response_format == "verbose_json" and _callable_accepts_param(backend.ear.transcribe, "return_details"):
                 ear_kw["return_details"] = True
 
@@ -1333,8 +1547,16 @@ def _make_handler(
                 if isinstance(last_res, dict):
                     details = last_res
 
+            ear_lm_header = _resolve_ear_lm_header(
+                backend.ear,
+                details,
+                nbest_lm_requested=nbest_lm,
+                discovered_kind=discovered_lm_kind,
+            )
+            ear_headers = {"X-Shobdo-Ear-Lm": ear_lm_header}
+
             if response_format == "text":
-                self._send_bytes(200, text.encode("utf-8"), "text/plain; charset=utf-8")
+                self._send_bytes(200, text.encode("utf-8"), "text/plain; charset=utf-8", extra_headers=ear_headers)
                 return
 
             if response_format == "verbose_json":
@@ -1370,7 +1592,7 @@ def _make_handler(
                         payload["beam_size"] = int(details["beam_size"])
                     if isinstance(details.get("nbest"), list):
                         payload["nbest"] = details["nbest"]
-                self._send_json(200, payload)
+                self._send_json(200, payload, extra_headers=ear_headers)
                 return
 
             payload = {
@@ -1382,7 +1604,7 @@ def _make_handler(
                 payload["nbest_lm"] = nbest_lm
             if isinstance(details, dict) and "lm_rescored" in details:
                 payload["lm_rescored"] = bool(details["lm_rescored"])
-            self._send_json(200, payload)
+            self._send_json(200, payload, extra_headers=ear_headers)
 
         def _handle_speech_stream(self, body: bytes) -> None:
             if backend.voice is None:
@@ -1479,7 +1701,7 @@ def _make_handler(
             spans = [chunk_txt for _, _, chunk_txt in windows] or [text]
             sense_kw: dict[str, Any] = {"mode": mode, "beam_size": beam_size, "max_new_tokens": max_new_tokens}
             req_id = getattr(self, "_request_id", "")
-            self._start_sse()
+            self._start_sse(extra_headers=_build_sense_act_headers(backend.sense, mode))
             t_all = time.perf_counter()
             stitched = ""
             for idx, chunk_src in enumerate(spans):
@@ -1561,7 +1783,8 @@ def _make_handler(
                     if "max_new_tokens" in req:
                         sense_kw["max_new_tokens"] = int(req["max_new_tokens"])
                     out = backend.sense.run(text, **sense_kw)
-                    self._send_json(200, {"output": out, "mode": mode})
+                    act_headers = _build_sense_act_headers(backend.sense, mode)
+                    self._send_json(200, {"output": out, "mode": mode}, extra_headers=act_headers)
                     return
 
                 if path == "/v1/sense/stream":

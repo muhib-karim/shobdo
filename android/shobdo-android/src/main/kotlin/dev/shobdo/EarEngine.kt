@@ -11,7 +11,8 @@ import kotlin.math.ln
  * Local cache-aware streaming 320 ms chunk ONNX Runtime engine for Shobdo Ear v1.3
  * (ShobdoEar-FC22 EXP-EAR-007, 23.31 MB selective-INT8, 0 ConvInteger).
  * Held-out Streaming Beam-8 CER: 10.90% SUBAK.KO (bn-BD), 9.49% IndicTTS (bn-IN), 34.05% FLEURS-bn;
- * 9.33 ms/chunk (0.0296 RTF on 1T CPU). Optional post-beam N-best WER rescoring via shobdo-ear-lm-v1.json.
+ * 9.33 ms/chunk (0.0296 RTF on 1T CPU). Optional post-beam N-best WER rescoring via
+ * shobdo-ear-lm-v1.json (bigram) or shobdo-ear-kn3-lm.json.gz (Modified Kneser-Ney 3-gram + char-4gram).
  */
 class EarEngine(
     modelFile: File,
@@ -25,16 +26,42 @@ class EarEngine(
     private val numHeads: Int = 4,
     private val melMean: FloatArray? = null,
     private val melInvStd: FloatArray? = null,
-    threads: Int = 2
+    threads: Int = 2,
+    val knLm: ModifiedKneserNeyLM? = null
 ) : AutoCloseable {
     companion object {
         const val MODEL_VERSION: String = "1.3"
         const val LM_ARTIFACT_FILENAME: String = "shobdo-ear-lm-v1.json"
+        const val KN3_LM_ARTIFACT_FILENAME: String = ModifiedKneserNeyLM.ARTIFACT_FILENAME
         const val LM_WEIGHT_DEFAULT: Float = 0.10f
         const val WORD_BONUS_DEFAULT: Float = 0.20f
+        const val KN3_LM_WEIGHT_DEFAULT: Double = ModifiedKneserNeyLM.DEFAULT_LM_WEIGHT
+        const val KN3_WORD_BONUS_DEFAULT: Double = ModifiedKneserNeyLM.DEFAULT_WORD_BONUS
+        const val KN3_CHAR_BACKOFF_WEIGHT_DEFAULT: Double = ModifiedKneserNeyLM.DEFAULT_CHAR_BACKOFF_WEIGHT
+        const val KN3_CHAR_BACKOFF_WEIGHT_FAST: Double = ModifiedKneserNeyLM.FAST_CHAR_BACKOFF_WEIGHT
         const val BEAM_SIZE_DEFAULT: Int = 8
         const val LOG_FLOOR: Float = 1e-6f
         val SILENCE_LOG_MEL: Float = ln(LOG_FLOOR.toDouble()).toFloat()
+
+        /**
+         * Rescore CTC N-best (text, acousticLogProb) hypotheses using an optional ModifiedKneserNeyLM
+         * (default lw = 0.20, wb = 0.15, cw = 0.70; fast operating point cw = 0.0).
+         */
+        fun rescoreHypothesesWithKnLm(
+            hypotheses: List<Pair<String, Double>>,
+            lm: ModifiedKneserNeyLM?,
+            lmWeight: Double = KN3_LM_WEIGHT_DEFAULT,
+            wordBonus: Double = KN3_WORD_BONUS_DEFAULT,
+            charBackoffWeight: Double = KN3_CHAR_BACKOFF_WEIGHT_DEFAULT,
+            includeEos: Boolean = true
+        ): List<KnRescoredHypothesis> = rescoreCtcNbestWithKnLm(
+            nbestHyps = hypotheses,
+            lm = lm,
+            lmWeight = lmWeight,
+            wordBonus = wordBonus,
+            charBackoffWeight = charBackoffWeight,
+            includeEos = includeEos
+        )
     }
 
     private val env: OrtEnvironment = OrtEnvironment.getEnvironment()
@@ -218,6 +245,23 @@ class EarEngine(
         val ids = emitted.toIntArray()
         return Pair(ids, decodeTokens(ids))
     }
+
+    /** Rescore CTC N-best (text, acousticLogProb) hypotheses using the attached or explicit [knLm]. */
+    fun rescoreHypothesesWithKnLm(
+        hypotheses: List<Pair<String, Double>>,
+        lm: ModifiedKneserNeyLM? = this.knLm,
+        lmWeight: Double = KN3_LM_WEIGHT_DEFAULT,
+        wordBonus: Double = KN3_WORD_BONUS_DEFAULT,
+        charBackoffWeight: Double = KN3_CHAR_BACKOFF_WEIGHT_DEFAULT,
+        includeEos: Boolean = true
+    ): List<KnRescoredHypothesis> = Companion.rescoreHypothesesWithKnLm(
+        hypotheses = hypotheses,
+        lm = lm,
+        lmWeight = lmWeight,
+        wordBonus = wordBonus,
+        charBackoffWeight = charBackoffWeight,
+        includeEos = includeEos
+    )
 
     override fun close() {
         session.close()

@@ -1,23 +1,28 @@
-"""EXP-EAR-009: Clean-Room Modified Kneser-Ney 3-Gram + Char-4Gram Backoff LM Builder & 24-Cell Evaluator.
+"""EXP-EAR-009 / EXP-EAR-011: Clean-Room Modified Kneser-Ney 3-Gram + Char-4Gram Backoff LM Builder & 24-Cell Evaluator.
 
-Builds a zero-leakage `ModifiedKneserNeyLM` (<= 1.5 MB `.json.gz`) for Shobdo Ear v1.4 strictly
-from registered clean-room corpora:
+Builds a zero-leakage `ModifiedKneserNeyLM` (`schema_version=2`, <= 1.5 MB `.json.gz`;
+`--preset exp_ear_011_v2` targets <= 1.45 MB) for Shobdo Ear v1.4 strictly from registered
+clean-room corpora:
   - `mehedihasanbijoy/BanglaPRCorpus` (MIT)
   - `nahid-hub/BanglaGEC` (CC-BY-4.0)
   - `SUST-CSE-Speech/SUBAK.KO` (CC-BY-4.0, train split only, studio only)
   - `SPRINGLab/IndicTTS_Bengali` (CC-BY-4.0, train split only)
+  - [exp_ear_011_v2] `aplycaebous/BanglaTLit` (MIT, train split only)
+  - [exp_ear_011_v2] `zmsali/bangla-dialect-normalization` (Vashantor CC-BY-4.0 / Apache-2.0, train standard_bn only)
+  - [exp_ear_011_v2] optional ungated `ai4bharat/sangraha` (CC-BY-4.0 verified bn streaming sample, graceful fallback)
 
 Applies strict 4-layer anti-leakage scrubbing (`scripts/antileak_global.py`) against:
   - `SUST-CSE-Speech/SUBAK.KO` val/test
   - `SPRINGLab/IndicTTS_Bengali` val/test
   - `google/fleurs` (`bn_in`) test
-  - `frozen_blocklist.json` (salted SHA-256 + 64-perm 13-gram MinHash)
+  - [exp_ear_011_v2] `aplycaebous/BanglaTLit` & Vashantor held-out val/test splits
+  - `eval/frozen_blocklist.json` (salted SHA-256 + 64-perm 13-gram MinHash)
 and asserts `0` leakage violations before fitting.
 
 Evaluates a 24-cell `(lm_weight, word_bonus, char_backoff_weight)` N-best rescoring grid on live
 `shobdo-ear-fc22-int8.onnx` across `SUBAK.KO`, `IndicTTS`, and zero-shot `FLEURS-bn` (N=200 each)
 with paired bootstrap 95% CIs + two-sided permutation p-values, emitting:
-  - `<out_dir>/shobdo-ear-kn3-lm.json.gz` (<= 1.5 MB)
+  - `<out_dir>/shobdo-ear-kn3-lm.json.gz` (`schema_version=2`, <= 1.5 MB; <= 1.45 MB in `exp_ear_011_v2`)
   - `<out_dir>/ear_kn_lm_eval_v1.json` (strict finite JSON, `allow_nan=False`)
 """
 
@@ -25,13 +30,16 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Mapping, Sequence
+import csv
 import gc
 import json
 import math
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
+import tempfile
 import time
 from typing import Any
 
@@ -66,6 +74,8 @@ from shobdo.kn_lm import (  # noqa: E402
 from shobdo_ear.lm_rescore import ctc_prefix_beam_with_lm  # noqa: E402
 
 EXPERIMENT_ID = "EXP-EAR-009"
+V2_EXPERIMENT_ID = "EXP-EAR-011"
+DEFAULT_PRESET = "exp_ear_009"
 LM_ARTIFACT_NAME = "shobdo-ear-kn3-lm.json.gz"
 EVAL_REPORT_NAME = "ear_kn_lm_eval_v1.json"
 
@@ -75,10 +85,20 @@ CLEAN_ROOM_LM_CORPORA: tuple[str, ...] = (
     "SUST-CSE-Speech/SUBAK.KO",
     "SPRINGLab/IndicTTS_Bengali",
 )
+CLEAN_ROOM_LM_CORPORA_V2: tuple[str, ...] = CLEAN_ROOM_LM_CORPORA + (
+    "aplycaebous/BanglaTLit",
+    "zmsali/bangla-dialect-normalization",
+)
+OPTIONAL_LM_CORPORA_V2: tuple[str, ...] = (
+    "ai4bharat/sangraha",
+)
 HELD_OUT_EVAL_CORPORA: tuple[str, ...] = (
     "google/fleurs",
 )
 ALL_REGISTERED_CORPORA: tuple[str, ...] = CLEAN_ROOM_LM_CORPORA + HELD_OUT_EVAL_CORPORA
+ALL_REGISTERED_CORPORA_V2: tuple[str, ...] = (
+    CLEAN_ROOM_LM_CORPORA_V2 + OPTIONAL_LM_CORPORA_V2 + HELD_OUT_EVAL_CORPORA
+)
 
 # 4 x 2 x 3 = 24-cell N-best rescoring sweep grid
 LM_WEIGHTS: tuple[float, ...] = (0.10, 0.20, 0.30, 0.45)
@@ -88,6 +108,72 @@ CHAR_BACKOFF_WEIGHTS: tuple[float, ...] = (0.0, 0.50, 1.00)
 DEFAULT_OUT_DIR = Path("/content/shobdo/out")
 DEFAULT_WORK_DIR = Path("/content/shobdo/exp_ear_kn_lm")
 MAX_GZIP_BUDGET_BYTES = 1_500_000
+V2_MAX_GZIP_BUDGET_BYTES = 1_450_000
+V2_MAX_UNIGRAMS = 50_000
+V2_MAX_BIGRAMS = 80_000
+V2_MAX_TRIGRAMS = 65_000
+
+KN_LM_PRESETS: dict[str, dict[str, Any]] = {
+    "exp_ear_009": {
+        "preset": "exp_ear_009",
+        "experiment_id": EXPERIMENT_ID,
+        "train_corpora": CLEAN_ROOM_LM_CORPORA,
+        "optional_corpora": (),
+        "eval_corpora": HELD_OUT_EVAL_CORPORA,
+        "max_unigrams": DEFAULT_MAX_UNIGRAMS,
+        "max_bigrams": DEFAULT_MAX_BIGRAMS,
+        "max_trigrams": DEFAULT_MAX_TRIGRAMS,
+        "min_unigram_count": 2,
+        "min_bigram_count": 2,
+        "min_trigram_count": 2,
+        "max_gzip_bytes": DEFAULT_MAX_GZIP_BYTES,
+        "banglapr_cap": 80_000,
+        "banglagec_cap": 80_000,
+        "subak_train_shards": 47,
+        "banglatlit_cap": 0,
+        "vashantor_cap": 0,
+        "sangraha_cap": 0,
+        "description": (
+            "EXP-EAR-009 baseline KN3+Char4 LM (30k/45k/35k caps, <= 1.48 MB gz) on "
+            "BanglaPRCorpus + BanglaGEC + SUBAK.KO train + IndicTTS train."
+        ),
+    },
+    "exp_ear_011_v2": {
+        "preset": "exp_ear_011_v2",
+        "experiment_id": V2_EXPERIMENT_ID,
+        "train_corpora": CLEAN_ROOM_LM_CORPORA_V2,
+        "optional_corpora": OPTIONAL_LM_CORPORA_V2,
+        "eval_corpora": HELD_OUT_EVAL_CORPORA,
+        "max_unigrams": V2_MAX_UNIGRAMS,
+        "max_bigrams": V2_MAX_BIGRAMS,
+        "max_trigrams": V2_MAX_TRIGRAMS,
+        "min_unigram_count": 2,
+        "min_bigram_count": 2,
+        "min_trigram_count": 2,
+        "max_gzip_bytes": V2_MAX_GZIP_BUDGET_BYTES,
+        "banglapr_cap": 200_000,
+        "banglagec_cap": 200_000,
+        "subak_train_shards": 47,
+        "banglatlit_cap": 50_000,
+        "vashantor_cap": 20_000,
+        "sangraha_cap": 60_000,
+        "description": (
+            "EXP-EAR-011 v2 scaled clean-room KN3+Char4 LM (50k/80k/65k caps, <= 1.45 MB gz, "
+            "schema_version=2) adding BanglaTLit train, Vashantor train standard_bn, and optional "
+            "ungated ai4bharat/sangraha verified bn sample with 4-layer exact + 13-gram MinHash scrubbing."
+        ),
+    },
+}
+
+_SENT_SPLIT_RE = re.compile(r"[।\n!?]+")
+
+
+def get_kn_lm_preset(preset: str = DEFAULT_PRESET) -> dict[str, Any]:
+    """Return a validated copy of a KN3 LM build preset config."""
+    key = str(preset or DEFAULT_PRESET).strip()
+    if key not in KN_LM_PRESETS:
+        raise ValueError(f"Unknown KN LM preset {preset!r}; expected one of {tuple(KN_LM_PRESETS)}")
+    return dict(KN_LM_PRESETS[key])
 
 
 def resolve_blocklist_path(explicit: Path | None = None) -> Path:
@@ -100,16 +186,27 @@ def resolve_blocklist_path(explicit: Path | None = None) -> Path:
     return DEFAULT_BLOCKLIST
 
 
-def verify_kn_lm_provenance(registry_path: Path | None = None) -> dict[str, Any]:
-    """Assert every LM training and evaluation corpus is registered clean-room with allowed SPDX."""
+def verify_kn_lm_provenance(
+    registry_path: Path | None = None,
+    *,
+    preset: str = DEFAULT_PRESET,
+) -> dict[str, Any]:
+    """Assert every LM training, optional, and evaluation corpus is registered clean-room with allowed SPDX."""
+    cfg = get_kn_lm_preset(preset)
+    train_corpora: tuple[str, ...] = tuple(cfg["train_corpora"])
+    optional_corpora: tuple[str, ...] = tuple(cfg.get("optional_corpora") or ())
+    eval_corpora: tuple[str, ...] = tuple(cfg["eval_corpora"])
     entries: dict[str, dict[str, Any]] = {}
     kwargs = {"registry_path": registry_path} if registry_path is not None else {}
-    for cid in ALL_REGISTERED_CORPORA:
+    for cid in train_corpora + optional_corpora + eval_corpora:
         ent = assert_registered_source(cid, **kwargs)
         entries[cid] = {"spdx": ent["spdx"], "kind": ent["kind"]}
     return {
-        "verified_train_corpora": list(CLEAN_ROOM_LM_CORPORA),
-        "verified_eval_corpora": list(HELD_OUT_EVAL_CORPORA),
+        "preset": cfg["preset"],
+        "experiment_id": cfg["experiment_id"],
+        "verified_train_corpora": list(train_corpora),
+        "verified_optional_corpora": list(optional_corpora),
+        "verified_eval_corpora": list(eval_corpora),
         "entries": entries,
         "ok": True,
     }
@@ -209,6 +306,11 @@ def scrub_and_fit_kn_lm(
     gz_bytes = len(lm.to_gzip_bytes())
     if gz_bytes > MAX_GZIP_BUDGET_BYTES:
         raise ValueError(f"ModifiedKneserNeyLM gzip exceeds 1.5 MB cap: {gz_bytes:,} bytes")
+    if max_gzip_bytes > 0 and gz_bytes > int(max_gzip_bytes):
+        raise ValueError(
+            f"ModifiedKneserNeyLM gzip ({gz_bytes:,} B) exceeds target budget ({int(max_gzip_bytes):,} B)"
+        )
+    lm_schema_version = int(lm.meta.get("schema_version", 2))
 
     summary = {
         "input_sentences": len(tr_rows),
@@ -224,6 +326,7 @@ def scrub_and_fit_kn_lm(
         ],
         "scrub": scrub_stats,
         "leakage_violations": int(leak_report["violations"]),
+        "lm_schema_version": lm_schema_version,
         "vocab_size": lm.vocab_size,
         "bigram_count": lm.bigram_count,
         "trigram_count": lm.trigram_count,
@@ -233,6 +336,8 @@ def scrub_and_fit_kn_lm(
         "gzip_bytes": gz_bytes,
         "gzip_kb": round(gz_bytes / 1024.0, 2),
         "gzip_mb": round(gz_bytes / 1_000_000.0, 4),
+        "max_gzip_bytes_target": int(max_gzip_bytes),
+        "under_target_budget": bool(gz_bytes <= int(max_gzip_bytes)) if max_gzip_bytes > 0 else True,
         "under_1_5mb": bool(gz_bytes <= MAX_GZIP_BUDGET_BYTES),
     }
     return lm, summary
@@ -502,6 +607,85 @@ def select_global_operating_point(
     }
 
 
+def _split_clean_bn_sentences(raw_doc: str, *, min_len: int = 6, max_len: int = 240) -> list[str]:
+    """Split a Bangla prose document into clean NFC-normalized sentence slices."""
+    out: list[str] = []
+    for part in _SENT_SPLIT_RE.split(str(raw_doc or "")):
+        t = normalize_kn_text(part)
+        if min_len <= len(t) <= max_len:
+            out.append(t)
+    return out
+
+
+def _load_optional_sangraha_bn_sample(work_dir: Path, *, cap: int) -> tuple[list[str], dict[str, Any]]:
+    """Stream an ungated clean-room `ai4bharat/sangraha` verified/ben sample with graceful fallback."""
+    if int(cap) <= 0:
+        return [], {"status": "disabled", "sentences": 0}
+    assert_registered_source("ai4bharat/sangraha")
+    texts: list[str] = []
+
+    # Primary path: HuggingFace `datasets` streaming iterator (zero full-dataset download)
+    try:
+        from datasets import load_dataset  # type: ignore
+
+        ds = load_dataset("ai4bharat/sangraha", data_dir="verified/ben", split="train", streaming=True)
+        for row in ds:
+            raw_doc = row.get("doc") or row.get("text") or ""
+            for sent in _split_clean_bn_sentences(str(raw_doc)):
+                texts.append(sent)
+                if len(texts) >= int(cap):
+                    return texts, {"status": "ok_streaming", "sentences": len(texts)}
+        return texts, {"status": "ok_streaming", "sentences": len(texts)}
+    except Exception as stream_exc:
+        stream_err = str(stream_exc)
+
+    # Secondary path: single verified/ben parquet shard via huggingface_hub
+    try:
+        from huggingface_hub import hf_hub_download, list_repo_files
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        repo_files = sorted(
+            f
+            for f in list_repo_files("ai4bharat/sangraha", repo_type="dataset")
+            if "verified/ben" in f and f.endswith(".parquet")
+        )
+        for rel in repo_files[:2]:
+            if len(texts) >= int(cap):
+                break
+            lp = Path(
+                hf_hub_download(
+                    "ai4bharat/sangraha",
+                    rel,
+                    repo_type="dataset",
+                    local_dir=str(work_dir / "hf_sangraha"),
+                )
+            )
+            sc = pq.read_schema(lp)
+            tcol = next((c for c in ("doc", "text") if c in sc.names), sc.names[0])
+            tbl = pq.read_table(lp, columns=[tcol])
+            for raw_doc in tbl.column(tcol).to_pylist():
+                for sent in _split_clean_bn_sentences(str(raw_doc or "")):
+                    texts.append(sent)
+                    if len(texts) >= int(cap):
+                        break
+                if len(texts) >= int(cap):
+                    break
+            del tbl
+            pa.default_memory_pool().release_unused()
+            gc.collect()
+        if texts:
+            return texts, {"status": "ok_parquet", "sentences": len(texts)}
+        return [], {"status": "fallback_unavailable", "sentences": 0, "reason": f"no verified/ben shards ({stream_err})"}
+    except Exception as pq_exc:
+        print(f"[kn-lm] Optional ai4bharat/sangraha unavailable (graceful fallback): {pq_exc}", flush=True)
+        return [], {
+            "status": "fallback_unavailable",
+            "sentences": 0,
+            "reason": f"streaming={stream_err}; parquet={pq_exc}",
+        }
+
+
 def _load_clean_room_corpora_and_test_audio(
     work_dir: Path,
     *,
@@ -509,11 +693,15 @@ def _load_clean_room_corpora_and_test_audio(
     banglapr_cap: int = 80_000,
     banglagec_cap: int = 80_000,
     subak_train_shards: int = 47,
+    banglatlit_cap: int = 0,
+    vashantor_cap: int = 0,
+    sangraha_cap: int = 0,
+    preset: str = DEFAULT_PRESET,
 ) -> dict[str, Any]:
     """Fetch registered clean-room Bangla corpora + held-out audio splits for Ear v1.4 eval."""
-    verify_kn_lm_provenance()
+    verify_kn_lm_provenance(preset=preset)
 
-    from huggingface_hub import hf_hub_download, list_repo_files
+    from huggingface_hub import hf_hub_download, list_repo_files, snapshot_download
     import pyarrow as pa
     import pyarrow.parquet as pq
     from scripts.colab_exp_chain_calibration import _decode_audio_16k, _fast_log_mel_16k
@@ -528,10 +716,16 @@ def _load_clean_room_corpora_and_test_audio(
         "banglagec_train": 0,
         "subakko_train": 0,
         "indictts_train": 0,
+        "banglatlit_train": 0,
+        "vashantor_train": 0,
+        "sangraha_verified_bn": 0,
         "subakko_val_test_heldout": 0,
         "indictts_val_test_heldout": 0,
         "fleurs_test_heldout": 0,
+        "banglatlit_heldout": 0,
+        "vashantor_heldout": 0,
     }
+    optional_source_status: dict[str, dict[str, Any]] = {}
     test_splits: dict[str, list[dict[str, Any]]] = {
         "subakko_bd_test": [],
         "indictts_in_test": [],
@@ -541,30 +735,45 @@ def _load_clean_room_corpora_and_test_audio(
     # 1. mehedihasanbijoy/BanglaPRCorpus (MIT) - clean punctuated Bangla prose
     assert_registered_source("mehedihasanbijoy/BanglaPRCorpus")
     try:
-        pr_pq = Path(
-            hf_hub_download(
-                "mehedihasanbijoy/BanglaPRCorpus",
-                "default/train/0000.parquet",
-                repo_type="dataset",
-                revision="refs/convert/parquet",
-                local_dir=str(work_dir / "hf_banglapr"),
-            )
-        )
-        sc = pq.read_schema(pr_pq)
-        tcol = "target" if "target" in sc.names else ("source" if "source" in sc.names else sc.names[0])
-        tbl = pq.read_table(pr_pq, columns=[tcol])
+        try:
+            pr_shards = sorted(
+                f
+                for f in list_repo_files(
+                    "mehedihasanbijoy/BanglaPRCorpus",
+                    repo_type="dataset",
+                    revision="refs/convert/parquet",
+                )
+                if f.startswith("default/train/") and f.endswith(".parquet")
+            ) or ["default/train/0000.parquet"]
+        except Exception:
+            pr_shards = ["default/train/0000.parquet"]
         added = 0
-        for raw in tbl.column(tcol).to_pylist():
-            t = normalize_kn_text(str(raw or ""))
-            if 6 <= len(t) <= 240:
-                train_texts.append(t)
-                added += 1
-                if added >= int(banglapr_cap):
-                    break
+        for rel in pr_shards:
+            if added >= int(banglapr_cap):
+                break
+            pr_pq = Path(
+                hf_hub_download(
+                    "mehedihasanbijoy/BanglaPRCorpus",
+                    rel,
+                    repo_type="dataset",
+                    revision="refs/convert/parquet",
+                    local_dir=str(work_dir / "hf_banglapr"),
+                )
+            )
+            sc = pq.read_schema(pr_pq)
+            tcol = "target" if "target" in sc.names else ("source" if "source" in sc.names else sc.names[0])
+            tbl = pq.read_table(pr_pq, columns=[tcol])
+            for raw in tbl.column(tcol).to_pylist():
+                t = normalize_kn_text(str(raw or ""))
+                if 6 <= len(t) <= 240:
+                    train_texts.append(t)
+                    added += 1
+                    if added >= int(banglapr_cap):
+                        break
+            del tbl
+            pa.default_memory_pool().release_unused()
+            gc.collect()
         source_counts["banglapr_train"] = added
-        del tbl
-        pa.default_memory_pool().release_unused()
-        gc.collect()
         print(f"[kn-lm] Loaded BanglaPRCorpus (MIT): {added:,} train sentences", flush=True)
     except Exception as exc:
         print(f"[kn-lm] BanglaPRCorpus warning: {exc}", flush=True)
@@ -572,30 +781,45 @@ def _load_clean_room_corpora_and_test_audio(
     # 2. nahid-hub/BanglaGEC (CC-BY-4.0) - grammatical Bangla sentences (Correct column only)
     assert_registered_source("nahid-hub/BanglaGEC")
     try:
-        gec_pq = Path(
-            hf_hub_download(
-                "nahid-hub/BanglaGEC",
-                "default/train/0000.parquet",
-                repo_type="dataset",
-                revision="refs/convert/parquet",
-                local_dir=str(work_dir / "hf_banglagec"),
-            )
-        )
-        sc = pq.read_schema(gec_pq)
-        tcol = "Correct" if "Correct" in sc.names else ("correct" if "correct" in sc.names else sc.names[-1])
-        tbl = pq.read_table(gec_pq, columns=[tcol])
+        try:
+            gec_shards = sorted(
+                f
+                for f in list_repo_files(
+                    "nahid-hub/BanglaGEC",
+                    repo_type="dataset",
+                    revision="refs/convert/parquet",
+                )
+                if f.startswith("default/train/") and f.endswith(".parquet")
+            ) or ["default/train/0000.parquet"]
+        except Exception:
+            gec_shards = ["default/train/0000.parquet"]
         added = 0
-        for raw in tbl.column(tcol).to_pylist():
-            t = normalize_kn_text(str(raw or ""))
-            if 6 <= len(t) <= 240:
-                train_texts.append(t)
-                added += 1
-                if added >= int(banglagec_cap):
-                    break
+        for rel in gec_shards:
+            if added >= int(banglagec_cap):
+                break
+            gec_pq = Path(
+                hf_hub_download(
+                    "nahid-hub/BanglaGEC",
+                    rel,
+                    repo_type="dataset",
+                    revision="refs/convert/parquet",
+                    local_dir=str(work_dir / "hf_banglagec"),
+                )
+            )
+            sc = pq.read_schema(gec_pq)
+            tcol = "Correct" if "Correct" in sc.names else ("correct" if "correct" in sc.names else sc.names[-1])
+            tbl = pq.read_table(gec_pq, columns=[tcol])
+            for raw in tbl.column(tcol).to_pylist():
+                t = normalize_kn_text(str(raw or ""))
+                if 6 <= len(t) <= 240:
+                    train_texts.append(t)
+                    added += 1
+                    if added >= int(banglagec_cap):
+                        break
+            del tbl
+            pa.default_memory_pool().release_unused()
+            gc.collect()
         source_counts["banglagec_train"] = added
-        del tbl
-        pa.default_memory_pool().release_unused()
-        gc.collect()
         print(f"[kn-lm] Loaded BanglaGEC (CC-BY-4.0): {added:,} train sentences", flush=True)
     except Exception as exc:
         print(f"[kn-lm] BanglaGEC warning: {exc}", flush=True)
@@ -764,10 +988,109 @@ def _load_clean_room_corpora_and_test_audio(
     pa.default_memory_pool().release_unused()
     gc.collect()
 
+    # 6. [exp_ear_011_v2] aplycaebous/BanglaTLit (MIT, train split only; test/val -> heldout scrub pool)
+    if int(banglatlit_cap) > 0:
+        assert_registered_source("aplycaebous/BanglaTLit")
+        try:
+            tlit_dir = Path(
+                snapshot_download(
+                    "aplycaebous/BanglaTLit",
+                    repo_type="dataset",
+                    local_dir=str(work_dir / "hf_banglatlit"),
+                )
+            )
+            tr_csv = tlit_dir / "BanglaTLit_train.csv"
+            added = 0
+            if tr_csv.is_file():
+                with tr_csv.open(encoding="utf-8", errors="replace") as fh:
+                    for row in csv.DictReader(fh):
+                        t = normalize_kn_text(str(row.get("text_bengali") or row.get("bengali") or ""))
+                        if 4 <= len(t) <= 240:
+                            train_texts.append(t)
+                            added += 1
+                            if added >= int(banglatlit_cap):
+                                break
+            source_counts["banglatlit_train"] = added
+            for held_name in ("BanglaTLiT_test.csv", "BanglaTLit_test.csv", "BanglaTLit_val.csv", "BanglaTLit_validation.csv"):
+                hp = tlit_dir / held_name
+                if not hp.is_file():
+                    continue
+                with hp.open(encoding="utf-8", errors="replace") as fh:
+                    for row in csv.DictReader(fh):
+                        t = normalize_kn_text(str(row.get("text_bengali") or row.get("bengali") or ""))
+                        if len(t) >= 4:
+                            heldout_texts.append(t)
+                            source_counts["banglatlit_heldout"] += 1
+            print(
+                f"[kn-lm] Loaded BanglaTLit (MIT): {added:,} train sentences, "
+                f"{source_counts['banglatlit_heldout']:,} heldout scrubbed",
+                flush=True,
+            )
+        except Exception as exc:
+            print(f"[kn-lm] BanglaTLit warning: {exc}", flush=True)
+
+    # 7. [exp_ear_011_v2] zmsali/bangla-dialect-normalization (Vashantor train standard_bn only)
+    if int(vashantor_cap) > 0:
+        assert_registered_source("zmsali/bangla-dialect-normalization")
+        try:
+            vash_dir = Path(
+                snapshot_download(
+                    "zmsali/bangla-dialect-normalization",
+                    repo_type="dataset",
+                    local_dir=str(work_dir / "hf_vashantor"),
+                )
+            )
+            tr_jsonl = vash_dir / "train.jsonl"
+            added = 0
+            if tr_jsonl.is_file():
+                for line in tr_jsonl.read_text(encoding="utf-8", errors="replace").splitlines():
+                    if not line.strip():
+                        continue
+                    row = json.loads(line)
+                    t = normalize_kn_text(str(row.get("standard_bangla") or row.get("standard_bn") or ""))
+                    if 4 <= len(t) <= 240:
+                        train_texts.append(t)
+                        added += 1
+                        if added >= int(vashantor_cap):
+                            break
+            source_counts["vashantor_train"] = added
+            for held_name in ("test.jsonl", "validation.jsonl", "val.jsonl"):
+                hp = vash_dir / held_name
+                if not hp.is_file():
+                    continue
+                for line in hp.read_text(encoding="utf-8", errors="replace").splitlines():
+                    if not line.strip():
+                        continue
+                    row = json.loads(line)
+                    t = normalize_kn_text(str(row.get("standard_bangla") or row.get("standard_bn") or ""))
+                    if len(t) >= 4:
+                        heldout_texts.append(t)
+                        source_counts["vashantor_heldout"] += 1
+            print(
+                f"[kn-lm] Loaded Vashantor (standard_bn train): {added:,} train sentences, "
+                f"{source_counts['vashantor_heldout']:,} heldout scrubbed",
+                flush=True,
+            )
+        except Exception as exc:
+            print(f"[kn-lm] Vashantor warning: {exc}", flush=True)
+
+    # 8. [exp_ear_011_v2] Optional ungated ai4bharat/sangraha verified bn streaming sample
+    if int(sangraha_cap) > 0:
+        sang_texts, sang_status = _load_optional_sangraha_bn_sample(work_dir, cap=int(sangraha_cap))
+        train_texts.extend(sang_texts)
+        source_counts["sangraha_verified_bn"] = len(sang_texts)
+        optional_source_status["ai4bharat/sangraha"] = sang_status
+        print(
+            f"[kn-lm] Optional ai4bharat/sangraha (CC-BY-4.0): {len(sang_texts):,} sentences "
+            f"(status={sang_status['status']})",
+            flush=True,
+        )
+
     return {
         "train_texts": train_texts,
         "heldout_texts": heldout_texts,
         "source_counts": source_counts,
+        "optional_source_status": optional_source_status,
         "test_splits": test_splits,
     }
 
@@ -824,10 +1147,38 @@ def _probs_to_logp(rows: Sequence[Sequence[float]]) -> list[list[float]]:
     return [[math.log(max(float(p), 1e-9)) for p in row] for row in rows]
 
 
-def run_dry_run(out_dir: Path, *, beam_size: int = 8) -> dict[str, Any]:
+def _resolve_dry_run_out_dir(out_dir: Path) -> Path:
+    """Create out_dir, falling back cleanly to a temp directory only when default Colab path is unwritable."""
+    try:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        return out_dir
+    except PermissionError:
+        if out_dir == DEFAULT_OUT_DIR:
+            fallback = Path(tempfile.gettempdir()) / "shobdo_ear_kn_lm_dry_run"
+            fallback.mkdir(parents=True, exist_ok=True)
+            return fallback
+        raise
+
+
+def run_dry_run(
+    out_dir: Path,
+    *,
+    beam_size: int = 8,
+    preset: str = DEFAULT_PRESET,
+    max_unigrams: int | None = None,
+    max_bigrams: int | None = None,
+    max_trigrams: int | None = None,
+    max_gzip_bytes: int | None = None,
+) -> dict[str, Any]:
     """Zero-network / zero-GPU / zero-ORT dry run verifying full KN3+Char4 pipeline end-to-end."""
     t0 = time.perf_counter()
-    prov = verify_kn_lm_provenance()
+    preset_cfg = get_kn_lm_preset(preset)
+    prov = verify_kn_lm_provenance(preset=preset_cfg["preset"])
+
+    eff_max_u = int(preset_cfg["max_unigrams"] if max_unigrams is None else max_unigrams)
+    eff_max_b = int(preset_cfg["max_bigrams"] if max_bigrams is None else max_bigrams)
+    eff_max_t = int(preset_cfg["max_trigrams"] if max_trigrams is None else max_trigrams)
+    eff_max_gz = int(preset_cfg["max_gzip_bytes"] if max_gzip_bytes is None else max_gzip_bytes)
 
     # Synthetic clean-room Bangla + Banglish corpus (with intentional leaks that MUST be scrubbed!)
     clean_base = [
@@ -845,6 +1196,16 @@ def run_dry_run(out_dir: Path, *, beam_size: int = 8) -> dict[str, Any]:
         "আজকের বৈঠকে পরিবেশ সংরক্ষণ নিয়ে আলোচনা হয়েছে",
     ] * 8
 
+    if preset_cfg["preset"] == "exp_ear_011_v2":
+        clean_base = clean_base + [
+            "সিলেট ও চট্টগ্রামের আঞ্চলিক ভাষা আমাদের সাংস্কৃতিক বৈচিত্র্য",
+            "মোবাইল অ্যাপে দ্রুত বাংলা টাইপিং এখন অনেক সহজ হয়েছে",
+            "রেলওয়ে স্টেশনে সকালের ট্রেন নির্ধারিত সময়ে ছেড়ে গেছে",
+            "গবেষণাগারে নতুন মডেল প্রশিক্ষণের ফলাফল বিশ্লেষণ করা হচ্ছে",
+            "অনলাইন ক্লাসে শিক্ষকরা শিক্ষার্থীদের প্রশ্নের উত্তর দিচ্ছেন",
+            "সন্ধ্যায় নদীর পাড়ে মৃদু বাতাস বইছিল এবং আকাশ পরিষ্কার ছিল",
+        ] * 4
+
     heldout_subak = [
         "বিজ্ঞান ও প্রযুক্তির উন্নতিতে",
         "বাংলা ভাষা আমাদের গর্ব",
@@ -859,28 +1220,35 @@ def run_dry_run(out_dir: Path, *, beam_size: int = 8) -> dict[str, Any]:
         "জলপাইগুড়ি শহরে বৃষ্টি",
         "ক্যাঙ্গারুপুর সম্মেলনে আলোচনা",
     ]
-    # Inject exact leaks into raw train pool to verify 4-layer anti-leakage scrubbing drops them
+    heldout_near_target = "গোপন মূল্যায়ন বাক্য যা অবশ্যই বাদ যাবে এবং পরীক্ষায় থাকবে"
+    # Inject exact + near-duplicate leaks into raw train pool to verify 4-layer anti-leakage scrubbing
     leaked_injections = [
         "গোপন মূল্যায়ন বাক্য যা অবশ্যই বাদ যাবে",
         "জলপাইগুড়ি শহরে বৃষ্টি",
+        "গোপন মূল্যায়ন বাক্য যা অবশ্যই বাদ যাবে এবং পরীক্ষায় থাকবে।",
     ]
     raw_train = clean_base + leaked_injections
-    all_heldout = heldout_subak + heldout_indictts + heldout_fleurs + ["গোপন মূল্যায়ন বাক্য যা অবশ্যই বাদ যাবে"]
+    all_heldout = (
+        heldout_subak
+        + heldout_indictts
+        + heldout_fleurs
+        + ["গোপন মূল্যায়ন বাক্য যা অবশ্যই বাদ যাবে", heldout_near_target]
+    )
 
     lm, lm_summary = scrub_and_fit_kn_lm(
         raw_train,
         all_heldout,
-        max_unigrams=DEFAULT_MAX_UNIGRAMS,
-        max_bigrams=DEFAULT_MAX_BIGRAMS,
-        max_trigrams=DEFAULT_MAX_TRIGRAMS,
+        max_unigrams=eff_max_u,
+        max_bigrams=eff_max_b,
+        max_trigrams=eff_max_t,
         min_unigram_count=1,
         min_bigram_count=1,
         min_trigram_count=1,
-        max_gzip_bytes=DEFAULT_MAX_GZIP_BYTES,
+        max_gzip_bytes=eff_max_gz,
     )
 
-    out_dir.mkdir(parents=True, exist_ok=True)
-    lm_path = out_dir / LM_ARTIFACT_NAME
+    resolved_out_dir = _resolve_dry_run_out_dir(out_dir)
+    lm_path = resolved_out_dir / LM_ARTIFACT_NAME
     saved_bytes = lm.save(lm_path)
     reloaded = ModifiedKneserNeyLM.load(lm_path)
     roundtrip_err = abs(
@@ -889,6 +1257,8 @@ def run_dry_run(out_dir: Path, *, beam_size: int = 8) -> dict[str, Any]:
     )
     if roundtrip_err > 1e-9:
         raise RuntimeError(f"KN LM round-trip mismatch: {roundtrip_err}")
+    if saved_bytes > eff_max_gz:
+        raise RuntimeError(f"Saved KN LM gzip ({saved_bytes:,} B) exceeded preset budget ({eff_max_gz:,} B)")
 
     # Synthetic CTC log-probs across all 3 splits (including ambiguous conjunct & OOD proper noun)
     pieces = [
@@ -978,12 +1348,25 @@ def run_dry_run(out_dir: Path, *, beam_size: int = 8) -> dict[str, Any]:
 
     global_opt = select_global_operating_point(sweeps, n_bootstrap=200, seed=20261209)
     payload = {
-        "experiment_id": EXPERIMENT_ID,
+        "experiment_id": preset_cfg["experiment_id"],
+        "preset": preset_cfg["preset"],
         "mode": "dry_run",
         "dry_run": True,
         "schema_version": 1,
         "elapsed_s": round(time.perf_counter() - t0, 3),
         "provenance": prov,
+        "caps": {
+            "max_unigrams": eff_max_u,
+            "max_bigrams": eff_max_b,
+            "max_trigrams": eff_max_t,
+            "max_gzip_bytes": eff_max_gz,
+            "banglapr_cap": int(preset_cfg["banglapr_cap"]),
+            "banglagec_cap": int(preset_cfg["banglagec_cap"]),
+            "subak_train_shards": int(preset_cfg["subak_train_shards"]),
+            "banglatlit_cap": int(preset_cfg["banglatlit_cap"]),
+            "vashantor_cap": int(preset_cfg["vashantor_cap"]),
+            "sangraha_cap": int(preset_cfg["sangraha_cap"]),
+        },
         "beam_size": min(beam_size, 8),
         "grid_dimensions": {
             "lm_weights": list(LM_WEIGHTS),
@@ -994,6 +1377,7 @@ def run_dry_run(out_dir: Path, *, beam_size: int = 8) -> dict[str, Any]:
         "lm_artifact": {
             "filename": LM_ARTIFACT_NAME,
             "path": str(lm_path),
+            "schema_version": int(lm.to_dict().get("schema_version", 2)),
             "gzip_bytes": saved_bytes,
             "gzip_kb": round(saved_bytes / 1024.0, 2),
             "under_1_5mb": bool(saved_bytes <= MAX_GZIP_BUDGET_BYTES),
@@ -1003,12 +1387,18 @@ def run_dry_run(out_dir: Path, *, beam_size: int = 8) -> dict[str, Any]:
         "global_operating_point": global_opt,
         "splits": split_reports,
     }
-    _write_strict_json(out_dir / EVAL_REPORT_NAME, payload)
+    _write_strict_json(resolved_out_dir / EVAL_REPORT_NAME, payload)
     return payload
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument(
+        "--preset",
+        choices=tuple(KN_LM_PRESETS.keys()),
+        default=DEFAULT_PRESET,
+        help="KN3 LM build preset: exp_ear_009 (default) or exp_ear_011_v2 (scaled clean-room v2, <= 1.45 MB gz)",
+    )
     p.add_argument("--dry-run", action="store_true", help="Zero-network / zero-GPU / zero-ORT pipeline verification")
     p.add_argument("--models-dir", type=Path, default=REPO_ROOT / "web" / "models")
     p.add_argument("--work-dir", type=Path, default=DEFAULT_WORK_DIR)
@@ -1016,30 +1406,69 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--blocklist", type=Path, default=None)
     p.add_argument("--max-per-split", type=int, default=200)
     p.add_argument("--beam-size", type=int, default=8)
-    p.add_argument("--max-unigrams", type=int, default=DEFAULT_MAX_UNIGRAMS)
-    p.add_argument("--max-bigrams", type=int, default=DEFAULT_MAX_BIGRAMS)
-    p.add_argument("--max-trigrams", type=int, default=DEFAULT_MAX_TRIGRAMS)
-    p.add_argument("--min-unigram-count", type=int, default=2)
-    p.add_argument("--min-bigram-count", type=int, default=2)
-    p.add_argument("--min-trigram-count", type=int, default=2)
-    p.add_argument("--max-gzip-bytes", type=int, default=DEFAULT_MAX_GZIP_BYTES)
-    p.add_argument("--banglapr-cap", type=int, default=80_000)
-    p.add_argument("--banglagec-cap", type=int, default=80_000)
-    p.add_argument("--subak-train-shards", type=int, default=47)
+    p.add_argument("--max-unigrams", type=int, default=None)
+    p.add_argument("--max-bigrams", type=int, default=None)
+    p.add_argument("--max-trigrams", type=int, default=None)
+    p.add_argument("--min-unigram-count", type=int, default=None)
+    p.add_argument("--min-bigram-count", type=int, default=None)
+    p.add_argument("--min-trigram-count", type=int, default=None)
+    p.add_argument("--max-gzip-bytes", type=int, default=None)
+    p.add_argument("--banglapr-cap", type=int, default=None)
+    p.add_argument("--banglagec-cap", type=int, default=None)
+    p.add_argument("--subak-train-shards", type=int, default=None)
+    p.add_argument("--banglatlit-cap", type=int, default=None)
+    p.add_argument("--vashantor-cap", type=int, default=None)
+    p.add_argument("--sangraha-cap", type=int, default=None)
     p.add_argument("--skip-eval", action="store_true", help="Only build & verify the clean-room KN3+Char4 LM artifact")
     return p
 
 
+def apply_kn_lm_preset_to_args(args: argparse.Namespace) -> argparse.Namespace:
+    """Resolve preset defaults while letting explicit CLI flags override any setting."""
+    cfg = get_kn_lm_preset(getattr(args, "preset", DEFAULT_PRESET))
+    args.experiment_id = str(cfg["experiment_id"])
+    for key in (
+        "max_unigrams",
+        "max_bigrams",
+        "max_trigrams",
+        "min_unigram_count",
+        "min_bigram_count",
+        "min_trigram_count",
+        "max_gzip_bytes",
+        "banglapr_cap",
+        "banglagec_cap",
+        "subak_train_shards",
+        "banglatlit_cap",
+        "vashantor_cap",
+        "sangraha_cap",
+    ):
+        if getattr(args, key, None) is None:
+            setattr(args, key, int(cfg[key]))
+    return args
+
+
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    return apply_kn_lm_preset_to_args(build_arg_parser().parse_args(argv))
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    args = build_arg_parser().parse_args(argv)
+    args = parse_args(argv)
     if args.dry_run:
-        res = run_dry_run(args.out_dir, beam_size=args.beam_size)
+        res = run_dry_run(
+            args.out_dir,
+            beam_size=args.beam_size,
+            preset=args.preset,
+            max_unigrams=args.max_unigrams,
+            max_bigrams=args.max_bigrams,
+            max_trigrams=args.max_trigrams,
+            max_gzip_bytes=args.max_gzip_bytes,
+        )
         print(json.dumps(_sanitize_finite(res), ensure_ascii=False, indent=2, allow_nan=False), flush=True)
         return 0
 
     t0 = time.perf_counter()
     _ensure_deps()
-    prov = verify_kn_lm_provenance()
+    prov = verify_kn_lm_provenance(preset=args.preset)
     args.work_dir.mkdir(parents=True, exist_ok=True)
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1049,6 +1478,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         banglapr_cap=args.banglapr_cap,
         banglagec_cap=args.banglagec_cap,
         subak_train_shards=args.subak_train_shards,
+        banglatlit_cap=args.banglatlit_cap,
+        vashantor_cap=args.vashantor_cap,
+        sangraha_cap=args.sangraha_cap,
+        preset=args.preset,
     )
     lm, lm_summary = scrub_and_fit_kn_lm(
         loaded["train_texts"],
@@ -1066,7 +1499,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     lm_out = args.out_dir / LM_ARTIFACT_NAME
     saved_bytes = lm.save(lm_out)
     print(
-        f"[kn-lm] Saved {lm_out.name}: {saved_bytes:,} B ({saved_bytes / 1024.0:.1f} KB) | "
+        f"[kn-lm] Saved {lm_out.name} (preset={args.preset}): {saved_bytes:,} B ({saved_bytes / 1024.0:.1f} KB) | "
         f"clean={lm_summary['clean_sentences']:,} | U={lm.vocab_size:,} B={lm.bigram_count:,} "
         f"T={lm.trigram_count:,} C={lm.char_ngram_count:,} | leakage={lm_summary['leakage_violations']}",
         flush=True,
@@ -1132,20 +1565,35 @@ def main(argv: Sequence[str] | None = None) -> int:
     fl = split_reports.get("fleurs_bn_test") or {}
     sub_imp = bool(sub and float(sub["optimal_cell"]["cer_pct"]) <= float(sub["beam8"]["cer_pct"]))
     fl_nonreg = bool(fl and float(fl["optimal_cell"]["cer_pct"]) <= float(fl["beam8"]["cer_pct"]))
+    target_ok = saved_bytes <= int(args.max_gzip_bytes) if int(args.max_gzip_bytes) > 0 else True
     verdict = (
         "KEEP"
-        if (saved_bytes <= MAX_GZIP_BUDGET_BYTES and int(lm_summary["leakage_violations"]) == 0 and (sub_imp or fl_nonreg))
+        if (saved_bytes <= MAX_GZIP_BUDGET_BYTES and target_ok and int(lm_summary["leakage_violations"]) == 0 and (sub_imp or fl_nonreg))
         else "DISCARD"
     )
 
     payload = {
-        "experiment_id": EXPERIMENT_ID,
+        "experiment_id": args.experiment_id,
+        "preset": args.preset,
         "mode": "eval",
         "dry_run": False,
         "schema_version": 1,
         "elapsed_s": round(time.perf_counter() - t0, 2),
         "provenance": prov,
+        "caps": {
+            "max_unigrams": int(args.max_unigrams),
+            "max_bigrams": int(args.max_bigrams),
+            "max_trigrams": int(args.max_trigrams),
+            "max_gzip_bytes": int(args.max_gzip_bytes),
+            "banglapr_cap": int(args.banglapr_cap),
+            "banglagec_cap": int(args.banglagec_cap),
+            "subak_train_shards": int(args.subak_train_shards),
+            "banglatlit_cap": int(args.banglatlit_cap),
+            "vashantor_cap": int(args.vashantor_cap),
+            "sangraha_cap": int(args.sangraha_cap),
+        },
         "source_counts": loaded["source_counts"],
+        "optional_source_status": loaded.get("optional_source_status", {}),
         "beam_size": args.beam_size,
         "grid_dimensions": {
             "lm_weights": list(LM_WEIGHTS),
@@ -1156,6 +1604,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "lm_artifact": {
             "filename": LM_ARTIFACT_NAME,
             "path": str(lm_out),
+            "schema_version": int(lm.to_dict().get("schema_version", 2)),
             "gzip_bytes": saved_bytes,
             "gzip_kb": round(saved_bytes / 1024.0, 2),
             "under_1_5mb": bool(saved_bytes <= MAX_GZIP_BUDGET_BYTES),
@@ -1166,7 +1615,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "karpathy_verdict": verdict,
     }
     _write_strict_json(args.out_dir / EVAL_REPORT_NAME, payload)
-    print(f"[kn-lm] DONE verdict={verdict} elapsed={payload['elapsed_s']}s", flush=True)
+    print(f"[kn-lm] DONE preset={args.preset} verdict={verdict} elapsed={payload['elapsed_s']}s", flush=True)
     return 0
 
 

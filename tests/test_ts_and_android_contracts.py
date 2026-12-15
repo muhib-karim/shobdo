@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import os
 from pathlib import Path
@@ -580,6 +581,103 @@ class TestTypeScriptAndAndroidContracts(unittest.TestCase):
             self.assertIn(tok, readme_md, f"android/shobdo-android/README.md missing {tok!r}")
         self.assertNotIn("Ear v1.2", readme_md)
         self.assertNotIn("Read v2.0", readme_md)
+
+    def test_android_kn3_lm_and_ear_rescoring_contracts(self) -> None:
+        kn_path = ANDROID_MAIN / "ModifiedKneserNeyLM.kt"
+        self.assertTrue(kn_path.is_file(), f"Missing {kn_path}")
+        kn_kt = kn_path.read_text(encoding="utf-8")
+        ear_kt = (ANDROID_MAIN / "EarEngine.kt").read_text(encoding="utf-8")
+        test_kt = (ANDROID_TEST / "ParityV2Test.kt").read_text(encoding="utf-8")
+
+        _assert_balanced_delimiters(kn_kt, kn_path.name)
+        self.assertNotIn("\u2014", kn_kt)
+
+        # Pure Kotlin/JVM stdlib zero-dependency contract (no org.json/gson/moshi/serialization)
+        for forbidden in ("org.json", "com.google.gson", "kotlinx.serialization", "com.squareup.moshi"):
+            self.assertNotIn(forbidden, kn_kt, f"ModifiedKneserNeyLM.kt must not depend on {forbidden}")
+        for required_import in ("java.util.zip.GZIPInputStream", "java.text.Normalizer", "HashMap"):
+            self.assertIn(required_import, kn_kt)
+
+        # 1:1 shobdo/kn_lm.py API & operating-point constants
+        for tok in (
+            "fun normalizeKnText(",
+            "fun tokenizeKnText(",
+            "fun banglaOrthographyPenaltyPerChar(",
+            "class Char4GramBackoffLM",
+            "class ModifiedKneserNeyLM",
+            "fun rescoreCtcNbestWithKnLm(",
+            "fun fromGzipBytes(",
+            "fun fromFile(",
+            "const val SCHEMA_VERSION: Int = 2",
+            'const val ARTIFACT_FILENAME: String = "shobdo-ear-kn3-lm.json.gz"',
+            "const val DEFAULT_LM_WEIGHT: Double = 0.20",
+            "const val DEFAULT_WORD_BONUS: Double = 0.15",
+            "const val DEFAULT_CHAR_BACKOFF_WEIGHT: Double = 0.70",
+            "const val FAST_CHAR_BACKOFF_WEIGHT: Double = 0.0",
+        ):
+            self.assertIn(tok, kn_kt, f"ModifiedKneserNeyLM.kt missing required contract token {tok!r}")
+
+        # EarEngine exposes optional knLm & rescoreHypothesesWithKnLm while preserving v1.3 contracts
+        for tok in (
+            'MODEL_VERSION: String = "1.3"',
+            'LM_ARTIFACT_FILENAME: String = "shobdo-ear-lm-v1.json"',
+            "knLm: ModifiedKneserNeyLM? = null",
+            "KN3_LM_ARTIFACT_FILENAME",
+            "fun rescoreHypothesesWithKnLm(",
+        ):
+            self.assertIn(tok, ear_kt, f"EarEngine.kt missing KN3 contract token {tok!r}")
+
+        # Cross-check shipped shobdo-ear-kn3-lm.json.gz schema_version=2 fields
+        kn3_gz = MODELS_DIR / "shobdo-ear-kn3-lm.json.gz"
+        if kn3_gz.is_file():
+            payload = json.loads(gzip.decompress(kn3_gz.read_bytes()).decode("utf-8"))
+            self.assertEqual(payload.get("schema_version"), 2)
+            for key in ("v", "u", "b", "t", "c", "unk", "tail", "ceil", "slope", "cw", "d2", "d3"):
+                self.assertIn(key, payload)
+                self.assertIn(f'data["{key}"]', kn_kt)
+
+        # ParityV2Test.kt KN3 coverage audit
+        for sym in (
+            "ModifiedKneserNeyLM",
+            "Char4GramBackoffLM",
+            "normalizeKnText",
+            "tokenizeKnText",
+            "banglaOrthographyPenaltyPerChar",
+            "rescoreCtcNbestWithKnLm",
+            "rescoreHypothesesWithKnLm",
+            "fromGzipBytes",
+            "fromFile",
+            "shobdo-ear-kn3-lm.json.gz",
+        ):
+            self.assertIn(sym, test_kt, f"ParityV2Test.kt missing KN3 test coverage for {sym!r}")
+
+    def test_android_sense_act_pareto_policy_matches_python_and_js(self) -> None:
+        from shobdo import SENSE_ACT_EXIT_LOOP
+
+        sense_kt = (ANDROID_MAIN / "SenseEngine.kt").read_text(encoding="utf-8")
+        sense_js = (REPO_ROOT / "web" / "src" / "onnx_sense.js").read_text(encoding="utf-8")
+        test_kt = (ANDROID_TEST / "ParityV2Test.kt").read_text(encoding="utf-8")
+
+        for tok in (
+            "const val ACT_MAX_LOOPS: Int = 4",
+            "val SENSE_ACT_EXIT_LOOP: Map<String, Int>",
+            "fun recommendActExitLoop(",
+            "fun estimateActFlopsSavedPct(",
+            "fun actTelemetry(",
+        ):
+            self.assertIn(tok, sense_kt, f"SenseEngine.kt missing ACT helper token {tok!r}")
+
+        kt_block = sense_kt.split("SENSE_ACT_EXIT_LOOP", 1)[1].split(")", 1)[0]
+        kt_policy = {m: int(loop) for m, loop in re.findall(r'"(<[a-z0-9_]+>)"\s+to\s+(\d+)', kt_block)}
+        js_block = sense_js.split("SENSE_ACT_EXIT_LOOP = Object.freeze({", 1)[1].split("});", 1)[0]
+        js_policy = {m: int(loop) for m, loop in re.findall(r'"(<[a-z0-9_]+>)"\s*:\s*(\d+)', js_block)}
+
+        self.assertEqual(kt_policy, SENSE_ACT_EXIT_LOOP, "Android SenseEngine ACT policy drifted from Python shobdo")
+        self.assertEqual(kt_policy, js_policy, "Android SenseEngine ACT policy drifted from JS onnx_sense.js")
+        self.assertEqual(len(kt_policy), 10)
+
+        for sym in ("recommendActExitLoop", "estimateActFlopsSavedPct", "SENSE_ACT_EXIT_LOOP", "actTelemetry"):
+            self.assertIn(sym, test_kt, f"ParityV2Test.kt missing ACT test coverage for {sym!r}")
 
 
 if __name__ == "__main__":

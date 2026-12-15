@@ -6,10 +6,10 @@ utterances, line images, and test sentences against external SOTA baselines unde
 permutation tests:
 
   Task 1 (ASR Pareto):
-    Shobdo Ear v1.4 INT8 (23.31 MB, 320 ms streaming, Beam-8 & Greedy) vs
-    openai/whisper-tiny, openai/whisper-base, openai/whisper-small,
-    bangla-speech-processing/BanglaASR, and openai/whisper-large-v3-turbo (ceiling)
-    across SUBAK.KO test, IndicTTS test, and zero-shot FLEURS-bn test.
+    Shobdo Ear v1.4 INT8 (23.31 MB, 320 ms streaming, raw Beam-8, Beam-8 + KN3 LM via
+    `shobdo-ear-kn3-lm.json.gz`, & Greedy) vs openai/whisper-tiny, openai/whisper-base,
+    openai/whisper-small, bangla-speech-processing/BanglaASR, and openai/whisper-large-v3-turbo
+    (ceiling) across SUBAK.KO test, IndicTTS test, and zero-shot FLEURS-bn test.
 
   Task 2 (Noise-Robustness SNR Sweep):
     Deterministic seeded additive pink/white Gaussian noise at exact target SNR dB
@@ -17,13 +17,20 @@ permutation tests:
     openai/whisper-tiny and openai/whisper-base.
 
   Task 3 (OCR Pareto):
-    Shobdo Read v2.1 INT8 (6.19 MB) vs Tesseract 5 ben vs EasyOCR bn across
-    printed_multifont, wild_camera_printed, and bn_htrd_handwritten.
+    Live shipped Shobdo Read INT8 (revision read dynamically from `web/models/shobdo-read-meta.json`,
+    e.g. v2.2/v2.3) vs Tesseract 5 ben vs EasyOCR bn across printed_multifont,
+    wild_camera_printed, and bn_htrd_handwritten.
 
   Task 4 (TTS Pareto):
     Shobdo Voice v2.0 Pro INT8 (9.95 MB) & Lite INT8 (9.13 MB) vs
     facebook/mms-tts-ben (eval_only VITS) judged by the identical independent
     bangla-speech-processing/BanglaASR evaluator on matched IndicTTS + SUBAK.KO test sentences.
+
+  Task 5 (Optional `--include-sense-banglat5` Sense Pareto):
+    Shobdo Sense v2.0 INT8 (48.13 MB) vs clean-room Apache-2.0 `google/flan-t5-small` (live)
+    and published BanglaT5 (247M, ~1000 MB, reference-only; `csebuetnlp/banglat5` remains
+    strictly blocked from download/distillation in `data/provenance_registry.json`) across
+    Vashantor 5-region dialect test and BanglaTLit official test.
 
 Supports `--dry-run` (100% pure Python stdlib; zero network, GPU, torch, numpy, or onnxruntime)
 to validate provenance, math helpers, noise injection, statistical tests, Pareto dominance, and
@@ -44,11 +51,13 @@ import os
 from pathlib import Path
 import platform
 import random
+import re
 import resource
 import shutil
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 from typing import Any
 import unicodedata
@@ -62,7 +71,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from bench.metrics_core import cer, edit_distance, paired_bootstrap_ci, wer  # noqa: E402
-from bench.pareto import compute_pareto_frontier  # noqa: E402
+from bench.pareto import PUBLISHED_BANGLAT5_REF, compute_pareto_frontier  # noqa: E402
 from shobdo_voice.text import PHONE_SET, phonemize  # noqa: E402
 
 # ---------------------------------------------------------------------------
@@ -79,15 +88,23 @@ DEFAULT_N_ASR = 100
 DEFAULT_N_SNR = 40
 DEFAULT_N_OCR = 100
 DEFAULT_N_TTS = 40
+DEFAULT_N_SENSE = 100
 DEFAULT_CPU_TIMING_N = 20
 DEFAULT_CPU_TIMING_CAP_S = 90.0
 DEFAULT_BOOTSTRAP_RESAMPLES = 1000
+DEFAULT_EAR_KN3_LM_FILENAME = "shobdo-ear-kn3-lm.json.gz"
+DEFAULT_EAR_KN3_LM_WEIGHT = 0.20
+DEFAULT_EAR_KN3_WORD_BONUS = 0.15
+DEFAULT_EAR_KN3_CHAR_BACKOFF_WEIGHT = 0.70
 
-VALID_TASKS: tuple[str, ...] = ("asr", "snr", "ocr", "tts")
+VALID_TASKS: tuple[str, ...] = ("asr", "snr", "ocr", "tts", "sense")
 ASR_SPLITS: tuple[str, ...] = ("subakko_bd_test", "indictts_in_test", "fleurs_bn_test")
 SNR_LEVELS: tuple[str | int, ...] = ("clean", 20, 10, 5, 0)
 SNR_MODELS: tuple[str, ...] = ("shobdo_ear_v14_beam8", "whisper_tiny", "whisper_base")
 OCR_SPLITS: tuple[str, ...] = ("printed_multifont", "wild_camera_printed", "bn_htrd_handwritten")
+SENSE_SPLITS: tuple[str, ...] = ("vashantor_dialect_test", "banglatlit_bn_test")
+VASHANTOR_REGIONS: tuple[str, ...] = ("Barishal", "Chittagong", "Mymensingh", "Noakhali", "Sylhet")
+_DIALECT_TAG_RE = re.compile(r"^\s*\[([^\]]+)\]\s*")
 
 # Punctuation translation table for fair cross-paradigm ASR evaluation
 # (avoids literal Unicode em-dash in source while still stripping U+2014 from ASR outputs)
@@ -255,6 +272,51 @@ TTS_MODELS_CATALOG: tuple[dict[str, Any], ...] = (
     },
 )
 
+SENSE_MODELS_CATALOG: tuple[dict[str, Any], ...] = (
+    {
+        "key": "shobdo_sense_v2_int8",
+        "label": "Shobdo Sense v2.0 INT8 (4-Loop Hybrid Encoder + 8-Layer Decoder)",
+        "paradigm": "universal_transformer_onnx_int8",
+        "hf_id": None,
+        "encoder_file": "shobdo-sense-encoder-int8.onnx",
+        "decoder_file": "shobdo-sense-decoder-int8.onnx",
+        "default_disk_mb": 48.13,
+        "default_param_millions": 45.26,
+        "num_modes": 10,
+        "license": "Apache-2.0",
+        "is_anchor": True,
+    },
+    {
+        "key": "flan_t5_small_cleanroom",
+        "label": "Google Flan-T5-Small (77M, Clean-Room Apache-2.0 Seq2Seq Baseline)",
+        "paradigm": "encoder_decoder_transformer",
+        "hf_id": "google/flan-t5-small",
+        "default_disk_mb": 308.0,
+        "default_param_millions": 77.0,
+        "num_modes": 1,
+        "license": "Apache-2.0",
+        "is_anchor": False,
+    },
+    {
+        "key": "banglat5_247m_published",
+        "label": "Published BanglaT5 (247M, Reference-Only; Blocked From Download/Distillation)",
+        "paradigm": "published_reference_only",
+        "hf_id": None,
+        "default_disk_mb": float(PUBLISHED_BANGLAT5_REF["size_mb"]),
+        "default_param_millions": round(float(PUBLISHED_BANGLAT5_REF["params"]) / 1e6, 2),
+        "num_modes": int(PUBLISHED_BANGLAT5_REF["num_modes"]),
+        "license": "published_reference_only",
+        "blocked_from_download": True,
+        "is_anchor": False,
+    },
+)
+
+SENSE_PROVENANCE_SOURCES: tuple[str, ...] = (
+    "google/flan-t5-small",
+    "aplycaebous/BanglaTLit",
+    "zmsali/bangla-dialect-normalization",
+)
+
 REQUIRED_PROVENANCE_SOURCES: tuple[str, ...] = (
     # Clean-room held-out datasets & fonts
     "SUST-CSE-Speech/SUBAK.KO",
@@ -327,7 +389,11 @@ def write_strict_json(path: Path, payload: Mapping[str, Any]) -> Path:
     return path
 
 
-def verify_sota_provenance(registry_path: Path | None = None) -> dict[str, Any]:
+def verify_sota_provenance(
+    registry_path: Path | None = None,
+    *,
+    include_sense: bool = False,
+) -> dict[str, Any]:
     """Verify every EXP-SOTA-001 model/dataset is registered in data/provenance_registry.json with 0 violations."""
     reg_p = Path(registry_path) if registry_path is not None else (REPO_ROOT / "data" / "provenance_registry.json")
     if not reg_p.is_file():
@@ -340,7 +406,15 @@ def verify_sota_provenance(registry_path: Path | None = None) -> dict[str, Any]:
     verified: dict[str, dict[str, Any]] = {}
     violations: list[str] = []
 
-    for src_id in REQUIRED_PROVENANCE_SOURCES:
+    sources_to_check: list[str] = list(REQUIRED_PROVENANCE_SOURCES)
+    if include_sense:
+        for sid in SENSE_PROVENANCE_SOURCES:
+            if sid not in sources_to_check:
+                sources_to_check.append(sid)
+        if "csebuetnlp/banglat5" not in blocked:
+            violations.append("Expected csebuetnlp/banglat5 to remain in blocked_sources")
+
+    for src_id in sources_to_check:
         low = src_id.lower()
         for blk in blocked:
             if blk in low:
@@ -371,6 +445,8 @@ def verify_sota_provenance(registry_path: Path | None = None) -> dict[str, Any]:
         "registry_path": str(reg_p),
         "verified_count": len(verified),
         "eval_only_ids": list(EXTERNAL_EVAL_ONLY_IDS),
+        "sense_cleanroom_baseline": "google/flan-t5-small" if include_sense else None,
+        "banglat5_blocked_reference_only": bool("csebuetnlp/banglat5" in blocked),
         "violations": [],
         "ok": True,
         "sources": verified,
@@ -770,6 +846,143 @@ def resolve_models_dir(raw_models_dir: Path) -> Path:
     return raw_models_dir
 
 
+def load_shipped_read_meta(models_dir: Path) -> dict[str, Any]:
+    """Read live shipped Shobdo Read metadata (`shobdo-read-meta.json`) instead of hardcoding v2.1."""
+    meta_path = models_dir / "shobdo-read-meta.json"
+    raw: dict[str, Any] = {}
+    if meta_path.is_file():
+        try:
+            parsed = json.loads(meta_path.read_text(encoding="utf-8"))
+            if isinstance(parsed, dict):
+                raw = parsed
+        except Exception:
+            raw = {}
+
+    raw_ver = str(raw.get("version") or "2.2").strip()
+    revision = raw_ver if raw_ver.lower().startswith("v") else f"v{raw_ver}"
+    det_file = str(raw.get("det_file") or "shobdo-read-det-int8.onnx")
+    rec_file = str(raw.get("rec_file") or "shobdo-read-rec-int8.onnx")
+    det_p = models_dir / det_file
+    rec_p = models_dir / rec_file
+    if det_p.is_file() and rec_p.is_file():
+        disk_mb = round((det_p.stat().st_size + rec_p.stat().st_size) / 1e6, 2)
+    elif raw.get("total_mb") is not None:
+        disk_mb = round(float(raw["total_mb"]), 2)
+    else:
+        disk_mb = 6.19
+
+    param_m = float(raw["param_millions"]) if raw.get("param_millions") is not None else 3.09
+    max_w = int(raw.get("max_w") or (640 if revision >= "v2.3" else 512))
+    return {
+        "meta_path": str(meta_path) if meta_path.is_file() else None,
+        "version": raw_ver.lstrip("vV"),
+        "revision": revision,
+        "experiment_id": raw.get("experiment_id"),
+        "preset": raw.get("preset"),
+        "det_file": det_file,
+        "rec_file": rec_file,
+        "disk_mb": disk_mb,
+        "param_millions": param_m,
+        "max_w": max_w,
+        "vocab_size": int(raw.get("vocab_size") or 188),
+        "display_label": f"Shobdo Read {revision} INT8 (DBNet-Lite + SVTR-LCNet)",
+    }
+
+
+def load_shipped_sense_meta(models_dir: Path) -> dict[str, Any]:
+    """Read live shipped Shobdo Sense metadata (`shobdo-sense-meta.json`) and ONNX footprint."""
+    meta_path = models_dir / "shobdo-sense-meta.json"
+    raw: dict[str, Any] = {}
+    if meta_path.is_file():
+        try:
+            parsed = json.loads(meta_path.read_text(encoding="utf-8"))
+            if isinstance(parsed, dict):
+                raw = parsed
+        except Exception:
+            raw = {}
+
+    raw_ver = str(raw.get("version") or "2.0").strip()
+    revision = raw_ver if raw_ver.lower().startswith("v") else f"v{raw_ver}"
+    enc_file = str(raw.get("encoder_file") or "shobdo-sense-encoder-int8.onnx")
+    dec_file = str(raw.get("decoder_file") or "shobdo-sense-decoder-int8.onnx")
+    enc_p = models_dir / enc_file
+    dec_p = models_dir / dec_file
+    if enc_p.is_file() and dec_p.is_file():
+        disk_mb = round((enc_p.stat().st_size + dec_p.stat().st_size) / 1e6, 2)
+    elif raw.get("total_mb") is not None:
+        disk_mb = round(float(raw["total_mb"]), 2)
+    else:
+        disk_mb = 48.13
+    return {
+        "meta_path": str(meta_path) if meta_path.is_file() else None,
+        "version": raw_ver.lstrip("vV"),
+        "revision": revision,
+        "encoder_file": enc_file,
+        "decoder_file": dec_file,
+        "disk_mb": disk_mb,
+        "param_millions": 45.26,
+        "cpu_1t_tokens_per_sec_meta": raw.get("cpu_1t_tokens_per_sec"),
+        "display_label": f"Shobdo Sense {revision} INT8 (4-Loop Hybrid Encoder + 8-Layer Decoder)",
+    }
+
+
+def resolve_ear_kn3_lm_path(models_dir: Path, explicit_path: Path | None = None) -> Path | None:
+    """Resolve `shobdo-ear-kn3-lm.json.gz` path; explicit path fails closed if absent."""
+    if explicit_path is not None:
+        cand = Path(explicit_path).expanduser()
+        if cand.is_dir():
+            cand = cand / DEFAULT_EAR_KN3_LM_FILENAME
+        if cand.is_file():
+            return cand.resolve()
+        raise FileNotFoundError(f"Explicit Ear KN3 LM artifact not found: {cand}")
+    default_cand = models_dir / DEFAULT_EAR_KN3_LM_FILENAME
+    if default_cand.is_file():
+        return default_cand.resolve()
+    return None
+
+
+def rescore_ear_nbest_hypotheses(
+    nbest_pairs_list: Sequence[Sequence[tuple[str, float] | Mapping[str, Any]]],
+    kn3_lm: Any,
+    *,
+    lm_weight: float = DEFAULT_EAR_KN3_LM_WEIGHT,
+    word_bonus: float = DEFAULT_EAR_KN3_WORD_BONUS,
+    char_backoff_weight: float = DEFAULT_EAR_KN3_CHAR_BACKOFF_WEIGHT,
+) -> tuple[list[str], float]:
+    """Rescore cached CTC Beam-K N-best hypotheses using `rescore_ctc_nbest_with_kn_lm`."""
+    from shobdo.kn_lm import rescore_ctc_nbest_with_kn_lm
+
+    t0 = time.perf_counter()
+    hyps: list[str] = []
+    for pairs in nbest_pairs_list:
+        if pairs:
+            ranked = rescore_ctc_nbest_with_kn_lm(
+                pairs,
+                kn3_lm,
+                lm_weight=float(lm_weight),
+                word_bonus=float(word_bonus),
+                char_backoff_weight=float(char_backoff_weight),
+            )
+            hyps.append(ranked[0]["text"] if ranked else "")
+        else:
+            hyps.append("")
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    return hyps, elapsed_ms
+
+
+def _strip_sense_dialect_output(text: str) -> tuple[str | None, str]:
+    """Parse `[Region] <standard_bangla> [| <en>]` output emitted by Sense `<dialect>` mode."""
+    s = str(text or "").strip()
+    pred_region: str | None = None
+    m = _DIALECT_TAG_RE.match(s)
+    if m:
+        pred_region = m.group(1).strip()
+        s = s[m.end() :].strip()
+    if " | " in s:
+        s = s.split(" | ", 1)[0].strip()
+    return pred_region, normalize_bn_nfc(s)
+
+
 def parse_tasks_arg(raw_tasks: str) -> list[str]:
     parts = [p.strip().lower() for p in str(raw_tasks or "").split(",") if p.strip()]
     if not parts:
@@ -797,6 +1010,8 @@ def _ensure_live_packages(tasks: Sequence[str]) -> None:
     pkgs = ["numpy", "onnxruntime", "huggingface_hub", "pyarrow"]
     if any(t in tasks for t in ("asr", "snr", "tts")):
         pkgs.extend(["soundfile", "scipy", "transformers"])
+    elif "sense" in tasks:
+        pkgs.append("transformers")
     if "ocr" in tasks:
         pkgs.append("Pillow")
     missing = []
@@ -1198,36 +1413,68 @@ def run_task_1_asr_pareto(
     cpu_timing_cap_s: float = DEFAULT_CPU_TIMING_CAP_S,
     bootstrap_resamples: int = DEFAULT_BOOTSTRAP_RESAMPLES,
     seed: int = DEFAULT_SEED,
+    ear_lm_path: Path | None = None,
+    ear_lm_weight: float = DEFAULT_EAR_KN3_LM_WEIGHT,
+    ear_word_bonus: float = DEFAULT_EAR_KN3_WORD_BONUS,
+    ear_char_backoff_weight: float = DEFAULT_EAR_KN3_CHAR_BACKOFF_WEIGHT,
 ) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
     """Run Task 1 ASR head-to-head across SUBAK.KO, IndicTTS, and FLEURS-bn.
 
-    Returns (task1_report, cached_snr_artifacts) where cached_snr_artifacts holds
-    nothing heavy (just metadata) while Task 2 runs cleanly on the same loaded splits.
+    Evaluates BOTH raw Shobdo Ear v1.4 Beam-8 AND Beam-8 + KN3 LM (`shobdo-ear-kn3-lm.json.gz`,
+    using `shobdo.ear.load_ear_lm` + `rescore_ctc_nbest_with_kn_lm`) alongside Greedy and all
+    registered external SOTA ASR baselines.
     """
     from shobdo import EarONNX
-    from shobdo_ear.frontend import ctc_greedy_decode, ctc_prefix_beam_decode
+    from shobdo.ear import load_ear_lm
+    from shobdo_ear.frontend import ctc_greedy_decode
+    from shobdo_ear.lm_rescore import ctc_prefix_beam_with_lm
 
     ear_path = models_dir / "shobdo-ear-fc22-int8.onnx"
     if not ear_path.is_file():
         raise FileNotFoundError(f"Missing Shobdo Ear ONNX artifact: {ear_path}")
     ear_disk_mb = measure_local_onnx_mb(ear_path, 23.31)
 
+    kn3_path = resolve_ear_kn3_lm_path(models_dir, ear_lm_path)
+    kn3_lm: Any = None
+    kn3_disk_mb = 0.0
+    kn3_gzip_bytes = 0
+    kn3_schema_version = 2
+    kn3_skip_reason: str | None = None
+    if kn3_path is not None:
+        try:
+            kn3_lm = load_ear_lm(kn3_path)
+            kn3_gzip_bytes = int(kn3_path.stat().st_size)
+            kn3_disk_mb = round(kn3_gzip_bytes / 1e6, 2)
+            kn3_schema_version = int((getattr(kn3_lm, "meta", None) or {}).get("schema_version", 2))
+            print(
+                f"[sota-bench][Task 1] Loaded Ear KN3 LM {kn3_path.name} ({kn3_disk_mb} MB, "
+                f"schema_v={kn3_schema_version}, lw={ear_lm_weight}, wb={ear_word_bonus}, cw={ear_char_backoff_weight})",
+                flush=True,
+            )
+        except Exception as exc:
+            kn3_skip_reason = f"Failed to load {kn3_path.name}: {exc}"
+            print(f"[sota-bench][Task 1] Ear KN3 LM warning: {kn3_skip_reason}", flush=True)
+    else:
+        kn3_skip_reason = f"{DEFAULT_EAR_KN3_LM_FILENAME} not found in {models_dir}"
+
     split_reports: dict[str, dict[str, Any]] = {}
     anchor_cache: dict[str, dict[str, Any]] = {}
+    kn3_split_summary: dict[str, dict[str, Any]] = {}
 
-    # 1. Evaluate Shobdo Ear v1.4 INT8 (Beam-8 & Greedy) on strict 1-thread CPU across all splits
+    # 1. Evaluate Shobdo Ear v1.4 INT8 (raw Beam-8, Beam-8 + KN3 LM, & Greedy) on strict 1T CPU
     print(f"[sota-bench][Task 1] Evaluating Shobdo Ear v1.4 INT8 ({ear_disk_mb} MB) on 1T CPU...", flush=True)
     ear = EarONNX(ear_path, threads=1)
     blank_id = int(getattr(ear, "blank_id", 0))
     ear_rss_mb = get_current_rss_mb()
 
-    for sp_name, items in splits.items():
+    for sp_idx, (sp_name, items) in enumerate(splits.items()):
         if not items:
             continue
         refs = [it["ref"] for it in items]
         durs = [float(it["dur"]) for it in items]
         tot_audio_s = sum(durs)
         beam_hyps: list[str] = []
+        nbest_pairs_all: list[list[tuple[str, float]]] = []
         greedy_hyps: list[str] = []
         fe_enc_ms_tot = enc_ms_tot = beam_dec_ms_tot = greedy_dec_ms_tot = 0.0
         n_chunks_tot = 0
@@ -1239,9 +1486,25 @@ def run_task_1_asr_pareto(
             n_chunks_tot += n_ch
 
             t_b0 = time.perf_counter()
-            b_hyp = ctc_prefix_beam_decode(active_lp, ear.pieces, beam_size=8, blank_id=blank_id) if active_lp else ""
+            if active_lp:
+                nb = ctc_prefix_beam_with_lm(
+                    active_lp,
+                    ear.pieces,
+                    blank_id=blank_id,
+                    beam_size=8,
+                    lm=None,
+                    lm_weight=0.0,
+                    word_bonus=0.0,
+                    return_nbest=True,
+                )
+                b_hyp = str(nb[0]["text"]) if nb else ""
+                nb_pairs = [(str(h["text"]), float(h["acoustic_score"])) for h in nb]
+            else:
+                b_hyp = ""
+                nb_pairs = []
             beam_dec_ms_tot += (time.perf_counter() - t_b0) * 1000.0
             beam_hyps.append(b_hyp)
+            nbest_pairs_all.append(nb_pairs)
 
             t_g0 = time.perf_counter()
             if active_lp:
@@ -1261,6 +1524,7 @@ def run_task_1_asr_pareto(
         beam_sc = score_text_predictions(refs, beam_hyps, mode="asr")
         greedy_sc = score_text_predictions(refs, greedy_hyps, mode="asr")
 
+        beam_rtf = round(beam_wall_s / max(tot_audio_s, 1e-6), 4)
         beam_rec = {
             "model_id": "shobdo_ear_v14_beam8",
             "source_id": ear_path.name,
@@ -1269,7 +1533,7 @@ def run_task_1_asr_pareto(
             "cer_pct": beam_sc["cer_pct"],
             "wer_pct": beam_sc["wer_pct"],
             "exact_pct": beam_sc["exact_pct"],
-            "cpu_1t_rtf": round(beam_wall_s / max(tot_audio_s, 1e-6), 4),
+            "cpu_1t_rtf": beam_rtf,
             "encoder_only_cpu_1t_rtf": round((enc_ms_tot / 1000.0) / max(tot_audio_s, 1e-6), 4),
             "cpu_1t_ms_per_utt": round((beam_wall_s * 1000.0) / max(n, 1), 2),
             "cpu_1t_timing_n": n,
@@ -1282,10 +1546,10 @@ def run_task_1_asr_pareto(
             "accuracy_device": "cpu",
             **compute_pareto_efficiency(
                 shobdo_disk_mb=ear_disk_mb,
-                shobdo_speed_metric=round(beam_wall_s / max(tot_audio_s, 1e-6), 4),
+                shobdo_speed_metric=beam_rtf,
                 shobdo_err_pct=beam_sc["cer_pct"],
                 baseline_disk_mb=ear_disk_mb,
-                baseline_speed_metric=round(beam_wall_s / max(tot_audio_s, 1e-6), 4),
+                baseline_speed_metric=beam_rtf,
                 baseline_err_pct=beam_sc["cer_pct"],
                 is_anchor=True,
             ),
@@ -1315,7 +1579,7 @@ def run_task_1_asr_pareto(
             "accuracy_device": "cpu",
             **compute_pareto_efficiency(
                 shobdo_disk_mb=ear_disk_mb,
-                shobdo_speed_metric=beam_rec["cpu_1t_rtf"],
+                shobdo_speed_metric=beam_rtf,
                 shobdo_err_pct=beam_sc["cer_pct"],
                 baseline_disk_mb=ear_disk_mb,
                 baseline_speed_metric=greedy_rtf,
@@ -1327,10 +1591,92 @@ def run_task_1_asr_pareto(
             "examples": [{"ref": r, "hyp": h} for r, h in zip(refs[:3], greedy_hyps[:3])],
         }
 
+        if kn3_lm is not None and kn3_path is not None:
+            kn3_hyps, kn3_rescore_ms_tot = rescore_ear_nbest_hypotheses(
+                nbest_pairs_all,
+                kn3_lm,
+                lm_weight=ear_lm_weight,
+                word_bonus=ear_word_bonus,
+                char_backoff_weight=ear_char_backoff_weight,
+            )
+            kn3_sc = score_text_predictions(refs, kn3_hyps, mode="asr")
+            kn3_wall_s = (fe_enc_ms_tot + beam_dec_ms_tot + kn3_rescore_ms_tot) / 1000.0
+            kn3_rtf = round(kn3_wall_s / max(tot_audio_s, 1e-6), 4)
+            kn3_total_disk_mb = round(ear_disk_mb + kn3_disk_mb, 2)
+            kn3_dcer = round(kn3_sc["cer_pct"] - beam_sc["cer_pct"], 2)
+            kn3_dwer = round(kn3_sc["wer_pct"] - beam_sc["wer_pct"], 2)
+            kn3_paired = compute_paired_comparison(
+                kn3_sc,
+                beam_sc,
+                metrics=("cer", "wer"),
+                n_resamples=bootstrap_resamples,
+                seed=seed + 503 + sp_idx * 47,
+            )
+            kn3_rec: dict[str, Any] = {
+                "model_id": "shobdo_ear_v14_beam8_kn3_lm",
+                "display_name": "Shobdo Ear v1.4 INT8 (Beam-8 + KN3 LM, 320ms Streaming)",
+                "source_id": f"{ear_path.name} + {kn3_path.name}",
+                "lm_artifact": kn3_path.name,
+                "lm_schema_version": kn3_schema_version,
+                "lm_gzip_bytes": kn3_gzip_bytes,
+                "lm_disk_mb": kn3_disk_mb,
+                "lm_weight": float(ear_lm_weight),
+                "word_bonus": float(ear_word_bonus),
+                "char_backoff_weight": float(ear_char_backoff_weight),
+                "status": "ok",
+                "n": n,
+                "cer_pct": kn3_sc["cer_pct"],
+                "wer_pct": kn3_sc["wer_pct"],
+                "exact_pct": kn3_sc["exact_pct"],
+                "delta_cer_vs_beam8_pp": kn3_dcer,
+                "delta_wer_vs_beam8_pp": kn3_dwer,
+                "cpu_1t_rtf": kn3_rtf,
+                "rescore_ms_per_utt": round(kn3_rescore_ms_tot / max(n, 1), 4),
+                "cpu_1t_ms_per_utt": round((kn3_wall_s * 1000.0) / max(n, 1), 2),
+                "cpu_1t_timing_n": n,
+                "streaming_chunk_ms": chunk_ms,
+                "disk_mb": kn3_total_disk_mb,
+                "peak_rss_mb": round(max(ear_rss_mb, get_current_rss_mb()), 2),
+                "param_millions": 20.56,
+                "license": "Apache-2.0",
+                "is_streaming": True,
+                "accuracy_device": "cpu",
+                **compute_pareto_efficiency(
+                    shobdo_disk_mb=ear_disk_mb,
+                    shobdo_speed_metric=beam_rtf,
+                    shobdo_err_pct=beam_sc["cer_pct"],
+                    baseline_disk_mb=kn3_total_disk_mb,
+                    baseline_speed_metric=kn3_rtf,
+                    baseline_err_pct=kn3_sc["cer_pct"],
+                ),
+                "paired_vs_shobdo_beam8": kn3_paired,
+                "examples": [{"ref": r, "beam8": b, "kn3_lm": h} for r, b, h in zip(refs[:3], beam_hyps[:3], kn3_hyps[:3])],
+            }
+            kn3_split_summary[sp_name] = {
+                "beam8_cer_pct": beam_sc["cer_pct"],
+                "beam8_wer_pct": beam_sc["wer_pct"],
+                "kn3_cer_pct": kn3_sc["cer_pct"],
+                "kn3_wer_pct": kn3_sc["wer_pct"],
+                "delta_cer_pp": kn3_dcer,
+                "delta_wer_pp": kn3_dwer,
+                "rescore_ms_per_utt": kn3_rec["rescore_ms_per_utt"],
+                "p_value_cer": kn3_paired["cer"]["p_value"],
+                "p_value_wer": kn3_paired["wer"]["p_value"],
+            }
+        else:
+            kn3_rec = {
+                "model_id": "shobdo_ear_v14_beam8_kn3_lm",
+                "lm_artifact": DEFAULT_EAR_KN3_LM_FILENAME,
+                "status": "skipped",
+                "skip_reason": kn3_skip_reason or "KN3 LM artifact unavailable",
+                "license": "Apache-2.0",
+                "is_streaming": True,
+            }
+
         anchor_cache[sp_name] = {
             "score": beam_sc,
             "disk_mb": ear_disk_mb,
-            "cpu_1t_rtf": beam_rec["cpu_1t_rtf"],
+            "cpu_1t_rtf": beam_rtf,
             "cer_pct": beam_sc["cer_pct"],
             "refs": refs,
         }
@@ -1342,12 +1688,20 @@ def run_task_1_asr_pareto(
                 "shobdo_ear_v14_beam8": beam_rec,
                 "shobdo_ear_v14_greedy": greedy_rec,
             },
+            "ear_kn3_lm": kn3_rec,
         }
         print(
             f"[sota-bench][Task 1] {sp_name} Shobdo Ear v1.4 Beam-8: CER={beam_rec['cer_pct']}% "
             f"WER={beam_rec['wer_pct']}% 1T_RTF={beam_rec['cpu_1t_rtf']} chunk={chunk_ms}ms",
             flush=True,
         )
+        if kn3_rec.get("status") == "ok":
+            print(
+                f"[sota-bench][Task 1] {sp_name} Shobdo Ear v1.4 + KN3 LM: CER={kn3_rec['cer_pct']}% "
+                f"({kn3_rec['delta_cer_vs_beam8_pp']:+.2f}pp) WER={kn3_rec['wer_pct']}% "
+                f"({kn3_rec['delta_wer_vs_beam8_pp']:+.2f}pp) rescore={kn3_rec['rescore_ms_per_utt']}ms/utt",
+                flush=True,
+            )
 
     del ear
     gc.collect()
@@ -1443,15 +1797,36 @@ def run_task_1_asr_pareto(
         finally:
             runner.close()
 
-    # 3. Compute exact 3D Pareto frontier per split
+    # 3. Compute exact 3D Pareto frontier per split (with & without Ear + KN3 LM)
     for sp_name, rep in split_reports.items():
         rep["pareto_frontier"] = compute_split_pareto_frontier(
             rep["models"], speed_key="cpu_1t_rtf", error_key="cer_pct"
+        )
+        kn3_r = rep.get("ear_kn3_lm")
+        combined_models = (
+            {**rep["models"], "shobdo_ear_v14_beam8_kn3_lm": kn3_r}
+            if isinstance(kn3_r, Mapping) and kn3_r.get("status") in ("ok", "dry_run_synthetic")
+            else rep["models"]
+        )
+        rep["pareto_frontier_with_kn3_lm"] = compute_split_pareto_frontier(
+            combined_models, speed_key="cpu_1t_rtf", error_key="cer_pct"
         )
 
     task1_out = {
         "task_name": "asr_head_to_head_pareto",
         "anchor_model": "shobdo_ear_v14_beam8",
+        "ear_kn3_lm": {
+            "lm_artifact": kn3_path.name if kn3_path is not None else DEFAULT_EAR_KN3_LM_FILENAME,
+            "loaded": bool(kn3_lm is not None),
+            "lm_schema_version": kn3_schema_version if kn3_lm is not None else None,
+            "lm_disk_mb": kn3_disk_mb if kn3_lm is not None else None,
+            "lm_gzip_bytes": kn3_gzip_bytes if kn3_lm is not None else None,
+            "lm_weight": float(ear_lm_weight),
+            "word_bonus": float(ear_word_bonus),
+            "char_backoff_weight": float(ear_char_backoff_weight),
+            "skip_reason": kn3_skip_reason,
+            "per_split": kn3_split_summary,
+        },
         "splits": split_reports,
     }
     return task1_out, anchor_cache
@@ -1767,23 +2142,30 @@ def run_task_3_ocr_pareto(
     bootstrap_resamples: int = DEFAULT_BOOTSTRAP_RESAMPLES,
     seed: int = DEFAULT_SEED,
 ) -> dict[str, Any]:
-    """Run Task 3 OCR head-to-head: Shobdo Read v2.1 INT8 vs Tesseract 5 ben vs EasyOCR bn."""
+    """Run Task 3 OCR head-to-head: live shipped Shobdo Read INT8 vs Tesseract 5 ben vs EasyOCR bn."""
     import numpy as np
     from scripts.autoresearch_read_v21 import ensure_tesseract_ben
     from shobdo import ReadONNX
     from shobdo_read.vocab import ctc_decode_with_conf, normalize_ocr_nfc
 
     splits = _load_ocr_splits(work_dir, n_per_split=n_ocr, seed=seed)
+    read_meta = load_shipped_read_meta(models_dir)
+    read_rev = str(read_meta["revision"])
 
-    det_p = models_dir / "shobdo-read-det-int8.onnx"
-    rec_p = models_dir / "shobdo-read-rec-int8.onnx"
+    det_p = models_dir / str(read_meta["det_file"])
+    rec_p = models_dir / str(read_meta["rec_file"])
     if not rec_p.is_file():
         raise FileNotFoundError(f"Missing Shobdo Read recognizer ONNX: {rec_p}")
-    read_disk_mb = round((det_p.stat().st_size + rec_p.stat().st_size) / 1e6, 2) if det_p.is_file() else measure_local_onnx_mb(rec_p, 6.19)
+    read_disk_mb = (
+        round((det_p.stat().st_size + rec_p.stat().st_size) / 1e6, 2)
+        if det_p.is_file()
+        else measure_local_onnx_mb(rec_p, float(read_meta["disk_mb"]))
+    )
 
-    # 1. Shobdo Read v2.1 INT8 on strict 1T CPU
-    print(f"[sota-bench][Task 3] Evaluating Shobdo Read v2.1 INT8 ({read_disk_mb} MB) on 1T CPU...", flush=True)
+    # 1. Live shipped Shobdo Read INT8 (revision from shobdo-read-meta.json) on strict 1T CPU
+    print(f"[sota-bench][Task 3] Evaluating Shobdo Read {read_rev} INT8 ({read_disk_mb} MB) on 1T CPU...", flush=True)
     read_eng = ReadONNX(models_dir, threads=1)
+    max_w = int(read_meta.get("max_w") or 512)
     # Measure 512x512 detector 1T CPU latency for honest 10-line page latency
     det_in = np.zeros((1, 3, 512, 512), dtype=np.float32)
     read_eng.det.run(None, {"image": det_in})
@@ -1806,7 +2188,7 @@ def run_task_3_ocr_pareto(
         wall_ms_tot = 0.0
         for img, _ in items:
             im = img.convert("RGB")
-            w = max(16, min(512, int(round(im.width * (48.0 / max(im.height, 1))))))
+            w = max(16, min(max_w, int(round(im.width * (48.0 / max(im.height, 1))))))
             w = ((w + 3) // 4) * 4
             arr = (np.asarray(im.resize((w, 48)), dtype=np.float32) / 255.0 - 0.5) / 0.5
             x = np.transpose(arr, (2, 0, 1))[None].astype(np.float32)
@@ -1826,6 +2208,13 @@ def run_task_3_ocr_pareto(
 
         shobdo_rec = {
             "model_id": "shobdo_read_v21_int8",
+            "model_revision": read_rev,
+            "experiment_id": read_meta.get("experiment_id"),
+            "preset": read_meta.get("preset"),
+            "display_name": read_meta["display_label"],
+            "source_id": f"{read_meta['det_file']} + {read_meta['rec_file']}",
+            "det_file": read_meta["det_file"],
+            "rec_file": read_meta["rec_file"],
             "status": "ok",
             "n": n,
             "cer_pct": sc["cer_pct"],
@@ -1837,7 +2226,7 @@ def run_task_3_ocr_pareto(
             "cpu_1t_timing_n": n,
             "disk_mb": read_disk_mb,
             "peak_rss_mb": round(read_rss_mb, 2),
-            "param_millions": 3.09,
+            "param_millions": float(read_meta["param_millions"]),
             "license": "Apache-2.0",
             **compute_pareto_efficiency(
                 shobdo_disk_mb=read_disk_mb,
@@ -1861,10 +2250,11 @@ def run_task_3_ocr_pareto(
         split_reports[sp_name] = {
             "n": n,
             "anchor_model": "shobdo_read_v21_int8",
+            "read_revision": read_rev,
             "models": {"shobdo_read_v21_int8": shobdo_rec},
         }
         print(
-            f"[sota-bench][Task 3] {sp_name} Shobdo Read v2.1: CER={sc['cer_pct']}% WER={sc['wer_pct']}% "
+            f"[sota-bench][Task 3] {sp_name} Shobdo Read {read_rev}: CER={sc['cer_pct']}% WER={sc['wer_pct']}% "
             f"ms/line={ms_per_line} page10={page_10_ms}ms",
             flush=True,
         )
@@ -2090,6 +2480,10 @@ def run_task_3_ocr_pareto(
     return {
         "task_name": "ocr_head_to_head_pareto",
         "anchor_model": "shobdo_read_v21_int8",
+        "read_revision": read_rev,
+        "read_experiment_id": read_meta.get("experiment_id"),
+        "read_preset": read_meta.get("preset"),
+        "read_meta_path": read_meta.get("meta_path"),
         "splits": split_reports,
     }
 
@@ -2461,6 +2855,421 @@ def run_task_4_tts_pareto(
 
 
 # ---------------------------------------------------------------------------
+# Task 5 (Optional --include-sense-banglat5): Live Sense v2 INT8 Head-to-Head
+# ---------------------------------------------------------------------------
+
+
+def _load_sense_splits(work_dir: Path, n_sense: int) -> dict[str, list[dict[str, str]]]:
+    """Load matched held-out Vashantor 5-region dialect test & BanglaTLit official test splits."""
+    from huggingface_hub import snapshot_download
+
+    splits: dict[str, list[dict[str, str]]] = {k: [] for k in SENSE_SPLITS}
+    per_region = max(1, int(n_sense) // len(VASHANTOR_REGIONS))
+
+    # 1. zmsali/bangla-dialect-normalization (Vashantor 5-region test.jsonl)
+    try:
+        vash_dir = Path(
+            snapshot_download(
+                "zmsali/bangla-dialect-normalization",
+                repo_type="dataset",
+                local_dir=str(work_dir / "vash"),
+            )
+        )
+        by_reg: dict[str, list[dict[str, str]]] = {r: [] for r in VASHANTOR_REGIONS}
+        test_jsonl = vash_dir / "test.jsonl"
+        if test_jsonl.is_file():
+            for line in test_jsonl.read_text(encoding="utf-8", errors="replace").splitlines():
+                if not line.strip():
+                    continue
+                row = json.loads(line)
+                reg = str(row.get("region") or row.get("dialect_region") or "").strip()
+                if reg not in by_reg or len(by_reg[reg]) >= per_region:
+                    continue
+                src = normalize_bn_nfc(
+                    str(row.get("dialect_bangla") or row.get("regional_bangla") or row.get("src") or "")
+                )
+                ref = normalize_bn_nfc(
+                    str(row.get("standard_bangla") or row.get("standard_bn") or row.get("tgt") or "")
+                )
+                if len(src) >= 3 and len(ref) >= 3:
+                    by_reg[reg].append({"src": src, "ref": ref, "region": reg, "mode": "<dialect>"})
+        for reg in VASHANTOR_REGIONS:
+            splits["vashantor_dialect_test"].extend(by_reg[reg])
+    except Exception as exc:
+        print(f"[sota-bench][Sense] Vashantor loading warning: {exc}", flush=True)
+
+    # 2. aplycaebous/BanglaTLit (official BanglaTLiT_test.csv)
+    try:
+        tlit_dir = Path(
+            snapshot_download(
+                "aplycaebous/BanglaTLit",
+                repo_type="dataset",
+                local_dir=str(work_dir / "tlit"),
+            )
+        )
+        test_csv = tlit_dir / "BanglaTLiT_test.csv"
+        if not test_csv.is_file():
+            test_csv = tlit_dir / "BanglaTLit_test.csv"
+        if test_csv.is_file():
+            with test_csv.open(encoding="utf-8", errors="replace") as fh:
+                for row in csv.DictReader(fh):
+                    if len(splits["banglatlit_bn_test"]) >= int(n_sense):
+                        break
+                    src = " ".join(str(row.get("text_english") or row.get("text_banglish") or "").split())
+                    ref = normalize_bn_nfc(str(row.get("text_bengali") or row.get("bengali") or ""))
+                    if len(src) >= 3 and len(ref) >= 3:
+                        splits["banglatlit_bn_test"].append({"src": src, "ref": ref, "region": "", "mode": "<bn>"})
+    except Exception as exc:
+        print(f"[sota-bench][Sense] BanglaTLit loading warning: {exc}", flush=True)
+
+    print(
+        "[sota-bench][Sense] Loaded splits: " + ", ".join(f"{k}={len(v)}" for k, v in splits.items()),
+        flush=True,
+    )
+    return splits
+
+
+def _build_published_banglat5_vashantor_record(
+    sense_disk_mb: float,
+    sense_per_region: Mapping[str, Mapping[str, Any]],
+    *,
+    bootstrap_resamples: int,
+    seed: int,
+) -> dict[str, Any]:
+    """Compare live Shobdo Sense against published BanglaT5 (247M) 5-region Vashantor reference (zero download)."""
+    pub_regions = PUBLISHED_BANGLAT5_REF["per_region"]
+    pub_disk_mb = float(PUBLISHED_BANGLAT5_REF["size_mb"])
+    sense_cer_vec: list[float] = []
+    pub_cer_vec: list[float] = []
+    sense_wer_vec: list[float] = []
+    pub_wer_vec: list[float] = []
+    per_region_cmp: dict[str, Any] = {}
+    for reg in VASHANTOR_REGIONS:
+        pr = pub_regions[reg]
+        sr = sense_per_region.get(reg)
+        if sr and sr.get("cer_pct") is not None and sr.get("wer_pct") is not None:
+            s_c = float(sr["cer_pct"])
+            s_w = float(sr["wer_pct"])
+            p_c = float(pr["cer_pct"])
+            p_w = float(pr["wer_pct"])
+            sense_cer_vec.append(s_c)
+            pub_cer_vec.append(p_c)
+            sense_wer_vec.append(s_w)
+            pub_wer_vec.append(p_w)
+            per_region_cmp[reg] = {
+                "shobdo_sense_cer_pct": round(s_c, 2),
+                "published_banglat5_cer_pct": round(p_c, 2),
+                "delta_cer_sense_minus_banglat5_pp": round(s_c - p_c, 2),
+                "shobdo_sense_wer_pct": round(s_w, 2),
+                "published_banglat5_wer_pct": round(p_w, 2),
+                "delta_wer_sense_minus_banglat5_pp": round(s_w - p_w, 2),
+            }
+    paired_5reg: dict[str, Any] = {}
+    if len(sense_cer_vec) >= 2:
+        paired_5reg["cer"] = {
+            **paired_bootstrap_ci(sense_cer_vec, pub_cer_vec, n_resamples=bootstrap_resamples, seed=seed),
+            "direction": "shobdo_minus_baseline_negative_is_better",
+            "n_resamples": int(bootstrap_resamples),
+            "unit": "vashantor_region",
+        }
+        paired_5reg["wer"] = {
+            **paired_bootstrap_ci(sense_wer_vec, pub_wer_vec, n_resamples=bootstrap_resamples, seed=seed + 101),
+            "direction": "shobdo_minus_baseline_negative_is_better",
+            "n_resamples": int(bootstrap_resamples),
+            "unit": "vashantor_region",
+        }
+    return {
+        "model_id": "banglat5_247m_published",
+        "source_id": PUBLISHED_BANGLAT5_REF["source"],
+        "status": "published_reference",
+        "blocked_from_download": True,
+        "provenance_policy": (
+            "csebuetnlp/banglat5 is blocked in data/provenance_registry.json and never downloaded "
+            "or distilled; numbers cite verified published Vashantor 5-region benchmarks only."
+        ),
+        "n_regions": len(per_region_cmp),
+        "cer_pct": round(float(PUBLISHED_BANGLAT5_REF["mean_cer_pct"]), 2),
+        "wer_pct": round(float(PUBLISHED_BANGLAT5_REF["mean_wer_pct"]), 2),
+        "bleu": round(float(PUBLISHED_BANGLAT5_REF["mean_bleu"]), 2),
+        "disk_mb": pub_disk_mb,
+        "param_millions": round(float(PUBLISHED_BANGLAT5_REF["params"]) / 1e6, 2),
+        "num_modes": int(PUBLISHED_BANGLAT5_REF["num_modes"]),
+        "size_ratio_vs_shobdo": round(pub_disk_mb / max(float(sense_disk_mb), 1e-6), 2),
+        "license": "published_reference_only",
+        "per_region": per_region_cmp,
+        "paired_5region_vs_shobdo_sense": paired_5reg if paired_5reg else None,
+    }
+
+
+def run_task_5_sense_pareto(
+    models_dir: Path,
+    work_dir: Path,
+    *,
+    n_sense: int = DEFAULT_N_SENSE,
+    cpu_timing_n: int = DEFAULT_CPU_TIMING_N,
+    bootstrap_resamples: int = DEFAULT_BOOTSTRAP_RESAMPLES,
+    seed: int = DEFAULT_SEED,
+) -> dict[str, Any]:
+    """Run Task 5 Sense head-to-head: live Shobdo Sense v2 INT8 (48.13 MB) vs clean-room
+    Apache-2.0 `google/flan-t5-small` (live) & published BanglaT5 (247M, reference-only)."""
+    from shobdo import SenseONNX
+
+    sense_meta = load_shipped_sense_meta(models_dir)
+    sense_disk_mb = float(sense_meta["disk_mb"])
+    enc_p = models_dir / str(sense_meta["encoder_file"])
+    dec_p = models_dir / str(sense_meta["decoder_file"])
+    if not enc_p.is_file() or not dec_p.is_file():
+        raise FileNotFoundError(f"Missing Shobdo Sense ONNX artifacts in {models_dir}")
+
+    splits = _load_sense_splits(work_dir, n_sense=n_sense)
+
+    print(
+        f"[sota-bench][Task 5] Evaluating Shobdo Sense {sense_meta['revision']} INT8 ({sense_disk_mb} MB) on 1T CPU...",
+        flush=True,
+    )
+    sense_eng = SenseONNX(models_dir, threads=1)
+    sense_rss_mb = get_current_rss_mb()
+
+    split_reports: dict[str, dict[str, Any]] = {}
+    anchor_cache: dict[str, dict[str, Any]] = {}
+
+    for sp_name, items in splits.items():
+        if not items:
+            continue
+        refs = [it["ref"] for it in items]
+        hyps: list[str] = []
+        pred_regions: list[str | None] = []
+        wall_ms_tot = 0.0
+        for it in items:
+            t0 = time.perf_counter()
+            raw_out = sense_eng.run(it["src"], mode=it["mode"], max_new_tokens=96, beam_size=1)
+            wall_ms_tot += (time.perf_counter() - t0) * 1000.0
+            if it["mode"] == "<dialect>":
+                preg, clean_h = _strip_sense_dialect_output(raw_out)
+                pred_regions.append(preg)
+                hyps.append(clean_h)
+            else:
+                pred_regions.append(None)
+                hyps.append(normalize_bn_nfc(raw_out))
+            sense_rss_mb = max(sense_rss_mb, get_current_rss_mb())
+
+        n = len(items)
+        ms_per_sent = round(wall_ms_tot / max(n, 1), 2)
+        sc = score_text_predictions(refs, hyps, mode="ocr")
+
+        per_region: dict[str, Any] = {}
+        region_id_acc_pct: float | None = None
+        if sp_name == "vashantor_dialect_test":
+            reg_hits = 0
+            for reg in VASHANTOR_REGIONS:
+                idxs = [i for i, it in enumerate(items) if it["region"] == reg]
+                if not idxs:
+                    continue
+                r_sc = score_text_predictions([refs[i] for i in idxs], [hyps[i] for i in idxs], mode="ocr")
+                hits_r = sum(1 for i in idxs if (pred_regions[i] or "").lower() == reg.lower())
+                reg_hits += hits_r
+                per_region[reg] = {
+                    "n": len(idxs),
+                    "cer_pct": r_sc["cer_pct"],
+                    "wer_pct": r_sc["wer_pct"],
+                    "exact_pct": r_sc["exact_pct"],
+                    "region_id_acc_pct": round(100.0 * hits_r / max(len(idxs), 1), 2),
+                }
+            region_id_acc_pct = round(100.0 * reg_hits / max(n, 1), 2)
+
+        sense_rec = {
+            "model_id": "shobdo_sense_v2_int8",
+            "model_revision": sense_meta["revision"],
+            "display_name": sense_meta["display_label"],
+            "source_id": f"{sense_meta['encoder_file']} + {sense_meta['decoder_file']}",
+            "status": "ok",
+            "n": n,
+            "cer_pct": sc["cer_pct"],
+            "wer_pct": sc["wer_pct"],
+            "exact_pct": sc["exact_pct"],
+            "cpu_1t_ms_per_sent": ms_per_sent,
+            "cpu_1t_timing_n": n,
+            "disk_mb": sense_disk_mb,
+            "peak_rss_mb": round(sense_rss_mb, 2),
+            "param_millions": float(sense_meta["param_millions"]),
+            "num_modes": 10,
+            "license": "Apache-2.0",
+            **({"region_id_acc_pct": region_id_acc_pct, "per_region": per_region} if per_region else {}),
+            **compute_pareto_efficiency(
+                shobdo_disk_mb=sense_disk_mb,
+                shobdo_speed_metric=ms_per_sent,
+                shobdo_err_pct=sc["cer_pct"],
+                baseline_disk_mb=sense_disk_mb,
+                baseline_speed_metric=ms_per_sent,
+                baseline_err_pct=sc["cer_pct"],
+                is_anchor=True,
+            ),
+            "paired_vs_shobdo_sense": None,
+            "examples": [{"src": it["src"], "ref": r, "hyp": h} for it, r, h in zip(items[:3], refs[:3], hyps[:3])],
+        }
+        anchor_cache[sp_name] = {
+            "score": sc,
+            "refs": refs,
+            "disk_mb": sense_disk_mb,
+            "cpu_1t_ms_per_sent": ms_per_sent,
+            "cer_pct": sc["cer_pct"],
+            "per_region": per_region,
+        }
+        split_reports[sp_name] = {
+            "n": n,
+            "anchor_model": "shobdo_sense_v2_int8",
+            "models": {"shobdo_sense_v2_int8": sense_rec},
+        }
+        print(
+            f"[sota-bench][Task 5] {sp_name} Shobdo Sense {sense_meta['revision']}: "
+            f"CER={sc['cer_pct']}% WER={sc['wer_pct']}% ms/sent={ms_per_sent}",
+            flush=True,
+        )
+
+    del sense_eng
+    gc.collect()
+
+    # 2. Live clean-room Apache-2.0 Seq2Seq baseline: google/flan-t5-small (registered clean-room!)
+    flan_id = "google/flan-t5-small"
+    print(f"[sota-bench][Task 5] Evaluating clean-room Apache-2.0 baseline {flan_id}...", flush=True)
+    try:
+        import torch
+        from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
+
+        tok = AutoTokenizer.from_pretrained(flan_id)
+        flan_model = AutoModelForSeq2SeqLM.from_pretrained(flan_id).eval()
+        flan_disk_mb = measure_hf_cache_disk_mb(flan_id, 308.0)
+        flan_params_m = measure_torch_param_millions(flan_model, 77.0)
+        use_cuda = bool(torch.cuda.is_available())
+        acc_dev = torch.device("cuda" if use_cuda else "cpu")
+        flan_model.to(acc_dev)
+
+        for sp_idx, (sp_name, items) in enumerate(splits.items()):
+            if not items or sp_name not in split_reports:
+                continue
+            prompts = [
+                (
+                    f"Normalize this Bengali dialect sentence to standard Bengali: {it['src']}"
+                    if it["mode"] == "<dialect>"
+                    else f"Transliterate this Banglish text into Bengali script: {it['src']}"
+                )
+                for it in items
+            ]
+            hyps: list[str] = []
+            with torch.inference_mode():
+                for i in range(0, len(prompts), 8 if use_cuda else 1):
+                    batch = prompts[i : i + (8 if use_cuda else 1)]
+                    enc = tok(batch, return_tensors="pt", padding=True, truncation=True, max_length=256).to(acc_dev)
+                    gen_ids = flan_model.generate(**enc, max_new_tokens=96)
+                    hyps.extend(normalize_bn_nfc(s) for s in tok.batch_decode(gen_ids, skip_special_tokens=True))
+
+            # Genuine 1-thread CPU timing
+            prev_t = torch.get_num_threads()
+            t_n = min(len(prompts), max(1, int(cpu_timing_n)))
+            wall_ms_tot = 0.0
+            flan_rss = get_current_rss_mb()
+            try:
+                torch.set_num_threads(1)
+                flan_model.to("cpu")
+                with torch.inference_mode():
+                    w_enc = tok([prompts[0]], return_tensors="pt", truncation=True, max_length=256)
+                    _ = flan_model.generate(**w_enc, max_new_tokens=64)
+                    for p_txt in prompts[:t_n]:
+                        enc = tok([p_txt], return_tensors="pt", truncation=True, max_length=256)
+                        t0 = time.perf_counter()
+                        _ = flan_model.generate(**enc, max_new_tokens=64)
+                        wall_ms_tot += (time.perf_counter() - t0) * 1000.0
+                        flan_rss = max(flan_rss, get_current_rss_mb())
+            finally:
+                torch.set_num_threads(prev_t)
+                if use_cuda:
+                    flan_model.to(acc_dev)
+
+            ms_per_sent = round(wall_ms_tot / max(t_n, 1), 2)
+            refs = anchor_cache[sp_name]["refs"]
+            sc = score_text_predictions(refs, hyps, mode="ocr")
+            anc = anchor_cache[sp_name]
+            split_reports[sp_name]["models"]["flan_t5_small_cleanroom"] = {
+                "model_id": "flan_t5_small_cleanroom",
+                "source_id": flan_id,
+                "status": "ok",
+                "n": len(items),
+                "cer_pct": sc["cer_pct"],
+                "wer_pct": sc["wer_pct"],
+                "exact_pct": sc["exact_pct"],
+                "cpu_1t_ms_per_sent": ms_per_sent,
+                "cpu_1t_timing_n": t_n,
+                "disk_mb": flan_disk_mb,
+                "peak_rss_mb": round(flan_rss, 2),
+                "param_millions": flan_params_m,
+                "num_modes": 1,
+                "license": "Apache-2.0",
+                "accuracy_device": "cuda" if use_cuda else "cpu",
+                **compute_pareto_efficiency(
+                    shobdo_disk_mb=anc["disk_mb"],
+                    shobdo_speed_metric=anc["cpu_1t_ms_per_sent"],
+                    shobdo_err_pct=anc["cer_pct"],
+                    baseline_disk_mb=flan_disk_mb,
+                    baseline_speed_metric=ms_per_sent,
+                    baseline_err_pct=sc["cer_pct"],
+                ),
+                "paired_vs_shobdo_sense": compute_paired_comparison(
+                    anc["score"],
+                    sc,
+                    metrics=("cer", "wer"),
+                    n_resamples=bootstrap_resamples,
+                    seed=seed + 911 + sp_idx * 37,
+                ),
+                "examples": [{"src": it["src"], "ref": r, "hyp": h} for it, r, h in zip(items[:3], refs[:3], hyps[:3])],
+            }
+        del flan_model, tok
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except Exception as exc:
+        print(f"[sota-bench][Task 5] flan_t5_small_cleanroom warning: {exc}", flush=True)
+        for sp_name in split_reports:
+            split_reports[sp_name]["models"]["flan_t5_small_cleanroom"] = {
+                "model_id": "flan_t5_small_cleanroom",
+                "source_id": flan_id,
+                "status": "error",
+                "error": str(exc),
+                "license": "Apache-2.0",
+            }
+
+    # 3. Published BanglaT5 (247M, ~1000 MB) reference-only comparison on Vashantor 5-region split
+    published_bt5_cmp: dict[str, Any] | None = None
+    if "vashantor_dialect_test" in anchor_cache:
+        published_bt5_cmp = _build_published_banglat5_vashantor_record(
+            sense_disk_mb,
+            anchor_cache["vashantor_dialect_test"]["per_region"],
+            bootstrap_resamples=bootstrap_resamples,
+            seed=seed + 977,
+        )
+        split_reports["vashantor_dialect_test"]["published_banglat5_reference"] = published_bt5_cmp
+
+    for sp_name, rep in split_reports.items():
+        rep["pareto_frontier"] = compute_split_pareto_frontier(
+            rep["models"], speed_key="cpu_1t_ms_per_sent", error_key="cer_pct"
+        )
+
+    return {
+        "task_name": "sense_head_to_head_pareto",
+        "anchor_model": "shobdo_sense_v2_int8",
+        "sense_revision": sense_meta["revision"],
+        "sense_disk_mb": sense_disk_mb,
+        "cleanroom_live_baseline": flan_id,
+        "provenance_note": (
+            "csebuetnlp/banglat5 is strictly blocked in data/provenance_registry.json and never "
+            "downloaded or distilled; head-to-head combines live clean-room Apache-2.0 "
+            "google/flan-t5-small with verified published BanglaT5 (247M, 1000 MB) Vashantor figures."
+        ),
+        "published_banglat5_reference": published_bt5_cmp,
+        "splits": split_reports,
+    }
+
+
+# ---------------------------------------------------------------------------
 # Pure-Stdlib Dry-Run Mode (Zero Network / GPU / Torch / ONNXRuntime / NumPy)
 # ---------------------------------------------------------------------------
 
@@ -2496,6 +3305,10 @@ def run_dry_run_benchmark(
     seed: int = DEFAULT_SEED,
     bootstrap_resamples: int = DEFAULT_BOOTSTRAP_RESAMPLES,
     provenance_report: dict[str, Any],
+    ear_lm_path: Path | None = None,
+    ear_lm_weight: float = DEFAULT_EAR_KN3_LM_WEIGHT,
+    ear_word_bonus: float = DEFAULT_EAR_KN3_WORD_BONUS,
+    ear_char_backoff_weight: float = DEFAULT_EAR_KN3_CHAR_BACKOFF_WEIGHT,
 ) -> dict[str, Any]:
     """Exercise all math, SNR noise injection, scoring, bootstrap CIs, and Pareto paths in pure Python stdlib."""
     rng = random.Random(int(seed))
@@ -2504,21 +3317,38 @@ def run_dry_run_benchmark(
     rss_now = get_current_rss_mb()
 
     ear_disk_mb = measure_local_onnx_mb(models_dir / "shobdo-ear-fc22-int8.onnx", 23.31)
-    det_p = models_dir / "shobdo-read-det-int8.onnx"
-    rec_p = models_dir / "shobdo-read-rec-int8.onnx"
-    read_disk_mb = (
-        round((det_p.stat().st_size + rec_p.stat().st_size) / 1e6, 2)
-        if det_p.is_file() and rec_p.is_file()
-        else 6.19
-    )
+    read_meta = load_shipped_read_meta(models_dir)
+    read_rev = str(read_meta["revision"])
+    read_disk_mb = float(read_meta["disk_mb"])
+    sense_meta = load_shipped_sense_meta(models_dir)
+    sense_disk_mb = float(sense_meta["disk_mb"])
     voice_pro_mb = measure_local_onnx_mb(models_dir / "shobdo-voice-v2-pro-int8.onnx", 9.95)
     voice_lite_mb = measure_local_onnx_mb(models_dir / "shobdo-voice-v2-lite-int8.onnx", 9.13)
 
     tasks_out: dict[str, Any] = {}
 
-    # Task 1 dry-run
+    # Task 1 dry-run (exercises real load_ear_lm + rescore_ctc_nbest_with_kn_lm in pure Python!)
     if "asr" in tasks:
+        from shobdo.ear import load_ear_lm
+        from shobdo.kn_lm import ModifiedKneserNeyLM
+
+        kn3_path = resolve_ear_kn3_lm_path(models_dir, ear_lm_path)
+        if kn3_path is not None:
+            dry_kn3_lm = load_ear_lm(kn3_path)
+            kn3_gzip_bytes = int(kn3_path.stat().st_size)
+            kn3_disk_mb = round(kn3_gzip_bytes / 1e6, 2)
+            kn3_artifact_name = kn3_path.name
+            kn3_loaded_from_disk = True
+        else:
+            dry_kn3_lm = ModifiedKneserNeyLM.from_texts(list(_DRY_RUN_SENTENCES) * 4)
+            kn3_gzip_bytes = len(dry_kn3_lm.to_gzip_bytes())
+            kn3_disk_mb = round(kn3_gzip_bytes / 1e6, 2)
+            kn3_artifact_name = DEFAULT_EAR_KN3_LM_FILENAME
+            kn3_loaded_from_disk = False
+        kn3_schema_v = int((getattr(dry_kn3_lm, "meta", None) or {}).get("schema_version", 2))
+
         asr_splits_out: dict[str, Any] = {}
+        kn3_split_summary: dict[str, dict[str, Any]] = {}
         err_rates = {
             "shobdo_ear_v14_beam8": 0.14,
             "shobdo_ear_v14_greedy": 0.18,
@@ -2592,18 +3422,115 @@ def run_dry_run_benchmark(
                     ),
                     "examples": [{"ref": r, "hyp": h} for r, h in zip(refs[:2], hyps_map[mk][:2])],
                 }
+
+            # Exercise real KN3 LM rescoring on deterministic N-best pairs (isolated RNG preserves legacy determinism)
+            nbest_synth = [
+                [(b_hyp, -1.20), (ref_txt, -1.26)]
+                for b_hyp, ref_txt in zip(hyps_map["shobdo_ear_v14_beam8"], refs)
+            ]
+            kn3_hyps, _ = rescore_ear_nbest_hypotheses(
+                nbest_synth,
+                dry_kn3_lm,
+                lm_weight=ear_lm_weight,
+                word_bonus=ear_word_bonus,
+                char_backoff_weight=ear_char_backoff_weight,
+            )
+            kn3_sc = score_text_predictions(refs, kn3_hyps, mode="asr")
+            kn3_rtf = 0.0315
+            kn3_total_disk_mb = round(ear_disk_mb + kn3_disk_mb, 2)
+            kn3_dcer = round(kn3_sc["cer_pct"] - anc_sc["cer_pct"], 2)
+            kn3_dwer = round(kn3_sc["wer_pct"] - anc_sc["wer_pct"], 2)
+            kn3_paired = compute_paired_comparison(
+                kn3_sc,
+                anc_sc,
+                metrics=("cer", "wer"),
+                n_resamples=bootstrap_resamples,
+                seed=seed + 503 + sp_idx * 47,
+            )
+            kn3_rec = {
+                "model_id": "shobdo_ear_v14_beam8_kn3_lm",
+                "display_name": "Shobdo Ear v1.4 INT8 (Beam-8 + KN3 LM, 320ms Streaming)",
+                "source_id": f"shobdo-ear-fc22-int8.onnx + {kn3_artifact_name}",
+                "lm_artifact": kn3_artifact_name,
+                "lm_schema_version": kn3_schema_v,
+                "lm_gzip_bytes": kn3_gzip_bytes,
+                "lm_disk_mb": kn3_disk_mb,
+                "lm_weight": float(ear_lm_weight),
+                "word_bonus": float(ear_word_bonus),
+                "char_backoff_weight": float(ear_char_backoff_weight),
+                "status": "dry_run_synthetic",
+                "n": n_dry,
+                "cer_pct": kn3_sc["cer_pct"],
+                "wer_pct": kn3_sc["wer_pct"],
+                "exact_pct": kn3_sc["exact_pct"],
+                "delta_cer_vs_beam8_pp": kn3_dcer,
+                "delta_wer_vs_beam8_pp": kn3_dwer,
+                "cpu_1t_rtf": kn3_rtf,
+                "rescore_ms_per_utt": 0.85,
+                "cpu_1t_ms_per_utt": round(kn3_rtf * 3200.0, 2),
+                "cpu_1t_timing_n": n_dry,
+                "streaming_chunk_ms": 8.66,
+                "disk_mb": kn3_total_disk_mb,
+                "peak_rss_mb": rss_now,
+                "param_millions": 20.56,
+                "license": "Apache-2.0",
+                "is_streaming": True,
+                "accuracy_device": "dry_run_stdlib",
+                **compute_pareto_efficiency(
+                    shobdo_disk_mb=ear_disk_mb,
+                    shobdo_speed_metric=anc_rtf,
+                    shobdo_err_pct=anc_sc["cer_pct"],
+                    baseline_disk_mb=kn3_total_disk_mb,
+                    baseline_speed_metric=kn3_rtf,
+                    baseline_err_pct=kn3_sc["cer_pct"],
+                ),
+                "paired_vs_shobdo_beam8": kn3_paired,
+                "examples": [
+                    {"ref": r, "beam8": b, "kn3_lm": h}
+                    for r, b, h in zip(refs[:2], hyps_map["shobdo_ear_v14_beam8"][:2], kn3_hyps[:2])
+                ],
+            }
+            kn3_split_summary[sp_name] = {
+                "beam8_cer_pct": anc_sc["cer_pct"],
+                "beam8_wer_pct": anc_sc["wer_pct"],
+                "kn3_cer_pct": kn3_sc["cer_pct"],
+                "kn3_wer_pct": kn3_sc["wer_pct"],
+                "delta_cer_pp": kn3_dcer,
+                "delta_wer_pp": kn3_dwer,
+                "rescore_ms_per_utt": 0.85,
+                "p_value_cer": kn3_paired["cer"]["p_value"],
+                "p_value_wer": kn3_paired["wer"]["p_value"],
+            }
             asr_splits_out[sp_name] = {
                 "n": n_dry,
                 "total_audio_s": round(n_dry * 3.2, 2),
                 "anchor_model": "shobdo_ear_v14_beam8",
                 "models": models_dict,
+                "ear_kn3_lm": kn3_rec,
                 "pareto_frontier": compute_split_pareto_frontier(
                     models_dict, speed_key="cpu_1t_rtf", error_key="cer_pct"
+                ),
+                "pareto_frontier_with_kn3_lm": compute_split_pareto_frontier(
+                    {**models_dict, "shobdo_ear_v14_beam8_kn3_lm": kn3_rec},
+                    speed_key="cpu_1t_rtf",
+                    error_key="cer_pct",
                 ),
             }
         tasks_out["asr"] = {
             "task_name": "asr_head_to_head_pareto",
             "anchor_model": "shobdo_ear_v14_beam8",
+            "ear_kn3_lm": {
+                "lm_artifact": kn3_artifact_name,
+                "loaded": kn3_loaded_from_disk,
+                "lm_schema_version": kn3_schema_v,
+                "lm_disk_mb": kn3_disk_mb,
+                "lm_gzip_bytes": kn3_gzip_bytes,
+                "lm_weight": float(ear_lm_weight),
+                "word_bonus": float(ear_word_bonus),
+                "char_backoff_weight": float(ear_char_backoff_weight),
+                "skip_reason": None,
+                "per_split": kn3_split_summary,
+            },
             "splits": asr_splits_out,
         }
 
@@ -2689,6 +3616,19 @@ def run_dry_run_benchmark(
                 ms_line = ocr_ms[mk]
                 models_dict[mk] = {
                     "model_id": mk,
+                    **(
+                        {
+                            "model_revision": read_rev,
+                            "experiment_id": read_meta.get("experiment_id"),
+                            "preset": read_meta.get("preset"),
+                            "display_name": read_meta["display_label"],
+                            "source_id": f"{read_meta['det_file']} + {read_meta['rec_file']}",
+                            "det_file": read_meta["det_file"],
+                            "rec_file": read_meta["rec_file"],
+                        }
+                        if is_anc
+                        else {}
+                    ),
                     "status": "dry_run_synthetic",
                     "n": n_dry,
                     "cer_pct": sc["cer_pct"],
@@ -2699,7 +3639,7 @@ def run_dry_run_benchmark(
                     "cpu_1t_timing_n": n_dry,
                     "disk_mb": disk,
                     "peak_rss_mb": rss_now,
-                    "param_millions": spec["default_param_millions"],
+                    "param_millions": float(read_meta["param_millions"]) if is_anc else spec["default_param_millions"],
                     "license": spec["license"],
                     **compute_pareto_efficiency(
                         shobdo_disk_mb=read_disk_mb,
@@ -2723,6 +3663,7 @@ def run_dry_run_benchmark(
             ocr_splits_out[sp_name] = {
                 "n": n_dry,
                 "anchor_model": "shobdo_read_v21_int8",
+                "read_revision": read_rev,
                 "models": models_dict,
                 "pareto_frontier": compute_split_pareto_frontier(
                     models_dict, speed_key="cpu_1t_ms_per_line", error_key="cer_pct"
@@ -2731,6 +3672,10 @@ def run_dry_run_benchmark(
         tasks_out["ocr"] = {
             "task_name": "ocr_head_to_head_pareto",
             "anchor_model": "shobdo_read_v21_int8",
+            "read_revision": read_rev,
+            "read_experiment_id": read_meta.get("experiment_id"),
+            "read_preset": read_meta.get("preset"),
+            "read_meta_path": read_meta.get("meta_path"),
             "splits": ocr_splits_out,
         }
 
@@ -2804,6 +3749,117 @@ def run_dry_run_benchmark(
             ),
         }
 
+    # Task 5 dry-run (optional --include-sense-banglat5; isolated RNG preserves legacy determinism)
+    if "sense" in tasks:
+        sense_rng = random.Random(int(seed) + 9991)
+        sense_splits_out: dict[str, Any] = {}
+        sense_err = {"shobdo_sense_v2_int8": 0.11, "flan_t5_small_cleanroom": 0.52}
+        sense_ms = {"shobdo_sense_v2_int8": 92.4, "flan_t5_small_cleanroom": 310.0}
+        sense_disk = {"shobdo_sense_v2_int8": sense_disk_mb, "flan_t5_small_cleanroom": 308.0}
+        published_bt5_dry: dict[str, Any] | None = None
+
+        for sp_idx, sp_name in enumerate(SENSE_SPLITS):
+            sc_map = {}
+            hyps_map = {}
+            for mk in ("shobdo_sense_v2_int8", "flan_t5_small_cleanroom"):
+                hyps = [_dry_perturb_bn(r, sense_rng, sense_err[mk]) for r in refs]
+                hyps_map[mk] = hyps
+                sc_map[mk] = score_text_predictions(refs, hyps, mode="ocr")
+            anc_sc = sc_map["shobdo_sense_v2_int8"]
+            per_region_dry: dict[str, Any] = {}
+            if sp_name == "vashantor_dialect_test":
+                for r_idx, reg in enumerate(VASHANTOR_REGIONS):
+                    r_hyps = [_dry_perturb_bn(r, sense_rng, 0.08 + 0.03 * r_idx) for r in refs]
+                    r_sc = score_text_predictions(refs, r_hyps, mode="ocr")
+                    per_region_dry[reg] = {
+                        "n": n_dry,
+                        "cer_pct": r_sc["cer_pct"],
+                        "wer_pct": r_sc["wer_pct"],
+                        "exact_pct": r_sc["exact_pct"],
+                        "region_id_acc_pct": 92.5,
+                    }
+                published_bt5_dry = _build_published_banglat5_vashantor_record(
+                    sense_disk_mb,
+                    per_region_dry,
+                    bootstrap_resamples=bootstrap_resamples,
+                    seed=seed + 977,
+                )
+
+            models_dict = {}
+            for m_idx, mk in enumerate(("shobdo_sense_v2_int8", "flan_t5_small_cleanroom")):
+                is_anc = (mk == "shobdo_sense_v2_int8")
+                sc = sc_map[mk]
+                disk = sense_disk[mk]
+                ms_sent = sense_ms[mk]
+                models_dict[mk] = {
+                    "model_id": mk,
+                    "source_id": (
+                        f"{sense_meta['encoder_file']} + {sense_meta['decoder_file']}"
+                        if is_anc
+                        else "google/flan-t5-small"
+                    ),
+                    **({"model_revision": sense_meta["revision"], "display_name": sense_meta["display_label"]} if is_anc else {}),
+                    "status": "dry_run_synthetic",
+                    "n": n_dry,
+                    "cer_pct": sc["cer_pct"],
+                    "wer_pct": sc["wer_pct"],
+                    "exact_pct": sc["exact_pct"],
+                    "cpu_1t_ms_per_sent": ms_sent,
+                    "cpu_1t_timing_n": n_dry,
+                    "disk_mb": disk,
+                    "peak_rss_mb": rss_now,
+                    "param_millions": float(sense_meta["param_millions"]) if is_anc else 77.0,
+                    "num_modes": 10 if is_anc else 1,
+                    "license": "Apache-2.0",
+                    "accuracy_device": "dry_run_stdlib",
+                    **({"region_id_acc_pct": 92.5, "per_region": per_region_dry} if (is_anc and per_region_dry) else {}),
+                    **compute_pareto_efficiency(
+                        shobdo_disk_mb=sense_disk_mb,
+                        shobdo_speed_metric=sense_ms["shobdo_sense_v2_int8"],
+                        shobdo_err_pct=anc_sc["cer_pct"],
+                        baseline_disk_mb=disk,
+                        baseline_speed_metric=ms_sent,
+                        baseline_err_pct=sc["cer_pct"],
+                        is_anchor=is_anc,
+                    ),
+                    "paired_vs_shobdo_sense": None
+                    if is_anc
+                    else compute_paired_comparison(
+                        anc_sc,
+                        sc,
+                        metrics=("cer", "wer"),
+                        n_resamples=bootstrap_resamples,
+                        seed=seed + 911 + sp_idx * 37 + m_idx * 11,
+                    ),
+                    "examples": [{"src": r, "ref": r, "hyp": h} for r, h in zip(refs[:2], hyps_map[mk][:2])],
+                }
+            sp_entry: dict[str, Any] = {
+                "n": n_dry,
+                "anchor_model": "shobdo_sense_v2_int8",
+                "models": models_dict,
+                "pareto_frontier": compute_split_pareto_frontier(
+                    models_dict, speed_key="cpu_1t_ms_per_sent", error_key="cer_pct"
+                ),
+            }
+            if sp_name == "vashantor_dialect_test" and published_bt5_dry is not None:
+                sp_entry["published_banglat5_reference"] = published_bt5_dry
+            sense_splits_out[sp_name] = sp_entry
+
+        tasks_out["sense"] = {
+            "task_name": "sense_head_to_head_pareto",
+            "anchor_model": "shobdo_sense_v2_int8",
+            "sense_revision": sense_meta["revision"],
+            "sense_disk_mb": sense_disk_mb,
+            "cleanroom_live_baseline": "google/flan-t5-small",
+            "provenance_note": (
+                "csebuetnlp/banglat5 is strictly blocked in data/provenance_registry.json and never "
+                "downloaded or distilled; head-to-head combines live clean-room Apache-2.0 "
+                "google/flan-t5-small with verified published BanglaT5 (247M, 1000 MB) Vashantor figures."
+            ),
+            "published_banglat5_reference": published_bt5_dry,
+            "splits": sense_splits_out,
+        }
+
     return build_sota_payload(
         dry_run=True,
         seed=seed,
@@ -2843,13 +3899,22 @@ def _summarize_payload(tasks_payload: Mapping[str, Any]) -> dict[str, Any]:
     summary: dict[str, Any] = {}
     if "asr" in tasks_payload:
         asr_dom: dict[str, list[str]] = {}
+        kn3_deltas: dict[str, dict[str, Any]] = {}
         for sp, rep in (tasks_payload["asr"].get("splits") or {}).items():
             asr_dom[sp] = [
                 mk
                 for mk, rec in (rep.get("models") or {}).items()
                 if rec.get("pareto_dominated_by_shobdo") is True
             ]
+            kn3_r = rep.get("ear_kn3_lm")
+            if isinstance(kn3_r, Mapping) and kn3_r.get("status") in ("ok", "dry_run_synthetic"):
+                kn3_deltas[sp] = {
+                    "delta_cer_vs_beam8_pp": kn3_r.get("delta_cer_vs_beam8_pp"),
+                    "delta_wer_vs_beam8_pp": kn3_r.get("delta_wer_vs_beam8_pp"),
+                }
         summary["asr_models_pareto_dominated_by_shobdo"] = asr_dom
+        if kn3_deltas:
+            summary["asr_ear_kn3_lm_delta_vs_beam8"] = kn3_deltas
     if "ocr" in tasks_payload:
         ocr_dom: dict[str, list[str]] = {}
         for sp, rep in (tasks_payload["ocr"].get("splits") or {}).items():
@@ -2859,6 +3924,8 @@ def _summarize_payload(tasks_payload: Mapping[str, Any]) -> dict[str, Any]:
                 if rec.get("pareto_dominated_by_shobdo") is True
             ]
         summary["ocr_models_pareto_dominated_by_shobdo"] = ocr_dom
+        if tasks_payload["ocr"].get("read_revision"):
+            summary["ocr_read_revision"] = tasks_payload["ocr"]["read_revision"]
     if "tts" in tasks_payload:
         summary["tts_models_pareto_dominated_by_shobdo"] = [
             mk
@@ -2870,6 +3937,18 @@ def _summarize_payload(tasks_payload: Mapping[str, Any]) -> dict[str, Any]:
             mk: rec.get("cer_degradation_clean_to_0db_pp")
             for mk, rec in (tasks_payload["snr"].get("models") or {}).items()
         }
+    if "sense" in tasks_payload:
+        sense_dom: dict[str, list[str]] = {}
+        for sp, rep in (tasks_payload["sense"].get("splits") or {}).items():
+            sense_dom[sp] = [
+                mk
+                for mk, rec in (rep.get("models") or {}).items()
+                if rec.get("pareto_dominated_by_shobdo") is True
+            ]
+        summary["sense_models_pareto_dominated_by_shobdo"] = sense_dom
+        pub_bt5 = tasks_payload["sense"].get("published_banglat5_reference")
+        if isinstance(pub_bt5, Mapping):
+            summary["sense_size_ratio_vs_banglat5_247m"] = pub_bt5.get("size_ratio_vs_shobdo")
     return summary
 
 
@@ -2989,6 +4068,23 @@ def validate_sota_baselines_payload(payload: Mapping[str, Any]) -> list[str]:
                             errors.append(f"asr.{sp}.{mk} missing field {fk!r}")
                     if mk != "shobdo_ear_v14_beam8":
                         _validate_paired_block(rec.get("paired_vs_shobdo_beam8"), f"asr.{sp}.{mk}.paired", errors)
+                kn3_rec = rep.get("ear_kn3_lm")
+                if isinstance(kn3_rec, Mapping) and kn3_rec.get("status") not in ("skipped", "error"):
+                    for fk in (
+                        "n",
+                        "cer_pct",
+                        "wer_pct",
+                        "exact_pct",
+                        "delta_cer_vs_beam8_pp",
+                        "delta_wer_vs_beam8_pp",
+                        "cpu_1t_rtf",
+                        "cpu_1t_ms_per_utt",
+                        "disk_mb",
+                        "lm_artifact",
+                    ):
+                        if fk not in kn3_rec:
+                            errors.append(f"asr.{sp}.ear_kn3_lm missing field {fk!r}")
+                    _validate_paired_block(kn3_rec.get("paired_vs_shobdo_beam8"), f"asr.{sp}.ear_kn3_lm.paired", errors)
 
     if "snr" in req_tasks:
         snr = tasks.get("snr")
@@ -3060,6 +4156,32 @@ def validate_sota_baselines_payload(payload: Mapping[str, Any]) -> list[str]:
                 if mk != "shobdo_voice_v2_pro_int8":
                     _validate_paired_block(rec.get("paired_vs_shobdo_pro"), f"tts.{mk}.paired", errors)
 
+    if "sense" in req_tasks:
+        sense = tasks.get("sense")
+        if not isinstance(sense, Mapping) or not isinstance(sense.get("splits"), Mapping):
+            errors.append("tasks.sense missing splits mapping")
+        else:
+            for sp, rep in sense["splits"].items():
+                models = rep.get("models") or {}
+                for mk, rec in models.items():
+                    if rec.get("status") in ("skipped", "error", "published_reference"):
+                        continue
+                    for fk in (
+                        "n",
+                        "cer_pct",
+                        "wer_pct",
+                        "cpu_1t_ms_per_sent",
+                        "disk_mb",
+                        "peak_rss_mb",
+                        "size_ratio_vs_shobdo",
+                        "cpu_speedup_vs_shobdo",
+                        "pareto_dominated_by_shobdo",
+                    ):
+                        if fk not in rec:
+                            errors.append(f"sense.{sp}.{mk} missing field {fk!r}")
+                    if mk != "shobdo_sense_v2_int8":
+                        _validate_paired_block(rec.get("paired_vs_shobdo_sense"), f"sense.{sp}.{mk}.paired", errors)
+
     return errors
 
 
@@ -3068,16 +4190,35 @@ def validate_sota_baselines_payload(payload: Mapping[str, Any]) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
+def _resolve_dry_run_out_dir(out_dir: Path) -> Path:
+    """Create out_dir, falling back cleanly to a temp dir only when default Colab path is unwritable."""
+    try:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        return out_dir
+    except PermissionError:
+        if out_dir == DEFAULT_OUT_DIR:
+            fallback = Path(tempfile.gettempdir()) / "shobdo_sota_baselines_dry_run"
+            fallback.mkdir(parents=True, exist_ok=True)
+            return fallback
+        raise
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--models-dir", type=Path, default=DEFAULT_MODELS_DIR, help="Directory holding shipped Shobdo ONNX models (default: web/models)")
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR, help="Output directory for sota_baselines_v1.json (default: /content/shobdo/out)")
     parser.add_argument("--work-dir", type=Path, default=DEFAULT_WORK_DIR, help="Working directory for cached datasets and temp files")
-    parser.add_argument("--tasks", type=str, default="asr,snr,ocr,tts", help="Comma-separated tasks to execute: asr,snr,ocr,tts")
+    parser.add_argument("--tasks", type=str, default="asr,snr,ocr,tts", help="Comma-separated tasks to execute: asr,snr,ocr,tts[,sense]")
     parser.add_argument("--n-asr", type=int, default=DEFAULT_N_ASR, help="Utterances per ASR split (SUBAK.KO, IndicTTS, FLEURS-bn)")
     parser.add_argument("--n-snr", type=int, default=DEFAULT_N_SNR, help="SUBAK.KO test utterances for SNR noise sweep")
     parser.add_argument("--n-ocr", type=int, default=DEFAULT_N_OCR, help="Line images per OCR split (printed, wild, BN-HTRd)")
     parser.add_argument("--n-tts", type=int, default=DEFAULT_N_TTS, help="Matched Bengali test sentences for TTS Pareto eval")
+    parser.add_argument("--n-sense", type=int, default=DEFAULT_N_SENSE, help="Matched sentences per Sense split when --include-sense-banglat5 is set")
+    parser.add_argument("--ear-lm-path", type=Path, default=None, help="Optional explicit path to shobdo-ear-kn3-lm.json.gz (default: <models-dir>/shobdo-ear-kn3-lm.json.gz)")
+    parser.add_argument("--ear-lm-weight", type=float, default=DEFAULT_EAR_KN3_LM_WEIGHT, help="KN3 LM weight for Ear Beam-8 N-best rescoring (default: 0.20)")
+    parser.add_argument("--ear-word-bonus", type=float, default=DEFAULT_EAR_KN3_WORD_BONUS, help="KN3 LM word bonus for Ear Beam-8 N-best rescoring (default: 0.15)")
+    parser.add_argument("--ear-char-backoff-weight", type=float, default=DEFAULT_EAR_KN3_CHAR_BACKOFF_WEIGHT, help="KN3 Char-4gram OOV backoff weight (default: 0.70)")
+    parser.add_argument("--include-sense-banglat5", action="store_true", help="Include Task 5 live Shobdo Sense v2 INT8 (48.13 MB) vs clean-room Apache-2.0 google/flan-t5-small + published BanglaT5 (247M) reference")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED, help="Deterministic RNG seed")
     parser.add_argument("--cpu-timing-n", type=int, default=DEFAULT_CPU_TIMING_N, help="Matched clips for 1T CPU RTF timing on heavy Transformer models")
     parser.add_argument("--cpu-timing-cap-s", type=float, default=DEFAULT_CPU_TIMING_CAP_S, help="Max 1T CPU timing seconds per heavy model/split (>=3 clips always timed)")
@@ -3090,11 +4231,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     t0 = time.time()
     tasks = parse_tasks_arg(args.tasks)
+    if args.include_sense_banglat5 and "sense" not in tasks:
+        tasks.append("sense")
+    include_sense = "sense" in tasks
     models_dir = resolve_models_dir(args.models_dir)
-    args.out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir = _resolve_dry_run_out_dir(args.out_dir) if args.dry_run else args.out_dir
+    if not args.dry_run:
+        out_dir.mkdir(parents=True, exist_ok=True)
 
     # Always verify clean-room & eval_only provenance first (fail-closed)
-    provenance_report = verify_sota_provenance()
+    provenance_report = verify_sota_provenance(include_sense=include_sense)
 
     if args.dry_run:
         payload = run_dry_run_benchmark(
@@ -3103,12 +4249,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             seed=args.seed,
             bootstrap_resamples=args.bootstrap_resamples,
             provenance_report=provenance_report,
+            ear_lm_path=args.ear_lm_path,
+            ear_lm_weight=args.ear_lm_weight,
+            ear_word_bonus=args.ear_word_bonus,
+            ear_char_backoff_weight=args.ear_char_backoff_weight,
         )
         payload["elapsed_s"] = round(time.time() - t0, 3)
         errs = validate_sota_baselines_payload(payload)
         if errs:
             raise RuntimeError(f"Dry-run schema validation failed: {errs}")
-        out_path = write_strict_json(args.out_dir / "sota_baselines_v1.json", payload)
+        out_path = write_strict_json(out_dir / "sota_baselines_v1.json", payload)
         print(
             f"[sota-bench] DRY-RUN OK in {payload['elapsed_s']}s | tasks={tasks} | "
             f"provenance_verified={provenance_report['verified_count']} | wrote {out_path}",
@@ -3135,6 +4285,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             cpu_timing_cap_s=args.cpu_timing_cap_s,
             bootstrap_resamples=args.bootstrap_resamples,
             seed=args.seed,
+            ear_lm_path=args.ear_lm_path,
+            ear_lm_weight=args.ear_lm_weight,
+            ear_word_bonus=args.ear_word_bonus,
+            ear_char_backoff_weight=args.ear_char_backoff_weight,
         )
         tasks_payload["asr"] = t1_out
 
@@ -3171,6 +4325,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             seed=args.seed,
         )
 
+    if "sense" in tasks:
+        tasks_payload["sense"] = run_task_5_sense_pareto(
+            models_dir,
+            args.work_dir,
+            n_sense=args.n_sense,
+            cpu_timing_n=args.cpu_timing_n,
+            bootstrap_resamples=args.bootstrap_resamples,
+            seed=args.seed,
+        )
+
     payload = build_sota_payload(
         dry_run=False,
         seed=args.seed,
@@ -3185,7 +4349,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if errs:
         raise RuntimeError(f"sota_baselines_v1.json schema validation failed: {errs}")
 
-    out_path = write_strict_json(args.out_dir / "sota_baselines_v1.json", payload)
+    out_path = write_strict_json(out_dir / "sota_baselines_v1.json", payload)
     print(f"[sota-bench] LIVE BENCHMARK DONE in {payload['elapsed_s']}s | wrote {out_path}", flush=True)
     return 0
 
