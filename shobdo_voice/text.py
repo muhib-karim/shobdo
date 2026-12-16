@@ -230,7 +230,10 @@ def normalize_bangla(text: str) -> str:
         text = text.replace("||", "॥")
     if _ZWJ in text or _ZWNJ in text:
         text = text.replace(_RY_SEQ, "\uE000").replace(_ZWJ, "").replace(_ZWNJ, "").replace("\uE000", _RY_SEQ)
-    return " ".join(_QUOTE_RE.sub("", _NUM_RE.sub(_expand_num_match, text)).split())
+    out = _NUM_RE.sub(_expand_num_match, text)
+    if _NUKTA in out:
+        out = _compose_nukta(out)
+    return " ".join(_QUOTE_RE.sub("", out).split())
 
 
 def _segment_aksharas(word: str) -> tuple[list[tuple], list[str]]:
@@ -431,16 +434,16 @@ def _analyze_stem(
                 is_v2 and is_last and not is_first and cons == ("\u09df",) and vsign is None and not hasanta_end
                 and prev_u is not None and prev_u[0] == "C" and prev_u[2] == "\u09c0"
             )
-            if len(cons) == 1:
+            if not is_phon:
+                for c in cons:
+                    phones.extend(_CONS_EMIT[c])
+            elif len(cons) == 1:
                 if is_phon and cons[0] == "\u09df" and (vsign is not None or is_iya_final) and phones and phones[-1] in vset:
                     if trace is not None:
                         trace.append({"unit": raw, "rule": "intervocalic_y_hiatus", "detail": "silent intervocalic orthographic য় glide"})
                 else:
                     loan_s = is_v2 and cons[0] == "স" and loan_word and (is_last or is_first or next_u is None)
                     phones.extend(_emit_single_cons(cons[0], schema, loan_s))
-            elif not is_phon:
-                for c in cons:
-                    phones.extend(_CONS_EMIT[c])
             elif ry_special:
                 phones.extend(("r", "y"))
                 force_ae = vsign in (None, "\u09be")

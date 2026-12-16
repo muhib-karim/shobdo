@@ -261,9 +261,10 @@ function segmentAksharas(word) {
     if (ch === VISARGA) { units.push({ kind: "H", consonants: [], vowelSign: null, hasantaEnd: true, nasal: false, rySpecial: false, raw: ch }); i++; continue; }
     if (ch === CHANDRABINDU) { if (units.length) units[units.length - 1].nasal = true; i++; continue; }
     if (ch === ZWJ || ch === ZWNJ || ch === NUKTA || ch === "\u09f7" || ch === "\u09fa") { i++; continue; }
-    unknown.push(ch);
-    units.push({ kind: "U", consonants: [], vowelSign: null, hasantaEnd: false, nasal: false, rySpecial: false, raw: ch });
-    i++;
+    const cp = String.fromCodePoint(word.codePointAt(i));
+    unknown.push(cp);
+    units.push({ kind: "U", consonants: [], vowelSign: null, hasantaEnd: false, nasal: false, rySpecial: false, raw: cp });
+    i += cp.length;
   }
   return { units, unknown };
 }
