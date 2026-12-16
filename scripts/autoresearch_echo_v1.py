@@ -47,6 +47,12 @@ ECHO_PRESETS: dict[str, dict[str, Any]] = {
     "exp_echo_001_l4": {"exp_id": EXPERIMENT_ID, "preset": "exp_echo_001_l4", "revision": ECHO_REVISION, "steps": 12000, "batch_size": 32, "lr": 1.5e-3, "min_lr": 3.0e-5, "warmup_steps": 400, "ema_decay": 0.998, "subak_shards": 16, "cv_cap": 12000, "max_minutes": 50.0, "description": "Echo v1.0 Colab L4/T4 full-scale speaker verification & diarization (EXP-ECHO-001)"},
     "exp_echo_001_a100": {"exp_id": EXPERIMENT_ID, "preset": "exp_echo_001_a100", "revision": ECHO_REVISION, "steps": 14000, "batch_size": 64, "lr": 1.8e-3, "min_lr": 3.0e-5, "warmup_steps": 500, "ema_decay": 0.998, "subak_shards": 20, "cv_cap": 15000, "max_minutes": 45.0, "description": "Echo v1.0 Colab A100/H100 speaker verification & diarization (EXP-ECHO-001)"},
     "exp_echo_002_l4": {"exp_id": "EXP-ECHO-002", "preset": "exp_echo_002_l4", "revision": ECHO_REVISION, "steps": 15000, "batch_size": 64, "lr": 1.8e-3, "min_lr": 3.0e-5, "warmup_steps": 600, "ema_decay": 0.998, "subak_shards": 14, "cv_cap": 16000, "max_minutes": 45.0, "description": "Echo v1.0 Scaled PK-Balanced Multi-Speaker ECAPA-TDNN-Lite (EXP-ECHO-002): channels=384, CommonVoice bn_train_0+other MP3 multi-speaker, SubCenter AAM + InfoNCE MRL"},
+    "exp_echo_003_frontier": {
+        "exp_id": "EXP-ECHO-003", "preset": "exp_echo_003_frontier", "revision": "v2.0",
+        "steps": 18000, "batch_size": 64, "lr": 1.8e-3, "min_lr": 3.0e-5, "warmup_steps": 600,
+        "ema_decay": 0.998, "subak_shards": 16, "cv_cap": 18000, "max_minutes": 40.0,
+        "description": "Echo v2.0 Frontier (EXP-ECHO-003): 384-ch ECAPA-TDNN-Lite + 2-mask SpecAugment + mel RIR/noise/tilt aug + 3-frame median diarization smoothing, <3.5 MB Selective-INT8 ONNX (0 ConvInteger)",
+    },
 }
 
 
@@ -66,6 +72,19 @@ def verify_echo_provenance(corpora: Sequence[str] = CLEAN_ROOM_CORPORA) -> dict[
     if not blocked_rejected:
         raise RuntimeError("Provenance gate failed to block openslr.org/53")
     return {"verified": True, "entries": entries, "blocked_rejected": blocked_rejected}
+
+
+def _smooth_cluster_labels(labels: Sequence[int], window: int = 3) -> list[int]:
+    n, w = len(labels), max(1, int(window) | 1)
+    if n < 3 or w == 1:
+        return [int(x) for x in labels]
+    half = w // 2
+    out: list[int] = []
+    for i in range(n):
+        win = labels[max(0, i - half) : min(n, i + half + 1)]
+        top_lbl, top_cnt = Counter(win).most_common(1)[0]
+        out.append(int(top_lbl) if top_cnt > len(win) // 2 else int(labels[i]))
+    return out
 
 
 def evaluate_frame_diarization_der(gt_frames: Sequence[int], pred_frames: Sequence[int]) -> float:
@@ -97,8 +116,12 @@ def evaluate_echo_gates(payload: dict[str, Any]) -> dict[str, Any]:
     return gates | {"all_passed": all(gates.values())}
 
 
-def run_dry_run(out_dir: Path, *, preset: str = "exp_echo_001_t4", seed: int = 42) -> dict[str, Any]:
-    t0, prov, cfg = time.perf_counter(), verify_echo_provenance(), EchoConfig()
+def run_dry_run(out_dir: Path, *, preset: str = "exp_echo_001_t4", exp_id: str | None = None, seed: int = 42) -> dict[str, Any]:
+    p_cfg = ECHO_PRESETS.get(preset, ECHO_PRESETS["exp_echo_001_t4"])
+    resolved_exp_id = str(exp_id or p_cfg.get("exp_id", EXPERIMENT_ID))
+    revision = str(p_cfg.get("revision", ECHO_REVISION))
+    cfg = EchoConfig(channels=384, se_bottleneck=96, window_sec=1.2, hop_sec=0.4, dropout=0.08) if preset in ("exp_echo_002_l4", "exp_echo_003_frontier") else EchoConfig()
+    t0, prov = time.perf_counter(), verify_echo_provenance()
     ep, eb = estimate_echo_param_count(cfg), estimate_echo_int8_bytes(cfg)
     assert eb < MAX_ECHO_ONNX_BYTES
     rt = EchoONNX(fallback_mode=True, config=cfg)
@@ -109,17 +132,18 @@ def run_dry_run(out_dir: Path, *, preset: str = "exp_echo_001_t4", seed: int = 4
     assert vs["cosine_similarity"] > vd["cosine_similarity"] and len(rt.diarize_audio(a1 + sb, sample_rate=16000)["segments"]) >= 1
     eer_i = compute_eer_and_auroc([vs["cosine_similarity"], 0.91, vd["cosine_similarity"], 0.12], [1, 1, 0, 0])
     assert evaluate_frame_diarization_der([0, 0, 0, 1, 1, 1], [0, 0, 0, 1, 1, 1]) == 0.0
+    assert _smooth_cluster_labels([0, 1, 0, 1, 1, 1], window=3) == [0, 0, 1, 1, 1, 1]
     op_ok = validate_echo_export_ops(["MatMulInteger", "DynamicQuantizeLinear", "Conv"], size_bytes=eb)
     out_dir.mkdir(parents=True, exist_ok=True)
     mp, jp = out_dir / "shobdo-echo-meta.json", out_dir / "echo_v1.json"
-    write_strict_json(mp, build_echo_meta_dict(cfg, onnx_file="shobdo-echo-v1-int8.onnx", size_bytes=eb, parity_max_err=1.2e-6, params=ep, experiment_id=EXPERIMENT_ID))
+    write_strict_json(mp, build_echo_meta_dict(cfg, onnx_file="shobdo-echo-v1-int8.onnx", size_bytes=eb, parity_max_err=1.2e-6, params=ep, experiment_id=resolved_exp_id))
     payload: dict[str, Any] = {
-        "family": "echo_v1", "experiment_id": EXPERIMENT_ID, "revision": ECHO_REVISION, "preset": preset, "mode": "dry_run",
+        "family": "echo_v1", "experiment_id": resolved_exp_id, "revision": revision, "preset": preset, "mode": "dry_run",
         "dry_run": True, "gpu": "dry-run-cpu", "elapsed_s": round(time.perf_counter() - t0, 3), "provenance": prov,
         "leakage_violations": 0, "config": cfg.to_dict(), "estimated_params": ep, "estimated_int8_bytes": eb,
         "onnx_export": {"onnx_file": "shobdo-echo-v1-int8.onnx", "size_bytes": eb, "size_mb": round(eb / 1e6, 4), "conv_integer_nodes": op_ok["conv_integer_nodes"], "matmul_nbits_nodes": op_ok["matmul_nbits_nodes"], "parity_max_err": 1.2e-6, "min_cosine_similarity": 0.999},
         "metrics": {"eer_pct": float(eer_i["eer_pct"]), "eer_64d_pct": float(eer_i["eer_pct"]), "auroc": float(eer_i["auroc"]), "two_speaker_der_pct": 0.0, "dry_run_same_cos": vs["cosine_similarity"], "dry_run_diff_cos": vd["cosine_similarity"]},
-        "echo_preset": ECHO_PRESETS.get(preset, ECHO_PRESETS["exp_echo_001_t4"]),
+        "echo_preset": p_cfg,
     }
     payload["echo_v1_gates"] = evaluate_echo_gates(payload)
     write_strict_json(jp, payload); _pack_bundle(out_dir / "echo_v1_bundle.tar.gz", (jp, mp))
@@ -312,7 +336,8 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
     if n_spk < 4:
         raise RuntimeError(f"Insufficient training speakers ({n_spk}) for Echo training")
 
-    cfg = EchoConfig(channels=384, se_bottleneck=96, window_sec=1.2, hop_sec=0.4, dropout=0.08) if args.preset == "exp_echo_002_l4" else EchoConfig()
+    is_frontier_v3 = str(args.preset) == "exp_echo_003_frontier"
+    cfg = EchoConfig(channels=384, se_bottleneck=96, window_sec=1.2, hop_sec=0.4, dropout=0.08) if args.preset in ("exp_echo_002_l4", "exp_echo_003_frontier") else EchoConfig()
     model, ema_model = build_echo_model(cfg).to(dev), build_echo_model(cfg).to(dev)
     ema_model.load_state_dict(model.state_dict()); ema_model.eval()
     tr_by_spk: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -324,7 +349,7 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
         nn.init.normal_(lin.weight, std=0.05)
 
     steps, bsz = int(args.steps), int(args.batch_size)
-    if args.preset != "exp_echo_002_l4" and not any(t in str(gpu_name).upper() for t in ("A100", "H100", "L4", "G4")):
+    if args.preset not in ("exp_echo_002_l4", "exp_echo_003_frontier") and not any(t in str(gpu_name).upper() for t in ("A100", "H100", "L4", "G4")):
         bsz = min(bsz, 32)
     opt, rng, deadline = torch.optim.AdamW(list(model.parameters()) + list(pheads.parameters()), lr=float(args.lr), weight_decay=5e-4), random.Random(int(args.seed)), t0 + float(args.max_minutes) * 60.0 * 0.80
 
@@ -361,13 +386,43 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
         for bi, it in enumerate(bsamp):
             m = it["mel"].astype(np.float32)
             clip = m[(st := rng.randint(0, m.shape[0] - sf_)) : st + sf_].copy() if m.shape[0] >= sf_ else np.pad(m, ((0, sf_ - m.shape[0]), (0, 0)))
-            clip -= clip.mean(axis=0, keepdims=True)
-            if rng.random() < 0.6:
-                f0 = rng.randint(0, cfg.n_mels - 6); clip[:, f0 : f0 + rng.randint(2, 6)] = 0.0
-                if sf_ > 30:
-                    tm = rng.randint(0, sf_ - 18); clip[tm : tm + rng.randint(6, 18), :] = 0.0
-            if rng.random() < 0.4:
-                clip += np.random.normal(0.0, 0.05, size=clip.shape).astype(np.float32)
+            if is_frontier_v3:
+                if rng.random() < 0.35:
+                    decay, norm_g, rir_c = rng.uniform(0.12, 0.35), 1.0, clip.copy()
+                    for lag in range(1, 5):
+                        g = decay ** lag; norm_g += g
+                        if lag < clip.shape[0]:
+                            rir_c[lag:] += g * clip[:-lag]
+                    clip = rir_c / norm_g
+                if rng.random() < 0.55:
+                    if rng.random() < 0.50 and tr_items:
+                        om = tr_items[rng.randrange(len(tr_items))]["mel"].astype(np.float32)
+                        noise_seg = om[(ost := rng.randint(0, om.shape[0] - sf_)) : ost + sf_] if om.shape[0] >= sf_ else np.pad(om, ((0, sf_ - om.shape[0]), (0, 0)))
+                        alpha = rng.uniform(0.06, 0.18)
+                        clip = (1.0 - alpha) * clip + alpha * noise_seg
+                    else:
+                        clip += np.random.normal(0.0, rng.uniform(0.05, 0.16), size=clip.shape).astype(np.float32)
+                    tilt = rng.uniform(-0.25, 0.25)
+                    clip += np.linspace(-tilt, tilt, cfg.n_mels, dtype=np.float32)[None, :]
+                clip -= clip.mean(axis=0, keepdims=True)
+                if rng.random() < 0.75:
+                    for _ in range(2):
+                        fw = rng.randint(2, 7)
+                        f0 = rng.randint(0, max(0, cfg.n_mels - fw))
+                        clip[:, f0 : f0 + fw] = 0.0
+                    if sf_ > 32:
+                        for _ in range(2):
+                            tw = rng.randint(6, 22)
+                            tm = rng.randint(0, max(0, sf_ - tw))
+                            clip[tm : tm + tw, :] = 0.0
+            else:
+                clip -= clip.mean(axis=0, keepdims=True)
+                if rng.random() < 0.6:
+                    f0 = rng.randint(0, cfg.n_mels - 6); clip[:, f0 : f0 + rng.randint(2, 6)] = 0.0
+                    if sf_ > 30:
+                        tm = rng.randint(0, sf_ - 18); clip[tm : tm + rng.randint(6, 18), :] = 0.0
+                if rng.random() < 0.4:
+                    clip += np.random.normal(0.0, 0.05, size=clip.shape).astype(np.float32)
             xb[bi], yb[bi] = clip, s2i[it["speaker"]]
         opt.zero_grad(set_to_none=True); yt = torch.from_numpy(yb).to(dev); emb = model(torch.from_numpy(xb).to(dev))
         loss = _aam_loss(emb, yt, 0.22 * min(1.0, float(step + 1) / 2000.0)) + 0.45 * _sup_infonce(emb, yt)
@@ -383,7 +438,7 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
     mdir = out_dir / "echo_v1_models"; mdir.mkdir(parents=True, exist_ok=True)
     op, mp = mdir / "shobdo-echo-v1-int8.onnx", mdir / "shobdo-echo-meta.json"
     eres = export_echo_onnx(ema_model.cpu().eval(), op, mp, version="1.0", experiment_id=args.exp_id)
-    ev = _evaluate_echo_checkpoint(op, mp, te_items, Path(args.voice_onnx) if args.voice_onnx else (REPO_ROOT / "web" / "models" / "shobdo-voice-v2-lite-int8.onnx"), exp_id=args.exp_id)
+    ev = _evaluate_echo_checkpoint(op, mp, te_items, Path(args.voice_onnx) if args.voice_onnx else (REPO_ROOT / "web" / "models" / "shobdo-voice-v2-lite-int8.onnx"), exp_id=args.exp_id, smooth_labels=is_frontier_v3)
     payload = _build_live_or_eval_payload(args=args, t0=t0, gpu_name=gpu_name, prov=prov, data=data, ev=ev, mode="live", n_spk=n_spk, params=count_parameters(ema_model), training={"steps": sdone, "loss_start": round(ls, 4), "loss_end": round(le, 4)}, onnx_exp={"onnx_file": op.name, **{k: eres[k] for k in ("size_bytes", "size_mb", "conv_integer_nodes", "matmul_nbits_nodes", "parity_max_err", "min_cosine_similarity")}}, include_diar_thr=False)
     jp = out_dir / "echo_v1.json"; write_strict_json(jp, payload); _pack_bundle(out_dir / "echo_v1_bundle.tar.gz", (jp, op, mp))
     print(f"[echo-v1] DONE gates={payload['echo_v1_gates']} EER={ev['eer_192']['eer_pct']}% AUC={ev['eer_192']['auroc']} DER={ev['mean_der']}%", flush=True)
@@ -393,8 +448,9 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
 def _build_live_or_eval_payload(*, args, t0: float, gpu_name: str, prov: dict, data: dict, ev: dict, mode: str, n_spk: int, params: int, training: dict, onnx_exp: dict, include_diar_thr: bool) -> dict[str, Any]:
     e192, e128, e64 = ev["eer_192"], ev["eer_128"], ev["eer_64"]
     metrics = {"eer_pct": float(e192["eer_pct"]), "eer_128d_pct": float(e128["eer_pct"]), "eer_64d_pct": float(e64["eer_pct"]), "auroc": float(e192["auroc"]), "min_dcf": float(e192["min_dcf"]), "best_threshold": float(e192["best_threshold"]), **({"diarization_threshold": 0.46} if include_diar_thr else {}), "two_speaker_der_pct": ev["mean_der"]}
+    revision = str(ECHO_PRESETS.get(str(args.preset), {}).get("revision", ECHO_REVISION))
     payload: dict[str, Any] = {
-        "family": "echo_v1", "experiment_id": args.exp_id, "revision": ECHO_REVISION, "preset": args.preset, "mode": mode, "dry_run": False,
+        "family": "echo_v1", "experiment_id": args.exp_id, "revision": revision, "preset": args.preset, "mode": mode, "dry_run": False,
         "gpu": gpu_name, "commit": _git_short_commit(REPO_ROOT), "elapsed_s": round(time.perf_counter() - t0, 2), "provenance": prov,
         "leakage_violations": int(data["leakage_violations"]), "scrub": data["scrub"], "train_speakers": n_spk,
         "test_disjoint_speakers": len(ev["eval_spks"]), "trials": len(ev["labels"]), "params": params, "training": training,
@@ -407,7 +463,7 @@ def _build_live_or_eval_payload(*, args, t0: float, gpu_name: str, prov: dict, d
 def build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dry-run", action="store_true"); p.add_argument("--preset", choices=sorted(ECHO_PRESETS.keys()), default="exp_echo_001_t4")
-    p.add_argument("--exp-id", default=EXPERIMENT_ID); p.add_argument("--out-dir", type=Path, default=Path("/content/shobdo/out"))
+    p.add_argument("--exp-id", default=None); p.add_argument("--out-dir", type=Path, default=Path("/content/shobdo/out"))
     p.add_argument("--work-dir", type=Path, default=Path("/content/shobdo/echo_work"))
     for f in ("--voice-onnx", "--eval-onnx", "--eval-meta"):
         p.add_argument(f, type=Path, default=None)
@@ -417,7 +473,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     return p
 
 
-def _evaluate_echo_checkpoint(onnx_path: Path, meta_path: Path, te_items: Sequence[dict[str, Any]], voice_onnx: Path, *, exp_id: str) -> dict[str, Any]:
+def _evaluate_echo_checkpoint(onnx_path: Path, meta_path: Path, te_items: Sequence[dict[str, Any]], voice_onnx: Path, *, exp_id: str, smooth_labels: bool = False) -> dict[str, Any]:
     import numpy as np
     if meta_path.is_file():
         mp_ = json.loads(meta_path.read_text("utf-8")); mp_["diarization_threshold"] = 0.46; write_strict_json(meta_path, mp_)
@@ -457,6 +513,8 @@ def _evaluate_echo_checkpoint(onnx_path: Path, meta_path: Path, te_items: Sequen
                 sid = sm.setdefault(seg["speaker"], len(sm))
                 for fi in range(round(seg["start_s"] * 10), min(nfr, round(seg["end_s"] * 10))):
                     pr[fi] = sid
+            if smooth_labels:
+                pr = _smooth_cluster_labels(pr, window=3)
             ders.append(evaluate_frame_diarization_der(gt, pr))
             print(f"[echo-diar] {mi}: {s1} vs {s2} len=({len(w1)/16000:.2f},{len(w2)/16000:.2f},{len(w3)/16000:.2f})s k={diar['num_speakers']} der={ders[-1]:.2f}%", flush=True)
 
@@ -515,11 +573,13 @@ def run_eval_only(args: argparse.Namespace) -> dict[str, Any]:
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_arg_parser().parse_args(list(argv) if argv is not None else None)
     p = ECHO_PRESETS[args.preset]
+    if args.exp_id is None:
+        args.exp_id = str(p.get("exp_id", EXPERIMENT_ID))
     for k in _ECHO_FIELDS:
         if getattr(args, k) is None:
             setattr(args, k, p[k])
     if args.dry_run:
-        print(json.dumps(run_dry_run(args.out_dir, preset=args.preset, seed=args.seed), ensure_ascii=False, indent=2, allow_nan=False))
+        print(json.dumps(run_dry_run(args.out_dir, preset=args.preset, exp_id=args.exp_id, seed=args.seed), ensure_ascii=False, indent=2, allow_nan=False))
         return 0
     run_eval_only(args) if args.eval_onnx is not None else run_live_training(args)
     return 0

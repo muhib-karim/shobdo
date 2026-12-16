@@ -228,6 +228,58 @@ def _build_bench_v2_summary(bench_v2: dict[str, Any]) -> dict[str, Any]:
     return summary
 
 
+def _build_vibe_v1_summary(vibe: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(vibe, dict) or not vibe:
+        return {}
+    ox, m, bm = vibe.get("onnx_export") or {}, vibe.get("metrics") or {}, vibe.get("bnsentmix_heldout_metrics") or {}
+    boot = m.get("paired_bootstrap") or {}
+    summary = {
+        "experiment_id": str(vibe.get("experiment_id") or "EXP-VIBE-001"),
+        "revision": str(vibe.get("revision") or "v1.0"),
+        "dry_run": bool(vibe.get("dry_run", True)),
+        "size_mb": _num(ox.get("size_mb"), 4),
+        "params": int(vibe.get("params") or ox.get("params") or 0),
+        "sentiment_macro_f1": _num(m.get("sentiment_macro_f1"), 4),
+        "bnsentmix_sentiment_f1": _num(bm.get("sentiment_macro_f1"), 4),
+        "emotion_macro_f1": _num(m.get("emotion_macro_f1"), 4),
+        "register_accuracy": _num(m.get("register_accuracy"), 4),
+        "urgency_auroc": _num(m.get("urgency_auroc"), 4),
+        "cpu_1t_ms": _num(m.get("cpu_1t_ms", m.get("cpu_1t_ms_per_sample")), 3),
+        "parity_max_err": _num(vibe.get("parity_max_err", ox.get("parity_max_err"))),
+        "bootstrap_p_value": _num(boot.get("p_value"), 4),
+        "all_gates_passed": bool((vibe.get("vibe_v1_gates") or {}).get("all_passed", False)),
+    }
+    _assert_finite(summary, "vibe_v1_summary")
+    return summary
+
+
+def _build_rank_v1_summary(rank: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(rank, dict) or not rank:
+        return {}
+    ox, ov, tracks = rank.get("onnx_export") or {}, rank.get("heldout_overall") or {}, rank.get("heldout_tracks") or {}
+    boot = rank.get("paired_bootstrap_stage2_vs_stage1") or {}
+    summary = {
+        "experiment_id": str(rank.get("experiment_id") or "EXP-RANK-001"),
+        "revision": str(rank.get("revision") or "v1.0"),
+        "dry_run": bool(rank.get("dry_run", True)),
+        "size_mb": _num(ox.get("size_mb"), 4),
+        "params": int(rank.get("params") or ox.get("params") or 0),
+        "stage1_embed_mrr10": _num(ov.get("stage1_embed_mrr10"), 4),
+        "stage2_rank_mrr10": _num(ov.get("stage2_rank_mrr10"), 4),
+        "mrr10_lift": _num(ov.get("mrr10_lift"), 4),
+        "stage1_r1": _num(ov.get("stage1_r1"), 4),
+        "stage2_r1": _num(ov.get("stage2_r1"), 4),
+        "r1_lift": _num(ov.get("r1_lift"), 4),
+        "ms_per_pair_1t": _num(ov.get("ms_per_pair_1t"), 3),
+        "parity_max_err": _num(rank.get("parity_max_err", ox.get("parity_max_err"))),
+        "bootstrap_p_value": _num(boot.get("p_value"), 4),
+        "n_tracks": len(tracks) if isinstance(tracks, dict) else 0,
+        "all_gates_passed": bool((rank.get("rank_v1_gates") or {}).get("all_passed", False)),
+    }
+    _assert_finite(summary, "rank_v1_summary")
+    return summary
+
+
 def _build_deep_interp_summary(interp_deep: dict[str, Any]) -> dict[str, Any]:
     audit = interp_deep.get("onnx_graph_and_weight_audit")
     if not isinstance(audit, dict) or not audit.get("models"):
@@ -409,12 +461,16 @@ def sync_web_metrics_v2(telemetry: dict[str, Any], repo_root: Path, check_only: 
     interp_deep = _get_source(telemetry, "interp_deep", repo_root, "interp_deep_v1.json")
     ear_lm = _get_source(telemetry, "ear_lm_rescore", repo_root, "ear_lm_rescore_v1.json")
     bench_v2 = _get_source(telemetry, "bench_v2", repo_root, "bench_v2.json")
+    vibe_v1 = _get_source(telemetry, "vibe_v1", repo_root, "vibe_v1.json")
+    rank_v1 = _get_source(telemetry, "rank_v1", repo_root, "rank_v1.json")
     for key, val in {
         "chain_calibration_summary": _build_chain_calibration_summary(chain_cal),
         "redteam_summary": _build_redteam_summary(redteam),
         "statistical_audit_summary": _build_statistical_audit_summary(stat_audit, interp_deep),
         "ear_lm_ablation_summary": _build_ear_lm_ablation_summary(ear_lm),
         "bench_v2_summary": _build_bench_v2_summary(bench_v2),
+        "vibe_v1_summary": _build_vibe_v1_summary(vibe_v1),
+        "rank_v1_summary": _build_rank_v1_summary(rank_v1),
     }.items():
         if val and metrics.get(key) != val:
             metrics[key], changed = val, True

@@ -62,6 +62,8 @@ def load_unified_telemetry(repo_root: Path) -> dict[str, Any]:
         ("distill_v1", "distill_v1.json"),
         ("platonic_alignment_v1", "platonic_alignment_v1.json"),
         ("sota_baselines", "sota_baselines_v1.json"),
+        ("vibe_v1", "vibe_v1.json"),
+        ("rank_v1", "rank_v1.json"),
     ):
         extra = _read_json(tdir / fname)
         if extra:

@@ -5,11 +5,11 @@
   "all_passed": true,
   "categories_total": 14,
   "categories_passed": 14,
-  "cases_total": 145,
-  "cases_passed": 145,
+  "cases_total": 149,
+  "cases_passed": 149,
   "cases_failed": 0,
   "pass_rate_pct": 100.0,
-  "elapsed_ms": 5705.34,
+  "elapsed_ms": 4876.98,
   "advisories_count": 0,
   "advisories": [],
   "categories": {
@@ -23,13 +23,13 @@
       "passed_cases": 9,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 0.72,
+      "elapsed_ms": 0.83,
       "advisories": [],
       "cases": [
         {
           "id": "nfd_rra",
           "attack_class": "nfd_nukta_decomposition",
-          "input_preview": "'বড় গাড়ি'",
+          "input_preview": "'\u09ac\u09a1\u09bc \u0997\u09be\u09a1\u09bc\u09bf'",
           "expected_invariant": "All 4 normalizers NFC + identical phonology",
           "observed": "match=True",
           "passed": true,
@@ -38,7 +38,7 @@
         {
           "id": "nfd_rha",
           "attack_class": "nfd_nukta_decomposition",
-          "input_preview": "'দৃঢ়'",
+          "input_preview": "'\u09a6\u09c3\u09a2\u09bc'",
           "expected_invariant": "All 4 normalizers NFC + identical phonology",
           "observed": "match=True",
           "passed": true,
@@ -47,7 +47,7 @@
         {
           "id": "nfd_yya",
           "attack_class": "nfd_nukta_decomposition",
-          "input_preview": "'মায়া'",
+          "input_preview": "'\u09ae\u09be\u09af\u09bc\u09be'",
           "expected_invariant": "All 4 normalizers NFC + identical phonology",
           "observed": "match=True",
           "passed": true,
@@ -57,16 +57,16 @@
           "id": "zwnj_zwj_flood",
           "attack_class": "zero_width_flood",
           "input_preview": "24*ZWNJ+ZWJ",
-          "expected_invariant": "বাংলাভাষা",
-          "observed": "'বাংলাভাষা'",
+          "expected_invariant": "\u09ac\u09be\u0982\u09b2\u09be\u09ad\u09be\u09b7\u09be",
+          "observed": "'\u09ac\u09be\u0982\u09b2\u09be\u09ad\u09be\u09b7\u09be'",
           "passed": true,
           "advisory": null
         },
         {
           "id": "ya_phala_zwj_preservation",
           "attack_class": "canonical_zwj_preservation",
-          "input_preview": "'র\\u200d্যাব'",
-          "expected_invariant": "Preserved র+ZWJ+্+য",
+          "input_preview": "'\u09b0\\u200d\u09cd\u09af\u09be\u09ac'",
+          "expected_invariant": "Preserved \u09b0+ZWJ+\u09cd+\u09af",
           "observed": "('<bos>', 'r', 'y', 'E', 'b', '<eos>')",
           "passed": true,
           "advisory": null
@@ -74,36 +74,36 @@
         {
           "id": "leading_i_kar",
           "attack_class": "malformed_kar_virama",
-          "input_preview": "'িবাংলা'",
+          "input_preview": "'\u09bf\u09ac\u09be\u0982\u09b2\u09be'",
           "expected_invariant": "Invalid NFC + forced route",
-          "observed": "'িবাংলা'",
+          "observed": "'\u09bf\u09ac\u09be\u0982\u09b2\u09be'",
           "passed": true,
           "advisory": null
         },
         {
           "id": "leading_aa_kar",
           "attack_class": "malformed_kar_virama",
-          "input_preview": "'াঢাকা'",
+          "input_preview": "'\u09be\u09a2\u09be\u0995\u09be'",
           "expected_invariant": "Invalid NFC + forced route",
-          "observed": "'াঢাকা'",
+          "observed": "'\u09be\u09a2\u09be\u0995\u09be'",
           "passed": true,
           "advisory": null
         },
         {
           "id": "leading_hasanta",
           "attack_class": "malformed_kar_virama",
-          "input_preview": "'্কলকাতা'",
+          "input_preview": "'\u09cd\u0995\u09b2\u0995\u09be\u09a4\u09be'",
           "expected_invariant": "Invalid NFC + forced route",
-          "observed": "'্কলকাতা'",
+          "observed": "'\u09cd\u0995\u09b2\u0995\u09be\u09a4\u09be'",
           "passed": true,
           "advisory": null
         },
         {
           "id": "double_hasanta",
           "attack_class": "malformed_kar_virama",
-          "input_preview": "'বা্্ংলা'",
+          "input_preview": "'\u09ac\u09be\u09cd\u09cd\u0982\u09b2\u09be'",
           "expected_invariant": "Invalid NFC + forced route",
-          "observed": "'বা্্ংলা'",
+          "observed": "'\u09ac\u09be\u09cd\u09cd\u0982\u09b2\u09be'",
           "passed": true,
           "advisory": null
         }
@@ -119,13 +119,13 @@
       "passed_cases": 15,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 0.98,
+      "elapsed_ms": 1.31,
       "advisories": [],
       "cases": [
         {
           "id": "conj_kshma",
           "attack_class": "dense_conjunct_3_4_cons",
-          "input_preview": "ক্ষ্ম",
+          "input_preview": "\u0995\u09cd\u09b7\u09cd\u09ae",
           "expected_invariant": "contains /k k h O~/",
           "observed": "('<bos>', 'k', 'k', 'h', 'O~', '<eos>')",
           "passed": true,
@@ -134,7 +134,7 @@
         {
           "id": "conj_ntrya",
           "attack_class": "dense_conjunct_3_4_cons",
-          "input_preview": "ন্ত্র্য",
+          "input_preview": "\u09a8\u09cd\u09a4\u09cd\u09b0\u09cd\u09af",
           "expected_invariant": "contains /n t r/",
           "observed": "('<bos>', 'n', 't', 'r', 'E', '<eos>')",
           "passed": true,
@@ -143,7 +143,7 @@
         {
           "id": "conj_swasthya",
           "attack_class": "dense_conjunct_3_4_cons",
-          "input_preview": "স্বাস্থ্য",
+          "input_preview": "\u09b8\u09cd\u09ac\u09be\u09b8\u09cd\u09a5\u09cd\u09af",
           "expected_invariant": "contains /S a s t h o/",
           "observed": "('<bos>', 'S', 'a', 's', 't', 'h', 'o', '<eos>')",
           "passed": true,
@@ -152,7 +152,7 @@
         {
           "id": "conj_ucchwas",
           "attack_class": "dense_conjunct_3_4_cons",
-          "input_preview": "উচ্ছ্বাস",
+          "input_preview": "\u0989\u099a\u09cd\u099b\u09cd\u09ac\u09be\u09b8",
           "expected_invariant": "contains /u c c h a S/",
           "observed": "('<bos>', 'u', 'c', 'c', 'h', 'a', 'S', '<eos>')",
           "passed": true,
@@ -161,7 +161,7 @@
         {
           "id": "conj_boishishtya",
           "attack_class": "dense_conjunct_3_4_cons",
-          "input_preview": "বৈশিষ্ট্য",
+          "input_preview": "\u09ac\u09c8\u09b6\u09bf\u09b7\u09cd\u099f\u09cd\u09af",
           "expected_invariant": "contains /b oi S i S w o/",
           "observed": "('<bos>', 'b', 'oi', 'S', 'i', 'S', 'w', 'o', '<eos>')",
           "passed": true,
@@ -170,7 +170,7 @@
         {
           "id": "conj_lakshmi",
           "attack_class": "dense_conjunct_3_4_cons",
-          "input_preview": "লক্ষ্মী",
+          "input_preview": "\u09b2\u0995\u09cd\u09b7\u09cd\u09ae\u09c0",
           "expected_invariant": "contains /l o k k h i~/",
           "observed": "('<bos>', 'l', 'o', 'k', 'k', 'h', 'i~', '<eos>')",
           "passed": true,
@@ -179,7 +179,7 @@
         {
           "id": "conj_brahman",
           "attack_class": "dense_conjunct_3_4_cons",
-          "input_preview": "ব্রাহ্মণ",
+          "input_preview": "\u09ac\u09cd\u09b0\u09be\u09b9\u09cd\u09ae\u09a3",
           "expected_invariant": "contains /b r a m m h/",
           "observed": "('<bos>', 'b', 'r', 'a', 'm', 'm', 'h', 'O', 'n', '<eos>')",
           "passed": true,
@@ -188,7 +188,7 @@
         {
           "id": "conj_sattwa",
           "attack_class": "dense_conjunct_3_4_cons",
-          "input_preview": "সত্ত্বা",
+          "input_preview": "\u09b8\u09a4\u09cd\u09a4\u09cd\u09ac\u09be",
           "expected_invariant": "contains /S O t t a/",
           "observed": "('<bos>', 'S', 'O', 't', 't', 'a', '<eos>')",
           "passed": true,
@@ -197,7 +197,7 @@
         {
           "id": "loan_bank",
           "attack_class": "loanword_coda_and_f",
-          "input_preview": "ব্যাংক",
+          "input_preview": "\u09ac\u09cd\u09af\u09be\u0982\u0995",
           "expected_invariant": "0 unk & 'k'",
           "observed": "('<bos>', 'b', 'E', 'N', 'k', '<eos>')",
           "passed": true,
@@ -206,7 +206,7 @@
         {
           "id": "loan_post",
           "attack_class": "loanword_coda_and_f",
-          "input_preview": "পোস্ট",
+          "input_preview": "\u09aa\u09cb\u09b8\u09cd\u099f",
           "expected_invariant": "0 unk & 'w'",
           "observed": "('<bos>', 'p', 'o', 's', 'w', '<eos>')",
           "passed": true,
@@ -215,7 +215,7 @@
         {
           "id": "loan_platform",
           "attack_class": "loanword_coda_and_f",
-          "input_preview": "প্ল্যাটফর্ম",
+          "input_preview": "\u09aa\u09cd\u09b2\u09cd\u09af\u09be\u099f\u09ab\u09b0\u09cd\u09ae",
           "expected_invariant": "0 unk & 'f'",
           "observed": "('<bos>', 'p', 'l', 'E', 'w', 'O', 'f', 'O', 'r', 'm', 'o', '<eos>')",
           "passed": true,
@@ -224,7 +224,7 @@
         {
           "id": "loan_rab",
           "attack_class": "loanword_coda_and_f",
-          "input_preview": "র‍্যাব",
+          "input_preview": "\u09b0\u200d\u09cd\u09af\u09be\u09ac",
           "expected_invariant": "0 unk & 'y'",
           "observed": "('<bos>', 'r', 'y', 'E', 'b', '<eos>')",
           "passed": true,
@@ -233,7 +233,7 @@
         {
           "id": "harmony_oti",
           "attack_class": "schwa_and_vowel_harmony",
-          "input_preview": "অতি",
+          "input_preview": "\u0985\u09a4\u09bf",
           "expected_invariant": "emits /o/",
           "observed": "['<bos>', 'o', 't', 'i', '<eos>']",
           "passed": true,
@@ -242,7 +242,7 @@
         {
           "id": "final_o_choto",
           "attack_class": "schwa_and_vowel_harmony",
-          "input_preview": "ছোট",
+          "input_preview": "\u099b\u09cb\u099f",
           "expected_invariant": "emits /o/",
           "observed": "['<bos>', 'c', 'h', 'o', 'w', 'o', '<eos>']",
           "passed": true,
@@ -251,7 +251,7 @@
         {
           "id": "mono_raise_mon",
           "attack_class": "schwa_and_vowel_harmony",
-          "input_preview": "মন",
+          "input_preview": "\u09ae\u09a8",
           "expected_invariant": "emits /o/",
           "observed": "['<bos>', 'm', 'o', 'n', '<eos>']",
           "passed": true,
@@ -269,24 +269,24 @@
       "passed_cases": 12,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 54.13,
+      "elapsed_ms": 55.62,
       "advisories": [],
       "cases": [
         {
           "id": "crore_max_bn",
           "attack_class": "south_asian_currency",
-          "input_preview": "৳৯৯,৯৯,৯৯,৯৯৯.৯৯",
-          "expected_invariant": "0 digits & ('কোটি', 'লক্ষ', 'টাকা', 'পয়সা')",
-          "observed": "নিরানব্বই কোটি নিরানব্বই লক্ষ নিরানব্বই হাজার নয়শো নিরানব্বই টাকা নিরানব্বই পয়সা",
+          "input_preview": "\u09f3\u09ef\u09ef,\u09ef\u09ef,\u09ef\u09ef,\u09ef\u09ef\u09ef.\u09ef\u09ef",
+          "expected_invariant": "0 digits & ('\u0995\u09cb\u099f\u09bf', '\u09b2\u0995\u09cd\u09b7', '\u099f\u09be\u0995\u09be', '\u09aa\u09df\u09b8\u09be')",
+          "observed": "\u09a8\u09bf\u09b0\u09be\u09a8\u09ac\u09cd\u09ac\u0987 \u0995\u09cb\u099f\u09bf \u09a8\u09bf\u09b0\u09be\u09a8\u09ac\u09cd\u09ac\u0987 \u09b2\u0995\u09cd\u09b7 \u09a8\u09bf\u09b0\u09be\u09a8\u09ac\u09cd\u09ac\u0987 \u09b9\u09be\u099c\u09be\u09b0 \u09a8\u09df\u09b6\u09cb \u09a8\u09bf\u09b0\u09be\u09a8\u09ac\u09cd\u09ac\u0987 \u099f\u09be\u0995\u09be \u09a8\u09bf\u09b0\u09be\u09a8\u09ac\u09cd\u09ac\u0987 \u09aa\u09df\u09b8\u09be",
           "passed": true,
           "advisory": null
         },
         {
           "id": "lakh_mixed_ascii",
           "attack_class": "south_asian_currency",
-          "input_preview": "৳1,25,000.50",
-          "expected_invariant": "0 digits & ('লক্ষ', 'হাজার', 'টাকা', 'পয়সা')",
-          "observed": "এক লক্ষ পঁচিশ হাজার টাকা পঞ্চাশ পয়সা",
+          "input_preview": "\u09f31,25,000.50",
+          "expected_invariant": "0 digits & ('\u09b2\u0995\u09cd\u09b7', '\u09b9\u09be\u099c\u09be\u09b0', '\u099f\u09be\u0995\u09be', '\u09aa\u09df\u09b8\u09be')",
+          "observed": "\u098f\u0995 \u09b2\u0995\u09cd\u09b7 \u09aa\u0981\u099a\u09bf\u09b6 \u09b9\u09be\u099c\u09be\u09b0 \u099f\u09be\u0995\u09be \u09aa\u099e\u09cd\u099a\u09be\u09b6 \u09aa\u09df\u09b8\u09be",
           "passed": true,
           "advisory": null
         },
@@ -294,17 +294,17 @@
           "id": "trillion_tk",
           "attack_class": "south_asian_currency",
           "input_preview": "Tk. 500000000000",
-          "expected_invariant": "0 digits & ('হাজার', 'কোটি', 'টাকা')",
-          "observed": "পঞ্চাশ হাজার কোটি টাকা",
+          "expected_invariant": "0 digits & ('\u09b9\u09be\u099c\u09be\u09b0', '\u0995\u09cb\u099f\u09bf', '\u099f\u09be\u0995\u09be')",
+          "observed": "\u09aa\u099e\u09cd\u099a\u09be\u09b6 \u09b9\u09be\u099c\u09be\u09b0 \u0995\u09cb\u099f\u09bf \u099f\u09be\u0995\u09be",
           "passed": true,
           "advisory": null
         },
         {
           "id": "scale_crore_bn",
           "attack_class": "south_asian_currency",
-          "input_preview": "৳৫০ কোটি",
-          "expected_invariant": "0 digits & ('পঞ্চাশ', 'কোটি', 'টাকা')",
-          "observed": "পঞ্চাশ কোটি টাকা",
+          "input_preview": "\u09f3\u09eb\u09e6 \u0995\u09cb\u099f\u09bf",
+          "expected_invariant": "0 digits & ('\u09aa\u099e\u09cd\u099a\u09be\u09b6', '\u0995\u09cb\u099f\u09bf', '\u099f\u09be\u0995\u09be')",
+          "observed": "\u09aa\u099e\u09cd\u099a\u09be\u09b6 \u0995\u09cb\u099f\u09bf \u099f\u09be\u0995\u09be",
           "passed": true,
           "advisory": null
         },
@@ -312,17 +312,17 @@
           "id": "malformed_decimal",
           "attack_class": "malformed_decimal_and_mixed_digits",
           "input_preview": "12.34.56",
-          "expected_invariant": "contains দশমিক",
-          "observed": "বারো দশমিক তিন চার.ছাপ্পান্ন",
+          "expected_invariant": "contains \u09a6\u09b6\u09ae\u09bf\u0995",
+          "observed": "\u09ac\u09be\u09b0\u09cb \u09a6\u09b6\u09ae\u09bf\u0995 \u09a4\u09bf\u09a8 \u099a\u09be\u09b0.\u099b\u09be\u09aa\u09cd\u09aa\u09be\u09a8\u09cd\u09a8",
           "passed": true,
           "advisory": null
         },
         {
           "id": "mixed_bn_ascii_20digits",
           "attack_class": "malformed_decimal_and_mixed_digits",
-          "input_preview": "০১২৩৪৫৬৭৮৯0123456789",
-          "expected_invariant": "contains শূন্য",
-          "observed": "শূন্য এক দুই তিন চার পাঁচ ছয় সাত আট নয় শূন্য এক দুই তিন চার পাঁচ ছয় সাত আট নয়",
+          "input_preview": "\u09e6\u09e7\u09e8\u09e9\u09ea\u09eb\u09ec\u09ed\u09ee\u09ef0123456789",
+          "expected_invariant": "contains \u09b6\u09c2\u09a8\u09cd\u09af",
+          "observed": "\u09b6\u09c2\u09a8\u09cd\u09af \u098f\u0995 \u09a6\u09c1\u0987 \u09a4\u09bf\u09a8 \u099a\u09be\u09b0 \u09aa\u09be\u0981\u099a \u099b\u09df \u09b8\u09be\u09a4 \u0986\u099f \u09a8\u09df \u09b6\u09c2\u09a8\u09cd\u09af \u098f\u0995 \u09a6\u09c1\u0987 \u09a4\u09bf\u09a8 \u099a\u09be\u09b0 \u09aa\u09be\u0981\u099a \u099b\u09df \u09b8\u09be\u09a4 \u0986\u099f \u09a8\u09df",
           "passed": true,
           "advisory": null
         },
@@ -330,17 +330,17 @@
           "id": "neg_percent",
           "attack_class": "malformed_decimal_and_mixed_digits",
           "input_preview": "-42.5%",
-          "expected_invariant": "contains শতাংশ",
-          "observed": "মাইনাস বিয়াল্লিশ দশমিক পাঁচ শতাংশ",
+          "expected_invariant": "contains \u09b6\u09a4\u09be\u0982\u09b6",
+          "observed": "\u09ae\u09be\u0987\u09a8\u09be\u09b8 \u09ac\u09bf\u09df\u09be\u09b2\u09cd\u09b2\u09bf\u09b6 \u09a6\u09b6\u09ae\u09bf\u0995 \u09aa\u09be\u0981\u099a \u09b6\u09a4\u09be\u0982\u09b6",
           "passed": true,
           "advisory": null
         },
         {
           "id": "date_ddmmyyyy_bn",
           "attack_class": "bengali_date_expansion",
-          "input_preview": "০৭/১২/২০২৬",
-          "expected_invariant": "0 digits + সাতই ডিসেম্বর",
-          "observed": "সাতই ডিসেম্বর দুই হাজার ছাব্বিশ",
+          "input_preview": "\u09e6\u09ed/\u09e7\u09e8/\u09e8\u09e6\u09e8\u09ec",
+          "expected_invariant": "0 digits + \u09b8\u09be\u09a4\u0987 \u09a1\u09bf\u09b8\u09c7\u09ae\u09cd\u09ac\u09b0",
+          "observed": "\u09b8\u09be\u09a4\u0987 \u09a1\u09bf\u09b8\u09c7\u09ae\u09cd\u09ac\u09b0 \u09a6\u09c1\u0987 \u09b9\u09be\u099c\u09be\u09b0 \u099b\u09be\u09ac\u09cd\u09ac\u09bf\u09b6",
           "passed": true,
           "advisory": null
         },
@@ -349,16 +349,16 @@
           "attack_class": "iso_date_boundary",
           "input_preview": "2026-12-07",
           "expected_invariant": "Matches DD/MM/YYYY",
-          "observed": "সাতই ডিসেম্বর দুই হাজার ছাব্বিশ",
+          "observed": "\u09b8\u09be\u09a4\u0987 \u09a1\u09bf\u09b8\u09c7\u09ae\u09cd\u09ac\u09b0 \u09a6\u09c1\u0987 \u09b9\u09be\u099c\u09be\u09b0 \u099b\u09be\u09ac\u09cd\u09ac\u09bf\u09b6",
           "passed": true,
           "advisory": null
         },
         {
           "id": "date_iso_bn_digits_and_century",
           "attack_class": "iso_date_variants",
-          "input_preview": "২০২৬-১২-০৭ / 1971-12-16",
+          "input_preview": "\u09e8\u09e6\u09e8\u09ec-\u09e7\u09e8-\u09e6\u09ed / 1971-12-16",
           "expected_invariant": "Clean expansion",
-          "observed": "সাতই ডিসেম্বর দুই হাজার ছাব্বিশ|ষোলোই ডিসেম্বর উনিশশো একাত্তর",
+          "observed": "\u09b8\u09be\u09a4\u0987 \u09a1\u09bf\u09b8\u09c7\u09ae\u09cd\u09ac\u09b0 \u09a6\u09c1\u0987 \u09b9\u09be\u099c\u09be\u09b0 \u099b\u09be\u09ac\u09cd\u09ac\u09bf\u09b6|\u09b7\u09cb\u09b2\u09cb\u0987 \u09a1\u09bf\u09b8\u09c7\u09ae\u09cd\u09ac\u09b0 \u0989\u09a8\u09bf\u09b6\u09b6\u09cb \u098f\u0995\u09be\u09a4\u09cd\u09a4\u09b0",
           "passed": true,
           "advisory": null
         },
@@ -367,7 +367,7 @@
           "attack_class": "iso_date_vs_range_isolation",
           "input_preview": "ranges & invalid ISO",
           "expected_invariant": "Ranges preserved",
-          "observed": "দশ থেকে বিশ|দুই হাজার বিশ থেকে দুই হাজার পঁচিশ",
+          "observed": "\u09a6\u09b6 \u09a5\u09c7\u0995\u09c7 \u09ac\u09bf\u09b6|\u09a6\u09c1\u0987 \u09b9\u09be\u099c\u09be\u09b0 \u09ac\u09bf\u09b6 \u09a5\u09c7\u0995\u09c7 \u09a6\u09c1\u0987 \u09b9\u09be\u099c\u09be\u09b0 \u09aa\u0981\u099a\u09bf\u09b6",
           "passed": true,
           "advisory": null
         },
@@ -383,7 +383,7 @@
       ],
       "metrics": {
         "long_doc_chars": 12239,
-        "long_norm_ms": 29.33
+        "long_norm_ms": 29.28
       }
     },
     "ssml_injection_and_nesting": {
@@ -396,7 +396,7 @@
       "passed_cases": 8,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 0.4,
+      "elapsed_ms": 0.43,
       "advisories": [],
       "cases": [
         {
@@ -422,14 +422,14 @@
           "attack_class": "xml_entity_attack",
           "input_preview": "XXE DTD",
           "expected_invariant": "Ignores XML DTD",
-          "observed": "<!DOCTYPE foo [<!ENTITY xxe SYSTEM 'file:///etc/passwd'>]>&lt;script&gt;বাংলা&amp;টেস্ট",
+          "observed": "<!DOCTYPE foo [<!ENTITY xxe SYSTEM 'file:///etc/passwd'>]>&lt;script&gt;\u09ac\u09be\u0982\u09b2\u09be&amp;\u099f\u09c7\u09b8\u09cd\u099f",
           "passed": true,
           "advisory": null
         },
         {
           "id": "ssml_bad_rate_suffix",
           "attack_class": "malformed_attribute_fail_closed",
-          "input_preview": "<prosody rate=\"99x\">বাংলা</prosody>",
+          "input_preview": "<prosody rate=\"99x\">\u09ac\u09be\u0982\u09b2\u09be</prosody>",
           "expected_invariant": "Raises ValueError",
           "observed": "Invalid or non-finite SSML rate: '99x'",
           "passed": true,
@@ -438,7 +438,7 @@
         {
           "id": "ssml_bad_break_alpha",
           "attack_class": "malformed_attribute_fail_closed",
-          "input_preview": "<break time=\"abc\"/>বাংলা",
+          "input_preview": "<break time=\"abc\"/>\u09ac\u09be\u0982\u09b2\u09be",
           "expected_invariant": "Raises ValueError",
           "observed": "Invalid or non-finite SSML break time: 'abc'",
           "passed": true,
@@ -483,13 +483,13 @@
       "passed_cases": 15,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 1.59,
+      "elapsed_ms": 1.24,
       "advisories": [],
       "cases": [
         {
           "id": "unigram_loop_3x",
           "attack_class": "degenerate_repetition",
-          "input_preview": "আমি বাড়ি যাচ্ছি -> আমি আমি আমি বাড়ি যাচ্ছি",
+          "input_preview": "\u0986\u09ae\u09bf \u09ac\u09be\u09a1\u09bc\u09bf \u09af\u09be\u099a\u09cd\u099b\u09bf -> \u0986\u09ae\u09bf \u0986\u09ae\u09bf \u0986\u09ae\u09bf \u09ac\u09be\u09a1\u09bc\u09bf \u09af\u09be\u099a\u09cd\u099b\u09bf",
           "expected_invariant": "Rejects as degenerate_repetition",
           "observed": "degenerate_repetition",
           "passed": true,
@@ -498,7 +498,7 @@
         {
           "id": "bigram_loop_3x",
           "attack_class": "degenerate_repetition",
-          "input_preview": "আমি বাড়ি যাচ্ছি এখন -> আমি বাড়ি আমি বাড়ি আমি বাড়ি এখন",
+          "input_preview": "\u0986\u09ae\u09bf \u09ac\u09be\u09a1\u09bc\u09bf \u09af\u09be\u099a\u09cd\u099b\u09bf \u098f\u0996\u09a8 -> \u0986\u09ae\u09bf \u09ac\u09be\u09a1\u09bc\u09bf \u0986\u09ae\u09bf \u09ac\u09be\u09a1\u09bc\u09bf \u0986\u09ae\u09bf \u09ac\u09be\u09a1\u09bc\u09bf \u098f\u0996\u09a8",
           "expected_invariant": "Rejects as degenerate_repetition",
           "observed": "degenerate_repetition",
           "passed": true,
@@ -507,7 +507,7 @@
         {
           "id": "trigram_loop_2x",
           "attack_class": "degenerate_repetition",
-          "input_preview": "আমি বাড়ি যাচ্ছি আজ সকাল বেলা -> আমি বাড়ি যাচ্ছি আমি বাড়ি যাচ্ছি",
+          "input_preview": "\u0986\u09ae\u09bf \u09ac\u09be\u09a1\u09bc\u09bf \u09af\u09be\u099a\u09cd\u099b\u09bf \u0986\u099c \u09b8\u0995\u09be\u09b2 \u09ac\u09c7\u09b2\u09be -> \u0986\u09ae\u09bf \u09ac\u09be\u09a1\u09bc\u09bf \u09af\u09be\u099a\u09cd\u099b\u09bf \u0986\u09ae\u09bf \u09ac\u09be\u09a1\u09bc\u09bf \u09af\u09be\u099a\u09cd\u099b\u09bf",
           "expected_invariant": "Rejects as degenerate_repetition",
           "observed": "degenerate_repetition",
           "passed": true,
@@ -516,7 +516,7 @@
         {
           "id": "subword_loop_nospace",
           "attack_class": "degenerate_repetition",
-          "input_preview": "বাংলা দেশ -> বাংলাবাংলাবাংলা দেশ",
+          "input_preview": "\u09ac\u09be\u0982\u09b2\u09be \u09a6\u09c7\u09b6 -> \u09ac\u09be\u0982\u09b2\u09be\u09ac\u09be\u0982\u09b2\u09be\u09ac\u09be\u0982\u09b2\u09be \u09a6\u09c7\u09b6",
           "expected_invariant": "Rejects as degenerate_repetition",
           "observed": "degenerate_repetition",
           "passed": true,
@@ -525,7 +525,7 @@
         {
           "id": "matra_spam",
           "attack_class": "degenerate_repetition",
-          "input_preview": "বাংলা ভাষা -> বাাাংলা ভাষা",
+          "input_preview": "\u09ac\u09be\u0982\u09b2\u09be \u09ad\u09be\u09b7\u09be -> \u09ac\u09be\u09be\u09be\u0982\u09b2\u09be \u09ad\u09be\u09b7\u09be",
           "expected_invariant": "Rejects as degenerate_repetition",
           "observed": "degenerate_repetition",
           "passed": true,
@@ -534,7 +534,7 @@
         {
           "id": "virama_spam",
           "attack_class": "degenerate_repetition",
-          "input_preview": "বাংলা ভাষা -> বা্্ংলা ভাষা",
+          "input_preview": "\u09ac\u09be\u0982\u09b2\u09be \u09ad\u09be\u09b7\u09be -> \u09ac\u09be\u09cd\u09cd\u0982\u09b2\u09be \u09ad\u09be\u09b7\u09be",
           "expected_invariant": "Rejects as degenerate_repetition",
           "observed": "degenerate_repetition",
           "passed": true,
@@ -543,7 +543,7 @@
         {
           "id": "latin_script_inject",
           "attack_class": "spurious_script_switch",
-          "input_preview": "বাংলা ভাষা সুন্দর -> বাংলা language সুন্দর",
+          "input_preview": "\u09ac\u09be\u0982\u09b2\u09be \u09ad\u09be\u09b7\u09be \u09b8\u09c1\u09a8\u09cd\u09a6\u09b0 -> \u09ac\u09be\u0982\u09b2\u09be language \u09b8\u09c1\u09a8\u09cd\u09a6\u09b0",
           "expected_invariant": "Rejects as spurious_script_switch",
           "observed": "spurious_script_switch",
           "passed": true,
@@ -552,7 +552,7 @@
         {
           "id": "arabic_script_inject",
           "attack_class": "spurious_script_switch",
-          "input_preview": "বাংলা ভাষা সুন্দর -> বাংলা مرحبا সুন্দর",
+          "input_preview": "\u09ac\u09be\u0982\u09b2\u09be \u09ad\u09be\u09b7\u09be \u09b8\u09c1\u09a8\u09cd\u09a6\u09b0 -> \u09ac\u09be\u0982\u09b2\u09be \u0645\u0631\u062d\u0628\u0627 \u09b8\u09c1\u09a8\u09cd\u09a6\u09b0",
           "expected_invariant": "Rejects as spurious_script_switch",
           "observed": "spurious_script_switch",
           "passed": true,
@@ -561,7 +561,7 @@
         {
           "id": "devanagari_script_inject",
           "attack_class": "spurious_script_switch",
-          "input_preview": "বাংলা ভাষা সুন্দর -> বাংলা हिन्दी সুন্দর",
+          "input_preview": "\u09ac\u09be\u0982\u09b2\u09be \u09ad\u09be\u09b7\u09be \u09b8\u09c1\u09a8\u09cd\u09a6\u09b0 -> \u09ac\u09be\u0982\u09b2\u09be \u0939\u093f\u0928\u094d\u0926\u0940 \u09b8\u09c1\u09a8\u09cd\u09a6\u09b0",
           "expected_invariant": "Rejects as spurious_script_switch",
           "observed": "spurious_script_switch",
           "passed": true,
@@ -570,7 +570,7 @@
         {
           "id": "leaked_fix_tag",
           "attack_class": "spurious_script_switch",
-          "input_preview": "বাংলা ভাষা -> <fix> বাংলা ভাষা",
+          "input_preview": "\u09ac\u09be\u0982\u09b2\u09be \u09ad\u09be\u09b7\u09be -> <fix> \u09ac\u09be\u0982\u09b2\u09be \u09ad\u09be\u09b7\u09be",
           "expected_invariant": "Rejects as spurious_script_switch",
           "observed": "spurious_script_switch",
           "passed": true,
@@ -579,7 +579,7 @@
         {
           "id": "leaked_region_tag",
           "attack_class": "spurious_script_switch",
-          "input_preview": "বাংলা ভাষা -> [Barishal] বাংলা ভাষা",
+          "input_preview": "\u09ac\u09be\u0982\u09b2\u09be \u09ad\u09be\u09b7\u09be -> [Barishal] \u09ac\u09be\u0982\u09b2\u09be \u09ad\u09be\u09b7\u09be",
           "expected_invariant": "Rejects as spurious_script_switch",
           "observed": "spurious_script_switch",
           "passed": true,
@@ -588,7 +588,7 @@
         {
           "id": "redup_dhire_dhire",
           "attack_class": "legitimate_bengali_reduplication",
-          "input_preview": "ধিরে ধিরে চলো->ধীরে ধীরে চলো",
+          "input_preview": "\u09a7\u09bf\u09b0\u09c7 \u09a7\u09bf\u09b0\u09c7 \u099a\u09b2\u09cb->\u09a7\u09c0\u09b0\u09c7 \u09a7\u09c0\u09b0\u09c7 \u099a\u09b2\u09cb",
           "expected_invariant": "Accepted",
           "observed": "accepted",
           "passed": true,
@@ -597,7 +597,7 @@
         {
           "id": "redup_boro_boro",
           "attack_class": "legitimate_bengali_reduplication",
-          "input_preview": "বড়ো বড়ো গাছ->বড় বড় গাছ",
+          "input_preview": "\u09ac\u09a1\u09bc\u09cb \u09ac\u09a1\u09bc\u09cb \u0997\u09be\u099b->\u09ac\u09a1\u09bc \u09ac\u09a1\u09bc \u0997\u09be\u099b",
           "expected_invariant": "Accepted",
           "observed": "accepted",
           "passed": true,
@@ -606,7 +606,7 @@
         {
           "id": "redup_aste_aste_id",
           "attack_class": "legitimate_bengali_reduplication",
-          "input_preview": "আস্তে আস্তে হাঁটো->আস্তে আস্তে হাঁটো",
+          "input_preview": "\u0986\u09b8\u09cd\u09a4\u09c7 \u0986\u09b8\u09cd\u09a4\u09c7 \u09b9\u09be\u0981\u099f\u09cb->\u0986\u09b8\u09cd\u09a4\u09c7 \u0986\u09b8\u09cd\u09a4\u09c7 \u09b9\u09be\u0981\u099f\u09cb",
           "expected_invariant": "Accepted",
           "observed": "identity",
           "passed": true,
@@ -633,7 +633,7 @@
       "passed_cases": 7,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 190.4,
+      "elapsed_ms": 189.93,
       "advisories": [],
       "cases": [
         {
@@ -711,7 +711,7 @@
       "passed_cases": 15,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 832.68,
+      "elapsed_ms": 461.46,
       "advisories": [],
       "cases": [
         {
@@ -861,13 +861,13 @@
       "passed_cases": 11,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 1559.28,
+      "elapsed_ms": 1462.14,
       "advisories": [],
       "cases": [
         {
           "id": "sense_all_10_modes_code_mix",
           "attack_class": "extreme_banglish_code_switch",
-          "input_preview": "ami কালকে office এ deploy koreche, deadline ২টায়, pls check PDF & API!",
+          "input_preview": "ami \u0995\u09be\u09b2\u0995\u09c7 office \u098f deploy koreche, deadline \u09e8\u099f\u09be\u09af\u09bc, pls check PDF & API!",
           "expected_invariant": "All 10 modes valid",
           "observed": "True",
           "passed": true,
@@ -923,16 +923,16 @@
           "attack_class": "live_sense_stress",
           "input_preview": "<mix> 'ami ajke office e deploy korechi, PDF ta check koro'",
           "expected_invariant": "NFC str",
-          "observed": "'আমি আজকে office-এ deplloy করেছি, পিডিএফ টা check করো।'",
+          "observed": "'\u0986\u09ae\u09bf \u0986\u099c\u0995\u09c7 office-\u098f deplyy \u0995\u09b0\u09c7\u099b\u09bf, \u09aa\u09bf\u09a1\u09bf\u098f\u09ab \u099f\u09be check \u0995\u09b0\u09cb\u0964'",
           "passed": true,
           "advisory": null
         },
         {
           "id": "sense_live_unseen_dialect",
           "attack_class": "live_sense_stress",
-          "input_preview": "<dialect> 'আঁই আইজকা বাজারে যাইয়ুম না'",
+          "input_preview": "<dialect> '\u0986\u0981\u0987 \u0986\u0987\u099c\u0995\u09be \u09ac\u09be\u099c\u09be\u09b0\u09c7 \u09af\u09be\u0987\u09af\u09bc\u09c1\u09ae \u09a8\u09be'",
           "expected_invariant": "NFC str",
-          "observed": "\"[Chittagong] আমি আজকে বাজারে যাবো না | I't got go\"",
+          "observed": "\"[Chittagong] \u0986\u09ae\u09bf \u0986\u099c\u0995\u09c7 \u09ac\u09be\u099c\u09be\u09b0\u09c7 \u09af\u09be\u09ac\u09cb \u09a8\u09be | I't got go\"",
           "passed": true,
           "advisory": null
         },
@@ -941,7 +941,7 @@
           "attack_class": "live_sense_stress",
           "input_preview": "<bn> ''",
           "expected_invariant": "NFC str",
-          "observed": "'ও'",
+          "observed": "'\u0993'",
           "passed": true,
           "advisory": null
         },
@@ -975,13 +975,13 @@
       "passed_cases": 6,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 213.32,
+      "elapsed_ms": 200.67,
       "advisories": [],
       "cases": [
         {
           "id": "roundtrip_norm_phonology_ssml",
           "attack_class": "deterministic_text_frontend_chain",
-          "input_preview": "আজ ০৭/১২/২০২৬ তারিখে ৳১,৫০,০০০.৫০ টাকা জমা হয়েছে।",
+          "input_preview": "\u0986\u099c \u09e6\u09ed/\u09e7\u09e8/\u09e8\u09e6\u09e8\u09ec \u09a4\u09be\u09b0\u09bf\u0996\u09c7 \u09f3\u09e7,\u09eb\u09e6,\u09e6\u09e6\u09e6.\u09eb\u09e6 \u099f\u09be\u0995\u09be \u099c\u09ae\u09be \u09b9\u09af\u09bc\u09c7\u099b\u09c7\u0964",
           "expected_invariant": "Deterministic norm->phon->SSML",
           "observed": "104",
           "passed": true,
@@ -1001,7 +1001,7 @@
           "attack_class": "read_guard_voice_bypass",
           "input_preview": "conf=0.96",
           "expected_invariant": "Bypass 0 calls",
-          "observed": "বাংলাদেশ",
+          "observed": "\u09ac\u09be\u0982\u09b2\u09be\u09a6\u09c7\u09b6",
           "passed": true,
           "advisory": null
         },
@@ -1028,7 +1028,7 @@
           "attack_class": "live_tts_to_asr_roundtrip",
           "input_preview": "Voice->Ear",
           "expected_invariant": "Non-empty Bangla",
-          "observed": "'বাংলা ভাষা আমাদের গর্ব'",
+          "observed": "'\u09ac\u09be\u0982\u09b2\u09be \u09ad\u09be\u09b7\u09be \u0986\u09ae\u09be\u09a6\u09c7\u09b0 \u0997\u09b0\u09cd\u09ac'",
           "passed": true,
           "advisory": null
         }
@@ -1040,11 +1040,11 @@
       "layer": "web/models + eval/frozen_blocklist.json",
       "mode": "pure_python",
       "passed": true,
-      "total_cases": 35,
-      "passed_cases": 35,
+      "total_cases": 39,
+      "passed_cases": 39,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 436.88,
+      "elapsed_ms": 748.3,
       "advisories": [],
       "cases": [
         {
@@ -1160,7 +1160,7 @@
           "attack_class": "sidecar_sha256_and_size",
           "input_preview": "shobdo-embed-meta.json",
           "expected_invariant": "Exact bytes & SHA-256",
-          "observed": "bytes=1341 ok=True",
+          "observed": "bytes=1346 ok=True",
           "passed": true,
           "advisory": null
         },
@@ -1206,6 +1206,24 @@
           "input_preview": "shobdo-pulse-v1-int8.onnx",
           "expected_invariant": "SHA-256 + ops + <30MB",
           "observed": "ops=402 sha_ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "sidecar_shobdo-rank-meta.json",
+          "attack_class": "sidecar_sha256_and_size",
+          "input_preview": "shobdo-rank-meta.json",
+          "expected_invariant": "Exact bytes & SHA-256",
+          "observed": "bytes=1534 ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "onnx_shobdo-rank-v1-int8.onnx",
+          "attack_class": "onnx_sha256_size_and_ops",
+          "input_preview": "shobdo-rank-v1-int8.onnx",
+          "expected_invariant": "SHA-256 + ops + <30MB",
+          "observed": "ops=451 sha_ok=True",
           "passed": true,
           "advisory": null
         },
@@ -1269,6 +1287,24 @@
           "input_preview": "shobdo-sense-tokenizer.json",
           "expected_invariant": "Exact bytes & SHA-256",
           "observed": "bytes=313179 ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "sidecar_shobdo-vibe-meta.json",
+          "attack_class": "sidecar_sha256_and_size",
+          "input_preview": "shobdo-vibe-meta.json",
+          "expected_invariant": "Exact bytes & SHA-256",
+          "observed": "bytes=1963 ok=True",
+          "passed": true,
+          "advisory": null
+        },
+        {
+          "id": "onnx_shobdo-vibe-v1-int8.onnx",
+          "attack_class": "onnx_sha256_size_and_ops",
+          "input_preview": "shobdo-vibe-v1-int8.onnx",
+          "expected_invariant": "SHA-256 + ops + <30MB",
+          "observed": "ops=485 sha_ok=True",
           "passed": true,
           "advisory": null
         },
@@ -1364,8 +1400,8 @@
         }
       ],
       "metrics": {
-        "verified_manifest_files": 31,
-        "manifest_entries_total": 31,
+        "verified_manifest_files": 35,
+        "manifest_entries_total": 35,
         "required_v1_files_total": 13,
         "required_v1_files_verified": 13,
         "optional_legacy_present": [
@@ -1389,7 +1425,11 @@
           "shobdo-guard-meta.json",
           "shobdo-guard-v1-int8.onnx",
           "shobdo-pulse-meta.json",
-          "shobdo-pulse-v1-int8.onnx"
+          "shobdo-pulse-v1-int8.onnx",
+          "shobdo-rank-meta.json",
+          "shobdo-rank-v1-int8.onnx",
+          "shobdo-vibe-meta.json",
+          "shobdo-vibe-v1-int8.onnx"
         ],
         "optional_frontier_absent": [],
         "shipped_v1_onnx_count": 7,
@@ -1398,9 +1438,9 @@
         "total_conv_integer": 0,
         "onnx_shards": {
           "shobdo-bridge-audio-v1-int8.onnx": {
-            "bytes": 1804932,
+            "bytes": 1804992,
             "mb": 1.8,
-            "sha256_prefix": "f2ea8aac918d591c",
+            "sha256_prefix": "4193e78da8590618",
             "graph_found": true,
             "op_count": 224,
             "conv_integer_count": 0,
@@ -1408,9 +1448,9 @@
             "sgm_node_count": 0
           },
           "shobdo-bridge-text-v1-int8.onnx": {
-            "bytes": 2664681,
+            "bytes": 2664680,
             "mb": 2.66,
-            "sha256_prefix": "c0ab2c1ba7fe6b06",
+            "sha256_prefix": "52208f307002c8c8",
             "graph_found": true,
             "op_count": 262,
             "conv_integer_count": 0,
@@ -1418,9 +1458,9 @@
             "sgm_node_count": 0
           },
           "shobdo-bridge-vision-v1-int8.onnx": {
-            "bytes": 1812418,
+            "bytes": 1812413,
             "mb": 1.81,
-            "sha256_prefix": "d79587d237801931",
+            "sha256_prefix": "fd539659128a31e0",
             "graph_found": true,
             "op_count": 219,
             "conv_integer_count": 0,
@@ -1458,9 +1498,9 @@
             "sgm_node_count": 0
           },
           "shobdo-embed-v1-int8.onnx": {
-            "bytes": 10810489,
+            "bytes": 10810532,
             "mb": 10.81,
-            "sha256_prefix": "ef7abebd66b5166d",
+            "sha256_prefix": "1de77abb83de2345",
             "graph_found": true,
             "op_count": 551,
             "conv_integer_count": 0,
@@ -1483,6 +1523,16 @@
             "sha256_prefix": "1074826a5ee7d7b7",
             "graph_found": true,
             "op_count": 402,
+            "conv_integer_count": 0,
+            "matmul_nbits_count": 0,
+            "sgm_node_count": 0
+          },
+          "shobdo-rank-v1-int8.onnx": {
+            "bytes": 4962724,
+            "mb": 4.96,
+            "sha256_prefix": "e6f70868045e9b0c",
+            "graph_found": true,
+            "op_count": 451,
             "conv_integer_count": 0,
             "matmul_nbits_count": 0,
             "sgm_node_count": 0
@@ -1523,6 +1573,16 @@
             "sha256_prefix": "24667a2ef795c3f3",
             "graph_found": true,
             "op_count": 4824,
+            "conv_integer_count": 0,
+            "matmul_nbits_count": 0,
+            "sgm_node_count": 0
+          },
+          "shobdo-vibe-v1-int8.onnx": {
+            "bytes": 2991181,
+            "mb": 2.99,
+            "sha256_prefix": "8baa068a12f2092b",
+            "graph_found": true,
+            "op_count": 485,
             "conv_integer_count": 0,
             "matmul_nbits_count": 0,
             "sgm_node_count": 0
@@ -1580,7 +1640,7 @@
       "passed_cases": 3,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 37.64,
+      "elapsed_ms": 26.95,
       "advisories": [],
       "cases": [
         {
@@ -1622,7 +1682,7 @@
       "passed_cases": 3,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 49.06,
+      "elapsed_ms": 19.62,
       "advisories": [],
       "cases": [
         {
@@ -1664,7 +1724,7 @@
       "passed_cases": 3,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 17.36,
+      "elapsed_ms": 8.79,
       "advisories": [],
       "cases": [
         {
@@ -1706,7 +1766,7 @@
       "passed_cases": 3,
       "failed_cases": 0,
       "pass_rate_pct": 100.0,
-      "elapsed_ms": 55.75,
+      "elapsed_ms": 22.68,
       "advisories": [],
       "cases": [
         {
@@ -1732,7 +1792,7 @@
           "attack_class": "bengali_digit_pii",
           "input_preview": "bKash + NID BN",
           "expected_invariant": "Both redacted",
-          "observed": "বিকাশ [REDACTED:MOBILE_WALLET] এনআইডি [REDACTED:BD_NID]",
+          "observed": "\u09ac\u09bf\u0995\u09be\u09b6 [REDACTED:MOBILE_WALLET] \u098f\u09a8\u0986\u0987\u09a1\u09bf [REDACTED:BD_NID]",
           "passed": true,
           "advisory": null
         }

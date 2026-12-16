@@ -373,11 +373,13 @@ from shobdo.rag import ShobdoRAGIndex
 from shobdo.read import ReadONNX
 from shobdo_embed import EmbedONNX
 from shobdo_guard import GuardONNX
+from shobdo_rank import RankONNX
+from shobdo_vibe import VibeONNX
 
 __all__ = [
     "BillingManager", "BridgeONNX", "CalibratedRepairGuard", "ClearONNX", "CompactBigramLM", "EarONNX", "EchoONNX",
-    "EmbedONNX", "GuardONNX", "ModelHub", "ModifiedKneserNeyLM", "Phonology", "ReadONNX", "SENSE_ACT_EXIT_LOOP",
+    "EmbedONNX", "GuardONNX", "ModelHub", "ModifiedKneserNeyLM", "Phonology", "RankONNX", "ReadONNX", "SENSE_ACT_EXIT_LOOP",
     "SenseONNX", "ShobdoClient", "ShobdoClientError", "ShobdoDocumentIntelligence", "ShobdoOmni", "ShobdoPipeline",
-    "ShobdoRAGIndex", "VoiceONNX", "__model_schema_version__", "__version__", "discover_sense_act_encoders",
+    "ShobdoRAGIndex", "VibeONNX", "VoiceONNX", "__model_schema_version__", "__version__", "discover_sense_act_encoders",
     "load_ear_lm", "load_omni", "resolve_ear_lm_path", "write_pcm16_wav",
 ]

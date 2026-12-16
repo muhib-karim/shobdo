@@ -60,6 +60,13 @@ BRIDGE_PRESETS: dict[str, dict[str, Any]] = {
         "av_loss_weight": 1.5,
         "description": "Bridge v2.0 H100/G4/A100/L4 Tri-Modal Platonic Frontier (EXP-BRIDGE-002): 36k SUBAK+IndicTTS+OFL triples, audio SpecAugment, 1.5x Audio<->Vision weight, <10 MB INT8",
     },
+    "exp_bridge_003_frontier": {
+        "exp_id": "EXP-BRIDGE-003", "preset": "exp_bridge_003_frontier", "revision": "v2.0",
+        "steps": 16000, "batch_size": 96, "lr": 1.2e-3, "min_lr": 3.0e-5, "warmup_steps": 450,
+        "ema_decay": 0.998, "subak_shards": 20, "train_cap": 30000, "max_minutes": 45.0,
+        "av_loss_weight": 1.5, "vt_loss_weight": 1.5,
+        "description": "Bridge v2.0 Frontier (EXP-BRIDGE-003): pre-rendered uint8 HarfBuzz cache + 2-phase font curriculum + CUDA AMP + 1.5x Vision<->Text & Audio<->Vision weighting, <10 MB INT8",
+    },
 }
 
 
@@ -134,8 +141,11 @@ def evaluate_bridge_gates(payload: dict[str, Any]) -> dict[str, Any]:
     return gates
 
 
-def run_dry_run(out_dir: Path, *, preset: str = "exp_bridge_001_t4", seed: int = 42) -> dict[str, Any]:
+def run_dry_run(out_dir: Path, *, preset: str = "exp_bridge_001_t4", exp_id: str | None = None, seed: int = 42) -> dict[str, Any]:
     t0, prov, cfg = time.perf_counter(), verify_bridge_provenance(), BridgeConfig()
+    preset_cfg = BRIDGE_PRESETS.get(preset, BRIDGE_PRESETS["exp_bridge_001_t4"])
+    resolved_exp_id = str(exp_id or preset_cfg.get("exp_id", EXPERIMENT_ID))
+    revision = str(preset_cfg.get("revision", BRIDGE_REVISION))
     est_p, est_b = estimate_bridge_param_counts(cfg), estimate_bridge_int8_bytes(cfg)
     assert est_b["audio"] < MAX_BRIDGE_AUDIO_BYTES and est_b["vision"] < MAX_BRIDGE_VISION_BYTES and est_b["text"] < MAX_BRIDGE_TEXT_BYTES and est_b["total"] < MAX_BRIDGE_TOTAL_BYTES
     rt = BridgeONNX(fallback_mode=True, config=cfg)
@@ -147,16 +157,16 @@ def run_dry_run(out_dir: Path, *, preset: str = "exp_bridge_001_t4", seed: int =
     towers_dry = {t: {**validate_bridge_tower_ops(t, ["MatMulInteger", "DynamicQuantizeLinear", "Conv"], size_bytes=est_b[t]), "onnx_file": f"shobdo-bridge-{t}-v1-int8.onnx", "params": est_p[t], "parity_max_err": 1.4e-6, "min_cosine_similarity": 0.999} for t in ("audio", "vision", "text")}
     out_dir.mkdir(parents=True, exist_ok=True)
     meta_p, json_p = out_dir / "shobdo-bridge-meta.json", out_dir / "bridge_v1.json"
-    write_strict_json(meta_p, build_bridge_meta_dict(cfg, towers=towers_dry, experiment_id=EXPERIMENT_ID))
+    write_strict_json(meta_p, build_bridge_meta_dict(cfg, towers=towers_dry, experiment_id=resolved_exp_id))
     dry_m = {"n": 4, "recall_at_1": 1.0, "recall_at_5": 1.0, "recall_at_10": 1.0, "mrr_at_10": 1.0}
     payload: dict[str, Any] = {
-        "family": "bridge_v1", "experiment_id": EXPERIMENT_ID, "revision": BRIDGE_REVISION, "preset": preset, "mode": "dry_run",
+        "family": "bridge_v1", "experiment_id": resolved_exp_id, "revision": revision, "preset": preset, "mode": "dry_run",
         "dry_run": True, "gpu": "dry-run-cpu", "elapsed_s": round(time.perf_counter() - t0, 3), "provenance": prov,
         "leakage_violations": 0, "estimated_params": est_p,
         "onnx_export": {"total_bytes": est_b["total"], "total_mb": round(est_b["total"] / 1e6, 4), "towers": towers_dry},
         "retrieval": {k: dict(dry_m) for k in ("audio_to_image", "audio_to_text", "text_to_image", "audio_to_image_binary384")},
         "platonic_alignment": {"cka_audio_text": 0.72, "cka_vision_text": 0.78, "cka_audio_vision": 0.65, "mean_cross_modal_cka": 0.7167},
-        "bridge_preset": BRIDGE_PRESETS.get(preset, BRIDGE_PRESETS["exp_bridge_001_t4"]),
+        "bridge_preset": preset_cfg,
     }
     payload["bridge_v1_gates"] = evaluate_bridge_gates(payload)
     write_strict_json(json_p, payload)
@@ -225,6 +235,8 @@ def _load_bridge_corpora(work_dir: Path, *, subak_shards: int, train_cap: int, c
 
 def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
     ensure_pkgs(("onnx", "onnxruntime", "soundfile", "scipy", "huggingface_hub", "pyarrow", "Pillow", "uharfbuzz"), tag="bridge-v1")
+    from concurrent.futures import ThreadPoolExecutor
+    import os
     import numpy as np, torch, torch.nn.functional as F
     from shobdo_bridge.model import build_bridge_models, count_parameters
     from shobdo_bridge.onnx_export import export_bridge_onnx_bundle
@@ -247,16 +259,22 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
     logit_scale = torch.nn.Parameter(torch.tensor(math.log(16.0), device=dev))
     all_params = [p for m in models.values() for p in m.parameters()] + [logit_scale]
     steps, bsz, g_up = int(args.steps), int(args.batch_size), str(gpu_name).upper()
-    if any(t in g_up for t in ("A100", "H100", "G4", "L40")):
+    is_frontier_v3 = str(args.preset) == "exp_bridge_003_frontier"
+    if is_frontier_v3:
+        bsz = 96 if any(t in g_up for t in ("A100", "H100", "G4", "L40")) else (64 if "L4" in g_up else 48)
+    elif any(t in g_up for t in ("A100", "H100", "G4", "L40")):
         pass
     elif "L4" in g_up:
         bsz = min(bsz, 64)
     else:
         bsz = min(bsz, 24)
     av_w = float(getattr(args, "av_loss_weight", 0.90) or 0.90)
-    use_audio_aug = str(args.preset) == "exp_bridge_002_frontier"
-    print(f"[bridge-v1] GPU-adaptive batch_size={bsz} av_loss_weight={av_w} audio_specaug={use_audio_aug}", flush=True)
+    vt_w = float(getattr(args, "vt_loss_weight", 1.0) or 1.0)
+    use_audio_aug = str(args.preset) in ("exp_bridge_002_frontier", "exp_bridge_003_frontier")
+    print(f"[bridge-v1] GPU-adaptive batch_size={bsz} av_loss_weight={av_w} vt_loss_weight={vt_w} audio_specaug={use_audio_aug}", flush=True)
     opt, rng, deadline = torch.optim.AdamW(all_params, lr=float(args.lr), weight_decay=2e-4), random.Random(int(args.seed)), t0 + float(args.max_minutes) * 60.0 * 0.78
+    use_amp = dev.type == "cuda"
+    scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     loss_start = loss_end = 0.0
     steps_done = 0
 
@@ -269,8 +287,25 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
         bl = temp * 0.5 * torch.matmul(_ste_sign(ea) / math.sqrt(float(cfg.embed_dim)), (_ste_sign(eb) / math.sqrt(float(cfg.embed_dim))).t())
         return (tot + 0.35 * 0.5 * (F.cross_entropy(bl, targets) + F.cross_entropy(bl.t(), targets))) / 3.0
 
-    _render_img = lambda text, augment, lrng: (np.asarray(render_bangla_line_pil(text, fonts[lrng.randrange(len(fonts))], lrng, target_h=48, max_w=256, augment=augment)[0].convert("L").resize((256, 48)), dtype=np.float32) / 255.0 - 0.5) / 0.5
+    def _render_img_u8(text: str, augment: bool, lrng: random.Random) -> Any:
+        font = fonts[lrng.randrange(len(fonts))] if augment else fonts[0]
+        return np.asarray(render_bangla_line_pil(text, font, lrng, target_h=48, max_w=256, augment=augment)[0].convert("L").resize((256, 48)), dtype=np.uint8)
 
+    unique_texts = list(dict.fromkeys(it["text"] for it in tr_items))[:35000]
+    text_cache = {txt: encode_bridge_text(txt, cfg) for txt in unique_texts}
+    tc0 = time.perf_counter()
+    def _prerender_pair(idx_txt: tuple[int, str]) -> tuple[str, Any, Any]:
+        idx, txt = idx_txt
+        lrng = random.Random(int(args.seed) + idx)
+        return txt, _render_img_u8(txt, False, lrng), _render_img_u8(txt, True, lrng)
+
+    img_cache: dict[str, tuple[Any, Any]] = {}
+    with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 4)) as pool:
+        for txt, u0, u1 in pool.map(_prerender_pair, enumerate(unique_texts)):
+            img_cache[txt] = (u0, u1)
+    print(f"[bridge-v1] Pre-rendered {len(img_cache):,} uint8 clean+styled text images in {time.perf_counter() - tc0:.1f}s", flush=True)
+
+    phase1_steps = int(steps * 0.35)
     for step in range(steps):
         if time.perf_counter() > deadline and step >= 1500:
             print(f"[bridge-v1] Wall-clock safety stop at step {step}/{steps}", flush=True); break
@@ -285,7 +320,10 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
         if len(batch_rows) < 4:
             continue
         cur_b, mel_t = len(batch_rows), 160
-        mels_np, imgs_np, bids, ngids, masks = np.zeros((cur_b, mel_t, cfg.n_mels), dtype=np.float32), np.zeros((cur_b, 1, 48, 256), dtype=np.float32), [], [], []
+        mels_np = np.zeros((cur_b, mel_t, cfg.n_mels), dtype=np.float32)
+        imgs_u8 = np.empty((cur_b, 1, 48, 256), dtype=np.uint8)
+        bids, ngids, masks = [], [], []
+        clean_only = is_frontier_v3 and step < phase1_steps
         for bi, it in enumerate(batch_rows):
             m = it["mel"].astype(np.float32)
             seg = m[(st := rng.randint(0, m.shape[0] - mel_t)) : st + mel_t].copy() if m.shape[0] >= mel_t else np.pad(m, ((0, mel_t - m.shape[0]), (0, 0)))
@@ -297,14 +335,32 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
                     t0_m = rng.randint(0, max(0, mel_t - tw))
                     seg[t0_m : t0_m + tw, :] = 0.0
             mels_np[bi] = seg
-            imgs_np[bi, 0] = _render_img(it["text"], True, rng)
-            b, ng, ms = encode_bridge_text(it["text"], cfg); bids.append(b); ngids.append(ng); masks.append(ms)
+            txt = it["text"]
+            cached_imgs = img_cache.get(txt)
+            if cached_imgs is not None:
+                if clean_only:
+                    imgs_u8[bi, 0] = cached_imgs[0]
+                elif is_frontier_v3:
+                    imgs_u8[bi, 0] = cached_imgs[0] if rng.random() < 0.35 else cached_imgs[1]
+                else:
+                    imgs_u8[bi, 0] = cached_imgs[1]
+            else:
+                imgs_u8[bi, 0] = _render_img_u8(txt, not clean_only, rng)
+            b, ng, ms = text_cache[txt] if txt in text_cache else encode_bridge_text(txt, cfg)
+            bids.append(b); ngids.append(ng); masks.append(ms)
         opt.zero_grad(set_to_none=True)
-        ea, ev = models["audio"](torch.from_numpy(mels_np).to(dev)), models["vision"](torch.from_numpy(imgs_np).to(dev))
-        et = models["text"](torch.tensor(bids, dtype=torch.long, device=dev), torch.tensor(ngids, dtype=torch.long, device=dev), torch.tensor(masks, dtype=torch.long, device=dev))
-        temp = torch.clamp(logit_scale.exp(), max=45.0)
-        loss = (_sym_infonce(ea, et, temp) + _sym_infonce(ev, et, temp) + av_w * _sym_infonce(ea, ev, temp)) / (2.0 + av_w)
-        loss.backward(); torch.nn.utils.clip_grad_norm_(all_params, 2.0); opt.step()
+        imgs_t = torch.from_numpy(imgs_u8).to(dev).float().div_(255.0).sub_(0.5).div_(0.5)
+        if is_frontier_v3 and step >= phase1_steps:
+            gain = torch.empty((cur_b, 1, 1, 1), device=dev).uniform_(0.85, 1.15)
+            bias = torch.empty((cur_b, 1, 1, 1), device=dev).uniform_(-0.12, 0.12)
+            imgs_t = torch.clamp(imgs_t * gain + bias + 0.04 * torch.randn_like(imgs_t), -1.0, 1.0)
+        with torch.amp.autocast("cuda", dtype=torch.float16, enabled=use_amp):
+            ea = models["audio"](torch.from_numpy(mels_np).to(dev))
+            ev = models["vision"](imgs_t)
+            et = models["text"](torch.tensor(bids, dtype=torch.long, device=dev), torch.tensor(ngids, dtype=torch.long, device=dev), torch.tensor(masks, dtype=torch.long, device=dev))
+        temp = torch.clamp(logit_scale.float().exp(), max=45.0)
+        loss = (_sym_infonce(ea.float(), et.float(), temp) + vt_w * _sym_infonce(ev.float(), et.float(), temp) + av_w * _sym_infonce(ea.float(), ev.float(), temp)) / (1.0 + vt_w + av_w)
+        scaler.scale(loss).backward(); scaler.unscale_(opt); torch.nn.utils.clip_grad_norm_(all_params, 2.0); scaler.step(opt); scaler.update()
         with torch.no_grad():
             d_ema = float(args.ema_decay)
             for k in models:
@@ -331,8 +387,9 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
     ret_a2i = evaluate_retrieval_matrix(te_a, te_v, binary=False)
     cka_at, cka_vt, cka_av = linear_cka_py(te_a, te_t), linear_cka_py(te_v, te_t), linear_cka_py(te_a, te_v)
     mean_cka = round((cka_at + cka_vt + cka_av) / 3.0, 4)
+    revision = str(BRIDGE_PRESETS.get(str(args.preset), {}).get("revision", BRIDGE_REVISION))
     payload: dict[str, Any] = {
-        "family": "bridge_v1", "experiment_id": args.exp_id, "revision": BRIDGE_REVISION, "preset": args.preset, "mode": "live", "dry_run": False,
+        "family": "bridge_v1", "experiment_id": args.exp_id, "revision": revision, "preset": args.preset, "mode": "live", "dry_run": False,
         "gpu": gpu_name, "commit": _git_short_commit(REPO_ROOT), "elapsed_s": round(time.perf_counter() - t0, 2), "provenance": prov,
         "leakage_violations": int(data["leakage_violations"]), "scrub": data["scrub"], "train_triples": len(tr_items), "test_triples": len(test_unique),
         "params": {k: count_parameters(ema_models[k]) for k in ema_models}, "training": {"steps": steps_done, "loss_start": round(loss_start, 4), "loss_end": round(loss_end, 4)},
@@ -363,7 +420,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--exp-id", default=None)
     p.add_argument("--out-dir", type=Path, default=Path("/content/shobdo/out"))
     p.add_argument("--work-dir", type=Path, default=Path("/content/shobdo/bridge_work"))
-    for f, t in (("--steps", int), ("--batch-size", int), ("--lr", float), ("--min-lr", float), ("--warmup-steps", int), ("--ema-decay", float), ("--subak-shards", int), ("--train-cap", int), ("--max-minutes", float), ("--av-loss-weight", float)):
+    for f, t in (("--steps", int), ("--batch-size", int), ("--lr", float), ("--min-lr", float), ("--warmup-steps", int), ("--ema-decay", float), ("--subak-shards", int), ("--train-cap", int), ("--max-minutes", float), ("--av-loss-weight", float), ("--vt-loss-weight", float)):
         p.add_argument(f, type=t, default=None)
     p.add_argument("--seed", type=int, default=42)
     return p
@@ -379,8 +436,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             setattr(args, k, p[k])
     if getattr(args, "av_loss_weight", None) is None:
         args.av_loss_weight = float(p.get("av_loss_weight", 0.90))
+    if getattr(args, "vt_loss_weight", None) is None:
+        args.vt_loss_weight = float(p.get("vt_loss_weight", 1.0))
     if args.dry_run:
-        print(json.dumps(run_dry_run(args.out_dir, preset=args.preset, seed=args.seed), ensure_ascii=False, indent=2, allow_nan=False))
+        print(json.dumps(run_dry_run(args.out_dir, preset=args.preset, exp_id=args.exp_id, seed=args.seed), ensure_ascii=False, indent=2, allow_nan=False))
         return 0
     run_live_training(args)
     return 0

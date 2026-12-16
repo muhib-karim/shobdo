@@ -1,17 +1,17 @@
 {
   "model": "shobdo-embed-v1",
   "version": "1.0",
-  "experiment_id": "EXP-EMBED-001",
+  "experiment_id": "EXP-EMBED-004",
   "license": "Apache-2.0",
   "onnx_file": "shobdo-embed-v1-int8.onnx",
   "opset": 17,
   "params": 7154048,
-  "size_bytes": 10810489,
-  "size_kb": 10557.12,
+  "size_bytes": 10810532,
+  "size_kb": 10557.16,
   "size_mb": 10.8105,
   "conv_integer_nodes": 0,
   "matmul_nbits_nodes": 0,
-  "parity_max_err": 8.940696716308594e-08,
+  "parity_max_err": 9.12696123123169e-08,
   "mrl_dims": [
     64,
     128,
@@ -65,7 +65,7 @@
     "norm_eps": 1e-06,
     "head_dim": 64
   },
-  "int8_fp32_min_cosine": 0.999972,
-  "preset": "exp_embed_001_t4",
-  "steps_completed": 7107
+  "int8_fp32_min_cosine": 0.999961,
+  "preset": "exp_embed_004_frontier",
+  "steps_completed": 5655
 }

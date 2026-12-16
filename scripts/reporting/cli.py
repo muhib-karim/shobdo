@@ -18,6 +18,7 @@ from scripts.reporting.charts.artistic import check_artistic_charts, render_all_
 from scripts.reporting.charts.causal_interp import render_causal_patching_and_act_svg  # noqa: E402
 from scripts.reporting.charts.frontier_v3_charts import check_v5_frontier_charts, render_all_v5_frontier_charts  # noqa: E402
 from scripts.reporting.charts.frontier_v4_charts import check_v6_frontier_charts, render_all_v6_frontier_charts  # noqa: E402
+from scripts.reporting.charts.frontier_v5_charts import check_v7_frontier_charts, render_all_v7_frontier_charts  # noqa: E402
 from scripts.reporting.charts.graph_roofline import check_graph_roofline_charts, render_all_graph_roofline_charts  # noqa: E402
 from scripts.reporting.charts.linguistic_anatomy import check_linguistic_anatomy_charts, render_all_linguistic_anatomy_charts  # noqa: E402
 from scripts.reporting.charts.pareto_atlas import check_pareto_atlas_charts, render_all_pareto_atlas_charts  # noqa: E402
@@ -99,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
                 drifts.extend(fn(telemetry, cdir, repo_root=root))
             drifts.extend(_check_causal_interp_charts(cdir, repo_root=root))
             drifts.extend(_check_sota_pareto_charts(cdir, repo_root=root))
-            for fn in (_check_v4_charts, check_v5_frontier_charts, check_v6_frontier_charts):
+            for fn in (_check_v4_charts, check_v5_frontier_charts, check_v6_frontier_charts, check_v7_frontier_charts):
                 drifts.extend(fn(telemetry, cdir, repo_root=root))
         else:
             counts = [
@@ -107,9 +108,9 @@ def main(argv: list[str] | None = None) -> int:
                 *[len(fn(telemetry, cdir, repo_root=root)) for fn in (render_all_artistic_charts, render_all_advanced_charts, render_all_redteam_anatomy_charts, render_all_linguistic_anatomy_charts, render_all_pareto_atlas_charts, render_all_graph_roofline_charts)],
                 len(_render_causal_interp_charts(cdir, repo_root=root)),
                 len(_render_sota_pareto_charts(cdir, repo_root=root)),
-                *[len(fn(telemetry, cdir, repo_root=root)) for fn in (render_all_v4_charts, render_all_v5_frontier_charts, render_all_v6_frontier_charts)],
+                *[len(fn(telemetry, cdir, repo_root=root)) for fn in (render_all_v4_charts, render_all_v5_frontier_charts, render_all_v6_frontier_charts, render_all_v7_frontier_charts)],
             ]
-            labels = ("v2 SVG charts", "artistic SVG charts", "advanced SVG charts", "red-team anatomy SVG chart", "linguistic anatomy SVG chart", "pareto frontier SVG chart", "ONNX graph roofline SVG chart", "causal interp SVG chart", "SOTA pareto SVG chart", "v4 SAE/duplex SVG charts", "v5 frontier SVG charts", "v6 ten-modality frontier SVG charts")
+            labels = ("v2 SVG charts", "artistic SVG charts", "advanced SVG charts", "red-team anatomy SVG chart", "linguistic anatomy SVG chart", "pareto frontier SVG chart", "ONNX graph roofline SVG chart", "causal interp SVG chart", "SOTA pareto SVG chart", "v4 SAE/duplex SVG charts", "v5 frontier SVG charts", "v6 ten-modality frontier SVG charts", "v7 vibe/rank frontier SVG charts")
             parts = [f"{n} {lbl}" for n, lbl in zip(counts, labels)]
             print(f"[reporting] Rendered {', '.join(parts[:-1])}, and {parts[-1]}.")
     if args.target in ("all", "paper"):

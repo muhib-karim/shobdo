@@ -88,7 +88,7 @@ class TestServerV2EarKn3Discovery(unittest.TestCase):
         from shobdo.server import ShobdoBackend
         from shobdo_ear.lm_rescore import CompactBigramLM
 
-        wav = make_wav_bytes(16000, 5120, amplitude=9000)
+        wav = make_wav_bytes(16000, 5360, amplitude=9000)
         wav_b64 = base64.b64encode(wav).decode("ascii")
         corpus = self._sample_corpus()
 

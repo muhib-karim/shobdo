@@ -249,16 +249,16 @@
         "files": [
           {
             "filename": "shobdo-embed-v1-int8.onnx",
-            "bytes": 10810489,
-            "sha256": "ef7abebd66b5166d99b9563b556af3dfc529b663fd0b18329055743db73669a7",
+            "bytes": 10810532,
+            "sha256": "1de77abb83de2345319fd7bdf1b10f0f6b6bf4c695e814a8064d68ba938669d9",
             "url": "./models/shobdo-embed-v1-int8.onnx",
             "hf_url": "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-embed-v1-int8.onnx",
             "release_url": "https://github.com/muhib-karim/shobdo/releases/download/v2.0.0/shobdo-embed-v1-int8.onnx"
           },
           {
             "filename": "shobdo-embed-meta.json",
-            "bytes": 1341,
-            "sha256": "aeba22372f33d0922405f78d3d5cecd6fc6a7b2c2ffc06f9d8452dcc65165530",
+            "bytes": 1346,
+            "sha256": "5ed246745df07681df154e001cf061352f21dfd1f46ad83d90cc83f56984a776",
             "url": "./models/shobdo-embed-meta.json",
             "hf_url": "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-embed-meta.json",
             "release_url": "https://github.com/muhib-karim/shobdo/releases/download/v2.0.0/shobdo-embed-meta.json"
@@ -341,24 +341,24 @@
         "files": [
           {
             "filename": "shobdo-bridge-audio-v1-int8.onnx",
-            "bytes": 1804932,
-            "sha256": "f2ea8aac918d591c13b07af40f917561c81a7cd32d422b8b5d3134813b42ac1d",
+            "bytes": 1804992,
+            "sha256": "4193e78da85906180ff75a685c99d4f5089b4afffd642f1e2e4d3ba80fbdbcac",
             "url": "./models/shobdo-bridge-audio-v1-int8.onnx",
             "hf_url": "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-bridge-audio-v1-int8.onnx",
             "release_url": "https://github.com/muhib-karim/shobdo/releases/download/v2.0.0/shobdo-bridge-audio-v1-int8.onnx"
           },
           {
             "filename": "shobdo-bridge-vision-v1-int8.onnx",
-            "bytes": 1812418,
-            "sha256": "d79587d2378019316f83b0e7a1aaf286b9dcf7dcd2acc551d073defca25b8601",
+            "bytes": 1812413,
+            "sha256": "fd539659128a31e0207d9388d54646936b335061c7793489cfd5b9cb866c385c",
             "url": "./models/shobdo-bridge-vision-v1-int8.onnx",
             "hf_url": "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-bridge-vision-v1-int8.onnx",
             "release_url": "https://github.com/muhib-karim/shobdo/releases/download/v2.0.0/shobdo-bridge-vision-v1-int8.onnx"
           },
           {
             "filename": "shobdo-bridge-text-v1-int8.onnx",
-            "bytes": 2664681,
-            "sha256": "c0ab2c1ba7fe6b06da5662794a2f9af1ba6a231568d43f9e93ad3b323bd6e846",
+            "bytes": 2664680,
+            "sha256": "52208f307002c8c8fc483d1f780f5fa054103702d4a96569e8f9e8805e780779",
             "url": "./models/shobdo-bridge-text-v1-int8.onnx",
             "hf_url": "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-bridge-text-v1-int8.onnx",
             "release_url": "https://github.com/muhib-karim/shobdo/releases/download/v2.0.0/shobdo-bridge-text-v1-int8.onnx"
@@ -366,10 +366,56 @@
           {
             "filename": "shobdo-bridge-meta.json",
             "bytes": 2299,
-            "sha256": "0ca221339a77a9872014bd370238ac99f18913c7792cfc0b1b020d9baf5cd98c",
+            "sha256": "cc3b304f3491cc551b9d3c1cb91140c8a056ec557b2bf6c5f1f95a5ede3191ee",
             "url": "./models/shobdo-bridge-meta.json",
             "hf_url": "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-bridge-meta.json",
             "release_url": "https://github.com/muhib-karim/shobdo/releases/download/v2.0.0/shobdo-bridge-meta.json"
+          }
+        ]
+      }
+    },
+    "vibe": {
+      "v1-int8": {
+        "schema_version": 2,
+        "files": [
+          {
+            "filename": "shobdo-vibe-v1-int8.onnx",
+            "bytes": 2991181,
+            "sha256": "8baa068a12f2092bc32a707c415db3981c4b9fd5df4af646b8b66558f6e970b4",
+            "url": "./models/shobdo-vibe-v1-int8.onnx",
+            "hf_url": "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-vibe-v1-int8.onnx",
+            "release_url": "https://github.com/muhib-karim/shobdo/releases/download/v2.0.0/shobdo-vibe-v1-int8.onnx"
+          },
+          {
+            "filename": "shobdo-vibe-meta.json",
+            "bytes": 1963,
+            "sha256": "994e532a2c7fc70a0d61e0e23f3c4ac3a75c20dcb5dd477a3c1b10154729498a",
+            "url": "./models/shobdo-vibe-meta.json",
+            "hf_url": "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-vibe-meta.json",
+            "release_url": "https://github.com/muhib-karim/shobdo/releases/download/v2.0.0/shobdo-vibe-meta.json"
+          }
+        ]
+      }
+    },
+    "rank": {
+      "v1-int8": {
+        "schema_version": 2,
+        "files": [
+          {
+            "filename": "shobdo-rank-v1-int8.onnx",
+            "bytes": 4962724,
+            "sha256": "e6f70868045e9b0c23ecec7a67d09b27c0e5fd38960804d47dbc38cc4ca05297",
+            "url": "./models/shobdo-rank-v1-int8.onnx",
+            "hf_url": "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-rank-v1-int8.onnx",
+            "release_url": "https://github.com/muhib-karim/shobdo/releases/download/v2.0.0/shobdo-rank-v1-int8.onnx"
+          },
+          {
+            "filename": "shobdo-rank-meta.json",
+            "bytes": 1534,
+            "sha256": "b0ee5fbd6a2257f6cce2e8a39a62992bd2d52ab77ea821771ca1986a33e62805",
+            "url": "./models/shobdo-rank-meta.json",
+            "hf_url": "https://huggingface.co/muhib-karim/shobdo/resolve/main/shobdo-rank-meta.json",
+            "release_url": "https://github.com/muhib-karim/shobdo/releases/download/v2.0.0/shobdo-rank-meta.json"
           }
         ]
       }

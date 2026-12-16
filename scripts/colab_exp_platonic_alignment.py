@@ -29,6 +29,26 @@ if str(REPO_ROOT) not in sys.path:
 
 EXPERIMENT_ID, SCHEMA_VERSION, LICENSE_ID, OUTPUT_FILENAME = "EXP-INTERP-004", 1, "Apache-2.0", "platonic_alignment_v1.json"
 CORE_MODALITIES: tuple[str, ...] = ("Ear", "Voice", "Sense_Loop0", "Sense_Loop2", "Sense_Loop4", "Read", "Pulse")
+TEN_MODALITY_REPS: tuple[str, ...] = (*CORE_MODALITIES, "Embed", "Guard", "Clear", "Echo", "Bridge_Audio", "Bridge_Vision", "Bridge_Text")
+ALL_PLATONIC_REPS: tuple[str, ...] = (*TEN_MODALITY_REPS, "Vibe", "Rank")
+MODALITY_SPEC: dict[str, dict[str, Any]] = {
+    "Ear": {"modality": "Ear", "family": "acoustic", "dim": 256},
+    "Voice": {"modality": "Voice", "family": "acoustic", "dim": 192},
+    "Sense_Loop0": {"modality": "Sense", "family": "sense", "dim": 512},
+    "Sense_Loop2": {"modality": "Sense", "family": "sense", "dim": 512},
+    "Sense_Loop4": {"modality": "Sense", "family": "sense", "dim": 512},
+    "Read": {"modality": "Read", "family": "visual", "dim": 256},
+    "Pulse": {"modality": "Pulse", "family": "acoustic", "dim": 128},
+    "Embed": {"modality": "Embed", "family": "semantic", "dim": 384},
+    "Guard": {"modality": "Guard", "family": "semantic", "dim": 256},
+    "Clear": {"modality": "Clear", "family": "acoustic", "dim": 160},
+    "Echo": {"modality": "Echo", "family": "acoustic", "dim": 192},
+    "Bridge_Audio": {"modality": "Bridge", "family": "multimodal", "dim": 384},
+    "Bridge_Vision": {"modality": "Bridge", "family": "multimodal", "dim": 384},
+    "Bridge_Text": {"modality": "Bridge", "family": "multimodal", "dim": 384},
+    "Vibe": {"modality": "Vibe", "family": "semantic", "dim": 192},
+    "Rank": {"modality": "Rank", "family": "semantic", "dim": 256},
+}
 CONVERGENCE_TARGETS: tuple[str, ...] = ("Read", "Ear", "Pulse", "Voice")
 PROVENANCE_SOURCES: tuple[str, ...] = (
     "zmsali/bangla-dialect-normalization", "aplycaebous/BanglaTLit", "aplycaebous/BnSentMix",
@@ -392,7 +412,7 @@ def _modality_family(mod_name: str) -> str:
         return "acoustic"
     if mod_name == "Read":
         return "visual"
-    if mod_name in ("Embed", "Guard"):
+    if mod_name in ("Embed", "Guard", "Vibe", "Rank"):
         return "semantic"
     return "multimodal" if mod_name.startswith("Bridge") else mod_name.lower()
 
@@ -412,7 +432,7 @@ def assemble_alignment_report(
     _sl = lambda mat: {ma: {mb: mat[ma][mb] for mb in modalities} for ma in modalities}
     cka_m, mknn_m, mp_m, ml_m = _sl(cka_full), _sl(mknn_res["mknn_matrix"]), _sl(mknn_res["mknn_p_perm_matrix"]), _sl(mknn_res["mknn_lift_matrix"])
     r2_m, pc_m = _sl(pred_res["procrustes_r2_matrix"]), _sl(pred_res["procrustes_cosine_matrix"])
-    ctargs, labels = [t for t in (*CONVERGENCE_TARGETS, "Embed", "Guard") if t in modalities], ("L0 Embed", "Loop 1", "Loop 2", "Loop 3", "Loop 4")
+    ctargs, labels = [t for t in (*CONVERGENCE_TARGETS, "Embed", "Guard", "Vibe", "Rank") if t in modalities], ("L0 Embed", "Loop 1", "Loop 2", "Loop 3", "Loop 4")
     loop_entries = []
     for ln in range(5):
         nm = f"Sense_Loop{ln}"
@@ -453,24 +473,61 @@ def assemble_alignment_report(
 
 
 def run_dry_run(args: argparse.Namespace, provenance: dict[str, Any], runtime_pkgs: dict[str, bool]) -> dict[str, Any]:
-    n, d_lat, d_rep, rng = max(24, min(int(args.max_examples), 200)), 10, 14, random.Random(args.seed)
+    exp_id = str(getattr(args, "exp_id", EXPERIMENT_ID) or EXPERIMENT_ID)
+    np_mod = _try_import_numpy()
+    if exp_id == "EXP-INTERP-006":
+        modalities = list(ALL_PLATONIC_REPS)
+    elif exp_id == "EXP-INTERP-005":
+        modalities = list(TEN_MODALITY_REPS)
+    else:
+        modalities = list(CORE_MODALITIES)
+    max_n = 36 if (len(modalities) > len(CORE_MODALITIES) and np_mod is None) else 200
+    n = max(24, min(int(args.max_examples), max_n))
+    d_lat = 10
+    d_rep = 10 if (len(modalities) > len(CORE_MODALITIES) and np_mod is None) else 14
+    n_perm = 30 if (len(modalities) > len(CORE_MODALITIES) and np_mod is None) else 60
+    rng = random.Random(args.seed)
     cents = [[rng.gauss(0.0, 0.85) for _ in range(d_lat)] for _ in range(6)]
     z_sem = [[cents[i % 6][j] + rng.gauss(0.0, 0.72) for j in range(d_lat)] for i in range(n)]
-    def _proj(sc: float, nz: float, ps: int) -> list[list[float]]:
+    def _proj(sc: float, nz: float, ps: int, dim_out: int | None = None) -> list[list[float]]:
+        out_d = dim_out or d_rep
         pr = random.Random(ps)
-        w = [[pr.gauss(0.0, 1.0 / math.sqrt(d_lat)) for _ in range(d_rep)] for _ in range(d_lat)]
-        return [[sc * sum(z_sem[i][r] * w[r][c] for r in range(d_lat)) + pr.gauss(0.0, nz) for c in range(d_rep)] for i in range(n)]
+        w = [[pr.gauss(0.0, 1.0 / math.sqrt(d_lat)) for _ in range(out_d)] for _ in range(d_lat)]
+        return [[sc * sum(z_sem[i][r] * w[r][c] for r in range(d_lat)) + pr.gauss(0.0, nz) for c in range(out_d)] for i in range(n)]
     reps = {"Voice": _proj(1.05, 0.48, args.seed + 101), "Ear": _proj(1.15, 0.42, args.seed + 102), "Pulse": _proj(0.78, 0.72, args.seed + 103), "Read": _proj(1.22, 0.36, args.seed + 104)}
     lreps = {}
     for ln, (sc, nz) in enumerate(((0.58, 0.92), (0.95, 0.56), (1.08, 0.46), (1.24, 0.35), (1.35, 0.28))):
         lreps[ln] = _proj(sc, nz, args.seed + 200 + ln)
-        if f"Sense_Loop{ln}" in CORE_MODALITIES:
+        if f"Sense_Loop{ln}" in modalities:
             reps[f"Sense_Loop{ln}"] = lreps[ln]
+    extra_proj_cfg = {
+        "Embed": (1.28, 0.33, 301),
+        "Guard": (1.18, 0.38, 302),
+        "Clear": (1.02, 0.50, 303),
+        "Echo": (0.96, 0.54, 304),
+        "Bridge_Audio": (1.14, 0.40, 305),
+        "Bridge_Vision": (1.20, 0.37, 306),
+        "Bridge_Text": (1.32, 0.30, 307),
+        "Vibe": (1.16, 0.39, 308),
+        "Rank": (1.25, 0.34, 309),
+    }
+    for mname in modalities:
+        if mname not in reps and mname in extra_proj_cfg:
+            sc, nz, offset = extra_proj_cfg[mname]
+            target_dim = int(MODALITY_SPEC[mname]["dim"]) if (np_mod is not None and mname in ("Vibe", "Rank")) else d_rep
+            reps[mname] = _proj(sc, nz, args.seed + offset, dim_out=target_dim)
     ef = sorted(args.models_dir.glob("*embed*.onnx")) if args.models_dir.is_dir() else []
     gf = sorted(args.models_dir.glob("*guard*.onnx")) if args.models_dir.is_dir() else []
-    opt_i = {"Embed": {"present": bool(ef), "files": [p.name for p in ef]}, "Guard": {"present": bool(gf), "files": [p.name for p in gf]}}
+    vf = sorted(args.models_dir.glob("*vibe*.onnx")) if args.models_dir.is_dir() else []
+    rf = sorted(args.models_dir.glob("*rank*.onnx")) if args.models_dir.is_dir() else []
+    opt_i = {
+        "Embed": {"present": bool(ef), "files": [p.name for p in ef]},
+        "Guard": {"present": bool(gf), "files": [p.name for p in gf]},
+        "Vibe": {"present": bool(vf), "files": [p.name for p in vf], "spec_dim": MODALITY_SPEC["Vibe"]["dim"]},
+        "Rank": {"present": bool(rf), "files": [p.name for p in rf], "spec_dim": MODALITY_SPEC["Rank"]["dim"]},
+    }
     dinfo = {"n_concepts": n, "categories": {"banglish": n // 4, "dialect": n // 4, "orthography_punct": n // 4, "standard_register": n - 3 * (n // 4)}, "sources": ["synthetic_platonic_manifold"], "zero_leakage_enforced": True, "leakage_violations": 0}
-    return assemble_alignment_report(reps=reps, loop_reps=lreps, modalities=list(CORE_MODALITIES), n_concepts=n, seed=args.seed, n_perm=60, provenance=provenance, dataset_info=dinfo, optional_info=opt_i, dry_run=True, models_dir=args.models_dir, runtime_pkgs=runtime_pkgs)
+    return assemble_alignment_report(reps=reps, loop_reps=lreps, modalities=modalities, n_concepts=n, seed=args.seed, n_perm=n_perm, provenance=provenance, dataset_info=dinfo, optional_info=opt_i, dry_run=True, models_dir=args.models_dir, runtime_pkgs=runtime_pkgs)
 
 
 def _build_probe_onnx_and_session(src_onnx: Path, dst_onnx: Path, extra_tensors: list[str], threads: int) -> tuple[Any, dict[str, int]]:
@@ -690,6 +747,30 @@ def run_live(args: argparse.Namespace, provenance: dict[str, Any], runtime_pkgs:
     _opt_mod("Bridge_Audio", bridge_files_ok, "shobdo-bridge-audio-v1-int8.onnx", lambda: (_get_bridge().encode_audio(pcm16s, sample_rate=16000, dim=384), 384))
     _opt_mod("Bridge_Vision", bridge_files_ok, "shobdo-bridge-vision-v1-int8.onnx", lambda: (_get_bridge().encode_image(pil_imgs, dim=384), 384))
     _opt_mod("Bridge_Text", bridge_files_ok, "shobdo-bridge-text-v1-int8.onnx", lambda: (_get_bridge().encode_text(bntxts, dim=384), 384))
+    def _ex_vibe():
+        from shobdo_vibe import VibeONNX, encode_vibe_text
+        vibe_path = mdir / "shobdo-vibe-v1-int8.onnx"
+        vr = VibeONNX(vibe_path, threads=args.threads, fallback_mode=False)
+        vs = []
+        for t in bntxts:
+            b_ids, ng_ids, mask = encode_vibe_text(t, cfg=vr.config)
+            feed = {
+                "byte_ids": vr._to_input_array("byte_ids", b_ids),
+                "ngram_ids": vr._to_input_array("ngram_ids", ng_ids),
+                "attention_mask": vr._to_input_array("attention_mask", mask),
+            }
+            outs = vr.session.run(None, feed)
+            pooled = np.asarray(outs[4][0], dtype=np.float64).reshape(-1)
+            vs.append(pooled.tolist())
+        return vs, len(vs[0]) if vs else int(vr.config.d_model)
+    _opt_mod("Vibe", (mdir / "shobdo-vibe-v1-int8.onnx").is_file(), "shobdo-vibe-v1-int8.onnx", _ex_vibe)
+    def _ex_rank():
+        from shobdo_rank import RankONNX
+        rank_path = mdir / "shobdo-rank-v1-int8.onnx"
+        rr = RankONNX(rank_path, threads=args.threads, fallback_mode=False)
+        _, reprs = rr.score_pairs_with_repr([(it["sense_text"], it["standard_bn"]) for it in concepts], batch_size=32)
+        return reprs, len(reprs[0]) if reprs else int(rr.config.d_model)
+    _opt_mod("Rank", (mdir / "shobdo-rank-v1-int8.onnx").is_file(), "shobdo-rank-v1-int8.onnx", _ex_rank)
     dinfo = {"n_concepts": corpus["n_concepts"], "categories": corpus["categories"], "sources": corpus["sources"], "zero_leakage_enforced": corpus["zero_leakage_enforced"], "leakage_violations": corpus["leakage_violations"], "blocklist_scrubbed_count": corpus.get("blocklist_scrubbed_count", 0), "read_font_path": fpath or "synthetic_matra_fallback"}
     return assemble_alignment_report(reps=reps, loop_reps=lreps, modalities=modalities, n_concepts=corpus["n_concepts"], seed=args.seed, n_perm=200, provenance=provenance, dataset_info=dinfo, optional_info=opt_info, dry_run=False, models_dir=mdir, runtime_pkgs=runtime_pkgs)
 

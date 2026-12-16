@@ -1,7 +1,7 @@
 {
   "model": "shobdo-bridge-v1",
   "version": "1.0",
-  "experiment_id": "EXP-BRIDGE-001",
+  "experiment_id": "EXP-BRIDGE-003",
   "license": "Apache-2.0",
   "opset": 17,
   "embed_dim": 384,
@@ -11,53 +11,53 @@
     256,
     384
   ],
-  "total_bytes": 6282031,
-  "total_mb": 6.282,
+  "total_bytes": 6282085,
+  "total_mb": 6.2821,
   "towers": {
     "audio": {
       "ok": true,
-      "tower": "audio",
-      "size_bytes": 1804932,
-      "size_mb": 1.8049,
+      "size_bytes": 1804992,
+      "size_mb": 1.805,
       "conv_integer_nodes": 0,
       "matmul_nbits_nodes": 0,
       "matmul_integer_nodes": 11,
       "dynamic_quantize_nodes": 11,
       "total_nodes": 224,
+      "tower": "audio",
       "onnx_file": "shobdo-bridge-audio-v1-int8.onnx",
       "params": 745152,
-      "parity_max_err": 1.1920928955078125e-07,
-      "min_cosine_similarity": 0.999991
+      "parity_max_err": 1.7881393432617188e-07,
+      "min_cosine_similarity": 0.999933
     },
     "vision": {
       "ok": true,
-      "tower": "vision",
-      "size_bytes": 1812418,
+      "size_bytes": 1812413,
       "size_mb": 1.8124,
       "conv_integer_nodes": 0,
       "matmul_nbits_nodes": 0,
       "matmul_integer_nodes": 6,
       "dynamic_quantize_nodes": 6,
       "total_nodes": 219,
+      "tower": "vision",
       "onnx_file": "shobdo-bridge-vision-v1-int8.onnx",
       "params": 692976,
-      "parity_max_err": 1.341104507446289e-07,
-      "min_cosine_similarity": 0.999999
+      "parity_max_err": 2.086162567138672e-07,
+      "min_cosine_similarity": 0.99997
     },
     "text": {
       "ok": true,
-      "tower": "text",
-      "size_bytes": 2664681,
+      "size_bytes": 2664680,
       "size_mb": 2.6647,
       "conv_integer_nodes": 0,
       "matmul_nbits_nodes": 0,
       "matmul_integer_nodes": 12,
       "dynamic_quantize_nodes": 12,
       "total_nodes": 262,
+      "tower": "text",
       "onnx_file": "shobdo-bridge-text-v1-int8.onnx",
       "params": 1216672,
-      "parity_max_err": 8.940696716308594e-08,
-      "min_cosine_similarity": 0.99997
+      "parity_max_err": 7.450580596923828e-08,
+      "min_cosine_similarity": 0.999922
     }
   },
   "estimated_params": {

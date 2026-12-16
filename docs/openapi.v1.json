@@ -252,6 +252,29 @@
         ],
         "type": "object"
       },
+      "CallAuditRequest": {
+        "properties": {
+          "audio_b64": {
+            "contentEncoding": "base64",
+            "minLength": 1,
+            "type": "string"
+          },
+          "max_speakers": {
+            "default": 6,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "sample_rate": {
+            "default": 16000,
+            "minimum": 8000,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "audio_b64"
+        ],
+        "type": "object"
+      },
       "DocExtractRequest": {
         "properties": {
           "image_b64": {
@@ -994,6 +1017,97 @@
         },
         "type": "object"
       },
+      "RerankRequest": {
+        "properties": {
+          "docs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "documents": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "query": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "top_k": {
+            "default": 10,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "RerankResponse": {
+        "properties": {
+          "fallback_mode": {
+            "type": "boolean"
+          },
+          "model": {
+            "type": "string"
+          },
+          "object": {
+            "const": "list",
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/RerankResultItem"
+            },
+            "type": "array"
+          },
+          "top_k": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "object",
+          "model",
+          "query",
+          "top_k",
+          "fallback_mode",
+          "results"
+        ],
+        "type": "object"
+      },
+      "RerankResultItem": {
+        "properties": {
+          "doc": {
+            "type": "string"
+          },
+          "index": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "prob": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "score": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "index",
+          "doc",
+          "score",
+          "prob"
+        ],
+        "type": "object"
+      },
       "SenseRequest": {
         "properties": {
           "beam_size": {
@@ -1491,6 +1605,20 @@
           "total_shipped_artifacts",
           "loopback_only"
         ],
+        "type": "object"
+      },
+      "VibeAnalyzeRequest": {
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "texts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
         "type": "object"
       }
     }
@@ -2479,6 +2607,61 @@
         ]
       }
     },
+    "/v1/pipelines/call-audit": {
+      "post": {
+        "description": "Denoises call audio, diarizes speaker turns, transcribes when Ear is loaded, analyzes affect/urgency, and detects/redacts PII.",
+        "operationId": "runCallCenterAuditPipeline",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallAuditRequest"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "audio/wav": {
+              "schema": {
+                "contentMediaType": "audio/wav",
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericObjectResponse"
+                }
+              }
+            },
+            "description": "Call-center audit report with turns, urgency, PII count, and escalation flag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Run Clear -> Echo -> Ear -> Vibe -> Guard call-center audit pipeline",
+        "tags": [
+          "Pipelines"
+        ]
+      }
+    },
     "/v1/rag/index": {
       "post": {
         "description": "Indexes strings or document records with Bangla BM25 + Matryoshka dense and 1-bit binary vectors.",
@@ -2561,6 +2744,47 @@
         ]
       }
     },
+    "/v1/rerank": {
+      "post": {
+        "description": "Scores (query, document) pairs across Bangla, Banglish, and English and returns descending ranked results.",
+        "operationId": "rerankDocuments",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RerankRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RerankResponse"
+                }
+              }
+            },
+            "description": "Ranked documents with logits and calibrated probabilities."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Rerank candidate documents via Shobdo Rank v1.0 cross-encoder",
+        "tags": [
+          "Retrieval"
+        ]
+      }
+    },
     "/v1/sense": {
       "post": {
         "description": "Executes transliteration, OCR/ASR repair, code-mix normalization, dialect standardization, punctuation, or G2P.",
@@ -2638,6 +2862,47 @@
           }
         },
         "summary": "Stream long-text Shobdo Sense output over SSE (text/event-stream)",
+        "tags": [
+          "Text"
+        ]
+      }
+    },
+    "/v1/vibe/analyze": {
+      "post": {
+        "description": "Classifies Bangla, Banglish, and English text across 3-class sentiment, 7-class emotion, 4-class register, and continuous urgency.",
+        "operationId": "analyzeVibe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VibeAnalyzeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericObjectResponse"
+                }
+              }
+            },
+            "description": "Structured sentiment, emotion, register, and urgency analysis."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Analyze sentiment, emotion, register, and urgency via Shobdo Vibe v1.0",
         "tags": [
           "Text"
         ]

@@ -76,8 +76,44 @@ _OMNI_OPTS = (
     ("--fallback", {"action": "store_true", "help": "Allow fallback mode for optional modalities when ONNX weights are absent"}),
     ("--json", {"action": "store_true", "help": "Output structured JSON report"}),
 )
+_VIBE_OPTS = (
+    ("text", {"nargs": "?", "default": None, "help": "Optional Bangla/Banglish/English text to analyze"}),
+    ("--models-dir", {"type": Path, "default": None, "help": "Optional Vibe models directory or ONNX path"}),
+    ("--threads", {"type": int, "default": 1}),
+    ("--fallback", {"action": "store_true", "help": "Force zero-dep pure-Python lexical fallback mode"}),
+    ("--json", {"action": "store_true", "help": "Output strict JSON report"}),
+)
+_RANK_OPTS = (
+    ("query", {"nargs": "?", "default": None, "help": "Optional search query to rerank against --docs"}),
+    ("--docs", {"nargs": "+", "default": None, "help": "Candidate document strings to rerank"}),
+    ("--top-k", {"type": int, "default": 10, "help": "Number of top-ranked documents to return"}),
+    ("--models-dir", {"type": Path, "default": None, "help": "Optional Rank models directory or ONNX path"}),
+    ("--threads", {"type": int, "default": 1}),
+    ("--fallback", {"action": "store_true", "help": "Force zero-dep pure-Python fallback mode"}),
+    ("--json", {"action": "store_true", "help": "Output strict JSON report"}),
+)
+_PIPELINE_OPTS = (
+    ("pipeline", {"choices": ("voice-agent", "rag", "doc-intel", "call-audit"), "help": "Compound super-pipeline to run"}),
+    ("--audio", {"type": Path, "default": None, "help": "Optional WAV file for voice-agent / call-audit"}),
+    ("--image", {"type": Path, "default": None, "help": "Optional image file for doc-intel"}),
+    ("--text", {"default": None, "help": "Optional input text for doc-intel or rag"}),
+    ("--query", {"default": None, "help": "Query string for rag pipeline"}),
+    ("--docs", {"nargs": "+", "default": None, "help": "Candidate documents for rag pipeline"}),
+    ("--top-k", {"type": int, "default": 5}),
+    ("--mode", {"default": None, "help": "Optional Sense mode override"}),
+    ("--voice", {"default": "bd_female", "help": "Voice speaker for voice-agent"}),
+    ("--synthesize", {"action": "store_true", "help": "Synthesize response audio in voice-agent"}),
+    ("--max-speakers", {"type": int, "default": 6, "help": "Max speakers for call-audit"}),
+    ("--models-dir", {"type": Path, "default": Path("web/models")}),
+    ("--threads", {"type": int, "default": 1}),
+    ("--fallback", {"action": "store_true", "help": "Prefer fallback mode for optional modalities"}),
+    ("--json", {"action": "store_true", "help": "Output strict JSON report"}),
+)
 
-_add_ear_arguments, _add_clear_arguments, _add_echo_arguments, _add_bridge_arguments = (lambda p, o=o: _add_opts(p, o) for o in (_EAR_OPTS, _CLEAR_OPTS, _ECHO_OPTS, _BRIDGE_OPTS))
+_add_ear_arguments, _add_clear_arguments, _add_echo_arguments, _add_bridge_arguments, _add_vibe_arguments, _add_rank_arguments = (
+    lambda p, o=o: _add_opts(p, o)
+    for o in (_EAR_OPTS, _CLEAR_OPTS, _ECHO_OPTS, _BRIDGE_OPTS, _VIBE_OPTS, _RANK_OPTS)
+)
 def _build_ear_parser(): return _add_opts(argparse.ArgumentParser(description="Transcribe Bangla WAV audio locally via Shobdo Ear ONNX."), _EAR_OPTS)
 
 def _run_ear_command(a: argparse.Namespace) -> None:
@@ -160,6 +196,47 @@ def _run_bridge_command(args: argparse.Namespace) -> dict:
 def main_clear(argv: list[str] | None = None) -> None: print(_J(_run_clear_command(_add_clear_arguments(argparse.ArgumentParser(description="Denoise Bangla speech WAV locally via Shobdo Clear v1.0.")).parse_args(argv))))
 def main_echo(argv: list[str] | None = None) -> None: print(_J(_run_echo_command(_add_echo_arguments(argparse.ArgumentParser(description="Speaker verification & diarization via Shobdo Echo v1.0.")).parse_args(argv))))
 def main_bridge(argv: list[str] | None = None) -> None: print(_J(_run_bridge_command(_add_bridge_arguments(argparse.ArgumentParser(description="Tri-modal Audio-Vision-Text Platonic encoder via Shobdo Bridge v1.0.")).parse_args(argv))))
+
+def _run_vibe_command(args: argparse.Namespace) -> dict:
+    from shobdo_vibe import VibeConfig, VibeONNX, estimate_vibe_int8_bytes, estimate_vibe_param_count
+    if args.text is not None:
+        eng = VibeONNX(model_or_dir=args.models_dir, threads=args.threads, fallback_mode=True if (args.fallback or args.models_dir is None) else None)
+        return {"status": "ok", "mode": "fallback" if eng.fallback_mode else "onnx", "text": args.text, **eng.analyze(args.text)}
+    cfg = VibeConfig()
+    return {"status": "ok", "mode": "inspect", "config": cfg.to_dict(), "estimated_params": estimate_vibe_param_count(cfg), "estimated_int8_bytes": estimate_vibe_int8_bytes(cfg)}
+
+def _run_rank_command(args: argparse.Namespace) -> dict:
+    from shobdo_rank import RankConfig, RankONNX, estimate_rank_int8_bytes, estimate_rank_param_count
+    if args.query is not None:
+        eng = RankONNX(model_or_dir=args.models_dir, threads=args.threads, fallback_mode=True if (args.fallback or args.models_dir is None) else None)
+        docs = list(args.docs or [])
+        return {"status": "ok", "mode": "fallback" if eng.fallback_mode else "onnx", "query": args.query, "top_k": int(args.top_k), "results": eng.rerank(args.query, docs, top_k=args.top_k)}
+    cfg = RankConfig()
+    return {"status": "ok", "mode": "inspect", "config": cfg.to_dict(), "estimated_params": estimate_rank_param_count(cfg), "estimated_int8_bytes": estimate_rank_int8_bytes(cfg)}
+
+def _run_pipeline_command(args: argparse.Namespace) -> dict:
+    from .omni import ShobdoOmni
+    omni = ShobdoOmni(args.models_dir, threads=args.threads, fallback_mode=True if args.fallback else None)
+    kind = args.pipeline
+    if kind == "voice-agent":
+        audio_in: Any = args.audio if args.audio is not None else (args.text if args.text is not None else [0.0] * 1600)
+        res = omni.voice_agent(audio_in, mode=args.mode or "<bn>", voice=args.voice, synthesize=bool(args.synthesize))
+        return {"status": "ok", **res}
+    if kind == "rag":
+        res = omni.rag_answer(args.query or args.text or "", list(args.docs or []), top_k=args.top_k, mode=args.mode or "<fix>")
+        return {"status": "ok", **res}
+    if kind == "doc-intel":
+        src: Any = args.image if args.image is not None else (args.text or "")
+        res = omni.document_intelligence(src, mode=args.mode or "<fix>")
+        return {"status": "ok", **res}
+    if kind == "call-audit":
+        audio_in = args.audio if args.audio is not None else [0.0] * 8000
+        res = omni.call_center_audit(audio_in, max_speakers=args.max_speakers)
+        return {"status": "ok", **res}
+    raise SystemExit(f"error: unknown pipeline {kind!r}")
+
+def main_vibe(argv: list[str] | None = None) -> None: print(_J(_run_vibe_command(_add_vibe_arguments(argparse.ArgumentParser(description="Analyze Bangla/Banglish sentiment, emotion, register & urgency via Shobdo Vibe v1.0.")).parse_args(argv))))
+def main_rank(argv: list[str] | None = None) -> None: print(_J(_run_rank_command(_add_rank_arguments(argparse.ArgumentParser(description="Rerank Bangla/Banglish/English documents via Shobdo Rank v1.0.")).parse_args(argv))))
 
 def _load_profile_suite_module():
     try: return importlib.import_module("benchmarks.profile_onnx_suite")
@@ -244,11 +321,14 @@ _SUBCMDS: dict[str, tuple[str, dict[str, Any], tuple[tuple, ...]]] = {
     "clear": ("Denoise speech WAV or inspect Shobdo Clear v1.0", {}, _CLEAR_OPTS),
     "echo": ("Extract speaker embedding, verify or diarize audio via Shobdo Echo v1.0", {}, _ECHO_OPTS),
     "bridge": ("Encode text/audio/image via Shobdo Bridge v1.0 tri-modal encoder", {}, _BRIDGE_OPTS),
-    "omni": ("Inspect or verify all 10 live ONNX engines via ShobdoOmni", {}, _OMNI_OPTS),
+    "vibe": ("Analyze sentiment, emotion, register & urgency via Shobdo Vibe v1.0", {}, _VIBE_OPTS),
+    "rank": ("Cross-encoder rerank candidate documents via Shobdo Rank v1.0", {}, _RANK_OPTS),
+    "pipeline": ("Run Shobdo 12-modality compound super-pipelines", {}, _PIPELINE_OPTS),
+    "omni": ("Inspect or verify all 12 live ONNX engines via ShobdoOmni", {}, _OMNI_OPTS),
 }
 
 def _build_main_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="shobdo", description="Shobdo 10-modality offline Bangla Edge-AI CLI")
+    parser = argparse.ArgumentParser(prog="shobdo", description="Shobdo 12-modality offline Bangla Edge-AI CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
     for name, (h, kw, opts) in _SUBCMDS.items(): _add_opts(sub.add_parser(name, help=h, **kw), opts)
     return parser
@@ -293,7 +373,7 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd in ("mcp", "batch"):
         mod = importlib.import_module(f"shobdo.{a.cmd}" if a.cmd == "batch" else "shobdo.mcp_server")
         if rc := mod.main(getattr(a, f"{a.cmd}_args")): raise SystemExit(rc)
-    elif a.cmd in ("pulse", "duplex", "clear", "echo", "bridge"):
+    elif a.cmd in ("pulse", "duplex", "clear", "echo", "bridge", "vibe", "rank", "pipeline"):
         print(_J(globals()[f"_run_{a.cmd}_command"](a)))
     elif a.cmd == "embed":
         from shobdo_embed import EmbedONNX

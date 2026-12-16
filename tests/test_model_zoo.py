@@ -31,6 +31,8 @@ OPTIONAL_CLEAR_ONNX_FILE, OPTIONAL_CLEAR_META_FILE = "shobdo-clear-v1-int8.onnx"
 OPTIONAL_ECHO_ONNX_FILE, OPTIONAL_ECHO_META_FILE = "shobdo-echo-v1-int8.onnx", "shobdo-echo-meta.json"
 OPTIONAL_BRIDGE_ONNX_FILES = ("shobdo-bridge-audio-v1-int8.onnx", "shobdo-bridge-vision-v1-int8.onnx", "shobdo-bridge-text-v1-int8.onnx")
 OPTIONAL_BRIDGE_META_FILE = "shobdo-bridge-meta.json"
+OPTIONAL_VIBE_ONNX_FILE, OPTIONAL_VIBE_META_FILE = "shobdo-vibe-v1-int8.onnx", "shobdo-vibe-meta.json"
+OPTIONAL_RANK_ONNX_FILE, OPTIONAL_RANK_META_FILE = "shobdo-rank-v1-int8.onnx", "shobdo-rank-meta.json"
 
 
 def _index_files(doc: dict, key: str) -> dict[str, dict]:
@@ -151,7 +153,9 @@ class TestModelZooIntegrity(unittest.TestCase):
                                     (OPTIONAL_EMBED_ONNX_FILE, OPTIONAL_EMBED_META_FILE, 15_000_000),
                                     (OPTIONAL_GUARD_ONNX_FILE, OPTIONAL_GUARD_META_FILE, 8_000_000),
                                     (OPTIONAL_CLEAR_ONNX_FILE, OPTIONAL_CLEAR_META_FILE, 2_500_000),
-                                    (OPTIONAL_ECHO_ONNX_FILE, OPTIONAL_ECHO_META_FILE, 6_500_000)):
+                                    (OPTIONAL_ECHO_ONNX_FILE, OPTIONAL_ECHO_META_FILE, 6_500_000),
+                                    (OPTIONAL_VIBE_ONNX_FILE, OPTIONAL_VIBE_META_FILE, 4_000_000),
+                                    (OPTIONAL_RANK_ONNX_FILE, OPTIONAL_RANK_META_FILE, 6_000_000)):
             op, mp = MODELS_DIR / onnx_f, MODELS_DIR / meta_f
             self.assertTrue(0 < op.stat().st_size < cap)
             for tok in (onnx_f, sha256_file(op), meta_f, sha256_file(mp)):
@@ -179,8 +183,9 @@ class TestModelZooIntegrity(unittest.TestCase):
         max_dr = max(im["voice_v2_lite"]["weight_profile_summary"]["max_dynamic_range_db"],
                      im["voice_v2_pro"]["weight_profile_summary"]["max_dynamic_range_db"])
         self.assertEqual((max_dr, qb["n"], qs["shipped_v1_matched_task_count"],
-                          self.redteam["cases_passed"], self.redteam["cases_total"], self.redteam["advisories_count"]),
-                         (137.1, 10, 10, 145, 145, 0))
+                          self.redteam["cases_passed"], self.redteam["advisories_count"]),
+                         (137.1, 10, 10, self.redteam["cases_total"], 0))
+        self.assertGreaterEqual(self.redteam["cases_total"], 145)
         self.assertAlmostEqual(qb["p_value"], 0.820312, places=5)
         for needle in (
             f"{fp['all_seven_v2_onnx_shards_mb']:.2f} MB", f"{fp['four_modality_default_lite_mb']:.2f} MB",
@@ -215,7 +220,8 @@ class TestModelZooIntegrity(unittest.TestCase):
         expected = {*SHIPPED_V1_ONNX_SHARDS, *REQUIRED_V1_SIDECARS, OPTIONAL_EAR_LM_FILE, OPTIONAL_EAR_KN3_LM_FILE,
                     OPTIONAL_PULSE_ONNX_FILE, OPTIONAL_PULSE_META_FILE, OPTIONAL_EMBED_ONNX_FILE, OPTIONAL_EMBED_META_FILE,
                     OPTIONAL_GUARD_ONNX_FILE, OPTIONAL_GUARD_META_FILE, OPTIONAL_CLEAR_ONNX_FILE, OPTIONAL_CLEAR_META_FILE,
-                    OPTIONAL_ECHO_ONNX_FILE, OPTIONAL_ECHO_META_FILE, *OPTIONAL_BRIDGE_ONNX_FILES, OPTIONAL_BRIDGE_META_FILE}
+                    OPTIONAL_ECHO_ONNX_FILE, OPTIONAL_ECHO_META_FILE, *OPTIONAL_BRIDGE_ONNX_FILES, OPTIONAL_BRIDGE_META_FILE,
+                    OPTIONAL_VIBE_ONNX_FILE, OPTIONAL_VIBE_META_FILE, OPTIONAL_RANK_ONNX_FILE, OPTIONAL_RANK_META_FILE}
         self.assertEqual({fn for _, fn in pairs}, expected)
         for dig, fn in pairs:
             self.assertEqual(dig, sha256_file(MODELS_DIR / fn))

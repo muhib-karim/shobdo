@@ -1,0 +1,274 @@
+{
+  "family": "vibe_v1",
+  "mode": "live",
+  "dry_run": false,
+  "experiment_id": "EXP-VIBE-001",
+  "revision": "v1.0",
+  "license": "Apache-2.0",
+  "gpu": "NVIDIA L4",
+  "commit": "HEAD",
+  "elapsed_s": 463.82,
+  "provenance": {
+    "verified": true,
+    "corpora": [
+      "aplycaebous/BnSentMix",
+      "zmsali/bangla-dialect-normalization",
+      "aplycaebous/BanglaTLit",
+      "ai4bharat/sangraha"
+    ],
+    "entries": [
+      {
+        "id": "aplycaebous/BnSentMix",
+        "spdx": "Apache-2.0",
+        "canonical_url": "https://huggingface.co/datasets/aplycaebous/BnSentMix",
+        "distillation_ok": true
+      },
+      {
+        "id": "zmsali/bangla-dialect-normalization",
+        "spdx": "Apache-2.0",
+        "canonical_url": "https://doi.org/10.17632/bj5jgk878b.2",
+        "distillation_ok": true
+      },
+      {
+        "id": "aplycaebous/BanglaTLit",
+        "spdx": "MIT",
+        "canonical_url": "https://huggingface.co/datasets/aplycaebous/BanglaTLit",
+        "distillation_ok": true
+      },
+      {
+        "id": "ai4bharat/sangraha",
+        "spdx": "CC-BY-4.0",
+        "canonical_url": "https://huggingface.co/datasets/ai4bharat/sangraha",
+        "distillation_ok": true
+      }
+    ],
+    "blocked_source_rejected": true
+  },
+  "data_summary": {
+    "clean_train_rows": 32510,
+    "eval_rows": 432,
+    "bnsentmix_heldout_rows": 240,
+    "distill_rows": 1200,
+    "corpus_counts": {
+      "aplycaebous/BnSentMix": 18055,
+      "zmsali/bangla-dialect-normalization": 2400,
+      "aplycaebous/BanglaTLit": 2400,
+      "ai4bharat/sangraha": 1500
+    },
+    "scrub_stats": {
+      "exact_dropped": 2,
+      "blocklist_dropped": 0,
+      "near_dup_dropped": 3
+    }
+  },
+  "leakage_violations": 0,
+  "config": {
+    "max_len": 192,
+    "byte_vocab": 260,
+    "ngram_buckets": 8192,
+    "ngram_dim": 32,
+    "d_model": 192,
+    "n_heads": 4,
+    "num_layers": 4,
+    "d_ff": 512,
+    "dropout": 0.1,
+    "n_sentiment": 3,
+    "n_emotion": 7,
+    "n_register": 4,
+    "sentiment_labels": [
+      "negative",
+      "neutral",
+      "positive"
+    ],
+    "emotion_labels": [
+      "neutral",
+      "joy",
+      "anger",
+      "sadness",
+      "fear",
+      "surprise",
+      "disgust"
+    ],
+    "register_labels": [
+      "cholit",
+      "sadhu",
+      "banglish",
+      "regional_dialect"
+    ],
+    "urgency_labels": [
+      "low",
+      "medium",
+      "high"
+    ]
+  },
+  "param_count": 1781392,
+  "params": 1781392,
+  "training": {
+    "steps": 9000,
+    "batch_size": 64,
+    "lr": 0.0014,
+    "ema_decay": 0.9985,
+    "loss_start_end": [
+      7.98826,
+      1.3804
+    ]
+  },
+  "parity_max_err": 2.86102294921875e-06,
+  "onnx_export": {
+    "ok": true,
+    "size_bytes": 2991181,
+    "size_mb": 2.9912,
+    "conv_integer_nodes": 0,
+    "matmul_nbits_nodes": 0,
+    "matmul_integer_nodes": 30,
+    "dynamic_quantize_nodes": 19,
+    "total_nodes": 485,
+    "size_kb": 2921.08,
+    "conv_nodes": 0,
+    "op_histogram": {
+      "Add": 55,
+      "Cast": 36,
+      "Clip": 1,
+      "Concat": 16,
+      "Constant": 105,
+      "Div": 1,
+      "DynamicQuantizeLinear": 19,
+      "Gather": 11,
+      "LayerNormalization": 10,
+      "MatMul": 9,
+      "MatMulInteger": 30,
+      "Mul": 98,
+      "ReduceSum": 3,
+      "Reshape": 16,
+      "Shape": 9,
+      "Slice": 1,
+      "Softmax": 5,
+      "Squeeze": 1,
+      "Sub": 2,
+      "Tanh": 4,
+      "Transpose": 16,
+      "Unsqueeze": 37
+    },
+    "fp32_size_bytes": 7172448,
+    "param_count": 1781392,
+    "params": 1781392,
+    "parity_max_err": 2.86102294921875e-06,
+    "int8_fp32_max_err": 0.12263119220733643,
+    "sha256": "8baa068a12f2092bc32a707c415db3981c4b9fd5df4af646b8b66558f6e970b4",
+    "onnx_path": "/content/shobdo/out/shobdo-vibe-v1-int8.onnx",
+    "meta_path": "/content/shobdo/out/shobdo-vibe-meta.json"
+  },
+  "metrics": {
+    "n_eval": 432,
+    "n_sentiment": 432,
+    "n_register": 192,
+    "n_emotion": 192,
+    "n_urgency": 192,
+    "sentiment_macro_f1": 0.710533,
+    "sentiment_accuracy": 0.729167,
+    "register_accuracy": 0.822917,
+    "emotion_macro_f1": 0.745074,
+    "urgency_auroc": 0.858838,
+    "cpu_1t_ms": 9.8744,
+    "cpu_1t_ms_per_sample": 9.8744,
+    "paired_bootstrap": {
+      "n": 432,
+      "seed": 42,
+      "n_resamples": 1000,
+      "alpha": 0.05,
+      "mean_a": 0.729167,
+      "mean_b": 0.636574,
+      "diff_mean": 0.092593,
+      "diff_std": 0.646777,
+      "bootstrap_se": 0.030597,
+      "ci_low": 0.030093,
+      "ci_high": 0.148148,
+      "excludes_zero": true,
+      "cohens_dz": 0.14316,
+      "p_value": 0.002997,
+      "permutation_mode": "monte_carlo"
+    }
+  },
+  "bnsentmix_heldout_metrics": {
+    "n_eval": 240,
+    "n_sentiment": 240,
+    "n_register": 0,
+    "n_emotion": 0,
+    "n_urgency": 0,
+    "sentiment_macro_f1": 0.729332,
+    "sentiment_accuracy": 0.729167,
+    "register_accuracy": 0.0,
+    "emotion_macro_f1": 0.0,
+    "urgency_auroc": 0.0,
+    "cpu_1t_ms": 9.7569,
+    "cpu_1t_ms_per_sample": 9.7569,
+    "paired_bootstrap": {
+      "n": 240,
+      "seed": 42,
+      "n_resamples": 1000,
+      "alpha": 0.05,
+      "mean_a": 0.729167,
+      "mean_b": 0.495833,
+      "diff_mean": 0.233333,
+      "diff_std": 0.636851,
+      "bootstrap_se": 0.041235,
+      "ci_low": 0.15,
+      "ci_high": 0.316667,
+      "excludes_zero": true,
+      "cohens_dz": 0.366386,
+      "p_value": 0.000999,
+      "permutation_mode": "monte_carlo"
+    }
+  },
+  "anchor_eval_metrics": {
+    "n_eval": 192,
+    "n_sentiment": 192,
+    "n_register": 192,
+    "n_emotion": 192,
+    "n_urgency": 192,
+    "sentiment_macro_f1": 0.634859,
+    "sentiment_accuracy": 0.729167,
+    "register_accuracy": 0.822917,
+    "emotion_macro_f1": 0.745074,
+    "urgency_auroc": 0.858838,
+    "cpu_1t_ms": 9.833,
+    "cpu_1t_ms_per_sample": 9.833,
+    "paired_bootstrap": {
+      "n": 192,
+      "seed": 42,
+      "n_resamples": 1000,
+      "alpha": 0.05,
+      "mean_a": 0.729167,
+      "mean_b": 0.8125,
+      "diff_mean": -0.083333,
+      "diff_std": 0.616809,
+      "bootstrap_se": 0.044899,
+      "ci_low": -0.171875,
+      "ci_high": 0.0,
+      "excludes_zero": false,
+      "cohens_dz": -0.135104,
+      "p_value": 0.085914,
+      "permutation_mode": "monte_carlo"
+    }
+  },
+  "vibe_v1_gates": {
+    "clean_room_provenance": true,
+    "zero_leakage": true,
+    "onnx_size_under_4mb": true,
+    "zero_conv_integer": true,
+    "zero_matmul_nbits": true,
+    "parity_le_1e4": true,
+    "sentiment_macro_f1_ok": true,
+    "register_accuracy_ok": true,
+    "emotion_macro_f1_ok": true,
+    "urgency_auroc_ok": true,
+    "cpu_1t_fast": true,
+    "all_passed": true
+  },
+  "artifacts": {
+    "onnx": "/content/shobdo/out/shobdo-vibe-v1-int8.onnx",
+    "meta": "/content/shobdo/out/shobdo-vibe-meta.json",
+    "json": "/content/shobdo/out/vibe_v1.json",
+    "bundle": "/content/shobdo/out/vibe_v1_bundle.tar.gz"
+  }
+}

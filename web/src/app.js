@@ -22,6 +22,8 @@ import { GuardONNXEngine } from "./onnx_guard.js";
 import { ClearONNXEngine, computeSiSdrDb } from "./onnx_clear.js";
 import { EchoONNXEngine } from "./onnx_echo.js";
 import { BridgeONNXEngine } from "./onnx_bridge.js";
+import { VibeONNXEngine } from "./onnx_vibe.js";
+import { RankONNXEngine, sigmoid as rankSigmoid } from "./onnx_rank.js";
 import { $, copyText, flashText, bindSegmented, bindSubmitShortcut, withProgress, inspectModelCache, clearModelCache, reportDiagnostic, el as makeEl, arStatCard as makeStatCard, domTable as makeDomTable } from "./shared.js";
 
 const VOICE_PRESETS = ["চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।", "বাংলাদেশ ও পশ্চিমবঙ্গের কোটি মানুষের ভাষা বাংলা। আজ ব্রাউজারের ভেতরেই চলছে শব্দ।", "বাড়ি আর বারি, কাঁটা আর কাটা, ছোট গল্প আর বড় স্বপ্ন।", "বিজ্ঞান ও স্বাধীন দেশের মানুষ, ক্ষমা ও শিক্ষা, দুঃখ, ব্রাহ্মণ ও পদ্মা।", "২০২৬ সালে অতি সুন্দর নদী, মধু, কবি ও ছবি। কেন এখন এক মন?", "শান্তি, শিক্ষা, শাসন, শেষ, শিশু, শস্য ও স্বাধীন দেশের মানুষ।"];
@@ -271,6 +273,70 @@ export function renderGuardReportDom(container, scanRes) {
   frag.appendChild(box);
   container.replaceChildren(frag);
 }
+export function rerankLexicalFallback(query, docs, topK = 10) {
+  const list = Array.isArray(docs) ? docs.map((d) => String(d ?? "")) : [];
+  const tok = (s) => new Set(String(s || "").toLowerCase().normalize("NFKC").split(/[^a-z0-9\u0980-\u09ff]+/).filter((w) => w.length >= 2));
+  const qToks = tok(query);
+  const scored = list.map((doc, index) => {
+    const dToks = tok(doc);
+    let hits = 0;
+    for (const w of qToks) if (dToks.has(w)) hits += 1;
+    const overlap = qToks.size ? hits / qToks.size : 0.0;
+    const score = Number((overlap * 5.0 - 1.35).toFixed(4));
+    return { index, doc, score, prob: Number(rankSigmoid(score).toFixed(6)), fallbackMode: true };
+  });
+  scored.sort((a, b) => (b.score !== a.score ? b.score - a.score : a.index - b.index));
+  return scored.slice(0, Math.max(1, Math.min(Number(topK) || 10, scored.length)));
+}
+export function renderVibeReportDom(container, vibeRes) {
+  if (!container || !vibeRes) return;
+  const frag = document.createDocumentFragment();
+  const row = makeEl("div", "control-group"); row.style.marginBottom = "0.55rem";
+  const sentCls = vibeRes.sentiment === "positive" ? "ar-badge ar-badge-keep" : vibeRes.sentiment === "negative" ? "ar-badge ar-badge-discard" : "ar-badge ar-badge-baseline";
+  const urgCls = vibeRes.urgencyLabel === "high" ? "ar-badge ar-badge-discard" : vibeRes.urgencyLabel === "medium" ? "ar-badge ar-badge-baseline" : "ar-badge ar-badge-keep";
+  row.append(
+    makeEl("span", sentCls, `Sentiment: ${String(vibeRes.sentiment || "neutral")}`),
+    makeEl("span", "ar-track-tag", `Emotion: ${String(vibeRes.emotion || "neutral")}`),
+    makeEl("span", "ar-track-tag", `Register: ${String(vibeRes.register || "cholit")}`),
+    makeEl("span", urgCls, `Urgency: ${String(vibeRes.urgencyLabel || "low")} (${Number(vibeRes.urgency ?? 0).toFixed(3)})`),
+    makeEl("span", "ar-badge ar-badge-baseline", vibeRes.fallbackMode ? "Lexical Fallback" : "Vibe v1.0 ONNX"),
+  );
+  frag.appendChild(row);
+  const topList = (obj, lim = 3) => Object.entries(obj || {}).sort((a, b) => Number(b[1]) - Number(a[1])).slice(0, lim).map(([k, v]) => `${k} ${(Number(v) * 100).toFixed(0)}%`).join(" · ");
+  frag.appendChild(makeDomTable(["Head", "Prediction", "Distribution"], [
+    ["Sentiment", vibeRes.sentiment, topList(vibeRes.sentimentProbs, 3)],
+    ["Emotion (7-way)", vibeRes.emotion, topList(vibeRes.emotionProbs, 4)],
+    ["Register (4-way)", vibeRes.register, topList(vibeRes.registerProbs, 4)],
+  ].map(([h, p, d]) => {
+    const tr = document.createElement("tr");
+    tr.append(makeEl("td", "", String(h)), makeEl("td", "mono-seq", String(p || "n/a")), makeEl("td", "mono-seq", d));
+    return tr;
+  })));
+  container.replaceChildren(frag);
+}
+export function renderRankResultsDom(container, query, rows, { elapsedMs = 0, fallbackMode = false } = {}) {
+  if (!container) return;
+  const frag = document.createDocumentFragment();
+  frag.appendChild(makeEl("p", "status-line", `Query "${String(query || "").slice(0, 60)}" · 2-Stage Embed -> ${fallbackMode ? "Overlap Fallback" : "Rank v1.0 ONNX"} · ${Math.round(elapsedMs)} ms`));
+  frag.appendChild(makeDomTable([["Rank", "num"], "Delta", ["Rank Prob", "num"], ["Stage-1 Sim", "num"], "Candidate Document"], (rows || []).map((r, idx) => {
+    const tr = document.createElement("tr"); if (idx === 0) tr.className = "highlight-row";
+    const delta = Number(r.delta ?? 0);
+    const tdDelta = document.createElement("td");
+    tdDelta.append(
+      makeEl("span", "mono-seq", `#${r.beforeRank} -> #${r.afterRank} `),
+      makeEl("span", delta > 0 ? "ar-badge ar-badge-keep" : delta < 0 ? "ar-badge ar-badge-discard" : "ar-badge ar-badge-baseline", delta > 0 ? `+${delta}` : delta < 0 ? String(delta) : "=0"),
+    );
+    tr.append(
+      makeEl("td", "num tabular", `#${r.afterRank}`),
+      tdDelta,
+      makeEl("td", "num mono-seq", `${Number(r.rankProb ?? 0).toFixed(4)} (${Number(r.rankScore ?? 0) >= 0 ? "+" : ""}${Number(r.rankScore ?? 0).toFixed(2)})`),
+      makeEl("td", "num mono-seq", Number(r.stage1Score ?? 0).toFixed(4)),
+      makeEl("td", "bn", String(r.doc || "")),
+    );
+    return tr;
+  })));
+  container.replaceChildren(frag);
+}
 export function renderTriModalResultsDom(matrixEl, searchEl, labels, simMatrix, ranked, dim = 384) {
   if (matrixEl && Array.isArray(labels) && Array.isArray(simMatrix)) {
     matrixEl.replaceChildren(makeEl("h3", "sub-heading", `Tri-Modal Cosine Similarity Matrix (${dim}-d Platonic Space)`), makeDomTable(["Tower", ...labels.map((l) => [l, "num"])], labels.map((lbl, i) => {
@@ -463,7 +529,7 @@ function initStudio() {
   };
   bindSegmented("[data-sample-filter]", (b) => { sampF = b.dataset.sampleFilter; renderGrid(); });
 
-  const pulseEng = new PulseONNXEngine("./models"), embedEng = new EmbedONNXEngine("./models"), guardEng = new GuardONNXEngine("./models"), clearEng = new ClearONNXEngine("./models"), echoEng = new EchoONNXEngine("./models"), bridgeEng = new BridgeONNXEngine("./models");
+  const pulseEng = new PulseONNXEngine("./models"), embedEng = new EmbedONNXEngine("./models"), guardEng = new GuardONNXEngine("./models"), clearEng = new ClearONNXEngine("./models"), echoEng = new EchoONNXEngine("./models"), bridgeEng = new BridgeONNXEngine("./models"), vibeEng = new VibeONNXEngine("./models"), rankEng = new RankONNXEngine("./models");
   let afAudio = synthesizeNoisyTestClip(5, 2.4, 16000), afNoisyUrl = null, afCleanUrl = null, afCompAudio = null;
   const decodeAudioFile16k = async (file) => {
     const c = new (window.AudioContext || window.webkitAudioContext)(), dec = await c.decodeAudioData(await file.arrayBuffer());
@@ -596,6 +662,53 @@ function initStudio() {
       refreshCache();
     });
   });
+  bindSegmented("[data-vibe-sample]", (b) => { if ($("ss-vibe-input")) $("ss-vibe-input").value = b.dataset.vibeSample || ""; });
+  bindSegmented("[data-rank-preset]", (b) => { if ($("ss-rank-query")) $("ss-rank-query").value = b.dataset.rankPreset || ""; });
+  $("ss-vibe-run-btn")?.addEventListener("click", () => {
+    const text = ($("ss-vibe-input")?.value || "").trim(); if (!text) return;
+    withProgress($("ss-vibe-run-btn"), $("ss-vibe-status"), $("ss-vibe-progress-wrap"), $("ss-vibe-progress-fill"), 8, 8, async (onP) => {
+      const t0 = performance.now(); await vibeEng.ensureLoaded(onP);
+      const res = await vibeEng.analyze(text), elapsedMs = Math.round(performance.now() - t0);
+      renderVibeReportDom($("ss-vibe-results"), res);
+      $("ss-vibe-status").className = "status-line ready";
+      $("ss-vibe-status").textContent = `Vibe v1.0 (${res.fallbackMode ? "lexical fallback" : "ONNX"}) analyzed in ${elapsedMs} ms (${res.sentiment} / ${res.emotion} / ${res.register} / ${res.urgencyLabel}).`;
+      refreshCache();
+    });
+  });
+  $("ss-rank-run-btn")?.addEventListener("click", () => {
+    const query = ($("ss-rank-query")?.value || "").trim(), docs = ($("ss-rank-corpus")?.value || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    if (!query || !docs.length) return;
+    withProgress($("ss-rank-run-btn"), $("ss-rank-status"), $("ss-rank-progress-wrap"), $("ss-rank-progress-fill"), 6, 6, async (onP) => {
+      const t0 = performance.now();
+      let stage1Hits;
+      try {
+        await embedEng.ensureLoaded((p, m) => onP(Math.round(p * 0.45), m));
+        stage1Hits = await embedEng.search(query, docs, { dim: 384, binary: false, topK: docs.length });
+      } catch (err) {
+        reportDiagnostic("studio-rank-stage1-fallback", err);
+        stage1Hits = rerankLexicalFallback(query, docs, docs.length).map((h) => ({ text: h.doc, score: h.prob }));
+      }
+      const candDocs = stage1Hits.map((h) => h.text);
+      let stage2Ranked, fallbackMode = false;
+      try {
+        await rankEng.ensureLoaded((p, m) => onP(50 + Math.round(p * 0.45), m));
+        stage2Ranked = await rankEng.rerank(query, candDocs, candDocs.length);
+      } catch (err) {
+        reportDiagnostic("studio-rank-stage2-fallback", err);
+        stage2Ranked = rerankLexicalFallback(query, candDocs, candDocs.length);
+        fallbackMode = true;
+      }
+      const rows = stage2Ranked.map((r, afterIdx) => {
+        const beforeRank = r.index + 1, afterRank = afterIdx + 1;
+        return { afterRank, beforeRank, delta: beforeRank - afterRank, doc: r.doc, stage1Score: Number(stage1Hits[r.index]?.score ?? 0), rankScore: Number(r.score ?? 0), rankProb: Number(r.prob ?? 0) };
+      });
+      const elapsedMs = performance.now() - t0;
+      renderRankResultsDom($("ss-rank-results"), query, rows, { elapsedMs, fallbackMode });
+      $("ss-rank-status").className = "status-line ready";
+      $("ss-rank-status").textContent = `2-Stage Embed -> ${fallbackMode ? "Overlap Fallback" : "Rank v1.0 ONNX"} reranked ${rows.length} docs in ${Math.round(elapsedMs)} ms.`;
+      refreshCache();
+    });
+  });
 
   let tmAudioPcm = synthesizeNoisyTestClip(15, 2.0, 16000).clean;
   if ($("tm-vision-canvas")) renderTextStripToCanvas($("tm-vision-canvas"), $("tm-vision-text")?.value || "ঢাকা থেকে চট্টগ্রাম ট্রেন");
@@ -663,7 +776,13 @@ function initStudio() {
   (async () => {
     try {
       const r = await fetch("./assets/metrics.json"); if (!r.ok) return;
-      const { voice: v = {}, sense: s = {}, voice_v2: v2 = {}, sense_v2: s2 = {}, ear_v1: e1 = {}, read_v1: r1 = {} } = await r.json(), asr = v.asr_eval || {}, bestV = (asr.shobdo_v02_gan_polish || asr.shobdo_v01_polish || {}).overall, humV = (asr.human_recordings || {}).overall;
+      const { voice: v = {}, sense: s = {}, voice_v2: v2 = {}, sense_v2: s2 = {}, ear_v1: e1 = {}, read_v1: r1 = {}, vibe_v1: vb1 = null, rank_v1: rk1 = null } = await r.json(), asr = v.asr_eval || {}, bestV = (asr.shobdo_v02_gan_polish || asr.shobdo_v01_polish || {}).overall, humV = (asr.human_recordings || {}).overall;
+      if ($("ledger-vibe-rank") && (vb1 || rk1)) {
+        const vbF1 = vb1?.sentiment_f1 ?? vb1?.macro_f1 ?? vb1?.accuracy_pct;
+        const rkMrr = rk1?.mrr10 ?? rk1?.mrr_at_10 ?? rk1?.ndcg10;
+        $("ledger-vibe-rank").textContent = rkMrr !== undefined ? `${Number(rkMrr).toFixed(4)} MRR@10` : (vbF1 !== undefined ? `${Number(vbF1).toFixed(2)} Vibe` : "4 Heads + 2-Stage");
+        $("ledger-vibe-rank-lbl").textContent = `Vibe v1.0 (${vb1?.onnx_mb ?? 2.96} MB affect/register/urgency) + Rank v1.0 (${rk1?.onnx_mb ?? 5.12} MB 2-stage reranker)`;
+      }
       if (bestV) { $("ledger-voice-per").textContent = `${bestV.per_pct}% PER`; $("ledger-voice-per-lbl").textContent = humV ? `Unseen test set (${bestV.n_sentences} sentences vs ${humV.per_pct}% human ref)` : `Unseen IndicTTS test set (${bestV.n_sentences} sentences)`; }
       if (v2.voice_v2_verification) { $("ledger-voice-speed").textContent = `${v2.voice_v2_verification.cpu_1t_rtf}× RT`; $("ledger-voice-speed-lbl").textContent = `Voice v2.0 Safe-INT8 (${v2.voice_v2_verification.onnx_safe_int8_mb} MB, 4 speakers bn-IN + bn-BD)`; }
       else if (v.onnx_export) { $("ledger-voice-speed").textContent = `${v.onnx_export.cpu_1t_realtime_factor}× RT`; $("ledger-voice-speed-lbl").textContent = `1-thread CPU (${v.onnx_export.size_mb} MB ONNX${v.onnx_export_lite ? ` · Lite ${v.onnx_export_lite.cpu_1t_realtime_factor}×` : ""})`; }

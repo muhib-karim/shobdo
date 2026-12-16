@@ -51,7 +51,7 @@ class TestWebV21TelemetryPages(unittest.TestCase):
         self.assertAlmostEqual(float(cal["max_speedup_vs_unconditional_x"]), 4.83, places=2)
 
         rt = metrics["redteam_summary"]
-        self.assertTrue(rt["all_passed"] and (rt["cases_passed"], rt["cases_total"], rt["categories_passed"], rt["categories_total"], rt["advisories_count"], len(rt["categories"])) == (145, 145, 14, 14, 0, 14))
+        self.assertTrue(rt["all_passed"] and rt["cases_total"] >= 145 and (rt["cases_passed"], rt["categories_passed"], rt["categories_total"], rt["advisories_count"], len(rt["categories"])) == (rt["cases_total"], 14, 14, 0, 14))
         self.assertTrue(all("cases" not in c and c["passed_cases"] == c["total_cases"] for c in rt["categories"]))
 
         st = metrics["statistical_audit_summary"]
@@ -126,7 +126,7 @@ const calRoot = new StrictDomNode('div'), lmRoot = new StrictDomNode('div'); ren
 for (const t of ['EXP-CHAIN-001', 'tau=0.60, rho=0.08', 'subakko_bd_test', 'bengali_ocr_synthetic_test', '4.83x', '0.001']) if (!calRoot.textContent.includes(t)) throw new Error('Cal missing ' + t);
 for (const t of ['EXP-EAR-006', '259.27 KB', 'indictts_in_test', 'subakko_bd_test', 'fleurs_bn_test', 'shallow fusion']) if (!lmRoot.textContent.toLowerCase().includes(t.toLowerCase())) throw new Error('LM missing ' + t);
 const rtRoot = new StrictDomNode('div'), rtCards = new StrictDomNode('div'); renderRedteamScorecard(rtRoot, rtCards, metrics);
-for (const t of ['145 / 145', '14 / 14', 'Unicode NFC', 'Provenance']) if (!(rtCards.textContent + ' ' + rtRoot.textContent).includes(t)) throw new Error('RT missing ' + t);
+for (const t of ['149 / 149', '14 / 14', 'Unicode NFC', 'Provenance']) if (!(rtCards.textContent + ' ' + rtRoot.textContent).includes(t)) throw new Error('RT missing ' + t);
 const xss = '<script>window.__pwn=1</script>';
 renderRedteamScorecard(rtRoot, rtCards, { redteam_summary: { ...metrics.redteam_summary, categories: [{ ...metrics.redteam_summary.categories[0], title: xss }] } });
 if (!rtRoot.textContent.includes(xss)) throw new Error('XSS probe missing');
@@ -151,7 +151,7 @@ const rtRoot = new StrictDomNode('div'), rtCards = new StrictDomNode('div'), rtC
 renderRedteamScorecard(rtRoot, rtCards, metrics, 'all', rtCollapse, ledger);
 const earSubakB8 = metrics.ear_v1.benchmarks_streaming_int8_beam8.subakko_bd_test.cer_pct.toFixed(2) + '%', earIndicB8 = metrics.ear_v1.benchmarks_streaming_int8_beam8.indictts_in_test.cer_pct.toFixed(2) + '%';
 for (const t of ['Ear SUBAK', '40.87%', earSubakB8, 'Ear IndicTTS', '29.62%', earIndicB8, 'Read Wild Cam', '17.65%', '3.23%', 'Voice Pro', '10.54%', '5.00%']) if (!rtCollapse.textContent.includes(t)) throw new Error('Collapse missing ' + t);
-for (const t of ['145 / 145', '14 / 14', '145/145 (100%)', '0 Advisories', '0 ConvInteger']) if (!(rtCards.textContent + ' ' + rtRoot.textContent).includes(t)) throw new Error('RT missing ' + t);
+for (const t of ['149 / 149', '14 / 14', '149/149 (100%)', '0 Advisories', '0 ConvInteger']) if (!(rtCards.textContent + ' ' + rtRoot.textContent).includes(t)) throw new Error('RT missing ' + t);
 const modCounts = {};
 for (const mod of ['voice', 'sense', 'ear', 'read', 'cross-modal']) {
   renderRedteamScorecard(rtRoot, rtCards, metrics, mod, rtCollapse, ledger);

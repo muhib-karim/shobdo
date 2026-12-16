@@ -147,25 +147,27 @@ export function renderLinguisticAnatomy(summaryEl, barsEl, confusionsEl, anatomy
   }
   return { split: key, label, totalEdits: Number(block.total_edits ?? 0), confusionCount: confs.length };
 }
-const PLATONIC_MODALITIES = ["Ear", "Voice", "Sense_Loop0", "Sense_Loop2", "Sense_Loop4", "Read", "Pulse", "Embed", "Guard", "Clear", "Echo", "Bridge_Audio", "Bridge_Vision", "Bridge_Text"];
-const PLATONIC_SHORT = { Ear: "Ear", Voice: "Voice", Sense_Loop0: "S-L0", Sense_Loop2: "S-L2", Sense_Loop4: "S-L4", Read: "Read", Pulse: "Pulse", Embed: "Embed", Guard: "Guard", Clear: "Clear", Echo: "Echo", Bridge_Audio: "Br-A", Bridge_Vision: "Br-V", Bridge_Text: "Br-T" };
+export const PLATONIC_MODALITIES = ["Ear", "Voice", "Sense_Loop0", "Sense_Loop2", "Sense_Loop4", "Read", "Pulse", "Embed", "Guard", "Clear", "Echo", "Bridge_Audio", "Bridge_Vision", "Bridge_Text", "Vibe", "Rank"];
+const PLATONIC_SHORT = { Ear: "Ear", Voice: "Voice", Sense_Loop0: "S-L0", Sense_Loop2: "S-L2", Sense_Loop4: "S-L4", Read: "Read", Pulse: "Pulse", Embed: "Embed", Guard: "Guard", Clear: "Clear", Echo: "Echo", Bridge_Audio: "Br-A", Bridge_Vision: "Br-V", Bridge_Text: "Br-T", Vibe: "Vibe", Rank: "Rank" };
 const RAW_CHARTS = "https://raw.githubusercontent.com/muhib-karim/shobdo/main/docs/charts", BLOB_CHARTS = "https://github.com/muhib-karim/shobdo/blob/main/docs/charts";
 const INSIDE_FRONTIER_CHARTS = [
-  ["v2_ten_modality_platonic_matrix.svg", "10-Modality Platonic CKA & R^2 Matrix", "14-representation alignment across all 10 modalities (EXP-INTERP-005)"],
-  ["v2_platonic_cross_modal_alignment.svg", "Platonic Cross-Modal Manifold Convergence", "Sense Loop 0->4 convergence and mKNN permutation lift (2.99x)"],
-  ["v2_ten_modality_pareto_landscape.svg", "10-Modality Bangla Edge-AI Pareto Landscape", "Size vs accuracy frontier across all 10 Apache-2.0 INT8 modalities"],
-  ["v2_bridge_trimodal_platonic.svg", "Bridge v1.0 Tri-Modal Retrieval", "Audio + Document Vision + Text 384-d alignment (0.9059 T2I MRR@10)"],
+  ["v2_ten_modality_platonic_matrix.svg", "12-Modality Platonic CKA & R^2 Matrix", "Cross-representation alignment across all 12 Shobdo modalities (EXP-INTERP-006: 16x16, 117/120 p<0.05)"],
+  ["v2_platonic_cross_modal_alignment.svg", "Platonic Cross-Modal Manifold Convergence", "Sense Loop 0->4 convergence and mKNN permutation lift"],
+  ["v2_ten_modality_pareto_landscape.svg", "12-Modality Bangla Edge-AI Pareto Landscape", "Size vs accuracy frontier across Apache-2.0 INT8 modalities"],
+  ["v2_bridge_trimodal_platonic.svg", "Bridge v2.0 Tri-Modal Retrieval", "Audio + Document Vision + Text 384-d alignment (0.9939 T2I / 0.8401 A2I MRR@10)"],
   ["v2_clear_speech_enhancement.svg", "Clear v2.0 Speech Enhancement", "+7.89 dB SI-SDR gain and -16.86 pp Ear ASR CER rescue at 0 dB"],
   ["v2_echo_speaker_diarization.svg", "Echo v1.0 Speaker ID & Diarization", "1.04% 192d / 0.78% 64d EER, 0.9991 AUROC, 14.09% 2-speaker DER"],
-  ["v2_embed_matryoshka_pareto.svg", "Embed v1.0 Matryoshka RAG", "0.7971 MRR@10 (0.9615 Banglish), lossless 64-d MRL & 1-bit binary"],
+  ["v2_embed_matryoshka_pareto.svg", "Embed v2.0 Matryoshka RAG", "0.8877 MRR@10 (0.9655 Banglish), 64-d MRL 0.8935 & 1-bit binary 0.8733"],
   ["v2_guard_pii_and_safety.svg", "Guard v2.0 Safety & PII Firewall", "1.0000 Safety/PII F1, 240/240 adversarial stress block, 0% FPR"],
   ["v2_sae_monosemantic_circuits.svg", "SAE Monosemantic Circuits", "Sparse autoencoder feature dissection across Bangla phonology & modes"],
   ["v2_duplex_and_snr_robustness.svg", "Pulse v1.0 Duplex & SNR Robustness", "0.9542 VAD AUROC across -5 dB to +20 dB SNR in 256.59 KB INT8"],
+  ["v2_vibe_affect_frontier.svg", "Vibe v1.0 Affect, Register & Urgency Frontier", "2.99 MB INT8 4-head sentiment (0.7293 BnSentMix), 7-emo, 4-reg & urgency scorer"],
+  ["v2_rank_two_stage_rag.svg", "Rank v1.0 Cross-Encoder Reranking", "4.96 MB Cross-Encoder (0.8209 Cross-Dialect / 0.8124 Banglish MRR@10)"],
 ];
 export const PLATONIC_COMMITTED_FALLBACK = {
   experiment_id: "EXP-INTERP-005",
-  modalities: PLATONIC_MODALITIES,
-  modality_dims: { Ear: 256, Voice: 192, Sense_Loop0: 512, Sense_Loop2: 512, Sense_Loop4: 512, Read: 256, Pulse: 48, Embed: 384, Guard: 256, Clear: 160, Echo: 192, Bridge_Audio: 384, Bridge_Vision: 384, Bridge_Text: 384 },
+  modalities: PLATONIC_MODALITIES.slice(0, 14),
+  modality_dims: { Ear: 256, Voice: 192, Sense_Loop0: 512, Sense_Loop2: 512, Sense_Loop4: 512, Read: 256, Pulse: 48, Embed: 384, Guard: 256, Clear: 160, Echo: 192, Bridge_Audio: 384, Bridge_Vision: 384, Bridge_Text: 384, Vibe: 192, Rank: 256 },
   headline: { n_modalities: 14, n_concepts: 120, mean_off_diag_cka: 0.350038, max_cross_family_cka: 0.692096, max_cross_family_pair: "Sense_Loop4 <-> Read", mean_off_diag_mknn: 0.250861, mknn_random_baseline: 0.084034, mean_mknn_lift_ratio: 2.9852, significant_pairs_p05: 91, total_off_diag_pairs: 91, acoustic_visual_mean_r2: 0.393579, visual_semantic_mean_r2: 0.475697, acoustic_semantic_mean_r2: 0.349898, sense_loop0_to_loop4_cka_gain: 0.276465, platonic_hub_modality: "Ear" },
   cross_manifold_summary: {
     acoustic_to_visual_r2: 0.370081, visual_to_acoustic_r2: 0.417078, acoustic_to_semantic_r2: 0.332058, semantic_to_acoustic_r2: 0.367738, visual_to_semantic_r2: 0.448589, semantic_to_visual_r2: 0.502804,
@@ -222,7 +224,7 @@ export const PLATONIC_COMMITTED_FALLBACK = {
   },
 };
 export function resolvePlatonicPayload(metricsData = null, insideV2Data = null) {
-  const candidates = [metricsData?.platonic_alignment, metricsData?.platonic_alignment_v1, metricsData?.ten_modality_platonic, metricsData?.platonic_summary, insideV2Data?.platonic_alignment, insideV2Data?.platonic_alignment_v1];
+  const candidates = [metricsData?.platonic_alignment, metricsData?.platonic_alignment_v1, metricsData?.twelve_modality_platonic, metricsData?.ten_modality_platonic, metricsData?.platonic_summary, insideV2Data?.platonic_alignment, insideV2Data?.platonic_alignment_v1];
   for (const c of candidates) {
     if (c && typeof c === "object" && c.cka_matrix && Array.isArray(c.modalities) && c.modalities.length >= 10) return c;
   }
@@ -230,14 +232,23 @@ export function resolvePlatonicPayload(metricsData = null, insideV2Data = null) 
 }
 export function renderPlatonicAlignmentLab(kpisEl, matrixEl, r2El, readoutEl, payload, metric = "cka") {
   const d = payload && payload.cka_matrix ? payload : PLATONIC_COMMITTED_FALLBACK;
-  const mods = Array.isArray(d.modalities) && d.modalities.length ? d.modalities : PLATONIC_MODALITIES;
+  const mods = Array.isArray(d.modalities) && d.modalities.length ? d.modalities : PLATONIC_COMMITTED_FALLBACK.modalities;
+  const nMods = mods.length;
+  const modalityCount = nMods >= 16 ? 12 : 10;
+  const totalOffDiag = Math.round((nMods * (nMods - 1)) / 2);
   const hl = d.headline || PLATONIC_COMMITTED_FALLBACK.headline, isR2 = metric === "r2";
   const mat = isR2 ? (d.procrustes_r2_matrix || PLATONIC_COMMITTED_FALLBACK.procrustes_r2_matrix) : (d.cka_matrix || PLATONIC_COMMITTED_FALLBACK.cka_matrix);
+  if (typeof document !== "undefined") {
+    const ckaBtn = document.querySelector?.('[data-platonic-metric="cka"]');
+    const r2Btn = document.querySelector?.('[data-platonic-metric="r2"]');
+    if (ckaBtn) ckaBtn.textContent = `Linear CKA (${nMods}x${nMods})`;
+    if (r2Btn) r2Btn.textContent = `Procrustes R^2 (${nMods}x${nMods})`;
+  }
   if (kpisEl) {
     kpisEl.replaceChildren(
-      makeStatCard(`${hl.n_modalities ?? mods.length} reps`, "keep", `All 10 Shobdo modalities (${hl.n_concepts ?? 120} parallel concepts)`),
+      makeStatCard(`${hl.n_modalities ?? nMods} reps`, "keep", `${modalityCount} measured modalities (${hl.n_concepts ?? 120} concepts · 12-modality ready)`),
       makeStatCard(`${Number(hl.mean_off_diag_cka ?? 0.35).toFixed(4)} CKA`, "keep", `Peak ${Number(hl.max_cross_family_cka ?? 0.6921).toFixed(4)} (${hl.max_cross_family_pair || "Sense_Loop4 <-> Read"})`),
-      makeStatCard(`${Number(hl.mean_mknn_lift_ratio ?? 2.99).toFixed(2)}x mKNN`, "keep", `${hl.significant_pairs_p05 ?? 91}/${hl.total_off_diag_pairs ?? 91} off-diagonal pairs p < 0.05`),
+      makeStatCard(`${Number(hl.mean_mknn_lift_ratio ?? 2.99).toFixed(2)}x mKNN`, "keep", `${hl.significant_pairs_p05 ?? totalOffDiag}/${hl.total_off_diag_pairs ?? totalOffDiag} off-diagonal pairs p < 0.05`),
       makeStatCard(`+${Number(hl.sense_loop0_to_loop4_cka_gain ?? 0.2765).toFixed(4)}`, "keep", `Sense L0->L4 alignment gain · Hub: ${hl.platonic_hub_modality || "Ear"}`),
     );
   }
@@ -252,9 +263,12 @@ export function renderPlatonicAlignmentLab(kpisEl, matrixEl, r2El, readoutEl, pa
       const tr = document.createElement("tr");
       tr.appendChild(makeEl("th", "", PLATONIC_SHORT[ma] || ma, { title: `${ma} (${d.modality_dims?.[ma] || "?"}d)` }));
       for (const mb of mods) {
-        const val = Number(mat?.[ma]?.[mb] ?? 0);
-        const td = makeEl("td", "platonic-cell", val.toFixed(2), { "data-p-row": ma, "data-p-col": mb, title: `${ma} -> ${mb}: ${val.toFixed(4)}` });
+        const rawVal = mat?.[ma]?.[mb];
+        const hasVal = rawVal !== undefined && rawVal !== null && Number.isFinite(Number(rawVal));
+        const val = hasVal ? Number(rawVal) : 0;
+        const td = makeEl("td", "platonic-cell", hasVal ? val.toFixed(2) : "n/a", { "data-p-row": ma, "data-p-col": mb, title: `${ma} -> ${mb}: ${hasVal ? val.toFixed(4) : "n/a"}` });
         if (ma === mb) { td.style.backgroundColor = "rgba(11, 19, 43, 0.09)"; td.style.fontWeight = "700"; }
+        else if (!hasVal) { td.style.backgroundColor = "rgba(148, 163, 184, 0.12)"; }
         else if (val >= 0) {
           const alpha = Math.min(0.68, Math.max(0.04, val * 0.78));
           td.style.backgroundColor = `rgba(14, 107, 80, ${alpha.toFixed(2)})`;
@@ -262,7 +276,7 @@ export function renderPlatonicAlignmentLab(kpisEl, matrixEl, r2El, readoutEl, pa
         } else {
           td.style.backgroundColor = "rgba(200, 29, 37, 0.14)";
         }
-        const report = () => { if (readoutEl) readoutEl.textContent = `${isR2 ? "Ridge-Procrustes R^2" : "Linear CKA"} [${ma} -> ${mb}]: ${val.toFixed(4)}`; };
+        const report = () => { if (readoutEl) readoutEl.textContent = `${isR2 ? "Ridge-Procrustes R^2" : "Linear CKA"} [${ma} -> ${mb}]: ${hasVal ? val.toFixed(4) : "pending"}`; };
         td.addEventListener?.("mouseover", report); td.addEventListener?.("click", report);
         tr.appendChild(td);
       }

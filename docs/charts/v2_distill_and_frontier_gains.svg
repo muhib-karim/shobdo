@@ -46,12 +46,12 @@
   <text x="662.0" y="126.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#94A3B8">INT8-native training, MRL truncation, and end-to-end chain improvements</text>
   <rect x="676.0" y="166.0" width="540.0" height="66.0" rx="8" fill="#0D1526" stroke="#334155" stroke-width="1"/>
   <rect x="676.0" y="166.0" width="8.0" height="66.0" rx="4" fill="#38BDF8"/>
-  <text x="698.0" y="191.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#38BDF8">Embed v1/v2</text>
-  <text x="698.0" y="214.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#E2E8F0">MRR@10 0.7971 (crushes MiniLM +0.54)</text>
+  <text x="698.0" y="191.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#38BDF8">Embed v2.0</text>
+  <text x="698.0" y="214.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#E2E8F0">MRR@10 0.8877 (beats e5-small &amp; MiniLM +0.63)</text>
   <rect x="676.0" y="248.0" width="540.0" height="66.0" rx="8" fill="#0D1526" stroke="#334155" stroke-width="1"/>
   <rect x="676.0" y="248.0" width="8.0" height="66.0" rx="4" fill="#10B981"/>
-  <text x="698.0" y="273.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#10B981">Guard v1/v2</text>
-  <text x="698.0" y="296.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#E2E8F0">Safety F1 1.000 | PII F1 0.987 | &lt;8MB</text>
+  <text x="698.0" y="273.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#10B981">Guard v2.0</text>
+  <text x="698.0" y="296.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#E2E8F0">Safety F1 1.000 | PII F1 1.000 | 6.21 MB</text>
   <rect x="676.0" y="330.0" width="540.0" height="66.0" rx="8" fill="#0D1526" stroke="#334155" stroke-width="1"/>
   <rect x="676.0" y="330.0" width="8.0" height="66.0" rx="4" fill="#F59E0B"/>
   <text x="698.0" y="355.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#F59E0B">Sense v2.3/v3</text>
@@ -66,7 +66,7 @@
   <text x="698.0" y="542.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#E2E8F0">FC-22 streaming + &gt;1M-sent KN3 &lt;=1.45MB</text>
   <rect x="676.0" y="576.0" width="540.0" height="66.0" rx="8" fill="#0D1526" stroke="#334155" stroke-width="1"/>
   <rect x="676.0" y="576.0" width="8.0" height="66.0" rx="4" fill="#F43F5E"/>
-  <text x="698.0" y="601.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#F43F5E">Clear+Echo+Bridge</text>
-  <text x="698.0" y="624.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#E2E8F0">#8 Denoiser | #9 Speaker | #10 Tri-Modal</text>
+  <text x="698.0" y="601.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#F43F5E">Clear..Rank (#8-#12)</text>
+  <text x="698.0" y="624.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#E2E8F0">Denoiser 7.9dB | Echo | Bridge 0.84 | Vibe | Rank</text>
   <text x="36.0" y="712.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#64748B">Zero Non-Commercial Weights | Apache-2.0 Helsinki opus-mt-bn-en + Qwen3 + HPLT CC0</text>
 </svg>

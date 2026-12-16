@@ -308,12 +308,12 @@ def build_distill_and_frontier_gains_svg(telemetry: Mapping[str, Any] | None) ->
     parts.extend(_panel_card(648, 84, 600, 600, "Wave 1A + Wave 2 Modality Milestone Summary", "All Tracks", THEME["emerald"]))
     parts.append(_txt(662, 126, "INT8-native training, MRL truncation, and end-to-end chain improvements", size=10.5, fill=THEME["muted"]))
     for i, (title, desc, col) in enumerate([
-        ("Embed v1/v2", "MRR@10 0.7971 (crushes MiniLM +0.54)", THEME["sky"]),
-        ("Guard v1/v2", "Safety F1 1.000 | PII F1 0.987 | <8MB", THEME["emerald"]),
+        ("Embed v2.0", "MRR@10 0.8877 (beats e5-small & MiniLM +0.63)", THEME["sky"]),
+        ("Guard v2.0", "Safety F1 1.000 | PII F1 1.000 | 6.21 MB", THEME["emerald"]),
         ("Sense v2.3/v3", "Pure INT8 + ACT early-exit (<18MB)", THEME["amber"]),
         ("Voice v2.1/v3", "SF+ G2P PER 4.45% (47/47 pure d9)", THEME["violet"]),
         ("Ear / KN3-LM v3", "FC-22 streaming + >1M-sent KN3 <=1.45MB", THEME["sky_soft"]),
-        ("Clear+Echo+Bridge", "#8 Denoiser | #9 Speaker | #10 Tri-Modal", THEME["rose"]),
+        ("Clear..Rank (#8-#12)", "Denoiser 7.9dB | Echo | Bridge 0.84 | Vibe | Rank", THEME["rose"]),
     ]):
         y = 166 + i * 82
         parts.extend([_rect(676, y, 540, 66, THEME["subcard"], rx=8, stroke=THEME["border_hi"]), _rect(676, y, 8, 66, col, rx=4), _txt(698, y + 25, title, size=13, fill=col, weight="700"), _txt(698, y + 48, desc, size=12, fill=THEME["ink"])])

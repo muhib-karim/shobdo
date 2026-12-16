@@ -998,6 +998,43 @@ export interface SpeechToSpeechRequest { readonly audio?: Uint8Array | ArrayBuff
 export interface SpeechToSpeechResponse { readonly ear_text: string; readonly sense_text: string; readonly sample_rate: number; readonly audio_wav_b64: string; readonly audio_bytes: number; readonly sense_loaded: boolean; readonly repair_decision?: PipelineRepairDecision; }
 export interface OcrToSpeechRequest { readonly image?: Uint8Array | ArrayBuffer; readonly image_b64?: string; readonly sense_mode?: string | null; readonly conf_threshold?: number; readonly voice?: string; readonly speed?: number; readonly force_sense?: boolean; readonly use_repair_guard?: boolean; readonly response_format?: "json" | "wav"; }
 export interface OcrToSpeechResponse { readonly lines: readonly OcrLine[]; readonly raw_text: string; readonly text: string; readonly sample_rate: number; readonly audio_wav_b64: string; readonly audio_bytes: number; readonly sense_loaded: boolean; readonly repair_decisions?: readonly PipelineRepairDecision[]; readonly repair_decision?: PipelineRepairDecision; }
+
+export const VIBE_ONNX_FILE = "shobdo-vibe-v1-int8.onnx" as const;
+export const VIBE_META_FILE = "shobdo-vibe-meta.json" as const;
+export const RANK_ONNX_FILE = "shobdo-rank-v1-int8.onnx" as const;
+export const RANK_META_FILE = "shobdo-rank-meta.json" as const;
+export const VIBE_SENTIMENT_LABELS = Object.freeze(["negative", "neutral", "positive"] as const);
+export const VIBE_EMOTION_LABELS = Object.freeze(["neutral", "joy", "anger", "sadness", "fear", "surprise", "disgust"] as const);
+export const VIBE_REGISTER_LABELS = Object.freeze(["cholit", "sadhu", "banglish", "regional_dialect"] as const);
+export const VIBE_URGENCY_LABELS = Object.freeze(["low", "medium", "high"] as const);
+
+export type VibeSentimentLabel = (typeof VIBE_SENTIMENT_LABELS)[number];
+export type VibeEmotionLabel = (typeof VIBE_EMOTION_LABELS)[number];
+export type VibeRegisterLabel = (typeof VIBE_REGISTER_LABELS)[number];
+export type VibeUrgencyLabel = (typeof VIBE_URGENCY_LABELS)[number];
+export interface VibeAnalyzeSingleRequest { readonly text: string; }
+export interface VibeAnalyzeBatchRequest { readonly texts: readonly string[]; }
+export type VibeAnalyzeRequest = VibeAnalyzeSingleRequest | VibeAnalyzeBatchRequest;
+export interface VibeAnalyzeResult {
+  readonly sentiment: VibeSentimentLabel; readonly sentiment_probs: Readonly<Record<string, number>>;
+  readonly emotion: VibeEmotionLabel; readonly emotion_probs: Readonly<Record<string, number>>;
+  readonly register: VibeRegisterLabel; readonly register_probs: Readonly<Record<string, number>>;
+  readonly urgency: number; readonly urgency_label: VibeUrgencyLabel;
+  readonly pooled_dim: number; readonly latency_ms: number; readonly fallback_mode: boolean; readonly model?: string;
+}
+export interface VibeAnalyzeBatchResponse { readonly object: "list"; readonly model: string; readonly fallback_mode: boolean; readonly results: readonly VibeAnalyzeResult[]; }
+export interface RankRerankRequest { readonly query: string; readonly docs: readonly string[]; readonly top_k?: number; }
+export interface RankRerankItem { readonly index: number; readonly doc: string; readonly score: number; readonly prob: number; }
+export interface RankRerankResponse { readonly object: "list"; readonly model: string; readonly query: string; readonly top_k: number; readonly fallback_mode: boolean; readonly results: readonly RankRerankItem[]; }
+export interface CallCenterAuditRequest { readonly audio?: Uint8Array | ArrayBuffer; readonly audio_b64?: string; readonly sample_rate?: number; readonly max_speakers?: number; }
+export interface CallCenterAuditTurn { readonly speaker: string; readonly start_s: number; readonly end_s: number; readonly text: string; readonly vibe: VibeAnalyzeResult; readonly guard: Readonly<Record<string, unknown>>; }
+export interface CallCenterAuditResponse {
+  readonly object?: string; readonly pipeline: "call_center_audit"; readonly sample_rate: number; readonly duration_s: number;
+  readonly num_speakers: number; readonly speakers: readonly string[]; readonly turns: readonly CallCenterAuditTurn[];
+  readonly transcript: string; readonly redacted_transcript: string; readonly vibe: VibeAnalyzeResult;
+  readonly guard: Readonly<Record<string, unknown>>; readonly pii_count: number; readonly max_urgency: number;
+  readonly escalation_recommended: boolean; readonly ear_loaded?: boolean; readonly latency_ms: number;
+}
 export interface MultipartField { readonly name: string; readonly value: string | Uint8Array | ArrayBuffer; readonly filename?: string; readonly contentType?: string; }
 export interface BuiltMultipartBody { readonly contentType: string; readonly boundary: string; readonly body: Uint8Array; }
 
@@ -1256,6 +1293,54 @@ export class ShobdoHttpClient {
   async *speechStream(request: { readonly input: string; readonly voice?: string; readonly speed?: number; readonly max_chunk_chars?: number; readonly format?: "wav" | "pcm16" }): AsyncGenerator<SseEvent, void, void> {
     if (!request.input || !request.input.trim()) throw new RangeError("speechStream requires non-empty 'input'");
     yield* this.postSse("/v1/audio/speech/stream", request);
+  }
+
+  vibeAnalyze(request: VibeAnalyzeSingleRequest): Promise<VibeAnalyzeResult>;
+  vibeAnalyze(request: VibeAnalyzeBatchRequest): Promise<VibeAnalyzeBatchResponse>;
+  vibeAnalyze(request: VibeAnalyzeRequest): Promise<VibeAnalyzeResult | VibeAnalyzeBatchResponse>;
+  async vibeAnalyze(request: VibeAnalyzeRequest): Promise<VibeAnalyzeResult | VibeAnalyzeBatchResponse> {
+    if ("texts" in request) {
+      if (!Array.isArray(request.texts) || request.texts.length === 0 || request.texts.some((t) => typeof t !== "string")) {
+        throw new RangeError("vibeAnalyze 'texts' must be a non-empty string array");
+      }
+      return this.postJson<VibeAnalyzeBatchResponse>("/v1/vibe/analyze", { texts: [...request.texts] });
+    }
+    if (typeof request.text !== "string") throw new RangeError("vibeAnalyze requires a string 'text' field");
+    return this.postJson<VibeAnalyzeResult>("/v1/vibe/analyze", { text: request.text });
+  }
+
+  async rerank(request: RankRerankRequest): Promise<RankRerankResponse> {
+    if (typeof request.query !== "string" || !request.query.trim()) throw new RangeError("rerank requires a non-empty 'query' string");
+    if (!Array.isArray(request.docs) || request.docs.length === 0 || request.docs.some((d) => typeof d !== "string")) {
+      throw new RangeError("rerank 'docs' must be a non-empty string array");
+    }
+    if (request.top_k !== undefined && (!Number.isInteger(request.top_k) || request.top_k < 1)) {
+      throw new RangeError(`rerank 'top_k' must be a positive integer, got ${request.top_k}`);
+    }
+    return this.postJson<RankRerankResponse>("/v1/rerank", { query: request.query, docs: [...request.docs], ...pickDefined(request, ["top_k"]) });
+  }
+
+  callCenterAudit(request: CallCenterAuditRequest): Promise<CallCenterAuditResponse> {
+    return this.postPipeline<CallCenterAuditResponse>("/v1/pipelines/call-audit", request.audio_b64, request.audio, "audio_b64", "Call-center audit", pickDefined(request, ["sample_rate", "max_speakers"]), false) as Promise<CallCenterAuditResponse>;
+  }
+}
+
+export class ShobdoVibeClient {
+  private readonly client: ShobdoHttpClient;
+  constructor(optionsOrClient: ShobdoHttpClient | ShobdoHttpClientOptions = {}) {
+    this.client = optionsOrClient instanceof ShobdoHttpClient ? optionsOrClient : new ShobdoHttpClient(optionsOrClient);
+  }
+  analyze(text: string): Promise<VibeAnalyzeResult> { return this.client.vibeAnalyze({ text }); }
+  analyzeBatch(texts: readonly string[]): Promise<VibeAnalyzeBatchResponse> { return this.client.vibeAnalyze({ texts }); }
+}
+
+export class ShobdoRankClient {
+  private readonly client: ShobdoHttpClient;
+  constructor(optionsOrClient: ShobdoHttpClient | ShobdoHttpClientOptions = {}) {
+    this.client = optionsOrClient instanceof ShobdoHttpClient ? optionsOrClient : new ShobdoHttpClient(optionsOrClient);
+  }
+  rerank(query: string, docs: readonly string[], topK?: number): Promise<RankRerankResponse> {
+    return this.client.rerank(topK !== undefined ? { query, docs, top_k: topK } : { query, docs });
   }
 }
 

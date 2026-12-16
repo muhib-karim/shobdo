@@ -69,7 +69,7 @@ class TestMCPProtocolAndZeroDepTools(unittest.TestCase):
         self.assertEqual(_rpc(self.server, "init-2", "initialize", {"protocolVersion": "2025-03-26"})["result"]["protocolVersion"], "2025-03-26")
         self.assertTrue(self.server.handle_message({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None and _rpc(self.server, 2, "ping")["result"] == {})
         tools = _rpc(self.server, 3, "tools/list")["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["shobdo_phonemize", "shobdo_normalize", "shobdo_sense", "shobdo_speak_wav", "shobdo_transcribe_wav", "shobdo_read_image", "shobdo_models_info", "shobdo_doctor", "shobdo_enhance_wav", "shobdo_diarize_wav", "shobdo_verify_speaker", "shobdo_bridge_embed", "shobdo_bridge_search"])
+        self.assertEqual([t["name"] for t in tools], ["shobdo_phonemize", "shobdo_normalize", "shobdo_sense", "shobdo_speak_wav", "shobdo_transcribe_wav", "shobdo_read_image", "shobdo_models_info", "shobdo_doctor", "shobdo_enhance_wav", "shobdo_diarize_wav", "shobdo_verify_speaker", "shobdo_bridge_embed", "shobdo_bridge_search", "shobdo_vibe_analyze", "shobdo_rank_rerank", "shobdo_call_center_audit"])
         self.assertTrue(all(t["inputSchema"]["type"] == "object" and not t["inputSchema"]["additionalProperties"] for t in tools))
         uris = [r["uri"] for r in _rpc(self.server, 4, "resources/list")["result"]["resources"]]
         self.assertTrue({"shobdo://registry/v2", "shobdo://phonology/rules-v2", "shobdo://sense/modes", "shobdo://server/status"} <= set(uris))
@@ -91,7 +91,7 @@ class TestMCPProtocolAndZeroDepTools(unittest.TestCase):
         self.assertTrue("বা\u09dcি" in nm["nfc_nukta_text"] and "পঁচিশ হাজার" in nm["normalized_text"] and nm["script_audit"]["input"]["decomposed_nukta_count"] >= 1
                         and nm["script_audit"]["output"]["decomposed_nukta_count"] == 0 and "CPU" in nm["romanization_audit"]["latin_tokens"] and len(nm["trace"]) >= 2)
         md = _tool_ok(self.server, 12, "shobdo_models_info", {"verify_sha256": True})
-        expected_families = {"voice", "sense", "ear", "read", "pulse", "embed", "guard", "clear", "echo", "bridge"}
+        expected_families = {"voice", "sense", "ear", "read", "pulse", "embed", "guard", "clear", "echo", "bridge", "vibe", "rank"}
         self.assertEqual((md["schema_version"], set(md["families"].keys()), md["summary"]["present_files"]), (2, expected_families, 0))
         dd = _tool_ok(self.server, 13, "shobdo_doctor", {"verify_sha256": False, "check_onnx_ops": False})
         self.assertTrue(dd["status"] in ("healthy", "degraded", "error") and dd["summary"]["probes_passed"] >= 1)

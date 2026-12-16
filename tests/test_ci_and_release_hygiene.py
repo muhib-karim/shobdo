@@ -26,6 +26,7 @@ EXPECTED_CONSOLE_SCRIPTS = {
     "shobdo-sense": "shobdo.cli:main_sense", "shobdo-ear": "shobdo.cli:main_ear", "shobdo-read": "shobdo.cli:main_read",
     "shobdo-bench": "bench.runner:main", "shobdo-mcp": "shobdo.mcp_server:main",
     "shobdo-clear": "shobdo.cli:main_clear", "shobdo-echo": "shobdo.cli:main_echo", "shobdo-bridge": "shobdo.cli:main_bridge",
+    "shobdo-vibe": "shobdo.cli:main_vibe", "shobdo-rank": "shobdo.cli:main_rank",
 }
 
 

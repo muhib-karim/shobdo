@@ -346,10 +346,13 @@ class EngineRegistry:
     clear: Any = None
     echo: Any = None
     bridge: Any = None
+    vibe: Any = None
+    rank: Any = None
+    guard: Any = None
     _load_errors: dict[str, str] = field(default_factory=dict)
 
     def loaded_modalities(self) -> list[str]:
-        return [n for n in ("voice", "sense", "ear", "read", "clear", "echo", "bridge") if getattr(self, n) is not None]
+        return [n for n in ("voice", "sense", "ear", "read", "clear", "echo", "bridge", "vibe", "rank") if getattr(self, n) is not None]
 
     def _effective_models_dir(self) -> Path:
         return _resolve_default_models_dir(self.models_dir)
@@ -417,9 +420,18 @@ class EngineRegistry:
     def get_bridge(self) -> Any:
         return self._load_or_raise("bridge", "Bridge tri-modal", lambda m: __import__("shobdo.bridge", fromlist=["BridgeONNX"]).BridgeONNX(models_dir=m, threads=self.threads))
 
+    def get_vibe(self) -> Any:
+        return self._load_or_raise("vibe", "Vibe affect analyzer", lambda m: __import__("shobdo_vibe", fromlist=["VibeONNX"]).VibeONNX(m, threads=self.threads))
+
+    def get_rank(self) -> Any:
+        return self._load_or_raise("rank", "Rank cross-encoder reranker", lambda m: __import__("shobdo_rank", fromlist=["RankONNX"]).RankONNX(m, threads=self.threads))
+
+    def get_guard(self) -> Any:
+        return self._load_or_raise("guard", "Guard safety firewall", lambda m: __import__("shobdo_guard", fromlist=["GuardONNX"]).GuardONNX(models_dir=m, threads=self.threads))
+
 
 def build_tool_definitions() -> list[dict[str, Any]]:
-    """Return the 13 strictly-typed MCP JSON Schema tool definitions."""
+    """Return the 16 strictly-typed MCP JSON Schema tool definitions."""
     _P = lambda t, desc=None, **kw: {"type": t, **({"description": desc} if desc else {}), **kw}
     specs: tuple[tuple[str, str, list[str], dict[str, Any]], ...] = (
         ("shobdo_phonemize", "Deterministic Bengali G2P (Phonology v2) to IPA, phoneme symbols, weights, and token IDs.", ["text"], {
@@ -483,6 +495,18 @@ def build_tool_definitions() -> list[dict[str, Any]]:
             "candidates": {"type": "array", "items": {"type": "string"}, "minItems": 1},
             "top_k": _P("integer", minimum=1, maximum=50, default=5), "dim": _P("integer", enum=[64, 128, 256, 384], default=384),
         }),
+        ("shobdo_vibe_analyze", "Analyze sentiment, emotion, register, and urgency for Bangla/Banglish/English text via Shobdo Vibe v1.0.", ["text"], {
+            "text": _P("string", "Input text to analyze.", minLength=1),
+        }),
+        ("shobdo_rank_rerank", "Rerank candidate documents for a query using Shobdo Rank v1.0 cross-encoder.", ["query", "docs"], {
+            "query": _P("string", "Search query.", minLength=1),
+            "docs": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+            "top_k": _P("integer", minimum=1, maximum=100, default=10),
+        }),
+        ("shobdo_call_center_audit", "Run Clear -> Echo -> Ear -> Vibe -> Guard call-center audit on a sandboxed WAV file.", ["audio_path"], {
+            "audio_path": _P("string", "Sandboxed 16 kHz WAV audio path inside --allowed-root.", minLength=1),
+            "max_speakers": _P("integer", minimum=1, maximum=12, default=6),
+        }),
     )
     return [
         {"name": n, "description": desc, "inputSchema": {"type": "object", "additionalProperties": False, **({"required": req} if req else {}), "properties": props}}
@@ -517,6 +541,8 @@ class ShobdoMCPServer:
             "shobdo_enhance_wav": self._tool_enhance_wav, "shobdo_diarize_wav": self._tool_diarize_wav,
             "shobdo_verify_speaker": self._tool_verify_speaker, "shobdo_bridge_embed": self._tool_bridge_embed,
             "shobdo_bridge_search": self._tool_bridge_search,
+            "shobdo_vibe_analyze": self._tool_vibe_analyze, "shobdo_rank_rerank": self._tool_rank_rerank,
+            "shobdo_call_center_audit": self._tool_call_center_audit,
         }
 
     def _in_wav(self, args: dict[str, Any], field: str = "audio_path") -> Path:
@@ -801,6 +827,53 @@ class ShobdoMCPServer:
         dim, top_k = _parse_int("dim", args.get("dim", 384), choices=(64, 128, 256, 384)), _parse_int("top_k", args.get("top_k", 5), min_value=1, max_value=50)
         q_vec, br = self._encode_bridge_vector(args, q_mod, dim=dim), self.registry.get_bridge()
         return {"query_modality": q_mod, "dim": dim, "fallback_mode": bool(br.fallback_mode), "results": br.cross_modal_search(q_vec, br.encode_text(cands, dim=dim), top_k=top_k)}
+
+    def _tool_vibe_analyze(self, args: dict[str, Any]) -> dict[str, Any]:
+        text = _parse_str("text", args.get("text"))
+        return self.registry.get_vibe().analyze(text)
+
+    def _tool_rank_rerank(self, args: dict[str, Any]) -> dict[str, Any]:
+        query = _parse_str("query", args.get("query"))
+        docs = args.get("docs")
+        if not isinstance(docs, list) or not docs or not all(isinstance(d, str) for d in docs):
+            raise InvalidParamsError("Parameter 'docs' must be a non-empty array of strings")
+        top_k = _parse_int("top_k", args.get("top_k", 10), min_value=1, max_value=100)
+        rk = self.registry.get_rank()
+        return {"query": query, "top_k": min(top_k, len(docs)), "fallback_mode": bool(rk.fallback_mode), "results": rk.rerank(query, docs, top_k=top_k)}
+
+    def _tool_call_center_audit(self, args: dict[str, Any]) -> dict[str, Any]:
+        t0 = time.perf_counter()
+        ap = self._in_wav(args, "audio_path")
+        max_spk = _parse_int("max_speakers", args.get("max_speakers", 6), min_value=1, max_value=12)
+        from shobdo.ear import _decode_audio_input
+        samples, sr = _decode_audio_input(ap)
+        clr, ech, vb, gd = self.registry.get_clear(), self.registry.get_echo(), self.registry.get_vibe(), self.registry.get_guard()
+        enhanced = clr.enhance_pcm(samples, sample_rate=sr)
+        diar = ech.diarize_audio(enhanced, sample_rate=sr, max_speakers=max_spk)
+        turns: list[dict[str, Any]] = []
+        for seg in diar.get("segments", []):
+            s_idx = max(0, int(round(float(seg.get("start_s", 0.0)) * sr)))
+            e_idx = min(len(enhanced), int(round(float(seg.get("end_s", 0.0)) * sr)))
+            seg_pcm = enhanced[s_idx:e_idx]
+            seg_text = ""
+            if self.registry.ear is not None and seg_pcm:
+                ear_out = self.registry.ear.transcribe(seg_pcm, sample_rate=sr)
+                seg_text = str(ear_out.get("text", "") if isinstance(ear_out, dict) else ear_out)
+            turns.append({**seg, "text": seg_text, "vibe": vb.analyze(seg_text), "guard": gd.scan(seg_text)})
+        transcript = " ".join(t["text"] for t in turns if t["text"]).strip()
+        ov_vibe, ov_guard = vb.analyze(transcript), gd.scan(transcript)
+        redacted = str(gd.redact(transcript).get("redacted_text", transcript))
+        max_urg = max([float(ov_vibe["urgency"]), *(float(t["vibe"]["urgency"]) for t in turns)], default=0.0)
+        return {
+            "pipeline": "call_center_audit", "audio_path": str(ap), "sample_rate": sr,
+            "duration_s": float(diar.get("duration_s", round(len(samples) / float(max(1, sr)), 3))),
+            "num_speakers": int(diar.get("num_speakers", 0)), "speakers": list(diar.get("speakers", [])),
+            "turns": turns, "transcript": transcript, "redacted_transcript": redacted,
+            "vibe": ov_vibe, "guard": ov_guard, "pii_count": len(ov_guard.get("pii_spans", [])),
+            "max_urgency": round(max_urg, 6),
+            "escalation_recommended": bool(max_urg >= 0.7 or not ov_guard.get("safe", True)),
+            "ear_loaded": self.registry.ear is not None, "latency_ms": round((time.perf_counter() - t0) * 1000.0, 4),
+        }
 
     def _read_resource(self, uri: str) -> dict[str, Any]:
         base = Path(__file__).resolve().parent

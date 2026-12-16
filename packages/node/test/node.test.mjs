@@ -208,3 +208,51 @@ test("@shobdo/node: loadEarLmFile auto-decodes gzip KN3 and legacy bigram with b
   const hyps = [["এই কাজ কড়া হইছে", -2.10], ["এই কাজ করা হয়েছে", -2.25], ["এই কাজ কোরা হইছে", -2.50], ["__proto__ constructor", -2.60]];
   for (const cw of [0.0, 0.5, 0.7]) assert.deepEqual(nodePkg.rescoreCtcNbestWithKnLm(hyps, nodeKn3, 0.20, 0.15, cw), webKnMod.rescoreCtcNbestWithKnLm(hyps, jsKn3, 0.20, 0.15, cw));
 });
+
+test("@shobdo/node: Vibe, Rank, and Call-Center Audit wrappers + ShobdoLocalClient & ShobdoHttpClient endpoints", async () => {
+  assert.equal(nodePkg.VIBE_ONNX_FILE, "shobdo-vibe-v1-int8.onnx");
+  assert.equal(nodePkg.RANK_ONNX_FILE, "shobdo-rank-v1-int8.onnx");
+  assert.deepEqual(nodePkg.VIBE_SENTIMENT_LABELS, ["negative", "neutral", "positive"]);
+  assert.equal(nodePkg.VIBE_EMOTION_LABELS.length, 7);
+  assert.equal(nodePkg.VIBE_REGISTER_LABELS.length, 4);
+  const wavBytes = new Uint8Array([82, 73, 70, 70, 36, 0, 0, 0, 87, 65, 86, 69]);
+  const seen = [];
+  const mockFetch = async (url, init = {}) => {
+    const u = new URL(String(url));
+    const body = JSON.parse(String(init.body));
+    seen.push({ path: u.pathname, body });
+    if (u.pathname === "/v1/vibe/analyze") {
+      if (Array.isArray(body.texts)) {
+        return new Response(JSON.stringify({ object: "list", model: "shobdo-vibe-v1", fallback_mode: true, results: body.texts.map(() => ({ sentiment: "negative", sentiment_probs: { negative: 0.9 }, emotion: "anger", emotion_probs: { anger: 0.8 }, register: "banglish", register_probs: { banglish: 0.85 }, urgency: 0.85, urgency_label: "high", pooled_dim: 192, latency_ms: 0.4, fallback_mode: true })) }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ sentiment: "negative", sentiment_probs: { negative: 0.9 }, emotion: "anger", emotion_probs: { anger: 0.8 }, register: "banglish", register_probs: { banglish: 0.85 }, urgency: 0.85, urgency_label: "high", pooled_dim: 192, latency_ms: 0.4, fallback_mode: true, model: "shobdo-vibe-v1" }), { status: 200 });
+    }
+    if (u.pathname === "/v1/rerank") {
+      return new Response(JSON.stringify({ object: "list", model: "shobdo-rank-v1", query: body.query, top_k: body.top_k ?? body.docs.length, fallback_mode: true, results: [{ index: 0, doc: body.docs[0], score: 1.9, prob: 0.87 }] }), { status: 200 });
+    }
+    if (u.pathname === "/v1/pipelines/call-audit") {
+      return new Response(JSON.stringify({ object: "call_center_audit", pipeline: "call_center_audit", sample_rate: 16000, duration_s: 1.0, num_speakers: 2, speakers: ["SPK_00", "SPK_01"], turns: [], transcript: "", redacted_transcript: "", vibe: { sentiment: "neutral", urgency: 0.1, urgency_label: "low" }, guard: { safe: true }, pii_count: 0, max_urgency: 0.1, escalation_recommended: false, latency_ms: 1.0 }), { status: 200 });
+    }
+    return new Response("not found", { status: 404 });
+  };
+  const http = new nodePkg.ShobdoHttpClient({ baseUrl: "http://127.0.0.1:8080", fetchFn: mockFetch });
+  const vibeClient = new nodePkg.ShobdoVibeClient(http);
+  const rankClient = new nodePkg.ShobdoRankClient(http);
+  assert.equal((await vibeClient.analyze("emergency help joruri")).urgency_label, "high");
+  assert.equal((await vibeClient.analyzeBatch(["a", "b"])).results.length, 2);
+  assert.equal((await rankClient.rerank("sylhet tea", ["সিলেটের চা বাগান", "অন্য বিষয়"], 1)).results[0].index, 0);
+  assert.equal((await http.callCenterAudit({ audio: wavBytes, max_speakers: 2 })).num_speakers, 2);
+  assert.equal(seen.length, 4);
+
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = mockFetch;
+  try {
+    const local = new nodePkg.ShobdoLocalClient();
+    assert.equal((await local.analyzeVibe("urgent")).sentiment, "negative");
+    assert.equal((await local.rerank("q", ["doc1", "doc2"], 1)).top_k, 1);
+  } finally { globalThis.fetch = origFetch; }
+
+  await assert.rejects(http.vibeAnalyze({ texts: [] }), RangeError);
+  await assert.rejects(http.rerank({ query: "", docs: ["a"] }), RangeError);
+  await assert.rejects(http.rerank({ query: "q", docs: ["a"], top_k: 0 }), RangeError);
+});

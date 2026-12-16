@@ -34,7 +34,7 @@ def _pill(x: float, y: float, w: float, h: float, text: str, *, fg: str, bg: str
 
 def _load_context(telemetry: dict[str, Any], repo_root: Path) -> dict[str, Any]:
     tdir, metrics = repo_root / "results" / "telemetry", _read_json(repo_root / "web" / "assets" / "metrics.json")
-    ctx: dict[str, Any] = {k: telemetry.get(k) or _read_json(tdir / fn) or (metrics.get(k) if has_m else None) or {} for k, fn, has_m in (("voice_v2", "voice_v2.json", True), ("sense_v2", "sense_v2.json", True), ("ear_v1", "ear_v1.json", True), ("read_v1", "read_v1.json", True), ("wave_c", "wave_c_release_eval.json", True), ("edge_quant", "edge_quant.json", True), ("pulse_v1", "pulse_v1.json", False), ("embed_v1", "embed_v1.json", False), ("guard_v1", "guard_v1.json", False), ("clear_v1", "clear_v1.json", False), ("echo_v1", "echo_v1.json", False), ("bridge_v1", "bridge_v1.json", False), ("distill_v1", "distill_v1.json", False))}
+    ctx: dict[str, Any] = {k: telemetry.get(k) or _read_json(tdir / fn) or (metrics.get(k) if has_m else None) or {} for k, fn, has_m in (("voice_v2", "voice_v2.json", True), ("sense_v2", "sense_v2.json", True), ("ear_v1", "ear_v1.json", True), ("read_v1", "read_v1.json", True), ("wave_c", "wave_c_release_eval.json", True), ("edge_quant", "edge_quant.json", True), ("pulse_v1", "pulse_v1.json", False), ("embed_v1", "embed_v1.json", False), ("guard_v1", "guard_v1.json", False), ("clear_v1", "clear_v1.json", False), ("echo_v1", "echo_v1.json", False), ("bridge_v1", "bridge_v1.json", False), ("distill_v1", "distill_v1.json", False), ("vibe_v1", "vibe_v1.json", False), ("rank_v1", "rank_v1.json", False))}
     vv2 = ctx["voice_v2"]
     ctx.update({
         "voice_v2_reeval": vv2.get("untruncated_reeval") or _read_json(tdir / "voice_v2_reeval.json") or (metrics.get("voice_v2") or {}).get("untruncated_reeval") or {},
@@ -98,8 +98,31 @@ def render_hero_banner_svg(ctx: dict[str, Any]) -> str:
     br_mb, br_ret, br_pl = _f((br1.get("onnx_export") or {}).get("total_mb"), 6.28), br1.get("retrieval") or {}, br1.get("platonic_alignment") or {}
     br_t2i, br_a2t, br_a2i, br_cka = _f((br_ret.get("text_to_image") or {}).get("mrr_at_10"), 0.9059), _f((br_ret.get("audio_to_text") or {}).get("mrr_at_10"), 0.6221), _f((br_ret.get("audio_to_image") or {}).get("mrr_at_10"), 0.2213), _f(br_pl.get("mean_cross_modal_cka"), 0.4803)
 
+    vb1, rk1 = ctx.get("vibe_v1") or {}, ctx.get("rank_v1") or {}
+    vb_m, vb_e = vb1.get("metrics") or {}, vb1.get("onnx_export") or {}
+    vb_mb = _f(vb_e.get("size_mb"))
+    vb_sz = f"{vb_mb:.2f} MB" if vb_mb is not None else "<4.0 MB"
+    vb_sf1 = _f(vb_m.get("sentiment_macro_f1"))
+    vb_reg = _f(vb_m.get("register_accuracy"))
+    vb_urg = _f(vb_m.get("urgency_auroc"))
+    vb_kpi = f"{vb_sf1:.3f}" if vb_sf1 is not None else "4-Head"
+    vb_unit = "Sent F1" if vb_sf1 is not None else "Affect"
+    vb_s1 = f"Reg {vb_reg * 100:.1f}% · Urg {vb_urg:.2f}" if (vb_reg is not None and vb_urg is not None) else "7-Emo · 4-Reg · Urg"
+    vb_s2 = f"192-d · {float(vb_m.get('cpu_1t_ms', 1.9)):.1f}ms 1T" if vb_m else "192-d · BnSentMix"
+
+    rk_ov, rk_e = rk1.get("heldout_overall") or {}, rk1.get("onnx_export") or {}
+    rk_mb = _f(rk_e.get("size_mb"))
+    rk_sz = f"{rk_mb:.2f} MB" if rk_mb is not None else "<6.0 MB"
+    rk_mrr = _f(rk_ov.get("stage2_rank_mrr10"))
+    rk_lift = _f(rk_ov.get("mrr10_lift"))
+    rk_ms = _f(rk_ov.get("ms_per_pair_1t"))
+    rk_kpi = f"{rk_mrr:.3f}" if rk_mrr is not None else "2-Stage"
+    rk_unit = "MRR@10" if rk_mrr is not None else "Rerank"
+    rk_s1 = f"Lift {rk_lift:+.3f} vs S1" if rk_lift is not None else "Embed->Rank Lift"
+    rk_s2 = f"256-d · {rk_ms:.1f}ms/pair" if rk_ms is not None else "256-d · 3 Tracks"
+
     defs_extra = [_grad_lin("bnTitleGrad", [("0%", "#FB7185", None), ("52%", "#EF4444", None), ("100%", "#F59E0B", None)], y2="100%"), _grad_lin("waveFade", [("0%", "#FFFFFF", 0.10), ("35%", "#FFFFFF", 0.22), ("75%", "#FFFFFF", 0.85), ("100%", "#FFFFFF", 0.30)]), '    <mask id="waveMask"><rect x="0" y="0" width="1200" height="160" fill="url(#waveFade)"/></mask>']
-    lines = _canvas_open(1200, 380, "Shobdo v2.0: Sovereign 10-Modality Bangla Edge-AI OS Hero Banner", orbs=[(160, 85, 200, "url(#orbCrimson)"), (580, 300, 230, "url(#orbEmerald)"), (960, 85, 210, "url(#orbAmber)"), (1100, 290, 210, "url(#orbSapphire)")], defs_extra=defs_extra)
+    lines = _canvas_open(1200, 380, "Shobdo v2.0: Sovereign 12-Modality Bangla Edge-AI OS Hero Banner", orbs=[(160, 85, 200, "url(#orbCrimson)"), (580, 300, 230, "url(#orbEmerald)"), (960, 85, 210, "url(#orbAmber)"), (1100, 290, 210, "url(#orbSapphire)")], defs_extra=defs_extra)
     lines.append('  <g mask="url(#waveMask)">')
     for col, y_mid, amp, freq, phase, h2_a, h2_f, sw in ((THEME["voice"], 66.0, 16.0, 2.3, 0.2, 6.5, 5.1, 1.9), (THEME["sense"], 78.0, 14.0, 2.8, 1.3, 6.0, 6.2, 1.7), (THEME["ear"], 90.0, 13.0, 3.2, 2.4, 5.5, 7.1, 1.6), (THEME["read"], 102.0, 12.0, 3.7, 3.6, 5.0, 8.3, 1.5)):
         d = _wave_path(12.0, 1188.0, y_mid, amp, freq, phase, h2_a, h2_f)
@@ -110,38 +133,39 @@ def render_hero_banner_svg(ctx: dict[str, Any]) -> str:
     lines.append(f'  <ellipse cx="{hub_x:.1f}" cy="{hub_y:.1f}" rx="{rx_o:.1f}" ry="{ry_o:.1f}" fill="none" stroke="{THEME["border_hi"]}" stroke-width="0.9" stroke-dasharray="3,4" opacity="0.55"/>')
     ring_specs = (
         ("VOICE", THEME["voice"]), ("SENSE", THEME["sense"]), ("EAR", THEME["ear"]), ("READ", THEME["read"]), ("PULSE", THEME["cyan"]),
-        ("EMBED", THEME["sense_hi"]), ("GUARD", THEME["voice_hi"]), ("CLEAR", THEME["read_hi"]), ("ECHO", THEME["ear_hi"]), ("BRIDGE", THEME["violet"]),
+        ("EMBED", THEME["sense_hi"]), ("GUARD", THEME["voice_hi"]), ("CLEAR", THEME["read_hi"]), ("ECHO", THEME["ear_hi"]),
+        ("BRIDGE", THEME["violet"]), ("VIBE", THEME["rose_hi"]), ("RANK", THEME["sky"]),
     )
     cnodes: list[tuple[float, float, float, str, str, float, float, str]] = []
     for idx, (lbl, col) in enumerate(ring_specs):
-        ang = math.radians(-90.0 + 36.0 * idx)
+        ang = math.radians(-90.0 + 30.0 * idx)
         nx, ny = hub_x + rx_o * math.cos(ang), hub_y + ry_o * math.sin(ang)
-        if idx in (2, 3):
+        if idx in (2, 3, 4):
             dx, dy, anc = 9.0, 3.5, "start"
-        elif idx in (7, 8):
+        elif idx in (8, 9, 10):
             dx, dy, anc = -9.0, 3.5, "end"
-        elif idx in (0, 1, 9):
+        elif idx in (0, 1, 11):
             dx, dy, anc = 0.0, -8.0, "middle"
         else:
-            dx, dy, anc = 0.0, 14.0, "middle"
-        cnodes.append((nx, ny, 3.8 if idx < 4 else 3.4, col, lbl, dx, dy, anc))
-    for i in range(10):
-        j = (i + 1) % 10
-        lines.append(_line(cnodes[i][0], cnodes[i][1], cnodes[j][0], cnodes[j][1], cnodes[i][3], w=0.95, opacity=0.26))
-        lines.append(_line(cnodes[i][0], cnodes[i][1], hub_x, hub_y, cnodes[i][3], w=0.95, opacity=0.34))
+            dx, dy, anc = 0.0, 13.5, "middle"
+        cnodes.append((nx, ny, 3.7 if idx < 4 else 3.2, col, lbl, dx, dy, anc))
+    for i in range(12):
+        j = (i + 1) % 12
+        lines.append(_line(cnodes[i][0], cnodes[i][1], cnodes[j][0], cnodes[j][1], cnodes[i][3], w=0.90, opacity=0.25))
+        lines.append(_line(cnodes[i][0], cnodes[i][1], hub_x, hub_y, cnodes[i][3], w=0.90, opacity=0.32))
     for nx, ny, nr, col, lbl, dx, dy, anc in cnodes:
-        lines.extend([*_glow_dot(nx, ny, nr, col), _txt(nx + dx, ny + dy, lbl, size=7.6, fill=col, weight=700, anchor=anc, family=FONT_MONO, letter_spacing=0.8)])
+        lines.extend([*_glow_dot(nx, ny, nr, col), _txt(nx + dx, ny + dy, lbl, size=7.2, fill=col, weight=700, anchor=anc, family=FONT_MONO, letter_spacing=0.6)])
     lines.extend([*_glow_dot(hub_x, hub_y, 5.4, THEME["ink"]), _txt(hub_x, hub_y + 15.0, "PLATONIC", size=7.8, fill=THEME["ink"], weight=700, anchor="middle", family=FONT_MONO, letter_spacing=0.9)])
 
     for px_b, pw_b, lbl, fg, bg in ((846.0, 92.0, "APACHE-2.0", THEME["sense_hi"], THEME["sense"]), (946.0, 114.0, "0 CONVINTEGER", THEME["read_hi"], THEME["read"]), (1068.0, 96.0, "0 CLOUD", THEME["ear_hi"], THEME["ear"])):
         lines.extend(_pill(px_b, 14.0, pw_b, 20.0, lbl, fg=fg, bg=bg, border=bg, size=8.8))
     lines.extend([
-        _txt(36.0, 32.0, "SOVEREIGN BANGLA EDGE-AI OS · 10 LIVE ONNX MODALITIES", size=10.2, fill=THEME["cyan"], weight=700, family=FONT_MONO, letter_spacing=1.8),
+        _txt(36.0, 32.0, "SOVEREIGN BANGLA EDGE-AI OS · 12 ONNX MODALITIES", size=10.2, fill=THEME["cyan"], weight=700, family=FONT_MONO, letter_spacing=1.8),
         _txt(38.0, 102.0, "শব্দ", size=64.0, fill="#020617", weight=700, family=FONT_BENGALI, opacity=0.75),
         _txt(36.0, 99.0, "শব্দ", size=64.0, fill="url(#bnTitleGrad)", weight=700, family=FONT_BENGALI),
         _txt(212.0, 96.0, "SHOBDO", size=46.0, weight=800, letter_spacing=-1.0),
         *_pill(430.0, 66.0, 62.0, 24.0, "v2.0", fg=THEME["sense_hi"], bg=THEME["sense"], border=THEME["sense_hi"], size=12.0, weight=800, solid_bg=THEME["bg0"]),
-        *_pill(500.0, 66.0, 106.0, 24.0, "10/10 ONNX", fg=THEME["cyan_hi"], bg=THEME["cyan"], border=THEME["cyan_hi"], size=10.2, weight=800, solid_bg=THEME["bg0"]),
+        *_pill(500.0, 66.0, 106.0, 24.0, "12/12 ONNX", fg=THEME["cyan_hi"], bg=THEME["cyan"], border=THEME["cyan_hi"], size=10.2, weight=800, solid_bg=THEME["bg0"]),
         _txt(36.0, 128.0, "Clean-Room Apache-2.0 · 100% Offline CPU & WASM · <30 MB/Shard · 0 ConvInteger · 0 Leakage", size=12.8, fill=THEME["silver"], weight=500),
         _rect(36.0, 141.0, 676.0, 5.0, "url(#matraGrad)", rx=2.5, opacity=0.18),
         _rect(36.0, 142.5, 676.0, 2.2, "url(#matraGrad)", rx=1.1, opacity=0.96),
@@ -167,25 +191,27 @@ def render_hero_banner_svg(ctx: dict[str, Any]) -> str:
         ])
 
     row2_specs = (
-        ("PULSE v1.0", f"{p_mb:.2f} MB", f"{p_auroc:.4f}", "AUROC", f"10dB {p_auroc10:.3f} · {p_ms:.2f}ms/20ms", f"{p_rt:.1f}x 1T RT · {p_ram_kb:.1f} KB RAM", THEME["cyan"], THEME["cyan"]),
-        ("EMBED v1.0", f"{em_mb:.2f} MB", f"{em_mrr:.4f}", "MRR@10", f"Banglish {em_bn:.3f} · 64d {em_64:.3f}", f"1-bit 48B {em_bin:.3f} · {em_r10:.1f}% R@10", THEME["sense"], THEME["sense_hi"]),
-        ("GUARD v2.0", f"{g_mb:.2f} MB", f"{g_pii:.4f}", "PII F1", f"Inj {g_inj:.2f} AUROC · {g_adv_txt}", f"Intent {g_int:.1f}% · {g_ms:.1f}ms 1T", THEME["voice"], THEME["voice_hi"]),
-        ("CLEAR v2.0", f"{cl_mb:.2f} MB", f"+{cl_sdr:.2f}dB", "SI-SDR", f"0dB Ear -{cl_cut:.2f} pp CER", f"{cl_rt:.1f}x 1T RT · ERB+CRM", THEME["read"], THEME["read_hi"]),
-        ("ECHO v1.0", f"{ec_mb:.2f} MB", f"{ec_eer:.2f}%", "EER", f"64d {ec_64:.2f}% · AUROC {ec_auc:.4f}", f"2-Spk DER {ec_der:.2f}% · MRL", THEME["ear"], THEME["ear_hi"]),
-        ("BRIDGE v1.0", f"{br_mb:.2f} MB", f"{br_t2i:.4f}", "T->I MRR", f"A->T {br_a2t:.3f} · A->I {br_a2i:.3f}", f"3 Towers · CKA {br_cka:.3f}", THEME["violet_deep"], THEME["violet"]),
+        ("PULSE v1", f"{p_mb:.2f}MB", f"{p_auroc:.4f}", "AUROC", f"10dB {p_auroc10:.3f} · {p_ms:.2f}ms", f"{p_rt:.1f}x RT · {p_ram_kb:.1f}KB RAM", THEME["cyan"], THEME["cyan"]),
+        ("EMBED v1", f"{em_mb:.2f}MB", f"{em_mrr:.4f}", "MRR@10", f"BL {em_bn:.3f} · 64d {em_64:.3f}", f"48B {em_bin:.3f} · {em_r10:.1f}% R@10", THEME["sense"], THEME["sense_hi"]),
+        ("GUARD v2", f"{g_mb:.2f}MB", f"{g_pii:.4f}", "PII F1", f"Inj {g_inj:.2f} · {g_adv_txt}", f"Int {g_int:.1f}% · {g_ms:.1f}ms", THEME["voice"], THEME["voice_hi"]),
+        ("CLEAR v2", f"{cl_mb:.2f}MB", f"+{cl_sdr:.2f}dB", "SI-SDR", f"0dB Ear -{cl_cut:.2f}pp", f"{cl_rt:.1f}x RT · ERB+CRM", THEME["read"], THEME["read_hi"]),
+        ("ECHO v1", f"{ec_mb:.2f}MB", f"{ec_eer:.2f}%", "EER", f"64d {ec_64:.2f}% · {ec_auc:.4f}", f"DER {ec_der:.2f}% · MRL", THEME["ear"], THEME["ear_hi"]),
+        ("BRIDGE v1", f"{br_mb:.2f}MB", f"{br_t2i:.4f}", "T->I", f"A->T {br_a2t:.2f} · A->I {br_a2i:.2f}", f"3T · CKA {br_cka:.3f}", THEME["violet_deep"], THEME["violet"]),
+        ("VIBE v1", vb_sz, vb_kpi, vb_unit, vb_s1, vb_s2, THEME["crimson"], THEME["rose_hi"]),
+        ("RANK v1", rk_sz, rk_kpi, rk_unit, rk_s1, rk_s2, THEME["read"], THEME["sky"]),
     )
     for idx, (mname, msz, mkpi, munit, ms1, ms2, mcol, mcol_hi) in enumerate(row2_specs):
-        mx = 36.0 + idx * 189.6
+        mx = 36.0 + idx * 142.0
         lines.extend([
-            *_glass_panel(mx, 276.0, 180.0, 88.0, accent=mcol, rx=10.0, fill_opacity=0.92),
-            *_p_glow_dot(mx + 14.0, 294.0, 3.2, mcol_hi, ring_fill=THEME["card"]),
-            _txt(mx + 23.0, 297.5, mname, size=9.8, fill=mcol_hi, weight=800, family=FONT_MONO, letter_spacing=0.4),
-            *_pill(mx + 114.0, 285.0, 56.0, 18.0, msz, fg=THEME["ink"], bg=mcol, border=mcol_hi, size=8.4),
-            _txt(mx + 12.0, 324.5, mkpi, size=18.0, weight=800, family=FONT_MONO),
-            _txt(mx + 168.0, 323.5, munit, size=9.2, fill=mcol_hi, weight=700, anchor="end"),
-            _line(mx + 12.0, 333.5, mx + 168.0, 333.5, THEME["border"], w=0.8),
-            _txt(mx + 12.0, 345.5, ms1, size=8.2, fill=THEME["silver"], weight=600),
-            _txt(mx + 12.0, 357.5, ms2, size=8.0, fill=THEME["muted"], family=FONT_MONO),
+            *_glass_panel(mx, 276.0, 134.0, 88.0, accent=mcol, rx=9.0, fill_opacity=0.92),
+            *_p_glow_dot(mx + 11.0, 293.0, 2.8, mcol_hi, ring_fill=THEME["card"]),
+            _txt(mx + 19.0, 296.0, mname, size=8.4, fill=mcol_hi, weight=800, family=FONT_MONO, letter_spacing=0.2),
+            *_pill(mx + 80.0, 284.5, 48.0, 16.5, msz, fg=THEME["ink"], bg=mcol, border=mcol_hi, size=7.2),
+            _txt(mx + 10.0, 323.0, mkpi, size=14.5, weight=800, family=FONT_MONO),
+            _txt(mx + 125.0, 322.0, munit, size=7.8, fill=mcol_hi, weight=700, anchor="end"),
+            _line(mx + 10.0, 332.5, mx + 124.0, 332.5, THEME["border"], w=0.8),
+            _txt(mx + 10.0, 344.5, ms1, size=7.2, fill=THEME["silver"], weight=600),
+            _txt(mx + 10.0, 356.5, ms2, size=7.0, fill=THEME["muted"], family=FONT_MONO),
         ])
     lines.append("</svg>\n")
     return "\n".join(lines)

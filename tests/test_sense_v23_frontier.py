@@ -95,9 +95,9 @@ class TestSenseV23Frontier(unittest.TestCase):
         reg_ids, pipe_id = {sp.piece_to_id(s) for s in ds_mod._DIALECT_REG_SYMS} - {2}, sp.piece_to_id("|")
         row = {"mode": "<dialect>", "region": "Sylhet", "src": "তোর নাম কিতা?", "tgt": "[Sylhet] তোমার নাম কী | What is your name"}
         enc = ds_mod._encode_row(row, sp, max_src=64, max_tgt=64, reg_ids=reg_ids, pipe_id=pipe_id, schema=2)
-        w = [float(x) for x in enc["tok_w"]]
+        w = [round(float(x), 6) for x in enc["tok_w"]]
         self.assertEqual((w[0], w[1:4], w[4:-1], w[-1], enc["region_id"]), (5.0, [3.0, 3.0, 3.0], [0.15] * 5, 1.0, 4))
-        wc = [float(x) for x in ds_mod._encode_row(row, sp, max_src=64, max_tgt=64, reg_ids=reg_ids, pipe_id=pipe_id, schema=2, dialect_weights=(4.0, 2.5, 0.25))["tok_w"]]
+        wc = [round(float(x), 6) for x in ds_mod._encode_row(row, sp, max_src=64, max_tgt=64, reg_ids=reg_ids, pipe_id=pipe_id, schema=2, dialect_weights=(4.0, 2.5, 0.25))["tok_w"]]
         self.assertEqual((wc[0], wc[1], wc[4]), (4.0, 2.5, 0.25))
         with tempfile.TemporaryDirectory() as tmp:
             tr_j = Path(tmp) / "train.jsonl"

@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="theme-color" content="#0B132B" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://img.shields.io; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://github.com https://objects.githubusercontent.com https://release-assets.githubusercontent.com; worker-src 'self' blob:;" />
-  <title>Shobdo (শব্দ) v2.0 | 10-Modality Private Local Bangla Edge-AI OS</title>
-  <meta name="description" content="Shobdo v2.0: 10-modality Apache-2.0 Bangla Edge-AI OS running 100% locally in your browser via ONNX Runtime Web: Voice, Sense, Ear, Read, Pulse VAD, Embed MRL, Guard PII/Safety, Clear speech enhancement, Echo speaker ID, and Bridge tri-modal." />
+  <title>Shobdo (শব্দ) v2.0 | 12-Modality Private Local Bangla Edge-AI OS</title>
+  <meta name="description" content="Shobdo v2.0: 12-modality Apache-2.0 Bangla Edge-AI OS (Voice, Sense, Ear, Read, Pulse, Embed, Guard, Clear, Echo, Bridge, Vibe, Rank), 4 compound super-pipelines, and 9 offline web apps running 100% locally in your browser via ONNX Runtime Web." />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" /><link rel="manifest" href="./manifest.webmanifest" />
   <link rel="canonical" href="https://muhib-karim.github.io/shobdo/" />
   <meta property="og:type" content="website" /><meta property="og:site_name" content="Shobdo" /><meta property="og:locale" content="en_US" />
   <meta property="og:url" content="https://muhib-karim.github.io/shobdo/" />
-  <meta property="og:title" content="Shobdo (শব্দ) v2.0 | 10-Modality Private Local Bangla Edge-AI OS" />
-  <meta property="og:description" content="Shobdo v2.0: 10 compact Apache-2.0 Bangla neural families (Voice, Sense, Ear, Read, Pulse, Embed, Guard, Clear, Echo, Bridge) running 100% locally in your browser via ONNX Runtime Web." />
+  <meta property="og:title" content="Shobdo (শব্দ) v2.0 | 12-Modality Private Local Bangla Edge-AI OS" />
+  <meta property="og:description" content="Shobdo v2.0: 12 compact Apache-2.0 Bangla neural families (Voice, Sense, Ear, Read, Pulse, Embed, Guard, Clear, Echo, Bridge, Vibe, Rank) with 4 super-pipelines and 9 offline apps running locally in your browser." />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="Shobdo (শব্দ) v2.0 | 10-Modality Private Local Bangla Edge-AI OS" />
-  <meta name="twitter:description" content="Shobdo v2.0: 10-modality local Bangla Edge-AI OS (Voice, Sense, Ear, Read, Pulse, Embed, Guard, Clear, Echo, Bridge) in your browser via ONNX Runtime Web." />
+  <meta name="twitter:title" content="Shobdo (শব্দ) v2.0 | 12-Modality Private Local Bangla Edge-AI OS" />
+  <meta name="twitter:description" content="Shobdo v2.0: 12-modality local Bangla Edge-AI OS (Voice, Sense, Ear, Read, Pulse, Embed, Guard, Clear, Echo, Bridge, Vibe, Rank) with 4 super-pipelines and 9 offline browser apps." />
   <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
@@ -34,10 +34,12 @@
   </div></header>
   <main>
     <section class="hero-stage">
-      <h1 class="hero-title">10-Modality Private <span class="bn-inline" lang="bn">বাংলা</span> Edge-AI OS in your browser</h1>
-      <p class="hero-subtitle">Ten compact clean-room Apache-2.0 neural families (Voice, Sense, Ear, Read, Pulse, Embed, Guard, Clear, Echo, Bridge) running 100% locally on your device under 30 MB per shard.</p>
+      <h1 class="hero-title">12-Modality Private <span class="bn-inline" lang="bn">বাংলা</span> Edge-AI OS in your browser</h1>
+      <p class="hero-subtitle">12 Apache-2.0 Edge-AI Modalities (Voice, Sense, Ear, Read, Pulse, Embed, Guard, Clear, Echo, Bridge, Vibe, Rank), 4 Compound Super-Pipelines, and 9 Offline Web Apps running 100% locally on your device under 30 MB per shard.</p>
       <div class="action-bar" style="justify-content:center;gap:0.75rem;flex-wrap:wrap;">
         <a class="btn-primary" href="#studio">Open live studio</a>
+        <a class="link-action" href="./apps/call-center-studio.html">Call-Center Studio</a>
+        <a class="link-action" href="./apps/neural-rag-studio.html">Neural-RAG Studio</a>
         <a class="link-action" href="./apps/speech-cleaner.html">Speech Cleaner &amp; Diarizer</a>
         <a class="link-action" href="./apps/bangla-rag-guard.html">Private RAG &amp; PII Guard</a>
         <a class="link-action" href="./apps/dialect-translator.html">Dialect Translator</a>
@@ -57,7 +59,7 @@
           <button class="studio-tab" role="tab" id="tab-pipeline" aria-selected="false" aria-controls="panel-pipeline" data-tab="pipeline" type="button">Pipeline studio</button>
           <button class="studio-tab" role="tab" id="tab-phonology" aria-selected="false" aria-controls="panel-phonology" data-tab="phonology" type="button">Phonology lab</button>
           <button class="studio-tab" role="tab" id="tab-audio-frontier" aria-selected="false" aria-controls="panel-audio-frontier" data-tab="audio-frontier" type="button">Audio Frontier Lab</button>
-          <button class="studio-tab" role="tab" id="tab-semantic-safety" aria-selected="false" aria-controls="panel-semantic-safety" data-tab="semantic-safety" type="button">Semantic &amp; Safety Lab</button>
+          <button class="studio-tab" role="tab" id="tab-semantic-safety" aria-selected="false" aria-controls="panel-semantic-safety" data-tab="semantic-safety" type="button">Semantic, Vibe &amp; Rank Lab</button>
           <button class="studio-tab" role="tab" id="tab-trimodal" aria-selected="false" aria-controls="panel-trimodal" data-tab="trimodal" type="button">Tri-Modal Lab</button>
           <button id="studio-share-btn" class="link-action studio-share-btn" type="button">Copy share link</button>
         </div>
@@ -309,7 +311,7 @@
           </div>
         </div>
         <div class="studio-panel" id="panel-semantic-safety" role="tabpanel" aria-labelledby="tab-semantic-safety">
-          <p class="panel-lead">Run Matryoshka Bangla/Banglish/English semantic retrieval with Embed v1.0 (10.81 MB, 384/256/128/64-d + 1-bit binary, 0.7971 MRR@10, 0.9615 Banglish) alongside Guard v2.0 (6.21 MB, 1.0000 Safety/PII F1, 85.33% 6-vertical intent accuracy). <a href="./apps/bangla-rag-guard.html">Open standalone Private RAG &amp; PII Guard app</a>.</p>
+          <p class="panel-lead">Run Matryoshka Bangla/Banglish/English semantic retrieval with Embed v1.0 (10.81 MB, 384/256/128/64-d + 1-bit binary, 0.7971 MRR@10, 0.9615 Banglish), Guard v2.0 (6.21 MB, 1.0000 Safety/PII F1, 85.33% 6-vertical intent), Vibe v1.0 (2.96 MB sentiment, 7-emotion, 4-register &amp; urgency), and Rank v1.0 (5.12 MB 2-stage RAG cross-encoder reranker). Launch standalone <a href="./apps/bangla-rag-guard.html">Private RAG &amp; PII Guard</a>, <a href="./apps/call-center-studio.html">Call-Center Studio</a>, or <a href="./apps/neural-rag-studio.html">Neural-RAG Studio</a>.</p>
           <div class="frontier-split">
             <div class="frontier-card">
               <div class="frontier-card-head"><h3>Embed v1.0 Matryoshka Search</h3><span class="sample-badge">384-d / 64-d / 1-bit</span></div>
@@ -364,6 +366,51 @@ ajke sylhet ar chattogram e prochur brishti hocche bondhu.</textarea>
               </div>
               <div class="progress-track" id="ss-guard-progress-wrap" hidden><div class="progress-fill" id="ss-guard-progress-fill"></div></div>
               <div id="ss-guard-results" style="margin-top:0.85rem;"></div>
+            </div>
+          </div>
+          <div class="frontier-split" style="margin-top:1rem;">
+            <div class="frontier-card">
+              <div class="frontier-card-head"><h3>Vibe v1.0 Sentiment, Emotion, Register &amp; Urgency</h3><span class="sample-badge">2.96 MB · 4 Heads</span></div>
+              <div class="segmented" role="group" aria-label="Vibe sample inputs" style="margin-bottom:0.65rem;">
+                <button type="button" data-vibe-sample="জরুরি সাহায্য দরকার! আমার বিকাশ একাউন্ট হ্যাক হয়েছে, এখনই সমাধান করুন!" aria-pressed="true" lang="bn">Urgent Complaint</button>
+                <button type="button" data-vibe-sample="আপনার সেবা পেয়ে আমি অত্যন্ত খুশি, অসংখ্য ধন্যবাদ!" aria-pressed="false" lang="bn">Joyful Praise</button>
+                <button type="button" data-vibe-sample="vai amar internet ekdom kaj korche na, khub birokto lagche." aria-pressed="false">Banglish Frustration</button>
+                <button type="button" data-vibe-sample="তাহারা অদ্য সকালে বিদ্যালয়ে গমন করিয়াছিলেন।" aria-pressed="false" lang="bn">Sadhu Register</button>
+              </div>
+              <textarea id="ss-vibe-input" class="input-area" rows="3" spellcheck="false" aria-label="Text to analyze with Shobdo Vibe">জরুরি সাহায্য দরকার! আমার বিকাশ একাউন্ট হ্যাক হয়েছে, এখনই সমাধান করুন!</textarea>
+              <div class="action-bar">
+                <div class="control-group">
+                  <button id="ss-vibe-run-btn" class="btn-primary" type="button">Analyze Affect &amp; Register (Vibe)</button>
+                  <a class="link-action" href="./apps/call-center-studio.html">Call-Center Studio</a>
+                </div>
+                <span id="ss-vibe-status" class="status-line">Ready to run Vibe v1.0 locally.</span>
+              </div>
+              <div class="progress-track" id="ss-vibe-progress-wrap" hidden><div class="progress-fill emerald" id="ss-vibe-progress-fill"></div></div>
+              <div id="ss-vibe-results" style="margin-top:0.85rem;"></div>
+            </div>
+            <div class="frontier-card">
+              <div class="frontier-card-head"><h3>Rank v1.0 Two-Stage RAG Reranker</h3><span class="sample-badge">5.12 MB · Embed -&gt; Rank</span></div>
+              <div class="segmented" role="group" aria-label="Rank sample queries" style="margin-bottom:0.65rem;">
+                <button type="button" data-rank-preset="bkash agent cashout charge ar daily limit koto?" aria-pressed="true">Banglish Fintech</button>
+                <button type="button" data-rank-preset="ঢাকা থেকে চট্টগ্রাম ট্রেন কখন ছাড়ে?" aria-pressed="false" lang="bn">Bangla Rail</button>
+                <button type="button" data-rank-preset="জরুরি জ্বর ও শ্বাসকষ্টের রোগীর চিকিৎসা সহায়তা" aria-pressed="false" lang="bn">Urgent Telemedicine</button>
+              </div>
+              <textarea id="ss-rank-query" class="input-area latin-mode" rows="2" spellcheck="false" aria-label="Two-stage RAG rerank query">bkash agent cashout charge ar daily limit koto?</textarea>
+              <label class="field-label" for="ss-rank-corpus" style="display:block;margin-top:0.65rem;">Candidate documents (Stage 1 Embed -&gt; Stage 2 Rank)</label>
+              <textarea id="ss-rank-corpus" class="input-area" rows="4" spellcheck="false" aria-label="Candidate documents for 2-stage reranking">বিকাশ মার্চেন্ট পেমেন্টে কোনো অতিরিক্ত ক্যাশআউট চার্জ লাগে না।
+বিকাশ (bKash) এজেন্ট ক্যাশআউট চার্জ প্রতি হাজারে ১৪.৯০ টাকা এবং দৈনিক সীমা ২৫,০০০ টাকা।
+ঢাকা কমলাপুর স্টেশন থেকে চট্টগ্রামগামী সুবর্ণ এক্সপ্রেস সকাল ৭:০০ টায় ছেড়ে যায়।
+টেলিমেডিসিন সহায়তায় জরুরি জ্বর বা শ্বাসকষ্টের রোগীকে স্বাস্থ্য কমপ্লেক্সে রেফার করা হয়।
+বোরো ধানের জমিতে চারার ৩০ দিন পর ইউরিয়া সার প্রয়োগ করলে ফলন ভালো হয়।</textarea>
+              <div class="action-bar">
+                <div class="control-group">
+                  <button id="ss-rank-run-btn" class="btn-primary" type="button">2-Stage Retrieve &amp; Rerank</button>
+                  <a class="link-action" href="./apps/neural-rag-studio.html">Neural-RAG Studio</a>
+                </div>
+                <span id="ss-rank-status" class="status-line">Ready to run Embed + Rank 2-stage retrieval locally.</span>
+              </div>
+              <div class="progress-track" id="ss-rank-progress-wrap" hidden><div class="progress-fill emerald" id="ss-rank-progress-fill"></div></div>
+              <div id="ss-rank-results" style="margin-top:0.85rem;"></div>
             </div>
           </div>
         </div>
@@ -442,6 +489,7 @@ Invoice total BDT 500 on 2026-12-16
             <div class="ledger-item"><div class="ledger-value" id="ledger-embed">0.7971 MRR@10</div><div class="ledger-label" id="ledger-embed-lbl">Embed v1.0 (10.81 MB, 64-d MRL 0.7973, Banglish 0.9615)</div></div>
             <div class="ledger-item"><div class="ledger-value" id="ledger-guard">1.0000 F1</div><div class="ledger-label" id="ledger-guard-lbl">Guard v2.0 (6.21 MB, 1.0000 Safety &amp; PII F1, 0% FPR, 85.33% Intent)</div></div>
             <div class="ledger-item"><div class="ledger-value" id="ledger-echo-bridge">1.04% EER</div><div class="ledger-label" id="ledger-echo-bridge-lbl">Echo v1.0 (2.70 MB, 14.09% DER) + Bridge v1.0 (6.28 MB, 0.9059 T2I)</div></div>
+            <div class="ledger-item"><div class="ledger-value" id="ledger-vibe-rank">4 Heads + 2-Stage</div><div class="ledger-label" id="ledger-vibe-rank-lbl">Vibe v1.0 (2.96 MB affect, 7-emotion, 4-register, urgency) + Rank v1.0 (5.12 MB Embed-&gt;Rank reranker)</div></div>
           </div>
         </div>
       </div>

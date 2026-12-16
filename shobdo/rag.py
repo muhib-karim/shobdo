@@ -101,6 +101,7 @@ class ShobdoRAGIndex:
         self,
         *,
         embedder: EmbedONNX | None = None,
+        reranker: Any | None = None,
         models_dir: str | Path | None = "web/models",
         threads: int = 1,
         dim: int = 384,
@@ -111,6 +112,9 @@ class ShobdoRAGIndex:
         binary_shortlist_multiplier: int = 4,
     ) -> None:
         self.embedder = embedder if embedder is not None else EmbedONNX(models_dir=models_dir, threads=threads)
+        self.reranker = reranker
+        self._models_dir = models_dir
+        self._threads = int(threads)
         self.default_dim = int(dim)
         if self.default_dim not in self.embedder.config.mrl_dims:
             raise ValueError(
@@ -315,6 +319,8 @@ class ShobdoRAGIndex:
         *,
         use_binary_shortlist: bool | None = None,
         shortlist_k: int | None = None,
+        rerank: bool = False,
+        rerank_candidates: int = 20,
     ) -> list[dict[str, Any]]:
         """Search indexed documents using hybrid BM25 + dense float + optional 1-bit binary + RRF."""
         eff_k = int(top_k)
@@ -434,6 +440,7 @@ class ShobdoRAGIndex:
 
         # Deterministic descending ranking
         pool = candidate_indices if eff_mode in ("dense", "vector") else list(range(n_docs))
+        cand_limit = min(n_docs, max(eff_k, int(rerank_candidates))) if rerank else eff_k
         ranked = sorted(
             pool,
             key=lambda i: (
@@ -442,7 +449,23 @@ class ShobdoRAGIndex:
                 -bm25_map.get(i, 0.0),
                 i,
             ),
-        )[:eff_k]
+        )[:cand_limit]
+
+        rerank_info: dict[int, tuple[float, float]] = {}
+        if rerank and ranked:
+            rr = self.reranker
+            if rr is None:
+                from shobdo_rank import RankONNX
+
+                rr = RankONNX(self._models_dir, threads=self._threads)
+                self.reranker = rr
+            rr_hits = rr.rerank(str(query), [self._docs[idx].text for idx in ranked], top_k=eff_k)
+            new_ranked: list[int] = []
+            for hit in rr_hits:
+                orig_idx = ranked[int(hit["index"])]
+                new_ranked.append(orig_idx)
+                rerank_info[orig_idx] = (float(hit["score"]), float(hit["prob"]))
+            ranked = new_ranked
 
         results: list[dict[str, Any]] = []
         for idx in ranked:
@@ -454,15 +477,20 @@ class ShobdoRAGIndex:
             if idx not in dense_scores:
                 d_vec = truncate_and_normalize(doc.embedding, eff_dim)
                 dense_scores[idx] = cosine_similarity(q_dim, d_vec)
+            base_score = round(float(final_scores.get(idx, 0.0)), 6)
             entry = {
                 "id": doc.doc_id,
                 "text": doc.text,
-                "score": round(float(final_scores.get(idx, 0.0)), 6),
+                "score": round(rerank_info[idx][0], 6) if idx in rerank_info else base_score,
                 "bm25_score": round(float(bm25_map.get(idx, 0.0)), 6),
                 "dense_score": round(float(dense_scores[idx]), 6),
                 "binary_score": round(float(bin_scores[idx]), 6),
                 "metadata": _sanitize_finite_json(doc.metadata),
             }
+            if idx in rerank_info:
+                entry["retrieval_score"] = base_score
+                entry["rerank_score"] = round(rerank_info[idx][0], 6)
+                entry["rerank_prob"] = round(rerank_info[idx][1], 6)
             results.append(entry)
         return results
 
@@ -633,6 +661,7 @@ class ShobdoRAGIndex:
         path: str | Path,
         *,
         embedder: EmbedONNX | None = None,
+        reranker: Any | None = None,
         models_dir: str | Path | None = "web/models",
         threads: int = 1,
         fmt: str | None = None,
@@ -644,7 +673,7 @@ class ShobdoRAGIndex:
         target = (
             instance
             if instance is not None
-            else cls(embedder=embedder, models_dir=models_dir, threads=threads)
+            else cls(embedder=embedder, reranker=reranker, models_dir=models_dir, threads=threads)
         )
         resolved_fmt = target._detect_format(src, fmt)
         if resolved_fmt == "json":

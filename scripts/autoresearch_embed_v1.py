@@ -47,6 +47,16 @@ EMBED_PRESETS: dict[str, dict[str, Any]] = {
     "exp_embed_001_a100": {"exp_id": "EXP-EMBED-001", "preset": "exp_embed_001_a100", "revision": EMBED_REVISION, "steps": 28000, "batch_size": 128, "lr": 1.0e-3, "min_lr": 2.0e-5, "warmup_steps": 1000, "temperature": 0.05, "hard_neg_weight": 0.30, "vashantor_cap": 25000, "banglatlit_cap": 60000, "aksharantar_cap": 60000, "sangraha_cap": 80000, "subak_cap": 20000, "indictts_cap": 10000, "max_minutes": 60.0, "description": "Embed v1.0 Colab A100 preset (EXP-EMBED-001): scaled clean-room multi-view MRL InfoNCE (64/128/256/384-d) + in-batch hard negatives, 28k steps bsz=128, <15 MB INT8 ONNX"},
     "exp_embed_002_h100": {"exp_id": "EXP-EMBED-002", "preset": "exp_embed_002_h100", "revision": "v2.0", "steps": 18000, "batch_size": 128, "lr": 9.0e-4, "min_lr": 2.0e-5, "warmup_steps": 700, "temperature": 0.05, "hard_neg_weight": 0.35, "moco_queue_size": 4096, "binary_loss_weight": 0.35, "distill_bn_en_cap": 90000, "vashantor_cap": 25000, "banglatlit_cap": 60000, "aksharantar_cap": 60000, "sangraha_cap": 70000, "subak_cap": 20000, "indictts_cap": 10000, "max_minutes": 45.0, "description": "Embed v2.0 Extreme Frontier (EXP-EMBED-002): EXP-DISTILL-001 parallel bn<->en + MoCo 4096 hard-negative queue + STE 1-bit Binary QAT + MRL (64/128/256/384-d) to beat e5-small in 10.8 MB"},
     "exp_embed_003_frontier": {"exp_id": "EXP-EMBED-003", "preset": "exp_embed_003_frontier", "revision": "v2.0", "steps": 22000, "batch_size": 256, "lr": 1.0e-3, "min_lr": 2.0e-5, "warmup_steps": 800, "temperature": 0.05, "hard_neg_weight": 0.20, "moco_queue_size": 4096, "moco_start_step": 1000, "binary_loss_weight": 0.20, "ste_start_frac": 0.75, "balanced_buckets": True, "distill_bn_en_cap": 90000, "vashantor_cap": 25000, "banglatlit_cap": 60000, "aksharantar_cap": 60000, "sangraha_cap": 70000, "subak_cap": 20000, "indictts_cap": 10000, "max_minutes": 55.0, "description": "Embed v2.0 Frontier (EXP-EMBED-003): Balanced 3-track curriculum (35% bn<->en + 35% dialect/banglish + 30% mono) + delayed MoCo-4096 + late STE 1-bit QAT (final 25%) in 10.8 MB"},
+    "exp_embed_004_frontier": {
+        "exp_id": "EXP-EMBED-004", "preset": "exp_embed_004_frontier", "revision": "v2.0",
+        "steps": 20000, "batch_size": 128, "lr": 1.0e-3, "min_lr": 2.0e-5, "warmup_steps": 700,
+        "temperature": 0.05, "hard_neg_weight": 0.25, "moco_queue_size": 4096, "moco_start_step": 1000,
+        "binary_loss_weight": 0.10, "ste_start_frac": 0.85, "ema_decay": 0.998, "balanced_buckets": True,
+        "bucket_weights": (0.45, 0.40, 0.15), "distill_bn_en_cap": 90000, "vashantor_cap": 25000,
+        "banglatlit_cap": 60000, "aksharantar_cap": 60000, "sangraha_cap": 70000, "subak_cap": 20000,
+        "indictts_cap": 10000, "max_minutes": 50.0,
+        "description": "Embed v2.0 Frontier (EXP-EMBED-004): EMA momentum MoCo-4096 encoder (decay=0.998) + 45/40/15 dialect/bn-en/mono balanced sampler + late STE 1-bit QAT (final 15%) in <15 MB INT8 ONNX",
+    },
 }
 
 
@@ -217,16 +227,18 @@ def run_dry_run(out_dir: Path, *, preset: str = "exp_embed_001_t4", exp_id: str 
     hh, hb = rag.search("sylhet er cha bagan", top_k=2, dim=128, alpha=0.5, mode="hybrid"), rag.search("dhaka rain weather", top_k=2, dim=256, mode="hybrid", use_binary_shortlist=True)
 
     out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
+    preset_plan = EMBED_PRESETS.get(preset, EMBED_PRESETS["exp_embed_001_t4"])
+    revision = str(preset_plan.get("revision", EMBED_REVISION))
     mp, jp, bp = out_dir / "shobdo-embed-meta.json", out_dir / "embed_v1.json", out_dir / "embed_v1_bundle.tar.gz"
     write_strict_json(mp, build_embed_meta_dict(cfg, onnx_file="shobdo-embed-v1-int8.onnx", size_bytes=eb, parity_max_err=0.0, conv_integer_nodes=0, matmul_nbits_nodes=0, params=ep, version="1.0", experiment_id=exp_id, opset=EMBED_ONNX_OPSET, extra={"dry_run": True, "preset": preset}))
     payload: dict[str, Any] = {
-        "family": "embed_v1", "mode": "dry_run", "dry_run": True, "experiment_id": exp_id, "revision": EMBED_REVISION, "preset": preset, "license": "Apache-2.0",
+        "family": "embed_v1", "mode": "dry_run", "dry_run": True, "experiment_id": exp_id, "revision": revision, "preset": preset, "license": "Apache-2.0",
         "commit": _git_short_commit(REPO_ROOT), "elapsed_s": round(time.perf_counter() - t0, 3), "provenance": prov,
         "leakage_violations": int(leak.get("total_violations", leak.get("violations", 0))), "antileak_scrub_stats": scrub, "config": cfg.to_dict(), "params": ep,
         "parity_max_err": 0.0, "onnx_export": {**op_ok, "simulated_dry_run": True, "negative_gate_checks": neg}, "heldout_tracks": ev["tracks"], "heldout_overall": ev["overall"],
         "mrl_384d_vs_64d_bootstrap_ci": paired_bootstrap_ci(m384, m64, n_resamples=400, seed=seed), "baselines": _evaluate_hf_baselines(tracks, m384, allow_network=False, seed=seed),
         "rag_smoke": {"ok": bool(hh and hh[0]["id"] == "d0" and hb), "count": rag.count(), "top_hybrid_id": hh[0]["id"] if hh else None, "top_binary_shortlist_id": hb[0]["id"] if hb else None},
-        "eval_encode_ms": round(enc_ms, 3), "preset_plan": EMBED_PRESETS.get(preset, EMBED_PRESETS["exp_embed_001_t4"]),
+        "eval_encode_ms": round(enc_ms, 3), "preset_plan": preset_plan,
     }
     payload["embed_v1_gates"] = evaluate_embed_gates(payload)
     write_strict_json(jp, payload)
@@ -460,15 +472,26 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
     if str(args.preset) in ("exp_embed_002_h100", "exp_embed_003_frontier"):
         bsz = 256 if any(t in g_up for t in ("H100", "A100", "G4", "L40")) else (128 if "L4" in g_up else 64)
         print(f"[embed-v2] GPU-adaptive batch_size={bsz} on {gpu_name}", flush=True)
+    elif str(args.preset) == "exp_embed_004_frontier":
+        bsz = 256 if any(t in g_up for t in ("H100", "A100", "G4", "L40")) else (128 if "L4" in g_up else 96)
+        print(f"[embed-v2] GPU-adaptive batch_size={bsz} on {gpu_name}", flush=True)
+    ema_decay = float(getattr(args, "ema_decay", 0.0) or 0.0)
+    ema_model = None
+    if ema_decay > 0.0:
+        ema_model = build_embed_model(cfg).to(device)
+        ema_model.load_state_dict(model.state_dict())
+        ema_model.eval()
+        for ep_p in ema_model.parameters():
+            ep_p.requires_grad_(False)
     temp, hard_w, msz, bw = float(args.temperature), float(args.hard_neg_weight), int(getattr(args, "moco_queue_size", 0) or 0), float(getattr(args, "binary_loss_weight", 0.0) or 0.0)
     moco_start, ste_start = int(getattr(args, "moco_start_step", 0) or 0), int(steps * float(getattr(args, "ste_start_frac", 0.0) or 0.0))
-    use_bal = bool(getattr(args, "balanced_buckets", False))
+    use_bal, bw_cfg = bool(getattr(args, "balanced_buckets", False)), getattr(args, "bucket_weights", None)
     b_en = [r for r in tr_pairs if r.get("source") in ("vashantor_dia_en", "vashantor_std_en", "distill_en_to_bn", "distill_bn_to_en")]
     b_dl = [r for r in tr_pairs if r.get("source") in ("vashantor_dia_std", "vashantor_dia_bl", "vashantor_std_bl", "banglatlit", "aksharantar_clean")]
     b_mo = [r for r in tr_pairs if r.get("source") not in ("vashantor_dia_en", "vashantor_std_en", "distill_en_to_bn", "distill_bn_to_en", "vashantor_dia_std", "vashantor_dia_bl", "vashantor_std_bl", "banglatlit", "aksharantar_clean")]
     bal_ready = use_bal and len(b_en) >= 32 and len(b_dl) >= 32 and len(b_mo) >= 32
     if bal_ready:
-        print(f"[embed-v2] Balanced 3-track sampler active: bn_en={len(b_en):,} dialect_bl={len(b_dl):,} mono={len(b_mo):,}", flush=True)
+        print(f"[embed-v2] Balanced 3-track sampler active (weights={bw_cfg}): bn_en={len(b_en):,} dialect_bl={len(b_dl):,} mono={len(b_mo):,}", flush=True)
     mq = F.normalize(torch.randn(msz, cfg.d_model, device=device), p=2, dim=-1) if msz > 0 else None
     mptr, max_s, losses, tt0 = 0, float(args.max_minutes) * 60.0, [], time.perf_counter()
     model.train()
@@ -477,7 +500,8 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
         if (time.perf_counter() - tt0) > max_s * 0.85:
             print(f"[embed-v1] Wall-clock safety stop at step {step}/{steps}", flush=True); break
         if bal_ready:
-            n_en = round(bsz * 0.35); n_dl = round(bsz * 0.35); n_mo = bsz - n_en - n_dl
+            w_dl, w_en = (float(bw_cfg[0]), float(bw_cfg[1])) if bw_cfg is not None else (0.35, 0.35)
+            n_dl = round(bsz * w_dl); n_en = round(bsz * w_en); n_mo = bsz - n_dl - n_en
             if step > 0 and ((step * n_en) % len(b_en)) < n_en: rng.shuffle(b_en)
             if step > 0 and ((step * n_dl) % len(b_dl)) < n_dl: rng.shuffle(b_dl)
             if step > 0 and ((step * n_mo) % len(b_mo)) < n_mo: rng.shuffle(b_mo)
@@ -495,8 +519,10 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
             pg["lr"] = lr
         si, sm = encode_batch_ids([b["src"] for b in batch], cfg, pad_to_max=False)
         ti, tm = encode_batch_ids([b["tgt"] for b in batch], cfg, pad_to_max=False)
+        si_t, sm_t = torch.tensor(si, dtype=torch.long, device=device), torch.tensor(sm, dtype=torch.long, device=device)
+        ti_t, tm_t = torch.tensor(ti, dtype=torch.long, device=device), torch.tensor(tm, dtype=torch.long, device=device)
         with torch.amp.autocast("cuda", dtype=torch.float16, enabled=use_amp):
-            qm, pm = model.encode_mrl(torch.tensor(si, dtype=torch.long, device=device), torch.tensor(sm, dtype=torch.long, device=device)), model.encode_mrl(torch.tensor(ti, dtype=torch.long, device=device), torch.tensor(tm, dtype=torch.long, device=device))
+            qm, pm = model.encode_mrl(si_t, sm_t), model.encode_mrl(ti_t, tm_t)
         labels, sloss, eye = torch.arange(bsz, device=device), torch.zeros((), device=device, dtype=torch.float32), torch.eye(bsz, device=device, dtype=torch.bool)
         use_mq = mq is not None and step >= moco_start
         for dim in cfg.mrl_dims:
@@ -511,9 +537,18 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
             sloss = sloss + bw * 0.5 * (F.cross_entropy(bl, labels) + F.cross_entropy(bl.T, labels))
         optimizer.zero_grad(set_to_none=True); scaler.scale(sloss).backward(); scaler.unscale_(optimizer)
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); scaler.step(optimizer); scaler.update()
+        if ema_model is not None:
+            with torch.no_grad():
+                for ep_p, p in zip(ema_model.parameters(), model.parameters()):
+                    ep_p.data.mul_(ema_decay).add_(p.data, alpha=1.0 - ema_decay)
         if mq is not None:
             with torch.no_grad():
-                kn = pm[cfg.d_model].detach().float(); nk = kn.shape[0]
+                if ema_model is not None:
+                    with torch.amp.autocast("cuda", dtype=torch.float16, enabled=use_amp):
+                        kn = ema_model(ti_t, tm_t).detach().float()
+                else:
+                    kn = pm[cfg.d_model].detach().float()
+                nk = kn.shape[0]
                 if mptr + nk <= msz:
                     mq[mptr : mptr + nk] = kn
                 else:
@@ -525,21 +560,23 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
         if step == 0 or (step + 1) % 500 == 0:
             print(f"[embed-v1] step={step + 1}/{steps} lr={lr:.2e} loss={lv:.4f}", flush=True)
 
-    torch.save({"config": cfg.to_dict(), "state_dict": model.cpu().state_dict()}, work_dir / "shobdo_embed_v1_final.pt")
+    export_model = (ema_model if ema_model is not None else model).cpu().eval()
+    torch.save({"config": cfg.to_dict(), "state_dict": export_model.state_dict()}, work_dir / "shobdo_embed_v1_final.pt")
     out_dir = Path(args.out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     op, mp = out_dir / "shobdo-embed-v1-int8.onnx", out_dir / "shobdo-embed-meta.json"
-    einfo = export_embed_onnx(model.cpu().eval(), op, mp, version="1.0", experiment_id=str(args.exp_id), extra_meta={"preset": str(args.preset), "steps_completed": len(losses)})
+    einfo = export_embed_onnx(export_model, op, mp, version="1.0", experiment_id=str(args.exp_id), extra_meta={"preset": str(args.preset), "steps_completed": len(losses)})
     emb = EmbedONNX(models_dir=out_dir, threads=1, fallback_mode=False)
     ev = evaluate_retrieval_suite(ev_tracks, lambda txts: emb.encode_batch(txts, dim=cfg.d_model, binary=False), mrl_dims=cfg.mrl_dims, eval_binary=True)
     m384, m64, rag = ev["pooled_per_query_mrr"]["384d"], ev["pooled_per_query_mrr"]["64d"], ShobdoRAGIndex(embedder=emb)
     sdocs = [{"id": f"doc_{i}", "text": p["doc"]} for i, p in enumerate(ev_tracks.get("banglish_to_bangla", [])[:5])]
     rag_ok = True if not sdocs else bool((rag.add_documents(sdocs), rag.search(ev_tracks["banglish_to_bangla"][0]["query"], top_k=3, dim=128))[1])
 
+    revision = str(EMBED_PRESETS.get(str(args.preset), {}).get("revision", EMBED_REVISION))
     payload: dict[str, Any] = {
-        "family": "embed_v1", "mode": "live", "dry_run": False, "experiment_id": str(args.exp_id), "revision": EMBED_REVISION, "preset": str(args.preset),
+        "family": "embed_v1", "mode": "live", "dry_run": False, "experiment_id": str(args.exp_id), "revision": revision, "preset": str(args.preset),
         "license": "Apache-2.0", "commit": _git_short_commit(REPO_ROOT), "elapsed_s": round(time.perf_counter() - t0, 3),
         "provenance": {**prov, "unapproved_source_blocked": True}, "leakage_violations": int(data["leak_audit"].get("total_violations", data["leak_audit"].get("violations", 0))),
-        "antileak_scrub_stats": data["scrub_stats"], "config": cfg.to_dict(), "params": count_parameters(model), "steps_completed": len(losses),
+        "antileak_scrub_stats": data["scrub_stats"], "config": cfg.to_dict(), "params": count_parameters(export_model), "steps_completed": len(losses),
         "final_loss": round(float(np.mean(losses[-50:])), 6) if losses else 0.0, "parity_max_err": float(einfo["parity_max_err"]), "onnx_export": einfo,
         "heldout_tracks": ev["tracks"], "heldout_overall": ev["overall"], "mrl_384d_vs_64d_bootstrap_ci": paired_bootstrap_ci(m384, m64, n_resamples=1000, seed=int(args.seed)),
         "baselines": _evaluate_hf_baselines(ev_tracks, m384, allow_network=not bool(args.skip_baselines), seed=int(args.seed)), "rag_smoke": {"ok": rag_ok, "count": rag.count()},
@@ -561,8 +598,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--exp-id", default=None)
     p.add_argument("--out-dir", type=Path, default=REPO_ROOT / "results" / "autoresearch_embed")
     p.add_argument("--work-dir", type=Path, default=Path("/tmp/shobdo_embed_work"))
-    for k in (*_EMBED_REQ, "distill_bn_en_cap", "moco_queue_size", "moco_start_step", "binary_loss_weight", "ste_start_frac"):
-        t = float if k in ("lr", "min_lr", "temperature", "hard_neg_weight", "max_minutes", "binary_loss_weight", "ste_start_frac") else int
+    for k in (*_EMBED_REQ, "distill_bn_en_cap", "moco_queue_size", "moco_start_step", "binary_loss_weight", "ste_start_frac", "ema_decay"):
+        t = float if k in ("lr", "min_lr", "temperature", "hard_neg_weight", "max_minutes", "binary_loss_weight", "ste_start_frac", "ema_decay") else int
         p.add_argument("--" + k.replace("_", "-"), type=t, default=None)
     p.add_argument("--balanced-buckets", action="store_true", default=None)
     p.add_argument("--distill-tar", type=Path, default=None)
@@ -580,9 +617,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     for k in _EMBED_REQ:
         if getattr(args, k) is None:
             setattr(args, k, pc[k])
-    for ok_, dflt in (("moco_queue_size", 0), ("moco_start_step", 0), ("binary_loss_weight", 0.0), ("ste_start_frac", 0.0), ("balanced_buckets", False), ("distill_bn_en_cap", 0)):
+    for ok_, dflt in (("moco_queue_size", 0), ("moco_start_step", 0), ("binary_loss_weight", 0.0), ("ste_start_frac", 0.0), ("ema_decay", 0.0), ("balanced_buckets", False), ("distill_bn_en_cap", 0)):
         if getattr(args, ok_) is None:
             setattr(args, ok_, pc.get(ok_, dflt))
+    args.bucket_weights = pc.get("bucket_weights")
     if args.dry_run:
         res = run_dry_run(args.out_dir, preset=args.preset, exp_id=args.exp_id, seed=args.seed)
         print(json.dumps({k: res[k] for k in ("mode", "experiment_id", "params", "heldout_overall", "artifacts")} | {"size_bytes": res["onnx_export"]["size_bytes"], "all_gates_passed": res["embed_v1_gates"]["all_passed"]}, ensure_ascii=False, allow_nan=False), flush=True)

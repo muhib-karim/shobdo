@@ -182,11 +182,14 @@ def compute_replay_mix_count(real_count: int, target_ratio: float = DEFAULT_SYNT
 
 def discover_voice_v2_lite_onnx(explicit_path: Path | None = None) -> Path | None:
     """Locate `shobdo-voice-v2-lite-int8.onnx` with sidecar `.json` if present; return None cleanly otherwise."""
-    cands = ([Path(explicit_path)] if explicit_path is not None else []) + [
-        REPO_ROOT / "web" / "models" / "shobdo-voice-v2-lite-int8.onnx",
-        Path("/content/shobdo/out/voice_v2_models/shobdo-voice-v2-lite-int8.onnx"),
-        REPO_ROOT / "out" / "voice_v2" / "voice_v2_models" / "shobdo-voice-v2-lite-int8.onnx",
-    ]
+    if explicit_path is not None:
+        cands = [Path(explicit_path)]
+    else:
+        cands = [
+            REPO_ROOT / "web" / "models" / "shobdo-voice-v2-lite-int8.onnx",
+            Path("/content/shobdo/out/voice_v2_models/shobdo-voice-v2-lite-int8.onnx"),
+            REPO_ROOT / "out" / "voice_v2" / "voice_v2_models" / "shobdo-voice-v2-lite-int8.onnx",
+        ]
     return next((c for c in cands if c.is_file() and c.with_suffix(".json").is_file()), None)
 
 

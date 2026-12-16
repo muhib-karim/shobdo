@@ -89,12 +89,12 @@ class TestCoreAndOmni(unittest.TestCase):
             self.assertAlmostEqual(float(cos_fast[i]), cosine_similarity(q[:64], row[:64]), places=5)
 
     def test_omni_facade_exports_and_lazy_health(self) -> None:
-        self.assertEqual(len(ALL_MODALITIES), 10)
+        self.assertEqual(len(ALL_MODALITIES), 12)
         self.assertIs(shobdo.ShobdoOmni, ShobdoOmni)
         self.assertIs(shobdo.load_omni, load_omni)
         omni = load_omni(REPO_ROOT / "web" / "models")
         h = omni.health()
-        self.assertEqual(h["modality_count"], 10)
+        self.assertEqual(h["modality_count"], 12)
         self.assertEqual(h["loaded"], [])
         self.assertEqual(omni.norm("বাংলাদেশ"), "বাংলাদেশ")
         self.assertIn("p", omni.phonemize("পানি")["symbols"])

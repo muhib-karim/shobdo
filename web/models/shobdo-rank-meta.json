@@ -1,0 +1,75 @@
+{
+  "model": "shobdo-rank-v1",
+  "version": "1.0",
+  "experiment_id": "EXP-RANK-001",
+  "license": "Apache-2.0",
+  "onnx_file": "shobdo-rank-v1-int8.onnx",
+  "opset": 17,
+  "param_count": 3205889,
+  "params": 3205889,
+  "size_bytes": 4962724,
+  "size_kb": 4846.41,
+  "size_mb": 4.9627,
+  "sha256": "e6f70868045e9b0c23ecec7a67d09b27c0e5fd38960804d47dbc38cc4ca05297",
+  "conv_integer_nodes": 0,
+  "matmul_nbits_nodes": 0,
+  "parity_max_err": 1.9073486328125e-06,
+  "inputs": {
+    "byte_ids": [
+      "batch_size",
+      "seq_len"
+    ],
+    "ngram_ids": [
+      "batch_size",
+      "seq_len"
+    ],
+    "segment_ids": [
+      "batch_size",
+      "seq_len"
+    ],
+    "attention_mask": [
+      "batch_size",
+      "seq_len"
+    ]
+  },
+  "outputs": {
+    "score": [
+      "batch_size"
+    ],
+    "cls_repr": [
+      "batch_size",
+      256
+    ]
+  },
+  "tokenizer": {
+    "kind": "utf8_byte_fnv1a_3gram_pair_v1",
+    "normalizer": "NFC",
+    "max_len": 256,
+    "byte_vocab": 260,
+    "ngram_buckets": 8192,
+    "type_vocab": 2
+  },
+  "config": {
+    "max_len": 256,
+    "byte_vocab": 260,
+    "ngram_buckets": 8192,
+    "ngram_emb_dim": 48,
+    "type_vocab": 2,
+    "d_model": 256,
+    "n_heads": 4,
+    "num_layers": 4,
+    "d_ff": 768,
+    "dropout": 0.1,
+    "head_hidden": 128,
+    "pad_id": 0,
+    "cls_id": 1,
+    "sep_id": 2,
+    "unk_id": 3,
+    "norm_eps": 1e-05,
+    "head_dim": 64
+  },
+  "int8_fp32_score_max_diff": 0.022959,
+  "int8_fp32_cls_min_cosine": 0.999998,
+  "preset": "exp_rank_001_t4",
+  "steps_completed": 5577
+}

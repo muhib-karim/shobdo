@@ -24,6 +24,7 @@ V1_REGISTRY_TARGETS: tuple[tuple[str, str], ...] = (("voice", "v2-lite-int8"), (
 V2_OPTIONAL_REGISTRY_TARGETS: tuple[tuple[str, str], ...] = (
     ("pulse", "v1-int8"), ("embed", "v1-int8"), ("guard", "v1-int8"),
     ("clear", "v1-int8"), ("echo", "v1-int8"), ("bridge", "v1-int8"),
+    ("vibe", "v1-int8"), ("rank", "v1-int8"),
 )
 V1_ONNX_SHARDS: tuple[str, ...] = (
     "shobdo-voice-v2-lite-int8.onnx", "shobdo-voice-v2-pro-int8.onnx",
@@ -304,7 +305,7 @@ def _summarize_artifacts(artifacts: Sequence[dict[str, Any]]) -> tuple[dict[str,
 def run_doctor(
     models_dir: str | Path | None = None, *, verify_sha256: bool = True, check_onnx_ops: bool = True, json_output: bool = False,
 ) -> dict[str, Any]:
-    """Inspect runtime environment, verify core v1 + optional Modalities #5-#10 ONNX shards + metadata, and run zero-dep probes."""
+    """Inspect runtime environment, verify core v1 + optional Modalities #5-#12 ONNX shards + metadata, and run zero-dep probes."""
     t_start = time.perf_counter()
     env = _inspect_environment()
     resolved_dir, dir_source = resolve_models_dir(models_dir)
@@ -419,7 +420,7 @@ def format_doctor_report(report: dict[str, Any]) -> str:
     if (opt := report.get("optional_modalities")) and opt.get("artifacts"):
         osumm = opt["summary"]
         lines.extend([
-            "", "[Optional Frontier Modalities (#5-#10)]",
+            "", "[Optional Frontier Modalities (#5-#12)]",
             _render_ascii_table(("Artifact", "Bundle", "Size", "<30MB", "SHA-256", "Graph / Meta", "Status"), _artifact_table_rows(opt["artifacts"]), alignments=("<", "<", ">", "<", "<", "<", "<")),
             f"Optional Summary: ONNX {osumm['onnx_passed']}/{osumm['onnx_total']} PASS (present {osumm['onnx_present']}/{osumm['onnx_total']}, total {osumm['total_onnx_mb']:.2f} MB) | Metadata {osumm['metadata_passed']}/{osumm['metadata_total']} PASS",
         ])

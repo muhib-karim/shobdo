@@ -204,7 +204,7 @@ class TestShobdoCliContracts(unittest.TestCase):
         with contextlib.redirect_stdout(b2): main(["phonology", "বাংলা"])
         self.assertIn("b", b2.getvalue())
         with contextlib.redirect_stdout(b3): main(["models", "--json"])
-        listing = json.loads(b3.getvalue()); self.assertEqual(set(listing.keys()), {"voice", "sense", "ear", "read", "pulse", "embed", "guard", "clear", "echo", "bridge"})
+        listing = json.loads(b3.getvalue()); self.assertEqual(set(listing.keys()), {"voice", "sense", "ear", "read", "pulse", "embed", "guard", "clear", "echo", "bridge", "vibe", "rank"})
         for fam, mod in (("voice", "v2-lite-int8"), ("voice", "v2-pro-int8"), ("sense", "v2-pure-int8"), ("ear", "fc22-int8"), ("read", "default")):
             self.assertIn(mod, listing[fam])
 

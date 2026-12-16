@@ -42,6 +42,13 @@ _PULSE_FIELDS = ("steps", "batch_size", "lr", "min_lr", "warmup_steps", "ema_dec
 PULSE_PRESETS: dict[str, dict[str, Any]] = {
     "exp_vad_001_t4": {"exp_id": "EXP-VAD-001", "preset": "exp_vad_001_t4", "revision": PULSE_REVISION, "steps": 12000, "batch_size": 32, "lr": 2.0e-3, "min_lr": 5.0e-5, "warmup_steps": 400, "ema_decay": 0.999, "subak_shards": 12, "subak_cap": 4000, "indictts_cap": 2000, "fleurs_train_cap": 3000, "eval_per_snr": 120, "max_minutes": 45.0, "description": "Pulse v1.0 Colab T4/L4 preset (EXP-VAD-001): clean-room SUBAK.KO + IndicTTS + FLEURS train-only mixed across -5..20 dB white/pink/babble/reverb, 12k steps bsz=32 lr=2e-3 EMA=0.999, <500 KB Selective-INT8 ONNX (0 ConvInteger) inside 45m"},
     "exp_vad_001_a100": {"exp_id": "EXP-VAD-001", "preset": "exp_vad_001_a100", "revision": PULSE_REVISION, "steps": 24000, "batch_size": 64, "lr": 2.5e-3, "min_lr": 5.0e-5, "warmup_steps": 600, "ema_decay": 0.9992, "subak_shards": 24, "subak_cap": 24000, "indictts_cap": 10000, "fleurs_train_cap": 4000, "eval_per_snr": 200, "max_minutes": 60.0, "description": "Pulse v1.0 Colab A100/H100 preset (EXP-VAD-001): 24 SUBAK shards + IndicTTS + FLEURS train-only across -5..20 dB multi-noise, 24k steps bsz=64 lr=2.5e-3 EMA=0.9992, <500 KB Selective-INT8 ONNX (0 ConvInteger) inside 60m"},
+    "exp_pulse_002_frontier": {
+        "exp_id": "EXP-VAD-002", "preset": "exp_pulse_002_frontier", "revision": "v2.0",
+        "steps": 20000, "batch_size": 64, "lr": 2.2e-3, "min_lr": 4.0e-5, "warmup_steps": 500,
+        "ema_decay": 0.9992, "subak_shards": 16, "subak_cap": 12000, "indictts_cap": 6000,
+        "fleurs_train_cap": 3500, "eval_per_snr": 150, "max_minutes": 40.0,
+        "description": "Pulse v2.0 Frontier (EXP-VAD-002): hard multi-noise mixing down to -8 dB + focal-BCE + soft Dice boundary loss, 20k steps EMA=0.9992, <500 KB Selective-INT8 ONNX (0 ConvInteger)",
+    },
 }
 
 
@@ -201,15 +208,17 @@ def run_dry_run(out_dir: Path, *, preset: str = "exp_vad_001_t4", exp_id: str = 
 
     cms = (ti_s * 1000.0) / float(max(tf_, 1))
     out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
+    preset_plan = PULSE_PRESETS.get(preset, PULSE_PRESETS["exp_vad_001_t4"])
+    revision = str(preset_plan.get("revision", PULSE_REVISION))
     mp, jp, bp = out_dir / "shobdo-pulse-meta.json", out_dir / "pulse_v1.json", out_dir / "pulse_v1_bundle.tar.gz"
     write_strict_json(mp, build_pulse_meta_dict(cfg, onnx_file="shobdo-pulse-v1-int8.onnx", size_bytes=eb, streaming_parity_max_err=0.0, conv_integer_nodes=0, matmul_nbits_nodes=0, params=ep, version="1.0", experiment_id=exp_id, opset=PULSE_ONNX_OPSET, extra={"dry_run": True, "preset": preset}))
     payload: dict[str, Any] = {
-        "family": "pulse_v1", "mode": "dry_run", "dry_run": True, "experiment_id": exp_id, "revision": PULSE_REVISION, "preset": preset, "license": "Apache-2.0",
+        "family": "pulse_v1", "mode": "dry_run", "dry_run": True, "experiment_id": exp_id, "revision": revision, "preset": preset, "license": "Apache-2.0",
         "commit": _git_short_commit(REPO_ROOT), "elapsed_s": round(time.perf_counter() - t0, 3), "provenance": prov, "leakage_violations": int(leak.get("total_violations", 0)),
         "antileak_scrub_stats": scrub, "config": cfg.to_dict(), "params": ep, "cache_ram_bytes": cfg.cache_ram_bytes(dtype_bytes=4), "streaming_parity_max_err": 0.0,
         "onnx_export": {**op_ok, "simulated_dry_run": True, "negative_gate_checks": neg}, "eval_snrs_db": list(EVAL_SNRS_DB), "noise_types": list(NOISE_TYPES),
         "heldout_snr_metrics": sm, "heldout_overall": compute_vad_metrics(ay, asc, threshold=0.5), "cpu_1t_ms_per_frame": round(cms, 4), "cpu_1t_rtf": round(cms / float(cfg.frame_ms), 6),
-        "preset_plan": PULSE_PRESETS.get(preset, PULSE_PRESETS["exp_vad_001_t4"]),
+        "preset_plan": preset_plan,
     }
     payload["pulse_v1_gates"] = evaluate_pulse_gates(payload)
     write_strict_json(jp, payload); _write_bundle(bp, (mp, jp))
@@ -362,6 +371,11 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
 
     model = build_pulse_model(cfg).to(device); np_cnt, ema_model = count_parameters(model), copy.deepcopy(model).eval()
     opt = torch.optim.AdamW(model.parameters(), lr=float(args.lr), weight_decay=1e-2)
+    is_frontier_v2 = str(args.preset) == "exp_pulse_002_frontier"
+    bsz, g_up = int(args.batch_size), str(gpu_name or "").upper()
+    if is_frontier_v2:
+        bsz = 64 if any(t in g_up for t in ("H100", "A100", "G4", "L40")) else (48 if "L4" in g_up else 32)
+        print(f"[pulse-v2] GPU-adaptive batch_size={bsz} on {gpu_name} (hard multi-noise down to -8 dB + focal-BCE + soft Dice)", flush=True)
     sfr, ssamp, max_s = 120, 120 * cfg.frame_samples, float(args.max_minutes) * 60.0
     rng, np_rng, l_s, l_e, s_done = random.Random(int(args.seed) + 17), np.random.default_rng(int(args.seed) + 17), 0.0, 0.0, 0
 
@@ -371,27 +385,41 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
         lr = _compute_cosine_lr(step, int(args.steps), float(args.lr), float(args.min_lr), int(args.warmup_steps))
         for pg in opt.param_groups:
             pg["lr"] = lr
-        b_mel = np.zeros((int(args.batch_size), sfr, cfg.n_mels), dtype=np.float32)
-        b_sp, b_ep = np.zeros((int(args.batch_size), sfr), dtype=np.float32), np.zeros((int(args.batch_size), sfr), dtype=np.float32)
-        b_acc, b_snr = np.full((int(args.batch_size), sfr), cfg.n_accent_classes - 1, dtype=np.int64), np.zeros((int(args.batch_size), sfr), dtype=np.float32)
-        for b in range(int(args.batch_size)):
-            nt, s_db = rng.choice(NOISE_TYPES), float(rng.choice(EVAL_SNRS_DB))
-            if rng.random() < 0.20:
-                if nt == "white":
-                    pcm = (0.05 * np_rng.standard_normal(ssamp)).astype(np.float32)
-                elif nt == "babble":
-                    tb = np.arange(ssamp, dtype=np.float32) / np.float32(cfg.sample_rate)
-                    pcm = (sum((np.float32(0.5) + np.float32(0.5) * np.sin(np.float32(2.0 * math.pi * float(np_rng.uniform(2.5, 6.0))) * tb + (ph := np.float32(np_rng.uniform(0.0, 2.0 * math.pi))))) * np.sin(np.float32(2.0 * math.pi) * np.float32(np_rng.uniform(115.0, 260.0)) * tb + ph) for _ in range(5)) * np.float32(0.015)).astype(np.float32)
-                else:
+        b_mel = np.zeros((bsz, sfr, cfg.n_mels), dtype=np.float32)
+        b_sp, b_ep = np.zeros((bsz, sfr), dtype=np.float32), np.zeros((bsz, sfr), dtype=np.float32)
+        b_acc, b_snr = np.full((bsz, sfr), cfg.n_accent_classes - 1, dtype=np.int64), np.zeros((bsz, sfr), dtype=np.float32)
+        for b in range(bsz):
+            nt = rng.choice(NOISE_TYPES)
+            if is_frontier_v2:
+                u = rng.random()
+                s_db = rng.uniform(-8.0, 2.0) if u < 0.40 else (rng.uniform(2.0, 12.0) if u < 0.80 else rng.uniform(12.0, 24.0))
+            else:
+                s_db = float(rng.choice(EVAL_SNRS_DB))
+            non_speech_prob = 0.22 if is_frontier_v2 else 0.20
+            if rng.random() < non_speech_prob:
+                def _synth_noise(kind: str) -> Any:
+                    if kind == "white":
+                        return (0.05 * np_rng.standard_normal(ssamp)).astype(np.float32)
+                    if kind == "babble":
+                        tb = np.arange(ssamp, dtype=np.float32) / np.float32(cfg.sample_rate)
+                        return (sum((np.float32(0.5) + np.float32(0.5) * np.sin(np.float32(2.0 * math.pi * float(np_rng.uniform(2.5, 6.0))) * tb + (ph := np.float32(np_rng.uniform(0.0, 2.0 * math.pi))))) * np.sin(np.float32(2.0 * math.pi) * np.float32(np_rng.uniform(115.0, 260.0)) * tb + ph) for _ in range(5)) * np.float32(0.015)).astype(np.float32)
                     pn = np.fft.irfft(np.fft.rfft(np_rng.standard_normal(ssamp)) / np.sqrt(np.maximum(np.fft.rfftfreq(ssamp, 1.0 / float(cfg.sample_rate)), 20.0)), n=ssamp).astype(np.float32)
-                    pcm = (pn * np.float32(0.04 / (float(np.std(pn)) + 1e-6))).astype(np.float32)
+                    return (pn * np.float32(0.04 / (float(np.std(pn)) + 1e-6))).astype(np.float32)
+                pcm = _synth_noise(nt)
+                if is_frontier_v2 and rng.random() < 0.40:
+                    nt2 = rng.choice([t for t in ("white", "pink", "babble") if t != nt] or ["white"])
+                    pcm = (pcm + np.float32(rng.uniform(0.35, 0.85)) * _synth_noise(nt2)) * np.float32(rng.uniform(0.5, 1.4))
                 sp_t, ep_t, acc_c, sv = np.zeros((sfr,), dtype=np.float32), np.zeros((sfr,), dtype=np.float32), cfg.n_accent_classes - 1, -10.0
             else:
                 r = tr_rows[rng.randrange(len(tr_rows))]; acc_c = int(r["accent"])
                 pad_d = np.concatenate((np.zeros((rng.randint(6, 24) * cfg.frame_samples,), dtype=np.float32), _to_f32_np(r["audio"]), np.zeros((rng.randint(12, 32) * cfg.frame_samples,), dtype=np.float32)))
                 clip = pad_d[(off := rng.randint(0, pad_d.size - ssamp)) : off + ssamp] if pad_d.size >= ssamp else np.pad(pad_d, (0, ssamp - pad_d.size))
                 sp_t, ep_t = _build_frame_targets_np(clip, sample_rate=cfg.sample_rate, frame_ms=cfg.frame_ms)
-                pcm, sv = _mix_audio_at_snr_np(clip, snr_db=s_db, noise_type=nt, sample_rate=cfg.sample_rate, np_rng=np_rng, active_mask=sp_t), s_db
+                pcm = _mix_audio_at_snr_np(clip, snr_db=s_db, noise_type=nt, sample_rate=cfg.sample_rate, np_rng=np_rng, active_mask=sp_t)
+                if is_frontier_v2 and rng.random() < 0.40:
+                    nt2 = rng.choice([t for t in NOISE_TYPES if t != nt])
+                    pcm = _mix_audio_at_snr_np(pcm, snr_db=s_db + rng.uniform(3.0, 8.0), noise_type=nt2, sample_rate=cfg.sample_rate, np_rng=np_rng, active_mask=sp_t)
+                sv = s_db
             ma = _extract_pulse_logmel_np(pcm, cfg, mm, win, mel_mean_np=mmean, mel_inv_std_np=minv)
             nf = min(sfr, int(ma.shape[0]))
             b_mel[b, :nf, :], b_sp[b, :nf], b_ep[b, :nf], b_acc[b, :nf], b_snr[b, :nf] = ma[:nf], sp_t[:nf], ep_t[:nf], np.where(sp_t[:nf] > 0.5, acc_c, cfg.n_accent_classes - 1), sv
@@ -399,7 +427,20 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
         opt.zero_grad(set_to_none=True)
         psp, pep, pacc, psnr = model(torch.from_numpy(b_mel).to(device), None)
         tsp, tep, tacc, tsnr = torch.from_numpy(b_sp).to(device), torch.from_numpy(b_ep).to(device), torch.from_numpy(b_acc).to(device), torch.from_numpy(b_snr).to(device)
-        lsp, lep = F.binary_cross_entropy(psp.clamp(1e-6, 1.0 - 1e-6), tsp), (F.binary_cross_entropy(pep.clamp(1e-6, 1.0 - 1e-6), tep, reduction="none") * torch.where(tep > 0.5, 4.0, 1.0)).mean()
+        p_sp, p_ep = psp.clamp(1e-6, 1.0 - 1e-6), pep.clamp(1e-6, 1.0 - 1e-6)
+        if is_frontier_v2:
+            bce_sp = F.binary_cross_entropy(p_sp, tsp, reduction="none")
+            pt_sp = torch.where(tsp > 0.5, p_sp, 1.0 - p_sp)
+            focal_sp = (((1.0 - pt_sp) ** 1.5) * bce_sp).mean()
+            dice_sp = (1.0 - (2.0 * (p_sp * tsp).sum(dim=1) + 1e-4) / (p_sp.sum(dim=1) + tsp.sum(dim=1) + 1e-4)).mean()
+            lsp = focal_sp + 0.25 * dice_sp
+            bce_ep = F.binary_cross_entropy(p_ep, tep, reduction="none")
+            pt_ep = torch.where(tep > 0.5, p_ep, 1.0 - p_ep)
+            focal_ep = (((1.0 - pt_ep) ** 1.5) * bce_ep * torch.where(tep > 0.5, 4.0, 1.0)).mean()
+            dice_ep = (1.0 - (2.0 * (p_ep * tep).sum(dim=1) + 1e-4) / (p_ep.sum(dim=1) + tep.sum(dim=1) + 1e-4)).mean()
+            lep = focal_ep + 0.30 * dice_ep
+        else:
+            lsp, lep = F.binary_cross_entropy(p_sp, tsp), (F.binary_cross_entropy(p_ep, tep, reduction="none") * torch.where(tep > 0.5, 4.0, 1.0)).mean()
         loss = lsp + 0.5 * lep + 0.35 * F.cross_entropy(pacc.reshape(-1, cfg.n_accent_classes), tacc.reshape(-1), label_smoothing=0.05) + 0.15 * (F.smooth_l1_loss(psnr, tsnr) / 10.0)
         loss.backward(); torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step()
         with torch.no_grad():
@@ -430,11 +471,12 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
         sm[f"snr_{s_db}db"] = compute_vad_metrics(ys, ss, threshold=0.5); ay.extend(ys); asc.extend(ss)
 
     ov, cms = compute_vad_metrics(ay, asc, threshold=0.5), (tcs * 1000.0) / float(max(tf_, 1))
+    revision = str(PULSE_PRESETS.get(str(args.preset), {}).get("revision", PULSE_REVISION))
     payload: dict[str, Any] = {
-        "family": "pulse_v1", "mode": "live", "dry_run": False, "experiment_id": args.exp_id, "revision": PULSE_REVISION, "preset": args.preset, "license": "Apache-2.0",
+        "family": "pulse_v1", "mode": "live", "dry_run": False, "experiment_id": args.exp_id, "revision": revision, "preset": args.preset, "license": "Apache-2.0",
         "gpu": gpu_name, "commit": _git_short_commit(REPO_ROOT), "elapsed_s": round(time.perf_counter() - t0, 2), "provenance": prov, "data_summary": dinfo,
         "leakage_violations": int(dinfo["leakage_violations"]), "config": cfg.to_dict(), "params": np_cnt, "cache_ram_bytes": cfg.cache_ram_bytes(dtype_bytes=4),
-        "training": {"steps": s_done, "batch_size": int(args.batch_size), "lr": float(args.lr), "ema_decay": float(args.ema_decay), "loss_start_end": [round(l_s, 5), round(l_e, 5)]},
+        "training": {"steps": s_done, "batch_size": bsz, "lr": float(args.lr), "ema_decay": float(args.ema_decay), "loss_start_end": [round(l_s, 5), round(l_e, 5)]},
         "streaming_parity_max_err": eres["streaming_parity_max_err"], "onnx_export": eres, "eval_snrs_db": list(EVAL_SNRS_DB), "noise_types": list(NOISE_TYPES),
         "heldout_snr_metrics": sm, "heldout_overall": ov, "heldout_accent_accuracy": round(acok / float(max(atot, 1)), 6),
         "heldout_snr_mae_db": round(sum(sae) / float(max(len(sae), 1)), 4), "cpu_1t_ms_per_frame": round(cms, 4), "cpu_1t_rtf": round(cms / float(cfg.frame_ms), 6),
@@ -449,7 +491,7 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
 def build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="EXP-VAD-001: Shobdo Pulse v1.0 (<500 KB INT8) Bangla Streaming VAD AutoResearch.")
     p.add_argument("--preset", choices=sorted(PULSE_PRESETS.keys()), default="exp_vad_001_t4")
-    p.add_argument("--exp-id", default=EXPERIMENT_ID)
+    p.add_argument("--exp-id", default=None)
     p.add_argument("--out-dir", type=Path, default=REPO_ROOT / "results" / "autoresearch_pulse")
     p.add_argument("--work-dir", type=Path, default=Path("/tmp/shobdo_pulse_work"))
     for k in _PULSE_FIELDS:
@@ -464,6 +506,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_arg_parser().parse_args(list(argv) if argv is not None else None)
     pc = PULSE_PRESETS[args.preset]
+    if args.exp_id is None:
+        args.exp_id = str(pc.get("exp_id", EXPERIMENT_ID))
     for k in _PULSE_FIELDS:
         if getattr(args, k) is None:
             setattr(args, k, pc[k])

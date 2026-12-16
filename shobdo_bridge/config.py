@@ -84,7 +84,7 @@ def estimate_bridge_param_counts(config: BridgeConfig | None = None) -> dict[str
     c = config or BridgeConfig(); d, ca, se, na, (c1, c2, c3), dt, de, ft = c.embed_dim, c.audio_channels, c.audio_se_bottleneck, len(c.audio_dilations), c.vision_channels, c.text_d_model, c.text_emb_dim, c.text_d_ff
     audio_p = int((c.n_mels * 5 * ca + 2 * ca) + na * (2 * (ca * ca + ca) + ca * 3 + 3 * ca + ca * se + se + se * ca + ca) + (na * ca * 2 * ca + 4 * ca) + ((2 * ca) * (2 * se) + 2 * se + (2 * se) * (2 * ca) + 2 * ca) + (4 * ca * (d + 1) + d))
     vision_p = int(((1 * 9 * c1 + 2 * c1) + (c1 * 9 * c2 + 2 * c2) + (c2 * 9 * c3 + 2 * c3)) + c.vision_layers * ((c3 * 5 + 2 * c3) + (c3 * 2 * c3 + 2 * c3) + (2 * c3 * c3 + 2 * c3)) + (c3 * (c3 // 2) + c3 // 2 + (c3 // 2) * c3 + c3) + (2 * c3 * (d + 1) + d))
-    text_p = int((c.byte_vocab_size * dt + c.ngram_buckets * de + de * dt + 2 * dt) + c.text_layers * (dt * 3 + 4 * dt + dt * dt + dt + dt * ft + ft + ft * dt + dt) + (dt * (dt // 2) + dt // 2 + (dt // 2) * dt + dt) + (2 * dt * (d + 1) + d))
+    text_p = int((c.byte_vocab_size * dt + c.ngram_buckets * de + de * dt + 2 * dt) + c.text_layers * (dt * 3 + 3 * dt + dt * dt + dt + dt * ft + ft + ft * dt + dt) + (dt * (dt // 2) + dt // 2 + (dt // 2) * dt + dt) + (2 * dt * (d + 1) + d))
     return {"audio": audio_p, "vision": vision_p, "text": text_p, "total": audio_p + vision_p + text_p}
 
 def estimate_bridge_int8_bytes(config: BridgeConfig | None = None) -> dict[str, int]:

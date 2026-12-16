@@ -1,4 +1,4 @@
-name: Release Shobdo v1.x (GitHub Release, PyPI, npm, Rambler Edge Bundles)
+name: Release Shobdo (GitHub Release, PyPI, npm, Rambler Edge Bundles)
 
 on:
   push:

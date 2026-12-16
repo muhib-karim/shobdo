@@ -156,15 +156,25 @@ def _build_paths() -> dict[str, Any]:
         ("/v1/bridge/search", "crossModalBridgeSearch", "Cross-modal cosine retrieval across Audio, Vision, and Text via Shobdo Bridge v1.0",
          "Ranks heterogeneous candidates against an audio, image, or text query in 384-d Platonic space.",
          "Multimodal", _JC("BridgeSearchRequest"), "Ranked cross-modal retrieval results.", _JC("GenericObjectResponse")),
+        ("/v1/vibe/analyze", "analyzeVibe", "Analyze sentiment, emotion, register, and urgency via Shobdo Vibe v1.0",
+         "Classifies Bangla, Banglish, and English text across 3-class sentiment, 7-class emotion, 4-class register, and continuous urgency.",
+         "Text", _JC("VibeAnalyzeRequest"), "Structured sentiment, emotion, register, and urgency analysis.", _JC("GenericObjectResponse")),
+        ("/v1/rerank", "rerankDocuments", "Rerank candidate documents via Shobdo Rank v1.0 cross-encoder",
+         "Scores (query, document) pairs across Bangla, Banglish, and English and returns descending ranked results.",
+         "Retrieval", _JC("RerankRequest"), "Ranked documents with logits and calibrated probabilities.", _JC("RerankResponse")),
+        ("/v1/pipelines/call-audit", "runCallCenterAuditPipeline", "Run Clear -> Echo -> Ear -> Vibe -> Guard call-center audit pipeline",
+         "Denoises call audio, diarizes speaker turns, transcribes when Ear is loaded, analyzes affect/urgency, and detects/redacts PII.",
+         "Pipelines", {**_JC("CallAuditRequest"), **_BC("audio/wav"), **_BC("application/octet-stream")},
+         "Call-center audit report with turns, urgency, PII count, and escalation flag.", _JC("GenericObjectResponse")),
     )
 
     path_order = (
         "/health", "/v1/health", "/v1/models", "/v1/metrics", "/docs", "/v1/openapi.json",
         "/v1/audio/speech", "/v1/audio/speech/stream", "/v1/audio/transcriptions",
         "/v1/sense", "/v1/sense/stream", "/v1/ocr",
-        "/v1/pipeline/speech-to-speech", "/v1/pipeline/ocr-to-speech",
-        "/v1/embeddings", "/v1/rag/index", "/v1/rag/query",
-        "/v1/guard/scan", "/v1/guard/redact", "/v1/ocr/extract-document",
+        "/v1/pipeline/speech-to-speech", "/v1/pipeline/ocr-to-speech", "/v1/pipelines/call-audit",
+        "/v1/embeddings", "/v1/rag/index", "/v1/rag/query", "/v1/rerank",
+        "/v1/guard/scan", "/v1/guard/redact", "/v1/vibe/analyze", "/v1/ocr/extract-document",
         "/v1/audio/enhance", "/v1/audio/diarize", "/v1/audio/verify",
         "/v1/bridge/embed", "/v1/bridge/search", "/v1/billing/pricing", "/v1/billing/usage",
     )
@@ -380,6 +390,23 @@ def _build_schemas() -> dict[str, Any]:
             "candidates": _A({"type": ["string", "object"]}), "top_k": _I(minimum=1, default=5),
             "dim": _I(enum=mrl_dims, default=384), "sample_rate": _I(minimum=8000, default=16000),
         }, ["candidates"]),
+        "VibeAnalyzeRequest": _OBJ({"text": _S(), "texts": _A(_S())}),
+        "RerankRequest": _OBJ({
+            "query": _S(minLength=1), "documents": _A(_S()), "docs": _A(_S()),
+            "top_k": _I(minimum=1, default=10),
+        }, ["query"]),
+        "RerankResultItem": _OBJ({
+            "index": _I(minimum=0), "doc": _S(), "score": _N(), "prob": _N(minimum=0.0, maximum=1.0),
+        }, ["index", "doc", "score", "prob"]),
+        "RerankResponse": _OBJ({
+            "object": _S(const="list"), "model": _S(), "query": _S(),
+            "top_k": _I(minimum=1), "fallback_mode": _B(),
+            "results": _A(_REF("RerankResultItem")),
+        }, ["object", "model", "query", "top_k", "fallback_mode", "results"]),
+        "CallAuditRequest": _OBJ({
+            "audio_b64": _B64(min_len=1), "sample_rate": _I(minimum=8000, default=16000),
+            "max_speakers": _I(minimum=1, default=6),
+        }, ["audio_b64"]),
     }
 
 

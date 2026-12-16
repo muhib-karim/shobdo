@@ -1,4 +1,4 @@
-"""Package Shobdo 10-modality ONNX artifacts into a SHA-256-verified Android/Edge bundle."""
+"""Package Shobdo 12-modality ONNX artifacts into a SHA-256-verified Android/Edge bundle."""
 
 from __future__ import annotations
 
@@ -37,6 +37,8 @@ BRIDGE_FILES = (
     "shobdo-bridge-text-v1-int8.onnx",
     "shobdo-bridge-meta.json",
 )
+VIBE_FILES = ("shobdo-vibe-v1-int8.onnx", "shobdo-vibe-meta.json")
+RANK_FILES = ("shobdo-rank-v1-int8.onnx", "shobdo-rank-meta.json")
 OPTIONAL_V2_FAMILIES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("pulse", PULSE_FILES),
     ("embed", EMBED_FILES),
@@ -44,6 +46,8 @@ OPTIONAL_V2_FAMILIES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("clear", CLEAR_FILES),
     ("echo", ECHO_FILES),
     ("bridge", BRIDGE_FILES),
+    ("vibe", VIBE_FILES),
+    ("rank", RANK_FILES),
 )
 
 
@@ -192,7 +196,7 @@ def main():
     p.add_argument("--include-voice", action="store_true", help="Bundle Shobdo Voice Full (and optional Lite)")
     p.add_argument("--include-ear", action="store_true", help="Bundle Shobdo Ear FC22 INT8")
     p.add_argument("--include-read", action="store_true", help="Bundle Shobdo Read DBNet + SVTR INT8")
-    p.add_argument("--include-all", action="store_true", help="Bundle Voice + Sense + all available Ear/Read/Pulse/Embed/Guard/Clear/Echo/Bridge artifacts")
+    p.add_argument("--include-all", action="store_true", help="Bundle Voice + Sense + all available Ear/Read/Pulse/Embed/Guard/Clear/Echo/Bridge/Vibe/Rank artifacts")
     args = p.parse_args()
     m = export_bundle(
         args.models_dir,

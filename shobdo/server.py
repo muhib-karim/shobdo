@@ -42,6 +42,7 @@ _KNOWN_ENDPOINTS = frozenset({
     "/v1/sense", "/v1/sense/stream", "/v1/ocr", "/v1/ocr/extract-document",
     "/v1/embeddings", "/v1/rag/index", "/v1/rag/query", "/v1/guard/scan", "/v1/guard/redact",
     "/v1/bridge/embed", "/v1/bridge/search", "/v1/pipeline/speech-to-speech", "/v1/pipeline/ocr-to-speech",
+    "/v1/vibe/analyze", "/v1/rerank", "/v1/pipelines/call-audit",
 })
 _BILLING_EXEMPT_GET_PATHS = frozenset({"/health", "/v1/health", "/v1/metrics", "/v1/openapi.json", "/docs", "/v1/billing/pricing"})
 _PATH_TO_BILLING_METRIC: dict[str, str] = {
@@ -54,6 +55,7 @@ _PATH_TO_BILLING_METRIC: dict[str, str] = {
     "/v1/guard/scan": "guard_scans", "/v1/guard/redact": "guard_scans",
     "/v1/bridge/embed": "embed_1k_tokens", "/v1/bridge/search": "rag_queries",
     "/v1/pipeline/speech-to-speech": "asr_audio_sec", "/v1/pipeline/ocr-to-speech": "ocr_pages",
+    "/v1/vibe/analyze": "guard_scans", "/v1/rerank": "rag_queries", "/v1/pipelines/call-audit": "asr_audio_sec",
 }
 _TRANSCRIPTION_SINGLE_FIELDS = frozenset({
     "model", "language", "response_format", "nbest_lm", "lm_weight", "word_bonus", "beam_size", "sample_rate", "temperature", "prompt",
@@ -434,6 +436,7 @@ class ShobdoBackend:
     models_dir: Path | str | None = None
     embed: Any = None; guard: Any = None; rag: Any = None; doc_intel: Any = None
     clear: Any = None; echo: Any = None; bridge: Any = None
+    vibe: Any = None; rank: Any = None
 
     def loaded_modalities(self) -> list[str]:
         return [n for n in ("voice", "sense", "ear", "read") if getattr(self, n) is not None]
@@ -494,6 +497,8 @@ def _make_handler(
     _get_clear = lambda: _lazy("clear", lambda: __import__("shobdo.clear", fromlist=["ClearONNX"]).ClearONNX(model_path=res_dir), "clear")
     _get_echo = lambda: _lazy("echo", lambda: __import__("shobdo.echo", fromlist=["EchoONNX"]).EchoONNX(model_path=res_dir), "echo")
     _get_bridge = lambda: _lazy("bridge", lambda: __import__("shobdo.bridge", fromlist=["BridgeONNX"]).BridgeONNX(models_dir=res_dir), "bridge")
+    _get_vibe = lambda: _lazy("vibe", lambda: __import__("shobdo_vibe", fromlist=["VibeONNX"]).VibeONNX(res_dir), "vibe")
+    _get_rank = lambda: _lazy("rank", lambda: __import__("shobdo_rank", fromlist=["RankONNX"]).RankONNX(res_dir), "rank")
 
     def _decode_pcm(audio_bytes: bytes, *, fallback_sr: int = 16000) -> tuple[list[float], int]:
         from shobdo.ear import _decode_audio_input
@@ -979,6 +984,61 @@ def _make_handler(
                       for c in cands]
             self._send_json(200, {"object": "list", "model": "shobdo-bridge-v1", "query_modality": qm, "dim": dim, "fallback_mode": bool(br.fallback_mode), "results": br.cross_modal_search(qv, c_vecs, top_k=top_k)})
 
+        def _handle_vibe_analyze(self, body: bytes) -> None:
+            req, vb = _parse_json_object(body), _get_vibe()
+            if "texts" in req:
+                if not isinstance(ts := req.get("texts"), list) or not ts or not all(isinstance(t, str) for t in ts):
+                    return self._send_json(400, {"error": "Expected non-empty string array for 'texts'"})
+                return self._send_json(200, {"object": "list", "model": "shobdo-vibe-v1", "fallback_mode": bool(vb.fallback_mode), "results": vb.analyze_batch(ts)})
+            if not isinstance(req.get("text"), str): return self._send_json(400, {"error": "Missing 'text' string"})
+            self._send_json(200, {**vb.analyze(req["text"]), "model": "shobdo-vibe-v1"})
+
+        def _handle_rerank(self, body: bytes) -> None:
+            req = _parse_json_object(body)
+            if not isinstance(q := req.get("query"), str) or not q.strip():
+                return self._send_json(400, {"error": "Missing non-empty 'query' string"})
+            raw_docs = req.get("documents") if "documents" in req else req.get("docs")
+            if not isinstance(raw_docs, list) or not raw_docs or not all(isinstance(d, str) for d in raw_docs):
+                return self._send_json(400, {"error": "Expected non-empty string array for 'documents' or 'docs'"})
+            top_k = _parse_positive_int("top_k", req["top_k"]) if req.get("top_k") is not None else len(raw_docs)
+            rk = _get_rank()
+            results = rk.rerank(q, raw_docs, top_k=top_k)
+            self._send_json(200, {"object": "list", "model": "shobdo-rank-v1", "query": q, "top_k": min(top_k, len(raw_docs)), "fallback_mode": bool(rk.fallback_mode), "results": results})
+
+        def _handle_pipeline_call_audit(self, body: bytes) -> None:
+            t0 = time.perf_counter()
+            audio_b, req = self._raw_or_json(body, "audio/", "audio_b64", "Empty audio payload")
+            sr_req = _parse_positive_int("sample_rate", req["sample_rate"]) if (req and req.get("sample_rate") is not None) else 16000
+            max_spk = _parse_positive_int("max_speakers", req["max_speakers"]) if (req and req.get("max_speakers") is not None) else 6
+            samples, sr = _decode_pcm(audio_b, fallback_sr=sr_req)
+            clr, ech, vb, gd = _get_clear(), _get_echo(), _get_vibe(), _get_guard()
+            enhanced = clr.enhance_pcm(samples, sample_rate=sr)
+            diar = ech.diarize_audio(enhanced, sample_rate=sr, max_speakers=max_spk)
+            turns: list[dict[str, Any]] = []
+            for seg in diar.get("segments", []):
+                s_idx = max(0, int(round(float(seg.get("start_s", 0.0)) * sr)))
+                e_idx = min(len(enhanced), int(round(float(seg.get("end_s", 0.0)) * sr)))
+                seg_pcm = enhanced[s_idx:e_idx]
+                seg_text = ""
+                if backend.ear is not None and seg_pcm:
+                    ear_out = backend.ear.transcribe(seg_pcm, sample_rate=sr)
+                    seg_text = str(ear_out.get("text", "") if isinstance(ear_out, dict) else ear_out)
+                turns.append({**seg, "text": seg_text, "vibe": vb.analyze(seg_text), "guard": gd.scan(seg_text)})
+            transcript = " ".join(t["text"] for t in turns if t["text"]).strip()
+            ov_vibe, ov_guard = vb.analyze(transcript), gd.scan(transcript)
+            redacted = str(gd.redact(transcript).get("redacted_text", transcript))
+            max_urg = max([float(ov_vibe["urgency"]), *(float(t["vibe"]["urgency"]) for t in turns)], default=0.0)
+            self._send_json(200, {
+                "object": "call_center_audit", "pipeline": "call_center_audit", "sample_rate": sr,
+                "duration_s": float(diar.get("duration_s", round(len(samples) / float(max(1, sr)), 3))),
+                "num_speakers": int(diar.get("num_speakers", 0)), "speakers": list(diar.get("speakers", [])),
+                "turns": turns, "transcript": transcript, "redacted_transcript": redacted,
+                "vibe": ov_vibe, "guard": ov_guard, "pii_count": len(ov_guard.get("pii_spans", [])),
+                "max_urgency": round(max_urg, 6),
+                "escalation_recommended": bool(max_urg >= 0.7 or not ov_guard.get("safe", True)),
+                "ear_loaded": backend.ear is not None, "latency_ms": round((time.perf_counter() - t0) * 1000.0, 4),
+            })
+
         def _handle_post(self, path: str) -> None:
             if (body := self._read_bounded_body()) is None: return
             try:
@@ -1001,6 +1061,9 @@ def _make_handler(
                 if path == "/v1/bridge/search": return self._handle_bridge_search(body)
                 if path == "/v1/pipeline/speech-to-speech": return self._handle_speech_to_speech(body)
                 if path == "/v1/pipeline/ocr-to-speech": return self._handle_ocr_to_speech(body)
+                if path == "/v1/vibe/analyze": return self._handle_vibe_analyze(body)
+                if path == "/v1/rerank": return self._handle_rerank(body)
+                if path == "/v1/pipelines/call-audit": return self._handle_pipeline_call_audit(body)
                 self._send_json(404, {"error": f"Unknown route: {path}"})
             except (FileNotFoundError, ImportError) as exc: self._send_json(503, {"error": f"Required model or runtime unavailable: {exc}"})
             except (ValueError, KeyError, TypeError, UnicodeDecodeError, json.JSONDecodeError, binascii.Error) as exc: self._send_json(400, {"error": str(exc)})

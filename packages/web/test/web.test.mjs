@@ -241,6 +241,49 @@ test("@shobdo/web: ShobdoHttpClient SSE streaming (senseStream & speechStream) a
   assert.equal(spEvs.length, 2); assert.equal(spEvs[0].event, "audio_chunk");
 });
 
+test("@shobdo/web: Vibe, Rank, and Call-Center Audit wrappers + ShobdoHttpClient endpoints", async () => {
+  assert.equal(webPkg.VIBE_ONNX_FILE, "shobdo-vibe-v1-int8.onnx");
+  assert.equal(webPkg.RANK_ONNX_FILE, "shobdo-rank-v1-int8.onnx");
+  assert.deepEqual(webPkg.VIBE_SENTIMENT_LABELS, ["negative", "neutral", "positive"]);
+  assert.equal(webPkg.VIBE_EMOTION_LABELS.length, 7);
+  assert.equal(webPkg.VIBE_REGISTER_LABELS.length, 4);
+  const wavIn = new Uint8Array([82, 73, 70, 70, 36, 0, 0, 0, 87, 65, 86, 69]);
+  const calls = [];
+  const mockFetch = async (url, init = {}) => {
+    const u = new URL(String(url));
+    const body = JSON.parse(String(init.body));
+    calls.push({ path: u.pathname, body });
+    if (u.pathname === "/v1/vibe/analyze") {
+      if (Array.isArray(body.texts)) {
+        return new Response(JSON.stringify({ object: "list", model: "shobdo-vibe-v1", fallback_mode: true, results: body.texts.map(() => ({ sentiment: "positive", sentiment_probs: { positive: 0.9 }, emotion: "joy", emotion_probs: { joy: 0.8 }, register: "cholit", register_probs: { cholit: 0.9 }, urgency: 0.1, urgency_label: "low", pooled_dim: 192, latency_ms: 0.5, fallback_mode: true })) }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ sentiment: "positive", sentiment_probs: { positive: 0.9 }, emotion: "joy", emotion_probs: { joy: 0.8 }, register: "cholit", register_probs: { cholit: 0.9 }, urgency: 0.12, urgency_label: "low", pooled_dim: 192, latency_ms: 0.4, fallback_mode: true, model: "shobdo-vibe-v1" }), { status: 200 });
+    }
+    if (u.pathname === "/v1/rerank") {
+      return new Response(JSON.stringify({ object: "list", model: "shobdo-rank-v1", query: body.query, top_k: body.top_k ?? body.docs.length, fallback_mode: true, results: [{ index: 1, doc: body.docs[1], score: 2.1, prob: 0.89 }] }), { status: 200 });
+    }
+    if (u.pathname === "/v1/pipelines/call-audit") {
+      return new Response(JSON.stringify({ object: "call_center_audit", pipeline: "call_center_audit", sample_rate: 16000, duration_s: 1.0, num_speakers: 1, speakers: ["SPK_00"], turns: [], transcript: "", redacted_transcript: "", vibe: { sentiment: "neutral", urgency: 0.1, urgency_label: "low" }, guard: { safe: true }, pii_count: 0, max_urgency: 0.1, escalation_recommended: false, latency_ms: 1.2 }), { status: 200 });
+    }
+    return new Response("not found", { status: 404 });
+  };
+  const http = new webPkg.ShobdoHttpClient({ baseUrl: "http://127.0.0.1:8080", fetchFn: mockFetch });
+  const vibeClient = new webPkg.ShobdoVibeClient(http);
+  const rankClient = new webPkg.ShobdoRankClient(http);
+  const v1 = await vibeClient.analyze("দারুণ সেবা ধন্যবাদ");
+  assert.equal(v1.sentiment, "positive");
+  const vb = await vibeClient.analyzeBatch(["ভালো", "খারাপ"]);
+  assert.equal(vb.results.length, 2);
+  const rk = await rankClient.rerank("dhaka rain", ["unrelated", "আজ ঢাকায় বৃষ্টি হচ্ছে"], 1);
+  assert.equal(rk.results[0].index, 1);
+  const audit = await http.callCenterAudit({ audio: wavIn, sample_rate: 16000, max_speakers: 4 });
+  assert.equal(audit.pipeline, "call_center_audit");
+  assert.equal(calls.length, 4);
+  await assert.rejects(http.vibeAnalyze({ texts: [] }), RangeError);
+  await assert.rejects(http.rerank({ query: " ", docs: ["a"] }), RangeError);
+  await assert.rejects(http.rerank({ query: "q", docs: [] }), RangeError);
+});
+
 test("@shobdo/web: ModifiedKneserNeyLM gzip load, Char4GramBackoffLM, and bit-exact parity with web/src/kn_lm.js", async () => {
   const webKnMod = await import(pathToFileURL(path.join(REPO_ROOT, "web/src/kn_lm.js")).href);
   const kn3GzBytes = fs.readFileSync(path.join(REPO_ROOT, "web/models/shobdo-ear-kn3-lm.json.gz"));
