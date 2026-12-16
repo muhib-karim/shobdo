@@ -1,21 +1,26 @@
 /**
- * Shobdo Airplane-Mode Offline Service Worker (shobdo-shell-v2-1.0.4).
- * Precaches shell HTML/CSS/ESM/assets, Voice v2.0 studio samples, AutoResearch ledger & manifest.v2.json; serves models from local Cache/OPFS offline.
+ * Shobdo Airplane-Mode Offline Service Worker (shobdo-shell-v2-2.0.0-12m).
+ * Precaches shell HTML/CSS/ESM/assets, all 12-modality ONNX ESM modules, 9 offline apps, AutoResearch ledger & manifest.v2.json.
  * License: Apache-2.0
  */
 
-const SHELL_CACHE = "shobdo-shell-v2-1.0.4";
+const SHELL_CACHE = "shobdo-shell-v2-2.0.0-12m";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./inside.html",
   "./benchmarks.html",
   "./docs.html",
+  "./pricing.html",
   "./apps/a11y-reader.html",
   "./apps/dialect-translator.html",
   "./apps/ime-sandbox.html",
   "./apps/narrator.html",
   "./apps/voice-typing.html",
+  "./apps/speech-cleaner.html",
+  "./apps/bangla-rag-guard.html",
+  "./apps/call-center-studio.html",
+  "./apps/neural-rag-studio.html",
   "./styles.css",
   "./favicon.svg",
   "./manifest.webmanifest",
@@ -37,6 +42,7 @@ const PRECACHE_URLS = [
   "./src/worker_pool.js",
   "./src/worker_inference.js",
   "./src/pipeline_studio.js",
+  "./src/duplex_studio.js",
   "./src/repair_guard.js",
   "./src/inside_viz.js",
   "./src/phonology.js",
@@ -47,12 +53,22 @@ const PRECACHE_URLS = [
   "./src/onnx_voice.js",
   "./src/sense_frontend.js",
   "./src/onnx_sense.js",
+  "./src/sense_act_runtime.js",
   "./src/ear_frontend.js",
   "./src/ear_lm.js",
+  "./src/kn_lm.js",
   "./src/onnx_ear.js",
   "./src/read_canvas.js",
   "./src/read_postprocess.js",
   "./src/onnx_read.js",
+  "./src/onnx_pulse.js",
+  "./src/onnx_embed.js",
+  "./src/onnx_guard.js",
+  "./src/onnx_clear.js",
+  "./src/onnx_echo.js",
+  "./src/onnx_bridge.js",
+  "./src/onnx_vibe.js",
+  "./src/onnx_rank.js",
   "./src/worklets/tts_ring_processor.js",
   "./src/worklets/mic_vad_processor.js",
   "./src/apps/a11y_reader.js",
@@ -60,11 +76,16 @@ const PRECACHE_URLS = [
   "./src/apps/ime_sandbox.js",
   "./src/apps/narrator.js",
   "./src/apps/voice_typing.js",
+  "./src/apps/speech_cleaner.js",
+  "./src/apps/bangla_rag_guard.js",
+  "./src/apps/call_center_studio.js",
+  "./src/apps/neural_rag_studio.js",
   "./src/app.js",
   "./src/inside.js",
   "./src/deepmind_panels.js",
   "./src/benchmarks.js",
   "./src/docs.js",
+  "./src/pricing_roi.js",
 ];
 
 self.addEventListener("install", (event) => {

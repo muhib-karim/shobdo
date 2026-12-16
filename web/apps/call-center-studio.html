@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://github.com https://objects.githubusercontent.com https://release-assets.githubusercontent.com; worker-src 'self' blob:;" />
+  <title>Shobdo Offline Bangla Call-Center Audit Studio</title>
+  <link rel="stylesheet" href="../styles.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js" integrity="sha384-RPL/K8tc0JVaNWsunkEmCzLeieefvFX2UCRLKLmLVChCI6P+CTKhzqF7VIeCc3Zp" crossorigin="anonymous"></script>
+  <script type="module" src="../src/apps/call_center_studio.js"></script>
+</head>
+<body class="page-workspace">
+  <header class="site-header"><div class="header-inner">
+    <a class="brand" href="../index.html"><span class="brand-bn" lang="bn">শব্দ</span><span class="brand-en">Call-Center Studio</span></a>
+    <nav class="nav-links" aria-label="Primary navigation">
+      <a class="nav-link" href="../index.html">Studio</a>
+      <a class="nav-link" href="../inside.html">Inside Lab</a>
+      <a class="nav-link" href="../benchmarks.html">Benchmarks</a>
+      <a class="nav-link" href="../docs.html">Docs</a>
+    </nav>
+  </div></header>
+  <main class="section-wrap">
+    <h1>Offline Bangla Call-Center Audit Studio</h1>
+    <p>Run the 5-model compound call-center super-pipeline 100% locally in your browser: Clear v2.0 (1.39 MB CRM+ERB denoiser) -&gt; Echo v1.0 (2.70 MB speaker diarizer) -&gt; Ear v1.3 FC22 (23.31 MB streaming Bangla ASR) -&gt; Vibe v1.0 (2.96 MB sentiment, 7-emotion, 4-register &amp; urgency) -&gt; Guard v2.0 (6.21 MB safety, prompt-injection &amp; BD/IN PII redaction). Zero audio or customer data leaves your device.</p>
+
+    <div class="frontier-card" style="margin-bottom:1rem;">
+      <div class="controls-row">
+        <div class="control-group">
+          <label class="field-label" for="cc-file-input">Call WAV/Audio</label>
+          <input id="cc-file-input" type="file" accept="audio/*" aria-label="Upload call audio file" />
+          <label class="field-label" for="cc-snr-select">SNR</label>
+          <select id="cc-snr-select" class="select-control" aria-label="Synthetic call SNR in dB">
+            <option value="-5">-5 dB (heavy babble)</option>
+            <option value="0">0 dB (street noise)</option>
+            <option value="5" selected>5 dB (cafe / call center)</option>
+            <option value="10">10 dB (mild room)</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label class="field-label" for="cc-echo-dim">Echo MRL</label>
+          <select id="cc-echo-dim" class="select-control" aria-label="Echo speaker embedding dimension">
+            <option value="192" selected>192-d (1.04% EER)</option>
+            <option value="128">128-d</option>
+            <option value="64">64-d (0.78% EER)</option>
+          </select>
+          <button id="cc-synth-btn" class="link-action" type="button">Generate Synthetic Noisy Call</button>
+          <button id="cc-sample-btn" class="link-action" type="button">Mix 2-Speaker Bangla Call</button>
+        </div>
+      </div>
+
+      <div style="margin-top:0.65rem;">
+        <div class="controls-row" style="margin-bottom:0.45rem;">
+          <span class="field-label">Call Transcript / Live Text Audit</span>
+          <div class="segmented" role="group" aria-label="Call-center transcript presets">
+            <button type="button" data-cc-preset="0" aria-pressed="true">Urgent Fintech + PII</button>
+            <button type="button" data-cc-preset="1" aria-pressed="false">Polite Banking Inquiry</button>
+            <button type="button" data-cc-preset="2" aria-pressed="false">Banglish Escalation</button>
+            <button type="button" data-cc-preset="3" aria-pressed="false">Sadhu Formal Grievance</button>
+          </div>
+        </div>
+        <textarea id="cc-transcript-input" class="input-area" rows="4" spellcheck="false" aria-label="Call transcript for Vibe and Guard audit">গ্রাহক: জরুরি সাহায্য দরকার! আমার বিকাশ একাউন্ট থেকে ২৫,০০০ টাকা কেটে নিয়েছে। আমার নম্বর 01712345678 এবং NID 19952691234567890।
+এজেন্ট: দুঃখিত স্যার, আমি এখনই আপনার টিকিট লগ করছি। অনুগ্রহ করে dev@bank.example.com এ বিস্তারিত দেবেন না, আমরা এখানেই সমাধান করছি।</textarea>
+      </div>
+
+      <div class="action-bar" style="margin-top:0.75rem;margin-bottom:0;">
+        <div class="control-group">
+          <button id="cc-run-audio-btn" class="btn-primary" type="button">Run 5-Model Call Audit (Clear -&gt; Echo -&gt; Ear -&gt; Vibe -&gt; Guard)</button>
+          <button id="cc-run-text-btn" class="link-action" type="button">Audit Transcript Only (Vibe + Guard)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="progress-track" id="cc-progress-wrap" hidden><div class="progress-fill emerald" id="cc-progress-fill"></div></div>
+    <div id="cc-status" class="status-line" role="status" aria-live="polite">Ready. Upload call audio, generate a noisy 2-speaker clip, or audit the call transcript locally.</div>
+
+    <div id="cc-kpis" class="ar-summary-grid" style="margin-top:1rem;"></div>
+
+    <div class="frontier-split" style="margin-top:0.75rem;">
+      <div class="frontier-card">
+        <div class="frontier-card-head"><h3>Stage 1a: Noisy Call Input</h3><span class="sample-badge">16 kHz PCM</span></div>
+        <canvas id="cc-noisy-canvas" class="wave-canvas" width="460" height="96" aria-label="Noisy call input waveform"></canvas>
+        <div class="audio-controls"><audio id="cc-noisy-audio" controls></audio></div>
+      </div>
+      <div class="frontier-card">
+        <div class="frontier-card-head"><h3>Stage 1b: Clear v2.0 Denoised Call</h3><span class="sample-badge">1.39 MB CRM+ERB</span></div>
+        <canvas id="cc-clean-canvas" class="wave-canvas" width="460" height="96" aria-label="Denoised call output waveform"></canvas>
+        <div class="audio-controls">
+          <audio id="cc-clean-audio" controls></audio>
+          <a id="cc-download-link" class="link-action" download="shobdo-call-denoised.wav" hidden>Download Denoised WAV</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="frontier-split" style="margin-top:1rem;">
+      <div class="frontier-card">
+        <div class="frontier-card-head"><h3>Stage 2: Echo v1.0 Speaker Diarization</h3><span class="sample-badge">2.70 MB INT8</span></div>
+        <div id="cc-echo-mount"><p class="status-line">Run 5-Model Call Audit to segment speaker turns and speaker embeddings.</p></div>
+      </div>
+      <div class="frontier-card">
+        <div class="frontier-card-head"><h3>Stage 3: Ear v1.3 FC22 Streaming ASR</h3><span class="sample-badge">23.31 MB INT8</span></div>
+        <div id="cc-ear-mount"><p class="status-line">Run 5-Model Call Audit to transcribe denoised call speech locally.</p></div>
+      </div>
+    </div>
+
+    <div class="frontier-split" style="margin-top:1rem;">
+      <div class="frontier-card">
+        <div class="frontier-card-head"><h3>Stage 4: Vibe v1.0 Sentiment, Emotion, Register &amp; Urgency</h3><span class="sample-badge">2.96 MB INT8</span></div>
+        <div id="cc-vibe-mount"><p class="status-line">Run Call Audit or Transcript Audit to inspect sentiment, 7 emotions, 4 registers, and urgency.</p></div>
+      </div>
+      <div class="frontier-card">
+        <div class="frontier-card-head"><h3>Stage 5: Guard v2.0 Safety &amp; PII Redaction</h3><span class="sample-badge">6.21 MB INT8</span></div>
+        <div id="cc-guard-mount"><p class="status-line">Run Call Audit or Transcript Audit to detect and redact BD/IN PII and safety risks.</p></div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

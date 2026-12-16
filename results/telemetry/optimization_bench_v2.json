@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "benchmarks": {
+    "resample_fir_2s_44k_to_16k": {
+      "scalar_ms": 312.893,
+      "vectorized_ms": 5.828,
+      "speedup_x": 53.7,
+      "max_abs_diff": 5.802e-15
+    },
+    "log_mel_80_2s_16k": {
+      "scalar_ms": 300.785,
+      "vectorized_ms": 1.295,
+      "speedup_x": 232.3,
+      "max_abs_diff": 1.474e-13
+    },
+    "hamming_binary_search_10k_384d": {
+      "scalar_ms": 24.002,
+      "vectorized_ms": 0.794,
+      "speedup_x": 30.2
+    },
+    "dense_cosine_search_10k_384d": {
+      "scalar_ms": 1028.0,
+      "vectorized_ms": 1.124,
+      "speedup_x": 914.5
+    }
+  },
+  "max_speedup_x": 914.5,
+  "min_speedup_x": 30.2,
+  "geomean_speedup_x": 136.2
+}

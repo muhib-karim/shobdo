@@ -1,0 +1,108 @@
+{
+  "family": "distill_v1",
+  "experiment_id": "EXP-DISTILL-001",
+  "revision": "v1.0",
+  "mode": "live",
+  "dry_run": false,
+  "gpu": "Tesla T4",
+  "teacher": "Helsinki-NLP/opus-mt-bn-en, Qwen/Qwen3-8B",
+  "commit": "unknown",
+  "elapsed_s": 1357.72,
+  "provenance": {
+    "verified": true,
+    "entries": [
+      {
+        "id": "HPLT/HPLT2.0_cleaned",
+        "spdx": "CC0-1.0",
+        "kind": "dataset"
+      },
+      {
+        "id": "ai4bharat/sangraha",
+        "spdx": "CC-BY-4.0",
+        "kind": "dataset"
+      },
+      {
+        "id": "SUST-CSE-Speech/SUBAK.KO",
+        "spdx": "CC-BY-4.0",
+        "kind": "dataset"
+      },
+      {
+        "id": "aplycaebous/BanglaTLit",
+        "spdx": "MIT",
+        "kind": "dataset"
+      },
+      {
+        "id": "zmsali/bangla-dialect-normalization",
+        "spdx": "Apache-2.0",
+        "kind": "dataset"
+      },
+      {
+        "id": "aplycaebous/BnSentMix",
+        "spdx": "Apache-2.0",
+        "kind": "dataset"
+      },
+      {
+        "id": "Helsinki-NLP/opus-mt-bn-en",
+        "spdx": "Apache-2.0",
+        "kind": "model"
+      },
+      {
+        "id": "ai4bharat/indictrans2-indic-en-1B",
+        "spdx": "MIT",
+        "kind": "model"
+      },
+      {
+        "id": "Qwen/Qwen3-8B",
+        "spdx": "Apache-2.0",
+        "kind": "model"
+      },
+      {
+        "id": "Qwen/Qwen3-4B",
+        "spdx": "Apache-2.0",
+        "kind": "model"
+      },
+      {
+        "id": "Qwen/Qwen3-30B-A3B",
+        "spdx": "Apache-2.0",
+        "kind": "model"
+      },
+      {
+        "id": "Qwen/Qwen2.5-32B-Instruct",
+        "spdx": "Apache-2.0",
+        "kind": "model"
+      }
+    ],
+    "blocked_teacher_rejected": true
+  },
+  "leakage_violations": 0,
+  "scrub": {
+    "parallel": {
+      "exact_dropped": 0,
+      "blocklist_dropped": 0,
+      "near_dup_dropped": 0
+    },
+    "dialect": {
+      "exact_dropped": 0,
+      "blocklist_dropped": 0,
+      "near_dup_dropped": 0
+    },
+    "guard": {
+      "exact_dropped": 0,
+      "blocklist_dropped": 0,
+      "near_dup_dropped": 0
+    }
+  },
+  "counts": {
+    "hplt_parallel": 1849,
+    "indictrans2_bn_en": 23517,
+    "qwen_bn_en": 0,
+    "bn_en_parallel_clean": 25366,
+    "dialect_register_clean": 10000,
+    "guard_adversarial_clean": 8000
+  },
+  "source_breakdown": {
+    "vashantor_bn_en": 1849,
+    "opus_mt_bn_en_distill": 23517
+  },
+  "bundle": "/content/shobdo/out/shobdo_distill_v1.tar.gz"
+}

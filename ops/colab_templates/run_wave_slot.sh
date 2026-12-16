@@ -2,23 +2,25 @@
 # Zero-idle-burn 1-slot Colab wave runner: trap teardown -> provision -> upload src -> exec -> download JSONs -> stop.
 set -euo pipefail
 
-SESSION_NAME="${1:?Usage: run_wave_slot.sh <session> <T4|L4|A100|CPU[,fallback...]> <slot-cfg> <src-tarball> <script-rel-path> <out-dir> <json-names-csv>}"
+SESSION_NAME="${1:?Usage: run_wave_slot.sh <session> <T4|L4|G4|A100|H100|CPU[,fallback...]> <slot-cfg> <src-tarball> <script-rel-path> <out-dir> <json-names-csv>}"
 GPU_TIERS="${2:?Missing GPU tier(s)}"
 SLOT_CFG="${3:?Missing slot config path}"
 SRC_TAR="${4:?Missing source tarball}"
 SCRIPT_REL="${5:?Missing script relative path inside repo}"
 OUT_DIR="${6:?Missing local telemetry out dir}"
 JSON_CSV="${7:?Missing comma-separated JSON outputs to download}"
+COLAB_HIGH_MEM="${COLAB_HIGH_MEM:-0}"
 
 IFS=',' read -ra TIER_LIST <<< "${GPU_TIERS}"
 for _t in "${TIER_LIST[@]}"; do
   case "${_t}" in
-    T4|L4|A100|CPU) ;;
+    T4|L4|G4|A100|H100|CPU) ;;
     *) echo "[shobdo-wave] Disallowed GPU tier: ${_t}" >&2; exit 2 ;;
   esac
 done
 
 export HOME="/home/ubuntu"
+command -v colab >/dev/null 2>&1 || export PATH="${PATH}:/home/ubuntu/.local/bin"
 mkdir -p "$(dirname "${SLOT_CFG}")" "${OUT_DIR}"
 
 # Persist all runner & remote exec logs to OUT_DIR and survive closed/deleted PTYs (EIO / SIGPIPE / SIGHUP).
@@ -54,7 +56,7 @@ cleanup_session() {
     colab --config "${SLOT_CFG}" stop -s "${SESSION_NAME}" </dev/null >/dev/null 2>&1 && break
     sleep 2
   done
-  log_err "[shobdo-wave] Stopped ${SESSION_NAME} (exit=${rc})."
+  log_err "[shobdo-wave] Stopped ${SESSION_NAME} (${COLAB_ACCOUNT:-muhib}, exit=${rc})."
   exit "${rc}"
 }
 
@@ -63,19 +65,23 @@ cleanup_session() {
 trap '' PIPE HUP
 trap 'cleanup_session' EXIT INT TERM
 
+export COLAB_CLI_ASSIGN_RETRIES="${COLAB_CLI_ASSIGN_RETRIES:-1}"
+export COLAB_CLI_REQUEST_TIMEOUT="${COLAB_CLI_REQUEST_TIMEOUT:-45}"
+
+log_out "[shobdo-wave] Account=${COLAB_ACCOUNT:-muhib} Session=${SESSION_NAME} Tiers=${GPU_TIERS}"
 PROVISIONED_TIER=""
 for _t in "${TIER_LIST[@]}"; do
   log_out "[shobdo-wave] Provisioning ${SESSION_NAME} (${_t})..."
-  if [[ "${_t}" == "CPU" ]]; then
-    if run_logged timeout 120 colab --config "${SLOT_CFG}" new -s "${SESSION_NAME}"; then
-      PROVISIONED_TIER="${_t}"
-      break
-    fi
-  else
-    if run_logged timeout 120 colab --config "${SLOT_CFG}" new -s "${SESSION_NAME}" --gpu "${_t}"; then
-      PROVISIONED_TIER="${_t}"
-      break
-    fi
+  _new_args=(new -s "${SESSION_NAME}")
+  if [[ "${_t}" != "CPU" ]]; then
+    _new_args+=(--gpu "${_t}")
+  fi
+  if [[ "${COLAB_HIGH_MEM}" == "1" && "${_t}" != "L4" ]]; then
+    _new_args+=(--high-mem)
+  fi
+  if run_logged timeout 150 colab --config "${SLOT_CFG}" "${_new_args[@]}"; then
+    PROVISIONED_TIER="${_t}"
+    break
   fi
   colab --config "${SLOT_CFG}" stop -s "${SESSION_NAME}" </dev/null >/dev/null 2>&1 || true
   log_err "[shobdo-wave] Tier ${_t} unavailable for ${SESSION_NAME}, trying next fallback..."
@@ -214,6 +220,13 @@ while True:
                     sys.stdout.flush()
         rc = int(open(RC_FILE).read().strip() or "1")
         if rc != 0:
+            if os.path.exists(LOG_FILE):
+                try:
+                    tail_lines = open(LOG_FILE, "r", encoding="utf-8", errors="replace").read().splitlines()[-80:]
+                    if tail_lines:
+                        print("[shobdo-wave-remote] --- LAST 80 LOG LINES ---\n" + "\n".join(tail_lines), flush=True)
+                except Exception:
+                    pass
             print(f"[shobdo-wave-remote] FAILED rc={rc}", flush=True)
             raise RuntimeError(f"Remote wave script exited with {rc}")
         print("[shobdo-wave-remote] DONE rc=0", flush=True)

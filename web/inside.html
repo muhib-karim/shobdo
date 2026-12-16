@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="theme-color" content="#0B132B" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://github.com https://objects.githubusercontent.com https://release-assets.githubusercontent.com; worker-src 'self' blob:;" />
-  <title>Inside Shobdo | Acoustic &amp; Mechanistic X-Ray Lab</title>
-  <meta name="description" content="Inspect every internal stage of Shobdo Voice locally in your browser: Bengali schwa deletion, phoneme duration ribbon, live 24 kHz FFT spectrogram, 22-point sublayer lesion sweep, 46-phoneme PCA, and weight effective rank." />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://raw.githubusercontent.com; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://github.com https://objects.githubusercontent.com https://release-assets.githubusercontent.com; worker-src 'self' blob:;" />
+  <title>Inside Shobdo | 12-Modality Platonic &amp; Mechanistic X-Ray Lab</title>
+  <meta name="description" content="Inspect every internal stage of Shobdo v2.0 locally in your browser: 12-modality Platonic CKA matrix &amp; cross-manifold R^2 (14 committed / 16 expanded with Vibe &amp; Rank), Bengali schwa deletion, live 24 kHz FFT spectrogram, causal loop patching, and linguistic error anatomy." />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" /><link rel="manifest" href="./manifest.webmanifest" />
   <link rel="canonical" href="https://muhib-karim.github.io/shobdo/inside.html" />
   <meta property="og:type" content="website" /><meta property="og:site_name" content="Shobdo" /><meta property="og:locale" content="en_US" />
@@ -28,13 +28,19 @@
       <a class="nav-link" href="./inside.html" aria-current="page">Inside Lab</a>
       <a class="nav-link" href="./benchmarks.html">Benchmarks</a>
       <a class="nav-link" href="./docs.html">Docs</a>
+      <a class="nav-link" href="./pricing.html">Pricing &amp; ROI</a>
       <a class="nav-link" href="https://github.com/muhib-karim/shobdo" target="_blank" rel="noopener">GitHub</a>
     </nav>
   </div></header>
   <main>
     <div class="workspace-head">
-      <h1>Inside X-Ray Lab v2: Trace all four Bangla neural modalities</h1>
-      <p>Inspect Voice phoneme durations and 24 kHz FFT spectrograms, Sense Loop-2 dialect CKA trajectories, Ear CTC spike ribbons, and Read OCR line-box confidence overlays locally in your browser.</p>
+      <h1>Inside X-Ray Lab v2.0: 12-Modality Platonic &amp; Mechanistic Interpretability</h1>
+      <p>Inspect Voice phoneme durations and 24 kHz FFT spectrograms, Sense Loop-2 dialect CKA trajectories, Ear CTC spike ribbons, Read OCR overlays, and the 12-modality Platonic CKA &amp; Procrustes R^2 matrix (supporting both 14x14 committed and 16x16 Vibe+Rank representations) locally in your browser.</p>
+      <div class="workspace-actions" style="margin-bottom:0.85rem;">
+        <a class="link-action" href="#inside-platonic-section">12-Modality Platonic Matrix</a>
+        <a class="link-action" href="#inside-frontier-charts">12-Modality Frontier SVG Charts</a>
+        <a class="link-action" href="#causalLoopSection">Causal Loop &amp; ACT Frontier</a>
+      </div>
       <div class="segmented" role="tablist" aria-label="Inside Lab modality tabs" id="inside-modality-tabs">
         <button type="button" role="tab" id="inside-tab-voice" data-inside-modality="voice" aria-selected="true" aria-controls="inside-panel-voice" tabindex="0">Voice</button>
         <button type="button" role="tab" id="inside-tab-sense" data-inside-modality="sense" aria-selected="false" aria-controls="inside-panel-sense" tabindex="-1">Sense</button>
@@ -213,6 +219,30 @@
         <p class="section-desc">Live ONNX graph-surgery causal loop patching across all 6 Sense v2.0 encoder layers and 10-mode Universal Transformer Adaptive Computation Time (ACT) early-exit depth budgets loaded directly from <code>assets/causal_interp_v2.json</code>. Select any encoder depth or convergence regime to inspect Fisher crystallization, linear probe accuracy, counterfactual dialect flips, and FLOPs savings.</p>
         <div id="causalLoopExplorerMount" class="deepmind-panel-mount" aria-live="polite"><p class="status-line">Loading causal loop interpretability explorer...</p></div>
         <div id="actDepthFrontierMount" class="deepmind-panel-mount" aria-live="polite"><p class="status-line">Loading ACT early-exit depth frontier...</p></div>
+      </div>
+    </section>
+    <section class="section-wrap" id="inside-platonic-section">
+      <div class="controls-row">
+        <div>
+          <h2 class="section-title">12-Modality Platonic Representation Matrix (EXP-INTERP-006)</h2>
+          <p class="section-desc">Linear CKA and ridge-Procrustes cross-manifold R^2 across all 12 Shobdo modalities (16 representations including Vibe v1.0 &amp; Rank v1.0 across 120 parallel Bangla concepts) loaded from <code>assets/metrics.json</code> or committed telemetry.</p>
+        </div>
+        <div class="segmented" role="group" aria-label="Select Platonic alignment matrix metric" id="platonic-metric-toggle">
+          <button type="button" data-platonic-metric="cka" aria-pressed="true">Linear CKA (16x16)</button>
+          <button type="button" data-platonic-metric="r2" aria-pressed="false">Procrustes R^2 (16x16)</button>
+        </div>
+      </div>
+      <div id="inside-platonic-kpis" class="ar-summary-grid" aria-live="polite"></div>
+      <div id="inside-platonic-matrix" class="platonic-matrix-wrap"></div>
+      <p id="inside-platonic-readout" class="status-line" style="margin-top:0.65rem;">Hover or click any matrix cell to inspect cross-modal alignment scores.</p>
+      <h3 class="sub-heading">Cross-Manifold Directional R^2 &amp; Sense Loop 0 -&gt; 4 Platonic Convergence</h3>
+      <div id="inside-platonic-r2-table" class="table-wrap"></div>
+    </section>
+    <section class="section-band" id="inside-frontier-charts">
+      <div class="section-wrap">
+        <h2 class="section-title">12-Modality Frontier Interpretability &amp; Scaling SVG Gallery</h2>
+        <p class="section-desc">Explore publication-grade SVG visualizations covering the Platonic CKA matrix, cross-modal R^2 manifolds, Pareto landscape, and every v2.0 frontier modality including Vibe v1.0 and Rank v1.0.</p>
+        <div id="inside-frontier-charts-grid" class="frontier-chart-grid"></div>
       </div>
     </section>
   </main>

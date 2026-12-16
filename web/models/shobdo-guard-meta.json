@@ -1,0 +1,123 @@
+{
+  "model": "shobdo-guard-v1",
+  "version": "1.0",
+  "experiment_id": "EXP-GUARD-002",
+  "license": "Apache-2.0",
+  "onnx_file": "shobdo-guard-v1-int8.onnx",
+  "opset": 17,
+  "params": 3907099,
+  "size_bytes": 6213368,
+  "size_mb": 6.2134,
+  "conv_integer_nodes": 0,
+  "matmul_nbits_nodes": 0,
+  "parity_max_err": 2.384185791015625e-05,
+  "safety_labels": [
+    "safe",
+    "prompt_injection",
+    "pii_leak",
+    "hate_harassment",
+    "fraud_scam",
+    "self_harm_or_violence"
+  ],
+  "pii_bio_labels": [
+    "O",
+    "B-BD_NID",
+    "I-BD_NID",
+    "B-BD_PHONE",
+    "I-BD_PHONE",
+    "B-IN_PHONE",
+    "I-IN_PHONE",
+    "B-MOBILE_WALLET",
+    "I-MOBILE_WALLET",
+    "B-BANK_ACCOUNT_IBAN",
+    "I-BANK_ACCOUNT_IBAN",
+    "B-EMAIL",
+    "I-EMAIL",
+    "B-DATE",
+    "I-DATE"
+  ],
+  "intent_labels": [
+    "fintech_kyc",
+    "telecom_support",
+    "healthcare_triage",
+    "ecommerce_order",
+    "education_tutor",
+    "general_qa"
+  ],
+  "inputs": {
+    "byte_ids": [
+      "batch",
+      "seq_len"
+    ],
+    "ngram_ids": [
+      "batch",
+      "seq_len"
+    ],
+    "attention_mask": [
+      "batch",
+      "seq_len"
+    ]
+  },
+  "outputs": {
+    "safety_logits": [
+      "batch",
+      6
+    ],
+    "pii_logits": [
+      "batch",
+      "seq_len",
+      15
+    ],
+    "intent_logits": [
+      "batch",
+      6
+    ]
+  },
+  "config": {
+    "max_seq_len": 160,
+    "byte_vocab_size": 384,
+    "ngram_buckets": 2048,
+    "d_model": 256,
+    "n_layers": 6,
+    "n_heads": 8,
+    "d_ff": 512,
+    "conv_kernel": 5,
+    "n_safety_classes": 6,
+    "n_pii_tags": 15,
+    "n_intent_classes": 6,
+    "dropout": 0.05,
+    "safety_labels": [
+      "safe",
+      "prompt_injection",
+      "pii_leak",
+      "hate_harassment",
+      "fraud_scam",
+      "self_harm_or_violence"
+    ],
+    "pii_bio_labels": [
+      "O",
+      "B-BD_NID",
+      "I-BD_NID",
+      "B-BD_PHONE",
+      "I-BD_PHONE",
+      "B-IN_PHONE",
+      "I-IN_PHONE",
+      "B-MOBILE_WALLET",
+      "I-MOBILE_WALLET",
+      "B-BANK_ACCOUNT_IBAN",
+      "I-BANK_ACCOUNT_IBAN",
+      "B-EMAIL",
+      "I-EMAIL",
+      "B-DATE",
+      "I-DATE"
+    ],
+    "intent_labels": [
+      "fintech_kyc",
+      "telecom_support",
+      "healthcare_triage",
+      "ecommerce_order",
+      "education_tutor",
+      "general_qa"
+    ]
+  }
+}

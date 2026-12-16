@@ -1,0 +1,127 @@
+{
+  "family": "clear_v1",
+  "experiment_id": "EXP-CLEAR-002",
+  "revision": "v1.0",
+  "preset": "exp_clear_002_frontier",
+  "mode": "live",
+  "dry_run": false,
+  "gpu": "Tesla T4",
+  "commit": "HEAD",
+  "elapsed_s": 2969.61,
+  "provenance": {
+    "verified": true,
+    "entries": [
+      {
+        "id": "SUST-CSE-Speech/SUBAK.KO",
+        "spdx": "CC-BY-4.0",
+        "kind": "dataset"
+      },
+      {
+        "id": "SPRINGLab/IndicTTS_Bengali",
+        "spdx": "CC-BY-4.0",
+        "kind": "dataset"
+      }
+    ],
+    "blocked_rejected": true
+  },
+  "leakage_violations": 0,
+  "scrub": {
+    "exact_dropped": 88,
+    "blocklist_dropped": 0,
+    "near_dup_dropped": 81
+  },
+  "train_clips": 0,
+  "test_clips": 80,
+  "params": 728291,
+  "training": {
+    "steps": 9899,
+    "loss_start": 1.2803,
+    "loss_end": -0.0068
+  },
+  "onnx_export": {
+    "size_bytes": 1386526,
+    "size_mb": 1.3865,
+    "conv_integer_nodes": 0,
+    "matmul_nbits_nodes": 0,
+    "parity_max_err": 3.5762786865234375e-07,
+    "onnx_file": "shobdo-clear-v1-int8.onnx"
+  },
+  "snr_benchmarks": {
+    "-5dB": {
+      "n": 80,
+      "input_si_sdr_db": -5.01,
+      "enhanced_si_sdr_db": 5.04,
+      "si_sdr_gain_db": 10.05,
+      "ear_noisy_cer_pct": 94.26,
+      "ear_clear_cer_pct": 83.99,
+      "ear_cer_reduction_pp": 10.27
+    },
+    "0dB": {
+      "n": 80,
+      "input_si_sdr_db": 0.01,
+      "enhanced_si_sdr_db": 9.56,
+      "si_sdr_gain_db": 9.55,
+      "ear_noisy_cer_pct": 87.91,
+      "ear_clear_cer_pct": 71.05,
+      "ear_cer_reduction_pp": 16.86
+    },
+    "5dB": {
+      "n": 80,
+      "input_si_sdr_db": 5.0,
+      "enhanced_si_sdr_db": 13.52,
+      "si_sdr_gain_db": 8.52,
+      "ear_noisy_cer_pct": 71.74,
+      "ear_clear_cer_pct": 59.72,
+      "ear_cer_reduction_pp": 12.02
+    },
+    "10dB": {
+      "n": 80,
+      "input_si_sdr_db": 10.0,
+      "enhanced_si_sdr_db": 17.17,
+      "si_sdr_gain_db": 7.17,
+      "ear_noisy_cer_pct": 60.9,
+      "ear_clear_cer_pct": 54.9,
+      "ear_cer_reduction_pp": 6.0
+    },
+    "20dB": {
+      "n": 80,
+      "input_si_sdr_db": 20.0,
+      "enhanced_si_sdr_db": 24.14,
+      "si_sdr_gain_db": 4.14
+    }
+  },
+  "metrics": {
+    "mean_si_sdr_gain_db": 7.89,
+    "ear_0db_cer_reduction_pp": 16.86,
+    "cpu_1t_rtf": 0.0753,
+    "cpu_1t_speedup_x": 13.3
+  },
+  "clear_preset": {
+    "exp_id": "EXP-CLEAR-002",
+    "preset": "exp_clear_002_frontier",
+    "revision": "v2.0",
+    "steps": 14000,
+    "batch_size": 32,
+    "lr": 0.0012,
+    "min_lr": 2.5e-05,
+    "warmup_steps": 400,
+    "ema_decay": 0.998,
+    "subak_shards": 12,
+    "train_cap": 24000,
+    "max_minutes": 48.0,
+    "mel_loss_weight": 0.25,
+    "description": "Clear v2.0 H100/G4/A100/L4 Perceptual 80-bin Log-Mel+SI-SDR CRM+ERB Enhancer (EXP-CLEAR-002): 24k clean utterances + HTK Log-Mel L1 loss matching Ear ASR frontend, <2.5 MB INT8"
+  },
+  "clear_v1_gates": {
+    "clean_room_provenance": true,
+    "zero_leakage": true,
+    "onnx_under_2_5mb": true,
+    "zero_conv_integer": true,
+    "zero_matmul_nbits": true,
+    "streaming_parity_le_1e4": true,
+    "si_sdr_gain_ge_4db": true,
+    "clear_helps_ear_asr": true,
+    "rtf_under_0_25": true,
+    "all_passed": true
+  }
+}

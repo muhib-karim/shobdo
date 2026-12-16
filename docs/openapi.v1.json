@@ -33,6 +33,340 @@
       }
     },
     "schemas": {
+      "AudioDiarizeRequest": {
+        "properties": {
+          "audio_b64": {
+            "contentEncoding": "base64",
+            "type": "string"
+          },
+          "cluster_threshold": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "dim": {
+            "default": 192,
+            "enum": [
+              64,
+              128,
+              192
+            ],
+            "type": "integer"
+          },
+          "max_speakers": {
+            "default": 6,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "sample_rate": {
+            "default": 16000,
+            "minimum": 8000,
+            "type": "integer"
+          },
+          "transcribe": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "audio_b64"
+        ],
+        "type": "object"
+      },
+      "AudioEnhanceRequest": {
+        "properties": {
+          "audio_b64": {
+            "contentEncoding": "base64",
+            "type": "string"
+          },
+          "response_format": {
+            "default": "json",
+            "enum": [
+              "json",
+              "wav"
+            ],
+            "type": "string"
+          },
+          "sample_rate": {
+            "default": 16000,
+            "minimum": 8000,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "audio_b64"
+        ],
+        "type": "object"
+      },
+      "AudioVerifyRequest": {
+        "properties": {
+          "audio_a_b64": {
+            "contentEncoding": "base64",
+            "type": "string"
+          },
+          "audio_b_b64": {
+            "contentEncoding": "base64",
+            "type": "string"
+          },
+          "dim": {
+            "default": 192,
+            "enum": [
+              64,
+              128,
+              192
+            ],
+            "type": "integer"
+          },
+          "sample_rate": {
+            "default": 16000,
+            "minimum": 8000,
+            "type": "integer"
+          },
+          "threshold": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "audio_a_b64",
+          "audio_b_b64"
+        ],
+        "type": "object"
+      },
+      "BridgeEmbedRequest": {
+        "properties": {
+          "audio_b64": {
+            "contentEncoding": "base64",
+            "type": "string"
+          },
+          "binary": {
+            "default": false,
+            "type": "boolean"
+          },
+          "dim": {
+            "default": 384,
+            "enum": [
+              64,
+              128,
+              256,
+              384
+            ],
+            "type": "integer"
+          },
+          "image_b64": {
+            "contentEncoding": "base64",
+            "type": "string"
+          },
+          "modality": {
+            "default": "text",
+            "enum": [
+              "text",
+              "audio",
+              "image"
+            ],
+            "type": "string"
+          },
+          "sample_rate": {
+            "default": 16000,
+            "minimum": 8000,
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "texts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "BridgeSearchRequest": {
+        "properties": {
+          "candidate_modality": {
+            "default": "text",
+            "enum": [
+              "text",
+              "audio",
+              "image"
+            ],
+            "type": "string"
+          },
+          "candidates": {
+            "items": {
+              "type": [
+                "string",
+                "object"
+              ]
+            },
+            "type": "array"
+          },
+          "dim": {
+            "default": 384,
+            "enum": [
+              64,
+              128,
+              256,
+              384
+            ],
+            "type": "integer"
+          },
+          "query_audio_b64": {
+            "contentEncoding": "base64",
+            "type": "string"
+          },
+          "query_image_b64": {
+            "contentEncoding": "base64",
+            "type": "string"
+          },
+          "query_modality": {
+            "default": "text",
+            "enum": [
+              "text",
+              "audio",
+              "image"
+            ],
+            "type": "string"
+          },
+          "query_text": {
+            "type": "string"
+          },
+          "sample_rate": {
+            "default": 16000,
+            "minimum": 8000,
+            "type": "integer"
+          },
+          "top_k": {
+            "default": 5,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "candidates"
+        ],
+        "type": "object"
+      },
+      "CallAuditRequest": {
+        "properties": {
+          "audio_b64": {
+            "contentEncoding": "base64",
+            "minLength": 1,
+            "type": "string"
+          },
+          "max_speakers": {
+            "default": 6,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "sample_rate": {
+            "default": 16000,
+            "minimum": 8000,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "audio_b64"
+        ],
+        "type": "object"
+      },
+      "DocExtractRequest": {
+        "properties": {
+          "image_b64": {
+            "contentEncoding": "base64",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "type": [
+                "string",
+                "object"
+              ]
+            },
+            "type": "array"
+          },
+          "redact": {
+            "default": false,
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "EmbeddingsRequest": {
+        "properties": {
+          "binary": {
+            "default": false,
+            "type": "boolean"
+          },
+          "dim": {
+            "default": 384,
+            "enum": [
+              64,
+              128,
+              256,
+              384
+            ],
+            "type": "integer"
+          },
+          "input": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "string",
+              "array"
+            ]
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "type": "object"
+      },
+      "EmbeddingsResponse": {
+        "properties": {
+          "binary": {
+            "type": "boolean"
+          },
+          "data": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "dim": {
+            "type": "integer"
+          },
+          "fallback_mode": {
+            "type": "boolean"
+          },
+          "model": {
+            "type": "string"
+          },
+          "object": {
+            "const": "list",
+            "type": "string"
+          },
+          "usage": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "object",
+          "model",
+          "dim",
+          "data"
+        ],
+        "type": "object"
+      },
       "EndpointMetrics": {
         "properties": {
           "errors": {
@@ -84,6 +418,39 @@
         "required": [
           "error"
         ],
+        "type": "object"
+      },
+      "GenericObjectResponse": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "GuardRedactRequest": {
+        "properties": {
+          "mask_format": {
+            "default": "[REDACTED:{type}]",
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "GuardScanRequest": {
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "texts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
         "type": "object"
       },
       "HealthResponse": {
@@ -552,6 +919,77 @@
         ],
         "type": "object"
       },
+      "RagIndexRequest": {
+        "properties": {
+          "documents": {
+            "items": {
+              "type": [
+                "string",
+                "object"
+              ]
+            },
+            "type": "array"
+          },
+          "reset": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "documents"
+        ],
+        "type": "object"
+      },
+      "RagQueryRequest": {
+        "properties": {
+          "alpha": {
+            "default": 0.5,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "dim": {
+            "default": 384,
+            "enum": [
+              64,
+              128,
+              256,
+              384
+            ],
+            "type": "integer"
+          },
+          "mode": {
+            "default": "hybrid",
+            "enum": [
+              "hybrid",
+              "dense",
+              "bm25",
+              "binary"
+            ],
+            "type": "string"
+          },
+          "query": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "top_k": {
+            "default": 5,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "use_binary_shortlist": {
+            "default": false,
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
       "RepairDecision": {
         "additionalProperties": true,
         "properties": {
@@ -577,6 +1015,97 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "RerankRequest": {
+        "properties": {
+          "docs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "documents": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "query": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "top_k": {
+            "default": 10,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "RerankResponse": {
+        "properties": {
+          "fallback_mode": {
+            "type": "boolean"
+          },
+          "model": {
+            "type": "string"
+          },
+          "object": {
+            "const": "list",
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/RerankResultItem"
+            },
+            "type": "array"
+          },
+          "top_k": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "object",
+          "model",
+          "query",
+          "top_k",
+          "fallback_mode",
+          "results"
+        ],
+        "type": "object"
+      },
+      "RerankResultItem": {
+        "properties": {
+          "doc": {
+            "type": "string"
+          },
+          "index": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "prob": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "score": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "index",
+          "doc",
+          "score",
+          "prob"
+        ],
         "type": "object"
       },
       "SenseRequest": {
@@ -1077,6 +1606,20 @@
           "loopback_only"
         ],
         "type": "object"
+      },
+      "VibeAnalyzeRequest": {
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "texts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
       }
     }
   },
@@ -1088,7 +1631,7 @@
     },
     "summary": "Zero-dependency OpenAI-compatible local HTTP API for Bangla Speech, Text, ASR, and OCR.",
     "title": "Shobdo Local Inference API",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "x-max-request-bytes": 26214400,
     "x-model-schema-version": "2"
   },
@@ -1136,6 +1679,108 @@
         "summary": "Legacy liveness probe",
         "tags": [
           "Health"
+        ]
+      }
+    },
+    "/v1/audio/diarize": {
+      "post": {
+        "description": "Segments audio into speaker turns with optional EarONNX transcription per segment.",
+        "operationId": "diarizeAudioSpeakers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AudioDiarizeRequest"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericObjectResponse"
+                }
+              }
+            },
+            "description": "Speaker turn segments and metadata."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Multi-speaker Bangla diarization via Shobdo Echo v1.0",
+        "tags": [
+          "Audio"
+        ]
+      }
+    },
+    "/v1/audio/enhance": {
+      "post": {
+        "description": "Applies causal streaming CRN/ERB speech enhancement to noisy PCM16 WAV payloads.",
+        "operationId": "enhanceAudioSpeech",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AudioEnhanceRequest"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericObjectResponse"
+                }
+              },
+              "audio/wav": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Enhanced WAV binary or JSON payload."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Denoise and enhance 16 kHz speech via Shobdo Clear v1.0",
+        "tags": [
+          "Audio"
         ]
       }
     },
@@ -1292,6 +1937,319 @@
         "summary": "Transcribe Bangla speech audio (OpenAI-compatible ASR)",
         "tags": [
           "Audio"
+        ]
+      }
+    },
+    "/v1/audio/verify": {
+      "post": {
+        "description": "Computes cosine similarity and same-speaker decision in 64/128/192-d space.",
+        "operationId": "verifySpeakerIdentity",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AudioVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericObjectResponse"
+                }
+              }
+            },
+            "description": "Verification cosine similarity and decision."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Verify two speech waveforms via Shobdo Echo v1.0 MRL embeddings",
+        "tags": [
+          "Audio"
+        ]
+      }
+    },
+    "/v1/billing/pricing": {
+      "get": {
+        "description": "Returns plan tiers (Free, Starter, Pro, Enterprise) and per-modality USD/BDT rates.",
+        "operationId": "getBillingPricing",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericObjectResponse"
+                }
+              }
+            },
+            "description": "Pricing catalog JSON."
+          }
+        },
+        "summary": "Inspect USD and BDT commercial tiers and overage rate cards",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/v1/billing/usage": {
+      "get": {
+        "description": "Resolves tenant from query parameter or Bearer API key and returns usage, quotas, and subtotal.",
+        "operationId": "getBillingUsage",
+        "parameters": [
+          {
+            "description": "Tenant identifier if not authenticating via Bearer API key.",
+            "in": "query",
+            "name": "tenant_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Billing month YYYY-MM.",
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericObjectResponse"
+                }
+              }
+            },
+            "description": "Tenant usage and invoice summary."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        },
+        "summary": "Query monthly metered usage and USD/BDT invoice summary for a tenant",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/v1/bridge/embed": {
+      "post": {
+        "description": "Projects Bangla/English text, 16 kHz audio, or document/scene images into shared MRL or 1-bit binary space.",
+        "operationId": "createBridgeEmbedding",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BridgeEmbedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbeddingsResponse"
+                }
+              }
+            },
+            "description": "MRL vector or packed 1-bit binary hex code."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Encode text, audio, or image into the Shobdo Bridge v1.0 384-d Platonic space",
+        "tags": [
+          "Multimodal"
+        ]
+      }
+    },
+    "/v1/bridge/search": {
+      "post": {
+        "description": "Ranks heterogeneous candidates against an audio, image, or text query in 384-d Platonic space.",
+        "operationId": "crossModalBridgeSearch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BridgeSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericObjectResponse"
+                }
+              }
+            },
+            "description": "Ranked cross-modal retrieval results."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Cross-modal cosine retrieval across Audio, Vision, and Text via Shobdo Bridge v1.0",
+        "tags": [
+          "Multimodal"
+        ]
+      }
+    },
+    "/v1/embeddings": {
+      "post": {
+        "description": "Encodes text into 64/128/256/384-d L2-normalized floats or 1-bit packed binary hex strings.",
+        "operationId": "createEmbeddings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmbeddingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbeddingsResponse"
+                }
+              }
+            },
+            "description": "Embedding vectors in OpenAI list format."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Generate Bangla/Banglish/English Matryoshka embeddings",
+        "tags": [
+          "Retrieval"
+        ]
+      }
+    },
+    "/v1/guard/redact": {
+      "post": {
+        "description": "Replaces detected PII spans across ASCII and Bengali digits with configurable placeholders.",
+        "operationId": "guardRedactPii",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardRedactRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericObjectResponse"
+                }
+              }
+            },
+            "description": "Redacted text and detected PII spans."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Redact BD/IN NID, phone, wallet, bank IBAN, email, and dates",
+        "tags": [
+          "Safety"
+        ]
+      }
+    },
+    "/v1/guard/scan": {
+      "post": {
+        "description": "Runs hybrid Shobdo Guard safety, prompt-injection, PII span, and intent classification.",
+        "operationId": "guardScanText",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardScanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericObjectResponse"
+                }
+              }
+            },
+            "description": "Structured safety and PII scan output."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Scan text for Bangla/Banglish prompt injection, PII, safety, and intent",
+        "tags": [
+          "Safety"
         ]
       }
     },
@@ -1454,6 +2412,54 @@
         ]
       }
     },
+    "/v1/ocr/extract-document": {
+      "post": {
+        "description": "Runs Read OCR, Sense repair, and Guard PII parsing to emit typed document fields and reconciliation.",
+        "operationId": "extractStructuredDocument",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocExtractRequest"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericObjectResponse"
+                }
+              }
+            },
+            "description": "Structured document extraction JSON."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Extract structured KYC, BD/IN NID, and Bangla Invoice JSON",
+        "tags": [
+          "Vision"
+        ]
+      }
+    },
     "/v1/openapi.json": {
       "get": {
         "description": "Returns the canonical OpenAPI 3.1.0 JSON schema matching `docs/openapi.v1.json`.",
@@ -1601,6 +2607,184 @@
         ]
       }
     },
+    "/v1/pipelines/call-audit": {
+      "post": {
+        "description": "Denoises call audio, diarizes speaker turns, transcribes when Ear is loaded, analyzes affect/urgency, and detects/redacts PII.",
+        "operationId": "runCallCenterAuditPipeline",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallAuditRequest"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "audio/wav": {
+              "schema": {
+                "contentMediaType": "audio/wav",
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericObjectResponse"
+                }
+              }
+            },
+            "description": "Call-center audit report with turns, urgency, PII count, and escalation flag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Run Clear -> Echo -> Ear -> Vibe -> Guard call-center audit pipeline",
+        "tags": [
+          "Pipelines"
+        ]
+      }
+    },
+    "/v1/rag/index": {
+      "post": {
+        "description": "Indexes strings or document records with Bangla BM25 + Matryoshka dense and 1-bit binary vectors.",
+        "operationId": "indexRagDocuments",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RagIndexRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericObjectResponse"
+                }
+              }
+            },
+            "description": "Document indexing summary."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Index documents into the Hybrid Bangla/Banglish RAG store",
+        "tags": [
+          "Retrieval"
+        ]
+      }
+    },
+    "/v1/rag/query": {
+      "post": {
+        "description": "Retrieves top-k ranked documents using hybrid RRF, dense MRL, BM25, or binary shortlist search.",
+        "operationId": "queryRagDocuments",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RagQueryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericObjectResponse"
+                }
+              }
+            },
+            "description": "Ranked retrieval results."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Search indexed Bangla/Banglish documents via Hybrid BM25+Dense RRF",
+        "tags": [
+          "Retrieval"
+        ]
+      }
+    },
+    "/v1/rerank": {
+      "post": {
+        "description": "Scores (query, document) pairs across Bangla, Banglish, and English and returns descending ranked results.",
+        "operationId": "rerankDocuments",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RerankRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RerankResponse"
+                }
+              }
+            },
+            "description": "Ranked documents with logits and calibrated probabilities."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Rerank candidate documents via Shobdo Rank v1.0 cross-encoder",
+        "tags": [
+          "Retrieval"
+        ]
+      }
+    },
     "/v1/sense": {
       "post": {
         "description": "Executes transliteration, OCR/ASR repair, code-mix normalization, dialect standardization, punctuation, or G2P.",
@@ -1682,6 +2866,47 @@
           "Text"
         ]
       }
+    },
+    "/v1/vibe/analyze": {
+      "post": {
+        "description": "Classifies Bangla, Banglish, and English text across 3-class sentiment, 7-class emotion, 4-class register, and continuous urgency.",
+        "operationId": "analyzeVibe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VibeAnalyzeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericObjectResponse"
+                }
+              }
+            },
+            "description": "Structured sentiment, emotion, register, and urgency analysis."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Analyze sentiment, emotion, register, and urgency via Shobdo Vibe v1.0",
+        "tags": [
+          "Text"
+        ]
+      }
     }
   },
   "servers": [
@@ -1722,6 +2947,18 @@
     {
       "description": "End-to-end multimodal speech-to-speech and OCR-to-speech chains.",
       "name": "Pipelines"
+    },
+    {
+      "description": "Matryoshka + 1-bit binary multilingual embeddings and hybrid BM25+Dense RAG.",
+      "name": "Retrieval"
+    },
+    {
+      "description": "Zero-cloud Bangla/Banglish prompt-injection defense and PII redaction.",
+      "name": "Safety"
+    },
+    {
+      "description": "Multi-tenant USD/BDT plan tiers and metered API usage analytics.",
+      "name": "Billing"
     }
   ]
 }

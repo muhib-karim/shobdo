@@ -106,7 +106,7 @@ def verify_packaging(repo_root: Path = REPO_ROOT, *, run_help_smoke: bool = True
 
     # 4. Public top-level shobdo package exports import cleanly
     import shobdo as shobdo_pkg
-    for sym in ("__version__", "Phonology", "VoiceONNX", "SenseONNX", "EarONNX", "ReadONNX", "ShobdoPipeline", "CalibratedRepairGuard"):
+    for sym in ("__version__", "Phonology", "VoiceONNX", "SenseONNX", "EarONNX", "ReadONNX", "VibeONNX", "RankONNX", "ShobdoPipeline", "CalibratedRepairGuard"):
         if not hasattr(shobdo_pkg, sym):
             errors.append(f"shobdo.__init__ missing expected public export {sym!r}")
 

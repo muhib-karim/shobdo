@@ -1,0 +1,117 @@
+{
+  "model": "shobdo-vibe-v1",
+  "version": "v1.0",
+  "experiment_id": "EXP-VIBE-001",
+  "license": "Apache-2.0",
+  "onnx_file": "shobdo-vibe-v1-int8.onnx",
+  "opset": 17,
+  "param_count": 1781392,
+  "params": 1781392,
+  "size_bytes": 2991181,
+  "size_mb": 2.9912,
+  "sha256": "8baa068a12f2092bc32a707c415db3981c4b9fd5df4af646b8b66558f6e970b4",
+  "conv_integer_nodes": 0,
+  "matmul_nbits_nodes": 0,
+  "parity_max_err": 2.86102294921875e-06,
+  "sentiment_labels": [
+    "negative",
+    "neutral",
+    "positive"
+  ],
+  "emotion_labels": [
+    "neutral",
+    "joy",
+    "anger",
+    "sadness",
+    "fear",
+    "surprise",
+    "disgust"
+  ],
+  "register_labels": [
+    "cholit",
+    "sadhu",
+    "banglish",
+    "regional_dialect"
+  ],
+  "urgency_labels": [
+    "low",
+    "medium",
+    "high"
+  ],
+  "inputs": {
+    "byte_ids": [
+      "batch",
+      192
+    ],
+    "ngram_ids": [
+      "batch",
+      192
+    ],
+    "attention_mask": [
+      "batch",
+      192
+    ]
+  },
+  "outputs": {
+    "sentiment_logits": [
+      "batch",
+      3
+    ],
+    "emotion_logits": [
+      "batch",
+      7
+    ],
+    "register_logits": [
+      "batch",
+      4
+    ],
+    "urgency_logit": [
+      "batch",
+      1
+    ],
+    "pooled": [
+      "batch",
+      192
+    ]
+  },
+  "config": {
+    "max_len": 192,
+    "byte_vocab": 260,
+    "ngram_buckets": 8192,
+    "ngram_dim": 32,
+    "d_model": 192,
+    "n_heads": 4,
+    "num_layers": 4,
+    "d_ff": 512,
+    "dropout": 0.1,
+    "n_sentiment": 3,
+    "n_emotion": 7,
+    "n_register": 4,
+    "sentiment_labels": [
+      "negative",
+      "neutral",
+      "positive"
+    ],
+    "emotion_labels": [
+      "neutral",
+      "joy",
+      "anger",
+      "sadness",
+      "fear",
+      "surprise",
+      "disgust"
+    ],
+    "register_labels": [
+      "cholit",
+      "sadhu",
+      "banglish",
+      "regional_dialect"
+    ],
+    "urgency_labels": [
+      "low",
+      "medium",
+      "high"
+    ]
+  },
+  "int8_fp32_max_err": 0.122631
+}

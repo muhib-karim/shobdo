@@ -90,6 +90,14 @@ def resample_fir(pcm: Sequence[float], src_sr: int, dst_sr: int = SR, half_taps:
     n_in = len(pcm)
     if src_sr == dst_sr or n_in == 0:
         return [float(x) for x in pcm]
+    try:
+        from shobdo._core import fast_resample_fir
+
+        fast = fast_resample_fir(pcm, src_sr, dst_sr, half_taps=half_taps)
+        if fast is not None:
+            return fast
+    except Exception:
+        pass
     ratio = dst_sr / float(src_sr)
     cutoff = min(1.0, ratio) * 0.95
     n_out = max(1, int(math.floor(n_in * ratio)))
@@ -124,6 +132,15 @@ def extract_log_mel(
     n = len(pcm)
     if n == 0:
         return [], prev_sample
+    try:
+        from shobdo._core import fast_log_mel_80
+
+        fast_res = fast_log_mel_80(pcm, prev_sample=prev_sample, mean=mean, inv_std=inv_std)
+        if fast_res is not None:
+            mat, last = fast_res
+            return mat.tolist(), last
+    except Exception:
+        pass
     pre = [0.0] * n
     prev = float(prev_sample)
     for i, s in enumerate(pcm):

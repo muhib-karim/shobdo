@@ -77,3 +77,4 @@ export function rescoreCtcBeamHypotheses(hypsWithAcousticScores, lm, lmWeight = 
   ranked.sort((a, b) => (a.score !== b.score ? (b.score > a.score ? 1 : -1) : (a.acoustic_score !== b.acoustic_score ? (b.acoustic_score > a.acoustic_score ? 1 : -1) : (a.text < b.text ? -1 : (a.text > b.text ? 1 : 0)))));
   return ranked;
 }
+export { Char4GramBackoffLM, ModifiedKneserNeyLM, rescoreCtcNbestWithKnLm, loadEarLmFromBytes } from "./kn_lm.js";

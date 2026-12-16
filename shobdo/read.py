@@ -61,12 +61,10 @@ class ReadONNX:
         self.conf_threshold = float(conf_threshold)
         meta_path = self.models_dir / "shobdo-read-meta.json"
         self.meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
-        import onnxruntime as ort
+        from shobdo._core import create_ort_session
 
-        opts = ort.SessionOptions()
-        opts.intra_op_num_threads, opts.inter_op_num_threads = threads, 1
-        self.det = ort.InferenceSession(str(self.models_dir / self.meta.get("det_file", "shobdo-read-det-int8.onnx")), opts, providers=["CPUExecutionProvider"])
-        self.rec = ort.InferenceSession(str(self.models_dir / self.meta.get("rec_file", "shobdo-read-rec-int8.onnx")), opts, providers=["CPUExecutionProvider"])
+        self.det = create_ort_session(self.models_dir / self.meta.get("det_file", "shobdo-read-det-int8.onnx"), threads)
+        self.rec = create_ort_session(self.models_dir / self.meta.get("rec_file", "shobdo-read-rec-int8.onnx"), threads)
 
     def read_image(self, image_or_bytes, sense=None, conf_threshold: float | None = None) -> list[dict]:
         import numpy as np

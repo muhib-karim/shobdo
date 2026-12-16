@@ -9,6 +9,7 @@ FILES_CSV="${4:?Missing comma-separated output filenames}"
 MAX_WAIT="${5:-14400}"
 
 export HOME="/home/ubuntu"
+command -v colab >/dev/null 2>&1 || export PATH="${PATH}:/home/ubuntu/.local/bin"
 mkdir -p "${OUT_DIR}"
 IFS=',' read -ra FILES <<< "${FILES_CSV}"
 

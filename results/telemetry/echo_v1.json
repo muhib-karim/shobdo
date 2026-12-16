@@ -1,0 +1,105 @@
+{
+  "family": "echo_v1",
+  "experiment_id": "EXP-ECHO-002e",
+  "revision": "v1.0",
+  "preset": "exp_echo_002_l4",
+  "mode": "eval_only",
+  "dry_run": false,
+  "gpu": "Tesla T4",
+  "commit": "HEAD",
+  "elapsed_s": 735.29,
+  "provenance": {
+    "verified": true,
+    "entries": [
+      {
+        "id": "SUST-CSE-Speech/SUBAK.KO",
+        "spdx": "CC-BY-4.0",
+        "kind": "dataset"
+      },
+      {
+        "id": "SPRINGLab/IndicTTS_Bengali",
+        "spdx": "CC-BY-4.0",
+        "kind": "dataset"
+      },
+      {
+        "id": "fsicoli/common_voice_17_0",
+        "spdx": "CC0-1.0",
+        "kind": "dataset"
+      },
+      {
+        "id": "bengaliAI/Ben-10",
+        "spdx": "CC0-1.0",
+        "kind": "dataset"
+      }
+    ],
+    "blocked_rejected": true
+  },
+  "leakage_violations": 0,
+  "scrub": {
+    "exact_dropped": 33,
+    "blocklist_dropped": 0,
+    "near_dup_dropped": 25
+  },
+  "train_speakers": 1284,
+  "test_disjoint_speakers": 64,
+  "trials": 768,
+  "params": 1933728,
+  "training": {
+    "steps": 15000,
+    "loss_start": 11.227,
+    "loss_end": 1.0036
+  },
+  "onnx_export": {
+    "onnx_file": "shobdo-echo-v1-int8.onnx",
+    "size_bytes": 2701604,
+    "size_mb": 2.7016,
+    "conv_integer_nodes": 0,
+    "matmul_nbits_nodes": 0,
+    "parity_max_err": 1.825392246246338e-07,
+    "min_cosine_similarity": 0.999501
+  },
+  "voice_timbre_audit": {
+    "status": "ok",
+    "bd_female_same_cos": 0.706062,
+    "bd_female_vs_male_cos": 0.236609
+  },
+  "metrics": {
+    "eer_pct": 1.04,
+    "eer_128d_pct": 1.04,
+    "eer_64d_pct": 0.78,
+    "auroc": 0.9991,
+    "min_dcf": 0.0417,
+    "best_threshold": 0.3615,
+    "diarization_threshold": 0.46,
+    "two_speaker_der_pct": 14.09
+  },
+  "echo_preset": {
+    "exp_id": "EXP-ECHO-002",
+    "preset": "exp_echo_002_l4",
+    "revision": "v1.0",
+    "steps": 15000,
+    "batch_size": 64,
+    "lr": 0.0018,
+    "min_lr": 3e-05,
+    "warmup_steps": 600,
+    "ema_decay": 0.998,
+    "subak_shards": 14,
+    "cv_cap": 16000,
+    "max_minutes": 45.0,
+    "description": "Echo v1.0 Scaled PK-Balanced Multi-Speaker ECAPA-TDNN-Lite (EXP-ECHO-002): channels=384, CommonVoice bn_train_0+other MP3 multi-speaker, SubCenter AAM + InfoNCE MRL"
+  },
+  "echo_v1_gates": {
+    "clean_room_provenance": true,
+    "zero_leakage": true,
+    "onnx_under_6_5mb": true,
+    "zero_conv_integer": true,
+    "zero_matmul_nbits": true,
+    "fp32_parity_le_1e4": true,
+    "int8_cos_ge_0_995": true,
+    "eer_under_8pct": true,
+    "auroc_ge_0_96": true,
+    "two_speaker_der_le_15pct": true,
+    "mrl_64d_eer_under_10pct": true,
+    "all_passed": true
+  }
+}

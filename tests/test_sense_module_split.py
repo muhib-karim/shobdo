@@ -38,7 +38,7 @@ def test_streaming_jsonl_sense_dataset_shards_deterministically():
         ds0 = list(StreamingJsonlSenseDataset(p, _FakeSP(), rank=0, world_size=2))
         ds1 = list(StreamingJsonlSenseDataset(p, _FakeSP(), rank=1, world_size=2))
         assert len(ds0) == 10 and len(ds1) == 10
-        assert ds0[0]["src_ids"] != ds1[0]["src_ids"]
+        assert list(ds0[0]["src_ids"]) != list(ds1[0]["src_ids"])
 
 
 def test_codeowners_and_telemetry_shard_dir_exist():

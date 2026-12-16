@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://github.com https://objects.githubusercontent.com https://release-assets.githubusercontent.com; worker-src 'self' blob:;" />
+  <title>Shobdo Offline Speech Cleaner, VAD &amp; Speaker Diarizer</title>
+  <link rel="stylesheet" href="../styles.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js" integrity="sha384-RPL/K8tc0JVaNWsunkEmCzLeieefvFX2UCRLKLmLVChCI6P+CTKhzqF7VIeCc3Zp" crossorigin="anonymous"></script>
+  <script type="module" src="../src/apps/speech_cleaner.js"></script>
+</head>
+<body class="page-workspace">
+  <header class="site-header"><div class="header-inner">
+    <a class="brand" href="../index.html"><span class="brand-bn" lang="bn">শব্দ</span><span class="brand-en">Speech Cleaner</span></a>
+    <nav class="nav-links" aria-label="Primary navigation">
+      <a class="nav-link" href="../index.html">Studio</a>
+      <a class="nav-link" href="../inside.html">Inside Lab</a>
+      <a class="nav-link" href="../benchmarks.html">Benchmarks</a>
+      <a class="nav-link" href="../docs.html">Docs</a>
+    </nav>
+  </div></header>
+  <main class="section-wrap">
+    <h1>Offline Speech Cleaner, VAD &amp; Speaker Diarizer</h1>
+    <p>Denoise noisy Bangla audio locally with Shobdo Clear v2.0 (1.39 MB CRM+ERB, +7.89 dB mean SI-SDR / -16.86 pp 0 dB Ear CER), trace speech, SNR &amp; accent with Pulse v1.0 (257 KB, 0.9542 AUROC), and diarize or verify speakers with Echo v1.0 (2.70 MB, 1.04% EER). Zero server uploads.</p>
+
+    <div class="frontier-card" style="margin-bottom:1rem;">
+      <div class="controls-row">
+        <div class="control-group">
+          <label class="field-label" for="sc-file-input">Primary WAV/Audio</label>
+          <input id="sc-file-input" type="file" accept="audio/*" aria-label="Upload noisy audio file" />
+          <button id="sc-mic-btn" class="link-action" type="button">Record Mic (3s)</button>
+        </div>
+        <div class="control-group">
+          <label class="field-label" for="sc-snr-select">SNR</label>
+          <select id="sc-snr-select" class="select-control" aria-label="Synthetic test SNR in dB">
+            <option value="-5">-5 dB (heavy babble)</option>
+            <option value="0">0 dB (street noise)</option>
+            <option value="5" selected>5 dB (cafe noise)</option>
+            <option value="10">10 dB (mild room)</option>
+          </select>
+          <button id="sc-synth-btn" class="link-action" type="button">Generate Noisy Test</button>
+          <button id="sc-sample-btn" class="link-action" type="button">Mix 2-Speaker Bangla Sample</button>
+        </div>
+      </div>
+      <div class="controls-row" style="margin-bottom:0;">
+        <div class="control-group">
+          <label class="field-label" for="sc-compare-input">Optional 2nd WAV (Verify)</label>
+          <input id="sc-compare-input" type="file" accept="audio/*" aria-label="Upload second audio file for speaker verification" />
+          <label class="field-label" for="sc-echo-dim">Echo MRL</label>
+          <select id="sc-echo-dim" class="select-control" aria-label="Echo speaker embedding dimension">
+            <option value="192" selected>192-d</option>
+            <option value="128">128-d</option>
+            <option value="64">64-d (0.78% EER)</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <button id="sc-run-btn" class="btn-primary" type="button">Clean, Trace VAD &amp; Diarize</button>
+          <button id="sc-verify-btn" class="link-action" type="button">Verify 2 Speakers</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="progress-track" id="sc-progress-wrap" hidden><div class="progress-fill emerald" id="sc-progress-fill"></div></div>
+    <div id="sc-status" class="status-line" role="status" aria-live="polite">Ready. Generate a noisy Bangla test clip, load the 2-speaker sample, or upload a WAV file.</div>
+
+    <div id="sc-kpis" class="ar-summary-grid" style="margin-top:1rem;"></div>
+
+    <div class="frontier-split" style="margin-top:0.75rem;">
+      <div class="frontier-card">
+        <div class="frontier-card-head"><h3>Noisy Input Waveform</h3><span class="sample-badge">Before Clear</span></div>
+        <canvas id="sc-noisy-canvas" class="wave-canvas" width="460" height="96" aria-label="Noisy input waveform"></canvas>
+        <div class="audio-controls"><audio id="sc-noisy-audio" controls></audio></div>
+      </div>
+      <div class="frontier-card">
+        <div class="frontier-card-head"><h3>Denoised Output Waveform</h3><span class="sample-badge">After Clear v1.0</span></div>
+        <canvas id="sc-clean-canvas" class="wave-canvas" width="460" height="96" aria-label="Denoised output waveform"></canvas>
+        <div class="audio-controls">
+          <audio id="sc-clean-audio" controls></audio>
+          <a id="sc-download-link" class="link-action" download="shobdo-clear-cleaned.wav" hidden>Download Denoised WAV</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="frontier-split" style="margin-top:1rem;">
+      <div class="frontier-card">
+        <div class="frontier-card-head"><h3>Pulse v1.0 VAD, SNR &amp; Accent Timeline</h3><span class="sample-badge">257 KB INT8</span></div>
+        <div id="sc-pulse-mount"><p class="status-line">Run pipeline above to inspect per-frame VAD probability, SNR, and accent probabilities.</p></div>
+      </div>
+      <div class="frontier-card">
+        <div class="frontier-card-head"><h3>Echo v1.0 Speaker Diarization &amp; Verify</h3><span class="sample-badge">2.70 MB INT8</span></div>
+        <div id="sc-echo-mount"><p class="status-line">Run pipeline above to segment speaker turns or verify two speakers.</p></div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

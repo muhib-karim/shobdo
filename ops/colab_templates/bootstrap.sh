@@ -2,16 +2,16 @@
 # Zero-idle-burn Colab GPU bootstrapper with unconditional trap teardown and GPU allowlist.
 set -euo pipefail
 
-SESSION_NAME="${1:?Usage: bootstrap.sh <session-name> <T4|L4|A100|CPU> <slot-config-json> <script.py> [args...]}"
-GPU_TIER="${2:?Missing GPU tier (T4|L4|A100|CPU)}"
+SESSION_NAME="${1:?Usage: bootstrap.sh <session-name> <T4|L4|G4|A100|H100|CPU> <slot-config-json> <script.py> [args...]}"
+GPU_TIER="${2:?Missing GPU tier (T4|L4|G4|A100|H100|CPU)}"
 SLOT_CFG="${3:?Missing slot config path}"
 SCRIPT_PATH="${4:?Missing Python script path}"
 shift 4
 
 case "${GPU_TIER}" in
-  T4|L4|A100|CPU) ;;
+  T4|L4|G4|A100|H100|CPU) ;;
   *)
-    echo "[shobdo-fleet] ERROR: Disallowed GPU tier '${GPU_TIER}'. Allowed: T4, L4, A100, CPU." >&2
+    echo "[shobdo-fleet] ERROR: Disallowed GPU tier '${GPU_TIER}'. Allowed: T4, L4, G4, A100, H100, CPU." >&2
     exit 2
     ;;
 esac
@@ -25,6 +25,7 @@ fi
 if [[ -z "${COLAB_HOME:-}" && ! -f "${HOME}/.local/share/python_keyring/keyring_pass.cfg" && -d "/home/ubuntu/.config/colab-cli" ]]; then
   export HOME="/home/ubuntu"
 fi
+command -v colab >/dev/null 2>&1 || export PATH="${PATH}:/home/ubuntu/.local/bin"
 
 mkdir -p "$(dirname "${SLOT_CFG}")"
 

@@ -53,7 +53,7 @@ def test_shared_js_xss_escaping_sha256_and_zero_ram_spike():
 def test_manifest_v2_schema_size_caps_and_exact_sha256_sync():
     mp = REPO_ROOT / "web" / "models" / "manifest.v2.json"
     assert mp.is_file(), "Missing web/models/manifest.v2.json"
-    assert mp.stat().st_size < 16_000, "manifest.v2.json unexpectedly large"
+    assert mp.stat().st_size < 36_000, "manifest.v2.json unexpectedly large"  # expanded to 10 families
     m = json.loads(mp.read_text(encoding="utf-8"))
     assert m["schema_version"] == 2
     assert "voice" in m["families"] and "sense" in m["families"]

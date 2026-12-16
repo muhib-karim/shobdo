@@ -1,0 +1,173 @@
+{
+  "family": "bridge_v1",
+  "experiment_id": "EXP-BRIDGE-003",
+  "revision": "v2.0",
+  "preset": "exp_bridge_003_frontier",
+  "mode": "live",
+  "dry_run": false,
+  "gpu": "Tesla T4",
+  "commit": "HEAD",
+  "elapsed_s": 2129.35,
+  "provenance": {
+    "verified": true,
+    "entries": [
+      {
+        "id": "SUST-CSE-Speech/SUBAK.KO",
+        "spdx": "CC-BY-4.0",
+        "kind": "dataset"
+      },
+      {
+        "id": "SPRINGLab/IndicTTS_Bengali",
+        "spdx": "CC-BY-4.0",
+        "kind": "dataset"
+      },
+      {
+        "id": "google-fonts/bengali-ofl-12",
+        "spdx": "OFL-1.1",
+        "kind": "font"
+      }
+    ],
+    "blocked_rejected": true
+  },
+  "leakage_violations": 0,
+  "scrub": {
+    "exact_dropped": 188,
+    "blocklist_dropped": 0,
+    "near_dup_dropped": 170
+  },
+  "train_triples": 28108,
+  "test_triples": 299,
+  "params": {
+    "audio": 745152,
+    "vision": 692976,
+    "text": 1216672
+  },
+  "training": {
+    "steps": 14918,
+    "loss_start": 3.7069,
+    "loss_end": 0.4938
+  },
+  "onnx_export": {
+    "total_bytes": 6282085,
+    "total_mb": 6.2821,
+    "towers": {
+      "audio": {
+        "ok": true,
+        "size_bytes": 1804992,
+        "size_mb": 1.805,
+        "conv_integer_nodes": 0,
+        "matmul_nbits_nodes": 0,
+        "matmul_integer_nodes": 11,
+        "dynamic_quantize_nodes": 11,
+        "total_nodes": 224,
+        "tower": "audio",
+        "onnx_file": "shobdo-bridge-audio-v1-int8.onnx",
+        "params": 745152,
+        "parity_max_err": 1.7881393432617188e-07,
+        "min_cosine_similarity": 0.999933
+      },
+      "vision": {
+        "ok": true,
+        "size_bytes": 1812413,
+        "size_mb": 1.8124,
+        "conv_integer_nodes": 0,
+        "matmul_nbits_nodes": 0,
+        "matmul_integer_nodes": 6,
+        "dynamic_quantize_nodes": 6,
+        "total_nodes": 219,
+        "tower": "vision",
+        "onnx_file": "shobdo-bridge-vision-v1-int8.onnx",
+        "params": 692976,
+        "parity_max_err": 2.086162567138672e-07,
+        "min_cosine_similarity": 0.99997
+      },
+      "text": {
+        "ok": true,
+        "size_bytes": 2664680,
+        "size_mb": 2.6647,
+        "conv_integer_nodes": 0,
+        "matmul_nbits_nodes": 0,
+        "matmul_integer_nodes": 12,
+        "dynamic_quantize_nodes": 12,
+        "total_nodes": 262,
+        "tower": "text",
+        "onnx_file": "shobdo-bridge-text-v1-int8.onnx",
+        "params": 1216672,
+        "parity_max_err": 7.450580596923828e-08,
+        "min_cosine_similarity": 0.999922
+      }
+    }
+  },
+  "retrieval": {
+    "audio_to_image": {
+      "n": 299,
+      "recall_at_1": 0.7692,
+      "recall_at_5": 0.9298,
+      "recall_at_10": 0.9565,
+      "mrr_at_10": 0.8401
+    },
+    "audio_to_image_64d": {
+      "n": 299,
+      "recall_at_1": 0.7692,
+      "recall_at_5": 0.9231,
+      "recall_at_10": 0.9565,
+      "mrr_at_10": 0.8379
+    },
+    "audio_to_image_binary384": {
+      "n": 299,
+      "recall_at_1": 0.6522,
+      "recall_at_5": 0.893,
+      "recall_at_10": 0.9398,
+      "mrr_at_10": 0.7555
+    },
+    "audio_to_text": {
+      "n": 299,
+      "recall_at_1": 0.8997,
+      "recall_at_5": 0.9766,
+      "recall_at_10": 0.9866,
+      "mrr_at_10": 0.933
+    },
+    "text_to_image": {
+      "n": 299,
+      "recall_at_1": 0.99,
+      "recall_at_5": 0.9967,
+      "recall_at_10": 1.0,
+      "mrr_at_10": 0.9939
+    }
+  },
+  "platonic_alignment": {
+    "cka_audio_text": 0.5847,
+    "cka_vision_text": 0.7242,
+    "cka_audio_vision": 0.54,
+    "mean_cross_modal_cka": 0.6163
+  },
+  "bridge_preset": {
+    "exp_id": "EXP-BRIDGE-003",
+    "preset": "exp_bridge_003_frontier",
+    "revision": "v2.0",
+    "steps": 16000,
+    "batch_size": 96,
+    "lr": 0.0012,
+    "min_lr": 3e-05,
+    "warmup_steps": 450,
+    "ema_decay": 0.998,
+    "subak_shards": 20,
+    "train_cap": 30000,
+    "max_minutes": 45.0,
+    "av_loss_weight": 1.5,
+    "vt_loss_weight": 1.5,
+    "description": "Bridge v2.0 Frontier (EXP-BRIDGE-003): pre-rendered uint8 HarfBuzz cache + 2-phase font curriculum + CUDA AMP + 1.5x Vision<->Text & Audio<->Vision weighting, <10 MB INT8"
+  },
+  "bridge_v1_gates": {
+    "clean_room_provenance": true,
+    "zero_leakage": true,
+    "combined_under_15mb": true,
+    "zero_conv_integer": true,
+    "zero_matmul_nbits": true,
+    "all_fp32_parity_le_1e4": true,
+    "all_int8_cos_ge_0_995": true,
+    "zero_shot_audio_to_image_above_chance": true,
+    "platonic_cka_aligned": true,
+    "all_passed": true
+  }
+}

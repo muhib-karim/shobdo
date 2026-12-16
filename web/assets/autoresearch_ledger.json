@@ -1,67 +1,251 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 26,
+  "total_experiments": 54,
   "status_counts": {
-    "KEEP": 12,
+    "KEEP": 29,
     "BASELINE": 2,
-    "DISCARD": 12,
+    "DISCARD": 23,
     "CRASH": 0
   },
   "tracks": {
-    "ear": {
-      "track": "ear",
-      "total": 8,
+    "bridge": {
+      "track": "bridge",
+      "total": 3,
       "counts": {
-        "KEEP": 5,
-        "BASELINE": 0,
-        "DISCARD": 3,
-        "CRASH": 0
-      },
-      "best": {
-        "exp_id": "EXP-EAR-009",
-        "track": "ear",
-        "commit": "ba41c13",
-        "gpu": "Colab CPU",
-        "budget_s": 1259.7,
-        "primary_metric": "subakko_stream_int8_cer_pct",
-        "primary_val": 6.4,
-        "secondary_summary": "subak_wer=16.95%(p=0.001);indictts_cer=6.22%(p=0.001);indictts_wer=34.09%(p=0.016);fleurs_cer=30.73%;fleurs_wer=61.35%(p=0.003);lm_kb=889.2;rescore_ms=0.28-0.51",
-        "onnx_mb": 24.22,
-        "status": "KEEP",
-        "description": "Ear v1.4 + 889.2KB Modified Kneser-Ney 3-gram LM (shobdo-ear-kn3-lm.json.gz, 207,071 clean-room Bangla sentences from BanglaPRCorpus+BanglaGEC+SUBAK.KO+IndicTTS, 0 leakage after scrubbing 15,130 exact + 11,287 MinHash near-dups, lw=0.20 wb=0.15): strictly improved BOTH CER and WER across all 3 held-out splits at <0.51ms/utt: SUBAK.KO 6.67%->6.40% CER / 18.31%->16.95% WER (-1.36pp, p=0.001), IndicTTS 6.79%->6.22% CER (-0.57pp, p=0.001) / 35.36%->34.09% WER (p=0.016), and zero-shot FLEURS-bn 30.83%->30.73% CER / 62.28%->61.35% WER (-0.93pp, p=0.003)"
-      }
-    },
-    "read": {
-      "track": "read",
-      "total": 5,
-      "counts": {
-        "KEEP": 4,
+        "KEEP": 2,
         "BASELINE": 0,
         "DISCARD": 1,
         "CRASH": 0
       },
       "best": {
-        "exp_id": "EXP-READ-005",
-        "track": "read",
-        "commit": "a544cf0",
-        "gpu": "NVIDIA L4",
-        "budget_s": 4492.8,
-        "primary_metric": "printed_int8_cer_pct",
-        "primary_val": 1.87,
-        "secondary_summary": "ui_cer=1.57%(exact=75.33%);syntest_cer=3.47%(exact=82.50%);bn_htrd_int8=16.02%(-3.87pp_vs_tess_60.48%);wild_cam=3.96%(-3.37pp_vs_tess_21.69%,exact=52.0%);int8_delta=0.00%;page_ms=131.10",
-        "onnx_mb": 6.19,
+        "exp_id": "EXP-BRIDGE-001",
+        "track": "bridge",
+        "commit": "5989944",
+        "gpu": "Tesla T4",
+        "budget_s": 2142.7,
+        "primary_metric": "a2i_mrr_at_10",
+        "primary_val": 0.2213,
+        "secondary_summary": "t2i_r1=85.28%(mrr=0.9059);a2t_r10=86.29%(mrr=0.6221);a2i_r10=48.49%;a2i_64d_mrr=0.2153;cka_vt=0.7846;mean_cka=0.4803;triples=13317;gates=10/10;leak=0",
+        "onnx_mb": 6.28,
         "status": "KEEP",
-        "description": "Read v2.2 NVIDIA L4 Conjunct Frontier (6.19MB, 0 SGM, 0 ConvInteger, 22k-step 3-stage curriculum + Bengali U+09CD 2x conjunct oversampling 3414->6178 HTRD lines + enhanced Wild-Document JPEG/perspective aug + Tail SWA k=6): shattered all 5 OCR benchmarks simultaneously with 0.00pp INT8 drift on Printed (1.87% vs 2.02%) and SynTest (3.47% vs 4.14%), UI 1.57% (vs 1.75%), Wild Camera 3.96% (-3.37pp / -46% rel vs 7.33%, -17.73pp vs Tesseract 21.69%), and real handwritten BN-HTRd 16.02% (-3.87pp vs 19.89%, -44.46pp vs Tesseract 60.48%) at 131.10ms/10-line page (-23.5ms)"
+        "description": "Shobdo Bridge v1.0 Modality #10 (3-tower Audio+Vision+Text 384-d MRL+Binary Platonic encoders, 2.65M params, 6.28 MB INT8 across 3 shards, 0 ConvInteger, 13,317 de-leaked triples, 0 leakage, 10/10 gates PASS): zero-shot Audio->Image MRR@10 0.2213 (48.49% R@10, 0.2153 64-d MRL), Audio->Text 86.29% R@10, Text->Image 85.28% R@1, Vision-Text CKA 0.7846"
+      }
+    },
+    "clear": {
+      "track": "clear",
+      "total": 3,
+      "counts": {
+        "KEEP": 2,
+        "BASELINE": 0,
+        "DISCARD": 1,
+        "CRASH": 0
+      },
+      "best": {
+        "exp_id": "EXP-CLEAR-002",
+        "track": "clear",
+        "commit": "ddbaa29",
+        "gpu": "Tesla T4",
+        "budget_s": 2969.6,
+        "primary_metric": "mean_si_sdr_gain_db",
+        "primary_val": 7.89,
+        "secondary_summary": "ear_0db=-16.86pp(71.05%_vs_87.91%);-5dB=+10.05dB(-10.27pp);+5dB=+8.52dB(-12.02pp);+10dB=+7.17dB(-6.00pp);+20dB=+4.14dB;rtf=0.0753(13.3x);parity=3.58e-7;steps=9899;leak=0;gates=9/9",
+        "onnx_mb": 1.39,
+        "status": "KEEP",
+        "description": "Shobdo Clear v2.0 (Modality #8, Perceptual 80-bin HTK Log-Mel L1 weight=0.25 + SI-SDR CRM-ERB, 728k params, 1.39 MB INT8, 0 ConvInteger, 3.58e-07 parity, 13.3x 1T RT, 0 leakage, 9/9 gates PASS): lifted noisy Ear ASR 0 dB CER reduction from 10.68 pp to 16.86 pp (+6.18 pp, 87.91%->71.05%) and improved -5/+5/+10 dB ASR gains at +7.89 dB mean SI-SDR"
+      }
+    },
+    "distill": {
+      "track": "distill",
+      "total": 1,
+      "counts": {
+        "KEEP": 1,
+        "BASELINE": 0,
+        "DISCARD": 0,
+        "CRASH": 0
+      },
+      "best": {
+        "exp_id": "EXP-DISTILL-001",
+        "track": "distill",
+        "commit": "8992883",
+        "gpu": "Tesla T4",
+        "budget_s": 1357.7,
+        "primary_metric": "bn_en_parallel_clean",
+        "primary_val": 25366.0,
+        "secondary_summary": "opus_mt_bn_en=23517;vashantor=1849;dialect_reg=10000;guard=8000;leak=0;provenance=verified",
+        "onnx_mb": 0.0,
+        "status": "KEEP",
+        "description": "Clean-room Apache-2.0 multi-teacher distillation factory (EXP-DISTILL-001): 25,366 bn<->en parallel pairs (23,517 Helsinki-NLP/opus-mt-bn-en + 1,849 Vashantor), 10,000 dialect/register rows (incl. 4-bit Qwen/Qwen3-8B), and 8,000 Guard rows; 0 leakage"
+      }
+    },
+    "ear": {
+      "track": "ear",
+      "total": 11,
+      "counts": {
+        "KEEP": 6,
+        "BASELINE": 0,
+        "DISCARD": 5,
+        "CRASH": 0
+      },
+      "best": {
+        "exp_id": "EXP-EAR-011",
+        "track": "ear",
+        "commit": "9e22543",
+        "gpu": "ARM64 CPU",
+        "budget_s": 2144.4,
+        "primary_metric": "subakko_stream_int8_cer_pct",
+        "primary_val": 6.38,
+        "secondary_summary": "opt_subak=6.35%/16.85%;subak_wer=16.90%(p=0.001);indictts_cer=6.19%(p=0.001);indictts_wer=33.92%(p=0.004);fleurs_cer=30.63%(p=0.049);fleurs_wer=60.95%(p=0.001);lm_kb=1290.9;rescore_ms=0.45-0.76",
+        "onnx_mb": 24.63,
+        "status": "KEEP",
+        "description": "Ear v1.4 + 1,290.9KB (1.32MB) scaled Modified Kneser-Ney 3-gram LM v2 (shobdo-ear-kn3-lm.json.gz, 556,278 clean-room Bangla sentences from BanglaPRCorpus+BanglaGEC+SUBAK.KO+IndicTTS+BanglaTLit+Vashantor+60k Sangraha CC-BY-4.0, 50,001 uni / 80,000 bi / 45,500 tri / 11,218 char-4g, 0 leakage after scrubbing 17,649 exact + 11,299 MinHash near-dups, lw=0.20 wb=0.15 cw=0.0): beat EXP-EAR-009 on ALL 6 CER/WER metrics across all 3 held-out splits at <0.76ms/utt: SUBAK.KO 6.40%->6.38% CER (6.35% opt) / 16.95%->16.90% WER (p=0.001), IndicTTS 6.22%->6.19% CER (p=0.001) / 34.09%->33.92% WER (p=0.004), and zero-shot FLEURS-bn 30.73%->30.63% CER (p=0.049) / 61.35%->60.95% WER (-1.58pp, p=0.001)"
+      }
+    },
+    "echo": {
+      "track": "echo",
+      "total": 3,
+      "counts": {
+        "KEEP": 1,
+        "BASELINE": 0,
+        "DISCARD": 2,
+        "CRASH": 0
+      },
+      "best": {
+        "exp_id": "EXP-ECHO-002e",
+        "track": "echo",
+        "commit": "5989944",
+        "gpu": "Tesla T4",
+        "budget_s": 735.3,
+        "primary_metric": "eer_pct",
+        "primary_val": 1.04,
+        "secondary_summary": "eer64=0.78%;eer128=1.04%;auroc=0.9991;min_dcf=0.0417;der=14.09%;spk_tr=1284;spk_te=64;trials=768;parity=1.83e-7;int8_cos=0.9995;leak=0;gates=12/12",
+        "onnx_mb": 2.7,
+        "status": "KEEP",
+        "description": "Shobdo Echo v1.0 Modality #9 (ECAPA-TDNN-Lite 384ch, 1.93M params, 2.70 MB INT8, 0 ConvInteger, 0 leakage, 12/12 gates PASS): fixed SUBAK human-ID regex + anti-chaining relative-dispersion spherical K-means, cutting EER to 1.04% (0.78% 64-d MRL), AUROC 0.9991, and 2-speaker DER to 14.09%"
+      }
+    },
+    "embed": {
+      "track": "embed",
+      "total": 4,
+      "counts": {
+        "KEEP": 2,
+        "BASELINE": 0,
+        "DISCARD": 2,
+        "CRASH": 0
+      },
+      "best": {
+        "exp_id": "EXP-EMBED-001",
+        "track": "embed",
+        "commit": "7fba4cc",
+        "gpu": "Tesla T4",
+        "budget_s": 3218.5,
+        "primary_metric": "mrr_at_10_384d",
+        "primary_val": 0.7971,
+        "secondary_summary": "r1=73.67%;r10=92.33%;ndcg10=0.8275;mrl64=0.7973(p=0.899);bin_mrr10=0.7825;banglish_mrr10=0.9615(vs_e5_0.7349);dialect_r10=99.2%;vs_minilm=+0.5394(p=0.001);cos_int8=0.999972;pairs=147160;leak=0",
+        "onnx_mb": 10.81,
+        "status": "KEEP",
+        "description": "Shobdo Embed v1.0 Modality #6 (<15 MB INT8 MRL 64/128/256/384-d + 1-bit Binary biometric/RAG retriever, 7.15M params, 0 ConvInteger, 8.94e-08 parity, 147,160 de-leaked pairs across 6 permissive corpora, 14/14 gates PASS): 0.7971 overall MRR@10 (92.33% R@10), crushes 470MB MiniLM-L12-v2 (+0.5394, p=0.000999) and beats e5-small on Banglish (0.9615 vs 0.7349 MRR@10) with lossless 64-d MRL truncation (0.7973)"
+      }
+    },
+    "guard": {
+      "track": "guard",
+      "total": 2,
+      "counts": {
+        "KEEP": 2,
+        "BASELINE": 0,
+        "DISCARD": 0,
+        "CRASH": 0
+      },
+      "best": {
+        "exp_id": "EXP-GUARD-002",
+        "track": "guard",
+        "commit": "7fba4cc",
+        "gpu": "Tesla T4",
+        "budget_s": 2138.5,
+        "primary_metric": "intent_accuracy",
+        "primary_val": 0.8533,
+        "secondary_summary": "safety_f1=1.0000;inj_auroc=1.0000;pii_f1=1.0000(p=1.0,r=1.0);adv_stress=240/240(100%);benign_fpr=0.0000;cpu_1t_ms=10.6883;parity=2.38e-5;train=78481;eval=600;steps=6511;leak=0;gates=13/13",
+        "onnx_mb": 6.21,
+        "status": "KEEP",
+        "description": "Shobdo Guard v2.0 Frontier (<8 MB INT8 6-layer Conformer-Transformer 3.91M params, 6.21 MB / 6,213,368 B, 0 ConvInteger, 0 MatMulNBits, 2.38e-05 parity, 78,481 de-leaked train rows, 0 leakage, 13/13 gates PASS): lifted PII span F1 0.9870->1.0000, held-out 6-vertical intent acc 80.83%->85.33% (+4.50pp), 240/240 (100.0%) adversarial stress block rate, 1.0000 safety F1, 1.0000 injection AUROC, and 0.0000 benign FPR"
+      }
+    },
+    "pulse": {
+      "track": "pulse",
+      "total": 2,
+      "counts": {
+        "KEEP": 1,
+        "BASELINE": 0,
+        "DISCARD": 1,
+        "CRASH": 0
+      },
+      "best": {
+        "exp_id": "EXP-VAD-001",
+        "track": "pulse",
+        "commit": "984ab86",
+        "gpu": "Tesla T4",
+        "budget_s": 2694.5,
+        "primary_metric": "vad_auroc",
+        "primary_val": 0.95,
+        "secondary_summary": "10dB_AUROC=0.9769;0dB_AUROC=0.9362;-5dB_AUROC=0.8953;F1=0.8922;SNR_MAE=1.66dB;1T=0.529ms/f",
+        "onnx_mb": 0.26,
+        "status": "KEEP",
+        "description": "Shobdo Pulse v1.0 Modality #5 (<500KB INT8 streaming Bangla VAD/endpointer/accent/SNR, 256.59 KB, 171,881 params, 0 ConvInteger, 0 MatMulNBits, 5.72e-06 streaming parity, 37.8x RT 1T CPU, 350,430 held-out frames across 5 SNRs, 0 leakage)"
+      }
+    },
+    "rank": {
+      "track": "rank",
+      "total": 1,
+      "counts": {
+        "KEEP": 1,
+        "BASELINE": 0,
+        "DISCARD": 0,
+        "CRASH": 0
+      },
+      "best": {
+        "exp_id": "EXP-RANK-001",
+        "track": "rank",
+        "commit": "HEAD",
+        "gpu": "Tesla T4",
+        "budget_s": 2860.4,
+        "primary_metric": "stage2_rank_mrr10",
+        "primary_val": 0.6659,
+        "secondary_summary": "dialect=0.8209(r10=99.2%);banglish=0.8124(r10=100.0%);bn_en=0.2764(r10=73.2%);s1_mrr10=0.7971;s2_r1=54.33%;s2_r10=92.33%;ms_pair_1t=22.13;parity=1.91e-6;cos_cls=0.999998;pairs=116930;steps=5577;leak=0;gates=11/11",
+        "onnx_mb": 4.96,
+        "status": "KEEP",
+        "description": "Shobdo Rank v1.0 Modality #12 (<6 MB MatMul-INT8 4-layer Cross-Encoder reranker, 3,205,889 params, 4.96 MB / 4,962,724 B, 0 ConvInteger, 0 MatMulNBits, 1.91e-06 parity, 0.999998 cls cos, 116,930 de-leaked pairs + 40k GPU hard negatives, 0 leakage, 11/11 gates PASS): 0.8209 cross-dialect & 0.8124 Banglish MRR@10 at 5,577/14,000 T4 steps (0.6659 overall vs 0.7971 Stage-1 bi-encoder pool)"
+      }
+    },
+    "read": {
+      "track": "read",
+      "total": 7,
+      "counts": {
+        "KEEP": 5,
+        "BASELINE": 0,
+        "DISCARD": 2,
+        "CRASH": 0
+      },
+      "best": {
+        "exp_id": "EXP-READ-006",
+        "track": "read",
+        "commit": "f9d5d5e",
+        "gpu": "Tesla T4",
+        "budget_s": 9433.3,
+        "primary_metric": "printed_int8_cer_pct",
+        "primary_val": 1.81,
+        "secondary_summary": "ui_cer=1.58%;syntest_cer=2.10%;bn_htrd_int8=6.86%;wild_cam=3.23%;page_ms=162.77",
+        "onnx_mb": 7.01,
+        "status": "KEEP",
+        "description": "Read v2.3 H100/A100 Frontier (EXP-READ-006): 3-GlobalBlock SVTR-LCNet (~7.01MB <= 8.5MB, 0 SGM, 0 ConvInteger) + max_w=640 (T=160) + dropout=0.10 + SGM label_smoothing=0.05 + Full CC-BY-4.0 Mendeley BN-HTRd GT-boxed lines (0 leakage vs 75 Reza2kn pages) + uncapped syn_train=27007 + scrubbed BanglaPR/BanglaGEC prose + handwriting elastic/ink/cutout aug + >=8px right margin + parallel PIL prefetch + view-consistency CTC KL (0.05) + 34k 3-stage curriculum (14k/12k/8k, bs=64, bf16, EMA 0.997, Tail SWA k=8)"
       }
     },
     "sense": {
       "track": "sense",
-      "total": 6,
+      "total": 8,
       "counts": {
-        "KEEP": 1,
+        "KEEP": 2,
         "BASELINE": 1,
-        "DISCARD": 4,
+        "DISCARD": 5,
         "CRASH": 0
       },
       "best": {
@@ -78,27 +262,50 @@
         "description": "Shobdo Sense v0.3 4-mode looped INT8 baseline"
       }
     },
+    "vibe": {
+      "track": "vibe",
+      "total": 1,
+      "counts": {
+        "KEEP": 1,
+        "BASELINE": 0,
+        "DISCARD": 0,
+        "CRASH": 0
+      },
+      "best": {
+        "exp_id": "EXP-VIBE-001",
+        "track": "vibe",
+        "commit": "HEAD",
+        "gpu": "NVIDIA L4",
+        "budget_s": 463.8,
+        "primary_metric": "sentiment_macro_f1",
+        "primary_val": 0.7105,
+        "secondary_summary": "bsm_f1=0.7293(n=240,p=0.001);reg_acc=82.29%;emo_f1=0.7451;urg_auc=0.8588;1T_ms=9.87;parity=2.86e-6;train=32510;steps=9000;leak=0;gates=11/11",
+        "onnx_mb": 2.99,
+        "status": "KEEP",
+        "description": "Shobdo Vibe v1.0 Modality #11 (<4 MB Selective-INT8 4-head BN/Banglish/EN affect+register+urgency Transformer, 1,781,392 params, 2.99 MB / 2,991,181 B, 0 ConvInteger, 0 MatMulNBits, 2.86e-06 parity, 32,510 de-leaked rows across BnSentMix/Vashantor/BanglaTLit/Sangraha/Distill, 0 leakage, 11/11 gates PASS): BnSentMix held-out F1=0.7293 (72.92% acc, +23.33pp vs lexical p=0.001), overall Sentiment F1=0.7105, 7-Emo F1=0.7451, 4-Reg Acc=82.29%, Urgency AUROC=0.8588"
+      }
+    },
     "voice": {
       "track": "voice",
-      "total": 7,
+      "total": 8,
       "counts": {
-        "KEEP": 2,
+        "KEEP": 3,
         "BASELINE": 1,
         "DISCARD": 4,
         "CRASH": 0
       },
       "best": {
-        "exp_id": "EXP-VOICE-001b",
+        "exp_id": "EXP-VOICE-006",
         "track": "voice",
-        "commit": "99bc5e9",
+        "commit": "0581a48",
         "gpu": "Tesla T4",
-        "budget_s": 876.7,
+        "budget_s": 15617.4,
         "primary_metric": "bangla_asr_per_pct",
-        "primary_val": 5.0,
-        "secondary_summary": "pro_bd=4.92%;pro_in=5.13%;lite_overall=6.02%;lite_bd=6.12%;human_ref=10.54%(bd=12.84%);lite_42x_rt;pro_28x_rt",
-        "onnx_mb": 9.95,
+        "primary_val": 4.45,
+        "secondary_summary": "pro_fp32_n160=4.61%(in=4.99%,bd=4.37%);lite_int8_m80=4.52%(fp32=4.59%,d=-0.07pp);lite_fp32_n160=5.43%(bd=5.61%);pro_d=-0.02pp;lite_50.2x_8.82MB;pro_33.5x_9.48MB;mcd13=28.22/28.46dB;f0=0.715/0.738st;gates=10/10;utf8_repl=0;leak=0",
+        "onnx_mb": 9.48,
         "status": "KEEP",
-        "description": "Untruncated (max_new_tokens=440, N=160) Dual-ASR audit of trained Voice v2.0 Safe-INT8 models confirms Pro-A (5.00% PER, bd_female 3.17%) and Lite (6.02% PER) beat human studio speech (10.54%) across all 4 bn-IN & bn-BD voices"
+        "description": "Voice v2.1 Pure-Speaker SWA GAN (SUBAK d9/d1 + IndicTTS, 17.81h, 0 leakage, 108/67 FP32 DSP/FiLM/Prosody nodes protected, 0 ConvInteger, 10/10 v21_gates PASS): beat EXP-VOICE-001b frontier on size, speed & PER across BOTH models -- Pro-A SF+ shrunk 9.95->9.48MB, sped up 28.4x->33.5x RT, cut Matched80 Safe-INT8 PER to 4.45% (-0.02pp vs FP32 4.47%) & N=160 FP32 PER to 4.61% (bd=4.37%); Lite shrunk 9.13->8.82MB, sped up 42.0x->50.2x RT, cut Matched80 Safe-INT8 PER to 4.52% (-0.07pp vs FP32 4.59%) & N=160 FP32 to 5.43% while halving F0 error (1.45->0.72st) and cutting MCD-13 by -3dB (28.22/28.46dB)"
       }
     }
   },
@@ -440,6 +647,370 @@
       "onnx_mb": 48.13,
       "status": "DISCARD",
       "description": "NVIDIA L4 bf16 aggressive 215m 10-mode frontier (10,918 Stage-1 stage1_rdrop=0.0 + 3,828 Stage-2 Vashantor-dominant polish with 3,000 real Ear v1.4 <fix> pairs, final loss 1.1678, 0 leakage): set new all-time records in Loop-2 5-region dialect ID (88.0% vs 86.0%/87.12%, independently validating Two-Phase Crystallize-Then-Canonicalize 87.6->88.0->86.8->86.0%) and BanglaTLit INT8 (11.73% CER, 75.74 chrF++), with Pure-INT8 improving all 4 audited splits (-0.02 to -2.01pp), but Vashantor primary CER (20.93% greedy / 19.90% Beam-4) trailed 18.17% frontier; preserve EXP-SENSE-001 frontier"
+    },
+    {
+      "exp_id": "EXP-EAR-011",
+      "track": "ear",
+      "commit": "9e22543",
+      "gpu": "ARM64 CPU",
+      "budget_s": 2144.4,
+      "primary_metric": "subakko_stream_int8_cer_pct",
+      "primary_val": 6.38,
+      "secondary_summary": "opt_subak=6.35%/16.85%;subak_wer=16.90%(p=0.001);indictts_cer=6.19%(p=0.001);indictts_wer=33.92%(p=0.004);fleurs_cer=30.63%(p=0.049);fleurs_wer=60.95%(p=0.001);lm_kb=1290.9;rescore_ms=0.45-0.76",
+      "onnx_mb": 24.63,
+      "status": "KEEP",
+      "description": "Ear v1.4 + 1,290.9KB (1.32MB) scaled Modified Kneser-Ney 3-gram LM v2 (shobdo-ear-kn3-lm.json.gz, 556,278 clean-room Bangla sentences from BanglaPRCorpus+BanglaGEC+SUBAK.KO+IndicTTS+BanglaTLit+Vashantor+60k Sangraha CC-BY-4.0, 50,001 uni / 80,000 bi / 45,500 tri / 11,218 char-4g, 0 leakage after scrubbing 17,649 exact + 11,299 MinHash near-dups, lw=0.20 wb=0.15 cw=0.0): beat EXP-EAR-009 on ALL 6 CER/WER metrics across all 3 held-out splits at <0.76ms/utt: SUBAK.KO 6.40%->6.38% CER (6.35% opt) / 16.95%->16.90% WER (p=0.001), IndicTTS 6.22%->6.19% CER (p=0.001) / 34.09%->33.92% WER (p=0.004), and zero-shot FLEURS-bn 30.73%->30.63% CER (p=0.049) / 61.35%->60.95% WER (-1.58pp, p=0.001)"
+    },
+    {
+      "exp_id": "EXP-READ-006",
+      "track": "read",
+      "commit": "f9d5d5e",
+      "gpu": "Tesla T4",
+      "budget_s": 9433.3,
+      "primary_metric": "printed_int8_cer_pct",
+      "primary_val": 1.81,
+      "secondary_summary": "ui_cer=1.58%;syntest_cer=2.10%;bn_htrd_int8=6.86%;wild_cam=3.23%;page_ms=162.77",
+      "onnx_mb": 7.01,
+      "status": "KEEP",
+      "description": "Read v2.3 H100/A100 Frontier (EXP-READ-006): 3-GlobalBlock SVTR-LCNet (~7.01MB <= 8.5MB, 0 SGM, 0 ConvInteger) + max_w=640 (T=160) + dropout=0.10 + SGM label_smoothing=0.05 + Full CC-BY-4.0 Mendeley BN-HTRd GT-boxed lines (0 leakage vs 75 Reza2kn pages) + uncapped syn_train=27007 + scrubbed BanglaPR/BanglaGEC prose + handwriting elastic/ink/cutout aug + >=8px right margin + parallel PIL prefetch + view-consistency CTC KL (0.05) + 34k 3-stage curriculum (14k/12k/8k, bs=64, bf16, EMA 0.997, Tail SWA k=8)"
+    },
+    {
+      "exp_id": "EXP-VAD-001",
+      "track": "pulse",
+      "commit": "984ab86",
+      "gpu": "Tesla T4",
+      "budget_s": 2694.5,
+      "primary_metric": "vad_auroc",
+      "primary_val": 0.95,
+      "secondary_summary": "10dB_AUROC=0.9769;0dB_AUROC=0.9362;-5dB_AUROC=0.8953;F1=0.8922;SNR_MAE=1.66dB;1T=0.529ms/f",
+      "onnx_mb": 0.26,
+      "status": "KEEP",
+      "description": "Shobdo Pulse v1.0 Modality #5 (<500KB INT8 streaming Bangla VAD/endpointer/accent/SNR, 256.59 KB, 171,881 params, 0 ConvInteger, 0 MatMulNBits, 5.72e-06 streaming parity, 37.8x RT 1T CPU, 350,430 held-out frames across 5 SNRs, 0 leakage)"
+    },
+    {
+      "exp_id": "EXP-SENSE-008",
+      "track": "sense",
+      "commit": "0581a48",
+      "gpu": "Tesla T4",
+      "budget_s": 17356.6,
+      "primary_metric": "vashantor_cer_pct",
+      "primary_val": 17.78,
+      "secondary_summary": "beam4=17.47%(reg=88.0%);reg_acc=86.1%;loop2=86.64%;banglatlit=14.60%(b4=13.41%);aksharantar=21.97%;code_mix=13.14%(en_pres=78.73%);fix=5.44%;punct=2.06%;g2p=28.04%;roman=23.48%;register=9.88%(bleu=69.6);92.4tok/s;leak=0",
+      "onnx_mb": 48.15,
+      "status": "KEEP",
+      "description": "Sense v2.3 Mechanistic-Arch (45.26M params, 48.15MB Pure-INT8, 0 ConvInteger, 92.4 tok/s, Flash SDPA + Attention-Pooled Loop-2 Region Head + Loop-2->3/4 Conditioning + Learned Loop Gate, Full R-Drop 0.30->0.35 + Tail SWA k=5 + Val Guard): shattered EXP-SENSE-001 on Vashantor CER (18.17%->17.78% greedy / 17.47% Beam-4), Region ID (86.0%->86.1% greedy / 88.0% Beam-4), Loop-2 head (85.73%->86.64%), Vashantor BL (20.06%->19.00%), BanglaTLit (16.41%->14.60%), Aksharantar (33.24%->21.97%), Code-Mix (17.09%->13.14%, EN 78.73%), ASR-Fix (5.52%->5.44%), Punct (2.32%->2.06%), G2P (117.89%->28.04%), Roman (70.99%->23.48%), and Register (64.29%->9.88%)"
+    },
+    {
+      "exp_id": "EXP-VOICE-006",
+      "track": "voice",
+      "commit": "0581a48",
+      "gpu": "Tesla T4",
+      "budget_s": 15617.4,
+      "primary_metric": "bangla_asr_per_pct",
+      "primary_val": 4.45,
+      "secondary_summary": "pro_fp32_n160=4.61%(in=4.99%,bd=4.37%);lite_int8_m80=4.52%(fp32=4.59%,d=-0.07pp);lite_fp32_n160=5.43%(bd=5.61%);pro_d=-0.02pp;lite_50.2x_8.82MB;pro_33.5x_9.48MB;mcd13=28.22/28.46dB;f0=0.715/0.738st;gates=10/10;utf8_repl=0;leak=0",
+      "onnx_mb": 9.48,
+      "status": "KEEP",
+      "description": "Voice v2.1 Pure-Speaker SWA GAN (SUBAK d9/d1 + IndicTTS, 17.81h, 0 leakage, 108/67 FP32 DSP/FiLM/Prosody nodes protected, 0 ConvInteger, 10/10 v21_gates PASS): beat EXP-VOICE-001b frontier on size, speed & PER across BOTH models -- Pro-A SF+ shrunk 9.95->9.48MB, sped up 28.4x->33.5x RT, cut Matched80 Safe-INT8 PER to 4.45% (-0.02pp vs FP32 4.47%) & N=160 FP32 PER to 4.61% (bd=4.37%); Lite shrunk 9.13->8.82MB, sped up 42.0x->50.2x RT, cut Matched80 Safe-INT8 PER to 4.52% (-0.07pp vs FP32 4.59%) & N=160 FP32 to 5.43% while halving F0 error (1.45->0.72st) and cutting MCD-13 by -3dB (28.22/28.46dB)"
+    },
+    {
+      "exp_id": "EXP-EMBED-001",
+      "track": "embed",
+      "commit": "7fba4cc",
+      "gpu": "Tesla T4",
+      "budget_s": 3218.5,
+      "primary_metric": "mrr_at_10_384d",
+      "primary_val": 0.7971,
+      "secondary_summary": "r1=73.67%;r10=92.33%;ndcg10=0.8275;mrl64=0.7973(p=0.899);bin_mrr10=0.7825;banglish_mrr10=0.9615(vs_e5_0.7349);dialect_r10=99.2%;vs_minilm=+0.5394(p=0.001);cos_int8=0.999972;pairs=147160;leak=0",
+      "onnx_mb": 10.81,
+      "status": "KEEP",
+      "description": "Shobdo Embed v1.0 Modality #6 (<15 MB INT8 MRL 64/128/256/384-d + 1-bit Binary biometric/RAG retriever, 7.15M params, 0 ConvInteger, 8.94e-08 parity, 147,160 de-leaked pairs across 6 permissive corpora, 14/14 gates PASS): 0.7971 overall MRR@10 (92.33% R@10), crushes 470MB MiniLM-L12-v2 (+0.5394, p=0.000999) and beats e5-small on Banglish (0.9615 vs 0.7349 MRR@10) with lossless 64-d MRL truncation (0.7973)"
+    },
+    {
+      "exp_id": "EXP-GUARD-001",
+      "track": "guard",
+      "commit": "7fba4cc",
+      "gpu": "Tesla T4",
+      "budget_s": 270.8,
+      "primary_metric": "safety_macro_f1",
+      "primary_val": 1.0,
+      "secondary_summary": "inj_auroc=1.0000;pii_f1=0.9870(p=0.9744,r=1.0000);intent_acc=0.8083;benign_fpr=0.0000;cpu_1t_ms=3.0127;parity=4.77e-6;train=13231;eval=360;leak=0;gates=13/13",
+      "onnx_mb": 2.05,
+      "status": "KEEP",
+      "description": "Shobdo Guard v1.0 Modality #7 (<8 MB INT8 multi-head safety/prompt-injection/PII-BIO/6-intent firewall, 2.05 MB / 1,999.59 KB, 884,507 params, 0 ConvInteger, 0 MatMulNBits, 4.77e-06 parity, 3.01 ms 1T CPU, 1.0000 safety F1, 1.0000 injection AUROC, 0.9870 PII span F1, 0.8083 intent acc, 0.0000 benign FPR, 13,231 de-leaked train rows, 0 leakage)"
+    },
+    {
+      "exp_id": "EXP-GUARD-002",
+      "track": "guard",
+      "commit": "7fba4cc",
+      "gpu": "Tesla T4",
+      "budget_s": 2138.5,
+      "primary_metric": "intent_accuracy",
+      "primary_val": 0.8533,
+      "secondary_summary": "safety_f1=1.0000;inj_auroc=1.0000;pii_f1=1.0000(p=1.0,r=1.0);adv_stress=240/240(100%);benign_fpr=0.0000;cpu_1t_ms=10.6883;parity=2.38e-5;train=78481;eval=600;steps=6511;leak=0;gates=13/13",
+      "onnx_mb": 6.21,
+      "status": "KEEP",
+      "description": "Shobdo Guard v2.0 Frontier (<8 MB INT8 6-layer Conformer-Transformer 3.91M params, 6.21 MB / 6,213,368 B, 0 ConvInteger, 0 MatMulNBits, 2.38e-05 parity, 78,481 de-leaked train rows, 0 leakage, 13/13 gates PASS): lifted PII span F1 0.9870->1.0000, held-out 6-vertical intent acc 80.83%->85.33% (+4.50pp), 240/240 (100.0%) adversarial stress block rate, 1.0000 safety F1, 1.0000 injection AUROC, and 0.0000 benign FPR"
+    },
+    {
+      "exp_id": "EXP-DISTILL-001",
+      "track": "distill",
+      "commit": "8992883",
+      "gpu": "Tesla T4",
+      "budget_s": 1357.7,
+      "primary_metric": "bn_en_parallel_clean",
+      "primary_val": 25366.0,
+      "secondary_summary": "opus_mt_bn_en=23517;vashantor=1849;dialect_reg=10000;guard=8000;leak=0;provenance=verified",
+      "onnx_mb": 0.0,
+      "status": "KEEP",
+      "description": "Clean-room Apache-2.0 multi-teacher distillation factory (EXP-DISTILL-001): 25,366 bn<->en parallel pairs (23,517 Helsinki-NLP/opus-mt-bn-en + 1,849 Vashantor), 10,000 dialect/register rows (incl. 4-bit Qwen/Qwen3-8B), and 8,000 Guard rows; 0 leakage"
+    },
+    {
+      "exp_id": "EXP-ECHO-001",
+      "track": "echo",
+      "commit": "5989944",
+      "gpu": "Tesla T4",
+      "budget_s": 856.0,
+      "primary_metric": "eer_pct",
+      "primary_val": 13.33,
+      "secondary_summary": "eer64=14.44%;auroc=0.9332;der=26.67%;spk_tr=64;spk_te=15;cv17=0;parity=1.27e-7;leak=0",
+      "onnx_mb": 1.77,
+      "status": "DISCARD",
+      "description": "Wave 2A cold-start Echo v1.0 (1.77MB, 0 ConvInteger, 0 leakage, Voice timbre audit OK) hit EER=13.33% / DER=26.67%: CommonVoice 17 other/ sort order missed train/validated TSVs leaving cv17=0 (64 speakers) and overlapping diarization merge inflated DER; fixed in EXP-ECHO-002"
+    },
+    {
+      "exp_id": "EXP-EAR-012",
+      "track": "ear",
+      "commit": "5989944",
+      "gpu": "Tesla T4",
+      "budget_s": 5634.5,
+      "primary_metric": "subakko_stream_int8_cer_pct",
+      "primary_val": 23.79,
+      "secondary_summary": "greedy=24.44%;indictts_beam8=19.04%;fleurs_beam8=37.49%;train=99.72h(48670_utts,cv17=25.55h);steps=18000;parity=1.34e-5;leak=0",
+      "onnx_mb": 23.31,
+      "status": "DISCARD",
+      "description": "Wave 2 T4 18k-step cold-start Ear FC22 scale run adding 25.55h noisy CommonVoice-17 crowd-mic data (99.72h total, 0 leakage, 23.31MB INT8) underperformed L4 42k-step EXP-EAR-008 frontier (23.79% vs 7.71% SUBAK Beam-8); keep EXP-EAR-008 frontier"
+    },
+    {
+      "exp_id": "EXP-ECHO-002e",
+      "track": "echo",
+      "commit": "5989944",
+      "gpu": "Tesla T4",
+      "budget_s": 735.3,
+      "primary_metric": "eer_pct",
+      "primary_val": 1.04,
+      "secondary_summary": "eer64=0.78%;eer128=1.04%;auroc=0.9991;min_dcf=0.0417;der=14.09%;spk_tr=1284;spk_te=64;trials=768;parity=1.83e-7;int8_cos=0.9995;leak=0;gates=12/12",
+      "onnx_mb": 2.7,
+      "status": "KEEP",
+      "description": "Shobdo Echo v1.0 Modality #9 (ECAPA-TDNN-Lite 384ch, 1.93M params, 2.70 MB INT8, 0 ConvInteger, 0 leakage, 12/12 gates PASS): fixed SUBAK human-ID regex + anti-chaining relative-dispersion spherical K-means, cutting EER to 1.04% (0.78% 64-d MRL), AUROC 0.9991, and 2-speaker DER to 14.09%"
+    },
+    {
+      "exp_id": "EXP-BRIDGE-001",
+      "track": "bridge",
+      "commit": "5989944",
+      "gpu": "Tesla T4",
+      "budget_s": 2142.7,
+      "primary_metric": "a2i_mrr_at_10",
+      "primary_val": 0.2213,
+      "secondary_summary": "t2i_r1=85.28%(mrr=0.9059);a2t_r10=86.29%(mrr=0.6221);a2i_r10=48.49%;a2i_64d_mrr=0.2153;cka_vt=0.7846;mean_cka=0.4803;triples=13317;gates=10/10;leak=0",
+      "onnx_mb": 6.28,
+      "status": "KEEP",
+      "description": "Shobdo Bridge v1.0 Modality #10 (3-tower Audio+Vision+Text 384-d MRL+Binary Platonic encoders, 2.65M params, 6.28 MB INT8 across 3 shards, 0 ConvInteger, 13,317 de-leaked triples, 0 leakage, 10/10 gates PASS): zero-shot Audio->Image MRR@10 0.2213 (48.49% R@10, 0.2153 64-d MRL), Audio->Text 86.29% R@10, Text->Image 85.28% R@1, Vision-Text CKA 0.7846"
+    },
+    {
+      "exp_id": "EXP-EAR-013",
+      "track": "ear",
+      "commit": "5989944",
+      "gpu": "CPU",
+      "budget_s": 1801.0,
+      "primary_metric": "subakko_kn3_cer_pct",
+      "primary_val": 6.45,
+      "secondary_summary": "mean_dcer=-0.313pp(vs_011_-0.413pp);indictts=6.21%;fleurs=30.69%;sents=1046274(sangraha=400k);gzip_kb=1331.4;leak=0",
+      "onnx_mb": 24.68,
+      "status": "DISCARD",
+      "description": "Wave 1A KN3-LM v3 CPU evaluation (1,046,274 clean-room sentences incl. 400k Sangraha, 1,331.41 KB gzip + 23.31 MB Ear FC22 = 24.68 MB, 0 leakage) yielded -0.313pp mean dCER (-1.333pp dWER), trailing shipped EXP-EAR-011 (-0.413pp dCER / -1.530pp dWER, 6.38% SUBAK); preserve EXP-EAR-011"
+    },
+    {
+      "exp_id": "EXP-CLEAR-001",
+      "track": "clear",
+      "commit": "5989944",
+      "gpu": "Tesla T4",
+      "budget_s": 1848.9,
+      "primary_metric": "mean_si_sdr_gain_db",
+      "primary_val": 8.08,
+      "secondary_summary": "-5dB=+10.34dB;0dB=+9.74dB;5dB=+8.77dB;10dB=+7.38dB;20dB=+4.16dB;rtf=0.0796;parity=5.96e-7;ear_cer_cut=0.0pp(missing_ear_meta);leak=0;gates=8/9",
+      "onnx_mb": 1.39,
+      "status": "DISCARD",
+      "description": "Clear v1.0 T4 cold-start (728k params, 1.39 MB INT8, 0 ConvInteger, 5.96e-07 parity, 12.6x 1T RT, 0 leakage) achieved +8.08 dB mean SI-SDR gain (+10.34 dB @ -5 dB, +9.74 dB @ 0 dB), but uploaded tarball omitted shobdo-ear-meta.json so EarONNX decoded empty strings (100% CER); re-evaluating trained checkpoint as EXP-CLEAR-001b"
+    },
+    {
+      "exp_id": "EXP-CLEAR-001b",
+      "track": "clear",
+      "commit": "5989944",
+      "gpu": "Tesla T4",
+      "budget_s": 488.4,
+      "primary_metric": "mean_si_sdr_gain_db",
+      "primary_val": 8.08,
+      "secondary_summary": "-5dB=+10.34dB(-6.97pp_ear);0dB=+9.74dB(-10.68pp_ear);5dB=+8.77dB(-8.17pp_ear);10dB=+7.38dB(-4.66pp_ear);20dB=+4.16dB;rtf=0.0817(12.2x);parity=5.96e-7;leak=0;gates=9/9",
+      "onnx_mb": 1.39,
+      "status": "KEEP",
+      "description": "Shobdo Clear v1.0 Modality #8 (causal CRM+ERB GRU speech enhancer, 728k params, 1.39 MB INT8, 0 ConvInteger, 5.96e-07 parity, 12.2x 1T RT, 0 leakage, 9/9 gates PASS): +8.08 dB mean SI-SDR gain (+10.34 dB @ -5 dB, +9.74 dB @ 0 dB) and cuts noisy Ear ASR CER by -10.68 pp at 0 dB (87.87%->77.19%)"
+    },
+    {
+      "exp_id": "EXP-SENSE-009",
+      "track": "sense",
+      "commit": "5989944",
+      "gpu": "Tesla T4",
+      "budget_s": 14363.1,
+      "primary_metric": "vashantor_cer_pct",
+      "primary_val": 28.69,
+      "secondary_summary": "beam4=26.64%(reg=81.4%);reg_acc=81.9%;loop2=83.32%(syl=81.55%,noa=79.14%);banglatlit=39.75%;code_mix=31.82%;fix=26.96%;punct=30.01%;register=30.59%;76.5tok/s;s1=4288+s2=769;leak=0",
+      "onnx_mb": 48.15,
+      "status": "DISCARD",
+      "description": "T4 10-mode Sense v3.0 cold-start with EXP-DISTILL-001 data (45.26M params, 48.15 MB Pure-INT8, 0 ConvInteger, 0 leakage, 4,288 Stage-1 + 769 Polish steps in 14,363s) hit 83.32% Loop-2 dialect ID (Sylhet 81.55%, Noakhali 79.14%) but T4 step budget trailed EXP-SENSE-008 frontier (28.69% vs 17.78% Vashantor greedy CER); preserve EXP-SENSE-008"
+    },
+    {
+      "exp_id": "EXP-READ-007",
+      "track": "read",
+      "commit": "5989944",
+      "gpu": "Tesla T4",
+      "budget_s": 4018.9,
+      "primary_metric": "printed_int8_cer_pct",
+      "primary_val": 2.55,
+      "secondary_summary": "ui_cer=2.32%;syntest_cer=3.47%;bn_htrd_int8=10.58%;wild_cam=5.38%;page_ms=203.19;det_iou=0.9071;steps=12253;leak=0",
+      "onnx_mb": 7.01,
+      "status": "DISCARD",
+      "description": "Read v3.0 T4 fallback (7.01 MB INT8, 0 SGM, 0 ConvInteger, fresh 1500-step DBNet IoU=0.9071, 3x conjunct oversampling, 0 leakage, 12,253/25,000 SVTR steps in 4,018.9s): beat Tesseract on every split (wild 5.38% vs 21.24%), but T4 budget trailed A100/full EXP-READ-006 frontier (2.55% vs 1.81% Printed CER); preserve Read v2.3"
+    },
+    {
+      "exp_id": "EXP-EMBED-002",
+      "track": "embed",
+      "commit": "5989944",
+      "gpu": "Tesla T4",
+      "budget_s": 3250.8,
+      "primary_metric": "mrr_at_10_384d",
+      "primary_val": 0.6212,
+      "secondary_summary": "r1=51.22%;r10=84.44%;ndcg10=0.6751;mrl64=0.6239;bin_mrr10=0.5899;banglish_mrr10=0.8173(vs_e5_0.7349);vs_minilm=+0.3635(p=0.001);cos_int8=0.999989;pairs=291305;steps=8322;leak=0",
+      "onnx_mb": 10.81,
+      "status": "DISCARD",
+      "description": "Embed v2.0 T4 fallback (MoCo-4096 + STE binary QAT=0.35 + EXP-DISTILL-001 bn<->en, 291,305 de-leaked pairs, 10.81 MB INT8, 0 ConvInteger, 8,322/18,000 steps in 3,250.8s): 14/14 sanity gates passed and crushed MiniLM (+0.3635, p=0.001) & e5-small on Banglish (0.8173 vs 0.7349), but partial T4 step budget trailed EXP-EMBED-001 (0.6212 vs 0.7971 MRR@10); preserve Embed v1.0"
+    },
+    {
+      "exp_id": "EXP-BRIDGE-002",
+      "track": "bridge",
+      "commit": "ddbaa29",
+      "gpu": "Tesla T4",
+      "budget_s": 2595.7,
+      "primary_metric": "a2i_mrr_at_10",
+      "primary_val": 0.0339,
+      "secondary_summary": "t2i_r1=2.68%(mrr=0.0765);a2t_r10=92.31%(mrr=0.7362);a2i_r10=10.70%;a2i_64d_mrr=0.0357;cka_at=0.5444;cka_vt=0.4391;mean_cka=0.3522;triples=33142;steps=7338;leak=0",
+      "onnx_mb": 6.28,
+      "status": "DISCARD",
+      "description": "Bridge v2.0 T4 fallback (33,142 de-leaked triples, 11 OFL fonts, SpecAugment + 1.5x A-V weight, 6.28 MB INT8, 0 ConvInteger, 0 leakage, 7,338/16,000 steps in 2,595.7s): lifted Audio->Text to 92.31% R@10 (0.7362 MRR@10), but partial bs=24 T4 budget left Vision alignment undertrained (0.0339 vs 0.2213 Audio->Image MRR@10); preserve Bridge v1.0"
+    },
+    {
+      "exp_id": "EXP-EMBED-003",
+      "track": "embed",
+      "commit": "ddbaa29",
+      "gpu": "Tesla T4",
+      "budget_s": 4783.9,
+      "primary_metric": "mrr_at_10_384d",
+      "primary_val": 0.7611,
+      "secondary_summary": "r1=67.22%;r10=93.00%;ndcg10=0.8023;mrl64=0.7665;mrl128=0.7675;bin_mrr10=0.7409;bn_en_64d=0.5550;banglish_384d=0.8874(vs_e5_0.7349);vs_minilm=+0.5034(p=0.001);cos_int8=0.999989;pairs=291702;steps=13813;leak=0;gates=14/14",
+      "onnx_mb": 10.81,
+      "status": "DISCARD",
+      "description": "Embed v2.0 T4 frontier (MoCo-4096 + STE binary QAT + EXP-DISTILL-001 balanced 3-track sampler, 291,702 de-leaked pairs, 10.81 MB INT8, 0 ConvInteger, 13,813/14,000 steps in 4,783.9s): passed 14/14 gates and lifted En<->Bn MRR@10 (0.5550 64-d vs 0.4039) & Banglish (0.8874 vs e5-small 0.7349), while overall 384-d MRR@10 trailed EXP-EMBED-001 (0.7611 vs 0.7971); preserve Embed v1.0"
+    },
+    {
+      "exp_id": "EXP-CLEAR-002",
+      "track": "clear",
+      "commit": "ddbaa29",
+      "gpu": "Tesla T4",
+      "budget_s": 2969.6,
+      "primary_metric": "mean_si_sdr_gain_db",
+      "primary_val": 7.89,
+      "secondary_summary": "ear_0db=-16.86pp(71.05%_vs_87.91%);-5dB=+10.05dB(-10.27pp);+5dB=+8.52dB(-12.02pp);+10dB=+7.17dB(-6.00pp);+20dB=+4.14dB;rtf=0.0753(13.3x);parity=3.58e-7;steps=9899;leak=0;gates=9/9",
+      "onnx_mb": 1.39,
+      "status": "KEEP",
+      "description": "Shobdo Clear v2.0 (Modality #8, Perceptual 80-bin HTK Log-Mel L1 weight=0.25 + SI-SDR CRM-ERB, 728k params, 1.39 MB INT8, 0 ConvInteger, 3.58e-07 parity, 13.3x 1T RT, 0 leakage, 9/9 gates PASS): lifted noisy Ear ASR 0 dB CER reduction from 10.68 pp to 16.86 pp (+6.18 pp, 87.91%->71.05%) and improved -5/+5/+10 dB ASR gains at +7.89 dB mean SI-SDR"
+    },
+    {
+      "exp_id": "EXP-ECHO-003",
+      "track": "echo",
+      "commit": "HEAD",
+      "gpu": "NVIDIA L4",
+      "budget_s": 1545.7,
+      "primary_metric": "eer_pct",
+      "primary_val": 1.56,
+      "secondary_summary": "eer64=1.56%;eer128=1.56%;auroc=0.9987;min_dcf=0.1094;der=18.57%;spk_tr=1355;spk_te=64;trials=768;parity=1.71e-7;int8_cos=0.9998;steps=18000;leak=0;gates=11/12",
+      "onnx_mb": 2.7,
+      "status": "DISCARD",
+      "description": "Echo v2.0 L4 frontier (18k steps, 1,355 train speakers, RIR/noise/SpecAugment + 3-frame median smoothing, 2.70 MB INT8, 0 ConvInteger, 0 leakage): reached 1.56% EER / 0.9987 AUROC / 18.57% DER (tripping 2-spk DER <= 15% gate), trailing shipped EXP-ECHO-002e (1.04% EER / 14.09% DER); preserve Echo v1.0"
+    },
+    {
+      "exp_id": "EXP-VAD-002",
+      "track": "pulse",
+      "commit": "HEAD",
+      "gpu": "NVIDIA L4",
+      "budget_s": 2261.0,
+      "primary_metric": "vad_auroc",
+      "primary_val": 0.9486,
+      "secondary_summary": "20dB=0.9826;10dB=0.9764;5dB=0.9538;0dB=0.9168;-5dB=0.8767;f1=0.8790;snr_mae=2.01dB;1T=0.474ms/f;frames=437025;steps=5486;leak=0;gates=11/11",
+      "onnx_mb": 0.26,
+      "status": "DISCARD",
+      "description": "Pulse v2.0 L4 frontier (-8 dB multi-noise + focal-BCE + soft Dice, 256.58 KB INT8, 0 ConvInteger, 0.474 ms/f 1T = 42.2x RT, 0 leakage, 11/11 gates PASS, 5,486/20,000 steps before wall-clock stop): hit 0.9826 AUROC at 20 dB and 42.2x RT, while overall 5-SNR AUROC (0.9486 across 437,025 frames) trailed shipped EXP-VAD-001 (0.9542 across 350,430 frames); preserve Pulse v1.0"
+    },
+    {
+      "exp_id": "EXP-BRIDGE-003",
+      "track": "bridge",
+      "commit": "HEAD",
+      "gpu": "Tesla T4",
+      "budget_s": 2129.4,
+      "primary_metric": "a2i_mrr_at_10",
+      "primary_val": 0.8401,
+      "secondary_summary": "a2i_r1=76.92%;a2i_r10=95.65%;a2i_64d=0.8379;a2i_bin=0.7555(r10=93.98%);a2t_mrr=0.9330(r10=98.66%);t2i_mrr=0.9939(r1=99.00%,r10=100%);cka_mean=0.6163(vt=0.7242,at=0.5847,av=0.5400);triples=28108;steps=14918;leak=0;gates=10/10",
+      "onnx_mb": 6.28,
+      "status": "KEEP",
+      "description": "Shobdo Bridge v2.0 (Modality #10, pre-rendered uint8 HarfBuzz cache + 2-phase 11-OFL font curriculum + AMP + 1.5x A-V/V-T weighting, 2.65M params, 6.28 MB INT8, 0 ConvInteger, 28,108 de-leaked triples, 0 leakage, 10/10 gates PASS): lifted Audio->Image MRR@10 3.8x (0.2213->0.8401, 76.92% R@1 / 95.65% R@10, 64-d 0.8379), Audio->Text MRR@10 (0.6221->0.9330), Text->Image MRR@10 (0.9059->0.9939, 100% R@10), and mean CKA (0.4803->0.6163)"
+    },
+    {
+      "exp_id": "EXP-VIBE-001",
+      "track": "vibe",
+      "commit": "HEAD",
+      "gpu": "NVIDIA L4",
+      "budget_s": 463.8,
+      "primary_metric": "sentiment_macro_f1",
+      "primary_val": 0.7105,
+      "secondary_summary": "bsm_f1=0.7293(n=240,p=0.001);reg_acc=82.29%;emo_f1=0.7451;urg_auc=0.8588;1T_ms=9.87;parity=2.86e-6;train=32510;steps=9000;leak=0;gates=11/11",
+      "onnx_mb": 2.99,
+      "status": "KEEP",
+      "description": "Shobdo Vibe v1.0 Modality #11 (<4 MB Selective-INT8 4-head BN/Banglish/EN affect+register+urgency Transformer, 1,781,392 params, 2.99 MB / 2,991,181 B, 0 ConvInteger, 0 MatMulNBits, 2.86e-06 parity, 32,510 de-leaked rows across BnSentMix/Vashantor/BanglaTLit/Sangraha/Distill, 0 leakage, 11/11 gates PASS): BnSentMix held-out F1=0.7293 (72.92% acc, +23.33pp vs lexical p=0.001), overall Sentiment F1=0.7105, 7-Emo F1=0.7451, 4-Reg Acc=82.29%, Urgency AUROC=0.8588"
+    },
+    {
+      "exp_id": "EXP-EMBED-004",
+      "track": "embed",
+      "commit": "HEAD",
+      "gpu": "Tesla T4",
+      "budget_s": 3450.8,
+      "primary_metric": "mrr_at_10_384d",
+      "primary_val": 0.8877,
+      "secondary_summary": "r1=84.11%;r10=97.00%;ndcg10=0.9079;mrl64=0.8935(p=0.032);mrl128=0.8936;bin_mrr10=0.8733;banglish_mrr10=0.9655(vs_e5_0.7349);dialect_mrr10=0.9631;bn_en_mrr10=0.6879;vs_e5=+0.0245(p=0.097);vs_minilm=+0.6300(p=0.001);cos_int8=0.999961;pairs=241696;steps=5655;leak=0;gates=14/14",
+      "onnx_mb": 10.81,
+      "status": "KEEP",
+      "description": "Shobdo Embed v2.0 Modality #6 (EMA-0.998 + balanced 3-track sampler (0.45,0.40,0.15) + MoCo-4096 + STE binary QAT, 7.15M params, 10.81 MB INT8, 0 ConvInteger, 9.13e-08 parity, 241,696 de-leaked pairs, 0 leakage, 14/14 gates PASS): lifted 384-d MRR@10 0.7971->0.8877 (+0.0906, R@10=97.00%), 64-d MRR@10=0.8935, 1-bit Binary=0.8733, beating 470 MB multilingual-e5-small overall (0.8877 vs 0.8633) and crushing Banglish (+23.06pp, 0.9655 vs 0.7349)"
+    },
+    {
+      "exp_id": "EXP-RANK-001",
+      "track": "rank",
+      "commit": "HEAD",
+      "gpu": "Tesla T4",
+      "budget_s": 2860.4,
+      "primary_metric": "stage2_rank_mrr10",
+      "primary_val": 0.6659,
+      "secondary_summary": "dialect=0.8209(r10=99.2%);banglish=0.8124(r10=100.0%);bn_en=0.2764(r10=73.2%);s1_mrr10=0.7971;s2_r1=54.33%;s2_r10=92.33%;ms_pair_1t=22.13;parity=1.91e-6;cos_cls=0.999998;pairs=116930;steps=5577;leak=0;gates=11/11",
+      "onnx_mb": 4.96,
+      "status": "KEEP",
+      "description": "Shobdo Rank v1.0 Modality #12 (<6 MB MatMul-INT8 4-layer Cross-Encoder reranker, 3,205,889 params, 4.96 MB / 4,962,724 B, 0 ConvInteger, 0 MatMulNBits, 1.91e-06 parity, 0.999998 cls cos, 116,930 de-leaked pairs + 40k GPU hard negatives, 0 leakage, 11/11 gates PASS): 0.8209 cross-dialect & 0.8124 Banglish MRR@10 at 5,577/14,000 T4 steps (0.6659 overall vs 0.7971 Stage-1 bi-encoder pool)"
     }
   ]
 }

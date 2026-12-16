@@ -26,18 +26,18 @@ metrics:
 - per
 ---
 
-# Model Card for Shobdo Voice (`v2.0` Multi-Locale Safe-INT8 & `v0.3` Legacy)
+# Model Card for Shobdo Voice (`v2.1` Multi-Locale Safe-INT8, `v2.0` & `v0.3`)
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-Apache--2.0-0E6B50?style=flat-square" alt="Apache-2.0" />
-  <img src="https://img.shields.io/badge/ONNX_Safe--INT8-9.13_MB_Lite_%7C_9.95_MB_Pro-1D4ED8?style=flat-square" alt="9.13 MB Lite / 9.95 MB Pro Safe-INT8" />
+  <img src="https://img.shields.io/badge/ONNX_Safe--INT8-8.82_MB_Lite_%7C_9.48_MB_Pro-1D4ED8?style=flat-square" alt="8.82 MB Lite / 9.48 MB Pro Safe-INT8" />
   <img src="https://img.shields.io/badge/ConvInteger-0_Nodes-0E6B50?style=flat-square" alt="0 ConvInteger" />
   <img src="https://img.shields.io/badge/Data_Leakage-0_Violations-0E6B50?style=flat-square" alt="0 Leakage" />
-  <img src="https://img.shields.io/badge/BanglaASR_PER-5.00%25_Pro_%7C_6.02%25_Lite_(Human_10.54%25)-C81D25?style=flat-square" alt="5.00% Pro / 6.02% Lite PER" />
-  <img src="https://img.shields.io/badge/CPU_1T_Speed-43.7x_Lite_%7C_29.7x_Pro_RTF-9A5B13?style=flat-square" alt="43.7x Lite / 29.7x Pro RTF" />
+  <img src="https://img.shields.io/badge/BanglaASR_PER-4.45%25_Pro_%7C_4.52%25_Lite_(Matched80)-C81D25?style=flat-square" alt="4.45% Pro / 4.52% Lite PER" />
+  <img src="https://img.shields.io/badge/CPU_1T_Speed-50.2x_Lite_%7C_33.5x_Pro_RTF-9A5B13?style=flat-square" alt="50.2x Lite / 33.5x Pro RTF" />
 </p>
 
-**Shobdo Voice** is a clean-room **Apache-2.0** family of ultra-compact **24 kHz Bengali & BN+EN neural text-to-speech (TTS)** models built for 100% local single-thread CPU, browser WebAssembly (`onnxruntime-web`), Android (`onnxruntime-android`), and iOS execution without a heavy neural vocoder. Every metric below is verified verbatim from committed release telemetry ([`results/telemetry/voice_v2.json`](../results/telemetry/voice_v2.json), [`results/telemetry/voice_v2_reeval.json`](../results/telemetry/voice_v2_reeval.json), [`results/telemetry/live_showcase_v1.json`](../results/telemetry/live_showcase_v1.json), [`results/telemetry/interp_deep_v1.json`](../results/telemetry/interp_deep_v1.json), [`results/telemetry/wave_c_release_eval.json`](../results/telemetry/wave_c_release_eval.json), [`web/assets/metrics.json`](../web/assets/metrics.json), and [`web/assets/inside_data.json`](../web/assets/inside_data.json)). For playable `.wav` outputs, spectrograms, and full cross-modal diagnostics, see **[Live Outputs Showcase](SHOWCASE_OUTPUTS.md)**.
+**Shobdo Voice** (`v2.1` `EXP-VOICE-006 KEEP`, upgrading `v2.0` `EXP-VOICE-001b` `9.13 / 9.95 MB`, `6.02% / 5.00%` `N=160` PER vs Human `10.54%`) is a clean-room **Apache-2.0** family of ultra-compact **24 kHz Bengali & BN+EN neural text-to-speech (TTS)** models built for 100% local single-thread CPU, browser WebAssembly (`onnxruntime-web`), Android (`onnxruntime-android`), and iOS execution without a heavy neural vocoder. Every metric below is verified verbatim from committed release telemetry ([`results/telemetry/voice_v2.json`](../results/telemetry/voice_v2.json), [`results/telemetry/voice_v2_reeval.json`](../results/telemetry/voice_v2_reeval.json), [`results/telemetry/live_showcase_v1.json`](../results/telemetry/live_showcase_v1.json), [`results/telemetry/interp_deep_v1.json`](../results/telemetry/interp_deep_v1.json), [`results/telemetry/wave_c_release_eval.json`](../results/telemetry/wave_c_release_eval.json), [`web/assets/metrics.json`](../web/assets/metrics.json), and [`web/assets/inside_data.json`](../web/assets/inside_data.json)). For playable `.wav` outputs, spectrograms, and full cross-modal diagnostics, see **[Live Outputs Showcase](SHOWCASE_OUTPUTS.md)**.
 
 <p align="center">
   <img src="charts/v2_voice_per.svg" alt="Shobdo Voice BanglaASR PER Comparison across Human Studio, Step-0 Transplant, v0.2/v0.3, and Voice v2.0 Safe-INT8" width="96%" />
@@ -255,14 +255,14 @@ VoiceEngine(File(modelsDir, "shobdo-voice-v2-lite-int8.onnx"), threads = 2).use 
 
 ---
 
-## Artifact Manifest & SHA-256 Verification
+## Artifact Manifest & SHA-256 Verification (`v2.1` Promoted `EXP-VOICE-006`)
 
 | File | Variant | Size | SHA-256 |
 | :--- | :--- | ---: | :--- |
-| `shobdo-voice-v2-lite-int8.onnx` | v2.0 Lite Safe-INT8 | `9,130,998` B (`9.13 MB`) | `2946f113640dabec5bfba4ae7adc8b9b9293a126f29de97d2a49a0371226ff96` |
-| `shobdo-voice-v2-lite-int8.json` | v2.0 Lite Metadata | `1,694` B | `d9488af5839c14865343e9c45ad14b9490eca3673c14c4c6fe5fcf4c79e2185b` |
-| `shobdo-voice-v2-pro-int8.onnx` | v2.0 Pro-A SF+ Safe-INT8 | `9,947,394` B (`9.95 MB`) | `6906382c533032c41e6b5534f85f6d8fd27d6657b0e0e92eff33180ced56ec2f` |
-| `shobdo-voice-v2-pro-int8.json` | v2.0 Pro-A Metadata | `1,692` B | `f0b556635a6f63b7a369862e9c28937b2500457aa08e288d61f5001a29e3561c` |
+| `shobdo-voice-v2-lite-int8.onnx` | v2.1 Lite Safe-INT8 (`EXP-VOICE-006`, `50.2x` RT, `4.52%` Matched80 / `5.43%` FP32 PER) | `8,824,154` B (`8.82 MB`) | `eac613b6acdfe2fa09bd5f997296b0ff1741e7d85c457e84338fafd04ac45cc0` |
+| `shobdo-voice-v2-lite-int8.json` | v2.1 Lite Metadata | `1,804` B | `d01d70499eabf2705830f1a9e331966954d7c0324331d2692597363e034ebf00` |
+| `shobdo-voice-v2-pro-int8.onnx` | v2.1 Pro-A SF+ Safe-INT8 (`EXP-VOICE-006`, `33.5x` RT, `4.45%` Matched80 / `4.61%` FP32 PER) | `9,478,200` B (`9.48 MB`) | `d7ef35a91e49db2d5f41f73839b051091c1a6dd20b8dc5e1af719ce26554d95c` |
+| `shobdo-voice-v2-pro-int8.json` | v2.1 Pro-A Metadata | `1,801` B | `f8256177d7dd3366c6a2293f8aaf971f4572fefe71b52f1be74363da11d1b5c3` |
 | `shobdo-voice-v0.1.onnx` | v0.3 Full FP32 (Legacy) | `22,549,382` B (`22.55 MB`) | `9c2fa63905a434b3a9507edfd9118d153f1824a89929054fc4cfd3a57121ef78` |
 | `shobdo-voice-v0.1.json` | v0.3 Full Metadata | `922` B | `267117ac698b9079b28db862d7288a72b040d622561737cc1a5702ad401b0fc2` |
 | `shobdo-voice-lite-v0.1.onnx` | v0.3 Lite FP32 (Legacy) | `20,070,891` B (`20.07 MB`) | `2678eba9a9b001fab2e5426828b83cdac9075a0b96c228f25984b54f18b12425` |

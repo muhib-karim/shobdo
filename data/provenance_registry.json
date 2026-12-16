@@ -127,6 +127,33 @@
       "notes": "MIT Bangla-to-English MT teacher for Sense <en> mode."
     },
     {
+      "id": "Helsinki-NLP/opus-mt-bn-en",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Helsinki-NLP/opus-mt-bn-en",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Ungated Apache-2.0 MarianMT Bangla-to-English translator (~300 MB) for clean-room distillation."
+    },
+    {
+      "id": "Qwen/Qwen3-8B",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Qwen/Qwen3-8B",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Ungated Apache-2.0 Qwen3-8B teacher (4-bit NF4 on T4) for dialect, register, and Guard distillation."
+    },
+    {
+      "id": "Qwen/Qwen3-4B",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Qwen/Qwen3-4B",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Ungated Apache-2.0 Qwen3-4B lightweight teacher for T4 distillation fallback."
+    },
+    {
       "id": "TEN-framework/ten-vad",
       "kind": "model",
       "spdx": "Apache-2.0",
@@ -170,6 +197,15 @@
       "pinned_rev": "main",
       "distillation_ok": true,
       "notes": "79+h bn-BD 10-district regional speech."
+    },
+    {
+      "id": "fsicoli/common_voice_17_0",
+      "kind": "dataset",
+      "spdx": "CC0-1.0",
+      "canonical_url": "https://huggingface.co/datasets/fsicoli/common_voice_17_0",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Mozilla Common Voice 17.0 Bengali (bn) CC0-1.0 ungated crowd-mic multi-speaker ASR corpus (29 audio/bn tars + validated/train/other TSVs)."
     },
     {
       "id": "zenodo.4526477/SUBESCO",

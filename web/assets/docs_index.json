@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "count": 46,
+  "count": 48,
   "entries": [
     {
       "kind": "doc",
@@ -32,6 +32,13 @@
     },
     {
       "kind": "doc",
+      "title": "Shobdo Commercial Playbook: Open-Core Apache-2.0, Enterprise On-Prem Licensing & SaaS Economics",
+      "path": "docs/COMMERCIAL_PLAYBOOK.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/COMMERCIAL_PLAYBOOK.md",
+      "snippet": "Shobdo Commercial Playbook: Open-Core Apache-2.0, Enterprise On-Prem Licensing & SaaS Economics This playbook defines the commercial licensing architecture, SaaS & API pricing schedule USD and BDT , competitor TCO compar"
+    },
+    {
+      "kind": "doc",
       "title": "Contributing New Regional Bangla Dialects & Open Voices to Shobdo",
       "path": "docs/CONTRIBUTING_DIALECTS_AND_VOICES.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/CONTRIBUTING_DIALECTS_AND_VOICES.md",
@@ -60,28 +67,35 @@
     },
     {
       "kind": "doc",
-      "title": "Model Card for Shobdo Ear (`ShobdoEar-FC22` v1.3 Streaming ASR)",
+      "title": "Shobdo Offline MCP Server & Batch Agent Integration Guide",
+      "path": "docs/MCP_AND_AGENT_INTEGRATION.md",
+      "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MCP_AND_AGENT_INTEGRATION.md",
+      "snippet": "Shobdo Offline MCP Server & Batch Agent Integration Guide Shobdo ships a zero-dependency local offline Model Context Protocol MCP server shobdo/mcp server.py and a resumable offline JSONL batch engine shobdo/batch.py . B"
+    },
+    {
+      "kind": "doc",
+      "title": "Model Card for Shobdo Ear (`ShobdoEar-FC22` v1.4 Streaming ASR + Optional `KN3-LM v2`)",
       "path": "docs/MODEL_CARD_EAR.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_EAR.md",
       "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - automatic-speech-recognition - asr - streaming-asr - fastconformer - bangla - bengali - banglish - onnx - int8 - webassembly - edge-ai dataset"
     },
     {
       "kind": "doc",
-      "title": "Model Card for Shobdo Read (`v2.2` `EXP-READ-005`: `DBNet-Lite` + `SVTR-LCNet`)",
+      "title": "Model Card for Shobdo Read (`v2.3` `EXP-READ-006`: `DBNet-Lite` + `SVTR-LCNet`)",
       "path": "docs/MODEL_CARD_READ.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_READ.md",
       "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - ocr - optical-character-recognition - dbnet - svtr - bangla - bengali - handwriting-ocr - onnx - int8 - webassembly - edge-ai datasets: - rifa"
     },
     {
       "kind": "doc",
-      "title": "Model Card for Shobdo Sense (`v2.0` 10-Mode Pure-INT8 & `v0.3` 4-Mode)",
+      "title": "Model Card for Shobdo Sense (`v2.3` 10-Mode Pure-INT8, `v2.0` & `v0.3`)",
       "path": "docs/MODEL_CARD_SENSE.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_SENSE.md",
       "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - text2text-generation - transliteration - bangla - bengali - banglish - code-mixing - dialect-normalization - asr-error-correction - punctuatio"
     },
     {
       "kind": "doc",
-      "title": "Model Card for Shobdo Voice (`v2.0` Multi-Locale Safe-INT8 & `v0.3` Legacy)",
+      "title": "Model Card for Shobdo Voice (`v2.1` Multi-Locale Safe-INT8, `v2.0` & `v0.3`)",
       "path": "docs/MODEL_CARD_VOICE.md",
       "url": "https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_VOICE.md",
       "snippet": "--- language: - bn - en license: apache-2.0 library name: onnxruntime tags: - text-to-speech - tts - bangla - bengali - source-filter - onnx - int8 - webassembly - edge-ai - acoustic-attention-paradox datasets: - SPRINGL"

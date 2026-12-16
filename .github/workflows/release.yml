@@ -1,4 +1,4 @@
-name: Release Shobdo v1.x (GitHub Release, PyPI, npm, Rambler Edge Bundles)
+name: Release Shobdo (GitHub Release, PyPI, npm, Rambler Edge Bundles)
 
 on:
   push:
@@ -172,6 +172,7 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             gh release upload "${GITHUB_REF_NAME}" dist/release-assets/* --clobber
@@ -184,6 +185,7 @@ jobs:
 
   publish-pypi:
     needs: build-and-stage
+    if: ${{ vars.PYPI_PUBLISH_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -213,6 +215,9 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           if [ -n "${NODE_AUTH_TOKEN}" ]; then
+            npx -y -p typescript tsc -p packages/phonology/tsconfig.json
+            npx -y -p typescript tsc -p packages/web/tsconfig.json
+            npx -y -p typescript tsc -p packages/node/tsconfig.json
             npm publish --workspaces --access public --provenance
           else
             echo "NPM_TOKEN not configured; skipping npm publish dry-run."

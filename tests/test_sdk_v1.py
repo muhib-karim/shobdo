@@ -14,7 +14,7 @@ def test_zero_dep_core_imports_and_version_v1():
     import shobdo
     from shobdo import EarONNX, ModelHub, Phonology, ReadONNX, SenseONNX, ShobdoPipeline, VoiceONNX
 
-    assert shobdo.__version__ == "1.0.0"
+    assert shobdo.__version__ == "2.0.0"
     assert shobdo.__model_schema_version__ == "2"
     assert all(cls is not None for cls in (ModelHub, Phonology, VoiceONNX, SenseONNX, EarONNX, ReadONNX, ShobdoPipeline))
 
