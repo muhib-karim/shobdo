@@ -1,6 +1,3 @@
-> [!WARNING]
-> **Repository history permanently purged.** GitHub Support permanently purged this repository's old history (ticket 5110786) to remove exposed data. **No agent or person may push any pre-purge local clone, any old history, or force-push any removed refs back to this repository. Fresh clones only.**
-
 <p align="center">
   <img src="docs/charts/shobdo_hero_banner.svg" alt="Shobdo v1.0.0: Clean-Room Apache-2.0 Four-Modality Bangla Edge-AI Platform" width="100%" />
 </p>
@@ -15,12 +12,12 @@
   <a href="https://muhib-karim.github.io/shobdo/"><img src="https://img.shields.io/badge/0%20Server%20Calls-100%25%20On--Device-0E6B50?style=flat-square" alt="0 Server Calls" /></a>
   <a href="#quickstart"><img src="https://img.shields.io/badge/SDKs-Python%20%C2%B7%20JS%2FWASM%20%C2%B7%20Android-334155?style=flat-square" alt="Python · JS/WASM · Android" /></a>
   <a href="https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/muhib-karim/shobdo/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Passing" /></a>
-  <a href="https://github.com/muhib-karim/shobdo/releases/latest"><img src="https://img.shields.io/github/v/release/muhib-karim/shobdo?style=for-the-badge&color=F6B13E&label=Release" alt="Latest Release"></a>
-  <a href="https://github.com/muhib-karim/shobdo/releases"><img src="https://img.shields.io/github/downloads/muhib-karim/shobdo/total?style=for-the-badge&color=22C55E&label=Total%20Downloads" alt="Total Downloads"></a>
-  <a href="https://github.com/muhib-karim/shobdo/stargazers"><img src="https://img.shields.io/github/stars/muhib-karim/shobdo?style=for-the-badge&color=FBBF24&label=Stars" alt="GitHub Stars"></a>
-  <a href="https://github.com/muhib-karim/shobdo/network/members"><img src="https://img.shields.io/github/forks/muhib-karim/shobdo?style=for-the-badge&color=38BDF8&label=Forks" alt="GitHub Forks"></a>
-  <a href="https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/muhib-karim/shobdo/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI"></a>
-  <a href="https://buymeacoffee.com/muhib.karim"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=071222&labelColor=0B192E" alt="Buy Me a Coffee"></a>
+  <a href="https://github.com/muhib-karim/shobdo/releases/latest"><img src="https://img.shields.io/github/v/release/muhib-karim/shobdo?style=for-the-badge&color=F6B13E&label=Release" alt="Latest Release" /></a>
+  <a href="https://github.com/muhib-karim/shobdo/releases"><img src="https://img.shields.io/github/downloads/muhib-karim/shobdo/total?style=for-the-badge&color=22C55E&label=Total%20Downloads" alt="Total Downloads" /></a>
+  <a href="https://github.com/muhib-karim/shobdo/stargazers"><img src="https://img.shields.io/github/stars/muhib-karim/shobdo?style=for-the-badge&color=FBBF24&label=Stars" alt="GitHub Stars" /></a>
+  <a href="https://github.com/muhib-karim/shobdo/network/members"><img src="https://img.shields.io/github/forks/muhib-karim/shobdo?style=for-the-badge&color=38BDF8&label=Forks" alt="GitHub Forks" /></a>
+  <a href="https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/muhib-karim/shobdo/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI" /></a>
+  <a href="https://buymeacoffee.com/muhib.karim"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=071222&labelColor=0B192E" alt="Buy Me a Coffee" /></a>
 </p>
 
 <p align="center">
@@ -685,6 +682,6 @@ Shobdo builds transparently on generous open-source research (see [THIRD_PARTY_N
 </p>
 <p align="center">
   <a href="https://buymeacoffee.com/muhib.karim" target="_blank" rel="noopener noreferrer">
-    <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="48">
+    <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="48" />
   </a>
 </p>

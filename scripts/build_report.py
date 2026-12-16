@@ -1065,6 +1065,7 @@ _BADGES_ROW_2 = "\n".join(
         ("0 Server Calls", "https://img.shields.io/badge/0%20Server%20Calls-100%25%20On--Device-0E6B50?style=flat-square", "https://muhib-karim.github.io/shobdo/"),
         ("Python · JS/WASM · Android", "https://img.shields.io/badge/SDKs-Python%20%C2%B7%20JS%2FWASM%20%C2%B7%20Android-334155?style=flat-square", "#quickstart"),
         ("CI Passing", "https://img.shields.io/github/actions/workflow/status/muhib-karim/shobdo/ci.yml?branch=main&style=flat-square&label=CI", "https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml"),
+        ("Latest Release", "https://img.shields.io/github/v/release/muhib-karim/shobdo?style=for-the-badge&color=F6B13E&label=Release", "https://github.com/muhib-karim/shobdo/releases/latest"),
         ("Total Downloads", "https://img.shields.io/github/downloads/muhib-karim/shobdo/total?style=for-the-badge&color=22C55E&label=Total%20Downloads", "https://github.com/muhib-karim/shobdo/releases"),
         ("GitHub Stars", "https://img.shields.io/github/stars/muhib-karim/shobdo?style=for-the-badge&color=FBBF24&label=Stars", "https://github.com/muhib-karim/shobdo/stargazers"),
         ("GitHub Forks", "https://img.shields.io/github/forks/muhib-karim/shobdo?style=for-the-badge&color=38BDF8&label=Forks", "https://github.com/muhib-karim/shobdo/network/members"),
@@ -1226,7 +1227,16 @@ _README_FOOTER = (
     "Shobdo builds transparently on generous open-source research (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [CITATION.cff](CITATION.cff)):\n\n"
     "- **Muhammed Nazeem ([n4ze3m/tiny-voca](https://github.com/n4ze3m/tiny-voca)):** 4.5M source-filter neural TTS architecture and English foundation checkpoint (Apache-2.0).\n"
     "- **Ekansh Srivastva ([77ethers/alpa](https://github.com/77ethers/alpa), [77ethers/alpa-sense](https://github.com/77ethers/alpa-sense)):** Articulatory weight transplant, zero-retrain DSP `Polish`, looped-encoder Sense architecture, and mechanistic interpretability blueprint.\n"
-    "- **Clean-Room Open Bengali Corpora & Models:** `SPRINGLab/IndicTTS_Bengali` (CC-BY-4.0), `SUST-CSE-Speech/SUBAK.KO` (CC-BY-4.0), `bengaliAI/Ben-10` (CC0-1.0), `aplycaebous/BanglaTLit` (MIT), `zmsali/bangla-dialect-normalization` / Vashantor (Apache-2.0), `ai4bharat/Aksharantar` (CC-BY-4.0), `rifathridoy/bengali-ocr-synthetic` (CC-BY-4.0), `Reza2kn/bangla-ocr-double-benchmark` (CC-BY-4.0), `google/flan-t5-small` (Apache-2.0), and `bangla-speech-processing/BanglaASR` (MIT).\n"
+    "- **Clean-Room Open Bengali Corpora & Models:** `SPRINGLab/IndicTTS_Bengali` (CC-BY-4.0), `SUST-CSE-Speech/SUBAK.KO` (CC-BY-4.0), `bengaliAI/Ben-10` (CC0-1.0), `aplycaebous/BanglaTLit` (MIT), `zmsali/bangla-dialect-normalization` / Vashantor (Apache-2.0), `ai4bharat/Aksharantar` (CC-BY-4.0), `rifathridoy/bengali-ocr-synthetic` (CC-BY-4.0), `Reza2kn/bangla-ocr-double-benchmark` (CC-BY-4.0), `google/flan-t5-small` (Apache-2.0), and `bangla-speech-processing/BanglaASR` (MIT).\n\n"
+    "## Support\n\n"
+    "<p align=\"center\">\n"
+    "  If <strong>Shobdo</strong> saves you time, consider supporting ongoing development:\n"
+    "</p>\n"
+    "<p align=\"center\">\n"
+    "  <a href=\"https://buymeacoffee.com/muhib.karim\" target=\"_blank\" rel=\"noopener noreferrer\">\n"
+    "    <img src=\"https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png\" alt=\"Buy Me a Coffee\" height=\"48\" />\n"
+    "  </a>\n"
+    "</p>\n"
 )
 
 
@@ -2074,7 +2084,6 @@ def render_technical_report(metrics: dict, inside: dict | None, repo_root: Path 
         )
     if v2_tech := render_v2_technical_sections(metrics, repo_root=repo_root):
         lines += [v2_tech, ""]
-    lines += ["", "## Support\n\n<p align=\"center\">\n  If <strong>Shobdo</strong> saves you time, consider supporting ongoing development:\n</p>\n<p align=\"center\">\n  <a href=\"https://buymeacoffee.com/muhib.karim\" target=\"_blank\" rel=\"noopener noreferrer\">\n    <img src=\"https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png\" alt=\"Buy Me a Coffee\" height=\"48\">\n  </a>\n</p>", ""]
     return "\n".join(lines).strip() + "\n"
 
 
