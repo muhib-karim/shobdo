@@ -163,6 +163,31 @@ KN_LM_PRESETS: dict[str, dict[str, Any]] = {
             "ungated ai4bharat/sangraha verified bn sample with 4-layer exact + 13-gram MinHash scrubbing."
         ),
     },
+    "exp_ear_013_v3": {
+        "preset": "exp_ear_013_v3",
+        "experiment_id": "EXP-EAR-013",
+        "train_corpora": CLEAN_ROOM_LM_CORPORA_V2,
+        "optional_corpora": OPTIONAL_LM_CORPORA_V2,
+        "eval_corpora": HELD_OUT_EVAL_CORPORA,
+        "max_unigrams": 52_000,
+        "max_bigrams": 85_000,
+        "max_trigrams": 70_000,
+        "min_unigram_count": 3,
+        "min_bigram_count": 3,
+        "min_trigram_count": 3,
+        "max_gzip_bytes": V2_MAX_GZIP_BUDGET_BYTES,
+        "banglapr_cap": 300_000,
+        "banglagec_cap": 250_000,
+        "subak_train_shards": 47,
+        "banglatlit_cap": 100_000,
+        "vashantor_cap": 50_000,
+        "sangraha_cap": 400_000,
+        "description": (
+            "EXP-EAR-013 v3 1M+ sentence clean-room KN3+Char4 LM (52k/85k/70k top-MI caps, <= 1.45 MB gz, "
+            "schema_version=2) trained on >1.1M de-leaked sentences across BanglaPR, BanglaGEC, SUBAK, "
+            "IndicTTS, BanglaTLit, Vashantor, and Sangraha."
+        ),
+    },
 }
 
 _SENT_SPLIT_RE = re.compile(r"[।\n!?]+")
@@ -650,7 +675,8 @@ def _load_optional_sangraha_bn_sample(work_dir: Path, *, cap: int) -> tuple[list
             for f in list_repo_files("ai4bharat/sangraha", repo_type="dataset")
             if "verified/ben" in f and f.endswith(".parquet")
         )
-        for rel in repo_files[:2]:
+        max_shards = max(2, int(cap) // 80_000 + 2)
+        for rel in repo_files[:max_shards]:
             if len(texts) >= int(cap):
                 break
             lp = Path(

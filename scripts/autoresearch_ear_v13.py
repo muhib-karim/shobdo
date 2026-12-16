@@ -208,6 +208,45 @@ EAR_PRESETS: dict[str, dict[str, Any]] = {
             "VTLP+micEQ+gain+colored-noise (aug_start=2000, rir_prob=0.0), spec_aug_start=1500, 175m"
         ),
     },
+    "exp_ear_012_h100": {
+        "exp_id": "EXP-EAR-012",
+        "preset": "exp_ear_012_h100",
+        "revision": EAR_V20_REVISION,
+        "steps": 80000,
+        "batch_size": 64,
+        "lr": 2.0e-3,
+        "min_lr": 5.0e-5,
+        "warmup_steps": 2000,
+        "rir_prob": 0.0,
+        "rir_start_step": 4000,
+        "spec_aug_start_step": 1500,
+        "aug_start_step": 2000,
+        "acoustic_aug_prob": 0.65,
+        "sc_ctc_layers": (4, 8, 12),
+        "sc_ctc_weight": 0.30,
+        "swa_tail_k": 8,
+        "subak_shards": 47,
+        "subak_cap": 0,
+        "indictts_cap": 20000,
+        "ben10_cap": 15000,
+        "common_voice_cap": 45000,
+        "include_subesco": True,
+        "kathbath_cap": 20000,
+        "max_sec": 20.0,
+        "target_hours": 0.0,
+        "synth_replay_ratio": 0.05,
+        "ema_decay": 0.9995,
+        "max_minutes": 155.0,
+        "collapse_watchdog_step": 4500,
+        "mel_stat_samples": 3000,
+        "balanced_bpe_vocab": True,
+        "cold_start": True,
+        "description": (
+            "Ear v2.0 H100/A100 Extreme Scale (EXP-EAR-012): OOM-safe dynamic micro-batching + ALL 47 SUBAK (20s) + "
+            "IndicTTS + Ben-10 f1+f2 + CommonVoice 17.0 bn (<=45k) + SUBESCO + optional Kathbath + 5% Voice replay, "
+            "stratified 3k mel stats, balanced BPE-1024, bsz=64 bf16 80k steps, SC-CTC (4,8,12)@0.30, top-8 SWA, 155m"
+        ),
+    },
 }
 
 # Clean-room synthetic studio prompts targeting hard Bengali conjuncts, numbers, flaps/nasals, and Banglish tech terms
@@ -993,7 +1032,7 @@ def run_dry_run_self_checks(
     """Zero-GPU / zero-network verification of provenance, LM shallow fusion, SpecAugment v2, watchdog, histograms & gates."""
     prov = verify_ear_v13_provenance()
     if args is not None:
-        default_gpu = "NVIDIA H100 80GB HBM3" if getattr(args, "preset", None) == "exp_ear_010_h100" else "NVIDIA A100-SXM4-40GB"
+        default_gpu = "NVIDIA H100 80GB HBM3" if getattr(args, "preset", None) in ("exp_ear_010_h100", "exp_ear_012_h100") else "NVIDIA A100-SXM4-40GB"
         plan = build_ear_v13_plan(
             gpu_name=getattr(args, "gpu_name", None) or default_gpu,
             preset=getattr(args, "preset", None),
@@ -1482,6 +1521,8 @@ def train_ear_fc22_v13(
             if len(prepared) < 2:
                 continue
 
+            if len(prepared) > 24 and max(x[2] for x in prepared) > 1200:
+                prepared = prepared[:24]
             max_t = ((max(x[2] for x in prepared) + 7) // 8) * 8
             mel_t = torch.zeros((len(prepared), max_t, cfg.n_mels), dtype=torch.float32, device=dev)
             in_lens, tgts, tgt_lens, valid_lens = [], [], [], []
@@ -1795,6 +1836,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--indictts-cap", type=int, default=None)
     p.add_argument("--ben10-cap", type=int, default=None)
     p.add_argument("--common-voice-cap", type=int, default=None, help="fsicoli/common_voice_17_0 CC0 Bengali clip cap (0=off, 45000 in v2.0)")
+    p.add_argument("--include-subesco", action="store_true", default=None, help="Optionally include CC-BY-4.0 SUBESCO bn-BD emotional speech")
+    p.add_argument("--kathbath-cap", type=int, default=None, help="Optional Kathbath Bengali ASR cap if ungated")
     p.add_argument("--max-sec", type=float, default=None, help="Max utterance duration in seconds (12.0 default, 20.0 in v2.0)")
     p.add_argument("--target-hours", type=float, default=None, help="0 = uncapped hours")
     p.add_argument("--mel-stat-samples", type=int, default=None, help="Stratified clip count for mel_mean/mel_inv_std (default 3000)")
@@ -1845,6 +1888,10 @@ def apply_ear_preset_to_args(args: argparse.Namespace) -> argparse.Namespace:
         args.ben10_cap = int(preset_cfg.get("ben10_cap", 1500))
     if args.common_voice_cap is None:
         args.common_voice_cap = int(preset_cfg.get("common_voice_cap", 0))
+    if args.include_subesco is None:
+        args.include_subesco = bool(preset_cfg.get("include_subesco", False))
+    if args.kathbath_cap is None:
+        args.kathbath_cap = int(preset_cfg.get("kathbath_cap", 0))
     if args.max_sec is None:
         args.max_sec = float(preset_cfg.get("max_sec", DEFAULT_MAX_SEC))
     if args.target_hours is None:
@@ -1962,6 +2009,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         common_voice_cap=eff_cv_cap,
         target_hours=args.target_hours,
         max_sec=args.max_sec,
+        include_subesco=bool(getattr(args, "include_subesco", False)),
+        kathbath_cap=int(getattr(args, "kathbath_cap", 0) or 0),
     )
     train_items, val_items, test_sets = data["train"], data["val"], data["tests"]
     del data
@@ -2033,7 +2082,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     g_up = str(gpu_name or "").upper()
     is_h100_a100 = any(tag in g_up for tag in ("A100", "H100", "H200", "B200", "RTX PRO", "BLACKWELL", "G4"))
     is_l4 = "L4" in g_up
-    if getattr(args, "preset", None) == "exp_ear_010_h100" and not is_h100_a100:
+    if getattr(args, "preset", None) in ("exp_ear_010_h100", "exp_ear_012_h100") and not is_h100_a100:
         if is_l4:
             batch_size = min(batch_size, 32)
             steps = min(steps, 32000)

@@ -286,6 +286,50 @@ READ_PRESETS: dict[str, dict[str, Any]] = {
             "parallel PIL prefetch + view-consistency CTC KL (0.05) + 34k 3-stage curriculum (14k/12k/8k, bs=64, bf16, EMA 0.997, Tail SWA k=8)"
         ),
     },
+    "exp_read_007_a100": {
+        "exp_id": "EXP-READ-007",
+        "revision": "v3.0",
+        "preset": "exp_read_007_a100",
+        "num_global_blocks": 3,
+        "max_total_mb": 8.5,
+        "dropout": 0.10,
+        "sgm_label_smoothing": 0.05,
+        "stage1_steps": 20000,
+        "stage2_steps": 18000,
+        "stage3_steps": 12000,
+        "stage1_warmup": 900,
+        "stage2_warmup": 350,
+        "stage3_warmup": 200,
+        "stage2_htrd_prob": 0.42,
+        "stage2_wild_prob": 0.25,
+        "stage3_htrd_prob": 0.34,
+        "stage3_wild_prob": 0.22,
+        "ema_decay": 0.997,
+        "swa_top_k": 10,
+        "batch_size": 64,
+        "max_w": 640,
+        "syn_train_cap": 27007,
+        "htrd_line_cap": 16000,
+        "extra_prose_cap": 80000,
+        "use_full_bn_htrd": True,
+        "conjunct_boost": 3,
+        "wild_enhanced": True,
+        "handwriting_aug": True,
+        "view_consistency_weight": 0.06,
+        "train_det": True,
+        "num_workers": DEFAULT_READ_WORKERS,
+        "max_minutes": 115.0,
+        "frontier_printed_cer_pct": 1.81,
+        "target_htrd_cer_pct": 5.5,
+        "target_wild_cer_pct": 2.5,
+        "training_mode": "read_v30_a100_h100_3global_640w_full_htrd_conj3_det1500_50k_swa_k10",
+        "description": (
+            "Read v3.0 A100/H100 Extreme Frontier (EXP-READ-007): 3-GlobalBlock SVTR-LCNet (<=8.5MB INT8, 0 SGM, 0 ConvInteger) + "
+            "upgraded DBNet-Lite 1500-step detector + max_w=640 + 3x Bengali conjunct oversampling + full CC-BY-4.0 BN-HTRd + "
+            "80k BanglaPR/BanglaGEC prose + enhanced Wild Camera & Handwriting aug + view-consistency KL (0.06) + "
+            "50k 3-stage curriculum (20k/18k/12k, bs=64, bf16, EMA 0.997, Tail SWA k=10)"
+        ),
+    },
 }
 
 
@@ -2691,6 +2735,24 @@ def run_read_v21_autoresearch(args: argparse.Namespace) -> int:
 
     assert_raqm_available()
     gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
+    g_up = str(gpu_name or "").upper()
+    is_h100_a100 = any(tag in g_up for tag in ("A100", "H100", "H200", "B200", "RTX PRO", "BLACKWELL", "G4"))
+    if eff_rev == "v3.0" and not is_h100_a100:
+        if "L4" in g_up:
+            args.stage1_steps = min(int(args.stage1_steps), 15000)
+            args.stage2_steps = min(int(args.stage2_steps), 14000)
+            args.stage3_steps = min(int(args.stage3_steps), 9000)
+            args.batch_size = min(int(args.batch_size), 48)
+        else:
+            args.stage1_steps = min(int(args.stage1_steps), 10000)
+            args.stage2_steps = min(int(args.stage2_steps), 9000)
+            args.stage3_steps = min(int(args.stage3_steps), 6000)
+            args.batch_size = min(int(args.batch_size), 32)
+            args.num_workers = min(int(args.num_workers), 2)
+        print(
+            f"[read-v30] GPU-adaptive schedule on {gpu_name}: stages=({args.stage1_steps}/{args.stage2_steps}/{args.stage3_steps}) bs={args.batch_size} workers={args.num_workers}",
+            flush=True,
+        )
     fonts = fetch_ofl_bengali_fonts(work_dir / "ofl_fonts")
     if not fonts:
         raise RuntimeError("No SIL OFL Bengali fonts available")
@@ -2722,7 +2784,8 @@ def run_read_v21_autoresearch(args: argparse.Namespace) -> int:
     reuse_det_p = args.det_onnx if args.det_onnx is not None else (default_det if default_det.is_file() else None)
     det_model = None
     if args.train_det or reuse_det_p is None:
-        det_model, det_info = train_dbnet_on_synth(tr_texts, fonts, work_dir / "det_run", steps=900, batch_size=8, size=512, lr=1.5e-3, max_minutes=15.0)
+        det_steps = 1500 if eff_rev == "v3.0" else 900
+        det_model, det_info = train_dbnet_on_synth(tr_texts, fonts, work_dir / "det_run", steps=det_steps, batch_size=8, size=512, lr=1.5e-3, max_minutes=20.0)
     else:
         det_info = {"det_params": 375313, "steps": 900, "loss_start_end": [1.4541, 0.1203], "val_mask_iou": 0.9126, "elapsed_s": 0.0, "reused_from": "EXP-READ-001", "reused_onnx": str(reuse_det_p)}
 
@@ -2971,7 +3034,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--htrd-line-cap", type=int, default=None)
     p.add_argument("--det-onnx", type=Path, default=None)
     p.add_argument("--init-rec-ckpt", type=Path, default=None)
-    p.add_argument("--train-det", action="store_true")
+    p.add_argument("--train-det", action="store_true", default=None)
     p.add_argument("--max-minutes", type=float, default=None)
     return p
 
@@ -3036,6 +3099,8 @@ def apply_read_preset_to_args(args: argparse.Namespace) -> argparse.Namespace:
         args.batch_size = int(preset_cfg.get("batch_size", 32))
     if args.max_w is None:
         args.max_w = int(preset_cfg.get("max_w", 480))
+    if args.train_det is None:
+        args.train_det = bool(preset_cfg.get("train_det", False))
     if args.syn_train_cap is None:
         args.syn_train_cap = int(preset_cfg.get("syn_train_cap", DEFAULT_SYN_TRAIN_CAP))
     if args.htrd_line_cap is None:

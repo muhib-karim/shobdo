@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 740" width="1280" height="740" role="img" aria-label="Chart #39 Shobdo Bridge v1.0 tri-modal retrieval MRR@10 and CKA">
+  <metadata>{&quot;chart&quot;:&quot;v2_bridge_trimodal_platonic.svg&quot;,&quot;chart_id&quot;:39,&quot;experiment_id&quot;:&quot;EXP-BRIDGE-001&quot;,&quot;mode&quot;:&quot;awaiting&quot;}</metadata>
+  <defs>
+    <linearGradient id="c39Bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070B19"/>
+      <stop offset="52%" stop-color="#0B1020"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <pattern id="c39Grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.6" opacity="0.45"/>
+    </pattern>
+    <radialGradient id="c39OrbA" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="c39OrbB" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.13"/>
+      <stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="c39Frame" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.52"/>
+      <stop offset="50%" stop-color="#334155" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0.48"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="740" rx="14" fill="url(#c39Bg)"/>
+  <rect width="1280" height="740" rx="14" fill="url(#c39Grid)"/>
+  <circle cx="260" cy="190" r="250" fill="url(#c39OrbA)"/>
+  <circle cx="1020" cy="520" r="260" fill="url(#c39OrbB)"/>
+  <rect x="1.0" y="1.0" width="1278" height="738" rx="13" fill="none" stroke="url(#c39Frame)" stroke-width="1.4"/>
+  <text x="24.0" y="32.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16.5" font-weight="800" fill="#F8FAFC">Shobdo Bridge v1.0: Tri-Modal Audio + Vision + Text Platonic Space (&lt;15 MB)</text>
+  <rect x="950.0" y="13.0" width="306.0" height="22.0" rx="11" fill="#F59E0B" opacity="0.16"/>
+  <rect x="950.0" y="13.0" width="306.0" height="22.0" rx="11" fill="none" stroke="#F59E0B" stroke-width="0.9" opacity="0.72"/>
+  <circle cx="961.0" cy="24.0" r="2.8" fill="#F59E0B"/>
+  <text x="1108.0" y="27.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#FDE68A">[DRY-RUN PREVIEW]</text>
+  <text x="24.0" y="56.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#94A3B8">EXP-BRIDGE-001 | Unified 384-d MRL + 48B 1-bit Binary | GPU: T4</text>
+  <rect x="32.0" y="82.0" width="294.0" height="72.0" rx="10" fill="#0D1526" stroke="#334155" stroke-width="1"/>
+  <text x="48.0" y="104.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#94A3B8">3-Tower Total</text>
+  <text x="48.0" y="134.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="21" font-weight="700" fill="#38BDF8">12.60 MB</text>
+  <text x="197.0" y="134.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#64748B">&lt; 15.0 MB cap</text>
+  <rect x="340.0" y="82.0" width="294.0" height="72.0" rx="10" fill="#0D1526" stroke="#334155" stroke-width="1"/>
+  <text x="356.0" y="104.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#94A3B8">Zero-Shot A-&gt;I</text>
+  <text x="356.0" y="134.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="21" font-weight="700" fill="#10B981">0.4200</text>
+  <text x="505.0" y="134.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#64748B">MRR@10 Audio-&gt;Img</text>
+  <rect x="648.0" y="82.0" width="294.0" height="72.0" rx="10" fill="#0D1526" stroke="#334155" stroke-width="1"/>
+  <text x="664.0" y="104.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#94A3B8">Text-&gt;Image</text>
+  <text x="664.0" y="134.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="21" font-weight="700" fill="#F59E0B">0.6800</text>
+  <text x="813.0" y="134.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#64748B">Bangla Doc Match</text>
+  <rect x="956.0" y="82.0" width="294.0" height="72.0" rx="10" fill="#0D1526" stroke="#334155" stroke-width="1"/>
+  <text x="972.0" y="104.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#94A3B8">Cross-Modal CKA</text>
+  <text x="972.0" y="134.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="21" font-weight="700" fill="#A78BFA">0.5800</text>
+  <text x="1121.0" y="134.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#64748B">Mean off-diag CKA</text>
+  <rect x="32.0" y="172.0" width="620.0" height="508.0" rx="12" fill="#111827" stroke="#1E293B" stroke-width="1.2" opacity="0.95"/>
+  <rect x="33.0" y="173.0" width="618.0" height="2.5" rx="1.5" fill="#38BDF8" opacity="0.82"/>
+  <text x="46.0" y="195.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#F8FAFC">Cross-Modal Retrieval MRR@10 (Float vs Binary)</text>
+  <rect x="532.0" y="181.0" width="108.0" height="18.0" rx="9" fill="#38BDF8" opacity="0.14"/>
+  <rect x="532.0" y="181.0" width="108.0" height="18.0" rx="9" fill="none" stroke="#38BDF8" stroke-width="0.9" opacity="0.72"/>
+  <text x="586.0" y="193.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">384-d / 48B</text>
+  <text x="46.0" y="214.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#94A3B8">Shared InfoNCE Platonic hub connects Speech, Image &amp; Bangla Text</text>
+  <text x="58.0" y="258.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600" fill="#E2E8F0">Audio -&gt; Text (384-d)</text>
+  <rect x="58.0" y="270.0" width="500.0" height="26.0" rx="6" fill="#17243D"/>
+  <rect x="58.0" y="270.0" width="288.8" height="26.0" rx="6" fill="#38BDF8"/>
+  <text x="358.8" y="288.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="12" font-weight="700" fill="#F8FAFC">0.6400</text>
+  <text x="58.0" y="354.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600" fill="#E2E8F0">Text -&gt; Image (384-d)</text>
+  <rect x="58.0" y="366.0" width="500.0" height="26.0" rx="6" fill="#17243D"/>
+  <rect x="58.0" y="366.0" width="305.6" height="26.0" rx="6" fill="#10B981"/>
+  <text x="375.6" y="384.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="12" font-weight="700" fill="#F8FAFC">0.6800</text>
+  <text x="58.0" y="450.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600" fill="#E2E8F0">Audio -&gt; Image Zero-Shot (384-d)</text>
+  <rect x="58.0" y="462.0" width="500.0" height="26.0" rx="6" fill="#17243D"/>
+  <rect x="58.0" y="462.0" width="196.4" height="26.0" rx="6" fill="#F59E0B"/>
+  <text x="266.4" y="480.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="12" font-weight="700" fill="#F8FAFC">0.4200</text>
+  <text x="58.0" y="546.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600" fill="#E2E8F0">Audio -&gt; Image 1-bit Binary (48B)</text>
+  <rect x="58.0" y="558.0" width="500.0" height="26.0" rx="6" fill="#17243D"/>
+  <rect x="58.0" y="558.0" width="171.2" height="26.0" rx="6" fill="#A78BFA"/>
+  <text x="241.2" y="576.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="12" font-weight="700" fill="#F8FAFC">0.3600</text>
+  <rect x="672.0" y="172.0" width="576.0" height="508.0" rx="12" fill="#111827" stroke="#1E293B" stroke-width="1.2" opacity="0.95"/>
+  <rect x="673.0" y="173.0" width="574.0" height="2.5" rx="1.5" fill="#10B981" opacity="0.82"/>
+  <text x="686.0" y="195.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#F8FAFC">Three-Tower Edge Budget &amp; Alignment</text>
+  <rect x="1128.0" y="181.0" width="108.0" height="18.0" rx="9" fill="#10B981" opacity="0.14"/>
+  <rect x="1128.0" y="181.0" width="108.0" height="18.0" rx="9" fill="none" stroke="#10B981" stroke-width="0.9" opacity="0.72"/>
+  <text x="1182.0" y="193.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">Zero ConvInt</text>
+  <text x="686.0" y="214.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#94A3B8">Zero ConvInteger across Audio, Vision, and Text ONNX towers</text>
+  <text x="700.0" y="268.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600" fill="#E2E8F0">Audio Tower (Mel40 Conformer-Tiny)</text>
+  <rect x="700.0" y="282.0" width="480.0" height="24.0" rx="6" fill="#17243D"/>
+  <rect x="700.0" y="282.0" width="357.1" height="24.0" rx="6" fill="#38BDF8"/>
+  <text x="1069.1" y="299.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#F8FAFC">4.10 / 4.5 MB</text>
+  <text x="700.0" y="384.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600" fill="#E2E8F0">Vision Tower (Bangla Doc CNN)</text>
+  <rect x="700.0" y="398.0" width="480.0" height="24.0" rx="6" fill="#17243D"/>
+  <rect x="700.0" y="398.0" width="345.6" height="24.0" rx="6" fill="#10B981"/>
+  <text x="1057.6" y="415.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#F8FAFC">4.40 / 5.0 MB</text>
+  <text x="700.0" y="500.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600" fill="#E2E8F0">Text Tower (Char-Hash + N-gram)</text>
+  <rect x="700.0" y="514.0" width="480.0" height="24.0" rx="6" fill="#17243D"/>
+  <rect x="700.0" y="514.0" width="323.4" height="24.0" rx="6" fill="#A78BFA"/>
+  <text x="1035.4" y="531.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#F8FAFC">4.10 / 5.0 MB</text>
+  <text x="36.0" y="712.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#64748B">Audio+Vision+Text in Unified 384-d MRL &amp; 48B 1-bit Binary Space | Apache-2.0</text>
+</svg>

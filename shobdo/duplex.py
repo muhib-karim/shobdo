@@ -140,6 +140,8 @@ class DuplexTurnResult:
     barge_in_count: int
     latency: DuplexLatencyBreakdown
     repair_decision: dict[str, Any] | None = None
+    speaker_id: str | None = None
+    speaker_embedding_norm: float | None = None
 
     @property
     def total_output_samples(self) -> int:
@@ -166,6 +168,10 @@ class DuplexTurnResult:
         }
         if self.repair_decision is not None:
             payload["repair_decision"] = self.repair_decision
+        if self.speaker_id is not None:
+            payload["speaker_id"] = self.speaker_id
+        if self.speaker_embedding_norm is not None:
+            payload["speaker_embedding_norm"] = round(float(self.speaker_embedding_norm), 6)
         if include_audio:
             payload["audio_chunks"] = [list(c) for c in self.audio_chunks]
         return payload
@@ -182,6 +188,8 @@ class ShobdoDuplexEngine:
         ear: Any = None,
         sense: Any = None,
         voice: Any = None,
+        clear: Any = None,
+        echo: Any = None,
         asr_fn: Callable[[Sequence[float], int], str] | None = None,
         sense_fn: Callable[[str, str], str] | None = None,
         responder_fn: Callable[[str, dict[str, Any]], str] | None = None,
@@ -219,6 +227,8 @@ class ShobdoDuplexEngine:
         self.ear = ear
         self.sense = sense
         self.voice = voice
+        self.clear = clear
+        self.echo = echo
         self.asr_fn = asr_fn
         self.sense_fn = sense_fn
         self.responder_fn = responder_fn
@@ -319,17 +329,20 @@ class ShobdoDuplexEngine:
         return route_to_sense_mode(ear_text, dialect_hint=dialect_hint)
 
     def _run_asr(self, pcm: list[float]) -> str:
+        asr_pcm = pcm
+        if self.clear is not None:
+            asr_pcm = self.clear.enhance_pcm(asr_pcm, sample_rate=self.config.input_sample_rate)
         if self.asr_fn is not None:
-            return str(self.asr_fn(pcm, self.config.input_sample_rate) or "").strip()
+            return str(self.asr_fn(asr_pcm, self.config.input_sample_rate) or "").strip()
         if self.ear is not None:
             try:
                 out = self.ear.transcribe(
-                    pcm,
+                    asr_pcm,
                     sample_rate=self.config.input_sample_rate,
                     nbest_lm=self.config.use_kn3_lm,
                 )
             except TypeError:
-                out = self.ear.transcribe(pcm, sample_rate=self.config.input_sample_rate)
+                out = self.ear.transcribe(asr_pcm, sample_rate=self.config.input_sample_rate)
             if isinstance(out, dict):
                 return str(out.get("text") or "").strip()
             return str(out or "").strip()
@@ -421,6 +434,14 @@ class ShobdoDuplexEngine:
         utt_dur_ms = 1000.0 * len(utterance_pcm) / float(self.config.input_sample_rate)
         accent_label, accent_conf, mean_snr = self._aggregate_accent_and_snr(utterance_frames)
         barge_before = len(self.barge_in_events)
+
+        speaker_id: str | None = None
+        speaker_emb_norm: float | None = None
+        if self.echo is not None and utterance_pcm:
+            emb = self.echo.embed_audio(utterance_pcm, sample_rate=self.config.input_sample_rate)
+            speaker_emb_norm = float(sum(float(v) * float(v) for v in emb) ** 0.5)
+            head_bits = "".join("1" if float(v) >= 0.0 else "0" for v in emb[:16])
+            speaker_id = f"spk_{int(head_bits or '0', 2):04x}"
 
         # 1. Ear Streaming ASR (+ KN3-LM)
         t_asr = self._clock()
@@ -517,6 +538,8 @@ class ShobdoDuplexEngine:
                 total_turn_ms=total_turn_ms,
             ),
             repair_decision=asdict(decision) if decision is not None else None,
+            speaker_id=speaker_id,
+            speaker_embedding_norm=speaker_emb_norm,
         )
 
     def feed_audio_chunk(

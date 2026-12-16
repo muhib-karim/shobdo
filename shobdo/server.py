@@ -63,6 +63,9 @@ _KNOWN_ENDPOINTS = frozenset({
     "/v1/audio/speech",
     "/v1/audio/speech/stream",
     "/v1/audio/transcriptions",
+    "/v1/audio/enhance",
+    "/v1/audio/diarize",
+    "/v1/audio/verify",
     "/v1/sense",
     "/v1/sense/stream",
     "/v1/ocr",
@@ -72,6 +75,8 @@ _KNOWN_ENDPOINTS = frozenset({
     "/v1/rag/query",
     "/v1/guard/scan",
     "/v1/guard/redact",
+    "/v1/bridge/embed",
+    "/v1/bridge/search",
     "/v1/pipeline/speech-to-speech",
     "/v1/pipeline/ocr-to-speech",
 })
@@ -89,6 +94,9 @@ _PATH_TO_BILLING_METRIC: dict[str, str] = {
     "/v1/audio/speech": "tts_1k_chars",
     "/v1/audio/speech/stream": "tts_1k_chars",
     "/v1/audio/transcriptions": "asr_audio_sec",
+    "/v1/audio/enhance": "asr_audio_sec",
+    "/v1/audio/diarize": "asr_audio_sec",
+    "/v1/audio/verify": "asr_audio_sec",
     "/v1/sense": "sense_1k_tokens",
     "/v1/sense/stream": "sense_1k_tokens",
     "/v1/ocr": "ocr_pages",
@@ -98,6 +106,8 @@ _PATH_TO_BILLING_METRIC: dict[str, str] = {
     "/v1/rag/query": "rag_queries",
     "/v1/guard/scan": "guard_scans",
     "/v1/guard/redact": "guard_scans",
+    "/v1/bridge/embed": "embed_1k_tokens",
+    "/v1/bridge/search": "rag_queries",
     "/v1/pipeline/speech-to-speech": "asr_audio_sec",
     "/v1/pipeline/ocr-to-speech": "ocr_pages",
 }
@@ -876,6 +886,9 @@ class ShobdoBackend:
     guard: Any = None
     rag: Any = None
     doc_intel: Any = None
+    clear: Any = None
+    echo: Any = None
+    bridge: Any = None
 
     def loaded_modalities(self) -> list[str]:
         return [
@@ -1044,6 +1057,67 @@ def _make_handler(
                     models_dir=resolved_models_dir,
                 )
             return ext_cache["doc_intel"]
+
+    def _get_clear():
+        if getattr(backend, "clear", None) is not None:
+            return backend.clear
+        with ext_lock:
+            if "clear" not in ext_cache:
+                from shobdo.clear import ClearONNX
+
+                ext_cache["clear"] = ClearONNX(model_path=resolved_models_dir)
+            return ext_cache["clear"]
+
+    def _get_echo():
+        if getattr(backend, "echo", None) is not None:
+            return backend.echo
+        with ext_lock:
+            if "echo" not in ext_cache:
+                from shobdo.echo import EchoONNX
+
+                ext_cache["echo"] = EchoONNX(model_path=resolved_models_dir)
+            return ext_cache["echo"]
+
+    def _get_bridge():
+        if getattr(backend, "bridge", None) is not None:
+            return backend.bridge
+        with ext_lock:
+            if "bridge" not in ext_cache:
+                from shobdo.bridge import BridgeONNX
+
+                ext_cache["bridge"] = BridgeONNX(models_dir=resolved_models_dir)
+            return ext_cache["bridge"]
+
+    def _decode_audio_payload_pcm(audio_bytes: bytes, *, fallback_sr: int = 16000) -> tuple[list[float], int]:
+        from shobdo.ear import _decode_audio_input
+
+        samples, sr = _decode_audio_input(audio_bytes)
+        if not samples:
+            raise ValueError("Invalid or empty PCM16 WAV audio payload")
+        return samples, int(sr or fallback_sr)
+
+    def _encode_bridge_item(eng: Any, modality: str, item: dict[str, Any], *, dim: int, sample_rate: int = 16000) -> list[float]:
+        mod = str(modality).strip().lower()
+        if mod == "text":
+            txt = str(item.get("text", "")).strip()
+            if not txt:
+                raise ValueError("Missing non-empty 'text' for bridge text encoding")
+            return eng.encode_text([txt], dim=dim)[0]
+        if mod == "audio":
+            audio_b = _decode_base64_payload(item.get("audio_b64"), "audio_b64")
+            pcm, sr = _decode_audio_payload_pcm(audio_b, fallback_sr=int(item.get("sample_rate", sample_rate)))
+            return eng.encode_audio([pcm], sample_rate=sr, dim=dim)[0]
+        if mod == "image":
+            img_b = _decode_base64_payload(item.get("image_b64"), "image_b64")
+            try:
+                from PIL import Image
+
+                with Image.open(io.BytesIO(img_b)) as im:
+                    return eng.encode_image([im], dim=dim)[0]
+            except Exception:
+                grid = [[float(b) / 255.0 for b in img_b[:24]] or [0.0] * 24] * 24
+                return eng.encode_image([grid], dim=dim)[0]
+        raise ValueError(f"Unsupported bridge modality {modality!r}; expected 'text', 'audio', or 'image'")
 
     class _ShobdoHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -1961,6 +2035,97 @@ def _make_handler(
                     self._handle_transcriptions(body)
                     return
 
+                if path == "/v1/audio/enhance":
+                    ctype = (self.headers.get("Content-Type") or "").lower()
+                    sr_req = 16000
+                    resp_fmt = "json"
+                    if "audio/" in ctype or "application/octet-stream" in ctype:
+                        if not body:
+                            self._send_json(400, {"error": "Empty audio payload"})
+                            return
+                        audio_bytes = body
+                    else:
+                        req = _parse_json_object(body)
+                        audio_bytes = _decode_base64_payload(req.get("audio_b64"), "audio_b64")
+                        if "sample_rate" in req and req["sample_rate"] is not None:
+                            sr_req = _parse_positive_int("sample_rate", req["sample_rate"])
+                        resp_fmt = str(req.get("response_format", "json")).strip().lower()
+                        if resp_fmt not in ("json", "wav"):
+                            raise ValueError("Field 'response_format' must be 'json' or 'wav'")
+                    samples, sr = _decode_audio_payload_pcm(audio_bytes, fallback_sr=sr_req)
+                    clr = _get_clear()
+                    enhanced = clr.enhance_pcm(samples, sample_rate=sr)
+                    wav_out = encode_pcm16_wav_bytes(enhanced, sample_rate=sr)
+                    if resp_fmt == "wav":
+                        self._send_bytes(200, wav_out, "audio/wav")
+                        return
+                    self._send_json(
+                        200,
+                        {
+                            "object": "audio_enhance",
+                            "sample_rate": sr,
+                            "num_samples": len(enhanced),
+                            "fallback_mode": bool(clr.fallback_mode),
+                            "audio_wav_b64": base64.b64encode(wav_out).decode("ascii"),
+                            "audio_bytes": len(wav_out),
+                        },
+                    )
+                    return
+
+                if path == "/v1/audio/diarize":
+                    ctype = (self.headers.get("Content-Type") or "").lower()
+                    sr_req = 16000
+                    dim = 192
+                    transcribe = False
+                    cluster_th = None
+                    max_spk = 6
+                    if "audio/" in ctype or "application/octet-stream" in ctype:
+                        if not body:
+                            self._send_json(400, {"error": "Empty audio payload"})
+                            return
+                        audio_bytes = body
+                    else:
+                        req = _parse_json_object(body)
+                        audio_bytes = _decode_base64_payload(req.get("audio_b64"), "audio_b64")
+                        if "sample_rate" in req and req["sample_rate"] is not None:
+                            sr_req = _parse_positive_int("sample_rate", req["sample_rate"])
+                        dim = int(req.get("dim", 192))
+                        transcribe = bool(req.get("transcribe", False))
+                        if "cluster_threshold" in req and req["cluster_threshold"] is not None:
+                            cluster_th = _parse_finite_float("cluster_threshold", req["cluster_threshold"])
+                        if "max_speakers" in req and req["max_speakers"] is not None:
+                            max_spk = _parse_positive_int("max_speakers", req["max_speakers"])
+                    samples, sr = _decode_audio_payload_pcm(audio_bytes, fallback_sr=sr_req)
+                    ech = _get_echo()
+                    if transcribe and backend.ear is not None:
+                        out_diar = ech.diarize_and_transcribe(samples, ear_runtime=backend.ear, sample_rate=sr)
+                    else:
+                        out_diar = ech.diarize_audio(
+                            samples,
+                            sample_rate=sr,
+                            dim=dim,
+                            cluster_threshold=cluster_th,
+                            max_speakers=max_spk,
+                        )
+                    self._send_json(200, out_diar)
+                    return
+
+                if path == "/v1/audio/verify":
+                    req = _parse_json_object(body)
+                    audio_a = _decode_base64_payload(req.get("audio_a_b64"), "audio_a_b64")
+                    audio_b = _decode_base64_payload(req.get("audio_b_b64"), "audio_b_b64")
+                    sr_req = _parse_positive_int("sample_rate", req["sample_rate"]) if req.get("sample_rate") is not None else 16000
+                    pcm_a, sr_a = _decode_audio_payload_pcm(audio_a, fallback_sr=sr_req)
+                    pcm_b, _ = _decode_audio_payload_pcm(audio_b, fallback_sr=sr_a)
+                    dim = int(req.get("dim", 192))
+                    threshold = (
+                        _parse_finite_float("threshold", req["threshold"], min_value=-1.0, max_value=1.0)
+                        if req.get("threshold") is not None
+                        else None
+                    )
+                    self._send_json(200, _get_echo().verify(pcm_a, pcm_b, sample_rate=sr_a, dim=dim, threshold=threshold))
+                    return
+
                 if path == "/v1/sense":
                     if backend.sense is None:
                         self._send_json(503, {"error": "Sense engine not loaded"})
@@ -2135,6 +2300,76 @@ def _make_handler(
                             return
                         out_doc = di.extract(body)
                     self._send_json(200, out_doc)
+                    return
+
+                if path == "/v1/bridge/embed":
+                    req = _parse_json_object(body)
+                    br = _get_bridge()
+                    mod = str(req.get("modality", "text")).strip().lower()
+                    dim = int(req.get("dim", 384))
+                    binary_flag = bool(req.get("binary", False))
+                    sr_req = int(req.get("sample_rate", 16000))
+                    if mod == "text" and isinstance(req.get("texts"), list) and req["texts"]:
+                        vecs = br.encode_text([str(x) for x in req["texts"]], dim=dim)
+                    else:
+                        vecs = [_encode_bridge_item(br, mod, req, dim=dim, sample_rate=sr_req)]
+                    items = [
+                        {"object": "embedding", "index": i, "embedding": br.binarize(v).hex() if binary_flag else v}
+                        for i, v in enumerate(vecs)
+                    ]
+                    self._send_json(
+                        200,
+                        {
+                            "object": "list",
+                            "model": "shobdo-bridge-v1",
+                            "modality": mod,
+                            "dim": dim,
+                            "binary": binary_flag,
+                            "fallback_mode": bool(br.fallback_mode),
+                            "data": items,
+                        },
+                    )
+                    return
+
+                if path == "/v1/bridge/search":
+                    req = _parse_json_object(body)
+                    br = _get_bridge()
+                    q_mod = str(req.get("query_modality", "text")).strip().lower()
+                    c_mod = str(req.get("candidate_modality", "text")).strip().lower()
+                    dim = int(req.get("dim", 384))
+                    top_k = _parse_positive_int("top_k", req.get("top_k", 5))
+                    sr_req = int(req.get("sample_rate", 16000))
+                    q_item = {
+                        "text": req.get("query_text", req.get("text")),
+                        "audio_b64": req.get("query_audio_b64", req.get("audio_b64")),
+                        "image_b64": req.get("query_image_b64", req.get("image_b64")),
+                        "sample_rate": sr_req,
+                    }
+                    q_vec = _encode_bridge_item(br, q_mod, q_item, dim=dim, sample_rate=sr_req)
+                    raw_cands = req.get("candidates")
+                    if not isinstance(raw_cands, list) or not raw_cands:
+                        raise ValueError("Expected non-empty 'candidates' list")
+                    c_vecs: list[list[float]] = []
+                    for cand in raw_cands:
+                        if isinstance(cand, str):
+                            c_vecs.append(_encode_bridge_item(br, "text", {"text": cand}, dim=dim, sample_rate=sr_req))
+                        elif isinstance(cand, dict):
+                            item_mod = str(cand.get("modality", c_mod))
+                            c_vecs.append(_encode_bridge_item(br, item_mod, cand, dim=dim, sample_rate=sr_req))
+                        else:
+                            raise ValueError("Each candidate must be a string or object")
+                    hits = br.cross_modal_search(q_vec, c_vecs, top_k=top_k)
+                    self._send_json(
+                        200,
+                        {
+                            "object": "list",
+                            "model": "shobdo-bridge-v1",
+                            "query_modality": q_mod,
+                            "dim": dim,
+                            "fallback_mode": bool(br.fallback_mode),
+                            "results": hits,
+                        },
+                    )
                     return
 
                 if path == "/v1/pipeline/speech-to-speech":

@@ -56,7 +56,7 @@ cleanup_session() {
     colab --config "${SLOT_CFG}" stop -s "${SESSION_NAME}" </dev/null >/dev/null 2>&1 && break
     sleep 2
   done
-  log_err "[shobdo-wave] Stopped ${SESSION_NAME} (exit=${rc})."
+  log_err "[shobdo-wave] Stopped ${SESSION_NAME} (${COLAB_ACCOUNT:-muhib}, exit=${rc})."
   exit "${rc}"
 }
 
@@ -68,6 +68,7 @@ trap 'cleanup_session' EXIT INT TERM
 export COLAB_CLI_ASSIGN_RETRIES="${COLAB_CLI_ASSIGN_RETRIES:-1}"
 export COLAB_CLI_REQUEST_TIMEOUT="${COLAB_CLI_REQUEST_TIMEOUT:-45}"
 
+log_out "[shobdo-wave] Account=${COLAB_ACCOUNT:-muhib} Session=${SESSION_NAME} Tiers=${GPU_TIERS}"
 PROVISIONED_TIER=""
 for _t in "${TIER_LIST[@]}"; do
   log_out "[shobdo-wave] Provisioning ${SESSION_NAME} (${_t})..."
@@ -219,6 +220,13 @@ while True:
                     sys.stdout.flush()
         rc = int(open(RC_FILE).read().strip() or "1")
         if rc != 0:
+            if os.path.exists(LOG_FILE):
+                try:
+                    tail_lines = open(LOG_FILE, "r", encoding="utf-8", errors="replace").read().splitlines()[-80:]
+                    if tail_lines:
+                        print("[shobdo-wave-remote] --- LAST 80 LOG LINES ---\n" + "\n".join(tail_lines), flush=True)
+                except Exception:
+                    pass
             print(f"[shobdo-wave-remote] FAILED rc={rc}", flush=True)
             raise RuntimeError(f"Remote wave script exited with {rc}")
         print("[shobdo-wave-remote] DONE rc=0", flush=True)

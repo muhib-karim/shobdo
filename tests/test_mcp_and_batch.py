@@ -254,7 +254,7 @@ class TestMCPProtocolAndZeroDepTools(unittest.TestCase):
         assert ping_resp is not None
         self.assertEqual(ping_resp["result"], {})
 
-        # tools/list returns all 8 strictly typed schemas
+        # tools/list returns all 13 strictly typed schemas
         tools_resp = server.handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
         assert tools_resp is not None
         tools = tools_resp["result"]["tools"]
@@ -270,6 +270,11 @@ class TestMCPProtocolAndZeroDepTools(unittest.TestCase):
                 "shobdo_read_image",
                 "shobdo_models_info",
                 "shobdo_doctor",
+                "shobdo_enhance_wav",
+                "shobdo_diarize_wav",
+                "shobdo_verify_speaker",
+                "shobdo_bridge_embed",
+                "shobdo_bridge_search",
             ],
         )
         for tool in tools:

@@ -13,8 +13,8 @@ import subprocess
 import sys
 import time
 
-ALLOWED_GPU_TIERS = frozenset(("T4", "L4", "A100", "CPU"))
-DEFAULT_CU_RATES = {"CPU": 0.08, "T4": 1.15, "L4": 1.94, "A100": 6.80}
+ALLOWED_GPU_TIERS = frozenset(("T4", "L4", "G4", "A100", "H100", "CPU"))
+DEFAULT_CU_RATES = {"CPU": 0.08, "T4": 1.15, "L4": 1.94, "G4": 9.50, "A100": 6.80, "H100": 18.05}
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -146,6 +146,26 @@ def query_colab_balance() -> float | None:
 def query_colab_sessions(owned_prefix: str = "shobdo-") -> SessionInventory:
     res = subprocess.run(["colab", "sessions"], env=_colab_env(), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
     return parse_colab_sessions(res.stdout + "\n" + res.stderr, owned_prefix=owned_prefix)
+
+
+def query_all_accounts(accounts: tuple[str, ...] = ("muhib", "karim"), owned_prefix: str = "shobdo-") -> dict[str, dict]:
+    """Query live session inventory and CU balance across configured Colab Ultra accounts."""
+    out: dict[str, dict] = {}
+    for acc in accounts:
+        env = _colab_env()
+        env["COLAB_ACCOUNT"] = acc
+        sres = subprocess.run(["colab", "sessions"], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+        ures = subprocess.run(["colab", "usage"], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+        inv = parse_colab_sessions(sres.stdout + "\n" + sres.stderr, owned_prefix=owned_prefix)
+        m = re.search(r"Current balance:\s*([0-9]+(?:\.[0-9]+)?)", ures.stdout + "\n" + ures.stderr)
+        bal = float(m.group(1)) if m else None
+        out[acc] = {
+            "balance_cu": bal,
+            "owned": inv.owned,
+            "foreign": inv.foreign,
+            "available_slots_5": inv.available_slots(5),
+        }
+    return out
 
 
 class ColabFleet:

@@ -115,6 +115,13 @@ def _load_context(telemetry: dict[str, Any], repo_root: Path) -> dict[str, Any]:
     read_v1 = telemetry.get("read_v1") or _read_json(tdir / "read_v1.json") or metrics.get("read_v1") or {}
     wave_c = telemetry.get("wave_c") or _read_json(tdir / "wave_c_release_eval.json") or metrics.get("wave_c") or {}
     edge_quant = telemetry.get("edge_quant") or _read_json(tdir / "edge_quant.json") or metrics.get("edge_quant") or {}
+    pulse_v1 = telemetry.get("pulse_v1") or _read_json(tdir / "pulse_v1.json") or {}
+    embed_v1 = telemetry.get("embed_v1") or _read_json(tdir / "embed_v1.json") or {}
+    guard_v1 = telemetry.get("guard_v1") or _read_json(tdir / "guard_v1.json") or {}
+    clear_v1 = telemetry.get("clear_v1") or _read_json(tdir / "clear_v1.json") or {}
+    echo_v1 = telemetry.get("echo_v1") or _read_json(tdir / "echo_v1.json") or {}
+    bridge_v1 = telemetry.get("bridge_v1") or _read_json(tdir / "bridge_v1.json") or {}
+    distill_v1 = telemetry.get("distill_v1") or _read_json(tdir / "distill_v1.json") or {}
     inside_v2 = _read_json(repo_root / "web" / "assets" / "inside_data.v2.json")
     inside_legacy = telemetry.get("inside") or _read_json(repo_root / "web" / "assets" / "inside_data.json")
     if not inside_v2:
@@ -136,6 +143,13 @@ def _load_context(telemetry: dict[str, Any], repo_root: Path) -> dict[str, Any]:
         "read_v1": read_v1,
         "wave_c": wave_c,
         "edge_quant": edge_quant,
+        "pulse_v1": pulse_v1,
+        "embed_v1": embed_v1,
+        "guard_v1": guard_v1,
+        "clear_v1": clear_v1,
+        "echo_v1": echo_v1,
+        "bridge_v1": bridge_v1,
+        "distill_v1": distill_v1,
         "inside_v2": inside_v2,
         "ar_rows": ar_rows,
     }
@@ -511,7 +525,7 @@ def render_hero_banner_svg(ctx: dict[str, Any]) -> str:
     lines = _canvas_open(
         w,
         h,
-        "Shobdo v1.0: Clean-Room Apache-2.0 Four-Modality Bangla Edge-AI Hero Banner",
+        "Shobdo v2.0: Clean-Room Apache-2.0 10-Modality Bangla Edge-AI Foundation Hero Banner",
         defs_extra=defs_extra,
     )
 
@@ -525,10 +539,10 @@ def render_hero_banner_svg(ctx: dict[str, Any]) -> str:
 
     # Sweeping layered acoustic waveform harmonics in 4 modality colors
     wave_specs = [
-        (THEME["voice"], 114.0, 28.0, 2.3, 0.2, 11.0, 5.1, 2.2),
-        (THEME["sense"], 128.0, 24.0, 2.8, 1.3, 9.5, 6.2, 2.0),
-        (THEME["ear"], 142.0, 21.0, 3.2, 2.4, 8.5, 7.1, 1.9),
-        (THEME["read"], 156.0, 18.0, 3.7, 3.6, 7.0, 8.3, 1.8),
+        (THEME["voice"], 108.0, 24.0, 2.3, 0.2, 9.5, 5.1, 2.1),
+        (THEME["sense"], 122.0, 21.0, 2.8, 1.3, 8.5, 6.2, 1.9),
+        (THEME["ear"], 136.0, 18.0, 3.2, 2.4, 7.5, 7.1, 1.8),
+        (THEME["read"], 150.0, 16.0, 3.7, 3.6, 6.5, 8.3, 1.7),
     ]
     lines.append('  <g mask="url(#waveMask)">')
     for col, y_mid, amp, freq, phase, h2_a, h2_f, sw in wave_specs:
@@ -537,73 +551,84 @@ def render_hero_banner_svg(ctx: dict[str, Any]) -> str:
         lines.append(f'    <path d="{d}" fill="none" stroke="{col}" stroke-width="{sw:.1f}" opacity="0.88" stroke-linecap="round"/>')
     lines.append("  </g>")
 
-    # Constellation network nodes (right upper hemisphere)
+    # 10-Modality Platonic Constellation (right upper hemisphere, orbiting central hub)
     constellation_nodes = [
-        (858.0, 116.0, 5.2, THEME["voice"], "VOICE"),
-        (956.0, 76.0, 5.2, THEME["sense"], "SENSE"),
-        (1062.0, 108.0, 5.2, THEME["ear"], "EAR"),
-        (1118.0, 174.0, 5.2, THEME["read"], "READ"),
-        (986.0, 152.0, 6.2, THEME["ink"], "CORE"),
-        (896.0, 184.0, 3.4, THEME["violet"], ""),
-        (1042.0, 196.0, 3.4, THEME["cyan"], ""),
-        (912.0, 96.0, 2.8, THEME["silver"], ""),
-        (1124.0, 74.0, 2.8, THEME["ear_hi"], ""),
+        (860.0, 82.0, 4.6, THEME["voice"], "VOICE", -11.0),
+        (944.0, 66.0, 4.6, THEME["sense"], "SENSE", -11.0),
+        (1044.0, 66.0, 4.6, THEME["ear"], "EAR", -11.0),
+        (1128.0, 82.0, 4.6, THEME["read"], "READ", -11.0),
+        (826.0, 120.0, 4.2, THEME["cyan"], "PULSE", -11.0),
+        (1156.0, 120.0, 4.2, THEME["violet"], "BRIDGE", -11.0),
+        (866.0, 158.0, 4.2, THEME["sense_hi"], "EMBED", 15.0),
+        (944.0, 166.0, 4.2, THEME["voice_hi"], "GUARD", 15.0),
+        (1044.0, 166.0, 4.2, THEME["read_hi"], "CLEAR", 15.0),
+        (1122.0, 158.0, 4.2, THEME["ear_hi"], "ECHO", 15.0),
+        (994.0, 118.0, 6.2, THEME["ink"], "PLATONIC", 17.0),
     ]
-    edges = [
-        (0, 4, THEME["voice"]),
-        (1, 4, THEME["sense"]),
-        (2, 4, THEME["ear"]),
-        (3, 4, THEME["read"]),
-        (0, 1, THEME["silver"]),
-        (1, 2, THEME["silver"]),
-        (2, 3, THEME["silver"]),
-        (0, 5, THEME["violet"]),
-        (5, 4, THEME["violet"]),
-        (4, 6, THEME["cyan"]),
-        (6, 3, THEME["read"]),
-        (1, 7, THEME["sense"]),
-        (2, 8, THEME["ear"]),
-    ]
-    for a, b, col in edges:
+    hub_idx = 10
+    ring_edges = [(i, (i + 1) % 10, constellation_nodes[i][3]) for i in range(10)]
+    spoke_edges = [(i, hub_idx, constellation_nodes[i][3]) for i in range(10)]
+    for a, b, col in ring_edges + spoke_edges:
         x1, y1 = constellation_nodes[a][0], constellation_nodes[a][1]
         x2, y2 = constellation_nodes[b][0], constellation_nodes[b][1]
-        lines.append(_line(x1, y1, x2, y2, col, w=1.1, opacity=0.36))
-    for nx, ny, nr, col, lbl in constellation_nodes:
+        lines.append(_line(x1, y1, x2, y2, col, w=1.05, opacity=0.34 if b == hub_idx else 0.24))
+    for nx, ny, nr, col, lbl, dy in constellation_nodes:
         lines.extend(_glow_dot(nx, ny, nr, col, ring_fill=THEME["bg0"]))
         if lbl:
-            ly = ny - 13.0 if lbl != "CORE" else ny + 20.0
-            lines.append(_txt(nx, ly, lbl, size=9.0, fill=col, weight=700, anchor="middle", family=FONT_MONO, letter_spacing=1.0))
+            lines.append(_txt(nx, ny + dy, lbl, size=8.3 if lbl != "PLATONIC" else 8.5, fill=col, weight=700, anchor="middle", family=FONT_MONO, letter_spacing=0.9))
 
     # Top-right compact engineering badge strip
-    lines.extend(_pill(846.0, 22.0, 92.0, 22.0, "APACHE-2.0", fg=THEME["sense_hi"], bg=THEME["sense"], border=THEME["sense"], size=9.5))
-    lines.extend(_pill(946.0, 22.0, 108.0, 22.0, "0 CONVINTEGER", fg=THEME["read_hi"], bg=THEME["read"], border=THEME["read"], size=9.5))
-    lines.extend(_pill(1062.0, 22.0, 94.0, 22.0, "0 CLOUD", fg=THEME["ear_hi"], bg=THEME["ear"], border=THEME["ear"], size=9.5))
+    lines.extend(_pill(846.0, 18.0, 92.0, 22.0, "APACHE-2.0", fg=THEME["sense_hi"], bg=THEME["sense"], border=THEME["sense"], size=9.5))
+    lines.extend(_pill(946.0, 18.0, 108.0, 22.0, "0 CONVINTEGER", fg=THEME["read_hi"], bg=THEME["read"], border=THEME["read"], size=9.5))
+    lines.extend(_pill(1062.0, 18.0, 94.0, 22.0, "0 CLOUD", fg=THEME["ear_hi"], bg=THEME["ear"], border=THEME["ear"], size=9.5))
 
     # Architectural Bengali Masthead
-    lines.append(_txt(52.0, 46.0, "FOUR-MODALITY BANGLA EDGE-AI PLATFORM", size=10.5, fill=THEME["cyan"], weight=700, family=FONT_MONO, letter_spacing=2.3))
+    lines.append(_txt(52.0, 44.0, "10-MODALITY BANGLA EDGE-AI FOUNDATION PLATFORM", size=10.5, fill=THEME["cyan"], weight=700, family=FONT_MONO, letter_spacing=2.1))
 
     # Soft dark depth silhouette + luminous calligraphic Bengali centerpiece
-    lines.append(_txt(52.0, 138.0, "শব্দ", size=82.0, fill="#020617", weight=700, family=FONT_BENGALI, opacity=0.75))
-    lines.append(_txt(50.0, 135.0, "শব্দ", size=82.0, fill="url(#bnTitleGrad)", weight=700, family=FONT_BENGALI))
-    lines.append(_txt(264.0, 131.0, "SHOBDO", size=56.0, fill=THEME["ink"], weight=800, family=FONT_SANS, letter_spacing=-1.2))
-    lines.extend(_pill(554.0, 95.0, 66.0, 28.0, "v1.0", fg=THEME["sense_hi"], bg=THEME["sense"], border=THEME["sense_hi"], size=13.0, weight=800, solid_bg=THEME["bg0"]))
+    lines.append(_txt(52.0, 134.0, "শব্দ", size=80.0, fill="#020617", weight=700, family=FONT_BENGALI, opacity=0.75))
+    lines.append(_txt(50.0, 131.0, "শব্দ", size=80.0, fill="url(#bnTitleGrad)", weight=700, family=FONT_BENGALI))
+    lines.append(_txt(264.0, 127.0, "SHOBDO", size=54.0, fill=THEME["ink"], weight=800, family=FONT_SANS, letter_spacing=-1.2))
+    lines.extend(_pill(554.0, 92.0, 68.0, 27.0, "v2.0", fg=THEME["sense_hi"], bg=THEME["sense"], border=THEME["sense_hi"], size=13.0, weight=800, solid_bg=THEME["bg0"]))
 
     # Subtitle
     lines.append(
         _txt(
             52.0,
-            173.0,
-            "Clean-Room Apache-2.0 Four-Modality Bangla Edge-AI · Zero Server Calls · <30 MB/Shard",
-            size=16.0,
+            165.0,
+            "Clean-Room Apache-2.0 10-Modality Bangla Edge-AI · Zero Server Calls · <30 MB/Shard · 42 Charts",
+            size=13.8,
             fill=THEME["silver"],
             weight=500,
         )
     )
 
-    # Golden-ratio Bengali matra accent rule (length = 1200 / phi = 741.6px; rect guarantees gradient rendering)
-    m_x0, m_len, m_y = 52.0, 741.6, 195.0
-    lines.append(_rect(m_x0, m_y - 2.0, m_len, 7.0, "url(#matraGrad)", rx=3.5, opacity=0.18))
-    lines.append(_rect(m_x0, m_y, m_len, 2.8, "url(#matraGrad)", rx=1.4, opacity=0.96))
+    # Golden-ratio Bengali matra accent rule
+    m_x0, m_len, m_y = 52.0, 710.0, 182.0
+    lines.append(_rect(m_x0, m_y - 2.0, m_len, 6.0, "url(#matraGrad)", rx=3.0, opacity=0.18))
+    lines.append(_rect(m_x0, m_y, m_len, 2.5, "url(#matraGrad)", rx=1.25, opacity=0.96))
+
+    # Frontier 6-Module Ribbon Strip (live sizes when promoted, architecture budgets before promotion)
+    pulse_mb = _f(((ctx.get("pulse_v1") or {}).get("onnx_export") or {}).get("size_mb"), 0.26)
+    embed_mb = _f(((ctx.get("embed_v1") or {}).get("onnx_export") or {}).get("size_mb"), 10.81)
+    guard_mb = _f(((ctx.get("guard_v1") or {}).get("onnx_export") or {}).get("size_mb"), 6.21)
+    clear_exp = (ctx.get("clear_v1") or {}).get("onnx_export") or {}
+    echo_exp = (ctx.get("echo_v1") or {}).get("onnx_export") or {}
+    bridge_exp = (ctx.get("bridge_v1") or {}).get("onnx_export") or {}
+    clear_lbl = f"CLEAR {_f(clear_exp.get('size_mb')):.2f} MB" if clear_exp.get("size_mb") else "CLEAR <2.5 MB"
+    echo_lbl = f"ECHO {_f(echo_exp.get('size_mb')):.2f} MB" if echo_exp.get("size_mb") else "ECHO <6.5 MB"
+    bridge_lbl = f"BRIDGE {_f(bridge_exp.get('total_mb')):.2f} MB" if bridge_exp.get("total_mb") else "BRIDGE <15 MB"
+    frontier_pills = [
+        (f"PULSE {pulse_mb:.2f} MB", THEME["cyan"], THEME["cyan"]),
+        (f"EMBED {embed_mb:.2f} MB", THEME["sense_hi"], THEME["sense"]),
+        (f"GUARD {guard_mb:.2f} MB", THEME["voice_hi"], THEME["voice"]),
+        (clear_lbl, THEME["read_hi"], THEME["read"]),
+        (echo_lbl, THEME["ear_hi"], THEME["ear"]),
+        (bridge_lbl, THEME["violet"], THEME["violet_deep"]),
+    ]
+    for idx_f, (f_lbl, f_fg, f_col) in enumerate(frontier_pills):
+        px = 44.0 + idx_f * (176.0 + 11.2)
+        lines.extend(_pill(px, 198.0, 176.0, 21.0, f_lbl, fg=f_fg, bg=f_col, border=f_col, size=9.4, weight=700, bg_opacity=0.16, solid_bg=THEME["bg0"]))
 
     # 4 Glowing Live-Metric Glass Cards along the bottom
     cards = [
@@ -648,7 +673,7 @@ def render_hero_banner_svg(ctx: dict[str, Any]) -> str:
             THEME["read_hi"],
         ),
     ]
-    card_w, card_h, gap, start_x, card_y = 266.0, 134.0, 16.0, 44.0, 222.0
+    card_w, card_h, gap, start_x, card_y = 266.0, 132.0, 16.0, 44.0, 232.0
     for idx, (name, sz_txt, kpi, unit, sub1, sub2, col, col_hi) in enumerate(cards):
         cx = start_x + idx * (card_w + gap)
         lines.extend(_glass_panel(cx, card_y, card_w, card_h, accent=col, rx=12.0, fill_opacity=0.92))

@@ -632,6 +632,9 @@ class EngineRegistry:
     threads: int = 1
     auto_load: bool = True
     doctor_fn: Callable[..., dict[str, Any]] | None = None
+    clear: Any = None
+    echo: Any = None
+    bridge: Any = None
     _load_errors: dict[str, str] = field(default_factory=dict)
 
     def loaded_modalities(self) -> list[str]:
@@ -642,6 +645,9 @@ class EngineRegistry:
                 ("sense", self.sense),
                 ("ear", self.ear),
                 ("read", self.read),
+                ("clear", self.clear),
+                ("echo", self.echo),
+                ("bridge", self.bridge),
             )
             if eng is not None
         ]
@@ -733,6 +739,39 @@ class EngineRegistry:
         except Exception as exc:
             self._load_errors["read"] = str(exc)
             raise EngineUnavailableError(f"Failed to load ReadONNX from {mdir}: {exc}") from exc
+
+    def get_clear(self) -> Any:
+        if self.clear is not None:
+            return self.clear
+        if not self.auto_load:
+            raise EngineUnavailableError("Clear speech enhancer engine is not loaded (auto_load=False)")
+        from shobdo.clear import ClearONNX
+
+        mdir = self._effective_models_dir()
+        self.clear = ClearONNX(model_path=mdir, threads=self.threads)
+        return self.clear
+
+    def get_echo(self) -> Any:
+        if self.echo is not None:
+            return self.echo
+        if not self.auto_load:
+            raise EngineUnavailableError("Echo speaker engine is not loaded (auto_load=False)")
+        from shobdo.echo import EchoONNX
+
+        mdir = self._effective_models_dir()
+        self.echo = EchoONNX(model_path=mdir, threads=self.threads)
+        return self.echo
+
+    def get_bridge(self) -> Any:
+        if self.bridge is not None:
+            return self.bridge
+        if not self.auto_load:
+            raise EngineUnavailableError("Bridge tri-modal engine is not loaded (auto_load=False)")
+        from shobdo.bridge import BridgeONNX
+
+        mdir = self._effective_models_dir()
+        self.bridge = BridgeONNX(models_dir=mdir, threads=self.threads)
+        return self.bridge
 
 
 def build_tool_definitions() -> list[dict[str, Any]]:
@@ -1048,6 +1087,85 @@ def build_tool_definitions() -> list[dict[str, Any]]:
                 },
             },
         },
+        {
+            "name": "shobdo_enhance_wav",
+            "description": "Denoise a sandboxed 16 kHz WAV file via Shobdo Clear v1.0 and write an enhanced WAV.",
+            "inputSchema": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["audio_path"],
+                "properties": {
+                    "audio_path": {"type": "string", "minLength": 1},
+                    "output_path": {"type": "string", "minLength": 1},
+                    "sample_rate": {"type": "integer", "minimum": 8000, "maximum": 96000, "default": 16000},
+                },
+            },
+        },
+        {
+            "name": "shobdo_diarize_wav",
+            "description": "Segment a sandboxed WAV file into speaker turns via Shobdo Echo v1.0.",
+            "inputSchema": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["audio_path"],
+                "properties": {
+                    "audio_path": {"type": "string", "minLength": 1},
+                    "dim": {"type": "integer", "enum": [64, 128, 192], "default": 192},
+                    "max_speakers": {"type": "integer", "minimum": 1, "maximum": 12, "default": 6},
+                    "transcribe": {"type": "boolean", "default": False},
+                },
+            },
+        },
+        {
+            "name": "shobdo_verify_speaker",
+            "description": "Compare two sandboxed WAV files via Shobdo Echo v1.0 speaker verification.",
+            "inputSchema": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["audio_a_path", "audio_b_path"],
+                "properties": {
+                    "audio_a_path": {"type": "string", "minLength": 1},
+                    "audio_b_path": {"type": "string", "minLength": 1},
+                    "dim": {"type": "integer", "enum": [64, 128, 192], "default": 192},
+                    "threshold": {"type": "number", "minimum": -1.0, "maximum": 1.0},
+                },
+            },
+        },
+        {
+            "name": "shobdo_bridge_embed",
+            "description": "Encode text, sandboxed WAV audio, or sandboxed image into Shobdo Bridge v1.0 Platonic space.",
+            "inputSchema": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["modality"],
+                "properties": {
+                    "modality": {"type": "string", "enum": ["text", "audio", "image"]},
+                    "text": {"type": "string", "minLength": 1},
+                    "audio_path": {"type": "string", "minLength": 1},
+                    "image_path": {"type": "string", "minLength": 1},
+                    "dim": {"type": "integer", "enum": [64, 128, 256, 384], "default": 384},
+                    "binary": {"type": "boolean", "default": False},
+                },
+            },
+        },
+        {
+            "name": "shobdo_bridge_search",
+            "description": "Cross-modal retrieval against text candidates using Shobdo Bridge v1.0 Platonic embeddings.",
+            "inputSchema": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["query_modality", "candidates"],
+                "properties": {
+                    "query_modality": {"type": "string", "enum": ["text", "audio", "image"]},
+                    "query_text": {"type": "string", "minLength": 1},
+                    "query_audio_path": {"type": "string", "minLength": 1},
+                    "query_image_path": {"type": "string", "minLength": 1},
+                    "candidates": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+                    "top_k": {"type": "integer", "minimum": 1, "maximum": 50, "default": 5},
+                    "dim": {"type": "integer", "enum": [64, 128, 256, 384], "default": 384},
+                },
+            },
+        },
     ]
 
 
@@ -1090,6 +1208,11 @@ class ShobdoMCPServer:
             "shobdo_read_image": self._tool_read_image,
             "shobdo_models_info": self._tool_models_info,
             "shobdo_doctor": self._tool_doctor,
+            "shobdo_enhance_wav": self._tool_enhance_wav,
+            "shobdo_diarize_wav": self._tool_diarize_wav,
+            "shobdo_verify_speaker": self._tool_verify_speaker,
+            "shobdo_bridge_embed": self._tool_bridge_embed,
+            "shobdo_bridge_search": self._tool_bridge_search,
         }
 
     # ------------------------------------------------------------------
@@ -1689,6 +1812,168 @@ class ShobdoMCPServer:
             check_onnx_ops=check_onnx_ops,
             json_output=True,
         )
+
+    def _tool_enhance_wav(self, args: dict[str, Any]) -> dict[str, Any]:
+        self._validate_allowed_keys(args, {"audio_path", "output_path", "sample_rate"}, "shobdo_enhance_wav")
+        audio_path = resolve_sandbox_input_path(
+            args.get("audio_path"),
+            self.allowed_root,
+            field="audio_path",
+            allowed_extensions=ALLOWED_AUDIO_EXTENSIONS,
+            max_bytes=MAX_AUDIO_FILE_BYTES,
+        )
+        out_path = resolve_sandbox_output_path(
+            args.get("output_path"),
+            self.output_dir,
+            field="output_path",
+            default_prefix="shobdo_clear",
+            required_suffix=".wav",
+            counter=self._output_counter,
+        )
+        self._output_counter += 1
+        from shobdo import write_pcm16_wav
+        from shobdo.ear import _decode_audio_input
+
+        samples, sr = _decode_audio_input(audio_path)
+        clr = self.registry.get_clear()
+        enhanced = clr.enhance_pcm(samples, sample_rate=int(args.get("sample_rate", sr)))
+        written = Path(write_pcm16_wav(out_path, enhanced, sample_rate=int(args.get("sample_rate", sr))))
+        wav_info = _probe_wav_file(written)
+        return {
+            "output_path": str(written),
+            "sample_rate": wav_info["sample_rate"] or int(sr),
+            "bytes": wav_info["bytes"],
+            "fallback_mode": bool(clr.fallback_mode),
+        }
+
+    def _tool_diarize_wav(self, args: dict[str, Any]) -> dict[str, Any]:
+        self._validate_allowed_keys(args, {"audio_path", "dim", "max_speakers", "transcribe"}, "shobdo_diarize_wav")
+        audio_path = resolve_sandbox_input_path(
+            args.get("audio_path"),
+            self.allowed_root,
+            field="audio_path",
+            allowed_extensions=ALLOWED_AUDIO_EXTENSIONS,
+            max_bytes=MAX_AUDIO_FILE_BYTES,
+        )
+        dim = _parse_int("dim", args.get("dim", 192), min_value=64, max_value=192)
+        if dim not in (64, 128, 192):
+            raise InvalidParamsError("Parameter 'dim' must be 64, 128, or 192")
+        max_speakers = _parse_int("max_speakers", args.get("max_speakers", 6), min_value=1, max_value=12)
+        transcribe = _parse_bool("transcribe", args.get("transcribe", False))
+        from shobdo.ear import _decode_audio_input
+
+        samples, sr = _decode_audio_input(audio_path)
+        ech = self.registry.get_echo()
+        if transcribe and self.registry.ear is not None:
+            return ech.diarize_and_transcribe(samples, ear_runtime=self.registry.ear, sample_rate=sr)
+        return ech.diarize_audio(samples, sample_rate=sr, dim=dim, max_speakers=max_speakers)
+
+    def _tool_verify_speaker(self, args: dict[str, Any]) -> dict[str, Any]:
+        self._validate_allowed_keys(args, {"audio_a_path", "audio_b_path", "dim", "threshold"}, "shobdo_verify_speaker")
+        p_a = resolve_sandbox_input_path(
+            args.get("audio_a_path"),
+            self.allowed_root,
+            field="audio_a_path",
+            allowed_extensions=ALLOWED_AUDIO_EXTENSIONS,
+            max_bytes=MAX_AUDIO_FILE_BYTES,
+        )
+        p_b = resolve_sandbox_input_path(
+            args.get("audio_b_path"),
+            self.allowed_root,
+            field="audio_b_path",
+            allowed_extensions=ALLOWED_AUDIO_EXTENSIONS,
+            max_bytes=MAX_AUDIO_FILE_BYTES,
+        )
+        dim = _parse_int("dim", args.get("dim", 192), min_value=64, max_value=192)
+        if dim not in (64, 128, 192):
+            raise InvalidParamsError("Parameter 'dim' must be 64, 128, or 192")
+        threshold = (
+            _parse_finite_float("threshold", args["threshold"], min_value=-1.0, max_value=1.0)
+            if args.get("threshold") is not None
+            else None
+        )
+        from shobdo.ear import _decode_audio_input
+
+        pcm_a, sr_a = _decode_audio_input(p_a)
+        pcm_b, _ = _decode_audio_input(p_b)
+        return self.registry.get_echo().verify(pcm_a, pcm_b, sample_rate=sr_a, dim=dim, threshold=threshold)
+
+    def _encode_bridge_vector(self, args: dict[str, Any], modality: str, *, dim: int) -> list[float]:
+        br = self.registry.get_bridge()
+        if modality == "text":
+            txt = _parse_str("text", args.get("text", args.get("query_text")))
+            return br.encode_text([txt], dim=dim)[0]
+        if modality == "audio":
+            key = "audio_path" if "audio_path" in args else "query_audio_path"
+            ap = resolve_sandbox_input_path(
+                args.get(key),
+                self.allowed_root,
+                field=key,
+                allowed_extensions=ALLOWED_AUDIO_EXTENSIONS,
+                max_bytes=MAX_AUDIO_FILE_BYTES,
+            )
+            from shobdo.ear import _decode_audio_input
+
+            pcm, sr = _decode_audio_input(ap)
+            return br.encode_audio([pcm], sample_rate=sr, dim=dim)[0]
+        if modality == "image":
+            key = "image_path" if "image_path" in args else "query_image_path"
+            ip = resolve_sandbox_input_path(
+                args.get(key),
+                self.allowed_root,
+                field=key,
+                allowed_extensions=ALLOWED_IMAGE_EXTENSIONS,
+                max_bytes=MAX_IMAGE_FILE_BYTES,
+            )
+            raw = ip.read_bytes()
+            grid = [[float(b) / 255.0 for b in raw[:24]] or [0.0] * 24] * 24
+            return br.encode_image([grid], dim=dim)[0]
+        raise InvalidParamsError(f"Unsupported modality: {modality!r}")
+
+    def _tool_bridge_embed(self, args: dict[str, Any]) -> dict[str, Any]:
+        self._validate_allowed_keys(args, {"modality", "text", "audio_path", "image_path", "dim", "binary"}, "shobdo_bridge_embed")
+        mod = _parse_str("modality", args.get("modality"))
+        if mod not in ("text", "audio", "image"):
+            raise InvalidParamsError("Parameter 'modality' must be 'text', 'audio', or 'image'")
+        dim = _parse_int("dim", args.get("dim", 384), min_value=64, max_value=384)
+        if dim not in (64, 128, 256, 384):
+            raise InvalidParamsError("Parameter 'dim' must be 64, 128, 256, or 384")
+        binary = _parse_bool("binary", args.get("binary", False))
+        vec = self._encode_bridge_vector(args, mod, dim=dim)
+        br = self.registry.get_bridge()
+        return {
+            "modality": mod,
+            "dim": dim,
+            "binary": binary,
+            "fallback_mode": bool(br.fallback_mode),
+            "embedding": br.binarize(vec).hex() if binary else vec,
+        }
+
+    def _tool_bridge_search(self, args: dict[str, Any]) -> dict[str, Any]:
+        self._validate_allowed_keys(
+            args,
+            {"query_modality", "query_text", "query_audio_path", "query_image_path", "candidates", "top_k", "dim"},
+            "shobdo_bridge_search",
+        )
+        q_mod = _parse_str("query_modality", args.get("query_modality"))
+        if q_mod not in ("text", "audio", "image"):
+            raise InvalidParamsError("Parameter 'query_modality' must be 'text', 'audio', or 'image'")
+        raw_cands = args.get("candidates")
+        if not isinstance(raw_cands, list) or not raw_cands or not all(isinstance(c, str) and c.strip() for c in raw_cands):
+            raise InvalidParamsError("Parameter 'candidates' must be a non-empty array of strings")
+        dim = _parse_int("dim", args.get("dim", 384), min_value=64, max_value=384)
+        if dim not in (64, 128, 256, 384):
+            raise InvalidParamsError("Parameter 'dim' must be 64, 128, 256, or 384")
+        top_k = _parse_int("top_k", args.get("top_k", 5), min_value=1, max_value=50)
+        q_vec = self._encode_bridge_vector(args, q_mod, dim=dim)
+        br = self.registry.get_bridge()
+        c_vecs = br.encode_text(raw_cands, dim=dim)
+        return {
+            "query_modality": q_mod,
+            "dim": dim,
+            "fallback_mode": bool(br.fallback_mode),
+            "results": br.cross_modal_search(q_vec, c_vecs, top_k=top_k),
+        }
 
     # ------------------------------------------------------------------
     # Resources

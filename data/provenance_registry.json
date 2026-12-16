@@ -127,6 +127,33 @@
       "notes": "MIT Bangla-to-English MT teacher for Sense <en> mode."
     },
     {
+      "id": "Helsinki-NLP/opus-mt-bn-en",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Helsinki-NLP/opus-mt-bn-en",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Ungated Apache-2.0 MarianMT Bangla-to-English translator (~300 MB) for clean-room distillation."
+    },
+    {
+      "id": "Qwen/Qwen3-8B",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Qwen/Qwen3-8B",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Ungated Apache-2.0 Qwen3-8B teacher (4-bit NF4 on T4) for dialect, register, and Guard distillation."
+    },
+    {
+      "id": "Qwen/Qwen3-4B",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Qwen/Qwen3-4B",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Ungated Apache-2.0 Qwen3-4B lightweight teacher for T4 distillation fallback."
+    },
+    {
       "id": "TEN-framework/ten-vad",
       "kind": "model",
       "spdx": "Apache-2.0",

@@ -488,6 +488,96 @@ EXPERIMENTS: dict[str, dict[str, Any]] = {
         },
         "run_ablations": True,
     },
+    "EXP-SENSE-009": {
+        "exp_id": "EXP-SENSE-009",
+        "preset": "exp_sense_009_h100",
+        "track": "sense",
+        "v2_preset": "pure_int8_v23",
+        "description": (
+            "Sense v3.0 Frontier (pure_int8_v23 + EXP-DISTILL-001 parallel bn->en & dialect/register + "
+            "balanced 10-mode Stage-2 boosting <en>/<norm>/<g2p>/<roman>/<register> + T4/L4/A100/H100 adaptive)"
+        ),
+        "vash_region_upsample_cap": {
+            "Sylhet": (5, 2),
+            "Chittagong": (5, 2),
+            "Noakhali": (5, 2),
+            "Barishal": (4, 2),
+            "Mymensingh": (4, 2),
+        },
+        "vash_concat2_count": 12000,
+        "region_extra_upsample": {},
+        "dialect_noisy_aug_copies": {},
+        "ear_mine_limit": 3000,
+        "ear_fix_upsample": 2,
+        "banglaasr_mine_limit": 0,
+        "banglagec_train_cap": 30000,
+        "banglapr_train_cap": 30000,
+        "banglapr_fix_cap": 7000,
+        "ocr_fix_train_cap": 6000,
+        "norm_train_cap": 20000,
+        "distill_en_cap": 24000,
+        "distill_dialect_cap": 6000,
+        "batch_size_h100": 64,
+        "grad_accum_h100": 1,
+        "batch_size_a100": 32,
+        "grad_accum_a100": 2,
+        "batch_size_l4": 16,
+        "grad_accum_l4": 4,
+        "batch_size_t4": 8,
+        "grad_accum_t4": 8,
+        "precision": "bf16",
+        "warm_lr": 2.0e-4,
+        "cold_lr": 6.0e-4,
+        "polish_lr": 9.5e-5,
+        "warm_warmup": 400,
+        "cold_warmup": 800,
+        "polish_warmup": 200,
+        "warm_steps_l4": 11000,
+        "warm_steps_t4": 8000,
+        "warm_steps_a100": 30000,
+        "cold_steps_l4": 11000,
+        "cold_steps_t4": 8000,
+        "cold_steps_a100": 30000,
+        "polish_steps": 6000,
+        "polish_steps_l4": 3200,
+        "polish_steps_t4": 2800,
+        "stage1_rdrop_alpha": 0.30,
+        "rdrop_alpha": 0.35,
+        "stage1_label_smoothing": 0.05,
+        "stage2_label_smoothing": 0.02,
+        "stage1_src_char_drop": 0.04,
+        "stage2_src_char_drop": 0.04,
+        "region_loss_weight": 0.50,
+        "polish_region_loss_weight": 0.55,
+        "swa_points": 6,
+        "tail_swa_k": 5,
+        "vashantor_val_guard": True,
+        "max_vashantor_val_regression_pp": 0.0,
+        "eval_max_steps": 160,
+        "max_minutes": 60.0,
+        "polish_max_minutes": 20.0,
+        "polish_extra_dialect_cap": 4000,
+        "polish_max_rows": 90000,
+        "polish_real_dominant": True,
+        "polish_vashantor_max_share": 0.30,
+        "polish_core_real_target_share": 0.30,
+        "polish_aux_target_share": 0.40,
+        "polish_aux_caps": {
+            "vashantor_en": 9000,
+            "shobdo_norm_v21": 6000,
+            "banglatlit_roman": 4500,
+            "phonology_v2_g2p": 4500,
+            "register": 4000,
+            "banglapr": 4000,
+            "banglagec": 4000,
+            "real_ear_onnx": 3000,
+            "banglapr_fix": 1200,
+            "ocr_fix_synth": 1000,
+            "fix_asr": 800,
+            "fix_identity": 700,
+        },
+        "run_ablations": True,
+    },
 }
 
 SENSE_PRESETS: dict[str, str] = {
@@ -499,6 +589,7 @@ SENSE_PRESETS: dict[str, str] = {
     "exp_sense_006_a100": "EXP-SENSE-006",
     "exp_sense_007_a100": "EXP-SENSE-007",
     "exp_sense_008_h100": "EXP-SENSE-008",
+    "exp_sense_009_h100": "EXP-SENSE-009",
 }
 
 REAL_CORE_POLISH_SOURCES: frozenset[str] = frozenset({
@@ -510,6 +601,7 @@ REAL_CORE_POLISH_SOURCES: frozenset[str] = frozenset({
     "vashantor_bl_concat2",
     "vashantor_bn_v21_boost",
     "vashantor_bl_v21_boost",
+    "vashantor_bn_distill",
     "vashantor_std_bn",
     "banglatlit",
     "aksharantar_word",
@@ -685,10 +777,12 @@ def resolve_sense_stage_schedule(
 def _polish_aux_bucket(source: str) -> str | None:
     if source.startswith("shobdo_norm_v21_"):
         return "shobdo_norm_v21"
-    if source.startswith("register_"):
+    if source.startswith("register_") or source.startswith("distill_register"):
         return "register"
     if source.startswith("real_ear_onnx") or source.startswith("real_asr_"):
         return "real_ear_onnx"
+    if source == "distill_bn_en":
+        return "vashantor_en"
     if source in (
         "banglagec",
         "banglapr",
@@ -2282,6 +2376,7 @@ def build_sense_v21_corpus(
     *,
     ear_onnx_path: Path | None,
     mined_ear_cache: Path | None = None,
+    distill_tar: Path | None = None,
     seed: int = 20261207,
 ) -> dict[str, Any]:
     """Build clean-room Sense v2.1 corpus with Sylhet/Noakhali boost, EarONNX <fix> mining, 10-stage <norm>, and rich <register>."""
@@ -2500,6 +2595,64 @@ def build_sense_v21_corpus(
         splits[sp].extend(reg_splits[sp])
         extra_counts[f"norm_v21_{sp}"] = len(norm_splits[sp])
         extra_counts[f"register_v21_{sp}"] = len(reg_splits[sp])
+
+    # 5b. Optional EXP-DISTILL-001 parallel bn->en & dialect/register corpus injection (zero-leakage verified below)
+    resolved_dist = distill_tar
+    if resolved_dist is None:
+        cand_dist = REPO_ROOT / "data" / "distill" / "shobdo_distill_v1.tar.gz"
+        if cand_dist.is_file():
+            resolved_dist = cand_dist
+    if resolved_dist is not None and resolved_dist.is_file() and int(exp_cfg.get("distill_en_cap", 0)) > 0:
+        try:
+            en_cap = int(exp_cfg.get("distill_en_cap", 24000))
+            dia_cap = int(exp_cfg.get("distill_dialect_cap", 6000))
+            with tarfile.open(resolved_dist, "r:gz") as tf:
+                for mem in tf.getmembers():
+                    if not mem.isfile():
+                        continue
+                    fh = tf.extractfile(mem)
+                    if fh is None:
+                        continue
+                    lines = fh.read().decode("utf-8", errors="replace").splitlines()
+                    if mem.name.endswith("bn_en_parallel.jsonl"):
+                        added_en = 0
+                        for ln in lines:
+                            if added_en >= en_cap:
+                                break
+                            if not ln.strip():
+                                continue
+                            obj = json.loads(ln)
+                            sbn, sen = normalize_input(obj.get("bn") or obj.get("src") or ""), normalize_input(obj.get("en") or obj.get("tgt") or "")
+                            if sbn and sen:
+                                splits["train"].append({"mode": MODE_EN, "src": sbn, "tgt": sen, "source": "distill_bn_en"})
+                                added_en += 1
+                        extra_counts["distill_bn_en"] += added_en
+                    elif mem.name.endswith("dialect_and_register_distill.jsonl"):
+                        added_d = 0
+                        for ln in lines:
+                            if added_d >= dia_cap:
+                                break
+                            if not ln.strip():
+                                continue
+                            obj = json.loads(ln)
+                            md = obj.get("mode")
+                            src_t = normalize_input(obj.get("src") or "")
+                            tgt_t = normalize_input(obj.get("tgt") or "")
+                            if not src_t or not tgt_t:
+                                continue
+                            if md == "<dialect>":
+                                row_d = {"mode": MODE_DIALECT, "src": src_t, "tgt": tgt_t, "source": "vashantor_bn_distill"}
+                                if obj.get("region"):
+                                    row_d["region"] = obj["region"]
+                                splits["train"].append(row_d)
+                                added_d += 1
+                            elif md == "<register>":
+                                splits["train"].append({"mode": MODE_REGISTER, "src": src_t, "tgt": tgt_t, "source": "distill_register"})
+                                added_d += 1
+                        extra_counts["distill_dialect_reg"] += added_d
+            print(f"[sense-v21] Ingested EXP-DISTILL-001 ({resolved_dist.name}): +{extra_counts['distill_bn_en']:,} <en>, +{extra_counts['distill_dialect_reg']:,} dialect/reg", flush=True)
+        except Exception as exc:
+            print(f"[sense-v21] Distill bundle optional skip: {exc}", flush=True)
 
     # 6. Global strict anti-leakage scrub & 0-violation assertion against heldout + frozen_blocklist.json
     heldout = splits["validation"] + splits["test"]
@@ -2749,6 +2902,7 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"Optional cached EarONNX mined <fix> JSONL (env SENSE_V21_MINED_EAR_CACHE; default <work-dir>/{DEFAULT_MINED_EAR_CACHE_NAME})",
     )
     p.add_argument("--rambler-jsonl", type=Path, default=None, help="Optional Rambler-Bangla bangla_eval.jsonl")
+    p.add_argument("--distill-tar", type=Path, default=None, help="Optional shobdo_distill_v1.tar.gz bundle for <en>/<dialect>/<register>")
     p.add_argument("--max-minutes", type=float, default=None, help="Override wall-clock budget in minutes (default 58-150)")
     p.add_argument("--run-ablations", action="store_true", help="Force Beam-4/Loop-depth/INT8 ablations")
     p.add_argument("--seed", type=int, default=20261207)
@@ -2931,6 +3085,7 @@ def main(argv: list[str] | None = None) -> int:
         exp_cfg,
         ear_onnx_path=ear_onnx,
         mined_ear_cache=args.mined_ear_cache,
+        distill_tar=getattr(args, "distill_tar", None),
         seed=args.seed,
     )
 

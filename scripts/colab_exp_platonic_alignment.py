@@ -805,10 +805,14 @@ def compute_cross_modal_predictability(
 def _modality_family(mod_name: str) -> str:
     if mod_name.startswith("Sense"):
         return "sense"
-    if mod_name in ("Ear", "Voice", "Pulse"):
+    if mod_name in ("Ear", "Voice", "Pulse", "Clear", "Echo"):
         return "acoustic"
     if mod_name == "Read":
         return "visual"
+    if mod_name in ("Embed", "Guard"):
+        return "semantic"
+    if mod_name == "Bridge":
+        return "multimodal"
     return mod_name.lower()
 
 
@@ -1422,6 +1426,8 @@ def run_live(args: argparse.Namespace, provenance: dict[str, Any], runtime_pkgs:
         "Read": [],
     }
     loop_reps: dict[int, list[list[float]]] = {lnum: [] for lnum in range(5)}
+    pcm16_samples: list[list[float]] = []
+    bn_texts: list[str] = []
 
     for item in concepts:
         std_bn = item["standard_bn"]
@@ -1447,6 +1453,8 @@ def run_live(args: argparse.Namespace, provenance: dict[str, Any], runtime_pkgs:
         reps["Voice"].append(np.mean(v_hid, axis=0).tolist())
 
         pcm16 = resample_fir(pcm24.tolist(), voice_sr, 16000)
+        pcm16_samples.append(pcm16)
+        bn_texts.append(std_bn)
 
         # 2. Ear -> Streaming 32-frame Conformer hidden states on synthesized speech
         frames, _ = extract_log_mel(pcm16)
@@ -1516,12 +1524,95 @@ def run_live(args: argparse.Namespace, provenance: dict[str, Any], runtime_pkgs:
 
     modalities = list(CORE_MODALITIES)
     optional_info: dict[str, Any] = {}
-    for opt_name in ("Embed", "Guard"):
-        opt_vecs, opt_meta = _probe_optional_text_onnx(mdir, surgery_dir, opt_name, concepts, args.threads, np)
-        optional_info[opt_name] = opt_meta
-        if opt_vecs is not None:
-            reps[opt_name] = opt_vecs
-            modalities.append(opt_name)
+
+    # 6. Optional Modality #6: Embed v1/v2 ONNX
+    emb_onnx = mdir / "shobdo-embed-v1-int8.onnx"
+    if emb_onnx.is_file():
+        try:
+            from shobdo_embed import EmbedONNX
+
+            emb_rt = EmbedONNX(models_dir=mdir, threads=args.threads, fallback_mode=False)
+            reps["Embed"] = emb_rt.encode(bn_texts, dim=384)
+            modalities.append("Embed")
+            optional_info["Embed"] = {"present": True, "status": "extracted", "file": emb_onnx.name, "dim": 384}
+        except Exception as exc:
+            optional_info["Embed"] = {"present": True, "status": "probe_skipped", "file": emb_onnx.name, "error": str(exc)[:160]}
+    else:
+        optional_info["Embed"] = {"present": False, "status": "not_present"}
+
+    # 7. Optional Modality #7: Guard v1/v2 ONNX (safety + intent neural logits)
+    grd_onnx = mdir / "shobdo-guard-v1-int8.onnx"
+    if grd_onnx.is_file():
+        try:
+            from shobdo_guard import GuardONNX
+
+            grd_rt = GuardONNX(models_dir=mdir, threads=args.threads, fallback_mode=False)
+            g_vecs: list[list[float]] = []
+            for txt in bn_texts:
+                s_map, _, i_map = grd_rt._infer_onnx_chunks(txt)
+                vec = [float(v) for v in s_map.values()] + [float(v) for v in i_map.values()]
+                g_vecs.append(vec)
+            reps["Guard"] = g_vecs
+            modalities.append("Guard")
+            optional_info["Guard"] = {"present": True, "status": "extracted", "file": grd_onnx.name, "dim": len(g_vecs[0]) if g_vecs else 0}
+        except Exception as exc:
+            optional_info["Guard"] = {"present": True, "status": "probe_skipped", "file": grd_onnx.name, "error": str(exc)[:160]}
+    else:
+        optional_info["Guard"] = {"present": False, "status": "not_present"}
+
+    # 8. Optional Modality #8: Clear v1.0 ONNX (enhanced log-mel summary profile)
+    clr_onnx = mdir / "shobdo-clear-v1-int8.onnx"
+    if clr_onnx.is_file():
+        try:
+            from shobdo_clear import ClearONNX
+
+            clr_rt = ClearONNX(model_path=clr_onnx, threads=args.threads, fallback_mode=False)
+            c_vecs: list[list[float]] = []
+            for w in pcm16_samples:
+                enh = clr_rt.enhance_pcm(w, sample_rate=16000)
+                c_fr, _ = extract_log_mel(enh)
+                arr = np.asarray(c_fr, dtype=np.float64) if c_fr else np.zeros((1, 80), dtype=np.float64)
+                c_vecs.append(np.concatenate([np.mean(arr, axis=0), np.std(arr, axis=0)]).tolist())
+            reps["Clear"] = c_vecs
+            modalities.append("Clear")
+            optional_info["Clear"] = {"present": True, "status": "extracted", "file": clr_onnx.name, "dim": len(c_vecs[0]) if c_vecs else 0}
+        except Exception as exc:
+            optional_info["Clear"] = {"present": True, "status": "probe_skipped", "file": clr_onnx.name, "error": str(exc)[:160]}
+    else:
+        optional_info["Clear"] = {"present": False, "status": "not_present"}
+
+    # 9. Optional Modality #9: Echo v1.0 ONNX (192-d ECAPA-TDNN speaker embedding)
+    ech_onnx = mdir / "shobdo-echo-v1-int8.onnx"
+    if ech_onnx.is_file():
+        try:
+            from shobdo_echo import EchoONNX
+
+            ech_rt = EchoONNX(model_path=ech_onnx, threads=args.threads, fallback_mode=False)
+            e_vecs = [ech_rt.embed_audio(w, sample_rate=16000, dim=192) for w in pcm16_samples]
+            reps["Echo"] = e_vecs
+            modalities.append("Echo")
+            optional_info["Echo"] = {"present": True, "status": "extracted", "file": ech_onnx.name, "dim": 192}
+        except Exception as exc:
+            optional_info["Echo"] = {"present": True, "status": "probe_skipped", "file": ech_onnx.name, "error": str(exc)[:160]}
+    else:
+        optional_info["Echo"] = {"present": False, "status": "not_present"}
+
+    # 10. Optional Modality #10: Bridge v1.0 Tri-Modal ONNX (Audio + Text towers)
+    br_a_onnx = mdir / "shobdo-bridge-audio-v1-int8.onnx"
+    br_t_onnx = mdir / "shobdo-bridge-text-v1-int8.onnx"
+    if br_a_onnx.is_file() and br_t_onnx.is_file():
+        try:
+            from shobdo_bridge import BridgeONNX
+
+            br_rt = BridgeONNX(models_dir=mdir, threads=args.threads, fallback_mode=False)
+            b_vecs = br_rt.encode_audio(pcm16_samples, sample_rate=16000, dim=384)
+            reps["Bridge"] = b_vecs
+            modalities.append("Bridge")
+            optional_info["Bridge"] = {"present": True, "status": "extracted", "file": br_a_onnx.name, "dim": 384}
+        except Exception as exc:
+            optional_info["Bridge"] = {"present": True, "status": "probe_skipped", "file": br_a_onnx.name, "error": str(exc)[:160]}
+    else:
+        optional_info["Bridge"] = {"present": False, "status": "not_present"}
 
     dataset_info = {
         "n_concepts": corpus["n_concepts"],
@@ -1601,6 +1692,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="ONNX Runtime intra-op CPU threads for live extraction (default: 1)",
     )
     p.add_argument(
+        "--exp-id",
+        default=EXPERIMENT_ID,
+        help="Override experiment ID (e.g. EXP-INTERP-005 for full 10-modality suite)",
+    )
+    p.add_argument(
         "--dry-run",
         action="store_true",
         help="Run fast deterministic pure-stdlib Platonic alignment check (<3s, zero third-party deps)",
@@ -1627,6 +1723,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.dry_run
         else run_live(args, provenance, runtime_pkgs)
     )
+    payload["experiment_id"] = str(getattr(args, "exp_id", EXPERIMENT_ID) or EXPERIMENT_ID)
     payload["elapsed_s"] = round(time.perf_counter() - t0, 3)
 
     assert_finite_structure(payload)

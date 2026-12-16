@@ -334,7 +334,185 @@ def _build_main_parser() -> argparse.ArgumentParser:
     p_bl.add_argument("--db", type=Path, default=None, help="Optional BillingManager SQLite path")
     p_bl.add_argument("--tenant", default=None, help="Optional tenant_id for usage summary")
 
+    p_cl = sub.add_parser("clear", help="Denoise speech WAV or inspect Shobdo Clear v1.0")
+    _add_clear_arguments(p_cl)
+
+    p_ec = sub.add_parser("echo", help="Extract speaker embedding, verify or diarize audio via Shobdo Echo v1.0")
+    _add_echo_arguments(p_ec)
+
+    p_br = sub.add_parser("bridge", help="Encode text/audio/image via Shobdo Bridge v1.0 tri-modal encoder")
+    _add_bridge_arguments(p_br)
+
     return parser
+
+
+def _add_clear_arguments(p: argparse.ArgumentParser) -> None:
+    p.add_argument("audio", nargs="?", type=Path, default=None, help="Optional noisy 16 kHz input WAV path")
+    p.add_argument("-o", "--output", type=Path, default=None, help="Optional enhanced WAV output path")
+    p.add_argument("--model", type=Path, default=None, help="Optional Clear ONNX file or directory")
+    p.add_argument("--threads", type=int, default=1)
+    p.add_argument("--fallback", action="store_true", help="Force zero-dep pure-Python fallback mode")
+    p.add_argument("--json", action="store_true", help="Output strict JSON report")
+
+
+def _run_clear_command(args: argparse.Namespace) -> dict:
+    from . import write_pcm16_wav
+    from .clear import ClearONNX
+    from .ear import _decode_audio_input
+    from shobdo_clear.config import ClearConfig, estimate_clear_int8_bytes, estimate_clear_param_count
+
+    if args.audio is not None:
+        samples, sr = _decode_audio_input(args.audio)
+        eng = ClearONNX(
+            model_path=args.model,
+            threads=args.threads,
+            fallback_mode=True if (args.fallback or args.model is None) else None,
+        )
+        out_samples = eng.enhance_pcm(samples, sample_rate=sr)
+        out_wav = None
+        if args.output is not None:
+            write_pcm16_wav(args.output, out_samples, sample_rate=sr)
+            out_wav = str(args.output)
+        return {
+            "status": "ok",
+            "mode": "fallback" if eng.fallback_mode else "onnx",
+            "audio": str(args.audio),
+            "output_wav": out_wav,
+            "sample_rate": sr,
+            "num_samples": len(out_samples),
+        }
+    cfg = ClearConfig()
+    return {
+        "status": "ok",
+        "mode": "inspect",
+        "config": cfg.to_dict() if hasattr(cfg, "to_dict") else {"sample_rate": cfg.sample_rate, "n_fft": cfg.n_fft},
+        "estimated_params": estimate_clear_param_count(cfg),
+        "estimated_int8_bytes": estimate_clear_int8_bytes(cfg),
+    }
+
+
+def main_clear(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(description="Denoise Bangla speech WAV locally via Shobdo Clear v1.0.")
+    _add_clear_arguments(p)
+    out = _run_clear_command(p.parse_args(argv))
+    print(json.dumps(out, ensure_ascii=False, indent=2, allow_nan=False))
+
+
+def _add_echo_arguments(p: argparse.ArgumentParser) -> None:
+    p.add_argument("audio", nargs="?", type=Path, default=None, help="Optional input WAV path")
+    p.add_argument("--compare", type=Path, default=None, help="Optional second WAV path for speaker verification")
+    p.add_argument("--diarize", action="store_true", help="Run speaker turn diarization")
+    p.add_argument("--dim", type=int, default=192, choices=(64, 128, 192))
+    p.add_argument("--model", type=Path, default=None, help="Optional Echo ONNX file or directory")
+    p.add_argument("--threads", type=int, default=1)
+    p.add_argument("--fallback", action="store_true", help="Force zero-dep pure-Python fallback mode")
+    p.add_argument("--json", action="store_true", help="Output strict JSON report")
+
+
+def _run_echo_command(args: argparse.Namespace) -> dict:
+    from .echo import EchoONNX
+    from .ear import _decode_audio_input
+    from shobdo_echo.config import EchoConfig, estimate_echo_int8_bytes, estimate_echo_param_count
+
+    if args.audio is not None:
+        samples, sr = _decode_audio_input(args.audio)
+        eng = EchoONNX(
+            model_path=args.model,
+            threads=args.threads,
+            fallback_mode=True if (args.fallback or args.model is None) else None,
+        )
+        if args.compare is not None:
+            samples_b, _ = _decode_audio_input(args.compare)
+            ver = eng.verify(samples, samples_b, sample_rate=sr, dim=args.dim)
+            return {"status": "ok", "mode": "fallback" if eng.fallback_mode else "onnx", "verify": ver}
+        if args.diarize:
+            turns = eng.diarize_audio(samples, sample_rate=sr, dim=args.dim)
+            return {"status": "ok", "mode": "fallback" if eng.fallback_mode else "onnx", "turns": turns}
+        emb = eng.embed_audio(samples, sample_rate=sr, dim=args.dim)
+        return {
+            "status": "ok",
+            "mode": "fallback" if eng.fallback_mode else "onnx",
+            "dim": args.dim,
+            "embedding": emb,
+        }
+    cfg = EchoConfig()
+    return {
+        "status": "ok",
+        "mode": "inspect",
+        "config": cfg.to_dict() if hasattr(cfg, "to_dict") else {"sample_rate": cfg.sample_rate, "d_model": cfg.d_model},
+        "estimated_params": estimate_echo_param_count(cfg),
+        "estimated_int8_bytes": estimate_echo_int8_bytes(cfg),
+    }
+
+
+def main_echo(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(description="Speaker verification & diarization via Shobdo Echo v1.0.")
+    _add_echo_arguments(p)
+    out = _run_echo_command(p.parse_args(argv))
+    print(json.dumps(out, ensure_ascii=False, indent=2, allow_nan=False))
+
+
+def _add_bridge_arguments(p: argparse.ArgumentParser) -> None:
+    p.add_argument("text", nargs="?", default=None, help="Optional input text to encode into Platonic space")
+    p.add_argument("--audio", type=Path, default=None, help="Optional WAV file to encode")
+    p.add_argument("--image", type=Path, default=None, help="Optional image file to encode")
+    p.add_argument("--models-dir", type=Path, default=None, help="Optional Bridge models directory")
+    p.add_argument("--dim", type=int, default=384, choices=(64, 128, 256, 384))
+    p.add_argument("--binary", action="store_true")
+    p.add_argument("--threads", type=int, default=1)
+    p.add_argument("--fallback", action="store_true", help="Force zero-dep pure-Python fallback mode")
+
+
+def _bridge_encode_image_bytes(eng: Any, raw_bytes: bytes, *, dim: int) -> list[float]:
+    import io as _io
+
+    try:
+        from PIL import Image as _PILImage
+
+        with _PILImage.open(_io.BytesIO(raw_bytes)) as im:
+            return eng.encode_image([im], dim=dim)[0]
+    except Exception:
+        return eng.encode_image([[[float(b) / 255.0 for b in raw_bytes[:24]] or [0.0] * 24] * 24], dim=dim)[0]
+
+
+def _run_bridge_command(args: argparse.Namespace) -> dict:
+    from .bridge import BridgeONNX
+    from .ear import _decode_audio_input
+    from shobdo_bridge.config import BridgeConfig, estimate_bridge_int8_bytes, estimate_bridge_param_counts
+
+    eng = BridgeONNX(
+        models_dir=args.models_dir,
+        threads=args.threads,
+        fallback_mode=True if (args.fallback or args.models_dir is None) else None,
+    )
+    if args.audio is not None:
+        samples, sr = _decode_audio_input(args.audio)
+        vec = eng.encode_audio([samples], sample_rate=sr, dim=args.dim)[0]
+        emb_out = eng.binarize(vec).hex() if args.binary else vec
+        return {"status": "ok", "modality": "audio", "dim": args.dim, "binary": bool(args.binary), "fallback_mode": eng.fallback_mode, "embedding": emb_out}
+    if args.image is not None:
+        vec = _bridge_encode_image_bytes(eng, args.image.read_bytes(), dim=args.dim)
+        emb_out = eng.binarize(vec).hex() if args.binary else vec
+        return {"status": "ok", "modality": "image", "dim": args.dim, "binary": bool(args.binary), "fallback_mode": eng.fallback_mode, "embedding": emb_out}
+    if args.text is not None:
+        vec = eng.encode_text([args.text], dim=args.dim)[0]
+        emb_out = eng.binarize(vec).hex() if args.binary else vec
+        return {"status": "ok", "modality": "text", "dim": args.dim, "binary": bool(args.binary), "fallback_mode": eng.fallback_mode, "embedding": emb_out}
+    cfg = BridgeConfig()
+    return {
+        "status": "ok",
+        "mode": "inspect",
+        "config": cfg.to_dict() if hasattr(cfg, "to_dict") else {"d_model": cfg.d_model},
+        "estimated_params": estimate_bridge_param_counts(cfg),
+        "estimated_int8_bytes": estimate_bridge_int8_bytes(cfg),
+    }
+
+
+def main_bridge(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(description="Tri-modal Audio-Vision-Text Platonic encoder via Shobdo Bridge v1.0.")
+    _add_bridge_arguments(p)
+    out = _run_bridge_command(p.parse_args(argv))
+    print(json.dumps(out, ensure_ascii=False, indent=2, allow_nan=False))
 
 
 def _load_profile_suite_module():
@@ -612,6 +790,15 @@ def main(argv: list[str] | None = None) -> None:
         bm = BillingManager(args.db)
         out_bl = bm.get_usage_summary(args.tenant) if args.tenant else {"plan_tiers": PLAN_TIERS}
         print(json.dumps(out_bl, ensure_ascii=False, indent=2, allow_nan=False))
+    elif args.cmd == "clear":
+        out_cl = _run_clear_command(args)
+        print(json.dumps(out_cl, ensure_ascii=False, indent=2, allow_nan=False))
+    elif args.cmd == "echo":
+        out_ec = _run_echo_command(args)
+        print(json.dumps(out_ec, ensure_ascii=False, indent=2, allow_nan=False))
+    elif args.cmd == "bridge":
+        out_br = _run_bridge_command(args)
+        print(json.dumps(out_br, ensure_ascii=False, indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":

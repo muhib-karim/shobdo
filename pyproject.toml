@@ -68,6 +68,9 @@ shobdo-ear = "shobdo.cli:main_ear"
 shobdo-read = "shobdo.cli:main_read"
 shobdo-bench = "bench.runner:main"
 shobdo-mcp = "shobdo.mcp_server:main"
+shobdo-clear = "shobdo.cli:main_clear"
+shobdo-echo = "shobdo.cli:main_echo"
+shobdo-bridge = "shobdo.cli:main_bridge"
 
 [project.urls]
 Homepage = "https://muhib-karim.github.io/shobdo/"
@@ -91,6 +94,9 @@ include = [
   "shobdo_pulse*",
   "shobdo_embed*",
   "shobdo_guard*",
+  "shobdo_clear*",
+  "shobdo_echo*",
+  "shobdo_bridge*",
   "bench*",
 ]
 

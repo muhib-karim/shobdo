@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 740" width="1280" height="740" role="img" aria-label="Chart #41 Clean-room distillation counts and multi-track gains">
+  <metadata>{&quot;chart&quot;:&quot;v2_distill_and_frontier_gains.svg&quot;,&quot;chart_id&quot;:41,&quot;experiment_id&quot;:&quot;EXP-DISTILL-001&quot;,&quot;mode&quot;:&quot;live&quot;}</metadata>
+  <defs>
+    <linearGradient id="c41Bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070B19"/>
+      <stop offset="52%" stop-color="#0B1020"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <pattern id="c41Grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.6" opacity="0.45"/>
+    </pattern>
+    <radialGradient id="c41OrbA" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="c41OrbB" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.13"/>
+      <stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="c41Frame" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.52"/>
+      <stop offset="50%" stop-color="#334155" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0.48"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="740" rx="14" fill="url(#c41Bg)"/>
+  <rect width="1280" height="740" rx="14" fill="url(#c41Grid)"/>
+  <circle cx="260" cy="190" r="250" fill="url(#c41OrbA)"/>
+  <circle cx="1020" cy="520" r="260" fill="url(#c41OrbB)"/>
+  <rect x="1.0" y="1.0" width="1278" height="738" rx="13" fill="none" stroke="url(#c41Frame)" stroke-width="1.4"/>
+  <text x="24.0" y="32.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16.5" font-weight="800" fill="#F8FAFC">Clean-Room Distillation Factory &amp; Multi-Track Frontier Gains</text>
+  <rect x="950.0" y="13.0" width="306.0" height="22.0" rx="11" fill="#10B981" opacity="0.16"/>
+  <rect x="950.0" y="13.0" width="306.0" height="22.0" rx="11" fill="none" stroke="#10B981" stroke-width="0.9" opacity="0.72"/>
+  <circle cx="961.0" cy="24.0" r="2.8" fill="#10B981"/>
+  <text x="1108.0" y="27.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#A7F3D0">EXP-DISTILL-001 | Tesla T4</text>
+  <text x="24.0" y="56.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#94A3B8">EXP-DISTILL-001 | Zero Leakage | GPU: Tesla T4</text>
+  <rect x="32.0" y="84.0" width="596.0" height="600.0" rx="12" fill="#111827" stroke="#1E293B" stroke-width="1.2" opacity="0.95"/>
+  <rect x="33.0" y="85.0" width="594.0" height="2.5" rx="1.5" fill="#38BDF8" opacity="0.82"/>
+  <text x="46.0" y="107.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#F8FAFC">EXP-DISTILL-001 Clean-Room Corpus Yield</text>
+  <rect x="508.0" y="93.0" width="108.0" height="18.0" rx="9" fill="#38BDF8" opacity="0.14"/>
+  <rect x="508.0" y="93.0" width="108.0" height="18.0" rx="9" fill="none" stroke="#38BDF8" stroke-width="0.9" opacity="0.72"/>
+  <text x="562.0" y="105.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">0 Leakage</text>
+  <text x="46.0" y="126.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#94A3B8">Strictly scrubbed against eval/frozen_blocklist.json (0 violations)</text>
+  <text x="58.0" y="184.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#E2E8F0">BN&lt;-&gt;EN Parallel Bitext</text>
+  <rect x="58.0" y="202.0" width="520.0" height="34.0" rx="8" fill="#17243D"/>
+  <rect x="58.0" y="202.0" width="408.9" height="34.0" rx="8" fill="#38BDF8"/>
+  <text x="70.0" y="225.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="14" font-weight="700" fill="#08101E">25,366 clean pairs</text>
+  <text x="58.0" y="332.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#E2E8F0">5-Region Dialect &amp; Sadhu Register</text>
+  <rect x="58.0" y="350.0" width="520.0" height="34.0" rx="8" fill="#17243D"/>
+  <rect x="58.0" y="350.0" width="173.3" height="34.0" rx="8" fill="#10B981"/>
+  <text x="70.0" y="373.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="14" font-weight="700" fill="#08101E">10,000 clean pairs</text>
+  <text x="58.0" y="480.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#E2E8F0">Banglish Adversarial Guard</text>
+  <rect x="58.0" y="498.0" width="520.0" height="34.0" rx="8" fill="#17243D"/>
+  <rect x="58.0" y="498.0" width="142.7" height="34.0" rx="8" fill="#F59E0B"/>
+  <text x="70.0" y="521.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="14" font-weight="700" fill="#08101E">8,000 clean pairs</text>
+  <rect x="648.0" y="84.0" width="600.0" height="600.0" rx="12" fill="#111827" stroke="#1E293B" stroke-width="1.2" opacity="0.95"/>
+  <rect x="649.0" y="85.0" width="598.0" height="2.5" rx="1.5" fill="#10B981" opacity="0.82"/>
+  <text x="662.0" y="107.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#F8FAFC">Wave 1A + Wave 2 Modality Milestone Summary</text>
+  <rect x="1128.0" y="93.0" width="108.0" height="18.0" rx="9" fill="#10B981" opacity="0.14"/>
+  <rect x="1128.0" y="93.0" width="108.0" height="18.0" rx="9" fill="none" stroke="#10B981" stroke-width="0.9" opacity="0.72"/>
+  <text x="1182.0" y="105.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">All Tracks</text>
+  <text x="662.0" y="126.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#94A3B8">INT8-native training, MRL truncation, and end-to-end chain improvements</text>
+  <rect x="676.0" y="166.0" width="540.0" height="66.0" rx="8" fill="#0D1526" stroke="#334155" stroke-width="1"/>
+  <rect x="676.0" y="166.0" width="8.0" height="66.0" rx="4" fill="#38BDF8"/>
+  <text x="698.0" y="191.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#38BDF8">Embed v1/v2</text>
+  <text x="698.0" y="214.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#E2E8F0">MRR@10 0.7971 (crushes MiniLM +0.54)</text>
+  <rect x="676.0" y="248.0" width="540.0" height="66.0" rx="8" fill="#0D1526" stroke="#334155" stroke-width="1"/>
+  <rect x="676.0" y="248.0" width="8.0" height="66.0" rx="4" fill="#10B981"/>
+  <text x="698.0" y="273.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#10B981">Guard v1/v2</text>
+  <text x="698.0" y="296.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#E2E8F0">Safety F1 1.000 | PII F1 0.987 | &lt;8MB</text>
+  <rect x="676.0" y="330.0" width="540.0" height="66.0" rx="8" fill="#0D1526" stroke="#334155" stroke-width="1"/>
+  <rect x="676.0" y="330.0" width="8.0" height="66.0" rx="4" fill="#F59E0B"/>
+  <text x="698.0" y="355.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#F59E0B">Sense v2.3/v3</text>
+  <text x="698.0" y="378.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#E2E8F0">Pure INT8 + ACT early-exit (&lt;18MB)</text>
+  <rect x="676.0" y="412.0" width="540.0" height="66.0" rx="8" fill="#0D1526" stroke="#334155" stroke-width="1"/>
+  <rect x="676.0" y="412.0" width="8.0" height="66.0" rx="4" fill="#A78BFA"/>
+  <text x="698.0" y="437.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#A78BFA">Voice v2.1/v3</text>
+  <text x="698.0" y="460.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#E2E8F0">SF+ G2P PER 4.45% (47/47 pure d9)</text>
+  <rect x="676.0" y="494.0" width="540.0" height="66.0" rx="8" fill="#0D1526" stroke="#334155" stroke-width="1"/>
+  <rect x="676.0" y="494.0" width="8.0" height="66.0" rx="4" fill="#BAE6FD"/>
+  <text x="698.0" y="519.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#BAE6FD">Ear / KN3-LM v3</text>
+  <text x="698.0" y="542.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#E2E8F0">FC-22 streaming + &gt;1M-sent KN3 &lt;=1.45MB</text>
+  <rect x="676.0" y="576.0" width="540.0" height="66.0" rx="8" fill="#0D1526" stroke="#334155" stroke-width="1"/>
+  <rect x="676.0" y="576.0" width="8.0" height="66.0" rx="4" fill="#F43F5E"/>
+  <text x="698.0" y="601.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#F43F5E">Clear+Echo+Bridge</text>
+  <text x="698.0" y="624.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#E2E8F0">#8 Denoiser | #9 Speaker | #10 Tri-Modal</text>
+  <text x="36.0" y="712.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#64748B">Zero Non-Commercial Weights | Apache-2.0 Helsinki opus-mt-bn-en + Qwen3 + HPLT CC0</text>
+</svg>

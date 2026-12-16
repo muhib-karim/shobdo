@@ -54,6 +54,14 @@ def load_unified_telemetry(repo_root: Path) -> dict[str, Any]:
         ("sae_interp_v1", "sae_interp_v1.json"),
         ("multimodal_robustness_v1", "multimodal_robustness_v1.json"),
         ("pulse_v1", "pulse_v1.json"),
+        ("embed_v1", "embed_v1.json"),
+        ("guard_v1", "guard_v1.json"),
+        ("clear_v1", "clear_v1.json"),
+        ("echo_v1", "echo_v1.json"),
+        ("bridge_v1", "bridge_v1.json"),
+        ("distill_v1", "distill_v1.json"),
+        ("platonic_alignment_v1", "platonic_alignment_v1.json"),
+        ("sota_baselines", "sota_baselines_v1.json"),
     ):
         extra = _read_json(tdir / fname)
         if extra:

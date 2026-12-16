@@ -697,6 +697,158 @@ def build_openapi_spec() -> dict[str, Any]:
                     },
                 }
             },
+            "/v1/audio/enhance": {
+                "post": {
+                    "operationId": "enhanceAudioSpeech",
+                    "summary": "Denoise and enhance 16 kHz speech via Shobdo Clear v1.0",
+                    "description": "Applies causal streaming CRN/ERB speech enhancement to noisy PCM16 WAV payloads.",
+                    "tags": ["Audio"],
+                    "requestBody": {
+                        "required": True,
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/AudioEnhanceRequest"},
+                            },
+                            "application/octet-stream": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary",
+                                    "contentMediaType": "application/octet-stream",
+                                }
+                            },
+                        },
+                    },
+                    "responses": {
+                        "200": {
+                            "description": "Enhanced WAV binary or JSON payload.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/GenericObjectResponse"},
+                                },
+                                "audio/wav": {
+                                    "schema": {"type": "string", "format": "binary"},
+                                },
+                            },
+                        },
+                        **_error_response_refs(),
+                    },
+                }
+            },
+            "/v1/audio/diarize": {
+                "post": {
+                    "operationId": "diarizeAudioSpeakers",
+                    "summary": "Multi-speaker Bangla diarization via Shobdo Echo v1.0",
+                    "description": "Segments audio into speaker turns with optional EarONNX transcription per segment.",
+                    "tags": ["Audio"],
+                    "requestBody": {
+                        "required": True,
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/AudioDiarizeRequest"},
+                            },
+                            "application/octet-stream": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary",
+                                    "contentMediaType": "application/octet-stream",
+                                }
+                            },
+                        },
+                    },
+                    "responses": {
+                        "200": {
+                            "description": "Speaker turn segments and metadata.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/GenericObjectResponse"},
+                                }
+                            },
+                        },
+                        **_error_response_refs(),
+                    },
+                }
+            },
+            "/v1/audio/verify": {
+                "post": {
+                    "operationId": "verifySpeakerIdentity",
+                    "summary": "Verify two speech waveforms via Shobdo Echo v1.0 MRL embeddings",
+                    "description": "Computes cosine similarity and same-speaker decision in 64/128/192-d space.",
+                    "tags": ["Audio"],
+                    "requestBody": {
+                        "required": True,
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/AudioVerifyRequest"},
+                            }
+                        },
+                    },
+                    "responses": {
+                        "200": {
+                            "description": "Verification cosine similarity and decision.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/GenericObjectResponse"},
+                                }
+                            },
+                        },
+                        **_error_response_refs(),
+                    },
+                }
+            },
+            "/v1/bridge/embed": {
+                "post": {
+                    "operationId": "createBridgeEmbedding",
+                    "summary": "Encode text, audio, or image into the Shobdo Bridge v1.0 384-d Platonic space",
+                    "description": "Projects Bangla/English text, 16 kHz audio, or document/scene images into shared MRL or 1-bit binary space.",
+                    "tags": ["Multimodal"],
+                    "requestBody": {
+                        "required": True,
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/BridgeEmbedRequest"},
+                            }
+                        },
+                    },
+                    "responses": {
+                        "200": {
+                            "description": "MRL vector or packed 1-bit binary hex code.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/EmbeddingsResponse"},
+                                }
+                            },
+                        },
+                        **_error_response_refs(),
+                    },
+                }
+            },
+            "/v1/bridge/search": {
+                "post": {
+                    "operationId": "crossModalBridgeSearch",
+                    "summary": "Cross-modal cosine retrieval across Audio, Vision, and Text via Shobdo Bridge v1.0",
+                    "description": "Ranks heterogeneous candidates against an audio, image, or text query in 384-d Platonic space.",
+                    "tags": ["Multimodal"],
+                    "requestBody": {
+                        "required": True,
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/BridgeSearchRequest"},
+                            }
+                        },
+                    },
+                    "responses": {
+                        "200": {
+                            "description": "Ranked cross-modal retrieval results.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/GenericObjectResponse"},
+                                }
+                            },
+                        },
+                        **_error_response_refs(),
+                    },
+                }
+            },
             "/v1/billing/pricing": {
                 "get": {
                     "operationId": "getBillingPricing",
@@ -1417,6 +1569,66 @@ def build_openapi_spec() -> dict[str, Any]:
                         "lines": {"type": "array", "items": {"type": ["string", "object"]}},
                         "image_b64": {"type": "string", "contentEncoding": "base64"},
                         "redact": {"type": "boolean", "default": False},
+                    },
+                },
+                "AudioEnhanceRequest": {
+                    "type": "object",
+                    "required": ["audio_b64"],
+                    "properties": {
+                        "audio_b64": {"type": "string", "contentEncoding": "base64"},
+                        "sample_rate": {"type": "integer", "minimum": 8000, "default": 16000},
+                        "response_format": {"type": "string", "enum": ["json", "wav"], "default": "json"},
+                    },
+                },
+                "AudioDiarizeRequest": {
+                    "type": "object",
+                    "required": ["audio_b64"],
+                    "properties": {
+                        "audio_b64": {"type": "string", "contentEncoding": "base64"},
+                        "sample_rate": {"type": "integer", "minimum": 8000, "default": 16000},
+                        "dim": {"type": "integer", "enum": [64, 128, 192], "default": 192},
+                        "transcribe": {"type": "boolean", "default": False},
+                        "cluster_threshold": {"type": ["number", "null"]},
+                        "max_speakers": {"type": "integer", "minimum": 1, "default": 6},
+                    },
+                },
+                "AudioVerifyRequest": {
+                    "type": "object",
+                    "required": ["audio_a_b64", "audio_b_b64"],
+                    "properties": {
+                        "audio_a_b64": {"type": "string", "contentEncoding": "base64"},
+                        "audio_b_b64": {"type": "string", "contentEncoding": "base64"},
+                        "sample_rate": {"type": "integer", "minimum": 8000, "default": 16000},
+                        "dim": {"type": "integer", "enum": [64, 128, 192], "default": 192},
+                        "threshold": {"type": ["number", "null"]},
+                    },
+                },
+                "BridgeEmbedRequest": {
+                    "type": "object",
+                    "properties": {
+                        "modality": {"type": "string", "enum": ["text", "audio", "image"], "default": "text"},
+                        "text": {"type": "string"},
+                        "texts": {"type": "array", "items": {"type": "string"}},
+                        "audio_b64": {"type": "string", "contentEncoding": "base64"},
+                        "image_b64": {"type": "string", "contentEncoding": "base64"},
+                        "sample_rate": {"type": "integer", "minimum": 8000, "default": 16000},
+                        "dim": {"type": "integer", "enum": [64, 128, 256, 384], "default": 384},
+                        "binary": {"type": "boolean", "default": False},
+                    },
+                },
+                "BridgeSearchRequest": {
+                    "type": "object",
+                    "required": ["candidates"],
+                    "properties": {
+                        "query_modality": {"type": "string", "enum": ["text", "audio", "image"], "default": "text"},
+                        "candidate_modality": {"type": "string", "enum": ["text", "audio", "image"], "default": "text"},
+                        "query_text": {"type": "string"},
+                        "query_audio_b64": {"type": "string", "contentEncoding": "base64"},
+                        "query_image_b64": {"type": "string", "contentEncoding": "base64"},
+                        "candidates": {"type": "array", "items": {"type": ["string", "object"]}},
+                        "top_k": {"type": "integer", "minimum": 1, "default": 5},
+                        "dim": {"type": "integer", "enum": [64, 128, 256, 384], "default": 384},
+                        "sample_rate": {"type": "integer", "minimum": 8000, "default": 16000},
                     },
                 },
             },

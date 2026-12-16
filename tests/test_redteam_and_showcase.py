@@ -80,8 +80,8 @@ class TestRedTeamAndShowcase(unittest.TestCase):
     def test_all_10_pure_python_redteam_categories_pass(self) -> None:
         report = run_pure_python_redteam_audit(REPO_ROOT)
         self.assertTrue(report["all_passed"], f"Red-team audit failed: {report['cases_failed']} failed cases")
-        self.assertEqual(report["categories_total"], 10)
-        self.assertEqual(report["categories_passed"], 10)
+        self.assertEqual(report["categories_total"], 14)
+        self.assertEqual(report["categories_passed"], 14)
         self.assertEqual(report["cases_failed"], 0)
         self.assertEqual(report["pass_rate_pct"], 100.0)
         self.assertEqual(report["advisories_count"], 0, f"Unexpected open advisories: {report['advisories']}")

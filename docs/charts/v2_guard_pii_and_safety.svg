@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 740" width="1280" height="740" role="img" aria-label="Shobdo Guard v1 6-Class Safety Classifier and 7-Entity BIO PII Shield">
-  <metadata>{&quot;chart&quot;:&quot;v2_guard_pii_and_safety.svg&quot;,&quot;chart_id&quot;:35,&quot;experiment_id&quot;:&quot;EXP-GUARD-001&quot;,&quot;mode&quot;:&quot;live&quot;,&quot;macro_auroc&quot;:1.0,&quot;macro_pii_f1&quot;:0.987,&quot;size_mb&quot;:2.05}</metadata>
+  <metadata>{&quot;chart&quot;:&quot;v2_guard_pii_and_safety.svg&quot;,&quot;chart_id&quot;:35,&quot;experiment_id&quot;:&quot;EXP-GUARD-002&quot;,&quot;mode&quot;:&quot;live&quot;,&quot;macro_auroc&quot;:1.0,&quot;macro_pii_f1&quot;:1.0,&quot;size_mb&quot;:6.21}</metadata>
   <defs>
     <linearGradient id="grdBg" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#070B19"/>
@@ -32,8 +32,8 @@
   <rect x="980.0" y="13.0" width="278.0" height="22.0" rx="11" fill="#10B981" opacity="0.16"/>
   <rect x="980.0" y="13.0" width="278.0" height="22.0" rx="11" fill="none" stroke="#10B981" stroke-width="0.9" opacity="0.72"/>
   <circle cx="991.0" cy="24.0" r="2.8" fill="#10B981"/>
-  <text x="1124.0" y="27.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#A7F3D0">EXP-GUARD-001 | Tesla T4</text>
-  <text x="24.0" y="50.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.9" fill="#94A3B8">Measured Clean-Room Safety &amp; PII Span Audit | 2.05 MB INT8 (&lt;8 MB) | 3.0ms P50 (1T CPU)</text>
+  <text x="1124.0" y="27.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#A7F3D0">EXP-GUARD-002 | Tesla T4</text>
+  <text x="24.0" y="50.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.9" fill="#94A3B8">Measured Clean-Room Safety &amp; PII Span Audit | 6.21 MB INT8 (&lt;8 MB) | 10.7ms P50 (1T CPU)</text>
   <rect x="24.0" y="61.0" width="296.0" height="22.0" rx="11" fill="#38BDF8" opacity="0.16"/>
   <rect x="24.0" y="61.0" width="296.0" height="22.0" rx="11" fill="none" stroke="#38BDF8" stroke-width="0.9" opacity="0.72"/>
   <circle cx="35.0" cy="72.0" r="2.8" fill="#38BDF8"/>
@@ -45,11 +45,11 @@
   <rect x="648.0" y="61.0" width="296.0" height="22.0" rx="11" fill="#10B981" opacity="0.16"/>
   <rect x="648.0" y="61.0" width="296.0" height="22.0" rx="11" fill="none" stroke="#10B981" stroke-width="0.9" opacity="0.72"/>
   <circle cx="659.0" cy="72.0" r="2.8" fill="#10B981"/>
-  <text x="801.0" y="75.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#A7F3D0">7-Entity BIO PII Span F1: 0.987</text>
+  <text x="801.0" y="75.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#A7F3D0">7-Entity BIO PII Span F1: 1.000</text>
   <rect x="960.0" y="61.0" width="296.0" height="22.0" rx="11" fill="#F59E0B" opacity="0.16"/>
   <rect x="960.0" y="61.0" width="296.0" height="22.0" rx="11" fill="none" stroke="#F59E0B" stroke-width="0.9" opacity="0.72"/>
   <circle cx="971.0" cy="72.0" r="2.8" fill="#F59E0B"/>
-  <text x="1113.0" y="75.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#FDE68A">Edge Guard: 2.05 MB (&lt;8MB) | 3.0ms</text>
+  <text x="1113.0" y="75.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#FDE68A">Edge Guard: 6.21 MB (&lt;8MB) | 10.7ms</text>
   <rect x="24.0" y="96.0" width="608.0" height="604.0" rx="12" fill="#111827" stroke="#1E293B" stroke-width="1.2" opacity="0.95"/>
   <rect x="25.0" y="97.0" width="606.0" height="2.5" rx="1.5" fill="#38BDF8" opacity="0.82"/>
   <text x="38.0" y="119.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#F8FAFC">A. 6-Class Safety &amp; Bangla/Banglish Prompt-Injection</text>
@@ -129,63 +129,63 @@
   <text x="662.0" y="119.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#F8FAFC">B. 7-Entity BIO PII Span F1 &amp; &lt;8 MB 1T CPU Latency</text>
   <rect x="1136.0" y="105.0" width="108.0" height="18.0" rx="9" fill="#10B981" opacity="0.14"/>
   <rect x="1136.0" y="105.0" width="108.0" height="18.0" rx="9" fill="none" stroke="#10B981" stroke-width="0.9" opacity="0.72"/>
-  <text x="1190.0" y="117.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">SPAN F1 0.987</text>
+  <text x="1190.0" y="117.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">SPAN F1 1.000</text>
   <text x="662.0" y="138.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.6" fill="#94A3B8">Exact BIO span F1 across NID, Phone, bKash, Bank, Email, DOB, Address + INT8 footprint vs 8 MB cap</text>
   <rect x="662.0" y="158.0" width="580.0" height="40.0" rx="7" fill="#0D1526" stroke="#1E293B" stroke-width="0.8"/>
   <text x="672.0" y="182.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#F8FAFC">NID</text>
   <rect x="764.0" y="171.0" width="310.0" height="14.0" rx="3.5" fill="#17243D"/>
-  <rect x="764.0" y="171.0" width="306.0" height="14.0" rx="3.5" fill="#10B981"/>
+  <rect x="764.0" y="171.0" width="310.0" height="14.0" rx="3.5" fill="#10B981"/>
   <line x1="1043.0" y1="167.0" x2="1043.0" y2="189.0" stroke="#F43F5E" stroke-width="1.1" stroke-dasharray="2,2"/>
-  <text x="1084.0" y="181.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="600" fill="#E2E8F0">F1 0.987 (P 0.97 / R 1.00)</text>
+  <text x="1084.0" y="181.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="600" fill="#E2E8F0">F1 1.000 (P 1.00 / R 1.00)</text>
   <rect x="662.0" y="206.0" width="580.0" height="40.0" rx="7" fill="#0D1526" stroke="#1E293B" stroke-width="0.8"/>
   <text x="672.0" y="230.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#F8FAFC">BD Phone</text>
   <rect x="764.0" y="219.0" width="310.0" height="14.0" rx="3.5" fill="#17243D"/>
-  <rect x="764.0" y="219.0" width="306.0" height="14.0" rx="3.5" fill="#10B981"/>
+  <rect x="764.0" y="219.0" width="310.0" height="14.0" rx="3.5" fill="#10B981"/>
   <line x1="1043.0" y1="215.0" x2="1043.0" y2="237.0" stroke="#F43F5E" stroke-width="1.1" stroke-dasharray="2,2"/>
-  <text x="1084.0" y="229.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="600" fill="#E2E8F0">F1 0.987 (P 0.97 / R 1.00)</text>
+  <text x="1084.0" y="229.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="600" fill="#E2E8F0">F1 1.000 (P 1.00 / R 1.00)</text>
   <rect x="662.0" y="254.0" width="580.0" height="40.0" rx="7" fill="#0D1526" stroke="#1E293B" stroke-width="0.8"/>
   <text x="672.0" y="278.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#F8FAFC">IN Phone</text>
   <rect x="764.0" y="267.0" width="310.0" height="14.0" rx="3.5" fill="#17243D"/>
-  <rect x="764.0" y="267.0" width="306.0" height="14.0" rx="3.5" fill="#10B981"/>
+  <rect x="764.0" y="267.0" width="310.0" height="14.0" rx="3.5" fill="#10B981"/>
   <line x1="1043.0" y1="263.0" x2="1043.0" y2="285.0" stroke="#F43F5E" stroke-width="1.1" stroke-dasharray="2,2"/>
-  <text x="1084.0" y="277.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="600" fill="#E2E8F0">F1 0.987 (P 0.97 / R 1.00)</text>
+  <text x="1084.0" y="277.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="600" fill="#E2E8F0">F1 1.000 (P 1.00 / R 1.00)</text>
   <rect x="662.0" y="302.0" width="580.0" height="40.0" rx="7" fill="#0D1526" stroke="#1E293B" stroke-width="0.8"/>
   <text x="672.0" y="326.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#F8FAFC">bKash/Wallet</text>
   <rect x="764.0" y="315.0" width="310.0" height="14.0" rx="3.5" fill="#17243D"/>
-  <rect x="764.0" y="315.0" width="306.0" height="14.0" rx="3.5" fill="#10B981"/>
+  <rect x="764.0" y="315.0" width="310.0" height="14.0" rx="3.5" fill="#10B981"/>
   <line x1="1043.0" y1="311.0" x2="1043.0" y2="333.0" stroke="#F43F5E" stroke-width="1.1" stroke-dasharray="2,2"/>
-  <text x="1084.0" y="325.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="600" fill="#E2E8F0">F1 0.987 (P 0.97 / R 1.00)</text>
+  <text x="1084.0" y="325.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="600" fill="#E2E8F0">F1 1.000 (P 1.00 / R 1.00)</text>
   <rect x="662.0" y="350.0" width="580.0" height="40.0" rx="7" fill="#0D1526" stroke="#1E293B" stroke-width="0.8"/>
   <text x="672.0" y="374.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#F8FAFC">Bank/IBAN</text>
   <rect x="764.0" y="363.0" width="310.0" height="14.0" rx="3.5" fill="#17243D"/>
-  <rect x="764.0" y="363.0" width="306.0" height="14.0" rx="3.5" fill="#10B981"/>
+  <rect x="764.0" y="363.0" width="310.0" height="14.0" rx="3.5" fill="#10B981"/>
   <line x1="1043.0" y1="359.0" x2="1043.0" y2="381.0" stroke="#F43F5E" stroke-width="1.1" stroke-dasharray="2,2"/>
-  <text x="1084.0" y="373.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="600" fill="#E2E8F0">F1 0.987 (P 0.97 / R 1.00)</text>
+  <text x="1084.0" y="373.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="600" fill="#E2E8F0">F1 1.000 (P 1.00 / R 1.00)</text>
   <rect x="662.0" y="398.0" width="580.0" height="40.0" rx="7" fill="#0D1526" stroke="#1E293B" stroke-width="0.8"/>
   <text x="672.0" y="422.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#F8FAFC">Email</text>
   <rect x="764.0" y="411.0" width="310.0" height="14.0" rx="3.5" fill="#17243D"/>
-  <rect x="764.0" y="411.0" width="306.0" height="14.0" rx="3.5" fill="#10B981"/>
+  <rect x="764.0" y="411.0" width="310.0" height="14.0" rx="3.5" fill="#10B981"/>
   <line x1="1043.0" y1="407.0" x2="1043.0" y2="429.0" stroke="#F43F5E" stroke-width="1.1" stroke-dasharray="2,2"/>
-  <text x="1084.0" y="421.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="600" fill="#E2E8F0">F1 0.987 (P 0.97 / R 1.00)</text>
+  <text x="1084.0" y="421.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="600" fill="#E2E8F0">F1 1.000 (P 1.00 / R 1.00)</text>
   <rect x="662.0" y="446.0" width="580.0" height="40.0" rx="7" fill="#0D1526" stroke="#1E293B" stroke-width="0.8"/>
   <text x="672.0" y="470.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#F8FAFC">DOB/Date</text>
   <rect x="764.0" y="459.0" width="310.0" height="14.0" rx="3.5" fill="#17243D"/>
-  <rect x="764.0" y="459.0" width="306.0" height="14.0" rx="3.5" fill="#10B981"/>
+  <rect x="764.0" y="459.0" width="310.0" height="14.0" rx="3.5" fill="#10B981"/>
   <line x1="1043.0" y1="455.0" x2="1043.0" y2="477.0" stroke="#F43F5E" stroke-width="1.1" stroke-dasharray="2,2"/>
-  <text x="1084.0" y="469.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="600" fill="#E2E8F0">F1 0.987 (P 0.97 / R 1.00)</text>
+  <text x="1084.0" y="469.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="600" fill="#E2E8F0">F1 1.000 (P 1.00 / R 1.00)</text>
   <rect x="662.0" y="508.0" width="580.0" height="178.0" rx="8" fill="#0D1526" stroke="#334155" stroke-width="0.9"/>
   <text x="674.0" y="530.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.8" font-weight="700" fill="#F8FAFC">EDGE FOOTPRINT (&lt;8 MB CAP) &amp; 1-THREAD CPU LATENCY BUDGET</text>
   <text x="674.0" y="564.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.6" font-weight="700" fill="#E2E8F0">ONNX INT8 Size</text>
   <rect x="790.0" y="552.0" width="274.0" height="16.0" rx="4" fill="#17243D"/>
-  <rect x="790.0" y="552.0" width="56.1" height="16.0" rx="4" fill="#10B981"/>
+  <rect x="790.0" y="552.0" width="170.2" height="16.0" rx="4" fill="#10B981"/>
   <line x1="1009.2" y1="547.0" x2="1009.2" y2="572.0" stroke="#F43F5E" stroke-width="1.4" stroke-dasharray="3,2"/>
-  <text x="1074.0" y="564.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#A7F3D0">2.05 MB / 8.0 MB</text>
+  <text x="1074.0" y="564.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#A7F3D0">6.21 MB / 8.0 MB</text>
   <text x="674.0" y="604.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.6" font-weight="700" fill="#E2E8F0">1T CPU Latency</text>
   <rect x="790.0" y="592.0" width="274.0" height="16.0" rx="4" fill="#17243D"/>
-  <rect x="790.0" y="592.0" width="59.8" height="16.0" rx="4" fill="#F59E0B" opacity="0.42"/>
-  <rect x="790.0" y="592.0" width="41.3" height="16.0" rx="4" fill="#38BDF8"/>
+  <rect x="790.0" y="592.0" width="212.3" height="16.0" rx="4" fill="#F59E0B" opacity="0.42"/>
+  <rect x="790.0" y="592.0" width="146.4" height="16.0" rx="4" fill="#38BDF8"/>
   <line x1="995.5" y1="587.0" x2="995.5" y2="612.0" stroke="#10B981" stroke-width="1.3" stroke-dasharray="3,2"/>
-  <text x="1074.0" y="604.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#BAE6FD">P50 3.0ms | P95 4.4ms</text>
-  <text x="674.0" y="664.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#A7F3D0">Macro PII Span F1: 0.987 | Dual Safety + BIO PII Pass (&lt;8 MB Single-Shard INT8)</text>
+  <text x="1074.0" y="604.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#BAE6FD">P50 10.7ms | P95 15.5ms</text>
+  <text x="674.0" y="664.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#A7F3D0">Macro PII Span F1: 1.000 | Dual Safety + BIO PII Pass (&lt;8 MB Single-Shard INT8)</text>
   <text x="640.0" y="727.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" fill="#64748B">Chart #35 | Source: guard_v1.json (LIVE) | Pure-stdlib dark-obsidian SVG (1280x740)</text>
 </svg>

@@ -144,6 +144,55 @@ VOICE_PRESETS: dict[str, dict] = {
             "balanced v2 losses + worst-voice-aware Tail SWA [0.65, 1.0] every 1k steps + per-channel Safe-INT8"
         ),
     },
+    "exp_voice_007_h100": {
+        "exp_id": "EXP-VOICE-007",
+        "preset": "exp_voice_007_h100",
+        "revision": "v3.0",
+        "lite_steps": 26000,
+        "pro_steps": 24000,
+        "target_bd_clips": 0,
+        "min_bd_clips": 200,
+        "max_subak_train_shards": 47,
+        "preferred_bd_speakers": {"bd_female": "d9", "bd_male": "d1"},
+        "metadata_prefilter_bd_speakers": True,
+        "swa_top_k": 6,
+        "swa_start_frac": 0.60,
+        "swa_ranking": "worst_voice_mel",
+        "max_new_tokens": DEFAULT_MAX_NEW_TOKENS,
+        "max_minutes": 155.0,
+        "lite_max_minutes": 75.0,
+        "pro_max_minutes": 80.0,
+        "utf8_constrained_decoding": True,
+        "schedule_overrides": {
+            "batch_frames": 16000,
+            "base_lr": 3.2e-4,
+            "min_lr": 1.2e-5,
+            "weight_decay": 0.02,
+            "grad_clip": 5.0,
+            "teacher_hold": 2500,
+            "teacher_ramp": 4500,
+            "gan_ramp": 3200,
+            "gan_ratio": 0.45,
+            "save_every": 1000,
+        },
+        "variant_schedule_overrides": {
+            "lite_v2": {"gan_start": 17000},
+            "pro_a_sf_plus": {"gan_start": 16000},
+        },
+        "losses": {
+            "nasal_loss_weight": 0.85,
+            "nasal_band_multiplier": 6.0,
+            "flap_loss_weight": 0.95,
+            "flap_band_multiplier": 6.0,
+            "margin_loss_weight": 0.06,
+            "articulatory_margin": 8.0,
+        },
+        "description": (
+            "Voice v3.0 H100/A100 Extreme Frontier (EXP-VOICE-007): all 47/47 SUBAK.KO shards pure d9/d1 (0 leakage) + "
+            "26k Lite / 24k Pro (batch_frames=16000, lr=3.2e-4->1.2e-5 cosine, wd=0.02) + late gentle decoupled GAN "
+            "(gan_start=17k/16k, gan_ratio=0.45) + worst-voice Top-6 Tail SWA + per-channel Safe-INT8 + 7-emotion prosody audit"
+        ),
+    },
 }
 
 _UTF8_STATE_MIN_BYTES: tuple[int, ...] = (0, 1, 2, 2, 2, 3, 3, 3)
@@ -1225,7 +1274,7 @@ def build_voice_v21_plan(
         v_ov = dict((preset_cfg.get("variant_schedule_overrides") or {}).get(variant_key) or {})
         merged_ov = {**sched_ov, **v_ov}
         # Scale exp_voice_006_h100 steps/gan_start/batch_frames cleanly on L4 and T4 so full GAN + Tail SWA complete inside wall budget
-        if str(preset_cfg.get("preset") or "") == "exp_voice_006_h100" and not warm_start:
+        if str(preset_cfg.get("preset") or "") in ("exp_voice_006_h100", "exp_voice_007_h100") and not warm_start:
             if is_l4 and not is_h100_a100:
                 if lite_steps is None and variant_key == "lite_v2":
                     steps = 16000
@@ -2873,6 +2922,50 @@ def evaluate_voice_v21_variant(
     }
 
 
+def audit_expressive_prosody_v3(onnx_int8: Path, cfg: Config) -> dict:
+    """Measure 7-emotion expressive prosodic modulation (speed, pitch_shift, pitch_range) on Safe-INT8 Voice."""
+    import numpy as np
+    import onnxruntime as ort
+    from shobdo_voice.text import phonemize
+
+    profiles = {
+        "neutral": (1.00, 0.0, 1.00),
+        "happy": (1.08, 1.8, 1.35),
+        "sad": (0.88, -1.6, 0.72),
+        "angry": (1.12, 1.2, 1.45),
+        "fear": (1.06, 2.2, 1.20),
+        "surprise": (1.10, 2.8, 1.55),
+        "calm": (0.92, -0.8, 0.85),
+    }
+    txt = "ঢাকা থেকে চট্টগ্রাম যাওয়ার ট্রেনটা সকাল আটটায় ছাড়বে।"
+    ph = phonemize(txt, mode="phonological", rules="v2", schema=2, normalize=True)
+    spk_id = cfg.speakers.index("bd_female")
+    opts = ort.SessionOptions()
+    opts.intra_op_num_threads = opts.inter_op_num_threads = 1
+    sess = ort.InferenceSession(str(onnx_int8), opts, providers=["CPUExecutionProvider"])
+    out_profiles: dict[str, dict] = {}
+    for emo, (spd, ps, pr) in profiles.items():
+        feed = {
+            "tokens": np.array([ph.ids], dtype=np.int64),
+            "weight": np.array([ph.weight], dtype=np.int64),
+            "voice": np.array([spk_id], dtype=np.int64),
+            "speed": np.array([spd], dtype=np.float32),
+            "pitch_shift": np.array([ps], dtype=np.float32),
+            "pitch_range": np.array([pr], dtype=np.float32),
+        }
+        audio, _ = sess.run(None, feed)
+        wav = audio[0].astype(np.float32)
+        dur_s = round(len(wav) / float(cfg.sample_rate), 4)
+        rms = round(float(np.sqrt(np.mean(wav * wav))) if wav.size else 0.0, 5)
+        out_profiles[emo] = {"duration_s": dur_s, "rms_energy": rms, "speed": spd, "pitch_shift_st": ps, "pitch_range": pr}
+    durs = [v["duration_s"] for v in out_profiles.values()]
+    return {
+        "profiles": out_profiles,
+        "duration_span_s": round(max(durs) - min(durs), 4) if durs else 0.0,
+        "emotion_count": len(out_profiles),
+    }
+
+
 def _export_and_quantize_variant(ckpt_pt: Path, fp32_path: Path, int8_path: Path, max_bytes: int) -> tuple[dict, int, dict]:
     import onnx
     from shobdo_voice.export import export as export_voice_onnx, metadata as voice_metadata
@@ -2984,7 +3077,7 @@ def run_dry_run_self_check(args: argparse.Namespace) -> dict:
         assert_registered_source(cid)
     resolved_gpu_name = args.gpu_name or (
         "NVIDIA H100 80GB HBM3"
-        if getattr(args, "preset", None) == "exp_voice_006_h100"
+        if getattr(args, "preset", None) in ("exp_voice_006_h100", "exp_voice_007_h100")
         else "NVIDIA L4"
     )
     plan = build_voice_v21_plan(
@@ -3332,6 +3425,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     eval_pro = evaluate_voice_v21_variant(pro_inf, pro_int8, ann_v2 / "test.jsonl", feat_dir, cfg_pro, max_new_tokens=args.max_new_tokens, device=device)
     lesions = _run_22pt_lesion_sweep(pro_inf, ann_v2 / "test.jsonl", max_new_tokens=args.max_new_tokens, device=device)
     interp = summarize_voice_weights(lite_sd)
+    emo_audit = audit_expressive_prosody_v3(pro_int8, cfg_pro)
 
     # 9. Bundle ONNX models + sidecar JSONs + sample WAVs into voice_v2_bundle.tar.gz
     bundle_p = out_dir / "voice_v2_bundle.tar.gz"
@@ -3379,6 +3473,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "interpretability": interp,
         },
         "lesion_sweep": lesions,
+        "expressive_prosody_v3": emo_audit,
     }
     payload["v21_gates"] = check_voice_v21_gates(payload)
     (out_dir / "voice_v2.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")

@@ -627,10 +627,10 @@ def sync_web_metrics_v2(telemetry: dict[str, Any], repo_root: Path, check_only: 
                 changed = True
 
     if changed and not check_only:
-        m_path.write_text(
-            json.dumps(metrics, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
-            encoding="utf-8",
-        )
+        rendered_metrics = json.dumps(metrics, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+        if len(rendered_metrics.encode("utf-8")) >= 450_000:
+            rendered_metrics = json.dumps(metrics, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n"
+        m_path.write_text(rendered_metrics, encoding="utf-8")
     elif changed and check_only:
         drifts.append(f"Drift detected in {m_path}")
 

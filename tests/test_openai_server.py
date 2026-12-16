@@ -197,6 +197,37 @@ def test_openai_compatible_local_server_endpoints_and_413_cap():
             ).encode("ascii"),
         )
         assert status_conflict == 400 and hdrs_conflict.get("connection") == "close"
+        # 10. New Modality #8/#9/#10 HTTP routes (Clear / Echo / Bridge)
+        import base64
+        import io as _io
+        import struct as _st
+        import wave as _wv
+
+        _wb = _io.BytesIO()
+        with _wv.open(_wb, "wb") as _wf:
+            _wf.setnchannels(1)
+            _wf.setsampwidth(2)
+            _wf.setframerate(16000)
+            _wf.writeframes(_st.pack("<8000h", *([1000, -1000] * 4000)))
+        wav_b64 = base64.b64encode(_wb.getvalue()).decode("ascii")
+
+        for ep, payload_obj, check_key in (
+            ("/v1/audio/enhance", {"audio_b64": wav_b64}, "audio_wav_b64"),
+            ("/v1/audio/diarize", {"audio_b64": wav_b64}, "segments"),
+            ("/v1/audio/verify", {"audio_a_b64": wav_b64, "audio_b_b64": wav_b64}, "same_speaker"),
+            ("/v1/bridge/embed", {"modality": "text", "text": "আমি বাংলায় গান গাই", "dim": 128}, "data"),
+            ("/v1/bridge/search", {"query_modality": "text", "query_text": "ঢাকা আবহাওয়া", "candidates": ["বৃষ্টি হবে", "ফুটবল খেলা"], "top_k": 2}, "results"),
+        ):
+            r_post = urllib.request.Request(
+                f"{base}{ep}",
+                data=json.dumps(payload_obj).encode(),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(r_post, timeout=5) as resp:
+                assert resp.status == 200
+                body_j = json.loads(resp.read())
+                assert check_key in body_j
     finally:
         srv.shutdown()
         srv.server_close()

@@ -33,6 +33,225 @@
       }
     },
     "schemas": {
+      "AudioDiarizeRequest": {
+        "properties": {
+          "audio_b64": {
+            "contentEncoding": "base64",
+            "type": "string"
+          },
+          "cluster_threshold": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "dim": {
+            "default": 192,
+            "enum": [
+              64,
+              128,
+              192
+            ],
+            "type": "integer"
+          },
+          "max_speakers": {
+            "default": 6,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "sample_rate": {
+            "default": 16000,
+            "minimum": 8000,
+            "type": "integer"
+          },
+          "transcribe": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "audio_b64"
+        ],
+        "type": "object"
+      },
+      "AudioEnhanceRequest": {
+        "properties": {
+          "audio_b64": {
+            "contentEncoding": "base64",
+            "type": "string"
+          },
+          "response_format": {
+            "default": "json",
+            "enum": [
+              "json",
+              "wav"
+            ],
+            "type": "string"
+          },
+          "sample_rate": {
+            "default": 16000,
+            "minimum": 8000,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "audio_b64"
+        ],
+        "type": "object"
+      },
+      "AudioVerifyRequest": {
+        "properties": {
+          "audio_a_b64": {
+            "contentEncoding": "base64",
+            "type": "string"
+          },
+          "audio_b_b64": {
+            "contentEncoding": "base64",
+            "type": "string"
+          },
+          "dim": {
+            "default": 192,
+            "enum": [
+              64,
+              128,
+              192
+            ],
+            "type": "integer"
+          },
+          "sample_rate": {
+            "default": 16000,
+            "minimum": 8000,
+            "type": "integer"
+          },
+          "threshold": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "audio_a_b64",
+          "audio_b_b64"
+        ],
+        "type": "object"
+      },
+      "BridgeEmbedRequest": {
+        "properties": {
+          "audio_b64": {
+            "contentEncoding": "base64",
+            "type": "string"
+          },
+          "binary": {
+            "default": false,
+            "type": "boolean"
+          },
+          "dim": {
+            "default": 384,
+            "enum": [
+              64,
+              128,
+              256,
+              384
+            ],
+            "type": "integer"
+          },
+          "image_b64": {
+            "contentEncoding": "base64",
+            "type": "string"
+          },
+          "modality": {
+            "default": "text",
+            "enum": [
+              "text",
+              "audio",
+              "image"
+            ],
+            "type": "string"
+          },
+          "sample_rate": {
+            "default": 16000,
+            "minimum": 8000,
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "texts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "BridgeSearchRequest": {
+        "properties": {
+          "candidate_modality": {
+            "default": "text",
+            "enum": [
+              "text",
+              "audio",
+              "image"
+            ],
+            "type": "string"
+          },
+          "candidates": {
+            "items": {
+              "type": [
+                "string",
+                "object"
+              ]
+            },
+            "type": "array"
+          },
+          "dim": {
+            "default": 384,
+            "enum": [
+              64,
+              128,
+              256,
+              384
+            ],
+            "type": "integer"
+          },
+          "query_audio_b64": {
+            "contentEncoding": "base64",
+            "type": "string"
+          },
+          "query_image_b64": {
+            "contentEncoding": "base64",
+            "type": "string"
+          },
+          "query_modality": {
+            "default": "text",
+            "enum": [
+              "text",
+              "audio",
+              "image"
+            ],
+            "type": "string"
+          },
+          "query_text": {
+            "type": "string"
+          },
+          "sample_rate": {
+            "default": 16000,
+            "minimum": 8000,
+            "type": "integer"
+          },
+          "top_k": {
+            "default": 5,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "candidates"
+        ],
+        "type": "object"
+      },
       "DocExtractRequest": {
         "properties": {
           "image_b64": {
@@ -1335,6 +1554,108 @@
         ]
       }
     },
+    "/v1/audio/diarize": {
+      "post": {
+        "description": "Segments audio into speaker turns with optional EarONNX transcription per segment.",
+        "operationId": "diarizeAudioSpeakers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AudioDiarizeRequest"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericObjectResponse"
+                }
+              }
+            },
+            "description": "Speaker turn segments and metadata."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Multi-speaker Bangla diarization via Shobdo Echo v1.0",
+        "tags": [
+          "Audio"
+        ]
+      }
+    },
+    "/v1/audio/enhance": {
+      "post": {
+        "description": "Applies causal streaming CRN/ERB speech enhancement to noisy PCM16 WAV payloads.",
+        "operationId": "enhanceAudioSpeech",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AudioEnhanceRequest"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericObjectResponse"
+                }
+              },
+              "audio/wav": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Enhanced WAV binary or JSON payload."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Denoise and enhance 16 kHz speech via Shobdo Clear v1.0",
+        "tags": [
+          "Audio"
+        ]
+      }
+    },
     "/v1/audio/speech": {
       "post": {
         "description": "Generates 24 kHz PCM16 WAV audio from Bangla text using Shobdo Voice.",
@@ -1491,6 +1812,47 @@
         ]
       }
     },
+    "/v1/audio/verify": {
+      "post": {
+        "description": "Computes cosine similarity and same-speaker decision in 64/128/192-d space.",
+        "operationId": "verifySpeakerIdentity",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AudioVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericObjectResponse"
+                }
+              }
+            },
+            "description": "Verification cosine similarity and decision."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Verify two speech waveforms via Shobdo Echo v1.0 MRL embeddings",
+        "tags": [
+          "Audio"
+        ]
+      }
+    },
     "/v1/billing/pricing": {
       "get": {
         "description": "Returns plan tiers (Free, Starter, Pro, Enterprise) and per-modality USD/BDT rates.",
@@ -1555,6 +1917,88 @@
         "summary": "Query monthly metered usage and USD/BDT invoice summary for a tenant",
         "tags": [
           "Billing"
+        ]
+      }
+    },
+    "/v1/bridge/embed": {
+      "post": {
+        "description": "Projects Bangla/English text, 16 kHz audio, or document/scene images into shared MRL or 1-bit binary space.",
+        "operationId": "createBridgeEmbedding",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BridgeEmbedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbeddingsResponse"
+                }
+              }
+            },
+            "description": "MRL vector or packed 1-bit binary hex code."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Encode text, audio, or image into the Shobdo Bridge v1.0 384-d Platonic space",
+        "tags": [
+          "Multimodal"
+        ]
+      }
+    },
+    "/v1/bridge/search": {
+      "post": {
+        "description": "Ranks heterogeneous candidates against an audio, image, or text query in 384-d Platonic space.",
+        "operationId": "crossModalBridgeSearch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BridgeSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericObjectResponse"
+                }
+              }
+            },
+            "description": "Ranked cross-modal retrieval results."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Cross-modal cosine retrieval across Audio, Vision, and Text via Shobdo Bridge v1.0",
+        "tags": [
+          "Multimodal"
         ]
       }
     },

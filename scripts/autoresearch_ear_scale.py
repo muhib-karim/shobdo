@@ -603,6 +603,61 @@ def _cleanup_downloaded_file(path: Path) -> None:
         pass
 
 
+def _load_subesco_expressive_asr(shard_tmp: Path, *, max_sec: float = 20.0) -> tuple[list[dict], float]:
+    """Optionally download CC-BY-4.0 SUBESCO 48kHz 7-emotion bn-BD corpus via Zenodo API (graceful fallback)."""
+    from scripts.antileak_global import assert_registered_source
+    from shobdo_ear.vocab import normalize_transcript_nfc
+
+    assert_registered_source("zenodo.4526477/SUBESCO")
+    _SUBESCO_SENTENCES: dict[str, str] = {
+        "S01": "কাল সারাদিন বৃষ্টি হতে পারে",
+        "S02": "রাত জেগে কাজ করা উচিত নয়",
+        "S03": "তিনি আমাকে এই বইটি দিয়েছেন",
+        "S04": "তারা আগামীকাল বাড়ি ফিরে যাবে",
+        "S05": "আজ আবহাওয়া অনেক সুন্দর",
+        "S06": "তুমি কি আমার কথা শুনতে পাচ্ছ",
+        "S07": "একটু পরে আমরা সবাই খেতে বসব",
+        "S08": "এমন ঘটনা আগে কখনো ঘটেনি",
+        "S09": "দ্রুত কাজটি শেষ করতে হবে",
+        "S10": "সবাই মিলে কাজ করলে সহজ হয়",
+    }
+    out: list[dict] = []
+    sec = 0.0
+    try:
+        req = urllib.request.Request("https://zenodo.org/api/records/4526477", headers={"User-Agent": "shobdo-ear-scale/1.0"})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            meta = json.loads(resp.read().decode("utf-8"))
+        files = [f for f in (meta.get("files") or []) if str(f.get("key", "")).lower().endswith(".zip")]
+        if not files:
+            return [], 0.0
+        dl_url = files[0].get("links", {}).get("self") or files[0].get("links", {}).get("download")
+        if not dl_url:
+            return [], 0.0
+        zip_p = shard_tmp / "subesco.zip"
+        with urllib.request.urlopen(urllib.request.Request(dl_url, headers={"User-Agent": "shobdo-ear-scale/1.0"}), timeout=180) as r:
+            zip_p.write_bytes(r.read())
+        import zipfile
+
+        with zipfile.ZipFile(zip_p, "r") as zf:
+            for name in zf.namelist():
+                if not name.lower().endswith(".wav"):
+                    continue
+                stem = Path(name).stem
+                s_tok = next((p for p in stem.split("_") if p in _SUBESCO_SENTENCES), None)
+                if s_tok is None:
+                    continue
+                txt = normalize_transcript_nfc(_SUBESCO_SENTENCES[s_tok])
+                raw_b = zf.read(name)
+                mel, dur = _decode_audio_to_mel(raw_b, max_sec=max_sec)
+                if mel is not None and len(mel) >= 24:
+                    out.append({"mel": mel, "text": txt, "dur": dur, "source": "subesco"})
+                    sec += dur
+        zip_p.unlink(missing_ok=True)
+    except Exception as exc:
+        print(f"[ear-scale] SUBESCO optional skip: {exc}", flush=True)
+    return out, sec / 3600.0
+
+
 def _load_scale_asr_corpora(
     work_dir: Path,
     *,
@@ -613,6 +668,8 @@ def _load_scale_asr_corpora(
     common_voice_cap: int = 0,
     target_hours: float = 135.0,
     max_sec: float = 12.0,
+    include_subesco: bool = False,
+    kathbath_cap: int = 0,
 ) -> dict:
     """Stream 100h-300h+ verified ungated clean-room corpora with float16 mels, PyArrow release, and zero leakage."""
     from huggingface_hub import HfApi, hf_hub_download
@@ -633,7 +690,7 @@ def _load_scale_asr_corpora(
     train_raw: list[dict] = []
     val_raw: list[dict] = []
     test_sets: dict[str, list[dict]] = {"fleurs_bn_test": [], "subakko_bd_test": [], "indictts_in_test": []}
-    source_hours: dict[str, float] = {"subakko": 0.0, "indictts": 0.0, "ben10": 0.0, "common_voice": 0.0}
+    source_hours: dict[str, float] = {"subakko": 0.0, "indictts": 0.0, "ben10": 0.0, "common_voice": 0.0, "subesco": 0.0, "kathbath": 0.0}
     total_tr_sec = 0.0
     subak_target_sec = (max(10.0, float(target_hours) - 18.0) * 3600.0) if float(target_hours) > 0.0 else math.inf
     subak_limit = int(subak_cap) if int(subak_cap) > 0 else 10**9
@@ -806,6 +863,60 @@ def _load_scale_asr_corpora(
             print(f"[ear-scale] CommonVoice 17.0 loaded: train={len(cv_items)} ({source_hours['common_voice']:.2f}h)", flush=True)
         except Exception as exc:
             print(f"[ear-scale] CommonVoice 17.0 slice failed cleanly: {exc}", flush=True)
+
+    # 6. Optional CC-BY-4.0 SUBESCO 7-emotion bn-BD speech (for acoustic prosody diversity)
+    if include_subesco:
+        sub_items, sub_hrs = _load_subesco_expressive_asr(shard_tmp, max_sec=max_sec)
+        if sub_items:
+            train_raw.extend(sub_items)
+            source_hours["subesco"] += sub_hrs
+            total_tr_sec += sub_hrs * 3600.0
+            print(f"[ear-scale] SUBESCO loaded: train={len(sub_items)} ({sub_hrs:.2f}h)", flush=True)
+
+    # 7. Optional CC-BY-4.0 Kathbath Bengali ASR (loaded ONLY if probe_public_asr_corpora confirms ungated)
+    if kathbath_cap > 0:
+        try:
+            kb_probe = probe_public_asr_corpora(("ai4bharat/Kathbath",))
+            if kb_probe and kb_probe[0].get("public_ungated"):
+                from datasets import load_dataset
+
+                assert_registered_source("ai4bharat/Kathbath")
+                ds_kb = load_dataset("ai4bharat/Kathbath", "bengali", split="train", streaming=True)
+                kb_added = 0
+                for row in ds_kb:
+                    if kb_added >= kathbath_cap:
+                        break
+                    txt = normalize_transcript_nfc(str(row.get("text") or row.get("sentence") or ""))
+                    aud = row.get("audio")
+                    if not txt or len(txt) < 4 or not isinstance(aud, dict):
+                        continue
+                    mel = None
+                    dur = 0.0
+                    if aud.get("bytes"):
+                        mel, dur = _decode_audio_to_mel(aud["bytes"], max_sec=max_sec)
+                    elif aud.get("array") is not None:
+                        import numpy as np
+                        from scipy.signal import resample_poly
+
+                        arr = np.asarray(aud["array"], dtype=np.float64)
+                        sr_k = int(aud.get("sampling_rate") or 16000)
+                        if sr_k != 16000 and arr.size > 0:
+                            g = math.gcd(sr_k, 16000)
+                            arr = resample_poly(arr, 16000 // g, sr_k // g)
+                        dur = len(arr) / 16000.0
+                        pk = float(np.abs(arr).max()) if arr.size else 0.0
+                        if 0.7 <= dur <= max_sec and pk >= 1e-4:
+                            mel = _fast_log_mel_16k((0.95 * arr / pk).astype(np.float32))
+                    if mel is not None and len(mel) >= 24:
+                        train_raw.append({"mel": mel, "text": txt, "dur": dur, "source": "kathbath"})
+                        kb_added += 1
+                        source_hours["kathbath"] += dur / 3600.0
+                        total_tr_sec += dur
+                print(f"[ear-scale] Kathbath loaded: train={kb_added} ({source_hours['kathbath']:.2f}h)", flush=True)
+            else:
+                print("[ear-scale] Kathbath gated/unavailable; skipped cleanly.", flush=True)
+        except Exception as exc:
+            print(f"[ear-scale] Kathbath optional skip: {exc}", flush=True)
 
     shutil.rmtree(shard_tmp, ignore_errors=True)
     gc.collect()

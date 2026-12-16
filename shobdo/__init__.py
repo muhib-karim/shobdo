@@ -601,9 +601,12 @@ class SenseONNX:
         )
 
 from shobdo.billing import BillingManager
+from shobdo.bridge import BridgeONNX
+from shobdo.clear import ClearONNX
 from shobdo.client import ShobdoClient, ShobdoClientError
 from shobdo.doc_intel import ShobdoDocumentIntelligence
 from shobdo.ear import CompactBigramLM, EarONNX, ModifiedKneserNeyLM, load_ear_lm, resolve_ear_lm_path
+from shobdo.echo import EchoONNX
 from shobdo.hub import ModelHub
 from shobdo.pipeline import CalibratedRepairGuard, ShobdoPipeline
 from shobdo.rag import ShobdoRAGIndex
@@ -613,9 +616,12 @@ from shobdo_guard import GuardONNX
 
 __all__ = [
     "BillingManager",
+    "BridgeONNX",
     "CalibratedRepairGuard",
+    "ClearONNX",
     "CompactBigramLM",
     "EarONNX",
+    "EchoONNX",
     "EmbedONNX",
     "GuardONNX",
     "ModelHub",
