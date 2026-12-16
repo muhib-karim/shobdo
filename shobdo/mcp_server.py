@@ -91,7 +91,7 @@ def _shobdo_version() -> str:
         from shobdo._version import __version__
         return str(__version__)
     except Exception:
-        return "1.0.0"
+        return "2.0.0"
 
 
 def _reject_non_finite(token: str) -> None:
@@ -726,7 +726,7 @@ class ShobdoMCPServer:
         aux = {n: {"on_disk": (self.models_dir / n).is_file(), "bytes": int((self.models_dir / n).stat().st_size) if (self.models_dir / n).is_file() else None}
                for n in ("manifest.v2.json", "shobdo-ear-kn3-lm.json.gz", "shobdo-ear-lm-v1.json")}
         return {
-            "schema_version": int(reg.get("schema_version", 2)), "release_tag": str(reg.get("release_tag", "v1.0.0")),
+            "schema_version": int(reg.get("schema_version", 2)), "release_tag": str(reg.get("release_tag", "v2.0.0")),
             "license": str(reg.get("license", "Apache-2.0")), "max_file_bytes": max_b, "registry_path": str(reg_path),
             "models_dir": str(self.models_dir), "verify_sha256": verify_sha256, "loaded_modalities": sorted(loaded),
             "summary": {"total_files": tot, "present_files": pres, "sha256_verified": sha_ok, "sha256_mismatches": sha_bad},
@@ -777,8 +777,16 @@ class ShobdoMCPServer:
             return br.encode_audio([pcm], sample_rate=sr, dim=dim)[0]
         if modality == "image":
             key = "image_path" if "image_path" in args else "query_image_path"
-            raw = resolve_sandbox_input_path(args.get(key), self.allowed_root, field=key, allowed_extensions=ALLOWED_IMAGE_EXTENSIONS, max_bytes=MAX_IMAGE_FILE_BYTES).read_bytes()
-            return br.encode_image([[[float(b) / 255.0 for b in raw[:24]] or [0.0] * 24] * 24], dim=dim)[0]
+            img_path = resolve_sandbox_input_path(args.get(key), self.allowed_root, field=key, allowed_extensions=ALLOWED_IMAGE_EXTENSIONS, max_bytes=MAX_IMAGE_FILE_BYTES)
+            try:
+                from PIL import Image
+                with Image.open(img_path) as im:
+                    return br.encode_image([im.convert("L")], dim=dim)[0]
+            except (ImportError, OSError):
+                raw = img_path.read_bytes()
+                vh = int(getattr(br.config, "vision_height", 48))
+                row = [float(raw[i % len(raw)]) / 255.0 for i in range(vh)] if raw else [0.0] * vh
+                return br.encode_image([[row[:] for _ in range(vh)]], dim=dim)[0]
         raise InvalidParamsError(f"Unsupported modality: {modality!r}")
 
     def _tool_bridge_embed(self, args: dict[str, Any]) -> dict[str, Any]:

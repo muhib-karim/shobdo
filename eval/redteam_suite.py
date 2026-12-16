@@ -348,11 +348,12 @@ def audit_provenance_and_manifest_integrity(repo_root: Path, models_dir: Path | 
     mv1, mmeta = [f for f in SHIPPED_V1_ONNX_SHARDS if f not in uniq], [f for f in SHIPPED_V1_METADATA_FILES if f not in uniq]
     cases.append(_case("shipped_7_onnx_registered", "manifest_completeness", "7 ONNX shards", "Registered in manifest", str(mv1), not mv1))
     cases.append(_case("shipped_6_metadata_registered", "manifest_completeness", "6 metadata JSONs", "Registered in manifest", str(mmeta), not mmeta))
-    req_set, opt_set, req_ok, opt_p, opt_a, oas = set(SHIPPED_V1_ONNX_SHARDS) | set(SHIPPED_V1_METADATA_FILES), set(OPTIONAL_LEGACY_V01_FILES), 0, [], [], {}
+    req_set, opt_set, req_ok, opt_p, opt_a, opt_frontier_p, opt_frontier_a, oas = set(SHIPPED_V1_ONNX_SHARDS) | set(SHIPPED_V1_METADATA_FILES), set(OPTIONAL_LEGACY_V01_FILES), 0, [], [], [], [], {}
     for fn, ent in sorted(uniq.items()):
-        fp = mdir / fn; is_opt = fn in opt_set
+        fp = mdir / fn; is_opt = fn in opt_set; is_req = fn in req_set
         if not fp.is_file():
             if is_opt: opt_a.append(fn); cases.append(_case(f"file_{fn}", "optional_legacy_archive", fn, "Optional legacy", "optional_legacy_absent", True))
+            elif not is_req: opt_frontier_a.append(fn); cases.append(_case(f"file_{fn}", "optional_frontier_modality", fn, "Optional frontier modality", "optional_frontier_absent", True))
             else: cases.append(_case(f"file_{fn}", "manifest_file_integrity", fn, "Required file", "MISSING_ON_DISK", False))
             continue
         raw = fp.read_bytes(); sz = len(raw); sha = hashlib.sha256(raw).hexdigest(); base_ok = (sz == int(ent["bytes"]) and sha == str(ent["sha256"]) and sz < max_b)
@@ -362,7 +363,8 @@ def audit_provenance_and_manifest_integrity(repo_root: Path, models_dir: Path | 
             cases.append(_case(f"onnx_{fn}", "onnx_sha256_size_and_ops", fn, "SHA-256 + ops + <30MB", f"ops={oi['op_count']} sha_ok={sha == str(ent['sha256'])}", fok))
         else:
             fok = base_ok; cases.append(_case(f"sidecar_{fn}", "sidecar_sha256_and_size", fn, "Exact bytes & SHA-256", f"bytes={sz} ok={fok}", fok))
-        if fok and fn in req_set: req_ok += 1
+        if fok and is_req: req_ok += 1
+        elif fok and not is_opt: opt_frontier_p.append(fn)
         if is_opt: opt_p.append(fn)
     fps = [(sn, (mdir / sn).is_file() and json.loads((mdir / sn).read_text(encoding="utf-8")).get("frontend_fingerprint") == exp) for sn, exp in (("shobdo-voice-v2-lite-int8.json", voice_frontend_fingerprint(2)), ("shobdo-voice-v2-pro-int8.json", voice_frontend_fingerprint(2)))]
     ssp = mdir / "shobdo-sense-meta.json"
@@ -373,8 +375,9 @@ def audit_provenance_and_manifest_integrity(repo_root: Path, models_dir: Path | 
     nh = sum(len(v.get("salted_sha256") or []) for v in (bl.get("sets") or {}).values() if isinstance(v, dict))
     cases.append(_case("frozen_blocklist_integrity", "antileak_blocklist_check", "eval/frozen_blocklist.json", "schema_version=1 & >=353 hashes", f"hashes={nh}", bl.get("schema_version") == 1 and nh >= 353))
     return _summarize("provenance_and_manifest_integrity", "Provenance, SHA-256 Manifest & Zero-ConvInteger Audit", "web/models + eval/frozen_blocklist.json", cases, t0, extra={
-        "verified_manifest_files": req_ok + len(opt_p), "manifest_entries_total": len(uniq), "required_v1_files_total": len(req_set),
+        "verified_manifest_files": req_ok + len(opt_p) + len(opt_frontier_p), "manifest_entries_total": len(uniq), "required_v1_files_total": len(req_set),
         "required_v1_files_verified": req_ok, "optional_legacy_present": opt_p, "optional_legacy_absent": opt_a,
+        "optional_frontier_present": opt_frontier_p, "optional_frontier_absent": opt_frontier_a,
         "shipped_v1_onnx_count": len(SHIPPED_V1_ONNX_SHARDS), "shipped_v1_metadata_count": len(SHIPPED_V1_METADATA_FILES),
         "max_onnx_mb": max((v["mb"] for v in oas.values()), default=0.0), "total_conv_integer": sum(v["conv_integer_count"] for v in oas.values()), "onnx_shards": oas})
 

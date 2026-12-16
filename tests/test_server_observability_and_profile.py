@@ -91,11 +91,11 @@ class TestServerObservabilityAndPipelines(unittest.TestCase):
         with tempfile.TemporaryDirectory() as empty_tmp, server_ctx(ShobdoBackend()) as (srv, base):
             srv.models_dir = MODELS_DIR
             st_h, _, raw_h = http_request(f"{base}/health")
-            self.assertEqual((st_h, strict_json_loads(raw_h.decode())), (200, {"status": "ok", "version": "1.0.0", "schema_version": "2"}))
+            self.assertEqual((st_h, strict_json_loads(raw_h.decode())), (200, {"status": "ok", "version": "2.0.0", "schema_version": "2"}))
             st_v1h, _, raw_v1h = http_request(f"{base}/v1/health")
             v1h = strict_json_loads(raw_v1h.decode())
             assert_all_numbers_finite(v1h)
-            self.assertEqual((st_v1h, v1h["status"], v1h["version"], Path(v1h["models_dir"]).resolve(), v1h["loaded_modalities"], v1h["available_artifacts"], v1h["total_shipped_artifacts"], v1h["loopback_only"]), (200, "ok", "1.0.0", MODELS_DIR.resolve(), [], 7, 7, True))
+            self.assertEqual((st_v1h, v1h["status"], v1h["version"], Path(v1h["models_dir"]).resolve(), v1h["loaded_modalities"], v1h["available_artifacts"], v1h["total_shipped_artifacts"], v1h["loopback_only"]), (200, "ok", "2.0.0", MODELS_DIR.resolve(), [], 7, 7, True))
             self.assertGreaterEqual(v1h["uptime_s"], 0.0)
 
             st_m, _, raw_m = http_request(f"{base}/v1/models")
@@ -229,7 +229,7 @@ class TestProfileOnnxSuiteAndCli(unittest.TestCase):
 
         md = format_profile_markdown(report)
         self.assertNotIn(EM_DASH, md)
-        for tok in ("# Shobdo v1.0.0 ONNX Suite Profile", "## 1. Shipped v1.0.0 ONNX Shards", "## 2. Multi-Thread Edge CPU Profile (1T, 2T, 4T)", "shobdo-voice-v2-lite-int8.onnx", "shobdo-sense-decoder-int8.onnx", "shobdo-ear-fc22-int8.onnx", "shobdo-read-rec-int8.onnx", "96.77"):
+        for tok in ("# Shobdo v2.0.0 ONNX Suite Profile", "## 1. Shipped v1.0.0 ONNX Shards", "## 2. Multi-Thread Edge CPU Profile (1T, 2T, 4T)", "shobdo-voice-v2-lite-int8.onnx", "shobdo-sense-decoder-int8.onnx", "shobdo-ear-fc22-int8.onnx", "shobdo-read-rec-int8.onnx", "96.77"):
             self.assertIn(tok, md)
 
     def test_profile_auto_fallback_and_live_mode_fail_closed_without_ort(self) -> None:
@@ -266,7 +266,7 @@ class TestProfileOnnxSuiteAndCli(unittest.TestCase):
 
         p2 = subprocess.run([sys.executable, str(REPO_ROOT / "benchmarks" / "profile_onnx_suite.py"), "--models-dir", str(MODELS_DIR), "--threads", "1,2,4"], cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=30)
         self.assertEqual(p2.returncode, 0, p2.stderr)
-        self.assertTrue("# Shobdo v1.0.0 ONNX Suite Profile" in p2.stdout and EM_DASH not in p2.stdout)
+        self.assertTrue("# Shobdo v2.0.0 ONNX Suite Profile" in p2.stdout and EM_DASH not in p2.stdout)
 
         p3 = subprocess.run([sys.executable, "-c", "import sys; from shobdo.cli import main; main(sys.argv[1:])", "profile", "--models-dir", str(MODELS_DIR), "--threads", "1,2,4", "--json"], cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=30)
         self.assertEqual(p3.returncode, 0, p3.stderr)

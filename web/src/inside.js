@@ -4,7 +4,7 @@
  */
 import { phonemize, traceText } from "./phonology.js";
 import { ShobdoVoiceEngine, encodeWavBlob } from "./onnx_voice.js";
-import { $, bindSegmented, bindSubmitShortcut, withProgress, FONT_MONO, reportDiagnostic, el as makeEl, domTable as buildDataTable, barCell as makeBarCell, svgDom as makeSvgNode, svgTxtDom as makeSvgText, svgGridXDom, svgLegendDom } from "./shared.js";
+import { $, bindSegmented, bindSubmitShortcut, withProgress, FONT_MONO, reportDiagnostic, el as makeEl, arStatCard as makeStatCard, domTable as buildDataTable, barCell as makeBarCell, svgDom as makeSvgNode, svgTxtDom as makeSvgText, svgGridXDom, svgLegendDom } from "./shared.js";
 import { renderSenseLoopTrajectorySvg, renderEarSpikeRibbonSvg, renderReadBoxesOverlay, renderDynamicRangeSvg, renderSenseCrossAttnPrSvg, renderDeepInterpTables } from "./inside_viz.js";
 import { renderCausalLoopExplorer, renderActDepthFrontier } from "./deepmind_panels.js";
 
@@ -147,6 +147,159 @@ export function renderLinguisticAnatomy(summaryEl, barsEl, confusionsEl, anatomy
   }
   return { split: key, label, totalEdits: Number(block.total_edits ?? 0), confusionCount: confs.length };
 }
+const PLATONIC_MODALITIES = ["Ear", "Voice", "Sense_Loop0", "Sense_Loop2", "Sense_Loop4", "Read", "Pulse", "Embed", "Guard", "Clear", "Echo", "Bridge_Audio", "Bridge_Vision", "Bridge_Text"];
+const PLATONIC_SHORT = { Ear: "Ear", Voice: "Voice", Sense_Loop0: "S-L0", Sense_Loop2: "S-L2", Sense_Loop4: "S-L4", Read: "Read", Pulse: "Pulse", Embed: "Embed", Guard: "Guard", Clear: "Clear", Echo: "Echo", Bridge_Audio: "Br-A", Bridge_Vision: "Br-V", Bridge_Text: "Br-T" };
+const RAW_CHARTS = "https://raw.githubusercontent.com/muhib-karim/shobdo/main/docs/charts", BLOB_CHARTS = "https://github.com/muhib-karim/shobdo/blob/main/docs/charts";
+const INSIDE_FRONTIER_CHARTS = [
+  ["v2_ten_modality_platonic_matrix.svg", "10-Modality Platonic CKA & R^2 Matrix", "14-representation alignment across all 10 modalities (EXP-INTERP-005)"],
+  ["v2_platonic_cross_modal_alignment.svg", "Platonic Cross-Modal Manifold Convergence", "Sense Loop 0->4 convergence and mKNN permutation lift (2.99x)"],
+  ["v2_ten_modality_pareto_landscape.svg", "10-Modality Bangla Edge-AI Pareto Landscape", "Size vs accuracy frontier across all 10 Apache-2.0 INT8 modalities"],
+  ["v2_bridge_trimodal_platonic.svg", "Bridge v1.0 Tri-Modal Retrieval", "Audio + Document Vision + Text 384-d alignment (0.9059 T2I MRR@10)"],
+  ["v2_clear_speech_enhancement.svg", "Clear v2.0 Speech Enhancement", "+7.89 dB SI-SDR gain and -16.86 pp Ear ASR CER rescue at 0 dB"],
+  ["v2_echo_speaker_diarization.svg", "Echo v1.0 Speaker ID & Diarization", "1.04% 192d / 0.78% 64d EER, 0.9991 AUROC, 14.09% 2-speaker DER"],
+  ["v2_embed_matryoshka_pareto.svg", "Embed v1.0 Matryoshka RAG", "0.7971 MRR@10 (0.9615 Banglish), lossless 64-d MRL & 1-bit binary"],
+  ["v2_guard_pii_and_safety.svg", "Guard v2.0 Safety & PII Firewall", "1.0000 Safety/PII F1, 240/240 adversarial stress block, 0% FPR"],
+  ["v2_sae_monosemantic_circuits.svg", "SAE Monosemantic Circuits", "Sparse autoencoder feature dissection across Bangla phonology & modes"],
+  ["v2_duplex_and_snr_robustness.svg", "Pulse v1.0 Duplex & SNR Robustness", "0.9542 VAD AUROC across -5 dB to +20 dB SNR in 256.59 KB INT8"],
+];
+export const PLATONIC_COMMITTED_FALLBACK = {
+  experiment_id: "EXP-INTERP-005",
+  modalities: PLATONIC_MODALITIES,
+  modality_dims: { Ear: 256, Voice: 192, Sense_Loop0: 512, Sense_Loop2: 512, Sense_Loop4: 512, Read: 256, Pulse: 48, Embed: 384, Guard: 256, Clear: 160, Echo: 192, Bridge_Audio: 384, Bridge_Vision: 384, Bridge_Text: 384 },
+  headline: { n_modalities: 14, n_concepts: 120, mean_off_diag_cka: 0.350038, max_cross_family_cka: 0.692096, max_cross_family_pair: "Sense_Loop4 <-> Read", mean_off_diag_mknn: 0.250861, mknn_random_baseline: 0.084034, mean_mknn_lift_ratio: 2.9852, significant_pairs_p05: 91, total_off_diag_pairs: 91, acoustic_visual_mean_r2: 0.393579, visual_semantic_mean_r2: 0.475697, acoustic_semantic_mean_r2: 0.349898, sense_loop0_to_loop4_cka_gain: 0.276465, platonic_hub_modality: "Ear" },
+  cross_manifold_summary: {
+    acoustic_to_visual_r2: 0.370081, visual_to_acoustic_r2: 0.417078, acoustic_to_semantic_r2: 0.332058, semantic_to_acoustic_r2: 0.367738, visual_to_semantic_r2: 0.448589, semantic_to_visual_r2: 0.502804,
+    pairs: [
+      { src: "Ear (Acoustic)", tgt: "Read (Visual)", r2: 0.438053 },
+      { src: "Voice (Phonology)", tgt: "Read (Visual)", r2: 0.442798 },
+      { src: "Read (Visual)", tgt: "Sense_Loop4 (Text)", r2: 0.448589 },
+      { src: "Ear (Acoustic)", tgt: "Sense_Loop4 (Text)", r2: 0.415761 },
+      { src: "Voice (Phonology)", tgt: "Sense_Loop4 (Text)", r2: 0.379321 },
+      { src: "Pulse (Prosody)", tgt: "Sense_Loop4 (Text)", r2: 0.201093 },
+    ],
+  },
+  loop_convergence: {
+    loop0_mean_cka: 0.202236, loop2_mean_cka: 0.387711, loop4_mean_cka: 0.478701, cka_gain_loop0_to_loop4: 0.276465,
+    loops: [
+      { loop: 0, label: "L0 Embed", phase: "Phase 1: Surface Crystallization (L0-L2)", mean_cross_modal_cka: 0.202236, mean_cross_modal_mknn: 0.232222, mean_cross_modal_r2: 0.247829 },
+      { loop: 1, label: "Loop 1", phase: "Phase 1: Surface Crystallization (L0-L2)", mean_cross_modal_cka: 0.350202, mean_cross_modal_mknn: 0.23, mean_cross_modal_r2: 0.272343 },
+      { loop: 2, label: "Loop 2", phase: "Phase 1: Surface Crystallization (L0-L2)", mean_cross_modal_cka: 0.387711, mean_cross_modal_mknn: 0.220694, mean_cross_modal_r2: 0.257901 },
+      { loop: 3, label: "Loop 3", phase: "Phase 2: Platonic Canonicalization (L2-L4)", mean_cross_modal_cka: 0.44994, mean_cross_modal_mknn: 0.258611, mean_cross_modal_r2: 0.32336 },
+      { loop: 4, label: "Loop 4", phase: "Phase 2: Platonic Canonicalization (L2-L4)", mean_cross_modal_cka: 0.478701, mean_cross_modal_mknn: 0.274306, mean_cross_modal_r2: 0.323441 },
+    ],
+  },
+  cka_matrix: {
+    Ear: { Ear: 1.0, Voice: 0.556734, Sense_Loop0: 0.277598, Sense_Loop2: 0.552108, Sense_Loop4: 0.64641, Read: 0.619901, Pulse: 0.216096, Embed: 0.662199, Guard: 0.238117, Clear: 0.398578, Echo: 0.547031, Bridge_Audio: 0.428052, Bridge_Vision: 0.317246, Bridge_Text: 0.522872 },
+    Voice: { Ear: 0.556734, Voice: 1.0, Sense_Loop0: 0.251974, Sense_Loop2: 0.447725, Sense_Loop4: 0.547513, Read: 0.580563, Pulse: 0.198948, Embed: 0.517322, Guard: 0.146435, Clear: 0.684657, Echo: 0.59912, Bridge_Audio: 0.558426, Bridge_Vision: 0.297536, Bridge_Text: 0.489289 },
+    Sense_Loop0: { Ear: 0.277598, Voice: 0.251974, Sense_Loop0: 1.0, Sense_Loop2: 0.421303, Sense_Loop4: 0.349815, Read: 0.275883, Pulse: 0.064627, Embed: 0.257042, Guard: 0.086289, Clear: 0.217865, Echo: 0.196773, Bridge_Audio: 0.157078, Bridge_Vision: 0.161355, Bridge_Text: 0.208626 },
+    Sense_Loop2: { Ear: 0.552108, Voice: 0.447725, Sense_Loop0: 0.421303, Sense_Loop2: 1.0, Sense_Loop4: 0.718247, Read: 0.523304, Pulse: 0.140236, Embed: 0.485351, Guard: 0.177544, Clear: 0.344442, Echo: 0.404233, Bridge_Audio: 0.350849, Bridge_Vision: 0.277193, Bridge_Text: 0.42662 },
+    Sense_Loop4: { Ear: 0.64641, Voice: 0.547513, Sense_Loop0: 0.349815, Sense_Loop2: 0.718247, Sense_Loop4: 1.0, Read: 0.692096, Pulse: 0.149925, Embed: 0.64142, Guard: 0.194839, Clear: 0.442342, Echo: 0.415345, Bridge_Audio: 0.34575, Bridge_Vision: 0.327828, Bridge_Text: 0.462665 },
+    Read: { Ear: 0.619901, Voice: 0.580563, Sense_Loop0: 0.275883, Sense_Loop2: 0.523304, Sense_Loop4: 0.692096, Read: 1.0, Pulse: 0.11804, Embed: 0.631036, Guard: 0.179389, Clear: 0.412669, Echo: 0.42474, Bridge_Audio: 0.373684, Bridge_Vision: 0.320216, Bridge_Text: 0.475293 },
+    Pulse: { Ear: 0.216096, Voice: 0.198948, Sense_Loop0: 0.064627, Sense_Loop2: 0.140236, Sense_Loop4: 0.149925, Read: 0.11804, Pulse: 1.0, Embed: 0.116854, Guard: 0.020096, Clear: 0.197668, Echo: 0.238662, Bridge_Audio: 0.216843, Bridge_Vision: 0.054078, Bridge_Text: 0.121514 },
+    Embed: { Ear: 0.662199, Voice: 0.517322, Sense_Loop0: 0.257042, Sense_Loop2: 0.485351, Sense_Loop4: 0.64142, Read: 0.631036, Pulse: 0.116854, Embed: 1.0, Guard: 0.235563, Clear: 0.383125, Echo: 0.424237, Bridge_Audio: 0.285343, Bridge_Vision: 0.267003, Bridge_Text: 0.424572 },
+    Guard: { Ear: 0.238117, Voice: 0.146435, Sense_Loop0: 0.086289, Sense_Loop2: 0.177544, Sense_Loop4: 0.194839, Read: 0.179389, Pulse: 0.020096, Embed: 0.235563, Guard: 1.0, Clear: 0.100855, Echo: 0.145164, Bridge_Audio: 0.092426, Bridge_Vision: 0.091931, Bridge_Text: 0.127443 },
+    Clear: { Ear: 0.398578, Voice: 0.684657, Sense_Loop0: 0.217865, Sense_Loop2: 0.344442, Sense_Loop4: 0.442342, Read: 0.412669, Pulse: 0.197668, Embed: 0.383125, Guard: 0.100855, Clear: 1.0, Echo: 0.466649, Bridge_Audio: 0.471827, Bridge_Vision: 0.22057, Bridge_Text: 0.327562 },
+    Echo: { Ear: 0.547031, Voice: 0.59912, Sense_Loop0: 0.196773, Sense_Loop2: 0.404233, Sense_Loop4: 0.415345, Read: 0.42474, Pulse: 0.238662, Embed: 0.424237, Guard: 0.145164, Clear: 0.466649, Echo: 1.0, Bridge_Audio: 0.477283, Bridge_Vision: 0.235369, Bridge_Text: 0.400098 },
+    Bridge_Audio: { Ear: 0.428052, Voice: 0.558426, Sense_Loop0: 0.157078, Sense_Loop2: 0.350849, Sense_Loop4: 0.34575, Read: 0.373684, Pulse: 0.216843, Embed: 0.285343, Guard: 0.092426, Clear: 0.471827, Echo: 0.477283, Bridge_Audio: 1.0, Bridge_Vision: 0.301573, Bridge_Text: 0.535402 },
+    Bridge_Vision: { Ear: 0.317246, Voice: 0.297536, Sense_Loop0: 0.161355, Sense_Loop2: 0.277193, Sense_Loop4: 0.327828, Read: 0.320216, Pulse: 0.054078, Embed: 0.267003, Guard: 0.091931, Clear: 0.22057, Echo: 0.235369, Bridge_Audio: 0.301573, Bridge_Vision: 1.0, Bridge_Text: 0.719389 },
+    Bridge_Text: { Ear: 0.522872, Voice: 0.489289, Sense_Loop0: 0.208626, Sense_Loop2: 0.42662, Sense_Loop4: 0.462665, Read: 0.475293, Pulse: 0.121514, Embed: 0.424572, Guard: 0.127443, Clear: 0.327562, Echo: 0.400098, Bridge_Audio: 0.535402, Bridge_Vision: 0.719389, Bridge_Text: 1.0 },
+  },
+  procrustes_r2_matrix: {
+    Ear: { Ear: 1.0, Voice: 0.51459, Sense_Loop0: 0.074304, Sense_Loop2: 0.123913, Sense_Loop4: 0.415761, Read: 0.438053, Pulse: 0.610404, Embed: 0.406177, Guard: -0.034354, Clear: 0.534942, Echo: 0.235766, Bridge_Audio: 0.571132, Bridge_Vision: 0.359486, Bridge_Text: 0.446801 },
+    Voice: { Ear: 0.214158, Voice: 1.0, Sense_Loop0: 0.087608, Sense_Loop2: 0.143003, Sense_Loop4: 0.379321, Read: 0.442798, Pulse: 0.682294, Embed: 0.35955, Guard: -0.028327, Clear: 0.795199, Echo: 0.340621, Bridge_Audio: 0.662038, Bridge_Vision: 0.401759, Bridge_Text: 0.483049 },
+    Sense_Loop0: { Ear: 0.101151, Voice: 0.369787, Sense_Loop0: 1.0, Sense_Loop2: 0.387037, Sense_Loop4: 0.587256, Read: 0.437141, Pulse: 0.392013, Embed: 0.25659, Guard: -0.069707, Clear: 0.368259, Echo: 0.072192, Bridge_Audio: 0.485327, Bridge_Vision: 0.345924, Bridge_Text: 0.423242 },
+    Sense_Loop2: { Ear: 0.156383, Voice: 0.353491, Sense_Loop0: 0.643472, Sense_Loop2: 1.0, Sense_Loop4: 0.697348, Read: 0.446847, Pulse: 0.347218, Embed: 0.325555, Guard: -0.082091, Clear: 0.33028, Echo: 0.079543, Bridge_Audio: 0.465256, Bridge_Vision: 0.367558, Bridge_Text: 0.433366 },
+    Sense_Loop4: { Ear: 0.225518, Voice: 0.452645, Sense_Loop0: 0.628623, Sense_Loop2: 0.510508, Sense_Loop4: 1.0, Read: 0.502804, Pulse: 0.425052, Embed: 0.389815, Guard: -0.055189, Clear: 0.441243, Echo: 0.169434, Bridge_Audio: 0.533552, Bridge_Vision: 0.414972, Bridge_Text: 0.498988 },
+    Read: { Ear: 0.217693, Voice: 0.49936, Sense_Loop0: 0.178281, Sense_Loop2: 0.194021, Sense_Loop4: 0.448589, Read: 1.0, Pulse: 0.53418, Embed: 0.389499, Guard: 0.01293, Clear: 0.439741, Echo: 0.185564, Bridge_Audio: 0.573651, Bridge_Vision: 0.535751, Bridge_Text: 0.572524 },
+    Pulse: { Ear: 0.132435, Voice: 0.479155, Sense_Loop0: 0.06221, Sense_Loop2: 0.090529, Sense_Loop4: 0.201093, Read: 0.229392, Pulse: 1.0, Embed: 0.182601, Guard: 0.01054, Clear: 0.655681, Echo: 0.24149, Bridge_Audio: 0.495338, Bridge_Vision: 0.168628, Bridge_Text: 0.256117 },
+    Embed: { Ear: 0.078374, Voice: 0.173505, Sense_Loop0: 0.050649, Sense_Loop2: 0.01137, Sense_Loop4: 0.22636, Read: 0.266289, Pulse: 0.187405, Embed: 1.0, Guard: -0.109264, Clear: 0.151127, Echo: -0.012533, Bridge_Audio: 0.092586, Bridge_Vision: 0.169153, Bridge_Text: 0.143268 },
+    Guard: { Ear: 0.026635, Voice: 0.096995, Sense_Loop0: -0.052935, Sense_Loop2: -0.010231, Sense_Loop4: 0.079395, Read: 0.118007, Pulse: 0.133, Embed: 0.13092, Guard: 1.0, Clear: 0.057418, Echo: 0.025293, Bridge_Audio: 0.082085, Bridge_Vision: 0.088368, Bridge_Text: 0.089136 },
+    Clear: { Ear: 0.141452, Voice: 0.60726, Sense_Loop0: 0.048107, Sense_Loop2: 0.09574, Sense_Loop4: 0.235054, Read: 0.282459, Pulse: 0.590559, Embed: 0.214338, Guard: 0.014117, Clear: 1.0, Echo: 0.340245, Bridge_Audio: 0.585352, Bridge_Vision: 0.211759, Bridge_Text: 0.319657 },
+    Echo: { Ear: 0.041602, Voice: 0.470221, Sense_Loop0: -0.235814, Sense_Loop2: -0.079163, Sense_Loop4: 0.122849, Read: 0.224063, Pulse: 0.576414, Embed: 0.174544, Guard: -0.251704, Clear: 0.619188, Echo: 1.0, Bridge_Audio: 0.474904, Bridge_Vision: 0.122976, Bridge_Text: 0.210692 },
+    Bridge_Audio: { Ear: 0.16032, Voice: 0.500716, Sense_Loop0: 0.095838, Sense_Loop2: 0.145308, Sense_Loop4: 0.284381, Read: 0.327999, Pulse: 0.544883, Embed: 0.261292, Guard: -0.062582, Clear: 0.575417, Echo: 0.230985, Bridge_Audio: 1.0, Bridge_Vision: 0.390978, Bridge_Text: 0.513499 },
+    Bridge_Vision: { Ear: 0.067478, Voice: 0.224895, Sense_Loop0: 0.096356, Sense_Loop2: 0.052224, Sense_Loop4: 0.21784, Read: 0.293737, Pulse: 0.156667, Embed: 0.20298, Guard: -0.03685, Clear: 0.257702, Echo: 0.074356, Bridge_Audio: 0.203359, Bridge_Vision: 1.0, Bridge_Text: 0.465048 },
+    Bridge_Text: { Ear: 0.142441, Voice: 0.411187, Sense_Loop0: 0.004454, Sense_Loop2: 0.138284, Sense_Loop4: 0.292243, Read: 0.369838, Pulse: 0.48324, Embed: 0.254416, Guard: -0.11068, Clear: 0.407085, Echo: 0.114629, Bridge_Audio: 0.742095, Bridge_Vision: 0.633553, Bridge_Text: 1.0 },
+  },
+};
+export function resolvePlatonicPayload(metricsData = null, insideV2Data = null) {
+  const candidates = [metricsData?.platonic_alignment, metricsData?.platonic_alignment_v1, metricsData?.ten_modality_platonic, metricsData?.platonic_summary, insideV2Data?.platonic_alignment, insideV2Data?.platonic_alignment_v1];
+  for (const c of candidates) {
+    if (c && typeof c === "object" && c.cka_matrix && Array.isArray(c.modalities) && c.modalities.length >= 10) return c;
+  }
+  return PLATONIC_COMMITTED_FALLBACK;
+}
+export function renderPlatonicAlignmentLab(kpisEl, matrixEl, r2El, readoutEl, payload, metric = "cka") {
+  const d = payload && payload.cka_matrix ? payload : PLATONIC_COMMITTED_FALLBACK;
+  const mods = Array.isArray(d.modalities) && d.modalities.length ? d.modalities : PLATONIC_MODALITIES;
+  const hl = d.headline || PLATONIC_COMMITTED_FALLBACK.headline, isR2 = metric === "r2";
+  const mat = isR2 ? (d.procrustes_r2_matrix || PLATONIC_COMMITTED_FALLBACK.procrustes_r2_matrix) : (d.cka_matrix || PLATONIC_COMMITTED_FALLBACK.cka_matrix);
+  if (kpisEl) {
+    kpisEl.replaceChildren(
+      makeStatCard(`${hl.n_modalities ?? mods.length} reps`, "keep", `All 10 Shobdo modalities (${hl.n_concepts ?? 120} parallel concepts)`),
+      makeStatCard(`${Number(hl.mean_off_diag_cka ?? 0.35).toFixed(4)} CKA`, "keep", `Peak ${Number(hl.max_cross_family_cka ?? 0.6921).toFixed(4)} (${hl.max_cross_family_pair || "Sense_Loop4 <-> Read"})`),
+      makeStatCard(`${Number(hl.mean_mknn_lift_ratio ?? 2.99).toFixed(2)}x mKNN`, "keep", `${hl.significant_pairs_p05 ?? 91}/${hl.total_off_diag_pairs ?? 91} off-diagonal pairs p < 0.05`),
+      makeStatCard(`+${Number(hl.sense_loop0_to_loop4_cka_gain ?? 0.2765).toFixed(4)}`, "keep", `Sense L0->L4 alignment gain · Hub: ${hl.platonic_hub_modality || "Ear"}`),
+    );
+  }
+  if (matrixEl) {
+    const tbl = makeEl("table", "platonic-table", null, { "data-platonic-active-metric": isR2 ? "r2" : "cka" });
+    const thead = document.createElement("thead"), htr = document.createElement("tr");
+    htr.appendChild(makeEl("th", "", isR2 ? "Src \\ Tgt (R^2)" : "Modality (CKA)"));
+    for (const m of mods) htr.appendChild(makeEl("th", "", PLATONIC_SHORT[m] || m, { title: m }));
+    thead.appendChild(htr);
+    const tbody = document.createElement("tbody");
+    for (const ma of mods) {
+      const tr = document.createElement("tr");
+      tr.appendChild(makeEl("th", "", PLATONIC_SHORT[ma] || ma, { title: `${ma} (${d.modality_dims?.[ma] || "?"}d)` }));
+      for (const mb of mods) {
+        const val = Number(mat?.[ma]?.[mb] ?? 0);
+        const td = makeEl("td", "platonic-cell", val.toFixed(2), { "data-p-row": ma, "data-p-col": mb, title: `${ma} -> ${mb}: ${val.toFixed(4)}` });
+        if (ma === mb) { td.style.backgroundColor = "rgba(11, 19, 43, 0.09)"; td.style.fontWeight = "700"; }
+        else if (val >= 0) {
+          const alpha = Math.min(0.68, Math.max(0.04, val * 0.78));
+          td.style.backgroundColor = `rgba(14, 107, 80, ${alpha.toFixed(2)})`;
+          if (alpha > 0.42) td.style.color = "#ffffff";
+        } else {
+          td.style.backgroundColor = "rgba(200, 29, 37, 0.14)";
+        }
+        const report = () => { if (readoutEl) readoutEl.textContent = `${isR2 ? "Ridge-Procrustes R^2" : "Linear CKA"} [${ma} -> ${mb}]: ${val.toFixed(4)}`; };
+        td.addEventListener?.("mouseover", report); td.addEventListener?.("click", report);
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+    tbl.append(thead, tbody); matrixEl.replaceChildren(tbl);
+  }
+  if (r2El) {
+    const cm = d.cross_manifold_summary || PLATONIC_COMMITTED_FALLBACK.cross_manifold_summary;
+    const lc = d.loop_convergence || PLATONIC_COMMITTED_FALLBACK.loop_convergence;
+    const rows = [];
+    for (const p of cm?.pairs || []) rows.push(["Cross-Manifold R^2", `${p.src} -> ${p.tgt}`, Number(p.r2).toFixed(4), "120 concepts", false]);
+    for (const lp of lc?.loops || []) rows.push(["Sense Loop Convergence", `${lp.label} (${lp.phase})`, `${Number(lp.mean_cross_modal_cka).toFixed(4)} CKA`, `mKNN ${Number(lp.mean_cross_modal_mknn).toFixed(3)} · R^2 ${Number(lp.mean_cross_modal_r2).toFixed(3)}`, lp.loop === 4]);
+    r2El.replaceChildren(buildDataTable(["Analysis", "Manifold Pair / Stage", ["Score", "num"], "Secondary Metric"], rows.map(([a, p, sc, sec, hi]) => {
+      const tr = makeEl("tr", hi ? "highlight-row" : "");
+      tr.append(makeEl("td", "", a), makeEl("td", "", p), makeEl("td", "num mono-seq", sc), makeEl("td", "mono-seq", sec));
+      return tr;
+    }), false));
+  }
+  return { modalities: mods.length, metric: isR2 ? "r2" : "cka" };
+}
+export function renderInsideFrontierCharts(gridEl) {
+  if (!gridEl) return 0;
+  const frag = document.createDocumentFragment();
+  for (const [file, title, caption] of INSIDE_FRONTIER_CHARTS) {
+    const card = makeEl("article", "fig-card");
+    const img = makeEl("img", "fig-thumb-img", null, { src: `${RAW_CHARTS}/${file}`, alt: title, loading: "lazy", decoding: "async" });
+    const off = makeEl("div", "fig-offline-box", `SVG chart offline (docs/charts/${file})`); off.hidden = true;
+    img.addEventListener?.("error", () => { img.hidden = true; off.hidden = false; });
+    const thumb = makeEl("div", "fig-thumb-wrap"); thumb.append(img, off);
+    const body = makeEl("div", "fig-body");
+    body.append(makeEl("h3", "fig-title", title), makeEl("p", "fig-caption", caption), makeEl("a", "fig-src-link", `docs/charts/${file}`, { href: `${BLOB_CHARTS}/${file}`, target: "_blank", rel: "noopener" }));
+    card.append(thumb, body); frag.appendChild(card);
+  }
+  gridEl.replaceChildren(frag);
+  return INSIDE_FRONTIER_CHARTS.length;
+}
 function initInside() {
   const voiceEng = new ShobdoVoiceEngine("./models");
   let curV = "female", lUrl = null, lTr = null, aIdx = -1, cPca = [], pcaF = "all", cAnat = null, aLS = "all", confSt = null, actM = "voice";
@@ -170,8 +323,21 @@ function initInside() {
   pre.addEventListener("change", () => { if (PRESETS[Number(pre.value)]) { inp.value = PRESETS[Number(pre.value)]; prevRib(); } }); inp.addEventListener("input", prevRib);
   rB.addEventListener("click", () => { const t = inp.value.trim(); if (!t) return; withProgress(rB, stEl, pW, pF, 8, 6, async (onP) => { const r = await voiceEng.synthesize(t, { voice: curV, variant: vVar.value }, onP); rib.replaceChildren(); lTr = r; aIdx = -1; rstB.hidden = true; const tot = Math.max(1, r.durations.reduce((a, b) => a + b, 0)), msF = (r.hop / r.sampleRate) * 1000, fr = document.createDocumentFragment(); let cum = 0, idx = 0; r.tokens.forEach((s, i) => { const d = r.durations[i] || 0, sf = cum / tot; cum += d; const ef = cum / tot, ms = Math.round(d * msF); if (s !== "<bos>" && s !== "<eos>") fr.appendChild(mkCell(s, `${ms}ms`, "tok-cell", Math.max(38, Math.min(115, Math.round(ms * 0.58))), idx++, () => { drawSpectrogram(spc, r.pcm, [sf, ef]); rstB.hidden = false; det.textContent = `Token "${s}": ${d} frames (${ms} ms, ${(sf * r.audioSec).toFixed(2)}s to ${(ef * r.audioSec).toFixed(2)}s). Use Left/Right arrows to step or Escape to reset.`; })); }); rib.appendChild(fr); drawSpectrogram(spc, r.pcm, null); if (lUrl) URL.revokeObjectURL(lUrl); lUrl = URL.createObjectURL(encodeWavBlob(r.pcm, r.sampleRate)); const aud = $("inside-audio"); aud.src = lUrl; $("inside-audio-bar").hidden = false; stEl.className = "status-line ready"; stEl.textContent = `Traced ${r.tokens.length} tokens -> ${r.audioSec.toFixed(2)}s audio in ${Math.round(r.wallMs)} ms (${r.rtf.toFixed(1)}× real-time). Click any token to highlight its spectrogram window.`; aud.play().catch((e) => reportDiagnostic("inside-play", e)); }); });
 
+  let actPlatMetric = "cka", platonicPayload = PLATONIC_COMMITTED_FALLBACK;
+  bindSegmented("#platonic-metric-toggle [data-platonic-metric]", (b) => {
+    actPlatMetric = b.dataset.platonicMetric || "cka";
+    renderPlatonicAlignmentLab($("inside-platonic-kpis"), $("inside-platonic-matrix"), $("inside-platonic-r2-table"), $("inside-platonic-readout"), platonicPayload, actPlatMetric);
+  });
+  renderPlatonicAlignmentLab($("inside-platonic-kpis"), $("inside-platonic-matrix"), $("inside-platonic-r2-table"), $("inside-platonic-readout"), platonicPayload, actPlatMetric);
+  if ($("inside-frontier-charts-grid")) renderInsideFrontierCharts($("inside-frontier-charts-grid"));
+
   (async () => {
     if (await voiceEng.hasVariant("lite") && oL) oL.disabled = false;
+    let d2Global = null, metricsGlobal = null;
+    try {
+      const rM = await fetch("./assets/metrics.json");
+      if (rM.ok) metricsGlobal = await rM.json();
+    } catch (e) { reportDiagnostic("inside-metrics-fetch", e); }
     try {
       const r = await fetch("./assets/inside_data.json"); if (!r.ok) throw new Error(`HTTP ${r.status}`); const d = await r.json(); cPca = d.phoneme_pca || []; renderPcaSvg(cPca, pcaF);
       $("inside-dist-tbody").replaceChildren(...(d.articulatory_distances || []).map((x) => { const tr = document.createElement("tr"), td = makeEl("td", "num"); td.appendChild(makeEl("strong", "", String(x.trained_l2))); tr.append(makeEl("td", "", String(x.pair)), makeEl("td", "num", String(x.step0_l2)), td); return tr; }));
@@ -187,6 +353,7 @@ function initInside() {
       const r2 = await fetch("./assets/inside_data.v2.json");
       if (r2.ok) {
         const d2 = await r2.json(), exp = d2.sense_v2?.export_pure_int8, s2M = !exp ? "n/a" : (exp.total_mb ?? exp.bundle_gate?.total_mb) != null ? Number(exp.total_mb ?? exp.bundle_gate?.total_mb).toFixed(2) : (exp.enc_mb !== undefined || exp.dec_mb !== undefined) ? ((Number(exp.enc_mb) || 0) + (Number(exp.dec_mb) || 0)).toFixed(2) : (exp.enc_io_mb !== undefined || exp.enc_step_mb !== undefined) ? ((Number(exp.enc_io_mb) || 0) + (Number(exp.enc_step_mb) || 0)).toFixed(2) : "n/a";
+        d2Global = d2;
         const cka = d2.sense_v2?.interpretability?.loop_cka_steps || d2.sense_v2_interp?.loop_cka_steps || [], eI = d2.ear_v1?.interpretability || d2.ear_v1_interp || {};
         mountSvgMarkup($("inside-v2-sense-svg"), renderSenseLoopTrajectorySvg(cka));
         if ($("inside-v2-sense-meta")) $("inside-v2-sense-meta").textContent = `Loop-2 Region ID: ${d2.sense_v2?.loop2_region_id_acc_pct ?? "n/a"}% · Pure-INT8: ${s2M} MB · Leakage violations: ${d2.sense_v2?.leakage_violations ?? 0}`;
@@ -201,6 +368,8 @@ function initInside() {
         if (d2.deep_interp_v1) { const di = d2.deep_interp_v1, sca = di.sense_cross_attention, kP = sca?.key_participation_ratios || [], vP = sca?.value_participation_ratios || []; mountSvgMarkup($("inside-deep-dr-svg"), renderDynamicRangeSvg(di)); if ($("inside-deep-dr-meta")) $("inside-deep-dr-meta").textContent = `Voice FP32 DSP projections peak at ${Number(di.voice_dsp_peak_db || 137.1).toFixed(1)} dB (${di.voice_dsp_ceiling_ratio_x || 2.85}x above the ${di.int8_theoretical_ceiling_db || 48.16} dB INT8 ceiling), explaining why 6 DSP vocoder projections remain FP32 under Safe-INT8.`; mountSvgMarkup($("inside-deep-kv-svg"), renderSenseCrossAttnPrSvg(sca)); if ($("inside-deep-kv-meta") && sca) $("inside-deep-kv-meta").textContent = `Across ${sca.num_layers || 8} decoder layers (${sca.num_samples || 239} samples): Keys compress ${kP[0] ?? "18.89"} -> ${kP[kP.length - 1] ?? "8.23"} (${sca.key_compression_ratio_x || 2.29}x, first-to-last CKA ${sca.key_first_to_last_cka ?? "0.7487"}) while Values expand ${vP[0] ?? "9.29"} -> ${vP[vP.length - 1] ?? "29.11"} (${sca.value_expansion_ratio_x || 3.13}x, CKA ${sca.value_first_to_last_cka ?? "0.7383"}).`; renderDeepInterpTables($("inside-deep-kpis"), $("inside-deep-threads-table"), $("inside-deep-models-table"), di); }
       }
     } catch (e) { reportDiagnostic("inside-v2-fetch", e); if ($("inside-v2-sense-meta")) $("inside-v2-sense-meta").textContent = `4-family telemetry unavailable (${e.message})`; }
+    platonicPayload = resolvePlatonicPayload(metricsGlobal, d2Global);
+    renderPlatonicAlignmentLab($("inside-platonic-kpis"), $("inside-platonic-matrix"), $("inside-platonic-r2-table"), $("inside-platonic-readout"), platonicPayload, actPlatMetric);
     try { const rL = await fetch("./assets/bangla_error_anatomy_v1.json"); if (!rL.ok) throw new Error(`HTTP ${rL.status}`); cAnat = await rL.json(); renderLinguisticAnatomy($("inside-ling-summary"), $("inside-ling-bars"), $("inside-ling-confusions"), cAnat, aLS); } catch (e) { reportDiagnostic("inside-linguistic-anatomy", e); if ($("inside-ling-bars")) $("inside-ling-bars").replaceChildren(makeEl("p", "status-line", `Linguistic error anatomy unavailable (${e.message}).`)); if ($("inside-ling-confusions")) $("inside-ling-confusions").replaceChildren(makeEl("p", "status-line", `Substitution table unavailable (${e.message}).`)); }
     try { const rC = await fetch("./assets/causal_interp_v2.json"); if (!rC.ok) throw new Error(`HTTP ${rC.status}`); const cD = await rC.json(); if ($("causalLoopExplorerMount")) renderCausalLoopExplorer($("causalLoopExplorerMount"), cD, "loop_2"); if ($("actDepthFrontierMount")) renderActDepthFrontier($("actDepthFrontierMount"), cD, "all"); } catch (e) { reportDiagnostic("inside-causal-interp", e); if ($("causalLoopExplorerMount")) renderCausalLoopExplorer($("causalLoopExplorerMount"), null); if ($("actDepthFrontierMount")) renderActDepthFrontier($("actDepthFrontierMount"), null); }
   })();

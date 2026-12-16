@@ -1503,7 +1503,7 @@
     },
     "summary": "Zero-dependency OpenAI-compatible local HTTP API for Bangla Speech, Text, ASR, and OCR.",
     "title": "Shobdo Local Inference API",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "x-max-request-bytes": 26214400,
     "x-model-schema-version": "2"
   },

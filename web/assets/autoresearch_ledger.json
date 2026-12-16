@@ -1,21 +1,21 @@
 {
   "schema_version": 1,
   "source": "autoresearch/results.tsv",
-  "total_experiments": 45,
+  "total_experiments": 48,
   "status_counts": {
-    "KEEP": 24,
+    "KEEP": 25,
     "BASELINE": 2,
-    "DISCARD": 19,
+    "DISCARD": 21,
     "CRASH": 0
   },
   "tracks": {
     "bridge": {
       "track": "bridge",
-      "total": 1,
+      "total": 2,
       "counts": {
         "KEEP": 1,
         "BASELINE": 0,
-        "DISCARD": 0,
+        "DISCARD": 1,
         "CRASH": 0
       },
       "best": {
@@ -34,25 +34,25 @@
     },
     "clear": {
       "track": "clear",
-      "total": 2,
+      "total": 3,
       "counts": {
-        "KEEP": 1,
+        "KEEP": 2,
         "BASELINE": 0,
         "DISCARD": 1,
         "CRASH": 0
       },
       "best": {
-        "exp_id": "EXP-CLEAR-001b",
+        "exp_id": "EXP-CLEAR-002",
         "track": "clear",
-        "commit": "5989944",
+        "commit": "ddbaa29",
         "gpu": "Tesla T4",
-        "budget_s": 488.4,
+        "budget_s": 2969.6,
         "primary_metric": "mean_si_sdr_gain_db",
-        "primary_val": 8.08,
-        "secondary_summary": "-5dB=+10.34dB(-6.97pp_ear);0dB=+9.74dB(-10.68pp_ear);5dB=+8.77dB(-8.17pp_ear);10dB=+7.38dB(-4.66pp_ear);20dB=+4.16dB;rtf=0.0817(12.2x);parity=5.96e-7;leak=0;gates=9/9",
+        "primary_val": 7.89,
+        "secondary_summary": "ear_0db=-16.86pp(71.05%_vs_87.91%);-5dB=+10.05dB(-10.27pp);+5dB=+8.52dB(-12.02pp);+10dB=+7.17dB(-6.00pp);+20dB=+4.14dB;rtf=0.0753(13.3x);parity=3.58e-7;steps=9899;leak=0;gates=9/9",
         "onnx_mb": 1.39,
         "status": "KEEP",
-        "description": "Shobdo Clear v1.0 Modality #8 (causal CRM+ERB GRU speech enhancer, 728k params, 1.39 MB INT8, 0 ConvInteger, 5.96e-07 parity, 12.2x 1T RT, 0 leakage, 9/9 gates PASS): +8.08 dB mean SI-SDR gain (+10.34 dB @ -5 dB, +9.74 dB @ 0 dB) and cuts noisy Ear ASR CER by -10.68 pp at 0 dB (87.87%->77.19%)"
+        "description": "Shobdo Clear v2.0 (Modality #8, Perceptual 80-bin HTK Log-Mel L1 weight=0.25 + SI-SDR CRM-ERB, 728k params, 1.39 MB INT8, 0 ConvInteger, 3.58e-07 parity, 13.3x 1T RT, 0 leakage, 9/9 gates PASS): lifted noisy Ear ASR 0 dB CER reduction from 10.68 pp to 16.86 pp (+6.18 pp, 87.91%->71.05%) and improved -5/+5/+10 dB ASR gains at +7.89 dB mean SI-SDR"
       }
     },
     "distill": {
@@ -126,11 +126,11 @@
     },
     "embed": {
       "track": "embed",
-      "total": 2,
+      "total": 3,
       "counts": {
         "KEEP": 1,
         "BASELINE": 0,
-        "DISCARD": 1,
+        "DISCARD": 2,
         "CRASH": 0
       },
       "best": {
@@ -848,6 +848,45 @@
       "onnx_mb": 10.81,
       "status": "DISCARD",
       "description": "Embed v2.0 T4 fallback (MoCo-4096 + STE binary QAT=0.35 + EXP-DISTILL-001 bn<->en, 291,305 de-leaked pairs, 10.81 MB INT8, 0 ConvInteger, 8,322/18,000 steps in 3,250.8s): 14/14 sanity gates passed and crushed MiniLM (+0.3635, p=0.001) & e5-small on Banglish (0.8173 vs 0.7349), but partial T4 step budget trailed EXP-EMBED-001 (0.6212 vs 0.7971 MRR@10); preserve Embed v1.0"
+    },
+    {
+      "exp_id": "EXP-BRIDGE-002",
+      "track": "bridge",
+      "commit": "ddbaa29",
+      "gpu": "Tesla T4",
+      "budget_s": 2595.7,
+      "primary_metric": "a2i_mrr_at_10",
+      "primary_val": 0.0339,
+      "secondary_summary": "t2i_r1=2.68%(mrr=0.0765);a2t_r10=92.31%(mrr=0.7362);a2i_r10=10.70%;a2i_64d_mrr=0.0357;cka_at=0.5444;cka_vt=0.4391;mean_cka=0.3522;triples=33142;steps=7338;leak=0",
+      "onnx_mb": 6.28,
+      "status": "DISCARD",
+      "description": "Bridge v2.0 T4 fallback (33,142 de-leaked triples, 11 OFL fonts, SpecAugment + 1.5x A-V weight, 6.28 MB INT8, 0 ConvInteger, 0 leakage, 7,338/16,000 steps in 2,595.7s): lifted Audio->Text to 92.31% R@10 (0.7362 MRR@10), but partial bs=24 T4 budget left Vision alignment undertrained (0.0339 vs 0.2213 Audio->Image MRR@10); preserve Bridge v1.0"
+    },
+    {
+      "exp_id": "EXP-EMBED-003",
+      "track": "embed",
+      "commit": "ddbaa29",
+      "gpu": "Tesla T4",
+      "budget_s": 4783.9,
+      "primary_metric": "mrr_at_10_384d",
+      "primary_val": 0.7611,
+      "secondary_summary": "r1=67.22%;r10=93.00%;ndcg10=0.8023;mrl64=0.7665;mrl128=0.7675;bin_mrr10=0.7409;bn_en_64d=0.5550;banglish_384d=0.8874(vs_e5_0.7349);vs_minilm=+0.5034(p=0.001);cos_int8=0.999989;pairs=291702;steps=13813;leak=0;gates=14/14",
+      "onnx_mb": 10.81,
+      "status": "DISCARD",
+      "description": "Embed v2.0 T4 frontier (MoCo-4096 + STE binary QAT + EXP-DISTILL-001 balanced 3-track sampler, 291,702 de-leaked pairs, 10.81 MB INT8, 0 ConvInteger, 13,813/14,000 steps in 4,783.9s): passed 14/14 gates and lifted En<->Bn MRR@10 (0.5550 64-d vs 0.4039) & Banglish (0.8874 vs e5-small 0.7349), while overall 384-d MRR@10 trailed EXP-EMBED-001 (0.7611 vs 0.7971); preserve Embed v1.0"
+    },
+    {
+      "exp_id": "EXP-CLEAR-002",
+      "track": "clear",
+      "commit": "ddbaa29",
+      "gpu": "Tesla T4",
+      "budget_s": 2969.6,
+      "primary_metric": "mean_si_sdr_gain_db",
+      "primary_val": 7.89,
+      "secondary_summary": "ear_0db=-16.86pp(71.05%_vs_87.91%);-5dB=+10.05dB(-10.27pp);+5dB=+8.52dB(-12.02pp);+10dB=+7.17dB(-6.00pp);+20dB=+4.14dB;rtf=0.0753(13.3x);parity=3.58e-7;steps=9899;leak=0;gates=9/9",
+      "onnx_mb": 1.39,
+      "status": "KEEP",
+      "description": "Shobdo Clear v2.0 (Modality #8, Perceptual 80-bin HTK Log-Mel L1 weight=0.25 + SI-SDR CRM-ERB, 728k params, 1.39 MB INT8, 0 ConvInteger, 3.58e-07 parity, 13.3x 1T RT, 0 leakage, 9/9 gates PASS): lifted noisy Ear ASR 0 dB CER reduction from 10.68 pp to 16.86 pp (+6.18 pp, 87.91%->71.05%) and improved -5/+5/+10 dB ASR gains at +7.89 dB mean SI-SDR"
     }
   ]
 }

@@ -8,6 +8,7 @@ Top-level imports are strictly Python standard library only.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 import csv
 import hashlib
 import importlib.util
@@ -141,6 +142,7 @@ def _has_bengali_chars(text: str) -> bool:
 
 
 def assemble_paired_concepts(work_dir: Path, max_examples: int, seed: int) -> dict[str, Any]:
+    from scripts.antileak_global import DEFAULT_BLOCKLIST, minhash_13g, minhash_jaccard, salted_sha256
     from scripts.colab_exp_causal_interp import BUILTIN_DIALECT_PARALLEL_GROUPS, BUILTIN_SENSE_MODE_PROBES
     pool, seen, sources = [], set(), ["builtin_curated"]
     def _add(sbn: str, pr: str, mode: str, cat: str, dom: str, src: str) -> None:
@@ -197,13 +199,36 @@ def assemble_paired_concepts(work_dir: Path, max_examples: int, seed: int) -> di
             _add(grp["standard_bangla"], dtxt, "<dialect>", f"dialect_{reg.lower()}", grp["meaning_id"], "builtin_curated")
     for row in CURATED_PAIRED_CONCEPTS:
         _add(*row, "builtin_curated")
-    random.Random(seed).shuffle(pool)
-    sel = pool[:max_examples]
+    bl_sha: set[str] = set()
+    bl_mh: list[list[int]] = []
+    bl_salt = "shobdo-eval-blocklist-v1"
+    if DEFAULT_BLOCKLIST.is_file():
+        bl = json.loads(DEFAULT_BLOCKLIST.read_text(encoding="utf-8"))
+        bl_salt = str(bl.get("salt", bl_salt))
+        for payload in (bl.get("sets") or {}).values():
+            if isinstance(payload, dict):
+                bl_sha.update(payload.get("salted_sha256") or [])
+                bl_mh.extend(payload.get("minhash_13g") or [])
+    def _is_blocked(txt: str) -> bool:
+        if not bl_sha and not bl_mh:
+            return False
+        if salted_sha256(txt, bl_salt) in bl_sha:
+            return True
+        if bl_mh:
+            mh = minhash_13g(txt, bl_salt)
+            if any(minhash_jaccard(mh, b) >= 0.80 for b in bl_mh):
+                return True
+        return False
+    clean_pool = [it for it in pool if not (_is_blocked(it["standard_bn"]) or _is_blocked(it["sense_text"]))]
+    scrubbed_count = len(pool) - len(clean_pool)
+    random.Random(seed).shuffle(clean_pool)
+    sel = clean_pool[:max_examples]
+    leakage_violations = sum(1 for it in sel if _is_blocked(it["standard_bn"]) or _is_blocked(it["sense_text"]))
     cats: dict[str, int] = {}
     for idx, it in enumerate(sel):
         it["concept_id"] = f"c{idx:03d}"
         cats[it["category"]] = cats.get(it["category"], 0) + 1
-    return {"concepts": sel, "n_concepts": len(sel), "categories": cats, "sources": sources, "zero_leakage_enforced": True}
+    return {"concepts": sel, "n_concepts": len(sel), "categories": cats, "sources": sources, "zero_leakage_enforced": True, "leakage_violations": leakage_violations, "blocklist_scrubbed_count": scrubbed_count}
 
 
 def _try_import_numpy() -> Any | None:
@@ -369,7 +394,7 @@ def _modality_family(mod_name: str) -> str:
         return "visual"
     if mod_name in ("Embed", "Guard"):
         return "semantic"
-    return "multimodal" if mod_name == "Bridge" else mod_name.lower()
+    return "multimodal" if mod_name.startswith("Bridge") else mod_name.lower()
 
 
 def assemble_alignment_report(
@@ -412,8 +437,10 @@ def assemble_alignment_report(
     hub = max(modalities, key=lambda ma: sum(cka_m[ma][mb] for mb in modalities if _modality_family(mb) != _modality_family(ma)) / max(sum(1 for mb in modalities if _modality_family(mb) != _modality_family(ma)), 1))
     above_r = sum(1 for v in off_mk if v > rb)
     mk_maj = above_r > len(off_mk) / 2.0
+    leak_v = int(dataset_info.get("leakage_violations", 0))
     return {
         "experiment_id": EXPERIMENT_ID, "schema_version": SCHEMA_VERSION, "license": LICENSE_ID, "dry_run": dry_run, "seed": seed, "models_dir": str(models_dir),
+        "leakage_violations": leak_v,
         "environment": {"platform": f"{platform.system()} {platform.release()} ({platform.machine()})", "cpu_count": os.cpu_count() or 1, "python": platform.python_version(), "runtime_packages": runtime_pkgs},
         "provenance": provenance, "dataset": dataset_info, "modalities": modalities, "modality_dims": {m: len(reps[m][0]) for m in modalities}, "optional_modalities_detected": optional_info,
         "cka_matrix": cka_m, "mknn_k": mknn_res["k"], "mknn_random_baseline": rb, "mknn_n_permutations": n_perm, "mknn_matrix": mknn_m, "mknn_p_perm_matrix": mp_m, "mknn_lift_matrix": ml_m,
@@ -421,7 +448,7 @@ def assemble_alignment_report(
         "cross_manifold_summary": {"acoustic_to_visual_r2": av, "visual_to_acoustic_r2": va, "acoustic_to_semantic_r2": a_s, "semantic_to_acoustic_r2": sa, "visual_to_semantic_r2": vs, "semantic_to_visual_r2": sv, "pairs": [{"src": s, "tgt": t, "r2": r2_m.get(a, {}).get(b, 0.0)} for s, t, a, b in (("Ear (Acoustic)", "Read (Visual)", "Ear", "Read"), ("Voice (Phonology)", "Read (Visual)", "Voice", "Read"), ("Read (Visual)", "Sense_Loop4 (Text)", "Read", "Sense_Loop4"), ("Ear (Acoustic)", "Sense_Loop4 (Text)", "Ear", "Sense_Loop4"), ("Voice (Phonology)", "Sense_Loop4 (Text)", "Voice", "Sense_Loop4"), ("Pulse (Prosody)", "Sense_Loop4 (Text)", "Pulse", "Sense_Loop4"))]},
         "loop_convergence": {"targets": ctargs, "loops": loop_entries, "loop0_mean_cka": l0c, "loop2_mean_cka": l2c, "loop4_mean_cka": l4c, "cka_gain_loop0_to_loop4": g04, "cka_gain_loop2_to_loop4": g24, "monotonic_phase2_convergence": bool(l4c >= l0c)},
         "headline": {"n_modalities": len(modalities), "n_concepts": n_concepts, "mean_off_diag_cka": round(sum(off_cka) / max(len(off_cka), 1), 6), "max_cross_family_cka": round(max_cf_cka, 6), "max_cross_family_pair": max_cf_pair, "mean_off_diag_mknn": round(sum(off_mk) / max(len(off_mk), 1), 6), "mknn_random_baseline": rb, "mean_mknn_lift_ratio": round(sum(off_lf) / max(len(off_lf), 1), 4), "significant_pairs_p05": sig_p05, "total_off_diag_pairs": tot_pairs, "above_random_pairs": above_r, "acoustic_visual_mean_r2": round(0.5 * (av + va), 6), "visual_semantic_mean_r2": round(0.5 * (vs + sv), 6), "acoustic_semantic_mean_r2": round(0.5 * (a_s + sa), 6), "sense_loop0_to_loop4_cka_gain": g04, "platonic_hub_modality": hub},
-        "gates": {"provenance_clean_room_verified": bool(provenance.get("verified")), "finite_json_verified": True, "zero_em_dash_verified": True, "mknn_above_random_majority": bool(mk_maj), "significant_permutation_alignment": bool(sig_p05 >= 1), "phase2_platonic_convergence": bool(l4c >= l0c), "all_passed": bool(provenance.get("verified") and mk_maj and sig_p05 >= 1 and l4c >= l0c)},
+        "gates": {"provenance_clean_room_verified": bool(provenance.get("verified")), "zero_leakage_verified": leak_v == 0, "finite_json_verified": True, "zero_em_dash_verified": True, "mknn_above_random_majority": bool(mk_maj), "significant_permutation_alignment": bool(sig_p05 >= 1), "phase2_platonic_convergence": bool(l4c >= l0c), "all_passed": bool(provenance.get("verified") and leak_v == 0 and mk_maj and sig_p05 >= 1 and l4c >= l0c)},
     }
 
 
@@ -442,7 +469,7 @@ def run_dry_run(args: argparse.Namespace, provenance: dict[str, Any], runtime_pk
     ef = sorted(args.models_dir.glob("*embed*.onnx")) if args.models_dir.is_dir() else []
     gf = sorted(args.models_dir.glob("*guard*.onnx")) if args.models_dir.is_dir() else []
     opt_i = {"Embed": {"present": bool(ef), "files": [p.name for p in ef]}, "Guard": {"present": bool(gf), "files": [p.name for p in gf]}}
-    dinfo = {"n_concepts": n, "categories": {"banglish": n // 4, "dialect": n // 4, "orthography_punct": n // 4, "standard_register": n - 3 * (n // 4)}, "sources": ["synthetic_platonic_manifold"], "zero_leakage_enforced": True}
+    dinfo = {"n_concepts": n, "categories": {"banglish": n // 4, "dialect": n // 4, "orthography_punct": n // 4, "standard_register": n - 3 * (n // 4)}, "sources": ["synthetic_platonic_manifold"], "zero_leakage_enforced": True, "leakage_violations": 0}
     return assemble_alignment_report(reps=reps, loop_reps=lreps, modalities=list(CORE_MODALITIES), n_concepts=n, seed=args.seed, n_perm=60, provenance=provenance, dataset_info=dinfo, optional_info=opt_i, dry_run=True, models_dir=args.models_dir, runtime_pkgs=runtime_pkgs)
 
 
@@ -477,6 +504,20 @@ def _render_bangla_line_tensor(text: str, font: Any, np: Any) -> Any:
         if dg[idx % len(dg)] % 2 == 0:
             cv[:, :, 22:25, x : x + 7] = -0.75
     return cv
+
+
+def _render_bangla_line_pil(text: str, font: Any, np: Any) -> Any:
+    """Render Bangla text to a PIL RGB image (or 2D float32 canvas when PIL is unavailable)."""
+    if font is not None:
+        from PIL import Image, ImageDraw
+        bb = ImageDraw.Draw(Image.new("RGB", (16, 16), (255, 255, 255))).textbbox((0, 0), text, font=font)
+        tw, th = max(80, int(bb[2] - bb[0])), max(28, int(bb[3] - bb[1]))
+        cw, ch = min(960, tw + 28), max(48, th + 20)
+        im = Image.new("RGB", (cw, ch), (255, 255, 255))
+        ImageDraw.Draw(im).text((14, max(6, (ch - th) // 2 - bb[1])), text, fill=(12, 12, 12), font=font)
+        return im
+    ten = _render_bangla_line_tensor(text, None, np)
+    return ten[0].mean(axis=0)
 
 
 def _probe_optional_text_onnx(models_dir: Path, work_dir: Path, kind: str, concepts: list[dict[str, Any]], threads: int, np: Any) -> tuple[list[list[float]] | None, dict[str, Any]]:
@@ -553,7 +594,7 @@ def run_live(args: argparse.Namespace, provenance: dict[str, Any], runtime_pkgs:
             pass
     corpus = assemble_paired_concepts(work_dir, max_examples=args.max_examples, seed=args.seed)
     concepts = corpus["concepts"]
-    reps, lreps, pcm16s, bntxts = {"Voice": [], "Ear": [], "Pulse": [], "Read": []}, {l: [] for l in range(5)}, [], []
+    reps, lreps, pcm16s, bntxts, pil_imgs = {"Voice": [], "Ear": [], "Pulse": [], "Read": []}, {l: [] for l in range(5)}, [], [], []
     for it in concepts:
         sbn, stxt, smode = it["standard_bn"], it["sense_text"], it["sense_mode"]
         ph = phonemize(sbn, mode="phonological", rules="v2" if vsc >= 2 else "v1", schema=vsc, normalize=True)
@@ -585,6 +626,7 @@ def run_live(args: argparse.Namespace, provenance: dict[str, Any], runtime_pkgs:
         reps["Pulse"].append((np.sum(np.stack(pvs) * np.asarray(pps, dtype=np.float64)[:, None], axis=0) / np.sum(pps)).tolist() if pvs else [0.0] * int(phlp.config.d_model))
         ro = rsess.run(None, {"line_img": _render_bangla_line_tensor(sbn, pil_font, np)})
         reps["Read"].append(np.mean(np.asarray(ro[ridx[rt]][0], dtype=np.float64), axis=0).tolist())
+        pil_imgs.append(_render_bangla_line_pil(sbn, pil_font, np))
         si, sf = encode_source(stxt, smode, sml, schema=ssc)
         so = ssess.run(None, {"src_ids": np.array([si], dtype=np.int64), "src_feats": np.array([sf], dtype=np.float32), "src_mask": np.ones((1, len(si)), dtype=np.float32)})
         if sl0 and sl0 in sidx:
@@ -608,8 +650,26 @@ def run_live(args: argparse.Namespace, provenance: dict[str, Any], runtime_pkgs:
     _opt_mod("Embed", (mdir / "shobdo-embed-v1-int8.onnx").is_file(), "shobdo-embed-v1-int8.onnx", lambda: (__import__("shobdo_embed").EmbedONNX(models_dir=mdir, threads=args.threads, fallback_mode=False).encode(bntxts, dim=384), 384))
     def _ex_guard():
         gr = __import__("shobdo_guard").GuardONNX(models_dir=mdir, threads=args.threads, fallback_mode=False)
-        vs = [[float(v) for v in r[0].values()] + [float(v) for v in r[2].values()] for r in (gr._infer_onnx_chunks(t) for t in bntxts)]
-        return vs, len(vs[0]) if vs else 0
+        guard_onnx = mdir / "shobdo-guard-v1-int8.onnx"
+        try:
+            from shobdo_guard.model import encode_guard_chunks
+            gt = "/out_norm/Mul_1_output_0"
+            gsess, gidx = _build_probe_onnx_and_session(guard_onnx, sdir / "guard_probe.onnx", [gt], args.threads)
+            vs = []
+            for t in bntxts:
+                ch = encode_guard_chunks(t, config=gr.config)[0]
+                out = gsess.run(None, {
+                    "byte_ids": np.asarray([ch["byte_ids"]], dtype=np.int64),
+                    "ngram_ids": np.asarray([ch["ngram_ids"]], dtype=np.int64),
+                    "attention_mask": np.asarray([ch["attention_mask"]], dtype=np.float32),
+                })
+                h = np.asarray(out[gidx[gt]][0], dtype=np.float64)
+                mask = np.asarray(ch["attention_mask"], dtype=np.float64)
+                vs.append(((h * mask[:, None]).sum(axis=0) / max(float(mask.sum()), 1.0)).tolist())
+            return vs, len(vs[0]) if vs else 0
+        except Exception:
+            vs = [[float(v) for v in r[0].values()] + [float(v) for v in r[2].values()] for r in (gr._infer_onnx_chunks(t) for t in bntxts)]
+            return vs, len(vs[0]) if vs else 0
     _opt_mod("Guard", (mdir / "shobdo-guard-v1-int8.onnx").is_file(), "shobdo-guard-v1-int8.onnx", _ex_guard)
     def _ex_clear():
         cr = __import__("shobdo_clear").ClearONNX(model_path=mdir / "shobdo-clear-v1-int8.onnx", threads=args.threads, fallback_mode=False)
@@ -621,8 +681,16 @@ def run_live(args: argparse.Namespace, provenance: dict[str, Any], runtime_pkgs:
         return vs, len(vs[0]) if vs else 0
     _opt_mod("Clear", (mdir / "shobdo-clear-v1-int8.onnx").is_file(), "shobdo-clear-v1-int8.onnx", _ex_clear)
     _opt_mod("Echo", (mdir / "shobdo-echo-v1-int8.onnx").is_file(), "shobdo-echo-v1-int8.onnx", lambda: ([__import__("shobdo_echo").EchoONNX(model_path=mdir / "shobdo-echo-v1-int8.onnx", threads=args.threads, fallback_mode=False).embed_audio(w, sample_rate=16000, dim=192) for w in pcm16s], 192))
-    _opt_mod("Bridge", (mdir / "shobdo-bridge-audio-v1-int8.onnx").is_file() and (mdir / "shobdo-bridge-text-v1-int8.onnx").is_file(), "shobdo-bridge-audio-v1-int8.onnx", lambda: (__import__("shobdo_bridge").BridgeONNX(models_dir=mdir, threads=args.threads, fallback_mode=False).encode_audio(pcm16s, sample_rate=16000, dim=384), 384))
-    dinfo = {"n_concepts": corpus["n_concepts"], "categories": corpus["categories"], "sources": corpus["sources"], "zero_leakage_enforced": corpus["zero_leakage_enforced"], "read_font_path": fpath or "synthetic_matra_fallback"}
+    bridge_files_ok = all((mdir / f"shobdo-bridge-{t}-v1-int8.onnx").is_file() for t in ("audio", "vision", "text"))
+    bridge_eng: list[Any] = []
+    def _get_bridge() -> Any:
+        if not bridge_eng:
+            bridge_eng.append(__import__("shobdo_bridge").BridgeONNX(models_dir=mdir, threads=args.threads, fallback_mode=False))
+        return bridge_eng[0]
+    _opt_mod("Bridge_Audio", bridge_files_ok, "shobdo-bridge-audio-v1-int8.onnx", lambda: (_get_bridge().encode_audio(pcm16s, sample_rate=16000, dim=384), 384))
+    _opt_mod("Bridge_Vision", bridge_files_ok, "shobdo-bridge-vision-v1-int8.onnx", lambda: (_get_bridge().encode_image(pil_imgs, dim=384), 384))
+    _opt_mod("Bridge_Text", bridge_files_ok, "shobdo-bridge-text-v1-int8.onnx", lambda: (_get_bridge().encode_text(bntxts, dim=384), 384))
+    dinfo = {"n_concepts": corpus["n_concepts"], "categories": corpus["categories"], "sources": corpus["sources"], "zero_leakage_enforced": corpus["zero_leakage_enforced"], "leakage_violations": corpus["leakage_violations"], "blocklist_scrubbed_count": corpus.get("blocklist_scrubbed_count", 0), "read_font_path": fpath or "synthetic_matra_fallback"}
     return assemble_alignment_report(reps=reps, loop_reps=lreps, modalities=modalities, n_concepts=corpus["n_concepts"], seed=args.seed, n_perm=200, provenance=provenance, dataset_info=dinfo, optional_info=opt_info, dry_run=False, models_dir=mdir, runtime_pkgs=runtime_pkgs)
 
 
@@ -631,6 +699,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="EXP-INTERP-004: Empirical Platonic Representation Hypothesis test across Shobdo's clean-room Bangla multimodal fleet.")
     for fl, tp, df in (("--models-dir", Path, REPO_ROOT / "web" / "models"), ("--out-dir", Path, REPO_ROOT / "results" / "telemetry"), ("--work-dir", Path, dwork), ("--max-examples", int, 120), ("--seed", int, 42), ("--threads", int, 1), ("--exp-id", str, EXPERIMENT_ID)):
         p.add_argument(fl, type=tp, default=df)
+    p.add_argument("--out", type=Path, default=None, help="Explicit output JSON path; overrides --out-dir/platonic_alignment_v1.json")
     p.add_argument("--dry-run", action="store_true")
     return p
 
@@ -647,11 +716,11 @@ def main(argv: list[str] | None = None) -> int:
     ser = json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
     if "\u2014" in ser:
         raise ValueError("Forbidden Unicode em-dash found in serialized JSON")
-    args.out_dir.mkdir(parents=True, exist_ok=True)
-    out_path = args.out_dir / OUTPUT_FILENAME
+    out_path = args.out if args.out is not None else (args.out_dir / OUTPUT_FILENAME)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(ser, encoding="utf-8")
     hl = payload["headline"]
-    print(f"[{EXPERIMENT_ID}] Wrote strict JSON ({len(ser):,} bytes, dry_run={payload['dry_run']}, elapsed={payload['elapsed_s']}s, n={hl['n_concepts']}, mods={hl['n_modalities']}, mean_cka={hl['mean_off_diag_cka']:.4f}, gates_ok={payload['gates']['all_passed']}) -> {out_path}", flush=True)
+    print(f"[{payload['experiment_id']}] Wrote strict JSON ({len(ser):,} bytes, dry_run={payload['dry_run']}, elapsed={payload['elapsed_s']}s, n={hl['n_concepts']}, mods={hl['n_modalities']}, mean_cka={hl['mean_off_diag_cka']:.4f}, gates_ok={payload['gates']['all_passed']}) -> {out_path}", flush=True)
     return 0
 
 

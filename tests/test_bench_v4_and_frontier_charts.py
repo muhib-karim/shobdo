@@ -88,7 +88,16 @@ class TestBenchV4AndFrontierCharts(unittest.TestCase):
             root = Path(tmp)
             _write_wave(root / "spk_a.wav", [0.35 * math.sin(2.0 * math.pi * 160.0 * i / 16000.0) for i in range(8000)])
             _write_wave(root / "spk_b.wav", [0.35 * math.sin(2.0 * math.pi * 520.0 * i / 16000.0) for i in range(8000)])
-            (root / "sample.png").write_bytes(b"\x89PNG\r\n\x1a\n" + bytes(64))
+            import struct
+            import zlib
+            def _png_chunk(tag: bytes, data: bytes) -> bytes:
+                return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+            (root / "sample.png").write_bytes(
+                b"\x89PNG\r\n\x1a\n"
+                + _png_chunk(b"IHDR", struct.pack(">IIBBBBB", 4, 4, 8, 0, 0, 0, 0))
+                + _png_chunk(b"IDAT", zlib.compress(b"".join(b"\x00\x80\x80\x80\x80" for _ in range(4))))
+                + _png_chunk(b"IEND", b"")
+            )
             srv = ShobdoMCPServer(allowed_root=root, output_dir=root / "out")
             for name, args in (("shobdo_enhance_wav", {"audio_path": "spk_a.wav"}), ("shobdo_diarize_wav", {"audio_path": "spk_a.wav", "dim": 128}),
                                ("shobdo_verify_speaker", {"audio_a_path": "spk_a.wav", "audio_b_path": "spk_b.wav", "dim": 128}),

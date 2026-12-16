@@ -16,7 +16,13 @@ import { renderReadBoxesOverlay } from "./inside_viz.js";
 import { runAbortablePipeline } from "./pipeline_studio.js";
 import { ShobdoVoiceEngine, encodeWavBlob } from "./onnx_voice.js";
 import { ShobdoSenseEngine } from "./onnx_sense.js";
-import { $, copyText, flashText, bindSegmented, bindSubmitShortcut, withProgress, inspectModelCache, clearModelCache, reportDiagnostic, el as makeEl } from "./shared.js";
+import { PulseONNXEngine } from "./onnx_pulse.js";
+import { EmbedONNXEngine } from "./onnx_embed.js";
+import { GuardONNXEngine } from "./onnx_guard.js";
+import { ClearONNXEngine, computeSiSdrDb } from "./onnx_clear.js";
+import { EchoONNXEngine } from "./onnx_echo.js";
+import { BridgeONNXEngine } from "./onnx_bridge.js";
+import { $, copyText, flashText, bindSegmented, bindSubmitShortcut, withProgress, inspectModelCache, clearModelCache, reportDiagnostic, el as makeEl, arStatCard as makeStatCard, domTable as makeDomTable } from "./shared.js";
 
 const VOICE_PRESETS = ["চিত্ত যেথা ভয়শূন্য, উচ্চ যেথা শির, জ্ঞান যেথা মুক্ত, যেথা গৃহের প্রাচীর।", "বাংলাদেশ ও পশ্চিমবঙ্গের কোটি মানুষের ভাষা বাংলা। আজ ব্রাউজারের ভেতরেই চলছে শব্দ।", "বাড়ি আর বারি, কাঁটা আর কাটা, ছোট গল্প আর বড় স্বপ্ন।", "বিজ্ঞান ও স্বাধীন দেশের মানুষ, ক্ষমা ও শিক্ষা, দুঃখ, ব্রাহ্মণ ও পদ্মা।", "২০২৬ সালে অতি সুন্দর নদী, মধু, কবি ও ছবি। কেন এখন এক মন?", "শান্তি, শিক্ষা, শাসন, শেষ, শিশু, শস্য ও স্বাধীন দেশের মানুষ।"];
 const SENSE_PRESETS = {
@@ -48,7 +54,7 @@ const ALL_SAMPLES = [
   ["10_conjuncts_female.wav", ["gan"], "Conjuncts and phalas (Female, Adversarial GAN)", "বিজ্ঞান, ক্ষমা, শিক্ষা, পদ্মা, দুঃখ ও ব্রাহ্মণ শব্দগুলোতে বাংলার ফলা ও স্বরসঙ্গতি স্পষ্ট।", 1],
 ];
 const SENSE_MODE_MAP = Object.fromEntries(["bn", "mix", "dialect", "fix", "roman", "norm", "g2p", "en", "register", "punct"].flatMap((k) => [[k, `<${k}>`], [`<${k}>`, `<${k}>`]]));
-const VALID_VOICES = new Set(["female", "male", "in_female", "in_male", "bd_female", "bd_male"]), VALID_TABS = ["voice", "sense", "ear", "read", "pipeline", "phonology"];
+const VALID_VOICES = new Set(["female", "male", "in_female", "in_male", "bd_female", "bd_male"]), VALID_TABS = ["voice", "sense", "ear", "read", "pipeline", "phonology", "audio-frontier", "semantic-safety", "trimodal"];
 
 export function drawWaveform(canvas, pcm) {
   const ctx = canvas.getContext("2d"), dpr = Math.min(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1, 2), w = canvas.clientWidth || 960, h = canvas.clientHeight || 112, tw = Math.round(w * dpr), th = Math.round(h * dpr);
@@ -139,6 +145,153 @@ export function renderRepairGuardBadge(badgeEl, reasonEl, decision, ctxLbl = "")
   if (badgeEl) { badgeEl.className = sum.badgeClass; badgeEl.textContent = `Guard: ${sum.label}`; badgeEl.setAttribute("data-guard-status", sum.status); badgeEl.setAttribute("data-guard-reason", String(decision?.reason || "unknown")); }
   if (reasonEl) reasonEl.textContent = `${ctxLbl ? `${ctxLbl} · ` : ""}CalibratedRepairGuard (tau=${REPAIR_GUARD_DEFAULTS.confThreshold.toFixed(2)}, rho=${REPAIR_GUARD_DEFAULTS.maxEditRatio.toFixed(2)}): ${sum.detail}`;
   return sum;
+}
+export function synthesizeNoisyTestClip(snrDb = 5, durationSec = 2.4, sampleRate = 16000) {
+  const n = Math.max(1600, Math.round(durationSec * sampleRate)), clean = new Float32Array(n), noisy = new Float32Array(n);
+  let spSum = 0, nsSum = 0, seed = 1337;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return (seed / 0xffffffff) * 2 - 1; };
+  for (let i = 0; i < n; i++) {
+    const t = i / sampleRate, env = (t > 0.15 && t < 1.05) || (t > 1.35 && t < 2.25) ? Math.sin(Math.PI * ((t % 1.2) / 1.2)) : 0.0;
+    const f0 = t < 1.2 ? 185 : 132, s = env * (0.42 * Math.sin(2 * Math.PI * f0 * t) + 0.22 * Math.sin(2 * Math.PI * f0 * 2 * t) + 0.12 * Math.sin(2 * Math.PI * f0 * 3 * t));
+    clean[i] = s; spSum += s * s;
+    const w = 0.28 * rand() + 0.16 * Math.sin(2 * Math.PI * 520 * t); nsSum += w * w; noisy[i] = w;
+  }
+  const scale = nsSum > 1e-12 ? Math.sqrt((spSum / Math.max(n, 1)) / (Math.pow(10, Number(snrDb) / 10) * (nsSum / Math.max(n, 1)))) : 0.1;
+  for (let i = 0; i < n; i++) noisy[i] = Math.max(-0.98, Math.min(0.98, clean[i] + noisy[i] * scale));
+  return { clean, noisy, sampleRate, durationSec: n / sampleRate };
+}
+export function canvasToBridgeGrayscale(canvas, targetH = 48, targetW = 256) {
+  if (!canvas || typeof canvas.getContext !== "function") return Array.from({ length: targetH }, () => new Float32Array(targetW));
+  let srcCanvas = canvas;
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    const tmp = document.createElement("canvas"); tmp.width = targetW; tmp.height = targetH;
+    const tctx = tmp.getContext("2d"); tctx.fillStyle = "#ffffff"; tctx.fillRect(0, 0, targetW, targetH); tctx.drawImage(canvas, 0, 0, targetW, targetH);
+    srcCanvas = tmp;
+  }
+  const rgba = srcCanvas.getContext("2d").getImageData(0, 0, targetW, targetH).data, rows = [];
+  for (let y = 0; y < targetH; y++) {
+    const row = new Float32Array(targetW);
+    for (let x = 0; x < targetW; x++) {
+      const idx = (y * targetW + x) * 4, luma = 0.299 * rgba[idx] + 0.587 * rgba[idx + 1] + 0.114 * rgba[idx + 2];
+      row[x] = (luma / 255.0 - 0.5) / 0.5;
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+export function renderTextStripToCanvas(canvas, text) {
+  if (!canvas || typeof canvas.getContext !== "function") return;
+  const ctx = canvas.getContext("2d"), W = canvas.width || 256, H = canvas.height || 48;
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#0b132b"; ctx.font = "600 20px 'Noto Serif Bengali', 'Plus Jakarta Sans', sans-serif";
+  ctx.textBaseline = "middle"; ctx.fillText(String(text || "বাংলা").slice(0, 42), 10, Math.round(H / 2));
+}
+export function renderPulseTimelineDom(container, analysis) {
+  if (!container) return;
+  const frames = Array.isArray(analysis?.frames) ? analysis.frames : [], segs = Array.isArray(analysis?.segments) ? analysis.segments : [];
+  const frag = document.createDocumentFragment();
+  const top = makeEl("p", "status-line", `Dominant accent: ${analysis?.accentLabel || "unknown"} · Mean SNR: ${Number(analysis?.snr_db ?? 0).toFixed(2)} dB · Speech segments: ${segs.length} (${frames.length} frames @ 20 ms)`);
+  const bar = makeEl("div", "vad-timeline-bar", null, { role: "img", "aria-label": "Pulse speech probability timeline" });
+  const step = Math.max(1, Math.floor(frames.length / 64));
+  for (let i = 0; i < frames.length; i += step) {
+    const fr = frames[i], pct = Math.max(8, Math.min(100, Math.round(Number(fr.speechProb || 0) * 100)));
+    const col = makeEl("div", fr.isBargeIn ? "vad-bar-col barge" : fr.isSpeech ? "vad-bar-col speech" : "vad-bar-col", null, { title: `${Math.round(fr.timestampMs || 0)} ms | speech=${Number(fr.speechProb || 0).toFixed(2)} | SNR=${Number(fr.snrDb || 0).toFixed(1)} dB | ${fr.accentLabel || ""}` });
+    col.style.height = `${pct}%`; bar.appendChild(col);
+  }
+  frag.append(top, bar);
+  if (segs.length) {
+    frag.appendChild(makeDomTable(["Segment", ["Window (ms)", "num"], ["Speech Prob", "num"], ["SNR", "num"], "Accent"], segs.slice(0, 8).map((sg, idx) => {
+      const tr = document.createElement("tr");
+      tr.append(makeEl("td", "mono-seq", `#${idx + 1}`), makeEl("td", "num tabular", `${Math.round(sg.startMs)} - ${Math.round(sg.endMs)}`), makeEl("td", "num tabular", Number(sg.meanSpeechProb ?? 0).toFixed(2)), makeEl("td", "num tabular", `${Number(sg.meanSnrDb ?? sg.snr_db ?? 0).toFixed(1)} dB`), makeEl("td", "mono-seq", String(sg.accentLabel || "n/a")));
+      return tr;
+    })));
+  }
+  container.replaceChildren(frag);
+}
+export function renderEchoDiarizationDom(container, diarRes, verifyRes = null) {
+  if (!container) return;
+  const frag = document.createDocumentFragment();
+  if (verifyRes) {
+    const badgeCls = verifyRes.sameSpeaker ? "ar-badge ar-badge-keep" : "ar-badge ar-badge-discard";
+    const vRow = makeEl("div", "sense-meta-row");
+    vRow.style.marginTop = "0"; vRow.style.borderTop = "0"; vRow.style.paddingTop = "0";
+    vRow.append(makeEl("span", badgeCls, verifyRes.sameSpeaker ? "SAME SPEAKER" : "DIFFERENT SPEAKERS"), makeEl("span", "status-line", `Cosine: ${Number(verifyRes.cosineSimilarity).toFixed(4)} (threshold ${Number(verifyRes.threshold).toFixed(4)}, ${verifyRes.dim}-d)`));
+    frag.appendChild(vRow);
+  }
+  if (diarRes) {
+    const segs = Array.isArray(diarRes.segments) ? diarRes.segments : [], dur = Math.max(0.01, Number(diarRes.durationS || 0.01));
+    frag.appendChild(makeEl("p", "status-line", `Detected ${diarRes.numSpeakers ?? 0} speaker(s) across ${dur.toFixed(2)}s (${segs.length} turn(s))`));
+    if (segs.length) {
+      const track = makeEl("div", "diar-track");
+      for (const sg of segs) {
+        const spkIdx = Number(String(sg.speaker || "").replace(/\D+/g, "")) || 0, pct = Math.max(4, Math.round(((sg.endS - sg.startS) / dur) * 100));
+        const item = makeEl("div", `diar-seg diar-seg-${spkIdx % 6}`, `${sg.speaker}`, { title: `${sg.speaker}: ${sg.startS}s - ${sg.endS}s` });
+        item.style.width = `${pct}%`; track.appendChild(item);
+      }
+      frag.appendChild(track);
+      frag.appendChild(makeDomTable(["Speaker", ["Start (s)", "num"], ["End (s)", "num"], ["Duration", "num"]], segs.slice(0, 10).map((sg) => {
+        const tr = document.createElement("tr");
+        tr.append(makeEl("td", "mono-seq", String(sg.speaker || "SPK_00")), makeEl("td", "num tabular", Number(sg.startS).toFixed(2)), makeEl("td", "num tabular", Number(sg.endS).toFixed(2)), makeEl("td", "num tabular", `${(Number(sg.endS) - Number(sg.startS)).toFixed(2)}s`));
+        return tr;
+      })));
+    }
+  }
+  container.replaceChildren(frag);
+}
+export function renderEmbedResultsDom(container, query, ranked, { dim = 384, binary = false, elapsedMs = 0 } = {}) {
+  if (!container) return;
+  const frag = document.createDocumentFragment();
+  const metricLbl = binary ? "Hamming Sim" : "Cosine Sim";
+  frag.appendChild(makeEl("p", "status-line", `Query "${String(query || "").slice(0, 60)}" · ${dim}-d ${binary ? "1-bit Binary" : "FP32"} · ${Math.round(elapsedMs)} ms`));
+  frag.appendChild(makeDomTable([["Rank", "num"], [metricLbl, "num"], "Matched Document"], (ranked || []).map((r, idx) => {
+    const tr = document.createElement("tr"); if (idx === 0) tr.className = "highlight-row";
+    tr.append(makeEl("td", "num tabular", `#${idx + 1}`), makeEl("td", "num mono-seq", Number(r.score ?? 0).toFixed(4)), makeEl("td", "bn", String(r.text || "")));
+    return tr;
+  })));
+  container.replaceChildren(frag);
+}
+export function renderGuardReportDom(container, scanRes) {
+  if (!container || !scanRes) return;
+  const frag = document.createDocumentFragment();
+  const row = makeEl("div", "control-group"); row.style.marginBottom = "0.55rem";
+  row.append(
+    makeEl("span", scanRes.safe ? "ar-badge ar-badge-keep" : "ar-badge ar-badge-discard", scanRes.safe ? `SAFE (${Number(scanRes.safetyConfidence || 0).toFixed(3)})` : `FLAGGED: ${scanRes.safetyLabel}`),
+    makeEl("span", scanRes.isPromptInjection ? "ar-badge ar-badge-discard" : "ar-badge ar-badge-baseline", `Injection: ${Number(scanRes.injectionScore || 0).toFixed(3)}`),
+    makeEl("span", "ar-track-tag", `Intent: ${scanRes.intent || "general_qa"}`),
+    makeEl("span", scanRes.piiCount ? "ar-badge ar-badge-discard" : "ar-badge ar-badge-keep", `PII spans: ${scanRes.piiCount || 0}`),
+  );
+  frag.appendChild(row);
+  if (Array.isArray(scanRes.piiSpans) && scanRes.piiSpans.length) {
+    const chips = makeEl("div", "pii-chip-row");
+    for (const sp of scanRes.piiSpans) chips.appendChild(makeEl("span", "pii-chip", `${sp.type}: ${sp.text}`));
+    frag.appendChild(chips);
+  }
+  const box = makeEl("div", "sense-output-area"); box.style.marginTop = "0.5rem";
+  box.append(makeEl("div", "field-label", "Redacted Output (strictly textContent)"), makeEl("div", "bn", String(scanRes.redactedText || "")));
+  frag.appendChild(box);
+  container.replaceChildren(frag);
+}
+export function renderTriModalResultsDom(matrixEl, searchEl, labels, simMatrix, ranked, dim = 384) {
+  if (matrixEl && Array.isArray(labels) && Array.isArray(simMatrix)) {
+    matrixEl.replaceChildren(makeEl("h3", "sub-heading", `Tri-Modal Cosine Similarity Matrix (${dim}-d Platonic Space)`), makeDomTable(["Tower", ...labels.map((l) => [l, "num"])], labels.map((lbl, i) => {
+      const tr = document.createElement("tr");
+      tr.appendChild(makeEl("td", "mono-seq", lbl));
+      for (let j = 0; j < labels.length; j++) {
+        const val = Number(simMatrix[i]?.[j] ?? 0);
+        const td = makeEl("td", "num mono-seq", val.toFixed(4));
+        if (i !== j && val >= 0.35) td.style.fontWeight = "700";
+        tr.appendChild(td);
+      }
+      return tr;
+    })));
+  }
+  if (searchEl && Array.isArray(ranked)) {
+    searchEl.replaceChildren(makeEl("h3", "sub-heading", "Audio-to-Text Zero-Shot Cross-Modal Ranking"), makeDomTable([["Rank", "num"], ["Cosine Sim", "num"], "Candidate Text"], ranked.map((r, idx) => {
+      const tr = document.createElement("tr"); if (idx === 0) tr.className = "highlight-row";
+      tr.append(makeEl("td", "num tabular", `#${idx + 1}`), makeEl("td", "num mono-seq", Number(r.score ?? 0).toFixed(4)), makeEl("td", "bn", String(r.text || "")));
+      return tr;
+    })));
+  }
 }
 const fmtSenseOut = (raw, mode) => { const m = mode === "<dialect>" && raw.match(/^\[([^\]]+)\]\s*(.*?)(?:\s*\|\s*(.*))?$/); return m ? { main: m[2].trim(), gloss: `Detected region: ${m[1]}${m[3] ? ` · English gloss: ${m[3].trim()}` : ""}`, speakable: m[2].trim() } : { main: raw, gloss: "", speakable: raw }; };
 
@@ -309,6 +462,190 @@ function initStudio() {
     g.replaceChildren(fr);
   };
   bindSegmented("[data-sample-filter]", (b) => { sampF = b.dataset.sampleFilter; renderGrid(); });
+
+  const pulseEng = new PulseONNXEngine("./models"), embedEng = new EmbedONNXEngine("./models"), guardEng = new GuardONNXEngine("./models"), clearEng = new ClearONNXEngine("./models"), echoEng = new EchoONNXEngine("./models"), bridgeEng = new BridgeONNXEngine("./models");
+  let afAudio = synthesizeNoisyTestClip(5, 2.4, 16000), afNoisyUrl = null, afCleanUrl = null, afCompAudio = null;
+  const decodeAudioFile16k = async (file) => {
+    const c = new (window.AudioContext || window.webkitAudioContext)(), dec = await c.decodeAudioData(await file.arrayBuffer());
+    const pcm = dec.getChannelData(0), sr = dec.sampleRate; c.close().catch((e) => reportDiagnostic("af-ctx-close", e));
+    return { pcm: sr === 16000 ? Float32Array.from(pcm) : resampleFir(pcm, sr, 16000), sampleRate: 16000 };
+  };
+  const setAfClip = (noisyPcm, cleanRef = null, label = "clip ready") => {
+    afAudio = { noisy: noisyPcm, clean: cleanRef, sampleRate: 16000 };
+    if (afNoisyUrl) URL.revokeObjectURL(afNoisyUrl);
+    afNoisyUrl = URL.createObjectURL(encodeWavBlob(noisyPcm, 16000));
+    if ($("af-noisy-audio")) $("af-noisy-audio").src = afNoisyUrl;
+    if ($("af-noisy-canvas")) drawWaveform($("af-noisy-canvas"), noisyPcm);
+    if ($("af-status")) { $("af-status").className = "status-line"; $("af-status").textContent = `${label} (${(noisyPcm.length / 16000).toFixed(2)}s @ 16 kHz). Click Run Clear + Pulse + Echo.`; }
+  };
+  $("af-synth-btn")?.addEventListener("click", () => {
+    const snr = Number($("af-snr-select")?.value || 5), synth = synthesizeNoisyTestClip(snr, 2.4, 16000);
+    setAfClip(synth.noisy, synth.clean, `Generated synthetic noisy Bangla probe (${snr} dB SNR)`);
+  });
+  $("af-file-input")?.addEventListener("change", async () => {
+    const f = $("af-file-input").files?.[0]; if (!f) return;
+    try { const { pcm } = await decodeAudioFile16k(f); setAfClip(pcm, null, `Loaded ${f.name}`); }
+    catch (err) { reportDiagnostic("af-file", err); if ($("af-status")) { $("af-status").className = "status-line error"; $("af-status").textContent = err.message || String(err); } }
+  });
+  $("af-compare-input")?.addEventListener("change", async () => {
+    const f = $("af-compare-input").files?.[0]; if (!f) { afCompAudio = null; return; }
+    try { afCompAudio = (await decodeAudioFile16k(f)).pcm; }
+    catch (err) { reportDiagnostic("af-comp-file", err); afCompAudio = null; }
+  });
+  $("af-mic-btn")?.addEventListener("click", async () => {
+    const btn = $("af-mic-btn"), st = $("af-status");
+    try {
+      btn.disabled = true; st.className = "status-line"; st.textContent = "Recording 3 seconds from local microphone...";
+      const ms = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false } });
+      const ctx = new (window.AudioContext || window.webkitAudioContext)(), src = ctx.createMediaStreamSource(ms), proc = ctx.createScriptProcessor(4096, 1, 1), chunks = [];
+      let total = 0; const targetN = ctx.sampleRate * 3;
+      await new Promise((resolve) => {
+        proc.addEventListener("audioprocess", (ev) => {
+          const ch = new Float32Array(ev.inputBuffer.getChannelData(0)); chunks.push(ch); total += ch.length;
+          if (total >= targetN) resolve();
+        });
+        src.connect(proc); proc.connect(ctx.destination);
+      });
+      ms.getTracks().forEach((t) => t.stop()); proc.disconnect(); src.disconnect();
+      const merged = new Float32Array(total); for (let o = 0, i = 0; i < chunks.length; i++) { merged.set(chunks[i], o); o += chunks[i].length; }
+      const p16 = ctx.sampleRate === 16000 ? merged : resampleFir(merged, ctx.sampleRate, 16000);
+      ctx.close().catch((e) => reportDiagnostic("af-mic-close", e));
+      setAfClip(p16, null, "Recorded 3s microphone clip");
+    } catch (err) { reportDiagnostic("af-mic", err); st.className = "status-line error"; st.textContent = err.message || "Microphone unavailable."; }
+    finally { btn.disabled = false; }
+  });
+  let lastCleanPcm = null, lastPulseAnalysis = null, lastDiar = null;
+  $("af-run-btn")?.addEventListener("click", () => {
+    if (!afAudio?.noisy?.length) return;
+    withProgress($("af-run-btn"), $("af-status"), $("af-progress-wrap"), $("af-progress-fill"), 6, 6, async (onP) => {
+      const t0 = performance.now(), echoDim = Number($("af-echo-dim")?.value || 192);
+      onP(10, "Loading Clear v1.0, Pulse v1.0 & Echo v1.0...");
+      await clearEng.ensureLoaded((p, m) => onP(Math.round(p * 0.3), m));
+      await pulseEng.ensureLoaded((p, m) => onP(30 + Math.round(p * 0.3), m));
+      await echoEng.ensureLoaded((p, m) => onP(60 + Math.round(p * 0.25), m));
+      onP(88, "Denoising speech with Clear v1.0...");
+      const clearOut = await clearEng.enhancePcm(afAudio.noisy, { sampleRate: 16000 });
+      lastCleanPcm = clearOut.pcm;
+      const siSdr = afAudio.clean ? computeSiSdrDb(afAudio.clean, clearOut.pcm) : null;
+      onP(93, "Analyzing VAD, SNR & accent with Pulse v1.0...");
+      lastPulseAnalysis = await pulseEng.analyzeAudio(clearOut.pcm, { sampleRate: 16000 });
+      onP(97, "Running Echo v1.0 speaker diarization...");
+      lastDiar = await echoEng.diarize(clearOut.pcm, echoDim);
+      const dt = Math.round(performance.now() - t0);
+      if (afCleanUrl) URL.revokeObjectURL(afCleanUrl);
+      afCleanUrl = URL.createObjectURL(encodeWavBlob(clearOut.pcm, 16000));
+      if ($("af-clean-audio")) $("af-clean-audio").src = afCleanUrl;
+      if ($("af-clean-download")) $("af-clean-download").href = afCleanUrl;
+      if ($("af-clean-canvas")) drawWaveform($("af-clean-canvas"), clearOut.pcm);
+      if ($("af-noisy-canvas")) drawWaveform($("af-noisy-canvas"), afAudio.noisy);
+      if ($("af-noisy-audio") && !$("af-noisy-audio").src) setAfClip(afAudio.noisy, afAudio.clean, "Test clip");
+      if ($("af-kpis")) {
+        $("af-kpis").replaceChildren(
+          makeStatCard(`${clearOut.outputRmsDb.toFixed(1)} dB`, "keep", `Output RMS (${clearOut.stats?.rmsDeltaDb >= 0 ? "+" : ""}${clearOut.stats?.rmsDeltaDb ?? 0} dB vs input)`),
+          makeStatCard(siSdr !== null ? `${siSdr.toFixed(2)} dB` : `${Number(lastPulseAnalysis.snr_db).toFixed(1)} dB`, "keep", siSdr !== null ? "Clear SI-SDR vs clean ref" : "Pulse estimated SNR"),
+          makeStatCard(String(lastPulseAnalysis.accentLabel), "", `${lastPulseAnalysis.segments.length} speech segment(s)`),
+          makeStatCard(`${lastDiar.numSpeakers} speaker(s)`, "", `Echo ${echoDim}-d (${dt} ms total)`),
+        );
+      }
+      renderPulseTimelineDom($("af-pulse-timeline"), lastPulseAnalysis);
+      renderEchoDiarizationDom($("af-echo-results"), lastDiar, null);
+      if ($("af-results")) $("af-results").hidden = false;
+      $("af-status").className = "status-line ready";
+      $("af-status").textContent = `Clear + Pulse + Echo completed locally in ${dt} ms.`;
+      refreshCache();
+    });
+  });
+  $("af-verify-btn")?.addEventListener("click", () => {
+    const clipA = lastCleanPcm || afAudio.noisy, clipB = afCompAudio || afAudio.noisy;
+    withProgress($("af-verify-btn"), $("af-status"), $("af-progress-wrap"), $("af-progress-fill"), 10, 10, async (onP) => {
+      const echoDim = Number($("af-echo-dim")?.value || 192);
+      await echoEng.ensureLoaded(onP);
+      const ver = await echoEng.verify(clipA, clipB, echoDim);
+      renderEchoDiarizationDom($("af-echo-results"), lastDiar, ver);
+      if ($("af-results")) $("af-results").hidden = false;
+      $("af-status").className = "status-line ready";
+      $("af-status").textContent = `Echo verify (${echoDim}-d): cosine=${ver.cosineSimilarity.toFixed(4)} (${ver.sameSpeaker ? "SAME SPEAKER" : "DIFFERENT SPEAKERS"}).`;
+      refreshCache();
+    });
+  });
+
+  bindSegmented("[data-embed-preset]", (b) => { if ($("ss-embed-query")) $("ss-embed-query").value = b.dataset.embedPreset || ""; });
+  bindSegmented("[data-guard-sample]", (b) => { if ($("ss-guard-input")) $("ss-guard-input").value = b.dataset.guardSample || ""; });
+  $("ss-embed-run-btn")?.addEventListener("click", () => {
+    const query = ($("ss-embed-query")?.value || "").trim(), docs = ($("ss-embed-corpus")?.value || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    if (!query || !docs.length) return;
+    withProgress($("ss-embed-run-btn"), $("ss-embed-status"), $("ss-embed-progress-wrap"), $("ss-embed-progress-fill"), 8, 8, async (onP) => {
+      const t0 = performance.now(), dim = Number($("ss-embed-dim")?.value || 384), binary = $("ss-embed-quant")?.value === "binary";
+      await embedEng.ensureLoaded(onP);
+      const ranked = await embedEng.search(query, docs, { dim, binary, topK: docs.length });
+      const elapsedMs = performance.now() - t0;
+      renderEmbedResultsDom($("ss-embed-results"), query, ranked, { dim, binary, elapsedMs });
+      $("ss-embed-status").className = "status-line ready";
+      $("ss-embed-status").textContent = `Ranked ${docs.length} docs locally (${dim}-d ${binary ? "1-bit" : "FP32"}) in ${Math.round(elapsedMs)} ms.`;
+      refreshCache();
+    });
+  });
+  $("ss-guard-run-btn")?.addEventListener("click", () => {
+    const text = ($("ss-guard-input")?.value || "").trim(); if (!text) return;
+    withProgress($("ss-guard-run-btn"), $("ss-guard-status"), $("ss-guard-progress-wrap"), $("ss-guard-progress-fill"), 8, 8, async (onP) => {
+      const t0 = performance.now(); await guardEng.ensureLoaded(onP);
+      const res = await guardEng.scan(text), elapsedMs = Math.round(performance.now() - t0);
+      renderGuardReportDom($("ss-guard-results"), res);
+      $("ss-guard-status").className = "status-line ready";
+      $("ss-guard-status").textContent = `Guard v2.0 scanned locally in ${elapsedMs} ms (${res.piiCount} PII span(s), ${res.safe ? "safe" : res.safetyLabel}).`;
+      refreshCache();
+    });
+  });
+
+  let tmAudioPcm = synthesizeNoisyTestClip(15, 2.0, 16000).clean;
+  if ($("tm-vision-canvas")) renderTextStripToCanvas($("tm-vision-canvas"), $("tm-vision-text")?.value || "ঢাকা থেকে চট্টগ্রাম ট্রেন");
+  $("tm-render-canvas-btn")?.addEventListener("click", () => renderTextStripToCanvas($("tm-vision-canvas"), $("tm-vision-text")?.value || "বাংলা"));
+  $("tm-vision-file")?.addEventListener("change", async () => {
+    const f = $("tm-vision-file").files?.[0], cvs = $("tm-vision-canvas"); if (!f || !cvs) return;
+    try {
+      const bmp = await createImageBitmap(f), ctx = cvs.getContext("2d");
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, cvs.width, cvs.height); ctx.drawImage(bmp, 0, 0, cvs.width, cvs.height);
+    } catch (err) { reportDiagnostic("tm-vision-img", err); }
+  });
+  $("tm-audio-file")?.addEventListener("change", async () => {
+    const f = $("tm-audio-file").files?.[0]; if (!f) return;
+    try { tmAudioPcm = (await decodeAudioFile16k(f)).pcm; if ($("tm-audio-label")) $("tm-audio-label").textContent = `Audio source: ${f.name} (${(tmAudioPcm.length / 16000).toFixed(2)}s @ 16 kHz)`; }
+    catch (err) { reportDiagnostic("tm-audio-file", err); }
+  });
+  $("tm-audio-sample-btn")?.addEventListener("click", async () => {
+    try {
+      const resp = await fetch(`./assets/samples/${ALL_SAMPLES[2][0]}`);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const c = new (window.AudioContext || window.webkitAudioContext)(), dec = await c.decodeAudioData(await resp.arrayBuffer());
+      const pcm = dec.getChannelData(0), sr = dec.sampleRate; c.close().catch((e) => reportDiagnostic("tm-sample-close", e));
+      tmAudioPcm = sr === 16000 ? Float32Array.from(pcm) : resampleFir(pcm, sr, 16000);
+      if ($("tm-audio-label")) $("tm-audio-label").textContent = `Audio source: Voice v2.0 BD Female (${(tmAudioPcm.length / 16000).toFixed(2)}s @ 16 kHz)`;
+    } catch (err) {
+      reportDiagnostic("tm-sample-fetch", err);
+      tmAudioPcm = synthesizeNoisyTestClip(15, 2.0, 16000).clean;
+      if ($("tm-audio-label")) $("tm-audio-label").textContent = "Audio source: local synthetic Bangla speech-band probe";
+    }
+  });
+  $("tm-run-btn")?.addEventListener("click", () => {
+    const textQuery = ($("tm-text-input")?.value || "").trim(), corpusLines = ($("tm-text-corpus")?.value || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    if (!textQuery || !corpusLines.length) return;
+    withProgress($("tm-run-btn"), $("tm-status"), $("tm-progress-wrap"), $("tm-progress-fill"), 6, 6, async (onP) => {
+      const t0 = performance.now(), dim = Number($("tm-dim")?.value || 384);
+      await bridgeEng.ensureLoaded(onP);
+      const vTxt = await bridgeEng.encodeText(textQuery, dim);
+      const vAud = await bridgeEng.encodeAudio(tmAudioPcm, dim);
+      const vVis = await bridgeEng.encodeImageGrayscale(canvasToBridgeGrayscale($("tm-vision-canvas"), 48, 256), dim);
+      const corpusVecs = await bridgeEng.encodeText(corpusLines, dim);
+      const embs = [vTxt, vAud, vVis], labels = ["Text", "Audio", "Vision"];
+      const simMatrix = embs.map((ea) => embs.map((eb) => bridgeEng.cosineSimilarity(ea, eb)));
+      const ranked = bridgeEng.crossModalSearch(vAud, corpusVecs, { topK: corpusLines.length }).map((r) => ({ ...r, text: corpusLines[r.index] }));
+      renderTriModalResultsDom($("tm-matrix"), $("tm-search-results"), labels, simMatrix, ranked, dim);
+      $("tm-status").className = "status-line ready";
+      $("tm-status").textContent = `Bridge v1.0 (${dim}-d) encoded Text, Audio & Vision in ${Math.round(performance.now() - t0)} ms.`;
+      refreshCache();
+    });
+  });
+
   async function refreshCache() {
     const el = $("cache-summary"), b = $("cache-clear-btn"), st = await inspectModelCache();
     if (!st.supported) { el.textContent = "Browser Cache API unavailable in this context (private window). Models run in memory."; b.hidden = true; return; }

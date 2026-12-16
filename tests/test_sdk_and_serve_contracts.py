@@ -81,7 +81,7 @@ class TestShobdoServeContracts(unittest.TestCase):
         self.assertTrue((serve.DEFAULT_HOST, serve.MAX_REQUEST_BYTES, inspect.signature(serve.create_server).parameters["host"].default) == ("127.0.0.1", 25 * 1024 * 1024, "127.0.0.1") and callable(serve.create_asgi_app))
         with server_ctx(serve.ShobdoBackend()) as (_srv, base):
             with urllib.request.urlopen(f"{base}/health", timeout=5) as r:
-                self.assertEqual((r.status, r.headers.get("X-Shobdo-Version"), json.loads(r.read())), (200, "1.0.0", {"status": "ok", "version": "1.0.0", "schema_version": "2"}))
+                self.assertEqual((r.status, r.headers.get("X-Shobdo-Version"), json.loads(r.read())), (200, "2.0.0", {"status": "ok", "version": "2.0.0", "schema_version": "2"}))
             with urllib.request.urlopen(f"{base}/v1/models", timeout=5) as r:
                 models = json.loads(r.read())["data"]; self.assertTrue(r.status == 200 and len(models) == 4 and all(m["ready"] is False for m in models))
             for m in ("GET", "POST"): self._expect_http_error(urllib.request.Request(f"{base}/v1/nonexistent", data=b"{}" if m == "POST" else None, method=m), 404)
@@ -204,7 +204,7 @@ class TestShobdoCliContracts(unittest.TestCase):
         with contextlib.redirect_stdout(b2): main(["phonology", "বাংলা"])
         self.assertIn("b", b2.getvalue())
         with contextlib.redirect_stdout(b3): main(["models", "--json"])
-        listing = json.loads(b3.getvalue()); self.assertEqual(set(listing.keys()), {"voice", "sense", "ear", "read"})
+        listing = json.loads(b3.getvalue()); self.assertEqual(set(listing.keys()), {"voice", "sense", "ear", "read", "pulse", "embed", "guard", "clear", "echo", "bridge"})
         for fam, mod in (("voice", "v2-lite-int8"), ("voice", "v2-pro-int8"), ("sense", "v2-pure-int8"), ("ear", "fc22-int8"), ("read", "default")):
             self.assertIn(mod, listing[fam])
 

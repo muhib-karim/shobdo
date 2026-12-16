@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/Max_Shard-26.97_MB_(%3C30_MB_Gate)-1D4ED8?style=flat-square" alt="Max Shard 26.97 MB" />
   <img src="https://img.shields.io/badge/Universal_Ops-0_ConvInteger_%7C_0_MatMulNBits_%7C_0_SGM-0E6B50?style=flat-square" alt="0 ConvInteger 0 MatMulNBits 0 SGM" />
   <img src="https://img.shields.io/badge/INT8_vs_FP32_Perm-p_%3D_0.8203_(-0.053_pp)-9A5B13?style=flat-square" alt="INT8 vs FP32 Perm p = 0.8203" />
-  <img src="https://img.shields.io/badge/Red--Team_Audit-119%2F119_Live_%7C_0_Advisories-0E6B50?style=flat-square" alt="Red-Team 119/119 Live 0 Advisories" />
+  <img src="https://img.shields.io/badge/Red--Team_Audit-145%2F145_Live_%7C_0_Advisories-0E6B50?style=flat-square" alt="Red-Team 145/145 Live 0 Advisories" />
 </p>
 
 **Shobdo Model Zoo** is the authoritative cryptographic artifact specification, quantization fidelity audit, CPU thread-scaling profile, and deployment budget guide for **Shobdo `v1.0.0`** (four clean-room **Apache-2.0** Bangla Edge-AI engines: **Voice v2.1 TTS**, **Sense v2.3 10-Mode NLP**, **Ear FC22 v1.4 Streaming ASR** + optional `KN3-LM v2`, and **Read v2.3 Bangla OCR**, plus optional **Shobdo Pulse v1.0** `256.59 KB` streaming VAD, **Shobdo Embed v1.0** `10.81 MB` MRL/binary retriever, and **Shobdo Guard v1.0** `2.05 MB` Bangla/Banglish safety & PII firewall). All shipped frontiers are backed by our **`33`-experiment** fixed-budget AutoResearch ledger ([`autoresearch/results.tsv`](../autoresearch/results.tsv) / [`docs/AUTORESEARCH_LOG.md`](AUTORESEARCH_LOG.md): `19 KEEP`, `12 DISCARD`, `2 BASELINE`, `0 CRASH`), capturing **Voice v2.1 (`EXP-VOICE-006`)**, **Sense v2.3 (`EXP-SENSE-008`)**, **Ear FC22 v1.4 (`EXP-EAR-008` + `EXP-EAR-011`)**, **Read v2.3 (`EXP-READ-006`)**, **Pulse v1.0 (`EXP-VAD-001`)**, **Embed v1.0 (`EXP-EMBED-001`)**, and **Guard v1.0 (`EXP-GUARD-001`)** inside the strict `< 30 MB` universal ONNX shard cap.
@@ -152,9 +152,9 @@ aeba22372f33d0922405f78d3d5cecd6fc6a7b2c2ffc06f9d8452dcc65165530  shobdo-embed-m
 23f78129179f1ca470554ebf1061cb21e6242e9291a476b07aacff5fbdc769cf  shobdo-guard-v1-int8.onnx
 ade1db43dfafa15c613db16c500adbfce10be0221d55619f390c6c67b618e3f5  shobdo-guard-meta.json
 
-# --- Optional Modality #8: Shobdo Clear v1.0 (<2.5 MB INT8 Speech Enhancement, EXP-CLEAR-001b KEEP) ---
-6a0cec084e81bfbf2a93bc4b1dd4f18bd0324e5718a40bc8962493d28fb80268  shobdo-clear-v1-int8.onnx
-36932ba9e5d89b191067e46f66903a5e7dc55106ebb8d2a8e0008a348831ffc3  shobdo-clear-meta.json
+# --- Optional Modality #8: Shobdo Clear v2.0 (<2.5 MB INT8 Speech Enhancement, EXP-CLEAR-002 KEEP) ---
+47e012c65554c67591a76f387c819dc3a009c13cede464f96ed68d6152948f49  shobdo-clear-v1-int8.onnx
+027b997fa2be8719936232dfa7d3d82e4d81f2d8761153e0858779bfb0539c1c  shobdo-clear-meta.json
 
 # --- Optional Modality #9: Shobdo Echo v1.0 (<6.5 MB INT8 Speaker ID & Diarization, EXP-ECHO-002e KEEP) ---
 02419627154f5b4f6e6c5495a8f7c0313a0d5a463a7ffdf2f60a7d7d95a73f95  shobdo-echo-v1-int8.onnx
@@ -194,14 +194,14 @@ Auto-discovered via `GuardONNX("web/models")` for Bangla/Banglish/English multi-
 | `shobdo-guard-v1-int8.onnx` | `6,213,368` | **`6.21 MB`** (`6,067.74 KB`) | `852` (`26`+`39` / `0`) | Parity `2.38e-05`, `10.69 ms`/sample 1T CPU, Safety Macro-F1 **`1.0000`**, Injection AUROC **`1.0000`**, PII Span F1 **`1.0000`** (Precision `1.0000`, Recall `1.0000`), Intent Acc **`0.8533`**, Benign FPR **`0.0000`** | `23f78129179f1ca470554ebf1061cb21e6242e9291a476b07aacff5fbdc769cf` |
 | `shobdo-guard-meta.json` | `2,281` | `2.23 KB` | JSON | `3,907,099` params, `6` safety classes, `6` commercial intents, `15` BIO PII tags | `ade1db43dfafa15c613db16c500adbfce10be0221d55619f390c6c67b618e3f5` |
 
-### 1.5e Optional Modality #8: Shobdo Clear v1.0 (`EXP-CLEAR-001b KEEP`, `1.39 MB` INT8)
+### 1.5e Optional Modality #8: Shobdo Clear v2.0 (`EXP-CLEAR-002 KEEP`, `1.39 MB` INT8)
 
-Auto-discovered via `ClearONNX("web/models")` for causal ERB+CRM streaming speech enhancement ahead of Ear/Echo (`results/telemetry/clear_v1.json`, `0` leakage across `10,656` clean-room training clips and `80` held-out test clips, `9/9` gates passing):
+Auto-discovered via `ClearONNX("web/models")` for causal ERB+CRM streaming speech enhancement ahead of Ear/Echo (`results/telemetry/clear_v1.json`, `0` leakage after scrubbing `88` exact + `81` near-duplicate overlaps, `9,899` steps with Perceptual 80-bin HTK Log-Mel L1 `weight=0.25`, `80` held-out test clips/SNR, `9/9` gates passing):
 
 | File | Bytes | Size | `ConvInteger` / `MatMulNBits` | Runtime & Quality (`results/telemetry/clear_v1.json`) | Full SHA-256 Digest |
 | :--- | ---: | ---: | :---: | :--- | :--- |
-| `shobdo-clear-v1-int8.onnx` | `1,386,539` | **`1.39 MB`** (`1,354.04 KB`) | `0` / `0` | Parity `5.96e-07`, `0.0817` 1T CPU RTF (**`12.2x` RT**), mean SI-SDR gain **`+8.08 dB`**, `0 dB` **`+9.74 dB`** / **`-10.68 pp`** Ear CER (`87.87% -> 77.19%`), `-5 dB` `+10.34 dB` / `-6.97 pp` | `6a0cec084e81bfbf2a93bc4b1dd4f18bd0324e5718a40bc8962493d28fb80268` |
-| `shobdo-clear-meta.json` | `1,226` | `1.20 KB` | JSON | `728,291` params, causal ERB+CRM front-end (`16 kHz`) | `36932ba9e5d89b191067e46f66903a5e7dc55106ebb8d2a8e0008a348831ffc3` |
+| `shobdo-clear-v1-int8.onnx` | `1,386,526` | **`1.39 MB`** (`1,354.03 KB`) | `0` / `0` | Parity `3.58e-07`, `0.0753` 1T CPU RTF (**`13.3x` RT**), mean SI-SDR gain **`+7.89 dB`**, `0 dB` `+9.55 dB` / **`-16.86 pp`** Ear CER (`87.91% -> 71.05%`), `-5 dB` `+10.05 dB` / `-10.27 pp`, `+5 dB` `+8.52 dB` / `-12.02 pp` | `47e012c65554c67591a76f387c819dc3a009c13cede464f96ed68d6152948f49` |
+| `shobdo-clear-meta.json` | `1,229` | `1.20 KB` | JSON | `728,291` params, causal ERB+CRM front-end (`16 kHz`) | `027b997fa2be8719936232dfa7d3d82e4d81f2d8761153e0858779bfb0539c1c` |
 
 ### 1.5f Optional Modality #9: Shobdo Echo v1.0 (`EXP-ECHO-002e KEEP`, `2.70 MB` INT8)
 
@@ -313,7 +313,7 @@ Ship only the shards your target application needs. All bundle sizes below are c
 | **Full-Duplex VAD Gate (Pulse v1.0 Optional)** | `shobdo-pulse-v1-int8.onnx` (`1`) | `262,750` | **`0.26 MB`** (`256.59 KB`) | `2,618 B` | **`0.5286 ms`/20ms frame (`37.8x` RT)**, **`0.9542` AUROC** (`0.9769` @ 10 dB / `0.8953` @ -5 dB), `0` `ConvInteger` |
 | **Multilingual Embeddings (Embed v1.0 Optional)** | `shobdo-embed-v1-int8.onnx` (`1`) | `10,810,489` | **`10.81 MB`** | `1,341 B` | **`0.7971` MRR@10** (`64-d`: `0.7973`, 1-bit Binary: `0.7825`), Banglish **`0.9615` MRR@10** vs `e5-small` `0.7349`, `0` `ConvInteger` |
 | **Safety & PII Guardrail (Guard v2.0 Optional)** | `shobdo-guard-v1-int8.onnx` (`1`) | `6,213,368` | **`6.21 MB`** | `2,281 B` | **`1.0000` Safety Macro-F1**, **`1.0000` Injection AUROC**, **`1.0000` PII F1**, **`0.8533` Intent Acc**, `0.0000` Benign FPR, `10.69 ms`/sample 1T |
-| **Speech Enhancement (Clear v1.0 Optional)** | `shobdo-clear-v1-int8.onnx` (`1`) | `1,386,539` | **`1.39 MB`** (`1,354.04 KB`) | `1,226 B` | **`+8.08 dB` mean SI-SDR**, `0 dB` `+9.74 dB` / **`-10.68 pp` Ear CER**, `0.0817` 1T RTF (`12.2x` RT), `0` `ConvInteger` |
+| **Speech Enhancement (Clear v2.0 Optional)** | `shobdo-clear-v1-int8.onnx` (`1`) | `1,386,526` | **`1.39 MB`** (`1,354.03 KB`) | `1,229 B` | **`+7.89 dB` mean SI-SDR**, `0 dB` `+9.55 dB` / **`-16.86 pp` Ear CER**, `0.0753` 1T RTF (`13.3x` RT), `0` `ConvInteger` |
 | **Speaker ID & Diarization (Echo v1.0 Optional)** | `shobdo-echo-v1-int8.onnx` (`1`) | `2,701,604` | **`2.70 MB`** (`2,638.29 KB`) | `1,084 B` | **`1.04%` EER** (`64-d`: `0.78%`), **`0.9991` AUROC**, **`14.09%` 2-spk DER**, minDCF `0.0417`, `0` `ConvInteger` |
 | **Tri-Modal Alignment (Bridge v1.0 Optional)** | `shobdo-bridge-{audio,vision,text}-v1-int8.onnx` (`3`) | `6,282,031` | **`6.28 MB`** (`1.80 + 1.81 + 2.66`) | `2,299 B` | **`0.2213` A->I**, **`0.6221` A->T**, **`0.9059` T->I MRR@10**, `0.4803` mean CKA, `0` `ConvInteger` |
 
@@ -349,7 +349,7 @@ shobdo models
 shobdo models --fetch voice:v2-lite-int8
 
 # 4. Run 10-Category Adversarial Bangla Red-Team Suite
-#    Live ONNX audit: 119/119 passed, 10/10 categories, 0 advisories (results/telemetry/redteam_audit_v1.json)
+#    Live ONNX audit: 145/145 passed, 14/14 categories, 0 advisories (results/telemetry/redteam_audit_v1.json)
 #    Pure-Python audit: 107/107 passed, 10/10 categories, 0 advisories (zero heavy deps, <1 s)
 python3 -m eval.redteam_suite
 python3 -c "import json; from eval.redteam_suite import run_pure_python_redteam_audit; print(json.dumps(run_pure_python_redteam_audit('.'), indent=2))"
@@ -408,7 +408,7 @@ python3 scripts/export_hf_release_pack.py --out-dir dist/hf-shobdo-v1
 | Document | Scope |
 | :--- | :--- |
 | **[Hugging Face Hub Model Card](HF_MODEL_HUB_CARD.md)** | Deterministic YAML frontmatter (`model-index`, clean-room SPDX datasets), quickstarts & SHA-256 table |
-| **[AutoResearch Experiment Log](AUTORESEARCH_LOG.md)** | Complete 45-experiment (`24 KEEP` / `19 DISCARD` / `2 BASELINE`) fixed-budget ledger (`10/10` live ONNX modalities, `Ear v1.4 + KN3-LM v2`, `Read v2.3`, `Voice v2.1`, `Sense v2.3`, `Pulse v1.0`, `Embed v1.0`, `Guard v2.0`, `Clear v1.0`, `Echo v1.0`, `Bridge v1.0`) |
+| **[AutoResearch Experiment Log](AUTORESEARCH_LOG.md)** | Complete 48-experiment (`25 KEEP` / `21 DISCARD` / `2 BASELINE`) fixed-budget ledger (`10/10` live ONNX modalities, `Ear v1.4 + KN3-LM v2`, `Read v2.3`, `Voice v2.1`, `Sense v2.3`, `Pulse v1.0`, `Embed v1.0`, `Guard v2.0`, `Clear v2.0`, `Echo v1.0`, `Bridge v1.0`) |
 | **[Model Card: Shobdo Voice v2.0](MODEL_CARD_VOICE.md)** | 4-voice `bn-IN`/`bn-BD` Safe-INT8 TTS (`9.13 / 9.95 MB`), `5.00%` PER, DSP Polish & lesion sweep |
 | **[Model Card: Shobdo Sense v2.0](MODEL_CARD_SENSE.md)** | 10-mode `6x4` looped Pure-INT8 NLP (`48.13 MB`), `86.00%` 5-region ID & Rambler zero-shot WER |
 | **[Model Card: Shobdo Ear FC22 v1.4](MODEL_CARD_EAR.md)** | `320 ms` causal FastConformer ASR (`EXP-EAR-008` + `EXP-EAR-011`, `23.31 MB` + `1.29 MB` `KN3-LM v2`), `6.38%` SUBAK / `6.19%` IndicTTS / `30.63%` FLEURS CER (`7.71%` / `7.76%` / `30.18%` Beam-8) |

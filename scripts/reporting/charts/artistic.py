@@ -68,45 +68,125 @@ def render_hero_banner_svg(ctx: dict[str, Any]) -> str:
     v2, reeval, s2, e1, r1 = ctx["voice_v2"], ctx["voice_v2_reeval"], ctx["sense_v2"], ctx["ear_v1"], ctx["read_v1"]
     bn_reeval = reeval.get("bangla_asr_untruncated") or {}
     v_pro_per, v_lite_per, v_hum_per = _f(((bn_reeval.get("pro_a_safe_int8") or {}).get("overall") or {}).get("per_pct"), 5.00), _f(((bn_reeval.get("lite_v2_safe_int8") or {}).get("overall") or {}).get("per_pct"), 6.02), _f(((bn_reeval.get("human_studio_ref") or {}).get("overall") or {}).get("per_pct"), 10.54)
-    v_lite_mb, v_pro_mb, v_lite_rtf = _f(((v2.get("lite_v2") or {}).get("eval") or {}).get("onnx_safe_int8_mb"), 9.13), _f(((v2.get("pro_a_sf_plus") or {}).get("eval") or {}).get("onnx_safe_int8_mb"), 9.95), _f((reeval.get("cpu_1t_rtf") or {}).get("lite_v2_safe_int8") or ((v2.get("lite_v2") or {}).get("eval") or {}).get("cpu_1t_rtf"), 42.01)
-    s_exp = s2.get("onnx_export") or {}
-    s_tot_mb, s_enc_mb, s_dec_mb = _f(s_exp.get("total_mb") or (s2.get("export_pure_int8") or {}).get("total_mb"), 48.13), _f(s_exp.get("encoder_mb") or (s2.get("export_pure_int8") or {}).get("enc_mb"), 21.16), _f(s_exp.get("decoder_mb") or (s2.get("export_pure_int8") or {}).get("dec_mb"), 26.97)
-    s_toks, s_reg_acc, s_punct_cer, s_fix_cer = _f(s_exp.get("cpu_1t_tokens_per_sec"), 90.2), _f(((s2.get("benchmarks") or {}).get("vashantor_dialect_bn") or {}).get("region_acc_pct"), 86.00), _f(((s2.get("new_modes_v2_benchmarks") or {}).get("<punct>") or {}).get("cer_pct"), 2.32), _f(((s2.get("benchmarks") or {}).get("asr_fix") or {}).get("cer_pct"), 5.52)
-    ear_rev, e_mb, e_ms, e_cache, e_rtf = str(e1.get("revision") or "v1.3"), _f((e1.get("onnx_export") or {}).get("size_mb"), 23.31), _f(e1.get("cpu_1t_chunk_320ms_latency_ms"), 8.44), _f(e1.get("cache_ram_mb"), 1.01), _f(e1.get("cpu_1t_rtf"), 0.0267)
+    v_lite_mb, v_pro_mb, v_lite_rtf = _f(((v2.get("lite_v2") or {}).get("eval") or {}).get("onnx_safe_int8_mb"), 8.82), _f(((v2.get("pro_a_sf_plus") or {}).get("eval") or {}).get("onnx_safe_int8_mb"), 9.48), _f((reeval.get("cpu_1t_rtf") or {}).get("lite_v2_safe_int8") or ((v2.get("lite_v2") or {}).get("eval") or {}).get("cpu_1t_rtf"), 42.01)
+    v_rev = "v2.1" if str(v2.get("experiment_id") or "") == "EXP-VOICE-006" else "v2.0"
+    s_exp, s_rev = s2.get("onnx_export") or {}, f"v{str(s2.get('version') or '2.3')}"
+    s_tot_mb, s_enc_mb, s_dec_mb = _f(s_exp.get("total_mb") or (s2.get("export_pure_int8") or {}).get("total_mb"), 48.15), _f(s_exp.get("encoder_mb") or (s2.get("export_pure_int8") or {}).get("enc_mb"), 21.18), _f(s_exp.get("decoder_mb") or (s2.get("export_pure_int8") or {}).get("dec_mb"), 26.97)
+    s_toks, s_reg_acc, s_punct_cer, s_fix_cer = _f(s_exp.get("cpu_1t_tokens_per_sec"), 92.4), _f(((s2.get("benchmarks") or {}).get("vashantor_dialect_bn") or {}).get("region_acc_pct"), 86.10), _f(((s2.get("new_modes_v2_benchmarks") or {}).get("<punct>") or {}).get("cer_pct"), 2.06), _f(((s2.get("benchmarks") or {}).get("asr_fix") or {}).get("cer_pct"), 5.44)
+    ear_rev, e_mb, e_ms, e_cache, e_rtf = str(e1.get("revision") or "v1.4"), _f((e1.get("onnx_export") or {}).get("size_mb"), 23.31), _f(e1.get("cpu_1t_chunk_320ms_latency_ms"), 8.66), _f(e1.get("cache_ram_mb"), 1.01), _f(e1.get("cpu_1t_rtf"), 0.0274)
     e_b8 = e1.get("benchmarks_streaming_int8_beam8") or e1.get("benchmarks_streaming_int8") or {}
-    e_in_cer, e_bd_cer = _f((e_b8.get("indictts_in_test") or {}).get("cer_pct") or (e_b8.get("indictts_in_test") or {}).get("beam8_cer_pct"), 12.44), _f((e_b8.get("subakko_bd_test") or {}).get("cer_pct") or (e_b8.get("subakko_bd_test") or {}).get("beam8_cer_pct"), 16.59)
-    read_rev, r_int8, r_mb, r_pg_ms = str(r1.get("revision") or "v2.1"), r1.get("benchmarks_int8") or {}, _f((r1.get("onnx_export") or {}).get("total_mb"), 6.19), _f(r1.get("cpu_1t_page_10lines_total_ms"), 164.41)
-    r_print_cer, r_ui_cer, r_hand_cer = _f((r_int8.get("printed_multifont") or {}).get("cer_pct"), 2.14), _f((r_int8.get("ui_screenshots") or {}).get("cer_pct"), 1.70), _f((r_int8.get("bn_htrd_handwritten") or {}).get("cer_pct"), 19.27)
-    r_hand_gain = r_hand_cer - _f(((r1.get("tesseract_ben_baseline") or {}).get("bn_htrd_handwritten") or {}).get("cer_pct"), 73.15)
+    e_in_cer, e_bd_cer = _f((e_b8.get("indictts_in_test") or {}).get("cer_pct") or (e_b8.get("indictts_in_test") or {}).get("beam8_cer_pct"), 7.76), _f((e_b8.get("subakko_bd_test") or {}).get("cer_pct") or (e_b8.get("subakko_bd_test") or {}).get("beam8_cer_pct"), 7.71)
+    read_rev, r_int8, r_mb, r_pg_ms = str(r1.get("revision") or "v2.3"), r1.get("benchmarks_int8") or {}, _f((r1.get("onnx_export") or {}).get("total_mb"), 7.01), _f(r1.get("cpu_1t_page_10lines_total_ms"), 162.77)
+    r_print_cer, r_ui_cer, r_hand_cer = _f((r_int8.get("printed_multifont") or {}).get("cer_pct"), 1.81), _f((r_int8.get("ui_screenshots") or {}).get("cer_pct"), 1.58), _f((r_int8.get("bn_htrd_handwritten") or {}).get("cer_pct"), 6.86)
+    r_hand_gain = r_hand_cer - _f(((r1.get("tesseract_ben_baseline") or {}).get("bn_htrd_handwritten") or {}).get("cer_pct"), 60.48)
 
-    defs_extra = [_grad_lin("bnTitleGrad", [("0%", "#FB7185", None), ("52%", "#EF4444", None), ("100%", "#F59E0B", None)], y2="100%"), _grad_lin("waveFade", [("0%", "#FFFFFF", 0.12), ("35%", "#FFFFFF", 0.24), ("72%", "#FFFFFF", 0.88), ("100%", "#FFFFFF", 0.35)]), '    <mask id="waveMask"><rect x="0" y="0" width="1200" height="240" fill="url(#waveFade)"/></mask>']
-    lines = _canvas_open(1200, 380, "Shobdo v2.0: Clean-Room Apache-2.0 10-Modality Bangla Edge-AI Foundation Hero Banner", orbs=[(170, 95, 210, "url(#orbCrimson)"), (620, 310, 230, "url(#orbEmerald)"), (960, 90, 210, "url(#orbAmber)"), (1090, 280, 210, "url(#orbSapphire)")], defs_extra=defs_extra)
+    p1, em1, g1, cl1, ec1, br1 = (ctx.get(k) or {} for k in ("pulse_v1", "embed_v1", "guard_v1", "clear_v1", "echo_v1", "bridge_v1"))
+    p_mb, p_auroc, p_auroc10 = _f((p1.get("onnx_export") or {}).get("size_mb"), 0.26), _f((p1.get("heldout_overall") or {}).get("auroc"), 0.9542), _f(((p1.get("heldout_snr_metrics") or {}).get("snr_10db") or {}).get("auroc"), 0.9769)
+    p_ms, p_rtf, p_ram_kb = _f(p1.get("cpu_1t_ms_per_frame"), 0.5286), _f(p1.get("cpu_1t_rtf"), 0.026428), _f(p1.get("cache_ram_bytes"), 2816) / 1024.0
+    p_rt = 1.0 / max(1e-6, p_rtf)
+    em_mb = _f((em1.get("onnx_export") or {}).get("size_mb"), 10.81)
+    em_ov = em1.get("heldout_overall") or {}
+    em_mrr, em_64, em_bin = _f((em_ov.get("384d") or {}).get("mrr_at_10"), 0.7971), _f((em_ov.get("64d") or {}).get("mrr_at_10"), 0.7973), _f((em_ov.get("binary_384b") or {}).get("mrr_at_10"), 0.7825)
+    em_bn, em_r10 = _f((((em1.get("heldout_tracks") or {}).get("banglish_to_bangla") or {}).get("384d") or {}).get("mrr_at_10"), 0.9615), _f((em_ov.get("384d") or {}).get("recall_at_10"), 0.9233) * 100.0
+    g_mb, g_m, g_adv = _f((g1.get("onnx_export") or {}).get("size_mb"), 6.21), g1.get("metrics") or {}, g1.get("adversarial_stress_metrics") or {}
+    g_pii, g_inj, g_int, g_ms = _f(g_m.get("pii_span_f1"), 1.0), _f(g_m.get("prompt_injection_auroc"), 1.0), _f(g_m.get("intent_accuracy"), 0.853333) * 100.0, _f(g_m.get("cpu_1t_ms_per_sample"), 10.6883)
+    g_adv_txt = f"{int(g_adv.get('blocked', 240))}/{int(g_adv.get('n', 240))}"
+    cl_mb, cl_m = _f((cl1.get("onnx_export") or {}).get("size_mb"), 1.39), cl1.get("metrics") or {}
+    cl_sdr, cl_cut, cl_rt = _f(cl_m.get("mean_si_sdr_gain_db"), 7.89), _f(cl_m.get("ear_0db_cer_reduction_pp"), 16.86), _f(cl_m.get("cpu_1t_speedup_x"), 13.3)
+    ec_mb, ec_m = _f((ec1.get("onnx_export") or {}).get("size_mb"), 2.70), ec1.get("metrics") or {}
+    ec_eer, ec_64, ec_auc, ec_der = _f(ec_m.get("eer_pct"), 1.04), _f(ec_m.get("eer_64d_pct"), 0.78), _f(ec_m.get("auroc"), 0.9991), _f(ec_m.get("two_speaker_der_pct"), 14.09)
+    br_mb, br_ret, br_pl = _f((br1.get("onnx_export") or {}).get("total_mb"), 6.28), br1.get("retrieval") or {}, br1.get("platonic_alignment") or {}
+    br_t2i, br_a2t, br_a2i, br_cka = _f((br_ret.get("text_to_image") or {}).get("mrr_at_10"), 0.9059), _f((br_ret.get("audio_to_text") or {}).get("mrr_at_10"), 0.6221), _f((br_ret.get("audio_to_image") or {}).get("mrr_at_10"), 0.2213), _f(br_pl.get("mean_cross_modal_cka"), 0.4803)
+
+    defs_extra = [_grad_lin("bnTitleGrad", [("0%", "#FB7185", None), ("52%", "#EF4444", None), ("100%", "#F59E0B", None)], y2="100%"), _grad_lin("waveFade", [("0%", "#FFFFFF", 0.10), ("35%", "#FFFFFF", 0.22), ("75%", "#FFFFFF", 0.85), ("100%", "#FFFFFF", 0.30)]), '    <mask id="waveMask"><rect x="0" y="0" width="1200" height="160" fill="url(#waveFade)"/></mask>']
+    lines = _canvas_open(1200, 380, "Shobdo v2.0: Sovereign 10-Modality Bangla Edge-AI OS Hero Banner", orbs=[(160, 85, 200, "url(#orbCrimson)"), (580, 300, 230, "url(#orbEmerald)"), (960, 85, 210, "url(#orbAmber)"), (1100, 290, 210, "url(#orbSapphire)")], defs_extra=defs_extra)
     lines.append('  <g mask="url(#waveMask)">')
-    for col, y_mid, amp, freq, phase, h2_a, h2_f, sw in ((THEME["voice"], 108.0, 24.0, 2.3, 0.2, 9.5, 5.1, 2.1), (THEME["sense"], 122.0, 21.0, 2.8, 1.3, 8.5, 6.2, 1.9), (THEME["ear"], 136.0, 18.0, 3.2, 2.4, 7.5, 7.1, 1.8), (THEME["read"], 150.0, 16.0, 3.7, 3.6, 6.5, 8.3, 1.7)):
+    for col, y_mid, amp, freq, phase, h2_a, h2_f, sw in ((THEME["voice"], 66.0, 16.0, 2.3, 0.2, 6.5, 5.1, 1.9), (THEME["sense"], 78.0, 14.0, 2.8, 1.3, 6.0, 6.2, 1.7), (THEME["ear"], 90.0, 13.0, 3.2, 2.4, 5.5, 7.1, 1.6), (THEME["read"], 102.0, 12.0, 3.7, 3.6, 5.0, 8.3, 1.5)):
         d = _wave_path(12.0, 1188.0, y_mid, amp, freq, phase, h2_a, h2_f)
-        lines.extend([f'    <path d="{d}" fill="none" stroke="{col}" stroke-width="{sw * 3.4:.1f}" opacity="0.13" stroke-linecap="round"/>', f'    <path d="{d}" fill="none" stroke="{col}" stroke-width="{sw:.1f}" opacity="0.88" stroke-linecap="round"/>'])
+        lines.extend([f'    <path d="{d}" fill="none" stroke="{col}" stroke-width="{sw * 3.2:.1f}" opacity="0.12" stroke-linecap="round"/>', f'    <path d="{d}" fill="none" stroke="{col}" stroke-width="{sw:.1f}" opacity="0.82" stroke-linecap="round"/>'])
     lines.append("  </g>")
 
-    cnodes = [(860.0, 82.0, 4.6, THEME["voice"], "VOICE", -11.0), (944.0, 66.0, 4.6, THEME["sense"], "SENSE", -11.0), (1044.0, 66.0, 4.6, THEME["ear"], "EAR", -11.0), (1128.0, 82.0, 4.6, THEME["read"], "READ", -11.0), (826.0, 120.0, 4.2, THEME["cyan"], "PULSE", -11.0), (1156.0, 120.0, 4.2, THEME["violet"], "BRIDGE", -11.0), (866.0, 158.0, 4.2, THEME["sense_hi"], "EMBED", 15.0), (944.0, 166.0, 4.2, THEME["voice_hi"], "GUARD", 15.0), (1044.0, 166.0, 4.2, THEME["read_hi"], "CLEAR", 15.0), (1122.0, 158.0, 4.2, THEME["ear_hi"], "ECHO", 15.0), (994.0, 118.0, 6.2, THEME["ink"], "PLATONIC", 17.0)]
-    for a, b, col in ([(i, (i + 1) % 10, cnodes[i][3]) for i in range(10)] + [(i, 10, cnodes[i][3]) for i in range(10)]):
-        lines.append(_line(cnodes[a][0], cnodes[a][1], cnodes[b][0], cnodes[b][1], col, w=1.05, opacity=0.34 if b == 10 else 0.24))
-    for nx, ny, nr, col, lbl, dy in cnodes:
-        lines.extend([*_glow_dot(nx, ny, nr, col), _txt(nx, ny + dy, lbl, size=8.3 if lbl != "PLATONIC" else 8.5, fill=col, weight=700, anchor="middle", family=FONT_MONO, letter_spacing=0.9)])
-    for px_b, pw_b, lbl, fg, bg in ((846.0, 92.0, "APACHE-2.0", THEME["sense_hi"], THEME["sense"]), (946.0, 108.0, "0 CONVINTEGER", THEME["read_hi"], THEME["read"]), (1062.0, 94.0, "0 CLOUD", THEME["ear_hi"], THEME["ear"])):
-        lines.extend(_pill(px_b, 18.0, pw_b, 22.0, lbl, fg=fg, bg=bg, border=bg, size=9.5))
-    lines.extend([_txt(52.0, 44.0, "10-MODALITY BANGLA EDGE-AI FOUNDATION PLATFORM", size=10.5, fill=THEME["cyan"], weight=700, family=FONT_MONO, letter_spacing=2.1), _txt(52.0, 134.0, "শব্দ", size=80.0, fill="#020617", weight=700, family=FONT_BENGALI, opacity=0.75), _txt(50.0, 131.0, "শব্দ", size=80.0, fill="url(#bnTitleGrad)", weight=700, family=FONT_BENGALI), _txt(264.0, 127.0, "SHOBDO", size=54.0, weight=800, letter_spacing=-1.2), *_pill(554.0, 92.0, 68.0, 27.0, "v2.0", fg=THEME["sense_hi"], bg=THEME["sense"], border=THEME["sense_hi"], size=13.0, weight=800, solid_bg=THEME["bg0"]), _txt(52.0, 165.0, "Clean-Room Apache-2.0 10-Modality Bangla Edge-AI · Zero Server Calls · <30 MB/Shard · 42 Charts", size=13.8, fill=THEME["silver"], weight=500), _rect(52.0, 180.0, 710.0, 6.0, "url(#matraGrad)", rx=3.0, opacity=0.18), _rect(52.0, 182.0, 710.0, 2.5, "url(#matraGrad)", rx=1.25, opacity=0.96)])
+    hub_x, hub_y, rx_o, ry_o = 964.0, 94.0, 166.0, 36.0
+    lines.append(f'  <ellipse cx="{hub_x:.1f}" cy="{hub_y:.1f}" rx="{rx_o:.1f}" ry="{ry_o:.1f}" fill="none" stroke="{THEME["border_hi"]}" stroke-width="0.9" stroke-dasharray="3,4" opacity="0.55"/>')
+    ring_specs = (
+        ("VOICE", THEME["voice"]), ("SENSE", THEME["sense"]), ("EAR", THEME["ear"]), ("READ", THEME["read"]), ("PULSE", THEME["cyan"]),
+        ("EMBED", THEME["sense_hi"]), ("GUARD", THEME["voice_hi"]), ("CLEAR", THEME["read_hi"]), ("ECHO", THEME["ear_hi"]), ("BRIDGE", THEME["violet"]),
+    )
+    cnodes: list[tuple[float, float, float, str, str, float, float, str]] = []
+    for idx, (lbl, col) in enumerate(ring_specs):
+        ang = math.radians(-90.0 + 36.0 * idx)
+        nx, ny = hub_x + rx_o * math.cos(ang), hub_y + ry_o * math.sin(ang)
+        if idx in (2, 3):
+            dx, dy, anc = 9.0, 3.5, "start"
+        elif idx in (7, 8):
+            dx, dy, anc = -9.0, 3.5, "end"
+        elif idx in (0, 1, 9):
+            dx, dy, anc = 0.0, -8.0, "middle"
+        else:
+            dx, dy, anc = 0.0, 14.0, "middle"
+        cnodes.append((nx, ny, 3.8 if idx < 4 else 3.4, col, lbl, dx, dy, anc))
+    for i in range(10):
+        j = (i + 1) % 10
+        lines.append(_line(cnodes[i][0], cnodes[i][1], cnodes[j][0], cnodes[j][1], cnodes[i][3], w=0.95, opacity=0.26))
+        lines.append(_line(cnodes[i][0], cnodes[i][1], hub_x, hub_y, cnodes[i][3], w=0.95, opacity=0.34))
+    for nx, ny, nr, col, lbl, dx, dy, anc in cnodes:
+        lines.extend([*_glow_dot(nx, ny, nr, col), _txt(nx + dx, ny + dy, lbl, size=7.6, fill=col, weight=700, anchor=anc, family=FONT_MONO, letter_spacing=0.8)])
+    lines.extend([*_glow_dot(hub_x, hub_y, 5.4, THEME["ink"]), _txt(hub_x, hub_y + 15.0, "PLATONIC", size=7.8, fill=THEME["ink"], weight=700, anchor="middle", family=FONT_MONO, letter_spacing=0.9)])
 
-    sz_of = lambda k, fld="size_mb": _f(((ctx.get(k) or {}).get("onnx_export") or {}).get(fld))
-    for i, (flbl, ffg, fcol) in enumerate(((f"PULSE {sz_of('pulse_v1') or 0.26:.2f} MB", THEME["cyan"], THEME["cyan"]), (f"EMBED {sz_of('embed_v1') or 10.81:.2f} MB", THEME["sense_hi"], THEME["sense"]), (f"GUARD {sz_of('guard_v1') or 6.21:.2f} MB", THEME["voice_hi"], THEME["voice"]), (f"CLEAR {sz_of('clear_v1'):.2f} MB" if sz_of("clear_v1") else "CLEAR <2.5 MB", THEME["read_hi"], THEME["read"]), (f"ECHO {sz_of('echo_v1'):.2f} MB" if sz_of("echo_v1") else "ECHO <6.5 MB", THEME["ear_hi"], THEME["ear"]), (f"BRIDGE {sz_of('bridge_v1', 'total_mb'):.2f} MB" if sz_of("bridge_v1", "total_mb") else "BRIDGE <15 MB", THEME["violet"], THEME["violet_deep"]))):
-        lines.extend(_pill(44.0 + i * 187.2, 198.0, 176.0, 21.0, flbl, fg=ffg, bg=fcol, border=fcol, size=9.4, bg_opacity=0.16, solid_bg=THEME["bg0"]))
+    for px_b, pw_b, lbl, fg, bg in ((846.0, 92.0, "APACHE-2.0", THEME["sense_hi"], THEME["sense"]), (946.0, 114.0, "0 CONVINTEGER", THEME["read_hi"], THEME["read"]), (1068.0, 96.0, "0 CLOUD", THEME["ear_hi"], THEME["ear"])):
+        lines.extend(_pill(px_b, 14.0, pw_b, 20.0, lbl, fg=fg, bg=bg, border=bg, size=8.8))
+    lines.extend([
+        _txt(36.0, 32.0, "SOVEREIGN BANGLA EDGE-AI OS · 10 LIVE ONNX MODALITIES", size=10.2, fill=THEME["cyan"], weight=700, family=FONT_MONO, letter_spacing=1.8),
+        _txt(38.0, 102.0, "শব্দ", size=64.0, fill="#020617", weight=700, family=FONT_BENGALI, opacity=0.75),
+        _txt(36.0, 99.0, "শব্দ", size=64.0, fill="url(#bnTitleGrad)", weight=700, family=FONT_BENGALI),
+        _txt(212.0, 96.0, "SHOBDO", size=46.0, weight=800, letter_spacing=-1.0),
+        *_pill(430.0, 66.0, 62.0, 24.0, "v2.0", fg=THEME["sense_hi"], bg=THEME["sense"], border=THEME["sense_hi"], size=12.0, weight=800, solid_bg=THEME["bg0"]),
+        *_pill(500.0, 66.0, 106.0, 24.0, "10/10 ONNX", fg=THEME["cyan_hi"], bg=THEME["cyan"], border=THEME["cyan_hi"], size=10.2, weight=800, solid_bg=THEME["bg0"]),
+        _txt(36.0, 128.0, "Clean-Room Apache-2.0 · 100% Offline CPU & WASM · <30 MB/Shard · 0 ConvInteger · 0 Leakage", size=12.8, fill=THEME["silver"], weight=500),
+        _rect(36.0, 141.0, 676.0, 5.0, "url(#matraGrad)", rx=2.5, opacity=0.18),
+        _rect(36.0, 142.5, 676.0, 2.2, "url(#matraGrad)", rx=1.1, opacity=0.96),
+    ])
+
     for idx, (name, sz_txt, kpi, unit, sub1, sub2, col, col_hi) in enumerate((
-        ("VOICE v2.0", f"{v_lite_mb:.2f} MB", f"{v_pro_per:.2f}%", "Pro PER", f"Lite {v_lite_per:.2f}% vs {v_hum_per:.2f}% Human", f"{v_lite_rtf:.1f}x 1T RT · Safe-INT8 ({v_pro_mb:.2f} MB Pro)", THEME["voice"], THEME["voice_hi"]),
-        ("SENSE v2.0", f"{s_tot_mb:.2f} MB", f"{s_reg_acc:.2f}%", "Dialect ID", f"10 Modes · {s_punct_cer:.2f}% <punct> · {s_fix_cer:.2f}% <fix>", f"{s_toks:.1f} tok/s · {s_enc_mb:.2f}+{s_dec_mb:.2f} MB Split", THEME["sense"], THEME["sense_hi"]),
+        (f"VOICE {v_rev}", f"{v_lite_mb:.2f} MB", f"{v_pro_per:.2f}%", "Pro PER", f"Lite {v_lite_per:.2f}% vs {v_hum_per:.2f}% Human", f"{v_lite_rtf:.1f}x 1T RT · Safe-INT8 ({v_pro_mb:.2f} MB Pro)", THEME["voice"], THEME["voice_hi"]),
+        (f"SENSE {s_rev}", f"{s_tot_mb:.2f} MB", f"{s_reg_acc:.2f}%", "Dialect ID", f"10 Modes · {s_punct_cer:.2f}% <punct> · {s_fix_cer:.2f}% <fix>", f"{s_toks:.1f} tok/s · {s_enc_mb:.2f}+{s_dec_mb:.2f} MB Split", THEME["sense"], THEME["sense_hi"]),
         (f"EAR {ear_rev}", f"{e_mb:.2f} MB", f"{e_in_cer:.2f}%", "Indic CER", f"{e_bd_cer:.2f}% SUBAK · {e_ms:.2f} ms/320ms", f"{e_rtf:.4f} 1T RTF · {e_cache:.2f} MB Cache RAM", THEME["ear"], THEME["ear_hi"]),
         (f"READ {read_rev}", f"{r_mb:.2f} MB", f"{r_print_cer:.2f}%", "Print CER", f"{r_ui_cer:.2f}% UI · {r_hand_cer:.2f}% Hand ({r_hand_gain:.1f} pp)", f"{r_pg_ms:.1f} ms/10-line pg · 0 SGM", THEME["read"], THEME["read_hi"]),
     )):
-        cx = 44.0 + idx * 282.0
-        lines.extend([*_glass_panel(cx, 232.0, 266.0, 132.0, accent=col, fill_opacity=0.92), *_p_glow_dot(cx + 18.0, 256.0, 4.0, col_hi, ring_fill=THEME["card"]), _txt(cx + 30.0, 260.0, name, size=12.0, fill=col_hi, weight=800, family=FONT_MONO, letter_spacing=0.6), *_pill(cx + 180.0, 245.0, 74.0, 21.0, sz_txt, fg=THEME["ink"], bg=col, border=col_hi, size=10.0), _txt(cx + 16.0, 304.0, kpi, size=27.0, weight=800, family=FONT_MONO), _txt(cx + 26.0 + len(kpi) * 16.4, 302.0, unit, size=12.0, fill=col_hi, weight=700), _line(cx + 16.0, 317.0, cx + 250.0, 317.0, THEME["border"], w=0.9), _txt(cx + 16.0, 336.0, sub1, size=9.6, fill=THEME["silver"], weight=600), _txt(cx + 16.0, 354.0, sub2, size=9.5, fill=THEME["muted"], family=FONT_MONO)])
+        cx = 36.0 + idx * 286.0
+        lines.extend([
+            *_glass_panel(cx, 158.0, 270.0, 106.0, accent=col, fill_opacity=0.92),
+            *_p_glow_dot(cx + 16.0, 178.0, 3.8, col_hi, ring_fill=THEME["card"]),
+            _txt(cx + 27.0, 182.0, name, size=11.5, fill=col_hi, weight=800, family=FONT_MONO, letter_spacing=0.6),
+            *_pill(cx + 184.0, 168.0, 74.0, 20.0, sz_txt, fg=THEME["ink"], bg=col, border=col_hi, size=9.6),
+            _txt(cx + 14.0, 218.0, kpi, size=24.0, weight=800, family=FONT_MONO),
+            _txt(cx + 24.0 + len(kpi) * 14.6, 216.0, unit, size=11.0, fill=col_hi, weight=700),
+            _line(cx + 14.0, 228.0, cx + 256.0, 228.0, THEME["border"], w=0.9),
+            _txt(cx + 14.0, 242.0, sub1, size=9.2, fill=THEME["silver"], weight=600),
+            _txt(cx + 14.0, 256.0, sub2, size=9.0, fill=THEME["muted"], family=FONT_MONO),
+        ])
+
+    row2_specs = (
+        ("PULSE v1.0", f"{p_mb:.2f} MB", f"{p_auroc:.4f}", "AUROC", f"10dB {p_auroc10:.3f} · {p_ms:.2f}ms/20ms", f"{p_rt:.1f}x 1T RT · {p_ram_kb:.1f} KB RAM", THEME["cyan"], THEME["cyan"]),
+        ("EMBED v1.0", f"{em_mb:.2f} MB", f"{em_mrr:.4f}", "MRR@10", f"Banglish {em_bn:.3f} · 64d {em_64:.3f}", f"1-bit 48B {em_bin:.3f} · {em_r10:.1f}% R@10", THEME["sense"], THEME["sense_hi"]),
+        ("GUARD v2.0", f"{g_mb:.2f} MB", f"{g_pii:.4f}", "PII F1", f"Inj {g_inj:.2f} AUROC · {g_adv_txt}", f"Intent {g_int:.1f}% · {g_ms:.1f}ms 1T", THEME["voice"], THEME["voice_hi"]),
+        ("CLEAR v2.0", f"{cl_mb:.2f} MB", f"+{cl_sdr:.2f}dB", "SI-SDR", f"0dB Ear -{cl_cut:.2f} pp CER", f"{cl_rt:.1f}x 1T RT · ERB+CRM", THEME["read"], THEME["read_hi"]),
+        ("ECHO v1.0", f"{ec_mb:.2f} MB", f"{ec_eer:.2f}%", "EER", f"64d {ec_64:.2f}% · AUROC {ec_auc:.4f}", f"2-Spk DER {ec_der:.2f}% · MRL", THEME["ear"], THEME["ear_hi"]),
+        ("BRIDGE v1.0", f"{br_mb:.2f} MB", f"{br_t2i:.4f}", "T->I MRR", f"A->T {br_a2t:.3f} · A->I {br_a2i:.3f}", f"3 Towers · CKA {br_cka:.3f}", THEME["violet_deep"], THEME["violet"]),
+    )
+    for idx, (mname, msz, mkpi, munit, ms1, ms2, mcol, mcol_hi) in enumerate(row2_specs):
+        mx = 36.0 + idx * 189.6
+        lines.extend([
+            *_glass_panel(mx, 276.0, 180.0, 88.0, accent=mcol, rx=10.0, fill_opacity=0.92),
+            *_p_glow_dot(mx + 14.0, 294.0, 3.2, mcol_hi, ring_fill=THEME["card"]),
+            _txt(mx + 23.0, 297.5, mname, size=9.8, fill=mcol_hi, weight=800, family=FONT_MONO, letter_spacing=0.4),
+            *_pill(mx + 114.0, 285.0, 56.0, 18.0, msz, fg=THEME["ink"], bg=mcol, border=mcol_hi, size=8.4),
+            _txt(mx + 12.0, 324.5, mkpi, size=18.0, weight=800, family=FONT_MONO),
+            _txt(mx + 168.0, 323.5, munit, size=9.2, fill=mcol_hi, weight=700, anchor="end"),
+            _line(mx + 12.0, 333.5, mx + 168.0, 333.5, THEME["border"], w=0.8),
+            _txt(mx + 12.0, 345.5, ms1, size=8.2, fill=THEME["silver"], weight=600),
+            _txt(mx + 12.0, 357.5, ms2, size=8.0, fill=THEME["muted"], family=FONT_MONO),
+        ])
     lines.append("</svg>\n")
     return "\n".join(lines)
 

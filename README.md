@@ -60,7 +60,7 @@
 | **5. Shobdo Pulse v1.0**<br/>Streaming VAD & Accent | `171.9K` | **`0.26 MB`**<br/>(`256.6 KB`) | **`0.529 ms`**/20 ms<br/>(`0.0264` RTF) | Overall VAD AUROC **`0.9542`** (`0.9769` @ 10 dB) across `350,430` frames · SNR MAE `1.66 dB` |
 | **6. Shobdo Embed v1.0**<br/>MRL `64..384-d` + 1-Bit RAG | `7.15M` | **`10.81 MB`**<br/>(Selective-INT8) | `1T CPU`<br/>(`0 ConvInteger`) | MRR@10 **`0.7971`** (R@10 **`92.33%`**) · Banglish **`0.9615`** (vs e5 `0.7349`) · Lossless 64-d `0.7973` |
 | **7. Shobdo Guard v2.0**<br/>Safety, PII & 6-Intent Firewall | `3.91M` | **`6.21 MB`**<br/>(Selective-INT8) | **`10.69 ms`**/req | Safety F1 **`1.0000`** · Injection AUROC **`1.0000`** · PII F1 **`1.0000`** · Intent Acc **`85.33%`** |
-| **8. Shobdo Clear v1.0**<br/>Causal CRM+ERB Denoiser | `0.73M` | **`1.39 MB`**<br/>(Selective-INT8) | `0.0817` RTF | Mean delta SI-SDR **`+8.08 dB`** · Ear 0 dB CER cut **`10.68 pp`** · `0 ConvInteger` |
+| **8. Shobdo Clear v2.0**<br/>Causal CRM+ERB Denoiser | `0.73M` | **`1.39 MB`**<br/>(Selective-INT8) | `0.0753` RTF | Mean delta SI-SDR **`+7.89 dB`** · Ear 0 dB CER cut **`16.86 pp`** · `0 ConvInteger` |
 | **9. Shobdo Echo v1.0**<br/>MRL Speaker & Diarization | `1.93M` | **`2.70 MB`**<br/>(Selective-INT8) | `1T CPU`<br/>(`0 ConvInteger`) | Verification EER **`1.04%`** (AUROC **`0.9991`**) · 2-Spk DER **`14.09%`** · `64/128/192-d` MRL |
 | **10. Shobdo Bridge v1.0**<br/>Audio+Vision+Text Platonic | `2.65M` | **`6.28 MB`**<br/>(3 Towers INT8) | `1T CPU`<br/>(`0 ConvInteger`) | Audio->Image MRR@10 **`0.2213`** · Audio->Text MRR@10 **`0.6221`** · Cross-Modal CKA **`0.4803`** |
 
@@ -82,7 +82,7 @@
 >
 > **3. Mechanistic Interpretability & Karpathy AutoResearch Discipline:** Every `KEEP` and negative `DISCARD` run is logged chronologically in [`autoresearch/results.tsv`](autoresearch/results.tsv), uncovering the `7.2x` Acoustic Attention Paradox, Looped-Encoder Two-Phase Crystallize-Then-Canonicalize dynamics, and `137.1 dB` DSP dynamic-range constraints.
 >
-> **4. Universal Edge Ecosystem:** Ships with Browser WASM Studio Pro v2 + 5 Turnkey Offline Apps, OpenAI-compatible HTTP server (`shobdo serve`), 13-tool local MCP server (`shobdo mcp`), full-duplex streaming voice loop (`shobdo duplex`), Docker, Android/Kotlin, and 16-axis `Shobdo-Bench v4.0`.
+> **4. Universal Edge Ecosystem:** Ships with Browser WASM Studio Pro v2 + 7 Turnkey Offline Apps, OpenAI-compatible HTTP server (`shobdo serve`), 13-tool local MCP server (`shobdo mcp`), full-duplex streaming voice loop (`shobdo duplex`), Docker, Android/Kotlin, and 16-axis `Shobdo-Bench v4.0`.
 
 <details>
 <summary><strong>Shipped v0.3 Compatibility Checkpoints (Voice Full/Lite FP32 &amp; Sense 4-Mode Frontier)</strong></summary>
@@ -99,13 +99,13 @@
 
 | Destination | What Lives There |
 | :--- | :--- |
-| **[Interactive Studio Pro v2](https://muhib-karim.github.io/shobdo/)** | Browser-native Voice + Sense + Ear ASR + Read OCR + Multimodal Pipeline + Phonology Lab (zero backend) |
+| **[Interactive Studio Pro v2](https://muhib-karim.github.io/shobdo/)** | Browser-native Voice + Sense + Ear ASR + Read OCR + Pulse + Embed + Guard + Clear + Echo + Bridge (zero backend) |
 | **[Live Model Outputs Showcase](docs/SHOWCASE_OUTPUTS.md)** | Playable 24 kHz `.wav` audio samples + Mel/F0 spectrograms, real base64-PNG OCR line strips, all 10 Sense modes & 5 dialects (with honest failure diagnosis), streaming Ear transcripts, `shobdo doctor` & 10-category Red-Team audit |
-| **5 Turnkey Offline Apps** | [Dialect Translator](https://muhib-karim.github.io/shobdo/apps/dialect-translator.html) · [Audiobook Narrator](https://muhib-karim.github.io/shobdo/apps/narrator.html) · [Banglish IME Sandbox](https://muhib-karim.github.io/shobdo/apps/ime-sandbox.html) · [Voice Typing](https://muhib-karim.github.io/shobdo/apps/voice-typing.html) · [Accessibility Reader](https://muhib-karim.github.io/shobdo/apps/a11y-reader.html) |
+| **7 Turnkey Offline Apps** | [Dialect Translator](https://muhib-karim.github.io/shobdo/apps/dialect-translator.html) · [Audiobook Narrator](https://muhib-karim.github.io/shobdo/apps/narrator.html) · [Banglish IME Sandbox](https://muhib-karim.github.io/shobdo/apps/ime-sandbox.html) · [Voice Typing](https://muhib-karim.github.io/shobdo/apps/voice-typing.html) · [Accessibility Reader](https://muhib-karim.github.io/shobdo/apps/a11y-reader.html) · [Speech Cleaner](https://muhib-karim.github.io/shobdo/apps/speech-cleaner.html) · [Bangla RAG + Guard](https://muhib-karim.github.io/shobdo/apps/bangla-rag-guard.html) |
 | **[Inside X-Ray Lab v2](https://muhib-karim.github.io/shobdo/inside.html)** · **[Benchmarks](https://muhib-karim.github.io/shobdo/benchmarks.html)** · **[Docs](https://muhib-karim.github.io/shobdo/docs.html)** | Live 24 kHz Radix-2 FFT spectrogram, 22-point lesion sweep, Loop-2 CKA, Ear CTC spikes & searchable SDK docs |
 | **[Model Zoo & SHA-256 Spec](docs/MODEL_ZOO.md)** · **[Research Atlas](docs/RESEARCH_ATLAS.md)** · **[Linguistic Error Anatomy](docs/BANGLA_LINGUISTIC_ERROR_ANATOMY.md)** · **[Architecture Deep Dive](docs/ARCHITECTURE_DEEP_DIVE.md)** | Full 14-artifact SHA-256 manifest, op anatomy & 1T/2T/4T scaling · flagship scientific compendium · 9-class Bengali phonological/conjunct error audit · exact ONNX tensor/memory blueprints |
 | **[Technical Report](docs/TECHNICAL_REPORT.md)** · **[LaTeX Paper](paper/shobdo_paper.tex)** · **[Shobdo-Bench v2.0](docs/SHOBDO_BENCH.md)** | Telemetry-synced technical report, zero-manual-numbers LaTeX manuscript, and 10-axis reproducible evaluation suite |
-| **Model Cards & Governance** | [Voice](docs/MODEL_CARD_VOICE.md) · [Sense](docs/MODEL_CARD_SENSE.md) · [Ear](docs/MODEL_CARD_EAR.md) · [Read](docs/MODEL_CARD_READ.md) · [Architecture](docs/ARCHITECTURE.md) · [Training](docs/TRAINING.md) · [Deployment](docs/PRODUCTION_DEPLOYMENT.md) · [Reproducibility](docs/REPRODUCIBILITY.md) · [iOS/CoreML](docs/IOS_COREML_ORT_GUIDE.md) · [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [Provenance](data/provenance_registry.json) |
+| **Model Cards & Governance** | [Voice](docs/MODEL_CARD_VOICE.md) · [Sense](docs/MODEL_CARD_SENSE.md) · [Ear](docs/MODEL_CARD_EAR.md) · [Read](docs/MODEL_CARD_READ.md) · [Pulse](docs/MODEL_CARD_PULSE.md) · [Embed](docs/MODEL_CARD_EMBED.md) · [Guard](docs/MODEL_CARD_GUARD.md) · [Clear](docs/MODEL_CARD_CLEAR.md) · [Echo](docs/MODEL_CARD_ECHO.md) · [Bridge](docs/MODEL_CARD_BRIDGE.md) · [Architecture](docs/ARCHITECTURE.md) · [Training](docs/TRAINING.md) · [Deployment](docs/PRODUCTION_DEPLOYMENT.md) · [Reproducibility](docs/REPRODUCIBILITY.md) · [iOS/CoreML](docs/IOS_COREML_ORT_GUIDE.md) · [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [Provenance](data/provenance_registry.json) |
 
 
 ### Interactive Google Colab Notebooks
@@ -119,6 +119,7 @@
 | [05_shobdo_ear_asr_and_read_ocr.ipynb](notebooks/05_shobdo_ear_asr_and_read_ocr.ipynb) | Shobdo Ear v1.3 cache-aware streaming ASR (+ 259 KB N-best LM) + Shobdo Read v2.1 DBNet-Lite/SVTR-CTC Bangla OCR | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/05_shobdo_ear_asr_and_read_ocr.ipynb) |
 | [06_shobdo_unified_4modality_benchmark.ipynb](notebooks/06_shobdo_unified_4modality_benchmark.ipynb) | Shobdo-Bench v1.0 & v2.0 (10-axis) unified evaluation, paired bootstrap 95% CIs, CalibratedRepairGuard & cross-modal chains | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/06_shobdo_unified_4modality_benchmark.ipynb) |
 | [07_shobdo_research_atlas_and_pareto.ipynb](notebooks/07_shobdo_research_atlas_and_pareto.ipynb) | Live-executed Research Atlas: shobdo doctor, 10-axis Shobdo-Bench v2.0, 119/119 live ONNX / 107/107 CI red-team audit, EXP-READ-004 wild camera, Ear v1.3 & 3D Pareto frontiers | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/07_shobdo_research_atlas_and_pareto.ipynb) |
+| [08_shobdo_v2_ten_modality_frontier.ipynb](notebooks/08_shobdo_v2_ten_modality_frontier.ipynb) | 100% CPU 10-Modality Frontier Showcase: ShobdoOmni across all 10 ONNX engines, shobdo doctor, ShobdoDuplexEngine 3-turn barge-in, Guard PII redaction + ShobdoRAGIndex persistence, EXP-INTERP-005 Platonic Alignment & optimization ledger | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/08_shobdo_v2_ten_modality_frontier.ipynb) |
 
 ---
 
@@ -136,7 +137,7 @@ Every frontier chart below is deterministically rendered in pure Python stdlib f
 <p align="center"><img src="docs/charts/v2_platonic_cross_modal_alignment.svg" alt="EXP-INTERP-004 Cross-Modal Platonic Representation Convergence" width="100%" /></p>
 
 ### Clear Denoiser, Echo Speaker Diarization, Tri-Modal Bridge & Clean-Room Distillation
-<p align="center"><img src="docs/charts/v2_clear_speech_enhancement.svg" alt="Shobdo Clear v1.0 Causal CRM+ERB Speech Enhancement & Ear WER Rescue" width="100%" /></p>
+<p align="center"><img src="docs/charts/v2_clear_speech_enhancement.svg" alt="Shobdo Clear v2.0 Causal CRM+ERB Speech Enhancement & Ear CER Rescue" width="100%" /></p>
 <p align="center"><img src="docs/charts/v2_echo_speaker_diarization.svg" alt="Shobdo Echo v1.0 Speaker Verification EER & Multi-Speaker Diarization" width="100%" /></p>
 <p align="center"><img src="docs/charts/v2_bridge_trimodal_platonic.svg" alt="Shobdo Bridge v1.0 Tri-Modal Audio+Vision+Text Platonic Retrieval" width="100%" /></p>
 <p align="center"><img src="docs/charts/v2_distill_and_frontier_gains.svg" alt="EXP-DISTILL-001 Clean-Room Parallel Distillation & Multi-Generation Frontier Gains" width="100%" /></p>
@@ -311,7 +312,7 @@ Every chart below is generated deterministically from committed live evaluation 
 | **Cross-Modal Calibration** (`EXP-CHAIN-001`) | `140` live grid cells (`35` x `4` splits, `N=700`) | Optimal `(tau=0.60, rho=0.08)` recovers **`-4.08 pp`** mean CER vs unconditional (`p=0.001` all 4 splits; up to **`6.62x`** faster) |
 | **Deep Mechanistic & Scaling** (`EXP-INTERP-001`) | `7/7` ONNX (`96.77 MB`, `0` `ConvInteger`) | Voice DSP peaks at **`137.1 dB`** (`2.85x` above `48.16 dB` INT8 ceiling); Keys compress **`25.32 -> 11.12`** vs Values expand **`12.44 -> 38.55`** (`3.10x`); `1T` CPU edge sweet spot |
 | **Statistical Audit** (`statistical_audit_v1.json`) | Exact `2^10` perm + Wilson 95% CIs + Holm-Bonferroni | INT8 vs FP32 mean drift **`-0.053 pp`** (`p=0.8203`, max `0.28 pp`); Read vs Tess `p_holm=2.43e-14`; **`6/6`** (`100%`) Pareto frontier |
-| **10-Category Adversarial Red-Team** (`redteam_audit_v1.json`) | **`119/119` live ONNX (`0` advisories)** | **`98/98` (`100%`)** across all 9 functional & live-ONNX attack classes + **`21/21` (`100%`)** shipped v2 ONNX/sidecar/blocklist checks (`107/107` pure-Python CI) |
+| **10-Category Adversarial Red-Team** (`redteam_audit_v1.json`) | **`145/145` live ONNX (`0` advisories)** | **`110/110` (`100%`)** across all 9 functional & live-ONNX attack classes + **`35/35` (`100%`)** shipped v2 ONNX/sidecar/blocklist checks (`107/107` pure-Python CI) |
 | **`Shobdo-Bench v2.0` & `shobdo doctor`** | `10/10` axes (`--suite v2 --axis all`) + `~350 ms` CLI doctor | `ONNX 7/7` SHA-256 + `<30 MB` + `0 ConvInteger` + `6/6` sidecars + `5/5` linguistic/guardrail probes verified in one command |
 
 ---
@@ -536,12 +537,12 @@ Every chart below is generated deterministically from committed live evaluation 
 
 ## AutoResearch Chronicle
 
-Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard loop (`45` logged GPU experiments in [`autoresearch/results.tsv`](autoresearch/results.tsv)). Every negative `DISCARD` run is kept in the public ledger and analyzed in [`docs/RESEARCH_ATLAS.md`](docs/RESEARCH_ATLAS.md) because each failure directly uncovered a winning architectural invariant.
+Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard loop (`48` logged GPU experiments in [`autoresearch/results.tsv`](autoresearch/results.tsv)). Every negative `DISCARD` run is kept in the public ledger and analyzed in [`docs/RESEARCH_ATLAS.md`](docs/RESEARCH_ATLAS.md) because each failure directly uncovered a winning architectural invariant.
 
 | Track | Active Frontier | Primary Metric | Value | ONNX Size | Status | Breakthrough Summary |
 | :--- | :--- | :--- | ---: | ---: | :---: | :--- |
 | `bridge` | `EXP-BRIDGE-001` | `a2i_mrr_at_10` | **0.22** | `6.28 MB` | **KEEP** | Shobdo Bridge v1.0 Modality #10 (3-tower Audio+Vision+Text 384-d MRL+Binary Platonic encoders, 2.65M params, 6.28 MB INT8 across 3 shards, 0 ConvInteger, 13,317 de-leaked triples, 0 leakage, 10/10 gates PASS): zero-shot Audio->Image MRR@10 0.2213 (48.49% R@10, 0.2153 64-d MRL), Audio->Text 86.29% R@10, Text->Image 85.28% R@1, Vision-Text CKA 0.7846 |
-| `clear` | `EXP-CLEAR-001b` | `mean_si_sdr_gain_db` | **8.08** | `1.39 MB` | **KEEP** | Shobdo Clear v1.0 Modality #8 (causal CRM+ERB GRU speech enhancer, 728k params, 1.39 MB INT8, 0 ConvInteger, 5.96e-07 parity, 12.2x 1T RT, 0 leakage, 9/9 gates PASS): +8.08 dB mean SI-SDR gain (+10.34 dB @ -5 dB, +9.74 dB @ 0 dB) and cuts noisy Ear ASR CER by -10.68 pp at 0 dB (87.87%->77.19%) |
+| `clear` | `EXP-CLEAR-002` | `mean_si_sdr_gain_db` | **7.89** | `1.39 MB` | **KEEP** | Shobdo Clear v2.0 (Modality #8, Perceptual 80-bin HTK Log-Mel L1 weight=0.25 + SI-SDR CRM-ERB, 728k params, 1.39 MB INT8, 0 ConvInteger, 3.58e-07 parity, 13.3x 1T RT, 0 leakage, 9/9 gates PASS): lifted noisy Ear ASR 0 dB CER reduction from 10.68 pp to 16.86 pp (+6.18 pp, 87.91%->71.05%) and improved -5/+5/+10 dB ASR gains at +7.89 dB mean SI-SDR |
 | `distill` | `EXP-DISTILL-001` | `bn_en_parallel_clean` | **25366.00** | `0.00 MB` | **KEEP** | Clean-room Apache-2.0 multi-teacher distillation factory (EXP-DISTILL-001): 25,366 bn<->en parallel pairs (23,517 Helsinki-NLP/opus-mt-bn-en + 1,849 Vashantor), 10,000 dialect/register rows (incl. 4-bit Qwen/Qwen3-8B), and 8,000 Guard rows; 0 leakage |
 | `ear` | `EXP-EAR-011` | `subakko_stream_int8_cer_pct` | **6.38** | `24.63 MB` | **KEEP** | Ear v1.4 + 1,290.9KB (1.32MB) scaled Modified Kneser-Ney 3-gram LM v2 (shobdo-ear-kn3-lm.json.gz, 556,278 clean-room Bangla sentences from BanglaPRCorpus+BanglaGEC+SUBAK.KO+IndicTTS+BanglaTLit+Vashantor+60k Sangraha CC-BY-4.0, 50,001 uni / 80,000 bi / 45,500 tri / 11,218 char-4g, 0 leakage after scrubbing 17,649 exact + 11,299 MinHash near-dups, lw=0.20 wb=0.15 cw=0.0): beat EXP-EAR-009 on ALL 6 CER/WER metrics across all 3 held-out splits at <0.76ms/utt: SUBAK.KO 6.40%->6.38% CER (6.35% opt) / 16.95%->16.90% WER (p=0.001), IndicTTS 6.22%->6.19% CER (p=0.001) / 34.09%->33.92% WER (p=0.004), and zero-shot FLEURS-bn 30.73%->30.63% CER (p=0.049) / 61.35%->60.95% WER (-1.58pp, p=0.001) |
 | `echo` | `EXP-ECHO-002e` | `eer_pct` | **1.04** | `2.70 MB` | **KEEP** | Shobdo Echo v1.0 Modality #9 (ECAPA-TDNN-Lite 384ch, 1.93M params, 2.70 MB INT8, 0 ConvInteger, 0 leakage, 12/12 gates PASS): fixed SUBAK human-ID regex + anti-chaining relative-dispersion spherical K-means, cutting EER to 1.04% (0.78% 64-d MRL), AUROC 0.9991, and 2-speaker DER to 14.09% |
@@ -553,7 +554,7 @@ Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard
 | `voice` | `EXP-VOICE-006` | `bangla_asr_per_pct` | **4.45** | `9.48 MB` | **KEEP** | Voice v2.1 Pure-Speaker SWA GAN (SUBAK d9/d1 + IndicTTS, 17.81h, 0 leakage, 108/67 FP32 DSP/FiLM/Prosody nodes protected, 0 ConvInteger, 10/10 v21_gates PASS): beat EXP-VOICE-001b frontier on size, speed & PER across BOTH models -- Pro-A SF+ shrunk 9.95->9.48MB, sped up 28.4x->33.5x RT, cut Matched80 Safe-INT8 PER to 4.45% (-0.02pp vs FP32 4.47%) & N=160 FP32 PER to 4.61% (bd=4.37%); Lite shrunk 9.13->8.82MB, sped up 42.0x->50.2x RT, cut Matched80 Safe-INT8 PER to 4.52% (-0.07pp vs FP32 4.59%) & N=160 FP32 to 5.43% while halving F0 error (1.45->0.72st) and cutting MCD-13 by -3dB (28.22/28.46dB) |
 
 <details>
-<summary><strong>Complete Chronological AutoResearch Ledger (45 Runs Including Negative DISCARD Results)</strong></summary>
+<summary><strong>Complete Chronological AutoResearch Ledger (48 Runs Including Negative DISCARD Results)</strong></summary>
 
 | Exp ID | Track | GPU | Primary Metric | Value | ONNX MB | Decision | Hypothesis / Finding |
 | :--- | :--- | :--- | :--- | ---: | ---: | :---: | :--- |
@@ -602,6 +603,9 @@ Shobdo follows a disciplined fixed-budget **Karpathy AutoResearch** keep/discard
 | `EXP-SENSE-009` | `sense` | `Tesla T4` | `vashantor_cer_pct` | **28.69** | `48.15 MB` | **DISCARD** | T4 10-mode Sense v3.0 cold-start with EXP-DISTILL-001 data (45.26M params, 48.15 MB Pure-INT8, 0 ConvInteger, 0 leakage, 4,288 Stage-1 + 769 Polish steps in 14,363s) hit 83.32% Loop-2 dialect ID (Sylhet 81.55%, Noakhali 79.14%) but T4 step budget trailed EXP-SENSE-008 frontier (28.69% vs 17.78% Vashantor greedy CER); preserve EXP-SENSE-008 |
 | `EXP-READ-007` | `read` | `Tesla T4` | `printed_int8_cer_pct` | **2.55** | `7.01 MB` | **DISCARD** | Read v3.0 T4 fallback (7.01 MB INT8, 0 SGM, 0 ConvInteger, fresh 1500-step DBNet IoU=0.9071, 3x conjunct oversampling, 0 leakage, 12,253/25,000 SVTR steps in 4,018.9s): beat Tesseract on every split (wild 5.38% vs 21.24%), but T4 budget trailed A100/full EXP-READ-006 frontier (2.55% vs 1.81% Printed CER); preserve Read v2.3 |
 | `EXP-EMBED-002` | `embed` | `Tesla T4` | `mrr_at_10_384d` | **0.62** | `10.81 MB` | **DISCARD** | Embed v2.0 T4 fallback (MoCo-4096 + STE binary QAT=0.35 + EXP-DISTILL-001 bn<->en, 291,305 de-leaked pairs, 10.81 MB INT8, 0 ConvInteger, 8,322/18,000 steps in 3,250.8s): 14/14 sanity gates passed and crushed MiniLM (+0.3635, p=0.001) & e5-small on Banglish (0.8173 vs 0.7349), but partial T4 step budget trailed EXP-EMBED-001 (0.6212 vs 0.7971 MRR@10); preserve Embed v1.0 |
+| `EXP-BRIDGE-002` | `bridge` | `Tesla T4` | `a2i_mrr_at_10` | **0.03** | `6.28 MB` | **DISCARD** | Bridge v2.0 T4 fallback (33,142 de-leaked triples, 11 OFL fonts, SpecAugment + 1.5x A-V weight, 6.28 MB INT8, 0 ConvInteger, 0 leakage, 7,338/16,000 steps in 2,595.7s): lifted Audio->Text to 92.31% R@10 (0.7362 MRR@10), but partial bs=24 T4 budget left Vision alignment undertrained (0.0339 vs 0.2213 Audio->Image MRR@10); preserve Bridge v1.0 |
+| `EXP-EMBED-003` | `embed` | `Tesla T4` | `mrr_at_10_384d` | **0.76** | `10.81 MB` | **DISCARD** | Embed v2.0 T4 frontier (MoCo-4096 + STE binary QAT + EXP-DISTILL-001 balanced 3-track sampler, 291,702 de-leaked pairs, 10.81 MB INT8, 0 ConvInteger, 13,813/14,000 steps in 4,783.9s): passed 14/14 gates and lifted En<->Bn MRR@10 (0.5550 64-d vs 0.4039) & Banglish (0.8874 vs e5-small 0.7349), while overall 384-d MRR@10 trailed EXP-EMBED-001 (0.7611 vs 0.7971); preserve Embed v1.0 |
+| `EXP-CLEAR-002` | `clear` | `Tesla T4` | `mean_si_sdr_gain_db` | **7.89** | `1.39 MB` | **KEEP** | Shobdo Clear v2.0 (Modality #8, Perceptual 80-bin HTK Log-Mel L1 weight=0.25 + SI-SDR CRM-ERB, 728k params, 1.39 MB INT8, 0 ConvInteger, 3.58e-07 parity, 13.3x 1T RT, 0 leakage, 9/9 gates PASS): lifted noisy Ear ASR 0 dB CER reduction from 10.68 pp to 16.86 pp (+6.18 pp, 87.91%->71.05%) and improved -5/+5/+10 dB ASR gains at +7.89 dB mean SI-SDR |
 
 _See full AutoResearch narrative in [`docs/RESEARCH_ATLAS.md`](docs/RESEARCH_ATLAS.md) and [`docs/AUTORESEARCH_LOG.md`](docs/AUTORESEARCH_LOG.md)._
 
@@ -648,8 +652,9 @@ git clone https://github.com/muhib-karim/shobdo.git
 cd shobdo
 pip install -e ".[onnx]"
 
-# Verify 7/7 ONNX SHA-256, <30 MB caps, 0 ConvInteger & 5/5 linguistic probes (~350 ms)
+# Verify 10/10 ONNX SHA-256, <30 MB caps, 0 ConvInteger & 5/5 linguistic probes
 shobdo doctor
+shobdo omni --models-dir web/models --verify --json
 shobdo profile --threads 1,2,4
 shobdo demo
 shobdo bench
@@ -695,12 +700,12 @@ curl -s -X POST http://127.0.0.1:8080/v1/guard/redact -H "Content-Type: applicat
 
 ### Browser Studio Pro v2, TypeScript (`@shobdo/*`) & Android / Kotlin
 ```bash
-# Local zero-backend Studio Pro v2 (Voice, Sense, Ear, Read, Inside Lab, 5 Offline Apps)
+# Local zero-backend Studio Pro v2 (Voice, Sense, Ear, Read, Inside Lab, 7 Offline Apps)
 python3 -m http.server 8080 --directory web
 
 # TypeScript packages (@shobdo/phonology, @shobdo/web, @shobdo/node) & Android edge bundle
 npm --prefix packages/phonology test
-python3 scripts/export_rambler_bundle.py --models-dir web/models --output dist/v1.0.0 --release-tag v1.0.0 --include-all
+python3 scripts/export_rambler_bundle.py --models-dir web/models --output dist/v2.0.0 --release-tag v2.0.0 --include-all
 ```
 
 ### Verify Parity, Report Sync, `shobdo doctor` & 16-Axis `Shobdo-Bench v4.0`
@@ -729,9 +734,9 @@ python3 -m unittest discover -s tests -v
 | `shobdo_pulse/` | Modality #5 (`256.59 KB` INT8) causal 20 ms streaming Bangla VAD, endpointer, 6-class accent router & SNR estimator |
 | `shobdo_embed/` | Modality #6 (`10.81 MB` INT8) MRL `64/128/256/384-d` + 1-bit Binary cross-dialect, Banglish & cross-lingual retriever + local hybrid RAG |
 | `shobdo_guard/` | Modality #7 (`6.21 MB` INT8) 6-layer Conformer-Transformer Bangla/Banglish safety firewall, prompt-injection defense, BIO PII redactor & 6-vertical intent classifier |
-| `shobdo_clear/` | Modality #8 (`<2.5 MB` INT8) causal streaming CRM+ERB Bangla speech denoiser & dereverberator |
-| `shobdo_echo/` | Modality #9 (`<6.5 MB` INT8) ECAPA-TDNN-Lite MRL `64/128/192-d` speaker verification & multi-speaker diarization |
-| `shobdo_bridge/` | Modality #10 (`<15 MB` INT8) tri-modal Audio+Vision+Text `384-d` MRL + 1-bit Binary Platonic retrieval space |
+| `shobdo_clear/` | Modality #8 (`1.39 MB` INT8, `EXP-CLEAR-002`) causal streaming CRM+ERB Bangla speech denoiser & dereverberator (`+7.89 dB` SI-SDR, `-16.86 pp` 0 dB Ear CER) |
+| `shobdo_echo/` | Modality #9 (`2.70 MB` INT8, `EXP-ECHO-002e`) ECAPA-TDNN-Lite MRL `64/128/192-d` speaker verification (`1.04%` EER) & multi-speaker diarization (`14.09%` DER) |
+| `shobdo_bridge/` | Modality #10 (`6.28 MB` 3-tower INT8, `EXP-BRIDGE-001`) tri-modal Audio+Vision+Text `384-d` MRL + 1-bit Binary Platonic retrieval space |
 | `shobdo_interp/` | Unified mechanistic interpretability toolkit (Roy-Vetterli effective rank, looped-encoder CKA, SAE monosemantic probes, lesion sweeps, CTC spikes) |
 | `bench/` | `Shobdo-Bench v4.0` 16-axis reproducible evaluation harness (`--suite v1/v2/v3/v4`) with paired bootstrap 95% CIs and SHA-256 lockfile |
 | `eval/` | 14-category Adversarial Bangla Red-Team Suite (`redteam_suite.py`), 142-case Bengali Linguistic Stress Suite (`bangla_linguistic_stress_suite.py`), and `frozen_blocklist.json` |
@@ -743,7 +748,7 @@ python3 -m unittest discover -s tests -v
 | `android/` | Android/Kotlin offline SDK (`android/shobdo-android/`) and `Rambler-Bangla` manifest integration |
 | `web/` | Production multi-page static PWA (`index.html`, `inside.html`, `benchmarks.html`, `docs.html`, `apps/*.html`) + 1:1 JS engines (`ear_lm.js`, `repair_guard.js`, WASM ONNX) |
 | `examples/` | Runnable Python quickstarts (phonology, Voice/Sense/Ear/Read ONNX, speech-to-speech, OCR-to-speech, audiobook, clipboard reader) |
-| `notebooks/` | 7 interactive Google Colab / Jupyter notebooks (quickstart CPU inference, interpretability, Voice/Sense/Ear/Read, 10-axis benchmark, and live-executed Research Atlas & Red-Team audit) |
+| `notebooks/` | 8 interactive Google Colab / Jupyter notebooks (quickstart CPU inference, interpretability, Voice/Sense/Ear/Read, 10-axis benchmark, live Research Atlas, and 10-Modality Frontier showcase) |
 | `scripts/` & `tests/` | Training runners, modular `scripts/reporting/` pipeline, anti-leakage engine, SVG chart & report builders, and comprehensive contract test suite |
 
 </details>

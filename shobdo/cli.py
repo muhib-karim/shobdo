@@ -68,6 +68,14 @@ _BRIDGE_OPTS = (
     ("--models-dir", {"type": Path, "default": None, "help": "Optional Bridge models directory"}), ("--dim", {"type": int, "default": 384, "choices": (64, 128, 256, 384)}),
     ("--binary", {"action": "store_true"}), ("--threads", {"type": int, "default": 1}), ("--fallback", {"action": "store_true", "help": "Force zero-dep pure-Python fallback mode"}),
 )
+_OMNI_OPTS = (
+    ("--models-dir", {"type": Path, "default": Path("web/models"), "help": "Directory containing Shobdo ONNX models"}),
+    ("--threads", {"type": int, "default": 1}),
+    ("--verify", {"action": "store_true", "help": "Eagerly load and verify live ONNX engines via ShobdoOmni"}),
+    ("--modalities", {"default": None, "help": "Optional comma-separated subset of modalities to inspect or verify"}),
+    ("--fallback", {"action": "store_true", "help": "Allow fallback mode for optional modalities when ONNX weights are absent"}),
+    ("--json", {"action": "store_true", "help": "Output structured JSON report"}),
+)
 
 _add_ear_arguments, _add_clear_arguments, _add_echo_arguments, _add_bridge_arguments = (lambda p, o=o: _add_opts(p, o) for o in (_EAR_OPTS, _CLEAR_OPTS, _ECHO_OPTS, _BRIDGE_OPTS))
 def _build_ear_parser(): return _add_opts(argparse.ArgumentParser(description="Transcribe Bangla WAV audio locally via Shobdo Ear ONNX."), _EAR_OPTS)
@@ -186,6 +194,32 @@ def _run_duplex_command(args: argparse.Namespace) -> dict:
         return {"status": "ok", "mode": "audio", "audio": str(args.audio), "sample_rate": sr, "num_samples": len(samples), "turns": [t.to_dict(include_audio=False) for t in turns]}
     return {"status": "ok", "mode": "inspect", "config": cfg.to_dict()}
 
+def _run_omni_command(args: argparse.Namespace) -> dict:
+    from .omni import ALL_MODALITIES, ShobdoOmni
+    fb = True if args.fallback else False
+    omni = ShobdoOmni(args.models_dir, threads=args.threads, fallback_mode=fb)
+    health = omni.health()
+    onnx_available = sum(1 for m in health["modalities"].values() if m == "onnx")
+    if args.modalities:
+        requested = tuple(dict.fromkeys(m.strip().lower() for m in str(args.modalities).split(",") if m.strip()))
+        for mod in requested:
+            if mod not in ALL_MODALITIES:
+                raise SystemExit(f"error: unknown modality {mod!r}; expected subset of {ALL_MODALITIES}")
+    else:
+        requested = ALL_MODALITIES
+    if args.verify:
+        verified: dict[str, dict[str, Any]] = {}
+        all_ok = True
+        for mod in requested:
+            try:
+                eng = omni.get(mod)
+                verified[mod] = {"ok": True, "mode": "fallback" if getattr(eng, "fallback_mode", False) else "onnx"}
+            except Exception as exc:
+                all_ok = False
+                verified[mod] = {"ok": False, "mode": "error", "error": str(exc)}
+        return {"status": "ok" if all_ok else "error", "mode": "verify", **omni.health(), "onnx_available": onnx_available, "verified": verified}
+    return {"status": "ok", "mode": "inspect", **health, "onnx_available": onnx_available, "requested_modalities": list(requested)}
+
 _SUBCMDS: dict[str, tuple[str, dict[str, Any], tuple[tuple, ...]]] = {
     "phonology": ("Inspect Bengali phonological rules", {}, (("text", {}), ("--json", {"action": "store_true"}))),
     "speak": ("Synthesize 24 kHz Bangla WAV", {}, (("text", {}), ("--model", {"type": Path, "default": Path("web/models/shobdo-voice-v0.1.onnx")}), ("--voice", {"default": "female"}), ("--speed", {"type": float, "default": 1.0}), ("--ssml", {"action": "store_true"}), ("--threads", {"type": int, "default": 1}), (("--output", "-o"), {"type": Path, "default": Path("shobdo_out.wav")}))),
@@ -210,10 +244,11 @@ _SUBCMDS: dict[str, tuple[str, dict[str, Any], tuple[tuple, ...]]] = {
     "clear": ("Denoise speech WAV or inspect Shobdo Clear v1.0", {}, _CLEAR_OPTS),
     "echo": ("Extract speaker embedding, verify or diarize audio via Shobdo Echo v1.0", {}, _ECHO_OPTS),
     "bridge": ("Encode text/audio/image via Shobdo Bridge v1.0 tri-modal encoder", {}, _BRIDGE_OPTS),
+    "omni": ("Inspect or verify all 10 live ONNX engines via ShobdoOmni", {}, _OMNI_OPTS),
 }
 
 def _build_main_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="shobdo", description="Shobdo 4-modality offline Bangla Edge-AI CLI")
+    parser = argparse.ArgumentParser(prog="shobdo", description="Shobdo 10-modality offline Bangla Edge-AI CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
     for name, (h, kw, opts) in _SUBCMDS.items(): _add_opts(sub.add_parser(name, help=h, **kw), opts)
     return parser
@@ -276,5 +311,18 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "billing":
         from .billing import PLAN_TIERS, BillingManager
         bm = BillingManager(a.db); print(_J(bm.get_usage_summary(a.tenant) if a.tenant else {"plan_tiers": PLAN_TIERS}))
+    elif a.cmd == "omni":
+        rep = _run_omni_command(a)
+        if a.json:
+            print(_J(rep))
+        else:
+            lines = [f"Shobdo Omni ({rep['mode']}): status={rep['status'].upper()} | onnx={rep['onnx_available']}/{rep['modality_count']} | dir={rep['models_dir']}"]
+            for mod, mstate in rep["modalities"].items():
+                vinfo = (rep.get("verified") or {}).get(mod)
+                vtxt = f" -> verify={'PASS' if vinfo['ok'] else 'FAIL'} ({vinfo.get('error') or vinfo['mode']})" if vinfo is not None else ""
+                lines.append(f"  - {mod:<8} {mstate}{vtxt}")
+            print("\n".join(lines))
+        if rep["status"] == "error":
+            raise SystemExit(1)
 
 if __name__ == "__main__": main()

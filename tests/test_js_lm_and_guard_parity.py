@@ -232,7 +232,8 @@ class TestJsAssetsHygieneAndSync(unittest.TestCase):
             self.assertTrue(jp.is_file() and run_node_check(jp).returncode == 0)
         for p in (EAR_LM_JS, KN_LM_JS, REPAIR_GUARD_JS, DOCS_INDEX_JSON, Path(__file__).resolve()):
             self.assertNotIn(EM_DASH, p.read_text(encoding="utf-8"))
-        self.assertLessEqual(sum(len(p.read_text(encoding="utf-8").splitlines()) for p in (WEB_DIR / "src").glob("*ear*.js")), 500)
+        ear_js = [p for p in (WEB_DIR / "src").glob("*ear*.js") if p.name != "onnx_clear.js"]
+        self.assertLessEqual(sum(len(p.read_text(encoding="utf-8").splitlines()) for p in ear_js), 500)
         idx = json.loads(DOCS_INDEX_JSON.read_text(encoding="utf-8"))
         paths = {e["path"] for e in idx.get("entries", [])}
         self.assertTrue(idx.get("count") == len(idx.get("entries", [])) and {"docs/SHOWCASE_OUTPUTS.md", "docs/RESEARCH_ATLAS.md", "docs/ARCHITECTURE_DEEP_DIVE.md"} <= paths)

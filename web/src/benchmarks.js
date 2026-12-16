@@ -45,6 +45,29 @@ const _FIG_SPEC = [
   ["v2_sota_pareto_head_to_head", "pareto", "Pareto Frontier", "EXP-SOTA-001 Live External SOTA Head-to-Head Edge Pareto Frontier", "Live Tesla T4 & 1T CPU head-to-head external SOTA benchmark (sota_baselines_v1.json, B=1,000 paired bootstrap): Ear v1.4 (23.3 MB, 7.01% SUBAK CER, 5/5 ASR baselines dominated including 1,617.8 MB Whisper-v3-turbo at 105.8x speedup & 967 MB BanglaASR at 77.3x, p=0.001), Pink-Noise 0 dB (89.58% vs 179.43%-237.64%), Read v2.1 (6.19 MB, 2.22% print / 23.41% handwritten vs Tesseract 69.10% & EasyOCR 53.49% at 277.9x faster), and Voice v2 Pro/Lite (5.35%/5.51% PER vs Meta MMS-TTS 18.36%, 14.6x smaller, 15.4x faster, p=0.001).", ["EXP-SOTA-001", "5/5 ASR Dominated", "14.6x Smaller TTS"]],
 ];
 export const RESEARCH_FIGURES = _FIG_SPEC.map(([id, category, categoryLabel, title, caption, badges]) => ({ id, file: `${id}.svg`, category, categoryLabel, title, caption, badges }));
+const _FRONTIER_V2_SPEC = [
+  ["v2_ten_modality_pareto_landscape", "frontier-v2", "10-Modality Pareto", "10-Modality Bangla Edge-AI Pareto Landscape", "Cross-family Size vs Error/Quality Pareto frontier across all 10 Shobdo v2.0 INT8 ONNX modalities under the 30 MB per-shard cap.", ["10 Modalities", "100% < 30 MB", "0 ConvInteger"]],
+  ["v2_ten_modality_platonic_matrix", "platonic", "Platonic Alignment", "14-Representation 10-Modality Platonic CKA & R^2 Matrix", "EXP-INTERP-005 linear CKA and Procrustes R^2 across all 10 Shobdo modalities (91/91 significant off-diagonal pairs at p<0.05).", ["14x14 Matrix", "91/91 p<0.05", "2.99x mKNN Lift"]],
+  ["v2_clear_speech_enhancement", "audio-frontier", "Speech Enhancement", "Shobdo Clear v2.0 Causal CRM+ERB Denoising & Ear Rescue", "+7.89 dB mean SI-SDR gain (-5 dB to 20 dB) cutting Ear v1.4 0 dB noisy ASR CER by -16.86 pp at 13.3x real-time in 1.39 MB.", ["1.39 MB INT8", "+7.89 dB SI-SDR", "-16.86 pp Ear CER"]],
+  ["v2_echo_speaker_diarization", "audio-frontier", "Speaker ID & Diarization", "Shobdo Echo v1.0 Speaker Verification EER & Diarization", "ECAPA-TDNN-Lite 384ch reaching 1.04% 192-d / 0.78% 64-d MRL EER, 0.9991 AUROC, and 14.09% 2-speaker DER in 2.70 MB INT8.", ["2.70 MB INT8", "0.78% 64-d EER", "0.9991 AUROC"]],
+  ["v2_bridge_trimodal_platonic", "trimodal", "Tri-Modal Platonic", "Shobdo Bridge v1.0 Audio + Vision + Text Platonic Retrieval", "6.28 MB 3-tower INT8 encoder aligning speech, H=48 document strips, and Bangla text (0.9059 T2I / 0.6221 A2T MRR@10, CKA 0.7846).", ["6.28 MB Total", "0.9059 T2I MRR", "0.7846 V-T CKA"]],
+  ["v2_embed_matryoshka_pareto", "text-frontier", "Matryoshka RAG", "Shobdo Embed v1.0 64-d/384-d MRL & 1-Bit Binary RAG Pareto", "10.81 MB INT8 retriever achieving 0.7971 MRR@10 (0.9615 Banglish vs 0.7349 e5-small) with lossless 64-d MRL (0.7973) & 1-bit binary (0.7825).", ["10.81 MB INT8", "0.9615 Banglish", "0.7973 64-d MRL"]],
+  ["v2_guard_pii_and_safety", "text-frontier", "Safety & PII Firewall", "Shobdo Guard v2.0 Multi-Head Safety, Injection & BD/IN PII Audit", "6.21 MB Conformer-Transformer achieving 1.0000 Safety F1, 1.0000 PII F1, 1.0000 injection AUROC, 240/240 adversarial block, 0% FPR.", ["6.21 MB INT8", "1.0000 Safety/PII", "85.33% Intent"]],
+  ["v2_duplex_and_snr_robustness", "audio-frontier", "Duplex & VAD", "Shobdo Pulse v1.0 Full-Duplex VAD & Multi-SNR Robustness", "256.59 KB INT8 causal VAD + semantic endpointer + SNR + accent classifier (0.9542 AUROC, 0.9769 @ 10 dB, 37.8x RT 1T CPU).", ["256.59 KB INT8", "0.9542 AUROC", "37.8x RT 1T"]],
+];
+export const FRONTIER_V2_FIGURES = _FRONTIER_V2_SPEC.map(([id, category, categoryLabel, title, caption, badges]) => ({ id, file: `${id}.svg`, category, categoryLabel, title, caption, badges }));
+export const TEN_MODALITY_SPECS = [
+  { id: "voice", name: "Shobdo Voice v2.0", group: "core", domain: "audio", shardMb: 9.13, opsNote: "Safe-INT8 (bn-IN + bn-BD)", desc: "24 kHz source-filter Bangla TTS with 4 multi-locale speakers, deterministic schwa deletion, and Bangla DSP Polish.", cardUrl: "MODEL_CARD_VOICE.md" },
+  { id: "sense", name: "Shobdo Sense v2.0", group: "core", domain: "text", shardMb: 48.15, opsNote: "Split INT8 (21.18 + 26.97 MB)", desc: "10-mode looped encoder + 8-layer KV-cached decoder for Banglish, code-mix, 5-region dialects, and repair.", cardUrl: "MODEL_CARD_SENSE.md" },
+  { id: "ear", name: "Shobdo Ear v1.3 FC22", group: "core", domain: "audio", shardMb: 23.31, opsNote: "Selective INT8 (0 ConvInteger)", desc: "16 kHz cache-aware streaming Bangla ASR with 320 ms chunks, Beam-8 decoding, and optional KN3 3-Gram LM.", cardUrl: "MODEL_CARD_EAR.md" },
+  { id: "read", name: "Shobdo Read v2.1", group: "core", domain: "text", shardMb: 7.01, opsNote: "Det 1.51 + Rec 5.50 MB", desc: "DBNet-Lite + SGM-stripped SVTR-LCNet offline Bangla OCR across UI, multi-font print, wild camera, and handwriting.", cardUrl: "MODEL_CARD_READ.md" },
+  { id: "pulse", name: "Shobdo Pulse v1.0", group: "frontier", domain: "audio", shardMb: 0.26, opsNote: "256.59 KB (EXP-VAD-001)", desc: "20 ms causal streaming VAD, semantic turn endpointer, barge-in detector, SNR estimator, and 6-class dialect accent ID.", cardUrl: "MODEL_CARD_PULSE.md" },
+  { id: "embed", name: "Shobdo Embed v1.0", group: "frontier", domain: "text", shardMb: 10.81, opsNote: "MRL 64..384-d + 1-bit", desc: "Bilingual Bangla/Banglish/English Matryoshka semantic retriever supporting 64-d lossless truncation and 1-bit binary RAG.", cardUrl: "MODEL_CARD_EMBED.md" },
+  { id: "guard", name: "Shobdo Guard v2.0", group: "frontier", domain: "text", shardMb: 6.21, opsNote: "Conformer 6L (EXP-GUARD-002)", desc: "Multi-head edge AI firewall: 6-class safety, prompt-injection shield, BD/IN PII BIO + regex redaction, 6-vertical intent.", cardUrl: "MODEL_CARD_GUARD.md" },
+  { id: "clear", name: "Shobdo Clear v2.0", group: "frontier", domain: "audio", shardMb: 1.39, opsNote: "CRM+ERB (EXP-CLEAR-002)", desc: "10 ms causal streaming speech denoiser rescuing Ear ASR under 0 dB noise (-16.86 pp CER cut).", cardUrl: "MODEL_CARD_CLEAR.md" },
+  { id: "echo", name: "Shobdo Echo v1.0", group: "frontier", domain: "audio", shardMb: 2.70, opsNote: "ECAPA-TDNN (EXP-ECHO-002e)", desc: "192/128/64-d MRL speaker verification and anti-chaining spherical K-means multi-speaker diarization.", cardUrl: "MODEL_CARD_ECHO.md" },
+  { id: "bridge", name: "Shobdo Bridge v1.0", group: "frontier", domain: "trimodal", shardMb: 6.28, opsNote: "3-Tower (1.80+1.81+2.66 MB)", desc: "Shared 384-d Platonic space unifying 16 kHz audio, H=48 document strips, and Bangla/Banglish text zero-shot.", cardUrl: "MODEL_CARD_BRIDGE.md" },
+];
 export const VOICE_AUDITION_SAMPLES = [
   { key: "bd_female", locale: "bn-BD", title: "Voice v2.0 · bn-BD Female", src: "./assets/samples/voice_v2_bd_female.wav", text: "ঢাকা থেকে চট্টগ্রাম যাওয়ার ট্রেনটা সকাল আটটায় ছাড়বে।", note: "Dhaka Bangladeshi female studio speaker" },
   { key: "bd_male", locale: "bn-BD", title: "Voice v2.0 · bn-BD Male", src: "./assets/samples/voice_v2_bd_male.wav", text: "আমাদের অফিসে আজকে নতুন প্রজেক্টের মিটিং আছে।", note: "Dhaka Bangladeshi male studio speaker" },
@@ -226,27 +249,90 @@ export function toggleFigureModalZoom(m) {
   m.stage.className = next ? "fig-modal-stage fig-modal-zoomed" : "fig-modal-stage";
   m.zoomBtn.setAttribute("aria-pressed", next ? "true" : "false"); m.zoomBtn.textContent = next ? "Fit 100%" : "Zoom 150%"; return next;
 }
+function buildFigureCardNode(fig, onInspect) {
+  const card = makeEl("article", "fig-card", null, { "data-fig-id": fig.id, "data-fig-category": fig.category }), thumbWrap = makeEl("div", "fig-thumb-wrap"), img = makeEl("img", "fig-thumb-img", null, { src: `${RAW_CHARTS}/${fig.file}`, alt: fig.title, loading: "lazy", decoding: "async" });
+  const offline = makeEl("div", "fig-offline-box"); offline.hidden = true; offline.append(makeEl("div", "", `Chart preview offline (${fig.categoryLabel})`), makeEl("span", "fig-offline-code", `docs/charts/${fig.file}`));
+  img.addEventListener?.("error", () => { img.hidden = true; offline.hidden = false; });
+  if (typeof onInspect === "function") thumbWrap.addEventListener?.("click", () => onInspect(fig));
+  thumbWrap.append(img, offline);
+  const body = makeEl("div", "fig-body"), catRow = makeEl("div", "fig-cat-row"), badgesEl = makeEl("div", "fig-badges"), actions = makeEl("div", "fig-actions");
+  catRow.append(makeEl("span", "fig-cat-pill", fig.categoryLabel), makeEl("span", "mono-seq", fig.file));
+  for (const b of fig.badges) badgesEl.appendChild(makeEl("span", "fig-meta-badge", b));
+  const zoomBtn = makeEl("button", "fig-zoom-btn", "Inspect / Zoom", { type: "button", "data-fig-inspect": fig.id });
+  if (typeof onInspect === "function") zoomBtn.addEventListener?.("click", () => onInspect(fig));
+  actions.append(zoomBtn, makeEl("a", "fig-src-link", "GitHub SVG", { href: `${BLOB_CHARTS}/${fig.file}`, target: "_blank", rel: "noopener" }));
+  body.append(catRow, makeEl("h3", "fig-title", fig.title), makeEl("p", "fig-caption", fig.caption), badgesEl, actions); card.append(thumbWrap, body);
+  return card;
+}
 export function renderFigureExplorer(gridEl, countEl, activeCategory = "all", onInspect = null) {
   if (!gridEl) return [];
   const normCat = String(activeCategory || "all").toLowerCase(), visible = normCat === "all" ? RESEARCH_FIGURES : RESEARCH_FIGURES.filter((f) => f.category === normCat);
   if (countEl) countEl.textContent = normCat === "all" ? `${visible.length} flagship figures across 7 categories` : `${visible.length} of ${RESEARCH_FIGURES.length} figures`;
   if (!visible.length) { gridEl.replaceChildren(makeEl("p", "status-line", `No figures found for category "${normCat}".`)); return []; }
   const frag = document.createDocumentFragment();
-  for (const fig of visible) {
-    const card = makeEl("article", "fig-card", null, { "data-fig-id": fig.id, "data-fig-category": fig.category }), thumbWrap = makeEl("div", "fig-thumb-wrap"), img = makeEl("img", "fig-thumb-img", null, { src: `${RAW_CHARTS}/${fig.file}`, alt: fig.title, loading: "lazy", decoding: "async" });
-    const offline = makeEl("div", "fig-offline-box"); offline.hidden = true; offline.append(makeEl("div", "", `Chart preview offline (${fig.categoryLabel})`), makeEl("span", "fig-offline-code", `docs/charts/${fig.file}`));
-    img.addEventListener?.("error", () => { img.hidden = true; offline.hidden = false; });
-    if (typeof onInspect === "function") thumbWrap.addEventListener?.("click", () => onInspect(fig));
-    thumbWrap.append(img, offline);
-    const body = makeEl("div", "fig-body"), catRow = makeEl("div", "fig-cat-row"), badgesEl = makeEl("div", "fig-badges"), actions = makeEl("div", "fig-actions");
-    catRow.append(makeEl("span", "fig-cat-pill", fig.categoryLabel), makeEl("span", "mono-seq", fig.file));
-    for (const b of fig.badges) badgesEl.appendChild(makeEl("span", "fig-meta-badge", b));
-    const zoomBtn = makeEl("button", "fig-zoom-btn", "Inspect / Zoom", { type: "button", "data-fig-inspect": fig.id });
-    if (typeof onInspect === "function") zoomBtn.addEventListener?.("click", () => onInspect(fig));
-    actions.append(zoomBtn, makeEl("a", "fig-src-link", "GitHub SVG", { href: `${BLOB_CHARTS}/${fig.file}`, target: "_blank", rel: "noopener" }));
-    body.append(catRow, makeEl("h3", "fig-title", fig.title), makeEl("p", "fig-caption", fig.caption), badgesEl, actions); card.append(thumbWrap, body); frag.appendChild(card);
-  }
+  for (const fig of visible) frag.appendChild(buildFigureCardNode(fig, onInspect));
   gridEl.replaceChildren(frag); return visible;
+}
+export function renderFrontierV2Charts(gridEl, countEl, onInspect = null) {
+  if (!gridEl) return [];
+  if (countEl) countEl.textContent = `${FRONTIER_V2_FIGURES.length} v2.0 10-modality & Platonic SVGs`;
+  const frag = document.createDocumentFragment();
+  for (const fig of FRONTIER_V2_FIGURES) frag.appendChild(buildFigureCardNode(fig, onInspect));
+  gridEl.replaceChildren(frag); return FRONTIER_V2_FIGURES;
+}
+function liveModalityMetric(id, metrics, ledger) {
+  const best = ledger?.tracks?.[id]?.best;
+  const v2 = metrics?.voice_v2 || {}, vu = v2.untruncated_reeval?.bangla_asr_untruncated || {}, s2 = metrics?.sense_v2 || {}, e1 = metrics?.ear_v1 || {}, r1 = metrics?.read_v1 || {};
+  switch (id) {
+    case "voice": return { metric: `${Number(vu.pro_a_safe_int8?.overall?.per_pct ?? 5.0).toFixed(2)}% Pro / ${Number(vu.lite_v2_safe_int8?.overall?.per_pct ?? 5.42).toFixed(2)}% Lite PER`, pareto: "100% Frontier (vs MMS-TTS 18.36%)", sizeMb: Number(v2.voice_v2_verification?.onnx_safe_int8_mb ?? 9.13) };
+    case "sense": return { metric: `${s2.loop2_region_id_acc_pct ?? 85.73}% RegID · 10 Modes`, pareto: "5.1x smaller than 247M BanglaT5", sizeMb: Number(pureInt8Mb(s2.export_pure_int8)) || 48.15 };
+    case "ear": return { metric: `${e1.benchmarks_streaming_int8_beam8?.subakko_bd_test?.cer_pct ?? 10.90}% SUBAK / ${e1.benchmarks_streaming_int8_beam8?.indictts_in_test?.cer_pct ?? 9.49}% IN CER`, pareto: "79x faster than Whisper-v3-turbo", sizeMb: Number(e1.onnx_export?.size_mb ?? 23.31) };
+    case "read": return { metric: `${r1.benchmarks_int8?.printed_multifont?.cer_pct ?? 2.02}% Print / ${r1.benchmarks_int8?.wild_camera_printed?.cer_pct ?? 3.23}% Wild CER`, pareto: "277.9x faster than EasyOCR", sizeMb: Number(r1.onnx_export?.total_mb ?? 7.01) };
+    case "pulse": return { metric: `${Number(best?.primary_val ?? 0.95).toFixed(4)} VAD AUROC · 1.66 dB SNR MAE`, pareto: "37.8x RT @ 1T CPU (0.53 ms/frame)", sizeMb: Number(best?.onnx_mb ?? 0.26) };
+    case "embed": return { metric: `${Number(best?.primary_val ?? 0.7971).toFixed(4)} MRR@10 · 0.9615 Banglish`, pareto: "+0.5394 vs 470 MB MiniLM-L12 (p=0.001)", sizeMb: Number(best?.onnx_mb ?? 10.81) };
+    case "guard": return { metric: `1.0000 Safety/PII F1 · ${(Number(best?.primary_val ?? 0.8533) * 100).toFixed(2)}% Intent`, pareto: "240/240 Adv Block · 0.0000 Benign FPR", sizeMb: Number(best?.onnx_mb ?? 6.21) };
+    case "clear": return { metric: `+${Number(best?.primary_val ?? 8.08).toFixed(2)} dB SI-SDR · -10.68 pp Ear @ 0 dB`, pareto: "12.2x real-time (0.0817 1T RTF)", sizeMb: Number(best?.onnx_mb ?? 1.39) };
+    case "echo": return { metric: `${Number(best?.primary_val ?? 1.04).toFixed(2)}% 192d / 0.78% 64d EER · 14.09% DER`, pareto: "0.9991 AUROC (768 trials, 0 leakage)", sizeMb: Number(best?.onnx_mb ?? 2.70) };
+    case "bridge": return { metric: `0.9059 T2I / 0.6221 A2T / ${Number(best?.primary_val ?? 0.2213).toFixed(4)} A2I`, pareto: "0.7846 Vision-Text CKA (3 towers)", sizeMb: Number(best?.onnx_mb ?? 6.28) };
+    default: return { metric: "Verified live", pareto: "Pareto frontier", sizeMb: 0 };
+  }
+}
+export function renderTenModalityDeck(gridEl, kpisEl, paretoEl, metrics = null, ledger = null, filter = "all") {
+  if (!gridEl) return [];
+  const normF = String(filter || "all").toLowerCase();
+  const visible = TEN_MODALITY_SPECS.filter((m) => normF === "all" || m.group === normF || m.domain === normF);
+  const enriched = visible.map((m) => ({ ...m, live: liveModalityMetric(m.id, metrics, ledger) }));
+  if (kpisEl) {
+    const totMb = TEN_MODALITY_SPECS.reduce((acc, m) => acc + (liveModalityMetric(m.id, metrics, ledger).sizeMb || m.shardMb), 0);
+    const keepCnt = Array.isArray(ledger?.experiments) ? ledger.experiments.filter((e) => e.status === "KEEP").length : 21;
+    kpisEl.replaceChildren(
+      makeStatCard("10 / 10", "keep", "Live ONNX modalities shipped (Core 4 + Frontier 6)"),
+      makeStatCard(`${totMb.toFixed(2)} MB`, "", "Combined 10-modality INT8 stack (max shard 26.97 MB < 30 MB)"),
+      makeStatCard("0 ConvInteger", "keep", "100% browser WASM + mobile EP graph portability"),
+      makeStatCard(`${keepCnt} KEEP`, "keep", `AutoResearch frontier promotions across ${Object.keys(ledger?.tracks || {}).length || 11} tracks`),
+    );
+  }
+  const gFrag = document.createDocumentFragment();
+  for (const m of enriched) {
+    const card = makeEl("article", "modality-deck-card", null, { "data-ten-mod": m.id });
+    const head = makeEl("div", "modality-deck-head");
+    head.append(makeEl("h3", "modality-deck-title", m.name), makeEl("span", m.group === "frontier" ? "ar-badge ar-badge-keep" : "ar-badge ar-badge-baseline", `${m.group === "frontier" ? "v2.0 Frontier" : "Core"} · ${m.live.sizeMb.toFixed(2)} MB`));
+    const meta = makeEl("div", "modality-deck-meta");
+    meta.append(makeEl("span", "bench-ci-badge ci", m.live.metric), makeEl("span", "bench-ci-badge", m.opsNote), makeEl("a", "fig-src-link", "Model Card", { href: `https://github.com/muhib-karim/shobdo/blob/main/docs/${m.cardUrl}`, target: "_blank", rel: "noopener" }));
+    card.append(head, makeEl("p", "modality-deck-desc", m.desc), meta);
+    gFrag.appendChild(card);
+  }
+  gridEl.replaceChildren(gFrag);
+  if (paretoEl) {
+    paretoEl.replaceChildren(
+      makeEl("h3", "sub-heading", `Shobdo v2.0 10-Modality Edge Pareto Summary (${enriched.length} shown)`),
+      appendRows(["Modality", "Tier", ["Size", "num"], "Headline Held-Out Performance", "Pareto / Speed Advantage"], enriched, (m) => [
+        mkStrong(m.name), makeEl("td", "mono-seq", m.group), makeEl("td", "num tabular", `${m.live.sizeMb.toFixed(2)} MB`),
+        makeEl("td", "mono-seq", m.live.metric), makeEl("td", "", m.live.pareto),
+      ], (m) => m.group === "frontier"),
+    );
+  }
+  return enriched;
 }
 export function renderVoiceAuditionStrip(gridEl, data, activeLocale = "all", playbackRate = 1.0) {
   if (!gridEl) return;
@@ -473,12 +559,18 @@ function initFigureExplorerUi() {
   document.addEventListener("keydown", (e) => { if (!m.backdrop || m.backdrop.hidden) return; if (e.key === "Escape") closeFigureModal(m); else if (e.key === "ArrowLeft") step(-1); else if (e.key === "ArrowRight") step(1); });
   bindSegmented("#figure-category-filters [data-fig-cat]", (b) => { activeCat = b.getAttribute("data-fig-cat") || "all"; visible = renderFigureExplorer(gridEl, countEl, activeCat, onInspect); });
   visible = renderFigureExplorer(gridEl, countEl, activeCat, onInspect);
+  if ($("frontier-v2-grid")) renderFrontierV2Charts($("frontier-v2-grid"), $("frontier-v2-count"), (fig) => openFigureModal(m, fig));
 }
 const fetchStrict = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
 async function initBenchmarksDashboard() {
   initFigureExplorerUi();
   const [mRes, lRes, sRes] = await Promise.allSettled([fetchStrict("./assets/metrics.json"), fetchStrict("./assets/autoresearch_ledger.json"), fetchStrict("./assets/sota_baselines_v1.json")]);
   const mD = mRes.status === "fulfilled" ? mRes.value : null, lD = lRes.status === "fulfilled" ? lRes.value : null, sD = sRes.status === "fulfilled" ? sRes.value : null;
+  if ($("ten-mod-grid")) {
+    let modF = "all";
+    bindSegmented("#ten-mod-filters [data-mod-filter]", (b) => { modF = b.getAttribute("data-mod-filter") || "all"; renderTenModalityDeck($("ten-mod-grid"), $("ten-mod-kpis"), $("ten-mod-pareto-root"), mD, lD, modF); });
+    renderTenModalityDeck($("ten-mod-grid"), $("ten-mod-kpis"), $("ten-mod-pareto-root"), mD, lD, modF);
+  }
   if ($("sotaParetoMount")) { if (!sD && sRes.status === "rejected") reportDiagnostic("benchmarks-sota-fetch", sRes.reason); renderSotaParetoTable($("sotaParetoMount"), sD, "asr"); }
   if (mD) {
     if ($("bench-ts")) $("bench-ts").textContent = mD.generated_utc || "n/a";

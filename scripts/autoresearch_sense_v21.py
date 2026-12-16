@@ -160,11 +160,30 @@ EXPERIMENTS: dict[str, dict[str, Any]] = {
         "polish_aux_caps": {"vashantor_en": 9000, "shobdo_norm_v21": 6000, "banglatlit_roman": 4500, "phonology_v2_g2p": 4500, "register": 4000, "banglapr": 4000, "banglagec": 4000, "real_ear_onnx": 3000, "banglapr_fix": 1200, "ocr_fix_synth": 1000, "fix_asr": 800, "fix_identity": 700},
         "run_ablations": True,
     },
+    "EXP-SENSE-010": {
+        "exp_id": "EXP-SENSE-010", "preset": "exp_sense_010_frontier", "track": "sense", "v2_preset": "pure_int8_v23",
+        "description": "Sense v3.0 H100/G4/A100/L4 Frontier (pure_int8_v23 + EXP-DISTILL-001 parallel bn<->en & dialect/register + Stage-1 R-Drop 0.0 2.1x speed -> Stage-2 R-Drop 0.30 10-mode balanced polish + Vashantor Guard & Tail SWA k=5)",
+        "vash_region_upsample_cap": dict(_VASH_CAP_V23), "vash_concat2_count": 12000, "region_extra_upsample": {}, "dialect_noisy_aug_copies": {},
+        "ear_mine_limit": 3000, "ear_fix_upsample": 2, "banglaasr_mine_limit": 0, "banglagec_train_cap": 30000, "banglapr_train_cap": 30000,
+        "banglapr_fix_cap": 7000, "ocr_fix_train_cap": 6000, "norm_train_cap": 22000, "distill_en_cap": 24000, "distill_dialect_cap": 8000,
+        "batch_size_h100": 64, "grad_accum_h100": 1, "batch_size_a100": 32, "grad_accum_a100": 2, "batch_size_l4": 16, "grad_accum_l4": 4,
+        "batch_size_t4": 8, "grad_accum_t4": 8, "precision": "bf16", "warm_lr": 2.0e-4, "cold_lr": 6.0e-4, "polish_lr": 9.0e-5,
+        "warm_warmup": 400, "cold_warmup": 800, "polish_warmup": 200, "warm_steps_l4": 18000, "warm_steps_t4": 8000, "warm_steps_a100": 26000,
+        "cold_steps_l4": 18000, "cold_steps_t4": 8000, "cold_steps_a100": 26000, "polish_steps": 5500, "polish_steps_l4": 4000, "polish_steps_t4": 2800,
+        "stage1_rdrop_alpha": 0.0, "rdrop_alpha": 0.30, "stage1_label_smoothing": 0.05, "stage2_label_smoothing": 0.02,
+        "stage1_src_char_drop": 0.04, "stage2_src_char_drop": 0.04, "region_loss_weight": 0.50, "polish_region_loss_weight": 0.60,
+        "swa_points": 6, "tail_swa_k": 5, "vashantor_val_guard": True, "max_vashantor_val_regression_pp": 0.0, "eval_max_steps": 160,
+        "max_minutes": 145.0, "polish_max_minutes": 45.0, "polish_extra_dialect_cap": 4000, "polish_max_rows": 95000, "polish_real_dominant": True,
+        "polish_vashantor_max_share": 0.32, "polish_core_real_target_share": 0.30, "polish_aux_target_share": 0.38,
+        "polish_aux_caps": {"vashantor_en": 9500, "shobdo_norm_v21": 6500, "banglatlit_roman": 4500, "phonology_v2_g2p": 4500, "register": 4200, "banglapr": 4000, "banglagec": 4000, "real_ear_onnx": 3000, "banglapr_fix": 1200, "ocr_fix_synth": 1000, "fix_asr": 800, "fix_identity": 700},
+        "run_ablations": True,
+    },
 }
 
 SENSE_PRESETS: dict[str, str] = {
     "exp_sense_001": "EXP-SENSE-001", "exp_sense_002": "EXP-SENSE-002", "exp_sense_003": "EXP-SENSE-003", "exp_sense_004": "EXP-SENSE-004",
     "exp_sense_005_a100": "EXP-SENSE-005", "exp_sense_006_a100": "EXP-SENSE-006", "exp_sense_007_a100": "EXP-SENSE-007", "exp_sense_008_h100": "EXP-SENSE-008", "exp_sense_009_h100": "EXP-SENSE-009",
+    "exp_sense_010_frontier": "EXP-SENSE-010",
 }
 REAL_CORE_POLISH_SOURCES: frozenset[str] = frozenset({
     "vashantor_bn", "vashantor_bn_up", "vashantor_bl", "vashantor_bl_up", "vashantor_bn_concat2", "vashantor_bl_concat2",
@@ -204,10 +223,12 @@ def resolve_exp_id(cli_exp_id: str | None = None, env: Mapping[str, str] | None 
 
 
 def resolve_sense_batch_config(exp_cfg: Mapping[str, Any], gpu_name: str) -> dict[str, Any]:
-    """Resolve GPU-appropriate batch_size, grad_accum, and precision (bf16 on H100/G4/A100/L4)."""
+    """Resolve GPU-appropriate batch_size, grad_accum, and precision (bf16 on H100/G4/A100/L40/L4)."""
     g = str(gpu_name or "").upper()
     is_h100 = any(k in g for k in ("H100", "H200", "B200", "RTX PRO", "BLACKWELL", "G4"))
-    is_a100, is_l4, is_cpu = "A100" in g, "L4" in g, (not g) or (g == "CPU")
+    is_a100 = "A100" in g or "L40" in g
+    is_l4 = ("L4" in g) and not is_a100
+    is_cpu = (not g) or (g == "CPU")
     tier = "h100" if is_h100 else ("a100" if is_a100 else ("l4" if is_l4 else "t4"))
     bsz = int(exp_cfg.get(f"batch_size_{tier}", exp_cfg.get("batch_size_a100", 32) if tier in ("h100", "a100") else (32 if tier == "l4" else 16)))
     gacc = int(exp_cfg.get(f"grad_accum_{tier}", exp_cfg.get("grad_accum_a100", 2) if tier in ("h100", "a100") else (2 if tier == "l4" else 4)))
@@ -218,7 +239,8 @@ def resolve_sense_batch_config(exp_cfg: Mapping[str, Any], gpu_name: str) -> dic
 def resolve_sense_stage_schedule(exp_cfg: Mapping[str, Any], gpu_name: str, *, warm_start: bool = False) -> dict[str, Any]:
     """Compute deterministic Stage 1 + Stage 2 schedule, wall-clock split, and Vashantor guard config."""
     bc, g = resolve_sense_batch_config(exp_cfg, gpu_name), str(gpu_name or "").upper()
-    is_a100, is_l4 = any(k in g for k in ("A100", "H100", "H200", "B200", "RTX PRO", "BLACKWELL", "G4")), "L4" in g
+    is_a100 = any(k in g for k in ("A100", "H100", "H200", "B200", "RTX PRO", "BLACKWELL", "G4", "L40"))
+    is_l4 = ("L4" in g) and not is_a100
     max_m = float(exp_cfg["max_minutes"])
     pol_m = min(float(exp_cfg["polish_max_minutes"]), max(10.0, max_m * 0.30))
     px = "warm" if warm_start else "cold"

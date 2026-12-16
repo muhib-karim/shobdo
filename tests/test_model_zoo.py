@@ -91,7 +91,7 @@ class TestModelZooIntegrity(unittest.TestCase):
 
     def test_manifest_and_registry_parity_and_30mb_cap(self) -> None:
         self.assertEqual((self.manifest["max_file_bytes"], self.registry["max_file_bytes"],
-                          self.manifest["release_tag"], self.registry["release_tag"]), (30_000_000, 30_000_000, "v1.0.0", "v1.0.0"))
+                          self.manifest["release_tag"], self.registry["release_tag"]), (30_000_000, 30_000_000, "v2.0.0", "v2.0.0"))
         for fname in (*SHIPPED_V1_ONNX_SHARDS, *REQUIRED_V1_SIDECARS):
             mf, rf = self.manifest_files[fname], self.registry_files[fname]
             self.assertEqual((mf["bytes"], mf["sha256"]), (rf["bytes"], rf["sha256"]))
@@ -180,7 +180,7 @@ class TestModelZooIntegrity(unittest.TestCase):
                      im["voice_v2_pro"]["weight_profile_summary"]["max_dynamic_range_db"])
         self.assertEqual((max_dr, qb["n"], qs["shipped_v1_matched_task_count"],
                           self.redteam["cases_passed"], self.redteam["cases_total"], self.redteam["advisories_count"]),
-                         (137.1, 10, 10, 119, 119, 0))
+                         (137.1, 10, 10, 145, 145, 0))
         self.assertAlmostEqual(qb["p_value"], 0.820312, places=5)
         for needle in (
             f"{fp['all_seven_v2_onnx_shards_mb']:.2f} MB", f"{fp['four_modality_default_lite_mb']:.2f} MB",

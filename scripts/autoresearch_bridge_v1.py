@@ -53,6 +53,13 @@ BRIDGE_PRESETS: dict[str, dict[str, Any]] = {
         "ema_decay": 0.998, "subak_shards": 20, "train_cap": 35000, "max_minutes": 45.0,
         "description": "Bridge v1.0 Colab A100/H100 Tri-Modal Platonic encoders (EXP-BRIDGE-001)",
     },
+    "exp_bridge_002_frontier": {
+        "exp_id": "EXP-BRIDGE-002", "preset": "exp_bridge_002_frontier", "revision": "v2.0",
+        "steps": 16000, "batch_size": 96, "lr": 1.2e-3, "min_lr": 3.0e-5, "warmup_steps": 500,
+        "ema_decay": 0.998, "subak_shards": 24, "train_cap": 36000, "max_minutes": 55.0,
+        "av_loss_weight": 1.5,
+        "description": "Bridge v2.0 H100/G4/A100/L4 Tri-Modal Platonic Frontier (EXP-BRIDGE-002): 36k SUBAK+IndicTTS+OFL triples, audio SpecAugment, 1.5x Audio<->Vision weight, <10 MB INT8",
+    },
 }
 
 
@@ -239,9 +246,16 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
         ema_models[k].load_state_dict(models[k].state_dict()); ema_models[k].eval(); models[k].train()
     logit_scale = torch.nn.Parameter(torch.tensor(math.log(16.0), device=dev))
     all_params = [p for m in models.values() for p in m.parameters()] + [logit_scale]
-    steps, bsz = int(args.steps), int(args.batch_size)
-    if not any(t in str(gpu_name).upper() for t in ("A100", "H100", "L4", "G4")):
+    steps, bsz, g_up = int(args.steps), int(args.batch_size), str(gpu_name).upper()
+    if any(t in g_up for t in ("A100", "H100", "G4", "L40")):
+        pass
+    elif "L4" in g_up:
+        bsz = min(bsz, 64)
+    else:
         bsz = min(bsz, 24)
+    av_w = float(getattr(args, "av_loss_weight", 0.90) or 0.90)
+    use_audio_aug = str(args.preset) == "exp_bridge_002_frontier"
+    print(f"[bridge-v1] GPU-adaptive batch_size={bsz} av_loss_weight={av_w} audio_specaug={use_audio_aug}", flush=True)
     opt, rng, deadline = torch.optim.AdamW(all_params, lr=float(args.lr), weight_decay=2e-4), random.Random(int(args.seed)), t0 + float(args.max_minutes) * 60.0 * 0.78
     loss_start = loss_end = 0.0
     steps_done = 0
@@ -274,14 +288,22 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
         mels_np, imgs_np, bids, ngids, masks = np.zeros((cur_b, mel_t, cfg.n_mels), dtype=np.float32), np.zeros((cur_b, 1, 48, 256), dtype=np.float32), [], [], []
         for bi, it in enumerate(batch_rows):
             m = it["mel"].astype(np.float32)
-            mels_np[bi] = m[(st := rng.randint(0, m.shape[0] - mel_t)) : st + mel_t].copy() if m.shape[0] >= mel_t else np.pad(m, ((0, mel_t - m.shape[0]), (0, 0)))
+            seg = m[(st := rng.randint(0, m.shape[0] - mel_t)) : st + mel_t].copy() if m.shape[0] >= mel_t else np.pad(m, ((0, mel_t - m.shape[0]), (0, 0)))
+            if use_audio_aug and rng.random() < 0.70:
+                if (fw := rng.randint(2, 6)) > 0:
+                    f0 = rng.randint(0, max(0, cfg.n_mels - fw))
+                    seg[:, f0 : f0 + fw] = 0.0
+                if (tw := rng.randint(8, 24)) > 0:
+                    t0_m = rng.randint(0, max(0, mel_t - tw))
+                    seg[t0_m : t0_m + tw, :] = 0.0
+            mels_np[bi] = seg
             imgs_np[bi, 0] = _render_img(it["text"], True, rng)
             b, ng, ms = encode_bridge_text(it["text"], cfg); bids.append(b); ngids.append(ng); masks.append(ms)
         opt.zero_grad(set_to_none=True)
         ea, ev = models["audio"](torch.from_numpy(mels_np).to(dev)), models["vision"](torch.from_numpy(imgs_np).to(dev))
         et = models["text"](torch.tensor(bids, dtype=torch.long, device=dev), torch.tensor(ngids, dtype=torch.long, device=dev), torch.tensor(masks, dtype=torch.long, device=dev))
         temp = torch.clamp(logit_scale.exp(), max=45.0)
-        loss = (_sym_infonce(ea, et, temp) + _sym_infonce(ev, et, temp) + 0.90 * _sym_infonce(ea, ev, temp)) / 2.90
+        loss = (_sym_infonce(ea, et, temp) + _sym_infonce(ev, et, temp) + av_w * _sym_infonce(ea, ev, temp)) / (2.0 + av_w)
         loss.backward(); torch.nn.utils.clip_grad_norm_(all_params, 2.0); opt.step()
         with torch.no_grad():
             d_ema = float(args.ema_decay)
@@ -338,10 +360,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--preset", choices=sorted(BRIDGE_PRESETS.keys()), default="exp_bridge_001_t4")
-    p.add_argument("--exp-id", default=EXPERIMENT_ID)
+    p.add_argument("--exp-id", default=None)
     p.add_argument("--out-dir", type=Path, default=Path("/content/shobdo/out"))
     p.add_argument("--work-dir", type=Path, default=Path("/content/shobdo/bridge_work"))
-    for f, t in (("--steps", int), ("--batch-size", int), ("--lr", float), ("--min-lr", float), ("--warmup-steps", int), ("--ema-decay", float), ("--subak-shards", int), ("--train-cap", int), ("--max-minutes", float)):
+    for f, t in (("--steps", int), ("--batch-size", int), ("--lr", float), ("--min-lr", float), ("--warmup-steps", int), ("--ema-decay", float), ("--subak-shards", int), ("--train-cap", int), ("--max-minutes", float), ("--av-loss-weight", float)):
         p.add_argument(f, type=t, default=None)
     p.add_argument("--seed", type=int, default=42)
     return p
@@ -350,9 +372,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_arg_parser().parse_args(list(argv) if argv is not None else None)
     p = BRIDGE_PRESETS[args.preset]
+    if args.exp_id is None:
+        args.exp_id = str(p.get("exp_id", EXPERIMENT_ID))
     for k in ("steps", "batch_size", "lr", "min_lr", "warmup_steps", "ema_decay", "subak_shards", "train_cap", "max_minutes"):
         if getattr(args, k) is None:
             setattr(args, k, p[k])
+    if getattr(args, "av_loss_weight", None) is None:
+        args.av_loss_weight = float(p.get("av_loss_weight", 0.90))
     if args.dry_run:
         print(json.dumps(run_dry_run(args.out_dir, preset=args.preset, seed=args.seed), ensure_ascii=False, indent=2, allow_nan=False))
         return 0

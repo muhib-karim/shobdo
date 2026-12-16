@@ -15,7 +15,7 @@ def test_npm_typescript_monorepo_contracts():
     for sub in ("phonology", "web", "node"):
         pdir = REPO_ROOT / "packages" / sub
         pkg, tsc = json.loads((pdir / "package.json").read_text(encoding="utf-8")), json.loads((pdir / "tsconfig.json").read_text(encoding="utf-8"))
-        assert (pkg["name"], pkg["version"], pkg["license"], tsc["compilerOptions"]["strict"]) == (f"@shobdo/{sub}", "1.0.0", "Apache-2.0", True)
+        assert (pkg["name"], pkg["version"], pkg["license"], tsc["compilerOptions"]["strict"]) == (f"@shobdo/{sub}", "2.0.0", "Apache-2.0", True)
         assert (pdir / "src" / "index.ts").is_file() and (sub != "phonology" or not pkg.get("dependencies"))
 
 

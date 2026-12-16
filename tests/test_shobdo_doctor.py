@@ -40,7 +40,7 @@ class TestShobdoDoctor(unittest.TestCase):
                           report["model_schema_version"], report["python"]["supported"],
                           report["manifest"]["present"], report["manifest"]["valid_json"],
                           report["manifest"]["parity_ok"], report["manifest"]["drifts"]),
-                         (True, True, "1.0.0", "2", True, True, True, True, []))
+                         (True, True, "2.0.0", "2", True, True, True, True, []))
         self.assertIn(report["status"], ("healthy", "degraded"))
         self.assertGreaterEqual(report["system"]["cpu_count"], 1)
 

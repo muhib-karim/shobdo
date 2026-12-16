@@ -1,4 +1,4 @@
-"""Package Shobdo Sense, Voice, Ear, and Read ONNX artifacts into a SHA-256-verified Android/Edge bundle."""
+"""Package Shobdo 10-modality ONNX artifacts into a SHA-256-verified Android/Edge bundle."""
 
 from __future__ import annotations
 
@@ -26,6 +26,25 @@ EAR_FILES = ("shobdo-ear-fc22-int8.onnx", "shobdo-ear-meta.json")
 EAR_FILES_ALT = ("shobdo-ear-fc22-int8.onnx", "shobdo-ear-fc22-int8.json")
 EAR_OPTIONAL_LM_FILES = ("shobdo-ear-lm-v1.json", "shobdo-ear-kn3-lm.json.gz")
 READ_FILES = ("shobdo-read-det-int8.onnx", "shobdo-read-rec-int8.onnx", "shobdo-read-meta.json")
+PULSE_FILES = ("shobdo-pulse-v1-int8.onnx", "shobdo-pulse-meta.json")
+EMBED_FILES = ("shobdo-embed-v1-int8.onnx", "shobdo-embed-meta.json")
+GUARD_FILES = ("shobdo-guard-v1-int8.onnx", "shobdo-guard-meta.json")
+CLEAR_FILES = ("shobdo-clear-v1-int8.onnx", "shobdo-clear-meta.json")
+ECHO_FILES = ("shobdo-echo-v1-int8.onnx", "shobdo-echo-meta.json")
+BRIDGE_FILES = (
+    "shobdo-bridge-audio-v1-int8.onnx",
+    "shobdo-bridge-vision-v1-int8.onnx",
+    "shobdo-bridge-text-v1-int8.onnx",
+    "shobdo-bridge-meta.json",
+)
+OPTIONAL_V2_FAMILIES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("pulse", PULSE_FILES),
+    ("embed", EMBED_FILES),
+    ("guard", GUARD_FILES),
+    ("clear", CLEAR_FILES),
+    ("echo", ECHO_FILES),
+    ("bridge", BRIDGE_FILES),
+)
 
 
 def sha256_file(path: Path) -> str:
@@ -59,7 +78,7 @@ def _record_files(models_dir: Path, out_dir: Path, names: list[str], release_tag
 def export_bundle(
     models_dir: Path,
     out_dir: Path,
-    release_tag: str = "v1.0.0",
+    release_tag: str = "v2.0.0",
     include_voice: bool = False,
     include_ear: bool = False,
     include_read: bool = False,
@@ -114,6 +133,12 @@ def export_bundle(
         family_lists["read"] = list(READ_FILES)
         selected.extend(READ_FILES)
 
+    if include_all:
+        for fam_name, fam_files in OPTIONAL_V2_FAMILIES:
+            if all((models_dir / n).is_file() for n in fam_files):
+                family_lists[fam_name] = list(fam_files)
+                selected.extend(fam_files)
+
     meta = json.loads((models_dir / "shobdo-sense-meta.json").read_text(encoding="utf-8"))
     files_entry, sha_lines, total_bytes = _record_files(models_dir, out_dir, selected, release_tag)
     by_name = {f["filename"]: f for f in files_entry}
@@ -163,11 +188,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--models-dir", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
-    p.add_argument("--release-tag", default="v1.0.0")
+    p.add_argument("--release-tag", default="v2.0.0")
     p.add_argument("--include-voice", action="store_true", help="Bundle Shobdo Voice Full (and optional Lite)")
     p.add_argument("--include-ear", action="store_true", help="Bundle Shobdo Ear FC22 INT8")
     p.add_argument("--include-read", action="store_true", help="Bundle Shobdo Read DBNet + SVTR INT8")
-    p.add_argument("--include-all", action="store_true", help="Bundle Voice + Sense + any available Ear/Read artifacts")
+    p.add_argument("--include-all", action="store_true", help="Bundle Voice + Sense + all available Ear/Read/Pulse/Embed/Guard/Clear/Echo/Bridge artifacts")
     args = p.parse_args()
     m = export_bundle(
         args.models_dir,

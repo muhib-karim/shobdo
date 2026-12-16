@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="theme-color" content="#0B132B" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://github.com https://objects.githubusercontent.com https://release-assets.githubusercontent.com; worker-src 'self' blob:;" />
-  <title>Shobdo Docs | Python SDK, Browser ESM &amp; Android Deployment</title>
-  <meta name="description" content="Developer documentation for integrating Shobdo Voice v2.0, Sense v2.0, Ear v1.3, and Read v2.1 via Python CLI/SDK, OpenAI-compatible HTTP server, ONNX Runtime Web ESM modules, and SHA-256 verified Android/iOS/HF bundles." />
+  <title>Shobdo v2.0 Docs | 10-Modality Python SDK, Browser ESM &amp; Deployment</title>
+  <meta name="description" content="Developer documentation for Shobdo v2.0 10-Modality Bangla Edge-AI OS (Voice, Sense, Ear, Read, Pulse, Embed, Guard, Clear, Echo, Bridge) via Python CLI/SDK (shobdo omni, shobdo serve), Browser ONNX ESM, Model Cards, and under-30 MB bundles." />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" /><link rel="manifest" href="./manifest.webmanifest" />
   <link rel="canonical" href="https://muhib-karim.github.io/shobdo/docs.html" />
   <meta property="og:type" content="website" /><meta property="og:site_name" content="Shobdo" /><meta property="og:locale" content="en_US" />
@@ -27,13 +27,14 @@
       <a class="nav-link" href="./inside.html">Inside Lab</a>
       <a class="nav-link" href="./benchmarks.html">Benchmarks</a>
       <a class="nav-link" href="./docs.html" aria-current="page">Docs</a>
+      <a class="nav-link" href="./pricing.html">Pricing &amp; ROI</a>
       <a class="nav-link" href="https://github.com/muhib-karim/shobdo" target="_blank" rel="noopener">GitHub</a>
     </nav>
   </div></header>
   <main>
     <div class="workspace-head">
-      <h1>Deploy Shobdo v1.0 in Python, browsers, Android, and iOS</h1>
-      <p>Zero external APIs, deterministic Python and JavaScript front-ends verified bit-for-bit in CI, OpenAI-compatible local HTTP daemon (<code>shobdo serve</code>), and split ONNX files strictly under 30 MB.</p>
+      <h1>Deploy Shobdo v2.0 (10 Modalities) in Python, browsers, Android, and iOS</h1>
+      <p>Zero external APIs, deterministic Python and JavaScript front-ends verified bit-for-bit in CI, unified 10-modality CLI (<code>shobdo omni</code>) &amp; OpenAI-compatible HTTP daemon (<code>shobdo serve</code>), and split ONNX files strictly under 30 MB.</p>
       <div style="margin-top:0.85rem;max-width:520px;">
         <input id="docs-search" type="search" placeholder="Search offline docs, apps, notebooks, and CLI..." aria-label="Search documentation" style="width:100%;padding:0.55rem 0.75rem;border-radius:8px;border:1px solid #cbd5e1;" />
         <ul id="docs-search-results" style="list-style:none;padding:0;margin:0.4rem 0 0;"></ul>
@@ -41,10 +42,11 @@
     </div>
     <section class="section-wrap docs-layout">
       <nav class="docs-toc" aria-label="Documentation sections">
-        <a href="#python-sdk">Python SDK and CLI</a>
+        <a href="#python-sdk">Python SDK &amp; shobdo omni</a>
         <a href="#local-server">OpenAI-compatible local server</a>
-        <a href="#turnkey-apps">Offline Bangla apps</a>
-        <a href="#notebooks">Interactive Colab notebooks</a>
+        <a href="#turnkey-apps">Offline Bangla apps (7)</a>
+        <a href="#model-cards">10-Modality Model Cards</a>
+        <a href="#notebooks">Interactive Colab notebooks (8)</a>
         <a href="#browser-esm">Browser ONNX ESM</a>
         <a href="#android-bundle">Android, iOS and Rambler bundle</a>
         <a href="#tensor-contract">ONNX tensor contract</a>
@@ -64,18 +66,27 @@ shobdo-phonology "বাড়ি আর বারি, কাঁটা আর �
 # Synthesize 24 kHz WAV locally via ONNX CPU (Voice v2.0 Lite 9.13 MB supports in_female/in_male/bd_female/bd_male)
 shobdo-voice "আমি বাংলায় গান গাই।" --model web/models/shobdo-voice-v2-lite-int8.onnx --voice bd_female --speed 1.0 --output hello.wav
 # Run Sense v2.0 across 10 modes (&lt;bn&gt;, &lt;mix&gt;, &lt;dialect&gt;, &lt;fix&gt;, &lt;roman&gt;, &lt;norm&gt;, &lt;g2p&gt;, &lt;en&gt;, &lt;register&gt;, &lt;punct&gt;)
-shobdo-sense "kal amar office e meeting ache" --mode "&lt;mix&gt;" --beam-size 4 --models-dir web/models</code></pre>
+shobdo-sense "kal amar office e meeting ache" --mode "&lt;mix&gt;" --beam-size 4 --models-dir web/models
+# Inspect &amp; verify all 10 live ONNX engines via ShobdoOmni
+shobdo omni --models-dir web/models --verify --json
+# Run v2.0 frontier audio, speaker, and tri-modal encoders from CLI
+shobdo clear noisy.wav -o clean.wav
+shobdo echo speaker1.wav --compare speaker2.wav --dim 192 --json
+shobdo bridge "ঢাকা থেকে চট্টগ্রাম ট্রেন" --audio hello.wav --dim 384</code></pre>
           </div>
           <div class="code-block-wrap">
             <div class="code-head"><span>Python</span><button class="copy-btn" type="button" data-copy>Copy</button></div>
             <pre><code>from shobdo import Phonology, SenseONNX, VoiceONNX
+from shobdo.omni import ShobdoOmni
 
 # 1. Zero-dependency Bengali phonological trace
 print(Phonology.trace("বিজ্ঞান ও স্বাধীন দেশের মানুষ")["symbols"])
-# 2. Local ONNX Sense v2.0 (10 modes; beam_size=1 fast greedy or beam_size=4 batched quality)
+# 2. Unified 10-modality ONNX orchestrator (Voice, Sense, Ear, Read, Pulse, Embed, Guard, Clear, Echo, Bridge)
+omni = ShobdoOmni("web/models", threads=1)
+print(omni.health())
+# 3. Local ONNX Sense v2.0 &amp; 24 kHz Voice
 sense = SenseONNX("web/models", threads=1)
 print(sense.run("afne kila asoin?", mode="&lt;dialect&gt;", beam_size=4))  # [Sylhet] আপনি কেমন আছেন? | How are you?
-# 3. Local ONNX 24 kHz Voice (Voice v2.0 Safe-INT8 9.13 MB / 9.95 MB, or v0.1 Full / Lite)
 voice = VoiceONNX("web/models/shobdo-voice-v2-lite-int8.onnx", threads=1)
 pcm, sr = voice.speak("আপনি কেমন আছেন?", voice="bd_female", speed=1.0)
 voice.speak_to_wav("আপনি কেমন আছেন?", "hello.wav", voice="bd_female")</code></pre>
@@ -95,14 +106,35 @@ curl -s -X POST http://127.0.0.1:8080/v1/audio/transcriptions -F "file=@hello.wa
         </section>
         <section id="turnkey-apps">
           <h2 class="section-title">Turnkey offline Bangla browser apps</h2>
-          <p class="section-desc">Launch five standalone offline web applications directly from static GitHub Pages:</p>
+          <p class="section-desc">Launch seven standalone offline web applications directly from static GitHub Pages:</p>
           <ul>
+            <li><a href="./apps/speech-cleaner.html">Offline Speech Cleaner, VAD &amp; Speaker Diarizer</a> (Clear v1.0 + Pulse v1.0 + Echo v1.0)</li>
+            <li><a href="./apps/bangla-rag-guard.html">Offline Private Bangla RAG &amp; PII Safety Firewall</a> (Embed v1.0 MRL/Binary + Guard v2.0)</li>
             <li><a href="./apps/dialect-translator.html">Live Regional Dialect Translator</a> (Ear -&gt; Sense <code>&lt;dialect&gt;</code> -&gt; Voice)</li>
             <li><a href="./apps/narrator.html">Long-Form Bangla Narrator</a> (10-stage normalizer + SSML-Lite + Voice)</li>
             <li><a href="./apps/ime-sandbox.html">Banglish &amp; Code-Mix IME Sandbox</a> (Sense <code>&lt;bn&gt;</code> / <code>&lt;mix&gt;</code>)</li>
             <li><a href="./apps/a11y-reader.html">Accessibility Document Reader</a> (Read OCR + Voice)</li>
             <li><a href="./apps/voice-typing.html">Streaming Bangla Voice Typing</a> (Ear FC22 + Sense <code>&lt;fix&gt;</code>)</li>
           </ul>
+        </section>
+        <section id="model-cards">
+          <h2 class="section-title">10-Modality Model Cards</h2>
+          <p class="section-desc">Full architecture specs, dataset provenance, quantization parity, and held-out evaluations for all 10 Apache-2.0 ONNX families.</p>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Modality</th><th>Footprint &amp; Headline</th><th>Model Card</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Shobdo Voice v2.0</strong></td><td>9.13 / 9.95 MB Safe-INT8 · 5.00% Pro / 5.42% Lite PER</td><td><a href="https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_VOICE.md" target="_blank" rel="noopener">MODEL_CARD_VOICE.md</a></td></tr>
+              <tr><td><strong>Shobdo Sense v2.0</strong></td><td>48.15 MB Split INT8 · 10 modes · 85.73% Loop-2 RegID</td><td><a href="https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_SENSE.md" target="_blank" rel="noopener">MODEL_CARD_SENSE.md</a></td></tr>
+              <tr><td><strong>Shobdo Ear v1.3 FC22</strong></td><td>23.31 MB Selective INT8 · 10.90% SUBAK / 9.49% IN CER</td><td><a href="https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_EAR.md" target="_blank" rel="noopener">MODEL_CARD_EAR.md</a></td></tr>
+              <tr><td><strong>Shobdo Read v2.1</strong></td><td>7.01 MB INT8 · 2.02% Print / 7.33% Wild Cam CER</td><td><a href="https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_READ.md" target="_blank" rel="noopener">MODEL_CARD_READ.md</a></td></tr>
+              <tr><td><strong>Shobdo Pulse v1.0</strong></td><td>256.59 KB INT8 · 0.9542 VAD AUROC · 1.66 dB SNR MAE</td><td><a href="https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_PULSE.md" target="_blank" rel="noopener">MODEL_CARD_PULSE.md</a></td></tr>
+              <tr><td><strong>Shobdo Embed v1.0</strong></td><td>10.81 MB INT8 · 0.7971 MRR@10 · 0.9615 Banglish · 64-d/1-bit</td><td><a href="https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_EMBED.md" target="_blank" rel="noopener">MODEL_CARD_EMBED.md</a></td></tr>
+              <tr><td><strong>Shobdo Guard v2.0</strong></td><td>6.21 MB INT8 · 1.0000 Safety/PII F1 · 85.33% Intent · 0% FPR</td><td><a href="https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_GUARD.md" target="_blank" rel="noopener">MODEL_CARD_GUARD.md</a></td></tr>
+              <tr><td><strong>Shobdo Clear v2.0</strong></td><td>1.39 MB INT8 · +7.89 dB SI-SDR · -16.86 pp Ear CER @ 0 dB</td><td><a href="https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_CLEAR.md" target="_blank" rel="noopener">MODEL_CARD_CLEAR.md</a></td></tr>
+              <tr><td><strong>Shobdo Echo v1.0</strong></td><td>2.70 MB INT8 · 1.04% 192d / 0.78% 64d EER · 14.09% DER</td><td><a href="https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_ECHO.md" target="_blank" rel="noopener">MODEL_CARD_ECHO.md</a></td></tr>
+              <tr><td><strong>Shobdo Bridge v1.0</strong></td><td>6.28 MB 3-Tower INT8 · 0.9059 T2I / 0.6221 A2T MRR@10</td><td><a href="https://github.com/muhib-karim/shobdo/blob/main/docs/MODEL_CARD_BRIDGE.md" target="_blank" rel="noopener">MODEL_CARD_BRIDGE.md</a></td></tr>
+            </tbody>
+          </table></div>
         </section>
         <section id="notebooks">
           <h2 class="section-title">Interactive Colab notebooks</h2>
@@ -117,6 +149,7 @@ curl -s -X POST http://127.0.0.1:8080/v1/audio/transcriptions -F "file=@hello.wa
               <tr><td><strong>Ear v1.3 ASR &amp; Read v2.1 OCR</strong><br /><span class="mono-seq">notebooks/05_shobdo_ear_asr_and_read_ocr.ipynb</span></td><td>Streaming 16 kHz Ear v1.3 FC22 (23.31 MB INT8, Beam-8 + optional 259 KB N-best LM) and offline Read v2.1 OCR (6.19 MB INT8) printed, wild-camera + handwritten pipelines.</td><td class="num"><a href="https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/05_shobdo_ear_asr_and_read_ocr.ipynb" target="_blank" rel="noopener">Open in Colab</a> · <a href="https://github.com/muhib-karim/shobdo/blob/main/notebooks/05_shobdo_ear_asr_and_read_ocr.ipynb" target="_blank" rel="noopener">GitHub</a></td></tr>
               <tr><td><strong>Unified 4-modality benchmark</strong><br /><span class="mono-seq">notebooks/06_shobdo_unified_4modality_benchmark.ipynb</span></td><td>Reproducible 10-axis Shobdo-Bench v2.0 evaluation across Voice v2.0, Sense v2.0, Ear v1.3, Read v2.1, and CalibratedRepairGuard cross-modal chaining.</td><td class="num"><a href="https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/06_shobdo_unified_4modality_benchmark.ipynb" target="_blank" rel="noopener">Open in Colab</a> · <a href="https://github.com/muhib-karim/shobdo/blob/main/notebooks/06_shobdo_unified_4modality_benchmark.ipynb" target="_blank" rel="noopener">GitHub</a></td></tr>
               <tr><td><strong>Research atlas &amp; Pareto verification</strong><br /><span class="mono-seq">notebooks/07_shobdo_research_atlas_and_pareto.ipynb</span></td><td>Live verification of 21 Karpathy AutoResearch runs, 3-objective Pareto dominance, 119/119 Red-Team &amp; 142/142 linguistic stress telemetry.</td><td class="num"><a href="https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/07_shobdo_research_atlas_and_pareto.ipynb" target="_blank" rel="noopener">Open in Colab</a> · <a href="https://github.com/muhib-karim/shobdo/blob/main/notebooks/07_shobdo_research_atlas_and_pareto.ipynb" target="_blank" rel="noopener">GitHub</a></td></tr>
+              <tr><td><strong>10-Modality v2.0 Frontier &amp; Platonic Alignment</strong><br /><span class="mono-seq">notebooks/08_shobdo_v2_ten_modality_frontier.ipynb</span></td><td>Hands-on CPU ONNX walkthrough for Pulse, Embed, Guard, Clear, Echo, and Bridge plus the 14-representation Platonic CKA &amp; Procrustes R^2 matrix.</td><td class="num"><a href="https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/08_shobdo_v2_ten_modality_frontier.ipynb" target="_blank" rel="noopener">Open in Colab</a> · <a href="https://github.com/muhib-karim/shobdo/blob/main/notebooks/08_shobdo_v2_ten_modality_frontier.ipynb" target="_blank" rel="noopener">GitHub</a></td></tr>
             </tbody>
           </table></div>
         </section>
@@ -127,6 +160,12 @@ curl -s -X POST http://127.0.0.1:8080/v1/audio/transcriptions -F "file=@hello.wa
             <div class="code-head"><span>JavaScript (ES Module)</span><button class="copy-btn" type="button" data-copy>Copy</button></div>
             <pre><code>import { ShobdoVoiceEngine, encodeWavBlob } from "./src/onnx_voice.js";
 import { ShobdoSenseEngine } from "./src/onnx_sense.js";
+import { ClearONNXEngine } from "./src/onnx_clear.js";
+import { PulseONNXEngine } from "./src/onnx_pulse.js";
+import { EchoONNXEngine } from "./src/onnx_echo.js";
+import { EmbedONNXEngine } from "./src/onnx_embed.js";
+import { GuardONNXEngine } from "./src/onnx_guard.js";
+import { BridgeONNXEngine } from "./src/onnx_bridge.js";
 
 const sense = new ShobdoSenseEngine("./models");
 const voice = new ShobdoVoiceEngine("./models");
@@ -134,7 +173,17 @@ const voice = new ShobdoVoiceEngine("./models");
 const { output } = await sense.run("kal amar office e meeting ache", "&lt;mix&gt;", { beamSize: 4 });
 const variant = (await voice.hasVariant("lite")) ? "lite" : "full";
 const { pcm, sampleRate, rtf } = await voice.synthesize(output, { voice: "female", variant, speed: 1.0 });
-console.log(`Synthesized at ${rtf.toFixed(1)}x real-time:`, URL.createObjectURL(encodeWavBlob(pcm, sampleRate)));</code></pre>
+
+// Run v2.0 Frontier audio, RAG/guardrail, and tri-modal engines locally
+const clear = new ClearONNXEngine("./models");
+const pulse = new PulseONNXEngine("./models");
+const echo = new EchoONNXEngine("./models");
+const embed = new EmbedONNXEngine("./models");
+const guard = new GuardONNXEngine("./models");
+const bridge = new BridgeONNXEngine("./models");
+const scan = await guard.scan("আমার বিকাশ 01712345678");
+const hits = await embed.search("bkash limit", ["বিকাশ দৈনিক লিমিট ২৫,০০০ টাকা"], { dim: 64, binary: true });
+console.log(scan.redactedText, hits[0].score, encodeWavBlob(pcm, sampleRate), rtf);</code></pre>
           </div>
         </section>
         <section id="android-bundle">
@@ -158,6 +207,12 @@ console.log(`Synthesized at ${rtf.toFixed(1)}x real-time:`, URL.createObjectURL(
               <tr><td><strong>Sense v2.0 Decoder (26.97 MB Pure-INT8)</strong><br /><span class="mono-seq">shobdo-sense-decoder-int8.onnx</span></td><td class="mono-seq">token_id [B,1] int64 · step_pos [1] int64 · src_mask [1,L] fp32 · cross_k/v_0..7 · past_k/v_0..7 [B,6,P,64] fp32 (dynamic B=1 greedy or B=4 Beam-4)</td><td class="mono-seq">logits [B,8192] fp32 · present_k/v_0..7 [B,6,P+1,64] fp32</td></tr>
               <tr><td><strong>Shobdo Ear v1.3 FC22 (23.31 MB Selective INT8)</strong><br /><span class="mono-seq">shobdo-ear-fc22-int8.onnx</span></td><td class="mono-seq">mel [1,32,80] fp32 · cache_k/v [14,1,4,64,64] fp32 · cache_conv [14,1,256,8] fp32 · cache_len [1] fp32 · cache_s1 [1,1,2,80] · cache_s2 [1,128,2,40] · cache_s3 [1,128,2,20] fp32</td><td class="mono-seq">log_probs [1,4,1025] fp32 · next_cache_k/v/conv/len/s1..3</td></tr>
               <tr><td><strong>Shobdo Read v2.1 OCR (6.19 MB INT8)</strong><br /><span class="mono-seq">shobdo-read-det-int8.onnx</span> (1.51 MB)<br /><span class="mono-seq">shobdo-read-rec-int8.onnx</span> (4.69 MB)</td><td class="mono-seq">image [1,3,512,512] fp32 (det) · line_img [1,3,48,W] fp32 (rec)</td><td class="mono-seq">prob_map [1,1,512,512] fp32 (det) · log_probs [1,T,188] fp32 (rec)</td></tr>
+              <tr><td><strong>Shobdo Pulse v1.0 VAD &amp; Accent (0.26 MB INT8)</strong><br /><span class="mono-seq">shobdo-pulse-v1-int8.onnx</span></td><td class="mono-seq">mel [1,1,40] fp32 · cache_in [1,704] fp32</td><td class="mono-seq">speech_prob [1,1] · endpoint_prob [1,1] · accent_logits [1,1,6] · snr_est_db [1,1] · cache_out [1,704] fp32</td></tr>
+              <tr><td><strong>Shobdo Embed v1.0 MRL Retriever (10.81 MB INT8)</strong><br /><span class="mono-seq">shobdo-embed-v1-int8.onnx</span></td><td class="mono-seq">input_ids [B,L] int64 · attention_mask [B,L] int64</td><td class="mono-seq">embedding [B,384] fp32 (MRL slices: 64, 128, 256, 384 + 1-bit)</td></tr>
+              <tr><td><strong>Shobdo Guard v2.0 Safety &amp; PII (6.21 MB INT8)</strong><br /><span class="mono-seq">shobdo-guard-v1-int8.onnx</span></td><td class="mono-seq">byte_ids [B,L] int64 · ngram_ids [B,L] int64 · attention_mask [B,L] fp32</td><td class="mono-seq">safety_logits [B,6] · pii_logits [B,L,15] · intent_logits [B,6] fp32</td></tr>
+              <tr><td><strong>Shobdo Clear v1.0 Enhancer (1.39 MB INT8)</strong><br /><span class="mono-seq">shobdo-clear-v1-int8.onnx</span></td><td class="mono-seq">spec_ri [B,T,322] fp32 · cache_in [B,2176] fp32</td><td class="mono-seq">clean_ri [B,T,322] fp32 · cache_out [B,2176] fp32</td></tr>
+              <tr><td><strong>Shobdo Echo v1.0 Speaker ID (2.70 MB INT8)</strong><br /><span class="mono-seq">shobdo-echo-v1-int8.onnx</span></td><td class="mono-seq">log_mel [B,T,40] fp32</td><td class="mono-seq">embedding [B,192] fp32 (MRL slices: 64, 128, 192)</td></tr>
+              <tr><td><strong>Shobdo Bridge v1.0 Tri-Modal (6.28 MB INT8)</strong><br /><span class="mono-seq">shobdo-bridge-audio-v1-int8.onnx</span><br /><span class="mono-seq">shobdo-bridge-vision-v1-int8.onnx</span><br /><span class="mono-seq">shobdo-bridge-text-v1-int8.onnx</span></td><td class="mono-seq">audio: log_mel [1,T,40] fp32 · vision: image [1,1,48,W] fp32 · text: input_ids/ngram_ids/attention_mask [B,128] int64</td><td class="mono-seq">embedding [B,384] fp32 (MRL slices: 64, 128, 256, 384)</td></tr>
             </tbody>
           </table></div>
         </section>

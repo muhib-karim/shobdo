@@ -5,8 +5,8 @@ authors:
   - family-names: Karim
     given-names: Muhib
     alias: muhib-karim
-version: "1.0.0"
-date-released: "2026-12-06"
+version: "2.0.0"
+date-released: "2026-12-16"
 license: Apache-2.0
 repository-code: "https://github.com/muhib-karim/shobdo"
 url: "https://muhib-karim.github.io/shobdo/"

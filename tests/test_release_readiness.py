@@ -42,7 +42,7 @@ class TestReleaseReadiness(unittest.TestCase):
         self.assertIn("version", project.get("dynamic", []))
         self.assertEqual(pyproj["tool"]["setuptools"]["dynamic"]["version"]["attr"], "shobdo._version.__version__")
         from shobdo._version import __version__
-        self.assertEqual(__version__, "1.0.0")
+        self.assertEqual(__version__, "2.0.0")
         lic = project["license"]
         self.assertEqual(lic.get("text") if isinstance(lic, dict) else lic, "Apache-2.0")
         self.assertEqual(project.get("dependencies"), [])
@@ -50,7 +50,7 @@ class TestReleaseReadiness(unittest.TestCase):
             self.assertIn(key, project.get("optional-dependencies", {}))
         m = re.search(r'^version:\s*"([^"]+)"', (REPO_ROOT / "CITATION.cff").read_text(encoding="utf-8"), flags=re.MULTILINE)
         self.assertIsNotNone(m)
-        self.assertEqual(m.group(1), "1.0.0")
+        self.assertEqual(m.group(1), "2.0.0")
 
     def test_pyproject_packages_and_package_data_exist_on_disk(self) -> None:
         pyproj = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
@@ -135,7 +135,8 @@ class TestReleaseReadiness(unittest.TestCase):
     def test_changelog_v1_0_0_entry_comprehensive_and_linked(self) -> None:
         changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertNotIn(EM_DASH, changelog)
-        for tok in ("## [Unreleased]", "## [1.0.0] - 2026-12-06", "[Unreleased]: https://github.com/muhib-karim/shobdo/compare/v1.0.0...HEAD",
+        for tok in ("## [Unreleased]", "## [2.0.0] - 2026-12-16", "## [1.0.0] - 2026-12-06", "[Unreleased]: https://github.com/muhib-karim/shobdo/compare/v2.0.0...HEAD",
+                    "[2.0.0]: https://github.com/muhib-karim/shobdo/compare/v1.0.0...v2.0.0",
                     "[1.0.0]: https://github.com/muhib-karim/shobdo/compare/v0.3.0...v1.0.0"):
             self.assertIn(tok, changelog)
         v1_section = changelog.split("## [1.0.0] - 2026-12-06", 1)[1].split("## [0.3.0]", 1)[0]

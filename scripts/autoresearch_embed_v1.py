@@ -46,6 +46,7 @@ EMBED_PRESETS: dict[str, dict[str, Any]] = {
     "exp_embed_001_t4": {"exp_id": "EXP-EMBED-001", "preset": "exp_embed_001_t4", "revision": EMBED_REVISION, "steps": 14000, "batch_size": 64, "lr": 8.0e-4, "min_lr": 2.0e-5, "warmup_steps": 600, "temperature": 0.05, "hard_neg_weight": 0.25, "vashantor_cap": 15000, "banglatlit_cap": 30000, "aksharantar_cap": 30000, "sangraha_cap": 35000, "subak_cap": 10000, "indictts_cap": 6000, "max_minutes": 45.0, "description": "Embed v1.0 Colab T4/L4 preset (EXP-EMBED-001): clean-room Vashantor + BanglaTLit + filtered Aksharantar + Sangraha + SUBAK.KO + IndicTTS multi-view MRL InfoNCE (64/128/256/384-d) with in-batch hard negatives, <15 MB INT8 ONNX inside 45m"},
     "exp_embed_001_a100": {"exp_id": "EXP-EMBED-001", "preset": "exp_embed_001_a100", "revision": EMBED_REVISION, "steps": 28000, "batch_size": 128, "lr": 1.0e-3, "min_lr": 2.0e-5, "warmup_steps": 1000, "temperature": 0.05, "hard_neg_weight": 0.30, "vashantor_cap": 25000, "banglatlit_cap": 60000, "aksharantar_cap": 60000, "sangraha_cap": 80000, "subak_cap": 20000, "indictts_cap": 10000, "max_minutes": 60.0, "description": "Embed v1.0 Colab A100 preset (EXP-EMBED-001): scaled clean-room multi-view MRL InfoNCE (64/128/256/384-d) + in-batch hard negatives, 28k steps bsz=128, <15 MB INT8 ONNX"},
     "exp_embed_002_h100": {"exp_id": "EXP-EMBED-002", "preset": "exp_embed_002_h100", "revision": "v2.0", "steps": 18000, "batch_size": 128, "lr": 9.0e-4, "min_lr": 2.0e-5, "warmup_steps": 700, "temperature": 0.05, "hard_neg_weight": 0.35, "moco_queue_size": 4096, "binary_loss_weight": 0.35, "distill_bn_en_cap": 90000, "vashantor_cap": 25000, "banglatlit_cap": 60000, "aksharantar_cap": 60000, "sangraha_cap": 70000, "subak_cap": 20000, "indictts_cap": 10000, "max_minutes": 45.0, "description": "Embed v2.0 Extreme Frontier (EXP-EMBED-002): EXP-DISTILL-001 parallel bn<->en + MoCo 4096 hard-negative queue + STE 1-bit Binary QAT + MRL (64/128/256/384-d) to beat e5-small in 10.8 MB"},
+    "exp_embed_003_frontier": {"exp_id": "EXP-EMBED-003", "preset": "exp_embed_003_frontier", "revision": "v2.0", "steps": 22000, "batch_size": 256, "lr": 1.0e-3, "min_lr": 2.0e-5, "warmup_steps": 800, "temperature": 0.05, "hard_neg_weight": 0.20, "moco_queue_size": 4096, "moco_start_step": 1000, "binary_loss_weight": 0.20, "ste_start_frac": 0.75, "balanced_buckets": True, "distill_bn_en_cap": 90000, "vashantor_cap": 25000, "banglatlit_cap": 60000, "aksharantar_cap": 60000, "sangraha_cap": 70000, "subak_cap": 20000, "indictts_cap": 10000, "max_minutes": 55.0, "description": "Embed v2.0 Frontier (EXP-EMBED-003): Balanced 3-track curriculum (35% bn<->en + 35% dialect/banglish + 30% mono) + delayed MoCo-4096 + late STE 1-bit QAT (final 25%) in 10.8 MB"},
 }
 
 
@@ -456,10 +457,18 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
     model = model.to(device); optimizer = torch.optim.AdamW(model.parameters(), lr=float(args.lr), weight_decay=0.01)
     use_amp = device.type == "cuda"; scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     steps, bsz, g_up = int(args.steps), int(args.batch_size), str(gpu_name or "").upper()
-    if str(args.preset) == "exp_embed_002_h100":
-        bsz = 256 if any(t in g_up for t in ("H100", "A100", "G4")) else (128 if "L4" in g_up else 64)
+    if str(args.preset) in ("exp_embed_002_h100", "exp_embed_003_frontier"):
+        bsz = 256 if any(t in g_up for t in ("H100", "A100", "G4", "L40")) else (128 if "L4" in g_up else 64)
         print(f"[embed-v2] GPU-adaptive batch_size={bsz} on {gpu_name}", flush=True)
     temp, hard_w, msz, bw = float(args.temperature), float(args.hard_neg_weight), int(getattr(args, "moco_queue_size", 0) or 0), float(getattr(args, "binary_loss_weight", 0.0) or 0.0)
+    moco_start, ste_start = int(getattr(args, "moco_start_step", 0) or 0), int(steps * float(getattr(args, "ste_start_frac", 0.0) or 0.0))
+    use_bal = bool(getattr(args, "balanced_buckets", False))
+    b_en = [r for r in tr_pairs if r.get("source") in ("vashantor_dia_en", "vashantor_std_en", "distill_en_to_bn", "distill_bn_to_en")]
+    b_dl = [r for r in tr_pairs if r.get("source") in ("vashantor_dia_std", "vashantor_dia_bl", "vashantor_std_bl", "banglatlit", "aksharantar_clean")]
+    b_mo = [r for r in tr_pairs if r.get("source") not in ("vashantor_dia_en", "vashantor_std_en", "distill_en_to_bn", "distill_bn_to_en", "vashantor_dia_std", "vashantor_dia_bl", "vashantor_std_bl", "banglatlit", "aksharantar_clean")]
+    bal_ready = use_bal and len(b_en) >= 32 and len(b_dl) >= 32 and len(b_mo) >= 32
+    if bal_ready:
+        print(f"[embed-v2] Balanced 3-track sampler active: bn_en={len(b_en):,} dialect_bl={len(b_dl):,} mono={len(b_mo):,}", flush=True)
     mq = F.normalize(torch.randn(msz, cfg.d_model, device=device), p=2, dim=-1) if msz > 0 else None
     mptr, max_s, losses, tt0 = 0, float(args.max_minutes) * 60.0, [], time.perf_counter()
     model.train()
@@ -467,23 +476,35 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
     for step in range(steps):
         if (time.perf_counter() - tt0) > max_s * 0.85:
             print(f"[embed-v1] Wall-clock safety stop at step {step}/{steps}", flush=True); break
-        if step > 0 and ((step * bsz) % len(tr_pairs)) < bsz:
-            rng.shuffle(tr_pairs)
+        if bal_ready:
+            n_en = round(bsz * 0.35); n_dl = round(bsz * 0.35); n_mo = bsz - n_en - n_dl
+            if step > 0 and ((step * n_en) % len(b_en)) < n_en: rng.shuffle(b_en)
+            if step > 0 and ((step * n_dl) % len(b_dl)) < n_dl: rng.shuffle(b_dl)
+            if step > 0 and ((step * n_mo) % len(b_mo)) < n_mo: rng.shuffle(b_mo)
+            batch = (
+                [b_en[(step * n_en + k) % len(b_en)] for k in range(n_en)]
+                + [b_dl[(step * n_dl + k) % len(b_dl)] for k in range(n_dl)]
+                + [b_mo[(step * n_mo + k) % len(b_mo)] for k in range(n_mo)]
+            )
+        else:
+            if step > 0 and ((step * bsz) % len(tr_pairs)) < bsz:
+                rng.shuffle(tr_pairs)
+            batch = [tr_pairs[(step * bsz + k) % len(tr_pairs)] for k in range(bsz)]
         lr = cosine_lr_with_warmup(step, steps, float(args.lr), float(args.min_lr), int(args.warmup_steps))
         for pg in optimizer.param_groups:
             pg["lr"] = lr
-        batch = [tr_pairs[(step * bsz + k) % len(tr_pairs)] for k in range(bsz)]
         si, sm = encode_batch_ids([b["src"] for b in batch], cfg, pad_to_max=False)
         ti, tm = encode_batch_ids([b["tgt"] for b in batch], cfg, pad_to_max=False)
         with torch.amp.autocast("cuda", dtype=torch.float16, enabled=use_amp):
             qm, pm = model.encode_mrl(torch.tensor(si, dtype=torch.long, device=device), torch.tensor(sm, dtype=torch.long, device=device)), model.encode_mrl(torch.tensor(ti, dtype=torch.long, device=device), torch.tensor(tm, dtype=torch.long, device=device))
         labels, sloss, eye = torch.arange(bsz, device=device), torch.zeros((), device=device, dtype=torch.float32), torch.eye(bsz, device=device, dtype=torch.bool)
+        use_mq = mq is not None and step >= moco_start
         for dim in cfg.mrl_dims:
             qf, pf = qm[dim].float(), pm[dim].float()
             logits = torch.matmul(qf, pf.T) / temp
-            ce_f = F.cross_entropy(torch.cat((logits, torch.matmul(qf, mq.T) / temp), dim=-1), labels) if (dim == cfg.d_model and mq is not None) else F.cross_entropy(logits, labels)
+            ce_f = F.cross_entropy(torch.cat((logits, torch.matmul(qf, mq.T) / temp), dim=-1), labels) if (dim == cfg.d_model and use_mq) else F.cross_entropy(logits, labels)
             sloss = sloss + (0.5 * (ce_f + F.cross_entropy(logits.T, labels)) + hard_w * F.softplus(logits.masked_fill(eye, -1e4).max(dim=-1).values - logits.diagonal() + 2.0).mean()) / float(len(cfg.mrl_dims))
-        if bw > 0.0:
+        if bw > 0.0 and step >= ste_start:
             qf, pf = qm[cfg.d_model].float(), pm[cfg.d_model].float()
             bq, bp, sb = qf + (torch.sign(qf) - qf).detach(), pf + (torch.sign(pf) - pf).detach(), math.sqrt(float(cfg.d_model))
             bl = torch.matmul(bq / sb, (bp / sb).T) / temp
@@ -537,12 +558,13 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
 def build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="EXP-EMBED-001: Shobdo Embed v1.0 (<15 MB INT8) Matryoshka Bangla Embedder AutoResearch.")
     p.add_argument("--preset", choices=sorted(EMBED_PRESETS.keys()), default="exp_embed_001_t4")
-    p.add_argument("--exp-id", default=EXPERIMENT_ID)
+    p.add_argument("--exp-id", default=None)
     p.add_argument("--out-dir", type=Path, default=REPO_ROOT / "results" / "autoresearch_embed")
     p.add_argument("--work-dir", type=Path, default=Path("/tmp/shobdo_embed_work"))
-    for k in (*_EMBED_REQ, "distill_bn_en_cap", "moco_queue_size", "binary_loss_weight"):
-        t = float if k in ("lr", "min_lr", "temperature", "hard_neg_weight", "max_minutes", "binary_loss_weight") else int
+    for k in (*_EMBED_REQ, "distill_bn_en_cap", "moco_queue_size", "moco_start_step", "binary_loss_weight", "ste_start_frac"):
+        t = float if k in ("lr", "min_lr", "temperature", "hard_neg_weight", "max_minutes", "binary_loss_weight", "ste_start_frac") else int
         p.add_argument("--" + k.replace("_", "-"), type=t, default=None)
+    p.add_argument("--balanced-buckets", action="store_true", default=None)
     p.add_argument("--distill-tar", type=Path, default=None)
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--skip-baselines", action="store_true")
@@ -553,10 +575,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_arg_parser().parse_args(list(argv) if argv is not None else None)
     pc = EMBED_PRESETS[args.preset]
+    if args.exp_id is None:
+        args.exp_id = str(pc.get("exp_id", EXPERIMENT_ID))
     for k in _EMBED_REQ:
         if getattr(args, k) is None:
             setattr(args, k, pc[k])
-    for ok_, dflt in (("moco_queue_size", 0), ("binary_loss_weight", 0.0), ("distill_bn_en_cap", 0)):
+    for ok_, dflt in (("moco_queue_size", 0), ("moco_start_step", 0), ("binary_loss_weight", 0.0), ("ste_start_frac", 0.0), ("balanced_buckets", False), ("distill_bn_en_cap", 0)):
         if getattr(args, ok_) is None:
             setattr(args, ok_, pc.get(ok_, dflt))
     if args.dry_run:

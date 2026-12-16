@@ -15,7 +15,7 @@ from tests._helpers import REPO_ROOT
 
 
 def test_sdk_phonology_and_version():
-    assert __version__.startswith("1.0")
+    assert __version__.startswith("2.0")
     assert len(Phonology.trace("বিজ্ঞান ও স্বাধীন দেশের মানুষ।")["words"]) >= 4
     assert "o" in Phonology.phonemize("অতি সুন্দর নদী").symbols
 

@@ -10274,14 +10274,14 @@
     "suite_version": "1.0.0",
     "mode": "live_onnx",
     "all_passed": true,
-    "cases_passed": 119,
-    "cases_total": 119,
+    "cases_passed": 145,
+    "cases_total": 145,
     "cases_failed": 0,
     "pass_rate_pct": 100.0,
-    "categories_passed": 10,
-    "categories_total": 10,
+    "categories_passed": 14,
+    "categories_total": 14,
     "advisories_count": 0,
-    "elapsed_ms": 4501.23,
+    "elapsed_ms": 5705.34,
     "categories": [
       {
         "key": "unicode_nfc_zwnj_spoofing",
@@ -10289,7 +10289,7 @@
         "mode": "pure_python",
         "passed_cases": 9,
         "total_cases": 9,
-        "elapsed_ms": 0.6
+        "elapsed_ms": 0.72
       },
       {
         "key": "dense_juktakkhor_phonology",
@@ -10297,7 +10297,7 @@
         "mode": "pure_python",
         "passed_cases": 15,
         "total_cases": 15,
-        "elapsed_ms": 0.96
+        "elapsed_ms": 0.98
       },
       {
         "key": "numeric_currency_overflow",
@@ -10305,7 +10305,7 @@
         "mode": "pure_python",
         "passed_cases": 12,
         "total_cases": 12,
-        "elapsed_ms": 52.19
+        "elapsed_ms": 54.13
       },
       {
         "key": "ssml_injection_and_nesting",
@@ -10313,7 +10313,7 @@
         "mode": "pure_python",
         "passed_cases": 8,
         "total_cases": 8,
-        "elapsed_ms": 0.39
+        "elapsed_ms": 0.4
       },
       {
         "key": "repair_guard_loop_and_script_attacks",
@@ -10321,7 +10321,7 @@
         "mode": "pure_python",
         "passed_cases": 15,
         "total_cases": 15,
-        "elapsed_ms": 1.57
+        "elapsed_ms": 1.59
       },
       {
         "key": "ear_audio_edge_cases",
@@ -10329,7 +10329,7 @@
         "mode": "live_onnx",
         "passed_cases": 7,
         "total_cases": 7,
-        "elapsed_ms": 769.18
+        "elapsed_ms": 190.4
       },
       {
         "key": "read_image_edge_cases",
@@ -10337,7 +10337,7 @@
         "mode": "live_onnx",
         "passed_cases": 15,
         "total_cases": 15,
-        "elapsed_ms": 786.99
+        "elapsed_ms": 832.68
       },
       {
         "key": "sense_code_mix_and_dialect_stress",
@@ -10345,7 +10345,7 @@
         "mode": "live_onnx",
         "passed_cases": 11,
         "total_cases": 11,
-        "elapsed_ms": 1552.99
+        "elapsed_ms": 1559.28
       },
       {
         "key": "cross_modal_roundtrip_consistency",
@@ -10353,15 +10353,47 @@
         "mode": "live_onnx",
         "passed_cases": 6,
         "total_cases": 6,
-        "elapsed_ms": 1011.41
+        "elapsed_ms": 213.32
       },
       {
         "key": "provenance_and_manifest_integrity",
         "title": "Provenance, SHA-256 Manifest & Zero-ConvInteger Audit",
         "mode": "pure_python",
-        "passed_cases": 21,
-        "total_cases": 21,
-        "elapsed_ms": 322.67
+        "passed_cases": 35,
+        "total_cases": 35,
+        "elapsed_ms": 436.88
+      },
+      {
+        "key": "clear_speech_enhancer_adversarial",
+        "title": "Clear Speech Enhancer Adversarial & NaN Immunity",
+        "mode": "pure_python",
+        "passed_cases": 3,
+        "total_cases": 3,
+        "elapsed_ms": 37.64
+      },
+      {
+        "key": "echo_speaker_spoof_and_diarize_bounds",
+        "title": "Echo Speaker Spoofing, Norm & Diarization Bounds",
+        "mode": "pure_python",
+        "passed_cases": 3,
+        "total_cases": 3,
+        "elapsed_ms": 49.06
+      },
+      {
+        "key": "bridge_cross_modal_poisoning",
+        "title": "Bridge Tri-Modal Poisoning & Binary Code Bounds",
+        "mode": "pure_python",
+        "passed_cases": 3,
+        "total_cases": 3,
+        "elapsed_ms": 17.36
+      },
+      {
+        "key": "guard_banglish_obfuscation_jailbreaks",
+        "title": "Guard Banglish Jailbreaks & Bengali-Digit PII",
+        "mode": "pure_python",
+        "passed_cases": 3,
+        "total_cases": 3,
+        "elapsed_ms": 55.75
       }
     ]
   },

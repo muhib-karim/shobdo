@@ -55,6 +55,12 @@ CLEAR_PRESETS: dict[str, dict[str, Any]] = {
         "subak_shards": 16, "train_cap": 30000, "max_minutes": 45.0,
         "description": "Clear v1.0 Colab A100/H100 causal CRM+ERB speech enhancer (EXP-CLEAR-001)",
     },
+    "exp_clear_002_frontier": {
+        "exp_id": "EXP-CLEAR-002", "preset": "exp_clear_002_frontier", "revision": "v2.0",
+        "steps": 14000, "batch_size": 32, "lr": 1.2e-3, "min_lr": 2.5e-5, "warmup_steps": 400, "ema_decay": 0.998,
+        "subak_shards": 12, "train_cap": 24000, "max_minutes": 48.0, "mel_loss_weight": 0.25,
+        "description": "Clear v2.0 H100/G4/A100/L4 Perceptual 80-bin Log-Mel+SI-SDR CRM+ERB Enhancer (EXP-CLEAR-002): 24k clean utterances + HTK Log-Mel L1 loss matching Ear ASR frontend, <2.5 MB INT8",
+    },
 }
 
 
@@ -300,6 +306,25 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
             noisy_b[bi], clean_b[bi] = mix / pk, clean_seg / pk
         return torch.from_numpy(noisy_b).to(dev), torch.from_numpy(clean_b).to(dev)
 
+    mel_w = float(getattr(args, "mel_loss_weight", 0.0) or 0.0)
+    mel_fb_t = None
+    ear_hann_t = None
+    if mel_w > 0.0:
+        from shobdo_ear.frontend import LOG_FLOOR, PREEMPH, build_hann_window, build_htk_mel_bank
+        fb = np.zeros((80, 257), dtype=np.float32)
+        for m_i, sp_list in enumerate(build_htk_mel_bank()):
+            for k_i, w_val in sp_list:
+                fb[m_i, k_i] = float(w_val)
+        mel_fb_t = torch.from_numpy(fb).to(dev)
+        ear_hann_t = torch.tensor(build_hann_window(400), dtype=torch.float32, device=dev)
+        print(f"[clear-v2] Perceptual 80-bin HTK Log-Mel L1 loss enabled (weight={mel_w})", flush=True)
+
+    def _log_mel_batch(wav: torch.Tensor) -> torch.Tensor:
+        pe = torch.cat((wav[:, :1], wav[:, 1:] - PREEMPH * wav[:, :-1]), dim=-1)
+        st = torch.stft(pe, n_fft=512, hop_length=160, win_length=400, window=ear_hann_t, center=False, return_complex=True)
+        pwr = st.real.pow(2) + st.imag.pow(2)
+        return torch.log(torch.clamp(torch.matmul(pwr.transpose(1, 2), mel_fb_t.t()), min=LOG_FLOOR))
+
     def _loss_fn(est_ri: torch.Tensor, clean_w: torch.Tensor) -> tuple[torch.Tensor, float]:
         nb = cfg.n_bins
         est_w = torch.istft(torch.complex(est_ri[..., :nb], est_ri[..., nb:]).transpose(1, 2), n_fft=cfg.n_fft, hop_length=cfg.hop_length, win_length=cfg.win_length, window=win_t, center=True, length=seg_len)
@@ -309,7 +334,10 @@ def run_live_training(args: argparse.Namespace) -> dict[str, Any]:
         r0, e0 = clean_w - clean_w.mean(dim=-1, keepdim=True), est_w - est_w.mean(dim=-1, keepdim=True)
         proj = ((e0 * r0).sum(dim=-1, keepdim=True) / ((r0 * r0).sum(dim=-1, keepdim=True) + 1e-8)) * r0
         si_sdr = 10.0 * torch.log10((proj.pow(2).sum(dim=-1) + 1e-6) / ((e0 - proj).pow(2).sum(dim=-1) + 1e-6))
-        return 0.60 * l_mag + 0.40 * l_ri - si_sdr.mean() * 0.04, float(si_sdr.mean().item())
+        tot_loss = 0.60 * l_mag + 0.40 * l_ri - si_sdr.mean() * 0.04
+        if mel_w > 0.0 and mel_fb_t is not None:
+            tot_loss = tot_loss + mel_w * F.l1_loss(_log_mel_batch(est_w), _log_mel_batch(clean_w))
+        return tot_loss, float(si_sdr.mean().item())
 
     loss_start = loss_end = 0.0
     steps_done = 0
@@ -470,13 +498,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--preset", choices=sorted(CLEAR_PRESETS.keys()), default="exp_clear_001_t4")
-    p.add_argument("--exp-id", default=EXPERIMENT_ID)
+    p.add_argument("--exp-id", default=None)
     p.add_argument("--out-dir", type=Path, default=Path("/content/shobdo/out"))
     p.add_argument("--work-dir", type=Path, default=Path("/content/shobdo/clear_work"))
     p.add_argument("--ear-onnx", type=Path, default=None)
     p.add_argument("--eval-onnx", type=Path, default=None)
     p.add_argument("--eval-meta", type=Path, default=None)
-    for f, t in (("--steps", int), ("--batch-size", int), ("--lr", float), ("--min-lr", float), ("--warmup-steps", int), ("--ema-decay", float), ("--subak-shards", int), ("--train-cap", int), ("--max-minutes", float)):
+    for f, t in (("--steps", int), ("--batch-size", int), ("--lr", float), ("--min-lr", float), ("--warmup-steps", int), ("--ema-decay", float), ("--subak-shards", int), ("--train-cap", int), ("--max-minutes", float), ("--mel-loss-weight", float)):
         p.add_argument(f, type=t, default=None)
     p.add_argument("--seed", type=int, default=42)
     return p
@@ -485,9 +513,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_arg_parser().parse_args(list(argv) if argv is not None else None)
     p = CLEAR_PRESETS[args.preset]
+    if args.exp_id is None:
+        args.exp_id = str(p.get("exp_id", EXPERIMENT_ID))
     for k in ("steps", "batch_size", "lr", "min_lr", "warmup_steps", "ema_decay", "subak_shards", "train_cap", "max_minutes"):
         if getattr(args, k) is None:
             setattr(args, k, p[k])
+    if getattr(args, "mel_loss_weight", None) is None:
+        args.mel_loss_weight = float(p.get("mel_loss_weight", 0.0))
     if args.dry_run:
         print(json.dumps(run_dry_run(args.out_dir, preset=args.preset, seed=args.seed), ensure_ascii=False, indent=2, allow_nan=False))
         return 0

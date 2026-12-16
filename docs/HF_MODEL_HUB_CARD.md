@@ -56,7 +56,7 @@ metrics:
   - chrf
   - bleu
 model-index:
-  - name: Shobdo v1.0.0
+  - name: Shobdo v2.0.0
     results:
       - task:
           type: text-to-speech
@@ -175,7 +175,7 @@ model-index:
           type: other
           name: "Cross-Modal Quantization & Adversarial Red-Team Audit"
         dataset:
-          name: "Shobdo v1.0.0 10-Task Matched Quantization & 10-Category Red-Team Suite"
+          name: "Shobdo v2.0.0 10-Task Matched Quantization & 14-Category Red-Team Suite"
           type: shobdo-bench-v2
           split: audit
         metrics:
@@ -190,9 +190,9 @@ model-index:
             value: 100.0
 ---
 
-# Shobdo `v1.0.0` - Clean-Room Apache-2.0 Bangla Edge-AI ONNX Suite
+# Shobdo `v2.0.0` - Clean-Room Apache-2.0 Bangla Edge-AI ONNX Suite
 
-**Shobdo `v1.0.0`** is a unified, 100% clean-room **Apache-2.0** four-modality Bangla + Banglish Edge-AI ONNX suite covering **Voice TTS**, **Sense 10-Mode NLP**, **Ear Streaming ASR**, and **Read OCR** in **`7` universal INT8 ONNX shards (`96.77 MB` total; largest shard `26.97 MB < 30.00 MB`)** plus **`6` required metadata sidecars** (`341.22 KB`) + optional `shobdo-ear-lm-v1.json` (`259.27 KB`, `5,501` unigrams / `2,571` bigrams, `-1.01 pp` IndicTTS WER at `0.23 ms/utt`).
+**Shobdo `v2.0.0`** is a unified, 100% clean-room **Apache-2.0** four-modality Bangla + Banglish Edge-AI ONNX suite covering **Voice TTS**, **Sense 10-Mode NLP**, **Ear Streaming ASR**, and **Read OCR** in **`7` universal INT8 ONNX shards (`96.77 MB` total; largest shard `26.97 MB < 30.00 MB`)** plus **`6` required metadata sidecars** (`341.22 KB`) + optional `shobdo-ear-lm-v1.json` (`259.27 KB`, `5,501` unigrams / `2,571` bigrams, `-1.01 pp` IndicTTS WER at `0.23 ms/utt`).
 
 Every shipped shard uses standard ONNX opset 17 with **`0` `ConvInteger`**, **`0` `MatMulNBits`**, and **`0` SGM** training-only nodes across **`15,465` total graph ops** (`747` quant ops: `354` `DynamicQuantizeLinear` + `393` `MatMulInteger`), enabling identical binary execution on Python CPU, single-thread Browser WebAssembly (no `SharedArrayBuffer` / COOP / COEP headers required), Node.js, Android, and iOS.
 
@@ -305,9 +305,9 @@ Verify every downloaded file with `sha256sum -c SHA256SUMS.txt`:
 
 ## 4. Red-Team Audit, Quantization Fidelity & Clean-Room Provenance
 
-- **10-Category Adversarial Bangla Red-Team Suite (`results/telemetry/redteam_audit_v1.json`):** **`119/119`** cases passed (**`100.0%`** across `10/10` categories, mode `live_onnx`, **`0` advisories**).
+- **10-Category Adversarial Bangla Red-Team Suite (`results/telemetry/redteam_audit_v1.json`):** **`145/145`** cases passed (**`100.0%`** across `14/14` categories, mode `live_onnx`, **`0` advisories**).
 - **Matched FP32-vs-INT8 Statistical Audit (`results/telemetry/statistical_audit_v1.json`):** Across **`10` matched tasks**, exact permutation **`p = 0.8203`**, mean INT8 - FP32 delta **`-0.053 pp`** (95% bootstrap CI `[-0.274, +0.105] pp`), worst-case drift **`0.94 pp <= 0.50 pp`**.
-- **45-Experiment AutoResearch Provenance (`autoresearch/results.tsv`):** **`45` fixed-budget experiments** (`24 KEEP`, `19 DISCARD`, `2 BASELINE`, `0 CRASH`; `74.021` GPU-hours), producing the shipped frontiers including Ear `v1.4` (`EXP-EAR-008`) and Read `v2.3` (`EXP-READ-006`).
+- **48-Experiment AutoResearch Provenance (`autoresearch/results.tsv`):** **`48` fixed-budget experiments** (`25 KEEP`, `21 DISCARD`, `2 BASELINE`, `0 CRASH`; `76.896` GPU-hours), producing the shipped frontiers including Ear `v1.4` (`EXP-EAR-008`) and Read `v2.3` (`EXP-READ-006`).
 - **Clean-Room SPDX Provenance (`data/provenance_registry.json`):** Strict allowlist (`Apache-2.0`, `MIT`, `BSD-3-Clause`, `CC0-1.0`, `CC-BY-4.0`, `OFL-1.1`) covering **`26` verified datasets**, **`14` verified base/teacher/eval models**, and **`1` OFL font pack**, with **`25` blocked non-commercial / copyleft sources** and **`0` data leakage violations**.
 
 ---

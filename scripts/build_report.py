@@ -581,13 +581,13 @@ _README_HERO = (
 _COLAB = "https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/"
 _LIVE_HUB = (
     "### Live Studio, Turnkey Offline Apps & Deep Research Hubs\n\n| Destination | What Lives There |\n| :--- | :--- |\n"
-    "| **[Interactive Studio Pro v2](https://muhib-karim.github.io/shobdo/)** | Browser-native Voice + Sense + Ear ASR + Read OCR + Multimodal Pipeline + Phonology Lab (zero backend) |\n"
+    "| **[Interactive Studio Pro v2](https://muhib-karim.github.io/shobdo/)** | Browser-native Voice + Sense + Ear ASR + Read OCR + Pulse + Embed + Guard + Clear + Echo + Bridge (zero backend) |\n"
     "| **[Live Model Outputs Showcase](docs/SHOWCASE_OUTPUTS.md)** | Playable 24 kHz `.wav` audio samples + Mel/F0 spectrograms, real base64-PNG OCR line strips, all 10 Sense modes & 5 dialects (with honest failure diagnosis), streaming Ear transcripts, `shobdo doctor` & 10-category Red-Team audit |\n"
-    "| **5 Turnkey Offline Apps** | [Dialect Translator](https://muhib-karim.github.io/shobdo/apps/dialect-translator.html) · [Audiobook Narrator](https://muhib-karim.github.io/shobdo/apps/narrator.html) · [Banglish IME Sandbox](https://muhib-karim.github.io/shobdo/apps/ime-sandbox.html) · [Voice Typing](https://muhib-karim.github.io/shobdo/apps/voice-typing.html) · [Accessibility Reader](https://muhib-karim.github.io/shobdo/apps/a11y-reader.html) |\n"
+    "| **7 Turnkey Offline Apps** | [Dialect Translator](https://muhib-karim.github.io/shobdo/apps/dialect-translator.html) · [Audiobook Narrator](https://muhib-karim.github.io/shobdo/apps/narrator.html) · [Banglish IME Sandbox](https://muhib-karim.github.io/shobdo/apps/ime-sandbox.html) · [Voice Typing](https://muhib-karim.github.io/shobdo/apps/voice-typing.html) · [Accessibility Reader](https://muhib-karim.github.io/shobdo/apps/a11y-reader.html) · [Speech Cleaner](https://muhib-karim.github.io/shobdo/apps/speech-cleaner.html) · [Bangla RAG + Guard](https://muhib-karim.github.io/shobdo/apps/bangla-rag-guard.html) |\n"
     "| **[Inside X-Ray Lab v2](https://muhib-karim.github.io/shobdo/inside.html)** · **[Benchmarks](https://muhib-karim.github.io/shobdo/benchmarks.html)** · **[Docs](https://muhib-karim.github.io/shobdo/docs.html)** | Live 24 kHz Radix-2 FFT spectrogram, 22-point lesion sweep, Loop-2 CKA, Ear CTC spikes & searchable SDK docs |\n"
     "| **[Model Zoo & SHA-256 Spec](docs/MODEL_ZOO.md)** · **[Research Atlas](docs/RESEARCH_ATLAS.md)** · **[Linguistic Error Anatomy](docs/BANGLA_LINGUISTIC_ERROR_ANATOMY.md)** · **[Architecture Deep Dive](docs/ARCHITECTURE_DEEP_DIVE.md)** | Full 14-artifact SHA-256 manifest, op anatomy & 1T/2T/4T scaling · flagship scientific compendium · 9-class Bengali phonological/conjunct error audit · exact ONNX tensor/memory blueprints |\n"
     "| **[Technical Report](docs/TECHNICAL_REPORT.md)** · **[LaTeX Paper](paper/shobdo_paper.tex)** · **[Shobdo-Bench v2.0](docs/SHOBDO_BENCH.md)** | Telemetry-synced technical report, zero-manual-numbers LaTeX manuscript, and 10-axis reproducible evaluation suite |\n"
-    "| **Model Cards & Governance** | [Voice](docs/MODEL_CARD_VOICE.md) · [Sense](docs/MODEL_CARD_SENSE.md) · [Ear](docs/MODEL_CARD_EAR.md) · [Read](docs/MODEL_CARD_READ.md) · [Architecture](docs/ARCHITECTURE.md) · [Training](docs/TRAINING.md) · [Deployment](docs/PRODUCTION_DEPLOYMENT.md) · [Reproducibility](docs/REPRODUCIBILITY.md) · [iOS/CoreML](docs/IOS_COREML_ORT_GUIDE.md) · [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [Provenance](data/provenance_registry.json) |\n"
+    "| **Model Cards & Governance** | [Voice](docs/MODEL_CARD_VOICE.md) · [Sense](docs/MODEL_CARD_SENSE.md) · [Ear](docs/MODEL_CARD_EAR.md) · [Read](docs/MODEL_CARD_READ.md) · [Pulse](docs/MODEL_CARD_PULSE.md) · [Embed](docs/MODEL_CARD_EMBED.md) · [Guard](docs/MODEL_CARD_GUARD.md) · [Clear](docs/MODEL_CARD_CLEAR.md) · [Echo](docs/MODEL_CARD_ECHO.md) · [Bridge](docs/MODEL_CARD_BRIDGE.md) · [Architecture](docs/ARCHITECTURE.md) · [Training](docs/TRAINING.md) · [Deployment](docs/PRODUCTION_DEPLOYMENT.md) · [Reproducibility](docs/REPRODUCIBILITY.md) · [iOS/CoreML](docs/IOS_COREML_ORT_GUIDE.md) · [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [Provenance](data/provenance_registry.json) |\n"
 )
 _NOTEBOOKS_TABLE = md_table(["Notebook", "What You Can Run (100% CPU, Zero API Keys)", "Launch"], "llc", [
     [f"[{nb}](notebooks/{nb})", desc, f"[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)]({_COLAB}{nb})"] for nb, desc in (
@@ -598,13 +598,14 @@ _NOTEBOOKS_TABLE = md_table(["Notebook", "What You Can Run (100% CPU, Zero API K
         ("05_shobdo_ear_asr_and_read_ocr.ipynb", "Shobdo Ear v1.3 cache-aware streaming ASR (+ 259 KB N-best LM) + Shobdo Read v2.1 DBNet-Lite/SVTR-CTC Bangla OCR"),
         ("06_shobdo_unified_4modality_benchmark.ipynb", "Shobdo-Bench v1.0 & v2.0 (10-axis) unified evaluation, paired bootstrap 95% CIs, CalibratedRepairGuard & cross-modal chains"),
         ("07_shobdo_research_atlas_and_pareto.ipynb", "Live-executed Research Atlas: shobdo doctor, 10-axis Shobdo-Bench v2.0, 119/119 live ONNX / 107/107 CI red-team audit, EXP-READ-004 wild camera, Ear v1.3 & 3D Pareto frontiers"),
+        ("08_shobdo_v2_ten_modality_frontier.ipynb", "100% CPU 10-Modality Frontier Showcase: ShobdoOmni across all 10 ONNX engines, shobdo doctor, ShobdoDuplexEngine 3-turn barge-in, Guard PII redaction + ShobdoRAGIndex persistence, EXP-INTERP-005 Platonic Alignment & optimization ledger"),
     )
 ])
 _README_FOOTER = (
     "---\n\n## Quickstart\n\n### Python SDK, Unified CLI & Cross-Modal Pipeline\n```bash\n"
     "git clone https://github.com/muhib-karim/shobdo.git\ncd shobdo\npip install -e \".[onnx]\"\n\n"
-    "# Verify 7/7 ONNX SHA-256, <30 MB caps, 0 ConvInteger & 5/5 linguistic probes (~350 ms)\n"
-    "shobdo doctor\nshobdo profile --threads 1,2,4\nshobdo demo\nshobdo bench\n\n"
+    "# Verify 10/10 ONNX SHA-256, <30 MB caps, 0 ConvInteger & 5/5 linguistic probes\n"
+    "shobdo doctor\nshobdo omni --models-dir web/models --verify --json\nshobdo profile --threads 1,2,4\nshobdo demo\nshobdo bench\n\n"
     "# Zero-dependency Bengali phonological trace & 10-stage normalization\n"
     "shobdo-phonology \"বাড়ি আর বারি, কাঁটা আর কাটা, বিজ্ঞান ও স্বাধীন দেশ।\"\n\n"
     "# Local 24 kHz multi-locale Safe-INT8 TTS (in_female, in_male, bd_female, bd_male)\n"
@@ -622,9 +623,9 @@ _README_FOOTER = (
     "curl -s http://127.0.0.1:8080/v1/audio/speech -H \"Content-Type: application/json\" \\\n  -d '{\"input\":\"আমি বাংলায় গান গাই।\",\"voice\":\"bd_female\"}' --output speech.wav\n"
     "curl -s -X POST http://127.0.0.1:8080/v1/guard/redact -H \"Content-Type: application/json\" \\\n  -d '{\"text\":\"আমার বিকাশ 01711-223344 নম্বরে পাঠান।\"}'\n```\n\n"
     "### Browser Studio Pro v2, TypeScript (`@shobdo/*`) & Android / Kotlin\n```bash\n"
-    "# Local zero-backend Studio Pro v2 (Voice, Sense, Ear, Read, Inside Lab, 5 Offline Apps)\npython3 -m http.server 8080 --directory web\n\n"
+    "# Local zero-backend Studio Pro v2 (Voice, Sense, Ear, Read, Inside Lab, 7 Offline Apps)\npython3 -m http.server 8080 --directory web\n\n"
     "# TypeScript packages (@shobdo/phonology, @shobdo/web, @shobdo/node) & Android edge bundle\nnpm --prefix packages/phonology test\n"
-    "python3 scripts/export_rambler_bundle.py --models-dir web/models --output dist/v1.0.0 --release-tag v1.0.0 --include-all\n```\n\n"
+    "python3 scripts/export_rambler_bundle.py --models-dir web/models --output dist/v2.0.0 --release-tag v2.0.0 --include-all\n```\n\n"
     "### Verify Parity, Report Sync, `shobdo doctor` & 16-Axis `Shobdo-Bench v4.0`\n```bash\n"
     "shobdo doctor\npython3 scripts/verify_js_parity.py\npython3 scripts/build_report.py --check\npython3 -m bench.runner verify\npython3 -m bench.runner run --suite v4 --axis all\npython3 -m unittest discover -s tests -v\n```\n\n---\n\n"
     + _details("Repository Layout (All 23 Packages, 16-Axis Bench v4.0, AutoResearch, Paper & Multi-Platform SDKs)", md_table(["Path", "Purpose"], "ll", [
@@ -637,9 +638,9 @@ _README_FOOTER = (
         ["`shobdo_pulse/`", "Modality #5 (`256.59 KB` INT8) causal 20 ms streaming Bangla VAD, endpointer, 6-class accent router & SNR estimator"],
         ["`shobdo_embed/`", "Modality #6 (`10.81 MB` INT8) MRL `64/128/256/384-d` + 1-bit Binary cross-dialect, Banglish & cross-lingual retriever + local hybrid RAG"],
         ["`shobdo_guard/`", "Modality #7 (`6.21 MB` INT8) 6-layer Conformer-Transformer Bangla/Banglish safety firewall, prompt-injection defense, BIO PII redactor & 6-vertical intent classifier"],
-        ["`shobdo_clear/`", "Modality #8 (`<2.5 MB` INT8) causal streaming CRM+ERB Bangla speech denoiser & dereverberator"],
-        ["`shobdo_echo/`", "Modality #9 (`<6.5 MB` INT8) ECAPA-TDNN-Lite MRL `64/128/192-d` speaker verification & multi-speaker diarization"],
-        ["`shobdo_bridge/`", "Modality #10 (`<15 MB` INT8) tri-modal Audio+Vision+Text `384-d` MRL + 1-bit Binary Platonic retrieval space"],
+        ["`shobdo_clear/`", "Modality #8 (`1.39 MB` INT8, `EXP-CLEAR-002`) causal streaming CRM+ERB Bangla speech denoiser & dereverberator (`+7.89 dB` SI-SDR, `-16.86 pp` 0 dB Ear CER)"],
+        ["`shobdo_echo/`", "Modality #9 (`2.70 MB` INT8, `EXP-ECHO-002e`) ECAPA-TDNN-Lite MRL `64/128/192-d` speaker verification (`1.04%` EER) & multi-speaker diarization (`14.09%` DER)"],
+        ["`shobdo_bridge/`", "Modality #10 (`6.28 MB` 3-tower INT8, `EXP-BRIDGE-001`) tri-modal Audio+Vision+Text `384-d` MRL + 1-bit Binary Platonic retrieval space"],
         ["`shobdo_interp/`", "Unified mechanistic interpretability toolkit (Roy-Vetterli effective rank, looped-encoder CKA, SAE monosemantic probes, lesion sweeps, CTC spikes)"],
         ["`bench/`", "`Shobdo-Bench v4.0` 16-axis reproducible evaluation harness (`--suite v1/v2/v3/v4`) with paired bootstrap 95% CIs and SHA-256 lockfile"],
         ["`eval/`", "14-category Adversarial Bangla Red-Team Suite (`redteam_suite.py`), 142-case Bengali Linguistic Stress Suite (`bangla_linguistic_stress_suite.py`), and `frozen_blocklist.json`"],
@@ -651,7 +652,7 @@ _README_FOOTER = (
         ["`android/`", "Android/Kotlin offline SDK (`android/shobdo-android/`) and `Rambler-Bangla` manifest integration"],
         ["`web/`", "Production multi-page static PWA (`index.html`, `inside.html`, `benchmarks.html`, `docs.html`, `apps/*.html`) + 1:1 JS engines (`ear_lm.js`, `repair_guard.js`, WASM ONNX)"],
         ["`examples/`", "Runnable Python quickstarts (phonology, Voice/Sense/Ear/Read ONNX, speech-to-speech, OCR-to-speech, audiobook, clipboard reader)"],
-        ["`notebooks/`", "7 interactive Google Colab / Jupyter notebooks (quickstart CPU inference, interpretability, Voice/Sense/Ear/Read, 10-axis benchmark, and live-executed Research Atlas & Red-Team audit)"],
+        ["`notebooks/`", "8 interactive Google Colab / Jupyter notebooks (quickstart CPU inference, interpretability, Voice/Sense/Ear/Read, 10-axis benchmark, live Research Atlas, and 10-Modality Frontier showcase)"],
         ["`scripts/` & `tests/`", "Training runners, modular `scripts/reporting/` pipeline, anti-leakage engine, SVG chart & report builders, and comprehensive contract test suite"],
     ]))
     + "\n\n---\n\n## Known Limits & Honest Caveats\n\n"
@@ -841,7 +842,8 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_ro
         flagship_rows.append([f"**7. Shobdo Guard {guard_v1.get('revision', 'v2.0')}**<br/>Safety, PII & 6-Intent Firewall", f"`{int(ge.get('params', 3907099)) / 1e6:.2f}M`", f"**`{float(ge.get('size_mb', 6.21)):.2f} MB`**<br/>(Selective-INT8)", f"**`{float(gm.get('cpu_1t_ms_per_sample', 10.69)):.2f} ms`**/req", f"Safety F1 **`{float(gm.get('safety_macro_f1', 1.0)):.4f}`** · Injection AUROC **`{float(gm.get('prompt_injection_auroc', 1.0)):.4f}`** · PII F1 **`{float(gm.get('pii_span_f1', 1.0)):.4f}`** · Intent Acc **`{float(gm.get('intent_accuracy', 0.8533)) * 100:.2f}%`**"])
     if clear_v1.get("onnx_export"):
         ce, cm = clear_v1["onnx_export"], clear_v1.get("metrics") or {}
-        flagship_rows.append([f"**8. Shobdo Clear {clear_v1.get('revision', 'v1.0')}**<br/>Causal CRM+ERB Denoiser", f"`{int(clear_v1.get('params', ce.get('params', 0))) / 1e6:.2f}M`", f"**`{float(ce.get('size_mb', 0.0)):.2f} MB`**<br/>(Selective-INT8)", f"`{float(cm.get('cpu_1t_rtf', clear_v1.get('cpu_1t_rtf', 0.05))):.4f}` RTF", f"Mean delta SI-SDR **`+{float(cm.get('mean_si_sdr_gain_db', cm.get('mean_delta_sisdr_db', 0.0))):.2f} dB`** · Ear 0 dB CER cut **`{float(cm.get('ear_0db_cer_reduction_pp', 0.0)):.2f} pp`** · `0 ConvInteger`"])
+        cl_rev = (clear_v1.get("clear_preset") or {}).get("revision") or clear_v1.get("revision", "v1.0")
+        flagship_rows.append([f"**8. Shobdo Clear {cl_rev}**<br/>Causal CRM+ERB Denoiser", f"`{int(clear_v1.get('params', ce.get('params', 0))) / 1e6:.2f}M`", f"**`{float(ce.get('size_mb', 0.0)):.2f} MB`**<br/>(Selective-INT8)", f"`{float(cm.get('cpu_1t_rtf', clear_v1.get('cpu_1t_rtf', 0.05))):.4f}` RTF", f"Mean delta SI-SDR **`+{float(cm.get('mean_si_sdr_gain_db', cm.get('mean_delta_sisdr_db', 0.0))):.2f} dB`** · Ear 0 dB CER cut **`{float(cm.get('ear_0db_cer_reduction_pp', 0.0)):.2f} pp`** · `0 ConvInteger`"])
     else:
         flagship_rows.append(["**8. Shobdo Clear v1.0**<br/>Causal CRM+ERB Denoiser", "`~0.9M`", "**`<2.50 MB`**<br/>(Selective-INT8)", "`Causal 20 ms`", "Causal STFT/ERB speech denoiser & dereverberator (`EXP-CLEAR-001` Wave 2A active on Colab GPU)"])
     if echo_v1.get("onnx_export"):
@@ -921,7 +923,7 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_ro
         f"> **1. Complete Sovereign Offline Stack (`<30 MB/shard`, Apache-2.0):** Ten independent speech, vision, text, safety, enhancement, and cross-modal retrieval engines built strictly from permissive corpora (`0` provenance violations in `verify_provenance.py`, `0` leakage against `eval/frozen_blocklist.json`). {distill_line}",
         ">", "> **2. First Empirical Platonic Representation Proof Across 10 Edge Modalities:** Measures cross-modal Linear CKA, Mutual k-NN (`mKNN`), Procrustes `R^2`, and permutation `p`-values across Voice, Sense, Ear, Read, Pulse, Embed, Guard, Clear, Echo, and Bridge inside `<30 MB` INT8 graphs (`EXP-INTERP-004` / `EXP-INTERP-005`).",
         ">", "> **3. Mechanistic Interpretability & Karpathy AutoResearch Discipline:** Every `KEEP` and negative `DISCARD` run is logged chronologically in [`autoresearch/results.tsv`](autoresearch/results.tsv), uncovering the `7.2x` Acoustic Attention Paradox, Looped-Encoder Two-Phase Crystallize-Then-Canonicalize dynamics, and `137.1 dB` DSP dynamic-range constraints.",
-        ">", "> **4. Universal Edge Ecosystem:** Ships with Browser WASM Studio Pro v2 + 5 Turnkey Offline Apps, OpenAI-compatible HTTP server (`shobdo serve`), 13-tool local MCP server (`shobdo mcp`), full-duplex streaming voice loop (`shobdo duplex`), Docker, Android/Kotlin, and 16-axis `Shobdo-Bench v4.0`.",
+        ">", "> **4. Universal Edge Ecosystem:** Ships with Browser WASM Studio Pro v2 + 7 Turnkey Offline Apps, OpenAI-compatible HTTP server (`shobdo serve`), 13-tool local MCP server (`shobdo mcp`), full-duplex streaming voice loop (`shobdo duplex`), Docker, Android/Kotlin, and 16-axis `Shobdo-Bench v4.0`.",
         "", _details("Shipped v0.3 Compatibility Checkpoints (Voice Full/Lite FP32 & Sense 4-Mode Frontier)", md_table(["Model", "Parameters", "On-Disk Size", "1-Thread CPU Speed", "Capabilities", "License"], "lccclc", legacy_rows)),
         "", _LIVE_HUB, "", "### Interactive Google Colab Notebooks", "", _NOTEBOOKS_TABLE, "", "---", "",
         "## 10-Modality Visual Frontier Gallery", "",
@@ -934,7 +936,7 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_ro
         _img("docs/charts/v2_guard_pii_and_safety.svg", "Shobdo Guard v2.0 Bangla/Banglish Safety Firewall, Prompt-Injection & PII Span Redaction"),
         _img("docs/charts/v2_platonic_cross_modal_alignment.svg", "EXP-INTERP-004 Cross-Modal Platonic Representation Convergence"), "",
         "### Clear Denoiser, Echo Speaker Diarization, Tri-Modal Bridge & Clean-Room Distillation",
-        _img("docs/charts/v2_clear_speech_enhancement.svg", "Shobdo Clear v1.0 Causal CRM+ERB Speech Enhancement & Ear WER Rescue"),
+        _img("docs/charts/v2_clear_speech_enhancement.svg", "Shobdo Clear v2.0 Causal CRM+ERB Speech Enhancement & Ear CER Rescue"),
         _img("docs/charts/v2_echo_speaker_diarization.svg", "Shobdo Echo v1.0 Speaker Verification EER & Multi-Speaker Diarization"),
         _img("docs/charts/v2_bridge_trimodal_platonic.svg", "Shobdo Bridge v1.0 Tri-Modal Audio+Vision+Text Platonic Retrieval"),
         _img("docs/charts/v2_distill_and_frontier_gains.svg", "EXP-DISTILL-001 Clean-Room Parallel Distillation & Multi-Generation Frontier Gains"), "",

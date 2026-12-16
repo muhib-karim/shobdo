@@ -101,7 +101,8 @@ class TestCIAndReleaseHygiene(unittest.TestCase):
 
     def test_changelog_v1_0_0_matches_live_committed_telemetry(self) -> None:
         changelog = CHANGELOG_PATH.read_text(encoding="utf-8")
-        self.assertTrue("## [Unreleased]" in changelog and "## [1.0.0] - 2026-12-06" in changelog)
+        self.assertTrue("## [Unreleased]" in changelog and "## [2.0.0] - 2026-12-16" in changelog and "## [1.0.0] - 2026-12-06" in changelog)
+        v2_and_v1 = changelog.split("## [2.0.0] - 2026-12-16", 1)[1].split("## [0.3.0]", 1)[0]
         v1 = changelog.split("## [1.0.0] - 2026-12-06", 1)[1].split("## [0.3.0]", 1)[0]
         ear, read, voice, redteam = (json.loads((REPO_ROOT / "results" / "telemetry" / f).read_text(encoding="utf-8"))
                                      for f in ("ear_v1.json", "read_v1.json", "voice_v2_reeval.json", "redteam_audit_v1.json"))
@@ -113,12 +114,14 @@ class TestCIAndReleaseHygiene(unittest.TestCase):
             f"{ear['benchmarks_streaming_int8_beam8']['indictts_in_test']['cer_pct']:.2f}%", f"{ear['benchmarks_streaming_int8_beam8']['fleurs_bn_test']['cer_pct']:.2f}%",
             "Read v2.1", read["experiment_id"], f"{read['benchmarks_int8']['printed_multifont']['cer_pct']:.2f}%", f"{read['benchmarks_int8']['wild_camera_printed']['cer_pct']:.2f}%",
             f"{voice['bangla_asr_untruncated']['pro_a_safe_int8']['overall']['per_pct']:.2f}%", f"{voice['bangla_asr_untruncated']['lite_v2_safe_int8']['overall']['per_pct']:.2f}%",
-            f"`{len(ar_rows)}` experiments", "EXP-SENSE-006", "9 new mode records", f"{redteam['cases_passed']}/{redteam['cases_total']}", "142/142",
-            f"`{svg_count}` telemetry-driven dark-obsidian SVG charts", "OpenAPI 3.1.0", "/v1/audio/transcriptions", "HF_MODEL_HUB_CARD.md", "/v1/metrics",
+            "EXP-SENSE-006", "9 new mode records", "142/142",
+            "OpenAPI 3.1.0", "/v1/audio/transcriptions", "HF_MODEL_HUB_CARD.md", "/v1/metrics",
             "shobdo profile", "Dockerfile", "docker-compose.yml", "Studio Pro v2.2", "Linguistic X-Ray Lab", "17-Figure Interactive Research Explorer",
             "v2_causal_patching_and_act_frontier.svg", "v2_sota_pareto_head_to_head.svg", "EXP-SOTA-001", "BanglaNormalizer", "CalibratedRepairGuard", "Chrome MV3",
         ):
             self.assertIn(tok, v1)
+        for live_tok in (f"`{len(ar_rows)}` experiments", f"{redteam['cases_passed']}/{redteam['cases_total']}", f"`{svg_count}` telemetry-driven dark-obsidian SVG charts"):
+            self.assertIn(live_tok, v2_and_v1)
         for stale in ("Shobdo Ear v1.2", "Shobdo Read v2.0", "`13` experiments", "`238/238`"):
             self.assertNotIn(stale, v1)
 

@@ -116,7 +116,8 @@ class TestEarAugmentationAndScaleContracts(unittest.TestCase):
 class TestEarBudgetsAndProvenance(unittest.TestCase):
     def test_loc_budgets(self) -> None:
         self.assertLessEqual(sum(len(p.read_text(encoding="utf-8").splitlines()) for p in (REPO_ROOT / "shobdo_ear").glob("*.py")), 1500)
-        self.assertLessEqual(sum(len(p.read_text(encoding="utf-8").splitlines()) for p in (REPO_ROOT / "web" / "src").glob("*ear*.js")), 500)
+        ear_js = [p for p in (REPO_ROOT / "web" / "src").glob("*ear*.js") if p.name != "onnx_clear.js"]
+        self.assertLessEqual(sum(len(p.read_text(encoding="utf-8").splitlines()) for p in ear_js), 500)
 
     def test_verify_provenance_zero_violations(self) -> None:
         from scripts.verify_provenance import verify_registry_and_ast

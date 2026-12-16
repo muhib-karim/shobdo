@@ -100,7 +100,7 @@ class TestHFReleasePack(unittest.TestCase):
                           art["onnx_shards_count"], art["required_sidecars_count"], art["optional_ear_lm_present"],
                           art["all_under_30mb"], art["total_conv_integer"], art["total_matmul_nbits"],
                           art["total_sgm_nodes"], art["zero_conv_integer"]),
-                         (True, True, "1.0.0", "v1.0.0", "Apache-2.0", 7, 6, True, True, 0, 0, 0, True))
+                         (True, True, "2.0.0", "v2.0.0", "Apache-2.0", 7, 6, True, True, 0, 0, 0, True))
         self.assertLess(art["max_shard_bytes"], 30_000_000)
 
     def test_cli_check_passes_and_detects_drift(self) -> None:
@@ -171,7 +171,7 @@ class TestHFReleasePack(unittest.TestCase):
             self.assertIn("model-index", fm)
             if isinstance(fm["model-index"], list):
                 me = fm["model-index"][0]
-                self.assertEqual(me["name"], "Shobdo v1.0.0")
+                self.assertEqual(me["name"], "Shobdo v2.0.0")
                 vals = {m["name"]: m["value"] for r in me["results"] for m in r["metrics"]}
                 for mname, exp in (
                     ("SUBAK.KO (bn-BD) Streaming Beam-8 CER (%)", self.ear_tel["benchmarks_streaming_int8"]["subakko_bd_test"]["beam8_cer_pct"]),
@@ -212,7 +212,7 @@ class TestHFReleasePack(unittest.TestCase):
                               cfg["runtime"]["zero_conv_integer"], cfg["runtime"]["zero_matmul_nbits"],
                               cfg["runtime"]["zero_sgm_nodes"], cfg["artifacts"]["onnx_shards_count"],
                               cfg["artifacts"]["required_sidecars_count"], cfg["artifacts"]["optional_ear_lm_present"]),
-                             ("1.0.0", "v1.0.0", 2, "Apache-2.0", 30_000_000, True, True, True, True, 7, 6, True))
+                             ("2.0.0", "v2.0.0", 2, "Apache-2.0", 30_000_000, True, True, True, True, 7, 6, True))
 
             csum_txt = (out_dir / "SHA256SUMS.txt").read_text(encoding="utf-8")
             pairs = re.findall(r"^([0-9a-f]{64})  (\S+)$", csum_txt, flags=re.MULTILINE)

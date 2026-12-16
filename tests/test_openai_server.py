@@ -21,7 +21,7 @@ def test_openai_compatible_local_server_endpoints_and_413_cap():
     with server_ctx(backend) as (srv, base):
         port = srv.server_address[1]
         st, _, body = http_request(f"{base}/health")
-        assert st == 200 and json.loads(body)["status"] == "ok" and json.loads(body)["version"] == "1.0.0"
+        assert st == 200 and json.loads(body)["status"] == "ok" and json.loads(body)["version"] == "2.0.0"
         st, _, body = http_request(f"{base}/v1/models")
         assert st == 200 and {"shobdo-voice", "shobdo-sense", "shobdo-ear", "shobdo-read"} <= {m["id"] for m in json.loads(body)["data"]}
 

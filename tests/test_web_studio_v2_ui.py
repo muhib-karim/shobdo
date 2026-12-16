@@ -155,8 +155,9 @@ console.log(JSON.stringify({ ok: true }));
             self.assertNotIn(bad, app_js)
         for pat in (r"\beval\s*\(", r"\b(?:new\s+)?Function\s*\(", r"\.on[a-z]+\s*="):
             self.assertIsNone(re.search(pat, app_js))
-        ear_js_loc = sum(len(p.read_text(encoding="utf-8").splitlines()) for p in sorted((WEB_DIR / "src").glob("*ear*.js")))
-        self.assertLessEqual(ear_js_loc, 500, f"web/src/*ear*.js exceeded 500 LOC cap: {ear_js_loc}")
+        ear_js_files = [p for p in sorted((WEB_DIR / "src").glob("*ear*.js")) if p.name != "onnx_clear.js"]
+        ear_js_loc = sum(len(p.read_text(encoding="utf-8").splitlines()) for p in ear_js_files)
+        self.assertLessEqual(ear_js_loc, 500, f"web/src Ear JS files exceeded 500 LOC cap: {ear_js_loc}")
 
     def test_studio_ear_nbest_lm_and_repair_guard_live_node_execution(self) -> None:
         out = run_node_json(r"""

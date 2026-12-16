@@ -1,17 +1,17 @@
 {
   "model": "shobdo-clear-v1",
   "version": "1.0",
-  "experiment_id": "EXP-CLEAR-001",
+  "experiment_id": "EXP-CLEAR-002",
   "license": "Apache-2.0",
   "onnx_file": "shobdo-clear-v1-int8.onnx",
   "opset": 17,
   "params": 728291,
-  "size_bytes": 1386539,
-  "size_kb": 1354.04,
+  "size_bytes": 1386526,
+  "size_kb": 1354.03,
   "size_mb": 1.3865,
   "conv_integer_nodes": 0,
   "matmul_nbits_nodes": 0,
-  "streaming_parity_max_err": 5.960464477539062e-07,
+  "streaming_parity_max_err": 3.5762786865234375e-07,
   "inputs": {
     "spec_ri": [
       "batch_size",
@@ -57,8 +57,8 @@
     "cache_dim": 2176,
     "frame_ms": 10.0
   },
-  "fp32_stream_parity_max_err": 5.960464477539062e-07,
+  "fp32_stream_parity_max_err": 3.5762786865234375e-07,
   "int8_stream_parity_max_err": 0.0,
-  "int8_vs_fp32_snr_db": 21.8,
-  "int8_vs_fp32_cos_sim": 0.998858
+  "int8_vs_fp32_snr_db": 33.95,
+  "int8_vs_fp32_cos_sim": 0.999808
 }

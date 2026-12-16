@@ -441,7 +441,7 @@ class ShobdoBackend:
 
 def _inspect_v1_models_catalog(backend: ShobdoBackend, models_dir: Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]], int, str]:
     reg = _load_registry()
-    tag, max_b, families = str(reg.get("release_tag", "v1.0.0")), int(reg.get("max_file_bytes", MAX_FILE_BYTES)), reg.get("families", {})
+    tag, max_b, families = str(reg.get("release_tag", "v2.0.0")), int(reg.get("max_file_bytes", MAX_FILE_BYTES)), reg.get("families", {})
     ready_map = {n: getattr(backend, n) is not None for n in ("voice", "sense", "ear", "read")}
     modalities_data, all_artifacts, seen = [], [], set()
     for mid, fam, variants, pol in _V1_MODALITY_SPECS:

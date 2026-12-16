@@ -91,7 +91,8 @@ class TestMCPProtocolAndZeroDepTools(unittest.TestCase):
         self.assertTrue("বা\u09dcি" in nm["nfc_nukta_text"] and "পঁচিশ হাজার" in nm["normalized_text"] and nm["script_audit"]["input"]["decomposed_nukta_count"] >= 1
                         and nm["script_audit"]["output"]["decomposed_nukta_count"] == 0 and "CPU" in nm["romanization_audit"]["latin_tokens"] and len(nm["trace"]) >= 2)
         md = _tool_ok(self.server, 12, "shobdo_models_info", {"verify_sha256": True})
-        self.assertEqual((md["schema_version"], set(md["families"].keys()), md["summary"]["present_files"]), (2, {"voice", "sense", "ear", "read"}, 0))
+        expected_families = {"voice", "sense", "ear", "read", "pulse", "embed", "guard", "clear", "echo", "bridge"}
+        self.assertEqual((md["schema_version"], set(md["families"].keys()), md["summary"]["present_files"]), (2, expected_families, 0))
         dd = _tool_ok(self.server, 13, "shobdo_doctor", {"verify_sha256": False, "check_onnx_ops": False})
         self.assertTrue(dd["status"] in ("healthy", "degraded", "error") and dd["summary"]["probes_passed"] >= 1)
 

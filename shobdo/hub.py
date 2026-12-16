@@ -63,7 +63,7 @@ def _build_https_opener() -> urllib.request.OpenerDirector:
 
 def _default_download(url: str, max_bytes: int = MAX_FILE_BYTES) -> bytes:
     validate_mirror_url(url)
-    req = urllib.request.Request(url, headers={"User-Agent": "shobdo-model-hub/1.0.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "shobdo-model-hub/2.0.0"})
     with _build_https_opener().open(req, timeout=60) as resp:
         if final_url := resp.geturl(): validate_mirror_url(final_url)
         chunks, total = [], 0

@@ -121,7 +121,9 @@ def _load_edge_shards(
                 fname = str(item.get("filename") or "")
                 if not fname.endswith(".onnx") or fname in by_name:
                     continue
-                if f"/{release_tag}/" not in str(item.get("release_url") or "") and fname not in audit_files:
+                if audit_files and fname not in audit_files:
+                    continue
+                if not audit_files and f"/{release_tag}/" not in str(item.get("release_url") or ""):
                     continue
                 n_bytes = _i(item.get("bytes"), 0)
                 if n_bytes <= 0:
@@ -327,24 +329,35 @@ def render_redteam_and_error_anatomy_svg(ctx: dict[str, Any]) -> str:
     lines.extend(_pill(pa_x + pa_w - 124.0, pa_y + 10.0, 108.0, 20.0, f"{rt_passed}/{rt_total} ({rt_pass_pct:.0f}%)", fg=THEME["sense_soft"], bg=THEME["sense"], border=THEME["sense_hi"], size=8.8))
     lines.append(_txt(pa_x + 16.0, pa_y + 38.0, f"redteam_audit_v1.json | {n_onnx_cats} live ONNX + {len(rt_cats) - n_onnx_cats} core guardrail suites | {rt_elapsed_s:.2f}s total", size=9.2, fill=THEME["muted"], family=FONT_MONO))
 
-    row_y0, row_step, row_h, bar_x, bar_w = pa_y + 50.0, 27.6, 24.0, pa_x + 356.0, 104.0
-    for idx, cat in enumerate(rt_cats[:10]):
+    max_cats = max(len(rt_cats), 10)
+    shown_cats = rt_cats[:14]
+    row_step = 278.0 / max(len(shown_cats), 10)
+    row_h = min(24.0, row_step - 2.6)
+    row_y0, bar_x, bar_w = pa_y + 49.0, pa_x + 356.0, 104.0
+    for idx, cat in enumerate(shown_cats):
         ry = row_y0 + idx * row_step
-        lines.append(_rect(pa_x + 12.0, ry, pa_w - 24.0, row_h, THEME["subcard"] if idx % 2 == 0 else THEME["subcard_alt"], rx=6.0, stroke=THEME["border"], sw=0.75))
-        lines.append(_txt(pa_x + 21.0, ry + 15.6, f"{idx + 1:02d}", size=8.4, fill=THEME["dim"], weight=700, family=FONT_MONO))
-        lines.append(_txt(pa_x + 39.0, ry + 15.6, cat["label"], size=9.4, weight=600))
+        txt_y = ry + row_h * 0.66
+        lines.append(_rect(pa_x + 12.0, ry, pa_w - 24.0, row_h, THEME["subcard"] if idx % 2 == 0 else THEME["subcard_alt"], rx=5.5, stroke=THEME["border"], sw=0.75))
+        lines.append(_txt(pa_x + 21.0, txt_y, f"{idx + 1:02d}", size=8.0, fill=THEME["dim"], weight=700, family=FONT_MONO))
+        lines.append(_txt(pa_x + 39.0, txt_y, cat["label"], size=8.7, weight=600))
         is_onnx = cat["mode"] == "live_onnx"
-        lines.extend(_pill(pa_x + 312.0, ry + 5.0, 36.0, 14.0, "ONNX" if is_onnx else "CORE", fg=THEME["cyan_soft"] if is_onnx else THEME["silver"], bg=THEME["cyan"] if is_onnx else THEME["slate"], border=THEME["cyan_hi"] if is_onnx else THEME["border_hi"], size=7.4, bg_opacity=0.22 if is_onnx else 0.30))
+        pill_h = min(14.0, row_h - 3.5)
+        pill_y = ry + (row_h - pill_h) * 0.5
+        lines.extend(_pill(pa_x + 312.0, pill_y, 36.0, pill_h, "ONNX" if is_onnx else "CORE", fg=THEME["cyan_soft"] if is_onnx else THEME["silver"], bg=THEME["cyan"] if is_onnx else THEME["slate"], border=THEME["cyan_hi"] if is_onnx else THEME["border_hi"], size=7.1, bg_opacity=0.22 if is_onnx else 0.30))
         pct = max(0.0, min(100.0, _f(cat["pass_rate_pct"], 0.0)))
         fw = max(4.0, bar_w * (pct / 100.0))
         bar_grad = "url(#rtGradEmerald)" if cat["ok"] else "url(#rtGradCrimson)"
         bar_tip = THEME["sense_hi"] if cat["ok"] else THEME["voice_hi"]
-        lines.append(_rect(bar_x, ry + 7.2, bar_w, 9.5, THEME["track"], rx=4.75))
-        lines.append(_rect(bar_x, ry + 7.2, fw, 9.5, bar_grad, rx=4.75))
-        lines.append(_line(bar_x + 3.0, ry + 8.5, bar_x + fw - 3.0, ry + 8.5, "#FFFFFF", w=0.7, opacity=0.22))
-        lines.append(_circle(bar_x + fw - 3.5, ry + 12.0, 2.2, "#ECFDF5", opacity=0.85))
-        lines.append(_txt(pa_x + 510.0, ry + 15.6, f"{cat['passed']}/{cat['total']}", size=9.2, weight=700, anchor="end", family=FONT_MONO))
-        lines.extend(_pill(pa_x + 518.0, ry + 4.0, 38.0, 16.0, f"{pct:.0f}%", fg=THEME["sense_soft"] if cat["ok"] else THEME["voice_soft"], bg=THEME["sense"] if cat["ok"] else THEME["voice"], border=bar_tip, size=8.3, bg_opacity=0.22))
+        bar_h = 8.0 if len(shown_cats) > 10 else 9.5
+        bar_y = ry + (row_h - bar_h) * 0.5
+        lines.append(_rect(bar_x, bar_y, bar_w, bar_h, THEME["track"], rx=4.0))
+        lines.append(_rect(bar_x, bar_y, fw, bar_h, bar_grad, rx=4.0))
+        lines.append(_line(bar_x + 3.0, bar_y + 1.3, bar_x + fw - 3.0, bar_y + 1.3, "#FFFFFF", w=0.7, opacity=0.22))
+        lines.append(_circle(bar_x + fw - 3.5, ry + row_h * 0.5, 2.0, "#ECFDF5", opacity=0.85))
+        lines.append(_txt(pa_x + 510.0, txt_y, f"{cat['passed']}/{cat['total']}", size=8.6, weight=700, anchor="end", family=FONT_MONO))
+        pct_h = min(15.5, row_h - 2.5)
+        pct_y = ry + (row_h - pct_h) * 0.5
+        lines.extend(_pill(pa_x + 518.0, pct_y, 38.0, pct_h, f"{pct:.0f}%", fg=THEME["sense_soft"] if cat["ok"] else THEME["voice_soft"], bg=THEME["sense"] if cat["ok"] else THEME["voice"], border=bar_tip, size=7.9, bg_opacity=0.22))
 
     # Panel B: Multi-Generation Error Collapse
     pb_x, pb_y, pb_w, pb_h = 606.0, 97.0, 574.0, 338.0

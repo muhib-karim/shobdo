@@ -185,7 +185,7 @@ def _index_manifest_entries(manifest: dict[str, Any]) -> tuple[dict[str, dict[st
             fname, eb, es = str(fobj["filename"]), int(fobj["bytes"]), str(fobj["sha256"]).strip().lower()
             if not _SHA256_RE.match(es):
                 raise ValueError(f"Invalid SHA-256 in manifest.v2.json for {fname}: {es!r}")
-            tmap = v1_map if (bool(fobj.get("hf_url")) or fname in canonical) else legacy_map
+            tmap = v1_map if fname in canonical else legacy_map
             if fname in tmap:
                 prev = tmap[fname]
                 if prev["expected_bytes"] != eb or prev["expected_sha256"] != es:
@@ -524,7 +524,7 @@ def build_frontmatter_dict(*, package_version: str, provenance_summary: dict[str
          "metrics": [_m("SUBAK.KO (bn-BD) Streaming Beam-8 CER (%)", "cer", em["subakko_beam8_cer_pct"]), _m("SUBAK.KO (bn-BD) Streaming Beam-8 WER (%)", "wer", em["subakko_beam8_wer_pct"]), _m("IndicTTS (bn-IN) Streaming Beam-8 CER (%)", "cer", em["indictts_beam8_cer_pct"]), _m("FLEURS-bn Zero-Shot Streaming Beam-8 CER (%)", "cer", em["fleurs_beam8_cer_pct"]), _m("CPU 1T 320ms Chunk Latency (ms)", "latency_ms", em["cpu_1t_chunk_320ms_latency_ms"]), _m("CPU 1T Real-Time Factor", "rtf", em["cpu_1t_rtf"])]},
         {"task": {"type": "image-to-text", "name": f"Bangla Document & Wild-Camera OCR (Read {rm['revision']} {rm['experiment_id']})"}, "dataset": {"name": "UI, Multi-Font Printed, Synthetic, Wild Camera & BN-HTRd Handwritten", "type": "Reza2kn/bangla-ocr-double-benchmark", "split": "test"},
          "metrics": [_m("UI Screenshots INT8 CER (%)", "cer", rm["ui_cer_pct"]), _m("Printed Multi-Font INT8 CER (%)", "cer", rm["printed_cer_pct"]), _m("Synthetic Bangla OCR INT8 CER (%)", "cer", rm["synthetic_cer_pct"]), _m("Wild Camera Printed INT8 CER (%)", "cer", rm["wild_camera_cer_pct"]), _m("BN-HTRd Real Handwritten INT8 CER (%)", "cer", rm["handwritten_cer_pct"]), _m("CPU 1T 10-Line Page Latency (ms)", "latency_ms", rm["cpu_1t_page_10lines_total_ms"])]},
-        {"task": {"type": "other", "name": "Cross-Modal Quantization & Adversarial Red-Team Audit"}, "dataset": {"name": "Shobdo v1.0.0 10-Task Matched Quantization & 10-Category Red-Team Suite", "type": "shobdo-bench-v2", "split": "audit"},
+        {"task": {"type": "other", "name": "Cross-Modal Quantization & Adversarial Red-Team Audit"}, "dataset": {"name": "Shobdo v2.0.0 10-Task Matched Quantization & 14-Category Red-Team Suite", "type": "shobdo-bench-v2", "split": "audit"},
          "metrics": [_m("Matched 10-Task INT8 vs FP32 Permutation p-value", "p_value", am["quant_perm_p_value"]), _m("Matched 10-Task Mean INT8 minus FP32 Drift (pp)", "delta_pp", am["quant_mean_delta_pp"]), _m("Live ONNX Red-Team Pass Rate (%)", "pass_rate_pct", am["redteam_pass_rate_pct"])]},
     ]
     return {

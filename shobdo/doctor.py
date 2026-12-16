@@ -21,6 +21,10 @@ from shobdo.hub import DEFAULT_CACHE_DIR, DEFAULT_REGISTRY_PATH, MAX_FILE_BYTES,
 DEFAULT_DEMO_TEXT = "বাংলাদেশে ২৫,০০০ টাকা এবং Dr. করিম ৫ম তলায় থাকেন।"
 VALID_MODALITIES: tuple[str, ...] = ("voice", "sense", "ear", "read")
 V1_REGISTRY_TARGETS: tuple[tuple[str, str], ...] = (("voice", "v2-lite-int8"), ("voice", "v2-pro-int8"), ("sense", "v2-pure-int8"), ("ear", "fc22-int8"), ("read", "default"))
+V2_OPTIONAL_REGISTRY_TARGETS: tuple[tuple[str, str], ...] = (
+    ("pulse", "v1-int8"), ("embed", "v1-int8"), ("guard", "v1-int8"),
+    ("clear", "v1-int8"), ("echo", "v1-int8"), ("bridge", "v1-int8"),
+)
 V1_ONNX_SHARDS: tuple[str, ...] = (
     "shobdo-voice-v2-lite-int8.onnx", "shobdo-voice-v2-pro-int8.onnx",
     "shobdo-sense-encoder-int8.onnx", "shobdo-sense-decoder-int8.onnx",
@@ -106,12 +110,12 @@ def resolve_models_dir(models_dir: str | Path | None = None) -> tuple[Path, str]
     return (repo_web.resolve(), "repo_web_models") if repo_web.is_dir() else (DEFAULT_CACHE_DIR.resolve(), "hub_cache")
 
 
-def _load_expected_v1_catalog() -> tuple[list[dict[str, Any]], int]:
+def _load_registry_targets(targets: Sequence[tuple[str, str]]) -> tuple[list[dict[str, Any]], int]:
     reg = json.loads(DEFAULT_REGISTRY_PATH.read_text(encoding="utf-8"))
     max_file_bytes = int(reg.get("max_file_bytes", MAX_FILE_BYTES))
     families = reg.get("families", {})
     by_filename: dict[str, dict[str, Any]] = {}
-    for family, variant in V1_REGISTRY_TARGETS:
+    for family, variant in targets:
         for fobj in families.get(family, {}).get(variant, {}).get("files", []):
             fname = str(fobj["file"])
             if fname not in by_filename:
@@ -120,10 +124,21 @@ def _load_expected_v1_catalog() -> tuple[list[dict[str, Any]], int]:
                     "family": family, "variant": variant,
                     "expected_bytes": int(fobj["bytes"]), "expected_sha256": str(fobj["sha256"]).strip().lower(),
                 }
+    return list(by_filename.values()), max_file_bytes
+
+
+def _load_expected_v1_catalog() -> tuple[list[dict[str, Any]], int]:
+    entries, max_file_bytes = _load_registry_targets(V1_REGISTRY_TARGETS)
+    by_filename = {rec["file"]: rec for rec in entries}
     known = set((*V1_ONNX_SHARDS, *V1_METADATA_FILES))
     ordered = [by_filename[f] for f in (*V1_ONNX_SHARDS, *V1_METADATA_FILES) if f in by_filename]
     ordered.extend(rec for f, rec in by_filename.items() if f not in known)
     return ordered, max_file_bytes
+
+
+def _load_optional_v2_catalog() -> list[dict[str, Any]]:
+    entries, _ = _load_registry_targets(V2_OPTIONAL_REGISTRY_TARGETS)
+    return entries
 
 
 def _check_manifest_parity(models_dir: Path, catalog: Sequence[dict[str, Any]]) -> dict[str, Any]:
@@ -215,76 +230,118 @@ def _onnx_placeholder(backend: Any, *, zero_ci: bool | None = None, onnx_ok: boo
             "quant_ops": None, "onnx_ok": onnx_ok, "onnx_error": err}
 
 
+def _audit_artifact_spec(
+    spec: dict[str, Any], resolved_dir: Path, *, max_file_bytes: int, verify_sha256: bool,
+    check_onnx_ops: bool, audit_fn: Callable[..., dict[str, Any]] | None,
+) -> dict[str, Any]:
+    fname, kind = spec["file"], spec["kind"]
+    fpath = resolved_dir / fname
+    exists = fpath.is_file()
+    act_b = int(fpath.stat().st_size) if exists else None
+    size_ok = (act_b == spec["expected_bytes"]) if exists else False
+    under_30mb = (act_b is not None and act_b < max_file_bytes) if exists else False
+    act_sha = sha256_file(fpath) if (exists and verify_sha256) else None
+    sha_ok, sha_st = ((None, "skipped") if not verify_sha256 else ((act_sha == spec["expected_sha256"], "pass" if act_sha == spec["expected_sha256"] else "fail"))) if exists else (False, "missing")
+    rec: dict[str, Any] = {
+        "file": fname, "kind": kind, "family": spec["family"], "variant": spec["variant"], "path": str(fpath),
+        "exists": exists, "expected_bytes": spec["expected_bytes"], "actual_bytes": act_b,
+        "size_mb": _safe_round(act_b / 1e6, 2) if act_b is not None else None, "size_ok": size_ok,
+        "under_30mb": under_30mb, "expected_sha256": spec["expected_sha256"],
+        "actual_sha256": act_sha, "sha256_ok": sha_ok, "sha256_status": sha_st,
+    }
+    if kind == "onnx":
+        if exists and check_onnx_ops and audit_fn is not None:
+            try:
+                an = audit_fn(fpath, max_edge_bytes=max_file_bytes)
+                op_c, ci_c, zci = int(an["op_count"]), int(an["conv_integer_count"]), bool(an["zero_conv_integer"])
+                rec.update({"parser_backend": str(an["parser_backend"]), "ir_version": int(an["ir_version"]), "op_count": op_c,
+                            "unique_op_types": int(an["unique_op_types"]), "parameter_count": int(an["parameter_count"]),
+                            "conv_integer_count": ci_c, "zero_conv_integer": zci,
+                            "quant_ops": int(an["quant_op_counts"]["total_quant_ops"]),
+                            "onnx_ok": bool(zci and an["under_30mb"] and op_c > 0), "onnx_error": None})
+            except Exception as exc:
+                rec.update(_onnx_placeholder("error", zero_ci=False, onnx_ok=False, err=str(exc)))
+        elif exists:
+            rec.update(_onnx_placeholder("skipped"))
+        else:
+            rec.update(_onnx_placeholder(None, zero_ci=False, onnx_ok=False, err="missing"))
+    else:
+        if exists:
+            try:
+                json.loads(fpath.read_text(encoding="utf-8")); rec.update({"json_valid": True, "json_error": None})
+            except Exception as exc:
+                rec.update({"json_valid": False, "json_error": str(exc)})
+        else:
+            rec.update({"json_valid": False, "json_error": "missing"})
+    if not exists:
+        rec["status"] = "missing"
+    else:
+        failed = (not size_ok) or (not under_30mb) or (sha_st == "fail") or (kind == "onnx" and check_onnx_ops and not rec.get("onnx_ok")) or (kind == "metadata" and not rec.get("json_valid"))
+        rec["status"] = "fail" if failed else "pass"
+    return rec
+
+
+def _summarize_artifacts(artifacts: Sequence[dict[str, Any]]) -> tuple[dict[str, Any], bool]:
+    onnx_recs = [a for a in artifacts if a["kind"] == "onnx"]
+    meta_recs = [a for a in artifacts if a["kind"] == "metadata"]
+    onnx_pres = sum(1 for a in onnx_recs if a["exists"])
+    meta_pres = sum(1 for a in meta_recs if a["exists"])
+    tot_bytes = sum(int(a["actual_bytes"]) for a in onnx_recs if a["actual_bytes"] is not None)
+    all_present = (onnx_pres == len(onnx_recs)) and (meta_pres == len(meta_recs))
+    summary = {
+        "onnx_total": len(onnx_recs), "onnx_present": onnx_pres,
+        "onnx_passed": sum(1 for a in onnx_recs if a["status"] == "pass"),
+        "onnx_sha256_passed": sum(1 for a in onnx_recs if a["sha256_ok"] is True),
+        "onnx_under_30mb_passed": sum(1 for a in onnx_recs if a["under_30mb"] is True),
+        "onnx_zero_conv_integer_passed": sum(1 for a in onnx_recs if a["zero_conv_integer"] is True),
+        "metadata_total": len(meta_recs), "metadata_present": meta_pres,
+        "metadata_passed": sum(1 for a in meta_recs if a["status"] == "pass"),
+        "total_onnx_bytes": tot_bytes, "total_onnx_mb": _safe_round(tot_bytes / 1e6, 2),
+    }
+    return summary, all_present
+
+
 def run_doctor(
     models_dir: str | Path | None = None, *, verify_sha256: bool = True, check_onnx_ops: bool = True, json_output: bool = False,
 ) -> dict[str, Any]:
-    """Inspect runtime environment, verify all 7 v1.0.0 ONNX shards + metadata, and run zero-dep probes."""
+    """Inspect runtime environment, verify core v1 + optional Modalities #5-#10 ONNX shards + metadata, and run zero-dep probes."""
     t_start = time.perf_counter()
     env = _inspect_environment()
     resolved_dir, dir_source = resolve_models_dir(models_dir)
     explicit_missing = (models_dir is not None) and (not resolved_dir.is_dir())
     catalog, max_file_bytes = _load_expected_v1_catalog()
-    manifest_info = _check_manifest_parity(resolved_dir, catalog)
+    optional_catalog = _load_optional_v2_catalog()
+    manifest_info = _check_manifest_parity(resolved_dir, [*catalog, *optional_catalog])
     audit_fn = __import__("shobdo_interp.cross_modal", fromlist=["audit_onnx_graph_anatomy"]).audit_onnx_graph_anatomy if check_onnx_ops else None
 
     artifacts, missing_bundles, corrupted_files = [], [], []
     for spec in catalog:
-        fname, kind = spec["file"], spec["kind"]
-        fpath = resolved_dir / fname
-        exists = fpath.is_file()
-        act_b = int(fpath.stat().st_size) if exists else None
-        size_ok = (act_b == spec["expected_bytes"]) if exists else False
-        under_30mb = (act_b is not None and act_b < max_file_bytes) if exists else False
-        act_sha = sha256_file(fpath) if (exists and verify_sha256) else None
-        sha_ok, sha_st = ((None, "skipped") if not verify_sha256 else ((act_sha == spec["expected_sha256"], "pass" if act_sha == spec["expected_sha256"] else "fail"))) if exists else (False, "missing")
-        rec: dict[str, Any] = {
-            "file": fname, "kind": kind, "family": spec["family"], "variant": spec["variant"], "path": str(fpath),
-            "exists": exists, "expected_bytes": spec["expected_bytes"], "actual_bytes": act_b,
-            "size_mb": _safe_round(act_b / 1e6, 2) if act_b is not None else None, "size_ok": size_ok,
-            "under_30mb": under_30mb, "expected_sha256": spec["expected_sha256"],
-            "actual_sha256": act_sha, "sha256_ok": sha_ok, "sha256_status": sha_st,
-        }
-        if kind == "onnx":
-            if exists and check_onnx_ops and audit_fn is not None:
-                try:
-                    an = audit_fn(fpath, max_edge_bytes=max_file_bytes)
-                    op_c, ci_c, zci = int(an["op_count"]), int(an["conv_integer_count"]), bool(an["zero_conv_integer"])
-                    rec.update({"parser_backend": str(an["parser_backend"]), "ir_version": int(an["ir_version"]), "op_count": op_c,
-                                "unique_op_types": int(an["unique_op_types"]), "parameter_count": int(an["parameter_count"]),
-                                "conv_integer_count": ci_c, "zero_conv_integer": zci,
-                                "quant_ops": int(an["quant_op_counts"]["total_quant_ops"]),
-                                "onnx_ok": bool(zci and an["under_30mb"] and op_c > 0), "onnx_error": None})
-                except Exception as exc:
-                    rec.update(_onnx_placeholder("error", zero_ci=False, onnx_ok=False, err=str(exc)))
-            elif exists:
-                rec.update(_onnx_placeholder("skipped"))
-            else:
-                rec.update(_onnx_placeholder(None, zero_ci=False, onnx_ok=False, err="missing"))
-        else:
-            if exists:
-                try:
-                    json.loads(fpath.read_text(encoding="utf-8")); rec.update({"json_valid": True, "json_error": None})
-                except Exception as exc:
-                    rec.update({"json_valid": False, "json_error": str(exc)})
-            else:
-                rec.update({"json_valid": False, "json_error": "missing"})
-        if not exists:
-            rec["status"] = "missing"
+        rec = _audit_artifact_spec(
+            spec, resolved_dir, max_file_bytes=max_file_bytes, verify_sha256=verify_sha256,
+            check_onnx_ops=check_onnx_ops, audit_fn=audit_fn,
+        )
+        if rec["status"] == "missing":
             if (bid := f"{spec['family']}:{spec['variant']}") not in missing_bundles:
                 missing_bundles.append(bid)
-        else:
-            failed = (not size_ok) or (not under_30mb) or (sha_st == "fail") or (kind == "onnx" and check_onnx_ops and not rec.get("onnx_ok")) or (kind == "metadata" and not rec.get("json_valid"))
-            rec["status"] = "fail" if failed else "pass"
-            if failed: corrupted_files.append(fname)
+        elif rec["status"] == "fail":
+            corrupted_files.append(spec["file"])
         artifacts.append(rec)
 
+    opt_artifacts: list[dict[str, Any]] = []
+    for spec in optional_catalog:
+        rec = _audit_artifact_spec(
+            spec, resolved_dir, max_file_bytes=max_file_bytes, verify_sha256=verify_sha256,
+            check_onnx_ops=check_onnx_ops, audit_fn=audit_fn,
+        )
+        if rec["status"] == "fail":
+            corrupted_files.append(spec["file"])
+        opt_artifacts.append(rec)
+
     probes = _run_sanity_probes()
-    onnx_recs, meta_recs = [a for a in artifacts if a["kind"] == "onnx"], [a for a in artifacts if a["kind"] == "metadata"]
-    onnx_pres, meta_pres = sum(1 for a in onnx_recs if a["exists"]), sum(1 for a in meta_recs if a["exists"])
-    tot_bytes = sum(int(a["actual_bytes"]) for a in onnx_recs if a["actual_bytes"] is not None)
+    core_summary, all_present = _summarize_artifacts(artifacts)
+    opt_summary, opt_all_present = _summarize_artifacts(opt_artifacts)
     probes_ok = sum(1 for p in probes if p["status"] == "pass")
     has_err = explicit_missing or bool(corrupted_files) or (manifest_info["parity_ok"] is False) or (probes_ok != len(probes))
-    all_present = (onnx_pres == len(onnx_recs)) and (meta_pres == len(meta_recs))
     ort_ok, np_ok, pil_ok = bool(env["runtimes"]["onnxruntime"]["installed"]), bool(env["runtimes"]["numpy"]["installed"]), bool(env["runtimes"]["pillow"]["installed"])
     onnx_ready = ort_ok and np_ok and all_present and (not has_err)
 
@@ -305,17 +362,17 @@ def run_doctor(
         "verify_sha256": bool(verify_sha256), "check_onnx_ops": bool(check_onnx_ops),
         "max_file_bytes": max_file_bytes, "manifest": manifest_info,
         "summary": {
-            "onnx_total": len(onnx_recs), "onnx_present": onnx_pres,
-            "onnx_passed": sum(1 for a in onnx_recs if a["status"] == "pass"),
-            "onnx_sha256_passed": sum(1 for a in onnx_recs if a["sha256_ok"] is True),
-            "onnx_under_30mb_passed": sum(1 for a in onnx_recs if a["under_30mb"] is True),
-            "onnx_zero_conv_integer_passed": sum(1 for a in onnx_recs if a["zero_conv_integer"] is True),
-            "metadata_total": len(meta_recs), "metadata_present": meta_pres,
-            "metadata_passed": sum(1 for a in meta_recs if a["status"] == "pass"),
-            "total_onnx_bytes": tot_bytes, "total_onnx_mb": _safe_round(tot_bytes / 1e6, 2),
+            **core_summary,
             "probes_total": len(probes), "probes_passed": probes_ok,
         },
-        "artifacts": artifacts, "probes": probes, "hints": hints,
+        "artifacts": artifacts,
+        "optional_modalities": {
+            "families": [fam for fam, _ in V2_OPTIONAL_REGISTRY_TARGETS],
+            "all_present": opt_all_present,
+            "summary": opt_summary,
+            "artifacts": opt_artifacts,
+        },
+        "probes": probes, "hints": hints,
     }
 
 
@@ -326,6 +383,17 @@ def _render_ascii_table(headers: Sequence[str], rows: Sequence[Sequence[str]], a
     fmt_row = lambda cells: "|" + "|".join(f" {str(cells[i]):{aligns[i]}{widths[i]}} " for i in range(cols)) + "|"
     border = "+" + "+".join("-" * (w + 2) for w in widths) + "+"
     return "\n".join([border, fmt_row(headers), border, *(fmt_row(r) for r in rows), border])
+
+
+def _artifact_table_rows(artifacts: Sequence[dict[str, Any]]) -> list[tuple[str, ...]]:
+    art_rows = []
+    for a in artifacts:
+        ab = a.get("actual_bytes")
+        sz = "-" if ab is None else (f"{ab / 1e6:.2f} MB" if ab >= 1_000_000 else f"{ab / 1e3:.2f} KB")
+        ops_s = ((f"{a['op_count']} ops / {a.get('conv_integer_count')} ConvInt" if a.get("op_count") is not None else (f"ERR: {str(a['onnx_error'])[:22]}" if a.get("onnx_error") else str(a.get("parser_backend") or "-")))
+                 if a["kind"] == "onnx" else ("valid JSON" if a.get("json_valid") else ("bad JSON" if a["exists"] else "-")))
+        art_rows.append((a["file"], f"{a['family']}:{a['variant']}", sz, "PASS" if a["under_30mb"] else ("FAIL" if a["exists"] else "-"), str(a["sha256_status"]).upper(), ops_s, str(a["status"]).upper()))
+    return art_rows
 
 
 def format_doctor_report(report: dict[str, Any]) -> str:
@@ -340,22 +408,25 @@ def format_doctor_report(report: dict[str, Any]) -> str:
         ("soundfile", rt["soundfile"]["version"] or "not installed", "OK" if rt["soundfile"]["installed"] else "optional (non-WAV audio)"),
         ("onnx", rt["onnx"]["version"] or "not installed", "OK" if rt["onnx"]["installed"] else "pure-Python protobuf parser active"),
     ]
-    art_rows = []
-    for a in report["artifacts"]:
-        ab = a.get("actual_bytes")
-        sz = "-" if ab is None else (f"{ab / 1e6:.2f} MB" if ab >= 1_000_000 else f"{ab / 1e3:.2f} KB")
-        ops_s = ((f"{a['op_count']} ops / {a.get('conv_integer_count')} ConvInt" if a.get("op_count") is not None else (f"ERR: {str(a['onnx_error'])[:22]}" if a.get("onnx_error") else str(a.get("parser_backend") or "-")))
-                 if a["kind"] == "onnx" else ("valid JSON" if a.get("json_valid") else ("bad JSON" if a["exists"] else "-")))
-        art_rows.append((a["file"], f"{a['family']}:{a['variant']}", sz, "PASS" if a["under_30mb"] else ("FAIL" if a["exists"] else "-"), str(a["sha256_status"]).upper(), ops_s, str(a["status"]).upper()))
+    art_rows = _artifact_table_rows(report["artifacts"])
     lines = [
         f"Shobdo Doctor v{report.get('shobdo_version', __version__)} | Status: {str(report.get('status', 'unknown')).upper()} | Integrity: {'OK' if report.get('integrity_ok') else 'FAIL'} | Elapsed: {report.get('elapsed_ms', 0.0):.1f} ms",
         "", "[Environment & Runtimes]", _render_ascii_table(("Component", "Version / Info", "Status / Notes"), env_rows), "",
         f"[Model Artifacts] dir={report['models_dir']} (source={report['models_dir_source']})",
         _render_ascii_table(("Artifact", "Bundle", "Size", "<30MB", "SHA-256", "Graph / Meta", "Status"), art_rows, alignments=("<", "<", ">", "<", "<", "<", "<")),
         f"Summary: ONNX {summ['onnx_passed']}/{summ['onnx_total']} PASS (SHA-256 {summ['onnx_sha256_passed']}/{summ['onnx_total']}, <30MB {summ['onnx_under_30mb_passed']}/{summ['onnx_total']}, 0 ConvInteger {summ['onnx_zero_conv_integer_passed']}/{summ['onnx_total']}, total {summ['total_onnx_mb']:.2f} MB) | Metadata {summ['metadata_passed']}/{summ['metadata_total']} PASS",
+    ]
+    if (opt := report.get("optional_modalities")) and opt.get("artifacts"):
+        osumm = opt["summary"]
+        lines.extend([
+            "", "[Optional Frontier Modalities (#5-#10)]",
+            _render_ascii_table(("Artifact", "Bundle", "Size", "<30MB", "SHA-256", "Graph / Meta", "Status"), _artifact_table_rows(opt["artifacts"]), alignments=("<", "<", ">", "<", "<", "<", "<")),
+            f"Optional Summary: ONNX {osumm['onnx_passed']}/{osumm['onnx_total']} PASS (present {osumm['onnx_present']}/{osumm['onnx_total']}, total {osumm['total_onnx_mb']:.2f} MB) | Metadata {osumm['metadata_passed']}/{osumm['metadata_total']} PASS",
+        ])
+    lines.extend([
         "", "[Zero-Dep Linguistic & Guardrail Probes]",
         _render_ascii_table(("Probe", "Status", "Time", "Detail"), [(p["name"], str(p["status"]).upper(), f"{p['elapsed_ms']:.2f} ms", str(p["detail"])) for p in report["probes"]], alignments=("<", "<", ">", "<")),
-    ]
+    ])
     if hints := report.get("hints"):
         lines.extend(["", "[Remediation Hints]", *(f"  {i}. {h}" for i, h in enumerate(hints, 1))])
     return "\n".join(lines)
@@ -584,7 +655,7 @@ def format_demo_report(report: dict[str, Any]) -> str:
 
 
 __all__ = [
-    "DEFAULT_DEMO_TEXT", "V1_METADATA_FILES", "V1_ONNX_SHARDS", "VALID_MODALITIES",
+    "DEFAULT_DEMO_TEXT", "V1_METADATA_FILES", "V1_ONNX_SHARDS", "V2_OPTIONAL_REGISTRY_TARGETS", "VALID_MODALITIES",
     "format_benchmark_report", "format_demo_report", "format_doctor_report",
     "resolve_models_dir", "run_benchmark", "run_demo", "run_doctor",
 ]
