@@ -1,4 +1,4 @@
-"""Verify 100% bit-for-bit parity between Python and JavaScript front-ends for Voice (v1+v2), Norm, and Sense."""
+"""Verify 100% bit-for-bit parity between Python and JavaScript front-ends for Voice (v1+v2), Golden 100+ Phonology, Norm, and Sense."""
 
 import json
 from pathlib import Path
@@ -11,7 +11,9 @@ sys.path.insert(0, str(ROOT))
 from shobdo import SenseONNX
 from shobdo_norm import normalize_text
 from shobdo_sense.frontend import MODE_BN, MODE_DIALECT, MODE_FIX, MODE_MIX, SYMBOLS as S_SYMS, encode_source, mix_latin_bias_ids
-from shobdo_voice.text import phonemize
+from shobdo_voice.text import frontend_fingerprint, normalize_bangla, phonemize
+
+GOLDEN_PATH = ROOT / "tests" / "fixtures" / "phonology_parity_golden.json"
 
 VOICE_SENTENCES = [
     "আমি বাংলায় গান গাই।",
@@ -73,7 +75,41 @@ SENSE_CASES = [
 ]
 
 
+def _verify_golden_python() -> dict:
+    if not GOLDEN_PATH.is_file():
+        raise FileNotFoundError(f"Missing golden phonology parity fixture: {GOLDEN_PATH}")
+    golden = json.loads(GOLDEN_PATH.read_text(encoding="utf-8"))
+    cases = golden["cases"]
+    if len(cases) < 100:
+        raise AssertionError(f"Expected >= 100 golden cases in {GOLDEN_PATH}, found {len(cases)}")
+    if golden["fingerprints"]["v1"] != frontend_fingerprint(1) or golden["fingerprints"]["v2"] != frontend_fingerprint(2):
+        raise AssertionError("Golden fixture frontend fingerprint mismatch")
+    for c in cases:
+        got_norm = normalize_text(c["text"]) if c["normalize"] else normalize_bangla(c["text"])
+        if got_norm != c["normalized"]:
+            raise AssertionError(f"Golden Python norm mismatch on {c['id']}: {got_norm!r} != {c['normalized']!r}")
+        if "expect_error" in c:
+            try:
+                phonemize(c["text"], mode=c["mode"], rules=c["rules"], schema=c["schema"], normalize=c["normalize"])
+            except ValueError as exc:
+                if str(exc) != c["expect_error"]:
+                    raise AssertionError(f"Golden Python error mismatch on {c['id']}: {exc!r} != {c['expect_error']!r}")
+            else:
+                raise AssertionError(f"Golden Python expected error on {c['id']}")
+        else:
+            ph = phonemize(c["text"], mode=c["mode"], rules=c["rules"], schema=c["schema"], normalize=c["normalize"])
+            if (
+                list(ph.symbols) != c["symbols"]
+                or list(ph.ids) != c["ids"]
+                or list(ph.weight) != c["weights"]
+                or list(ph.unknown) != c["unknown"]
+            ):
+                raise AssertionError(f"Golden Python phoneme mismatch on {c['id']}")
+    return golden
+
+
 def main():
+    golden = _verify_golden_python()
     py_voice = {s: {"ids": list(p.ids), "weights": list(p.weight)} for s in VOICE_SENTENCES for p in (phonemize(s),)}
     py_norm = {s: normalize_text(s) for s in NORM_CASES}
     py_voice_v2 = {
@@ -91,62 +127,108 @@ def main():
     py_mix = {t: mix_latin_bias_ids(t, pieces) for t in mix_probes}
     nfc_pieces = ["<pad>", "</s>", "<unk>", "[Barishal]", "\u2581বা\u09a1\u09bcি", "\u2581খে\u09af\u09bcেছ"]
     py_nfc = SenseONNX._decode_sp([3, 4, 5], nfc_pieces)
-    js = f"""
+    js_payload = json.dumps(
+        {
+            "golden": golden,
+            "pyVoice": py_voice,
+            "pyNorm": py_norm,
+            "pyVoiceV2": py_voice_v2,
+            "syms": list(S_SYMS),
+            "pySense": py_sense,
+            "pyMix": py_mix,
+            "nfcPieces": nfc_pieces,
+            "pyNfc": py_nfc,
+        },
+        ensure_ascii=False,
+    )
+    js = r"""
 import fs from 'node:fs';
-import {{ normalizeText }} from './web/src/normalizer.js';
-import {{ phonemize }} from './web/src/phonology.js';
-import {{ decodeSentencePiece, encodeSenseSource, mixLatinBiasIds }} from './web/src/sense_frontend.js';
-const pyVoice = {json.dumps(py_voice, ensure_ascii=False)};
-for (const [sent, exp] of Object.entries(pyVoice)) {{
+import { normalizeText } from './web/src/normalizer.js';
+import {
+  VOICE_FRONTEND_FINGERPRINT,
+  VOICE_FRONTEND_FINGERPRINT_V2,
+  normalizeBangla,
+  phonemize,
+} from './web/src/phonology.js';
+import { decodeSentencePiece, encodeSenseSource, mixLatinBiasIds } from './web/src/sense_frontend.js';
+
+const data = JSON.parse(fs.readFileSync(0, 'utf8'));
+const { golden, pyVoice, pyNorm, pyVoiceV2, syms, pySense, pyMix, nfcPieces, pyNfc } = data;
+
+if (VOICE_FRONTEND_FINGERPRINT !== golden.fingerprints.v1 || VOICE_FRONTEND_FINGERPRINT_V2 !== golden.fingerprints.v2) {
+  console.error('FINGERPRINT MISMATCH'); process.exit(1);
+}
+for (const c of golden.cases) {
+  const gotNorm = c.normalize ? normalizeText(c.text) : normalizeBangla(c.text);
+  if (gotNorm !== c.normalized) {
+    console.error('GOLDEN NORM MISMATCH:', c.id, c.normalized, gotNorm); process.exit(1);
+  }
+  if (c.expect_error) {
+    let err = null;
+    try { phonemize(c.text, c.mode, { rules: c.rules, schema: c.schema, normalize: c.normalize }); }
+    catch (e) { err = String(e.message || e); }
+    if (err !== c.expect_error) {
+      console.error('GOLDEN ERR MISMATCH:', c.id, c.expect_error, err); process.exit(1);
+    }
+  } else {
+    const got = phonemize(c.text, c.mode, { rules: c.rules, schema: c.schema, normalize: c.normalize });
+    for (const k of ['symbols', 'ids', 'weights', 'unknown']) {
+      if (JSON.stringify(got[k]) !== JSON.stringify(c[k])) {
+        console.error('GOLDEN MISMATCH:', c.id, k, c[k], got[k]); process.exit(1);
+      }
+    }
+  }
+}
+for (const [sent, exp] of Object.entries(pyVoice)) {
   const got = phonemize(sent);
-  if (JSON.stringify(got.ids) !== JSON.stringify(exp.ids) || JSON.stringify(got.weights) !== JSON.stringify(exp.weights)) {{
+  if (JSON.stringify(got.ids) !== JSON.stringify(exp.ids) || JSON.stringify(got.weights) !== JSON.stringify(exp.weights)) {
     console.error('VOICE MISMATCH:', sent, exp, got); process.exit(1);
-  }}
-}}
-const pyNorm = {json.dumps(py_norm, ensure_ascii=False)};
-for (const [src, exp] of Object.entries(pyNorm)) {{
+  }
+}
+for (const [src, exp] of Object.entries(pyNorm)) {
   const got = normalizeText(src);
-  if (got !== exp) {{
+  if (got !== exp) {
     console.error('NORM MISMATCH:', src, 'EXP:', exp, 'GOT:', got); process.exit(1);
-  }}
-  if (normalizeText(got) !== got) {{
+  }
+  if (normalizeText(got) !== got) {
     console.error('NORM NOT IDEMPOTENT:', src, got); process.exit(1);
-  }}
-}}
-const pyVoiceV2 = {json.dumps(py_voice_v2, ensure_ascii=False)};
-for (const [sent, exp] of Object.entries(pyVoiceV2)) {{
-  const g1 = phonemize(sent, 'phonological', {{ rules: 'v2', schema: 1, normalize: true }});
-  const g2 = phonemize(sent, 'phonological', {{ rules: 'v2', schema: 2, normalize: true }});
-  if (JSON.stringify(g1.ids) !== JSON.stringify(exp.s1.ids) || JSON.stringify(g1.weights) !== JSON.stringify(exp.s1.weights)) {{
+  }
+}
+for (const [sent, exp] of Object.entries(pyVoiceV2)) {
+  const g1 = phonemize(sent, 'phonological', { rules: 'v2', schema: 1, normalize: true });
+  const g2 = phonemize(sent, 'phonological', { rules: 'v2', schema: 2, normalize: true });
+  if (JSON.stringify(g1.ids) !== JSON.stringify(exp.s1.ids) || JSON.stringify(g1.weights) !== JSON.stringify(exp.s1.weights)) {
     console.error('VOICE V2 S1 MISMATCH:', sent, exp.s1, g1); process.exit(1);
-  }}
-  if (JSON.stringify(g2.ids) !== JSON.stringify(exp.s2.ids) || JSON.stringify(g2.weights) !== JSON.stringify(exp.s2.weights)) {{
+  }
+  if (JSON.stringify(g2.ids) !== JSON.stringify(exp.s2.ids) || JSON.stringify(g2.weights) !== JSON.stringify(exp.s2.weights)) {
     console.error('VOICE V2 S2 MISMATCH:', sent, exp.s2, g2); process.exit(1);
-  }}
-}}
-const syms = {json.dumps(list(S_SYMS), ensure_ascii=False)}, pySense = {json.dumps(py_sense, ensure_ascii=False)};
-for (const item of pySense) {{
+  }
+}
+for (const item of pySense) {
   const got = encodeSenseSource(item.text, item.mode, syms);
-  if (JSON.stringify(got.ids) !== JSON.stringify(item.ids) || JSON.stringify(got.feats) !== JSON.stringify(item.feats)) {{
+  if (JSON.stringify(got.ids) !== JSON.stringify(item.ids) || JSON.stringify(got.feats) !== JSON.stringify(item.feats)) {
     console.error('SENSE MISMATCH:', item.text); process.exit(1);
-  }}
-}}
+  }
+}
 const tokPath = './web/models/shobdo-sense-tokenizer.json';
-const pieces = fs.existsSync(tokPath) ? JSON.parse(fs.readFileSync(tokPath, 'utf8')).pieces : ["<pad>", "</s>", "<unk>", "[Barishal]", "\\u2581office", "\\u2581meeting"];
-const pyMix = {json.dumps(py_mix, ensure_ascii=False)};
-for (const [txt, exp] of Object.entries(pyMix)) {{
+const pieces = fs.existsSync(tokPath) ? JSON.parse(fs.readFileSync(tokPath, 'utf8')).pieces : ["<pad>", "</s>", "<unk>", "[Barishal]", "\u2581office", "\u2581meeting"];
+for (const [txt, exp] of Object.entries(pyMix)) {
   const got = mixLatinBiasIds(txt, pieces);
-  if (JSON.stringify(got) !== JSON.stringify(exp)) {{
+  if (JSON.stringify(got) !== JSON.stringify(exp)) {
     console.error('MIX BIAS MISMATCH:', txt, exp, got); process.exit(1);
-  }}
-}}
-const nfcGot = decodeSentencePiece([3, 4, 5], {json.dumps(nfc_pieces, ensure_ascii=False)});
-if (nfcGot !== {json.dumps(py_nfc, ensure_ascii=False)}) {{
+  }
+}
+const nfcGot = decodeSentencePiece([3, 4, 5], nfcPieces);
+if (nfcGot !== pyNfc) {
   console.error('NFC DECODE MISMATCH:', nfcGot); process.exit(1);
-}}
-console.log('PARITY OK: ' + Object.keys(pyVoice).length + ' v1 voice + ' + Object.keys(pyVoiceV2).length + ' v2 voice (s1+s2) + ' + Object.keys(pyNorm).length + ' norm + ' + pySense.length + ' sense + ' + Object.keys(pyMix).length + ' mix-bias + NFC decode.');
+}
+console.log(
+  'PARITY OK: ' + golden.cases.length + ' golden phonology + ' + Object.keys(pyVoice).length + ' v1 voice + ' +
+  Object.keys(pyVoiceV2).length + ' v2 voice (s1+s2) + ' + Object.keys(pyNorm).length + ' norm + ' +
+  pySense.length + ' sense + ' + Object.keys(pyMix).length + ' mix-bias + NFC decode.'
+);
 """
-    subprocess.check_call(["node", "--input-type=module", "-e", js], cwd=str(ROOT))
+    subprocess.run(["node", "--input-type=module", "-e", js], input=js_payload, text=True, cwd=str(ROOT), check=True)
 
 
 if __name__ == "__main__":
