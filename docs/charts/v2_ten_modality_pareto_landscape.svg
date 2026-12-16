@@ -1,45 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 740" width="1280" height="740" role="img" aria-label="Chart #40 10-modality size vs score pareto landscape">
-  <metadata>{&quot;chart&quot;:&quot;v2_ten_modality_pareto_landscape.svg&quot;,&quot;chart_id&quot;:40,&quot;mode&quot;:&quot;awaiting&quot;,&quot;total_mb&quot;:102.84}</metadata>
+  <metadata>{&quot;chart&quot;:&quot;v2_ten_modality_pareto_landscape.svg&quot;,&quot;chart_id&quot;:40,&quot;mode&quot;:&quot;live&quot;,&quot;total_mb&quot;:93.94}</metadata>
   <defs>
-    <linearGradient id="c40Bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#070B19"/>
-      <stop offset="52%" stop-color="#0B1020"/>
-      <stop offset="100%" stop-color="#0F172A"/>
-    </linearGradient>
-    <pattern id="c40Grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.6" opacity="0.45"/>
-    </pattern>
-    <radialGradient id="c40OrbA" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/>
-      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="c40OrbB" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.13"/>
-      <stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="c40Frame" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.52"/>
-      <stop offset="50%" stop-color="#334155" stop-opacity="0.65"/>
-      <stop offset="100%" stop-color="#10B981" stop-opacity="0.48"/>
-    </linearGradient>
+    <linearGradient id="c40Bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#070B19"/><stop offset="52%" stop-color="#0B1020"/><stop offset="100%" stop-color="#0F172A"/></linearGradient>
+    <linearGradient id="c40Frame" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38BDF8" stop-opacity="0.52"/><stop offset="50%" stop-color="#334155" stop-opacity="0.65"/><stop offset="100%" stop-color="#10B981" stop-opacity="0.48"/></linearGradient>
+    <pattern id="c40Grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1B2942" stroke-width="0.65" opacity="0.46"/></pattern>
+    <radialGradient id="c40OrbA" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="c40OrbB" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#A78BFA" stop-opacity="0.13"/><stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/></radialGradient>
   </defs>
   <rect width="1280" height="740" rx="14" fill="url(#c40Bg)"/>
   <rect width="1280" height="740" rx="14" fill="url(#c40Grid)"/>
   <circle cx="260" cy="190" r="250" fill="url(#c40OrbA)"/>
-  <circle cx="1020" cy="520" r="260" fill="url(#c40OrbB)"/>
+  <circle cx="1020" cy="520" r="250" fill="url(#c40OrbB)"/>
   <rect x="1.0" y="1.0" width="1278" height="738" rx="13" fill="none" stroke="url(#c40Frame)" stroke-width="1.4"/>
   <text x="24.0" y="32.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16.5" font-weight="800" fill="#F8FAFC">Shobdo Full-Stack 10-Modality Edge-AI OS Pareto Landscape</text>
-  <rect x="950.0" y="13.0" width="306.0" height="22.0" rx="11" fill="#F59E0B" opacity="0.16"/>
-  <rect x="950.0" y="13.0" width="306.0" height="22.0" rx="11" fill="none" stroke="#F59E0B" stroke-width="0.9" opacity="0.72"/>
-  <circle cx="961.0" cy="24.0" r="2.8" fill="#F59E0B"/>
-  <text x="1108.0" y="27.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#FDE68A">[DRY-RUN PREVIEW]</text>
-  <text x="24.0" y="56.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#94A3B8">Combined 10-Modality INT8 Footprint: 102.84 MB | Single-Thread CPU &lt;= 22 ms/step</text>
+  <rect x="950.0" y="13.0" width="306.0" height="22.0" rx="11" fill="#10B981" opacity="0.18"/>
+  <rect x="950.0" y="13.0" width="306.0" height="22.0" rx="11" fill="none" stroke="#10B981" stroke-width="0.95" opacity="0.80"/>
+  <circle cx="961.0" cy="24.0" r="2.8" fill="#10B981"/>
+  <text x="1108.0" y="28.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#A7F3D0">LIVE 10-MODALITY OS</text>
+  <text x="24.0" y="56.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#94A3B8">Combined 10-Modality INT8 Footprint: 93.94 MB | Single-Thread CPU &lt;= 22 ms/step</text>
   <rect x="32.0" y="84.0" width="720.0" height="600.0" rx="12" fill="#111827" stroke="#1E293B" stroke-width="1.2" opacity="0.95"/>
   <rect x="33.0" y="85.0" width="718.0" height="2.5" rx="1.5" fill="#38BDF8" opacity="0.82"/>
   <text x="46.0" y="107.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#F8FAFC">INT8 Footprint (MB) vs Task Quality Index</text>
   <rect x="632.0" y="93.0" width="108.0" height="18.0" rx="9" fill="#38BDF8" opacity="0.14"/>
-  <rect x="632.0" y="93.0" width="108.0" height="18.0" rx="9" fill="none" stroke="#38BDF8" stroke-width="0.9" opacity="0.72"/>
-  <text x="686.0" y="105.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">10 Families</text>
+  <rect x="632.0" y="93.0" width="108.0" height="18.0" rx="9" fill="none" stroke="#38BDF8" stroke-width="0.95" opacity="0.80"/>
+  <text x="686.0" y="105.2" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">10 Families</text>
   <text x="46.0" y="126.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#94A3B8">All 10 ONNX families fit inside Browser WASM + Android/Linux 1T edge caps</text>
   <line x1="107.7" y1="162.0" x2="107.7" y2="636.0" stroke="#1B2942" stroke-width="1" stroke-dasharray="4 4"/>
   <text x="107.7" y="654.0" text-anchor="middle" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" fill="#64748B">0 MB</text>
@@ -77,18 +61,18 @@
   <text x="349.6" y="486.0" text-anchor="middle" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="600" fill="#F8FAFC">Embed v2.0 (10.8MB)</text>
   <circle cx="241.8" cy="266.0" r="14.0" fill="#F43F5E" stroke="#F8FAFC" stroke-width="1.5"/>
   <text x="241.8" y="252.0" text-anchor="middle" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="600" fill="#F8FAFC">Guard v2.0 (6.2MB)</text>
-  <circle cx="139.4" cy="366.0" r="15.5" fill="#FDE68A" stroke="#F8FAFC" stroke-width="1.5"/>
-  <text x="139.4" y="384.0" text-anchor="middle" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="600" fill="#F8FAFC">Clear v1.0 (1.9MB)</text>
-  <circle cx="209.1" cy="280.0" r="12.4" fill="#DDD6FE" stroke="#F8FAFC" stroke-width="1.5"/>
-  <text x="209.1" y="266.0" text-anchor="middle" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="600" fill="#F8FAFC">Echo v1.0 (4.8MB)</text>
-  <circle cx="391.6" cy="506.0" r="11.5" fill="#E2E8F0" stroke="#F8FAFC" stroke-width="1.5"/>
-  <text x="391.6" y="524.0" text-anchor="middle" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="600" fill="#F8FAFC">Bridge v1.0 (12.6MB)</text>
+  <circle cx="128.5" cy="366.0" r="15.5" fill="#FDE68A" stroke="#F8FAFC" stroke-width="1.5"/>
+  <text x="128.5" y="384.0" text-anchor="middle" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="600" fill="#F8FAFC">Clear v1.0 (1.4MB)</text>
+  <circle cx="159.4" cy="280.0" r="12.4" fill="#DDD6FE" stroke="#F8FAFC" stroke-width="1.5"/>
+  <text x="159.4" y="266.0" text-anchor="middle" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="600" fill="#F8FAFC">Echo v1.0 (2.7MB)</text>
+  <circle cx="243.4" cy="506.0" r="11.5" fill="#E2E8F0" stroke="#F8FAFC" stroke-width="1.5"/>
+  <text x="243.4" y="524.0" text-anchor="middle" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="600" fill="#F8FAFC">Bridge v1.0 (6.3MB)</text>
   <rect x="772.0" y="84.0" width="476.0" height="600.0" rx="12" fill="#111827" stroke="#1E293B" stroke-width="1.2" opacity="0.95"/>
   <rect x="773.0" y="85.0" width="474.0" height="2.5" rx="1.5" fill="#10B981" opacity="0.82"/>
   <text x="786.0" y="107.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#F8FAFC">10-Modality Footprint Breakdown</text>
   <rect x="1128.0" y="93.0" width="108.0" height="18.0" rx="9" fill="#10B981" opacity="0.14"/>
-  <rect x="1128.0" y="93.0" width="108.0" height="18.0" rx="9" fill="none" stroke="#10B981" stroke-width="0.9" opacity="0.72"/>
-  <text x="1182.0" y="105.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">&lt;30 MB Cap</text>
+  <rect x="1128.0" y="93.0" width="108.0" height="18.0" rx="9" fill="none" stroke="#10B981" stroke-width="0.95" opacity="0.80"/>
+  <text x="1182.0" y="105.2" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">&lt;30 MB Cap</text>
   <text x="786.0" y="126.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#94A3B8">Every shard obeys &lt;30 MB cap &amp; 0 ConvInteger</text>
   <text x="794.0" y="176.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#E2E8F0">Voice v3.0</text>
   <rect x="908.0" y="164.0" width="240.0" height="14.0" rx="4" fill="#17243D"/>
@@ -120,15 +104,15 @@
   <text x="1158.0" y="475.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#F8FAFC">6.21 MB</text>
   <text x="794.0" y="526.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#E2E8F0">Clear v1.0</text>
   <rect x="908.0" y="514.0" width="240.0" height="14.0" rx="4" fill="#17243D"/>
-  <rect x="908.0" y="514.0" width="24.4" height="14.0" rx="4" fill="#FDE68A"/>
-  <text x="1158.0" y="525.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#F8FAFC">1.85 MB</text>
+  <rect x="908.0" y="514.0" width="20.3" height="14.0" rx="4" fill="#FDE68A"/>
+  <text x="1158.0" y="525.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#F8FAFC">1.39 MB</text>
   <text x="794.0" y="576.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#E2E8F0">Echo v1.0</text>
   <rect x="908.0" y="564.0" width="240.0" height="14.0" rx="4" fill="#17243D"/>
-  <rect x="908.0" y="564.0" width="50.8" height="14.0" rx="4" fill="#DDD6FE"/>
-  <text x="1158.0" y="575.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#F8FAFC">4.82 MB</text>
+  <rect x="908.0" y="564.0" width="32.0" height="14.0" rx="4" fill="#DDD6FE"/>
+  <text x="1158.0" y="575.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#F8FAFC">2.70 MB</text>
   <text x="794.0" y="626.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#E2E8F0">Bridge v1.0</text>
   <rect x="908.0" y="614.0" width="240.0" height="14.0" rx="4" fill="#17243D"/>
-  <rect x="908.0" y="614.0" width="119.9" height="14.0" rx="4" fill="#E2E8F0"/>
-  <text x="1158.0" y="625.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#F8FAFC">12.60 MB</text>
+  <rect x="908.0" y="614.0" width="63.8" height="14.0" rx="4" fill="#E2E8F0"/>
+  <text x="1158.0" y="625.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="11" fill="#F8FAFC">6.28 MB</text>
   <text x="36.0" y="712.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#64748B">Voice | Sense | Ear | Read | Pulse | Embed | Guard | Clear | Echo | Bridge (Apache-2.0)</text>
 </svg>

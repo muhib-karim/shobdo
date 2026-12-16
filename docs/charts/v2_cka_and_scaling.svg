@@ -1,67 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 560" role="img" aria-label="Shobdo EXP-INTERP-001 Cross-Attention CKA, Participation Ratio Divergence and 7-Model Weight Dynamic Range">
   <defs>
-    <linearGradient id="advBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#070B19"/>
-      <stop offset="50%" stop-color="#0B101D"/>
-      <stop offset="100%" stop-color="#121C31"/>
-    </linearGradient>
-    <linearGradient id="advFrame" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#334155" stop-opacity="0.90"/>
-      <stop offset="50%" stop-color="#1E293B" stop-opacity="0.72"/>
-      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.38"/>
-    </linearGradient>
-    <pattern id="advGrid" width="40" height="40" patternUnits="userSpaceOnUse">
-      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1B2942" stroke-width="0.7" opacity="0.45"/>
-      <circle cx="0" cy="0" r="1.0" fill="#334155" opacity="0.52"/>
-    </pattern>
-    <radialGradient id="orbEm" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#10B981" stop-opacity="0.18"/>
-      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="orbCy" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.16"/>
-      <stop offset="100%" stop-color="#22D3EE" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="orbCr" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#EF4444" stop-opacity="0.17"/>
-      <stop offset="100%" stop-color="#EF4444" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="orbBl" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.18"/>
-      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="divShade" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.06"/>
-      <stop offset="100%" stop-color="#10B981" stop-opacity="0.22"/>
-    </linearGradient>
-    <linearGradient id="keyCkaLegend" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#0F2942"/>
-      <stop offset="50%" stop-color="#0881A3"/>
-      <stop offset="100%" stop-color="#06B6D4"/>
-    </linearGradient>
-    <linearGradient id="valCkaLegend" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#0E2E26"/>
-      <stop offset="50%" stop-color="#058A63"/>
-      <stop offset="100%" stop-color="#10B981"/>
-    </linearGradient>
+    <linearGradient id="advBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#070B19"/><stop offset="52%" stop-color="#0B101D"/><stop offset="100%" stop-color="#121C31"/></linearGradient>
+    <linearGradient id="advFrame" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#334155" stop-opacity="0.85"/><stop offset="50%" stop-color="#1E293B" stop-opacity="0.7"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0.35"/></linearGradient>
+    <pattern id="advGrid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1B2942" stroke-width="0.65" opacity="0.46"/><circle cx="0" cy="0" r="1.0" fill="#334155" opacity="0.52"/></pattern>
+    <radialGradient id="advOrbA" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="advOrbB" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#A78BFA" stop-opacity="0.13"/><stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/></radialGradient>
+    <radialGradient id="orbEm" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#10B981" stop-opacity="0.18"/><stop offset="100%" stop-color="#10B981" stop-opacity="0"/></radialGradient>
+    <radialGradient id="orbCy" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#22D3EE" stop-opacity="0.16"/><stop offset="100%" stop-color="#22D3EE" stop-opacity="0"/></radialGradient>
+    <radialGradient id="orbCr" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#EF4444" stop-opacity="0.17"/><stop offset="100%" stop-color="#EF4444" stop-opacity="0"/></radialGradient>
+    <radialGradient id="orbBl" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#3B82F6" stop-opacity="0.18"/><stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/></radialGradient>
+    <linearGradient id="divShade" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#22D3EE" stop-opacity="0.06"/><stop offset="100%" stop-color="#10B981" stop-opacity="0.22"/></linearGradient>
+    <linearGradient id="keyCkaLegend" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#0F2942"/><stop offset="50%" stop-color="#0881A3"/><stop offset="100%" stop-color="#06B6D4"/></linearGradient>
+    <linearGradient id="valCkaLegend" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#0E2E26"/><stop offset="50%" stop-color="#058A63"/><stop offset="100%" stop-color="#10B981"/></linearGradient>
   </defs>
   <rect width="1160" height="560" rx="16" fill="url(#advBg)"/>
   <rect width="1160" height="560" rx="16" fill="url(#advGrid)"/>
-  <rect x="1.0" y="1.0" width="1158" height="558" rx="15" fill="none" stroke="url(#advFrame)" stroke-width="1.5"/>
   <circle cx="180" cy="80" r="220" fill="url(#orbCy)"/>
   <circle cx="1010" cy="85" r="210" fill="url(#orbCr)"/>
+  <rect x="1.0" y="1.0" width="1158" height="558" rx="15" fill="none" stroke="url(#advFrame)" stroke-width="1.5"/>
   <rect x="24.0" y="18.0" width="120.0" height="21.0" rx="10.5" fill="#06B6D4" opacity="0.20"/>
-  <rect x="24.0" y="18.0" width="120.0" height="21.0" rx="10.5" fill="none" stroke="#22D3EE" stroke-width="1" opacity="0.82"/>
-  <text x="84.0" y="32.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="700" fill="#67E8F9">EXP-INTERP-001</text>
+  <rect x="24.0" y="18.0" width="120.0" height="21.0" rx="10.5" fill="none" stroke="#22D3EE" stroke-width="0.95" opacity="0.80"/>
+  <text x="84.0" y="32.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9.5" font-weight="700" fill="#67E8F9">EXP-INTERP-001</text>
   <text x="154.0" y="32.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9.8" font-weight="700" letter-spacing="0.9" fill="#94A3B8">MECHANISTIC REPRESENTATION GEOMETRY &amp; WEIGHT SPECTRUM AUDIT</text>
   <text x="24.0" y="56.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="19.8" font-weight="800" fill="#F8FAFC">Cross-Attention CKA, Participation Ratio Divergence &amp; Dynamic Range</text>
   <text x="24.0" y="73.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.3" fill="#94A3B8">Sense v2.0 8-layer decoder (N=239 probes) + all 7 shipped ONNX models (78.3M params, 96.77 MB, 0 ConvInteger)</text>
   <rect x="928.0" y="16.0" width="208.0" height="54.0" rx="10" fill="#240D16" stroke="#F87171" stroke-width="1.4"/>
   <text x="1032.0" y="34.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" font-weight="700" fill="#FCA5A5">VOICE DSP DYNAMIC RANGE</text>
   <text x="1032.0" y="56.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="800" fill="#F8FAFC">137.1 dB (2.85x INT8)</text>
+  <text x="24.0" y="545.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9.2" fill="#64748B">Live telemetry: results/telemetry/interp_deep_v1.json (EXP-INTERP-001 | N=239 decoder probes)</text>
+  <text x="1136.0" y="545.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9.2" fill="#64748B">7 shipped ONNX files | 96.77 MB total | 0 ConvInteger ops | All under 30 MB edge cap</text>
   <rect x="24.0" y="86.0" width="364.0" height="440.0" rx="12" fill="#141C2E" stroke="#24334F" stroke-width="1.1" opacity="0.92"/>
-  <line x1="36.0" y1="87.0" x2="376.0" y2="87.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.09"/>
-  <rect x="38.0" y="86.0" width="96.0" height="3.0" rx="1.5" fill="#22D3EE" opacity="0.96"/>
+  <line x1="36.0" y1="87.0" x2="376.0" y2="87.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.10"/>
+  <rect x="38.0" y="86.0" width="92.0" height="3.0" rx="1.5" fill="#22D3EE" opacity="0.95"/>
   <text x="40.0" y="110.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="800" fill="#F8FAFC">Sense v2.0 8x8 Cross-Attn CKA</text>
   <text x="40.0" y="126.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9.3" fill="#94A3B8">Lower: Keys (cyan) | Upper: Values (emerald)</text>
   <text x="82.5" y="145.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9" font-weight="700" fill="#CBD5E1">L0</text>
@@ -80,7 +50,7 @@
   <text x="59.0" y="383.8" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9" font-weight="700" fill="#CBD5E1">L6</text>
   <text x="327.5" y="145.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9" font-weight="700" fill="#CBD5E1">L7</text>
   <text x="59.0" y="418.8" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9" font-weight="700" fill="#CBD5E1">L7</text>
-  <text x="360.0" y="290.0" text-anchor="middle" transform="rotate(90,360.0,290.0)" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.5" font-weight="700" fill="#6EE7B7">VALUES (UPPER)</text>
+  <text x="360.0" y="290.0" transform="rotate(90,360.0,290.0)" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.5" font-weight="700" fill="#6EE7B7">VALUES (UPPER)</text>
   <rect x="66.0" y="152.0" width="33.0" height="33.0" rx="3.5" fill="#1A253A" stroke="#33476B" stroke-width="0.8"/>
   <text x="82.5" y="173.4" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.4" font-weight="700" fill="#64748B">1.0</text>
   <rect x="101.0" y="152.0" width="33.0" height="33.0" rx="3.5" fill="#05815D" stroke="#0B101D" stroke-width="0.6"/>
@@ -221,8 +191,8 @@
   <rect x="38.0" y="493.0" width="336.0" height="24.0" rx="6" fill="#0D1526" stroke="#FBBF24" stroke-width="1"/>
   <text x="206.0" y="508.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9" font-weight="700" fill="#FDE68A">Sharpest Vals: L5-&gt;L6 (0.872) | L0-&gt;L7: 0.526</text>
   <rect x="402.0" y="86.0" width="352.0" height="440.0" rx="12" fill="#141C2E" stroke="#24334F" stroke-width="1.1" opacity="0.92"/>
-  <line x1="414.0" y1="87.0" x2="742.0" y2="87.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.09"/>
-  <rect x="416.0" y="86.0" width="96.0" height="3.0" rx="1.5" fill="#34D399" opacity="0.96"/>
+  <line x1="414.0" y1="87.0" x2="742.0" y2="87.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.10"/>
+  <rect x="416.0" y="86.0" width="92.0" height="3.0" rx="1.5" fill="#34D399" opacity="0.95"/>
   <text x="418.0" y="110.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="800" fill="#F8FAFC">Participation Ratio Divergence</text>
   <text x="418.0" y="126.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9.3" fill="#94A3B8">Keys compress while Values expand across depth</text>
   <circle cx="424.0" cy="144.0" r="4.0" fill="#22D3EE"/>
@@ -239,7 +209,7 @@
   <text x="448.0" y="224.5" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" fill="#94A3B8">24</text>
   <line x1="456.0" y1="164.0" x2="732.0" y2="164.0" stroke="#1B2942" stroke-width="0.9" stroke-dasharray="3 3"/>
   <text x="448.0" y="167.5" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" fill="#94A3B8">32</text>
-  <text x="418.0" y="278.0" text-anchor="middle" transform="rotate(-90,418.0,278.0)" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" font-weight="700" fill="#94A3B8">Participation Ratio (PR)</text>
+  <text x="418.0" y="278.0" transform="rotate(-90,418.0,278.0)" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" font-weight="700" fill="#94A3B8">Participation Ratio (PR)</text>
   <line x1="456.0" y1="392.0" x2="456.0" y2="396.0" stroke="#344A70" stroke-width="1"/>
   <text x="456.0" y="409.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9" font-weight="700" fill="#CBD5E1">L0</text>
   <line x1="495.4" y1="392.0" x2="495.4" y2="396.0" stroke="#344A70" stroke-width="1"/>
@@ -283,8 +253,8 @@
   <text x="730.0" y="328.8" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9.6" font-weight="800" fill="#67E8F9">11.12</text>
   <rect x="616.0" y="266.0" width="122.0" height="22.0" rx="11" fill="#0B101D" opacity="0.96"/>
   <rect x="616.0" y="266.0" width="122.0" height="22.0" rx="11" fill="#10B981" opacity="0.20"/>
-  <rect x="616.0" y="266.0" width="122.0" height="22.0" rx="11" fill="none" stroke="#34D399" stroke-width="1" opacity="0.82"/>
-  <text x="677.0" y="281.2" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.4" font-weight="700" fill="#6EE7B7">3.10x Value Expand</text>
+  <rect x="616.0" y="266.0" width="122.0" height="22.0" rx="11" fill="none" stroke="#34D399" stroke-width="0.95" opacity="0.80"/>
+  <text x="677.0" y="281.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.4" font-weight="700" fill="#6EE7B7">3.10x Value Expand</text>
   <rect x="418.0" y="430.0" width="156.0" height="82.0" rx="8" fill="#0D1526" stroke="#22D3EE" stroke-width="1"/>
   <text x="428.0" y="448.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.5" font-weight="700" fill="#67E8F9">KEY COMPRESSION</text>
   <text x="428.0" y="472.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="13.5" font-weight="800" fill="#F8FAFC">25.32 -&gt; 11.12</text>
@@ -296,11 +266,12 @@
   <text x="592.0" y="490.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.7" fill="#94A3B8">3.10x | Mean 29.0</text>
   <text x="592.0" y="504.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.4" fill="#6EE7B7">Richer output manifold</text>
   <rect x="768.0" y="86.0" width="368.0" height="440.0" rx="12" fill="#141C2E" stroke="#24334F" stroke-width="1.1" opacity="0.92"/>
-  <line x1="780.0" y1="87.0" x2="1124.0" y2="87.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.09"/>
-  <rect x="782.0" y="86.0" width="96.0" height="3.0" rx="1.5" fill="#EF4444" opacity="0.96"/>
+  <line x1="780.0" y1="87.0" x2="1124.0" y2="87.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.10"/>
+  <rect x="782.0" y="86.0" width="92.0" height="3.0" rx="1.5" fill="#EF4444" opacity="0.95"/>
   <text x="784.0" y="110.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="800" fill="#F8FAFC">7-Model Weight Dynamic Range (dB)</text>
   <text x="784.0" y="126.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9.2" fill="#94A3B8">Peak vs 48.16 dB INT8 Ceiling + Effective Rank</text>
   <text x="862.0" y="146.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.5" font-weight="700" fill="#94A3B8">ONNX Model</text>
+  <text x="1094.0" y="146.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.4" font-weight="700" fill="#6EE7B7">Eff.Rank</text>
   <text x="880.0" y="146.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.4" fill="#94A3B8">0</text>
   <line x1="880.0" y1="152.0" x2="880.0" y2="406.0" stroke="#1B2942" stroke-width="0.8" opacity="0.65"/>
   <text x="939.3" y="146.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.4" fill="#94A3B8">50</text>
@@ -309,7 +280,6 @@
   <line x1="998.7" y1="152.0" x2="998.7" y2="406.0" stroke="#1B2942" stroke-width="0.8" opacity="0.65"/>
   <text x="1058.0" y="146.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.4" fill="#94A3B8">150</text>
   <line x1="1058.0" y1="152.0" x2="1058.0" y2="406.0" stroke="#1B2942" stroke-width="0.8" opacity="0.65"/>
-  <text x="1094.0" y="146.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.4" font-weight="700" fill="#6EE7B7">Eff.Rank</text>
   <text x="872.0" y="167.5" text-anchor="end" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.2" font-weight="700" fill="#F8FAFC">Voice v2 Lite</text>
   <text x="872.0" y="178.5" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" fill="#64748B">8.82 MB</text>
   <rect x="880.0" y="161.0" width="178.0" height="16.0" rx="4" fill="#0D1526" stroke="#1B2942" stroke-width="0.7"/>
@@ -317,8 +287,8 @@
   <line x1="939.6" y1="160.0" x2="939.6" y2="178.0" stroke="#FFFFFF" stroke-width="1.8" opacity="0.92"/>
   <text x="1036.7" y="172.5" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" font-weight="800" fill="#FFFFFF">137.1 dB (2.85x)</text>
   <rect x="1066.0" y="159.5" width="56.0" height="19.0" rx="9.5" fill="#10B981" opacity="0.20"/>
-  <rect x="1066.0" y="159.5" width="56.0" height="19.0" rx="9.5" fill="none" stroke="#34D399" stroke-width="1" opacity="0.82"/>
-  <text x="1094.0" y="172.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#6EE7B7">83.4%</text>
+  <rect x="1066.0" y="159.5" width="56.0" height="19.0" rx="9.5" fill="none" stroke="#34D399" stroke-width="0.95" opacity="0.80"/>
+  <text x="1094.0" y="172.4" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#6EE7B7">83.4%</text>
   <text x="872.0" y="203.0" text-anchor="end" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.2" font-weight="700" fill="#F8FAFC">Voice v2 Pro</text>
   <text x="872.0" y="214.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" fill="#64748B">9.48 MB</text>
   <rect x="880.0" y="196.5" width="178.0" height="16.0" rx="4" fill="#0D1526" stroke="#1B2942" stroke-width="0.7"/>
@@ -326,63 +296,61 @@
   <line x1="938.8" y1="195.5" x2="938.8" y2="213.5" stroke="#FFFFFF" stroke-width="1.8" opacity="0.92"/>
   <text x="1036.7" y="208.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" font-weight="800" fill="#FFFFFF">137.1 dB (2.85x)</text>
   <rect x="1066.0" y="195.0" width="56.0" height="19.0" rx="9.5" fill="#10B981" opacity="0.20"/>
-  <rect x="1066.0" y="195.0" width="56.0" height="19.0" rx="9.5" fill="none" stroke="#34D399" stroke-width="1" opacity="0.82"/>
-  <text x="1094.0" y="208.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#6EE7B7">83.5%</text>
+  <rect x="1066.0" y="195.0" width="56.0" height="19.0" rx="9.5" fill="none" stroke="#34D399" stroke-width="0.95" opacity="0.80"/>
+  <text x="1094.0" y="207.9" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#6EE7B7">83.5%</text>
   <text x="872.0" y="238.5" text-anchor="end" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.2" font-weight="700" fill="#F8FAFC">Ear v1.2 FC22</text>
   <text x="872.0" y="249.5" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" fill="#64748B">23.31 MB</text>
   <rect x="880.0" y="232.0" width="178.0" height="16.0" rx="4" fill="#0D1526" stroke="#1B2942" stroke-width="0.7"/>
   <rect x="880.0" y="232.0" width="77.4" height="16.0" rx="4" fill="#F59E0B" opacity="0.88"/>
   <line x1="938.5" y1="231.0" x2="938.5" y2="249.0" stroke="#FFFFFF" stroke-width="1.8" opacity="0.92"/>
-  <text x="963.4" y="243.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" font-weight="700" fill="#CBD5E1">65.2 dB</text>
+  <text x="963.4" y="243.5" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" font-weight="700" fill="#CBD5E1">65.2 dB</text>
   <rect x="1066.0" y="230.5" width="56.0" height="19.0" rx="9.5" fill="#10B981" opacity="0.20"/>
-  <rect x="1066.0" y="230.5" width="56.0" height="19.0" rx="9.5" fill="none" stroke="#34D399" stroke-width="1" opacity="0.82"/>
-  <text x="1094.0" y="243.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#6EE7B7">80.4%</text>
+  <rect x="1066.0" y="230.5" width="56.0" height="19.0" rx="9.5" fill="none" stroke="#34D399" stroke-width="0.95" opacity="0.80"/>
+  <text x="1094.0" y="243.4" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#6EE7B7">80.4%</text>
   <text x="872.0" y="274.0" text-anchor="end" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.2" font-weight="700" fill="#F8FAFC">Sense Decoder</text>
   <text x="872.0" y="285.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" fill="#64748B">26.97 MB</text>
   <rect x="880.0" y="267.5" width="178.0" height="16.0" rx="4" fill="#0D1526" stroke="#1B2942" stroke-width="0.7"/>
   <rect x="880.0" y="267.5" width="73.5" height="16.0" rx="4" fill="#10B981" opacity="0.88"/>
   <line x1="942.3" y1="266.5" x2="942.3" y2="284.5" stroke="#FFFFFF" stroke-width="1.8" opacity="0.92"/>
-  <text x="959.5" y="279.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" font-weight="700" fill="#CBD5E1">61.9 dB</text>
+  <text x="959.5" y="279.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" font-weight="700" fill="#CBD5E1">61.9 dB</text>
   <rect x="1066.0" y="266.0" width="56.0" height="19.0" rx="9.5" fill="#10B981" opacity="0.20"/>
-  <rect x="1066.0" y="266.0" width="56.0" height="19.0" rx="9.5" fill="none" stroke="#34D399" stroke-width="1" opacity="0.82"/>
-  <text x="1094.0" y="279.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#6EE7B7">81.8%</text>
+  <rect x="1066.0" y="266.0" width="56.0" height="19.0" rx="9.5" fill="none" stroke="#34D399" stroke-width="0.95" opacity="0.80"/>
+  <text x="1094.0" y="278.9" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#6EE7B7">81.8%</text>
   <text x="872.0" y="309.5" text-anchor="end" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.2" font-weight="700" fill="#F8FAFC">Read SVTR Rec</text>
   <text x="872.0" y="320.5" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" fill="#64748B">5.50 MB</text>
   <rect x="880.0" y="303.0" width="178.0" height="16.0" rx="4" fill="#0D1526" stroke="#1B2942" stroke-width="0.7"/>
   <rect x="880.0" y="303.0" width="70.7" height="16.0" rx="4" fill="#60A5FA" opacity="0.88"/>
   <line x1="934.6" y1="302.0" x2="934.6" y2="320.0" stroke="#FFFFFF" stroke-width="1.8" opacity="0.92"/>
-  <text x="956.7" y="314.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" font-weight="700" fill="#CBD5E1">59.6 dB</text>
+  <text x="956.7" y="314.5" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" font-weight="700" fill="#CBD5E1">59.6 dB</text>
   <rect x="1066.0" y="301.5" width="56.0" height="19.0" rx="9.5" fill="#10B981" opacity="0.20"/>
-  <rect x="1066.0" y="301.5" width="56.0" height="19.0" rx="9.5" fill="none" stroke="#34D399" stroke-width="1" opacity="0.82"/>
-  <text x="1094.0" y="314.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#6EE7B7">82.1%</text>
+  <rect x="1066.0" y="301.5" width="56.0" height="19.0" rx="9.5" fill="none" stroke="#34D399" stroke-width="0.95" opacity="0.80"/>
+  <text x="1094.0" y="314.4" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#6EE7B7">82.1%</text>
   <text x="872.0" y="345.0" text-anchor="end" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.2" font-weight="700" fill="#F8FAFC">Read DBNet Det</text>
   <text x="872.0" y="356.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" fill="#64748B">1.51 MB</text>
   <rect x="880.0" y="338.5" width="178.0" height="16.0" rx="4" fill="#0D1526" stroke="#1B2942" stroke-width="0.7"/>
   <rect x="880.0" y="338.5" width="70.3" height="16.0" rx="4" fill="#3B82F6" opacity="0.88"/>
   <line x1="939.6" y1="337.5" x2="939.6" y2="355.5" stroke="#FFFFFF" stroke-width="1.8" opacity="0.92"/>
-  <text x="956.3" y="350.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" font-weight="700" fill="#CBD5E1">59.3 dB</text>
+  <text x="956.3" y="350.0" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" font-weight="700" fill="#CBD5E1">59.3 dB</text>
   <rect x="1066.0" y="337.0" width="56.0" height="19.0" rx="9.5" fill="#10B981" opacity="0.20"/>
-  <rect x="1066.0" y="337.0" width="56.0" height="19.0" rx="9.5" fill="none" stroke="#34D399" stroke-width="1" opacity="0.82"/>
-  <text x="1094.0" y="350.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#6EE7B7">86.2%</text>
+  <rect x="1066.0" y="337.0" width="56.0" height="19.0" rx="9.5" fill="none" stroke="#34D399" stroke-width="0.95" opacity="0.80"/>
+  <text x="1094.0" y="349.9" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#6EE7B7">86.2%</text>
   <text x="872.0" y="380.5" text-anchor="end" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.2" font-weight="700" fill="#F8FAFC">Sense Encoder</text>
   <text x="872.0" y="391.5" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" fill="#64748B">21.18 MB</text>
   <rect x="880.0" y="374.0" width="178.0" height="16.0" rx="4" fill="#0D1526" stroke="#1B2942" stroke-width="0.7"/>
   <rect x="880.0" y="374.0" width="66.5" height="16.0" rx="4" fill="#34D399" opacity="0.88"/>
   <line x1="935.7" y1="373.0" x2="935.7" y2="391.0" stroke="#FFFFFF" stroke-width="1.8" opacity="0.92"/>
-  <text x="952.5" y="385.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" font-weight="700" fill="#CBD5E1">56.0 dB</text>
+  <text x="952.5" y="385.5" text-anchor="start" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.8" font-weight="700" fill="#CBD5E1">56.0 dB</text>
   <rect x="1066.0" y="372.5" width="56.0" height="19.0" rx="9.5" fill="#10B981" opacity="0.20"/>
-  <rect x="1066.0" y="372.5" width="56.0" height="19.0" rx="9.5" fill="none" stroke="#34D399" stroke-width="1" opacity="0.82"/>
-  <text x="1094.0" y="385.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#6EE7B7">87.7%</text>
+  <rect x="1066.0" y="372.5" width="56.0" height="19.0" rx="9.5" fill="none" stroke="#34D399" stroke-width="0.95" opacity="0.80"/>
+  <text x="1094.0" y="385.4" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.6" font-weight="700" fill="#6EE7B7">87.7%</text>
   <line x1="937.1" y1="152.0" x2="937.1" y2="410.0" stroke="#E11D48" stroke-width="1.7" stroke-dasharray="4 3"/>
   <rect x="885.1" y="409.0" width="122.0" height="17.0" rx="8.5" fill="#0B101D" opacity="0.96"/>
   <rect x="885.1" y="409.0" width="122.0" height="17.0" rx="8.5" fill="#E11D48" opacity="0.20"/>
-  <rect x="885.1" y="409.0" width="122.0" height="17.0" rx="8.5" fill="none" stroke="#F87171" stroke-width="1" opacity="0.82"/>
-  <text x="946.1" y="420.7" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" font-weight="700" fill="#FCA5A5">48.16 dB INT8 limit</text>
+  <rect x="885.1" y="409.0" width="122.0" height="17.0" rx="8.5" fill="none" stroke="#F87171" stroke-width="0.95" opacity="0.80"/>
+  <text x="946.1" y="420.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8" font-weight="700" fill="#FCA5A5">48.16 dB INT8 limit</text>
   <rect x="782.0" y="432.0" width="340.0" height="80.0" rx="8" fill="#0D1526" stroke="#344A70" stroke-width="1"/>
   <text x="792.0" y="450.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.6" font-weight="800" fill="#FCA5A5">Why Safe-INT8 Keeps 6 Voice DSP Nodes in FP32</text>
   <text x="792.0" y="467.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.9" fill="#CBD5E1">Voice Lite/Pro peak at 137.1 dB (2.85x INT8 ceiling),</text>
   <text x="792.0" y="482.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.5" fill="#CBD5E1">vs 56.0-65.2 dB across Sense/Read/Ear (white = mean).</text>
   <text x="792.0" y="500.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="8.4" font-weight="700" fill="#6EE7B7">Roy-Vetterli Effective Rank: 80.4%-87.7% across all 7 models</text>
-  <text x="24.0" y="545.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9.2" fill="#64748B">Live telemetry: results/telemetry/interp_deep_v1.json (EXP-INTERP-001 | N=239 decoder probes)</text>
-  <text x="1136.0" y="545.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, 'DejaVu Sans Mono', monospace" font-size="9.2" fill="#64748B">7 shipped ONNX files | 96.77 MB total | 0 ConvInteger ops | All under 30 MB edge cap</text>
 </svg>

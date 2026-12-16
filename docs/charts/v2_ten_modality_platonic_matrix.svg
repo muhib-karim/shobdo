@@ -1,45 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 740" width="1280" height="740" role="img" aria-label="Chart #42 Active cross-modal Platonic CKA matrix">
   <metadata>{&quot;chart&quot;:&quot;v2_ten_modality_platonic_matrix.svg&quot;,&quot;chart_id&quot;:42,&quot;mode&quot;:&quot;live&quot;,&quot;n_modalities&quot;:7}</metadata>
   <defs>
-    <linearGradient id="c42Bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#070B19"/>
-      <stop offset="52%" stop-color="#0B1020"/>
-      <stop offset="100%" stop-color="#0F172A"/>
-    </linearGradient>
-    <pattern id="c42Grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.6" opacity="0.45"/>
-    </pattern>
-    <radialGradient id="c42OrbA" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/>
-      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="c42OrbB" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.13"/>
-      <stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="c42Frame" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.52"/>
-      <stop offset="50%" stop-color="#334155" stop-opacity="0.65"/>
-      <stop offset="100%" stop-color="#10B981" stop-opacity="0.48"/>
-    </linearGradient>
+    <linearGradient id="c42Bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#070B19"/><stop offset="52%" stop-color="#0B1020"/><stop offset="100%" stop-color="#0F172A"/></linearGradient>
+    <linearGradient id="c42Frame" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38BDF8" stop-opacity="0.52"/><stop offset="50%" stop-color="#334155" stop-opacity="0.65"/><stop offset="100%" stop-color="#10B981" stop-opacity="0.48"/></linearGradient>
+    <pattern id="c42Grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1B2942" stroke-width="0.65" opacity="0.46"/></pattern>
+    <radialGradient id="c42OrbA" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="c42OrbB" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#A78BFA" stop-opacity="0.13"/><stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/></radialGradient>
   </defs>
   <rect width="1280" height="740" rx="14" fill="url(#c42Bg)"/>
   <rect width="1280" height="740" rx="14" fill="url(#c42Grid)"/>
   <circle cx="260" cy="190" r="250" fill="url(#c42OrbA)"/>
-  <circle cx="1020" cy="520" r="260" fill="url(#c42OrbB)"/>
+  <circle cx="1020" cy="520" r="250" fill="url(#c42OrbB)"/>
   <rect x="1.0" y="1.0" width="1278" height="738" rx="13" fill="none" stroke="url(#c42Frame)" stroke-width="1.4"/>
   <text x="24.0" y="32.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16.5" font-weight="800" fill="#F8FAFC">Active Cross-Modal Platonic Representation Alignment Matrix</text>
-  <rect x="950.0" y="13.0" width="306.0" height="22.0" rx="11" fill="#10B981" opacity="0.16"/>
-  <rect x="950.0" y="13.0" width="306.0" height="22.0" rx="11" fill="none" stroke="#10B981" stroke-width="0.9" opacity="0.72"/>
+  <rect x="950.0" y="13.0" width="306.0" height="22.0" rx="11" fill="#10B981" opacity="0.18"/>
+  <rect x="950.0" y="13.0" width="306.0" height="22.0" rx="11" fill="none" stroke="#10B981" stroke-width="0.95" opacity="0.80"/>
   <circle cx="961.0" cy="24.0" r="2.8" fill="#10B981"/>
-  <text x="1108.0" y="27.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#A7F3D0">7-MODALITY PLATONIC</text>
+  <text x="1108.0" y="28.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#A7F3D0">7-MODALITY PLATONIC</text>
   <text x="24.0" y="56.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#94A3B8">Modalities: 7 | Mean off-diag CKA: 0.4299 | mKNN lift: 2.25x</text>
   <rect x="32.0" y="84.0" width="760.0" height="600.0" rx="12" fill="#111827" stroke="#1E293B" stroke-width="1.2" opacity="0.95"/>
   <rect x="33.0" y="85.0" width="758.0" height="2.5" rx="1.5" fill="#10B981" opacity="0.82"/>
   <text x="46.0" y="107.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#F8FAFC">Centered Linear CKA Heatmap Across Modalities</text>
   <rect x="672.0" y="93.0" width="108.0" height="18.0" rx="9" fill="#10B981" opacity="0.14"/>
-  <rect x="672.0" y="93.0" width="108.0" height="18.0" rx="9" fill="none" stroke="#10B981" stroke-width="0.9" opacity="0.72"/>
-  <text x="726.0" y="105.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">CKA / mKNN</text>
+  <rect x="672.0" y="93.0" width="108.0" height="18.0" rx="9" fill="none" stroke="#10B981" stroke-width="0.95" opacity="0.80"/>
+  <text x="726.0" y="105.2" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">CKA / mKNN</text>
   <text x="46.0" y="126.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#94A3B8">Cross-family convergence measured across matched Bangla concepts</text>
   <text x="142.0" y="199.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" font-weight="600" fill="#E2E8F0">Ear</text>
   <text x="177.0" y="160.0" text-anchor="middle" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9" fill="#94A3B8">Ear</text>
@@ -157,8 +141,8 @@
   <rect x="813.0" y="85.0" width="434.0" height="2.5" rx="1.5" fill="#A78BFA" opacity="0.82"/>
   <text x="826.0" y="107.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#F8FAFC">Platonic Manifold Statistics</text>
   <rect x="1128.0" y="93.0" width="108.0" height="18.0" rx="9" fill="#A78BFA" opacity="0.14"/>
-  <rect x="1128.0" y="93.0" width="108.0" height="18.0" rx="9" fill="none" stroke="#A78BFA" stroke-width="0.9" opacity="0.72"/>
-  <text x="1182.0" y="105.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">Permutation</text>
+  <rect x="1128.0" y="93.0" width="108.0" height="18.0" rx="9" fill="none" stroke="#A78BFA" stroke-width="0.95" opacity="0.80"/>
+  <text x="1182.0" y="105.2" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">Permutation</text>
   <text x="826.0" y="126.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#94A3B8">Empirical convergence across edge architectures</text>
   <rect x="836.0" y="172.0" width="388.0" height="76.0" rx="8" fill="#0D1526" stroke="#334155" stroke-width="1"/>
   <text x="854.0" y="198.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#94A3B8">Active Modalities</text>

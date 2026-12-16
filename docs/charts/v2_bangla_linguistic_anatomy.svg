@@ -1,50 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" role="img" aria-label="Shobdo v1.0.0 Bangla Linguistic Error Anatomy across 116 live and held-out pairs (779 edits), top character confusions, Voice hard-contrast recall, and 5-dialect difficulty">
   <defs>
-    <linearGradient id="laBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#070B19"/>
-      <stop offset="52%" stop-color="#0B1120"/>
-      <stop offset="100%" stop-color="#121C31"/>
-    </linearGradient>
-    <linearGradient id="laFrame" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#334155" stop-opacity="0.92"/>
-      <stop offset="50%" stop-color="#1E293B" stop-opacity="0.72"/>
-      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.45"/>
-    </linearGradient>
-    <pattern id="laGrid" width="40" height="40" patternUnits="userSpaceOnUse">
-      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1B2942" stroke-width="0.7" opacity="0.44"/>
-      <circle cx="0" cy="0" r="0.9" fill="#334155" opacity="0.50"/>
-    </pattern>
-    <radialGradient id="laOrbAm" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.14"/>
-      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="laOrbCy" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.13"/>
-      <stop offset="100%" stop-color="#06B6D4" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="laOrbEm" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#10B981" stop-opacity="0.13"/>
-      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="laGradCrimson" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#DC2626"/>
-      <stop offset="60%" stop-color="#EF4444"/>
-      <stop offset="100%" stop-color="#F87171"/>
-    </linearGradient>
-    <linearGradient id="laGradEmerald" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#059669"/>
-      <stop offset="60%" stop-color="#10B981"/>
-      <stop offset="100%" stop-color="#34D399"/>
-    </linearGradient>
-    <linearGradient id="laGradAmber" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#D97706"/>
-      <stop offset="60%" stop-color="#F59E0B"/>
-      <stop offset="100%" stop-color="#FBBF24"/>
-    </linearGradient>
-    <linearGradient id="laGradCyan" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#0891B2"/>
-      <stop offset="100%" stop-color="#22D3EE"/>
-    </linearGradient>
+    <linearGradient id="laBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#070B19"/><stop offset="52%" stop-color="#0B1120"/><stop offset="100%" stop-color="#121C31"/></linearGradient>
+    <linearGradient id="laFrame" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#334155" stop-opacity="0.85"/><stop offset="50%" stop-color="#1E293B" stop-opacity="0.7"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0.35"/></linearGradient>
+    <pattern id="laGrid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1B2942" stroke-width="0.65" opacity="0.46"/><circle cx="0" cy="0" r="1.0" fill="#334155" opacity="0.52"/></pattern>
+    <radialGradient id="laOrbA" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="laOrbB" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#A78BFA" stop-opacity="0.13"/><stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/></radialGradient>
+    <radialGradient id="laOrbAm" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#F59E0B" stop-opacity="0.14"/><stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/></radialGradient>
+    <radialGradient id="laOrbCy" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#06B6D4" stop-opacity="0.13"/><stop offset="100%" stop-color="#06B6D4" stop-opacity="0"/></radialGradient>
+    <radialGradient id="laOrbEm" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#10B981" stop-opacity="0.13"/><stop offset="100%" stop-color="#10B981" stop-opacity="0"/></radialGradient>
+    <linearGradient id="laGradCrimson" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#DC2626"/><stop offset="60%" stop-color="#EF4444"/><stop offset="100%" stop-color="#F87171"/></linearGradient>
+    <linearGradient id="laGradEmerald" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#059669"/><stop offset="60%" stop-color="#10B981"/><stop offset="100%" stop-color="#34D399"/></linearGradient>
+    <linearGradient id="laGradAmber" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#D97706"/><stop offset="60%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#FBBF24"/></linearGradient>
+    <linearGradient id="laGradCyan" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#0891B2"/><stop offset="100%" stop-color="#22D3EE"/></linearGradient>
   </defs>
   <rect width="1200" height="660" rx="16" fill="url(#laBg)"/>
   <rect width="1200" height="660" rx="16" fill="url(#laGrid)"/>
@@ -52,41 +19,41 @@
   <circle cx="960" cy="190" r="230" fill="url(#laOrbCy)"/>
   <circle cx="880" cy="540" r="240" fill="url(#laOrbEm)"/>
   <rect x="1.0" y="1.0" width="1198" height="658" rx="15" fill="none" stroke="url(#laFrame)" stroke-width="1.5"/>
-  <text x="20.0" y="30.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17.5" font-weight="800" fill="#F8FAFC">Shobdo v1.0.0: Bangla Linguistic Error Anatomy &amp; Phonological Diagnostics</text>
+  <text x="20.0" y="30.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17.5" font-weight="800" fill="#F8FAFC">Shobdo v1.0.0: Bangla Linguistic Error Anatomy &amp; Phonological Diagnostics</text>
+  <text x="20.0" y="47.5" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.8" fill="#94A3B8">9-class orthographic &amp; phonological edit decomposition across 116 live/held-out pairs (779 exact edits), Voice hard contrasts &amp; 5 Vashantor dialects</text>
   <rect x="1016.0" y="13.0" width="164.0" height="21.0" rx="10.5" fill="#0C1425" opacity="0.95"/>
   <rect x="1016.0" y="13.0" width="164.0" height="21.0" rx="10.5" fill="#10B981" opacity="0.18"/>
   <rect x="1016.0" y="13.0" width="164.0" height="21.0" rx="10.5" fill="none" stroke="#34D399" stroke-width="0.95" opacity="0.80"/>
-  <circle cx="1028.0" cy="23.5" r="4.4" fill="#34D399" opacity="0.22"/>
-  <circle cx="1028.0" cy="23.5" r="2.4" fill="#34D399"/>
+  <circle cx="1029.0" cy="23.5" r="4.8" fill="#34D399" opacity="0.22"/>
+  <circle cx="1029.0" cy="23.5" r="2.6" fill="#34D399"/>
   <text x="1102.5" y="27.3" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.4" font-weight="700" fill="#6EE7B7">LIVE TELEMETRY | NFC</text>
-  <text x="20.0" y="47.5" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.8" fill="#94A3B8">9-class orthographic &amp; phonological edit decomposition across 116 live/held-out pairs (779 exact edits), Voice hard contrasts &amp; 5 Vashantor dialects</text>
   <rect x="20.0" y="57.0" width="281.0" height="23.0" rx="11.5" fill="#0C1425" opacity="0.95"/>
   <rect x="20.0" y="57.0" width="281.0" height="23.0" rx="11.5" fill="#F59E0B" opacity="0.17"/>
   <rect x="20.0" y="57.0" width="281.0" height="23.0" rx="11.5" fill="none" stroke="#FBBF24" stroke-width="0.95" opacity="0.80"/>
-  <circle cx="32.0" cy="68.5" r="4.4" fill="#FBBF24" opacity="0.22"/>
-  <circle cx="32.0" cy="68.5" r="2.4" fill="#FBBF24"/>
+  <circle cx="33.0" cy="68.5" r="4.8" fill="#FBBF24" opacity="0.22"/>
+  <circle cx="33.0" cy="68.5" r="2.6" fill="#FBBF24"/>
   <text x="165.0" y="72.6" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#FDE68A">#1 Class: Matras (24.8%)</text>
   <rect x="313.0" y="57.0" width="281.0" height="23.0" rx="11.5" fill="#0C1425" opacity="0.95"/>
   <rect x="313.0" y="57.0" width="281.0" height="23.0" rx="11.5" fill="#F43F5E" opacity="0.17"/>
   <rect x="313.0" y="57.0" width="281.0" height="23.0" rx="11.5" fill="none" stroke="#FB7185" stroke-width="0.95" opacity="0.80"/>
-  <circle cx="325.0" cy="68.5" r="4.4" fill="#FB7185" opacity="0.22"/>
-  <circle cx="325.0" cy="68.5" r="2.4" fill="#FB7185"/>
+  <circle cx="326.0" cy="68.5" r="4.8" fill="#FB7185" opacity="0.22"/>
+  <circle cx="326.0" cy="68.5" r="2.6" fill="#FB7185"/>
   <text x="458.0" y="72.6" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#FECDD3">BN-HTRd Conjuncts +2.3 pp</text>
   <rect x="606.0" y="57.0" width="281.0" height="23.0" rx="11.5" fill="#0C1425" opacity="0.95"/>
   <rect x="606.0" y="57.0" width="281.0" height="23.0" rx="11.5" fill="#8B5CF6" opacity="0.17"/>
   <rect x="606.0" y="57.0" width="281.0" height="23.0" rx="11.5" fill="none" stroke="#A78BFA" stroke-width="0.95" opacity="0.80"/>
-  <circle cx="618.0" cy="68.5" r="4.4" fill="#A78BFA" opacity="0.22"/>
-  <circle cx="618.0" cy="68.5" r="2.4" fill="#A78BFA"/>
+  <circle cx="619.0" cy="68.5" r="4.8" fill="#A78BFA" opacity="0.22"/>
+  <circle cx="619.0" cy="68.5" r="2.6" fill="#A78BFA"/>
   <text x="751.0" y="72.6" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.2" font-weight="700" fill="#DDD6FE">Voice Flap ড় 70.5% vs 0% Whisp</text>
   <rect x="899.0" y="57.0" width="281.0" height="23.0" rx="11.5" fill="#0C1425" opacity="0.95"/>
   <rect x="899.0" y="57.0" width="281.0" height="23.0" rx="11.5" fill="#10B981" opacity="0.17"/>
   <rect x="899.0" y="57.0" width="281.0" height="23.0" rx="11.5" fill="none" stroke="#34D399" stroke-width="0.95" opacity="0.80"/>
-  <circle cx="911.0" cy="68.5" r="4.4" fill="#34D399" opacity="0.22"/>
-  <circle cx="911.0" cy="68.5" r="2.4" fill="#34D399"/>
+  <circle cx="912.0" cy="68.5" r="4.8" fill="#34D399" opacity="0.22"/>
+  <circle cx="912.0" cy="68.5" r="2.6" fill="#34D399"/>
   <text x="1044.0" y="72.6" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="9.2" font-weight="700" fill="#6EE7B7">5 Dialects: 9.1% - 24.4% CER</text>
   <rect x="20.0" y="90.0" width="648.0" height="334.0" rx="12" fill="#111A2E" stroke="#243452" stroke-width="1.1" opacity="0.95"/>
-  <line x1="32.0" y1="91.0" x2="656.0" y2="91.0" stroke="#FFFFFF" stroke-width="0.75" opacity="0.09"/>
-  <rect x="36.0" y="90.0" width="104.0" height="3.0" rx="1.5" fill="#FBBF24" opacity="0.96"/>
+  <line x1="32.0" y1="91.0" x2="656.0" y2="91.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.10"/>
+  <rect x="34.0" y="90.0" width="92.0" height="3.0" rx="1.5" fill="#FBBF24" opacity="0.95"/>
   <text x="36.0" y="112.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.4" font-weight="800" fill="#F8FAFC">Bengali Linguistic Error Taxonomy Across Modalities &amp; Splits</text>
   <rect x="524.0" y="99.0" width="130.0" height="19.0" rx="9.5" fill="#0C1425" opacity="0.95"/>
   <rect x="524.0" y="99.0" width="130.0" height="19.0" rx="9.5" fill="#F59E0B" opacity="0.18"/>
@@ -264,8 +231,8 @@
   <text x="560.0" y="413.5" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" fill="#64748B">100%</text>
   <text x="611.0" y="413.5" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" fill="#94A3B8">Conj Acc</text>
   <rect x="680.0" y="90.0" width="500.0" height="334.0" rx="12" fill="#111A2E" stroke="#243452" stroke-width="1.1" opacity="0.95"/>
-  <line x1="692.0" y1="91.0" x2="1168.0" y2="91.0" stroke="#FFFFFF" stroke-width="0.75" opacity="0.09"/>
-  <rect x="696.0" y="90.0" width="104.0" height="3.0" rx="1.5" fill="#22D3EE" opacity="0.96"/>
+  <line x1="692.0" y1="91.0" x2="1168.0" y2="91.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.10"/>
+  <rect x="694.0" y="90.0" width="92.0" height="3.0" rx="1.5" fill="#22D3EE" opacity="0.95"/>
   <text x="696.0" y="112.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.4" font-weight="800" fill="#F8FAFC">Top Real Character Confusions (Held-Out Telemetry)</text>
   <rect x="1078.0" y="99.0" width="88.0" height="19.0" rx="9.5" fill="#0C1425" opacity="0.95"/>
   <rect x="1078.0" y="99.0" width="88.0" height="19.0" rx="9.5" fill="#06B6D4" opacity="0.18"/>
@@ -401,8 +368,8 @@
   <rect x="692.0" y="398.0" width="476.0" height="19.0" rx="5" fill="#0C1425" stroke="#243452" stroke-width="0.7"/>
   <text x="700.0" y="411.0" font-family="'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'DejaVu Sans', sans-serif" font-size="8" fill="#67E8F9">Phonological 2x pairs: জ-&gt;ট (2x) | ত-&gt;ট (2x) | দ-&gt;র (2x) | প-&gt;ব (2x)</text>
   <rect x="20.0" y="434.0" width="574.0" height="202.0" rx="12" fill="#111A2E" stroke="#243452" stroke-width="1.1" opacity="0.95"/>
-  <line x1="32.0" y1="435.0" x2="582.0" y2="435.0" stroke="#FFFFFF" stroke-width="0.75" opacity="0.09"/>
-  <rect x="36.0" y="434.0" width="104.0" height="3.0" rx="1.5" fill="#F87171" opacity="0.96"/>
+  <line x1="32.0" y1="435.0" x2="582.0" y2="435.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.10"/>
+  <rect x="34.0" y="434.0" width="92.0" height="3.0" rx="1.5" fill="#F87171" opacity="0.95"/>
   <text x="36.0" y="455.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.6" font-weight="800" fill="#F8FAFC">Voice v2.0 Hard-Contrast Phoneme Recall (N=160, 2,294 Tokens)</text>
   <text x="36.0" y="469.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" fill="#94A3B8">Pro-A INT8 (5.00% PER) vs Human (10.54%) &amp; Whisper</text>
   <rect x="410.0" y="462.5" width="10.0" height="6.5" rx="1.8" fill="url(#laGradCrimson)"/>
@@ -508,18 +475,18 @@
   <text x="551.0" y="608.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.4" font-weight="700" fill="#6EE7B7">+5.2</text>
   <text x="36.0" y="627.5" font-family="'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'DejaVu Sans', sans-serif" font-size="7.6" fill="#94A3B8">Lesion (N=60): Enc-Attn mute drops ড -29.4 pp; Acoustic Conv mute drops ড -35.3 pp, ট -12.3 pp</text>
   <rect x="606.0" y="434.0" width="574.0" height="202.0" rx="12" fill="#111A2E" stroke="#243452" stroke-width="1.1" opacity="0.95"/>
-  <line x1="618.0" y1="435.0" x2="1168.0" y2="435.0" stroke="#FFFFFF" stroke-width="0.75" opacity="0.09"/>
-  <rect x="622.0" y="434.0" width="104.0" height="3.0" rx="1.5" fill="#34D399" opacity="0.96"/>
+  <line x1="618.0" y1="435.0" x2="1168.0" y2="435.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.10"/>
+  <rect x="620.0" y="434.0" width="92.0" height="3.0" rx="1.5" fill="#34D399" opacity="0.95"/>
   <text x="622.0" y="455.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.6" font-weight="800" fill="#F8FAFC">Sense v2.0 5-Dialect Morphological Difficulty (N=1,000)</text>
   <rect x="1066.0" y="442.5" width="100.0" height="19.0" rx="9.5" fill="#0C1425" opacity="0.95"/>
   <rect x="1066.0" y="442.5" width="100.0" height="19.0" rx="9.5" fill="#10B981" opacity="0.18"/>
   <rect x="1066.0" y="442.5" width="100.0" height="19.0" rx="9.5" fill="none" stroke="#34D399" stroke-width="0.95" opacity="0.80"/>
   <text x="1116.0" y="455.4" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#6EE7B7">ID 86.1%</text>
   <text x="622.0" y="469.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" fill="#94A3B8">Vashantor BN vs Banglish CER (lower better) + Beam-4 &amp; Region-ID</text>
-  <rect x="1024.0" y="462.5" width="10.0" height="6.0" rx="1.6" fill="url(#laGradEmerald)"/>
-  <text x="1038.0" y="468.8" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" fill="#6EE7B7">BN</text>
-  <rect x="1064.0" y="462.5" width="10.0" height="6.0" rx="1.6" fill="url(#laGradAmber)"/>
-  <text x="1078.0" y="468.8" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" fill="#FDE68A">BL</text>
+  <rect x="1024.0" y="461.3" width="9.0" height="7.5" rx="2" fill="url(#laGradEmerald)"/>
+  <text x="1037.0" y="468.8" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="600" fill="#CBD5E1">BN</text>
+  <rect x="1064.0" y="461.3" width="9.0" height="7.5" rx="2" fill="url(#laGradAmber)"/>
+  <text x="1077.0" y="468.8" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="600" fill="#CBD5E1">BL</text>
   <rect x="618.0" y="478.0" width="550.0" height="24.0" rx="5.5" fill="#0C1425" stroke="#243452" stroke-width="0.7"/>
   <text x="628.0" y="493.6" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.2" font-weight="700" fill="#F8FAFC">Chittagong</text>
   <line x1="802.7" y1="481.0" x2="802.7" y2="499.0" stroke="#1B2942" stroke-width="0.7" opacity="0.75"/>

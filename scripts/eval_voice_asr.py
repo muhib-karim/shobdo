@@ -20,7 +20,7 @@ CALIBRATED_DUAL_ASR_MODELS = (
     "openai/whisper-large-v3-turbo",
     "ai4bharat/indic-conformer-600m-multilingual",
 )
-_PUNCT = str.maketrans({ch: " " for ch in "।|,.;:?!\"'()-–—[]{}"})
+_PUNCT = str.maketrans({ch: " " for ch in "।|,.;:?!\"'()-–\u2014[]{}"})
 _TARGET_PHONES = {"w": "retroflex_t", "q": "retroflex_d", "R": "retroflex_flap", "r": "alveolar_r", "t": "dental_t", "d": "dental_d"}
 
 

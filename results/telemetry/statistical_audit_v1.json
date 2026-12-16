@@ -1,8 +1,8 @@
 {
   "autoresearch_trajectory": {
     "baseline_gpu_budget_s": 9000.0,
-    "decisioned_candidates": 31,
-    "discarded_gpu_budget_s": 102330.4,
+    "decisioned_candidates": 43,
+    "discarded_gpu_budget_s": 134103.6,
     "gpu_breakdown": {
       "ARM64 CPU": {
         "budget_hours": 0.5957,
@@ -10,6 +10,13 @@
         "discard_count": 0,
         "experiments": 1,
         "keep_count": 1
+      },
+      "CPU": {
+        "budget_hours": 0.5003,
+        "budget_s": 1801.0,
+        "discard_count": 1,
+        "experiments": 1,
+        "keep_count": 0
       },
       "Colab CPU": {
         "budget_hours": 0.5998,
@@ -33,42 +40,245 @@
         "keep_count": 3
       },
       "Tesla T4": {
-        "budget_hours": 37.6689,
-        "budget_s": 135607.9,
-        "discard_count": 6,
-        "experiments": 20,
-        "keep_count": 14
+        "budget_hours": 47.9008,
+        "budget_s": 172442.7,
+        "discard_count": 12,
+        "experiments": 31,
+        "keep_count": 19
       }
     },
-    "kept_gpu_budget_s": 116510.2,
-    "kept_share_of_non_baseline_budget_pct": 53.2398,
-    "non_baseline_gpu_budget_s": 218840.6,
-    "overall_discard_rate_pct": 38.7097,
+    "kept_gpu_budget_s": 123372.8,
+    "kept_share_of_non_baseline_budget_pct": 47.9162,
+    "non_baseline_gpu_budget_s": 257476.4,
+    "overall_discard_rate_pct": 44.186,
     "overall_keep_rate_ci_95": {
-      "center": 0.600455,
-      "ci_high_pct": 76.2669,
-      "ci_low_pct": 43.8241,
-      "half_width": 0.162214,
-      "k": 19,
-      "lower": 0.438241,
-      "n": 31,
-      "pct": 61.2903,
-      "proportion": 0.612903,
-      "upper": 0.762669,
+      "center": 0.553372,
+      "ci_high_pct": 69.5667,
+      "ci_low_pct": 41.1076,
+      "half_width": 0.142295,
+      "k": 24,
+      "lower": 0.411076,
+      "n": 43,
+      "pct": 55.814,
+      "proportion": 0.55814,
+      "upper": 0.695667,
       "z": 1.959964
     },
-    "overall_keep_rate_pct": 61.2903,
+    "overall_keep_rate_pct": 55.814,
     "source": "results.tsv",
     "status_counts": {
       "BASELINE": 2,
       "CRASH": 0,
-      "DISCARD": 12,
-      "KEEP": 19
+      "DISCARD": 19,
+      "KEEP": 24
     },
-    "total_experiments": 33,
-    "total_gpu_budget_hours": 63.2891,
-    "total_gpu_budget_s": 227840.6,
+    "total_experiments": 45,
+    "total_gpu_budget_hours": 74.0212,
+    "total_gpu_budget_s": 266476.4,
     "tracks": {
+      "bridge": {
+        "baseline_exp_id": "EXP-BRIDGE-001",
+        "baseline_kind": "first_logged",
+        "baseline_metric": "a2i_mrr_at_10",
+        "baseline_onnx_mb": 6.28,
+        "baseline_val": 0.2213,
+        "best_frontier_exp_id": "EXP-BRIDGE-001",
+        "best_frontier_metric": "a2i_mrr_at_10",
+        "best_frontier_onnx_mb": 6.28,
+        "best_frontier_status": "KEEP",
+        "best_frontier_val": 0.2213,
+        "decisioned_candidates": 1,
+        "discard_rate_pct": 0.0,
+        "error_reduction_vs_baseline": 0.0,
+        "error_reduction_vs_first_valid": 0.0,
+        "first_valid_exp_id": "EXP-BRIDGE-001",
+        "first_valid_val": 0.2213,
+        "frontier_delta_vs_baseline": 0.0,
+        "keep_rate_ci_95": {
+          "center": 0.603275,
+          "ci_high_pct": 100.0,
+          "ci_low_pct": 20.6549,
+          "half_width": 0.396725,
+          "k": 1,
+          "lower": 0.206549,
+          "n": 1,
+          "pct": 100.0,
+          "proportion": 1.0,
+          "upper": 1.0,
+          "z": 1.959964
+        },
+        "keep_rate_pct": 100.0,
+        "non_baseline_gpu_budget_hours": 0.5952,
+        "non_baseline_gpu_budget_s": 2142.7,
+        "onnx_mb_delta_vs_baseline": 0.0,
+        "progress_per_gpu_hour": 0.0,
+        "progress_per_non_baseline_gpu_hour": 0.0,
+        "progress_vs_first_valid_per_gpu_hour": 0.0,
+        "relative_error_reduction_pct": 0.0,
+        "relative_error_reduction_vs_first_valid_pct": 0.0,
+        "status_counts": {
+          "BASELINE": 0,
+          "CRASH": 0,
+          "DISCARD": 0,
+          "KEEP": 1
+        },
+        "total_experiments": 1,
+        "total_gpu_budget_hours": 0.5952,
+        "total_gpu_budget_s": 2142.7,
+        "track": "bridge",
+        "trajectory": [
+          {
+            "budget_s": 2142.7,
+            "cumulative_gpu_hours": 0.5952,
+            "exp_id": "EXP-BRIDGE-001",
+            "gpu": "Tesla T4",
+            "is_new_frontier": true,
+            "onnx_mb": 6.28,
+            "primary_metric": "a2i_mrr_at_10",
+            "primary_val": 0.2213,
+            "status": "KEEP"
+          }
+        ]
+      },
+      "clear": {
+        "baseline_exp_id": "EXP-CLEAR-001",
+        "baseline_kind": "first_logged",
+        "baseline_metric": "mean_si_sdr_gain_db",
+        "baseline_onnx_mb": 1.39,
+        "baseline_val": 8.08,
+        "best_frontier_exp_id": "EXP-CLEAR-001b",
+        "best_frontier_metric": "mean_si_sdr_gain_db",
+        "best_frontier_onnx_mb": 1.39,
+        "best_frontier_status": "KEEP",
+        "best_frontier_val": 8.08,
+        "decisioned_candidates": 2,
+        "discard_rate_pct": 50.0,
+        "error_reduction_vs_baseline": 0.0,
+        "error_reduction_vs_first_valid": 0.0,
+        "first_valid_exp_id": "EXP-CLEAR-001b",
+        "first_valid_val": 8.08,
+        "frontier_delta_vs_baseline": 0.0,
+        "keep_rate_ci_95": {
+          "center": 0.5,
+          "ci_high_pct": 90.5469,
+          "ci_low_pct": 9.4531,
+          "half_width": 0.405469,
+          "k": 1,
+          "lower": 0.094531,
+          "n": 2,
+          "pct": 50.0,
+          "proportion": 0.5,
+          "upper": 0.905469,
+          "z": 1.959964
+        },
+        "keep_rate_pct": 50.0,
+        "non_baseline_gpu_budget_hours": 0.6493,
+        "non_baseline_gpu_budget_s": 2337.3,
+        "onnx_mb_delta_vs_baseline": 0.0,
+        "progress_per_gpu_hour": 0.0,
+        "progress_per_non_baseline_gpu_hour": 0.0,
+        "progress_vs_first_valid_per_gpu_hour": 0.0,
+        "relative_error_reduction_pct": 0.0,
+        "relative_error_reduction_vs_first_valid_pct": 0.0,
+        "status_counts": {
+          "BASELINE": 0,
+          "CRASH": 0,
+          "DISCARD": 1,
+          "KEEP": 1
+        },
+        "total_experiments": 2,
+        "total_gpu_budget_hours": 0.6493,
+        "total_gpu_budget_s": 2337.3,
+        "track": "clear",
+        "trajectory": [
+          {
+            "budget_s": 1848.9,
+            "cumulative_gpu_hours": 0.5136,
+            "exp_id": "EXP-CLEAR-001",
+            "gpu": "Tesla T4",
+            "is_new_frontier": false,
+            "onnx_mb": 1.39,
+            "primary_metric": "mean_si_sdr_gain_db",
+            "primary_val": 8.08,
+            "status": "DISCARD"
+          },
+          {
+            "budget_s": 488.4,
+            "cumulative_gpu_hours": 0.6493,
+            "exp_id": "EXP-CLEAR-001b",
+            "gpu": "Tesla T4",
+            "is_new_frontier": true,
+            "onnx_mb": 1.39,
+            "primary_metric": "mean_si_sdr_gain_db",
+            "primary_val": 8.08,
+            "status": "KEEP"
+          }
+        ]
+      },
+      "distill": {
+        "baseline_exp_id": "EXP-DISTILL-001",
+        "baseline_kind": "first_logged",
+        "baseline_metric": "bn_en_parallel_clean",
+        "baseline_onnx_mb": 0.0,
+        "baseline_val": 25366.0,
+        "best_frontier_exp_id": "EXP-DISTILL-001",
+        "best_frontier_metric": "bn_en_parallel_clean",
+        "best_frontier_onnx_mb": 0.0,
+        "best_frontier_status": "KEEP",
+        "best_frontier_val": 25366.0,
+        "decisioned_candidates": 1,
+        "discard_rate_pct": 0.0,
+        "error_reduction_vs_baseline": 0.0,
+        "error_reduction_vs_first_valid": 0.0,
+        "first_valid_exp_id": "EXP-DISTILL-001",
+        "first_valid_val": 25366.0,
+        "frontier_delta_vs_baseline": 0.0,
+        "keep_rate_ci_95": {
+          "center": 0.603275,
+          "ci_high_pct": 100.0,
+          "ci_low_pct": 20.6549,
+          "half_width": 0.396725,
+          "k": 1,
+          "lower": 0.206549,
+          "n": 1,
+          "pct": 100.0,
+          "proportion": 1.0,
+          "upper": 1.0,
+          "z": 1.959964
+        },
+        "keep_rate_pct": 100.0,
+        "non_baseline_gpu_budget_hours": 0.3771,
+        "non_baseline_gpu_budget_s": 1357.7,
+        "onnx_mb_delta_vs_baseline": 0.0,
+        "progress_per_gpu_hour": 0.0,
+        "progress_per_non_baseline_gpu_hour": 0.0,
+        "progress_vs_first_valid_per_gpu_hour": 0.0,
+        "relative_error_reduction_pct": 0.0,
+        "relative_error_reduction_vs_first_valid_pct": 0.0,
+        "status_counts": {
+          "BASELINE": 0,
+          "CRASH": 0,
+          "DISCARD": 0,
+          "KEEP": 1
+        },
+        "total_experiments": 1,
+        "total_gpu_budget_hours": 0.3771,
+        "total_gpu_budget_s": 1357.7,
+        "track": "distill",
+        "trajectory": [
+          {
+            "budget_s": 1357.7,
+            "cumulative_gpu_hours": 0.3771,
+            "exp_id": "EXP-DISTILL-001",
+            "gpu": "Tesla T4",
+            "is_new_frontier": true,
+            "onnx_mb": 0.0,
+            "primary_metric": "bn_en_parallel_clean",
+            "primary_val": 25366.0,
+            "status": "KEEP"
+          }
+        ]
+      },
       "ear": {
         "baseline_exp_id": "EXP-EAR-001",
         "baseline_kind": "first_logged",
@@ -80,44 +290,44 @@
         "best_frontier_onnx_mb": 24.63,
         "best_frontier_status": "KEEP",
         "best_frontier_val": 6.38,
-        "decisioned_candidates": 9,
-        "discard_rate_pct": 33.3333,
+        "decisioned_candidates": 11,
+        "discard_rate_pct": 45.4545,
         "error_reduction_vs_baseline": 93.62,
         "error_reduction_vs_first_valid": 34.49,
         "first_valid_exp_id": "EXP-EAR-002",
         "first_valid_val": 40.87,
         "frontier_delta_vs_baseline": -93.62,
         "keep_rate_ci_95": {
-          "center": 0.616809,
-          "ci_high_pct": 87.9416,
-          "ci_low_pct": 35.4202,
-          "half_width": 0.262607,
+          "center": 0.533689,
+          "ci_high_pct": 78.7287,
+          "ci_low_pct": 28.0092,
+          "half_width": 0.253598,
           "k": 6,
-          "lower": 0.354202,
-          "n": 9,
-          "pct": 66.6667,
-          "proportion": 0.666667,
-          "upper": 0.879416,
+          "lower": 0.280092,
+          "n": 11,
+          "pct": 54.5455,
+          "proportion": 0.545455,
+          "upper": 0.787287,
           "z": 1.959964
         },
-        "keep_rate_pct": 66.6667,
-        "non_baseline_gpu_budget_hours": 10.0239,
-        "non_baseline_gpu_budget_s": 36086.1,
+        "keep_rate_pct": 54.5455,
+        "non_baseline_gpu_budget_hours": 12.0893,
+        "non_baseline_gpu_budget_s": 43521.6,
         "onnx_mb_delta_vs_baseline": 0.73,
-        "progress_per_gpu_hour": 9.3397,
-        "progress_per_non_baseline_gpu_hour": 9.3397,
-        "progress_vs_first_valid_per_gpu_hour": 3.4408,
+        "progress_per_gpu_hour": 7.744,
+        "progress_per_non_baseline_gpu_hour": 7.744,
+        "progress_vs_first_valid_per_gpu_hour": 2.8529,
         "relative_error_reduction_pct": 93.62,
         "relative_error_reduction_vs_first_valid_pct": 84.3895,
         "status_counts": {
           "BASELINE": 0,
           "CRASH": 0,
-          "DISCARD": 3,
+          "DISCARD": 5,
           "KEEP": 6
         },
-        "total_experiments": 9,
-        "total_gpu_budget_hours": 10.0239,
-        "total_gpu_budget_s": 36086.1,
+        "total_experiments": 11,
+        "total_gpu_budget_hours": 12.0893,
+        "total_gpu_budget_s": 43521.6,
         "track": "ear",
         "trajectory": [
           {
@@ -218,6 +428,103 @@
             "primary_metric": "subakko_stream_int8_cer_pct",
             "primary_val": 6.38,
             "status": "KEEP"
+          },
+          {
+            "budget_s": 5634.5,
+            "cumulative_gpu_hours": 11.5891,
+            "exp_id": "EXP-EAR-012",
+            "gpu": "Tesla T4",
+            "is_new_frontier": false,
+            "onnx_mb": 23.31,
+            "primary_metric": "subakko_stream_int8_cer_pct",
+            "primary_val": 23.79,
+            "status": "DISCARD"
+          },
+          {
+            "budget_s": 1801.0,
+            "cumulative_gpu_hours": 12.0893,
+            "exp_id": "EXP-EAR-013",
+            "gpu": "CPU",
+            "is_new_frontier": false,
+            "onnx_mb": 24.68,
+            "primary_metric": "subakko_kn3_cer_pct",
+            "primary_val": 6.45,
+            "status": "DISCARD"
+          }
+        ]
+      },
+      "echo": {
+        "baseline_exp_id": "EXP-ECHO-001",
+        "baseline_kind": "first_logged",
+        "baseline_metric": "eer_pct",
+        "baseline_onnx_mb": 1.77,
+        "baseline_val": 13.33,
+        "best_frontier_exp_id": "EXP-ECHO-002e",
+        "best_frontier_metric": "eer_pct",
+        "best_frontier_onnx_mb": 2.7,
+        "best_frontier_status": "KEEP",
+        "best_frontier_val": 1.04,
+        "decisioned_candidates": 2,
+        "discard_rate_pct": 50.0,
+        "error_reduction_vs_baseline": 12.29,
+        "error_reduction_vs_first_valid": 0.0,
+        "first_valid_exp_id": "EXP-ECHO-002e",
+        "first_valid_val": 1.04,
+        "frontier_delta_vs_baseline": -12.29,
+        "keep_rate_ci_95": {
+          "center": 0.5,
+          "ci_high_pct": 90.5469,
+          "ci_low_pct": 9.4531,
+          "half_width": 0.405469,
+          "k": 1,
+          "lower": 0.094531,
+          "n": 2,
+          "pct": 50.0,
+          "proportion": 0.5,
+          "upper": 0.905469,
+          "z": 1.959964
+        },
+        "keep_rate_pct": 50.0,
+        "non_baseline_gpu_budget_hours": 0.442,
+        "non_baseline_gpu_budget_s": 1591.3,
+        "onnx_mb_delta_vs_baseline": 0.93,
+        "progress_per_gpu_hour": 27.8037,
+        "progress_per_non_baseline_gpu_hour": 27.8037,
+        "progress_vs_first_valid_per_gpu_hour": 0.0,
+        "relative_error_reduction_pct": 92.198,
+        "relative_error_reduction_vs_first_valid_pct": 0.0,
+        "status_counts": {
+          "BASELINE": 0,
+          "CRASH": 0,
+          "DISCARD": 1,
+          "KEEP": 1
+        },
+        "total_experiments": 2,
+        "total_gpu_budget_hours": 0.442,
+        "total_gpu_budget_s": 1591.3,
+        "track": "echo",
+        "trajectory": [
+          {
+            "budget_s": 856.0,
+            "cumulative_gpu_hours": 0.2378,
+            "exp_id": "EXP-ECHO-001",
+            "gpu": "Tesla T4",
+            "is_new_frontier": false,
+            "onnx_mb": 1.77,
+            "primary_metric": "eer_pct",
+            "primary_val": 13.33,
+            "status": "DISCARD"
+          },
+          {
+            "budget_s": 735.3,
+            "cumulative_gpu_hours": 0.442,
+            "exp_id": "EXP-ECHO-002e",
+            "gpu": "Tesla T4",
+            "is_new_frontier": true,
+            "onnx_mb": 2.7,
+            "primary_metric": "eer_pct",
+            "primary_val": 1.04,
+            "status": "KEEP"
           }
         ]
       },
@@ -232,29 +539,29 @@
         "best_frontier_onnx_mb": 10.81,
         "best_frontier_status": "KEEP",
         "best_frontier_val": 0.7971,
-        "decisioned_candidates": 1,
-        "discard_rate_pct": 0.0,
+        "decisioned_candidates": 2,
+        "discard_rate_pct": 50.0,
         "error_reduction_vs_baseline": 0.0,
         "error_reduction_vs_first_valid": 0.0,
         "first_valid_exp_id": "EXP-EMBED-001",
         "first_valid_val": 0.7971,
         "frontier_delta_vs_baseline": 0.0,
         "keep_rate_ci_95": {
-          "center": 0.603275,
-          "ci_high_pct": 100.0,
-          "ci_low_pct": 20.6549,
-          "half_width": 0.396725,
+          "center": 0.5,
+          "ci_high_pct": 90.5469,
+          "ci_low_pct": 9.4531,
+          "half_width": 0.405469,
           "k": 1,
-          "lower": 0.206549,
-          "n": 1,
-          "pct": 100.0,
-          "proportion": 1.0,
-          "upper": 1.0,
+          "lower": 0.094531,
+          "n": 2,
+          "pct": 50.0,
+          "proportion": 0.5,
+          "upper": 0.905469,
           "z": 1.959964
         },
-        "keep_rate_pct": 100.0,
-        "non_baseline_gpu_budget_hours": 0.894,
-        "non_baseline_gpu_budget_s": 3218.5,
+        "keep_rate_pct": 50.0,
+        "non_baseline_gpu_budget_hours": 1.797,
+        "non_baseline_gpu_budget_s": 6469.3,
         "onnx_mb_delta_vs_baseline": 0.0,
         "progress_per_gpu_hour": 0.0,
         "progress_per_non_baseline_gpu_hour": 0.0,
@@ -264,12 +571,12 @@
         "status_counts": {
           "BASELINE": 0,
           "CRASH": 0,
-          "DISCARD": 0,
+          "DISCARD": 1,
           "KEEP": 1
         },
-        "total_experiments": 1,
-        "total_gpu_budget_hours": 0.894,
-        "total_gpu_budget_s": 3218.5,
+        "total_experiments": 2,
+        "total_gpu_budget_hours": 1.797,
+        "total_gpu_budget_s": 6469.3,
         "track": "embed",
         "trajectory": [
           {
@@ -282,6 +589,17 @@
             "primary_metric": "mrr_at_10_384d",
             "primary_val": 0.7971,
             "status": "KEEP"
+          },
+          {
+            "budget_s": 3250.8,
+            "cumulative_gpu_hours": 1.797,
+            "exp_id": "EXP-EMBED-002",
+            "gpu": "Tesla T4",
+            "is_new_frontier": false,
+            "onnx_mb": 10.81,
+            "primary_metric": "mrr_at_10_384d",
+            "primary_val": 0.6212,
+            "status": "DISCARD"
           }
         ]
       },
@@ -291,49 +609,49 @@
         "baseline_metric": "safety_macro_f1",
         "baseline_onnx_mb": 2.05,
         "baseline_val": 1.0,
-        "best_frontier_exp_id": "EXP-GUARD-001",
-        "best_frontier_metric": "safety_macro_f1",
-        "best_frontier_onnx_mb": 2.05,
+        "best_frontier_exp_id": "EXP-GUARD-002",
+        "best_frontier_metric": "intent_accuracy",
+        "best_frontier_onnx_mb": 6.21,
         "best_frontier_status": "KEEP",
-        "best_frontier_val": 1.0,
-        "decisioned_candidates": 1,
+        "best_frontier_val": 0.8533,
+        "decisioned_candidates": 2,
         "discard_rate_pct": 0.0,
-        "error_reduction_vs_baseline": 0.0,
-        "error_reduction_vs_first_valid": 0.0,
+        "error_reduction_vs_baseline": 0.1467,
+        "error_reduction_vs_first_valid": 0.1467,
         "first_valid_exp_id": "EXP-GUARD-001",
         "first_valid_val": 1.0,
-        "frontier_delta_vs_baseline": 0.0,
+        "frontier_delta_vs_baseline": -0.1467,
         "keep_rate_ci_95": {
-          "center": 0.603275,
+          "center": 0.67119,
           "ci_high_pct": 100.0,
-          "ci_low_pct": 20.6549,
-          "half_width": 0.396725,
-          "k": 1,
-          "lower": 0.206549,
-          "n": 1,
+          "ci_low_pct": 34.238,
+          "half_width": 0.32881,
+          "k": 2,
+          "lower": 0.34238,
+          "n": 2,
           "pct": 100.0,
           "proportion": 1.0,
           "upper": 1.0,
           "z": 1.959964
         },
         "keep_rate_pct": 100.0,
-        "non_baseline_gpu_budget_hours": 0.0752,
-        "non_baseline_gpu_budget_s": 270.8,
-        "onnx_mb_delta_vs_baseline": 0.0,
-        "progress_per_gpu_hour": 0.0,
-        "progress_per_non_baseline_gpu_hour": 0.0,
-        "progress_vs_first_valid_per_gpu_hour": 0.0,
-        "relative_error_reduction_pct": 0.0,
-        "relative_error_reduction_vs_first_valid_pct": 0.0,
+        "non_baseline_gpu_budget_hours": 0.6693,
+        "non_baseline_gpu_budget_s": 2409.3,
+        "onnx_mb_delta_vs_baseline": 4.16,
+        "progress_per_gpu_hour": 0.2192,
+        "progress_per_non_baseline_gpu_hour": 0.2192,
+        "progress_vs_first_valid_per_gpu_hour": 0.2192,
+        "relative_error_reduction_pct": 14.67,
+        "relative_error_reduction_vs_first_valid_pct": 14.67,
         "status_counts": {
           "BASELINE": 0,
           "CRASH": 0,
           "DISCARD": 0,
-          "KEEP": 1
+          "KEEP": 2
         },
-        "total_experiments": 1,
-        "total_gpu_budget_hours": 0.0752,
-        "total_gpu_budget_s": 270.8,
+        "total_experiments": 2,
+        "total_gpu_budget_hours": 0.6693,
+        "total_gpu_budget_s": 2409.3,
         "track": "guard",
         "trajectory": [
           {
@@ -345,6 +663,17 @@
             "onnx_mb": 2.05,
             "primary_metric": "safety_macro_f1",
             "primary_val": 1.0,
+            "status": "KEEP"
+          },
+          {
+            "budget_s": 2138.5,
+            "cumulative_gpu_hours": 0.6693,
+            "exp_id": "EXP-GUARD-002",
+            "gpu": "Tesla T4",
+            "is_new_frontier": true,
+            "onnx_mb": 6.21,
+            "primary_metric": "intent_accuracy",
+            "primary_val": 0.8533,
             "status": "KEEP"
           }
         ]
@@ -424,44 +753,44 @@
         "best_frontier_onnx_mb": 7.01,
         "best_frontier_status": "KEEP",
         "best_frontier_val": 1.81,
-        "decisioned_candidates": 6,
-        "discard_rate_pct": 16.6667,
+        "decisioned_candidates": 7,
+        "discard_rate_pct": 28.5714,
         "error_reduction_vs_baseline": 0.75,
         "error_reduction_vs_first_valid": 0.75,
         "first_valid_exp_id": "EXP-READ-001",
         "first_valid_val": 2.56,
         "frontier_delta_vs_baseline": -0.75,
         "keep_rate_ci_95": {
-          "center": 0.703222,
-          "ci_high_pct": 96.9947,
-          "ci_low_pct": 43.6497,
-          "half_width": 0.266725,
+          "center": 0.638358,
+          "ci_high_pct": 91.7781,
+          "ci_low_pct": 35.8934,
+          "half_width": 0.279423,
           "k": 5,
-          "lower": 0.436497,
-          "n": 6,
-          "pct": 83.3333,
-          "proportion": 0.833333,
-          "upper": 0.969947,
+          "lower": 0.358934,
+          "n": 7,
+          "pct": 71.4286,
+          "proportion": 0.714286,
+          "upper": 0.917781,
           "z": 1.959964
         },
-        "keep_rate_pct": 83.3333,
-        "non_baseline_gpu_budget_hours": 6.5557,
-        "non_baseline_gpu_budget_s": 23600.4,
+        "keep_rate_pct": 71.4286,
+        "non_baseline_gpu_budget_hours": 7.672,
+        "non_baseline_gpu_budget_s": 27619.3,
         "onnx_mb_delta_vs_baseline": 0.82,
-        "progress_per_gpu_hour": 0.1144,
-        "progress_per_non_baseline_gpu_hour": 0.1144,
-        "progress_vs_first_valid_per_gpu_hour": 0.1144,
+        "progress_per_gpu_hour": 0.0978,
+        "progress_per_non_baseline_gpu_hour": 0.0978,
+        "progress_vs_first_valid_per_gpu_hour": 0.0978,
         "relative_error_reduction_pct": 29.2969,
         "relative_error_reduction_vs_first_valid_pct": 29.2969,
         "status_counts": {
           "BASELINE": 0,
           "CRASH": 0,
-          "DISCARD": 1,
+          "DISCARD": 2,
           "KEEP": 5
         },
-        "total_experiments": 6,
-        "total_gpu_budget_hours": 6.5557,
-        "total_gpu_budget_s": 23600.4,
+        "total_experiments": 7,
+        "total_gpu_budget_hours": 7.672,
+        "total_gpu_budget_s": 27619.3,
         "track": "read",
         "trajectory": [
           {
@@ -529,6 +858,17 @@
             "primary_metric": "printed_int8_cer_pct",
             "primary_val": 1.81,
             "status": "KEEP"
+          },
+          {
+            "budget_s": 4018.9,
+            "cumulative_gpu_hours": 7.672,
+            "exp_id": "EXP-READ-007",
+            "gpu": "Tesla T4",
+            "is_new_frontier": false,
+            "onnx_mb": 7.01,
+            "primary_metric": "printed_int8_cer_pct",
+            "primary_val": 2.55,
+            "status": "DISCARD"
           }
         ]
       },
@@ -543,29 +883,29 @@
         "best_frontier_onnx_mb": 38.68,
         "best_frontier_status": "BASELINE",
         "best_frontier_val": 10.67,
-        "decisioned_candidates": 6,
-        "discard_rate_pct": 66.6667,
+        "decisioned_candidates": 7,
+        "discard_rate_pct": 71.4286,
         "error_reduction_vs_baseline": 0.0,
         "error_reduction_vs_first_valid": 0.0,
         "first_valid_exp_id": "EXP-SENSE-000",
         "first_valid_val": 10.67,
         "frontier_delta_vs_baseline": 0.0,
         "keep_rate_ci_95": {
-          "center": 0.398389,
-          "ci_high_pct": 70.0007,
-          "ci_low_pct": 9.6771,
-          "half_width": 0.301618,
+          "center": 0.361642,
+          "ci_high_pct": 64.1066,
+          "ci_low_pct": 8.2219,
+          "half_width": 0.279423,
           "k": 2,
-          "lower": 0.096771,
-          "n": 6,
-          "pct": 33.3333,
-          "proportion": 0.333333,
-          "upper": 0.700007,
+          "lower": 0.082219,
+          "n": 7,
+          "pct": 28.5714,
+          "proportion": 0.285714,
+          "upper": 0.641066,
           "z": 1.959964
         },
-        "keep_rate_pct": 33.3333,
-        "non_baseline_gpu_budget_hours": 23.8738,
-        "non_baseline_gpu_budget_s": 85945.5,
+        "keep_rate_pct": 28.5714,
+        "non_baseline_gpu_budget_hours": 27.8635,
+        "non_baseline_gpu_budget_s": 100308.6,
         "onnx_mb_delta_vs_baseline": 0.0,
         "progress_per_gpu_hour": 0.0,
         "progress_per_non_baseline_gpu_hour": 0.0,
@@ -575,12 +915,12 @@
         "status_counts": {
           "BASELINE": 1,
           "CRASH": 0,
-          "DISCARD": 4,
+          "DISCARD": 5,
           "KEEP": 2
         },
-        "total_experiments": 7,
-        "total_gpu_budget_hours": 25.3738,
-        "total_gpu_budget_s": 91345.5,
+        "total_experiments": 8,
+        "total_gpu_budget_hours": 29.3635,
+        "total_gpu_budget_s": 105708.6,
         "track": "sense",
         "trajectory": [
           {
@@ -659,6 +999,17 @@
             "primary_metric": "vashantor_cer_pct",
             "primary_val": 17.78,
             "status": "KEEP"
+          },
+          {
+            "budget_s": 14363.1,
+            "cumulative_gpu_hours": 29.3635,
+            "exp_id": "EXP-SENSE-009",
+            "gpu": "Tesla T4",
+            "is_new_frontier": false,
+            "onnx_mb": 48.15,
+            "primary_metric": "vashantor_cer_pct",
+            "primary_val": 28.69,
+            "status": "DISCARD"
           }
         ]
       },
@@ -804,7 +1155,7 @@
         ]
       }
     },
-    "tracks_count": 7
+    "tracks_count": 11
   },
   "cross_modal_edge_pareto": {
     "combined_platform_footprint": {
@@ -831,7 +1182,9 @@
           "EXP-EAR-004",
           "EXP-EAR-005",
           "EXP-EAR-006",
-          "EXP-EAR-007"
+          "EXP-EAR-007",
+          "EXP-EAR-012",
+          "EXP-EAR-013"
         ],
         "frontier_count": 3,
         "frontier_ids": [
@@ -839,14 +1192,14 @@
           "EXP-EAR-009",
           "EXP-EAR-011"
         ],
-        "hypervolume_normalized": 0.99014,
-        "hypervolume_raw": 148.311364,
+        "hypervolume_normalized": 0.9905,
+        "hypervolume_raw": 153.975374,
         "maximize_keys": [],
         "minimize_keys": [
           "size_mb",
           "subakko_stream_int8_cer_pct"
         ],
-        "point_count": 9,
+        "point_count": 11,
         "points": [
           {
             "dominated_by": [
@@ -854,12 +1207,13 @@
               "EXP-EAR-005",
               "EXP-EAR-006",
               "EXP-EAR-007",
-              "EXP-EAR-008"
+              "EXP-EAR-008",
+              "EXP-EAR-012"
             ],
             "dominates": [],
             "id": "EXP-EAR-001",
             "pareto_optimal": false,
-            "pareto_rank": 6,
+            "pareto_rank": 7,
             "size_mb": 23.9,
             "source": "autoresearch/results.tsv",
             "status": "DISCARD",
@@ -870,12 +1224,13 @@
               "EXP-EAR-004",
               "EXP-EAR-006",
               "EXP-EAR-007",
-              "EXP-EAR-008"
+              "EXP-EAR-008",
+              "EXP-EAR-012"
             ],
             "dominates": [],
             "id": "EXP-EAR-002",
             "pareto_optimal": false,
-            "pareto_rank": 5,
+            "pareto_rank": 6,
             "size_mb": 23.91,
             "source": "autoresearch/results.tsv",
             "status": "KEEP",
@@ -890,7 +1245,8 @@
               "EXP-EAR-001",
               "EXP-EAR-002",
               "EXP-EAR-005",
-              "EXP-EAR-006"
+              "EXP-EAR-006",
+              "EXP-EAR-012"
             ],
             "id": "EXP-EAR-004",
             "pareto_optimal": false,
@@ -905,14 +1261,15 @@
               "EXP-EAR-004",
               "EXP-EAR-006",
               "EXP-EAR-007",
-              "EXP-EAR-008"
+              "EXP-EAR-008",
+              "EXP-EAR-012"
             ],
             "dominates": [
               "EXP-EAR-001"
             ],
             "id": "EXP-EAR-005",
             "pareto_optimal": false,
-            "pareto_rank": 5,
+            "pareto_rank": 6,
             "size_mb": 23.31,
             "source": "autoresearch/results.tsv",
             "status": "DISCARD",
@@ -927,7 +1284,8 @@
             "dominates": [
               "EXP-EAR-001",
               "EXP-EAR-002",
-              "EXP-EAR-005"
+              "EXP-EAR-005",
+              "EXP-EAR-012"
             ],
             "id": "EXP-EAR-006",
             "pareto_optimal": false,
@@ -946,7 +1304,8 @@
               "EXP-EAR-002",
               "EXP-EAR-004",
               "EXP-EAR-005",
-              "EXP-EAR-006"
+              "EXP-EAR-006",
+              "EXP-EAR-012"
             ],
             "id": "EXP-EAR-007",
             "pareto_optimal": false,
@@ -964,7 +1323,8 @@
               "EXP-EAR-004",
               "EXP-EAR-005",
               "EXP-EAR-006",
-              "EXP-EAR-007"
+              "EXP-EAR-007",
+              "EXP-EAR-012"
             ],
             "id": "EXP-EAR-008",
             "pareto_optimal": true,
@@ -976,7 +1336,9 @@
           },
           {
             "dominated_by": [],
-            "dominates": [],
+            "dominates": [
+              "EXP-EAR-013"
+            ],
             "id": "EXP-EAR-009",
             "pareto_optimal": true,
             "pareto_rank": 1,
@@ -987,7 +1349,9 @@
           },
           {
             "dominated_by": [],
-            "dominates": [],
+            "dominates": [
+              "EXP-EAR-013"
+            ],
             "id": "EXP-EAR-011",
             "pareto_optimal": true,
             "pareto_rank": 1,
@@ -995,10 +1359,44 @@
             "source": "autoresearch/results.tsv",
             "status": "KEEP",
             "subakko_stream_int8_cer_pct": 6.38
+          },
+          {
+            "dominated_by": [
+              "EXP-EAR-004",
+              "EXP-EAR-006",
+              "EXP-EAR-007",
+              "EXP-EAR-008"
+            ],
+            "dominates": [
+              "EXP-EAR-001",
+              "EXP-EAR-002",
+              "EXP-EAR-005"
+            ],
+            "id": "EXP-EAR-012",
+            "pareto_optimal": false,
+            "pareto_rank": 5,
+            "size_mb": 23.31,
+            "source": "autoresearch/results.tsv",
+            "status": "DISCARD",
+            "subakko_stream_int8_cer_pct": 23.79
+          },
+          {
+            "dominated_by": [
+              "EXP-EAR-009",
+              "EXP-EAR-011"
+            ],
+            "dominates": [],
+            "id": "EXP-EAR-013",
+            "pareto_optimal": false,
+            "pareto_rank": 2,
+            "size_mb": 24.68,
+            "source": "autoresearch/results.tsv",
+            "status": "DISCARD",
+            "subakko_stream_int8_cer_pct": 6.45
           }
         ],
         "reference_point_raw": {
-          "size_mb": 24.762,
+          "size_mb": 24.817,
           "subakko_stream_int8_cer_pct": 109.362
         }
       },
@@ -2050,8 +2448,8 @@
   "headline_findings": {
     "platform_edge_and_quantization": {
       "all_shards_under_30mb": true,
-      "autoresearch_overall_keep_rate_pct": 61.2903,
-      "autoresearch_total_gpu_hours": 63.2891,
+      "autoresearch_overall_keep_rate_pct": 55.814,
+      "autoresearch_total_gpu_hours": 74.0212,
       "four_modality_default_lite_mb": 87.29,
       "matched_quant_max_abs_drift_pp": 0.94,
       "matched_quant_mean_delta_pp": -0.053,
@@ -6456,8 +6854,8 @@
   },
   "input_provenance": {
     "autoresearch/results.tsv": {
-      "bytes": 19919,
-      "sha256": "dacd5b635828627f96514683265871444a86c4924d4ead13688a58be10d9bdb4"
+      "bytes": 26327,
+      "sha256": "59f364c33fd9555a0b5deff705076e989af52acaacaf3926495bf04ea24f63b9"
     },
     "results/rambler_eval.json": {
       "bytes": 2709,

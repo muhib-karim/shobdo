@@ -1,69 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 780" width="1280" height="780" role="img" aria-label="Mechanistic Interpretability: Causal Loop Patching, Adaptive Compute (ACT) and Systems Roofline (4-Loop Universal Transformer (4,770 ONNX ops) | Causal N=40 pairs | Roofline 1T/2T/4T/8T (25x) | Linux 6.6.159+ (x86_64))">
   <defs>
-    <linearGradient id="ciBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#070B19"/>
-      <stop offset="52%" stop-color="#0B1120"/>
-      <stop offset="100%" stop-color="#121C31"/>
-    </linearGradient>
-    <linearGradient id="ciFrame" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#334155" stop-opacity="0.92"/>
-      <stop offset="50%" stop-color="#1E293B" stop-opacity="0.72"/>
-      <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0.50"/>
-    </linearGradient>
-    <pattern id="ciGrid" width="40" height="40" patternUnits="userSpaceOnUse">
-      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1B2942" stroke-width="0.7" opacity="0.42"/>
-      <circle cx="0" cy="0" r="0.9" fill="#334155" opacity="0.48"/>
-    </pattern>
-    <radialGradient id="ciOrbCy" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.13"/>
-      <stop offset="100%" stop-color="#06B6D4" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="ciOrbVi" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.13"/>
-      <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="ciOrbEm" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#10B981" stop-opacity="0.11"/>
-      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="ciEarlyZone" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#10B981" stop-opacity="0.14"/>
-      <stop offset="100%" stop-color="#06B6D4" stop-opacity="0.03"/>
-    </linearGradient>
-    <linearGradient id="ciPeakBand" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0.04"/>
-    </linearGradient>
-    <linearGradient id="ciFlipArea" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.20"/>
-      <stop offset="100%" stop-color="#A78BFA" stop-opacity="0.01"/>
-    </linearGradient>
-    <linearGradient id="ciSweet1T" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#10B981" stop-opacity="0.18"/>
-      <stop offset="100%" stop-color="#10B981" stop-opacity="0.03"/>
-    </linearGradient>
-    <linearGradient id="ciBarCyan" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#0891B2"/>
-      <stop offset="100%" stop-color="#22D3EE"/>
-    </linearGradient>
-    <linearGradient id="ciBarAmber" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#D97706"/>
-      <stop offset="100%" stop-color="#FBBF24"/>
-    </linearGradient>
-    <linearGradient id="ciBarRose" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#BE123C"/>
-      <stop offset="100%" stop-color="#FB7185"/>
-    </linearGradient>
-    <linearGradient id="ciBarBlue" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#2563EB"/>
-      <stop offset="100%" stop-color="#60A5FA"/>
-    </linearGradient>
+    <linearGradient id="ciBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#070B19"/><stop offset="52%" stop-color="#0B1120"/><stop offset="100%" stop-color="#121C31"/></linearGradient>
+    <linearGradient id="ciFrame" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#334155" stop-opacity="0.92"/><stop offset="50%" stop-color="#1E293B" stop-opacity="0.72"/><stop offset="100%" stop-color="#8B5CF6" stop-opacity="0.5"/></linearGradient>
+    <pattern id="ciGrid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1B2942" stroke-width="0.7" opacity="0.42"/><circle cx="0" cy="0" r="0.9" fill="#334155" opacity="0.48"/></pattern>
+    <radialGradient id="ciOrbCy" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#06B6D4" stop-opacity="0.13"/><stop offset="100%" stop-color="#06B6D4" stop-opacity="0"/></radialGradient>
+    <radialGradient id="ciOrbVi" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.13"/><stop offset="100%" stop-color="#8B5CF6" stop-opacity="0"/></radialGradient>
+    <radialGradient id="ciOrbEm" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#10B981" stop-opacity="0.11"/><stop offset="100%" stop-color="#10B981" stop-opacity="0"/></radialGradient>
+    <linearGradient id="ciEarlyZone" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#10B981" stop-opacity="0.14"/><stop offset="100%" stop-color="#06B6D4" stop-opacity="0.03"/></linearGradient>
+    <linearGradient id="ciPeakBand" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.22"/><stop offset="100%" stop-color="#8B5CF6" stop-opacity="0.04"/></linearGradient>
+    <linearGradient id="ciFlipArea" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#A78BFA" stop-opacity="0.2"/><stop offset="100%" stop-color="#A78BFA" stop-opacity="0.01"/></linearGradient>
+    <linearGradient id="ciSweet1T" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#10B981" stop-opacity="0.18"/><stop offset="100%" stop-color="#10B981" stop-opacity="0.03"/></linearGradient>
+    <linearGradient id="ciBarCyan" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#0891B2"/><stop offset="100%" stop-color="#22D3EE"/></linearGradient>
+    <linearGradient id="ciBarAmber" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#D97706"/><stop offset="100%" stop-color="#FBBF24"/></linearGradient>
+    <linearGradient id="ciBarRose" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#BE123C"/><stop offset="100%" stop-color="#FB7185"/></linearGradient>
+    <linearGradient id="ciBarBlue" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#2563EB"/><stop offset="100%" stop-color="#60A5FA"/></linearGradient>
   </defs>
-  <rect width="1280" height="780" rx="16" fill="url(#ciBg)"/>
-  <rect width="1280" height="780" rx="16" fill="url(#ciGrid)"/>
-  <circle cx="240" cy="210" r="260" fill="url(#ciOrbCy)"/>
-  <circle cx="1020" cy="210" r="245" fill="url(#ciOrbVi)"/>
-  <circle cx="480" cy="640" r="280" fill="url(#ciOrbEm)"/>
+  <rect width="1280" height="780" rx="16" fill="url(#ciBg)"/><rect width="1280" height="780" rx="16" fill="url(#ciGrid)"/>
+  <circle cx="240" cy="210" r="260" fill="url(#ciOrbCy)"/><circle cx="1020" cy="210" r="245" fill="url(#ciOrbVi)"/><circle cx="480" cy="640" r="280" fill="url(#ciOrbEm)"/>
   <rect x="1.0" y="1.0" width="1278" height="778" rx="15" fill="none" stroke="url(#ciFrame)" stroke-width="1.5"/>
   <text x="24.0" y="34.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16.8" font-weight="800" fill="#F8FAFC">Mechanistic Interpretability: Causal Loop Patching, Adaptive Compute (ACT) &amp; Systems Roofline</text>
   <rect x="1046.0" y="16.0" width="212.0" height="22.0" rx="11" fill="#0C1425" opacity="0.96"/>
@@ -104,8 +57,8 @@
   <rect x="484.0" y="107.5" width="160.0" height="19.5" rx="9.75" fill="#0C1425" opacity="0.96"/>
   <rect x="484.0" y="107.5" width="160.0" height="19.5" rx="9.75" fill="#06B6D4" opacity="0.18"/>
   <rect x="484.0" y="107.5" width="160.0" height="19.5" rx="9.75" fill="none" stroke="#22D3EE" stroke-width="0.95" opacity="0.82"/>
-  <text x="564.0" y="121.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.7" font-weight="700" fill="#67E8F9">EXIT 3.2L | -20.0% FLOPs</text>
-  <text x="38.0" y="136.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" fill="#94A3B8">10 Sense modes across Loops 1..4 (25% -&gt; 100% FLOPs); diamond marks optimal exit (&lt;=1.0pp vs L4)</text>
+  <text x="564.0" y="121.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="700" fill="#67E8F9">EXIT 3.2L | -20.0% FLOPs</text>
+  <text x="38.0" y="136.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" fill="#94A3B8">10 Sense modes across Loops 1..4 (25% -&gt; 100% FLOPs); diamond marks optimal exit (&lt;=1.0pp vs L4)</text>
   <rect x="72.0" y="150.0" width="452.0" height="232.0" rx="8" fill="#0C1425" stroke="#243452" stroke-width="0.9"/>
   <rect x="73.0" y="151.0" width="173.0" height="230.0" rx="7" fill="url(#ciEarlyZone)"/>
   <text x="80.0" y="163.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7" font-weight="700" fill="#6EE7B7">FAST EXIT (&lt;=50% FLOPs)</text>
@@ -313,7 +266,7 @@
   <rect x="492.0" y="459.5" width="152.0" height="19.5" rx="9.75" fill="#0C1425" opacity="0.96"/>
   <rect x="492.0" y="459.5" width="152.0" height="19.5" rx="9.75" fill="#10B981" opacity="0.18"/>
   <rect x="492.0" y="459.5" width="152.0" height="19.5" rx="9.75" fill="none" stroke="#34D399" stroke-width="0.95" opacity="0.82"/>
-  <text x="568.0" y="473.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.7" font-weight="700" fill="#6EE7B7">5 ENGINES | 1T EDGE</text>
+  <text x="568.0" y="473.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="700" fill="#6EE7B7">5 ENGINES | 1T EDGE</text>
   <text x="38.0" y="488.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" fill="#94A3B8">Log10 latency (ms, 25 repeats) with P50 dot + P95 tick + P99 whisker; 1T=100% Amdahl efficiency</text>
   <rect x="70.0" y="502.0" width="314.0" height="198.0" rx="8" fill="#0C1425" stroke="#243452" stroke-width="0.9"/>
   <rect x="79.0" y="503.0" width="42.0" height="196.0" rx="5" fill="url(#ciSweet1T)"/>

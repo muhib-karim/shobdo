@@ -1,0 +1,60 @@
+{
+  "model": "shobdo-echo-v1",
+  "version": "1.0",
+  "experiment_id": "EXP-ECHO-002e",
+  "license": "Apache-2.0",
+  "onnx_file": "shobdo-echo-v1-int8.onnx",
+  "opset": 17,
+  "params": 1933728,
+  "size_bytes": 2701604,
+  "size_kb": 2638.29,
+  "size_mb": 2.7016,
+  "conv_integer_nodes": 0,
+  "matmul_nbits_nodes": 0,
+  "parity_max_err": 1.825392246246338e-07,
+  "inputs": {
+    "log_mel": [
+      "batch_size",
+      "frames",
+      40
+    ]
+  },
+  "outputs": {
+    "embedding": [
+      "batch_size",
+      192
+    ]
+  },
+  "mrl_dims": [
+    64,
+    128,
+    192
+  ],
+  "config": {
+    "sample_rate": 16000,
+    "n_mels": 40,
+    "win_length": 400,
+    "hop_length": 160,
+    "n_fft": 512,
+    "channels": 384,
+    "se_bottleneck": 96,
+    "d_model": 192,
+    "dilations": [
+      1,
+      2,
+      3
+    ],
+    "mrl_dims": [
+      64,
+      128,
+      192
+    ],
+    "window_sec": 1.2,
+    "hop_sec": 0.4,
+    "dropout": 0.08
+  },
+  "min_cosine_similarity": 0.999501,
+  "fp32_parity_max_err": 1.825392246246338e-07,
+  "recommended_threshold": 0.3615,
+  "diarization_threshold": 0.46
+}

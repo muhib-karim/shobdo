@@ -1,0 +1,64 @@
+{
+  "model": "shobdo-clear-v1",
+  "version": "1.0",
+  "experiment_id": "EXP-CLEAR-001",
+  "license": "Apache-2.0",
+  "onnx_file": "shobdo-clear-v1-int8.onnx",
+  "opset": 17,
+  "params": 728291,
+  "size_bytes": 1386539,
+  "size_kb": 1354.04,
+  "size_mb": 1.3865,
+  "conv_integer_nodes": 0,
+  "matmul_nbits_nodes": 0,
+  "streaming_parity_max_err": 5.960464477539062e-07,
+  "inputs": {
+    "spec_ri": [
+      "batch_size",
+      "frames",
+      322
+    ],
+    "cache_in": [
+      "batch_size",
+      2176
+    ]
+  },
+  "outputs": {
+    "clean_ri": [
+      "batch_size",
+      "frames",
+      322
+    ],
+    "cache_out": [
+      "batch_size",
+      2176
+    ]
+  },
+  "cache_shapes": {
+    "cache_in": [
+      1,
+      2176
+    ]
+  },
+  "cache_ram_bytes": 8704,
+  "config": {
+    "sample_rate": 16000,
+    "n_fft": 320,
+    "hop_length": 160,
+    "win_length": 320,
+    "n_erb": 48,
+    "d_model": 128,
+    "n_blocks": 4,
+    "conv_kernel": 5,
+    "d_ff": 256,
+    "gru_hidden": 128,
+    "dropout": 0.0,
+    "n_bins": 161,
+    "cache_dim": 2176,
+    "frame_ms": 10.0
+  },
+  "fp32_stream_parity_max_err": 5.960464477539062e-07,
+  "int8_stream_parity_max_err": 0.0,
+  "int8_vs_fp32_snr_db": 21.8,
+  "int8_vs_fp32_cos_sim": 0.998858
+}

@@ -1,223 +1,216 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 680" width="1200" height="680" role="img" aria-label="Shobdo v1.0.0 Binary ONNX Protobuf Precision, Compression and EP Roofline">
   <defs>
-    <linearGradient id="ogBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#090E1A"/>
-      <stop offset="55%" stop-color="#0B1120"/>
-      <stop offset="100%" stop-color="#0F172A"/>
-    </linearGradient>
-    <linearGradient id="ogInt8" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#0891B2"/>
-      <stop offset="100%" stop-color="#22D3EE"/>
-    </linearGradient>
-    <linearGradient id="ogFp32" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#D97706"/>
-      <stop offset="100%" stop-color="#FBBF24"/>
-    </linearGradient>
-    <linearGradient id="ogComp" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#059669"/>
-      <stop offset="100%" stop-color="#34D399"/>
-    </linearGradient>
+    <linearGradient id="ogBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#070B19"/><stop offset="52%" stop-color="#0B1120"/><stop offset="100%" stop-color="#121C31"/></linearGradient>
+    <linearGradient id="ogFrame" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#334155" stop-opacity="0.85"/><stop offset="50%" stop-color="#1E293B" stop-opacity="0.7"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0.35"/></linearGradient>
+    <pattern id="ogGrid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.65" opacity="0.46"/></pattern>
+    <radialGradient id="ogOrbA" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="ogOrbB" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#A78BFA" stop-opacity="0.13"/><stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/></radialGradient>
+    <linearGradient id="ogInt8" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#0891B2"/><stop offset="100%" stop-color="#22D3EE"/></linearGradient>
+    <linearGradient id="ogFp32" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#D97706"/><stop offset="100%" stop-color="#FBBF24"/></linearGradient>
+    <linearGradient id="ogComp" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#059669"/><stop offset="100%" stop-color="#34D399"/></linearGradient>
   </defs>
-  <rect x="0.0" y="0.0" width="1200.0" height="680.0" fill="url(#ogBg)"/>
-  <rect x="20.0" y="16.0" width="1160.0" height="74.0" fill="#111827" rx="12.0" stroke="#334155" stroke-width="1.00"/>
-  <text x="38.0" y="44.0" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17.5" font-weight="800" fill="#F8FAFC" text-anchor="start">Shobdo v1.0.0 Binary ONNX Graph Anatomy, Precision &amp; Compression Roofline</text>
-  <text x="38.0" y="66.0" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.6" font-weight="500" fill="#94A3B8" text-anchor="start">Pure-Python Protobuf Wire Audit across all 7 shipped ONNX shards (78.30M params, 15,465 ops, 322.66 MB FP32 -&gt; 96.77 MB INT8)</text>
-  <rect x="845.0" y="29.0" width="152.0" height="22.0" fill="#10B981" rx="11.0" stroke="#34D399" stroke-width="0.90" opacity="0.20"/>
-  <rect x="845.0" y="29.0" width="152.0" height="22.0" fill="none" rx="11.0" stroke="#34D399" stroke-width="0.85" opacity="0.85"/>
-  <text x="921.0" y="44.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.6" font-weight="700" fill="#6EE7B7" text-anchor="middle">3.33x COMPRESSION</text>
-  <rect x="1008.0" y="29.0" width="154.0" height="22.0" fill="#06B6D4" rx="11.0" stroke="#22D3EE" stroke-width="0.90" opacity="0.20"/>
-  <rect x="1008.0" y="29.0" width="154.0" height="22.0" fill="none" rx="11.0" stroke="#22D3EE" stroke-width="0.85" opacity="0.85"/>
-  <text x="1085.0" y="44.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.6" font-weight="700" fill="#67E8F9" text-anchor="middle">96.2% INT8 PARAMS</text>
-  <rect x="845.0" y="57.0" width="317.0" height="20.0" fill="#F59E0B" rx="10.0" stroke="#FBBF24" stroke-width="0.90" opacity="0.20"/>
-  <rect x="845.0" y="57.0" width="317.0" height="20.0" fill="none" rx="10.0" stroke="#FBBF24" stroke-width="0.85" opacity="0.85"/>
-  <text x="1003.5" y="70.6" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="700" fill="#FDE68A" text-anchor="middle">MAX SHARD 26.97 MB &lt; 30 MB | 0 ConvInt | 0 NB | 0 SGM</text>
-  <rect x="20.0" y="106.0" width="610.0" height="310.0" fill="#111827" rx="12.0" stroke="#334155" stroke-width="1.00"/>
-  <text x="38.0" y="132.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.8" font-weight="800" fill="#22D3EE" text-anchor="start">A. PER-SHARD WEIGHT PRECISION ANATOMY (MB vs 30 MB EDGE CAP)</text>
-  <text x="38.0" y="149.0" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.2" font-weight="500" fill="#94A3B8" text-anchor="start">Exact INT8/UINT8 payload vs FP32 DSP/Norm/Conv weights vs Protobuf/Index overhead</text>
-  <rect x="38.0" y="162.0" width="10.0" height="8.0" fill="url(#ogInt8)" rx="2.0"/>
-  <text x="53.0" y="169.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.3" font-weight="500" fill="#CBD5E1" text-anchor="start">INT8/UINT8 Weights</text>
-  <rect x="188.0" y="162.0" width="10.0" height="8.0" fill="url(#ogFp32)" rx="2.0"/>
-  <text x="203.0" y="169.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.3" font-weight="500" fill="#CBD5E1" text-anchor="start">FP32 DSP/Norm/Conv</text>
-  <rect x="342.0" y="162.0" width="10.0" height="8.0" fill="#475569" rx="2.0"/>
-  <text x="357.0" y="169.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.3" font-weight="500" fill="#CBD5E1" text-anchor="start">Index/Graph Overhead</text>
-  <line x1="505.0" y1="166.0" x2="523.0" y2="166.0" stroke="#F43F5E" stroke-width="1.40" stroke-dasharray="3,2"/>
-  <text x="528.0" y="169.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.3" font-weight="700" fill="#F43F5E" text-anchor="start">30 MB Cap</text>
-  <line x1="144.0" y1="180.0" x2="144.0" y2="389.0" stroke="#1E293B" stroke-width="0.80"/>
-  <text x="144.0" y="402.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="500" fill="#64748B" text-anchor="middle">0 MB</text>
-  <line x1="267.1" y1="180.0" x2="267.1" y2="389.0" stroke="#1E293B" stroke-width="0.80"/>
-  <text x="267.1" y="402.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="500" fill="#64748B" text-anchor="middle">10 MB</text>
-  <line x1="390.2" y1="180.0" x2="390.2" y2="389.0" stroke="#1E293B" stroke-width="0.80"/>
-  <text x="390.2" y="402.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="500" fill="#64748B" text-anchor="middle">20 MB</text>
+  <rect width="1200" height="680" rx="14" fill="url(#ogBg)"/>
+  <rect width="1200" height="680" rx="14" fill="url(#ogGrid)"/>
+  <rect x="1.0" y="1.0" width="1198" height="678" rx="13" fill="none" stroke="url(#ogFrame)" stroke-width="1.4"/>
+  <rect x="20.0" y="16.0" width="1160.0" height="74.0" rx="12" fill="#111827" stroke="#334155" stroke-width="1"/>
+  <text x="38.0" y="44.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17.5" font-weight="800" fill="#F8FAFC">Shobdo v1.0.0 Binary ONNX Graph Anatomy, Precision &amp; Compression Roofline</text>
+  <text x="38.0" y="66.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.6" fill="#94A3B8">Pure-Python Protobuf Wire Audit across all 7 shipped ONNX shards (78.30M params, 15,465 ops, 322.66 MB FP32 -&gt; 96.77 MB INT8)</text>
+  <rect x="845.0" y="29.0" width="152.0" height="22.0" rx="11" fill="#10B981" opacity="0.20"/>
+  <rect x="845.0" y="29.0" width="152.0" height="22.0" rx="11" fill="none" stroke="#34D399" stroke-width="0.95" opacity="0.80"/>
+  <text x="921.0" y="44.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.6" font-weight="700" fill="#6EE7B7">3.33x COMPRESSION</text>
+  <rect x="1008.0" y="29.0" width="154.0" height="22.0" rx="11" fill="#06B6D4" opacity="0.20"/>
+  <rect x="1008.0" y="29.0" width="154.0" height="22.0" rx="11" fill="none" stroke="#22D3EE" stroke-width="0.95" opacity="0.80"/>
+  <text x="1085.0" y="44.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.6" font-weight="700" fill="#67E8F9">96.2% INT8 PARAMS</text>
+  <rect x="845.0" y="57.0" width="317.0" height="20.0" rx="10" fill="#F59E0B" opacity="0.20"/>
+  <rect x="845.0" y="57.0" width="317.0" height="20.0" rx="10" fill="none" stroke="#FBBF24" stroke-width="0.95" opacity="0.80"/>
+  <text x="1003.5" y="70.6" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="700" fill="#FDE68A">MAX SHARD 26.97 MB &lt; 30 MB | 0 ConvInt | 0 NB | 0 SGM</text>
+  <rect x="20.0" y="106.0" width="610.0" height="310.0" rx="12" fill="#111827" stroke="#334155" stroke-width="1"/>
+  <text x="38.0" y="132.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="10.8" font-weight="800" fill="#22D3EE">A. PER-SHARD WEIGHT PRECISION ANATOMY (MB vs 30 MB EDGE CAP)</text>
+  <text x="38.0" y="149.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.2" font-weight="500" fill="#94A3B8">Exact INT8/UINT8 payload vs FP32 DSP/Norm/Conv weights vs Protobuf/Index overhead</text>
+  <rect x="646.0" y="106.0" width="534.0" height="310.0" rx="12" fill="#111827" stroke="#334155" stroke-width="1"/>
+  <text x="664.0" y="132.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="10.8" font-weight="800" fill="#34D399">B. FP32 -&gt; INT8 COMPRESSION &amp; GRAPH OP DENSITY</text>
+  <text x="664.0" y="149.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.2" font-weight="500" fill="#94A3B8">Theoretical FP32 size vs shipped INT8 shard + MatMulInteger/Quant op counts</text>
+  <rect x="38.0" y="162.0" width="9.0" height="7.5" rx="2" fill="url(#ogInt8)"/>
+  <text x="51.0" y="169.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.3" font-weight="600" fill="#CBD5E1">INT8/UINT8 Weights</text>
+  <rect x="190.0" y="162.0" width="9.0" height="7.5" rx="2" fill="url(#ogFp32)"/>
+  <text x="203.0" y="169.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.3" font-weight="600" fill="#CBD5E1">FP32 DSP/Norm/Conv</text>
+  <rect x="342.0" y="162.0" width="9.0" height="7.5" rx="2" fill="#475569"/>
+  <text x="355.0" y="169.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.3" font-weight="600" fill="#CBD5E1">Index/Graph Overhead</text>
+  <line x1="505.0" y1="166.0" x2="523.0" y2="166.0" stroke="#F43F5E" stroke-width="1.4" stroke-dasharray="3,2"/>
+  <text x="528.0" y="169.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.3" font-weight="700" fill="#F43F5E">30 MB Cap</text>
+  <line x1="144.0" y1="180.0" x2="144.0" y2="389.0" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="144.0" y="402.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="500" fill="#64748B">0 MB</text>
+  <line x1="267.1" y1="180.0" x2="267.1" y2="389.0" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="267.1" y="402.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="500" fill="#64748B">10 MB</text>
+  <line x1="390.2" y1="180.0" x2="390.2" y2="389.0" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="390.2" y="402.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="500" fill="#64748B">20 MB</text>
   <line x1="513.4" y1="180.0" x2="513.4" y2="389.0" stroke="#F43F5E" stroke-width="1.35" stroke-dasharray="4,3"/>
-  <text x="513.4" y="402.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="700" fill="#F43F5E" text-anchor="middle">30 MB</text>
-  <text x="136.0" y="198.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.9" font-weight="700" fill="#F8FAFC" text-anchor="end">Voice v2 Lite</text>
-  <rect x="144.0" y="188.0" width="43.2" height="15.0" fill="url(#ogInt8)" rx="2.5"/>
-  <rect x="187.2" y="188.0" width="24.2" height="15.0" fill="url(#ogFp32)" rx="2.0"/>
-  <rect x="211.4" y="188.0" width="41.2" height="15.0" fill="#475569" rx="2.0"/>
-  <text x="544.0" y="198.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="700" fill="#67E8F9" text-anchor="start">8.82 MB (2.19x)</text>
-  <text x="136.0" y="227.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.9" font-weight="700" fill="#F8FAFC" text-anchor="end">Voice v2 Pro-A</text>
-  <rect x="144.0" y="217.0" width="52.4" height="15.0" fill="url(#ogInt8)" rx="2.5"/>
-  <rect x="196.4" y="217.0" width="21.1" height="15.0" fill="url(#ogFp32)" rx="2.0"/>
-  <rect x="217.5" y="217.0" width="43.2" height="15.0" fill="#475569" rx="2.0"/>
-  <text x="544.0" y="227.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="700" fill="#67E8F9" text-anchor="start">9.48 MB (2.34x)</text>
-  <text x="136.0" y="256.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.9" font-weight="700" fill="#F8FAFC" text-anchor="end">Sense v2 Enc</text>
-  <rect x="144.0" y="246.0" width="233.2" height="15.0" fill="url(#ogInt8)" rx="2.5"/>
-  <rect x="377.2" y="246.0" width="8.5" height="15.0" fill="url(#ogFp32)" rx="2.0"/>
-  <rect x="385.7" y="246.0" width="19.1" height="15.0" fill="#475569" rx="2.0"/>
-  <text x="544.0" y="256.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="700" fill="#67E8F9" text-anchor="start">21.18 MB (3.68x)</text>
-  <text x="136.0" y="285.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.9" font-weight="700" fill="#F8FAFC" text-anchor="end">Sense v2 Dec</text>
-  <rect x="144.0" y="275.0" width="323.7" height="15.0" fill="url(#ogInt8)" rx="2.5"/>
-  <rect x="467.7" y="275.0" width="3.1" height="15.0" fill="url(#ogFp32)" rx="2.0"/>
-  <rect x="470.7" y="275.0" width="5.4" height="15.0" fill="#475569" rx="2.0"/>
-  <text x="544.0" y="285.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="700" fill="#67E8F9" text-anchor="start">26.97 MB (3.92x)</text>
-  <text x="136.0" y="314.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.9" font-weight="700" fill="#F8FAFC" text-anchor="end">Ear v1.3 FC22</text>
-  <rect x="144.0" y="304.0" width="246.4" height="15.0" fill="url(#ogInt8)" rx="2.5"/>
-  <rect x="390.4" y="304.0" width="34.1" height="15.0" fill="url(#ogFp32)" rx="2.0"/>
-  <rect x="424.4" y="304.0" width="6.6" height="15.0" fill="#475569" rx="2.0"/>
-  <text x="544.0" y="314.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="700" fill="#67E8F9" text-anchor="start">23.31 MB (3.57x)</text>
-  <text x="136.0" y="343.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.9" font-weight="700" fill="#F8FAFC" text-anchor="end">Read v2.1 Det</text>
-  <rect x="144.0" y="333.0" width="18.4" height="15.0" fill="url(#ogFp32)" rx="2.0"/>
-  <text x="544.0" y="343.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="700" fill="#67E8F9" text-anchor="start">1.51 MB (1.00x)</text>
-  <text x="136.0" y="372.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.9" font-weight="700" fill="#F8FAFC" text-anchor="end">Read v2.1 Rec</text>
-  <rect x="144.0" y="362.0" width="29.6" height="15.0" fill="url(#ogInt8)" rx="2.5"/>
-  <rect x="173.6" y="362.0" width="37.2" height="15.0" fill="url(#ogFp32)" rx="2.0"/>
-  <rect x="210.8" y="362.0" width="0.9" height="15.0" fill="#475569" rx="2.0"/>
-  <text x="544.0" y="372.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="700" fill="#67E8F9" text-anchor="start">5.50 MB (2.31x)</text>
-  <rect x="646.0" y="106.0" width="534.0" height="310.0" fill="#111827" rx="12.0" stroke="#334155" stroke-width="1.00"/>
-  <text x="664.0" y="132.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.8" font-weight="800" fill="#34D399" text-anchor="start">B. FP32 -&gt; INT8 COMPRESSION &amp; GRAPH OP DENSITY</text>
-  <text x="664.0" y="149.0" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.2" font-weight="500" fill="#94A3B8" text-anchor="start">Theoretical FP32 size vs shipped INT8 shard + MatMulInteger/Quant op counts</text>
-  <line x1="760.0" y1="180.0" x2="760.0" y2="389.0" stroke="#1E293B" stroke-width="0.80"/>
-  <text x="760.0" y="402.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="500" fill="#64748B" text-anchor="middle">0M</text>
-  <line x1="830.5" y1="180.0" x2="830.5" y2="389.0" stroke="#1E293B" stroke-width="0.80"/>
-  <text x="830.5" y="402.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="500" fill="#64748B" text-anchor="middle">25M</text>
-  <line x1="900.9" y1="180.0" x2="900.9" y2="389.0" stroke="#1E293B" stroke-width="0.80"/>
-  <text x="900.9" y="402.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="500" fill="#64748B" text-anchor="middle">50M</text>
-  <line x1="971.4" y1="180.0" x2="971.4" y2="389.0" stroke="#1E293B" stroke-width="0.80"/>
-  <text x="971.4" y="402.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="500" fill="#64748B" text-anchor="middle">75M</text>
-  <line x1="1041.8" y1="180.0" x2="1041.8" y2="389.0" stroke="#1E293B" stroke-width="0.80"/>
-  <text x="1041.8" y="402.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="500" fill="#64748B" text-anchor="middle">100M</text>
-  <text x="752.0" y="198.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#F8FAFC" text-anchor="end">Voice v2 Lite</text>
-  <rect x="760.0" y="187.0" width="54.5" height="8.0" fill="#334155" rx="2.0"/>
-  <rect x="760.0" y="196.5" width="24.9" height="8.0" fill="url(#ogComp)" rx="2.0"/>
-  <text x="1076.0" y="198.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.9" font-weight="700" fill="#6EE7B7" text-anchor="start">2233 ops |  68 q</text>
-  <text x="752.0" y="227.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#F8FAFC" text-anchor="end">Voice v2 Pro-A</text>
-  <rect x="760.0" y="216.0" width="62.6" height="8.0" fill="#334155" rx="2.0"/>
-  <rect x="760.0" y="225.5" width="26.7" height="8.0" fill="url(#ogComp)" rx="2.0"/>
-  <text x="1076.0" y="227.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.9" font-weight="700" fill="#6EE7B7" text-anchor="start">2801 ops |  88 q</text>
-  <text x="752.0" y="256.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#F8FAFC" text-anchor="end">Sense v2 Enc</text>
-  <rect x="760.0" y="245.0" width="219.6" height="8.0" fill="#334155" rx="2.0"/>
-  <rect x="760.0" y="254.5" width="59.7" height="8.0" fill="url(#ogComp)" rx="2.0"/>
-  <text x="1076.0" y="256.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.9" font-weight="700" fill="#6EE7B7" text-anchor="start">4824 ops | 217 q</text>
-  <text x="752.0" y="285.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#F8FAFC" text-anchor="end">Sense v2 Dec</text>
-  <rect x="760.0" y="274.0" width="298.0" height="8.0" fill="#334155" rx="2.0"/>
-  <rect x="760.0" y="283.5" width="76.0" height="8.0" fill="url(#ogComp)" rx="2.0"/>
-  <text x="1076.0" y="285.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.9" font-weight="700" fill="#6EE7B7" text-anchor="start">2287 ops | 122 q</text>
-  <text x="752.0" y="314.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#F8FAFC" text-anchor="end">Ear v1.3 FC22</text>
-  <rect x="760.0" y="303.0" width="234.5" height="8.0" fill="#334155" rx="2.0"/>
-  <rect x="760.0" y="312.5" width="65.7" height="8.0" fill="url(#ogComp)" rx="2.0"/>
-  <text x="1076.0" y="314.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.9" font-weight="700" fill="#6EE7B7" text-anchor="start">2802 ops | 226 q</text>
-  <text x="752.0" y="343.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#F8FAFC" text-anchor="end">Read v2.1 Det</text>
-  <rect x="760.0" y="332.0" width="4.3" height="8.0" fill="#334155" rx="2.0"/>
-  <rect x="760.0" y="341.5" width="4.3" height="8.0" fill="url(#ogComp)" rx="2.0"/>
-  <text x="1076.0" y="343.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.9" font-weight="700" fill="#6EE7B7" text-anchor="start"> 105 ops |   0 q</text>
-  <text x="752.0" y="372.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="700" fill="#F8FAFC" text-anchor="end">Read v2.1 Rec</text>
-  <rect x="760.0" y="361.0" width="35.8" height="8.0" fill="#334155" rx="2.0"/>
-  <rect x="760.0" y="370.5" width="15.5" height="8.0" fill="url(#ogComp)" rx="2.0"/>
-  <text x="1076.0" y="372.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.9" font-weight="700" fill="#6EE7B7" text-anchor="start"> 413 ops |  26 q</text>
-  <rect x="20.0" y="432.0" width="1160.0" height="228.0" fill="#111827" rx="12.0" stroke="#334155" stroke-width="1.00"/>
-  <text x="38.0" y="458.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.8" font-weight="800" fill="#FBBF24" text-anchor="start">C. CROSS-RUNTIME EP UNIVERSALITY &amp; HEAVIEST TENSOR AUDIT (ALL 7 SHIPPED SHARDS)</text>
-  <text x="38.0" y="474.0" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.1" font-weight="500" fill="#94A3B8" text-anchor="start">Verified directly from protobuf op_type sets: 0 ConvInteger, 0 MatMulNBits, 0 SGM -&gt; 100% browser WASM + mobile + server portability</text>
-  <rect x="32.0" y="482.0" width="1136.0" height="18.0" fill="#0F172A" rx="4.0"/>
-  <text x="38.0" y="494.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE" text-anchor="start">SHARD</text>
-  <text x="170.0" y="494.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE" text-anchor="end">PARAMS</text>
-  <text x="240.0" y="494.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE" text-anchor="end">INT8 %</text>
-  <text x="352.0" y="494.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE" text-anchor="end">FP32-&gt;INT8</text>
-  <text x="374.0" y="494.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE" text-anchor="start">TOP WEIGHT TENSOR (KB)</text>
-  <text x="710.0" y="494.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE" text-anchor="middle">WASM</text>
-  <text x="782.0" y="494.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE" text-anchor="middle">WEBGPU</text>
-  <text x="860.0" y="494.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE" text-anchor="middle">ANDROID</text>
-  <text x="952.0" y="494.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE" text-anchor="middle">iOS/COREML</text>
-  <text x="1038.0" y="494.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE" text-anchor="middle">CPU</text>
-  <text x="1134.0" y="494.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE" text-anchor="middle">BAD OPS</text>
-  <text x="38.0" y="514.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.4" font-weight="700" fill="#F8FAFC" text-anchor="start">Voice v2 Lite</text>
-  <text x="170.0" y="514.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.2" font-weight="500" fill="#CBD5E1" text-anchor="end">3.99M</text>
-  <text x="240.0" y="514.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.2" font-weight="700" fill="#67E8F9" text-anchor="end">87.7%</text>
-  <text x="352.0" y="514.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.1" font-weight="500" fill="#6EE7B7" text-anchor="end">19.3-&gt;8.82M</text>
-  <text x="374.0" y="514.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="500" fill="#94A3B8" text-anchor="start">onnx::MatMul_2788 (491.5 KB FLOAT32)</text>
-  <text x="710.0" y="514.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="782.0" y="514.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="860.0" y="514.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="952.0" y="514.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="1038.0" y="514.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="1134.0" y="514.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">0 (OK)</text>
-  <rect x="32.0" y="522.5" width="1136.0" height="19.0" fill="#0F172A" rx="3.0" opacity="0.55"/>
-  <text x="38.0" y="535.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.4" font-weight="700" fill="#F8FAFC" text-anchor="start">Voice v2 Pro-A</text>
-  <text x="170.0" y="535.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.2" font-weight="500" fill="#CBD5E1" text-anchor="end">4.67M</text>
-  <text x="240.0" y="535.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.2" font-weight="700" fill="#67E8F9" text-anchor="end">90.8%</text>
-  <text x="352.0" y="535.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.1" font-weight="500" fill="#6EE7B7" text-anchor="end">22.2-&gt;9.48M</text>
-  <text x="374.0" y="535.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="500" fill="#94A3B8" text-anchor="start">onnx::MatMul_3516 (491.5 KB FLOAT32)</text>
-  <text x="710.0" y="535.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="782.0" y="535.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="860.0" y="535.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="952.0" y="535.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="1038.0" y="535.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="1134.0" y="535.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">0 (OK)</text>
-  <text x="38.0" y="556.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.4" font-weight="700" fill="#F8FAFC" text-anchor="start">Sense v2 Enc</text>
-  <text x="170.0" y="556.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.2" font-weight="500" fill="#CBD5E1" text-anchor="end">19.10M</text>
-  <text x="240.0" y="556.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.2" font-weight="700" fill="#67E8F9" text-anchor="end">99.1%</text>
-  <text x="352.0" y="556.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.1" font-weight="500" fill="#6EE7B7" text-anchor="end">77.9-&gt;21.18M</text>
-  <text x="374.0" y="556.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="500" fill="#94A3B8" text-anchor="start">onnx::MatMul_5488_quantized (786.4 KB UINT8)</text>
-  <text x="710.0" y="556.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="782.0" y="556.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="860.0" y="556.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="952.0" y="556.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="1038.0" y="556.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="1134.0" y="556.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">0 (OK)</text>
-  <rect x="32.0" y="564.5" width="1136.0" height="19.0" fill="#0F172A" rx="3.0" opacity="0.55"/>
-  <text x="38.0" y="577.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.4" font-weight="700" fill="#F8FAFC" text-anchor="start">Sense v2 Dec</text>
-  <text x="170.0" y="577.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.2" font-weight="500" fill="#CBD5E1" text-anchor="end">26.33M</text>
-  <text x="240.0" y="577.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.2" font-weight="700" fill="#67E8F9" text-anchor="end">99.8%</text>
-  <text x="352.0" y="577.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.1" font-weight="500" fill="#6EE7B7" text-anchor="end">105.7-&gt;26.97M</text>
-  <text x="374.0" y="577.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="500" fill="#94A3B8" text-anchor="start">onnx::MatMul_2991_quantized (4194.3 KB UINT8)</text>
-  <text x="710.0" y="577.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="782.0" y="577.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="860.0" y="577.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="952.0" y="577.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="1038.0" y="577.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="1134.0" y="577.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">0 (OK)</text>
-  <text x="38.0" y="598.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.4" font-weight="700" fill="#F8FAFC" text-anchor="start">Ear v1.3 FC22</text>
-  <text x="170.0" y="598.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.2" font-weight="500" fill="#CBD5E1" text-anchor="end">20.67M</text>
-  <text x="240.0" y="598.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.2" font-weight="700" fill="#67E8F9" text-anchor="end">96.7%</text>
-  <text x="352.0" y="598.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.1" font-weight="500" fill="#6EE7B7" text-anchor="end">83.2-&gt;23.31M</text>
-  <text x="374.0" y="598.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="500" fill="#94A3B8" text-anchor="start">onnx::MatMul_3380 (1049.6 KB FLOAT32)</text>
-  <text x="710.0" y="598.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="782.0" y="598.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="860.0" y="598.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="952.0" y="598.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="1038.0" y="598.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="1134.0" y="598.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">0 (OK)</text>
-  <rect x="32.0" y="606.5" width="1136.0" height="19.0" fill="#0F172A" rx="3.0" opacity="0.55"/>
-  <text x="38.0" y="619.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.4" font-weight="700" fill="#F8FAFC" text-anchor="start">Read v2.1 Det</text>
-  <text x="170.0" y="619.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.2" font-weight="500" fill="#CBD5E1" text-anchor="end">0.37M</text>
-  <text x="240.0" y="619.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.2" font-weight="700" fill="#67E8F9" text-anchor="end">0.0%</text>
-  <text x="352.0" y="619.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.1" font-weight="500" fill="#6EE7B7" text-anchor="end">1.5-&gt;1.51M</text>
-  <text x="374.0" y="619.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="500" fill="#94A3B8" text-anchor="start">onnx::Conv_299 (409.6 KB FLOAT32)</text>
-  <text x="710.0" y="619.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="782.0" y="619.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="860.0" y="619.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="952.0" y="619.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="1038.0" y="619.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="1134.0" y="619.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">0 (OK)</text>
-  <text x="38.0" y="640.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.4" font-weight="700" fill="#F8FAFC" text-anchor="start">Read v2.1 Rec</text>
-  <text x="170.0" y="640.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.2" font-weight="500" fill="#CBD5E1" text-anchor="end">3.16M</text>
-  <text x="240.0" y="640.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.2" font-weight="700" fill="#67E8F9" text-anchor="end">76.1%</text>
-  <text x="352.0" y="640.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.1" font-weight="500" fill="#6EE7B7" text-anchor="end">12.7-&gt;5.50M</text>
-  <text x="374.0" y="640.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="7.8" font-weight="500" fill="#94A3B8" text-anchor="start">onnx::Conv_486 (1474.6 KB FLOAT32)</text>
-  <text x="710.0" y="640.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="782.0" y="640.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="860.0" y="640.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="952.0" y="640.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="1038.0" y="640.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">PASS</text>
-  <text x="1134.0" y="640.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.0" font-weight="800" fill="#34D399" text-anchor="middle">0 (OK)</text>
-  <text x="600.0" y="672.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.2" font-weight="500" fill="#64748B" text-anchor="middle">Source: results/telemetry/onnx_graph_audit_v1.json (pure-Python protobuf wire inspection of 7 shipped ONNX shards, SHA-256 verified)</text>
+  <text x="513.4" y="402.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="700" fill="#F43F5E">30 MB</text>
+  <text x="136.0" y="198.5" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.9" font-weight="700" fill="#F8FAFC">Voice v2 Lite</text>
+  <rect x="144.0" y="188.0" width="43.2" height="15.0" rx="2.5" fill="url(#ogInt8)"/>
+  <rect x="187.2" y="188.0" width="24.2" height="15.0" rx="2" fill="url(#ogFp32)"/>
+  <rect x="211.4" y="188.0" width="41.2" height="15.0" rx="2" fill="#475569"/>
+  <text x="544.0" y="198.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#67E8F9">8.82 MB (2.19x)</text>
+  <text x="136.0" y="227.5" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.9" font-weight="700" fill="#F8FAFC">Voice v2 Pro-A</text>
+  <rect x="144.0" y="217.0" width="52.4" height="15.0" rx="2.5" fill="url(#ogInt8)"/>
+  <rect x="196.4" y="217.0" width="21.1" height="15.0" rx="2" fill="url(#ogFp32)"/>
+  <rect x="217.5" y="217.0" width="43.2" height="15.0" rx="2" fill="#475569"/>
+  <text x="544.0" y="227.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#67E8F9">9.48 MB (2.34x)</text>
+  <text x="136.0" y="256.5" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.9" font-weight="700" fill="#F8FAFC">Sense v2 Enc</text>
+  <rect x="144.0" y="246.0" width="233.2" height="15.0" rx="2.5" fill="url(#ogInt8)"/>
+  <rect x="377.2" y="246.0" width="8.5" height="15.0" rx="2" fill="url(#ogFp32)"/>
+  <rect x="385.7" y="246.0" width="19.1" height="15.0" rx="2" fill="#475569"/>
+  <text x="544.0" y="256.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#67E8F9">21.18 MB (3.68x)</text>
+  <text x="136.0" y="285.5" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.9" font-weight="700" fill="#F8FAFC">Sense v2 Dec</text>
+  <rect x="144.0" y="275.0" width="323.7" height="15.0" rx="2.5" fill="url(#ogInt8)"/>
+  <rect x="467.7" y="275.0" width="3.1" height="15.0" rx="2" fill="url(#ogFp32)"/>
+  <rect x="470.7" y="275.0" width="5.4" height="15.0" rx="2" fill="#475569"/>
+  <text x="544.0" y="285.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#67E8F9">26.97 MB (3.92x)</text>
+  <text x="136.0" y="314.5" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.9" font-weight="700" fill="#F8FAFC">Ear v1.3 FC22</text>
+  <rect x="144.0" y="304.0" width="246.4" height="15.0" rx="2.5" fill="url(#ogInt8)"/>
+  <rect x="390.4" y="304.0" width="34.1" height="15.0" rx="2" fill="url(#ogFp32)"/>
+  <rect x="424.4" y="304.0" width="6.6" height="15.0" rx="2" fill="#475569"/>
+  <text x="544.0" y="314.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#67E8F9">23.31 MB (3.57x)</text>
+  <text x="136.0" y="343.5" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.9" font-weight="700" fill="#F8FAFC">Read v2.1 Det</text>
+  <rect x="144.0" y="333.0" width="18.4" height="15.0" rx="2" fill="url(#ogFp32)"/>
+  <text x="544.0" y="343.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#67E8F9">1.51 MB (1.00x)</text>
+  <text x="136.0" y="372.5" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.9" font-weight="700" fill="#F8FAFC">Read v2.1 Rec</text>
+  <rect x="144.0" y="362.0" width="29.6" height="15.0" rx="2.5" fill="url(#ogInt8)"/>
+  <rect x="173.6" y="362.0" width="37.2" height="15.0" rx="2" fill="url(#ogFp32)"/>
+  <rect x="210.8" y="362.0" width="0.9" height="15.0" rx="2" fill="#475569"/>
+  <text x="544.0" y="372.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="700" fill="#67E8F9">5.50 MB (2.31x)</text>
+  <line x1="760.0" y1="180.0" x2="760.0" y2="389.0" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="760.0" y="402.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="500" fill="#64748B">0M</text>
+  <line x1="830.5" y1="180.0" x2="830.5" y2="389.0" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="830.5" y="402.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="500" fill="#64748B">25M</text>
+  <line x1="900.9" y1="180.0" x2="900.9" y2="389.0" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="900.9" y="402.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="500" fill="#64748B">50M</text>
+  <line x1="971.4" y1="180.0" x2="971.4" y2="389.0" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="971.4" y="402.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="500" fill="#64748B">75M</text>
+  <line x1="1041.8" y1="180.0" x2="1041.8" y2="389.0" stroke="#1E293B" stroke-width="0.8"/>
+  <text x="1041.8" y="402.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="500" fill="#64748B">100M</text>
+  <text x="752.0" y="198.5" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.8" font-weight="700" fill="#F8FAFC">Voice v2 Lite</text>
+  <rect x="760.0" y="187.0" width="54.5" height="8.0" rx="2" fill="#334155"/>
+  <rect x="760.0" y="196.5" width="24.9" height="8.0" rx="2" fill="url(#ogComp)"/>
+  <text x="1076.0" y="198.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#6EE7B7">2233 ops | 68 q</text>
+  <text x="752.0" y="227.5" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.8" font-weight="700" fill="#F8FAFC">Voice v2 Pro-A</text>
+  <rect x="760.0" y="216.0" width="62.6" height="8.0" rx="2" fill="#334155"/>
+  <rect x="760.0" y="225.5" width="26.7" height="8.0" rx="2" fill="url(#ogComp)"/>
+  <text x="1076.0" y="227.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#6EE7B7">2801 ops | 88 q</text>
+  <text x="752.0" y="256.5" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.8" font-weight="700" fill="#F8FAFC">Sense v2 Enc</text>
+  <rect x="760.0" y="245.0" width="219.6" height="8.0" rx="2" fill="#334155"/>
+  <rect x="760.0" y="254.5" width="59.7" height="8.0" rx="2" fill="url(#ogComp)"/>
+  <text x="1076.0" y="256.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#6EE7B7">4824 ops | 217 q</text>
+  <text x="752.0" y="285.5" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.8" font-weight="700" fill="#F8FAFC">Sense v2 Dec</text>
+  <rect x="760.0" y="274.0" width="298.0" height="8.0" rx="2" fill="#334155"/>
+  <rect x="760.0" y="283.5" width="76.0" height="8.0" rx="2" fill="url(#ogComp)"/>
+  <text x="1076.0" y="285.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#6EE7B7">2287 ops | 122 q</text>
+  <text x="752.0" y="314.5" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.8" font-weight="700" fill="#F8FAFC">Ear v1.3 FC22</text>
+  <rect x="760.0" y="303.0" width="234.5" height="8.0" rx="2" fill="#334155"/>
+  <rect x="760.0" y="312.5" width="65.7" height="8.0" rx="2" fill="url(#ogComp)"/>
+  <text x="1076.0" y="314.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#6EE7B7">2802 ops | 226 q</text>
+  <text x="752.0" y="343.5" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.8" font-weight="700" fill="#F8FAFC">Read v2.1 Det</text>
+  <rect x="760.0" y="332.0" width="4.3" height="8.0" rx="2" fill="#334155"/>
+  <rect x="760.0" y="341.5" width="4.3" height="8.0" rx="2" fill="url(#ogComp)"/>
+  <text x="1076.0" y="343.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#6EE7B7">105 ops | 0 q</text>
+  <text x="752.0" y="372.5" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.8" font-weight="700" fill="#F8FAFC">Read v2.1 Rec</text>
+  <rect x="760.0" y="361.0" width="35.8" height="8.0" rx="2" fill="#334155"/>
+  <rect x="760.0" y="370.5" width="15.5" height="8.0" rx="2" fill="url(#ogComp)"/>
+  <text x="1076.0" y="372.5" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#6EE7B7">413 ops | 26 q</text>
+  <rect x="20.0" y="432.0" width="1160.0" height="228.0" rx="12" fill="#111827" stroke="#334155" stroke-width="1"/>
+  <text x="38.0" y="458.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="10.8" font-weight="800" fill="#FBBF24">C. CROSS-RUNTIME EP UNIVERSALITY &amp; HEAVIEST TENSOR AUDIT (ALL 7 SHIPPED SHARDS)</text>
+  <text x="38.0" y="474.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.1" font-weight="500" fill="#94A3B8">Verified directly from protobuf op_type sets: 0 ConvInteger, 0 MatMulNBits, 0 SGM -&gt; 100% browser WASM + mobile + server portability</text>
+  <rect x="32.0" y="482.0" width="1136.0" height="18.0" rx="4" fill="#0F172A"/>
+  <text x="38.0" y="494.0" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE">SHARD</text>
+  <text x="170.0" y="494.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE">PARAMS</text>
+  <text x="240.0" y="494.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE">INT8 %</text>
+  <text x="352.0" y="494.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE">FP32-&gt;INT8</text>
+  <text x="374.0" y="494.0" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE">TOP WEIGHT TENSOR (KB)</text>
+  <text x="710.0" y="494.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE">WASM</text>
+  <text x="782.0" y="494.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE">WEBGPU</text>
+  <text x="860.0" y="494.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE">ANDROID</text>
+  <text x="952.0" y="494.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE">iOS/COREML</text>
+  <text x="1038.0" y="494.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE">CPU</text>
+  <text x="1134.0" y="494.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="800" fill="#22D3EE">BAD OPS</text>
+  <text x="38.0" y="514.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.4" font-weight="700" fill="#F8FAFC">Voice v2 Lite</text>
+  <text x="170.0" y="514.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="500" fill="#CBD5E1">3.99M</text>
+  <text x="240.0" y="514.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#67E8F9">87.7%</text>
+  <text x="352.0" y="514.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="500" fill="#6EE7B7">19.3-&gt;8.82M</text>
+  <text x="374.0" y="514.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="500" fill="#94A3B8">onnx::MatMul_2788 (491.5 KB FLOAT32)</text>
+  <text x="710.0" y="514.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="782.0" y="514.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="860.0" y="514.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="952.0" y="514.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="1038.0" y="514.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="1134.0" y="514.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">0 (OK)</text>
+  <rect x="32.0" y="522.5" width="1136.0" height="19.0" rx="3" fill="#0F172A" opacity="0.55"/>
+  <text x="38.0" y="535.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.4" font-weight="700" fill="#F8FAFC">Voice v2 Pro-A</text>
+  <text x="170.0" y="535.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="500" fill="#CBD5E1">4.67M</text>
+  <text x="240.0" y="535.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#67E8F9">90.8%</text>
+  <text x="352.0" y="535.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="500" fill="#6EE7B7">22.2-&gt;9.48M</text>
+  <text x="374.0" y="535.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="500" fill="#94A3B8">onnx::MatMul_3516 (491.5 KB FLOAT32)</text>
+  <text x="710.0" y="535.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="782.0" y="535.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="860.0" y="535.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="952.0" y="535.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="1038.0" y="535.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="1134.0" y="535.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">0 (OK)</text>
+  <text x="38.0" y="556.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.4" font-weight="700" fill="#F8FAFC">Sense v2 Enc</text>
+  <text x="170.0" y="556.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="500" fill="#CBD5E1">19.10M</text>
+  <text x="240.0" y="556.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#67E8F9">99.1%</text>
+  <text x="352.0" y="556.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="500" fill="#6EE7B7">77.9-&gt;21.18M</text>
+  <text x="374.0" y="556.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="500" fill="#94A3B8">onnx::MatMul_5488_quantized (786.4 KB UINT8)</text>
+  <text x="710.0" y="556.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="782.0" y="556.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="860.0" y="556.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="952.0" y="556.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="1038.0" y="556.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="1134.0" y="556.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">0 (OK)</text>
+  <rect x="32.0" y="564.5" width="1136.0" height="19.0" rx="3" fill="#0F172A" opacity="0.55"/>
+  <text x="38.0" y="577.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.4" font-weight="700" fill="#F8FAFC">Sense v2 Dec</text>
+  <text x="170.0" y="577.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="500" fill="#CBD5E1">26.33M</text>
+  <text x="240.0" y="577.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#67E8F9">99.8%</text>
+  <text x="352.0" y="577.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="500" fill="#6EE7B7">105.7-&gt;26.97M</text>
+  <text x="374.0" y="577.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="500" fill="#94A3B8">onnx::MatMul_2991_quantized (4194.3 KB UINT8)</text>
+  <text x="710.0" y="577.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="782.0" y="577.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="860.0" y="577.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="952.0" y="577.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="1038.0" y="577.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="1134.0" y="577.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">0 (OK)</text>
+  <text x="38.0" y="598.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.4" font-weight="700" fill="#F8FAFC">Ear v1.3 FC22</text>
+  <text x="170.0" y="598.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="500" fill="#CBD5E1">20.67M</text>
+  <text x="240.0" y="598.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#67E8F9">96.7%</text>
+  <text x="352.0" y="598.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="500" fill="#6EE7B7">83.2-&gt;23.31M</text>
+  <text x="374.0" y="598.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="500" fill="#94A3B8">onnx::MatMul_3380 (1049.6 KB FLOAT32)</text>
+  <text x="710.0" y="598.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="782.0" y="598.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="860.0" y="598.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="952.0" y="598.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="1038.0" y="598.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="1134.0" y="598.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">0 (OK)</text>
+  <rect x="32.0" y="606.5" width="1136.0" height="19.0" rx="3" fill="#0F172A" opacity="0.55"/>
+  <text x="38.0" y="619.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.4" font-weight="700" fill="#F8FAFC">Read v2.1 Det</text>
+  <text x="170.0" y="619.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="500" fill="#CBD5E1">0.37M</text>
+  <text x="240.0" y="619.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#67E8F9">0.0%</text>
+  <text x="352.0" y="619.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="500" fill="#6EE7B7">1.5-&gt;1.51M</text>
+  <text x="374.0" y="619.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="500" fill="#94A3B8">onnx::Conv_299 (409.6 KB FLOAT32)</text>
+  <text x="710.0" y="619.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="782.0" y="619.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="860.0" y="619.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="952.0" y="619.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="1038.0" y="619.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="1134.0" y="619.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">0 (OK)</text>
+  <text x="38.0" y="640.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.4" font-weight="700" fill="#F8FAFC">Read v2.1 Rec</text>
+  <text x="170.0" y="640.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="500" fill="#CBD5E1">3.16M</text>
+  <text x="240.0" y="640.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#67E8F9">76.1%</text>
+  <text x="352.0" y="640.0" text-anchor="end" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="500" fill="#6EE7B7">12.7-&gt;5.50M</text>
+  <text x="374.0" y="640.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" font-weight="500" fill="#94A3B8">onnx::Conv_486 (1474.6 KB FLOAT32)</text>
+  <text x="710.0" y="640.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="782.0" y="640.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="860.0" y="640.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="952.0" y="640.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="1038.0" y="640.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">PASS</text>
+  <text x="1134.0" y="640.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8" font-weight="800" fill="#34D399">0 (OK)</text>
+  <text x="600.0" y="672.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="500" fill="#64748B">Source: results/telemetry/onnx_graph_audit_v1.json (pure-Python protobuf wire inspection of 7 shipped ONNX shards, SHA-256 verified)</text>
 </svg>

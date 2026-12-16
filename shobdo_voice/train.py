@@ -34,26 +34,21 @@ class TrainingSystem(nn.Module):
         if self.use_v2_losses:
             self.nasal_loss = NasalBandLoss(sample_rate=config.sample_rate, fft=2048, hop=config.hop)
             self.flap_loss = FlapTransientLoss(sample_rate=config.sample_rate, fft=256, hop=64)
-            sym_map = SYMBOL_TO_ID_V2 if config.schema_version == 2 else SYMBOL_TO_ID
-            self.margin_loss = ArticulatoryMarginLoss(sym_map, margin=7.5)
-        else:
-            self.nasal_loss = self.flap_loss = self.margin_loss = None
+            self.margin_loss = ArticulatoryMarginLoss(SYMBOL_TO_ID_V2 if config.schema_version == 2 else SYMBOL_TO_ID, margin=7.5)
+        else: self.nasal_loss = self.flap_loss = self.margin_loss = None
 
     def objective(self, batch, teacher_probability, weights=WEIGHTS, random_phase=True):
         m, c = self.model, self.model.config
         hidden, tmask = m.encode(batch["tokens"], batch["weight"], batch["token_lengths"], batch["speakers"])
-        out, present = m.duration(hidden, tmask).float(), batch["durations"] > 0
-        pausable = tmask & ~m.phone_tokens[batch["tokens"]]
+        out, present, pausable = m.duration(hidden, tmask).float(), batch["durations"] > 0, tmask & ~m.phone_tokens[batch["tokens"]]
         frames, fmask, lengths = m.expand(hidden, batch["durations"], tmask, batch["speakers"])
         if not torch.equal(lengths, batch["frame_lengths"]): raise ValueError("durations do not sum to the acoustic frame count")
-        ph, pred = m.predict_prosody(frames, fmask)
-        pred, target, trusted = pred.float(), batch["prosody"], batch["pitch_trusted"]
+        ph, pred = m.predict_prosody(frames, fmask); pred, target, trusted = pred.float(), batch["prosody"], batch["pitch_trusted"]
         sung = fmask * target[..., 1] * trusted
         enough, p_std, r_std = (sung.sum(1) >= 10).float(), masked_std(pred[..., 0], sung), masked_std(target[..., 0], sung)
         teacher = torch.rand(len(lengths), device=lengths.device) < teacher_probability
         acoustic = m.decode(ph, torch.where(teacher[:, None, None], target, m.hard_prosody(pred.detach())).to(ph.dtype), fmask)
-        phase = 2 * math.pi * torch.rand(len(lengths), device=lengths.device) if random_phase else None
-        wave = m.vocoder(acoustic, m.frequency(target[..., 0]), lengths, phase=phase)
+        wave = m.vocoder(acoustic, m.frequency(target[..., 0]), lengths, phase=(2 * math.pi * torch.rand(len(lengths), device=lengths.device) if random_phase else None))
         stft, mel = self.spectral(wave, batch["wave"], lengths * c.hop)
         terms = {
             "duration": masked_mean((out[..., 0] - torch.log1p(batch["durations"].float())).square(), tmask & present),
@@ -67,13 +62,9 @@ class TrainingSystem(nn.Module):
         }
         loss = sum(weights[k] * v for k, v in terms.items())
         if self.use_v2_losses and self.nasal_loss is not None:
-            owner = m.frame_owner(batch["durations"], int(lengths.max()))
-            kind = m.sound_kind[batch["tokens"]].gather(1, owner)
-            n_l = self.nasal_loss(wave, batch["wave"], (kind == 6) & fmask)
-            f_l = self.flap_loss(wave, batch["wave"], (kind == 5) & fmask)
-            m_l = self.margin_loss(m.tokens.weight)
-            terms.update(nasal=n_l, flap=f_l, margin=m_l)
-            loss = loss + 0.6 * n_l + 0.6 * f_l + 0.04 * m_l
+            kind = m.sound_kind[batch["tokens"]].gather(1, m.frame_owner(batch["durations"], int(lengths.max())))
+            n_l, f_l, m_l = self.nasal_loss(wave, batch["wave"], (kind == 6) & fmask), self.flap_loss(wave, batch["wave"], (kind == 5) & fmask), self.margin_loss(m.tokens.weight)
+            terms.update(nasal=n_l, flap=f_l, margin=m_l); loss = loss + 0.6 * n_l + 0.6 * f_l + 0.04 * m_l
         with torch.no_grad():
             pdur = m.predict_durations(hidden, tmask, batch["tokens"]); pframes = pdur.sum(1)
             terms.update(
@@ -114,23 +105,17 @@ def optimize_step(system, critics, optimizer, critic_optimizer, batch, step, rec
         critics.requires_grad_(False)
         try:
             with torch.no_grad(): real_f = critics(real)
-            adv, match = generator_gan_loss(real_f, critics(fake))
-            gan = adv + recipe["feature_matching"] * match
+            adv, match = generator_gan_loss(real_f, critics(fake)); gan = adv + recipe["feature_matching"] * match
             rec_g = torch.autograd.grad(aux["reconstruction"], wave, retain_graph=True)[0].gather(1, index)
             gan_g = torch.autograd.grad(gan, wave, retain_graph=True)[0].gather(1, index)
             ramp = min(1.0, (step - recipe["gan_start"] + 1) / max(recipe["gan_ramp"], 1))
             scale = (recipe["gan_ratio"] * ramp * rec_g.norm() / gan_g.norm().clamp_min(1e-12)).clamp(max=recipe["gan_scale_max"]).detach()
-            loss = loss + scale * gan
-            metrics.update(discriminator=d_loss, adversarial=adv, feature_matching=match, gan_scale=scale)
+            loss = loss + scale * gan; metrics.update(discriminator=d_loss, adversarial=adv, feature_matching=match, gan_scale=scale)
             loss.backward()
-        finally:
-            critics.requires_grad_(True)
-    else:
-        loss.backward()
-    grad = nn.utils.clip_grad_norm_(system.parameters(), recipe["grad_clip"], error_if_nonfinite=True)
-    optimizer.step()
-    return {**{k: float(v.detach()) for k, v in metrics.items()}, "loss": float(loss.detach()), "grad_norm": float(grad),
-            "frames": int(batch["frame_lengths"].sum()), "utterances": len(batch["frame_lengths"])}
+        finally: critics.requires_grad_(True)
+    else: loss.backward()
+    grad = nn.utils.clip_grad_norm_(system.parameters(), recipe["grad_clip"], error_if_nonfinite=True); optimizer.step()
+    return {**{k: float(v.detach()) for k, v in metrics.items()}, "loss": float(loss.detach()), "grad_norm": float(grad), "frames": int(batch["frame_lengths"].sum()), "utterances": len(batch["frame_lengths"])}
 
 def atomic_save(value, path):
     path, tmp = Path(path), Path(path).with_suffix(Path(path).suffix + ".tmp")
@@ -138,19 +123,15 @@ def atomic_save(value, path):
 
 def export_model(model, path, step, annotation=None):
     sv = model.config.schema_version
-    atomic_save({"format_version": CHECKPOINT_FORMAT, "config": model.config.to_dict(), "step": step,
-                 "frontend": {**frontend_identity(sv), "fingerprint": frontend_fingerprint(sv)}, "annotation": annotation,
-                 "model": {k: v.detach().cpu() for k, v in model.state_dict().items()}}, path)
+    atomic_save({"format_version": CHECKPOINT_FORMAT, "config": model.config.to_dict(), "step": step, "frontend": {**frontend_identity(sv), "fingerprint": frontend_fingerprint(sv)}, "annotation": annotation, "model": {k: v.detach().cpu() for k, v in model.state_dict().items()}}, path)
 
 def load_compatible(module, state):
-    cur = module.state_dict()
-    report = {"grown": [], "new": [], "dropped": sorted(set(state) - set(cur))}
+    cur, report = module.state_dict(), {"grown": [], "new": [], "dropped": sorted(set(state) - set(cur))}
     for name, tensor in cur.items():
         if name not in state: report["new"].append(name)
         elif state[name].shape == tensor.shape: cur[name] = state[name]
         elif state[name].ndim == tensor.ndim and all(a <= b for a, b in zip(state[name].shape, tensor.shape)):
-            merged = tensor.clone(); merged[tuple(slice(0, s) for s in state[name].shape)] = state[name]
-            cur[name] = merged; report["grown"].append(name)
+            merged = tensor.clone(); merged[tuple(slice(0, s) for s in state[name].shape)] = state[name]; cur[name] = merged; report["grown"].append(name)
         else: raise ValueError(f"cannot branch: {name} changed shape from {tuple(state[name].shape)} to {tuple(tensor.shape)}")
     module.load_state_dict(cur)
     return report
@@ -180,12 +161,10 @@ def validate(system, dataset, indices, device, weights=WEIGHTS, batch_size=8):
     system.eval()
     order, totals, weight = sorted(indices, key=dataset.lengths.__getitem__), defaultdict(float), 0
     for start in range(0, len(order), batch_size):
-        batch = collate([dataset[i] for i in order[start:start + batch_size]], device)
-        sz = len(batch["frame_lengths"])
+        batch = collate([dataset[i] for i in order[start:start + batch_size]], device); sz = len(batch["frame_lengths"])
         for name, prob in (("teacher_forced", 1.0), ("predicted", 0.0)):
             _, m, _ = system.objective(batch, prob, weights, random_phase=False)
-            totals[f"validation_{name}_mel"] += float(m["mel"]) * sz
-            totals[f"validation_{name}_stft"] += float(m["stft"]) * sz
+            totals[f"validation_{name}_mel"] += float(m["mel"]) * sz; totals[f"validation_{name}_stft"] += float(m["stft"]) * sz
         for k in _VAL_KEYS: totals[f"validation_{k}"] += float(m[k]) * sz
         weight += sz
     system.train()
@@ -218,14 +197,9 @@ def main():
         (bool(a.resume and a.init_from), "--init-from starts a new run; --resume continues one"),
     ):
         if bad: p.error(msg)
-    if a.max_minutes and a.max_minutes > 0:
-        a.max_seconds = a.max_minutes * 60.0
+    if a.max_minutes and a.max_minutes > 0: a.max_seconds = a.max_minutes * 60.0
     sigterm_received = {"flag": False}
-
-    def _on_sigterm(_sig, _frame):
-        sigterm_received["flag"] = True
-
-    signal.signal(signal.SIGTERM, _on_sigterm)
+    signal.signal(signal.SIGTERM, lambda _s, _f: sigterm_received.__setitem__("flag", True))
     budget = {"deadline": float(json.loads(a.deadline_file.read_text())["deadline"]) - a.deadline_margin if a.deadline_file else math.inf, "checked": time.time()}
     def deadline():
         if a.deadline_file and time.time() - budget["checked"] > 30:
@@ -248,14 +222,10 @@ def main():
     if count > a.max_parameters: raise ValueError(f"inference parameter budget exceeded: {count:,} > {a.max_parameters:,}")
     optimizer = torch.optim.AdamW(system.parameters(), lr=a.learning_rate, betas=(0.8, 0.99), weight_decay=0.01)
     critic_opt = torch.optim.AdamW(critics.parameters(), lr=a.learning_rate, betas=(0.8, 0.99), weight_decay=0.0)
-    sampler = (
-        SpeakerBalancedBucketSampler([train.lengths[i] for i in pool], [c.speakers.index(train.rows[i]["speaker"]) for i in pool], a.batch_frames, a.max_batch, a.seed)
-        if a.speaker_balanced
-        else BucketSampler([train.lengths[i] for i in pool], a.batch_frames, a.max_batch, a.seed)
-    )
+    sampler = (SpeakerBalancedBucketSampler if a.speaker_balanced else BucketSampler)(
+        [train.lengths[i] for i in pool], *(([c.speakers.index(train.rows[i]["speaker"]) for i in pool],) if a.speaker_balanced else ()), a.batch_frames, a.max_batch, a.seed)
     fps = [train.fingerprint, validation.fingerprint]
-    recipe = {**{k: getattr(a, k) for k in _RECIPE_KEYS}, "voiced_vowel_targets": not a.recorded_voicing,
-              "weights": {**WEIGHTS, **{k: float(v) for k, v in a.weights.items()}}, "branched_from": None}
+    recipe = {**{k: getattr(a, k) for k in _RECIPE_KEYS}, "voiced_vowel_targets": not a.recorded_voicing, "weights": {**WEIGHTS, **{k: float(v) for k, v in a.weights.items()}}, "branched_from": None}
     step, is_cuda = 0, str(a.device).startswith("cuda")
 
     def compatible(st, what, same_data=True):
@@ -286,39 +256,31 @@ def main():
     a.output.mkdir(parents=True, exist_ok=True)
     (a.output / "config.json").write_text(json.dumps(c.to_dict(), indent=2) + "\n")
     (a.output / "recipe.json").write_text(json.dumps({**recipe, "annotation": train.annotation, "frontend": frontend_fingerprint(c.schema_version), "train_utterances": len(pool), "datasets": fps}, indent=2) + "\n")
-    print(json.dumps({"inference_parameters": count, "training_only_parameters": sum(x.numel() for x in system.mel_head.parameters()) + sum(x.numel() for x in critics.parameters()),
-                      "train_utterances": len(pool), "start_step": step, "branched": bool(a.init_from), "resumed": bool(a.resume)}), flush=True)
+    print(json.dumps({"inference_parameters": count, "training_only_parameters": sum(x.numel() for x in system.mel_head.parameters()) + sum(x.numel() for x in critics.parameters()), "train_utterances": len(pool), "start_step": step, "branched": bool(a.init_from), "resumed": bool(a.resume)}), flush=True)
     start, _ = time.monotonic(), system.train()
-    snapshot = lambda: {"format_version": CHECKPOINT_FORMAT, "config": c.to_dict(), "frontend": frontend_fingerprint(c.schema_version), "annotation": train.annotation,
-                        "step": step, "datasets": fps, "recipe": recipe, "system": system.state_dict(), "critics": critics.state_dict(),
-                        "optimizer": optimizer.state_dict(), "critic_optimizer": critic_opt.state_dict(), "sampler": sampler.state(),
-                        "torch_rng": torch.get_rng_state(), "cuda_rng": torch.cuda.get_rng_state_all() if is_cuda else None}
+    snapshot = lambda: {"format_version": CHECKPOINT_FORMAT, "config": c.to_dict(), "frontend": frontend_fingerprint(c.schema_version), "annotation": train.annotation, "step": step, "datasets": fps, "recipe": recipe, "system": system.state_dict(), "critics": critics.state_dict(), "optimizer": optimizer.state_dict(), "critic_optimizer": critic_opt.state_dict(), "sampler": sampler.state(), "torch_rng": torch.get_rng_state(), "cuda_rng": torch.cuda.get_rng_state_all() if is_cuda else None}
     if step == a.gan_start and not a.resume: atomic_save(snapshot(), a.output / f"step-{step:08d}.pt")
     win, wsteps, wstart = defaultdict(float), 0, time.monotonic()
     while step < a.steps:
         metrics = optimize_step(system, critics, optimizer, critic_opt, collate([train[pool[i]] for i in sampler.next()], a.device), step, recipe)
-        if not math.isfinite(metrics["loss"]):
-            raise RuntimeError(f"Non-finite loss at step {step}: {metrics['loss']}")
+        if not math.isfinite(metrics["loss"]): raise RuntimeError(f"Non-finite loss at step {step}: {metrics['loss']}")
         step += 1; wsteps += 1
         for k, v in metrics.items(): win[k] += v
         elapsed = time.monotonic() - start
         stop = elapsed >= a.max_seconds or step == a.steps or time.time() >= deadline() or sigterm_received["flag"] or (a.stop_file is not None and a.stop_file.exists())
-        retain = step == a.gan_start or step % a.keep_every == 0
-        save = step % a.save_every == 0 or stop or retain
+        retain = step == a.gan_start or step % a.keep_every == 0; save = step % a.save_every == 0 or stop or retain
         if step % a.log_every == 0 or save:
             if is_cuda: torch.cuda.synchronize()
             secs = max(time.monotonic() - wstart, 1e-9)
             rec = {k: (v if k in ("frames", "utterances") else v / wsteps) for k, v in win.items()}
-            rec.update(step=step, elapsed_seconds=elapsed, steps_per_second=wsteps / secs,
-                       audio_seconds_per_second=win["frames"] * c.hop / c.sample_rate / secs, learning_rate=optimizer.param_groups[0]["lr"])
+            rec.update(step=step, elapsed_seconds=elapsed, steps_per_second=wsteps / secs, audio_seconds_per_second=win["frames"] * c.hop / c.sample_rate / secs, learning_rate=optimizer.param_groups[0]["lr"])
             if save:
                 rec.update(validate(system, validation, val_idx, a.device, recipe["weights"]))
                 state = snapshot(); atomic_save(state, a.output / "last.pt")
                 export_model(system.model, a.output / "inference.pt", step, train.annotation)
                 if retain: atomic_save(state, a.output / f"step-{step:08d}.pt")
             with (a.output / "metrics.jsonl").open("a") as stream: stream.write(json.dumps(rec) + "\n")
-            print(json.dumps(rec), flush=True)
-            win, wsteps, wstart = defaultdict(float), 0, time.monotonic()
+            print(json.dumps(rec), flush=True); win, wsteps, wstart = defaultdict(float), 0, time.monotonic()
         if stop: break
 
 if __name__ == "__main__": main()

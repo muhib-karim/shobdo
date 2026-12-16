@@ -1,61 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" role="img" aria-label="Shobdo v2.0: Clean-Room Apache-2.0 10-Modality Bangla Edge-AI Foundation Hero Banner">
   <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#070B19"/>
-      <stop offset="52%" stop-color="#0F172A"/>
-      <stop offset="100%" stop-color="#132238"/>
-    </linearGradient>
-    <linearGradient id="frameGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#334155" stop-opacity="0.85"/>
-      <stop offset="50%" stop-color="#1E293B" stop-opacity="0.7"/>
-      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.35"/>
-    </linearGradient>
-    <pattern id="archGrid" width="40" height="40" patternUnits="userSpaceOnUse">
-      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1E2D47" stroke-width="0.75" opacity="0.48"/>
-      <circle cx="0" cy="0" r="1.1" fill="#334155" opacity="0.55"/>
-    </pattern>
-    <radialGradient id="orbCrimson" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#EF4444" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#EF4444" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="orbEmerald" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#10B981" stop-opacity="0.20"/>
-      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="orbAmber" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.18"/>
-      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="orbSapphire" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="matraGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#EF4444"/>
-      <stop offset="36%" stop-color="#F59E0B"/>
-      <stop offset="70%" stop-color="#10B981"/>
-      <stop offset="100%" stop-color="#3B82F6"/>
-    </linearGradient>
-    <linearGradient id="bnTitleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FB7185"/>
-      <stop offset="52%" stop-color="#EF4444"/>
-      <stop offset="100%" stop-color="#F59E0B"/>
-    </linearGradient>
-    <linearGradient id="waveFade" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.12"/>
-      <stop offset="35%" stop-color="#FFFFFF" stop-opacity="0.24"/>
-      <stop offset="72%" stop-color="#FFFFFF" stop-opacity="0.88"/>
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.35"/>
-    </linearGradient>
+    <linearGradient id="artBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#070B19"/><stop offset="52%" stop-color="#0F172A"/><stop offset="100%" stop-color="#132238"/></linearGradient>
+    <linearGradient id="artFrame" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#334155" stop-opacity="0.85"/><stop offset="50%" stop-color="#1E293B" stop-opacity="0.7"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0.35"/></linearGradient>
+    <pattern id="artGrid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1E2D47" stroke-width="0.65" opacity="0.46"/><circle cx="0" cy="0" r="1.0" fill="#334155" opacity="0.52"/></pattern>
+    <radialGradient id="artOrbA" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="artOrbB" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#A78BFA" stop-opacity="0.13"/><stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/></radialGradient>
+    <radialGradient id="orbCrimson" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#EF4444" stop-opacity="0.22"/><stop offset="100%" stop-color="#EF4444" stop-opacity="0"/></radialGradient>
+    <radialGradient id="orbEmerald" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#10B981" stop-opacity="0.2"/><stop offset="100%" stop-color="#10B981" stop-opacity="0"/></radialGradient>
+    <radialGradient id="orbAmber" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#F59E0B" stop-opacity="0.18"/><stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/></radialGradient>
+    <radialGradient id="orbSapphire" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#3B82F6" stop-opacity="0.22"/><stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/></radialGradient>
+    <linearGradient id="matraGrad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#EF4444"/><stop offset="36%" stop-color="#F59E0B"/><stop offset="70%" stop-color="#10B981"/><stop offset="100%" stop-color="#3B82F6"/></linearGradient>
+    <linearGradient id="bnTitleGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FB7185"/><stop offset="52%" stop-color="#EF4444"/><stop offset="100%" stop-color="#F59E0B"/></linearGradient>
+    <linearGradient id="waveFade" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.12"/><stop offset="35%" stop-color="#FFFFFF" stop-opacity="0.24"/><stop offset="72%" stop-color="#FFFFFF" stop-opacity="0.88"/><stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.35"/></linearGradient>
     <mask id="waveMask"><rect x="0" y="0" width="1200" height="240" fill="url(#waveFade)"/></mask>
   </defs>
-  <rect width="1200" height="380" rx="16" fill="url(#bgGrad)"/>
-  <rect width="1200" height="380" rx="16" fill="url(#archGrid)"/>
-  <rect x="1.0" y="1.0" width="1198" height="378" rx="15" fill="none" stroke="url(#frameGrad)" stroke-width="1.5"/>
+  <rect width="1200" height="380" rx="16" fill="url(#artBg)"/>
+  <rect width="1200" height="380" rx="16" fill="url(#artGrid)"/>
   <circle cx="170" cy="95" r="210" fill="url(#orbCrimson)"/>
   <circle cx="620" cy="310" r="230" fill="url(#orbEmerald)"/>
   <circle cx="960" cy="90" r="210" fill="url(#orbAmber)"/>
   <circle cx="1090" cy="280" r="210" fill="url(#orbSapphire)"/>
+  <rect x="1.0" y="1.0" width="1198" height="378" rx="15" fill="none" stroke="url(#artFrame)" stroke-width="1.5"/>
   <g mask="url(#waveMask)">
     <path d="M12.0,112.6 L18.5,114.7 L25.1,116.7 L31.6,118.7 L38.1,120.5 L44.7,122.1 L51.2,123.5 L57.7,124.8 L64.3,125.8 L70.8,126.5 L77.3,127.0 L83.9,127.2 L90.4,127.2 L96.9,126.9 L103.5,126.4 L110.0,125.8 L116.5,124.9 L123.1,124.0 L129.6,122.9 L136.1,121.8 L142.7,120.7 L149.2,119.6 L155.7,118.5 L162.3,117.5 L168.8,116.6 L175.3,115.8 L181.9,115.1 L188.4,114.6 L194.9,114.2 L201.5,113.9 L208.0,113.7 L214.5,113.5 L221.1,113.4 L227.6,113.3 L234.1,113.2 L240.7,113.1 L247.2,112.8 L253.7,112.4 L260.3,111.8 L266.8,111.1 L273.3,110.1 L279.9,108.9 L286.4,107.5 L292.9,105.9 L299.5,104.0 L306.0,101.9 L312.5,99.7 L319.1,97.3 L325.6,94.8 L332.1,92.2 L338.7,89.7 L345.2,87.2 L351.7,84.8 L358.3,82.6 L364.8,80.6 L371.3,78.9 L377.9,77.6 L384.4,76.6 L390.9,76.0 L397.5,75.9 L404.0,76.2 L410.5,76.9 L417.1,78.1 L423.6,79.7 L430.1,81.8 L436.7,84.1 L443.2,86.8 L449.7,89.7 L456.3,92.9 L462.8,96.2 L469.3,99.5 L475.9,102.9 L482.4,106.1 L488.9,109.3 L495.5,112.3 L502.0,115.1 L508.5,117.6 L515.1,119.8 L521.6,121.7 L528.1,123.3 L534.7,124.5 L541.2,125.4 L547.7,126.0 L554.3,126.3 L560.8,126.4 L567.3,126.2 L573.9,125.9 L580.4,125.4 L586.9,124.8 L593.5,124.3 L600.0,123.7 L606.5,123.1 L613.1,122.6 L619.6,122.3 L626.1,122.0 L632.7,121.9 L639.2,121.9 L645.7,122.1 L652.3,122.3 L658.8,122.7 L665.3,123.2 L671.9,123.6 L678.4,124.1 L684.9,124.6 L691.5,124.9 L698.0,125.2 L704.5,125.3 L711.1,125.2 L717.6,124.9 L724.1,124.3 L730.7,123.5 L737.2,122.4 L743.7,121.0 L750.3,119.4 L756.8,117.4 L763.3,115.3 L769.9,113.0 L776.4,110.5 L782.9,107.8 L789.5,105.1 L796.0,102.4 L802.5,99.7 L809.1,97.1 L815.6,94.7 L822.1,92.4 L828.7,90.3 L835.2,88.5 L841.7,87.0 L848.3,85.8 L854.8,85.0 L861.3,84.5 L867.9,84.3 L874.4,84.5 L880.9,85.0 L887.5,85.8 L894.0,86.8 L900.5,88.1 L907.1,89.6 L913.6,91.2 L920.1,92.9 L926.7,94.7 L933.2,96.5 L939.7,98.3 L946.3,100.1 L952.8,101.7 L959.3,103.3 L965.9,104.7 L972.4,105.9 L978.9,107.0 L985.5,108.0 L992.0,108.7 L998.5,109.4 L1005.1,109.8 L1011.6,110.2 L1018.1,110.4 L1024.7,110.6 L1031.2,110.7 L1037.7,110.7 L1044.3,110.8 L1050.8,110.8 L1057.3,110.9 L1063.9,111.0 L1070.4,111.1 L1076.9,111.3 L1083.5,111.6 L1090.0,111.9 L1096.5,112.3 L1103.1,112.7 L1109.6,113.2 L1116.1,113.7 L1122.7,114.3 L1129.2,114.8 L1135.7,115.3 L1142.3,115.8 L1148.8,116.3 L1155.3,116.6 L1161.9,117.0 L1168.4,117.2 L1174.9,117.3 L1181.5,117.3 L1188.0,117.2" fill="none" stroke="#EF4444" stroke-width="7.1" opacity="0.13" stroke-linecap="round"/>
     <path d="M12.0,112.6 L18.5,114.7 L25.1,116.7 L31.6,118.7 L38.1,120.5 L44.7,122.1 L51.2,123.5 L57.7,124.8 L64.3,125.8 L70.8,126.5 L77.3,127.0 L83.9,127.2 L90.4,127.2 L96.9,126.9 L103.5,126.4 L110.0,125.8 L116.5,124.9 L123.1,124.0 L129.6,122.9 L136.1,121.8 L142.7,120.7 L149.2,119.6 L155.7,118.5 L162.3,117.5 L168.8,116.6 L175.3,115.8 L181.9,115.1 L188.4,114.6 L194.9,114.2 L201.5,113.9 L208.0,113.7 L214.5,113.5 L221.1,113.4 L227.6,113.3 L234.1,113.2 L240.7,113.1 L247.2,112.8 L253.7,112.4 L260.3,111.8 L266.8,111.1 L273.3,110.1 L279.9,108.9 L286.4,107.5 L292.9,105.9 L299.5,104.0 L306.0,101.9 L312.5,99.7 L319.1,97.3 L325.6,94.8 L332.1,92.2 L338.7,89.7 L345.2,87.2 L351.7,84.8 L358.3,82.6 L364.8,80.6 L371.3,78.9 L377.9,77.6 L384.4,76.6 L390.9,76.0 L397.5,75.9 L404.0,76.2 L410.5,76.9 L417.1,78.1 L423.6,79.7 L430.1,81.8 L436.7,84.1 L443.2,86.8 L449.7,89.7 L456.3,92.9 L462.8,96.2 L469.3,99.5 L475.9,102.9 L482.4,106.1 L488.9,109.3 L495.5,112.3 L502.0,115.1 L508.5,117.6 L515.1,119.8 L521.6,121.7 L528.1,123.3 L534.7,124.5 L541.2,125.4 L547.7,126.0 L554.3,126.3 L560.8,126.4 L567.3,126.2 L573.9,125.9 L580.4,125.4 L586.9,124.8 L593.5,124.3 L600.0,123.7 L606.5,123.1 L613.1,122.6 L619.6,122.3 L626.1,122.0 L632.7,121.9 L639.2,121.9 L645.7,122.1 L652.3,122.3 L658.8,122.7 L665.3,123.2 L671.9,123.6 L678.4,124.1 L684.9,124.6 L691.5,124.9 L698.0,125.2 L704.5,125.3 L711.1,125.2 L717.6,124.9 L724.1,124.3 L730.7,123.5 L737.2,122.4 L743.7,121.0 L750.3,119.4 L756.8,117.4 L763.3,115.3 L769.9,113.0 L776.4,110.5 L782.9,107.8 L789.5,105.1 L796.0,102.4 L802.5,99.7 L809.1,97.1 L815.6,94.7 L822.1,92.4 L828.7,90.3 L835.2,88.5 L841.7,87.0 L848.3,85.8 L854.8,85.0 L861.3,84.5 L867.9,84.3 L874.4,84.5 L880.9,85.0 L887.5,85.8 L894.0,86.8 L900.5,88.1 L907.1,89.6 L913.6,91.2 L920.1,92.9 L926.7,94.7 L933.2,96.5 L939.7,98.3 L946.3,100.1 L952.8,101.7 L959.3,103.3 L965.9,104.7 L972.4,105.9 L978.9,107.0 L985.5,108.0 L992.0,108.7 L998.5,109.4 L1005.1,109.8 L1011.6,110.2 L1018.1,110.4 L1024.7,110.6 L1031.2,110.7 L1037.7,110.7 L1044.3,110.8 L1050.8,110.8 L1057.3,110.9 L1063.9,111.0 L1070.4,111.1 L1076.9,111.3 L1083.5,111.6 L1090.0,111.9 L1096.5,112.3 L1103.1,112.7 L1109.6,113.2 L1116.1,113.7 L1122.7,114.3 L1129.2,114.8 L1135.7,115.3 L1142.3,115.8 L1148.8,116.3 L1155.3,116.6 L1161.9,117.0 L1168.4,117.2 L1174.9,117.3 L1181.5,117.3 L1188.0,117.2" fill="none" stroke="#EF4444" stroke-width="2.1" opacity="0.88" stroke-linecap="round"/>
@@ -131,13 +96,13 @@
   <circle cx="994.0" cy="118.0" r="6.2" fill="#F8FAFC" stroke="#070B19" stroke-width="1.4"/>
   <text x="994.0" y="135.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.5" font-weight="700" letter-spacing="0.9" fill="#F8FAFC">PLATONIC</text>
   <rect x="846.0" y="18.0" width="92.0" height="22.0" rx="11" fill="#10B981" opacity="0.22"/>
-  <rect x="846.0" y="18.0" width="92.0" height="22.0" rx="11" fill="none" stroke="#10B981" stroke-width="1" opacity="0.80"/>
+  <rect x="846.0" y="18.0" width="92.0" height="22.0" rx="11" fill="none" stroke="#10B981" stroke-width="0.95" opacity="0.80"/>
   <text x="892.0" y="33.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" font-weight="700" fill="#34D399">APACHE-2.0</text>
   <rect x="946.0" y="18.0" width="108.0" height="22.0" rx="11" fill="#3B82F6" opacity="0.22"/>
-  <rect x="946.0" y="18.0" width="108.0" height="22.0" rx="11" fill="none" stroke="#3B82F6" stroke-width="1" opacity="0.80"/>
+  <rect x="946.0" y="18.0" width="108.0" height="22.0" rx="11" fill="none" stroke="#3B82F6" stroke-width="0.95" opacity="0.80"/>
   <text x="1000.0" y="33.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" font-weight="700" fill="#60A5FA">0 CONVINTEGER</text>
   <rect x="1062.0" y="18.0" width="94.0" height="22.0" rx="11" fill="#F59E0B" opacity="0.22"/>
-  <rect x="1062.0" y="18.0" width="94.0" height="22.0" rx="11" fill="none" stroke="#F59E0B" stroke-width="1" opacity="0.80"/>
+  <rect x="1062.0" y="18.0" width="94.0" height="22.0" rx="11" fill="none" stroke="#F59E0B" stroke-width="0.95" opacity="0.80"/>
   <text x="1109.0" y="33.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.5" font-weight="700" fill="#FBBF24">0 CLOUD</text>
   <text x="52.0" y="44.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" font-weight="700" letter-spacing="2.1" fill="#22D3EE">10-MODALITY BANGLA EDGE-AI FOUNDATION PLATFORM</text>
   <text x="52.0" y="134.0" font-family="'Noto Serif Bengali', 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Nirmala UI', Georgia, serif" font-size="80" font-weight="700" opacity="0.75" fill="#020617">শব্দ</text>
@@ -145,35 +110,35 @@
   <text x="264.0" y="127.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="54" font-weight="800" letter-spacing="-1.2" fill="#F8FAFC">SHOBDO</text>
   <rect x="554.0" y="92.0" width="68.0" height="27.0" rx="13.5" fill="#070B19" opacity="0.96"/>
   <rect x="554.0" y="92.0" width="68.0" height="27.0" rx="13.5" fill="#10B981" opacity="0.22"/>
-  <rect x="554.0" y="92.0" width="68.0" height="27.0" rx="13.5" fill="none" stroke="#34D399" stroke-width="1" opacity="0.80"/>
+  <rect x="554.0" y="92.0" width="68.0" height="27.0" rx="13.5" fill="none" stroke="#34D399" stroke-width="0.95" opacity="0.80"/>
   <text x="588.0" y="110.4" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="13" font-weight="800" fill="#34D399">v2.0</text>
   <text x="52.0" y="165.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13.8" font-weight="500" fill="#CBD5E1">Clean-Room Apache-2.0 10-Modality Bangla Edge-AI · Zero Server Calls · &lt;30 MB/Shard · 42 Charts</text>
   <rect x="52.0" y="180.0" width="710.0" height="6.0" rx="3" fill="url(#matraGrad)" opacity="0.18"/>
   <rect x="52.0" y="182.0" width="710.0" height="2.5" rx="1.25" fill="url(#matraGrad)" opacity="0.96"/>
   <rect x="44.0" y="198.0" width="176.0" height="21.0" rx="10.5" fill="#070B19" opacity="0.96"/>
   <rect x="44.0" y="198.0" width="176.0" height="21.0" rx="10.5" fill="#22D3EE" opacity="0.16"/>
-  <rect x="44.0" y="198.0" width="176.0" height="21.0" rx="10.5" fill="none" stroke="#22D3EE" stroke-width="1" opacity="0.80"/>
+  <rect x="44.0" y="198.0" width="176.0" height="21.0" rx="10.5" fill="none" stroke="#22D3EE" stroke-width="0.95" opacity="0.80"/>
   <text x="132.0" y="212.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" font-weight="700" fill="#22D3EE">PULSE 0.26 MB</text>
   <rect x="231.2" y="198.0" width="176.0" height="21.0" rx="10.5" fill="#070B19" opacity="0.96"/>
   <rect x="231.2" y="198.0" width="176.0" height="21.0" rx="10.5" fill="#10B981" opacity="0.16"/>
-  <rect x="231.2" y="198.0" width="176.0" height="21.0" rx="10.5" fill="none" stroke="#10B981" stroke-width="1" opacity="0.80"/>
+  <rect x="231.2" y="198.0" width="176.0" height="21.0" rx="10.5" fill="none" stroke="#10B981" stroke-width="0.95" opacity="0.80"/>
   <text x="319.2" y="212.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" font-weight="700" fill="#34D399">EMBED 10.81 MB</text>
   <rect x="418.4" y="198.0" width="176.0" height="21.0" rx="10.5" fill="#070B19" opacity="0.96"/>
   <rect x="418.4" y="198.0" width="176.0" height="21.0" rx="10.5" fill="#EF4444" opacity="0.16"/>
-  <rect x="418.4" y="198.0" width="176.0" height="21.0" rx="10.5" fill="none" stroke="#EF4444" stroke-width="1" opacity="0.80"/>
+  <rect x="418.4" y="198.0" width="176.0" height="21.0" rx="10.5" fill="none" stroke="#EF4444" stroke-width="0.95" opacity="0.80"/>
   <text x="506.4" y="212.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" font-weight="700" fill="#F87171">GUARD 6.21 MB</text>
   <rect x="605.6" y="198.0" width="176.0" height="21.0" rx="10.5" fill="#070B19" opacity="0.96"/>
   <rect x="605.6" y="198.0" width="176.0" height="21.0" rx="10.5" fill="#3B82F6" opacity="0.16"/>
-  <rect x="605.6" y="198.0" width="176.0" height="21.0" rx="10.5" fill="none" stroke="#3B82F6" stroke-width="1" opacity="0.80"/>
-  <text x="693.6" y="212.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" font-weight="700" fill="#60A5FA">CLEAR &lt;2.5 MB</text>
+  <rect x="605.6" y="198.0" width="176.0" height="21.0" rx="10.5" fill="none" stroke="#3B82F6" stroke-width="0.95" opacity="0.80"/>
+  <text x="693.6" y="212.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" font-weight="700" fill="#60A5FA">CLEAR 1.39 MB</text>
   <rect x="792.8" y="198.0" width="176.0" height="21.0" rx="10.5" fill="#070B19" opacity="0.96"/>
   <rect x="792.8" y="198.0" width="176.0" height="21.0" rx="10.5" fill="#F59E0B" opacity="0.16"/>
-  <rect x="792.8" y="198.0" width="176.0" height="21.0" rx="10.5" fill="none" stroke="#F59E0B" stroke-width="1" opacity="0.80"/>
-  <text x="880.8" y="212.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" font-weight="700" fill="#FBBF24">ECHO &lt;6.5 MB</text>
+  <rect x="792.8" y="198.0" width="176.0" height="21.0" rx="10.5" fill="none" stroke="#F59E0B" stroke-width="0.95" opacity="0.80"/>
+  <text x="880.8" y="212.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" font-weight="700" fill="#FBBF24">ECHO 2.70 MB</text>
   <rect x="980.0" y="198.0" width="176.0" height="21.0" rx="10.5" fill="#070B19" opacity="0.96"/>
   <rect x="980.0" y="198.0" width="176.0" height="21.0" rx="10.5" fill="#8B5CF6" opacity="0.16"/>
-  <rect x="980.0" y="198.0" width="176.0" height="21.0" rx="10.5" fill="none" stroke="#8B5CF6" stroke-width="1" opacity="0.80"/>
-  <text x="1068.0" y="212.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" font-weight="700" fill="#A78BFA">BRIDGE &lt;15 MB</text>
+  <rect x="980.0" y="198.0" width="176.0" height="21.0" rx="10.5" fill="none" stroke="#8B5CF6" stroke-width="0.95" opacity="0.80"/>
+  <text x="1068.0" y="212.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9.4" font-weight="700" fill="#A78BFA">BRIDGE 6.28 MB</text>
   <rect x="44.0" y="232.0" width="266.0" height="132.0" rx="12" fill="#0D1629" stroke="#23324D" stroke-width="1.1" opacity="0.92"/>
   <line x1="56.0" y1="233.0" x2="298.0" y2="233.0" stroke="#FFFFFF" stroke-width="0.8" opacity="0.10"/>
   <rect x="58.0" y="232.0" width="90.4" height="3.0" rx="1.5" fill="#EF4444" opacity="0.95"/>
@@ -182,7 +147,7 @@
   <circle cx="62.0" cy="256.0" r="4.0" fill="#F87171" stroke="#0D1629" stroke-width="1.4"/>
   <text x="74.0" y="260.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="12" font-weight="800" letter-spacing="0.6" fill="#F87171">VOICE v2.0</text>
   <rect x="224.0" y="245.0" width="74.0" height="21.0" rx="10.5" fill="#EF4444" opacity="0.22"/>
-  <rect x="224.0" y="245.0" width="74.0" height="21.0" rx="10.5" fill="none" stroke="#F87171" stroke-width="1" opacity="0.80"/>
+  <rect x="224.0" y="245.0" width="74.0" height="21.0" rx="10.5" fill="none" stroke="#F87171" stroke-width="0.95" opacity="0.80"/>
   <text x="261.0" y="259.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="700" fill="#F8FAFC">8.82 MB</text>
   <text x="60.0" y="304.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="27" font-weight="800" fill="#F8FAFC">5.00%</text>
   <text x="152.0" y="302.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#F87171">Pro PER</text>
@@ -197,7 +162,7 @@
   <circle cx="344.0" cy="256.0" r="4.0" fill="#34D399" stroke="#0D1629" stroke-width="1.4"/>
   <text x="356.0" y="260.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="12" font-weight="800" letter-spacing="0.6" fill="#34D399">SENSE v2.0</text>
   <rect x="506.0" y="245.0" width="74.0" height="21.0" rx="10.5" fill="#10B981" opacity="0.22"/>
-  <rect x="506.0" y="245.0" width="74.0" height="21.0" rx="10.5" fill="none" stroke="#34D399" stroke-width="1" opacity="0.80"/>
+  <rect x="506.0" y="245.0" width="74.0" height="21.0" rx="10.5" fill="none" stroke="#34D399" stroke-width="0.95" opacity="0.80"/>
   <text x="543.0" y="259.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="700" fill="#F8FAFC">48.15 MB</text>
   <text x="342.0" y="304.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="27" font-weight="800" fill="#F8FAFC">86.10%</text>
   <text x="450.4" y="302.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#34D399">Dialect ID</text>
@@ -212,7 +177,7 @@
   <circle cx="626.0" cy="256.0" r="4.0" fill="#FBBF24" stroke="#0D1629" stroke-width="1.4"/>
   <text x="638.0" y="260.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="12" font-weight="800" letter-spacing="0.6" fill="#FBBF24">EAR v1.4</text>
   <rect x="788.0" y="245.0" width="74.0" height="21.0" rx="10.5" fill="#F59E0B" opacity="0.22"/>
-  <rect x="788.0" y="245.0" width="74.0" height="21.0" rx="10.5" fill="none" stroke="#FBBF24" stroke-width="1" opacity="0.80"/>
+  <rect x="788.0" y="245.0" width="74.0" height="21.0" rx="10.5" fill="none" stroke="#FBBF24" stroke-width="0.95" opacity="0.80"/>
   <text x="825.0" y="259.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="700" fill="#F8FAFC">23.31 MB</text>
   <text x="624.0" y="304.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="27" font-weight="800" fill="#F8FAFC">7.76%</text>
   <text x="716.0" y="302.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#FBBF24">Indic CER</text>
@@ -227,7 +192,7 @@
   <circle cx="908.0" cy="256.0" r="4.0" fill="#60A5FA" stroke="#0D1629" stroke-width="1.4"/>
   <text x="920.0" y="260.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="12" font-weight="800" letter-spacing="0.6" fill="#60A5FA">READ v2.3</text>
   <rect x="1070.0" y="245.0" width="74.0" height="21.0" rx="10.5" fill="#3B82F6" opacity="0.22"/>
-  <rect x="1070.0" y="245.0" width="74.0" height="21.0" rx="10.5" fill="none" stroke="#60A5FA" stroke-width="1" opacity="0.80"/>
+  <rect x="1070.0" y="245.0" width="74.0" height="21.0" rx="10.5" fill="none" stroke="#60A5FA" stroke-width="0.95" opacity="0.80"/>
   <text x="1107.0" y="259.3" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="700" fill="#F8FAFC">7.01 MB</text>
   <text x="906.0" y="304.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="27" font-weight="800" fill="#F8FAFC">1.81%</text>
   <text x="998.0" y="302.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#60A5FA">Print CER</text>

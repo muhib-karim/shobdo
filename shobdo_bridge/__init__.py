@@ -1,4 +1,4 @@
-"""Modality #10 — Shobdo Bridge v1.0: Tri-Modal Audio + Document/Scene Vision + Text Platonic Space.
+"""Modality #10: Shobdo Bridge v1.0 - Tri-Modal Audio + Document/Scene Vision + Text Platonic Space.
 
 License: Apache-2.0
 Combined 3-tower Selective-INT8 budget: `<15.0 MB` (`audio <4.5 MB`, `vision <5.0 MB`, `text <5.0 MB`),

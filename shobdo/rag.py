@@ -134,6 +134,9 @@ class ShobdoRAGIndex:
         self._postings: dict[str, list[int]] = {}
         self._total_len: int = 0
         self._next_auto_id: int = 0
+        self._vec_cache_len: int = -1
+        self._vec_cache_np: Any = None
+        self._bin_cache_np: Any = None
 
     def count(self) -> int:
         """Return number of indexed documents."""
@@ -142,7 +145,34 @@ class ShobdoRAGIndex:
     def __len__(self) -> int:
         return len(self._docs)
 
+    def _invalidate_vector_caches(self) -> None:
+        self._vec_cache_len = -1
+        self._vec_cache_np = None
+        self._bin_cache_np = None
+
+    def _ensure_vector_caches(self) -> tuple[Any, Any] | None:
+        n_docs = len(self._docs)
+        if self._vec_cache_len == n_docs and self._vec_cache_np is not None:
+            return self._vec_cache_np, self._bin_cache_np
+        try:
+            import numpy as np
+        except ImportError:
+            return None
+        if n_docs == 0:
+            dim = self.embedder.config.d_model
+            self._vec_cache_np = np.empty((0, dim), dtype=np.float32)
+            self._bin_cache_np = np.empty((0, (dim + 7) // 8), dtype=np.uint8)
+        else:
+            self._vec_cache_np = np.asarray([d.embedding for d in self._docs], dtype=np.float32)
+            self._bin_cache_np = np.asarray(
+                [np.frombuffer(d.binary_embedding, dtype=np.uint8) for d in self._docs],
+                dtype=np.uint8,
+            )
+        self._vec_cache_len = n_docs
+        return self._vec_cache_np, self._bin_cache_np
+
     def _rebuild_lexical_index(self) -> None:
+        self._invalidate_vector_caches()
         self._id_to_idx = {}
         self._df = Counter()
         self._postings = {}
@@ -244,6 +274,8 @@ class ShobdoRAGIndex:
 
         if replaced:
             self._rebuild_lexical_index()
+        else:
+            self._invalidate_vector_caches()
         return added_ids
 
     def _bm25_scores(self, query: str) -> dict[int, float]:
@@ -321,26 +353,53 @@ class ShobdoRAGIndex:
         # Optional 1-bit binary Hamming shortlist across all docs
         bin_scores: dict[int, float] = {}
         candidate_indices: list[int]
-        if eff_mode == "binary" or eff_shortlist:
-            for idx, doc in enumerate(self._docs):
-                bin_scores[idx] = hamming_similarity(
-                    q_bits, doc.binary_embedding[:n_bytes], n_bits=eff_dim
-                )
-        if eff_shortlist and eff_mode in ("hybrid", "rrf", "dense", "vector") and n_docs > eff_k:
-            sl_limit = max(eff_k, int(shortlist_k or eff_k * self.binary_shortlist_multiplier))
-            candidate_indices = sorted(
-                range(n_docs),
-                key=lambda i: (-bin_scores[i], i),
-            )[:sl_limit]
-        else:
-            candidate_indices = list(range(n_docs))
+        caches = self._ensure_vector_caches()
+        if caches is not None:
+            import numpy as np
+            from shobdo._core import cosine_topk_fast, hamming_topk_fast
 
-        dense_scores: dict[int, float] = {}
-        if eff_mode in ("hybrid", "rrf", "dense", "vector"):
-            for idx in candidate_indices:
-                doc = self._docs[idx]
-                d_vec = truncate_and_normalize(doc.embedding, eff_dim)
-                dense_scores[idx] = cosine_similarity(q_dim, d_vec)
+            dense_mat, bin_mat = caches
+            sims = None
+            if eff_mode == "binary" or eff_shortlist:
+                sims = hamming_topk_fast(q_bits, bin_mat[:, :n_bytes], n_bits=eff_dim)
+            if eff_shortlist and eff_mode in ("hybrid", "rrf", "dense", "vector") and n_docs > eff_k and sims is not None:
+                sl_limit = max(eff_k, int(shortlist_k or eff_k * self.binary_shortlist_multiplier))
+                order = np.argsort(-sims, kind="stable")[:sl_limit]
+                candidate_indices = [int(i) for i in order.tolist()]
+                for idx in candidate_indices:
+                    bin_scores[idx] = float(sims[idx])
+            else:
+                if sims is not None:
+                    bin_scores = dict(enumerate(sims.tolist()))
+                candidate_indices = list(range(n_docs))
+
+            dense_scores: dict[int, float] = {}
+            if eff_mode in ("hybrid", "rrf", "dense", "vector") and candidate_indices:
+                sub_mat = dense_mat if len(candidate_indices) == n_docs else dense_mat[candidate_indices]
+                cos_arr = cosine_topk_fast(q_dim, sub_mat, dim=eff_dim)
+                if cos_arr is not None:
+                    dense_scores = dict(zip(candidate_indices, cos_arr.tolist()))
+        else:
+            if eff_mode == "binary" or eff_shortlist:
+                for idx, doc in enumerate(self._docs):
+                    bin_scores[idx] = hamming_similarity(
+                        q_bits, doc.binary_embedding[:n_bytes], n_bits=eff_dim
+                    )
+            if eff_shortlist and eff_mode in ("hybrid", "rrf", "dense", "vector") and n_docs > eff_k:
+                sl_limit = max(eff_k, int(shortlist_k or eff_k * self.binary_shortlist_multiplier))
+                candidate_indices = sorted(
+                    range(n_docs),
+                    key=lambda i: (-bin_scores[i], i),
+                )[:sl_limit]
+            else:
+                candidate_indices = list(range(n_docs))
+
+            dense_scores = {}
+            if eff_mode in ("hybrid", "rrf", "dense", "vector"):
+                for idx in candidate_indices:
+                    doc = self._docs[idx]
+                    d_vec = truncate_and_normalize(doc.embedding, eff_dim)
+                    dense_scores[idx] = cosine_similarity(q_dim, d_vec)
 
         final_scores: dict[int, float] = {}
         if eff_mode in ("bm25", "lexical"):

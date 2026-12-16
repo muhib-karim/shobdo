@@ -67,15 +67,19 @@ class BridgeONNX:
             ) if cfg_meta else BridgeConfig()
 
         if not self.fallback_mode and self.models_dir is not None:
-            import numpy as np
-            import onnxruntime as ort
+            try:
+                import numpy as np
+                from shobdo._core import create_ort_session
 
-            self._np = np
-            opts = ort.SessionOptions()
-            opts.intra_op_num_threads = self.threads
-            opts.inter_op_num_threads = 1
-            for t_name, fn in expected.items():
-                self.sessions[t_name] = ort.InferenceSession(str(self.models_dir / fn), opts, providers=["CPUExecutionProvider"])
+                self._np = np
+                for t_name, fn in expected.items():
+                    self.sessions[t_name] = create_ort_session(self.models_dir / fn, self.threads)
+            except ImportError:
+                if fallback_mode is False:
+                    raise
+                self.fallback_mode = True
+                self.sessions.clear()
+                self._np = None
 
     def _fallback_vec(self, payload_key: str, dim: int) -> list[float]:
         d_full = self.config.embed_dim
@@ -128,21 +132,39 @@ class BridgeONNX:
         if not clips:
             return []
         sr = int(sample_rate or self.config.sample_rate)
+        from shobdo._core import fast_log_mel_40_centered, fast_resample_fir
+
         res: list[list[float]] = []
         for wav in clips:
             raw = [float(x) if math.isfinite(float(x)) else 0.0 for x in wav]
             if sr != self.config.sample_rate:
-                raw = resample_fir(raw, sr, self.config.sample_rate)
-            mel80, _ = extract_log_mel(raw)
-            if self.fallback_mode or not mel80:
+                fast_r = fast_resample_fir(raw, sr, self.config.sample_rate)
+                raw = fast_r if fast_r is not None else resample_fir(raw, sr, self.config.sample_rate)
+            if self.fallback_mode:
+                mel80, _ = extract_log_mel(raw)
+                if not mel80:
+                    res.append(self._fallback_vec(f"audio_len:{len(raw) // 1600}", d))
+                    continue
                 res.append(self._fallback_vec(f"audio_len:{len(raw) // 1600}", d))
                 continue
-            m40 = [[0.5 * (row[2 * i] + row[2 * i + 1]) for i in range(self.config.n_mels)] for row in mel80]
-            t_len = len(m40)
-            means = [sum(m40[t][b] for t in range(t_len)) / float(t_len) for b in range(self.config.n_mels)]
-            centered = [[m40[t][b] - means[b] for b in range(self.config.n_mels)] for t in range(t_len)]
             np = self._np
-            out = self.sessions["audio"].run(None, {"log_mel": np.asarray([centered], dtype=np.float32)})[0][0]
+            m40_np = fast_log_mel_40_centered(raw) if self.config.n_mels == 40 else None
+            if m40_np is not None:
+                if m40_np.shape[0] == 0:
+                    res.append(self._fallback_vec(f"audio_len:{len(raw) // 1600}", d))
+                    continue
+                inp = m40_np[None, :, :]
+            else:
+                mel80, _ = extract_log_mel(raw)
+                if not mel80:
+                    res.append(self._fallback_vec(f"audio_len:{len(raw) // 1600}", d))
+                    continue
+                m40 = [[0.5 * (row[2 * i] + row[2 * i + 1]) for i in range(self.config.n_mels)] for row in mel80]
+                t_len = len(m40)
+                means = [sum(m40[t][b] for t in range(t_len)) / float(t_len) for b in range(self.config.n_mels)]
+                centered = [[m40[t][b] - means[b] for b in range(self.config.n_mels)] for t in range(t_len)]
+                inp = np.asarray([centered], dtype=np.float32)
+            out = self.sessions["audio"].run(None, {"log_mel": inp})[0][0]
             res.append(l2_normalize_py(out.tolist(), dim=d))
         return res
 
@@ -183,12 +205,23 @@ class BridgeONNX:
         *,
         top_k: int = 5,
     ) -> list[dict[str, Any]]:
+        k = max(1, int(top_k))
+        if corpus_vecs:
+            try:
+                from shobdo._core import cosine_topk_fast
+
+                res = cosine_topk_fast(query_vec, corpus_vecs, top_k=k)
+                if res is not None:
+                    idxs, scs = res
+                    return [{"index": int(i), "score": round(float(s), 6)} for i, s in zip(idxs.tolist(), scs.tolist())]
+            except Exception:
+                pass
         scored = [
             {"index": i, "score": round(cosine_similarity_py(query_vec, cv), 6)}
             for i, cv in enumerate(corpus_vecs)
         ]
         scored.sort(key=lambda r: r["score"], reverse=True)
-        return scored[: max(1, int(top_k))]
+        return scored[:k]
 
     @staticmethod
     def binarize(vec: Sequence[float]) -> bytes:

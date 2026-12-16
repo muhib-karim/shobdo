@@ -1,728 +1,171 @@
-"""Comprehensive unittest suite for Shobdo MCP Server (`shobdo.mcp_server`) and Batch Engine (`shobdo.batch`)."""
-
+"""Unittest suite for Shobdo MCP Server (`shobdo.mcp_server`) and Batch Engine (`shobdo.batch`)."""
 from __future__ import annotations
 
-import ast
 import io
 import json
 import os
 from pathlib import Path
-import struct
 import subprocess
 import sys
 import tempfile
 import unittest
-import wave
 
 from shobdo.batch import BATCH_MODES, build_input_manifest, run_batch_job
-from shobdo.mcp_server import (
-    ERR_INVALID_PARAMS,
-    ERR_INVALID_REQUEST,
-    ERR_METHOD_NOT_FOUND,
-    ERR_PARSE,
-    SENSE_MODES,
-    EngineRegistry,
-    ShobdoMCPServer,
-    strict_json_dumps,
-)
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
+from shobdo.mcp_server import ERR_INVALID_PARAMS, ERR_INVALID_REQUEST, ERR_METHOD_NOT_FOUND, ERR_PARSE, SENSE_MODES, EngineRegistry, ShobdoMCPServer, strict_json_dumps
+from tests._helpers import EM_DASH, REPO_ROOT, MockSense as _MockSense, assert_pure_stdlib, write_png as _write_tiny_png, write_wav as _write_tiny_wav
 
 
-def _write_tiny_wav(path: Path, *, sample_rate: int = 16000, n_frames: int = 800) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    pcm = struct.pack(f"<{n_frames}h", *([0] * n_frames))
-    with wave.open(str(path), "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(sample_rate)
-        wf.writeframes(pcm)
-    return path
+def _mk_mocks():
+    class _V:
+        calls: list[dict] = []
+        def speak_to_wav(self, text, output_path, voice="female", speed=1.0, pitch_shift=0.0, pitch_range=1.0, ssml=None):
+            self.calls.append({"text": text, "output_path": str(output_path), "voice": voice, "speed": speed, "pitch_shift": pitch_shift, "pitch_range": pitch_range, "ssml": ssml})
+            return _write_tiny_wav(Path(output_path), sample_rate=24000, n_frames=2400)
+    class _E:
+        calls: list[dict] = []
+        def transcribe_with_details(self, audio_path, sample_rate=16000, beam_size=8, nbest_lm=None, lm_path=None, lm_weight=None, word_bonus=None):
+            ls = str(lm_path) if lm_path is not None else None
+            self.calls.append({"audio_path": str(audio_path), "sample_rate": sample_rate, "beam_size": beam_size, "nbest_lm": nbest_lm, "lm_path": ls, "lm_weight": lm_weight, "word_bonus": word_bonus})
+            return {"text": "আমি বাংলায় গান গাই", "beam_size": beam_size, "lm_rescored": bool(nbest_lm), "lm_type": "kn3" if nbest_lm else "none",
+                    "lm_weight": 0.45 if lm_weight is None else lm_weight, "word_bonus": 0.25 if word_bonus is None else word_bonus, "lm_path": ls,
+                    "nbest": [{"text": "আমি বাংলায় গান গাই", "score": -1.25}, {"text": "আমি বাংলাই গান গাই", "score": -2.10}]}
+    class _R:
+        calls: list[dict] = []
+        def read_image(self, image_path, sense=None, conf_threshold=0.92):
+            self.calls.append({"image_path": str(image_path), "has_sense": sense is not None, "conf_threshold": conf_threshold})
+            return [{"text": sense.run("বাংলাদেশ সুন্দর", mode="<fix>") if sense is not None else "বাংলাদেশ সুন্দর", "conf": 0.965, "box": [4, 2, 180, 34]}, {"text": "শব্দ এআই", "conf": 0.981, "box": [4, 40, 120, 70]}]
+    return _MockSense(), _V(), _E(), _R()
 
 
-def _write_tiny_png(path: Path) -> Path:
-    """Write a minimal valid 1x1 RGB PNG byte sequence using pure stdlib."""
-    import zlib
-
-    path.parent.mkdir(parents=True, exist_ok=True)
-
-    def _chunk(tag: bytes, data: bytes) -> bytes:
-        crc = zlib.crc32(tag + data) & 0xFFFFFFFF
-        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", crc)
-
-    sig = b"\x89PNG\r\n\x1a\n"
-    ihdr = _chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
-    idat = _chunk(b"IDAT", zlib.compress(b"\x00\xff\xff\xff"))
-    iend = _chunk(b"IEND", b"")
-    path.write_bytes(sig + ihdr + idat + iend)
-    return path
+def _rpc(srv: ShobdoMCPServer, rid: int | str, method: str, params: dict | None = None) -> dict:
+    msg = {"jsonrpc": "2.0", "id": rid, "method": method, **({"params": params} if params is not None else {})}
+    resp = srv.handle_message(msg)
+    assert resp is not None
+    return resp
 
 
-class _MockSense:
-    meta = {"encoder_file": "shobdo-sense-encoder-int8.onnx", "config": {"enc_loops": 4}}
-
-    def __init__(self) -> None:
-        self.calls: list[dict] = []
-        self.last_telemetry: dict | None = None
-
-    def run_with_details(
-        self,
-        text: str,
-        mode: str = "<bn>",
-        max_new_tokens: int = 128,
-        beam_size: int = 1,
-        mix_bias: float = 1.5,
-        length_penalty: float = 1.0,
-        act_early_exit: bool | None = None,
-        exit_loop: int | None = None,
-    ) -> dict:
-        self.calls.append(
-            {
-                "text": text,
-                "mode": mode,
-                "max_new_tokens": max_new_tokens,
-                "beam_size": beam_size,
-                "act_early_exit": act_early_exit,
-                "exit_loop": exit_loop,
-            }
-        )
-        out = f"[{mode}] বাংলা:{text}"
-        rec_loop = 2 if mode in ("<g2p>", "<roman>") else 4
-        tel = {
-            "text": out,
-            "mode": mode,
-            "enc_loops": 4,
-            "recommended_exit_loop": rec_loop,
-            "estimated_flops_saved_pct": round((4 - rec_loop) / 4.0 * 100.0, 1),
-            "act_exit_loop": exit_loop or rec_loop,
-            "act_sliced_used": rec_loop < 4,
-            "act_realized_flops_saved_pct": round((4 - rec_loop) / 4.0 * 100.0, 1) if rec_loop < 4 else 0.0,
-            "act_encoder_file": f"shobdo-sense-encoder-loop{rec_loop}-int8.onnx" if rec_loop < 4 else "shobdo-sense-encoder-int8.onnx",
-            "encode_ms": 4.2,
-            "decode_ms": 6.8,
-        }
-        self.last_telemetry = tel
-        return tel
-
-    def run(self, text: str, mode: str = "<bn>", **kwargs) -> str:
-        return self.run_with_details(text, mode=mode, **kwargs)["text"]
-
-
-class _MockVoice:
-    def __init__(self) -> None:
-        self.calls: list[dict] = []
-
-    def speak_to_wav(
-        self,
-        text: str,
-        output_path: Path,
-        voice: str = "female",
-        speed: float = 1.0,
-        pitch_shift: float = 0.0,
-        pitch_range: float = 1.0,
-        ssml: bool | None = None,
-    ) -> Path:
-        self.calls.append(
-            {
-                "text": text,
-                "output_path": str(output_path),
-                "voice": voice,
-                "speed": speed,
-                "pitch_shift": pitch_shift,
-                "pitch_range": pitch_range,
-                "ssml": ssml,
-            }
-        )
-        return _write_tiny_wav(Path(output_path), sample_rate=24000, n_frames=2400)
-
-
-class _MockEar:
-    def __init__(self) -> None:
-        self.calls: list[dict] = []
-
-    def transcribe_with_details(
-        self,
-        audio_path: Path,
-        sample_rate: int = 16000,
-        beam_size: int = 8,
-        nbest_lm: bool | None = None,
-        lm_path: Path | None = None,
-        lm_weight: float | None = None,
-        word_bonus: float | None = None,
-    ) -> dict:
-        self.calls.append(
-            {
-                "audio_path": str(audio_path),
-                "sample_rate": sample_rate,
-                "beam_size": beam_size,
-                "nbest_lm": nbest_lm,
-                "lm_path": str(lm_path) if lm_path is not None else None,
-                "lm_weight": lm_weight,
-                "word_bonus": word_bonus,
-            }
-        )
-        return {
-            "text": "আমি বাংলায় গান গাই",
-            "beam_size": beam_size,
-            "lm_rescored": bool(nbest_lm),
-            "lm_type": "kn3" if nbest_lm else "none",
-            "lm_weight": 0.45 if lm_weight is None else lm_weight,
-            "word_bonus": 0.25 if word_bonus is None else word_bonus,
-            "lm_path": str(lm_path) if lm_path is not None else None,
-            "nbest": [
-                {"text": "আমি বাংলায় গান গাই", "score": -1.25},
-                {"text": "আমি বাংলাই গান গাই", "score": -2.10},
-            ],
-        }
-
-
-class _MockRead:
-    def __init__(self) -> None:
-        self.calls: list[dict] = []
-
-    def read_image(self, image_path: Path, sense=None, conf_threshold: float = 0.92) -> list[dict]:
-        self.calls.append(
-            {
-                "image_path": str(image_path),
-                "has_sense": sense is not None,
-                "conf_threshold": conf_threshold,
-            }
-        )
-        line_text = "বাংলাদেশ সুন্দর"
-        if sense is not None:
-            line_text = sense.run(line_text, mode="<fix>")
-        return [
-            {"text": line_text, "conf": 0.965, "box": [4, 2, 180, 34]},
-            {"text": "শব্দ এআই", "conf": 0.981, "box": [4, 40, 120, 70]},
-        ]
+def _tool_ok(srv: ShobdoMCPServer, rid: int | str, name: str, arguments: dict) -> dict:
+    resp = _rpc(srv, rid, "tools/call", {"name": name, "arguments": arguments})
+    assert not resp["result"]["isError"], resp
+    return json.loads(resp["result"]["content"][0]["text"])
 
 
 class TestMCPProtocolAndZeroDepTools(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
-        self.tmp_root = Path(self._tmp.name)
-        self.allowed_root = self.tmp_root / "workspace"
-        self.output_dir = self.tmp_root / "mcp_out"
-        self.models_dir = self.tmp_root / "models"
-        self.allowed_root.mkdir(parents=True, exist_ok=True)
-        self.output_dir.mkdir(parents=True, exist_ok=True)
-        self.models_dir.mkdir(parents=True, exist_ok=True)
+        r = Path(self._tmp.name)
+        self.allowed_root, self.output_dir, self.models_dir = r / "workspace", r / "mcp_out", r / "models"
+        for d in (self.allowed_root, self.output_dir, self.models_dir):
+            d.mkdir(parents=True, exist_ok=True)
+        self.server = ShobdoMCPServer(models_dir=self.models_dir, output_dir=self.output_dir, allowed_root=self.allowed_root, auto_load=False)
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
     def test_protocol_handshake_ping_tools_and_resources(self) -> None:
-        server = ShobdoMCPServer(
-            models_dir=self.models_dir,
-            output_dir=self.output_dir,
-            allowed_root=self.allowed_root,
-            auto_load=False,
-        )
-
-        # Initialize with 2024-11-05
-        init_resp = server.handle_message(
-            {
-                "jsonrpc": "2.0",
-                "id": 1,
-                "method": "initialize",
-                "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}},
-            }
-        )
-        assert init_resp is not None
-        self.assertEqual(init_resp["result"]["protocolVersion"], "2024-11-05")
-        self.assertEqual(init_resp["result"]["serverInfo"]["name"], "shobdo-mcp")
-        self.assertIn("tools", init_resp["result"]["capabilities"])
-        self.assertIn("resources", init_resp["result"]["capabilities"])
-
-        # Initialize with 2025-03-26
-        init_resp2 = server.handle_message(
-            {
-                "jsonrpc": "2.0",
-                "id": "init-2",
-                "method": "initialize",
-                "params": {"protocolVersion": "2025-03-26"},
-            }
-        )
-        assert init_resp2 is not None
-        self.assertEqual(init_resp2["result"]["protocolVersion"], "2025-03-26")
-
-        # Notification emits no response
-        self.assertIsNone(server.handle_message({"jsonrpc": "2.0", "method": "notifications/initialized"}))
-
-        # Ping
-        ping_resp = server.handle_message({"jsonrpc": "2.0", "id": 2, "method": "ping"})
-        assert ping_resp is not None
-        self.assertEqual(ping_resp["result"], {})
-
-        # tools/list returns all 13 strictly typed schemas
-        tools_resp = server.handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
-        assert tools_resp is not None
-        tools = tools_resp["result"]["tools"]
-        names = [t["name"] for t in tools]
-        self.assertEqual(
-            names,
-            [
-                "shobdo_phonemize",
-                "shobdo_normalize",
-                "shobdo_sense",
-                "shobdo_speak_wav",
-                "shobdo_transcribe_wav",
-                "shobdo_read_image",
-                "shobdo_models_info",
-                "shobdo_doctor",
-                "shobdo_enhance_wav",
-                "shobdo_diarize_wav",
-                "shobdo_verify_speaker",
-                "shobdo_bridge_embed",
-                "shobdo_bridge_search",
-            ],
-        )
-        for tool in tools:
-            self.assertEqual(tool["inputSchema"]["type"], "object")
-            self.assertFalse(tool["inputSchema"]["additionalProperties"])
-
-        # resources/list and resources/read
-        res_list = server.handle_message({"jsonrpc": "2.0", "id": 4, "method": "resources/list"})
-        assert res_list is not None
-        uris = [r["uri"] for r in res_list["result"]["resources"]]
-        self.assertIn("shobdo://registry/v2", uris)
-        self.assertIn("shobdo://phonology/rules-v2", uris)
-        self.assertIn("shobdo://sense/modes", uris)
-        self.assertIn("shobdo://server/status", uris)
-
+        ir = _rpc(self.server, 1, "initialize", {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}})
+        self.assertTrue(ir["result"]["protocolVersion"] == "2024-11-05" and ir["result"]["serverInfo"]["name"] == "shobdo-mcp"
+                        and {"tools", "resources"} <= set(ir["result"]["capabilities"].keys()))
+        self.assertEqual(_rpc(self.server, "init-2", "initialize", {"protocolVersion": "2025-03-26"})["result"]["protocolVersion"], "2025-03-26")
+        self.assertTrue(self.server.handle_message({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None and _rpc(self.server, 2, "ping")["result"] == {})
+        tools = _rpc(self.server, 3, "tools/list")["result"]["tools"]
+        self.assertEqual([t["name"] for t in tools], ["shobdo_phonemize", "shobdo_normalize", "shobdo_sense", "shobdo_speak_wav", "shobdo_transcribe_wav", "shobdo_read_image", "shobdo_models_info", "shobdo_doctor", "shobdo_enhance_wav", "shobdo_diarize_wav", "shobdo_verify_speaker", "shobdo_bridge_embed", "shobdo_bridge_search"])
+        self.assertTrue(all(t["inputSchema"]["type"] == "object" and not t["inputSchema"]["additionalProperties"] for t in tools))
+        uris = [r["uri"] for r in _rpc(self.server, 4, "resources/list")["result"]["resources"]]
+        self.assertTrue({"shobdo://registry/v2", "shobdo://phonology/rules-v2", "shobdo://sense/modes", "shobdo://server/status"} <= set(uris))
         for uri in uris:
-            read_resp = server.handle_message(
-                {"jsonrpc": "2.0", "id": f"r-{uri}", "method": "resources/read", "params": {"uri": uri}}
-            )
-            assert read_resp is not None
-            contents = read_resp["result"]["contents"]
-            self.assertEqual(len(contents), 1)
-            self.assertEqual(contents[0]["uri"], uri)
-            parsed = json.loads(contents[0]["text"])
-            self.assertIsInstance(parsed, dict)
-
-        # Unknown resource / method / tool / NaN / parse errors
-        bad_uri = server.handle_message(
-            {"jsonrpc": "2.0", "id": 5, "method": "resources/read", "params": {"uri": "file:///etc/passwd"}}
-        )
-        assert bad_uri is not None
-        self.assertEqual(bad_uri["error"]["code"], ERR_INVALID_PARAMS)
-
-        bad_method = server.handle_message({"jsonrpc": "2.0", "id": 6, "method": "nope/method"})
-        assert bad_method is not None
-        self.assertEqual(bad_method["error"]["code"], ERR_METHOD_NOT_FOUND)
-
-        bad_tool = server.handle_message(
-            {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "shobdo_unknown", "arguments": {}}}
-        )
-        assert bad_tool is not None
-        self.assertEqual(bad_tool["error"]["code"], ERR_INVALID_PARAMS)
-
-        bad_json = json.loads(server.handle_line("{not valid json") or "{}")
-        self.assertEqual(bad_json["error"]["code"], ERR_PARSE)
-
-        nan_json = json.loads(server.handle_line('{"jsonrpc":"2.0","id":8,"method":"ping","params":{"x":NaN}}') or "{}")
-        self.assertEqual(nan_json["error"]["code"], ERR_PARSE)
-
-        bad_ver = server.handle_message({"jsonrpc": "1.0", "id": 9, "method": "ping"})
-        assert bad_ver is not None
-        self.assertEqual(bad_ver["error"]["code"], ERR_INVALID_REQUEST)
+            c = _rpc(self.server, f"r-{uri}", "resources/read", {"uri": uri})["result"]["contents"]
+            self.assertTrue(len(c) == 1 and c[0]["uri"] == uri and isinstance(json.loads(c[0]["text"]), dict))
+        self.assertEqual((_rpc(self.server, 5, "resources/read", {"uri": "file:///etc/passwd"})["error"]["code"], _rpc(self.server, 6, "nope/method")["error"]["code"],
+                          _rpc(self.server, 7, "tools/call", {"name": "shobdo_unknown", "arguments": {}})["error"]["code"],
+                          json.loads(self.server.handle_line("{not valid json") or "{}")["error"]["code"],
+                          json.loads(self.server.handle_line('{"jsonrpc":"2.0","id":8,"method":"ping","params":{"x":NaN}}') or "{}")["error"]["code"],
+                          self.server.handle_message({"jsonrpc": "1.0", "id": 9, "method": "ping"})["error"]["code"]),
+                         (ERR_INVALID_PARAMS, ERR_METHOD_NOT_FOUND, ERR_INVALID_PARAMS, ERR_PARSE, ERR_PARSE, ERR_INVALID_REQUEST))
 
     def test_zero_dep_phonemize_normalize_models_info_and_doctor(self) -> None:
-        server = ShobdoMCPServer(
-            models_dir=self.models_dir,
-            output_dir=self.output_dir,
-            allowed_root=self.allowed_root,
-            auto_load=False,
-        )
-
-        # shobdo_phonemize
-        ph_resp = server.handle_message(
-            {
-                "jsonrpc": "2.0",
-                "id": 10,
-                "method": "tools/call",
-                "params": {
-                    "name": "shobdo_phonemize",
-                    "arguments": {"text": "বিজ্ঞান", "rules": "v2", "schema": 2, "include_trace": True},
-                },
-            }
-        )
-        assert ph_resp is not None
-        self.assertFalse(ph_resp["result"]["isError"])
-        ph_data = json.loads(ph_resp["result"]["content"][0]["text"])
-        self.assertEqual(ph_data["rules"], "v2")
-        self.assertEqual(ph_data["schema"], 2)
-        self.assertTrue(ph_data["ipa"].startswith("/") and ph_data["ipa"].endswith("/"))
-        self.assertEqual(len(ph_data["symbols"]), len(ph_data["token_ids"]))
-        self.assertEqual(len(ph_data["weights"]), len(ph_data["token_ids"]))
-        self.assertIn("g", ph_data["phonemes"])
-        self.assertIn("trace", ph_data)
-
-        # shobdo_normalize (decomposed nukta + currency + Latin)
-        norm_in = "ব\u09be\u09a1\u09bc\u09bf ৳২৫,০০০ এবং CPU।"
-        norm_resp = server.handle_message(
-            {
-                "jsonrpc": "2.0",
-                "id": 11,
-                "method": "tools/call",
-                "params": {"name": "shobdo_normalize", "arguments": {"text": norm_in}},
-            }
-        )
-        assert norm_resp is not None
-        self.assertFalse(norm_resp["result"]["isError"])
-        norm_data = json.loads(norm_resp["result"]["content"][0]["text"])
-        self.assertIn("বা\u09dcি", norm_data["nfc_nukta_text"])
-        self.assertIn("পঁচিশ হাজার", norm_data["normalized_text"])
-        self.assertGreaterEqual(norm_data["script_audit"]["input"]["decomposed_nukta_count"], 1)
-        self.assertEqual(norm_data["script_audit"]["output"]["decomposed_nukta_count"], 0)
-        self.assertIn("CPU", norm_data["romanization_audit"]["latin_tokens"])
-        self.assertTrue(len(norm_data["trace"]) >= 2)
-
-        # shobdo_models_info
-        mod_resp = server.handle_message(
-            {
-                "jsonrpc": "2.0",
-                "id": 12,
-                "method": "tools/call",
-                "params": {"name": "shobdo_models_info", "arguments": {"verify_sha256": True}},
-            }
-        )
-        assert mod_resp is not None
-        self.assertFalse(mod_resp["result"]["isError"])
-        mod_data = json.loads(mod_resp["result"]["content"][0]["text"])
-        self.assertEqual(mod_data["schema_version"], 2)
-        self.assertEqual(set(mod_data["families"].keys()), {"voice", "sense", "ear", "read"})
-        self.assertEqual(mod_data["summary"]["present_files"], 0)
-
-        # shobdo_doctor (real zero-dep run on empty models_dir)
-        doc_resp = server.handle_message(
-            {
-                "jsonrpc": "2.0",
-                "id": 13,
-                "method": "tools/call",
-                "params": {"name": "shobdo_doctor", "arguments": {"verify_sha256": False, "check_onnx_ops": False}},
-            }
-        )
-        assert doc_resp is not None
-        self.assertFalse(doc_resp["result"]["isError"])
-        doc_data = json.loads(doc_resp["result"]["content"][0]["text"])
-        self.assertIn(doc_data["status"], ("healthy", "degraded", "error"))
-        self.assertGreaterEqual(doc_data["summary"]["probes_passed"], 1)
+        ph = _tool_ok(self.server, 10, "shobdo_phonemize", {"text": "বিজ্ঞান", "rules": "v2", "schema": 2, "include_trace": True})
+        self.assertTrue((ph["rules"], ph["schema"], len(ph["symbols"]), len(ph["weights"])) == ("v2", 2, len(ph["token_ids"]), len(ph["token_ids"]))
+                        and ph["ipa"].startswith("/") and ph["ipa"].endswith("/") and "g" in ph["phonemes"] and "trace" in ph)
+        nm = _tool_ok(self.server, 11, "shobdo_normalize", {"text": "ব\u09be\u09a1\u09bc\u09bf ৳২৫,০০০ এবং CPU।"})
+        self.assertTrue("বা\u09dcি" in nm["nfc_nukta_text"] and "পঁচিশ হাজার" in nm["normalized_text"] and nm["script_audit"]["input"]["decomposed_nukta_count"] >= 1
+                        and nm["script_audit"]["output"]["decomposed_nukta_count"] == 0 and "CPU" in nm["romanization_audit"]["latin_tokens"] and len(nm["trace"]) >= 2)
+        md = _tool_ok(self.server, 12, "shobdo_models_info", {"verify_sha256": True})
+        self.assertEqual((md["schema_version"], set(md["families"].keys()), md["summary"]["present_files"]), (2, {"voice", "sense", "ear", "read"}, 0))
+        dd = _tool_ok(self.server, 13, "shobdo_doctor", {"verify_sha256": False, "check_onnx_ops": False})
+        self.assertTrue(dd["status"] in ("healthy", "degraded", "error") and dd["summary"]["probes_passed"] >= 1)
 
     def test_piped_stdio_subprocess_phonemize_and_models_info(self) -> None:
-        req_lines = [
-            strict_json_dumps(
-                {
-                    "jsonrpc": "2.0",
-                    "id": 1,
-                    "method": "initialize",
-                    "params": {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "sub", "version": "1"}},
-                }
-            ),
-            strict_json_dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}),
-            strict_json_dumps({"jsonrpc": "2.0", "id": 2, "method": "ping"}),
-            strict_json_dumps(
-                {
-                    "jsonrpc": "2.0",
-                    "id": 3,
-                    "method": "tools/call",
-                    "params": {"name": "shobdo_phonemize", "arguments": {"text": "স্বাধীন বাংলা"}},
-                }
-            ),
-            strict_json_dumps(
-                {
-                    "jsonrpc": "2.0",
-                    "id": 4,
-                    "method": "tools/call",
-                    "params": {"name": "shobdo_models_info", "arguments": {"verify_sha256": False, "family": "voice"}},
-                }
-            ),
-        ]
-        stdin_payload = "\n".join(req_lines) + "\n"
-        env = dict(os.environ)
-        env["PYTHONPATH"] = str(REPO_ROOT)
-        proc = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "shobdo.mcp_server",
-                "--models-dir",
-                str(self.models_dir),
-                "--output-dir",
-                str(self.output_dir),
-                "--allowed-root",
-                str(self.allowed_root),
-                "--no-autoload",
-            ],
-            input=stdin_payload,
-            text=True,
-            capture_output=True,
-            cwd=str(REPO_ROOT),
-            env=env,
-            timeout=30,
-            check=False,
-        )
-        self.assertEqual(proc.returncode, 0, msg=f"stderr={proc.stderr}")
-        out_lines = [ln for ln in proc.stdout.splitlines() if ln.strip()]
-        # 4 requests with IDs -> exactly 4 JSON-RPC responses (notification produced none)
-        self.assertEqual(len(out_lines), 4)
-        resps = [json.loads(ln) for ln in out_lines]
-        self.assertEqual([r["id"] for r in resps], [1, 2, 3, 4])
-        self.assertEqual(resps[0]["result"]["protocolVersion"], "2025-03-26")
-        self.assertEqual(resps[1]["result"], {})
-
-        ph_payload = json.loads(resps[2]["result"]["content"][0]["text"])
-        self.assertGreater(ph_payload["token_count"], 4)
-        self.assertTrue(ph_payload["ipa"].startswith("/"))
-
-        mod_payload = json.loads(resps[3]["result"]["content"][0]["text"])
-        self.assertEqual(list(mod_payload["families"].keys()), ["voice"])
+        req = "\n".join(strict_json_dumps(m) for m in (
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "sub", "version": "1"}}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"}, {"jsonrpc": "2.0", "id": 2, "method": "ping"},
+            {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "shobdo_phonemize", "arguments": {"text": "স্বাধীন বাংলা"}}},
+            {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "shobdo_models_info", "arguments": {"verify_sha256": False, "family": "voice"}}},
+        )) + "\n"
+        proc = subprocess.run([sys.executable, "-m", "shobdo.mcp_server", "--models-dir", str(self.models_dir), "--output-dir", str(self.output_dir), "--allowed-root", str(self.allowed_root), "--no-autoload"],
+                              input=req, text=True, capture_output=True, cwd=str(REPO_ROOT), env={**os.environ, "PYTHONPATH": str(REPO_ROOT)}, timeout=30)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        resps = [json.loads(ln) for ln in proc.stdout.splitlines() if ln.strip()]
+        ph_p = json.loads(resps[2]["result"]["content"][0]["text"])
+        self.assertTrue([r["id"] for r in resps] == [1, 2, 3, 4] and resps[0]["result"]["protocolVersion"] == "2025-03-26" and resps[1]["result"] == {}
+                        and ph_p["token_count"] > 4 and ph_p["ipa"].startswith("/") and list(json.loads(resps[3]["result"]["content"][0]["text"])["families"].keys()) == ["voice"])
 
 
 class TestMCPMockedEnginesAndSandboxSecurity(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
-        self.tmp_root = Path(self._tmp.name)
-        self.allowed_root = self.tmp_root / "allowed"
-        self.outside_root = self.tmp_root / "outside"
-        self.output_dir = self.tmp_root / "output"
-        self.models_dir = self.tmp_root / "models"
+        r = Path(self._tmp.name)
+        self.allowed_root, self.outside_root, self.output_dir, self.models_dir = r / "allowed", r / "outside", r / "output", r / "models"
         for d in (self.allowed_root, self.outside_root, self.output_dir, self.models_dir):
             d.mkdir(parents=True, exist_ok=True)
-
-        self.mock_sense = _MockSense()
-        self.mock_voice = _MockVoice()
-        self.mock_ear = _MockEar()
-        self.mock_read = _MockRead()
-        self.registry = EngineRegistry(
-            voice=self.mock_voice,
-            sense=self.mock_sense,
-            ear=self.mock_ear,
-            read=self.mock_read,
-            models_dir=self.models_dir,
-            auto_load=False,
-        )
-        self.server = ShobdoMCPServer(
-            models_dir=self.models_dir,
-            output_dir=self.output_dir,
-            allowed_root=self.allowed_root,
-            registry=self.registry,
-        )
+        self.mock_sense, self.mock_voice, self.mock_ear, self.mock_read = _mk_mocks()
+        self.registry = EngineRegistry(voice=self.mock_voice, sense=self.mock_sense, ear=self.mock_ear, read=self.mock_read, models_dir=self.models_dir, auto_load=False)
+        self.server = ShobdoMCPServer(models_dir=self.models_dir, output_dir=self.output_dir, allowed_root=self.allowed_root, registry=self.registry)
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
     def test_mocked_sense_all_10_modes_and_act_telemetry(self) -> None:
         for idx, mode in enumerate(SENSE_MODES, 1):
-            resp = self.server.handle_message(
-                {
-                    "jsonrpc": "2.0",
-                    "id": idx,
-                    "method": "tools/call",
-                    "params": {
-                        "name": "shobdo_sense",
-                        "arguments": {"text": "ami bangla likhi", "mode": mode, "beam_size": 2},
-                    },
-                }
-            )
-            assert resp is not None
-            self.assertFalse(resp["result"]["isError"])
-            data = json.loads(resp["result"]["content"][0]["text"])
-            self.assertEqual(data["mode"], mode)
-            self.assertIn(mode, data["output"])
-            tel = data["act_telemetry"]
-            self.assertEqual(tel["enc_loops"], 4)
+            d = _tool_ok(self.server, idx, "shobdo_sense", {"text": "ami bangla likhi", "mode": mode, "beam_size": 2})
+            tel = d["act_telemetry"]
+            self.assertTrue(d["mode"] == mode and mode in d["output"] and tel["enc_loops"] == 4 and "recommended_exit_loop" in tel)
             if mode in ("<g2p>", "<roman>"):
-                self.assertEqual(tel["recommended_exit_loop"], 2)
-                self.assertEqual(tel["estimated_flops_saved_pct"], 50.0)
-            else:
-                self.assertIn("recommended_exit_loop", tel)
-        self.assertEqual(len(self.mock_sense.calls), 10)
-
-        # Invalid mode rejected with -32602
-        bad = self.server.handle_message(
-            {
-                "jsonrpc": "2.0",
-                "id": 99,
-                "method": "tools/call",
-                "params": {"name": "shobdo_sense", "arguments": {"text": "hi", "mode": "<invalid>"}},
-            }
-        )
-        assert bad is not None
-        self.assertEqual(bad["error"]["code"], ERR_INVALID_PARAMS)
+                self.assertEqual((tel["recommended_exit_loop"], tel["estimated_flops_saved_pct"]), (2, 50.0))
+        self.assertEqual((len(self.mock_sense.calls), _rpc(self.server, 99, "tools/call", {"name": "shobdo_sense", "arguments": {"text": "hi", "mode": "<invalid>"}})["error"]["code"]), (10, ERR_INVALID_PARAMS))
 
     def test_mocked_speak_wav_transcribe_wav_and_read_image(self) -> None:
-        # 1. shobdo_speak_wav writes strictly inside output_dir
-        speak_resp = self.server.handle_message(
-            {
-                "jsonrpc": "2.0",
-                "id": 1,
-                "method": "tools/call",
-                "params": {
-                    "name": "shobdo_speak_wav",
-                    "arguments": {
-                        "text": "আমি বাংলায় গান গাই।",
-                        "output_path": "clips/hello.wav",
-                        "voice": "bd_female",
-                        "speed": 1.05,
-                    },
-                },
-            }
-        )
-        assert speak_resp is not None
-        self.assertFalse(speak_resp["result"]["isError"])
-        sp_data = json.loads(speak_resp["result"]["content"][0]["text"])
-        out_wav = Path(sp_data["output_path"])
-        self.assertTrue(out_wav.is_file())
-        self.assertTrue(out_wav.resolve().is_relative_to(self.output_dir.resolve()))
-        self.assertEqual(sp_data["sample_rate"], 24000)
-        self.assertGreater(sp_data["bytes"], 44)
-        self.assertEqual(sp_data["relative_path"], "clips/hello.wav")
-
-        # 2. shobdo_transcribe_wav inside allowed_root with KN3-LM auto-discovery
+        sp = _tool_ok(self.server, 1, "shobdo_speak_wav", {"text": "আমি বাংলায় গান গাই।", "output_path": "clips/hello.wav", "voice": "bd_female", "speed": 1.05})
+        ow = Path(sp["output_path"])
+        self.assertTrue(ow.is_file() and ow.resolve().is_relative_to(self.output_dir.resolve()) and (sp["sample_rate"], sp["relative_path"]) == (24000, "clips/hello.wav") and sp["bytes"] > 44)
         wav_in = _write_tiny_wav(self.allowed_root / "audio" / "sample.wav", sample_rate=16000, n_frames=1600)
-        kn3_lm = self.models_dir / "shobdo-ear-kn3-lm.json.gz"
-        kn3_lm.write_bytes(b"mock-kn3")
-        ear_resp = self.server.handle_message(
-            {
-                "jsonrpc": "2.0",
-                "id": 2,
-                "method": "tools/call",
-                "params": {
-                    "name": "shobdo_transcribe_wav",
-                    "arguments": {"audio_path": "audio/sample.wav", "beam_size": 8, "nbest_lm": True},
-                },
-            }
-        )
-        assert ear_resp is not None
-        self.assertFalse(ear_resp["result"]["isError"])
-        ear_data = json.loads(ear_resp["result"]["content"][0]["text"])
-        self.assertEqual(ear_data["text"], "আমি বাংলায় গান গাই")
-        self.assertEqual(Path(ear_data["audio_path"]).resolve(), wav_in.resolve())
-        self.assertTrue(ear_data["telemetry"]["lm_rescored"])
-        self.assertEqual(ear_data["telemetry"]["lm_type"], "kn3")
-        self.assertEqual(ear_data["telemetry"]["beam_size"], 8)
-
-        # 3. shobdo_read_image inside allowed_root (with and without Sense <fix>)
+        (self.models_dir / "shobdo-ear-kn3-lm.json.gz").write_bytes(b"mock-kn3")
+        ear = _tool_ok(self.server, 2, "shobdo_transcribe_wav", {"audio_path": "audio/sample.wav", "beam_size": 8, "nbest_lm": True})
+        self.assertTrue(ear["text"] == "আমি বাংলায় গান গাই" and Path(ear["audio_path"]).resolve() == wav_in.resolve() and ear["telemetry"]["lm_rescored"] and (ear["telemetry"]["lm_type"], ear["telemetry"]["beam_size"]) == ("kn3", 8))
         img_in = _write_tiny_png(self.allowed_root / "scans" / "page1.png")
-        read_resp = self.server.handle_message(
-            {
-                "jsonrpc": "2.0",
-                "id": 3,
-                "method": "tools/call",
-                "params": {
-                    "name": "shobdo_read_image",
-                    "arguments": {"image_path": "scans/page1.png", "conf_threshold": 0.92, "use_sense_fix": True},
-                },
-            }
-        )
-        assert read_resp is not None
-        self.assertFalse(read_resp["result"]["isError"])
-        rd_data = json.loads(read_resp["result"]["content"][0]["text"])
-        self.assertEqual(rd_data["line_count"], 2)
-        self.assertEqual(Path(rd_data["image_path"]).resolve(), img_in.resolve())
-        self.assertTrue(rd_data["sense_fix_enabled"])
-        self.assertIn("<fix>", rd_data["lines"][0]["text"])
+        rd = _tool_ok(self.server, 3, "shobdo_read_image", {"image_path": "scans/page1.png", "conf_threshold": 0.92, "use_sense_fix": True})
+        self.assertTrue(rd["line_count"] == 2 and Path(rd["image_path"]).resolve() == img_in.resolve() and rd["sense_fix_enabled"] and "<fix>" in rd["lines"][0]["text"])
 
     def test_sandbox_rejects_traversal_null_bytes_and_symlink_escapes(self) -> None:
-        outside_wav = _write_tiny_wav(self.outside_root / "secret.wav")
-        outside_png = _write_tiny_png(self.outside_root / "secret.png")
-
-        # Create symlink files & symlinked dirs escaping sandboxes
-        symlink_wav = self.allowed_root / "link_escape.wav"
-        symlink_wav.symlink_to(outside_wav)
-        symlink_png = self.allowed_root / "link_escape.png"
-        symlink_png.symlink_to(outside_png)
-        symlink_dir_in = self.allowed_root / "dir_escape"
-        symlink_dir_in.symlink_to(self.outside_root)
-
-        symlink_out_file = self.output_dir / "escape_out.wav"
-        symlink_out_file.symlink_to(self.outside_root / "pwned.wav")
-        symlink_out_dir = self.output_dir / "escape_dir"
-        symlink_out_dir.symlink_to(self.outside_root)
-
-        # Speak WAV sandbox attacks -> all must return JSON-RPC -32602
-        bad_speak_paths = [
-            "../outside.wav",
-            "..\\outside.wav",
-            "sub/../../outside.wav",
-            "good\x00evil.wav",
-            str(self.outside_root / "abs_escape.wav"),
-            "escape_out.wav",
-            "escape_dir/pwned.wav",
-            "evil.sh",
-        ]
-        for idx, bad_path in enumerate(bad_speak_paths, 100):
-            resp = self.server.handle_message(
-                {
-                    "jsonrpc": "2.0",
-                    "id": idx,
-                    "method": "tools/call",
-                    "params": {"name": "shobdo_speak_wav", "arguments": {"text": "বাংলা", "output_path": bad_path}},
-                }
-            )
-            assert resp is not None
-            self.assertIn("error", resp, msg=f"Expected error for speak output_path={bad_path!r}")
-            self.assertEqual(resp["error"]["code"], ERR_INVALID_PARAMS, msg=f"path={bad_path!r}")
-        self.assertEqual(len(self.mock_voice.calls), 0)
+        ow, op = _write_tiny_wav(self.outside_root / "secret.wav"), _write_tiny_png(self.outside_root / "secret.png")
+        (self.allowed_root / "link_escape.wav").symlink_to(ow); (self.allowed_root / "link_escape.png").symlink_to(op); (self.allowed_root / "dir_escape").symlink_to(self.outside_root)
+        (self.output_dir / "escape_out.wav").symlink_to(self.outside_root / "pwned.wav"); (self.output_dir / "escape_dir").symlink_to(self.outside_root)
+        for tn, fd, ex, bads, calls, bi in (
+            ("shobdo_speak_wav", "output_path", {"text": "বাংলা"}, ["../outside.wav", "..\\outside.wav", "sub/../../outside.wav", "good\x00evil.wav", str(self.outside_root / "abs_escape.wav"), "escape_out.wav", "escape_dir/pwned.wav", "evil.sh"], self.mock_voice.calls, 100),
+            ("shobdo_transcribe_wav", "audio_path", {}, ["../outside/secret.wav", "..\\outside\\secret.wav", "audio\x00.wav", str(ow), "link_escape.wav", "dir_escape/secret.wav"], self.mock_ear.calls, 200),
+            ("shobdo_read_image", "image_path", {}, ["../outside/secret.png", "scans\x00.png", str(op), "link_escape.png", "dir_escape/secret.png"], self.mock_read.calls, 300),
+        ):
+            for idx, bp in enumerate(bads, bi):
+                resp = _rpc(self.server, idx, "tools/call", {"name": tn, "arguments": {**ex, fd: bp}})
+                self.assertTrue("error" in resp and resp["error"]["code"] == ERR_INVALID_PARAMS)
+            self.assertEqual(len(calls), 0)
         self.assertFalse((self.outside_root / "pwned.wav").exists())
 
-        # Transcribe WAV sandbox attacks -> all must return JSON-RPC -32602
-        bad_audio_paths = [
-            "../outside/secret.wav",
-            "..\\outside\\secret.wav",
-            "audio\x00.wav",
-            str(outside_wav),
-            "link_escape.wav",
-            "dir_escape/secret.wav",
-        ]
-        for idx, bad_path in enumerate(bad_audio_paths, 200):
-            resp = self.server.handle_message(
-                {
-                    "jsonrpc": "2.0",
-                    "id": idx,
-                    "method": "tools/call",
-                    "params": {"name": "shobdo_transcribe_wav", "arguments": {"audio_path": bad_path}},
-                }
-            )
-            assert resp is not None
-            self.assertIn("error", resp, msg=f"Expected error for audio_path={bad_path!r}")
-            self.assertEqual(resp["error"]["code"], ERR_INVALID_PARAMS, msg=f"path={bad_path!r}")
-        self.assertEqual(len(self.mock_ear.calls), 0)
-
-        # Read image sandbox attacks -> all must return JSON-RPC -32602
-        bad_img_paths = [
-            "../outside/secret.png",
-            "scans\x00.png",
-            str(outside_png),
-            "link_escape.png",
-            "dir_escape/secret.png",
-        ]
-        for idx, bad_path in enumerate(bad_img_paths, 300):
-            resp = self.server.handle_message(
-                {
-                    "jsonrpc": "2.0",
-                    "id": idx,
-                    "method": "tools/call",
-                    "params": {"name": "shobdo_read_image", "arguments": {"image_path": bad_path}},
-                }
-            )
-            assert resp is not None
-            self.assertIn("error", resp, msg=f"Expected error for image_path={bad_path!r}")
-            self.assertEqual(resp["error"]["code"], ERR_INVALID_PARAMS, msg=f"path={bad_path!r}")
-        self.assertEqual(len(self.mock_read.calls), 0)
-
     def test_in_process_serve_stdio_eof_shutdown(self) -> None:
-        buf_in = io.StringIO(
-            strict_json_dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}) + "\n\n"
-        )
-        buf_out = io.StringIO()
-        rc = self.server.serve_stdio(stdin=buf_in, stdout=buf_out)
-        self.assertEqual(rc, 0)
-        lines = [ln for ln in buf_out.getvalue().splitlines() if ln.strip()]
-        self.assertEqual(len(lines), 1)
-        self.assertEqual(json.loads(lines[0])["result"], {})
+        bo = io.StringIO()
+        self.assertEqual(self.server.serve_stdio(stdin=io.StringIO(strict_json_dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}) + "\n\n"), stdout=bo), 0)
+        lns = [ln for ln in bo.getvalue().splitlines() if ln.strip()]
+        self.assertTrue(len(lns) == 1 and json.loads(lns[0])["result"] == {})
 
 
 class TestResumableBatchEngine(unittest.TestCase):
@@ -733,266 +176,68 @@ class TestResumableBatchEngine(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
-    def _write_jsonl(self, path: Path, rows: list[dict | str]) -> Path:
-        lines = [r if isinstance(r, str) else json.dumps(r, ensure_ascii=False) for r in rows]
-        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    def _wj(self, path: Path, rows: list[dict | str]) -> Path:
+        path.write_text("\n".join(r if isinstance(r, str) else json.dumps(r, ensure_ascii=False) for r in rows) + "\n", encoding="utf-8")
         return path
 
     def test_phonemize_batch_full_run_and_resume_idempotency(self) -> None:
-        in_jsonl = self._write_jsonl(
-            self.tmp_root / "phon_in.jsonl",
-            [
-                {"id": "p1", "text": "বিজ্ঞান"},
-                {"id": "p2", "text": "স্বাধীন বাংলা"},
-                {"id": "p3", "text": "৳২৫০ টাকা"},
-            ],
-        )
-        out_jsonl = self.tmp_root / "phon_out.jsonl"
-        rep_json = self.tmp_root / "phon_report.json"
-
-        summary1 = run_batch_job(
-            mode="phonemize",
-            input_path=in_jsonl,
-            output_path=out_jsonl,
-            report_path=rep_json,
-            resume=False,
-        )
-        self.assertEqual(summary1["total"], 3)
-        self.assertEqual(summary1["processed"], 3)
-        self.assertEqual(summary1["skipped_resumed"], 0)
-        self.assertEqual(summary1["failed"], 0)
-        self.assertGreater(summary1["items_per_sec"], 0.0)
-        self.assertGreaterEqual(summary1["p95_ms"], summary1["p50_ms"])
-        self.assertEqual(len(summary1["input_sha256"]), 64)
-        self.assertTrue(rep_json.is_file())
-
-        rows1 = [json.loads(ln) for ln in out_jsonl.read_text(encoding="utf-8").splitlines() if ln.strip()]
-        self.assertEqual([r["id"] for r in rows1], ["p1", "p2", "p3"])
-        for row in rows1:
-            self.assertEqual(row["status"], "ok")
-            self.assertGreaterEqual(row["latency_ms"], 0.0)
-            self.assertTrue(row["result"]["ipa"].startswith("/"))
-
-        # Re-running with resume=True skips all 3 already-completed IDs without duplicating rows
-        summary2 = run_batch_job(
-            mode="phonemize",
-            input_path=in_jsonl,
-            output_path=out_jsonl,
-            resume=True,
-        )
-        self.assertEqual(summary2["total"], 3)
-        self.assertEqual(summary2["processed"], 0)
-        self.assertEqual(summary2["skipped_resumed"], 3)
-        self.assertEqual(summary2["failed"], 0)
-        self.assertEqual(summary2["input_sha256"], summary1["input_sha256"])
-        self.assertEqual(summary2["manifest"]["manifest_sha256"], summary1["manifest"]["manifest_sha256"])
-        rows2 = [json.loads(ln) for ln in out_jsonl.read_text(encoding="utf-8").splitlines() if ln.strip()]
-        self.assertEqual(len(rows2), 3)
+        inj, outj, repj = self._wj(self.tmp_root / "phon_in.jsonl", [{"id": "p1", "text": "বিজ্ঞান"}, {"id": "p2", "text": "স্বাধীন বাংলা"}, {"id": "p3", "text": "৳২৫০ টাকা"}]), self.tmp_root / "phon_out.jsonl", self.tmp_root / "phon_report.json"
+        s1 = run_batch_job(mode="phonemize", input_path=inj, output_path=outj, report_path=repj, resume=False)
+        self.assertTrue((s1["total"], s1["processed"], s1["skipped_resumed"], s1["failed"], len(s1["input_sha256"])) == (3, 3, 0, 0, 64) and s1["items_per_sec"] > 0.0 and s1["p95_ms"] >= s1["p50_ms"] and repj.is_file())
+        rows = [json.loads(ln) for ln in outj.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        self.assertTrue([r["id"] for r in rows] == ["p1", "p2", "p3"] and all(r["status"] == "ok" and r["latency_ms"] >= 0.0 and r["result"]["ipa"].startswith("/") for r in rows))
+        s2 = run_batch_job(mode="phonemize", input_path=inj, output_path=outj, resume=True)
+        self.assertTrue((s2["total"], s2["processed"], s2["skipped_resumed"], s2["failed"], s2["input_sha256"], s2["manifest"]["manifest_sha256"]) == (3, 0, 3, 0, s1["input_sha256"], s1["manifest"]["manifest_sha256"]) and len([ln for ln in outj.read_text(encoding="utf-8").splitlines() if ln.strip()]) == 3)
 
     def test_partial_resume_with_truncated_line_and_continue_on_error(self) -> None:
-        in_jsonl = self._write_jsonl(
-            self.tmp_root / "sense_in.jsonl",
-            [
-                {"id": "s1", "text": "ami bhalo achi"},
-                {"id": "s2", "text": "TRIGGER_FAIL"},
-                {"id": "s3", "text": "dhaka boro shohor"},
-                "{broken json line",
-            ],
-        )
-        out_jsonl = self.tmp_root / "sense_out.jsonl"
-
-        seen_ids: list[str] = []
-
-        def flaky_runner(item: dict) -> dict:
-            seen_ids.append(item["id"])
+        inj, outj, seen = self._wj(self.tmp_root / "sense_in.jsonl", [{"id": "s1", "text": "ami bhalo achi"}, {"id": "s2", "text": "TRIGGER_FAIL"}, {"id": "s3", "text": "dhaka boro shohor"}, "{broken json line"]), self.tmp_root / "sense_out.jsonl", []
+        def flaky(item):
+            seen.append(item["id"])
             if item["text"] == "TRIGGER_FAIL":
                 raise RuntimeError("simulated inference failure")
             return {"output": f"OK:{item['text']}"}
-
-        # Run 1: continue_on_error=True processes s1, s3 and records errors for s2 and line-4
-        sum1 = run_batch_job(
-            mode="sense",
-            input_path=in_jsonl,
-            output_path=out_jsonl,
-            resume=False,
-            continue_on_error=True,
-            runner=flaky_runner,
-        )
-        self.assertEqual(sum1["total"], 4)
-        self.assertEqual(sum1["processed"], 2)
-        self.assertEqual(sum1["failed"], 2)
-        self.assertEqual(sum1["skipped_resumed"], 0)
-        self.assertEqual(seen_ids, ["s1", "s2", "s3"])
-
-        # Simulate a crash mid-write by appending a truncated line without newline
-        with out_jsonl.open("a", encoding="utf-8") as fh:
+        s1 = run_batch_job(mode="sense", input_path=inj, output_path=outj, resume=False, continue_on_error=True, runner=flaky)
+        self.assertEqual((s1["total"], s1["processed"], s1["failed"], s1["skipped_resumed"], seen), (4, 2, 2, 0, ["s1", "s2", "s3"]))
+        with outj.open("a", encoding="utf-8") as fh:
             fh.write('{"id":"partial_crash","status":')
-
-        # Run 2: fix flaky runner and resume -> s1 & s3 skipped, s2 retried and succeeds, line-4 isolated
-        retried_ids: list[str] = []
-
-        def fixed_runner(item: dict) -> dict:
-            retried_ids.append(item["id"])
-            return {"output": f"FIXED:{item['text']}"}
-
-        sum2 = run_batch_job(
-            mode="sense",
-            input_path=in_jsonl,
-            output_path=out_jsonl,
-            resume=True,
-            continue_on_error=True,
-            runner=fixed_runner,
-        )
-        self.assertEqual(sum2["skipped_resumed"], 2)
-        self.assertEqual(sum2["processed"], 1)
-        self.assertEqual(sum2["failed"], 1)
-        self.assertEqual(retried_ids, ["s2"])
-
-        # Fail-fast when continue_on_error=False
+        retried: list[str] = []
+        s2 = run_batch_job(mode="sense", input_path=inj, output_path=outj, resume=True, continue_on_error=True, runner=lambda it: (retried.append(it["id"]), {"output": f"FIXED:{it['text']}"})[1])
+        self.assertEqual((s2["skipped_resumed"], s2["processed"], s2["failed"], retried), (2, 1, 1, ["s2"]))
         with self.assertRaises(RuntimeError):
-            run_batch_job(
-                mode="sense",
-                input_path=self._write_jsonl(self.tmp_root / "failfast.jsonl", [{"id": "f1", "text": "TRIGGER_FAIL"}]),
-                output_path=self.tmp_root / "failfast_out.jsonl",
-                continue_on_error=False,
-                runner=flaky_runner,
-            )
+            run_batch_job(mode="sense", input_path=self._wj(self.tmp_root / "ff.jsonl", [{"id": "f1", "text": "TRIGGER_FAIL"}]), output_path=self.tmp_root / "ffo.jsonl", continue_on_error=False, runner=flaky)
 
     def test_all_five_modes_via_injected_engines_and_cli_smoke(self) -> None:
         self.assertEqual(BATCH_MODES, ("phonemize", "sense", "voice", "ear", "read"))
-
-        mock_sense = _MockSense()
-        mock_voice = _MockVoice()
-        mock_ear = _MockEar()
-        mock_read = _MockRead()
-
-        allowed_root = self.tmp_root / "media"
-        wav_file = _write_tiny_wav(allowed_root / "a1.wav")
-        png_file = _write_tiny_png(allowed_root / "img1.png")
-        wav_out_dir = self.tmp_root / "wav_out"
-
-        # sense via engines
-        s_sum = run_batch_job(
-            mode="sense",
-            input_path=self._write_jsonl(self.tmp_root / "m_sense.jsonl", [{"id": "1", "text": "bangla", "mode": "<roman>"}]),
-            output_path=self.tmp_root / "m_sense_out.jsonl",
-            engines={"sense": mock_sense},
-        )
-        self.assertEqual(s_sum["processed"], 1)
-
-        # voice via engines (writes WAV inside wav_out_dir)
-        v_sum = run_batch_job(
-            mode="voice",
-            input_path=self._write_jsonl(self.tmp_root / "m_voice.jsonl", [{"id": "clip_1", "text": "নমস্কার"}]),
-            output_path=self.tmp_root / "m_voice_out.jsonl",
-            output_dir=wav_out_dir,
-            engines={"voice": mock_voice},
-        )
-        self.assertEqual(v_sum["processed"], 1)
-        self.assertTrue((wav_out_dir / "clip_1.wav").is_file())
-
-        # ear via engines with sandbox allowed_root
-        e_sum = run_batch_job(
-            mode="ear",
-            input_path=self._write_jsonl(self.tmp_root / "m_ear.jsonl", [{"id": "e1", "path": "a1.wav", "nbest_lm": True}]),
-            output_path=self.tmp_root / "m_ear_out.jsonl",
-            allowed_root=allowed_root,
-            engines={"ear": mock_ear},
-        )
-        self.assertEqual(e_sum["processed"], 1)
-        self.assertEqual(Path(mock_ear.calls[0]["audio_path"]).resolve(), wav_file.resolve())
-
-        # read via engines with sandbox allowed_root
-        r_sum = run_batch_job(
-            mode="read",
-            input_path=self._write_jsonl(self.tmp_root / "m_read.jsonl", [{"id": "r1", "path": "img1.png"}]),
-            output_path=self.tmp_root / "m_read_out.jsonl",
-            allowed_root=allowed_root,
-            engines={"read": mock_read},
-        )
-        self.assertEqual(r_sum["processed"], 1)
-        self.assertEqual(Path(mock_read.calls[0]["image_path"]).resolve(), png_file.resolve())
-
-        # Deterministic manifest check
-        m1 = build_input_manifest(self.tmp_root / "m_sense.jsonl", mode="sense", total_records=1)
-        m2 = build_input_manifest(self.tmp_root / "m_sense.jsonl", mode="sense", total_records=1)
-        self.assertEqual(m1["manifest_sha256"], m2["manifest_sha256"])
-
-        # Real CLI smoke test: python3 -m shobdo.batch --mode phonemize
-        cli_in = self._write_jsonl(self.tmp_root / "cli_in.jsonl", [{"id": "c1", "text": "বাংলাদেশ"}])
-        cli_out = self.tmp_root / "cli_out.jsonl"
-        env = dict(os.environ)
-        env["PYTHONPATH"] = str(REPO_ROOT)
-        proc = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "shobdo.batch",
-                "--mode",
-                "phonemize",
-                "--input",
-                str(cli_in),
-                "--output",
-                str(cli_out),
-            ],
-            text=True,
-            capture_output=True,
-            cwd=str(REPO_ROOT),
-            env=env,
-            timeout=30,
-            check=False,
-        )
-        self.assertEqual(proc.returncode, 0, msg=f"stderr={proc.stderr}")
-        cli_summary = json.loads(proc.stdout)
-        self.assertEqual(cli_summary["processed"], 1)
-        self.assertEqual(cli_summary["failed"], 0)
+        ms, mv, me, mr = _mk_mocks()
+        ar, wd = self.tmp_root / "media", self.tmp_root / "wav_out"
+        wf, pf = _write_tiny_wav(ar / "a1.wav"), _write_tiny_png(ar / "img1.png")
+        for kw in ({"mode": "sense", "input_path": self._wj(self.tmp_root / "ms.jsonl", [{"id": "1", "text": "bangla", "mode": "<roman>"}]), "output_path": self.tmp_root / "mso.jsonl", "engines": {"sense": ms}},
+                   {"mode": "voice", "input_path": self._wj(self.tmp_root / "mv.jsonl", [{"id": "clip_1", "text": "নমস্কার"}]), "output_path": self.tmp_root / "mvo.jsonl", "output_dir": wd, "engines": {"voice": mv}},
+                   {"mode": "ear", "input_path": self._wj(self.tmp_root / "me.jsonl", [{"id": "e1", "path": "a1.wav", "nbest_lm": True}]), "output_path": self.tmp_root / "meo.jsonl", "allowed_root": ar, "engines": {"ear": me}},
+                   {"mode": "read", "input_path": self._wj(self.tmp_root / "mr.jsonl", [{"id": "r1", "path": "img1.png"}]), "output_path": self.tmp_root / "mro.jsonl", "allowed_root": ar, "engines": {"read": mr}}):
+            self.assertEqual(run_batch_job(**kw)["processed"], 1)
+        self.assertTrue((wd / "clip_1.wav").is_file() and Path(me.calls[0]["audio_path"]).resolve() == wf.resolve() and Path(mr.calls[0]["image_path"]).resolve() == pf.resolve())
+        self.assertEqual(build_input_manifest(self.tmp_root / "ms.jsonl", mode="sense", total_records=1)["manifest_sha256"],
+                         build_input_manifest(self.tmp_root / "ms.jsonl", mode="sense", total_records=1)["manifest_sha256"])
+        ci, co = self._wj(self.tmp_root / "cli_in.jsonl", [{"id": "c1", "text": "বাংলাদেশ"}]), self.tmp_root / "cli_out.jsonl"
+        proc = subprocess.run([sys.executable, "-m", "shobdo.batch", "--mode", "phonemize", "--input", str(ci), "--output", str(co)],
+                              text=True, capture_output=True, cwd=str(REPO_ROOT), env={**os.environ, "PYTHONPATH": str(REPO_ROOT)}, timeout=30)
+        self.assertTrue(proc.returncode == 0 and (json.loads(proc.stdout)["processed"], json.loads(proc.stdout)["failed"]) == (1, 0), proc.stderr)
 
 
 class TestHygieneZeroEmDashAndStdlibTopLevel(unittest.TestCase):
     def test_zero_em_dashes_in_created_python_and_doc_files(self) -> None:
-        targets = (
-            REPO_ROOT / "shobdo" / "mcp_server.py",
-            REPO_ROOT / "shobdo" / "batch.py",
-            REPO_ROOT / "tests" / "test_mcp_and_batch.py",
-            REPO_ROOT / "docs" / "MCP_AND_AGENT_INTEGRATION.md",
-        )
-        for path in targets:
-            text = path.read_text(encoding="utf-8")
-            self.assertNotIn("\u2014", text, msg=f"Unicode em-dash found in {path}")
+        for rel in ("shobdo/mcp_server.py", "shobdo/batch.py", "tests/test_mcp_and_batch.py", "docs/MCP_AND_AGENT_INTEGRATION.md"):
+            self.assertNotIn(EM_DASH, (REPO_ROOT / rel).read_text(encoding="utf-8"), rel)
 
     def test_top_level_imports_are_stdlib_only(self) -> None:
-        stdlib_names = set(sys.stdlib_module_names) | {"__future__"}
         for rel in ("shobdo/mcp_server.py", "shobdo/batch.py"):
-            src = (REPO_ROOT / rel).read_text(encoding="utf-8")
-            tree = ast.parse(src, filename=rel)
-            for node in tree.body:
-                if isinstance(node, ast.Import):
-                    for alias in node.names:
-                        top = alias.name.split(".", 1)[0]
-                        self.assertIn(top, stdlib_names, msg=f"Non-stdlib top-level import {top!r} in {rel}")
-                elif isinstance(node, ast.ImportFrom):
-                    self.assertEqual(node.level, 0, msg=f"Relative top-level import in {rel}")
-                    assert node.module is not None
-                    top = node.module.split(".", 1)[0]
-                    self.assertIn(top, stdlib_names, msg=f"Non-stdlib top-level import {top!r} in {rel}")
+            assert_pure_stdlib(self, REPO_ROOT / rel, top_level_only=True)
 
     def test_docs_contains_all_four_client_configs_and_tools(self) -> None:
         doc = (REPO_ROOT / "docs" / "MCP_AND_AGENT_INTEGRATION.md").read_text(encoding="utf-8")
-        for client in ("Claude Desktop", "Cursor", "Antigravity", "VS Code"):
-            self.assertIn(client, doc)
-        for tool in (
-            "shobdo_phonemize",
-            "shobdo_normalize",
-            "shobdo_sense",
-            "shobdo_speak_wav",
-            "shobdo_transcribe_wav",
-            "shobdo_read_image",
-            "shobdo_models_info",
-            "shobdo_doctor",
-        ):
-            self.assertIn(tool, doc)
-        self.assertIn("shobdo.batch", doc)
-        self.assertIn("-32602", doc)
+        for tok in ("Claude Desktop", "Cursor", "Antigravity", "VS Code", "shobdo_phonemize", "shobdo_normalize", "shobdo_sense", "shobdo_speak_wav", "shobdo_transcribe_wav", "shobdo_read_image", "shobdo_models_info", "shobdo_doctor", "shobdo.batch", "-32602"):
+            self.assertIn(tok, doc)
 
 
 if __name__ == "__main__":

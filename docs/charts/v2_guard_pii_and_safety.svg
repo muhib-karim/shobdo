@@ -1,32 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 740" width="1280" height="740" role="img" aria-label="Shobdo Guard v1 6-Class Safety Classifier and 7-Entity BIO PII Shield">
   <metadata>{&quot;chart&quot;:&quot;v2_guard_pii_and_safety.svg&quot;,&quot;chart_id&quot;:35,&quot;experiment_id&quot;:&quot;EXP-GUARD-002&quot;,&quot;mode&quot;:&quot;live&quot;,&quot;macro_auroc&quot;:1.0,&quot;macro_pii_f1&quot;:1.0,&quot;size_mb&quot;:6.21}</metadata>
   <defs>
-    <linearGradient id="grdBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#070B19"/>
-      <stop offset="52%" stop-color="#0B1020"/>
-      <stop offset="100%" stop-color="#0F172A"/>
-    </linearGradient>
-    <pattern id="grdGrid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.6" opacity="0.45"/>
-    </pattern>
-    <radialGradient id="grdOrbA" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/>
-      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="grdOrbB" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.13"/>
-      <stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="grdFrame" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.52"/>
-      <stop offset="50%" stop-color="#334155" stop-opacity="0.65"/>
-      <stop offset="100%" stop-color="#10B981" stop-opacity="0.48"/>
-    </linearGradient>
+    <linearGradient id="grdBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#070B19"/><stop offset="52%" stop-color="#0B1020"/><stop offset="100%" stop-color="#0F172A"/></linearGradient>
+    <pattern id="grdGrid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.6" opacity="0.45"/></pattern>
+    <radialGradient id="grdOrbA" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="grdOrbB" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#A78BFA" stop-opacity="0.13"/><stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/></radialGradient>
+    <linearGradient id="grdFrame" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38BDF8" stop-opacity="0.52"/><stop offset="50%" stop-color="#334155" stop-opacity="0.65"/><stop offset="100%" stop-color="#10B981" stop-opacity="0.48"/></linearGradient>
   </defs>
-  <rect width="1280" height="740" rx="14" fill="url(#grdBg)"/>
-  <rect width="1280" height="740" rx="14" fill="url(#grdGrid)"/>
-  <circle cx="260" cy="190" r="250" fill="url(#grdOrbA)"/>
-  <circle cx="1020" cy="520" r="260" fill="url(#grdOrbB)"/>
+  <rect width="1280" height="740" rx="14" fill="url(#grdBg)"/><rect width="1280" height="740" rx="14" fill="url(#grdGrid)"/>
+  <circle cx="260" cy="190" r="250" fill="url(#grdOrbA)"/><circle cx="1020" cy="520" r="260" fill="url(#grdOrbB)"/>
   <rect x="1.0" y="1.0" width="1278" height="738" rx="13" fill="none" stroke="url(#grdFrame)" stroke-width="1.4"/>
   <text x="24.0" y="32.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16.2" font-weight="800" fill="#F8FAFC">Shobdo Guard v1: 6-Class Safety, Bangla/Banglish Prompt-Injection &amp; 7-Entity BIO PII Shield</text>
   <rect x="980.0" y="13.0" width="278.0" height="22.0" rx="11" fill="#10B981" opacity="0.16"/>

@@ -1,0 +1,102 @@
+{
+  "model": "shobdo-bridge-v1",
+  "version": "1.0",
+  "experiment_id": "EXP-BRIDGE-001",
+  "license": "Apache-2.0",
+  "opset": 17,
+  "embed_dim": 384,
+  "mrl_dims": [
+    64,
+    128,
+    256,
+    384
+  ],
+  "total_bytes": 6282031,
+  "total_mb": 6.282,
+  "towers": {
+    "audio": {
+      "ok": true,
+      "tower": "audio",
+      "size_bytes": 1804932,
+      "size_mb": 1.8049,
+      "conv_integer_nodes": 0,
+      "matmul_nbits_nodes": 0,
+      "matmul_integer_nodes": 11,
+      "dynamic_quantize_nodes": 11,
+      "total_nodes": 224,
+      "onnx_file": "shobdo-bridge-audio-v1-int8.onnx",
+      "params": 745152,
+      "parity_max_err": 1.1920928955078125e-07,
+      "min_cosine_similarity": 0.999991
+    },
+    "vision": {
+      "ok": true,
+      "tower": "vision",
+      "size_bytes": 1812418,
+      "size_mb": 1.8124,
+      "conv_integer_nodes": 0,
+      "matmul_nbits_nodes": 0,
+      "matmul_integer_nodes": 6,
+      "dynamic_quantize_nodes": 6,
+      "total_nodes": 219,
+      "onnx_file": "shobdo-bridge-vision-v1-int8.onnx",
+      "params": 692976,
+      "parity_max_err": 1.341104507446289e-07,
+      "min_cosine_similarity": 0.999999
+    },
+    "text": {
+      "ok": true,
+      "tower": "text",
+      "size_bytes": 2664681,
+      "size_mb": 2.6647,
+      "conv_integer_nodes": 0,
+      "matmul_nbits_nodes": 0,
+      "matmul_integer_nodes": 12,
+      "dynamic_quantize_nodes": 12,
+      "total_nodes": 262,
+      "onnx_file": "shobdo-bridge-text-v1-int8.onnx",
+      "params": 1216672,
+      "parity_max_err": 8.940696716308594e-08,
+      "min_cosine_similarity": 0.99997
+    }
+  },
+  "estimated_params": {
+    "audio": 745152,
+    "vision": 692976,
+    "text": 1217248,
+    "total": 2655376
+  },
+  "config": {
+    "embed_dim": 384,
+    "mrl_dims": [
+      64,
+      128,
+      256,
+      384
+    ],
+    "sample_rate": 16000,
+    "n_mels": 40,
+    "audio_channels": 192,
+    "audio_se_bottleneck": 48,
+    "audio_dilations": [
+      1,
+      2
+    ],
+    "vision_height": 48,
+    "vision_max_w": 512,
+    "vision_channels": [
+      48,
+      96,
+      192
+    ],
+    "vision_layers": 2,
+    "byte_vocab_size": 260,
+    "ngram_buckets": 4096,
+    "max_seq_len": 128,
+    "text_d_model": 192,
+    "text_emb_dim": 64,
+    "text_layers": 3,
+    "text_d_ff": 512,
+    "dropout": 0.05
+  }
+}

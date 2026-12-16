@@ -1,4 +1,4 @@
-"""Modality #9 — Shobdo Echo v1.0: Ultra-compact (<6.5 MB INT8) Speaker Verification & Multi-Speaker Diarization.
+"""Modality #9: Shobdo Echo v1.0 - Ultra-compact (<6.5 MB INT8) Speaker Verification & Multi-Speaker Diarization.
 
 License: Apache-2.0
 Zero top-level heavy imports (`torch`, `onnx`, `onnxruntime`, `numpy` are loaded lazily).

@@ -160,15 +160,10 @@ class GuardONNX:
         if not self.fallback_mode and self.model_path is not None:
             try:
                 import numpy as np
-                import onnxruntime as ort
+                from shobdo._core import create_ort_session
 
                 self._np = np
-                opts = ort.SessionOptions()
-                opts.intra_op_num_threads = self.threads
-                opts.inter_op_num_threads = 1
-                self.session = ort.InferenceSession(
-                    str(self.model_path), opts, providers=["CPUExecutionProvider"]
-                )
+                self.session = create_ort_session(self.model_path, self.threads)
             except ImportError:
                 if fallback_mode is False:
                     raise

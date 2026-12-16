@@ -1,1900 +1,653 @@
-"""Top-K Sparse Autoencoder (SAE) monosemantic feature discovery & causal steering for Shobdo Sense v2.0.
-
-Implements EXP-INTERP-003 mechanistic interpretability primitives:
-  - TopKSparseAutoencoder: overcomplete d_in -> (expansion * d_in) sparse autoencoder with exact
-    Top-K non-negative activation, unit-norm decoder columns (||W_dec[:, j]||_2 == 1), AuxK
-    dead-latent revival, dead-latent tracking, and L0 / MSE / R^2 / explained-variance metrics.
-  - Three execution backends with identical mathematical contracts:
-      1. PyTorch (GPU CUDA / MPS / CPU fast training path when torch is installed)
-      2. NumPy (vectorized BLAS CPU training path when numpy is installed)
-      3. Pure Python stdlib (zero external dependencies; uses math.sumprod + sparse backward pass)
-  - score_monosemantic_features: per-latent precision, recall, F1, selectivity ratio, activation
-    purity, and top firing examples for Bangla dialects and Sense mode/script tags.
-  - evaluate_causal_steering: quantifies target-dialect probability / logit shift and semantic
-    similarity preservation (character n-gram cosine + representation cosine) when clamping top
-    monosemantic SAE features at Loop 2 across alpha in {-2, 0, +1, +2, +3}.
-
-Top-level imports are strictly Python standard library only.
-"""
+"""Top-K Sparse Autoencoder (SAE) monosemantic feature discovery & causal steering for Shobdo Sense v2.0."""
 
 from __future__ import annotations
-
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
-import heapq
-import math
-import operator
-import random
+import heapq, math, operator, random
 from typing import Any
 
-BANGLA_DIALECTS: tuple[str, ...] = (
-    "Barishal",
-    "Chittagong",
-    "Mymensingh",
-    "Noakhali",
-    "Sylhet",
-)
-
-SENSE_CORE_MODES: tuple[str, ...] = (
-    "<bn>",
-    "<dialect>",
-    "<mix>",
-    "<fix>",
-    "<roman>",
-)
-
+BANGLA_DIALECTS: tuple[str, ...] = ("Barishal", "Chittagong", "Mymensingh", "Noakhali", "Sylhet")
+SENSE_CORE_MODES: tuple[str, ...] = ("<bn>", "<dialect>", "<mix>", "<fix>", "<roman>")
 DEFAULT_STEERING_ALPHAS: tuple[float, ...] = (-2.0, 0.0, 1.0, 2.0, 3.0)
-
-_MUL = operator.mul
-_HAS_SUMPROD = hasattr(math, "sumprod")
+_MUL, _HAS_SUMPROD = operator.mul, hasattr(math, "sumprod")
 
 
 def _sumprod(a: Sequence[float], b: Sequence[float]) -> float:
-    if _HAS_SUMPROD:
-        return float(math.sumprod(a, b))
-    return float(sum(map(_MUL, a, b)))
-
+    return float(math.sumprod(a, b)) if _HAS_SUMPROD else float(sum(map(_MUL, a, b)))
 
 def _try_import_numpy() -> Any | None:
-    try:
-        import numpy as np
-
-        return np
-    except ImportError:
-        return None
-
+    try: import numpy as np; return np
+    except ImportError: return None
 
 def _try_import_torch() -> Any | None:
-    try:
-        import torch
-
-        return torch
-    except ImportError:
-        return None
+    try: import torch; return torch
+    except ImportError: return None
 
 
 def assert_finite_structure(obj: Any, path: str = "$") -> None:
     """Recursively verify that a JSON-serializable structure contains zero NaN or Inf values."""
-    if isinstance(obj, bool) or obj is None or isinstance(obj, (int, str)):
-        return
+    if isinstance(obj, bool) or obj is None or isinstance(obj, (int, str)): return
     if isinstance(obj, float):
-        if not math.isfinite(obj):
-            raise ValueError(f"Non-finite float at {path}: {obj!r}")
+        if not math.isfinite(obj): raise ValueError(f"Non-finite float at {path}: {obj!r}")
         return
     if isinstance(obj, dict):
-        for k, v in obj.items():
-            assert_finite_structure(v, f"{path}.{k}")
+        for k, v in obj.items(): assert_finite_structure(v, f"{path}.{k}")
         return
     if isinstance(obj, (list, tuple)):
-        for i, v in enumerate(obj):
-            assert_finite_structure(v, f"{path}[{i}]")
+        for i, v in enumerate(obj): assert_finite_structure(v, f"{path}[{i}]")
         return
     raise TypeError(f"Non-JSON type {type(obj).__name__} at {path}")
 
 
 def _to_2d_list(x: Any) -> list[list[float]]:
-    """Convert 1D/2D array-like (list, tuple, numpy.ndarray, torch.Tensor) to 2D list of floats."""
-    if hasattr(x, "detach") and callable(x.detach):
-        x = x.detach().cpu()
-    if hasattr(x, "tolist") and callable(x.tolist):
-        x = x.tolist()
-    if not isinstance(x, (list, tuple)) or len(x) == 0:
-        return []
-    first = x[0]
-    if isinstance(first, (int, float)):
-        return [[float(v) for v in x]]
-    return [[float(v) for v in row] for row in x]
+    if hasattr(x, "detach") and callable(x.detach): x = x.detach().cpu()
+    if hasattr(x, "tolist") and callable(x.tolist): x = x.tolist()
+    if not isinstance(x, (list, tuple)) or not x: return []
+    return [[float(v) for v in x]] if isinstance(x[0], (int, float)) else [[float(v) for v in r] for r in x]
 
 
 def _to_1d_list(x: Any) -> list[float]:
-    if hasattr(x, "detach") and callable(x.detach):
-        x = x.detach().cpu()
-    if hasattr(x, "tolist") and callable(x.tolist):
-        x = x.tolist()
+    if hasattr(x, "detach") and callable(x.detach): x = x.detach().cpu()
+    if hasattr(x, "tolist") and callable(x.tolist): x = x.tolist()
     return [float(v) for v in x]
 
 
 def vector_cosine_similarity(vec_a: Sequence[float], vec_b: Sequence[float]) -> float:
-    """Compute exact cosine similarity between two 1D float sequences, bounded to [-1.0, 1.0]."""
-    a = _to_1d_list(vec_a)
-    b = _to_1d_list(vec_b)
-    if len(a) != len(b) or not a:
-        raise ValueError(f"vector_cosine_similarity requires equal nonempty lengths, got {len(a)} and {len(b)}")
-    dot = _sumprod(a, b)
-    na = math.sqrt(max(_sumprod(a, a), 0.0))
-    nb = math.sqrt(max(_sumprod(b, b), 0.0))
-    if na <= 1e-12 or nb <= 1e-12:
-        return 0.0
-    val = dot / (na * nb)
-    return max(-1.0, min(1.0, float(val)))
+    a, b = _to_1d_list(vec_a), _to_1d_list(vec_b)
+    if len(a) != len(b) or not a: raise ValueError(f"vector_cosine_similarity requires equal nonempty lengths, got {len(a)} and {len(b)}")
+    na, nb = math.sqrt(max(_sumprod(a, a), 0.0)), math.sqrt(max(_sumprod(b, b), 0.0))
+    return 0.0 if (na <= 1e-12 or nb <= 1e-12) else max(-1.0, min(1.0, float(_sumprod(a, b) / (na * nb))))
 
 
 def char_ngram_jaccard_and_cosine(text_a: str, text_b: str, n: int = 3) -> dict[str, float]:
-    """Compute character n-gram cosine and Jaccard similarity between two Unicode strings."""
-    sa = " ".join((text_a or "").strip().split())
-    sb = " ".join((text_b or "").strip().split())
-    if not sa and not sb:
-        return {"char_ngram_cosine": 1.0, "char_ngram_jaccard": 1.0}
-    if not sa or not sb:
-        return {"char_ngram_cosine": 0.0, "char_ngram_jaccard": 0.0}
-    if sa == sb:
-        return {"char_ngram_cosine": 1.0, "char_ngram_jaccard": 1.0}
-
-    eff_n = max(1, min(int(n), len(sa), len(sb)))
-    ca = Counter(sa[i : i + eff_n] for i in range(len(sa) - eff_n + 1))
-    cb = Counter(sb[i : i + eff_n] for i in range(len(sb) - eff_n + 1))
-
-    keys = set(ca.keys()) | set(cb.keys())
-    if not keys:
-        return {"char_ngram_cosine": 0.0, "char_ngram_jaccard": 0.0}
-
-    dot = sum(ca[k] * cb[k] for k in ca if k in cb)
-    na = math.sqrt(sum(v * v for v in ca.values()))
-    nb = math.sqrt(sum(v * v for v in cb.values()))
-    cos = float(dot / (na * nb)) if (na > 0.0 and nb > 0.0) else 0.0
-
-    inter = sum(min(ca[k], cb[k]) for k in keys)
+    sa, sb = " ".join((text_a or "").strip().split()), " ".join((text_b or "").strip().split())
+    if not sa and not sb: return {"char_ngram_cosine": 1.0, "char_ngram_jaccard": 1.0}
+    if not sa or not sb: return {"char_ngram_cosine": 0.0, "char_ngram_jaccard": 0.0}
+    if sa == sb: return {"char_ngram_cosine": 1.0, "char_ngram_jaccard": 1.0}
+    en = max(1, min(int(n), len(sa), len(sb)))
+    ca, cb = Counter(sa[i : i + en] for i in range(len(sa) - en + 1)), Counter(sb[i : i + en] for i in range(len(sb) - en + 1))
+    if not (keys := set(ca) | set(cb)): return {"char_ngram_cosine": 0.0, "char_ngram_jaccard": 0.0}
+    na, nb = math.sqrt(sum(v * v for v in ca.values())), math.sqrt(sum(v * v for v in cb.values()))
+    cos = float(sum(ca[k] * cb[k] for k in ca if k in cb) / (na * nb)) if (na > 0.0 and nb > 0.0) else 0.0
     union = sum(max(ca[k], cb[k]) for k in keys)
-    jac = float(inter / union) if union > 0 else 0.0
-    return {
-        "char_ngram_cosine": round(max(0.0, min(1.0, cos)), 6),
-        "char_ngram_jaccard": round(max(0.0, min(1.0, jac)), 6),
-    }
+    jac = float(sum(min(ca[k], cb[k]) for k in keys) / union) if union > 0 else 0.0
+    return {"char_ngram_cosine": round(max(0.0, min(1.0, cos)), 6), "char_ngram_jaccard": round(max(0.0, min(1.0, jac)), 6)}
 
 
 def softmax_probs(logits: Mapping[str, float]) -> dict[str, float]:
-    """Numerically stable softmax over a dict of class logits."""
-    if not logits:
-        return {}
-    max_v = max(float(v) for v in logits.values())
-    exps = {k: math.exp(max(-700.0, min(700.0, float(v) - max_v))) for k, v in logits.items()}
-    total = sum(exps.values())
-    if total <= 0.0:
-        u = 1.0 / float(len(logits))
-        return {k: u for k in logits}
-    return {k: float(v / total) for k, v in exps.items()}
+    if not logits: return {}
+    mv = max(float(v) for v in logits.values())
+    exps = {k: math.exp(max(-700.0, min(700.0, float(v) - mv))) for k, v in logits.items()}
+    tot = sum(exps.values())
+    return {k: 1.0 / len(logits) for k in logits} if tot <= 0.0 else {k: float(v / tot) for k, v in exps.items()}
 
 
 def _spearman_rank_corr(xs: Sequence[float], ys: Sequence[float]) -> float:
-    """Pure-Python Spearman rank correlation (returns 0.0 if either sequence is constant)."""
     n = len(xs)
-    if n < 2 or n != len(ys):
-        return 0.0
-
+    if n < 2 or n != len(ys): return 0.0
     def _ranks(vals: Sequence[float]) -> list[float]:
-        indexed = sorted(enumerate(float(v) for v in vals), key=lambda kv: kv[1])
-        ranks = [0.0] * n
-        i = 0
+        idx, ranks, i = sorted(enumerate(map(float, vals)), key=lambda kv: kv[1]), [0.0] * n, 0
         while i < n:
             j = i
-            while j + 1 < n and indexed[j + 1][1] == indexed[i][1]:
-                j += 1
-            avg_rank = 0.5 * (i + j) + 1.0
-            for k in range(i, j + 1):
-                ranks[indexed[k][0]] = avg_rank
+            while j + 1 < n and idx[j + 1][1] == idx[i][1]: j += 1
+            ar = 0.5 * (i + j) + 1.0
+            for k in range(i, j + 1): ranks[idx[k][0]] = ar
             i = j + 1
         return ranks
-
-    rx = _ranks(xs)
-    ry = _ranks(ys)
-    mx = sum(rx) / n
-    my = sum(ry) / n
-    num = sum((rx[i] - mx) * (ry[i] - my) for i in range(n))
-    dx = math.sqrt(sum((rx[i] - mx) ** 2 for i in range(n)))
-    dy = math.sqrt(sum((ry[i] - my) ** 2 for i in range(n)))
-    if dx <= 1e-12 or dy <= 1e-12:
-        return 0.0
-    return max(-1.0, min(1.0, float(num / (dx * dy))))
+    rx, ry = _ranks(xs), _ranks(ys); mx, my = sum(rx) / n, sum(ry) / n
+    dx, dy = math.sqrt(sum((a - mx) ** 2 for a in rx)), math.sqrt(sum((b - my) ** 2 for b in ry))
+    return 0.0 if (dx <= 1e-12 or dy <= 1e-12) else max(-1.0, min(1.0, float(sum((rx[i] - mx) * (ry[i] - my) for i in range(n)) / (dx * dy))))
 
 
 def _normalize_vec_py(vec: list[float], rng: random.Random) -> list[float]:
-    norm_sq = _sumprod(vec, vec)
-    if norm_sq <= 1e-24:
-        vec = [rng.gauss(0.0, 1.0) for _ in range(len(vec))]
-        norm_sq = _sumprod(vec, vec)
-    inv_norm = 1.0 / math.sqrt(max(norm_sq, 1e-24))
-    return [v * inv_norm for v in vec]
+    if (ns := _sumprod(vec, vec)) <= 1e-24:
+        vec = [rng.gauss(0.0, 1.0) for _ in range(len(vec))]; ns = _sumprod(vec, vec)
+    inv = 1.0 / math.sqrt(max(ns, 1e-24))
+    return [v * inv for v in vec]
 
 
 def _topk_indices_and_values_py(pre: list[float], k: int) -> tuple[list[int], list[float]]:
-    """Select top-k indices by pre-activation and apply ReLU non-negativity."""
-    m = len(pre)
-    if k >= m:
-        pairs = [(pre[j], j) for j in range(m)]
-        pairs.sort(reverse=True)
-    else:
-        pairs = heapq.nlargest(k, ((pre[j], j) for j in range(m)))
-    idxs: list[int] = []
-    vals: list[float] = []
-    for val, idx in pairs:
-        if val > 0.0:
-            idxs.append(idx)
-            vals.append(val)
+    pairs = sorted(((pre[j], j) for j in range(len(pre))), reverse=True) if k >= len(pre) else heapq.nlargest(k, ((pre[j], j) for j in range(len(pre))))
+    idxs, vals = [], []
+    for v, j in pairs:
+        if v > 0.0: idxs.append(j); vals.append(v)
     return idxs, vals
 
 
 class TopKSparseAutoencoder:
-    """Overcomplete Top-K Sparse Autoencoder with exact unit-norm decoder columns and dead-latent tracking.
+    """Overcomplete Top-K Sparse Autoencoder with exact unit-norm decoder columns and dead-latent tracking."""
 
-    Forward equations:
-        x_c   = x - b_pre
-        pre   = x_c @ W_enc + b_enc
-        z     = TopK(ReLU(pre), k=top_k)
-        x_hat = z @ W_dec.T + b_pre
-
-    Constraint enforced after initialization and every optimizer step:
-        ||W_dec[:, j]||_2 == 1.0  for all j in 0 .. n_latents - 1.
-    """
-
-    def __init__(
-        self,
-        d_in: int,
-        expansion: int = 4,
-        top_k: int = 16,
-        *,
-        n_latents: int | None = None,
-        seed: int = 42,
-        backend: str = "auto",
-        device: str = "auto",
-        dead_steps_threshold: int = 120,
-        aux_k_coeff: float = 1.0 / 32.0,
-    ) -> None:
-        if int(d_in) < 1:
-            raise ValueError(f"d_in must be >= 1, got {d_in}")
-        if int(expansion) < 1:
-            raise ValueError(f"expansion must be >= 1, got {expansion}")
-        resolved_latents = int(n_latents) if n_latents is not None else int(d_in) * int(expansion)
-        if resolved_latents < 1:
-            raise ValueError(f"n_latents must be >= 1, got {resolved_latents}")
-        if not (1 <= int(top_k) <= resolved_latents):
-            raise ValueError(f"top_k must be in 1..{resolved_latents}, got {top_k}")
-        if backend not in ("auto", "torch", "numpy", "python"):
-            raise ValueError(f"Unsupported backend {backend!r}")
-
-        self.d_in: int = int(d_in)
-        self.n_latents: int = resolved_latents
-        self.expansion: float = round(resolved_latents / float(d_in), 4)
-        self.top_k: int = int(top_k)
-        self.seed: int = int(seed)
-        self.dead_steps_threshold: int = max(5, int(dead_steps_threshold))
-        self.aux_k_coeff: float = max(0.0, float(aux_k_coeff))
-
-        # Resolve execution backend and device
+    def __init__(self, d_in: int, expansion: int = 4, top_k: int = 16, *, n_latents: int | None = None,
+                 seed: int = 42, backend: str = "auto", device: str = "auto", dead_steps_threshold: int = 120,
+                 aux_k_coeff: float = 1.0 / 32.0) -> None:
+        if int(d_in) < 1 or int(expansion) < 1: raise ValueError("d_in and expansion must be >= 1")
+        rl = int(n_latents) if n_latents is not None else int(d_in) * int(expansion)
+        if rl < 1 or not (1 <= int(top_k) <= rl): raise ValueError(f"Invalid n_latents={rl}, top_k={top_k}")
+        if backend not in ("auto", "torch", "numpy", "python"): raise ValueError(f"Unsupported backend {backend!r}")
+        self.d_in, self.n_latents, self.expansion = int(d_in), rl, round(rl / float(d_in), 4)
+        self.top_k, self.seed, self.dead_steps_threshold, self.aux_k_coeff = int(top_k), int(seed), max(5, int(dead_steps_threshold)), max(0.0, float(aux_k_coeff))
         self._torch = _try_import_torch() if backend in ("auto", "torch") else None
         self._np = _try_import_numpy() if backend in ("auto", "numpy", "torch") else None
-
-        if backend == "torch":
-            if self._torch is None:
-                raise RuntimeError("backend='torch' requested but PyTorch is not installed")
-            self.backend = "torch"
-        elif backend == "numpy":
-            if self._np is None:
-                raise RuntimeError("backend='numpy' requested but NumPy is not installed")
-            self.backend = "numpy"
-        elif backend == "python":
-            self.backend = "python"
-        else:
-            if self._torch is not None:
-                self.backend = "torch"
-            elif self._np is not None:
-                self.backend = "numpy"
-            else:
-                self.backend = "python"
-
+        if backend in ("torch", "numpy") and getattr(self, f"_{'torch' if backend == 'torch' else 'np'}") is None:
+            raise RuntimeError(f"backend={backend!r} requested but unavailable")
+        self.backend = backend if backend != "auto" else ("torch" if self._torch is not None else ("numpy" if self._np is not None else "python"))
         if self.backend == "torch":
-            torch = self._torch
-            if device == "auto":
-                if torch.cuda.is_available():
-                    self.device = "cuda"
-                elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
-                    self.device = "mps"
-                else:
-                    self.device = "cpu"
-            else:
-                self.device = str(device)
-        else:
-            self.device = "cpu"
-
-        self._steps_trained: int = 0
-        self._steps_since_fired: list[int] = [0] * self.n_latents
-        self._train_fire_counts: list[int] = [0] * self.n_latents
-        self._resample_events: int = 0
+            t = self._torch
+            self.device = ("cuda" if t.cuda.is_available() else ("mps" if hasattr(t.backends, "mps") and t.backends.mps.is_available() else "cpu")) if device == "auto" else str(device)
+        else: self.device = "cpu"
+        self._steps_trained, self._resample_events = 0, 0
+        self._steps_since_fired, self._train_fire_counts = [0] * rl, [0] * rl
         self._rng = random.Random(self.seed)
-
-        # Initialize parameters deterministically per backend
         self._init_parameters()
 
     def _init_parameters(self) -> None:
-        enc_scale = 1.0 / math.sqrt(float(self.top_k))
+        es = 1.0 / math.sqrt(float(self.top_k))
         if self.backend == "python":
             rng = random.Random(self.seed)
-            self._b_pre: Any = [0.0] * self.d_in
-            self._b_enc: Any = [0.0] * self.n_latents
-            # Store columns as list of n_latents vectors of length d_in for fast sumprod
-            dec_cols: list[list[float]] = []
-            enc_cols: list[list[float]] = []
-            for _ in range(self.n_latents):
-                col = _normalize_vec_py([rng.gauss(0.0, 1.0) for _ in range(self.d_in)], rng)
-                dec_cols.append(col)
-                enc_cols.append([v * enc_scale for v in col])
-            self._dec_cols: list[list[float]] = dec_cols
-            self._enc_cols: list[list[float]] = enc_cols
-            self.normalize_decoder_columns()
-            return
-
-        if self.backend == "numpy":
-            np = self._np
-            gen = np.random.default_rng(self.seed)
-            w_dec = gen.standard_normal((self.d_in, self.n_latents)).astype(np.float64)
-            norms = np.maximum(np.linalg.norm(w_dec, axis=0, keepdims=True), 1e-12)
-            w_dec = w_dec / norms
-            self._w_dec: Any = w_dec
-            self._w_enc: Any = (w_dec * enc_scale).copy()
-            self._b_pre = np.zeros((self.d_in,), dtype=np.float64)
-            self._b_enc = np.zeros((self.n_latents,), dtype=np.float64)
-            self.normalize_decoder_columns()
-            return
-
-        # PyTorch backend
-        torch = self._torch
-        gen = torch.Generator(device="cpu")
-        gen.manual_seed(self.seed)
-        w_dec = torch.randn((self.d_in, self.n_latents), generator=gen, dtype=torch.float32)
-        w_dec = w_dec / torch.clamp(torch.linalg.norm(w_dec, dim=0, keepdim=True), min=1e-12)
-        dev = torch.device(self.device)
-        self._w_dec = w_dec.to(dev).requires_grad_(True)
-        self._w_enc = (w_dec * enc_scale).clone().to(dev).requires_grad_(True)
-        self._b_pre = torch.zeros((self.d_in,), dtype=torch.float32, device=dev, requires_grad=True)
-        self._b_enc = torch.zeros((self.n_latents,), dtype=torch.float32, device=dev, requires_grad=True)
+            self._b_pre, self._b_enc = [0.0] * self.d_in, [0.0] * self.n_latents
+            self._dec_cols = [_normalize_vec_py([rng.gauss(0.0, 1.0) for _ in range(self.d_in)], rng) for _ in range(self.n_latents)]
+            self._enc_cols = [[v * es for v in col] for col in self._dec_cols]
+        elif self.backend == "numpy":
+            np = self._np; wd = np.random.default_rng(self.seed).standard_normal((self.d_in, self.n_latents)).astype(np.float64)
+            self._w_dec = wd / np.maximum(np.linalg.norm(wd, axis=0, keepdims=True), 1e-12)
+            self._w_enc, self._b_pre, self._b_enc = (self._w_dec * es).copy(), np.zeros((self.d_in,), dtype=np.float64), np.zeros((self.n_latents,), dtype=np.float64)
+        else:
+            t = self._torch; gen = t.Generator(device="cpu"); gen.manual_seed(self.seed)
+            wd = t.randn((self.d_in, self.n_latents), generator=gen, dtype=t.float32); wd /= t.clamp(t.linalg.norm(wd, dim=0, keepdim=True), min=1e-12)
+            dev = t.device(self.device)
+            self._w_dec, self._w_enc = wd.to(dev).requires_grad_(True), (wd * es).clone().to(dev).requires_grad_(True)
+            self._b_pre, self._b_enc = t.zeros((self.d_in,), dtype=t.float32, device=dev, requires_grad=True), t.zeros((self.n_latents,), dtype=t.float32, device=dev, requires_grad=True)
         self.normalize_decoder_columns()
 
     def normalize_decoder_columns(self) -> None:
-        """Project every decoder column W_dec[:, j] onto the exact unit L2 sphere."""
         if self.backend == "python":
-            for j in range(self.n_latents):
-                self._dec_cols[j] = _normalize_vec_py(self._dec_cols[j], self._rng)
-            return
-
-        if self.backend == "numpy":
-            np = self._np
-            norms = np.linalg.norm(self._w_dec, axis=0, keepdims=True)
-            zero_mask = (norms[0] <= 1e-12)
-            if bool(np.any(zero_mask)):
-                gen = np.random.default_rng(self.seed + self._steps_trained + 17)
-                n_zero = int(np.sum(zero_mask))
-                repl = gen.standard_normal((self.d_in, n_zero)).astype(np.float64)
-                repl /= np.maximum(np.linalg.norm(repl, axis=0, keepdims=True), 1e-12)
-                self._w_dec[:, zero_mask] = repl
+            self._dec_cols = [_normalize_vec_py(c, self._rng) for c in self._dec_cols]
+        elif self.backend == "numpy":
+            np = self._np; norms = np.linalg.norm(self._w_dec, axis=0, keepdims=True); zm = norms[0] <= 1e-12
+            if bool(np.any(zm)):
+                repl = np.random.default_rng(self.seed + self._steps_trained + 17).standard_normal((self.d_in, int(np.sum(zm)))).astype(np.float64)
+                self._w_dec[:, zm] = repl / np.maximum(np.linalg.norm(repl, axis=0, keepdims=True), 1e-12)
                 norms = np.linalg.norm(self._w_dec, axis=0, keepdims=True)
             self._w_dec /= np.maximum(norms, 1e-12)
-            return
-
-        torch = self._torch
-        with torch.no_grad():
-            norms = torch.linalg.norm(self._w_dec.data, dim=0, keepdim=True)
-            zero_mask = (norms[0] <= 1e-12)
-            if bool(torch.any(zero_mask).item()):
-                n_zero = int(zero_mask.sum().item())
-                repl = torch.randn((self.d_in, n_zero), device=self._w_dec.device, dtype=self._w_dec.dtype)
-                repl = repl / torch.clamp(torch.linalg.norm(repl, dim=0, keepdim=True), min=1e-12)
-                self._w_dec.data[:, zero_mask] = repl
-                norms = torch.linalg.norm(self._w_dec.data, dim=0, keepdim=True)
-            self._w_dec.data.div_(torch.clamp(norms, min=1e-12))
+        else:
+            t = self._torch
+            with t.no_grad():
+                norms = t.linalg.norm(self._w_dec.data, dim=0, keepdim=True); zm = norms[0] <= 1e-12
+                if bool(t.any(zm).item()):
+                    repl = t.randn((self.d_in, int(zm.sum().item())), device=self._w_dec.device, dtype=self._w_dec.dtype)
+                    self._w_dec.data[:, zm] = repl / t.clamp(t.linalg.norm(repl, dim=0, keepdim=True), min=1e-12)
+                    norms = t.linalg.norm(self._w_dec.data, dim=0, keepdim=True)
+                self._w_dec.data.div_(t.clamp(norms, min=1e-12))
 
     def decoder_column_norms(self) -> list[float]:
-        """Return exact L2 norms of all n_latents decoder columns."""
-        if self.backend == "python":
-            return [math.sqrt(max(_sumprod(col, col), 0.0)) for col in self._dec_cols]
-        if self.backend == "numpy":
-            np = self._np
-            return [float(v) for v in np.linalg.norm(self._w_dec, axis=0).tolist()]
-        torch = self._torch
-        with torch.no_grad():
-            return [float(v) for v in torch.linalg.norm(self._w_dec.data, dim=0).detach().cpu().tolist()]
+        if self.backend == "python": return [math.sqrt(max(_sumprod(c, c), 0.0)) for c in self._dec_cols]
+        if self.backend == "numpy": return [float(v) for v in self._np.linalg.norm(self._w_dec, axis=0).tolist()]
+        with self._torch.no_grad(): return [float(v) for v in self._torch.linalg.norm(self._w_dec.data, dim=0).detach().cpu().tolist()]
 
     def get_decoder_column(self, latent_idx: int) -> list[float]:
-        """Return decoder direction vector d_j (length d_in, unit L2 norm) as a Python float list."""
         j = int(latent_idx)
-        if not (0 <= j < self.n_latents):
-            raise IndexError(f"latent_idx {j} out of range 0..{self.n_latents - 1}")
-        if self.backend == "python":
-            return list(self._dec_cols[j])
-        if self.backend == "numpy":
-            return [float(v) for v in self._w_dec[:, j].tolist()]
-        torch = self._torch
-        with torch.no_grad():
-            return [float(v) for v in self._w_dec.data[:, j].detach().cpu().tolist()]
+        if not (0 <= j < self.n_latents): raise IndexError(f"latent_idx {j} out of range 0..{self.n_latents - 1}")
+        if self.backend == "python": return list(self._dec_cols[j])
+        if self.backend == "numpy": return [float(v) for v in self._w_dec[:, j].tolist()]
+        with self._torch.no_grad(): return [float(v) for v in self._torch.as_tensor(self._w_dec.data[:, j]).detach().cpu().tolist()]
 
     def _init_from_data_python(self, rows: list[list[float]]) -> None:
-        n = len(rows)
-        d = self.d_in
-        mean = [0.0] * d
-        for r in rows:
-            for i in range(d):
-                mean[i] += r[i]
-        inv_n = 1.0 / float(n)
-        self._b_pre = [v * inv_n for v in mean]
-
+        n, d, rng = len(rows), self.d_in, random.Random(self.seed + 101)
+        self._b_pre = [sum(r[i] for r in rows) / float(n) for i in range(d)]
         centered = [[r[i] - self._b_pre[i] for i in range(d)] for r in rows]
-        var_sum = 0.0
-        for c in centered:
-            var_sum += _sumprod(c, c)
-        rms = math.sqrt(max(var_sum / float(n * d), 1e-12))
-
-        rng = random.Random(self.seed + 101)
-        perm = list(range(n))
-        rng.shuffle(perm)
-        enc_scale = 1.0 / math.sqrt(float(self.top_k))
-
+        rms = math.sqrt(max(sum(_sumprod(c, c) for c in centered) / float(n * d), 1e-12))
+        perm = list(range(n)); rng.shuffle(perm); es = 1.0 / math.sqrt(float(self.top_k))
         for j in range(self.n_latents):
-            if j < n:
-                base = centered[perm[j]]
-                noise_std = 0.10 * rms
-                vec = [base[i] + rng.gauss(0.0, noise_std) for i in range(d)]
+            if j < n: vec = [centered[perm[j]][i] + rng.gauss(0.0, 0.10 * rms) for i in range(d)]
             else:
-                a = centered[perm[j % n]]
-                b = centered[perm[(j * 7 + 3) % n]]
-                noise_std = 0.25 * rms
-                if j % 2 == 0:
-                    vec = [a[i] - b[i] + rng.gauss(0.0, noise_std) for i in range(d)]
-                else:
-                    vec = [0.5 * (a[i] + b[i]) + rng.gauss(0.0, noise_std) for i in range(d)]
-            col = _normalize_vec_py(vec, rng)
-            self._dec_cols[j] = col
-            self._enc_cols[j] = [v * enc_scale for v in col]
-        self._b_enc = [0.0] * self.n_latents
-        self.normalize_decoder_columns()
+                a, b = centered[perm[j % n]], centered[perm[(j * 7 + 3) % n]]
+                vec = [(a[i] - b[i] if j % 2 == 0 else 0.5 * (a[i] + b[i])) + rng.gauss(0.0, 0.25 * rms) for i in range(d)]
+            col = _normalize_vec_py(vec, rng); self._dec_cols[j], self._enc_cols[j] = col, [v * es for v in col]
+        self._b_enc = [0.0] * self.n_latents; self.normalize_decoder_columns()
 
     def _init_from_data_numpy(self, arr: Any) -> None:
-        np = self._np
-        n = int(arr.shape[0])
-        mean = np.mean(arr, axis=0)
-        self._b_pre = mean.astype(np.float64, copy=True)
-        centered = arr - self._b_pre[None, :]
-        rms = float(math.sqrt(max(float(np.mean(centered * centered)), 1e-12)))
-
-        gen = np.random.default_rng(self.seed + 101)
-        perm = gen.permutation(n)
-        w_dec = np.empty((self.d_in, self.n_latents), dtype=np.float64)
-
-        n_direct = min(n, self.n_latents)
-        direct_vecs = centered[perm[:n_direct]].T + gen.normal(0.0, 0.10 * rms, size=(self.d_in, n_direct))
-        w_dec[:, :n_direct] = direct_vecs
-
-        if self.n_latents > n_direct:
-            rem = self.n_latents - n_direct
-            idx_a = perm[np.arange(rem) % n]
-            idx_b = perm[(np.arange(rem) * 7 + 3) % n]
-            signs = np.where((np.arange(rem) % 2) == 0, -1.0, 0.5)
-            scales = np.where((np.arange(rem) % 2) == 0, 1.0, 0.5)
-            comb = (
-                centered[idx_a] * scales[:, None]
-                + centered[idx_b] * signs[:, None]
-                + gen.normal(0.0, 0.25 * rms, size=(rem, self.d_in))
-            )
-            w_dec[:, n_direct:] = comb.T
-
-        norms = np.maximum(np.linalg.norm(w_dec, axis=0, keepdims=True), 1e-12)
-        self._w_dec = w_dec / norms
-        enc_scale = 1.0 / math.sqrt(float(self.top_k))
-        self._w_enc = (self._w_dec * enc_scale).copy()
-        self._b_enc = np.zeros((self.n_latents,), dtype=np.float64)
+        np = self._np; n = int(arr.shape[0]); self._b_pre = np.mean(arr, axis=0).astype(np.float64, copy=True)
+        centered = arr - self._b_pre[None, :]; rms = float(math.sqrt(max(float(np.mean(centered * centered)), 1e-12)))
+        gen = np.random.default_rng(self.seed + 101); perm = gen.permutation(n); wd = np.empty((self.d_in, self.n_latents), dtype=np.float64)
+        nd = min(n, self.n_latents); wd[:, :nd] = centered[perm[:nd]].T + gen.normal(0.0, 0.10 * rms, size=(self.d_in, nd))
+        if self.n_latents > nd:
+            rem = self.n_latents - nd; ar = np.arange(rem); ev = (ar % 2) == 0
+            wd[:, nd:] = (centered[perm[ar % n]] * np.where(ev, 1.0, 0.5)[:, None] + centered[perm[(ar * 7 + 3) % n]] * np.where(ev, -1.0, 0.5)[:, None] + gen.normal(0.0, 0.25 * rms, size=(rem, self.d_in))).T
+        self._w_dec = wd / np.maximum(np.linalg.norm(wd, axis=0, keepdims=True), 1e-12)
+        self._w_enc, self._b_enc = (self._w_dec / math.sqrt(float(self.top_k))).copy(), np.zeros((self.n_latents,), dtype=np.float64)
         self.normalize_decoder_columns()
 
-    def _init_from_data_torch(self, x_tensor: Any) -> None:
-        torch = self._torch
-        with torch.no_grad():
-            n = int(x_tensor.shape[0])
-            mean = x_tensor.mean(dim=0)
-            self._b_pre.data.copy_(mean)
-            centered = x_tensor - mean.unsqueeze(0)
+    def _init_from_data_torch(self, xt: Any) -> None:
+        t = self._torch
+        with t.no_grad():
+            n = int(xt.shape[0]); mean = xt.mean(dim=0); self._b_pre.data.copy_(mean); centered = xt - mean.unsqueeze(0)
             rms = float(math.sqrt(max(float((centered * centered).mean().item()), 1e-12)))
-
-            gen = torch.Generator(device="cpu")
-            gen.manual_seed(self.seed + 101)
-            perm = torch.randperm(n, generator=gen).to(x_tensor.device)
-            w_dec = torch.empty((self.d_in, self.n_latents), device=x_tensor.device, dtype=torch.float32)
-
-            n_direct = min(n, self.n_latents)
-            noise1 = torch.randn((self.d_in, n_direct), generator=gen, dtype=torch.float32).to(x_tensor.device)
-            w_dec[:, :n_direct] = centered[perm[:n_direct]].T + (0.10 * rms) * noise1
-
-            if self.n_latents > n_direct:
-                rem = self.n_latents - n_direct
-                arange_rem = torch.arange(rem, device=x_tensor.device)
-                idx_a = perm[arange_rem % n]
-                idx_b = perm[(arange_rem * 7 + 3) % n]
-                even = (arange_rem % 2) == 0
-                scales = torch.where(even, 1.0, 0.5).unsqueeze(1)
-                signs = torch.where(even, -1.0, 0.5).unsqueeze(1)
-                noise2 = torch.randn((rem, self.d_in), generator=gen, dtype=torch.float32).to(x_tensor.device)
-                comb = centered[idx_a] * scales + centered[idx_b] * signs + (0.25 * rms) * noise2
-                w_dec[:, n_direct:] = comb.T
-
-            w_dec = w_dec / torch.clamp(torch.linalg.norm(w_dec, dim=0, keepdim=True), min=1e-12)
-            enc_scale = 1.0 / math.sqrt(float(self.top_k))
-            self._w_dec.data.copy_(w_dec)
-            self._w_enc.data.copy_(w_dec * enc_scale)
-            self._b_enc.data.zero_()
+            gen = t.Generator(device="cpu"); gen.manual_seed(self.seed + 101); perm = t.randperm(n, generator=gen).to(xt.device)
+            wd = t.empty((self.d_in, self.n_latents), device=xt.device, dtype=t.float32); nd = min(n, self.n_latents)
+            wd[:, :nd] = centered[perm[:nd]].T + (0.10 * rms) * t.randn((self.d_in, nd), generator=gen, dtype=t.float32).to(xt.device)
+            if self.n_latents > nd:
+                rem = self.n_latents - nd; ar = t.arange(rem, device=xt.device); ev = (ar % 2) == 0
+                wd[:, nd:] = (centered[perm[ar % n]] * t.where(ev, 1.0, 0.5).unsqueeze(1) + centered[perm[(ar * 7 + 3) % n]] * t.where(ev, -1.0, 0.5).unsqueeze(1) + (0.25 * rms) * t.randn((rem, self.d_in), generator=gen, dtype=t.float32).to(xt.device)).T
+            wd /= t.clamp(t.linalg.norm(wd, dim=0, keepdim=True), min=1e-12)
+            self._w_dec.data.copy_(wd); self._w_enc.data.copy_(wd / math.sqrt(float(self.top_k))); self._b_enc.data.zero_()
         self.normalize_decoder_columns()
 
     def _encode_single_sparse_py(self, row: list[float]) -> tuple[list[float], list[int], list[float], list[float]]:
-        d = self.d_in
-        b_pre = self._b_pre
-        x_c = [row[i] - b_pre[i] for i in range(d)]
-        b_enc = self._b_enc
-        enc_cols = self._enc_cols
-        pre = [_sumprod(x_c, enc_cols[j]) + b_enc[j] for j in range(self.n_latents)]
-        idxs, vals = _topk_indices_and_values_py(pre, self.top_k)
-        return x_c, idxs, vals, pre
+        xc = [row[i] - self._b_pre[i] for i in range(self.d_in)]
+        pre = [_sumprod(xc, self._enc_cols[j]) + self._b_enc[j] for j in range(self.n_latents)]
+        return xc, *_topk_indices_and_values_py(pre, self.top_k), pre
 
     def _decode_single_sparse_py(self, idxs: list[int], vals: list[float]) -> list[float]:
-        d = self.d_in
         out = list(self._b_pre)
-        dec_cols = self._dec_cols
         for j, v in zip(idxs, vals):
-            col = dec_cols[j]
-            for i in range(d):
-                out[i] += v * col[i]
+            col = self._dec_cols[j]
+            for i in range(self.d_in): out[i] += v * col[i]
         return out
 
     def encode(self, x: Any, *, as_list: bool = False) -> Any:
-        """Encode input matrix (N, d_in) into Top-K non-negative sparse latent matrix (N, n_latents)."""
         if self.backend == "python":
-            rows = _to_2d_list(x)
-            z_rows: list[list[float]] = []
-            for row in rows:
-                _, idxs, vals, _ = self._encode_single_sparse_py(row)
-                z = [0.0] * self.n_latents
-                for j, v in zip(idxs, vals):
-                    z[j] = v
-                z_rows.append(z)
-            return z_rows
-
+            res = []
+            for r in _to_2d_list(x):
+                _, idxs, vals, _ = self._encode_single_sparse_py(r); z = [0.0] * self.n_latents
+                for j, v in zip(idxs, vals): z[j] = v
+                res.append(z)
+            return res
         if self.backend == "numpy":
-            np = self._np
-            arr = np.asarray(x, dtype=np.float64)
-            if arr.ndim == 1:
-                arr = arr[None, :]
-            x_c = arr - self._b_pre[None, :]
-            pre = x_c @ self._w_enc + self._b_enc[None, :]
-            z = self._topk_relu_numpy(pre, self.top_k)
+            arr = self._np.asarray(x, dtype=self._np.float64)
+            z = self._topk_relu_numpy((arr[None, :] if arr.ndim == 1 else arr) - self._b_pre[None, :] @ 1 if False else ((arr[None, :] if arr.ndim == 1 else arr) - self._b_pre[None, :]) @ self._w_enc + self._b_enc[None, :], self.top_k)
             return z.tolist() if as_list else z
-
-        torch = self._torch
-        with torch.no_grad():
-            xt = self._to_torch_2d(x)
-            pre = (xt - self._b_pre.unsqueeze(0)) @ self._w_enc + self._b_enc.unsqueeze(0)
-            z = self._topk_relu_torch(pre, self.top_k)
+        with self._torch.no_grad():
+            z = self._topk_relu_torch((self._to_torch_2d(x) - self._b_pre.unsqueeze(0)) @ self._w_enc + self._b_enc.unsqueeze(0), self.top_k)
             out = z.detach().cpu().numpy().astype(self._np.float64) if self._np is not None else z.detach().cpu().tolist()
-            if as_list and hasattr(out, "tolist"):
-                return out.tolist()
-            return out
+            return out.tolist() if (as_list and hasattr(out, "tolist")) else out
 
     def decode(self, z: Any, *, as_list: bool = False) -> Any:
-        """Decode sparse latent matrix (N, n_latents) back to residual space (N, d_in)."""
         if self.backend == "python":
-            z_rows = _to_2d_list(z)
-            out_rows: list[list[float]] = []
-            for zr in z_rows:
-                idxs = [j for j, v in enumerate(zr) if v != 0.0]
-                vals = [zr[j] for j in idxs]
-                out_rows.append(self._decode_single_sparse_py(idxs, vals))
-            return out_rows
-
+            return [self._decode_single_sparse_py((idxs := [j for j, v in enumerate(zr) if v != 0.0]), [zr[j] for j in idxs]) for zr in _to_2d_list(z)]
         if self.backend == "numpy":
-            np = self._np
-            z_arr = np.asarray(z, dtype=np.float64)
-            if z_arr.ndim == 1:
-                z_arr = z_arr[None, :]
-            x_hat = z_arr @ self._w_dec.T + self._b_pre[None, :]
-            return x_hat.tolist() if as_list else x_hat
-
-        torch = self._torch
-        with torch.no_grad():
-            zt = self._to_torch_2d(z)
-            x_hat = zt @ self._w_dec.T + self._b_pre.unsqueeze(0)
-            out = (
-                x_hat.detach().cpu().numpy().astype(self._np.float64)
-                if self._np is not None
-                else x_hat.detach().cpu().tolist()
-            )
-            if as_list and hasattr(out, "tolist"):
-                return out.tolist()
-            return out
+            za = self._np.asarray(z, dtype=self._np.float64)
+            xh = (za[None, :] if za.ndim == 1 else za) @ self._w_dec.T + self._b_pre[None, :]
+            return xh.tolist() if as_list else xh
+        with self._torch.no_grad():
+            xh = self._to_torch_2d(z) @ self._w_dec.T + self._b_pre.unsqueeze(0)
+            out = xh.detach().cpu().numpy().astype(self._np.float64) if self._np is not None else xh.detach().cpu().tolist()
+            return out.tolist() if (as_list and hasattr(out, "tolist")) else out
 
     def forward(self, x: Any, *, as_list: bool = False) -> tuple[Any, Any]:
-        """Run full encode -> decode pass, returning (x_hat, z)."""
         if self.backend == "python":
-            rows = _to_2d_list(x)
-            x_hats: list[list[float]] = []
-            z_rows: list[list[float]] = []
-            for row in rows:
-                _, idxs, vals, _ = self._encode_single_sparse_py(row)
-                z = [0.0] * self.n_latents
-                for j, v in zip(idxs, vals):
-                    z[j] = v
-                z_rows.append(z)
-                x_hats.append(self._decode_single_sparse_py(idxs, vals))
-            return x_hats, z_rows
+            xhs, zs = [], []
+            for r in _to_2d_list(x):
+                _, idxs, vals, _ = self._encode_single_sparse_py(r); z = [0.0] * self.n_latents
+                for j, v in zip(idxs, vals): z[j] = v
+                zs.append(z); xhs.append(self._decode_single_sparse_py(idxs, vals))
+            return xhs, zs
+        z = self.encode(x, as_list=False); xh = self.decode(z, as_list=as_list)
+        return xh, (z.tolist() if as_list and hasattr(z, "tolist") else z)
 
-        z = self.encode(x, as_list=False)
-        x_hat = self.decode(z, as_list=as_list)
-        if as_list and hasattr(z, "tolist"):
-            z = z.tolist()
-        return x_hat, z
-
-    def steer_activations(
-        self,
-        x: Any,
-        feature_indices: Sequence[int],
-        alpha: float,
-        *,
-        feature_scales: Mapping[int, float] | Sequence[float] | None = None,
-        clamp_mode: str = "additive",
-    ) -> Any:
-        """Apply residual-preserving SAE feature steering on 1D (d_in), 2D (T, d_in), or 3D (1, T, d_in) tensors.
-
-        Uses exact residual preservation:
-            z         = encode(x)
-            err       = x - decode(z)
-            z_steered = intervene(z, feature_indices, alpha, feature_scales)
-            x_steered = decode(z_steered) + err
-        So alpha == 0.0 is guaranteed to be an exact identity transformation.
-        """
-        if clamp_mode not in ("additive", "clamp"):
-            raise ValueError(f"Unsupported clamp_mode {clamp_mode!r}")
-
+    def steer_activations(self, x: Any, feature_indices: Sequence[int], alpha: float, *, feature_scales: Mapping[int, float] | Sequence[float] | None = None, clamp_mode: str = "additive") -> Any:
+        if clamp_mode not in ("additive", "clamp"): raise ValueError(f"Unsupported clamp_mode {clamp_mode!r}")
         feats = [int(j) for j in feature_indices]
         for j in feats:
-            if not (0 <= j < self.n_latents):
-                raise IndexError(f"Steering feature {j} out of range 0..{self.n_latents - 1}")
-
-        scales: dict[int, float] = {}
-        if feature_scales is None:
-            for j in feats:
-                scales[j] = 1.0
-        elif isinstance(feature_scales, Mapping):
-            for j in feats:
-                scales[j] = float(feature_scales.get(j, 1.0))
+            if not (0 <= j < self.n_latents): raise IndexError(f"Steering feature {j} out of range 0..{self.n_latents - 1}")
+        if feature_scales is None: scales = {j: 1.0 for j in feats}
+        elif isinstance(feature_scales, Mapping): scales = {j: float(feature_scales.get(j, 1.0)) for j in feats}
         else:
-            if len(feature_scales) != len(feats):
-                raise ValueError("feature_scales sequence length must match feature_indices length")
-            for j, s in zip(feats, feature_scales):
-                scales[j] = float(s)
-
-        a_val = float(alpha)
-
-        # Preserve original container / rank (1D, 2D, or 3D)
-        is_numpy = self._np is not None and isinstance(x, self._np.ndarray)
-        if is_numpy:
-            np = self._np
-            orig_dtype = x.dtype
-            orig_shape = x.shape
-            if abs(a_val) <= 1e-12 or not feats:
-                return x.copy()
-            flat_2d = x.reshape(-1, self.d_in).astype(np.float64, copy=False)
+            if len(feature_scales) != len(feats): raise ValueError("feature_scales sequence length must match feature_indices length")
+            scales = {j: float(s) for j, s in zip(feats, feature_scales)}
+        av = float(alpha)
+        if self._np is not None and isinstance(x, self._np.ndarray):
+            np = self._np; od, os = x.dtype, x.shape
+            if abs(av) <= 1e-12 or not feats: return x.copy()
+            f2d = x.reshape(-1, self.d_in).astype(np.float64, copy=False)
             if clamp_mode == "additive":
-                delta = np.zeros((self.d_in,), dtype=np.float64)
-                for j in feats:
-                    col = np.asarray(self.get_decoder_column(j), dtype=np.float64)
-                    delta += (a_val * scales[j]) * col
-                steered = flat_2d + delta[None, :]
-            else:
-                z = np.asarray(self.encode(flat_2d), dtype=np.float64)
-                x_hat = np.asarray(self.decode(z), dtype=np.float64)
-                err = flat_2d - x_hat
-                z_mod = z.copy()
-                for j in feats:
-                    s_j = scales[j]
-                    if a_val > 0.0:
-                        z_mod[:, j] = np.maximum(z_mod[:, j], a_val * s_j)
-                    else:
-                        z_mod[:, j] = np.maximum(0.0, z_mod[:, j] + a_val * s_j)
-                steered = np.asarray(self.decode(z_mod), dtype=np.float64) + err
-            return steered.reshape(orig_shape).astype(orig_dtype, copy=False)
-
-        # Python list / sequence path (supports 1D, 2D, 3D)
-        was_1d = isinstance(x, (list, tuple)) and len(x) > 0 and isinstance(x[0], (int, float))
-        was_3d = (
-            isinstance(x, (list, tuple))
-            and len(x) > 0
-            and isinstance(x[0], (list, tuple))
-            and len(x[0]) > 0
-            and isinstance(x[0][0], (list, tuple))
-        )
-        if was_3d:
-            batch_out = []
-            for seq in x:
-                batch_out.append(
-                    self.steer_activations(seq, feats, a_val, feature_scales=scales, clamp_mode=clamp_mode)
-                )
-            return batch_out
-
+                delta = sum(((av * scales[j]) * np.asarray(self.get_decoder_column(j), dtype=np.float64) for j in feats), np.zeros((self.d_in,), dtype=np.float64))
+                return (f2d + delta[None, :]).reshape(os).astype(od, copy=False)
+            z = np.asarray(self.encode(f2d), dtype=np.float64); err = f2d - np.asarray(self.decode(z), dtype=np.float64); zm = z.copy()
+            for j in feats: zm[:, j] = np.maximum(zm[:, j], av * scales[j]) if av > 0.0 else np.maximum(0.0, zm[:, j] + av * scales[j])
+            return (np.asarray(self.decode(zm), dtype=np.float64) + err).reshape(os).astype(od, copy=False)
+        w1 = isinstance(x, (list, tuple)) and len(x) > 0 and isinstance(x[0], (int, float))
+        w3 = isinstance(x, (list, tuple)) and len(x) > 0 and isinstance(x[0], (list, tuple)) and len(x[0]) > 0 and isinstance(x[0][0], (list, tuple))
+        if w3: return [self.steer_activations(s, feats, av, feature_scales=scales, clamp_mode=clamp_mode) for s in x]
         rows = _to_2d_list(x)
-        if abs(a_val) <= 1e-12 or not feats:
-            return list(rows[0]) if was_1d else [list(r) for r in rows]
-
+        if abs(av) <= 1e-12 or not feats: return list(rows[0]) if w1 else [list(r) for r in rows]
         d = self.d_in
         if clamp_mode == "additive":
             delta = [0.0] * d
             for j in feats:
-                col = self.get_decoder_column(j)
-                coeff = a_val * scales[j]
-                for i in range(d):
-                    delta[i] += coeff * col[i]
-            steered_rows = [[r[i] + delta[i] for i in range(d)] for r in rows]
+                col, c = self.get_decoder_column(j), av * scales[j]
+                for i in range(d): delta[i] += c * col[i]
+            sr = [[r[i] + delta[i] for i in range(d)] for r in rows]
         else:
-            x_hat_rows, z_rows = self.forward(rows, as_list=True)
-            z_mod_rows: list[list[float]] = []
-            for zr in z_rows:
-                zm = list(zr)
-                for j in feats:
-                    s_j = scales[j]
-                    if a_val > 0.0:
-                        zm[j] = max(zm[j], a_val * s_j)
-                    else:
-                        zm[j] = max(0.0, zm[j] + a_val * s_j)
-                z_mod_rows.append(zm)
-            steered_hat = self.decode(z_mod_rows, as_list=True)
-            steered_rows = [
-                [steered_hat[b][i] + (rows[b][i] - x_hat_rows[b][i]) for i in range(d)]
-                for b in range(len(rows))
-            ]
-
-        return steered_rows[0] if was_1d else steered_rows
+            xh, zr = self.forward(rows, as_list=True); zmr = []
+            for zrow in zr:
+                zm = list(zrow)
+                for j in feats: zm[j] = max(zm[j], av * scales[j]) if av > 0.0 else max(0.0, zm[j] + av * scales[j])
+                zmr.append(zm)
+            sh = self.decode(zmr, as_list=True); sr = [[sh[b][i] + (rows[b][i] - xh[b][i]) for i in range(d)] for b in range(len(rows))]
+        return sr[0] if w1 else sr
 
     def _topk_relu_numpy(self, pre: Any, k: int) -> Any:
-        np = self._np
-        n_rows, m = pre.shape
-        z = np.zeros_like(pre)
-        if k >= m:
-            return np.maximum(pre, 0.0)
-        part = np.argpartition(pre, -k, axis=1)[:, -k:]
-        row_idx = np.arange(n_rows)[:, None]
-        top_vals = np.maximum(pre[row_idx, part], 0.0)
-        z[row_idx, part] = top_vals
-        return z
+        np = self._np; nr, m = pre.shape
+        if k >= m: return np.maximum(pre, 0.0)
+        z = np.zeros_like(pre); part = np.argpartition(pre, -k, axis=1)[:, -k:]; ri = np.arange(nr)[:, None]
+        z[ri, part] = np.maximum(pre[ri, part], 0.0); return z
 
     def _topk_relu_torch(self, pre: Any, k: int) -> Any:
-        torch = self._torch
-        m = int(pre.shape[1])
-        if k >= m:
-            return torch.relu(pre)
-        top_vals, top_idx = torch.topk(pre, k=k, dim=1)
-        z = torch.zeros_like(pre)
-        z.scatter_(1, top_idx, torch.relu(top_vals))
-        return z
+        t = self._torch
+        if k >= int(pre.shape[1]): return t.relu(pre)
+        tv, ti = t.topk(pre, k=k, dim=1); z = t.zeros_like(pre); return z.scatter_(1, ti, t.relu(tv))
 
     def _to_torch_2d(self, x: Any) -> Any:
-        torch = self._torch
-        if isinstance(x, torch.Tensor):
-            t = x.to(device=self.device, dtype=torch.float32)
-        elif self._np is not None and isinstance(x, self._np.ndarray):
-            t = torch.from_numpy(x.astype(self._np.float32, copy=False)).to(self.device)
-        else:
-            t = torch.tensor(_to_2d_list(x), dtype=torch.float32, device=self.device)
-        if t.ndim == 1:
-            t = t.unsqueeze(0)
-        return t
+        t = self._torch
+        tens = x.to(device=self.device, dtype=t.float32) if isinstance(x, t.Tensor) else (t.from_numpy(x.astype(self._np.float32, copy=False)).to(self.device) if (self._np is not None and isinstance(x, self._np.ndarray)) else t.tensor(_to_2d_list(x), dtype=t.float32, device=self.device))
+        return tens.unsqueeze(0) if tens.ndim == 1 else tens
 
-    def fit(
-        self,
-        x: Any,
-        *,
-        steps: int = 500,
-        batch_size: int = 64,
-        lr: float = 3e-3,
-        init_from_data: bool = True,
-        resample_dead: bool = True,
-    ) -> dict[str, Any]:
-        """Train Top-K SAE with orthogonal decoder gradient projection, unit-norm columns, and AuxK revival."""
-        n_steps = int(steps)
-        if n_steps < 1:
-            raise ValueError(f"steps must be >= 1, got {steps}")
-        bs = max(1, int(batch_size))
-        lr_val = float(lr)
-        if lr_val <= 0.0:
-            raise ValueError(f"lr must be > 0, got {lr}")
+    def fit(self, x: Any, *, steps: int = 500, batch_size: int = 64, lr: float = 3e-3, init_from_data: bool = True, resample_dead: bool = True) -> dict[str, Any]:
+        ns, bs, lv = int(steps), max(1, int(batch_size)), float(lr)
+        if ns < 1 or lv <= 0.0: raise ValueError("steps >= 1 and lr > 0 required")
+        fn = self._fit_python if self.backend == "python" else (self._fit_numpy if self.backend == "numpy" else self._fit_torch)
+        lh = fn(x, steps=ns, batch_size=bs, lr=lv, init_from_data=init_from_data, resample_dead=resample_dead)
+        met = self.evaluate(x); met.update({"steps_trained": self._steps_trained, "resample_events": self._resample_events,
+                                          "initial_loss": round(float(lh[0]), 6) if lh else 0.0, "final_loss": round(float(lh[-1]), 6) if lh else 0.0,
+                                          "loss_curve_samples": [round(float(v), 6) for v in lh]})
+        return met
 
-        if self.backend == "python":
-            loss_history = self._fit_python(
-                x, steps=n_steps, batch_size=bs, lr=lr_val, init_from_data=init_from_data, resample_dead=resample_dead
-            )
-        elif self.backend == "numpy":
-            loss_history = self._fit_numpy(
-                x, steps=n_steps, batch_size=bs, lr=lr_val, init_from_data=init_from_data, resample_dead=resample_dead
-            )
-        else:
-            loss_history = self._fit_torch(
-                x, steps=n_steps, batch_size=bs, lr=lr_val, init_from_data=init_from_data, resample_dead=resample_dead
-            )
-
-        metrics = self.evaluate(x)
-        metrics["steps_trained"] = self._steps_trained
-        metrics["resample_events"] = self._resample_events
-        metrics["initial_loss"] = round(float(loss_history[0]), 6) if loss_history else 0.0
-        metrics["final_loss"] = round(float(loss_history[-1]), 6) if loss_history else 0.0
-        metrics["loss_curve_samples"] = [round(float(v), 6) for v in loss_history]
-        return metrics
-
-    def _fit_python(
-        self,
-        x: Any,
-        *,
-        steps: int,
-        batch_size: int,
-        lr: float,
-        init_from_data: bool,
-        resample_dead: bool,
-    ) -> list[float]:
-        rows = _to_2d_list(x)
-        n = len(rows)
-        if n == 0:
-            raise ValueError("Cannot fit TopKSparseAutoencoder on empty dataset")
-        if len(rows[0]) != self.d_in:
-            raise ValueError(f"Expected feature dim {self.d_in}, got {len(rows[0])}")
-
-        if init_from_data and self._steps_trained == 0:
-            self._init_from_data_python(rows)
-
-        d = self.d_in
-        m = self.n_latents
-        eff_bs = min(batch_size, n)
-        rng = random.Random(self.seed + self._steps_trained + 7)
-        dead_thresh = min(self.dead_steps_threshold, max(4, steps // 5))
-        resample_steps = {steps // 3, (2 * steps) // 3} if (resample_dead and steps >= 6) else set()
-
-        # Sparse Adam moment tables keyed by latent index (only active latents are touched per step)
+    def _fit_python(self, x: Any, *, steps: int, batch_size: int, lr: float, init_from_data: bool, resample_dead: bool) -> list[float]:
+        rows = _to_2d_list(x); n = len(rows)
+        if n == 0 or len(rows[0]) != self.d_in: raise ValueError(f"Expected nonempty dataset of dim {self.d_in}")
+        if init_from_data and self._steps_trained == 0: self._init_from_data_python(rows)
+        d, m, bs, rng = self.d_in, self.n_latents, min(batch_size, n), random.Random(self.seed + self._steps_trained + 7)
+        dt, rs = min(self.dead_steps_threshold, max(4, steps // 5)), ({steps // 3, (2 * steps) // 3} if (resample_dead and steps >= 6) else set())
         b1, b2, eps = 0.9, 0.999, 1e-8
-        m_enc = [[0.0] * d for _ in range(m)]
-        v_enc = [[0.0] * d for _ in range(m)]
-        m_dec = [[0.0] * d for _ in range(m)]
-        v_dec = [[0.0] * d for _ in range(m)]
-        m_benc = [0.0] * m
-        v_benc = [0.0] * m
-        t_lat = [0] * m
-        m_bpre = [0.0] * d
-        v_bpre = [0.0] * d
-
-        loss_samples: list[float] = []
-        sample_stride = max(1, steps // 10)
-        order = list(range(n))
-        cursor = n
-
+        me, ve, md, vd = [[0.0] * d for _ in range(m)], [[0.0] * d for _ in range(m)], [[0.0] * d for _ in range(m)], [[0.0] * d for _ in range(m)]
+        mbe, vbe, tlat, mbp, vbp = [0.0] * m, [0.0] * m, [0] * m, [0.0] * d, [0.0] * d
+        ls, stride, order, cur = [], max(1, steps // 10), list(range(n)), n
         for step in range(1, steps + 1):
-            if cursor + eff_bs > n:
-                rng.shuffle(order)
-                cursor = 0
-            batch_ids = order[cursor : cursor + eff_bs]
-            cursor += eff_bs
-
-            # Cosine LR schedule down to 15% of base lr
-            progress = (step - 1) / float(max(steps - 1, 1))
-            step_lr = lr * (0.15 + 0.85 * 0.5 * (1.0 + math.cos(math.pi * progress)))
-
-            scale = 2.0 / float(eff_bs * d)
-            g_dec_map: dict[int, list[float]] = {}
-            g_enc_map: dict[int, list[float]] = {}
-            g_benc_map: dict[int, float] = {}
-            g_bpre = [0.0] * d
-            batch_mse_sum = 0.0
-            fired_in_batch: set[int] = set()
-            worst_err_sq = -1.0
-            worst_res: list[float] | None = None
-
-            dec_cols = self._dec_cols
-            enc_cols = self._enc_cols
-
-            for idx in batch_ids:
-                row = rows[idx]
-                x_c, act_idx, act_val, _ = self._encode_single_sparse_py(row)
-                x_hat = self._decode_single_sparse_py(act_idx, act_val)
-                err = [x_hat[i] - row[i] for i in range(d)]
-                err_sq = _sumprod(err, err)
-                batch_mse_sum += err_sq / float(d)
-                if err_sq > worst_err_sq:
-                    worst_err_sq = err_sq
-                    worst_res = [-e for e in err]
-
-                g_x = [scale * e for e in err]
-                for i in range(d):
-                    g_bpre[i] += g_x[i]
-
-                for j, z_val in zip(act_idx, act_val):
-                    fired_in_batch.add(j)
-                    d_col = dec_cols[j]
-                    gd = g_dec_map.get(j)
-                    if gd is None:
-                        gd = [0.0] * d
-                        g_dec_map[j] = gd
-                    for i in range(d):
-                        gd[i] += g_x[i] * z_val
-
-                    g_z = _sumprod(g_x, d_col)
-                    ge = g_enc_map.get(j)
-                    if ge is None:
-                        ge = [0.0] * d
-                        g_enc_map[j] = ge
-                    for i in range(d):
-                        ge[i] += g_z * x_c[i]
-                    g_benc_map[j] = g_benc_map.get(j, 0.0) + g_z
-
-            # Correct b_pre gradient for centering term -sum_j g_benc[j] * W_enc[:, j]
-            for j, gb in g_benc_map.items():
-                ec = enc_cols[j]
-                for i in range(d):
-                    g_bpre[i] -= gb * ec[i]
-
-            # Update dead-latent counters
+            if cur + bs > n: rng.shuffle(order); cur = 0
+            bids = order[cur : cur + bs]; cur += bs
+            slr = lr * (0.15 + 0.85 * 0.5 * (1.0 + math.cos(math.pi * (step - 1) / float(max(steps - 1, 1)))))
+            sc, gd_m, ge_m, gbe_m, gbp, mse_s, fired, wesq, wres = 2.0 / float(bs * d), {}, {}, {}, [0.0] * d, 0.0, set(), -1.0, None
+            dc, ec = self._dec_cols, self._enc_cols
+            for idx in bids:
+                xc, ai, av, _ = self._encode_single_sparse_py(rows[idx]); xh = self._decode_single_sparse_py(ai, av)
+                err = [xh[i] - rows[idx][i] for i in range(d)]; esq = _sumprod(err, err); mse_s += esq / float(d)
+                if esq > wesq: wesq, wres = esq, [-e for e in err]
+                gx = [sc * e for e in err]
+                for i in range(d): gbp[i] += gx[i]
+                for j, zv in zip(ai, av):
+                    fired.add(j)
+                    if (gd := gd_m.get(j)) is None: gd = gd_m[j] = [0.0] * d
+                    if (ge := ge_m.get(j)) is None: ge = ge_m[j] = [0.0] * d
+                    gz = _sumprod(gx, dc[j]); gbe_m[j] = gbe_m.get(j, 0.0) + gz
+                    for i in range(d): gd[i] += gx[i] * zv; ge[i] += gz * xc[i]
+            for j, gb in gbe_m.items():
+                for i in range(d): gbp[i] -= gb * ec[j][i]
             for j in range(m):
-                if j in fired_in_batch:
-                    self._steps_since_fired[j] = 0
-                    self._train_fire_counts[j] += 1
-                else:
-                    self._steps_since_fired[j] += 1
-
-            # Sparse Adam step on active latents only
-            for j in fired_in_batch:
-                t_lat[j] += 1
-                tj = t_lat[j]
-                bc1 = 1.0 - (b1 ** tj)
-                bc2 = 1.0 - (b2 ** tj)
-
-                # Orthogonal projection of decoder gradient along current unit decoder column
-                d_col = dec_cols[j]
-                gd = g_dec_map[j]
-                proj = _sumprod(gd, d_col)
-                md = m_dec[j]
-                vd = v_dec[j]
-                for i in range(d):
-                    g_orth = gd[i] - proj * d_col[i]
-                    md[i] = b1 * md[i] + (1.0 - b1) * g_orth
-                    vd[i] = b2 * vd[i] + (1.0 - b2) * (g_orth * g_orth)
-                    d_col[i] -= step_lr * (md[i] / bc1) / (math.sqrt(vd[i] / bc2) + eps)
-                dec_cols[j] = _normalize_vec_py(d_col, self._rng)
-
-                # Encoder weights
-                e_col = enc_cols[j]
-                ge = g_enc_map[j]
-                me = m_enc[j]
-                ve = v_enc[j]
-                for i in range(d):
-                    me[i] = b1 * me[i] + (1.0 - b1) * ge[i]
-                    ve[i] = b2 * ve[i] + (1.0 - b2) * (ge[i] * ge[i])
-                    e_col[i] -= step_lr * (me[i] / bc1) / (math.sqrt(ve[i] / bc2) + eps)
-
-                # Encoder bias
-                gb = g_benc_map[j]
-                m_benc[j] = b1 * m_benc[j] + (1.0 - b1) * gb
-                v_benc[j] = b2 * v_benc[j] + (1.0 - b2) * (gb * gb)
-                self._b_enc[j] -= step_lr * (m_benc[j] / bc1) / (math.sqrt(v_benc[j] / bc2) + eps)
-
-            # Adam update on b_pre
-            bc1_p = 1.0 - (b1 ** step)
-            bc2_p = 1.0 - (b2 ** step)
+                if j in fired: self._steps_since_fired[j] = 0; self._train_fire_counts[j] += 1
+                else: self._steps_since_fired[j] += 1
+            for j in fired:
+                tlat[j] += 1; tj = tlat[j]; bc1, bc2 = 1.0 - (b1 ** tj), 1.0 - (b2 ** tj)
+                dcol, gd, proj = dc[j], gd_m[j], _sumprod(gd_m[j], dc[j])
+                for pvec, gvec, mv, vv in ((dcol, [gd[i] - proj * dcol[i] for i in range(d)], md[j], vd[j]), (ec[j], ge_m[j], me[j], ve[j])):
+                    for i in range(d):
+                        mv[i] = b1 * mv[i] + (1.0 - b1) * gvec[i]; vv[i] = b2 * vv[i] + (1.0 - b2) * (gvec[i] * gvec[i])
+                        pvec[i] -= slr * (mv[i] / bc1) / (math.sqrt(vv[i] / bc2) + eps)
+                dc[j] = _normalize_vec_py(dcol, self._rng)
+                gb = gbe_m[j]; mbe[j] = b1 * mbe[j] + (1.0 - b1) * gb; vbe[j] = b2 * vbe[j] + (1.0 - b2) * (gb * gb)
+                self._b_enc[j] -= slr * (mbe[j] / bc1) / (math.sqrt(vbe[j] / bc2) + eps)
+            b1p, b2p = 1.0 - (b1 ** step), 1.0 - (b2 ** step)
             for i in range(d):
-                m_bpre[i] = b1 * m_bpre[i] + (1.0 - b1) * g_bpre[i]
-                v_bpre[i] = b2 * v_bpre[i] + (1.0 - b2) * (g_bpre[i] * g_bpre[i])
-                self._b_pre[i] -= (0.25 * step_lr) * (m_bpre[i] / bc1_p) / (math.sqrt(v_bpre[i] / bc2_p) + eps)
-
-            # Periodic dead-latent resampling toward highest reconstruction residuals
-            if step in resample_steps and worst_res is not None:
-                dead_ids = [j for j in range(m) if self._steps_since_fired[j] >= dead_thresh]
-                if dead_ids:
-                    enc_scale = 1.0 / math.sqrt(float(self.top_k))
-                    for j in dead_ids:
-                        src_row = rows[rng.randrange(n)]
-                        cand = [
-                            0.6 * worst_res[i] + 0.4 * (src_row[i] - self._b_pre[i]) + rng.gauss(0.0, 0.05)
-                            for i in range(d)
-                        ]
-                        col = _normalize_vec_py(cand, rng)
-                        dec_cols[j] = col
-                        enc_cols[j] = [v * enc_scale for v in col]
-                        self._b_enc[j] = 0.0
-                        m_enc[j] = [0.0] * d
-                        v_enc[j] = [0.0] * d
-                        m_dec[j] = [0.0] * d
-                        v_dec[j] = [0.0] * d
-                        m_benc[j] = 0.0
-                        v_benc[j] = 0.0
-                        t_lat[j] = 0
-                        self._steps_since_fired[j] = 0
-                    self._resample_events += 1
-
+                mbp[i] = b1 * mbp[i] + (1.0 - b1) * gbp[i]; vbp[i] = b2 * vbp[i] + (1.0 - b2) * (gbp[i] * gbp[i])
+                self._b_pre[i] -= (0.25 * slr) * (mbp[i] / b1p) / (math.sqrt(vbp[i] / b2p) + eps)
+            if step in rs and wres is not None and (dids := [j for j in range(m) if self._steps_since_fired[j] >= dt]):
+                esc = 1.0 / math.sqrt(float(self.top_k))
+                for j in dids:
+                    sr = rows[rng.randrange(n)]
+                    col = _normalize_vec_py([0.6 * wres[i] + 0.4 * (sr[i] - self._b_pre[i]) + rng.gauss(0.0, 0.05) for i in range(d)], rng)
+                    dc[j], ec[j], self._b_enc[j] = col, [v * esc for v in col], 0.0
+                    me[j], ve[j], md[j], vd[j], mbe[j], vbe[j], tlat[j], self._steps_since_fired[j] = [0.0] * d, [0.0] * d, [0.0] * d, [0.0] * d, 0.0, 0.0, 0, 0
+                self._resample_events += 1
             self._steps_trained += 1
-            mean_mse = batch_mse_sum / float(eff_bs)
-            if step == 1 or step == steps or (step % sample_stride == 0):
-                loss_samples.append(mean_mse)
+            if step == 1 or step == steps or step % stride == 0: ls.append(mse_s / float(bs))
+        self.normalize_decoder_columns(); return ls
 
-        self.normalize_decoder_columns()
-        return loss_samples
-
-    def _fit_numpy(
-        self,
-        x: Any,
-        *,
-        steps: int,
-        batch_size: int,
-        lr: float,
-        init_from_data: bool,
-        resample_dead: bool,
-    ) -> list[float]:
-        np = self._np
-        arr = np.asarray(x, dtype=np.float64)
-        if arr.ndim == 1:
-            arr = arr[None, :]
+    def _fit_numpy(self, x: Any, *, steps: int, batch_size: int, lr: float, init_from_data: bool, resample_dead: bool) -> list[float]:
+        np = self._np; arr = np.asarray(x, dtype=np.float64); arr = arr[None, :] if arr.ndim == 1 else arr
         n, d = arr.shape
-        if n == 0:
-            raise ValueError("Cannot fit TopKSparseAutoencoder on empty dataset")
-        if d != self.d_in:
-            raise ValueError(f"Expected feature dim {self.d_in}, got {d}")
-
-        if init_from_data and self._steps_trained == 0:
-            self._init_from_data_numpy(arr)
-
-        m = self.n_latents
-        eff_bs = min(batch_size, n)
-        gen = np.random.default_rng(self.seed + self._steps_trained + 7)
-        dead_thresh = min(self.dead_steps_threshold, max(5, steps // 5))
-        resample_steps = {steps // 3, (2 * steps) // 3} if (resample_dead and steps >= 10) else set()
-
+        if n == 0 or d != self.d_in: raise ValueError(f"Expected nonempty dataset of dim {self.d_in}")
+        if init_from_data and self._steps_trained == 0: self._init_from_data_numpy(arr)
+        bs, gen = min(batch_size, n), np.random.default_rng(self.seed + self._steps_trained + 7)
+        dt, rs = min(self.dead_steps_threshold, max(5, steps // 5)), ({steps // 3, (2 * steps) // 3} if (resample_dead and steps >= 10) else set())
         b1, b2, eps = 0.9, 0.999, 1e-8
-        m_wenc = np.zeros_like(self._w_enc)
-        v_wenc = np.zeros_like(self._w_enc)
-        m_wdec = np.zeros_like(self._w_dec)
-        v_wdec = np.zeros_like(self._w_dec)
-        m_benc = np.zeros_like(self._b_enc)
-        v_benc = np.zeros_like(self._b_enc)
-        m_bpre = np.zeros_like(self._b_pre)
-        v_bpre = np.zeros_like(self._b_pre)
-
-        steps_since = np.asarray(self._steps_since_fired, dtype=np.int64)
-        fire_counts = np.asarray(self._train_fire_counts, dtype=np.int64)
-
-        loss_samples: list[float] = []
-        sample_stride = max(1, steps // 10)
-        order = gen.permutation(n)
-        cursor = 0
-
+        mw_e, vw_e, mw_d, vw_d, mbe, vbe, mbp, vbp = [np.zeros_like(p) for p in (self._w_enc, self._w_enc, self._w_dec, self._w_dec, self._b_enc, self._b_enc, self._b_pre, self._b_pre)]
+        ss, fc, ls, stride, order, cur = np.asarray(self._steps_since_fired, dtype=np.int64), np.asarray(self._train_fire_counts, dtype=np.int64), [], max(1, steps // 10), gen.permutation(n), 0
         for step in range(1, steps + 1):
-            if cursor + eff_bs > n:
-                order = gen.permutation(n)
-                cursor = 0
-            xb = arr[order[cursor : cursor + eff_bs]]
-            cursor += eff_bs
-
-            progress = (step - 1) / float(max(steps - 1, 1))
-            step_lr = lr * (0.10 + 0.90 * 0.5 * (1.0 + math.cos(math.pi * progress)))
-
-            xc = xb - self._b_pre[None, :]
-            pre = xc @ self._w_enc + self._b_enc[None, :]
-            z = self._topk_relu_numpy(pre, self.top_k)
-            x_hat = z @ self._w_dec.T + self._b_pre[None, :]
-
-            err = x_hat - xb
-            mse = float(np.mean(err * err))
-
-            g_x = (2.0 / float(eff_bs * d)) * err
-            g_wdec = g_x.T @ z
-            g_z = g_x @ self._w_dec
-            g_pre = g_z * (z > 0.0)
-            g_wenc = xc.T @ g_pre
-            g_benc = np.sum(g_pre, axis=0)
-            g_bpre = np.sum(g_x, axis=0) - (self._w_enc @ g_benc)
-
-            # AuxK auxiliary dead-latent reconstruction of residual error
-            dead_mask = steps_since >= dead_thresh
-            n_dead = int(np.sum(dead_mask))
-            if self.aux_k_coeff > 0.0 and n_dead > 0:
-                k_aux = min(2 * self.top_k, n_dead)
-                pre_dead = np.where(dead_mask[None, :], pre, -1e9)
-                z_aux = self._topk_relu_numpy(pre_dead, k_aux)
-                if float(np.max(z_aux)) > 0.0:
-                    target_res = -err
-                    e_hat_aux = z_aux @ self._w_dec.T
-                    err_aux = e_hat_aux - target_res
-                    g_x_aux = (self.aux_k_coeff * 2.0 / float(eff_bs * d)) * err_aux
-                    g_wdec += g_x_aux.T @ z_aux
-                    g_pre_aux = (g_x_aux @ self._w_dec) * (z_aux > 0.0)
-                    g_wenc += xc.T @ g_pre_aux
-                    g_benc += np.sum(g_pre_aux, axis=0)
-
-            # Orthogonal decoder gradient projection
-            proj = np.sum(g_wdec * self._w_dec, axis=0, keepdims=True)
-            g_wdec = g_wdec - proj * self._w_dec
-
-            bc1 = 1.0 - (b1 ** step)
-            bc2 = 1.0 - (b2 ** step)
-
-            # Adam updates
-            m_wdec = b1 * m_wdec + (1.0 - b1) * g_wdec
-            v_wdec = b2 * v_wdec + (1.0 - b2) * (g_wdec * g_wdec)
-            self._w_dec -= step_lr * (m_wdec / bc1) / (np.sqrt(v_wdec / bc2) + eps)
-            self.normalize_decoder_columns()
-
-            m_wenc = b1 * m_wenc + (1.0 - b1) * g_wenc
-            v_wenc = b2 * v_wenc + (1.0 - b2) * (g_wenc * g_wenc)
-            self._w_enc -= step_lr * (m_wenc / bc1) / (np.sqrt(v_wenc / bc2) + eps)
-
-            m_benc = b1 * m_benc + (1.0 - b1) * g_benc
-            v_benc = b2 * v_benc + (1.0 - b2) * (g_benc * g_benc)
-            self._b_enc -= step_lr * (m_benc / bc1) / (np.sqrt(v_benc / bc2) + eps)
-
-            m_bpre = b1 * m_bpre + (1.0 - b1) * g_bpre
-            v_bpre = b2 * v_bpre + (1.0 - b2) * (g_bpre * g_bpre)
-            self._b_pre -= (0.25 * step_lr) * (m_bpre / bc1) / (np.sqrt(v_bpre / bc2) + eps)
-
-            fired = np.any(z > 0.0, axis=0)
-            steps_since = np.where(fired, 0, steps_since + 1)
-            fire_counts += fired.astype(np.int64)
-
-            if step in resample_steps:
-                dead_ids = np.flatnonzero(steps_since >= dead_thresh)
-                if dead_ids.size > 0:
-                    row_err_sq = np.sum(err * err, axis=1)
-                    probs = row_err_sq / max(float(np.sum(row_err_sq)), 1e-12)
-                    chosen = gen.choice(eff_bs, size=dead_ids.size, replace=True, p=probs)
-                    res_dirs = -err[chosen].T + gen.normal(0.0, 0.05, size=(d, dead_ids.size))
-                    res_dirs /= np.maximum(np.linalg.norm(res_dirs, axis=0, keepdims=True), 1e-12)
-                    alive_mask = ~dead_mask
-                    mean_enc_norm = (
-                        float(np.mean(np.linalg.norm(self._w_enc[:, alive_mask], axis=0)))
-                        if bool(np.any(alive_mask))
-                        else (1.0 / math.sqrt(float(self.top_k)))
-                    )
-                    self._w_dec[:, dead_ids] = res_dirs
-                    self._w_enc[:, dead_ids] = res_dirs * (0.5 * mean_enc_norm)
-                    self._b_enc[dead_ids] = 0.0
-                    m_wdec[:, dead_ids] = 0.0
-                    v_wdec[:, dead_ids] = 0.0
-                    m_wenc[:, dead_ids] = 0.0
-                    v_wenc[:, dead_ids] = 0.0
-                    m_benc[dead_ids] = 0.0
-                    v_benc[dead_ids] = 0.0
-                    steps_since[dead_ids] = 0
-                    self._resample_events += 1
-
+            if cur + bs > n: order = gen.permutation(n); cur = 0
+            xb = arr[order[cur : cur + bs]]; cur += bs
+            slr = lr * (0.10 + 0.90 * 0.5 * (1.0 + math.cos(math.pi * (step - 1) / float(max(steps - 1, 1)))))
+            xc = xb - self._b_pre[None, :]; pre = xc @ self._w_enc + self._b_enc[None, :]; z = self._topk_relu_numpy(pre, self.top_k); err = (z @ self._w_dec.T + self._b_pre[None, :]) - xb
+            gx = (2.0 / float(bs * d)) * err; gw_d, gpre = gx.T @ z, (gx @ self._w_dec) * (z > 0.0)
+            gw_e, gbe = xc.T @ gpre, np.sum(gpre, axis=0); gbp = np.sum(gx, axis=0) - (self._w_enc @ gbe)
+            dm = ss >= dt; nd = int(np.sum(dm))
+            if self.aux_k_coeff > 0.0 and nd > 0:
+                za = self._topk_relu_numpy(np.where(dm[None, :], pre, -1e9), min(2 * self.top_k, nd))
+                if float(np.max(za)) > 0.0:
+                    gxa = (self.aux_k_coeff * 2.0 / float(bs * d)) * (za @ self._w_dec.T + err); gw_d += gxa.T @ za
+                    gpa = (gxa @ self._w_dec) * (za > 0.0); gw_e += xc.T @ gpa; gbe += np.sum(gpa, axis=0)
+            gw_d = gw_d - np.sum(gw_d * self._w_dec, axis=0, keepdims=True) * self._w_dec; bc1, bc2 = 1.0 - (b1 ** step), 1.0 - (b2 ** step)
+            for p, g, mv, vv, lr_m in ((self._w_dec, gw_d, mw_d, vw_d, 1.0), (self._w_enc, gw_e, mw_e, vw_e, 1.0), (self._b_enc, gbe, mbe, vbe, 1.0), (self._b_pre, gbp, mbp, vbp, 0.25)):
+                mv[:] = b1 * mv + (1.0 - b1) * g; vv[:] = b2 * vv + (1.0 - b2) * (g * g); p -= (lr_m * slr) * (mv / bc1) / (np.sqrt(vv / bc2) + eps)
+            self.normalize_decoder_columns(); fired = np.any(z > 0.0, axis=0); ss = np.where(fired, 0, ss + 1); fc += fired.astype(np.int64)
+            if step in rs and (dids := np.flatnonzero(ss >= dt)).size > 0:
+                resq = np.sum(err * err, axis=1); ch = gen.choice(bs, size=dids.size, replace=True, p=resq / max(float(np.sum(resq)), 1e-12))
+                rd = -err[ch].T + gen.normal(0.0, 0.05, size=(d, dids.size)); rd /= np.maximum(np.linalg.norm(rd, axis=0, keepdims=True), 1e-12); am = ~dm
+                men = float(np.mean(np.linalg.norm(self._w_enc[:, am], axis=0))) if bool(np.any(am)) else (1.0 / math.sqrt(float(self.top_k)))
+                self._w_dec[:, dids], self._w_enc[:, dids], self._b_enc[dids] = rd, rd * (0.5 * men), 0.0
+                mw_d[:, dids] = vw_d[:, dids] = mw_e[:, dids] = vw_e[:, dids] = mbe[dids] = vbe[dids] = 0.0; ss[dids] = 0; self._resample_events += 1
             self._steps_trained += 1
-            if step == 1 or step == steps or (step % sample_stride == 0):
-                loss_samples.append(mse)
+            if step == 1 or step == steps or step % stride == 0: ls.append(float(np.mean(err * err)))
+        self._steps_since_fired, self._train_fire_counts = [int(v) for v in ss.tolist()], [int(v) for v in fc.tolist()]; self.normalize_decoder_columns(); return ls
 
-        self._steps_since_fired = [int(v) for v in steps_since.tolist()]
-        self._train_fire_counts = [int(v) for v in fire_counts.tolist()]
-        self.normalize_decoder_columns()
-        return loss_samples
-
-    def _fit_torch(
-        self,
-        x: Any,
-        *,
-        steps: int,
-        batch_size: int,
-        lr: float,
-        init_from_data: bool,
-        resample_dead: bool,
-    ) -> list[float]:
-        torch = self._torch
-        xt = self._to_torch_2d(x)
-        n, d = int(xt.shape[0]), int(xt.shape[1])
-        if n == 0:
-            raise ValueError("Cannot fit TopKSparseAutoencoder on empty dataset")
-        if d != self.d_in:
-            raise ValueError(f"Expected feature dim {self.d_in}, got {d}")
-
-        if init_from_data and self._steps_trained == 0:
-            self._init_from_data_torch(xt)
-
-        eff_bs = min(batch_size, n)
-        dead_thresh = min(self.dead_steps_threshold, max(5, steps // 5))
-        resample_steps = {steps // 3, (2 * steps) // 3} if (resample_dead and steps >= 10) else set()
-
-        opt = torch.optim.Adam(
-            [
-                {"params": [self._w_enc, self._w_dec, self._b_enc], "lr": lr},
-                {"params": [self._b_pre], "lr": 0.25 * lr},
-            ]
-        )
-
-        gen = torch.Generator(device="cpu")
-        gen.manual_seed(self.seed + self._steps_trained + 7)
-        steps_since = torch.tensor(self._steps_since_fired, dtype=torch.long, device=self.device)
-        fire_counts = torch.tensor(self._train_fire_counts, dtype=torch.long, device=self.device)
-
-        loss_samples: list[float] = []
-        sample_stride = max(1, steps // 10)
-        order = torch.randperm(n, generator=gen).to(self.device)
-        cursor = 0
-
+    def _fit_torch(self, x: Any, *, steps: int, batch_size: int, lr: float, init_from_data: bool, resample_dead: bool) -> list[float]:
+        t = self._torch; xt = self._to_torch_2d(x); n, d = int(xt.shape[0]), int(xt.shape[1])
+        if n == 0 or d != self.d_in: raise ValueError(f"Expected nonempty dataset of dim {self.d_in}")
+        if init_from_data and self._steps_trained == 0: self._init_from_data_torch(xt)
+        bs, dt, rs = min(batch_size, n), min(self.dead_steps_threshold, max(5, steps // 5)), ({steps // 3, (2 * steps) // 3} if (resample_dead and steps >= 10) else set())
+        opt = t.optim.Adam([{"params": [self._w_enc, self._w_dec, self._b_enc], "lr": lr}, {"params": [self._b_pre], "lr": 0.25 * lr}])
+        gen = t.Generator(device="cpu"); gen.manual_seed(self.seed + self._steps_trained + 7)
+        ss, fc = t.tensor(self._steps_since_fired, dtype=t.long, device=self.device), t.tensor(self._train_fire_counts, dtype=t.long, device=self.device)
+        ls, stride, order, cur = [], max(1, steps // 10), t.randperm(n, generator=gen).to(self.device), 0
         for step in range(1, steps + 1):
-            if cursor + eff_bs > n:
-                order = torch.randperm(n, generator=gen).to(self.device)
-                cursor = 0
-            xb = xt[order[cursor : cursor + eff_bs]]
-            cursor += eff_bs
-
-            progress = (step - 1) / float(max(steps - 1, 1))
-            lr_mult = 0.10 + 0.90 * 0.5 * (1.0 + math.cos(math.pi * progress))
-            opt.param_groups[0]["lr"] = lr * lr_mult
-            opt.param_groups[1]["lr"] = 0.25 * lr * lr_mult
-
-            opt.zero_grad(set_to_none=True)
-            xc = xb - self._b_pre.unsqueeze(0)
-            pre = xc @ self._w_enc + self._b_enc.unsqueeze(0)
-            z = self._topk_relu_torch(pre, self.top_k)
-            x_hat = z @ self._w_dec.T + self._b_pre.unsqueeze(0)
-            mse_loss = torch.mean((x_hat - xb) ** 2)
-            loss = mse_loss
-
-            dead_mask = steps_since >= dead_thresh
-            n_dead = int(dead_mask.sum().item())
-            if self.aux_k_coeff > 0.0 and n_dead > 0:
-                k_aux = min(2 * self.top_k, n_dead)
-                pre_dead = torch.where(dead_mask.unsqueeze(0), pre, torch.full_like(pre, -1e9))
-                z_aux = self._topk_relu_torch(pre_dead, k_aux)
-                if float(z_aux.max().item()) > 0.0:
-                    residual = (xb - x_hat).detach()
-                    e_hat_aux = z_aux @ self._w_dec.T
-                    aux_loss = torch.mean((e_hat_aux - residual) ** 2)
-                    loss = loss + self.aux_k_coeff * aux_loss
-
+            if cur + bs > n: order = t.randperm(n, generator=gen).to(self.device); cur = 0
+            xb = xt[order[cur : cur + bs]]; cur += bs
+            lm = 0.10 + 0.90 * 0.5 * (1.0 + math.cos(math.pi * (step - 1) / float(max(steps - 1, 1))))
+            opt.param_groups[0]["lr"], opt.param_groups[1]["lr"] = lr * lm, 0.25 * lr * lm; opt.zero_grad(set_to_none=True)
+            pre = (xb - self._b_pre.unsqueeze(0)) @ self._w_enc + self._b_enc.unsqueeze(0)
+            z = self._topk_relu_torch(pre, self.top_k); xh = z @ self._w_dec.T + self._b_pre.unsqueeze(0)
+            mse_l = t.mean((xh - xb) ** 2); loss = mse_l; dm = ss >= dt; nd = int(dm.sum().item())
+            if self.aux_k_coeff > 0.0 and nd > 0:
+                za = self._topk_relu_torch(t.where(dm.unsqueeze(0), pre, t.full_like(pre, -1e9)), min(2 * self.top_k, nd))
+                if float(za.max().item()) > 0.0: loss = loss + self.aux_k_coeff * t.mean((za @ self._w_dec.T - (xb - xh).detach()) ** 2)
             loss.backward()
-
-            # Remove parallel gradient component on decoder columns
-            with torch.no_grad():
-                if self._w_dec.grad is not None:
-                    proj = (self._w_dec.grad * self._w_dec.data).sum(dim=0, keepdim=True)
-                    self._w_dec.grad.sub_(proj * self._w_dec.data)
-
-            opt.step()
-            self.normalize_decoder_columns()
-
-            with torch.no_grad():
-                fired = (z > 0.0).any(dim=0)
-                steps_since = torch.where(fired, torch.zeros_like(steps_since), steps_since + 1)
-                fire_counts.add_(fired.long())
-
-                if step in resample_steps:
-                    dead_ids = torch.nonzero(steps_since >= dead_thresh, as_tuple=False).flatten()
-                    if dead_ids.numel() > 0:
-                        err = xb - x_hat
-                        row_err_sq = (err * err).sum(dim=1).clamp_min(1e-12)
-                        probs = (row_err_sq / row_err_sq.sum()).detach().cpu()
-                        chosen = torch.multinomial(probs, int(dead_ids.numel()), replacement=True, generator=gen).to(
-                            self.device
-                        )
-                        noise = torch.randn((d, int(dead_ids.numel())), generator=gen, dtype=torch.float32).to(
-                            self.device
-                        )
-                        res_dirs = err[chosen].T + 0.05 * noise
-                        res_dirs = res_dirs / torch.clamp(torch.linalg.norm(res_dirs, dim=0, keepdim=True), min=1e-12)
-                        alive_mask = ~dead_mask
-                        mean_enc_norm = (
-                            float(torch.linalg.norm(self._w_enc.data[:, alive_mask], dim=0).mean().item())
-                            if bool(alive_mask.any().item())
-                            else (1.0 / math.sqrt(float(self.top_k)))
-                        )
-                        self._w_dec.data[:, dead_ids] = res_dirs
-                        self._w_enc.data[:, dead_ids] = res_dirs * (0.5 * mean_enc_norm)
-                        self._b_enc.data[dead_ids] = 0.0
-                        steps_since[dead_ids] = 0
-                        self._resample_events += 1
-
+            with t.no_grad():
+                if self._w_dec.grad is not None: self._w_dec.grad.sub_((self._w_dec.grad * self._w_dec.data).sum(dim=0, keepdim=True) * self._w_dec.data)
+            opt.step(); self.normalize_decoder_columns()
+            with t.no_grad():
+                fired = (z > 0.0).any(dim=0); ss = t.where(fired, t.zeros_like(ss), ss + 1); fc.add_(fired.long())
+                if step in rs and (dids := t.nonzero(ss >= dt, as_tuple=False).flatten()).numel() > 0:
+                    err = xb - xh; resq = (err * err).sum(dim=1).clamp_min(1e-12); ndd = int(dids.numel())
+                    ch = t.multinomial((resq / resq.sum()).detach().cpu(), ndd, replacement=True, generator=gen).to(self.device)
+                    rd = err[ch].T + 0.05 * t.randn((d, ndd), generator=gen, dtype=t.float32).to(self.device); rd /= t.clamp(t.linalg.norm(rd, dim=0, keepdim=True), min=1e-12); am = ~dm
+                    men = float(t.linalg.norm(self._w_enc.data[:, am], dim=0).mean().item()) if bool(am.any().item()) else (1.0 / math.sqrt(float(self.top_k)))
+                    self._w_dec.data[:, dids], self._w_enc.data[:, dids], self._b_enc.data[dids] = rd, rd * (0.5 * men), 0.0
+                    ss[dids] = 0; self._resample_events += 1
             self._steps_trained += 1
-            if step == 1 or step == steps or (step % sample_stride == 0):
-                loss_samples.append(float(mse_loss.item()))
-
-        self._steps_since_fired = [int(v) for v in steps_since.detach().cpu().tolist()]
-        self._train_fire_counts = [int(v) for v in fire_counts.detach().cpu().tolist()]
-        self.normalize_decoder_columns()
-        return loss_samples
+            if step == 1 or step == steps or step % stride == 0: ls.append(float(mse_l.item()))
+        self._steps_since_fired, self._train_fire_counts = [int(v) for v in ss.detach().cpu().tolist()], [int(v) for v in fc.detach().cpu().tolist()]
+        self.normalize_decoder_columns(); return ls
 
     def evaluate(self, x: Any) -> dict[str, Any]:
-        """Compute L0, MSE, R^2, explained variance, cosine reconstruction, dead latents, and decoder norm audit."""
         norms = self.decoder_column_norms()
-        norm_min = min(norms) if norms else 0.0
-        norm_max = max(norms) if norms else 0.0
-        norm_max_err = max(abs(v - 1.0) for v in norms) if norms else 0.0
-
+        nmin, nmax, nerr = (min(norms), max(norms), max(abs(v - 1.0) for v in norms)) if norms else (0.0, 0.0, 0.0)
         if self.backend == "python":
-            rows = _to_2d_list(x)
-            n = len(rows)
-            if n == 0:
-                raise ValueError("Cannot evaluate on empty dataset")
-            d = self.d_in
-            mean_x = [sum(rows[i][c] for i in range(n)) / float(n) for c in range(d)]
-
-            sse = 0.0
-            sst = 0.0
-            l0_vals: list[int] = []
-            cos_vals: list[float] = []
-            eval_fire_counts = [0] * self.n_latents
-            err_sum_vec = [0.0] * d
-
-            for row in rows:
-                _, act_idx, act_val, _ = self._encode_single_sparse_py(row)
-                x_hat = self._decode_single_sparse_py(act_idx, act_val)
-                l0_vals.append(len(act_idx))
-                for j in act_idx:
-                    eval_fire_counts[j] += 1
-                err_row = [row[c] - x_hat[c] for c in range(d)]
-                diff_mu = [row[c] - mean_x[c] for c in range(d)]
-                sse += _sumprod(err_row, err_row)
-                sst += _sumprod(diff_mu, diff_mu)
-                for c in range(d):
-                    err_sum_vec[c] += err_row[c]
-                cos_vals.append(vector_cosine_similarity(row, x_hat))
-
-            mse = sse / float(n * d)
-            baseline_var = sst / float(n * d)
-            err_mean_sq = _sumprod(err_sum_vec, err_sum_vec) / float(n * n * d)
-            err_var = max(0.0, mse - err_mean_sq)
-            r2 = 1.0 - (sse / max(sst, 1e-12))
-            explained_var = 1.0 - (err_var / max(baseline_var, 1e-12))
-            dead_count = sum(1 for c in eval_fire_counts if c == 0)
-            train_dead = sum(1 for c in self._train_fire_counts if c == 0)
-            return {
-                "backend": self.backend,
-                "device": self.device,
-                "n_samples": n,
-                "d_in": self.d_in,
-                "n_latents": self.n_latents,
-                "expansion": self.expansion,
-                "target_top_k": self.top_k,
-                "mse": round(mse, 6),
-                "baseline_variance": round(baseline_var, 6),
-                "r2": round(r2, 6),
-                "explained_variance": round(explained_var, 6),
-                "cosine_similarity_mean": round(sum(cos_vals) / float(n), 6),
-                "mean_l0": round(sum(l0_vals) / float(n), 4),
-                "min_l0": min(l0_vals),
-                "max_l0": max(l0_vals),
-                "dead_latent_count": dead_count,
-                "active_latent_count": self.n_latents - dead_count,
-                "dead_latent_pct": round(100.0 * dead_count / float(self.n_latents), 2),
-                "training_dead_latent_count": train_dead,
-                "training_dead_latent_pct": round(100.0 * train_dead / float(self.n_latents), 2),
-                "decoder_norm_min": round(norm_min, 6),
-                "decoder_norm_max": round(norm_max, 6),
-                "decoder_norm_max_err": round(norm_max_err, 8),
-            }
-
-        # Vectorized NumPy evaluation (used for both numpy and torch backends)
-        np = self._np
-        arr = np.asarray(x.detach().cpu().numpy() if hasattr(x, "detach") else x, dtype=np.float64)
-        if arr.ndim == 1:
-            arr = arr[None, :]
-        n = int(arr.shape[0])
-        if n == 0:
-            raise ValueError("Cannot evaluate on empty dataset")
-
-        x_hat, z = self.forward(arr, as_list=False)
-        x_hat_np = np.asarray(x_hat, dtype=np.float64)
-        z_np = np.asarray(z, dtype=np.float64)
-
-        err = arr - x_hat_np
-        mse = float(np.mean(err * err))
-        centered = arr - np.mean(arr, axis=0, keepdims=True)
-        baseline_var = float(np.mean(centered * centered))
-        err_centered = err - np.mean(err, axis=0, keepdims=True)
-        err_var = float(np.mean(err_centered * err_centered))
-        r2 = 1.0 - (mse / max(baseline_var, 1e-12))
-        explained_var = 1.0 - (err_var / max(baseline_var, 1e-12))
-
-        x_norms = np.maximum(np.linalg.norm(arr, axis=1), 1e-12)
-        xh_norms = np.maximum(np.linalg.norm(x_hat_np, axis=1), 1e-12)
-        cos_mean = float(np.mean(np.sum(arr * x_hat_np, axis=1) / (x_norms * xh_norms)))
-
-        active_mask = z_np > 0.0
-        l0_per_row = np.sum(active_mask, axis=1)
-        fired_per_latent = np.sum(active_mask, axis=0)
-        dead_count = int(np.sum(fired_per_latent == 0))
-        train_dead = sum(1 for c in self._train_fire_counts if c == 0)
-
+            rows = _to_2d_list(x); n, d = len(rows), self.d_in
+            if n == 0: raise ValueError("Cannot evaluate on empty dataset")
+            mx = [sum(rows[i][c] for i in range(n)) / float(n) for c in range(d)]
+            sse = sst = 0.0; l0s, coss, efc, esv = [], [], [0] * self.n_latents, [0.0] * d
+            for r in rows:
+                _, ai, av, _ = self._encode_single_sparse_py(r); xh = self._decode_single_sparse_py(ai, av); l0s.append(len(ai))
+                for j in ai: efc[j] += 1
+                er, dm = [r[c] - xh[c] for c in range(d)], [r[c] - mx[c] for c in range(d)]
+                sse += _sumprod(er, er); sst += _sumprod(dm, dm)
+                for c in range(d): esv[c] += er[c]
+                coss.append(vector_cosine_similarity(r, xh))
+            mse, bvar = sse / float(n * d), sst / float(n * d)
+            r2, ev = 1.0 - (sse / max(sst, 1e-12)), 1.0 - (max(0.0, mse - _sumprod(esv, esv) / float(n * n * d)) / max(bvar, 1e-12))
+            cos_m, ml0, minl0, maxl0, dc = sum(coss) / float(n), sum(l0s) / float(n), min(l0s), max(l0s), sum(1 for c in efc if c == 0)
+        else:
+            np = self._np; arr = np.asarray(x.detach().cpu().numpy() if hasattr(x, "detach") else x, dtype=np.float64); arr = arr[None, :] if arr.ndim == 1 else arr
+            if (n := int(arr.shape[0])) == 0: raise ValueError("Cannot evaluate on empty dataset")
+            xh, z = self.forward(arr, as_list=False); xhn, zn = np.asarray(xh, dtype=np.float64), np.asarray(z, dtype=np.float64); err = arr - xhn
+            mse, bvar = float(np.mean(err * err)), float(np.mean((arr - np.mean(arr, axis=0, keepdims=True)) ** 2))
+            evar = float(np.mean((err - np.mean(err, axis=0, keepdims=True)) ** 2))
+            r2, ev = 1.0 - (mse / max(bvar, 1e-12)), 1.0 - (evar / max(bvar, 1e-12))
+            cos_m = float(np.mean(np.sum(arr * xhn, axis=1) / (np.maximum(np.linalg.norm(arr, axis=1), 1e-12) * np.maximum(np.linalg.norm(xhn, axis=1), 1e-12))))
+            am = zn > 0.0; l0r = np.sum(am, axis=1); ml0, minl0, maxl0, dc = float(np.mean(l0r)), int(np.min(l0r)), int(np.max(l0r)), int(np.sum(np.sum(am, axis=0) == 0))
+        td = sum(1 for c in self._train_fire_counts if c == 0)
         return {
-            "backend": self.backend,
-            "device": self.device,
-            "n_samples": n,
-            "d_in": self.d_in,
-            "n_latents": self.n_latents,
-            "expansion": self.expansion,
-            "target_top_k": self.top_k,
-            "mse": round(mse, 6),
-            "baseline_variance": round(baseline_var, 6),
-            "r2": round(r2, 6),
-            "explained_variance": round(explained_var, 6),
-            "cosine_similarity_mean": round(max(-1.0, min(1.0, cos_mean)), 6),
-            "mean_l0": round(float(np.mean(l0_per_row)), 4),
-            "min_l0": int(np.min(l0_per_row)),
-            "max_l0": int(np.max(l0_per_row)),
-            "dead_latent_count": dead_count,
-            "active_latent_count": self.n_latents - dead_count,
-            "dead_latent_pct": round(100.0 * dead_count / float(self.n_latents), 2),
-            "training_dead_latent_count": train_dead,
-            "training_dead_latent_pct": round(100.0 * train_dead / float(self.n_latents), 2),
-            "decoder_norm_min": round(norm_min, 6),
-            "decoder_norm_max": round(norm_max, 6),
-            "decoder_norm_max_err": round(norm_max_err, 8),
+            "backend": self.backend, "device": self.device, "n_samples": n, "d_in": self.d_in, "n_latents": self.n_latents, "expansion": self.expansion,
+            "target_top_k": self.top_k, "mse": round(mse, 6), "baseline_variance": round(bvar, 6), "r2": round(r2, 6), "explained_variance": round(ev, 6),
+            "cosine_similarity_mean": round(max(-1.0, min(1.0, cos_m)), 6), "mean_l0": round(ml0, 4), "min_l0": minl0, "max_l0": maxl0,
+            "dead_latent_count": dc, "active_latent_count": self.n_latents - dc, "dead_latent_pct": round(100.0 * dc / float(self.n_latents), 2),
+            "training_dead_latent_count": td, "training_dead_latent_pct": round(100.0 * td / float(self.n_latents), 2),
+            "decoder_norm_min": round(nmin, 6), "decoder_norm_max": round(nmax, 6), "decoder_norm_max_err": round(nerr, 8),
         }
 
 
-def score_monosemantic_features(
-    latents: Any,
-    labels: Sequence[str],
-    *,
-    examples: Sequence[str | Mapping[str, Any]] | None = None,
-    target_classes: Sequence[str] | None = None,
-    activation_threshold: float | None = None,
-    top_k_features_per_class: int = 5,
-    top_k_examples_per_feature: int = 3,
-    min_fires: int = 1,
-) -> dict[str, Any]:
-    """Score per-latent monosemanticity (precision, recall, F1, selectivity ratio, top examples) per class.
-
-    Works on Bangla dialects (Barishal, Chittagong, Mymensingh, Noakhali, Sylhet), Sense mode/script tags
-    (<bn>, <dialect>, <mix>, <fix>, <roman>), or any discrete concept taxonomy.
-    """
-    z_rows = _to_2d_list(latents)
-    n = len(z_rows)
-    if n == 0:
-        raise ValueError("latents must be nonempty")
-    if len(labels) != n:
-        raise ValueError(f"labels length ({len(labels)}) must match latents rows ({n})")
-    if examples is not None and len(examples) != n:
-        raise ValueError(f"examples length ({len(examples)}) must match latents rows ({n})")
-    m = len(z_rows[0])
-
-    str_labels = [str(lbl) for lbl in labels]
-    if target_classes is not None:
-        classes = [str(c) for c in target_classes]
-    else:
-        seen: list[str] = []
-        for lbl in str_labels:
-            if lbl and lbl not in seen:
-                seen.append(lbl)
-        classes = sorted(seen)
-
-    class_indices: dict[str, list[int]] = {c: [] for c in classes}
-    for i, lbl in enumerate(str_labels):
-        if lbl in class_indices:
-            class_indices[lbl].append(i)
-
-    # Pre-transpose columns for fast O(M * N) scoring in pure Python
-    per_class_candidates: dict[str, list[dict[str, Any]]] = {c: [] for c in classes}
-    monosemantic_latents_ge_05: set[int] = set()
-    monosemantic_counts_by_class: dict[str, int] = {c: 0 for c in classes}
-
+def score_monosemantic_features(latents: Any, labels: Sequence[str], *, examples: Sequence[str | Mapping[str, Any]] | None = None,
+                                target_classes: Sequence[str] | None = None, activation_threshold: float | None = None,
+                                top_k_features_per_class: int = 5, top_k_examples_per_feature: int = 3, min_fires: int = 1) -> dict[str, Any]:
+    zr = _to_2d_list(latents); n = len(zr)
+    if n == 0 or len(labels) != n or (examples is not None and len(examples) != n): raise ValueError("latents, labels, examples lengths must be equal and nonempty")
+    m, slbls = len(zr[0]), [str(l) for l in labels]
+    classes = [str(c) for c in target_classes] if target_classes is not None else sorted({l for l in slbls if l})
+    cidx = {c: [i for i, l in enumerate(slbls) if l == c] for c in classes}
+    pcc, mlat, mcnt = {c: [] for c in classes}, set(), {c: 0 for c in classes}
     for j in range(m):
-        col = [z_rows[i][j] for i in range(n)]
-        max_val = max(col)
-        if max_val <= 1e-12:
-            continue
-
-        thresh = float(activation_threshold) if activation_threshold is not None else max(1e-8, 0.10 * max_val)
-        fired_indices = [i for i, v in enumerate(col) if v > thresh]
-        total_fires = len(fired_indices)
-        if total_fires < min_fires:
-            continue
-
-        total_act_sum = sum(col)
-        fired_by_label: dict[str, int] = Counter(str_labels[i] for i in fired_indices)
-        act_sum_by_label: dict[str, float] = {}
-        active_act_sum_by_label: dict[str, float] = {}
+        col = [zr[i][j] for i in range(n)]; mv = max(col)
+        if mv <= 1e-12: continue
+        th = float(activation_threshold) if activation_threshold is not None else max(1e-8, 0.10 * mv)
+        fidx = [i for i, v in enumerate(col) if v > th]; tf = len(fidx)
+        if tf < min_fires: continue
+        tas, fbl, asl, aasl = sum(col), Counter(slbls[i] for i in fidx), {}, {}
         for i, v in enumerate(col):
             if v > 0.0:
-                lbl = str_labels[i]
-                act_sum_by_label[lbl] = act_sum_by_label.get(lbl, 0.0) + v
-                if v > thresh:
-                    active_act_sum_by_label[lbl] = active_act_sum_by_label.get(lbl, 0.0) + v
-
-        # Top firing examples for latent j
-        top_idx = heapq.nlargest(top_k_examples_per_feature, fired_indices, key=lambda i: col[i])
-        top_ex_list: list[dict[str, Any]] = []
-        for i in top_idx:
-            entry: dict[str, Any] = {
-                "index": i,
-                "label": str_labels[i],
-                "activation": round(col[i], 5),
-            }
+                l = slbls[i]; asl[l] = asl.get(l, 0.0) + v
+                if v > th: aasl[l] = aasl.get(l, 0.0) + v
+        top_ex = []
+        for i in heapq.nlargest(top_k_examples_per_feature, fidx, key=lambda i: col[i]):
+            ent: dict[str, Any] = {"index": i, "label": slbls[i], "activation": round(col[i], 5)}
             if examples is not None:
                 ex = examples[i]
                 if isinstance(ex, Mapping):
-                    entry["text"] = str(ex.get("text", ex.get("src", "")))
-                    if "mode" in ex:
-                        entry["mode"] = str(ex["mode"])
-                    if "region" in ex:
-                        entry["region"] = str(ex["region"])
-                else:
-                    entry["text"] = str(ex)
-            top_ex_list.append(entry)
-
+                    ent["text"] = str(ex.get("text", ex.get("src", "")))
+                    for kf in ("mode", "region"):
+                        if kf in ex: ent[kf] = str(ex[kf])
+                else: ent["text"] = str(ex)
+            top_ex.append(ent)
         for c in classes:
-            n_c = len(class_indices[c])
-            if n_c == 0:
-                continue
-            tp = fired_by_label.get(c, 0)
-            if tp == 0:
-                continue
-            fp = total_fires - tp
-            fn = n_c - tp
-            prec = tp / float(tp + fp)
-            rec = tp / float(tp + fn)
+            nc, tp = len(cidx[c]), fbl.get(c, 0)
+            if nc == 0 or tp == 0: continue
+            fp, fn = tf - tp, nc - tp; prec, rec = tp / float(tp + fp), tp / float(tp + fn)
             f1 = (2.0 * prec * rec / (prec + rec)) if (prec + rec) > 0.0 else 0.0
-
-            in_sum = act_sum_by_label.get(c, 0.0)
-            out_sum = max(0.0, total_act_sum - in_sum)
-            n_out = max(1, n - n_c)
-            mean_in = in_sum / float(n_c)
-            mean_out = out_sum / float(n_out)
-            mean_active_in = active_act_sum_by_label.get(c, 0.0) / float(tp)
-            sel_ratio = mean_in / (mean_out + 1e-3) if mean_in > 0.0 else 0.0
-            purity = mean_in / max(mean_in + mean_out, 1e-12)
-
-            if f1 >= 0.50:
-                monosemantic_counts_by_class[c] += 1
-                monosemantic_latents_ge_05.add(j)
-
-            per_class_candidates[c].append(
-                {
-                    "latent_id": j,
-                    "class": c,
-                    "precision": round(prec, 5),
-                    "recall": round(rec, 5),
-                    "f1": round(f1, 5),
-                    "selectivity_ratio": round(min(sel_ratio, 10000.0), 4),
-                    "activation_purity": round(purity, 5),
-                    "tp": tp,
-                    "fp": fp,
-                    "fn": fn,
-                    "fire_count": total_fires,
-                    "mean_act_in_class": round(mean_in, 5),
-                    "mean_act_out_of_class": round(mean_out, 5),
-                    "mean_active_in_class": round(mean_active_in, 5),
-                    "threshold": round(thresh, 6),
-                    "top_examples": top_ex_list,
-                }
-            )
-
-    per_class_out: dict[str, dict[str, Any]] = {}
-    best_f1s: list[float] = []
-    best_precs: list[float] = []
-    best_recs: list[float] = []
-    best_sels: list[float] = []
-
+            ins = asl.get(c, 0.0); mi, mo = ins / float(nc), max(0.0, tas - ins) / float(max(1, n - nc))
+            sr, pur = (mi / (mo + 1e-3) if mi > 0.0 else 0.0), mi / max(mi + mo, 1e-12)
+            if f1 >= 0.50: mcnt[c] += 1; mlat.add(j)
+            pcc[c].append({"latent_id": j, "class": c, "precision": round(prec, 5), "recall": round(rec, 5), "f1": round(f1, 5),
+                           "selectivity_ratio": round(min(sr, 10000.0), 4), "activation_purity": round(pur, 5), "tp": tp, "fp": fp, "fn": fn,
+                           "fire_count": tf, "mean_act_in_class": round(mi, 5), "mean_act_out_of_class": round(mo, 5),
+                           "mean_active_in_class": round(aasl.get(c, 0.0) / float(tp), 5), "threshold": round(th, 6), "top_examples": top_ex})
+    pco, bf1, bpr, brc, bsl = {}, [], [], [], []
     for c in classes:
-        cands = per_class_candidates[c]
-        cands.sort(key=lambda r: (r["f1"], r["selectivity_ratio"], r["precision"], -r["latent_id"]), reverse=True)
-        top_feats = cands[:top_k_features_per_class]
-        if top_feats:
-            best = top_feats[0]
-            best_f1s.append(best["f1"])
-            best_precs.append(best["precision"])
-            best_recs.append(best["recall"])
-            best_sels.append(best["selectivity_ratio"])
-            per_class_out[c] = {
-                "n_examples": len(class_indices[c]),
-                "best_latent": best["latent_id"],
-                "best_f1": best["f1"],
-                "best_precision": best["precision"],
-                "best_recall": best["recall"],
-                "best_selectivity_ratio": best["selectivity_ratio"],
-                "monosemantic_count_f1_ge_05": monosemantic_counts_by_class[c],
-                "top_features": top_feats,
-            }
-        else:
-            best_f1s.append(0.0)
-            best_precs.append(0.0)
-            best_recs.append(0.0)
-            best_sels.append(0.0)
-            per_class_out[c] = {
-                "n_examples": len(class_indices[c]),
-                "best_latent": None,
-                "best_f1": 0.0,
-                "best_precision": 0.0,
-                "best_recall": 0.0,
-                "best_selectivity_ratio": 0.0,
-                "monosemantic_count_f1_ge_05": 0,
-                "top_features": [],
-            }
-
-    n_cls = max(len(classes), 1)
+        cands = sorted(pcc[c], key=lambda r: (r["f1"], r["selectivity_ratio"], r["precision"], -r["latent_id"]), reverse=True)[:top_k_features_per_class]
+        b = cands[0] if cands else None
+        bf1.append(b["f1"] if b else 0.0); bpr.append(b["precision"] if b else 0.0); brc.append(b["recall"] if b else 0.0); bsl.append(b["selectivity_ratio"] if b else 0.0)
+        pco[c] = {"n_examples": len(cidx[c]), "best_latent": b["latent_id"] if b else None, "best_f1": bf1[-1], "best_precision": bpr[-1],
+                  "best_recall": brc[-1], "best_selectivity_ratio": bsl[-1], "monosemantic_count_f1_ge_05": mcnt[c], "top_features": cands}
+    nc_div = float(max(len(classes), 1))
     return {
-        "n_examples": n,
-        "n_latents": m,
-        "classes": classes,
-        "class_counts": {c: len(class_indices[c]) for c in classes},
-        "per_class": per_class_out,
-        "summary": {
-            "macro_best_f1": round(sum(best_f1s) / float(n_cls), 5),
-            "min_class_best_f1": round(min(best_f1s), 5) if best_f1s else 0.0,
-            "max_class_best_f1": round(max(best_f1s), 5) if best_f1s else 0.0,
-            "mean_best_precision": round(sum(best_precs) / float(n_cls), 5),
-            "mean_best_recall": round(sum(best_recs) / float(n_cls), 5),
-            "mean_best_selectivity_ratio": round(sum(best_sels) / float(n_cls), 4),
-            "total_monosemantic_features_f1_ge_05": sum(monosemantic_counts_by_class.values()),
-            "unique_monosemantic_latents_f1_ge_05": len(monosemantic_latents_ge_05),
-        },
+        "n_examples": n, "n_latents": m, "classes": classes, "class_counts": {c: len(cidx[c]) for c in classes}, "per_class": pco,
+        "summary": {"macro_best_f1": round(sum(bf1) / nc_div, 5), "min_class_best_f1": round(min(bf1), 5) if bf1 else 0.0,
+                    "max_class_best_f1": round(max(bf1), 5) if bf1 else 0.0, "mean_best_precision": round(sum(bpr) / nc_div, 5),
+                    "mean_best_recall": round(sum(brc) / nc_div, 5), "mean_best_selectivity_ratio": round(sum(bsl) / nc_div, 4),
+                    "total_monosemantic_features_f1_ge_05": sum(mcnt.values()), "unique_monosemantic_latents_f1_ge_05": len(mlat)},
     }
 
 
-def evaluate_causal_steering(
-    sae: TopKSparseAutoencoder,
-    examples: Sequence[Mapping[str, Any]],
-    target_features: Mapping[str, Sequence[int]],
-    forward_fn: Callable[[Any, Mapping[str, Any]], Mapping[str, Any]],
-    *,
-    alphas: Sequence[float] = DEFAULT_STEERING_ALPHAS,
-    feature_scales: Mapping[int, float] | None = None,
-    clamp_mode: str = "additive",
-    regions: Sequence[str] = BANGLA_DIALECTS,
-    max_qualitative: int = 5,
-) -> dict[str, Any]:
-    """Quantify causal dialect steering at Loop 2 across alpha sweep before Loops 3->4.
-
-    Each item in `examples` must provide:
-      - "hidden": Loop-2 activation tensor/list (1D, 2D, or 3D)
-      - "source_region": ground-truth source dialect string
-      - optional "target_region": specific target dialect (if omitted, sweeps all regions != source_region)
-      - optional "source_text" / "standard_bangla": metadata for qualitative examples
-
-    `forward_fn(h_steered, example)` runs Loops 3->4 (and decoder when available) and returns a dict with:
-      - "region_logits": dict[region, float]
-      - optional "decoded_text": str (for character n-gram cosine semantic preservation)
-      - optional "semantic_embedding": 1D float vector (for Loop-4 representation cosine preservation)
-    """
-    sorted_alphas = sorted({float(a) for a in alphas})
-    if 0.0 not in sorted_alphas:
-        sorted_alphas = sorted([0.0, *sorted_alphas])
-
-    region_list = [str(r) for r in regions]
-    trials: list[tuple[Mapping[str, Any], str, list[int]]] = []
+def evaluate_causal_steering(sae: TopKSparseAutoencoder, examples: Sequence[Mapping[str, Any]], target_features: Mapping[str, Sequence[int]],
+                             forward_fn: Callable[[Any, Mapping[str, Any]], Mapping[str, Any]], *, alphas: Sequence[float] = DEFAULT_STEERING_ALPHAS,
+                             feature_scales: Mapping[int, float] | None = None, clamp_mode: str = "additive",
+                             regions: Sequence[str] = BANGLA_DIALECTS, max_qualitative: int = 5) -> dict[str, Any]:
+    sas = sorted({float(a) for a in alphas} | {0.0}); rlist = [str(r) for r in regions]; trials = []
     for ex in examples:
-        src_reg = str(ex["source_region"])
-        if "target_region" in ex and ex["target_region"]:
-            t_regs = [str(ex["target_region"])]
-        else:
-            t_regs = [r for r in region_list if r != src_reg and r in target_features]
-        for t_reg in t_regs:
-            feats = [int(j) for j in target_features.get(t_reg, [])]
-            if feats:
-                trials.append((ex, t_reg, feats))
-
-    if not trials:
-        raise ValueError("No valid steering trials constructed from examples and target_features")
-
-    # Precompute baseline (alpha == 0.0) per unique example object id to avoid duplicate passes
-    baseline_cache: dict[int, Mapping[str, Any]] = {}
+        sr = str(ex["source_region"]); trs = [str(ex["target_region"])] if ex.get("target_region") else [r for r in rlist if r != sr and r in target_features]
+        for tr in trs:
+            if fs := [int(j) for j in target_features.get(tr, [])]: trials.append((ex, tr, fs))
+    if not trials: raise ValueError("No valid steering trials constructed from examples and target_features")
+    bcache = {}
     for ex, _, _ in trials:
-        ex_id = id(ex)
-        if ex_id not in baseline_cache:
-            h0 = sae.steer_activations(ex["hidden"], [], 0.0, clamp_mode=clamp_mode)
-            baseline_cache[ex_id] = forward_fn(h0, ex)
-
-    per_alpha_acc: dict[float, dict[str, list[float]]] = {
-        a: {
-            "target_logit": [],
-            "target_logit_shift": [],
-            "target_prob": [],
-            "target_prob_shift": [],
-            "logit_margin_shift": [],
-            "target_flipped": [],
-            "char_ngram_cosine": [],
-            "char_ngram_jaccard": [],
-            "semantic_embedding_cosine": [],
-            "semantic_preservation": [],
-        }
-        for a in sorted_alphas
-    }
-    per_target_acc: dict[str, dict[float, dict[str, list[float]]]] = {
-        r: {a: {"logit_shift": [], "prob_shift": [], "flipped": [], "sem_pres": []} for a in sorted_alphas}
-        for r in region_list
-    }
-    qualitative: list[dict[str, Any]] = []
-
-    for trial_idx, (ex, t_reg, feats) in enumerate(trials):
-        src_reg = str(ex["source_region"])
-        base_out = baseline_cache[id(ex)]
-        base_logits = {r: float(base_out["region_logits"][r]) for r in region_list}
-        base_probs = softmax_probs(base_logits)
-        base_t_logit = base_logits[t_reg]
-        base_t_prob = base_probs[t_reg]
-        base_margin = base_logits[t_reg] - base_logits.get(src_reg, base_t_logit)
-        base_text = base_out.get("decoded_text")
-        base_emb = base_out.get("semantic_embedding")
-
-        q_record: dict[str, Any] | None = None
-        if trial_idx < max_qualitative:
-            q_record = {
-                "source_region": src_reg,
-                "target_region": t_reg,
-                "steered_latents": feats,
-                "source_text": str(ex.get("source_text", ex.get("text", ""))),
-                "standard_bangla": str(ex.get("standard_bangla", "")),
-                "by_alpha": {},
-            }
-
-        for a in sorted_alphas:
-            if a == 0.0:
-                out = base_out
-            else:
-                h_steered = sae.steer_activations(
-                    ex["hidden"],
-                    feats,
-                    a,
-                    feature_scales=feature_scales,
-                    clamp_mode=clamp_mode,
-                )
-                out = forward_fn(h_steered, ex)
-
-            logits = {r: float(out["region_logits"][r]) for r in region_list}
-            probs = softmax_probs(logits)
-            pred_reg = max(region_list, key=lambda r: logits[r])
-
-            t_logit = logits[t_reg]
-            t_prob = probs[t_reg]
-            logit_shift = t_logit - base_t_logit
-            prob_shift = t_prob - base_t_prob
-            margin = logits[t_reg] - logits.get(src_reg, t_logit)
-            margin_shift = margin - base_margin
-            flipped = 1.0 if pred_reg == t_reg else 0.0
-
-            bucket = per_alpha_acc[a]
-            bucket["target_logit"].append(t_logit)
-            bucket["target_logit_shift"].append(logit_shift)
-            bucket["target_prob"].append(t_prob)
-            bucket["target_prob_shift"].append(prob_shift)
-            bucket["logit_margin_shift"].append(margin_shift)
-            bucket["target_flipped"].append(flipped)
-
-            char_cos: float | None = None
-            emb_cos: float | None = None
-            out_text = out.get("decoded_text")
-            if isinstance(base_text, str) and isinstance(out_text, str):
-                sim = char_ngram_jaccard_and_cosine(base_text, out_text, n=3)
-                char_cos = sim["char_ngram_cosine"]
-                bucket["char_ngram_cosine"].append(char_cos)
-                bucket["char_ngram_jaccard"].append(sim["char_ngram_jaccard"])
-
-            out_emb = out.get("semantic_embedding")
-            if base_emb is not None and out_emb is not None:
-                emb_cos = vector_cosine_similarity(base_emb, out_emb)
-                bucket["semantic_embedding_cosine"].append(emb_cos)
-
-            if char_cos is not None and emb_cos is not None:
-                sem_pres = 0.5 * (char_cos + emb_cos)
-            elif char_cos is not None:
-                sem_pres = char_cos
-            elif emb_cos is not None:
-                sem_pres = emb_cos
-            else:
-                sem_pres = 1.0 if a == 0.0 else 0.0
-            bucket["semantic_preservation"].append(sem_pres)
-
-            if t_reg in per_target_acc:
-                per_target_acc[t_reg][a]["logit_shift"].append(logit_shift)
-                per_target_acc[t_reg][a]["prob_shift"].append(prob_shift)
-                per_target_acc[t_reg][a]["flipped"].append(flipped)
-                per_target_acc[t_reg][a]["sem_pres"].append(sem_pres)
-
-            if q_record is not None:
-                q_entry: dict[str, Any] = {
-                    "pred_region": pred_reg,
-                    "target_logit": round(t_logit, 4),
-                    "target_logit_shift": round(logit_shift, 4),
-                    "target_prob": round(t_prob, 5),
-                    "semantic_preservation": round(sem_pres, 4),
-                }
-                if isinstance(out_text, str):
-                    q_entry["decoded_text"] = out_text
-                q_record["by_alpha"][f"{a:g}"] = q_entry
-
-        if q_record is not None:
-            qualitative.append(q_record)
-
-    def _mean(vals: list[float]) -> float | None:
-        return round(sum(vals) / float(len(vals)), 6) if vals else None
-
-    per_alpha_out: dict[str, dict[str, Any]] = {}
-    logit_shifts_curve: list[float] = []
-    prob_shifts_curve: list[float] = []
-
-    for a in sorted_alphas:
-        b = per_alpha_acc[a]
-        m_lshift = sum(b["target_logit_shift"]) / float(len(b["target_logit_shift"]))
-        m_pshift = sum(b["target_prob_shift"]) / float(len(b["target_prob_shift"]))
-        logit_shifts_curve.append(m_lshift)
-        prob_shifts_curve.append(m_pshift)
-        per_alpha_out[f"{a:g}"] = {
-            "alpha": a,
-            "n_trials": len(b["target_logit"]),
-            "mean_target_logit": _mean(b["target_logit"]),
-            "mean_target_logit_shift": round(m_lshift, 6),
-            "mean_target_prob": _mean(b["target_prob"]),
-            "mean_target_prob_shift": round(m_pshift, 6),
-            "mean_logit_margin_shift": _mean(b["logit_margin_shift"]),
+        if id(ex) not in bcache: bcache[id(ex)] = forward_fn(sae.steer_activations(ex["hidden"], [], 0.0, clamp_mode=clamp_mode), ex)
+    ks = ("target_logit", "target_logit_shift", "target_prob", "target_prob_shift", "logit_margin_shift", "target_flipped",
+          "char_ngram_cosine", "char_ngram_jaccard", "semantic_embedding_cosine", "semantic_preservation")
+    paa = {a: {k: [] for k in ks} for a in sas}
+    pta = {r: {a: {"logit_shift": [], "prob_shift": [], "flipped": [], "sem_pres": []} for a in sas} for r in rlist}; qual = []
+    for ti, (ex, tr, fs) in enumerate(trials):
+        sr, bo = str(ex["source_region"]), bcache[id(ex)]; bl = {r: float(bo["region_logits"][r]) for r in rlist}; bp = softmax_probs(bl)
+        btl, btp, bmar, btxt, bemb = bl[tr], bp[tr], bl[tr] - bl.get(sr, bl[tr]), bo.get("decoded_text"), bo.get("semantic_embedding")
+        qr = {"source_region": sr, "target_region": tr, "steered_latents": fs, "source_text": str(ex.get("source_text", ex.get("text", ""))), "standard_bangla": str(ex.get("standard_bangla", "")), "by_alpha": {}} if ti < max_qualitative else None
+        for a in sas:
+            out = bo if a == 0.0 else forward_fn(sae.steer_activations(ex["hidden"], fs, a, feature_scales=feature_scales, clamp_mode=clamp_mode), ex)
+            lg = {r: float(out["region_logits"][r]) for r in rlist}; pr = softmax_probs(lg); preg = max(rlist, key=lambda r: lg[r])
+            tl, tp = lg[tr], pr[tr]; ls, ps = tl - btl, tp - btp; fl = 1.0 if preg == tr else 0.0; bk = paa[a]
+            for k, v in (("target_logit", tl), ("target_logit_shift", ls), ("target_prob", tp), ("target_prob_shift", ps), ("logit_margin_shift", (lg[tr] - lg.get(sr, tl)) - bmar), ("target_flipped", fl)): bk[k].append(v)
+            otxt, oemb = out.get("decoded_text"), out.get("semantic_embedding"); cc = ec = None
+            if isinstance(btxt, str) and isinstance(otxt, str): sim = char_ngram_jaccard_and_cosine(btxt, otxt, n=3); cc = sim["char_ngram_cosine"]; bk["char_ngram_cosine"].append(cc); bk["char_ngram_jaccard"].append(sim["char_ngram_jaccard"])
+            if bemb is not None and oemb is not None: ec = vector_cosine_similarity(bemb, oemb); bk["semantic_embedding_cosine"].append(ec)
+            sp = 0.5 * (cc + ec) if (cc is not None and ec is not None) else (cc if cc is not None else (ec if ec is not None else (1.0 if a == 0.0 else 0.0)))
+            bk["semantic_preservation"].append(sp)
+            if tr in pta:
+                for k, v in (("logit_shift", ls), ("prob_shift", ps), ("flipped", fl), ("sem_pres", sp)): pta[tr][a][k].append(v)
+            if qr is not None:
+                qe = {"pred_region": preg, "target_logit": round(tl, 4), "target_logit_shift": round(ls, 4), "target_prob": round(tp, 5), "semantic_preservation": round(sp, 4)}
+                if isinstance(otxt, str): qe["decoded_text"] = otxt
+                qr["by_alpha"][f"{a:g}"] = qe
+        if qr is not None: qual.append(qr)
+    _mn = lambda vs: round(sum(vs) / float(len(vs)), 6) if vs else None
+    pao, lsc, psc = {}, [], []
+    for a in sas:
+        b = paa[a]; mls, mps = sum(b["target_logit_shift"]) / float(len(b["target_logit_shift"])), sum(b["target_prob_shift"]) / float(len(b["target_prob_shift"]))
+        lsc.append(mls); psc.append(mps)
+        pao[f"{a:g}"] = {
+            "alpha": a, "n_trials": len(b["target_logit"]), "mean_target_logit": _mn(b["target_logit"]), "mean_target_logit_shift": round(mls, 6),
+            "mean_target_prob": _mn(b["target_prob"]), "mean_target_prob_shift": round(mps, 6), "mean_logit_margin_shift": _mn(b["logit_margin_shift"]),
             "target_flip_rate_pct": round(100.0 * sum(b["target_flipped"]) / float(len(b["target_flipped"])), 2),
-            "mean_char_ngram_cosine": _mean(b["char_ngram_cosine"]),
-            "mean_char_ngram_jaccard": _mean(b["char_ngram_jaccard"]),
-            "mean_semantic_embedding_cosine": _mean(b["semantic_embedding_cosine"]),
-            "mean_semantic_preservation": _mean(b["semantic_preservation"]),
+            "mean_char_ngram_cosine": _mn(b["char_ngram_cosine"]), "mean_char_ngram_jaccard": _mn(b["char_ngram_jaccard"]),
+            "mean_semantic_embedding_cosine": _mn(b["semantic_embedding_cosine"]), "mean_semantic_preservation": _mn(b["semantic_preservation"]),
         }
-
-    per_target_out: dict[str, dict[str, Any]] = {}
-    for r in region_list:
-        if not per_target_acc[r][0.0]["logit_shift"]:
-            continue
-        r_by_alpha: dict[str, dict[str, Any]] = {}
-        for a in sorted_alphas:
-            tb = per_target_acc[r][a]
-            r_by_alpha[f"{a:g}"] = {
-                "mean_target_logit_shift": _mean(tb["logit_shift"]),
-                "mean_target_prob_shift": _mean(tb["prob_shift"]),
-                "target_flip_rate_pct": round(100.0 * sum(tb["flipped"]) / float(max(len(tb["flipped"]), 1)), 2),
-                "mean_semantic_preservation": _mean(tb["sem_pres"]),
-            }
-        per_target_out[r] = {
-            "steered_latents": [int(j) for j in target_features.get(r, [])],
-            "per_alpha": r_by_alpha,
-        }
-
-    spearman_logit = _spearman_rank_corr(sorted_alphas, logit_shifts_curve)
-    spearman_prob = _spearman_rank_corr(sorted_alphas, prob_shifts_curve)
-    strictly_monotonic = all(
-        logit_shifts_curve[i] < logit_shifts_curve[i + 1] for i in range(len(logit_shifts_curve) - 1)
-    )
-    non_decreasing = all(
-        logit_shifts_curve[i] <= logit_shifts_curve[i + 1] + 1e-9 for i in range(len(logit_shifts_curve) - 1)
-    )
-
-    pos_alpha = max(sorted_alphas)
-    neg_alpha = min(sorted_alphas)
-    pos_lshift = per_alpha_out[f"{pos_alpha:g}"]["mean_target_logit_shift"]
-    neg_lshift = per_alpha_out[f"{neg_alpha:g}"]["mean_target_logit_shift"]
-    pos_pshift = per_alpha_out[f"{pos_alpha:g}"]["mean_target_prob_shift"]
-    neg_pshift = per_alpha_out[f"{neg_alpha:g}"]["mean_target_prob_shift"]
-    sign_correct = bool((pos_alpha > 0.0 and pos_lshift > 0.0) and (neg_alpha < 0.0 and neg_lshift < 0.0))
-
+    pto = {r: {"steered_latents": [int(j) for j in target_features.get(r, [])], "per_alpha": {f"{a:g}": {
+        "mean_target_logit_shift": _mn(pta[r][a]["logit_shift"]), "mean_target_prob_shift": _mn(pta[r][a]["prob_shift"]),
+        "target_flip_rate_pct": round(100.0 * sum(pta[r][a]["flipped"]) / float(max(len(pta[r][a]["flipped"]), 1)), 2),
+        "mean_semantic_preservation": _mn(pta[r][a]["sem_pres"]),
+    } for a in sas}} for r in rlist if pta[r][0.0]["logit_shift"]}
+    pa_max, na_min = max(sas), min(sas); pls, nls = pao[f"{pa_max:g}"]["mean_target_logit_shift"], pao[f"{na_min:g}"]["mean_target_logit_shift"]
     return {
-        "alphas": sorted_alphas,
-        "clamp_mode": clamp_mode,
-        "n_trials": len(trials),
-        "per_alpha": per_alpha_out,
-        "per_target_dialect": per_target_out,
-        "summary": {
-            "spearman_alpha_vs_logit_shift": round(spearman_logit, 6),
-            "spearman_alpha_vs_prob_shift": round(spearman_prob, 6),
-            "monotonic_logit_shift_strict": strictly_monotonic,
-            "monotonic_logit_shift_non_decreasing": non_decreasing,
-            "steering_sign_correct": sign_correct,
-            "positive_boost_alpha": pos_alpha,
-            "positive_boost_logit_shift": pos_lshift,
-            "positive_boost_prob_shift": pos_pshift,
-            "positive_boost_flip_rate_pct": per_alpha_out[f"{pos_alpha:g}"]["target_flip_rate_pct"],
-            "positive_boost_semantic_preservation": per_alpha_out[f"{pos_alpha:g}"]["mean_semantic_preservation"],
-            "negative_suppress_alpha": neg_alpha,
-            "negative_suppress_logit_shift": neg_lshift,
-            "negative_suppress_prob_shift": neg_pshift,
-        },
-        "qualitative_examples": qualitative,
+        "alphas": sas, "clamp_mode": clamp_mode, "n_trials": len(trials), "per_alpha": pao, "per_target_dialect": pto,
+        "summary": {"spearman_alpha_vs_logit_shift": round(_spearman_rank_corr(sas, lsc), 6), "spearman_alpha_vs_prob_shift": round(_spearman_rank_corr(sas, psc), 6),
+                    "monotonic_logit_shift_strict": all(lsc[i] < lsc[i + 1] for i in range(len(lsc) - 1)),
+                    "monotonic_logit_shift_non_decreasing": all(lsc[i] <= lsc[i + 1] + 1e-9 for i in range(len(lsc) - 1)),
+                    "steering_sign_correct": bool((pa_max > 0.0 and pls > 0.0) and (na_min < 0.0 and nls < 0.0)),
+                    "positive_boost_alpha": pa_max, "positive_boost_logit_shift": pls, "positive_boost_prob_shift": pao[f"{pa_max:g}"]["mean_target_prob_shift"],
+                    "positive_boost_flip_rate_pct": pao[f"{pa_max:g}"]["target_flip_rate_pct"], "positive_boost_semantic_preservation": pao[f"{pa_max:g}"]["mean_semantic_preservation"],
+                    "negative_suppress_alpha": na_min, "negative_suppress_logit_shift": nls, "negative_suppress_prob_shift": pao[f"{na_min:g}"]["mean_target_prob_shift"]},
+        "qualitative_examples": qual,
     }

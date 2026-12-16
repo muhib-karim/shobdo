@@ -19,6 +19,15 @@ from shobdo_echo.config import (
 
 def _extract_echo_mels_40(samples: Sequence[float], cfg: EchoConfig) -> list[list[float]]:
     """Compute centered 40-bin log-mel features cleanly via grouping 80-bin HTK mel bins."""
+    if cfg.n_mels == 40 and cfg.sample_rate == 16000 and cfg.n_fft == 512 and cfg.hop_length == 160 and cfg.win_length == 400:
+        try:
+            from shobdo._core import fast_log_mel_40_centered
+
+            fast = fast_log_mel_40_centered(samples)
+            if fast is not None:
+                return fast.tolist()
+        except Exception:
+            pass
     mel80, _ = extract_log_mel(samples)
     if not mel80:
         return []
@@ -36,48 +45,76 @@ def _extract_echo_mels_40(samples: Sequence[float], cfg: EchoConfig) -> list[lis
     return [[out[t][b] - means[b] for b in range(cfg.n_mels)] for t in range(t_len)]
 
 
-def _cluster_embeddings_cosine(embs: Sequence[Sequence[float]], threshold: float = 0.72, max_speakers: int = 6) -> list[int]:
-    """Deterministic greedy-centroid + agglomerative refinement speaker clusterer in pure Python."""
+def _cluster_embeddings_cosine(embs: Sequence[Sequence[float]], threshold: float = 0.46, max_speakers: int = 6) -> list[int]:
+    """Deterministic anti-chaining spherical K-means speaker clusterer with transition pruning."""
     if not embs:
         return []
-    centroids: list[list[float]] = []
-    labels: list[int] = []
-    counts: list[int] = []
+    vecs = [l2_normalize_py(v) for v in embs]
+    n = len(vecs)
+    if n <= 2 or max_speakers <= 1:
+        return [0] * n
+    dim = len(vecs[0])
 
-    for vec in embs:
-        if not centroids:
-            centroids.append(l2_normalize_py(vec))
-            counts.append(1)
-            labels.append(0)
-            continue
-        best_idx = 0
-        best_sim = -2.0
-        for ci, cent in enumerate(centroids):
-            sim = cosine_similarity_py(vec, cent)
-            if sim > best_sim:
-                best_sim = sim
-                best_idx = ci
-        if best_sim >= threshold or len(centroids) >= max_speakers:
-            n_old = counts[best_idx]
-            new_c = [
-                (centroids[best_idx][d] * n_old + float(vec[d])) / float(n_old + 1)
-                for d in range(len(centroids[best_idx]))
+    # Prune lowest-continuity boundary windows before fitting speaker centroids so transitions cannot chain speakers.
+    if n >= 6:
+        scores = []
+        for i in range(n):
+            adj = []
+            if i > 0:
+                adj.append(cosine_similarity_py(vecs[i], vecs[i - 1]))
+            if i + 1 < n:
+                adj.append(cosine_similarity_py(vecs[i], vecs[i + 1]))
+            scores.append((min(adj), i))
+        k_keep = max(4, int(round(n * 0.78)))
+        core = [vecs[idx] for _, idx in sorted(scores, reverse=True)[:k_keep]]
+    else:
+        core = vecs
+
+    def _fit_k(pts: list[list[float]], k: int) -> tuple[list[list[float]], list[int], float, float]:
+        if k == 1:
+            c = l2_normalize_py([sum(p[d] for p in pts) for d in range(dim)])
+            return [c], [0] * len(pts), sum(cosine_similarity_py(p, c) for p in pts) / float(len(pts)), -1.0
+        mu = l2_normalize_py([sum(p[d] for p in pts) for d in range(dim)])
+        seeds = [min(range(len(pts)), key=lambda idx: cosine_similarity_py(pts[idx], mu))]
+        for _ in range(1, k):
+            seeds.append(min(range(len(pts)), key=lambda idx: max(cosine_similarity_py(pts[idx], pts[s]) for s in seeds)))
+        cents = [list(pts[s]) for s in seeds]
+        assign = [0] * len(pts)
+        for it in range(15):
+            new_a = [max(range(k), key=lambda ci: cosine_similarity_py(p, cents[ci])) for p in pts]
+            if it > 0 and new_a == assign:
+                break
+            assign = new_a
+            cents = [
+                l2_normalize_py([sum(pts[idx][d] for idx, a in enumerate(assign) if a == ci) for d in range(dim)])
+                if any(a == ci for a in assign) else cents[ci]
+                for ci in range(k)
             ]
-            centroids[best_idx] = l2_normalize_py(new_c)
-            counts[best_idx] = n_old + 1
-            labels.append(best_idx)
-        else:
-            centroids.append(l2_normalize_py(vec))
-            counts.append(1)
-            labels.append(len(centroids) - 1)
+        sc = sum(cosine_similarity_py(pts[idx], cents[assign[idx]]) for idx in range(len(pts))) / float(len(pts))
+        max_cc = max(cosine_similarity_py(cents[i], cents[j]) for i in range(k) for j in range(i + 1, k))
+        return cents, assign, sc, max_cc
 
-    # 3-tap majority median smoothing to remove isolated 1-hop speaker flips
-    if len(labels) >= 3:
+    best_cents, _, best_score, _ = _fit_k(core, 1)
+    for k in range(2, min(int(max_speakers), len(core) // 2) + 1):
+        cents, assign, sk, max_cc = _fit_k(core, k)
+        if min(sum(1 for a in assign if a == ci) for ci in range(k)) < 2:
+            continue
+        disp_prev = max(1e-6, 1.0 - best_score)
+        rel_gain = (sk - best_score) / disp_prev
+        min_rel = 0.34 if k == 2 else 0.24
+        if max_cc <= float(threshold) + 0.04 and rel_gain >= min_rel:
+            best_cents, best_score = cents, sk
+        else:
+            break
+
+    raw = [max(range(len(best_cents)), key=lambda ci: cosine_similarity_py(v, best_cents[ci])) for v in vecs]
+    ordered: dict[int, int] = {}
+    labels = [ordered.setdefault(r, len(ordered)) for r in raw]
+    if n >= 3:
         smoothed = list(labels)
-        for i in range(1, len(labels) - 1):
-            a, b, c = labels[i - 1], labels[i], labels[i + 1]
-            if a == c and b != a:
-                smoothed[i] = a
+        for i in range(1, n - 1):
+            if smoothed[i - 1] == smoothed[i + 1] and smoothed[i] != smoothed[i - 1]:
+                smoothed[i] = smoothed[i - 1]
         labels = smoothed
     return labels
 
@@ -100,6 +137,7 @@ class EchoONNX:
         self._np: Any = None
         self.model_path: Path | None = None
         self.default_threshold = float(default_threshold)
+        self.diarization_threshold = 0.46
 
         resolved: Path | None = None
         if model_path is not None:
@@ -122,6 +160,8 @@ class EchoONNX:
                     self.meta = json.loads(cand.read_text(encoding="utf-8"))
                     if "recommended_threshold" in self.meta:
                         self.default_threshold = float(self.meta["recommended_threshold"])
+                    if "diarization_threshold" in self.meta:
+                        self.diarization_threshold = float(self.meta["diarization_threshold"])
                     break
 
         if config is not None:
@@ -136,14 +176,18 @@ class EchoONNX:
             self.config = EchoConfig(**filt) if filt else EchoConfig()
 
         if not self.fallback_mode:
-            import numpy as np
-            import onnxruntime as ort
+            try:
+                import numpy as np
+                from shobdo._core import create_ort_session
 
-            self._np = np
-            opts = ort.SessionOptions()
-            opts.intra_op_num_threads = self.threads
-            opts.inter_op_num_threads = 1
-            self.session = ort.InferenceSession(str(self.model_path), opts, providers=["CPUExecutionProvider"])
+                self._np = np
+                self.session = create_ort_session(self.model_path, self.threads)
+            except ImportError:
+                if fallback_mode is False:
+                    raise
+                self.fallback_mode = True
+                self.session = None
+                self._np = None
 
     def _prep_audio(self, pcm_samples: Sequence[float], sample_rate: int | None) -> list[float]:
         sr = int(sample_rate or self.config.sample_rate)
@@ -232,7 +276,7 @@ class EchoONNX:
 
         win_n = max(int(self.config.window_sec * sr), 8000)
         hop_n = max(int(self.config.hop_sec * sr), 4000)
-        th = float(0.68 if cluster_threshold is None else cluster_threshold)
+        th = float(self.diarization_threshold if cluster_threshold is None else cluster_threshold)
 
         windows: list[tuple[float, float, list[float]]] = []
         pos = 0
@@ -251,13 +295,16 @@ class EchoONNX:
             return {"duration_s": round(dur, 3), "num_speakers": 1, "segments": [{"speaker": "SPK_00", "start_s": 0.0, "end_s": round(dur, 3)}], "fallback_mode": self.fallback_mode}
 
         labels = _cluster_embeddings_cosine([w[2] for w in windows], threshold=th, max_speakers=max_speakers)
+        mids = [0.5 * (st + en) for st, en, _ in windows]
         merged: list[dict[str, Any]] = []
-        for (st_s, en_s, _), lbl in zip(windows, labels):
+        for idx_w, lbl in enumerate(labels):
+            own_st = 0.0 if idx_w == 0 else 0.5 * (mids[idx_w - 1] + mids[idx_w])
+            own_en = dur if idx_w == len(windows) - 1 else 0.5 * (mids[idx_w] + mids[idx_w + 1])
             spk = f"SPK_{lbl:02d}"
-            if merged and merged[-1]["speaker"] == spk and st_s <= merged[-1]["end_s"] + 0.05:
-                merged[-1]["end_s"] = round(max(merged[-1]["end_s"], en_s), 3)
+            if merged and merged[-1]["speaker"] == spk:
+                merged[-1]["end_s"] = round(own_en, 3)
             else:
-                merged.append({"speaker": spk, "start_s": round(st_s, 3), "end_s": round(en_s, 3)})
+                merged.append({"speaker": spk, "start_s": round(own_st, 3), "end_s": round(own_en, 3)})
 
         unique_spk = sorted({s["speaker"] for s in merged})
         return {
@@ -286,6 +333,6 @@ class EchoONNX:
             txt = ""
             if ear_runtime is not None and e_idx > s_idx:
                 res = ear_runtime.transcribe(wav[s_idx:e_idx])
-                txt = str(res.get("text", ""))
+                txt = str(res.get("text", "") if isinstance(res, dict) else res)
             enriched.append({**seg, "text": txt})
         return {**diar, "segments": enriched}

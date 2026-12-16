@@ -305,14 +305,11 @@ class EmbedONNX:
         self.fallback_mode = True
 
     def _init_ort_session(self, onnx_path: Path, np: Any, ort: Any) -> None:
+        from shobdo._core import create_ort_session
+
         self._np = np
         self.model_path = onnx_path
-        opts = ort.SessionOptions()
-        opts.intra_op_num_threads = self.threads
-        opts.inter_op_num_threads = 1
-        self.session = ort.InferenceSession(
-            str(onnx_path), opts, providers=["CPUExecutionProvider"]
-        )
+        self.session = create_ort_session(onnx_path, self.threads)
         self._input_names = [i.name for i in self.session.get_inputs()]
         self._output_names = [o.name for o in self.session.get_outputs()]
 

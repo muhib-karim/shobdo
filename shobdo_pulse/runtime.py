@@ -125,15 +125,10 @@ class PulseONNX:
 
         if not self.fallback_mode:
             import numpy as np
-            import onnxruntime as ort
+            from shobdo._core import create_ort_session
 
             self._np = np
-            opts = ort.SessionOptions()
-            opts.intra_op_num_threads = self.threads
-            opts.inter_op_num_threads = 1
-            self.session = ort.InferenceSession(
-                str(self.model_path), opts, providers=["CPUExecutionProvider"]
-            )
+            self.session = create_ort_session(self.model_path, self.threads)
             self._input_names = [i.name for i in self.session.get_inputs()]
             self._output_names = [o.name for o in self.session.get_outputs()]
             self._win_np = np.asarray(

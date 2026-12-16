@@ -1,74 +1,55 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 680" width="1200" height="680" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 680" width="1200" height="680" role="img" aria-label="Shobdo chart">
   <defs>
-    <linearGradient id="dupBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#070B19"/>
-      <stop offset="52%" stop-color="#0B1020"/>
-      <stop offset="100%" stop-color="#0F172A"/>
-    </linearGradient>
-    <pattern id="dupGrid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.6" opacity="0.45"/>
-    </pattern>
-    <radialGradient id="dupOrbA" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/>
-      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="dupOrbB" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.13"/>
-      <stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="dupAreaSky" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.28"/>
-      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.02"/>
-    </linearGradient>
-    <linearGradient id="dupFrame" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.5"/>
-      <stop offset="50%" stop-color="#334155" stop-opacity="0.6"/>
-      <stop offset="100%" stop-color="#10B981" stop-opacity="0.45"/>
-    </linearGradient>
+    <linearGradient id="dupBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#070B19"/><stop offset="52%" stop-color="#0B1020"/><stop offset="100%" stop-color="#0F172A"/></linearGradient>
+    <linearGradient id="dupFrame" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38BDF8" stop-opacity="0.52"/><stop offset="50%" stop-color="#334155" stop-opacity="0.65"/><stop offset="100%" stop-color="#10B981" stop-opacity="0.48"/></linearGradient>
+    <pattern id="dupGrid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1B2942" stroke-width="0.65" opacity="0.46"/></pattern>
+    <radialGradient id="dupOrbA" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="dupOrbB" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#A78BFA" stop-opacity="0.13"/><stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/></radialGradient>
+    <linearGradient id="dupAreaSky" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38BDF8" stop-opacity="0.28"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0.02"/></linearGradient>
   </defs>
   <rect width="1200" height="680" rx="14" fill="url(#dupBg)"/>
   <rect width="1200" height="680" rx="14" fill="url(#dupGrid)"/>
-  <circle cx="240" cy="180" r="240" fill="url(#dupOrbA)"/>
-  <circle cx="980" cy="480" r="250" fill="url(#dupOrbB)"/>
+  <circle cx="260" cy="190" r="250" fill="url(#dupOrbA)"/>
+  <circle cx="940" cy="460" r="250" fill="url(#dupOrbB)"/>
   <rect x="1.0" y="1.0" width="1198" height="678" rx="13" fill="none" stroke="url(#dupFrame)" stroke-width="1.4"/>
   <text x="22.0" y="30.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16" font-weight="800" fill="#F8FAFC">Shobdo Edge Full-Duplex Latency Waterfall &amp; Cross-Modal Robustness Frontier</text>
   <rect x="962.0" y="12.0" width="218.0" height="22.0" rx="11" fill="#10B981" opacity="0.16"/>
-  <rect x="962.0" y="12.0" width="218.0" height="22.0" rx="11" fill="none" stroke="#10B981" stroke-width="0.9" opacity="0.72"/>
+  <rect x="962.0" y="12.0" width="218.0" height="22.0" rx="11" fill="none" stroke="#10B981" stroke-width="0.95" opacity="0.80"/>
   <circle cx="973.0" cy="23.0" r="2.8" fill="#10B981"/>
-  <text x="1076.0" y="26.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#A7F3D0">LIVE PULSE + MULTI-SNR</text>
+  <text x="1076.0" y="27.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#A7F3D0">LIVE PULSE + MULTI-SNR</text>
   <text x="22.0" y="47.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.7" fill="#94A3B8">Ear 320ms: 8.66ms | KN3-LM v2: 0.76ms | Voice Lite 42.0x / Pro 28.4x RT | Read v2.2 7.01 MB INT8</text>
   <rect x="20.0" y="58.0" width="278.0" height="22.0" rx="11" fill="#10B981" opacity="0.16"/>
-  <rect x="20.0" y="58.0" width="278.0" height="22.0" rx="11" fill="none" stroke="#10B981" stroke-width="0.9" opacity="0.72"/>
+  <rect x="20.0" y="58.0" width="278.0" height="22.0" rx="11" fill="none" stroke="#10B981" stroke-width="0.95" opacity="0.80"/>
   <circle cx="31.0" cy="69.0" r="2.8" fill="#10B981"/>
-  <text x="164.0" y="72.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#A7F3D0">Fast Duplex TTFA: 113.3ms (1T)</text>
+  <text x="164.0" y="73.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#A7F3D0">Fast Duplex TTFA: 113.3ms (1T)</text>
   <rect x="314.0" y="58.0" width="278.0" height="22.0" rx="11" fill="#38BDF8" opacity="0.16"/>
-  <rect x="314.0" y="58.0" width="278.0" height="22.0" rx="11" fill="none" stroke="#38BDF8" stroke-width="0.9" opacity="0.72"/>
+  <rect x="314.0" y="58.0" width="278.0" height="22.0" rx="11" fill="none" stroke="#38BDF8" stroke-width="0.95" opacity="0.80"/>
   <circle cx="325.0" cy="69.0" r="2.8" fill="#38BDF8"/>
-  <text x="458.0" y="72.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#BAE6FD">Ear KN3-LM v2: -1.53pp Mean WER</text>
+  <text x="458.0" y="73.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#BAE6FD">Ear KN3-LM v2: -1.53pp Mean WER</text>
   <rect x="608.0" y="58.0" width="278.0" height="22.0" rx="11" fill="#A78BFA" opacity="0.16"/>
-  <rect x="608.0" y="58.0" width="278.0" height="22.0" rx="11" fill="none" stroke="#A78BFA" stroke-width="0.9" opacity="0.72"/>
+  <rect x="608.0" y="58.0" width="278.0" height="22.0" rx="11" fill="none" stroke="#A78BFA" stroke-width="0.95" opacity="0.80"/>
   <circle cx="619.0" cy="69.0" r="2.8" fill="#A78BFA"/>
-  <text x="752.0" y="72.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#DDD6FE">Read v2.2: 1.58% UI | 3.23% Wild</text>
+  <text x="752.0" y="73.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#DDD6FE">Read v2.2: 1.58% UI | 3.23% Wild</text>
   <rect x="902.0" y="58.0" width="278.0" height="22.0" rx="11" fill="#F59E0B" opacity="0.16"/>
-  <rect x="902.0" y="58.0" width="278.0" height="22.0" rx="11" fill="none" stroke="#F59E0B" stroke-width="0.9" opacity="0.72"/>
+  <rect x="902.0" y="58.0" width="278.0" height="22.0" rx="11" fill="none" stroke="#F59E0B" stroke-width="0.95" opacity="0.80"/>
   <circle cx="913.0" cy="69.0" r="2.8" fill="#F59E0B"/>
-  <text x="1046.0" y="72.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#FDE68A">Multi-SNR 0dB: 95.3% CER</text>
+  <text x="1046.0" y="73.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.1" font-weight="700" fill="#FDE68A">Multi-SNR 0dB: 95.3% CER</text>
   <rect x="20.0" y="92.0" width="572.0" height="554.0" rx="12" fill="#111827" stroke="#1E293B" stroke-width="1.2" opacity="0.95"/>
-  <rect x="21.0" y="93.0" width="570.0" height="2.5" rx="1.5" fill="#38BDF8" opacity="0.80"/>
-  <text x="34.0" y="115.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.6" font-weight="700" fill="#F8FAFC">A. 1-Thread Edge CPU End-to-End Full-Duplex Waterfall</text>
-  <rect x="429.2" y="101.0" width="150.8" height="18.0" rx="9" fill="#38BDF8" opacity="0.14"/>
-  <rect x="429.2" y="101.0" width="150.8" height="18.0" rx="9" fill="none" stroke="#38BDF8" stroke-width="0.9" opacity="0.72"/>
-  <text x="504.6" y="113.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">Live Pulse VAD + 1T CPU</text>
+  <rect x="21.0" y="93.0" width="570.0" height="2.5" rx="1.5" fill="#38BDF8" opacity="0.82"/>
+  <text x="34.0" y="115.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#F8FAFC">A. 1-Thread Edge CPU End-to-End Full-Duplex Waterfall</text>
+  <rect x="427.2" y="101.0" width="152.8" height="18.0" rx="9" fill="#38BDF8" opacity="0.14"/>
+  <rect x="427.2" y="101.0" width="152.8" height="18.0" rx="9" fill="none" stroke="#38BDF8" stroke-width="0.95" opacity="0.80"/>
+  <text x="503.6" y="113.2" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">Live Pulse VAD + 1T CPU</text>
   <rect x="36.0" y="125.5" width="9.0" height="7.5" rx="2" fill="#F43F5E"/>
-  <text x="49.0" y="133.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.9" font-weight="600" fill="#E2E8F0">Pulse VAD</text>
-  <rect x="110.4" y="125.5" width="9.0" height="7.5" rx="2" fill="#F59E0B"/>
-  <text x="123.4" y="133.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.9" font-weight="600" fill="#E2E8F0">Ear 320ms</text>
-  <rect x="184.8" y="125.5" width="9.0" height="7.5" rx="2" fill="#38BDF8"/>
-  <text x="197.8" y="133.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.9" font-weight="600" fill="#E2E8F0">KN3-LM v2</text>
-  <rect x="259.2" y="125.5" width="9.0" height="7.5" rx="2" fill="#10B981"/>
-  <text x="272.2" y="133.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.9" font-weight="600" fill="#E2E8F0">Sense ACT/L4</text>
-  <rect x="350.4" y="125.5" width="9.0" height="7.5" rx="2" fill="#A78BFA"/>
-  <text x="363.4" y="133.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.9" font-weight="600" fill="#E2E8F0">Voice 1s Audio</text>
+  <text x="49.0" y="133.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.9" font-weight="600" fill="#CBD5E1">Pulse VAD</text>
+  <rect x="112.4" y="125.5" width="9.0" height="7.5" rx="2" fill="#F59E0B"/>
+  <text x="125.4" y="133.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.9" font-weight="600" fill="#CBD5E1">Ear 320ms</text>
+  <rect x="188.8" y="125.5" width="9.0" height="7.5" rx="2" fill="#38BDF8"/>
+  <text x="201.8" y="133.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.9" font-weight="600" fill="#CBD5E1">KN3-LM v2</text>
+  <rect x="265.2" y="125.5" width="9.0" height="7.5" rx="2" fill="#10B981"/>
+  <text x="278.2" y="133.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.9" font-weight="600" fill="#CBD5E1">Sense ACT/L4</text>
+  <rect x="358.4" y="125.5" width="9.0" height="7.5" rx="2" fill="#A78BFA"/>
+  <text x="371.4" y="133.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="7.9" font-weight="600" fill="#CBD5E1">Voice 1s Audio</text>
   <line x1="188.0" y1="146.0" x2="188.0" y2="464.0" stroke="#1B2942" stroke-width="0.9"/>
   <text x="188.0" y="477.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" fill="#94A3B8">0ms</text>
   <line x1="248.3" y1="146.0" x2="248.3" y2="464.0" stroke="#1B2942" stroke-width="0.9"/>
@@ -107,7 +88,7 @@
   <rect x="295.9" y="260.0" width="28.7" height="12.0" rx="3" fill="#A78BFA"/>
   <text x="330.6" y="269.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#F8FAFC">23.8ms</text>
   <text x="180.0" y="291.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.3" font-weight="700" fill="#A7F3D0">Fast Compute TTFA</text>
-  <rect x="188.0" y="281.0" width="386.0" height="14.0" rx="4" fill="#17243D" stroke="#10B981" stroke-width="0.8" opacity="0.60"/>
+  <rect x="188.0" y="281.0" width="386.0" height="14.0" rx="4" fill="#17243D" stroke="#A7F3D0" stroke-width="0.8" opacity="0.60"/>
   <rect x="188.0" y="281.0" width="1.5" height="14.0" rx="2" fill="#F43F5E"/>
   <rect x="188.6" y="281.0" width="10.4" height="14.0" rx="2" fill="#F59E0B"/>
   <rect x="199.1" y="281.0" width="1.5" height="14.0" rx="2" fill="#38BDF8"/>
@@ -128,7 +109,7 @@
   <rect x="324.8" y="371.0" width="42.5" height="12.0" rx="3" fill="#A78BFA"/>
   <text x="373.4" y="380.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.9" font-weight="700" fill="#F8FAFC">35.2ms</text>
   <text x="180.0" y="405.0" text-anchor="end" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.3" font-weight="700" fill="#DDD6FE">Pro Compute TTFA</text>
-  <rect x="188.0" y="395.0" width="386.0" height="14.0" rx="4" fill="#17243D" stroke="#A78BFA" stroke-width="0.8" opacity="0.60"/>
+  <rect x="188.0" y="395.0" width="386.0" height="14.0" rx="4" fill="#17243D" stroke="#DDD6FE" stroke-width="0.8" opacity="0.60"/>
   <rect x="188.0" y="395.0" width="12.0" height="14.0" rx="2" fill="#F59E0B"/>
   <rect x="200.0" y="395.0" width="124.8" height="14.0" rx="2" fill="#10B981"/>
   <rect x="324.8" y="395.0" width="42.5" height="14.0" rx="2" fill="#A78BFA"/>
@@ -154,11 +135,11 @@
   <text x="56.0" y="596.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.4" font-weight="700" fill="#FECDD3">Live Pulse v1.0 VAD | 0.53ms/f (37.8x RT) | AUROC 0.9542 | 256.6 KB INT8</text>
   <text x="56.0" y="612.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.8" fill="#94A3B8">10dB AUROC 0.9769 | 0dB AUROC 0.9362 | 0 ConvInteger | Tesla T4 (pulse_v1.json)</text>
   <rect x="608.0" y="92.0" width="572.0" height="554.0" rx="12" fill="#111827" stroke="#1E293B" stroke-width="1.2" opacity="0.95"/>
-  <rect x="609.0" y="93.0" width="570.0" height="2.5" rx="1.5" fill="#10B981" opacity="0.80"/>
-  <text x="622.0" y="115.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.6" font-weight="700" fill="#F8FAFC">B. Cross-Modal Robustness &amp; Pareto Compression Frontier</text>
-  <rect x="1017.2" y="101.0" width="150.8" height="18.0" rx="9" fill="#10B981" opacity="0.14"/>
-  <rect x="1017.2" y="101.0" width="150.8" height="18.0" rx="9" fill="none" stroke="#10B981" stroke-width="0.9" opacity="0.72"/>
-  <text x="1092.6" y="113.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">Live Multi-SNR + Pareto</text>
+  <rect x="609.0" y="93.0" width="570.0" height="2.5" rx="1.5" fill="#10B981" opacity="0.82"/>
+  <text x="622.0" y="115.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#F8FAFC">B. Cross-Modal Robustness &amp; Pareto Compression Frontier</text>
+  <rect x="1015.2" y="101.0" width="152.8" height="18.0" rx="9" fill="#10B981" opacity="0.14"/>
+  <rect x="1015.2" y="101.0" width="152.8" height="18.0" rx="9" fill="none" stroke="#10B981" stroke-width="0.95" opacity="0.80"/>
+  <text x="1091.6" y="113.2" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">Live Multi-SNR + Pareto</text>
   <text x="622.0" y="135.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8.8" font-weight="700" fill="#F8FAFC">Ear v1.4 Beam-8 -&gt; KN3-LM v2 (WER %)</text>
   <text x="626.0" y="159.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="8" font-weight="600" fill="#E2E8F0">SUBAK.KO (bn-BD)</text>
   <rect x="740.0" y="148.0" width="260.0" height="7.0" rx="2.5" fill="#17243D"/>

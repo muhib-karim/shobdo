@@ -62,15 +62,19 @@ class ClearONNX:
             self.config = ClearConfig(**filt) if filt else ClearConfig()
 
         if not self.fallback_mode:
-            import numpy as np
-            import onnxruntime as ort
+            try:
+                import numpy as np
+                from shobdo._core import create_ort_session
 
-            self._np = np
-            opts = ort.SessionOptions()
-            opts.intra_op_num_threads = self.threads
-            opts.inter_op_num_threads = 1
-            self.session = ort.InferenceSession(str(self.model_path), opts, providers=["CPUExecutionProvider"])
-            self._win_np = np.asarray(build_clear_sqrt_hann(self.config.win_length), dtype=np.float32)
+                self._np = np
+                self.session = create_ort_session(self.model_path, self.threads)
+                self._win_np = np.asarray(build_clear_sqrt_hann(self.config.win_length), dtype=np.float32)
+            except ImportError:
+                if fallback_mode is False:
+                    raise
+                self.fallback_mode = True
+                self.session = None
+                self._np = None
 
         self.reset_state()
 

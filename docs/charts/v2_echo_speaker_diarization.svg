@@ -1,84 +1,68 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 740" width="1280" height="740" role="img" aria-label="Chart #38 Shobdo Echo v1.0 EER, AUROC and diarization DER">
-  <metadata>{&quot;chart&quot;:&quot;v2_echo_speaker_diarization.svg&quot;,&quot;chart_id&quot;:38,&quot;experiment_id&quot;:&quot;EXP-ECHO-001&quot;,&quot;mode&quot;:&quot;awaiting&quot;}</metadata>
+  <metadata>{&quot;chart&quot;:&quot;v2_echo_speaker_diarization.svg&quot;,&quot;chart_id&quot;:38,&quot;experiment_id&quot;:&quot;EXP-ECHO-002e&quot;,&quot;mode&quot;:&quot;live&quot;}</metadata>
   <defs>
-    <linearGradient id="c38Bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#070B19"/>
-      <stop offset="52%" stop-color="#0B1020"/>
-      <stop offset="100%" stop-color="#0F172A"/>
-    </linearGradient>
-    <pattern id="c38Grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.6" opacity="0.45"/>
-    </pattern>
-    <radialGradient id="c38OrbA" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/>
-      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="c38OrbB" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.13"/>
-      <stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="c38Frame" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.52"/>
-      <stop offset="50%" stop-color="#334155" stop-opacity="0.65"/>
-      <stop offset="100%" stop-color="#10B981" stop-opacity="0.48"/>
-    </linearGradient>
+    <linearGradient id="c38Bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#070B19"/><stop offset="52%" stop-color="#0B1020"/><stop offset="100%" stop-color="#0F172A"/></linearGradient>
+    <linearGradient id="c38Frame" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38BDF8" stop-opacity="0.52"/><stop offset="50%" stop-color="#334155" stop-opacity="0.65"/><stop offset="100%" stop-color="#10B981" stop-opacity="0.48"/></linearGradient>
+    <pattern id="c38Grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1B2942" stroke-width="0.65" opacity="0.46"/></pattern>
+    <radialGradient id="c38OrbA" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/><stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="c38OrbB" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#A78BFA" stop-opacity="0.13"/><stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/></radialGradient>
   </defs>
   <rect width="1280" height="740" rx="14" fill="url(#c38Bg)"/>
   <rect width="1280" height="740" rx="14" fill="url(#c38Grid)"/>
   <circle cx="260" cy="190" r="250" fill="url(#c38OrbA)"/>
-  <circle cx="1020" cy="520" r="260" fill="url(#c38OrbB)"/>
+  <circle cx="1020" cy="520" r="250" fill="url(#c38OrbB)"/>
   <rect x="1.0" y="1.0" width="1278" height="738" rx="13" fill="none" stroke="url(#c38Frame)" stroke-width="1.4"/>
   <text x="24.0" y="32.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="16.5" font-weight="800" fill="#F8FAFC">Shobdo Echo v1.0: MRL Speaker Verification &amp; Bangla Diarization (&lt;6.5 MB INT8)</text>
-  <rect x="950.0" y="13.0" width="306.0" height="22.0" rx="11" fill="#F59E0B" opacity="0.16"/>
-  <rect x="950.0" y="13.0" width="306.0" height="22.0" rx="11" fill="none" stroke="#F59E0B" stroke-width="0.9" opacity="0.72"/>
-  <circle cx="961.0" cy="24.0" r="2.8" fill="#F59E0B"/>
-  <text x="1108.0" y="27.7" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#FDE68A">[DRY-RUN PREVIEW]</text>
-  <text x="24.0" y="56.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#94A3B8">EXP-ECHO-001 | MRL 64/128/192-d | GPU: T4</text>
+  <rect x="950.0" y="13.0" width="306.0" height="22.0" rx="11" fill="#10B981" opacity="0.18"/>
+  <rect x="950.0" y="13.0" width="306.0" height="22.0" rx="11" fill="none" stroke="#10B981" stroke-width="0.95" opacity="0.80"/>
+  <circle cx="961.0" cy="24.0" r="2.8" fill="#10B981"/>
+  <text x="1108.0" y="28.0" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="8.2" font-weight="700" fill="#A7F3D0">EXP-ECHO-002e | Tesla T4</text>
+  <text x="24.0" y="56.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#94A3B8">EXP-ECHO-002e | MRL 64/128/192-d | GPU: Tesla T4</text>
   <rect x="32.0" y="82.0" width="294.0" height="72.0" rx="10" fill="#0D1526" stroke="#334155" stroke-width="1"/>
   <text x="48.0" y="104.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#94A3B8">INT8 Size</text>
-  <text x="48.0" y="134.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="21" font-weight="700" fill="#38BDF8">4.82 MB</text>
+  <text x="48.0" y="134.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="21" font-weight="700" fill="#38BDF8">2.70 MB</text>
   <text x="197.0" y="134.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#64748B">&lt; 6.50 MB cap</text>
   <rect x="340.0" y="82.0" width="294.0" height="72.0" rx="10" fill="#0D1526" stroke="#334155" stroke-width="1"/>
   <text x="356.0" y="104.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#94A3B8">192-d EER</text>
-  <text x="356.0" y="134.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="21" font-weight="700" fill="#10B981">4.60%</text>
-  <text x="505.0" y="134.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#64748B">AUROC 0.9860</text>
+  <text x="356.0" y="134.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="21" font-weight="700" fill="#10B981">1.04%</text>
+  <text x="505.0" y="134.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#64748B">AUROC 0.9991</text>
   <rect x="648.0" y="82.0" width="294.0" height="72.0" rx="10" fill="#0D1526" stroke="#334155" stroke-width="1"/>
   <text x="664.0" y="104.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#94A3B8">64-d MRL EER</text>
-  <text x="664.0" y="134.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="21" font-weight="700" fill="#F59E0B">6.10%</text>
+  <text x="664.0" y="134.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="21" font-weight="700" fill="#F59E0B">0.78%</text>
   <text x="813.0" y="134.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#64748B">3x compact vector</text>
   <rect x="956.0" y="82.0" width="294.0" height="72.0" rx="10" fill="#0D1526" stroke="#334155" stroke-width="1"/>
   <text x="972.0" y="104.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="600" fill="#94A3B8">2-Speaker DER</text>
-  <text x="972.0" y="134.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="21" font-weight="700" fill="#A78BFA">7.80%</text>
+  <text x="972.0" y="134.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="21" font-weight="700" fill="#A78BFA">14.09%</text>
   <text x="1121.0" y="134.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" fill="#64748B">Gate &lt;= 15.0%</text>
   <rect x="32.0" y="172.0" width="596.0" height="508.0" rx="12" fill="#111827" stroke="#1E293B" stroke-width="1.2" opacity="0.95"/>
   <rect x="33.0" y="173.0" width="594.0" height="2.5" rx="1.5" fill="#10B981" opacity="0.82"/>
   <text x="46.0" y="195.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#F8FAFC">Matryoshka EER (%) vs Compact Dimension</text>
   <rect x="502.4" y="181.0" width="113.6" height="18.0" rx="9" fill="#10B981" opacity="0.14"/>
-  <rect x="502.4" y="181.0" width="113.6" height="18.0" rx="9" fill="none" stroke="#10B981" stroke-width="0.9" opacity="0.72"/>
-  <text x="559.2" y="193.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">64/128/192-d MRL</text>
+  <rect x="502.4" y="181.0" width="113.6" height="18.0" rx="9" fill="none" stroke="#10B981" stroke-width="0.95" opacity="0.80"/>
+  <text x="559.2" y="193.2" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">64/128/192-d MRL</text>
   <text x="46.0" y="214.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#94A3B8">Lower is better; 64-d prefix preserves Bangla timbre separation</text>
   <text x="58.0" y="260.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600" fill="#E2E8F0">192-d Full</text>
   <rect x="58.0" y="272.0" width="460.0" height="24.0" rx="6" fill="#17243D"/>
-  <rect x="58.0" y="272.0" width="160.5" height="24.0" rx="6" fill="#10B981"/>
-  <text x="230.5" y="289.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="12" font-weight="700" fill="#F8FAFC">4.60% EER</text>
+  <rect x="58.0" y="272.0" width="51.2" height="24.0" rx="6" fill="#10B981"/>
+  <text x="121.2" y="289.3" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="12" font-weight="700" fill="#F8FAFC">1.04% EER</text>
   <text x="58.0" y="356.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600" fill="#E2E8F0">128-d Mid</text>
   <rect x="58.0" y="368.0" width="460.0" height="24.0" rx="6" fill="#17243D"/>
-  <rect x="58.0" y="368.0" width="182.7" height="24.0" rx="6" fill="#38BDF8"/>
-  <text x="252.7" y="385.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="12" font-weight="700" fill="#F8FAFC">5.35% EER</text>
+  <rect x="58.0" y="368.0" width="47.3" height="24.0" rx="6" fill="#38BDF8"/>
+  <text x="117.3" y="385.3" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="12" font-weight="700" fill="#F8FAFC">0.91% EER</text>
   <text x="58.0" y="452.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600" fill="#E2E8F0">64-d Tiny</text>
   <rect x="58.0" y="464.0" width="460.0" height="24.0" rx="6" fill="#17243D"/>
-  <rect x="58.0" y="464.0" width="205.0" height="24.0" rx="6" fill="#F59E0B"/>
-  <text x="275.0" y="481.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="12" font-weight="700" fill="#F8FAFC">6.10% EER</text>
+  <rect x="58.0" y="464.0" width="43.4" height="24.0" rx="6" fill="#F59E0B"/>
+  <text x="113.4" y="481.3" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="12" font-weight="700" fill="#F8FAFC">0.78% EER</text>
   <text x="58.0" y="548.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600" fill="#E2E8F0">Max Target Gate</text>
   <rect x="58.0" y="560.0" width="460.0" height="24.0" rx="6" fill="#17243D"/>
-  <rect x="58.0" y="560.0" width="261.3" height="24.0" rx="6" fill="#F43F5E"/>
-  <text x="331.3" y="577.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="12" font-weight="700" fill="#F8FAFC">8.00% EER</text>
+  <rect x="58.0" y="560.0" width="260.0" height="24.0" rx="6" fill="#F43F5E"/>
+  <text x="330.0" y="577.3" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="12" font-weight="700" fill="#F8FAFC">8.00% EER</text>
   <rect x="648.0" y="172.0" width="600.0" height="508.0" rx="12" fill="#111827" stroke="#1E293B" stroke-width="1.2" opacity="0.95"/>
   <rect x="649.0" y="173.0" width="598.0" height="2.5" rx="1.5" fill="#A78BFA" opacity="0.82"/>
   <text x="662.0" y="195.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#F8FAFC">Voice Timbre Round-Trip &amp; Diarization Audit</text>
   <rect x="1116.8" y="181.0" width="119.2" height="18.0" rx="9" fill="#A78BFA" opacity="0.14"/>
-  <rect x="1116.8" y="181.0" width="119.2" height="18.0" rx="9" fill="none" stroke="#A78BFA" stroke-width="0.9" opacity="0.72"/>
-  <text x="1176.4" y="193.1" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">2-Speaker + Voice</text>
+  <rect x="1116.8" y="181.0" width="119.2" height="18.0" rx="9" fill="none" stroke="#A78BFA" stroke-width="0.95" opacity="0.80"/>
+  <text x="1176.4" y="193.2" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="7.6" font-weight="700" fill="#E2E8F0">2-Speaker + Voice</text>
   <text x="662.0" y="214.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10.5" fill="#94A3B8">Same-speaker vs cross-speaker separation and Voice consistency</text>
   <text x="676.0" y="254.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" fill="#94A3B8">Simulated Conversational Diarization Window (s) + Ear Attribution</text>
   <rect x="676.0" y="274.0" width="125.6" height="48.0" rx="8" fill="#38BDF8"/>
@@ -90,8 +74,8 @@
   <rect x="1097.2" y="274.0" width="114.8" height="48.0" rx="8" fill="#A78BFA"/>
   <text x="1107.2" y="303.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#08101E">SPK_01 (7.8-10.0s)</text>
   <rect x="676.0" y="356.0" width="540.0" height="284.0" rx="10" fill="#0D1526" stroke="#1E293B" stroke-width="1"/>
-  <text x="698.0" y="396.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="16" font-weight="700" fill="#10B981">Verification AUROC: 0.9860</text>
-  <text x="698.0" y="434.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="15" fill="#38BDF8">2-Speaker DER: 7.80% (target &lt;= 15.0%)</text>
+  <text x="698.0" y="396.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="16" font-weight="700" fill="#10B981">Verification AUROC: 0.9991</text>
+  <text x="698.0" y="434.0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, Menlo, monospace" font-size="15" fill="#38BDF8">2-Speaker DER: 14.09% (target &lt;= 15.0%)</text>
   <text x="698.0" y="474.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#E2E8F0">SUBAK Held-Out Speakers + Voice v2/v3 Speaker Consistency</text>
   <text x="698.0" y="508.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#94A3B8">Integrated into ShobdoDuplexEngine + /v1/audio/verify &amp; /diarize</text>
   <text x="698.0" y="542.0" font-family="'Inter', 'Plus Jakarta Sans', 'Noto Sans Bengali', 'DejaVu Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" fill="#94A3B8">Exposed in MCP tools: shobdo_verify_speaker &amp; shobdo_diarize_wav</text>
