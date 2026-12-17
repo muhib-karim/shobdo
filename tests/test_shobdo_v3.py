@@ -2387,6 +2387,74 @@ class TestAutoresearchV3Engine(unittest.TestCase):
         self.assertIn("chore(v3): sync autoresearch metrics (V3-ASR-TEST)", git_calls[3])
         self.assertNotIn("ghp_secret_unit_test_value", " ".join(" ".join(c) for c in git_calls))
 
+    def test_autoresearch_v5_carry_forward_preserves_state_and_tsv_bests(self) -> None:
+        import inspect
+
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_autoresearch_cf")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            tsv_p = tmp / "v3_results.tsv"
+            st_p = tmp / "autoresearch_v3_state.json"
+
+            rows = [
+                mod.TSV_HEADER,
+                "\t".join(["V3-ASR-001B", "asr_flagship", "muhib-karim/shobdo-v3-asr", "root", "df9648c", "L4", "step_1200", "asr_composite_wer_pct", "39.02", "fleurs=31.76", "KEEP", "Flagship KEEP"]),
+                "\t".join(["V3-MOB-001", "asr_mobile", "muhib-karim/shobdo-v3-asr-mobile", "root", "df9648c", "T4", "step_500", "mobile_composite_wer_pct", "35.23", "fleurs=36.33", "KEEP", "Mobile KEEP"]),
+                "\t".join(["V3-DOC-002", "doc_v3", "muhib-karim/shobdo-v3-doc", "root", "df9648c", "L4", "step_900", "doc_composite_score", "0.9120", "porcha=0.31", "KEEP", "Doc KEEP"]),
+                "\t".join(["V3-TTS-002", "tts", "muhib-karim/shobdo-v3-tts", "root", "df9648c", "L4", "e2_s750", "tts_mean_cer_pct", "26.91", "shobdo_cer=18.14", "KEEP", "TTS KEEP"]),
+                "\t".join(["V3-EXP-FLAG", "asr_flagship", "muhib-karim/shobdo-v3-asr", "root", "df9648c", "L4", "export", "export_artifacts", "4", "verified_bn=True", "KEEP", "Export artifacts row"]),
+                "\t".join(["V3-ASR-BAD", "asr_flagship", "muhib-karim/shobdo-v3-asr", "root", "df9648c", "T4", "step_99", "asr_composite_wer_pct", "10.00", "bad=10", "DISCARD", "Discarded row"]),
+            ]
+            tsv_p.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+            st_p.write_text(
+                json.dumps({
+                    "experiments_completed": 9,
+                    "track_bests": {"asr_flagship": 38.50, "asr_mobile": 29.80},
+                    "exports": {
+                        "mobile": {"done": True, "last_wer": 30.22},
+                        "flagship": {"done": False, "last_wer": None},
+                    },
+                    "active": {
+                        "V3-ASR-C2": {"account": "muhib", "session": "shobdo-v3-asr"},
+                    },
+                }),
+                encoding="utf-8",
+            )
+
+            comp, bests, exp_state, prev_sess = mod._carry_forward_state(
+                adopt_active=True,
+                state_path=st_p,
+                tsv_path=tsv_p,
+            )
+            self.assertEqual(comp, 9)
+            self.assertEqual(bests["asr_flagship"], 38.50)
+            self.assertEqual(bests["asr_mobile"], 29.80)
+            self.assertEqual(bests["doc_v3"], 0.9120)
+            self.assertEqual(bests["tts"], 26.91)
+            self.assertEqual(exp_state["mobile"], {"done": True, "last_wer": 30.22})
+            self.assertEqual(exp_state["flagship"], {"done": False, "last_wer": None})
+            self.assertEqual(prev_sess, {"shobdo-v3-asr": "V3-ASR-C2"})
+
+            comp_no, bests_no, exp_no, prev_no = mod._carry_forward_state(
+                adopt_active=False,
+                state_path=st_p,
+                tsv_path=tsv_p,
+            )
+            self.assertEqual(comp_no, 0)
+            self.assertEqual(bests_no["asr_flagship"], 39.02)
+            self.assertEqual(bests_no["asr_mobile"], 35.23)
+            self.assertEqual(bests_no["doc_v3"], 0.9120)
+            self.assertEqual(bests_no["tts"], 26.91)
+            self.assertEqual(exp_no["mobile"], {"done": False, "last_wer": None})
+            self.assertEqual(prev_no, {})
+
+        main_src = inspect.getsource(mod.main)
+        idx_cf = main_src.find("_carry_forward_state(")
+        idx_save = main_src.find("_save_state(")
+        self.assertGreaterEqual(idx_cf, 0)
+        self.assertGreater(idx_save, idx_cf)
+
 
 if __name__ == "__main__":
     unittest.main()

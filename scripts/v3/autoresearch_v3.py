@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -162,6 +163,122 @@ def append_tsv_row(row: dict[str, Any], tsv_path: Path = TSV_PATH) -> None:
         vals.append(v if v else "-")
     with tsv_path.open("a", encoding="utf-8") as fh:
         fh.write("\t".join(vals) + "\n")
+
+
+_TRACK_PRIMARY_METRIC: dict[str, str] = {
+    "asr_flagship": "asr_composite_wer_pct",
+    "asr_mobile": "mobile_composite_wer_pct",
+    "doc_v3": "doc_composite_score",
+    "tts": "tts_mean_cer_pct",
+}
+
+
+def _load_track_bests_from_tsv(
+    defaults: dict[str, float],
+    tsv_path: Path = TSV_PATH,
+) -> dict[str, float]:
+    """Seed track best scores from KEEP rows with matching primary metrics in v3_results.tsv."""
+    bests = dict(defaults)
+    if not tsv_path.is_file():
+        return bests
+    try:
+        lines = tsv_path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return bests
+    if len(lines) < 2:
+        return bests
+
+    header = [col.strip() for col in lines[0].split("\t")]
+    col_idx = {name: idx for idx, name in enumerate(header)}
+    required = ("track", "primary_metric", "primary_val", "status")
+    if not all(name in col_idx for name in required):
+        return bests
+
+    i_track = col_idx["track"]
+    i_metric = col_idx["primary_metric"]
+    i_val = col_idx["primary_val"]
+    i_status = col_idx["status"]
+    min_len = max(i_track, i_metric, i_val, i_status) + 1
+
+    for raw_line in lines[1:]:
+        if not raw_line.strip():
+            continue
+        parts = raw_line.split("\t")
+        if len(parts) < min_len:
+            continue
+        if parts[i_status].strip() != "KEEP":
+            continue
+        track = parts[i_track].strip()
+        expected_metric = _TRACK_PRIMARY_METRIC.get(track)
+        if not expected_metric or parts[i_metric].strip() != expected_metric:
+            continue
+        try:
+            val = float(parts[i_val].strip())
+        except ValueError:
+            continue
+        if not math.isfinite(val):
+            continue
+        if track == "doc_v3":
+            bests[track] = max(bests[track], val) if track in bests else val
+        else:
+            bests[track] = min(bests[track], val) if track in bests else val
+    return bests
+
+
+def _carry_forward_state(
+    *,
+    adopt_active: bool,
+    state_path: Path = STATE_PATH,
+    tsv_path: Path = TSV_PATH,
+) -> tuple[int, dict[str, float], dict[str, dict[str, Any]], dict[str, str]]:
+    """Load baseline bests from TSV and carry forward prior daemon state on --adopt-active."""
+    prev_completed = 0
+    track_bests = _load_track_bests_from_tsv(
+        {"asr_flagship": 40.21, "asr_mobile": 42.68, "doc_v3": 0.8989, "tts": 27.12},
+        tsv_path=tsv_path,
+    )
+    export_state: dict[str, dict[str, Any]] = {
+        "mobile": {"last_wer": None, "done": False},
+        "flagship": {"last_wer": None, "done": False},
+    }
+    prev_active_by_sess: dict[str, str] = {}
+
+    if adopt_active and state_path.is_file():
+        try:
+            prev_state = json.loads(state_path.read_text(encoding="utf-8"))
+            if isinstance(prev_state, dict):
+                prev_comp = prev_state.get("experiments_completed")
+                if isinstance(prev_comp, int) and not isinstance(prev_comp, bool) and prev_comp > 0:
+                    prev_completed = prev_comp
+                prev_tb = prev_state.get("track_bests")
+                if isinstance(prev_tb, dict):
+                    for tk, tv in prev_tb.items():
+                        if isinstance(tv, (int, float)) and not isinstance(tv, bool):
+                            fv = float(tv)
+                            if not math.isfinite(fv):
+                                continue
+                            if tk == "doc_v3":
+                                track_bests[tk] = max(track_bests[tk], fv) if tk in track_bests else fv
+                            else:
+                                track_bests[tk] = min(track_bests[tk], fv) if tk in track_bests else fv
+                prev_ex = prev_state.get("exports")
+                if isinstance(prev_ex, dict):
+                    for ek in ("mobile", "flagship"):
+                        ev = prev_ex.get(ek)
+                        if isinstance(ev, dict):
+                            export_state[ek]["done"] = bool(ev.get("done", False))
+                            lw = ev.get("last_wer")
+                            if isinstance(lw, (int, float)) and not isinstance(lw, bool):
+                                flw = float(lw)
+                                if math.isfinite(flw):
+                                    export_state[ek]["last_wer"] = flw
+                for p_eid, p_info in (prev_state.get("active") or {}).items():
+                    if isinstance(p_info, dict) and p_info.get("session"):
+                        prev_active_by_sess[str(p_info["session"])] = str(p_eid)
+        except Exception as exc:
+            print(f"[autoresearch-v3] Prior state carry-forward warning: {exc}", flush=True)
+
+    return prev_completed, track_bests, export_state, prev_active_by_sess
 
 
 def _get_account_status() -> tuple[float, dict[str, int]]:
@@ -1161,60 +1278,25 @@ def main(argv: list[str] | None = None) -> int:
     _acquire_pid_lock()
     _ensure_tsv_header()
 
+    prev_completed, track_bests, export_state, prev_active_by_sess = _carry_forward_state(
+        adopt_active=bool(args.adopt_active),
+        state_path=STATE_PATH,
+        tsv_path=TSV_PATH,
+    )
+    active_jobs: dict[str, dict[str, Any]] = {}
+    backoff_until: dict[str, float] = {"muhib": 0.0, "karim": 0.0}
     state: dict[str, Any] = {
         "started_at": _now_utc(),
         "pid": os.getpid(),
         "max_experiments": int(args.max_experiments),
-        "experiments_completed": 0,
+        "experiments_completed": prev_completed,
         "experiments_launched": 0,
         "active": {},
-        "track_bests": {},
-        "exports": {"mobile": {}, "flagship": {}},
+        "track_bests": dict(track_bests),
+        "exports": {k: dict(v) for k, v in export_state.items()},
         "backoff_until_utc": {},
         "status": "running",
     }
-    _save_state(state)
-
-    active_jobs: dict[str, dict[str, Any]] = {}
-    backoff_until: dict[str, float] = {"muhib": 0.0, "karim": 0.0}
-    track_bests: dict[str, float] = {"asr_flagship": 40.21, "asr_mobile": 42.68, "doc_v3": 0.8989, "tts": 27.12}
-    export_state: dict[str, dict[str, Any]] = {
-        "mobile": {"last_wer": None, "done": False},
-        "flagship": {"last_wer": None, "done": False},
-    }
-    prev_active_by_sess: dict[str, str] = {}
-    if args.adopt_active and STATE_PATH.is_file():
-        try:
-            prev_state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
-            if isinstance(prev_state, dict):
-                prev_comp = prev_state.get("experiments_completed")
-                if isinstance(prev_comp, int) and not isinstance(prev_comp, bool) and prev_comp > 0:
-                    state["experiments_completed"] = prev_comp
-                prev_tb = prev_state.get("track_bests")
-                if isinstance(prev_tb, dict):
-                    for tk, tv in prev_tb.items():
-                        if isinstance(tv, (int, float)) and not isinstance(tv, bool):
-                            fv = float(tv)
-                            if tk == "doc_v3":
-                                track_bests[tk] = max(track_bests[tk], fv) if tk in track_bests else fv
-                            else:
-                                track_bests[tk] = min(track_bests[tk], fv) if tk in track_bests else fv
-                prev_ex = prev_state.get("exports")
-                if isinstance(prev_ex, dict):
-                    for ek in ("mobile", "flagship"):
-                        ev = prev_ex.get(ek)
-                        if isinstance(ev, dict):
-                            export_state[ek]["done"] = bool(ev.get("done", False))
-                            lw = ev.get("last_wer")
-                            if isinstance(lw, (int, float)) and not isinstance(lw, bool):
-                                export_state[ek]["last_wer"] = float(lw)
-                for p_eid, p_info in (prev_state.get("active") or {}).items():
-                    if isinstance(p_info, dict) and p_info.get("session"):
-                        prev_active_by_sess[str(p_info["session"])] = str(p_eid)
-        except Exception as exc:
-            print(f"[autoresearch-v3] Prior state carry-forward warning: {exc}", flush=True)
-    state["track_bests"] = dict(track_bests)
-    state["exports"] = {k: dict(v) for k, v in export_state.items()}
     _save_state(state)
     cont_round = 0
 
