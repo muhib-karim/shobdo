@@ -94,6 +94,33 @@ def _probe_wav_metadata(path: Path) -> tuple[float, int]:
         return 0.0, 16000
 
 
+def _load_wav_for_faster_whisper(audio_path: Path) -> Any:
+    """Decode PCM16 WAV to 16 kHz mono float32 ndarray when numpy is available (bypasses PyAV)."""
+    if audio_path.suffix.lower() != ".wav":
+        return str(audio_path)
+    try:
+        import numpy as np
+
+        with wave.open(str(audio_path), "rb") as wf:
+            ch = wf.getnchannels()
+            sw = wf.getsampwidth()
+            sr = wf.getframerate()
+            raw = wf.readframes(wf.getnframes())
+        if sw != 2 or sr <= 0:
+            return str(audio_path)
+        arr = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
+        if ch > 1:
+            arr = arr.reshape(-1, ch).mean(axis=1)
+        if sr != 16000 and arr.size > 0:
+            n_out = max(1, int(round(arr.size * 16000.0 / float(sr))))
+            x_old = np.linspace(0.0, 1.0, arr.size, endpoint=False)
+            x_new = np.linspace(0.0, 1.0, n_out, endpoint=False)
+            arr = np.interp(x_new, x_old, arr).astype(np.float32)
+        return arr
+    except Exception:
+        return str(audio_path)
+
+
 def _extract_json_object(raw_text: str) -> dict[str, Any] | None:
     """Extract the first JSON object from model output, tolerating markdown fences."""
     cleaned = str(raw_text or "").strip()
@@ -571,7 +598,7 @@ class ShobdoV3Engine:
                         fw_kwargs["max_new_tokens"] = 440
                 except (TypeError, ValueError):
                     pass
-                segments, _ = fw_model.transcribe(str(p), **fw_kwargs)
+                segments, _ = fw_model.transcribe(_load_wav_for_faster_whisper(p), **fw_kwargs)
                 text = unicodedata.normalize(
                     "NFC",
                     " ".join(

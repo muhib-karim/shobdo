@@ -369,6 +369,98 @@ class TestExportAsrMobileScript(unittest.TestCase):
                 ],
             )
 
+    def test_export_and_verify_ct2_decodes_wav_to_float32_bypassing_pyav(self) -> None:
+        mod = load_script_module(EXPORT_SCRIPT, "shobdo_test_export_ct2_bypass_pyav")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            merged_dir = root / "merged"
+            ct2_dir = root / "ct2-int8"
+            merged_dir.mkdir(parents=True)
+            (merged_dir / "config.json").write_text("{}", encoding="utf-8")
+            wav_16k = write_wav(root / "verify_16k.wav", sample_rate=16000, n_frames=1600, amplitude=800)
+            wav_24k = write_wav(root / "bad_24k.wav", sample_rate=24000, n_frames=2400, amplitude=800)
+
+            captured_inputs: list[object] = []
+
+            class _FakeWhisperModel:
+                def __init__(self, model_dir: str, device: str = "cpu", compute_type: str = "int8") -> None:
+                    self.model_dir = model_dir
+
+                def transcribe(self, audio, language: str = "bn", task: str = "transcribe"):
+                    if isinstance(audio, (str, Path)):
+                        raise TypeError("open() got an unexpected keyword argument 'metadata_errors'")
+                    captured_inputs.append(audio)
+                    return [types.SimpleNamespace(text="আমি বাংলায় কথা বলি।")], None
+
+            fw_mod = types.ModuleType("faster_whisper")
+            fw_mod.WhisperModel = _FakeWhisperModel
+
+            def _fake_run_cmd(cmd, *, cwd=None, check=True):
+                (ct2_dir / "model.bin").write_bytes(b"ct2-int8-bin")
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+            has_real_numpy = False
+            real_np = None
+            try:
+                import numpy as real_np  # type: ignore[import-not-found]
+                has_real_numpy = True
+            except ImportError:
+                pass
+
+            class _StubFloatArray:
+                def __init__(self, values: list[float]) -> None:
+                    self.values = values
+                    self.dtype = "float32"
+                    self.shape = (len(values),)
+
+                def astype(self, _dtype) -> "_StubFloatArray":
+                    return self
+
+                def __truediv__(self, scale: float) -> "_StubFloatArray":
+                    return _StubFloatArray([v / float(scale) for v in self.values])
+
+                def reshape(self, *_shape) -> "_StubFloatArray":
+                    return self
+
+                def mean(self, axis: int = 1) -> "_StubFloatArray":
+                    return self
+
+            patch_mods: dict[str, object] = {"faster_whisper": fw_mod}
+            if not has_real_numpy:
+                import struct as _struct
+
+                np_stub = types.ModuleType("numpy")
+                np_stub.float32 = "float32"
+
+                def _frombuffer(buf: bytes, dtype: str = "<i2") -> _StubFloatArray:
+                    vals = _struct.unpack(f"<{len(buf) // 2}h", buf)
+                    return _StubFloatArray([float(v) for v in vals])
+
+                np_stub.frombuffer = _frombuffer
+                patch_mods["numpy"] = np_stub
+
+            with (
+                mock.patch.dict(sys.modules, patch_mods),
+                mock.patch.object(mod, "_run_cmd", side_effect=_fake_run_cmd),
+            ):
+                with self.assertRaises(ValueError):
+                    mod._load_wav_16k_float32(wav_24k)
+                files, text = mod._export_and_verify_ct2(merged_dir, ct2_dir, wav_16k)
+
+            self.assertEqual(files, [ct2_dir / "model.bin"])
+            self.assertEqual(text, unicodedata.normalize("NFC", "আমি বাংলায় কথা বলি।"))
+            self.assertEqual(len(captured_inputs), 1)
+            captured = captured_inputs[0]
+            if has_real_numpy:
+                assert real_np is not None
+                self.assertIsInstance(captured, real_np.ndarray)
+                self.assertEqual(captured.dtype, real_np.float32)
+                self.assertEqual(captured.shape, (1600,))
+            else:
+                self.assertEqual(getattr(captured, "dtype", None), "float32")
+                self.assertEqual(getattr(captured, "shape", None), (1600,))
+
 
 class TestShobdoV3DictateRuntimeAndCli(unittest.TestCase):
     def test_engine_dictate_dry_run_and_validation(self) -> None:

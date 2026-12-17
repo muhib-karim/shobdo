@@ -437,6 +437,25 @@ def verify_ggml_binaries(whisper_cli: Path, bin_paths: list[Path], verify_16k_wa
     return verified
 
 
+def _load_wav_16k_float32(wav_path: Path):
+    """Decode a 16 kHz PCM16 WAV into a 1D float32 numpy array in [-1, 1] (bypasses PyAV)."""
+    import numpy as np
+
+    with wave.open(str(wav_path), "rb") as wf:
+        ch = wf.getnchannels()
+        sw = wf.getsampwidth()
+        sr = wf.getframerate()
+        raw = wf.readframes(wf.getnframes())
+    if sw != 2:
+        raise ValueError(f"Expected 16-bit PCM WAV for {wav_path}, got sampwidth={sw}")
+    if sr != 16000:
+        raise ValueError(f"Expected 16000 Hz WAV for {wav_path}, got sample_rate={sr}")
+    arr = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
+    if ch > 1:
+        arr = arr.reshape(-1, ch).mean(axis=1)
+    return arr
+
+
 def _export_and_verify_ct2(merged_dir: Path, ct2_dir: Path, verify_16k_wav: Path) -> tuple[list[Path], str]:
     """Convert merged HF Whisper checkpoint to CTranslate2 INT8 and verify Bengali transcription."""
     shutil.rmtree(ct2_dir, ignore_errors=True)
@@ -476,7 +495,8 @@ def _export_and_verify_ct2(merged_dir: Path, ct2_dir: Path, verify_16k_wav: Path
     from faster_whisper import WhisperModel
 
     fw = WhisperModel(str(ct2_dir), device="cpu", compute_type="int8")
-    segments, _ = fw.transcribe(str(verify_16k_wav), language="bn", task="transcribe")
+    audio_f32 = _load_wav_16k_float32(verify_16k_wav)
+    segments, _ = fw.transcribe(audio_f32, language="bn", task="transcribe")
     txt = verify_bangla_output(" ".join(getattr(s, "text", "").strip() for s in segments), "ct2-int8")
     print(f"[export-asr] Verified ct2-int8 -> {txt}", flush=True)
     return [model_bin], txt
