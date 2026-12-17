@@ -690,10 +690,10 @@ def propose_next_experiments(
     nodes = graph.get("nodes") or {}
     families = graph.get("families") or {}
     seen_ids = set(nodes.keys()) | set(active_ids) | set(pending_ids)
-    # Only skip seeds that already completed/running/pending (re-allow crashed infra once with suffix if needed)
+    # Skip completed/baseline nodes and live IDs so orphaned running/pending nodes resume on restart
     done_or_queued = {
         eid for eid, n in nodes.items()
-        if str(n.get("status") or "") in ("KEEP", "DISCARD", "BASELINE", "running", "pending")
+        if str(n.get("status") or "") in ("KEEP", "DISCARD", "BASELINE")
     } | set(active_ids) | set(pending_ids)
 
     proposals: list[dict[str, Any]] = []
@@ -738,11 +738,12 @@ def propose_next_experiments(
         child_id = f"{w_eid}-M{child_n}"
         if child_id in done_or_queued:
             continue
-        # Only spawn 1 unstarted child per winner at a time
+        # Only spawn 1 in-flight child per winner at a time
+        in_flight = set(active_ids) | set(pending_ids)
         if any(
-            str(n.get("parent_id") or "") == w_eid and str(n.get("status") or "") in ("running", "pending")
-            for n in nodes.values()
-        ) or any(eid.startswith(f"{w_eid}-M") for eid in (active_ids | pending_ids)):
+            str(n.get("parent_id") or "") == w_eid and eid in in_flight
+            for eid, n in nodes.items()
+        ) or any(eid.startswith(f"{w_eid}-M") for eid in in_flight):
             continue
 
         c_args = list(winner.get("args") or [])

@@ -1440,6 +1440,21 @@ def _sync_cards_best_effort() -> None:
         print(f"[autoresearch-v3] publish_v3_cards warning: {exc}", flush=True)
 
 
+def _refresh_report_best_effort() -> None:
+    try:
+        res = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "scripts" / "build_report.py")],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        print(f"[autoresearch-v3] build_report rc={res.returncode}", flush=True)
+    except Exception as exc:
+        print(f"[autoresearch-v3] build_report warning: {exc}", flush=True)
+
+
 def _sync_git_best_effort(exp_id: str) -> None:
     """Best-effort commit and push of TSV/roadmap metrics when GITHUB_TOKEN is set."""
     gh_tok = (os.environ.get("GITHUB_TOKEN") or "").strip()
@@ -1458,7 +1473,7 @@ def _sync_git_best_effort(exp_id: str) -> None:
             return
 
         targets = ["autoresearch/v3_results.tsv", "docs/SHOBDO_V3_ROADMAP.md"]
-        for extra_p in ("autoresearch/v3_graph.json", "autoresearch/v3_graph.svg"):
+        for extra_p in ("README.md", "docs/charts/shobdo_v3_bangla_hero.svg", "autoresearch/v3_graph.json", "autoresearch/v3_graph.svg"):
             if (REPO_ROOT / extra_p).is_file():
                 targets.append(extra_p)
         status = subprocess.run(
@@ -1899,6 +1914,7 @@ def main(argv: list[str] | None = None) -> int:
                             queue.insert(0, _make_export_job("flagship"))
 
                 if outcome["status"] == "KEEP":
+                    _refresh_report_best_effort()
                     _sync_cards_best_effort()
                     _sync_git_best_effort(eid)
 

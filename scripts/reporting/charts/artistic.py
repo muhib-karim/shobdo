@@ -38,54 +38,94 @@ def _pill(x: float, y: float, w: float, h: float, text: str, *, fg: str, bg: str
 
 
 def _load_v3_banner_stats(repo_root: Path) -> dict[str, Any]:
-    v3_dir = repo_root / "results" / "v3"
-    asr = _read_json(v3_dir / "asr" / "eval_metrics.json")
-    mob = _read_json(v3_dir / "asr_mobile" / "eval_metrics.json")
-    doc = _read_json(v3_dir / "doc" / "eval_metrics.json")
-    tts_pol = _read_json(v3_dir / "tts_v4_polish" / "eval_metrics.json")
-    tts_base = _read_json(v3_dir / "tts" / "eval_metrics.json")
     v3_rows = _read_autoresearch_tsv(repo_root / "autoresearch" / "v3_results.tsv")
 
-    asr_lat = (asr.get("latest") or {}).get("metrics") or {}
-    asr_hist = asr.get("history") or []
-    asr_s0 = next((h.get("metrics") or {} for h in asr_hist if h.get("step") == 0), {})
-    asr_subak_wer = _f((asr_lat.get("subakko_bd_test") or {}).get("wer_pct"), 25.49)
-    asr_subak_cer = _f((asr_lat.get("subakko_bd_test") or {}).get("cer_pct"), 8.28)
-    asr_subak_base = _f((asr_s0.get("subakko_bd_test") or {}).get("wer_pct"), 95.45)
-    asr_fleurs_wer = _f((asr_lat.get("fleurs_bn_test") or {}).get("wer_pct"), 31.76)
-    asr_best_fleurs = _f(asr.get("best_fleurs_wer_pct"), 30.16)
-    asr_noisy_wer = _f((asr_lat.get("subakko_noisy_5db") or {}).get("wer_pct"), 44.01)
-    asr_cv_wer = _f((asr_lat.get("commonvoice_bn_test") or {}).get("wer_pct"), 38.73)
+    def _opt_float(raw: Any) -> float | None:
+        if raw is None or isinstance(raw, bool):
+            return None
+        try:
+            fv = float(str(raw).strip())
+            return fv if math.isfinite(fv) else None
+        except (TypeError, ValueError):
+            return None
 
-    mob_lat = (mob.get("latest") or {}).get("metrics") or {}
-    mob_subak_wer = _f((mob_lat.get("subakko_bd_test") or {}).get("wer_pct"), 34.14)
-    mob_subak_cer = _f((mob_lat.get("subakko_bd_test") or {}).get("cer_pct"), 10.76)
-    mob_fleurs_wer = _f((mob_lat.get("fleurs_bn_test") or {}).get("wer_pct"), 36.33)
-    mob_keep = [_f(r.get("primary_val")) for r in v3_rows if r.get("track") == "asr_mobile" and r.get("status") == "KEEP"]
-    mob_base_rows = [_f(r.get("primary_val")) for r in v3_rows if r.get("track") == "asr_mobile" and r.get("status") == "BASELINE"]
-    mob_comp_wer = min((v for v in mob_keep if v is not None), default=35.23)
-    mob_comp_base = next((v for v in mob_base_rows if v is not None), 122.00)
+    def _parse_sec(row: dict[str, Any]) -> dict[str, float]:
+        out: dict[str, float] = {}
+        for part in str(row.get("secondary_summary") or "").split(";"):
+            if "=" not in part:
+                continue
+            k, v = part.split("=", 1)
+            fv = _opt_float(v)
+            if fv is not None:
+                out[k.strip()] = fv
+        return out
 
-    tts_hist = [h for h in (tts_pol.get("history") or []) if isinstance((h.get("metrics") or {}).get("shobdo_asr_cer_pct"), (int, float))]
-    best_tts = min(tts_hist, key=lambda h: float(h["metrics"]["shobdo_asr_cer_pct"])) if tts_hist else {}
-    best_tts_m = best_tts.get("metrics") or {}
-    tts_s0 = next((h.get("metrics") or {} for h in (tts_base.get("history") or []) if h.get("epoch") == 0), {})
-    tts_shobdo_cer = _f(best_tts_m.get("shobdo_asr_cer_pct") or tts_pol.get("best_shobdo_asr_cer_pct"), 18.14)
-    tts_shobdo_wer = _f(best_tts_m.get("shobdo_asr_wer_pct"), 34.12)
-    tts_whisper_cer = _f(best_tts_m.get("roundtrip_cer_pct"), 35.67)
-    tts_base_cer = _f(tts_s0.get("shobdo_asr_cer_pct"), 39.59)
-    tts_base_wer = _f(tts_s0.get("shobdo_asr_wer_pct"), 71.76)
+    def _row_score(row: dict[str, Any]) -> float | None:
+        return _opt_float(row.get("primary_val"))
 
-    doc_lat = (doc.get("latest") or {}).get("metrics") or {}
-    doc_rx = doc_lat.get("bd_prescription_test") or {}
-    doc_porcha = doc_lat.get("porcha_table_test") or {}
-    doc_htrd = doc_lat.get("bn_htrd_real_test") or {}
-    doc_rx_json = _f(doc_rx.get("json_valid_pct"), 100.0)
-    doc_rx_brand = _f(doc_rx.get("brand_f1"), 1.0)
-    doc_rx_dos = _f(doc_rx.get("dosage_f1"), 0.9889)
-    doc_porcha_cer = _f(doc_porcha.get("cer_pct"), 0.71)
-    doc_porcha_f1 = _f(doc_porcha.get("cell_f1"), 0.9189)
-    doc_htrd_cer = _f(doc_htrd.get("cer_pct"), 70.4)
+    def _step_int(row: dict[str, Any], default: int) -> int:
+        raw = str(row.get("step_or_epoch") or "").strip()
+        if raw.startswith("step_") and raw[5:].isdigit():
+            return int(raw[5:])
+        return default
+
+    asr_tracks = {
+        "asr_flagship",
+        "asr_dialects",
+        "asr_full",
+        "asr_largev3",
+        "asr_medium",
+        "asr_w2vbert",
+        "asr_qwen3",
+        "asr_soup",
+        "asr_ensemble",
+    }
+    asr_keeps = [r for r in v3_rows if r.get("track") in asr_tracks and r.get("status") == "KEEP" and _row_score(r) is not None]
+    best_asr = min(asr_keeps, key=lambda r: float(_row_score(r))) if asr_keeps else {}
+    base_asr = next((r for r in v3_rows if r.get("track") == "asr_flagship" and r.get("status") == "BASELINE"), {})
+    m_asr = _parse_sec(best_asr)
+    m_asr_base = _parse_sec(base_asr)
+    fleurs_keeps = [kv["fleurs"] for r in asr_keeps for kv in (_parse_sec(r),) if "fleurs" in kv]
+    asr_subak_wer = float(m_asr.get("subak", 25.49))
+    asr_subak_cer = float(m_asr.get("subak_cer", 8.28))
+    asr_subak_base = float(m_asr_base.get("subak", 95.45))
+    asr_fleurs_wer = float(m_asr.get("fleurs", 31.76))
+    asr_best_fleurs = min([*fleurs_keeps, 30.16]) if fleurs_keeps else 30.16
+    asr_noisy_wer = float(m_asr.get("noisy", 44.01))
+    asr_cv_wer = float(m_asr.get("cv", 38.73))
+
+    mob_keeps = [r for r in v3_rows if r.get("track") == "asr_mobile" and r.get("status") == "KEEP" and _row_score(r) is not None]
+    best_mob = min(mob_keeps, key=lambda r: float(_row_score(r))) if mob_keeps else {}
+    base_mob = next((r for r in v3_rows if r.get("track") == "asr_mobile" and r.get("status") == "BASELINE"), {})
+    m_mob = _parse_sec(best_mob)
+    mob_subak_wer = float(m_mob.get("subak", 34.14))
+    mob_subak_cer = float(m_mob.get("subak_cer", 10.76))
+    mob_fleurs_wer = float(m_mob.get("fleurs", 36.33))
+    mob_best_sc = _row_score(best_mob)
+    mob_base_sc = _row_score(base_mob)
+    mob_comp_wer = mob_best_sc if mob_best_sc is not None else 35.23
+    mob_comp_base = mob_base_sc if mob_base_sc is not None else 122.00
+
+    tts_keeps = [r for r in v3_rows if r.get("track") == "tts" and r.get("status") == "KEEP" and _row_score(r) is not None]
+    best_tts = min(tts_keeps, key=lambda r: float(_row_score(r))) if tts_keeps else {}
+    base_tts = next((r for r in v3_rows if r.get("track") == "tts" and r.get("status") == "BASELINE"), {})
+    m_tts = _parse_sec(best_tts)
+    m_tts_base = _parse_sec(base_tts)
+    tts_shobdo_cer = float(m_tts.get("shobdo_cer", 18.14))
+    tts_shobdo_wer = float(m_tts.get("shobdo_wer", 34.12))
+    tts_whisper_cer = float(m_tts.get("whisper_cer", 35.67))
+    tts_base_cer = float(m_tts_base.get("shobdo_cer", 39.59))
+    tts_base_wer = float(m_tts_base.get("shobdo_wer", 71.76))
+
+    doc_keeps = [r for r in v3_rows if r.get("track") == "doc_v3" and r.get("status") == "KEEP" and _row_score(r) is not None]
+    best_doc = max(doc_keeps, key=lambda r: float(_row_score(r))) if doc_keeps else {}
+    m_doc = _parse_sec(best_doc)
+    doc_rx_json = float(m_doc.get("rx_json", 100.0))
+    doc_rx_brand = float(m_doc.get("rx_brand", 1.0))
+    doc_rx_dos = float(m_doc.get("rx_dos", 0.9889))
+    doc_porcha_cer = float(m_doc.get("porcha_cer", 0.71))
+    doc_porcha_f1 = float(m_doc.get("porcha_f1", 0.9189))
+    doc_htrd_cer = float(m_doc.get("htrd_cer", 70.4))
 
     prov = _read_json(repo_root / "data" / "provenance_registry.json")
     clean_sources = len(prov.get("entries") or []) or 54
@@ -96,7 +136,7 @@ def _load_v3_banner_stats(repo_root: Path) -> dict[str, Any]:
         dgda_meds = 334
 
     return {
-        "asr_step": _i(asr.get("step"), 1200) or 1200,
+        "asr_step": _step_int(best_asr, 1200),
         "asr_subak_wer": asr_subak_wer,
         "asr_subak_cer": asr_subak_cer,
         "asr_subak_base": asr_subak_base,
@@ -105,21 +145,21 @@ def _load_v3_banner_stats(repo_root: Path) -> dict[str, Any]:
         "asr_best_fleurs": asr_best_fleurs,
         "asr_noisy_wer": asr_noisy_wer,
         "asr_cv_wer": asr_cv_wer,
-        "mob_step": _i(mob.get("step"), 500) or 500,
+        "mob_step": _step_int(best_mob, 500),
         "mob_comp_wer": mob_comp_wer,
         "mob_comp_base": mob_comp_base,
         "mob_comp_delta": mob_comp_wer - mob_comp_base,
         "mob_subak_wer": mob_subak_wer,
         "mob_subak_cer": mob_subak_cer,
         "mob_fleurs_wer": mob_fleurs_wer,
-        "tts_tag": str(best_tts.get("sample_tag") or "e2_s750"),
+        "tts_tag": str(best_tts.get("step_or_epoch") or "e2_s750"),
         "tts_shobdo_cer": tts_shobdo_cer,
         "tts_shobdo_wer": tts_shobdo_wer,
         "tts_whisper_cer": tts_whisper_cer,
         "tts_base_cer": tts_base_cer,
         "tts_base_wer": tts_base_wer,
         "tts_delta_cer": tts_shobdo_cer - tts_base_cer,
-        "doc_step": _i(doc.get("step"), 750) or 750,
+        "doc_step": _step_int(best_doc, 750),
         "doc_rx_json": doc_rx_json,
         "doc_rx_brand": doc_rx_brand,
         "doc_rx_dos": doc_rx_dos,

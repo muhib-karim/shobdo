@@ -2559,7 +2559,9 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
             g = rg.load_or_init_graph(graph_path=graph_p, tsv_path=tsv_p)
             self.assertIn("V3-MOB-002", g["nodes"])
 
-            # Initially corpus + kenlm should come first
+            # Persisted pending and orphaned running nodes not in active_ids/pending_ids must re-propose on restart
+            g["nodes"]["V3-CORPUS-PACK"] = {"exp_id": "V3-CORPUS-PACK", "track": "asr_corpus", "status": "pending"}
+            g["nodes"]["V3-KENLM-5G"] = {"exp_id": "V3-KENLM-5G", "track": "asr_kenlm", "status": "running"}
             props0 = rg.propose_next_experiments(g, active_ids=set(), pending_ids=set(), corpus_ready=False, kenlm_ready=False)
             self.assertEqual([p["exp_id"] for p in props0[:2]], ["V3-CORPUS-PACK", "V3-KENLM-5G"])
 
