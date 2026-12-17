@@ -19,6 +19,16 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from scripts.v3.research_graph import (
+    load_or_init_graph,
+    prune_stalled_branches,
+    propose_next_experiments,
+    record_outcome,
+    register_node,
+    render_graph_svg,
+    save_graph,
+)
+
 STATE_DIR = Path("/tmp/shobdo-fleet/v3")
 STATE_PATH = STATE_DIR / "autoresearch_v3_state.json"
 PID_PATH = STATE_DIR / "autoresearch_v3.pid"
@@ -26,11 +36,16 @@ LOW_CU_ALERT_PATH = STATE_DIR / "LOW_CU_ALERT.json"
 TSV_PATH = REPO_ROOT / "autoresearch" / "v3_results.tsv"
 HF_TOKEN_PATH = Path("/home/ubuntu/.cache/huggingface/token")
 
-MAX_CONCURRENT_VMS = 6
-MAX_PER_ACCOUNT = 3
+MAX_CONCURRENT_VMS = 8
+MAX_PER_ACCOUNT = 4
 MIN_CU_RESERVE = 1000.0
 DEFAULT_POLL_INTERVAL = 90
-ALLOC_BACKOFF_S = 900.0
+ALLOC_BACKOFF_S = 300.0
+WARM_IDLE_TTL_S = 180.0
+DEAD_TIER_TTL_S = 1800.0
+
+_INFRA_TRACKS = {"asr_corpus", "asr_kenlm", "asr_pseudo", "asr_sota_bench"}
+_NON_ASR_TRACKS = {"doc_v3", "tts"}
 
 TSV_HEADER = "\t".join([
     "exp_id",
@@ -167,9 +182,21 @@ def append_tsv_row(row: dict[str, Any], tsv_path: Path = TSV_PATH) -> None:
 
 _TRACK_PRIMARY_METRIC: dict[str, str] = {
     "asr_flagship": "asr_composite_wer_pct",
+    "asr_dialects": "asr_composite_wer_pct",
+    "asr_full": "asr_composite_wer_pct",
+    "asr_largev3": "asr_composite_wer_pct",
+    "asr_medium": "asr_composite_wer_pct",
+    "asr_w2vbert": "asr_composite_wer_pct",
+    "asr_qwen3": "asr_composite_wer_pct",
+    "asr_soup": "asr_composite_wer_pct",
+    "asr_ensemble": "asr_composite_wer_pct",
     "asr_mobile": "mobile_composite_wer_pct",
     "doc_v3": "doc_composite_score",
     "tts": "tts_mean_cer_pct",
+    "asr_corpus": "total_utts",
+    "asr_kenlm": "perplexity",
+    "asr_pseudo": "kept_clips",
+    "asr_sota_bench": "sota_models_ok",
 }
 
 
@@ -209,6 +236,8 @@ def _load_track_bests_from_tsv(
         if parts[i_status].strip() != "KEEP":
             continue
         track = parts[i_track].strip()
+        if track in _INFRA_TRACKS:
+            continue
         expected_metric = _TRACK_PRIMARY_METRIC.get(track)
         if not expected_metric or parts[i_metric].strip() != expected_metric:
             continue
@@ -338,18 +367,34 @@ def _stop_session_safe(account: str, session: str) -> None:
     subprocess.run(cmd, env=_colab_env(account), capture_output=True, text=True, check=False)
 
 
-def _fetch_hf_json(repo_id: str, rel_path: str, local_dst: Path | None = None) -> dict[str, Any] | None:
+def _read_json_dict(path: Path) -> dict[str, Any] | None:
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+def _fetch_hf_json(
+    repo_id: str,
+    rel_path: str,
+    local_dst: Path | None = None,
+    *,
+    repo_type: str = "model",
+) -> dict[str, Any] | None:
     from huggingface_hub import hf_hub_download
 
     try:
-        fp = Path(hf_hub_download(repo_id, rel_path, force_download=True, token=_hf_token()))
+        fp = Path(hf_hub_download(repo_id, rel_path, repo_type=repo_type, force_download=True, token=_hf_token()))
         data = json.loads(fp.read_text(encoding="utf-8"))
         if local_dst is not None:
             local_dst.parent.mkdir(parents=True, exist_ok=True)
             local_dst.write_text(json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
         return data if isinstance(data, dict) else None
     except Exception:
-        return None
+        return _read_json_dict(local_dst) if local_dst is not None else None
 
 
 def _promote_hf_subdir(repo_id: str, subdir: str, extra_meta: dict[str, Any], commit_msg: str) -> str | None:
@@ -485,6 +530,26 @@ def score_tts_composite(metrics_data: dict[str, Any] | None) -> tuple[float | No
     return best_score, best_ent
 
 
+def _crash_outcome(
+    primary_metric: str,
+    rc: int,
+    *,
+    primary_val: str = "n/a",
+    step_or_epoch: str | None = None,
+    secondary_summary: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "status": "CRASH",
+        "primary_metric": primary_metric,
+        "primary_val": primary_val,
+        "step_or_epoch": step_or_epoch if step_or_epoch is not None else f"rc={rc}",
+        "secondary_summary": secondary_summary if secondary_summary is not None else f"rc={rc}",
+        "score": None,
+        "promote": False,
+        "fleurs_wer": None,
+    }
+
+
 def evaluate_experiment_outcome(
     exp: dict[str, Any],
     exp_data: dict[str, Any] | None,
@@ -511,31 +576,87 @@ def evaluate_experiment_outcome(
                 "promote": False,
                 "fleurs_wer": None,
             }
-        return {
-            "status": "CRASH",
-            "primary_metric": "export_artifacts",
-            "primary_val": "0",
-            "step_or_epoch": "export",
-            "secondary_summary": f"rc={rc}",
-            "score": None,
-            "promote": False,
-            "fleurs_wer": None,
-        }
+        return _crash_outcome("export_artifacts", rc, primary_val="0", step_or_epoch="export")
 
-    if track in ("asr_flagship", "asr_dialects", "asr_medium", "asr_full", "asr_largev3"):
-        sc, ent = score_asr_composite(exp_data, mobile=False)
-        root_sc, _ = score_asr_composite(root_data, mobile=False) if is_challenger else (prev_track_best, None)
-        if sc is None or ent is None:
+    if track == "asr_corpus":
+        utts = int(exp_data.get("total_utts") or 0) if isinstance(exp_data, dict) else 0
+        if rc == 0 and isinstance(exp_data, dict) and utts > 0:
             return {
-                "status": "CRASH",
-                "primary_metric": "asr_composite_wer_pct",
-                "primary_val": "n/a",
-                "step_or_epoch": f"rc={rc}",
-                "secondary_summary": "no_step_metrics",
-                "score": None,
+                "status": "KEEP",
+                "primary_metric": "total_utts",
+                "primary_val": str(utts),
+                "step_or_epoch": "pack",
+                "secondary_summary": f"hours={exp_data.get('total_hours')};shards={exp_data.get('shard_count')}",
+                "score": float(utts),
                 "promote": False,
                 "fleurs_wer": None,
             }
+        return _crash_outcome("total_utts", rc, primary_val="0")
+
+    if track == "asr_kenlm":
+        if rc == 0 and isinstance(exp_data, dict):
+            ppl = float(exp_data.get("perplexity") or 0.0)
+            return {
+                "status": "KEEP",
+                "primary_metric": "perplexity",
+                "primary_val": f"{ppl:.2f}",
+                "step_or_epoch": "kenlm",
+                "secondary_summary": f"lines={exp_data.get('lines_used')};order={exp_data.get('order', 5)}",
+                "score": ppl,
+                "promote": False,
+                "fleurs_wer": None,
+            }
+        return _crash_outcome("perplexity", rc)
+
+    if track == "asr_pseudo":
+        kept = int(exp_data.get("kept_clips") or 0) if isinstance(exp_data, dict) else 0
+        if rc == 0 and isinstance(exp_data, dict) and kept > 0:
+            return {
+                "status": "KEEP",
+                "primary_metric": "kept_clips",
+                "primary_val": str(kept),
+                "step_or_epoch": "pseudo",
+                "secondary_summary": f"seen={exp_data.get('seen_clips')};agree_pct={exp_data.get('agreement_rate_pct')}",
+                "score": float(kept),
+                "promote": False,
+                "fleurs_wer": None,
+            }
+        return _crash_outcome("kept_clips", rc, primary_val="0")
+
+    if track == "asr_sota_bench":
+        if rc == 0 and isinstance(exp_data, dict):
+            asr_map = exp_data.get("asr") or {}
+            ok_n = sum(1 for v in asr_map.values() if isinstance(v, dict) and v.get("status") != "error")
+            return {
+                "status": "KEEP",
+                "primary_metric": "sota_models_ok",
+                "primary_val": str(ok_n),
+                "step_or_epoch": "bench",
+                "secondary_summary": f"asr_ok={ok_n};total={len(asr_map)}",
+                "score": float(ok_n),
+                "promote": False,
+                "fleurs_wer": None,
+            }
+        return _crash_outcome("sota_models_ok", rc, primary_val="0")
+
+    if track in (
+        "asr_flagship",
+        "asr_dialects",
+        "asr_medium",
+        "asr_full",
+        "asr_largev3",
+        "asr_w2vbert",
+        "asr_qwen3",
+        "asr_soup",
+        "asr_ensemble",
+    ):
+        sc, ent = score_asr_composite(exp_data, mobile=False)
+        use_root_cmp = bool(
+            is_challenger and track in ("asr_flagship", "asr_dialects", "asr_full", "asr_largev3", "asr_medium", "asr_soup")
+        )
+        root_sc, _ = score_asr_composite(root_data, mobile=False) if use_root_cmp else (prev_track_best, None)
+        if sc is None or ent is None:
+            return _crash_outcome("asr_composite_wer_pct", rc, secondary_summary="no_step_metrics")
         m = ent.get("metrics") or {}
         fl = (m.get("fleurs_bn_test") or {}).get("wer_pct")
         sb = (m.get("subakko_bd_test") or {}).get("wer_pct")
@@ -559,16 +680,7 @@ def evaluate_experiment_outcome(
     if track == "asr_mobile":
         sc, ent = score_asr_composite(exp_data, mobile=True)
         if sc is None or ent is None:
-            return {
-                "status": "CRASH",
-                "primary_metric": "mobile_composite_wer_pct",
-                "primary_val": "n/a",
-                "step_or_epoch": f"rc={rc}",
-                "secondary_summary": "no_step_metrics",
-                "score": None,
-                "promote": False,
-                "fleurs_wer": None,
-            }
+            return _crash_outcome("mobile_composite_wer_pct", rc, secondary_summary="no_step_metrics")
         m = ent.get("metrics") or {}
         fl = (m.get("fleurs_bn_test") or {}).get("wer_pct")
         sb = (m.get("subakko_bd_test") or {}).get("wer_pct")
@@ -1096,11 +1208,179 @@ def _adopt_mapping() -> dict[tuple[str, str], dict[str, Any]]:
             "is_export": True,
             "hypothesis": "Adopted active flagship GGUF/CT2 export job",
         },
+        ("muhib", "shobdo-v3-pack"): {
+            "exp_id": "V3-CORPUS-PACK",
+            "track": "asr_corpus",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-corpus",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_corpus",
+            "script": "scripts/v3/pack_asr_corpus_v3.py",
+            "hypothesis": "Adopted active clean-room Parquet corpus pack job",
+        },
+        ("karim", "shobdo-v3-kenlm"): {
+            "exp_id": "V3-KENLM-5G",
+            "track": "asr_kenlm",
+            "hf_repo": "muhib-karim/shobdo-v3-rescorer",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_kenlm",
+            "script": "scripts/v3/build_bangla_kenlm_v3.py",
+            "hypothesis": "Adopted active 5-gram Bengali KenLM build job",
+        },
+        ("karim", "shobdo-v3-w2vbert"): {
+            "exp_id": "V3-W2VBERT-01",
+            "track": "asr_w2vbert",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-ctc",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_w2vbert",
+            "script": "scripts/v3/train_w2vbert_ctc_v3.py",
+            "hypothesis": "Adopted active W2V-BERT 2.0 CTC + KenLM job",
+        },
+        ("muhib", "shobdo-v3-qwen06b"): {
+            "exp_id": "V3-QWEN3-ASR-06B-01",
+            "track": "asr_qwen3",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-qwen",
+            "hf_subdir": "challengers/qwen3_06b",
+            "local_dir": "results/v3/asr_qwen06b",
+            "script": "scripts/v3/train_qwen3_asr_v3.py",
+            "hypothesis": "Adopted active Qwen3-ASR-0.6B LoRA job",
+        },
+        ("karim", "shobdo-v3-qwen17b"): {
+            "exp_id": "V3-QWEN3-ASR-17B-01",
+            "track": "asr_qwen3",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-qwen",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_qwen17b",
+            "script": "scripts/v3/train_qwen3_asr_v3.py",
+            "hypothesis": "Adopted active Qwen3-ASR-1.7B LoRA job",
+        },
+        ("muhib", "shobdo-v3-soup"): {
+            "exp_id": "V3-SOUP-01",
+            "track": "asr_soup",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "challengers/asr_v6_soup",
+            "local_dir": "results/v3/asr_v6_soup",
+            "script": "scripts/v3/model_soup_v3.py",
+            "hypothesis": "Adopted active Greedy Model Soup job",
+        },
+        ("karim", "shobdo-v3-pseudo"): {
+            "exp_id": "V3-PSEUDO-01",
+            "track": "asr_pseudo",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-corpus",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_pseudo",
+            "script": "scripts/v3/model_soup_v3.py",
+            "hypothesis": "Adopted active consensus pseudo-labeling job",
+        },
+        ("muhib", "shobdo-v3-ens"): {
+            "exp_id": "V3-ENS-EVAL-01",
+            "track": "asr_ensemble",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_ensemble",
+            "script": "scripts/v3/model_soup_v3.py",
+            "hypothesis": "Adopted active multi-arch ROVER ensemble eval job",
+        },
+        ("karim", "shobdo-v3-sota"): {
+            "exp_id": "V3-SOTA-BENCH-01",
+            "track": "asr_sota_bench",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "",
+            "local_dir": "results/v3/sota_baselines",
+            "script": "scripts/v3/bench_v3_baselines.py",
+            "hypothesis": "Adopted active external SOTA head-to-head benchmark job",
+        },
     }
 
 
 def _repo_target_key(job: dict[str, Any]) -> tuple[str, str]:
     return (str(job["hf_repo"]), str(job.get("hf_subdir") or "").strip("/"))
+
+
+def _is_alloc_failure(rc: int, log_tail: str, exp_data: dict[str, Any] | None = None) -> bool:
+    """Return True when a launcher exited before starting remote work due to Colab capacity/quota limits."""
+    if rc == 0 or exp_data is not None or "DETACHED_STARTED" in log_tail:
+        return False
+    markers = (
+        "Allocation refused",
+        "All requested tiers failed",
+        "precondition failed",
+        "TooManySessions",
+        "Refusing launch:",
+    )
+    return any(m in log_tail for m in markers)
+
+
+def _effective_tiers(
+    spec: dict[str, Any],
+    account: str,
+    dead_high_tiers_until: dict[str, float],
+    now_mono: float,
+) -> str:
+    """Filter temporarily dead H100/A100/G4 tiers on HTTP 503 backoff so L4/T4-HM/T4 provision immediately."""
+    raw = str(spec.get("tiers") or "H100,A100,G4,L4,T4-HM,T4")
+    tiers = [t.strip() for t in raw.split(",") if t.strip()]
+    if now_mono < dead_high_tiers_until.get(account, 0.0):
+        tiers = [t for t in tiers if t not in {"H100", "A100", "G4"}]
+    return ",".join(tiers) if tiers else "L4,T4-HM,T4"
+
+
+def _handle_alloc_failure(
+    spec: dict[str, Any],
+    account: str,
+    queue: list[dict[str, Any]],
+    backoff_until: dict[str, float],
+    dead_high_tiers_until: dict[str, float],
+    log_tail: str,
+    now_mono: float,
+    *,
+    max_retries: int = 6,
+) -> bool:
+    """Re-queue an allocation-refused job on the sibling account without writing a bogus CRASH row."""
+    backoff_until[account] = now_mono + ALLOC_BACKOFF_S
+    if any(
+        tok in log_tail
+        for tok in ("503", "Unavailable", "Tier H100 unavailable", "Tier A100 unavailable", "Tier G4 unavailable")
+    ):
+        dead_high_tiers_until[account] = now_mono + DEAD_TIER_TTL_S
+    retries = int(spec.get("_alloc_retries", 0)) + 1
+    if retries <= max_retries:
+        retry_spec = dict(spec)
+        retry_spec["_alloc_retries"] = retries
+        retry_spec["preferred_account"] = "karim" if account == "muhib" else "muhib"
+        queue.insert(0, retry_spec)
+        return True
+    return False
+
+
+def _pop_warm_session(warm_sessions: dict[str, list[dict[str, Any]]], account: str) -> dict[str, Any] | None:
+    entries = warm_sessions.get(account)
+    if not entries:
+        return None
+    return entries.pop()
+
+
+def _cleanup_warm_sessions(
+    warm_sessions: dict[str, list[dict[str, Any]]],
+    *,
+    now_mono: float,
+    max_idle_s: float = WARM_IDLE_TTL_S,
+    force_all: bool = False,
+) -> list[tuple[str, str]]:
+    """Stop expired or forced warm Colab sessions cleanly and return stopped (account, session) pairs."""
+    stopped: list[tuple[str, str]] = []
+    for acct, entries in list(warm_sessions.items()):
+        keep: list[dict[str, Any]] = []
+        for entry in entries:
+            sess = str(entry.get("session") or "")
+            idle_s = now_mono - float(entry.get("freed_mono", now_mono))
+            if force_all or idle_s > max_idle_s:
+                if sess:
+                    _stop_session_safe(acct, sess)
+                    stopped.append((acct, sess))
+            else:
+                keep.append(entry)
+        warm_sessions[acct] = keep
+    return stopped
 
 
 def _select_next_experiment(
@@ -1110,25 +1390,37 @@ def _select_next_experiment(
     account_counts: dict[str, int],
     backoff_until: dict[str, float],
     now_mono: float,
+    warm_sessions: dict[str, list[dict[str, Any]]] | None = None,
 ) -> tuple[int, str] | None:
-    """Pick the highest-priority non-conflicting experiment and target account."""
-    active_targets = {_repo_target_key(j["spec"]) for j in active_jobs.values()}
-    total_active = sum(account_counts.values())
-    if total_active >= MAX_CONCURRENT_VMS or len(active_jobs) >= MAX_CONCURRENT_VMS:
+    """Pick the highest-priority non-conflicting experiment and target account (reusing warm VMs first)."""
+    if len(active_jobs) >= MAX_CONCURRENT_VMS:
         return None
 
-    avail_accts = [
+    active_targets = {_repo_target_key(j["spec"]) for j in active_jobs.values()}
+    active_non_asr = sum(1 for j in active_jobs.values() if str(j["spec"].get("track") or "") in _NON_ASR_TRACKS)
+    total_active = sum(account_counts.values())
+
+    warm_accts = [a for a in ("muhib", "karim") if (warm_sessions or {}).get(a)]
+    fresh_accts = [
         a for a in ("muhib", "karim")
-        if account_counts.get(a, 0) < MAX_PER_ACCOUNT and now_mono >= backoff_until.get(a, 0.0)
+        if a not in warm_accts
+        and total_active < MAX_CONCURRENT_VMS
+        and account_counts.get(a, 0) < MAX_PER_ACCOUNT
+        and now_mono >= backoff_until.get(a, 0.0)
     ]
-    if not avail_accts:
+    if not warm_accts and not fresh_accts:
         return None
 
     for idx, spec in enumerate(queue):
         if _repo_target_key(spec) in active_targets:
             continue
+        if str(spec.get("track") or "") in _NON_ASR_TRACKS and active_non_asr >= 1:
+            continue
         pref = str(spec.get("preferred_account") or "muhib")
-        acct = pref if pref in avail_accts else avail_accts[0]
+        if warm_accts:
+            acct = pref if pref in warm_accts else warm_accts[0]
+        else:
+            acct = pref if pref in fresh_accts else fresh_accts[0]
         return idx, acct
     return None
 
@@ -1166,6 +1458,9 @@ def _sync_git_best_effort(exp_id: str) -> None:
             return
 
         targets = ["autoresearch/v3_results.tsv", "docs/SHOBDO_V3_ROADMAP.md"]
+        for extra_p in ("autoresearch/v3_graph.json", "autoresearch/v3_graph.svg"):
+            if (REPO_ROOT / extra_p).is_file():
+                targets.append(extra_p)
         status = subprocess.run(
             ["git", "-C", str(REPO_ROOT), "status", "--porcelain", "--", *targets],
             capture_output=True,
@@ -1221,26 +1516,51 @@ def _spawn_launcher(
     spec: dict[str, Any],
     poll_interval: int,
     attach_existing: bool = False,
+    reuse_existing: bool = False,
+    keep_warm: bool = False,
+    tiers_override: str | None = None,
 ) -> tuple[subprocess.Popen[str], Path, Any]:
     log_path = STATE_DIR / f"ar_{spec['exp_id'].lower()}_{account}.log"
+    tiers = tiers_override or str(spec.get("tiers") or "H100,A100,G4,L4,T4-HM,T4")
     cmd = [
         "nice", "-n", "19",
         sys.executable, "-u", str(REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py"),
         "--account", account,
         "--session", session,
         "--script", str(spec["script"]),
-        "--tiers", str(spec.get("tiers") or "H100,A100,G4,L4,T4-HM,T4"),
+        "--tiers", tiers,
         "--out-dir", str(spec["local_dir"]),
         "--max-hours", str(spec.get("max_hours", 3.4)),
         "--poll-interval", str(poll_interval),
-        "--max-vms", str(MAX_CONCURRENT_VMS + 1),
+        "--max-vms", str(MAX_CONCURRENT_VMS),
         *(["--attach-existing"] if attach_existing else []),
+        *(["--reuse-existing"] if reuse_existing else []),
+        *(["--keep-warm"] if keep_warm else []),
         "--",
         *list(spec.get("args") or []),
     ]
     lf = log_path.open("w", encoding="utf-8")
     proc = subprocess.Popen(cmd, cwd=str(REPO_ROOT), stdout=lf, stderr=subprocess.STDOUT, text=True)
     return proc, log_path, lf
+
+
+def _probe_infra_ready() -> tuple[bool, bool]:
+    """Check HF Hub once whether pre-packed ASR corpus and 5-gram KenLM already exist."""
+    manifest = _fetch_hf_json("muhib-karim/shobdo-v3-asr-corpus", "corpus_manifest.json", repo_type="dataset")
+    corpus_ok = bool(isinstance(manifest, dict) and int(manifest.get("total_utts") or 0) >= 50000)
+    kenlm_meta = _fetch_hf_json("muhib-karim/shobdo-v3-rescorer", "eval_metrics.json")
+    kenlm_ok = False
+    if isinstance(kenlm_meta, dict) and int(kenlm_meta.get("lines_used") or 0) > 0:
+        kenlm_ok = True
+    else:
+        try:
+            from huggingface_hub import HfApi
+
+            rfiles = set(HfApi(token=_hf_token()).list_repo_files("muhib-karim/shobdo-v3-rescorer"))
+            kenlm_ok = "kenlm/bangla_5gram.klm" in rfiles
+        except Exception:
+            kenlm_ok = False
+    return corpus_ok, kenlm_ok
 
 
 def _print_status() -> int:
@@ -1258,6 +1578,8 @@ def _print_status() -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from scripts.v3.research_graph import _seed_v6_catalog
+
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--adopt-active", action="store_true", help="Attach non-disruptively to live shobdo-* VMs first.")
     p.add_argument("--max-experiments", type=int, default=24)
@@ -1271,7 +1593,18 @@ def main(argv: list[str] | None = None) -> int:
 
     queue = _build_research_queue()
     if args.dry_run:
-        print(json.dumps({"queue_len": len(queue), "exp_ids": [q["exp_id"] for q in queue]}, indent=2))
+        graph_preview = load_or_init_graph()
+        dag_preview = propose_next_experiments(graph_preview, active_ids=set(), pending_ids=set())
+        print(
+            json.dumps(
+                {
+                    "queue_len": len(queue),
+                    "exp_ids": [q["exp_id"] for q in queue],
+                    "dag_exp_ids": [d["exp_id"] for d in dag_preview],
+                },
+                indent=2,
+            )
+        )
         return 0
 
     poll_interval = max(60, int(args.poll_interval))
@@ -1283,8 +1616,11 @@ def main(argv: list[str] | None = None) -> int:
         state_path=STATE_PATH,
         tsv_path=TSV_PATH,
     )
+    graph = load_or_init_graph()
     active_jobs: dict[str, dict[str, Any]] = {}
+    warm_sessions: dict[str, list[dict[str, Any]]] = {"muhib": [], "karim": []}
     backoff_until: dict[str, float] = {"muhib": 0.0, "karim": 0.0}
+    dead_high_tiers_until: dict[str, float] = {"muhib": 0.0, "karim": 0.0}
     state: dict[str, Any] = {
         "started_at": _now_utc(),
         "pid": os.getpid(),
@@ -1295,10 +1631,13 @@ def main(argv: list[str] | None = None) -> int:
         "track_bests": dict(track_bests),
         "exports": {k: dict(v) for k, v in export_state.items()},
         "backoff_until_utc": {},
+        "warm_sessions": {},
         "status": "running",
     }
     _save_state(state)
     cont_round = 0
+    corpus_ready = False
+    kenlm_ready = False
 
     try:
         # Step 1: Adopt live shobdo-* Colab VMs without interrupting training
@@ -1306,11 +1645,24 @@ def main(argv: list[str] | None = None) -> int:
             live = _find_active_shobdo_sessions()
             adopt_map = _adopt_mapping()
             adopt_by_session = {sess_k: meta_v for (_acct_k, sess_k), meta_v in adopt_map.items()}
-            queue_by_id = {q_spec["exp_id"]: q_spec for q_spec in queue}
+            queue_by_id = {q_spec["exp_id"]: q_spec for q_spec in [*_seed_v6_catalog(), *queue]}
             print(f"[autoresearch-v3] Found {len(live)} live shobdo-* sessions: {sorted(live.keys())}", flush=True)
             for (acct, sess), gpu in sorted(live.items()):
                 prev_eid = prev_active_by_sess.get(sess)
                 meta = queue_by_id.get(prev_eid) if prev_eid else None
+                if not meta and prev_eid and prev_eid in graph.get("nodes", {}):
+                    g_node = graph["nodes"][prev_eid]
+                    if g_node.get("hf_repo") and g_node.get("script"):
+                        meta = {
+                            "exp_id": str(g_node["exp_id"]),
+                            "track": str(g_node.get("track") or "asr_flagship"),
+                            "hf_repo": str(g_node["hf_repo"]),
+                            "hf_subdir": str(g_node.get("hf_subdir") or ""),
+                            "local_dir": f"results/v3/{str(g_node['exp_id']).lower()}",
+                            "script": str(g_node["script"]),
+                            "hypothesis": str(g_node.get("hypothesis") or f"Adopted live {g_node['exp_id']}"),
+                            "args": list(g_node.get("args") or []),
+                        }
                 if not meta:
                     meta = adopt_map.get((acct, sess)) or adopt_by_session.get(sess)
                 if not meta:
@@ -1318,8 +1670,9 @@ def main(argv: list[str] | None = None) -> int:
                 spec = {
                     **meta,
                     "max_hours": 2.8,
-                    "args": [],
+                    "args": list(meta.get("args") or []),
                 }
+                register_node(graph, spec, status="running")
                 proc, log_p, lf = _spawn_launcher(
                     account=acct,
                     session=sess,
@@ -1336,6 +1689,8 @@ def main(argv: list[str] | None = None) -> int:
                     "log_path": log_p,
                     "lf": lf,
                     "started_at": _now_utc(),
+                    "started_mono": time.monotonic(),
+                    "keep_warm": False,
                 }
                 state["active"][spec["exp_id"]] = {"account": acct, "session": sess, "gpu": gpu, "pid": proc.pid}
                 state["experiments_launched"] += 1
@@ -1343,6 +1698,15 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"[autoresearch-v3] Adopted {spec['exp_id']} ({acct}/{sess}, gpu={gpu}) pid={proc.pid}", flush=True)
                 time.sleep(5.0)
 
+        corpus_ready, kenlm_ready = _probe_infra_ready()
+        print(f"[autoresearch-v3] Infra status | corpus_ready={corpus_ready} | kenlm_ready={kenlm_ready}", flush=True)
+        queue = propose_next_experiments(
+            graph,
+            active_ids=set(active_jobs.keys()),
+            pending_ids=set(),
+            corpus_ready=corpus_ready,
+            kenlm_ready=kenlm_ready,
+        )
         for exp_kind, exp_repo, exp_id_chk in (
             ("mobile", "muhib-karim/shobdo-v3-asr-mobile", "V3-EXP-MOB"),
             ("flagship", "muhib-karim/shobdo-v3-asr", "V3-EXP-FLAG"),
@@ -1353,6 +1717,9 @@ def main(argv: list[str] | None = None) -> int:
                     export_state[exp_kind]["done"] = True
                 elif not any(q.get("exp_id") == exp_id_chk for q in queue) and exp_id_chk not in active_jobs:
                     queue.insert(0, _make_export_job(exp_kind))
+
+        save_graph(graph)
+        render_graph_svg(graph)
 
         last_hb = time.monotonic()
         while True:
@@ -1371,6 +1738,7 @@ def main(argv: list[str] | None = None) -> int:
                 acct = info["account"]
                 sess = info["session"]
                 gpu_used = info.get("gpu") or "Colab"
+                elapsed_s = max(0.0, time.monotonic() - float(info.get("started_mono") or time.monotonic()))
 
                 log_tail = ""
                 try:
@@ -1380,24 +1748,79 @@ def main(argv: list[str] | None = None) -> int:
                 m_gpu = re.findall(r"\[v3-launch\]\s*GPU:\s*([^,\n]+)", log_tail)
                 if m_gpu:
                     gpu_used = m_gpu[-1].strip()
-                if rc != 0 and ("Allocation refused" in log_tail or "All requested tiers failed" in log_tail):
-                    backoff_until[acct] = time.monotonic() + ALLOC_BACKOFF_S
+
+                now_mono = time.monotonic()
+                if _is_alloc_failure(rc, log_tail, None):
+                    requeued = _handle_alloc_failure(
+                        spec,
+                        acct,
+                        queue,
+                        backoff_until,
+                        dead_high_tiers_until,
+                        log_tail,
+                        now_mono,
+                    )
                     state["backoff_until_utc"][acct] = _now_utc()
-                    print(f"[autoresearch-v3] Account {acct} hit allocation cap; 15-min cooldown set", flush=True)
+                    _stop_session_safe(acct, sess)
+                    if requeued:
+                        if eid in graph.get("nodes", {}):
+                            graph["nodes"][eid]["status"] = "pending"
+                            save_graph(graph)
+                        _save_state(state)
+                        print(
+                            f"[autoresearch-v3] Alloc cap for {eid} on {acct}; re-queued for {queue[0]['preferred_account']} "
+                            f"(retry={queue[0]['_alloc_retries']})",
+                            flush=True,
+                        )
+                        continue
+                elif rc != 0 and ("Allocation refused" in log_tail or "All requested tiers failed" in log_tail):
+                    backoff_until[acct] = now_mono + ALLOC_BACKOFF_S
+                    if any(tok in log_tail for tok in ("503", "Unavailable", "Tier H100 unavailable", "Tier A100 unavailable", "Tier G4 unavailable")):
+                        dead_high_tiers_until[acct] = now_mono + DEAD_TIER_TTL_S
+                    state["backoff_until_utc"][acct] = _now_utc()
+                    print(f"[autoresearch-v3] Account {acct} hit allocation cap; cooldown set", flush=True)
 
-                _stop_session_safe(acct, sess)
+                total_warm = sum(len(v) for v in warm_sessions.values())
+                can_warm = (
+                    rc == 0
+                    and float(state.get("total_cu", MIN_CU_RESERVE) or MIN_CU_RESERVE) >= MIN_CU_RESERVE
+                    and (len(active_jobs) + total_warm) < MAX_CONCURRENT_VMS
+                    and bool(info.get("keep_warm", True))
+                )
+                if can_warm:
+                    warm_sessions.setdefault(acct, []).append({
+                        "session": sess,
+                        "gpu": gpu_used,
+                        "freed_mono": now_mono,
+                    })
+                    print(f"[autoresearch-v3] Parked warm VM {acct}/{sess} (gpu={gpu_used})", flush=True)
+                else:
+                    _stop_session_safe(acct, sess)
 
-                # Fetch fresh metrics from Hugging Face Hub
+                # Fetch fresh metrics from Hugging Face Hub / local out_dir
+                local_metrics_p = REPO_ROOT / spec["local_dir"] / "eval_metrics.json"
                 subdir = str(spec.get("hf_subdir") or "").strip("/")
+                track = str(spec["track"])
                 if spec.get("is_export"):
                     exp_data = _fetch_hf_json(spec["hf_repo"], "offline_exports.json", REPO_ROOT / spec["local_dir"] / "offline_exports.json")
                     root_data = None
+                elif track == "asr_corpus":
+                    exp_data = _fetch_hf_json(spec["hf_repo"], "corpus_manifest.json", local_metrics_p, repo_type="dataset")
+                    root_data = None
+                elif track == "asr_pseudo":
+                    exp_data = _read_json_dict(local_metrics_p) or _fetch_hf_json(spec["hf_repo"], "pseudo/eval_metrics.json", local_metrics_p, repo_type="dataset")
+                    root_data = None
+                elif track == "asr_ensemble":
+                    exp_data = _fetch_hf_json(spec["hf_repo"], "ensemble_eval_metrics.json", local_metrics_p)
+                    root_data = _fetch_hf_json(spec["hf_repo"], "eval_metrics.json")
+                elif track == "asr_sota_bench":
+                    exp_data = _read_json_dict(local_metrics_p) or _fetch_hf_json(spec["hf_repo"], "baselines_v3.json", local_metrics_p)
+                    root_data = None
                 else:
                     rel = f"{subdir}/eval_metrics.json" if subdir else "eval_metrics.json"
-                    exp_data = _fetch_hf_json(spec["hf_repo"], rel, REPO_ROOT / spec["local_dir"] / "eval_metrics.json")
+                    exp_data = _fetch_hf_json(spec["hf_repo"], rel, local_metrics_p)
                     root_data = _fetch_hf_json(spec["hf_repo"], "eval_metrics.json") if subdir else exp_data
 
-                track = str(spec["track"])
                 outcome = evaluate_experiment_outcome(
                     spec, exp_data, root_data, track_bests.get(track), rc=rc
                 )
@@ -1407,7 +1830,12 @@ def main(argv: list[str] | None = None) -> int:
                     flush=True,
                 )
 
-                if outcome["status"] == "KEEP" and outcome["score"] is not None:
+                if track == "asr_corpus" and outcome["status"] == "KEEP":
+                    corpus_ready = True
+                elif track == "asr_kenlm" and outcome["status"] == "KEEP":
+                    kenlm_ready = True
+
+                if outcome["status"] == "KEEP" and outcome["score"] is not None and track not in _INFRA_TRACKS and not spec.get("is_export"):
                     if track == "doc_v3":
                         if track_bests.get(track) is None or outcome["score"] > track_bests[track]:
                             track_bests[track] = outcome["score"]
@@ -1443,6 +1871,13 @@ def main(argv: list[str] | None = None) -> int:
                 })
                 state["experiments_completed"] += 1
 
+                record_outcome(graph, eid, outcome, exp_data, gpu=gpu_used, elapsed_s=elapsed_s)
+                pruned = prune_stalled_branches(graph)
+                if pruned:
+                    print(f"[autoresearch-v3] Pruned stalled DAG branches: {pruned}", flush=True)
+                save_graph(graph)
+                render_graph_svg(graph)
+
                 # Auto-export checks
                 fl_wer = outcome.get("fleurs_wer")
                 if spec.get("is_export") and outcome["status"] == "KEEP":
@@ -1467,6 +1902,7 @@ def main(argv: list[str] | None = None) -> int:
 
                 state["track_bests"] = dict(track_bests)
                 state["exports"] = dict(export_state)
+                state["warm_sessions"] = {k: [e["session"] for e in v] for k, v in warm_sessions.items() if v}
                 _save_state(state)
 
             # Step 3: Fill open GPU slots asynchronously while CU >= MIN_CU_RESERVE
@@ -1477,55 +1913,102 @@ def main(argv: list[str] | None = None) -> int:
                 total_cu >= MIN_CU_RESERVE
                 and state["experiments_launched"] < int(args.max_experiments)
             ):
-                if not queue and len(active_jobs) < MAX_CONCURRENT_VMS:
-                    # Enqueue guaranteed final mobile exports or continuous WER convergence rounds
-                    if not export_state["mobile"]["done"]:
-                        queue.append(_make_export_job("mobile"))
-                    elif not export_state["flagship"]["done"]:
-                        queue.append(_make_export_job("flagship"))
-                    else:
-                        cont_round += 1
-                        queue.extend(_build_continuous_asr_round(cont_round))
+                if len(queue) < 4 and len(active_jobs) < MAX_CONCURRENT_VMS:
+                    existing_q_ids = {str(q.get("exp_id")) for q in queue}
+                    dag_props = propose_next_experiments(
+                        graph,
+                        active_ids=set(active_jobs.keys()),
+                        pending_ids=existing_q_ids,
+                        corpus_ready=corpus_ready,
+                        kenlm_ready=kenlm_ready,
+                    )
+                    for dp in dag_props:
+                        dp_id = str(dp.get("exp_id"))
+                        if dp_id not in existing_q_ids and dp_id not in active_jobs:
+                            queue.append(dp)
+                            existing_q_ids.add(dp_id)
+                    if not queue:
+                        if not export_state["mobile"]["done"] and "V3-EXP-MOB" not in active_jobs:
+                            queue.append(_make_export_job("mobile"))
+                        elif not export_state["flagship"]["done"] and "V3-EXP-FLAG" not in active_jobs:
+                            queue.append(_make_export_job("flagship"))
+                        else:
+                            cont_round += 1
+                            queue.extend(_build_continuous_asr_round(cont_round))
 
                 while state["experiments_launched"] < int(args.max_experiments):
+                    now_disp = time.monotonic()
                     choice = _select_next_experiment(
                         queue,
                         active_jobs,
                         account_counts=acct_counts,
                         backoff_until=backoff_until,
-                        now_mono=time.monotonic(),
+                        now_mono=now_disp,
+                        warm_sessions=warm_sessions,
                     )
                     if choice is None:
                         break
                     q_idx, acct = choice
                     spec = queue.pop(q_idx)
-                    sess = str(spec["session_prefix"])
+                    warm = _pop_warm_session(warm_sessions, acct)
+                    reuse_existing = warm is not None
+                    sess = str(warm["session"]) if warm else str(spec["session_prefix"])
+                    tiers_ov = _effective_tiers(spec, acct, dead_high_tiers_until, now_disp)
+                    if str(spec.get("track") or "") in ("asr_pseudo", "asr_sota_bench"):
+                        (REPO_ROOT / spec["local_dir"] / "eval_metrics.json").unlink(missing_ok=True)
+                    register_node(graph, spec, status="running")
+                    save_graph(graph)
+                    render_graph_svg(graph)
                     proc, log_p, lf = _spawn_launcher(
                         account=acct,
                         session=sess,
                         spec=spec,
                         poll_interval=poll_interval,
                         attach_existing=False,
+                        reuse_existing=reuse_existing,
+                        keep_warm=True,
+                        tiers_override=tiers_ov,
                     )
                     active_jobs[spec["exp_id"]] = {
                         "spec": spec,
                         "account": acct,
                         "session": sess,
-                        "gpu": "provisioning",
+                        "gpu": str(warm.get("gpu") or "warm") if warm else "provisioning",
                         "proc": proc,
                         "log_path": log_p,
                         "lf": lf,
                         "started_at": _now_utc(),
+                        "started_mono": now_disp,
+                        "keep_warm": True,
                     }
-                    acct_counts[acct] = acct_counts.get(acct, 0) + 1
-                    state["active"][spec["exp_id"]] = {"account": acct, "session": sess, "gpu": "provisioning", "pid": proc.pid}
+                    if not reuse_existing:
+                        acct_counts[acct] = acct_counts.get(acct, 0) + 1
+                    state["active"][spec["exp_id"]] = {
+                        "account": acct,
+                        "session": sess,
+                        "gpu": active_jobs[spec["exp_id"]]["gpu"],
+                        "pid": proc.pid,
+                    }
+                    state["warm_sessions"] = {k: [e["session"] for e in v] for k, v in warm_sessions.items() if v}
                     state["experiments_launched"] += 1
                     _save_state(state)
                     print(
-                        f"[autoresearch-v3] DISPATCHED {spec['exp_id']} -> {acct}/{sess} (CU={total_cu:.2f}) pid={proc.pid}",
+                        f"[autoresearch-v3] DISPATCHED {spec['exp_id']} -> {acct}/{sess} "
+                        f"({'warm-reuse' if reuse_existing else tiers_ov}, CU={total_cu:.2f}) pid={proc.pid}",
                         flush=True,
                     )
                     time.sleep(10.0)
+
+            stopped_warm = _cleanup_warm_sessions(
+                warm_sessions,
+                now_mono=time.monotonic(),
+                max_idle_s=WARM_IDLE_TTL_S,
+                force_all=(total_cu < MIN_CU_RESERVE),
+            )
+            if stopped_warm:
+                state["warm_sessions"] = {k: [e["session"] for e in v] for k, v in warm_sessions.items() if v}
+                _save_state(state)
+                print(f"[autoresearch-v3] Cleaned warm idle VMs: {stopped_warm}", flush=True)
 
             if not active_jobs and (
                 total_cu < MIN_CU_RESERVE
@@ -1558,6 +2041,7 @@ def main(argv: list[str] | None = None) -> int:
         _save_state(state)
         raise
     finally:
+        _cleanup_warm_sessions(warm_sessions, now_mono=time.monotonic(), force_all=True)
         _release_pid_lock()
 
 

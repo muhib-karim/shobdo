@@ -22,6 +22,7 @@ import unicodedata
 from typing import Any
 
 DEFAULT_ASR_BASELINES = "openai/whisper-medium,openai/whisper-large-v3-turbo"
+EXTRA_SOTA_BASELINES = "bangla-speech-processing/BanglaASR,bengaliAI/tugstugi_bengaliai-asr_whisper-medium,openai/whisper-large-v3,Qwen/Qwen3-ASR-1.7B"
 DEFAULT_DOC_BASELINE = "Qwen/Qwen3-VL-4B-Instruct"
 DEFAULT_HF_REPO = "muhib-karim/shobdo-v3-asr"
 # Match train_asr_v3.py normalization without embedding a literal Unicode em-dash.
@@ -208,8 +209,23 @@ def _load_pcm16(path: Path):
     return np.load(path, allow_pickle=False).astype(np.float32) / 32767.0
 
 
-def build_asr_eval_sets(cache_dir: Path, *, eval_n: int = 100) -> dict[str, list[dict[str, Any]]]:
+def build_asr_eval_sets(cache_dir: Path, *, eval_n: int = 100, include_all_splits: bool = False) -> dict[str, list[dict[str, Any]]]:
     """Build the exact zero-leakage ASR held-out splits matching train_asr_v3.py."""
+    if include_all_splits:
+        from scripts.v3.train_asr_v3 import build_datasets
+
+        m = build_datasets(
+            cache_dir / "asr_all5",
+            max_subak_shards=0,
+            max_ben10=0,
+            max_cv=0,
+            max_indictts=0,
+            max_telecom=0,
+            max_banglish=0,
+            corpus_repo="muhib-karim/shobdo-v3-asr-corpus",
+            eval_n=eval_n,
+        )
+        return dict(m["eval"])
     import pyarrow.parquet as pq
     from huggingface_hub import HfApi, hf_hub_download
 
@@ -323,16 +339,70 @@ def evaluate_asr_baseline(
     dtype,
     batch_size: int,
 ) -> dict[str, Any]:
-    """Evaluate a Whisper or PEFT-Whisper ASR model across all held-out ASR splits."""
+    """Evaluate Whisper, PEFT-Whisper, Wav2Vec2-CTC, or Qwen3-ASR models across held-out splits."""
     import jiwer
     import torch
     from huggingface_hub import HfApi
-    from transformers import WhisperForConditionalGeneration, WhisperProcessor
+    from transformers import AutoConfig, AutoModelForCTC, AutoProcessor, WhisperForConditionalGeneration, WhisperProcessor
 
     t0 = time.monotonic()
     processor = None
     model = None
+    qwen_wrapper = None
     try:
+        if "qwen3-asr" in model_id.lower():
+            from scripts.v3.train_qwen3_asr_v3 import _load_qwen3_asr, evaluate_qwen3
+
+            model, processor, qwen_wrapper = _load_qwen3_asr(model_id, dtype, None)
+            model.to(device)
+            split_results = evaluate_qwen3(model, processor, qwen_wrapper, eval_sets, device=device, dtype=dtype)
+            return {
+                "status": "ok",
+                "model_id": model_id,
+                "dtype": str(dtype),
+                "elapsed_s": round(time.monotonic() - t0, 2),
+                "metrics": split_results,
+            }
+
+        cfg_mt = ""
+        try:
+            cfg_mt = str(getattr(AutoConfig.from_pretrained(model_id), "model_type", "") or "").lower()
+        except Exception:
+            cfg_mt = ""
+        if "wav2vec2" in cfg_mt or "hubert" in cfg_mt or model_id.endswith("BanglaASR"):
+            processor = AutoProcessor.from_pretrained(model_id)
+            model = AutoModelForCTC.from_pretrained(model_id, torch_dtype=dtype).to(device).eval()
+            split_results = {}
+            for name, items in eval_sets.items():
+                refs, hyps = [], []
+                total_audio_s = sum(float(it.get("dur") or 0.0) for it in items)
+                split_t0 = time.monotonic()
+                for i in range(0, len(items), batch_size):
+                    batch = items[i : i + batch_size]
+                    wavs = [_load_pcm16(Path(it["path"])) for it in batch]
+                    inp = processor(wavs, sampling_rate=16000, padding=True, return_tensors="pt")
+                    with torch.inference_mode():
+                        logits = model(inp.input_values.to(device=device, dtype=dtype)).logits
+                    pred_ids = logits.argmax(dim=-1).cpu().tolist()
+                    texts = processor.batch_decode(pred_ids)
+                    for it, hyp in zip(batch, texts):
+                        refs.append(it["norm"])
+                        hyps.append(normalize_eval_text(hyp) or "<empty>")
+                infer_s = max(1e-6, time.monotonic() - split_t0)
+                split_results[name] = {
+                    "wer_pct": round(float(jiwer.wer(refs, hyps)) * 100.0, 2),
+                    "cer_pct": round(float(jiwer.cer(refs, hyps)) * 100.0, 2),
+                    "rtf": round(infer_s / max(total_audio_s, 1e-6), 4),
+                    "n": len(refs),
+                }
+            return {
+                "status": "ok",
+                "model_id": model_id,
+                "dtype": str(dtype),
+                "elapsed_s": round(time.monotonic() - t0, 2),
+                "metrics": split_results,
+            }
+
         try:
             processor = WhisperProcessor.from_pretrained(model_id, language="bn", task="transcribe")
         except Exception:
@@ -368,7 +438,7 @@ def evaluate_asr_baseline(
             model.config.use_cache = True
 
         # Determine whether model.generate accepts language="bn", task="transcribe"
-        gen_kwargs: dict[str, Any] = {"max_new_tokens": 192}
+        gen_kwargs: dict[str, Any] = {"max_new_tokens": 440}
         if getattr(getattr(model, "generation_config", None), "is_multilingual", True):
             gen_kwargs["language"] = "bn"
             gen_kwargs["task"] = "transcribe"
@@ -775,6 +845,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--out-dir", type=Path, default=Path("/content/v3_out"), help="Output directory or JSON file path (default: /content/v3_out)")
     p.add_argument("--cache-dir", type=Path, default=Path("/content/v3_bench_cache"), help="Eval dataset cache dir (default: /content/v3_bench_cache)")
     p.add_argument("--batch-size", type=int, default=0, help="ASR batch size override (0 = auto from GPU VRAM)")
+    p.add_argument("--extra-sota-baselines", action="store_true", help="Benchmark BanglaASR, Kaggle 1st-place tugstugi, whisper-large-v3, and Qwen3-ASR-1.7B across all 5 splits.")
     p.add_argument("--no-install", action="store_true", help="Skip automatic pip/apt dependency checks")
     return p.parse_args(argv)
 
@@ -782,6 +853,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     asr_models = [m.strip() for m in str(args.asr_baselines).split(",") if m.strip()]
+    if args.extra_sota_baselines:
+        for em in EXTRA_SOTA_BASELINES.split(","):
+            em_s = em.strip()
+            if em_s and em_s not in asr_models:
+                asr_models.append(em_s)
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "qwen-asr"], check=False)
     if asr_models and args.eval_n_asr < 1:
         raise SystemExit("--eval-n-asr must be >= 1 when ASR baselines are enabled")
     if not args.skip_doc and args.eval_n_doc < 1:
@@ -808,7 +885,7 @@ def main(argv: list[str] | None = None) -> int:
 
     asr_results: dict[str, Any] = {}
     if asr_models:
-        asr_eval_sets = build_asr_eval_sets(args.cache_dir, eval_n=args.eval_n_asr)
+        asr_eval_sets = build_asr_eval_sets(args.cache_dir, eval_n=args.eval_n_asr, include_all_splits=bool(args.extra_sota_baselines))
         for model_id in asr_models:
             try:
                 asr_results[model_id] = evaluate_asr_baseline(

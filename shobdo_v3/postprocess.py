@@ -42,6 +42,40 @@ def _clean_punctuation_spacing(text: str) -> str:
     return cleaned.strip()
 
 
+_INVISIBLE_CTRL_RE = re.compile(r"[\ufeff\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+_SPLIT_KAR_MAP: tuple[tuple[str, str], ...] = (
+    ("\u09c7\u09be", "\u09cb"),  # ে + া -> ো
+    ("\u09be\u09c7", "\u09cb"),  # া + ে -> ো
+    ("\u09c7\u09d7", "\u09cc"),  # ে + ৗ -> ৌ
+    ("\u09d7\u09c7", "\u09cc"),  # ৗ + ে -> ৌ
+)
+_NUKTA_COMPOSE_MAP: tuple[tuple[str, str], ...] = (
+    ("\u09a1\u09bc", "\u09dc"),  # ড + ় -> ড়
+    ("\u09a2\u09bc", "\u09dd"),  # ঢ + ় -> ঢ়
+    ("\u09af\u09bc", "\u09df"),  # য + ় -> য়
+)
+_RY_SEQ = "র\u200d\u09cdয"
+
+
+def canonicalize_bangla_unicode(text: str) -> str:
+    """Canonicalize Bengali Unicode: NFC, split vowel-sign repair, nukta composition, ZWJ cleanup."""
+    if not text:
+        return ""
+    out = _INVISIBLE_CTRL_RE.sub("", str(text))
+    out = unicodedata.normalize("NFC", out)
+    for src, dst in _SPLIT_KAR_MAP:
+        if src in out:
+            out = out.replace(src, dst)
+    if "\u09bc" in out:
+        for src, dst in _NUKTA_COMPOSE_MAP:
+            if src in out:
+                out = out.replace(src, dst)
+    if "\u200d" in out or "\u200c" in out:
+        out = out.replace(_RY_SEQ, "\ue000").replace("\u200d", "").replace("\u200c", "").replace("\ue000", _RY_SEQ)
+    out = unicodedata.normalize("NFC", out)
+    return " ".join(out.split()).strip()
+
+
 def normalize_bangla_dictation(text: str) -> str:
     """Apply Unicode NFC normalization and collapse redundant whitespace."""
     if not text:
@@ -198,6 +232,7 @@ def postprocess_dictation_text(
 
 __all__ = [
     "apply_spoken_punctuation",
+    "canonicalize_bangla_unicode",
     "collapse_repetitions",
     "normalize_bangla_dictation",
     "postprocess_dictation_text",

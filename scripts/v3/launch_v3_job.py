@@ -17,7 +17,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HF_TOKEN_PATH = Path("/home/ubuntu/.cache/huggingface/token")
-MAX_TOTAL_SHOBDO_VMS = 7
+MAX_TOTAL_SHOBDO_VMS = 8
 MIN_RESERVE_FLOOR_CU = 1000.0
 DEFAULT_POLL_INTERVAL_S = 60
 
@@ -197,6 +197,7 @@ def main() -> int:
     p.add_argument("--max-vms", type=int, default=MAX_TOTAL_SHOBDO_VMS, help="Max active shobdo-* VMs across both accounts (hard-capped at 8).")
     p.add_argument("--reuse-existing", action="store_true", help="Reuse live existing session from cfg if responsive.")
     p.add_argument("--attach-existing", action="store_true", help="Attach cleanly to an already-running remote /content/v3_run.pid without interrupting or overwriting it.")
+    p.add_argument("--keep-warm", action="store_true", help="Keep Colab VM running on clean exit (rc=0) for immediate warm reuse by the next job.")
     p.add_argument("extra_args", nargs=argparse.REMAINDER)
     args = p.parse_args()
     max_vms = min(8, max(1, args.max_vms))
@@ -226,6 +227,7 @@ def main() -> int:
     env = _colab_env(args.account)
     allocated_tier = None
     stop_requested = False
+    clean_exit = False
     attached_mode = False
     attached_offset = 0
     attached_rc: int | None = None
@@ -342,7 +344,7 @@ def main() -> int:
                 )
                 if fresh:
                     pre += (
-                        "for p in ('/content/v3_run.log', '/content/v3_run.rc', '/content/v3_run.pid'):\n"
+                        "for p in ('/content/v3_run.log', '/content/v3_run.rc', '/content/v3_run.pid', '/content/v3_out/eval_metrics.json'):\n"
                         "    Path(p).unlink(missing_ok=True)\n"
                     )
                 else:
@@ -477,10 +479,14 @@ def main() -> int:
         if remote_rc is None:
             print(f"[v3-launch] Reached max_hours={args.max_hours}; stopping cleanly.", flush=True)
             return 0
+        clean_exit = (remote_rc == 0)
         print(f"[v3-launch] Remote script exited rc={remote_rc}", flush=True)
         return remote_rc
     finally:
-        _stop_session()
+        if args.keep_warm and clean_exit and not stop_requested:
+            print(f"[v3-launch] Keeping {args.account}/{args.session} warm for immediate reuse.", flush=True)
+        else:
+            _stop_session()
 
 
 if __name__ == "__main__":

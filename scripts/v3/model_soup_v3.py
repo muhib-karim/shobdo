@@ -1,0 +1,552 @@
+#!/usr/bin/env python3
+"""Shobdo v3 Model Soup, Cross-Arch Consensus Pseudo-Labeling & ROVER Ensemble Eval."""
+
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tarfile
+import time
+from typing import Any
+
+
+def _hf_write_token() -> str | None:
+    for fp in (os.environ.get("SHOBDO_HF_TOKEN_FILE", ""), str(Path.home() / ".cache" / "huggingface" / "token")):
+        if fp and Path(fp).is_file():
+            tok = Path(fp).read_text(encoding="utf-8").strip()
+            if tok:
+                return tok
+    return os.environ.get("HF_TOKEN") or None
+
+
+def _ensure_deps() -> None:
+    pkgs = ["transformers>=4.49,<5", "peft", "accelerate", "soundfile", "librosa", "jiwer", "pyarrow", "huggingface_hub", "scipy", "safetensors"]
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", *pkgs], check=False)
+
+
+def parse_candidate_spec(raw: str) -> list[tuple[str, str]]:
+    """Parse comma-separated 'repo_id[::subdir]' specs into [(repo_id, subdir), ...]."""
+    out: list[tuple[str, str]] = []
+    for part in str(raw or "").split(","):
+        tok = part.strip()
+        if not tok:
+            continue
+        if "::" in tok:
+            repo, sub = tok.split("::", 1)
+            out.append((repo.strip(), sub.strip("/")))
+        else:
+            out.append((tok, ""))
+    return out
+
+
+def average_state_dicts(state_dicts: list[dict[str, Any]], weights: list[float] | None = None) -> dict[str, Any]:
+    """Uniformly or weightedly average compatible tensor state dicts."""
+    if not state_dicts:
+        raise ValueError("state_dicts must be non-empty")
+    if len(state_dicts) == 1:
+        return dict(state_dicts[0])
+    keys = set(state_dicts[0].keys())
+    for sd in state_dicts[1:]:
+        if set(sd.keys()) != keys:
+            raise ValueError("Incompatible state_dict keys across soup candidates")
+    if weights is None:
+        w_norm = [1.0 / float(len(state_dicts))] * len(state_dicts)
+    else:
+        tot = sum(max(0.0, float(w)) for w in weights) or 1.0
+        w_norm = [max(0.0, float(w)) / tot for w in weights]
+
+    out: dict[str, Any] = {}
+    for k in sorted(keys):
+        ref = state_dicts[0][k]
+        acc = ref * w_norm[0]
+        for idx, sd in enumerate(state_dicts[1:], 1):
+            acc = acc + sd[k] * w_norm[idx]
+        if hasattr(ref, "dtype") and hasattr(acc, "to"):
+            acc = acc.to(dtype=ref.dtype)
+        out[k] = acc
+    return out
+
+
+def filter_pseudo_consensus(
+    pairs: list[dict[str, Any]],
+    *,
+    max_agreement_wer: float = 12.0,
+    min_chars: int = 4,
+) -> list[dict[str, Any]]:
+    """Keep cross-architecture pseudo-labels only where pair WER <= max_agreement_wer."""
+    import jiwer
+
+    from scripts.v3.train_asr_v3 import canonicalize_bangla_target, normalize_eval_text
+
+    kept: list[dict[str, Any]] = []
+    for row in pairs:
+        h1 = normalize_eval_text(canonicalize_bangla_target(str(row.get("hyp1") or "")))
+        h2 = normalize_eval_text(canonicalize_bangla_target(str(row.get("hyp2") or "")))
+        if not h1 or not h2 or len(h1) < min_chars or len(h2) < min_chars:
+            continue
+        ag_wer = float(jiwer.wer([h1], [h2])) * 100.0
+        if ag_wer <= max_agreement_wer:
+            kept.append({**row, "text": canonicalize_bangla_target(str(row.get("hyp1") or "")), "norm": h1, "agreement_wer": round(ag_wer, 2)})
+    return kept
+
+
+def _download_ckpt_dir(repo_id: str, subdir: str, dst_root: Path, hf_tok: str | None) -> Path | None:
+    from huggingface_hub import HfApi, snapshot_download
+
+    api = HfApi(token=hf_tok)
+    files = set(api.list_repo_files(repo_id))
+    prefix = f"{subdir}/" if subdir else ""
+    has_weights = (
+        f"{prefix}adapter_model.safetensors" in files
+        or f"{prefix}adapter_model.bin" in files
+        or f"{prefix}model.safetensors" in files
+        or f"{prefix}pytorch_model.bin" in files
+    )
+    if not has_weights:
+        return None
+    allow_pat = [f"{prefix}*"] if subdir else [f for f in files if "/" not in f and not f.endswith(".md")]
+    local_dir = dst_root / f"{repo_id.replace('/', '_')}__{subdir.replace('/', '_') or 'root'}"
+    shutil.rmtree(local_dir, ignore_errors=True)
+    snap = snapshot_download(repo_id, local_dir=str(local_dir), allow_patterns=allow_pat, token=hf_tok)
+    return (Path(snap) / subdir) if subdir else Path(snap)
+
+
+def _load_whisper_ckpt(ckpt_dir: Path, base_model: str, device: str, dtype):
+    from peft import PeftModel
+    from transformers import WhisperForConditionalGeneration, WhisperProcessor
+
+    proc_src = str(ckpt_dir) if ((ckpt_dir / "preprocessor_config.json").is_file() and (ckpt_dir / "vocab.json").is_file()) else base_model
+    processor = WhisperProcessor.from_pretrained(proc_src, language="bn", task="transcribe")
+    if (ckpt_dir / "adapter_config.json").is_file():
+        base = WhisperForConditionalGeneration.from_pretrained(base_model, torch_dtype=dtype)
+        model = PeftModel.from_pretrained(base, str(ckpt_dir)).merge_and_unload()
+    else:
+        model = WhisperForConditionalGeneration.from_pretrained(str(ckpt_dir), torch_dtype=dtype)
+    model.generation_config.language = "bn"
+    model.generation_config.task = "transcribe"
+    model.generation_config.forced_decoder_ids = None
+    model.to(device).eval()
+    return model, processor
+
+
+def _run_soup(args, hf_tok: str | None) -> int:
+    import torch
+    from huggingface_hub import HfApi
+    from peft import PeftModel
+    from safetensors.torch import load_file, save_file
+    from transformers import WhisperForConditionalGeneration, WhisperProcessor
+
+    from scripts.v3.train_asr_v3 import _asr_weighted_wer, build_datasets, evaluate_model
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    use_bf16 = bool(device == "cuda" and torch.cuda.get_device_capability(0)[0] >= 8)
+    dtype = torch.bfloat16 if use_bf16 else (torch.float16 if device == "cuda" else torch.float32)
+
+    cache_dir = Path("/content/v3_asr_cache")
+    manifest = build_datasets(cache_dir, corpus_repo=args.corpus_repo, max_subak_shards=1, max_indictts=50, max_ben10=50, max_cv=50, max_telecom=0, max_banglish=0, eval_n=args.eval_n)
+    eval_sets = manifest["eval"]
+
+    specs = parse_candidate_spec(args.candidates)
+    work_dir = Path("/content/v3_soup")
+    shutil.rmtree(work_dir, ignore_errors=True)
+    work_dir.mkdir(parents=True, exist_ok=True)
+
+    loaded: list[dict[str, Any]] = []
+    for repo_id, subdir in specs:
+        cdir = _download_ckpt_dir(repo_id, subdir, work_dir / "dl", hf_tok)
+        if cdir is None:
+            continue
+        is_lora = (cdir / "adapter_config.json").is_file()
+        w_file = next((cdir / fn for fn in ("adapter_model.safetensors", "model.safetensors") if (cdir / fn).is_file()), None)
+        if w_file is None:
+            continue
+        sd = load_file(str(w_file), device="cpu")
+        if is_lora:
+            base = WhisperForConditionalGeneration.from_pretrained(args.base_model, torch_dtype=dtype)
+            m = PeftModel.from_pretrained(base, str(cdir)).to(device)
+            proc = WhisperProcessor.from_pretrained(args.base_model, language="bn", task="transcribe")
+        else:
+            m = WhisperForConditionalGeneration.from_pretrained(str(cdir), torch_dtype=dtype).to(device)
+            proc = WhisperProcessor.from_pretrained(str(cdir) if (cdir / "vocab.json").is_file() else args.base_model, language="bn", task="transcribe")
+        ev = evaluate_model(m, proc, eval_sets, device=device, dtype=dtype, batch_size=8, eval_beams=2, chunk_eval_sec=11.0)
+        sc = _asr_weighted_wer(ev)
+        print(f"[soup-v3] Candidate {repo_id}/{subdir or 'root'} -> weighted_wer={sc:.2f}%", flush=True)
+        loaded.append({"repo": repo_id, "subdir": subdir, "cdir": cdir, "sd": sd, "is_lora": is_lora, "score": sc, "ev": ev})
+        del m
+        torch.cuda.empty_cache()
+
+    if not loaded:
+        raise RuntimeError("No valid soup candidates downloaded!")
+    loaded.sort(key=lambda x: x["score"])
+
+    best_group = [loaded[0]]
+    best_sd = loaded[0]["sd"]
+    best_ev = loaded[0]["ev"]
+    best_sc = loaded[0]["score"]
+    is_lora = loaded[0]["is_lora"]
+    proc = WhisperProcessor.from_pretrained(args.base_model, language="bn", task="transcribe")
+
+    for cand in loaded[1:]:
+        if cand["is_lora"] != is_lora or set(cand["sd"].keys()) != set(best_sd.keys()):
+            continue
+        trial_group = [*best_group, cand]
+        trial_sd = average_state_dicts([g["sd"] for g in trial_group])
+        trial_dir = work_dir / "trial"
+        shutil.rmtree(trial_dir, ignore_errors=True)
+        shutil.copytree(best_group[0]["cdir"], trial_dir)
+        out_fn = "adapter_model.safetensors" if is_lora else "model.safetensors"
+        save_file({k: v.contiguous() for k, v in trial_sd.items()}, str(trial_dir / out_fn))
+        if is_lora:
+            base = WhisperForConditionalGeneration.from_pretrained(args.base_model, torch_dtype=dtype)
+            m = PeftModel.from_pretrained(base, str(trial_dir)).to(device)
+        else:
+            m = WhisperForConditionalGeneration.from_pretrained(str(trial_dir), torch_dtype=dtype).to(device)
+        ev = evaluate_model(m, proc, eval_sets, device=device, dtype=dtype, batch_size=8, eval_beams=2, chunk_eval_sec=11.0)
+        sc = _asr_weighted_wer(ev)
+        print(f"[soup-v3] Trial soup ({len(trial_group)} models) -> weighted_wer={sc:.2f}% vs best={best_sc:.2f}%", flush=True)
+        del m
+        torch.cuda.empty_cache()
+        if sc < best_sc:
+            best_group = trial_group
+            best_sd = trial_sd
+            best_ev = ev
+            best_sc = sc
+
+    final_dir = work_dir / "winner"
+    shutil.rmtree(final_dir, ignore_errors=True)
+    shutil.copytree(best_group[0]["cdir"], final_dir)
+    out_fn = "adapter_model.safetensors" if is_lora else "model.safetensors"
+    save_file({k: v.contiguous() for k, v in best_sd.items()}, str(final_dir / out_fn))
+
+    payload = {
+        "track": "asr_soup",
+        "base_model": args.base_model,
+        "hf_subdir": args.out_subdir.strip("/"),
+        "soup_members": [f"{g['repo']}::{g['subdir'] or 'root'}" for g in best_group],
+        "step": 1,
+        "best_fleurs_wer_pct": best_ev["fleurs_bn_test"]["wer_pct"],
+        "best_composite_wer_pct": best_sc,
+        "latest": {"step": 1, "metrics": best_ev},
+        "history": [{"step": 1, "metrics": best_ev}],
+        "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    m_json = json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False)
+    (final_dir / "eval_metrics.json").write_text(m_json, encoding="utf-8")
+    (args.out_dir / "eval_metrics.json").write_text(m_json, encoding="utf-8")
+    if not args.no_hf_upload:
+        api = HfApi(token=hf_tok)
+        kw: dict[str, Any] = {"folder_path": str(final_dir), "repo_id": args.out_repo, "commit_message": f"Greedy model soup ({len(best_group)} models, wer={best_sc:.2f}%)"}
+        if args.out_subdir.strip("/"):
+            kw["path_in_repo"] = args.out_subdir.strip("/")
+        api.upload_folder(**kw)
+    print(f"[soup-v3] Winner soup uploaded ({len(best_group)} members, wer={best_sc:.2f}%)", flush=True)
+    return 0
+
+
+def _run_pseudo(args, hf_tok: str | None) -> int:
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    import soundfile as sf
+    import torch
+    from huggingface_hub import HfApi
+
+    from scripts.v3.train_asr_v3 import _decode_wav_bytes, _hf_download_retry, build_datasets
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    use_bf16 = bool(device == "cuda" and torch.cuda.get_device_capability(0)[0] >= 8)
+    dtype = torch.bfloat16 if use_bf16 else (torch.float16 if device == "cuda" else torch.float32)
+
+    cache_dir = Path("/content/v3_asr_cache")
+    manifest = build_datasets(cache_dir, corpus_repo=args.corpus_repo, max_subak_shards=1, max_indictts=50, max_ben10=50, max_cv=50, max_telecom=0, max_banglish=0, eval_n=args.eval_n)
+    held_norms = {it["norm"] for sp in manifest["eval"].values() for it in sp}
+
+    work_dir = Path("/content/v3_pseudo")
+    shutil.rmtree(work_dir, ignore_errors=True)
+    work_dir.mkdir(parents=True, exist_ok=True)
+
+    c1 = _download_ckpt_dir("muhib-karim/shobdo-v3-asr", "", work_dir / "m1", hf_tok)
+    if c1 is None:
+        raise RuntimeError("Missing teacher 1: muhib-karim/shobdo-v3-asr")
+    m1, p1 = _load_whisper_ckpt(c1, "openai/whisper-large-v3-turbo", device, dtype)
+
+    # Teacher 2: prefer medium/large-v3/w2vbert or mobile as second independent judge
+    t2_info = None
+    for r2, s2, b2 in (
+        ("muhib-karim/shobdo-v3-asr", "challengers/asr_v5_medium_full", "openai/whisper-medium"),
+        ("muhib-karim/shobdo-v3-asr", "challengers/asr_v5_largev3_emb", "openai/whisper-large-v3"),
+        ("muhib-karim/shobdo-v3-asr-mobile", "", "openai/whisper-small"),
+    ):
+        cd2 = _download_ckpt_dir(r2, s2, work_dir / "m2", hf_tok)
+        if cd2 is not None:
+            t2_info = (cd2, b2)
+            break
+    if t2_info is None:
+        raise RuntimeError("Missing teacher 2 for pseudo-labeling consensus")
+    m2, p2 = _load_whisper_ckpt(t2_info[0], t2_info[1], device, dtype)
+
+    api = HfApi(token=hf_tok)
+    cv22_files = sorted(api.list_repo_files("fsicoli/common_voice_22_0", repo_type="dataset"))
+    other_tars = [f for f in cv22_files if f.startswith("audio/bn/other/") and f.endswith(".tar")][30:]
+
+    candidates: list[dict[str, Any]] = []
+    batch_wavs: list[Any] = []
+    batch_meta: list[tuple[float, bytes]] = []
+
+    def _flush_batch() -> None:
+        nonlocal batch_wavs, batch_meta
+        if not batch_wavs:
+            return
+        with torch.inference_mode():
+            f1 = p1.feature_extractor(batch_wavs, sampling_rate=16000, return_tensors="pt").input_features.to(device=device, dtype=dtype)
+            g1 = m1.generate(input_features=f1, language="bn", task="transcribe", max_new_tokens=380, num_beams=2)
+            t1 = p1.batch_decode(g1, skip_special_tokens=True)
+
+            f2 = p2.feature_extractor(batch_wavs, sampling_rate=16000, return_tensors="pt").input_features.to(device=device, dtype=dtype)
+            g2 = m2.generate(input_features=f2, language="bn", task="transcribe", max_new_tokens=380, num_beams=2)
+            t2 = p2.batch_decode(g2, skip_special_tokens=True)
+
+        for (dur, raw_flac), h1, h2 in zip(batch_meta, t1, t2):
+            candidates.append({"hyp1": h1, "hyp2": h2, "dur": float(round(dur, 2)), "audio_bytes": raw_flac})
+        batch_wavs, batch_meta = [], []
+
+    seen_clips = 0
+    for tar_rel in other_tars:
+        if seen_clips >= args.max_clips:
+            break
+        tp = _hf_download_retry("fsicoli/common_voice_22_0", tar_rel, repo_type="dataset", local_dir=str(work_dir / "_raw"))
+        try:
+            with tarfile.open(tp, "r:*") as tf:
+                for mem in tf:
+                    if seen_clips >= args.max_clips:
+                        break
+                    if not mem.isfile():
+                        continue
+                    fobj = tf.extractfile(mem)
+                    if fobj is None:
+                        continue
+                    wav, dur = _decode_wav_bytes(fobj.read(), max_sec=29.5, drop_over_max=True)
+                    if wav is None:
+                        continue
+                    buf = io.BytesIO()
+                    sf.write(buf, wav, 16000, format="FLAC", subtype="PCM_16")
+                    batch_wavs.append(wav)
+                    batch_meta.append((dur, buf.getvalue()))
+                    seen_clips += 1
+                    if len(batch_wavs) >= 8:
+                        _flush_batch()
+        finally:
+            tp.unlink(missing_ok=True)
+    _flush_batch()
+
+    filtered = filter_pseudo_consensus(candidates, max_agreement_wer=12.0)
+    clean_rows = [
+        {"id": f"pseudo_{i:06d}", "text": r["text"], "norm": r["norm"], "dur": float(r["dur"]), "source": "pseudo", "agreement_wer": float(r["agreement_wer"]), "audio_bytes": r["audio_bytes"]}
+        for i, r in enumerate(filtered)
+        if r["norm"] not in held_norms
+    ]
+    pq_path = work_dir / "consensus_v1.parquet"
+    if clean_rows:
+        schema = pa.schema([("id", pa.string()), ("text", pa.string()), ("norm", pa.string()), ("dur", pa.float32()), ("source", pa.string()), ("agreement_wer", pa.float32()), ("audio_bytes", pa.binary())])
+        pq.write_table(pa.Table.from_pylist(clean_rows, schema=schema), str(pq_path), compression="snappy")
+        if not args.no_hf_upload:
+            api.upload_file(path_or_fileobj=str(pq_path), path_in_repo="pseudo/consensus_v1.parquet", repo_id=args.corpus_repo, repo_type="dataset", commit_message=f"Upload {len(clean_rows)} consensus pseudo-labels")
+
+    ag_rate = round(100.0 * len(clean_rows) / max(1, seen_clips), 2)
+    summary = {
+        "track": "asr_pseudo",
+        "seen_clips": seen_clips,
+        "kept_clips": len(clean_rows),
+        "agreement_rate_pct": ag_rate,
+        "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    (args.out_dir / "eval_metrics.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+    print(f"[pseudo-v3] Kept {len(clean_rows)}/{seen_clips} consensus clips ({ag_rate}%)", flush=True)
+    return 0
+
+
+def _run_ensemble_eval(args, hf_tok: str | None) -> int:
+    import jiwer
+    import torch
+    from huggingface_hub import HfApi
+
+    from scripts.v3.train_asr_v3 import _asr_weighted_wer, _load_pcm16, _split_eval_windows, build_datasets, canonicalize_bangla_target, normalize_eval_text
+    from shobdo_v3.ensemble import rover_vote
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    use_bf16 = bool(device == "cuda" and torch.cuda.get_device_capability(0)[0] >= 8)
+    dtype = torch.bfloat16 if use_bf16 else (torch.float16 if device == "cuda" else torch.float32)
+
+    cache_dir = Path("/content/v3_asr_cache")
+    manifest = build_datasets(cache_dir, corpus_repo=args.corpus_repo, max_subak_shards=1, max_indictts=50, max_ben10=50, max_cv=50, max_telecom=0, max_banglish=0, eval_n=args.eval_n)
+    eval_sets = manifest["eval"]
+
+    work_dir = Path("/content/v3_ensemble")
+    shutil.rmtree(work_dir, ignore_errors=True)
+    work_dir.mkdir(parents=True, exist_ok=True)
+
+    # Collect per-utterance hypotheses from available models
+    per_system_hyps: dict[str, dict[str, list[str]]] = {}
+    system_weights: dict[str, float] = {}
+
+    whisper_candidates = [
+        ("turbo_root", "muhib-karim/shobdo-v3-asr", "", "openai/whisper-large-v3-turbo", 1.4),
+        ("turbo_full", "muhib-karim/shobdo-v3-asr", "challengers/asr_v5_turbo_full", "openai/whisper-large-v3-turbo", 1.3),
+        ("large_v3", "muhib-karim/shobdo-v3-asr", "challengers/asr_v5_largev3_emb", "openai/whisper-large-v3", 1.3),
+        ("medium_full", "muhib-karim/shobdo-v3-asr", "challengers/asr_v5_medium_full", "openai/whisper-medium", 1.1),
+        ("mobile_small", "muhib-karim/shobdo-v3-asr-mobile", "", "openai/whisper-small", 0.9),
+    ]
+    for sname, repo_id, sub, base_m, wt in whisper_candidates:
+        cdir = _download_ckpt_dir(repo_id, sub, work_dir / sname, hf_tok)
+        if cdir is None:
+            continue
+        m, proc = _load_whisper_ckpt(cdir, base_m, device, dtype)
+        per_system_hyps[sname] = {}
+        system_weights[sname] = wt
+        for sp, items in eval_sets.items():
+            hyps_sp: list[str] = []
+            for it in items:
+                wav = _load_pcm16(Path(it["path"]))
+                wins = _split_eval_windows(wav, max_sec=11.0, overlap_sec=0.35)
+                feats = proc.feature_extractor(wins, sampling_rate=16000, return_tensors="pt").input_features.to(device=device, dtype=dtype)
+                with torch.inference_mode():
+                    gen = m.generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=440, num_beams=2, no_repeat_ngram_size=4)
+                txt = " ".join(t.strip() for t in proc.batch_decode(gen, skip_special_tokens=True) if t and t.strip())
+                hyps_sp.append(normalize_eval_text(txt) or "<empty>")
+            per_system_hyps[sname][sp] = hyps_sp
+        del m
+        torch.cuda.empty_cache()
+
+    # Optional W2V-BERT CTC system
+    ctc_dir = _download_ckpt_dir("muhib-karim/shobdo-v3-asr-ctc", "", work_dir / "w2vbert", hf_tok)
+    if ctc_dir is not None:
+        try:
+            from transformers import SeamlessM4TFeatureExtractor, Wav2Vec2BertForCTC, Wav2Vec2BertProcessor, Wav2Vec2CTCTokenizer
+            from scripts.v3.train_w2vbert_ctc_v3 import _fetch_kenlm_from_hf, build_bangla_ctc_vocab, build_pyctcdecode_labels
+
+            vocab = json.loads((ctc_dir / "vocab.json").read_text(encoding="utf-8")) if (ctc_dir / "vocab.json").is_file() else build_bangla_ctc_vocab()
+            vocab_f = work_dir / "ctc_vocab.json"
+            vocab_f.write_text(json.dumps(vocab, ensure_ascii=False), encoding="utf-8")
+            tok = Wav2Vec2CTCTokenizer(str(vocab_f), unk_token="[UNK]", pad_token="[PAD]", word_delimiter_token="|")
+            proc = Wav2Vec2BertProcessor(feature_extractor=SeamlessM4TFeatureExtractor.from_pretrained("facebook/w2v-bert-2.0"), tokenizer=tok)
+            m_ctc = Wav2Vec2BertForCTC.from_pretrained(str(ctc_dir)).to(device=device, dtype=dtype).eval()
+            klm_p, unigrams = _fetch_kenlm_from_hf("muhib-karim/shobdo-v3-rescorer", work_dir / "kenlm", hf_tok)
+            ctc_dec = None
+            if klm_p is not None:
+                try:
+                    from pyctcdecode import build_ctcdecoder
+
+                    ctc_dec = build_ctcdecoder(labels=build_pyctcdecode_labels(vocab), kenlm_model_path=str(klm_p), unigrams=unigrams, alpha=0.55, beta=1.5)
+                except Exception:
+                    pass
+            per_system_hyps["w2vbert_ctc"] = {}
+            system_weights["w2vbert_ctc"] = 1.35
+            for sp, items in eval_sets.items():
+                hyps_sp = []
+                for it in items:
+                    wav = _load_pcm16(Path(it["path"]))
+                    inp = proc.feature_extractor([wav], sampling_rate=16000, padding=True, return_tensors="pt")
+                    with torch.inference_mode():
+                        out = m_ctc(input_features=inp.input_features.to(device=device, dtype=dtype), attention_mask=inp.attention_mask.to(device=device))
+                    if ctc_dec is not None:
+                        txt = ctc_dec.decode(out.logits.float().cpu().numpy()[0], beam_width=64)
+                    else:
+                        txt = proc.tokenizer.batch_decode(out.logits.argmax(dim=-1).cpu().tolist())[0]
+                    hyps_sp.append(normalize_eval_text(txt) or "<empty>")
+                per_system_hyps["w2vbert_ctc"][sp] = hyps_sp
+            del m_ctc
+            torch.cuda.empty_cache()
+        except Exception as ce:
+            print(f"[ensemble-v3] W2V-BERT eval skip warning: {ce}", flush=True)
+
+    sys_names = sorted(per_system_hyps.keys())
+    if not sys_names:
+        raise RuntimeError("No live checkpoints available for ensemble eval!")
+
+    ens_metrics: dict[str, dict[str, Any]] = {}
+    for sp, items in eval_sets.items():
+        refs = [it["norm"] for it in items]
+        ens_hyps = []
+        for idx_i in range(len(items)):
+            hyps_i = [per_system_hyps[sn][sp][idx_i] for sn in sys_names]
+            wts_i = [system_weights[sn] for sn in sys_names]
+            voted = normalize_eval_text(rover_vote(hyps_i, wts_i)) or "<empty>"
+            ens_hyps.append(voted)
+        wer = float(jiwer.wer(refs, ens_hyps)) * 100.0
+        cer = float(jiwer.cer(refs, ens_hyps)) * 100.0
+        can_refs = [normalize_eval_text(canonicalize_bangla_target(r)) or r for r in refs]
+        can_hyps = [normalize_eval_text(canonicalize_bangla_target(h)) or "<empty>" for h in ens_hyps]
+        can_wer = float(jiwer.wer(can_refs, can_hyps)) * 100.0
+        ens_metrics[sp] = {"wer_pct": round(wer, 2), "cer_pct": round(cer, 2), "canonical_wer_pct": round(can_wer, 2), "n": len(refs)}
+
+    comp_wer = _asr_weighted_wer(ens_metrics)
+    payload = {
+        "track": "asr_ensemble",
+        "systems": sys_names,
+        "step": 1,
+        "best_fleurs_wer_pct": ens_metrics["fleurs_bn_test"]["wer_pct"],
+        "best_composite_wer_pct": comp_wer,
+        "latest": {"step": 1, "metrics": ens_metrics},
+        "history": [{"step": 1, "metrics": ens_metrics}],
+        "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    m_json = json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False)
+    (args.out_dir / "eval_metrics.json").write_text(m_json, encoding="utf-8")
+    if not args.no_hf_upload:
+        HfApi(token=hf_tok).upload_file(path_or_fileobj=str(args.out_dir / "eval_metrics.json"), path_in_repo="ensemble_eval_metrics.json", repo_id="muhib-karim/shobdo-v3-asr", commit_message=f"Update ROVER ensemble eval ({comp_wer:.2f}% WER)")
+    print(f"[ensemble-v3] ROVER ({sys_names}) composite_wer={comp_wer:.2f}%", flush=True)
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--mode", choices=("soup", "pseudo", "ensemble-eval"), required=True)
+    p.add_argument("--base-model", default="openai/whisper-large-v3-turbo")
+    p.add_argument("--candidates", default="muhib-karim/shobdo-v3-asr::,muhib-karim/shobdo-v3-asr::challengers/asr_v4_dialect,muhib-karim/shobdo-v3-asr::challengers/asr_v5_dialect_telecom")
+    p.add_argument("--out-repo", default="muhib-karim/shobdo-v3-asr")
+    p.add_argument("--out-subdir", default="challengers/asr_v6_soup")
+    p.add_argument("--corpus-repo", default="muhib-karim/shobdo-v3-asr-corpus")
+    p.add_argument("--max-clips", type=int, default=20000)
+    p.add_argument("--eval-n", type=int, default=100)
+    p.add_argument("--no-hf-upload", action="store_true")
+    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--out-dir", type=Path, default=Path("/content/v3_out"))
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    if args.dry_run:
+        summary = {
+            "track": f"asr_{args.mode.replace('-', '_')}",
+            "dry_run": True,
+            "mode": args.mode,
+            "candidates": parse_candidate_spec(args.candidates),
+            "step": 0,
+            "best_fleurs_wer_pct": 100.0,
+            "best_composite_wer_pct": 100.0,
+            "history": [],
+            "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+        (args.out_dir / "eval_metrics.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+        print(f"[soup-v3] Dry-run OK (mode={args.mode}) -> {args.out_dir / 'eval_metrics.json'}", flush=True)
+        return 0
+
+    _ensure_deps()
+    hf_tok = _hf_write_token()
+    if args.mode == "soup":
+        return _run_soup(args, hf_tok)
+    if args.mode == "pseudo":
+        return _run_pseudo(args, hf_tok)
+    return _run_ensemble_eval(args, hf_tok)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

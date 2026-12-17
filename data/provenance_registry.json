@@ -557,6 +557,123 @@
       "pinned_rev": "main",
       "distillation_ok": true,
       "notes": "Ungated MIT Bangla-English code-mixed ASR dataset for Banglish speech recognition."
+    },
+    {
+      "id": "amithm3/shrutilipi",
+      "kind": "dataset",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/datasets/amithm3/shrutilipi",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Ungated Apache-2.0 HF parquet mirror of AI4Bharat Shrutilipi (CC-BY-4.0) with 302,349 Bengali train + 37,602 validation clips."
+    },
+    {
+      "id": "fsicoli/common_voice_22_0",
+      "kind": "dataset",
+      "spdx": "CC0-1.0",
+      "canonical_url": "https://huggingface.co/datasets/fsicoli/common_voice_22_0",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Mozilla Common Voice 22.0 Bengali (bn) CC0-1.0 ungated crowd-mic ASR corpus (44,560 validated + 999,246 other)."
+    },
+    {
+      "id": "google/fleurs-r",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/google/fleurs-r",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Restored Google FLEURS bn_in speech recognition corpus (CC-BY-4.0)."
+    },
+    {
+      "id": "muhib-karim/shobdo-v3-asr-corpus",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/muhib-karim/shobdo-v3-asr-corpus",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "First-party pre-packed clean-room 16kHz FLAC Parquet ASR training corpus cache with locked eval splits."
+    },
+    {
+      "id": "openai/whisper-medium",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/openai/whisper-medium",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Ungated Apache-2.0 Whisper-medium (769M) ASR backbone for full fine-tuning."
+    },
+    {
+      "id": "facebook/w2v-bert-2.0",
+      "kind": "model",
+      "spdx": "MIT",
+      "canonical_url": "https://huggingface.co/facebook/w2v-bert-2.0",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "MIT 600M Conformer self-supervised encoder for native Bengali CTC + KenLM ASR."
+    },
+    {
+      "id": "Qwen/Qwen3-ASR-0.6B",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Qwen/Qwen3-ASR-0.6B",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Apache-2.0 Qwen3-ASR 0.6B multilingual ASR backbone with native Bengali BPE."
+    },
+    {
+      "id": "Qwen/Qwen3-ASR-1.7B",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Qwen/Qwen3-ASR-1.7B",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Apache-2.0 Qwen3-ASR 1.7B multilingual ASR backbone with native Bengali BPE."
+    },
+    {
+      "id": "Qwen/Qwen3-0.6B",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Qwen/Qwen3-0.6B",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Apache-2.0 lightweight 0.6B language model for offline N-best Bangla ASR rescoring / GEC."
+    },
+    {
+      "id": "muhib-karim/shobdo-v3-asr-ctc",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/muhib-karim/shobdo-v3-asr-ctc",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "First-party Shobdo-W2VBERT-v3 Bengali CTC + 5-gram KenLM + ONNX INT8 ASR model."
+    },
+    {
+      "id": "muhib-karim/shobdo-v3-asr-qwen",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/muhib-karim/shobdo-v3-asr-qwen",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "First-party Shobdo-Qwen3-ASR-v3 Bengali speech recognition model."
+    },
+    {
+      "id": "muhib-karim/shobdo-v3-rescorer",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/muhib-karim/shobdo-v3-rescorer",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "First-party clean-room Bangla 5-gram KenLM binary and N-best rescorer."
+    },
+    {
+      "id": "bengaliAI/tugstugi_bengaliai-asr_whisper-medium",
+      "kind": "eval_only",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/bengaliAI/tugstugi_bengaliai-asr_whisper-medium",
+      "pinned_rev": "main",
+      "distillation_ok": false,
+      "notes": "External SOTA Kaggle Bengali.AI 1st-place head-to-head eval comparator ONLY; never trained or distilled into Shobdo."
     }
   ]
 }

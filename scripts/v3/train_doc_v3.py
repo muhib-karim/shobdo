@@ -105,6 +105,98 @@ def _load_sangraha_paragraphs(cache_dir: Path, limit: int = 800) -> list[str]:
     return paras
 
 
+def _load_bn_htrd_lines_from_zip(
+    zip_path: Path,
+    *,
+    max_lines: int,
+    held_texts: set[str],
+    save_img_fn,
+    pil_image_mod,
+) -> list[dict[str, Any]]:
+    """Extract cropped Bengali handwritten line image-text pairs from BN-HTRd_Split.zip."""
+    import csv
+    import zipfile
+
+    out: list[dict[str, Any]] = []
+    seen_members: set[str] = set()
+    if max_lines <= 0 or not zip_path.is_file():
+        return out
+    bn_re = re.compile(r"[\u0980-\u09ff]")
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        names = [n for n in zf.namelist() if not n.endswith("/")]
+        img_by_stem: dict[str, list[str]] = {}
+        img_by_name: dict[str, str] = {}
+        txt_by_stem: dict[str, str] = {}
+        csv_rows: dict[str, str] = {}
+
+        for nm in names:
+            low = nm.lower()
+            p = Path(nm)
+            if low.endswith((".jpg", ".jpeg", ".png", ".bmp", ".webp")):
+                img_by_stem.setdefault(p.stem, []).append(nm)
+                img_by_name[p.name] = nm
+                img_by_name[nm] = nm
+            elif low.endswith(".txt"):
+                txt_by_stem.setdefault(p.stem, nm)
+            elif low.endswith((".csv", ".tsv")):
+                try:
+                    raw_s = zf.read(nm).decode("utf-8-sig", errors="replace")
+                    delim = "\t" if low.endswith(".tsv") else ","
+                    for row in csv.DictReader(io.StringIO(raw_s), delimiter=delim):
+                        fn = str(row.get("filename") or row.get("file_name") or row.get("image") or row.get("path") or "").strip()
+                        lbl = str(row.get("label") or row.get("text") or row.get("transcription") or row.get("gt") or "").strip()
+                        if fn and lbl and bn_re.search(lbl):
+                            csv_rows[Path(fn).name] = lbl
+                            csv_rows[Path(fn).stem] = lbl
+                except Exception:
+                    continue
+
+        def _try_add(img_member: str, raw_lbl: str) -> None:
+            if len(out) >= max_lines or img_member in seen_members:
+                return
+            t = _norm_text(raw_lbl)
+            if not t or len(t) < 3 or len(t) > 400 or bn_re.search(t) is None or t in held_texts:
+                return
+            try:
+                im = pil_image_mod.open(io.BytesIO(zf.read(img_member))).convert("RGB")
+                seen_members.add(img_member)
+                out.append({
+                    "task": "htrd_real",
+                    "image_path": save_img_fn(im),
+                    "prompt": "Transcribe the handwritten Bangla line in this image accurately in Unicode.",
+                    "target": t,
+                })
+            except Exception:
+                return
+
+        if csv_rows:
+            for key_name, raw_lbl in csv_rows.items():
+                if len(out) >= max_lines:
+                    break
+                im_m = img_by_name.get(key_name) or (img_by_stem.get(key_name) or [None])[0]
+                if im_m:
+                    _try_add(im_m, raw_lbl)
+
+        if len(out) < max_lines:
+            for stem, txt_member in sorted(txt_by_stem.items()):
+                if len(out) >= max_lines:
+                    break
+                im_cands = img_by_stem.get(stem) or []
+                if not im_cands:
+                    continue
+                try:
+                    raw_lbl = zf.read(txt_member).decode("utf-8-sig", errors="replace")
+                except Exception:
+                    continue
+                if bn_re.search(raw_lbl) is None:
+                    continue
+                # Pick image sharing closest directory prefix if multiple exist
+                t_parts = Path(txt_member).parts
+                im_best = max(im_cands, key=lambda c: len(os.path.commonprefix([list(Path(c).parts), list(t_parts)])))
+                _try_add(im_best, raw_lbl)
+    return out
+
+
 def build_datasets(
     cache_dir: Path,
     *,
@@ -112,6 +204,7 @@ def build_datasets(
     max_bong_shards: int = 2,
     max_chaos_shards: int = 4,
     max_printed: int = 600,
+    max_htrd_lines: int = 0,
     n_rx: int = 450,
     n_porcha: int = 450,
     n_doc: int = 200,
@@ -133,6 +226,7 @@ def build_datasets(
         "max_bong_shards": int(max_bong_shards),
         "max_chaos_shards": int(max_chaos_shards),
         "max_printed": int(max_printed),
+        "max_htrd_lines": int(max_htrd_lines),
         "n_rx": int(n_rx),
         "n_porcha": int(n_porcha),
         "n_doc": int(n_doc),
@@ -244,6 +338,26 @@ def build_datasets(
         )
     except Exception as e:
         print(f"[doc-v3] Reza2kn load warning: {e}", flush=True)
+
+    # 1b. Optional cropped real handwritten lines from shaoncsecu/BN-HTRd_Splitted (14,383 lines)
+    if max_htrd_lines > 0:
+        zip_lp: Path | None = None
+        try:
+            zip_lp = Path(hf_hub_download("shaoncsecu/BN-HTRd_Splitted", "BN-HTRd_Split.zip", repo_type="dataset", local_dir=str(raw_dir)))
+            added_lines = _load_bn_htrd_lines_from_zip(
+                zip_lp,
+                max_lines=max_htrd_lines,
+                held_texts=held_texts,
+                save_img_fn=_save_img,
+                pil_image_mod=Image,
+            )
+            train_items.extend(added_lines)
+            print(f"[doc-v3] BN-HTRd cropped lines added={len(added_lines)} (total={len(train_items)})", flush=True)
+        except Exception as le:
+            print(f"[doc-v3] BN-HTRd_Splitted warning: {le}", flush=True)
+        finally:
+            if zip_lp is not None:
+                zip_lp.unlink(missing_ok=True)
 
     # 2. Clean printed line OCR from rifathridoy/bengali-ocr-synthetic
     if max_printed > 0:
@@ -444,6 +558,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--max-bong-shards", type=int, default=2)
     p.add_argument("--max-chaos-shards", type=int, default=4)
     p.add_argument("--max-printed", type=int, default=600)
+    p.add_argument("--max-htrd-lines", type=int, default=0, help="Max cropped handwritten Bangla lines from shaoncsecu/BN-HTRd_Splitted.")
     p.add_argument("--n-rx", type=int, default=450)
     p.add_argument("--n-porcha", type=int, default=450)
     p.add_argument("--n-doc", type=int, default=200)
@@ -504,6 +619,7 @@ def main() -> int:
         max_bong_shards=args.max_bong_shards,
         max_chaos_shards=args.max_chaos_shards,
         max_printed=args.max_printed,
+        max_htrd_lines=args.max_htrd_lines,
         n_rx=args.n_rx,
         n_porcha=args.n_porcha,
         n_doc=args.n_doc,

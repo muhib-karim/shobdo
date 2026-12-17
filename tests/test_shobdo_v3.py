@@ -514,9 +514,12 @@ class TestShobdoV3CliAndServer(unittest.TestCase):
 class TestLaunchV3JobSafetyParser(unittest.TestCase):
     def test_launch_v3_job_safety_constants(self) -> None:
         mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py", "shobdo_test_launch_v3_job_const")
-        self.assertEqual(mod.MAX_TOTAL_SHOBDO_VMS, 7)
+        self.assertEqual(mod.MAX_TOTAL_SHOBDO_VMS, 8)
         self.assertEqual(mod.MIN_RESERVE_FLOOR_CU, 1000.0)
         self.assertGreaterEqual(mod.DEFAULT_POLL_INTERVAL_S, 60)
+        src = (REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py").read_text(encoding="utf-8")
+        self.assertIn("--keep-warm", src)
+        self.assertIn("/content/v3_out/eval_metrics.json", src)
 
     def test_parse_owned_sessions_filters_maps_and_deduplicates(self) -> None:
         mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py", "shobdo_test_launch_v3_job")
@@ -2454,6 +2457,334 @@ class TestAutoresearchV3Engine(unittest.TestCase):
         idx_save = main_src.find("_save_state(")
         self.assertGreaterEqual(idx_cf, 0)
         self.assertGreater(idx_save, idx_cf)
+
+
+class TestShobdoV35BreakthroughSuite(unittest.TestCase):
+    def test_canonicalize_bangla_unicode_and_decode_wav_bytes(self) -> None:
+        from shobdo_v3.postprocess import canonicalize_bangla_unicode
+
+        self.assertEqual(canonicalize_bangla_unicode("ম\u09be\u09c7দী"), "মোদী")
+        self.assertEqual(canonicalize_bangla_unicode("ম\u09c7\u09beদী"), "মোদী")
+        self.assertEqual(canonicalize_bangla_unicode("ব\u09c7\u09d7"), "বৌ")
+        self.assertEqual(canonicalize_bangla_unicode("ড\u09bcয\u09bc"), "ড়য়")
+        self.assertEqual(canonicalize_bangla_unicode("র\u200d\u09cdযাব\u200b\ufeff"), "র\u200d\u09cdযাব")
+
+        asr_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py", "shobdo_test_asr_decode35")
+
+        class _Arr:
+            ndim = 1
+
+            def __init__(self, data):
+                self._d = [float(x) for x in data]
+
+            def __len__(self):
+                return len(self._d)
+
+            def __getitem__(self, slc):
+                return _Arr(self._d[slc])
+
+            def __pow__(self, p):
+                return _Arr([x ** p for x in self._d])
+
+            def __truediv__(self, v):
+                return _Arr([x / float(v) for x in self._d])
+
+            def __mul__(self, v):
+                return _Arr([x * float(v) for x in self._d])
+
+            def astype(self, _dt):
+                return self
+
+        fake_np = types.ModuleType("numpy")
+        fake_np.float32 = "float32"
+        fake_np.asarray = lambda x, dtype=None: x if isinstance(x, _Arr) else _Arr(x)
+        fake_np.sqrt = lambda x: float(x) ** 0.5
+        fake_np.mean = lambda a: sum(a._d) / max(1, len(a._d))
+        fake_np.max = lambda a: max(a._d)
+        fake_np.abs = lambda a: _Arr([abs(x) for x in a._d])
+
+        fake_sf = types.ModuleType("soundfile")
+        fake_sf.read = lambda *_a, **_kw: (_Arr([0.1] * (35 * 16000)), 16000)
+        fake_lr = types.ModuleType("librosa")
+        fake_lr.load = lambda *_a, **_kw: (_Arr([0.1] * 16000), 16000)
+        fake_lr.resample = lambda a, **_kw: a
+
+        with mock.patch.dict(sys.modules, {"numpy": fake_np, "soundfile": fake_sf, "librosa": fake_lr}):
+            dropped, dur_drop = asr_mod._decode_wav_bytes(b"wav", target_sr=16000, max_sec=29.5, drop_over_max=True)
+            self.assertIsNone(dropped)
+            self.assertEqual(dur_drop, 0.0)
+
+            kept, dur_kept = asr_mod._decode_wav_bytes(b"wav", target_sr=16000, max_sec=30.0, drop_over_max=False)
+            self.assertIsNotNone(kept)
+            self.assertEqual(len(kept), 30 * 16000)
+            self.assertAlmostEqual(dur_kept, 30.0, places=3)
+
+    def test_shobdo_v3_ensemble_rover_and_lm_rerank(self) -> None:
+        from shobdo_v3.ensemble import rerank_nbest_with_lm, rover_vote
+
+        voted = rover_vote(
+            ["আমি বাংলায় গান গাই", "আমি বাংলার গান গাই", "আমি ম\u09be\u09c7দী বাংলায় গান গাই"[0:4] + "বাংলায় গান গাই"],
+            [1.4, 1.0, 1.2],
+        )
+        self.assertEqual(voted, "আমি বাংলায় গান গাই")
+        self.assertEqual(rover_vote(["ম\u09be\u09c7দী দেশে", "মোদী দেশে"], [1.0, 1.2]), "মোদী দেশে")
+
+        class _MockKenLM:
+            def score(self, text: str) -> float:
+                return 0.0 if "বাংলাদেশ" in text else -25.0
+
+        best = rerank_nbest_with_lm(
+            [("বাংলা দিশ সুন্দর", -1.0), ("বাংলাদেশ সুন্দর", -1.5)],
+            _MockKenLM(),
+            lm_weight=0.4,
+        )
+        self.assertEqual(best, "বাংলাদেশ সুন্দর")
+
+    def test_research_graph_dag_pareto_prune_mutate_and_svg(self) -> None:
+        import xml.etree.ElementTree as ET
+
+        rg = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_research_graph")
+        ar = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_for_rg")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            tsv_p = tmp / "v3_results.tsv"
+            graph_p = tmp / "v3_graph.json"
+            svg_p = tmp / "v3_graph.svg"
+            tsv_p.write_text(
+                ar.TSV_HEADER + "\n"
+                + "\t".join(["V3-MOB-002", "asr_mobile", "muhib-karim/shobdo-v3-asr-mobile", "root", "abc", "T4", "step_1250", "mobile_composite_wer_pct", "24.61", "fleurs=26.87", "KEEP", "Mobile winner"]) + "\n"
+                + "\t".join(["V3-ASR-003", "asr_dialects", "muhib-karim/shobdo-v3-asr", "challengers/asr_v4_dialect", "abc", "L4", "step_450", "asr_composite_wer_pct", "36.65", "fleurs=27.51", "KEEP", "Dialect winner"]) + "\n",
+                encoding="utf-8",
+            )
+            g = rg.load_or_init_graph(graph_path=graph_p, tsv_path=tsv_p)
+            self.assertIn("V3-MOB-002", g["nodes"])
+
+            # Initially corpus + kenlm should come first
+            props0 = rg.propose_next_experiments(g, active_ids=set(), pending_ids=set(), corpus_ready=False, kenlm_ready=False)
+            self.assertEqual([p["exp_id"] for p in props0[:2]], ["V3-CORPUS-PACK", "V3-KENLM-5G"])
+
+            # Register & record a strong W2V-BERT winner + Whisper winner -> frontier, mutation, soup/pseudo/ensemble
+            w_spec = {
+                "exp_id": "V3-W2VBERT-01",
+                "track": "asr_w2vbert",
+                "hf_repo": "muhib-karim/shobdo-v3-asr-ctc",
+                "hf_subdir": "",
+                "script": "scripts/v3/train_w2vbert_ctc_v3.py",
+                "args": ["--max-steps", "5000", "--lr", "8.0e-5"],
+            }
+            f_spec = {
+                "exp_id": "V3-ASR-FULL-02",
+                "track": "asr_full",
+                "hf_repo": "muhib-karim/shobdo-v3-asr",
+                "hf_subdir": "challengers/asr_v5_turbo_full",
+                "script": "scripts/v3/train_asr_v3.py",
+                "args": ["--max-steps", "4500", "--lr", "2.0e-5"],
+            }
+            rg.register_node(g, w_spec, status="running")
+            rg.register_node(g, f_spec, status="running")
+            rg.record_outcome(
+                g, "V3-W2VBERT-01",
+                {"status": "KEEP", "primary_metric": "asr_composite_wer_pct", "score": 16.5, "step_or_epoch": "step_2000"},
+                {"history": [{"step": 2000, "metrics": {"fleurs_bn_test": {"wer_pct": 14.0}, "subakko_bd_test": {"wer_pct": 12.0}, "ben10_dialect_test": {"wer_pct": 45.0}}}]},
+                gpu="L4", elapsed_s=320.0,
+            )
+            rg.record_outcome(
+                g, "V3-ASR-FULL-02",
+                {"status": "KEEP", "primary_metric": "asr_composite_wer_pct", "score": 18.2, "step_or_epoch": "step_2500"},
+                {"history": [{"step": 2500, "metrics": {"fleurs_bn_test": {"wer_pct": 15.0}, "ben10_dialect_test": {"wer_pct": 48.0}}}]},
+                gpu="L4", elapsed_s=410.0,
+            )
+            self.assertIn("V3-W2VBERT-01", g["pareto_frontier"])
+            self.assertIn("V3-MOB-002", g["pareto_frontier"])
+
+            # Prune stalled branch after 2 consecutive DISCARDs
+            stalled_spec = {
+                "exp_id": "V3-STALL-1",
+                "track": "asr_medium",
+                "hf_repo": "muhib-karim/shobdo-v3-asr",
+                "hf_subdir": "challengers/stalled_branch",
+                "script": "scripts/v3/train_asr_v3.py",
+            }
+            rg.register_node(g, stalled_spec, status="running")
+            rg.record_outcome(g, "V3-STALL-1", {"status": "DISCARD", "score": 41.0})
+            rg.record_outcome(g, "V3-STALL-1", {"status": "DISCARD", "score": 42.0})
+            pruned = rg.prune_stalled_branches(g, max_consecutive_discards=2)
+            self.assertIn("asr_medium::challengers/stalled_branch", pruned)
+
+            props1 = rg.propose_next_experiments(g, active_ids=set(), pending_ids=set(), corpus_ready=True, kenlm_ready=True)
+            prop_ids = {p["exp_id"] for p in props1}
+            self.assertIn("V3-ASR-FULL-02-M1", prop_ids)
+            self.assertIn("V3-SOUP-01", prop_ids)
+            self.assertIn("V3-PSEUDO-01", prop_ids)
+            self.assertIn("V3-ENS-EVAL-01", prop_ids)
+            self.assertIn("V3-SOTA-BENCH-01", prop_ids)
+            m1 = next(p for p in props1 if p["exp_id"] == "V3-ASR-FULL-02-M1")
+            self.assertIn("ben10=0.36", " ".join(m1["args"]))
+
+            rg.save_graph(g, graph_p)
+            rg.render_graph_svg(g, svg_p)
+            svg_txt = svg_p.read_text(encoding="utf-8")
+            self.assertNotIn("\u2014", svg_txt)
+            root_el = ET.fromstring(svg_txt)
+            self.assertTrue(root_el.tag.endswith("svg"))
+
+    def test_autoresearch_v35_pool_alloc_recovery_tiers_and_outcomes(self) -> None:
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_autoresearch_v35")
+        self.assertEqual(mod.MAX_CONCURRENT_VMS, 8)
+        self.assertEqual(mod.MAX_PER_ACCOUNT, 4)
+        self.assertEqual(mod.MIN_CU_RESERVE, 1000.0)
+
+        self.assertTrue(mod._is_alloc_failure(1, "Tier L4 failed: Allocation refused (precondition failed)", None))
+        self.assertFalse(mod._is_alloc_failure(1, "DETACHED_STARTED pid=42\nCUDA error", None))
+        self.assertFalse(mod._is_alloc_failure(0, "Allocation refused", None))
+
+        q: list[dict[str, object]] = []
+        backoff = {"muhib": 0.0, "karim": 0.0}
+        dead_tiers = {"muhib": 0.0, "karim": 0.0}
+        spec_t = {"exp_id": "V3-W2VBERT-01", "preferred_account": "muhib", "tiers": "H100,A100,G4,L4,T4-HM,T4"}
+        ok_req = mod._handle_alloc_failure(
+            spec_t, "muhib", q, backoff, dead_tiers, "Tier H100 unavailable HTTP 503", 100.0
+        )
+        self.assertTrue(ok_req)
+        self.assertEqual(q[0]["preferred_account"], "karim")
+        self.assertEqual(q[0]["_alloc_retries"], 1)
+        self.assertGreater(backoff["muhib"], 100.0)
+        self.assertGreater(dead_tiers["muhib"], 100.0)
+        self.assertEqual(mod._effective_tiers(spec_t, "muhib", dead_tiers, 200.0), "L4,T4-HM,T4")
+        self.assertFalse(
+            mod._handle_alloc_failure({**spec_t, "_alloc_retries": 6}, "muhib", [], backoff, dead_tiers, "Allocation refused", 100.0)
+        )
+
+        # Selection: <= 1 non-ASR cap + warm session reuse when account is at MAX_PER_ACCOUNT
+        q_sel = [
+            {"exp_id": "DOC-2", "track": "doc_v3", "hf_repo": "r/doc", "hf_subdir": "c2", "preferred_account": "karim"},
+            {"exp_id": "ASR-2", "track": "asr_w2vbert", "hf_repo": "r/ctc", "hf_subdir": "", "preferred_account": "karim"},
+        ]
+        active = {
+            "DOC-1": {"spec": {"track": "doc_v3", "hf_repo": "r/doc", "hf_subdir": ""}},
+        }
+        warm = {"muhib": [{"session": "shobdo-v3-pack", "gpu": "L4", "freed_mono": 500.0}], "karim": []}
+        choice = mod._select_next_experiment(
+            q_sel,
+            active,
+            account_counts={"muhib": 4, "karim": 4},
+            backoff_until={"muhib": 0.0, "karim": 0.0},
+            now_mono=520.0,
+            warm_sessions=warm,
+        )
+        self.assertEqual(choice, (1, "muhib"))
+
+        # Cleanup stops expired warm sessions (> 180s)
+        with mock.patch.object(mod, "_stop_session_safe") as m_stop:
+            stopped = mod._cleanup_warm_sessions(
+                {"muhib": [{"session": "shobdo-s1", "freed_mono": 10.0}, {"session": "shobdo-s2", "freed_mono": 290.0}]},
+                now_mono=300.0,
+                max_idle_s=180.0,
+            )
+            self.assertEqual(stopped, [("muhib", "shobdo-s1")])
+            m_stop.assert_called_once_with("muhib", "shobdo-s1")
+
+        # _fetch_hf_json local fallback when HF hub download raises
+        with tempfile.TemporaryDirectory() as tmpdir:
+            lp = Path(tmpdir) / "eval_metrics.json"
+            lp.write_text(json.dumps({"total_utts": 1234}), encoding="utf-8")
+            fake_hf = types.ModuleType("huggingface_hub")
+            fake_hf.hf_hub_download = mock.MagicMock(side_effect=RuntimeError("offline"))
+            with mock.patch.dict(sys.modules, {"huggingface_hub": fake_hf}), mock.patch.object(mod, "_hf_token", return_value="hf_tok"):
+                got = mod._fetch_hf_json("muhib-karim/shobdo-v3-asr-corpus", "corpus_manifest.json", lp, repo_type="dataset")
+                self.assertEqual(got, {"total_utts": 1234})
+
+        # Outcomes for v3.5 infra and multi-arch tracks
+        self.assertEqual(
+            mod.evaluate_experiment_outcome({"track": "asr_corpus", "hf_repo": "r"}, {"total_utts": 210000, "total_hours": 710.5, "shard_count": 42}, None, None, rc=0)["status"],
+            "KEEP",
+        )
+        self.assertEqual(
+            mod.evaluate_experiment_outcome({"track": "asr_kenlm", "hf_repo": "r"}, {"perplexity": 84.2, "lines_used": 2000000, "order": 5}, None, None, rc=0)["status"],
+            "KEEP",
+        )
+        self.assertEqual(
+            mod.evaluate_experiment_outcome({"track": "asr_pseudo", "hf_repo": "r"}, {"kept_clips": 15000, "seen_clips": 25000, "agreement_rate_pct": 60.0}, None, None, rc=0)["status"],
+            "KEEP",
+        )
+        self.assertEqual(
+            mod.evaluate_experiment_outcome({"track": "asr_sota_bench", "hf_repo": "r"}, {"asr": {"BanglaASR": {"status": "ok"}, "tugstugi": {"status": "error"}}}, None, None, rc=0)["primary_val"],
+            "1",
+        )
+        qwen_out = mod.evaluate_experiment_outcome(
+            {"track": "asr_qwen3", "hf_repo": "muhib-karim/shobdo-v3-asr-qwen", "hf_subdir": "challengers/qwen3_06b"},
+            {"history": [{"step": 500, "metrics": {"fleurs_bn_test": {"wer_pct": 14.0}, "subakko_bd_test": {"wer_pct": 16.0}}}]},
+            {"history": [{"step": 500, "metrics": {"fleurs_bn_test": {"wer_pct": 10.0}, "subakko_bd_test": {"wer_pct": 10.0}}}]},
+            18.0,
+            rc=0,
+        )
+        self.assertEqual(qwen_out["status"], "KEEP")
+        self.assertFalse(qwen_out["promote"])
+
+        for extra_tr in ("asr_w2vbert", "asr_soup", "asr_ensemble"):
+            res = mod.evaluate_experiment_outcome(
+                {"track": extra_tr, "hf_repo": "r", "hf_subdir": ""},
+                {"history": [{"step": 200, "metrics": {"fleurs_bn_test": {"wer_pct": 15.0}, "subakko_bd_test": {"wer_pct": 15.0}}}]},
+                None,
+                20.0,
+                rc=0,
+            )
+            self.assertEqual(res["status"], "KEEP")
+
+    def test_load_bn_htrd_lines_from_zip(self) -> None:
+        import zipfile
+
+        doc_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_doc_v3.py", "shobdo_test_doc_htrd_zip")
+
+        class _FakeIm:
+            def convert(self, _mode: str):
+                return self
+
+        fake_pil = types.SimpleNamespace(open=lambda _bio: _FakeIm())
+        with tempfile.TemporaryDirectory() as tmpdir:
+            zp = Path(tmpdir) / "BN-HTRd_Split.zip"
+            with zipfile.ZipFile(zp, "w") as zf:
+                zf.writestr("train/labels.csv", "file_name,text\nline_001.png,বাংলাদেশ সুন্দর দেশ\nline_002.png,ফাঁস হওয়া বাক্য\n")
+                zf.writestr("train/line_001.png", b"PNG")
+                zf.writestr("train/line_002.png", b"PNG")
+                zf.writestr("train/line_003.png", b"PNG")
+                zf.writestr("train/line_003.txt", "আমার বাংলা হাতের লেখা")
+            counter = [0]
+
+            def _save(_im):
+                counter[0] += 1
+                return f"/tmp/fake_{counter[0]}.jpg"
+
+            rows = doc_mod._load_bn_htrd_lines_from_zip(
+                zp,
+                max_lines=10,
+                held_texts={"ফাঁস হওয়া বাক্য"},
+                save_img_fn=_save,
+                pil_image_mod=fake_pil,
+            )
+            self.assertEqual(len(rows), 2)
+            self.assertEqual({r["target"] for r in rows}, {"বাংলাদেশ সুন্দর দেশ", "আমার বাংলা হাতের লেখা"})
+            self.assertTrue(all(r["task"] == "htrd_real" for r in rows))
+
+    def test_v35_new_scripts_cli_dry_run(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cmds = [
+                (["scripts/v3/pack_asr_corpus_v3.py", "--dry-run", "--out-dir", f"{tmpdir}/pack"], "total_utts"),
+                (["scripts/v3/build_bangla_kenlm_v3.py", "--dry-run", "--out-dir", f"{tmpdir}/kenlm"], "perplexity"),
+                (["scripts/v3/train_w2vbert_ctc_v3.py", "--dry-run", "--out-dir", f"{tmpdir}/w2v"], "best_composite_wer_pct"),
+                (["scripts/v3/train_qwen3_asr_v3.py", "--dry-run", "--out-dir", f"{tmpdir}/qwen"], "best_composite_wer_pct"),
+                (["scripts/v3/model_soup_v3.py", "--mode", "soup", "--dry-run", "--out-dir", f"{tmpdir}/soup"], "candidates"),
+                (["scripts/v3/model_soup_v3.py", "--mode", "pseudo", "--dry-run", "--out-dir", f"{tmpdir}/pseudo"], "mode"),
+                (["scripts/v3/model_soup_v3.py", "--mode", "ensemble-eval", "--dry-run", "--out-dir", f"{tmpdir}/ens"], "mode"),
+            ]
+            for argv, expected_key in cmds:
+                res = subprocess.run([sys.executable, *argv], cwd=REPO_ROOT, capture_output=True, text=True)
+                self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+                out_json = Path(argv[-1]) / "eval_metrics.json"
+                self.assertTrue(out_json.is_file(), str(out_json))
+                payload = strict_json_loads(out_json.read_text(encoding="utf-8"))
+                self.assertTrue(payload["dry_run"])
+                self.assertIn(expected_key, payload)
 
 
 if __name__ == "__main__":

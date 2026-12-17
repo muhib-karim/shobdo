@@ -1,0 +1,484 @@
+#!/usr/bin/env python3
+"""Shobdo-Qwen3-ASR-v3: Apache-2.0 Qwen3-ASR (0.6B/1.7B) native Bengali BPE fine-tuning."""
+
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import random
+import shutil
+import subprocess
+import sys
+import time
+from typing import Any
+
+
+def _hf_write_token() -> str | None:
+    for fp in (os.environ.get("SHOBDO_HF_TOKEN_FILE", ""), str(Path.home() / ".cache" / "huggingface" / "token")):
+        if fp and Path(fp).is_file():
+            tok = Path(fp).read_text(encoding="utf-8").strip()
+            if tok:
+                return tok
+    return os.environ.get("HF_TOKEN") or None
+
+
+def _ensure_deps() -> None:
+    pkgs = ["qwen-asr", "transformers>=4.57,<5", "peft", "accelerate", "soundfile", "librosa", "jiwer", "pyarrow", "huggingface_hub", "scipy"]
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", *pkgs], check=False)
+
+
+def discover_lora_targets(model) -> list[str]:
+    """Dynamically inspect linear module leaf names so LoRA matches Qwen3-ASR internals cleanly."""
+    preferred = {"q_proj", "k_proj", "v_proj", "o_proj", "out_proj", "gate_proj", "up_proj", "down_proj", "fc1", "fc2"}
+    found: set[str] = set()
+    for name, mod in model.named_modules():
+        leaf = name.split(".")[-1]
+        if leaf in preferred and hasattr(mod, "weight"):
+            found.add(leaf)
+    return sorted(found) if found else ["q_proj", "k_proj", "v_proj", "o_proj"]
+
+
+def mask_prompt_labels(input_ids, prompt_len: int, pad_id: int | None = None):
+    """Mask prompt tokens and optional pad tokens with -100 so loss applies to transcription only."""
+    labels = list(input_ids)
+    limit = min(len(labels), max(0, int(prompt_len)))
+    for i in range(limit):
+        labels[i] = -100
+    if pad_id is not None:
+        for i in range(limit, len(labels)):
+            if labels[i] == pad_id:
+                labels[i] = -100
+    return labels
+
+
+def _load_qwen3_asr(model_id: str, dtype, hf_tok: str | None):
+    """Load Qwen3-ASR underlying PyTorch model + processor across qwen-asr or transformers backends."""
+    try:
+        from qwen_asr import Qwen3ASRModel
+
+        wrapper = Qwen3ASRModel.from_pretrained(model_id, dtype=dtype, device_map=None)
+        model = getattr(wrapper, "model", wrapper)
+        processor = getattr(wrapper, "processor", None)
+        if processor is None:
+            from transformers import AutoProcessor
+
+            processor = AutoProcessor.from_pretrained(model_id, token=hf_tok, trust_remote_code=True)
+        return model, processor, wrapper
+    except Exception as exc1:
+        try:
+            from transformers import AutoModelForCausalLM, AutoProcessor
+
+            processor = AutoProcessor.from_pretrained(model_id, token=hf_tok, trust_remote_code=True)
+            model = AutoModelForCausalLM.from_pretrained(model_id, torch_dtype=dtype, token=hf_tok, trust_remote_code=True)
+            return model, processor, None
+        except Exception as exc2:
+            raise RuntimeError(f"Failed loading {model_id}: qwen_asr={exc1}; transformers={exc2}") from exc2
+
+
+def _format_prompt_and_target(processor, wav, target_text: str | None = None) -> tuple[dict[str, Any], int]:
+    """Encode audio + prompt (and optional Bengali target) via processor safely."""
+    import torch
+
+    msgs = [
+        {"role": "system", "content": ""},
+        {"role": "user", "content": [{"type": "audio", "audio": wav}, {"type": "text", "text": "Transcribe the Bengali speech accurately."}]},
+    ]
+    if hasattr(processor, "apply_chat_template"):
+        prompt_str = processor.apply_chat_template(msgs, add_generation_prompt=True, tokenize=False)
+    else:
+        prompt_str = "<|audio_pad|>language Bengali<asr_text>"
+
+    prompt_inputs = processor(text=[prompt_str], audio=[wav], sampling_rate=16000, return_tensors="pt", padding=True)
+    prompt_len = int(prompt_inputs["input_ids"].shape[1])
+    if target_text is None:
+        return dict(prompt_inputs), prompt_len
+
+    eos = getattr(getattr(processor, "tokenizer", None), "eos_token", "") or ""
+    full_str = f"{prompt_str}{target_text}{eos}"
+    full_inputs = processor(text=[full_str], audio=[wav], sampling_rate=16000, return_tensors="pt", padding=True)
+    ids = full_inputs["input_ids"][0].tolist()
+    pad_id = getattr(getattr(processor, "tokenizer", None), "pad_token_id", None)
+    lbl = mask_prompt_labels(ids, prompt_len=prompt_len, pad_id=pad_id)
+    out = dict(full_inputs)
+    out["labels"] = torch.tensor([lbl], dtype=torch.long)
+    return out, prompt_len
+
+
+def evaluate_qwen3(model, processor, wrapper, eval_sets: dict[str, list[dict[str, Any]]], *, device: str, dtype) -> dict[str, dict[str, Any]]:
+    import contextlib
+    import jiwer
+    import torch
+
+    from scripts.v3.train_asr_v3 import _load_pcm16, canonicalize_bangla_target, normalize_eval_text
+
+    model.eval()
+    amp_mod = getattr(torch, "amp", None)
+    autocast_fn = amp_mod.autocast if (amp_mod is not None and hasattr(amp_mod, "autocast")) else None
+    results: dict[str, dict[str, Any]] = {}
+
+    for name, items in eval_sets.items():
+        refs, hyps = [], []
+        for it in items:
+            wav = _load_pcm16(Path(it["path"]))
+            hyp_txt = ""
+            try:
+                if wrapper is not None and hasattr(wrapper, "transcribe") and not hasattr(model, "peft_config"):
+                    res = wrapper.transcribe(audio=(wav, 16000), language="Bengali")
+                    hyp_txt = str(getattr(res[0], "text", res[0]) if res else "")
+                else:
+                    pinp, plen = _format_prompt_and_target(processor, wav, target_text=None)
+                    pinp_dev = {k: (v.to(device=device, dtype=dtype) if hasattr(v, "dtype") and v.is_floating_point() else v.to(device=device)) for k, v in pinp.items() if hasattr(v, "to")}
+                    ac_ctx = autocast_fn("cuda", dtype=dtype, enabled=(device == "cuda")) if autocast_fn is not None else contextlib.nullcontext()
+                    with torch.inference_mode(), ac_ctx:
+                        gen = model.generate(**pinp_dev, max_new_tokens=300, do_sample=False)
+                    gen_suffix = gen[:, plen:] if gen.shape[1] > plen else gen
+                    tok = getattr(processor, "tokenizer", processor)
+                    hyp_txt = tok.batch_decode(gen_suffix, skip_special_tokens=True)[0]
+                    if "<asr_text>" in hyp_txt:
+                        hyp_txt = hyp_txt.split("<asr_text>", 1)[-1]
+            except Exception as e:
+                print(f"[qwen3-asr] Eval item warning: {e}", flush=True)
+            refs.append(it["norm"])
+            hyps.append(normalize_eval_text(hyp_txt) or "<empty>")
+
+        if not refs:
+            results[name] = {"wer_pct": 100.0, "cer_pct": 100.0, "canonical_wer_pct": 100.0, "n": 0}
+            continue
+        wer = float(jiwer.wer(refs, hyps)) * 100.0
+        cer = float(jiwer.cer(refs, hyps)) * 100.0
+        can_refs = [normalize_eval_text(canonicalize_bangla_target(r)) or r for r in refs]
+        can_hyps = [normalize_eval_text(canonicalize_bangla_target(h)) or "<empty>" for h in hyps]
+        can_wer = float(jiwer.wer(can_refs, can_hyps)) * 100.0
+        results[name] = {"wer_pct": round(wer, 2), "cer_pct": round(cer, 2), "canonical_wer_pct": round(can_wer, 2), "n": len(refs)}
+    model.train()
+    return results
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--hf-repo", default="muhib-karim/shobdo-v3-asr-qwen")
+    p.add_argument("--base-model", default="Qwen/Qwen3-ASR-0.6B")
+    p.add_argument("--corpus-repo", default="muhib-karim/shobdo-v3-asr-corpus")
+    p.add_argument("--hf-subdir", default="")
+    p.add_argument("--lora-r", type=int, default=32)
+    p.add_argument("--full-finetune", action="store_true")
+    p.add_argument("--max-steps", type=int, default=2500)
+    p.add_argument("--max-minutes", type=float, default=180.0)
+    p.add_argument("--eval-every", type=int, default=250)
+    p.add_argument("--lr", type=float, default=1.0e-4)
+    p.add_argument("--ema-decay", type=float, default=0.999)
+    p.add_argument("--noise-prob", type=float, default=0.25)
+    p.add_argument("--speed-perturb-prob", type=float, default=0.20)
+    p.add_argument("--max-subak-shards", type=int, default=47)
+    p.add_argument("--max-indictts", type=int, default=10000)
+    p.add_argument("--max-ben10", type=int, default=10000)
+    p.add_argument("--max-cv", type=int, default=25000)
+    p.add_argument("--max-telecom", type=int, default=12000)
+    p.add_argument("--max-banglish", type=int, default=5500)
+    p.add_argument("--max-shrutilipi", type=int, default=60000)
+    p.add_argument("--cv-repo", default="fsicoli/common_voice_22_0")
+    p.add_argument("--eval-n", type=int, default=100)
+    p.add_argument("--include-fleurs-train", action="store_true")
+    p.add_argument("--source-balanced", action="store_true")
+    p.add_argument("--fresh", action="store_true")
+    p.add_argument("--no-hf-upload", action="store_true")
+    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--out-dir", type=Path, default=Path("/content/v3_out"))
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    if args.dry_run:
+        summary = {
+            "track": "asr_qwen3",
+            "dry_run": True,
+            "base_model": args.base_model,
+            "hf_repo": args.hf_repo,
+            "lora_r": 0 if args.full_finetune else args.lora_r,
+            "step": 0,
+            "best_fleurs_wer_pct": 100.0,
+            "best_composite_wer_pct": 100.0,
+            "history": [],
+            "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+        (out_dir / "eval_metrics.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+        print(f"[qwen3-asr] Dry-run OK -> {out_dir / 'eval_metrics.json'}", flush=True)
+        return 0
+
+    _ensure_deps()
+    import torch
+    from huggingface_hub import HfApi, snapshot_download
+    from peft import LoraConfig, PeftModel, TaskType, get_peft_model
+    from transformers import get_cosine_schedule_with_warmup
+
+    from scripts.v3.train_asr_v3 import (
+        _apply_mild_mic_aug,
+        _apply_speed_perturb,
+        _apply_telephony_noise,
+        _asr_weighted_wer,
+        _load_pcm16,
+        build_datasets,
+    )
+
+    t_start = time.monotonic()
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    use_bf16 = bool(device == "cuda" and torch.cuda.get_device_capability(0)[0] >= 8)
+    dtype = torch.bfloat16 if use_bf16 else (torch.float16 if device == "cuda" else torch.float32)
+    vram_gb = (torch.cuda.get_device_properties(0).total_memory / 1e9) if device == "cuda" else 0.0
+    grad_accum = 16 if vram_gb < 22 else 8
+
+    cache_dir = Path("/content/v3_asr_cache")
+    ckpt_dir = out_dir / "checkpoint"
+    ckpt_dir.mkdir(parents=True, exist_ok=True)
+    manifest = build_datasets(
+        cache_dir,
+        max_subak_shards=args.max_subak_shards,
+        max_indictts=args.max_indictts,
+        max_ben10=args.max_ben10,
+        max_cv=args.max_cv,
+        max_telecom=args.max_telecom,
+        max_banglish=args.max_banglish,
+        max_shrutilipi=args.max_shrutilipi,
+        cv_repo=args.cv_repo,
+        corpus_repo=args.corpus_repo,
+        eval_n=args.eval_n,
+        include_fleurs_train=args.include_fleurs_train,
+    )
+    train_items = list(manifest["train"])
+    eval_sets = manifest["eval"]
+    if not train_items:
+        raise RuntimeError("No training utterances loaded!")
+
+    hf_tok = _hf_write_token()
+    api = HfApi(token=hf_tok)
+    api.create_repo(args.hf_repo, repo_type="model", private=False, exist_ok=True)
+    subdir = args.hf_subdir.strip("/")
+    prefix = f"{subdir}/" if subdir else ""
+
+    base_model, processor, wrapper = _load_qwen3_asr(args.base_model, dtype, hf_tok)
+    resumed_step = 0
+    history: list[dict[str, Any]] = []
+    best_wer = 100.0
+    best_comp_wer = 100.0
+    weights_uploaded = False
+    model = None
+
+    if not args.fresh:
+        try:
+            rfiles = set(api.list_repo_files(args.hf_repo))
+            if f"{prefix}adapter_config.json" in rfiles and not args.full_finetune:
+                resume_root = ckpt_dir / "resume"
+                shutil.rmtree(resume_root, ignore_errors=True)
+                allow_pat = [f"{prefix}*"] if subdir else [f for f in rfiles if "/" not in f and not f.endswith(".md")]
+                snap = snapshot_download(args.hf_repo, local_dir=str(resume_root), allow_patterns=allow_pat, token=hf_tok)
+                snap_dir = (Path(snap) / subdir) if subdir else Path(snap)
+                model = PeftModel.from_pretrained(base_model, str(snap_dir), is_trainable=True)
+                if (snap_dir / "eval_metrics.json").is_file():
+                    prev = json.loads((snap_dir / "eval_metrics.json").read_text(encoding="utf-8"))
+                    history = list(prev.get("history") or [])
+                    resumed_step = int(prev.get("step", 0))
+                    if prev.get("best_fleurs_wer_pct") is not None:
+                        best_wer = float(prev["best_fleurs_wer_pct"])
+                    if prev.get("best_composite_wer_pct") is not None:
+                        best_comp_wer = float(prev["best_composite_wer_pct"])
+                weights_uploaded = True
+        except Exception as e:
+            print(f"[qwen3-asr] Resume skipped ({e})", flush=True)
+
+    if model is None:
+        if args.full_finetune:
+            model = base_model
+            for p_ in model.parameters():
+                p_.requires_grad = True
+        else:
+            targets = discover_lora_targets(base_model)
+            lcfg = LoraConfig(
+                r=args.lora_r,
+                lora_alpha=args.lora_r * 2,
+                target_modules=targets,
+                lora_dropout=0.05,
+                bias="none",
+                task_type=TaskType.CAUSAL_LM,
+            )
+            model = get_peft_model(base_model, lcfg)
+            print(f"[qwen3-asr] Applied LoRA r={args.lora_r} targets={targets}", flush=True)
+
+    model.to(device)
+    for p_ in model.parameters():
+        if p_.requires_grad and p_.dtype != torch.float32:
+            p_.data = p_.data.float()
+    if hasattr(model, "enable_input_require_grads"):
+        model.enable_input_require_grads()
+    if hasattr(model, "gradient_checkpointing_enable"):
+        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+
+    def _upload_state(step: int, metrics_history: list[dict[str, Any]], best_fleurs: float, best_comp: float, *, upload_weights: bool = True) -> None:
+        payload = {
+            "track": "asr_qwen3",
+            "base_model": args.base_model,
+            "hf_subdir": subdir,
+            "step": step,
+            "best_fleurs_wer_pct": best_fleurs,
+            "best_composite_wer_pct": best_comp,
+            "latest": metrics_history[-1] if metrics_history else {},
+            "history": metrics_history,
+        }
+        m_json = json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False)
+        m_fp = out_dir / "eval_metrics.json"
+        m_fp.write_text(m_json, encoding="utf-8")
+        if args.no_hf_upload:
+            return
+        if not upload_weights:
+            api.upload_file(path_or_fileobj=str(m_fp), path_in_repo=f"{prefix}eval_metrics.json", repo_id=args.hf_repo, commit_message=f"qwen3-asr step {step} metrics")
+            return
+        save_dir = ckpt_dir / "latest"
+        save_dir.mkdir(parents=True, exist_ok=True)
+        model.save_pretrained(save_dir)
+        processor.save_pretrained(save_dir)
+        (save_dir / "eval_metrics.json").write_text(m_json, encoding="utf-8")
+        kw: dict[str, Any] = {"folder_path": str(save_dir), "repo_id": args.hf_repo, "commit_message": f"qwen3-asr step {step}"}
+        if subdir:
+            kw["path_in_repo"] = subdir
+        api.upload_folder(**kw)
+        print(f"[qwen3-asr] Pushed checkpoint + metrics to {args.hf_repo}/{subdir or 'root'} at step={step}", flush=True)
+
+    if resumed_step == 0 and not history:
+        ev0 = evaluate_qwen3(model, processor, wrapper, eval_sets, device=device, dtype=dtype)
+        print(f"[qwen3-asr] STEP 0 BASELINE: {json.dumps(ev0, allow_nan=False)}", flush=True)
+        history.append({"step": 0, "elapsed_s": round(time.monotonic() - t_start, 1), "metrics": ev0})
+        best_wer = min(best_wer, ev0["fleurs_bn_test"]["wer_pct"])
+        best_comp_wer = min(best_comp_wer, _asr_weighted_wer(ev0))
+        _upload_state(0, history, best_wer, best_comp_wer, upload_weights=False)
+
+    remaining_steps = max(1, args.max_steps - resumed_step)
+    warmup_steps = min(80, max(10, remaining_steps // 10))
+    trainable = [p for p in model.parameters() if p.requires_grad]
+    optimizer = torch.optim.AdamW(trainable, lr=args.lr, weight_decay=0.01)
+    sched = get_cosine_schedule_with_warmup(optimizer, num_warmup_steps=warmup_steps, num_training_steps=remaining_steps)
+    scaler = torch.amp.GradScaler("cuda", enabled=(device == "cuda" and dtype == torch.float16))
+
+    ema_decay = float(args.ema_decay)
+    ema_shadow = {n: p.detach().float().cpu().clone() for n, p in model.named_parameters() if p.requires_grad} if (0.0 < ema_decay < 1.0) else None
+
+    source_buckets: dict[str, list[int]] = {}
+    for i_s, it_s in enumerate(train_items):
+        source_buckets.setdefault(str(it_s.get("source") or "subakko"), []).append(i_s)
+    src_w_map = {"subakko": 0.25, "shrutilipi": 0.22, "ben10": 0.18, "common_voice": 0.13, "telecom": 0.10, "banglish": 0.06, "indictts": 0.03, "fleurs_train": 0.03}
+    active_srcs = [s for s, idxs in source_buckets.items() if idxs]
+    active_weights = [src_w_map.get(s, 0.05) for s in active_srcs]
+
+    model.train()
+    step = resumed_step
+    running_loss = 0.0
+    loss_steps = 0
+    optimizer.zero_grad(set_to_none=True)
+
+    while step < args.max_steps and ((time.monotonic() - t_start) / 60.0) < args.max_minutes:
+        step += 1
+        rng = random.Random(20261217 + step)
+        micro_ok = 0
+        for _ in range(grad_accum):
+            if args.source_balanced and active_srcs:
+                s_pick = rng.choices(active_srcs, weights=active_weights, k=1)[0]
+                idx = source_buckets[s_pick][rng.randrange(len(source_buckets[s_pick]))]
+            else:
+                idx = rng.randrange(len(train_items))
+            it = train_items[idx]
+            w = _load_pcm16(Path(it["path"]))
+            if args.speed_perturb_prob > 0 and rng.random() < args.speed_perturb_prob:
+                w = _apply_speed_perturb(w, rng)
+            r_aug = rng.random()
+            if r_aug < args.noise_prob:
+                w = _apply_telephony_noise(w, rng, snr_db=rng.uniform(3.0, 18.0))
+            elif r_aug < min(1.0, args.noise_prob + 0.15):
+                w = _apply_mild_mic_aug(w, rng)
+            batch_inp, _ = _format_prompt_and_target(processor, w, target_text=it["text"])
+            batch_dev = {k: (v.to(device=device, dtype=dtype) if hasattr(v, "dtype") and v.is_floating_point() else v.to(device=device)) for k, v in batch_inp.items() if hasattr(v, "to")}
+            with torch.amp.autocast("cuda", dtype=dtype, enabled=(device == "cuda")):
+                out = model(**batch_dev)
+                loss = out.loss / grad_accum
+            if not torch.isfinite(loss):
+                continue
+            micro_ok += 1
+            if scaler.is_enabled():
+                scaler.scale(loss).backward()
+            else:
+                loss.backward()
+            running_loss += float(loss.item())
+
+        if micro_ok == 0:
+            optimizer.zero_grad(set_to_none=True)
+            continue
+        loss_steps += 1
+        if scaler.is_enabled():
+            scaler.unscale_(optimizer)
+            torch.nn.utils.clip_grad_norm_(trainable, 1.0)
+            scaler.step(optimizer)
+            scaler.update()
+        else:
+            torch.nn.utils.clip_grad_norm_(trainable, 1.0)
+            optimizer.step()
+        sched.step()
+        optimizer.zero_grad(set_to_none=True)
+        if ema_shadow is not None:
+            with torch.no_grad():
+                for nm, p_ in model.named_parameters():
+                    if nm in ema_shadow:
+                        ema_shadow[nm].mul_(ema_decay).add_(p_.detach().float().cpu(), alpha=1.0 - ema_decay)
+
+        if step % 25 == 0:
+            avg_l = running_loss / float(max(1, loss_steps))
+            running_loss = 0.0
+            loss_steps = 0
+            print(f"[qwen3-asr] step={step}/{args.max_steps} loss={avg_l:.4f} lr={sched.get_last_lr()[0]:.2e} elapsed={time.monotonic()-t_start:.0f}s", flush=True)
+
+        is_final = step >= args.max_steps or ((time.monotonic() - t_start) / 60.0) >= args.max_minutes
+        if step % args.eval_every == 0 or is_final:
+            ev = evaluate_qwen3(model, processor, wrapper, eval_sets, device=device, dtype=dtype)
+            raw_backup = None
+            used_ema = False
+            if ema_shadow is not None and (step >= 300 or is_final):
+                raw_backup = {nm: p_.detach().cpu().clone() for nm, p_ in model.named_parameters() if nm in ema_shadow}
+                with torch.no_grad():
+                    for nm, p_ in model.named_parameters():
+                        if nm in ema_shadow:
+                            p_.data.copy_(ema_shadow[nm].to(device=p_.device, dtype=p_.dtype))
+                ev_ema = evaluate_qwen3(model, processor, wrapper, eval_sets, device=device, dtype=dtype)
+                if _asr_weighted_wer(ev_ema) < _asr_weighted_wer(ev):
+                    ev = ev_ema
+                    used_ema = True
+                else:
+                    with torch.no_grad():
+                        for nm, p_ in model.named_parameters():
+                            if nm in raw_backup:
+                                p_.data.copy_(raw_backup[nm].to(device=p_.device, dtype=p_.dtype))
+                    raw_backup = None
+            print(f"[qwen3-asr] EVAL step={step}{' (EMA)' if used_ema else ''}: {json.dumps(ev, allow_nan=False)}", flush=True)
+            history.append({"step": step, "elapsed_s": round(time.monotonic() - t_start, 1), "metrics": ev, "ema": used_ema})
+            cur_fl = ev["fleurs_bn_test"]["wer_pct"]
+            cur_comp = _asr_weighted_wer(ev)
+            improved = (cur_comp <= best_comp_wer) or (cur_fl <= best_wer)
+            best_wer = min(best_wer, cur_fl)
+            best_comp_wer = min(best_comp_wer, cur_comp)
+            _upload_state(step, history, best_wer, best_comp_wer, upload_weights=(improved or not weights_uploaded))
+            if improved or not weights_uploaded:
+                weights_uploaded = True
+            if raw_backup is not None and not is_final:
+                with torch.no_grad():
+                    for nm, p_ in model.named_parameters():
+                        if nm in raw_backup:
+                            p_.data.copy_(raw_backup[nm].to(device=p_.device, dtype=p_.dtype))
+
+    print("[qwen3-asr] DONE", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
