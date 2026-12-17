@@ -2,7 +2,7 @@
  * Shobdo v3 Bangla Studio -- Standalone Static Hugging Face Space Controller.
  * Fetches live eval_metrics.json (4 repos) and offline_exports.json (2 ASR repos),
  * serves 1-click GGML/GGUF/CT2/ONNX download links + 3-step dictation install guides,
- * 87-brand DGDA Rx plain-Bangla explainer, 24 kHz TTS audition, and Porcha/CLI quickstart.
+ * 334-brand DGDA Rx plain-Bangla explainer, 24 kHz TTS audition, and Porcha/CLI quickstart.
  * Strict-CSP pure-DOM ESM module. License: Apache-2.0.
  */
 
@@ -319,7 +319,8 @@ function makeStatCard(valText, valCls, labelText) {
   return card;
 }
 
-function makeDomTable(headers, rows) {
+export function makeDomTable(headers, rows, captionLabel = "Data table") {
+  const headerLabels = headers.map((h) => String(Array.isArray(h) ? h[0] : h));
   const table = makeEl("table", "data-table");
   const thead = document.createElement("thead");
   const htr = document.createElement("tr");
@@ -329,9 +330,34 @@ function makeDomTable(headers, rows) {
   }
   thead.appendChild(htr);
   const tbody = document.createElement("tbody");
-  for (const r of rows) tbody.appendChild(r);
+  for (const r of rows) {
+    const cells = Array.from(r?.children || []).filter((el) => {
+      const tag = String(el?.tagName || "").toUpperCase();
+      return tag === "TD" || tag === "TH";
+    });
+    cells.forEach((cell, idx) => {
+      if (typeof cell.getAttribute === "function" && typeof cell.setAttribute === "function") {
+        if (!cell.getAttribute("data-label")) {
+          cell.setAttribute("data-label", headerLabels[idx] || "");
+        }
+      }
+      const txt = String(cell?.textContent || "");
+      const hasMeta = Array.from(cell?.children || []).some((ch) =>
+        String(ch?.className || "").split(/\s+/).includes("export-row-meta"),
+      );
+      if ((txt.length > 36 || hasMeta) && !String(cell?.className || "").split(/\s+/).includes("cell-wide")) {
+        cell.className = cell.className ? `${cell.className} cell-wide` : "cell-wide";
+      }
+    });
+    tbody.appendChild(r);
+  }
   table.append(thead, tbody);
-  const wrap = makeEl("div", "table-wrap");
+  const wrap = makeEl("div", "table-wrap", null, {
+    tabindex: "0",
+    role: "region",
+    "aria-label": captionLabel,
+  });
+  wrap.tabIndex = 0;
   wrap.appendChild(table);
   return wrap;
 }
@@ -1083,7 +1109,7 @@ export function renderBenchmarkGrid(cardsMount, tableMount, snapshots, detailsMo
       return tr;
     });
     detailNodes.push(
-      makeDomTable([heading, "Step 0 WER / CER", `Best (${snap.bestProgressLabel})`, `Latest (${snap.progressLabel})`, "WER Delta"], splitRows),
+      makeDomTable([heading, "Step 0 WER / CER", `Best (${snap.bestProgressLabel})`, `Latest (${snap.progressLabel})`, "WER Delta"], splitRows, heading),
     );
   }
 
@@ -1100,7 +1126,7 @@ export function renderBenchmarkGrid(cardsMount, tableMount, snapshots, detailsMo
       return tr;
     });
     detailNodes.push(
-      makeDomTable(["Doc Track (3 VLM Benchmarks)", "Step 0 Base", `Best (${docSnap.bestProgressLabel})`, `Latest (${docSnap.progressLabel})`], docRows),
+      makeDomTable(["Doc Track (3 VLM Benchmarks)", "Step 0 Base", `Best (${docSnap.bestProgressLabel})`, `Latest (${docSnap.progressLabel})`], docRows, "Doc Track (3 VLM Benchmarks)"),
     );
   }
 
@@ -1117,7 +1143,7 @@ export function renderBenchmarkGrid(cardsMount, tableMount, snapshots, detailsMo
       return tr;
     });
     detailNodes.push(
-      makeDomTable(["TTS Dual Round-Trip Evaluator", "Epoch 0 Base", `Best (${ttsSnap.bestProgressLabel})`, `Latest (${ttsSnap.progressLabel})`], ttsRows),
+      makeDomTable(["TTS Dual Round-Trip Evaluator", "Epoch 0 Base", `Best (${ttsSnap.bestProgressLabel})`, `Latest (${ttsSnap.progressLabel})`], ttsRows, "TTS Dual Round-Trip Evaluator"),
     );
   }
 
@@ -1157,6 +1183,7 @@ export function renderBenchmarkGrid(cardsMount, tableMount, snapshots, detailsMo
     const summaryTable = makeDomTable(
       ["Model", "HF Repo", "Status", "Before (Step/Epoch 0)", "Best Checkpoint", "Latest Checkpoint"],
       rows,
+      "Shobdo v3 Live Hugging Face Hub Benchmarks",
     );
     if (detailsMount) {
       tableMount.replaceChildren(summaryTable);
@@ -1308,6 +1335,7 @@ export function renderAutoresearchFrontierPanel(mountEl, badgeEl, snapshots, act
           "Flagship vs Mobile WER",
         ],
         abRows,
+        "Autoresearch Blind A/B Split (5 Held-Out)",
       ),
     );
   }
@@ -1543,6 +1571,7 @@ export function renderOfflineMatrix(mountEl, exportSnapshots) {
         "Shobdo-ASR-v3 Flagship (809M)",
       ],
       trs,
+      "Offline Dictation Model Download Matrix",
     ),
   );
 }
@@ -1655,7 +1684,7 @@ export function renderPrescriptionPanel(tableMount, spokenEl, jsonEl, countBadge
       return tr;
     });
     tableMount.replaceChildren(
-      makeDomTable(["Medicine", "Generic", "Dosage", "Timing & Days", "DGDA Match", "Action"], rows),
+      makeDomTable(["Medicine", "Generic", "Dosage", "Timing & Days", "DGDA Match", "Action"], rows, "Grounded Prescription Medicines"),
     );
   }
   return result;
@@ -1680,15 +1709,198 @@ export function renderPorchaPanel(metaEl, tableMount, csvEl, preset) {
       for (const cell of r) tr.appendChild(makeEl("td", "bn", cell));
       return tr;
     });
-    tableMount.replaceChildren(makeDomTable(preset.headers, rows));
+    tableMount.replaceChildren(makeDomTable(preset.headers, rows, preset.label || "Porcha Khatian Land Table"));
   }
   const csv = porchaPresetToCsv(preset);
   if (csvEl) csvEl.textContent = csv;
   return csv;
 }
 
+/* Responsive Popover Site Navigation */
+export function initResponsiveNav() {
+  if (typeof document === "undefined" || typeof document.querySelector !== "function") {
+    return null;
+  }
+  const header = document.querySelector(".site-header");
+  const inner = header?.querySelector?.(".header-inner");
+  const menuBtn = document.getElementById("v3-menu-btn");
+  const menu = document.getElementById("v3-site-menu");
+  if (!header || !inner || !menuBtn || !menu) return null;
+
+  const hasNativePopover =
+    typeof HTMLElement !== "undefined" &&
+    Object.hasOwn(HTMLElement.prototype, "popover") &&
+    typeof menu.showPopover === "function" &&
+    typeof menu.hidePopover === "function";
+
+  const setExpanded = (open) => {
+    menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+
+  const isMenuOpen = () => {
+    if (hasNativePopover && menu.hasAttribute("popover")) {
+      try {
+        return menu.matches(":popover-open");
+      } catch {
+        return false;
+      }
+    }
+    return menu.classList.contains("is-open");
+  };
+
+  const openMenu = () => {
+    if (hasNativePopover && menu.hasAttribute("popover")) {
+      try {
+        menu.showPopover();
+      } catch {
+        /* ignore */
+      }
+    } else {
+      menu.classList.add("is-open");
+      setExpanded(true);
+    }
+  };
+
+  const closeMenu = () => {
+    if (hasNativePopover && menu.hasAttribute("popover")) {
+      try {
+        if (menu.matches(":popover-open")) menu.hidePopover();
+      } catch {
+        /* ignore */
+      }
+    } else {
+      menu.classList.remove("is-open");
+      setExpanded(false);
+    }
+  };
+
+  let lastCollapsedWidth = 0;
+  let rafHandle = 0;
+
+  const updateLayout = (forceMeasure = false) => {
+    const headerWidth = header.getBoundingClientRect ? header.getBoundingClientRect().width : inner.clientWidth;
+    const currentlyWide = header.classList.contains("is-wide");
+    if (!forceMeasure && !currentlyWide && headerWidth <= lastCollapsedWidth) {
+      return;
+    }
+
+    const wasOpen = !currentlyWide && isMenuOpen();
+    header.classList.add("is-measuring", "is-wide");
+    menu.classList.remove("is-open");
+    if (menu.hasAttribute("popover")) {
+      menu.removeAttribute("popover");
+    }
+
+    const wide = inner.clientWidth > 0 && inner.scrollWidth <= inner.clientWidth;
+    if (wide) {
+      header.classList.add("is-wide");
+      menu.removeAttribute("popover");
+      setExpanded(false);
+      lastCollapsedWidth = 0;
+    } else {
+      header.classList.remove("is-wide");
+      menu.setAttribute("popover", "auto");
+      lastCollapsedWidth = headerWidth;
+      if (wasOpen) {
+        openMenu();
+      } else {
+        setExpanded(false);
+      }
+    }
+
+    if (typeof requestAnimationFrame === "function") {
+      if (rafHandle) cancelAnimationFrame(rafHandle);
+      rafHandle = requestAnimationFrame(() => {
+        header.classList.remove("is-measuring");
+        rafHandle = 0;
+      });
+    } else {
+      header.classList.remove("is-measuring");
+    }
+  };
+
+  menu.addEventListener("toggle", (evt) => {
+    const open = evt?.newState ? evt.newState === "open" : isMenuOpen();
+    setExpanded(open);
+  });
+
+  if (!hasNativePopover) {
+    menuBtn.addEventListener("click", () => {
+      if (header.classList.contains("is-wide")) return;
+      if (menu.classList.contains("is-open")) {
+        closeMenu();
+      } else {
+        openMenu();
+      }
+    });
+    document.addEventListener("keydown", (evt) => {
+      if (evt.key === "Escape" && !header.classList.contains("is-wide") && menu.classList.contains("is-open")) {
+        closeMenu();
+        menuBtn.focus();
+      }
+    });
+    document.addEventListener("click", (evt) => {
+      if (header.classList.contains("is-wide") || !menu.classList.contains("is-open")) return;
+      if (!menu.contains(evt.target) && !menuBtn.contains(evt.target)) {
+        closeMenu();
+      }
+    });
+  }
+
+  const navLinks = Array.from(menu.querySelectorAll("a[href]"));
+  const syncCurrentLink = () => {
+    const hash = typeof window !== "undefined" ? window.location.hash : "";
+    for (const a of navLinks) {
+      const href = a.getAttribute("href") || "";
+      if (href.startsWith("#") && ((hash && href === hash) || (!hash && href === "#dictation"))) {
+        a.setAttribute("aria-current", "page");
+      } else {
+        a.removeAttribute("aria-current");
+      }
+    }
+  };
+  syncCurrentLink();
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("hashchange", syncCurrentLink);
+  }
+
+  menu.addEventListener("click", (evt) => {
+    const link = evt.target?.closest?.("a");
+    if (!link) return;
+    const href = link.getAttribute("href") || "";
+    if (href.startsWith("#")) {
+      for (const a of navLinks) {
+        if (a === link) a.setAttribute("aria-current", "page");
+        else a.removeAttribute("aria-current");
+      }
+    }
+    if (!header.classList.contains("is-wide")) {
+      closeMenu();
+    }
+  });
+
+  updateLayout(true);
+  if (typeof ResizeObserver === "function") {
+    const ro = new ResizeObserver(() => updateLayout(false));
+    ro.observe(header);
+    ro.observe(menu);
+  } else if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("resize", () => updateLayout(false));
+  }
+  if (document.fonts?.ready?.then) {
+    document.fonts.ready.then(() => updateLayout(true)).catch(() => {});
+  }
+
+  return { updateLayout, openMenu, closeMenu };
+}
+
 /* Browser DOM Wiring */
 if (typeof document !== "undefined" && typeof document.getElementById === "function" && typeof document.querySelectorAll === "function") {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => initResponsiveNav(), { once: true });
+  } else {
+    initResponsiveNav();
+  }
   const $id = (id) => document.getElementById(id);
 
   const refreshBtn = $id("v3-refresh-hf-btn");

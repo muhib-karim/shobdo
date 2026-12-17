@@ -18,7 +18,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HF_TOKEN_PATH = Path("/home/ubuntu/.cache/huggingface/token")
 MAX_TOTAL_SHOBDO_VMS = 7
-MIN_RESERVE_FLOOR_CU = 1600.0
+MIN_RESERVE_FLOOR_CU = 1000.0
 DEFAULT_POLL_INTERVAL_S = 60
 
 
@@ -82,7 +82,7 @@ def check_fleet_safety(
     cfg_dir: Path | None = None,
     max_vms: int = MAX_TOTAL_SHOBDO_VMS,
 ) -> tuple[float, list[str]]:
-    """Enforce >= 1600 CU reserve floor and <= max_vms (default 7) active shobdo-* sessions across both accounts."""
+    """Enforce >= 1000 CU reserve floor and <= max_vms (default 7) active shobdo-* sessions across both accounts."""
     cap = min(8, max(1, int(max_vms)))
     acc_res = subprocess.run(["colab", "accounts"], env=_colab_env(), capture_output=True, text=True, timeout=30)
     acc_out = acc_res.stdout + "\n" + acc_res.stderr

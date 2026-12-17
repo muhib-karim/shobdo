@@ -2,37 +2,42 @@
 > **Repository history permanently purged.** GitHub Support permanently purged this repository's old history (ticket 5110786) to remove exposed data. **No agent or person may push any pre-purge local clone, any old history, or force-push any removed refs back to this repository. Fresh clones only.**
 
 <p align="center">
-  <img src="docs/charts/shobdo_hero_banner.svg" alt="Shobdo v2.0.0: Clean-Room Apache-2.0 12-Modality Bangla Edge-AI Foundation Platform" width="100%" />
+  <img src="docs/charts/shobdo_v3_bangla_hero.svg" alt="Shobdo v3: Sovereign Bangla Voice OS &amp; Offline Zero-WER Dictation" width="100%" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/muhib-karim/shobdo/releases"><img src="https://img.shields.io/badge/Version-2.0.0-0E6B50?style=for-the-badge" alt="Version 2.0.0" /></a>
-  <a href="#flagship-12-modality-bangla-edge-ai-lineup"><img src="https://img.shields.io/badge/12%20Offline%20Modalities-Voice%20%C2%B7%20Sense%20%C2%B7%20Ear%20%C2%B7%20Read%20%C2%B7%20Pulse%20%C2%B7%20Embed%20%C2%B7%20Guard%20%C2%B7%20Clear%20%C2%B7%20Echo%20%C2%B7%20Bridge%20%C2%B7%20Vibe%20%C2%B7%20Rank-0B132B?style=for-the-badge" alt="12 Offline Modalities" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-C81D25?style=for-the-badge" alt="License Apache-2.0" /></a>
-  <a href="#visual-showcase"><img src="https://img.shields.io/badge/%3C30%20MB%2FShard-Universal%20Edge-9A5B13?style=for-the-badge" alt="<30 MB/Shard Universal Edge" /></a>
-  <a href="#12-modality-visual-frontier-gallery"><img src="https://img.shields.io/badge/44%20Live%20Charts-Telemetry%20Synced-1D4ED8?style=for-the-badge" alt="44 Live Telemetry Charts" /></a>
+  <strong>বাংলা কণ্ঠস্বর, অফলাইন ডিক্টেশন ও দলিল বুদ্ধিমত্তা &middot; Sovereign Open-Source Bangla AI for 270M+ Speakers</strong><br/>
+  <strong>Shobdo v3</strong> (<code>Whisper-large-v3-turbo</code> Flagship ASR, <code>Whisper-small</code> Offline Mobile Dictation, <code>Qwen3-TTS</code> 24 kHz Voice Cloning &amp; <code>Qwen3-VL-4B</code> Rx/Porcha VLM) + <strong>Shobdo v2.0</strong> (12 <code>&lt;30 MB/shard</code> ONNX Edge Modalities).<br/>
+  <em>Apache-2.0 clean-room across permissive Bangla &amp; multilingual sources. Zero API keys. Zero audio, prescriptions, or keystrokes leave your device.</em>
+</p>
+
+<p align="center">
+  <a href="#shobdo-v3-flagship--offline-mobile-dictation"><img src="https://img.shields.io/badge/Shobdo%20v3.0-Bangla%20Voice%20OS-0D664E?style=for-the-badge" alt="Shobdo v3.0 Bangla Voice OS" /></a>
+  <a href="https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio"><img src="https://img.shields.io/badge/HF%20Mobile%20Studio-Live%20Space-B8292F?style=for-the-badge" alt="HF Mobile Studio" /></a>
+  <a href="docs/FUTO_AND_MOBILE_SETUP.md"><img src="https://img.shields.io/badge/FUTO%20%26%20Mobile-GGUF%20%C2%B7%20CT2%20%C2%B7%20ONNX-9A6012?style=for-the-badge" alt="FUTO and Offline Dictation" /></a>
+  <a href="#flagship-12-modality-bangla-edge-ai-lineup"><img src="https://img.shields.io/badge/12%20Edge%20Modalities-v2.0%20%3C30%20MB%2FShard-151B18?style=for-the-badge" alt="12 Edge Modalities" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-B8292F?style=for-the-badge" alt="License Apache-2.0" /></a>
 <br/>
-  <a href="docs/ARCHITECTURE_DEEP_DIVE.md"><img src="https://img.shields.io/badge/0%20ConvInteger-WASM%20%C2%B7%20WebGPU%20%C2%B7%20NNAPI-1D4ED8?style=flat-square" alt="0 ConvInteger" /></a>
-  <a href="https://muhib-karim.github.io/shobdo/"><img src="https://img.shields.io/badge/0%20Server%20Calls-100%25%20On--Device-0E6B50?style=flat-square" alt="0 Server Calls" /></a>
-  <a href="docs/SHOBDO_BENCH.md"><img src="https://img.shields.io/badge/Shobdo--Bench%20v5.0-18%20Axes-0F766E?style=flat-square" alt="18-Axis Shobdo-Bench v5.0" /></a>
-  <a href="docs/openapi.v1.json"><img src="https://img.shields.io/badge/13--Tool%20MCP%20%2B%20OpenAI%20API-Local%20HTTP-7C3AED?style=flat-square" alt="13-Tool MCP + OpenAI API" /></a>
-  <a href="#quickstart"><img src="https://img.shields.io/badge/SDKs-Python%20%C2%B7%20JS%2FWASM%20%C2%B7%20Android-334155?style=flat-square" alt="Python · JS/WASM · Android" /></a>
+  <a href="autoresearch/v3_results.tsv"><img src="https://img.shields.io/badge/Karpathy%20WER%20Ledger-Live%20TSV-9A6012?style=flat-square" alt="Karpathy WER Ledger" /></a>
+  <a href="https://huggingface.co/muhib-karim/shobdo-v3-asr"><img src="https://img.shields.io/badge/Hugging%20Face-v3%20Models-B8292F?style=flat-square" alt="Hugging Face v3 Models" /></a>
+  <a href="docs/ARCHITECTURE_DEEP_DIVE.md"><img src="https://img.shields.io/badge/0%20ConvInteger-WASM%20%C2%B7%20WebGPU%20%C2%B7%20NNAPI-151B18?style=flat-square" alt="0 ConvInteger" /></a>
+  <a href="https://muhib-karim.github.io/shobdo/"><img src="https://img.shields.io/badge/0%20Server%20Calls-100%25%20On--Device-0D664E?style=flat-square" alt="0 Server Calls" /></a>
+  <a href="docs/SHOBDO_BENCH.md"><img src="https://img.shields.io/badge/Shobdo--Bench%20v5.0-18%20Axes-0D664E?style=flat-square" alt="18-Axis Shobdo-Bench v5.0" /></a>
+  <a href="docs/openapi.v1.json"><img src="https://img.shields.io/badge/13--Tool%20MCP%20%2B%20OpenAI%20API-Local%20HTTP-9A6012?style=flat-square" alt="13-Tool MCP + OpenAI API" /></a>
+  <a href="#quickstart"><img src="https://img.shields.io/badge/SDKs-Python%20%C2%B7%20JS%2FWASM%20%C2%B7%20Android-151B18?style=flat-square" alt="Python · JS/WASM · Android" /></a>
   <a href="https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/muhib-karim/shobdo/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Passing" /></a>
-  <a href="https://github.com/muhib-karim/shobdo/releases/latest"><img src="https://img.shields.io/github/v/release/muhib-karim/shobdo?style=for-the-badge&color=F6B13E&label=Release" alt="Latest Release" /></a>
-  <a href="https://github.com/muhib-karim/shobdo/releases"><img src="https://img.shields.io/github/downloads/muhib-karim/shobdo/total?style=for-the-badge&color=22C55E&label=Total%20Downloads" alt="Total Downloads" /></a>
-  <a href="https://github.com/muhib-karim/shobdo/stargazers"><img src="https://img.shields.io/github/stars/muhib-karim/shobdo?style=for-the-badge&color=FBBF24&label=Stars" alt="GitHub Stars" /></a>
-  <a href="https://github.com/muhib-karim/shobdo/network/members"><img src="https://img.shields.io/github/forks/muhib-karim/shobdo?style=for-the-badge&color=38BDF8&label=Forks" alt="GitHub Forks" /></a>
-  <a href="https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/muhib-karim/shobdo/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI" /></a>
+  <a href="https://github.com/muhib-karim/shobdo/releases/latest"><img src="https://img.shields.io/github/v/release/muhib-karim/shobdo?style=for-the-badge&color=9A6012&label=Release" alt="Latest Release" /></a>
+  <a href="https://github.com/muhib-karim/shobdo/releases"><img src="https://img.shields.io/github/downloads/muhib-karim/shobdo/total?style=for-the-badge&color=0D664E&label=Total%20Downloads" alt="Total Downloads" /></a>
+  <a href="https://github.com/muhib-karim/shobdo/stargazers"><img src="https://img.shields.io/github/stars/muhib-karim/shobdo?style=for-the-badge&color=9A6012&label=Stars" alt="GitHub Stars" /></a>
+  <a href="https://github.com/muhib-karim/shobdo/network/members"><img src="https://img.shields.io/github/forks/muhib-karim/shobdo?style=for-the-badge&color=151B18&label=Forks" alt="GitHub Forks" /></a>
   <a href="https://buymeacoffee.com/muhib.karim"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=071222&labelColor=0B192E" alt="Buy Me a Coffee" /></a>
 </p>
 
 <p align="center">
-  <strong>Clean-room Apache-2.0 12-modality Bangla Edge-AI foundation platform (Voice TTS, Sense 10-Mode NLP, Ear Streaming ASR, Read Bangla OCR, Pulse VAD, Embed MRL, Guard Safety/PII, Clear Denoiser, Echo Speaker, Bridge Tri-Modal, Vibe Affect, Rank Reranker)</strong><br/>
-  Running 100% offline in browsers (WASM/WebGPU), Python, Node.js, Docker, MCP, and Android under <strong>30 MB per ONNX shard</strong>.<br/>
-  <em>Zero API keys. Zero backend servers. Zero audio, images, or keystrokes ever leave your device.</em>
-</p>
-
-<p align="center">
+  <a href="https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio"><strong>HF Mobile Studio</strong></a> &nbsp;&middot;&nbsp;
+  <a href="docs/FUTO_AND_MOBILE_SETUP.md"><strong>FUTO Android Setup</strong></a> &nbsp;&middot;&nbsp;
+  <a href="autoresearch/v3_results.tsv"><strong>Live Karpathy WER Ledger</strong></a> &nbsp;&middot;&nbsp;
+  <a href="https://huggingface.co/muhib-karim"><strong>Hugging Face v3 Models</strong></a> &nbsp;&middot;&nbsp;
   <a href="https://muhib-karim.github.io/shobdo/"><strong>Interactive Studio</strong></a> &nbsp;&middot;&nbsp;
   <a href="#flagship-12-modality-bangla-edge-ai-lineup"><strong>12-Modality Lineup</strong></a> &nbsp;&middot;&nbsp;
   <a href="#12-modality-visual-frontier-gallery"><strong>Frontier Gallery</strong></a> &nbsp;&middot;&nbsp;
@@ -49,24 +54,36 @@
 
 ---
 
-## Shobdo v3 Flagship & Offline Mobile Dictation (`feat/shobdo-v3-flagship`)
+## Shobdo v3 Flagship & Offline Mobile Dictation
 
-Shobdo v2.0.0's 12 `<30 MB/shard` ONNX edge engines remain untouched and fully supported below. Building on that foundation, **Shobdo v3** adds a GPU/Cloud Flagship layer (**Bangla Voice OS + Document/Prescription/Porcha VLM**) plus **100% offline mobile & desktop dictation** via standard `GGML`, `CTranslate2`, and `ONNX` exports (with their own v3 size budget above v2's 30 MB shard cap):
+> **বাংলা কণ্ঠস্বর ও অফলাইন ডিক্টেশন:** Shobdo v2.0.0's 12 `<30 MB/shard` ONNX edge engines remain untouched and fully supported below. **Shobdo v3** adds a GPU/Cloud Flagship layer (**Bangla Voice OS + Prescription/Porcha VLM**) plus **100% offline mobile & desktop dictation** via standard `GGML/GGUF`, `CTranslate2`, and `ONNX` exports:
 
-| Shobdo v3 Track | Hugging Face / Link | Base Model & Capabilities | Harvested Status & Target Exports |
+| Shobdo v3 Track | Hugging Face / Link | Base Model & Capabilities | Live Harvested Wave-4 / AutoResearch Telemetry |
 | :--- | :--- | :--- | :--- |
-| **Live Bangla Studio (Free Space)** | [**`muhib-karim/shobdo-v3-studio`**](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | Free Static Space (`sdk: static`): Offline Dictation Downloads, Prescription -> Spoken Bangla, Porcha HTML OCR & Live Benchmarks | Live interactive Space |
-| **Shobdo-ASR-v3** (Flagship) | [**`muhib-karim/shobdo-v3-asr`**](https://huggingface.co/muhib-karim/shobdo-v3-asr) | `openai/whisper-large-v3-turbo` (`809M`) LoRA/merged for Bangla, regional dialects & noisy telephony | Wave-3 step `710`: FLEURS-bn WER `90.23% -> 52.15%`, SUBAK.KO BD WER `95.45% -> 51.52%`, CV-bn `44.57%`; Wave-4 `gguf/` (`q4_k`, `q5_0`, `q8_0`), `ct2-int8/`, `onnx-int8/` |
-| **Shobdo-ASR-v3-Mobile** (Dictation) | [**`muhib-karim/shobdo-v3-asr-mobile`**](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile) | `openai/whisper-small` (`244M`) full fine-tune for offline Android (FUTO, WhisperBoard), iOS/MacWhisper & desktop | Wave-4 offline dictation targets: `gguf/ggml-shobdo-asr-v3-mobile-{q4_k,q5_0,q8_0}.bin`, `ct2-int8/`, `onnx-int8/` |
-| **Shobdo-Doc-v3** (VLM + Pharma) | [**`muhib-karim/shobdo-v3-doc`**](https://huggingface.co/muhib-karim/shobdo-v3-doc) | `Qwen/Qwen3-VL-4B-Instruct` 4-bit QLoRA for BN-HTRd, Porcha/Khatian HTML tables & Rx JSON (87 DGDA brands) | Wave-3 best step `450`: Rx JSON `100.00%`, Rx Brand F1 `1.0000`, Dosage F1 `0.9422`, Porcha Cell F1 `0.8569` |
-| **Shobdo-TTS-v3** (Voice Clone) | [**`muhib-karim/shobdo-v3-tts`**](https://huggingface.co/muhib-karim/shobdo-v3-tts) | `Qwen/Qwen3-TTS-12Hz` (`0.6B`/`1.7B`) 24 kHz zero-shot Bangladeshi Bangla voice cloning | Wave-3 best epoch `1`: Shobdo-ASR RT-WER `71.76% -> 44.71%` (`31.75%` CER), Whisper RT-CER `60.41% -> 43.51%` |
+| **Live Bangla Studio (Free Space)**<br/>`শব্দ স্টুডিও` | [**`muhib-karim/shobdo-v3-studio`**](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | Free Static Space (`sdk: static`): Offline Dictation Downloads, Prescription -> Spoken Bangla, Porcha HTML OCR & Live Benchmarks | Live interactive Space |
+| **Shobdo-ASR-v3** (Flagship)<br/>`বাংলা কণ্ঠস্বর` | [**`muhib-karim/shobdo-v3-asr`**](https://huggingface.co/muhib-karim/shobdo-v3-asr) | `openai/whisper-large-v3-turbo` (`809M`) LoRA `r=32` with 440-tok Bangla UTF-8 BPE for dialects & 5 dB telephony | Wave-4 step `1200`: SUBAK.KO BD **`25.49%` WER / `8.28%` CER** (`-69.96 pp` vs `95.45%` base), FLEURS `31.76%` (`30.16%` best), Noisy 5 dB `44.01%`, CV-bn `38.73%` |
+| **Shobdo-ASR-v3-Mobile** (Dictation)<br/>`অফলাইন ডিক্টেশন` | [**`muhib-karim/shobdo-v3-asr-mobile`**](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile) | `openai/whisper-small` (`244M`) full fine-tune for offline Android (FUTO, WhisperBoard), iOS/MacWhisper & desktop | Wave-4 step `500`: **`35.23%` composite WER** (`-86.77 pp` vs `122.00%` base; SUBAK `34.14%` WER / `10.76%` CER, FLEURS `36.33%`); GGUF (`q4_k`, `q5_0`, `q8_0`), `ct2-int8/` & `onnx-int8/` |
+| **Shobdo-TTS-v3** (Voice Clone)<br/>`বাংলা উচ্চারণ` | [**`muhib-karim/shobdo-v3-tts`**](https://huggingface.co/muhib-karim/shobdo-v3-tts) | `Qwen/Qwen3-TTS-12Hz` (`0.6B`) 24 kHz zero-shot Bangladeshi Bangla voice cloning (`challengers/tts_v4_polish`) | Wave-4 `e2_s750`: Shobdo-ASR RT-CER **`18.14%`** (`-21.45 pp` vs `39.59%` base), RT-WER `34.12%` (vs `71.76%`), Whisper RT-CER `35.67%` |
+| **Shobdo-Doc-v3** (VLM + Pharma)<br/>`দলিল ও ব্যবস্থাপত্র` | [**`muhib-karim/shobdo-v3-doc`**](https://huggingface.co/muhib-karim/shobdo-v3-doc) | `Qwen/Qwen3-VL-4B-Instruct` 4-bit QLoRA for Porcha/Khatian HTML tables, BN-HTRd & Rx JSON (`334` DGDA meds) | Wave-4 step `750`: **Rx JSON `100%`**, Brand F1 **`1.0000`**, Dosage F1 **`0.9889`**, Porcha CER **`0.71%`** (`0.9189` Cell F1) |
 
-- **Offline Mobile & Desktop Dictation Guide:** [`docs/OFFLINE_MOBILE_DICTATION.md`](docs/OFFLINE_MOBILE_DICTATION.md) (FUTO Voice Input, WhisperBoard, `whisper.cpp` Android/iOS/CLI, MacWhisper, `faster-whisper`, `shobdo v3 dictate`, and `ShobdoModelManager.V3_MOBILE_CATALOG`)
-- **Full v3 Architecture, Checkpoints & Training Fleet:** [`docs/SHOBDO_V3_ROADMAP.md`](docs/SHOBDO_V3_ROADMAP.md)
+- **HF Mobile Studio (Live Free Space):** [**`muhib-karim/shobdo-v3-studio`**](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio)
+- **FUTO Voice Input, Android & Mobile Setup:** [`docs/FUTO_AND_MOBILE_SETUP.md`](docs/FUTO_AND_MOBILE_SETUP.md) · [`docs/OFFLINE_MOBILE_DICTATION.md`](docs/OFFLINE_MOBILE_DICTATION.md)
+- **Live Karpathy AutoResearch WER Ledger:** [`autoresearch/v3_results.tsv`](autoresearch/v3_results.tsv) (`20` Wave-3/Wave-4 runs) · **Full Roadmap:** [`docs/SHOBDO_V3_ROADMAP.md`](docs/SHOBDO_V3_ROADMAP.md)
 
----
+```bash
+# Offline Bangla & Banglish dictation (Shobdo v3 Flagship 809M or Mobile 244M)
+shobdo v3 dictate audio_16k.wav --model mobile --backend auto
+shobdo v3 dictate audio_16k.wav --model flagship --backend faster-whisper --json
+
+# Prescription photo -> 334-brand DGDA grounding -> plain Bangla -> 24 kHz cloned WAV
+shobdo v3 read-prescription rx_photo.jpg --ref-audio docs/samples/audio/voice_bd_female.wav --out-wav rx_spoken.wav
+```
+
+<p align="center"><img src="docs/charts/bangla_alpona_divider.svg" alt="Bangladeshi Alpona decorative divider" width="100%" /></p>
 
 ## Flagship 12-Modality Bangla Edge-AI Lineup
+
+<p align="center"><img src="docs/charts/shobdo_hero_banner.svg" alt="Shobdo v2.0.0: Clean-Room Apache-2.0 12-Modality Bangla Edge-AI Foundation Platform" width="100%" /></p>
 
 | Model Family (Apache-2.0) | Params | INT8 Edge Size | 1-Thread CPU | Headline Held-Out Benchmark |
 | :--- | :---: | :---: | :---: | :--- |

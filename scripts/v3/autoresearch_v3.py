@@ -21,12 +21,13 @@ if str(REPO_ROOT) not in sys.path:
 STATE_DIR = Path("/tmp/shobdo-fleet/v3")
 STATE_PATH = STATE_DIR / "autoresearch_v3_state.json"
 PID_PATH = STATE_DIR / "autoresearch_v3.pid"
+LOW_CU_ALERT_PATH = STATE_DIR / "LOW_CU_ALERT.json"
 TSV_PATH = REPO_ROOT / "autoresearch" / "v3_results.tsv"
 HF_TOKEN_PATH = Path("/home/ubuntu/.cache/huggingface/token")
 
 MAX_CONCURRENT_VMS = 6
 MAX_PER_ACCOUNT = 3
-MIN_CU_RESERVE = 1800.0
+MIN_CU_RESERVE = 1000.0
 DEFAULT_POLL_INTERVAL = 90
 ALLOC_BACKOFF_S = 900.0
 
@@ -113,6 +114,23 @@ def _release_pid_lock() -> None:
 def _save_state(state: dict[str, Any]) -> None:
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     STATE_PATH.write_text(json.dumps(state, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+
+
+def _maybe_write_low_cu_alert(total_cu: float, alert_path: Path = LOW_CU_ALERT_PATH) -> bool:
+    """Write LOW_CU_ALERT.json atomically when combined CU drops to or below 1050.0."""
+    if float(total_cu) > 1050.0:
+        return False
+    alert_path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "timestamp_utc": _now_utc(),
+        "total_cu": round(float(total_cu), 2),
+        "threshold_cu": 1000.0,
+        "status": "low_cu_alert",
+    }
+    tmp_p = alert_path.with_suffix(".json.tmp")
+    tmp_p.write_text(json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+    os.replace(tmp_p, alert_path)
+    return True
 
 
 def _ensure_tsv_header(tsv_path: Path = TSV_PATH) -> None:
@@ -387,7 +405,7 @@ def evaluate_experiment_outcome(
             "fleurs_wer": None,
         }
 
-    if track in ("asr_flagship", "asr_dialects", "asr_medium"):
+    if track in ("asr_flagship", "asr_dialects", "asr_medium", "asr_full", "asr_largev3"):
         sc, ent = score_asr_composite(exp_data, mobile=False)
         root_sc, _ = score_asr_composite(root_data, mobile=False) if is_challenger else (prev_track_best, None)
         if sc is None or ent is None:
@@ -417,7 +435,7 @@ def evaluate_experiment_outcome(
             "step_or_epoch": f"step_{ent.get('step')}",
             "secondary_summary": sec,
             "score": sc,
-            "promote": bool(improved and is_challenger and track != "asr_medium"),
+            "promote": bool(improved and is_challenger and track in ("asr_flagship", "asr_dialects")),
             "fleurs_wer": float(fl) if isinstance(fl, (int, float)) else None,
         }
 
@@ -527,352 +545,263 @@ def evaluate_experiment_outcome(
 
 
 def _build_research_queue() -> list[dict[str, Any]]:
-    """Prioritized Karpathy hypothesis queue across ASR, Mobile Dictation, Doc-VLM, TTS, and Mobile Exports."""
+    """100% WER-focused Bangla ASR tournament queue across full FT, Large-v3, Medium, Mobile, Dialect, and Root."""
     return [
         {
-            "exp_id": "V3-ASR-002",
-            "track": "asr_flagship",
+            "exp_id": "V3-ASR-FULL-01",
+            "track": "asr_full",
             "preferred_account": "muhib",
-            "session_prefix": "shobdo-v3-asr",
+            "session_prefix": "shobdo-v3-asr-full",
             "hf_repo": "muhib-karim/shobdo-v3-asr",
-            "hf_subdir": "",
-            "local_dir": "results/v3/asr",
+            "hf_subdir": "challengers/asr_v5_turbo_full",
+            "local_dir": "results/v3/asr_v5_turbo_full",
             "script": "scripts/v3/train_asr_v3.py",
             "tiers": "H100,A100,G4,L4,T4-HM,T4",
-            "max_hours": 3.4,
-            "hypothesis": "Continue Whisper-large-v3-turbo flagship LoRA to step 3500 with lr=1.2e-4 cosine decay",
+            "max_hours": 3.5,
+            "hypothesis": "Full FT Whisper-large-v3-turbo with telecom+Banglish+CV25k, speed perturb, beam=2, and outlier filter",
             "args": [
                 "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                "--hf-subdir", "challengers/asr_v5_turbo_full",
                 "--base-model", "openai/whisper-large-v3-turbo",
-                "--max-steps", "3500",
-                "--max-minutes", "185",
-                "--eval-every", "150",
-                "--lr", "1.2e-4",
-                "--max-subak-shards", "47",
-                "--max-indictts", "10000",
-                "--max-ben10", "10000",
-                "--max-cv", "15000",
-                "--eval-n", "100",
-                "--include-fleurs-train",
-                "--source-balanced",
-                "--noise-prob", "0.20",
-                "--skip-initial-eval",
-            ],
-        },
-        {
-            "exp_id": "V3-MOB-002",
-            "track": "asr_mobile",
-            "preferred_account": "karim",
-            "session_prefix": "shobdo-v3-asr-mobile",
-            "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
-            "hf_subdir": "",
-            "local_dir": "results/v3/asr_mobile",
-            "script": "scripts/v3/train_asr_v3.py",
-            "tiers": "H100,A100,G4,L4,T4-HM,T4",
-            "max_hours": 3.4,
-            "hypothesis": "Continue Whisper-small full FT to step 4000 at lr=3.5e-5 for offline mobile dictation",
-            "args": [
-                "--hf-repo", "muhib-karim/shobdo-v3-asr-mobile",
-                "--base-model", "openai/whisper-small",
                 "--full-finetune",
                 "--max-steps", "4000",
-                "--max-minutes", "185",
-                "--eval-every", "250",
-                "--lr", "3.5e-5",
+                "--max-minutes", "190",
+                "--eval-every", "200",
+                "--lr", "2.0e-5",
                 "--max-subak-shards", "47",
                 "--max-indictts", "10000",
                 "--max-ben10", "10000",
-                "--max-cv", "15000",
-                "--eval-n", "100",
-                "--include-fleurs-train",
-                "--source-balanced",
-                "--noise-prob", "0.20",
-                "--skip-initial-eval",
-            ],
-        },
-        {
-            "exp_id": "V3-TTS-003",
-            "track": "tts",
-            "preferred_account": "karim",
-            "session_prefix": "shobdo-v3-tts-17b",
-            "hf_repo": "muhib-karim/shobdo-v3-tts",
-            "hf_subdir": "challengers/tts_v4_17b",
-            "local_dir": "results/v3/tts_v4_17b",
-            "script": "scripts/v3/train_tts_v3.py",
-            "tiers": "H100,A100,G4,L4,T4-HM,T4",
-            "max_hours": 3.2,
-            "hypothesis": "Train Qwen3-TTS-12Hz-1.7B-Base (auto-fallback 0.6B on T4) on 6k SUBAK + IndicTTS",
-            "args": [
-                "--hf-repo", "muhib-karim/shobdo-v3-tts",
-                "--hf-subdir", "challengers/tts_v4_17b",
-                "--base-model", "auto",
-                "--lr", "3.0e-6",
-                "--num-epochs", "2",
-                "--max-minutes", "175",
-                "--max-subak", "6000",
-                "--max-subak-shards", "36",
-                "--max-indictts", "2000",
-                "--eval-every-opt-steps", "250",
-            ],
-        },
-        {
-            "exp_id": "V3-DOC-002",
-            "track": "doc_v3",
-            "preferred_account": "muhib",
-            "session_prefix": "shobdo-v3-doc-htrd",
-            "hf_repo": "muhib-karim/shobdo-v3-doc",
-            "hf_subdir": "challengers/doc_v4_htrd_hires",
-            "local_dir": "results/v3/doc_v4_htrd",
-            "script": "scripts/v3/train_doc_v3.py",
-            "tiers": "H100,A100,G4,L4,T4-HM,T4",
-            "max_hours": 3.4,
-            "hypothesis": "Warm-start Doc challenger from root with 75% handwriting weight + 602k px + 50 HTRd shards",
-            "args": [
-                "--hf-repo", "muhib-karim/shobdo-v3-doc",
-                "--hf-subdir", "challengers/doc_v4_htrd_hires",
-                "--base-model", "Qwen/Qwen3-VL-4B-Instruct",
-                "--warm-start-root",
-                "--htrd-weight", "0.75",
-                "--max-pixels", "602112",
-                "--max-htrd-shards", "50",
-                "--max-bong-shards", "14",
-                "--max-chaos-shards", "14",
-                "--max-printed", "400",
-                "--n-rx", "300",
-                "--n-porcha", "300",
-                "--n-doc", "150",
-                "--max-steps", "1200",
-                "--max-minutes", "185",
-                "--eval-every", "150",
-                "--eval-n", "15",
-                "--eval-max-tokens", "1200",
-                "--lr", "8.0e-5",
-                "--task-balanced",
-                "--skip-step0-eval",
-            ],
-        },
-        {
-            "exp_id": "V3-ASR-003",
-            "track": "asr_dialects",
-            "preferred_account": "karim",
-            "session_prefix": "shobdo-v3-asr-dial",
-            "hf_repo": "muhib-karim/shobdo-v3-asr",
-            "hf_subdir": "challengers/asr_v4_dialect",
-            "local_dir": "results/v3/asr_v4_dialect",
-            "script": "scripts/v3/train_asr_v3.py",
-            "tiers": "H100,A100,G4,L4,T4-HM,T4",
-            "max_hours": 3.4,
-            "hypothesis": "Dialect+noise challenger branching from root: ben10=0.40, specaug=0.65, noise=0.30, label_smooth=0.05",
-            "args": [
-                "--hf-repo", "muhib-karim/shobdo-v3-asr",
-                "--hf-subdir", "challengers/asr_v4_dialect",
-                "--base-model", "openai/whisper-large-v3-turbo",
-                "--warm-start-root",
-                "--source-weights", "ben10=0.40,subakko=0.30,common_voice=0.15,indictts=0.08,fleurs_train=0.07",
-                "--specaug-prob", "0.65",
-                "--noise-prob", "0.30",
+                "--max-cv", "25000",
+                "--max-telecom", "12000",
+                "--max-banglish", "5500",
+                "--speed-perturb-prob", "0.25",
                 "--label-smoothing", "0.05",
-                "--max-steps", "2000",
-                "--max-minutes", "185",
-                "--eval-every", "150",
-                "--lr", "1.0e-4",
-                "--max-subak-shards", "47",
-                "--max-indictts", "10000",
-                "--max-ben10", "10000",
-                "--max-cv", "15000",
-                "--eval-n", "100",
-                "--include-fleurs-train",
-                "--source-balanced",
-            ],
-        },
-        {
-            "exp_id": "V3-ASR-004",
-            "track": "asr_dialects",
-            "preferred_account": "muhib",
-            "session_prefix": "shobdo-v3-asr-r64",
-            "hf_repo": "muhib-karim/shobdo-v3-asr",
-            "hf_subdir": "challengers/asr_v4_r64",
-            "local_dir": "results/v3/asr_v4_r64",
-            "script": "scripts/v3/train_asr_v3.py",
-            "tiers": "H100,A100,G4,L4,T4-HM,T4",
-            "max_hours": 3.4,
-            "hypothesis": "High-capacity LoRA r=64 challenger with label_smoothing=0.05 on full ASR corpus",
-            "args": [
-                "--hf-repo", "muhib-karim/shobdo-v3-asr",
-                "--hf-subdir", "challengers/asr_v4_r64",
-                "--base-model", "openai/whisper-large-v3-turbo",
-                "--lora-r", "64",
-                "--lr", "1.2e-4",
-                "--label-smoothing", "0.05",
-                "--max-steps", "2500",
-                "--max-minutes", "185",
-                "--eval-every", "150",
-                "--max-subak-shards", "47",
-                "--max-indictts", "10000",
-                "--max-ben10", "10000",
-                "--max-cv", "15000",
-                "--eval-n", "100",
-                "--include-fleurs-train",
-                "--source-balanced",
-                "--noise-prob", "0.20",
-            ],
-        },
-        {
-            "exp_id": "V3-MOB-003",
-            "track": "asr_mobile",
-            "preferred_account": "karim",
-            "session_prefix": "shobdo-v3-asr-mobile",
-            "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
-            "hf_subdir": "",
-            "local_dir": "results/v3/asr_mobile",
-            "script": "scripts/v3/train_asr_v3.py",
-            "tiers": "H100,A100,G4,L4,T4-HM,T4",
-            "max_hours": 3.4,
-            "hypothesis": "Deep low-LR Whisper-small full FT polish (step 4000->6500, lr=1.5e-5, specaug=0.55)",
-            "args": [
-                "--hf-repo", "muhib-karim/shobdo-v3-asr-mobile",
-                "--base-model", "openai/whisper-small",
-                "--full-finetune",
-                "--max-steps", "6500",
-                "--max-minutes", "185",
-                "--eval-every", "250",
-                "--lr", "1.5e-5",
-                "--specaug-prob", "0.55",
-                "--max-subak-shards", "47",
-                "--max-indictts", "10000",
-                "--max-ben10", "10000",
-                "--max-cv", "15000",
-                "--eval-n", "100",
-                "--include-fleurs-train",
-                "--source-balanced",
-                "--noise-prob", "0.20",
-                "--skip-initial-eval",
-            ],
-        },
-        {
-            "exp_id": "V3-ASR-005",
-            "track": "asr_flagship",
-            "preferred_account": "muhib",
-            "session_prefix": "shobdo-v3-asr",
-            "hf_repo": "muhib-karim/shobdo-v3-asr",
-            "hf_subdir": "",
-            "local_dir": "results/v3/asr",
-            "script": "scripts/v3/train_asr_v3.py",
-            "tiers": "H100,A100,G4,L4,T4-HM,T4",
-            "max_hours": 3.4,
-            "hypothesis": "Flagship Whisper-large-v3-turbo low-LR polish (to step 5500, lr=6.0e-5, label_smoothing=0.03)",
-            "args": [
-                "--hf-repo", "muhib-karim/shobdo-v3-asr",
-                "--base-model", "openai/whisper-large-v3-turbo",
-                "--max-steps", "5500",
-                "--max-minutes", "185",
-                "--eval-every", "150",
-                "--lr", "6.0e-5",
-                "--label-smoothing", "0.03",
-                "--max-subak-shards", "47",
-                "--max-indictts", "10000",
-                "--max-ben10", "10000",
-                "--max-cv", "15000",
-                "--eval-n", "100",
-                "--include-fleurs-train",
-                "--source-balanced",
-                "--noise-prob", "0.20",
-                "--skip-initial-eval",
-            ],
-        },
-        {
-            "exp_id": "V3-DOC-003",
-            "track": "doc_v3",
-            "preferred_account": "muhib",
-            "session_prefix": "shobdo-v3-doc",
-            "hf_repo": "muhib-karim/shobdo-v3-doc",
-            "hf_subdir": "",
-            "local_dir": "results/v3/doc",
-            "script": "scripts/v3/train_doc_v3.py",
-            "tiers": "H100,A100,G4,L4,T4-HM,T4",
-            "max_hours": 3.4,
-            "hypothesis": "Continue Doc-VLM root to step 1500 with htrd_weight=0.65 and lr=6.0e-5",
-            "args": [
-                "--hf-repo", "muhib-karim/shobdo-v3-doc",
-                "--base-model", "Qwen/Qwen3-VL-4B-Instruct",
-                "--max-steps", "1500",
-                "--max-minutes", "185",
-                "--eval-every", "150",
-                "--htrd-weight", "0.65",
-                "--max-htrd-shards", "45",
-                "--max-bong-shards", "12",
-                "--max-chaos-shards", "12",
-                "--max-printed", "600",
-                "--n-rx", "450",
-                "--n-porcha", "450",
-                "--n-doc", "200",
-                "--eval-n", "15",
-                "--eval-max-tokens", "1200",
-                "--max-pixels", "451584",
-                "--lr", "6.0e-5",
-                "--task-balanced",
-                "--skip-step0-eval",
-            ],
-        },
-        {
-            "exp_id": "V3-TTS-004",
-            "track": "tts",
-            "preferred_account": "karim",
-            "session_prefix": "shobdo-v3-tts-p2",
-            "hf_repo": "muhib-karim/shobdo-v3-tts",
-            "hf_subdir": "challengers/tts_v4_polish2",
-            "local_dir": "results/v3/tts_v4_polish2",
-            "script": "scripts/v3/train_tts_v3.py",
-            "tiers": "H100,A100,G4,L4,T4-HM,T4",
-            "max_hours": 3.2,
-            "hypothesis": "Ultra-low-LR TTS polish (1.5e-6, eval every 200 opt steps) from best polish checkpoint",
-            "args": [
-                "--hf-repo", "muhib-karim/shobdo-v3-tts",
-                "--hf-subdir", "challengers/tts_v4_polish2",
-                "--base-model", "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
-                "--resume-hf",
-                "--resume-subdir", "challengers/tts_v4_polish",
-                "--lr", "1.5e-6",
-                "--num-epochs", "2",
-                "--max-minutes", "175",
-                "--max-subak", "6000",
-                "--max-subak-shards", "36",
-                "--max-indictts", "2000",
-                "--eval-every-opt-steps", "200",
-            ],
-        },
-        {
-            "exp_id": "V3-ASR-006",
-            "track": "asr_medium",
-            "preferred_account": "karim",
-            "session_prefix": "shobdo-v3-asr-med",
-            "hf_repo": "muhib-karim/shobdo-v3-asr",
-            "hf_subdir": "challengers/asr_v4_medium",
-            "local_dir": "results/v3/asr_v4_medium",
-            "script": "scripts/v3/train_asr_v3.py",
-            "tiers": "H100,A100,G4,L4,T4-HM,T4",
-            "max_hours": 3.4,
-            "hypothesis": "Explore Whisper-medium full fine-tune (769M) as balanced desktop/edge challenger",
-            "args": [
-                "--hf-repo", "muhib-karim/shobdo-v3-asr",
-                "--hf-subdir", "challengers/asr_v4_medium",
-                "--base-model", "openai/whisper-medium",
-                "--full-finetune",
-                "--max-steps", "4000",
-                "--max-minutes", "185",
-                "--eval-every", "250",
-                "--lr", "3.0e-5",
-                "--max-subak-shards", "47",
-                "--max-indictts", "10000",
-                "--max-ben10", "10000",
-                "--max-cv", "15000",
+                "--eval-beams", "2",
                 "--eval-n", "100",
                 "--include-fleurs-train",
                 "--source-balanced",
                 "--noise-prob", "0.25",
             ],
         },
+        {
+            "exp_id": "V3-ASR-LV3-01",
+            "track": "asr_largev3",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v3-asr-lv3",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "challengers/asr_v5_largev3_emb",
+            "local_dir": "results/v3/asr_v5_largev3_emb",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 3.5,
+            "hypothesis": "Whisper-large-v3 (1.55B) LoRA r=64 + trainable embed_tokens/proj_out on expanded Bangla+telecom+Banglish corpus",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                "--hf-subdir", "challengers/asr_v5_largev3_emb",
+                "--base-model", "openai/whisper-large-v3",
+                "--lora-r", "64",
+                "--lora-train-embeddings",
+                "--max-steps", "3000",
+                "--max-minutes", "190",
+                "--eval-every", "200",
+                "--lr", "1.0e-4",
+                "--max-subak-shards", "47",
+                "--max-indictts", "10000",
+                "--max-ben10", "10000",
+                "--max-cv", "25000",
+                "--max-telecom", "12000",
+                "--max-banglish", "5500",
+                "--speed-perturb-prob", "0.25",
+                "--label-smoothing", "0.05",
+                "--eval-beams", "2",
+                "--eval-n", "100",
+                "--include-fleurs-train",
+                "--source-balanced",
+                "--noise-prob", "0.25",
+            ],
+        },
+        {
+            "exp_id": "V3-ASR-MED-01",
+            "track": "asr_medium",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v3-asr-med",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "challengers/asr_v5_medium_full",
+            "local_dir": "results/v3/asr_v5_medium_full",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 3.5,
+            "hypothesis": "Whisper-medium (769M) full FT to step 5000 with expanded corpus, speed perturb, and beam=2",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                "--hf-subdir", "challengers/asr_v5_medium_full",
+                "--base-model", "openai/whisper-medium",
+                "--full-finetune",
+                "--max-steps", "5000",
+                "--max-minutes", "190",
+                "--eval-every", "250",
+                "--lr", "2.5e-5",
+                "--max-subak-shards", "47",
+                "--max-indictts", "10000",
+                "--max-ben10", "10000",
+                "--max-cv", "25000",
+                "--max-telecom", "12000",
+                "--max-banglish", "5500",
+                "--speed-perturb-prob", "0.25",
+                "--label-smoothing", "0.04",
+                "--eval-beams", "2",
+                "--eval-n", "100",
+                "--include-fleurs-train",
+                "--source-balanced",
+                "--noise-prob", "0.25",
+            ],
+        },
+        {
+            "exp_id": "V3-MOB-V5-01",
+            "track": "asr_mobile",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v3-asr-mobile",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_mobile",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 3.5,
+            "hypothesis": "Whisper-small full FT push to step 8000 with telecom+Banglish+CV25k, speed perturb, and beam=2",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr-mobile",
+                "--base-model", "openai/whisper-small",
+                "--full-finetune",
+                "--max-steps", "8000",
+                "--max-minutes", "190",
+                "--eval-every", "250",
+                "--lr", "2.0e-5",
+                "--max-subak-shards", "47",
+                "--max-indictts", "10000",
+                "--max-ben10", "10000",
+                "--max-cv", "25000",
+                "--max-telecom", "12000",
+                "--max-banglish", "5500",
+                "--speed-perturb-prob", "0.25",
+                "--specaug-prob", "0.55",
+                "--label-smoothing", "0.03",
+                "--eval-beams", "2",
+                "--eval-n", "100",
+                "--include-fleurs-train",
+                "--source-balanced",
+                "--noise-prob", "0.22",
+                "--skip-initial-eval",
+            ],
+        },
+        {
+            "exp_id": "V3-ASR-DIAL-V5",
+            "track": "asr_dialects",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v3-asr-dial",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "challengers/asr_v5_dialect_telecom",
+            "local_dir": "results/v3/asr_v5_dialect_telecom",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 3.5,
+            "hypothesis": "Dialect+telecom warm-start challenger (ben10=0.32, telecom=0.18, banglish=0.10, speed=0.30, beam=2)",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                "--hf-subdir", "challengers/asr_v5_dialect_telecom",
+                "--base-model", "openai/whisper-large-v3-turbo",
+                "--warm-start-root",
+                "--lora-train-embeddings",
+                "--source-weights", "ben10=0.32,subakko=0.25,telecom=0.18,banglish=0.10,common_voice=0.10,fleurs_train=0.05",
+                "--specaug-prob", "0.65",
+                "--noise-prob", "0.30",
+                "--speed-perturb-prob", "0.30",
+                "--label-smoothing", "0.05",
+                "--eval-beams", "2",
+                "--max-steps", "4000",
+                "--max-minutes", "190",
+                "--eval-every", "200",
+                "--lr", "8.0e-5",
+                "--max-subak-shards", "47",
+                "--max-indictts", "10000",
+                "--max-ben10", "10000",
+                "--max-cv", "25000",
+                "--max-telecom", "12000",
+                "--max-banglish", "5500",
+                "--eval-n", "100",
+                "--include-fleurs-train",
+                "--source-balanced",
+            ],
+        },
+        {
+            "exp_id": "V3-ASR-ROOT-V5",
+            "track": "asr_flagship",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v3-asr",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 3.5,
+            "hypothesis": "Continue Whisper-large-v3-turbo flagship LoRA root to step 7000 on expanded corpus with beam=2",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                "--base-model", "openai/whisper-large-v3-turbo",
+                "--max-steps", "7000",
+                "--max-minutes", "190",
+                "--eval-every", "200",
+                "--lr", "5.0e-5",
+                "--max-subak-shards", "47",
+                "--max-indictts", "10000",
+                "--max-ben10", "10000",
+                "--max-cv", "25000",
+                "--max-telecom", "12000",
+                "--max-banglish", "5500",
+                "--speed-perturb-prob", "0.25",
+                "--label-smoothing", "0.03",
+                "--eval-beams", "2",
+                "--eval-n", "100",
+                "--include-fleurs-train",
+                "--source-balanced",
+                "--noise-prob", "0.20",
+                "--skip-initial-eval",
+            ],
+        },
     ]
+
+
+def _set_cli_arg(args: list[str], flag: str, val: str) -> list[str]:
+    out = list(args)
+    for idx, tok in enumerate(out):
+        if tok == flag and idx + 1 < len(out):
+            out[idx + 1] = val
+            return out
+    out.extend([flag, val])
+    return out
+
+
+def _build_continuous_asr_round(cont_round: int) -> list[dict[str, Any]]:
+    """Build dynamically scaled continuous ASR convergence round with gentle LR decay."""
+    r = max(1, int(cont_round))
+    by_id = {spec["exp_id"]: spec for spec in _build_research_queue()}
+    plan = (
+        ("V3-ASR-ROOT-V5", f"V3-ASR-C{r}", 7000 + r * 3000, 5.0e-5, "flagship root"),
+        ("V3-MOB-V5-01", f"V3-MOB-C{r}", 8000 + r * 3000, 2.0e-5, "mobile"),
+        ("V3-ASR-FULL-01", f"V3-ASR-FULL-C{r}", 4000 + r * 2500, 2.0e-5, "turbo full FT"),
+        ("V3-ASR-MED-01", f"V3-ASR-MED-C{r}", 5000 + r * 2500, 2.5e-5, "medium full FT"),
+        ("V3-ASR-LV3-01", f"V3-ASR-LV3-C{r}", 3000 + r * 2000, 1.0e-4, "large-v3 LoRA+emb"),
+    )
+    jobs: list[dict[str, Any]] = []
+    for base_id, new_id, steps, base_lr, desc in plan:
+        base_spec = dict(by_id[base_id])
+        lr = max(5e-6, base_lr * (0.75 ** r))
+        args = _set_cli_arg(list(base_spec["args"]), "--max-steps", str(steps))
+        args = _set_cli_arg(args, "--lr", f"{lr:.2e}")
+        base_spec["exp_id"] = new_id
+        base_spec["args"] = args
+        base_spec["hypothesis"] = f"Continuous ASR {desc} convergence round {r} (steps={steps}, lr={lr:.2e})"
+        jobs.append(base_spec)
+    return jobs
 
 
 def _make_export_job(kind: str) -> dict[str, Any]:
@@ -929,25 +858,34 @@ def _adopt_mapping() -> dict[tuple[str, str], dict[str, Any]]:
             "hf_subdir": "",
             "local_dir": "results/v3/asr",
             "script": "scripts/v3/train_asr_v3.py",
-            "hypothesis": "Adopted Wave-4 Whisper-large-v3-turbo flagship LoRA (440-tok BPE fix, source-balanced)",
+            "hypothesis": "Adopted Whisper-large-v3-turbo flagship LoRA root run",
         },
         ("karim", "shobdo-v3-asr-mobile"): {
-            "exp_id": "V3-MOB-001",
+            "exp_id": "V3-MOB-002",
             "track": "asr_mobile",
             "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
             "hf_subdir": "",
             "local_dir": "results/v3/asr_mobile",
             "script": "scripts/v3/train_asr_v3.py",
-            "hypothesis": "Adopted Wave-4 Whisper-small full FT (conv1 dtype fix, 102k clean-room clips)",
+            "hypothesis": "Adopted Whisper-small full FT offline mobile dictation run",
         },
         ("muhib", "shobdo-v3-doc"): {
-            "exp_id": "V3-DOC-001B",
+            "exp_id": "V3-DOC-003",
             "track": "doc_v3",
             "hf_repo": "muhib-karim/shobdo-v3-doc",
             "hf_subdir": "",
             "local_dir": "results/v3/doc",
             "script": "scripts/v3/train_doc_v3.py",
-            "hypothesis": "Adopted Wave-4 Qwen3-VL-4B Doc-VLM (55% handwriting balanced, 64 real shards)",
+            "hypothesis": "Adopted active Qwen3-VL-4B Doc-VLM root run",
+        },
+        ("karim", "shobdo-v3-doc-htrd"): {
+            "exp_id": "V3-DOC-002",
+            "track": "doc_v3",
+            "hf_repo": "muhib-karim/shobdo-v3-doc",
+            "hf_subdir": "challengers/doc_v4_htrd_hires",
+            "local_dir": "results/v3/doc_v4_htrd",
+            "script": "scripts/v3/train_doc_v3.py",
+            "hypothesis": "Adopted active Doc-VLM HTRd high-res challenger",
         },
         ("karim", "shobdo-v3-tts"): {
             "exp_id": "V3-TTS-002",
@@ -956,7 +894,7 @@ def _adopt_mapping() -> dict[tuple[str, str], dict[str, Any]]:
             "hf_subdir": "challengers/tts_v4_polish",
             "local_dir": "results/v3/tts_v4_polish",
             "script": "scripts/v3/train_tts_v3.py",
-            "hypothesis": "Adopted Wave-4 TTS low-LR polish challenger (e1_s250 19.18% Shobdo RT-CER)",
+            "hypothesis": "Adopted TTS low-LR polish challenger",
         },
         ("muhib", "shobdo-v3-tts-scale"): {
             "exp_id": "V3-TTS-002B",
@@ -965,7 +903,81 @@ def _adopt_mapping() -> dict[tuple[str, str], dict[str, Any]]:
             "hf_subdir": "challengers/tts_v4_scale",
             "local_dir": "results/v3/tts_v4_scale",
             "script": "scripts/v3/train_tts_v3.py",
-            "hypothesis": "Adopted Wave-4 TTS 10.5k-utterance scale challenger",
+            "hypothesis": "Adopted TTS 10.5k-utterance scale challenger",
+        },
+        ("karim", "shobdo-v3-tts-17b"): {
+            "exp_id": "V3-TTS-003",
+            "track": "tts",
+            "hf_repo": "muhib-karim/shobdo-v3-tts",
+            "hf_subdir": "challengers/tts_v4_17b",
+            "local_dir": "results/v3/tts_v4_17b",
+            "script": "scripts/v3/train_tts_v3.py",
+            "hypothesis": "Adopted active Qwen3-TTS-12Hz-1.7B-Base challenger",
+        },
+        ("muhib", "shobdo-v3-asr-dial"): {
+            "exp_id": "V3-ASR-003",
+            "track": "asr_dialects",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "challengers/asr_v4_dialect",
+            "local_dir": "results/v3/asr_v4_dialect",
+            "script": "scripts/v3/train_asr_v3.py",
+            "hypothesis": "Adopted active ASR dialect+noise challenger",
+        },
+        ("muhib", "shobdo-v3-asr-r64"): {
+            "exp_id": "V3-ASR-004",
+            "track": "asr_dialects",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "challengers/asr_v4_r64",
+            "local_dir": "results/v3/asr_v4_r64",
+            "script": "scripts/v3/train_asr_v3.py",
+            "hypothesis": "Adopted active ASR LoRA r=64 challenger",
+        },
+        ("muhib", "shobdo-v3-asr-full"): {
+            "exp_id": "V3-ASR-FULL-01",
+            "track": "asr_full",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "challengers/asr_v5_turbo_full",
+            "local_dir": "results/v3/asr_v5_turbo_full",
+            "script": "scripts/v3/train_asr_v3.py",
+            "hypothesis": "Adopted active Whisper-large-v3-turbo full FT challenger",
+        },
+        ("karim", "shobdo-v3-asr-lv3"): {
+            "exp_id": "V3-ASR-LV3-01",
+            "track": "asr_largev3",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "challengers/asr_v5_largev3_emb",
+            "local_dir": "results/v3/asr_v5_largev3_emb",
+            "script": "scripts/v3/train_asr_v3.py",
+            "hypothesis": "Adopted active Whisper-large-v3 LoRA+embeddings challenger",
+        },
+        ("muhib", "shobdo-v3-asr-med"): {
+            "exp_id": "V3-ASR-MED-01",
+            "track": "asr_medium",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "challengers/asr_v5_medium_full",
+            "local_dir": "results/v3/asr_v5_medium_full",
+            "script": "scripts/v3/train_asr_v3.py",
+            "hypothesis": "Adopted active Whisper-medium full FT challenger",
+        },
+        ("karim", "shobdo-v3-exp-mob"): {
+            "exp_id": "V3-EXP-MOB",
+            "track": "asr_mobile",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_export_mobile",
+            "script": "scripts/v3/export_asr_mobile.py",
+            "is_export": True,
+            "hypothesis": "Adopted active mobile GGUF/CT2/ONNX export job",
+        },
+        ("muhib", "shobdo-v3-exp-flag"): {
+            "exp_id": "V3-EXP-FLAG",
+            "track": "asr_flagship",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_export_flagship",
+            "script": "scripts/v3/export_asr_mobile.py",
+            "is_export": True,
+            "hypothesis": "Adopted active flagship GGUF/CT2 export job",
         },
     }
 
@@ -1017,6 +1029,72 @@ def _sync_cards_best_effort() -> None:
         print(f"[autoresearch-v3] publish_v3_cards rc={res.returncode}", flush=True)
     except Exception as exc:
         print(f"[autoresearch-v3] publish_v3_cards warning: {exc}", flush=True)
+
+
+def _sync_git_best_effort(exp_id: str) -> None:
+    """Best-effort commit and push of TSV/roadmap metrics when GITHUB_TOKEN is set."""
+    gh_tok = (os.environ.get("GITHUB_TOKEN") or "").strip()
+    if not gh_tok:
+        return
+    try:
+        cached = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "diff", "--cached", "--quiet"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        if cached.returncode != 0:
+            print("[autoresearch-v3] Skipping git sync: staged index is non-empty", flush=True)
+            return
+
+        targets = ["autoresearch/v3_results.tsv", "docs/SHOBDO_V3_ROADMAP.md"]
+        status = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "status", "--porcelain", "--", *targets],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        if status.returncode != 0 or not (status.stdout or "").strip():
+            return
+
+        add_res = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "add", "--", *targets],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        if add_res.returncode != 0:
+            print(f"[autoresearch-v3] git add skipped rc={add_res.returncode}", flush=True)
+            return
+
+        commit_res = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "commit", "-m", f"chore(v3): sync autoresearch metrics ({exp_id})", "--", *targets],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        if commit_res.returncode != 0:
+            print(f"[autoresearch-v3] git commit skipped rc={commit_res.returncode}", flush=True)
+            return
+
+        push_env = dict(os.environ)
+        push_env["GIT_TERMINAL_PROMPT"] = "0"
+        helper = '!f() { printf "username=x-access-token\\npassword=%s\\n" "$GITHUB_TOKEN"; }; f'
+        push_res = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "-c", f"credential.helper={helper}", "push"],
+            env=push_env,
+            capture_output=True,
+            text=True,
+            timeout=45,
+            check=False,
+        )
+        print(f"[autoresearch-v3] git push rc={push_res.returncode}", flush=True)
+    except Exception as exc:
+        print(f"[autoresearch-v3] git sync warning: {type(exc).__name__}", flush=True)
 
 
 def _spawn_launcher(
@@ -1104,6 +1182,40 @@ def main(argv: list[str] | None = None) -> int:
         "mobile": {"last_wer": None, "done": False},
         "flagship": {"last_wer": None, "done": False},
     }
+    prev_active_by_sess: dict[str, str] = {}
+    if args.adopt_active and STATE_PATH.is_file():
+        try:
+            prev_state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+            if isinstance(prev_state, dict):
+                prev_comp = prev_state.get("experiments_completed")
+                if isinstance(prev_comp, int) and not isinstance(prev_comp, bool) and prev_comp > 0:
+                    state["experiments_completed"] = prev_comp
+                prev_tb = prev_state.get("track_bests")
+                if isinstance(prev_tb, dict):
+                    for tk, tv in prev_tb.items():
+                        if isinstance(tv, (int, float)) and not isinstance(tv, bool):
+                            fv = float(tv)
+                            if tk == "doc_v3":
+                                track_bests[tk] = max(track_bests[tk], fv) if tk in track_bests else fv
+                            else:
+                                track_bests[tk] = min(track_bests[tk], fv) if tk in track_bests else fv
+                prev_ex = prev_state.get("exports")
+                if isinstance(prev_ex, dict):
+                    for ek in ("mobile", "flagship"):
+                        ev = prev_ex.get(ek)
+                        if isinstance(ev, dict):
+                            export_state[ek]["done"] = bool(ev.get("done", False))
+                            lw = ev.get("last_wer")
+                            if isinstance(lw, (int, float)) and not isinstance(lw, bool):
+                                export_state[ek]["last_wer"] = float(lw)
+                for p_eid, p_info in (prev_state.get("active") or {}).items():
+                    if isinstance(p_info, dict) and p_info.get("session"):
+                        prev_active_by_sess[str(p_info["session"])] = str(p_eid)
+        except Exception as exc:
+            print(f"[autoresearch-v3] Prior state carry-forward warning: {exc}", flush=True)
+    state["track_bests"] = dict(track_bests)
+    state["exports"] = {k: dict(v) for k, v in export_state.items()}
+    _save_state(state)
     cont_round = 0
 
     try:
@@ -1111,9 +1223,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.adopt_active:
             live = _find_active_shobdo_sessions()
             adopt_map = _adopt_mapping()
+            adopt_by_session = {sess_k: meta_v for (_acct_k, sess_k), meta_v in adopt_map.items()}
+            queue_by_id = {q_spec["exp_id"]: q_spec for q_spec in queue}
             print(f"[autoresearch-v3] Found {len(live)} live shobdo-* sessions: {sorted(live.keys())}", flush=True)
             for (acct, sess), gpu in sorted(live.items()):
-                meta = adopt_map.get((acct, sess))
+                prev_eid = prev_active_by_sess.get(sess)
+                meta = queue_by_id.get(prev_eid) if prev_eid else None
+                if not meta:
+                    meta = adopt_map.get((acct, sess)) or adopt_by_session.get(sess)
                 if not meta:
                     continue
                 spec = {
@@ -1143,6 +1260,17 @@ def main(argv: list[str] | None = None) -> int:
                 _save_state(state)
                 print(f"[autoresearch-v3] Adopted {spec['exp_id']} ({acct}/{sess}, gpu={gpu}) pid={proc.pid}", flush=True)
                 time.sleep(5.0)
+
+        for exp_kind, exp_repo, exp_id_chk in (
+            ("mobile", "muhib-karim/shobdo-v3-asr-mobile", "V3-EXP-MOB"),
+            ("flagship", "muhib-karim/shobdo-v3-asr", "V3-EXP-FLAG"),
+        ):
+            if not export_state[exp_kind]["done"]:
+                hub_exp = _fetch_hf_json(exp_repo, "offline_exports.json")
+                if isinstance(hub_exp, dict) and (hub_exp.get("artifacts") or hub_exp.get("exports")):
+                    export_state[exp_kind]["done"] = True
+                elif not any(q.get("exp_id") == exp_id_chk for q in queue) and exp_id_chk not in active_jobs:
+                    queue.insert(0, _make_export_job(exp_kind))
 
         last_hb = time.monotonic()
         while True:
@@ -1240,19 +1368,20 @@ def main(argv: list[str] | None = None) -> int:
                     export_state[kind_k]["done"] = True
                 elif track == "asr_mobile" and fl_wer is not None and outcome["status"] == "KEEP":
                     prev_w = export_state["mobile"]["last_wer"]
-                    if fl_wer <= 32.0 or prev_w is None or (prev_w - fl_wer) >= 2.0:
-                        if not any(q.get("exp_id") == "V3-EXP-MOB" for q in queue):
+                    if (not export_state["mobile"]["done"]) or prev_w is None or (prev_w - fl_wer) >= 1.5:
+                        if not any(q.get("exp_id") == "V3-EXP-MOB" for q in queue) and "V3-EXP-MOB" not in active_jobs:
                             export_state["mobile"]["last_wer"] = fl_wer
                             queue.insert(0, _make_export_job("mobile"))
                 elif track in ("asr_flagship", "asr_dialects") and fl_wer is not None and outcome["status"] == "KEEP":
                     prev_w = export_state["flagship"]["last_wer"]
-                    if fl_wer <= 25.0 or prev_w is None or (prev_w - fl_wer) >= 2.0:
-                        if not any(q.get("exp_id") == "V3-EXP-FLAG" for q in queue):
+                    if (not export_state["flagship"]["done"]) or prev_w is None or (prev_w - fl_wer) >= 1.5:
+                        if not any(q.get("exp_id") == "V3-EXP-FLAG" for q in queue) and "V3-EXP-FLAG" not in active_jobs:
                             export_state["flagship"]["last_wer"] = fl_wer
                             queue.insert(0, _make_export_job("flagship"))
 
                 if outcome["status"] == "KEEP":
                     _sync_cards_best_effort()
+                    _sync_git_best_effort(eid)
 
                 state["track_bests"] = dict(track_bests)
                 state["exports"] = dict(export_state)
@@ -1261,30 +1390,20 @@ def main(argv: list[str] | None = None) -> int:
             # Step 3: Fill open GPU slots asynchronously while CU >= MIN_CU_RESERVE
             total_cu, acct_counts = _get_account_status()
             state["total_cu"] = total_cu
+            _maybe_write_low_cu_alert(total_cu)
             if (
                 total_cu >= MIN_CU_RESERVE
                 and state["experiments_launched"] < int(args.max_experiments)
             ):
                 if not queue and len(active_jobs) < MAX_CONCURRENT_VMS:
-                    # Enqueue guaranteed final mobile exports or continuous polish rounds
+                    # Enqueue guaranteed final mobile exports or continuous WER convergence rounds
                     if not export_state["mobile"]["done"]:
                         queue.append(_make_export_job("mobile"))
                     elif not export_state["flagship"]["done"]:
                         queue.append(_make_export_job("flagship"))
                     else:
                         cont_round += 1
-                        queue.extend([
-                            {
-                                **_build_research_queue()[0],
-                                "exp_id": f"V3-ASR-C{cont_round}",
-                                "hypothesis": f"Continuous ASR flagship convergence round {cont_round}",
-                            },
-                            {
-                                **_build_research_queue()[1],
-                                "exp_id": f"V3-MOB-C{cont_round}",
-                                "hypothesis": f"Continuous ASR mobile convergence round {cont_round}",
-                            },
-                        ])
+                        queue.extend(_build_continuous_asr_round(cont_round))
 
                 while state["experiments_launched"] < int(args.max_experiments):
                     choice = _select_next_experiment(

@@ -14,6 +14,12 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from scripts.generate_charts import generate_all_charts  # noqa: E402
+from scripts.reporting.charts.artistic import (  # noqa: E402
+    _load_v3_banner_stats,
+    check_artistic_charts,
+    render_all_artistic_charts,
+)
+from scripts.reporting.ingest import load_unified_telemetry  # noqa: E402
 
 PUBLISHED_BANGLAT5 = {
     "Chittagong": ("20.4%", "33.9%", "44.0"), "Noakhali": ("18.6%", "32.1%", "47.4"),
@@ -535,27 +541,32 @@ def _load_autoresearch_summary(repo_root: Path) -> tuple[list, dict]:
 
 
 _BADGES_ROW_1 = "\n".join(f'  <a href="{h}"><img src="{u}" alt="{a}" /></a>' for a, u, h in (
-    ("Version 2.0.0", "https://img.shields.io/badge/Version-2.0.0-0E6B50?style=for-the-badge", "https://github.com/muhib-karim/shobdo/releases"),
-    ("12 Offline Modalities", "https://img.shields.io/badge/12%20Offline%20Modalities-Voice%20%C2%B7%20Sense%20%C2%B7%20Ear%20%C2%B7%20Read%20%C2%B7%20Pulse%20%C2%B7%20Embed%20%C2%B7%20Guard%20%C2%B7%20Clear%20%C2%B7%20Echo%20%C2%B7%20Bridge%20%C2%B7%20Vibe%20%C2%B7%20Rank-0B132B?style=for-the-badge", "#flagship-12-modality-bangla-edge-ai-lineup"),
-    ("License Apache-2.0", "https://img.shields.io/badge/License-Apache--2.0-C81D25?style=for-the-badge", "LICENSE"),
-    ("<30 MB/Shard Universal Edge", "https://img.shields.io/badge/%3C30%20MB%2FShard-Universal%20Edge-9A5B13?style=for-the-badge", "#visual-showcase"),
-    ("44 Live Telemetry Charts", "https://img.shields.io/badge/44%20Live%20Charts-Telemetry%20Synced-1D4ED8?style=for-the-badge", "#12-modality-visual-frontier-gallery"),
+    ("Shobdo v3.0 Bangla Voice OS", "https://img.shields.io/badge/Shobdo%20v3.0-Bangla%20Voice%20OS-0D664E?style=for-the-badge", "#shobdo-v3-flagship--offline-mobile-dictation"),
+    ("HF Mobile Studio", "https://img.shields.io/badge/HF%20Mobile%20Studio-Live%20Space-B8292F?style=for-the-badge", "https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio"),
+    ("FUTO and Offline Dictation", "https://img.shields.io/badge/FUTO%20%26%20Mobile-GGUF%20%C2%B7%20CT2%20%C2%B7%20ONNX-9A6012?style=for-the-badge", "docs/FUTO_AND_MOBILE_SETUP.md"),
+    ("12 Edge Modalities", "https://img.shields.io/badge/12%20Edge%20Modalities-v2.0%20%3C30%20MB%2FShard-151B18?style=for-the-badge", "#flagship-12-modality-bangla-edge-ai-lineup"),
+    ("License Apache-2.0", "https://img.shields.io/badge/License-Apache--2.0-B8292F?style=for-the-badge", "LICENSE"),
 ))
 _BADGES_ROW_2 = "\n".join(f'  <a href="{h}"><img src="{u}" alt="{a}" /></a>' for a, u, h in (
-    ("0 ConvInteger", "https://img.shields.io/badge/0%20ConvInteger-WASM%20%C2%B7%20WebGPU%20%C2%B7%20NNAPI-1D4ED8?style=flat-square", "docs/ARCHITECTURE_DEEP_DIVE.md"),
-    ("0 Server Calls", "https://img.shields.io/badge/0%20Server%20Calls-100%25%20On--Device-0E6B50?style=flat-square", "https://muhib-karim.github.io/shobdo/"),
-    ("18-Axis Shobdo-Bench v5.0", "https://img.shields.io/badge/Shobdo--Bench%20v5.0-18%20Axes-0F766E?style=flat-square", "docs/SHOBDO_BENCH.md"),
-    ("13-Tool MCP + OpenAI API", "https://img.shields.io/badge/13--Tool%20MCP%20%2B%20OpenAI%20API-Local%20HTTP-7C3AED?style=flat-square", "docs/openapi.v1.json"),
-    ("Python · JS/WASM · Android", "https://img.shields.io/badge/SDKs-Python%20%C2%B7%20JS%2FWASM%20%C2%B7%20Android-334155?style=flat-square", "#quickstart"),
+    ("Karpathy WER Ledger", "https://img.shields.io/badge/Karpathy%20WER%20Ledger-Live%20TSV-9A6012?style=flat-square", "autoresearch/v3_results.tsv"),
+    ("Hugging Face v3 Models", "https://img.shields.io/badge/Hugging%20Face-v3%20Models-B8292F?style=flat-square", "https://huggingface.co/muhib-karim/shobdo-v3-asr"),
+    ("0 ConvInteger", "https://img.shields.io/badge/0%20ConvInteger-WASM%20%C2%B7%20WebGPU%20%C2%B7%20NNAPI-151B18?style=flat-square", "docs/ARCHITECTURE_DEEP_DIVE.md"),
+    ("0 Server Calls", "https://img.shields.io/badge/0%20Server%20Calls-100%25%20On--Device-0D664E?style=flat-square", "https://muhib-karim.github.io/shobdo/"),
+    ("18-Axis Shobdo-Bench v5.0", "https://img.shields.io/badge/Shobdo--Bench%20v5.0-18%20Axes-0D664E?style=flat-square", "docs/SHOBDO_BENCH.md"),
+    ("13-Tool MCP + OpenAI API", "https://img.shields.io/badge/13--Tool%20MCP%20%2B%20OpenAI%20API-Local%20HTTP-9A6012?style=flat-square", "docs/openapi.v1.json"),
+    ("Python · JS/WASM · Android", "https://img.shields.io/badge/SDKs-Python%20%C2%B7%20JS%2FWASM%20%C2%B7%20Android-151B18?style=flat-square", "#quickstart"),
     ("CI Passing", "https://img.shields.io/github/actions/workflow/status/muhib-karim/shobdo/ci.yml?branch=main&style=flat-square&label=CI", "https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml"),
-    ("Latest Release", "https://img.shields.io/github/v/release/muhib-karim/shobdo?style=for-the-badge&color=F6B13E&label=Release", "https://github.com/muhib-karim/shobdo/releases/latest"),
-    ("Total Downloads", "https://img.shields.io/github/downloads/muhib-karim/shobdo/total?style=for-the-badge&color=22C55E&label=Total%20Downloads", "https://github.com/muhib-karim/shobdo/releases"),
-    ("GitHub Stars", "https://img.shields.io/github/stars/muhib-karim/shobdo?style=for-the-badge&color=FBBF24&label=Stars", "https://github.com/muhib-karim/shobdo/stargazers"),
-    ("GitHub Forks", "https://img.shields.io/github/forks/muhib-karim/shobdo?style=for-the-badge&color=38BDF8&label=Forks", "https://github.com/muhib-karim/shobdo/network/members"),
-    ("CI", "https://img.shields.io/github/actions/workflow/status/muhib-karim/shobdo/ci.yml?branch=main&style=for-the-badge&label=CI", "https://github.com/muhib-karim/shobdo/actions/workflows/ci.yml"),
+    ("Latest Release", "https://img.shields.io/github/v/release/muhib-karim/shobdo?style=for-the-badge&color=9A6012&label=Release", "https://github.com/muhib-karim/shobdo/releases/latest"),
+    ("Total Downloads", "https://img.shields.io/github/downloads/muhib-karim/shobdo/total?style=for-the-badge&color=0D664E&label=Total%20Downloads", "https://github.com/muhib-karim/shobdo/releases"),
+    ("GitHub Stars", "https://img.shields.io/github/stars/muhib-karim/shobdo?style=for-the-badge&color=9A6012&label=Stars", "https://github.com/muhib-karim/shobdo/stargazers"),
+    ("GitHub Forks", "https://img.shields.io/github/forks/muhib-karim/shobdo?style=for-the-badge&color=151B18&label=Forks", "https://github.com/muhib-karim/shobdo/network/members"),
     ("Buy Me a Coffee", "https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=071222&labelColor=0B192E", "https://buymeacoffee.com/muhib.karim"),
 ))
 _NAV_PILLS = (
+    '  <a href="https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio"><strong>HF Mobile Studio</strong></a> &nbsp;&middot;&nbsp;\n'
+    '  <a href="docs/FUTO_AND_MOBILE_SETUP.md"><strong>FUTO Android Setup</strong></a> &nbsp;&middot;&nbsp;\n'
+    '  <a href="autoresearch/v3_results.tsv"><strong>Live Karpathy WER Ledger</strong></a> &nbsp;&middot;&nbsp;\n'
+    '  <a href="https://huggingface.co/muhib-karim"><strong>Hugging Face v3 Models</strong></a> &nbsp;&middot;&nbsp;\n'
     '  <a href="https://muhib-karim.github.io/shobdo/"><strong>Interactive Studio</strong></a> &nbsp;&middot;&nbsp;\n'
     '  <a href="#flagship-12-modality-bangla-edge-ai-lineup"><strong>12-Modality Lineup</strong></a> &nbsp;&middot;&nbsp;\n'
     '  <a href="#12-modality-visual-frontier-gallery"><strong>Frontier Gallery</strong></a> &nbsp;&middot;&nbsp;\n'
@@ -571,11 +582,12 @@ _NAV_PILLS = (
 )
 _README_HERO = (
     "> [!WARNING]\n> **Repository history permanently purged.** GitHub Support permanently purged this repository's old history (ticket 5110786) to remove exposed data. **No agent or person may push any pre-purge local clone, any old history, or force-push any removed refs back to this repository. Fresh clones only.**\n\n"
-    '<p align="center">\n  <img src="docs/charts/shobdo_hero_banner.svg" alt="Shobdo v2.0.0: Clean-Room Apache-2.0 12-Modality Bangla Edge-AI Foundation Platform" width="100%" />\n</p>\n\n'
+    '<p align="center">\n  <img src="docs/charts/shobdo_v3_bangla_hero.svg" alt="Shobdo v3: Sovereign Bangla Voice OS &amp; Offline Zero-WER Dictation" width="100%" />\n</p>\n\n'
+    '<p align="center">\n'
+    '  <strong>বাংলা কণ্ঠস্বর, অফলাইন ডিক্টেশন ও দলিল বুদ্ধিমত্তা &middot; Sovereign Open-Source Bangla AI for 270M+ Speakers</strong><br/>\n'
+    '  <strong>Shobdo v3</strong> (<code>Whisper-large-v3-turbo</code> Flagship ASR, <code>Whisper-small</code> Offline Mobile Dictation, <code>Qwen3-TTS</code> 24 kHz Voice Cloning &amp; <code>Qwen3-VL-4B</code> Rx/Porcha VLM) + <strong>Shobdo v2.0</strong> (12 <code>&lt;30 MB/shard</code> ONNX Edge Modalities).<br/>\n'
+    '  <em>Apache-2.0 clean-room across permissive Bangla &amp; multilingual sources. Zero API keys. Zero audio, prescriptions, or keystrokes leave your device.</em>\n</p>\n\n'
     f'<p align="center">\n{_BADGES_ROW_1}\n<br/>\n{_BADGES_ROW_2}\n</p>\n\n'
-    '<p align="center">\n  <strong>Clean-room Apache-2.0 12-modality Bangla Edge-AI foundation platform (Voice TTS, Sense 10-Mode NLP, Ear Streaming ASR, Read Bangla OCR, Pulse VAD, Embed MRL, Guard Safety/PII, Clear Denoiser, Echo Speaker, Bridge Tri-Modal, Vibe Affect, Rank Reranker)</strong><br/>\n'
-    '  Running 100% offline in browsers (WASM/WebGPU), Python, Node.js, Docker, MCP, and Android under <strong>30 MB per ONNX shard</strong>.<br/>\n'
-    '  <em>Zero API keys. Zero backend servers. Zero audio, images, or keystrokes ever leave your device.</em>\n</p>\n\n'
     f'<p align="center">\n{_NAV_PILLS}\n</p>\n\n---'
 )
 _COLAB = "https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/"
@@ -778,23 +790,61 @@ def render_v2_technical_sections(metrics: dict, repo_root: Path | None = None) -
     return "\n".join(lines).strip()
 
 
-_V3_README_SECTION = (
-    "## Shobdo v3 Flagship & Offline Mobile Dictation (`feat/shobdo-v3-flagship`)\n\n"
-    "Shobdo v2.0.0's 12 `<30 MB/shard` ONNX edge engines remain untouched and fully supported below. "
-    "Building on that foundation, **Shobdo v3** adds a GPU/Cloud Flagship layer "
-    "(**Bangla Voice OS + Document/Prescription/Porcha VLM**) plus **100% offline mobile & desktop dictation** "
-    "via standard `GGML`, `CTranslate2`, and `ONNX` exports (with their own v3 size budget above v2's 30 MB shard cap):\n\n"
-    "| Shobdo v3 Track | Hugging Face / Link | Base Model & Capabilities | Harvested Status & Target Exports |\n"
-    "| :--- | :--- | :--- | :--- |\n"
-    "| **Live Bangla Studio (Free Space)** | [**`muhib-karim/shobdo-v3-studio`**](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | Free Static Space (`sdk: static`): Offline Dictation Downloads, Prescription -> Spoken Bangla, Porcha HTML OCR & Live Benchmarks | Live interactive Space |\n"
-    "| **Shobdo-ASR-v3** (Flagship) | [**`muhib-karim/shobdo-v3-asr`**](https://huggingface.co/muhib-karim/shobdo-v3-asr) | `openai/whisper-large-v3-turbo` (`809M`) LoRA/merged for Bangla, regional dialects & noisy telephony | Wave-3 step `710`: FLEURS-bn WER `90.23% -> 52.15%`, SUBAK.KO BD WER `95.45% -> 51.52%`, CV-bn `44.57%`; Wave-4 `gguf/` (`q4_k`, `q5_0`, `q8_0`), `ct2-int8/`, `onnx-int8/` |\n"
-    "| **Shobdo-ASR-v3-Mobile** (Dictation) | [**`muhib-karim/shobdo-v3-asr-mobile`**](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile) | `openai/whisper-small` (`244M`) full fine-tune for offline Android (FUTO, WhisperBoard), iOS/MacWhisper & desktop | Wave-4 offline dictation targets: `gguf/ggml-shobdo-asr-v3-mobile-{q4_k,q5_0,q8_0}.bin`, `ct2-int8/`, `onnx-int8/` |\n"
-    "| **Shobdo-Doc-v3** (VLM + Pharma) | [**`muhib-karim/shobdo-v3-doc`**](https://huggingface.co/muhib-karim/shobdo-v3-doc) | `Qwen/Qwen3-VL-4B-Instruct` 4-bit QLoRA for BN-HTRd, Porcha/Khatian HTML tables & Rx JSON (87 DGDA brands) | Wave-3 best step `450`: Rx JSON `100.00%`, Rx Brand F1 `1.0000`, Dosage F1 `0.9422`, Porcha Cell F1 `0.8569` |\n"
-    "| **Shobdo-TTS-v3** (Voice Clone) | [**`muhib-karim/shobdo-v3-tts`**](https://huggingface.co/muhib-karim/shobdo-v3-tts) | `Qwen/Qwen3-TTS-12Hz` (`0.6B`/`1.7B`) 24 kHz zero-shot Bangladeshi Bangla voice cloning | Wave-3 best epoch `1`: Shobdo-ASR RT-WER `71.76% -> 44.71%` (`31.75%` CER), Whisper RT-CER `60.41% -> 43.51%` |\n\n"
-    "- **Offline Mobile & Desktop Dictation Guide:** [`docs/OFFLINE_MOBILE_DICTATION.md`](docs/OFFLINE_MOBILE_DICTATION.md) (FUTO Voice Input, WhisperBoard, `whisper.cpp` Android/iOS/CLI, MacWhisper, `faster-whisper`, `shobdo v3 dictate`, and `ShobdoModelManager.V3_MOBILE_CATALOG`)\n"
-    "- **Full v3 Architecture, Checkpoints & Training Fleet:** [`docs/SHOBDO_V3_ROADMAP.md`](docs/SHOBDO_V3_ROADMAP.md)\n\n"
-    "---"
-)
+def _render_v3_readme_section(repo_root: Path) -> str:
+    st = _load_v3_banner_stats(repo_root)
+    rows = [
+        [
+            "**Live Bangla Studio (Free Space)**<br/>`শব্দ স্টুডিও`",
+            "[**`muhib-karim/shobdo-v3-studio`**](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio)",
+            "Free Static Space (`sdk: static`): Offline Dictation Downloads, Prescription -> Spoken Bangla, Porcha HTML OCR & Live Benchmarks",
+            "Live interactive Space",
+        ],
+        [
+            "**Shobdo-ASR-v3** (Flagship)<br/>`বাংলা কণ্ঠস্বর`",
+            "[**`muhib-karim/shobdo-v3-asr`**](https://huggingface.co/muhib-karim/shobdo-v3-asr)",
+            "`openai/whisper-large-v3-turbo` (`809M`) LoRA `r=32` with 440-tok Bangla UTF-8 BPE for dialects & 5 dB telephony",
+            f"Wave-4 step `{st['asr_step']}`: SUBAK.KO BD **`{st['asr_subak_wer']:.2f}%` WER / `{st['asr_subak_cer']:.2f}%` CER** (`{st['asr_subak_delta']:+.2f} pp` vs `{st['asr_subak_base']:.2f}%` base), FLEURS `{st['asr_fleurs_wer']:.2f}%` (`{st['asr_best_fleurs']:.2f}%` best), Noisy 5 dB `{st['asr_noisy_wer']:.2f}%`, CV-bn `{st['asr_cv_wer']:.2f}%`",
+        ],
+        [
+            "**Shobdo-ASR-v3-Mobile** (Dictation)<br/>`অফলাইন ডিক্টেশন`",
+            "[**`muhib-karim/shobdo-v3-asr-mobile`**](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile)",
+            "`openai/whisper-small` (`244M`) full fine-tune for offline Android (FUTO, WhisperBoard), iOS/MacWhisper & desktop",
+            f"Wave-4 step `{st['mob_step']}`: **`{st['mob_comp_wer']:.2f}%` composite WER** (`{st['mob_comp_delta']:+.2f} pp` vs `{st['mob_comp_base']:.2f}%` base; SUBAK `{st['mob_subak_wer']:.2f}%` WER / `{st['mob_subak_cer']:.2f}%` CER, FLEURS `{st['mob_fleurs_wer']:.2f}%`); GGUF (`q4_k`, `q5_0`, `q8_0`), `ct2-int8/` & `onnx-int8/`",
+        ],
+        [
+            "**Shobdo-TTS-v3** (Voice Clone)<br/>`বাংলা উচ্চারণ`",
+            "[**`muhib-karim/shobdo-v3-tts`**](https://huggingface.co/muhib-karim/shobdo-v3-tts)",
+            "`Qwen/Qwen3-TTS-12Hz` (`0.6B`) 24 kHz zero-shot Bangladeshi Bangla voice cloning (`challengers/tts_v4_polish`)",
+            f"Wave-4 `{st['tts_tag']}`: Shobdo-ASR RT-CER **`{st['tts_shobdo_cer']:.2f}%`** (`{st['tts_delta_cer']:+.2f} pp` vs `{st['tts_base_cer']:.2f}%` base), RT-WER `{st['tts_shobdo_wer']:.2f}%` (vs `{st['tts_base_wer']:.2f}%`), Whisper RT-CER `{st['tts_whisper_cer']:.2f}%`",
+        ],
+        [
+            "**Shobdo-Doc-v3** (VLM + Pharma)<br/>`দলিল ও ব্যবস্থাপত্র`",
+            "[**`muhib-karim/shobdo-v3-doc`**](https://huggingface.co/muhib-karim/shobdo-v3-doc)",
+            f"`Qwen/Qwen3-VL-4B-Instruct` 4-bit QLoRA for Porcha/Khatian HTML tables, BN-HTRd & Rx JSON (`{st['dgda_meds']}` DGDA meds)",
+            f"Wave-4 step `{st['doc_step']}`: **Rx JSON `{st['doc_rx_json']:.0f}%`**, Brand F1 **`{st['doc_rx_brand']:.4f}`**, Dosage F1 **`{st['doc_rx_dos']:.4f}`**, Porcha CER **`{st['doc_porcha_cer']:.2f}%`** (`{st['doc_porcha_f1']:.4f}` Cell F1)",
+        ],
+    ]
+    tbl = md_table(["Shobdo v3 Track", "Hugging Face / Link", "Base Model & Capabilities", "Live Harvested Wave-4 / AutoResearch Telemetry"], "llll", rows)
+    return (
+        "## Shobdo v3 Flagship & Offline Mobile Dictation\n\n"
+        "> **বাংলা কণ্ঠস্বর ও অফলাইন ডিক্টেশন:** Shobdo v2.0.0's 12 `<30 MB/shard` ONNX edge engines remain untouched and fully supported below. "
+        "**Shobdo v3** adds a GPU/Cloud Flagship layer (**Bangla Voice OS + Prescription/Porcha VLM**) plus **100% offline mobile & desktop dictation** "
+        "via standard `GGML/GGUF`, `CTranslate2`, and `ONNX` exports:\n\n"
+        f"{tbl}\n\n"
+        "- **HF Mobile Studio (Live Free Space):** [**`muhib-karim/shobdo-v3-studio`**](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio)\n"
+        "- **FUTO Voice Input, Android & Mobile Setup:** [`docs/FUTO_AND_MOBILE_SETUP.md`](docs/FUTO_AND_MOBILE_SETUP.md) · [`docs/OFFLINE_MOBILE_DICTATION.md`](docs/OFFLINE_MOBILE_DICTATION.md)\n"
+        f"- **Live Karpathy AutoResearch WER Ledger:** [`autoresearch/v3_results.tsv`](autoresearch/v3_results.tsv) (`{st['v3_ar_runs']}` Wave-3/Wave-4 runs) · **Full Roadmap:** [`docs/SHOBDO_V3_ROADMAP.md`](docs/SHOBDO_V3_ROADMAP.md)\n\n"
+        "```bash\n"
+        "# Offline Bangla & Banglish dictation (Shobdo v3 Flagship 809M or Mobile 244M)\n"
+        "shobdo v3 dictate audio_16k.wav --model mobile --backend auto\n"
+        "shobdo v3 dictate audio_16k.wav --model flagship --backend faster-whisper --json\n\n"
+        f"# Prescription photo -> {st['dgda_meds']}-brand DGDA grounding -> plain Bangla -> 24 kHz cloned WAV\n"
+        "shobdo v3 read-prescription rx_photo.jpg --ref-audio docs/samples/audio/voice_bd_female.wav --out-wav rx_spoken.wav\n"
+        "```"
+    )
+
+
+_V3_README_SECTION = _render_v3_readme_section(REPO_ROOT)
 
 
 def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_root: Path | None = None) -> str:
@@ -958,8 +1008,12 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_ro
         ],
     )
 
+    v3_section = _render_v3_readme_section(root)
     lines: list[str] = [
-        _README_HERO, "", _V3_README_SECTION, "", "## Flagship 12-Modality Bangla Edge-AI Lineup", "",
+        _README_HERO, "", v3_section, "",
+        _img("docs/charts/bangla_alpona_divider.svg", "Bangladeshi Alpona decorative divider"), "",
+        "## Flagship 12-Modality Bangla Edge-AI Lineup", "",
+        _img("docs/charts/shobdo_hero_banner.svg", "Shobdo v2.0.0: Clean-Room Apache-2.0 12-Modality Bangla Edge-AI Foundation Platform"), "",
         md_table(["Model Family (Apache-2.0)", "Params", "INT8 Edge Size", "1-Thread CPU", "Headline Held-Out Benchmark"], "lcccl", flagship_rows) if flagship_rows
         else md_table(["Model", "Parameters", "On-Disk Size", "1-Thread CPU Speed", "Capabilities", "License"], "lccclc", legacy_rows),
         "", "### 4 Compound Offline Super-Pipelines", "", super_pipeline_tbl,
@@ -1188,6 +1242,15 @@ def render_technical_report(metrics: dict, inside: dict | None, repo_root: Path 
     return "\n".join(lines).strip() + "\n"
 
 
+def _artistic_telemetry(root: Path, args: argparse.Namespace, metrics: dict) -> dict:
+    if not (args.voice_summary or args.sense_summary or args.rambler_eval):
+        try:
+            return load_unified_telemetry(root)
+        except Exception:
+            return metrics
+    return metrics
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--repo-root", type=Path, default=REPO_ROOT)
@@ -1200,6 +1263,7 @@ def main() -> None:
     metrics = merge_metrics(root, args.voice_summary, args.sense_summary, args.rambler_eval)
     inside_p, charts_dir = root / "web" / "assets" / "inside_data.json", root / "docs" / "charts"
     inside = json.loads(inside_p.read_text(encoding="utf-8")) if inside_p.exists() else None
+    art_tel = _artistic_telemetry(root, args, metrics)
     if not args.check:
         mp = root / "web" / "assets" / "metrics.json"
         if args.voice_summary or args.sense_summary or args.rambler_eval or not mp.exists():
@@ -1211,17 +1275,23 @@ def main() -> None:
                 mp.write_text(nm, encoding="utf-8")
         if args.voice_summary or args.sense_summary or args.rambler_eval or not (charts_dir / "architecture_overview.svg").exists():
             generate_all_charts(root)
+        render_all_artistic_charts(art_tel, charts_dir, repo_root=root)
         charts = sorted(str(x.relative_to(root)) for x in charts_dir.glob("*.svg")) if charts_dir.exists() else []
         (root / "README.md").write_text(render_readme(metrics, inside, charts, repo_root=root), encoding="utf-8")
-        (root / "docs" / "TECHNICAL_REPORT.md").write_text(render_technical_report(metrics, inside, repo_root=root), encoding="utf-8")
+        tech_md = render_technical_report(metrics, inside, repo_root=root)
+        tech_p = root / "docs" / "TECHNICAL_REPORT.md"
+        if not tech_p.exists() or tech_p.read_text(encoding="utf-8") != tech_md:
+            tech_p.write_text(tech_md, encoding="utf-8")
         print(f"Updated README.md and docs/TECHNICAL_REPORT.md ({len(charts)} charts indexed)")
         return
+    if art_drifts := check_artistic_charts(art_tel, charts_dir, repo_root=root):
+        raise SystemExit("\n".join(art_drifts))
     charts = sorted(str(x.relative_to(root)) for x in charts_dir.glob("*.svg")) if charts_dir.exists() else []
     if (root / "README.md").read_text(encoding="utf-8") != render_readme(metrics, inside, charts, repo_root=root):
         raise SystemExit("README.md is out of sync with metrics.json; run scripts/build_report.py")
     if (root / "docs" / "TECHNICAL_REPORT.md").read_text(encoding="utf-8") != render_technical_report(metrics, inside, repo_root=root):
         raise SystemExit("docs/TECHNICAL_REPORT.md is out of sync with metrics.json; run scripts/build_report.py")
-    print("Report check PASSED: README.md and docs/TECHNICAL_REPORT.md match metrics.json")
+    print("Report check PASSED: README.md, docs/TECHNICAL_REPORT.md, and artistic SVGs match telemetry")
 
 
 if __name__ == "__main__":

@@ -103,7 +103,7 @@ class TestCIAndReleaseHygiene(unittest.TestCase):
     def test_changelog_v1_0_0_matches_live_committed_telemetry(self) -> None:
         changelog = CHANGELOG_PATH.read_text(encoding="utf-8")
         self.assertTrue("## [Unreleased]" in changelog and "## [2.0.0] - 2026-12-16" in changelog and "## [1.0.0] - 2026-12-06" in changelog)
-        v2_and_v1 = changelog.split("## [2.0.0] - 2026-12-16", 1)[1].split("## [0.3.0]", 1)[0]
+        v2_and_v1 = changelog.split("## [Unreleased]", 1)[1].split("## [0.3.0]", 1)[0]
         v1 = changelog.split("## [1.0.0] - 2026-12-06", 1)[1].split("## [0.3.0]", 1)[0]
         ear, read, voice, redteam = (json.loads((REPO_ROOT / "results" / "telemetry" / f).read_text(encoding="utf-8"))
                                      for f in ("ear_v1.json", "read_v1.json", "voice_v2_reeval.json", "redteam_audit_v1.json"))

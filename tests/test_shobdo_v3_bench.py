@@ -26,6 +26,7 @@ from tests._helpers import (
 
 BENCH_AB_PATH = REPO_ROOT / "scripts" / "v3" / "bench_v3_blind_ab.py"
 STATIC_DIR = REPO_ROOT / "hf_space_static"
+STATIC_DESIGN = STATIC_DIR / "DESIGN.md"
 STATIC_HTML = STATIC_DIR / "index.html"
 STATIC_JS = STATIC_DIR / "app.js"
 STATIC_CSS = STATIC_DIR / "style.css"
@@ -240,26 +241,37 @@ class TestBenchV3BlindAB(unittest.TestCase):
 
 class TestHfSpaceStaticUpgrades(unittest.TestCase):
     def test_strict_csp_zero_em_dash_and_dom_contracts(self) -> None:
-        for path in (STATIC_HTML, STATIC_JS, STATIC_CSS, STATIC_README, BENCH_AB_PATH, Path(__file__)):
+        self.assertTrue(STATIC_DESIGN.is_file(), "Missing hf_space_static/DESIGN.md")
+        for path in (STATIC_DESIGN, STATIC_HTML, STATIC_JS, STATIC_CSS, STATIC_README, BENCH_AB_PATH, Path(__file__)):
             txt = path.read_text(encoding="utf-8")
             self.assertNotIn(EM_DASH, txt, f"Unicode em-dash found in {path}")
 
         self.assertEqual(run_node_check(STATIC_JS).returncode, 0)
 
+        design_src = STATIC_DESIGN.read_text(encoding="utf-8")
         html_src = STATIC_HTML.read_text(encoding="utf-8")
         js_src = STATIC_JS.read_text(encoding="utf-8")
         css_src = STATIC_CSS.read_text(encoding="utf-8")
+
+        for tok in ("#FAF7F0", "#B8292F", "#0D664E", "@container", "44", "popover"):
+            self.assertIn(tok, design_src)
 
         self.assertIn('http-equiv="Content-Security-Policy"', html_src)
         self.assertNotIn("style=", html_src)
         self.assertIsNone(re.search(r"\son[a-z]+\s*=", html_src, re.IGNORECASE))
         self.assertIsNone(re.search(r"<script\b(?![^>]*\bsrc=)[^>]*>", html_src, re.IGNORECASE))
 
+        for tok in ("viewport-fit=cover", "v3-menu-btn", "v3-site-menu", 'popover="auto"', "alpona-frieze", "334 DGDA", "Zero-WER Offline"):
+            self.assertIn(tok, html_src)
+
         for bad in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function", "Function("):
             self.assertNotIn(bad, js_src)
 
         self.assertNotIn("transition: all", css_src)
         self.assertNotIn("transition:all", css_src)
+        self.assertIsNone(re.search(r"overflow-x\s*:\s*(?:hidden|clip)", css_src, re.IGNORECASE))
+        for tok in ("@container", "data-label", "pointer: coarse", "scroll-padding-top", "anchor(--menu-button"):
+            self.assertIn(tok, css_src)
 
         expected_ids = (
             "v3-refresh-hf-btn",
@@ -334,6 +346,8 @@ import {
   porchaPresetToCsv,
   renderPorchaPanel,
   PORCHA_PRESETS,
+  makeDomTable,
+  initResponsiveNav,
 } from './hf_space_static/app.js';
 
 if (ASR_SPLIT_SPECS.length !== 5) throw new Error('Expected 5 ASR splits');
@@ -480,6 +494,112 @@ if (!rxRes.medicines[0].dgda_matched || !rxRes.spoken_bangla.includes('Paracetam
 }
 const csvOut = porchaPresetToCsv(PORCHA_PRESETS[0]);
 if (!csvOut.includes('দাগ নং')) throw new Error('Porcha CSV failed');
+
+// 5. Verify responsive table data-label, tabindex, role=region, and initResponsiveNav behavior
+if (typeof initResponsiveNav !== 'function' || initResponsiveNav() !== null) {
+  throw new Error('initResponsiveNav should return null cleanly without full browser DOM');
+}
+
+function makeMockClassList(node) {
+  const set = new Set();
+  return {
+    add: (...cls) => { for (const c of cls) set.add(c); node.className = [...set].join(' '); },
+    remove: (...cls) => { for (const c of cls) set.delete(c); node.className = [...set].join(' '); },
+    contains: (c) => set.has(c),
+    toggle: (c) => { if (set.has(c)) { set.delete(c); } else { set.add(c); } node.className = [...set].join(' '); return set.has(c); },
+  };
+}
+const mockHeader = new StrictDomNode('header');
+mockHeader.classList = makeMockClassList(mockHeader);
+const mockInner = new StrictDomNode('div');
+mockInner.clientWidth = 360;
+mockInner.scrollWidth = 720;
+const mockBtn = new StrictDomNode('button');
+mockBtn.setAttribute('aria-expanded', 'false');
+const mockMenu = new StrictDomNode('ul');
+mockMenu.classList = makeMockClassList(mockMenu);
+mockMenu.setAttribute('popover', 'auto');
+mockMenu.hasAttribute = (k) => Object.prototype.hasOwnProperty.call(mockMenu.attrs, k);
+mockMenu.removeAttribute = (k) => { delete mockMenu.attrs[k]; };
+const mockLink1 = new StrictDomNode('a');
+mockLink1.setAttribute('href', '#dictation');
+mockLink1.closest = (sel) => (sel === 'a' ? mockLink1 : null);
+mockLink1.removeAttribute = (k) => { delete mockLink1.attrs[k]; };
+const mockLink2 = new StrictDomNode('a');
+mockLink2.setAttribute('href', '#benchmarks');
+mockLink2.closest = (sel) => (sel === 'a' ? mockLink2 : null);
+mockLink2.removeAttribute = (k) => { delete mockLink2.attrs[k]; };
+mockMenu.querySelectorAll = () => [mockLink1, mockLink2];
+mockHeader.querySelector = (sel) => (sel === '.header-inner' ? mockInner : null);
+mockHeader.getBoundingClientRect = () => ({ width: mockInner.clientWidth });
+mockMenu.contains = (t) => t === mockMenu || t === mockLink1 || t === mockLink2;
+mockBtn.contains = (t) => t === mockBtn;
+
+const prevQ = document.querySelector;
+const prevQAll = document.querySelectorAll;
+const prevById = document.getElementById;
+const prevAddDoc = document.addEventListener;
+const docListeners = {};
+document.querySelector = (sel) => (sel === '.site-header' ? mockHeader : null);
+document.querySelectorAll = () => [];
+document.getElementById = (id) => (id === 'v3-menu-btn' ? mockBtn : id === 'v3-site-menu' ? mockMenu : null);
+document.addEventListener = (evt, fn) => { (docListeners[evt] ||= []).push(fn); };
+
+const navCtrl = initResponsiveNav();
+if (!navCtrl || mockHeader.classList.contains('is-wide') || mockMenu.getAttribute('popover') !== 'auto') {
+  throw new Error('Expected narrow popover mode at 360px');
+}
+mockBtn.click();
+if (!mockMenu.classList.contains('is-open') || mockBtn.getAttribute('aria-expanded') !== 'true') {
+  throw new Error('Fallback click should open menu and set aria-expanded=true');
+}
+mockMenu.dispatchEvent('click', { target: mockLink2 });
+if (mockMenu.classList.contains('is-open') || mockBtn.getAttribute('aria-expanded') !== 'false') {
+  throw new Error('Clicking nav link in narrow mode should close menu');
+}
+if (mockLink2.getAttribute('aria-current') !== 'page' || mockLink1.getAttribute('aria-current') !== null) {
+  throw new Error('Clicking nav link should update aria-current=page');
+}
+mockMenu.dispatchEvent('toggle', { newState: 'open' });
+if (mockBtn.getAttribute('aria-expanded') !== 'true') {
+  throw new Error('toggle event should sync aria-expanded');
+}
+mockInner.clientWidth = 1200;
+mockInner.scrollWidth = 720;
+navCtrl.updateLayout(true);
+if (!mockHeader.classList.contains('is-wide') || mockMenu.getAttribute('popover') !== null || mockBtn.getAttribute('aria-expanded') !== 'false') {
+  throw new Error('Expected wide inline nav mode at 1200px');
+}
+document.querySelector = prevQ;
+document.querySelectorAll = prevQAll;
+document.getElementById = prevById;
+document.addEventListener = prevAddDoc;
+
+const customRow = document.createElement('tr');
+const tdA = document.createElement('td');
+tdA.textContent = 'Shobdo-ASR-v3-Mobile';
+const tdB = document.createElement('td');
+tdB.textContent = '58.60%';
+customRow.append(tdA, tdB);
+const customWrap = makeDomTable(['Model', 'FLEURS WER'], [customRow], 'Custom Test Table');
+if (customWrap.tabIndex !== 0 || customWrap.getAttribute('tabindex') !== '0') {
+  throw new Error('table-wrap missing tabIndex=0');
+}
+if (customWrap.getAttribute('role') !== 'region' || customWrap.getAttribute('aria-label') !== 'Custom Test Table') {
+  throw new Error('table-wrap missing accessible region attributes');
+}
+const customTds = customWrap.findAll((n) => n.tagName === 'TD');
+if (customTds.length !== 2 || customTds[0].getAttribute('data-label') !== 'Model' || customTds[1].getAttribute('data-label') !== 'FLEURS WER') {
+  throw new Error('makeDomTable did not populate data-label attributes');
+}
+const matrixWraps = matrixHost.findAll((n) => n.className && n.className.includes('table-wrap'));
+if (!matrixWraps.length || matrixWraps[0].getAttribute('role') !== 'region' || matrixWraps[0].tabIndex !== 0) {
+  throw new Error('Offline matrix table-wrap missing region/tabIndex');
+}
+const matrixTds = matrixHost.findAll((n) => n.tagName === 'TD');
+if (!matrixTds.length || !matrixTds.every((td) => Boolean(td.getAttribute('data-label')))) {
+  throw new Error('Offline matrix <td> cells missing data-label');
+}
 
 console.log(JSON.stringify({ ok: true, milestones: buildFrontierMilestones([asrSnap, mobSnap, docSnap, ttsSnap]).liveCount, matrixRows: buildOfflineMatrixRows([mobExp, flagPendingExp]).length }));
 """

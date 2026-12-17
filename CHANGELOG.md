@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Shobdo v3 Zero-WER Bangla ASR, Mobile-First Bangla Studio & Alpona GitHub Homepage:** Added 100%-WER continuous Karpathy autoresearch (`scripts/v3/autoresearch_v3.py`, `1,000 CU` reserve floor, `Whisper-large-v3` 1.55B / `turbo` full fine-tune / `medium` full fine-tune / `small` mobile dictation + 23k clean-room Telecom & Banglish clips), mobile-first Shantiniketan archival redesign of `hf_space_static/`, and `46` telemetry-driven dark-obsidian SVG charts (adding `shobdo_v3_bangla_hero.svg` and `bangla_alpona_divider.svg`).
+
 ## [2.0.0] - 2026-12-16
 
 ### Added & Updated

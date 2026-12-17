@@ -191,6 +191,19 @@ def _apply_mild_mic_aug(wav, rng: random.Random):
     return out.astype(np.float32)
 
 
+def _apply_speed_perturb(wav, rng: random.Random):
+    """Apply linear-interpolation speed perturbation (0.9x or 1.1x) at 16 kHz."""
+    import numpy as np
+
+    x = np.asarray(wav, dtype=np.float32)
+    if len(x) < 16:
+        return x
+    rate = float(rng.choice((0.9, 1.1)))
+    new_len = min(480000, max(1, int(round(len(x) / rate))))
+    old_idx = np.linspace(0.0, float(len(x) - 1), num=new_len, dtype=np.float64)
+    return np.interp(old_idx, np.arange(len(x), dtype=np.float64), x).astype(np.float32)
+
+
 def _save_pcm16(path: Path, wav) -> None:
     import numpy as np
 
@@ -211,6 +224,8 @@ def build_datasets(
     max_ben10: int = 1500,
     max_cv: int = 1500,
     max_indictts: int = 2000,
+    max_telecom: int = 12000,
+    max_banglish: int = 5500,
     eval_n: int = 100,
     include_fleurs_train: bool = False,
 ) -> dict[str, Any]:
@@ -229,6 +244,8 @@ def build_datasets(
         "max_ben10": int(max_ben10),
         "max_cv": int(max_cv),
         "max_indictts": int(max_indictts),
+        "max_telecom": int(max_telecom),
+        "max_banglish": int(max_banglish),
         "eval_n": int(eval_n),
         "include_fleurs_train": bool(include_fleurs_train),
     }
@@ -552,7 +569,7 @@ def build_datasets(
                 tsv_p.unlink(missing_ok=True)
             cv_tars = [f for f in cv_repo_files if f.startswith(f"audio/bn/{audio_split}/") and f.endswith(".tar")]
             if audio_split == "other":
-                cv_tars = cv_tars[:10]
+                cv_tars = cv_tars[:25]
             for tar_rel in cv_tars:
                 if cv_added >= max_cv:
                     break
@@ -584,6 +601,7 @@ def build_datasets(
             ("bn_in/train/0000.parquet", "parquet-data/bn_in/train-00000-of-00001.parquet"),
             ("bn_in/validation/0000.parquet", "parquet-data/bn_in/validation-00000-of-00001.parquet"),
         ):
+            fl_pq: Path | None = None
             try:
                 try:
                     fl_pq = _hf_download_retry("google/fleurs", conv_rel, repo_type="dataset", revision="refs/convert/parquet", local_dir=str(raw_tmp))
@@ -598,17 +616,161 @@ def build_datasets(
                         if wav is not None and _safe_add_train(wav, txt, "fleurs_train", dur):
                             fl_added += 1
                 del tbl
-                fl_pq.unlink(missing_ok=True)
             except Exception as e:
                 print(f"[asr-v3] FLEURS {conv_rel} skip warning: {e}", flush=True)
+            finally:
+                if fl_pq is not None:
+                    fl_pq.unlink(missing_ok=True)
         print(f"[asr-v3] FLEURS train+val added={fl_added} (total={len(train_items)})", flush=True)
+
+    # 9. Clean-room Bangla Telecom Customer Care Speech (v1 + v2)
+    if max_telecom > 0:
+        tel_added = 0
+        tel_seen_audio: set[tuple[str, int]] = set()
+        for tel_repo in (
+            "kawshikbuet17/bengali-telecom-customer-care-speech",
+            "kawshikbuet17/bengali-telecom-customer-care-speech-v2",
+        ):
+            if tel_added >= max_telecom:
+                break
+            for split_pq in ("default/train/0000.parquet", "default/validation/0000.parquet"):
+                if tel_added >= max_telecom:
+                    break
+                tel_pq: Path | None = None
+                try:
+                    tel_pq = _hf_download_retry(
+                        tel_repo,
+                        split_pq,
+                        repo_type="dataset",
+                        revision="refs/convert/parquet",
+                        local_dir=str(raw_tmp),
+                    )
+                    tbl = pq.read_table(tel_pq)
+                    tcol = next((c for c in ("text", "transcription", "sentence") if c in tbl.column_names), "text")
+                    for row in tbl.to_pylist():
+                        if tel_added >= max_telecom:
+                            break
+                        txt = str(row.get(tcol) or row.get("transcription") or row.get("text") or "").strip()
+                        aud = row.get("audio")
+                        raw_b = aud.get("bytes") if isinstance(aud, dict) else None
+                        if txt and raw_b:
+                            sig = (normalize_eval_text(txt), len(raw_b))
+                            if sig in tel_seen_audio:
+                                continue
+                            wav, dur = _decode_wav_bytes(raw_b)
+                            if wav is not None and _safe_add_train(wav, txt, "telecom", dur):
+                                tel_seen_audio.add(sig)
+                                tel_added += 1
+                    del tbl
+                    pa.default_memory_pool().release_unused()
+                    gc.collect()
+                except Exception as e:
+                    print(f"[asr-v3] Telecom {tel_repo}/{split_pq} skip warning: {e}", flush=True)
+                finally:
+                    if tel_pq is not None:
+                        tel_pq.unlink(missing_ok=True)
+        print(f"[asr-v3] Telecom Bangla added={tel_added} (total={len(train_items)})", flush=True)
+
+    # 10. Clean-room Banglish code-mixed speech (akhikhan123/BanglaEnglishMixedAsrDataset)
+    if max_banglish > 0:
+        bng_added = 0
+        bng_pq: Path | None = None
+        try:
+            bng_pq = _hf_download_retry(
+                "akhikhan123/BanglaEnglishMixedAsrDataset",
+                "default/train/0000.parquet",
+                repo_type="dataset",
+                revision="refs/convert/parquet",
+                local_dir=str(raw_tmp),
+            )
+            tbl = pq.read_table(bng_pq)
+            tcol = next((c for c in ("transcription", "text", "sentence") if c in tbl.column_names), "transcription")
+            for row in tbl.to_pylist():
+                if bng_added >= max_banglish:
+                    break
+                txt = str(row.get(tcol) or row.get("transcription") or row.get("text") or "").strip()
+                aud = row.get("audio")
+                raw_b = aud.get("bytes") if isinstance(aud, dict) else None
+                if txt and raw_b:
+                    wav, dur = _decode_wav_bytes(raw_b)
+                    if wav is not None and _safe_add_train(wav, txt, "banglish", dur):
+                        bng_added += 1
+            del tbl
+            pa.default_memory_pool().release_unused()
+            gc.collect()
+        except Exception as e:
+            print(f"[asr-v3] Banglish skip warning: {e}", flush=True)
+        finally:
+            if bng_pq is not None:
+                bng_pq.unlink(missing_ok=True)
+        print(f"[asr-v3] Banglish added={bng_added} (total={len(train_items)})", flush=True)
 
     manifest = {"train": train_items, "eval": eval_sets, "build_args": build_args}
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, allow_nan=False), encoding="utf-8")
     return manifest
 
 
-def evaluate_model(model, processor, eval_sets: dict[str, list[dict[str, Any]]], *, device: str, dtype, batch_size: int = 8) -> dict[str, dict[str, float]]:
+_ASR_WER_WEIGHTS: tuple[tuple[str, float], ...] = (
+    ("subakko_bd_test", 0.35),
+    ("fleurs_bn_test", 0.25),
+    ("subakko_noisy_5db", 0.15),
+    ("commonvoice_bn_test", 0.15),
+    ("ben10_dialect_test", 0.10),
+)
+
+
+def _asr_weighted_wer(metrics_dict: dict[str, Any]) -> float:
+    """Compute re-normalized weighted WER across available Bangla ASR evaluation splits."""
+    if not isinstance(metrics_dict, dict):
+        return 100.0
+    total_w = 0.0
+    weighted_sum = 0.0
+    for split, w in _ASR_WER_WEIGHTS:
+        entry = metrics_dict.get(split)
+        if not isinstance(entry, dict):
+            continue
+        if "n" in entry and int(entry.get("n") or 0) <= 0:
+            continue
+        wer = entry.get("wer_pct")
+        if isinstance(wer, (int, float)) and not isinstance(wer, bool):
+            val = float(wer)
+            if val == val and val not in (float("inf"), float("-inf")):
+                weighted_sum += w * val
+                total_w += w
+    if total_w <= 0.0:
+        return 100.0
+    return round(weighted_sum / total_w, 4)
+
+
+def _filter_asr_outliers(
+    items: list[dict[str, Any]],
+    tok_ids: list[list[int]],
+) -> tuple[list[dict[str, Any]], list[list[int]]]:
+    """Filter extreme token-length or speaking-rate outliers from ASR training rows."""
+    kept_items: list[dict[str, Any]] = []
+    kept_toks: list[list[int]] = []
+    for it, toks in zip(items, tok_ids):
+        if not (2 <= len(toks) <= 430):
+            continue
+        norm_txt = it.get("norm") or normalize_eval_text(str(it.get("text") or ""))
+        dur = max(0.3, float(it.get("dur") or 1.0))
+        rate = len(norm_txt) / dur
+        if 1.2 <= rate <= 38.0:
+            kept_items.append(it)
+            kept_toks.append(toks)
+    return kept_items, kept_toks
+
+
+def evaluate_model(
+    model,
+    processor,
+    eval_sets: dict[str, list[dict[str, Any]]],
+    *,
+    device: str,
+    dtype,
+    batch_size: int = 8,
+    eval_beams: int = 1,
+) -> dict[str, dict[str, float]]:
     import contextlib
     import jiwer
     import torch
@@ -624,6 +786,8 @@ def evaluate_model(model, processor, eval_sets: dict[str, list[dict[str, Any]]],
             pass
     amp_mod = getattr(torch, "amp", None)
     autocast_fn = amp_mod.autocast if (amp_mod is not None and hasattr(amp_mod, "autocast")) else None
+    beams = max(1, int(eval_beams))
+    extra_gen: dict[str, Any] = {"no_repeat_ngram_size": 4} if int(eval_beams) >= 1 else {}
 
     results: dict[str, dict[str, float]] = {}
     for name, items in eval_sets.items():
@@ -634,7 +798,14 @@ def evaluate_model(model, processor, eval_sets: dict[str, list[dict[str, Any]]],
             feats = processor.feature_extractor(wavs, sampling_rate=16000, return_tensors="pt").input_features.to(device=device, dtype=feat_dtype)
             ac_ctx = autocast_fn("cuda", dtype=dtype, enabled=(device == "cuda")) if autocast_fn is not None else contextlib.nullcontext()
             with torch.inference_mode(), ac_ctx:
-                gen = model.generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=440)
+                gen = model.generate(
+                    input_features=feats,
+                    language="bn",
+                    task="transcribe",
+                    max_new_tokens=440,
+                    num_beams=beams,
+                    **extra_gen,
+                )
             texts = processor.batch_decode(gen, skip_special_tokens=True)
             for it, hyp in zip(batch, texts):
                 r = it["norm"]
@@ -663,9 +834,12 @@ def main() -> int:
     p.add_argument("--max-indictts", type=int, default=2000)
     p.add_argument("--max-ben10", type=int, default=1500)
     p.add_argument("--max-cv", type=int, default=1500)
+    p.add_argument("--max-telecom", type=int, default=12000)
+    p.add_argument("--max-banglish", type=int, default=5500)
     p.add_argument("--eval-n", type=int, default=100)
     p.add_argument("--fresh", action="store_true", help="Skip downloading/resuming from HF repo")
     p.add_argument("--lora-r", type=int, default=0, help="LoRA rank (0 = auto 64/48/32 by VRAM)")
+    p.add_argument("--lora-train-embeddings", action="store_true", help="Train decoder embed_tokens and proj_out alongside LoRA adapters.")
     p.add_argument("--lr", type=float, default=0.0, help="Learning rate (0.0 = auto 1.5e-4 resume / 3e-4 fresh)")
     p.add_argument("--skip-initial-eval", action="store_true", help="Skip initial eval when resumed_step > 0")
     p.add_argument("--hf-subdir", default="", help="Optional subdirectory inside HF repo (e.g. challengers/asr_r64)")
@@ -674,6 +848,8 @@ def main() -> int:
     p.add_argument("--source-balanced", action="store_true", help="Sample batches balanced across SUBAK.KO, Ben-10 dialects, CommonVoice, IndicTTS, and FLEURS.")
     p.add_argument("--full-finetune", action="store_true", help="Full model fine-tuning (recommended for whisper-small mobile dictation) instead of LoRA.")
     p.add_argument("--noise-prob", type=float, default=0.25, help="Probability of heavy 300-3400Hz telephony noise augmentation per sample.")
+    p.add_argument("--speed-perturb-prob", type=float, default=0.25, help="Probability of 0.9x/1.1x speed perturbation during training.")
+    p.add_argument("--eval-beams", type=int, default=1, help="Beam width for Whisper evaluation decoding.")
     p.add_argument("--label-smoothing", type=float, default=0.0, help="Optional token cross-entropy label smoothing (0.0 disables).")
     p.add_argument("--specaug-prob", type=float, default=0.40, help="Probability of SpecAugment mel masking (>0.45 applies 2 masks).")
     p.add_argument("--source-weights", default="", help="Optional comma-separated source sampling weights (e.g. ben10=0.40,subakko=0.30).")
@@ -693,6 +869,13 @@ def main() -> int:
     vram_gb = (torch.cuda.get_device_properties(0).total_memory / 1e9) if device == "cuda" else 0.0
     bs = 16 if vram_gb >= 38 else (8 if vram_gb >= 22 else 4)
     grad_accum = max(1, 32 // bs)
+    if args.full_finetune and ("large" in args.base_model.lower() or "medium" in args.base_model.lower()):
+        if vram_gb < 22:
+            bs = 2
+            grad_accum = 16
+        elif vram_gb < 38:
+            bs = 4
+            grad_accum = 8
     lora_r = 0 if args.full_finetune else (args.lora_r if args.lora_r > 0 else (64 if vram_gb >= 38 else (48 if vram_gb >= 22 else 32)))
     print(f"[asr-v3] device={device} vram={vram_gb:.1f}GB dtype={dtype} bs={bs} grad_accum={grad_accum} mode={'full_finetune' if args.full_finetune else f'lora_r={lora_r}'}", flush=True)
 
@@ -708,6 +891,8 @@ def main() -> int:
         max_indictts=args.max_indictts,
         max_ben10=args.max_ben10,
         max_cv=args.max_cv,
+        max_telecom=args.max_telecom,
+        max_banglish=args.max_banglish,
         eval_n=args.eval_n,
         include_fleurs_train=args.include_fleurs_train,
     )
@@ -727,7 +912,9 @@ def main() -> int:
     branched_from_root = False
     history: list[dict[str, Any]] = []
     best_wer = 100.0
+    best_comp_wer = 100.0
     has_prev_best = False
+    has_prev_comp_best = False
     model = None
     processor = None
 
@@ -771,10 +958,19 @@ def main() -> int:
                             if prev_best is not None:
                                 best_wer = float(prev_best)
                                 has_prev_best = True
+                            prev_comp = prev.get("best_composite_wer_pct")
+                            if prev_comp is not None:
+                                best_comp_wer = float(prev_comp)
+                                has_prev_comp_best = True
+                            elif history:
+                                hist_comps = [_asr_weighted_wer(h.get("metrics") or {}) for h in history if isinstance(h, dict) and isinstance(h.get("metrics"), dict)]
+                                if hist_comps:
+                                    best_comp_wer = min(hist_comps)
+                                    has_prev_comp_best = True
                             resumed_step = int(prev.get("step", 0))
                         print(
                             f"[asr-v3] Resumed full-finetune model from {args.hf_repo}/{subdir or ''} "
-                            f"at step={resumed_step} best_wer={best_wer} history_len={len(history)}",
+                            f"at step={resumed_step} best_wer={best_wer} best_comp_wer={best_comp_wer} history_len={len(history)}",
                             flush=True,
                         )
                     else:
@@ -831,10 +1027,19 @@ def main() -> int:
                             if prev_best is not None:
                                 best_wer = float(prev_best)
                                 has_prev_best = True
+                            prev_comp = prev.get("best_composite_wer_pct")
+                            if prev_comp is not None:
+                                best_comp_wer = float(prev_comp)
+                                has_prev_comp_best = True
+                            elif history:
+                                hist_comps = [_asr_weighted_wer(h.get("metrics") or {}) for h in history if isinstance(h, dict) and isinstance(h.get("metrics"), dict)]
+                                if hist_comps:
+                                    best_comp_wer = min(hist_comps)
+                                    has_prev_comp_best = True
                             resumed_step = int(prev.get("step", 0))
                         print(
                             f"[asr-v3] Resumed LoRA adapter from {args.hf_repo}/{subdir or ''} "
-                            f"at step={resumed_step} best_wer={best_wer} history_len={len(history)}",
+                            f"at step={resumed_step} best_wer={best_wer} best_comp_wer={best_comp_wer} history_len={len(history)}",
                             flush=True,
                         )
                     else:
@@ -847,7 +1052,16 @@ def main() -> int:
                 print(f"[asr-v3] Resume skipped/unavailable ({e}); starting fresh LoRA", flush=True)
 
         if model is None:
-            lcfg = LoraConfig(r=lora_r, lora_alpha=lora_r * 2, target_modules=["q_proj", "k_proj", "v_proj", "out_proj", "fc1", "fc2"], lora_dropout=0.05, bias="none")
+            lcfg_kw: dict[str, Any] = {
+                "r": lora_r,
+                "lora_alpha": lora_r * 2,
+                "target_modules": ["q_proj", "k_proj", "v_proj", "out_proj", "fc1", "fc2"],
+                "lora_dropout": 0.05,
+                "bias": "none",
+            }
+            if args.lora_train_embeddings:
+                lcfg_kw["modules_to_save"] = ["embed_tokens", "proj_out"]
+            lcfg = LoraConfig(**lcfg_kw)
             model = get_peft_model(base, lcfg)
 
     model.to(device)
@@ -864,7 +1078,14 @@ def main() -> int:
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     model.config.use_cache = False
 
-    def _upload_state(step: int, metrics_history: list[dict[str, Any]], best_fleurs: float, *, upload_weights: bool = True) -> None:
+    def _upload_state(
+        step: int,
+        metrics_history: list[dict[str, Any]],
+        best_fleurs: float,
+        best_comp: float,
+        *,
+        upload_weights: bool = True,
+    ) -> None:
         payload = {
             "track": "asr",
             "base_model": args.base_model,
@@ -874,6 +1095,7 @@ def main() -> int:
             "branched_from_root": branched_from_root,
             "step": step,
             "best_fleurs_wer_pct": best_fleurs,
+            "best_composite_wer_pct": best_comp,
             "latest": metrics_history[-1] if metrics_history else {},
             "history": metrics_history,
         }
@@ -912,15 +1134,25 @@ def main() -> int:
         print(f"[asr-v3] Pushed checkpoint + metrics to {args.hf_repo} ({subdir or 'root'}) at step={step}", flush=True)
 
     if not (args.skip_initial_eval and resumed_step > 0) or not history:
-        step0 = evaluate_model(model, processor, eval_sets, device=device, dtype=dtype, batch_size=max(4, bs))
+        step0 = evaluate_model(
+            model,
+            processor,
+            eval_sets,
+            device=device,
+            dtype=dtype,
+            batch_size=max(4, bs),
+            eval_beams=args.eval_beams,
+        )
         print(f"[asr-v3] STEP {resumed_step} BASELINE: {json.dumps(step0, allow_nan=False)}", flush=True)
         history.append({"step": resumed_step, "elapsed_s": round(time.monotonic() - t_start, 1), "metrics": step0})
         cur0_wer = step0["fleurs_bn_test"]["wer_pct"]
+        cur0_comp = _asr_weighted_wer(step0)
         best_wer = min(best_wer, cur0_wer) if has_prev_best else cur0_wer
+        best_comp_wer = min(best_comp_wer, cur0_comp) if has_prev_comp_best else cur0_comp
         if resumed_step == 0:
-            _upload_state(resumed_step, history, best_wer, upload_weights=False)
+            _upload_state(resumed_step, history, best_wer, best_comp_wer, upload_weights=False)
     else:
-        print(f"[asr-v3] Skipping initial eval (resumed_step={resumed_step}, history_len={len(history)}, best_wer={best_wer})", flush=True)
+        print(f"[asr-v3] Skipping initial eval (resumed_step={resumed_step}, history_len={len(history)}, best_wer={best_wer}, best_comp_wer={best_comp_wer})", flush=True)
 
     # Whisper prompt prefix tokens: <|startoftranscript|><|bn|><|transcribe|><|notimestamps|>
     prompt_ids = processor.get_decoder_prompt_ids(language="bn", task="transcribe")
@@ -930,6 +1162,12 @@ def main() -> int:
     pad_id = int(processor.tokenizer.pad_token_id if processor.tokenizer.pad_token_id is not None else eos_id)
 
     train_tok_ids = [processor.tokenizer(it["text"], add_special_tokens=False).input_ids[:440] for it in train_items]
+    filt_items, filt_toks = _filter_asr_outliers(train_items, train_tok_ids)
+    dropped_outliers = len(train_items) - len(filt_items)
+    if filt_items:
+        if dropped_outliers > 0:
+            print(f"[asr-v3] Filtered {dropped_outliers} outlier rows (kept {len(filt_items)}/{len(train_items)})", flush=True)
+        train_items, train_tok_ids = filt_items, filt_toks
 
     default_lr = (2.5e-5 if resumed_step > 0 else 5.0e-5) if args.full_finetune else (1.5e-4 if resumed_step > 0 else 3e-4)
     lr = args.lr if args.lr > 0.0 else default_lr
@@ -951,7 +1189,15 @@ def main() -> int:
     source_buckets: dict[str, list[int]] = {}
     for idx_s, it_s in enumerate(train_items):
         source_buckets.setdefault(str(it_s.get("source") or "subakko"), []).append(idx_s)
-    target_src_weights = {"subakko": 0.40, "ben10": 0.25, "common_voice": 0.15, "indictts": 0.10, "fleurs_train": 0.10}
+    target_src_weights = {
+        "subakko": 0.34,
+        "ben10": 0.20,
+        "common_voice": 0.12,
+        "telecom": 0.14,
+        "banglish": 0.08,
+        "indictts": 0.06,
+        "fleurs_train": 0.06,
+    }
     for part in str(args.source_weights or "").split(","):
         if "=" in part:
             k_w, v_w = part.split("=", 1)
@@ -963,6 +1209,7 @@ def main() -> int:
     active_sources = [s for s, b_idxs in source_buckets.items() if b_idxs]
     active_src_weights = [target_src_weights.get(s, 0.05) for s in active_sources]
     noise_prob = max(0.0, min(1.0, float(args.noise_prob)))
+    speed_perturb_prob = max(0.0, min(1.0, float(args.speed_perturb_prob)))
     specaug_prob = max(0.0, min(1.0, float(args.specaug_prob)))
     label_smoothing = min(0.3, max(0.0, float(args.label_smoothing)))
 
@@ -980,6 +1227,8 @@ def main() -> int:
             for idx in idxs:
                 it = train_items[idx]
                 w = _load_pcm16(Path(it["path"]))
+                if speed_perturb_prob > 0.0 and step_rng.random() < speed_perturb_prob:
+                    w = _apply_speed_perturb(w, step_rng)
                 r_aug = step_rng.random()
                 if r_aug < noise_prob:
                     w = _apply_telephony_noise(w, step_rng, snr_db=step_rng.uniform(3.0, 18.0))
@@ -1087,19 +1336,29 @@ def main() -> int:
                     print(f"[asr-v3] step={step}/{args.max_steps} loss={avg_l:.4f} lr={sched.get_last_lr()[0]:.2e} elapsed={time.monotonic()-t_start:.0f}s", flush=True)
 
                 if step % args.eval_every == 0 or step >= args.max_steps or ((time.monotonic() - t_start) / 60.0) >= args.max_minutes:
-                    ev = evaluate_model(model, processor, eval_sets, device=device, dtype=dtype, batch_size=max(4, bs))
+                    ev = evaluate_model(
+                        model,
+                        processor,
+                        eval_sets,
+                        device=device,
+                        dtype=dtype,
+                        batch_size=max(4, bs),
+                        eval_beams=args.eval_beams,
+                    )
                     print(f"[asr-v3] EVAL step={step}: {json.dumps(ev, allow_nan=False)}", flush=True)
                     history.append({"step": step, "elapsed_s": round(time.monotonic() - t_start, 1), "metrics": ev})
                     cur_wer = ev["fleurs_bn_test"]["wer_pct"]
-                    improved = cur_wer <= best_wer
+                    cur_comp_wer = _asr_weighted_wer(ev)
+                    improved = (cur_comp_wer <= best_comp_wer) or (cur_wer <= best_wer)
+                    best_wer = min(best_wer, cur_wer)
+                    best_comp_wer = min(best_comp_wer, cur_comp_wer)
                     if improved:
-                        best_wer = cur_wer
                         best_dir = ckpt_dir / "best"
                         best_dir.mkdir(parents=True, exist_ok=True)
                         model.save_pretrained(best_dir)
                         processor.save_pretrained(best_dir)
                     should_upload_weights = improved or (not weights_uploaded)
-                    _upload_state(step, history, best_wer, upload_weights=should_upload_weights)
+                    _upload_state(step, history, best_wer, best_comp_wer, upload_weights=should_upload_weights)
                     if should_upload_weights and not args.no_hf_upload:
                         weights_uploaded = True
         finally:

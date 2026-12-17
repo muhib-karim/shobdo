@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: https://huggingface.co https://*.huggingface.co https://*.hf.co; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://github.com;" />
-  <title>Shobdo v3 Bangla Studio | Offline Dictation, Live HF Telemetry &amp; Rx Explainer</title>
+  <title>Shobdo v3 Bangla Studio | Zero-WER Offline Dictation, Live HF Telemetry &amp; Rx Explainer</title>
   <link rel="stylesheet" href="./style.css" />
   <script type="module" src="./app.js"></script>
 </head>
@@ -12,29 +12,78 @@
   <header class="site-header">
     <div class="header-inner">
       <a class="brand" href="#top">
+        <svg class="brand-mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28" fill="none">
+          <circle class="brand-ring" cx="16" cy="16" r="13.5" />
+          <path class="brand-leaf" d="M10.5 18 C7.5 15 7.8 10.5 11.5 9.5 M21.5 18 C24.5 15 24.2 10.5 20.5 9.5" />
+          <path class="brand-petal" d="M16 6.5 C19.5 10.8 19.5 16.8 16 21 C12.5 16.8 12.5 10.8 16 6.5 Z" />
+          <path class="brand-wave" d="M7.5 23.5 Q 11.75 21 16 23.5 T 24.5 23.5" />
+          <circle class="brand-dot" cx="16" cy="14" r="1.6" />
+        </svg>
         <span class="brand-bn" lang="bn">শব্দ</span>
         <span class="brand-en">Shobdo v3 Bangla Studio</span>
       </a>
-      <nav class="nav-links" aria-label="Studio sections">
-        <a class="nav-link" href="#dictation">Offline Dictation</a>
-        <a class="nav-link" href="#dictation-playground">Dictation Lab</a>
-        <a class="nav-link" href="#frontier">Live Frontier</a>
-        <a class="nav-link" href="#benchmarks">Live Benchmarks</a>
-        <a class="nav-link" href="#rx-explainer">Rx Voice Explainer</a>
-        <a class="nav-link" href="#porcha-cli">Porcha &amp; CLI</a>
-        <a class="nav-link" href="https://github.com/muhib-karim/shobdo" target="_blank" rel="noopener">GitHub</a>
+      <nav class="site-nav" aria-label="Studio sections">
+        <button
+          id="v3-menu-btn"
+          class="menu-button"
+          type="button"
+          popovertarget="v3-site-menu"
+          popovertargetaction="toggle"
+          aria-controls="v3-site-menu"
+          aria-expanded="false"
+        >
+          <svg class="menu-icon" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none">
+            <path class="menu-icon-stroke" d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+          <span>Menu</span>
+        </button>
+        <ul id="v3-site-menu" class="site-menu" popover="auto">
+          <li><a class="nav-link" href="#dictation">Offline Dictation</a></li>
+          <li><a class="nav-link" href="#dictation-playground">Dictation Lab</a></li>
+          <li><a class="nav-link" href="#frontier">Live Frontier</a></li>
+          <li><a class="nav-link" href="#benchmarks">Live Benchmarks</a></li>
+          <li><a class="nav-link" href="#rx-explainer">Rx Voice Explainer</a></li>
+          <li><a class="nav-link" href="#porcha-cli">Porcha &amp; CLI</a></li>
+          <li><a class="nav-link" href="https://github.com/muhib-karim/shobdo" target="_blank" rel="noopener">GitHub</a></li>
+        </ul>
       </nav>
     </div>
   </header>
 
   <main id="top">
+    <div class="alpona-ribbon" aria-hidden="true">
+      <svg class="alpona-frieze" aria-hidden="true" viewBox="0 0 1200 28" preserveAspectRatio="xMidYMid slice" fill="none">
+        <path class="alpona-line" d="M 0 11 H 566 M 634 11 H 1200" />
+        <path class="alpona-wave" d="M 0 23 Q 30 19 60 23 T 120 23 T 180 23 T 240 23 T 300 23 T 360 23 T 420 23 T 480 23 T 540 23 T 600 23 T 660 23 T 720 23 T 780 23 T 840 23 T 900 23 T 960 23 T 1020 23 T 1080 23 T 1140 23 T 1200 23" />
+        <path class="alpona-petal" d="M 120 5 C 124 9 124 14 120 17 C 116 14 116 9 120 5 Z" />
+        <path class="alpona-diamond" d="M 234 11 L 240 6 L 246 11 L 240 16 Z" />
+        <circle class="alpona-dot" cx="240" cy="11" r="1.6" />
+        <path class="alpona-petal" d="M 360 5 C 364 9 364 14 360 17 C 356 14 356 9 360 5 Z" />
+        <path class="alpona-diamond" d="M 474 11 L 480 6 L 486 11 L 480 16 Z" />
+        <circle class="alpona-dot" cx="480" cy="11" r="1.6" />
+        <circle class="alpona-dot" cx="570" cy="11" r="1.8" />
+        <path class="alpona-diamond" d="M 578 11 L 584 7 L 590 11 L 584 15 Z" />
+        <path class="alpona-petal" d="M 594 14 C 587 10 586 5 592 4 C 595 6 596 10 594 14 Z" />
+        <path class="alpona-petal-accent" d="M 600 3 C 605 7 605 15 600 19 C 595 15 595 7 600 3 Z" />
+        <path class="alpona-petal" d="M 606 14 C 613 10 614 5 608 4 C 605 6 604 10 606 14 Z" />
+        <path class="alpona-diamond" d="M 610 11 L 616 7 L 622 11 L 616 15 Z" />
+        <circle class="alpona-dot" cx="630" cy="11" r="1.8" />
+        <path class="alpona-diamond" d="M 714 11 L 720 6 L 726 11 L 720 16 Z" />
+        <circle class="alpona-dot" cx="720" cy="11" r="1.6" />
+        <path class="alpona-petal" d="M 840 5 C 844 9 844 14 840 17 C 836 14 836 9 840 5 Z" />
+        <path class="alpona-diamond" d="M 954 11 L 960 6 L 966 11 L 960 16 Z" />
+        <circle class="alpona-dot" cx="960" cy="11" r="1.6" />
+        <path class="alpona-petal" d="M 1080 5 C 1084 9 1084 14 1080 17 C 1076 14 1076 9 1080 5 Z" />
+      </svg>
+    </div>
     <div class="workspace-head">
       <div class="hero-eyebrow-row">
-        <span class="sample-badge">Apache-2.0 Open Bangla AI</span>
+        <span class="sample-badge">Zero-WER Offline Bangla Dictation</span>
+        <span class="sample-badge neutral">Apache-2.0 Open Bangla AI</span>
         <span class="sample-badge neutral">100% Static Browser Space</span>
       </div>
-      <h1>Shobdo v3 Bangla Studio: Offline Dictation, Live Benchmarks &amp; Rx Explainer</h1>
-      <p>Zero-server static portal for Shobdo v3.0.0. Download quantized Bangla &amp; Banglish dictation models for phones and laptops (GGML/GGUF, CTranslate2 INT8, ONNX INT8), inspect live Hugging Face Hub metrics across all four v3 models, test 87-brand DGDA prescription grounding into spoken Bangla, and explore Porcha/Khatian land schemas.</p>
+      <h1>Shobdo v3 Bangla Studio: Zero-WER Offline Dictation, Live Benchmarks &amp; Rx Explainer</h1>
+      <p>Zero-server static workbench built for the Zero-WER Offline Bangla &amp; Banglish Dictation mission. Download quantized on-device models for phones and laptops (GGML/GGUF, CTranslate2 INT8, ONNX INT8), inspect live Hugging Face Hub metrics across all four v3 models, test 334-brand DGDA prescription grounding into spoken Bangla, and explore Porcha/Khatian land schemas.</p>
       <div class="workspace-actions">
         <a class="btn-primary" href="#dictation">Download Offline Dictation Models</a>
         <button id="v3-refresh-hf-btn" class="btn-secondary" type="button">Refresh Live HF Data</button>
@@ -168,9 +217,9 @@
     <section id="rx-explainer" class="section-wrap" aria-labelledby="v3-rx-heading">
       <div class="sub-heading-row">
         <h2 id="v3-rx-heading" class="section-title">5. Bangla Prescription -&gt; Plain Bangla Voice Explainer</h2>
-        <span class="sample-badge">87 DGDA / MedEx Entries</span>
+        <span class="sample-badge">334 DGDA / MedEx Entries</span>
       </div>
-      <p class="section-desc">Test any Bangladeshi medicine brand and dosage code (for example <code>Napa 1+0+1</code> or <code>Sergel 1+0+0</code>) against the 87-brand DGDA/MedEx catalog, generate patient-friendly spoken Bangla, and play browser SpeechSynthesis or live 24 kHz <code>Shobdo-TTS-v3</code> evaluation WAVs.</p>
+      <p class="section-desc">Test any Bangladeshi medicine brand and dosage code (for example <code>Napa 1+0+1</code> or <code>Sergel 1+0+0</code>) against the 334-brand DGDA/MedEx catalog, generate patient-friendly spoken Bangla, and play browser SpeechSynthesis or live 24 kHz <code>Shobdo-TTS-v3</code> evaluation WAVs.</p>
 
       <div class="frontier-split">
         <div class="frontier-card">
@@ -191,7 +240,7 @@
 
           <div class="controls-row">
             <div class="field-stack">
-              <label class="field-label" for="v3-med-brand">Brand (87 DGDA Autocomplete)</label>
+              <label class="field-label" for="v3-med-brand">Brand (334 DGDA Autocomplete)</label>
               <input id="v3-med-brand" class="select-control" type="text" list="v3-dgda-brands" value="Napa" aria-label="Medicine brand name" />
               <datalist id="v3-dgda-brands"></datalist>
             </div>

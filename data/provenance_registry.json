@@ -521,6 +521,42 @@
       "pinned_rev": "main",
       "distillation_ok": true,
       "notes": "First-party Shobdo-TTS-v3 Bangladeshi Bangla zero-shot voice cloning checkpoint."
+    },
+    {
+      "id": "openai/whisper-large-v3",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/openai/whisper-large-v3",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Ungated Apache-2.0 Whisper-large-v3 (1.55B) ASR backbone for Bangla LoRA and embedding adaptation."
+    },
+    {
+      "id": "kawshikbuet17/bengali-telecom-customer-care-speech",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/kawshikbuet17/bengali-telecom-customer-care-speech",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Ungated CC-BY-4.0 Bangladeshi Bengali telecom customer-care speech ASR corpus (v1) for telephony robustness."
+    },
+    {
+      "id": "kawshikbuet17/bengali-telecom-customer-care-speech-v2",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/kawshikbuet17/bengali-telecom-customer-care-speech-v2",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Ungated CC-BY-4.0 Bangladeshi Bengali telecom customer-care speech ASR corpus (v2) expanding telephony speech."
+    },
+    {
+      "id": "akhikhan123/BanglaEnglishMixedAsrDataset",
+      "kind": "dataset",
+      "spdx": "MIT",
+      "canonical_url": "https://huggingface.co/datasets/akhikhan123/BanglaEnglishMixedAsrDataset",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Ungated MIT Bangla-English code-mixed ASR dataset for Banglish speech recognition."
     }
   ]
 }

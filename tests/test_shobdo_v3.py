@@ -515,7 +515,7 @@ class TestLaunchV3JobSafetyParser(unittest.TestCase):
     def test_launch_v3_job_safety_constants(self) -> None:
         mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py", "shobdo_test_launch_v3_job_const")
         self.assertEqual(mod.MAX_TOTAL_SHOBDO_VMS, 7)
-        self.assertEqual(mod.MIN_RESERVE_FLOOR_CU, 1600.0)
+        self.assertEqual(mod.MIN_RESERVE_FLOOR_CU, 1000.0)
         self.assertGreaterEqual(mod.DEFAULT_POLL_INTERVAL_S, 60)
 
     def test_parse_owned_sessions_filters_maps_and_deduplicates(self) -> None:
@@ -715,6 +715,8 @@ class TestV3TrainingAndCardsRegressions(unittest.TestCase):
             def to(self, **_kw):
                 return self["input_features"]
 
+        seen_gen_kwargs: list[dict[str, object]] = []
+
         class _FakeModel:
             config = types.SimpleNamespace(use_cache=False)
 
@@ -726,6 +728,7 @@ class TestV3TrainingAndCardsRegressions(unittest.TestCase):
 
             def generate(self, **kwargs):
                 seen_caps.append(int(kwargs["max_new_tokens"]))
+                seen_gen_kwargs.append(dict(kwargs))
                 return [[1, 2, 3]]
 
         class _FakeFeatureExtractor:
@@ -754,9 +757,23 @@ class TestV3TrainingAndCardsRegressions(unittest.TestCase):
                 {"fleurs_bn_test": [{"path": "dummy.npy", "norm": "বাংলা"}]},
                 device="cpu",
                 dtype="fp32",
+                eval_beams=2,
             )
-        self.assertEqual(seen_caps, [440])
+            ev_greedy = asr_mod.evaluate_model(
+                _FakeModel(),
+                _FakeProcessor(),
+                {"fleurs_bn_test": [{"path": "dummy.npy", "norm": "বাংলা"}]},
+                device="cpu",
+                dtype="fp32",
+                eval_beams=0,
+            )
+        self.assertEqual(seen_caps, [440, 440])
         self.assertEqual(ev["fleurs_bn_test"]["wer_pct"], 0.0)
+        self.assertEqual(ev_greedy["fleurs_bn_test"]["wer_pct"], 0.0)
+        self.assertEqual(seen_gen_kwargs[0].get("num_beams"), 2)
+        self.assertEqual(seen_gen_kwargs[0].get("no_repeat_ngram_size"), 4)
+        self.assertEqual(seen_gen_kwargs[1].get("num_beams"), 1)
+        self.assertNotIn("no_repeat_ngram_size", seen_gen_kwargs[1])
 
         help_buf = io.StringIO()
         with mock.patch.object(sys, "argv", ["train_asr_v3.py", "--help"]), contextlib.redirect_stdout(help_buf):
@@ -764,7 +781,17 @@ class TestV3TrainingAndCardsRegressions(unittest.TestCase):
                 asr_mod.main()
         self.assertEqual(ctx.exception.code, 0)
         help_txt = help_buf.getvalue()
-        for flag in ("--full-finetune", "--source-balanced", "--include-fleurs-train", "--noise-prob"):
+        for flag in (
+            "--full-finetune",
+            "--source-balanced",
+            "--include-fleurs-train",
+            "--noise-prob",
+            "--max-telecom",
+            "--max-banglish",
+            "--speed-perturb-prob",
+            "--eval-beams",
+            "--lora-train-embeddings",
+        ):
             self.assertIn(flag, help_txt)
 
         seen_calls: list[tuple[bool, bool]] = []
@@ -1995,6 +2022,11 @@ class TestAutoresearchV3Engine(unittest.TestCase):
             ("scripts/v3/train_asr_v3.py", "--specaug-prob"),
             ("scripts/v3/train_asr_v3.py", "--source-weights"),
             ("scripts/v3/train_asr_v3.py", "--warm-start-root"),
+            ("scripts/v3/train_asr_v3.py", "--max-telecom"),
+            ("scripts/v3/train_asr_v3.py", "--max-banglish"),
+            ("scripts/v3/train_asr_v3.py", "--speed-perturb-prob"),
+            ("scripts/v3/train_asr_v3.py", "--eval-beams"),
+            ("scripts/v3/train_asr_v3.py", "--lora-train-embeddings"),
             ("scripts/v3/train_doc_v3.py", "--warm-start-root"),
             ("scripts/v3/train_doc_v3.py", "--htrd-weight"),
         ):
@@ -2015,9 +2047,16 @@ class TestAutoresearchV3Engine(unittest.TestCase):
             check=True,
         )
         info = json.loads(dry.stdout)
-        self.assertGreaterEqual(info["queue_len"], 10)
-        self.assertIn("V3-DOC-002", info["exp_ids"])
-        self.assertIn("V3-ASR-003", info["exp_ids"])
+        self.assertEqual(info["queue_len"], 6)
+        for exp_id in (
+            "V3-ASR-FULL-01",
+            "V3-ASR-LV3-01",
+            "V3-ASR-MED-01",
+            "V3-MOB-V5-01",
+            "V3-ASR-DIAL-V5",
+            "V3-ASR-ROOT-V5",
+        ):
+            self.assertIn(exp_id, info["exp_ids"])
 
     def test_scoring_keep_discard_conflict_guard_and_tsv_append(self) -> None:
         mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_autoresearch_v3")
@@ -2165,6 +2204,188 @@ class TestAutoresearchV3Engine(unittest.TestCase):
             self.assertEqual(seen_calls[1].get("token"), "dummy_token_for_unit_test_only")
             mock_sleep.assert_called_once()
             self.assertEqual(res_path, tmp / "data/train-00000-of-00047.parquet")
+
+    def test_asr_v5_weighted_wer_outliers_speed_perturb_and_cli_flags(self) -> None:
+        asr_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py", "shobdo_test_asr_v5_helpers")
+
+        full_metrics = {
+            "subakko_bd_test": {"wer_pct": 10.0, "n": 100},
+            "fleurs_bn_test": {"wer_pct": 20.0, "n": 100},
+            "subakko_noisy_5db": {"wer_pct": 30.0, "n": 100},
+            "commonvoice_bn_test": {"wer_pct": 40.0, "n": 100},
+            "ben10_dialect_test": {"wer_pct": 50.0, "n": 100},
+        }
+        expected_full = 0.35 * 10.0 + 0.25 * 20.0 + 0.15 * 30.0 + 0.15 * 40.0 + 0.10 * 50.0
+        self.assertAlmostEqual(asr_mod._asr_weighted_wer(full_metrics), expected_full, places=4)
+
+        partial_metrics = {
+            "subakko_bd_test": {"wer_pct": 12.0, "n": 50},
+            "fleurs_bn_test": {"wer_pct": 24.0, "n": 50},
+            "commonvoice_bn_test": {"wer_pct": 99.0, "n": 0},
+        }
+        self.assertAlmostEqual(asr_mod._asr_weighted_wer(partial_metrics), (0.35 * 12.0 + 0.25 * 24.0) / 0.60, places=4)
+        self.assertEqual(asr_mod._asr_weighted_wer({}), 100.0)
+        self.assertEqual(asr_mod._asr_weighted_wer({"fleurs_bn_test": {"wer_pct": 15.0, "n": 0}}), 100.0)
+
+        items = [
+            {"text": "আমি বাংলায় গান গাই", "norm": "আমি বাংলায় গান গাই", "dur": 2.0},
+            {"text": "অ", "norm": "অ", "dur": 1.0},
+            {"text": "আমি বাংলায় গান গাই", "norm": "আমি বাংলায় গান গাই", "dur": 2.0},
+            {"text": "শব্দ বাংলা স্পিচ", "norm": "শব্দ বাংলা স্পিচ", "dur": 30.0},
+            {"text": "এক দুই তিন চার পাঁচ ছয়", "norm": "এক দুই তিন চার পাঁচ ছয়", "dur": 0.4},
+        ]
+        tok_ids = [
+            [1, 2, 3, 4],
+            [1],
+            list(range(431)),
+            [1, 2, 3],
+            [1, 2, 3, 4],
+        ]
+        f_items, f_toks = asr_mod._filter_asr_outliers(items, tok_ids)
+        self.assertEqual(len(f_items), 1)
+        self.assertEqual(f_toks, [[1, 2, 3, 4]])
+
+        if importlib.util.find_spec("numpy") is not None:
+            import numpy as np
+
+            wav = np.linspace(-0.5, 0.5, 1600, dtype=np.float32)
+            p_fast = asr_mod._apply_speed_perturb(wav, random.Random(1))
+            p_slow = asr_mod._apply_speed_perturb(wav, random.Random(2))
+            self.assertEqual(p_fast.dtype, np.float32)
+            self.assertIn(len(p_fast), (int(round(1600 / 0.9)), int(round(1600 / 1.1))))
+            self.assertIn(len(p_slow), (int(round(1600 / 0.9)), int(round(1600 / 1.1))))
+
+        seen_build_kw: list[dict[str, object]] = []
+
+        def _probe_v5(_cache, **kwargs):
+            seen_build_kw.append(dict(kwargs))
+            raise _GuardProbeStop()
+
+        torch_stub = types.ModuleType("torch")
+        torch_stub.cuda = types.SimpleNamespace(
+            is_available=lambda: False,
+            get_device_capability=lambda _i=0: (7, 0),
+            get_device_properties=lambda _i=0: types.SimpleNamespace(total_memory=0),
+        )
+        torch_stub.bfloat16 = "bf16"
+        torch_stub.float16 = "fp16"
+        torch_stub.float32 = "fp32"
+        hf_stub = types.ModuleType("huggingface_hub")
+        hf_stub.HfApi = object
+        peft_stub = types.ModuleType("peft")
+        peft_stub.LoraConfig = object
+        peft_stub.PeftModel = object
+        peft_stub.get_peft_model = lambda *a, **k: None
+        tr_stub = types.ModuleType("transformers")
+        tr_stub.WhisperForConditionalGeneration = object
+        tr_stub.WhisperProcessor = object
+        tr_stub.get_cosine_schedule_with_warmup = lambda *a, **k: None
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_root = Path(tmpdir)
+            with (
+                mock.patch.dict(sys.modules, {"torch": torch_stub, "huggingface_hub": hf_stub, "peft": peft_stub, "transformers": tr_stub}),
+                mock.patch.object(asr_mod, "_ensure_deps"),
+                mock.patch.object(asr_mod, "build_datasets", side_effect=_probe_v5),
+                mock.patch.object(asr_mod, "Path", side_effect=lambda p: (tmp_root / str(p).removeprefix("/content/")) if str(p).startswith("/content/") else Path(p)),
+                mock.patch.object(
+                    sys,
+                    "argv",
+                    [
+                        "train_asr_v3.py",
+                        "--max-telecom", "4321",
+                        "--max-banglish", "1234",
+                        "--speed-perturb-prob", "0.35",
+                        "--eval-beams", "2",
+                        "--lora-train-embeddings",
+                    ],
+                ),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                with self.assertRaises(_GuardProbeStop):
+                    asr_mod.main()
+        self.assertEqual(seen_build_kw[0]["max_telecom"], 4321)
+        self.assertEqual(seen_build_kw[0]["max_banglish"], 1234)
+
+    def test_autoresearch_v5_wer_queue_cu_alert_cont_round_adopt_and_git_sync(self) -> None:
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_autoresearch_v5")
+        self.assertEqual(mod.MIN_CU_RESERVE, 1000.0)
+
+        queue = mod._build_research_queue()
+        self.assertEqual(len(queue), 6)
+        self.assertTrue(all(q["script"] == "scripts/v3/train_asr_v3.py" for q in queue))
+        self.assertFalse(any(q["track"] in ("doc_v3", "tts") for q in queue))
+
+        r1 = mod._build_continuous_asr_round(1)
+        by_id_r1 = {q["exp_id"]: q for q in r1}
+        self.assertEqual(set(by_id_r1.keys()), {"V3-ASR-C1", "V3-MOB-C1", "V3-ASR-FULL-C1", "V3-ASR-MED-C1", "V3-ASR-LV3-C1"})
+        expected_steps = {
+            "V3-ASR-C1": "10000",
+            "V3-MOB-C1": "11000",
+            "V3-ASR-FULL-C1": "6500",
+            "V3-ASR-MED-C1": "7500",
+            "V3-ASR-LV3-C1": "5000",
+        }
+        for eid, exp_steps in expected_steps.items():
+            args = by_id_r1[eid]["args"]
+            self.assertEqual(args[args.index("--max-steps") + 1], exp_steps)
+            lr_val = float(args[args.index("--lr") + 1])
+            self.assertGreaterEqual(lr_val, 5e-6)
+
+        r20 = {q["exp_id"]: q for q in mod._build_continuous_asr_round(20)}
+        for q in r20.values():
+            self.assertGreaterEqual(float(q["args"][q["args"].index("--lr") + 1]), 5e-6)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            alert_p = Path(tmpdir) / "LOW_CU_ALERT.json"
+            self.assertFalse(mod._maybe_write_low_cu_alert(1050.01, alert_path=alert_p))
+            self.assertFalse(alert_p.exists())
+            self.assertTrue(mod._maybe_write_low_cu_alert(1049.5, alert_path=alert_p))
+            alert_obj = json.loads(alert_p.read_text(encoding="utf-8"))
+            self.assertEqual(alert_obj["total_cu"], 1049.5)
+            self.assertEqual(alert_obj["threshold_cu"], 1000.0)
+            self.assertEqual(alert_obj["status"], "low_cu_alert")
+            self.assertIn("timestamp_utc", alert_obj)
+
+        adopt = mod._adopt_mapping()
+        for key in (
+            ("karim", "shobdo-v3-tts-17b"),
+            ("karim", "shobdo-v3-doc-htrd"),
+            ("muhib", "shobdo-v3-asr-dial"),
+            ("muhib", "shobdo-v3-asr-r64"),
+            ("muhib", "shobdo-v3-asr-full"),
+            ("karim", "shobdo-v3-asr-lv3"),
+            ("muhib", "shobdo-v3-asr-med"),
+        ):
+            self.assertIn(key, adopt)
+
+        # Test _sync_git_best_effort safely with mocked subprocess.run
+        git_calls: list[list[str]] = []
+
+        def _fake_git_ok(cmd, **_kwargs):
+            git_calls.append(list(cmd))
+            if "status" in cmd:
+                return subprocess.CompletedProcess(cmd, 0, stdout=" M autoresearch/v3_results.tsv\n", stderr="")
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        with mock.patch.dict(os.environ, {}, clear=True), mock.patch.object(mod.subprocess, "run") as m_run:
+            mod._sync_git_best_effort("V3-ASR-TEST")
+            m_run.assert_not_called()
+
+        out_buf = io.StringIO()
+        with (
+            mock.patch.dict(os.environ, {"GITHUB_TOKEN": "ghp_secret_unit_test_value"}, clear=True),
+            mock.patch.object(mod.subprocess, "run", side_effect=_fake_git_ok),
+            contextlib.redirect_stdout(out_buf),
+        ):
+            mod._sync_git_best_effort("V3-ASR-TEST")
+        self.assertNotIn("ghp_secret_unit_test_value", out_buf.getvalue())
+        self.assertEqual(len(git_calls), 5)
+        self.assertIn("add", git_calls[2])
+        self.assertIn("autoresearch/v3_results.tsv", git_calls[2])
+        self.assertIn("docs/SHOBDO_V3_ROADMAP.md", git_calls[2])
+        self.assertIn("chore(v3): sync autoresearch metrics (V3-ASR-TEST)", git_calls[3])
+        self.assertNotIn("ghp_secret_unit_test_value", " ".join(" ".join(c) for c in git_calls))
 
 
 if __name__ == "__main__":
