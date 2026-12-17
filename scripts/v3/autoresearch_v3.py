@@ -1336,13 +1336,13 @@ def _handle_alloc_failure(
     max_retries: int = 6,
 ) -> bool:
     """Re-queue an allocation-refused job on the sibling account without writing a bogus CRASH row."""
-    backoff_until[account] = now_mono + ALLOC_BACKOFF_S
+    retries = int(spec.get("_alloc_retries", 0)) + 1
+    backoff_until[account] = now_mono + ALLOC_BACKOFF_S * min(3, retries)
     if any(
         tok in log_tail
         for tok in ("503", "Unavailable", "Tier H100 unavailable", "Tier A100 unavailable", "Tier G4 unavailable")
     ):
         dead_high_tiers_until[account] = now_mono + DEAD_TIER_TTL_S
-    retries = int(spec.get("_alloc_retries", 0)) + 1
     if retries <= max_retries:
         retry_spec = dict(spec)
         retry_spec["_alloc_retries"] = retries
@@ -1669,7 +1669,7 @@ def main(argv: list[str] | None = None) -> int:
                     continue
                 spec = {
                     **meta,
-                    "max_hours": 2.8,
+                    "max_hours": 3.6,
                     "args": list(meta.get("args") or []),
                 }
                 register_node(graph, spec, status="running")
@@ -1679,6 +1679,7 @@ def main(argv: list[str] | None = None) -> int:
                     spec=spec,
                     poll_interval=poll_interval,
                     attach_existing=True,
+                    keep_warm=True,
                 )
                 active_jobs[spec["exp_id"]] = {
                     "spec": spec,
@@ -1690,7 +1691,7 @@ def main(argv: list[str] | None = None) -> int:
                     "lf": lf,
                     "started_at": _now_utc(),
                     "started_mono": time.monotonic(),
-                    "keep_warm": False,
+                    "keep_warm": True,
                 }
                 state["active"][spec["exp_id"]] = {"account": acct, "session": sess, "gpu": gpu, "pid": proc.pid}
                 state["experiments_launched"] += 1
@@ -1759,6 +1760,7 @@ def main(argv: list[str] | None = None) -> int:
                         dead_high_tiers_until,
                         log_tail,
                         now_mono,
+                        max_retries=48,
                     )
                     state["backoff_until_utc"][acct] = _now_utc()
                     _stop_session_safe(acct, sess)
