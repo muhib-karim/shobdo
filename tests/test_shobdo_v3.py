@@ -1930,6 +1930,31 @@ class TestFleetConductorAndAttachResilience(unittest.TestCase):
                 mod._release_pid_lock()
                 self.assertFalse((tmp / "conductor.pid").exists())
 
+    def test_check_fleet_safety_never_passes_config_to_sessions(self) -> None:
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py", "shobdo_test_fleet_safety_nocfg")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            cfg_p = tmp / "muhib_shobdo-v3-asr.json"
+            cfg_p.write_text(json.dumps({"shobdo-v3-asr": {"endpoint": "ep-asr-1"}}), encoding="utf-8")
+            seen_cmds: list[list[str]] = []
+
+            def _fake_run(cmd, **_kwargs):
+                seen_cmds.append(list(cmd))
+                if cmd[:2] == ["colab", "accounts"]:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="TOTAL: 5000.00 CU | 5 active", stderr="")
+                if "muhib" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="? ep-asr-1 | Hardware: L4", stderr="")
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+            with mock.patch.object(mod.subprocess, "run", side_effect=_fake_run):
+                cu, owned = mod.check_fleet_safety(config_path=cfg_p, cfg_dir=tmp)
+            self.assertEqual(cu, 5000.0)
+            self.assertEqual(owned, ["shobdo-v3-asr"])
+            sess_cmds = [c for c in seen_cmds if "sessions" in c]
+            self.assertEqual(len(sess_cmds), 2)
+            for c in sess_cmds:
+                self.assertNotIn("--config", c)
+
 
 if __name__ == "__main__":
     unittest.main()

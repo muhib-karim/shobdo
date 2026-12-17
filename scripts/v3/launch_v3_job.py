@@ -96,10 +96,7 @@ def check_fleet_safety(
     owned_all: list[str] = []
     seen: set[str] = set()
     for acct in ("muhib", "karim"):
-        cmd = ["colab", "--account", acct]
-        if config_path and config_path.is_file():
-            cmd.extend(["--config", str(config_path)])
-        cmd.append("sessions")
+        cmd = ["colab", "--account", acct, "sessions"]
         sr = subprocess.run(cmd, env=_colab_env(acct), capture_output=True, text=True, timeout=30)
         for name in _parse_owned_sessions(sr.stdout + "\n" + sr.stderr, ep_map):
             if name not in seen:
@@ -179,6 +176,10 @@ def _probe_remote_attach(base: list[str], session: str, env: dict[str, str]) -> 
                             return data
                     except Exception:
                         pass
+        else:
+            lines = [ln.strip() for ln in ((res.stderr or "") + "\n" + (res.stdout or "")).splitlines() if ln.strip()]
+            err_snippet = (lines[-1] if lines else "")[:160]
+            print(f"[v3-launch] Attach probe attempt {attempt + 1}/3 rc={res.returncode}: {err_snippet}", flush=True)
         if attempt < 2:
             time.sleep(4)
     return None
