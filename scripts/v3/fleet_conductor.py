@@ -20,6 +20,7 @@ if str(REPO_ROOT) not in sys.path:
 HF_TOKEN_PATH = Path("/home/ubuntu/.cache/huggingface/token")
 STATE_DIR = Path("/tmp/shobdo-fleet/v3")
 STATE_PATH = STATE_DIR / "conductor_state.json"
+PID_PATH = STATE_DIR / "conductor.pid"
 
 MAX_CONCURRENT_VMS = 6
 MIN_CU_TO_CHAIN = 1800.0
@@ -61,6 +62,50 @@ def _stop_owned_shobdo_vms() -> None:
                 cmd.extend(["--config", str(cfg_p)])
             cmd.extend(["stop", "-s", sess])
             subprocess.run(cmd, env=_colab_env(acct), capture_output=True, text=True, check=False)
+
+
+def _acquire_pid_lock() -> None:
+    """Prevent duplicate local conductor daemons while cleaning up stale PID files."""
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    if PID_PATH.is_file():
+        raw = PID_PATH.read_text(encoding="utf-8").strip()
+        if raw.isdigit():
+            old_pid = int(raw)
+            if old_pid != os.getpid():
+                try:
+                    os.kill(old_pid, 0)
+                    cmdline_p = Path(f"/proc/{old_pid}/cmdline")
+                    cmdline = cmdline_p.read_text(encoding="utf-8", errors="replace").replace("\x00", " ") if cmdline_p.is_file() else ""
+                    if "fleet_conductor.py" in cmdline:
+                        raise SystemExit(f"Another fleet_conductor.py is already running (pid={old_pid})")
+                except ProcessLookupError:
+                    pass
+                except PermissionError:
+                    raise SystemExit(f"Another fleet_conductor.py is already running (pid={old_pid})")
+    PID_PATH.write_text(str(os.getpid()), encoding="utf-8")
+
+
+def _release_pid_lock() -> None:
+    """Remove PID lock file if owned by the current process."""
+    try:
+        if PID_PATH.is_file() and PID_PATH.read_text(encoding="utf-8").strip() == str(os.getpid()):
+            PID_PATH.unlink(missing_ok=True)
+    except Exception:
+        pass
+
+
+def _find_active_shobdo_sessions() -> set[tuple[str, str]]:
+    """Return active (account, session_name) pairs strictly for shobdo-* VMs."""
+    from scripts.v3.launch_v3_job import _colab_env, _load_fleet_endpoint_map, _parse_owned_sessions
+
+    ep_map = _load_fleet_endpoint_map(STATE_DIR)
+    active: set[tuple[str, str]] = set()
+    for acct in ("muhib", "karim"):
+        sr = subprocess.run(["colab", "--account", acct, "sessions"], env=_colab_env(acct), capture_output=True, text=True, timeout=30)
+        for sess in _parse_owned_sessions((sr.stdout or "") + "\n" + (sr.stderr or ""), ep_map):
+            if sess.startswith("shobdo-"):
+                active.add((acct, sess))
+    return active
 
 
 def _fetch_hf_json(repo_id: str, rel_path: str, local_dst: Path | None = None) -> dict[str, Any] | None:
@@ -410,6 +455,7 @@ def _run_job_batch(jobs: list[dict[str, Any]], *, poll_interval: int, state: dic
             "--max-hours", str(job["max_hours"]),
             "--poll-interval", str(poll_interval),
             "--max-vms", "7",
+            *(["--attach-existing"] if job.get("attach_existing") else []),
             "--", *job["extra_args"],
         ]
         lf = log_path.open("w", encoding="utf-8")
@@ -533,6 +579,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--max-waves", type=int, default=3)
     p.add_argument("--poll-interval", type=int, default=DEFAULT_POLL_INTERVAL)
     p.add_argument("--skip-exports", action="store_true")
+    p.add_argument("--adopt-active", action="store_true", help="Adopt currently running shobdo-* Wave-1 VMs via --attach-existing before chaining remaining waves.")
     args = p.parse_args(argv)
 
     poll_interval = max(60, int(args.poll_interval))
@@ -548,10 +595,48 @@ def main(argv: list[str] | None = None) -> int:
         "exports": {},
         "status": "running",
     }
+    _acquire_pid_lock()
     _save_state(state)
 
     try:
-        for wave in range(1, max(1, args.max_waves) + 1):
+        start_wave = 1
+        if args.adopt_active:
+            live_pairs = _find_active_shobdo_sessions()
+            adopt_batch = [
+                {
+                    **s,
+                    "attach_existing": True,
+                    "max_hours": 2.6,
+                    "extra_args": s["args_fn"](1, None),
+                }
+                for s in specs
+                if (s["account"], s["session"]) in live_pairs
+            ]
+            if adopt_batch:
+                cu_adopt = _get_total_cu()
+                state["wave"] = 1
+                state["total_cu"] = cu_adopt
+                _save_state(state)
+                print(
+                    f"[conductor] === ADOPTING WAVE 1 | CU={cu_adopt:.2f} | Attaching to {len(adopt_batch)} live shobdo-* GPUs ===",
+                    flush=True,
+                )
+                rcs = _run_job_batch(adopt_batch, poll_interval=poll_interval, state=state, phase_label="wave1_adopted")
+                for job in adopt_batch:
+                    tid = job["id"]
+                    tstate = state["tracks"][tid]
+                    if rcs.get(tid, 1) == 0:
+                        tstate["waves_done"] += 1
+                    hf_rel = f"{job['hf_subdir']}/eval_metrics.json" if job["hf_subdir"] else "eval_metrics.json"
+                    hf_data = _fetch_hf_json(job["hf_repo"], hf_rel, REPO_ROOT / job["local_dir"] / "eval_metrics.json")
+                    conv, note = _track_converged(tid, hf_data)
+                    tstate["converged"] = conv
+                    tstate["note"] = note
+                _save_state(state)
+                _stop_owned_shobdo_vms()
+                start_wave = 2
+
+        for wave in range(start_wave, max(1, args.max_waves) + 1):
             cu = _get_total_cu()
             state["wave"] = wave
             state["total_cu"] = cu
@@ -651,6 +736,23 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[conductor] Skipping exports (skip={args.skip_exports}, exists={export_script.is_file()}, cu={cu_exp:.2f})", flush=True)
 
         _stop_owned_shobdo_vms()
+
+        # Phase 4: Best-effort model card sync across all HF repos
+        try:
+            pub_res = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "scripts" / "v3" / "publish_v3_cards.py"), "--fetch-hf", "--push"],
+                cwd=str(REPO_ROOT),
+                capture_output=True,
+                text=True,
+                timeout=180,
+                check=False,
+            )
+            print(f"[conductor] Phase 4 publish_v3_cards rc={pub_res.returncode}", flush=True)
+            if pub_res.returncode != 0:
+                print((pub_res.stderr or pub_res.stdout or "")[-500:], flush=True)
+        except Exception as pub_exc:
+            print(f"[conductor] Phase 4 publish_v3_cards skipped: {pub_exc}", flush=True)
+
         state["finished_at"] = _now_utc()
         state["total_cu"] = _get_total_cu()
         state["status"] = "completed"
@@ -663,6 +765,8 @@ def main(argv: list[str] | None = None) -> int:
         state["status"] = f"error: {exc}"
         _save_state(state)
         raise
+    finally:
+        _release_pid_lock()
 
 
 if __name__ == "__main__":

@@ -728,7 +728,7 @@ def main() -> int:
             api_probe = HfApi(token=_hf_write_token())
             rfiles = set(api_probe.list_repo_files(args.hf_repo))
             if f"{rprefix}model.safetensors" in rfiles:
-                allow_pat = [f"{rprefix}*"] if rsub else [f for f in rfiles if "/" not in f and not f.endswith(".md")]
+                allow_pat = [f"{rprefix}*"] if rsub else [f for f in rfiles if not f.startswith(("samples/", "challengers/")) and not f.endswith(".md")]
                 snap = snapshot_download(
                     args.hf_repo,
                     local_dir=str(resume_local),
@@ -737,6 +737,8 @@ def main() -> int:
                     token=_hf_write_token(),
                 )
                 cand_dir = (Path(snap) / rsub) if rsub else Path(snap)
+                if not (cand_dir / "speech_tokenizer" / "config.json").is_file() and (base_local / "speech_tokenizer").is_dir():
+                    shutil.copytree(base_local / "speech_tokenizer", cand_dir / "speech_tokenizer", dirs_exist_ok=True)
                 if (cand_dir / "model.safetensors").is_file() and (cand_dir / "config.json").is_file():
                     model_load_dir = cand_dir
                     print(f"[tts-v3] Warm-starting weights from {args.hf_repo}/{rsub or 'root'}", flush=True)
@@ -964,7 +966,7 @@ def main() -> int:
                 cur_cer_m = float(ev_mid["roundtrip_cer_pct"])
                 cur_asr_m = float(ev_mid["shobdo_asr_cer_pct"]) if "shobdo_asr_cer_pct" in ev_mid else None
                 cer_imp_m = cur_cer_m < best_cer
-                asr_imp_m = best_asr_cer is not None and cur_asr_m is not None and cur_asr_m < best_asr_m
+                asr_imp_m = best_asr_cer is not None and cur_asr_m is not None and cur_asr_m < best_asr_cer
                 imp_m = cer_imp_m or asr_imp_m
                 if cer_imp_m:
                     best_cer = cur_cer_m

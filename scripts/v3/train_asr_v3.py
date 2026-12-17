@@ -552,20 +552,31 @@ def build_datasets(
 
 
 def evaluate_model(model, processor, eval_sets: dict[str, list[dict[str, Any]]], *, device: str, dtype, batch_size: int = 8) -> dict[str, dict[str, float]]:
+    import contextlib
     import jiwer
     import torch
 
     model.eval()
     was_cache = getattr(model.config, "use_cache", True)
     model.config.use_cache = True
+    feat_dtype = dtype
+    if hasattr(model, "named_parameters"):
+        try:
+            feat_dtype = next(p for n, p in model.named_parameters() if "conv1" in n).dtype
+        except Exception:
+            pass
+    amp_mod = getattr(torch, "amp", None)
+    autocast_fn = amp_mod.autocast if (amp_mod is not None and hasattr(amp_mod, "autocast")) else None
+
     results: dict[str, dict[str, float]] = {}
     for name, items in eval_sets.items():
         refs, hyps = [], []
         for i in range(0, len(items), batch_size):
             batch = items[i : i + batch_size]
             wavs = [_load_pcm16(Path(it["path"])) for it in batch]
-            feats = processor.feature_extractor(wavs, sampling_rate=16000, return_tensors="pt").input_features.to(device=device, dtype=dtype)
-            with torch.inference_mode():
+            feats = processor.feature_extractor(wavs, sampling_rate=16000, return_tensors="pt").input_features.to(device=device, dtype=feat_dtype)
+            ac_ctx = autocast_fn("cuda", dtype=dtype, enabled=(device == "cuda")) if autocast_fn is not None else contextlib.nullcontext()
+            with torch.inference_mode(), ac_ctx:
                 gen = model.generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=440)
             texts = processor.batch_decode(gen, skip_special_tokens=True)
             for it, hyp in zip(batch, texts):
@@ -918,8 +929,9 @@ def main() -> int:
 
                 step_micros = cur_fut.result()
                 micro_ok = 0
+                train_feat_dtype = torch.float32 if args.full_finetune else dtype
                 for micro, (feats_cpu, dec_in_cpu, labels_cpu) in enumerate(step_micros):
-                    feats = feats_cpu.to(device=device, dtype=dtype)
+                    feats = feats_cpu.to(device=device, dtype=train_feat_dtype)
                     dec_in = dec_in_cpu.to(device=device)
                     labels = labels_cpu.to(device=device)
 

@@ -1852,5 +1852,84 @@ class TestWave3VramAndDatasetGuards(unittest.TestCase):
             self.assertIn("ai4bharat/sangraha", seen_trees)
 
 
+class TestFleetConductorAndAttachResilience(unittest.TestCase):
+    def test_launch_v3_job_attach_existing_cli_and_probe(self) -> None:
+        help_res = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py"), "--help"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertIn("--attach-existing", help_res.stdout)
+
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py", "shobdo_test_launch_attach")
+        calls: list[list[str]] = []
+
+        def _fake_run(cmd, **_kwargs):
+            calls.append(list(cmd))
+            if len(calls) == 1:
+                return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="transient timeout")
+            return subprocess.CompletedProcess(
+                cmd,
+                0,
+                stdout='[colab] ok\nATTACH_JSON:{"alive": true, "pid": "602", "rc": null, "size": 8192}\n',
+                stderr="",
+            )
+
+        with mock.patch.object(mod.subprocess, "run", side_effect=_fake_run), mock.patch.object(mod.time, "sleep"):
+            info = mod._probe_remote_attach(["colab", "--account", "muhib"], "shobdo-v3-asr", {})
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(info, {"alive": True, "pid": "602", "rc": None, "size": 8192})
+
+    def test_fleet_conductor_adopt_sessions_and_pid_lock(self) -> None:
+        help_res = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "scripts" / "v3" / "fleet_conductor.py"), "--help"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertIn("--adopt-active", help_res.stdout)
+
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "fleet_conductor.py", "shobdo_test_fleet_conductor")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            (tmp / "muhib_shobdo-v3-asr.json").write_text(
+                json.dumps({"shobdo-v3-asr": {"endpoint": "ep-asr-1"}}), encoding="utf-8"
+            )
+            (tmp / "karim_shobdo-v3-tts.json").write_text(
+                json.dumps({"shobdo-v3-tts": {"endpoint": "ep-tts-2"}}), encoding="utf-8"
+            )
+
+            def _fake_sessions(cmd, **_kwargs):
+                acct = cmd[2]
+                if acct == "muhib":
+                    out = "? ep-asr-1 | Hardware: L4\n[foreign-vm] ep-ext-9 | Hardware: CPU\n"
+                else:
+                    out = "? ep-tts-2 | Hardware: L4\n[ep-v382-ship] ep-other | Hardware: T4\n"
+                return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr="")
+
+            with mock.patch.object(mod, "STATE_DIR", tmp), mock.patch.object(mod, "PID_PATH", tmp / "conductor.pid"):
+                with mock.patch.object(mod.subprocess, "run", side_effect=_fake_sessions):
+                    active = mod._find_active_shobdo_sessions()
+                self.assertEqual(active, {("muhib", "shobdo-v3-asr"), ("karim", "shobdo-v3-tts")})
+
+                dummy = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(15)", "fleet_conductor.py"])
+                try:
+                    (tmp / "conductor.pid").write_text(str(dummy.pid), encoding="utf-8")
+                    with self.assertRaises(SystemExit):
+                        mod._acquire_pid_lock()
+                finally:
+                    dummy.terminate()
+                    dummy.wait(timeout=5)
+
+                (tmp / "conductor.pid").write_text("99999999", encoding="utf-8")
+                mod._acquire_pid_lock()
+                self.assertTrue((tmp / "conductor.pid").is_file())
+                mod._release_pid_lock()
+                self.assertFalse((tmp / "conductor.pid").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

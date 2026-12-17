@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tarfile
 import time
+from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HF_TOKEN_PATH = Path("/home/ubuntu/.cache/huggingface/token")
@@ -139,6 +140,50 @@ def _tier_flags(tier: str) -> tuple[list[str], int]:
     raise ValueError(f"Unsupported tier: {tier!r}")
 
 
+def _probe_remote_attach(base: list[str], session: str, env: dict[str, str]) -> dict[str, Any] | None:
+    """Read-only probe of an already-running remote /content/v3_run.pid without disturbing it."""
+    probe_py = (
+        "import json, os\n"
+        "from pathlib import Path\n"
+        "pidp = Path('/content/v3_run.pid')\n"
+        "rcp = Path('/content/v3_run.rc')\n"
+        "logp = Path('/content/v3_run.log')\n"
+        "pid_s = pidp.read_text().strip() if pidp.is_file() else ''\n"
+        "alive = False\n"
+        "if pid_s.isdigit():\n"
+        "    try:\n"
+        "        os.kill(int(pid_s), 0)\n"
+        "        alive = True\n"
+        "    except Exception:\n"
+        "        alive = False\n"
+        "rc = None\n"
+        "if rcp.is_file():\n"
+        "    try:\n"
+        "        rc = int(rcp.read_text().strip())\n"
+        "    except Exception:\n"
+        "        rc = None\n"
+        "size = logp.stat().st_size if logp.is_file() else 0\n"
+        "print('ATTACH_JSON:' + json.dumps({'alive': alive, 'pid': pid_s, 'rc': rc, 'size': size}))\n"
+    )
+    for attempt in range(3):
+        res = subprocess.run(
+            ["timeout", "45", *base, "exec", "-s", session, "--timeout", "35"],
+            env=env, input=probe_py, capture_output=True, text=True, check=False,
+        )
+        if res.returncode == 0:
+            for ln in (res.stdout or "").splitlines():
+                if ln.startswith("ATTACH_JSON:"):
+                    try:
+                        data = json.loads(ln[len("ATTACH_JSON:"):])
+                        if isinstance(data, dict):
+                            return data
+                    except Exception:
+                        pass
+        if attempt < 2:
+            time.sleep(4)
+    return None
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--account", required=True, choices=("muhib", "karim"))
@@ -150,6 +195,7 @@ def main() -> int:
     p.add_argument("--poll-interval", type=float, default=DEFAULT_POLL_INTERVAL_S, help="Seconds between remote log polls (default: 60, minimum: 30)")
     p.add_argument("--max-vms", type=int, default=MAX_TOTAL_SHOBDO_VMS, help="Max active shobdo-* VMs across both accounts (hard-capped at 8).")
     p.add_argument("--reuse-existing", action="store_true", help="Reuse live existing session from cfg if responsive.")
+    p.add_argument("--attach-existing", action="store_true", help="Attach cleanly to an already-running remote /content/v3_run.pid without interrupting or overwriting it.")
     p.add_argument("extra_args", nargs=argparse.REMAINDER)
     args = p.parse_args()
     max_vms = min(8, max(1, args.max_vms))
@@ -179,8 +225,32 @@ def main() -> int:
     env = _colab_env(args.account)
     allocated_tier = None
     stop_requested = False
+    attached_mode = False
+    attached_offset = 0
+    attached_rc: int | None = None
 
-    if args.reuse_existing and cfg_path.is_file():
+    if args.attach_existing and cfg_path.is_file():
+        print(f"[v3-launch] Probing existing session {args.account}/{args.session} for non-disruptive attach...", flush=True)
+        info = _probe_remote_attach(base, args.session, env)
+        if isinstance(info, dict) and info.get("rc") is not None:
+            allocated_tier = "ATTACHED"
+            attached_mode = True
+            attached_rc = int(info["rc"])
+            print(f"[v3-launch] Attached to finished remote job (rc={attached_rc}).", flush=True)
+        elif isinstance(info, dict) and info.get("alive") is True:
+            allocated_tier = "ATTACHED"
+            attached_mode = True
+            attached_offset = max(0, int(info.get("size", 0)) - 4096)
+            print(f"[v3-launch] Attached cleanly to live remote pid={info.get('pid')} (offset={attached_offset}).", flush=True)
+        elif args.session in owned:
+            allocated_tier = "ATTACHED"
+            attached_mode = True
+            attached_offset = 0
+            print("[v3-launch] Session is live on Colab (probe transient); attaching directly to poll loop.", flush=True)
+        else:
+            print("[v3-launch] No active remote job to attach; falling back to fresh launch.", flush=True)
+
+    if allocated_tier is None and args.reuse_existing and cfg_path.is_file():
         print(f"[v3-launch] Probing existing session {args.account}/{args.session} for reuse...", flush=True)
         probe = subprocess.run(
             ["timeout", "25", *base, "exec", "-s", args.session, "--timeout", "20"],
@@ -240,115 +310,116 @@ def main() -> int:
         if not allocated_tier:
             raise RuntimeError(f"All requested tiers failed for {args.session}: {args.tiers}")
 
-        # Verify GPU (retry briefly for fresh High-RAM kernel warmup) + upload bundle + inject HF token securely
-        gpu_probe = None
-        for attempt in range(1, 3):
-            gpu_probe = subprocess.run(
-                ["timeout", "65", *base, "exec", "-s", args.session, "--timeout", "45"],
-                env=env,
-                input="import os, subprocess; print('GPU:', subprocess.check_output(['nvidia-smi', '--query-gpu=name,memory.total', '--format=csv,noheader'], text=True).strip(), '| RAM_GB:', round(os.sysconf('SC_PAGE_SIZE')*os.sysconf('SC_PHYS_PAGES')/1e9, 1))\n",
-                capture_output=True, text=True, check=False,
-            )
-            if gpu_probe.returncode == 0:
-                break
-            print(f"[v3-launch] Kernel warmup probe {attempt}/2 rc={gpu_probe.returncode}; retrying...", flush=True)
-            time.sleep(4)
-        if gpu_probe is None or gpu_probe.returncode != 0:
-            raise RuntimeError(f"GPU kernel probe failed rc={gpu_probe.returncode if gpu_probe else -1}: {(gpu_probe.stderr if gpu_probe else '')[:300]}")
-        print(f"[v3-launch] {gpu_probe.stdout.strip()}", flush=True)
-
-        subprocess.run(["timeout", "60", *base, "upload", "-s", args.session, str(tar_path), "/content/v3_src.tar.gz"], env=env, check=True)
-
-        extra_json = json.dumps(extra)
-        tok_repr = repr(hf_tok)
-        script_repr = repr(args.script)
-        def _build_launch_py(*, fresh: bool) -> str:
-            pre = (
-                "import json, os, shlex, subprocess, tarfile, time\n"
-                "from pathlib import Path\n"
-                "_already = False\n"
-            )
-            if fresh:
-                pre += (
-                    "for p in ('/content/v3_run.log', '/content/v3_run.rc', '/content/v3_run.pid'):\n"
-                    "    Path(p).unlink(missing_ok=True)\n"
+        if not attached_mode:
+            # Verify GPU (retry briefly for fresh High-RAM kernel warmup) + upload bundle + inject HF token securely
+            gpu_probe = None
+            for attempt in range(1, 3):
+                gpu_probe = subprocess.run(
+                    ["timeout", "65", *base, "exec", "-s", args.session, "--timeout", "45"],
+                    env=env,
+                    input="import os, subprocess; print('GPU:', subprocess.check_output(['nvidia-smi', '--query-gpu=name,memory.total', '--format=csv,noheader'], text=True).strip(), '| RAM_GB:', round(os.sysconf('SC_PAGE_SIZE')*os.sysconf('SC_PHYS_PAGES')/1e9, 1))\n",
+                    capture_output=True, text=True, check=False,
                 )
-            else:
-                pre += (
-                    "_pid_p = Path('/content/v3_run.pid')\n"
-                    "if _pid_p.exists() and not Path('/content/v3_run.rc').exists():\n"
-                    "    try:\n"
-                    "        _cand = int(_pid_p.read_text().strip())\n"
-                    "        os.kill(_cand, 0)\n"
-                    "        _already = True\n"
-                    "        print(f'DETACHED_ALREADY_RUNNING pid={_cand}')\n"
-                    "    except Exception:\n"
-                    "        _already = False\n"
-                )
-            return pre + (
-                "if not _already:\n"
-                "    (Path.home() / '.cache' / 'huggingface' / 'token').unlink(missing_ok=True)\n"
-                "    tok_p = Path('/content/.shobdo_hf_token')\n"
-                f"    tok_p.write_text({tok_repr}, encoding='utf-8')\n"
-                "    os.chmod(tok_p, 0o600)\n"
-                "    repo = Path('/content/shobdo')\n"
-                "    repo.mkdir(parents=True, exist_ok=True)\n"
-                "    with tarfile.open('/content/v3_src.tar.gz', 'r:gz') as tf:\n"
-                "        tf.extractall(repo)\n"
-                f"    extra = json.loads({extra_json!r})\n"
-                "    cmd_args = ' '.join(shlex.quote(str(x)) for x in extra)\n"
-                "    wrapper = Path('/content/launch_v3.sh')\n"
-                f"    script_path = '/content/shobdo/' + {script_repr}\n"
-                "    wrapper.write_text(\n"
-                "        '#!/usr/bin/env bash\\n'\n"
-                "        'export PYTHONPATH=/content/shobdo\\n'\n"
-                "        'export PYTHONUNBUFFERED=1\\n'\n"
-                "        'export HF_HUB_DISABLE_PROGRESS_BARS=1\\n'\n"
-                "        'export HF_HUB_DISABLE_XET=1\\n'\n"
-                "        'export SHOBDO_HF_TOKEN_FILE=/content/.shobdo_hf_token\\n'\n"
-                "        f'python3 -u {script_path} {cmd_args}\\n'\n"
-                "        'rc=$?\\n'\n"
-                "        'echo $rc > /content/v3_run.rc\\n'\n"
-                "        'exit $rc\\n',\n"
-                "        encoding='utf-8',\n"
-                "    )\n"
-                "    os.chmod(wrapper, 0o755)\n"
-                "    subprocess.Popen('nohup /content/launch_v3.sh > /content/v3_run.log 2>&1 < /dev/null & echo $! > /content/v3_run.pid', shell=True)\n"
-                "    time.sleep(1)\n"
-                "    print('DETACHED_STARTED pid=' + (Path('/content/v3_run.pid').read_text().strip() if Path('/content/v3_run.pid').exists() else '?'))\n"
-            )
+                if gpu_probe.returncode == 0:
+                    break
+                print(f"[v3-launch] Kernel warmup probe {attempt}/2 rc={gpu_probe.returncode}; retrying...", flush=True)
+                time.sleep(4)
+            if gpu_probe is None or gpu_probe.returncode != 0:
+                raise RuntimeError(f"GPU kernel probe failed rc={gpu_probe.returncode if gpu_probe else -1}: {(gpu_probe.stderr if gpu_probe else '')[:300]}")
+            print(f"[v3-launch] {gpu_probe.stdout.strip()}", flush=True)
 
-        launch_cmd = ["timeout", "60", *base, "exec", "-s", args.session, "--timeout", "45"]
-        lp: subprocess.CompletedProcess[str] | None = None
-        for attempt in range(3):
-            lp = subprocess.run(
-                launch_cmd,
-                env=env,
-                input=_build_launch_py(fresh=(attempt == 0)),
-                capture_output=True,
-                text=True,
-            )
-            if lp.returncode == 0:
-                break
-            print(f"[v3-launch] Detached launch attempt {attempt + 1}/3 failed rc={lp.returncode}; retrying...", flush=True)
-            if attempt < 2:
-                time.sleep(5)
-        if lp is None or lp.returncode != 0:
-            raise subprocess.CalledProcessError(
-                lp.returncode if lp is not None else 1,
-                launch_cmd,
-                output=lp.stdout if lp is not None else "",
-                stderr=lp.stderr if lp is not None else "",
-            )
-        print(f"[v3-launch] {lp.stdout.strip()}", flush=True)
+            subprocess.run(["timeout", "60", *base, "upload", "-s", args.session, str(tar_path), "/content/v3_src.tar.gz"], env=env, check=True)
+
+            extra_json = json.dumps(extra)
+            tok_repr = repr(hf_tok)
+            script_repr = repr(args.script)
+            def _build_launch_py(*, fresh: bool) -> str:
+                pre = (
+                    "import json, os, shlex, subprocess, tarfile, time\n"
+                    "from pathlib import Path\n"
+                    "_already = False\n"
+                )
+                if fresh:
+                    pre += (
+                        "for p in ('/content/v3_run.log', '/content/v3_run.rc', '/content/v3_run.pid'):\n"
+                        "    Path(p).unlink(missing_ok=True)\n"
+                    )
+                else:
+                    pre += (
+                        "_pid_p = Path('/content/v3_run.pid')\n"
+                        "if _pid_p.exists() and not Path('/content/v3_run.rc').exists():\n"
+                        "    try:\n"
+                        "        _cand = int(_pid_p.read_text().strip())\n"
+                        "        os.kill(_cand, 0)\n"
+                        "        _already = True\n"
+                        "        print(f'DETACHED_ALREADY_RUNNING pid={_cand}')\n"
+                        "    except Exception:\n"
+                        "        _already = False\n"
+                    )
+                return pre + (
+                    "if not _already:\n"
+                    "    (Path.home() / '.cache' / 'huggingface' / 'token').unlink(missing_ok=True)\n"
+                    "    tok_p = Path('/content/.shobdo_hf_token')\n"
+                    f"    tok_p.write_text({tok_repr}, encoding='utf-8')\n"
+                    "    os.chmod(tok_p, 0o600)\n"
+                    "    repo = Path('/content/shobdo')\n"
+                    "    repo.mkdir(parents=True, exist_ok=True)\n"
+                    "    with tarfile.open('/content/v3_src.tar.gz', 'r:gz') as tf:\n"
+                    "        tf.extractall(repo)\n"
+                    f"    extra = json.loads({extra_json!r})\n"
+                    "    cmd_args = ' '.join(shlex.quote(str(x)) for x in extra)\n"
+                    "    wrapper = Path('/content/launch_v3.sh')\n"
+                    f"    script_path = '/content/shobdo/' + {script_repr}\n"
+                    "    wrapper.write_text(\n"
+                    "        '#!/usr/bin/env bash\\n'\n"
+                    "        'export PYTHONPATH=/content/shobdo\\n'\n"
+                    "        'export PYTHONUNBUFFERED=1\\n'\n"
+                    "        'export HF_HUB_DISABLE_PROGRESS_BARS=1\\n'\n"
+                    "        'export HF_HUB_DISABLE_XET=1\\n'\n"
+                    "        'export SHOBDO_HF_TOKEN_FILE=/content/.shobdo_hf_token\\n'\n"
+                    "        f'python3 -u {script_path} {cmd_args}\\n'\n"
+                    "        'rc=$?\\n'\n"
+                    "        'echo $rc > /content/v3_run.rc\\n'\n"
+                    "        'exit $rc\\n',\n"
+                    "        encoding='utf-8',\n"
+                    "    )\n"
+                    "    os.chmod(wrapper, 0o755)\n"
+                    "    subprocess.Popen('nohup /content/launch_v3.sh > /content/v3_run.log 2>&1 < /dev/null & echo $! > /content/v3_run.pid', shell=True)\n"
+                    "    time.sleep(1)\n"
+                    "    print('DETACHED_STARTED pid=' + (Path('/content/v3_run.pid').read_text().strip() if Path('/content/v3_run.pid').exists() else '?'))\n"
+                )
+
+            launch_cmd = ["timeout", "60", *base, "exec", "-s", args.session, "--timeout", "45"]
+            lp: subprocess.CompletedProcess[str] | None = None
+            for attempt in range(3):
+                lp = subprocess.run(
+                    launch_cmd,
+                    env=env,
+                    input=_build_launch_py(fresh=(attempt == 0)),
+                    capture_output=True,
+                    text=True,
+                )
+                if lp.returncode == 0:
+                    break
+                print(f"[v3-launch] Detached launch attempt {attempt + 1}/3 failed rc={lp.returncode}; retrying...", flush=True)
+                if attempt < 2:
+                    time.sleep(5)
+            if lp is None or lp.returncode != 0:
+                raise subprocess.CalledProcessError(
+                    lp.returncode if lp is not None else 1,
+                    launch_cmd,
+                    output=lp.stdout if lp is not None else "",
+                    stderr=lp.stderr if lp is not None else "",
+                )
+            print(f"[v3-launch] {lp.stdout.strip()}", flush=True)
 
         # Poll remote log incrementally until /content/v3_run.rc or max_hours
         poll_interval = max(30.0, float(args.poll_interval))
-        offset = 0
+        offset = attached_offset
         consecutive_errs = 0
         deadline = time.monotonic() + args.max_hours * 3600.0
-        remote_rc: int | None = None
-        while time.monotonic() < deadline:
+        remote_rc: int | None = attached_rc
+        while remote_rc is None and time.monotonic() < deadline:
             time.sleep(poll_interval)
             poll_py = (
                 "import json\n"
