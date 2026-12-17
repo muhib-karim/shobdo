@@ -8,6 +8,7 @@ import importlib
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import random
 import re
@@ -2100,6 +2101,70 @@ class TestAutoresearchV3Engine(unittest.TestCase):
             lines = tsv.read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(lines), 2)
             self.assertTrue(lines[1].startswith("T1\tasr_flagship"))
+
+    def test_launch_hf_token_export_and_asr_429_retries(self) -> None:
+        launch_src = (REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py").read_text(encoding="utf-8")
+        self.assertIn(r'export HF_TOKEN=\"$(cat /content/.shobdo_hf_token)\"', launch_src)
+        self.assertIn(r'export HUGGINGFACE_HUB_TOKEN=\"$HF_TOKEN\"', launch_src)
+        self.assertNotIn("echo $HF_TOKEN", launch_src)
+        self.assertNotIn("echo ${HF_TOKEN}", launch_src)
+
+        asr_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py", "shobdo_test_asr_hf_retry")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            tok_file = tmp / "hf_tok"
+            tok_file.write_text("dummy_token_for_unit_test_only\n", encoding="utf-8")
+
+            with mock.patch.dict(os.environ, {"SHOBDO_HF_TOKEN_FILE": str(tok_file)}, clear=True), mock.patch.object(
+                Path, "home", return_value=tmp
+            ):
+                headers_with_tok = asr_mod._hf_auth_headers()
+            self.assertEqual(headers_with_tok.get("Authorization"), "Bearer dummy_token_for_unit_test_only")
+
+            with mock.patch.dict(os.environ, {}, clear=True), mock.patch.object(Path, "home", return_value=tmp):
+                headers_no_tok = asr_mod._hf_auth_headers()
+            self.assertNotIn("Authorization", headers_no_tok)
+            self.assertEqual(headers_no_tok.get("User-Agent"), "shobdo-v3/1.0")
+
+            seen_calls: list[dict[str, object]] = []
+
+            class _FakeLocalEntryNotFoundError(Exception):
+                pass
+
+            _FakeLocalEntryNotFoundError.__name__ = "LocalEntryNotFoundError"
+
+            def _flaky_hf_download(repo_id: str, filename: str, **kwargs):
+                seen_calls.append({"repo_id": repo_id, "filename": filename, **kwargs})
+                if len(seen_calls) == 1:
+                    root_429 = RuntimeError("429 Client Error: Too Many Requests")
+                    wrapped = _FakeLocalEntryNotFoundError("An error happened while trying to locate the file on the Hub.")
+                    raise wrapped from root_429
+                out = tmp / filename
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_bytes(b"parquet-ok")
+                return str(out)
+
+            hf_mod = types.ModuleType("huggingface_hub")
+            hf_mod.hf_hub_download = _flaky_hf_download
+
+            with (
+                mock.patch.dict(sys.modules, {"huggingface_hub": hf_mod}),
+                mock.patch.dict(os.environ, {"SHOBDO_HF_TOKEN_FILE": str(tok_file)}, clear=True),
+                mock.patch.object(Path, "home", return_value=tmp),
+                mock.patch.object(asr_mod.time, "sleep") as mock_sleep,
+            ):
+                res_path = asr_mod._hf_download_retry(
+                    "SUST-CSE-Speech/SUBAK.KO",
+                    "data/train-00000-of-00047.parquet",
+                    repo_type="dataset",
+                    local_dir=str(tmp),
+                )
+
+            self.assertEqual(len(seen_calls), 2)
+            self.assertEqual(seen_calls[0].get("token"), "dummy_token_for_unit_test_only")
+            self.assertEqual(seen_calls[1].get("token"), "dummy_token_for_unit_test_only")
+            mock_sleep.assert_called_once()
+            self.assertEqual(res_path, tmp / "data/train-00000-of-00047.parquet")
 
 
 if __name__ == "__main__":

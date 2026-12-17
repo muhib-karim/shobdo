@@ -35,6 +35,61 @@ def _hf_write_token() -> str | None:
     return os.environ.get("HF_TOKEN") or None
 
 
+def _hf_auth_headers() -> dict[str, str]:
+    headers = {"User-Agent": "shobdo-v3/1.0"}
+    tok = _hf_write_token()
+    if tok:
+        headers["Authorization"] = f"Bearer {tok}"
+    return headers
+
+
+def _is_retryable_hf_exc(exc: BaseException) -> bool:
+    seen: set[int] = set()
+    cur: BaseException | None = exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        status = getattr(cur, "code", None)
+        if status in (429, 500, 502, 503, 504):
+            return True
+        name = type(cur).__name__.lower()
+        msg = str(cur).lower()
+        if (
+            "429" in msg
+            or "too many requests" in msg
+            or "timed out" in msg
+            or "connection" in msg
+            or "localentrynotfounderror" in name
+            or "locate the file on the hub" in msg
+        ):
+            return True
+        cur = getattr(cur, "__cause__", None) or getattr(cur, "__context__", None)
+    return False
+
+
+def _hf_download_retry(repo_id: str, filename: str, *, max_attempts: int = 5, **kwargs: Any) -> Path:
+    from huggingface_hub import hf_hub_download
+
+    dl_kwargs = dict(kwargs)
+    tok = dl_kwargs.pop("token", None) or _hf_write_token()
+    if tok:
+        dl_kwargs["token"] = tok
+    attempts = max(1, int(max_attempts))
+    for attempt in range(1, attempts + 1):
+        try:
+            return Path(hf_hub_download(repo_id, filename, **dl_kwargs))
+        except Exception as exc:
+            if attempt >= attempts or not _is_retryable_hf_exc(exc):
+                raise
+            delay = min(45.0, float(4 * (2 ** (attempt - 1))))
+            print(
+                f"[asr-v3] HF download retry {attempt}/{attempts} for {repo_id}/{filename} "
+                f"in {delay:.0f}s: {type(exc).__name__}",
+                flush=True,
+            )
+            time.sleep(delay)
+    raise RuntimeError(f"Unreachable HF retry state for {repo_id}/{filename}")
+
+
 def _ensure_deps(full_finetune: bool = False) -> None:
     pkgs = ["transformers>=4.49,<5", "peft", "accelerate", "soundfile", "librosa", "jiwer", "pyarrow", "huggingface_hub", "scipy"]
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", *pkgs], check=True)
@@ -161,9 +216,9 @@ def build_datasets(
 ) -> dict[str, Any]:
     import pyarrow as pa
     import pyarrow.parquet as pq
-    from huggingface_hub import HfApi, hf_hub_download
+    from huggingface_hub import HfApi
 
-    api = HfApi()
+    api = HfApi(token=_hf_write_token())
     raw_tmp = cache_dir / "_raw"
     audio_dir = cache_dir / "pcm"
     raw_tmp.mkdir(parents=True, exist_ok=True)
@@ -209,9 +264,9 @@ def build_datasets(
     # 1. Held-out FLEURS bn_in test
     print("[asr-v3] Loading google/fleurs bn_in test...", flush=True)
     try:
-        fl_pq = Path(hf_hub_download("google/fleurs", "bn_in/test/0000.parquet", repo_type="dataset", revision="refs/convert/parquet", local_dir=str(raw_tmp)))
+        fl_pq = _hf_download_retry("google/fleurs", "bn_in/test/0000.parquet", repo_type="dataset", revision="refs/convert/parquet", local_dir=str(raw_tmp))
     except Exception:
-        fl_pq = Path(hf_hub_download("google/fleurs", "parquet-data/bn_in/test-00000-of-00001.parquet", repo_type="dataset", local_dir=str(raw_tmp)))
+        fl_pq = _hf_download_retry("google/fleurs", "parquet-data/bn_in/test-00000-of-00001.parquet", repo_type="dataset", local_dir=str(raw_tmp))
     tbl = pq.read_table(fl_pq)
     tcol = next((c for c in ("transcription", "raw_transcription", "text") if c in tbl.column_names), "text")
     for row in tbl.to_pylist():
@@ -231,7 +286,7 @@ def build_datasets(
     test_shards = [f for f in sub_files if "/test-" in f][:1]
     noisy_rng = random.Random(20261217)
     for rel in test_shards:
-        lp = Path(hf_hub_download("SUST-CSE-Speech/SUBAK.KO", rel, repo_type="dataset", local_dir=str(raw_tmp)))
+        lp = _hf_download_retry("SUST-CSE-Speech/SUBAK.KO", rel, repo_type="dataset", local_dir=str(raw_tmp))
         tbl = pq.read_table(lp)
         for row in tbl.to_pylist():
             if "yt" in str(row.get("file_path") or "").lower():
@@ -255,7 +310,7 @@ def build_datasets(
     try:
         cv_repo_files = sorted(api.list_repo_files("fsicoli/common_voice_17_0", repo_type="dataset"))
         if cv_eval_n > 0:
-            tsv_p = Path(hf_hub_download("fsicoli/common_voice_17_0", "transcript/bn/test.tsv", repo_type="dataset", local_dir=str(raw_tmp)))
+            tsv_p = _hf_download_retry("fsicoli/common_voice_17_0", "transcript/bn/test.tsv", repo_type="dataset", local_dir=str(raw_tmp))
             cv_test_map: dict[str, str] = {}
             try:
                 for row in csv.DictReader(io.StringIO(tsv_p.read_text(encoding="utf-8", errors="replace")), delimiter="\t"):
@@ -270,7 +325,7 @@ def build_datasets(
             for tar_rel in cv_test_tars:
                 if len(eval_sets["commonvoice_bn_test"]) >= cv_eval_n:
                     break
-                tp = Path(hf_hub_download("fsicoli/common_voice_17_0", tar_rel, repo_type="dataset", local_dir=str(raw_tmp)))
+                tp = _hf_download_retry("fsicoli/common_voice_17_0", tar_rel, repo_type="dataset", local_dir=str(raw_tmp))
                 try:
                     with tarfile.open(tp, "r:*") as tf:
                         for mem in tf:
@@ -320,7 +375,7 @@ def build_datasets(
             try:
                 folder_dir = csv_rel.rsplit("/", 1)[0]
                 csv_url = "https://huggingface.co/datasets/bengaliAI/Ben-10/resolve/main/" + urllib.parse.quote(csv_rel)
-                csv_req = urllib.request.Request(csv_url, headers={"User-Agent": "shobdo-v3/1.0"})
+                csv_req = urllib.request.Request(csv_url, headers=_hf_auth_headers())
                 with urllib.request.urlopen(csv_req, timeout=30) as resp:
                     csv_txt = resp.read().decode("utf-8-sig", errors="replace")
                 for row in csv.DictReader(io.StringIO(csv_txt)):
@@ -352,20 +407,22 @@ def build_datasets(
 
         def _fetch(pair: tuple[str, str]):
             url = "https://huggingface.co/datasets/bengaliAI/Ben-10/resolve/main/" + urllib.parse.quote(pair[0])
-            for attempt in range(2):
+            for attempt in range(4):
                 try:
-                    req = urllib.request.Request(url, headers={"User-Agent": "shobdo-v3/1.0"})
+                    req = urllib.request.Request(url, headers=_hf_auth_headers())
                     with urllib.request.urlopen(req, timeout=20) as resp:
                         raw = resp.read()
                     wav, dur = _decode_wav_bytes(raw)
                     return (wav, pair[1], dur) if wav is not None else None
-                except Exception:
-                    if attempt == 0:
-                        time.sleep(0.35)
+                except Exception as exc:
+                    if attempt >= 3:
+                        break
+                    is_429 = _is_retryable_hf_exc(exc) and ("429" in str(exc).lower() or getattr(exc, "code", None) == 429)
+                    time.sleep(min(20.0, 1.5 * (2 ** attempt)) if is_429 else 0.35)
             return None
 
         b10_added = 0
-        with ThreadPoolExecutor(max_workers=8) as pool:
+        with ThreadPoolExecutor(max_workers=4) as pool:
             for ci in range(0, len(pairs), 200):
                 if len(eval_sets["ben10_dialect_test"]) >= ben10_eval_n and b10_added >= max_ben10:
                     break
@@ -396,7 +453,7 @@ def build_datasets(
                 v_pairs: list[tuple[str, str]] = []
                 try:
                     v_url = "https://huggingface.co/datasets/bengaliAI/Ben-10/resolve/main/" + urllib.parse.quote("valid/valid.csv")
-                    v_req = urllib.request.Request(v_url, headers={"User-Agent": "shobdo-v3/1.0"})
+                    v_req = urllib.request.Request(v_url, headers=_hf_auth_headers())
                     with urllib.request.urlopen(v_req, timeout=30) as resp:
                         v_txt = resp.read().decode("utf-8-sig", errors="replace")
                     for row in csv.DictReader(io.StringIO(v_txt)):
@@ -437,7 +494,7 @@ def build_datasets(
 
     # 5. SUBAK.KO train shards
     for si, rel in enumerate([f for f in sub_files if "/train-" in f][:max_subak_shards], 1):
-        lp = Path(hf_hub_download("SUST-CSE-Speech/SUBAK.KO", rel, repo_type="dataset", local_dir=str(raw_tmp)))
+        lp = _hf_download_retry("SUST-CSE-Speech/SUBAK.KO", rel, repo_type="dataset", local_dir=str(raw_tmp))
         tbl = pq.read_table(lp)
         for row in tbl.to_pylist():
             if "yt" in str(row.get("file_path") or "").lower():
@@ -460,7 +517,7 @@ def build_datasets(
     for rel in ind_files:
         if ind_added >= max_indictts:
             break
-        lp = Path(hf_hub_download("SPRINGLab/IndicTTS_Bengali", rel, repo_type="dataset", local_dir=str(raw_tmp)))
+        lp = _hf_download_retry("SPRINGLab/IndicTTS_Bengali", rel, repo_type="dataset", local_dir=str(raw_tmp))
         tbl = pq.read_table(lp, columns=["text", "audio"])
         for txt_raw, aud in zip(tbl.column("text").to_pylist(), tbl.column("audio").to_pylist()):
             if ind_added >= max_indictts:
@@ -482,7 +539,7 @@ def build_datasets(
         for audio_split, tsv_name in cv_splits:
             if cv_added >= max_cv:
                 break
-            tsv_p = Path(hf_hub_download("fsicoli/common_voice_17_0", f"transcript/bn/{tsv_name}.tsv", repo_type="dataset", local_dir=str(raw_tmp)))
+            tsv_p = _hf_download_retry("fsicoli/common_voice_17_0", f"transcript/bn/{tsv_name}.tsv", repo_type="dataset", local_dir=str(raw_tmp))
             cv_map: dict[str, str] = {}
             try:
                 for row in csv.DictReader(io.StringIO(tsv_p.read_text(encoding="utf-8", errors="replace")), delimiter="\t"):
@@ -499,7 +556,7 @@ def build_datasets(
             for tar_rel in cv_tars:
                 if cv_added >= max_cv:
                     break
-                tp = Path(hf_hub_download("fsicoli/common_voice_17_0", tar_rel, repo_type="dataset", local_dir=str(raw_tmp)))
+                tp = _hf_download_retry("fsicoli/common_voice_17_0", tar_rel, repo_type="dataset", local_dir=str(raw_tmp))
                 try:
                     with tarfile.open(tp, "r:*") as tf:
                         for mem in tf:
@@ -529,9 +586,9 @@ def build_datasets(
         ):
             try:
                 try:
-                    fl_pq = Path(hf_hub_download("google/fleurs", conv_rel, repo_type="dataset", revision="refs/convert/parquet", local_dir=str(raw_tmp)))
+                    fl_pq = _hf_download_retry("google/fleurs", conv_rel, repo_type="dataset", revision="refs/convert/parquet", local_dir=str(raw_tmp))
                 except Exception:
-                    fl_pq = Path(hf_hub_download("google/fleurs", main_rel, repo_type="dataset", local_dir=str(raw_tmp)))
+                    fl_pq = _hf_download_retry("google/fleurs", main_rel, repo_type="dataset", local_dir=str(raw_tmp))
                 tbl = pq.read_table(fl_pq)
                 tcol = next((c for c in ("transcription", "raw_transcription", "text") if c in tbl.column_names), "text")
                 for row in tbl.to_pylist():

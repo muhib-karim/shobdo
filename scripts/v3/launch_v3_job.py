@@ -378,6 +378,8 @@ def main() -> int:
                     "        'export HF_HUB_DISABLE_PROGRESS_BARS=1\\n'\n"
                     "        'export HF_HUB_DISABLE_XET=1\\n'\n"
                     "        'export SHOBDO_HF_TOKEN_FILE=/content/.shobdo_hf_token\\n'\n"
+                    "        'export HF_TOKEN=\"$(cat /content/.shobdo_hf_token)\"\\n'\n"
+                    "        'export HUGGINGFACE_HUB_TOKEN=\"$HF_TOKEN\"\\n'\n"
                     "        f'python3 -u {script_path} {cmd_args}\\n'\n"
                     "        'rc=$?\\n'\n"
                     "        'echo $rc > /content/v3_run.rc\\n'\n"
