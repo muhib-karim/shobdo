@@ -778,6 +778,25 @@ def render_v2_technical_sections(metrics: dict, repo_root: Path | None = None) -
     return "\n".join(lines).strip()
 
 
+_V3_README_SECTION = (
+    "## Shobdo v3 Flagship & Offline Mobile Dictation (`feat/shobdo-v3-flagship`)\n\n"
+    "Shobdo v2.0.0's 12 `<30 MB/shard` ONNX edge engines remain untouched and fully supported below. "
+    "Building on that foundation, **Shobdo v3** adds a GPU/Cloud Flagship layer "
+    "(**Bangla Voice OS + Document/Prescription/Porcha VLM**) plus **100% offline mobile & desktop dictation** "
+    "via standard `GGML`, `CTranslate2`, and `ONNX` exports (with their own v3 size budget above v2's 30 MB shard cap):\n\n"
+    "| Shobdo v3 Track | Hugging Face / Link | Base Model & Capabilities | Harvested Status & Target Exports |\n"
+    "| :--- | :--- | :--- | :--- |\n"
+    "| **Live Bangla Studio (Free Space)** | [**`muhib-karim/shobdo-v3-studio`**](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | Free Static Space (`sdk: static`): Offline Dictation Downloads, Prescription -> Spoken Bangla, Porcha HTML OCR & Live Benchmarks | Live interactive Space |\n"
+    "| **Shobdo-ASR-v3** (Flagship) | [**`muhib-karim/shobdo-v3-asr`**](https://huggingface.co/muhib-karim/shobdo-v3-asr) | `openai/whisper-large-v3-turbo` (`809M`) LoRA/merged for Bangla, regional dialects & noisy telephony | Wave-3 step `710`: FLEURS-bn WER `90.23% -> 52.15%`, SUBAK.KO BD WER `95.45% -> 51.52%`, CV-bn `44.57%`; Wave-4 `gguf/` (`q4_k`, `q5_0`, `q8_0`), `ct2-int8/`, `onnx-int8/` |\n"
+    "| **Shobdo-ASR-v3-Mobile** (Dictation) | [**`muhib-karim/shobdo-v3-asr-mobile`**](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile) | `openai/whisper-small` (`244M`) full fine-tune for offline Android (FUTO, WhisperBoard), iOS/MacWhisper & desktop | Wave-4 offline dictation targets: `gguf/ggml-shobdo-asr-v3-mobile-{q4_k,q5_0,q8_0}.bin`, `ct2-int8/`, `onnx-int8/` |\n"
+    "| **Shobdo-Doc-v3** (VLM + Pharma) | [**`muhib-karim/shobdo-v3-doc`**](https://huggingface.co/muhib-karim/shobdo-v3-doc) | `Qwen/Qwen3-VL-4B-Instruct` 4-bit QLoRA for BN-HTRd, Porcha/Khatian HTML tables & Rx JSON (87 DGDA brands) | Wave-3 best step `450`: Rx JSON `100.00%`, Rx Brand F1 `1.0000`, Dosage F1 `0.9422`, Porcha Cell F1 `0.8569` |\n"
+    "| **Shobdo-TTS-v3** (Voice Clone) | [**`muhib-karim/shobdo-v3-tts`**](https://huggingface.co/muhib-karim/shobdo-v3-tts) | `Qwen/Qwen3-TTS-12Hz` (`0.6B`/`1.7B`) 24 kHz zero-shot Bangladeshi Bangla voice cloning | Wave-3 best epoch `1`: Shobdo-ASR RT-WER `71.76% -> 44.71%` (`31.75%` CER), Whisper RT-CER `60.41% -> 43.51%` |\n\n"
+    "- **Offline Mobile & Desktop Dictation Guide:** [`docs/OFFLINE_MOBILE_DICTATION.md`](docs/OFFLINE_MOBILE_DICTATION.md) (FUTO Voice Input, WhisperBoard, `whisper.cpp` Android/iOS/CLI, MacWhisper, `faster-whisper`, `shobdo v3 dictate`, and `ShobdoModelManager.V3_MOBILE_CATALOG`)\n"
+    "- **Full v3 Architecture, Checkpoints & Training Fleet:** [`docs/SHOBDO_V3_ROADMAP.md`](docs/SHOBDO_V3_ROADMAP.md)\n\n"
+    "---"
+)
+
+
 def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_root: Path | None = None) -> str:
     root = repo_root or REPO_ROOT
     v, s, reval = metrics.get("voice") or {}, metrics.get("sense") or {}, metrics.get("rambler_eval")
@@ -940,7 +959,7 @@ def render_readme(metrics: dict, inside: dict | None, charts: list[str], repo_ro
     )
 
     lines: list[str] = [
-        _README_HERO, "", "## Flagship 12-Modality Bangla Edge-AI Lineup", "",
+        _README_HERO, "", _V3_README_SECTION, "", "## Flagship 12-Modality Bangla Edge-AI Lineup", "",
         md_table(["Model Family (Apache-2.0)", "Params", "INT8 Edge Size", "1-Thread CPU", "Headline Held-Out Benchmark"], "lcccl", flagship_rows) if flagship_rows
         else md_table(["Model", "Parameters", "On-Disk Size", "1-Thread CPU Speed", "Capabilities", "License"], "lccclc", legacy_rows),
         "", "### 4 Compound Offline Super-Pipelines", "", super_pipeline_tbl,

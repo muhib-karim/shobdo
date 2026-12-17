@@ -335,6 +335,7 @@ _V3_SUBCMDS: dict[str, tuple[str, tuple[tuple, ...]]] = {
     "read-doc": ("Read Bangla document, Porcha table, or prescription via Qwen3-VL-4B QLoRA", (("img_path", {"type": Path, "help": "Path to document image"}), ("--mode", {"choices": ("auto", "handwriting", "porcha", "prescription"), "default": "auto"}), ("--dry-run", {"action": "store_true"}), ("--hf-repo", {"default": None, "help": "Optional HF repo override"}), ("--json", {"action": "store_true"}))),
     "read-prescription": ("Run end-to-end Prescription VLM -> DGDA Grounding -> Plain Bangla -> Cloned WAV", (("img_path", {"type": Path, "help": "Path to prescription image"}), ("--ref-audio", {"type": Path, "default": None, "help": "Optional 3-sec reference speaker WAV"}), ("--out-wav", {"type": Path, "default": None, "help": "Optional output 24 kHz WAV path"}), ("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
     "speak-clone": ("Synthesize 24 kHz Bangla speech with zero-shot 3-sec voice cloning", (("text", {"help": "Bangla text to synthesize"}), ("--ref-audio", {"type": Path, "default": None, "help": "Optional 3-sec reference speaker WAV"}), ("--out-wav", {"type": Path, "default": None, "help": "Optional output 24 kHz WAV path"}), ("--dry-run", {"action": "store_true"}), ("--hf-repo", {"default": None, "help": "Optional HF repo override"}), ("--json", {"action": "store_true"}))),
+    "dictate": ("Dictate Bangla speech via Shobdo v3 flagship or mobile ASR (faster-whisper or transformers)", (("audio", {"type": Path, "help": "Path to input audio file"}), ("--model", {"choices": ("flagship", "mobile"), "default": "flagship", "help": "ASR model tier"}), ("--backend", {"choices": ("auto", "faster-whisper", "transformers"), "default": "auto", "help": "Inference backend"}), ("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
 }
 
 def _run_v3_command(args: argparse.Namespace) -> None:
@@ -406,6 +407,10 @@ def _run_v3_command(args: argparse.Namespace) -> None:
             print(f"Wrote {res['sample_rate']} Hz WAV -> {res['out_wav']} ({res['wav_bytes']} bytes)")
         else:
             print(f"Synthesized {res['sample_rate']} Hz WAV ({res['wav_bytes']} bytes, dry_run={res['dry_run']})")
+        return
+    if subcmd == "dictate":
+        res = eng.dictate(args.audio, model_tier=args.model, backend=args.backend, dry_run=bool(args.dry_run))
+        print(_J(res) if args.json else res["text"])
         return
     raise SystemExit(f"error: unknown v3 subcommand {subcmd!r}")
 

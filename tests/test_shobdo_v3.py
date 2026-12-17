@@ -537,6 +537,8 @@ class TestV3TrainingAndCardsRegressions(unittest.TestCase):
         self.assertEqual(args.hf_subdir, "")
         self.assertFalse(args.no_hf_upload)
         self.assertFalse(args.eval_only)
+        self.assertFalse(args.task_balanced)
+        self.assertTrue(doc_mod.parse_args(["--task-balanced"]).task_balanced)
 
         score = doc_mod._doc_composite_score({
             "bd_prescription_test": {"brand_f1": 0.8, "dosage_f1": 0.6},
@@ -649,6 +651,563 @@ class TestV3TrainingAndCardsRegressions(unittest.TestCase):
         self.assertIn("7.40%", tts_card_ext)
         self.assertIn("Shobdo-ASR Round-Trip WER", roadmap_ext)
         self.assertIn("19.50%", roadmap_ext)
+
+    def test_train_asr_v3_token_caps_and_wave4_flags(self) -> None:
+        asr_path = REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py"
+        asr_src = asr_path.read_text(encoding="utf-8")
+        self.assertNotIn("max_new_tokens=192", asr_src)
+        self.assertNotIn("max_new_tokens=200", asr_src)
+        self.assertIn("input_ids[:440]", asr_src)
+
+        tree = ast.parse(asr_src, filename=str(asr_path))
+        gen_caps = [
+            ast.unparse(kw.value)
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "generate"
+            for kw in node.keywords
+            if kw.arg == "max_new_tokens"
+        ]
+        self.assertEqual(gen_caps, ["440"])
+
+        asr_mod = load_script_module(asr_path, "shobdo_test_train_asr_v3")
+        seen_caps: list[int] = []
+
+        class _FakeTensor:
+            def to(self, **_kw):
+                return self
+
+        class _FakeFeatures(dict):
+            @property
+            def input_features(self):
+                return self["input_features"]
+
+            def to(self, **_kw):
+                return self["input_features"]
+
+        class _FakeModel:
+            config = types.SimpleNamespace(use_cache=False)
+
+            def eval(self):
+                return self
+
+            def train(self):
+                return self
+
+            def generate(self, **kwargs):
+                seen_caps.append(int(kwargs["max_new_tokens"]))
+                return [[1, 2, 3]]
+
+        class _FakeFeatureExtractor:
+            def __call__(self, wavs, sampling_rate=16000, return_tensors="pt"):
+                return _FakeFeatures(input_features=_FakeTensor())
+
+        class _FakeProcessor:
+            feature_extractor = _FakeFeatureExtractor()
+
+            def batch_decode(self, gen, skip_special_tokens=True):
+                return ["বাংলা"] * len(gen)
+
+        torch_mod = types.ModuleType("torch")
+        torch_mod.inference_mode = contextlib.nullcontext
+        jiwer_mod = types.ModuleType("jiwer")
+        jiwer_mod.wer = lambda refs, hyps: 0.0 if refs == hyps else 1.0
+        jiwer_mod.cer = lambda refs, hyps: 0.0 if refs == hyps else 1.0
+
+        with (
+            mock.patch.dict(sys.modules, {"torch": torch_mod, "jiwer": jiwer_mod}),
+            mock.patch.object(asr_mod, "_load_pcm16", return_value=[0.0] * 160),
+        ):
+            ev = asr_mod.evaluate_model(
+                _FakeModel(),
+                _FakeProcessor(),
+                {"fleurs_bn_test": [{"path": "dummy.npy", "norm": "বাংলা"}]},
+                device="cpu",
+                dtype="fp32",
+            )
+        self.assertEqual(seen_caps, [440])
+        self.assertEqual(ev["fleurs_bn_test"]["wer_pct"], 0.0)
+
+        help_buf = io.StringIO()
+        with mock.patch.object(sys, "argv", ["train_asr_v3.py", "--help"]), contextlib.redirect_stdout(help_buf):
+            with self.assertRaises(SystemExit) as ctx:
+                asr_mod.main()
+        self.assertEqual(ctx.exception.code, 0)
+        help_txt = help_buf.getvalue()
+        for flag in ("--full-finetune", "--source-balanced", "--include-fleurs-train", "--noise-prob"):
+            self.assertIn(flag, help_txt)
+
+        seen_calls: list[tuple[bool, bool]] = []
+        torch_stub = types.ModuleType("torch")
+        torch_stub.cuda = types.SimpleNamespace(
+            is_available=lambda: False,
+            get_device_capability=lambda _i=0: (7, 0),
+            get_device_properties=lambda _i=0: types.SimpleNamespace(total_memory=0),
+        )
+        torch_stub.bfloat16 = "bf16"
+        torch_stub.float16 = "fp16"
+        torch_stub.float32 = "fp32"
+        hf_stub = types.ModuleType("huggingface_hub")
+        hf_stub.HfApi = object
+        peft_stub = types.ModuleType("peft")
+        peft_stub.LoraConfig = object
+        peft_stub.PeftModel = object
+        peft_stub.get_peft_model = lambda *a, **k: None
+        tr_stub = types.ModuleType("transformers")
+        tr_stub.WhisperForConditionalGeneration = object
+        tr_stub.WhisperProcessor = object
+        tr_stub.get_cosine_schedule_with_warmup = lambda *a, **k: None
+
+        def _probe_build(_cache, **kwargs):
+            seen_calls.append((seen_calls.pop()[0], bool(kwargs.get("include_fleurs_train"))))
+            raise _GuardProbeStop()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_root = Path(tmpdir)
+
+            def _path_redirect(p):
+                s = str(p)
+                return (tmp_root / s.removeprefix("/content/")) if s.startswith("/content/") else Path(p)
+
+            for argv_extra in (
+                [],
+                ["--full-finetune", "--source-balanced", "--include-fleurs-train", "--noise-prob", "0.35"],
+            ):
+                with (
+                    mock.patch.dict(sys.modules, {"torch": torch_stub, "huggingface_hub": hf_stub, "peft": peft_stub, "transformers": tr_stub}),
+                    mock.patch.object(asr_mod, "_ensure_deps", side_effect=lambda full_finetune=False: seen_calls.append((bool(full_finetune), False))),
+                    mock.patch.object(asr_mod, "build_datasets", side_effect=_probe_build),
+                    mock.patch.object(asr_mod, "Path", side_effect=_path_redirect),
+                    mock.patch.object(sys, "argv", ["train_asr_v3.py", *argv_extra]),
+                    contextlib.redirect_stdout(io.StringIO()),
+                ):
+                    with self.assertRaises(_GuardProbeStop):
+                        asr_mod.main()
+        self.assertEqual(seen_calls, [(False, False), (True, True)])
+
+    def test_train_doc_v3_task_balanced_flag(self) -> None:
+        doc_path = REPO_ROOT / "scripts" / "v3" / "train_doc_v3.py"
+        doc_src = doc_path.read_text(encoding="utf-8")
+        self.assertIn("--task-balanced", doc_src)
+        self.assertIn("args.task_balanced", doc_src)
+        doc_mod = load_script_module(doc_path, "shobdo_test_train_doc_v3_tb")
+        self.assertFalse(doc_mod.parse_args([]).task_balanced)
+        self.assertTrue(doc_mod.parse_args(["--task-balanced"]).task_balanced)
+
+    def test_train_tts_v3_token_caps_and_wave4_flags(self) -> None:
+        tts_path = REPO_ROOT / "scripts" / "v3" / "train_tts_v3.py"
+        tts_src = tts_path.read_text(encoding="utf-8")
+        self.assertNotIn("max_new_tokens=192", tts_src)
+        self.assertNotIn("max_new_tokens=200", tts_src)
+
+        tree = ast.parse(tts_src, filename=str(tts_path))
+        fn_map = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
+        whisper_caps = [
+            ast.unparse(kw.value)
+            for node in ast.walk(fn_map["_score_wavs_with_whisper"])
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "generate"
+            for kw in node.keywords
+            if kw.arg == "max_new_tokens"
+        ]
+        self.assertEqual(whisper_caps, ["440", "440", "440"])
+        for fn_name in ("_eval_existing_hf", "main"):
+            tts_gen_caps = [
+                ast.unparse(kw.value)
+                for node in ast.walk(fn_map[fn_name])
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_generate_tts_samples"
+                for kw in node.keywords
+                if kw.arg == "max_new_tokens"
+            ]
+            self.assertEqual(tts_gen_caps, ["720"], f"Expected max_new_tokens=720 in {fn_name}")
+
+        tts_mod = load_script_module(tts_path, "shobdo_test_train_tts_v3_caps")
+        seen_whisper_caps: list[int] = []
+
+        class _FakeTensor:
+            def to(self, **_kw):
+                return self
+
+        class _FakeFeatures(dict):
+            @property
+            def input_features(self):
+                return self["input_features"]
+
+            def to(self, **_kw):
+                return self["input_features"]
+
+        class _FakeWhisperModel:
+            def parameters(self):
+                return iter([types.SimpleNamespace(device="cpu", dtype="fp32")])
+
+            def disable_adapter(self):
+                return contextlib.nullcontext()
+
+            def generate(self, **kwargs):
+                seen_whisper_caps.append(int(kwargs["max_new_tokens"]))
+                return [[1, 2]]
+
+        class _FakeWProc:
+            feature_extractor = staticmethod(lambda wav, sampling_rate=16000, return_tensors="pt": _FakeFeatures(input_features=_FakeTensor()))
+
+            def batch_decode(self, _gen, skip_special_tokens=True):
+                return ["বাংলা"]
+
+        torch_mod = types.ModuleType("torch")
+        torch_mod.inference_mode = contextlib.nullcontext
+        jiwer_mod = types.ModuleType("jiwer")
+        jiwer_mod.wer = lambda refs, hyps: 0.0 if refs == hyps else 1.0
+        jiwer_mod.cer = lambda refs, hyps: 0.0 if refs == hyps else 1.0
+        librosa_mod = types.ModuleType("librosa")
+        librosa_mod.resample = lambda wav, orig_sr, target_sr: wav
+
+        with mock.patch.dict(sys.modules, {"torch": torch_mod, "jiwer": jiwer_mod, "librosa": librosa_mod}):
+            r_base = tts_mod._score_wavs_with_whisper([("বাংলা", [0.1, -0.1], 24000)], w_proc=_FakeWProc(), w_model=_FakeWhisperModel(), has_shobdo_asr=False)
+            r_dual = tts_mod._score_wavs_with_whisper([("বাংলা", [0.1, -0.1], 24000)], w_proc=_FakeWProc(), w_model=_FakeWhisperModel(), has_shobdo_asr=True)
+        self.assertEqual(seen_whisper_caps, [440, 440, 440])
+        self.assertEqual(r_base["roundtrip_wer_pct"], 0.0)
+        self.assertEqual(r_dual["shobdo_asr_wer_pct"], 0.0)
+
+        help_buf = io.StringIO()
+        with (
+            mock.patch.object(sys, "argv", ["train_tts_v3.py", "--help"]),
+            contextlib.redirect_stdout(help_buf),
+            self.assertRaises(SystemExit) as ctx,
+        ):
+            tts_mod.main()
+        self.assertEqual(ctx.exception.code, 0)
+        help_txt = help_buf.getvalue()
+        for flag in ("--resume-hf", "--resume-subdir", "--eval-every-opt-steps"):
+            self.assertIn(flag, help_txt)
+
+        seen_tts_gen_caps: list[int] = []
+        seen_allow_patterns: list[Any] = []
+        torch_stub = types.ModuleType("torch")
+        torch_stub.cuda = types.SimpleNamespace(
+            is_available=lambda: False,
+            get_device_capability=lambda _i=0: (7, 0),
+            get_device_properties=lambda _i=0: types.SimpleNamespace(total_memory=0),
+        )
+        torch_stub.bfloat16 = "bf16"
+        torch_stub.float16 = "fp16"
+        torch_stub.float32 = "fp32"
+        torch_utils = types.ModuleType("torch.utils")
+        torch_utils_data = types.ModuleType("torch.utils.data")
+        torch_utils_data.DataLoader = object
+        acc_mod = types.ModuleType("accelerate")
+        acc_mod.Accelerator = object
+        ds_mod = types.ModuleType("dataset")
+        ds_mod.TTSDataset = object
+
+        class _FakeHfApi:
+            def __init__(self, **_kw) -> None:
+                pass
+
+            def list_repo_files(self, _repo):
+                return ["challengers/tts_v4_polish/model.safetensors", "challengers/tts_v4_polish/config.json"]
+
+        def _fake_snap(repo_id, **kwargs):
+            local_dir = Path(kwargs["local_dir"])
+            local_dir.mkdir(parents=True, exist_ok=True)
+            if "allow_patterns" in kwargs:
+                seen_allow_patterns.append(kwargs["allow_patterns"])
+                cand = local_dir / "challengers" / "tts_v4_polish"
+                cand.mkdir(parents=True, exist_ok=True)
+                (cand / "model.safetensors").write_bytes(b"w")
+                (cand / "config.json").write_text("{}", encoding="utf-8")
+            return str(local_dir)
+
+        hf_mod = types.ModuleType("huggingface_hub")
+        hf_mod.HfApi = _FakeHfApi
+        hf_mod.snapshot_download = _fake_snap
+        qwen_pkg = types.ModuleType("qwen_tts")
+        qwen_inf = types.ModuleType("qwen_tts.inference")
+        qwen_m = types.ModuleType("qwen_tts.inference.qwen3_tts_model")
+        qwen_m.Qwen3TTSModel = types.SimpleNamespace(
+            from_pretrained=lambda *_a, **_k: types.SimpleNamespace(model=types.SimpleNamespace(to=lambda *_a, **_k: None))
+        )
+        st_pkg = types.ModuleType("safetensors")
+        st_t = types.ModuleType("safetensors.torch")
+        st_t.save_file = lambda *_a, **_k: None
+        tr_mod = types.ModuleType("transformers")
+        tr_mod.AutoConfig = types.SimpleNamespace(from_pretrained=lambda *_a, **_k: None)
+        tr_mod.get_cosine_schedule_with_warmup = lambda *_a, **_k: None
+
+        def _probe_gen_tts(*_a, **kwargs):
+            seen_tts_gen_caps.append(int(kwargs["max_new_tokens"]))
+            raise _GuardProbeStop()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_root = Path(tmpdir)
+            codes_p = tmp_root / "codes.jsonl"
+            codes_p.write_text('{"text": "test"}\n', encoding="utf-8")
+
+            def _path_redirect(p):
+                s = str(p)
+                return (tmp_root / s.removeprefix("/content/")) if s.startswith("/content/") else Path(p)
+
+            patches = {
+                "torch": torch_stub,
+                "torch.utils": torch_utils,
+                "torch.utils.data": torch_utils_data,
+                "accelerate": acc_mod,
+                "dataset": ds_mod,
+                "huggingface_hub": hf_mod,
+                "qwen_tts": qwen_pkg,
+                "qwen_tts.inference": qwen_inf,
+                "qwen_tts.inference.qwen3_tts_model": qwen_m,
+                "safetensors": st_pkg,
+                "safetensors.torch": st_t,
+                "transformers": tr_mod,
+            }
+            with (
+                mock.patch.dict(sys.modules, patches),
+                mock.patch.object(tts_mod, "_ensure_deps", return_value=tmp_root / "Qwen3-TTS"),
+                mock.patch.object(tts_mod, "Path", side_effect=_path_redirect),
+                mock.patch.object(tts_mod, "build_tts_dataset", return_value={"codes_jsonl": str(codes_p), "eval_refs": [{"path": "r.wav"}]}),
+                mock.patch.object(tts_mod, "_load_dual_whisper", return_value=(None, None, False)),
+                mock.patch.object(tts_mod, "_generate_tts_samples", side_effect=_probe_gen_tts),
+                mock.patch.object(
+                    sys,
+                    "argv",
+                    [
+                        "train_tts_v3.py",
+                        "--resume-hf",
+                        "--resume-subdir",
+                        "challengers/tts_v4_polish",
+                        "--eval-every-opt-steps",
+                        "250",
+                    ],
+                ),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                with self.assertRaises(_GuardProbeStop):
+                    tts_mod.main()
+        self.assertEqual(seen_allow_patterns, [["challengers/tts_v4_polish/*"]])
+        self.assertEqual(seen_tts_gen_caps, [720])
+
+    def test_publish_v3_cards_v4_mobile_offline_challengers_and_mid_epoch_tts(self) -> None:
+        pub_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "publish_v3_cards.py", "shobdo_test_publish_v3_cards_v4")
+        em_dash = chr(0x2014)
+
+        self.assertEqual(pub_mod.HF_REPOS["asr_mobile"], "muhib-karim/shobdo-v3-asr-mobile")
+        self.assertEqual(pub_mod._parse_epoch(0), 0.0)
+        self.assertGreater(pub_mod._parse_epoch(0.352), 0.0)
+        self.assertGreater(pub_mod._parse_epoch("e1_s250"), 0.0)
+
+        asr_base = {"fleurs_bn_test": {"wer_pct": 90.0, "cer_pct": 55.0, "n": 100}, "subakko_bd_test": {"wer_pct": 95.0, "cer_pct": 60.0, "n": 100}, "subakko_noisy_5db": {"wer_pct": 101.0, "cer_pct": 68.0, "n": 100}}
+        asr_best = {
+            **asr_base,
+            "fleurs_bn_test": {"wer_pct": 38.5, "cer_pct": 18.2, "n": 100},
+            "ben10_dialect_test": {"wer_pct": 58.1, "cer_pct": 33.4, "n": 100},
+            "commonvoice_bn_test": {"wer_pct": 29.4, "cer_pct": 11.2, "n": 100},
+        }
+        asr_data = {"track": "asr", "base_model": "openai/whisper-large-v3-turbo", "step": 300, "latest": {"step": 300, "metrics": asr_best}, "history": [{"step": 0, "metrics": asr_base}, {"step": 300, "metrics": asr_best}]}
+        mob_data = {"track": "asr_mobile", "training_mode": "full_finetune", "base_model": "openai/whisper-small", "step": 500, "latest": {"step": 500, "metrics": asr_best}, "history": [{"step": 0, "metrics": asr_base}, {"step": 500, "metrics": asr_best}]}
+        asr_v4_r64_data = {"track": "asr", "base_model": "openai/whisper-large-v3-turbo", "lora_r": 64, "hf_subdir": "challengers/asr_v4_r64", "step": 400, "latest": {"step": 400, "metrics": asr_best}, "history": [{"step": 0, "metrics": asr_base}, {"step": 400, "metrics": asr_best}]}
+
+        offline_mobile = {
+            "schema_version": 1,
+            "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
+            "artifacts": [
+                {"rel_path": "gguf/ggml-shobdo-asr-v3-mobile-q4_k.bin", "format": "ggml", "quant": "q4_k", "bytes": 149212365, "mb": 142.3, "sha256": "abc123def4567890"},
+                {"name": "ctranslate2-int8", "path_in_repo": "exports/ctranslate2_int8", "format": "faster-whisper", "quant": "int8", "size_mb": 248.0, "is_dir": True, "status": "ok"},
+                {"rel_path": "onnx-int8/encoder_model_quantized.onnx", "format": "onnx", "quant": "int8", "bytes": 103284736, "mb": 98.5, "sha256": "deadbeef12345678"},
+            ],
+        }
+        offline_flagship = {
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "exports": {"ggml_q5_0": {"path": "exports/ggml/shobdo-asr-v3-q5_0.bin", "size_bytes": 550 * 1024 * 1024}},
+        }
+
+        tts_mid_data = {
+            "base_model": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+            "epoch": "e1_s250",
+            "latest": {"epoch": 0.352, "sample_tag": "e1_s250", "opt_steps": 250, "metrics": {"roundtrip_wer_pct": 60.0, "roundtrip_cer_pct": 30.0, "shobdo_asr_wer_pct": 32.0, "shobdo_asr_cer_pct": 18.0, "n_samples": 6}},
+            "history": [
+                {"epoch": 0, "elapsed_s": 10.0, "metrics": {"roundtrip_wer_pct": 90.0, "roundtrip_cer_pct": 60.0, "shobdo_asr_wer_pct": 65.0, "shobdo_asr_cer_pct": 35.0, "n_samples": 6}},
+                {"epoch": 0.352, "sample_tag": "e1_s250", "opt_steps": 250, "elapsed_s": 400.0, "metrics": {"roundtrip_wer_pct": 60.0, "roundtrip_cer_pct": 30.0, "shobdo_asr_wer_pct": 32.0, "shobdo_asr_cer_pct": 18.0, "n_samples": 6}},
+                {"epoch": 1, "elapsed_s": 900.0, "metrics": {"roundtrip_wer_pct": 65.0, "roundtrip_cer_pct": 34.0, "shobdo_asr_wer_pct": 36.0, "shobdo_asr_cer_pct": 21.0, "n_samples": 6}},
+            ],
+        }
+        tts_v4_polish_data = {**tts_mid_data, "hf_subdir": "challengers/tts_v4_polish"}
+        tts_v4_scale_data = {
+            "base_model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+            "hf_subdir": "challengers/tts_v4_scale",
+            "epoch": "epoch_1",
+            "latest": {"epoch": 1, "metrics": {"roundtrip_wer_pct": 54.0, "roundtrip_cer_pct": 26.5, "n_samples": 6}},
+            "history": [
+                {"epoch": 0, "elapsed_s": 10.0, "metrics": {"roundtrip_wer_pct": 90.0, "roundtrip_cer_pct": 60.0, "n_samples": 6}},
+                {"epoch": 1, "elapsed_s": 500.0, "metrics": {"roundtrip_wer_pct": 54.0, "roundtrip_cer_pct": 26.5, "n_samples": 6}},
+            ],
+        }
+        tts_frac_no_tag_sum = pub_mod._extract_tts_summary({
+            "base_model": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+            "epoch": "0.45",
+            "latest": {"epoch": 0.45, "metrics": {"roundtrip_wer_pct": 70.0, "roundtrip_cer_pct": 38.0, "n_samples": 2}},
+            "history": [{"epoch": 0, "metrics": {"roundtrip_wer_pct": 90.0, "roundtrip_cer_pct": 60.0, "n_samples": 2}}, {"epoch": 0.45, "metrics": {"roundtrip_wer_pct": 70.0, "roundtrip_cer_pct": 38.0, "n_samples": 2}}],
+        })
+        frac_rows = pub_mod._resolve_tts_sample_rows(tts_frac_no_tag_sum, [])
+        self.assertEqual(len(frac_rows), 2)
+
+        asr_sum = pub_mod._extract_asr_summary(asr_data, None)
+        mob_sum = pub_mod._extract_asr_summary(mob_data, None, default_base_model="openai/whisper-small", track="asr_mobile")
+        doc_sum = pub_mod._extract_doc_summary(None, None)
+        tts_sum = pub_mod._extract_tts_summary(tts_mid_data)
+        self.assertEqual(tts_sum["best_entry"]["sample_tag"], "e1_s250")
+
+        challengers = {
+            "asr_v4_r64": pub_mod._extract_asr_summary(asr_v4_r64_data, None),
+            "tts_v4_polish": pub_mod._extract_tts_summary(tts_v4_polish_data),
+            "tts_v4_scale": pub_mod._extract_tts_summary(tts_v4_scale_data),
+        }
+
+        mob_pending_card = pub_mod.render_asr_card(mob_sum, track="asr_mobile", offline_exports=None)
+        self.assertIn("One-Click Offline Mobile & Desktop Downloads (GGUF/GGML, faster-whisper CTranslate2 INT8, ONNX)", mob_pending_card)
+        self.assertIn("docs/OFFLINE_MOBILE_DICTATION.md", mob_pending_card)
+        self.assertIn("muhib-karim/shobdo-v3-asr-mobile", mob_pending_card)
+
+        mob_card = pub_mod.render_asr_card(mob_sum, challengers=challengers, track="asr_mobile", offline_exports=offline_mobile)
+        asr_card = pub_mod.render_asr_card(asr_sum, challengers=challengers, track="asr", offline_exports=offline_flagship)
+        tts_card = pub_mod.render_tts_card(
+            tts_sum,
+            [
+                "samples/epoch_0_baseline/sample_00.wav",
+                "samples/e1_s250/sample_00.wav",
+                "challengers/tts_v4_polish/samples/epoch_0_baseline/sample_00.wav",
+                "challengers/tts_v4_polish/samples/e1_s250/sample_00.wav",
+                "challengers/tts_v4_scale/samples/epoch_0_baseline/sample_00.wav",
+                "challengers/tts_v4_scale/samples/epoch_1/sample_00.wav",
+            ],
+            challengers=challengers,
+        )
+        roadmap = pub_mod.render_roadmap(
+            asr_sum,
+            doc_sum,
+            tts_sum,
+            None,
+            asr_mobile=mob_sum,
+            offline_exports={"asr": offline_flagship, "asr_mobile": offline_mobile},
+            challengers=challengers,
+        )
+
+        for label, txt in (("mob_pending", mob_pending_card), ("mob", mob_card), ("asr", asr_card), ("tts", tts_card), ("roadmap", roadmap)):
+            self.assertNotIn(em_dash, txt, f"Em-dash in {label}")
+        self.assertIn("gguf/ggml-shobdo-asr-v3-mobile-q4_k.bin", mob_card)
+        self.assertIn("142.3 MB (`abc123def456`)", mob_card)
+        self.assertIn("whisper.cpp GGML", mob_card)
+        self.assertIn("exports/ctranslate2_int8", mob_card)
+        self.assertIn("onnx-int8/encoder_model_quantized.onnx", mob_card)
+        self.assertNotIn("asr_v4_r64", mob_card)
+        self.assertIn("challengers/asr_v4_r64", asr_card)
+        self.assertIn("exports/ggml/shobdo-asr-v3-q5_0.bin", asr_card)
+        self.assertIn("samples/e1_s250/sample_00.wav", tts_card)
+        self.assertIn("challengers/tts_v4_polish/samples/e1_s250/sample_00.wav", tts_card)
+        self.assertIn("challengers/tts_v4_scale", tts_card)
+        for tok in (
+            "muhib-karim/shobdo-v3-asr",
+            "muhib-karim/shobdo-v3-asr-mobile",
+            "muhib-karim/shobdo-v3-doc",
+            "muhib-karim/shobdo-v3-tts",
+            "https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio",
+            "Free HF Static Space",
+            "docs/OFFLINE_MOBILE_DICTATION.md",
+            "challengers/asr_v4_r64",
+            "challengers/tts_v4_polish",
+            "challengers/tts_v4_scale",
+            "samples/e1_s250/sample_00.wav",
+            "challengers/tts_v4_polish/samples/e1_s250/sample_00.wav",
+        ):
+            self.assertIn(tok, roadmap)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_root = Path(tmpdir)
+            res_dir = tmp_root / "results"
+            cards_dir = tmp_root / "cards"
+            road_p = tmp_root / "ROADMAP.md"
+
+            remote_payloads = {
+                ("muhib-karim/shobdo-v3-asr", "eval_metrics.json"): asr_data,
+                ("muhib-karim/shobdo-v3-asr", "offline_exports.json"): offline_flagship,
+                ("muhib-karim/shobdo-v3-asr-mobile", "eval_metrics.json"): mob_data,
+                ("muhib-karim/shobdo-v3-asr-mobile", "offline_exports.json"): offline_mobile,
+                ("muhib-karim/shobdo-v3-doc", "eval_metrics.json"): {"base_model": "Qwen/Qwen3-VL-4B-Instruct", "step": 100, "latest": {"step": 100, "metrics": {}}, "history": []},
+                ("muhib-karim/shobdo-v3-tts", "eval_metrics.json"): tts_mid_data,
+                ("muhib-karim/shobdo-v3-asr", "baselines_v3.json"): {"asr": {}, "doc": {}},
+                ("muhib-karim/shobdo-v3-asr", "challengers/asr_v4_r64/eval_metrics.json"): asr_v4_r64_data,
+                ("muhib-karim/shobdo-v3-tts", "challengers/tts_v4_polish/eval_metrics.json"): tts_v4_polish_data,
+                ("muhib-karim/shobdo-v3-tts", "challengers/tts_v4_scale/eval_metrics.json"): tts_v4_scale_data,
+            }
+            dl_cache = tmp_root / "hf_dl"
+            dl_cache.mkdir(parents=True, exist_ok=True)
+            uploaded: list[tuple[str, str]] = []
+
+            def _fake_hf_dl(repo_id: str, filename: str, **_kw):
+                key = (repo_id, filename)
+                if key not in remote_payloads:
+                    raise FileNotFoundError(str(key))
+                out_f = dl_cache / f"{repo_id.replace('/', '__')}__{filename.replace('/', '__')}"
+                out_f.write_text(json.dumps(remote_payloads[key]), encoding="utf-8")
+                return str(out_f)
+
+            class _FakeHfApi:
+                def list_repo_files(self, _repo, **_kw):
+                    return ["samples/epoch_0_baseline/sample_00.wav", "samples/e1_s250/sample_00.wav"]
+
+                def upload_file(self, **kwargs):
+                    uploaded.append((kwargs["repo_id"], kwargs["path_in_repo"]))
+
+            hf_stub = types.ModuleType("huggingface_hub")
+            hf_stub.hf_hub_download = _fake_hf_dl
+            hf_stub.HfApi = _FakeHfApi
+
+            with (
+                mock.patch.dict(sys.modules, {"huggingface_hub": hf_stub}),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                rc = pub_mod.main([
+                    "--results-dir", str(res_dir),
+                    "--out-cards-dir", str(cards_dir),
+                    "--roadmap-path", str(road_p),
+                    "--fetch-hf",
+                    "--push",
+                ])
+            self.assertEqual(rc, 0)
+            for tr in ("asr", "asr_mobile", "doc", "tts"):
+                card_txt = (cards_dir / tr / "README.md").read_text(encoding="utf-8")
+                self.assertNotIn(em_dash, card_txt)
+            self.assertNotIn(em_dash, road_p.read_text(encoding="utf-8"))
+            self.assertEqual(
+                sorted(uploaded),
+                [
+                    ("muhib-karim/shobdo-v3-asr", "README.md"),
+                    ("muhib-karim/shobdo-v3-asr-mobile", "README.md"),
+                    ("muhib-karim/shobdo-v3-doc", "README.md"),
+                    ("muhib-karim/shobdo-v3-tts", "README.md"),
+                ],
+            )
+
+            uploaded.clear()
+            (res_dir / "asr_mobile" / "eval_metrics.json").unlink()
+            (res_dir / "asr_mobile" / "offline_exports.json").unlink()
+            (res_dir / "asr" / "offline_exports.json").unlink()
+            with (
+                mock.patch.dict(sys.modules, {"huggingface_hub": hf_stub}),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                rc2 = pub_mod.main([
+                    "--results-dir", str(res_dir),
+                    "--out-cards-dir", str(cards_dir),
+                    "--roadmap-path", str(road_p),
+                    "--push",
+                ])
+            self.assertEqual(rc2, 0)
+            self.assertEqual(
+                sorted(uploaded),
+                [
+                    ("muhib-karim/shobdo-v3-asr", "README.md"),
+                    ("muhib-karim/shobdo-v3-doc", "README.md"),
+                    ("muhib-karim/shobdo-v3-tts", "README.md"),
+                ],
+            )
 
 
 class _GuardProbeStop(BaseException):

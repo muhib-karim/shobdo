@@ -128,9 +128,21 @@ def build_datasets(
         render_prescription_page,
     )
 
+    build_args = {
+        "max_htrd_shards": int(max_htrd_shards),
+        "max_bong_shards": int(max_bong_shards),
+        "max_chaos_shards": int(max_chaos_shards),
+        "max_printed": int(max_printed),
+        "n_rx": int(n_rx),
+        "n_porcha": int(n_porcha),
+        "n_doc": int(n_doc),
+        "eval_n": int(eval_n),
+    }
     manifest_p = cache_dir / "manifest.json"
     if manifest_p.is_file():
-        return json.loads(manifest_p.read_text(encoding="utf-8"))
+        cached_manifest = json.loads(manifest_p.read_text(encoding="utf-8"))
+        if cached_manifest.get("build_args") == build_args:
+            return cached_manifest
 
     img_dir = cache_dir / "imgs"
     raw_dir = cache_dir / "_raw"
@@ -287,7 +299,7 @@ def build_datasets(
         eval_sets["porcha_table_test"].append({"task": s["task"], "image_path": _save_img(s["image"]), "prompt": s["prompt"], "target": s["target"], "meta": s["meta"]})
 
     random.Random(20261217).shuffle(train_items)
-    manifest = {"train": train_items, "eval": eval_sets}
+    manifest = {"train": train_items, "eval": eval_sets, "build_args": build_args}
     manifest_p.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
     return manifest
 
@@ -445,6 +457,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--no-hf-upload", action="store_true")
     p.add_argument("--eval-only", action="store_true")
     p.add_argument("--skip-step0-eval", action="store_true", help="Skip slow Step-0 eval and seed baseline from baselines_v3.json if available (or continue immediately on resume).")
+    p.add_argument("--task-balanced", action="store_true", help="Sample training steps balanced across handwriting (55%%), porcha (20%%), prescription (20%%), and other (5%%).")
     return p.parse_args(argv)
 
 
@@ -473,7 +486,7 @@ def main() -> int:
         args.base_model = "Qwen/Qwen3-VL-4B-Instruct"
     auto_pixels = (1024 * 1024) if vram_gb >= 38 else ((768 * 768) if (vram_gb >= 22 or args.eval_only) else (560 * 560))
     max_pixels = int(args.max_pixels) if int(args.max_pixels) > 0 else auto_pixels
-    max_seq = 2304 if vram_gb >= 22 else 1920
+    max_seq = 2304 if vram_gb >= 22 else (2048 if (int(args.max_pixels) > 0 and max_pixels >= 400000 and not args.eval_only) else 1920)
     grad_accum = 4 if vram_gb >= 38 else 8
     print(f"[doc-v3] device={device} vram={vram_gb:.1f}GB compute_dtype={compute_dtype} max_pixels={max_pixels} max_seq={max_seq} grad_accum={grad_accum}", flush=True)
 
@@ -657,6 +670,28 @@ def main() -> int:
     )
 
     rng = random.Random(20261217 + resumed_step)
+    task_groups: dict[str, list[int]] = {"handwriting": [], "porcha": [], "prescription": [], "other": []}
+    for idx_t, item_t in enumerate(train_items):
+        tname = str(item_t.get("task") or "")
+        if tname in ("htrd_real", "bongabdo", "chaos_real"):
+            task_groups["handwriting"].append(idx_t)
+        elif tname == "porcha_table":
+            task_groups["porcha"].append(idx_t)
+        elif tname == "prescription":
+            task_groups["prescription"].append(idx_t)
+        else:
+            task_groups["other"].append(idx_t)
+    group_weights_raw = {"handwriting": 0.55, "porcha": 0.20, "prescription": 0.20, "other": 0.05}
+    active_groups = [g for g, idxs_g in task_groups.items() if idxs_g]
+    active_weights = [group_weights_raw[g] for g in active_groups]
+
+    def _pick_train_item() -> dict[str, Any]:
+        if args.task_balanced and active_groups:
+            chosen_g = rng.choices(active_groups, weights=active_weights, k=1)[0]
+            bucket = task_groups[chosen_g]
+            return train_items[bucket[rng.randrange(len(bucket))]]
+        return train_items[rng.randrange(len(train_items))]
+
     model.train()
     step = resumed_step
     running_loss = 0.0
@@ -666,7 +701,7 @@ def main() -> int:
         step += 1
         micro_ok = 0
         for _ in range(grad_accum):
-            it = train_items[rng.randrange(len(train_items))]
+            it = _pick_train_item()
             im = Image.open(it["image_path"]).convert("RGB")
             target = str(it["target"])[:1600]
             prompt_msgs = [{"role": "user", "content": [{"type": "image", "image": im}, {"type": "text", "text": it["prompt"]}]}]
@@ -690,17 +725,26 @@ def main() -> int:
             if (labels != -100).sum().item() == 0:
                 continue
 
-            f_in = {k: (v.to(device) if isinstance(v, torch.Tensor) else v) for k, v in f_in.items()}
-            labels = labels.to(device)
-            with torch.amp.autocast("cuda", dtype=compute_dtype, enabled=(device == "cuda")):
-                out = model(**f_in, labels=labels)
-                loss = out.loss / grad_accum
-            if not torch.isfinite(loss):
-                print(f"[doc-v3] Non-finite loss at step={step}; skipping microbatch", flush=True)
-                continue
-            micro_ok += 1
-            loss.backward()
-            running_loss += float(loss.item())
+            try:
+                f_in = {k: (v.to(device) if isinstance(v, torch.Tensor) else v) for k, v in f_in.items()}
+                labels = labels.to(device)
+                with torch.amp.autocast("cuda", dtype=compute_dtype, enabled=(device == "cuda")):
+                    out = model(**f_in, labels=labels)
+                    loss = out.loss / grad_accum
+                if not torch.isfinite(loss):
+                    print(f"[doc-v3] Non-finite loss at step={step}; skipping microbatch", flush=True)
+                    continue
+                loss.backward()
+                micro_ok += 1
+                running_loss += float(loss.item())
+            except torch.cuda.OutOfMemoryError:
+                print(f"[doc-v3] CUDA OOM at step={step} (seq={seq_len}); clearing cache & skipping step", flush=True)
+                optimizer.zero_grad(set_to_none=True)
+                micro_ok = 0
+                if device == "cuda":
+                    torch.cuda.empty_cache()
+                gc.collect()
+                break
 
         if micro_ok == 0:
             optimizer.zero_grad(set_to_none=True)

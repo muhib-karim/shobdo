@@ -51,7 +51,7 @@ def _ensure_deps() -> Path:
     return qwen_dir
 
 
-def _decode_24k(raw_bytes: bytes, min_sec: float = 2.0, max_sec: float = 10.5):
+def _decode_24k(raw_bytes: bytes, min_sec: float = 1.2, max_sec: float = 12.0):
     import librosa
     import numpy as np
     import soundfile as sf
@@ -348,13 +348,13 @@ def _score_wavs_with_whisper(
         )
         if has_shobdo_asr:
             with w_model.disable_adapter(), torch.inference_mode():
-                g_base = w_model.generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=160)
+                g_base = w_model.generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=440)
             with torch.inference_mode():
-                g_asr = w_model.generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=160)
+                g_asr = w_model.generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=440)
             hyps_asr.append(_clean_eval_text(w_proc.batch_decode(g_asr, skip_special_tokens=True)[0]) or "<empty>")
         else:
             with torch.inference_mode():
-                g_base = w_model.generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=160)
+                g_base = w_model.generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=440)
         hyps_base.append(_clean_eval_text(w_proc.batch_decode(g_base, skip_special_tokens=True)[0]) or "<empty>")
 
     res: dict[str, Any] = {
@@ -473,7 +473,7 @@ def _eval_existing_hf(
         if hasattr(tts_m, "device"):
             tts_m.device = torch.device(device)
         gen_items = _generate_tts_samples(
-            tts_m, eval_refs, out_dir / "samples" / tag, device=device, use_bf16=use_bf16, max_new_tokens=480
+            tts_m, eval_refs, out_dir / "samples" / tag, device=device, use_bf16=use_bf16, max_new_tokens=720
         )
         del tts_m
         gc.collect()
@@ -649,6 +649,9 @@ def main() -> int:
     p.add_argument("--hf-subdir", default="")
     p.add_argument("--no-hf-upload", action="store_true")
     p.add_argument("--eval-existing-hf", action="store_true", help="Fast re-eval of base vs existing HF repo with non_streaming_mode=True.")
+    p.add_argument("--resume-hf", action="store_true", help="Warm-start Qwen3-TTS weights from --hf-repo (or --resume-subdir) instead of base model.")
+    p.add_argument("--resume-subdir", default="", help="Optional HF subdirectory to resume weights from when --resume-hf is set.")
+    p.add_argument("--eval-every-opt-steps", type=int, default=0, help="Optional mid-epoch round-trip evaluation every N optimizer steps.")
     args = p.parse_args()
 
     qwen_dir = _ensure_deps()
@@ -715,7 +718,32 @@ def main() -> int:
     snapshot_download(base_model, local_dir=str(base_local))
     # On T4 (no native bf16), load float32 master weights + fp16 mixed precision + AdamW8bit to avoid GradScaler FP16 unscale errors
     load_dtype = torch.bfloat16 if use_bf16 else torch.float32
-    qwen3tts = Qwen3TTSModel.from_pretrained(str(base_local), torch_dtype=load_dtype, attn_implementation="sdpa")
+    model_load_dir = base_local
+    if args.resume_hf:
+        try:
+            rsub = args.resume_subdir.strip().strip("/")
+            rprefix = f"{rsub}/" if rsub else ""
+            resume_local = Path("/content/v3_tts_resume")
+            shutil.rmtree(resume_local, ignore_errors=True)
+            api_probe = HfApi(token=_hf_write_token())
+            rfiles = set(api_probe.list_repo_files(args.hf_repo))
+            if f"{rprefix}model.safetensors" in rfiles:
+                allow_pat = [f"{rprefix}*"] if rsub else [f for f in rfiles if "/" not in f and not f.endswith(".md")]
+                snap = snapshot_download(
+                    args.hf_repo,
+                    local_dir=str(resume_local),
+                    allow_patterns=allow_pat,
+                    ignore_patterns=["samples/*", "challengers/*", "*.md"] if not rsub else ["samples/*", "*.md"],
+                    token=_hf_write_token(),
+                )
+                cand_dir = (Path(snap) / rsub) if rsub else Path(snap)
+                if (cand_dir / "model.safetensors").is_file() and (cand_dir / "config.json").is_file():
+                    model_load_dir = cand_dir
+                    print(f"[tts-v3] Warm-starting weights from {args.hf_repo}/{rsub or 'root'}", flush=True)
+        except Exception as exc:
+            print(f"[tts-v3] --resume-hf skipped ({exc}); falling back to {base_model}", flush=True)
+
+    qwen3tts = Qwen3TTSModel.from_pretrained(str(model_load_dir), torch_dtype=load_dtype, attn_implementation="sdpa")
     qwen3tts.model.to(device)
     if hasattr(qwen3tts, "device"):
         qwen3tts.device = torch.device(device)
@@ -731,7 +759,7 @@ def main() -> int:
             out_dir / "samples" / tag,
             device=device,
             use_bf16=use_bf16,
-            max_new_tokens=480,
+            max_new_tokens=720,
         )
         res = _score_wavs_with_whisper(gen_items, w_proc=w_proc, w_model=w_model, has_shobdo_asr=has_shobdo_asr)
         qwen3tts.model.train()
@@ -892,6 +920,7 @@ def main() -> int:
                 break
             if args.max_steps > 0 and opt_steps >= args.max_steps:
                 break
+            did_opt_step = False
             with accelerator.accumulate(model):
                 with accelerator.autocast():
                     unw = accelerator.unwrap_model(model)
@@ -904,6 +933,7 @@ def main() -> int:
                 if accelerator.sync_gradients:
                     accelerator.clip_grad_norm_(model.parameters(), 1.0)
                     opt_steps += 1
+                    did_opt_step = True
                 optimizer.step()
                 if accelerator.sync_gradients and not getattr(accelerator, "optimizer_step_was_skipped", False):
                     sched.step()
@@ -921,6 +951,37 @@ def main() -> int:
                     flush=True,
                 )
                 running, running_t, running_s, n_steps = 0.0, 0.0, 0.0, 0
+            if (
+                did_opt_step
+                and args.eval_every_opt_steps > 0
+                and opt_steps % args.eval_every_opt_steps == 0
+                and step < len(train_dataloader)
+                and not (args.max_steps > 0 and opt_steps >= args.max_steps)
+            ):
+                qwen3tts.model = accelerator.unwrap_model(model)
+                mid_tag = f"e{epoch}_s{opt_steps}"
+                ev_mid = _run_eval(mid_tag)
+                cur_cer_m = float(ev_mid["roundtrip_cer_pct"])
+                cur_asr_m = float(ev_mid["shobdo_asr_cer_pct"]) if "shobdo_asr_cer_pct" in ev_mid else None
+                cer_imp_m = cur_cer_m < best_cer
+                asr_imp_m = best_asr_cer is not None and cur_asr_m is not None and cur_asr_m < best_asr_m
+                imp_m = cer_imp_m or asr_imp_m
+                if cer_imp_m:
+                    best_cer = cur_cer_m
+                if asr_imp_m:
+                    best_asr_cer = cur_asr_m
+                asr_str_m = (
+                    f" shobdo_asr_CER={ev_mid['shobdo_asr_cer_pct']}% shobdo_asr_WER={ev_mid['shobdo_asr_wer_pct']}%"
+                    if "shobdo_asr_cer_pct" in ev_mid else ""
+                )
+                print(
+                    f"[tts-v3] EVAL {mid_tag}: CER={ev_mid['roundtrip_cer_pct']}% WER={ev_mid['roundtrip_wer_pct']}%{asr_str_m} "
+                    f"improved={imp_m}",
+                    flush=True,
+                )
+                ep_frac = round(epoch - 1 + min(0.95, step / float(max(1, len(train_dataloader)))), 3)
+                history.append({"epoch": ep_frac, "sample_tag": mid_tag, "opt_steps": opt_steps, "elapsed_s": round(time.monotonic() - t_start, 1), "metrics": ev_mid})
+                _upload(mid_tag, history, include_weights=imp_m, save_best=imp_m)
 
         qwen3tts.model = accelerator.unwrap_model(model)
         ev = _run_eval(f"epoch_{epoch}")

@@ -35,9 +35,11 @@ def _hf_write_token() -> str | None:
     return os.environ.get("HF_TOKEN") or None
 
 
-def _ensure_deps() -> None:
+def _ensure_deps(full_finetune: bool = False) -> None:
     pkgs = ["transformers>=4.49,<5", "peft", "accelerate", "soundfile", "librosa", "jiwer", "pyarrow", "huggingface_hub", "scipy"]
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", *pkgs], check=True)
+    if full_finetune:
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "bitsandbytes"], check=False)
 
 
 _PUNCT_RE = re.compile(r"[।॥,.?!;:'\"`´‘’“”„‟«»()\[\]{}\-" + "\u2014" + r"–/\\]+")
@@ -117,6 +119,23 @@ def _apply_telephony_noise(wav, rng: random.Random, snr_db: float = 5.0):
     return out.astype(np.float32)
 
 
+def _apply_mild_mic_aug(wav, rng: random.Random):
+    import numpy as np
+
+    x = np.asarray(wav, dtype=np.float32) * float(rng.uniform(0.55, 1.25))
+    np_rng = np.random.default_rng(rng.randint(0, 2**31 - 1))
+    noise = np_rng.standard_normal(len(x)).astype(np.float32)
+    snr_db = rng.uniform(16.0, 30.0)
+    sig_p = float(np.mean(x ** 2)) + 1e-9
+    noi_p = float(np.mean(noise ** 2)) + 1e-9
+    scale = (sig_p / (10.0 ** (snr_db / 10.0)) / noi_p) ** 0.5
+    out = x + scale * noise
+    peak = float(np.max(np.abs(out)))
+    if peak > 0.95:
+        out = out / peak * 0.95
+    return out.astype(np.float32)
+
+
 def _save_pcm16(path: Path, wav) -> None:
     import numpy as np
 
@@ -138,6 +157,7 @@ def build_datasets(
     max_cv: int = 1500,
     max_indictts: int = 2000,
     eval_n: int = 100,
+    include_fleurs_train: bool = False,
 ) -> dict[str, Any]:
     import pyarrow as pa
     import pyarrow.parquet as pq
@@ -149,11 +169,19 @@ def build_datasets(
     raw_tmp.mkdir(parents=True, exist_ok=True)
     audio_dir.mkdir(parents=True, exist_ok=True)
 
+    build_args = {
+        "max_subak_shards": int(max_subak_shards),
+        "max_ben10": int(max_ben10),
+        "max_cv": int(max_cv),
+        "max_indictts": int(max_indictts),
+        "eval_n": int(eval_n),
+        "include_fleurs_train": bool(include_fleurs_train),
+    }
     manifest_path = cache_dir / "manifest.json"
     required_evals = {"fleurs_bn_test", "subakko_bd_test", "subakko_noisy_5db", "ben10_dialect_test", "commonvoice_bn_test"}
     if manifest_path.is_file():
         cached_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        if required_evals <= set((cached_manifest.get("eval") or {}).keys()):
+        if required_evals <= set((cached_manifest.get("eval") or {}).keys()) and cached_manifest.get("build_args") == build_args:
             return cached_manifest
 
     eval_sets: dict[str, list[dict[str, Any]]] = {
@@ -277,12 +305,14 @@ def build_datasets(
         _add_item(train_items, wav, text, source, dur, is_eval=False)
         return True
 
-    # 4. bengaliAI/Ben-10 regional BD dialects (held-out eval first, then train)
+    # 4. bengaliAI/Ben-10 regional BD dialects (held-out eval first, then train + valid)
     try:
+        all_ben10_files = api.list_repo_files("bengaliAI/Ben-10", repo_type="dataset")
         ben10_wavs = [
-            fn for fn in api.list_repo_files("bengaliAI/Ben-10", repo_type="dataset")
+            fn for fn in all_ben10_files
             if (fn.startswith("train/folder_1/") or fn.startswith("train/folder_2/")) and fn.endswith(".wav")
         ]
+        ben10_valid_wavs = [fn for fn in all_ben10_files if fn.startswith("valid/") and fn.endswith(".wav")]
         wav_set = set(ben10_wavs)
         wav_map = {fn.split("/")[-1]: fn for fn in ben10_wavs}
         pairs: list[tuple[str, str]] = []
@@ -335,7 +365,7 @@ def build_datasets(
             return None
 
         b10_added = 0
-        with ThreadPoolExecutor(max_workers=4) as pool:
+        with ThreadPoolExecutor(max_workers=8) as pool:
             for ci in range(0, len(pairs), 200):
                 if len(eval_sets["ben10_dialect_test"]) >= ben10_eval_n and b10_added >= max_ben10:
                     break
@@ -358,6 +388,49 @@ def build_datasets(
                 finally:
                     for fut in futs:
                         fut.cancel()
+
+            # Add Ben-10 valid/valid.csv rows strictly to training AFTER ben10_dialect_test locks held_texts
+            if b10_added < max_ben10 and ben10_valid_wavs:
+                v_set = set(ben10_valid_wavs)
+                v_map = {fn.split("/")[-1]: fn for fn in ben10_valid_wavs}
+                v_pairs: list[tuple[str, str]] = []
+                try:
+                    v_url = "https://huggingface.co/datasets/bengaliAI/Ben-10/resolve/main/" + urllib.parse.quote("valid/valid.csv")
+                    v_req = urllib.request.Request(v_url, headers={"User-Agent": "shobdo-v3/1.0"})
+                    with urllib.request.urlopen(v_req, timeout=30) as resp:
+                        v_txt = resp.read().decode("utf-8-sig", errors="replace")
+                    for row in csv.DictReader(io.StringIO(v_txt)):
+                        raw_fn = str(row.get("file_name") or row.get("filename") or row.get("file") or row.get("path") or "").strip()
+                        base_fn = raw_fn.split("/")[-1]
+                        repo_fn = None
+                        for cand in (f"valid/{raw_fn}", f"valid/{base_fn}", f"valid/{base_fn}.wav", v_map.get(base_fn), v_map.get(f"{base_fn}.wav")):
+                            if cand and cand in v_set:
+                                repo_fn = cand
+                                break
+                        raw_txt = str(row.get("transcripts") or row.get("sentence") or row.get("text") or row.get("transcript") or "")
+                        txt = " ".join(re.sub(r"<[^>]*>", " ", raw_txt).split()).strip()
+                        norm = normalize_eval_text(txt)
+                        if repo_fn and len(norm) >= 3 and norm not in held_texts:
+                            v_pairs.append((repo_fn, txt))
+                except Exception:
+                    v_pairs = []
+                random.Random(20261217).shuffle(v_pairs)
+                v_pairs = v_pairs[: max(0, max_ben10 - b10_added + 60)]
+                for ci in range(0, len(v_pairs), 200):
+                    if b10_added >= max_ben10:
+                        break
+                    futs = [pool.submit(_fetch, pr) for pr in v_pairs[ci : ci + 200]]
+                    try:
+                        for fut in futs:
+                            res = fut.result()
+                            if res is None:
+                                continue
+                            wav, txt, dur = res
+                            if b10_added < max_ben10 and _safe_add_train(wav, txt, "ben10", dur):
+                                b10_added += 1
+                    finally:
+                        for fut in futs:
+                            fut.cancel()
         print(f"[asr-v3] ben10_dialect_test={len(eval_sets['ben10_dialect_test'])}, Ben-10 train added={b10_added} (total={len(train_items)})", flush=True)
     except Exception as e:
         print(f"[asr-v3] Ben-10 skip warning: {e}", flush=True)
@@ -400,15 +473,16 @@ def build_datasets(
         lp.unlink(missing_ok=True)
     print(f"[asr-v3] IndicTTS added={ind_added} (total={len(train_items)})", flush=True)
 
-    # 7. fsicoli/common_voice_17_0 bn train + dev
+    # 7. fsicoli/common_voice_17_0 bn train + dev + validated other
     try:
         cv_added = 0
         if not cv_repo_files:
             cv_repo_files = sorted(api.list_repo_files("fsicoli/common_voice_17_0", repo_type="dataset"))
-        for split in ("train", "dev"):
+        cv_splits = [("train", "train"), ("dev", "dev"), ("other", "validated")]
+        for audio_split, tsv_name in cv_splits:
             if cv_added >= max_cv:
                 break
-            tsv_p = Path(hf_hub_download("fsicoli/common_voice_17_0", f"transcript/bn/{split}.tsv", repo_type="dataset", local_dir=str(raw_tmp)))
+            tsv_p = Path(hf_hub_download("fsicoli/common_voice_17_0", f"transcript/bn/{tsv_name}.tsv", repo_type="dataset", local_dir=str(raw_tmp)))
             cv_map: dict[str, str] = {}
             try:
                 for row in csv.DictReader(io.StringIO(tsv_p.read_text(encoding="utf-8", errors="replace")), delimiter="\t"):
@@ -419,7 +493,9 @@ def build_datasets(
                         cv_map[p_bn] = sent
             finally:
                 tsv_p.unlink(missing_ok=True)
-            cv_tars = [f for f in cv_repo_files if f.startswith(f"audio/bn/{split}/") and f.endswith(".tar")]
+            cv_tars = [f for f in cv_repo_files if f.startswith(f"audio/bn/{audio_split}/") and f.endswith(".tar")]
+            if audio_split == "other":
+                cv_tars = cv_tars[:10]
             for tar_rel in cv_tars:
                 if cv_added >= max_cv:
                     break
@@ -440,11 +516,37 @@ def build_datasets(
                                         cv_added += 1
                 finally:
                     tp.unlink(missing_ok=True)
-        print(f"[asr-v3] CommonVoice bn train+dev added={cv_added} (total={len(train_items)})", flush=True)
+        print(f"[asr-v3] CommonVoice bn train+dev+validated added={cv_added} (total={len(train_items)})", flush=True)
     except Exception as e:
         print(f"[asr-v3] CommonVoice train skip warning: {e}", flush=True)
 
-    manifest = {"train": train_items, "eval": eval_sets}
+    # 8. Optional google/fleurs bn_in train + validation (strictly after all held_texts are locked)
+    if include_fleurs_train:
+        fl_added = 0
+        for conv_rel, main_rel in (
+            ("bn_in/train/0000.parquet", "parquet-data/bn_in/train-00000-of-00001.parquet"),
+            ("bn_in/validation/0000.parquet", "parquet-data/bn_in/validation-00000-of-00001.parquet"),
+        ):
+            try:
+                try:
+                    fl_pq = Path(hf_hub_download("google/fleurs", conv_rel, repo_type="dataset", revision="refs/convert/parquet", local_dir=str(raw_tmp)))
+                except Exception:
+                    fl_pq = Path(hf_hub_download("google/fleurs", main_rel, repo_type="dataset", local_dir=str(raw_tmp)))
+                tbl = pq.read_table(fl_pq)
+                tcol = next((c for c in ("transcription", "raw_transcription", "text") if c in tbl.column_names), "text")
+                for row in tbl.to_pylist():
+                    txt, aud = str(row.get(tcol) or ""), row.get("audio")
+                    if txt and isinstance(aud, dict) and aud.get("bytes"):
+                        wav, dur = _decode_wav_bytes(aud["bytes"])
+                        if wav is not None and _safe_add_train(wav, txt, "fleurs_train", dur):
+                            fl_added += 1
+                del tbl
+                fl_pq.unlink(missing_ok=True)
+            except Exception as e:
+                print(f"[asr-v3] FLEURS {conv_rel} skip warning: {e}", flush=True)
+        print(f"[asr-v3] FLEURS train+val added={fl_added} (total={len(train_items)})", flush=True)
+
+    manifest = {"train": train_items, "eval": eval_sets, "build_args": build_args}
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, allow_nan=False), encoding="utf-8")
     return manifest
 
@@ -464,7 +566,7 @@ def evaluate_model(model, processor, eval_sets: dict[str, list[dict[str, Any]]],
             wavs = [_load_pcm16(Path(it["path"])) for it in batch]
             feats = processor.feature_extractor(wavs, sampling_rate=16000, return_tensors="pt").input_features.to(device=device, dtype=dtype)
             with torch.inference_mode():
-                gen = model.generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=192)
+                gen = model.generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=440)
             texts = processor.batch_decode(gen, skip_special_tokens=True)
             for it, hyp in zip(batch, texts):
                 r = it["norm"]
@@ -500,9 +602,13 @@ def main() -> int:
     p.add_argument("--skip-initial-eval", action="store_true", help="Skip initial eval when resumed_step > 0")
     p.add_argument("--hf-subdir", default="", help="Optional subdirectory inside HF repo (e.g. challengers/asr_r64)")
     p.add_argument("--no-hf-upload", action="store_true", help="Disable uploading checkpoints and metrics to HF")
+    p.add_argument("--include-fleurs-train", action="store_true", help="Include google/fleurs bn_in train+validation in training (zero-leakage vs held_texts).")
+    p.add_argument("--source-balanced", action="store_true", help="Sample batches balanced across SUBAK.KO, Ben-10 dialects, CommonVoice, IndicTTS, and FLEURS.")
+    p.add_argument("--full-finetune", action="store_true", help="Full model fine-tuning (recommended for whisper-small mobile dictation) instead of LoRA.")
+    p.add_argument("--noise-prob", type=float, default=0.25, help="Probability of heavy 300-3400Hz telephony noise augmentation per sample.")
     args = p.parse_args()
 
-    _ensure_deps()
+    _ensure_deps(full_finetune=args.full_finetune)
     import torch
     from huggingface_hub import HfApi
     from peft import LoraConfig, PeftModel, get_peft_model
@@ -515,8 +621,8 @@ def main() -> int:
     vram_gb = (torch.cuda.get_device_properties(0).total_memory / 1e9) if device == "cuda" else 0.0
     bs = 16 if vram_gb >= 38 else (8 if vram_gb >= 22 else 4)
     grad_accum = max(1, 32 // bs)
-    lora_r = args.lora_r if args.lora_r > 0 else (64 if vram_gb >= 38 else (48 if vram_gb >= 22 else 32))
-    print(f"[asr-v3] device={device} vram={vram_gb:.1f}GB dtype={dtype} bs={bs} grad_accum={grad_accum} lora_r={lora_r}", flush=True)
+    lora_r = 0 if args.full_finetune else (args.lora_r if args.lora_r > 0 else (64 if vram_gb >= 38 else (48 if vram_gb >= 22 else 32)))
+    print(f"[asr-v3] device={device} vram={vram_gb:.1f}GB dtype={dtype} bs={bs} grad_accum={grad_accum} mode={'full_finetune' if args.full_finetune else f'lora_r={lora_r}'}", flush=True)
 
     cache_dir = Path("/content/v3_asr_cache")
     out_dir = Path("/content/v3_out")
@@ -531,18 +637,13 @@ def main() -> int:
         max_ben10=args.max_ben10,
         max_cv=args.max_cv,
         eval_n=args.eval_n,
+        include_fleurs_train=args.include_fleurs_train,
     )
     train_items = list(manifest["train"])
     eval_sets = manifest["eval"]
     if not train_items:
         raise RuntimeError("No training utterances loaded!")
     print(f"[asr-v3] Dataset ready: train={len(train_items)}, eval={ {k: len(v) for k, v in eval_sets.items()} }", flush=True)
-
-    processor = WhisperProcessor.from_pretrained(args.base_model, language="bn", task="transcribe")
-    base = WhisperForConditionalGeneration.from_pretrained(args.base_model, torch_dtype=dtype)
-    base.generation_config.language = "bn"
-    base.generation_config.task = "transcribe"
-    base.generation_config.forced_decoder_ids = None
 
     subdir = args.hf_subdir.strip("/")
     prefix = f"{subdir}/" if subdir else ""
@@ -554,42 +655,96 @@ def main() -> int:
     history: list[dict[str, Any]] = []
     best_wer = 100.0
     has_prev_best = False
+    model = None
+    processor = None
 
-    if not args.fresh:
-        try:
-            rfiles = set(api.list_repo_files(args.hf_repo))
-            if f"{prefix}adapter_config.json" in rfiles:
-                from huggingface_hub import snapshot_download
-
-                resume_root = ckpt_dir / "resume"
-                shutil.rmtree(resume_root, ignore_errors=True)
-                allow_patterns = [f"{prefix}*"] if subdir else [f for f in rfiles if "/" not in f]
-                snap = snapshot_download(args.hf_repo, local_dir=str(resume_root), allow_patterns=allow_patterns, token=hf_tok)
-                snap_dir = Path(snap) / subdir if subdir else Path(snap)
-                model = PeftModel.from_pretrained(base, str(snap_dir), is_trainable=True)
-                resumed_from_hf = True
-                peft_cfg = getattr(model, "peft_config", None) or {}
-                if "default" in peft_cfg and getattr(peft_cfg["default"], "r", None):
-                    lora_r = int(peft_cfg["default"].r)
-                if (snap_dir / "eval_metrics.json").is_file():
-                    prev = json.loads((snap_dir / "eval_metrics.json").read_text(encoding="utf-8"))
-                    history = list(prev.get("history") or [])
-                    prev_best = prev.get("best_fleurs_wer_pct")
-                    if prev_best is not None:
-                        best_wer = float(prev_best)
-                        has_prev_best = True
-                    resumed_step = int(prev.get("step", 0))
-                print(
-                    f"[asr-v3] Resumed LoRA adapter from {args.hf_repo}/{subdir or ''} "
-                    f"at step={resumed_step} best_wer={best_wer} history_len={len(history)}",
-                    flush=True,
+    if args.full_finetune:
+        if not args.fresh:
+            try:
+                rfiles = set(api.list_repo_files(args.hf_repo))
+                has_full_ckpt = (
+                    f"{prefix}config.json" in rfiles
+                    and (f"{prefix}model.safetensors" in rfiles or f"{prefix}pytorch_model.bin" in rfiles)
+                    and f"{prefix}adapter_config.json" not in rfiles
                 )
-        except Exception as e:
-            print(f"[asr-v3] Resume skipped/unavailable ({e}); starting fresh LoRA", flush=True)
+                if has_full_ckpt:
+                    from huggingface_hub import snapshot_download
 
-    if not resumed_from_hf:
-        lcfg = LoraConfig(r=lora_r, lora_alpha=lora_r * 2, target_modules=["q_proj", "k_proj", "v_proj", "out_proj", "fc1", "fc2"], lora_dropout=0.05, bias="none")
-        model = get_peft_model(base, lcfg)
+                    resume_root = ckpt_dir / "resume"
+                    shutil.rmtree(resume_root, ignore_errors=True)
+                    allow_patterns = [f"{prefix}*"] if subdir else [f for f in rfiles if "/" not in f]
+                    snap = snapshot_download(args.hf_repo, local_dir=str(resume_root), allow_patterns=allow_patterns, token=hf_tok)
+                    snap_dir = Path(snap) / subdir if subdir else Path(snap)
+                    proc_src = str(snap_dir) if (snap_dir / "preprocessor_config.json").is_file() else args.base_model
+                    processor = WhisperProcessor.from_pretrained(proc_src, language="bn", task="transcribe")
+                    model = WhisperForConditionalGeneration.from_pretrained(str(snap_dir), torch_dtype=torch.float32)
+                    resumed_from_hf = True
+                    if (snap_dir / "eval_metrics.json").is_file():
+                        prev = json.loads((snap_dir / "eval_metrics.json").read_text(encoding="utf-8"))
+                        history = list(prev.get("history") or [])
+                        prev_best = prev.get("best_fleurs_wer_pct")
+                        if prev_best is not None:
+                            best_wer = float(prev_best)
+                            has_prev_best = True
+                        resumed_step = int(prev.get("step", 0))
+                    print(
+                        f"[asr-v3] Resumed full-finetune model from {args.hf_repo}/{subdir or ''} "
+                        f"at step={resumed_step} best_wer={best_wer} history_len={len(history)}",
+                        flush=True,
+                    )
+            except Exception as e:
+                print(f"[asr-v3] Full-finetune resume skipped ({e}); starting from {args.base_model}", flush=True)
+        if processor is None:
+            processor = WhisperProcessor.from_pretrained(args.base_model, language="bn", task="transcribe")
+        if model is None:
+            model = WhisperForConditionalGeneration.from_pretrained(args.base_model, torch_dtype=torch.float32)
+        model.generation_config.language = "bn"
+        model.generation_config.task = "transcribe"
+        model.generation_config.forced_decoder_ids = None
+        for p_ in model.parameters():
+            p_.requires_grad = True
+    else:
+        processor = WhisperProcessor.from_pretrained(args.base_model, language="bn", task="transcribe")
+        base = WhisperForConditionalGeneration.from_pretrained(args.base_model, torch_dtype=dtype)
+        base.generation_config.language = "bn"
+        base.generation_config.task = "transcribe"
+        base.generation_config.forced_decoder_ids = None
+
+        if not args.fresh:
+            try:
+                rfiles = set(api.list_repo_files(args.hf_repo))
+                if f"{prefix}adapter_config.json" in rfiles:
+                    from huggingface_hub import snapshot_download
+
+                    resume_root = ckpt_dir / "resume"
+                    shutil.rmtree(resume_root, ignore_errors=True)
+                    allow_patterns = [f"{prefix}*"] if subdir else [f for f in rfiles if "/" not in f]
+                    snap = snapshot_download(args.hf_repo, local_dir=str(resume_root), allow_patterns=allow_patterns, token=hf_tok)
+                    snap_dir = Path(snap) / subdir if subdir else Path(snap)
+                    model = PeftModel.from_pretrained(base, str(snap_dir), is_trainable=True)
+                    resumed_from_hf = True
+                    peft_cfg = getattr(model, "peft_config", None) or {}
+                    if "default" in peft_cfg and getattr(peft_cfg["default"], "r", None):
+                        lora_r = int(peft_cfg["default"].r)
+                    if (snap_dir / "eval_metrics.json").is_file():
+                        prev = json.loads((snap_dir / "eval_metrics.json").read_text(encoding="utf-8"))
+                        history = list(prev.get("history") or [])
+                        prev_best = prev.get("best_fleurs_wer_pct")
+                        if prev_best is not None:
+                            best_wer = float(prev_best)
+                            has_prev_best = True
+                        resumed_step = int(prev.get("step", 0))
+                    print(
+                        f"[asr-v3] Resumed LoRA adapter from {args.hf_repo}/{subdir or ''} "
+                        f"at step={resumed_step} best_wer={best_wer} history_len={len(history)}",
+                        flush=True,
+                    )
+            except Exception as e:
+                print(f"[asr-v3] Resume skipped/unavailable ({e}); starting fresh LoRA", flush=True)
+
+        if not resumed_from_hf:
+            lcfg = LoraConfig(r=lora_r, lora_alpha=lora_r * 2, target_modules=["q_proj", "k_proj", "v_proj", "out_proj", "fc1", "fc2"], lora_dropout=0.05, bias="none")
+            model = get_peft_model(base, lcfg)
 
     model.to(device)
     for p_ in model.parameters():
@@ -598,7 +753,7 @@ def main() -> int:
     model.enable_input_require_grads()
     # Whisper encoder starts at frozen conv1/conv2; force requires_grad into transformer blocks for gradient checkpointing
     try:
-        enc_conv2 = model.base_model.model.model.encoder.conv2
+        enc_conv2 = model.model.encoder.conv2 if args.full_finetune else model.base_model.model.model.encoder.conv2
         enc_conv2.register_forward_hook(lambda _m, _in, out: out.requires_grad_(True) if isinstance(out, torch.Tensor) else out)
     except Exception:
         pass
@@ -609,6 +764,7 @@ def main() -> int:
         payload = {
             "track": "asr",
             "base_model": args.base_model,
+            "training_mode": ("full_finetune" if args.full_finetune else "lora"),
             "lora_r": lora_r,
             "hf_subdir": subdir,
             "step": step,
@@ -668,29 +824,52 @@ def main() -> int:
     eos_id = int(processor.tokenizer.eos_token_id)
     pad_id = int(processor.tokenizer.pad_token_id if processor.tokenizer.pad_token_id is not None else eos_id)
 
-    train_tok_ids = [processor.tokenizer(it["text"], add_special_tokens=False).input_ids[:200] for it in train_items]
+    train_tok_ids = [processor.tokenizer(it["text"], add_special_tokens=False).input_ids[:440] for it in train_items]
 
-    lr = args.lr if args.lr > 0.0 else (1.5e-4 if resumed_step > 0 else 3e-4)
+    default_lr = (2.5e-5 if resumed_step > 0 else 5.0e-5) if args.full_finetune else (1.5e-4 if resumed_step > 0 else 3e-4)
+    lr = args.lr if args.lr > 0.0 else default_lr
     remaining_steps = max(1, args.max_steps - resumed_step)
     warmup_steps = min(60, max(10, remaining_steps // 10))
     trainable = [p_ for p_ in model.parameters() if p_.requires_grad]
-    optimizer = torch.optim.AdamW(trainable, lr=lr, weight_decay=0.01)
+    if args.full_finetune:
+        try:
+            import bitsandbytes as bnb
+            optimizer = bnb.optim.AdamW8bit(trainable, lr=lr, weight_decay=0.01)
+        except Exception:
+            optimizer = torch.optim.AdamW(trainable, lr=lr, weight_decay=0.01)
+    else:
+        optimizer = torch.optim.AdamW(trainable, lr=lr, weight_decay=0.01)
     sched = get_cosine_schedule_with_warmup(optimizer, num_warmup_steps=warmup_steps, num_training_steps=remaining_steps)
     scaler = torch.amp.GradScaler("cuda", enabled=(device == "cuda" and dtype == torch.float16))
     print(f"[asr-v3] Training schedule: lr={lr:.2e} remaining_steps={remaining_steps} warmup_steps={warmup_steps}", flush=True)
+
+    source_buckets: dict[str, list[int]] = {}
+    for idx_s, it_s in enumerate(train_items):
+        source_buckets.setdefault(str(it_s.get("source") or "subakko"), []).append(idx_s)
+    target_src_weights = {"subakko": 0.40, "ben10": 0.25, "common_voice": 0.15, "indictts": 0.10, "fleurs_train": 0.10}
+    active_sources = [s for s, b_idxs in source_buckets.items() if b_idxs]
+    active_src_weights = [target_src_weights.get(s, 0.05) for s in active_sources]
+    noise_prob = max(0.0, min(1.0, float(args.noise_prob)))
 
     def _prepare_step_batches(step_seed: int) -> list[tuple[Any, Any, Any]]:
         step_rng = random.Random(step_seed)
         micro_batches: list[tuple[Any, Any, Any]] = []
         for _ in range(grad_accum):
-            idxs = [step_rng.randrange(len(train_items)) for _ in range(bs)]
+            if args.source_balanced and active_sources:
+                chosen_srcs = step_rng.choices(active_sources, weights=active_src_weights, k=bs)
+                idxs = [source_buckets[s][step_rng.randrange(len(source_buckets[s]))] for s in chosen_srcs]
+            else:
+                idxs = [step_rng.randrange(len(train_items)) for _ in range(bs)]
             wavs = []
             tok_seqs = []
             for idx in idxs:
                 it = train_items[idx]
                 w = _load_pcm16(Path(it["path"]))
-                if step_rng.random() < 0.45:
+                r_aug = step_rng.random()
+                if r_aug < noise_prob:
                     w = _apply_telephony_noise(w, step_rng, snr_db=step_rng.uniform(3.0, 18.0))
+                elif r_aug < min(1.0, noise_prob + 0.15):
+                    w = _apply_mild_mic_aug(w, step_rng)
                 wavs.append(w)
                 seq = prefix_tokens + train_tok_ids[idx] + [eos_id]
                 tok_seqs.append(seq)

@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: https://huggingface.co https://*.huggingface.co https://*.hf.co; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://github.com;" />
+  <title>Shobdo v3 Bangla Studio | Offline Dictation, Live HF Telemetry &amp; Rx Explainer</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#top">
+        <span class="brand-bn" lang="bn">শব্দ</span>
+        <span class="brand-en">Shobdo v3 Bangla Studio</span>
+      </a>
+      <nav class="nav-links" aria-label="Studio sections">
+        <a class="nav-link" href="#dictation">Offline Dictation</a>
+        <a class="nav-link" href="#benchmarks">Live Benchmarks</a>
+        <a class="nav-link" href="#rx-explainer">Rx Voice Explainer</a>
+        <a class="nav-link" href="#porcha-cli">Porcha &amp; CLI</a>
+        <a class="nav-link" href="https://github.com/muhib-karim/shobdo" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="workspace-head">
+      <div class="hero-eyebrow-row">
+        <span class="sample-badge">Apache-2.0 Open Bangla AI</span>
+        <span class="sample-badge neutral">100% Static Browser Space</span>
+      </div>
+      <h1>Shobdo v3 Bangla Studio: Offline Dictation, Live Benchmarks &amp; Rx Explainer</h1>
+      <p>Zero-server static portal for Shobdo v3.0.0. Download quantized Bangla &amp; Banglish dictation models for phones and laptops (GGML/GGUF, CTranslate2 INT8, ONNX INT8), inspect live Hugging Face Hub metrics across all four v3 models, test 87-brand DGDA prescription grounding into spoken Bangla, and explore Porcha/Khatian land schemas.</p>
+      <div class="workspace-actions">
+        <a class="btn-primary" href="#dictation">Download Offline Dictation Models</a>
+        <button id="v3-refresh-hf-btn" class="btn-secondary" type="button">Refresh Live HF Data</button>
+        <span id="v3-hf-status" class="status-line" role="status" aria-live="polite">Checking Hugging Face Hub v3 endpoints...</span>
+      </div>
+    </div>
+
+    <section id="dictation" class="section-wrap" aria-labelledby="v3-dictation-heading">
+      <div class="sub-heading-row">
+        <h2 id="v3-dictation-heading" class="section-title">1. Offline Mobile &amp; Desktop Dictation Hub</h2>
+        <span id="v3-exports-badge" class="sample-badge">GGML / GGUF | CTranslate2 INT8 | ONNX INT8</span>
+      </div>
+      <p class="section-desc">Live-fetches <code>offline_exports.json</code> from both <code>muhib-karim/shobdo-v3-asr-mobile</code> (<code>whisper-small</code> 244M for Android/iOS) and <code>muhib-karim/shobdo-v3-asr</code> (<code>whisper-large-v3-turbo</code> for macOS/Linux/Windows) for 1-click offline dictation downloads.</p>
+
+      <div id="v3-exports-mount" class="frontier-split"></div>
+
+      <div class="guide-panel">
+        <div class="frontier-card-head">
+          <h3>Exact 3-Step Offline Setup Guides</h3>
+          <div class="segmented" role="group" aria-label="Dictation client setup guides">
+            <button type="button" data-guide-tab="futo" aria-pressed="true">Android: FUTO Voice Input</button>
+            <button type="button" data-guide-tab="whisperboard" aria-pressed="false">Android: WhisperBoard</button>
+            <button type="button" data-guide-tab="macwhisper" aria-pressed="false">iOS / MacWhisper</button>
+            <button type="button" data-guide-tab="cli" aria-pressed="false">shobdo v3 dictate</button>
+          </div>
+        </div>
+        <div id="v3-guide-status" class="card-meta-sub"></div>
+        <div id="v3-guide-steps" class="guide-steps-grid"></div>
+        <div class="code-block-wrap">
+          <div class="code-head">
+            <span id="v3-guide-cmd-label">Quick Command / HF Direct URL</span>
+            <button id="v3-copy-guide-cmd-btn" class="copy-btn" type="button">Copy</button>
+          </div>
+          <pre><code id="v3-guide-cmd"></code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="benchmarks" class="section-wrap" aria-labelledby="v3-telemetry-heading">
+      <div class="sub-heading-row">
+        <h2 id="v3-telemetry-heading" class="section-title">2. Live HF Benchmarks Board</h2>
+        <span class="sample-badge">muhib-karim/shobdo-v3-{asr,asr-mobile,doc,tts}</span>
+      </div>
+      <p class="section-desc">Fetches live <code>eval_metrics.json</code> directly from all four Hugging Face Hub model repositories, comparing Step/Epoch 0 baselines against the best and latest checkpoints across all held-out Bangla, Banglish, dialect, noisy telephony, Rx, Porcha, HTRd, and 24 kHz TTS splits.</p>
+      <div id="v3-hf-cards" class="ar-summary-grid"></div>
+      <div id="v3-hf-table-mount"></div>
+      <div id="v3-hf-details-mount"></div>
+    </section>
+
+    <section id="rx-explainer" class="section-wrap" aria-labelledby="v3-rx-heading">
+      <div class="sub-heading-row">
+        <h2 id="v3-rx-heading" class="section-title">3. Bangla Prescription -&gt; Plain Bangla Voice Explainer</h2>
+        <span class="sample-badge">87 DGDA / MedEx Entries</span>
+      </div>
+      <p class="section-desc">Test any Bangladeshi medicine brand and dosage code (for example <code>Napa 1+0+1</code> or <code>Sergel 1+0+0</code>) against the 87-brand DGDA/MedEx catalog, generate patient-friendly spoken Bangla, and play browser SpeechSynthesis or live 24 kHz <code>Shobdo-TTS-v3</code> evaluation WAVs.</p>
+
+      <div class="frontier-split">
+        <div class="frontier-card">
+          <div class="frontier-card-head">
+            <h3>Prescription Medicine Builder</h3>
+            <span id="v3-rx-count-badge" class="sample-badge">2 medicine(s)</span>
+          </div>
+          <div class="control-group" role="group" aria-label="Quick DGDA medicine picks">
+            <span class="field-label">Quick Picks:</span>
+            <button class="link-action" type="button" data-rx-quick="Napa" data-rx-dose="1+0+1" data-rx-timing="খাওয়ার পর" data-rx-days="৫ দিন">Napa</button>
+            <button class="link-action" type="button" data-rx-quick="Sergel" data-rx-dose="1+0+0" data-rx-timing="খাওয়ার আগে" data-rx-days="১৪ দিন">Sergel</button>
+            <button class="link-action" type="button" data-rx-quick="Seclo" data-rx-dose="1+0+0" data-rx-timing="খালি পেটে" data-rx-days="১৪ দিন">Seclo</button>
+            <button class="link-action" type="button" data-rx-quick="Maxpro" data-rx-dose="1+0+1" data-rx-timing="খাওয়ার আগে" data-rx-days="১০ দিন">Maxpro</button>
+            <button class="link-action" type="button" data-rx-quick="Monas" data-rx-dose="0+0+1" data-rx-timing="রাতে ঘুমানোর আগে" data-rx-days="১৪ দিন">Monas</button>
+            <button class="link-action" type="button" data-rx-quick="Fexo" data-rx-dose="0+0+1" data-rx-timing="খাওয়ার পর" data-rx-days="৭ দিন">Fexo</button>
+            <button class="link-action" type="button" data-rx-quick="Azith" data-rx-dose="1+0+0" data-rx-timing="খাওয়ার পর" data-rx-days="৫ দিন">Azith</button>
+          </div>
+
+          <div class="controls-row">
+            <div class="field-stack">
+              <label class="field-label" for="v3-med-brand">Brand (87 DGDA Autocomplete)</label>
+              <input id="v3-med-brand" class="select-control" type="text" list="v3-dgda-brands" value="Napa" aria-label="Medicine brand name" />
+              <datalist id="v3-dgda-brands"></datalist>
+            </div>
+            <div class="field-stack">
+              <label class="field-label" for="v3-med-dosage">Dosage</label>
+              <select id="v3-med-dosage" class="select-control" aria-label="Medicine dosage schedule">
+                <option value="1+0+1" selected>1+0+1 (Morning + Night)</option>
+                <option value="1+0+0">1+0+0 (Morning)</option>
+                <option value="0+0+1">0+0+1 (Night)</option>
+                <option value="1+1+1">1+1+1 (3x Daily)</option>
+                <option value="0+1+0">0+1+0 (Noon)</option>
+                <option value="১+০+১">১+০+১ (Bangla)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="controls-row">
+            <div class="field-stack">
+              <label class="field-label" for="v3-med-timing">Timing</label>
+              <select id="v3-med-timing" class="select-control" aria-label="Meal timing">
+                <option value="খাওয়ার পর" selected>খাওয়ার পর (After meal)</option>
+                <option value="খাওয়ার আগে">খাওয়ার আগে (Before meal)</option>
+                <option value="খালি পেটে">খালি পেটে (Empty stomach)</option>
+                <option value="রাতে ঘুমানোর আগে">রাতে ঘুমানোর আগে (Bedtime)</option>
+              </select>
+            </div>
+            <div class="field-stack">
+              <label class="field-label" for="v3-med-duration">Duration</label>
+              <select id="v3-med-duration" class="select-control" aria-label="Course duration">
+                <option value="৫ দিন" selected>৫ দিন</option>
+                <option value="৭ দিন">৭ দিন</option>
+                <option value="১০ দিন">১০ দিন</option>
+                <option value="১৪ দিন">১৪ দিন</option>
+                <option value="১ মাস">১ মাস</option>
+                <option value="চলবে">চলবে (Continue)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="action-bar">
+            <button id="v3-rx-explain-one-btn" class="btn-primary" type="button">Explain This Medicine</button>
+            <button id="v3-rx-add-btn" class="btn-secondary" type="button">Add to Prescription</button>
+            <button id="v3-rx-sample-btn" class="link-action" type="button">Load Sample Rx</button>
+            <button id="v3-rx-clear-btn" class="link-action" type="button">Clear</button>
+          </div>
+          <div id="v3-rx-table-mount"></div>
+        </div>
+
+        <div class="frontier-card accent-top">
+          <div class="frontier-card-head">
+            <h3>Plain Spoken Bangla &amp; 24 kHz TTS Showcase</h3>
+            <span class="sample-badge accent">Shobdo-TTS-v3 + SpeechSynthesis</span>
+          </div>
+          <div class="sense-output-area">
+            <div class="field-label">Patient-Friendly Bangla Explanation</div>
+            <div id="v3-rx-spoken" class="sense-result-main bn" lang="bn" aria-live="polite"></div>
+            <div id="v3-rx-audio-status" class="sense-meta-row">Ready to speak or play 24 kHz HF TTS sample_04.wav.</div>
+          </div>
+
+          <div class="controls-row">
+            <div class="field-stack">
+              <label class="field-label" for="v3-tts-epoch">HF TTS Epoch</label>
+              <select id="v3-tts-epoch" class="select-control" aria-label="HF TTS evaluation epoch">
+                <option value="auto" selected>Auto (Best / Latest Live Epoch)</option>
+                <option value="epoch_4">epoch_4</option>
+                <option value="epoch_3">epoch_3</option>
+                <option value="epoch_2">epoch_2</option>
+                <option value="epoch_1">epoch_1</option>
+                <option value="epoch_0_baseline">epoch_0_baseline</option>
+              </select>
+            </div>
+            <div class="field-stack">
+              <label class="field-label" for="v3-tts-sample">24 kHz Showcase Sample</label>
+              <select id="v3-tts-sample" class="select-control" aria-label="24 kHz TTS showcase sample">
+                <option value="sample_00.wav">sample_00 (BD Bangla Intro)</option>
+                <option value="sample_01.wav">sample_01 (Dhaka Weather)</option>
+                <option value="sample_02.wav">sample_02 (Fintech Safety)</option>
+                <option value="sample_03.wav">sample_03 (Currency &amp; Date)</option>
+                <option value="sample_04.wav" selected>sample_04 (Prescription Readout)</option>
+                <option value="sample_05.wav">sample_05 (Regional Dialects)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="action-bar">
+            <button id="v3-speak-browser-btn" class="btn-primary" type="button">Speak Bangla (Browser)</button>
+            <button id="v3-play-hf-tts-btn" class="btn-secondary" type="button">Play 24 kHz HF TTS Sample (sample_04.wav)</button>
+          </div>
+          <div class="audio-controls">
+            <audio id="v3-tts-audio" controls></audio>
+          </div>
+          <div id="v3-tts-showcase-meta" class="sense-meta-row bn" lang="bn"></div>
+
+          <div class="code-block-wrap">
+            <div class="code-head">
+              <span>DGDA-Grounded JSON Payload</span>
+              <button id="v3-copy-rx-json-btn" class="copy-btn" type="button">Copy JSON</button>
+            </div>
+            <pre><code id="v3-rx-json">{}</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="porcha-cli" class="section-wrap" aria-labelledby="v3-porcha-heading">
+      <div class="sub-heading-row">
+        <h2 id="v3-porcha-heading" class="section-title">4. Porcha / Khatian Table &amp; CLI Quickstart</h2>
+        <span class="sample-badge">shobdo v3 + Porcha Schema</span>
+      </div>
+
+      <div class="frontier-split">
+        <div class="frontier-card">
+          <div class="frontier-card-head">
+            <h3>Porcha / Khatian Land Table Schema</h3>
+            <div class="segmented" role="group" aria-label="Porcha district presets">
+              <button type="button" data-porcha-preset="0" aria-pressed="true">Savar, Dhaka</button>
+              <button type="button" data-porcha-preset="1" aria-pressed="false">Beanibazar, Sylhet</button>
+              <button type="button" data-porcha-preset="2" aria-pressed="false">Daudkandi, Cumilla</button>
+            </div>
+          </div>
+          <div id="v3-porcha-meta" class="status-line bn" lang="bn"></div>
+          <div id="v3-porcha-table-mount"></div>
+          <div class="code-block-wrap">
+            <div class="code-head">
+              <span>Extracted CSV Output</span>
+              <button id="v3-copy-csv-btn" class="copy-btn" type="button">Copy CSV</button>
+            </div>
+            <pre><code id="v3-porcha-csv"></code></pre>
+          </div>
+        </div>
+
+        <div class="frontier-card">
+          <div class="frontier-card-head">
+            <h3>CLI Quickstart &amp; HTTP Bridge</h3>
+            <span class="sample-badge neutral">shobdo v3</span>
+          </div>
+          <p class="panel-lead">Run local dictation, transcribe Banglish recordings, read prescriptions aloud, or query the local HTTP server offline:</p>
+          <div class="code-block-wrap">
+            <div class="code-head">
+              <span>CLI (shobdo v3)</span>
+              <button class="copy-btn" type="button" data-copy-target="v3-cli-code">Copy</button>
+            </div>
+            <pre><code id="v3-cli-code">shobdo v3 dictate call_banglish.wav --model mobile --backend faster-whisper --json
+shobdo v3 dictate call_banglish.wav --model flagship --backend auto --json
+shobdo v3 transcribe call_banglish.wav --hf-repo muhib-karim/shobdo-v3-asr --json
+shobdo v3 read-prescription rx_photo.jpg --ref-audio family_3s.wav --out-wav explain.wav --json
+shobdo v3 read-doc khatian_scan.jpg --mode porcha --json
+shobdo v3 ground-med "Sergel 20mg" --json</code></pre>
+          </div>
+          <div class="code-block-wrap">
+            <div class="code-head">
+              <span>HTTP API Bridge (/v3/prescription/explain)</span>
+              <button class="copy-btn" type="button" data-copy-target="v3-api-code">Copy</button>
+            </div>
+            <pre><code id="v3-api-code">curl -X POST http://127.0.0.1:8080/v3/prescription/explain \
+  -H "Content-Type: application/json" \
+  -d '{"medicines":[{"brand":"Napa","strength":"500mg","dosage":"1+0+1","timing":"খাওয়ার পর","duration":"৫ দিন"}]}'</code></pre>
+          </div>
+          <div class="action-bar">
+            <a class="btn-secondary" href="https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile" target="_blank" rel="noopener">ASR-Mobile HF</a>
+            <a class="btn-secondary" href="https://huggingface.co/muhib-karim/shobdo-v3-asr" target="_blank" rel="noopener">ASR-Flagship HF</a>
+            <a class="btn-secondary" href="https://huggingface.co/muhib-karim/shobdo-v3-doc" target="_blank" rel="noopener">Doc-v3 HF</a>
+            <a class="btn-secondary" href="https://huggingface.co/muhib-karim/shobdo-v3-tts" target="_blank" rel="noopener">TTS-v3 HF</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>Shobdo v3 Bangla Studio | Apache-2.0 Static HF Space</span>
+      <div class="footer-links">
+        <a href="https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio" target="_blank" rel="noopener">HF Space</a>
+        <a href="https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile" target="_blank" rel="noopener">shobdo-v3-asr-mobile</a>
+        <a href="https://huggingface.co/muhib-karim/shobdo-v3-asr" target="_blank" rel="noopener">shobdo-v3-asr</a>
+        <a href="https://huggingface.co/muhib-karim/shobdo-v3-doc" target="_blank" rel="noopener">shobdo-v3-doc</a>
+        <a href="https://huggingface.co/muhib-karim/shobdo-v3-tts" target="_blank" rel="noopener">shobdo-v3-tts</a>
+        <a href="https://github.com/muhib-karim/shobdo" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

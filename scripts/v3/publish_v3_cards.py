@@ -18,13 +18,24 @@ DEFAULT_RESULTS_DIR = REPO_ROOT / "results" / "v3"
 DEFAULT_CARDS_DIR = Path("/tmp/shobdo_v3_cards")
 DEFAULT_ROADMAP_PATH = REPO_ROOT / "docs" / "SHOBDO_V3_ROADMAP.md"
 
-HF_REPOS: dict[str, str] = {
-    "asr": "muhib-karim/shobdo-v3-asr",
-    "doc": "muhib-karim/shobdo-v3-doc",
-    "tts": "muhib-karim/shobdo-v3-tts",
-}
+try:
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    from shobdo_v3.runtime import HF_REPOS as _RUNTIME_HF_REPOS, V3_VERSION as _RUNTIME_V3_VERSION
+
+    HF_REPOS: dict[str, str] = dict(_RUNTIME_HF_REPOS)
+    V3_VERSION = _RUNTIME_V3_VERSION
+except Exception:
+    HF_REPOS = {
+        "asr": "muhib-karim/shobdo-v3-asr",
+        "asr_mobile": "muhib-karim/shobdo-v3-asr-mobile",
+        "doc": "muhib-karim/shobdo-v3-doc",
+        "tts": "muhib-karim/shobdo-v3-tts",
+    }
+    V3_VERSION = "3.0.0-alpha.1"
+
 HF_SPACE_URL = "https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio"
-V3_VERSION = "3.0.0-alpha.1"
+OFFLINE_DICTATION_DOC_URL = "https://github.com/muhib-karim/shobdo/blob/main/docs/OFFLINE_MOBILE_DICTATION.md"
 
 _ASR_CORE_SPLITS: tuple[tuple[str, str], ...] = (
     ("fleurs_bn_test", "FLEURS `bn_in` Test (Zero-Shot)"),
@@ -164,9 +175,20 @@ def _fetch_from_hf(results_dir: Path, *, refresh: bool = False) -> None:
 
     targets: list[tuple[str, str, Path]] = [
         (HF_REPOS["asr"], "eval_metrics.json", results_dir / "asr" / "eval_metrics.json"),
+        (HF_REPOS["asr"], "offline_exports.json", results_dir / "asr" / "offline_exports.json"),
+        (HF_REPOS["asr_mobile"], "eval_metrics.json", results_dir / "asr_mobile" / "eval_metrics.json"),
+        (HF_REPOS["asr_mobile"], "offline_exports.json", results_dir / "asr_mobile" / "offline_exports.json"),
         (HF_REPOS["doc"], "eval_metrics.json", results_dir / "doc" / "eval_metrics.json"),
         (HF_REPOS["tts"], "eval_metrics.json", results_dir / "tts" / "eval_metrics.json"),
         (HF_REPOS["asr"], "baselines_v3.json", results_dir / "baselines" / "eval_metrics.json"),
+        (HF_REPOS["asr"], "challengers/asr_r64/eval_metrics.json", results_dir / "asr_r64" / "eval_metrics.json"),
+        (HF_REPOS["asr"], "challengers/asr_v4_r64/eval_metrics.json", results_dir / "asr_v4_r64" / "eval_metrics.json"),
+        (HF_REPOS["doc"], "challengers/doc_hires/eval_metrics.json", results_dir / "doc_hires" / "eval_metrics.json"),
+        (HF_REPOS["tts"], "challengers/tts_lowlr/eval_metrics.json", results_dir / "tts_lowlr" / "eval_metrics.json"),
+        (HF_REPOS["tts"], "challengers/tts_17b/eval_metrics.json", results_dir / "tts_17b" / "eval_metrics.json"),
+        (HF_REPOS["tts"], "challengers/tts_6k/eval_metrics.json", results_dir / "tts_6k" / "eval_metrics.json"),
+        (HF_REPOS["tts"], "challengers/tts_v4_polish/eval_metrics.json", results_dir / "tts_v4_polish" / "eval_metrics.json"),
+        (HF_REPOS["tts"], "challengers/tts_v4_scale/eval_metrics.json", results_dir / "tts_v4_scale" / "eval_metrics.json"),
     ]
     for repo_id, remote_name, local_path in targets:
         if local_path.is_file() and not refresh:
@@ -205,18 +227,56 @@ def _parse_int(val: Any, default: int = -1) -> int:
         return default
 
 
-def _parse_epoch(val: Any, default: int = -1) -> int:
-    parsed = _parse_int(val, default=default)
-    if parsed != default:
-        return parsed
+def _parse_epoch(val: Any, default: float = -1.0) -> float:
+    if isinstance(val, bool):
+        return float(default)
+    if isinstance(val, (int, float)):
+        f = float(val)
+        return f if math.isfinite(f) else float(default)
     if isinstance(val, str):
-        m = re.search(r"-?\d+", val)
+        s = val.strip()
+        m_mid = re.fullmatch(r"e(\d+)_s(\d+)", s, flags=re.IGNORECASE)
+        if m_mid:
+            e_num = int(m_mid.group(1))
+            s_num = int(m_mid.group(2))
+            if e_num >= 1:
+                return float(e_num - 1) + min(0.999, max(0.001, s_num / 100000.0))
+            return 0.001
+        m = re.search(r"-?\d+(?:\.\d+)?", s)
         if m:
             try:
-                return int(m.group(0))
+                f = float(m.group(0))
+                return f if math.isfinite(f) else float(default)
             except ValueError:
-                return default
-    return default
+                return float(default)
+    return float(default)
+
+
+def _tts_sample_tag(ent: dict[str, Any] | None) -> str:
+    """Resolve the Hugging Face `samples/{tag}/` directory name for a TTS checkpoint entry."""
+    if not isinstance(ent, dict) or not ent:
+        return ""
+    explicit = str(ent.get("sample_tag") or "").strip().strip("/")
+    if explicit:
+        return explicit
+    ep_raw = ent.get("epoch")
+    if isinstance(ep_raw, str):
+        s = ep_raw.strip().strip("/")
+        if re.fullmatch(r"e\d+_s\d+", s, flags=re.IGNORECASE):
+            return s
+        if s.startswith("epoch_"):
+            return s
+    ep_num = _parse_epoch(ep_raw, -1.0)
+    if ep_num == 0.0:
+        return "epoch_0_baseline"
+    if ep_num > 0.0:
+        if abs(ep_num - round(ep_num)) < 1e-6:
+            return f"epoch_{int(round(ep_num))}"
+        opt_steps = _parse_int(ent.get("opt_steps"), -1)
+        if opt_steps > 0:
+            return f"e{int(math.floor(ep_num)) + 1}_s{opt_steps}"
+        return f"epoch_{ep_raw}"
+    return ""
 
 
 def _doc_composite_score(metrics: dict[str, Any]) -> float:
@@ -249,8 +309,16 @@ def _merge_baseline_metrics(ext_metrics: Any, step0_entry: dict[str, Any] | None
     return merged
 
 
-def _extract_asr_summary(asr_data: dict[str, Any] | None, baselines_data: dict[str, Any] | None) -> dict[str, Any]:
-    base_model = str((asr_data or {}).get("base_model") or "openai/whisper-large-v3-turbo")
+def _extract_asr_summary(
+    asr_data: dict[str, Any] | None,
+    baselines_data: dict[str, Any] | None,
+    *,
+    default_base_model: str = "openai/whisper-large-v3-turbo",
+    track: str | None = None,
+) -> dict[str, Any]:
+    base_model = str((asr_data or {}).get("base_model") or default_base_model)
+    resolved_track = str((asr_data or {}).get("track") or track or ("asr_mobile" if "whisper-small" in base_model.lower() else "asr"))
+    training_mode = str((asr_data or {}).get("training_mode") or ("full_finetune" if resolved_track == "asr_mobile" else "lora"))
     history = [h for h in ((asr_data or {}).get("history") or []) if isinstance(h, dict)]
     step0_entry = next((h for h in history if _parse_int(h.get("step"), -1) == 0), None)
     trained_entries = [h for h in history if _parse_int(h.get("step"), 0) > 0]
@@ -284,6 +352,8 @@ def _extract_asr_summary(asr_data: dict[str, Any] | None, baselines_data: dict[s
 
     return {
         "has_data": bool(asr_data),
+        "track": resolved_track,
+        "training_mode": training_mode,
         "base_model": base_model,
         "lora_r": (asr_data or {}).get("lora_r"),
         "hf_subdir": str((asr_data or {}).get("hf_subdir") or "").strip("/"),
@@ -403,9 +473,7 @@ def _resolve_tts_sample_rows(tts: dict[str, Any], hf_samples: list[str]) -> list
     ep0_m = ep0_ent.get("metrics") or {}
     best_m = best_ent.get("metrics") or {}
 
-    best_ep_raw = best_ent.get("epoch")
-    best_ep_num = _parse_epoch(best_ep_raw, -1)
-    best_tag = f"epoch_{best_ep_num}" if best_ep_num > 0 else ""
+    best_tag = _tts_sample_tag(best_ent)
 
     pairs = best_m.get("pairs") or ep0_m.get("pairs") or []
     n_from_metrics = max(
@@ -449,8 +517,190 @@ def _resolve_tts_sample_rows(tts: dict[str, Any], hf_samples: list[str]) -> list
     return rows
 
 
-def render_asr_card(asr: dict[str, Any], challengers: dict[str, Any] | None = None) -> str:
+def _infer_export_format(fmt_raw: str, rel_path: str) -> str:
+    fmt_l = fmt_raw.strip().lower()
+    rel_l = rel_path.strip().lower()
+    probe = f"{fmt_l} {rel_l}"
+    if any(tok in probe for tok in ("ct2", "ctranslate2", "faster-whisper", "faster_whisper")):
+        return "faster-whisper (CTranslate2 INT8)"
+    if "onnx" in probe:
+        return "ONNX Runtime"
+    if fmt_l == "ggml" or rel_l.endswith(".bin"):
+        return "whisper.cpp GGML"
+    if fmt_l == "gguf" or rel_l.endswith(".gguf") or "gguf" in probe:
+        return "whisper.cpp GGUF"
+    if "merged" in probe or "safetensors" in probe:
+        return "Merged HF Safetensors"
+    return fmt_raw.strip() or "Offline Export"
+
+
+def _infer_export_quant(item: dict[str, Any], name: str, rel_path: str) -> str:
+    explicit = str(item.get("quant") or item.get("quantization") or item.get("dtype") or item.get("precision") or "").strip()
+    if explicit:
+        return explicit
+    probe = f"{name} {rel_path}".lower()
+    for q in ("q4_k_m", "q4_k", "q5_0", "q5_1", "q8_0", "int8", "fp16", "float16", "fp32", "float32"):
+        if q in probe:
+            return q
+    return "standard"
+
+
+def _extract_offline_export_rows(offline_exports: dict[str, Any] | None, repo_id: str) -> list[dict[str, str]]:
+    if not isinstance(offline_exports, dict):
+        return []
+    target_repo = str(offline_exports.get("hf_repo") or repo_id).strip() or repo_id
+    raw_items: list[dict[str, Any]] = []
+    for container_key in ("artifacts", "exports", "files"):
+        val = offline_exports.get(container_key)
+        if isinstance(val, list):
+            raw_items.extend(x for x in val if isinstance(x, dict))
+        elif isinstance(val, dict):
+            for k, v in val.items():
+                if isinstance(v, dict):
+                    raw_items.append({"_key": str(k), **v})
+                elif isinstance(v, str):
+                    raw_items.append({"_key": str(k), "path": v})
+    if not raw_items:
+        for group_key in ("gguf", "ggml", "ctranslate2", "ct2", "onnx", "merged"):
+            val = offline_exports.get(group_key)
+            if isinstance(val, dict):
+                raw_items.append({"_key": group_key, **val})
+            elif isinstance(val, list):
+                raw_items.extend({"_key": group_key, **x} for x in val if isinstance(x, dict))
+
+    rows: list[dict[str, str]] = []
+    for item in raw_items:
+        if str(item.get("status") or "").strip().lower() in ("failed", "error", "skipped"):
+            continue
+        rel_path = str(
+            item.get("path_in_repo")
+            or item.get("rel_path")
+            or item.get("hf_path")
+            or item.get("path")
+            or item.get("filename")
+            or item.get("file")
+            or ""
+        ).strip().lstrip("./")
+        url = str(item.get("url") or item.get("download_url") or item.get("hf_url") or "").strip()
+        if not rel_path and not url:
+            continue
+        is_dir = bool(item.get("is_dir")) or (bool(rel_path) and "." not in Path(rel_path).name)
+        if not url and rel_path:
+            action = "tree" if is_dir else "resolve"
+            url = f"https://huggingface.co/{target_repo}/{action}/main/{rel_path}"
+        name = str(item.get("name") or item.get("filename") or (Path(rel_path).name if rel_path else "") or item.get("_key") or "artifact").strip()
+        fmt = _infer_export_format(
+            str(item.get("format") or item.get("kind") or item.get("backend") or item.get("type") or item.get("_key") or ""),
+            rel_path or name,
+        )
+        quant = _infer_export_quant(item, name, rel_path)
+        size_mb = _finite_float(item.get("mb"))
+        if size_mb is None:
+            size_mb = _finite_float(item.get("size_mb"))
+        if size_mb is None:
+            size_bytes = _finite_float(item.get("bytes"))
+            if size_bytes is None:
+                size_bytes = _finite_float(item.get("size_bytes"))
+            if size_bytes is not None:
+                size_mb = size_bytes / (1024.0 * 1024.0)
+        size_str = f"{size_mb:.1f} MB" if size_mb is not None else (str(item.get("size") or "").strip() or "pending")
+        sha_short = str(item.get("sha256") or "").strip()[:12]
+        if sha_short:
+            size_str = f"{size_str} (`{sha_short}`)"
+        runtime_target = str(item.get("target") or item.get("platform") or item.get("runtime") or item.get("notes") or "").strip()
+        if not runtime_target:
+            if "GGUF" in fmt or "GGML" in fmt:
+                runtime_target = "iOS / Android / MacWhisper / whisper.cpp"
+            elif "CTranslate2" in fmt:
+                runtime_target = "Desktop CPU / GPU (`faster-whisper`)"
+            elif "ONNX" in fmt:
+                runtime_target = "Cross-platform ONNX Runtime / mobile"
+            else:
+                runtime_target = "Hugging Face Transformers / PyTorch"
+        rows.append({
+            "name": _strip_em_dashes(name),
+            "format": _strip_em_dashes(fmt),
+            "quant": _strip_em_dashes(quant),
+            "size": _strip_em_dashes(size_str),
+            "url": url,
+            "target": _strip_em_dashes(runtime_target),
+            "action_label": "Browse Files" if is_dir else "Download",
+        })
+    return rows
+
+
+def _render_offline_downloads_section(
+    repo_id: str,
+    offline_exports: dict[str, Any] | None,
+    *,
+    heading_level: str = "##",
+) -> str:
+    rows = _extract_offline_export_rows(offline_exports, repo_id)
+    lines = [
+        f"{heading_level} One-Click Offline Mobile & Desktop Downloads (GGUF/GGML, faster-whisper CTranslate2 INT8, ONNX)",
+        "",
+        f"> **100% Offline Dictation Setup Guide (iOS, Android, macOS, Linux, Windows):** Read [docs/OFFLINE_MOBILE_DICTATION.md]({OFFLINE_DICTATION_DOC_URL}) or browse [`{repo_id}` files](https://huggingface.co/{repo_id}/tree/main).",
+        "",
+    ]
+    if rows:
+        lines.extend([
+            "| Artifact | Format / Runtime | Quantization | Size | One-Click Download | Target Devices |",
+            "| :--- | :--- | :---: | :---: | :---: | :--- |",
+        ])
+        for r in rows:
+            lines.append(
+                f"| `{r['name']}` | {r['format']} | `{r['quant']}` | {r['size']} | [{r['action_label']}]({r['url']}) | {r['target']} |"
+            )
+    else:
+        lines.extend([
+            "Offline quantized artifacts (`offline_exports.json`) are exported by `scripts/v3/export_asr_mobile.py` once checkpoint training converges; follow [docs/OFFLINE_MOBILE_DICTATION.md]({doc_url}) for ready-to-run commands:".format(doc_url=OFFLINE_DICTATION_DOC_URL),
+            "",
+            "| Export Target | Format / Runtime | Quantizations | Hub Download Location | Setup Guide |",
+            "| :--- | :--- | :---: | :---: | :--- |",
+            f"| `whisper.cpp` / WhisperKit / MacWhisper | GGUF / GGML | `q4_k`, `q5_0`, `q8_0` | [Browse `{repo_id}`](https://huggingface.co/{repo_id}/tree/main) (pending export) | [docs/OFFLINE_MOBILE_DICTATION.md]({OFFLINE_DICTATION_DOC_URL}) |",
+            f"| `faster-whisper` Desktop / Server | CTranslate2 | `int8` | [Browse `{repo_id}`](https://huggingface.co/{repo_id}/tree/main) (pending export) | [docs/OFFLINE_MOBILE_DICTATION.md]({OFFLINE_DICTATION_DOC_URL}) |",
+            f"| Cross-Platform Edge | ONNX (`encoder` / `decoder`) | `int8` / `fp32` | [Browse `{repo_id}`](https://huggingface.co/{repo_id}/tree/main) (pending export) | [docs/OFFLINE_MOBILE_DICTATION.md]({OFFLINE_DICTATION_DOC_URL}) |",
+        ])
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _build_asr_benchmark_rows(asr: dict[str, Any], *, include_n: bool) -> list[str]:
+    base_m = asr["baseline_metrics"]
+    lat_m = (asr["latest_entry"] or {}).get("metrics") or {}
+    best_m = (asr["best_entry"] or {}).get("metrics") or {}
+    rows: list[str] = []
+    for key, label in _asr_active_splits((base_m, lat_m, best_m)):
+        bm = base_m.get(key) or {}
+        lm = lat_m.get(key) or {}
+        km = best_m.get(key) or {}
+        base_str = _fmt_pair(bm.get("wer_pct"), bm.get("cer_pct"))
+        lat_str = _fmt_pair(lm.get("wer_pct"), lm.get("cer_pct"))
+        best_str = _fmt_pair(km.get("wer_pct"), km.get("cer_pct"))
+        delta_str = _fmt_delta_pair(bm.get("wer_pct"), bm.get("cer_pct"), km.get("wer_pct"), km.get("cer_pct"))
+        if include_n:
+            n_val = km.get("n") or lm.get("n") or bm.get("n")
+            n_str = str(n_val) if n_val is not None else "pending"
+            rows.append(f"| {label} | {n_str} | {base_str} | {lat_str} | {best_str} | {delta_str} |")
+        else:
+            rows.append(f"| `{key}` | {base_str} | {lat_str} | {best_str} | {delta_str} |")
+    return rows
+
+
+def render_asr_card(
+    asr: dict[str, Any],
+    challengers: dict[str, Any] | None = None,
+    *,
+    track: str | None = None,
+    offline_exports: dict[str, Any] | None = None,
+) -> str:
     base_model = asr["base_model"]
+    resolved_track = str(track or asr.get("track") or ("asr_mobile" if "whisper-small" in base_model.lower() else "asr"))
+    repo_id = HF_REPOS.get(resolved_track, HF_REPOS["asr"])
+    training_mode = str(asr.get("training_mode") or ("full_finetune" if resolved_track == "asr_mobile" else "lora"))
+    is_mobile = resolved_track == "asr_mobile"
+    is_full_ft = training_mode == "full_finetune"
+
     base_m = asr["baseline_metrics"]
     lat_ent = asr["latest_entry"] or {}
     best_ent = asr["best_entry"] or {}
@@ -459,18 +709,7 @@ def render_asr_card(asr: dict[str, Any], challengers: dict[str, Any] | None = No
     lat_step = lat_ent.get("step", "pending")
     best_step = best_ent.get("step", "pending")
 
-    rows: list[str] = []
-    for key, label in _asr_active_splits((base_m, lat_m, best_m)):
-        bm = base_m.get(key) or {}
-        lm = lat_m.get(key) or {}
-        km = best_m.get(key) or {}
-        n_val = km.get("n") or lm.get("n") or bm.get("n")
-        n_str = str(n_val) if n_val is not None else "pending"
-        base_str = _fmt_pair(bm.get("wer_pct"), bm.get("cer_pct"))
-        lat_str = _fmt_pair(lm.get("wer_pct"), lm.get("cer_pct"))
-        best_str = _fmt_pair(km.get("wer_pct"), km.get("cer_pct"))
-        delta_str = _fmt_delta_pair(bm.get("wer_pct"), bm.get("cer_pct"), km.get("wer_pct"), km.get("cer_pct"))
-        rows.append(f"| {label} | {n_str} | {base_str} | {lat_str} | {best_str} | {delta_str} |")
+    rows = _build_asr_benchmark_rows(asr, include_n=True)
 
     hist_rows: list[str] = []
     active_splits = _asr_active_splits((base_m, lat_m, best_m, *(h.get("metrics") or {} for h in asr.get("history") or [])))
@@ -511,39 +750,106 @@ def render_asr_card(asr: dict[str, Any], challengers: dict[str, Any] | None = No
             f"{_fmt_num(sb.get('rtf'), '', digits=4)} / {_fmt_num(sb.get('avg_latency_ms'), ' ms', digits=1)} |"
         )
     if not ext_rows:
+        if is_mobile:
+            ext_rows.append("| `openai/whisper-small` | pending | pending | pending | pending |")
         ext_rows.append("| `openai/whisper-medium` | pending | pending | pending | pending |")
         ext_rows.append("| `openai/whisper-large-v3-turbo` | pending | pending | pending | pending |")
 
-    challenger_block = ""
-    asr_r64 = (challengers or {}).get("asr_r64")
-    if isinstance(asr_r64, dict) and asr_r64.get("has_data"):
-        c_bm = asr_r64["baseline_metrics"]
-        c_best = asr_r64["best_entry"] or {}
-        c_km = c_best.get("metrics") or {}
-        c_step = c_best.get("step", "pending")
-        c_rows: list[str] = []
-        for key, label in _asr_active_splits((c_bm, c_km)):
-            cb = c_bm.get(key) or {}
-            ck = c_km.get(key) or {}
-            c_rows.append(
-                f"| {label} | {_fmt_pair(cb.get('wer_pct'), cb.get('cer_pct'))} | "
-                f"{_fmt_pair(ck.get('wer_pct'), ck.get('cer_pct'))} | "
-                f"{_fmt_delta_pair(cb.get('wer_pct'), cb.get('cer_pct'), ck.get('wer_pct'), ck.get('cer_pct'))} |"
-            )
-        challenger_block = f"""### Challenger Run (`challengers/asr_r64`, LoRA `r=64`, step `{c_step}`)
+    challenger_blocks: list[str] = []
+    if not is_mobile:
+        for ch_key, default_desc in (("asr_r64", "LoRA `r=64`"), ("asr_v4_r64", "Wave-4 LoRA `r=64`")):
+            c_sum = (challengers or {}).get(ch_key)
+            if not isinstance(c_sum, dict) or not c_sum.get("has_data"):
+                continue
+            c_subdir = str(c_sum.get("hf_subdir") or f"challengers/{ch_key}").strip("/")
+            c_lora = c_sum.get("lora_r")
+            c_desc = f"LoRA `r={c_lora}`" if c_lora else default_desc
+            c_bm = c_sum["baseline_metrics"]
+            c_best = c_sum["best_entry"] or {}
+            c_km = c_best.get("metrics") or {}
+            c_step = c_best.get("step", "pending")
+            c_rows: list[str] = []
+            for key, label in _asr_active_splits((c_bm, c_km)):
+                cb = c_bm.get(key) or {}
+                ck = c_km.get(key) or {}
+                c_rows.append(
+                    f"| {label} | {_fmt_pair(cb.get('wer_pct'), cb.get('cer_pct'))} | "
+                    f"{_fmt_pair(ck.get('wer_pct'), ck.get('cer_pct'))} | "
+                    f"{_fmt_delta_pair(cb.get('wer_pct'), cb.get('cer_pct'), ck.get('wer_pct'), ck.get('cer_pct'))} |"
+                )
+            challenger_blocks.append(f"""### Challenger Run (`{c_subdir}`, {c_desc}, step `{c_step}`)
 
-| Held-Out Split | Step-0 Base WER / CER | Best `r=64` WER / CER (step `{c_step}`) | Delta (Best vs Base) |
+| Held-Out Split | Step-0 Base WER / CER | Best `{ch_key}` WER / CER (step `{c_step}`) | Delta (Best vs Base) |
 | :--- | :---: | :---: | :---: |
 {chr(10).join(c_rows)}
 
-"""
+""")
+    challenger_block = "".join(challenger_blocks)
+
+    offline_block = _render_offline_downloads_section(repo_id, offline_exports, heading_level="##")
+
+    lib_name = "transformers" if is_full_ft else "peft"
+    extra_tags = (
+        "  - mobile-asr\n  - offline-asr\n  - gguf\n  - ggml\n  - ctranslate2\n  - onnx"
+        if is_mobile
+        else "  - lora\n  - peft\n  - gguf\n  - ctranslate2\n  - onnx"
+    )
+    title = f"Shobdo-ASR-v3-Mobile (`{repo_id}`)" if is_mobile else f"Shobdo-ASR-v3 (`{repo_id}`)"
+    intro_line = (
+        f"**Shobdo-ASR-v3-Mobile** (`{V3_VERSION}`) is a full-finetuned `{base_model}` (244M parameters) model built for 100% offline mobile and desktop Bangla (`bn-BD`, `bn-IN`), regional dialect, Banglish code-mixed, and noisy telephony (`300-3400 Hz`, `5 dB` SNR) dictation via `whisper.cpp` (GGUF/GGML), `faster-whisper` (CTranslate2 INT8), and ONNX Runtime."
+        if is_mobile
+        else f"**Shobdo-ASR-v3** (`{V3_VERSION}`) is a LoRA PEFT adapter (with merged GGUF/GGML, CTranslate2 INT8, and ONNX exports) over `{base_model}` built for high-accuracy Bangladeshi (`bn-BD`), Indian (`bn-IN`), regional dialect, Banglish code-mixed, and noisy telephony (`300-3400 Hz`, `5 dB` SNR) Bangla automatic speech recognition."
+    )
+    scope_line = (
+        f"- **Full fine-tuning for offline deployment:** All encoder and decoder weights of `{base_model}` are updated directly (`--full-finetune --source-balanced --include-fleurs-train`), so mobile/desktop conversions (`whisper.cpp` GGML/GGUF, `faster-whisper` CTranslate2 INT8, ONNX) run without adapter merging. Use the unmodified `{base_model}` base model for unrelated languages."
+        if is_full_ft
+        else f"- **Not a 99-language general Whisper replacement:** Training adapts attention and MLP projections (`q_proj, k_proj, v_proj, out_proj, fc1, fc2`) specifically for Bangla phonetics, telephony degradation, and `SpecAugment` robustness. Use the unmodified `{base_model}` base model for unrelated languages."
+    )
+    python_snippet = (
+        f"""```python
+import soundfile as sf
+import torch
+from transformers import WhisperForConditionalGeneration, WhisperProcessor
+
+model_id = "{repo_id}"
+
+processor = WhisperProcessor.from_pretrained(model_id, language="bn", task="transcribe")
+model = WhisperForConditionalGeneration.from_pretrained(model_id, torch_dtype=torch.float16).to("cuda").eval()
+
+wav, sr = sf.read("docs/samples/audio/voice_bd_female.wav", dtype="float32")
+feats = processor.feature_extractor(wav, sampling_rate=16000, return_tensors="pt").input_features.to("cuda", dtype=torch.float16)
+with torch.inference_mode():
+    ids = model.generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=440)
+print(processor.batch_decode(ids, skip_special_tokens=True)[0])
+```"""
+        if is_full_ft
+        else f"""```python
+import soundfile as sf
+import torch
+from peft import PeftModel
+from transformers import WhisperForConditionalGeneration, WhisperProcessor
+
+base_id = "{base_model}"
+adapter_id = "{repo_id}"
+
+processor = WhisperProcessor.from_pretrained(adapter_id, language="bn", task="transcribe")
+base = WhisperForConditionalGeneration.from_pretrained(base_id, torch_dtype=torch.float16).to("cuda")
+model = PeftModel.from_pretrained(base, adapter_id).eval()
+
+wav, sr = sf.read("docs/samples/audio/voice_bd_female.wav", dtype="float32")
+feats = processor.feature_extractor(wav, sampling_rate=16000, return_tensors="pt").input_features.to("cuda", dtype=torch.float16)
+with torch.inference_mode():
+    ids = model.generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=440)
+print(processor.batch_decode(ids, skip_special_tokens=True)[0])
+```"""
+    )
 
     md = f"""---
 license: apache-2.0
 language:
   - bn
   - en
-library_name: peft
+library_name: {lib_name}
 pipeline_tag: automatic-speech-recognition
 base_model:
   - {base_model}
@@ -554,8 +860,7 @@ tags:
   - asr
   - automatic-speech-recognition
   - whisper
-  - lora
-  - peft
+{extra_tags}
   - telephony-asr
   - shobdo
   - shobdo-v3
@@ -570,17 +875,18 @@ metrics:
   - cer
 ---
 
-# Shobdo-ASR-v3 (`{HF_REPOS["asr"]}`)
+# {title}
 
-**Shobdo-ASR-v3** (`{V3_VERSION}`) is a LoRA PEFT adapter over `{base_model}` built for high-accuracy Bangladeshi (`bn-BD`), Indian (`bn-IN`), regional dialect, Banglish code-mixed, and noisy telephony (`300-3400 Hz`, `5 dB` SNR) Bangla automatic speech recognition.
+{intro_line}
 
-> **Live Demo:** Try Shobdo-ASR-v3 in [Shobdo v3 Bangla Studio (Gradio Space)]({HF_SPACE_URL}).
+> **Live Demo:** Try {"Shobdo-ASR-v3-Mobile" if is_mobile else "Shobdo-ASR-v3"} in [Shobdo v3 Bangla Studio (Free HF Static Space)]({HF_SPACE_URL}).
 
+{offline_block}
 ## Honest Scope & Intended Use
 
 - **Primary language scope:** Spoken Bangla (`bn-BD`, `bn-IN`, regional Bangladeshi dialects) and Bangla-English code-mixed speech transcribed into Unicode NFC Bangla (`language="bn"`, `task="transcribe"`).
-- **Not a 99-language general Whisper replacement:** Training adapts attention and MLP projections (`q_proj, k_proj, v_proj, out_proj, fc1, fc2`) specifically for Bangla phonetics, telephony degradation, and `SpecAugment` robustness. Use the unmodified `{base_model}` base model for unrelated languages.
-- **Zero-leakage evaluation:** Normalized text hashes from `google/fleurs` (`bn_in/test`) and `SUST-CSE-Speech/SUBAK.KO` (`test`) are excluded from all training shards (`SUBAK.KO` YouTube split also excluded).
+{scope_line}
+- **Zero-leakage evaluation:** Normalized text hashes from `google/fleurs` (`bn_in/test`), `SUST-CSE-Speech/SUBAK.KO` (`test`), `bengaliAI/Ben-10` held-out, and `fsicoli/common_voice_17_0` (`bn/test`) are excluded from all training shards (`SUBAK.KO` YouTube split also excluded).
 
 ## Evaluation Benchmarks (Baseline vs Best Checkpoint)
 
@@ -598,7 +904,8 @@ Latest checkpoint step: `{lat_step}` | Best `fleurs_bn_test` checkpoint step: `{
 
 ## Sample Audio & Interactive Space
 
-- **Interactive Studio:** [Shobdo v3 Bangla Studio (Gradio Space)]({HF_SPACE_URL})
+- **Interactive Studio:** [Shobdo v3 Bangla Studio (Free HF Static Space)]({HF_SPACE_URL})
+- **Offline Mobile & Desktop Dictation Guide:** [docs/OFFLINE_MOBILE_DICTATION.md]({OFFLINE_DICTATION_DOC_URL})
 - **Repository showcase clips (24 kHz WAV, resampled to 16 kHz for ASR):**
   - [voice_bd_female.wav](https://github.com/muhib-karim/shobdo/blob/main/docs/samples/audio/voice_bd_female.wav) (`docs/samples/audio/voice_bd_female.wav`)
   - [voice_bd_male.wav](https://github.com/muhib-karim/shobdo/blob/main/docs/samples/audio/voice_bd_male.wav) (`docs/samples/audio/voice_bd_male.wav`)
@@ -611,38 +918,20 @@ Latest checkpoint step: `{lat_step}` | Best `fleurs_bn_test` checkpoint step: `{
 ### `shobdo v3` CLI
 
 ```bash
-shobdo v3 transcribe docs/samples/audio/voice_bd_female.wav --hf-repo {HF_REPOS["asr"]}
+shobdo v3 transcribe docs/samples/audio/voice_bd_female.wav --hf-repo {repo_id}
 ```
 
-### Python (`transformers` + `peft`)
+### Python (`transformers`{"" if is_full_ft else " + `peft`"})
 
-```python
-import soundfile as sf
-import torch
-from peft import PeftModel
-from transformers import WhisperForConditionalGeneration, WhisperProcessor
-
-base_id = "{base_model}"
-adapter_id = "{HF_REPOS["asr"]}"
-
-processor = WhisperProcessor.from_pretrained(adapter_id, language="bn", task="transcribe")
-base = WhisperForConditionalGeneration.from_pretrained(base_id, torch_dtype=torch.float16).to("cuda")
-model = PeftModel.from_pretrained(base, adapter_id).eval()
-
-wav, sr = sf.read("docs/samples/audio/voice_bd_female.wav", dtype="float32")
-feats = processor.feature_extractor(wav, sampling_rate=16000, return_tensors="pt").input_features.to("cuda", dtype=torch.float16)
-with torch.inference_mode():
-    ids = model.generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=192)
-print(processor.batch_decode(ids, skip_special_tokens=True)[0])
-```
+{python_snippet}
 
 ## License & Provenance
 
-- **Adapter & Shobdo v3 code:** Apache-2.0 (`muhib-karim/shobdo`).
+- **{"Weights" if is_full_ft else "Adapter"} & Shobdo v3 code:** Apache-2.0 (`muhib-karim/shobdo`).
 - **Base model:** `{base_model}` (MIT License, OpenAI).
-- **Training datasets (permissive only):** `SUST-CSE-Speech/SUBAK.KO` (CC-BY-4.0, YouTube split excluded), `SPRINGLab/IndicTTS_Bengali` (CC-BY-4.0), `bengaliAI/Ben-10` (CC0-1.0), `fsicoli/common_voice_17_0` (CC0-1.0). `google/fleurs` (`bn_in/test`) is used strictly for zero-shot evaluation.
+- **Training datasets (permissive only):** `SUST-CSE-Speech/SUBAK.KO` (CC-BY-4.0, YouTube split excluded), `SPRINGLab/IndicTTS_Bengali` (CC-BY-4.0), `bengaliAI/Ben-10` (CC0-1.0), `fsicoli/common_voice_17_0` (CC0-1.0), and `google/fleurs` (`bn_in` train+validation with `held_texts` zero-leakage guard; `bn_in/test` strictly held out for evaluation).
 """
-    return _assert_no_em_dashes(md, "asr_card")
+    return _assert_no_em_dashes(md, f"{resolved_track}_card")
 
 
 def render_doc_card(doc: dict[str, Any], challengers: dict[str, Any] | None = None) -> str:
@@ -897,13 +1186,21 @@ def render_tts_card(
         )
 
     hist_rows: list[str] = []
+    best_tag = _tts_sample_tag(best_ent)
     tts_history = tts["history"]
     best_in_tts_hist = bool(best_ent) and any(ent is best_ent for ent in tts_history)
     for ent in tts_history:
         em = ent.get("metrics") or {}
         ep_val = ent.get("epoch", "pending")
-        is_best = bool(best_ent) and (ent is best_ent if best_in_tts_hist else _parse_epoch(ep_val, -2) == _parse_epoch(best_ep, -3))
-        ep_label = f"Epoch {ep_val} (Best)" if is_best and _parse_epoch(ep_val, 0) > 0 else (f"Epoch 0 (Base)" if _parse_epoch(ep_val, -1) == 0 else f"Epoch {ep_val}")
+        ep_num = _parse_epoch(ep_val, -1.0)
+        is_best = bool(best_ent) and (ent is best_ent if best_in_tts_hist else abs(ep_num - _parse_epoch(best_ep, -3.0)) < 1e-6)
+        tag_str = str(ent.get("sample_tag") or "").strip()
+        if ep_num == 0.0:
+            ep_label = "Epoch 0 (Base)"
+        elif is_best and ep_num > 0.0:
+            ep_label = f"Epoch {ep_val} (`{tag_str}`, Best)" if tag_str else f"Epoch {ep_val} (Best)"
+        else:
+            ep_label = f"Epoch {ep_val} (`{tag_str}`)" if tag_str else f"Epoch {ep_val}"
         extra_cols = (
             f" {_fmt_num(em.get('shobdo_asr_wer_pct'), '%', 2)} | {_fmt_num(em.get('shobdo_asr_cer_pct'), '%', 2)} |"
             if has_shobdo_rt
@@ -932,7 +1229,7 @@ def render_tts_card(
 
     sample_rows = _resolve_tts_sample_rows(tts, hf_samples)
     if sample_rows:
-        best_col_hdr = f"Best (`epoch_{best_ep}`, 24 kHz)" if best_ep != "pending" else "Best Checkpoint (24 kHz)"
+        best_col_hdr = f"Best (`{best_tag}`, 24 kHz)" if best_tag else "Best Checkpoint (24 kHz)"
         sample_table_lines = [
             f"| Sample | Prompt | Epoch-0 Baseline (24 kHz) | {best_col_hdr} |",
             "| :--- | :--- | :---: | :---: |",
@@ -946,7 +1243,7 @@ def render_tts_card(
         ])
 
     ch_blocks: list[str] = []
-    for ch_key in ("tts_lowlr", "tts_17b", "tts_6k"):
+    for ch_key in ("tts_lowlr", "tts_17b", "tts_6k", "tts_v4_polish", "tts_v4_scale"):
         ch_sum = (challengers or {}).get(ch_key)
         if not isinstance(ch_sum, dict) or not ch_sum.get("has_data"):
             continue
@@ -958,6 +1255,7 @@ def render_tts_card(
         c_best_m = c_best_ent.get("metrics") or {}
         c_lat_ep = c_lat_ent.get("epoch", "pending")
         c_best_ep = c_best_ent.get("epoch", "pending")
+        c_best_tag = _tts_sample_tag(c_best_ent)
         c_has_shobdo = _has_finite_metric((c_ep0, c_lat_m, c_best_m), ("shobdo_asr_wer_pct", "shobdo_asr_cer_pct"))
         c_shobdo_rows = ""
         if c_has_shobdo:
@@ -976,6 +1274,7 @@ def render_tts_card(
             if c_best_ep != c_lat_ep
             else f"(`Epoch {c_best_ep}`)"
         )
+        c_best_wav_tag = f"`{c_best_tag}`" if c_best_tag else "`pending`"
         ch_blocks.append(f"""### Challenger Run (`{ch_subdir}`, Best Epoch `{c_best_ep}` vs Latest Epoch `{c_lat_ep}`)
 
 Selected by lowest `roundtrip_cer_pct` {c_sel_note}:
@@ -985,7 +1284,7 @@ Selected by lowest `roundtrip_cer_pct` {c_sel_note}:
 | Whisper Round-Trip WER | {_fmt_num(c_ep0.get('roundtrip_wer_pct'), '%', 2)} | {_fmt_num(c_lat_m.get('roundtrip_wer_pct'), '%', 2)} | {_fmt_num(c_best_m.get('roundtrip_wer_pct'), '%', 2)} | {_fmt_delta(c_ep0.get('roundtrip_wer_pct'), c_best_m.get('roundtrip_wer_pct'), ' pp')} |
 | Whisper Round-Trip CER | {_fmt_num(c_ep0.get('roundtrip_cer_pct'), '%', 2)} | {_fmt_num(c_lat_m.get('roundtrip_cer_pct'), '%', 2)} | {_fmt_num(c_best_m.get('roundtrip_cer_pct'), '%', 2)} | {_fmt_delta(c_ep0.get('roundtrip_cer_pct'), c_best_m.get('roundtrip_cer_pct'), ' pp')} |{c_shobdo_rows}
 
-- Best `{ch_subdir}` 24 kHz WAVs (`epoch_{c_best_ep}`): {c_sample_links}
+- Best `{ch_subdir}` 24 kHz WAVs ({c_best_wav_tag}): {c_sample_links}
 
 """)
     challenger_block = "".join(ch_blocks)
@@ -1094,11 +1393,36 @@ sf.write("shobdo_v3_tts_out.wav", wavs[0], sr, subtype="PCM_16")
     return _assert_no_em_dashes(md, "tts_card")
 
 
+def _summarize_asr_track_status(summary: dict[str, Any]) -> tuple[str, str, str, str]:
+    bm = summary["baseline_metrics"]
+    lat_ent = summary["latest_entry"] or {}
+    best_ent = summary["best_entry"] or {}
+    lat = lat_ent.get("metrics") or {}
+    best = best_ent.get("metrics") or {}
+    lat_step = str(lat_ent.get("step", "pending"))
+    best_step = str(best_ent.get("step", "pending"))
+    disp = best if best_ent else (lat if lat_ent else bm)
+    fl = disp.get("fleurs_bn_test") or {}
+    sb = disp.get("subakko_bd_test") or {}
+    parts = [
+        f"FLEURS WER {_fmt_num(fl.get('wer_pct'), '%', 2)}",
+        f"SUBAK WER {_fmt_num(sb.get('wer_pct'), '%', 2)}",
+    ]
+    if isinstance(disp.get("ben10_dialect_test"), dict):
+        parts.append(f"Ben-10 WER {_fmt_num(disp['ben10_dialect_test'].get('wer_pct'), '%', 2)}")
+    if isinstance(disp.get("commonvoice_bn_test"), dict):
+        parts.append(f"CV-bn WER {_fmt_num(disp['commonvoice_bn_test'].get('wer_pct'), '%', 2)}")
+    step_disp = best_step if best_ent else summary["step"]
+    return lat_step, best_step, str(step_disp), ", ".join(parts)
+
+
 def render_roadmap(
     asr: dict[str, Any],
     doc: dict[str, Any],
     tts: dict[str, Any],
     baselines: dict[str, Any] | None,
+    asr_mobile: dict[str, Any] | None = None,
+    offline_exports: dict[str, Any] | None = None,
     *,
     pushed: bool = False,
     hf_tts_samples: list[str] | None = None,
@@ -1113,37 +1437,37 @@ def render_roadmap(
             return f"baseline-only ({metric_str})"
         return f"trained ({metric_str})"
 
-    asr_bm = asr["baseline_metrics"]
-    asr_lat_ent = asr["latest_entry"] or {}
-    asr_best_ent = asr["best_entry"] or {}
-    asr_lat = asr_lat_ent.get("metrics") or {}
-    asr_best = asr_best_ent.get("metrics") or {}
-    asr_lat_step = asr_lat_ent.get("step", "pending")
-    asr_best_step = asr_best_ent.get("step", "pending")
-    asr_disp = asr_best if asr_best_ent else (asr_lat if asr_lat_ent else asr_bm)
-    asr_fl = asr_disp.get("fleurs_bn_test") or {}
-    asr_sb = asr_disp.get("subakko_bd_test") or {}
-    asr_summary_parts = [
-        f"FLEURS WER {_fmt_num(asr_fl.get('wer_pct'), '%', 2)}",
-        f"SUBAK WER {_fmt_num(asr_sb.get('wer_pct'), '%', 2)}",
-    ]
-    if isinstance(asr_disp.get("ben10_dialect_test"), dict):
-        asr_summary_parts.append(f"Ben-10 WER {_fmt_num(asr_disp['ben10_dialect_test'].get('wer_pct'), '%', 2)}")
-    if isinstance(asr_disp.get("commonvoice_bn_test"), dict):
-        asr_summary_parts.append(f"CV-bn WER {_fmt_num(asr_disp['commonvoice_bn_test'].get('wer_pct'), '%', 2)}")
-    asr_step_disp = asr_best_step if asr_best_ent else asr["step"]
-    asr_status = _track_status(
-        asr["has_data"],
-        asr_step_disp,
-        f"best step {asr_step_disp}: {', '.join(asr_summary_parts)}",
-    )
-    asr_track1_rows = "\n".join(
-        f"| `{key}` | {_fmt_pair((asr_bm.get(key) or {}).get('wer_pct'), (asr_bm.get(key) or {}).get('cer_pct'))} | "
-        f"{_fmt_pair((asr_lat.get(key) or {}).get('wer_pct'), (asr_lat.get(key) or {}).get('cer_pct'))} | "
-        f"{_fmt_pair((asr_best.get(key) or {}).get('wer_pct'), (asr_best.get(key) or {}).get('cer_pct'))} | "
-        f"{_fmt_delta_pair((asr_bm.get(key) or {}).get('wer_pct'), (asr_bm.get(key) or {}).get('cer_pct'), (asr_best.get(key) or {}).get('wer_pct'), (asr_best.get(key) or {}).get('cer_pct'))} |"
-        for key, _label in _asr_active_splits((asr_bm, asr_lat, asr_best))
-    )
+    asr_lat_step, asr_best_step, asr_step_disp, asr_metric_str = _summarize_asr_track_status(asr)
+    asr_status = _track_status(asr["has_data"], asr_step_disp, f"best step {asr_step_disp}: {asr_metric_str}")
+    asr_track1_rows = "\n".join(_build_asr_benchmark_rows(asr, include_n=False))
+
+    mob_sum = asr_mobile or _extract_asr_summary(None, baselines, default_base_model="openai/whisper-small", track="asr_mobile")
+    mob_lat_step, mob_best_step, mob_step_disp, mob_metric_str = _summarize_asr_track_status(mob_sum)
+    mob_status = _track_status(mob_sum["has_data"], mob_step_disp, f"best step {mob_step_disp}: {mob_metric_str}")
+    mob_track_rows = "\n".join(_build_asr_benchmark_rows(mob_sum, include_n=False))
+
+    exports_map: dict[str, dict[str, Any] | None] = {"asr": None, "asr_mobile": None}
+    if isinstance(offline_exports, dict):
+        if "asr" in offline_exports or "asr_mobile" in offline_exports:
+            exports_map["asr"] = offline_exports.get("asr") if isinstance(offline_exports.get("asr"), dict) else None
+            exports_map["asr_mobile"] = offline_exports.get("asr_mobile") if isinstance(offline_exports.get("asr_mobile"), dict) else None
+        elif str(offline_exports.get("hf_repo") or "").strip() == HF_REPOS["asr"]:
+            exports_map["asr"] = offline_exports
+        else:
+            exports_map["asr_mobile"] = offline_exports
+
+    offline_blocks: list[str] = []
+    for exp_track, exp_title in (("asr_mobile", "Shobdo-ASR-v3-Mobile (`muhib-karim/shobdo-v3-asr-mobile`)"), ("asr", "Shobdo-ASR-v3 (`muhib-karim/shobdo-v3-asr`)")):
+        exp_payload = exports_map.get(exp_track)
+        exp_rows = _extract_offline_export_rows(exp_payload, HF_REPOS[exp_track])
+        if exp_rows:
+            offline_blocks.append(f"#### Offline Exports: {exp_title}\n\n" + _render_offline_downloads_section(HF_REPOS[exp_track], exp_payload, heading_level="#####"))
+    offline_roadmap_section = "".join(offline_blocks)
+    if not offline_roadmap_section:
+        offline_roadmap_section = (
+            f"\n#### Offline Mobile & Desktop Dictation (GGUF/GGML, CTranslate2 INT8, ONNX)\n\n"
+            f"- Guide: [docs/OFFLINE_MOBILE_DICTATION.md]({OFFLINE_DICTATION_DOC_URL}) (covers `muhib-karim/shobdo-v3-asr-mobile` and `muhib-karim/shobdo-v3-asr`).\n"
+        )
 
     doc_bm = doc["baseline_metrics"]
     doc_lat_ent = doc["latest_entry"] or {}
@@ -1173,6 +1497,7 @@ def render_roadmap(
     tts_best = tts_best_ent.get("metrics") or {}
     tts_lat_ep = tts_lat_ent.get("epoch", "pending")
     tts_best_ep = tts_best_ent.get("epoch", "pending")
+    tts_best_tag = _tts_sample_tag(tts_best_ent)
     tts_disp = tts_best if tts_best_ent else (tts_lat if tts_lat_ent else tts_ep0)
     tts_ep_num = tts_best_ent.get("epoch") if tts_best_ent else (tts_lat_ent.get("epoch", 0 if tts["baseline_entry"] else "pending"))
     tts_metric_summary = (
@@ -1203,7 +1528,7 @@ def render_roadmap(
     tts_sample_rows = _resolve_tts_sample_rows(tts, hf_tts_samples or [])
     tts_samples_block = ""
     if tts_sample_rows:
-        best_sample_hdr = f"Best (`epoch_{tts_best_ep}`, 24 kHz)" if tts_best_ep != "pending" else "Best (24 kHz)"
+        best_sample_hdr = f"Best (`{tts_best_tag}`, 24 kHz)" if tts_best_tag else "Best (24 kHz)"
         tts_samples_block = "\n" + "\n".join([
             "#### 24 kHz HF Evaluation Sample WAVs (`muhib-karim/shobdo-v3-tts`)",
             "",
@@ -1215,22 +1540,29 @@ def render_roadmap(
     challenger_section = ""
     if challengers:
         ch_rows: list[str] = []
-        if isinstance(challengers.get("asr_r64"), dict) and challengers["asr_r64"].get("has_data"):
-            c = challengers["asr_r64"]
-            cb = c["baseline_metrics"]
-            ck_ent = c["best_entry"] or {}
-            ck = ck_ent.get("metrics") or {}
-            c_step = ck_ent.get("step", "pending")
-            fl_b = cb.get("fleurs_bn_test") or {}
-            fl_k = ck.get("fleurs_bn_test") or {}
-            sb_b = cb.get("subakko_bd_test") or {}
-            sb_k = ck.get("subakko_bd_test") or {}
-            ch_rows.append(
-                f"| `challengers/asr_r64` (LoRA `r=64`) | step `{c_step}` | "
-                f"FLEURS WER {_fmt_num(fl_k.get('wer_pct'), '%', 2)} (delta {_fmt_delta(fl_b.get('wer_pct'), fl_k.get('wer_pct'), ' pp')}), "
-                f"SUBAK WER {_fmt_num(sb_k.get('wer_pct'), '%', 2)} (delta {_fmt_delta(sb_b.get('wer_pct'), sb_k.get('wer_pct'), ' pp')}) |"
-            )
+        active_ch_keys: list[str] = []
+        for asr_ch_key in ("asr_r64", "asr_v4_r64"):
+            if isinstance(challengers.get(asr_ch_key), dict) and challengers[asr_ch_key].get("has_data"):
+                active_ch_keys.append(asr_ch_key)
+                c = challengers[asr_ch_key]
+                ch_subdir = str(c.get("hf_subdir") or f"challengers/{asr_ch_key}").strip("/")
+                cb = c["baseline_metrics"]
+                ck_ent = c["best_entry"] or {}
+                ck = ck_ent.get("metrics") or {}
+                c_step = ck_ent.get("step", "pending")
+                fl_b = cb.get("fleurs_bn_test") or {}
+                fl_k = ck.get("fleurs_bn_test") or {}
+                sb_b = cb.get("subakko_bd_test") or {}
+                sb_k = ck.get("subakko_bd_test") or {}
+                b10_k = ck.get("ben10_dialect_test") or {}
+                extra_b10 = f", Ben-10 WER {_fmt_num(b10_k.get('wer_pct'), '%', 2)}" if isinstance(ck.get("ben10_dialect_test"), dict) else ""
+                ch_rows.append(
+                    f"| `{ch_subdir}` (LoRA `r={c.get('lora_r') or 64}`) | step `{c_step}` | "
+                    f"FLEURS WER {_fmt_num(fl_k.get('wer_pct'), '%', 2)} (delta {_fmt_delta(fl_b.get('wer_pct'), fl_k.get('wer_pct'), ' pp')}), "
+                    f"SUBAK WER {_fmt_num(sb_k.get('wer_pct'), '%', 2)} (delta {_fmt_delta(sb_b.get('wer_pct'), sb_k.get('wer_pct'), ' pp')}){extra_b10} |"
+                )
         if isinstance(challengers.get("doc_hires"), dict) and challengers["doc_hires"].get("has_data"):
+            active_ch_keys.append("doc_hires")
             c = challengers["doc_hires"]
             ck_ent = c["best_entry"] or {}
             ck = ck_ent.get("metrics") or {}
@@ -1243,8 +1575,9 @@ def render_roadmap(
                 f"Composite {_fmt_num(c_sc, '', 4)}, Porcha F1 {_fmt_num(c_pt.get('cell_f1'), '', 4)}, "
                 f"Rx Brand F1 {_fmt_num(c_rx.get('brand_f1'), '', 4)} |"
             )
-        for tts_ch_key in ("tts_lowlr", "tts_17b", "tts_6k"):
+        for tts_ch_key in ("tts_lowlr", "tts_17b", "tts_6k", "tts_v4_polish", "tts_v4_scale"):
             if isinstance(challengers.get(tts_ch_key), dict) and challengers[tts_ch_key].get("has_data"):
+                active_ch_keys.append(tts_ch_key)
                 c = challengers[tts_ch_key]
                 ch_subdir = str(c.get("hf_subdir") or f"challengers/{tts_ch_key}").strip("/")
                 cb = (c["baseline_entry"] or {}).get("metrics") or {}
@@ -1253,7 +1586,8 @@ def render_roadmap(
                 ck = ck_ent.get("metrics") or {}
                 c_ep = ck_ent.get("epoch", "pending")
                 c_lat_ep = c_lat.get("epoch", "pending")
-                c_wav0 = f"[sample_00.wav]({_tts_hf_url(f'{ch_subdir}/samples/epoch_{c_ep}/sample_00.wav')})" if c_ep != "pending" else "pending"
+                c_best_tag = _tts_sample_tag(ck_ent)
+                c_wav0 = f"[sample_00.wav]({_tts_hf_url(f'{ch_subdir}/samples/{c_best_tag}/sample_00.wav')})" if c_best_tag else "pending"
                 extra_sh = (
                     f", Shobdo-ASR CER {_fmt_num(ck.get('shobdo_asr_cer_pct'), '%', 2)}"
                     if _has_finite_metric((ck,), ("shobdo_asr_cer_pct",))
@@ -1265,8 +1599,9 @@ def render_roadmap(
                     f"WER {_fmt_num(ck.get('roundtrip_wer_pct'), '%', 2)}{extra_sh} ({c_wav0}) |"
                 )
         if ch_rows:
+            keys_str = ",".join(active_ch_keys)
             challenger_section = "\n" + "\n".join([
-                "### Challenger Ablation Runs (`results/v3/{asr_r64,doc_hires,tts_lowlr,tts_17b,tts_6k}`)",
+                f"### Challenger Ablation Runs (`results/v3/{{{keys_str}}}`)",
                 "",
                 "| Challenger | Best Selected Checkpoint | Best Metrics & Delta vs Base |",
                 "| :--- | :---: | :--- |",
@@ -1283,6 +1618,7 @@ def render_roadmap(
     base_status = "harvested" if base_ok else "pending"
     has_all_metrics = (
         bool(asr["has_data"] and asr["latest_entry"])
+        and bool(mob_sum["has_data"] and mob_sum["latest_entry"])
         and bool(doc["has_data"] and doc["latest_entry"])
         and bool(tts["has_data"] and tts["latest_entry"])
         and base_ok
@@ -1310,9 +1646,9 @@ def render_roadmap(
 
     md = f"""# Shobdo v3.0.0 Roadmap: Bangla Voice OS & Document/Prescription VLM
 
-> **Version:** `{V3_VERSION}` | **Telemetry Sync:** `{now_utc}` | **Live Demo:** [Shobdo v3 Bangla Studio]({HF_SPACE_URL}) | **License:** Apache-2.0 (base models: MIT / Apache-2.0)
+> **Version:** `{V3_VERSION}` | **Telemetry Sync:** `{now_utc}` | **Live Free HF Static Space:** [Shobdo v3 Bangla Studio]({HF_SPACE_URL}) | **License:** Apache-2.0 (base models: MIT / Apache-2.0)
 
-Shobdo v2.0.0 delivers 12 offline `<30 MB` ONNX edge modalities for browser WASM, CPU, and mobile. **Shobdo v3.0.0** adds a GPU/Cloud Flagship layer (**Bangla Voice OS** + **Document/Prescription/Porcha VLM**) trained on permissive corpora with strict zero-leakage evaluation splits, shared deterministic normalization (`shobdo_norm`), and Bangladesh pharmaceutical grounding (`shobdo_v3/pharma_bd.py`), deployed live on [Shobdo v3 Bangla Studio]({HF_SPACE_URL}).
+Shobdo v2.0.0 delivers 12 offline `<30 MB` ONNX edge modalities for browser WASM, CPU, and mobile. **Shobdo v3.0.0** adds a GPU/Cloud Flagship & Offline Mobile layer (**Bangla Voice OS** + **Document/Prescription/Porcha VLM**) trained on permissive corpora with strict zero-leakage evaluation splits, shared deterministic normalization (`shobdo_norm`), and Bangladesh pharmaceutical grounding (`shobdo_v3/pharma_bd.py`), deployed live on the free HF Static Space [Shobdo v3 Bangla Studio]({HF_SPACE_URL}).
 
 ---
 
@@ -1321,6 +1657,8 @@ Shobdo v2.0.0 delivers 12 offline `<30 MB` ONNX edge modalities for browser WASM
 ```mermaid
 flowchart LR
     A["16 kHz Audio / Telephony 5 dB"] --> B["Shobdo-ASR-v3<br/>Whisper-large-v3-turbo LoRA"]
+    A --> BM["Shobdo-ASR-v3-Mobile<br/>Whisper-small Full Fine-Tune"]
+    BM --> BX["GGUF/GGML + CTranslate2 INT8 + ONNX"]
     B --> C["shobdo_norm (10-Stage Normalizer)"]
     D["Bangla Doc / Porcha / Rx Photo"] --> E["Shobdo-Doc-v3<br/>Qwen3-VL-4B-Instruct 4-bit QLoRA"]
     E --> F["Porcha HTML Table / HTRd Text"]
@@ -1339,34 +1677,42 @@ flowchart LR
 | **BD Pharma Grounding** | `shobdo_v3/pharma_bd.py` | 87-brand DGDA/MedEx catalog, `verify_and_ground_medicine()`, `schedule_to_spoken_bangla()` | `muhib-karim/shobdo` |
 | **Bangla Doc Synthesizer** | `shobdo_v3/doc_synth.py` | Camera-degraded Bangladeshi prescriptions, Khatian/Porcha HTML tables, Sangraha docs | `muhib-karim/shobdo` |
 | **Text Normalizer** | `shobdo_norm/` | 10-stage deterministic Bangla/currency/date/acronym/Banglish normalization | `muhib-karim/shobdo` |
-| **Live Gradio Studio** | `hf_space/app.py` | Hosted 4-tab Gradio 5 UI (Prescription -> Bangla Voice, Porcha OCR, ASR, Voice Cloning) | [`muhib-karim/shobdo-v3-studio`]({HF_SPACE_URL}) |
-| **Track 1: ASR Trainer** | `scripts/v3/train_asr_v3.py` | LoRA on `openai/whisper-large-v3-turbo` (`SUBAK.KO` + `IndicTTS` + `Ben-10` + `CommonVoice`) | [`muhib-karim/shobdo-v3-asr`](https://huggingface.co/{HF_REPOS["asr"]}) |
+| **Free HF Static Space** | `hf_space_static/`, `hf_space/app.py` | Hosted interactive UI (Prescription -> Bangla Voice, Porcha OCR, ASR, Voice Cloning) | [`muhib-karim/shobdo-v3-studio`]({HF_SPACE_URL}) |
+| **Track 1: ASR Flagship Trainer** | `scripts/v3/train_asr_v3.py` | LoRA on `openai/whisper-large-v3-turbo` (`SUBAK.KO` + `IndicTTS` + `Ben-10` + `CommonVoice` + `FLEURS`) | [`muhib-karim/shobdo-v3-asr`](https://huggingface.co/{HF_REPOS["asr"]}) |
+| **Track 1b: ASR Mobile & Exports** | `scripts/v3/train_asr_v3.py`, `scripts/v3/export_asr_mobile.py` | Full-finetuned `openai/whisper-small` + offline GGUF/GGML, CTranslate2 INT8, and ONNX exports ([Guide]({OFFLINE_DICTATION_DOC_URL})) | [`muhib-karim/shobdo-v3-asr-mobile`](https://huggingface.co/{HF_REPOS["asr_mobile"]}) |
 | **Track 2: Doc VLM Trainer** | `scripts/v3/train_doc_v3.py` | 4-bit NF4 QLoRA on `Qwen/Qwen3-VL-4B-Instruct` (`BN-HTRd`, `Bongabdo`, Porcha, Rx) | [`muhib-karim/shobdo-v3-doc`](https://huggingface.co/{HF_REPOS["doc"]}) |
 | **Track 3: TTS Trainer** | `scripts/v3/train_tts_v3.py` | Zero-shot 24 kHz voice-clone fine-tuning on `Qwen3-TTS-12Hz-{{0.6B,1.7B}}-Base` | [`muhib-karim/shobdo-v3-tts`](https://huggingface.co/{HF_REPOS["tts"]}) |
 | **Baseline Evaluator** | `scripts/v3/bench_v3_baselines.py` | Standalone zero-shot GPU eval (`whisper-medium`, `whisper-large-v3-turbo`, `Qwen3-VL-4B`) | [`muhib-karim/shobdo-v3-asr`](https://huggingface.co/{HF_REPOS["asr"]}) |
-| **Card & Roadmap Publisher** | `scripts/v3/publish_v3_cards.py` | Reads `results/v3/*/eval_metrics.json`, selects best checkpoints, builds HF cards & syncs this roadmap | All 3 HF Hub repos |
-| **Colab Fleet Launcher** | `scripts/v3/launch_v3_job.py` | Safe Colab launcher enforcing `>= 1600 CU` reserve and `<= 7` active VMs | Local orchestration |
+| **Card & Roadmap Publisher** | `scripts/v3/publish_v3_cards.py` | Reads `results/v3/*/eval_metrics.json` + `offline_exports.json`, builds all 4 HF cards & syncs this roadmap | All 4 HF Hub repos |
+| **Fleet Conductor & Launcher** | `scripts/v3/fleet_conductor.py`, `scripts/v3/launch_v3_job.py` | Multi-wave Colab orchestration (`>= 1600 CU` reserve, `<= 7` VMs), tournament promotion, offline export | Local orchestration |
 
 ---
 
 ## 2. Current Real Sprint Status & Harvested Metrics
 
-> All numbers below are read directly from `results/v3/{{asr,doc,tts,baselines}}/eval_metrics.json`. Best checkpoints are selected from scored history (lowest `fleurs_bn_test.wer_pct` for ASR, highest `_doc_composite_score` for Doc, lowest `roundtrip_cer_pct` for TTS). Unharvested results are shown honestly as `pending`.
+> All numbers below are read directly from `results/v3/{{asr,asr_mobile,doc,tts,baselines}}/eval_metrics.json` and `offline_exports.json`. Best checkpoints are selected from scored history (lowest `fleurs_bn_test.wer_pct` for ASR tracks, highest `_doc_composite_score` for Doc, lowest `roundtrip_cer_pct` for TTS). Unharvested results are shown honestly as `pending`.
 
 | Track | Hugging Face Repo | Base Model | Local Telemetry Status |
 | :--- | :--- | :--- | :--- |
 | **Shobdo-ASR-v3** | [`muhib-karim/shobdo-v3-asr`](https://huggingface.co/{HF_REPOS["asr"]}) | `{asr["base_model"]}` | {asr_status} |
+| **Shobdo-ASR-v3-Mobile** | [`muhib-karim/shobdo-v3-asr-mobile`](https://huggingface.co/{HF_REPOS["asr_mobile"]}) | `{mob_sum["base_model"]}` | {mob_status} |
 | **Shobdo-Doc-v3** | [`muhib-karim/shobdo-v3-doc`](https://huggingface.co/{HF_REPOS["doc"]}) | `{doc["base_model"]}` | {doc_status} |
 | **Shobdo-TTS-v3** | [`muhib-karim/shobdo-v3-tts`](https://huggingface.co/{HF_REPOS["tts"]}) | `{tts["base_model"]}` | {tts_status} |
 | **V3 GPU Baselines** | [`baselines_v3.json`](https://huggingface.co/{HF_REPOS["asr"]}) | Whisper-medium / Turbo / Qwen3-VL-4B | {base_status} |
-| **Live Gradio Space** | [`muhib-karim/shobdo-v3-studio`]({HF_SPACE_URL}) | Gradio 5 Interactive Studio | [Open Space]({HF_SPACE_URL}) |
+| **Free HF Static Space** | [`muhib-karim/shobdo-v3-studio`]({HF_SPACE_URL}) | Free HF Static Space Studio | [Open Space]({HF_SPACE_URL}) |
 
-### Track 1: Shobdo-ASR-v3 Held-Out WER / CER
+### Track 1: Shobdo-ASR-v3 Held-Out WER / CER (`muhib-karim/shobdo-v3-asr`)
 
 | Split | Step-0 Base WER / CER | Latest Checkpoint WER / CER (step `{asr_lat_step}`) | Best Checkpoint WER / CER (step `{asr_best_step}`) | Delta (Best vs Base) |
 | :--- | :---: | :---: | :---: | :---: |
 {asr_track1_rows}
 
+### Track 1b: Shobdo-ASR-v3-Mobile Held-Out WER / CER (`muhib-karim/shobdo-v3-asr-mobile`)
+
+| Split | Step-0 Base WER / CER | Latest Checkpoint WER / CER (step `{mob_lat_step}`) | Best Checkpoint WER / CER (step `{mob_best_step}`) | Delta (Best vs Base) |
+| :--- | :---: | :---: | :---: | :---: |
+{mob_track_rows}
+{offline_roadmap_section}
 #### Standalone ASR Baselines (`results/v3/baselines/eval_metrics.json`)
 
 | Model | `fleurs_bn_test` WER / CER | `subakko_bd_test` WER / CER | `subakko_noisy_5db` WER / CER | SUBAK.KO RTF / Avg Latency |
@@ -1397,7 +1743,7 @@ flowchart LR
 
 - **Audio zero-leakage:** Normalized `google/fleurs` (`bn_in/test`) and `SUST-CSE-Speech/SUBAK.KO` (`test`) utterances are registered in `held_texts` before any training shard (`SUBAK.KO` train, `IndicTTS`, `Ben-10`, `CommonVoice`) is accepted; `SUBAK.KO` YouTube rows (`"yt"` in `file_path`) are excluded across both training and evaluation.
 - **Document zero-leakage:** Held-out `BN-HTRd` pages are isolated by both `source_id` (`held_sids`) and normalized label text (`held_texts`) prior to loading training shards. Synthetic Porcha and Prescription test splits use isolated seeds (`99002`, `99001`).
-- **Permissive licensing:** All Shobdo v3 code and adapters are Apache-2.0 (`openai/whisper-large-v3-turbo` is MIT; `Qwen3-VL-4B-Instruct` and `Qwen3-TTS-12Hz` are Apache-2.0).
+- **Permissive licensing:** All Shobdo v3 code, weights, and adapters are Apache-2.0 (`openai/whisper-large-v3-turbo` and `openai/whisper-small` are MIT; `Qwen3-VL-4B-Instruct` and `Qwen3-TTS-12Hz` are Apache-2.0).
 
 ---
 
@@ -1407,15 +1753,16 @@ flowchart LR
 # 1. Run GPU baselines on Colab via launch_v3_job.py
 python3 scripts/v3/launch_v3_job.py --account muhib --session shobdo-v3-bench --script scripts/v3/bench_v3_baselines.py --out-dir results/v3/baselines
 
-# 2. Harvest real metrics from Hugging Face Hub and render Model Cards + Roadmap locally
+# 2. Harvest real metrics & offline_exports.json from Hugging Face Hub and render Model Cards + Roadmap locally
 python3 scripts/v3/publish_v3_cards.py --fetch-hf
 
-# 3. Publish updated README.md model cards to all 3 Hugging Face repositories
+# 3. Publish updated README.md model cards to all 4 Hugging Face repositories
 python3 scripts/v3/publish_v3_cards.py --fetch-hf --push
 
 # 4. Run Shobdo v3 CLI commands locally
 shobdo v3 status
 shobdo v3 transcribe docs/samples/audio/voice_bd_female.wav
+shobdo v3 transcribe docs/samples/audio/voice_bd_female.wav --hf-repo muhib-karim/shobdo-v3-asr-mobile
 shobdo v3 read-doc path/to/doc.jpg --mode auto
 shobdo v3 read-prescription path/to/rx.jpg --ref-audio docs/samples/audio/voice_bd_female.wav --out-wav rx_out.wav
 shobdo v3 speak-clone "আমি বাংলায় কথা বলছি।" --ref-audio docs/samples/audio/voice_bd_female.wav --out-wav tts_out.wav
@@ -1427,11 +1774,11 @@ shobdo v3 speak-clone "আমি বাংলায় কথা বলছি।" -
 
 - [x] `shobdo_v3/` Bangla pharma grounding (`pharma_bd.py`), document/porcha/prescription synthesizer (`doc_synth.py`), and `ShobdoV3Engine` runtime (`runtime.py`)
 - [x] `shobdo v3` CLI subcommands (`status`, `transcribe`, `read-doc`, `read-prescription`, `speak-clone`, `ground-med`, `explain-rx`)
-- [x] `scripts/v3/train_asr_v3.py`, `scripts/v3/train_doc_v3.py`, `scripts/v3/train_tts_v3.py`, `scripts/v3/launch_v3_job.py`
+- [x] `scripts/v3/train_asr_v3.py`, `scripts/v3/train_doc_v3.py`, `scripts/v3/train_tts_v3.py`, `scripts/v3/launch_v3_job.py`, `scripts/v3/fleet_conductor.py`
 - [x] `scripts/v3/bench_v3_baselines.py` standalone GPU baseline suite & strict finite JSON output
-- [x] `scripts/v3/publish_v3_cards.py` dry card generation & `docs/SHOBDO_V3_ROADMAP.md` sync
-- [{harvest_mark}] Harvest converged GPU `eval_metrics.json` across ASR, Doc, TTS, and Baselines
-- [{push_mark}] Push final metric-backed model cards to Hugging Face Hub (`--fetch-hf --push`)
+- [x] `scripts/v3/publish_v3_cards.py` dry card generation (4 tracks + offline exports + Wave-4 challengers) & `docs/SHOBDO_V3_ROADMAP.md` sync
+- [{harvest_mark}] Harvest converged GPU `eval_metrics.json` across ASR, ASR-Mobile, Doc, TTS, and Baselines
+- [{push_mark}] Push final metric-backed model cards to all 4 Hugging Face Hub repos (`--fetch-hf --push`)
 """
     return _assert_no_em_dashes(md, "roadmap")
 
@@ -1447,11 +1794,12 @@ def _push_cards_to_hf(cards: dict[str, Path]) -> None:
     api = HfApi()
     for track, card_path in cards.items():
         repo_id = HF_REPOS[track]
+        slug = f"shobdo-v3-{track.replace('_', '-')}"
         api.upload_file(
             path_or_fileobj=str(card_path),
             path_in_repo="README.md",
             repo_id=repo_id,
-            commit_message=f"Update shobdo-v3-{track} model card ({V3_VERSION})",
+            commit_message=f"Update {slug} model card ({V3_VERSION})",
         )
         print(f"[publish-v3] Pushed {card_path} -> {repo_id}/README.md", flush=True)
 
@@ -1461,10 +1809,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--results-dir", type=Path, default=DEFAULT_RESULTS_DIR, help=f"Local v3 metrics dir (default: {DEFAULT_RESULTS_DIR})")
     p.add_argument("--out-cards-dir", type=Path, default=DEFAULT_CARDS_DIR, help=f"Output dir for generated README.md cards (default: {DEFAULT_CARDS_DIR})")
     p.add_argument("--roadmap-path", type=Path, default=DEFAULT_ROADMAP_PATH, help=f"Roadmap markdown output path (default: {DEFAULT_ROADMAP_PATH})")
-    p.add_argument("--fetch-hf", action="store_true", help="Download missing eval_metrics.json files from HF Hub first")
-    p.add_argument("--refresh-hf", action="store_true", help="Re-download eval_metrics.json from HF Hub even if local file exists")
-    p.add_argument("--push", action="store_true", help="Upload generated README.md files to Hugging Face Hub repos")
-    p.add_argument("--tracks", default="asr,doc,tts", help="Comma-separated cards to generate/push (default: asr,doc,tts)")
+    p.add_argument("--fetch-hf", action="store_true", help="Download missing eval_metrics.json and offline_exports.json files from HF Hub first")
+    p.add_argument("--refresh-hf", action="store_true", help="Re-download eval_metrics.json and offline_exports.json from HF Hub even if local file exists")
+    p.add_argument("--push", action="store_true", help="Upload generated README.md files to Hugging Face Hub repos (for tracks with data)")
+    p.add_argument("--tracks", default="asr,asr_mobile,doc,tts", help="Comma-separated cards to generate/push (default: asr,asr_mobile,doc,tts)")
     return p.parse_args(argv)
 
 
@@ -1477,23 +1825,28 @@ def main(argv: list[str] | None = None) -> int:
         _fetch_from_hf(results_dir, refresh=bool(args.refresh_hf))
 
     asr_data = _read_json_safe(results_dir / "asr" / "eval_metrics.json")
+    asr_offline = _read_json_safe(results_dir / "asr" / "offline_exports.json")
+    asr_mobile_data = _read_json_safe(results_dir / "asr_mobile" / "eval_metrics.json")
+    asr_mobile_offline = _read_json_safe(results_dir / "asr_mobile" / "offline_exports.json")
     doc_data = _read_json_safe(results_dir / "doc" / "eval_metrics.json")
     tts_data = _read_json_safe(results_dir / "tts" / "eval_metrics.json")
     baselines_data = _read_json_safe(results_dir / "baselines" / "eval_metrics.json")
 
-    asr_summary = _extract_asr_summary(asr_data, baselines_data)
+    asr_summary = _extract_asr_summary(asr_data, baselines_data, default_base_model="openai/whisper-large-v3-turbo", track="asr")
+    asr_mobile_summary = _extract_asr_summary(asr_mobile_data, baselines_data, default_base_model="openai/whisper-small", track="asr_mobile")
     doc_summary = _extract_doc_summary(doc_data, baselines_data)
     tts_summary = _extract_tts_summary(tts_data)
     hf_tts_samples = _list_tts_hf_samples(bool(args.fetch_hf or args.refresh_hf))
 
     challengers: dict[str, Any] = {}
-    asr_r64_data = _read_json_safe(results_dir / "asr_r64" / "eval_metrics.json")
-    if asr_r64_data:
-        challengers["asr_r64"] = _extract_asr_summary(asr_r64_data, baselines_data)
+    for asr_ch_key in ("asr_r64", "asr_v4_r64"):
+        asr_ch_data = _read_json_safe(results_dir / asr_ch_key / "eval_metrics.json")
+        if asr_ch_data:
+            challengers[asr_ch_key] = _extract_asr_summary(asr_ch_data, baselines_data)
     doc_hires_data = _read_json_safe(results_dir / "doc_hires" / "eval_metrics.json")
     if doc_hires_data:
         challengers["doc_hires"] = _extract_doc_summary(doc_hires_data, baselines_data)
-    for tts_ch_key in ("tts_lowlr", "tts_17b", "tts_6k"):
+    for tts_ch_key in ("tts_lowlr", "tts_17b", "tts_6k", "tts_v4_polish", "tts_v4_scale"):
         tts_ch_data = _read_json_safe(results_dir / tts_ch_key / "eval_metrics.json")
         if tts_ch_data:
             challengers[tts_ch_key] = _extract_tts_summary(tts_ch_data)
@@ -1504,9 +1857,16 @@ def main(argv: list[str] | None = None) -> int:
             raise SystemExit(f"Unsupported track {t!r}; expected subset of {tuple(HF_REPOS)}")
 
     card_renderers = {
-        "asr": lambda: render_asr_card(asr_summary, challengers=challengers or None),
+        "asr": lambda: render_asr_card(asr_summary, challengers=challengers or None, track="asr", offline_exports=asr_offline),
+        "asr_mobile": lambda: render_asr_card(asr_mobile_summary, challengers=None, track="asr_mobile", offline_exports=asr_mobile_offline),
         "doc": lambda: render_doc_card(doc_summary, challengers=challengers or None),
         "tts": lambda: render_tts_card(tts_summary, hf_tts_samples, challengers=challengers or None),
+    }
+    track_has_data = {
+        "asr": bool(asr_summary["has_data"] or _extract_offline_export_rows(asr_offline, HF_REPOS["asr"])),
+        "asr_mobile": bool(asr_mobile_summary["has_data"] or _extract_offline_export_rows(asr_mobile_offline, HF_REPOS["asr_mobile"])),
+        "doc": bool(doc_summary["has_data"]),
+        "tts": bool(tts_summary["has_data"]),
     }
 
     written_cards: dict[str, Path] = {}
@@ -1519,12 +1879,17 @@ def main(argv: list[str] | None = None) -> int:
         written_cards[track] = card_path
         print(f"[publish-v3] Wrote {track} card -> {card_path} ({len(card_text):,} chars)", flush=True)
 
+    offline_map = {
+        k: v for k, v in (("asr", asr_offline), ("asr_mobile", asr_mobile_offline)) if isinstance(v, dict)
+    }
     roadmap_path.parent.mkdir(parents=True, exist_ok=True)
     roadmap_text = render_roadmap(
         asr_summary,
         doc_summary,
         tts_summary,
         baselines_data,
+        asr_mobile=asr_mobile_summary,
+        offline_exports=offline_map or None,
         pushed=bool(args.push),
         hf_tts_samples=hf_tts_samples,
         challengers=challengers or None,
@@ -1533,7 +1898,12 @@ def main(argv: list[str] | None = None) -> int:
     print(f"[publish-v3] Wrote roadmap -> {roadmap_path} ({len(roadmap_text):,} chars)", flush=True)
 
     if args.push:
-        _push_cards_to_hf(written_cards)
+        push_targets = {t: p for t, p in written_cards.items() if track_has_data.get(t, False)}
+        for t in written_cards:
+            if t not in push_targets:
+                print(f"[publish-v3] Skipping HF push for {t}: no local metrics/exports data", flush=True)
+        if push_targets:
+            _push_cards_to_hf(push_targets)
 
     return 0
 

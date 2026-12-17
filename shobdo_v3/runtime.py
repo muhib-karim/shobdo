@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from array import array
 import importlib.util
+import inspect
 import io
 import json
 import math
@@ -21,11 +22,13 @@ V3_VERSION = "3.0.0-alpha.1"
 
 HF_REPOS: dict[str, str] = {
     "asr": "muhib-karim/shobdo-v3-asr",
+    "asr_mobile": "muhib-karim/shobdo-v3-asr-mobile",
     "doc": "muhib-karim/shobdo-v3-doc",
     "tts": "muhib-karim/shobdo-v3-tts",
 }
 
 ASR_BASE_MODEL = "openai/whisper-large-v3-turbo"
+ASR_MOBILE_BASE_MODEL = "openai/whisper-small"
 DOC_BASE_MODEL = "Qwen/Qwen3-VL-4B-Instruct"
 TTS_BASE_MODEL = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
 
@@ -199,6 +202,7 @@ class ShobdoV3Engine:
         self.cache_dir = Path(cache_dir).expanduser() if cache_dir is not None else None
         self._lock = threading.RLock()
         self._asr_cache: dict[tuple[str, str], dict[str, Any]] = {}
+        self._ct2_cache: dict[tuple[str, str], Any] = {}
         self._doc_cache: dict[tuple[str, str], dict[str, Any]] = {}
         self._tts_cache: dict[str, Any] = {}
 
@@ -210,9 +214,13 @@ class ShobdoV3Engine:
             dtype = torch_mod.float32
         return dev, dtype
 
-    def _load_asr(self, hf_repo: str | None = None, *, base_model: str = ASR_BASE_MODEL) -> dict[str, Any]:
+    def _load_asr(self, hf_repo: str | None = None, *, base_model: str | None = None) -> dict[str, Any]:
         repo = str(hf_repo or self.hf_repos["asr"])
-        key = (repo, base_model)
+        resolved_base = str(
+            base_model
+            or (ASR_MOBILE_BASE_MODEL if repo == self.hf_repos.get("asr_mobile") else ASR_BASE_MODEL)
+        )
+        key = (repo, resolved_base)
         with self._lock:
             if key in self._asr_cache:
                 return self._asr_cache[key]
@@ -223,23 +231,31 @@ class ShobdoV3Engine:
 
         device, dtype = self._resolve_device_and_dtype(torch)
         local_dir = snapshot_download(repo, cache_dir=str(self.cache_dir) if self.cache_dir else None)
-        proc_src = local_dir if (Path(local_dir) / "preprocessor_config.json").is_file() else base_model
+        local_p = Path(local_dir)
+        proc_src = local_dir if (local_p / "preprocessor_config.json").is_file() else resolved_base
         processor = WhisperProcessor.from_pretrained(proc_src, language="bn", task="transcribe")
-        base = WhisperForConditionalGeneration.from_pretrained(base_model, torch_dtype=dtype)
-        base.generation_config.language = "bn"
-        base.generation_config.task = "transcribe"
-        base.generation_config.forced_decoder_ids = None
 
-        has_adapter = (Path(local_dir) / "adapter_config.json").is_file()
-        if not has_adapter:
+        has_adapter = (local_p / "adapter_config.json").is_file()
+        has_full_weights = (local_p / "config.json").is_file() and (
+            (local_p / "model.safetensors").is_file() or (local_p / "pytorch_model.bin").is_file()
+        )
+        if not has_adapter and not has_full_weights:
             try:
                 has_adapter = "adapter_config.json" in set(HfApi().list_repo_files(repo))
             except Exception:
                 has_adapter = False
-        model = PeftModel.from_pretrained(base, local_dir, is_trainable=False) if has_adapter else base
+
+        if has_full_weights and not has_adapter:
+            model = WhisperForConditionalGeneration.from_pretrained(local_dir, torch_dtype=dtype)
+        else:
+            base = WhisperForConditionalGeneration.from_pretrained(resolved_base, torch_dtype=dtype)
+            model = PeftModel.from_pretrained(base, local_dir, is_trainable=False) if has_adapter else base
+        model.generation_config.language = "bn"
+        model.generation_config.task = "transcribe"
+        model.generation_config.forced_decoder_ids = None
         model.to(device)
         model.eval()
-        bundle = {"model": model, "processor": processor, "device": device, "dtype": dtype, "repo": repo}
+        bundle = {"model": model, "processor": processor, "device": device, "dtype": dtype, "repo": repo, "base_model": resolved_base}
         with self._lock:
             self._asr_cache[key] = bundle
         return bundle
@@ -411,8 +427,9 @@ class ShobdoV3Engine:
         dry_run: bool = False,
         hf_repo: str | None = None,
     ) -> dict[str, Any]:
-        """Transcribe Bangla audio via Whisper-large-v3-turbo + LoRA adapter (or dry-run fallback)."""
+        """Transcribe Bangla audio via Shobdo-ASR-v3 (or dry-run fallback)."""
         repo = str(hf_repo or self.hf_repos["asr"])
+        resolved_base = ASR_MOBILE_BASE_MODEL if repo == self.hf_repos.get("asr_mobile") else ASR_BASE_MODEL
         p = Path(audio_path)
         dur_s, sr = _probe_wav_metadata(p)
         if dry_run:
@@ -421,7 +438,7 @@ class ShobdoV3Engine:
                 "dry_run": True,
                 "task": "asr",
                 "hf_repo": repo,
-                "base_model": ASR_BASE_MODEL,
+                "base_model": resolved_base,
                 "audio_path": str(p),
                 "file_exists": p.is_file(),
                 "sample_rate": sr,
@@ -465,14 +482,14 @@ class ShobdoV3Engine:
             dtype=bundle["dtype"],
         )
         with torch.inference_mode():
-            gen = bundle["model"].generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=256)
+            gen = bundle["model"].generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=440)
         text = unicodedata.normalize("NFC", bundle["processor"].batch_decode(gen, skip_special_tokens=True)[0].strip())
         return {
             "status": "ok",
             "dry_run": False,
             "task": "asr",
             "hf_repo": repo,
-            "base_model": ASR_BASE_MODEL,
+            "base_model": str(bundle.get("base_model") or resolved_base),
             "audio_path": str(p),
             "file_exists": True,
             "sample_rate": 16000,
@@ -481,6 +498,110 @@ class ShobdoV3Engine:
             "text": text,
             "version": V3_VERSION,
         }
+
+    def dictate(
+        self,
+        audio_path: str | Path,
+        *,
+        model_tier: str = "flagship",
+        backend: str = "auto",
+        dry_run: bool = False,
+        hf_repo: str | None = None,
+    ) -> dict[str, Any]:
+        """Dictate Bangla speech via flagship or mobile ASR (faster-whisper ct2-int8 preferred, HF fallback)."""
+        tier = str(model_tier or "flagship").strip().lower()
+        if tier not in ("flagship", "mobile"):
+            raise ValueError(f"Unsupported model_tier {model_tier!r}; expected 'flagship' or 'mobile'")
+        norm_backend = str(backend or "auto").strip().lower().replace("_", "-")
+        if norm_backend not in ("auto", "faster-whisper", "transformers"):
+            raise ValueError(f"Unsupported backend {backend!r}; expected 'auto', 'faster-whisper', or 'transformers'")
+
+        repo = str(hf_repo or (self.hf_repos["asr_mobile"] if tier == "mobile" else self.hf_repos["asr"]))
+        resolved_base = ASR_MOBILE_BASE_MODEL if (tier == "mobile" or repo == self.hf_repos.get("asr_mobile")) else ASR_BASE_MODEL
+        p = Path(audio_path)
+        dur_s, sr = _probe_wav_metadata(p)
+
+        if dry_run:
+            return {
+                "status": "ok",
+                "dry_run": True,
+                "task": "asr",
+                "model_tier": tier,
+                "backend": norm_backend,
+                "hf_repo": repo,
+                "base_model": resolved_base,
+                "audio_path": str(p),
+                "file_exists": p.is_file(),
+                "sample_rate": sr,
+                "duration_s": round(dur_s, 3),
+                "language": "bn",
+                "text": unicodedata.normalize("NFC", "আমি বাংলায় কথা বলছি।"),
+                "version": V3_VERSION,
+            }
+
+        if not p.is_file():
+            raise FileNotFoundError(f"Audio file not found: {p}")
+
+        if norm_backend in ("auto", "faster-whisper"):
+            try:
+                from faster_whisper import WhisperModel
+                from huggingface_hub import snapshot_download
+
+                fw_device = "cuda" if (self.device or "").startswith("cuda") else "cpu"
+                cache_key = (repo, fw_device)
+                with self._lock:
+                    fw_model = self._ct2_cache.get(cache_key)
+                if fw_model is None:
+                    local_dir = snapshot_download(
+                        repo,
+                        allow_patterns=["ct2-int8/*"],
+                        cache_dir=str(self.cache_dir) if self.cache_dir else None,
+                    )
+                    ct2_dir = Path(local_dir) / "ct2-int8"
+                    if not (ct2_dir / "model.bin").is_file():
+                        raise FileNotFoundError(f"CTranslate2 INT8 bundle 'ct2-int8/model.bin' not found in {repo}")
+                    fw_model = WhisperModel(str(ct2_dir), device=fw_device, compute_type="int8")
+                    with self._lock:
+                        self._ct2_cache[cache_key] = fw_model
+
+                fw_kwargs: dict[str, Any] = {"language": "bn", "task": "transcribe"}
+                try:
+                    sig = inspect.signature(fw_model.transcribe)
+                    if "max_new_tokens" in sig.parameters:
+                        fw_kwargs["max_new_tokens"] = 440
+                except (TypeError, ValueError):
+                    pass
+                segments, _ = fw_model.transcribe(str(p), **fw_kwargs)
+                text = unicodedata.normalize(
+                    "NFC",
+                    " ".join(
+                        str(getattr(seg, "text", "")).strip()
+                        for seg in segments
+                        if str(getattr(seg, "text", "")).strip()
+                    ).strip(),
+                )
+                return {
+                    "status": "ok",
+                    "dry_run": False,
+                    "task": "asr",
+                    "model_tier": tier,
+                    "backend": "faster-whisper",
+                    "hf_repo": repo,
+                    "base_model": resolved_base,
+                    "audio_path": str(p),
+                    "file_exists": True,
+                    "sample_rate": sr,
+                    "duration_s": round(dur_s, 3),
+                    "language": "bn",
+                    "text": text,
+                    "version": V3_VERSION,
+                }
+            except Exception:
+                if norm_backend == "faster-whisper":
+                    raise
+
+        res = self.transcribe(p, dry_run=False, hf_repo=repo)
+        return {**res, "model_tier": tier, "backend": "transformers"}
 
     def read_document(
         self,
@@ -674,6 +795,7 @@ class ShobdoV3Engine:
 
 __all__ = [
     "ASR_BASE_MODEL",
+    "ASR_MOBILE_BASE_MODEL",
     "DOC_BASE_MODEL",
     "DOC_MODES",
     "HF_REPOS",

@@ -112,6 +112,7 @@ def check_fleet_safety(
 def build_source_bundle(out_tar: Path) -> Path:
     out_tar.parent.mkdir(parents=True, exist_ok=True)
     include_dirs = ("shobdo_v3", "shobdo_norm", "scripts/v3")
+    extra_files = ("docs/samples/audio/voice_bd_female.wav",)
     with tarfile.open(out_tar, "w:gz") as tf:
         for rel in include_dirs:
             src = REPO_ROOT / rel
@@ -120,6 +121,10 @@ def build_source_bundle(out_tar: Path) -> Path:
             for p in sorted(src.rglob("*")):
                 if p.is_file() and "__pycache__" not in p.parts and not p.name.endswith(".pyc"):
                     tf.add(p, arcname=str(p.relative_to(REPO_ROOT)))
+        for rel in extra_files:
+            fp = REPO_ROOT / rel
+            if fp.is_file():
+                tf.add(fp, arcname=rel)
     return out_tar
 
 

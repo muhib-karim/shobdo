@@ -19,6 +19,14 @@ export const V3_HF_REPOS = {
     title: "Shobdo-ASR-v3",
     baseModel: "openai/whisper-large-v3-turbo",
     metricsUrl: "https://huggingface.co/muhib-karim/shobdo-v3-asr/resolve/main/eval_metrics.json",
+    offlineExportsUrl: "https://huggingface.co/muhib-karim/shobdo-v3-asr/resolve/main/offline_exports.json",
+  },
+  asr_mobile: {
+    id: "muhib-karim/shobdo-v3-asr-mobile",
+    title: "Shobdo-ASR-v3-Mobile",
+    baseModel: "openai/whisper-small",
+    metricsUrl: "https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile/resolve/main/eval_metrics.json",
+    offlineExportsUrl: "https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile/resolve/main/offline_exports.json",
   },
   doc: {
     id: "muhib-karim/shobdo-v3-doc",
@@ -34,6 +42,97 @@ export const V3_HF_REPOS = {
   },
   spaceUrl: "https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio",
 };
+
+export const DICTATION_GUIDES = {
+  futo: {
+    title: "Android: FUTO Voice Input (Offline Keyboard)",
+    summary: "Recommended: Shobdo-ASR-v3-Mobile GGML Q5_0 (gguf/ggml-shobdo-asr-v3-mobile-q5_0.bin) or Q4_K for <=4 GB RAM phones.",
+    steps: [
+      {
+        title: "Download GGML / GGUF Model",
+        body: "Tap the 1-click GGML Q5_0 (or Q4_K) download link under Shobdo-ASR-v3-Mobile above and save the .bin file in Downloads.",
+      },
+      {
+        title: "Import into FUTO Voice Input",
+        body: "Open FUTO Voice Input -> Models -> Custom / Import Whisper Model, then pick your downloaded .bin file.",
+      },
+      {
+        title: "Lock Language to Bengali (bn)",
+        body: "Pin language to Bengali (bn) (avoid Auto-Detect for Banglish) and enable FUTO Voice Input as your Android voice keyboard.",
+      },
+    ],
+    cmdLabel: "FUTO Voice Input Direct GGML Q5_0 URL",
+    cmd: "https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile/resolve/main/gguf/ggml-shobdo-asr-v3-mobile-q5_0.bin",
+  },
+  whisperboard: {
+    title: "Android: WhisperBoard (Offline IME)",
+    summary: "Recommended: Shobdo-ASR-v3-Mobile GGML Q5_0 or Q8_0 for crisp Bengali & Banglish dictation.",
+    steps: [
+      {
+        title: "Save Mobile GGML Weights",
+        body: "Download Shobdo-ASR-v3-Mobile GGML Q5_0 (or Q8_0 on 6+ GB RAM devices) from the export table above.",
+      },
+      {
+        title: "Load Local Model in WhisperBoard",
+        body: "Open WhisperBoard -> Settings -> Models -> Import / Add Custom GGML .bin Model, choose the downloaded file, and set it active.",
+      },
+      {
+        title: "Enable Bengali Keyboard",
+        body: "Set language strictly to Bengali (bn), enable WhisperBoard in Android Languages & Input, and hold the mic button to dictate offline.",
+      },
+    ],
+    cmdLabel: "WhisperBoard Direct GGML Q5_0 URL",
+    cmd: "https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile/resolve/main/gguf/ggml-shobdo-asr-v3-mobile-q5_0.bin",
+  },
+  macwhisper: {
+    title: "iOS / MacWhisper (Mac, iPhone & iPad)",
+    summary: "Use Shobdo-ASR-v3 (gguf/ggml-shobdo-asr-v3-q5_0.bin) on Mac, or Shobdo-ASR-v3-Mobile on iPhone/iPad.",
+    steps: [
+      {
+        title: "Download Quantized GGML File",
+        body: "Click GGML Q5_0 or Q8_0 under Shobdo-ASR-v3 (Mac) or Shobdo-ASR-v3-Mobile (iPhone/iPad) above.",
+      },
+      {
+        title: "Add Custom GGML Model",
+        body: "Open MacWhisper (Manage Models -> Add Local / Custom Model .bin) or iOS Whisper apps and select the downloaded file.",
+      },
+      {
+        title: "Transcribe Bangla Offline",
+        body: "Choose Bengali (bn) instead of Auto-Detect, then dictate live or drop audio notes for local transcription.",
+      },
+    ],
+    cmdLabel: "MacWhisper Flagship Direct GGML Q5_0 URL",
+    cmd: "https://huggingface.co/muhib-karim/shobdo-v3-asr/resolve/main/gguf/ggml-shobdo-asr-v3-q5_0.bin",
+  },
+  cli: {
+    title: "Desktop CLI: shobdo v3 dictate",
+    summary: "Run offline Bangla dictation or WAV transcription via faster-whisper (ct2-int8) or transformers.",
+    steps: [
+      {
+        title: "Install Shobdo CLI",
+        body: "Install Shobdo locally with faster-whisper or transformers support.",
+      },
+      {
+        title: "Choose Mobile or Flagship Tier",
+        body: "Use --model mobile for 244M CTranslate2 INT8 speed or --model flagship for Whisper-large-v3-turbo accuracy.",
+      },
+      {
+        title: "Run Offline Dictation",
+        body: "Run shobdo v3 dictate <audio.wav> --model mobile --backend faster-whisper --json in terminal.",
+      },
+    ],
+    cmdLabel: "shobdo v3 dictate CLI Command",
+    cmd: "shobdo v3 dictate call_banglish.wav --model mobile --backend faster-whisper --json",
+  },
+};
+
+const EXPECTED_EXPORT_SPECS = [
+  { format: "GGML / GGUF", quant: "Q4_K", target: "FUTO Voice Input / WhisperBoard (smallest)" },
+  { format: "GGML / GGUF", quant: "Q5_0", target: "FUTO / WhisperBoard / MacWhisper (balanced)" },
+  { format: "GGML / GGUF", quant: "Q8_0", target: "MacWhisper / Desktop / High-RAM Mobile" },
+  { format: "CTranslate2", quant: "INT8", target: "faster-whisper / shobdo v3 dictate" },
+  { format: "ONNX", quant: "INT8", target: "ONNX Runtime Edge / Android / Desktop" },
+];
 
 export const ASR_SPLIT_SPECS = [
   { key: "fleurs_bn_test", shortLabel: "fleurs", label: "FLEURS bn_in Test" },
@@ -421,6 +520,7 @@ export function parseHfMetricsSnapshot(trackKey, spec, rawJson, errorMsg = null)
       latestSummary: errorMsg ? `Awaiting upload (${errorMsg})` : "Awaiting live HF checkpoint",
       deltaLabel: "Pending",
       epochTag: null,
+      bestEpochTag: null,
       splits: [],
       docTracks: [],
       ttsRows: [],
@@ -443,7 +543,7 @@ export function parseHfMetricsSnapshot(trackKey, spec, rawJson, errorMsg = null)
     trained.push(latest);
   }
 
-  if (trackKey === "asr") {
+  if (trackKey === "asr" || trackKey === "asr_mobile") {
     let bestEntry = baseEntry || latest;
     if (trained.length) {
       bestEntry = trained.reduce((best, cand) => {
@@ -500,6 +600,7 @@ export function parseHfMetricsSnapshot(trackKey, spec, rawJson, errorMsg = null)
       latestSummary: fmtAsrSummary(latMetrics),
       deltaLabel: delta,
       epochTag: null,
+      bestEpochTag: null,
       splits,
       docTracks: [],
       ttsRows: [],
@@ -555,6 +656,7 @@ export function parseHfMetricsSnapshot(trackKey, spec, rawJson, errorMsg = null)
       latestSummary: fmtDocSummary(latMetrics),
       deltaLabel: delta,
       epochTag: null,
+      bestEpochTag: null,
       splits: [],
       docTracks,
       ttsRows: [],
@@ -635,6 +737,7 @@ export function parseHfMetricsSnapshot(trackKey, spec, rawJson, errorMsg = null)
     latestSummary: fmtTtsSummary(latMetrics),
     deltaLabel: delta,
     epochTag: ep,
+    bestEpochTag: trained.length ? bestEp : ep,
     splits: [],
     docTracks: [],
     ttsRows,
@@ -644,8 +747,11 @@ export function parseHfMetricsSnapshot(trackKey, spec, rawJson, errorMsg = null)
 
 export function resolveTtsSampleUrls(epochTag = null, sampleName = "sample_04.wav") {
   const base = "https://huggingface.co/muhib-karim/shobdo-v3-tts/resolve/main/samples";
+  const hints = Array.isArray(epochTag) ? epochTag : (epochTag ? [epochTag] : []);
   const epochs = [];
-  if (epochTag && epochTag !== "auto") epochs.push(String(epochTag));
+  for (const h of hints) {
+    if (h && h !== "auto" && !epochs.includes(String(h))) epochs.push(String(h));
+  }
   for (const fallbackEp of ["epoch_4", "epoch_3", "epoch_2", "epoch_1", "epoch_0_baseline"]) {
     if (!epochs.includes(fallbackEp)) epochs.push(fallbackEp);
   }
@@ -670,8 +776,12 @@ export function renderBenchmarkGrid(cardsMount, tableMount, snapshots, detailsMo
   }
 
   const detailNodes = [];
-  const asrSnap = list.find((s) => s.track === "asr" && Array.isArray(s.splits) && s.splits.length);
-  if (asrSnap) {
+  for (const [trackKey, heading] of [
+    ["asr", "ASR Split (5 Held-Out)"],
+    ["asr_mobile", "Mobile ASR Split (Whisper-small 244M, 5 Held-Out)"],
+  ]) {
+    const asrSnap = list.find((s) => s.track === trackKey && Array.isArray(s.splits) && s.splits.length);
+    if (!asrSnap) continue;
     const asrRows = asrSnap.splits.map((sp) => {
       const tr = document.createElement("tr");
       const deltaStr = sp.deltaWerPp !== null ? `${sp.deltaWerPp > 0 ? "+" : ""}${sp.deltaWerPp.toFixed(2)} pp` : "pending";
@@ -685,7 +795,7 @@ export function renderBenchmarkGrid(cardsMount, tableMount, snapshots, detailsMo
       return tr;
     });
     detailNodes.push(
-      makeDomTable(["ASR Split (5 Held-Out)", "Step 0 WER / CER", `Best (${asrSnap.bestProgressLabel})`, `Latest (${asrSnap.progressLabel})`, "WER Delta"], asrRows),
+      makeDomTable([heading, "Step 0 WER / CER", `Best (${asrSnap.bestProgressLabel})`, `Latest (${asrSnap.progressLabel})`, "WER Delta"], asrRows),
     );
   }
 
@@ -763,6 +873,189 @@ export function renderBenchmarkGrid(cardsMount, tableMount, snapshots, detailsMo
   }
 }
 
+function normalizeExportUrl(repoId, rawUrl, rawPath) {
+  const u = String(rawUrl || "").trim();
+  if (/^https:\/\/(?:huggingface\.co|[^/]+\.huggingface\.co|[^/]+\.hf\.co)\//i.test(u)) return u;
+  const rel = String(rawPath || "").trim().replace(/^\/+/, "");
+  if (!rel) return `https://huggingface.co/${repoId}/tree/main`;
+  if (rel.endsWith("/")) return `https://huggingface.co/${repoId}/tree/main/${rel.slice(0, -1)}`;
+  const looksDirectory = !/\.[a-z0-9]{1,8}$/i.test(rel);
+  return looksDirectory
+    ? `https://huggingface.co/${repoId}/tree/main/${rel}`
+    : `https://huggingface.co/${repoId}/resolve/main/${rel}`;
+}
+
+function classifyFormat(rawFmt, rawName, hintKey = "") {
+  const probe = `${rawFmt || ""} ${rawName || ""} ${hintKey || ""}`.toLowerCase();
+  if (probe.includes("gguf")) return "GGUF";
+  if (probe.includes("ggml")) return "GGML";
+  if (probe.includes("ctranslate2") || probe.includes("ct2")) return "CTranslate2 INT8";
+  if (probe.includes("onnx")) return "ONNX INT8";
+  if (probe.includes("merged")) return "Merged HF";
+  return rawFmt ? String(rawFmt) : "Export";
+}
+
+function classifyQuant(rawQuant, rawName, hintKey = "") {
+  const probe = `${rawQuant || ""} ${rawName || ""} ${hintKey || ""}`.toLowerCase();
+  if (probe.includes("q4_k")) return "Q4_K";
+  if (probe.includes("q5_0")) return "Q5_0";
+  if (probe.includes("q8_0")) return "Q8_0";
+  if (probe.includes("int8")) return "INT8";
+  if (probe.includes("fp16") || probe.includes("f16")) return "FP16";
+  return rawQuant ? String(rawQuant).toUpperCase() : "Standard";
+}
+
+function formatExportSize(entry) {
+  const mb = toFiniteNum(entry?.mb ?? entry?.size_mb);
+  if (mb !== null && mb > 0) return `${mb.toFixed(1)} MB`;
+  const bytes = toFiniteNum(entry?.size_bytes ?? entry?.bytes);
+  if (bytes !== null && bytes > 0) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return null;
+}
+
+export function parseOfflineExportsSnapshot(trackKey, spec, rawJson, errorMsg = null) {
+  const repoUrl = `https://huggingface.co/${spec.id}`;
+  const treeUrl = `${repoUrl}/tree/main`;
+  if (!rawJson || typeof rawJson !== "object") {
+    return {
+      track: trackKey,
+      id: spec.id,
+      title: spec.title,
+      baseModel: spec.baseModel,
+      status: "building",
+      statusText: errorMsg ? `Building / awaiting (${errorMsg})` : "Building / awaiting export",
+      repoUrl,
+      treeUrl,
+      items: [],
+    };
+  }
+  const items = [];
+  const seen = new Set();
+  const pushItem = (obj, fmtHint = "", quantHint = "") => {
+    if (!obj || typeof obj !== "object") return;
+    const relPath = obj.rel_path || obj.path_in_repo || obj.path || obj.repo_path || obj.file || obj.filename || "";
+    const url = normalizeExportUrl(spec.id, obj.download_url || obj.url, relPath);
+    const key = `${url}|${obj.filename || relPath}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const filename = String(obj.filename || (relPath ? relPath.split("/").pop() : "") || fmtHint || "model");
+    const fmt = classifyFormat(obj.format || obj.kind, filename, fmtHint);
+    const quant = classifyQuant(obj.quant || obj.quantization, filename, quantHint);
+    const sizeLabel = formatExportSize(obj);
+    const target = obj.target || obj.clients || (
+      fmt === "GGML" || fmt === "GGUF"
+        ? "FUTO / WhisperBoard / MacWhisper"
+        : fmt.includes("CTranslate2")
+          ? "faster-whisper / shobdo v3 dictate"
+          : fmt.includes("ONNX")
+            ? "ONNX Runtime Edge / Mobile"
+            : "HF Hub"
+    );
+    items.push({
+      format: fmt,
+      quant,
+      filename,
+      url,
+      sizeLabel,
+      target: Array.isArray(target) ? target.join(", ") : String(target),
+    });
+  };
+  const scanNode = (node, fmtHint = "", quantHint = "") => {
+    if (Array.isArray(node)) {
+      for (const elItem of node) scanNode(elItem, fmtHint, quantHint);
+      return;
+    }
+    if (!node || typeof node !== "object") return;
+    if (node.rel_path || node.filename || node.path_in_repo || node.path || node.download_url || node.url || node.file) {
+      pushItem(node, fmtHint, quantHint);
+      if (Array.isArray(node.files)) {
+        for (const subF of node.files) scanNode(subF, fmtHint || node.format, quantHint || node.quant);
+      }
+      return;
+    }
+    for (const [k, v] of Object.entries(node)) {
+      if (["schema_version", "dry_run", "hf_repo", "repo_id", "base_model", "mode", "prefix", "updated_at", "exported_at", "generated_at_utc", "verified_sample_wav", "onnx_status", "status", "notes"].includes(k)) continue;
+      const nextFmt = /ggml|gguf|ctranslate|ct2|onnx|merged/i.test(k) ? k : fmtHint;
+      const nextQuant = /q4|q5|q8|int8|fp16/i.test(k) ? k : quantHint;
+      scanNode(v, nextFmt, nextQuant);
+    }
+  };
+  scanNode(rawJson.artifacts ?? rawJson.exports ?? rawJson.formats ?? rawJson.files ?? rawJson);
+  return {
+    track: trackKey,
+    id: spec.id,
+    title: spec.title,
+    baseModel: rawJson.base_model || spec.baseModel,
+    status: items.length ? "live" : "building",
+    statusText: items.length ? `LIVE (${items.length} artifact(s))` : String(rawJson.status || "Building export"),
+    repoUrl,
+    treeUrl,
+    items,
+  };
+}
+
+export function renderOfflineExportsPanel(mountEl, badgeEl, exportSnapshots) {
+  if (!mountEl) return;
+  const list = Array.isArray(exportSnapshots) ? exportSnapshots : [];
+  const liveCount = list.filter((s) => s.status === "live").length;
+  if (badgeEl) {
+    badgeEl.textContent = liveCount
+      ? `${liveCount} / ${list.length} Export Manifests Live`
+      : "GGML / GGUF | CTranslate2 INT8 | ONNX INT8 (Auto-Syncing)";
+  }
+  const cards = list.map((snap) => {
+    const card = makeEl("div", "frontier-card");
+    const head = makeEl("div", "frontier-card-head");
+    head.append(
+      makeEl("h3", "", `${snap.title} (${snap.baseModel})`),
+      makeEl("span", snap.status === "live" ? "ar-badge ar-badge-keep" : "ar-badge ar-badge-baseline", snap.statusText),
+    );
+    const rows = snap.items.length
+      ? snap.items.map((item) => {
+        const tr = document.createElement("tr");
+        const linkCell = document.createElement("td");
+        linkCell.appendChild(
+          makeEl("a", "link-action", "1-Click Download", {
+            href: item.url,
+            target: "_blank",
+            rel: "noopener",
+            download: item.filename,
+          }),
+        );
+        tr.append(
+          makeEl("td", "mono-seq", `${item.format} ${item.quant}`),
+          makeEl("td", "mono-seq", item.filename),
+          makeEl("td", "mono-seq", item.sizeLabel || "pending"),
+          makeEl("td", "", item.target),
+          linkCell,
+        );
+        return tr;
+      })
+      : EXPECTED_EXPORT_SPECS.map((exp) => {
+        const tr = document.createElement("tr");
+        const linkCell = document.createElement("td");
+        linkCell.appendChild(
+          makeEl("a", "link-action", "Browse HF Repo", {
+            href: snap.treeUrl,
+            target: "_blank",
+            rel: "noopener",
+          }),
+        );
+        tr.append(
+          makeEl("td", "mono-seq", `${exp.format} ${exp.quant}`),
+          makeEl("td", "mono-seq", "building / awaiting upload"),
+          makeEl("td", "mono-seq", "pending"),
+          makeEl("td", "", exp.target),
+          linkCell,
+        );
+        return tr;
+      });
+    card.append(head, makeDomTable(["Format", "Artifact", "Size", "Target Apps", "Download"], rows));
+    return card;
+  });
+  mountEl.replaceChildren(...cards);
+}
+
 export function renderPrescriptionPanel(tableMount, spokenEl, jsonEl, countBadge, rxList, onRemove) {
   const result = buildPlainBanglaPrescription(rxList);
   if (countBadge) countBadge.textContent = `${result.medicines.length} medicine(s)`;
@@ -833,6 +1126,13 @@ if (typeof document !== "undefined") {
   const hfCardsMount = $id("v3-hf-cards");
   const hfTableMount = $id("v3-hf-table-mount");
   const hfDetailsMount = $id("v3-hf-details-mount");
+  const exportsMount = $id("v3-exports-mount");
+  const exportsBadge = $id("v3-exports-badge");
+  const guideStatusEl = $id("v3-guide-status");
+  const guideStepsMount = $id("v3-guide-steps");
+  const guideCmdLabelEl = $id("v3-guide-cmd-label");
+  const guideCmdEl = $id("v3-guide-cmd");
+  const copyGuideBtn = $id("v3-copy-guide-cmd-btn");
 
   const brandIn = $id("v3-med-brand");
   const brandList = $id("v3-dgda-brands");
@@ -861,6 +1161,38 @@ if (typeof document !== "undefined") {
   const porchaCsvEl = $id("v3-porcha-csv");
   const copyCsvBtn = $id("v3-copy-csv-btn");
 
+  const renderGuideTab = (tabKey) => {
+    const g = DICTATION_GUIDES[tabKey] || DICTATION_GUIDES.futo;
+    if (guideStatusEl) guideStatusEl.textContent = `${g.title}: ${g.summary}`;
+    if (guideStepsMount) {
+      const cards = g.steps.map((st, idx) => {
+        const card = makeEl("div", "modality-deck-card");
+        const head = makeEl("div", "modality-deck-head");
+        head.append(
+          makeEl("h4", "modality-deck-title", `Step ${idx + 1}: ${st.title}`),
+          makeEl("span", "sample-badge", `${idx + 1}/3`),
+        );
+        card.append(head, makeEl("p", "modality-deck-desc", st.body));
+        return card;
+      });
+      guideStepsMount.replaceChildren(...cards);
+    }
+    if (guideCmdLabelEl) guideCmdLabelEl.textContent = g.cmdLabel;
+    if (guideCmdEl) guideCmdEl.textContent = g.cmd;
+  };
+  renderGuideTab("futo");
+
+  document.querySelectorAll("[data-guide-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-guide-tab]").forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+      renderGuideTab(btn.dataset.guideTab || "futo");
+    });
+  });
+
+  copyGuideBtn?.addEventListener("click", async () => {
+    if (await copyText(guideCmdEl?.textContent || "")) flashText(copyGuideBtn, "Copied");
+  });
+
   if (brandList) {
     const seenBrands = new Set();
     const opts = [];
@@ -874,6 +1206,7 @@ if (typeof document !== "undefined") {
 
   let rxState = DEFAULT_RX_ITEMS.map((item) => ({ ...item }));
   let latestTtsEpoch = null;
+  let bestTtsEpoch = null;
   let latestTtsPairs = [];
   let ttsBlobUrl = null;
 
@@ -975,7 +1308,7 @@ if (typeof document !== "undefined") {
 
   playHfTtsBtn?.addEventListener("click", async () => {
     const selectedEpoch = String(ttsEpochSel?.value || "auto");
-    const epochHint = selectedEpoch !== "auto" ? selectedEpoch : latestTtsEpoch;
+    const epochHint = selectedEpoch !== "auto" ? selectedEpoch : [bestTtsEpoch, latestTtsEpoch];
     const sampleFile = String(ttsSampleSel?.value || "sample_04.wav");
     const candidates = resolveTtsSampleUrls(epochHint, sampleFile);
     if (rxAudioStatus) rxAudioStatus.textContent = `Probing 24 kHz Shobdo-TTS-v3 HF Hub ${sampleFile}...`;
@@ -1034,38 +1367,61 @@ if (typeof document !== "undefined") {
   async function refreshHfTelemetry() {
     if (hfStatusEl) {
       hfStatusEl.className = "status-line";
-      hfStatusEl.textContent = "Fetching live eval_metrics.json from Hugging Face Hub...";
+      hfStatusEl.textContent = "Fetching live eval_metrics.json and offline_exports.json from Hugging Face Hub...";
     }
     const entries = [
       ["asr", V3_HF_REPOS.asr],
+      ["asr_mobile", V3_HF_REPOS.asr_mobile],
       ["doc", V3_HF_REPOS.doc],
       ["tts", V3_HF_REPOS.tts],
     ];
-    const snapshots = await Promise.all(
-      entries.map(async ([key, spec]) => {
-        try {
-          const resp = await fetch(spec.metricsUrl, { cache: "no-store" });
-          if (!resp.ok) return parseHfMetricsSnapshot(key, spec, null, `HTTP ${resp.status}`);
-          const json = await resp.json();
-          return parseHfMetricsSnapshot(key, spec, json);
-        } catch (err) {
-          reportDiagnostic(`v3-hf-${key}`, err);
-          return parseHfMetricsSnapshot(key, spec, null, "offline / pending");
-        }
-      }),
-    );
+    const exportEntries = [
+      ["asr_mobile", V3_HF_REPOS.asr_mobile],
+      ["asr", V3_HF_REPOS.asr],
+    ];
+    const [snapshots, exportSnapshots] = await Promise.all([
+      Promise.all(
+        entries.map(async ([key, spec]) => {
+          try {
+            const resp = await fetch(spec.metricsUrl, { cache: "no-store" });
+            if (!resp.ok) return parseHfMetricsSnapshot(key, spec, null, `HTTP ${resp.status}`);
+            const json = await resp.json();
+            return parseHfMetricsSnapshot(key, spec, json);
+          } catch (err) {
+            reportDiagnostic(`v3-hf-${key}`, err);
+            return parseHfMetricsSnapshot(key, spec, null, "offline / pending");
+          }
+        }),
+      ),
+      Promise.all(
+        exportEntries.map(async ([key, spec]) => {
+          try {
+            const resp = await fetch(spec.offlineExportsUrl, { cache: "no-store" });
+            if (!resp.ok) return parseOfflineExportsSnapshot(key, spec, null, `HTTP ${resp.status}`);
+            const json = await resp.json();
+            return parseOfflineExportsSnapshot(key, spec, json);
+          } catch (err) {
+            reportDiagnostic(`v3-hf-exports-${key}`, err);
+            return parseOfflineExportsSnapshot(key, spec, null, "offline / pending");
+          }
+        }),
+      ),
+    ]);
     const ttsSnap = snapshots.find((s) => s.track === "tts");
     if (ttsSnap?.epochTag) latestTtsEpoch = ttsSnap.epochTag;
+    if (ttsSnap?.bestEpochTag) bestTtsEpoch = ttsSnap.bestEpochTag;
     if (Array.isArray(ttsSnap?.pairs)) {
       latestTtsPairs = ttsSnap.pairs;
       syncTtsShowcaseUi();
     }
     renderBenchmarkGrid(hfCardsMount, hfTableMount, snapshots, hfDetailsMount);
+    renderOfflineExportsPanel(exportsMount, exportsBadge, exportSnapshots);
     const liveCount = snapshots.filter((s) => s.status === "live").length;
+    const liveExports = exportSnapshots.filter((s) => s.status === "live").length;
     if (hfStatusEl) {
-      hfStatusEl.className = liveCount ? "status-line ready" : "status-line";
-      hfStatusEl.textContent = liveCount
-        ? `Live HF Hub telemetry loaded (${liveCount}/3 v3 models active).`
+      hfStatusEl.className = liveCount || liveExports ? "status-line ready" : "status-line";
+      hfStatusEl.textContent = liveCount || liveExports
+        ? `Live HF Hub telemetry loaded (${liveCount}/4 v3 models, ${liveExports}/2 offline export manifests).`
         : "Awaiting live HF checkpoint uploads (showing clean offline preview state).";
     }
   }

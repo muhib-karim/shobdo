@@ -1,0 +1,1548 @@
+/**
+ * Shobdo v3 Bangla Studio -- Standalone Static Hugging Face Space Controller.
+ * Fetches live eval_metrics.json (4 repos) and offline_exports.json (2 ASR repos),
+ * serves 1-click GGML/GGUF/CT2/ONNX download links + 3-step dictation install guides,
+ * 87-brand DGDA Rx plain-Bangla explainer, 24 kHz TTS audition, and Porcha/CLI quickstart.
+ * Strict-CSP pure-DOM ESM module. License: Apache-2.0.
+ */
+
+export const V3_HF_REPOS = {
+  asr_mobile: {
+    id: "muhib-karim/shobdo-v3-asr-mobile",
+    title: "Shobdo-ASR-v3-Mobile",
+    subtitle: "244M Mobile Dictation (Android / iOS / Edge)",
+    baseModel: "openai/whisper-small",
+    metricsUrl: "https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile/resolve/main/eval_metrics.json",
+    offlineExportsUrl: "https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile/resolve/main/offline_exports.json",
+  },
+  asr: {
+    id: "muhib-karim/shobdo-v3-asr",
+    title: "Shobdo-ASR-v3",
+    subtitle: "Flagship Bangla, Banglish & Dialect ASR (Desktop / GPU)",
+    baseModel: "openai/whisper-large-v3-turbo",
+    metricsUrl: "https://huggingface.co/muhib-karim/shobdo-v3-asr/resolve/main/eval_metrics.json",
+    offlineExportsUrl: "https://huggingface.co/muhib-karim/shobdo-v3-asr/resolve/main/offline_exports.json",
+  },
+  doc: {
+    id: "muhib-karim/shobdo-v3-doc",
+    title: "Shobdo-Doc-v3",
+    subtitle: "Bangla Prescription, Porcha & Handwriting VLM",
+    baseModel: "Qwen/Qwen3-VL-4B-Instruct",
+    metricsUrl: "https://huggingface.co/muhib-karim/shobdo-v3-doc/resolve/main/eval_metrics.json",
+  },
+  tts: {
+    id: "muhib-karim/shobdo-v3-tts",
+    title: "Shobdo-TTS-v3",
+    subtitle: "24 kHz Zero-Shot Bangla Voice Cloning",
+    baseModel: "Qwen/Qwen3-TTS-12Hz",
+    metricsUrl: "https://huggingface.co/muhib-karim/shobdo-v3-tts/resolve/main/eval_metrics.json",
+  },
+  spaceUrl: "https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio",
+};
+
+export const ASR_SPLIT_SPECS = [
+  { key: "fleurs_bn_test", shortLabel: "fleurs", label: "FLEURS bn_in Test" },
+  { key: "subakko_bd_test", shortLabel: "subakko", label: "SUBAK.KO bn-BD Test" },
+  { key: "subakko_noisy_5db", shortLabel: "noisy_5db", label: "SUBAK.KO Telephony 5 dB" },
+  { key: "ben10_dialect_test", shortLabel: "ben10", label: "Ben-10 Dialect Held-Out" },
+  { key: "commonvoice_bn_test", shortLabel: "commonvoice", label: "Common Voice 17 bn" },
+];
+
+export const TTS_SHOWCASE_SAMPLES = [
+  { idx: 0, file: "sample_00.wav", label: "sample_00 (BD Bangla Intro)", prompt: "আমি বাংলায় কথা বলছি এবং এটি বাংলাদেশের মানুষের জন্য তৈরি কৃত্রিম কণ্ঠস্বর।" },
+  { idx: 1, file: "sample_01.wav", label: "sample_01 (Dhaka Weather)", prompt: "আজ ঢাকায় হালকা বৃষ্টি হচ্ছে, তবে বিকেলে আবহাওয়া ভালো থাকবে।" },
+  { idx: 2, file: "sample_02.wav", label: "sample_02 (Fintech Safety)", prompt: "আপনার বিকাশ অ্যাকাউন্টের পাসওয়ার্ড কখনো কারও সাথে শেয়ার করবেন না।" },
+  { idx: 3, file: "sample_03.wav", label: "sample_03 (Currency & Date)", prompt: "৳১,২৫০ আগামী ২৬শে মার্চের মধ্যে পরিশোধ করতে হবে।" },
+  { idx: 4, file: "sample_04.wav", label: "sample_04 (Prescription Readout)", prompt: "1 নম্বর ওষুধ Napa 500mg, সকালে খাবার পর একটি, রাতে খাবার পর একটি করে, ৫ দিন খাবেন।" },
+  { idx: 5, file: "sample_05.wav", label: "sample_05 (Regional Dialects)", prompt: "সিলেট ও চট্টগ্রামের আঞ্চলিক উচ্চারণ বুঝতে পারা এখন আরও সহজ হবে।" },
+];
+
+export const DICTATION_GUIDES = {
+  futo: {
+    title: "Android: FUTO Voice Input (100% Offline Keyboard Dictation)",
+    summary: "Recommended: Shobdo-ASR-v3-Mobile GGML Q5_0 (gguf/ggml-shobdo-asr-v3-mobile-q5_0.bin) or Q4_K for <=4 GB RAM phones.",
+    steps: [
+      {
+        title: "Download GGML / GGUF Model",
+        body: "Tap the 1-click GGML Q5_0 (or Q4_K) download button under Shobdo-ASR-v3-Mobile above and save the .bin file to your phone's Downloads folder.",
+      },
+      {
+        title: "Import into FUTO Voice Input",
+        body: "Open FUTO Voice Input -> Models -> Custom / Import Whisper Model, then select the downloaded .bin file from Downloads.",
+      },
+      {
+        title: "Lock Language to Bengali (bn)",
+        body: "Set Primary Language to Bengali (bn) (avoid Auto-Detect so Banglish stays accurate), enable FUTO Voice Input in Android Keyboard Settings, and tap the mic key.",
+      },
+    ],
+    cmdLabel: "FUTO Voice Input Recommended Direct GGML Q5_0 URL",
+    cmd: "https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile/resolve/main/gguf/ggml-shobdo-asr-v3-mobile-q5_0.bin",
+  },
+  whisperboard: {
+    title: "Android: WhisperBoard (Private Offline IME Keyboard)",
+    summary: "Recommended: Shobdo-ASR-v3-Mobile GGML Q5_0 (or Q8_0 on 6+ GB RAM devices) for crisp Bengali & Banglish typing.",
+    steps: [
+      {
+        title: "Save Mobile GGML Weights",
+        body: "Download Shobdo-ASR-v3-Mobile GGML Q5_0 (or Q8_0) from the 1-click export list above.",
+      },
+      {
+        title: "Load Local Model in WhisperBoard",
+        body: "Open WhisperBoard -> Settings -> Models -> Import / Add Custom GGML .bin Model, select the downloaded file, and verify it is active.",
+      },
+      {
+        title: "Enable Bengali Input Method",
+        body: "Set the model language strictly to Bengali (bn), enable WhisperBoard in Android Languages & Input, and press the mic key to dictate offline.",
+      },
+    ],
+    cmdLabel: "WhisperBoard Recommended Direct GGML Q5_0 URL",
+    cmd: "https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile/resolve/main/gguf/ggml-shobdo-asr-v3-mobile-q5_0.bin",
+  },
+  macwhisper: {
+    title: "iOS / MacWhisper (Apple Silicon Mac, iPhone & iPad)",
+    summary: "Use Shobdo-ASR-v3 (gguf/ggml-shobdo-asr-v3-q5_0.bin) on Mac, or Shobdo-ASR-v3-Mobile on iPhone/iPad.",
+    steps: [
+      {
+        title: "Download Apple-Ready GGML File",
+        body: "Click GGML Q5_0 or Q8_0 under Shobdo-ASR-v3 (Mac) or Shobdo-ASR-v3-Mobile (iPhone/iPad) to download the quantized .bin file.",
+      },
+      {
+        title: "Import Custom GGML in App",
+        body: "In MacWhisper (Manage Models -> Add Local / Custom Model .bin) or iOS Whisper apps, select the downloaded Shobdo GGML file.",
+      },
+      {
+        title: "Set Language to Bengali (bn)",
+        body: "Set Transcription Language to Bengali (bn) instead of Auto-Detect, then dictate live or drop voice notes for local transcription.",
+      },
+    ],
+    cmdLabel: "MacWhisper Flagship Direct GGML Q5_0 URL",
+    cmd: "https://huggingface.co/muhib-karim/shobdo-v3-asr/resolve/main/gguf/ggml-shobdo-asr-v3-q5_0.bin",
+  },
+  cli: {
+    title: "Desktop CLI: shobdo v3 dictate (faster-whisper / transformers)",
+    summary: "Run offline Bangla & Banglish dictation on CPU or GPU using Shobdo-ASR-v3-Mobile (ct2-int8) or Flagship.",
+    steps: [
+      {
+        title: "Install Shobdo CLI & Runtime",
+        body: "Install Shobdo with faster-whisper (or transformers) locally, or download the ct2-int8 / onnx-int8 bundle from the links above.",
+      },
+      {
+        title: "Choose Flagship or Mobile Tier",
+        body: "Use --model mobile for lightweight 244M CTranslate2 INT8 CPU speed, or --model flagship for Whisper-large-v3-turbo accuracy.",
+      },
+      {
+        title: "Run Offline Dictation",
+        body: "Run shobdo v3 dictate <audio.wav> --model mobile --backend faster-whisper --json in your terminal for local Unicode Bangla output.",
+      },
+    ],
+    cmdLabel: "shobdo v3 dictate CLI Command",
+    cmd: "shobdo v3 dictate call_banglish.wav --model mobile --backend faster-whisper --json",
+  },
+};
+
+const EXPECTED_EXPORT_SPECS = [
+  { format: "GGML / GGUF", quant: "Q4_K", target: "FUTO Voice Input / WhisperBoard (smallest)" },
+  { format: "GGML / GGUF", quant: "Q5_0", target: "FUTO / WhisperBoard / MacWhisper (balanced)" },
+  { format: "GGML / GGUF", quant: "Q8_0", target: "MacWhisper / Desktop / High-RAM Mobile" },
+  { format: "CTranslate2", quant: "INT8", target: "faster-whisper / shobdo v3 dictate" },
+  { format: "ONNX", quant: "INT8", target: "ONNX Runtime Edge / Android / Desktop" },
+];
+
+export const BD_MEDICINES = [
+  { brand: "Napa", generic: "Paracetamol", strength: "500mg", form: "Tab" },
+  { brand: "Napa Extra", generic: "Paracetamol + Caffeine", strength: "500mg+65mg", form: "Tab" },
+  { brand: "Napa Extend", generic: "Paracetamol SR", strength: "665mg", form: "Tab" },
+  { brand: "Napa Syrup", generic: "Paracetamol", strength: "120mg/5ml", form: "Syrup" },
+  { brand: "Ace", generic: "Paracetamol", strength: "500mg", form: "Tab" },
+  { brand: "Ace Plus", generic: "Paracetamol + Caffeine", strength: "500mg+65mg", form: "Tab" },
+  { brand: "Renova", generic: "Paracetamol", strength: "500mg", form: "Tab" },
+  { brand: "Tamen", generic: "Paracetamol", strength: "500mg", form: "Tab" },
+  { brand: "Sergel", generic: "Esomeprazole", strength: "20mg", form: "Cap" },
+  { brand: "Sergel", generic: "Esomeprazole", strength: "40mg", form: "Cap" },
+  { brand: "Maxpro", generic: "Esomeprazole", strength: "20mg", form: "Tab" },
+  { brand: "Maxpro", generic: "Esomeprazole", strength: "40mg", form: "Tab" },
+  { brand: "Nexum", generic: "Esomeprazole", strength: "20mg", form: "Cap" },
+  { brand: "Esoral", generic: "Esomeprazole", strength: "20mg", form: "Cap" },
+  { brand: "Seclo", generic: "Omeprazole", strength: "20mg", form: "Cap" },
+  { brand: "Losectil", generic: "Omeprazole", strength: "20mg", form: "Cap" },
+  { brand: "Pantonix", generic: "Pantoprazole", strength: "20mg", form: "Tab" },
+  { brand: "Pantonix", generic: "Pantoprazole", strength: "40mg", form: "Tab" },
+  { brand: "Finix", generic: "Rabeprazole", strength: "20mg", form: "Tab" },
+  { brand: "Xeldrin", generic: "Dexlansoprazole", strength: "30mg", form: "Cap" },
+  { brand: "Entacyd Plus", generic: "Al-OH + Mg-OH + Simethicone", strength: "200ml", form: "Susp" },
+  { brand: "Gavisol", generic: "Sodium Alginate + Bicarbonate", strength: "200ml", form: "Susp" },
+  { brand: "Monas", generic: "Montelukast", strength: "10mg", form: "Tab" },
+  { brand: "Montair", generic: "Montelukast", strength: "10mg", form: "Tab" },
+  { brand: "M-Kast", generic: "Montelukast", strength: "10mg", form: "Tab" },
+  { brand: "Fexo", generic: "Fexofenadine", strength: "120mg", form: "Tab" },
+  { brand: "Fexo", generic: "Fexofenadine", strength: "180mg", form: "Tab" },
+  { brand: "Alatrol", generic: "Cetirizine", strength: "10mg", form: "Tab" },
+  { brand: "Histacin", generic: "Chlorpheniramine", strength: "4mg", form: "Tab" },
+  { brand: "Deslor", generic: "Desloratadine", strength: "5mg", form: "Tab" },
+  { brand: "Rupada", generic: "Rupatadine", strength: "10mg", form: "Tab" },
+  { brand: "Deflux", generic: "Domperidone", strength: "10mg", form: "Tab" },
+  { brand: "Omidon", generic: "Domperidone", strength: "10mg", form: "Tab" },
+  { brand: "Motigut", generic: "Domperidone", strength: "10mg", form: "Tab" },
+  { brand: "Azith", generic: "Azithromycin", strength: "500mg", form: "Tab" },
+  { brand: "Zimax", generic: "Azithromycin", strength: "500mg", form: "Tab" },
+  { brand: "Azithromycin", generic: "Azithromycin", strength: "500mg", form: "Tab" },
+  { brand: "Fimoxyl", generic: "Amoxicillin", strength: "500mg", form: "Cap" },
+  { brand: "Moxaclav", generic: "Amoxicillin + Clavulanic Acid", strength: "625mg", form: "Tab" },
+  { brand: "Ciprocin", generic: "Ciprofloxacin", strength: "500mg", form: "Tab" },
+  { brand: "Cef-3", generic: "Cefixime", strength: "200mg", form: "Cap" },
+  { brand: "Zinnat", generic: "Cefuroxime", strength: "500mg", form: "Tab" },
+  { brand: "Flagyl", generic: "Metronidazole", strength: "400mg", form: "Tab" },
+  { brand: "Amodis", generic: "Metronidazole", strength: "400mg", form: "Tab" },
+  { brand: "Bactrim DS", generic: "Sulfamethoxazole + Trimethoprim", strength: "800/160mg", form: "Tab" },
+  { brand: "Amdocal", generic: "Amlodipine", strength: "5mg", form: "Tab" },
+  { brand: "Bizoran", generic: "Amlodipine + Olmesartan", strength: "5/20mg", form: "Tab" },
+  { brand: "Osartil", generic: "Losartan Potassium", strength: "50mg", form: "Tab" },
+  { brand: "Losardil", generic: "Losartan Potassium", strength: "50mg", form: "Tab" },
+  { brand: "Concor", generic: "Bisoprolol", strength: "2.5mg", form: "Tab" },
+  { brand: "Comet", generic: "Metformin", strength: "500mg", form: "Tab" },
+  { brand: "Comet XR", generic: "Metformin XR", strength: "500mg", form: "Tab" },
+  { brand: "Linatab", generic: "Linagliptin", strength: "5mg", form: "Tab" },
+  { brand: "Empa", generic: "Empagliflozin", strength: "10mg", form: "Tab" },
+  { brand: "Atorva", generic: "Atorvastatin", strength: "10mg", form: "Tab" },
+  { brand: "Ecosprin", generic: "Aspirin", strength: "75mg", form: "Tab" },
+  { brand: "Clopid", generic: "Clopidogrel", strength: "75mg", form: "Tab" },
+  { brand: "Tufnil", generic: "Tolfenamic Acid", strength: "200mg", form: "Tab" },
+  { brand: "Tofen", generic: "Ketotifen", strength: "1mg", form: "Tab" },
+  { brand: "Brodil", generic: "Salbutamol", strength: "4mg", form: "Tab" },
+  { brand: "Doxiva", generic: "Doxofylline", strength: "200mg", form: "Tab" },
+  { brand: "Adryl", generic: "Diphenhydramine", strength: "100ml", form: "Syrup" },
+  { brand: "Tuska", generic: "Guaifenesin + Dextromethorphan", strength: "100ml", form: "Syrup" },
+  { brand: "Orsaline-N", generic: "ORS", strength: "Sachet", form: "Powder" },
+  { brand: "Ceevit", generic: "Ascorbic Acid", strength: "250mg", form: "Tab" },
+  { brand: "Neuro-B", generic: "Vitamin B1+B6+B12", strength: "100+200+200", form: "Tab" },
+  { brand: "Neobion", generic: "Vitamin B1+B6+B12", strength: "100+200+200", form: "Tab" },
+  { brand: "Coralcal-D", generic: "Calcium + Vitamin D3", strength: "500mg+200IU", form: "Tab" },
+  { brand: "Calbo-D", generic: "Calcium + Vitamin D3", strength: "500mg+200IU", form: "Tab" },
+  { brand: "D-Rise", generic: "Cholecalciferol", strength: "20000IU", form: "Cap" },
+  { brand: "Filwel Gold", generic: "Multivitamin + Minerals", strength: "Standard", form: "Tab" },
+  { brand: "Bextram Gold", generic: "Multivitamin + Minerals", strength: "Standard", form: "Tab" },
+  { brand: "Xinc", generic: "Zinc Sulfate", strength: "20mg", form: "Tab" },
+  { brand: "Folic Acid", generic: "Folic Acid", strength: "5mg", form: "Tab" },
+  { brand: "Rivotril", generic: "Clonazepam", strength: "0.5mg", form: "Tab" },
+  { brand: "Bactrocin", generic: "Mupirocin", strength: "2%", form: "Ointment" },
+  { brand: "Sermion", generic: "Nicergoline", strength: "10mg", form: "Tab" },
+  { brand: "Uromax", generic: "Tamsulosin", strength: "0.4mg", form: "Cap" },
+  { brand: "Algin", generic: "Tiemonium Methylsulfate", strength: "50mg", form: "Tab" },
+  { brand: "Visceralgin", generic: "Tiemonium Methylsulfate", strength: "50mg", form: "Tab" },
+  { brand: "Hysomide", generic: "Hyoscine Butylbromide", strength: "10mg", form: "Tab" },
+  { brand: "Rolac", generic: "Ketorolac", strength: "10mg", form: "Tab" },
+  { brand: "Naprosyn", generic: "Naproxen", strength: "500mg", form: "Tab" },
+  { brand: "Acelon", generic: "Aceclofenac", strength: "100mg", form: "Tab" },
+  { brand: "Flexi", generic: "Aceclofenac", strength: "100mg", form: "Tab" },
+  { brand: "Clofenac", generic: "Diclofenac Sodium", strength: "50mg", form: "Tab" },
+  { brand: "Maxbon", generic: "Calcium + Vitamin D3", strength: "500mg+200IU", form: "Tab" },
+];
+
+export const DEFAULT_RX_ITEMS = [
+  { brand: "Napa", dosage: "1+0+1", timing: "খাওয়ার পর", duration: "৫ দিন" },
+  { brand: "Sergel", dosage: "1+0+0", timing: "খাওয়ার আগে", duration: "১৪ দিন" },
+];
+
+export const PORCHA_PRESETS = [
+  {
+    label: "Savar, Dhaka (Khatian 1245)",
+    meta: "জেলা: ঢাকা | উপজেলা: সাভার | মৌজা: বিরুলিয়া | জে.এল. নং: ১৪২ | খতিয়ান নং: ১২৪৫",
+    headers: ["দাগ নং", "জমির শ্রেণি", "অংশ", "পরিমাণ (শতাংশ)", "মালিক বা দখলদারের নাম ও ঠিকানা"],
+    rows: [
+      ["৫১২", "নাল", "০.৫০০", "৩৪.৫০", "মোঃ আব্দুল হামিদ (পিতা: মৃত জব্বার আলী)"],
+      ["৫১৪", "ভিটি", "০.৫০০", "১২.২৫", "হালিমা খাতুন (স্বামী: মোঃ রফিকুল ইসলাম)"],
+      ["৫১৮", "বাড়ি", "১.০০০", "১৮.০০", "সাইফুল ইসলাম (পিতা: আব্দুর রহমান)"],
+    ],
+  },
+  {
+    label: "Beanibazar, Sylhet (Khatian 832)",
+    meta: "জেলা: সিলেট | উপজেলা: বিয়ানীবাজার | মৌজা: মাথিউরা | জে.এল. নং: ০৮৭ | খতিয়ান নং: ৮৩২",
+    headers: ["দাগ নং", "জমির শ্রেণি", "অংশ", "পরিমাণ (শতাংশ)", "মালিক বা দখলদারের নাম ও ঠিকানা"],
+    rows: [
+      ["১০৪১", "বোরো", "০.২৫০", "২২.৪০", "কামরুজ্জামান মিয়া (পিতা: হাবিবুর রহমান)"],
+      ["১০৪৫", "পুকুর", "০.৫০০", "০৯.১৫", "মর্জিনা বেগম (পিতা: সিরাজুল হক)"],
+    ],
+  },
+  {
+    label: "Daudkandi, Cumilla (Khatian 304)",
+    meta: "জেলা: কুমিল্লা | উপজেলা: দাউদকান্দি | মৌজা: গৌরীপুর | জে.এল. নং: ০৫৫ | খতিয়ান নং: ৩০৪",
+    headers: ["দাগ নং", "জমির শ্রেণি", "অংশ", "পরিমাণ (শতাংশ)", "মালিক বা দখলদারের নাম ও ঠিকানা"],
+    rows: [
+      ["৭২০", "চারা", "১.০০০", "৪১.০০", "আনোয়ার হোসেন (পিতা: শামসুল আলম)"],
+      ["৭২৫", "বাগান", "০.১২৫", "১৫.৭৫", "সাইফুল ইসলাম (পিতা: আব্দুর রহমান)"],
+    ],
+  },
+];
+
+/* Pure-DOM Helpers */
+function makeEl(tag, className = "", text = null, attrs = null) {
+  const n = document.createElement(tag);
+  if (className) n.className = className;
+  if (text !== null && text !== undefined) n.textContent = String(text);
+  if (attrs) {
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v !== undefined && v !== null) n.setAttribute(k, String(v));
+    }
+  }
+  return n;
+}
+
+function makeStatCard(valText, valCls, labelText) {
+  const card = makeEl("div", "ar-stat-card");
+  card.append(
+    makeEl("div", valCls ? `ar-stat-value ${valCls}` : "ar-stat-value", valText),
+    makeEl("div", "ar-stat-label", labelText),
+  );
+  return card;
+}
+
+function makeDomTable(headers, rows) {
+  const table = makeEl("table", "data-table");
+  const thead = document.createElement("thead");
+  const htr = document.createElement("tr");
+  for (const h of headers) {
+    const [lbl, cls] = Array.isArray(h) ? h : [h, ""];
+    htr.appendChild(makeEl("th", cls, lbl));
+  }
+  thead.appendChild(htr);
+  const tbody = document.createElement("tbody");
+  for (const r of rows) tbody.appendChild(r);
+  table.append(thead, tbody);
+  const wrap = makeEl("div", "table-wrap");
+  wrap.appendChild(table);
+  return wrap;
+}
+
+async function copyText(text) {
+  if (!text) return false;
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      /* fallback below */
+    }
+  }
+  if (typeof document === "undefined" || !document.body) return false;
+  const ta = makeEl("textarea", "sr-copy-ta", null, { readonly: "" });
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch {
+    ok = false;
+  }
+  ta.remove();
+  return ok;
+}
+
+const _flashState = new WeakMap();
+function flashText(node, msg, ms = 1500) {
+  if (!node) return;
+  const st = _flashState.get(node) || { orig: node.textContent, timer: null };
+  if (st.timer) clearTimeout(st.timer);
+  node.textContent = msg;
+  st.timer = setTimeout(() => {
+    node.textContent = st.orig;
+    st.timer = null;
+  }, ms);
+  _flashState.set(node, st);
+}
+
+/* DGDA Grounding & Spoken Bangla Helpers */
+const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
+const QTY_WORDS = { "1": "একটি", "2": "দুটি", "3": "তিনটি", "4": "চারটি" };
+const SLOT_LABELS = ["সকালে", "দুপুরে", "রাতে"];
+
+export function bnToAsciiDigits(val) {
+  return String(val || "").replace(/[০-৯]/g, (ch) => String(BN_DIGITS.indexOf(ch)));
+}
+
+export function asciiToBnDigits(val) {
+  return String(val ?? "").replace(/[0-9]/g, (d) => BN_DIGITS[Number(d)]);
+}
+
+function gestaltRatio(a, b) {
+  if (!a && !b) return 1.0;
+  if (!a || !b) return 0.0;
+  if (a === b) return 1.0;
+  const matchCount = (s1, s2, i1, j1, i2, j2) => {
+    let bestLen = 0;
+    let bestI = 0;
+    let bestJ = 0;
+    const len1 = j1 - i1;
+    const len2 = j2 - i2;
+    const prev = new Int32Array(len2 + 1);
+    const curr = new Int32Array(len2 + 1);
+    for (let x = 1; x <= len1; x++) {
+      curr.fill(0);
+      for (let y = 1; y <= len2; y++) {
+        if (s1[i1 + x - 1] === s2[i2 + y - 1]) {
+          const val = prev[y - 1] + 1;
+          curr[y] = val;
+          if (val > bestLen) {
+            bestLen = val;
+            bestI = i1 + x - val;
+            bestJ = i2 + y - val;
+          }
+        }
+      }
+      prev.set(curr);
+    }
+    if (!bestLen) return 0;
+    let total = bestLen;
+    if (bestI > i1 && bestJ > i2) total += matchCount(s1, s2, i1, bestI, i2, bestJ);
+    if (bestI + bestLen < j1 && bestJ + bestLen < j2) {
+      total += matchCount(s1, s2, bestI + bestLen, j1, bestJ + bestLen, j2);
+    }
+    return total;
+  };
+  return (2 * matchCount(a, b, 0, a.length, 0, b.length)) / (a.length + b.length);
+}
+
+export function verifyAndGroundMedicine(rawName) {
+  const q = String(rawName || "").trim().replace(/\s+/g, " ");
+  if (!q) return { matched: false, confidence: 0.0, query: q, entry: null };
+  const qLow = q.toLowerCase();
+  let bestScore = -1.0;
+  let bestEntry = null;
+  for (const entry of BD_MEDICINES) {
+    const brand = entry.brand.toLowerCase();
+    const combo = `${entry.brand} ${entry.strength}`.toLowerCase();
+    const s1 = gestaltRatio(qLow, brand);
+    const s2 = gestaltRatio(qLow, combo);
+    const bonus = qLow.includes(brand) || combo.includes(qLow) ? 0.15 : 0.0;
+    const score = Math.min(1.0, Math.max(s1, s2) + bonus);
+    if (score > bestScore) {
+      bestScore = score;
+      bestEntry = { ...entry };
+    }
+  }
+  return {
+    matched: Boolean(bestEntry && bestScore >= 0.62),
+    confidence: Number(Math.max(0.0, bestScore).toFixed(4)),
+    query: q,
+    entry: bestEntry,
+  };
+}
+
+export function dosageToPlainBangla(dosage, timing = "") {
+  const clean = bnToAsciiDigits(String(dosage || "").trim().replace(/\s+/g, " "));
+  const timingNorm = String(timing || "").trim().replace(/\s+/g, " ");
+  const timingSpoken = timingNorm === "খাওয়ার পর" ? "খাবার পর" : timingNorm === "খাওয়ার আগে" ? "খাবার আগে" : timingNorm;
+  const parts = clean.split("+").map((p) => p.trim());
+  if (parts.length === 3) {
+    const clauses = [];
+    for (let i = 0; i < 3; i++) {
+      const tok = parts[i];
+      if (!tok || tok === "0" || tok === "0.0") continue;
+      const qtyWord = QTY_WORDS[tok] || (tok === "0.5" || tok === "1/2" ? "আধা টি" : `${asciiToBnDigits(tok)}টি`);
+      if (timingSpoken === "রাতে ঘুমানোর আগে" && SLOT_LABELS[i] === "রাতে") {
+        clauses.push(`রাতে ঘুমানোর আগে ${qtyWord}`);
+      } else if (timingSpoken) {
+        clauses.push(`${SLOT_LABELS[i]} ${timingSpoken} ${qtyWord}`);
+      } else {
+        clauses.push(`${SLOT_LABELS[i]} ${qtyWord}`);
+      }
+    }
+    if (clauses.length) return `${clauses.join(", ")} করে`;
+  }
+  return [clean, timingSpoken].filter(Boolean).join(", ");
+}
+
+export function groundPrescriptionItems(rawItems) {
+  return (Array.isArray(rawItems) ? rawItems : []).map((item) => {
+    const rawBrand = String(item?.brand || item?.name || "").trim();
+    const res = verifyAndGroundMedicine(rawBrand);
+    const entry = res.entry || {};
+    const hit = Boolean(res.matched);
+    return {
+      brand: hit ? entry.brand : rawBrand,
+      generic: String(item?.generic || (hit ? entry.generic : "")),
+      strength: String(item?.strength || (hit ? entry.strength : "")),
+      form: String(item?.form || (hit ? entry.form : "")),
+      dosage: String(item?.dosage || "").trim(),
+      timing: String(item?.timing || "").trim(),
+      duration: String(item?.duration || "").trim(),
+      dgda_matched: hit,
+      match_confidence: res.confidence,
+    };
+  });
+}
+
+export function buildPlainBanglaPrescription(medicines) {
+  const grounded = groundPrescriptionItems(medicines);
+  if (!grounded.length) {
+    return {
+      doc_type: "prescription",
+      medicines: [],
+      spoken_bangla: "কোনো ওষুধের তালিকা পাওয়া যায়নি। ডাক্তারের পরামর্শ অনুযায়ী ওষুধ খাবেন।",
+    };
+  }
+  const lines = grounded.map((m, idx) => {
+    const numBn = asciiToBnDigits(idx + 1);
+    const nameStr = [m.brand, m.strength].filter(Boolean).join(" ");
+    const title = m.generic ? `${nameStr} (${m.generic})` : nameStr;
+    const dosePhrase = dosageToPlainBangla(m.dosage, m.timing);
+    const durPhrase = m.duration === "চলবে" ? "নিয়মিত চালিয়ে যাবেন" : m.duration ? `${m.duration} খাবেন` : "খাবেন";
+    const segs = [`${numBn} নম্বর ওষুধ ${title}`, dosePhrase, durPhrase].filter(Boolean);
+    return `${segs.join(", ")}।`;
+  });
+  lines.push("ডাক্তারের পরামর্শ অনুযায়ী ওষুধ খাবেন।");
+  return {
+    doc_type: "prescription",
+    medicines: grounded,
+    spoken_bangla: lines.join(" "),
+  };
+}
+
+/* Metrics Parsing & Numeric Safety */
+function toFiniteNum(v) {
+  if (v === null || v === undefined || v === "" || typeof v === "boolean") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+function fmtNum(v, suffix = "", digits = 2) {
+  const n = toFiniteNum(v);
+  return n !== null ? `${n.toFixed(digits)}${suffix}` : "pending";
+}
+
+function fmtEpochTag(val) {
+  if (typeof val === "boolean" || val === null || val === undefined) return "epoch_?";
+  const s = String(val).trim();
+  if (!s) return "epoch_?";
+  if (s === "0" || s === "epoch_0_baseline") return "epoch_0_baseline";
+  return s.startsWith("epoch_") ? s : `epoch_${s}`;
+}
+
+function parseEntryIdx(entry, key, fallback = 0) {
+  if (!entry || typeof entry !== "object") return fallback;
+  const val = entry[key];
+  if (typeof val === "string" && val.startsWith("epoch_")) {
+    if (val === "epoch_0_baseline") return 0;
+    const parsed = Number(val.slice(6));
+    return Number.isFinite(parsed) ? parsed : fallback;
+  }
+  const n = toFiniteNum(val);
+  return n !== null ? n : fallback;
+}
+
+export function docCompositeScore(metrics) {
+  if (!metrics || typeof metrics !== "object") return 0;
+  const rx = metrics.bd_prescription_test || {};
+  const pt = metrics.porcha_table_test || {};
+  const ht = metrics.bn_htrd_real_test || {};
+  const cerVal = toFiniteNum(ht.cer_pct) ?? 100.0;
+  const brandF1 = toFiniteNum(rx.brand_f1) ?? 0;
+  const dosageF1 = toFiniteNum(rx.dosage_f1) ?? 0;
+  const cellF1 = toFiniteNum(pt.cell_f1) ?? 0;
+  return 0.40 * brandF1 + 0.25 * dosageF1 + 0.25 * cellF1 + 0.10 * Math.max(0.0, 1.0 - cerVal / 100.0);
+}
+
+function fmtAsrSplitCell(splitObj) {
+  if (!splitObj || typeof splitObj !== "object") return "pending";
+  const wer = fmtNum(splitObj.wer_pct, "%", 2);
+  const cer = fmtNum(splitObj.cer_pct, "%", 2);
+  if (wer === "pending" && cer === "pending") return "pending";
+  return cer !== "pending" ? `WER ${wer} / CER ${cer}` : `WER ${wer}`;
+}
+
+function fmtAsrSummary(metrics) {
+  const m = metrics && typeof metrics === "object" ? metrics : {};
+  return ASR_SPLIT_SPECS.map((sp) => {
+    const val = m[sp.key];
+    const wer = fmtNum(val?.wer_pct, "%", 2);
+    const cer = toFiniteNum(val?.cer_pct);
+    if (wer === "pending" && cer === null) return `${sp.shortLabel} pending`;
+    return cer !== null ? `${sp.shortLabel} ${wer} (CER ${cer.toFixed(2)}%)` : `${sp.shortLabel} ${wer}`;
+  }).join(", ");
+}
+
+function fmtDocSummary(metrics) {
+  const m = metrics && typeof metrics === "object" ? metrics : {};
+  const rx = m.bd_prescription_test || {};
+  const pt = m.porcha_table_test || {};
+  const ht = m.bn_htrd_real_test || {};
+  return (
+    `Rx JSON ${fmtNum(rx.json_valid_pct, "%", 2)} (Brand F1 ${fmtNum(rx.brand_f1, "", 4)}, Dosage F1 ${fmtNum(rx.dosage_f1, "", 4)}), ` +
+    `Porcha Cell F1 ${fmtNum(pt.cell_f1, "", 4)} (CER ${fmtNum(pt.cer_pct, "%", 2)}), ` +
+    `HTRd CER ${fmtNum(ht.cer_pct, "%", 2)}`
+  );
+}
+
+function fmtTtsSummary(metrics) {
+  const m = metrics && typeof metrics === "object" ? metrics : {};
+  return (
+    `Whisper RT CER ${fmtNum(m.roundtrip_cer_pct, "%", 2)} / WER ${fmtNum(m.roundtrip_wer_pct, "%", 2)} | ` +
+    `Shobdo-ASR RT CER ${fmtNum(m.shobdo_asr_cer_pct, "%", 2)} / WER ${fmtNum(m.shobdo_asr_wer_pct, "%", 2)}`
+  );
+}
+
+export function parseHfMetricsSnapshot(trackKey, spec, rawJson, errorMsg = null) {
+  if (!rawJson || typeof rawJson !== "object") {
+    return {
+      track: trackKey,
+      id: spec.id,
+      title: spec.title,
+      baseModel: spec.baseModel,
+      status: "awaiting",
+      progressLabel: "Awaiting live HF checkpoint",
+      bestProgressLabel: "Pending",
+      baselineSummary: "Baseline pending upload",
+      bestSummary: "Best checkpoint pending upload",
+      latestSummary: errorMsg ? `Awaiting upload (${errorMsg})` : "Awaiting live HF checkpoint",
+      deltaLabel: "Pending",
+      epochTag: null,
+      bestEpochTag: null,
+      splits: [],
+      docTracks: [],
+      ttsRows: [],
+      pairs: [],
+    };
+  }
+  const hist = Array.isArray(rawJson.history) ? rawJson.history.filter((h) => h && typeof h === "object") : [];
+  const idxKey = trackKey === "tts" ? "epoch" : "step";
+  let baseEntry = hist.find((h) => parseEntryIdx(h, idxKey, -1) === 0) || null;
+  if (!baseEntry && hist.length && parseEntryIdx(hist[0], idxKey, 0) <= 0) baseEntry = hist[0];
+  const baseMetrics = (baseEntry && baseEntry.metrics) || {};
+
+  const latest = (rawJson.latest && typeof rawJson.latest === "object" && rawJson.latest.metrics)
+    ? rawJson.latest
+    : (hist[hist.length - 1] || {});
+  const latMetrics = latest.metrics || {};
+
+  const trained = hist.filter((h) => parseEntryIdx(h, idxKey, 0) > 0 && h.metrics && typeof h.metrics === "object");
+  if (latest && latest.metrics && parseEntryIdx(latest, idxKey, 0) > 0 && !trained.includes(latest)) {
+    trained.push(latest);
+  }
+
+  if (trackKey === "asr" || trackKey === "asr_mobile") {
+    let bestEntry = baseEntry || latest;
+    if (trained.length) {
+      bestEntry = trained.reduce((best, cand) => {
+        const cm = cand.metrics || {};
+        const bm = best.metrics || {};
+        const cFl = toFiniteNum(cm.fleurs_bn_test?.wer_pct);
+        const bFl = toFiniteNum(bm.fleurs_bn_test?.wer_pct);
+        const meanWer = (m) => {
+          const vals = ASR_SPLIT_SPECS.map((sp) => toFiniteNum(m[sp.key]?.wer_pct)).filter((x) => x !== null);
+          return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : Number.POSITIVE_INFINITY;
+        };
+        const cScore = cFl ?? meanWer(cm);
+        const bScore = bFl ?? meanWer(bm);
+        if (cScore < bScore) return cand;
+        if (cScore === bScore && parseEntryIdx(cand, "step", 0) >= parseEntryIdx(best, "step", 0)) return cand;
+        return best;
+      }, trained[0]);
+    }
+    const bestMetrics = bestEntry?.metrics || {};
+    const step = rawJson.step ?? latest.step ?? 0;
+    const bestStep = trained.length ? (bestEntry?.step ?? step) : 0;
+    const bFl = toFiniteNum(baseMetrics.fleurs_bn_test?.wer_pct);
+    const lFl = toFiniteNum(latMetrics.fleurs_bn_test?.wer_pct);
+    const liveSplitsCount = ASR_SPLIT_SPECS.filter((sp) => toFiniteNum(latMetrics[sp.key]?.wer_pct) !== null).length;
+    const delta = bFl !== null && lFl !== null
+      ? `${(lFl - bFl).toFixed(2)} pp FLEURS WER (${liveSplitsCount}/5 splits)`
+      : `Step 0 baseline (${liveSplitsCount}/5 splits)`;
+    const splits = ASR_SPLIT_SPECS.map((sp) => {
+      const b = baseMetrics[sp.key] || null;
+      const k = bestMetrics[sp.key] || null;
+      const l = latMetrics[sp.key] || null;
+      const bw = toFiniteNum(b?.wer_pct);
+      const lw = toFiniteNum(l?.wer_pct);
+      return {
+        key: sp.key,
+        shortLabel: sp.shortLabel,
+        label: sp.label,
+        base: b,
+        best: k,
+        latest: l,
+        deltaWerPp: bw !== null && lw !== null ? Number((lw - bw).toFixed(2)) : null,
+      };
+    });
+    return {
+      track: trackKey,
+      id: spec.id,
+      title: spec.title,
+      baseModel: rawJson.base_model || spec.baseModel,
+      status: "live",
+      progressLabel: `Step ${step}`,
+      bestProgressLabel: trained.length ? `Step ${bestStep}` : "Baseline only",
+      baselineSummary: fmtAsrSummary(baseMetrics),
+      bestSummary: trained.length ? fmtAsrSummary(bestMetrics) : `Baseline only (${fmtAsrSummary(baseMetrics)})`,
+      latestSummary: fmtAsrSummary(latMetrics),
+      deltaLabel: delta,
+      epochTag: null,
+      bestEpochTag: null,
+      splits,
+      docTracks: [],
+      ttsRows: [],
+      pairs: [],
+    };
+  }
+
+  if (trackKey === "doc") {
+    let bestEntry = baseEntry || latest;
+    if (trained.length) {
+      bestEntry = trained.reduce((best, cand) => (
+        docCompositeScore(cand.metrics) >= docCompositeScore(best.metrics) ? cand : best
+      ), trained[0]);
+    }
+    const bestMetrics = bestEntry?.metrics || {};
+    const step = rawJson.step ?? latest.step ?? 0;
+    const bestStep = trained.length ? (bestEntry?.step ?? step) : 0;
+    const lRx = latMetrics.bd_prescription_test || {};
+    const lPt = latMetrics.porcha_table_test || {};
+    const lHt = latMetrics.bn_htrd_real_test || {};
+    const bCer = toFiniteNum(baseMetrics.bn_htrd_real_test?.cer_pct);
+    const lCer = toFiniteNum(lHt.cer_pct);
+    const delta = toFiniteNum(lRx.json_valid_pct) !== null
+      ? `1200-tok Rx JSON ${fmtNum(lRx.json_valid_pct, "%")} | Brand F1 ${fmtNum(lRx.brand_f1, "", 4)} | Porcha F1 ${fmtNum(lPt.cell_f1, "", 4)}`
+      : (bCer !== null && lCer !== null ? `${(lCer - bCer).toFixed(2)} pp HTRd CER` : "Step 0 baseline");
+    const fmtRx = (m) => {
+      const r = m.bd_prescription_test || {};
+      return `JSON ${fmtNum(r.json_valid_pct, "%")} | Brand F1 ${fmtNum(r.brand_f1, "", 4)} | Dosage F1 ${fmtNum(r.dosage_f1, "", 4)}`;
+    };
+    const fmtPorcha = (m) => {
+      const p = m.porcha_table_test || {};
+      return `Cell F1 ${fmtNum(p.cell_f1, "", 4)} | CER ${fmtNum(p.cer_pct, "%")}`;
+    };
+    const fmtHtrd = (m) => {
+      const h = m.bn_htrd_real_test || {};
+      return `CER ${fmtNum(h.cer_pct, "%")} | WER ${fmtNum(h.wer_pct, "%")}`;
+    };
+    const docTracks = [
+      { key: "bd_prescription_test", label: "BD Prescription (1200-tok JSON / Brand F1 / Dosage F1)", base: fmtRx(baseMetrics), best: fmtRx(bestMetrics), latest: fmtRx(latMetrics) },
+      { key: "porcha_table_test", label: "Porcha / Khatian Table (Cell F1 / CER)", base: fmtPorcha(baseMetrics), best: fmtPorcha(bestMetrics), latest: fmtPorcha(latMetrics) },
+      { key: "bn_htrd_real_test", label: "BN-HTRd Real Handwriting (CER / WER)", base: fmtHtrd(baseMetrics), best: fmtHtrd(bestMetrics), latest: fmtHtrd(latMetrics) },
+    ];
+    return {
+      track: trackKey,
+      id: spec.id,
+      title: spec.title,
+      baseModel: rawJson.base_model || spec.baseModel,
+      status: "live",
+      progressLabel: `Step ${step}`,
+      bestProgressLabel: trained.length ? `Step ${bestStep}` : "Baseline only",
+      baselineSummary: fmtDocSummary(baseMetrics),
+      bestSummary: trained.length ? fmtDocSummary(bestMetrics) : `Baseline only (${fmtDocSummary(baseMetrics)})`,
+      latestSummary: fmtDocSummary(latMetrics),
+      deltaLabel: delta,
+      epochTag: null,
+      bestEpochTag: null,
+      splits: [],
+      docTracks,
+      ttsRows: [],
+      pairs: [],
+    };
+  }
+
+  let bestEntry = baseEntry || latest;
+  let bestShobdoEntry = null;
+  if (trained.length) {
+    bestEntry = trained.reduce((best, cand) => {
+      const cCer = toFiniteNum(cand.metrics?.roundtrip_cer_pct) ?? Number.POSITIVE_INFINITY;
+      const bCer = toFiniteNum(best.metrics?.roundtrip_cer_pct) ?? Number.POSITIVE_INFINITY;
+      if (cCer < bCer) return cand;
+      if (cCer === bCer) {
+        const cWer = toFiniteNum(cand.metrics?.roundtrip_wer_pct) ?? Number.POSITIVE_INFINITY;
+        const bWer = toFiniteNum(best.metrics?.roundtrip_wer_pct) ?? Number.POSITIVE_INFINITY;
+        if (cWer < bWer) return cand;
+      }
+      return best;
+    }, trained[0]);
+    const shobdoCands = trained.filter((ent) => toFiniteNum(ent.metrics?.shobdo_asr_cer_pct) !== null);
+    if (shobdoCands.length) {
+      bestShobdoEntry = shobdoCands.reduce((best, cand) => {
+        const cCer = toFiniteNum(cand.metrics?.shobdo_asr_cer_pct) ?? Number.POSITIVE_INFINITY;
+        const bCer = toFiniteNum(best.metrics?.shobdo_asr_cer_pct) ?? Number.POSITIVE_INFINITY;
+        if (cCer < bCer) return cand;
+        if (cCer === bCer) {
+          const cWer = toFiniteNum(cand.metrics?.shobdo_asr_wer_pct) ?? Number.POSITIVE_INFINITY;
+          const bWer = toFiniteNum(best.metrics?.shobdo_asr_wer_pct) ?? Number.POSITIVE_INFINITY;
+          if (cWer < bWer) return cand;
+        }
+        return best;
+      }, shobdoCands[0]);
+    }
+  }
+  const bestMetrics = bestEntry?.metrics || {};
+  const bCer = toFiniteNum(baseMetrics.roundtrip_cer_pct);
+  const lCer = toFiniteNum(latMetrics.roundtrip_cer_pct);
+  const bAsrCer = toFiniteNum(baseMetrics.shobdo_asr_cer_pct);
+  const lAsrCer = toFiniteNum(latMetrics.shobdo_asr_cer_pct);
+  const rawEp = rawJson.epoch ?? latest.epoch ?? 0;
+  const ep = fmtEpochTag(rawEp);
+  const bestEp = trained.length ? fmtEpochTag(bestEntry?.epoch) : "Baseline only";
+  const bestShobdoEp = bestShobdoEntry ? fmtEpochTag(bestShobdoEntry.epoch) : null;
+  let delta = "Epoch 0 baseline";
+  if (bCer !== null && lCer !== null) {
+    delta = `${(lCer - bCer).toFixed(2)} pp Whisper RT-CER`;
+    if (bAsrCer !== null && lAsrCer !== null) {
+      delta += ` | ${(lAsrCer - bAsrCer).toFixed(2)} pp Shobdo-ASR CER`;
+    }
+  }
+  let bestSummary = trained.length ? fmtTtsSummary(bestMetrics) : `Baseline only (${fmtTtsSummary(baseMetrics)})`;
+  if (bestShobdoEntry && bestShobdoEp && bestShobdoEp !== bestEp) {
+    const sm = bestShobdoEntry.metrics || {};
+    bestSummary += ` (Best Shobdo-ASR @ ${bestShobdoEp}: CER ${fmtNum(sm.shobdo_asr_cer_pct, "%")} / WER ${fmtNum(sm.shobdo_asr_wer_pct, "%")})`;
+  }
+  const fmtWhisperPair = (m) => `CER ${fmtNum(m.roundtrip_cer_pct, "%")} | WER ${fmtNum(m.roundtrip_wer_pct, "%")}`;
+  const fmtShobdoPair = (m) => `CER ${fmtNum(m.shobdo_asr_cer_pct, "%")} | WER ${fmtNum(m.shobdo_asr_wer_pct, "%")}`;
+  const shobdoBestTarget = bestShobdoEntry?.metrics || bestMetrics;
+  const shobdoBestCell = bestShobdoEntry && bestShobdoEp && bestShobdoEp !== bestEp
+    ? `${fmtShobdoPair(shobdoBestTarget)} (${bestShobdoEp})`
+    : fmtShobdoPair(shobdoBestTarget);
+  const ttsRows = [
+    { key: "whisper_rt", label: "Whisper-large-v3-turbo Round-Trip (24 kHz)", base: fmtWhisperPair(baseMetrics), best: fmtWhisperPair(bestMetrics), latest: fmtWhisperPair(latMetrics) },
+    { key: "shobdo_asr_rt", label: "Shobdo-ASR-v3 Round-Trip (24 kHz)", base: fmtShobdoPair(baseMetrics), best: shobdoBestCell, latest: fmtShobdoPair(latMetrics) },
+  ];
+  return {
+    track: trackKey,
+    id: spec.id,
+    title: spec.title,
+    baseModel: rawJson.base_model || spec.baseModel,
+    status: "live",
+    progressLabel: ep,
+    bestProgressLabel: bestEp,
+    baselineSummary: fmtTtsSummary(baseMetrics),
+    bestSummary,
+    latestSummary: fmtTtsSummary(latMetrics),
+    deltaLabel: delta,
+    epochTag: ep,
+    bestEpochTag: trained.length ? bestEp : ep,
+    splits: [],
+    docTracks: [],
+    ttsRows,
+    pairs: Array.isArray(latMetrics.pairs) ? latMetrics.pairs : [],
+  };
+}
+
+export function resolveTtsSampleUrls(epochHints = null, sampleName = "sample_04.wav") {
+  const base = "https://huggingface.co/muhib-karim/shobdo-v3-tts/resolve/main/samples";
+  const hints = Array.isArray(epochHints) ? epochHints : (epochHints ? [epochHints] : []);
+  const epochs = [];
+  for (const h of hints) {
+    if (h && h !== "auto" && !epochs.includes(String(h))) epochs.push(String(h));
+  }
+  for (const fallbackEp of ["epoch_4", "epoch_3", "epoch_2", "epoch_1", "epoch_0_baseline"]) {
+    if (!epochs.includes(fallbackEp)) epochs.push(fallbackEp);
+  }
+  return epochs.map((ep) => `${base}/${ep}/${sampleName}`);
+}
+
+export function renderBenchmarkGrid(cardsMount, tableMount, snapshots, detailsMount = null) {
+  const list = Array.isArray(snapshots) ? snapshots : [];
+  if (cardsMount) {
+    const liveCount = list.filter((s) => s.status === "live").length;
+    const cards = [
+      makeStatCard(`${liveCount} / ${list.length || 4}`, liveCount ? "keep" : "", "Live HF Hub v3 checkpoints"),
+      ...list.map((s) =>
+        makeStatCard(
+          s.status === "live" ? s.progressLabel : "Awaiting HF",
+          s.status === "live" ? "keep" : "",
+          `${s.title}: ${s.deltaLabel}`,
+        ),
+      ),
+    ];
+    cardsMount.replaceChildren(...cards);
+  }
+
+  const detailNodes = [];
+  for (const [trackKey, heading] of [
+    ["asr", "Flagship ASR Split (whisper-large-v3-turbo, 5 Held-Out)"],
+    ["asr_mobile", "Mobile ASR Split (whisper-small 244M, 5 Held-Out)"],
+  ]) {
+    const snap = list.find((s) => s.track === trackKey && Array.isArray(s.splits) && s.splits.length);
+    if (!snap) continue;
+    const splitRows = snap.splits.map((sp) => {
+      const tr = document.createElement("tr");
+      const deltaStr = sp.deltaWerPp !== null ? `${sp.deltaWerPp > 0 ? "+" : ""}${sp.deltaWerPp.toFixed(2)} pp` : "pending";
+      tr.append(
+        makeEl("td", "", `${sp.label} (${sp.shortLabel})`),
+        makeEl("td", "mono-seq", fmtAsrSplitCell(sp.base)),
+        makeEl("td", "mono-seq", fmtAsrSplitCell(sp.best)),
+        makeEl("td", "mono-seq", fmtAsrSplitCell(sp.latest)),
+        makeEl("td", "mono-seq", deltaStr),
+      );
+      return tr;
+    });
+    detailNodes.push(
+      makeDomTable([heading, "Step 0 WER / CER", `Best (${snap.bestProgressLabel})`, `Latest (${snap.progressLabel})`, "WER Delta"], splitRows),
+    );
+  }
+
+  const docSnap = list.find((s) => s.track === "doc" && Array.isArray(s.docTracks) && s.docTracks.length);
+  if (docSnap) {
+    const docRows = docSnap.docTracks.map((dt) => {
+      const tr = document.createElement("tr");
+      tr.append(
+        makeEl("td", "", dt.label),
+        makeEl("td", "mono-seq", dt.base),
+        makeEl("td", "mono-seq", dt.best),
+        makeEl("td", "mono-seq", dt.latest),
+      );
+      return tr;
+    });
+    detailNodes.push(
+      makeDomTable(["Doc Track (3 VLM Benchmarks)", "Step 0 Base", `Best (${docSnap.bestProgressLabel})`, `Latest (${docSnap.progressLabel})`], docRows),
+    );
+  }
+
+  const ttsSnap = list.find((s) => s.track === "tts" && Array.isArray(s.ttsRows) && s.ttsRows.length);
+  if (ttsSnap) {
+    const ttsRows = ttsSnap.ttsRows.map((trItem) => {
+      const tr = document.createElement("tr");
+      tr.append(
+        makeEl("td", "", trItem.label),
+        makeEl("td", "mono-seq", trItem.base),
+        makeEl("td", "mono-seq", trItem.best),
+        makeEl("td", "mono-seq", trItem.latest),
+      );
+      return tr;
+    });
+    detailNodes.push(
+      makeDomTable(["TTS Dual Round-Trip Evaluator", "Epoch 0 Base", `Best (${ttsSnap.bestProgressLabel})`, `Latest (${ttsSnap.progressLabel})`], ttsRows),
+    );
+  }
+
+  if (tableMount) {
+    const rows = list.map((s) => {
+      const tr = document.createElement("tr");
+      const badgeText = s.status === "live"
+        ? (s.bestProgressLabel && s.bestProgressLabel !== s.progressLabel && s.bestProgressLabel !== "Baseline only"
+          ? `LIVE (${s.progressLabel} | Best ${s.bestProgressLabel})`
+          : `LIVE (${s.progressLabel})`)
+        : "Awaiting live HF checkpoint";
+      const badge = makeEl(
+        "span",
+        s.status === "live" ? "ar-badge ar-badge-keep" : "ar-badge ar-badge-baseline",
+        badgeText,
+      );
+      const stCell = document.createElement("td");
+      stCell.appendChild(badge);
+      const repoCell = document.createElement("td");
+      repoCell.appendChild(
+        makeEl("a", "mono-seq", s.id, {
+          href: `https://huggingface.co/${s.id}`,
+          target: "_blank",
+          rel: "noopener",
+        }),
+      );
+      tr.append(
+        makeEl("td", "", s.title),
+        repoCell,
+        stCell,
+        makeEl("td", "mono-seq", s.baselineSummary),
+        makeEl("td", "mono-seq", s.bestSummary || s.latestSummary),
+        makeEl("td", "mono-seq", s.latestSummary),
+      );
+      return tr;
+    });
+    const summaryTable = makeDomTable(
+      ["Model", "HF Repo", "Status", "Before (Step/Epoch 0)", "Best Checkpoint", "Latest Checkpoint"],
+      rows,
+    );
+    if (detailsMount) {
+      tableMount.replaceChildren(summaryTable);
+    } else {
+      tableMount.replaceChildren(summaryTable, ...detailNodes);
+    }
+  }
+  if (detailsMount) {
+    detailsMount.replaceChildren(...detailNodes);
+  }
+}
+
+/* Offline Exports Parsing & Rendering */
+function normalizeExportUrl(repoId, rawUrl, rawPath) {
+  const u = String(rawUrl || "").trim();
+  if (/^https:\/\/(?:huggingface\.co|[^/]+\.huggingface\.co|[^/]+\.hf\.co)\//i.test(u)) return u;
+  const rel = String(rawPath || "").trim().replace(/^\/+/, "");
+  if (!rel) return `https://huggingface.co/${repoId}/tree/main`;
+  if (rel.endsWith("/")) return `https://huggingface.co/${repoId}/tree/main/${rel.slice(0, -1)}`;
+  const looksDirectory = !/\.[a-z0-9]{1,8}$/i.test(rel);
+  return looksDirectory
+    ? `https://huggingface.co/${repoId}/tree/main/${rel}`
+    : `https://huggingface.co/${repoId}/resolve/main/${rel}`;
+}
+
+function classifyFormat(rawFmt, rawName, hintKey = "") {
+  const probe = `${rawFmt || ""} ${rawName || ""} ${hintKey || ""}`.toLowerCase();
+  if (probe.includes("gguf")) return "GGUF";
+  if (probe.includes("ggml")) return "GGML";
+  if (probe.includes("ctranslate2") || probe.includes("ct2")) return "CTranslate2 INT8";
+  if (probe.includes("onnx")) return "ONNX INT8";
+  if (probe.includes("merged")) return "Merged HF";
+  return rawFmt ? String(rawFmt) : "Export";
+}
+
+function classifyQuant(rawQuant, rawName, hintKey = "") {
+  const probe = `${rawQuant || ""} ${rawName || ""} ${hintKey || ""}`.toLowerCase();
+  if (probe.includes("q4_k")) return "Q4_K";
+  if (probe.includes("q5_0")) return "Q5_0";
+  if (probe.includes("q8_0")) return "Q8_0";
+  if (probe.includes("int8")) return "INT8";
+  if (probe.includes("fp16") || probe.includes("f16")) return "FP16";
+  return rawQuant ? String(rawQuant).toUpperCase() : "Standard";
+}
+
+function formatExportSize(entry) {
+  const mb = toFiniteNum(entry?.mb ?? entry?.size_mb);
+  if (mb !== null && mb > 0) return `${mb.toFixed(1)} MB`;
+  const bytes = toFiniteNum(entry?.size_bytes ?? entry?.bytes);
+  if (bytes !== null && bytes > 0) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return null;
+}
+
+export function parseOfflineExportsSnapshot(trackKey, spec, rawJson, errorMsg = null) {
+  const repoUrl = `https://huggingface.co/${spec.id}`;
+  const treeUrl = `${repoUrl}/tree/main`;
+  if (!rawJson || typeof rawJson !== "object") {
+    return {
+      track: trackKey,
+      id: spec.id,
+      title: spec.title,
+      subtitle: spec.subtitle || spec.baseModel,
+      baseModel: spec.baseModel,
+      status: "building",
+      statusText: errorMsg ? `Training / Exports building (${errorMsg})` : "Training / Exports building",
+      updatedAt: null,
+      repoUrl,
+      treeUrl,
+      items: [],
+    };
+  }
+
+  const items = [];
+  const seen = new Set();
+
+  const pushItem = (obj, fmtHint = "", quantHint = "") => {
+    if (!obj || typeof obj !== "object") return;
+    const relPath = obj.rel_path || obj.path_in_repo || obj.path || obj.repo_path || obj.file || obj.filename || "";
+    const url = normalizeExportUrl(spec.id, obj.download_url || obj.url, relPath);
+    const key = `${url}|${obj.filename || relPath}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const filename = String(obj.filename || (relPath ? relPath.split("/").pop() : "") || fmtHint || "model");
+    const fmt = classifyFormat(obj.format || obj.kind, filename, fmtHint);
+    const quant = classifyQuant(obj.quant || obj.quantization, filename, quantHint);
+    const sizeLabel = formatExportSize(obj);
+    const target = obj.target || obj.clients || (
+      fmt === "GGML" || fmt === "GGUF"
+        ? "FUTO / WhisperBoard / MacWhisper"
+        : fmt.includes("CTranslate2")
+          ? "faster-whisper / shobdo v3 dictate"
+          : fmt.includes("ONNX")
+            ? "ONNX Runtime Edge / Mobile"
+            : "HF Hub"
+    );
+    const sha = typeof obj.sha256 === "string" && obj.sha256.trim() ? obj.sha256.trim().slice(0, 12) : null;
+    items.push({
+      format: fmt,
+      quant,
+      label: obj.label || `${fmt} (${quant})`,
+      filename,
+      url,
+      sizeLabel,
+      target: Array.isArray(target) ? target.join(", ") : String(target),
+      shaPrefix: sha,
+    });
+  };
+
+  const scanNode = (node, fmtHint = "", quantHint = "") => {
+    if (Array.isArray(node)) {
+      for (const elItem of node) scanNode(elItem, fmtHint, quantHint);
+      return;
+    }
+    if (!node || typeof node !== "object") return;
+    if (node.rel_path || node.filename || node.path_in_repo || node.path || node.download_url || node.url || node.file) {
+      pushItem(node, fmtHint, quantHint);
+      if (Array.isArray(node.files)) {
+        for (const subF of node.files) scanNode(subF, fmtHint || node.format, quantHint || node.quant);
+      }
+      return;
+    }
+    for (const [k, v] of Object.entries(node)) {
+      if (["schema_version", "dry_run", "hf_repo", "repo_id", "base_model", "mode", "prefix", "updated_at", "exported_at", "generated_at_utc", "verified_sample_wav", "onnx_status", "status", "notes"].includes(k)) continue;
+      const nextFmt = /ggml|gguf|ctranslate|ct2|onnx|merged/i.test(k) ? k : fmtHint;
+      const nextQuant = /q4|q5|q8|int8|fp16/i.test(k) ? k : quantHint;
+      scanNode(v, nextFmt, nextQuant);
+    }
+  };
+
+  scanNode(rawJson.artifacts ?? rawJson.exports ?? rawJson.formats ?? rawJson.files ?? rawJson);
+
+  return {
+    track: trackKey,
+    id: spec.id,
+    title: spec.title,
+    subtitle: spec.subtitle || spec.baseModel,
+    baseModel: rawJson.base_model || spec.baseModel,
+    status: items.length ? "live" : "building",
+    statusText: items.length ? `LIVE (${items.length} offline export artifact(s))` : String(rawJson.status || "Exports building"),
+    updatedAt: rawJson.generated_at_utc || rawJson.updated_at || rawJson.exported_at || null,
+    repoUrl,
+    treeUrl,
+    items,
+  };
+}
+
+export function renderOfflineExportsPanel(mountEl, badgeEl, exportSnapshots) {
+  if (!mountEl) return;
+  const list = Array.isArray(exportSnapshots) ? exportSnapshots : [];
+  const liveRepos = list.filter((s) => s.status === "live").length;
+  if (badgeEl) {
+    badgeEl.textContent = liveRepos
+      ? `${liveRepos} / ${list.length} Export Manifests Live`
+      : "GGML / GGUF | CTranslate2 INT8 | ONNX INT8 (Auto-Syncing)";
+  }
+
+  const cards = list.map((snap) => {
+    const card = makeEl("div", snap.track === "asr_mobile" ? "frontier-card" : "frontier-card accent-top");
+    const head = makeEl("div", "frontier-card-head");
+    head.append(
+      makeEl("h3", "", snap.title),
+      makeEl(
+        "span",
+        snap.status === "live" ? "ar-badge ar-badge-keep" : "ar-badge ar-badge-building",
+        snap.statusText,
+      ),
+    );
+    const sub = makeEl("p", "card-meta-sub");
+    sub.append(
+      document.createTextNode(`${snap.subtitle} | Base: `),
+      makeEl("code", "mono-seq", snap.baseModel),
+      document.createTextNode(" | Repo: "),
+      makeEl("a", "mono-seq", snap.id, { href: snap.repoUrl, target: "_blank", rel: "noopener" }),
+    );
+    const rowsWrap = makeEl("div", "export-list");
+
+    if (snap.items.length) {
+      for (const item of snap.items) {
+        const row = makeEl("div", "export-row");
+        const info = makeEl("div", "export-row-info");
+        info.appendChild(makeEl("div", "export-row-title", `${item.format} ${item.quant} -- ${item.filename}`));
+        const metaParts = [item.target];
+        if (item.sizeLabel) metaParts.push(item.sizeLabel);
+        if (item.shaPrefix) metaParts.push(`sha256:${item.shaPrefix}`);
+        info.appendChild(makeEl("div", "export-row-meta", metaParts.join(" | ")));
+        const actions = makeEl("div", "export-row-actions");
+        actions.appendChild(
+          makeEl("a", "btn-secondary", "1-Click Download", {
+            href: item.url,
+            target: "_blank",
+            rel: "noopener",
+            download: item.filename,
+          }),
+        );
+        row.append(info, actions);
+        rowsWrap.appendChild(row);
+      }
+    } else {
+      for (const exp of EXPECTED_EXPORT_SPECS) {
+        const row = makeEl("div", "export-row");
+        const info = makeEl("div", "export-row-info");
+        info.appendChild(makeEl("div", "export-row-title", `${exp.format} ${exp.quant}`));
+        info.appendChild(makeEl("div", "export-row-meta", `${exp.target} | Training / export upload in progress`));
+        const actions = makeEl("div", "export-row-actions");
+        actions.appendChild(
+          makeEl("a", "btn-secondary", "Browse HF Files", {
+            href: snap.treeUrl,
+            target: "_blank",
+            rel: "noopener",
+          }),
+        );
+        row.append(info, actions);
+        rowsWrap.appendChild(row);
+      }
+    }
+
+    card.append(head, sub, rowsWrap);
+    return card;
+  });
+
+  mountEl.replaceChildren(...cards);
+}
+
+export function renderPrescriptionPanel(tableMount, spokenEl, jsonEl, countBadge, rxList, onRemove) {
+  const result = buildPlainBanglaPrescription(rxList);
+  if (countBadge) countBadge.textContent = `${result.medicines.length} medicine(s)`;
+  if (spokenEl) spokenEl.textContent = result.spoken_bangla;
+  if (jsonEl) jsonEl.textContent = JSON.stringify(result, null, 2);
+  if (tableMount) {
+    const rows = result.medicines.map((m, idx) => {
+      const tr = document.createElement("tr");
+      const matchCell = document.createElement("td");
+      matchCell.appendChild(
+        makeEl(
+          "span",
+          m.dgda_matched ? "ar-badge ar-badge-keep" : "ar-badge ar-badge-discard",
+          m.dgda_matched ? `DGDA ${m.match_confidence.toFixed(2)}` : `Custom ${m.match_confidence.toFixed(2)}`,
+        ),
+      );
+      const rmBtn = makeEl("button", "link-action", "Remove", { type: "button" });
+      rmBtn.addEventListener("click", () => onRemove?.(idx));
+      const actCell = document.createElement("td");
+      actCell.appendChild(rmBtn);
+      tr.append(
+        makeEl("td", "mono-seq", [m.brand, m.strength].filter(Boolean).join(" ")),
+        makeEl("td", "", m.generic || "Unlisted"),
+        makeEl("td", "mono-seq", m.dosage),
+        makeEl("td", "bn", [m.timing, m.duration].filter(Boolean).join(", ")),
+        matchCell,
+        actCell,
+      );
+      return tr;
+    });
+    tableMount.replaceChildren(
+      makeDomTable(["Medicine", "Generic", "Dosage", "Timing & Days", "DGDA Match", "Action"], rows),
+    );
+  }
+  return result;
+}
+
+export function porchaPresetToCsv(preset) {
+  const escapeCsv = (cell) => {
+    const s = String(cell ?? "");
+    return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+  };
+  const lines = [preset.headers.map(escapeCsv).join(",")];
+  for (const row of preset.rows) lines.push(row.map(escapeCsv).join(","));
+  return lines.join("\n");
+}
+
+export function renderPorchaPanel(metaEl, tableMount, csvEl, preset) {
+  if (!preset) return "";
+  if (metaEl) metaEl.textContent = preset.meta;
+  if (tableMount) {
+    const rows = preset.rows.map((r) => {
+      const tr = document.createElement("tr");
+      for (const cell of r) tr.appendChild(makeEl("td", "bn", cell));
+      return tr;
+    });
+    tableMount.replaceChildren(makeDomTable(preset.headers, rows));
+  }
+  const csv = porchaPresetToCsv(preset);
+  if (csvEl) csvEl.textContent = csv;
+  return csv;
+}
+
+/* Browser DOM Wiring */
+if (typeof document !== "undefined") {
+  const $id = (id) => document.getElementById(id);
+
+  const refreshBtn = $id("v3-refresh-hf-btn");
+  const hfStatusEl = $id("v3-hf-status");
+  const exportsMount = $id("v3-exports-mount");
+  const exportsBadge = $id("v3-exports-badge");
+  const guideStatusEl = $id("v3-guide-status");
+  const guideStepsMount = $id("v3-guide-steps");
+  const guideCmdLabelEl = $id("v3-guide-cmd-label");
+  const guideCmdEl = $id("v3-guide-cmd");
+  const copyGuideBtn = $id("v3-copy-guide-cmd-btn");
+
+  const hfCardsMount = $id("v3-hf-cards");
+  const hfTableMount = $id("v3-hf-table-mount");
+  const hfDetailsMount = $id("v3-hf-details-mount");
+
+  const brandIn = $id("v3-med-brand");
+  const brandList = $id("v3-dgda-brands");
+  const dosageSel = $id("v3-med-dosage");
+  const timingSel = $id("v3-med-timing");
+  const durationSel = $id("v3-med-duration");
+  const explainOneBtn = $id("v3-rx-explain-one-btn");
+  const addRxBtn = $id("v3-rx-add-btn");
+  const sampleRxBtn = $id("v3-rx-sample-btn");
+  const clearRxBtn = $id("v3-rx-clear-btn");
+  const rxCountBadge = $id("v3-rx-count-badge");
+  const rxTableMount = $id("v3-rx-table-mount");
+  const rxSpokenEl = $id("v3-rx-spoken");
+  const rxAudioStatus = $id("v3-rx-audio-status");
+  const rxJsonEl = $id("v3-rx-json");
+  const speakBrowserBtn = $id("v3-speak-browser-btn");
+  const playHfTtsBtn = $id("v3-play-hf-tts-btn");
+  const ttsEpochSel = $id("v3-tts-epoch");
+  const ttsSampleSel = $id("v3-tts-sample");
+  const ttsShowcaseMetaEl = $id("v3-tts-showcase-meta");
+  const ttsAudioEl = $id("v3-tts-audio");
+  const copyRxJsonBtn = $id("v3-copy-rx-json-btn");
+
+  const porchaMetaEl = $id("v3-porcha-meta");
+  const porchaTableMount = $id("v3-porcha-table-mount");
+  const porchaCsvEl = $id("v3-porcha-csv");
+  const copyCsvBtn = $id("v3-copy-csv-btn");
+
+  /* Setup guide tabs */
+  const renderGuideTab = (tabKey) => {
+    const g = DICTATION_GUIDES[tabKey] || DICTATION_GUIDES.futo;
+    if (guideStatusEl) guideStatusEl.textContent = `${g.title}: ${g.summary}`;
+    if (guideStepsMount) {
+      const cards = g.steps.map((st, idx) => {
+        const card = makeEl("div", "guide-step-card");
+        card.append(
+          makeEl("span", "guide-step-num", `Step ${idx + 1}`),
+          makeEl("h4", "guide-step-title", st.title),
+          makeEl("p", "guide-step-body", st.body),
+        );
+        return card;
+      });
+      guideStepsMount.replaceChildren(...cards);
+    }
+    if (guideCmdLabelEl) guideCmdLabelEl.textContent = g.cmdLabel;
+    if (guideCmdEl) guideCmdEl.textContent = g.cmd;
+  };
+  renderGuideTab("futo");
+
+  document.querySelectorAll("[data-guide-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-guide-tab]").forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+      renderGuideTab(btn.dataset.guideTab || "futo");
+    });
+  });
+
+  copyGuideBtn?.addEventListener("click", async () => {
+    if (await copyText(guideCmdEl?.textContent || "")) flashText(copyGuideBtn, "Copied");
+  });
+
+  /* Brand datalist */
+  if (brandList) {
+    const seen = new Set();
+    const opts = [];
+    for (const entry of BD_MEDICINES) {
+      if (seen.has(entry.brand)) continue;
+      seen.add(entry.brand);
+      opts.push(makeEl("option", "", null, { value: entry.brand }));
+    }
+    brandList.replaceChildren(...opts);
+  }
+
+  let rxState = DEFAULT_RX_ITEMS.map((item) => ({ ...item }));
+  let latestTtsEpoch = null;
+  let bestTtsEpoch = null;
+  let latestTtsPairs = [];
+  let ttsBlobUrl = null;
+
+  const syncTtsShowcaseUi = () => {
+    const sampleFile = String(ttsSampleSel?.value || "sample_04.wav");
+    const sampleInfo = TTS_SHOWCASE_SAMPLES.find((s) => s.file === sampleFile) || TTS_SHOWCASE_SAMPLES[4];
+    if (playHfTtsBtn) playHfTtsBtn.textContent = `Play 24 kHz HF TTS Sample (${sampleInfo.file})`;
+    if (ttsShowcaseMetaEl) {
+      const pair = latestTtsPairs[sampleInfo.idx];
+      if (pair && typeof pair === "object") {
+        const refTxt = pair.ref || sampleInfo.prompt;
+        const wHyp = pair.hyp || "pending";
+        const sHyp = pair.shobdo_asr_hyp || "pending";
+        ttsShowcaseMetaEl.textContent = `24 kHz Prompt: ${refTxt} | Whisper: ${wHyp} | Shobdo-ASR: ${sHyp}`;
+      } else {
+        ttsShowcaseMetaEl.textContent = `24 kHz Showcase Prompt (${sampleInfo.label}): ${sampleInfo.prompt}`;
+      }
+    }
+  };
+  syncTtsShowcaseUi();
+  ttsSampleSel?.addEventListener("change", syncTtsShowcaseUi);
+
+  const syncRx = () => {
+    renderPrescriptionPanel(rxTableMount, rxSpokenEl, rxJsonEl, rxCountBadge, rxState, (idx) => {
+      rxState.splice(idx, 1);
+      syncRx();
+    });
+  };
+  syncRx();
+
+  const readFormItem = () => ({
+    brand: String(brandIn?.value || "").trim(),
+    dosage: String(dosageSel?.value || "1+0+1"),
+    timing: String(timingSel?.value || "খাওয়ার পর"),
+    duration: String(durationSel?.value || "৫ দিন"),
+  });
+
+  explainOneBtn?.addEventListener("click", () => {
+    const item = readFormItem();
+    if (!item.brand) return;
+    rxState = [item];
+    syncRx();
+  });
+
+  addRxBtn?.addEventListener("click", () => {
+    const item = readFormItem();
+    if (!item.brand) return;
+    rxState.push(item);
+    syncRx();
+  });
+
+  sampleRxBtn?.addEventListener("click", () => {
+    rxState = DEFAULT_RX_ITEMS.map((item) => ({ ...item }));
+    syncRx();
+  });
+
+  clearRxBtn?.addEventListener("click", () => {
+    rxState = [];
+    syncRx();
+  });
+
+  document.querySelectorAll("[data-rx-quick]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (brandIn) brandIn.value = btn.dataset.rxQuick || "Napa";
+      if (dosageSel && btn.dataset.rxDose) dosageSel.value = btn.dataset.rxDose;
+      if (timingSel && btn.dataset.rxTiming) timingSel.value = btn.dataset.rxTiming;
+      if (durationSel && btn.dataset.rxDays) durationSel.value = btn.dataset.rxDays;
+      rxState = [readFormItem()];
+      syncRx();
+    });
+  });
+
+  speakBrowserBtn?.addEventListener("click", () => {
+    const text = (rxSpokenEl?.textContent || "").trim();
+    if (!text) return;
+    if (typeof window === "undefined" || typeof window.speechSynthesis === "undefined") {
+      if (rxAudioStatus) rxAudioStatus.textContent = "Browser SpeechSynthesis is unavailable here; try the HF TTS sample player.";
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const utt = new SpeechSynthesisUtterance(text);
+      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      const bnVoice = voices.find((v) => /^bn/i.test(v.lang));
+      if (bnVoice) utt.voice = bnVoice;
+      utt.lang = bnVoice?.lang || "bn-BD";
+      utt.rate = 0.95;
+      window.speechSynthesis.speak(utt);
+      if (rxAudioStatus) {
+        rxAudioStatus.textContent = bnVoice
+          ? `Speaking with browser voice ${bnVoice.name} (${bnVoice.lang}).`
+          : "Dispatched bn-BD utterance to browser SpeechSynthesis.";
+      }
+    } catch (err) {
+      if (rxAudioStatus) rxAudioStatus.textContent = err?.message || String(err);
+    }
+  });
+
+  playHfTtsBtn?.addEventListener("click", async () => {
+    const selectedEpoch = String(ttsEpochSel?.value || "auto");
+    const epochHints = selectedEpoch !== "auto" ? [selectedEpoch] : [bestTtsEpoch, latestTtsEpoch];
+    const sampleFile = String(ttsSampleSel?.value || "sample_04.wav");
+    const candidates = resolveTtsSampleUrls(epochHints, sampleFile);
+    if (rxAudioStatus) rxAudioStatus.textContent = `Probing 24 kHz Shobdo-TTS-v3 HF Hub ${sampleFile}...`;
+    for (const url of candidates) {
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) continue;
+        const blob = await resp.blob();
+        if (ttsBlobUrl) URL.revokeObjectURL(ttsBlobUrl);
+        ttsBlobUrl = URL.createObjectURL(blob);
+        if (ttsAudioEl) {
+          ttsAudioEl.src = ttsBlobUrl;
+          await ttsAudioEl.play().catch(() => {});
+        }
+        if (rxAudioStatus) rxAudioStatus.textContent = `Playing 24 kHz live HF sample: ${url.split("/samples/")[1]}`;
+        return;
+      } catch {
+        /* try next candidate epoch */
+      }
+    }
+    if (rxAudioStatus) {
+      rxAudioStatus.textContent = `Awaiting live HF checkpoint (samples/epoch_*/${sampleFile} on muhib-karim/shobdo-v3-tts).`;
+    }
+  });
+
+  copyRxJsonBtn?.addEventListener("click", async () => {
+    if (await copyText(rxJsonEl?.textContent || "")) flashText(copyRxJsonBtn, "Copied");
+  });
+
+  let activePorchaIdx = 0;
+  const syncPorcha = (idx) => {
+    activePorchaIdx = idx;
+    renderPorchaPanel(porchaMetaEl, porchaTableMount, porchaCsvEl, PORCHA_PRESETS[idx]);
+  };
+  syncPorcha(0);
+
+  document.querySelectorAll("[data-porcha-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-porcha-preset]").forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+      syncPorcha(Number(btn.dataset.porchaPreset || 0));
+    });
+  });
+
+  copyCsvBtn?.addEventListener("click", async () => {
+    const csv = porchaPresetToCsv(PORCHA_PRESETS[activePorchaIdx]);
+    if (await copyText(csv)) flashText(copyCsvBtn, "Copied");
+  });
+
+  document.querySelectorAll("[data-copy-target]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const target = $id(btn.dataset.copyTarget);
+      if (target && await copyText(target.textContent || "")) flashText(btn, "Copied");
+    });
+  });
+
+  async function refreshAllLiveData() {
+    if (hfStatusEl) {
+      hfStatusEl.className = "status-line";
+      hfStatusEl.textContent = "Fetching live eval_metrics.json and offline_exports.json from Hugging Face Hub...";
+    }
+    const metricEntries = [
+      ["asr", V3_HF_REPOS.asr],
+      ["asr_mobile", V3_HF_REPOS.asr_mobile],
+      ["doc", V3_HF_REPOS.doc],
+      ["tts", V3_HF_REPOS.tts],
+    ];
+    const exportEntries = [
+      ["asr_mobile", V3_HF_REPOS.asr_mobile],
+      ["asr", V3_HF_REPOS.asr],
+    ];
+
+    const [snapshots, exportSnapshots] = await Promise.all([
+      Promise.all(
+        metricEntries.map(async ([key, spec]) => {
+          try {
+            const resp = await fetch(spec.metricsUrl, { cache: "no-store" });
+            if (!resp.ok) return parseHfMetricsSnapshot(key, spec, null, `HTTP ${resp.status}`);
+            const json = await resp.json();
+            return parseHfMetricsSnapshot(key, spec, json);
+          } catch {
+            return parseHfMetricsSnapshot(key, spec, null, "offline / pending");
+          }
+        }),
+      ),
+      Promise.all(
+        exportEntries.map(async ([key, spec]) => {
+          try {
+            const resp = await fetch(spec.offlineExportsUrl, { cache: "no-store" });
+            if (!resp.ok) return parseOfflineExportsSnapshot(key, spec, null, `HTTP ${resp.status}`);
+            const json = await resp.json();
+            return parseOfflineExportsSnapshot(key, spec, json);
+          } catch {
+            return parseOfflineExportsSnapshot(key, spec, null, "offline / pending");
+          }
+        }),
+      ),
+    ]);
+
+    const ttsSnap = snapshots.find((s) => s.track === "tts");
+    if (ttsSnap?.epochTag) latestTtsEpoch = ttsSnap.epochTag;
+    if (ttsSnap?.bestEpochTag) bestTtsEpoch = ttsSnap.bestEpochTag;
+    if (Array.isArray(ttsSnap?.pairs)) {
+      latestTtsPairs = ttsSnap.pairs;
+      syncTtsShowcaseUi();
+    }
+
+    renderOfflineExportsPanel(exportsMount, exportsBadge, exportSnapshots);
+    renderBenchmarkGrid(hfCardsMount, hfTableMount, snapshots, hfDetailsMount);
+
+    const liveMetrics = snapshots.filter((s) => s.status === "live").length;
+    const liveExports = exportSnapshots.filter((s) => s.status === "live").length;
+    if (hfStatusEl) {
+      hfStatusEl.className = liveMetrics || liveExports ? "status-line ready" : "status-line";
+      hfStatusEl.textContent = liveMetrics || liveExports
+        ? `Live HF Hub synced: ${liveMetrics}/4 model benchmarks, ${liveExports}/2 offline export manifests.`
+        : "Awaiting live HF checkpoint uploads (showing clean offline preview state).";
+    }
+  }
+
+  refreshBtn?.addEventListener("click", refreshAllLiveData);
+  refreshAllLiveData();
+}
