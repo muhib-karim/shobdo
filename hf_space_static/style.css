@@ -55,7 +55,8 @@ main {
 
 button,
 select,
-input {
+input,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -74,7 +75,8 @@ a:hover {
 a:focus-visible,
 button:focus-visible,
 select:focus-visible,
-input:focus-visible {
+input:focus-visible,
+textarea:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
@@ -683,6 +685,90 @@ pre {
   line-height: 1.5;
 }
 
+/* Download Matrix, FUTO Quick-Setup, Playground & Autoresearch Frontier */
+.futo-quick-panel[hidden] {
+  display: none;
+}
+
+.futo-quick-list {
+  margin: 0.5rem 0 0.75rem;
+  padding-left: 1.35rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.futo-quick-list li + li {
+  margin-top: 0.35rem;
+}
+
+.dictation-textarea {
+  min-height: 7.5rem;
+  resize: vertical;
+  line-height: 1.65;
+}
+
+.playground-output {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.frontier-milestones-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 0.95rem;
+}
+
+.milestone-track-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--emerald);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem;
+}
+
+.milestone-track-card.awaiting {
+  border-top-color: var(--amber);
+}
+
+.milestone-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.65rem;
+}
+
+.milestone-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.24rem 0.6rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.milestone-chip.is-best {
+  border-color: rgba(14, 107, 80, 0.35);
+  background: var(--emerald-soft);
+  color: var(--emerald);
+  font-weight: 700;
+}
+
+.milestone-chip.is-base {
+  background: var(--surface-subtle);
+  color: var(--muted);
+}
+
+.matrix-cell-pending {
+  color: var(--amber);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
 /* Prescription Readout, Audio & Code Blocks */
 .sense-output-area {
   margin-top: 0.35rem;
@@ -798,7 +884,8 @@ pre {
 
 @media (max-width: 860px) {
   .frontier-split,
-  .guide-steps-grid {
+  .guide-steps-grid,
+  .frontier-milestones-grid {
     grid-template-columns: 1fr;
   }
 }

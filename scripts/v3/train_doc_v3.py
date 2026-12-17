@@ -457,7 +457,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--no-hf-upload", action="store_true")
     p.add_argument("--eval-only", action="store_true")
     p.add_argument("--skip-step0-eval", action="store_true", help="Skip slow Step-0 eval and seed baseline from baselines_v3.json if available (or continue immediately on resume).")
-    p.add_argument("--task-balanced", action="store_true", help="Sample training steps balanced across handwriting (55%%), porcha (20%%), prescription (20%%), and other (5%%).")
+    p.add_argument("--task-balanced", action="store_true", help="Sample training steps balanced across handwriting, porcha, prescription, and other.")
+    p.add_argument("--htrd-weight", type=float, default=0.55, help="Sampling weight for real handwriting tasks when --task-balanced is enabled.")
+    p.add_argument("--warm-start-root", action="store_true", help="When --hf-subdir has no adapter yet, branch from HF repo root adapter.")
     return p.parse_args(argv)
 
 
@@ -526,38 +528,52 @@ def main() -> int:
     prefix = f"{subdir}/" if subdir else ""
     resumed_step = 0
     resumed_from_hf = False
+    branched_from_root = False
     history: list[dict[str, Any]] = []
     best_score = 0.0
     has_trained_adapter = False
+    model = None
 
     if not args.fresh:
         try:
             rfiles = set(api.list_repo_files(args.hf_repo))
-            if f"{prefix}adapter_config.json" in rfiles:
+            has_sub = f"{prefix}adapter_config.json" in rfiles
+            has_root = bool(subdir) and args.warm_start_root and ("adapter_config.json" in rfiles)
+            if has_sub or has_root:
                 from huggingface_hub import snapshot_download
-                dl_kwargs: dict[str, Any] = {"local_dir": str(ckpt_dir / "resume"), "token": hf_tok}
-                if subdir:
+                dl_dir = ckpt_dir / ("resume" if has_sub else "resume_root")
+                dl_kwargs: dict[str, Any] = {"local_dir": str(dl_dir), "token": hf_tok}
+                if has_sub and subdir:
                     dl_kwargs["allow_patterns"] = [f"{subdir}/*"]
+                elif has_root:
+                    dl_kwargs["allow_patterns"] = [f for f in rfiles if "/" not in f and not f.endswith(".md")]
                 snap = Path(snapshot_download(args.hf_repo, **dl_kwargs))
-                load_dir = (snap / subdir) if subdir else snap
+                load_dir = (snap / subdir) if (has_sub and subdir) else snap
                 model = PeftModel.from_pretrained(base, str(load_dir), is_trainable=(not args.eval_only))
-                resumed_from_hf = True
-                has_trained_adapter = True
-                metrics_src = load_dir / "eval_metrics.json"
-                if f"{prefix}eval_metrics.json" in rfiles and metrics_src.is_file():
-                    prev = json.loads(metrics_src.read_text(encoding="utf-8"))
-                    history = list(prev.get("history") or [])
-                    resumed_step = int(prev.get("step", 0))
-                    best_score = max([_doc_composite_score(h.get("metrics") or {}) for h in history] + [0.0])
-                print(
-                    f"[doc-v3] Resumed QLoRA adapter from {args.hf_repo}/{prefix or ''} at step={resumed_step} best_score={best_score:.4f} (history={len(history)})",
-                    flush=True,
-                )
+                if has_sub:
+                    resumed_from_hf = True
+                    has_trained_adapter = True
+                    metrics_src = load_dir / "eval_metrics.json"
+                    if f"{prefix}eval_metrics.json" in rfiles and metrics_src.is_file():
+                        prev = json.loads(metrics_src.read_text(encoding="utf-8"))
+                        history = list(prev.get("history") or [])
+                        resumed_step = int(prev.get("step", 0))
+                        best_score = max([_doc_composite_score(h.get("metrics") or {}) for h in history] + [0.0])
+                    print(
+                        f"[doc-v3] Resumed QLoRA adapter from {args.hf_repo}/{prefix or ''} at step={resumed_step} best_score={best_score:.4f} (history={len(history)})",
+                        flush=True,
+                    )
+                else:
+                    branched_from_root = True
+                    print(
+                        f"[doc-v3] Warm-started QLoRA challenger {prefix} from {args.hf_repo} root",
+                        flush=True,
+                    )
         except Exception as exc:
             print(f"[doc-v3] Resume skipped ({exc}); initializing fresh LoRA", flush=True)
             resumed_from_hf = False
 
-    if not resumed_from_hf:
+    if model is None:
         lora_r = max(4, int(args.lora_r))
         lcfg = LoraConfig(
             r=lora_r,
@@ -576,6 +592,8 @@ def main() -> int:
         payload = {
             "track": "doc",
             "base_model": args.base_model,
+            "hf_subdir": subdir,
+            "branched_from_root": branched_from_root,
             "step": step,
             "best_score": round(best_score, 4),
             "latest": history_list[-1] if history_list else {},
@@ -681,7 +699,14 @@ def main() -> int:
             task_groups["prescription"].append(idx_t)
         else:
             task_groups["other"].append(idx_t)
-    group_weights_raw = {"handwriting": 0.55, "porcha": 0.20, "prescription": 0.20, "other": 0.05}
+    hw = max(0.10, min(0.85, float(args.htrd_weight)))
+    rem_scale = (1.0 - hw) / 0.45
+    group_weights_raw = {
+        "handwriting": hw,
+        "porcha": round(0.20 * rem_scale, 4),
+        "prescription": round(0.20 * rem_scale, 4),
+        "other": round(0.05 * rem_scale, 4),
+    }
     active_groups = [g for g, idxs_g in task_groups.items() if idxs_g]
     active_weights = [group_weights_raw[g] for g in active_groups]
 

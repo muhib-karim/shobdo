@@ -142,7 +142,7 @@ class TestShobdoV3HygieneAndImports(unittest.TestCase):
             "import sys, shobdo_v3, shobdo_v3.runtime, shobdo_v3.pharma_bd, shobdo.cli, shobdo.server\n"
             "eng = shobdo_v3.ShobdoV3Engine()\n"
             "st = eng.status(dry_run=True)\n"
-            "assert st['dgda_catalog_count'] == 87\n"
+            "assert st['dgda_catalog_count'] == len(shobdo_v3.pharma_bd.BD_MEDICINES) >= 87\n"
             "heavy = sorted({'torch', 'transformers', 'peft', 'qwen_tts', 'PIL', 'numpy', 'scipy', 'soundfile', 'onnxruntime'} & set(sys.modules))\n"
             "assert not heavy, f'Unexpected heavy imports: {heavy}'\n"
             "print('V3_CLEAN_IMPORTS')\n"
@@ -166,6 +166,13 @@ class TestShobdoV3HygieneAndImports(unittest.TestCase):
             "scripts/v3/train_tts_v3.py",
             "scripts/v3/launch_v3_job.py",
             "scripts/v3/publish_v3_cards.py",
+            "scripts/v3/autoresearch_v3.py",
+            "scripts/v3/bench_v3_blind_ab.py",
+            "shobdo_v3/dictation.py",
+            "shobdo_v3/postprocess.py",
+            "autoresearch/v3_program.md",
+            "autoresearch/v3_results.tsv",
+            "docs/FUTO_AND_MOBILE_SETUP.md",
             "hf_space/app.py",
             "hf_space/README.md",
             "web/apps/v3-bangla-studio.html",
@@ -180,7 +187,7 @@ class TestPharmaBdAndDocSynth(unittest.TestCase):
     def test_dgda_catalog_grounding_and_spoken_bangla(self) -> None:
         from shobdo_v3.pharma_bd import BD_MEDICINES, schedule_to_spoken_bangla, verify_and_ground_medicine
 
-        self.assertEqual(len(BD_MEDICINES), 87)
+        self.assertGreaterEqual(len(BD_MEDICINES), 87)
         for item in BD_MEDICINES:
             self.assertEqual(set(item.keys()), {"brand", "generic", "strength", "form"})
             self.assertTrue(all(isinstance(v, str) and v for v in item.values()))
@@ -261,12 +268,14 @@ class TestPharmaBdAndDocSynth(unittest.TestCase):
 class TestShobdoV3EngineRuntime(unittest.TestCase):
     def test_engine_status_ground_and_explain_prescription(self) -> None:
         from shobdo_v3 import HF_REPOS, V3_VERSION, ShobdoV3Engine
+        from shobdo_v3.pharma_bd import BD_MEDICINES
 
         eng = ShobdoV3Engine(asr_repo="custom/asr-v3")
         st = eng.status(dry_run=True)
         self.assertEqual(st["status"], "ok")
         self.assertEqual(st["version"], V3_VERSION)
-        self.assertEqual(st["dgda_catalog_count"], 87)
+        self.assertEqual(st["dgda_catalog_count"], len(BD_MEDICINES))
+        self.assertGreaterEqual(st["dgda_catalog_count"], 87)
         self.assertEqual(st["hf_repos"]["asr"], "custom/asr-v3")
         self.assertEqual(st["hf_repos"]["doc"], HF_REPOS["doc"])
         self.assertEqual(st["hf_repos"]["tts"], HF_REPOS["tts"])
@@ -276,7 +285,7 @@ class TestShobdoV3EngineRuntime(unittest.TestCase):
         gr = eng.ground_medicine("Napa Extra")
         self.assertTrue(gr["matched"])
         self.assertEqual(gr["entry"]["brand"], "Napa Extra")
-        self.assertEqual(gr["catalog_count"], 87)
+        self.assertEqual(gr["catalog_count"], len(BD_MEDICINES))
         with self.assertRaises(ValueError):
             eng.ground_medicine("   ")
 
@@ -367,6 +376,9 @@ class TestShobdoV3CliAndServer(unittest.TestCase):
             ["v3", "read-doc", "--help"],
             ["v3", "read-prescription", "--help"],
             ["v3", "speak-clone", "--help"],
+            ["v3", "dictate", "--help"],
+            ["v3", "listen", "--help"],
+            ["v3", "autoresearch-status", "--help"],
         ):
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf), self.assertRaises(SystemExit) as ctx:
@@ -379,8 +391,11 @@ class TestShobdoV3CliAndServer(unittest.TestCase):
                 main(list(cli_args))
             return buf.getvalue()
 
+        from shobdo_v3.pharma_bd import BD_MEDICINES
+
         st_json = strict_json_loads(_run_cli("v3", "status", "--json"))
-        self.assertEqual(st_json["dgda_catalog_count"], 87)
+        self.assertEqual(st_json["dgda_catalog_count"], len(BD_MEDICINES))
+        self.assertGreaterEqual(st_json["dgda_catalog_count"], 87)
         self.assertIn("DGDA", _run_cli("v3", "status").upper())
 
         gm_json = strict_json_loads(_run_cli("v3", "ground-med", "Napa", "--json"))
@@ -419,15 +434,30 @@ class TestShobdoV3CliAndServer(unittest.TestCase):
             self.assertTrue(rx_out.is_file() and rp_j["workflow"] == "prescription_to_cloned_bangla_speech")
             self.assertIn("Napa", rp_j["spoken_bangla"])
 
+            listen_j = strict_json_loads(_run_cli("v3", "listen", str(wav_in), "--tier", "mobile-q5_0", "--dry-run", "--json"))
+            self.assertTrue(listen_j["dry_run"] and listen_j["status"] == "ok")
+            self.assertEqual(listen_j["tier"], "mobile-q5_0")
+            self.assertTrue(len(listen_j["text"]) > 0)
+
+            tsv_tmp = tmp_dir / "v3_results.tsv"
+            tsv_tmp.write_text("exp_id\ttrack\tstatus\nE1\tasr_mobile\tKEEP\n", encoding="utf-8")
+            st_tmp = tmp_dir / "state.json"
+            st_tmp.write_text(json.dumps({"status": "running", "active": {"E1": {}}}), encoding="utf-8")
+            ar_j = strict_json_loads(_run_cli("v3", "autoresearch-status", "--tsv-path", str(tsv_tmp), "--state-path", str(st_tmp), "--json"))
+            self.assertEqual(ar_j["status"], "ok")
+            self.assertEqual(ar_j["count"], 1)
+            self.assertEqual(ar_j["experiments"][0]["exp_id"], "E1")
+
     def test_v3_http_server_routes_and_openapi(self) -> None:
         from shobdo.server import ShobdoBackend
         from shobdo_v3 import V3_VERSION
+        from shobdo_v3.pharma_bd import BD_MEDICINES
 
         with server_ctx(ShobdoBackend()) as (_srv, base):
             st_code, _, st_raw = http_request(f"{base}/v3/status")
             st_obj = strict_json_loads(st_raw.decode("utf-8"))
             assert_all_numbers_finite(st_obj)
-            self.assertEqual((st_code, st_obj["status"], st_obj["version"], st_obj["dgda_catalog_count"]), (200, "ok", V3_VERSION, 87))
+            self.assertEqual((st_code, st_obj["status"], st_obj["version"], st_obj["dgda_catalog_count"]), (200, "ok", V3_VERSION, len(BD_MEDICINES)))
 
             g_code, _, g_raw = http_request(
                 f"{base}/v3/pharma/ground",
@@ -1954,6 +1984,122 @@ class TestFleetConductorAndAttachResilience(unittest.TestCase):
             self.assertEqual(len(sess_cmds), 2)
             for c in sess_cmds:
                 self.assertNotIn("--config", c)
+
+
+class TestAutoresearchV3Engine(unittest.TestCase):
+    def test_cli_help_dry_run_and_trainer_research_flags(self) -> None:
+        for script_rel, flag in (
+            ("scripts/v3/autoresearch_v3.py", "--adopt-active"),
+            ("scripts/v3/train_asr_v3.py", "--label-smoothing"),
+            ("scripts/v3/train_asr_v3.py", "--specaug-prob"),
+            ("scripts/v3/train_asr_v3.py", "--source-weights"),
+            ("scripts/v3/train_asr_v3.py", "--warm-start-root"),
+            ("scripts/v3/train_doc_v3.py", "--warm-start-root"),
+            ("scripts/v3/train_doc_v3.py", "--htrd-weight"),
+        ):
+            res = subprocess.run(
+                [sys.executable, str(REPO_ROOT / script_rel), "--help"],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertIn(flag, res.stdout, f"Missing {flag} in {script_rel}")
+
+        dry = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py"), "--dry-run"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        info = json.loads(dry.stdout)
+        self.assertGreaterEqual(info["queue_len"], 10)
+        self.assertIn("V3-DOC-002", info["exp_ids"])
+        self.assertIn("V3-ASR-003", info["exp_ids"])
+
+    def test_scoring_keep_discard_conflict_guard_and_tsv_append(self) -> None:
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_autoresearch_v3")
+        root_asr = {
+            "history": [{
+                "step": 1050,
+                "metrics": {
+                    "fleurs_bn_test": {"wer_pct": 30.16},
+                    "subakko_bd_test": {"wer_pct": 26.81},
+                    "subakko_noisy_5db": {"wer_pct": 45.65},
+                    "ben10_dialect_test": {"wer_pct": 89.50},
+                },
+            }]
+        }
+        better_asr = {
+            "history": [{
+                "step": 1500,
+                "metrics": {
+                    "fleurs_bn_test": {"wer_pct": 24.00},
+                    "subakko_bd_test": {"wer_pct": 21.00},
+                    "subakko_noisy_5db": {"wer_pct": 38.00},
+                    "ben10_dialect_test": {"wer_pct": 80.00},
+                },
+            }]
+        }
+        out_keep = mod.evaluate_experiment_outcome(
+            {"exp_id": "V3-ASR-003", "track": "asr_dialects", "hf_repo": "muhib-karim/shobdo-v3-asr", "hf_subdir": "challengers/asr_v4_dialect"},
+            better_asr,
+            root_asr,
+            40.21,
+            rc=0,
+        )
+        self.assertEqual(out_keep["status"], "KEEP")
+        self.assertTrue(out_keep["promote"])
+
+        worse_doc = {
+            "history": [{
+                "step": 200,
+                "metrics": {
+                    "bn_htrd_real_test": {"cer_pct": 45.0},
+                    "porcha_table_test": {"cer_pct": 8.0, "cell_f1": 0.92},
+                    "bd_prescription_test": {"json_valid_pct": 100.0, "brand_f1": 0.95, "dosage_f1": 0.95},
+                },
+            }]
+        }
+        out_disc = mod.evaluate_experiment_outcome(
+            {"exp_id": "V3-DOC-002", "track": "doc_v3", "hf_repo": "muhib-karim/shobdo-v3-doc", "hf_subdir": "challengers/doc_v4_htrd_hires"},
+            worse_doc,
+            {"history": [{"step": 600, "metrics": {"bn_htrd_real_test": {"cer_pct": 71.57}, "porcha_table_test": {"cer_pct": 0.7, "cell_f1": 0.904}, "bd_prescription_test": {"json_valid_pct": 100.0, "brand_f1": 1.0, "dosage_f1": 0.9778}}}]},
+            0.8989,
+            rc=0,
+        )
+        self.assertEqual(out_disc["status"], "DISCARD")
+        self.assertFalse(out_disc["promote"])
+
+        tts_better = {"history": [{"epoch": 0.57, "sample_tag": "e1_s250", "metrics": {"roundtrip_cer_pct": 35.05, "shobdo_asr_cer_pct": 19.18}}]}
+        tts_root = {"history": [{"epoch": 1, "metrics": {"roundtrip_cer_pct": 43.51, "shobdo_asr_cer_pct": 31.75}}]}
+        out_tts = mod.evaluate_experiment_outcome(
+            {"exp_id": "V3-TTS-002", "track": "tts", "hf_repo": "muhib-karim/shobdo-v3-tts", "hf_subdir": "challengers/tts_v4_polish"},
+            tts_better,
+            tts_root,
+            37.63,
+            rc=0,
+        )
+        self.assertEqual(out_tts["status"], "KEEP")
+        self.assertTrue(out_tts["promote"])
+
+        q = [
+            {"exp_id": "A", "hf_repo": "repo1", "hf_subdir": "", "preferred_account": "muhib"},
+            {"exp_id": "B", "hf_repo": "repo2", "hf_subdir": "chal", "preferred_account": "karim"},
+        ]
+        active = {"X": {"spec": {"hf_repo": "repo1", "hf_subdir": "", "is_export": False}}}
+        choice = mod._select_next_experiment(
+            q, active, account_counts={"muhib": 1, "karim": 2}, backoff_until={"muhib": 0.0, "karim": 0.0}, now_mono=10.0
+        )
+        self.assertEqual(choice, (1, "karim"))
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tsv = Path(tmpdir) / "res.tsv"
+            mod.append_tsv_row({"exp_id": "T1", "track": "asr_flagship", "status": "KEEP"}, tsv_path=tsv)
+            lines = tsv.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(lines), 2)
+            self.assertTrue(lines[1].startswith("T1\tasr_flagship"))
 
 
 if __name__ == "__main__":

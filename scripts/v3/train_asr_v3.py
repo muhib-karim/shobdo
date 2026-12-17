@@ -617,6 +617,10 @@ def main() -> int:
     p.add_argument("--source-balanced", action="store_true", help="Sample batches balanced across SUBAK.KO, Ben-10 dialects, CommonVoice, IndicTTS, and FLEURS.")
     p.add_argument("--full-finetune", action="store_true", help="Full model fine-tuning (recommended for whisper-small mobile dictation) instead of LoRA.")
     p.add_argument("--noise-prob", type=float, default=0.25, help="Probability of heavy 300-3400Hz telephony noise augmentation per sample.")
+    p.add_argument("--label-smoothing", type=float, default=0.0, help="Optional token cross-entropy label smoothing (0.0 disables).")
+    p.add_argument("--specaug-prob", type=float, default=0.40, help="Probability of SpecAugment mel masking (>0.45 applies 2 masks).")
+    p.add_argument("--source-weights", default="", help="Optional comma-separated source sampling weights (e.g. ben10=0.40,subakko=0.30).")
+    p.add_argument("--warm-start-root", action="store_true", help="When --hf-subdir has no checkpoint yet, branch from HF repo root incumbent.")
     args = p.parse_args()
 
     _ensure_deps(full_finetune=args.full_finetune)
@@ -663,6 +667,7 @@ def main() -> int:
     api = HfApi(token=hf_tok)
     resumed_step = 0
     resumed_from_hf = False
+    branched_from_root = False
     history: list[dict[str, Any]] = []
     best_wer = 100.0
     has_prev_best = False
@@ -678,31 +683,49 @@ def main() -> int:
                     and (f"{prefix}model.safetensors" in rfiles or f"{prefix}pytorch_model.bin" in rfiles)
                     and f"{prefix}adapter_config.json" not in rfiles
                 )
-                if has_full_ckpt:
+                has_root_ckpt = (
+                    bool(subdir)
+                    and args.warm_start_root
+                    and "config.json" in rfiles
+                    and ("model.safetensors" in rfiles or "pytorch_model.bin" in rfiles)
+                    and "adapter_config.json" not in rfiles
+                )
+                if has_full_ckpt or has_root_ckpt:
                     from huggingface_hub import snapshot_download
 
-                    resume_root = ckpt_dir / "resume"
+                    resume_root = ckpt_dir / ("resume" if has_full_ckpt else "resume_root")
                     shutil.rmtree(resume_root, ignore_errors=True)
-                    allow_patterns = [f"{prefix}*"] if subdir else [f for f in rfiles if "/" not in f]
+                    allow_patterns = (
+                        [f"{prefix}*"]
+                        if (has_full_ckpt and subdir)
+                        else [f for f in rfiles if "/" not in f and not f.endswith(".md")]
+                    )
                     snap = snapshot_download(args.hf_repo, local_dir=str(resume_root), allow_patterns=allow_patterns, token=hf_tok)
-                    snap_dir = Path(snap) / subdir if subdir else Path(snap)
+                    snap_dir = (Path(snap) / subdir) if (has_full_ckpt and subdir) else Path(snap)
                     proc_src = str(snap_dir) if (snap_dir / "preprocessor_config.json").is_file() else args.base_model
                     processor = WhisperProcessor.from_pretrained(proc_src, language="bn", task="transcribe")
                     model = WhisperForConditionalGeneration.from_pretrained(str(snap_dir), torch_dtype=torch.float32)
-                    resumed_from_hf = True
-                    if (snap_dir / "eval_metrics.json").is_file():
-                        prev = json.loads((snap_dir / "eval_metrics.json").read_text(encoding="utf-8"))
-                        history = list(prev.get("history") or [])
-                        prev_best = prev.get("best_fleurs_wer_pct")
-                        if prev_best is not None:
-                            best_wer = float(prev_best)
-                            has_prev_best = True
-                        resumed_step = int(prev.get("step", 0))
-                    print(
-                        f"[asr-v3] Resumed full-finetune model from {args.hf_repo}/{subdir or ''} "
-                        f"at step={resumed_step} best_wer={best_wer} history_len={len(history)}",
-                        flush=True,
-                    )
+                    if has_full_ckpt:
+                        resumed_from_hf = True
+                        if (snap_dir / "eval_metrics.json").is_file():
+                            prev = json.loads((snap_dir / "eval_metrics.json").read_text(encoding="utf-8"))
+                            history = list(prev.get("history") or [])
+                            prev_best = prev.get("best_fleurs_wer_pct")
+                            if prev_best is not None:
+                                best_wer = float(prev_best)
+                                has_prev_best = True
+                            resumed_step = int(prev.get("step", 0))
+                        print(
+                            f"[asr-v3] Resumed full-finetune model from {args.hf_repo}/{subdir or ''} "
+                            f"at step={resumed_step} best_wer={best_wer} history_len={len(history)}",
+                            flush=True,
+                        )
+                    else:
+                        branched_from_root = True
+                        print(
+                            f"[asr-v3] Warm-started full-finetune challenger {subdir} from {args.hf_repo} root",
+                            flush=True,
+                        )
             except Exception as e:
                 print(f"[asr-v3] Full-finetune resume skipped ({e}); starting from {args.base_model}", flush=True)
         if processor is None:
@@ -724,36 +747,49 @@ def main() -> int:
         if not args.fresh:
             try:
                 rfiles = set(api.list_repo_files(args.hf_repo))
-                if f"{prefix}adapter_config.json" in rfiles:
+                has_sub_lora = f"{prefix}adapter_config.json" in rfiles
+                has_root_lora = bool(subdir) and args.warm_start_root and ("adapter_config.json" in rfiles)
+                if has_sub_lora or has_root_lora:
                     from huggingface_hub import snapshot_download
 
-                    resume_root = ckpt_dir / "resume"
+                    resume_root = ckpt_dir / ("resume" if has_sub_lora else "resume_root")
                     shutil.rmtree(resume_root, ignore_errors=True)
-                    allow_patterns = [f"{prefix}*"] if subdir else [f for f in rfiles if "/" not in f]
+                    allow_patterns = (
+                        [f"{prefix}*"]
+                        if (has_sub_lora and subdir)
+                        else [f for f in rfiles if "/" not in f and not f.endswith(".md")]
+                    )
                     snap = snapshot_download(args.hf_repo, local_dir=str(resume_root), allow_patterns=allow_patterns, token=hf_tok)
-                    snap_dir = Path(snap) / subdir if subdir else Path(snap)
+                    snap_dir = (Path(snap) / subdir) if (has_sub_lora and subdir) else Path(snap)
                     model = PeftModel.from_pretrained(base, str(snap_dir), is_trainable=True)
-                    resumed_from_hf = True
                     peft_cfg = getattr(model, "peft_config", None) or {}
                     if "default" in peft_cfg and getattr(peft_cfg["default"], "r", None):
                         lora_r = int(peft_cfg["default"].r)
-                    if (snap_dir / "eval_metrics.json").is_file():
-                        prev = json.loads((snap_dir / "eval_metrics.json").read_text(encoding="utf-8"))
-                        history = list(prev.get("history") or [])
-                        prev_best = prev.get("best_fleurs_wer_pct")
-                        if prev_best is not None:
-                            best_wer = float(prev_best)
-                            has_prev_best = True
-                        resumed_step = int(prev.get("step", 0))
-                    print(
-                        f"[asr-v3] Resumed LoRA adapter from {args.hf_repo}/{subdir or ''} "
-                        f"at step={resumed_step} best_wer={best_wer} history_len={len(history)}",
-                        flush=True,
-                    )
+                    if has_sub_lora:
+                        resumed_from_hf = True
+                        if (snap_dir / "eval_metrics.json").is_file():
+                            prev = json.loads((snap_dir / "eval_metrics.json").read_text(encoding="utf-8"))
+                            history = list(prev.get("history") or [])
+                            prev_best = prev.get("best_fleurs_wer_pct")
+                            if prev_best is not None:
+                                best_wer = float(prev_best)
+                                has_prev_best = True
+                            resumed_step = int(prev.get("step", 0))
+                        print(
+                            f"[asr-v3] Resumed LoRA adapter from {args.hf_repo}/{subdir or ''} "
+                            f"at step={resumed_step} best_wer={best_wer} history_len={len(history)}",
+                            flush=True,
+                        )
+                    else:
+                        branched_from_root = True
+                        print(
+                            f"[asr-v3] Warm-started LoRA challenger {subdir} from {args.hf_repo} root (r={lora_r})",
+                            flush=True,
+                        )
             except Exception as e:
                 print(f"[asr-v3] Resume skipped/unavailable ({e}); starting fresh LoRA", flush=True)
 
-        if not resumed_from_hf:
+        if model is None:
             lcfg = LoraConfig(r=lora_r, lora_alpha=lora_r * 2, target_modules=["q_proj", "k_proj", "v_proj", "out_proj", "fc1", "fc2"], lora_dropout=0.05, bias="none")
             model = get_peft_model(base, lcfg)
 
@@ -778,6 +814,7 @@ def main() -> int:
             "training_mode": ("full_finetune" if args.full_finetune else "lora"),
             "lora_r": lora_r,
             "hf_subdir": subdir,
+            "branched_from_root": branched_from_root,
             "step": step,
             "best_fleurs_wer_pct": best_fleurs,
             "latest": metrics_history[-1] if metrics_history else {},
@@ -858,9 +895,19 @@ def main() -> int:
     for idx_s, it_s in enumerate(train_items):
         source_buckets.setdefault(str(it_s.get("source") or "subakko"), []).append(idx_s)
     target_src_weights = {"subakko": 0.40, "ben10": 0.25, "common_voice": 0.15, "indictts": 0.10, "fleurs_train": 0.10}
+    for part in str(args.source_weights or "").split(","):
+        if "=" in part:
+            k_w, v_w = part.split("=", 1)
+            if k_w.strip():
+                try:
+                    target_src_weights[k_w.strip()] = max(0.01, float(v_w.strip()))
+                except ValueError:
+                    pass
     active_sources = [s for s, b_idxs in source_buckets.items() if b_idxs]
     active_src_weights = [target_src_weights.get(s, 0.05) for s in active_sources]
     noise_prob = max(0.0, min(1.0, float(args.noise_prob)))
+    specaug_prob = max(0.0, min(1.0, float(args.specaug_prob)))
+    label_smoothing = min(0.3, max(0.0, float(args.label_smoothing)))
 
     def _prepare_step_batches(step_seed: int) -> list[tuple[Any, Any, Any]]:
         step_rng = random.Random(step_seed)
@@ -886,13 +933,15 @@ def main() -> int:
                 tok_seqs.append(seq)
             feats = processor.feature_extractor(wavs, sampling_rate=16000, return_tensors="pt").input_features
             # SpecAugment-style light freq/time masking on mels during training
-            if step_rng.random() < 0.40:
+            if step_rng.random() < specaug_prob:
                 n_mels = int(feats.shape[1])
                 n_frames = int(feats.shape[2])
-                f0 = step_rng.randint(0, max(0, n_mels - 20))
-                feats[:, f0 : min(n_mels, f0 + step_rng.randint(4, 16)), :] = 0
-                t0 = step_rng.randint(0, max(0, n_frames - 400))
-                feats[:, :, t0 : min(n_frames, t0 + step_rng.randint(20, 80))] = 0
+                n_masks = 2 if specaug_prob > 0.45 else 1
+                for _m in range(n_masks):
+                    f0 = step_rng.randint(0, max(0, n_mels - 20))
+                    feats[:, f0 : min(n_mels, f0 + step_rng.randint(4, 16)), :] = 0
+                    t0 = step_rng.randint(0, max(0, n_frames - 400))
+                    feats[:, :, t0 : min(n_frames, t0 + step_rng.randint(20, 80))] = 0
             max_l = max(len(s) for s in tok_seqs)
             dec_in = torch.full((bs, max_l - 1), pad_id, dtype=torch.long)
             labels = torch.full((bs, max_l - 1), -100, dtype=torch.long)
@@ -937,7 +986,17 @@ def main() -> int:
 
                     with torch.amp.autocast("cuda", dtype=dtype, enabled=(device == "cuda")):
                         out = model(input_features=feats, decoder_input_ids=dec_in, labels=labels)
-                        loss = out.loss / grad_accum
+                        if label_smoothing > 0.0:
+                            logits = out.logits.float()
+                            ce = torch.nn.functional.cross_entropy(
+                                logits.view(-1, logits.size(-1)),
+                                labels.view(-1),
+                                ignore_index=-100,
+                                label_smoothing=label_smoothing,
+                            )
+                            loss = ce / grad_accum
+                        else:
+                            loss = out.loss / grad_accum
                     if not torch.isfinite(loss):
                         print(f"[asr-v3] Non-finite loss at step={step} micro={micro}; skipping microbatch", flush=True)
                         continue

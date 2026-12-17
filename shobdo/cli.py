@@ -336,6 +336,8 @@ _V3_SUBCMDS: dict[str, tuple[str, tuple[tuple, ...]]] = {
     "read-prescription": ("Run end-to-end Prescription VLM -> DGDA Grounding -> Plain Bangla -> Cloned WAV", (("img_path", {"type": Path, "help": "Path to prescription image"}), ("--ref-audio", {"type": Path, "default": None, "help": "Optional 3-sec reference speaker WAV"}), ("--out-wav", {"type": Path, "default": None, "help": "Optional output 24 kHz WAV path"}), ("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
     "speak-clone": ("Synthesize 24 kHz Bangla speech with zero-shot 3-sec voice cloning", (("text", {"help": "Bangla text to synthesize"}), ("--ref-audio", {"type": Path, "default": None, "help": "Optional 3-sec reference speaker WAV"}), ("--out-wav", {"type": Path, "default": None, "help": "Optional output 24 kHz WAV path"}), ("--dry-run", {"action": "store_true"}), ("--hf-repo", {"default": None, "help": "Optional HF repo override"}), ("--json", {"action": "store_true"}))),
     "dictate": ("Dictate Bangla speech via Shobdo v3 flagship or mobile ASR (faster-whisper or transformers)", (("audio", {"type": Path, "help": "Path to input audio file"}), ("--model", {"choices": ("flagship", "mobile"), "default": "flagship", "help": "ASR model tier"}), ("--backend", {"choices": ("auto", "faster-whisper", "transformers"), "default": "auto", "help": "Inference backend"}), ("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
+    "listen": ("Run offline Shobdo v3 VAD dictation pipeline (GGUF whisper-cli or CT2 faster-whisper) with Bangla post-processing", (("audio", {"type": Path, "help": "Path to input WAV audio file"}), ("--tier", {"choices": ("mobile-q4_k", "mobile-q5_0", "flagship-q4_k", "flagship-q5_0", "ct2-int8"), "default": "mobile-q5_0", "help": "Offline dictation export tier"}), ("--backend", {"choices": ("auto", "whisper-cli", "faster-whisper"), "default": "auto", "help": "Offline backend engine"}), ("--model-path", {"type": Path, "default": None, "help": "Optional local GGML/GGUF file or CTranslate2 directory"}), ("--no-spoken-punctuation", {"action": "store_true", "help": "Disable spoken Bangla punctuation replacement"}), ("--no-dedup", {"action": "store_true", "help": "Disable repetition-loop collapsing"}), ("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
+    "autoresearch-status": ("Inspect Karpathy-style Shobdo v3 autoresearch state and results TSV ledger", (("--tsv-path", {"type": Path, "default": None, "help": "Optional path to autoresearch/v3_results.tsv"}), ("--state-path", {"type": Path, "default": None, "help": "Optional path to autoresearch_v3_state.json"}), ("--limit", {"type": int, "default": 12, "help": "Maximum recent TSV rows to show"}), ("--json", {"action": "store_true"}))),
 }
 
 def _run_v3_command(args: argparse.Namespace) -> None:
@@ -411,6 +413,49 @@ def _run_v3_command(args: argparse.Namespace) -> None:
     if subcmd == "dictate":
         res = eng.dictate(args.audio, model_tier=args.model, backend=args.backend, dry_run=bool(args.dry_run))
         print(_J(res) if args.json else res["text"])
+        return
+    if subcmd == "listen":
+        from shobdo_v3.dictation import DICTATION_TIERS, OfflineDictationPipeline
+
+        repo_id = DICTATION_TIERS[args.tier]["repo"]
+        pipe = OfflineDictationPipeline(repo_id=repo_id, tier=args.tier)
+        res = pipe.transcribe_audio(
+            args.audio,
+            backend=args.backend,
+            spoken_punctuation=(not bool(args.no_spoken_punctuation)),
+            dedup=(not bool(args.no_dedup)),
+            dry_run=bool(args.dry_run),
+            model_path=args.model_path,
+        )
+        print(_J(res) if args.json else res["text"])
+        return
+    if subcmd == "autoresearch-status":
+        tsv_p = args.tsv_path or (Path(__file__).resolve().parents[1] / "autoresearch" / "v3_results.tsv")
+        st_p = args.state_path or Path("/tmp/shobdo-fleet/v3/autoresearch_v3_state.json")
+        st_obj = json.loads(st_p.read_text(encoding="utf-8")) if st_p.is_file() else {}
+        rows: list[dict[str, str]] = []
+        if tsv_p.is_file():
+            lines = [ln for ln in tsv_p.read_text(encoding="utf-8").splitlines() if ln.strip()]
+            if lines:
+                headers = lines[0].split("\t")
+                for ln in lines[1:]:
+                    vals = ln.split("\t")
+                    rows.append({h: (vals[i] if i < len(vals) else "") for i, h in enumerate(headers)})
+        lim = max(1, int(args.limit))
+        recent = rows[-lim:]
+        payload = {"status": "ok", "state": st_obj, "count": len(rows), "experiments": recent}
+        if args.json:
+            print(_J(payload))
+        else:
+            print(
+                f"Autoresearch v3 | status={st_obj.get('status', 'idle')} | "
+                f"active={len(st_obj.get('active', {}))} | total_rows={len(rows)}"
+            )
+            for r in recent:
+                print(
+                    f"  {r.get('exp_id')} [{r.get('status')}] {r.get('track')} "
+                    f"{r.get('primary_metric')}={r.get('primary_val')} ({r.get('step_or_epoch')})"
+                )
         return
     raise SystemExit(f"error: unknown v3 subcommand {subcmd!r}")
 

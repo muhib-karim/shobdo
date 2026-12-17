@@ -141,11 +141,34 @@ export const DICTATION_GUIDES = {
 };
 
 const EXPECTED_EXPORT_SPECS = [
-  { format: "GGML / GGUF", quant: "Q4_K", target: "FUTO Voice Input / WhisperBoard (smallest)" },
-  { format: "GGML / GGUF", quant: "Q5_0", target: "FUTO / WhisperBoard / MacWhisper (balanced)" },
-  { format: "GGML / GGUF", quant: "Q8_0", target: "MacWhisper / Desktop / High-RAM Mobile" },
+  { format: "GGUF / GGML", quant: "Q4_K", target: "FUTO Voice Input / WhisperBoard (smallest)" },
+  { format: "GGUF / GGML", quant: "Q5_0", target: "FUTO / WhisperBoard / MacWhisper (balanced)" },
+  { format: "GGUF / GGML", quant: "Q8_0", target: "MacWhisper / Desktop / High-RAM Mobile" },
   { format: "CTranslate2", quant: "INT8", target: "faster-whisper / shobdo v3 dictate" },
   { format: "ONNX", quant: "INT8", target: "ONNX Runtime Edge / Android / Desktop" },
+];
+
+export const OFFLINE_MATRIX_SLOTS = [
+  { slot: "gguf_q4_k", format: "GGUF / GGML", quant: "q4_k", target: "Android FUTO / WhisperBoard (<=4 GB RAM)" },
+  { slot: "gguf_q5_0", format: "GGUF / GGML", quant: "q5_0", target: "Android FUTO / WhisperBoard / MacWhisper" },
+  { slot: "gguf_q8_0", format: "GGUF / GGML", quant: "q8_0", target: "High-RAM Mobile / Apple Silicon Mac" },
+  { slot: "ct2_int8", format: "CTranslate2", quant: "int8", target: "faster-whisper / shobdo v3 dictate" },
+  { slot: "onnx_int8", format: "ONNX", quant: "int8", target: "ONNX Runtime Edge / Mobile" },
+];
+
+export const DICTATION_PLAYGROUND_PRESETS = [
+  {
+    label: "Spoken Punctuation",
+    text: "হ্যালো কমা আমি বাংলায় কথা বলছি দাঁড়ি নতুন লাইন আপনি কেমন আছেন প্রশ্নবোধক নতুন লাইন সব ঠিক আছে পূর্ণচ্ছেদ",
+  },
+  {
+    label: "Repetition Loop Rescue",
+    text: "আজ ঢাকায় হালকা বৃষ্টি হচ্ছে আজ ঢাকায় হালকা বৃষ্টি হচ্ছে আজ ঢাকায় হালকা বৃষ্টি হচ্ছে দাঁড়ি ধন্যবাদ ধন্যবাদ ধন্যবাদ দাঁড়ি",
+  },
+  {
+    label: "NFD + Mixed Dictation",
+    text: "আমা\u09b0 ব\u09be\u09a1\u09bc\u09bf ঢ\u09beক\u09be\u09af\u09bc দ\u09be\u09a1\u09bc\u09bf নতুন লাইন দাম কম কমা কথা ধীরে ধীরে বলুন প্রশ্নবোধক",
+  },
 ];
 
 export const BD_MEDICINES = [
@@ -498,6 +521,139 @@ export function buildPlainBanglaPrescription(medicines) {
   };
 }
 
+/* Bangla Dictation Post-Processor Preview (Client-Side) */
+const INVISIBLE_DICTATION_RE = /[\ufeff\u200b\u200e\u200f]/g;
+const BN_WORD_BOUNDARY_CHAR = "[\\u0980-\\u09FFA-Za-z0-9_]";
+const SPOKEN_PUNCT_RE = new RegExp(
+  `(?<!${BN_WORD_BOUNDARY_CHAR})(নতুন[ \\t]+লাইন|প্রশ্নবোধক(?:[ \\t]+চিহ্ন)?|পূর্ণচ্ছেদ|দাঁ\\u09dcি|দা\\u09dcি|কমা)(?!${BN_WORD_BOUNDARY_CHAR})`,
+  "g",
+);
+
+function composeBanglaNfc(text) {
+  let s = String(text ?? "").replace(INVISIBLE_DICTATION_RE, "").normalize("NFC");
+  if (s.includes("\u09bc")) {
+    s = s
+      .replace(/\u09a1\u09bc/g, "\u09dc")
+      .replace(/\u09a2\u09bc/g, "\u09dd")
+      .replace(/\u09af\u09bc/g, "\u09df");
+  }
+  return s;
+}
+
+function deduplicateLineWords(line) {
+  const words = String(line || "").split(/[ \t]+/).filter(Boolean);
+  if (words.length < 2) return { text: words.join(" "), removedTokens: 0 };
+
+  const cur = [...words];
+  let removedTokens = 0;
+
+  let changed = true;
+  while (changed) {
+    changed = false;
+    const maxK = Math.min(16, Math.floor(cur.length / 2));
+    for (let k = maxK; k >= 2; k--) {
+      for (let i = 0; i <= cur.length - 2 * k; i++) {
+        let reps = 1;
+        while (i + (reps + 1) * k <= cur.length) {
+          let match = true;
+          for (let j = 0; j < k; j++) {
+            if (cur[i + j] !== cur[i + reps * k + j]) {
+              match = false;
+              break;
+            }
+          }
+          if (!match) break;
+          reps++;
+        }
+        if (reps >= 2) {
+          cur.splice(i + k, (reps - 1) * k);
+          removedTokens += (reps - 1) * k;
+          changed = true;
+          break;
+        }
+      }
+      if (changed) break;
+    }
+  }
+
+  const out = [];
+  let i = 0;
+  while (i < cur.length) {
+    let j = i + 1;
+    while (j < cur.length && cur[j] === cur[i]) j++;
+    const runLen = j - i;
+    const isSentenceLoop = runLen >= 2 && cur[i].length > 1 && /[\u0964?]$/.test(cur[i]);
+    if (runLen >= 3 || isSentenceLoop) {
+      out.push(cur[i]);
+      removedTokens += runLen - 1;
+    } else {
+      for (let t = i; t < j; t++) out.push(cur[t]);
+    }
+    i = j;
+  }
+
+  return { text: out.join(" "), removedTokens };
+}
+
+function deduplicateMultiline(text) {
+  let removedTokens = 0;
+  const lines = String(text || "").split("\n").map((ln) => {
+    const res = deduplicateLineWords(ln);
+    removedTokens += res.removedTokens;
+    return res.text;
+  });
+  return { text: lines.join("\n"), removedTokens };
+}
+
+function convertSpokenBanglaPunctuation(text) {
+  let punctCount = 0;
+  let out = String(text || "").replace(SPOKEN_PUNCT_RE, (tok) => {
+    punctCount += 1;
+    if (/^নতুন/.test(tok)) return "\n";
+    if (/^প্রশ্নবোধক/.test(tok)) return "?";
+    if (tok === "কমা") return ",";
+    return "\u0964";
+  });
+  out = out
+    .replace(/[ \t]*\n[ \t]*/g, "\n")
+    .replace(/[ \t]+([\u0964,?!])/g, "$1")
+    .replace(/\u0964{2,}/g, "\u0964")
+    .replace(/,{2,}/g, ",")
+    .replace(/\?{2,}/g, "?")
+    .replace(/([\u0964,?!])([^\s\u0964,?!\n])/g, "$1 $2");
+  return { text: out, punctCount };
+}
+
+export function analyzeDictationPostprocess(text) {
+  const raw = String(text ?? "");
+  const nfcText = composeBanglaNfc(raw);
+  const nfcChanged = nfcText !== raw;
+
+  const dedup1 = deduplicateMultiline(nfcText.replace(/[ \t]+/g, " "));
+  const punct = convertSpokenBanglaPunctuation(dedup1.text);
+  const dedup2 = deduplicateMultiline(punct.text);
+
+  const cleaned = composeBanglaNfc(
+    dedup2.text
+      .split("\n")
+      .map((ln) => ln.replace(/[ \t]+/g, " ").trim())
+      .join("\n"),
+  ).trim();
+
+  return {
+    input: raw,
+    output: cleaned,
+    changed: cleaned !== raw,
+    nfcChanged,
+    punctReplacements: punct.punctCount,
+    dedupRemovedTokens: dedup1.removedTokens + dedup2.removedTokens,
+  };
+}
+
+export function postprocessDictationPreview(text) {
+  return analyzeDictationPostprocess(text).output;
+}
+
 /* Metrics Parsing & Numeric Safety */
 function toFiniteNum(v) {
   if (v === null || v === undefined || v === "" || typeof v === "boolean") return null;
@@ -601,6 +757,7 @@ export function parseHfMetricsSnapshot(trackKey, spec, rawJson, errorMsg = null)
       docTracks: [],
       ttsRows: [],
       pairs: [],
+      milestones: [],
     };
   }
   const hist = Array.isArray(rawJson.history) ? rawJson.history.filter((h) => h && typeof h === "object") : [];
@@ -663,6 +820,23 @@ export function parseHfMetricsSnapshot(trackKey, spec, rawJson, errorMsg = null)
         deltaWerPp: bw !== null && lw !== null ? Number((lw - bw).toFixed(2)) : null,
       };
     });
+    const mSource = hist.length ? hist : (latest && latest.metrics ? [latest] : []);
+    const milestones = [...mSource]
+      .sort((a, b) => parseEntryIdx(a, "step", 0) - parseEntryIdx(b, "step", 0))
+      .map((h) => {
+        const sIdx = parseEntryIdx(h, "step", 0);
+        const hm = h.metrics || {};
+        return {
+          label: sIdx === 0 ? "Step 0 (Base)" : `Step ${sIdx}`,
+          index: sIdx,
+          isBase: sIdx === 0,
+          isBest: Boolean(trained.length && sIdx === parseEntryIdx(bestEntry, "step", -2)),
+          isLatest: sIdx === parseEntryIdx(latest, "step", -2),
+          primaryLabel: "FLEURS WER",
+          primaryValue: fmtNum(hm.fleurs_bn_test?.wer_pct, "%", 2),
+          summary: fmtAsrSummary(hm),
+        };
+      });
     return {
       track: trackKey,
       id: spec.id,
@@ -681,6 +855,7 @@ export function parseHfMetricsSnapshot(trackKey, spec, rawJson, errorMsg = null)
       docTracks: [],
       ttsRows: [],
       pairs: [],
+      milestones,
     };
   }
 
@@ -719,6 +894,23 @@ export function parseHfMetricsSnapshot(trackKey, spec, rawJson, errorMsg = null)
       { key: "porcha_table_test", label: "Porcha / Khatian Table (Cell F1 / CER)", base: fmtPorcha(baseMetrics), best: fmtPorcha(bestMetrics), latest: fmtPorcha(latMetrics) },
       { key: "bn_htrd_real_test", label: "BN-HTRd Real Handwriting (CER / WER)", base: fmtHtrd(baseMetrics), best: fmtHtrd(bestMetrics), latest: fmtHtrd(latMetrics) },
     ];
+    const mSource = hist.length ? hist : (latest && latest.metrics ? [latest] : []);
+    const milestones = [...mSource]
+      .sort((a, b) => parseEntryIdx(a, "step", 0) - parseEntryIdx(b, "step", 0))
+      .map((h) => {
+        const sIdx = parseEntryIdx(h, "step", 0);
+        const hm = h.metrics || {};
+        return {
+          label: sIdx === 0 ? "Step 0 (Base)" : `Step ${sIdx}`,
+          index: sIdx,
+          isBase: sIdx === 0,
+          isBest: Boolean(trained.length && h === bestEntry),
+          isLatest: h === latest,
+          primaryLabel: "Composite",
+          primaryValue: Object.keys(hm).length ? docCompositeScore(hm).toFixed(4) : "pending",
+          summary: fmtDocSummary(hm),
+        };
+      });
     return {
       track: trackKey,
       id: spec.id,
@@ -737,6 +929,7 @@ export function parseHfMetricsSnapshot(trackKey, spec, rawJson, errorMsg = null)
       docTracks,
       ttsRows: [],
       pairs: [],
+      milestones,
     };
   }
 
@@ -800,6 +993,24 @@ export function parseHfMetricsSnapshot(trackKey, spec, rawJson, errorMsg = null)
     { key: "whisper_rt", label: "Whisper-large-v3-turbo Round-Trip (24 kHz)", base: fmtWhisperPair(baseMetrics), best: fmtWhisperPair(bestMetrics), latest: fmtWhisperPair(latMetrics) },
     { key: "shobdo_asr_rt", label: "Shobdo-ASR-v3 Round-Trip (24 kHz)", base: fmtShobdoPair(baseMetrics), best: shobdoBestCell, latest: fmtShobdoPair(latMetrics) },
   ];
+  const mSource = hist.length ? hist : (latest && latest.metrics ? [latest] : []);
+  const milestones = [...mSource]
+    .sort((a, b) => parseEntryIdx(a, "epoch", 0) - parseEntryIdx(b, "epoch", 0))
+    .map((h) => {
+      const eIdx = parseEntryIdx(h, "epoch", 0);
+      const hm = h.metrics || {};
+      const tag = eIdx === 0 ? "Epoch 0 (Base)" : fmtEpochTag(h.sample_tag || h.epoch);
+      return {
+        label: tag,
+        index: eIdx,
+        isBase: eIdx === 0,
+        isBest: Boolean(trained.length && h === bestEntry),
+        isLatest: h === latest,
+        primaryLabel: "Whisper RT-CER",
+        primaryValue: fmtNum(hm.roundtrip_cer_pct, "%", 2),
+        summary: fmtTtsSummary(hm),
+      };
+    });
   return {
     track: trackKey,
     id: spec.id,
@@ -818,6 +1029,7 @@ export function parseHfMetricsSnapshot(trackKey, spec, rawJson, errorMsg = null)
     docTracks: [],
     ttsRows,
     pairs: Array.isArray(latMetrics.pairs) ? latMetrics.pairs : [],
+    milestones,
   };
 }
 
@@ -957,6 +1169,152 @@ export function renderBenchmarkGrid(cardsMount, tableMount, snapshots, detailsMo
   }
 }
 
+/* Autoresearch Live Frontier Panel & Blind A/B */
+export function buildFrontierMilestones(snapshots) {
+  const list = Array.isArray(snapshots) ? snapshots : [];
+  const liveCount = list.filter((s) => s && s.status === "live").length;
+  const asrSnap = list.find((s) => s?.track === "asr");
+  const mobSnap = list.find((s) => s?.track === "asr_mobile");
+
+  const blindAbRows = ASR_SPLIT_SPECS.map((sp) => {
+    const aSplit = asrSnap?.splits?.find((x) => x.key === sp.key) || null;
+    const mSplit = mobSnap?.splits?.find((x) => x.key === sp.key) || null;
+    const flagBestWer = toFiniteNum(aSplit?.best?.wer_pct);
+    const mobBestWer = toFiniteNum(mSplit?.best?.wer_pct);
+    const deltaFlagVsMob = flagBestWer !== null && mobBestWer !== null
+      ? Number((flagBestWer - mobBestWer).toFixed(2))
+      : null;
+    return {
+      key: sp.key,
+      shortLabel: sp.shortLabel,
+      label: sp.label,
+      baseTurbo: aSplit?.base || null,
+      baseMobile: mSplit?.base || null,
+      mobileBest: mSplit?.best || null,
+      flagshipBest: aSplit?.best || null,
+      flagshipVsMobileWerPp: deltaFlagVsMob,
+    };
+  });
+
+  const tracks = list.map((s) => ({
+    track: s.track,
+    id: s.id,
+    title: s.title,
+    baseModel: s.baseModel,
+    status: s.status,
+    progressLabel: s.progressLabel,
+    bestProgressLabel: s.bestProgressLabel,
+    baselineSummary: s.baselineSummary,
+    bestSummary: s.bestSummary,
+    latestSummary: s.latestSummary,
+    deltaLabel: s.deltaLabel,
+    milestones: Array.isArray(s.milestones) ? s.milestones : [],
+  }));
+
+  return {
+    liveCount,
+    totalCount: list.length || 4,
+    tracks,
+    blindAbRows,
+  };
+}
+
+export function renderAutoresearchFrontierPanel(mountEl, badgeEl, snapshots, activeTrack = "all") {
+  if (!mountEl) return;
+  const frontier = buildFrontierMilestones(snapshots);
+  const totalMilestones = frontier.tracks.reduce((acc, t) => acc + t.milestones.length, 0);
+
+  if (badgeEl) {
+    badgeEl.textContent = frontier.liveCount
+      ? `${frontier.liveCount} / ${frontier.totalCount} Live HF Tracks (${totalMilestones} milestone(s))`
+      : "Awaiting live HF checkpoint (offline fallback)";
+  }
+
+  const visibleTracks = activeTrack && activeTrack !== "all"
+    ? frontier.tracks.filter((t) => t.track === activeTrack)
+    : frontier.tracks;
+
+  const cardsWrap = makeEl("div", "frontier-milestones-grid");
+  for (const t of visibleTracks) {
+    const card = makeEl(
+      "div",
+      t.status === "live" ? "milestone-track-card" : "milestone-track-card awaiting",
+    );
+    const head = makeEl("div", "frontier-card-head");
+    head.append(
+      makeEl("h3", "", t.title),
+      makeEl(
+        "span",
+        t.status === "live" ? "ar-badge ar-badge-keep" : "ar-badge ar-badge-building",
+        t.status === "live" ? `${t.progressLabel} | Best ${t.bestProgressLabel}` : "Awaiting live HF checkpoint",
+      ),
+    );
+    const meta = makeEl("p", "card-meta-sub");
+    meta.append(
+      document.createTextNode("Base: "),
+      makeEl("code", "mono-seq", t.baseModel),
+      document.createTextNode(" | Delta: "),
+      document.createTextNode(t.deltaLabel || "Pending"),
+    );
+    const prog = makeEl("div", "export-row-meta");
+    prog.textContent = t.status === "live"
+      ? `Baseline: ${t.baselineSummary} -> Best: ${t.bestSummary}`
+      : t.latestSummary;
+
+    const chips = makeEl("div", "milestone-chips");
+    if (t.milestones.length) {
+      for (const ms of t.milestones) {
+        const cls = ms.isBest
+          ? "milestone-chip is-best"
+          : (ms.isBase ? "milestone-chip is-base" : "milestone-chip");
+        const suffix = ms.isBest ? " (Best)" : (ms.isLatest && !ms.isBase ? " (Latest)" : "");
+        chips.appendChild(
+          makeEl("span", cls, `${ms.label}${suffix}: ${ms.primaryLabel} ${ms.primaryValue}`),
+        );
+      }
+    } else {
+      chips.appendChild(makeEl("span", "milestone-chip is-base", "Awaiting live HF checkpoint"));
+    }
+
+    card.append(head, meta, prog, chips);
+    cardsWrap.appendChild(card);
+  }
+
+  const children = [cardsWrap];
+  if (!activeTrack || activeTrack === "all" || activeTrack === "asr" || activeTrack === "asr_mobile") {
+    const abRows = frontier.blindAbRows.map((r) => {
+      const tr = document.createElement("tr");
+      const deltaStr = r.flagshipVsMobileWerPp !== null
+        ? `${r.flagshipVsMobileWerPp > 0 ? "+" : ""}${r.flagshipVsMobileWerPp.toFixed(2)} pp`
+        : "pending";
+      tr.append(
+        makeEl("td", "", `${r.label} (${r.shortLabel})`),
+        makeEl("td", "mono-seq", fmtAsrSplitCell(r.baseTurbo)),
+        makeEl("td", "mono-seq", fmtAsrSplitCell(r.baseMobile)),
+        makeEl("td", "mono-seq", fmtAsrSplitCell(r.mobileBest)),
+        makeEl("td", "mono-seq", fmtAsrSplitCell(r.flagshipBest)),
+        makeEl("td", "mono-seq", deltaStr),
+      );
+      return tr;
+    });
+    children.push(
+      makeDomTable(
+        [
+          "Blind A/B Split (5 Held-Out)",
+          "Base Turbo (step=0)",
+          "Base Small (step=0)",
+          "Shobdo-ASR-v3-Mobile (Best)",
+          "Shobdo-ASR-v3 Flagship (Best)",
+          "Flagship vs Mobile WER",
+        ],
+        abRows,
+      ),
+    );
+  }
+
+  mountEl.replaceChildren(...children);
+}
+
 /* Offline Exports Parsing & Rendering */
 function normalizeExportUrl(repoId, rawUrl, rawPath) {
   const u = String(rawUrl || "").trim();
@@ -998,6 +1356,16 @@ function formatExportSize(entry) {
   return null;
 }
 
+function classifyMatrixSlot(fmt, quant, relPath = "", filename = "") {
+  const probe = `${fmt || ""} ${quant || ""} ${relPath || ""} ${filename || ""}`.toLowerCase();
+  if (probe.includes("ctranslate2") || probe.includes("ct2") || probe.includes("faster-whisper")) return "ct2_int8";
+  if (probe.includes("onnx")) return "onnx_int8";
+  if (probe.includes("q4_k")) return "gguf_q4_k";
+  if (probe.includes("q5_0")) return "gguf_q5_0";
+  if (probe.includes("q8_0")) return "gguf_q8_0";
+  return null;
+}
+
 export function parseOfflineExportsSnapshot(trackKey, spec, rawJson, errorMsg = null) {
   const repoUrl = `https://huggingface.co/${spec.id}`;
   const treeUrl = `${repoUrl}/tree/main`;
@@ -1009,7 +1377,7 @@ export function parseOfflineExportsSnapshot(trackKey, spec, rawJson, errorMsg = 
       subtitle: spec.subtitle || spec.baseModel,
       baseModel: spec.baseModel,
       status: "building",
-      statusText: errorMsg ? `Training / Exports building (${errorMsg})` : "Training / Exports building",
+      statusText: errorMsg ? `Pending export on Colab (${errorMsg})` : "Pending export on Colab",
       updatedAt: null,
       repoUrl,
       treeUrl,
@@ -1022,6 +1390,7 @@ export function parseOfflineExportsSnapshot(trackKey, spec, rawJson, errorMsg = 
 
   const pushItem = (obj, fmtHint = "", quantHint = "") => {
     if (!obj || typeof obj !== "object") return;
+    if (String(obj.status || "").trim().toLowerCase() in { failed: 1, error: 1, skipped: 1 }) return;
     const relPath = obj.rel_path || obj.path_in_repo || obj.path || obj.repo_path || obj.file || obj.filename || "";
     const url = normalizeExportUrl(spec.id, obj.download_url || obj.url, relPath);
     const key = `${url}|${obj.filename || relPath}`;
@@ -1042,10 +1411,12 @@ export function parseOfflineExportsSnapshot(trackKey, spec, rawJson, errorMsg = 
     );
     const sha = typeof obj.sha256 === "string" && obj.sha256.trim() ? obj.sha256.trim().slice(0, 12) : null;
     items.push({
+      slot: classifyMatrixSlot(fmt, quant, relPath, filename),
       format: fmt,
       quant,
       label: obj.label || `${fmt} (${quant})`,
       filename,
+      relPath: String(relPath || filename),
       url,
       sizeLabel,
       target: Array.isArray(target) ? target.join(", ") : String(target),
@@ -1083,12 +1454,97 @@ export function parseOfflineExportsSnapshot(trackKey, spec, rawJson, errorMsg = 
     subtitle: spec.subtitle || spec.baseModel,
     baseModel: rawJson.base_model || spec.baseModel,
     status: items.length ? "live" : "building",
-    statusText: items.length ? `LIVE (${items.length} offline export artifact(s))` : String(rawJson.status || "Exports building"),
+    statusText: items.length ? `LIVE (${items.length} offline export artifact(s))` : "Pending export on Colab",
     updatedAt: rawJson.generated_at_utc || rawJson.updated_at || rawJson.exported_at || null,
     repoUrl,
     treeUrl,
     items,
   };
+}
+
+export function buildOfflineMatrixRows(exportSnapshots) {
+  const list = Array.isArray(exportSnapshots) ? exportSnapshots : [];
+  const mobileSnap = list.find((s) => s?.track === "asr_mobile") || null;
+  const flagshipSnap = list.find((s) => s?.track === "asr") || null;
+
+  const pickCell = (snap, slotSpec) => {
+    const hit = snap?.items?.find((it) => it.slot === slotSpec.slot) || null;
+    if (!hit) {
+      return {
+        available: false,
+        statusText: "Pending export on Colab",
+        url: snap?.treeUrl || null,
+        filename: null,
+        sizeLabel: null,
+        shaPrefix: null,
+      };
+    }
+    return {
+      available: true,
+      statusText: "Ready",
+      url: hit.url,
+      filename: hit.filename,
+      sizeLabel: hit.sizeLabel,
+      shaPrefix: hit.shaPrefix,
+    };
+  };
+
+  return OFFLINE_MATRIX_SLOTS.map((slotSpec) => ({
+    slot: slotSpec.slot,
+    format: slotSpec.format,
+    quant: slotSpec.quant,
+    target: slotSpec.target,
+    mobile: pickCell(mobileSnap, slotSpec),
+    flagship: pickCell(flagshipSnap, slotSpec),
+  }));
+}
+
+export function renderOfflineMatrix(mountEl, exportSnapshots) {
+  if (!mountEl) return;
+  const matrixRows = buildOfflineMatrixRows(exportSnapshots);
+  const renderCell = (cell) => {
+    const td = document.createElement("td");
+    if (!cell.available) {
+      td.appendChild(makeEl("span", "matrix-cell-pending", cell.statusText));
+      return td;
+    }
+    const parts = [cell.sizeLabel, cell.shaPrefix ? `sha256:${cell.shaPrefix}` : null].filter(Boolean);
+    td.appendChild(
+      makeEl("a", "mono-seq", cell.filename || "Download", {
+        href: cell.url,
+        target: "_blank",
+        rel: "noopener",
+        download: cell.filename && !/\/tree\/main\//i.test(cell.url) ? cell.filename : undefined,
+      }),
+    );
+    if (parts.length) {
+      td.appendChild(makeEl("div", "export-row-meta", parts.join(" | ")));
+    }
+    return td;
+  };
+
+  const trs = matrixRows.map((row) => {
+    const tr = document.createElement("tr");
+    tr.append(
+      makeEl("td", "mono-seq", `${row.format} (${row.quant})`),
+      makeEl("td", "", row.target),
+      renderCell(row.mobile),
+      renderCell(row.flagship),
+    );
+    return tr;
+  });
+
+  mountEl.replaceChildren(
+    makeDomTable(
+      [
+        "Format / Quant",
+        "Target Client",
+        "Shobdo-ASR-v3-Mobile (244M)",
+        "Shobdo-ASR-v3 Flagship (809M)",
+      ],
+      trs,
+    ),
+  );
 }
 
 export function renderOfflineExportsPanel(mountEl, badgeEl, exportSnapshots) {
@@ -1098,7 +1554,7 @@ export function renderOfflineExportsPanel(mountEl, badgeEl, exportSnapshots) {
   if (badgeEl) {
     badgeEl.textContent = liveRepos
       ? `${liveRepos} / ${list.length} Export Manifests Live`
-      : "GGML / GGUF | CTranslate2 INT8 | ONNX INT8 (Auto-Syncing)";
+      : "GGUF (q4_k/q5_0/q8_0) | CTranslate2 INT8 | ONNX INT8 (Pending export on Colab)";
   }
 
   const cards = list.map((snap) => {
@@ -1147,7 +1603,7 @@ export function renderOfflineExportsPanel(mountEl, badgeEl, exportSnapshots) {
         const row = makeEl("div", "export-row");
         const info = makeEl("div", "export-row-info");
         info.appendChild(makeEl("div", "export-row-title", `${exp.format} ${exp.quant}`));
-        info.appendChild(makeEl("div", "export-row-meta", `${exp.target} | Training / export upload in progress`));
+        info.appendChild(makeEl("div", "export-row-meta", `${exp.target} | Pending export on Colab`));
         const actions = makeEl("div", "export-row-actions");
         actions.appendChild(
           makeEl("a", "btn-secondary", "Browse HF Files", {
@@ -1232,18 +1688,33 @@ export function renderPorchaPanel(metaEl, tableMount, csvEl, preset) {
 }
 
 /* Browser DOM Wiring */
-if (typeof document !== "undefined") {
+if (typeof document !== "undefined" && typeof document.getElementById === "function" && typeof document.querySelectorAll === "function") {
   const $id = (id) => document.getElementById(id);
 
   const refreshBtn = $id("v3-refresh-hf-btn");
   const hfStatusEl = $id("v3-hf-status");
+  const exportsMatrixMount = $id("v3-exports-matrix-mount");
   const exportsMount = $id("v3-exports-mount");
   const exportsBadge = $id("v3-exports-badge");
+  const futoToggleBtn = $id("v3-futo-toggle-btn");
+  const futoQuickPanel = $id("v3-futo-quick-panel");
+  const futoArtifactStatusEl = $id("v3-futo-artifact-status");
+  const copyFutoUrlBtn = $id("v3-copy-futo-url-btn");
   const guideStatusEl = $id("v3-guide-status");
   const guideStepsMount = $id("v3-guide-steps");
   const guideCmdLabelEl = $id("v3-guide-cmd-label");
   const guideCmdEl = $id("v3-guide-cmd");
   const copyGuideBtn = $id("v3-copy-guide-cmd-btn");
+
+  const dictationInput = $id("v3-dictation-input");
+  const dictationRunBtn = $id("v3-dictation-run-btn");
+  const dictationClearBtn = $id("v3-dictation-clear-btn");
+  const dictationCopyBtn = $id("v3-dictation-copy-btn");
+  const dictationOutputEl = $id("v3-dictation-output");
+  const dictationStatsEl = $id("v3-dictation-stats");
+
+  const frontierMount = $id("v3-frontier-mount");
+  const frontierBadge = $id("v3-frontier-badge");
 
   const hfCardsMount = $id("v3-hf-cards");
   const hfTableMount = $id("v3-hf-table-mount");
@@ -1306,6 +1777,65 @@ if (typeof document !== "undefined") {
 
   copyGuideBtn?.addEventListener("click", async () => {
     if (await copyText(guideCmdEl?.textContent || "")) flashText(copyGuideBtn, "Copied");
+  });
+
+  /* FUTO Voice Input Android quick-setup toggle */
+  futoToggleBtn?.addEventListener("click", () => {
+    if (!futoQuickPanel) return;
+    const isExpanded = futoToggleBtn.getAttribute("aria-expanded") !== "false";
+    const nextExpanded = !isExpanded;
+    futoToggleBtn.setAttribute("aria-expanded", nextExpanded ? "true" : "false");
+    futoToggleBtn.textContent = nextExpanded ? "Hide Android Quick-Setup" : "Show Android Quick-Setup";
+    futoQuickPanel.hidden = !nextExpanded;
+  });
+
+  copyFutoUrlBtn?.addEventListener("click", async () => {
+    if (await copyText(DICTATION_GUIDES.futo.cmd)) flashText(copyFutoUrlBtn, "Copied");
+  });
+
+  /* Interactive Bangla Dictation Post-Processor Playground */
+  const syncDictationPlayground = () => {
+    if (!dictationInput) return;
+    const analysis = analyzeDictationPostprocess(dictationInput.value);
+    if (dictationOutputEl) dictationOutputEl.textContent = analysis.output;
+    if (dictationStatsEl) {
+      dictationStatsEl.textContent =
+        `NFC normalized: ${analysis.nfcChanged ? "applied" : "clean"} | ` +
+        `Punctuation converted: ${analysis.punctReplacements} | ` +
+        `Repetition tokens removed: ${analysis.dedupRemovedTokens}`;
+    }
+  };
+  if (dictationInput) {
+    dictationInput.value = DICTATION_PLAYGROUND_PRESETS[0].text;
+    syncDictationPlayground();
+    dictationInput.addEventListener("input", syncDictationPlayground);
+  }
+  dictationRunBtn?.addEventListener("click", syncDictationPlayground);
+  dictationClearBtn?.addEventListener("click", () => {
+    if (dictationInput) dictationInput.value = "";
+    syncDictationPlayground();
+  });
+  dictationCopyBtn?.addEventListener("click", async () => {
+    if (await copyText(dictationOutputEl?.textContent || "")) flashText(dictationCopyBtn, "Copied");
+  });
+  document.querySelectorAll("[data-dictation-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.dictationPreset || 0);
+      const preset = DICTATION_PLAYGROUND_PRESETS[idx] || DICTATION_PLAYGROUND_PRESETS[0];
+      if (dictationInput) dictationInput.value = preset.text;
+      syncDictationPlayground();
+    });
+  });
+
+  /* Autoresearch Live Frontier track filter */
+  let latestSnapshots = [];
+  let activeFrontierTrack = "all";
+  document.querySelectorAll("[data-frontier-track]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-frontier-track]").forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+      activeFrontierTrack = btn.dataset.frontierTrack || "all";
+      renderAutoresearchFrontierPanel(frontierMount, frontierBadge, latestSnapshots, activeFrontierTrack);
+    });
   });
 
   /* Brand datalist */
@@ -1530,8 +2060,22 @@ if (typeof document !== "undefined") {
       syncTtsShowcaseUi();
     }
 
+    latestSnapshots = snapshots;
+    renderOfflineMatrix(exportsMatrixMount, exportSnapshots);
     renderOfflineExportsPanel(exportsMount, exportsBadge, exportSnapshots);
+    renderAutoresearchFrontierPanel(frontierMount, frontierBadge, snapshots, activeFrontierTrack);
     renderBenchmarkGrid(hfCardsMount, hfTableMount, snapshots, hfDetailsMount);
+
+    if (futoArtifactStatusEl) {
+      const mobileSnap = exportSnapshots.find((s) => s.track === "asr_mobile");
+      const q5 = mobileSnap?.items?.find((it) => it.slot === "gguf_q5_0") || mobileSnap?.items?.find((it) => it.slot === "gguf_q4_k");
+      if (q5) {
+        const meta = [q5.sizeLabel, q5.shaPrefix ? `sha256:${q5.shaPrefix}` : null].filter(Boolean).join(" | ");
+        futoArtifactStatusEl.textContent = `Mobile GGUF ready: ${q5.filename}${meta ? ` (${meta})` : ""}`;
+      } else {
+        futoArtifactStatusEl.textContent = "Pending export on Colab (expected mobile path: gguf/ggml-shobdo-asr-v3-mobile-q5_0.bin).";
+      }
+    }
 
     const liveMetrics = snapshots.filter((s) => s.status === "live").length;
     const liveExports = exportSnapshots.filter((s) => s.status === "live").length;
