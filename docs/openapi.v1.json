@@ -1607,6 +1607,217 @@
         ],
         "type": "object"
       },
+      "V3MedicineEntry": {
+        "properties": {
+          "brand": {
+            "type": "string"
+          },
+          "form": {
+            "type": "string"
+          },
+          "generic": {
+            "type": "string"
+          },
+          "strength": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "brand",
+          "generic",
+          "strength",
+          "form"
+        ],
+        "type": "object"
+      },
+      "V3PharmaGroundRequest": {
+        "properties": {
+          "brand": {
+            "description": "Alias for 'name'.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "description": "Medicine brand or strength query.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "query": {
+            "description": "Alias for 'name'.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "V3PharmaGroundResponse": {
+        "properties": {
+          "catalog_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "entry": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/V3MedicineEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "matched": {
+            "type": "boolean"
+          },
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "matched",
+          "confidence",
+          "query",
+          "entry"
+        ],
+        "type": "object"
+      },
+      "V3PrescriptionExplainRequest": {
+        "additionalProperties": true,
+        "properties": {
+          "doc_type": {
+            "default": "prescription",
+            "type": "string"
+          },
+          "medicines": {
+            "items": {
+              "$ref": "#/components/schemas/V3PrescriptionMedicineInput"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "medicines"
+        ],
+        "type": "object"
+      },
+      "V3PrescriptionExplainResponse": {
+        "properties": {
+          "doc_type": {
+            "type": "string"
+          },
+          "matched_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "medicine_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "medicines": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "spoken_bangla": {
+            "type": "string"
+          },
+          "status": {
+            "const": "ok",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "doc_type",
+          "medicine_count",
+          "matched_count",
+          "medicines",
+          "spoken_bangla"
+        ],
+        "type": "object"
+      },
+      "V3PrescriptionMedicineInput": {
+        "additionalProperties": true,
+        "properties": {
+          "brand": {
+            "type": "string"
+          },
+          "dosage": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "string"
+          },
+          "form": {
+            "type": "string"
+          },
+          "generic": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "strength": {
+            "type": "string"
+          },
+          "timing": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "V3StatusResponse": {
+        "properties": {
+          "backends": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object"
+          },
+          "dgda_catalog_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "hf_repos": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "loaded_models": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object"
+          },
+          "status": {
+            "const": "ok",
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "version",
+          "hf_repos",
+          "backends",
+          "dgda_catalog_count",
+          "loaded_models"
+        ],
+        "type": "object"
+      },
       "VibeAnalyzeRequest": {
         "properties": {
           "text": {
@@ -2907,6 +3118,110 @@
           "Text"
         ]
       }
+    },
+    "/v3/pharma/ground": {
+      "post": {
+        "description": "Matches an OCR or user-supplied medicine brand/strength query against the 87-entry DGDA/MedEx catalog.",
+        "operationId": "groundV3Medicine",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V3PharmaGroundRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V3PharmaGroundResponse"
+                }
+              }
+            },
+            "description": "Matched DGDA medicine entry and confidence score."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Fuzzy-ground a medicine brand against the Bangladesh DGDA/MedEx catalog",
+        "tags": [
+          "V3"
+        ]
+      }
+    },
+    "/v3/prescription/explain": {
+      "post": {
+        "description": "Grounds every medicine entry in a structured prescription payload against the DGDA catalog and generates patient-friendly spoken Bangla schedule text.",
+        "operationId": "explainV3Prescription",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V3PrescriptionExplainRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V3PrescriptionExplainResponse"
+                }
+              }
+            },
+            "description": "Grounded medicine items and spoken Bangla explanation."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Ground prescription JSON and generate spoken Bangladeshi Bangla instructions",
+        "tags": [
+          "V3"
+        ]
+      }
+    },
+    "/v3/status": {
+      "get": {
+        "description": "Pure-Python status probe reporting V3_VERSION, Hugging Face model repos, installed optional GPU/VLM/TTS backends, and DGDA medicine catalog count.",
+        "operationId": "getV3Status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V3StatusResponse"
+                }
+              }
+            },
+            "description": "Shobdo v3 runtime status."
+          }
+        },
+        "summary": "Inspect Shobdo v3 runtime version, HF repos, backends, and DGDA catalog",
+        "tags": [
+          "V3"
+        ]
+      }
     }
   },
   "servers": [
@@ -2959,6 +3274,10 @@
     {
       "description": "Multi-tenant USD/BDT plan tiers and metered API usage analytics.",
       "name": "Billing"
+    },
+    {
+      "description": "Shobdo v3 GPU runtime metadata, Bangladesh DGDA medicine grounding, and prescription explanation.",
+      "name": "V3"
     }
   ]
 }

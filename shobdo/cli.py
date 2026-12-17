@@ -327,10 +327,95 @@ _SUBCMDS: dict[str, tuple[str, dict[str, Any], tuple[tuple, ...]]] = {
     "omni": ("Inspect or verify all 12 live ONNX engines via ShobdoOmni", {}, _OMNI_OPTS),
 }
 
+_V3_SUBCMDS: dict[str, tuple[str, tuple[tuple, ...]]] = {
+    "status": ("Report Shobdo v3 version, HF repos, optional backends, and DGDA catalog count", (("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
+    "ground-med": ("Fuzzy-match a medicine brand against the DGDA/MedEx Bangladesh catalog", (("brand", {"help": "Medicine brand or strength query"}), ("--json", {"action": "store_true"}))),
+    "explain-rx": ("Ground prescription JSON (inline or path) and output spoken Bangla", (("json_or_path", {"help": "Prescription JSON string or path to a JSON file"}), ("--json", {"action": "store_true"}))),
+    "transcribe": ("Transcribe Bangla WAV audio via Shobdo v3 Whisper-large-v3-turbo LoRA", (("wav_path", {"type": Path, "help": "Path to input WAV audio"}), ("--dry-run", {"action": "store_true"}), ("--hf-repo", {"default": None, "help": "Optional HF repo override"}), ("--json", {"action": "store_true"}))),
+    "read-doc": ("Read Bangla document, Porcha table, or prescription via Qwen3-VL-4B QLoRA", (("img_path", {"type": Path, "help": "Path to document image"}), ("--mode", {"choices": ("auto", "handwriting", "porcha", "prescription"), "default": "auto"}), ("--dry-run", {"action": "store_true"}), ("--hf-repo", {"default": None, "help": "Optional HF repo override"}), ("--json", {"action": "store_true"}))),
+    "read-prescription": ("Run end-to-end Prescription VLM -> DGDA Grounding -> Plain Bangla -> Cloned WAV", (("img_path", {"type": Path, "help": "Path to prescription image"}), ("--ref-audio", {"type": Path, "default": None, "help": "Optional 3-sec reference speaker WAV"}), ("--out-wav", {"type": Path, "default": None, "help": "Optional output 24 kHz WAV path"}), ("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
+    "speak-clone": ("Synthesize 24 kHz Bangla speech with zero-shot 3-sec voice cloning", (("text", {"help": "Bangla text to synthesize"}), ("--ref-audio", {"type": Path, "default": None, "help": "Optional 3-sec reference speaker WAV"}), ("--out-wav", {"type": Path, "default": None, "help": "Optional output 24 kHz WAV path"}), ("--dry-run", {"action": "store_true"}), ("--hf-repo", {"default": None, "help": "Optional HF repo override"}), ("--json", {"action": "store_true"}))),
+}
+
+def _run_v3_command(args: argparse.Namespace) -> None:
+    from shobdo_v3 import ShobdoV3Engine
+
+    eng = ShobdoV3Engine()
+    subcmd = args.v3_cmd
+    if subcmd == "status":
+        res = eng.status(dry_run=bool(args.dry_run))
+        if args.json:
+            print(_J(res))
+        else:
+            btxt = ", ".join(f"{k}={'ok' if v else 'missing'}" for k, v in res["backends"].items())
+            print(f"Shobdo v3 ({res['version']}) | dgda_catalog={res['dgda_catalog_count']} | backends: {btxt}")
+            for k, repo in res["hf_repos"].items():
+                print(f"  - {k}: {repo}")
+        return
+    if subcmd == "ground-med":
+        res = eng.ground_medicine(args.brand)
+        if args.json:
+            print(_J(res))
+        else:
+            ent = res.get("entry")
+            tag = "MATCH" if res["matched"] else "NO_MATCH"
+            desc = f"{ent['brand']} ({ent['generic']}, {ent['strength']}, {ent['form']})" if ent else "none"
+            print(f"[{tag}] {res['query']} -> {desc} (confidence={res['confidence']:.4f})")
+        return
+    if subcmd == "explain-rx":
+        raw_arg = str(args.json_or_path)
+        cand_p = Path(raw_arg)
+        if cand_p.is_file():
+            try:
+                rx_obj = json.loads(cand_p.read_text(encoding="utf-8"))
+            except json.JSONDecodeError as exc:
+                raise SystemExit(f"error: invalid JSON in {cand_p}: {exc}") from exc
+        else:
+            try:
+                rx_obj = json.loads(raw_arg)
+            except json.JSONDecodeError as exc:
+                raise SystemExit(f"error: expected valid JSON string or existing file path: {exc}") from exc
+        res = eng.explain_prescription(rx_obj)
+        print(_J(res) if args.json else res["spoken_bangla"])
+        return
+    if subcmd == "transcribe":
+        res = eng.transcribe(args.wav_path, dry_run=bool(args.dry_run), hf_repo=args.hf_repo)
+        print(_J(res) if args.json else res["text"])
+        return
+    if subcmd == "read-doc":
+        res = eng.read_document(args.img_path, mode=args.mode, dry_run=bool(args.dry_run), hf_repo=args.hf_repo)
+        if args.json:
+            print(_J(res))
+        else:
+            print(res["spoken_bangla"] if "spoken_bangla" in res else res["text"])
+        return
+    if subcmd == "read-prescription":
+        res = eng.read_prescription_aloud(args.img_path, ref_audio=args.ref_audio, out_wav=args.out_wav, dry_run=bool(args.dry_run))
+        if args.json:
+            print(_J(res))
+        else:
+            print(res["spoken_bangla"])
+            if res.get("out_wav"):
+                print(f"Wrote {res['sample_rate']} Hz WAV -> {res['out_wav']}")
+        return
+    if subcmd == "speak-clone":
+        res = eng.speak_clone(args.text, ref_audio=args.ref_audio, out_wav=args.out_wav, dry_run=bool(args.dry_run), hf_repo=args.hf_repo)
+        if args.json:
+            print(_J(res))
+        elif res.get("out_wav"):
+            print(f"Wrote {res['sample_rate']} Hz WAV -> {res['out_wav']} ({res['wav_bytes']} bytes)")
+        else:
+            print(f"Synthesized {res['sample_rate']} Hz WAV ({res['wav_bytes']} bytes, dry_run={res['dry_run']})")
+        return
+    raise SystemExit(f"error: unknown v3 subcommand {subcmd!r}")
+
 def _build_main_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="shobdo", description="Shobdo 12-modality offline Bangla Edge-AI CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
     for name, (h, kw, opts) in _SUBCMDS.items(): _add_opts(sub.add_parser(name, help=h, **kw), opts)
+    v3_p = sub.add_parser("v3", help="Run Shobdo v3 GPU Bangla ASR, Document/Prescription VLM, DGDA Grounding & Voice Clone")
+    v3_sub = v3_p.add_subparsers(dest="v3_cmd", required=True)
+    for v3_name, (v3_h, v3_opts) in _V3_SUBCMDS.items(): _add_opts(v3_sub.add_parser(v3_name, help=v3_h), v3_opts)
     return parser
 
 def main(argv: list[str] | None = None) -> None:
@@ -404,5 +489,7 @@ def main(argv: list[str] | None = None) -> None:
             print("\n".join(lines))
         if rep["status"] == "error":
             raise SystemExit(1)
+    elif a.cmd == "v3":
+        _run_v3_command(a)
 
 if __name__ == "__main__": main()

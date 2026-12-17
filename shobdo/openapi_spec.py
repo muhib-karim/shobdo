@@ -86,6 +86,9 @@ def _build_paths() -> dict[str, Any]:
            "description": "Tenant identifier if not authenticating via Bearer API key."},
           {"name": "month", "in": "query", "required": False, "schema": _S(),
            "description": "Billing month YYYY-MM."}], True),
+        ("/v3/status", "getV3Status", "Inspect Shobdo v3 runtime version, HF repos, backends, and DGDA catalog",
+         "Pure-Python status probe reporting V3_VERSION, Hugging Face model repos, installed optional GPU/VLM/TTS backends, and DGDA medicine catalog count.",
+         "V3", "Shobdo v3 runtime status.", _JC("V3StatusResponse"), None, False),
     )
 
     post_specs: tuple[tuple[str, str, str, str, str, dict[str, Any], str, dict[str, Any]], ...] = (
@@ -166,6 +169,14 @@ def _build_paths() -> dict[str, Any]:
          "Denoises call audio, diarizes speaker turns, transcribes when Ear is loaded, analyzes affect/urgency, and detects/redacts PII.",
          "Pipelines", {**_JC("CallAuditRequest"), **_BC("audio/wav"), **_BC("application/octet-stream")},
          "Call-center audit report with turns, urgency, PII count, and escalation flag.", _JC("GenericObjectResponse")),
+        ("/v3/pharma/ground", "groundV3Medicine", "Fuzzy-ground a medicine brand against the Bangladesh DGDA/MedEx catalog",
+         "Matches an OCR or user-supplied medicine brand/strength query against the 87-entry DGDA/MedEx catalog.",
+         "V3", _JC("V3PharmaGroundRequest"),
+         "Matched DGDA medicine entry and confidence score.", _JC("V3PharmaGroundResponse")),
+        ("/v3/prescription/explain", "explainV3Prescription", "Ground prescription JSON and generate spoken Bangladeshi Bangla instructions",
+         "Grounds every medicine entry in a structured prescription payload against the DGDA catalog and generates patient-friendly spoken Bangla schedule text.",
+         "V3", _JC("V3PrescriptionExplainRequest"),
+         "Grounded medicine items and spoken Bangla explanation.", _JC("V3PrescriptionExplainResponse")),
     )
 
     path_order = (
@@ -177,6 +188,7 @@ def _build_paths() -> dict[str, Any]:
         "/v1/guard/scan", "/v1/guard/redact", "/v1/vibe/analyze", "/v1/ocr/extract-document",
         "/v1/audio/enhance", "/v1/audio/diarize", "/v1/audio/verify",
         "/v1/bridge/embed", "/v1/bridge/search", "/v1/billing/pricing", "/v1/billing/usage",
+        "/v3/status", "/v3/pharma/ground", "/v3/prescription/explain",
     )
     paths_map: dict[str, dict[str, Any]] = {}
     for p, op_id, summary, desc, tag, ok_desc, ok_content, params, err400 in get_specs:
@@ -407,6 +419,41 @@ def _build_schemas() -> dict[str, Any]:
             "audio_b64": _B64(min_len=1), "sample_rate": _I(minimum=8000, default=16000),
             "max_speakers": _I(minimum=1, default=6),
         }, ["audio_b64"]),
+        "V3StatusResponse": _OBJ({
+            "status": _S(const="ok"), "version": _S(),
+            "hf_repos": {"type": "object", "additionalProperties": _S()},
+            "backends": {"type": "object", "additionalProperties": _B()},
+            "dgda_catalog_count": _I(minimum=0),
+            "loaded_models": {"type": "object", "additionalProperties": _B()},
+            "dry_run": _B(),
+        }, ["status", "version", "hf_repos", "backends", "dgda_catalog_count", "loaded_models"]),
+        "V3PharmaGroundRequest": _OBJ({
+            "name": _S(minLength=1, description="Medicine brand or strength query."),
+            "brand": _S(minLength=1, description="Alias for 'name'."),
+            "query": _S(minLength=1, description="Alias for 'name'."),
+        }),
+        "V3MedicineEntry": _OBJ({
+            "brand": _S(), "generic": _S(), "strength": _S(), "form": _S(),
+        }, ["brand", "generic", "strength", "form"]),
+        "V3PharmaGroundResponse": _OBJ({
+            "matched": _B(), "confidence": _N(minimum=0.0, maximum=1.0),
+            "query": _S(), "entry": {"oneOf": [_REF("V3MedicineEntry"), {"type": "null"}]},
+            "catalog_count": _I(minimum=0),
+        }, ["matched", "confidence", "query", "entry"]),
+        "V3PrescriptionMedicineInput": _OBJ({
+            "brand": _S(), "name": _S(), "generic": _S(), "strength": _S(),
+            "form": _S(), "dosage": _S(), "timing": _S(), "duration": _S(),
+        }, additionalProperties=True),
+        "V3PrescriptionExplainRequest": _OBJ({
+            "doc_type": _S(default="prescription"),
+            "medicines": _A(_REF("V3PrescriptionMedicineInput")),
+        }, ["medicines"], additionalProperties=True),
+        "V3PrescriptionExplainResponse": _OBJ({
+            "status": _S(const="ok"), "doc_type": _S(),
+            "medicine_count": _I(minimum=0), "matched_count": _I(minimum=0),
+            "medicines": _A({"type": "object", "additionalProperties": True}),
+            "spoken_bangla": _S(),
+        }, ["status", "doc_type", "medicine_count", "matched_count", "medicines", "spoken_bangla"]),
     }
 
 
@@ -424,6 +471,7 @@ def build_openapi_spec() -> dict[str, Any]:
         ("Retrieval", "Matryoshka + 1-bit binary multilingual embeddings and hybrid BM25+Dense RAG."),
         ("Safety", "Zero-cloud Bangla/Banglish prompt-injection defense and PII redaction."),
         ("Billing", "Multi-tenant USD/BDT plan tiers and metered API usage analytics."),
+        ("V3", "Shobdo v3 GPU runtime metadata, Bangladesh DGDA medicine grounding, and prescription explanation."),
     )
     err_resps = {
         "BadRequest": "Malformed request framing, invalid multipart/JSON payload, or failed parameter validation.",

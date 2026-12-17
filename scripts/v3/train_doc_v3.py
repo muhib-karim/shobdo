@@ -18,6 +18,15 @@ import unicodedata
 from typing import Any
 
 
+def _hf_write_token() -> str | None:
+    for fp in (os.environ.get("SHOBDO_HF_TOKEN_FILE", ""), str(Path.home() / ".cache" / "huggingface" / "token")):
+        if fp and Path(fp).is_file():
+            tok = Path(fp).read_text(encoding="utf-8").strip()
+            if tok:
+                return tok
+    return os.environ.get("HF_TOKEN") or None
+
+
 def _ensure_deps() -> None:
     subprocess.run(["bash", "-lc", "apt-get update -qq && apt-get install -y -qq fonts-noto-core fonts-beng"], check=False)
     pkgs = ["transformers>=4.57.0", "qwen-vl-utils", "peft", "accelerate", "bitsandbytes", "pyarrow", "Pillow", "jiwer", "huggingface_hub"]
@@ -47,6 +56,23 @@ def _multiset_f1(pred_list: list[str], gold_list: list[str]) -> float:
     p = overlap / len(pred_list)
     r = overlap / len(gold_list)
     return 2.0 * p * r / (p + r)
+
+
+def _doc_composite_score(metrics: dict[str, Any]) -> float:
+    """Compute composite Doc VLM validation score (higher is better, bounded in [0, 1])."""
+    if not isinstance(metrics, dict):
+        return 0.0
+    rx = metrics.get("bd_prescription_test") or {}
+    pt = metrics.get("porcha_table_test") or {}
+    ht = metrics.get("bn_htrd_real_test") or {}
+    cer_raw = ht.get("cer_pct", 100.0)
+    cer_val = float(cer_raw) if cer_raw is not None else 100.0
+    return (
+        0.40 * float(rx.get("brand_f1", 0.0) or 0.0)
+        + 0.25 * float(rx.get("dosage_f1", 0.0) or 0.0)
+        + 0.25 * float(pt.get("cell_f1", 0.0) or 0.0)
+        + 0.10 * max(0.0, 1.0 - cer_val / 100.0)
+    )
 
 
 def _load_sangraha_paragraphs(cache_dir: Path, limit: int = 800) -> list[str]:
@@ -79,7 +105,18 @@ def _load_sangraha_paragraphs(cache_dir: Path, limit: int = 800) -> list[str]:
     return paras
 
 
-def build_datasets(cache_dir: Path) -> dict[str, Any]:
+def build_datasets(
+    cache_dir: Path,
+    *,
+    max_htrd_shards: int = 6,
+    max_bong_shards: int = 2,
+    max_chaos_shards: int = 4,
+    max_printed: int = 600,
+    n_rx: int = 450,
+    n_porcha: int = 450,
+    n_doc: int = 200,
+    eval_n: int = 15,
+) -> dict[str, Any]:
     import pyarrow as pa
     import pyarrow.parquet as pq
     from huggingface_hub import HfApi, hf_hub_download
@@ -118,12 +155,13 @@ def build_datasets(cache_dir: Path) -> dict[str, Any]:
     held_sids: set[str] = set()
     held_texts: set[str] = set()
 
-    # 1. Real full-page handwritten BN-HTRd & Bongabdo from Reza2kn/bangla-ocr-double-benchmark
+    # 1. Real full-page handwritten BN-HTRd, Bongabdo & Chaos from Reza2kn/bangla-ocr-double-benchmark
     api = HfApi()
     try:
         rfiles = sorted(f for f in api.list_repo_files("Reza2kn/bangla-ocr-double-benchmark", repo_type="dataset") if f.startswith("data/") and f.endswith(".parquet"))
-        htrd_files = [f for f in rfiles if "bn_htrd-" in f][:12]
-        bong_files = [f for f in rfiles if "bongabdo-" in f][:4]
+        htrd_files = [f for f in rfiles if "bn_htrd-" in f][:max_htrd_shards]
+        bong_files = [f for f in rfiles if "bongabdo-" in f][:max_bong_shards]
+        chaos_files = [f for f in rfiles if "chaos-" in f][:max_chaos_shards]
 
         for rel in htrd_files:
             lp = Path(hf_hub_download("Reza2kn/bangla-ocr-double-benchmark", rel, repo_type="dataset", local_dir=str(raw_dir)))
@@ -135,8 +173,9 @@ def build_datasets(cache_dir: Path) -> dict[str, Any]:
                 if not raw_b or len(txt) < 12 or len(txt) > 1200:
                     continue
                 im = Image.open(io.BytesIO(raw_b)).convert("RGB")
-                if len(eval_sets["bn_htrd_real_test"]) < 60 and sid_s not in held_sids:
-                    held_sids.add(sid_s)
+                if len(eval_sets["bn_htrd_real_test"]) < eval_n and sid_s not in held_sids:
+                    if sid_s:
+                        held_sids.add(sid_s)
                     held_texts.add(_norm_text(txt))
                     eval_sets["bn_htrd_real_test"].append({
                         "task": "htrd_real",
@@ -144,7 +183,7 @@ def build_datasets(cache_dir: Path) -> dict[str, Any]:
                         "prompt": "Transcribe the complete handwritten Bangla text in this document image accurately in Unicode.",
                         "target": txt,
                     })
-                elif sid_s not in held_sids and _norm_text(txt) not in held_texts:
+                elif (not sid_s or sid_s not in held_sids) and _norm_text(txt) not in held_texts:
                     train_items.append({
                         "task": "htrd_real",
                         "image_path": _save_img(im),
@@ -156,74 +195,94 @@ def build_datasets(cache_dir: Path) -> dict[str, Any]:
             pa.default_memory_pool().release_unused()
             gc.collect()
 
-        for rel in bong_files:
-            lp = Path(hf_hub_download("Reza2kn/bangla-ocr-double-benchmark", rel, repo_type="dataset", local_dir=str(raw_dir)))
-            tbl = pq.read_table(lp, columns=["image", "label", "source_id"])
-            for ic, lbl, sid in zip(tbl.column("image").to_pylist(), tbl.column("label").to_pylist(), tbl.column("source_id").to_pylist()):
-                raw_b = ic.get("bytes") if isinstance(ic, dict) else None
-                txt = unicodedata.normalize("NFC", str(lbl or "")).strip()
-                if not raw_b or len(txt) < 12 or len(txt) > 1200 or _norm_text(txt) in held_texts or str(sid or "") in held_sids:
-                    continue
-                im = Image.open(io.BytesIO(raw_b)).convert("RGB")
-                train_items.append({
-                    "task": "bongabdo",
-                    "image_path": _save_img(im),
-                    "prompt": "Transcribe the complete Bangla text in this document image accurately in Unicode.",
-                    "target": txt,
-                })
-            del tbl
-            lp.unlink(missing_ok=True)
-        print(f"[doc-v3] Real HTRd eval={len(eval_sets['bn_htrd_real_test'])}, train_after_real={len(train_items)}", flush=True)
+        def _load_reza_train_split(files: list[str], task_name: str) -> None:
+            for rel in files:
+                lp = Path(hf_hub_download("Reza2kn/bangla-ocr-double-benchmark", rel, repo_type="dataset", local_dir=str(raw_dir)))
+                schema_names = set(pq.read_schema(lp).names)
+                id_col = next((c for c in ("source_id", "writer_id", "id") if c in schema_names), None)
+                cols = [c for c in ("image", "label", id_col) if c]
+                tbl = pq.read_table(lp, columns=cols)
+                imgs = tbl.column("image").to_pylist()
+                lbls = tbl.column("label").to_pylist()
+                sids = tbl.column(id_col).to_pylist() if id_col else [""] * len(lbls)
+                for ic, lbl, sid in zip(imgs, lbls, sids):
+                    raw_b = ic.get("bytes") if isinstance(ic, dict) else None
+                    txt = unicodedata.normalize("NFC", str(lbl or "")).strip()
+                    sid_s = str(sid or "").strip()
+                    if not raw_b or len(txt) < 12 or len(txt) > 1200 or _norm_text(txt) in held_texts or (sid_s and sid_s in held_sids):
+                        continue
+                    im = Image.open(io.BytesIO(raw_b)).convert("RGB")
+                    train_items.append({
+                        "task": task_name,
+                        "image_path": _save_img(im),
+                        "prompt": "Transcribe the complete Bangla text in this document image accurately in Unicode.",
+                        "target": txt,
+                    })
+                del tbl
+                lp.unlink(missing_ok=True)
+                pa.default_memory_pool().release_unused()
+                gc.collect()
+
+        _load_reza_train_split(bong_files, "bongabdo")
+        _load_reza_train_split(chaos_files, "chaos_real")
+        print(
+            f"[doc-v3] Real HTRd eval={len(eval_sets['bn_htrd_real_test'])}, train_after_real={len(train_items)} "
+            f"(htrd={len(htrd_files)}, bong={len(bong_files)}, chaos={len(chaos_files)} shards)",
+            flush=True,
+        )
     except Exception as e:
         print(f"[doc-v3] Reza2kn load warning: {e}", flush=True)
 
     # 2. Clean printed line OCR from rifathridoy/bengali-ocr-synthetic
-    try:
-        lp = Path(hf_hub_download("rifathridoy/bengali-ocr-synthetic", "data/train-00000-of-00001.parquet", repo_type="dataset", local_dir=str(raw_dir)))
-        tbl = pq.read_table(lp, columns=["image", "text"])
-        added_syn = 0
-        for ic, txt in zip(tbl.column("image").to_pylist(), tbl.column("text").to_pylist()):
-            if added_syn >= 1600:
-                break
-            raw_b = ic.get("bytes") if isinstance(ic, dict) else None
-            t = _norm_text(str(txt or ""))
-            if not raw_b or len(t) < 3 or t in held_texts:
-                continue
-            im = Image.open(io.BytesIO(raw_b)).convert("RGB")
-            train_items.append({
-                "task": "printed_line",
-                "image_path": _save_img(im),
-                "prompt": "Transcribe the Bangla text in this image exactly in Unicode.",
-                "target": t,
-            })
-            added_syn += 1
-        del tbl
-        lp.unlink(missing_ok=True)
-        print(f"[doc-v3] Printed synthetic OCR added={added_syn}", flush=True)
-    except Exception as e:
-        print(f"[doc-v3] Printed syn warning: {e}", flush=True)
+    if max_printed > 0:
+        try:
+            lp = Path(hf_hub_download("rifathridoy/bengali-ocr-synthetic", "data/train-00000-of-00001.parquet", repo_type="dataset", local_dir=str(raw_dir)))
+            tbl = pq.read_table(lp, columns=["image", "text"])
+            added_syn = 0
+            for ic, txt in zip(tbl.column("image").to_pylist(), tbl.column("text").to_pylist()):
+                if added_syn >= max_printed:
+                    break
+                raw_b = ic.get("bytes") if isinstance(ic, dict) else None
+                t = _norm_text(str(txt or ""))
+                if not raw_b or len(t) < 3 or t in held_texts:
+                    continue
+                im = Image.open(io.BytesIO(raw_b)).convert("RGB")
+                train_items.append({
+                    "task": "printed_line",
+                    "image_path": _save_img(im),
+                    "prompt": "Transcribe the Bangla text in this image exactly in Unicode.",
+                    "target": t,
+                })
+                added_syn += 1
+            del tbl
+            lp.unlink(missing_ok=True)
+            pa.default_memory_pool().release_unused()
+            gc.collect()
+            print(f"[doc-v3] Printed synthetic OCR added={added_syn}", flush=True)
+        except Exception as e:
+            print(f"[doc-v3] Printed syn warning: {e}", flush=True)
 
     # 3. Realistic full-page Prescriptions, Porcha/Khatian HTML Tables & Bangla Docs
     fonts = discover_bangla_fonts()
-    paras = _load_sangraha_paragraphs(cache_dir, limit=800)
+    paras = _load_sangraha_paragraphs(cache_dir, limit=800) if n_doc > 0 else []
     tr_rng = random.Random(20261217)
-    for _ in range(1100):
+    for _ in range(n_rx):
         s = render_prescription_page(tr_rng, fonts)
         train_items.append({"task": s["task"], "image_path": _save_img(s["image"]), "prompt": s["prompt"], "target": s["target"]})
-    for _ in range(1100):
+    for _ in range(n_porcha):
         s = render_porcha_table_page(tr_rng, fonts)
         train_items.append({"task": s["task"], "image_path": _save_img(s["image"]), "prompt": s["prompt"], "target": s["target"]})
-    for _ in range(600):
+    for _ in range(n_doc):
         s = render_bangla_doc_page(tr_rng, fonts, paras)
         train_items.append({"task": s["task"], "image_path": _save_img(s["image"]), "prompt": s["prompt"], "target": s["target"]})
 
     eval_rx_rng = random.Random(99001)
-    for _ in range(35):
+    for _ in range(eval_n):
         s = render_prescription_page(eval_rx_rng, fonts)
         eval_sets["bd_prescription_test"].append({"task": s["task"], "image_path": _save_img(s["image"]), "prompt": s["prompt"], "target": s["target"], "meta": s["meta"]})
 
     eval_pt_rng = random.Random(99002)
-    for _ in range(35):
+    for _ in range(eval_n):
         s = render_porcha_table_page(eval_pt_rng, fonts)
         eval_sets["porcha_table_test"].append({"task": s["task"], "image_path": _save_img(s["image"]), "prompt": s["prompt"], "target": s["target"], "meta": s["meta"]})
 
@@ -233,7 +292,15 @@ def build_datasets(cache_dir: Path) -> dict[str, Any]:
     return manifest
 
 
-def evaluate_doc(model, processor, eval_sets: dict[str, list[dict[str, Any]]], *, device: str) -> dict[str, Any]:
+def evaluate_doc(
+    model,
+    processor,
+    eval_sets: dict[str, list[dict[str, Any]]],
+    *,
+    device: str,
+    eval_n: int = 15,
+    eval_max_tokens: int = 640,
+) -> dict[str, Any]:
     import jiwer
     import torch
     from PIL import Image
@@ -241,106 +308,148 @@ def evaluate_doc(model, processor, eval_sets: dict[str, list[dict[str, Any]]], *
 
     model.eval()
     was_cache = getattr(model.config, "use_cache", False)
+    was_gc = bool(getattr(model, "is_gradient_checkpointing", False))
+    if was_gc:
+        try:
+            model.gradient_checkpointing_disable()
+        except Exception:
+            pass
     model.config.use_cache = True
     metrics: dict[str, Any] = {}
     sample_preds: list[dict[str, Any]] = []
 
-    def _infer(img_path: str, prompt: str, max_new: int = 512) -> str:
+    def _infer(img_path: str, prompt: str, max_new: int = 640) -> str:
         im = Image.open(img_path).convert("RGB")
         msgs = [{"role": "user", "content": [{"type": "image", "image": im}, {"type": "text", "text": prompt}]}]
         txt = processor.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
         inputs = processor(text=[txt], images=[im], return_tensors="pt", padding=True).to(device)
+        tok_cap = max(64, int(max_new))
         with torch.inference_mode():
-            out = model.generate(**inputs, max_new_tokens=max_new, do_sample=False)
+            out = model.generate(**inputs, max_new_tokens=tok_cap, do_sample=False, use_cache=True)
         gen = out[0, inputs["input_ids"].shape[1] :]
         return processor.decode(gen, skip_special_tokens=True).strip()
 
-    # Track 1: Real BN-HTRd
-    if eval_sets["bn_htrd_real_test"]:
-        refs, hyps = [], []
-        for idx, it in enumerate(eval_sets["bn_htrd_real_test"][:40]):
-            pred = _infer(it["image_path"], it["prompt"], max_new=384)
-            r = _norm_text(it["target"])
-            h = _norm_text(pred) or "<empty>"
-            refs.append(r)
-            hyps.append(h)
-            if idx < 2:
-                sample_preds.append({"track": "bn_htrd_real_test", "gold": r[:240], "pred": h[:240]})
-        metrics["bn_htrd_real_test"] = {
-            "cer_pct": round(float(jiwer.cer(refs, hyps)) * 100.0, 2),
-            "wer_pct": round(float(jiwer.wer(refs, hyps)) * 100.0, 2),
-            "n": len(refs),
-        }
+    eval_tok = int(eval_max_tokens)
+    try:
+        # Track 1: Real BN-HTRd
+        if eval_sets.get("bn_htrd_real_test"):
+            refs, hyps = [], []
+            for idx, it in enumerate(eval_sets["bn_htrd_real_test"][:eval_n]):
+                pred = _infer(it["image_path"], it["prompt"], max_new=max(384, min(512, eval_tok)))
+                r = _norm_text(it["target"])
+                h = _norm_text(pred) or "<empty>"
+                refs.append(r)
+                hyps.append(h)
+                if idx < 2:
+                    sample_preds.append({"track": "bn_htrd_real_test", "gold": r[:240], "pred": h[:240]})
+            metrics["bn_htrd_real_test"] = {
+                "cer_pct": round(float(jiwer.cer(refs, hyps)) * 100.0, 2),
+                "wer_pct": round(float(jiwer.wer(refs, hyps)) * 100.0, 2),
+                "n": len(refs),
+            }
+            print(f"[doc-v3] eval bn_htrd_real_test: {json.dumps(metrics['bn_htrd_real_test'], ensure_ascii=False)}", flush=True)
 
-    # Track 2: Porcha HTML tables
-    if eval_sets["porcha_table_test"]:
-        refs, hyps, f1s = [], [], []
-        for idx, it in enumerate(eval_sets["porcha_table_test"][:25]):
-            pred = _infer(it["image_path"], it["prompt"], max_new=512)
-            r = _norm_text(it["target"])
-            h = _norm_text(pred) or "<empty>"
-            refs.append(r)
-            hyps.append(h)
-            f1s.append(_multiset_f1(_extract_html_cells(pred), _extract_html_cells(it["target"])))
-            if idx < 2:
-                sample_preds.append({"track": "porcha_table_test", "gold": r[:260], "pred": h[:260]})
-        metrics["porcha_table_test"] = {
-            "cer_pct": round(float(jiwer.cer(refs, hyps)) * 100.0, 2),
-            "cell_f1": round(sum(f1s) / max(len(f1s), 1), 4),
-            "n": len(refs),
-        }
+        # Track 2: Porcha HTML tables
+        if eval_sets.get("porcha_table_test"):
+            refs, hyps, f1s = [], [], []
+            for idx, it in enumerate(eval_sets["porcha_table_test"][:eval_n]):
+                pred = _infer(it["image_path"], it["prompt"], max_new=max(512, eval_tok))
+                r = _norm_text(it["target"])
+                h = _norm_text(pred) or "<empty>"
+                refs.append(r)
+                hyps.append(h)
+                f1s.append(_multiset_f1(_extract_html_cells(pred), _extract_html_cells(it["target"])))
+                if idx < 2:
+                    sample_preds.append({"track": "porcha_table_test", "gold": r[:260], "pred": h[:260]})
+            metrics["porcha_table_test"] = {
+                "cer_pct": round(float(jiwer.cer(refs, hyps)) * 100.0, 2),
+                "cell_f1": round(sum(f1s) / max(len(f1s), 1), 4),
+                "n": len(refs),
+            }
+            print(f"[doc-v3] eval porcha_table_test: {json.dumps(metrics['porcha_table_test'], ensure_ascii=False)}", flush=True)
 
-    # Track 3: BD Prescription JSON + Brand F1 + Dosage Accuracy
-    if eval_sets["bd_prescription_test"]:
-        valid_json, brand_f1s, dosage_accs = 0, [], []
-        for idx, it in enumerate(eval_sets["bd_prescription_test"][:25]):
-            pred = _infer(it["image_path"], it["prompt"], max_new=640)
-            gold_meds = it["meta"]["medicines"]
-            gold_brands = [m["brand"].lower() for m in gold_meds]
-            gold_dosages = [m["dosage"].strip() for m in gold_meds]
+        # Track 3: BD Prescription JSON + Brand F1 + Dosage Accuracy
+        if eval_sets.get("bd_prescription_test"):
+            valid_json, brand_f1s, dosage_accs = 0, [], []
+            for idx, it in enumerate(eval_sets["bd_prescription_test"][:eval_n]):
+                pred = _infer(it["image_path"], it["prompt"], max_new=max(640, eval_tok))
+                gold_meds = it["meta"]["medicines"]
+                gold_brands = [m["brand"].lower() for m in gold_meds]
+                gold_dosages = [m["dosage"].strip() for m in gold_meds]
 
-            pred_brands: list[str] = []
-            pred_dosages: list[str] = []
-            parsed = None
-            m_json = re.search(r"\{.*\}", pred, flags=re.S)
-            if m_json:
+                pred_brands: list[str] = []
+                pred_dosages: list[str] = []
+                parsed = None
+                m_json = re.search(r"\{.*\}", pred, flags=re.S)
+                if m_json:
+                    try:
+                        parsed = json.loads(m_json.group(0))
+                    except Exception:
+                        parsed = None
+                if isinstance(parsed, dict) and isinstance(parsed.get("medicines"), list):
+                    valid_json += 1
+                    for pm in parsed["medicines"]:
+                        if isinstance(pm, dict):
+                            raw_b = str(pm.get("brand") or pm.get("name") or "").strip()
+                            gr = verify_and_ground_medicine(raw_b)
+                            pred_brands.append((gr["entry"]["brand"] if gr["matched"] else raw_b).lower())
+                            pred_dosages.append(str(pm.get("dosage") or "").strip())
+                brand_f1s.append(_multiset_f1(pred_brands, gold_brands))
+                dosage_accs.append(_multiset_f1(pred_dosages, gold_dosages))
+                if idx < 2:
+                    sample_preds.append({"track": "bd_prescription_test", "gold": it["target"][:260], "pred": pred[:260]})
+            n_rx = min(eval_n, len(eval_sets["bd_prescription_test"]))
+            metrics["bd_prescription_test"] = {
+                "json_valid_pct": round(100.0 * valid_json / max(n_rx, 1), 2),
+                "brand_f1": round(sum(brand_f1s) / max(len(brand_f1s), 1), 4),
+                "dosage_f1": round(sum(dosage_accs) / max(len(dosage_accs), 1), 4),
+                "n": n_rx,
+            }
+            print(f"[doc-v3] eval bd_prescription_test: {json.dumps(metrics['bd_prescription_test'], ensure_ascii=False)}", flush=True)
+    finally:
+        model.config.use_cache = was_cache
+        if was_gc:
+            try:
+                model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+            except Exception:
                 try:
-                    parsed = json.loads(m_json.group(0))
+                    model.gradient_checkpointing_enable()
                 except Exception:
-                    parsed = None
-            if isinstance(parsed, dict) and isinstance(parsed.get("medicines"), list):
-                valid_json += 1
-                for pm in parsed["medicines"]:
-                    if isinstance(pm, dict):
-                        raw_b = str(pm.get("brand") or pm.get("name") or "").strip()
-                        gr = verify_and_ground_medicine(raw_b)
-                        pred_brands.append((gr["entry"]["brand"] if gr["matched"] else raw_b).lower())
-                        pred_dosages.append(str(pm.get("dosage") or "").strip())
-            brand_f1s.append(_multiset_f1(pred_brands, gold_brands))
-            dosage_accs.append(_multiset_f1(pred_dosages, gold_dosages))
-            if idx < 2:
-                sample_preds.append({"track": "bd_prescription_test", "gold": it["target"][:260], "pred": pred[:260]})
-        n_rx = min(25, len(eval_sets["bd_prescription_test"]))
-        metrics["bd_prescription_test"] = {
-            "json_valid_pct": round(100.0 * valid_json / max(n_rx, 1), 2),
-            "brand_f1": round(sum(brand_f1s) / max(len(brand_f1s), 1), 4),
-            "dosage_f1": round(sum(dosage_accs) / max(len(dosage_accs), 1), 4),
-            "n": n_rx,
-        }
+                    pass
+        model.train()
 
-    model.config.use_cache = was_cache
-    model.train()
     return {"metrics": metrics, "samples": sample_preds}
 
 
-def main() -> int:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--hf-repo", default="muhib-karim/shobdo-v3-doc")
     p.add_argument("--base-model", default="Qwen/Qwen3-VL-4B-Instruct")
-    p.add_argument("--max-steps", type=int, default=1200)
-    p.add_argument("--max-minutes", type=float, default=300.0)
-    p.add_argument("--eval-every", type=int, default=200)
-    args = p.parse_args()
+    p.add_argument("--max-steps", type=int, default=300)
+    p.add_argument("--max-minutes", type=float, default=75.0)
+    p.add_argument("--eval-every", type=int, default=100)
+    p.add_argument("--max-htrd-shards", type=int, default=6)
+    p.add_argument("--max-bong-shards", type=int, default=2)
+    p.add_argument("--max-chaos-shards", type=int, default=4)
+    p.add_argument("--max-printed", type=int, default=600)
+    p.add_argument("--n-rx", type=int, default=450)
+    p.add_argument("--n-porcha", type=int, default=450)
+    p.add_argument("--n-doc", type=int, default=200)
+    p.add_argument("--eval-n", type=int, default=15)
+    p.add_argument("--eval-max-tokens", type=int, default=640)
+    p.add_argument("--lora-r", type=int, default=24)
+    p.add_argument("--max-pixels", type=int, default=0)
+    p.add_argument("--lr", type=float, default=0.0)
+    p.add_argument("--fresh", action="store_true")
+    p.add_argument("--hf-subdir", default="")
+    p.add_argument("--no-hf-upload", action="store_true")
+    p.add_argument("--eval-only", action="store_true")
+    p.add_argument("--skip-step0-eval", action="store_true", help="Skip slow Step-0 eval and seed baseline from baselines_v3.json if available (or continue immediately on resume).")
+    return p.parse_args(argv)
+
+
+def main() -> int:
+    args = parse_args()
 
     _ensure_deps()
     import torch
@@ -356,12 +465,17 @@ def main() -> int:
 
     t_start = time.monotonic()
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    use_bf16 = bool(device == "cuda" and torch.cuda.is_bf16_supported())
+    use_bf16 = bool(device == "cuda" and torch.cuda.get_device_capability(0)[0] >= 8)
     compute_dtype = torch.bfloat16 if use_bf16 else torch.float16
     vram_gb = (torch.cuda.get_device_properties(0).total_memory / 1e9) if device == "cuda" else 0.0
-    max_pixels = (1024 * 1024) if vram_gb >= 38 else ((768 * 768) if vram_gb >= 22 else (448 * 448))
+    if "8b" in str(args.base_model).lower() and vram_gb < 20.0:
+        print(f"[doc-v3] Auto-fallback 8B -> 4B on {vram_gb:.1f}GB GPU", flush=True)
+        args.base_model = "Qwen/Qwen3-VL-4B-Instruct"
+    auto_pixels = (1024 * 1024) if vram_gb >= 38 else ((768 * 768) if (vram_gb >= 22 or args.eval_only) else (560 * 560))
+    max_pixels = int(args.max_pixels) if int(args.max_pixels) > 0 else auto_pixels
+    max_seq = 2304 if vram_gb >= 22 else 1920
     grad_accum = 4 if vram_gb >= 38 else 8
-    print(f"[doc-v3] device={device} vram={vram_gb:.1f}GB compute_dtype={compute_dtype} max_pixels={max_pixels} grad_accum={grad_accum}", flush=True)
+    print(f"[doc-v3] device={device} vram={vram_gb:.1f}GB compute_dtype={compute_dtype} max_pixels={max_pixels} max_seq={max_seq} grad_accum={grad_accum}", flush=True)
 
     cache_dir = Path("/content/v3_doc_cache")
     out_dir = Path("/content/v3_out")
@@ -369,65 +483,178 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     ckpt_dir.mkdir(parents=True, exist_ok=True)
 
-    manifest = build_datasets(cache_dir)
+    manifest = build_datasets(
+        cache_dir,
+        max_htrd_shards=args.max_htrd_shards,
+        max_bong_shards=args.max_bong_shards,
+        max_chaos_shards=args.max_chaos_shards,
+        max_printed=args.max_printed,
+        n_rx=args.n_rx,
+        n_porcha=args.n_porcha,
+        n_doc=args.n_doc,
+        eval_n=args.eval_n,
+    )
+    gc.collect()
     train_items = list(manifest["train"])
     eval_sets = manifest["eval"]
     print(f"[doc-v3] Dataset ready: train={len(train_items)}, eval={ {k: len(v) for k, v in eval_sets.items()} }", flush=True)
 
     processor = AutoProcessor.from_pretrained(args.base_model, min_pixels=256 * 256, max_pixels=max_pixels)
-    bnb_cfg = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=compute_dtype)
-    base = VLMCls.from_pretrained(args.base_model, quantization_config=bnb_cfg, device_map="auto", attn_implementation="sdpa")
-    base = prepare_model_for_kbit_training(base, use_gradient_checkpointing=True)
+    if args.eval_only:
+        base = VLMCls.from_pretrained(args.base_model, torch_dtype=compute_dtype, device_map="auto", attn_implementation="sdpa", low_cpu_mem_usage=True)
+    else:
+        bnb_cfg = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=compute_dtype)
+        base = VLMCls.from_pretrained(args.base_model, quantization_config=bnb_cfg, device_map="auto", attn_implementation="sdpa", low_cpu_mem_usage=True)
+        base = prepare_model_for_kbit_training(base, use_gradient_checkpointing=True)
 
-    api = HfApi()
+    hf_tok = _hf_write_token()
+    api = HfApi(token=hf_tok)
+    subdir = args.hf_subdir.strip("/")
+    prefix = f"{subdir}/" if subdir else ""
     resumed_step = 0
-    try:
-        rfiles = set(api.list_repo_files(args.hf_repo))
-        if "adapter_config.json" in rfiles:
-            from huggingface_hub import snapshot_download
-            snap = snapshot_download(args.hf_repo, local_dir=str(ckpt_dir / "resume"))
-            model = PeftModel.from_pretrained(base, snap, is_trainable=True)
-            if (Path(snap) / "eval_metrics.json").is_file():
-                resumed_step = int(json.loads((Path(snap) / "eval_metrics.json").read_text()).get("step", 0))
-            print(f"[doc-v3] Resumed QLoRA adapter at step={resumed_step}", flush=True)
-        else:
-            raise FileNotFoundError("no adapter")
-    except Exception:
-        lcfg = LoraConfig(r=24, lora_alpha=48, target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"], lora_dropout=0.05, bias="none", task_type="CAUSAL_LM")
+    resumed_from_hf = False
+    history: list[dict[str, Any]] = []
+    best_score = 0.0
+    has_trained_adapter = False
+
+    if not args.fresh:
+        try:
+            rfiles = set(api.list_repo_files(args.hf_repo))
+            if f"{prefix}adapter_config.json" in rfiles:
+                from huggingface_hub import snapshot_download
+                dl_kwargs: dict[str, Any] = {"local_dir": str(ckpt_dir / "resume"), "token": hf_tok}
+                if subdir:
+                    dl_kwargs["allow_patterns"] = [f"{subdir}/*"]
+                snap = Path(snapshot_download(args.hf_repo, **dl_kwargs))
+                load_dir = (snap / subdir) if subdir else snap
+                model = PeftModel.from_pretrained(base, str(load_dir), is_trainable=(not args.eval_only))
+                resumed_from_hf = True
+                has_trained_adapter = True
+                metrics_src = load_dir / "eval_metrics.json"
+                if f"{prefix}eval_metrics.json" in rfiles and metrics_src.is_file():
+                    prev = json.loads(metrics_src.read_text(encoding="utf-8"))
+                    history = list(prev.get("history") or [])
+                    resumed_step = int(prev.get("step", 0))
+                    best_score = max([_doc_composite_score(h.get("metrics") or {}) for h in history] + [0.0])
+                print(
+                    f"[doc-v3] Resumed QLoRA adapter from {args.hf_repo}/{prefix or ''} at step={resumed_step} best_score={best_score:.4f} (history={len(history)})",
+                    flush=True,
+                )
+        except Exception as exc:
+            print(f"[doc-v3] Resume skipped ({exc}); initializing fresh LoRA", flush=True)
+            resumed_from_hf = False
+
+    if not resumed_from_hf:
+        lora_r = max(4, int(args.lora_r))
+        lcfg = LoraConfig(
+            r=lora_r,
+            lora_alpha=lora_r * 2,
+            target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+            lora_dropout=0.05,
+            bias="none",
+            task_type="CAUSAL_LM",
+        )
         model = get_peft_model(base, lcfg)
+        print(f"[doc-v3] Initialized fresh QLoRA adapter r={lora_r} alpha={lora_r * 2}", flush=True)
 
-    model.config.use_cache = False
+    model.config.use_cache = bool(args.eval_only)
 
-    def _upload_state(step: int, history: list[dict[str, Any]], samples: list[dict[str, Any]]) -> None:
+    def _upload_state(step: int, history_list: list[dict[str, Any]], samples: list[dict[str, Any]], *, upload_weights: bool = True) -> None:
         payload = {
             "track": "doc",
             "base_model": args.base_model,
             "step": step,
-            "latest": history[-1] if history else {},
-            "history": history,
+            "best_score": round(best_score, 4),
+            "latest": history_list[-1] if history_list else {},
+            "history": history_list,
             "sample_predictions": samples,
         }
-        (out_dir / "eval_metrics.json").write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
-        save_dir = ckpt_dir / "latest"
-        save_dir.mkdir(parents=True, exist_ok=True)
-        model.save_pretrained(save_dir)
-        processor.save_pretrained(save_dir)
-        (save_dir / "eval_metrics.json").write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
-        api.upload_folder(folder_path=str(save_dir), repo_id=args.hf_repo, commit_message=f"shobdo-v3-doc step {step}")
-        print(f"[doc-v3] Pushed checkpoint + metrics to {args.hf_repo} at step={step}", flush=True)
+        metrics_json = json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False)
+        metrics_fp = out_dir / "eval_metrics.json"
+        metrics_fp.write_text(metrics_json, encoding="utf-8")
 
-    history: list[dict[str, Any]] = []
-    ev0 = evaluate_doc(model, processor, eval_sets, device=device)
-    print(f"[doc-v3] STEP 0 BASELINE: {json.dumps(ev0['metrics'], ensure_ascii=False)}", flush=True)
-    history.append({"step": resumed_step, "elapsed_s": round(time.monotonic() - t_start, 1), "metrics": ev0["metrics"]})
-    _upload_state(resumed_step, history, ev0["samples"])
+        if upload_weights:
+            save_dir = ckpt_dir / "best"
+            save_dir.mkdir(parents=True, exist_ok=True)
+            model.save_pretrained(save_dir)
+            processor.save_pretrained(save_dir)
+            (save_dir / "eval_metrics.json").write_text(metrics_json, encoding="utf-8")
+            if args.no_hf_upload:
+                print(f"[doc-v3] Saved local best checkpoint to {save_dir} at step={step} (--no-hf-upload)", flush=True)
+                return
+            upload_kwargs: dict[str, Any] = {
+                "folder_path": str(save_dir),
+                "repo_id": args.hf_repo,
+                "commit_message": f"shobdo-v3-doc step {step} (score={best_score:.4f})",
+            }
+            if subdir:
+                upload_kwargs["path_in_repo"] = subdir
+            api.upload_folder(**upload_kwargs)
+            print(f"[doc-v3] Pushed best checkpoint + metrics to {args.hf_repo}/{prefix or ''} at step={step}", flush=True)
+            return
+
+        if args.no_hf_upload:
+            print(f"[doc-v3] Wrote local metrics {metrics_fp} at step={step} (--no-hf-upload)", flush=True)
+            return
+        api.upload_file(
+            path_or_fileobj=str(metrics_fp),
+            path_in_repo=f"{prefix}eval_metrics.json",
+            repo_id=args.hf_repo,
+            commit_message=f"shobdo-v3-doc step {step} metrics",
+        )
+        print(f"[doc-v3] Pushed metrics to {args.hf_repo}/{prefix}eval_metrics.json at step={step}", flush=True)
+
+    if args.eval_only:
+        ev = evaluate_doc(model, processor, eval_sets, device=device, eval_n=args.eval_n, eval_max_tokens=args.eval_max_tokens)
+        cur_score = _doc_composite_score(ev["metrics"])
+        best_score = max(best_score, cur_score)
+        print(f"[doc-v3] EVAL_ONLY step={resumed_step} score={cur_score:.4f}: {json.dumps(ev['metrics'], ensure_ascii=False)}", flush=True)
+        history.append({"step": resumed_step, "elapsed_s": round(time.monotonic() - t_start, 1), "metrics": ev["metrics"], "eval_only": True})
+        _upload_state(resumed_step, history, ev["samples"], upload_weights=False)
+        return 0
+
+    if args.skip_step0_eval and resumed_step > 0:
+        print(f"[doc-v3] Resumed at step={resumed_step}; skipping Step-0 eval and continuing from step {resumed_step + 1}", flush=True)
+    elif args.skip_step0_eval and resumed_step == 0:
+        seeded = False
+        try:
+            from huggingface_hub import hf_hub_download
+            from shobdo_v3 import HF_REPOS
+
+            bp = Path(hf_hub_download(HF_REPOS["asr"], "baselines_v3.json", force_download=True))
+            bdata = json.loads(bp.read_text(encoding="utf-8"))
+            doc_base = (bdata.get("doc") or {}).get(args.base_model) or {}
+            if doc_base.get("status") == "ok" and isinstance(doc_base.get("metrics"), dict):
+                history.append({"step": 0, "elapsed_s": 0.0, "metrics": doc_base["metrics"], "source": "baselines_v3.json"})
+                best_score = max(best_score, _doc_composite_score(doc_base["metrics"]))
+                _upload_state(0, history, doc_base.get("samples") or [], upload_weights=False)
+                print(f"[doc-v3] Seeded Step-0 baseline from baselines_v3.json: {json.dumps(doc_base['metrics'], ensure_ascii=False)}", flush=True)
+                seeded = True
+        except Exception as exc:
+            print(f"[doc-v3] Step-0 baseline seed skipped ({exc}); starting cleanly at step 1", flush=True)
+        if not seeded:
+            print("[doc-v3] Skipping Step-0 eval; starting training at step 1", flush=True)
+    else:
+        ev0 = evaluate_doc(model, processor, eval_sets, device=device, eval_n=args.eval_n, eval_max_tokens=args.eval_max_tokens)
+        print(f"[doc-v3] STEP {resumed_step} BASELINE: {json.dumps(ev0['metrics'], ensure_ascii=False)}", flush=True)
+        history.append({"step": resumed_step, "elapsed_s": round(time.monotonic() - t_start, 1), "metrics": ev0["metrics"]})
+        best_score = max(best_score, _doc_composite_score(ev0["metrics"]))
+        _upload_state(resumed_step, history, ev0["samples"], upload_weights=False)
+
+    lr = float(args.lr) if float(args.lr) > 0.0 else (1.0e-4 if resumed_from_hf else 2.0e-4)
+    remaining_steps = max(1, int(args.max_steps) - resumed_step)
+    print(f"[doc-v3] Optimizer config: lr={lr:.2e} resumed_step={resumed_step} remaining_steps={remaining_steps}", flush=True)
 
     try:
         import bitsandbytes as bnb
-        optimizer = bnb.optim.PagedAdamW8bit([p_ for p_ in model.parameters() if p_.requires_grad], lr=2e-4, weight_decay=0.01)
+        optimizer = bnb.optim.PagedAdamW8bit([p_ for p_ in model.parameters() if p_.requires_grad], lr=lr, weight_decay=0.01)
     except Exception:
-        optimizer = torch.optim.AdamW([p_ for p_ in model.parameters() if p_.requires_grad], lr=2e-4, weight_decay=0.01)
-    sched = get_cosine_schedule_with_warmup(optimizer, num_warmup_steps=min(80, args.max_steps // 10), num_training_steps=args.max_steps)
+        optimizer = torch.optim.AdamW([p_ for p_ in model.parameters() if p_.requires_grad], lr=lr, weight_decay=0.01)
+    sched = get_cosine_schedule_with_warmup(
+        optimizer,
+        num_warmup_steps=min(60, max(10, remaining_steps // 10)),
+        num_training_steps=remaining_steps,
+    )
 
     rng = random.Random(20261217 + resumed_step)
     model.train()
@@ -437,10 +664,11 @@ def main() -> int:
 
     while step < args.max_steps and ((time.monotonic() - t_start) / 60.0) < args.max_minutes:
         step += 1
+        micro_ok = 0
         for _ in range(grad_accum):
             it = train_items[rng.randrange(len(train_items))]
             im = Image.open(it["image_path"]).convert("RGB")
-            target = str(it["target"])[:1400]
+            target = str(it["target"])[:1600]
             prompt_msgs = [{"role": "user", "content": [{"type": "image", "image": im}, {"type": "text", "text": it["prompt"]}]}]
             full_msgs = prompt_msgs + [{"role": "assistant", "content": [{"type": "text", "text": target}]}]
 
@@ -450,10 +678,13 @@ def main() -> int:
             f_in = processor(text=[full_txt], images=[im], return_tensors="pt")
 
             seq_len = int(f_in["input_ids"].shape[1])
-            plen = min(int(p_in["input_ids"].shape[1]), seq_len - 1)
-            if seq_len > 1536:
-                f_in["input_ids"] = f_in["input_ids"][:, :1536]
-                f_in["attention_mask"] = f_in["attention_mask"][:, :1536]
+            plen = int(p_in["input_ids"].shape[1])
+            if plen >= (max_seq - 160) or plen >= seq_len:
+                continue
+            if seq_len > max_seq:
+                for k_seq in ("input_ids", "attention_mask", "token_type_ids", "mm_token_type_ids"):
+                    if k_seq in f_in and isinstance(f_in[k_seq], torch.Tensor) and f_in[k_seq].ndim == 2 and f_in[k_seq].shape[1] == seq_len:
+                        f_in[k_seq] = f_in[k_seq][:, :max_seq]
             labels = f_in["input_ids"].clone()
             labels[:, :plen] = -100
             if (labels != -100).sum().item() == 0:
@@ -464,12 +695,24 @@ def main() -> int:
             with torch.amp.autocast("cuda", dtype=compute_dtype, enabled=(device == "cuda")):
                 out = model(**f_in, labels=labels)
                 loss = out.loss / grad_accum
+            if not torch.isfinite(loss):
+                print(f"[doc-v3] Non-finite loss at step={step}; skipping microbatch", flush=True)
+                continue
+            micro_ok += 1
             loss.backward()
             running_loss += float(loss.item())
 
-        torch.nn.utils.clip_grad_norm_([p_ for p_ in model.parameters() if p_.requires_grad], 1.0)
-        optimizer.step()
-        sched.step()
+        if micro_ok == 0:
+            optimizer.zero_grad(set_to_none=True)
+            continue
+
+        trainable_doc = [p_ for p_ in model.parameters() if p_.requires_grad]
+        total_norm = torch.nn.utils.clip_grad_norm_(trainable_doc, 1.0)
+        if torch.isfinite(total_norm):
+            optimizer.step()
+            sched.step()
+        else:
+            print(f"[doc-v3] Non-finite grad_norm at step={step}; skipping step", flush=True)
         optimizer.zero_grad(set_to_none=True)
 
         if step % 20 == 0:
@@ -477,10 +720,16 @@ def main() -> int:
             running_loss = 0.0
 
         if step % args.eval_every == 0 or step >= args.max_steps or ((time.monotonic() - t_start) / 60.0) >= args.max_minutes:
-            ev = evaluate_doc(model, processor, eval_sets, device=device)
-            print(f"[doc-v3] EVAL step={step}: {json.dumps(ev['metrics'], ensure_ascii=False)}", flush=True)
+            ev = evaluate_doc(model, processor, eval_sets, device=device, eval_n=args.eval_n, eval_max_tokens=args.eval_max_tokens)
+            cur_score = _doc_composite_score(ev["metrics"])
+            print(f"[doc-v3] EVAL step={step} score={cur_score:.4f} (prev_best={best_score:.4f}): {json.dumps(ev['metrics'], ensure_ascii=False)}", flush=True)
             history.append({"step": step, "elapsed_s": round(time.monotonic() - t_start, 1), "metrics": ev["metrics"]})
-            _upload_state(step, history, ev["samples"])
+            should_upload_weights = (cur_score > best_score) or (not has_trained_adapter)
+            if cur_score > best_score:
+                best_score = cur_score
+            if should_upload_weights:
+                has_trained_adapter = True
+            _upload_state(step, history, ev["samples"], upload_weights=should_upload_weights)
 
     print("[doc-v3] DONE", flush=True)
     return 0

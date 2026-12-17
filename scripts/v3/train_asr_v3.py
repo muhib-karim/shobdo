@@ -4,7 +4,8 @@
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 import csv
 import gc
 import io
@@ -13,12 +14,25 @@ import os
 from pathlib import Path
 import random
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
+import threading
 import time
 import unicodedata
+import urllib.parse
+import urllib.request
 from typing import Any
+
+
+def _hf_write_token() -> str | None:
+    for fp in (os.environ.get("SHOBDO_HF_TOKEN_FILE", ""), str(Path.home() / ".cache" / "huggingface" / "token")):
+        if fp and Path(fp).is_file():
+            tok = Path(fp).read_text(encoding="utf-8").strip()
+            if tok:
+                return tok
+    return os.environ.get("HF_TOKEN") or None
 
 
 def _ensure_deps() -> None:
@@ -26,7 +40,7 @@ def _ensure_deps() -> None:
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", *pkgs], check=True)
 
 
-_PUNCT_RE = re.compile(r"[।॥,.?!;:'\"`´‘’“”„‟«»()\[\]{}\-—–/\\]+")
+_PUNCT_RE = re.compile(r"[।॥,.?!;:'\"`´‘’“”„‟«»()\[\]{}\-" + "\u2014" + r"–/\\]+")
 
 
 def normalize_eval_text(text: str) -> str:
@@ -68,14 +82,28 @@ def _decode_wav_bytes(raw_bytes: bytes, *, target_sr: int = 16000, max_sec: floa
     return arr, dur
 
 
+_TELEPHONY_SOS = None
+_TELEPHONY_SOS_LOCK = threading.Lock()
+
+
+def _get_telephony_sos():
+    global _TELEPHONY_SOS
+    if _TELEPHONY_SOS is None:
+        with _TELEPHONY_SOS_LOCK:
+            if _TELEPHONY_SOS is None:
+                from scipy.signal import butter
+
+                _TELEPHONY_SOS = butter(4, [300.0, 3400.0], btype="bandpass", fs=16000.0, output="sos")
+    return _TELEPHONY_SOS
+
+
 def _apply_telephony_noise(wav, rng: random.Random, snr_db: float = 5.0):
     import numpy as np
-    from scipy.signal import butter, sosfilt
+    from scipy.signal import sosfilt
 
     x = np.asarray(wav, dtype=np.float32)
     # 300-3400 Hz telephony bandpass
-    sos = butter(4, [300.0, 3400.0], btype="bandpass", fs=16000.0, output="sos")
-    x = sosfilt(sos, x).astype(np.float32)
+    x = sosfilt(_get_telephony_sos(), x).astype(np.float32)
     # Deterministic noise injection at snr_db
     np_rng = np.random.default_rng(rng.randint(0, 2**31 - 1))
     noise = np_rng.standard_normal(len(x)).astype(np.float32)
@@ -102,7 +130,15 @@ def _load_pcm16(path: Path):
     return np.load(path, allow_pickle=False).astype(np.float32) / 32767.0
 
 
-def build_datasets(cache_dir: Path, *, max_subak_shards: int = 16, max_ben10: int = 5000, max_cv: int = 4500, max_indictts: int = 5000) -> dict[str, Any]:
+def build_datasets(
+    cache_dir: Path,
+    *,
+    max_subak_shards: int = 8,
+    max_ben10: int = 1500,
+    max_cv: int = 1500,
+    max_indictts: int = 2000,
+    eval_n: int = 100,
+) -> dict[str, Any]:
     import pyarrow as pa
     import pyarrow.parquet as pq
     from huggingface_hub import HfApi, hf_hub_download
@@ -114,10 +150,19 @@ def build_datasets(cache_dir: Path, *, max_subak_shards: int = 16, max_ben10: in
     audio_dir.mkdir(parents=True, exist_ok=True)
 
     manifest_path = cache_dir / "manifest.json"
+    required_evals = {"fleurs_bn_test", "subakko_bd_test", "subakko_noisy_5db", "ben10_dialect_test", "commonvoice_bn_test"}
     if manifest_path.is_file():
-        return json.loads(manifest_path.read_text(encoding="utf-8"))
+        cached_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if required_evals <= set((cached_manifest.get("eval") or {}).keys()):
+            return cached_manifest
 
-    eval_sets: dict[str, list[dict[str, Any]]] = {"fleurs_bn_test": [], "subakko_bd_test": [], "subakko_noisy_5db": []}
+    eval_sets: dict[str, list[dict[str, Any]]] = {
+        "fleurs_bn_test": [],
+        "subakko_bd_test": [],
+        "subakko_noisy_5db": [],
+        "ben10_dialect_test": [],
+        "commonvoice_bn_test": [],
+    }
     held_texts: set[str] = set()
     uid = 0
 
@@ -147,7 +192,7 @@ def build_datasets(cache_dir: Path, *, max_subak_shards: int = 16, max_ben10: in
             wav, dur = _decode_wav_bytes(aud["bytes"])
             if wav is not None:
                 _add_item(eval_sets["fleurs_bn_test"], wav, txt, "fleurs_bn_test", dur, is_eval=True)
-        if len(eval_sets["fleurs_bn_test"]) >= 200:
+        if len(eval_sets["fleurs_bn_test"]) >= eval_n:
             break
     del tbl
     fl_pq.unlink(missing_ok=True)
@@ -170,11 +215,58 @@ def build_datasets(cache_dir: Path, *, max_subak_shards: int = 16, max_ben10: in
                     _add_item(eval_sets["subakko_bd_test"], wav, txt, "subakko_bd_test", dur, is_eval=True)
                     nwav = _apply_telephony_noise(wav, noisy_rng, snr_db=5.0)
                     _add_item(eval_sets["subakko_noisy_5db"], nwav, txt, "subakko_noisy_5db", dur, is_eval=True)
-            if len(eval_sets["subakko_bd_test"]) >= 200:
+            if len(eval_sets["subakko_bd_test"]) >= eval_n:
                 break
         del tbl
         lp.unlink(missing_ok=True)
     print(f"[asr-v3] subakko_bd_test: {len(eval_sets['subakko_bd_test'])} utts (+ noisy 5dB)", flush=True)
+
+    # 3. Held-out CommonVoice 17.0 bn test (loaded before any train split for zero-leakage)
+    cv_repo_files: list[str] = []
+    cv_eval_n = min(eval_n, 100)
+    try:
+        cv_repo_files = sorted(api.list_repo_files("fsicoli/common_voice_17_0", repo_type="dataset"))
+        if cv_eval_n > 0:
+            tsv_p = Path(hf_hub_download("fsicoli/common_voice_17_0", "transcript/bn/test.tsv", repo_type="dataset", local_dir=str(raw_tmp)))
+            cv_test_map: dict[str, str] = {}
+            try:
+                for row in csv.DictReader(io.StringIO(tsv_p.read_text(encoding="utf-8", errors="replace")), delimiter="\t"):
+                    p_bn = str(row.get("path") or "").split("/")[-1]
+                    sent = str(row.get("sentence") or "").strip()
+                    norm = normalize_eval_text(sent)
+                    if p_bn and len(norm) >= 3 and norm not in held_texts:
+                        cv_test_map[p_bn] = sent
+            finally:
+                tsv_p.unlink(missing_ok=True)
+            cv_test_tars = [f for f in cv_repo_files if f.startswith("audio/bn/test/") and f.endswith(".tar")]
+            for tar_rel in cv_test_tars:
+                if len(eval_sets["commonvoice_bn_test"]) >= cv_eval_n:
+                    break
+                tp = Path(hf_hub_download("fsicoli/common_voice_17_0", tar_rel, repo_type="dataset", local_dir=str(raw_tmp)))
+                try:
+                    with tarfile.open(tp, "r:*") as tf:
+                        for mem in tf:
+                            if len(eval_sets["commonvoice_bn_test"]) >= cv_eval_n:
+                                break
+                            if not mem.isfile():
+                                continue
+                            bn = mem.name.split("/")[-1]
+                            sent = cv_test_map.get(bn)
+                            if sent is None:
+                                continue
+                            norm = normalize_eval_text(sent)
+                            if not norm or norm in held_texts:
+                                continue
+                            fobj = tf.extractfile(mem)
+                            if fobj is not None:
+                                wav, dur = _decode_wav_bytes(fobj.read())
+                                if wav is not None:
+                                    _add_item(eval_sets["commonvoice_bn_test"], wav, sent, "commonvoice_bn_test", dur, is_eval=True)
+                finally:
+                    tp.unlink(missing_ok=True)
+        print(f"[asr-v3] commonvoice_bn_test: {len(eval_sets['commonvoice_bn_test'])} utts", flush=True)
+    except Exception as e:
+        print(f"[asr-v3] CommonVoice test skip warning: {e}", flush=True)
 
     train_items: list[dict[str, Any]] = []
 
@@ -185,7 +277,92 @@ def build_datasets(cache_dir: Path, *, max_subak_shards: int = 16, max_ben10: in
         _add_item(train_items, wav, text, source, dur, is_eval=False)
         return True
 
-    # 3. SUBAK.KO train shards
+    # 4. bengaliAI/Ben-10 regional BD dialects (held-out eval first, then train)
+    try:
+        ben10_wavs = [
+            fn for fn in api.list_repo_files("bengaliAI/Ben-10", repo_type="dataset")
+            if (fn.startswith("train/folder_1/") or fn.startswith("train/folder_2/")) and fn.endswith(".wav")
+        ]
+        wav_set = set(ben10_wavs)
+        wav_map = {fn.split("/")[-1]: fn for fn in ben10_wavs}
+        pairs: list[tuple[str, str]] = []
+        for csv_rel in ("train/folder_1/train.csv", "train/folder_2/train.csv"):
+            try:
+                folder_dir = csv_rel.rsplit("/", 1)[0]
+                csv_url = "https://huggingface.co/datasets/bengaliAI/Ben-10/resolve/main/" + urllib.parse.quote(csv_rel)
+                csv_req = urllib.request.Request(csv_url, headers={"User-Agent": "shobdo-v3/1.0"})
+                with urllib.request.urlopen(csv_req, timeout=30) as resp:
+                    csv_txt = resp.read().decode("utf-8-sig", errors="replace")
+                for row in csv.DictReader(io.StringIO(csv_txt)):
+                    raw_fn = str(row.get("file_name") or row.get("filename") or row.get("file") or row.get("path") or "").strip()
+                    base_fn = raw_fn.split("/")[-1]
+                    repo_fn = None
+                    for cand in (
+                        f"{folder_dir}/{raw_fn}",
+                        f"{folder_dir}/{base_fn}",
+                        f"{folder_dir}/{base_fn}.wav",
+                        wav_map.get(base_fn),
+                        wav_map.get(f"{base_fn}.wav"),
+                    ):
+                        if cand and cand in wav_set:
+                            repo_fn = cand
+                            break
+                    raw_txt = str(row.get("transcripts") or row.get("sentence") or row.get("text") or row.get("transcript") or "")
+                    txt = re.sub(r"<[^>]*>", " ", raw_txt)
+                    txt = " ".join(txt.split()).strip()
+                    norm = normalize_eval_text(txt)
+                    if repo_fn and len(norm) >= 3 and norm not in held_texts:
+                        pairs.append((repo_fn, txt))
+            except Exception:
+                continue
+
+        ben10_eval_n = min(eval_n, 100)
+        random.Random(20261217).shuffle(pairs)
+        pairs = pairs[: min(len(pairs), ben10_eval_n + max_ben10 + 120)]
+
+        def _fetch(pair: tuple[str, str]):
+            url = "https://huggingface.co/datasets/bengaliAI/Ben-10/resolve/main/" + urllib.parse.quote(pair[0])
+            for attempt in range(2):
+                try:
+                    req = urllib.request.Request(url, headers={"User-Agent": "shobdo-v3/1.0"})
+                    with urllib.request.urlopen(req, timeout=20) as resp:
+                        raw = resp.read()
+                    wav, dur = _decode_wav_bytes(raw)
+                    return (wav, pair[1], dur) if wav is not None else None
+                except Exception:
+                    if attempt == 0:
+                        time.sleep(0.35)
+            return None
+
+        b10_added = 0
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for ci in range(0, len(pairs), 200):
+                if len(eval_sets["ben10_dialect_test"]) >= ben10_eval_n and b10_added >= max_ben10:
+                    break
+                futs = [pool.submit(_fetch, pr) for pr in pairs[ci : ci + 200]]
+                try:
+                    for fut in futs:
+                        res = fut.result()
+                        if res is None:
+                            continue
+                        wav, txt, dur = res
+                        norm = normalize_eval_text(txt)
+                        if len(eval_sets["ben10_dialect_test"]) < ben10_eval_n:
+                            if len(norm) >= 3 and norm not in held_texts:
+                                _add_item(eval_sets["ben10_dialect_test"], wav, txt, "ben10_dialect_test", dur, is_eval=True)
+                        elif b10_added < max_ben10:
+                            if _safe_add_train(wav, txt, "ben10", dur):
+                                b10_added += 1
+                        if len(eval_sets["ben10_dialect_test"]) >= ben10_eval_n and b10_added >= max_ben10:
+                            break
+                finally:
+                    for fut in futs:
+                        fut.cancel()
+        print(f"[asr-v3] ben10_dialect_test={len(eval_sets['ben10_dialect_test'])}, Ben-10 train added={b10_added} (total={len(train_items)})", flush=True)
+    except Exception as e:
+        print(f"[asr-v3] Ben-10 skip warning: {e}", flush=True)
+
+    # 5. SUBAK.KO train shards
     for si, rel in enumerate([f for f in sub_files if "/train-" in f][:max_subak_shards], 1):
         lp = Path(hf_hub_download("SUST-CSE-Speech/SUBAK.KO", rel, repo_type="dataset", local_dir=str(raw_tmp)))
         tbl = pq.read_table(lp)
@@ -204,7 +381,7 @@ def build_datasets(cache_dir: Path, *, max_subak_shards: int = 16, max_ben10: in
         if si % 4 == 0 or si == max_subak_shards:
             print(f"[asr-v3] SUBAK.KO shard {si}/{max_subak_shards}: train={len(train_items)}", flush=True)
 
-    # 4. SPRINGLab/IndicTTS_Bengali
+    # 6. SPRINGLab/IndicTTS_Bengali
     ind_files = sorted(f for f in api.list_repo_files("SPRINGLab/IndicTTS_Bengali", repo_type="dataset") if f.startswith("data/") and f.endswith(".parquet"))
     ind_added = 0
     for rel in ind_files:
@@ -223,82 +400,52 @@ def build_datasets(cache_dir: Path, *, max_subak_shards: int = 16, max_ben10: in
         lp.unlink(missing_ok=True)
     print(f"[asr-v3] IndicTTS added={ind_added} (total={len(train_items)})", flush=True)
 
-    # 5. bengaliAI/Ben-10 regional BD dialects
-    try:
-        wav_map = {fn.split("/")[-1]: fn for fn in api.list_repo_files("bengaliAI/Ben-10", repo_type="dataset") if (fn.startswith("train/folder_1/") or fn.startswith("train/folder_2/")) and fn.endswith(".wav")}
-        pairs: list[tuple[str, str]] = []
-        for csv_rel in ("train/folder_1/train.csv", "train/folder_2/train.csv"):
-            try:
-                cp = Path(hf_hub_download("bengaliAI/Ben-10", csv_rel, repo_type="dataset", local_dir=str(raw_tmp)))
-                for row in csv.DictReader(io.StringIO(cp.read_text(encoding="utf-8-sig", errors="replace"))):
-                    fn = str(row.get("filename") or row.get("file") or row.get("path") or "").split("/")[-1]
-                    txt = re.sub(r"<[^>]+>", " ", str(row.get("sentence") or row.get("text") or row.get("transcript") or ""))
-                    txt = " ".join(txt.split()).strip()
-                    if fn in wav_map and len(txt) >= 3 and normalize_eval_text(txt) not in held_texts:
-                        pairs.append((wav_map[fn], txt))
-                cp.unlink(missing_ok=True)
-            except Exception:
-                continue
-        random.Random(20261217).shuffle(pairs)
-        pairs = pairs[: int(max_ben10 * 1.2)]
-
-        def _fetch(pair: tuple[str, str]):
-            try:
-                wp = Path(hf_hub_download("bengaliAI/Ben-10", pair[0], repo_type="dataset", local_dir=str(raw_tmp)))
-                raw = wp.read_bytes()
-                wp.unlink(missing_ok=True)
-                wav, dur = _decode_wav_bytes(raw)
-                return (wav, pair[1], dur) if wav is not None else None
-            except Exception:
-                return None
-
-        b10_added = 0
-        with ThreadPoolExecutor(max_workers=10) as pool:
-            for fut in as_completed([pool.submit(_fetch, pr) for pr in pairs]):
-                res = fut.result()
-                if res is not None and b10_added < max_ben10:
-                    if _safe_add_train(res[0], res[1], "ben10", res[2]):
-                        b10_added += 1
-        print(f"[asr-v3] Ben-10 added={b10_added} (total={len(train_items)})", flush=True)
-    except Exception as e:
-        print(f"[asr-v3] Ben-10 skip warning: {e}", flush=True)
-
-    # 6. fsicoli/common_voice_17_0 bn validated
+    # 7. fsicoli/common_voice_17_0 bn train + dev
     try:
         cv_added = 0
-        tsv_p = Path(hf_hub_download("fsicoli/common_voice_17_0", "transcript/bn/validated.tsv", repo_type="dataset", local_dir=str(raw_tmp)))
-        cv_map: dict[str, str] = {}
-        for row in csv.DictReader(io.StringIO(tsv_p.read_text(encoding="utf-8", errors="replace")), delimiter="\t"):
-            p_bn = str(row.get("path") or "").split("/")[-1]
-            sent = str(row.get("sentence") or "").strip()
-            if p_bn and sent and normalize_eval_text(sent) not in held_texts:
-                cv_map[p_bn] = sent
-        tsv_p.unlink(missing_ok=True)
-        cv_tars = sorted(f for f in api.list_repo_files("fsicoli/common_voice_17_0", repo_type="dataset") if f.startswith("audio/bn/validated/") and f.endswith(".tar"))
-        for tar_rel in cv_tars:
+        if not cv_repo_files:
+            cv_repo_files = sorted(api.list_repo_files("fsicoli/common_voice_17_0", repo_type="dataset"))
+        for split in ("train", "dev"):
             if cv_added >= max_cv:
                 break
-            tp = Path(hf_hub_download("fsicoli/common_voice_17_0", tar_rel, repo_type="dataset", local_dir=str(raw_tmp)))
-            with tarfile.open(tp, "r:*") as tf:
-                for mem in tf:
-                    if cv_added >= max_cv:
-                        break
-                    if not mem.isfile():
-                        continue
-                    bn = mem.name.split("/")[-1]
-                    if bn in cv_map:
-                        fobj = tf.extractfile(mem)
-                        if fobj is not None:
-                            wav, dur = _decode_wav_bytes(fobj.read())
-                            if wav is not None and _safe_add_train(wav, cv_map[bn], "common_voice", dur):
-                                cv_added += 1
-            tp.unlink(missing_ok=True)
-        print(f"[asr-v3] CommonVoice bn added={cv_added} (total={len(train_items)})", flush=True)
+            tsv_p = Path(hf_hub_download("fsicoli/common_voice_17_0", f"transcript/bn/{split}.tsv", repo_type="dataset", local_dir=str(raw_tmp)))
+            cv_map: dict[str, str] = {}
+            try:
+                for row in csv.DictReader(io.StringIO(tsv_p.read_text(encoding="utf-8", errors="replace")), delimiter="\t"):
+                    p_bn = str(row.get("path") or "").split("/")[-1]
+                    sent = str(row.get("sentence") or "").strip()
+                    norm = normalize_eval_text(sent)
+                    if p_bn and len(norm) >= 3 and norm not in held_texts:
+                        cv_map[p_bn] = sent
+            finally:
+                tsv_p.unlink(missing_ok=True)
+            cv_tars = [f for f in cv_repo_files if f.startswith(f"audio/bn/{split}/") and f.endswith(".tar")]
+            for tar_rel in cv_tars:
+                if cv_added >= max_cv:
+                    break
+                tp = Path(hf_hub_download("fsicoli/common_voice_17_0", tar_rel, repo_type="dataset", local_dir=str(raw_tmp)))
+                try:
+                    with tarfile.open(tp, "r:*") as tf:
+                        for mem in tf:
+                            if cv_added >= max_cv:
+                                break
+                            if not mem.isfile():
+                                continue
+                            bn = mem.name.split("/")[-1]
+                            if bn in cv_map:
+                                fobj = tf.extractfile(mem)
+                                if fobj is not None:
+                                    wav, dur = _decode_wav_bytes(fobj.read())
+                                    if wav is not None and _safe_add_train(wav, cv_map[bn], "common_voice", dur):
+                                        cv_added += 1
+                finally:
+                    tp.unlink(missing_ok=True)
+        print(f"[asr-v3] CommonVoice bn train+dev added={cv_added} (total={len(train_items)})", flush=True)
     except Exception as e:
-        print(f"[asr-v3] CommonVoice skip warning: {e}", flush=True)
+        print(f"[asr-v3] CommonVoice train skip warning: {e}", flush=True)
 
     manifest = {"train": train_items, "eval": eval_sets}
-    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, allow_nan=False), encoding="utf-8")
     return manifest
 
 
@@ -324,6 +471,9 @@ def evaluate_model(model, processor, eval_sets: dict[str, list[dict[str, Any]]],
                 h = normalize_eval_text(hyp) or "<empty>"
                 refs.append(r)
                 hyps.append(h)
+        if not refs:
+            results[name] = {"wer_pct": 100.0, "cer_pct": 100.0, "n": 0}
+            continue
         wer = float(jiwer.wer(refs, hyps)) * 100.0
         cer = float(jiwer.cer(refs, hyps)) * 100.0
         results[name] = {"wer_pct": round(wer, 2), "cer_pct": round(cer, 2), "n": len(refs)}
@@ -336,13 +486,23 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--hf-repo", default="muhib-karim/shobdo-v3-asr")
     p.add_argument("--base-model", default="openai/whisper-large-v3-turbo")
-    p.add_argument("--max-steps", type=int, default=2000)
-    p.add_argument("--max-minutes", type=float, default=300.0)
-    p.add_argument("--eval-every", type=int, default=250)
+    p.add_argument("--max-steps", type=int, default=600)
+    p.add_argument("--max-minutes", type=float, default=75.0)
+    p.add_argument("--eval-every", type=int, default=150)
+    p.add_argument("--max-subak-shards", type=int, default=8)
+    p.add_argument("--max-indictts", type=int, default=2000)
+    p.add_argument("--max-ben10", type=int, default=1500)
+    p.add_argument("--max-cv", type=int, default=1500)
+    p.add_argument("--eval-n", type=int, default=100)
+    p.add_argument("--fresh", action="store_true", help="Skip downloading/resuming from HF repo")
+    p.add_argument("--lora-r", type=int, default=0, help="LoRA rank (0 = auto 64/48/32 by VRAM)")
+    p.add_argument("--lr", type=float, default=0.0, help="Learning rate (0.0 = auto 1.5e-4 resume / 3e-4 fresh)")
+    p.add_argument("--skip-initial-eval", action="store_true", help="Skip initial eval when resumed_step > 0")
+    p.add_argument("--hf-subdir", default="", help="Optional subdirectory inside HF repo (e.g. challengers/asr_r64)")
+    p.add_argument("--no-hf-upload", action="store_true", help="Disable uploading checkpoints and metrics to HF")
     args = p.parse_args()
 
     _ensure_deps()
-    import numpy as np
     import torch
     from huggingface_hub import HfApi
     from peft import LoraConfig, PeftModel, get_peft_model
@@ -350,12 +510,12 @@ def main() -> int:
 
     t_start = time.monotonic()
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    use_bf16 = bool(device == "cuda" and torch.cuda.is_bf16_supported())
+    use_bf16 = bool(device == "cuda" and torch.cuda.get_device_capability(0)[0] >= 8)
     dtype = torch.bfloat16 if use_bf16 else (torch.float16 if device == "cuda" else torch.float32)
     vram_gb = (torch.cuda.get_device_properties(0).total_memory / 1e9) if device == "cuda" else 0.0
     bs = 16 if vram_gb >= 38 else (8 if vram_gb >= 22 else 4)
     grad_accum = max(1, 32 // bs)
-    lora_r = 64 if vram_gb >= 38 else (48 if vram_gb >= 22 else 32)
+    lora_r = args.lora_r if args.lora_r > 0 else (64 if vram_gb >= 38 else (48 if vram_gb >= 22 else 32))
     print(f"[asr-v3] device={device} vram={vram_gb:.1f}GB dtype={dtype} bs={bs} grad_accum={grad_accum} lora_r={lora_r}", flush=True)
 
     cache_dir = Path("/content/v3_asr_cache")
@@ -364,9 +524,18 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     ckpt_dir.mkdir(parents=True, exist_ok=True)
 
-    manifest = build_datasets(cache_dir)
+    manifest = build_datasets(
+        cache_dir,
+        max_subak_shards=args.max_subak_shards,
+        max_indictts=args.max_indictts,
+        max_ben10=args.max_ben10,
+        max_cv=args.max_cv,
+        eval_n=args.eval_n,
+    )
     train_items = list(manifest["train"])
     eval_sets = manifest["eval"]
+    if not train_items:
+        raise RuntimeError("No training utterances loaded!")
     print(f"[asr-v3] Dataset ready: train={len(train_items)}, eval={ {k: len(v) for k, v in eval_sets.items()} }", flush=True)
 
     processor = WhisperProcessor.from_pretrained(args.base_model, language="bn", task="transcribe")
@@ -375,25 +544,57 @@ def main() -> int:
     base.generation_config.task = "transcribe"
     base.generation_config.forced_decoder_ids = None
 
-    api = HfApi()
+    subdir = args.hf_subdir.strip("/")
+    prefix = f"{subdir}/" if subdir else ""
+
+    hf_tok = _hf_write_token()
+    api = HfApi(token=hf_tok)
     resumed_step = 0
-    try:
-        rfiles = set(api.list_repo_files(args.hf_repo))
-        if "adapter_config.json" in rfiles:
-            from huggingface_hub import snapshot_download
-            snap = snapshot_download(args.hf_repo, local_dir=str(ckpt_dir / "resume"))
-            model = PeftModel.from_pretrained(base, snap, is_trainable=True)
-            if (Path(snap) / "eval_metrics.json").is_file():
-                prev = json.loads((Path(snap) / "eval_metrics.json").read_text())
-                resumed_step = int(prev.get("step", 0))
-            print(f"[asr-v3] Resumed LoRA adapter from {args.hf_repo} at step={resumed_step}", flush=True)
-        else:
-            raise FileNotFoundError("no adapter")
-    except Exception:
+    resumed_from_hf = False
+    history: list[dict[str, Any]] = []
+    best_wer = 100.0
+    has_prev_best = False
+
+    if not args.fresh:
+        try:
+            rfiles = set(api.list_repo_files(args.hf_repo))
+            if f"{prefix}adapter_config.json" in rfiles:
+                from huggingface_hub import snapshot_download
+
+                resume_root = ckpt_dir / "resume"
+                shutil.rmtree(resume_root, ignore_errors=True)
+                allow_patterns = [f"{prefix}*"] if subdir else [f for f in rfiles if "/" not in f]
+                snap = snapshot_download(args.hf_repo, local_dir=str(resume_root), allow_patterns=allow_patterns, token=hf_tok)
+                snap_dir = Path(snap) / subdir if subdir else Path(snap)
+                model = PeftModel.from_pretrained(base, str(snap_dir), is_trainable=True)
+                resumed_from_hf = True
+                peft_cfg = getattr(model, "peft_config", None) or {}
+                if "default" in peft_cfg and getattr(peft_cfg["default"], "r", None):
+                    lora_r = int(peft_cfg["default"].r)
+                if (snap_dir / "eval_metrics.json").is_file():
+                    prev = json.loads((snap_dir / "eval_metrics.json").read_text(encoding="utf-8"))
+                    history = list(prev.get("history") or [])
+                    prev_best = prev.get("best_fleurs_wer_pct")
+                    if prev_best is not None:
+                        best_wer = float(prev_best)
+                        has_prev_best = True
+                    resumed_step = int(prev.get("step", 0))
+                print(
+                    f"[asr-v3] Resumed LoRA adapter from {args.hf_repo}/{subdir or ''} "
+                    f"at step={resumed_step} best_wer={best_wer} history_len={len(history)}",
+                    flush=True,
+                )
+        except Exception as e:
+            print(f"[asr-v3] Resume skipped/unavailable ({e}); starting fresh LoRA", flush=True)
+
+    if not resumed_from_hf:
         lcfg = LoraConfig(r=lora_r, lora_alpha=lora_r * 2, target_modules=["q_proj", "k_proj", "v_proj", "out_proj", "fc1", "fc2"], lora_dropout=0.05, bias="none")
         model = get_peft_model(base, lcfg)
 
     model.to(device)
+    for p_ in model.parameters():
+        if p_.requires_grad and p_.dtype != torch.float32:
+            p_.data = p_.data.float()
     model.enable_input_require_grads()
     # Whisper encoder starts at frozen conv1/conv2; force requires_grad into transformer blocks for gradient checkpointing
     try:
@@ -404,30 +605,61 @@ def main() -> int:
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     model.config.use_cache = False
 
-    def _upload_state(step: int, metrics_history: list[dict[str, Any]], best_fleurs: float) -> None:
+    def _upload_state(step: int, metrics_history: list[dict[str, Any]], best_fleurs: float, *, upload_weights: bool = True) -> None:
         payload = {
             "track": "asr",
             "base_model": args.base_model,
+            "lora_r": lora_r,
+            "hf_subdir": subdir,
             "step": step,
             "best_fleurs_wer_pct": best_fleurs,
             "latest": metrics_history[-1] if metrics_history else {},
             "history": metrics_history,
         }
-        (out_dir / "eval_metrics.json").write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        metrics_json = json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False)
+        metrics_fp = out_dir / "eval_metrics.json"
+        metrics_fp.write_text(metrics_json, encoding="utf-8")
+        if not upload_weights:
+            if args.no_hf_upload:
+                print(f"[asr-v3] Saved metrics locally (--no-hf-upload) at step={step}", flush=True)
+                return
+            metrics_repo_path = f"{subdir}/eval_metrics.json" if subdir else "eval_metrics.json"
+            api.upload_file(
+                path_or_fileobj=str(metrics_fp),
+                path_in_repo=metrics_repo_path,
+                repo_id=args.hf_repo,
+                commit_message=f"shobdo-v3-asr step {step} metrics",
+            )
+            print(f"[asr-v3] Pushed metrics to {args.hf_repo}/{metrics_repo_path} at step={step}", flush=True)
+            return
         save_dir = ckpt_dir / "latest"
         save_dir.mkdir(parents=True, exist_ok=True)
         model.save_pretrained(save_dir)
         processor.save_pretrained(save_dir)
-        (save_dir / "eval_metrics.json").write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
-        api.upload_folder(folder_path=str(save_dir), repo_id=args.hf_repo, commit_message=f"shobdo-v3-asr step {step}")
-        print(f"[asr-v3] Pushed checkpoint + metrics to {args.hf_repo} at step={step}", flush=True)
+        (save_dir / "eval_metrics.json").write_text(metrics_json, encoding="utf-8")
+        if args.no_hf_upload:
+            print(f"[asr-v3] Saved checkpoint + metrics locally (--no-hf-upload) at step={step}", flush=True)
+            return
+        upload_kw: dict[str, Any] = {
+            "folder_path": str(save_dir),
+            "repo_id": args.hf_repo,
+            "commit_message": f"shobdo-v3-asr step {step}",
+        }
+        if subdir:
+            upload_kw["path_in_repo"] = subdir
+        api.upload_folder(**upload_kw)
+        print(f"[asr-v3] Pushed checkpoint + metrics to {args.hf_repo} ({subdir or 'root'}) at step={step}", flush=True)
 
-    history: list[dict[str, Any]] = []
-    step0 = evaluate_model(model, processor, eval_sets, device=device, dtype=dtype, batch_size=max(4, bs))
-    print(f"[asr-v3] STEP 0 BASELINE: {json.dumps(step0)}", flush=True)
-    history.append({"step": resumed_step, "elapsed_s": round(time.monotonic() - t_start, 1), "metrics": step0})
-    best_wer = step0["fleurs_bn_test"]["wer_pct"]
-    _upload_state(resumed_step, history, best_wer)
+    if not (args.skip_initial_eval and resumed_step > 0) or not history:
+        step0 = evaluate_model(model, processor, eval_sets, device=device, dtype=dtype, batch_size=max(4, bs))
+        print(f"[asr-v3] STEP {resumed_step} BASELINE: {json.dumps(step0, allow_nan=False)}", flush=True)
+        history.append({"step": resumed_step, "elapsed_s": round(time.monotonic() - t_start, 1), "metrics": step0})
+        cur0_wer = step0["fleurs_bn_test"]["wer_pct"]
+        best_wer = min(best_wer, cur0_wer) if has_prev_best else cur0_wer
+        if resumed_step == 0:
+            _upload_state(resumed_step, history, best_wer, upload_weights=False)
+    else:
+        print(f"[asr-v3] Skipping initial eval (resumed_step={resumed_step}, history_len={len(history)}, best_wer={best_wer})", flush=True)
 
     # Whisper prompt prefix tokens: <|startoftranscript|><|bn|><|transcribe|><|notimestamps|>
     prompt_ids = processor.get_decoder_prompt_ids(language="bn", task="transcribe")
@@ -436,38 +668,41 @@ def main() -> int:
     eos_id = int(processor.tokenizer.eos_token_id)
     pad_id = int(processor.tokenizer.pad_token_id if processor.tokenizer.pad_token_id is not None else eos_id)
 
+    train_tok_ids = [processor.tokenizer(it["text"], add_special_tokens=False).input_ids[:200] for it in train_items]
+
+    lr = args.lr if args.lr > 0.0 else (1.5e-4 if resumed_step > 0 else 3e-4)
+    remaining_steps = max(1, args.max_steps - resumed_step)
+    warmup_steps = min(60, max(10, remaining_steps // 10))
     trainable = [p_ for p_ in model.parameters() if p_.requires_grad]
-    optimizer = torch.optim.AdamW(trainable, lr=3e-4, weight_decay=0.01)
-    sched = get_cosine_schedule_with_warmup(optimizer, num_warmup_steps=min(120, args.max_steps // 10), num_training_steps=args.max_steps)
+    optimizer = torch.optim.AdamW(trainable, lr=lr, weight_decay=0.01)
+    sched = get_cosine_schedule_with_warmup(optimizer, num_warmup_steps=warmup_steps, num_training_steps=remaining_steps)
     scaler = torch.amp.GradScaler("cuda", enabled=(device == "cuda" and dtype == torch.float16))
+    print(f"[asr-v3] Training schedule: lr={lr:.2e} remaining_steps={remaining_steps} warmup_steps={warmup_steps}", flush=True)
 
-    rng = random.Random(20261217 + resumed_step)
-    model.train()
-    step = resumed_step
-    running_loss = 0.0
-    optimizer.zero_grad(set_to_none=True)
-
-    while step < args.max_steps and ((time.monotonic() - t_start) / 60.0) < args.max_minutes:
-        step += 1
-        for micro in range(grad_accum):
-            batch_items = [train_items[rng.randrange(len(train_items))] for _ in range(bs)]
+    def _prepare_step_batches(step_seed: int) -> list[tuple[Any, Any, Any]]:
+        step_rng = random.Random(step_seed)
+        micro_batches: list[tuple[Any, Any, Any]] = []
+        for _ in range(grad_accum):
+            idxs = [step_rng.randrange(len(train_items)) for _ in range(bs)]
             wavs = []
             tok_seqs = []
-            for it in batch_items:
+            for idx in idxs:
+                it = train_items[idx]
                 w = _load_pcm16(Path(it["path"]))
-                if rng.random() < 0.45:
-                    w = _apply_telephony_noise(w, rng, snr_db=rng.uniform(3.0, 18.0))
+                if step_rng.random() < 0.45:
+                    w = _apply_telephony_noise(w, step_rng, snr_db=step_rng.uniform(3.0, 18.0))
                 wavs.append(w)
-                ids = processor.tokenizer(it["text"], add_special_tokens=False).input_ids[:200]
-                seq = prefix_tokens + ids + [eos_id]
+                seq = prefix_tokens + train_tok_ids[idx] + [eos_id]
                 tok_seqs.append(seq)
-            feats = processor.feature_extractor(wavs, sampling_rate=16000, return_tensors="pt").input_features.to(device=device, dtype=dtype)
+            feats = processor.feature_extractor(wavs, sampling_rate=16000, return_tensors="pt").input_features
             # SpecAugment-style light freq/time masking on mels during training
-            if rng.random() < 0.40:
-                f0 = rng.randint(0, 108)
-                feats[:, f0 : f0 + rng.randint(4, 16), :] = 0
-                t0 = rng.randint(0, 2600)
-                feats[:, :, t0 : t0 + rng.randint(20, 80)] = 0
+            if step_rng.random() < 0.40:
+                n_mels = int(feats.shape[1])
+                n_frames = int(feats.shape[2])
+                f0 = step_rng.randint(0, max(0, n_mels - 20))
+                feats[:, f0 : min(n_mels, f0 + step_rng.randint(4, 16)), :] = 0
+                t0 = step_rng.randint(0, max(0, n_frames - 400))
+                feats[:, :, t0 : min(n_frames, t0 + step_rng.randint(20, 80))] = 0
             max_l = max(len(s) for s in tok_seqs)
             dec_in = torch.full((bs, max_l - 1), pad_id, dtype=torch.long)
             labels = torch.full((bs, max_l - 1), -100, dtype=torch.long)
@@ -475,46 +710,94 @@ def main() -> int:
             for bi, s in enumerate(tok_seqs):
                 dec_in[bi, : len(s) - 1] = torch.tensor(s[:-1], dtype=torch.long)
                 labels[bi, plen : len(s) - 1] = torch.tensor(s[plen + 1 :], dtype=torch.long)
-            dec_in = dec_in.to(device)
-            labels = labels.to(device)
+            micro_batches.append((feats, dec_in, labels))
+        return micro_batches
 
-            with torch.amp.autocast("cuda", dtype=dtype, enabled=(device == "cuda")):
-                out = model(input_features=feats, decoder_input_ids=dec_in, labels=labels)
-                loss = out.loss / grad_accum
-            if scaler.is_enabled():
-                scaler.scale(loss).backward()
-            else:
-                loss.backward()
-            running_loss += float(loss.item())
+    model.train()
+    step = resumed_step
+    running_loss = 0.0
+    loss_steps = 0
+    weights_uploaded = resumed_from_hf
+    optimizer.zero_grad(set_to_none=True)
 
-        if scaler.is_enabled():
-            scaler.unscale_(optimizer)
-            torch.nn.utils.clip_grad_norm_(trainable, 1.0)
-            scaler.step(optimizer)
-            scaler.update()
-        else:
-            torch.nn.utils.clip_grad_norm_(trainable, 1.0)
-            optimizer.step()
-        sched.step()
-        optimizer.zero_grad(set_to_none=True)
+    prefetch_ahead = 2
+    with ThreadPoolExecutor(max_workers=2) as prefetch_pool:
+        prefetch_q: deque[Any] = deque()
+        next_prefetch_step = step
+        if ((time.monotonic() - t_start) / 60.0) < args.max_minutes:
+            while len(prefetch_q) < prefetch_ahead and next_prefetch_step < args.max_steps:
+                next_prefetch_step += 1
+                prefetch_q.append(prefetch_pool.submit(_prepare_step_batches, 20261217 + next_prefetch_step))
 
-        if step % 25 == 0:
-            avg_l = running_loss / 25.0
-            running_loss = 0.0
-            print(f"[asr-v3] step={step}/{args.max_steps} loss={avg_l:.4f} lr={sched.get_last_lr()[0]:.2e} elapsed={time.monotonic()-t_start:.0f}s", flush=True)
+        try:
+            while step < args.max_steps and ((time.monotonic() - t_start) / 60.0) < args.max_minutes:
+                step += 1
+                cur_fut = prefetch_q.popleft()
+                if len(prefetch_q) < prefetch_ahead and next_prefetch_step < args.max_steps:
+                    next_prefetch_step += 1
+                    prefetch_q.append(prefetch_pool.submit(_prepare_step_batches, 20261217 + next_prefetch_step))
 
-        if step % args.eval_every == 0 or step >= args.max_steps or ((time.monotonic() - t_start) / 60.0) >= args.max_minutes:
-            ev = evaluate_model(model, processor, eval_sets, device=device, dtype=dtype, batch_size=max(4, bs))
-            print(f"[asr-v3] EVAL step={step}: {json.dumps(ev)}", flush=True)
-            history.append({"step": step, "elapsed_s": round(time.monotonic() - t_start, 1), "metrics": ev})
-            cur_wer = ev["fleurs_bn_test"]["wer_pct"]
-            if cur_wer <= best_wer:
-                best_wer = cur_wer
-                best_dir = ckpt_dir / "best"
-                best_dir.mkdir(parents=True, exist_ok=True)
-                model.save_pretrained(best_dir)
-                processor.save_pretrained(best_dir)
-            _upload_state(step, history, best_wer)
+                step_micros = cur_fut.result()
+                micro_ok = 0
+                for micro, (feats_cpu, dec_in_cpu, labels_cpu) in enumerate(step_micros):
+                    feats = feats_cpu.to(device=device, dtype=dtype)
+                    dec_in = dec_in_cpu.to(device=device)
+                    labels = labels_cpu.to(device=device)
+
+                    with torch.amp.autocast("cuda", dtype=dtype, enabled=(device == "cuda")):
+                        out = model(input_features=feats, decoder_input_ids=dec_in, labels=labels)
+                        loss = out.loss / grad_accum
+                    if not torch.isfinite(loss):
+                        print(f"[asr-v3] Non-finite loss at step={step} micro={micro}; skipping microbatch", flush=True)
+                        continue
+                    micro_ok += 1
+                    if scaler.is_enabled():
+                        scaler.scale(loss).backward()
+                    else:
+                        loss.backward()
+                    running_loss += float(loss.item())
+
+                if micro_ok == 0:
+                    optimizer.zero_grad(set_to_none=True)
+                    continue
+
+                loss_steps += 1
+                if scaler.is_enabled():
+                    scaler.unscale_(optimizer)
+                    torch.nn.utils.clip_grad_norm_(trainable, 1.0)
+                    scaler.step(optimizer)
+                    scaler.update()
+                else:
+                    torch.nn.utils.clip_grad_norm_(trainable, 1.0)
+                    optimizer.step()
+                sched.step()
+                optimizer.zero_grad(set_to_none=True)
+
+                if step % 25 == 0:
+                    avg_l = running_loss / float(max(1, loss_steps))
+                    running_loss = 0.0
+                    loss_steps = 0
+                    print(f"[asr-v3] step={step}/{args.max_steps} loss={avg_l:.4f} lr={sched.get_last_lr()[0]:.2e} elapsed={time.monotonic()-t_start:.0f}s", flush=True)
+
+                if step % args.eval_every == 0 or step >= args.max_steps or ((time.monotonic() - t_start) / 60.0) >= args.max_minutes:
+                    ev = evaluate_model(model, processor, eval_sets, device=device, dtype=dtype, batch_size=max(4, bs))
+                    print(f"[asr-v3] EVAL step={step}: {json.dumps(ev, allow_nan=False)}", flush=True)
+                    history.append({"step": step, "elapsed_s": round(time.monotonic() - t_start, 1), "metrics": ev})
+                    cur_wer = ev["fleurs_bn_test"]["wer_pct"]
+                    improved = cur_wer <= best_wer
+                    if improved:
+                        best_wer = cur_wer
+                        best_dir = ckpt_dir / "best"
+                        best_dir.mkdir(parents=True, exist_ok=True)
+                        model.save_pretrained(best_dir)
+                        processor.save_pretrained(best_dir)
+                    should_upload_weights = improved or (not weights_uploaded)
+                    _upload_state(step, history, best_wer, upload_weights=should_upload_weights)
+                    if should_upload_weights and not args.no_hf_upload:
+                        weights_uploaded = True
+        finally:
+            while prefetch_q:
+                prefetch_q.popleft().cancel()
 
     print("[asr-v3] DONE", flush=True)
     return 0

@@ -43,8 +43,9 @@ _KNOWN_ENDPOINTS = frozenset({
     "/v1/embeddings", "/v1/rag/index", "/v1/rag/query", "/v1/guard/scan", "/v1/guard/redact",
     "/v1/bridge/embed", "/v1/bridge/search", "/v1/pipeline/speech-to-speech", "/v1/pipeline/ocr-to-speech",
     "/v1/vibe/analyze", "/v1/rerank", "/v1/pipelines/call-audit",
+    "/v3/status", "/v3/pharma/ground", "/v3/prescription/explain",
 })
-_BILLING_EXEMPT_GET_PATHS = frozenset({"/health", "/v1/health", "/v1/metrics", "/v1/openapi.json", "/docs", "/v1/billing/pricing"})
+_BILLING_EXEMPT_GET_PATHS = frozenset({"/health", "/v1/health", "/v1/metrics", "/v1/openapi.json", "/docs", "/v1/billing/pricing", "/v3/status"})
 _PATH_TO_BILLING_METRIC: dict[str, str] = {
     "/v1/audio/speech": "tts_1k_chars", "/v1/audio/speech/stream": "tts_1k_chars",
     "/v1/audio/transcriptions": "asr_audio_sec", "/v1/audio/enhance": "asr_audio_sec",
@@ -499,6 +500,7 @@ def _make_handler(
     _get_bridge = lambda: _lazy("bridge", lambda: __import__("shobdo.bridge", fromlist=["BridgeONNX"]).BridgeONNX(models_dir=res_dir), "bridge")
     _get_vibe = lambda: _lazy("vibe", lambda: __import__("shobdo_vibe", fromlist=["VibeONNX"]).VibeONNX(res_dir), "vibe")
     _get_rank = lambda: _lazy("rank", lambda: __import__("shobdo_rank", fromlist=["RankONNX"]).RankONNX(res_dir), "rank")
+    _get_v3 = lambda: _lazy("v3", lambda: __import__("shobdo_v3", fromlist=["ShobdoV3Engine"]).ShobdoV3Engine())
 
     def _decode_pcm(audio_bytes: bytes, *, fallback_sr: int = 16000) -> tuple[list[float], int]:
         from shobdo.ear import _decode_audio_input
@@ -655,6 +657,7 @@ def _make_handler(
             if path == "/v1/billing/pricing":
                 from shobdo.billing import BDT_PER_USD, PLAN_TIERS
                 return self._send_json(200, {"object": "pricing_catalog", "bdt_per_usd": BDT_PER_USD, "tiers": PLAN_TIERS})
+            if path == "/v3/status": return self._send_json(200, _get_v3().status())
             if path == "/v1/billing/usage":
                 qs = parse_qs(query, keep_blank_values=False)
                 tid = (qs.get("tenant_id", [""])[0] or getattr(self, "_auth_tenant_id", "") or "").strip()
@@ -1039,6 +1042,19 @@ def _make_handler(
                 "ear_loaded": backend.ear is not None, "latency_ms": round((time.perf_counter() - t0) * 1000.0, 4),
             })
 
+        def _handle_v3_pharma_ground(self, body: bytes) -> None:
+            req = _parse_json_object(body)
+            raw_name = req.get("name") if "name" in req else (req.get("brand") if "brand" in req else req.get("query"))
+            if not isinstance(raw_name, str) or not raw_name.strip():
+                return self._send_json(400, {"error": "Missing non-empty 'name' or 'brand' string"})
+            self._send_json(200, _get_v3().ground_medicine(raw_name))
+
+        def _handle_v3_prescription_explain(self, body: bytes) -> None:
+            req = _parse_json_object(body)
+            if "medicines" not in req or not isinstance(req["medicines"], list):
+                return self._send_json(400, {"error": "Expected 'medicines' array in prescription JSON"})
+            self._send_json(200, _get_v3().explain_prescription(req))
+
         def _handle_post(self, path: str) -> None:
             if (body := self._read_bounded_body()) is None: return
             try:
@@ -1064,6 +1080,8 @@ def _make_handler(
                 if path == "/v1/vibe/analyze": return self._handle_vibe_analyze(body)
                 if path == "/v1/rerank": return self._handle_rerank(body)
                 if path == "/v1/pipelines/call-audit": return self._handle_pipeline_call_audit(body)
+                if path == "/v3/pharma/ground": return self._handle_v3_pharma_ground(body)
+                if path == "/v3/prescription/explain": return self._handle_v3_prescription_explain(body)
                 self._send_json(404, {"error": f"Unknown route: {path}"})
             except (FileNotFoundError, ImportError) as exc: self._send_json(503, {"error": f"Required model or runtime unavailable: {exc}"})
             except (ValueError, KeyError, TypeError, UnicodeDecodeError, json.JSONDecodeError, binascii.Error) as exc: self._send_json(400, {"error": str(exc)})

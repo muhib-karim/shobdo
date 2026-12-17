@@ -101,6 +101,7 @@ include = [
   "shobdo_bridge*",
   "shobdo_vibe*",
   "shobdo_rank*",
+  "shobdo_v3*",
   "bench*",
 ]
 

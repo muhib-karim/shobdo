@@ -1,0 +1,1297 @@
+"""Unit & integration tests for Shobdo v3 runtime, pharma grounding, doc synth, CLI, server, and launcher."""
+
+from __future__ import annotations
+
+import ast
+import contextlib
+import importlib
+import importlib.util
+import io
+import json
+from pathlib import Path
+import random
+import re
+import subprocess
+import sys
+import tempfile
+import types
+import unicodedata
+import unittest
+from unittest import mock
+import wave
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tests._helpers import (
+    assert_all_numbers_finite,
+    http_request,
+    load_script_module,
+    make_png_bytes,
+    run_node_check,
+    run_node_json,
+    server_ctx,
+    strict_json_loads,
+    write_png,
+    write_wav,
+)
+
+
+@contextlib.contextmanager
+def _doc_synth_context():
+    """Import shobdo_v3.doc_synth using a minimal stdlib PIL stub when Pillow is absent."""
+    if importlib.util.find_spec("PIL") is not None:
+        yield importlib.import_module("shobdo_v3.doc_synth")
+        return
+
+    class _FakeFont:
+        def __init__(self, path: str = "", size: int = 16) -> None:
+            self.path = path
+            self.size = size
+
+    class _FakeDraw:
+        def text(self, *args, **kwargs) -> None:
+            return None
+
+        def line(self, *args, **kwargs) -> None:
+            return None
+
+        def ellipse(self, *args, **kwargs) -> None:
+            return None
+
+        def rectangle(self, *args, **kwargs) -> None:
+            return None
+
+        def textbbox(self, xy, text, font=None):
+            return (0, 0, max(10, len(str(text)) * 10), 22)
+
+    class _FakeImage:
+        def __init__(self, mode: str = "RGB", size: tuple[int, int] = (64, 64)) -> None:
+            self.mode = mode
+            self.size = size
+
+        def convert(self, mode: str) -> "_FakeImage":
+            return _FakeImage(mode, self.size)
+
+        def rotate(self, angle: float, **kwargs) -> "_FakeImage":
+            return _FakeImage(self.mode, self.size)
+
+        def filter(self, flt) -> "_FakeImage":
+            return _FakeImage(self.mode, self.size)
+
+        def paste(self, im, box=None, mask=None) -> None:
+            return None
+
+        def save(self, fp, format: str = "PNG", **kwargs) -> None:
+            data = make_png_bytes(4, 4)
+            if hasattr(fp, "write"):
+                fp.write(data)
+            else:
+                Path(fp).write_bytes(data)
+
+    pil_pkg = types.ModuleType("PIL")
+    img_mod = types.ModuleType("PIL.Image")
+    img_mod.Image = _FakeImage
+    img_mod.Resampling = types.SimpleNamespace(BICUBIC=3)
+    img_mod.new = lambda mode, size, color=None: _FakeImage(mode, size)
+    img_mod.open = lambda fp: _FakeImage("RGB", (64, 64))
+
+    draw_mod = types.ModuleType("PIL.ImageDraw")
+    draw_mod.ImageDraw = _FakeDraw
+    draw_mod.Draw = lambda im: _FakeDraw()
+
+    filter_mod = types.ModuleType("PIL.ImageFilter")
+    filter_mod.GaussianBlur = lambda radius=1.0: ("blur", radius)
+
+    font_mod = types.ModuleType("PIL.ImageFont")
+    font_mod.FreeTypeFont = _FakeFont
+    font_mod.Layout = types.SimpleNamespace(RAQM=1, BASIC=0)
+    font_mod.truetype = lambda path, size=16, layout_engine=0: _FakeFont(str(path), int(size))
+
+    feat_mod = types.ModuleType("PIL.features")
+    feat_mod.check = lambda name: False
+
+    pil_pkg.Image = img_mod
+    pil_pkg.ImageDraw = draw_mod
+    pil_pkg.ImageFilter = filter_mod
+    pil_pkg.ImageFont = font_mod
+    pil_pkg.features = feat_mod
+
+    patches = {
+        "PIL": pil_pkg,
+        "PIL.Image": img_mod,
+        "PIL.ImageDraw": draw_mod,
+        "PIL.ImageFilter": filter_mod,
+        "PIL.ImageFont": font_mod,
+        "PIL.features": feat_mod,
+    }
+    had_doc_synth = "shobdo_v3.doc_synth" in sys.modules
+    with mock.patch.dict(sys.modules, patches):
+        mod = importlib.import_module("shobdo_v3.doc_synth")
+        try:
+            yield mod
+        finally:
+            if not had_doc_synth:
+                sys.modules.pop("shobdo_v3.doc_synth", None)
+
+
+class TestShobdoV3HygieneAndImports(unittest.TestCase):
+    def test_zero_top_level_heavy_imports_in_shobdo_v3_and_server_cli(self) -> None:
+        probe = (
+            "import sys, shobdo_v3, shobdo_v3.runtime, shobdo_v3.pharma_bd, shobdo.cli, shobdo.server\n"
+            "eng = shobdo_v3.ShobdoV3Engine()\n"
+            "st = eng.status(dry_run=True)\n"
+            "assert st['dgda_catalog_count'] == 87\n"
+            "heavy = sorted({'torch', 'transformers', 'peft', 'qwen_tts', 'PIL', 'numpy', 'scipy', 'soundfile', 'onnxruntime'} & set(sys.modules))\n"
+            "assert not heavy, f'Unexpected heavy imports: {heavy}'\n"
+            "print('V3_CLEAN_IMPORTS')\n"
+        )
+        proc = subprocess.run([sys.executable, "-c", probe], cwd=str(REPO_ROOT), capture_output=True, text=True, check=False)
+        self.assertEqual((proc.returncode, proc.stdout.strip()), (0, "V3_CLEAN_IMPORTS"), proc.stderr)
+
+    def test_zero_em_dashes_across_v3_owned_files(self) -> None:
+        em_dash = chr(0x2014)
+        owned = (
+            "shobdo_v3/__init__.py",
+            "shobdo_v3/runtime.py",
+            "shobdo/cli.py",
+            "shobdo/server.py",
+            "shobdo/openapi_spec.py",
+            "docs/openapi.v1.json",
+            "pyproject.toml",
+            "tests/test_shobdo_v3.py",
+            "scripts/v3/train_asr_v3.py",
+            "scripts/v3/train_doc_v3.py",
+            "scripts/v3/train_tts_v3.py",
+            "scripts/v3/launch_v3_job.py",
+            "scripts/v3/publish_v3_cards.py",
+            "hf_space/app.py",
+            "hf_space/README.md",
+            "web/apps/v3-bangla-studio.html",
+            "web/src/apps/v3_bangla_studio.js",
+        )
+        for rel in owned:
+            txt = (REPO_ROOT / rel).read_text(encoding="utf-8")
+            self.assertFalse(em_dash in txt, f"Em-dash found in {rel}")
+
+
+class TestPharmaBdAndDocSynth(unittest.TestCase):
+    def test_dgda_catalog_grounding_and_spoken_bangla(self) -> None:
+        from shobdo_v3.pharma_bd import BD_MEDICINES, schedule_to_spoken_bangla, verify_and_ground_medicine
+
+        self.assertEqual(len(BD_MEDICINES), 87)
+        for item in BD_MEDICINES:
+            self.assertEqual(set(item.keys()), {"brand", "generic", "strength", "form"})
+            self.assertTrue(all(isinstance(v, str) and v for v in item.values()))
+
+        exact = verify_and_ground_medicine("Napa")
+        self.assertTrue(exact["matched"])
+        self.assertGreaterEqual(exact["confidence"], 0.99)
+        self.assertEqual(exact["entry"]["generic"], "Paracetamol")
+
+        fuzzy = verify_and_ground_medicine("Sergel 20 mg")
+        self.assertTrue(fuzzy["matched"])
+        self.assertEqual(fuzzy["entry"]["brand"], "Sergel")
+        self.assertEqual(fuzzy["entry"]["generic"], "Esomeprazole")
+
+        typo = verify_and_ground_medicine("Maxproo")
+        self.assertTrue(typo["matched"])
+        self.assertEqual(typo["entry"]["brand"], "Maxpro")
+
+        empty_res = verify_and_ground_medicine("   ")
+        self.assertEqual(empty_res, {"matched": False, "confidence": 0.0, "query": "", "entry": None})
+
+        unmatched = verify_and_ground_medicine("zxqnonexistentdrug999")
+        self.assertFalse(unmatched["matched"])
+
+        empty_spoken = schedule_to_spoken_bangla([])
+        self.assertIn("পাওয়া যায়নি", empty_spoken)
+
+        spoken = schedule_to_spoken_bangla([
+            {"brand": "Napa", "strength": "500mg", "dosage": "1+0+1", "timing": "খাওয়ার পর", "duration": "৫ দিন"},
+            {"brand": "Sergel", "strength": "20mg", "dosage": "১+০+০", "timing": "খাওয়ার আগে", "duration": "১৪ দিন"},
+        ])
+        self.assertIn("1 নম্বর ওষুধ Napa 500mg", spoken)
+        self.assertIn("সকালে ১টি ও রাতে ১টি", spoken)
+        self.assertIn("2 নম্বর ওষুধ Sergel 20mg", spoken)
+        self.assertIn("সকালে ১টি", spoken)
+        self.assertIn("ডাক্তারের পরামর্শ অনুযায়ী ওষুধ খাবেন", spoken)
+
+    def test_doc_synth_metadata_json_html_and_spoken_bangla(self) -> None:
+        with _doc_synth_context() as doc_synth:
+            self.assertEqual(doc_synth.to_bn_digits(2026), "২০২৬")
+            self.assertEqual(doc_synth.to_bn_digits("105"), "১০৫")
+
+            if getattr(sys.modules.get("PIL"), "__file__", None):
+                try:
+                    fonts = doc_synth.discover_bangla_fonts()
+                except RuntimeError:
+                    from PIL import ImageFont
+
+                    fonts = {"bn": ["fake-bn.ttf"], "latin": ["fake-lat.ttf"]}
+                    doc_synth._load_font = lambda _p, _s: ImageFont.load_default()  # type: ignore[assignment]
+            else:
+                fonts = {"bn": ["fake-bn.ttf"], "latin": ["fake-lat.ttf"]}
+            rng = random.Random(20261217)
+
+            rx = doc_synth.render_prescription_page(rng, fonts)
+            self.assertEqual(rx["task"], "prescription")
+            rx_obj = json.loads(rx["target"])
+            self.assertEqual(rx_obj["doc_type"], "prescription")
+            self.assertTrue(3 <= len(rx_obj["medicines"]) <= 6)
+            self.assertEqual(rx_obj["spoken_bangla"], unicodedata.normalize("NFC", rx["meta"]["spoken_bangla"]))
+            self.assertIn("ওষুধ", rx_obj["spoken_bangla"])
+
+            porcha = doc_synth.render_porcha_table_page(rng, fonts)
+            self.assertEqual(porcha["task"], "porcha_table")
+            self.assertIn("<table>", porcha["target"])
+            self.assertIn("</table>", porcha["target"])
+            self.assertIn("<th>দাগ নং</th>", porcha["target"])
+            self.assertTrue(3 <= len(porcha["meta"]["rows"]) <= 5)
+            for row in porcha["meta"]["rows"]:
+                for cell in row:
+                    self.assertIn(unicodedata.normalize("NFC", f"<td>{cell}</td>"), porcha["target"])
+
+            bdoc = doc_synth.render_bangla_doc_page(rng, fonts)
+            self.assertEqual(bdoc["task"], "bangla_doc")
+            self.assertIn(unicodedata.normalize("NFC", bdoc["meta"]["title"]), bdoc["target"])
+
+
+class TestShobdoV3EngineRuntime(unittest.TestCase):
+    def test_engine_status_ground_and_explain_prescription(self) -> None:
+        from shobdo_v3 import HF_REPOS, V3_VERSION, ShobdoV3Engine
+
+        eng = ShobdoV3Engine(asr_repo="custom/asr-v3")
+        st = eng.status(dry_run=True)
+        self.assertEqual(st["status"], "ok")
+        self.assertEqual(st["version"], V3_VERSION)
+        self.assertEqual(st["dgda_catalog_count"], 87)
+        self.assertEqual(st["hf_repos"]["asr"], "custom/asr-v3")
+        self.assertEqual(st["hf_repos"]["doc"], HF_REPOS["doc"])
+        self.assertEqual(st["hf_repos"]["tts"], HF_REPOS["tts"])
+        self.assertEqual(set(st["backends"].keys()), {"torch", "transformers", "peft", "qwen_tts", "PIL"})
+        self.assertEqual(st["loaded_models"], {"asr": False, "doc": False, "tts": False})
+
+        gr = eng.ground_medicine("Napa Extra")
+        self.assertTrue(gr["matched"])
+        self.assertEqual(gr["entry"]["brand"], "Napa Extra")
+        self.assertEqual(gr["catalog_count"], 87)
+        with self.assertRaises(ValueError):
+            eng.ground_medicine("   ")
+
+        rx_res = eng.explain_prescription({
+            "doc_type": "prescription",
+            "medicines": [
+                {"brand": "Nappa", "dosage": "1+0+1", "timing": "খাওয়ার পর", "duration": "৫ দিন"},
+                {"brand": "Monas", "dosage": "0+0+1", "timing": "রাতে ঘুমানোর আগে", "duration": "১ মাস"},
+            ],
+        })
+        self.assertEqual(rx_res["status"], "ok")
+        self.assertEqual(rx_res["medicine_count"], 2)
+        self.assertEqual(rx_res["matched_count"], 2)
+        self.assertEqual(rx_res["medicines"][0]["brand"], "Napa")
+        self.assertEqual(rx_res["medicines"][0]["strength"], "500mg")
+        self.assertIn("Montelukast", rx_res["medicines"][1]["generic"])
+        self.assertIn("সকালে ১টি ও রাতে ১টি", rx_res["spoken_bangla"])
+        self.assertIn("রাতে ১টি", rx_res["spoken_bangla"])
+
+        with self.assertRaises(ValueError):
+            eng.explain_prescription({"foo": "bar"})
+
+    def test_engine_dry_run_workflows_and_fail_closed_live_paths(self) -> None:
+        from shobdo_v3 import ShobdoV3Engine
+
+        eng = ShobdoV3Engine()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            wav_in = write_wav(tmp_dir / "sample.wav", sample_rate=16000, n_frames=1600, amplitude=800)
+            img_in = write_png(tmp_dir / "rx.png", width=8, height=8)
+            wav_out = tmp_dir / "cloned.wav"
+            rx_wav_out = tmp_dir / "rx_aloud.wav"
+
+            asr_res = eng.transcribe(wav_in, dry_run=True)
+            self.assertTrue(asr_res["dry_run"] and asr_res["file_exists"])
+            self.assertEqual(asr_res["sample_rate"], 16000)
+            self.assertAlmostEqual(asr_res["duration_s"], 0.1, places=3)
+            self.assertTrue(len(asr_res["text"]) > 0)
+
+            for mode in ("auto", "handwriting", "porcha", "prescription"):
+                doc_res = eng.read_document(img_in, mode=mode, dry_run=True)
+                self.assertEqual((doc_res["status"], doc_res["mode"], doc_res["dry_run"]), ("ok", mode, True))
+                if mode == "porcha":
+                    self.assertIn("<table>", doc_res["text"])
+                if mode == "prescription":
+                    self.assertTrue(doc_res["json_valid"])
+                    self.assertGreaterEqual(len(doc_res["medicines"]), 2)
+                    self.assertIn("Napa", doc_res["spoken_bangla"])
+
+            with self.assertRaises(ValueError):
+                eng.read_document(img_in, mode="invalid_mode", dry_run=True)
+
+            tts_res = eng.speak_clone("নমস্কার বাংলাদেশ", ref_audio=wav_in, out_wav=wav_out, dry_run=True)
+            self.assertTrue(tts_res["dry_run"] and wav_out.is_file())
+            self.assertEqual(tts_res["sample_rate"], 24000)
+            self.assertGreater(tts_res["wav_bytes"], 44)
+            with wave.open(str(wav_out), "rb") as wf:
+                self.assertEqual((wf.getnchannels(), wf.getsampwidth(), wf.getframerate()), (1, 2, 24000))
+                self.assertEqual(wf.getnframes(), tts_res["num_samples"])
+
+            aloud_res = eng.read_prescription_aloud(img_in, ref_audio=wav_in, out_wav=rx_wav_out, dry_run=True)
+            self.assertEqual(aloud_res["workflow"], "prescription_to_cloned_bangla_speech")
+            self.assertTrue(rx_wav_out.is_file())
+            self.assertEqual(aloud_res["sample_rate"], 24000)
+            self.assertIn("Napa", aloud_res["spoken_bangla"])
+            self.assertGreater(aloud_res["wav_bytes"], 44)
+
+            with self.assertRaises(FileNotFoundError):
+                eng.transcribe(tmp_dir / "missing.wav", dry_run=False)
+            with self.assertRaises(FileNotFoundError):
+                eng.read_document(tmp_dir / "missing.png", mode="prescription", dry_run=False)
+            with self.assertRaises(ValueError):
+                eng.speak_clone("টেক্সট", ref_audio=None, dry_run=False)
+            with self.assertRaises(FileNotFoundError):
+                eng.speak_clone("টেক্সট", ref_audio=tmp_dir / "missing_ref.wav", dry_run=False)
+
+
+class TestShobdoV3CliAndServer(unittest.TestCase):
+    def test_v3_cli_help_and_all_seven_subcommands(self) -> None:
+        from shobdo.cli import main
+
+        for args in (
+            ["v3", "--help"],
+            ["v3", "status", "--help"],
+            ["v3", "ground-med", "--help"],
+            ["v3", "explain-rx", "--help"],
+            ["v3", "transcribe", "--help"],
+            ["v3", "read-doc", "--help"],
+            ["v3", "read-prescription", "--help"],
+            ["v3", "speak-clone", "--help"],
+        ):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), self.assertRaises(SystemExit) as ctx:
+                main(args)
+            self.assertEqual(ctx.exception.code, 0, f"Help failed for {args}")
+
+        def _run_cli(*cli_args: str) -> str:
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                main(list(cli_args))
+            return buf.getvalue()
+
+        st_json = strict_json_loads(_run_cli("v3", "status", "--json"))
+        self.assertEqual(st_json["dgda_catalog_count"], 87)
+        self.assertIn("DGDA", _run_cli("v3", "status").upper())
+
+        gm_json = strict_json_loads(_run_cli("v3", "ground-med", "Napa", "--json"))
+        self.assertTrue(gm_json["matched"])
+        self.assertIn("Paracetamol", _run_cli("v3", "ground-med", "Napa"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            rx_path = tmp_dir / "rx.json"
+            rx_payload = {"doc_type": "prescription", "medicines": [{"brand": "Napa", "dosage": "1+0+1", "timing": "খাওয়ার পর", "duration": "৫ দিন"}]}
+            rx_path.write_text(json.dumps(rx_payload, ensure_ascii=False), encoding="utf-8")
+
+            rx_inline = strict_json_loads(_run_cli("v3", "explain-rx", json.dumps(rx_payload, ensure_ascii=False), "--json"))
+            rx_file = strict_json_loads(_run_cli("v3", "explain-rx", str(rx_path), "--json"))
+            self.assertEqual(rx_inline["spoken_bangla"], rx_file["spoken_bangla"])
+            self.assertIn("সকালে ১টি ও রাতে ১টি", _run_cli("v3", "explain-rx", str(rx_path)))
+
+            wav_in = write_wav(tmp_dir / "in.wav", sample_rate=16000, n_frames=1600, amplitude=700)
+            img_in = write_png(tmp_dir / "rx.png", width=8, height=8)
+            clone_out = tmp_dir / "clone.wav"
+            rx_out = tmp_dir / "rx_out.wav"
+
+            asr_j = strict_json_loads(_run_cli("v3", "transcribe", str(wav_in), "--dry-run", "--json"))
+            self.assertTrue(asr_j["dry_run"] and asr_j["text"])
+            self.assertTrue(len(_run_cli("v3", "transcribe", str(wav_in), "--dry-run").strip()) > 0)
+
+            doc_j = strict_json_loads(_run_cli("v3", "read-doc", str(img_in), "--mode", "prescription", "--dry-run", "--json"))
+            self.assertTrue(doc_j["json_valid"] and len(doc_j["medicines"]) >= 2)
+            porcha_txt = _run_cli("v3", "read-doc", str(img_in), "--mode", "porcha", "--dry-run")
+            self.assertIn("<table>", porcha_txt)
+
+            sc_j = strict_json_loads(_run_cli("v3", "speak-clone", "বাংলাদেশ", "--ref-audio", str(wav_in), "--out-wav", str(clone_out), "--dry-run", "--json"))
+            self.assertTrue(clone_out.is_file() and sc_j["sample_rate"] == 24000)
+
+            rp_j = strict_json_loads(_run_cli("v3", "read-prescription", str(img_in), "--ref-audio", str(wav_in), "--out-wav", str(rx_out), "--dry-run", "--json"))
+            self.assertTrue(rx_out.is_file() and rp_j["workflow"] == "prescription_to_cloned_bangla_speech")
+            self.assertIn("Napa", rp_j["spoken_bangla"])
+
+    def test_v3_http_server_routes_and_openapi(self) -> None:
+        from shobdo.server import ShobdoBackend
+        from shobdo_v3 import V3_VERSION
+
+        with server_ctx(ShobdoBackend()) as (_srv, base):
+            st_code, _, st_raw = http_request(f"{base}/v3/status")
+            st_obj = strict_json_loads(st_raw.decode("utf-8"))
+            assert_all_numbers_finite(st_obj)
+            self.assertEqual((st_code, st_obj["status"], st_obj["version"], st_obj["dgda_catalog_count"]), (200, "ok", V3_VERSION, 87))
+
+            g_code, _, g_raw = http_request(
+                f"{base}/v3/pharma/ground",
+                method="POST",
+                data=json.dumps({"name": "Sergel 20mg"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            )
+            g_obj = strict_json_loads(g_raw.decode("utf-8"))
+            self.assertEqual((g_code, g_obj["matched"], g_obj["entry"]["brand"]), (200, True, "Sergel"))
+
+            e_code, _, e_raw = http_request(
+                f"{base}/v3/prescription/explain",
+                method="POST",
+                data=json.dumps({
+                    "doc_type": "prescription",
+                    "medicines": [{"brand": "Napa", "dosage": "1+0+1", "timing": "খাওয়ার পর", "duration": "৫ দিন"}],
+                }).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            )
+            e_obj = strict_json_loads(e_raw.decode("utf-8"))
+            self.assertEqual((e_code, e_obj["status"], e_obj["medicine_count"], e_obj["matched_count"]), (200, "ok", 1, 1))
+            self.assertIn("সকালে ১টি ও রাতে ১টি", e_obj["spoken_bangla"])
+
+            for route, bad_body in (
+                ("/v3/pharma/ground", b"{}"),
+                ("/v3/pharma/ground", b'{"name": "   "}'),
+                ("/v3/prescription/explain", b"{}"),
+                ("/v3/prescription/explain", b'{"medicines": "not-a-list"}'),
+            ):
+                b_code, _, b_raw = http_request(
+                    f"{base}{route}",
+                    method="POST",
+                    data=bad_body,
+                    headers={"Content-Type": "application/json"},
+                )
+                self.assertEqual(b_code, 400)
+                self.assertIn("error", strict_json_loads(b_raw.decode("utf-8")))
+
+            spec_code, _, spec_raw = http_request(f"{base}/v1/openapi.json")
+            spec_obj = strict_json_loads(spec_raw.decode("utf-8"))
+            self.assertEqual(spec_code, 200)
+            for ep in ("/v3/status", "/v3/pharma/ground", "/v3/prescription/explain"):
+                self.assertIn(ep, spec_obj["paths"])
+
+            m_code, _, m_raw = http_request(f"{base}/v1/metrics")
+            metrics = strict_json_loads(m_raw.decode("utf-8"))
+            self.assertEqual(m_code, 200)
+            self.assertNotIn("/unmatched", metrics["endpoints"])
+            for ep in ("/v3/status", "/v3/pharma/ground", "/v3/prescription/explain"):
+                self.assertIn(ep, metrics["endpoints"])
+
+
+class TestLaunchV3JobSafetyParser(unittest.TestCase):
+    def test_launch_v3_job_safety_constants(self) -> None:
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py", "shobdo_test_launch_v3_job_const")
+        self.assertEqual(mod.MAX_TOTAL_SHOBDO_VMS, 7)
+        self.assertEqual(mod.MIN_RESERVE_FLOOR_CU, 1600.0)
+        self.assertGreaterEqual(mod.DEFAULT_POLL_INTERVAL_S, 60)
+
+    def test_parse_owned_sessions_filters_maps_and_deduplicates(self) -> None:
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py", "shobdo_test_launch_v3_job")
+        sample_out = "\n".join([
+            "[colab] checking sessions...",
+            "Run `colab accounts` to inspect quotas.",
+            "To silence warnings, set COLAB_SILENT=1.",
+            "NAME                ENDPOINT        TIER",
+            "----------------------------------------",
+            "shobdo-asr          ep-abc123       H100",
+            "[shobdo-doc]        ep-def456       A100",
+            "other-team-vm       ep-zzz999       T4",
+            "?                   ep-mapped       L4",
+            "?                   ep-unmapped     T4",
+            "shobdo-asr          ep-abc123       H100",
+        ])
+        ep_map = {"ep-mapped": "shobdo-tts"}
+        parsed = mod._parse_owned_sessions(sample_out, endpoint_map=ep_map)
+        self.assertEqual(parsed, ["shobdo-asr", "shobdo-doc", "shobdo-tts"])
+
+
+class TestV3TrainingAndCardsRegressions(unittest.TestCase):
+    def test_train_tts_v3_regression_guards(self) -> None:
+        tts_path = REPO_ROOT / "scripts" / "v3" / "train_tts_v3.py"
+        tts_src = tts_path.read_text(encoding="utf-8")
+        self.assertFalse("টাকা টাকা" in tts_src, "Duplicate currency phrase 'টাকা টাকা' found in train_tts_v3.py")
+        self.assertFalse("labels=codec_0_labels" in tts_src, "labels=codec_0_labels found in train_tts_v3.py")
+
+        tree = ast.parse(tts_src, filename=str(tts_path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "talker":
+                for kw in node.keywords:
+                    if kw.arg == "labels":
+                        self.assertNotIn("codec_0_labels", ast.unparse(kw.value))
+
+        tts_mod = load_script_module(tts_path, "shobdo_test_train_tts_v3")
+        for prompt in tts_mod._EVAL_PROMPTS:
+            self.assertFalse("টাকা টাকা" in prompt, f"Duplicate currency phrase in _EVAL_PROMPTS: {prompt}")
+
+    def test_train_doc_v3_defaults_and_composite_score(self) -> None:
+        doc_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_doc_v3.py", "shobdo_test_train_doc_v3")
+        args = doc_mod.parse_args([])
+        self.assertGreaterEqual(args.eval_max_tokens, 640)
+        self.assertEqual(args.max_chaos_shards, 4)
+        self.assertEqual(args.lora_r, 24)
+        self.assertEqual(args.max_pixels, 0)
+        self.assertEqual(args.lr, 0.0)
+        self.assertFalse(args.fresh)
+        self.assertEqual(args.hf_subdir, "")
+        self.assertFalse(args.no_hf_upload)
+        self.assertFalse(args.eval_only)
+
+        score = doc_mod._doc_composite_score({
+            "bd_prescription_test": {"brand_f1": 0.8, "dosage_f1": 0.6},
+            "porcha_table_test": {"cell_f1": 0.5},
+            "bn_htrd_real_test": {"cer_pct": 20.0},
+        })
+        self.assertAlmostEqual(score, 0.40 * 0.8 + 0.25 * 0.6 + 0.25 * 0.5 + 0.10 * 0.8, places=6)
+
+    def test_train_doc_v3_eval_token_caps(self) -> None:
+        doc_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_doc_v3.py", "shobdo_test_train_doc_v3_eval")
+        seen_caps: list[int] = []
+
+        class _FakeTensor:
+            def __init__(self, cols: int = 4) -> None:
+                self.shape = (1, cols)
+
+            def to(self, _dev):
+                return self
+
+            def __getitem__(self, _sl):
+                return self
+
+        class _FakeInputs(dict):
+            def to(self, _dev):
+                return self
+
+        class _FakeModel:
+            config = types.SimpleNamespace(use_cache=False)
+            is_gradient_checkpointing = False
+
+            def eval(self):
+                return self
+
+            def train(self):
+                return self
+
+            def generate(self, **kwargs):
+                seen_caps.append(int(kwargs["max_new_tokens"]))
+                return _FakeTensor(8)
+
+        class _FakeProcessor:
+            def apply_chat_template(self, msgs, tokenize=False, add_generation_prompt=True):
+                return "prompt"
+
+            def __call__(self, text, images, return_tensors="pt", padding=True):
+                return _FakeInputs(input_ids=_FakeTensor(4))
+
+            def decode(self, gen, skip_special_tokens=True):
+                return '{"doc_type": "prescription", "medicines": [{"brand": "Napa", "dosage": "1+0+1"}]}'
+
+        torch_mod = types.ModuleType("torch")
+        torch_mod.inference_mode = contextlib.nullcontext
+        jiwer_mod = types.ModuleType("jiwer")
+        jiwer_mod.cer = lambda refs, hyps: 0.1
+        jiwer_mod.wer = lambda refs, hyps: 0.2
+        pil_pkg = types.ModuleType("PIL")
+        pil_img = types.ModuleType("PIL.Image")
+        pil_img.open = lambda _p: types.SimpleNamespace(convert=lambda _m: "img")
+        pil_pkg.Image = pil_img
+
+        eval_sets = {
+            "bn_htrd_real_test": [{"image_path": "a.jpg", "prompt": "p", "target": "বাংলা"}],
+            "porcha_table_test": [{"image_path": "b.jpg", "prompt": "p", "target": "<table><tr><td>১</td></tr></table>"}],
+            "bd_prescription_test": [{"image_path": "c.jpg", "prompt": "p", "target": "{}", "meta": {"medicines": [{"brand": "Napa", "dosage": "1+0+1"}]}}],
+        }
+        with mock.patch.dict(sys.modules, {"torch": torch_mod, "jiwer": jiwer_mod, "PIL": pil_pkg, "PIL.Image": pil_img}):
+            for eval_tok, expected in ((256, [384, 512, 640]), (640, [512, 640, 640]), (800, [512, 800, 800])):
+                seen_caps.clear()
+                res = doc_mod.evaluate_doc(_FakeModel(), _FakeProcessor(), eval_sets, device="cpu", eval_n=1, eval_max_tokens=eval_tok)
+                self.assertEqual(seen_caps, expected, f"Unexpected token caps for eval_max_tokens={eval_tok}")
+                self.assertEqual(res["metrics"]["bd_prescription_test"]["json_valid_pct"], 100.0)
+
+    def test_publish_v3_cards_renders_optional_asr_and_tts_metrics(self) -> None:
+        pub_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "publish_v3_cards.py", "shobdo_test_publish_v3_cards")
+        em_dash = chr(0x2014)
+
+        asr_base = {"fleurs_bn_test": {"wer_pct": 90.0, "cer_pct": 55.0, "n": 100}, "subakko_bd_test": {"wer_pct": 95.0, "cer_pct": 60.0, "n": 100}, "subakko_noisy_5db": {"wer_pct": 101.0, "cer_pct": 68.0, "n": 100}}
+        asr_data_min = {"base_model": "openai/whisper-large-v3-turbo", "step": 100, "latest": {"step": 100, "metrics": asr_base}, "history": [{"step": 0, "metrics": asr_base}, {"step": 100, "metrics": asr_base}]}
+        tts_data_min = {"base_model": "Qwen/Qwen3-TTS-12Hz-0.6B-Base", "epoch": "epoch_1", "latest": {"epoch": 1, "metrics": {"roundtrip_wer_pct": 42.0, "roundtrip_cer_pct": 20.0, "n_samples": 6}}, "history": [{"epoch": 0, "elapsed_s": 10.0, "metrics": {"roundtrip_wer_pct": 80.0, "roundtrip_cer_pct": 50.0, "n_samples": 6}}, {"epoch": 1, "elapsed_s": 20.0, "metrics": {"roundtrip_wer_pct": 42.0, "roundtrip_cer_pct": 20.0, "n_samples": 6}}]}
+        doc_sum = pub_mod._extract_doc_summary(None, None)
+
+        asr_sum_min = pub_mod._extract_asr_summary(asr_data_min, None)
+        tts_sum_min = pub_mod._extract_tts_summary(tts_data_min)
+        asr_card_min = pub_mod.render_asr_card(asr_sum_min)
+        tts_card_min = pub_mod.render_tts_card(tts_sum_min, [])
+        roadmap_min = pub_mod.render_roadmap(asr_sum_min, doc_sum, tts_sum_min, None)
+        self.assertNotIn("ben10_dialect_test", roadmap_min)
+        self.assertNotIn("commonvoice_bn_test", roadmap_min)
+        self.assertNotIn("Shobdo-ASR Round-Trip", tts_card_min)
+        self.assertNotIn("Shobdo-ASR Round-Trip", roadmap_min)
+
+        asr_ext = {**asr_base, "ben10_dialect_test": {"wer_pct": 31.2, "cer_pct": 14.5, "n": 50}, "commonvoice_bn_test": {"wer_pct": 22.8, "cer_pct": 9.1, "n": 50}}
+        asr_data_ext = {"base_model": "openai/whisper-large-v3-turbo", "step": 200, "latest": {"step": 200, "metrics": asr_ext}, "history": [{"step": 0, "metrics": asr_base}, {"step": 200, "metrics": asr_ext}]}
+        tts_data_ext = {"base_model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base", "epoch": "epoch_2", "latest": {"epoch": 2, "metrics": {"roundtrip_wer_pct": 28.0, "roundtrip_cer_pct": 12.0, "shobdo_asr_wer_pct": 19.5, "shobdo_asr_cer_pct": 7.4, "n_samples": 6}}, "history": [{"epoch": 0, "elapsed_s": 10.0, "metrics": {"roundtrip_wer_pct": 80.0, "roundtrip_cer_pct": 50.0, "shobdo_asr_wer_pct": 55.0, "shobdo_asr_cer_pct": 28.0, "n_samples": 6}}, {"epoch": 2, "elapsed_s": 30.0, "metrics": {"roundtrip_wer_pct": 28.0, "roundtrip_cer_pct": 12.0, "shobdo_asr_wer_pct": 19.5, "shobdo_asr_cer_pct": 7.4, "n_samples": 6}}]}
+
+        asr_sum_ext = pub_mod._extract_asr_summary(asr_data_ext, None)
+        tts_sum_ext = pub_mod._extract_tts_summary(tts_data_ext)
+        asr_card_ext = pub_mod.render_asr_card(asr_sum_ext)
+        tts_card_ext = pub_mod.render_tts_card(tts_sum_ext, [])
+        roadmap_ext = pub_mod.render_roadmap(asr_sum_ext, doc_sum, tts_sum_ext, None)
+
+        for label, txt in (("asr_min", asr_card_min), ("tts_min", tts_card_min), ("roadmap_min", roadmap_min), ("asr_ext", asr_card_ext), ("tts_ext", tts_card_ext), ("roadmap_ext", roadmap_ext)):
+            self.assertNotIn(em_dash, txt, f"Em-dash in {label}")
+        self.assertIn("31.20% / 14.50%", asr_card_ext)
+        self.assertIn("22.80% / 9.10%", asr_card_ext)
+        self.assertIn("`ben10_dialect_test`", roadmap_ext)
+        self.assertIn("`commonvoice_bn_test`", roadmap_ext)
+        self.assertIn("Shobdo-ASR Round-Trip WER", tts_card_ext)
+        self.assertIn("19.50%", tts_card_ext)
+        self.assertIn("7.40%", tts_card_ext)
+        self.assertIn("Shobdo-ASR Round-Trip WER", roadmap_ext)
+        self.assertIn("19.50%", roadmap_ext)
+
+
+class _GuardProbeStop(BaseException):
+    """Sentinel raised in mocked training tests right after Wave-3 VRAM guards run."""
+
+
+class TestHfSpaceAndWebStudioV3(unittest.TestCase):
+    def test_hf_space_preserves_fixes_and_links(self) -> None:
+        app_path = REPO_ROOT / "hf_space" / "app.py"
+        readme_path = REPO_ROOT / "hf_space" / "README.md"
+        app_src = app_path.read_text(encoding="utf-8")
+        readme_src = readme_path.read_text(encoding="utf-8")
+        em_dash = chr(0x2014)
+
+        self.assertNotIn(em_dash, app_src)
+        self.assertNotIn(em_dash, readme_src)
+        self.assertGreaterEqual(app_src.count("get_device_capability(0)[0] >= 8"), 3)
+        self.assertIn("max_new_tokens=1200", app_src)
+        self.assertIn('"epoch_4"', app_src)
+
+        required_links = (
+            "muhib-karim/shobdo-v3-asr",
+            "muhib-karim/shobdo-v3-doc",
+            "muhib-karim/shobdo-v3-tts",
+            "https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio",
+        )
+        for tok in required_links:
+            self.assertIn(tok, app_src)
+            self.assertIn(tok, readme_src)
+        for repo in ("muhib-karim/shobdo-v3-asr", "muhib-karim/shobdo-v3-doc", "muhib-karim/shobdo-v3-tts"):
+            self.assertIn(f"https://huggingface.co/{repo}", readme_src)
+
+    def test_hf_space_fetch_hf_benchmarks_all_tracks_best_latest_and_fallback(self) -> None:
+        app_mod = load_script_module(REPO_ROOT / "hf_space" / "app.py", "shobdo_test_hf_space_app")
+
+        asr_base_3 = {
+            "fleurs_bn_test": {"wer_pct": 90.23, "cer_pct": 55.62, "n": 100},
+            "subakko_bd_test": {"wer_pct": 95.45, "cer_pct": 60.68, "n": 100},
+            "subakko_noisy_5db": {"wer_pct": 101.37, "cer_pct": 68.28, "n": 100},
+        }
+        asr_best = {
+            "fleurs_bn_test": {"wer_pct": 54.10, "cer_pct": 33.10, "n": 100},
+            "subakko_bd_test": {"wer_pct": 53.20, "cer_pct": 37.00, "n": 100},
+            "subakko_noisy_5db": {"wer_pct": 66.40, "cer_pct": 43.20, "n": 100},
+            "ben10_dialect_test": {"wer_pct": 89.50, "cer_pct": 67.80, "n": 100},
+            "commonvoice_bn_test": {"wer_pct": 48.75, "cer_pct": 15.90, "n": 100},
+        }
+        asr_lat = {
+            "fleurs_bn_test": {"wer_pct": 55.39, "cer_pct": 34.33, "n": 100},
+            "subakko_bd_test": {"wer_pct": 54.89, "cer_pct": 38.42, "n": 100},
+            "subakko_noisy_5db": {"wer_pct": 68.32, "cer_pct": 44.51, "n": 100},
+            "ben10_dialect_test": {"wer_pct": 92.16, "cer_pct": 70.11, "n": 100},
+            "commonvoice_bn_test": {"wer_pct": 50.31, "cer_pct": 16.18, "n": 100},
+        }
+        asr_payload = {
+            "track": "asr",
+            "base_model": "openai/whisper-large-v3-turbo",
+            "step": 428,
+            "latest": {"step": 428, "metrics": asr_lat},
+            "history": [
+                {"step": 0, "metrics": asr_base_3},
+                {"step": 300, "metrics": asr_best},
+                {"step": 428, "metrics": asr_lat},
+            ],
+        }
+
+        doc_base = {
+            "bn_htrd_real_test": {"cer_pct": 79.65, "wer_pct": 98.27, "n": 15},
+            "porcha_table_test": {"cer_pct": 46.98, "cell_f1": 0.1442, "n": 15},
+            "bd_prescription_test": {"json_valid_pct": 40.0, "brand_f1": 0.3778, "dosage_f1": 0.1333, "n": 15},
+        }
+        doc_mid = {
+            "bn_htrd_real_test": {"cer_pct": 67.76, "wer_pct": 84.43, "n": 15},
+            "porcha_table_test": {"cer_pct": 3.15, "cell_f1": 0.9195, "n": 15},
+            "bd_prescription_test": {"json_valid_pct": 46.67, "brand_f1": 0.4667, "dosage_f1": 0.4667, "n": 15},
+        }
+        doc_best = {
+            "bn_htrd_real_test": {"cer_pct": 71.73, "wer_pct": 90.35, "n": 15},
+            "porcha_table_test": {"cer_pct": 3.31, "cell_f1": 0.7682, "n": 15},
+            "bd_prescription_test": {"json_valid_pct": 100.0, "brand_f1": 1.0, "dosage_f1": 0.7822, "n": 15},
+        }
+        doc_payload = {
+            "track": "doc",
+            "base_model": "Qwen/Qwen3-VL-4B-Instruct",
+            "step": 300,
+            "latest": {"step": 300, "metrics": doc_best},
+            "history": [
+                {"step": 0, "metrics": doc_base},
+                {"step": 200, "metrics": doc_mid},
+                {"step": 300, "metrics": doc_best},
+            ],
+        }
+
+        tts_payload = {
+            "track": "tts",
+            "base_model": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+            "epoch": "epoch_4",
+            "latest": {
+                "epoch": 4,
+                "metrics": {
+                    "roundtrip_wer_pct": 89.41,
+                    "roundtrip_cer_pct": 48.04,
+                    "shobdo_asr_wer_pct": 51.76,
+                    "shobdo_asr_cer_pct": 33.61,
+                    "n_samples": 6,
+                },
+            },
+            "history": [
+                {
+                    "epoch": 0,
+                    "metrics": {
+                        "roundtrip_wer_pct": 111.76,
+                        "roundtrip_cer_pct": 73.20,
+                        "shobdo_asr_wer_pct": 67.06,
+                        "shobdo_asr_cer_pct": 38.35,
+                        "n_samples": 6,
+                    },
+                },
+                {
+                    "epoch": 3,
+                    "metrics": {
+                        "roundtrip_wer_pct": 83.53,
+                        "roundtrip_cer_pct": 55.88,
+                        "shobdo_asr_wer_pct": 48.24,
+                        "shobdo_asr_cer_pct": 32.99,
+                        "n_samples": 6,
+                    },
+                },
+                {
+                    "epoch": 4,
+                    "metrics": {
+                        "roundtrip_wer_pct": 89.41,
+                        "roundtrip_cer_pct": 48.04,
+                        "shobdo_asr_wer_pct": 51.76,
+                        "shobdo_asr_cer_pct": 33.61,
+                        "n_samples": 6,
+                    },
+                },
+            ],
+        }
+
+        payload_map = {
+            f"https://huggingface.co/{app_mod.ASR_REPO}/resolve/main/eval_metrics.json": asr_payload,
+            f"https://huggingface.co/{app_mod.DOC_REPO}/resolve/main/eval_metrics.json": doc_payload,
+            f"https://huggingface.co/{app_mod.TTS_REPO}/resolve/main/eval_metrics.json": tts_payload,
+        }
+
+        class _FakeResp:
+            def __init__(self, body: bytes) -> None:
+                self._body = body
+
+            def read(self) -> bytes:
+                return self._body
+
+            def __enter__(self) -> "_FakeResp":
+                return self
+
+            def __exit__(self, *_exc) -> None:
+                return None
+
+        def _fake_urlopen(req, timeout=6.0):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            if url not in payload_map:
+                raise RuntimeError(f"unexpected URL {url}")
+            return _FakeResp(json.dumps(payload_map[url]).encode("utf-8"))
+
+        with mock.patch.object(app_mod.urllib.request, "urlopen", side_effect=_fake_urlopen):
+            summary, rows = app_mod.fetch_hf_benchmarks()
+
+        self.assertIn("3 / 3", summary)
+        self.assertIn("https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio", summary)
+        self.assertEqual(len(rows), 3)
+        for row in rows:
+            self.assertEqual(len(row), 7)
+            joined = " | ".join(row)
+            for bad in ("NaN", "None", "undefined", "Infinity", chr(0x2014)):
+                self.assertNotIn(bad, joined)
+
+        asr_row, doc_row, tts_row = rows
+        self.assertIn("Best: Step 300", asr_row[3])
+        self.assertIn("Ben-10 pending, CV-bn pending", asr_row[4])
+        for tok in ("FLEURS WER 54.10%", "SUBAK WER 53.20%", "5dB WER 66.40%", "Ben-10 WER 89.50%", "CV-bn WER 48.75%"):
+            self.assertIn(tok, asr_row[5])
+        for tok in ("FLEURS WER 55.39%", "SUBAK WER 54.89%", "5dB WER 68.32%", "Ben-10 WER 92.16%", "CV-bn WER 50.31%"):
+            self.assertIn(tok, asr_row[6])
+
+        for tok in ("Rx JSON 100.00%", "Brand F1 1.0000", "Dosage F1 0.7822", "Porcha Cell F1 0.7682", "HTRd CER 71.73%"):
+            self.assertIn(tok, doc_row[5])
+            self.assertIn(tok, doc_row[6])
+
+        self.assertIn("epoch_4", tts_row[3])
+        self.assertIn("epoch_3", tts_row[3])
+        self.assertIn("Whisper RT CER 48.04% / WER 89.41%", tts_row[5])
+        self.assertIn("Best Shobdo-ASR @ epoch_3: CER 32.99% / WER 48.24%", tts_row[5])
+        self.assertIn("Shobdo-ASR RT CER 33.61% / WER 51.76%", tts_row[6])
+
+        with mock.patch.object(app_mod.urllib.request, "urlopen", side_effect=OSError("offline")):
+            off_summary, off_rows = app_mod.fetch_hf_benchmarks()
+        self.assertIn("0 / 3", off_summary)
+        self.assertEqual(len(off_rows), 3)
+        self.assertTrue(all(r[2] == "Awaiting live HF checkpoint" and len(r) == 7 for r in off_rows))
+
+    def test_web_v3_bangla_studio_strict_csp_and_live_metrics_dom(self) -> None:
+        html_path = REPO_ROOT / "web" / "apps" / "v3-bangla-studio.html"
+        js_path = REPO_ROOT / "web" / "src" / "apps" / "v3_bangla_studio.js"
+        html_src = html_path.read_text(encoding="utf-8")
+        js_src = js_path.read_text(encoding="utf-8")
+        em_dash = chr(0x2014)
+
+        self.assertEqual(run_node_check(js_path).returncode, 0)
+        self.assertNotIn(em_dash, html_src)
+        self.assertNotIn(em_dash, js_src)
+        self.assertIn('http-equiv="Content-Security-Policy"', html_src)
+        self.assertNotIn("style=", html_src)
+        self.assertIsNone(re.search(r"\son[a-z]+\s*=", html_src, re.IGNORECASE))
+        self.assertIsNone(re.search(r"<script\b(?![^>]*\bsrc=)[^>]*>", html_src, re.IGNORECASE))
+        for bad in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function", "Function("):
+            self.assertNotIn(bad, js_src)
+        for dom_id in ("v3-hf-cards", "v3-hf-table-mount", "v3-hf-details-mount", "v3-tts-epoch", "v3-tts-sample", "v3-tts-showcase-meta", "v3-tts-audio"):
+            self.assertIn(f'id="{dom_id}"', html_src)
+
+        node_script = """
+import {
+  V3_HF_REPOS,
+  ASR_SPLIT_SPECS,
+  TTS_SHOWCASE_SAMPLES,
+  docCompositeScore,
+  parseHfMetricsSnapshot,
+  resolveTtsSampleUrls,
+  renderBenchmarkGrid,
+} from './web/src/apps/v3_bangla_studio.js';
+
+if (ASR_SPLIT_SPECS.length !== 5) throw new Error('Expected 5 ASR splits');
+if (TTS_SHOWCASE_SAMPLES.length !== 6) throw new Error('Expected 6 TTS showcase samples');
+
+const urls = resolveTtsSampleUrls(null, 'sample_04.wav');
+if (!urls[0].endsWith('/samples/epoch_4/sample_04.wav')) throw new Error('Expected epoch_4 first: ' + urls[0]);
+
+const asrBase = {
+  fleurs_bn_test: { wer_pct: 90.23, cer_pct: 55.62, n: 100 },
+  subakko_bd_test: { wer_pct: 95.45, cer_pct: 60.68, n: 100 },
+  subakko_noisy_5db: { wer_pct: 101.37, cer_pct: 68.28, n: 100 },
+};
+const asrBest = {
+  fleurs_bn_test: { wer_pct: 54.0, cer_pct: 33.0, n: 100 },
+  subakko_bd_test: { wer_pct: 53.5, cer_pct: 37.2, n: 100 },
+  subakko_noisy_5db: { wer_pct: 66.0, cer_pct: 43.0, n: 100 },
+  ben10_dialect_test: { wer_pct: 90.1, cer_pct: 68.2, n: 100 },
+  commonvoice_bn_test: { wer_pct: 49.0, cer_pct: 15.8, n: 100 },
+};
+const asrLat = {
+  ...asrBest,
+  fleurs_bn_test: { wer_pct: 55.39, cer_pct: 34.33, n: 100 },
+  subakko_noisy_5db: { wer_pct: 68.32, cer_pct: 44.51, n: 100 },
+  commonvoice_bn_test: { wer_pct: 50.31, cer_pct: 16.18, n: 100 },
+};
+const asrSnap = parseHfMetricsSnapshot('asr', V3_HF_REPOS.asr, {
+  base_model: 'openai/whisper-large-v3-turbo',
+  step: 428,
+  latest: { step: 428, metrics: asrLat },
+  history: [{ step: 0, metrics: asrBase }, { step: 300, metrics: asrBest }, { step: 428, metrics: asrLat }],
+});
+
+const docBase = {
+  bn_htrd_real_test: { cer_pct: 79.65, wer_pct: 98.27, n: 15 },
+  porcha_table_test: { cer_pct: 46.98, cell_f1: 0.1442, n: 15 },
+  bd_prescription_test: { json_valid_pct: 40.0, brand_f1: 0.3778, dosage_f1: 0.1333, n: 15 },
+};
+const docLat = {
+  bn_htrd_real_test: { cer_pct: 71.73, wer_pct: 90.35, n: 15 },
+  porcha_table_test: { cer_pct: 3.31, cell_f1: 0.7682, n: 15 },
+  bd_prescription_test: { json_valid_pct: 100.0, brand_f1: 1.0, dosage_f1: 0.7822, n: 15 },
+};
+if (Math.abs(docCompositeScore(docLat) - 0.8159) > 0.002) throw new Error('Bad docCompositeScore');
+const docSnap = parseHfMetricsSnapshot('doc', V3_HF_REPOS.doc, {
+  base_model: 'Qwen/Qwen3-VL-4B-Instruct',
+  step: 300,
+  latest: { step: 300, metrics: docLat },
+  history: [{ step: 0, metrics: docBase }, { step: 300, metrics: docLat }],
+});
+
+const ttsSnap = parseHfMetricsSnapshot('tts', V3_HF_REPOS.tts, {
+  base_model: 'Qwen/Qwen3-TTS-12Hz-0.6B-Base',
+  epoch: 'epoch_4',
+  latest: {
+    epoch: 4,
+    metrics: {
+      roundtrip_wer_pct: 89.41,
+      roundtrip_cer_pct: 48.04,
+      shobdo_asr_wer_pct: 51.76,
+      shobdo_asr_cer_pct: 33.61,
+      n_samples: 6,
+      pairs: [{ ref: '<img src=x onerror=alert(1)>', hyp: 'hyp_w', shobdo_asr_hyp: 'hyp_s' }],
+    },
+  },
+  history: [
+    { epoch: 0, metrics: { roundtrip_wer_pct: 111.76, roundtrip_cer_pct: 73.20, shobdo_asr_wer_pct: 67.06, shobdo_asr_cer_pct: 38.35 } },
+    { epoch: 3, metrics: { roundtrip_wer_pct: 83.53, roundtrip_cer_pct: 55.88, shobdo_asr_wer_pct: 48.24, shobdo_asr_cer_pct: 32.99 } },
+    { epoch: 4, metrics: { roundtrip_wer_pct: 89.41, roundtrip_cer_pct: 48.04, shobdo_asr_wer_pct: 51.76, shobdo_asr_cer_pct: 33.61 } },
+  ],
+});
+
+const cardsHost = new StrictDomNode('div');
+const tableHost = new StrictDomNode('div');
+const detailsHost = new StrictDomNode('div');
+renderBenchmarkGrid(cardsHost, tableHost, [asrSnap, docSnap, ttsSnap], detailsHost);
+
+const fullTxt = cardsHost.textContent + ' ' + tableHost.textContent + ' ' + detailsHost.textContent;
+assertCleanText('V3StudioLive', fullTxt);
+for (const tok of [
+  '3 / 3', 'fleurs', 'subakko', 'noisy_5db', 'ben10', 'commonvoice',
+  '55.39%', '54.00%', '68.32%', '90.10%', '50.31%',
+  '1200-tok', '100.00%', '1.0000', '0.7822', '0.7682', '71.73%',
+  '48.04%', '89.41%', '33.61%', '51.76%', '32.99%', '48.24%', 'epoch_3', 'epoch_4',
+]) {
+  if (!fullTxt.includes(tok)) throw new Error('Missing token: ' + tok);
+}
+
+const offlineSnap = parseHfMetricsSnapshot('asr', V3_HF_REPOS.asr, null, 'offline');
+renderBenchmarkGrid(cardsHost, tableHost, [offlineSnap], detailsHost);
+assertCleanText('V3StudioOffline', cardsHost.textContent + ' ' + tableHost.textContent);
+console.log(JSON.stringify({ ok: true, asrSplits: asrSnap.splits.length, docTracks: docSnap.docTracks.length, ttsRows: ttsSnap.ttsRows.length }));
+"""
+        out = run_node_json(node_script, strict_dom=True)
+        self.assertEqual((out["ok"], out["asrSplits"], out["docTracks"], out["ttsRows"]), (True, 5, 3, 2))
+
+
+class TestWave3VramAndDatasetGuards(unittest.TestCase):
+    def test_train_tts_v3_vram_guards(self) -> None:
+        tts_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_tts_v3.py", "shobdo_test_tts_guards")
+
+        def _probe_tts(vram_gb: float, cap_major: int, argv_extra: list[str]) -> tuple[str, str]:
+            seen_base: list[str] = []
+
+            class _CudaNs:
+                @staticmethod
+                def is_available() -> bool:
+                    return True
+
+                @staticmethod
+                def get_device_capability(_idx: int = 0) -> tuple[int, int]:
+                    return (cap_major, 0)
+
+                @staticmethod
+                def get_device_properties(_idx: int = 0):
+                    return types.SimpleNamespace(total_memory=int(vram_gb * 1e9))
+
+            torch_mod = types.ModuleType("torch")
+            torch_mod.cuda = _CudaNs()
+            torch_mod.bfloat16 = "bf16"
+            torch_mod.float16 = "fp16"
+            torch_mod.float32 = "fp32"
+            torch_utils = types.ModuleType("torch.utils")
+            torch_utils_data = types.ModuleType("torch.utils.data")
+            torch_utils_data.DataLoader = object
+
+            acc_mod = types.ModuleType("accelerate")
+            acc_mod.Accelerator = object
+            ds_mod = types.ModuleType("dataset")
+            ds_mod.TTSDataset = object
+            hf_mod = types.ModuleType("huggingface_hub")
+            hf_mod.HfApi = object
+
+            def _snap(model_id: str, **_kw):
+                seen_base.append(model_id)
+                raise _GuardProbeStop()
+
+            hf_mod.snapshot_download = _snap
+            qwen_pkg = types.ModuleType("qwen_tts")
+            qwen_inf = types.ModuleType("qwen_tts.inference")
+            qwen_m = types.ModuleType("qwen_tts.inference.qwen3_tts_model")
+            qwen_m.Qwen3TTSModel = object
+            st_pkg = types.ModuleType("safetensors")
+            st_t = types.ModuleType("safetensors.torch")
+            st_t.save_file = lambda *_a, **_k: None
+            tr_mod = types.ModuleType("transformers")
+            tr_mod.AutoConfig = object
+            tr_mod.get_cosine_schedule_with_warmup = lambda *_a, **_k: None
+
+            patches = {
+                "torch": torch_mod,
+                "torch.utils": torch_utils,
+                "torch.utils.data": torch_utils_data,
+                "accelerate": acc_mod,
+                "dataset": ds_mod,
+                "huggingface_hub": hf_mod,
+                "qwen_tts": qwen_pkg,
+                "qwen_tts.inference": qwen_inf,
+                "qwen_tts.inference.qwen3_tts_model": qwen_m,
+                "safetensors": st_pkg,
+                "safetensors.torch": st_t,
+                "transformers": tr_mod,
+            }
+            with tempfile.TemporaryDirectory() as tmpdir:
+                tmp_root = Path(tmpdir)
+                codes_p = tmp_root / "codes.jsonl"
+                codes_p.write_text('{"text": "test"}\n', encoding="utf-8")
+
+                def _path_redirect(p):
+                    s = str(p)
+                    if s.startswith("/content/"):
+                        return tmp_root / s.removeprefix("/content/")
+                    return Path(p)
+
+                buf = io.StringIO()
+                with (
+                    mock.patch.dict(sys.modules, patches),
+                    mock.patch.object(tts_mod, "_ensure_deps", return_value=tmp_root / "Qwen3-TTS"),
+                    mock.patch.object(tts_mod, "Path", side_effect=_path_redirect),
+                    mock.patch.object(tts_mod, "build_tts_dataset", return_value={"codes_jsonl": str(codes_p), "eval_refs": []}),
+                    mock.patch.object(sys, "argv", ["train_tts_v3.py", *argv_extra]),
+                    contextlib.redirect_stdout(buf),
+                ):
+                    with self.assertRaises(_GuardProbeStop):
+                        tts_mod.main()
+            return buf.getvalue(), seen_base[0]
+
+        out_t4, base_t4 = _probe_tts(15.8, 7, ["--base-model", "Qwen/Qwen3-TTS-12Hz-1.7B-Base"])
+        self.assertIn("Auto-fallback 1.7B -> 0.6B", out_t4)
+        self.assertEqual(base_t4, "Qwen/Qwen3-TTS-12Hz-0.6B-Base")
+        self.assertIn("bf16=False", out_t4)
+        self.assertIn("bs=1 grad_accum=16", out_t4)
+
+        out_under22, base_under22 = _probe_tts(21.0, 8, ["--base-model", "Qwen/Qwen3-TTS-12Hz-0.6B-Base"])
+        self.assertEqual(base_under22, "Qwen/Qwen3-TTS-12Hz-0.6B-Base")
+        self.assertIn("bs=1 grad_accum=16", out_under22)
+
+        out_l4_17b, base_l4_17b = _probe_tts(23.6, 8, ["--base-model", "Qwen/Qwen3-TTS-12Hz-1.7B-Base"])
+        self.assertNotIn("Auto-fallback", out_l4_17b)
+        self.assertEqual(base_l4_17b, "Qwen/Qwen3-TTS-12Hz-1.7B-Base")
+        self.assertIn("bf16=True", out_l4_17b)
+        self.assertIn("bs=1 grad_accum=16", out_l4_17b)
+
+        out_l4_auto, base_l4_auto = _probe_tts(23.6, 8, ["--base-model", "auto"])
+        self.assertEqual(base_l4_auto, "Qwen/Qwen3-TTS-12Hz-0.6B-Base")
+        self.assertIn("bs=2 grad_accum=8", out_l4_auto)
+
+        out_a100, base_a100 = _probe_tts(42.5, 8, ["--base-model", "auto"])
+        self.assertEqual(base_a100, "Qwen/Qwen3-TTS-12Hz-1.7B-Base")
+        self.assertIn("bs=4 grad_accum=4", out_a100)
+
+    def test_train_doc_v3_vram_guards_and_dataset_skips(self) -> None:
+        doc_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_doc_v3.py", "shobdo_test_doc_guards")
+
+        def _probe_doc(vram_gb: float, cap_major: int, argv_extra: list[str]) -> tuple[str, str, int]:
+            seen_proc: list[tuple[str, int]] = []
+
+            class _CudaNs:
+                @staticmethod
+                def is_available() -> bool:
+                    return True
+
+                @staticmethod
+                def get_device_capability(_idx: int = 0) -> tuple[int, int]:
+                    return (cap_major, 0)
+
+                @staticmethod
+                def get_device_properties(_idx: int = 0):
+                    return types.SimpleNamespace(total_memory=int(vram_gb * 1e9))
+
+            torch_mod = types.ModuleType("torch")
+            torch_mod.cuda = _CudaNs()
+            torch_mod.bfloat16 = "bf16"
+            torch_mod.float16 = "fp16"
+
+            hf_mod = types.ModuleType("huggingface_hub")
+            hf_mod.HfApi = object
+            peft_mod = types.ModuleType("peft")
+            peft_mod.LoraConfig = object
+            peft_mod.PeftModel = object
+            peft_mod.get_peft_model = lambda *a, **k: None
+            peft_mod.prepare_model_for_kbit_training = lambda m, **_k: m
+            pil_pkg = types.ModuleType("PIL")
+            pil_img = types.ModuleType("PIL.Image")
+            pil_pkg.Image = pil_img
+
+            class _FakeProc:
+                @staticmethod
+                def from_pretrained(model_id: str, **kwargs):
+                    seen_proc.append((model_id, int(kwargs["max_pixels"])))
+                    raise _GuardProbeStop()
+
+            tr_mod = types.ModuleType("transformers")
+            tr_mod.AutoProcessor = _FakeProc
+            tr_mod.BitsAndBytesConfig = object
+            tr_mod.get_cosine_schedule_with_warmup = lambda *_a, **_k: None
+            tr_mod.Qwen3VLForConditionalGeneration = object
+
+            patches = {
+                "torch": torch_mod,
+                "huggingface_hub": hf_mod,
+                "peft": peft_mod,
+                "PIL": pil_pkg,
+                "PIL.Image": pil_img,
+                "transformers": tr_mod,
+            }
+            with tempfile.TemporaryDirectory() as tmpdir:
+                tmp_root = Path(tmpdir)
+
+                def _path_redirect(p):
+                    s = str(p)
+                    if s.startswith("/content/"):
+                        return tmp_root / s.removeprefix("/content/")
+                    return Path(p)
+
+                buf = io.StringIO()
+                with (
+                    mock.patch.dict(sys.modules, patches),
+                    mock.patch.object(doc_mod, "_ensure_deps", return_value=None),
+                    mock.patch.object(doc_mod, "Path", side_effect=_path_redirect),
+                    mock.patch.object(doc_mod, "build_datasets", return_value={"train": [], "eval": {}}),
+                    mock.patch.object(sys, "argv", ["train_doc_v3.py", *argv_extra]),
+                    contextlib.redirect_stdout(buf),
+                ):
+                    with self.assertRaises(_GuardProbeStop):
+                        doc_mod.main()
+            return buf.getvalue(), seen_proc[0][0], seen_proc[0][1]
+
+        out_t4, bm_t4, px_t4 = _probe_doc(15.8, 7, ["--base-model", "Qwen/Qwen3-VL-8B-Instruct"])
+        self.assertIn("Auto-fallback 8B -> 4B", out_t4)
+        self.assertEqual(bm_t4, "Qwen/Qwen3-VL-4B-Instruct")
+        self.assertEqual(px_t4, 560 * 560)
+        self.assertIn("max_pixels=313600 max_seq=1920 grad_accum=8", out_t4)
+
+        out_eval_t4, bm_eval_t4, px_eval_t4 = _probe_doc(15.8, 7, ["--eval-only"])
+        self.assertEqual(bm_eval_t4, "Qwen/Qwen3-VL-4B-Instruct")
+        self.assertEqual(px_eval_t4, 768 * 768)
+        self.assertIn("max_pixels=589824 max_seq=1920", out_eval_t4)
+
+        out_l4, bm_l4, px_l4 = _probe_doc(23.6, 8, [])
+        self.assertEqual(bm_l4, "Qwen/Qwen3-VL-4B-Instruct")
+        self.assertEqual(px_l4, 768 * 768)
+        self.assertIn("max_pixels=589824 max_seq=2304 grad_accum=8", out_l4)
+
+        out_a100, bm_a100, px_a100 = _probe_doc(42.5, 8, ["--base-model", "Qwen/Qwen3-VL-8B-Instruct"])
+        self.assertNotIn("Auto-fallback", out_a100)
+        self.assertEqual(bm_a100, "Qwen/Qwen3-VL-8B-Instruct")
+        self.assertEqual(px_a100, 1024 * 1024)
+        self.assertIn("max_pixels=1048576 max_seq=2304 grad_accum=4", out_a100)
+
+        # Verify build_datasets skips bengali-ocr-synthetic and sangraha downloads when max_printed=0 and n_doc=0
+        seen_downloads: list[str] = []
+        seen_trees: list[str] = []
+
+        class _FakeHfApi:
+            def list_repo_files(self, repo_id: str, **_kw):
+                return []
+
+            def list_repo_tree(self, repo_id: str, **_kw):
+                seen_trees.append(repo_id)
+                return []
+
+        def _fake_download(repo_id: str, filename: str, **_kw):
+            seen_downloads.append(repo_id)
+            p = Path(_kw.get("local_dir", ".")) / Path(filename).name
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(b"parquet")
+            return str(p)
+
+        class _FakeCol:
+            def __init__(self, vals):
+                self._vals = vals
+
+            def to_pylist(self):
+                return list(self._vals)
+
+        class _FakeTbl:
+            def column(self, name: str):
+                if name == "image":
+                    return _FakeCol([{"bytes": make_png_bytes(4, 4)}])
+                return _FakeCol(["বাংলা টেস্ট লাইন"])
+
+        pa_mod = types.ModuleType("pyarrow")
+        pa_mod.default_memory_pool = lambda: types.SimpleNamespace(release_unused=lambda: None)
+        pq_mod = types.ModuleType("pyarrow.parquet")
+        pq_mod.read_table = lambda *_a, **_k: _FakeTbl()
+        hf_mod = types.ModuleType("huggingface_hub")
+        hf_mod.HfApi = _FakeHfApi
+        hf_mod.hf_hub_download = _fake_download
+
+        class _FakePilImg:
+            def convert(self, _mode: str) -> "_FakePilImg":
+                return self
+
+            def save(self, fp, **_kw) -> None:
+                Path(fp).write_bytes(make_png_bytes(4, 4))
+
+        fake_img = _FakePilImg()
+        pil_pkg = types.ModuleType("PIL")
+        pil_img = types.ModuleType("PIL.Image")
+        pil_img.Image = object
+        pil_img.open = lambda _fp: fake_img
+        pil_pkg.Image = pil_img
+
+        doc_synth_mod = types.ModuleType("shobdo_v3.doc_synth")
+        doc_synth_mod.discover_bangla_fonts = lambda: {"bn": ["fake.ttf"], "latin": ["fake.ttf"]}
+        doc_synth_mod.render_prescription_page = lambda *_a, **_k: {"task": "prescription", "image": fake_img, "prompt": "p", "target": "{}", "meta": {}}
+        doc_synth_mod.render_porcha_table_page = lambda *_a, **_k: {"task": "porcha_table", "image": fake_img, "prompt": "p", "target": "<table></table>", "meta": {}}
+        doc_synth_mod.render_bangla_doc_page = lambda *_a, **_k: {"task": "bangla_doc", "image": fake_img, "prompt": "p", "target": "doc", "meta": {}}
+
+        ds_patches = {
+            "pyarrow": pa_mod,
+            "pyarrow.parquet": pq_mod,
+            "huggingface_hub": hf_mod,
+            "PIL": pil_pkg,
+            "PIL.Image": pil_img,
+            "shobdo_v3.doc_synth": doc_synth_mod,
+        }
+        with mock.patch.dict(sys.modules, ds_patches), tempfile.TemporaryDirectory() as tmpdir:
+            c0 = Path(tmpdir) / "skip"
+            m0 = doc_mod.build_datasets(
+                c0,
+                max_htrd_shards=0,
+                max_bong_shards=0,
+                max_chaos_shards=0,
+                max_printed=0,
+                n_rx=0,
+                n_porcha=0,
+                n_doc=0,
+                eval_n=0,
+            )
+            self.assertEqual(m0["train"], [])
+            self.assertNotIn("rifathridoy/bengali-ocr-synthetic", seen_downloads)
+            self.assertNotIn("ai4bharat/sangraha", seen_trees)
+
+            seen_downloads.clear()
+            seen_trees.clear()
+            c1 = Path(tmpdir) / "fetch"
+            m1 = doc_mod.build_datasets(
+                c1,
+                max_htrd_shards=0,
+                max_bong_shards=0,
+                max_chaos_shards=0,
+                max_printed=1,
+                n_rx=0,
+                n_porcha=0,
+                n_doc=1,
+                eval_n=0,
+            )
+            self.assertEqual(len(m1["train"]), 2)
+            self.assertIn("rifathridoy/bengali-ocr-synthetic", seen_downloads)
+            self.assertIn("ai4bharat/sangraha", seen_trees)
+
+
+if __name__ == "__main__":
+    unittest.main()
