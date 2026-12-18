@@ -410,7 +410,25 @@ def _save_pcm16(path: Path, wav) -> None:
 def _load_pcm16(path: Path):
     import numpy as np
 
-    return np.load(path, allow_pickle=False).astype(np.float32) / 32767.0
+    p = Path(path)
+    if p.suffix.lower() in (".flac", ".wav", ".ogg"):
+        import soundfile as sf
+
+        arr, _ = sf.read(str(p), dtype="float32", always_2d=False)
+        arr = np.asarray(arr, dtype=np.float32)
+        if arr.ndim > 1:
+            arr = arr.mean(axis=-1)
+        return arr
+    return np.load(p, allow_pickle=False).astype(np.float32) / 32767.0
+
+
+def _spot_check_audio_paths(items: Any) -> bool:
+    """Verify non-empty item list has existing audio files at head and tail."""
+    if not isinstance(items, list) or not items:
+        return False
+    first_p = items[0].get("path") if isinstance(items[0], dict) else None
+    last_p = items[-1].get("path") if isinstance(items[-1], dict) else None
+    return bool(first_p and last_p and Path(str(first_p)).is_file() and Path(str(last_p)).is_file())
 
 
 def build_datasets(
@@ -428,16 +446,23 @@ def build_datasets(
     pseudo_manifest: str = "",
     eval_n: int = 100,
     include_fleurs_train: bool = False,
+    eval_only: bool = False,
+    min_free_disk_gb: float = 12.0,
 ) -> dict[str, Any]:
     import pyarrow as pa
     import pyarrow.parquet as pq
     from huggingface_hub import HfApi
 
     api = HfApi(token=_hf_write_token())
+    effective_eval_only = bool(eval_only) or (
+        not include_fleurs_train
+        and all(
+            int(x) <= 0
+            for x in (max_subak_shards, max_ben10, max_cv, max_indictts, max_telecom, max_banglish, max_shrutilipi)
+        )
+    )
     raw_tmp = cache_dir / "_raw"
-    audio_dir = cache_dir / "pcm"
-    raw_tmp.mkdir(parents=True, exist_ok=True)
-    audio_dir.mkdir(parents=True, exist_ok=True)
+    audio_dir = (cache_dir / "eval_pcm") if effective_eval_only else (cache_dir / "pcm")
 
     build_args = {
         "max_subak_shards": int(max_subak_shards),
@@ -453,12 +478,67 @@ def build_datasets(
         "eval_n": int(eval_n),
         "include_fleurs_train": bool(include_fleurs_train),
     }
-    manifest_path = cache_dir / "manifest.json"
+    if effective_eval_only:
+        build_args["eval_only"] = True
+    manifest_path = (cache_dir / "eval_manifest.json") if effective_eval_only else (cache_dir / "manifest.json")
     required_evals = {"fleurs_bn_test", "subakko_bd_test", "subakko_noisy_5db", "ben10_dialect_test", "commonvoice_bn_test"}
-    if manifest_path.is_file():
-        cached_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        if required_evals <= set((cached_manifest.get("eval") or {}).keys()) and cached_manifest.get("build_args") == build_args:
+
+    if effective_eval_only:
+        for cand_mp in (cache_dir / "manifest.json", cache_dir / "eval_manifest.json"):
+            if not cand_mp.is_file():
+                continue
+            try:
+                cached_manifest = json.loads(cand_mp.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            cached_eval = cached_manifest.get("eval") or {}
+            cached_ba = cached_manifest.get("build_args") or {}
+            try:
+                cached_eval_n = int(cached_ba.get("eval_n", -1))
+            except Exception:
+                cached_eval_n = -1
+            if required_evals <= set(cached_eval.keys()) and all(
+                _spot_check_audio_paths((cached_eval.get(sp) or [])[: max(1, int(eval_n))])
+                and (cached_eval_n >= int(eval_n) or len(cached_eval.get(sp) or []) >= int(eval_n))
+                for sp in required_evals
+            ):
+                return {
+                    "train": [],
+                    "eval": {sp: list(cached_eval[sp])[:eval_n] for sp in sorted(required_evals)},
+                    "build_args": build_args,
+                }
+    elif manifest_path.is_file():
+        try:
+            cached_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except Exception:
+            cached_manifest = {}
+        cached_eval = cached_manifest.get("eval") or {}
+        cached_train = cached_manifest.get("train") or []
+        cached_ba = cached_manifest.get("build_args") or {}
+        try:
+            cached_eval_n = int(cached_ba.get("eval_n", -1))
+        except Exception:
+            cached_eval_n = -1
+        exact_match = cached_ba == build_args
+        packed_match = (
+            bool(corpus_repo)
+            and cached_ba.get("corpus_repo") == str(corpus_repo)
+            and str(cached_ba.get("pseudo_manifest") or "") == str(pseudo_manifest)
+            and cached_eval_n == int(eval_n)
+            and (bool(cached_manifest.get("packed_corpus_loaded")) or len(cached_train) >= 200000)
+        )
+        if (
+            (exact_match or packed_match)
+            and required_evals <= set(cached_eval.keys())
+            and all(_spot_check_audio_paths(cached_eval.get(sp)) for sp in required_evals)
+            and _spot_check_audio_paths(cached_train)
+        ):
             return cached_manifest
+
+    # Cache miss: reset audio_dir cleanly so stale files never accumulate across runs on warm VMs
+    raw_tmp.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(audio_dir, ignore_errors=True)
+    audio_dir.mkdir(parents=True, exist_ok=True)
 
     eval_sets: dict[str, list[dict[str, Any]]] = {
         "fleurs_bn_test": [],
@@ -528,8 +608,8 @@ def build_datasets(
             cfiles = sorted(_hf_call_retry(api.list_repo_files, corpus_repo, repo_type="dataset", label=f"list {corpus_repo}"))
             eval_parquets = {Path(f).stem: f for f in cfiles if f.startswith("eval/") and f.endswith(".parquet")}
             train_parquets = [f for f in cfiles if f.startswith("train/") and f.endswith(".parquet")]
-            if required_evals <= set(eval_parquets.keys()) and train_parquets:
-                print(f"[asr-v3] Fast-loading pre-packed corpus from {corpus_repo} ({len(train_parquets)} train shards)...", flush=True)
+
+            def _load_packed_evals() -> None:
                 for sp in sorted(required_evals):
                     epq = _hf_download_retry(corpus_repo, eval_parquets[sp], repo_type="dataset", local_dir=str(raw_tmp))
                     try:
@@ -545,32 +625,121 @@ def build_datasets(
                                     _add_item(eval_sets[sp], wav, txt, sp, dur, is_eval=True)
                         del etbl
                     finally:
-                        epq.unlink(missing_ok=True)
+                        Path(epq).unlink(missing_ok=True)
+
+            if effective_eval_only and required_evals <= set(eval_parquets.keys()):
+                print(f"[asr-v3] Fast-loading eval-only splits from {corpus_repo}...", flush=True)
+                _load_packed_evals()
+                if all(len(eval_sets[sp]) > 0 for sp in required_evals):
+                    manifest = {
+                        "train": [],
+                        "eval": eval_sets,
+                        "build_args": build_args,
+                        "packed_corpus_loaded": True,
+                    }
+                    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+                    return manifest
+            elif (not effective_eval_only) and required_evals <= set(eval_parquets.keys()) and train_parquets:
+                print(f"[asr-v3] Fast-loading pre-packed corpus from {corpus_repo} ({len(train_parquets)} train shards)...", flush=True)
+                _load_packed_evals()
                 train_items: list[dict[str, Any]] = []
-                for si, trel in enumerate(train_parquets, 1):
-                    tpq = _hf_download_retry(corpus_repo, trel, repo_type="dataset", local_dir=str(raw_tmp))
+                min_free_bytes = int(max(0.0, float(min_free_disk_gb)) * 1e9)
+                with ThreadPoolExecutor(max_workers=1) as dl_pool:
+                    next_fut = dl_pool.submit(
+                        _hf_download_retry,
+                        corpus_repo,
+                        train_parquets[0],
+                        repo_type="dataset",
+                        local_dir=str(raw_tmp),
+                    )
                     try:
-                        ttbl = pq.read_table(tpq)
-                        for row in ttbl.to_pylist():
-                            txt = canonicalize_bangla_target(str(row.get("text") or ""))
-                            norm = normalize_eval_text(txt)
-                            src = str(row.get("source") or "subakko")
-                            raw_b = row.get("audio_bytes") or ((row.get("audio") or {}).get("bytes") if isinstance(row.get("audio"), dict) else None)
-                            if not norm or len(norm) < 3 or norm in held_texts or not raw_b:
-                                continue
-                            wav, dur = _decode_wav_bytes(raw_b, max_sec=29.5, drop_over_max=True)
-                            if wav is not None:
-                                _add_item(train_items, wav, txt, src, dur, is_eval=False)
-                        del ttbl
-                        pa.default_memory_pool().release_unused()
-                        gc.collect()
+                        for si, _trel in enumerate(train_parquets, 1):
+                            if next_fut is None:
+                                break
+                            cur_fut = next_fut
+                            next_fut = None
+                            tpq = cur_fut.result()
+                            free_now = shutil.disk_usage(cache_dir).free
+                            if min_free_bytes > 0 and free_now < min_free_bytes and train_items:
+                                Path(tpq).unlink(missing_ok=True)
+                                print(
+                                    f"[asr-v3] Disk safety stop at shard {si - 1}/{len(train_parquets)} "
+                                    f"(free={free_now / 1e9:.1f}GB, train={len(train_items)})",
+                                    flush=True,
+                                )
+                                break
+                            if si < len(train_parquets) and (min_free_bytes <= 0 or free_now >= min_free_bytes):
+                                next_fut = dl_pool.submit(
+                                    _hf_download_retry,
+                                    corpus_repo,
+                                    train_parquets[si],
+                                    repo_type="dataset",
+                                    local_dir=str(raw_tmp),
+                                )
+                            try:
+                                ttbl = pq.read_table(tpq)
+                                for row in ttbl.to_pylist():
+                                    txt = canonicalize_bangla_target(str(row.get("text") or ""))
+                                    norm = normalize_eval_text(txt)
+                                    src = str(row.get("source") or "subakko")
+                                    raw_b = row.get("audio_bytes") or ((row.get("audio") or {}).get("bytes") if isinstance(row.get("audio"), dict) else None)
+                                    if not norm or len(norm) < 3 or norm in held_texts or not raw_b:
+                                        continue
+                                    raw_bytes = bytes(raw_b) if isinstance(raw_b, (bytes, bytearray, memoryview)) else None
+                                    row_dur = row.get("dur")
+                                    if (
+                                        raw_bytes is not None
+                                        and raw_bytes[:4] == b"fLaC"
+                                        and isinstance(row_dur, (int, float))
+                                        and not isinstance(row_dur, bool)
+                                        and 0.8 <= float(row_dur) <= 29.5
+                                    ):
+                                        fp = audio_dir / f"u_{uid:07d}.flac"
+                                        uid += 1
+                                        fp.write_bytes(raw_bytes)
+                                        train_items.append({
+                                            "path": str(fp),
+                                            "text": txt,
+                                            "norm": norm,
+                                            "dur": round(float(row_dur), 2),
+                                            "source": src,
+                                        })
+                                    else:
+                                        wav, dur = _decode_wav_bytes(raw_b, max_sec=29.5, drop_over_max=True)
+                                        if wav is not None:
+                                            _add_item(train_items, wav, txt, src, dur, is_eval=False)
+                                del ttbl
+                                pa.default_memory_pool().release_unused()
+                                gc.collect()
+                            finally:
+                                Path(tpq).unlink(missing_ok=True)
+                            if si % 10 == 0 or si == len(train_parquets):
+                                print(f"[asr-v3] Packed shard {si}/{len(train_parquets)}: train={len(train_items)}", flush=True)
+                            if min_free_bytes > 0 and train_items:
+                                free_post = shutil.disk_usage(cache_dir).free
+                                if free_post < min_free_bytes:
+                                    print(
+                                        f"[asr-v3] Disk safety stop at shard {si}/{len(train_parquets)} "
+                                        f"(free={free_post / 1e9:.1f}GB, train={len(train_items)})",
+                                        flush=True,
+                                    )
+                                    break
                     finally:
-                        tpq.unlink(missing_ok=True)
-                    if si % 10 == 0 or si == len(train_parquets):
-                        print(f"[asr-v3] Packed shard {si}/{len(train_parquets)}: train={len(train_items)}", flush=True)
+                        if next_fut is not None:
+                            try:
+                                leftover = next_fut.result()
+                                if leftover is not None:
+                                    Path(leftover).unlink(missing_ok=True)
+                            except Exception:
+                                pass
                 _load_pseudo_rows(train_items)
                 if train_items and all(len(eval_sets[sp]) > 0 for sp in required_evals):
-                    manifest = {"train": train_items, "eval": eval_sets, "build_args": build_args}
+                    manifest = {
+                        "train": train_items,
+                        "eval": eval_sets,
+                        "build_args": build_args,
+                        "packed_corpus_loaded": True,
+                    }
                     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, allow_nan=False), encoding="utf-8")
                     return manifest
             else:
@@ -815,89 +984,92 @@ def build_datasets(
         print(f"[asr-v3] Ben-10 skip warning: {e}", flush=True)
 
     # 5. SUBAK.KO train shards
-    for si, rel in enumerate([f for f in sub_files if "/train-" in f][:max_subak_shards], 1):
-        lp = _hf_download_retry("SUST-CSE-Speech/SUBAK.KO", rel, repo_type="dataset", local_dir=str(raw_tmp))
-        tbl = pq.read_table(lp)
-        for row in tbl.to_pylist():
-            if "yt" in str(row.get("file_path") or "").lower():
-                continue
-            txt, aud = str(row.get("transcription") or row.get("text") or ""), row.get("audio")
-            if txt and isinstance(aud, dict) and aud.get("bytes"):
-                wav, dur = _decode_wav_bytes(aud["bytes"], max_sec=29.5, drop_over_max=True)
-                if wav is not None:
-                    _safe_add_train(wav, txt, "subakko", dur)
-        del tbl
-        lp.unlink(missing_ok=True)
-        pa.default_memory_pool().release_unused()
-        gc.collect()
-        if si % 4 == 0 or si == max_subak_shards:
-            print(f"[asr-v3] SUBAK.KO shard {si}/{max_subak_shards}: train={len(train_items)}", flush=True)
+    if max_subak_shards > 0:
+        for si, rel in enumerate([f for f in sub_files if "/train-" in f][:max_subak_shards], 1):
+            lp = _hf_download_retry("SUST-CSE-Speech/SUBAK.KO", rel, repo_type="dataset", local_dir=str(raw_tmp))
+            tbl = pq.read_table(lp)
+            for row in tbl.to_pylist():
+                if "yt" in str(row.get("file_path") or "").lower():
+                    continue
+                txt, aud = str(row.get("transcription") or row.get("text") or ""), row.get("audio")
+                if txt and isinstance(aud, dict) and aud.get("bytes"):
+                    wav, dur = _decode_wav_bytes(aud["bytes"], max_sec=29.5, drop_over_max=True)
+                    if wav is not None:
+                        _safe_add_train(wav, txt, "subakko", dur)
+            del tbl
+            lp.unlink(missing_ok=True)
+            pa.default_memory_pool().release_unused()
+            gc.collect()
+            if si % 4 == 0 or si == max_subak_shards:
+                print(f"[asr-v3] SUBAK.KO shard {si}/{max_subak_shards}: train={len(train_items)}", flush=True)
 
     # 6. SPRINGLab/IndicTTS_Bengali
-    ind_files = sorted(f for f in _hf_call_retry(api.list_repo_files, "SPRINGLab/IndicTTS_Bengali", repo_type="dataset", label="list IndicTTS") if f.startswith("data/") and f.endswith(".parquet"))
-    ind_added = 0
-    for rel in ind_files:
-        if ind_added >= max_indictts:
-            break
-        lp = _hf_download_retry("SPRINGLab/IndicTTS_Bengali", rel, repo_type="dataset", local_dir=str(raw_tmp))
-        tbl = pq.read_table(lp, columns=["text", "audio"])
-        for txt_raw, aud in zip(tbl.column("text").to_pylist(), tbl.column("audio").to_pylist()):
+    if max_indictts > 0:
+        ind_files = sorted(f for f in _hf_call_retry(api.list_repo_files, "SPRINGLab/IndicTTS_Bengali", repo_type="dataset", label="list IndicTTS") if f.startswith("data/") and f.endswith(".parquet"))
+        ind_added = 0
+        for rel in ind_files:
             if ind_added >= max_indictts:
                 break
-            if txt_raw and isinstance(aud, dict) and aud.get("bytes"):
-                wav, dur = _decode_wav_bytes(aud["bytes"], max_sec=29.5, drop_over_max=True)
-                if wav is not None and _safe_add_train(wav, str(txt_raw), "indictts", dur):
-                    ind_added += 1
-        del tbl
-        lp.unlink(missing_ok=True)
-    print(f"[asr-v3] IndicTTS added={ind_added} (total={len(train_items)})", flush=True)
+            lp = _hf_download_retry("SPRINGLab/IndicTTS_Bengali", rel, repo_type="dataset", local_dir=str(raw_tmp))
+            tbl = pq.read_table(lp, columns=["text", "audio"])
+            for txt_raw, aud in zip(tbl.column("text").to_pylist(), tbl.column("audio").to_pylist()):
+                if ind_added >= max_indictts:
+                    break
+                if txt_raw and isinstance(aud, dict) and aud.get("bytes"):
+                    wav, dur = _decode_wav_bytes(aud["bytes"], max_sec=29.5, drop_over_max=True)
+                    if wav is not None and _safe_add_train(wav, str(txt_raw), "indictts", dur):
+                        ind_added += 1
+            del tbl
+            lp.unlink(missing_ok=True)
+        print(f"[asr-v3] IndicTTS added={ind_added} (total={len(train_items)})", flush=True)
 
     # 7. CommonVoice (17.0 or 22.0) bn train + dev + validated other (strictly deduped vs held_texts)
-    try:
-        cv_added = 0
-        train_cv_repo = str(cv_repo or "fsicoli/common_voice_17_0")
-        train_cv_files = cv_repo_files if (train_cv_repo == "fsicoli/common_voice_17_0" and cv_repo_files) else sorted(_hf_call_retry(api.list_repo_files, train_cv_repo, repo_type="dataset", label=f"list {train_cv_repo}"))
-        cv_splits = [("train", "train"), ("dev", "dev"), ("other", "validated")]
-        for audio_split, tsv_name in cv_splits:
-            if cv_added >= max_cv:
-                break
-            tsv_p = _hf_download_retry(train_cv_repo, f"transcript/bn/{tsv_name}.tsv", repo_type="dataset", local_dir=str(raw_tmp))
-            cv_map: dict[str, str] = {}
-            try:
-                for row in csv.DictReader(io.StringIO(tsv_p.read_text(encoding="utf-8", errors="replace")), delimiter="\t"):
-                    p_bn = str(row.get("path") or "").split("/")[-1]
-                    sent = str(row.get("sentence") or "").strip()
-                    norm = normalize_eval_text(sent)
-                    if p_bn and len(norm) >= 3 and norm not in held_texts:
-                        cv_map[p_bn] = sent
-            finally:
-                tsv_p.unlink(missing_ok=True)
-            cv_tars = [f for f in train_cv_files if f.startswith(f"audio/bn/{audio_split}/") and f.endswith(".tar")]
-            if audio_split == "other":
-                cv_tars = cv_tars[:30]
-            for tar_rel in cv_tars:
+    if max_cv > 0:
+        try:
+            cv_added = 0
+            train_cv_repo = str(cv_repo or "fsicoli/common_voice_17_0")
+            train_cv_files = cv_repo_files if (train_cv_repo == "fsicoli/common_voice_17_0" and cv_repo_files) else sorted(_hf_call_retry(api.list_repo_files, train_cv_repo, repo_type="dataset", label=f"list {train_cv_repo}"))
+            cv_splits = [("train", "train"), ("dev", "dev"), ("other", "validated")]
+            for audio_split, tsv_name in cv_splits:
                 if cv_added >= max_cv:
                     break
-                tp = _hf_download_retry(train_cv_repo, tar_rel, repo_type="dataset", local_dir=str(raw_tmp))
+                tsv_p = _hf_download_retry(train_cv_repo, f"transcript/bn/{tsv_name}.tsv", repo_type="dataset", local_dir=str(raw_tmp))
+                cv_map: dict[str, str] = {}
                 try:
-                    with tarfile.open(tp, "r:*") as tf:
-                        for mem in tf:
-                            if cv_added >= max_cv:
-                                break
-                            if not mem.isfile():
-                                continue
-                            bn = mem.name.split("/")[-1]
-                            if bn in cv_map:
-                                fobj = tf.extractfile(mem)
-                                if fobj is not None:
-                                    wav, dur = _decode_wav_bytes(fobj.read(), max_sec=29.5, drop_over_max=True)
-                                    if wav is not None and _safe_add_train(wav, cv_map[bn], "common_voice", dur):
-                                        cv_added += 1
+                    for row in csv.DictReader(io.StringIO(tsv_p.read_text(encoding="utf-8", errors="replace")), delimiter="\t"):
+                        p_bn = str(row.get("path") or "").split("/")[-1]
+                        sent = str(row.get("sentence") or "").strip()
+                        norm = normalize_eval_text(sent)
+                        if p_bn and len(norm) >= 3 and norm not in held_texts:
+                            cv_map[p_bn] = sent
                 finally:
-                    tp.unlink(missing_ok=True)
-        print(f"[asr-v3] {train_cv_repo} bn train+dev+validated added={cv_added} (total={len(train_items)})", flush=True)
-    except Exception as e:
-        print(f"[asr-v3] CommonVoice train skip warning: {e}", flush=True)
+                    tsv_p.unlink(missing_ok=True)
+                cv_tars = [f for f in train_cv_files if f.startswith(f"audio/bn/{audio_split}/") and f.endswith(".tar")]
+                if audio_split == "other":
+                    cv_tars = cv_tars[:30]
+                for tar_rel in cv_tars:
+                    if cv_added >= max_cv:
+                        break
+                    tp = _hf_download_retry(train_cv_repo, tar_rel, repo_type="dataset", local_dir=str(raw_tmp))
+                    try:
+                        with tarfile.open(tp, "r:*") as tf:
+                            for mem in tf:
+                                if cv_added >= max_cv:
+                                    break
+                                if not mem.isfile():
+                                    continue
+                                bn = mem.name.split("/")[-1]
+                                if bn in cv_map:
+                                    fobj = tf.extractfile(mem)
+                                    if fobj is not None:
+                                        wav, dur = _decode_wav_bytes(fobj.read(), max_sec=29.5, drop_over_max=True)
+                                        if wav is not None and _safe_add_train(wav, cv_map[bn], "common_voice", dur):
+                                            cv_added += 1
+                    finally:
+                        tp.unlink(missing_ok=True)
+            print(f"[asr-v3] {train_cv_repo} bn train+dev+validated added={cv_added} (total={len(train_items)})", flush=True)
+        except Exception as e:
+            print(f"[asr-v3] CommonVoice train skip warning: {e}", flush=True)
 
     # 8. Optional google/fleurs bn_in train + validation (strictly after all held_texts are locked)
     if include_fleurs_train:
@@ -1044,7 +1216,8 @@ def build_datasets(
         print(f"[asr-v3] Shrutilipi added={shr_added} (total={len(train_items)})", flush=True)
 
     # 12. Optional cross-architecture consensus pseudo-labeled clips
-    _load_pseudo_rows(train_items)
+    if not effective_eval_only:
+        _load_pseudo_rows(train_items)
 
     manifest = {"train": train_items, "eval": eval_sets, "build_args": build_args}
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, allow_nan=False), encoding="utf-8")

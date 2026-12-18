@@ -3300,6 +3300,235 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
         self.assertIsNone(g["nodes"]["V3-EXP-MOB"]["composite_wer"])
         self.assertNotIn("V3-EXP-MOB", g["pareto_frontier"])
 
+    def test_packed_corpus_fast_loader_flac_eval_only_and_disk_guard(self) -> None:
+        asr_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py", "shobdo_test_asr_packed_loader")
+
+        # Static guard: model_soup_v3.py and bench_v3_baselines.py pass eval_only=True
+        soup_src = (REPO_ROOT / "scripts" / "v3" / "model_soup_v3.py").read_text(encoding="utf-8")
+        bench_src = (REPO_ROOT / "scripts" / "v3" / "bench_v3_baselines.py").read_text(encoding="utf-8")
+        self.assertEqual(soup_src.count("eval_only=True"), 3)
+        self.assertIn("eval_only=True", bench_src)
+
+        # 1. Verify _load_pcm16 supports .flac via soundfile.read and .npy via np.load in both modules
+        bench_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "bench_v3_baselines.py", "shobdo_test_bench_pcm16")
+
+        class _FakeArray:
+            def __init__(self, vals):
+                self.vals = vals
+                self.ndim = 2 if (vals and isinstance(vals[0], list)) else 1
+
+            def mean(self, axis=-1):
+                return _FakeArray([sum(row) / len(row) for row in self.vals])
+
+            def astype(self, _dt):
+                return self
+
+            def __truediv__(self, denom: float):
+                return _FakeArray([v / denom for v in self.vals])
+
+        sf_calls: list[str] = []
+        np_calls: list[str] = []
+
+        def _fake_sf_read(path_str: str, dtype: str = "float32", always_2d: bool = False):
+            sf_calls.append(path_str)
+            return [[0.2, 0.4], [-0.4, -0.2]], 16000
+
+        np_stub = types.ModuleType("numpy")
+        np_stub.float32 = "float32"
+        np_stub.asarray = lambda arr, dtype=None: arr if isinstance(arr, _FakeArray) else _FakeArray(arr)
+        np_stub.load = lambda p, allow_pickle=False: (np_calls.append(str(p)) or _FakeArray([3276.7, -3276.7]))
+        sf_stub = types.ModuleType("soundfile")
+        sf_stub.read = _fake_sf_read
+
+        with mock.patch.dict(sys.modules, {"numpy": np_stub, "soundfile": sf_stub}):
+            for mod in (asr_mod, bench_mod):
+                flac_arr = mod._load_pcm16(Path("/tmp/sample.flac"))
+                npy_arr = mod._load_pcm16(Path("/tmp/sample.npy"))
+                self.assertEqual([round(x, 4) for x in flac_arr.vals], [0.3, -0.3])
+                self.assertEqual([round(x, 4) for x in npy_arr.vals], [0.1, -0.1])
+        self.assertEqual(len(sf_calls), 2)
+        self.assertEqual(len(np_calls), 2)
+
+        # 2. Test eval_only isolation, zero-decode FLAC train fast path, warm cache reuse, and disk guard
+        eval_splits = (
+            "ben10_dialect_test",
+            "commonvoice_bn_test",
+            "fleurs_bn_test",
+            "subakko_bd_test",
+            "subakko_noisy_5db",
+        )
+        repo_tables: dict[str, list[dict[str, object]]] = {
+            f"eval/{sp}.parquet": [{"text": f"নমুনা {sp}", "audio_bytes": b"RIFF_EVAL"}]
+            for sp in eval_splits
+        }
+        repo_tables["train/shard_0000.parquet"] = [
+            {"text": "নমুনা fleurs_bn_test", "dur": 2.1, "source": "subakko", "audio_bytes": b"fLaC_LEAK"},
+            {"text": "আমি বাংলায় কথা বলি এক", "dur": 2.4, "source": "subakko", "audio_bytes": b"fLaC_TRAIN_0"},
+            {"text": "বাংলাদেশ সুন্দর দেশ দুই", "dur": 3.1, "source": "shrutilipi", "audio_bytes": b"fLaC_TRAIN_1"},
+        ]
+        repo_tables["train/shard_0001.parquet"] = [
+            {"text": "নতুন বাক্য বাংলা তিন", "dur": 2.7, "source": "common_voice", "audio_bytes": b"fLaC_TRAIN_2"},
+        ]
+        repo_tables["train/shard_0002.parquet"] = [
+            {"text": "শেষ বাক্য বাংলা চার", "dur": 2.9, "source": "telecom", "audio_bytes": b"fLaC_TRAIN_3"},
+        ]
+
+        list_calls: list[str] = []
+        dl_calls: list[str] = []
+        decode_calls: list[bytes] = []
+
+        class _FakeHfApi:
+            def __init__(self, token=None) -> None:
+                self.token = token
+
+            def list_repo_files(self, repo_id: str, repo_type: str = "dataset"):
+                list_calls.append(repo_id)
+                return sorted(repo_tables.keys())
+
+        def _fake_hf_dl(repo_id: str, filename: str, repo_type: str = "dataset", local_dir: str = ".") -> Path:
+            dl_calls.append(filename)
+            out_p = Path(local_dir) / filename
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            out_p.write_text(filename, encoding="utf-8")
+            return out_p
+
+        def _fake_decode(raw_bytes: bytes, *, target_sr: int = 16000, max_sec: float = 30.0, drop_over_max: bool = False):
+            decode_calls.append(raw_bytes)
+            return [0.05, -0.05], 2.0
+
+        def _fake_save(path: Path, _wav) -> None:
+            Path(path).write_bytes(b"FAKE_NPY")
+
+        pa_stub = types.ModuleType("pyarrow")
+        pa_stub.default_memory_pool = lambda: types.SimpleNamespace(release_unused=lambda: None)
+        pq_stub = types.ModuleType("pyarrow.parquet")
+        pq_stub.read_table = lambda path: types.SimpleNamespace(
+            to_pylist=lambda: list(repo_tables[Path(path).read_text(encoding="utf-8")])
+        )
+        pa_stub.parquet = pq_stub
+        hf_stub = types.ModuleType("huggingface_hub")
+        hf_stub.HfApi = _FakeHfApi
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_root = Path(tmpdir)
+            cache_eval = tmp_root / "eval_cache"
+            (cache_eval / "pcm").mkdir(parents=True, exist_ok=True)
+            sentinel_manifest = '{"train": [{"path": "sentinel"}], "eval": {}, "build_args": {"eval_n": 1}}'
+            (cache_eval / "manifest.json").write_text(sentinel_manifest, encoding="utf-8")
+            (cache_eval / "pcm" / "keep.npy").write_bytes(b"KEEP")
+
+            with (
+                mock.patch.dict(sys.modules, {"pyarrow": pa_stub, "pyarrow.parquet": pq_stub, "huggingface_hub": hf_stub}),
+                mock.patch.object(asr_mod, "_hf_download_retry", side_effect=_fake_hf_dl),
+                mock.patch.object(asr_mod, "_decode_wav_bytes", side_effect=_fake_decode),
+                mock.patch.object(asr_mod, "_save_pcm16", side_effect=_fake_save),
+            ):
+                # A. eval_only downloads ONLY eval/*.parquet and leaves warm manifest.json/pcm untouched
+                ev_res = asr_mod.build_datasets(
+                    cache_eval,
+                    corpus_repo="muhib-karim/shobdo-v3-asr-corpus",
+                    max_subak_shards=0,
+                    max_ben10=0,
+                    max_cv=0,
+                    max_indictts=0,
+                    max_telecom=0,
+                    max_banglish=0,
+                    max_shrutilipi=0,
+                    eval_n=1,
+                    eval_only=True,
+                )
+                self.assertEqual(ev_res["train"], [])
+                self.assertEqual(len(dl_calls), 5)
+                self.assertTrue(all(fn.startswith("eval/") for fn in dl_calls))
+                self.assertTrue((cache_eval / "eval_manifest.json").is_file())
+                self.assertEqual((cache_eval / "manifest.json").read_text(encoding="utf-8"), sentinel_manifest)
+                self.assertTrue((cache_eval / "pcm" / "keep.npy").is_file())
+
+                # Second eval_only call hits eval_manifest.json with zero HF requests
+                list_calls.clear()
+                dl_calls.clear()
+                ev_cached = asr_mod.build_datasets(
+                    cache_eval,
+                    corpus_repo="muhib-karim/shobdo-v3-asr-corpus",
+                    eval_n=1,
+                    eval_only=True,
+                )
+                self.assertEqual(list_calls, [])
+                self.assertEqual(dl_calls, [])
+                self.assertEqual(sorted(ev_cached["eval"].keys()), list(eval_splits))
+
+                # B. Full corpus_repo load writes zero-decode .flac train files, filters leaks, cleans stale files
+                cache_full = tmp_root / "full_cache"
+                (cache_full / "pcm").mkdir(parents=True, exist_ok=True)
+                stale_fp = cache_full / "pcm" / "stale_old.npy"
+                stale_fp.write_bytes(b"STALE")
+                decode_calls.clear()
+                dl_calls.clear()
+                list_calls.clear()
+                with mock.patch.object(
+                    asr_mod.shutil,
+                    "disk_usage",
+                    return_value=types.SimpleNamespace(total=80_000_000_000, used=20_000_000_000, free=50_000_000_000),
+                ):
+                    full_res = asr_mod.build_datasets(
+                        cache_full,
+                        corpus_repo="muhib-karim/shobdo-v3-asr-corpus",
+                        max_cv=35000,
+                        eval_n=1,
+                        include_fleurs_train=True,
+                    )
+                self.assertFalse(stale_fp.exists())
+                self.assertTrue(full_res.get("packed_corpus_loaded"))
+                self.assertEqual(len(full_res["train"]), 4)
+                self.assertTrue(all(str(it["path"]).endswith(".flac") and Path(it["path"]).is_file() for it in full_res["train"]))
+                self.assertEqual(len(decode_calls), 5)  # eval rows only, 0 train rows decoded
+                self.assertEqual(list((cache_full / "_raw").rglob("*.parquet")), [])
+
+                # Warm cache reuse across legacy arg differences (max_cv=1500 vs 35000) & eval_only reuse from manifest.json
+                list_calls.clear()
+                dl_calls.clear()
+                warm_res = asr_mod.build_datasets(
+                    cache_full,
+                    corpus_repo="muhib-karim/shobdo-v3-asr-corpus",
+                    max_cv=1500,
+                    eval_n=1,
+                    include_fleurs_train=False,
+                )
+                warm_ev = asr_mod.build_datasets(
+                    cache_full,
+                    corpus_repo="muhib-karim/shobdo-v3-asr-corpus",
+                    eval_n=1,
+                    eval_only=True,
+                )
+                self.assertEqual(list_calls, [])
+                self.assertEqual(dl_calls, [])
+                self.assertEqual(len(warm_res["train"]), 4)
+                self.assertEqual(warm_ev["train"], [])
+                self.assertEqual(sorted(warm_ev["eval"].keys()), list(eval_splits))
+
+                # C. Disk safety guard halts cleanly after shard 1 when free space falls below min_free_disk_gb
+                cache_disk = tmp_root / "disk_guard_cache"
+                dl_calls.clear()
+                disk_iter = iter([
+                    types.SimpleNamespace(total=80_000_000_000, used=55_000_000_000, free=25_000_000_000),
+                    types.SimpleNamespace(total=80_000_000_000, used=72_000_000_000, free=8_000_000_000),
+                    types.SimpleNamespace(total=80_000_000_000, used=72_000_000_000, free=8_000_000_000),
+                ])
+                with (
+                    mock.patch.object(asr_mod.shutil, "disk_usage", side_effect=lambda _p: next(disk_iter, types.SimpleNamespace(total=80_000_000_000, used=72_000_000_000, free=8_000_000_000))),
+                    contextlib.redirect_stdout(io.StringIO()) as disk_buf,
+                ):
+                    guard_res = asr_mod.build_datasets(
+                        cache_disk,
+                        corpus_repo="muhib-karim/shobdo-v3-asr-corpus",
+                        eval_n=1,
+                        min_free_disk_gb=12.0,
+                    )
+                self.assertIn("Disk safety stop", disk_buf.getvalue())
+                self.assertEqual(len(guard_res["train"]), 2)
+                self.assertNotIn("train/shard_0002.parquet", dl_calls)
+                self.assertEqual(list((cache_disk / "_raw").rglob("*.parquet")), [])
+
 
 if __name__ == "__main__":
     unittest.main()

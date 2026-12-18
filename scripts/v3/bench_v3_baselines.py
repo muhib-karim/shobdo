@@ -206,7 +206,16 @@ def _save_pcm16(path: Path, wav) -> None:
 def _load_pcm16(path: Path):
     import numpy as np
 
-    return np.load(path, allow_pickle=False).astype(np.float32) / 32767.0
+    p = Path(path)
+    if p.suffix.lower() in (".flac", ".wav", ".ogg"):
+        import soundfile as sf
+
+        arr, _ = sf.read(str(p), dtype="float32", always_2d=False)
+        arr = np.asarray(arr, dtype=np.float32)
+        if arr.ndim > 1:
+            arr = arr.mean(axis=-1)
+        return arr
+    return np.load(p, allow_pickle=False).astype(np.float32) / 32767.0
 
 
 def build_asr_eval_sets(cache_dir: Path, *, eval_n: int = 100, include_all_splits: bool = False) -> dict[str, list[dict[str, Any]]]:
@@ -224,6 +233,7 @@ def build_asr_eval_sets(cache_dir: Path, *, eval_n: int = 100, include_all_split
             max_banglish=0,
             corpus_repo="muhib-karim/shobdo-v3-asr-corpus",
             eval_n=eval_n,
+            eval_only=True,
         )
         return dict(m["eval"])
     import pyarrow.parquet as pq

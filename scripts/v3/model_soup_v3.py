@@ -195,7 +195,7 @@ def _run_soup(args, hf_tok: str | None) -> int:
     dtype = torch.bfloat16 if use_bf16 else (torch.float16 if device == "cuda" else torch.float32)
 
     cache_dir = Path("/content/v3_asr_cache")
-    manifest = build_datasets(cache_dir, corpus_repo=args.corpus_repo, max_subak_shards=1, max_indictts=50, max_ben10=50, max_cv=50, max_telecom=0, max_banglish=0, eval_n=args.eval_n)
+    manifest = build_datasets(cache_dir, corpus_repo=args.corpus_repo, max_subak_shards=0, max_indictts=0, max_ben10=0, max_cv=0, max_telecom=0, max_banglish=0, eval_n=args.eval_n, eval_only=True)
     eval_sets = manifest["eval"]
 
     specs = parse_candidate_spec(args.candidates)
@@ -309,7 +309,7 @@ def _run_pseudo(args, hf_tok: str | None) -> int:
     dtype = torch.bfloat16 if use_bf16 else (torch.float16 if device == "cuda" else torch.float32)
 
     cache_dir = Path("/content/v3_asr_cache")
-    manifest = build_datasets(cache_dir, corpus_repo=args.corpus_repo, max_subak_shards=1, max_indictts=50, max_ben10=50, max_cv=50, max_telecom=0, max_banglish=0, eval_n=args.eval_n)
+    manifest = build_datasets(cache_dir, corpus_repo=args.corpus_repo, max_subak_shards=0, max_indictts=0, max_ben10=0, max_cv=0, max_telecom=0, max_banglish=0, eval_n=args.eval_n, eval_only=True)
     held_norms = {it["norm"] for sp in manifest["eval"].values() for it in sp}
 
     work_dir = Path("/content/v3_pseudo")
@@ -480,7 +480,7 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
     dtype = torch.bfloat16 if use_bf16 else (torch.float16 if device == "cuda" else torch.float32)
 
     cache_dir = Path("/content/v3_asr_cache")
-    manifest = build_datasets(cache_dir, corpus_repo=args.corpus_repo, max_subak_shards=1, max_indictts=50, max_ben10=50, max_cv=50, max_telecom=0, max_banglish=0, eval_n=args.eval_n)
+    manifest = build_datasets(cache_dir, corpus_repo=args.corpus_repo, max_subak_shards=0, max_indictts=0, max_ben10=0, max_cv=0, max_telecom=0, max_banglish=0, eval_n=args.eval_n, eval_only=True)
     eval_sets = manifest["eval"]
 
     work_dir = Path("/content/v3_ensemble")
