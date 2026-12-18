@@ -215,6 +215,41 @@ def _probe_remote_attach(base: list[str], session: str, env: dict[str, str]) -> 
     return None
 
 
+def _probe_remote_reuse(
+    base: list[str],
+    session: str,
+    env: dict[str, str],
+    *,
+    attempts: int = 3,
+) -> bool:
+    """Probe an existing warm Colab VM for reuse with retries against transient rc=124 timeouts."""
+    max_tries = max(1, int(attempts))
+    for attempt in range(max_tries):
+        res = subprocess.run(
+            ["timeout", "35", *base, "exec", "-s", session, "--timeout", "28"],
+            env=env,
+            input="print('REUSE_OK')\n",
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if res.returncode == 0 and "REUSE_OK" in (res.stdout or ""):
+            return True
+        combined = ((res.stderr or "") + "\n" + (res.stdout or "")).strip()
+        lines = [ln.strip() for ln in combined.splitlines() if ln.strip()]
+        err_snippet = (lines[-1] if lines else "")[:160]
+        print(
+            f"[v3-launch] Reuse probe attempt {attempt + 1}/{max_tries} rc={res.returncode}: {err_snippet}",
+            flush=True,
+        )
+        low = combined.lower()
+        if "not found" in low or "no active session" in low:
+            break
+        if attempt < max_tries - 1:
+            time.sleep(4)
+    return False
+
+
 def _effective_max_hours(
     requested_hours: float,
     extra_args: list[str],
@@ -316,15 +351,11 @@ def main() -> int:
 
     if allocated_tier is None and args.reuse_existing and cfg_path.is_file():
         print(f"[v3-launch] Probing existing session {args.account}/{args.session} for reuse...", flush=True)
-        probe = subprocess.run(
-            ["timeout", "25", *base, "exec", "-s", args.session, "--timeout", "20"],
-            env=env, input="print('REUSE_OK')\n", capture_output=True, text=True, check=False,
-        )
-        if probe.returncode == 0 and "REUSE_OK" in (probe.stdout or ""):
+        if _probe_remote_reuse(base, args.session, env):
             allocated_tier = "REUSED"
             print(f"[v3-launch] Reusing active {args.account}/{args.session} immediately!", flush=True)
         else:
-            print(f"[v3-launch] Reuse probe failed (rc={probe.returncode}); resetting session...", flush=True)
+            print("[v3-launch] Reuse probe failed after retries; resetting session...", flush=True)
 
     if allocated_tier is None:
         if args.session in owned or cfg_path.is_file():

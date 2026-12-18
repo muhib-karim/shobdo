@@ -3865,6 +3865,51 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
         self.assertNotIn("V3-MOB-V6-02", ids_closed)
         self.assertNotIn("V3-SOTA-BENCH-02", ids_closed)
 
+    def test_launch_reuse_probe_retries_transient_timeout_and_stops_on_missing(self) -> None:
+        launch_path = REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py"
+        launch_mod = load_script_module(launch_path, "shobdo_test_launch_reuse_retry")
+
+        transient_calls = 0
+
+        def _fake_transient(*_a, **_kw):
+            nonlocal transient_calls
+            transient_calls += 1
+            if transient_calls == 1:
+                return subprocess.CompletedProcess([], 124, "", "timed out")
+            return subprocess.CompletedProcess([], 0, "REUSE_OK\n", "")
+
+        sleeps_ok: list[float] = []
+        with (
+            mock.patch.object(launch_mod.subprocess, "run", side_effect=_fake_transient),
+            mock.patch.object(launch_mod.time, "sleep", side_effect=lambda s: sleeps_ok.append(float(s))),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            ok = launch_mod._probe_remote_reuse(["colab", "--account", "karim"], "shobdo-v3-asr-full", {})
+        self.assertTrue(ok)
+        self.assertEqual(transient_calls, 2)
+        self.assertEqual(sleeps_ok, [4.0])
+
+        missing_calls = 0
+
+        def _fake_missing(*_a, **_kw):
+            nonlocal missing_calls
+            missing_calls += 1
+            return subprocess.CompletedProcess([], 1, "", "Session 'shobdo-v3-asr-full' not found.")
+
+        sleeps_missing: list[float] = []
+        with (
+            mock.patch.object(launch_mod.subprocess, "run", side_effect=_fake_missing),
+            mock.patch.object(launch_mod.time, "sleep", side_effect=lambda s: sleeps_missing.append(float(s))),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            ok_missing = launch_mod._probe_remote_reuse(["colab", "--account", "karim"], "shobdo-v3-asr-full", {})
+        self.assertFalse(ok_missing)
+        self.assertEqual(missing_calls, 1)
+        self.assertEqual(sleeps_missing, [])
+
+        launch_src = launch_path.read_text(encoding="utf-8")
+        self.assertIn("_probe_remote_reuse(", launch_src)
+
 
 if __name__ == "__main__":
     unittest.main()
