@@ -534,6 +534,11 @@ class TestLaunchV3JobSafetyParser(unittest.TestCase):
         self.assertIn("pid_alive", src)
         self.assertIn("export USE_TF=0", src)
         self.assertIn("export TRANSFORMERS_NO_TF=1", src)
+        self.assertIn("export USE_FLAX=0", src)
+        self.assertIn("export USE_JAX=0", src)
+        self.assertIn("export TRANSFORMERS_NO_FLAX=1", src)
+        self.assertIn("export TRANSFORMERS_NO_JAX=1", src)
+        self.assertIn("ml_dtypes>=0.5", src)
 
     def test_parse_owned_sessions_filters_maps_and_deduplicates(self) -> None:
         mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py", "shobdo_test_launch_v3_job")

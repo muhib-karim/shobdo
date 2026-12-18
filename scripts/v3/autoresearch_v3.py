@@ -1842,6 +1842,7 @@ def main(argv: list[str] | None = None) -> int:
                     "started_at": _now_utc(),
                     "started_mono": time.monotonic(),
                     "keep_warm": keep_warm_flag,
+                    "attached": True,
                 }
                 state["active"][spec["exp_id"]] = {"account": acct, "session": sess, "gpu": gpu, "pid": proc.pid}
                 state["experiments_launched"] += 1
@@ -1988,11 +1989,21 @@ def main(argv: list[str] | None = None) -> int:
                     )
                     continue
 
-                # Fetch fresh metrics from Hugging Face Hub / local out_dir
+                # Skip stale HF metrics when a fresh launch crashed before any eval/save output
+                startup_crash = (
+                    rc != 0
+                    and not info.get("attached", False)
+                    and "EVAL" not in log_tail
+                    and "Pushed metrics" not in log_tail
+                    and "Saved" not in log_tail
+                )
                 local_metrics_p = REPO_ROOT / spec["local_dir"] / "eval_metrics.json"
                 subdir = str(spec.get("hf_subdir") or "").strip("/")
                 track = str(spec["track"])
-                if _is_export_spec(spec):
+                if startup_crash:
+                    exp_data = None
+                    root_data = None
+                elif _is_export_spec(spec):
                     exp_data = _fetch_hf_json(spec["hf_repo"], "offline_exports.json", REPO_ROOT / spec["local_dir"] / "offline_exports.json")
                     root_data = None
                 elif track == "asr_corpus":
@@ -2231,6 +2242,7 @@ def main(argv: list[str] | None = None) -> int:
                         "started_at": _now_utc(),
                         "started_mono": now_disp,
                         "keep_warm": keep_warm_flag,
+                        "attached": False,
                     }
                     if not reuse_existing:
                         acct_counts[acct] = acct_counts.get(acct, 0) + 1
