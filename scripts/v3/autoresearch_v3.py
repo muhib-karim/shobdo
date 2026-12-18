@@ -40,9 +40,9 @@ MAX_CONCURRENT_VMS = 8
 MAX_PER_ACCOUNT = 4
 MIN_CU_RESERVE = 1000.0
 DEFAULT_POLL_INTERVAL = 90
-ALLOC_BACKOFF_S = 300.0
+ALLOC_BACKOFF_S = 90.0
 WARM_IDLE_TTL_S = 180.0
-DEAD_TIER_TTL_S = 1800.0
+DEAD_TIER_TTL_S = 900.0
 
 _INFRA_TRACKS = {"asr_corpus", "asr_kenlm", "asr_pseudo", "asr_sota_bench"}
 _NON_ASR_TRACKS = {"doc_v3", "tts"}
@@ -65,6 +65,10 @@ TSV_HEADER = "\t".join([
 
 def _now_utc() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _fmt_utc_after(delta_s: float) -> str:
+    return datetime.fromtimestamp(time.time() + max(0.0, float(delta_s)), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _short_git_sha() -> str:
@@ -1044,7 +1048,8 @@ def _make_export_job(kind: str) -> dict[str, Any]:
             "hf_subdir": "",
             "local_dir": "results/v3/asr_export_mobile",
             "script": "scripts/v3/export_asr_mobile.py",
-            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "tiers": "CPU-HM,CPU",
+            "keep_warm": False,
             "max_hours": 1.5,
             "is_export": True,
             "hypothesis": "Export Whisper-small full FT to verified GGUF (q4_k/q5_0/q8_0), CTranslate2 INT8, and ONNX INT8",
@@ -1064,7 +1069,8 @@ def _make_export_job(kind: str) -> dict[str, Any]:
         "hf_subdir": "",
         "local_dir": "results/v3/asr_export_flagship",
         "script": "scripts/v3/export_asr_mobile.py",
-        "tiers": "H100,A100,G4,L4,T4-HM,T4",
+        "tiers": "CPU-HM,CPU",
+        "keep_warm": False,
         "max_hours": 1.5,
         "is_export": True,
         "hypothesis": "Merge LoRA and export Whisper-large-v3-turbo to verified GGUF (q4_k/q5_0/q8_0) + CT2 INT8",
@@ -1310,6 +1316,20 @@ def _is_alloc_failure(rc: int, log_tail: str, exp_data: dict[str, Any] | None = 
     return any(m in log_tail for m in markers)
 
 
+def _is_transient_hf_crash(rc: int, log_tail: str) -> bool:
+    """Return True when a remote script exited non-zero due to transient HF Hub rate-limits or network errors."""
+    if rc in (0, 124, 137) or not log_tail:
+        return False
+    markers = (
+        "429 Client Error",
+        "Too Many Requests",
+        "LocalEntryNotFoundError",
+        "ReadTimeoutError",
+        "ConnectionResetError",
+    )
+    return any(m in log_tail for m in markers)
+
+
 def _prefers_cpu_tier(spec: dict[str, Any]) -> bool:
     if str(spec.get("track") or "") in ("asr_corpus", "asr_kenlm"):
         return True
@@ -1365,14 +1385,14 @@ def _handle_alloc_failure(
     backoff_until[account] = now_mono + ALLOC_BACKOFF_S * min(3, retries)
     if any(
         tok in log_tail
-        for tok in ("503", "Unavailable", "Tier H100 unavailable", "Tier A100 unavailable", "Tier G4 unavailable")
+        for tok in ("503", "502", "504", "Service Unavailable", "Internal Server Error")
     ):
         dead_high_tiers_until[account] = now_mono + DEAD_TIER_TTL_S
     if retries <= max_retries:
         retry_spec = dict(spec)
         retry_spec["_alloc_retries"] = retries
         retry_spec["preferred_account"] = "karim" if account == "muhib" else "muhib"
-        queue.insert(0, retry_spec)
+        queue.append(retry_spec)
         return True
     return False
 
@@ -1416,6 +1436,7 @@ def _select_next_experiment(
     backoff_until: dict[str, float],
     now_mono: float,
     warm_sessions: dict[str, list[dict[str, Any]]] | None = None,
+    cpu_backoff_until: dict[str, float] | None = None,
 ) -> tuple[int, str] | None:
     """Pick the highest-priority non-conflicting experiment and target account (reusing warm VMs first)."""
     if len(active_jobs) >= MAX_CONCURRENT_VMS:
@@ -1424,11 +1445,18 @@ def _select_next_experiment(
     active_targets = {_repo_target_key(j["spec"]) for j in active_jobs.values()}
     active_non_asr = sum(1 for j in active_jobs.values() if str(j["spec"].get("track") or "") in _NON_ASR_TRACKS)
     total_active = sum(account_counts.values())
+    cpu_backoff = cpu_backoff_until if cpu_backoff_until is not None else backoff_until
+    provisioning_gpu_accts = {
+        str(j.get("account") or "")
+        for j in active_jobs.values()
+        if str(j.get("gpu") or "") == "provisioning" and not _prefers_cpu_tier(j.get("spec") or {})
+    }
 
     warm_accts = [a for a in ("muhib", "karim") if (warm_sessions or {}).get(a)]
     fresh_accts = [
         a for a in ("muhib", "karim")
         if a not in warm_accts
+        and a not in provisioning_gpu_accts
         and total_active < MAX_CONCURRENT_VMS
         and account_counts.get(a, 0) < MAX_PER_ACCOUNT
         and now_mono >= backoff_until.get(a, 0.0)
@@ -1437,9 +1465,9 @@ def _select_next_experiment(
         a for a in ("muhib", "karim")
         if total_active < MAX_CONCURRENT_VMS
         and account_counts.get(a, 0) < MAX_PER_ACCOUNT
-        and now_mono >= backoff_until.get(a, 0.0)
+        and now_mono >= cpu_backoff.get(a, 0.0)
     ]
-    if not warm_accts and not fresh_accts:
+    if not warm_accts and not fresh_accts and not cpu_accts:
         return None
 
     for idx, spec in enumerate(queue):
@@ -1677,6 +1705,7 @@ def main(argv: list[str] | None = None) -> int:
     active_jobs: dict[str, dict[str, Any]] = {}
     warm_sessions: dict[str, list[dict[str, Any]]] = {"muhib": [], "karim": []}
     backoff_until: dict[str, float] = {"muhib": 0.0, "karim": 0.0}
+    cpu_backoff_until: dict[str, float] = {"muhib": 0.0, "karim": 0.0}
     dead_high_tiers_until: dict[str, float] = {"muhib": 0.0, "karim": 0.0}
     state: dict[str, Any] = {
         "started_at": _now_utc(),
@@ -1727,7 +1756,7 @@ def main(argv: list[str] | None = None) -> int:
                     continue
                 spec = {
                     **meta,
-                    "max_hours": 3.6,
+                    "max_hours": float(meta.get("max_hours") or 3.6),
                     "args": list(meta.get("args") or []),
                 }
                 keep_warm_flag = (
@@ -1818,18 +1847,22 @@ def main(argv: list[str] | None = None) -> int:
                     gpu_used = "TPU"
 
                 now_mono = time.monotonic()
+                is_cpu_job = _prefers_cpu_tier(spec)
                 if _is_alloc_failure(rc, log_tail, None):
+                    target_backoff = cpu_backoff_until if is_cpu_job else backoff_until
                     requeued = _handle_alloc_failure(
                         spec,
                         acct,
                         queue,
-                        backoff_until,
+                        target_backoff,
                         dead_high_tiers_until,
                         log_tail,
                         now_mono,
                         max_retries=48,
                     )
-                    state["backoff_until_utc"][acct] = _now_utc()
+                    delta_s = max(0.0, target_backoff.get(acct, now_mono) - now_mono)
+                    bo_key = f"{acct}:cpu" if is_cpu_job else acct
+                    state["backoff_until_utc"][bo_key] = _fmt_utc_after(delta_s)
                     _stop_session_safe(acct, sess)
                     if requeued:
                         if eid in graph.get("nodes", {}):
@@ -1837,22 +1870,33 @@ def main(argv: list[str] | None = None) -> int:
                             save_graph(graph)
                         _save_state(state)
                         print(
-                            f"[autoresearch-v3] Alloc cap for {eid} on {acct}; re-queued for {queue[0]['preferred_account']} "
-                            f"(retry={queue[0]['_alloc_retries']})",
+                            f"[autoresearch-v3] Alloc cap for {eid} on {acct}; re-queued for {queue[-1]['preferred_account']} "
+                            f"(retry={queue[-1]['_alloc_retries']})",
                             flush=True,
                         )
                         continue
                 elif rc != 0 and ("Allocation refused" in log_tail or "All requested tiers failed" in log_tail):
-                    backoff_until[acct] = now_mono + ALLOC_BACKOFF_S
-                    if any(tok in log_tail for tok in ("503", "Unavailable", "Tier H100 unavailable", "Tier A100 unavailable", "Tier G4 unavailable")):
+                    target_backoff = cpu_backoff_until if is_cpu_job else backoff_until
+                    target_backoff[acct] = now_mono + ALLOC_BACKOFF_S
+                    if any(tok in log_tail for tok in ("503", "502", "504", "Service Unavailable", "Internal Server Error")):
                         dead_high_tiers_until[acct] = now_mono + DEAD_TIER_TTL_S
-                    state["backoff_until_utc"][acct] = _now_utc()
+                    bo_key = f"{acct}:cpu" if is_cpu_job else acct
+                    state["backoff_until_utc"][bo_key] = _fmt_utc_after(ALLOC_BACKOFF_S)
                     print(f"[autoresearch-v3] Account {acct} hit allocation cap; cooldown set", flush=True)
+                else:
+                    # A live remote run completed or freed its slot on acct; clear stale cooldowns immediately.
+                    backoff_until[acct] = 0.0
+                    dead_high_tiers_until[acct] = 0.0
+                    state["backoff_until_utc"].pop(acct, None)
+                    if is_cpu_job:
+                        cpu_backoff_until[acct] = 0.0
+                        state["backoff_until_utc"].pop(f"{acct}:cpu", None)
 
                 total_warm = sum(len(v) for v in warm_sessions.values())
                 can_warm = (
-                    rc == 0
-                    and not _prefers_cpu_tier(spec)
+                    ((rc == 0) or ("[v3-launch] Keeping " in log_tail))
+                    and ("[v3-launch] Stopping " not in log_tail)
+                    and not is_cpu_job
                     and str(gpu_used).upper() not in ("CPU", "CPU-HM")
                     and float(state.get("total_cu", MIN_CU_RESERVE) or MIN_CU_RESERVE) >= MIN_CU_RESERVE
                     and (len(active_jobs) + total_warm) < MAX_CONCURRENT_VMS
@@ -1867,6 +1911,23 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"[autoresearch-v3] Parked warm VM {acct}/{sess} (gpu={gpu_used})", flush=True)
                 else:
                     _stop_session_safe(acct, sess)
+
+                hf_retries = int(spec.get("_hf_retries", 0))
+                if _is_transient_hf_crash(rc, log_tail) and hf_retries < 3:
+                    retry_spec = dict(spec)
+                    retry_spec["_hf_retries"] = hf_retries + 1
+                    queue.append(retry_spec)
+                    if eid in graph.get("nodes", {}):
+                        graph["nodes"][eid]["status"] = "pending"
+                        save_graph(graph)
+                    state["warm_sessions"] = {k: [e["session"] for e in v] for k, v in warm_sessions.items() if v}
+                    _save_state(state)
+                    print(
+                        f"[autoresearch-v3] Transient HF error for {eid} on {acct}; "
+                        f"re-queued (hf_retry={retry_spec['_hf_retries']})",
+                        flush=True,
+                    )
+                    continue
 
                 # Fetch fresh metrics from Hugging Face Hub / local out_dir
                 local_metrics_p = REPO_ROOT / spec["local_dir"] / "eval_metrics.json"
@@ -1979,6 +2040,33 @@ def main(argv: list[str] | None = None) -> int:
                 state["warm_sessions"] = {k: [e["session"] for e in v] for k, v in warm_sessions.items() if v}
                 _save_state(state)
 
+            # Refresh hardware labels for jobs that have moved past initial provisioning
+            state_hw_dirty = False
+            for eid_p, info_p in active_jobs.items():
+                if str(info_p.get("gpu") or "") != "provisioning":
+                    continue
+                try:
+                    txt_p = info_p["log_path"].read_text(encoding="utf-8", errors="replace")[-4000:]
+                except Exception:
+                    continue
+                m_gpu_p = re.findall(r"\[v3-launch\]\s*GPU:\s*([^,\n]+)", txt_p)
+                new_hw: str | None = None
+                if m_gpu_p:
+                    new_hw = m_gpu_p[-1].strip()
+                elif re.search(r"\[v3-launch\]\s*CPU:", txt_p):
+                    new_hw = "CPU"
+                elif re.search(r"\[v3-launch\]\s*TPU:", txt_p):
+                    new_hw = "TPU"
+                elif "[v3-launch] DETACHED_STARTED" in txt_p:
+                    new_hw = "Colab"
+                if new_hw and new_hw != "provisioning":
+                    info_p["gpu"] = new_hw
+                    if eid_p in state["active"]:
+                        state["active"][eid_p]["gpu"] = new_hw
+                        state_hw_dirty = True
+            if state_hw_dirty:
+                _save_state(state)
+
             # Step 3: Fill open GPU slots asynchronously while CU >= MIN_CU_RESERVE
             total_cu, acct_counts = _get_account_status()
             state["total_cu"] = total_cu
@@ -1989,7 +2077,7 @@ def main(argv: list[str] | None = None) -> int:
             ):
                 existing_q_ids = {str(q.get("exp_id")) for q in queue}
                 if (
-                    len(queue) < 4
+                    len(queue) < 8
                     or _needs_infra_requeue(
                         corpus_ready=corpus_ready,
                         kenlm_ready=kenlm_ready,
@@ -2033,6 +2121,7 @@ def main(argv: list[str] | None = None) -> int:
                         backoff_until=backoff_until,
                         now_mono=now_disp,
                         warm_sessions=warm_sessions,
+                        cpu_backoff_until=cpu_backoff_until,
                     )
                     if choice is None:
                         break

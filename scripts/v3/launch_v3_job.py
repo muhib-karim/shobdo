@@ -232,7 +232,7 @@ def main() -> int:
     env = _colab_env(args.account)
     allocated_tier = None
     stop_requested = False
-    clean_exit = False
+    keep_vm_warm = False
     attached_mode = False
     attached_offset = 0
     attached_rc: int | None = None
@@ -544,13 +544,16 @@ def main() -> int:
             env=env, capture_output=True, text=True, check=False,
         )
         if remote_rc is None:
+            keep_vm_warm = False
             print(f"[v3-launch] Reached max_hours={args.max_hours}; stopping cleanly.", flush=True)
             return 0
-        clean_exit = (remote_rc == 0)
+        # Keep healthy VMs warm on rc=0 and transient remote script failures (e.g. HF 429);
+        # terminate VMs on stall (124), unexpected dead PID (137), lost contact, or signal.
+        keep_vm_warm = remote_rc not in (124, 137)
         print(f"[v3-launch] Remote script exited rc={remote_rc}", flush=True)
         return remote_rc
     finally:
-        if args.keep_warm and clean_exit and not stop_requested:
+        if args.keep_warm and keep_vm_warm and not stop_requested:
             print(f"[v3-launch] Keeping {args.account}/{args.session} warm for immediate reuse.", flush=True)
         else:
             _stop_session()

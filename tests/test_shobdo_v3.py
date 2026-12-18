@@ -2973,6 +2973,146 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
             src = (REPO_ROOT / script_rel).read_text(encoding="utf-8")
             self.assertIn("eval {name}:", src, f"Missing per-split eval progress print in {script_rel}")
 
+    def test_max_colab_utilization_scheduler_and_hf_resilience(self) -> None:
+        import inspect
+
+        ar_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_max_util")
+        asr_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py", "shobdo_test_asr_max_util")
+
+        # 1. CPU-only export jobs route to CPU-HM,CPU with keep_warm=False
+        for kind in ("mobile", "flagship"):
+            job = ar_mod._make_export_job(kind)
+            self.assertEqual(job["tiers"], "CPU-HM,CPU")
+            self.assertFalse(job["keep_warm"])
+            self.assertTrue(ar_mod._prefers_cpu_tier(job))
+
+        # 2. Precondition-failed alloc errors do NOT blacklist H100/A100/G4 and rotate to back of queue
+        q = [{"exp_id": "OTHER", "preferred_account": "muhib"}]
+        backoff = {"muhib": 0.0, "karim": 0.0}
+        dead_tiers = {"muhib": 0.0, "karim": 0.0}
+        spec = {"exp_id": "V3-ASR-FULL-02", "preferred_account": "muhib", "tiers": "H100,A100,G4,L4,T4-HM,T4"}
+        self.assertEqual(ar_mod.ALLOC_BACKOFF_S, 90.0)
+        ok_pre = ar_mod._handle_alloc_failure(
+            spec,
+            "muhib",
+            q,
+            backoff,
+            dead_tiers,
+            "Tier H100 unavailable (rc=1): [colab] Allocation refused (precondition failed)",
+            100.0,
+        )
+        self.assertTrue(ok_pre)
+        self.assertEqual(dead_tiers["muhib"], 0.0)
+        self.assertAlmostEqual(backoff["muhib"], 190.0)
+        self.assertEqual(q[-1]["exp_id"], "V3-ASR-FULL-02")
+        self.assertEqual(q[0]["exp_id"], "OTHER")
+
+        # 3. Genuine HTTP 503 outage sets dead_high_tiers_until
+        ok_503 = ar_mod._handle_alloc_failure(
+            spec,
+            "karim",
+            q,
+            backoff,
+            dead_tiers,
+            "Tier H100 unavailable HTTP 503 Service Unavailable",
+            200.0,
+        )
+        self.assertTrue(ok_503)
+        self.assertGreater(dead_tiers["karim"], 200.0)
+
+        # 4a. CPU-HM jobs still dispatch when both accounts are under GPU backoff
+        exp_mob = ar_mod._make_export_job("mobile")
+        gpu_job = {"exp_id": "V3-GPU-1", "track": "asr_full", "hf_repo": "r/asr", "hf_subdir": "c", "preferred_account": "karim", "tiers": "H100,A100,L4,T4"}
+        sel_cpu_only = ar_mod._select_next_experiment(
+            [gpu_job, exp_mob],
+            {},
+            account_counts={"muhib": 2, "karim": 1},
+            backoff_until={"muhib": 500.0, "karim": 500.0},
+            cpu_backoff_until={"muhib": 0.0, "karim": 0.0},
+            now_mono=100.0,
+            warm_sessions={},
+        )
+        self.assertEqual(sel_cpu_only, (1, "karim"))
+
+        # 4b. Block 2nd fresh GPU provisioning on an account already provisioning a fresh GPU,
+        # while allowing the sibling account or a CPU-HM job on that account
+        active_prov = {
+            "V3-GPU-PROV": {
+                "account": "karim",
+                "gpu": "provisioning",
+                "spec": {"exp_id": "V3-GPU-PROV", "track": "asr_full", "hf_repo": "r/other", "hf_subdir": "c0", "tiers": "H100,A100,T4"},
+            }
+        }
+        gpu_job_karim = {"exp_id": "V3-GPU-2", "track": "asr_largev3", "hf_repo": "r/lv3", "hf_subdir": "c2", "preferred_account": "karim", "tiers": "H100,A100,T4"}
+        sel_other_acct = ar_mod._select_next_experiment(
+            [gpu_job_karim],
+            active_prov,
+            account_counts={"muhib": 1, "karim": 2},
+            backoff_until={"muhib": 0.0, "karim": 0.0},
+            cpu_backoff_until={"muhib": 0.0, "karim": 0.0},
+            now_mono=100.0,
+            warm_sessions={},
+        )
+        self.assertEqual(sel_other_acct, (0, "muhib"))
+
+        sel_same_cpu = ar_mod._select_next_experiment(
+            [exp_mob],
+            active_prov,
+            account_counts={"muhib": 4, "karim": 2},
+            backoff_until={"muhib": 0.0, "karim": 0.0},
+            cpu_backoff_until={"muhib": 0.0, "karim": 0.0},
+            now_mono=100.0,
+            warm_sessions={},
+        )
+        self.assertEqual(sel_same_cpu, (0, "karim"))
+
+        # 5. _is_transient_hf_crash classifies HF 429 / LocalEntryNotFoundError properly
+        self.assertTrue(ar_mod._is_transient_hf_crash(1, "requests.exceptions.HTTPError: 429 Client Error: Too Many Requests"))
+        self.assertTrue(ar_mod._is_transient_hf_crash(1, "huggingface_hub.errors.LocalEntryNotFoundError"))
+        self.assertFalse(ar_mod._is_transient_hf_crash(0, "429 Client Error"))
+        self.assertFalse(ar_mod._is_transient_hf_crash(124, "429 Client Error"))
+        self.assertFalse(ar_mod._is_transient_hf_crash(137, "429 Client Error"))
+        self.assertFalse(ar_mod._is_transient_hf_crash(1, "RuntimeError: CUDA out of memory"))
+
+        # 6. launch_v3_job.py keeps rc=1 warm and stops on (124, 137)
+        launch_src = (REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py").read_text(encoding="utf-8")
+        self.assertIn("keep_vm_warm = remote_rc not in (124, 137)", launch_src)
+        self.assertIn("if args.keep_warm and keep_vm_warm and not stop_requested:", launch_src)
+
+        # 7. _hf_download_retry default max_attempts >= 8 and honors numeric Retry-After header
+        sig = inspect.signature(asr_mod._hf_download_retry)
+        self.assertGreaterEqual(int(sig.parameters["max_attempts"].default), 8)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            calls: list[int] = []
+
+            class _RespWithRetryAfter:
+                headers = {"Retry-After": "37"}
+
+            class _Err429(Exception):
+                response = _RespWithRetryAfter()
+                code = 429
+
+            def _fake_dl(_repo_id: str, filename: str, **_kw):
+                calls.append(1)
+                if len(calls) == 1:
+                    raise _Err429("429 Client Error: Too Many Requests")
+                out = tmp / filename
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_bytes(b"ok")
+                return str(out)
+
+            hf_mod = types.ModuleType("huggingface_hub")
+            hf_mod.hf_hub_download = _fake_dl
+            with (
+                mock.patch.dict(sys.modules, {"huggingface_hub": hf_mod}),
+                mock.patch.dict(os.environ, {"HF_TOKEN": "tok"}, clear=True),
+                mock.patch.object(asr_mod.time, "sleep") as mock_sleep,
+            ):
+                got = asr_mod._hf_download_retry("org/ds", "a.parquet", local_dir=str(tmp))
+            self.assertEqual(got, tmp / "a.parquet")
+            mock_sleep.assert_called_once_with(37.0)
+
 
 if __name__ == "__main__":
     unittest.main()

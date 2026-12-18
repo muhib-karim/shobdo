@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-18T02:25:12Z",
+  "updated_at_utc": "2026-12-18T03:21:33Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -512,9 +512,22 @@
         "0.22",
         "--skip-initial-eval"
       ],
-      "status": "running",
+      "status": "DISCARD",
       "created_at_utc": "2026-12-17T23:33:49Z",
-      "updated_at_utc": "2026-12-18T00:25:32Z"
+      "updated_at_utc": "2026-12-18T02:38:23Z",
+      "primary_metric": "mobile_composite_wer_pct",
+      "score": 24.61,
+      "composite_wer": 24.61,
+      "split_wers": {
+        "fleurs_bn_test": 83.59,
+        "subakko_bd_test": 83.98,
+        "subakko_noisy_5db": 86.98,
+        "ben10_dialect_test": 93.54,
+        "commonvoice_bn_test": 77.14
+      },
+      "step_or_epoch": "step_1250",
+      "gpu": "A100",
+      "elapsed_s": 367.1
     },
     "V3-ASR-004": {
       "exp_id": "V3-ASR-004",
@@ -586,7 +599,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:34:08Z",
-      "updated_at_utc": "2026-12-18T02:24:45Z"
+      "updated_at_utc": "2026-12-18T03:20:55Z"
     },
     "V3-CORPUS-PACK": {
       "exp_id": "V3-CORPUS-PACK",
@@ -616,9 +629,9 @@
         "10000",
         "--include-fleurs-train"
       ],
-      "status": "CRASH",
+      "status": "running",
       "created_at_utc": "2026-12-17T23:34:18Z",
-      "updated_at_utc": "2026-12-18T01:14:23Z",
+      "updated_at_utc": "2026-12-18T02:32:37Z",
       "primary_metric": "total_utts",
       "score": null,
       "composite_wer": null,
@@ -713,7 +726,7 @@
       ],
       "status": "running",
       "created_at_utc": "2026-12-17T23:34:38Z",
-      "updated_at_utc": "2026-12-18T00:56:25Z"
+      "updated_at_utc": "2026-12-18T02:32:20Z"
     },
     "V3-QWEN3-ASR-06B-01": {
       "exp_id": "V3-QWEN3-ASR-06B-01",
@@ -772,7 +785,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:38:22Z",
-      "updated_at_utc": "2026-12-18T01:05:14Z"
+      "updated_at_utc": "2026-12-18T02:38:34Z"
     },
     "V3-ASR-FULL-02": {
       "exp_id": "V3-ASR-FULL-02",
@@ -836,9 +849,16 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "pending",
+      "status": "CRASH",
       "created_at_utc": "2026-12-17T23:38:32Z",
-      "updated_at_utc": "2026-12-18T02:24:35Z"
+      "updated_at_utc": "2026-12-18T03:17:53Z",
+      "primary_metric": "asr_composite_wer_pct",
+      "score": null,
+      "composite_wer": null,
+      "split_wers": {},
+      "step_or_epoch": "rc=1",
+      "gpu": "A100",
+      "elapsed_s": 2366.6
     },
     "V3-ASR-LV3-02": {
       "exp_id": "V3-ASR-LV3-02",
@@ -980,6 +1000,29 @@
       "status": "pending",
       "created_at_utc": "2026-12-17T23:44:43Z",
       "updated_at_utc": "2026-12-17T23:44:43Z"
+    },
+    "V3-EXP-MOB": {
+      "exp_id": "V3-EXP-MOB",
+      "track": "asr_mobile",
+      "parent_id": null,
+      "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
+      "hf_subdir": "",
+      "model_size_mb": 185.0,
+      "hypothesis": "Export Whisper-small full FT to verified GGUF (q4_k/q5_0/q8_0), CTranslate2 INT8, and ONNX INT8",
+      "script": "scripts/v3/export_asr_mobile.py",
+      "args": [
+        "--hf-repo",
+        "muhib-karim/shobdo-v3-asr-mobile",
+        "--base-model",
+        "openai/whisper-small",
+        "--mode",
+        "full",
+        "--quant-types",
+        "q4_k,q5_0,q8_0"
+      ],
+      "status": "pending",
+      "created_at_utc": "2026-12-18T02:38:54Z",
+      "updated_at_utc": "2026-12-18T03:21:05Z"
     }
   },
   "edges": [
@@ -1108,6 +1151,18 @@
       "pruned": false
     },
     "asr_largev3::challengers/asr_v5_largev3_emb": {
+      "consecutive_discards": 0,
+      "keeps": 0,
+      "best_score": null,
+      "pruned": false
+    },
+    "asr_mobile::root": {
+      "consecutive_discards": 1,
+      "keeps": 0,
+      "best_score": null,
+      "pruned": false
+    },
+    "asr_full::challengers/asr_v5_turbo_full": {
       "consecutive_discards": 0,
       "keeps": 0,
       "best_score": null,

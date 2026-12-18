@@ -84,7 +84,7 @@ def _fetch_hf_audio_bytes(aud: Any, *, timeout: int = 20) -> bytes | None:
     url = _hf_uri_to_resolve_url(uri)
     if not url:
         return None
-    for attempt in range(2):
+    for attempt in range(3):
         try:
             req = urllib.request.Request(url, headers=_hf_auth_headers())
             with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -92,9 +92,9 @@ def _fetch_hf_audio_bytes(aud: Any, *, timeout: int = 20) -> bytes | None:
             if data:
                 return data
         except Exception as exc:
-            if attempt == 0:
+            if attempt < 2:
                 is_429 = getattr(exc, "code", None) == 429 or "429" in str(exc)
-                time.sleep(2.0 if is_429 else 0.5)
+                time.sleep((3.0, 8.0)[attempt] if is_429 else (0.5, 1.0)[attempt])
     return None
 
 
@@ -206,7 +206,26 @@ def _is_retryable_hf_exc(exc: BaseException) -> bool:
     return False
 
 
-def _hf_download_retry(repo_id: str, filename: str, *, max_attempts: int = 5, **kwargs: Any) -> Path:
+def _retry_after_seconds(exc: BaseException) -> float | None:
+    """Extract and clamp numeric HTTP Retry-After header from an exception chain."""
+    seen: set[int] = set()
+    cur: BaseException | None = exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        resp = getattr(cur, "response", None)
+        headers = getattr(resp, "headers", None) if resp is not None else getattr(cur, "headers", None)
+        if headers is not None and hasattr(headers, "get"):
+            raw = headers.get("Retry-After") or headers.get("retry-after")
+            if raw is not None:
+                try:
+                    return max(5.0, min(120.0, float(str(raw).strip())))
+                except (TypeError, ValueError):
+                    pass
+        cur = getattr(cur, "__cause__", None) or getattr(cur, "__context__", None)
+    return None
+
+
+def _hf_download_retry(repo_id: str, filename: str, *, max_attempts: int = 8, **kwargs: Any) -> Path:
     from huggingface_hub import hf_hub_download
 
     dl_kwargs = dict(kwargs)
@@ -220,7 +239,8 @@ def _hf_download_retry(repo_id: str, filename: str, *, max_attempts: int = 5, **
         except Exception as exc:
             if attempt >= attempts or not _is_retryable_hf_exc(exc):
                 raise
-            delay = min(45.0, float(4 * (2 ** (attempt - 1))))
+            ra = _retry_after_seconds(exc)
+            delay = ra if ra is not None else min(90.0, float(6 * (2 ** (attempt - 1))))
             print(
                 f"[asr-v3] HF download retry {attempt}/{attempts} for {repo_id}/{filename} "
                 f"in {delay:.0f}s: {type(exc).__name__}",
