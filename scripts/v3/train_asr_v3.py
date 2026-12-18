@@ -1275,12 +1275,39 @@ def _filter_asr_outliers(
     return kept_items, kept_toks
 
 
-def _split_eval_windows(wav, *, sample_rate: int = 16000, max_sec: float = 11.0, overlap_sec: float = 0.35) -> list[Any]:
+def _effective_chunk_eval_sec(raw_sec: float) -> float:
+    """Return 0 when disabled, otherwise clamp chunked eval windows to >= 29s."""
+    val = float(raw_sec or 0.0)
+    if val <= 0.0:
+        return 0.0
+    return max(29.0, val)
+
+
+def _stitch_chunk_texts(chunks: list[str]) -> str:
+    """Join overlapping window transcripts while deduplicating 1-to-5 word boundary overlaps."""
+    out_words: list[str] = []
+    for raw in chunks:
+        words = [w for w in str(raw or "").strip().split() if w]
+        if not words:
+            continue
+        if not out_words:
+            out_words.extend(words)
+            continue
+        max_k = min(5, len(out_words), len(words))
+        overlap = 0
+        for k in range(max_k, 0, -1):
+            if out_words[-k:] == words[:k]:
+                overlap = k
+                break
+        out_words.extend(words[overlap:])
+    return " ".join(out_words)
+
+
+def _split_eval_windows(wav, *, sample_rate: int = 16000, max_sec: float = 29.0, overlap_sec: float = 0.35) -> list[Any]:
     """Split long eval audio at low-energy pause frames into overlapping windows <= max_sec."""
     max_len = int(max(3.0, max_sec) * sample_rate)
     if len(wav) <= max_len:
         return [wav]
-    import numpy as np
 
     win_hop = max(1, int(0.08 * sample_rate))
     overlap = max(0, int(overlap_sec * sample_rate))
@@ -1288,19 +1315,30 @@ def _split_eval_windows(wav, *, sample_rate: int = 16000, max_sec: float = 11.0,
     chunks: list[Any] = []
     pos = 0
     total = len(wav)
+    np_mod: Any = None
     while pos < total:
         end = min(total, pos + max_len)
         if end < total:
-            search_lo = max(pos + int(3.0 * sample_rate), end - search_back)
-            best_split = end
-            best_energy = float("inf")
-            for cand in range(search_lo, end - win_hop + 1, win_hop):
-                seg = wav[cand : cand + win_hop]
-                e = float(np.mean(seg * seg))
-                if e < best_energy:
-                    best_energy = e
-                    best_split = cand + win_hop // 2
-            end = min(total, max(pos + int(2.0 * sample_rate), best_split))
+            if (total - end) <= int(2.0 * sample_rate) and (total - pos) <= int(30.0 * sample_rate):
+                end = total
+            else:
+                if np_mod is None:
+                    try:
+                        import numpy as _np
+
+                        np_mod = _np
+                    except ModuleNotFoundError:
+                        np_mod = False
+                search_lo = max(pos + int(3.0 * sample_rate), end - search_back)
+                best_split = end
+                best_energy = float("inf")
+                for cand in range(search_lo, end - win_hop + 1, win_hop):
+                    seg = wav[cand : cand + win_hop]
+                    e = float(np_mod.mean(seg * seg)) if np_mod else (sum(float(v) * float(v) for v in seg) / max(1, len(seg)))
+                    if e < best_energy:
+                        best_energy = e
+                        best_split = cand + win_hop // 2
+                end = min(total, max(pos + int(2.0 * sample_rate), best_split))
         chunks.append(wav[pos:end])
         if end >= total:
             break
@@ -1379,7 +1417,7 @@ def evaluate_model(
                 spans.append((start_i, len(flat_wavs)))
             win_texts = _infer_windows(flat_wavs, split_name=name) if flat_wavs else []
             for it, (s_i, e_i) in zip(items, spans):
-                hyp = " ".join(t.strip() for t in win_texts[s_i:e_i] if t and t.strip())
+                hyp = _stitch_chunk_texts(win_texts[s_i:e_i])
                 refs.append(it["norm"])
                 hyps.append(normalize_eval_text(hyp) or "<empty>")
         else:
@@ -1457,6 +1495,12 @@ def main() -> int:
     p.add_argument("--source-weights", default="", help="Optional comma-separated source sampling weights (e.g. ben10=0.40,subakko=0.30).")
     p.add_argument("--warm-start-root", action="store_true", help="When --hf-subdir has no checkpoint yet, branch from HF repo root incumbent.")
     args = p.parse_args()
+    effective_chunk_eval_sec = _effective_chunk_eval_sec(args.chunk_eval_sec)
+    if args.chunk_eval_sec > 0.0 and effective_chunk_eval_sec != float(args.chunk_eval_sec):
+        print(
+            f"[asr-v3] Clamping --chunk-eval-sec {args.chunk_eval_sec} -> {effective_chunk_eval_sec}s (Whisper native 30s window)",
+            flush=True,
+        )
 
     _ensure_deps(full_finetune=args.full_finetune)
     import torch
@@ -1778,7 +1822,7 @@ def main() -> int:
             dtype=dtype,
             batch_size=max(4, bs),
             eval_beams=step0_beams,
-            chunk_eval_sec=args.chunk_eval_sec,
+            chunk_eval_sec=effective_chunk_eval_sec,
         )
         print(f"[asr-v3] STEP {resumed_step} BASELINE: {json.dumps(step0, allow_nan=False)}", flush=True)
         history.append({"step": resumed_step, "elapsed_s": round(time.monotonic() - t_start, 1), "metrics": step0})
@@ -2040,7 +2084,7 @@ def main() -> int:
                         dtype=dtype,
                         batch_size=max(4, bs),
                         eval_beams=args.eval_beams,
-                        chunk_eval_sec=args.chunk_eval_sec,
+                        chunk_eval_sec=effective_chunk_eval_sec,
                     )
                     used_ema = False
                     raw_backup: dict[str, Any] | None = None
@@ -2058,7 +2102,7 @@ def main() -> int:
                             dtype=dtype,
                             batch_size=max(4, bs),
                             eval_beams=args.eval_beams,
-                            chunk_eval_sec=args.chunk_eval_sec,
+                            chunk_eval_sec=effective_chunk_eval_sec,
                         )
                         if _asr_weighted_wer(ev_ema) < _asr_weighted_wer(ev):
                             print(f"[asr-v3] EMA BEAT RAW at step={step}: ema={_asr_weighted_wer(ev_ema):.2f}% < raw={_asr_weighted_wer(ev):.2f}%", flush=True)

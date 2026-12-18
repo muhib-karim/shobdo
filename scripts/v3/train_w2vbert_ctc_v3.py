@@ -54,10 +54,12 @@ def _ensure_deps() -> None:
                 "bash",
                 "-lc",
                 "apt-get update -qq && apt-get install -y -qq build-essential cmake "
-                "libboost-system-dev libboost-thread-dev libboost-program-options-dev libboost-test-dev",
+                "libboost-system-dev libboost-thread-dev libboost-program-options-dev libboost-test-dev "
+                "libeigen3-dev liblzma-dev libbz2-dev zlib1g-dev",
             ],
             check=False,
         )
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "cython", "setuptools", "wheel"], check=False)
         subprocess.run(
             [
                 sys.executable,

@@ -50,10 +50,12 @@ def _ensure_deps() -> None:
                 "bash",
                 "-lc",
                 "apt-get update -qq && apt-get install -y -qq build-essential cmake "
-                "libboost-system-dev libboost-thread-dev libboost-program-options-dev libboost-test-dev",
+                "libboost-system-dev libboost-thread-dev libboost-program-options-dev libboost-test-dev "
+                "libeigen3-dev liblzma-dev libbz2-dev zlib1g-dev",
             ],
             check=False,
         )
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "cython", "setuptools", "wheel"], check=False)
         subprocess.run(
             [
                 sys.executable,
@@ -220,7 +222,7 @@ def _run_soup(args, hf_tok: str | None) -> int:
         else:
             m = WhisperForConditionalGeneration.from_pretrained(str(cdir), torch_dtype=dtype).to(device)
             proc = WhisperProcessor.from_pretrained(str(cdir) if (cdir / "vocab.json").is_file() else args.base_model, language="bn", task="transcribe")
-        ev = evaluate_model(m, proc, eval_sets, device=device, dtype=dtype, batch_size=8, eval_beams=2, chunk_eval_sec=11.0)
+        ev = evaluate_model(m, proc, eval_sets, device=device, dtype=dtype, batch_size=8, eval_beams=2, chunk_eval_sec=29.0)
         sc = _asr_weighted_wer(ev)
         print(f"[soup-v3] Candidate {repo_id}/{subdir or 'root'} -> weighted_wer={sc:.2f}%", flush=True)
         loaded.append({"repo": repo_id, "subdir": subdir, "cdir": cdir, "sd": sd, "is_lora": is_lora, "score": sc, "ev": ev})
@@ -253,7 +255,7 @@ def _run_soup(args, hf_tok: str | None) -> int:
             m = PeftModel.from_pretrained(base, str(trial_dir)).to(device)
         else:
             m = WhisperForConditionalGeneration.from_pretrained(str(trial_dir), torch_dtype=dtype).to(device)
-        ev = evaluate_model(m, proc, eval_sets, device=device, dtype=dtype, batch_size=8, eval_beams=2, chunk_eval_sec=11.0)
+        ev = evaluate_model(m, proc, eval_sets, device=device, dtype=dtype, batch_size=8, eval_beams=2, chunk_eval_sec=29.0)
         sc = _asr_weighted_wer(ev)
         print(f"[soup-v3] Trial soup ({len(trial_group)} models) -> weighted_wer={sc:.2f}% vs best={best_sc:.2f}%", flush=True)
         del m
@@ -472,7 +474,7 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
     import torch
     from huggingface_hub import HfApi
 
-    from scripts.v3.train_asr_v3 import _asr_weighted_wer, _hf_call_retry, _load_pcm16, _split_eval_windows, build_datasets, canonicalize_bangla_target, normalize_eval_text
+    from scripts.v3.train_asr_v3 import _asr_weighted_wer, _hf_call_retry, _load_pcm16, _split_eval_windows, _stitch_chunk_texts, build_datasets, canonicalize_bangla_target, normalize_eval_text
     from shobdo_v3.ensemble import rerank_nbest_with_lm, rover_vote
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -503,19 +505,35 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
         if cdir is None:
             continue
         m, proc = _load_whisper_ckpt(cdir, base_m, device, dtype)
+        feat_dtype = dtype
+        try:
+            feat_dtype = next(p.dtype for n, p in m.named_parameters() if "conv1" in n)
+        except StopIteration:
+            pass
         per_system_hyps[sname] = {}
         system_weights[sname] = wt
         for sp, items in eval_sets.items():
-            hyps_sp: list[str] = []
+            flat_wavs: list[Any] = []
+            spans: list[tuple[int, int]] = []
             for it in items:
                 wav = _load_pcm16(Path(it["path"]))
-                wins = _split_eval_windows(wav, max_sec=11.0, overlap_sec=0.35)
-                feats = proc.feature_extractor(wins, sampling_rate=16000, return_tensors="pt").input_features.to(device=device, dtype=dtype)
+                wins = _split_eval_windows(wav, max_sec=29.0, overlap_sec=0.35)
+                s_i = len(flat_wavs)
+                flat_wavs.extend(wins)
+                spans.append((s_i, len(flat_wavs)))
+            win_texts: list[str] = []
+            batch_sz = 8
+            for idx0 in range(0, len(flat_wavs), batch_sz):
+                wbatch = flat_wavs[idx0 : idx0 + batch_sz]
+                feats = proc.feature_extractor(wbatch, sampling_rate=16000, return_tensors="pt").input_features.to(device=device, dtype=feat_dtype)
                 with torch.inference_mode():
                     # Omit small no_repeat_ngram_size: Whisper byte-BPE repeats 4-token UTF-8 byte n-grams across valid Bengali chars.
                     gen = m.generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=440, num_beams=2)
-                txt = " ".join(t.strip() for t in proc.batch_decode(gen, skip_special_tokens=True) if t and t.strip())
-                hyps_sp.append(normalize_eval_text(txt) or "<empty>")
+                win_texts.extend(proc.batch_decode(gen, skip_special_tokens=True))
+            hyps_sp = [
+                normalize_eval_text(_stitch_chunk_texts(win_texts[s_i:e_i])) or "<empty>"
+                for s_i, e_i in spans
+            ]
             per_system_hyps[sname][sp] = hyps_sp
         del m
         torch.cuda.empty_cache()

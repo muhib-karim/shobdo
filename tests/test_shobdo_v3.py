@@ -3665,5 +3665,48 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
                 )
 
 
+    def test_eval_chunking_29s_stitching_and_kenlm_deps(self) -> None:
+        asr_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py", "shobdo_test_asr_chunk29")
+        rg_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_chunk29")
+
+        self.assertEqual(asr_mod._effective_chunk_eval_sec(0.0), 0.0)
+        self.assertEqual(asr_mod._effective_chunk_eval_sec(11.0), 29.0)
+        self.assertEqual(asr_mod._effective_chunk_eval_sec(29.0), 29.0)
+        self.assertEqual(asr_mod._effective_chunk_eval_sec(32.5), 32.5)
+
+        self.assertEqual(
+            asr_mod._stitch_chunk_texts(["আমি বাংলায় কথা", "কথা বলছি আজ"]),
+            "আমি বাংলায় কথা বলছি আজ",
+        )
+        self.assertEqual(
+            asr_mod._stitch_chunk_texts(["আজ ঢাকায় বৃষ্টি হচ্ছে", "বৃষ্টি হচ্ছে এখন খুব"]),
+            "আজ ঢাকায় বৃষ্টি হচ্ছে এখন খুব",
+        )
+        self.assertEqual(
+            asr_mod._stitch_chunk_texts(["এক", "   ", "দুই"]),
+            "এক দুই",
+        )
+
+        # 29.8s clip must absorb the 0.8s tail into 1 native <=30s window instead of a <2s hallucination sliver.
+        wins_29_8 = asr_mod._split_eval_windows([0.0] * int(29.8 * 16000), max_sec=29.0)
+        self.assertEqual(len(wins_29_8), 1)
+        self.assertEqual(len(wins_29_8[0]), int(29.8 * 16000))
+
+        for spec in rg_mod._seed_v6_catalog():
+            c_args = [str(a) for a in (spec.get("args") or [])]
+            if "--chunk-eval-sec" in c_args:
+                idx = c_args.index("--chunk-eval-sec")
+                self.assertGreaterEqual(float(c_args[idx + 1]), 29.0, f"Unexpected sub-29s chunk_eval_sec in {spec['exp_id']}")
+
+        soup_src = (REPO_ROOT / "scripts" / "v3" / "model_soup_v3.py").read_text(encoding="utf-8")
+        w2v_src = (REPO_ROOT / "scripts" / "v3" / "train_w2vbert_ctc_v3.py").read_text(encoding="utf-8")
+        for src in (soup_src, w2v_src):
+            for tok in ("libeigen3-dev", "zlib1g-dev", "cython"):
+                self.assertIn(tok, src)
+        self.assertNotIn("chunk_eval_sec=11.0", soup_src)
+        self.assertNotIn("max_sec=11.0", soup_src)
+        self.assertIn("_stitch_chunk_texts", soup_src)
+
+
 if __name__ == "__main__":
     unittest.main()
