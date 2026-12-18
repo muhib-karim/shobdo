@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-18T04:32:03Z",
+  "updated_at_utc": "2026-12-18T11:00:55Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -806,7 +806,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:38:22Z",
-      "updated_at_utc": "2026-12-18T04:15:40Z"
+      "updated_at_utc": "2026-12-18T10:47:12Z"
     },
     "V3-ASR-FULL-02": {
       "exp_id": "V3-ASR-FULL-02",
@@ -870,16 +870,22 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "running",
+      "status": "DISCARD",
       "created_at_utc": "2026-12-17T23:38:32Z",
-      "updated_at_utc": "2026-12-18T03:50:37Z",
+      "updated_at_utc": "2026-12-18T06:53:27Z",
       "primary_metric": "asr_composite_wer_pct",
-      "score": null,
-      "composite_wer": null,
-      "split_wers": {},
-      "step_or_epoch": "rc=1",
-      "gpu": "A100",
-      "elapsed_s": 2366.6
+      "score": 59.257,
+      "composite_wer": 59.257,
+      "split_wers": {
+        "fleurs_bn_test": 52.58,
+        "subakko_bd_test": 46.02,
+        "subakko_noisy_5db": 67.82,
+        "ben10_dialect_test": 97.16,
+        "commonvoice_bn_test": 52.71
+      },
+      "step_or_epoch": "step_200",
+      "gpu": "L4",
+      "elapsed_s": 1211.3
     },
     "V3-ASR-LV3-02": {
       "exp_id": "V3-ASR-LV3-02",
@@ -947,7 +953,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:38:42Z",
-      "updated_at_utc": "2026-12-18T04:18:35Z",
+      "updated_at_utc": "2026-12-18T10:49:01Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -1018,9 +1024,22 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "pending",
+      "status": "CRASH",
       "created_at_utc": "2026-12-17T23:44:43Z",
-      "updated_at_utc": "2026-12-18T04:23:35Z"
+      "updated_at_utc": "2026-12-18T10:05:07Z",
+      "primary_metric": "asr_composite_wer_pct",
+      "score": null,
+      "composite_wer": null,
+      "split_wers": {
+        "fleurs_bn_test": 163.57,
+        "subakko_bd_test": 181.79,
+        "subakko_noisy_5db": 190.81,
+        "ben10_dialect_test": 167.79,
+        "commonvoice_bn_test": 179.23
+      },
+      "step_or_epoch": "rc=0",
+      "gpu": "T4",
+      "elapsed_s": 12704.0
     },
     "V3-EXP-MOB": {
       "exp_id": "V3-EXP-MOB",
@@ -1116,9 +1135,9 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-18T03:31:12Z",
-      "updated_at_utc": "2026-12-18T04:20:42Z"
+      "updated_at_utc": "2026-12-18T10:05:08Z"
     },
     "V3-QWEN3-ASR-17B-01": {
       "exp_id": "V3-QWEN3-ASR-17B-01",
@@ -1175,7 +1194,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T03:33:32Z",
-      "updated_at_utc": "2026-12-18T04:26:00Z"
+      "updated_at_utc": "2026-12-18T10:52:14Z"
     },
     "V3-DOC-HTRD-V6": {
       "exp_id": "V3-DOC-HTRD-V6",
@@ -1211,7 +1230,14 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T03:35:40Z",
-      "updated_at_utc": "2026-12-18T04:31:04Z"
+      "updated_at_utc": "2026-12-18T10:59:06Z",
+      "primary_metric": "doc_composite_score",
+      "score": null,
+      "composite_wer": null,
+      "split_wers": {},
+      "step_or_epoch": "rc=1",
+      "gpu": "L4",
+      "elapsed_s": 527.5
     },
     "V3-SOUP-01": {
       "exp_id": "V3-SOUP-01",
@@ -1236,7 +1262,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T03:35:50Z",
-      "updated_at_utc": "2026-12-18T04:12:01Z"
+      "updated_at_utc": "2026-12-18T10:57:17Z"
     },
     "V3-TTS-V6-01": {
       "exp_id": "V3-TTS-V6-01",
@@ -1262,9 +1288,16 @@
         "--eval-every-opt-steps",
         "300"
       ],
-      "status": "pending",
+      "status": "DISCARD",
       "created_at_utc": "2026-12-18T03:37:57Z",
-      "updated_at_utc": "2026-12-18T04:14:56Z"
+      "updated_at_utc": "2026-12-18T07:32:06Z",
+      "primary_metric": "tts_mean_cer_pct",
+      "score": 28.455,
+      "composite_wer": null,
+      "split_wers": {},
+      "step_or_epoch": "ep_2",
+      "gpu": "L4",
+      "elapsed_s": 1785.9
     },
     "V3-ASR-ROOT-V6": {
       "exp_id": "V3-ASR-ROOT-V6",
@@ -1326,9 +1359,117 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "pending",
+      "status": "KEEP",
       "created_at_utc": "2026-12-18T03:48:05Z",
-      "updated_at_utc": "2026-12-18T04:28:40Z"
+      "updated_at_utc": "2026-12-18T11:00:55Z",
+      "primary_metric": "asr_composite_wer_pct",
+      "score": 36.578,
+      "composite_wer": 36.578,
+      "split_wers": {
+        "fleurs_bn_test": 33.3,
+        "subakko_bd_test": 23.9,
+        "subakko_noisy_5db": 42.15,
+        "ben10_dialect_test": 78.72,
+        "commonvoice_bn_test": 33.51
+      },
+      "step_or_epoch": "step_600",
+      "gpu": "L4",
+      "elapsed_s": 12527.1
+    },
+    "V3-W2VBERT-01-M1": {
+      "exp_id": "V3-W2VBERT-01-M1",
+      "track": "asr_w2vbert",
+      "parent_id": "V3-W2VBERT-01",
+      "hf_repo": "muhib-karim/shobdo-v3-asr-ctc",
+      "hf_subdir": "",
+      "model_size_mb": 590.0,
+      "hypothesis": "Mutate V3-W2VBERT-01: target worst split (ben10_dialect_test), steps=7500, lr=5.76e-05",
+      "script": "scripts/v3/train_w2vbert_ctc_v3.py",
+      "args": [
+        "--hf-repo",
+        "muhib-karim/shobdo-v3-asr-ctc",
+        "--base-model",
+        "facebook/w2v-bert-2.0",
+        "--kenlm-repo",
+        "muhib-karim/shobdo-v3-rescorer",
+        "--max-steps",
+        "7500",
+        "--max-minutes",
+        "195",
+        "--eval-every",
+        "250",
+        "--lr",
+        "5.76e-05",
+        "--ema-decay",
+        "0.999",
+        "--noise-prob",
+        "0.25",
+        "--speed-perturb-prob",
+        "0.25",
+        "--export-onnx",
+        "--corpus-repo",
+        "muhib-karim/shobdo-v3-asr-corpus",
+        "--max-subak-shards",
+        "47",
+        "--max-indictts",
+        "10000",
+        "--max-ben10",
+        "10000",
+        "--max-cv",
+        "35000",
+        "--cv-repo",
+        "fsicoli/common_voice_22_0",
+        "--max-telecom",
+        "15000",
+        "--max-banglish",
+        "5500",
+        "--max-shrutilipi",
+        "120000",
+        "--eval-n",
+        "100",
+        "--include-fleurs-train",
+        "--source-balanced"
+      ],
+      "status": "pending",
+      "created_at_utc": "2026-12-18T06:41:04Z",
+      "updated_at_utc": "2026-12-18T10:54:06Z"
+    },
+    "V3-ENS-EVAL-01": {
+      "exp_id": "V3-ENS-EVAL-01",
+      "track": "asr_ensemble",
+      "parent_id": null,
+      "hf_repo": "muhib-karim/shobdo-v3-asr",
+      "hf_subdir": "",
+      "model_size_mb": 3500.0,
+      "hypothesis": "ROVER weighted word-confusion ensemble across Whisper + W2V-BERT + Qwen3-ASR + Mobile architectures",
+      "script": "scripts/v3/model_soup_v3.py",
+      "args": [
+        "--mode",
+        "ensemble-eval",
+        "--corpus-repo",
+        "muhib-karim/shobdo-v3-asr-corpus"
+      ],
+      "status": "pending",
+      "created_at_utc": "2026-12-18T06:43:23Z",
+      "updated_at_utc": "2026-12-18T07:17:31Z"
+    },
+    "V3-SOTA-BENCH-01": {
+      "exp_id": "V3-SOTA-BENCH-01",
+      "track": "asr_sota_bench",
+      "parent_id": null,
+      "hf_repo": "muhib-karim/shobdo-v3-asr",
+      "hf_subdir": "",
+      "model_size_mb": 1550.0,
+      "hypothesis": "Head-to-head 5-split benchmark vs BanglaASR, Kaggle 1st-place tugstugi, whisper-large-v3, Qwen3-ASR-1.7B",
+      "script": "scripts/v3/bench_v3_baselines.py",
+      "args": [
+        "--extra-sota-baselines",
+        "--skip-doc",
+        "--no-upload"
+      ],
+      "status": "pending",
+      "created_at_utc": "2026-12-18T06:45:32Z",
+      "updated_at_utc": "2026-12-18T07:19:53Z"
     }
   },
   "edges": [
@@ -1426,6 +1567,11 @@
       "from_id": "V3-ASR-001B#14",
       "to_id": "V3-ASR-ROOT-V5",
       "mutation": "historical"
+    },
+    {
+      "from_id": "V3-W2VBERT-01",
+      "to_id": "V3-W2VBERT-01-M1",
+      "mutation": "curriculum_ben10_dialect_test_lr5.8e-05"
     }
   ],
   "pareto_frontier": [
@@ -1469,7 +1615,7 @@
       "pruned": false
     },
     "asr_full::challengers/asr_v5_turbo_full": {
-      "consecutive_discards": 0,
+      "consecutive_discards": 1,
       "keeps": 0,
       "best_score": null,
       "pruned": false
@@ -1478,6 +1624,30 @@
       "consecutive_discards": 0,
       "keeps": 1,
       "best_score": 56.24,
+      "pruned": false
+    },
+    "doc_v3::challengers/doc_v6_htrd_lines": {
+      "consecutive_discards": 0,
+      "keeps": 0,
+      "best_score": null,
+      "pruned": false
+    },
+    "tts::challengers/tts_v6_polish": {
+      "consecutive_discards": 1,
+      "keeps": 0,
+      "best_score": null,
+      "pruned": false
+    },
+    "asr_medium::challengers/asr_v5_medium_full": {
+      "consecutive_discards": 0,
+      "keeps": 0,
+      "best_score": null,
+      "pruned": false
+    },
+    "asr_flagship::root": {
+      "consecutive_discards": 0,
+      "keeps": 1,
+      "best_score": 36.578,
       "pruned": false
     }
   }
