@@ -3644,6 +3644,26 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
             for spec in re.findall(r'["\'](transformers>=[^"\']+)["\']', src):
                 self.assertIn(",<5", spec, f"Missing <5 upper pin on {spec!r} in {py_path.name}")
 
+    def test_launcher_max_hours_eval_headroom_and_catalog_budget(self) -> None:
+        launch_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py", "shobdo_test_launch_headroom")
+        rg_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_headroom")
+
+        self.assertEqual(launch_mod._effective_max_hours(3.5, ["--max-minutes", "195"]), 4.0)
+        self.assertGreaterEqual(launch_mod._effective_max_hours(3.2, ["--max-minutes=185"]), 3.83)
+        self.assertEqual(launch_mod._effective_max_hours(5.0, ["--max-minutes", "195"]), 5.0)
+        self.assertEqual(launch_mod._effective_max_hours(2.0, []), 2.0)
+
+        for spec in rg_mod._seed_v6_catalog():
+            c_args = [str(a) for a in (spec.get("args") or [])]
+            if "--max-minutes" in c_args:
+                idx = c_args.index("--max-minutes")
+                max_min = float(c_args[idx + 1])
+                self.assertGreaterEqual(
+                    float(spec["max_hours"]) * 60.0,
+                    max_min + 40.0,
+                    f"Insufficient eval headroom for {spec['exp_id']}",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

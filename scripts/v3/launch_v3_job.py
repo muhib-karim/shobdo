@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -214,6 +215,35 @@ def _probe_remote_attach(base: list[str], session: str, env: dict[str, str]) -> 
     return None
 
 
+def _effective_max_hours(
+    requested_hours: float,
+    extra_args: list[str],
+    *,
+    eval_headroom_minutes: float = 45.0,
+) -> float:
+    """Ensure wall-clock budget leaves headroom after --max-minutes for final eval and HF upload."""
+    base_hours = float(requested_hours)
+    max_minutes: float | None = None
+    tokens = [str(tok) for tok in extra_args]
+    for idx, tok in enumerate(tokens):
+        raw_val: str | None = None
+        if tok == "--max-minutes" and idx + 1 < len(tokens):
+            raw_val = tokens[idx + 1]
+        elif tok.startswith("--max-minutes="):
+            raw_val = tok.split("=", 1)[1]
+        if raw_val is not None:
+            try:
+                parsed = float(raw_val)
+                if math.isfinite(parsed) and parsed > 0.0:
+                    max_minutes = parsed
+            except ValueError:
+                pass
+    if max_minutes is None:
+        return base_hours
+    min_hours = round((max_minutes + float(eval_headroom_minutes)) / 60.0, 2)
+    return max(base_hours, min_hours)
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--account", required=True, choices=("muhib", "karim"))
@@ -235,6 +265,7 @@ def main() -> int:
     extra = list(args.extra_args)
     if extra and extra[0] == "--":
         extra = extra[1:]
+    effective_max_hours = _effective_max_hours(args.max_hours, extra)
 
     if not args.session.startswith("shobdo-"):
         raise SystemExit(f"Refusing non-shobdo session name: {args.session!r}")
@@ -486,7 +517,7 @@ def main() -> int:
         consecutive_errs = 0
         dead_pid_polls = 0
         last_progress_mono = time.monotonic()
-        deadline = time.monotonic() + args.max_hours * 3600.0
+        deadline = time.monotonic() + effective_max_hours * 3600.0
         remote_rc: int | None = attached_rc
         while remote_rc is None and time.monotonic() < deadline:
             time.sleep(poll_interval)
@@ -579,7 +610,7 @@ def main() -> int:
         )
         if remote_rc is None:
             keep_vm_warm = False
-            print(f"[v3-launch] Reached max_hours={args.max_hours}; stopping cleanly.", flush=True)
+            print(f"[v3-launch] Reached max_hours={effective_max_hours}; stopping cleanly.", flush=True)
             return 0
         # Keep healthy VMs warm on rc=0 and transient remote script failures (e.g. HF 429);
         # terminate VMs on stall (124), unexpected dead PID (137), lost contact, or signal.
