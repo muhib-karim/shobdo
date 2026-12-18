@@ -68,7 +68,7 @@
 
 - **HF Mobile Studio (Live Free Space):** [**`muhib-karim/shobdo-v3-studio`**](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio)
 - **FUTO Voice Input, Android & Mobile Setup:** [`docs/FUTO_AND_MOBILE_SETUP.md`](docs/FUTO_AND_MOBILE_SETUP.md) · [`docs/OFFLINE_MOBILE_DICTATION.md`](docs/OFFLINE_MOBILE_DICTATION.md)
-- **Live Karpathy AutoResearch WER Ledger:** [`autoresearch/v3_results.tsv`](autoresearch/v3_results.tsv) (`34` Wave-3/Wave-4 runs) · **Full Roadmap:** [`docs/SHOBDO_V3_ROADMAP.md`](docs/SHOBDO_V3_ROADMAP.md)
+- **Live Karpathy AutoResearch WER Ledger:** [`autoresearch/v3_results.tsv`](autoresearch/v3_results.tsv) (`37` Wave-3/Wave-4 runs) · **Full Roadmap:** [`docs/SHOBDO_V3_ROADMAP.md`](docs/SHOBDO_V3_ROADMAP.md)
 
 ```bash
 # Offline Bangla & Banglish dictation (Shobdo v3 Flagship 809M or Mobile 244M)

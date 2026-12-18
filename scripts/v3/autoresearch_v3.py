@@ -1317,6 +1317,24 @@ def _prefers_cpu_tier(spec: dict[str, Any]) -> bool:
     return "CPU" in tiers or "CPU-HM" in tiers
 
 
+def _needs_infra_requeue(
+    *,
+    corpus_ready: bool,
+    kenlm_ready: bool,
+    active_ids: set[str],
+    queued_ids: set[str],
+    infra_crash_retries: dict[str, int],
+    max_retries: int = 3,
+) -> bool:
+    """Return True if a missing infra prerequisite is neither active nor queued and under its crash retry budget."""
+    in_flight = active_ids | queued_ids
+    if not corpus_ready and "V3-CORPUS-PACK" not in in_flight and infra_crash_retries.get("V3-CORPUS-PACK", 0) < max_retries:
+        return True
+    if not kenlm_ready and "V3-KENLM-5G" not in in_flight and infra_crash_retries.get("V3-KENLM-5G", 0) < max_retries:
+        return True
+    return False
+
+
 def _effective_tiers(
     spec: dict[str, Any],
     account: str,
@@ -1677,6 +1695,7 @@ def main(argv: list[str] | None = None) -> int:
     cont_round = 0
     corpus_ready = False
     kenlm_ready = False
+    infra_crash_retries: dict[str, int] = {}
 
     try:
         # Step 1: Adopt live shobdo-* Colab VMs without interrupting training
@@ -1886,6 +1905,8 @@ def main(argv: list[str] | None = None) -> int:
                     corpus_ready = True
                 elif track == "asr_kenlm" and outcome["status"] == "KEEP":
                     kenlm_ready = True
+                elif track in ("asr_corpus", "asr_kenlm") and outcome["status"] == "CRASH":
+                    infra_crash_retries[eid] = infra_crash_retries.get(eid, 0) + 1
 
                 if outcome["status"] == "KEEP" and outcome["score"] is not None and track not in _INFRA_TRACKS and not spec.get("is_export"):
                     if track == "doc_v3":
@@ -1966,8 +1987,17 @@ def main(argv: list[str] | None = None) -> int:
                 total_cu >= MIN_CU_RESERVE
                 and state["experiments_launched"] < int(args.max_experiments)
             ):
-                if len(queue) < 4 and len(active_jobs) < MAX_CONCURRENT_VMS:
-                    existing_q_ids = {str(q.get("exp_id")) for q in queue}
+                existing_q_ids = {str(q.get("exp_id")) for q in queue}
+                if (
+                    len(queue) < 4
+                    or _needs_infra_requeue(
+                        corpus_ready=corpus_ready,
+                        kenlm_ready=kenlm_ready,
+                        active_ids=set(active_jobs.keys()),
+                        queued_ids=existing_q_ids,
+                        infra_crash_retries=infra_crash_retries,
+                    )
+                ) and len(active_jobs) < MAX_CONCURRENT_VMS:
                     dag_props = propose_next_experiments(
                         graph,
                         active_ids=set(active_jobs.keys()),
@@ -1978,7 +2008,12 @@ def main(argv: list[str] | None = None) -> int:
                     for dp in dag_props:
                         dp_id = str(dp.get("exp_id"))
                         if dp_id not in existing_q_ids and dp_id not in active_jobs:
-                            queue.append(dp)
+                            if str(dp.get("track") or "") in ("asr_corpus", "asr_kenlm") and infra_crash_retries.get(dp_id, 0) >= 3:
+                                continue
+                            if _prefers_cpu_tier(dp):
+                                queue.insert(0, dp)
+                            else:
+                                queue.append(dp)
                             existing_q_ids.add(dp_id)
                     if not queue:
                         if not export_state["mobile"]["done"] and "V3-EXP-MOB" not in active_jobs:

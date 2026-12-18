@@ -338,7 +338,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # Lock ben10_dialect_test first, keep remaining decoded pairs for training
     ben10_train_buf: list[tuple[Any, str, float]] = []
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=12) as pool:
         for ci in range(0, len(pairs), 200):
             if len(eval_rows["ben10_dialect_test"]) >= ben10_eval_n and len(ben10_train_buf) >= args.max_ben10:
                 break
@@ -353,6 +353,11 @@ def main(argv: list[str] | None = None) -> int:
                     _add_eval("ben10_dialect_test", wav, txt, dur)
                 elif len(ben10_train_buf) < args.max_ben10 and dur <= 29.5 and norm not in held_texts:
                     ben10_train_buf.append((wav, txt, dur))
+            print(
+                f"[corpus-pack] Ben-10 progress: eval={len(eval_rows['ben10_dialect_test'])}/{ben10_eval_n} "
+                f"train={len(ben10_train_buf)}/{args.max_ben10}",
+                flush=True,
+            )
 
     # Write & upload eval shards FIRST
     for sp, rows in eval_rows.items():
@@ -426,16 +431,21 @@ def main(argv: list[str] | None = None) -> int:
             v_pairs = []
         random.Random(20261217).shuffle(v_pairs)
         v_pairs = v_pairs[: max(0, args.max_ben10 - source_counts.get("ben10", 0) + 60)]
-        with ThreadPoolExecutor(max_workers=4) as pool:
+        with ThreadPoolExecutor(max_workers=12) as pool:
             for ci in range(0, len(v_pairs), 200):
                 if source_counts.get("ben10", 0) >= args.max_ben10:
                     break
                 for res in [f.result() for f in [pool.submit(_fetch_ben10, pr) for pr in v_pairs[ci : ci + 200]]]:
                     if res is not None and source_counts.get("ben10", 0) < args.max_ben10:
                         _push_train(res[0], res[1], "ben10", res[2])
+                print(
+                    f"[corpus-pack] Ben-10 valid progress: train={source_counts.get('ben10', 0)}/{args.max_ben10}",
+                    flush=True,
+                )
 
     # 5. SUBAK.KO train shards
-    for rel in [f for f in sub_files if "/train-" in f][: args.max_subak_shards]:
+    sub_train_files = [f for f in sub_files if "/train-" in f][: args.max_subak_shards]
+    for idx_sub, rel in enumerate(sub_train_files, 1):
         lp = _hf_download_retry("SUST-CSE-Speech/SUBAK.KO", rel, repo_type="dataset", local_dir=str(raw_tmp))
         try:
             tbl = pq.read_table(lp)
@@ -451,6 +461,8 @@ def main(argv: list[str] | None = None) -> int:
             pa.default_memory_pool().release_unused()
         finally:
             lp.unlink(missing_ok=True)
+        if idx_sub % 4 == 0 or idx_sub == len(sub_train_files):
+            print(f"[corpus-pack] SUBAK.KO shard {idx_sub}/{len(sub_train_files)}: total_utts={total_utts}", flush=True)
 
     # 6. IndicTTS_Bengali
     ind_files = sorted(f for f in api.list_repo_files("SPRINGLab/IndicTTS_Bengali", repo_type="dataset") if f.startswith("data/") and f.endswith(".parquet"))
@@ -470,6 +482,7 @@ def main(argv: list[str] | None = None) -> int:
             del tbl
         finally:
             lp.unlink(missing_ok=True)
+    print(f"[corpus-pack] IndicTTS added={source_counts.get('indictts', 0)} (total_utts={total_utts})", flush=True)
 
     # 7. CommonVoice 22.0 bn train + dev + validated other
     if args.max_cv > 0:
@@ -512,6 +525,11 @@ def main(argv: list[str] | None = None) -> int:
                                             _push_train(wav, cv_map[bn], "common_voice", dur)
                     finally:
                         tp.unlink(missing_ok=True)
+                print(
+                    f"[corpus-pack] CV22 split={audio_split}: cv={source_counts.get('common_voice', 0)}/{args.max_cv} "
+                    f"(total_utts={total_utts})",
+                    flush=True,
+                )
         except Exception as e:
             print(f"[corpus-pack] CV22 warning: {e}", flush=True)
 
@@ -541,6 +559,7 @@ def main(argv: list[str] | None = None) -> int:
             finally:
                 if fl_pq is not None:
                     fl_pq.unlink(missing_ok=True)
+        print(f"[corpus-pack] FLEURS train+val added={source_counts.get('fleurs_train', 0)} (total_utts={total_utts})", flush=True)
 
     # 9. Telecom Speech v1 + v2
     if args.max_telecom > 0:
@@ -576,6 +595,7 @@ def main(argv: list[str] | None = None) -> int:
                 finally:
                     if tpq is not None:
                         tpq.unlink(missing_ok=True)
+        print(f"[corpus-pack] Telecom added={source_counts.get('telecom', 0)} (total_utts={total_utts})", flush=True)
 
     # 10. Banglish speech
     if args.max_banglish > 0:
@@ -600,6 +620,7 @@ def main(argv: list[str] | None = None) -> int:
         finally:
             if bpq is not None:
                 bpq.unlink(missing_ok=True)
+        print(f"[corpus-pack] Banglish added={source_counts.get('banglish', 0)} (total_utts={total_utts})", flush=True)
 
     # 11. amithm3/shrutilipi (~441h Bengali)
     if args.max_shrutilipi > 0:
@@ -608,7 +629,7 @@ def main(argv: list[str] | None = None) -> int:
                 f for f in api.list_repo_files("amithm3/shrutilipi", repo_type="dataset")
                 if f.startswith("data/bn/") and f.endswith(".parquet") and ("/train-" in f or "/validation-" in f)
             )
-            for rel in shr_files:
+            for idx_shr, rel in enumerate(shr_files, 1):
                 if source_counts.get("shrutilipi", 0) >= args.max_shrutilipi:
                     break
                 spq = _hf_download_retry("amithm3/shrutilipi", rel, repo_type="dataset", local_dir=str(raw_tmp))
@@ -629,6 +650,12 @@ def main(argv: list[str] | None = None) -> int:
                     pa.default_memory_pool().release_unused()
                 finally:
                     spq.unlink(missing_ok=True)
+                if idx_shr % 10 == 0 or source_counts.get("shrutilipi", 0) >= args.max_shrutilipi:
+                    print(
+                        f"[corpus-pack] Shrutilipi shard {idx_shr}/{len(shr_files)}: "
+                        f"shrutilipi={source_counts.get('shrutilipi', 0)}/{args.max_shrutilipi} (total_utts={total_utts})",
+                        flush=True,
+                    )
         except Exception as e:
             print(f"[corpus-pack] Shrutilipi warning: {e}", flush=True)
 

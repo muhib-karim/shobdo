@@ -153,6 +153,7 @@ def evaluate_qwen3(model, processor, wrapper, eval_sets: dict[str, list[dict[str
         can_hyps = [normalize_eval_text(canonicalize_bangla_target(h)) or "<empty>" for h in hyps]
         can_wer = float(jiwer.wer(can_refs, can_hyps)) * 100.0
         results[name] = {"wer_pct": round(wer, 2), "cer_pct": round(cer, 2), "canonical_wer_pct": round(can_wer, 2), "n": len(refs)}
+        print(f"[qwen3-asr]   eval {name}: wer={wer:.2f}% cer={cer:.2f}% (n={len(refs)})", flush=True)
     model.train()
     return results
 

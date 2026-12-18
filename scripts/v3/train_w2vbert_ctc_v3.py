@@ -215,6 +215,7 @@ def evaluate_ctc(
             "kenlm_active": bool(ctc_decoder is not None),
             "n": len(refs),
         }
+        print(f"[w2vbert-v3]   eval {name}: wer={wer:.2f}% cer={cer:.2f}% (n={len(refs)})", flush=True)
     model.train()
     return results
 

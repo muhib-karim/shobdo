@@ -2926,6 +2926,53 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
         )
         self.assertEqual(sel_cpu, (0, "karim"))
 
+    def test_infra_requeue_and_progress_logging_guards(self) -> None:
+        ar_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_infra_req")
+        rg_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_infra_req")
+
+        self.assertTrue(
+            ar_mod._needs_infra_requeue(
+                corpus_ready=False,
+                kenlm_ready=True,
+                active_ids=set(),
+                queued_ids={"V3-W2VBERT-01", "V3-QWEN3-ASR-06B-01", "V3-ASR-FULL-02", "V3-ASR-MED-02"},
+                infra_crash_retries={"V3-CORPUS-PACK": 1},
+            )
+        )
+        self.assertFalse(
+            ar_mod._needs_infra_requeue(
+                corpus_ready=False,
+                kenlm_ready=True,
+                active_ids=set(),
+                queued_ids=set(),
+                infra_crash_retries={"V3-CORPUS-PACK": 3},
+            )
+        )
+        self.assertFalse(
+            ar_mod._needs_infra_requeue(
+                corpus_ready=True,
+                kenlm_ready=True,
+                active_ids=set(),
+                queued_ids=set(),
+                infra_crash_retries={},
+            )
+        )
+
+        cat = {c["exp_id"]: c for c in rg_mod._seed_v6_catalog()}
+        self.assertGreaterEqual(float(cat["V3-CORPUS-PACK"]["max_hours"]), 5.0)
+
+        pack_src = (REPO_ROOT / "scripts" / "v3" / "pack_asr_corpus_v3.py").read_text(encoding="utf-8")
+        self.assertEqual(pack_src.count("ThreadPoolExecutor(max_workers=12)"), 2)
+        self.assertIn("[corpus-pack] Ben-10 progress:", pack_src)
+
+        for script_rel in (
+            "scripts/v3/train_asr_v3.py",
+            "scripts/v3/train_w2vbert_ctc_v3.py",
+            "scripts/v3/train_qwen3_asr_v3.py",
+        ):
+            src = (REPO_ROOT / script_rel).read_text(encoding="utf-8")
+            self.assertIn("eval {name}:", src, f"Missing per-split eval progress print in {script_rel}")
+
 
 if __name__ == "__main__":
     unittest.main()

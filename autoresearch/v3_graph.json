@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-18T00:33:04Z",
+  "updated_at_utc": "2026-12-18T02:25:12Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -553,9 +553,16 @@
       "hypothesis": "Adopted active Qwen3-VL-4B Doc-VLM root run",
       "script": "scripts/v3/train_doc_v3.py",
       "args": [],
-      "status": "running",
+      "status": "DISCARD",
       "created_at_utc": "2026-12-17T23:33:59Z",
-      "updated_at_utc": "2026-12-18T00:25:42Z"
+      "updated_at_utc": "2026-12-18T00:56:23Z",
+      "primary_metric": "doc_composite_score",
+      "score": 0.798,
+      "composite_wer": null,
+      "split_wers": {},
+      "step_or_epoch": "step_750",
+      "gpu": "T4",
+      "elapsed_s": 1840.5
     },
     "V3-EXP-FLAG": {
       "exp_id": "V3-EXP-FLAG",
@@ -579,7 +586,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:34:08Z",
-      "updated_at_utc": "2026-12-18T00:32:17Z"
+      "updated_at_utc": "2026-12-18T02:24:45Z"
     },
     "V3-CORPUS-PACK": {
       "exp_id": "V3-CORPUS-PACK",
@@ -609,9 +616,16 @@
         "10000",
         "--include-fleurs-train"
       ],
-      "status": "running",
+      "status": "CRASH",
       "created_at_utc": "2026-12-17T23:34:18Z",
-      "updated_at_utc": "2026-12-18T00:26:00Z"
+      "updated_at_utc": "2026-12-18T01:14:23Z",
+      "primary_metric": "total_utts",
+      "score": null,
+      "composite_wer": null,
+      "split_wers": {},
+      "step_or_epoch": "rc=124",
+      "gpu": "CPU",
+      "elapsed_s": 2901.7
     },
     "V3-KENLM-5G": {
       "exp_id": "V3-KENLM-5G",
@@ -697,9 +711,9 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-17T23:34:38Z",
-      "updated_at_utc": "2026-12-18T00:32:07Z"
+      "updated_at_utc": "2026-12-18T00:56:25Z"
     },
     "V3-QWEN3-ASR-06B-01": {
       "exp_id": "V3-QWEN3-ASR-06B-01",
@@ -758,7 +772,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:38:22Z",
-      "updated_at_utc": "2026-12-18T00:31:57Z"
+      "updated_at_utc": "2026-12-18T01:05:14Z"
     },
     "V3-ASR-FULL-02": {
       "exp_id": "V3-ASR-FULL-02",
@@ -824,7 +838,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:38:32Z",
-      "updated_at_utc": "2026-12-17T23:44:13Z"
+      "updated_at_utc": "2026-12-18T02:24:35Z"
     },
     "V3-ASR-LV3-02": {
       "exp_id": "V3-ASR-LV3-02",
@@ -890,9 +904,16 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "running",
+      "status": "CRASH",
       "created_at_utc": "2026-12-17T23:38:42Z",
-      "updated_at_utc": "2026-12-18T00:25:37Z"
+      "updated_at_utc": "2026-12-18T01:16:09Z",
+      "primary_metric": "asr_composite_wer_pct",
+      "score": null,
+      "composite_wer": null,
+      "split_wers": {},
+      "step_or_epoch": "rc=124",
+      "gpu": "T4",
+      "elapsed_s": 3030.0
     },
     "V3-ASR-MED-02": {
       "exp_id": "V3-ASR-MED-02",
@@ -1072,6 +1093,24 @@
       "consecutive_discards": 0,
       "keeps": 1,
       "best_score": 0.0,
+      "pruned": false
+    },
+    "doc_v3::root": {
+      "consecutive_discards": 1,
+      "keeps": 0,
+      "best_score": null,
+      "pruned": false
+    },
+    "asr_corpus::root": {
+      "consecutive_discards": 0,
+      "keeps": 0,
+      "best_score": null,
+      "pruned": false
+    },
+    "asr_largev3::challengers/asr_v5_largev3_emb": {
+      "consecutive_discards": 0,
+      "keeps": 0,
+      "best_score": null,
       "pruned": false
     }
   }

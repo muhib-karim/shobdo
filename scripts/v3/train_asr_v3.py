@@ -1191,6 +1191,7 @@ def evaluate_model(
             "canonical_wer_pct": round(can_wer, 2),
             "n": len(refs),
         }
+        print(f"[asr-v3]   eval {name}: wer={wer:.2f}% cer={cer:.2f}% (n={len(refs)})", flush=True)
     model.config.use_cache = was_cache
     model.train()
     return results

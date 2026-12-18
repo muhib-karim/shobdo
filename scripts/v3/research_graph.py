@@ -338,7 +338,7 @@ def _seed_v6_catalog() -> list[dict[str, Any]]:
             "script": "scripts/v3/pack_asr_corpus_v3.py",
             "tiers": "CPU-HM,CPU,L4,T4-HM,T4",
             "keep_warm": False,
-            "max_hours": 3.2,
+            "max_hours": 5.0,
             "mutation": "infra_corpus",
             "hypothesis": "Pre-pack ~750h clean-room 16kHz FLAC Parquet corpus (SUBAK+Shrutilipi+CV22+Ben10+Telecom+Banglish)",
             "args": [
