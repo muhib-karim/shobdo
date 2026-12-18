@@ -3636,6 +3636,14 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
         self.assertEqual(ev["fleurs_bn_test"]["wer_pct"], 0.0)
         self.assertIn("eval fleurs_bn_test: 1/2 windows...", out_buf.getvalue())
 
+    def test_v3_scripts_pin_transformers_below_v5(self) -> None:
+        doc_src = (REPO_ROOT / "scripts" / "v3" / "train_doc_v3.py").read_text(encoding="utf-8")
+        self.assertIn('"transformers>=4.57.0,<5"', doc_src)
+        for py_path in sorted((REPO_ROOT / "scripts" / "v3").glob("*.py")):
+            src = py_path.read_text(encoding="utf-8")
+            for spec in re.findall(r'["\'](transformers>=[^"\']+)["\']', src):
+                self.assertIn(",<5", spec, f"Missing <5 upper pin on {spec!r} in {py_path.name}")
+
 
 if __name__ == "__main__":
     unittest.main()

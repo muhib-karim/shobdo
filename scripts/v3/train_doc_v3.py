@@ -29,7 +29,7 @@ def _hf_write_token() -> str | None:
 
 def _ensure_deps() -> None:
     subprocess.run(["bash", "-lc", "apt-get update -qq && apt-get install -y -qq fonts-noto-core fonts-beng"], check=False)
-    pkgs = ["transformers>=4.57.0", "qwen-vl-utils", "peft", "accelerate", "bitsandbytes", "pyarrow", "Pillow", "jiwer", "huggingface_hub"]
+    pkgs = ["transformers>=4.57.0,<5", "qwen-vl-utils", "peft", "accelerate", "bitsandbytes", "pyarrow", "Pillow", "jiwer", "huggingface_hub"]
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", *pkgs], check=True)
 
 
