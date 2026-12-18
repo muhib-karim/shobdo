@@ -786,7 +786,7 @@ class TestV3TrainingAndCardsRegressions(unittest.TestCase):
         self.assertEqual(ev["fleurs_bn_test"]["wer_pct"], 0.0)
         self.assertEqual(ev_greedy["fleurs_bn_test"]["wer_pct"], 0.0)
         self.assertEqual(seen_gen_kwargs[0].get("num_beams"), 2)
-        self.assertEqual(seen_gen_kwargs[0].get("no_repeat_ngram_size"), 4)
+        self.assertNotIn("no_repeat_ngram_size", seen_gen_kwargs[0])
         self.assertEqual(seen_gen_kwargs[1].get("num_beams"), 1)
         self.assertNotIn("no_repeat_ngram_size", seen_gen_kwargs[1])
 

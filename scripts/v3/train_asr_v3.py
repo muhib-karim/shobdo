@@ -1130,7 +1130,9 @@ def evaluate_model(
     amp_mod = getattr(torch, "amp", None)
     autocast_fn = amp_mod.autocast if (amp_mod is not None and hasattr(amp_mod, "autocast")) else None
     beams = max(1, int(eval_beams))
-    extra_gen: dict[str, Any] = {"no_repeat_ngram_size": 4} if int(eval_beams) >= 1 else {}
+    # Never set small no_repeat_ngram_size on Whisper Bengali: UTF-8 byte-BPE uses 3 tokens/char
+    # (0xE0 0xA6/0xA7 XX), so 4-gram blocking bans valid recurring Bengali characters and spikes WER to ~84%.
+    extra_gen: dict[str, Any] = {}
 
     def _infer_windows(wav_list: list[Any]) -> list[str]:
         out_texts: list[str] = []

@@ -416,7 +416,8 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
                 wins = _split_eval_windows(wav, max_sec=11.0, overlap_sec=0.35)
                 feats = proc.feature_extractor(wins, sampling_rate=16000, return_tensors="pt").input_features.to(device=device, dtype=dtype)
                 with torch.inference_mode():
-                    gen = m.generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=440, num_beams=2, no_repeat_ngram_size=4)
+                    # Omit small no_repeat_ngram_size: Whisper byte-BPE repeats 4-token UTF-8 byte n-grams across valid Bengali chars.
+                    gen = m.generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=440, num_beams=2)
                 txt = " ".join(t.strip() for t in proc.batch_decode(gen, skip_special_tokens=True) if t and t.strip())
                 hyps_sp.append(normalize_eval_text(txt) or "<empty>")
             per_system_hyps[sname][sp] = hyps_sp
