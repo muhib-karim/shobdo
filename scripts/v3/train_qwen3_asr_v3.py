@@ -52,6 +52,76 @@ def discover_lora_targets(model) -> list[str]:
     return sorted(found) if found else ["q_proj", "k_proj", "v_proj", "o_proj"]
 
 
+def _enable_qwen_grad_checkpointing(model: Any) -> dict[str, bool]:
+    """Enable input-require-grads and gradient checkpointing across PEFT/thinker wrappers cleanly."""
+    candidates: list[Any] = []
+    seen_ids: set[int] = set()
+    bfs = [model]
+    while bfs:
+        cur = bfs.pop(0)
+        if cur is None or id(cur) in seen_ids:
+            continue
+        seen_ids.add(id(cur))
+        candidates.append(cur)
+        for attr in ("base_model", "model", "thinker", "language_model", "audio_tower"):
+            nxt = getattr(cur, attr, None)
+            if nxt is not None and id(nxt) not in seen_ids:
+                bfs.append(nxt)
+
+    def _require_grad_hook(_mod: Any, _inp: Any, out: Any) -> None:
+        if hasattr(out, "requires_grad_") and not getattr(out, "requires_grad", False):
+            out.requires_grad_(True)
+
+    input_grads = False
+    for cand in candidates:
+        fn = getattr(cand, "enable_input_require_grads", None)
+        if not callable(fn):
+            continue
+        try:
+            fn()
+            input_grads = True
+            break
+        except (NotImplementedError, AttributeError, ValueError, TypeError):
+            continue
+
+    if not input_grads:
+        for cand in candidates:
+            emb_fn = getattr(cand, "get_input_embeddings", None)
+            if not callable(emb_fn):
+                continue
+            try:
+                emb = emb_fn()
+            except (NotImplementedError, AttributeError, ValueError, TypeError):
+                continue
+            reg = getattr(emb, "register_forward_hook", None)
+            if emb is not None and callable(reg):
+                reg(_require_grad_hook)
+                input_grads = True
+                break
+
+    if not input_grads and hasattr(model, "named_modules"):
+        for mod_name, mod in model.named_modules():
+            if mod_name.endswith("embed_tokens") or mod_name.endswith("conv2"):
+                reg = getattr(mod, "register_forward_hook", None)
+                if callable(reg):
+                    reg(_require_grad_hook)
+                    input_grads = True
+
+    grad_ckpt = False
+    for cand in candidates:
+        gc_fn = getattr(cand, "gradient_checkpointing_enable", None)
+        if not callable(gc_fn):
+            continue
+        try:
+            gc_fn(gradient_checkpointing_kwargs={"use_reentrant": False})
+            grad_ckpt = True
+            break
+        except (NotImplementedError, AttributeError, ValueError, TypeError):
+            continue
+
+    return {"input_grads": input_grads, "grad_ckpt": grad_ckpt}
+
+
 def mask_prompt_labels(input_ids, prompt_len: int, pad_id: int | None = None):
     """Mask prompt tokens and optional pad tokens with -100 so loss applies to transcription only."""
     labels = list(input_ids)
@@ -378,10 +448,11 @@ def main(argv: list[str] | None = None) -> int:
     for p_ in model.parameters():
         if p_.requires_grad and p_.dtype != torch.float32:
             p_.data = p_.data.float()
-    if hasattr(model, "enable_input_require_grads"):
-        model.enable_input_require_grads()
-    if hasattr(model, "gradient_checkpointing_enable"):
-        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    gc_info = _enable_qwen_grad_checkpointing(model)
+    print(
+        f"[qwen3-asr] Grad checkpointing setup: input_grads={gc_info['input_grads']} grad_ckpt={gc_info['grad_ckpt']}",
+        flush=True,
+    )
 
     def _upload_state(step: int, metrics_history: list[dict[str, Any]], best_fleurs: float, best_comp: float, *, upload_weights: bool = True) -> None:
         payload = {

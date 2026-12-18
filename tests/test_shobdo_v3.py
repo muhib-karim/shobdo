@@ -3910,6 +3910,77 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
         launch_src = launch_path.read_text(encoding="utf-8")
         self.assertIn("_probe_remote_reuse(", launch_src)
 
+    def test_qwen3_enable_grad_checkpointing_handles_not_implemented_top_level(self) -> None:
+        qwen_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_qwen3_asr_v3.py", "shobdo_test_qwen3_grad_ckpt")
+
+        calls: list[str] = []
+
+        class _ThinkerSuccess:
+            def enable_input_require_grads(self) -> None:
+                calls.append("thinker.enable_input_require_grads")
+
+            def gradient_checkpointing_enable(self, **kwargs: Any) -> None:
+                calls.append(f"thinker.gradient_checkpointing_enable:{kwargs}")
+
+        class _TopPeftSuccess:
+            def __init__(self) -> None:
+                self.base_model = types.SimpleNamespace(thinker=_ThinkerSuccess())
+
+            def enable_input_require_grads(self) -> None:
+                raise NotImplementedError("get_input_embeddings not auto-handled")
+
+            def gradient_checkpointing_enable(self, **_kwargs: Any) -> None:
+                raise NotImplementedError("top-level gc unsupported")
+
+        res1 = qwen_mod._enable_qwen_grad_checkpointing(_TopPeftSuccess())
+        self.assertEqual(res1, {"input_grads": True, "grad_ckpt": True})
+        self.assertIn("thinker.enable_input_require_grads", calls)
+        self.assertTrue(any(c.startswith("thinker.gradient_checkpointing_enable:") for c in calls))
+
+        registered_hooks: list[Any] = []
+
+        class _EmbMod:
+            def register_forward_hook(self, hook: Any) -> None:
+                registered_hooks.append(hook)
+
+        class _ThinkerHookFallback:
+            def enable_input_require_grads(self) -> None:
+                raise NotImplementedError("disabled everywhere")
+
+            def get_input_embeddings(self) -> _EmbMod:
+                return _EmbMod()
+
+            def gradient_checkpointing_enable(self, **_kwargs: Any) -> None:
+                pass
+
+        class _TopHookFallback:
+            def __init__(self) -> None:
+                self.thinker = _ThinkerHookFallback()
+
+            def enable_input_require_grads(self) -> None:
+                raise NotImplementedError("disabled everywhere")
+
+            def get_input_embeddings(self) -> None:
+                raise NotImplementedError("no top-level emb")
+
+            def gradient_checkpointing_enable(self, **_kwargs: Any) -> None:
+                raise NotImplementedError("no top-level gc")
+
+        class _FakeTensor:
+            def __init__(self) -> None:
+                self.requires_grad = False
+
+            def requires_grad_(self, val: bool = True) -> "_FakeTensor":
+                self.requires_grad = bool(val)
+                return self
+
+        res2 = qwen_mod._enable_qwen_grad_checkpointing(_TopHookFallback())
+        self.assertEqual(res2, {"input_grads": True, "grad_ckpt": True})
+        self.assertEqual(len(registered_hooks), 1)
+        fake_out = _FakeTensor()
+        registered_hooks[0](None, (), fake_out)
+        self.assertTrue(fake_out.requires_grad)
+
 
 if __name__ == "__main__":
     unittest.main()
