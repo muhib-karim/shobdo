@@ -44,8 +44,9 @@ def _ensure_deps() -> None:
         "pyctcdecode",
     ]
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", *core_pkgs], check=True)
+    kenlm_env = {**os.environ, "CMAKE_POLICY_VERSION_MINIMUM": "3.5"}
     if importlib.util.find_spec("kenlm") is None:
-        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "kenlm"], check=False)
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "kenlm"], env=kenlm_env, check=False)
     if importlib.util.find_spec("kenlm") is None and shutil.which("apt-get") is not None:
         subprocess.run(
             [
@@ -68,6 +69,7 @@ def _ensure_deps() -> None:
                 "--no-build-isolation",
                 "https://github.com/kpu/kenlm/archive/master.zip",
             ],
+            env=kenlm_env,
             check=False,
         )
 

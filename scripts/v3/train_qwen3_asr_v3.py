@@ -122,6 +122,25 @@ def _enable_qwen_grad_checkpointing(model: Any) -> dict[str, bool]:
     return {"input_grads": input_grads, "grad_ckpt": grad_ckpt}
 
 
+def _patch_qwen3_forward(model: Any) -> bool:
+    """Route missing outer Qwen3ASRForConditionalGeneration.forward() calls to self.thinker."""
+    if not hasattr(model, "thinker"):
+        return False
+    model_cls = type(model)
+    cur_fwd = getattr(model, "forward", None)
+    if getattr(model_cls.__dict__.get("forward", None), "_shobdo_thinker_patched", False):
+        return False
+    if getattr(cur_fwd, "__name__", "") != "_forward_unimplemented" and "forward" in model_cls.__dict__:
+        return False
+
+    def _thinker_forward(self: Any, *args: Any, **kwargs: Any) -> Any:
+        return self.thinker(*args, **kwargs)
+
+    _thinker_forward._shobdo_thinker_patched = True  # type: ignore[attr-defined]
+    model_cls.forward = _thinker_forward  # type: ignore[assignment]
+    return True
+
+
 def mask_prompt_labels(input_ids, prompt_len: int, pad_id: int | None = None):
     """Mask prompt tokens and optional pad tokens with -100 so loss applies to transcription only."""
     labels = list(input_ids)
@@ -357,6 +376,7 @@ def main(argv: list[str] | None = None) -> int:
         _asr_weighted_wer,
         _hf_call_retry,
         _load_pcm16,
+        _should_eval_ema,
         build_datasets,
     )
 
@@ -402,6 +422,8 @@ def main(argv: list[str] | None = None) -> int:
     prefix = f"{subdir}/" if subdir else ""
 
     base_model, processor, wrapper = _load_qwen3_asr(args.base_model, dtype, hf_tok)
+    if _patch_qwen3_forward(base_model):
+        print("[qwen3-asr] Patched outer forward() -> thinker()", flush=True)
     resumed_step = 0
     history: list[dict[str, Any]] = []
     best_wer = 100.0
@@ -597,10 +619,18 @@ def main(argv: list[str] | None = None) -> int:
 
         is_final = step >= args.max_steps or ((time.monotonic() - t_start) / 60.0) >= args.max_minutes
         if step % args.eval_every == 0 or is_final:
+            t_raw_eval0 = time.monotonic()
             ev = evaluate_qwen3(model, processor, wrapper, eval_sets, device=device, dtype=dtype)
+            raw_eval_s = time.monotonic() - t_raw_eval0
             raw_backup = None
             used_ema = False
-            if ema_shadow is not None and (step >= 300 or is_final):
+            if _should_eval_ema(
+                ema_shadow is not None,
+                step,
+                is_final_eval=is_final,
+                raw_eval_s=raw_eval_s,
+                min_ema_step=300,
+            ):
                 raw_backup = {nm: p_.detach().cpu().clone() for nm, p_ in model.named_parameters() if nm in ema_shadow}
                 with torch.no_grad():
                     for nm, p_ in model.named_parameters():
@@ -616,6 +646,9 @@ def main(argv: list[str] | None = None) -> int:
                             if nm in raw_backup:
                                 p_.data.copy_(raw_backup[nm].to(device=p_.device, dtype=p_.dtype))
                     raw_backup = None
+            elif ema_shadow is not None:
+                reason = f"step={step} < 300 warmup" if step < 300 else f"raw_eval={raw_eval_s:.0f}s > 1500s final headroom"
+                print(f"[qwen3-asr] Skipping EMA eval at step={step} ({reason})", flush=True)
             print(f"[qwen3-asr] EVAL step={step}{' (EMA)' if used_ema else ''}: {json.dumps(ev, allow_nan=False)}", flush=True)
             history.append({"step": step, "elapsed_s": round(time.monotonic() - t_start, 1), "metrics": ev, "ema": used_ema})
             cur_fl = ev["fleurs_bn_test"]["wer_pct"]

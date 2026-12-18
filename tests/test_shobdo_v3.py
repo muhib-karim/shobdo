@@ -4154,6 +4154,49 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
         qwen_src = qwen_path.read_text(encoding="utf-8")
         self.assertIn('getattr(gen, "sequences", gen)', qwen_src)
 
+    def test_qwen3_thinker_forward_patch_ema_guard_and_kenlm_cmake_policy(self) -> None:
+        qwen_path = REPO_ROOT / "scripts" / "v3" / "train_qwen3_asr_v3.py"
+        qwen_mod = load_script_module(qwen_path, "shobdo_test_qwen3_fwd_patch")
+
+        seen_calls: list[dict[str, Any]] = []
+
+        class _BaseUnimpl:
+            def _forward_unimplemented(self, *args: Any, **kwargs: Any) -> Any:
+                raise TypeError("_forward_unimplemented() got an unexpected keyword argument 'input_ids'")
+
+            forward = _forward_unimplemented
+
+        class _StubQwen(_BaseUnimpl):
+            def __init__(self) -> None:
+                self.thinker = lambda **kw: (seen_calls.append(kw) or {"loss": 0.42})
+
+        stub = _StubQwen()
+        self.assertTrue(qwen_mod._patch_qwen3_forward(stub))
+        res = stub.forward(input_ids=[1, 2], labels=[1, 2])
+        self.assertEqual(res, {"loss": 0.42})
+        self.assertEqual(seen_calls, [{"input_ids": [1, 2], "labels": [1, 2]}])
+        self.assertFalse(qwen_mod._patch_qwen3_forward(stub))
+
+        class _HasOwnForward:
+            def __init__(self) -> None:
+                self.thinker = lambda **kw: {"loss": 9.99}
+
+            def forward(self, **kwargs: Any) -> dict[str, Any]:
+                return {"loss": 1.23}
+
+        own = _HasOwnForward()
+        self.assertFalse(qwen_mod._patch_qwen3_forward(own))
+        self.assertEqual(own.forward(input_ids=[1]), {"loss": 1.23})
+
+        qwen_src = qwen_path.read_text(encoding="utf-8")
+        self.assertIn("_patch_qwen3_forward(base_model)", qwen_src)
+        self.assertIn("_should_eval_ema(", qwen_src)
+        self.assertNotIn("step >= 300 or is_final", qwen_src)
+
+        for rel in ("scripts/v3/train_w2vbert_ctc_v3.py", "scripts/v3/model_soup_v3.py"):
+            src = (REPO_ROOT / rel).read_text(encoding="utf-8")
+            self.assertIn("CMAKE_POLICY_VERSION_MINIMUM", src, f"Missing CMAKE_POLICY_VERSION_MINIMUM in {rel}")
+
 
 if __name__ == "__main__":
     unittest.main()
