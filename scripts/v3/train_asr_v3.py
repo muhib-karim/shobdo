@@ -32,7 +32,7 @@ def _hf_write_token() -> str | None:
             tok = Path(fp).read_text(encoding="utf-8").strip()
             if tok:
                 return tok
-    return os.environ.get("HF_TOKEN") or None
+    return os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_HUB_TOKEN") or None
 
 
 def _hf_auth_headers() -> dict[str, str]:
@@ -41,6 +41,146 @@ def _hf_auth_headers() -> dict[str, str]:
     if tok:
         headers["Authorization"] = f"Bearer {tok}"
     return headers
+
+
+def _hf_uri_to_resolve_url(uri: str) -> str | None:
+    """Convert an hf://datasets/<owner>/<repo>[@<rev>]/<relpath> URI to an HTTPS resolve URL."""
+    s = str(uri or "").strip()
+    if not s.startswith("hf://datasets/"):
+        return None
+    rest = s[len("hf://datasets/"):].lstrip("/")
+    parts = rest.split("/", 2)
+    if len(parts) < 3:
+        return None
+    owner, repo_part, relpath = (p.strip() for p in parts)
+    relpath = relpath.lstrip("/")
+    if not owner or not repo_part or not relpath:
+        return None
+    if "@" in repo_part:
+        repo, rev = repo_part.split("@", 1)
+    else:
+        repo, rev = repo_part, "main"
+    repo, rev = repo.strip(), rev.strip()
+    if not repo or not rev:
+        return None
+    return (
+        f"https://huggingface.co/datasets/{urllib.parse.quote(owner, safe='')}/"
+        f"{urllib.parse.quote(repo, safe='')}/resolve/{urllib.parse.quote(rev, safe='')}/"
+        f"{urllib.parse.quote(relpath, safe='/')}"
+    )
+
+
+def _fetch_hf_audio_bytes(aud: Any, *, timeout: int = 20) -> bytes | None:
+    """Return raw audio bytes from an inline HF parquet struct or an hf://datasets/... URI."""
+    if isinstance(aud, dict):
+        inline = aud.get("bytes")
+        if inline:
+            return bytes(inline)
+        uri = str(aud.get("path") or "").strip()
+    elif isinstance(aud, str):
+        uri = aud.strip()
+    else:
+        return None
+    url = _hf_uri_to_resolve_url(uri)
+    if not url:
+        return None
+    for attempt in range(2):
+        try:
+            req = urllib.request.Request(url, headers=_hf_auth_headers())
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = resp.read()
+            if data:
+                return data
+        except Exception as exc:
+            if attempt == 0:
+                is_429 = getattr(exc, "code", None) == 429 or "429" in str(exc)
+                time.sleep(2.0 if is_429 else 0.5)
+    return None
+
+
+def _iter_parquet_audio_rows(
+    tbl,
+    *,
+    text_cols: tuple[str, ...],
+    max_needed: int,
+    seed: int,
+    normalize_fn,
+    seen_sigs: set[tuple[str, int]] | None = None,
+    max_sec: float = 29.5,
+    max_workers: int = 12,
+):
+    """Yield (wav, txt, dur) from inline parquet audio bytes or hf:// URI rows concurrently."""
+    if max_needed <= 0:
+        return
+    tcol = next((c for c in text_cols if c in tbl.column_names), text_cols[0])
+    yielded = 0
+    uri_cands: list[tuple[str, Any]] = []
+    for row in tbl.to_pylist():
+        if yielded >= max_needed:
+            return
+        txt = str(row.get(tcol) or "").strip()
+        if not txt:
+            for alt in text_cols:
+                txt = str(row.get(alt) or "").strip()
+                if txt:
+                    break
+        aud = row.get("audio")
+        if not txt or aud is None or len(normalize_fn(txt)) < 3:
+            continue
+        raw_b = aud.get("bytes") if isinstance(aud, dict) else None
+        if raw_b:
+            sig = (normalize_fn(txt), len(raw_b))
+            if seen_sigs is not None and sig in seen_sigs:
+                continue
+            wav, dur = _decode_wav_bytes(raw_b, max_sec=max_sec, drop_over_max=True)
+            if wav is not None:
+                if seen_sigs is not None:
+                    seen_sigs.add(sig)
+                yielded += 1
+                yield wav, txt, dur
+        else:
+            path_s = aud.get("path") if isinstance(aud, dict) else (aud if isinstance(aud, str) else "")
+            if _hf_uri_to_resolve_url(str(path_s or "")):
+                uri_cands.append((txt, aud))
+
+    if yielded >= max_needed or not uri_cands:
+        return
+    random.Random(seed).shuffle(uri_cands)
+    uri_cands = uri_cands[: min(len(uri_cands), (max_needed - yielded) + 250)]
+
+    def _fetch_one(item: tuple[str, Any]):
+        txt_i, aud_i = item
+        raw_b = _fetch_hf_audio_bytes(aud_i)
+        if not raw_b:
+            return None
+        wav_i, dur_i = _decode_wav_bytes(raw_b, max_sec=max_sec, drop_over_max=True)
+        if wav_i is None:
+            return None
+        return wav_i, txt_i, dur_i, len(raw_b)
+
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        for ci in range(0, len(uri_cands), 240):
+            if yielded >= max_needed:
+                break
+            futs = [pool.submit(_fetch_one, item) for item in uri_cands[ci : ci + 240]]
+            try:
+                for fut in futs:
+                    if yielded >= max_needed:
+                        break
+                    res = fut.result()
+                    if res is None:
+                        continue
+                    wav_i, txt_i, dur_i, nbytes = res
+                    sig = (normalize_fn(txt_i), nbytes)
+                    if seen_sigs is not None:
+                        if sig in seen_sigs:
+                            continue
+                        seen_sigs.add(sig)
+                    yielded += 1
+                    yield wav_i, txt_i, dur_i
+            finally:
+                for fut in futs:
+                    fut.cancel()
 
 
 def _is_retryable_hf_exc(exc: BaseException) -> bool:
@@ -779,21 +919,19 @@ def build_datasets(
                         local_dir=str(raw_tmp),
                     )
                     tbl = pq.read_table(tel_pq)
-                    tcol = next((c for c in ("text", "transcription", "sentence") if c in tbl.column_names), "text")
-                    for row in tbl.to_pylist():
+                    for wav, txt, dur in _iter_parquet_audio_rows(
+                        tbl,
+                        text_cols=("text", "transcription", "sentence"),
+                        max_needed=(max_telecom - tel_added) + 64,
+                        seed=20261217,
+                        normalize_fn=normalize_eval_text,
+                        seen_sigs=tel_seen_audio,
+                        max_sec=29.5,
+                    ):
                         if tel_added >= max_telecom:
                             break
-                        txt = str(row.get(tcol) or row.get("transcription") or row.get("text") or "").strip()
-                        aud = row.get("audio")
-                        raw_b = aud.get("bytes") if isinstance(aud, dict) else None
-                        if txt and raw_b:
-                            sig = (normalize_eval_text(txt), len(raw_b))
-                            if sig in tel_seen_audio:
-                                continue
-                            wav, dur = _decode_wav_bytes(raw_b, max_sec=29.5, drop_over_max=True)
-                            if wav is not None and _safe_add_train(wav, txt, "telecom", dur):
-                                tel_seen_audio.add(sig)
-                                tel_added += 1
+                        if _safe_add_train(wav, txt, "telecom", dur):
+                            tel_added += 1
                     del tbl
                     pa.default_memory_pool().release_unused()
                     gc.collect()
@@ -817,17 +955,18 @@ def build_datasets(
                 local_dir=str(raw_tmp),
             )
             tbl = pq.read_table(bng_pq)
-            tcol = next((c for c in ("transcription", "text", "sentence") if c in tbl.column_names), "transcription")
-            for row in tbl.to_pylist():
+            for wav, txt, dur in _iter_parquet_audio_rows(
+                tbl,
+                text_cols=("transcription", "text", "sentence"),
+                max_needed=max_banglish + 64,
+                seed=20261218,
+                normalize_fn=normalize_eval_text,
+                max_sec=29.5,
+            ):
                 if bng_added >= max_banglish:
                     break
-                txt = str(row.get(tcol) or row.get("transcription") or row.get("text") or "").strip()
-                aud = row.get("audio")
-                raw_b = aud.get("bytes") if isinstance(aud, dict) else None
-                if txt and raw_b:
-                    wav, dur = _decode_wav_bytes(raw_b, max_sec=29.5, drop_over_max=True)
-                    if wav is not None and _safe_add_train(wav, txt, "banglish", dur):
-                        bng_added += 1
+                if _safe_add_train(wav, txt, "banglish", dur):
+                    bng_added += 1
             del tbl
             pa.default_memory_pool().release_unused()
             gc.collect()

@@ -30,7 +30,7 @@ def _hf_write_token() -> str | None:
             tok = Path(fp).read_text(encoding="utf-8").strip()
             if tok:
                 return tok
-    return os.environ.get("HF_TOKEN") or None
+    return os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_HUB_TOKEN") or None
 
 
 def _hf_auth_headers() -> dict[str, str]:
@@ -39,6 +39,15 @@ def _hf_auth_headers() -> dict[str, str]:
     if tok:
         headers["Authorization"] = f"Bearer {tok}"
     return headers
+
+
+try:
+    from scripts.v3.train_asr_v3 import _fetch_hf_audio_bytes, _hf_uri_to_resolve_url, _iter_parquet_audio_rows
+except ModuleNotFoundError:
+    _repo_root = str(Path(__file__).resolve().parents[2])
+    if _repo_root not in sys.path:
+        sys.path.insert(0, _repo_root)
+    from scripts.v3.train_asr_v3 import _fetch_hf_audio_bytes, _hf_uri_to_resolve_url, _iter_parquet_audio_rows
 
 
 def _ensure_deps() -> None:
@@ -549,20 +558,18 @@ def main(argv: list[str] | None = None) -> int:
                 try:
                     tpq = _hf_download_retry(tel_repo, split_pq, repo_type="dataset", revision="refs/convert/parquet", local_dir=str(raw_tmp))
                     tbl = pq.read_table(tpq)
-                    tcol = next((c for c in ("text", "transcription", "sentence") if c in tbl.column_names), "text")
-                    for row in tbl.to_pylist():
+                    for wav, txt, dur in _iter_parquet_audio_rows(
+                        tbl,
+                        text_cols=("text", "transcription", "sentence"),
+                        max_needed=(args.max_telecom - source_counts.get("telecom", 0)) + 64,
+                        seed=20261217,
+                        normalize_fn=normalize_eval_text,
+                        seen_sigs=tel_seen,
+                        max_sec=29.5,
+                    ):
                         if source_counts.get("telecom", 0) >= args.max_telecom:
                             break
-                        txt = str(row.get(tcol) or "").strip()
-                        aud = row.get("audio")
-                        raw_b = aud.get("bytes") if isinstance(aud, dict) else None
-                        if txt and raw_b:
-                            sig = (normalize_eval_text(txt), len(raw_b))
-                            if sig in tel_seen:
-                                continue
-                            wav, dur = _decode_wav_bytes(raw_b, max_sec=29.5, drop_over_max=True)
-                            if wav is not None and _push_train(wav, txt, "telecom", dur):
-                                tel_seen.add(sig)
+                        _push_train(wav, txt, "telecom", dur)
                     del tbl
                 except Exception as e:
                     print(f"[corpus-pack] Telecom {tel_repo} warning: {e}", flush=True)
@@ -576,17 +583,17 @@ def main(argv: list[str] | None = None) -> int:
         try:
             bpq = _hf_download_retry("akhikhan123/BanglaEnglishMixedAsrDataset", "default/train/0000.parquet", repo_type="dataset", revision="refs/convert/parquet", local_dir=str(raw_tmp))
             tbl = pq.read_table(bpq)
-            tcol = next((c for c in ("transcription", "text", "sentence") if c in tbl.column_names), "transcription")
-            for row in tbl.to_pylist():
+            for wav, txt, dur in _iter_parquet_audio_rows(
+                tbl,
+                text_cols=("transcription", "text", "sentence"),
+                max_needed=args.max_banglish + 64,
+                seed=20261218,
+                normalize_fn=normalize_eval_text,
+                max_sec=29.5,
+            ):
                 if source_counts.get("banglish", 0) >= args.max_banglish:
                     break
-                txt = str(row.get(tcol) or "").strip()
-                aud = row.get("audio")
-                raw_b = aud.get("bytes") if isinstance(aud, dict) else None
-                if txt and raw_b:
-                    wav, dur = _decode_wav_bytes(raw_b, max_sec=29.5, drop_over_max=True)
-                    if wav is not None:
-                        _push_train(wav, txt, "banglish", dur)
+                _push_train(wav, txt, "banglish", dur)
             del tbl
         except Exception as e:
             print(f"[corpus-pack] Banglish warning: {e}", flush=True)

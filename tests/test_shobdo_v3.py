@@ -517,9 +517,21 @@ class TestLaunchV3JobSafetyParser(unittest.TestCase):
         self.assertEqual(mod.MAX_TOTAL_SHOBDO_VMS, 8)
         self.assertEqual(mod.MIN_RESERVE_FLOOR_CU, 1000.0)
         self.assertGreaterEqual(mod.DEFAULT_POLL_INTERVAL_S, 60)
+        self.assertEqual(mod._tier_flags("CPU-HM"), (["--high-mem"], 45))
+        self.assertEqual(mod._tier_flags("CPU"), ([], 45))
+        help_res = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py"), "--help"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(help_res.returncode, 0, help_res.stderr)
+        self.assertIn("--stall-minutes", help_res.stdout)
         src = (REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py").read_text(encoding="utf-8")
         self.assertIn("--keep-warm", src)
         self.assertIn("/content/v3_out/eval_metrics.json", src)
+        self.assertIn("STALL DETECTED", src)
+        self.assertIn("pid_alive", src)
 
     def test_parse_owned_sessions_filters_maps_and_deduplicates(self) -> None:
         mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py", "shobdo_test_launch_v3_job")
@@ -2787,6 +2799,132 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
                 payload = strict_json_loads(out_json.read_text(encoding="utf-8"))
                 self.assertTrue(payload["dry_run"])
                 self.assertIn(expected_key, payload)
+
+    def test_hf_uri_audio_resolution_and_cpu_warm_pool_isolation(self) -> None:
+        asr_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py", "shobdo_test_asr_hf_uri")
+        pack_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "pack_asr_corpus_v3.py", "shobdo_test_pack_hf_uri")
+        rg_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_cpu")
+        ar_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_cpu")
+
+        for mod in (asr_mod, pack_mod):
+            self.assertEqual(
+                mod._hf_uri_to_resolve_url(
+                    "hf://datasets/akhikhan123/BanglaEnglishMixedAsrDataset@650e7dfa/Speaker2/audio/recording 1.wav"
+                ),
+                "https://huggingface.co/datasets/akhikhan123/BanglaEnglishMixedAsrDataset/resolve/650e7dfa/Speaker2/audio/recording%201.wav",
+            )
+            self.assertEqual(
+                mod._hf_uri_to_resolve_url("hf://datasets/owner/repo/path/a.wav"),
+                "https://huggingface.co/datasets/owner/repo/resolve/main/path/a.wav",
+            )
+            for bad in ("", "https://huggingface.co/a.wav", "hf://models/owner/repo/a.bin", "hf://datasets/owner/repo/"):
+                self.assertIsNone(mod._hf_uri_to_resolve_url(bad))
+
+        # Test _fetch_hf_audio_bytes for inline bytes & mocked hf:// URI fetch
+        self.assertEqual(asr_mod._fetch_hf_audio_bytes({"bytes": b"RIFFinline"}), b"RIFFinline")
+
+        class _FakeResp:
+            def __init__(self, data: bytes) -> None:
+                self._data = data
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_a):
+                return False
+
+            def read(self) -> bytes:
+                return self._data
+
+        seen_urls: list[str] = []
+
+        def _fake_urlopen(req, timeout=20):
+            seen_urls.append(req.full_url)
+            return _FakeResp(b"RIFFremote")
+
+        with mock.patch.object(asr_mod.urllib.request, "urlopen", side_effect=_fake_urlopen):
+            got = asr_mod._fetch_hf_audio_bytes(
+                {"bytes": None, "path": "hf://datasets/kawshikbuet17/bengali-telecom-customer-care-speech@rev1/data/001.wav"}
+            )
+            self.assertEqual(got, b"RIFFremote")
+            self.assertEqual(
+                seen_urls,
+                ["https://huggingface.co/datasets/kawshikbuet17/bengali-telecom-customer-care-speech/resolve/rev1/data/001.wav"],
+            )
+
+        class _FakeTbl:
+            column_names = ["text", "audio"]
+
+            def to_pylist(self):
+                return [
+                    {"text": "প্রথম বাক্য", "audio": {"bytes": b"WAV1", "path": None}},
+                    {"text": "দ্বিতীয় বাক্য", "audio": {"bytes": None, "path": "hf://datasets/o/r@r1/a b.wav"}},
+                ]
+
+        seen_sigs: set[tuple[str, int]] = set()
+        with (
+            mock.patch.object(asr_mod.urllib.request, "urlopen", side_effect=_fake_urlopen),
+            mock.patch.object(asr_mod, "_decode_wav_bytes", return_value=([0.1] * 16000, 1.0)),
+        ):
+            items = list(
+                asr_mod._iter_parquet_audio_rows(
+                    _FakeTbl(),
+                    text_cols=("text",),
+                    max_needed=5,
+                    seed=1,
+                    normalize_fn=asr_mod.normalize_eval_text,
+                    seen_sigs=seen_sigs,
+                )
+            )
+        self.assertEqual(len(items), 2)
+        self.assertEqual({it[1] for it in items}, {"প্রথম বাক্য", "দ্বিতীয় বাক্য"})
+
+        # Verify CPU tier routing in catalog and warm GPU pool isolation
+        cat = {c["exp_id"]: c for c in rg_mod._seed_v6_catalog()}
+        for eid in ("V3-CORPUS-PACK", "V3-KENLM-5G"):
+            self.assertTrue(cat[eid]["tiers"].startswith("CPU-HM,CPU,"))
+            self.assertFalse(cat[eid]["keep_warm"])
+            self.assertTrue(ar_mod._prefers_cpu_tier(cat[eid]))
+        self.assertFalse(ar_mod._prefers_cpu_tier(cat["V3-W2VBERT-01"]))
+
+        q_mix = [
+            dict(cat["V3-CORPUS-PACK"]),
+            dict(cat["V3-KENLM-5G"]),
+            {"exp_id": "V3-GPU-NEXT", "track": "asr_w2vbert", "hf_repo": "r/ctc", "hf_subdir": "", "preferred_account": "muhib", "tiers": "L4,T4"},
+        ]
+        warm_only = {"muhib": [{"session": "shobdo-v3-asr-r64", "gpu": "T4", "freed_mono": 100.0}], "karim": []}
+        # When both accounts are at MAX_PER_ACCOUNT (only warm GPU session is reusable), CPU jobs must NOT steal the warm GPU VM
+        sel = ar_mod._select_next_experiment(
+            q_mix,
+            {},
+            account_counts={"muhib": 4, "karim": 4},
+            backoff_until={"muhib": 0.0, "karim": 0.0},
+            now_mono=110.0,
+            warm_sessions=warm_only,
+        )
+        self.assertEqual(sel, (2, "muhib"))
+
+        # When only CPU jobs remain and only a warm GPU VM is free (both accounts full), return None
+        sel_none = ar_mod._select_next_experiment(
+            q_mix[:2],
+            {},
+            account_counts={"muhib": 4, "karim": 4},
+            backoff_until={"muhib": 0.0, "karim": 0.0},
+            now_mono=110.0,
+            warm_sessions=warm_only,
+        )
+        self.assertIsNone(sel_none)
+
+        # When karim has a fresh free slot, CPU job dispatches to karim without consuming muhib's warm GPU VM
+        sel_cpu = ar_mod._select_next_experiment(
+            q_mix[:2],
+            {},
+            account_counts={"muhib": 4, "karim": 2},
+            backoff_until={"muhib": 0.0, "karim": 0.0},
+            now_mono=110.0,
+            warm_sessions=warm_only,
+        )
+        self.assertEqual(sel_cpu, (0, "karim"))
 
 
 if __name__ == "__main__":

@@ -1310,6 +1310,13 @@ def _is_alloc_failure(rc: int, log_tail: str, exp_data: dict[str, Any] | None = 
     return any(m in log_tail for m in markers)
 
 
+def _prefers_cpu_tier(spec: dict[str, Any]) -> bool:
+    if str(spec.get("track") or "") in ("asr_corpus", "asr_kenlm"):
+        return True
+    tiers = [t.strip().upper() for t in str(spec.get("tiers") or "").split(",") if t.strip()]
+    return "CPU" in tiers or "CPU-HM" in tiers
+
+
 def _effective_tiers(
     spec: dict[str, Any],
     account: str,
@@ -1408,6 +1415,12 @@ def _select_next_experiment(
         and account_counts.get(a, 0) < MAX_PER_ACCOUNT
         and now_mono >= backoff_until.get(a, 0.0)
     ]
+    cpu_accts = [
+        a for a in ("muhib", "karim")
+        if total_active < MAX_CONCURRENT_VMS
+        and account_counts.get(a, 0) < MAX_PER_ACCOUNT
+        and now_mono >= backoff_until.get(a, 0.0)
+    ]
     if not warm_accts and not fresh_accts:
         return None
 
@@ -1417,9 +1430,20 @@ def _select_next_experiment(
         if str(spec.get("track") or "") in _NON_ASR_TRACKS and active_non_asr >= 1:
             continue
         pref = str(spec.get("preferred_account") or "muhib")
-        if warm_accts:
+        cpu_pref = _prefers_cpu_tier(spec)
+        if cpu_pref:
+            # Never consume a warm GPU VM on a CPU-only infra job
+            if fresh_accts:
+                acct = pref if pref in fresh_accts else fresh_accts[0]
+            elif cpu_accts:
+                acct = pref if pref in cpu_accts else cpu_accts[0]
+            else:
+                continue
+        elif warm_accts:
             acct = pref if pref in warm_accts else warm_accts[0]
         else:
+            if not fresh_accts:
+                continue
             acct = pref if pref in fresh_accts else fresh_accts[0]
         return idx, acct
     return None
@@ -1687,6 +1711,11 @@ def main(argv: list[str] | None = None) -> int:
                     "max_hours": 3.6,
                     "args": list(meta.get("args") or []),
                 }
+                keep_warm_flag = (
+                    bool(spec.get("keep_warm", True))
+                    and not _prefers_cpu_tier(spec)
+                    and str(gpu).upper() not in ("CPU", "CPU-HM")
+                )
                 register_node(graph, spec, status="running")
                 proc, log_p, lf = _spawn_launcher(
                     account=acct,
@@ -1694,7 +1723,7 @@ def main(argv: list[str] | None = None) -> int:
                     spec=spec,
                     poll_interval=poll_interval,
                     attach_existing=True,
-                    keep_warm=True,
+                    keep_warm=keep_warm_flag,
                 )
                 active_jobs[spec["exp_id"]] = {
                     "spec": spec,
@@ -1706,7 +1735,7 @@ def main(argv: list[str] | None = None) -> int:
                     "lf": lf,
                     "started_at": _now_utc(),
                     "started_mono": time.monotonic(),
-                    "keep_warm": True,
+                    "keep_warm": keep_warm_flag,
                 }
                 state["active"][spec["exp_id"]] = {"account": acct, "session": sess, "gpu": gpu, "pid": proc.pid}
                 state["experiments_launched"] += 1
@@ -1764,6 +1793,10 @@ def main(argv: list[str] | None = None) -> int:
                 m_gpu = re.findall(r"\[v3-launch\]\s*GPU:\s*([^,\n]+)", log_tail)
                 if m_gpu:
                     gpu_used = m_gpu[-1].strip()
+                elif re.search(r"\[v3-launch\]\s*CPU:", log_tail):
+                    gpu_used = "CPU"
+                elif re.search(r"\[v3-launch\]\s*TPU:", log_tail):
+                    gpu_used = "TPU"
 
                 now_mono = time.monotonic()
                 if _is_alloc_failure(rc, log_tail, None):
@@ -1800,6 +1833,8 @@ def main(argv: list[str] | None = None) -> int:
                 total_warm = sum(len(v) for v in warm_sessions.values())
                 can_warm = (
                     rc == 0
+                    and not _prefers_cpu_tier(spec)
+                    and str(gpu_used).upper() not in ("CPU", "CPU-HM")
                     and float(state.get("total_cu", MIN_CU_RESERVE) or MIN_CU_RESERVE) >= MIN_CU_RESERVE
                     and (len(active_jobs) + total_warm) < MAX_CONCURRENT_VMS
                     and bool(info.get("keep_warm", True))
@@ -1968,10 +2003,12 @@ def main(argv: list[str] | None = None) -> int:
                         break
                     q_idx, acct = choice
                     spec = queue.pop(q_idx)
-                    warm = _pop_warm_session(warm_sessions, acct)
+                    cpu_pref = _prefers_cpu_tier(spec)
+                    warm = None if cpu_pref else _pop_warm_session(warm_sessions, acct)
                     reuse_existing = warm is not None
                     sess = str(warm["session"]) if warm else str(spec["session_prefix"])
                     tiers_ov = _effective_tiers(spec, acct, dead_high_tiers_until, now_disp)
+                    keep_warm_flag = bool(spec.get("keep_warm", True)) and not cpu_pref
                     if str(spec.get("track") or "") in ("asr_pseudo", "asr_sota_bench"):
                         (REPO_ROOT / spec["local_dir"] / "eval_metrics.json").unlink(missing_ok=True)
                     register_node(graph, spec, status="running")
@@ -1984,7 +2021,7 @@ def main(argv: list[str] | None = None) -> int:
                         poll_interval=poll_interval,
                         attach_existing=False,
                         reuse_existing=reuse_existing,
-                        keep_warm=True,
+                        keep_warm=keep_warm_flag,
                         tiers_override=tiers_ov,
                     )
                     active_jobs[spec["exp_id"]] = {
@@ -1997,7 +2034,7 @@ def main(argv: list[str] | None = None) -> int:
                         "lf": lf,
                         "started_at": _now_utc(),
                         "started_mono": now_disp,
-                        "keep_warm": True,
+                        "keep_warm": keep_warm_flag,
                     }
                     if not reuse_existing:
                         acct_counts[acct] = acct_counts.get(acct, 0) + 1

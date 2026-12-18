@@ -128,6 +128,10 @@ def build_source_bundle(out_tar: Path) -> Path:
 
 def _tier_flags(tier: str) -> tuple[list[str], int]:
     t = tier.strip().upper()
+    if t == "CPU-HM":
+        return ["--high-mem"], 45
+    if t == "CPU":
+        return [], 45
     if t == "T4-HM":
         return ["--gpu", "T4", "--high-mem"], 75
     if t in ("T4", "L4", "G4", "A100", "H100"):
@@ -198,6 +202,7 @@ def main() -> int:
     p.add_argument("--reuse-existing", action="store_true", help="Reuse live existing session from cfg if responsive.")
     p.add_argument("--attach-existing", action="store_true", help="Attach cleanly to an already-running remote /content/v3_run.pid without interrupting or overwriting it.")
     p.add_argument("--keep-warm", action="store_true", help="Keep Colab VM running on clean exit (rc=0) for immediate warm reuse by the next job.")
+    p.add_argument("--stall-minutes", type=float, default=45.0, help="Stop and fail if remote log emits zero new bytes for this many minutes (0 disables).")
     p.add_argument("extra_args", nargs=argparse.REMAINDER)
     args = p.parse_args()
     max_vms = min(8, max(1, args.max_vms))
@@ -314,13 +319,35 @@ def main() -> int:
             raise RuntimeError(f"All requested tiers failed for {args.session}: {args.tiers}")
 
         if not attached_mode:
-            # Verify GPU (retry briefly for fresh High-RAM kernel warmup) + upload bundle + inject HF token securely
+            # Verify hardware (retry briefly for fresh High-RAM kernel warmup) + upload bundle + inject HF token securely
+            tier_u = str(allocated_tier).upper()
+            first_req_tier = next((t.strip().upper() for t in args.tiers.split(",") if t.strip()), "")
+            is_cpu_tier = tier_u in ("CPU-HM", "CPU") or (tier_u == "REUSED" and first_req_tier in ("CPU-HM", "CPU"))
+            is_tpu_tier = tier_u in ("V5E1", "V6E1") or (tier_u == "REUSED" and first_req_tier in ("V5E1", "V6E1"))
+            if is_cpu_tier:
+                probe_input = (
+                    "import os; "
+                    "print('CPU:', os.cpu_count(), 'cores | RAM_GB:', "
+                    "round(os.sysconf('SC_PAGE_SIZE')*os.sysconf('SC_PHYS_PAGES')/1e9, 1))\n"
+                )
+            elif is_tpu_tier:
+                probe_input = (
+                    "import os; "
+                    "print('TPU:', os.environ.get('TPU_NAME', 'tpu'), '| CPU:', os.cpu_count(), '| RAM_GB:', "
+                    "round(os.sysconf('SC_PAGE_SIZE')*os.sysconf('SC_PHYS_PAGES')/1e9, 1))\n"
+                )
+            else:
+                probe_input = (
+                    "import os, subprocess; "
+                    "print('GPU:', subprocess.check_output(['nvidia-smi', '--query-gpu=name,memory.total', '--format=csv,noheader'], text=True).strip(), "
+                    "'| RAM_GB:', round(os.sysconf('SC_PAGE_SIZE')*os.sysconf('SC_PHYS_PAGES')/1e9, 1))\n"
+                )
             gpu_probe = None
             for attempt in range(1, 3):
                 gpu_probe = subprocess.run(
                     ["timeout", "65", *base, "exec", "-s", args.session, "--timeout", "45"],
                     env=env,
-                    input="import os, subprocess; print('GPU:', subprocess.check_output(['nvidia-smi', '--query-gpu=name,memory.total', '--format=csv,noheader'], text=True).strip(), '| RAM_GB:', round(os.sysconf('SC_PAGE_SIZE')*os.sysconf('SC_PHYS_PAGES')/1e9, 1))\n",
+                    input=probe_input,
                     capture_output=True, text=True, check=False,
                 )
                 if gpu_probe.returncode == 0:
@@ -328,7 +355,8 @@ def main() -> int:
                 print(f"[v3-launch] Kernel warmup probe {attempt}/2 rc={gpu_probe.returncode}; retrying...", flush=True)
                 time.sleep(4)
             if gpu_probe is None or gpu_probe.returncode != 0:
-                raise RuntimeError(f"GPU kernel probe failed rc={gpu_probe.returncode if gpu_probe else -1}: {(gpu_probe.stderr if gpu_probe else '')[:300]}")
+                kind_lbl = "CPU" if is_cpu_tier else ("TPU" if is_tpu_tier else "GPU")
+                raise RuntimeError(f"{kind_lbl} kernel probe failed rc={gpu_probe.returncode if gpu_probe else -1}: {(gpu_probe.stderr if gpu_probe else '')[:300]}")
             print(f"[v3-launch] {gpu_probe.stdout.strip()}", flush=True)
 
             subprocess.run(["timeout", "60", *base, "upload", "-s", args.session, str(tar_path), "/content/v3_src.tar.gz"], env=env, check=True)
@@ -418,19 +446,22 @@ def main() -> int:
                 )
             print(f"[v3-launch] {lp.stdout.strip()}", flush=True)
 
-        # Poll remote log incrementally until /content/v3_run.rc or max_hours
+        # Poll remote log incrementally until /content/v3_run.rc, unexpected process death, stall, or max_hours
         poll_interval = max(30.0, float(args.poll_interval))
         offset = attached_offset
         consecutive_errs = 0
+        dead_pid_polls = 0
+        last_progress_mono = time.monotonic()
         deadline = time.monotonic() + args.max_hours * 3600.0
         remote_rc: int | None = attached_rc
         while remote_rc is None and time.monotonic() < deadline:
             time.sleep(poll_interval)
             poll_py = (
-                "import json\n"
+                "import json, os\n"
                 "from pathlib import Path\n"
                 "logp = Path('/content/v3_run.log')\n"
                 "rcp = Path('/content/v3_run.rc')\n"
+                "pidp = Path('/content/v3_run.pid')\n"
                 "size = logp.stat().st_size if logp.is_file() else 0\n"
                 f"off = min({offset}, size)\n"
                 "chunk = ''\n"
@@ -440,7 +471,23 @@ def main() -> int:
                 "        chunk = f.read(65536).decode('utf-8', errors='replace')\n"
                 "        off = f.tell()\n"
                 "rc = rcp.read_text().strip() if rcp.is_file() else None\n"
-                "print('POLL_JSON:' + json.dumps({'off': off, 'rc': rc, 'chunk': chunk}, ensure_ascii=False))\n"
+                "pid_exists = pidp.is_file()\n"
+                "alive = None\n"
+                "if pid_exists:\n"
+                "    pid_s = pidp.read_text().strip()\n"
+                "    if pid_s.isdigit():\n"
+                "        try:\n"
+                "            os.kill(int(pid_s), 0)\n"
+                "            alive = True\n"
+                "        except ProcessLookupError:\n"
+                "            alive = False\n"
+                "        except PermissionError:\n"
+                "            alive = True\n"
+                "        except Exception:\n"
+                "            alive = False\n"
+                "    else:\n"
+                "        alive = False\n"
+                "print('POLL_JSON:' + json.dumps({'off': off, 'rc': rc, 'chunk': chunk, 'pid_exists': pid_exists, 'pid_alive': alive}, ensure_ascii=False))\n"
             )
             pr = subprocess.run(
                 ["timeout", "35", *base, "exec", "-s", args.session, "--timeout", "25"],
@@ -456,12 +503,32 @@ def main() -> int:
             for ln in pr.stdout.splitlines():
                 if ln.startswith("POLL_JSON:"):
                     info = json.loads(ln[len("POLL_JSON:"):])
+                    prev_off = offset
                     offset = int(info["off"])
+                    if info["chunk"] or offset > prev_off:
+                        last_progress_mono = time.monotonic()
                     if info["chunk"]:
                         print(info["chunk"], end="" if info["chunk"].endswith("\n") else "\n", flush=True)
                     if info["rc"] is not None:
                         remote_rc = int(info["rc"])
                         break
+                    if info.get("pid_exists") and info.get("pid_alive") is False:
+                        dead_pid_polls += 1
+                        if dead_pid_polls >= 2:
+                            print("[v3-launch] Remote process died unexpectedly without writing /content/v3_run.rc; stopping session.", flush=True)
+                            remote_rc = 137
+                            break
+                    else:
+                        dead_pid_polls = 0
+                    if float(args.stall_minutes) > 0:
+                        idle_s = time.monotonic() - last_progress_mono
+                        if idle_s >= float(args.stall_minutes) * 60.0:
+                            print(
+                                f"[v3-launch] STALL DETECTED: no new remote output for {idle_s / 60.0:.1f}m; stopping hung session.",
+                                flush=True,
+                            )
+                            remote_rc = 124
+                            break
             if remote_rc is not None:
                 break
 
