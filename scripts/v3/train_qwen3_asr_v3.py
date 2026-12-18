@@ -26,8 +26,19 @@ def _hf_write_token() -> str | None:
 
 
 def _ensure_deps() -> None:
-    pkgs = ["qwen-asr", "transformers>=4.57,<5", "peft", "accelerate", "soundfile", "librosa", "jiwer", "pyarrow", "huggingface_hub", "scipy"]
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", *pkgs], check=False)
+    core_pkgs = [
+        "transformers>=4.57,<5",
+        "peft",
+        "accelerate",
+        "soundfile",
+        "librosa",
+        "jiwer",
+        "pyarrow",
+        "huggingface_hub",
+        "scipy",
+    ]
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", *core_pkgs], check=True)
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "qwen-asr"], check=False)
 
 
 def discover_lora_targets(model) -> list[str]:
@@ -91,16 +102,33 @@ def _format_prompt_and_target(processor, wav, target_text: str | None = None) ->
     else:
         prompt_str = "<|audio_pad|>language Bengali<asr_text>"
 
-    prompt_inputs = processor(text=[prompt_str], audio=[wav], sampling_rate=16000, return_tensors="pt", padding=True)
-    prompt_len = int(prompt_inputs["input_ids"].shape[1])
     if target_text is None:
+        prompt_inputs = processor(text=[prompt_str], audio=[wav], sampling_rate=16000, return_tensors="pt", padding=True)
+        prompt_len = int(prompt_inputs["input_ids"].shape[1])
         return dict(prompt_inputs), prompt_len
 
-    eos = getattr(getattr(processor, "tokenizer", None), "eos_token", "") or ""
-    full_str = f"{prompt_str}{target_text}{eos}"
+    tok = getattr(processor, "tokenizer", None)
+    eos = getattr(tok, "eos_token", "") or ""
+    target_suffix = f"{target_text}{eos}"
+    full_str = f"{prompt_str}{target_suffix}"
     full_inputs = processor(text=[full_str], audio=[wav], sampling_rate=16000, return_tensors="pt", padding=True)
     ids = full_inputs["input_ids"][0].tolist()
-    pad_id = getattr(getattr(processor, "tokenizer", None), "pad_token_id", None)
+
+    prompt_len: int | None = None
+    if callable(tok):
+        try:
+            tok_res = tok(target_suffix, add_special_tokens=False)
+            target_ids = list(tok_res.get("input_ids") if isinstance(tok_res, dict) else getattr(tok_res, "input_ids", []))
+            if target_ids and len(ids) >= len(target_ids) and ids[-len(target_ids) :] == target_ids:
+                prompt_len = len(ids) - len(target_ids)
+        except Exception:
+            prompt_len = None
+
+    if prompt_len is None:
+        prompt_inputs = processor(text=[prompt_str], audio=[wav], sampling_rate=16000, return_tensors="pt", padding=True)
+        prompt_len = int(prompt_inputs["input_ids"].shape[1])
+
+    pad_id = getattr(tok, "pad_token_id", None)
     lbl = mask_prompt_labels(ids, prompt_len=prompt_len, pad_id=pad_id)
     out = dict(full_inputs)
     out["labels"] = torch.tensor([lbl], dtype=torch.long)
@@ -224,9 +252,16 @@ def main(argv: list[str] | None = None) -> int:
         _apply_speed_perturb,
         _apply_telephony_noise,
         _asr_weighted_wer,
+        _hf_call_retry,
         _load_pcm16,
         build_datasets,
     )
+
+    try:
+        if hasattr(torch.backends, "cuda") and hasattr(torch.backends.cuda, "matmul"):
+            torch.backends.cuda.matmul.allow_tf32 = True
+    except Exception:
+        pass
 
     t_start = time.monotonic()
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -273,12 +308,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.fresh:
         try:
-            rfiles = set(api.list_repo_files(args.hf_repo))
+            rfiles = set(_hf_call_retry(api.list_repo_files, args.hf_repo, label=f"list {args.hf_repo}"))
             if f"{prefix}adapter_config.json" in rfiles and not args.full_finetune:
                 resume_root = ckpt_dir / "resume"
                 shutil.rmtree(resume_root, ignore_errors=True)
                 allow_pat = [f"{prefix}*"] if subdir else [f for f in rfiles if "/" not in f and not f.endswith(".md")]
-                snap = snapshot_download(args.hf_repo, local_dir=str(resume_root), allow_patterns=allow_pat, token=hf_tok)
+                snap = _hf_call_retry(snapshot_download, args.hf_repo, local_dir=str(resume_root), allow_patterns=allow_pat, token=hf_tok, label=f"snapshot {args.hf_repo}")
                 snap_dir = (Path(snap) / subdir) if subdir else Path(snap)
                 model = PeftModel.from_pretrained(base_model, str(snap_dir), is_trainable=True)
                 if (snap_dir / "eval_metrics.json").is_file():
@@ -337,7 +372,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.no_hf_upload:
             return
         if not upload_weights:
-            api.upload_file(path_or_fileobj=str(m_fp), path_in_repo=f"{prefix}eval_metrics.json", repo_id=args.hf_repo, commit_message=f"qwen3-asr step {step} metrics")
+            _hf_call_retry(
+                api.upload_file,
+                path_or_fileobj=str(m_fp),
+                path_in_repo=f"{prefix}eval_metrics.json",
+                repo_id=args.hf_repo,
+                commit_message=f"qwen3-asr step {step} metrics",
+                label=f"upload_file {prefix}eval_metrics.json",
+            )
             return
         save_dir = ckpt_dir / "latest"
         save_dir.mkdir(parents=True, exist_ok=True)
@@ -347,7 +389,7 @@ def main(argv: list[str] | None = None) -> int:
         kw: dict[str, Any] = {"folder_path": str(save_dir), "repo_id": args.hf_repo, "commit_message": f"qwen3-asr step {step}"}
         if subdir:
             kw["path_in_repo"] = subdir
-        api.upload_folder(**kw)
+        _hf_call_retry(api.upload_folder, label=f"upload_folder {args.hf_repo}", **kw)
         print(f"[qwen3-asr] Pushed checkpoint + metrics to {args.hf_repo}/{subdir or 'root'} at step={step}", flush=True)
 
     if resumed_step == 0 and not history:
@@ -385,7 +427,7 @@ def main(argv: list[str] | None = None) -> int:
         step += 1
         rng = random.Random(20261217 + step)
         micro_ok = 0
-        for _ in range(grad_accum):
+        for micro_idx in range(grad_accum):
             if args.source_balanced and active_srcs:
                 s_pick = rng.choices(active_srcs, weights=active_weights, k=1)[0]
                 idx = source_buckets[s_pick][rng.randrange(len(source_buckets[s_pick]))]
@@ -400,19 +442,28 @@ def main(argv: list[str] | None = None) -> int:
                 w = _apply_telephony_noise(w, rng, snr_db=rng.uniform(3.0, 18.0))
             elif r_aug < min(1.0, args.noise_prob + 0.15):
                 w = _apply_mild_mic_aug(w, rng)
-            batch_inp, _ = _format_prompt_and_target(processor, w, target_text=it["text"])
-            batch_dev = {k: (v.to(device=device, dtype=dtype) if hasattr(v, "dtype") and v.is_floating_point() else v.to(device=device)) for k, v in batch_inp.items() if hasattr(v, "to")}
-            with torch.amp.autocast("cuda", dtype=dtype, enabled=(device == "cuda")):
-                out = model(**batch_dev)
-                loss = out.loss / grad_accum
-            if not torch.isfinite(loss):
-                continue
-            micro_ok += 1
-            if scaler.is_enabled():
-                scaler.scale(loss).backward()
-            else:
-                loss.backward()
-            running_loss += float(loss.item())
+            try:
+                batch_inp, _ = _format_prompt_and_target(processor, w, target_text=it["text"])
+                batch_dev = {k: (v.to(device=device, dtype=dtype) if hasattr(v, "dtype") and v.is_floating_point() else v.to(device=device)) for k, v in batch_inp.items() if hasattr(v, "to")}
+                with torch.amp.autocast("cuda", dtype=dtype, enabled=(device == "cuda")):
+                    out = model(**batch_dev)
+                    loss = out.loss / grad_accum
+                if not torch.isfinite(loss):
+                    continue
+                if scaler.is_enabled():
+                    scaler.scale(loss).backward()
+                else:
+                    loss.backward()
+                micro_ok += 1
+                running_loss += float(loss.item())
+            except RuntimeError as oom_exc:
+                oom_cls = getattr(torch.cuda, "OutOfMemoryError", ())
+                if isinstance(oom_exc, oom_cls) or "out of memory" in str(oom_exc).lower():
+                    if device == "cuda":
+                        torch.cuda.empty_cache()
+                    print(f"[qwen3-asr] CUDA OOM at step={step} micro={micro_idx}; skipping microbatch", flush=True)
+                    continue
+                raise
 
         if micro_ok == 0:
             optimizer.zero_grad(set_to_none=True)

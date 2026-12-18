@@ -7,6 +7,7 @@ import argparse
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -30,7 +31,7 @@ def _hf_write_token() -> str | None:
 
 
 def _ensure_deps() -> None:
-    pkgs = [
+    core_pkgs = [
         "transformers>=4.49,<5",
         "accelerate",
         "soundfile",
@@ -39,12 +40,36 @@ def _ensure_deps() -> None:
         "pyarrow",
         "huggingface_hub",
         "scipy",
-        "pyctcdecode",
-        "kenlm",
         "onnx",
         "onnxruntime",
+        "pyctcdecode",
     ]
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", *pkgs], check=False)
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", *core_pkgs], check=True)
+
+    if importlib.util.find_spec("kenlm") is None:
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "kenlm"], check=False)
+    if importlib.util.find_spec("kenlm") is None and shutil.which("apt-get") is not None:
+        subprocess.run(
+            [
+                "bash",
+                "-lc",
+                "apt-get update -qq && apt-get install -y -qq build-essential cmake "
+                "libboost-system-dev libboost-thread-dev libboost-program-options-dev libboost-test-dev",
+            ],
+            check=False,
+        )
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pip",
+                "install",
+                "-q",
+                "--no-build-isolation",
+                "https://github.com/kpu/kenlm/archive/master.zip",
+            ],
+            check=False,
+        )
 
 
 def build_bangla_ctc_vocab() -> dict[str, int]:
@@ -125,21 +150,59 @@ def filter_ctc_items(items: list[dict[str, Any]], tok_ids: list[list[int]]) -> t
     return kept_items, kept_toks
 
 
+def build_duration_buckets(
+    items: list[dict[str, Any]],
+    edges: tuple[float, ...] = (4.0, 8.0, 14.0, 22.0),
+) -> list[list[int]]:
+    """Group item indices into duration bins so Conformer micro-batches minimize padding."""
+    buckets: list[list[int]] = [[] for _ in range(len(edges) + 1)]
+    for idx, it in enumerate(items):
+        dur = float(it.get("dur") or 0.0)
+        b_idx = len(edges)
+        for e_idx, edge in enumerate(edges):
+            if dur <= edge:
+                b_idx = e_idx
+                break
+        buckets[b_idx].append(idx)
+    return buckets
+
+
+def sample_bucketed_microbatch_indices(
+    buckets: list[list[int]],
+    *,
+    rng: random.Random,
+    base_bs: int,
+    long_bin_start: int = 3,
+    long_bs_cap: int | None = None,
+) -> list[int]:
+    """Sample a same-bucket micro-batch, capping batch size on long utterances to prevent OOM."""
+    non_empty = [(b_idx, b) for b_idx, b in enumerate(buckets) if b]
+    if not non_empty:
+        return []
+    weights = [len(b) for _, b in non_empty]
+    chosen_bin_idx, chosen_bucket = rng.choices(non_empty, weights=weights, k=1)[0]
+    eff_bs = max(1, int(base_bs))
+    if long_bs_cap is not None and chosen_bin_idx >= long_bin_start:
+        eff_bs = min(eff_bs, max(1, int(long_bs_cap)))
+    return [chosen_bucket[rng.randrange(len(chosen_bucket))] for _ in range(eff_bs)]
+
+
 def _fetch_kenlm_from_hf(kenlm_repo: str, dst_dir: Path, hf_tok: str | None) -> tuple[Path | None, list[str] | None]:
     if not kenlm_repo:
         return None, None
     try:
         from huggingface_hub import HfApi, hf_hub_download
+        from scripts.v3.train_asr_v3 import _hf_call_retry
 
         api = HfApi(token=hf_tok)
-        files = set(api.list_repo_files(kenlm_repo))
+        files = set(_hf_call_retry(api.list_repo_files, kenlm_repo, label=f"list {kenlm_repo}"))
         klm_rel = next((f for f in sorted(files) if f.endswith(".klm")), None)
         if not klm_rel:
             return None, None
-        klm_p = Path(hf_hub_download(kenlm_repo, klm_rel, local_dir=str(dst_dir), token=hf_tok))
+        klm_p = Path(_hf_call_retry(hf_hub_download, kenlm_repo, klm_rel, local_dir=str(dst_dir), token=hf_tok, label=f"download {klm_rel}"))
         unigrams: list[str] | None = None
         if "kenlm/unigrams.txt" in files:
-            up = Path(hf_hub_download(kenlm_repo, "kenlm/unigrams.txt", local_dir=str(dst_dir), token=hf_tok))
+            up = Path(_hf_call_retry(hf_hub_download, kenlm_repo, "kenlm/unigrams.txt", local_dir=str(dst_dir), token=hf_tok, label="download kenlm/unigrams.txt"))
             unigrams = [ln.strip() for ln in up.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
         return klm_p, unigrams
     except Exception as e:
@@ -353,6 +416,7 @@ def main(argv: list[str] | None = None) -> int:
         _apply_speed_perturb,
         _apply_telephony_noise,
         _asr_weighted_wer,
+        _hf_call_retry,
         _load_pcm16,
         build_datasets,
     )
@@ -422,12 +486,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.fresh:
         try:
-            rfiles = set(api.list_repo_files(args.hf_repo))
+            rfiles = set(_hf_call_retry(api.list_repo_files, args.hf_repo, label=f"list {args.hf_repo}"))
             if f"{prefix}config.json" in rfiles and (f"{prefix}model.safetensors" in rfiles or f"{prefix}pytorch_model.bin" in rfiles):
                 resume_root = ckpt_dir / "resume"
                 shutil.rmtree(resume_root, ignore_errors=True)
                 allow_pat = [f"{prefix}*"] if subdir else [f for f in rfiles if "/" not in f and not f.endswith(".md")]
-                snap = snapshot_download(args.hf_repo, local_dir=str(resume_root), allow_patterns=allow_pat, token=hf_tok)
+                snap = _hf_call_retry(snapshot_download, args.hf_repo, local_dir=str(resume_root), allow_patterns=allow_pat, token=hf_tok, label=f"snapshot {args.hf_repo}")
                 snap_dir = (Path(snap) / subdir) if subdir else Path(snap)
                 model = Wav2Vec2BertForCTC.from_pretrained(str(snap_dir))
                 if (snap_dir / "eval_metrics.json").is_file():
@@ -506,7 +570,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.no_hf_upload:
             return
         if not upload_weights:
-            api.upload_file(path_or_fileobj=str(m_fp), path_in_repo=f"{prefix}eval_metrics.json", repo_id=args.hf_repo, commit_message=f"w2vbert-v3 step {step} metrics")
+            _hf_call_retry(
+                api.upload_file,
+                path_or_fileobj=str(m_fp),
+                path_in_repo=f"{prefix}eval_metrics.json",
+                repo_id=args.hf_repo,
+                commit_message=f"w2vbert-v3 step {step} metrics",
+                label=f"upload_file {prefix}eval_metrics.json",
+            )
             return
         save_dir = ckpt_dir / "latest"
         save_dir.mkdir(parents=True, exist_ok=True)
@@ -516,7 +587,7 @@ def main(argv: list[str] | None = None) -> int:
         kw: dict[str, Any] = {"folder_path": str(save_dir), "repo_id": args.hf_repo, "commit_message": f"w2vbert-v3 step {step}"}
         if subdir:
             kw["path_in_repo"] = subdir
-        api.upload_folder(**kw)
+        _hf_call_retry(api.upload_folder, label=f"upload_folder {args.hf_repo}", **kw)
         print(f"[w2vbert-v3] Pushed checkpoint + metrics to {args.hf_repo}/{subdir or 'root'} at step={step}", flush=True)
 
     if resumed_step == 0 and not history:
@@ -543,15 +614,33 @@ def main(argv: list[str] | None = None) -> int:
     src_w_map = {"subakko": 0.25, "shrutilipi": 0.22, "ben10": 0.18, "common_voice": 0.13, "telecom": 0.10, "banglish": 0.06, "indictts": 0.03, "fleurs_train": 0.03}
     active_srcs = [s for s, idxs in source_buckets.items() if idxs]
     active_weights = [src_w_map.get(s, 0.05) for s in active_srcs]
+    global_dur_buckets = build_duration_buckets(train_items)
+    source_dur_buckets: dict[str, list[list[int]]] = {
+        s: [[idxs[k] for k in sub_b] for sub_b in build_duration_buckets([train_items[i] for i in idxs])]
+        for s, idxs in source_buckets.items()
+    }
+    long_bs_cap = max(1, bs // 2) if vram_gb < 22 else None
 
     def _prepare_step(step_seed: int):
         rng = random.Random(step_seed)
         micros = []
         for _ in range(grad_accum):
             if args.source_balanced and active_srcs:
-                chosen = rng.choices(active_srcs, weights=active_weights, k=bs)
-                idxs = [source_buckets[s][rng.randrange(len(source_buckets[s]))] for s in chosen]
+                s_pick = rng.choices(active_srcs, weights=active_weights, k=1)[0]
+                idxs = sample_bucketed_microbatch_indices(
+                    source_dur_buckets[s_pick],
+                    rng=rng,
+                    base_bs=bs,
+                    long_bs_cap=long_bs_cap,
+                )
             else:
+                idxs = sample_bucketed_microbatch_indices(
+                    global_dur_buckets,
+                    rng=rng,
+                    base_bs=bs,
+                    long_bs_cap=long_bs_cap,
+                )
+            if not idxs:
                 idxs = [rng.randrange(len(train_items)) for _ in range(bs)]
             wavs, lbl_lists = [], []
             for idx in idxs:
@@ -567,7 +656,7 @@ def main(argv: list[str] | None = None) -> int:
                 lbl_lists.append(train_toks[idx])
             inp = processor.feature_extractor(wavs, sampling_rate=16000, padding=True, return_tensors="pt")
             max_l = max(len(t) for t in lbl_lists)
-            labels = torch.full((bs, max_l), -100, dtype=torch.long)
+            labels = torch.full((len(lbl_lists), max_l), -100, dtype=torch.long)
             for bi, t in enumerate(lbl_lists):
                 labels[bi, : len(t)] = torch.tensor(t, dtype=torch.long)
             micros.append((inp.input_features, inp.attention_mask, labels))
@@ -594,21 +683,30 @@ def main(argv: list[str] | None = None) -> int:
                     pq_fut.append(pool.submit(_prepare_step, 20261217 + next_step))
                 micros = cur_fut.result()
                 micro_ok = 0
-                for feats_c, mask_c, lbls_c in micros:
-                    feats = feats_c.to(device=device, dtype=dtype)
-                    mask = mask_c.to(device=device)
-                    lbls = lbls_c.to(device=device)
-                    with torch.amp.autocast("cuda", dtype=dtype, enabled=(device == "cuda")):
-                        out = model(input_features=feats, attention_mask=mask, labels=lbls)
-                        loss = out.loss / grad_accum
-                    if not torch.isfinite(loss):
-                        continue
-                    micro_ok += 1
-                    if scaler.is_enabled():
-                        scaler.scale(loss).backward()
-                    else:
-                        loss.backward()
-                    running_loss += float(loss.item())
+                for micro_idx, (feats_c, mask_c, lbls_c) in enumerate(micros):
+                    try:
+                        feats = feats_c.to(device=device, dtype=dtype)
+                        mask = mask_c.to(device=device)
+                        lbls = lbls_c.to(device=device)
+                        with torch.amp.autocast("cuda", dtype=dtype, enabled=(device == "cuda")):
+                            out = model(input_features=feats, attention_mask=mask, labels=lbls)
+                            loss = out.loss / grad_accum
+                        if not torch.isfinite(loss):
+                            continue
+                        if scaler.is_enabled():
+                            scaler.scale(loss).backward()
+                        else:
+                            loss.backward()
+                        micro_ok += 1
+                        running_loss += float(loss.item())
+                    except RuntimeError as oom_exc:
+                        oom_cls = getattr(torch.cuda, "OutOfMemoryError", ())
+                        if isinstance(oom_exc, oom_cls) or "out of memory" in str(oom_exc).lower():
+                            if device == "cuda":
+                                torch.cuda.empty_cache()
+                            print(f"[w2vbert-v3] CUDA OOM at step={step} micro={micro_idx}; skipping microbatch", flush=True)
+                            continue
+                        raise
                 if micro_ok == 0:
                     optimizer.zero_grad(set_to_none=True)
                     continue
@@ -680,7 +778,14 @@ def main(argv: list[str] | None = None) -> int:
             onnx_dir = out_dir / "onnx-int8"
             onnx_info = _export_ctc_onnx_int8(model, processor, onnx_dir, vocab)
             print(f"[w2vbert-v3] ONNX INT8 export: {onnx_info}", flush=True)
-            api.upload_folder(folder_path=str(onnx_dir), path_in_repo=f"{prefix}onnx-int8", repo_id=args.hf_repo, commit_message="Upload verified W2V-BERT Bangla CTC ONNX INT8")
+            _hf_call_retry(
+                api.upload_folder,
+                folder_path=str(onnx_dir),
+                path_in_repo=f"{prefix}onnx-int8",
+                repo_id=args.hf_repo,
+                commit_message="Upload verified W2V-BERT Bangla CTC ONNX INT8",
+                label=f"upload_onnx {args.hf_repo}",
+            )
         except Exception as ox_exc:
             print(f"[w2vbert-v3] ONNX export non-fatal warning: {ox_exc}", flush=True)
 

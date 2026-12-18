@@ -15,6 +15,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import time
 from typing import Any
 import unicodedata
 import wave
@@ -41,6 +42,30 @@ def _hf_write_token() -> str | None:
             if tok:
                 return tok
     return os.environ.get("HF_TOKEN") or None
+
+
+def _call_with_hf_retry(fn, *args: Any, max_attempts: int = 8, label: str = "hf", **kwargs: Any):
+    """Run an HF Hub operation with Retry-After and exponential backoff on 429/transient errors."""
+    try:
+        from scripts.v3.train_asr_v3 import _hf_call_retry
+
+        return _hf_call_retry(fn, *args, max_attempts=max_attempts, label=label, **kwargs)
+    except ImportError:
+        pass
+
+    attempts = max(1, int(max_attempts))
+    for attempt in range(1, attempts + 1):
+        try:
+            return fn(*args, **kwargs)
+        except Exception as exc:
+            msg = f"{type(exc).__name__} {exc}".lower()
+            is_retryable = any(tok in msg for tok in ("429", "too many requests", "localentrynotfounderror", "timed out", "connection", "502", "503", "504"))
+            if attempt >= attempts or not is_retryable:
+                raise
+            delay = min(90.0, float(6 * (2 ** (attempt - 1))))
+            print(f"[export-asr] HF {label} retry {attempt}/{attempts} in {delay:.0f}s: {type(exc).__name__}", flush=True)
+            time.sleep(delay)
+    raise RuntimeError(f"Unreachable HF retry state for {label}")
 
 
 def derive_ggml_prefix(hf_repo: str) -> str:
@@ -256,11 +281,13 @@ def _prepare_merged_checkpoint(
     snap_dir.mkdir(parents=True, exist_ok=True)
     merged_dir.mkdir(parents=True, exist_ok=True)
 
-    snapshot_download(
+    _call_with_hf_retry(
+        snapshot_download,
         hf_repo,
         local_dir=str(snap_dir),
         ignore_patterns=list(SNAPSHOT_IGNORE_PATTERNS),
         token=hf_tok,
+        label=f"snapshot {hf_repo}",
     )
 
     proc_src = str(snap_dir) if ((snap_dir / "preprocessor_config.json").is_file() and (snap_dir / "vocab.json").is_file()) else base_model
@@ -723,37 +750,47 @@ def main(argv: list[str] | None = None) -> int:
     from huggingface_hub import HfApi
 
     api = HfApi(token=hf_tok)
-    api.upload_folder(
+    _call_with_hf_retry(
+        api.upload_folder,
         folder_path=str(gguf_dir),
         path_in_repo="gguf",
         repo_id=args.hf_repo,
         commit_message="Upload verified GGML offline ASR exports",
+        label=f"upload gguf {args.hf_repo}",
     )
-    api.upload_folder(
+    _call_with_hf_retry(
+        api.upload_folder,
         folder_path=str(ct2_dir),
         path_in_repo="ct2-int8",
         repo_id=args.hf_repo,
         commit_message="Upload verified CTranslate2 INT8 ASR export",
+        label=f"upload ct2 {args.hf_repo}",
     )
     if onnx_status.get("status") == "ok" and onnx_dir.is_dir():
-        api.upload_folder(
+        _call_with_hf_retry(
+            api.upload_folder,
             folder_path=str(onnx_dir),
             path_in_repo="onnx-int8",
             repo_id=args.hf_repo,
             commit_message="Upload best-effort ONNX INT8 ASR export",
+            label=f"upload onnx {args.hf_repo}",
         )
     if args.upload_merged:
-        api.upload_folder(
+        _call_with_hf_retry(
+            api.upload_folder,
             folder_path=str(merged_dir),
             path_in_repo="merged",
             repo_id=args.hf_repo,
             commit_message="Upload merged FP16 HF ASR checkpoint",
+            label=f"upload merged {args.hf_repo}",
         )
-    api.upload_file(
+    _call_with_hf_retry(
+        api.upload_file,
         path_or_fileobj=str(manifest_path),
         path_in_repo="offline_exports.json",
         repo_id=args.hf_repo,
         commit_message="Update offline_exports.json manifest",
+        label=f"upload manifest {args.hf_repo}",
     )
     print(f"[export-asr] Uploaded exports & manifest to {args.hf_repo}", flush=True)
     return 0

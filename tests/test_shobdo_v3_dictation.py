@@ -92,6 +92,10 @@ class TestBanglaPostprocess(unittest.TestCase):
         self.assertEqual(out, unicodedata.normalize("NFC", "আমি বাংলায় কথা বলি।\nবড় বাড়ি"))
         self.assertTrue(unicodedata.is_normalized("NFC", out))
         self.assertEqual(normalize_bangla_dictation("   \t\n  "), "")
+        self.assertEqual(
+            normalize_bangla_dictation("মা\u09c7দী\nড\u09bcাকা\tর\u200d\u09cdযাব\u200b"),
+            "মোদী\nড়াকা র\u200d\u09cdযাব",
+        )
 
     def test_apply_spoken_punctuation_commands_and_word_boundaries(self) -> None:
         from shobdo_v3.postprocess import apply_spoken_punctuation
@@ -188,7 +192,7 @@ class TestDictationVadCatalogAndSha256(unittest.TestCase):
 
         self.assertEqual(
             set(DICTATION_TIERS.keys()),
-            {"mobile-q4_k", "mobile-q5_0", "flagship-q4_k", "flagship-q5_0", "ct2-int8"},
+            {"mobile-q4_k", "mobile-q5_0", "flagship-q4_k", "flagship-q5_0", "ct2-int8", "w2vbert-onnx"},
         )
         self.assertEqual(DICTATION_TIERS["mobile-q5_0"]["repo"], "muhib-karim/shobdo-v3-asr-mobile")
         self.assertEqual(DICTATION_TIERS["mobile-q5_0"]["format"], "gguf")
@@ -505,6 +509,36 @@ class TestOfflineDictationPipeline(unittest.TestCase):
             self.assertEqual(res["backend"], "faster-whisper")
             self.assertTrue(res["sha256_verified"])
             self.assertEqual(res["text"], "প্রথম লাইন।\nকেমন আছো?")
+
+    def test_w2vbert_onnx_tier_and_transcribe_ensemble(self) -> None:
+        from shobdo_v3.dictation import DICTATION_TIERS, OfflineDictationPipeline
+
+        self.assertIn("w2vbert-onnx", DICTATION_TIERS)
+        self.assertEqual(DICTATION_TIERS["w2vbert-onnx"]["repo"], "muhib-karim/shobdo-v3-asr-ctc")
+        self.assertEqual(DICTATION_TIERS["w2vbert-onnx"]["filename_pattern"], "onnx-int8/model_int8.onnx")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            wav_path = Path(tmpdir) / "sample.wav"
+            _write_pcm16_wav(wav_path, _sine_pcm16_bytes(0.3))
+
+            pipe_onnx = OfflineDictationPipeline(cache_dir=Path(tmpdir), tier="w2vbert-onnx")
+            res_onnx = pipe_onnx.transcribe_audio(wav_path, backend="onnx-ctc", dry_run=True)
+            self.assertEqual(res_onnx["status"], "ok")
+            self.assertEqual(res_onnx["backend"], "onnx-ctc")
+            self.assertTrue(res_onnx["dry_run"])
+
+            pipe_ens = OfflineDictationPipeline(cache_dir=Path(tmpdir), tier="mobile-q5_0")
+            res_ens = pipe_ens.transcribe_ensemble(
+                wav_path,
+                backends=("whisper-cli", "faster-whisper", "onnx-ctc"),
+                weights=[1.2, 1.0, 1.3],
+                dry_run=True,
+            )
+            self.assertEqual(res_ens["status"], "ok")
+            self.assertTrue(res_ens["dry_run"])
+            self.assertEqual(res_ens["backends"], ["whisper-cli", "faster-whisper", "onnx-ctc"])
+            self.assertEqual(len(res_ens["votes"]), 3)
+            self.assertIn("আমি বাংলায় কথা বলছি।", res_ens["text"])
 
 
 if __name__ == "__main__":

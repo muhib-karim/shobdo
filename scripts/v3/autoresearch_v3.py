@@ -1510,6 +1510,21 @@ def _sync_cards_best_effort() -> None:
         print(f"[autoresearch-v3] publish_v3_cards warning: {exc}", flush=True)
 
 
+def _sync_space_best_effort() -> None:
+    try:
+        res = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "scripts" / "v3" / "deploy_static_space.py"), "--push"],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        print(f"[autoresearch-v3] deploy_static_space rc={res.returncode}", flush=True)
+    except Exception as exc:
+        print(f"[autoresearch-v3] deploy_static_space warning: {exc}", flush=True)
+
+
 def _refresh_report_best_effort() -> None:
     try:
         res = subprocess.run(
@@ -1520,7 +1535,15 @@ def _refresh_report_best_effort() -> None:
             timeout=120,
             check=False,
         )
-        print(f"[autoresearch-v3] build_report rc={res.returncode}", flush=True)
+        res2 = subprocess.run(
+            [sys.executable, "-m", "scripts.reporting.cli", "--target", "charts"],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        print(f"[autoresearch-v3] build_report rc={res.returncode} charts rc={res2.returncode}", flush=True)
     except Exception as exc:
         print(f"[autoresearch-v3] build_report warning: {exc}", flush=True)
 
@@ -1543,7 +1566,13 @@ def _sync_git_best_effort(exp_id: str) -> None:
             return
 
         targets = ["autoresearch/v3_results.tsv", "docs/SHOBDO_V3_ROADMAP.md"]
-        for extra_p in ("README.md", "docs/charts/shobdo_v3_bangla_hero.svg", "autoresearch/v3_graph.json", "autoresearch/v3_graph.svg"):
+        for extra_p in (
+            "README.md",
+            "docs/TECHNICAL_REPORT.md",
+            "docs/charts/shobdo_v3_bangla_hero.svg",
+            "autoresearch/v3_graph.json",
+            "autoresearch/v3_graph.svg",
+        ):
             if (REPO_ROOT / extra_p).is_file():
                 targets.append(extra_p)
         status = subprocess.run(
@@ -1815,6 +1844,7 @@ def main(argv: list[str] | None = None) -> int:
         render_graph_svg(graph)
 
         last_hb = time.monotonic()
+        last_infra_probe = time.monotonic()
         while True:
             # Step 2: Harvest any finished jobs immediately
             finished_ids: list[tuple[str, int]] = []
@@ -2033,6 +2063,8 @@ def main(argv: list[str] | None = None) -> int:
                 if outcome["status"] == "KEEP":
                     _refresh_report_best_effort()
                     _sync_cards_best_effort()
+                    if track.startswith("asr") or spec.get("is_export"):
+                        _sync_space_best_effort()
                     _sync_git_best_effort(eid)
 
                 state["track_bests"] = dict(track_bests)
@@ -2066,6 +2098,17 @@ def main(argv: list[str] | None = None) -> int:
                         state_hw_dirty = True
             if state_hw_dirty:
                 _save_state(state)
+
+            if not (corpus_ready and kenlm_ready) and (time.monotonic() - last_infra_probe) >= 1800.0:
+                last_infra_probe = time.monotonic()
+                new_corpus, new_kenlm = _probe_infra_ready()
+                if (new_corpus, new_kenlm) != (corpus_ready, kenlm_ready):
+                    print(
+                        f"[autoresearch-v3] Infra transition | corpus_ready={corpus_ready}->{new_corpus} | kenlm_ready={kenlm_ready}->{new_kenlm}",
+                        flush=True,
+                    )
+                corpus_ready = corpus_ready or new_corpus
+                kenlm_ready = kenlm_ready or new_kenlm
 
             # Step 3: Fill open GPU slots asynchronously while CU >= MIN_CU_RESERVE
             total_cu, acct_counts = _get_account_status()

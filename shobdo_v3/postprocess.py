@@ -57,8 +57,8 @@ _NUKTA_COMPOSE_MAP: tuple[tuple[str, str], ...] = (
 _RY_SEQ = "র\u200d\u09cdয"
 
 
-def canonicalize_bangla_unicode(text: str) -> str:
-    """Canonicalize Bengali Unicode: NFC, split vowel-sign repair, nukta composition, ZWJ cleanup."""
+def _canonicalize_bangla_chars(text: str) -> str:
+    """Apply Bengali NFC, split vowel-sign repair, nukta composition, and stray ZWJ cleanup."""
     if not text:
         return ""
     out = _INVISIBLE_CTRL_RE.sub("", str(text))
@@ -72,16 +72,23 @@ def canonicalize_bangla_unicode(text: str) -> str:
                 out = out.replace(src, dst)
     if "\u200d" in out or "\u200c" in out:
         out = out.replace(_RY_SEQ, "\ue000").replace("\u200d", "").replace("\u200c", "").replace("\ue000", _RY_SEQ)
-    out = unicodedata.normalize("NFC", out)
-    return " ".join(out.split()).strip()
+    return unicodedata.normalize("NFC", out)
+
+
+def canonicalize_bangla_unicode(text: str) -> str:
+    """Canonicalize Bengali Unicode: NFC, split vowel-sign repair, nukta composition, ZWJ cleanup."""
+    if not text:
+        return ""
+    return " ".join(_canonicalize_bangla_chars(text).split()).strip()
 
 
 def normalize_bangla_dictation(text: str) -> str:
-    """Apply Unicode NFC normalization and collapse redundant whitespace."""
+    """Apply Bengali Unicode canonicalization, NFC normalization, and collapse redundant whitespace."""
     if not text:
         return ""
-    nfc = unicodedata.normalize("NFC", str(text))
-    nfc = nfc.replace("\r\n", "\n").replace("\r", "\n")
+    norm = str(text).replace("\r\n", "\n").replace("\r", "\n")
+    lines = [_canonicalize_bangla_chars(ln) for ln in norm.split("\n")]
+    nfc = "\n".join(lines)
     nfc = re.sub(r"[^\S\n]+", " ", nfc)
     nfc = re.sub(r" *\n *", "\n", nfc)
     nfc = re.sub(r"\n{2,}", "\n", nfc)

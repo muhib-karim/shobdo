@@ -812,7 +812,7 @@ def propose_next_experiments(
             "args": [
                 "--mode", "soup",
                 "--base-model", "openai/whisper-large-v3-turbo",
-                "--candidates", "muhib-karim/shobdo-v3-asr::,muhib-karim/shobdo-v3-asr::challengers/asr_v4_dialect,muhib-karim/shobdo-v3-asr::challengers/asr_v5_dialect_telecom",
+                "--candidates", "muhib-karim/shobdo-v3-asr::,muhib-karim/shobdo-v3-asr::challengers/asr_v4_dialect,muhib-karim/shobdo-v3-asr::challengers/asr_v5_dialect_telecom,muhib-karim/shobdo-v3-asr::challengers/asr_v5_turbo_full,muhib-karim/shobdo-v3-asr::challengers/asr_r64",
                 "--out-repo", "muhib-karim/shobdo-v3-asr",
                 "--out-subdir", "challengers/asr_v6_soup",
             ],
@@ -851,40 +851,40 @@ def propose_next_experiments(
 
     # 5. Multi-Architecture ROVER Ensemble & External SOTA Head-to-Head Benchmark
     distinct_arches = {str(n.get("track") or "") for n in nodes.values() if str(n.get("status") or "") == "KEEP"}
-    if len(distinct_arches & {"asr_w2vbert", "asr_full", "asr_medium", "asr_qwen3", "asr_flagship"}) >= 2:
-        if "V3-ENS-EVAL-01" not in done_or_queued:
-            proposals.append({
-                "exp_id": "V3-ENS-EVAL-01",
-                "track": "asr_ensemble",
-                "preferred_account": "muhib",
-                "session_prefix": "shobdo-v3-ens",
-                "hf_repo": "muhib-karim/shobdo-v3-asr",
-                "hf_subdir": "",
-                "local_dir": "results/v3/asr_ensemble",
-                "script": "scripts/v3/model_soup_v3.py",
-                "tiers": "H100,A100,G4,L4,T4-HM,T4",
-                "max_hours": 1.8,
-                "mutation": "rover_multi_arch_eval",
-                "model_size_mb": 3500.0,
-                "hypothesis": "ROVER weighted word-confusion ensemble across Whisper + W2V-BERT + Mobile architectures",
-                "args": ["--mode", "ensemble-eval", "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus"],
-            })
-        if "V3-SOTA-BENCH-01" not in done_or_queued:
-            proposals.append({
-                "exp_id": "V3-SOTA-BENCH-01",
-                "track": "asr_sota_bench",
-                "preferred_account": "karim",
-                "session_prefix": "shobdo-v3-sota",
-                "hf_repo": "muhib-karim/shobdo-v3-asr",
-                "hf_subdir": "",
-                "local_dir": "results/v3/sota_baselines",
-                "script": "scripts/v3/bench_v3_baselines.py",
-                "tiers": "H100,A100,G4,L4,T4-HM,T4",
-                "max_hours": 1.8,
-                "mutation": "external_sota_benchmark",
-                "hypothesis": "Head-to-head 5-split benchmark vs BanglaASR, Kaggle 1st-place tugstugi, whisper-large-v3, Qwen3-ASR-1.7B",
-                "args": ["--extra-sota-baselines", "--skip-doc", "--no-upload"],
-            })
+    has_multi_arch = len(distinct_arches & {"asr_w2vbert", "asr_full", "asr_medium", "asr_qwen3", "asr_flagship"}) >= 2
+    if has_multi_arch and "V3-ENS-EVAL-01" not in done_or_queued:
+        proposals.append({
+            "exp_id": "V3-ENS-EVAL-01",
+            "track": "asr_ensemble",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v3-ens",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_ensemble",
+            "script": "scripts/v3/model_soup_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 1.8,
+            "mutation": "rover_multi_arch_eval",
+            "model_size_mb": 3500.0,
+            "hypothesis": "ROVER weighted word-confusion ensemble across Whisper + W2V-BERT + Qwen3-ASR + Mobile architectures",
+            "args": ["--mode", "ensemble-eval", "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus"],
+        })
+    if (corpus_ready or has_multi_arch) and "V3-SOTA-BENCH-01" not in done_or_queued:
+        proposals.append({
+            "exp_id": "V3-SOTA-BENCH-01",
+            "track": "asr_sota_bench",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v3-sota",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "",
+            "local_dir": "results/v3/sota_baselines",
+            "script": "scripts/v3/bench_v3_baselines.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 1.8,
+            "mutation": "external_sota_benchmark",
+            "hypothesis": "Head-to-head 5-split benchmark vs BanglaASR, Kaggle 1st-place tugstugi, whisper-large-v3, Qwen3-ASR-1.7B",
+            "args": ["--extra-sota-baselines", "--skip-doc", "--no-upload"],
+        })
 
     return proposals
 

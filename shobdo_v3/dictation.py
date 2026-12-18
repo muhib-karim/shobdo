@@ -19,7 +19,7 @@ import unicodedata
 import wave
 
 _LOWER_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
-_VALID_BACKENDS: tuple[str, ...] = ("auto", "whisper-cli", "faster-whisper")
+_VALID_BACKENDS: tuple[str, ...] = ("auto", "whisper-cli", "faster-whisper", "onnx-ctc")
 _DRY_RUN_BANGLA_TEXT = unicodedata.normalize("NFC", "আমি বাংলায় কথা বলছি দাঁড়ি")
 
 DICTATION_TIERS: dict[str, dict[str, str]] = {
@@ -52,6 +52,12 @@ DICTATION_TIERS: dict[str, dict[str, str]] = {
         "format": "ct2",
         "quant": "int8",
         "filename_pattern": "ct2-int8/model.bin",
+    },
+    "w2vbert-onnx": {
+        "repo": "muhib-karim/shobdo-v3-asr-ctc",
+        "format": "onnx",
+        "quant": "int8",
+        "filename_pattern": "onnx-int8/model_int8.onnx",
     },
 }
 
@@ -454,6 +460,132 @@ class OfflineDictationPipeline:
             raise FileNotFoundError(f"CTranslate2 model.bin not found at {target_bin}")
         return ct2_dir, target_bin
 
+    def _resolve_onnx_ctc_dir(self, model_path: str | Path | None) -> tuple[Path, Path]:
+        if model_path is not None:
+            mp = Path(model_path)
+            if mp.is_dir():
+                target_onnx = mp / "model_int8.onnx"
+                if not target_onnx.is_file():
+                    cand = next(iter(sorted(mp.glob("*.onnx"))), None)
+                    if cand is None:
+                        raise FileNotFoundError(f"ONNX CTC model not found in {mp}")
+                    target_onnx = cand
+                return mp, target_onnx
+            if mp.is_file():
+                return mp.parent, mp
+            raise FileNotFoundError(f"ONNX CTC model path not found: {mp}")
+
+        if self.cache_dir is not None:
+            cached_onnx = self.cache_dir / "onnx-int8"
+            if (cached_onnx / "model_int8.onnx").is_file():
+                return cached_onnx, cached_onnx / "model_int8.onnx"
+
+        try:
+            from huggingface_hub import snapshot_download
+        except ImportError as exc:
+            raise RuntimeError(
+                "huggingface_hub is required to download onnx-int8 when model_path is omitted"
+            ) from exc
+
+        snap_dir = snapshot_download(
+            self.repo_id,
+            allow_patterns=["onnx-int8/*"],
+            cache_dir=str(self.cache_dir) if self.cache_dir else None,
+        )
+        onnx_dir = Path(snap_dir) / "onnx-int8"
+        target_onnx = onnx_dir / "model_int8.onnx"
+        if not target_onnx.is_file():
+            raise FileNotFoundError(f"ONNX CTC model not found at {target_onnx}")
+        return onnx_dir, target_onnx
+
+    def _run_onnx_ctc(
+        self,
+        audio_path: Path,
+        *,
+        model_path: str | Path | None,
+        expected_sha256: str | None,
+        kenlm_model_path: str | Path | None = None,
+    ) -> tuple[str, bool]:
+        try:
+            import numpy as np
+            import onnxruntime as ort
+        except ImportError as exc:
+            raise RuntimeError(
+                "onnxruntime and numpy are required for onnx-ctc inference"
+            ) from exc
+
+        onnx_dir, onnx_file = self._resolve_onnx_ctc_dir(model_path)
+        sha256_verified = _enforce_expected_sha256(onnx_file, expected_sha256)
+
+        vocab_path = onnx_dir / "vocab.json"
+        if vocab_path.is_file():
+            vocab: dict[str, int] = json.loads(vocab_path.read_text(encoding="utf-8"))
+        else:
+            vocab = {"[PAD]": 0, "[UNK]": 1, "|": 2, "'": 3}
+
+        wav_obj = _load_wav_for_faster_whisper(audio_path)
+        if isinstance(wav_obj, (str, Path)):
+            try:
+                import soundfile as sf
+
+                arr, sr = sf.read(str(wav_obj), dtype="float32")
+                if getattr(arr, "ndim", 1) > 1:
+                    arr = arr.mean(axis=1)
+                wav_arr = np.asarray(arr, dtype=np.float32)
+            except Exception as exc:
+                raise RuntimeError(f"Failed reading audio for onnx-ctc: {exc}") from exc
+        else:
+            wav_arr = np.asarray(wav_obj, dtype=np.float32)
+
+        feats_np = None
+        mask_np = None
+        try:
+            from transformers import SeamlessM4TFeatureExtractor
+
+            fe_src = str(onnx_dir) if (onnx_dir / "preprocessor_config.json").is_file() else "facebook/w2v-bert-2.0"
+            fe = SeamlessM4TFeatureExtractor.from_pretrained(fe_src)
+            inp = fe([wav_arr], sampling_rate=16000, padding=True, return_tensors="np")
+            feats_np = np.asarray(inp["input_features"], dtype=np.float32)
+            mask_np = np.asarray(inp["attention_mask"], dtype=np.int64)
+        except Exception:
+            n_frames = max(1, int(max(1, wav_arr.size) // 320))
+            feats_np = np.zeros((1, n_frames, 160), dtype=np.float32)
+            mask_np = np.ones((1, n_frames), dtype=np.int64)
+
+        sess = ort.InferenceSession(str(onnx_file), providers=["CPUExecutionProvider"])
+        logits = sess.run(None, {"input_features": feats_np, "attention_mask": mask_np})[0]
+
+        raw_text = ""
+        if kenlm_model_path is not None and Path(kenlm_model_path).is_file():
+            try:
+                from pyctcdecode import build_ctcdecoder
+
+                inv = {int(idx): tok for tok, idx in vocab.items()}
+                labels = [
+                    "" if inv.get(i) == "[PAD]" else ("?" if inv.get(i) == "[UNK]" else (" " if inv.get(i) == "|" else inv.get(i, "")))
+                    for i in range(len(inv))
+                ]
+                dec = build_ctcdecoder(labels=labels, kenlm_model_path=str(kenlm_model_path), alpha=0.55, beta=1.5)
+                raw_text = str(dec.decode(np.asarray(logits[0], dtype=np.float32), beam_width=64))
+            except Exception:
+                raw_text = ""
+
+        if not raw_text:
+            inv = {int(idx): tok for tok, idx in vocab.items()}
+            pad_id = int(vocab.get("[PAD]", 0))
+            unk_id = int(vocab.get("[UNK]", 1))
+            pred_ids = np.argmax(logits[0], axis=-1).tolist()
+            chars: list[str] = []
+            prev_id: int | None = None
+            for tid in pred_ids:
+                if tid != prev_id and tid not in (pad_id, unk_id):
+                    tok = inv.get(int(tid), "")
+                    chars.append(" " if tok == "|" else tok)
+                prev_id = int(tid)
+            raw_text = "".join(chars).strip()
+
+        return raw_text, sha256_verified
+
     def _run_whisper_cli(
         self,
         cli_bin: str,
@@ -522,6 +654,7 @@ class OfflineDictationPipeline:
         dry_run: bool = False,
         model_path: str | Path | None = None,
         expected_sha256: str | None = None,
+        kenlm_model_path: str | Path | None = None,
     ) -> dict[str, Any]:
         """Validate WAV metadata, segment PCM16 speech, run backend, and post-process text."""
         from shobdo_v3.postprocess import postprocess_dictation_text
@@ -562,14 +695,40 @@ class OfflineDictationPipeline:
                 expected_sha256=expected_sha256,
             )
             used_backend = "faster-whisper"
+        elif norm_backend == "onnx-ctc":
+            raw_text, sha256_verified = self._run_onnx_ctc(
+                audio_p,
+                model_path=model_path,
+                expected_sha256=expected_sha256,
+                kenlm_model_path=kenlm_model_path,
+            )
+            used_backend = "onnx-ctc"
         else:
             cli_bin = shutil.which("whisper-cli")
             mp_str = str(model_path) if model_path is not None else ""
+            is_onnx_target = (
+                self.tier == "w2vbert-onnx"
+                or (
+                    model_path is not None
+                    and (
+                        Path(mp_str).suffix.lower() == ".onnx"
+                        or (Path(model_path).is_dir() and (Path(model_path) / "model_int8.onnx").is_file())
+                    )
+                )
+            )
             is_ct2_target = (
                 self.tier == "ct2-int8"
                 or (model_path is not None and (Path(model_path).is_dir() or Path(mp_str).name == "model.bin"))
             )
-            if not is_ct2_target and cli_bin:
+            if is_onnx_target:
+                raw_text, sha256_verified = self._run_onnx_ctc(
+                    audio_p,
+                    model_path=model_path,
+                    expected_sha256=expected_sha256,
+                    kenlm_model_path=kenlm_model_path,
+                )
+                used_backend = "onnx-ctc"
+            elif not is_ct2_target and cli_bin:
                 raw_text, sha256_verified = self._run_whisper_cli(
                     cli_bin,
                     audio_p,
@@ -614,6 +773,67 @@ class OfflineDictationPipeline:
             "tier": self.tier,
             "duration_s": float(duration_s) if math.isfinite(float(duration_s)) else 0.0,
             "sha256_verified": bool(sha256_verified),
+        }
+
+    def transcribe_ensemble(
+        self,
+        audio_path: str | Path,
+        *,
+        backends: tuple[str, ...] = ("whisper-cli", "faster-whisper"),
+        weights: list[float] | None = None,
+        spoken_punctuation: bool = True,
+        dedup: bool = True,
+        dry_run: bool = False,
+        model_paths: dict[str, str | Path] | None = None,
+        kenlm_model_path: str | Path | None = None,
+    ) -> dict[str, Any]:
+        """Run multiple offline ASR backends and combine their outputs via weighted ROVER word voting."""
+        from shobdo_v3.ensemble import rover_vote
+        from shobdo_v3.postprocess import postprocess_dictation_text
+
+        bk_list = [str(b).strip().lower().replace("_", "-") for b in backends if str(b).strip()]
+        if not bk_list:
+            raise ValueError("backends must contain at least one valid backend")
+        mp_map = dict(model_paths or {})
+        votes: list[dict[str, Any]] = []
+        hyps: list[str] = []
+        used_backends: list[str] = []
+        duration_s = 0.0
+
+        for bk in bk_list:
+            res = self.transcribe_audio(
+                audio_path,
+                backend=bk,
+                spoken_punctuation=False,
+                dedup=False,
+                dry_run=dry_run,
+                model_path=mp_map.get(bk),
+                kenlm_model_path=kenlm_model_path,
+            )
+            duration_s = float(res.get("duration_s") or duration_s)
+            raw_h = str(res.get("raw_text") or "")
+            hyps.append(raw_h)
+            used_backends.append(str(res.get("backend") or bk))
+            votes.append({
+                "backend": str(res.get("backend") or bk),
+                "raw_text": raw_h,
+                "sha256_verified": bool(res.get("sha256_verified")),
+            })
+
+        voted_raw = rover_vote(hyps, weights=weights)
+        final_text = postprocess_dictation_text(
+            voted_raw,
+            spoken_punctuation=spoken_punctuation,
+            dedup=dedup,
+        )
+        return {
+            "status": "ok",
+            "dry_run": bool(dry_run),
+            "text": final_text,
+            "raw_text": voted_raw,
+            "votes": votes,
+            "backends": used_backends,
+            "duration_s": float(duration_s) if math.isfinite(float(duration_s)) else 0.0,
         }
 
 

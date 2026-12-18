@@ -225,6 +225,25 @@ def _retry_after_seconds(exc: BaseException) -> float | None:
     return None
 
 
+def _hf_call_retry(fn, *args: Any, max_attempts: int = 8, label: str = "hf", **kwargs: Any):
+    """Call a Hugging Face Hub helper with Retry-After and exponential backoff on 429/transient errors."""
+    attempts = max(1, int(max_attempts))
+    for attempt in range(1, attempts + 1):
+        try:
+            return fn(*args, **kwargs)
+        except Exception as exc:
+            if attempt >= attempts or not _is_retryable_hf_exc(exc):
+                raise
+            ra = _retry_after_seconds(exc)
+            delay = ra if ra is not None else min(90.0, float(6 * (2 ** (attempt - 1))))
+            print(
+                f"[asr-v3] HF {label} retry {attempt}/{attempts} in {delay:.0f}s: {type(exc).__name__}",
+                flush=True,
+            )
+            time.sleep(delay)
+    raise RuntimeError(f"Unreachable HF retry state for {label}")
+
+
 def _hf_download_retry(repo_id: str, filename: str, *, max_attempts: int = 8, **kwargs: Any) -> Path:
     from huggingface_hub import hf_hub_download
 
@@ -232,22 +251,15 @@ def _hf_download_retry(repo_id: str, filename: str, *, max_attempts: int = 8, **
     tok = dl_kwargs.pop("token", None) or _hf_write_token()
     if tok:
         dl_kwargs["token"] = tok
-    attempts = max(1, int(max_attempts))
-    for attempt in range(1, attempts + 1):
-        try:
-            return Path(hf_hub_download(repo_id, filename, **dl_kwargs))
-        except Exception as exc:
-            if attempt >= attempts or not _is_retryable_hf_exc(exc):
-                raise
-            ra = _retry_after_seconds(exc)
-            delay = ra if ra is not None else min(90.0, float(6 * (2 ** (attempt - 1))))
-            print(
-                f"[asr-v3] HF download retry {attempt}/{attempts} for {repo_id}/{filename} "
-                f"in {delay:.0f}s: {type(exc).__name__}",
-                flush=True,
-            )
-            time.sleep(delay)
-    raise RuntimeError(f"Unreachable HF retry state for {repo_id}/{filename}")
+    res = _hf_call_retry(
+        hf_hub_download,
+        repo_id,
+        filename,
+        max_attempts=max_attempts,
+        label=f"download {repo_id}/{filename}",
+        **dl_kwargs,
+    )
+    return Path(res)
 
 
 def _ensure_deps(full_finetune: bool = False) -> None:
@@ -513,7 +525,7 @@ def build_datasets(
     # Fast path: load pre-packed clean-room 16kHz corpus shards from HF Hub
     if corpus_repo:
         try:
-            cfiles = sorted(api.list_repo_files(corpus_repo, repo_type="dataset"))
+            cfiles = sorted(_hf_call_retry(api.list_repo_files, corpus_repo, repo_type="dataset", label=f"list {corpus_repo}"))
             eval_parquets = {Path(f).stem: f for f in cfiles if f.startswith("eval/") and f.endswith(".parquet")}
             train_parquets = [f for f in cfiles if f.startswith("train/") and f.endswith(".parquet")]
             if required_evals <= set(eval_parquets.keys()) and train_parquets:
@@ -587,7 +599,7 @@ def build_datasets(
     print(f"[asr-v3] fleurs_bn_test: {len(eval_sets['fleurs_bn_test'])} utts", flush=True)
 
     # 2. SUBAK.KO test + noisy 5 dB telephony
-    sub_files = sorted(f for f in api.list_repo_files("SUST-CSE-Speech/SUBAK.KO", repo_type="dataset") if f.startswith("data/") and f.endswith(".parquet"))
+    sub_files = sorted(f for f in _hf_call_retry(api.list_repo_files, "SUST-CSE-Speech/SUBAK.KO", repo_type="dataset", label="list SUBAK.KO") if f.startswith("data/") and f.endswith(".parquet"))
     test_shards = [f for f in sub_files if "/test-" in f][:1]
     noisy_rng = random.Random(20261217)
     for rel in test_shards:
@@ -613,7 +625,7 @@ def build_datasets(
     cv_repo_files: list[str] = []
     cv_eval_n = min(eval_n, 100)
     try:
-        cv_repo_files = sorted(api.list_repo_files("fsicoli/common_voice_17_0", repo_type="dataset"))
+        cv_repo_files = sorted(_hf_call_retry(api.list_repo_files, "fsicoli/common_voice_17_0", repo_type="dataset", label="list cv17"))
         if cv_eval_n > 0:
             tsv_p = _hf_download_retry("fsicoli/common_voice_17_0", "transcript/bn/test.tsv", repo_type="dataset", local_dir=str(raw_tmp))
             cv_test_map: dict[str, str] = {}
@@ -668,7 +680,7 @@ def build_datasets(
 
     # 4. bengaliAI/Ben-10 regional BD dialects (held-out eval first, then train + valid)
     try:
-        all_ben10_files = api.list_repo_files("bengaliAI/Ben-10", repo_type="dataset")
+        all_ben10_files = _hf_call_retry(api.list_repo_files, "bengaliAI/Ben-10", repo_type="dataset", label="list Ben-10")
         ben10_wavs = [
             fn for fn in all_ben10_files
             if (fn.startswith("train/folder_1/") or fn.startswith("train/folder_2/")) and fn.endswith(".wav")
@@ -822,7 +834,7 @@ def build_datasets(
             print(f"[asr-v3] SUBAK.KO shard {si}/{max_subak_shards}: train={len(train_items)}", flush=True)
 
     # 6. SPRINGLab/IndicTTS_Bengali
-    ind_files = sorted(f for f in api.list_repo_files("SPRINGLab/IndicTTS_Bengali", repo_type="dataset") if f.startswith("data/") and f.endswith(".parquet"))
+    ind_files = sorted(f for f in _hf_call_retry(api.list_repo_files, "SPRINGLab/IndicTTS_Bengali", repo_type="dataset", label="list IndicTTS") if f.startswith("data/") and f.endswith(".parquet"))
     ind_added = 0
     for rel in ind_files:
         if ind_added >= max_indictts:
@@ -844,7 +856,7 @@ def build_datasets(
     try:
         cv_added = 0
         train_cv_repo = str(cv_repo or "fsicoli/common_voice_17_0")
-        train_cv_files = cv_repo_files if (train_cv_repo == "fsicoli/common_voice_17_0" and cv_repo_files) else sorted(api.list_repo_files(train_cv_repo, repo_type="dataset"))
+        train_cv_files = cv_repo_files if (train_cv_repo == "fsicoli/common_voice_17_0" and cv_repo_files) else sorted(_hf_call_retry(api.list_repo_files, train_cv_repo, repo_type="dataset", label=f"list {train_cv_repo}"))
         cv_splits = [("train", "train"), ("dev", "dev"), ("other", "validated")]
         for audio_split, tsv_name in cv_splits:
             if cv_added >= max_cv:
@@ -1002,7 +1014,7 @@ def build_datasets(
         shr_added = 0
         try:
             shr_files = sorted(
-                f for f in api.list_repo_files("amithm3/shrutilipi", repo_type="dataset")
+                f for f in _hf_call_retry(api.list_repo_files, "amithm3/shrutilipi", repo_type="dataset", label="list shrutilipi")
                 if f.startswith("data/bn/") and f.endswith(".parquet") and ("/train-" in f or "/validation-" in f)
             )
             for rel in shr_files:
@@ -1281,8 +1293,8 @@ def main() -> int:
             bs = 2
             grad_accum = 16
         elif vram_gb < 38:
-            bs = 4
-            grad_accum = 8
+            bs = 6
+            grad_accum = 5
     lora_r = 0 if args.full_finetune else (args.lora_r if args.lora_r > 0 else (64 if vram_gb >= 38 else (48 if vram_gb >= 22 else 32)))
     print(f"[asr-v3] device={device} vram={vram_gb:.1f}GB dtype={dtype} bs={bs} grad_accum={grad_accum} mode={'full_finetune' if args.full_finetune else f'lora_r={lora_r}'}", flush=True)
 
@@ -1338,7 +1350,7 @@ def main() -> int:
     if args.full_finetune:
         if not args.fresh:
             try:
-                rfiles = set(api.list_repo_files(args.hf_repo))
+                rfiles = set(_hf_call_retry(api.list_repo_files, args.hf_repo, label=f"list {args.hf_repo}"))
                 has_full_ckpt = (
                     f"{prefix}config.json" in rfiles
                     and (f"{prefix}model.safetensors" in rfiles or f"{prefix}pytorch_model.bin" in rfiles)
@@ -1361,7 +1373,14 @@ def main() -> int:
                         if (has_full_ckpt and subdir)
                         else [f for f in rfiles if "/" not in f and not f.endswith(".md")]
                     )
-                    snap = snapshot_download(args.hf_repo, local_dir=str(resume_root), allow_patterns=allow_patterns, token=hf_tok)
+                    snap = _hf_call_retry(
+                        snapshot_download,
+                        args.hf_repo,
+                        local_dir=str(resume_root),
+                        allow_patterns=allow_patterns,
+                        token=hf_tok,
+                        label=f"snapshot {args.hf_repo}",
+                    )
                     snap_dir = (Path(snap) / subdir) if (has_full_ckpt and subdir) else Path(snap)
                     proc_src = str(snap_dir) if (snap_dir / "preprocessor_config.json").is_file() else args.base_model
                     processor = WhisperProcessor.from_pretrained(proc_src, language="bn", task="transcribe")
@@ -1416,7 +1435,7 @@ def main() -> int:
 
         if not args.fresh:
             try:
-                rfiles = set(api.list_repo_files(args.hf_repo))
+                rfiles = set(_hf_call_retry(api.list_repo_files, args.hf_repo, label=f"list {args.hf_repo}"))
                 has_sub_lora = f"{prefix}adapter_config.json" in rfiles
                 has_root_lora = bool(subdir) and args.warm_start_root and ("adapter_config.json" in rfiles)
                 if has_sub_lora or has_root_lora:
@@ -1429,7 +1448,14 @@ def main() -> int:
                         if (has_sub_lora and subdir)
                         else [f for f in rfiles if "/" not in f and not f.endswith(".md")]
                     )
-                    snap = snapshot_download(args.hf_repo, local_dir=str(resume_root), allow_patterns=allow_patterns, token=hf_tok)
+                    snap = _hf_call_retry(
+                        snapshot_download,
+                        args.hf_repo,
+                        local_dir=str(resume_root),
+                        allow_patterns=allow_patterns,
+                        token=hf_tok,
+                        label=f"snapshot {args.hf_repo}",
+                    )
                     snap_dir = (Path(snap) / subdir) if (has_sub_lora and subdir) else Path(snap)
                     model = PeftModel.from_pretrained(base, str(snap_dir), is_trainable=True)
                     peft_cfg = getattr(model, "peft_config", None) or {}
@@ -1525,11 +1551,13 @@ def main() -> int:
                 print(f"[asr-v3] Saved metrics locally (--no-hf-upload) at step={step}", flush=True)
                 return
             metrics_repo_path = f"{subdir}/eval_metrics.json" if subdir else "eval_metrics.json"
-            api.upload_file(
+            _hf_call_retry(
+                api.upload_file,
                 path_or_fileobj=str(metrics_fp),
                 path_in_repo=metrics_repo_path,
                 repo_id=args.hf_repo,
                 commit_message=f"shobdo-v3-asr step {step} metrics",
+                label=f"upload_file {metrics_repo_path}",
             )
             print(f"[asr-v3] Pushed metrics to {args.hf_repo}/{metrics_repo_path} at step={step}", flush=True)
             return
@@ -1548,7 +1576,7 @@ def main() -> int:
         }
         if subdir:
             upload_kw["path_in_repo"] = subdir
-        api.upload_folder(**upload_kw)
+        _hf_call_retry(api.upload_folder, label=f"upload_folder {args.hf_repo}", **upload_kw)
         print(f"[asr-v3] Pushed checkpoint + metrics to {args.hf_repo} ({subdir or 'root'}) at step={step}", flush=True)
 
     if not (args.skip_initial_eval and resumed_step > 0) or not history:
@@ -1593,14 +1621,22 @@ def main() -> int:
     remaining_steps = max(1, args.max_steps - resumed_step)
     warmup_steps = min(60, max(10, remaining_steps // 10))
     trainable = [p_ for p_ in model.parameters() if p_.requires_grad]
+    def _adamw_fast():
+        if device == "cuda":
+            try:
+                return torch.optim.AdamW(trainable, lr=lr, weight_decay=0.01, fused=True)
+            except Exception:
+                pass
+        return torch.optim.AdamW(trainable, lr=lr, weight_decay=0.01)
+
     if args.full_finetune:
         try:
             import bitsandbytes as bnb
             optimizer = bnb.optim.AdamW8bit(trainable, lr=lr, weight_decay=0.01)
         except Exception:
-            optimizer = torch.optim.AdamW(trainable, lr=lr, weight_decay=0.01)
+            optimizer = _adamw_fast()
     else:
-        optimizer = torch.optim.AdamW(trainable, lr=lr, weight_decay=0.01)
+        optimizer = _adamw_fast()
     sched = get_cosine_schedule_with_warmup(optimizer, num_warmup_steps=warmup_steps, num_training_steps=remaining_steps)
     scaler = torch.amp.GradScaler("cuda", enabled=(device == "cuda" and dtype == torch.float16))
     print(f"[asr-v3] Training schedule: lr={lr:.2e} remaining_steps={remaining_steps} warmup_steps={warmup_steps}", flush=True)
@@ -1741,32 +1777,41 @@ def main() -> int:
                 micro_ok = 0
                 train_feat_dtype = torch.float32 if args.full_finetune else dtype
                 for micro, (feats_cpu, dec_in_cpu, labels_cpu) in enumerate(step_micros):
-                    feats = feats_cpu.to(device=device, dtype=train_feat_dtype)
-                    dec_in = dec_in_cpu.to(device=device)
-                    labels = labels_cpu.to(device=device)
+                    try:
+                        feats = feats_cpu.to(device=device, dtype=train_feat_dtype)
+                        dec_in = dec_in_cpu.to(device=device)
+                        labels = labels_cpu.to(device=device)
 
-                    with torch.amp.autocast("cuda", dtype=dtype, enabled=(device == "cuda")):
-                        out = model(input_features=feats, decoder_input_ids=dec_in, labels=labels)
-                        if label_smoothing > 0.0:
-                            logits = out.logits.float()
-                            ce = torch.nn.functional.cross_entropy(
-                                logits.view(-1, logits.size(-1)),
-                                labels.view(-1),
-                                ignore_index=-100,
-                                label_smoothing=label_smoothing,
-                            )
-                            loss = ce / grad_accum
+                        with torch.amp.autocast("cuda", dtype=dtype, enabled=(device == "cuda")):
+                            out = model(input_features=feats, decoder_input_ids=dec_in, labels=labels)
+                            if label_smoothing > 0.0:
+                                logits = out.logits.float()
+                                ce = torch.nn.functional.cross_entropy(
+                                    logits.view(-1, logits.size(-1)),
+                                    labels.view(-1),
+                                    ignore_index=-100,
+                                    label_smoothing=label_smoothing,
+                                )
+                                loss = ce / grad_accum
+                            else:
+                                loss = out.loss / grad_accum
+                        if not torch.isfinite(loss):
+                            print(f"[asr-v3] Non-finite loss at step={step} micro={micro}; skipping microbatch", flush=True)
+                            continue
+                        if scaler.is_enabled():
+                            scaler.scale(loss).backward()
                         else:
-                            loss = out.loss / grad_accum
-                    if not torch.isfinite(loss):
-                        print(f"[asr-v3] Non-finite loss at step={step} micro={micro}; skipping microbatch", flush=True)
-                        continue
-                    micro_ok += 1
-                    if scaler.is_enabled():
-                        scaler.scale(loss).backward()
-                    else:
-                        loss.backward()
-                    running_loss += float(loss.item())
+                            loss.backward()
+                        micro_ok += 1
+                        running_loss += float(loss.item())
+                    except RuntimeError as oom_exc:
+                        oom_cls = getattr(torch.cuda, "OutOfMemoryError", ())
+                        if isinstance(oom_exc, oom_cls) or "out of memory" in str(oom_exc).lower():
+                            if device == "cuda":
+                                torch.cuda.empty_cache()
+                            print(f"[asr-v3] CUDA OOM at step={step} micro={micro}; skipping microbatch", flush=True)
+                            continue
+                        raise
 
                 if micro_ok == 0:
                     optimizer.zero_grad(set_to_none=True)

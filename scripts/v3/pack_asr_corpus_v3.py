@@ -67,6 +67,7 @@ def _load_asr_helpers():
     from scripts.v3.train_asr_v3 import (
         _apply_telephony_noise,
         _decode_wav_bytes,
+        _hf_call_retry,
         _hf_download_retry,
         _is_retryable_hf_exc,
         canonicalize_bangla_target,
@@ -75,6 +76,7 @@ def _load_asr_helpers():
     return (
         _apply_telephony_noise,
         _decode_wav_bytes,
+        _hf_call_retry,
         _hf_download_retry,
         _is_retryable_hf_exc,
         canonicalize_bangla_target,
@@ -156,6 +158,7 @@ def main(argv: list[str] | None = None) -> int:
     (
         _apply_telephony_noise,
         _decode_wav_bytes,
+        _hf_call_retry,
         _hf_download_retry,
         _is_retryable_hf_exc,
         canonicalize_bangla_target,
@@ -168,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.force:
         try:
-            rfiles = set(api.list_repo_files(args.target_repo, repo_type="dataset"))
+            rfiles = set(_hf_call_retry(api.list_repo_files, args.target_repo, repo_type="dataset", label=f"list {args.target_repo}"))
             if "corpus_manifest.json" in rfiles and any(f.startswith("train/shard_") for f in rfiles):
                 mp = _hf_download_retry(args.target_repo, "corpus_manifest.json", repo_type="dataset", local_dir=str(args.work_dir / "_existing"))
                 existing = json.loads(mp.read_text(encoding="utf-8"))
@@ -233,7 +236,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"[corpus-pack] fleurs_bn_test: {len(eval_rows['fleurs_bn_test'])}", flush=True)
 
     # 2. SUBAK.KO test + noisy 5 dB
-    sub_files = sorted(f for f in api.list_repo_files("SUST-CSE-Speech/SUBAK.KO", repo_type="dataset") if f.startswith("data/") and f.endswith(".parquet"))
+    sub_files = sorted(f for f in _hf_call_retry(api.list_repo_files, "SUST-CSE-Speech/SUBAK.KO", repo_type="dataset", label="list SUBAK.KO") if f.startswith("data/") and f.endswith(".parquet"))
     noisy_rng = random.Random(20261217)
     for rel in [f for f in sub_files if "/test-" in f][:1]:
         lp = _hf_download_retry("SUST-CSE-Speech/SUBAK.KO", rel, repo_type="dataset", local_dir=str(raw_tmp))
@@ -255,7 +258,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"[corpus-pack] subakko_bd_test: {len(eval_rows['subakko_bd_test'])}", flush=True)
 
     # 3. CommonVoice 17.0 held-out test
-    cv17_files = sorted(api.list_repo_files("fsicoli/common_voice_17_0", repo_type="dataset"))
+    cv17_files = sorted(_hf_call_retry(api.list_repo_files, "fsicoli/common_voice_17_0", repo_type="dataset", label="list cv17"))
     tsv_p = _hf_download_retry("fsicoli/common_voice_17_0", "transcript/bn/test.tsv", repo_type="dataset", local_dir=str(raw_tmp))
     cv_test_map: dict[str, str] = {}
     try:
@@ -295,7 +298,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"[corpus-pack] commonvoice_bn_test: {len(eval_rows['commonvoice_bn_test'])}", flush=True)
 
     # 4. Ben-10 held-out eval + train pool
-    all_ben10_files = api.list_repo_files("bengaliAI/Ben-10", repo_type="dataset")
+    all_ben10_files = _hf_call_retry(api.list_repo_files, "bengaliAI/Ben-10", repo_type="dataset", label="list Ben-10")
     ben10_wavs = [fn for fn in all_ben10_files if (fn.startswith("train/folder_1/") or fn.startswith("train/folder_2/")) and fn.endswith(".wav")]
     ben10_valid_wavs = [fn for fn in all_ben10_files if fn.startswith("valid/") and fn.endswith(".wav")]
     wav_set = set(ben10_wavs)
@@ -465,7 +468,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[corpus-pack] SUBAK.KO shard {idx_sub}/{len(sub_train_files)}: total_utts={total_utts}", flush=True)
 
     # 6. IndicTTS_Bengali
-    ind_files = sorted(f for f in api.list_repo_files("SPRINGLab/IndicTTS_Bengali", repo_type="dataset") if f.startswith("data/") and f.endswith(".parquet"))
+    ind_files = sorted(f for f in _hf_call_retry(api.list_repo_files, "SPRINGLab/IndicTTS_Bengali", repo_type="dataset", label="list IndicTTS") if f.startswith("data/") and f.endswith(".parquet"))
     for rel in ind_files:
         if source_counts.get("indictts", 0) >= args.max_indictts:
             break
@@ -487,7 +490,7 @@ def main(argv: list[str] | None = None) -> int:
     # 7. CommonVoice 22.0 bn train + dev + validated other
     if args.max_cv > 0:
         try:
-            cv22_files = sorted(api.list_repo_files("fsicoli/common_voice_22_0", repo_type="dataset"))
+            cv22_files = sorted(_hf_call_retry(api.list_repo_files, "fsicoli/common_voice_22_0", repo_type="dataset", label="list cv22"))
             for audio_split, tsv_name in (("train", "train"), ("dev", "dev"), ("other", "validated")):
                 if source_counts.get("common_voice", 0) >= args.max_cv:
                     break
@@ -626,7 +629,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.max_shrutilipi > 0:
         try:
             shr_files = sorted(
-                f for f in api.list_repo_files("amithm3/shrutilipi", repo_type="dataset")
+                f for f in _hf_call_retry(api.list_repo_files, "amithm3/shrutilipi", repo_type="dataset", label="list shrutilipi")
                 if f.startswith("data/bn/") and f.endswith(".parquet") and ("/train-" in f or "/validation-" in f)
             )
             for idx_shr, rel in enumerate(shr_files, 1):
@@ -677,11 +680,13 @@ def main(argv: list[str] | None = None) -> int:
     (out_dir / "eval_metrics.json").write_text(manifest_json, encoding="utf-8")
 
     print(f"[corpus-pack] Uploading {shard_idx} shards ({total_utts} utts, {summary['total_hours']}h) to {args.target_repo}...", flush=True)
-    api.upload_folder(
+    _hf_call_retry(
+        api.upload_folder,
         folder_path=str(pack_dir),
         repo_id=args.target_repo,
         repo_type="dataset",
         commit_message=f"Pack clean-room Bangla ASR corpus ({total_utts} utts, {summary['total_hours']}h)",
+        label=f"upload corpus {args.target_repo}",
     )
     print("[corpus-pack] DONE", flush=True)
     return 0

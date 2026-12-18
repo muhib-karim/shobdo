@@ -3113,6 +3113,147 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
             self.assertEqual(got, tmp / "a.parquet")
             mock_sleep.assert_called_once_with(37.0)
 
+    def test_v35_hf_call_retry_w2vbert_bucketing_qwen3_fast_prompt_and_autonomy(self) -> None:
+        import random
+
+        asr_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py", "shobdo_test_asr_v35_retry")
+        w2v_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_w2vbert_ctc_v3.py", "shobdo_test_w2v_v35")
+        qwen_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_qwen3_asr_v3.py", "shobdo_test_qwen_v35")
+        ar_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_v35_autonomy")
+        rg_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_v35_autonomy")
+
+        # 1. _hf_call_retry retries LocalEntryNotFoundError / 429 and returns result on success
+        attempts: list[int] = []
+
+        class _ErrNotFound(Exception):
+            pass
+
+        _ErrNotFound.__name__ = "LocalEntryNotFoundError"
+
+        def _flaky_api(arg: str):
+            attempts.append(1)
+            if len(attempts) < 2:
+                raise _ErrNotFound("429 Too Many Requests")
+            return f"ok:{arg}"
+
+        with mock.patch.object(asr_mod.time, "sleep") as m_sleep:
+            out = asr_mod._hf_call_retry(_flaky_api, "snap", label="snapshot_test")
+        self.assertEqual(out, "ok:snap")
+        self.assertEqual(len(attempts), 2)
+        m_sleep.assert_called_once()
+
+        # 2. Duration bucketing packs same-length clips and caps batch size on long bins
+        items = [
+            {"dur": 2.0},
+            {"dur": 3.5},
+            {"dur": 6.0},
+            {"dur": 10.0},
+            {"dur": 18.0},
+            {"dur": 25.0},
+        ]
+        buckets = w2v_mod.build_duration_buckets(items)
+        self.assertEqual(buckets[0], [0, 1])
+        self.assertEqual(buckets[1], [2])
+        self.assertEqual(buckets[2], [3])
+        self.assertEqual(buckets[3], [4])
+        self.assertEqual(buckets[4], [5])
+        rng = random.Random(42)
+        short_only = [buckets[0], [], [], [], []]
+        self.assertEqual(len(w2v_mod.sample_bucketed_microbatch_indices(short_only, rng=rng, base_bs=4, long_bs_cap=2)), 4)
+        long_only = [[], [], [], buckets[3], []]
+        self.assertEqual(len(w2v_mod.sample_bucketed_microbatch_indices(long_only, rng=rng, base_bs=4, long_bs_cap=2)), 2)
+
+        # 3. Ensure kenlm / qwen-asr are decoupled from core pip installs and HF retry wraps uploads/snapshots
+        for rel, tok in (
+            ("scripts/v3/train_w2vbert_ctc_v3.py", "_hf_call_retry"),
+            ("scripts/v3/train_qwen3_asr_v3.py", "_hf_call_retry"),
+            ("scripts/v3/model_soup_v3.py", "_hf_call_retry"),
+            ("scripts/v3/pack_asr_corpus_v3.py", "_hf_call_retry"),
+            ("scripts/v3/export_asr_mobile.py", "_call_with_hf_retry"),
+        ):
+            src = (REPO_ROOT / rel).read_text(encoding="utf-8")
+            self.assertIn(tok, src, f"Missing {tok} in {rel}")
+        w2v_src = (REPO_ROOT / "scripts" / "v3" / "train_w2vbert_ctc_v3.py").read_text(encoding="utf-8")
+        soup_src = (REPO_ROOT / "scripts" / "v3" / "model_soup_v3.py").read_text(encoding="utf-8")
+        qwen_src = (REPO_ROOT / "scripts" / "v3" / "train_qwen3_asr_v3.py").read_text(encoding="utf-8")
+        self.assertIn("core_pkgs", w2v_src)
+        self.assertIn("core_pkgs", soup_src)
+        self.assertIn("core_pkgs", qwen_src)
+
+        # 4. Qwen3 _format_prompt_and_target calls processor only ONCE on suffix match and masks prompt with -100
+        proc_calls: list[str] = []
+
+        class _FakeTok:
+            eos_token = "<eos>"
+            pad_token_id = 0
+
+            def __call__(self, text: str, add_special_tokens: bool = False):
+                assert not add_special_tokens
+                return {"input_ids": [101, 102]}
+
+        class _FakeInputIds:
+            def __init__(self, row: list[int]) -> None:
+                self._row = row
+                self.shape = (1, len(row))
+
+            def __getitem__(self, idx: int):
+                return self
+
+            def tolist(self) -> list[int]:
+                return list(self._row)
+
+        class _FakeProc:
+            tokenizer = _FakeTok()
+
+            def apply_chat_template(self, _msgs, add_generation_prompt: bool = True, tokenize: bool = False):
+                return "PROMPT:"
+
+            def __call__(self, text, audio, sampling_rate=16000, return_tensors="pt", padding=True):
+                proc_calls.append(text[0])
+                return {"input_ids": _FakeInputIds([11, 12, 13, 101, 102])}
+
+        torch_stub = types.ModuleType("torch")
+        torch_stub.long = "long"
+        torch_stub.tensor = lambda data, dtype=None: {"data": data, "dtype": dtype}
+        with mock.patch.dict(sys.modules, {"torch": torch_stub}):
+            out_q, p_len = qwen_mod._format_prompt_and_target(_FakeProc(), [0.0] * 160, target_text="বাংলা")
+        self.assertEqual(len(proc_calls), 1)
+        self.assertEqual(p_len, 3)
+        self.assertEqual(out_q["labels"]["data"], [[-100, -100, -100, 101, 102]])
+
+        # 5. _refresh_report_best_effort runs reporting.cli --target charts & _sync_git_best_effort tracks TECHNICAL_REPORT.md
+        refresh_cmds: list[list[str]] = []
+        with mock.patch.object(
+            ar_mod.subprocess,
+            "run",
+            side_effect=lambda cmd, **_kw: refresh_cmds.append(list(cmd)) or subprocess.CompletedProcess(cmd, 0, stdout="", stderr=""),
+        ):
+            ar_mod._refresh_report_best_effort()
+        self.assertEqual(len(refresh_cmds), 2)
+        self.assertIn("scripts.reporting.cli", refresh_cmds[1])
+        self.assertIn("--target", refresh_cmds[1])
+        self.assertIn("charts", refresh_cmds[1])
+
+        git_seen: list[list[str]] = []
+
+        def _fake_git(cmd, **_kw):
+            git_seen.append(list(cmd))
+            if "status" in cmd:
+                return subprocess.CompletedProcess(cmd, 0, stdout=" M autoresearch/v3_results.tsv\n", stderr="")
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        with (
+            mock.patch.dict(os.environ, {"GITHUB_TOKEN": "tok"}, clear=True),
+            mock.patch.object(ar_mod.subprocess, "run", side_effect=_fake_git),
+        ):
+            ar_mod._sync_git_best_effort("V3-TEST-TR")
+        self.assertIn("docs/TECHNICAL_REPORT.md", git_seen[2])
+
+        # 6. V3-SOTA-BENCH-01 can trigger once corpus_ready=True
+        g_mock = {"nodes": {}, "families": {}, "edges": [], "pareto_frontier": []}
+        props = rg_mod.propose_next_experiments(g_mock, active_ids=set(), pending_ids=set(), corpus_ready=True, kenlm_ready=True)
+        self.assertIn("V3-SOTA-BENCH-01", {p["exp_id"] for p in props})
+
 
 if __name__ == "__main__":
     unittest.main()
