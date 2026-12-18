@@ -738,6 +738,8 @@ def propose_next_experiments(
         eid = spec["exp_id"]
         if eid in ("V3-CORPUS-PACK", "V3-KENLM-5G"):
             continue
+        if eid == "V3-QWEN3-ASR-06B-01" and str((nodes.get(eid) or {}).get("status") or "") == "CRASH":
+            continue
         bkey = _branch_key(spec)
         if families.get(bkey, {}).get("pruned"):
             continue
@@ -756,6 +758,18 @@ def propose_next_experiments(
         mob2["hypothesis"] = "Whisper-small (244M) full FT clean 29s-window eval push to 9000 steps post-831d159 fix"
         mob2["args"] = list(by_id["V3-MOB-V6-01"]["args"])
         proposals.append(mob2)
+
+    if (
+        nodes.get("V3-QWEN3-ASR-06B-01", {}).get("status") == "CRASH"
+        and "V3-QWEN3-ASR-06B-02" not in done_or_queued
+        and not families.get("asr_qwen3::challengers/qwen3_06b", {}).get("pruned")
+    ):
+        qw2 = dict(by_id["V3-QWEN3-ASR-06B-01"])
+        qw2["exp_id"] = "V3-QWEN3-ASR-06B-02"
+        qw2["parent_id"] = "V3-QWEN3-ASR-06B-01"
+        qw2["mutation"] = "qwen3_06b_thinker_grad_fix"
+        qw2["args"] = list(by_id["V3-QWEN3-ASR-06B-01"]["args"])
+        proposals.append(qw2)
 
     # 2. Evolutionary curriculum & step-extension mutations from KEEP ASR winners
     asr_keeps = [
@@ -832,9 +846,8 @@ def propose_next_experiments(
         if str(n.get("status") or "") == "KEEP"
         and str(n.get("track") or "") in ("asr_flagship", "asr_dialects", "asr_full")
     ]
-    if len(whisper_keeps) >= 2 and "V3-SOUP-01" not in done_or_queued:
-        proposals.append({
-            "exp_id": "V3-SOUP-01",
+    if len(whisper_keeps) >= 2:
+        soup_base = {
             "track": "asr_soup",
             "preferred_account": "muhib",
             "session_prefix": "shobdo-v3-soup",
@@ -846,7 +859,6 @@ def propose_next_experiments(
             "max_hours": 2.0,
             "mutation": "greedy_model_soup",
             "model_size_mb": 1550.0,
-            "hypothesis": "Greedy weight-space Model Soup over top Whisper-large-v3-turbo checkpoints",
             "args": [
                 "--mode", "soup",
                 "--base-model", "openai/whisper-large-v3-turbo",
@@ -854,7 +866,24 @@ def propose_next_experiments(
                 "--out-repo", "muhib-karim/shobdo-v3-asr",
                 "--out-subdir", "challengers/asr_v6_soup",
             ],
-        })
+        }
+        if (
+            nodes.get("V3-SOUP-01", {}).get("status") == "CRASH"
+            and "V3-SOUP-02" not in done_or_queued
+            and not families.get("asr_soup::challengers/asr_v6_soup", {}).get("pruned")
+        ):
+            proposals.append({
+                **soup_base,
+                "exp_id": "V3-SOUP-02",
+                "parent_id": "V3-SOUP-01",
+                "hypothesis": "Greedy weight-space Model Soup over shape-compatible Whisper-large-v3-turbo checkpoints",
+            })
+        elif nodes.get("V3-SOUP-01", {}).get("status") != "CRASH" and "V3-SOUP-01" not in done_or_queued:
+            proposals.append({
+                **soup_base,
+                "exp_id": "V3-SOUP-01",
+                "hypothesis": "Greedy weight-space Model Soup over top Whisper-large-v3-turbo checkpoints",
+            })
 
     # 4. Consensus Pseudo-Labeling + Mobile Distillation once flagship + >=1 challenger finished
     if len(asr_keeps) >= 2 and "V3-PSEUDO-01" not in done_or_queued:

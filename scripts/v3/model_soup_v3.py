@@ -85,6 +85,16 @@ def parse_candidate_spec(raw: str) -> list[tuple[str, str]]:
     return out
 
 
+def _state_dicts_compatible(sd_a: dict[str, Any], sd_b: dict[str, Any]) -> bool:
+    """Return True when two state dicts share exact keys and tensor shapes."""
+    if set(sd_a.keys()) != set(sd_b.keys()):
+        return False
+    for k in sd_a:
+        if tuple(getattr(sd_a[k], "shape", ())) != tuple(getattr(sd_b[k], "shape", ())):
+            return False
+    return True
+
+
 def average_state_dicts(state_dicts: list[dict[str, Any]], weights: list[float] | None = None) -> dict[str, Any]:
     """Uniformly or weightedly average compatible tensor state dicts."""
     if not state_dicts:
@@ -95,6 +105,8 @@ def average_state_dicts(state_dicts: list[dict[str, Any]], weights: list[float] 
     for sd in state_dicts[1:]:
         if set(sd.keys()) != keys:
             raise ValueError("Incompatible state_dict keys across soup candidates")
+        if not _state_dicts_compatible(state_dicts[0], sd):
+            raise ValueError("Incompatible state_dict tensor shapes across soup candidates")
     if weights is None:
         w_norm = [1.0 / float(len(state_dicts))] * len(state_dicts)
     else:
@@ -241,7 +253,8 @@ def _run_soup(args, hf_tok: str | None) -> int:
     proc = WhisperProcessor.from_pretrained(args.base_model, language="bn", task="transcribe")
 
     for cand in loaded[1:]:
-        if cand["is_lora"] != is_lora or set(cand["sd"].keys()) != set(best_sd.keys()):
+        if cand["is_lora"] != is_lora or not _state_dicts_compatible(cand["sd"], best_sd):
+            print(f"[soup-v3] Skipping incompatible candidate {cand['repo']}/{cand['subdir'] or 'root'}", flush=True)
             continue
         trial_group = [*best_group, cand]
         trial_sd = average_state_dicts([g["sd"] for g in trial_group])

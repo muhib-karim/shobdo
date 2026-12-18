@@ -3982,5 +3982,45 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
         self.assertTrue(fake_out.requires_grad)
 
 
+    def test_model_soup_shape_guard_and_crash_rerun_proposals(self) -> None:
+        soup_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "model_soup_v3.py", "shobdo_test_soup_shape_guard")
+        rg_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_soup_rerun")
+
+        class _FakeParam:
+            def __init__(self, shape: tuple[int, ...], val: float = 1.0) -> None:
+                self.shape = shape
+                self.val = val
+
+        sd_r32_a = {"lora_A.weight": _FakeParam((32, 8)), "lora_B.weight": _FakeParam((8, 32))}
+        sd_r32_b = {"lora_A.weight": _FakeParam((32, 8)), "lora_B.weight": _FakeParam((8, 32))}
+        sd_r64 = {"lora_A.weight": _FakeParam((64, 8)), "lora_B.weight": _FakeParam((8, 64))}
+
+        self.assertTrue(soup_mod._state_dicts_compatible(sd_r32_a, sd_r32_b))
+        self.assertFalse(soup_mod._state_dicts_compatible(sd_r32_a, sd_r64))
+        with self.assertRaises(ValueError):
+            soup_mod.average_state_dicts([sd_r32_a, sd_r64])
+
+        soup_src = (REPO_ROOT / "scripts" / "v3" / "model_soup_v3.py").read_text(encoding="utf-8")
+        self.assertIn("_state_dicts_compatible(cand[\"sd\"], best_sd)", soup_src)
+
+        g_crash = {
+            "nodes": {
+                "V3-ASR-ROOT-V6": {"exp_id": "V3-ASR-ROOT-V6", "track": "asr_flagship", "status": "KEEP"},
+                "V3-ASR-003": {"exp_id": "V3-ASR-003", "track": "asr_dialects", "status": "KEEP"},
+                "V3-SOUP-01": {"exp_id": "V3-SOUP-01", "track": "asr_soup", "status": "CRASH"},
+                "V3-QWEN3-ASR-06B-01": {"exp_id": "V3-QWEN3-ASR-06B-01", "track": "asr_qwen3", "status": "CRASH"},
+            },
+            "families": {},
+            "edges": [],
+            "pareto_frontier": [],
+        }
+        props = rg_mod.propose_next_experiments(g_crash, active_ids=set(), pending_ids=set(), corpus_ready=True, kenlm_ready=True)
+        prop_ids = {p["exp_id"] for p in props}
+        self.assertIn("V3-SOUP-02", prop_ids)
+        self.assertNotIn("V3-SOUP-01", prop_ids)
+        self.assertIn("V3-QWEN3-ASR-06B-02", prop_ids)
+        self.assertNotIn("V3-QWEN3-ASR-06B-01", prop_ids)
+
+
 if __name__ == "__main__":
     unittest.main()
