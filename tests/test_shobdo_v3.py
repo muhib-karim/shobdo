@@ -4021,6 +4021,22 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
         self.assertIn("V3-QWEN3-ASR-06B-02", prop_ids)
         self.assertNotIn("V3-QWEN3-ASR-06B-01", prop_ids)
 
+    def test_train_asr_v3_ema_eval_guard_skips_warmup_and_slow_final_eval(self) -> None:
+        asr_path = REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py"
+        asr_mod = load_script_module(asr_path, "shobdo_test_asr_ema_guard")
+
+        self.assertFalse(asr_mod._should_eval_ema(False, 600, is_final_eval=False, raw_eval_s=100.0))
+        self.assertFalse(asr_mod._should_eval_ema(True, 165, is_final_eval=True, raw_eval_s=400.0))
+        self.assertFalse(asr_mod._should_eval_ema(True, 165, is_final_eval=True, raw_eval_s=4200.0))
+        self.assertTrue(asr_mod._should_eval_ema(True, 600, is_final_eval=False, raw_eval_s=350.0))
+        self.assertTrue(asr_mod._should_eval_ema(True, 1597, is_final_eval=True, raw_eval_s=350.0))
+        self.assertFalse(asr_mod._should_eval_ema(True, 600, is_final_eval=True, raw_eval_s=1800.0))
+        self.assertTrue(asr_mod._should_eval_ema(True, 600, is_final_eval=False, raw_eval_s=1800.0))
+
+        asr_src = asr_path.read_text(encoding="utf-8")
+        self.assertIn("_should_eval_ema(", asr_src)
+        self.assertNotIn("step >= 400 or is_final_eval", asr_src)
+
 
 if __name__ == "__main__":
     unittest.main()

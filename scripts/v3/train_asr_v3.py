@@ -1256,6 +1256,23 @@ def _asr_weighted_wer(metrics_dict: dict[str, Any]) -> float:
     return round(weighted_sum / total_w, 4)
 
 
+def _should_eval_ema(
+    has_ema: bool,
+    step: int,
+    *,
+    is_final_eval: bool,
+    raw_eval_s: float,
+    min_ema_step: int = 400,
+    max_final_raw_eval_s: float = 1500.0,
+) -> bool:
+    """Decide whether to run a second 5-split EMA eval pass without blowing final-eval headroom."""
+    if not has_ema or int(step) < int(min_ema_step):
+        return False
+    if is_final_eval and float(raw_eval_s) > float(max_final_raw_eval_s):
+        return False
+    return True
+
+
 def _filter_asr_outliers(
     items: list[dict[str, Any]],
     tok_ids: list[list[int]],
@@ -2076,6 +2093,7 @@ def main() -> int:
 
                 is_final_eval = step >= args.max_steps or ((time.monotonic() - t_start) / 60.0) >= args.max_minutes
                 if step % args.eval_every == 0 or is_final_eval:
+                    t_raw_eval0 = time.monotonic()
                     ev = evaluate_model(
                         model,
                         processor,
@@ -2086,9 +2104,15 @@ def main() -> int:
                         eval_beams=args.eval_beams,
                         chunk_eval_sec=effective_chunk_eval_sec,
                     )
+                    raw_eval_s = time.monotonic() - t_raw_eval0
                     used_ema = False
                     raw_backup: dict[str, Any] | None = None
-                    if ema_shadow is not None and (step >= 400 or is_final_eval):
+                    if _should_eval_ema(
+                        ema_shadow is not None,
+                        step,
+                        is_final_eval=is_final_eval,
+                        raw_eval_s=raw_eval_s,
+                    ):
                         raw_backup = {nm: p_.detach().cpu().clone() for nm, p_ in model.named_parameters() if nm in ema_shadow}
                         with torch.no_grad():
                             for nm, p_ in model.named_parameters():
@@ -2114,6 +2138,9 @@ def main() -> int:
                                     if nm in raw_backup:
                                         p_.data.copy_(raw_backup[nm].to(device=p_.device, dtype=p_.dtype))
                             raw_backup = None
+                    elif ema_shadow is not None:
+                        reason = f"step={step} < 400 warmup" if step < 400 else f"raw_eval={raw_eval_s:.0f}s > 1500s final headroom"
+                        print(f"[asr-v3] Skipping EMA eval at step={step} ({reason})", flush=True)
                     print(f"[asr-v3] EVAL step={step}{' (EMA)' if used_ema else ''}: {json.dumps(ev, allow_nan=False)}", flush=True)
                     history.append({"step": step, "elapsed_s": round(time.monotonic() - t_start, 1), "metrics": ev, "ema": used_ema})
                     cur_wer = ev["fleurs_bn_test"]["wer_pct"]
