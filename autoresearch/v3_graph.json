@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-18T16:26:04Z",
+  "updated_at_utc": "2026-12-18T16:36:30Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -599,14 +599,14 @@
       ],
       "status": "KEEP",
       "created_at_utc": "2026-12-17T23:34:08Z",
-      "updated_at_utc": "2026-12-18T03:45:33Z",
+      "updated_at_utc": "2026-12-18T16:36:30Z",
       "primary_metric": "export_artifacts",
       "score": 5.0,
       "composite_wer": null,
       "split_wers": {},
       "step_or_epoch": "export",
       "gpu": "CPU",
-      "elapsed_s": 150.6,
+      "elapsed_s": 613.8,
       "is_export": true
     },
     "V3-CORPUS-PACK": {
@@ -804,9 +804,9 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-17T23:38:22Z",
-      "updated_at_utc": "2026-12-18T16:07:12Z"
+      "updated_at_utc": "2026-12-18T16:26:24Z"
     },
     "V3-ASR-FULL-02": {
       "exp_id": "V3-ASR-FULL-02",
@@ -1026,7 +1026,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:44:43Z",
-      "updated_at_utc": "2026-12-18T16:07:22Z",
+      "updated_at_utc": "2026-12-18T16:26:34Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -1207,7 +1207,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T03:33:32Z",
-      "updated_at_utc": "2026-12-18T16:12:30Z"
+      "updated_at_utc": "2026-12-18T16:28:26Z"
     },
     "V3-DOC-HTRD-V6": {
       "exp_id": "V3-DOC-HTRD-V6",
@@ -1243,7 +1243,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T03:35:40Z",
-      "updated_at_utc": "2026-12-18T16:12:40Z",
+      "updated_at_utc": "2026-12-18T16:31:40Z",
       "primary_metric": "doc_composite_score",
       "score": null,
       "composite_wer": null,
@@ -1669,7 +1669,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T14:44:10Z",
-      "updated_at_utc": "2026-12-18T16:17:49Z"
+      "updated_at_utc": "2026-12-18T16:33:31Z"
     },
     "V3-W2VBERT-01-M2": {
       "exp_id": "V3-W2VBERT-01-M2",
