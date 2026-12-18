@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-18T04:03:53Z",
+  "updated_at_utc": "2026-12-18T04:32:03Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -732,9 +732,22 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "running",
+      "status": "KEEP",
       "created_at_utc": "2026-12-17T23:34:38Z",
-      "updated_at_utc": "2026-12-18T03:50:42Z"
+      "updated_at_utc": "2026-12-18T04:32:03Z",
+      "primary_metric": "asr_composite_wer_pct",
+      "score": 56.24,
+      "composite_wer": 56.24,
+      "split_wers": {
+        "fleurs_bn_test": 45.67,
+        "subakko_bd_test": 50.16,
+        "subakko_noisy_5db": 63.77,
+        "ben10_dialect_test": 87.56,
+        "commonvoice_bn_test": 50.94
+      },
+      "step_or_epoch": "step_296",
+      "gpu": "T4",
+      "elapsed_s": 2481.1
     },
     "V3-QWEN3-ASR-06B-01": {
       "exp_id": "V3-QWEN3-ASR-06B-01",
@@ -793,7 +806,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:38:22Z",
-      "updated_at_utc": "2026-12-18T04:00:22Z"
+      "updated_at_utc": "2026-12-18T04:15:40Z"
     },
     "V3-ASR-FULL-02": {
       "exp_id": "V3-ASR-FULL-02",
@@ -934,7 +947,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:38:42Z",
-      "updated_at_utc": "2026-12-18T04:02:17Z",
+      "updated_at_utc": "2026-12-18T04:18:35Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -1007,7 +1020,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:44:43Z",
-      "updated_at_utc": "2026-12-18T03:53:22Z"
+      "updated_at_utc": "2026-12-18T04:23:35Z"
     },
     "V3-EXP-MOB": {
       "exp_id": "V3-EXP-MOB",
@@ -1105,7 +1118,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T03:31:12Z",
-      "updated_at_utc": "2026-12-18T03:53:12Z"
+      "updated_at_utc": "2026-12-18T04:20:42Z"
     },
     "V3-QWEN3-ASR-17B-01": {
       "exp_id": "V3-QWEN3-ASR-17B-01",
@@ -1162,7 +1175,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T03:33:32Z",
-      "updated_at_utc": "2026-12-18T03:55:31Z"
+      "updated_at_utc": "2026-12-18T04:26:00Z"
     },
     "V3-DOC-HTRD-V6": {
       "exp_id": "V3-DOC-HTRD-V6",
@@ -1198,7 +1211,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T03:35:40Z",
-      "updated_at_utc": "2026-12-18T03:57:49Z"
+      "updated_at_utc": "2026-12-18T04:31:04Z"
     },
     "V3-SOUP-01": {
       "exp_id": "V3-SOUP-01",
@@ -1223,7 +1236,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T03:35:50Z",
-      "updated_at_utc": "2026-12-18T03:57:59Z"
+      "updated_at_utc": "2026-12-18T04:12:01Z"
     },
     "V3-TTS-V6-01": {
       "exp_id": "V3-TTS-V6-01",
@@ -1251,7 +1264,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T03:37:57Z",
-      "updated_at_utc": "2026-12-18T03:59:56Z"
+      "updated_at_utc": "2026-12-18T04:14:56Z"
     },
     "V3-ASR-ROOT-V6": {
       "exp_id": "V3-ASR-ROOT-V6",
@@ -1315,7 +1328,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T03:48:05Z",
-      "updated_at_utc": "2026-12-18T03:55:41Z"
+      "updated_at_utc": "2026-12-18T04:28:40Z"
     }
   },
   "edges": [
@@ -1459,6 +1472,12 @@
       "consecutive_discards": 0,
       "keeps": 0,
       "best_score": null,
+      "pruned": false
+    },
+    "asr_w2vbert::root": {
+      "consecutive_discards": 0,
+      "keeps": 1,
+      "best_score": 56.24,
       "pruned": false
     }
   }
