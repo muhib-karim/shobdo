@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-18T03:48:48Z",
+  "updated_at_utc": "2026-12-18T04:03:53Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -637,16 +637,16 @@
         "10000",
         "--include-fleurs-train"
       ],
-      "status": "running",
+      "status": "KEEP",
       "created_at_utc": "2026-12-17T23:34:18Z",
-      "updated_at_utc": "2026-12-18T03:43:05Z",
+      "updated_at_utc": "2026-12-18T04:03:53Z",
       "primary_metric": "total_utts",
-      "score": null,
+      "score": 259351.0,
       "composite_wer": null,
       "split_wers": {},
-      "step_or_epoch": "rc=124",
+      "step_or_epoch": "pack",
       "gpu": "CPU",
-      "elapsed_s": 2901.7
+      "elapsed_s": 784.6
     },
     "V3-KENLM-5G": {
       "exp_id": "V3-KENLM-5G",
@@ -734,7 +734,7 @@
       ],
       "status": "running",
       "created_at_utc": "2026-12-17T23:34:38Z",
-      "updated_at_utc": "2026-12-18T03:42:55Z"
+      "updated_at_utc": "2026-12-18T03:50:42Z"
     },
     "V3-QWEN3-ASR-06B-01": {
       "exp_id": "V3-QWEN3-ASR-06B-01",
@@ -793,7 +793,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:38:22Z",
-      "updated_at_utc": "2026-12-18T03:43:14Z"
+      "updated_at_utc": "2026-12-18T04:00:22Z"
     },
     "V3-ASR-FULL-02": {
       "exp_id": "V3-ASR-FULL-02",
@@ -859,7 +859,7 @@
       ],
       "status": "running",
       "created_at_utc": "2026-12-17T23:38:32Z",
-      "updated_at_utc": "2026-12-18T03:42:45Z",
+      "updated_at_utc": "2026-12-18T03:50:37Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -934,7 +934,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:38:42Z",
-      "updated_at_utc": "2026-12-18T03:43:24Z",
+      "updated_at_utc": "2026-12-18T04:02:17Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -1007,7 +1007,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:44:43Z",
-      "updated_at_utc": "2026-12-18T03:45:45Z"
+      "updated_at_utc": "2026-12-18T03:53:22Z"
     },
     "V3-EXP-MOB": {
       "exp_id": "V3-EXP-MOB",
@@ -1105,7 +1105,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T03:31:12Z",
-      "updated_at_utc": "2026-12-18T03:45:35Z"
+      "updated_at_utc": "2026-12-18T03:53:12Z"
     },
     "V3-QWEN3-ASR-17B-01": {
       "exp_id": "V3-QWEN3-ASR-17B-01",
@@ -1162,7 +1162,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T03:33:32Z",
-      "updated_at_utc": "2026-12-18T03:47:55Z"
+      "updated_at_utc": "2026-12-18T03:55:31Z"
     },
     "V3-DOC-HTRD-V6": {
       "exp_id": "V3-DOC-HTRD-V6",
@@ -1198,7 +1198,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T03:35:40Z",
-      "updated_at_utc": "2026-12-18T03:35:40Z"
+      "updated_at_utc": "2026-12-18T03:57:49Z"
     },
     "V3-SOUP-01": {
       "exp_id": "V3-SOUP-01",
@@ -1215,7 +1215,7 @@
         "--base-model",
         "openai/whisper-large-v3-turbo",
         "--candidates",
-        "muhib-karim/shobdo-v3-asr::,muhib-karim/shobdo-v3-asr::challengers/asr_v4_dialect,muhib-karim/shobdo-v3-asr::challengers/asr_v5_dialect_telecom",
+        "muhib-karim/shobdo-v3-asr::,muhib-karim/shobdo-v3-asr::challengers/asr_v4_dialect,muhib-karim/shobdo-v3-asr::challengers/asr_v5_dialect_telecom,muhib-karim/shobdo-v3-asr::challengers/asr_v5_turbo_full,muhib-karim/shobdo-v3-asr::challengers/asr_r64",
         "--out-repo",
         "muhib-karim/shobdo-v3-asr",
         "--out-subdir",
@@ -1223,7 +1223,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T03:35:50Z",
-      "updated_at_utc": "2026-12-18T03:35:50Z"
+      "updated_at_utc": "2026-12-18T03:57:59Z"
     },
     "V3-TTS-V6-01": {
       "exp_id": "V3-TTS-V6-01",
@@ -1251,7 +1251,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T03:37:57Z",
-      "updated_at_utc": "2026-12-18T03:37:57Z"
+      "updated_at_utc": "2026-12-18T03:59:56Z"
     },
     "V3-ASR-ROOT-V6": {
       "exp_id": "V3-ASR-ROOT-V6",
@@ -1315,7 +1315,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T03:48:05Z",
-      "updated_at_utc": "2026-12-18T03:48:05Z"
+      "updated_at_utc": "2026-12-18T03:55:41Z"
     }
   },
   "edges": [
@@ -1439,8 +1439,8 @@
     },
     "asr_corpus::root": {
       "consecutive_discards": 0,
-      "keeps": 0,
-      "best_score": null,
+      "keeps": 1,
+      "best_score": 259351.0,
       "pruned": false
     },
     "asr_largev3::challengers/asr_v5_largev3_emb": {

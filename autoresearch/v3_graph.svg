@@ -16,10 +16,10 @@
   <text x="319.0" y="152.0" font-family="monospace" font-size="12" font-weight="700" fill="#f8fafc">V3-EXP-FLAG</text>
   <text x="319.0" y="172.0" font-family="monospace" font-size="11" fill="#94a3b8">asr_flagship | KEEP</text>
   <text x="319.0" y="191.0" font-family="monospace" font-size="13" font-weight="700" fill="#10b981">score=5.00</text>
-  <rect x="572.0" y="128.0" width="235" height="76" rx="10" fill="#0b1224" stroke="#f59e0b" stroke-width="1.4"/>
+  <rect x="572.0" y="128.0" width="235" height="76" rx="10" fill="#0b1224" stroke="#10b981" stroke-width="1.4"/>
   <text x="584.0" y="152.0" font-family="monospace" font-size="12" font-weight="700" fill="#f8fafc">V3-CORPUS-PACK</text>
-  <text x="584.0" y="172.0" font-family="monospace" font-size="11" fill="#94a3b8">asr_corpus | running</text>
-  <text x="584.0" y="191.0" font-family="monospace" font-size="13" font-weight="700" fill="#f59e0b">score=-</text>
+  <text x="584.0" y="172.0" font-family="monospace" font-size="11" fill="#94a3b8">asr_corpus | KEEP</text>
+  <text x="584.0" y="191.0" font-family="monospace" font-size="13" font-weight="700" fill="#10b981">score=259351.00</text>
   <rect x="837.0" y="128.0" width="235" height="76" rx="10" fill="#0b1224" stroke="#10b981" stroke-width="1.4"/>
   <text x="849.0" y="152.0" font-family="monospace" font-size="12" font-weight="700" fill="#f8fafc">V3-KENLM-5G</text>
   <text x="849.0" y="172.0" font-family="monospace" font-size="11" fill="#94a3b8">asr_kenlm | KEEP</text>
