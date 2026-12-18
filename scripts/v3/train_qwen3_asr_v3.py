@@ -147,16 +147,40 @@ def evaluate_qwen3(model, processor, wrapper, eval_sets: dict[str, list[dict[str
     autocast_fn = amp_mod.autocast if (amp_mod is not None and hasattr(amp_mod, "autocast")) else None
     results: dict[str, dict[str, Any]] = {}
 
+    use_wrapper = bool(wrapper is not None and hasattr(wrapper, "transcribe") and not hasattr(model, "peft_config"))
+    wrapper_lang: str | None = None
+    if use_wrapper:
+        sup = getattr(wrapper, "supported_languages", None) or getattr(getattr(wrapper, "model", None), "supported_languages", None)
+        if isinstance(sup, (list, tuple, set)) and "Bengali" in sup:
+            wrapper_lang = "Bengali"
+
     for name, items in eval_sets.items():
         refs, hyps = [], []
-        for it in items:
+        warn_count = 0
+        for item_idx, it in enumerate(items, 1):
             wav = _load_pcm16(Path(it["path"]))
             hyp_txt = ""
-            try:
-                if wrapper is not None and hasattr(wrapper, "transcribe") and not hasattr(model, "peft_config"):
-                    res = wrapper.transcribe(audio=(wav, 16000), language="Bengali")
+            used_wrapper_ok = False
+            if use_wrapper:
+                try:
+                    res = wrapper.transcribe(audio=(wav, 16000), language=wrapper_lang)
                     hyp_txt = str(getattr(res[0], "text", res[0]) if res else "")
-                else:
+                    used_wrapper_ok = True
+                except Exception as w_exc:
+                    if wrapper_lang is not None and "unsupported language" in str(w_exc).lower():
+                        wrapper_lang = None
+                        try:
+                            res = wrapper.transcribe(audio=(wav, 16000), language=None)
+                            hyp_txt = str(getattr(res[0], "text", res[0]) if res else "")
+                            used_wrapper_ok = True
+                        except Exception as w_exc2:
+                            w_exc = w_exc2
+                    if not used_wrapper_ok:
+                        print(f"[qwen3-asr] wrapper.transcribe fallback to model.generate: {w_exc}", flush=True)
+                        use_wrapper = False
+
+            if not used_wrapper_ok:
+                try:
                     pinp, plen = _format_prompt_and_target(processor, wav, target_text=None)
                     pinp_dev = {k: (v.to(device=device, dtype=dtype) if hasattr(v, "dtype") and v.is_floating_point() else v.to(device=device)) for k, v in pinp.items() if hasattr(v, "to")}
                     ac_ctx = autocast_fn("cuda", dtype=dtype, enabled=(device == "cuda")) if autocast_fn is not None else contextlib.nullcontext()
@@ -167,10 +191,14 @@ def evaluate_qwen3(model, processor, wrapper, eval_sets: dict[str, list[dict[str
                     hyp_txt = tok.batch_decode(gen_suffix, skip_special_tokens=True)[0]
                     if "<asr_text>" in hyp_txt:
                         hyp_txt = hyp_txt.split("<asr_text>", 1)[-1]
-            except Exception as e:
-                print(f"[qwen3-asr] Eval item warning: {e}", flush=True)
+                except Exception as e:
+                    if warn_count < 3:
+                        warn_count += 1
+                        print(f"[qwen3-asr] Eval item warning: {e}", flush=True)
             refs.append(it["norm"])
             hyps.append(normalize_eval_text(hyp_txt) or "<empty>")
+            if item_idx % 25 == 0 and item_idx < len(items):
+                print(f"[qwen3-asr]   eval {name}: {item_idx}/{len(items)} items...", flush=True)
 
         if not refs:
             results[name] = {"wer_pct": 100.0, "cer_pct": 100.0, "canonical_wer_pct": 100.0, "n": 0}

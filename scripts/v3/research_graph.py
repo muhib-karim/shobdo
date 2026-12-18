@@ -744,6 +744,19 @@ def propose_next_experiments(
         if eid not in done_or_queued:
             proposals.append(dict(spec))
 
+    if (
+        nodes.get("V3-MOB-V6-01", {}).get("status") == "DISCARD"
+        and "V3-MOB-V6-02" not in done_or_queued
+        and not families.get("asr_mobile::root", {}).get("pruned")
+    ):
+        mob2 = dict(by_id["V3-MOB-V6-01"])
+        mob2["exp_id"] = "V3-MOB-V6-02"
+        mob2["parent_id"] = "V3-MOB-V6-01"
+        mob2["mutation"] = "mobile_29s_eval_clean"
+        mob2["hypothesis"] = "Whisper-small (244M) full FT clean 29s-window eval push to 9000 steps post-831d159 fix"
+        mob2["args"] = list(by_id["V3-MOB-V6-01"]["args"])
+        proposals.append(mob2)
+
     # 2. Evolutionary curriculum & step-extension mutations from KEEP ASR winners
     asr_keeps = [
         n for n in nodes.values()
@@ -908,6 +921,29 @@ def propose_next_experiments(
             "max_hours": 1.8,
             "mutation": "external_sota_benchmark",
             "hypothesis": "Head-to-head 5-split benchmark vs BanglaASR, Kaggle 1st-place tugstugi, whisper-large-v3, Qwen3-ASR-1.7B",
+            "args": ["--extra-sota-baselines", "--skip-doc", "--no-upload"],
+        })
+
+    sota1 = nodes.get("V3-SOTA-BENCH-01") or {}
+    if (
+        str(sota1.get("status") or "") == "KEEP"
+        and float(sota1.get("score") or 0.0) < 6.0
+        and "V3-SOTA-BENCH-02" not in done_or_queued
+    ):
+        proposals.append({
+            "exp_id": "V3-SOTA-BENCH-02",
+            "parent_id": "V3-SOTA-BENCH-01",
+            "track": "asr_sota_bench",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v3-sota",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "",
+            "local_dir": "results/v3/sota_baselines",
+            "script": "scripts/v3/bench_v3_baselines.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 2.0,
+            "mutation": "external_sota_benchmark_6of6",
+            "hypothesis": "Full 6/6 head-to-head SOTA benchmark with fixed BanglaASR Whisper routing, tugstugi legacy generation_config, and Qwen3-ASR auto-detect",
             "args": ["--extra-sota-baselines", "--skip-doc", "--no-upload"],
         })
 

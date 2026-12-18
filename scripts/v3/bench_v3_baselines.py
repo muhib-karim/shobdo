@@ -341,6 +341,48 @@ def build_asr_eval_sets(cache_dir: Path, *, eval_n: int = 100, include_all_split
     return eval_sets
 
 
+def _is_ctc_model_type(cfg_mt: str) -> bool:
+    """Return True only when config model_type belongs to a CTC acoustic architecture."""
+    mt = str(cfg_mt or "").lower()
+    return any(tok in mt for tok in ("wav2vec2", "hubert", "wavlm", "data2vec"))
+
+
+def _prepare_whisper_generation_kwargs(model, processor, *, max_new_tokens: int = 440) -> dict[str, Any]:
+    """Build safe Whisper generate kwargs across both modern and legacy GenerationConfig objects."""
+    gcfg = getattr(model, "generation_config", None)
+    has_lang_map = bool(getattr(gcfg, "lang_to_id", None))
+    is_multi = bool(getattr(gcfg, "is_multilingual", True))
+    gen_kwargs: dict[str, Any] = {"max_new_tokens": int(max_new_tokens)}
+    if gcfg is not None and has_lang_map and is_multi:
+        try:
+            gcfg.language = "bn"
+            gcfg.task = "transcribe"
+            gcfg.forced_decoder_ids = None
+        except Exception:
+            pass
+        gen_kwargs["language"] = "bn"
+        gen_kwargs["task"] = "transcribe"
+        return gen_kwargs
+
+    if gcfg is not None:
+        try:
+            gcfg.language = None
+            gcfg.task = None
+        except Exception:
+            pass
+    if processor is not None and hasattr(processor, "get_decoder_prompt_ids"):
+        try:
+            fids = processor.get_decoder_prompt_ids(language="bn", task="transcribe")
+            if fids:
+                if gcfg is not None:
+                    gcfg.forced_decoder_ids = fids
+                else:
+                    gen_kwargs["forced_decoder_ids"] = fids
+        except Exception:
+            pass
+    return gen_kwargs
+
+
 def evaluate_asr_baseline(
     model_id: str,
     eval_sets: dict[str, list[dict[str, Any]]],
@@ -379,7 +421,7 @@ def evaluate_asr_baseline(
             cfg_mt = str(getattr(AutoConfig.from_pretrained(model_id), "model_type", "") or "").lower()
         except Exception:
             cfg_mt = ""
-        if "wav2vec2" in cfg_mt or "hubert" in cfg_mt or model_id.endswith("BanglaASR"):
+        if _is_ctc_model_type(cfg_mt):
             processor = AutoProcessor.from_pretrained(model_id)
             model = AutoModelForCTC.from_pretrained(model_id, torch_dtype=dtype).to(device).eval()
             split_results = {}
@@ -435,23 +477,13 @@ def evaluate_asr_baseline(
         else:
             model = WhisperForConditionalGeneration.from_pretrained(model_id, torch_dtype=dtype)
 
-        if hasattr(model, "generation_config"):
-            try:
-                model.generation_config.language = "bn"
-                model.generation_config.task = "transcribe"
-                model.generation_config.forced_decoder_ids = None
-            except Exception:
-                pass
         model.to(device)
         model.eval()
         if hasattr(model.config, "use_cache"):
             model.config.use_cache = True
 
         # Determine whether model.generate accepts language="bn", task="transcribe"
-        gen_kwargs: dict[str, Any] = {"max_new_tokens": 440}
-        if getattr(getattr(model, "generation_config", None), "is_multilingual", True):
-            gen_kwargs["language"] = "bn"
-            gen_kwargs["task"] = "transcribe"
+        gen_kwargs = _prepare_whisper_generation_kwargs(model, processor, max_new_tokens=440)
 
         split_results: dict[str, dict[str, Any]] = {}
         for name, items in eval_sets.items():
@@ -471,7 +503,13 @@ def evaluate_asr_baseline(
                 with torch.inference_mode():
                     try:
                         gen = model.generate(input_features=feats, **gen_kwargs)
-                    except ValueError:
+                    except (ValueError, AttributeError):
+                        if hasattr(model, "generation_config") and model.generation_config is not None:
+                            try:
+                                model.generation_config.language = None
+                                model.generation_config.task = None
+                            except Exception:
+                                pass
                         gen_kwargs.pop("language", None)
                         gen_kwargs.pop("task", None)
                         gen = model.generate(input_features=feats, **gen_kwargs)

@@ -3707,6 +3707,164 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
         self.assertNotIn("max_sec=11.0", soup_src)
         self.assertIn("_stitch_chunk_texts", soup_src)
 
+    def test_qwen3_language_fallback_sota_whisper_routing_and_v6_reruns(self) -> None:
+        qwen_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_qwen3_asr_v3.py", "shobdo_test_qwen3_eval_fallback")
+        bench_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "bench_v3_baselines.py", "shobdo_test_bench_routing")
+        rg_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_reruns")
+        real_asr_mod = importlib.import_module("scripts.v3.train_asr_v3")
+
+        class _FakeTensor:
+            shape = (1, 1)
+
+            def to(self, **_kw):
+                return self
+
+        class _FakeGen:
+            shape = (1, 3)
+
+            def __getitem__(self, _idx):
+                return [[10, 11]]
+
+        class _FakeQwenModel:
+            def eval(self):
+                return self
+
+            def train(self):
+                return self
+
+            def generate(self, **_kwargs):
+                return _FakeGen()
+
+        class _FakeQwenProc:
+            def apply_chat_template(self, _msgs, add_generation_prompt=True, tokenize=False):
+                return "<|audio_pad|>"
+
+            def __call__(self, **_kwargs):
+                return {"input_ids": _FakeTensor()}
+
+            @staticmethod
+            def batch_decode(_gen, skip_special_tokens=True):
+                return ["language Bengali<asr_text>বাংলা পরীক্ষা"]
+
+        seen_langs: list[Any] = []
+
+        class _WrapperAutoLang:
+            supported_languages = ["English", "Chinese"]
+
+            def transcribe(self, *, audio, language=None):
+                seen_langs.append(language)
+                return [types.SimpleNamespace(text="বাংলা পরীক্ষা")]
+
+        class _WrapperBroken:
+            supported_languages = ["English", "Chinese"]
+
+            def transcribe(self, *, audio, language=None):
+                raise RuntimeError("wrapper decoder error")
+
+        torch_mod = types.ModuleType("torch")
+        torch_mod.inference_mode = contextlib.nullcontext
+        jiwer_mod = types.ModuleType("jiwer")
+        jiwer_mod.wer = lambda refs, hyps: 0.0 if refs == hyps else 1.0
+        jiwer_mod.cer = lambda refs, hyps: 0.0 if refs == hyps else 1.0
+
+        eval_sets = {"fleurs_bn_test": [{"path": "dummy.flac", "norm": "বাংলা পরীক্ষা"}]}
+        with (
+            mock.patch.dict(sys.modules, {"torch": torch_mod, "jiwer": jiwer_mod}),
+            mock.patch.object(real_asr_mod, "_load_pcm16", return_value=[0.0] * 160),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            ev_wrap = qwen_mod.evaluate_qwen3(
+                _FakeQwenModel(),
+                _FakeQwenProc(),
+                _WrapperAutoLang(),
+                eval_sets,
+                device="cpu",
+                dtype="fp32",
+            )
+            ev_fallback = qwen_mod.evaluate_qwen3(
+                _FakeQwenModel(),
+                _FakeQwenProc(),
+                _WrapperBroken(),
+                eval_sets,
+                device="cpu",
+                dtype="fp32",
+            )
+
+        self.assertEqual(seen_langs, [None])
+        self.assertEqual(ev_wrap["fleurs_bn_test"]["wer_pct"], 0.0)
+        self.assertEqual(ev_fallback["fleurs_bn_test"]["wer_pct"], 0.0)
+
+        bench_src = (REPO_ROOT / "scripts" / "v3" / "bench_v3_baselines.py").read_text(encoding="utf-8")
+        self.assertFalse(bench_mod._is_ctc_model_type("whisper"))
+        self.assertTrue(bench_mod._is_ctc_model_type("wav2vec2"))
+        self.assertNotIn('model_id.endswith("BanglaASR")', bench_src)
+
+        modern_gcfg = types.SimpleNamespace(
+            is_multilingual=True,
+            lang_to_id={"bn": 50302},
+            language=None,
+            task=None,
+            forced_decoder_ids=[(1, 50259)],
+        )
+        legacy_gcfg = types.SimpleNamespace(
+            is_multilingual=True,
+            language="bn",
+            task="transcribe",
+            forced_decoder_ids=None,
+        )
+        fake_whisper_proc = types.SimpleNamespace(
+            get_decoder_prompt_ids=lambda language="bn", task="transcribe": [(1, 50302), (2, 50359)],
+        )
+
+        kw_modern = bench_mod._prepare_whisper_generation_kwargs(
+            types.SimpleNamespace(generation_config=modern_gcfg),
+            fake_whisper_proc,
+            max_new_tokens=440,
+        )
+        self.assertEqual(modern_gcfg.language, "bn")
+        self.assertEqual(modern_gcfg.task, "transcribe")
+        self.assertIsNone(modern_gcfg.forced_decoder_ids)
+        self.assertEqual(kw_modern, {"max_new_tokens": 440, "language": "bn", "task": "transcribe"})
+
+        kw_legacy = bench_mod._prepare_whisper_generation_kwargs(
+            types.SimpleNamespace(generation_config=legacy_gcfg),
+            fake_whisper_proc,
+            max_new_tokens=440,
+        )
+        self.assertIsNone(legacy_gcfg.language)
+        self.assertIsNone(legacy_gcfg.task)
+        self.assertEqual(legacy_gcfg.forced_decoder_ids, [(1, 50302), (2, 50359)])
+        self.assertEqual(kw_legacy, {"max_new_tokens": 440})
+
+        # Un-pruned mobile DISCARD + partial SOTA (<6/6) cleanly queue V3-MOB-V6-02 and V3-SOTA-BENCH-02
+        g_open = {
+            "nodes": {
+                "V3-MOB-V6-01": {"exp_id": "V3-MOB-V6-01", "track": "asr_mobile", "status": "DISCARD"},
+                "V3-SOTA-BENCH-01": {"exp_id": "V3-SOTA-BENCH-01", "track": "asr_sota_bench", "status": "KEEP", "score": 4.0},
+            },
+            "families": {"asr_mobile::root": {"consecutive_discards": 0, "keeps": 3, "best_score": 24.61, "pruned": False}},
+            "edges": [],
+            "pareto_frontier": [],
+        }
+        props_open = rg_mod.propose_next_experiments(g_open, active_ids=set(), pending_ids=set(), corpus_ready=True, kenlm_ready=True)
+        ids_open = {p["exp_id"] for p in props_open}
+        self.assertIn("V3-MOB-V6-02", ids_open)
+        self.assertIn("V3-SOTA-BENCH-02", ids_open)
+
+        g_pruned_done = {
+            "nodes": {
+                "V3-MOB-V6-01": {"exp_id": "V3-MOB-V6-01", "track": "asr_mobile", "status": "DISCARD"},
+                "V3-SOTA-BENCH-01": {"exp_id": "V3-SOTA-BENCH-01", "track": "asr_sota_bench", "status": "KEEP", "score": 6.0},
+            },
+            "families": {"asr_mobile::root": {"consecutive_discards": 2, "keeps": 0, "best_score": None, "pruned": True}},
+            "edges": [],
+            "pareto_frontier": [],
+        }
+        props_closed = rg_mod.propose_next_experiments(g_pruned_done, active_ids=set(), pending_ids=set(), corpus_ready=True, kenlm_ready=True)
+        ids_closed = {p["exp_id"] for p in props_closed}
+        self.assertNotIn("V3-MOB-V6-02", ids_closed)
+        self.assertNotIn("V3-SOTA-BENCH-02", ids_closed)
+
 
 if __name__ == "__main__":
     unittest.main()
