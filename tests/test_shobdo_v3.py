@@ -3254,6 +3254,52 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
         props = rg_mod.propose_next_experiments(g_mock, active_ids=set(), pending_ids=set(), corpus_ready=True, kenlm_ready=True)
         self.assertIn("V3-SOTA-BENCH-01", {p["exp_id"] for p in props})
 
+    def test_export_adoption_and_graph_isolation(self) -> None:
+        rg = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_exp_iso")
+        ar = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_exp_iso")
+
+        # Adopted export specs reconstructed without explicit is_export must still score as KEEP exports
+        adopted_mob = {
+            "exp_id": "V3-EXP-MOB",
+            "track": "asr_mobile",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
+            "hf_subdir": "",
+            "script": "scripts/v3/export_asr_mobile.py",
+        }
+        adopted_flag = {
+            "exp_id": "V3-EXP-FLAG",
+            "track": "asr_flagship",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "",
+            "script": "scripts/v3/export_asr_mobile.py",
+        }
+        self.assertTrue(ar._is_export_spec(adopted_mob))
+        self.assertTrue(ar._is_export_spec(adopted_flag))
+
+        exp_payload = {"artifacts": [{"rel_path": f"a{i}"} for i in range(5)], "verified_bangla": True}
+        out = ar.evaluate_experiment_outcome(adopted_mob, exp_payload, None, 24.61, rc=0)
+        self.assertEqual(out["status"], "KEEP")
+        self.assertEqual(out["primary_metric"], "export_artifacts")
+        self.assertEqual(out["primary_val"], "5")
+
+        # Export outcomes must neither enter pareto_frontier nor prune training branches
+        g = {
+            "nodes": {},
+            "edges": [],
+            "pareto_frontier": [],
+            "families": {"asr_mobile::root": {"consecutive_discards": 1, "keeps": 0, "best_score": None, "pruned": False}},
+        }
+        rg.register_node(g, adopted_mob, status="running")
+        self.assertTrue(g["nodes"]["V3-EXP-MOB"].get("is_export"))
+        rg.record_outcome(g, "V3-EXP-MOB", out, exp_payload, gpu="CPU", elapsed_s=20.0)
+        rg.record_outcome(g, "V3-EXP-FLAG", {"status": "DISCARD", "score": 99.0}, {}, gpu="CPU", elapsed_s=10.0)
+        pruned = rg.prune_stalled_branches(g, max_consecutive_discards=2)
+        self.assertEqual(pruned, [])
+        self.assertFalse(g["families"]["asr_mobile::root"]["pruned"])
+        self.assertEqual(g["families"]["asr_mobile::root"]["consecutive_discards"], 1)
+        self.assertIsNone(g["nodes"]["V3-EXP-MOB"]["composite_wer"])
+        self.assertNotIn("V3-EXP-MOB", g["pareto_frontier"])
+
 
 if __name__ == "__main__":
     unittest.main()

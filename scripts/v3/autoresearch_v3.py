@@ -554,6 +554,14 @@ def _crash_outcome(
     }
 
 
+def _is_export_spec(spec: dict[str, Any]) -> bool:
+    return bool(
+        spec.get("is_export")
+        or str(spec.get("exp_id") or "").startswith("V3-EXP-")
+        or str(spec.get("script") or "").endswith("export_asr_mobile.py")
+    )
+
+
 def evaluate_experiment_outcome(
     exp: dict[str, Any],
     exp_data: dict[str, Any] | None,
@@ -567,7 +575,7 @@ def evaluate_experiment_outcome(
     subdir = str(exp.get("hf_subdir") or "").strip("/")
     is_challenger = bool(subdir)
 
-    if exp.get("is_export"):
+    if _is_export_spec(exp):
         if rc == 0 and isinstance(exp_data, dict):
             art_n = len(exp_data.get("artifacts") or exp_data.get("exports") or [])
             return {
@@ -1761,7 +1769,15 @@ def main(argv: list[str] | None = None) -> int:
             live = _find_active_shobdo_sessions()
             adopt_map = _adopt_mapping()
             adopt_by_session = {sess_k: meta_v for (_acct_k, sess_k), meta_v in adopt_map.items()}
-            queue_by_id = {q_spec["exp_id"]: q_spec for q_spec in [*_seed_v6_catalog(), *queue]}
+            queue_by_id = {
+                q_spec["exp_id"]: q_spec
+                for q_spec in [
+                    *_seed_v6_catalog(),
+                    *queue,
+                    _make_export_job("mobile"),
+                    _make_export_job("flagship"),
+                ]
+            }
             print(f"[autoresearch-v3] Found {len(live)} live shobdo-* sessions: {sorted(live.keys())}", flush=True)
             for (acct, sess), gpu in sorted(live.items()):
                 prev_eid = prev_active_by_sess.get(sess)
@@ -1769,15 +1785,28 @@ def main(argv: list[str] | None = None) -> int:
                 if not meta and prev_eid and prev_eid in graph.get("nodes", {}):
                     g_node = graph["nodes"][prev_eid]
                     if g_node.get("hf_repo") and g_node.get("script"):
+                        is_exp_node = _is_export_spec(g_node)
+                        local_dir_fallback = f"results/v3/{str(g_node['exp_id']).lower()}"
+                        if is_exp_node:
+                            local_dir_fallback = (
+                                "results/v3/asr_export_mobile"
+                                if "mobile" in str(g_node.get("hf_repo") or "")
+                                else "results/v3/asr_export_flagship"
+                            )
                         meta = {
                             "exp_id": str(g_node["exp_id"]),
                             "track": str(g_node.get("track") or "asr_flagship"),
                             "hf_repo": str(g_node["hf_repo"]),
                             "hf_subdir": str(g_node.get("hf_subdir") or ""),
-                            "local_dir": f"results/v3/{str(g_node['exp_id']).lower()}",
+                            "local_dir": local_dir_fallback,
                             "script": str(g_node["script"]),
                             "hypothesis": str(g_node.get("hypothesis") or f"Adopted live {g_node['exp_id']}"),
                             "args": list(g_node.get("args") or []),
+                            **(
+                                {"is_export": True, "tiers": "CPU-HM,CPU", "keep_warm": False}
+                                if is_exp_node
+                                else {}
+                            ),
                         }
                 if not meta:
                     meta = adopt_map.get((acct, sess)) or adopt_by_session.get(sess)
@@ -1963,7 +1992,7 @@ def main(argv: list[str] | None = None) -> int:
                 local_metrics_p = REPO_ROOT / spec["local_dir"] / "eval_metrics.json"
                 subdir = str(spec.get("hf_subdir") or "").strip("/")
                 track = str(spec["track"])
-                if spec.get("is_export"):
+                if _is_export_spec(spec):
                     exp_data = _fetch_hf_json(spec["hf_repo"], "offline_exports.json", REPO_ROOT / spec["local_dir"] / "offline_exports.json")
                     root_data = None
                 elif track == "asr_corpus":
@@ -1999,7 +2028,7 @@ def main(argv: list[str] | None = None) -> int:
                 elif track in ("asr_corpus", "asr_kenlm") and outcome["status"] == "CRASH":
                     infra_crash_retries[eid] = infra_crash_retries.get(eid, 0) + 1
 
-                if outcome["status"] == "KEEP" and outcome["score"] is not None and track not in _INFRA_TRACKS and not spec.get("is_export"):
+                if outcome["status"] == "KEEP" and outcome["score"] is not None and track not in _INFRA_TRACKS and not _is_export_spec(spec):
                     if track == "doc_v3":
                         if track_bests.get(track) is None or outcome["score"] > track_bests[track]:
                             track_bests[track] = outcome["score"]
@@ -2044,7 +2073,7 @@ def main(argv: list[str] | None = None) -> int:
 
                 # Auto-export checks
                 fl_wer = outcome.get("fleurs_wer")
-                if spec.get("is_export") and outcome["status"] == "KEEP":
+                if _is_export_spec(spec) and outcome["status"] == "KEEP":
                     kind_k = "mobile" if "mobile" in spec["hf_repo"] else "flagship"
                     export_state[kind_k]["done"] = True
                 elif track == "asr_mobile" and fl_wer is not None and outcome["status"] == "KEEP":
@@ -2063,7 +2092,7 @@ def main(argv: list[str] | None = None) -> int:
                 if outcome["status"] == "KEEP":
                     _refresh_report_best_effort()
                     _sync_cards_best_effort()
-                    if track.startswith("asr") or spec.get("is_export"):
+                    if track.startswith("asr") or _is_export_spec(spec):
                         _sync_space_best_effort()
                     _sync_git_best_effort(eid)
 

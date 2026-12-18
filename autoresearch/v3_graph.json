@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-18T03:42:36Z",
+  "updated_at_utc": "2026-12-18T03:48:48Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -597,9 +597,17 @@
         "q4_k,q5_0,q8_0",
         "--upload-merged"
       ],
-      "status": "running",
+      "status": "KEEP",
       "created_at_utc": "2026-12-17T23:34:08Z",
-      "updated_at_utc": "2026-12-18T03:31:22Z"
+      "updated_at_utc": "2026-12-18T03:45:33Z",
+      "primary_metric": "export_artifacts",
+      "score": 5.0,
+      "composite_wer": null,
+      "split_wers": {},
+      "step_or_epoch": "export",
+      "gpu": "CPU",
+      "elapsed_s": 150.6,
+      "is_export": true
     },
     "V3-CORPUS-PACK": {
       "exp_id": "V3-CORPUS-PACK",
@@ -631,7 +639,7 @@
       ],
       "status": "running",
       "created_at_utc": "2026-12-17T23:34:18Z",
-      "updated_at_utc": "2026-12-18T03:28:29Z",
+      "updated_at_utc": "2026-12-18T03:43:05Z",
       "primary_metric": "total_utts",
       "score": null,
       "composite_wer": null,
@@ -726,7 +734,7 @@
       ],
       "status": "running",
       "created_at_utc": "2026-12-17T23:34:38Z",
-      "updated_at_utc": "2026-12-18T03:28:24Z"
+      "updated_at_utc": "2026-12-18T03:42:55Z"
     },
     "V3-QWEN3-ASR-06B-01": {
       "exp_id": "V3-QWEN3-ASR-06B-01",
@@ -785,7 +793,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:38:22Z",
-      "updated_at_utc": "2026-12-18T03:38:07Z"
+      "updated_at_utc": "2026-12-18T03:43:14Z"
     },
     "V3-ASR-FULL-02": {
       "exp_id": "V3-ASR-FULL-02",
@@ -851,7 +859,7 @@
       ],
       "status": "running",
       "created_at_utc": "2026-12-17T23:38:32Z",
-      "updated_at_utc": "2026-12-18T03:29:07Z",
+      "updated_at_utc": "2026-12-18T03:42:45Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -926,7 +934,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:38:42Z",
-      "updated_at_utc": "2026-12-18T03:40:15Z",
+      "updated_at_utc": "2026-12-18T03:43:24Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -999,7 +1007,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:44:43Z",
-      "updated_at_utc": "2026-12-18T03:41:34Z"
+      "updated_at_utc": "2026-12-18T03:45:45Z"
     },
     "V3-EXP-MOB": {
       "exp_id": "V3-EXP-MOB",
@@ -1020,9 +1028,17 @@
         "--quant-types",
         "q4_k,q5_0,q8_0"
       ],
-      "status": "running",
+      "status": "KEEP",
       "created_at_utc": "2026-12-18T02:38:54Z",
-      "updated_at_utc": "2026-12-18T03:31:51Z"
+      "updated_at_utc": "2026-12-18T03:43:12Z",
+      "primary_metric": "export_artifacts",
+      "score": 5.0,
+      "composite_wer": null,
+      "split_wers": {},
+      "step_or_epoch": "export",
+      "gpu": "CPU",
+      "elapsed_s": 21.3,
+      "is_export": true
     },
     "V3-MOB-V6-01": {
       "exp_id": "V3-MOB-V6-01",
@@ -1089,7 +1105,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T03:31:12Z",
-      "updated_at_utc": "2026-12-18T03:31:12Z"
+      "updated_at_utc": "2026-12-18T03:45:35Z"
     },
     "V3-QWEN3-ASR-17B-01": {
       "exp_id": "V3-QWEN3-ASR-17B-01",
@@ -1146,7 +1162,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T03:33:32Z",
-      "updated_at_utc": "2026-12-18T03:33:32Z"
+      "updated_at_utc": "2026-12-18T03:47:55Z"
     },
     "V3-DOC-HTRD-V6": {
       "exp_id": "V3-DOC-HTRD-V6",
@@ -1236,6 +1252,70 @@
       "status": "pending",
       "created_at_utc": "2026-12-18T03:37:57Z",
       "updated_at_utc": "2026-12-18T03:37:57Z"
+    },
+    "V3-ASR-ROOT-V6": {
+      "exp_id": "V3-ASR-ROOT-V6",
+      "track": "asr_flagship",
+      "parent_id": null,
+      "hf_repo": "muhib-karim/shobdo-v3-asr",
+      "hf_subdir": "",
+      "model_size_mb": 1550.0,
+      "hypothesis": "Continue Whisper-large-v3-turbo flagship LoRA root to 7500 steps on 750h corpus + EMA + chunked eval",
+      "script": "scripts/v3/train_asr_v3.py",
+      "args": [
+        "--hf-repo",
+        "muhib-karim/shobdo-v3-asr",
+        "--base-model",
+        "openai/whisper-large-v3-turbo",
+        "--max-steps",
+        "7500",
+        "--max-minutes",
+        "195",
+        "--eval-every",
+        "200",
+        "--lr",
+        "4.5e-5",
+        "--speed-perturb-prob",
+        "0.25",
+        "--pack-audio-prob",
+        "0.25",
+        "--ema-decay",
+        "0.999",
+        "--chunk-eval-sec",
+        "11.0",
+        "--label-smoothing",
+        "0.03",
+        "--eval-beams",
+        "2",
+        "--noise-prob",
+        "0.20",
+        "--skip-initial-eval",
+        "--corpus-repo",
+        "muhib-karim/shobdo-v3-asr-corpus",
+        "--max-subak-shards",
+        "47",
+        "--max-indictts",
+        "10000",
+        "--max-ben10",
+        "10000",
+        "--max-cv",
+        "35000",
+        "--cv-repo",
+        "fsicoli/common_voice_22_0",
+        "--max-telecom",
+        "15000",
+        "--max-banglish",
+        "5500",
+        "--max-shrutilipi",
+        "120000",
+        "--eval-n",
+        "100",
+        "--include-fleurs-train",
+        "--source-balanced"
+      ],
+      "status": "pending",
+      "created_at_utc": "2026-12-18T03:48:05Z",
+      "updated_at_utc": "2026-12-18T03:48:05Z"
     }
   },
   "edges": [

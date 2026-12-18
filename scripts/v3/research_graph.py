@@ -60,6 +60,16 @@ def _branch_key(node: dict[str, Any]) -> str:
     return f"{node.get('track', '')}::{str(node.get('hf_subdir') or 'root').strip('/') or 'root'}"
 
 
+def _is_export_node(node: dict[str, Any], outcome: dict[str, Any] | None = None) -> bool:
+    return bool(
+        node.get("is_export")
+        or str(node.get("exp_id") or "").startswith("V3-EXP-")
+        or str(node.get("script") or "").endswith("export_asr_mobile.py")
+        or str(node.get("primary_metric") or "") == "export_artifacts"
+        or (isinstance(outcome, dict) and str(outcome.get("primary_metric") or "") == "export_artifacts")
+    )
+
+
 def _extract_split_wers(metrics_data: dict[str, Any] | None) -> dict[str, float]:
     if not isinstance(metrics_data, dict):
         return {}
@@ -182,6 +192,7 @@ def register_node(
     eid = str(spec["exp_id"])
     tr = str(spec.get("track") or "asr_flagship")
     existing = graph["nodes"].get(eid)
+    is_exp = _is_export_node(spec)
     node = {
         **(existing or {}),
         "exp_id": eid,
@@ -193,6 +204,7 @@ def register_node(
         "hypothesis": str(spec.get("hypothesis") or ""),
         "script": str(spec.get("script") or ""),
         "args": list(spec.get("args") or []),
+        **({"is_export": True} if is_exp else {}),
         "status": status,
         "created_at_utc": (existing or {}).get("created_at_utc") or _now_utc(),
         "updated_at_utc": _now_utc(),
@@ -218,31 +230,42 @@ def record_outcome(
     tr = str(node.get("track") or "unknown")
     st = str(outcome.get("status") or "DISCARD")
     sc = outcome.get("score")
-    split_wers = _extract_split_wers(metrics_data)
+    is_exp = _is_export_node(node, outcome)
+    split_wers = {} if is_exp else _extract_split_wers(metrics_data)
     node.update({
         "status": st,
         "primary_metric": str(outcome.get("primary_metric") or ""),
         "score": float(sc) if isinstance(sc, (int, float)) and math.isfinite(float(sc)) else None,
-        "composite_wer": float(sc) if (tr in _ASR_GRAPH_TRACKS and isinstance(sc, (int, float)) and math.isfinite(float(sc))) else node.get("composite_wer"),
-        "split_wers": split_wers or node.get("split_wers") or {},
+        "composite_wer": (
+            None
+            if is_exp
+            else (
+                float(sc)
+                if (tr in _ASR_GRAPH_TRACKS and isinstance(sc, (int, float)) and math.isfinite(float(sc)))
+                else node.get("composite_wer")
+            )
+        ),
+        "split_wers": split_wers if is_exp else (split_wers or node.get("split_wers") or {}),
         "step_or_epoch": str(outcome.get("step_or_epoch") or ""),
         "gpu": gpu,
         "elapsed_s": round(float(elapsed_s), 1),
         "updated_at_utc": _now_utc(),
+        **({"is_export": True} if is_exp else {}),
     })
 
-    bkey = _branch_key(node)
-    fam = graph["families"].setdefault(bkey, {"consecutive_discards": 0, "keeps": 0, "best_score": None, "pruned": False})
-    if st == "KEEP":
-        fam["consecutive_discards"] = 0
-        fam["keeps"] = int(fam.get("keeps", 0)) + 1
-        fam["pruned"] = False
-        if node["score"] is not None:
-            prev_b = fam.get("best_score")
-            if prev_b is None or (tr == "doc_v3" and node["score"] > prev_b) or (tr != "doc_v3" and node["score"] < prev_b):
-                fam["best_score"] = node["score"]
-    elif st == "DISCARD":
-        fam["consecutive_discards"] = int(fam.get("consecutive_discards", 0)) + 1
+    if not is_exp:
+        bkey = _branch_key(node)
+        fam = graph["families"].setdefault(bkey, {"consecutive_discards": 0, "keeps": 0, "best_score": None, "pruned": False})
+        if st == "KEEP":
+            fam["consecutive_discards"] = 0
+            fam["keeps"] = int(fam.get("keeps", 0)) + 1
+            fam["pruned"] = False
+            if node["score"] is not None:
+                prev_b = fam.get("best_score")
+                if prev_b is None or (tr == "doc_v3" and node["score"] > prev_b) or (tr != "doc_v3" and node["score"] < prev_b):
+                    fam["best_score"] = node["score"]
+        elif st == "DISCARD":
+            fam["consecutive_discards"] = int(fam.get("consecutive_discards", 0)) + 1
 
     compute_pareto_frontier(graph)
     return node
@@ -252,6 +275,8 @@ def compute_pareto_frontier(graph: dict[str, Any]) -> list[str]:
     """Compute non-dominated ASR Pareto frontier (minimizing model_size_mb and composite_wer)."""
     cands: list[tuple[str, float, float]] = []
     for eid, n in graph.get("nodes", {}).items():
+        if _is_export_node(n):
+            continue
         if str(n.get("track") or "") not in _ASR_GRAPH_TRACKS:
             continue
         if str(n.get("status") or "") not in ("KEEP", "BASELINE"):
