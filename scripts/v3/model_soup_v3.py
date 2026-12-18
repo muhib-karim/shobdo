@@ -4,12 +4,14 @@
 from __future__ import annotations
 
 import argparse
+import csv
 from datetime import datetime, timezone
 import importlib.util
 import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -310,6 +312,21 @@ def _run_soup(args, hf_tok: str | None) -> int:
     return 0
 
 
+def _select_pseudo_other_tars(repo_files: list[str], *, skip_prefix: int = 30) -> list[str]:
+    """Select CommonVoice bn/other tar shards without slicing to empty on smaller repos."""
+    def _shard_key(path: str) -> tuple[int, str]:
+        m = re.search(r"(\d+)\.tar$", path)
+        return (int(m.group(1)) if m else 10**9, path)
+
+    tars = sorted(
+        [f for f in repo_files if f.startswith("audio/bn/other/") and f.endswith(".tar")],
+        key=_shard_key,
+    )
+    if len(tars) > int(skip_prefix):
+        return tars[int(skip_prefix) :]
+    return list(reversed(tars))
+
+
 def _run_pseudo(args, hf_tok: str | None) -> int:
     import pyarrow as pa
     import pyarrow.parquet as pq
@@ -399,7 +416,26 @@ def _run_pseudo(args, hf_tok: str | None) -> int:
 
     api = HfApi(token=hf_tok)
     cv22_files = sorted(_hf_call_retry(api.list_repo_files, "fsicoli/common_voice_22_0", repo_type="dataset", label="list cv22"))
-    other_tars = [f for f in cv22_files if f.startswith("audio/bn/other/") and f.endswith(".tar")][30:]
+    other_tars = _select_pseudo_other_tars(cv22_files)
+    excluded_clips: set[str] = set()
+    for tsv_rel in ("transcript/bn/validated.tsv", "transcript/bn/test.tsv"):
+        if tsv_rel not in cv22_files:
+            continue
+        try:
+            tsv_p = _hf_download_retry("fsicoli/common_voice_22_0", tsv_rel, repo_type="dataset", local_dir=str(work_dir / "_raw"))
+            try:
+                for row in csv.DictReader(io.StringIO(tsv_p.read_text(encoding="utf-8", errors="replace")), delimiter="\t"):
+                    bn = str(row.get("path") or "").split("/")[-1].strip()
+                    if bn:
+                        excluded_clips.add(bn)
+            finally:
+                tsv_p.unlink(missing_ok=True)
+        except Exception as exc:
+            print(f"[pseudo-v3] Exclusion TSV skipped ({tsv_rel}: {exc})", flush=True)
+    print(
+        f"[pseudo-v3] Scanning {len(other_tars)} CommonVoice other shards (excluding {len(excluded_clips)} validated/test clips)",
+        flush=True,
+    )
 
     candidates: list[dict[str, Any]] = []
     batch_wavs: list[Any] = []
@@ -431,6 +467,8 @@ def _run_pseudo(args, hf_tok: str | None) -> int:
                         break
                     if not mem.isfile():
                         continue
+                    if mem.name.split("/")[-1] in excluded_clips:
+                        continue
                     fobj = tf.extractfile(mem)
                     if fobj is None:
                         continue
@@ -442,6 +480,8 @@ def _run_pseudo(args, hf_tok: str | None) -> int:
                     batch_wavs.append(wav)
                     batch_meta.append((dur, buf.getvalue()))
                     seen_clips += 1
+                    if seen_clips % 200 == 0:
+                        print(f"[pseudo-v3] Scanned {seen_clips}/{args.max_clips} clips...", flush=True)
                     if len(batch_wavs) >= 8:
                         _flush_batch()
         finally:
@@ -479,7 +519,7 @@ def _run_pseudo(args, hf_tok: str | None) -> int:
     }
     (args.out_dir / "eval_metrics.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
     print(f"[pseudo-v3] Kept {len(clean_rows)}/{seen_clips} consensus clips ({ag_rate}%)", flush=True)
-    return 0
+    return 0 if seen_clips > 0 else 1
 
 
 def _run_ensemble_eval(args, hf_tok: str | None) -> int:

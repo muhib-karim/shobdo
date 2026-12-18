@@ -4037,6 +4037,64 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
         self.assertIn("_should_eval_ema(", asr_src)
         self.assertNotIn("step >= 400 or is_final_eval", asr_src)
 
+    def test_doc_qlora_non_reentrant_grad_ckpt_and_pseudo_cv22_shard_selection(self) -> None:
+        doc_path = REPO_ROOT / "scripts" / "v3" / "train_doc_v3.py"
+        soup_path = REPO_ROOT / "scripts" / "v3" / "model_soup_v3.py"
+        doc_mod = load_script_module(doc_path, "shobdo_test_doc_grad_ckpt")
+        soup_mod = load_script_module(soup_path, "shobdo_test_pseudo_cv22_shards")
+
+        hooks: list[Any] = []
+        gc_calls: list[dict[str, Any]] = []
+
+        class _FakeEmb:
+            def register_forward_hook(self, fn: Any) -> None:
+                hooks.append(fn)
+
+        class _FakeLangModel:
+            def get_input_embeddings(self) -> _FakeEmb:
+                return _FakeEmb()
+
+            def gradient_checkpointing_enable(self, **kwargs: Any) -> None:
+                gc_calls.append(kwargs)
+
+        class _FakeInner:
+            language_model = _FakeLangModel()
+
+            def enable_input_require_grads(self) -> None:
+                raise NotImplementedError("outer wrapper lacks hook")
+
+        class _FakePeft:
+            model = _FakeInner()
+
+            def enable_input_require_grads(self) -> None:
+                raise NotImplementedError("peft wrapper lacks hook")
+
+        info = doc_mod._enable_doc_grad_checkpointing(_FakePeft())
+        self.assertEqual(info, {"input_grads": True, "grad_ckpt": True})
+        self.assertEqual(len(hooks), 1)
+        self.assertEqual(gc_calls, [{"gradient_checkpointing_kwargs": {"use_reentrant": False}}])
+
+        doc_src = doc_path.read_text(encoding="utf-8")
+        self.assertIn('gradient_checkpointing_kwargs={"use_reentrant": False}', doc_src)
+        self.assertIn("_enable_doc_grad_checkpointing(", doc_src)
+
+        cv22_25 = [f"audio/bn/other/bn_other_{i}.tar" for i in range(25)] + [
+            "audio/bn/train/bn_train_0.tar",
+            "audio/bn/test/bn_test_0.tar",
+        ]
+        sel_25 = soup_mod._select_pseudo_other_tars(cv22_25)
+        self.assertEqual(len(sel_25), 25)
+        self.assertEqual(sel_25[0], "audio/bn/other/bn_other_24.tar")
+        self.assertEqual(sel_25[-1], "audio/bn/other/bn_other_0.tar")
+
+        cv22_35 = [f"audio/bn/other/bn_other_{i}.tar" for i in range(35)]
+        sel_35 = soup_mod._select_pseudo_other_tars(cv22_35)
+        self.assertEqual(sel_35, [f"audio/bn/other/bn_other_{i}.tar" for i in range(30, 35)])
+
+        soup_src = soup_path.read_text(encoding="utf-8")
+        self.assertIn("_select_pseudo_other_tars(", soup_src)
+        self.assertNotIn('.endswith(".tar")][30:]', soup_src)
+
 
 if __name__ == "__main__":
     unittest.main()

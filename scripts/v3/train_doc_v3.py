@@ -578,6 +578,76 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
+def _enable_doc_grad_checkpointing(model: Any) -> dict[str, bool]:
+    """Enable input-require-grads and non-reentrant gradient checkpointing across PEFT/VL wrappers."""
+    candidates: list[Any] = []
+    seen_ids: set[int] = set()
+    bfs = [model]
+    while bfs:
+        cur = bfs.pop(0)
+        if cur is None or id(cur) in seen_ids:
+            continue
+        seen_ids.add(id(cur))
+        candidates.append(cur)
+        for attr in ("base_model", "model", "language_model", "visual"):
+            nxt = getattr(cur, attr, None)
+            if nxt is not None and id(nxt) not in seen_ids:
+                bfs.append(nxt)
+
+    def _require_grad_hook(_mod: Any, _inp: Any, out: Any) -> None:
+        if hasattr(out, "requires_grad_") and not getattr(out, "requires_grad", False):
+            out.requires_grad_(True)
+
+    input_grads = False
+    for cand in candidates:
+        fn = getattr(cand, "enable_input_require_grads", None)
+        if not callable(fn):
+            continue
+        try:
+            fn()
+            input_grads = True
+            break
+        except (NotImplementedError, AttributeError, ValueError, TypeError):
+            continue
+
+    if not input_grads:
+        for cand in candidates:
+            emb_fn = getattr(cand, "get_input_embeddings", None)
+            if not callable(emb_fn):
+                continue
+            try:
+                emb = emb_fn()
+            except (NotImplementedError, AttributeError, ValueError, TypeError):
+                continue
+            reg = getattr(emb, "register_forward_hook", None)
+            if emb is not None and callable(reg):
+                reg(_require_grad_hook)
+                input_grads = True
+                break
+
+    if not input_grads and hasattr(model, "named_modules"):
+        for mod_name, mod in model.named_modules():
+            if mod_name.endswith("embed_tokens"):
+                reg = getattr(mod, "register_forward_hook", None)
+                if callable(reg):
+                    reg(_require_grad_hook)
+                    input_grads = True
+
+    grad_ckpt = False
+    for cand in candidates:
+        gc_fn = getattr(cand, "gradient_checkpointing_enable", None)
+        if not callable(gc_fn):
+            continue
+        try:
+            gc_fn(gradient_checkpointing_kwargs={"use_reentrant": False})
+            grad_ckpt = True
+            break
+        except (NotImplementedError, AttributeError, ValueError, TypeError):
+            continue
+
+    return {"input_grads": input_grads, "grad_ckpt": grad_ckpt}
+
+
 def main() -> int:
     args = parse_args()
 
@@ -636,7 +706,14 @@ def main() -> int:
     else:
         bnb_cfg = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=compute_dtype)
         base = VLMCls.from_pretrained(args.base_model, quantization_config=bnb_cfg, device_map="auto", attn_implementation="sdpa", low_cpu_mem_usage=True)
-        base = prepare_model_for_kbit_training(base, use_gradient_checkpointing=True)
+        try:
+            base = prepare_model_for_kbit_training(
+                base,
+                use_gradient_checkpointing=True,
+                gradient_checkpointing_kwargs={"use_reentrant": False},
+            )
+        except TypeError:
+            base = prepare_model_for_kbit_training(base, use_gradient_checkpointing=True)
 
     hf_tok = _hf_write_token()
     api = HfApi(token=hf_tok)
@@ -703,6 +780,18 @@ def main() -> int:
         print(f"[doc-v3] Initialized fresh QLoRA adapter r={lora_r} alpha={lora_r * 2}", flush=True)
 
     model.config.use_cache = bool(args.eval_only)
+    if not args.eval_only:
+        n_trainable = sum(p_.numel() for p_ in model.parameters() if p_.requires_grad)
+        if n_trainable == 0:
+            for nm_, p_ in model.named_parameters():
+                if "lora_" in nm_:
+                    p_.requires_grad_(True)
+            n_trainable = sum(p_.numel() for p_ in model.parameters() if p_.requires_grad)
+        gc_info = _enable_doc_grad_checkpointing(model)
+        print(
+            f"[doc-v3] Trainable LoRA params={n_trainable:,} | grad_ckpt={gc_info['grad_ckpt']} input_grads={gc_info['input_grads']}",
+            flush=True,
+        )
 
     def _upload_state(step: int, history_list: list[dict[str, Any]], samples: list[dict[str, Any]], *, upload_weights: bool = True) -> None:
         payload = {
