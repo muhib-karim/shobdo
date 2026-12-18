@@ -1,6 +1,6 @@
 # Shobdo v3.0.0 Roadmap: Bangla Voice OS & Document/Prescription VLM
 
-> **Version:** `3.0.0-alpha.1` | **Telemetry Sync:** `2026-12-18 12:49 UTC` | **Live Free HF Static Space:** [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | **License:** Apache-2.0 (base models: MIT / Apache-2.0)
+> **Version:** `3.0.0-alpha.1` | **Telemetry Sync:** `2026-12-18 16:26 UTC` | **Live Free HF Static Space:** [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | **License:** Apache-2.0 (base models: MIT / Apache-2.0)
 
 Shobdo v2.0.0 delivers 12 offline `<30 MB` ONNX edge modalities for browser WASM, CPU, and mobile. **Shobdo v3.0.0** adds a GPU/Cloud Flagship & Offline Mobile layer (**Bangla Voice OS** + **Document/Prescription/Porcha VLM**) trained on permissive corpora with strict zero-leakage evaluation splits, shared deterministic normalization (`shobdo_norm`), and Bangladesh pharmaceutical grounding (`shobdo_v3/pharma_bd.py`), deployed live on the free HF Static Space [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio).
 
@@ -67,13 +67,13 @@ flowchart LR
 
 ### Track 1b: Shobdo-ASR-v3-Mobile Held-Out WER / CER (`muhib-karim/shobdo-v3-asr-mobile`)
 
-| Split | Step-0 Base WER / CER | Latest Checkpoint WER / CER (step `6000`) | Best Checkpoint WER / CER (step `1250`) | Delta (Best vs Base) |
+| Split | Step-0 Base WER / CER | Latest Checkpoint WER / CER (step `7000`) | Best Checkpoint WER / CER (step `1250`) | Delta (Best vs Base) |
 | :--- | :---: | :---: | :---: | :---: |
-| `fleurs_bn_test` | 115.83% / 128.66% | 83.59% / 47.66% | 26.87% / 8.29% | -88.96 pp / -120.37 pp |
-| `subakko_bd_test` | 128.17% / 120.42% | 83.98% / 56.17% | 22.35% / 7.51% | -105.82 pp / -112.91 pp |
-| `subakko_noisy_5db` | 131.09% / 126.77% | 86.98% / 58.29% | 45.93% / 18.26% | -85.16 pp / -108.51 pp |
-| `ben10_dialect_test` | 141.53% / 124.61% | 93.54% / 71.60% | 80.74% / 49.10% | -60.79 pp / -75.51 pp |
-| `commonvoice_bn_test` | 155.64% / 179.25% | 77.14% / 33.48% | 36.22% / 10.64% | -119.42 pp / -168.61 pp |
+| `fleurs_bn_test` | 115.83% / 128.66% | 33.46% / 23.47% | 26.87% / 8.29% | -88.96 pp / -120.37 pp |
+| `subakko_bd_test` | 128.17% / 120.42% | 20.57% / 8.43% | 22.35% / 7.51% | -105.82 pp / -112.91 pp |
+| `subakko_noisy_5db` | 131.09% / 126.77% | 39.37% / 17.97% | 45.93% / 18.26% | -85.16 pp / -108.51 pp |
+| `ben10_dialect_test` | 141.53% / 124.61% | 79.16% / 47.28% | 80.74% / 49.10% | -60.79 pp / -75.51 pp |
+| `commonvoice_bn_test` | 155.64% / 179.25% | 28.81% / 8.81% | 36.22% / 10.64% | -119.42 pp / -168.61 pp |
 #### Offline Exports: Shobdo-ASR-v3-Mobile (`muhib-karim/shobdo-v3-asr-mobile`)
 
 ##### One-Click Offline Mobile & Desktop Downloads (GGUF/GGML, faster-whisper CTranslate2 INT8, ONNX)
