@@ -1320,6 +1320,8 @@ def _is_alloc_failure(rc: int, log_tail: str, exp_data: dict[str, Any] | None = 
         "precondition failed",
         "TooManySessions",
         "Refusing launch:",
+        "TimeoutExpired",
+        "timed out after",
     )
     return any(m in log_tail for m in markers)
 

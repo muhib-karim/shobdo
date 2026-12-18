@@ -3536,6 +3536,106 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
                 self.assertNotIn("train/shard_0002.parquet", dl_calls)
                 self.assertEqual(list((cache_disk / "_raw").rglob("*.parquet")), [])
 
+    def test_preflight_timeout_retry_alloc_requeue_and_eval_progress(self) -> None:
+        launch_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py", "shobdo_test_launch_timeout_retry")
+        ar_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_timeout_retry")
+        asr_path = REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py"
+        asr_mod = load_script_module(asr_path, "shobdo_test_asr_eval_progress")
+
+        # 1. check_fleet_safety retries transient subprocess.TimeoutExpired on pre-flight sessions probe
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            (tmp / "karim_shobdo-v3-asr.json").write_text(json.dumps({"shobdo-v3-asr": {"endpoint": "ep-karim-1"}}), encoding="utf-8")
+            karim_calls = {"n": 0}
+            sleep_calls: list[float] = []
+
+            def _fake_run(cmd, **_kwargs):
+                if cmd[:2] == ["colab", "accounts"]:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="TOTAL: 4950.00 CU | 2 active", stderr="")
+                if "karim" in cmd:
+                    karim_calls["n"] += 1
+                    if karim_calls["n"] == 1:
+                        raise subprocess.TimeoutExpired(cmd=cmd, timeout=45)
+                    return subprocess.CompletedProcess(cmd, 0, stdout="? ep-karim-1 | Hardware: L4", stderr="")
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+            with (
+                mock.patch.object(launch_mod.subprocess, "run", side_effect=_fake_run),
+                mock.patch.object(launch_mod.time, "sleep", side_effect=lambda s: sleep_calls.append(float(s))),
+            ):
+                cu, owned = launch_mod.check_fleet_safety(cfg_dir=tmp)
+            self.assertEqual(cu, 4950.0)
+            self.assertEqual(owned, ["shobdo-v3-asr"])
+            self.assertEqual(karim_calls["n"], 2)
+            self.assertEqual(sleep_calls, [4.0])
+
+        # 2. _is_alloc_failure classifies pre-flight TimeoutExpired as retryable alloc failure, never after DETACHED_STARTED
+        timeout_log = "subprocess.TimeoutExpired: Command ['colab', '--account', 'karim', 'sessions'] timed out after 30 seconds"
+        self.assertTrue(ar_mod._is_alloc_failure(1, timeout_log, None))
+        self.assertFalse(ar_mod._is_alloc_failure(1, f"[v3-launch] DETACHED_STARTED pid=123\n{timeout_log}", None))
+
+        # 3. Greedy step-0 baseline guard + intra-split evaluate_model progress heartbeat with max_new_tokens=440
+        asr_src = asr_path.read_text(encoding="utf-8")
+        self.assertIn("step0_beams = 1 if (resumed_step == 0 and not resumed_from_hf and not branched_from_root) else args.eval_beams", asr_src)
+
+        class _FakeTensor:
+            def to(self, **_kw):
+                return self
+
+        class _FakeFeats(dict):
+            @property
+            def input_features(self):
+                return self["input_features"]
+
+        seen_caps: list[int] = []
+
+        class _FakeModel:
+            config = types.SimpleNamespace(use_cache=False)
+
+            def eval(self):
+                return self
+
+            def train(self):
+                return self
+
+            def generate(self, **kwargs):
+                seen_caps.append(int(kwargs["max_new_tokens"]))
+                return [[1, 2]]
+
+        class _FakeProc:
+            feature_extractor = staticmethod(lambda _w, **_kw: _FakeFeats(input_features=_FakeTensor()))
+
+            @staticmethod
+            def batch_decode(gen, skip_special_tokens=True):
+                return ["বাংলা"] * len(gen)
+
+        torch_mod = types.ModuleType("torch")
+        torch_mod.inference_mode = contextlib.nullcontext
+        jiwer_mod = types.ModuleType("jiwer")
+        jiwer_mod.wer = lambda refs, hyps: 0.0 if refs == hyps else 1.0
+        jiwer_mod.cer = lambda refs, hyps: 0.0 if refs == hyps else 1.0
+        mono_iter = iter([0.0, 200.0, 201.0, 202.0])
+
+        with (
+            mock.patch.dict(sys.modules, {"torch": torch_mod, "jiwer": jiwer_mod}),
+            mock.patch.object(asr_mod, "_load_pcm16", return_value=[0.0] * 160),
+            mock.patch.object(asr_mod.time, "monotonic", side_effect=lambda: next(mono_iter, 205.0)),
+            contextlib.redirect_stdout(io.StringIO()) as out_buf,
+        ):
+            ev = asr_mod.evaluate_model(
+                _FakeModel(),
+                _FakeProc(),
+                {"fleurs_bn_test": [{"path": "a.npy", "norm": "বাংলা"}, {"path": "b.npy", "norm": "বাংলা"}]},
+                device="cpu",
+                dtype="fp32",
+                batch_size=1,
+                eval_beams=1,
+                chunk_eval_sec=11.0,
+            )
+        self.assertEqual(seen_caps, [440, 440])
+        self.assertEqual(ev["fleurs_bn_test"]["wer_pct"], 0.0)
+        self.assertIn("eval fleurs_bn_test: 1/2 windows...", out_buf.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

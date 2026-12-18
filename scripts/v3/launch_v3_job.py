@@ -77,6 +77,31 @@ def _parse_owned_sessions(stdout: str, endpoint_map: dict[str, str] | None = Non
     return owned
 
 
+def _run_colab_preflight(
+    cmd: list[str],
+    *,
+    env: dict[str, str],
+    timeout: int = 45,
+    attempts: int = 3,
+) -> subprocess.CompletedProcess[str]:
+    """Run a pre-flight Colab CLI probe with bounded retries on transient timeouts or errors."""
+    last_res: subprocess.CompletedProcess[str] | None = None
+    total = max(1, int(attempts))
+    for attempt in range(1, total + 1):
+        try:
+            res = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=timeout)
+            if res.returncode == 0:
+                return res
+            last_res = res
+        except subprocess.TimeoutExpired:
+            if attempt >= total:
+                raise
+        if attempt < total:
+            time.sleep(min(10.0, 4.0 * attempt))
+    assert last_res is not None
+    return last_res
+
+
 def check_fleet_safety(
     config_path: Path | None = None,
     cfg_dir: Path | None = None,
@@ -84,7 +109,7 @@ def check_fleet_safety(
 ) -> tuple[float, list[str]]:
     """Enforce >= 1000 CU reserve floor and <= max_vms (default 7) active shobdo-* sessions across both accounts."""
     cap = min(8, max(1, int(max_vms)))
-    acc_res = subprocess.run(["colab", "accounts"], env=_colab_env(), capture_output=True, text=True, timeout=30)
+    acc_res = _run_colab_preflight(["colab", "accounts"], env=_colab_env())
     acc_out = acc_res.stdout + "\n" + acc_res.stderr
     m = re.search(r"TOTAL:\s*([0-9]+(?:\.[0-9]+)?)\s*CU", acc_out)
     total_cu = float(m.group(1)) if m else 0.0
@@ -97,7 +122,7 @@ def check_fleet_safety(
     seen: set[str] = set()
     for acct in ("muhib", "karim"):
         cmd = ["colab", "--account", acct, "sessions"]
-        sr = subprocess.run(cmd, env=_colab_env(acct), capture_output=True, text=True, timeout=30)
+        sr = _run_colab_preflight(cmd, env=_colab_env(acct))
         for name in _parse_owned_sessions(sr.stdout + "\n" + sr.stderr, ep_map):
             if name not in seen:
                 seen.add(name)

@@ -1339,9 +1339,11 @@ def evaluate_model(
     # (0xE0 0xA6/0xA7 XX), so 4-gram blocking bans valid recurring Bengali characters and spikes WER to ~84%.
     extra_gen: dict[str, Any] = {}
 
-    def _infer_windows(wav_list: list[Any]) -> list[str]:
+    def _infer_windows(wav_list: list[Any], *, split_name: str = "", progress_sec: float = 180.0) -> list[str]:
         out_texts: list[str] = []
-        for idx0 in range(0, len(wav_list), batch_size):
+        last_log = time.monotonic()
+        total_n = len(wav_list)
+        for idx0 in range(0, total_n, batch_size):
             wbatch = wav_list[idx0 : idx0 + batch_size]
             feats = processor.feature_extractor(wbatch, sampling_rate=16000, return_tensors="pt").input_features.to(device=device, dtype=feat_dtype)
             ac_ctx = autocast_fn("cuda", dtype=dtype, enabled=(device == "cuda")) if autocast_fn is not None else contextlib.nullcontext()
@@ -1355,6 +1357,12 @@ def evaluate_model(
                     **extra_gen,
                 )
             out_texts.extend(processor.batch_decode(gen, skip_special_tokens=True))
+            done_n = min(total_n, idx0 + len(wbatch))
+            if split_name and total_n > batch_size and done_n < total_n:
+                now_m = time.monotonic()
+                if now_m - last_log >= progress_sec:
+                    print(f"[asr-v3]   eval {split_name}: {done_n}/{total_n} windows...", flush=True)
+                    last_log = now_m
         return out_texts
 
     results: dict[str, dict[str, float]] = {}
@@ -1369,19 +1377,27 @@ def evaluate_model(
                 start_i = len(flat_wavs)
                 flat_wavs.extend(wins)
                 spans.append((start_i, len(flat_wavs)))
-            win_texts = _infer_windows(flat_wavs) if flat_wavs else []
+            win_texts = _infer_windows(flat_wavs, split_name=name) if flat_wavs else []
             for it, (s_i, e_i) in zip(items, spans):
                 hyp = " ".join(t.strip() for t in win_texts[s_i:e_i] if t and t.strip())
                 refs.append(it["norm"])
                 hyps.append(normalize_eval_text(hyp) or "<empty>")
         else:
-            for i in range(0, len(items), batch_size):
+            last_log = time.monotonic()
+            total_items = len(items)
+            for i in range(0, total_items, batch_size):
                 batch = items[i : i + batch_size]
                 wavs = [_load_pcm16(Path(it["path"])) for it in batch]
                 texts = _infer_windows(wavs)
                 for it, hyp in zip(batch, texts):
                     refs.append(it["norm"])
                     hyps.append(normalize_eval_text(hyp) or "<empty>")
+                done_n = min(total_items, i + len(batch))
+                if total_items > batch_size and done_n < total_items:
+                    now_m = time.monotonic()
+                    if now_m - last_log >= 180.0:
+                        print(f"[asr-v3]   eval {name}: {done_n}/{total_items} clips...", flush=True)
+                        last_log = now_m
         if not refs:
             results[name] = {"wer_pct": 100.0, "cer_pct": 100.0, "canonical_wer_pct": 100.0, "n": 0}
             continue
@@ -1753,6 +1769,7 @@ def main() -> int:
         print(f"[asr-v3] Pushed checkpoint + metrics to {args.hf_repo} ({subdir or 'root'}) at step={step}", flush=True)
 
     if not (args.skip_initial_eval and resumed_step > 0) or not history:
+        step0_beams = 1 if (resumed_step == 0 and not resumed_from_hf and not branched_from_root) else args.eval_beams
         step0 = evaluate_model(
             model,
             processor,
@@ -1760,7 +1777,7 @@ def main() -> int:
             device=device,
             dtype=dtype,
             batch_size=max(4, bs),
-            eval_beams=args.eval_beams,
+            eval_beams=step0_beams,
             chunk_eval_sec=args.chunk_eval_sec,
         )
         print(f"[asr-v3] STEP {resumed_step} BASELINE: {json.dumps(step0, allow_nan=False)}", flush=True)
