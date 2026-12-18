@@ -256,7 +256,12 @@ def evaluate_qwen3(model, processor, wrapper, eval_sets: dict[str, list[dict[str
                     ac_ctx = autocast_fn("cuda", dtype=dtype, enabled=(device == "cuda")) if autocast_fn is not None else contextlib.nullcontext()
                     with torch.inference_mode(), ac_ctx:
                         gen = model.generate(**pinp_dev, max_new_tokens=300, do_sample=False)
-                    gen_suffix = gen[:, plen:] if gen.shape[1] > plen else gen
+                    gen_ids = getattr(gen, "sequences", gen)
+                    gen_suffix = (
+                        gen_ids[:, plen:]
+                        if (hasattr(gen_ids, "shape") and len(gen_ids.shape) >= 2 and gen_ids.shape[1] > plen)
+                        else gen_ids
+                    )
                     tok = getattr(processor, "tokenizer", processor)
                     hyp_txt = tok.batch_decode(gen_suffix, skip_special_tokens=True)[0]
                     if "<asr_text>" in hyp_txt:
