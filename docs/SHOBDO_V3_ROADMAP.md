@@ -1,6 +1,6 @@
 # Shobdo v3.0.0 Roadmap: Bangla Voice OS & Document/Prescription VLM
 
-> **Version:** `3.0.0-alpha.1` | **Telemetry Sync:** `2026-12-19 02:50 UTC` | **Live Free HF Static Space:** [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | **License:** Apache-2.0 (base models: MIT / Apache-2.0)
+> **Version:** `3.0.0-alpha.1` | **Telemetry Sync:** `2026-12-19 04:49 UTC` | **Live Free HF Static Space:** [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | **License:** Apache-2.0 (base models: MIT / Apache-2.0)
 
 Shobdo v2.0.0 delivers 12 offline `<30 MB` ONNX edge modalities for browser WASM, CPU, and mobile. **Shobdo v3.0.0** adds a GPU/Cloud Flagship & Offline Mobile layer (**Bangla Voice OS** + **Document/Prescription/Porcha VLM**) trained on permissive corpora with strict zero-leakage evaluation splits, shared deterministic normalization (`shobdo_norm`), and Bangladesh pharmaceutical grounding (`shobdo_v3/pharma_bd.py`), deployed live on the free HF Static Space [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio).
 

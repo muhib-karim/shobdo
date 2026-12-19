@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-19T02:50:57Z",
+  "updated_at_utc": "2026-12-19T04:49:57Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -1039,7 +1039,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:44:43Z",
-      "updated_at_utc": "2026-12-19T02:36:08Z",
+      "updated_at_utc": "2026-12-19T04:47:07Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -1218,9 +1218,22 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "running",
+      "status": "KEEP",
       "created_at_utc": "2026-12-18T03:33:32Z",
-      "updated_at_utc": "2026-12-19T00:43:38Z"
+      "updated_at_utc": "2026-12-19T04:49:57Z",
+      "primary_metric": "asr_composite_wer_pct",
+      "score": 46.313,
+      "composite_wer": 46.313,
+      "split_wers": {
+        "fleurs_bn_test": 31.7,
+        "subakko_bd_test": 35.55,
+        "subakko_noisy_5db": 59.58,
+        "ben10_dialect_test": 92.26,
+        "commonvoice_bn_test": 35.59
+      },
+      "step_or_epoch": "step_250",
+      "gpu": "T4",
+      "elapsed_s": 1263.2
     },
     "V3-DOC-HTRD-V6": {
       "exp_id": "V3-DOC-HTRD-V6",
@@ -1256,7 +1269,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T03:35:40Z",
-      "updated_at_utc": "2026-12-19T02:38:29Z",
+      "updated_at_utc": "2026-12-19T04:47:17Z",
       "primary_metric": "doc_composite_score",
       "score": null,
       "composite_wer": null,
@@ -1543,7 +1556,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T11:21:31Z",
-      "updated_at_utc": "2026-12-19T02:46:08Z",
+      "updated_at_utc": "2026-12-19T04:43:33Z",
       "primary_metric": "kept_clips",
       "score": null,
       "composite_wer": null,
@@ -1696,7 +1709,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T14:44:10Z",
-      "updated_at_utc": "2026-12-19T02:43:45Z"
+      "updated_at_utc": "2026-12-19T04:39:45Z"
     },
     "V3-W2VBERT-01-M2": {
       "exp_id": "V3-W2VBERT-01-M2",
@@ -1970,7 +1983,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T18:36:01Z",
-      "updated_at_utc": "2026-12-19T02:49:07Z",
+      "updated_at_utc": "2026-12-19T04:39:55Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -2073,7 +2086,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T18:38:19Z",
-      "updated_at_utc": "2026-12-19T02:33:33Z"
+      "updated_at_utc": "2026-12-19T04:43:23Z"
     },
     "V3-ASR-ROOT-V6-M1-M2": {
       "exp_id": "V3-ASR-ROOT-V6-M1-M2",
@@ -2289,7 +2302,73 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T01:14:14Z",
-      "updated_at_utc": "2026-12-19T02:41:09Z"
+      "updated_at_utc": "2026-12-19T04:10:17Z"
+    },
+    "V3-ASR-ROOT-V6-M1-M2-M1": {
+      "exp_id": "V3-ASR-ROOT-V6-M1-M2-M1",
+      "track": "asr_flagship",
+      "parent_id": "V3-ASR-ROOT-V6-M1-M2",
+      "hf_repo": "muhib-karim/shobdo-v3-asr",
+      "hf_subdir": "",
+      "model_size_mb": 1550.0,
+      "hypothesis": "Mutate V3-ASR-ROOT-V6-M1-M2: target worst split (ben10_dialect_test), steps=15000, lr=1.68e-05",
+      "script": "scripts/v3/train_asr_v3.py",
+      "args": [
+        "--hf-repo",
+        "muhib-karim/shobdo-v3-asr",
+        "--base-model",
+        "openai/whisper-large-v3-turbo",
+        "--max-steps",
+        "15000",
+        "--max-minutes",
+        "195",
+        "--eval-every",
+        "200",
+        "--lr",
+        "1.68e-05",
+        "--speed-perturb-prob",
+        "0.25",
+        "--pack-audio-prob",
+        "0.25",
+        "--ema-decay",
+        "0.999",
+        "--chunk-eval-sec",
+        "11.0",
+        "--label-smoothing",
+        "0.03",
+        "--eval-beams",
+        "2",
+        "--noise-prob",
+        "0.20",
+        "--skip-initial-eval",
+        "--corpus-repo",
+        "muhib-karim/shobdo-v3-asr-corpus",
+        "--max-subak-shards",
+        "47",
+        "--max-indictts",
+        "10000",
+        "--max-ben10",
+        "10000",
+        "--max-cv",
+        "35000",
+        "--cv-repo",
+        "fsicoli/common_voice_22_0",
+        "--max-telecom",
+        "15000",
+        "--max-banglish",
+        "5500",
+        "--max-shrutilipi",
+        "120000",
+        "--eval-n",
+        "100",
+        "--include-fleurs-train",
+        "--source-balanced",
+        "--source-weights",
+        "ben10=0.36,subakko=0.22,shrutilipi=0.16,telecom=0.12,common_voice=0.08,banglish=0.06"
+      ],
+      "status": "running",
+      "created_at_utc": "2026-12-19T02:51:07Z",
+      "updated_at_utc": "2026-12-19T04:28:48Z"
     }
   },
   "edges": [
@@ -2462,6 +2541,16 @@
       "from_id": "V3-W2VBERT-01-M3",
       "to_id": "V3-W2VBERT-01-M3-M1",
       "mutation": "curriculum_ben10_dialect_test_lr4.1e-05"
+    },
+    {
+      "from_id": "V3-ASR-ROOT-V6-M1-M2",
+      "to_id": "V3-ASR-ROOT-V6-M1-M2-M1",
+      "mutation": "curriculum_ben10_dialect_test_lr1.7e-05"
+    },
+    {
+      "from_id": "V3-ASR-ROOT-V6-M1-M2",
+      "to_id": "V3-ASR-ROOT-V6-M1-M2-M1",
+      "mutation": "seed"
     }
   ],
   "pareto_frontier": [
@@ -2568,6 +2657,12 @@
       "consecutive_discards": 0,
       "keeps": 0,
       "best_score": null,
+      "pruned": false
+    },
+    "asr_qwen3::root": {
+      "consecutive_discards": 0,
+      "keeps": 1,
+      "best_score": 46.313,
       "pruned": false
     }
   }
