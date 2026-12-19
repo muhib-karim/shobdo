@@ -620,6 +620,16 @@ class TestWatchdogV35Regressions(unittest.TestCase):
         ):
             self.assertIn(req_path, add_cmd, f"Missing {req_path} in git add command")
 
+    def test_keep_refreshes_v35_snapshot_before_build_report(self) -> None:
+        src = (REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py").read_text(encoding="utf-8")
+        marker = 'if outcome["status"] == "KEEP":'
+        start = src.index(marker)
+        end = src.index("_sync_git_best_effort(eid)", start)
+        block = src[start:end]
+        idx_v35 = block.index("_refresh_v35_artifacts_best_effort()")
+        idx_report = block.index("_refresh_report_best_effort()")
+        self.assertLess(idx_v35, idx_report)
+
 
 class TestWave4AggressiveExpansion(unittest.TestCase):
     def test_publish_v3_cards_resolve_hf_token_ignores_oserror(self) -> None:

@@ -2408,8 +2408,8 @@ def main(argv: list[str] | None = None) -> int:
 
                 if outcome["status"] == "KEEP":
                     _sync_cards_best_effort()
-                    _refresh_report_best_effort()
                     _refresh_v35_artifacts_best_effort()
+                    _refresh_report_best_effort()
                     if track.startswith("asr") or _is_export_spec(spec):
                         _sync_space_best_effort()
                     _sync_git_best_effort(eid)
