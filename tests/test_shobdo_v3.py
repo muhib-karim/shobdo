@@ -4296,8 +4296,8 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
         self.assertFalse(ar_mod._is_tpu_label("Tesla T4"))
 
         # TPU launcher flags
-        self.assertEqual(launch_mod._tier_flags("V5E1"), (["--tpu", "v5e1"], 180))
-        self.assertEqual(launch_mod._tier_flags("V6E1"), (["--tpu", "v6e1"], 150))
+        self.assertEqual(launch_mod._tier_flags("V5E1"), (["--tpu", "v5e1"], 300))
+        self.assertEqual(launch_mod._tier_flags("V6E1"), (["--tpu", "v6e1"], 240))
 
         # Smart 412 backoff only increases when has_active_gpu=True and not HTTP 503
         bo_default = {"muhib": 0.0, "karim": 0.0}
@@ -4585,9 +4585,16 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
         launch_mod = load_script_module(launch_path, "shobdo_test_launch_tpu_orphan")
         launch_src = launch_path.read_text(encoding="utf-8")
         self.assertEqual(launch_mod._colab_env("muhib")["COLAB_CLI_REQUEST_TIMEOUT"], "55")
-        self.assertEqual(launch_mod._tier_flags("V5E1"), (["--tpu", "v5e1"], 180))
-        self.assertEqual(launch_mod._tier_flags("V6E1"), (["--tpu", "v6e1"], 150))
-        self.assertIn('tier_env["COLAB_CLI_REQUEST_TIMEOUT"] = str(max(55, tmo - 15))', launch_src)
+        self.assertEqual(launch_mod._tier_flags("V5E1"), (["--tpu", "v5e1"], 300))
+        self.assertEqual(launch_mod._tier_flags("V6E1"), (["--tpu", "v6e1"], 240))
+        tpu_env = launch_mod._tier_alloc_env({"COLAB_CLI_ASSIGN_RETRIES": "0"}, "V5E1", 300)
+        self.assertEqual(tpu_env["COLAB_CLI_REQUEST_TIMEOUT"], "105")
+        self.assertEqual(tpu_env["COLAB_CLI_ASSIGN_RETRIES"], "2")
+        self.assertEqual(tpu_env["COLAB_CLI_RETRY_BACKOFF"], "15")
+        gpu_env = launch_mod._tier_alloc_env({"COLAB_CLI_ASSIGN_RETRIES": "2"}, "H100", 45)
+        self.assertEqual(gpu_env["COLAB_CLI_REQUEST_TIMEOUT"], "55")
+        self.assertEqual(gpu_env["COLAB_CLI_ASSIGN_RETRIES"], "0")
+        self.assertIn("tier_env = _tier_alloc_env(env, tier, tmo)", launch_src)
         self.assertEqual(launch_mod._tier_variant("V5E1"), "TPU")
         self.assertEqual(launch_mod._tier_variant("v6e1"), "TPU")
         self.assertEqual(launch_mod._tier_variant("CPU-HM"), "DEFAULT")

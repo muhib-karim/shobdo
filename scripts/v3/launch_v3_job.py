@@ -163,9 +163,9 @@ def _tier_flags(tier: str) -> tuple[list[str], int]:
     if t in ("T4", "L4", "G4", "A100", "H100"):
         return ["--gpu", t], 45
     if t == "V5E1":
-        return ["--tpu", "v5e1"], 180
+        return ["--tpu", "v5e1"], 300
     if t == "V6E1":
-        return ["--tpu", "v6e1"], 150
+        return ["--tpu", "v6e1"], 240
     raise ValueError(f"Unsupported tier: {tier!r}")
 
 
@@ -176,6 +176,19 @@ def _tier_variant(tier: str) -> str:
     if t in ("CPU", "CPU-HM"):
         return "DEFAULT"
     return "GPU"
+
+
+def _tier_alloc_env(env: dict[str, str], tier: str, timeout_s: int) -> dict[str, str]:
+    """Configure per-tier Colab CLI request timeouts and POST reconciliation retries."""
+    tier_env = dict(env)
+    if _tier_variant(tier) == "TPU":
+        tier_env["COLAB_CLI_REQUEST_TIMEOUT"] = "105"
+        tier_env["COLAB_CLI_ASSIGN_RETRIES"] = "2"
+        tier_env["COLAB_CLI_RETRY_BACKOFF"] = "15"
+    else:
+        tier_env["COLAB_CLI_REQUEST_TIMEOUT"] = str(max(55, int(timeout_s) - 15))
+        tier_env["COLAB_CLI_ASSIGN_RETRIES"] = "0"
+    return tier_env
 
 
 def _list_account_endpoints(account: str, env: dict[str, str], variant: str | None = None) -> set[str]:
@@ -212,7 +225,7 @@ def _cleanup_timed_out_orphans(
     before_eps: set[str],
     cfg_dir: Path,
     env: dict[str, str],
-    settle_s: float = 8.0,
+    settle_s: float = 15.0,
 ) -> list[str]:
     """Stop any newly appeared endpoint left orphaned after a timed-out `colab new`."""
     if settle_s > 0:
@@ -456,8 +469,7 @@ def main() -> int:
             for tier in [t.strip() for t in args.tiers.split(",") if t.strip()]:
                 flags, tmo = _tier_flags(tier)
                 before_eps = _list_account_endpoints(args.account, env, variant=_tier_variant(tier))
-                tier_env = dict(env)
-                tier_env["COLAB_CLI_REQUEST_TIMEOUT"] = str(max(55, tmo - 15))
+                tier_env = _tier_alloc_env(env, tier, tmo)
                 print(f"[v3-launch] Trying {args.account}/{args.session} tier={tier} (timeout={tmo}s)...", flush=True)
                 res = subprocess.run(
                     ["timeout", str(tmo), *base, "new", "-s", args.session, *flags],
