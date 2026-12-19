@@ -1,6 +1,6 @@
 # Shobdo v3.0.0 Roadmap: Bangla Voice OS & Document/Prescription VLM
 
-> **Version:** `3.5.0` | **Telemetry Sync:** `2026-12-19 11:50 UTC` | **Live Free HF Static Space:** [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | **License:** Apache-2.0 (base models: MIT / Apache-2.0)
+> **Version:** `3.5.0` | **Telemetry Sync:** `2026-12-19 12:10 UTC` | **Live Free HF Static Space:** [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | **License:** Apache-2.0 (base models: MIT / Apache-2.0)
 
 Shobdo v2.0.0 delivers 12 offline `<30 MB` ONNX edge modalities for browser WASM, CPU, and mobile. **Shobdo v3.0.0** adds a GPU/Cloud Flagship & Offline Mobile layer (**Bangla Voice OS** + **Document/Prescription/Porcha VLM**) trained on permissive corpora with strict zero-leakage evaluation splits, shared deterministic normalization (`shobdo_norm`), and Bangladesh pharmaceutical grounding (`shobdo_v3/pharma_bd.py`), deployed live on the free HF Static Space [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio).
 
@@ -163,7 +163,7 @@ All numbers below are loaded directly from real evaluation JSON artifacts (compo
 | Shobdo-ASR-v3 Flagship (`muhib-karim/shobdo-v3-asr`) | `2400` | 32.79% | 24.54% | 21.76% | 37.23% | 73.31% | 31.84% |
 | Shobdo-ASR-v3 Mobile (`muhib-karim/shobdo-v3-asr-mobile`) | `7750` | 29.19% | 21.19% | 16.66% | 33.50% | 72.77% | 28.60% |
 | Shobdo-ASR-v3 W2V-BERT 2.0 CTC (`muhib-karim/shobdo-v3-asr-ctc`) | `1174` | 41.88% | 30.06% | 34.32% | 45.56% | 83.40% | 33.92% |
-| Shobdo-ASR-v3 Qwen3-ASR-1.7B (`muhib-karim/shobdo-v3-asr-qwen`) | `500` | 42.33% | 28.15% | 32.77% | 53.66% | 86.41% | 36.22% |
+| Shobdo-ASR-v3 Qwen3-ASR-1.7B (`muhib-karim/shobdo-v3-asr-qwen`) | `750` | 39.33% | 28.04% | 28.95% | 48.29% | 80.92% | 33.72% |
 | Shobdo-ASR-v3 ROVER Ensemble (`asr_ensemble`) | `1` | 36.60% | 28.31% | 26.85% | 42.19% | 73.08% | 35.28% |
 | Shobdo-ASR-v3 N-best KenLM + ROVER (`asr_rescore`) | `1` | 47.10% | 39.94% | 36.50% | 49.80% | 85.81% | 37.37% |
 
