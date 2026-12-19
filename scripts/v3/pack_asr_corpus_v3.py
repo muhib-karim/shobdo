@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import random
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -101,6 +102,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--include-fleurs-train", action="store_true")
     p.add_argument("--include-fleurs-r", action="store_true", help="Include google/fleurs-r bn_in train+dev audio (leak-guarded vs held_texts).")
     p.add_argument("--reuse-existing-eval", action="store_true", help="Preserve locked eval/*.parquet verbatim from target_repo while expanding train shards.")
+    p.add_argument("--append-existing", action="store_true", help="Preserve existing corpus_manifest.json, eval/*.parquet, and train/shard_*.parquet while appending named ext_<source>_XXXX.parquet shards.")
+    p.add_argument("--max-kathbath", type=int, default=0)
+    p.add_argument("--max-indicvoices-r", type=int, default=0)
+    p.add_argument("--max-rasa", type=int, default=0)
+    p.add_argument("--max-vaani", type=int, default=0)
+    p.add_argument("--max-vaani-shards", type=int, default=180)
+    p.add_argument("--vaani-max-minutes", type=float, default=110.0)
+    p.add_argument("--max-bangla10k", type=int, default=0)
     p.add_argument("--force", action="store_true", help="Rebuild and overwrite even if corpus_manifest.json exists.")
     p.add_argument("--dry-run", action="store_true")
     return p
@@ -171,7 +180,7 @@ def main(argv: list[str] | None = None) -> int:
     api = HfApi(token=hf_tok)
     api.create_repo(args.target_repo, repo_type="dataset", private=False, exist_ok=True)
 
-    if not args.force and not args.reuse_existing_eval:
+    if not args.force and not args.reuse_existing_eval and not args.append_existing:
         try:
             rfiles = set(_hf_call_retry(api.list_repo_files, args.target_repo, repo_type="dataset", label=f"list {args.target_repo}"))
             if "corpus_manifest.json" in rfiles and any(f.startswith("train/shard_") for f in rfiles):
@@ -190,6 +199,33 @@ def main(argv: list[str] | None = None) -> int:
     raw_tmp.mkdir(parents=True, exist_ok=True)
     pack_dir.mkdir(parents=True, exist_ok=True)
 
+    reuse_eval_mode = bool(args.reuse_existing_eval or args.append_existing)
+    base_manifest: dict[str, Any] = {}
+    base_source_counts: dict[str, int] = {}
+    base_source_hours: dict[str, float] = {}
+    base_utts = 0
+    base_hours = 0.0
+    if args.append_existing:
+        try:
+            mp_base = _hf_download_retry(
+                args.target_repo,
+                "corpus_manifest.json",
+                repo_type="dataset",
+                local_dir=str(raw_tmp / "_existing_manifest"),
+            )
+            base_manifest = json.loads(Path(mp_base).read_text(encoding="utf-8"))
+            base_source_counts = {str(k): int(v) for k, v in (base_manifest.get("source_counts") or {}).items()}
+            base_source_hours = {str(k): float(v) for k, v in (base_manifest.get("source_hours") or {}).items()}
+            base_utts = int(base_manifest.get("total_utts") or sum(base_source_counts.values()))
+            base_hours = float(base_manifest.get("total_hours") or 0.0)
+            print(
+                f"[corpus-pack] Append mode seeded from {args.target_repo}: "
+                f"base_utts={base_utts}, base_hours={base_hours:.2f}h, sources={sorted(base_source_counts.keys())}",
+                flush=True,
+            )
+        except Exception as exc_bm:
+            print(f"[corpus-pack] append-existing base manifest warning: {exc_bm}", flush=True)
+
     eval_rows: dict[str, list[dict[str, Any]]] = {
         "fleurs_bn_test": [],
         "subakko_bd_test": [],
@@ -202,7 +238,7 @@ def main(argv: list[str] | None = None) -> int:
     held_texts: set[str] = set()
     uid = 0
 
-    if args.reuse_existing_eval:
+    if reuse_eval_mode:
         try:
             rfiles_ev = sorted(
                 f for f in _hf_call_retry(api.list_repo_files, args.target_repo, repo_type="dataset", label=f"list eval {args.target_repo}")
@@ -272,8 +308,10 @@ def main(argv: list[str] | None = None) -> int:
         fl_pq.unlink(missing_ok=True)
         print(f"[corpus-pack] fleurs_bn_test: {len(eval_rows['fleurs_bn_test'])}", flush=True)
 
-    # 2. SUBAK.KO test + noisy 5 dB
-    sub_files = sorted(f for f in _hf_call_retry(api.list_repo_files, "SUST-CSE-Speech/SUBAK.KO", repo_type="dataset", label="list SUBAK.KO") if f.startswith("data/") and f.endswith(".parquet"))
+    # 2. SUBAK.KO test + noisy 5 dB (and train file list when needed)
+    sub_files: list[str] = []
+    if (not reused_eval) or args.max_subak_shards > 0:
+        sub_files = sorted(f for f in _hf_call_retry(api.list_repo_files, "SUST-CSE-Speech/SUBAK.KO", repo_type="dataset", label="list SUBAK.KO") if f.startswith("data/") and f.endswith(".parquet"))
     if not reused_eval:
         noisy_rng = random.Random(20261217)
         for rel in [f for f in sub_files if "/test-" in f][:1]:
@@ -337,69 +375,71 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[corpus-pack] commonvoice_bn_test: {len(eval_rows['commonvoice_bn_test'])}", flush=True)
 
     # 4. Ben-10 held-out eval + train pool
-    all_ben10_files = _hf_call_retry(api.list_repo_files, "bengaliAI/Ben-10", repo_type="dataset", label="list Ben-10")
-    ben10_wavs = [fn for fn in all_ben10_files if (fn.startswith("train/folder_1/") or fn.startswith("train/folder_2/")) and fn.endswith(".wav")]
-    ben10_valid_wavs = [fn for fn in all_ben10_files if fn.startswith("valid/") and fn.endswith(".wav")]
-    wav_set = set(ben10_wavs)
-    wav_map = {fn.split("/")[-1]: fn for fn in ben10_wavs}
-    pairs: list[tuple[str, str]] = []
-    for csv_rel in ("train/folder_1/train.csv", "train/folder_2/train.csv"):
-        try:
-            folder_dir = csv_rel.rsplit("/", 1)[0]
-            csv_url = "https://huggingface.co/datasets/bengaliAI/Ben-10/resolve/main/" + urllib.parse.quote(csv_rel)
-            with urllib.request.urlopen(urllib.request.Request(csv_url, headers=_hf_auth_headers()), timeout=30) as resp:
-                csv_txt = resp.read().decode("utf-8-sig", errors="replace")
-            for row in csv.DictReader(io.StringIO(csv_txt)):
-                raw_fn = str(row.get("file_name") or row.get("filename") or row.get("file") or row.get("path") or "").strip()
-                base_fn = raw_fn.split("/")[-1]
-                repo_fn = next((c for c in (f"{folder_dir}/{raw_fn}", f"{folder_dir}/{base_fn}", f"{folder_dir}/{base_fn}.wav", wav_map.get(base_fn), wav_map.get(f"{base_fn}.wav")) if c and c in wav_set), None)
-                txt = canonicalize_bangla_target(str(row.get("transcripts") or row.get("sentence") or row.get("text") or row.get("transcript") or ""))
-                norm = normalize_eval_text(txt)
-                if repo_fn and len(norm) >= 3 and norm not in held_texts:
-                    pairs.append((repo_fn, txt))
-        except Exception:
-            continue
-    random.Random(20261217).shuffle(pairs)
-    ben10_eval_n = 0 if reused_eval else min(args.eval_n, 100)
-    pairs = pairs[: min(len(pairs), ben10_eval_n + args.max_ben10 + 160)]
-
-    def _fetch_ben10(pair: tuple[str, str]):
-        url = "https://huggingface.co/datasets/bengaliAI/Ben-10/resolve/main/" + urllib.parse.quote(pair[0])
-        for attempt in range(4):
-            try:
-                with urllib.request.urlopen(urllib.request.Request(url, headers=_hf_auth_headers()), timeout=20) as resp:
-                    raw = resp.read()
-                wav, dur = _decode_wav_bytes(raw, max_sec=60.0, drop_over_max=False)
-                return (wav, pair[1], dur) if wav is not None else None
-            except Exception as exc:
-                if attempt >= 3:
-                    break
-                is_429 = _is_retryable_hf_exc(exc) and ("429" in str(exc).lower() or getattr(exc, "code", None) == 429)
-                time.sleep(min(20.0, 1.5 * (2 ** attempt)) if is_429 else 0.35)
-        return None
-
-    # Lock ben10_dialect_test first, keep remaining decoded pairs for training
     ben10_train_buf: list[tuple[Any, str, float]] = []
-    with ThreadPoolExecutor(max_workers=12) as pool:
-        for ci in range(0, len(pairs), 200):
-            if len(eval_rows["ben10_dialect_test"]) >= ben10_eval_n and len(ben10_train_buf) >= args.max_ben10:
-                break
-            futs = [pool.submit(_fetch_ben10, pr) for pr in pairs[ci : ci + 200]]
-            for fut in futs:
-                res = fut.result()
-                if res is None:
-                    continue
-                wav, txt, dur = res
-                norm = normalize_eval_text(txt)
-                if len(eval_rows["ben10_dialect_test"]) < ben10_eval_n and norm not in held_texts:
-                    _add_eval("ben10_dialect_test", wav, txt, dur)
-                elif len(ben10_train_buf) < args.max_ben10 and dur <= 29.5 and norm not in held_texts:
-                    ben10_train_buf.append((wav, txt, dur))
-            print(
-                f"[corpus-pack] Ben-10 progress: eval={len(eval_rows['ben10_dialect_test'])}/{ben10_eval_n} "
-                f"train={len(ben10_train_buf)}/{args.max_ben10}",
-                flush=True,
-            )
+    ben10_valid_wavs: list[str] = []
+    if (not reused_eval) or args.max_ben10 > 0:
+        all_ben10_files = _hf_call_retry(api.list_repo_files, "bengaliAI/Ben-10", repo_type="dataset", label="list Ben-10")
+        ben10_wavs = [fn for fn in all_ben10_files if (fn.startswith("train/folder_1/") or fn.startswith("train/folder_2/")) and fn.endswith(".wav")]
+        ben10_valid_wavs = [fn for fn in all_ben10_files if fn.startswith("valid/") and fn.endswith(".wav")]
+        wav_set = set(ben10_wavs)
+        wav_map = {fn.split("/")[-1]: fn for fn in ben10_wavs}
+        pairs: list[tuple[str, str]] = []
+        for csv_rel in ("train/folder_1/train.csv", "train/folder_2/train.csv"):
+            try:
+                folder_dir = csv_rel.rsplit("/", 1)[0]
+                csv_url = "https://huggingface.co/datasets/bengaliAI/Ben-10/resolve/main/" + urllib.parse.quote(csv_rel)
+                with urllib.request.urlopen(urllib.request.Request(csv_url, headers=_hf_auth_headers()), timeout=30) as resp:
+                    csv_txt = resp.read().decode("utf-8-sig", errors="replace")
+                for row in csv.DictReader(io.StringIO(csv_txt)):
+                    raw_fn = str(row.get("file_name") or row.get("filename") or row.get("file") or row.get("path") or "").strip()
+                    base_fn = raw_fn.split("/")[-1]
+                    repo_fn = next((c for c in (f"{folder_dir}/{raw_fn}", f"{folder_dir}/{base_fn}", f"{folder_dir}/{base_fn}.wav", wav_map.get(base_fn), wav_map.get(f"{base_fn}.wav")) if c and c in wav_set), None)
+                    txt = canonicalize_bangla_target(str(row.get("transcripts") or row.get("sentence") or row.get("text") or row.get("transcript") or ""))
+                    norm = normalize_eval_text(txt)
+                    if repo_fn and len(norm) >= 3 and norm not in held_texts:
+                        pairs.append((repo_fn, txt))
+            except Exception:
+                continue
+        random.Random(20261217).shuffle(pairs)
+        ben10_eval_n = 0 if reused_eval else min(args.eval_n, 100)
+        pairs = pairs[: min(len(pairs), ben10_eval_n + args.max_ben10 + 160)]
+
+        def _fetch_ben10(pair: tuple[str, str]):
+            url = "https://huggingface.co/datasets/bengaliAI/Ben-10/resolve/main/" + urllib.parse.quote(pair[0])
+            for attempt in range(4):
+                try:
+                    with urllib.request.urlopen(urllib.request.Request(url, headers=_hf_auth_headers()), timeout=20) as resp:
+                        raw = resp.read()
+                    wav, dur = _decode_wav_bytes(raw, max_sec=60.0, drop_over_max=False)
+                    return (wav, pair[1], dur) if wav is not None else None
+                except Exception as exc:
+                    if attempt >= 3:
+                        break
+                    is_429 = _is_retryable_hf_exc(exc) and ("429" in str(exc).lower() or getattr(exc, "code", None) == 429)
+                    time.sleep(min(20.0, 1.5 * (2 ** attempt)) if is_429 else 0.35)
+            return None
+
+        # Lock ben10_dialect_test first, keep remaining decoded pairs for training
+        with ThreadPoolExecutor(max_workers=12) as pool:
+            for ci in range(0, len(pairs), 200):
+                if len(eval_rows["ben10_dialect_test"]) >= ben10_eval_n and len(ben10_train_buf) >= args.max_ben10:
+                    break
+                futs = [pool.submit(_fetch_ben10, pr) for pr in pairs[ci : ci + 200]]
+                for fut in futs:
+                    res = fut.result()
+                    if res is None:
+                        continue
+                    wav, txt, dur = res
+                    norm = normalize_eval_text(txt)
+                    if len(eval_rows["ben10_dialect_test"]) < ben10_eval_n and norm not in held_texts:
+                        _add_eval("ben10_dialect_test", wav, txt, dur)
+                    elif len(ben10_train_buf) < args.max_ben10 and dur <= 29.5 and norm not in held_texts:
+                        ben10_train_buf.append((wav, txt, dur))
+                print(
+                    f"[corpus-pack] Ben-10 progress: eval={len(eval_rows['ben10_dialect_test'])}/{ben10_eval_n} "
+                    f"train={len(ben10_train_buf)}/{args.max_ben10}",
+                    flush=True,
+                )
 
     # Write & upload eval shards FIRST (skipped when reusing locked eval verbatim)
     if not reused_eval:
@@ -408,23 +448,30 @@ def main(argv: list[str] | None = None) -> int:
 
     shard_buf: list[dict[str, Any]] = []
     shard_idx = 0
+    src_shard_counts: dict[str, int] = {}
     total_utts = 0
     total_sec = 0.0
     source_counts: dict[str, int] = {}
+    source_sec: dict[str, float] = {}
     shard_size = max(500, int(args.shard_size))
 
-    def _flush_shard() -> None:
+    def _flush_shard(prefix: str = "shard") -> None:
         nonlocal shard_buf, shard_idx
         if not shard_buf:
             return
-        sp_path = pack_dir / "train" / f"shard_{shard_idx:04d}.parquet"
+        if args.append_existing and prefix != "shard":
+            s_idx = src_shard_counts.get(prefix, 0)
+            sp_path = pack_dir / "train" / f"{prefix}_{s_idx:04d}.parquet"
+            src_shard_counts[prefix] = s_idx + 1
+        else:
+            sp_path = pack_dir / "train" / f"{prefix}_{shard_idx:04d}.parquet"
         _write_parquet_shard(shard_buf, sp_path)
         print(f"[corpus-pack] Wrote {sp_path.name} ({len(shard_buf)} rows, total_utts={total_utts}, hours={total_sec/3600.0:.1f}h)", flush=True)
         shard_buf = []
         shard_idx += 1
         gc.collect()
 
-    def _push_train(wav, text: str, source: str, dur: float) -> bool:
+    def _push_train(wav, text: str, source: str, dur: float, *, shard_prefix: str = "shard") -> bool:
         nonlocal uid, total_utts, total_sec
         clean = canonicalize_bangla_target(text)
         norm = normalize_eval_text(clean)
@@ -434,7 +481,7 @@ def main(argv: list[str] | None = None) -> int:
         if not (1.2 <= rate <= 38.0) or not (0.8 <= float(dur) <= 29.5):
             return False
         shard_buf.append({
-            "id": f"tr_{uid:07d}",
+            "id": f"tr_{source}_{uid:07d}" if args.append_existing else f"tr_{uid:07d}",
             "text": clean,
             "norm": norm,
             "dur": float(round(dur, 2)),
@@ -445,9 +492,126 @@ def main(argv: list[str] | None = None) -> int:
         total_utts += 1
         total_sec += float(dur)
         source_counts[source] = source_counts.get(source, 0) + 1
+        source_sec[source] = source_sec.get(source, 0.0) + float(dur)
         if len(shard_buf) >= shard_size:
-            _flush_shard()
+            _flush_shard(shard_prefix)
         return True
+
+    def _build_merged_manifest(*, remote_shard_count: int | None = None) -> dict[str, Any]:
+        if args.append_existing:
+            merged_counts = dict(base_source_counts)
+            merged_hours = dict(base_source_hours)
+            delta_utts = 0
+            delta_hours = 0.0
+            for src_k, cnt_v in source_counts.items():
+                prev_cnt = base_source_counts.get(src_k, 0)
+                if prev_cnt > 0 and src_k not in merged_hours:
+                    delta_utts += cnt_v - prev_cnt
+                else:
+                    delta_utts += cnt_v - prev_cnt
+                merged_counts[src_k] = cnt_v
+                cur_h = round(source_sec.get(src_k, 0.0) / 3600.0, 2)
+                prev_h = base_source_hours.get(src_k, 0.0)
+                merged_hours[src_k] = cur_h
+                delta_hours += cur_h - prev_h
+            tot_u = max(0, base_utts + delta_utts)
+            tot_h = round(max(0.0, base_hours + delta_hours), 2)
+            sh_cnt = int(remote_shard_count) if remote_shard_count is not None else int(base_manifest.get("shard_count") or 0) + shard_idx
+            return {
+                "track": "asr_corpus",
+                "dry_run": False,
+                "target_repo": args.target_repo,
+                "total_utts": tot_u,
+                "total_hours": tot_h,
+                "shard_count": sh_cnt,
+                "eval_counts": (eval_counts_override if reused_eval else dict(base_manifest.get("eval_counts") or {})),
+                "source_counts": merged_counts,
+                "source_hours": merged_hours,
+                "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            }
+        return {
+            "track": "asr_corpus",
+            "dry_run": False,
+            "target_repo": args.target_repo,
+            "total_utts": total_utts,
+            "total_hours": round(total_sec / 3600.0, 2),
+            "shard_count": shard_idx,
+            "eval_counts": (eval_counts_override if reused_eval else {sp: len(rows) for sp, rows in eval_rows.items()}),
+            "source_counts": source_counts,
+            "source_hours": {k: round(v / 3600.0, 2) for k, v in source_sec.items()},
+            "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+
+    def _upload_and_prune_source(src_name: str) -> None:
+        if not args.append_existing:
+            return
+        prefix = f"ext_{src_name}"
+        _flush_shard(prefix)
+        train_dir = pack_dir / "train"
+        local_shards = sorted(train_dir.glob(f"{prefix}_*.parquet")) if train_dir.is_dir() else []
+        if not local_shards:
+            print(f"[corpus-pack] No new shards written for source={src_name}; skipping upload.", flush=True)
+            return
+        written_names = {p.name for p in local_shards}
+        try:
+            rfiles_now = _hf_call_retry(api.list_repo_files, args.target_repo, repo_type="dataset", label=f"list {src_name} shards")
+            stale_remote = [
+                f for f in rfiles_now
+                if f.startswith(f"train/{prefix}_") and f.endswith(".parquet") and Path(f).name not in written_names
+            ]
+            for stale_f in stale_remote:
+                _hf_call_retry(
+                    api.delete_file,
+                    path_in_repo=stale_f,
+                    repo_id=args.target_repo,
+                    repo_type="dataset",
+                    commit_message=f"Prune stale {stale_f}",
+                    label=f"delete {stale_f}",
+                )
+        except Exception as exc_del:
+            print(f"[corpus-pack] Stale remote cleanup note ({src_name}): {exc_del}", flush=True)
+
+        print(
+            f"[corpus-pack] Incremental upload source={src_name}: {len(local_shards)} shard(s), "
+            f"utts={source_counts.get(src_name, 0)}, hours={source_sec.get(src_name, 0.0)/3600.0:.2f}h",
+            flush=True,
+        )
+        _hf_call_retry(
+            api.upload_folder,
+            folder_path=str(train_dir),
+            path_in_repo="train",
+            repo_id=args.target_repo,
+            repo_type="dataset",
+            allow_patterns=[f"{prefix}_*.parquet"],
+            commit_message=f"Append {src_name} shards ({source_counts.get(src_name, 0)} utts, {source_sec.get(src_name, 0.0)/3600.0:.1f}h)",
+            label=f"upload {src_name} shards",
+        )
+        try:
+            rfiles_after = _hf_call_retry(api.list_repo_files, args.target_repo, repo_type="dataset", label=f"count shards after {src_name}")
+            remote_sh_n = sum(1 for f in rfiles_after if f.startswith("train/") and f.endswith(".parquet"))
+        except Exception:
+            remote_sh_n = None
+        merged = _build_merged_manifest(remote_shard_count=remote_sh_n)
+        merged_txt = json.dumps(merged, indent=2, ensure_ascii=False, allow_nan=False)
+        mp_local = pack_dir / "corpus_manifest.json"
+        mp_local.write_text(merged_txt, encoding="utf-8")
+        (out_dir / "eval_metrics.json").write_text(merged_txt, encoding="utf-8")
+        _hf_call_retry(
+            api.upload_file,
+            path_or_fileobj=str(mp_local),
+            path_in_repo="corpus_manifest.json",
+            repo_id=args.target_repo,
+            repo_type="dataset",
+            commit_message=f"Update corpus_manifest.json after {src_name} ({merged['total_utts']} utts, {merged['total_hours']}h)",
+            label=f"upload manifest {src_name}",
+        )
+        for lp_rm in local_shards:
+            lp_rm.unlink(missing_ok=True)
+        gc.collect()
+        print(
+            f"[corpus-pack] Pruned local {prefix}_*.parquet | merged total_utts={merged['total_utts']} total_hours={merged['total_hours']}h",
+            flush=True,
+        )
 
     for wav, txt, dur in ben10_train_buf:
         _push_train(wav, txt, "ben10", dur)
@@ -487,45 +651,47 @@ def main(argv: list[str] | None = None) -> int:
                 )
 
     # 5. SUBAK.KO train shards
-    sub_train_files = [f for f in sub_files if "/train-" in f][: args.max_subak_shards]
-    for idx_sub, rel in enumerate(sub_train_files, 1):
-        lp = _hf_download_retry("SUST-CSE-Speech/SUBAK.KO", rel, repo_type="dataset", local_dir=str(raw_tmp))
-        try:
-            tbl = pq.read_table(lp)
-            for row in tbl.to_pylist():
-                if "yt" in str(row.get("file_path") or "").lower():
-                    continue
-                txt, aud = str(row.get("transcription") or row.get("text") or ""), row.get("audio")
-                if txt and isinstance(aud, dict) and aud.get("bytes"):
-                    wav, dur = _decode_wav_bytes(aud["bytes"], max_sec=29.5, drop_over_max=True)
-                    if wav is not None:
-                        _push_train(wav, txt, "subakko", dur)
-            del tbl
-            pa.default_memory_pool().release_unused()
-        finally:
-            lp.unlink(missing_ok=True)
-        if idx_sub % 4 == 0 or idx_sub == len(sub_train_files):
-            print(f"[corpus-pack] SUBAK.KO shard {idx_sub}/{len(sub_train_files)}: total_utts={total_utts}", flush=True)
+    if args.max_subak_shards > 0:
+        sub_train_files = [f for f in sub_files if "/train-" in f][: args.max_subak_shards]
+        for idx_sub, rel in enumerate(sub_train_files, 1):
+            lp = _hf_download_retry("SUST-CSE-Speech/SUBAK.KO", rel, repo_type="dataset", local_dir=str(raw_tmp))
+            try:
+                tbl = pq.read_table(lp)
+                for row in tbl.to_pylist():
+                    if "yt" in str(row.get("file_path") or "").lower():
+                        continue
+                    txt, aud = str(row.get("transcription") or row.get("text") or ""), row.get("audio")
+                    if txt and isinstance(aud, dict) and aud.get("bytes"):
+                        wav, dur = _decode_wav_bytes(aud["bytes"], max_sec=29.5, drop_over_max=True)
+                        if wav is not None:
+                            _push_train(wav, txt, "subakko", dur)
+                del tbl
+                pa.default_memory_pool().release_unused()
+            finally:
+                lp.unlink(missing_ok=True)
+            if idx_sub % 4 == 0 or idx_sub == len(sub_train_files):
+                print(f"[corpus-pack] SUBAK.KO shard {idx_sub}/{len(sub_train_files)}: total_utts={total_utts}", flush=True)
 
     # 6. IndicTTS_Bengali
-    ind_files = sorted(f for f in _hf_call_retry(api.list_repo_files, "SPRINGLab/IndicTTS_Bengali", repo_type="dataset", label="list IndicTTS") if f.startswith("data/") and f.endswith(".parquet"))
-    for rel in ind_files:
-        if source_counts.get("indictts", 0) >= args.max_indictts:
-            break
-        lp = _hf_download_retry("SPRINGLab/IndicTTS_Bengali", rel, repo_type="dataset", local_dir=str(raw_tmp))
-        try:
-            tbl = pq.read_table(lp, columns=["text", "audio"])
-            for txt_raw, aud in zip(tbl.column("text").to_pylist(), tbl.column("audio").to_pylist()):
-                if source_counts.get("indictts", 0) >= args.max_indictts:
-                    break
-                if txt_raw and isinstance(aud, dict) and aud.get("bytes"):
-                    wav, dur = _decode_wav_bytes(aud["bytes"], max_sec=29.5, drop_over_max=True)
-                    if wav is not None:
-                        _push_train(wav, str(txt_raw), "indictts", dur)
-            del tbl
-        finally:
-            lp.unlink(missing_ok=True)
-    print(f"[corpus-pack] IndicTTS added={source_counts.get('indictts', 0)} (total_utts={total_utts})", flush=True)
+    if args.max_indictts > 0:
+        ind_files = sorted(f for f in _hf_call_retry(api.list_repo_files, "SPRINGLab/IndicTTS_Bengali", repo_type="dataset", label="list IndicTTS") if f.startswith("data/") and f.endswith(".parquet"))
+        for rel in ind_files:
+            if source_counts.get("indictts", 0) >= args.max_indictts:
+                break
+            lp = _hf_download_retry("SPRINGLab/IndicTTS_Bengali", rel, repo_type="dataset", local_dir=str(raw_tmp))
+            try:
+                tbl = pq.read_table(lp, columns=["text", "audio"])
+                for txt_raw, aud in zip(tbl.column("text").to_pylist(), tbl.column("audio").to_pylist()):
+                    if source_counts.get("indictts", 0) >= args.max_indictts:
+                        break
+                    if txt_raw and isinstance(aud, dict) and aud.get("bytes"):
+                        wav, dur = _decode_wav_bytes(aud["bytes"], max_sec=29.5, drop_over_max=True)
+                        if wav is not None:
+                            _push_train(wav, str(txt_raw), "indictts", dur)
+                del tbl
+            finally:
+                lp.unlink(missing_ok=True)
+        print(f"[corpus-pack] IndicTTS added={source_counts.get('indictts', 0)} (total_utts={total_utts})", flush=True)
 
     # 7. CommonVoice 22.0 bn train + dev + validated other
     if args.max_cv > 0:
@@ -740,19 +906,254 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as e:
             print(f"[corpus-pack] Shrutilipi warning: {e}", flush=True)
 
+    # Flush any base-source shards before starting gated append-mode sources
+    if args.append_existing and shard_buf:
+        _flush_shard("shard")
+
+    def _is_gated_exc(exc: Exception) -> bool:
+        msg = f"{type(exc).__name__} {exc}".lower()
+        code = getattr(exc, "code", None)
+        return code == 403 or "403" in msg or "forbidden" in msg or "gatedrepo" in msg
+
+    # 12. ai4bharat/Kathbath (~116h bn-IN clean read speech, audio col = audio_filepath)
+    if args.max_kathbath > 0:
+        try:
+            kb_all = sorted(
+                f for f in _hf_call_retry(api.list_repo_files, "ai4bharat/Kathbath", repo_type="dataset", label="list Kathbath")
+                if f.startswith("bengali/") and f.endswith(".parquet")
+            )
+            kb_files = [f for f in kb_all if "/train-" in f] + [f for f in kb_all if "/valid-" in f]
+            kb_prefix = "ext_kathbath" if args.append_existing else "shard"
+            for idx_kb, rel in enumerate(kb_files, 1):
+                if source_counts.get("kathbath", 0) >= args.max_kathbath:
+                    break
+                kpq = _hf_download_retry("ai4bharat/Kathbath", rel, repo_type="dataset", local_dir=str(raw_tmp))
+                try:
+                    try:
+                        tbl = pq.read_table(kpq, columns=["text", "audio_filepath"])
+                    except Exception:
+                        tbl = pq.read_table(kpq)
+                    tcol = next((c for c in ("text", "transcription", "sentence") if c in tbl.column_names), "text")
+                    acol = next((c for c in ("audio_filepath", "audio") if c in tbl.column_names), "audio_filepath")
+                    for txt_raw, aud in zip(tbl.column(tcol).to_pylist(), tbl.column(acol).to_pylist()):
+                        if source_counts.get("kathbath", 0) >= args.max_kathbath:
+                            break
+                        raw_b = aud.get("bytes") if isinstance(aud, dict) else (aud if isinstance(aud, (bytes, bytearray)) else None)
+                        if txt_raw and raw_b:
+                            wav, dur = _decode_wav_bytes(bytes(raw_b), max_sec=29.5, drop_over_max=True)
+                            if wav is not None:
+                                _push_train(wav, str(txt_raw), "kathbath", dur, shard_prefix=kb_prefix)
+                    del tbl
+                    pa.default_memory_pool().release_unused()
+                finally:
+                    kpq.unlink(missing_ok=True)
+                if idx_kb % 4 == 0 or source_counts.get("kathbath", 0) >= args.max_kathbath:
+                    print(
+                        f"[corpus-pack] Kathbath shard {idx_kb}/{len(kb_files)}: "
+                        f"kathbath={source_counts.get('kathbath', 0)}/{args.max_kathbath} (total_utts={total_utts})",
+                        flush=True,
+                    )
+            _upload_and_prune_source("kathbath")
+        except Exception as e:
+            print(f"[corpus-pack] Kathbath warning: {e}", flush=True)
+
+    # 13. ai4bharat/Rasa (~57h expressive bn-IN studio speech)
+    if args.max_rasa > 0:
+        try:
+            rs_all = sorted(
+                f for f in _hf_call_retry(api.list_repo_files, "ai4bharat/Rasa", repo_type="dataset", label="list Rasa")
+                if f.startswith("Bengali/") and f.endswith(".parquet")
+            )
+            rs_files = [f for f in rs_all if "/train-" in f] + [f for f in rs_all if "/test-" in f]
+            rs_prefix = "ext_rasa" if args.append_existing else "shard"
+            for idx_rs, rel in enumerate(rs_files, 1):
+                if source_counts.get("rasa", 0) >= args.max_rasa:
+                    break
+                rpq = _hf_download_retry("ai4bharat/Rasa", rel, repo_type="dataset", local_dir=str(raw_tmp))
+                try:
+                    try:
+                        tbl = pq.read_table(rpq, columns=["text", "audio"])
+                    except Exception:
+                        tbl = pq.read_table(rpq)
+                    tcol = next((c for c in ("text", "transcription", "sentence") if c in tbl.column_names), "text")
+                    for txt_raw, aud in zip(tbl.column(tcol).to_pylist(), tbl.column("audio").to_pylist()):
+                        if source_counts.get("rasa", 0) >= args.max_rasa:
+                            break
+                        raw_b = aud.get("bytes") if isinstance(aud, dict) else (aud if isinstance(aud, (bytes, bytearray)) else None)
+                        if txt_raw and raw_b:
+                            wav, dur = _decode_wav_bytes(bytes(raw_b), max_sec=29.5, drop_over_max=True)
+                            if wav is not None:
+                                _push_train(wav, str(txt_raw), "rasa", dur, shard_prefix=rs_prefix)
+                    del tbl
+                    pa.default_memory_pool().release_unused()
+                finally:
+                    rpq.unlink(missing_ok=True)
+                if idx_rs % 10 == 0 or source_counts.get("rasa", 0) >= args.max_rasa:
+                    print(
+                        f"[corpus-pack] Rasa shard {idx_rs}/{len(rs_files)}: "
+                        f"rasa={source_counts.get('rasa', 0)}/{args.max_rasa} (total_utts={total_utts})",
+                        flush=True,
+                    )
+            _upload_and_prune_source("rasa")
+        except Exception as e:
+            print(f"[corpus-pack] Rasa warning: {e}", flush=True)
+
+    # 14. ai4bharat/indicvoices_r (~112h 617-speaker bn-IN restored speech)
+    if args.max_indicvoices_r > 0:
+        try:
+            iv_all = sorted(
+                f for f in _hf_call_retry(api.list_repo_files, "ai4bharat/indicvoices_r", repo_type="dataset", label="list indicvoices_r")
+                if f.startswith("Bengali/") and f.endswith(".parquet")
+            )
+            iv_files = [f for f in iv_all if "/train-" in f] + [f for f in iv_all if "/test-" in f]
+            iv_prefix = "ext_indicvoices_r" if args.append_existing else "shard"
+            for idx_iv, rel in enumerate(iv_files, 1):
+                if source_counts.get("indicvoices_r", 0) >= args.max_indicvoices_r:
+                    break
+                ipq = _hf_download_retry("ai4bharat/indicvoices_r", rel, repo_type="dataset", local_dir=str(raw_tmp))
+                try:
+                    try:
+                        tbl = pq.read_table(ipq, columns=["text", "audio"])
+                    except Exception:
+                        tbl = pq.read_table(ipq)
+                    tcol = next((c for c in ("text", "normalized", "transcription") if c in tbl.column_names), "text")
+                    for txt_raw, aud in zip(tbl.column(tcol).to_pylist(), tbl.column("audio").to_pylist()):
+                        if source_counts.get("indicvoices_r", 0) >= args.max_indicvoices_r:
+                            break
+                        raw_b = aud.get("bytes") if isinstance(aud, dict) else (aud if isinstance(aud, (bytes, bytearray)) else None)
+                        if txt_raw and raw_b:
+                            wav, dur = _decode_wav_bytes(bytes(raw_b), max_sec=29.5, drop_over_max=True)
+                            if wav is not None:
+                                _push_train(wav, str(txt_raw), "indicvoices_r", dur, shard_prefix=iv_prefix)
+                    del tbl
+                    pa.default_memory_pool().release_unused()
+                finally:
+                    ipq.unlink(missing_ok=True)
+                if idx_iv % 15 == 0 or source_counts.get("indicvoices_r", 0) >= args.max_indicvoices_r:
+                    print(
+                        f"[corpus-pack] IndicVoices-R shard {idx_iv}/{len(iv_files)}: "
+                        f"indicvoices_r={source_counts.get('indicvoices_r', 0)}/{args.max_indicvoices_r} (total_utts={total_utts})",
+                        flush=True,
+                    )
+            _upload_and_prune_source("indicvoices_r")
+        except Exception as e:
+            print(f"[corpus-pack] IndicVoices-R warning: {e}", flush=True)
+
+    # 15. ARTPARK-IISc/Vaani (Bengali spontaneous speech, isTranscriptionAvailable is string "Yes"/"No")
+    if args.max_vaani > 0:
+        try:
+            bn_re = re.compile(r"[\u0980-\u09ff]")
+            vn_files = sorted(
+                f for f in _hf_call_retry(api.list_repo_files, "ARTPARK-IISc/Vaani", repo_type="dataset", label="list Vaani")
+                if f.startswith("audio/Bengali/") and f.endswith(".parquet")
+            )
+            random.Random(20261219).shuffle(vn_files)
+            vn_files = vn_files[: max(1, int(args.max_vaani_shards))]
+            vn_prefix = "ext_vaani" if args.append_existing else "shard"
+            t_vaani_start = time.monotonic()
+            for idx_vn, rel in enumerate(vn_files, 1):
+                if source_counts.get("vaani", 0) >= args.max_vaani:
+                    break
+                if (time.monotonic() - t_vaani_start) / 60.0 >= float(args.vaani_max_minutes):
+                    print(
+                        f"[corpus-pack] Vaani time budget reached ({args.vaani_max_minutes:.1f}m) at shard {idx_vn - 1}/{len(vn_files)}",
+                        flush=True,
+                    )
+                    break
+                vpq = _hf_download_retry("ARTPARK-IISc/Vaani", rel, repo_type="dataset", local_dir=str(raw_tmp))
+                try:
+                    meta_tbl = pq.read_table(vpq, columns=["isTranscriptionAvailable", "transcript"])
+                    avail_col = meta_tbl.column("isTranscriptionAvailable").to_pylist()
+                    tx_col = meta_tbl.column("transcript").to_pylist()
+                    match_idxs = [
+                        ri for ri, (is_t, tx_v) in enumerate(zip(avail_col, tx_col))
+                        if str(is_t or "").strip().lower() in ("yes", "true", "1")
+                        and tx_v is not None
+                        and bn_re.search(str(tx_v)) is not None
+                    ]
+                    del meta_tbl
+                    if match_idxs:
+                        sub_tbl = pq.read_table(vpq, columns=["audio", "transcript"]).take(match_idxs)
+                        for aud, txt_raw in zip(sub_tbl.column("audio").to_pylist(), sub_tbl.column("transcript").to_pylist()):
+                            if source_counts.get("vaani", 0) >= args.max_vaani:
+                                break
+                            raw_b = aud.get("bytes") if isinstance(aud, dict) else (aud if isinstance(aud, (bytes, bytearray)) else None)
+                            if txt_raw and raw_b:
+                                wav, dur = _decode_wav_bytes(bytes(raw_b), max_sec=29.5, drop_over_max=True)
+                                if wav is not None:
+                                    _push_train(wav, str(txt_raw), "vaani", dur, shard_prefix=vn_prefix)
+                        del sub_tbl
+                    pa.default_memory_pool().release_unused()
+                finally:
+                    vpq.unlink(missing_ok=True)
+                if idx_vn % 15 == 0 or source_counts.get("vaani", 0) >= args.max_vaani:
+                    print(
+                        f"[corpus-pack] Vaani shard {idx_vn}/{len(vn_files)}: "
+                        f"vaani={source_counts.get('vaani', 0)}/{args.max_vaani} (total_utts={total_utts})",
+                        flush=True,
+                    )
+            _upload_and_prune_source("vaani")
+        except Exception as e:
+            print(f"[corpus-pack] Vaani warning: {e}", flush=True)
+
+    # 16. psdn-ai/bangla-10k (STRICTLY data/preview/ ONLY; gracefully skips on HTTP 403)
+    if args.max_bangla10k > 0:
+        try:
+            b10k_files = sorted(
+                f for f in _hf_call_retry(api.list_repo_files, "psdn-ai/bangla-10k", repo_type="dataset", label="list bangla-10k")
+                if f.startswith("data/preview/") and f.endswith(".parquet")
+            )
+            b10k_prefix = "ext_bangla10k" if args.append_existing else "shard"
+            for idx_b10k, rel in enumerate(b10k_files, 1):
+                if source_counts.get("bangla10k", 0) >= args.max_bangla10k:
+                    break
+                bpq10 = _hf_download_retry("psdn-ai/bangla-10k", rel, repo_type="dataset", local_dir=str(raw_tmp))
+                try:
+                    tbl = pq.read_table(bpq10)
+                    for wav, txt, dur in _iter_parquet_audio_rows(
+                        tbl,
+                        text_cols=("transcription", "text", "sentence"),
+                        max_needed=(args.max_bangla10k - source_counts.get("bangla10k", 0)) + 64,
+                        seed=20261219,
+                        normalize_fn=normalize_eval_text,
+                        max_sec=29.5,
+                    ):
+                        if source_counts.get("bangla10k", 0) >= args.max_bangla10k:
+                            break
+                        _push_train(wav, txt, "bangla10k", dur, shard_prefix=b10k_prefix)
+                    del tbl
+                    pa.default_memory_pool().release_unused()
+                finally:
+                    bpq10.unlink(missing_ok=True)
+                if idx_b10k % 10 == 0 or source_counts.get("bangla10k", 0) >= args.max_bangla10k:
+                    print(
+                        f"[corpus-pack] bangla-10k preview shard {idx_b10k}/{len(b10k_files)}: "
+                        f"bangla10k={source_counts.get('bangla10k', 0)}/{args.max_bangla10k}",
+                        flush=True,
+                    )
+            _upload_and_prune_source("bangla10k")
+        except Exception as e:
+            if _is_gated_exc(e):
+                print("[corpus-pack] psdn-ai/bangla-10k still gated (403); skipping cleanly", flush=True)
+            else:
+                print(f"[corpus-pack] psdn-ai/bangla-10k warning: {e}", flush=True)
+
+    if args.append_existing:
+        try:
+            rfiles_final = _hf_call_retry(api.list_repo_files, args.target_repo, repo_type="dataset", label="list final shards")
+            remote_sh_n = sum(1 for f in rfiles_final if f.startswith("train/") and f.endswith(".parquet"))
+        except Exception:
+            remote_sh_n = None
+        summary = _build_merged_manifest(remote_shard_count=remote_sh_n)
+        manifest_json = json.dumps(summary, indent=2, ensure_ascii=False, allow_nan=False)
+        (pack_dir / "corpus_manifest.json").write_text(manifest_json, encoding="utf-8")
+        (out_dir / "eval_metrics.json").write_text(manifest_json, encoding="utf-8")
+        print(f"[corpus-pack] APPEND DONE ({summary['total_utts']} utts, {summary['total_hours']}h, {summary['shard_count']} shards)", flush=True)
+        return 0
+
     _flush_shard()
 
-    summary = {
-        "track": "asr_corpus",
-        "dry_run": False,
-        "target_repo": args.target_repo,
-        "total_utts": total_utts,
-        "total_hours": round(total_sec / 3600.0, 2),
-        "shard_count": shard_idx,
-        "eval_counts": (eval_counts_override if reused_eval else {sp: len(rows) for sp, rows in eval_rows.items()}),
-        "source_counts": source_counts,
-        "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-    }
+    summary = _build_merged_manifest()
     manifest_json = json.dumps(summary, indent=2, ensure_ascii=False, allow_nan=False)
     (pack_dir / "corpus_manifest.json").write_text(manifest_json, encoding="utf-8")
     (out_dir / "eval_metrics.json").write_text(manifest_json, encoding="utf-8")

@@ -11,6 +11,7 @@ import importlib.util
 import io
 import json
 import math
+import os
 from pathlib import Path
 import random
 import re
@@ -341,6 +342,30 @@ def build_asr_eval_sets(cache_dir: Path, *, eval_n: int = 100, include_all_split
     return eval_sets
 
 
+def _resolve_hf_token() -> str | None:
+    for env_k in ("HF_TOKEN", "HUGGING_FACE_HUB_TOKEN", "HUGGINGFACE_HUB_TOKEN"):
+        val = os.environ.get(env_k, "").strip()
+        if val:
+            return val
+    candidates = [
+        os.environ.get("SHOBDO_HF_TOKEN_FILE", ""),
+        str(Path.home() / ".cache" / "huggingface" / "token"),
+        "/home/ubuntu/.cache/huggingface/token",
+    ]
+    for fp in candidates:
+        if not fp:
+            continue
+        try:
+            p = Path(fp)
+            if p.is_file():
+                tok = p.read_text(encoding="utf-8").strip()
+                if tok:
+                    return tok
+        except OSError:
+            continue
+    return None
+
+
 def _is_ctc_model_type(cfg_mt: str) -> bool:
     """Return True only when config model_type belongs to a CTC acoustic architecture."""
     mt = str(cfg_mt or "").lower()
@@ -395,13 +420,45 @@ def evaluate_asr_baseline(
     import jiwer
     import torch
     from huggingface_hub import HfApi
-    from transformers import AutoConfig, AutoModelForCTC, AutoProcessor, WhisperForConditionalGeneration, WhisperProcessor
+    from transformers import AutoConfig, AutoModel, AutoModelForCTC, AutoProcessor, WhisperForConditionalGeneration, WhisperProcessor
 
     t0 = time.monotonic()
     processor = None
     model = None
     qwen_wrapper = None
     try:
+        if "indic-conformer" in model_id.lower():
+            hf_tok = _resolve_hf_token()
+            model = AutoModel.from_pretrained(model_id, trust_remote_code=True, token=hf_tok)
+            split_results = {}
+            for name, items in eval_sets.items():
+                refs, hyps = [], []
+                total_audio_s = sum(float(it.get("dur") or 0.0) for it in items)
+                split_t0 = time.monotonic()
+                for it in items:
+                    wav = _load_pcm16(Path(it["path"]))
+                    wav_t = torch.from_numpy(wav).unsqueeze(0).float()
+                    try:
+                        hyp = model(wav_t, "bn", "rnnt")
+                    except Exception:
+                        hyp = model(wav_t, "bn", "ctc")
+                    refs.append(it["norm"])
+                    hyps.append(normalize_eval_text(str(hyp or "")) or "<empty>")
+                infer_s = max(1e-6, time.monotonic() - split_t0)
+                split_results[name] = {
+                    "wer_pct": round(float(jiwer.wer(refs, hyps)) * 100.0, 2),
+                    "cer_pct": round(float(jiwer.cer(refs, hyps)) * 100.0, 2),
+                    "rtf": round(infer_s / max(total_audio_s, 1e-6), 4),
+                    "n": len(refs),
+                }
+            return {
+                "status": "ok",
+                "model_id": model_id,
+                "dtype": "onnx-fp32",
+                "elapsed_s": round(time.monotonic() - t0, 2),
+                "metrics": split_results,
+            }
+
         if "qwen3-asr" in model_id.lower():
             from scripts.v3.train_qwen3_asr_v3 import _load_qwen3_asr, evaluate_qwen3
 
@@ -894,6 +951,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--cache-dir", type=Path, default=Path("/content/v3_bench_cache"), help="Eval dataset cache dir (default: /content/v3_bench_cache)")
     p.add_argument("--batch-size", type=int, default=0, help="ASR batch size override (0 = auto from GPU VRAM)")
     p.add_argument("--extra-sota-baselines", action="store_true", help="Benchmark BanglaASR, Kaggle 1st-place tugstugi, whisper-large-v3, and Qwen3-ASR-1.7B across all 5 splits.")
+    p.add_argument("--all-5-splits", action="store_true", help="Evaluate on all 5 locked held-out splits without adding EXTRA_SOTA_BASELINES.")
     p.add_argument("--no-install", action="store_true", help="Skip automatic pip/apt dependency checks")
     return p.parse_args(argv)
 
@@ -921,6 +979,12 @@ def main(argv: list[str] | None = None) -> int:
 
     import torch
 
+    if not args.no_install and any("indic-conformer" in m.lower() for m in asr_models):
+        ort_pkg = "onnxruntime-gpu" if torch.cuda.is_available() else "onnxruntime"
+        res_ort = subprocess.run([sys.executable, "-m", "pip", "install", "-q", ort_pkg], check=False)
+        if res_ort.returncode != 0 and ort_pkg != "onnxruntime":
+            subprocess.run([sys.executable, "-m", "pip", "install", "-q", "onnxruntime"], check=False)
+
     t_start = time.monotonic()
     device = "cuda" if torch.cuda.is_available() else "cpu"
     use_bf16 = bool(device == "cuda" and torch.cuda.get_device_capability(0)[0] >= 8)
@@ -933,7 +997,7 @@ def main(argv: list[str] | None = None) -> int:
 
     asr_results: dict[str, Any] = {}
     if asr_models:
-        asr_eval_sets = build_asr_eval_sets(args.cache_dir, eval_n=args.eval_n_asr, include_all_splits=bool(args.extra_sota_baselines))
+        asr_eval_sets = build_asr_eval_sets(args.cache_dir, eval_n=args.eval_n_asr, include_all_splits=bool(args.extra_sota_baselines or args.all_5_splits))
         for model_id in asr_models:
             try:
                 asr_results[model_id] = evaluate_asr_baseline(

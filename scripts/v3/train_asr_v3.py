@@ -455,6 +455,62 @@ def _spot_check_audio_paths(items: Any) -> bool:
     return bool(first_p and last_p and Path(str(first_p)).is_file() and Path(str(last_p)).is_file())
 
 
+def _interleave_train_parquets(parquets: list[str]) -> list[str]:
+    """Spread base shards and round-robin interleave ext_<source>_* shards across sources."""
+    groups: dict[str, list[str]] = {}
+    for rel in sorted(parquets):
+        stem = Path(rel).stem
+        if stem.startswith("ext_"):
+            parts = stem.split("_")
+            # ext_indicvoices_r_0001 -> ext_indicvoices_r
+            key = "_".join(parts[:-1]) if len(parts) >= 3 and parts[-1].isdigit() else stem
+        else:
+            key = "shard"
+        groups.setdefault(key, []).append(rel)
+
+    if "shard" in groups and len(groups["shard"]) > 2:
+        sh = groups["shard"]
+        # Stride base shards so early (Ben-10/SUBAK.KO), mid (CV22), and late (Shrutilipi) mix evenly
+        stride = max(1, len(sh) // 6)
+        strided: list[str] = []
+        for off in range(stride):
+            strided.extend(sh[off::stride])
+        groups["shard"] = strided
+
+    ordered_keys = (["shard"] if "shard" in groups else []) + sorted(k for k in groups if k != "shard")
+    out: list[str] = []
+    max_len = max((len(groups[k]) for k in ordered_keys), default=0)
+    for idx in range(max_len):
+        for k in ordered_keys:
+            if idx < len(groups[k]):
+                out.append(groups[k][idx])
+    return out
+
+
+def _fetch_remote_corpus_version(corpus_repo: str, raw_tmp: Path) -> str:
+    """Return compact version string for remote corpus_manifest.json, or '' if unavailable."""
+    if not corpus_repo:
+        return ""
+    mp: Path | None = None
+    try:
+        mp = _hf_download_retry(
+            corpus_repo,
+            "corpus_manifest.json",
+            repo_type="dataset",
+            local_dir=str(raw_tmp / "_manifest_chk"),
+        )
+        data = json.loads(Path(mp).read_text(encoding="utf-8"))
+        return f"{data.get('total_utts', 0)}:{data.get('shard_count', 0)}:{data.get('generated_at_utc', '')}"
+    except Exception:
+        return ""
+    finally:
+        if mp is not None:
+            try:
+                Path(mp).unlink(missing_ok=True)
+            except Exception:
+                pass
+
+
 def build_datasets(
     cache_dir: Path,
     *,
@@ -544,15 +600,19 @@ def build_datasets(
         except Exception:
             cached_eval_n = -1
         exact_match = cached_ba == build_args
+        remote_ver = _fetch_remote_corpus_version(str(corpus_repo), raw_tmp) if corpus_repo else ""
+        cached_ver = str(cached_manifest.get("corpus_version") or "")
+        version_ok = (not remote_ver) or (cached_ver == remote_ver)
         packed_match = (
             bool(corpus_repo)
             and cached_ba.get("corpus_repo") == str(corpus_repo)
             and str(cached_ba.get("pseudo_manifest") or "") == str(pseudo_manifest)
             and cached_eval_n == int(eval_n)
             and (bool(cached_manifest.get("packed_corpus_loaded")) or len(cached_train) >= 200000)
+            and version_ok
         )
         if (
-            (exact_match or packed_match)
+            ((exact_match and (not corpus_repo or version_ok)) or packed_match)
             and required_evals <= set(cached_eval.keys())
             and all(_spot_check_audio_paths(cached_eval.get(sp)) for sp in required_evals)
             and _spot_check_audio_paths(cached_train)
@@ -664,7 +724,9 @@ def build_datasets(
                     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, allow_nan=False), encoding="utf-8")
                     return manifest
             elif (not effective_eval_only) and required_evals <= set(eval_parquets.keys()) and train_parquets:
-                print(f"[asr-v3] Fast-loading pre-packed corpus from {corpus_repo} ({len(train_parquets)} train shards)...", flush=True)
+                train_parquets = _interleave_train_parquets(train_parquets)
+                remote_ver = _fetch_remote_corpus_version(corpus_repo, raw_tmp)
+                print(f"[asr-v3] Fast-loading pre-packed corpus from {corpus_repo} ({len(train_parquets)} interleaved train shards)...", flush=True)
                 _load_packed_evals()
                 train_items: list[dict[str, Any]] = []
                 min_free_bytes = int(max(0.0, float(min_free_disk_gb)) * 1e9)
@@ -763,6 +825,7 @@ def build_datasets(
                         "eval": eval_sets,
                         "build_args": build_args,
                         "packed_corpus_loaded": True,
+                        "corpus_version": remote_ver,
                     }
                     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, allow_nan=False), encoding="utf-8")
                     return manifest
@@ -2277,6 +2340,11 @@ def main() -> int:
         "indictts": 0.04,
         "fleurs_train": 0.04,
         "fleurs_r": 0.04,
+        "kathbath": 0.14,
+        "indicvoices_r": 0.14,
+        "rasa": 0.08,
+        "vaani": 0.14,
+        "bangla10k": 0.20,
         "pseudo": 0.14,
     }
     for part in str(args.source_weights or "").split(","):

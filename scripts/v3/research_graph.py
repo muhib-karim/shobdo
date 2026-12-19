@@ -898,7 +898,7 @@ def propose_next_experiments(
             "--include-fleurs-train",
             "--source-balanced",
         ]
-        w4_clean_sw = "subakko=0.32,shrutilipi=0.26,ben10=0.14,common_voice=0.10,telecom=0.08,fleurs_train=0.06,banglish=0.04"
+        w4_clean_sw = "subakko=0.22,kathbath=0.14,indicvoices_r=0.12,vaani=0.12,shrutilipi=0.14,ben10=0.10,rasa=0.05,common_voice=0.05,telecom=0.03,fleurs_train=0.02,banglish=0.01"
         if (
             "V4-CORPUS-PACK-1000H" not in done_or_queued
             and not families.get("asr_corpus::root", {}).get("pruned")
@@ -930,6 +930,72 @@ def propose_next_experiments(
                     "--max-indictts", "15000",
                     "--include-fleurs-train",
                     "--include-fleurs-r",
+                ],
+            })
+        if (
+            str((nodes.get("V4-CORPUS-PACK-1000H") or {}).get("status") or "") == "KEEP"
+            and "V4-CORPUS-GATED-1500H" not in done_or_queued
+            and not families.get("asr_corpus::root", {}).get("pruned")
+        ):
+            proposals.append({
+                "exp_id": "V4-CORPUS-GATED-1500H",
+                "parent_id": "V4-CORPUS-PACK-1000H",
+                "track": "asr_corpus",
+                "preferred_account": "karim",
+                "session_prefix": "shobdo-v4-pack-gated",
+                "hf_repo": "muhib-karim/shobdo-v3-asr-corpus",
+                "hf_subdir": "",
+                "local_dir": "results/v3/v4_corpus_gated_1500h",
+                "script": "scripts/v3/pack_asr_corpus_v3.py",
+                "tiers": "CPU-HM,CPU",
+                "keep_warm": False,
+                "max_hours": 5.5,
+                "mutation": "infra_corpus_gated_1500h_append",
+                "hypothesis": "Incrementally append unlocked clean-room Kathbath (~116h), Rasa (~57h), IndicVoices-R (~112h), Vaani (~162h), and opportunistic bangla-10k preview shards",
+                "args": [
+                    "--target-repo", "muhib-karim/shobdo-v3-asr-corpus",
+                    "--append-existing",
+                    "--reuse-existing-eval",
+                    "--max-subak-shards", "0",
+                    "--max-shrutilipi", "0",
+                    "--max-cv", "0",
+                    "--max-ben10", "0",
+                    "--max-telecom", "0",
+                    "--max-banglish", "0",
+                    "--max-indictts", "0",
+                    "--max-kathbath", "50000",
+                    "--max-indicvoices-r", "42000",
+                    "--max-rasa", "32000",
+                    "--max-vaani", "65000",
+                    "--max-vaani-shards", "180",
+                    "--vaani-max-minutes", "110",
+                    "--max-bangla10k", "120000",
+                ],
+            })
+        if (
+            "V4-SOTA-INDIC-CONFORMER-01" not in done_or_queued
+            and not families.get("asr_sota_bench::root", {}).get("pruned")
+        ):
+            proposals.append({
+                "exp_id": "V4-SOTA-INDIC-CONFORMER-01",
+                "track": "asr_sota_bench",
+                "preferred_account": "muhib",
+                "session_prefix": "shobdo-v4-sota-ic",
+                "hf_repo": "muhib-karim/shobdo-v3-asr",
+                "hf_subdir": "",
+                "local_dir": "results/v3/v4_sota_indic_conformer",
+                "script": "scripts/v3/bench_v3_baselines.py",
+                "tiers": "H100,A100,G4,L4,T4-HM,T4",
+                "keep_warm": True,
+                "max_hours": 1.5,
+                "mutation": "sota_bench_indic_conformer_600m",
+                "hypothesis": "Benchmark unlocked MIT ai4bharat/indic-conformer-600m-multilingual across all 5 locked held-out Bangla splits",
+                "args": [
+                    "--skip-doc",
+                    "--no-upload",
+                    "--all-5-splits",
+                    "--asr-baselines", "ai4bharat/indic-conformer-600m-multilingual",
+                    "--eval-n-asr", "100",
                 ],
             })
         if (

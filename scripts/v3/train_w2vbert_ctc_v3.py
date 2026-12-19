@@ -732,7 +732,23 @@ def main(argv: list[str] | None = None) -> int:
     source_buckets: dict[str, list[int]] = {}
     for i_s, it_s in enumerate(train_items):
         source_buckets.setdefault(str(it_s.get("source") or "subakko"), []).append(i_s)
-    src_w_map = {"subakko": 0.25, "shrutilipi": 0.22, "ben10": 0.18, "common_voice": 0.13, "telecom": 0.10, "banglish": 0.06, "indictts": 0.03, "fleurs_train": 0.03}
+    src_w_map = {
+        "subakko": 0.25,
+        "shrutilipi": 0.22,
+        "ben10": 0.18,
+        "common_voice": 0.13,
+        "telecom": 0.10,
+        "banglish": 0.06,
+        "indictts": 0.03,
+        "fleurs_train": 0.03,
+        "fleurs_r": 0.04,
+        "kathbath": 0.14,
+        "indicvoices_r": 0.14,
+        "rasa": 0.08,
+        "vaani": 0.14,
+        "bangla10k": 0.20,
+        "pseudo": 0.12,
+    }
     for part in str(args.source_weights or "").split(","):
         if "=" in part:
             k_w, v_w = part.split("=", 1)

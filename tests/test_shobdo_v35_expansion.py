@@ -728,6 +728,159 @@ class TestWave4AggressiveExpansion(unittest.TestCase):
         self.assertIn("--low-cu-alert", ar_src)
         self.assertIn("stale_after_crash", ar_src)
 
+    def test_wave45_pack_corpus_gated_flags_and_guards(self) -> None:
+        pack_src = (REPO_ROOT / "scripts" / "v3" / "pack_asr_corpus_v3.py").read_text(encoding="utf-8")
+        self.assertIn("\nimport shutil\n", pack_src)
+        self.assertIn('f.startswith("data/preview/")', pack_src)
+        self.assertIn('"audio_filepath"', pack_src)
+        self.assertIn("isTranscriptionAvailable", pack_src)
+        self.assertEqual(pack_src.count("ThreadPoolExecutor(max_workers=12)"), 2)
+
+        pack_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "pack_asr_corpus_v3.py", "shobdo_test_pack_w45")
+        p_args = pack_mod.build_parser().parse_args([
+            "--append-existing",
+            "--max-kathbath", "100",
+            "--max-indicvoices-r", "100",
+            "--max-rasa", "100",
+            "--max-vaani", "100",
+            "--max-vaani-shards", "20",
+            "--vaani-max-minutes", "15",
+            "--max-bangla10k", "100",
+        ])
+        self.assertTrue(p_args.append_existing)
+        self.assertEqual(p_args.max_kathbath, 100)
+        self.assertEqual(p_args.max_vaani_shards, 20)
+        self.assertEqual(p_args.vaani_max_minutes, 15.0)
+        self.assertEqual(p_args.max_bangla10k, 100)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_d = Path(tmp) / "pack_w45"
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(REPO_ROOT / "scripts" / "v3" / "pack_asr_corpus_v3.py"),
+                    "--dry-run",
+                    "--append-existing",
+                    "--max-kathbath", "100",
+                    "--max-rasa", "100",
+                    "--max-indicvoices-r", "100",
+                    "--max-vaani", "100",
+                    "--max-bangla10k", "100",
+                    "--out-dir", str(out_d),
+                ],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            payload = strict_json_loads((out_d / "eval_metrics.json").read_text(encoding="utf-8"))
+            assert_all_numbers_finite(payload)
+            self.assertTrue(payload["dry_run"])
+
+    def test_wave45_interleave_parquets_and_corpus_version_cache(self) -> None:
+        asr_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py", "shobdo_test_asr_w45")
+        inp = [
+            "train/shard_0000.parquet",
+            "train/shard_0001.parquet",
+            "train/shard_0002.parquet",
+            "train/shard_0003.parquet",
+            "train/ext_kathbath_0000.parquet",
+            "train/ext_kathbath_0001.parquet",
+            "train/ext_rasa_0000.parquet",
+            "train/ext_vaani_0000.parquet",
+            "train/ext_indicvoices_r_0000.parquet",
+        ]
+        out = asr_mod._interleave_train_parquets(inp)
+        self.assertEqual(sorted(out), sorted(inp))
+        # First 5 entries must hit every source bucket (no source starved at end)
+        first5_prefixes = set()
+        for rel in out[:5]:
+            stem = Path(rel).stem
+            if stem.startswith("ext_"):
+                parts = stem.split("_")
+                first5_prefixes.add("_".join(parts[:-1]))
+            else:
+                first5_prefixes.add("shard")
+        self.assertEqual(first5_prefixes, {"shard", "ext_indicvoices_r", "ext_kathbath", "ext_rasa", "ext_vaani"})
+
+        asr_src = (REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py").read_text(encoding="utf-8")
+        self.assertIn("corpus_version", asr_src)
+        self.assertIn("_fetch_remote_corpus_version", asr_src)
+        for src_k in ('"kathbath": 0.14', '"indicvoices_r": 0.14', '"rasa": 0.08', '"vaani": 0.14', '"bangla10k": 0.20'):
+            self.assertIn(src_k, asr_src)
+
+    def test_wave45_indic_conformer_bench_and_research_graph(self) -> None:
+        from unittest import mock
+
+        bench_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "bench_v3_baselines.py", "shobdo_test_bench_w45")
+        b_args = bench_mod.parse_args(["--all-5-splits", "--skip-doc", "--no-upload"])
+        self.assertTrue(b_args.all_5_splits)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            wav_p = Path(tmp) / "u0.npy"
+            wav_p.write_bytes(b"")
+            eval_sets = {"fleurs_bn_test": [{"path": str(wav_p), "norm": "আমি বাড়ি যাচ্ছি", "dur": 1.0}]}
+
+            def _fake_model(wav_t, lang, mode):
+                self.assertEqual(lang, "bn")
+                if mode == "rnnt":
+                    raise RuntimeError("rnnt fallback test")
+                return "আমি বাড়ি যাচ্ছি"
+
+            fake_transformers = mock.MagicMock()
+            fake_transformers.AutoModel.from_pretrained.return_value = _fake_model
+            fake_jiwer = mock.MagicMock()
+            fake_jiwer.wer.return_value = 0.0
+            fake_jiwer.cer.return_value = 0.0
+            fake_torch = mock.MagicMock()
+            fake_torch.from_numpy.return_value.unsqueeze.return_value.float.return_value = "WAV"
+
+            with (
+                mock.patch.dict(
+                    sys.modules,
+                    {"transformers": fake_transformers, "jiwer": fake_jiwer, "torch": fake_torch, "huggingface_hub": mock.MagicMock()},
+                ),
+                mock.patch.object(bench_mod, "_load_pcm16", return_value=[0.0] * 16000),
+            ):
+                res = bench_mod.evaluate_asr_baseline(
+                    "ai4bharat/indic-conformer-600m-multilingual",
+                    eval_sets,
+                    device="cpu",
+                    dtype="float32",
+                    batch_size=1,
+                )
+            self.assertEqual(res["status"], "ok")
+            self.assertEqual(res["dtype"], "onnx-fp32")
+            self.assertEqual(res["metrics"]["fleurs_bn_test"]["wer_pct"], 0.0)
+            self.assertEqual(res["metrics"]["fleurs_bn_test"]["n"], 1)
+
+        rg = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_w45")
+        g_running = {
+            "schema_version": 1,
+            "nodes": {"V4-CORPUS-PACK-1000H": {"exp_id": "V4-CORPUS-PACK-1000H", "track": "asr_corpus", "status": "running"}},
+            "edges": [],
+            "pareto_frontier": [],
+            "families": {},
+        }
+        p_running = {p["exp_id"]: p for p in rg.propose_next_experiments(g_running, active_ids={"V4-CORPUS-PACK-1000H"}, pending_ids=set(), corpus_ready=True, kenlm_ready=True)}
+        self.assertNotIn("V4-CORPUS-GATED-1500H", p_running)
+        self.assertIn("V4-SOTA-INDIC-CONFORMER-01", p_running)
+
+        g_done = {
+            "schema_version": 1,
+            "nodes": {"V4-CORPUS-PACK-1000H": {"exp_id": "V4-CORPUS-PACK-1000H", "track": "asr_corpus", "status": "KEEP"}},
+            "edges": [],
+            "pareto_frontier": [],
+            "families": {},
+        }
+        p_done = {p["exp_id"]: p for p in rg.propose_next_experiments(g_done, active_ids=set(), pending_ids=set(), corpus_ready=True, kenlm_ready=True)}
+        self.assertIn("V4-CORPUS-GATED-1500H", p_done)
+        self.assertIn("--append-existing", p_done["V4-CORPUS-GATED-1500H"]["args"])
+        self.assertIn("--max-bangla10k", p_done["V4-CORPUS-GATED-1500H"]["args"])
+        self.assertIn("V4-SOTA-INDIC-CONFORMER-01", p_done)
+
 
 if __name__ == "__main__":
     unittest.main()

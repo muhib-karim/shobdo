@@ -3511,7 +3511,7 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
                     eval_only=True,
                 )
                 self.assertEqual(list_calls, [])
-                self.assertEqual(dl_calls, [])
+                self.assertEqual([f for f in dl_calls if f != "corpus_manifest.json"], [])
                 self.assertEqual(len(warm_res["train"]), 4)
                 self.assertEqual(warm_ev["train"], [])
                 self.assertEqual(sorted(warm_ev["eval"].keys()), list(eval_splits))
