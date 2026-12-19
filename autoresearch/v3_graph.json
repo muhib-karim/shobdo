@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-19T12:29:11Z",
+  "updated_at_utc": "2026-12-19T13:09:44Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -1039,7 +1039,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:44:43Z",
-      "updated_at_utc": "2026-12-19T12:20:31Z",
+      "updated_at_utc": "2026-12-19T13:07:11Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -1996,7 +1996,7 @@
       ],
       "status": "running",
       "created_at_utc": "2026-12-18T18:36:01Z",
-      "updated_at_utc": "2026-12-19T10:33:26Z",
+      "updated_at_utc": "2026-12-19T12:30:02Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -2099,7 +2099,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T18:38:19Z",
-      "updated_at_utc": "2026-12-19T12:19:30Z"
+      "updated_at_utc": "2026-12-19T12:54:50Z"
     },
     "V3-ASR-ROOT-V6-M1-M2": {
       "exp_id": "V3-ASR-ROOT-V6-M1-M2",
@@ -2974,7 +2974,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T06:50:28Z",
-      "updated_at_utc": "2026-12-19T12:23:07Z"
+      "updated_at_utc": "2026-12-19T12:56:51Z"
     },
     "V3-ASR-TURBO-R128-EMB": {
       "exp_id": "V3-ASR-TURBO-R128-EMB",
@@ -3041,7 +3041,7 @@
       ],
       "status": "running",
       "created_at_utc": "2026-12-19T07:07:14Z",
-      "updated_at_utc": "2026-12-19T11:47:54Z",
+      "updated_at_utc": "2026-12-19T12:29:57Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -3109,7 +3109,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T07:07:24Z",
-      "updated_at_utc": "2026-12-19T12:22:22Z",
+      "updated_at_utc": "2026-12-19T12:55:52Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -3853,9 +3853,16 @@
         "--include-fleurs-train",
         "--include-fleurs-r"
       ],
-      "status": "running",
+      "status": "KEEP",
       "created_at_utc": "2026-12-19T08:54:49Z",
-      "updated_at_utc": "2026-12-19T10:40:51Z"
+      "updated_at_utc": "2026-12-19T13:09:44Z",
+      "primary_metric": "total_utts",
+      "score": 424386.0,
+      "composite_wer": null,
+      "split_wers": {},
+      "step_or_epoch": "pack",
+      "gpu": "CPU",
+      "elapsed_s": 2374.5
     },
     "V4-KENLM-5G-15M": {
       "exp_id": "V4-KENLM-5G-15M",
@@ -3956,7 +3963,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T08:55:28Z",
-      "updated_at_utc": "2026-12-19T12:28:43Z"
+      "updated_at_utc": "2026-12-19T13:02:25Z"
     },
     "V4-ASR-MED-FULL-01": {
       "exp_id": "V4-ASR-MED-FULL-01",
@@ -3964,7 +3971,7 @@
       "parent_id": null,
       "hf_repo": "muhib-karim/shobdo-v3-asr",
       "hf_subdir": "challengers/asr_v7_medium_full",
-      "model_size_mb": 1530.0,
+      "model_size_mb": 1480.0,
       "hypothesis": "Train 24-decoder-layer Whisper-medium Full FT (Kaggle #1 architecture) with dropout=0.10, beam=4, clean balanced weights",
       "script": "scripts/v3/train_asr_v3.py",
       "args": [
@@ -4029,7 +4036,7 @@
       ],
       "status": "running",
       "created_at_utc": "2026-12-19T08:55:57Z",
-      "updated_at_utc": "2026-12-19T11:40:55Z"
+      "updated_at_utc": "2026-12-19T12:30:12Z"
     },
     "V4-ASR-LV3-R128-01": {
       "exp_id": "V4-ASR-LV3-R128-01",
@@ -4102,7 +4109,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T08:56:07Z",
-      "updated_at_utc": "2026-12-19T12:14:11Z"
+      "updated_at_utc": "2026-12-19T13:04:27Z"
     },
     "V4-GER-QWEN06B-01": {
       "exp_id": "V4-GER-QWEN06B-01",
@@ -4135,7 +4142,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T08:59:37Z",
-      "updated_at_utc": "2026-12-19T12:11:03Z"
+      "updated_at_utc": "2026-12-19T13:02:52Z"
     },
     "V3-MOB-V6-02-M3": {
       "exp_id": "V3-MOB-V6-02-M3",
@@ -4286,7 +4293,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T09:32:53Z",
-      "updated_at_utc": "2026-12-19T12:27:58Z"
+      "updated_at_utc": "2026-12-19T13:00:18Z"
     },
     "V3-MOB-V6-02-M4": {
       "exp_id": "V3-MOB-V6-02-M4",
@@ -4475,7 +4482,7 @@
       ],
       "status": "running",
       "created_at_utc": "2026-12-19T10:39:50Z",
-      "updated_at_utc": "2026-12-19T12:10:53Z"
+      "updated_at_utc": "2026-12-19T12:30:17Z"
     },
     "V3-MOB-V6-02-M5": {
       "exp_id": "V3-MOB-V6-02-M5",
@@ -4545,6 +4552,153 @@
       "status": "pending",
       "created_at_utc": "2026-12-19T10:43:19Z",
       "updated_at_utc": "2026-12-19T12:14:55Z"
+    },
+    "V4-NBEST-KENLM-ROVER-03": {
+      "exp_id": "V4-NBEST-KENLM-ROVER-03",
+      "track": "asr_rescore",
+      "parent_id": "V4-KENLM-5G-15M",
+      "hf_repo": "muhib-karim/shobdo-v3-asr",
+      "hf_subdir": "",
+      "model_size_mb": 1900.0,
+      "hypothesis": "Re-score N-best beam=5 hypotheses using 15M-line 5-gram KenLM and updated Wave-4 checkpoints",
+      "script": "scripts/v3/rescore_nbest_v3.py",
+      "args": [
+        "--corpus-repo",
+        "muhib-karim/shobdo-v3-asr-corpus",
+        "--beam-size",
+        "5"
+      ],
+      "status": "running",
+      "created_at_utc": "2026-12-19T12:31:14Z",
+      "updated_at_utc": "2026-12-19T12:31:14Z"
+    },
+    "V3-MOB-V6-02-M6": {
+      "exp_id": "V3-MOB-V6-02-M6",
+      "track": "asr_mobile",
+      "parent_id": "V3-MOB-V6-02",
+      "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
+      "hf_subdir": "",
+      "model_size_mb": 185.0,
+      "hypothesis": "Mutate V3-MOB-V6-02: target worst split (ben10_dialect_test), steps=11500, lr=1.44e-05",
+      "script": "scripts/v3/train_asr_v3.py",
+      "args": [
+        "--hf-repo",
+        "muhib-karim/shobdo-v3-asr-mobile",
+        "--base-model",
+        "openai/whisper-small",
+        "--full-finetune",
+        "--max-steps",
+        "11500",
+        "--max-minutes",
+        "195",
+        "--eval-every",
+        "250",
+        "--lr",
+        "1.44e-05",
+        "--speed-perturb-prob",
+        "0.25",
+        "--pack-audio-prob",
+        "0.30",
+        "--ema-decay",
+        "0.999",
+        "--chunk-eval-sec",
+        "29.0",
+        "--specaug-prob",
+        "0.55",
+        "--label-smoothing",
+        "0.03",
+        "--eval-beams",
+        "2",
+        "--noise-prob",
+        "0.22",
+        "--skip-initial-eval",
+        "--corpus-repo",
+        "muhib-karim/shobdo-v3-asr-corpus",
+        "--max-subak-shards",
+        "47",
+        "--max-indictts",
+        "10000",
+        "--max-ben10",
+        "10000",
+        "--max-cv",
+        "35000",
+        "--cv-repo",
+        "fsicoli/common_voice_22_0",
+        "--max-telecom",
+        "15000",
+        "--max-banglish",
+        "5500",
+        "--max-shrutilipi",
+        "120000",
+        "--eval-n",
+        "100",
+        "--include-fleurs-train",
+        "--source-balanced",
+        "--source-weights",
+        "ben10=0.36,subakko=0.22,shrutilipi=0.16,telecom=0.12,common_voice=0.08,banglish=0.06"
+      ],
+      "status": "pending",
+      "created_at_utc": "2026-12-19T12:34:58Z",
+      "updated_at_utc": "2026-12-19T12:57:19Z"
+    },
+    "V3-QWEN3-ASR-17B-01-M5-M1": {
+      "exp_id": "V3-QWEN3-ASR-17B-01-M5-M1",
+      "track": "asr_qwen3",
+      "parent_id": "V3-QWEN3-ASR-17B-01-M5",
+      "hf_repo": "muhib-karim/shobdo-v3-asr-qwen",
+      "hf_subdir": "",
+      "model_size_mb": 1650.0,
+      "hypothesis": "Mutate V3-QWEN3-ASR-17B-01-M5: target worst split (ben10_dialect_test), steps=7500, lr=3.11e-05",
+      "script": "scripts/v3/train_qwen3_asr_v3.py",
+      "args": [
+        "--hf-repo",
+        "muhib-karim/shobdo-v3-asr-qwen",
+        "--base-model",
+        "Qwen/Qwen3-ASR-1.7B",
+        "--lora-r",
+        "32",
+        "--max-steps",
+        "7500",
+        "--max-minutes",
+        "195",
+        "--eval-every",
+        "250",
+        "--lr",
+        "3.11e-05",
+        "--ema-decay",
+        "0.999",
+        "--noise-prob",
+        "0.25",
+        "--speed-perturb-prob",
+        "0.20",
+        "--corpus-repo",
+        "muhib-karim/shobdo-v3-asr-corpus",
+        "--max-subak-shards",
+        "47",
+        "--max-indictts",
+        "10000",
+        "--max-ben10",
+        "10000",
+        "--max-cv",
+        "35000",
+        "--cv-repo",
+        "fsicoli/common_voice_22_0",
+        "--max-telecom",
+        "15000",
+        "--max-banglish",
+        "5500",
+        "--max-shrutilipi",
+        "120000",
+        "--eval-n",
+        "100",
+        "--include-fleurs-train",
+        "--source-balanced",
+        "--source-weights",
+        "ben10=0.36,subakko=0.22,shrutilipi=0.16,telecom=0.12,common_voice=0.08,banglish=0.06"
+      ],
+      "status": "pending",
+      "created_at_utc": "2026-12-19T12:38:07Z",
+      "updated_at_utc": "2026-12-19T12:51:36Z"
     }
   },
   "edges": [
@@ -4922,6 +5076,26 @@
       "from_id": "V3-MOB-V6-02",
       "to_id": "V3-MOB-V6-02-M5",
       "mutation": "curriculum_ben10_dialect_test_lr1.4e-05"
+    },
+    {
+      "from_id": "V3-W2VBERT-01-M3",
+      "to_id": "V3-W2VBERT-01-M3-M11",
+      "mutation": "seed"
+    },
+    {
+      "from_id": "V4-KENLM-5G-15M",
+      "to_id": "V4-NBEST-KENLM-ROVER-03",
+      "mutation": "cpu_nbest_15m_kenlm_rover_v4"
+    },
+    {
+      "from_id": "V3-MOB-V6-02",
+      "to_id": "V3-MOB-V6-02-M6",
+      "mutation": "curriculum_ben10_dialect_test_lr1.4e-05"
+    },
+    {
+      "from_id": "V3-QWEN3-ASR-17B-01-M5",
+      "to_id": "V3-QWEN3-ASR-17B-01-M5-M1",
+      "mutation": "curriculum_ben10_dialect_test_lr3.1e-05"
     }
   ],
   "pareto_frontier": [
@@ -4948,7 +5122,7 @@
     },
     "asr_corpus::root": {
       "consecutive_discards": 0,
-      "keeps": 1,
+      "keeps": 2,
       "best_score": 259351.0,
       "pruned": false
     },

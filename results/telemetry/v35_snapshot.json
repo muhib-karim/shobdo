@@ -831,8 +831,8 @@
     }
   },
   "graph_summary": {
-    "n_edges": 75,
-    "n_nodes": 99,
+    "n_edges": 79,
+    "n_nodes": 102,
     "n_pareto": 1,
     "node_sizes_mb": {
       "V3-ASR-ROOT-V6-M1-M2-M1": 1550.0,
@@ -843,7 +843,7 @@
       "V3-QWEN3-ASR-17B-01": 1650.0,
       "V3-W2VBERT-01-M3": 590.0
     },
-    "updated_at_utc": "2026-12-19T12:29:11Z"
+    "updated_at_utc": "2026-12-19T13:09:44Z"
   },
   "schema_version": 1
 }
