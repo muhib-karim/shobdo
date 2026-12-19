@@ -1343,6 +1343,14 @@ def _asr_weighted_wer(metrics_dict: dict[str, Any]) -> float:
     return round(weighted_sum / total_w, 4)
 
 
+def _effective_eval_beams(eval_beams: int, *, backend: str, is_final_eval: bool) -> int:
+    """Use beam<=2 on intermediate TPU evals for speed, keeping full beam width on final/GPU evals."""
+    b = max(1, int(eval_beams))
+    if str(backend).lower() == "tpu" and not is_final_eval:
+        return min(2, b)
+    return b
+
+
 def _should_eval_ema(
     has_ema: bool,
     step: int,
@@ -2562,6 +2570,7 @@ def main() -> int:
 
                 is_final_eval = step >= args.max_steps or ((time.monotonic() - t_start) / 60.0) >= args.max_minutes
                 if step % args.eval_every == 0 or is_final_eval:
+                    cur_eval_beams = _effective_eval_beams(args.eval_beams, backend=backend, is_final_eval=is_final_eval)
                     t_raw_eval0 = time.monotonic()
                     ev = evaluate_model(
                         model,
@@ -2570,7 +2579,7 @@ def main() -> int:
                         device=device,
                         dtype=dtype,
                         batch_size=eval_bs,
-                        eval_beams=args.eval_beams,
+                        eval_beams=cur_eval_beams,
                         chunk_eval_sec=effective_chunk_eval_sec,
                         length_penalty=float(args.length_penalty),
                         repetition_penalty=float(args.repetition_penalty),
@@ -2596,7 +2605,7 @@ def main() -> int:
                             device=device,
                             dtype=dtype,
                             batch_size=eval_bs,
-                            eval_beams=args.eval_beams,
+                            eval_beams=cur_eval_beams,
                             chunk_eval_sec=effective_chunk_eval_sec,
                             length_penalty=float(args.length_penalty),
                             repetition_penalty=float(args.repetition_penalty),

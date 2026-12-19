@@ -357,6 +357,25 @@ def _wave4_clean_weights(split_wers: dict[str, float]) -> tuple[str, str]:
     )
 
 
+def _wave5_1300h_weights(split_wers: dict[str, float]) -> tuple[str, str]:
+    """Return balanced 11-source clean-room weights for the 1,300h+ Wave-5 push."""
+    if not split_wers:
+        return (
+            "subakko_bd_test",
+            "subakko=0.22,kathbath=0.14,indicvoices_r=0.13,vaani=0.12,shrutilipi=0.14,ben10=0.10,rasa=0.05,common_voice=0.04,telecom=0.03,fleurs_train=0.02,fleurs_r=0.01",
+        )
+    worst_sp = max(split_wers.items(), key=lambda kv: kv[1])[0]
+    if "ben10" in worst_sp:
+        return (
+            worst_sp,
+            "subakko=0.20,kathbath=0.13,indicvoices_r=0.12,vaani=0.12,shrutilipi=0.14,ben10=0.14,rasa=0.05,common_voice=0.04,telecom=0.03,fleurs_train=0.02,fleurs_r=0.01",
+        )
+    return (
+        worst_sp,
+        "subakko=0.22,kathbath=0.14,indicvoices_r=0.13,vaani=0.12,shrutilipi=0.14,ben10=0.10,rasa=0.05,common_voice=0.04,telecom=0.03,fleurs_train=0.02,fleurs_r=0.01",
+    )
+
+
 def _seed_v6_catalog() -> list[dict[str, Any]]:
     """Priority-ordered v3.5 breakthrough catalog across corpus, KenLM, W2V-BERT, Qwen3-ASR, Whisper & Doc."""
     corpus_args = [
@@ -1279,6 +1298,241 @@ def propose_next_experiments(
                 ],
             })
 
+        # 0c. Wave-5 1,300h+ Breakthrough Push (unlocked once V4-CORPUS-GATED-1500H completes KEEP)
+        if str((nodes.get("V4-CORPUS-GATED-1500H") or {}).get("status") or "") == "KEEP":
+            _w5_sp, w5_clean_sw = _wave5_1300h_weights({})
+            del _w5_sp
+            if (
+                "V5-MOB-1300H-PUSH" not in done_or_queued
+                and not families.get("asr_mobile::root", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V5-MOB-1300H-PUSH",
+                    "parent_id": "V4-CORPUS-GATED-1500H",
+                    "track": "asr_mobile",
+                    "preferred_account": "karim",
+                    "session_prefix": "shobdo-v5-mob-1300h",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
+                    "hf_subdir": "",
+                    "local_dir": "results/v3/v5-mob-1300h-push",
+                    "script": "scripts/v3/train_asr_v3.py",
+                    "tiers": "H100,A100,G4,L4,T4-HM,T4",
+                    "max_hours": 4.0,
+                    "model_size_mb": 465.0,
+                    "mutation": "wave5_mobile_25k_1300h",
+                    "hypothesis": "Scale Whisper-small 244M Full FT to 25k steps on 1,300h+ 11-source clean Bangla corpus with beam=4",
+                    "args": [
+                        "--hf-repo", "muhib-karim/shobdo-v3-asr-mobile",
+                        "--base-model", "openai/whisper-small",
+                        "--full-finetune",
+                        "--max-steps", "25000",
+                        "--max-minutes", "210",
+                        "--eval-every", "400",
+                        "--lr", "1.0e-5",
+                        "--model-dropout", "0.08",
+                        "--speed-perturb-prob", "0.25",
+                        "--pack-audio-prob", "0.30",
+                        "--ema-decay", "0.999",
+                        "--chunk-eval-sec", "29.0",
+                        "--specaug-prob", "0.55",
+                        "--label-smoothing", "0.03",
+                        "--eval-beams", "4",
+                        "--noise-prob", "0.22",
+                        "--skip-initial-eval",
+                        "--source-weights", w5_clean_sw,
+                        *w4_corpus_args,
+                    ],
+                })
+            if (
+                "V5-QWEN3-17B-1300H-R64" not in done_or_queued
+                and not families.get("asr_qwen3::challengers/qwen3_17b_r64_1300h", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V5-QWEN3-17B-1300H-R64",
+                    "parent_id": "V4-CORPUS-GATED-1500H",
+                    "track": "asr_qwen3",
+                    "preferred_account": "muhib",
+                    "session_prefix": "shobdo-v5-qwen17b-r64",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr-qwen",
+                    "hf_subdir": "challengers/qwen3_17b_r64_1300h",
+                    "local_dir": "results/v3/v5-qwen3-17b-1300h-r64",
+                    "script": "scripts/v3/train_qwen3_asr_v3.py",
+                    "tiers": "H100,A100,G4,L4,T4-HM,T4",
+                    "max_hours": 4.0,
+                    "model_size_mb": 3400.0,
+                    "mutation": "wave5_qwen3_17b_r64_1300h",
+                    "hypothesis": "Train Qwen3-ASR-1.7B LoRA r=64 on 1,300h+ 11-source clean Bangla corpus for 12k steps",
+                    "args": [
+                        "--hf-repo", "muhib-karim/shobdo-v3-asr-qwen",
+                        "--hf-subdir", "challengers/qwen3_17b_r64_1300h",
+                        "--base-model", "Qwen/Qwen3-ASR-1.7B",
+                        "--lora-r", "64",
+                        "--max-steps", "12000",
+                        "--max-minutes", "210",
+                        "--eval-every", "300",
+                        "--lr", "3.0e-5",
+                        "--ema-decay", "0.999",
+                        "--noise-prob", "0.22",
+                        "--speed-perturb-prob", "0.20",
+                        "--source-weights", w5_clean_sw,
+                        *w4_corpus_args,
+                    ],
+                })
+            if (
+                str((nodes.get("V4-ASR-MED-FULL-01") or {}).get("status") or "") in ("KEEP", "DISCARD")
+                and "V5-MED-FULL-1300H-CONT" not in done_or_queued
+                and not families.get("asr_medium::challengers/asr_v7_medium_full", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V5-MED-FULL-1300H-CONT",
+                    "parent_id": "V4-ASR-MED-FULL-01",
+                    "track": "asr_medium",
+                    "preferred_account": "muhib",
+                    "session_prefix": "shobdo-v5-med-1300h",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr",
+                    "hf_subdir": "challengers/asr_v7_medium_full",
+                    "local_dir": "results/v3/v5-med-full-1300h-cont",
+                    "script": "scripts/v3/train_asr_v3.py",
+                    "tiers": "H100,A100,G4,L4,T4-HM,T4",
+                    "max_hours": 4.0,
+                    "model_size_mb": 1530.0,
+                    "mutation": "wave5_medium_full_20k_1300h",
+                    "hypothesis": "Continue Whisper-medium Full FT to 20k steps on 1,300h+ 11-source clean Bangla corpus with beam=4",
+                    "args": [
+                        "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                        "--hf-subdir", "challengers/asr_v7_medium_full",
+                        "--base-model", "openai/whisper-medium",
+                        "--full-finetune",
+                        "--max-steps", "20000",
+                        "--max-minutes", "210",
+                        "--eval-every", "400",
+                        "--lr", "1.5e-5",
+                        "--model-dropout", "0.10",
+                        "--speed-perturb-prob", "0.25",
+                        "--pack-audio-prob", "0.30",
+                        "--ema-decay", "0.999",
+                        "--chunk-eval-sec", "29.0",
+                        "--specaug-prob", "0.50",
+                        "--label-smoothing", "0.04",
+                        "--eval-beams", "4",
+                        "--noise-prob", "0.22",
+                        "--skip-initial-eval",
+                        "--source-weights", w5_clean_sw,
+                        *w4_corpus_args,
+                    ],
+                })
+            if (
+                "V5-TURBO-FULL-1300H" not in done_or_queued
+                and not families.get("asr_full::challengers/asr_v5_turbo_full", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V5-TURBO-FULL-1300H",
+                    "parent_id": "V4-CORPUS-GATED-1500H",
+                    "track": "asr_full",
+                    "preferred_account": "karim",
+                    "session_prefix": "shobdo-v5-turbo-1300h",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr",
+                    "hf_subdir": "challengers/asr_v5_turbo_full",
+                    "local_dir": "results/v3/v5-turbo-full-1300h",
+                    "script": "scripts/v3/train_asr_v3.py",
+                    "tiers": "H100,A100,G4,L4,T4-HM,T4",
+                    "max_hours": 4.0,
+                    "model_size_mb": 1550.0,
+                    "mutation": "wave5_turbo_full_22k_1300h",
+                    "hypothesis": "Push Whisper-large-v3-turbo Full FT to 22k steps on 1,300h+ 11-source clean Bangla corpus",
+                    "args": [
+                        "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                        "--hf-subdir", "challengers/asr_v5_turbo_full",
+                        "--base-model", "openai/whisper-large-v3-turbo",
+                        "--full-finetune",
+                        "--max-steps", "22000",
+                        "--max-minutes", "210",
+                        "--eval-every", "400",
+                        "--lr", "1.2e-5",
+                        "--model-dropout", "0.08",
+                        "--speed-perturb-prob", "0.25",
+                        "--pack-audio-prob", "0.30",
+                        "--ema-decay", "0.999",
+                        "--chunk-eval-sec", "29.0",
+                        "--specaug-prob", "0.50",
+                        "--label-smoothing", "0.04",
+                        "--eval-beams", "4",
+                        "--noise-prob", "0.22",
+                        "--skip-initial-eval",
+                        "--source-weights", w5_clean_sw,
+                        *w4_corpus_args,
+                    ],
+                })
+            if (
+                "V5-W2VBERT-1300H-KENLM15M" not in done_or_queued
+                and not families.get("asr_w2vbert::root", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V5-W2VBERT-1300H-KENLM15M",
+                    "parent_id": "V4-CORPUS-GATED-1500H",
+                    "track": "asr_w2vbert",
+                    "preferred_account": "muhib",
+                    "session_prefix": "shobdo-v5-w2v-1300h",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr-ctc",
+                    "hf_subdir": "",
+                    "local_dir": "results/v3/v5-w2vbert-1300h-kenlm15m",
+                    "script": "scripts/v3/train_w2vbert_ctc_v3.py",
+                    "tiers": "H100,A100,G4,L4,T4-HM,T4",
+                    "max_hours": 4.0,
+                    "model_size_mb": 2300.0,
+                    "mutation": "wave5_w2vbert_16k_1300h_kenlm15m",
+                    "hypothesis": "Scale W2V-BERT 2.0 CTC to 16k steps on 1,300h+ clean Bangla corpus with 15M-line KenLM decoding and ONNX export",
+                    "args": [
+                        "--hf-repo", "muhib-karim/shobdo-v3-asr-ctc",
+                        "--base-model", "facebook/w2v-bert-2.0",
+                        "--kenlm-repo", "muhib-karim/shobdo-v3-rescorer",
+                        "--max-steps", "16000",
+                        "--max-minutes", "210",
+                        "--eval-every", "300",
+                        "--lr", "3.5e-5",
+                        "--ema-decay", "0.999",
+                        "--noise-prob", "0.22",
+                        "--speed-perturb-prob", "0.25",
+                        "--export-onnx",
+                        "--source-weights", w5_clean_sw,
+                        *w4_corpus_args,
+                    ],
+                })
+            has_v5_or_v4_mob_keep = (
+                str((nodes.get("V4-MOB-SUB10-01") or {}).get("status") or "") == "KEEP"
+                or any(
+                    k.startswith("V5-") and k != "V5-NBEST-KENLM-ROVER-1300H" and str((v or {}).get("status") or "") == "KEEP"
+                    for k, v in nodes.items()
+                )
+            )
+            if (
+                kenlm_ready
+                and has_v5_or_v4_mob_keep
+                and "V5-NBEST-KENLM-ROVER-1300H" not in done_or_queued
+                and not families.get("asr_rescore::root", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V5-NBEST-KENLM-ROVER-1300H",
+                    "parent_id": "V4-CORPUS-GATED-1500H",
+                    "track": "asr_rescore",
+                    "preferred_account": "muhib",
+                    "session_prefix": "shobdo-v5-rescore",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr",
+                    "hf_subdir": "",
+                    "local_dir": "results/v3/asr_rescore",
+                    "script": "scripts/v3/rescore_nbest_v3.py",
+                    "tiers": "CPU-HM,CPU",
+                    "keep_warm": False,
+                    "max_hours": 3.5,
+                    "mutation": "cpu_nbest_15m_kenlm_rover_v5",
+                    "model_size_mb": 1900.0,
+                    "hypothesis": "Re-score Wave-5 1,300h+ N-best beam=5 hypotheses using 15M-line 5-gram KenLM and ROVER fusion",
+                    "args": [
+                        "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus",
+                        "--beam-size", "5",
+                    ],
+                })
+
     # 1. Core multi-architecture WER-to-zero tournament
     for spec in catalog:
         eid = spec["exp_id"]
@@ -1391,7 +1645,11 @@ def propose_next_experiments(
                     cur_lr = float(c_args[idx + 1])
                 except ValueError:
                     pass
-        if w_eid.startswith("V4-"):
+        if w_eid.startswith("V5-"):
+            new_steps = cur_steps + 5000
+            new_lr = max(4.0e-6, cur_lr * 0.82)
+            worst_sp, sw_str = _wave5_1300h_weights(winner.get("split_wers") or {})
+        elif w_eid.startswith("V4-"):
             new_steps = cur_steps + 4000
             new_lr = max(4.0e-6, cur_lr * 0.80)
             worst_sp, sw_str = _wave4_clean_weights(winner.get("split_wers") or {})
@@ -1450,6 +1708,18 @@ def propose_next_experiments(
             ],
         }
         if (
+            str((nodes.get("V3-SOUP-02") or {}).get("status") or "") in ("CRASH", "DISCARD")
+            and "V3-SOUP-03" not in done_or_queued
+            and not families.get("asr_soup::challengers/asr_v6_soup", {}).get("pruned")
+        ):
+            proposals.append({
+                **soup_base,
+                "exp_id": "V3-SOUP-03",
+                "parent_id": "V3-SOUP-02",
+                "mutation": "greedy_model_soup_clean_reuse",
+                "hypothesis": "Clean greedy weight-space Model Soup retry after fixing stale warm-reuse eval_metrics.json",
+            })
+        elif (
             nodes.get("V3-SOUP-01", {}).get("status") == "CRASH"
             and "V3-SOUP-02" not in done_or_queued
             and not families.get("asr_soup::challengers/asr_v6_soup", {}).get("pruned")
@@ -1568,6 +1838,29 @@ def propose_next_experiments(
                 "hypothesis": "Refresh ROVER + 5-gram KenLM ensemble with upgraded flagship, W2V-BERT CTC, Qwen3-ASR, and soup checkpoints",
                 "args": ["--mode", "ensemble-eval", "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus"],
             })
+    if (
+        str((nodes.get("V3-ENS-EVAL-02") or {}).get("status") or "") in ("KEEP", "DISCARD", "CRASH")
+        and str((nodes.get("V4-KENLM-5G-15M") or {}).get("status") or "") == "KEEP"
+        and "V4-ENS-EVAL-03" not in done_or_queued
+        and not families.get("asr_ensemble::root", {}).get("pruned")
+    ):
+        proposals.append({
+            "exp_id": "V4-ENS-EVAL-03",
+            "parent_id": "V3-ENS-EVAL-02",
+            "track": "asr_ensemble",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v4-ens-v3",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_ensemble",
+            "script": "scripts/v3/model_soup_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 1.8,
+            "mutation": "rover_multi_arch_cpp_kenlm_15m",
+            "model_size_mb": 3500.0,
+            "hypothesis": "ROVER multi-architecture ensemble with native C++ 15M-line 5-gram KenLM reranking fallback",
+            "args": ["--mode", "ensemble-eval", "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus"],
+        })
     if (corpus_ready or has_multi_arch) and "V3-SOTA-BENCH-01" not in done_or_queued:
         proposals.append({
             "exp_id": "V3-SOTA-BENCH-01",

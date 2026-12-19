@@ -29,7 +29,7 @@ def _hf_write_token() -> str | None:
     return os.environ.get("HF_TOKEN") or None
 
 
-def _ensure_deps() -> None:
+def _ensure_deps(*, need_kenlm: bool = True) -> None:
     from scripts.v3.train_asr_v3 import _tpu_constraint_args
 
     core_pkgs = [
@@ -50,9 +50,9 @@ def _ensure_deps() -> None:
         subprocess.run([sys.executable, "-m", "pip", "install", "-q", *c_args, "pygtrie", "hypothesis"], check=False)
         subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "pyctcdecode"], check=False)
     kenlm_env = {**os.environ, "CMAKE_POLICY_VERSION_MINIMUM": "3.5"}
-    if importlib.util.find_spec("kenlm") is None:
+    if need_kenlm and importlib.util.find_spec("kenlm") is None:
         subprocess.run([sys.executable, "-m", "pip", "install", "-q", "kenlm"], env=kenlm_env, check=False)
-    if importlib.util.find_spec("kenlm") is None and shutil.which("apt-get") is not None:
+    if need_kenlm and importlib.util.find_spec("kenlm") is None and shutil.which("apt-get") is not None:
         subprocess.run(
             [
                 "bash",
@@ -584,6 +584,29 @@ def _run_pseudo(args, hf_tok: str | None) -> int:
     return 0 if seen_clips > 0 else 1
 
 
+def _build_ensemble_kenlm_scorer(klm_path: Path | None, work_dir: Path) -> tuple[Any, Any, str]:
+    """Return (score_fn, batch_scorer_or_none, mode) preferring Python kenlm with C++ query fallback."""
+    if klm_path is None or not klm_path.is_file():
+        return None, None, "none"
+    try:
+        import kenlm
+
+        klm_obj = kenlm.Model(str(klm_path))
+        return (lambda s: float(klm_obj.score(s, bos=True, eos=True))), None, "python_kenlm"
+    except Exception:
+        pass
+    try:
+        from scripts.v3.rescore_nbest_v3 import _KenLMQueryScorer, _ensure_kenlm_query_binary
+
+        q_bin = _ensure_kenlm_query_binary(work_dir / "kenlm_src")
+        if q_bin is not None:
+            q_scorer = _KenLMQueryScorer(q_bin, klm_path)
+            return q_scorer.score, q_scorer, "cpp_query"
+    except Exception as exc:
+        print(f"[ensemble-v3] KenLM C++ query fallback skipped: {exc}", flush=True)
+    return None, None, "none"
+
+
 def _run_ensemble_eval(args, hf_tok: str | None) -> int:
     import jiwer
     import torch
@@ -822,16 +845,35 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
         raise RuntimeError("No live checkpoints available for ensemble eval!")
 
     kenlm_scorer = None
+    q_scorer = None
+    kenlm_mode = "none"
     try:
         from scripts.v3.train_w2vbert_ctc_v3 import _fetch_kenlm_from_hf
-        import kenlm
 
         klm_ens_p, _ = _fetch_kenlm_from_hf("muhib-karim/shobdo-v3-rescorer", work_dir / "kenlm_ens", hf_tok)
-        if klm_ens_p is not None and klm_ens_p.is_file():
-            klm_obj = kenlm.Model(str(klm_ens_p))
-            kenlm_scorer = lambda s: float(klm_obj.score(s, bos=True, eos=True))
+        kenlm_scorer, q_scorer, kenlm_mode = _build_ensemble_kenlm_scorer(klm_ens_p, work_dir)
     except Exception:
-        kenlm_scorer = None
+        kenlm_scorer, q_scorer, kenlm_mode = None, None, "none"
+    print(f"[ensemble-v3] KenLM reranker active via {kenlm_mode}", flush=True)
+
+    if q_scorer is not None:
+        all_cands: list[str] = []
+        for sp, items in eval_sets.items():
+            for idx_i in range(len(items)):
+                hyps_i = [per_system_hyps[sn][sp][idx_i] for sn in sys_names]
+                wts_i = [system_weights[sn] for sn in sys_names]
+                voted_p = normalize_eval_text(rover_vote(hyps_i, wts_i)) or "<empty>"
+                if voted_p and voted_p != "<empty>":
+                    all_cands.append(voted_p)
+                for h_s in hyps_i:
+                    if h_s and h_s != "<empty>":
+                        all_cands.append(h_s)
+        if all_cands:
+            try:
+                q_scorer.score_batch(all_cands)
+            except Exception as exc_b:
+                print(f"[ensemble-v3] KenLM batch prime warning: {exc_b}", flush=True)
+                kenlm_scorer, q_scorer, kenlm_mode = None, None, "none"
 
     ens_metrics: dict[str, dict[str, Any]] = {}
     for sp, items in eval_sets.items():
@@ -867,6 +909,7 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
         "track": "asr_ensemble",
         "systems": sys_names,
         "kenlm_active": bool(kenlm_scorer is not None),
+        "kenlm_mode": kenlm_mode,
         "step": 1,
         "best_fleurs_wer_pct": ens_metrics["fleurs_bn_test"]["wer_pct"],
         "best_composite_wer_pct": comp_wer,
@@ -924,7 +967,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[soup-v3] Dry-run OK (mode={args.mode}) -> {args.out_dir / 'eval_metrics.json'}", flush=True)
         return 0
 
-    _ensure_deps()
+    _ensure_deps(need_kenlm=(args.mode != "soup"))
     hf_tok = _hf_write_token()
     if args.mode == "soup":
         return _run_soup(args, hf_tok)

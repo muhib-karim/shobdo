@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-19T13:09:44Z",
+  "updated_at_utc": "2026-12-19T14:13:26Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -1039,7 +1039,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:44:43Z",
-      "updated_at_utc": "2026-12-19T13:07:11Z",
+      "updated_at_utc": "2026-12-19T14:08:36Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -1994,16 +1994,22 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "running",
+      "status": "DISCARD",
       "created_at_utc": "2026-12-18T18:36:01Z",
-      "updated_at_utc": "2026-12-19T12:30:02Z",
+      "updated_at_utc": "2026-12-19T13:51:19Z",
       "primary_metric": "asr_composite_wer_pct",
-      "score": null,
-      "composite_wer": null,
-      "split_wers": {},
-      "step_or_epoch": "rc=1",
-      "gpu": "T4",
-      "elapsed_s": 3902.2
+      "score": 44.903,
+      "composite_wer": 44.903,
+      "split_wers": {
+        "fleurs_bn_test": 31.65,
+        "subakko_bd_test": 34.82,
+        "subakko_noisy_5db": 56.21,
+        "ben10_dialect_test": 88.05,
+        "commonvoice_bn_test": 39.35
+      },
+      "step_or_epoch": "step_500",
+      "gpu": "L4",
+      "elapsed_s": 4876.9
     },
     "V3-W2VBERT-01-M3": {
       "exp_id": "V3-W2VBERT-01-M3",
@@ -2097,9 +2103,22 @@
         "--out-subdir",
         "challengers/asr_v6_soup"
       ],
-      "status": "pending",
+      "status": "DISCARD",
       "created_at_utc": "2026-12-18T18:38:19Z",
-      "updated_at_utc": "2026-12-19T12:54:50Z"
+      "updated_at_utc": "2026-12-19T13:56:44Z",
+      "primary_metric": "asr_composite_wer_pct",
+      "score": 44.903,
+      "composite_wer": 44.903,
+      "split_wers": {
+        "fleurs_bn_test": 31.65,
+        "subakko_bd_test": 34.82,
+        "subakko_noisy_5db": 56.21,
+        "ben10_dialect_test": 88.05,
+        "commonvoice_bn_test": 39.35
+      },
+      "step_or_epoch": "step_500",
+      "gpu": "L4",
+      "elapsed_s": 323.4
     },
     "V3-ASR-ROOT-V6-M1-M2": {
       "exp_id": "V3-ASR-ROOT-V6-M1-M2",
@@ -2972,9 +2991,9 @@
         "--corpus-repo",
         "muhib-karim/shobdo-v3-asr-corpus"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-19T06:50:28Z",
-      "updated_at_utc": "2026-12-19T12:56:51Z"
+      "updated_at_utc": "2026-12-19T13:56:45Z"
     },
     "V3-ASR-TURBO-R128-EMB": {
       "exp_id": "V3-ASR-TURBO-R128-EMB",
@@ -3109,7 +3128,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T07:07:24Z",
-      "updated_at_utc": "2026-12-19T12:55:52Z",
+      "updated_at_utc": "2026-12-19T14:09:20Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -3963,7 +3982,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T08:55:28Z",
-      "updated_at_utc": "2026-12-19T13:02:25Z"
+      "updated_at_utc": "2026-12-19T14:01:08Z"
     },
     "V4-ASR-MED-FULL-01": {
       "exp_id": "V4-ASR-MED-FULL-01",
@@ -4109,7 +4128,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T08:56:07Z",
-      "updated_at_utc": "2026-12-19T13:04:27Z"
+      "updated_at_utc": "2026-12-19T14:07:35Z"
     },
     "V4-GER-QWEN06B-01": {
       "exp_id": "V4-GER-QWEN06B-01",
@@ -4142,7 +4161,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T08:59:37Z",
-      "updated_at_utc": "2026-12-19T13:02:52Z"
+      "updated_at_utc": "2026-12-19T14:05:13Z"
     },
     "V3-MOB-V6-02-M3": {
       "exp_id": "V3-MOB-V6-02-M3",
@@ -4291,9 +4310,9 @@
         "--eval-n-asr",
         "100"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-19T09:32:53Z",
-      "updated_at_utc": "2026-12-19T13:00:18Z"
+      "updated_at_utc": "2026-12-19T14:13:26Z"
     },
     "V3-MOB-V6-02-M4": {
       "exp_id": "V3-MOB-V6-02-M4",
@@ -4639,7 +4658,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T12:34:58Z",
-      "updated_at_utc": "2026-12-19T12:57:19Z"
+      "updated_at_utc": "2026-12-19T14:00:39Z"
     },
     "V3-QWEN3-ASR-17B-01-M5-M1": {
       "exp_id": "V3-QWEN3-ASR-17B-01-M5-M1",
@@ -4696,9 +4715,56 @@
         "--source-weights",
         "ben10=0.36,subakko=0.22,shrutilipi=0.16,telecom=0.12,common_voice=0.08,banglish=0.06"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-19T12:38:07Z",
-      "updated_at_utc": "2026-12-19T12:51:36Z"
+      "updated_at_utc": "2026-12-19T13:31:30Z"
+    },
+    "V4-CORPUS-GATED-1500H": {
+      "exp_id": "V4-CORPUS-GATED-1500H",
+      "track": "asr_corpus",
+      "parent_id": "V4-CORPUS-PACK-1000H",
+      "hf_repo": "muhib-karim/shobdo-v3-asr-corpus",
+      "hf_subdir": "",
+      "model_size_mb": 1550.0,
+      "hypothesis": "Incrementally append unlocked clean-room Kathbath (~116h), Rasa (~57h), IndicVoices-R (~112h), Vaani (~162h), and opportunistic bangla-10k preview shards",
+      "script": "scripts/v3/pack_asr_corpus_v3.py",
+      "args": [
+        "--target-repo",
+        "muhib-karim/shobdo-v3-asr-corpus",
+        "--append-existing",
+        "--reuse-existing-eval",
+        "--max-subak-shards",
+        "0",
+        "--max-shrutilipi",
+        "0",
+        "--max-cv",
+        "0",
+        "--max-ben10",
+        "0",
+        "--max-telecom",
+        "0",
+        "--max-banglish",
+        "0",
+        "--max-indictts",
+        "0",
+        "--max-kathbath",
+        "50000",
+        "--max-indicvoices-r",
+        "42000",
+        "--max-rasa",
+        "32000",
+        "--max-vaani",
+        "65000",
+        "--max-vaani-shards",
+        "180",
+        "--vaani-max-minutes",
+        "110",
+        "--max-bangla10k",
+        "120000"
+      ],
+      "status": "running",
+      "created_at_utc": "2026-12-19T13:10:03Z",
+      "updated_at_utc": "2026-12-19T13:10:03Z"
     }
   },
   "edges": [
@@ -5096,6 +5162,11 @@
       "from_id": "V3-QWEN3-ASR-17B-01-M5",
       "to_id": "V3-QWEN3-ASR-17B-01-M5-M1",
       "mutation": "curriculum_ben10_dialect_test_lr3.1e-05"
+    },
+    {
+      "from_id": "V4-CORPUS-PACK-1000H",
+      "to_id": "V4-CORPUS-GATED-1500H",
+      "mutation": "infra_corpus_gated_1500h_append"
     }
   ],
   "pareto_frontier": [
@@ -5187,13 +5258,13 @@
       "pruned": false
     },
     "asr_qwen3::challengers/qwen3_06b": {
-      "consecutive_discards": 0,
+      "consecutive_discards": 1,
       "keeps": 0,
       "best_score": null,
       "pruned": false
     },
     "asr_soup::challengers/asr_v6_soup": {
-      "consecutive_discards": 0,
+      "consecutive_discards": 1,
       "keeps": 0,
       "best_score": null,
       "pruned": false

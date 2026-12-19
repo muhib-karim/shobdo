@@ -312,9 +312,15 @@ def _carry_forward_state(
                                 flw = float(lw)
                                 if math.isfinite(flw):
                                     export_state[ek]["last_wer"] = flw
+                prev_active_pid_by_sess: dict[str, int] = {}
                 for p_eid, p_info in (prev_state.get("active") or {}).items():
                     if isinstance(p_info, dict) and p_info.get("session"):
-                        prev_active_by_sess[str(p_info["session"])] = str(p_eid)
+                        sess_k = str(p_info["session"])
+                        raw_pid = p_info.get("pid")
+                        cand_pid = int(raw_pid) if isinstance(raw_pid, int) and not isinstance(raw_pid, bool) else -1
+                        if sess_k not in prev_active_pid_by_sess or cand_pid >= prev_active_pid_by_sess[sess_k]:
+                            prev_active_by_sess[sess_k] = str(p_eid)
+                            prev_active_pid_by_sess[sess_k] = cand_pid
         except Exception as exc:
             print(f"[autoresearch-v3] Prior state carry-forward warning: {exc}", flush=True)
 
@@ -1964,6 +1970,51 @@ def _should_repropose_dag(
     )
 
 
+def _allocate_unique_session_name(
+    base_sess: str,
+    account: str,
+    active_jobs: dict[str, dict[str, Any]],
+    warm_sessions: dict[str, list[dict[str, Any]]],
+    warm_tpu_sessions: dict[str, list[dict[str, Any]]],
+) -> str:
+    """Return a Colab session name unique among active and warm sessions on account."""
+    in_use: set[str] = {
+        str(j.get("session") or "")
+        for j in active_jobs.values()
+        if str(j.get("account") or "") == account and j.get("session")
+    }
+    for pool in (warm_sessions, warm_tpu_sessions):
+        for entry in pool.get(account) or ():
+            sess_v = str(entry.get("session") or "")
+            if sess_v:
+                in_use.add(sess_v)
+    if base_sess not in in_use:
+        return base_sess
+    n = 2
+    while f"{base_sess}-{n}" in in_use:
+        n += 1
+    return f"{base_sess}-{n}"
+
+
+def _queue_priority_key(spec: dict[str, Any]) -> int:
+    """Prioritize exports/infra, then Wave-5/4 WER crushers, then remaining V4/soup, then legacy V3."""
+    eid = str(spec.get("exp_id") or "")
+    if eid.startswith(("V3-EXP-", "V4-CORPUS-", "V4-KENLM-")):
+        return 0
+    if eid.startswith((
+        "V5-",
+        "V4-MOB-SUB10-",
+        "V4-ASR-MED-FULL-",
+        "V4-ASR-LV3-R128-",
+        "V4-ASR-TURBO-FULL-",
+        "V3-QWEN3-ASR-17B-",
+    )):
+        return 1
+    if eid.startswith(("V4-", "V3-SOUP-03", "V3-W2VBERT-")):
+        return 2
+    return 3
+
+
 def main(argv: list[str] | None = None) -> int:
     from scripts.v3.research_graph import _seed_v6_catalog
 
@@ -2161,8 +2212,7 @@ def main(argv: list[str] | None = None) -> int:
                     export_state[exp_kind]["done"] = True
                 elif not any(q.get("exp_id") == exp_id_chk for q in queue) and exp_id_chk not in active_jobs:
                     queue.insert(0, _make_export_job(exp_kind))
-        # Prioritize V3-EXP-* and Wave-4 (V4-*) jobs at the front of the dispatch queue
-        queue.sort(key=lambda sp_q: (0 if str(sp_q.get("exp_id") or "").startswith("V3-EXP-") else (1 if str(sp_q.get("exp_id") or "").startswith("V4-") else 2)))
+        queue.sort(key=_queue_priority_key)
 
         save_graph(graph)
         render_graph_svg(graph)
@@ -2510,11 +2560,12 @@ def main(argv: list[str] | None = None) -> int:
                         if dp_id not in existing_q_ids and dp_id not in active_jobs:
                             if str(dp.get("track") or "") in ("asr_corpus", "asr_kenlm") and infra_crash_retries.get(dp_id, 0) >= 3:
                                 continue
-                            if _prefers_cpu_tier(dp) or str(dp.get("exp_id") or "").startswith("V4-"):
+                            if _prefers_cpu_tier(dp) or str(dp.get("exp_id") or "").startswith(("V4-", "V5-")):
                                 queue.insert(0, dp)
                             else:
                                 queue.append(dp)
                             existing_q_ids.add(dp_id)
+                    queue.sort(key=_queue_priority_key)
                     if not queue:
                         if not export_state["mobile"]["done"] and "V3-EXP-MOB" not in active_jobs:
                             queue.append(_make_export_job("mobile"))
@@ -2581,23 +2632,30 @@ def main(argv: list[str] | None = None) -> int:
                         reuse_existing = warm is not None
                         base_sess = str(spec["session_prefix"])
                         tpu_sess = base_sess if base_sess.endswith("-tpu") else f"{base_sess}-tpu"
-                        sess = str(warm["session"]) if warm else tpu_sess
+                        sess = (
+                            str(warm["session"])
+                            if warm
+                            else _allocate_unique_session_name(tpu_sess, acct, active_jobs, warm_sessions, warm_tpu_sessions)
+                        )
                         tiers_ov = "V5E1,V6E1"
                         keep_warm_flag = bool(spec.get("keep_warm", True))
                     elif lane == "cpu":
                         warm = None
                         reuse_existing = False
-                        sess = str(spec["session_prefix"])
+                        sess = _allocate_unique_session_name(str(spec["session_prefix"]), acct, active_jobs, warm_sessions, warm_tpu_sessions)
                         tiers_ov = _effective_tiers(spec, acct, dead_high_tiers_until, now_disp)
                         keep_warm_flag = False
                     else:
                         warm = _pop_warm_session(warm_sessions, acct)
                         reuse_existing = warm is not None
-                        sess = str(warm["session"]) if warm else str(spec["session_prefix"])
+                        sess = (
+                            str(warm["session"])
+                            if warm
+                            else _allocate_unique_session_name(str(spec["session_prefix"]), acct, active_jobs, warm_sessions, warm_tpu_sessions)
+                        )
                         tiers_ov = _effective_tiers(spec, acct, dead_high_tiers_until, now_disp)
                         keep_warm_flag = bool(spec.get("keep_warm", True))
-                    if str(spec.get("track") or "") in ("asr_pseudo", "asr_sota_bench"):
-                        (REPO_ROOT / spec["local_dir"] / "eval_metrics.json").unlink(missing_ok=True)
+                    (REPO_ROOT / spec["local_dir"] / "eval_metrics.json").unlink(missing_ok=True)
                     register_node(graph, spec, status="running")
                     save_graph(graph)
                     render_graph_svg(graph)

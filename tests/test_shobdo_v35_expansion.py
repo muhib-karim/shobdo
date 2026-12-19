@@ -1208,6 +1208,112 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
             )
         )
 
+    def test_launch_v3_job_unlinks_stale_rc_and_metrics_on_retry(self) -> None:
+        src = (REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py").read_text(encoding="utf-8")
+        marker = "if not _already:\\n"
+        idx = src.index(marker)
+        snippet = src[idx : idx + 320]
+        self.assertIn("/content/v3_run.rc", snippet)
+        self.assertIn("/content/v3_out/eval_metrics.json", snippet)
+        self.assertIn("unlink(missing_ok=True)", snippet)
+
+    def test_unique_session_allocation_and_carry_forward_highest_pid(self) -> None:
+        ar_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_sess_v5")
+        active = {
+            "V3-W2VBERT-01-M3-M11": {"account": "muhib", "session": "shobdo-v3-asr-qwen3"},
+            "V3-EXTRA": {"account": "muhib", "session": "shobdo-v3-asr-qwen3-2"},
+        }
+        self.assertEqual(
+            ar_mod._allocate_unique_session_name("shobdo-v3-asr-qwen3", "muhib", active, {}, {}),
+            "shobdo-v3-asr-qwen3-3",
+        )
+        self.assertEqual(
+            ar_mod._allocate_unique_session_name("shobdo-v3-asr-qwen3", "karim", active, {}, {}),
+            "shobdo-v3-asr-qwen3",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            st_p = Path(tmp) / "state.json"
+            tsv_p = Path(tmp) / "results.tsv"
+            st_p.write_text(
+                json.dumps({
+                    "experiments_completed": 65,
+                    "active": {
+                        "V3-W2VBERT-01-M3-M11": {"account": "muhib", "session": "shobdo-v3-asr-qwen3", "pid": 2449827},
+                        "V3-QWEN3-ASR-17B-01-M5-M1": {"account": "muhib", "session": "shobdo-v3-asr-qwen3", "pid": 2476557},
+                    },
+                }),
+                encoding="utf-8",
+            )
+            _c, _tb, _ex, prev_by_sess = ar_mod._carry_forward_state(adopt_active=True, state_path=st_p, tsv_path=tsv_p)
+            self.assertEqual(prev_by_sess["shobdo-v3-asr-qwen3"], "V3-QWEN3-ASR-17B-01-M5-M1")
+
+        self.assertLess(ar_mod._queue_priority_key({"exp_id": "V3-EXP-MOB"}), ar_mod._queue_priority_key({"exp_id": "V5-MOB-1300H-PUSH"}))
+        self.assertLess(ar_mod._queue_priority_key({"exp_id": "V5-MOB-1300H-PUSH"}), ar_mod._queue_priority_key({"exp_id": "V4-GER-QWEN06B-01"}))
+        self.assertEqual(ar_mod._queue_priority_key({"exp_id": "V4-MOB-SUB10-01"}), ar_mod._queue_priority_key({"exp_id": "V5-MOB-1300H-PUSH"}))
+        self.assertLess(ar_mod._queue_priority_key({"exp_id": "V4-GER-QWEN06B-01"}), ar_mod._queue_priority_key({"exp_id": "V3-ASR-MED-02"}))
+
+    def test_tpu_intermediate_eval_beams_and_ensemble_cpp_kenlm_fallback(self) -> None:
+        asr_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py", "shobdo_test_asr_beams_v5")
+        self.assertEqual(asr_mod._effective_eval_beams(4, backend="tpu", is_final_eval=False), 2)
+        self.assertEqual(asr_mod._effective_eval_beams(4, backend="tpu", is_final_eval=True), 4)
+        self.assertEqual(asr_mod._effective_eval_beams(4, backend="cuda", is_final_eval=False), 4)
+
+        soup_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "model_soup_v3.py", "shobdo_test_soup_klm_v5")
+        rescore_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "rescore_nbest_v3.py", "shobdo_test_rescore_klm_v5")
+        with tempfile.TemporaryDirectory() as tmp:
+            klm_p = Path(tmp) / "bangla_5gram.klm"
+            klm_p.write_bytes(b"fake")
+            fake_q = mock.MagicMock()
+            fake_q.score = mock.MagicMock(return_value=-4.2)
+            orig_import = __import__
+
+            def _block_kenlm(name, *a, **kw):
+                if name == "kenlm":
+                    raise ImportError("no kenlm wheel on py313")
+                return orig_import(name, *a, **kw)
+
+            with (
+                mock.patch("builtins.__import__", side_effect=_block_kenlm),
+                mock.patch.dict(sys.modules, {"scripts.v3.rescore_nbest_v3": rescore_mod}),
+                mock.patch.object(rescore_mod, "_ensure_kenlm_query_binary", return_value=Path("/usr/bin/query")),
+                mock.patch.object(rescore_mod, "_KenLMQueryScorer", return_value=fake_q),
+            ):
+                fn, q_obj, mode = soup_mod._build_ensemble_kenlm_scorer(klm_p, Path(tmp))
+            self.assertEqual(mode, "cpp_query")
+            self.assertIs(q_obj, fake_q)
+            self.assertEqual(fn("বাংলা"), -4.2)
+
+    def test_wave5_1300h_frontier_and_soup03_ens03_proposals(self) -> None:
+        rg = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_v5")
+        g = {
+            "schema_version": 1,
+            "nodes": {
+                "V4-CORPUS-PACK-1000H": {"exp_id": "V4-CORPUS-PACK-1000H", "track": "asr_corpus", "status": "KEEP"},
+                "V4-CORPUS-GATED-1500H": {"exp_id": "V4-CORPUS-GATED-1500H", "track": "asr_corpus", "status": "KEEP"},
+                "V4-ASR-MED-FULL-01": {"exp_id": "V4-ASR-MED-FULL-01", "track": "asr_medium", "status": "KEEP"},
+                "V4-KENLM-5G-15M": {"exp_id": "V4-KENLM-5G-15M", "track": "asr_kenlm", "status": "KEEP"},
+                "V3-ASR-ROOT-V6": {"exp_id": "V3-ASR-ROOT-V6", "track": "asr_flagship", "status": "KEEP"},
+                "V3-ASR-FULL-02": {"exp_id": "V3-ASR-FULL-02", "track": "asr_full", "status": "KEEP"},
+                "V3-MOB-V6-02": {"exp_id": "V3-MOB-V6-02", "track": "asr_mobile", "status": "KEEP"},
+                "V3-SOUP-02": {"exp_id": "V3-SOUP-02", "track": "asr_soup", "status": "DISCARD"},
+                "V3-ENS-EVAL-02": {"exp_id": "V3-ENS-EVAL-02", "track": "asr_ensemble", "status": "DISCARD"},
+            },
+            "edges": [],
+            "pareto_frontier": [],
+            "families": {},
+        }
+        props = {p["exp_id"]: p for p in rg.propose_next_experiments(g, active_ids=set(), pending_ids=set(), corpus_ready=True, kenlm_ready=True)}
+        for req_id in (
+            "V5-MOB-1300H-PUSH",
+            "V5-QWEN3-17B-1300H-R64",
+            "V5-MED-FULL-1300H-CONT",
+            "V5-TURBO-FULL-1300H",
+            "V5-W2VBERT-1300H-KENLM15M",
+            "V3-SOUP-03",
+            "V4-ENS-EVAL-03",
+        ):
+            self.assertIn(req_id, props, f"Missing Wave-5/recovery proposal {req_id}")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -575,6 +575,8 @@ def main() -> int:
                     )
                 return pre + (
                     "if not _already:\n"
+                    "    for _stale_p in ('/content/v3_run.log', '/content/v3_run.rc', '/content/v3_run.pid', '/content/v3_out/eval_metrics.json'):\n"
+                    "        Path(_stale_p).unlink(missing_ok=True)\n"
                     "    (Path.home() / '.cache' / 'huggingface' / 'token').unlink(missing_ok=True)\n"
                     "    tok_p = Path('/content/.shobdo_hf_token')\n"
                     f"    tok_p.write_text({tok_repr}, encoding='utf-8')\n"
