@@ -1,6 +1,6 @@
 # Shobdo v3.0.0 Roadmap: Bangla Voice OS & Document/Prescription VLM
 
-> **Version:** `3.5.0` | **Telemetry Sync:** `2026-12-19 20:24 UTC` | **Live Free HF Static Space:** [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | **License:** Apache-2.0 (base models: MIT / Apache-2.0)
+> **Version:** `3.5.0` | **Telemetry Sync:** `2026-12-19 20:32 UTC` | **Live Free HF Static Space:** [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | **License:** Apache-2.0 (base models: MIT / Apache-2.0)
 
 Shobdo v2.0.0 delivers 12 offline `<30 MB` ONNX edge modalities for browser WASM, CPU, and mobile. **Shobdo v3.0.0** adds a GPU/Cloud Flagship & Offline Mobile layer (**Bangla Voice OS** + **Document/Prescription/Porcha VLM**) trained on permissive corpora with strict zero-leakage evaluation splits, shared deterministic normalization (`shobdo_norm`), and Bangladesh pharmaceutical grounding (`shobdo_v3/pharma_bd.py`), deployed live on the free HF Static Space [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio).
 
@@ -82,11 +82,11 @@ flowchart LR
 
 | Artifact | Format / Runtime | Quantization | Size | One-Click Download | Target Devices |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| `ggml-shobdo-asr-v3-mobile-f16.bin` | whisper.cpp GGML | `f16` | 465.0 MB (`72111141b2ab`) | [Download](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile/resolve/main/gguf/ggml-shobdo-asr-v3-mobile-f16.bin) | iOS / Android / MacWhisper / whisper.cpp |
-| `ggml-shobdo-asr-v3-mobile-q4_k.bin` | whisper.cpp GGML | `q4_k` | 138.7 MB (`c25d2279ca90`) | [Download](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile/resolve/main/gguf/ggml-shobdo-asr-v3-mobile-q4_k.bin) | iOS / Android / MacWhisper / whisper.cpp |
-| `ggml-shobdo-asr-v3-mobile-q5_0.bin` | whisper.cpp GGML | `q5_0` | 167.1 MB (`73cb2cfe6f27`) | [Download](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile/resolve/main/gguf/ggml-shobdo-asr-v3-mobile-q5_0.bin) | iOS / Android / MacWhisper / whisper.cpp |
-| `ggml-shobdo-asr-v3-mobile-q8_0.bin` | whisper.cpp GGML | `q8_0` | 252.2 MB (`330b14f91122`) | [Download](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile/resolve/main/gguf/ggml-shobdo-asr-v3-mobile-q8_0.bin) | iOS / Android / MacWhisper / whisper.cpp |
-| `model.bin` | faster-whisper (CTranslate2 INT8) | `int8` | 233.3 MB (`3999ab21e960`) | [Download](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile/resolve/main/ct2-int8/model.bin) | Desktop CPU / GPU (`faster-whisper`) |
+| `ggml-shobdo-asr-v3-mobile-f16.bin` | whisper.cpp GGML | `f16` | 465.0 MB (`f25661c852c9`) | [Download](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile/resolve/main/gguf/ggml-shobdo-asr-v3-mobile-f16.bin) | iOS / Android / MacWhisper / whisper.cpp |
+| `ggml-shobdo-asr-v3-mobile-q4_k.bin` | whisper.cpp GGML | `q4_k` | 138.7 MB (`b92e38129496`) | [Download](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile/resolve/main/gguf/ggml-shobdo-asr-v3-mobile-q4_k.bin) | iOS / Android / MacWhisper / whisper.cpp |
+| `ggml-shobdo-asr-v3-mobile-q5_0.bin` | whisper.cpp GGML | `q5_0` | 167.1 MB (`b5d5ba54e69a`) | [Download](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile/resolve/main/gguf/ggml-shobdo-asr-v3-mobile-q5_0.bin) | iOS / Android / MacWhisper / whisper.cpp |
+| `ggml-shobdo-asr-v3-mobile-q8_0.bin` | whisper.cpp GGML | `q8_0` | 252.2 MB (`72afa8b7cd3d`) | [Download](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile/resolve/main/gguf/ggml-shobdo-asr-v3-mobile-q8_0.bin) | iOS / Android / MacWhisper / whisper.cpp |
+| `model.bin` | faster-whisper (CTranslate2 INT8) | `int8` | 233.3 MB (`e5bf311bf948`) | [Download](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile/resolve/main/ct2-int8/model.bin) | Desktop CPU / GPU (`faster-whisper`) |
 #### Offline Exports: Shobdo-ASR-v3 (`muhib-karim/shobdo-v3-asr`)
 
 ##### One-Click Offline Mobile & Desktop Downloads (GGUF/GGML, faster-whisper CTranslate2 INT8, ONNX)

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-19T20:23:57Z",
+  "updated_at_utc": "2026-12-19T20:31:55Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -1039,7 +1039,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:44:43Z",
-      "updated_at_utc": "2026-12-19T20:19:10Z",
+      "updated_at_utc": "2026-12-19T20:27:07Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -1075,14 +1075,14 @@
       ],
       "status": "KEEP",
       "created_at_utc": "2026-12-18T02:38:54Z",
-      "updated_at_utc": "2026-12-19T10:40:28Z",
+      "updated_at_utc": "2026-12-19T20:31:55Z",
       "primary_metric": "export_artifacts",
       "score": 5.0,
       "composite_wer": null,
       "split_wers": {},
       "step_or_epoch": "export",
       "gpu": "CPU",
-      "elapsed_s": 396.3,
+      "elapsed_s": 455.2,
       "is_export": true
     },
     "V3-MOB-V6-01": {
@@ -3147,7 +3147,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T07:07:24Z",
-      "updated_at_utc": "2026-12-19T20:19:55Z",
+      "updated_at_utc": "2026-12-19T20:27:51Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -4975,9 +4975,9 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-19T15:13:05Z",
-      "updated_at_utc": "2026-12-19T20:17:25Z"
+      "updated_at_utc": "2026-12-19T20:24:38Z"
     },
     "V5-MOB-1300H-PUSH": {
       "exp_id": "V5-MOB-1300H-PUSH",
@@ -5120,7 +5120,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T17:18:48Z",
-      "updated_at_utc": "2026-12-19T20:17:35Z"
+      "updated_at_utc": "2026-12-19T20:25:49Z"
     },
     "V3-W2VBERT-01-M3-M12": {
       "exp_id": "V3-W2VBERT-01-M3-M12",
@@ -5181,6 +5181,25 @@
       "status": "running",
       "created_at_utc": "2026-12-19T19:01:53Z",
       "updated_at_utc": "2026-12-19T19:01:53Z"
+    },
+    "V5-NBEST-KENLM-ROVER-1300H": {
+      "exp_id": "V5-NBEST-KENLM-ROVER-1300H",
+      "track": "asr_rescore",
+      "parent_id": "V4-CORPUS-GATED-1500H",
+      "hf_repo": "muhib-karim/shobdo-v3-asr",
+      "hf_subdir": "",
+      "model_size_mb": 1900.0,
+      "hypothesis": "Re-score Wave-5 1,300h+ N-best beam=5 hypotheses using 15M-line 5-gram KenLM and ROVER fusion",
+      "script": "scripts/v3/rescore_nbest_v3.py",
+      "args": [
+        "--corpus-repo",
+        "muhib-karim/shobdo-v3-asr-corpus",
+        "--beam-size",
+        "5"
+      ],
+      "status": "running",
+      "created_at_utc": "2026-12-19T20:24:28Z",
+      "updated_at_utc": "2026-12-19T20:24:28Z"
     }
   },
   "edges": [
@@ -5628,6 +5647,11 @@
       "from_id": "V3-W2VBERT-01-M3",
       "to_id": "V3-W2VBERT-01-M3-M12",
       "mutation": "curriculum_ben10_dialect_test_lr4.1e-05"
+    },
+    {
+      "from_id": "V4-CORPUS-GATED-1500H",
+      "to_id": "V5-NBEST-KENLM-ROVER-1300H",
+      "mutation": "cpu_nbest_15m_kenlm_rover_v5"
     }
   ],
   "pareto_frontier": [

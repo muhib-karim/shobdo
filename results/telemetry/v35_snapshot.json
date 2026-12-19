@@ -240,7 +240,7 @@
           "quant": "int8"
         }
       ],
-      "generated_at_utc": "2026-12-19T10:38:11Z"
+      "generated_at_utc": "2026-12-19T20:29:55Z"
     },
     "asr_qwen17b/eval_metrics.json": {
       "history": [
@@ -831,8 +831,8 @@
     }
   },
   "graph_summary": {
-    "n_edges": 89,
-    "n_nodes": 108,
+    "n_edges": 90,
+    "n_nodes": 109,
     "n_pareto": 2,
     "node_sizes_mb": {
       "V3-ASR-ROOT-V6-M1-M2-M1": 1550.0,
@@ -843,7 +843,7 @@
       "V3-QWEN3-ASR-17B-01": 1650.0,
       "V3-W2VBERT-01-M3": 590.0
     },
-    "updated_at_utc": "2026-12-19T20:23:57Z"
+    "updated_at_utc": "2026-12-19T20:31:55Z"
   },
   "schema_version": 1
 }
