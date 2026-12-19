@@ -839,13 +839,28 @@ def propose_next_experiments(
         klm2["args"] = _set_flag(list(by_id["V3-KENLM-5G"]["args"]), "--max-lines", "6000000")
         proposals.append(klm2)
 
+    rsc1_status = str((nodes.get("V3-NBEST-KENLM-ROVER-01") or {}).get("status") or "")
     if (
         corpus_ready
         and kenlm_ready
         and "V3-NBEST-KENLM-ROVER-01" not in done_or_queued
+        and rsc1_status != "CRASH"
         and not families.get("asr_rescore::root", {}).get("pruned")
     ):
         proposals.append(dict(by_id["V3-NBEST-KENLM-ROVER-01"]))
+    elif (
+        corpus_ready
+        and kenlm_ready
+        and rsc1_status == "CRASH"
+        and "V3-NBEST-KENLM-ROVER-02" not in done_or_queued
+        and not families.get("asr_rescore::root", {}).get("pruned")
+    ):
+        rsc2 = dict(by_id["V3-NBEST-KENLM-ROVER-01"])
+        rsc2["exp_id"] = "V3-NBEST-KENLM-ROVER-02"
+        rsc2["parent_id"] = "V3-NBEST-KENLM-ROVER-01"
+        rsc2["mutation"] = "cpu_nbest_kenlm_rover_npy_fix"
+        rsc2["args"] = list(by_id["V3-NBEST-KENLM-ROVER-01"]["args"])
+        proposals.append(rsc2)
 
     # 1. Core multi-architecture WER-to-zero tournament
     for spec in catalog:

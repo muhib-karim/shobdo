@@ -10,9 +10,11 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
+import time
 from typing import Any, Callable, Sequence
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -241,7 +243,7 @@ def _install_runtime_deps() -> None:
                 ],
                 check=False,
             )
-            subprocess.run([sys.executable, "-m", "pip", "install", "-q", "cython"], check=False)
+            subprocess.run([sys.executable, "-m", "pip", "install", "-q", "setuptools", "wheel", "cython"], check=False)
             subprocess.run(
                 [
                     sys.executable, "-m", "pip", "install", "-q", "--no-build-isolation",
@@ -250,6 +252,145 @@ def _install_runtime_deps() -> None:
                 env=kenlm_env,
                 check=False,
             )
+
+
+def _parse_kenlm_query_scores(stdout: str, expected_count: int) -> list[float]:
+    """Parse per-line 'Total: <log10_prob>' scores from KenLM C++ `query`, ignoring summary footers."""
+    scores: list[float] = []
+    for raw_line in stdout.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith(("Perplexity ", "OOVs:", "Tokens:", "Name:")):
+            continue
+        m = re.search(r"\bTotal:\s*([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)", line)
+        if m:
+            scores.append(_finite(float(m.group(1)), -100.0))
+    if len(scores) < expected_count:
+        raise ValueError(f"Expected {expected_count} KenLM query scores, got {len(scores)}")
+    return scores[:expected_count]
+
+
+def _ensure_kenlm_query_binary(build_root: Path) -> Path | None:
+    """Locate or build KenLM's C++ `query` binary (works cleanly on Python 3.13 Colab CPU-HM)."""
+    found = shutil.which("query")
+    if found:
+        return Path(found)
+    bin_path = build_root / "build" / "bin" / "query"
+    if bin_path.is_file():
+        return bin_path
+
+    if shutil.which("cmake") is None and shutil.which("apt-get") is not None:
+        subprocess.run(["apt-get", "update", "-qq"], check=False)
+        subprocess.run(
+            [
+                "apt-get", "install", "-y", "-qq",
+                "build-essential", "cmake", "libboost-all-dev", "libeigen3-dev",
+                "libbz2-dev", "liblzma-dev", "zlib1g-dev", "git",
+            ],
+            check=False,
+        )
+
+    try:
+        if not (build_root / "CMakeLists.txt").is_file():
+            shutil.rmtree(build_root, ignore_errors=True)
+            build_root.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(
+                ["git", "clone", "--depth", "1", "https://github.com/kpu/kenlm.git", str(build_root)],
+                check=True,
+            )
+        kenlm_env = {**os.environ, "CMAKE_POLICY_VERSION_MINIMUM": "3.5"}
+        subprocess.run(
+            ["cmake", "-B", "build", "-DCOMPILE_TESTS=OFF", "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"],
+            cwd=str(build_root),
+            env=kenlm_env,
+            check=True,
+        )
+        jobs = str(max(1, min(8, os.cpu_count() or 4)))
+        subprocess.run(
+            ["cmake", "--build", "build", "--target", "query", f"-j{jobs}"],
+            cwd=str(build_root),
+            env=kenlm_env,
+            check=True,
+        )
+        return bin_path if bin_path.is_file() else None
+    except Exception as exc:
+        print(f"[rescore-v3] KenLM C++ query build skipped: {exc}", flush=True)
+        return None
+
+
+class _KenLMQueryScorer:
+    """Cached batch wrapper around KenLM's native C++ `query` binary."""
+
+    def __init__(self, query_bin: Path, klm_path: Path) -> None:
+        self.query_bin = Path(query_bin)
+        self.klm_path = Path(klm_path)
+        self._cache: dict[str, float] = {}
+
+    @staticmethod
+    def _sanitize(text: str) -> str:
+        return " ".join(str(text or "").split())
+
+    def score_batch(self, texts: Sequence[str]) -> dict[str, float]:
+        pending: list[str] = []
+        seen: set[str] = set()
+        for raw in texts:
+            clean = self._sanitize(raw)
+            if clean in self._cache or clean in seen:
+                continue
+            seen.add(clean)
+            pending.append(clean)
+        if pending:
+            payload = "\n".join(pending) + "\n"
+            proc = subprocess.run(
+                [str(self.query_bin), str(self.klm_path)],
+                input=payload,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                check=True,
+            )
+            parsed = _parse_kenlm_query_scores(proc.stdout, len(pending))
+            for clean, sc in zip(pending, parsed):
+                self._cache[clean] = _finite(sc, -100.0)
+        return {self._sanitize(t): self._cache.get(self._sanitize(t), -100.0) for t in texts}
+
+    def score(self, text: str, bos: bool = True, eos: bool = True) -> float:
+        del bos, eos
+        clean = self._sanitize(text)
+        if clean not in self._cache:
+            self.score_batch([clean])
+        return self._cache.get(clean, -100.0)
+
+
+def _load_audio_f32_16k(audio_path: Path) -> tuple[Any, int]:
+    """Load cached `.npy` PCM16/float32 or standard audio files as contiguous mono float32 at 16 kHz."""
+    import numpy as np
+
+    p = Path(audio_path)
+    if p.suffix.lower() == ".npy":
+        arr = np.load(p, allow_pickle=False)
+        if np.issubdtype(arr.dtype, np.integer):
+            wav = arr.astype(np.float32) / 32767.0
+        else:
+            wav = arr.astype(np.float32)
+        sr = 16000
+    else:
+        import soundfile as sf
+
+        wav, sr_raw = sf.read(str(p), dtype="float32", always_2d=False)
+        wav = np.asarray(wav, dtype=np.float32)
+        sr = int(sr_raw)
+
+    if wav.ndim > 1:
+        wav = np.mean(wav, axis=-1, dtype=np.float32)
+    wav = np.asarray(wav, dtype=np.float32).reshape(-1)
+    if sr != 16000 and sr > 0 and wav.size > 0:
+        new_len = max(1, int(round(wav.size * 16000.0 / float(sr))))
+        old_idx = np.linspace(0.0, float(wav.size - 1), num=new_len, dtype=np.float64)
+        wav = np.interp(old_idx, np.arange(wav.size, dtype=np.float64), wav).astype(np.float32)
+        sr = 16000
+    wav = np.clip(wav, -1.0, 1.0)
+    return np.ascontiguousarray(wav, dtype=np.float32), sr
 
 
 def _download_ct2_dir(repo_id: str, dst_root: Path, hf_tok: str | None) -> Path | None:
@@ -316,8 +457,21 @@ def _download_kenlm(repo_id: str, dst_root: Path, hf_tok: str | None) -> Any | N
             print(f"[rescore-v3] Loaded KenLM {klm_path} ({klm_path.stat().st_size / (1024 * 1024):.1f} MB)", flush=True)
             return kenlm.Model(str(klm_path))
     except Exception as exc:
-        print(f"[rescore-v3] KenLM load failed: {exc}", flush=True)
+        print(f"[rescore-v3] Python kenlm unavailable ({exc}); trying native C++ query binary...", flush=True)
+
+    if klm_path.is_file():
+        query_bin = _ensure_kenlm_query_binary(dst_root / "kenlm_src")
+        if query_bin is not None:
+            print(
+                f"[rescore-v3] Loaded KenLM via C++ query binary {query_bin} "
+                f"({klm_path.stat().st_size / (1024 * 1024):.1f} MB)",
+                flush=True,
+            )
+            return _KenLMQueryScorer(query_bin, klm_path)
     return None
+
+
+_LOGGED_CT2_NBEST_ERR = False
 
 
 def _decode_ct2_nbest_utterance(
@@ -328,20 +482,28 @@ def _decode_ct2_nbest_utterance(
     postproc_fn: Callable[[str], str],
     window_sec: float = 29.0,
 ) -> list[tuple[str, float]]:
+    global _LOGGED_CT2_NBEST_ERR
     import numpy as np
-    import soundfile as sf
 
-    wav, sr = sf.read(str(audio_path), dtype="float32")
-    if getattr(wav, "ndim", 1) > 1:
-        wav = np.mean(wav, axis=1)
+    wav, sr = _load_audio_f32_16k(audio_path)
     max_samples = int(window_sec * max(1, int(sr)))
 
     # True N-best beam hypotheses on single <=29s windows when ctranslate2 exposes generate().
     if len(wav) <= max_samples and beam_size > 1:
         try:
-            feats = model.feature_extractor(wav)
-            if getattr(feats, "ndim", 2) == 2:
+            feats = np.asarray(model.feature_extractor(wav), dtype=np.float32)
+            nb_max = int(getattr(model.feature_extractor, "nb_max_frames", 3000))
+            if feats.ndim == 2:
+                if feats.shape[1] < nb_max:
+                    feats = np.pad(feats, ((0, 0), (0, nb_max - feats.shape[1])), mode="constant")
+                elif feats.shape[1] > nb_max:
+                    feats = feats[:, :nb_max]
                 feats = np.expand_dims(feats, axis=0)
+            elif feats.ndim == 3:
+                if feats.shape[2] < nb_max:
+                    feats = np.pad(feats, ((0, 0), (0, 0), (0, nb_max - feats.shape[2])), mode="constant")
+                elif feats.shape[2] > nb_max:
+                    feats = feats[:, :, :nb_max]
             import ctranslate2
 
             storage = ctranslate2.StorageView.from_array(np.ascontiguousarray(feats, dtype=np.float32))
@@ -371,11 +533,13 @@ def _decode_ct2_nbest_utterance(
                         cands[txt] = sc
             if cands:
                 return sorted(cands.items(), key=lambda kv: -kv[1])
-        except Exception:
-            pass
+        except Exception as exc:
+            if not _LOGGED_CT2_NBEST_ERR:
+                print(f"[rescore-v3] ctranslate2 N-best fallback to transcribe(): {exc}", flush=True)
+                _LOGGED_CT2_NBEST_ERR = True
 
     segments, _info = model.transcribe(
-        str(audio_path),
+        wav,
         language="bn",
         task="transcribe",
         beam_size=beam_size,
@@ -406,7 +570,6 @@ def _maybe_decode_w2vbert_onnx(
         from huggingface_hub import HfApi, hf_hub_download
         import numpy as np
         import onnxruntime as ort
-        import soundfile as sf
     except Exception:
         return None
 
@@ -438,9 +601,7 @@ def _maybe_decode_w2vbert_onnx(
         for sp, items in eval_sets.items():
             sp_cands: list[list[tuple[str, float]]] = []
             for it in items:
-                wav, _sr = sf.read(str(it["path"]), dtype="float32")
-                if getattr(wav, "ndim", 1) > 1:
-                    wav = np.mean(wav, axis=1)
+                wav, _sr = _load_audio_f32_16k(Path(it["path"]))
                 inp = fe([wav], sampling_rate=16000, return_tensors="np")
                 logits = sess.run(None, {in_name: inp["input_features"].astype(np.float32)})[0][0]
                 ids = np.argmax(logits, axis=-1).tolist()
@@ -656,6 +817,7 @@ def main(argv: list[str] | None = None) -> int:
         per_system_nbest[sys_name] = {}
         system_weights[sys_name] = weight
         for sp, items in eval_sets.items():
+            t0 = time.monotonic()
             sp_cands: list[list[tuple[str, float]]] = []
             for it in items:
                 cands = _decode_ct2_nbest_utterance(
@@ -666,6 +828,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 sp_cands.append(cands)
             per_system_nbest[sys_name][sp] = sp_cands
+            print(f"[rescore-v3]   {sys_name} decoded {sp}: {len(sp_cands)} utts ({time.monotonic() - t0:.1f}s)", flush=True)
         del model
 
     w2v_cands = _maybe_decode_w2vbert_onnx(args.ctc_repo, work_dir, eval_sets, hf_tok, postproc_fn)
@@ -677,6 +840,22 @@ def main(argv: list[str] | None = None) -> int:
     if not systems:
         raise RuntimeError("No ct2-int8 or ONNX ASR models could be downloaded for rescoring.")
 
+    if klm_model is not None and hasattr(klm_model, "score_batch"):
+        all_cand_texts: set[str] = set()
+        for sn in systems:
+            for sp_lists in per_system_nbest[sn].values():
+                for nbest in sp_lists:
+                    for t, _sc in nbest:
+                        if t:
+                            all_cand_texts.add(t)
+        if all_cand_texts:
+            t_klm = time.monotonic()
+            klm_model.score_batch(sorted(all_cand_texts))
+            print(
+                f"[rescore-v3] Batch-scored {len(all_cand_texts)} unique candidates via KenLM ({time.monotonic() - t_klm:.1f}s)",
+                flush=True,
+            )
+
     splits_out: dict[str, dict[str, Any]] = {}
     all_refs: list[str] = []
     all_hyps: list[str] = []
@@ -684,6 +863,8 @@ def main(argv: list[str] | None = None) -> int:
         refs = [postproc_fn(str(it.get("norm") or it.get("text") or "")) for it in items]
         sys_hyps: dict[str, list[str]] = {sn: [] for sn in systems}
         fused_hyps: list[str] = []
+        pending_items: list[tuple[dict[str, float], str]] = []
+        novel_rover_texts: list[str] = []
         for idx in range(len(items)):
             best_list: list[str] = []
             w_list: list[float] = []
@@ -701,9 +882,16 @@ def main(argv: list[str] | None = None) -> int:
                     if t:
                         cand_pool[t] = cand_pool.get(t, 0.0) + system_weights[sn] * math.exp(max(-6.0, min(0.0, _finite(sc, -1.0))))
             voted = postproc_fn(rover_fn(best_list, w_list))
+            if voted:
+                cand_pool[voted] = cand_pool.get(voted, 0.0) + sum(w_list) * 0.65
+                novel_rover_texts.append(voted)
+            pending_items.append((cand_pool, voted))
+
+        if klm_model is not None and hasattr(klm_model, "score_batch") and novel_rover_texts:
+            klm_model.score_batch(novel_rover_texts)
+
+        for cand_pool, voted in pending_items:
             if kenlm_scorer is not None and cand_pool:
-                if voted:
-                    cand_pool[voted] = cand_pool.get(voted, 0.0) + sum(w_list) * 0.65
                 reranked = postproc_fn(rerank_fn(list(cand_pool.items()), kenlm_scorer, lm_weight=0.25))
                 voted = reranked or voted
             fused_hyps.append(voted or "<empty>")

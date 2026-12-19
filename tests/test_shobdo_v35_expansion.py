@@ -228,6 +228,54 @@ class TestRescoreNbestV35(unittest.TestCase):
                 self.assertIn("splits", data)
                 self.assertIn("composite_wer_pct", data)
 
+    def test_rescore_audio_loader_handles_npy_pcm16_and_wav(self) -> None:
+        import importlib.util
+
+        if importlib.util.find_spec("numpy") is None:
+            self.skipTest("numpy not installed in pure-Python test env")
+        import numpy as np
+
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "rescore_nbest_v3.py", "shobdo_test_rescore_audio")
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            pcm_i16 = np.array([0, 16384, -16384, 32767], dtype=np.int16)
+            p_i16 = tdir / "u_0001.npy"
+            np.save(p_i16, pcm_i16, allow_pickle=False)
+            wav_i16, sr_i16 = mod._load_audio_f32_16k(p_i16)
+            self.assertEqual((sr_i16, wav_i16.dtype, wav_i16.shape), (16000, np.float32, (4,)))
+            self.assertAlmostEqual(float(wav_i16[1]), 0.5, places=3)
+            self.assertAlmostEqual(float(wav_i16[2]), -0.5, places=3)
+
+            pcm_f32 = np.array([[0.25, -0.25], [0.5, 0.5]], dtype=np.float32)
+            p_f32 = tdir / "u_0002.npy"
+            np.save(p_f32, pcm_f32, allow_pickle=False)
+            wav_f32, sr_f32 = mod._load_audio_f32_16k(p_f32)
+            self.assertEqual((sr_f32, wav_f32.dtype, wav_f32.shape), (16000, np.float32, (2,)))
+            self.assertAlmostEqual(float(wav_f32[0]), 0.0, places=5)
+            self.assertAlmostEqual(float(wav_f32[1]), 0.5, places=5)
+
+            wav_path = write_wav(tdir / "sample.wav", sample_rate=16000, n_frames=160, amplitude=8000)
+            wav_out, sr_out = mod._load_audio_f32_16k(wav_path)
+            self.assertEqual((sr_out, wav_out.dtype, wav_out.shape), (16000, np.float32, (160,)))
+            self.assertLessEqual(float(np.max(np.abs(wav_out))), 1.0)
+
+    def test_rescore_parse_kenlm_query_scores_ignores_summary(self) -> None:
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "rescore_nbest_v3.py", "shobdo_test_rescore_klm")
+        sample_stdout = (
+            "আমি=42 2 -1.500\tবাংলা=77 3 -0.900\t</s>=2 1 -0.200\tTotal: -12.345 OOV: 1\n"
+            "আজ=11 2 -1.100\tবৃষ্টি=88 4 -2.200\t</s>=2 1 -0.100\tTotal: -4.5e+00 OOV: 0\n"
+            "Perplexity including OOVs:\t123.45\n"
+            "Perplexity excluding OOVs:\t67.89\n"
+            "OOVs:\t1\n"
+            "Tokens:\t6\n"
+        )
+        scores = mod._parse_kenlm_query_scores(sample_stdout, 2)
+        self.assertEqual(len(scores), 2)
+        self.assertAlmostEqual(scores[0], -12.345, places=5)
+        self.assertAlmostEqual(scores[1], -4.5, places=5)
+        with self.assertRaises(ValueError):
+            mod._parse_kenlm_query_scores(sample_stdout, 3)
+
 
 class TestResearchGraphWave3Proposals(unittest.TestCase):
     def test_wave3_proposals_present_and_cpu_rescore_constraints(self) -> None:
@@ -255,6 +303,32 @@ class TestResearchGraphWave3Proposals(unittest.TestCase):
         self.assertIn("V3-NBEST-KENLM-ROVER-01", props)
         self.assertEqual(props["V3-NBEST-KENLM-ROVER-01"]["tiers"], "CPU-HM,CPU")
         self.assertIs(props["V3-NBEST-KENLM-ROVER-01"]["keep_warm"], False)
+
+    def test_research_graph_proposes_nbest_rescore_02_after_01_crash(self) -> None:
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_rsc2")
+        graph = {
+            "schema_version": 1,
+            "nodes": {"V3-NBEST-KENLM-ROVER-01": {"exp_id": "V3-NBEST-KENLM-ROVER-01", "status": "CRASH"}},
+            "edges": [],
+            "pareto_frontier": [],
+            "families": {"asr_rescore::root": {"consecutive_discards": 0, "keeps": 0, "pruned": False}},
+        }
+        props = {
+            p["exp_id"]: p
+            for p in mod.propose_next_experiments(
+                graph,
+                active_ids=set(),
+                pending_ids=set(),
+                corpus_ready=True,
+                kenlm_ready=True,
+            )
+        }
+        self.assertNotIn("V3-NBEST-KENLM-ROVER-01", props)
+        self.assertIn("V3-NBEST-KENLM-ROVER-02", props)
+        rsc2 = props["V3-NBEST-KENLM-ROVER-02"]
+        self.assertEqual(rsc2["parent_id"], "V3-NBEST-KENLM-ROVER-01")
+        self.assertEqual(rsc2["tiers"], "CPU-HM,CPU")
+        self.assertIs(rsc2["keep_warm"], False)
 
     def test_select_next_experiment_dispatches_cpu_rescore_alongside_flagship_and_backoffs(self) -> None:
         rg = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_rescore")
