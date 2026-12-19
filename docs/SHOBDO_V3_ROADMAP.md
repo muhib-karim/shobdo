@@ -1,6 +1,6 @@
 # Shobdo v3.0.0 Roadmap: Bangla Voice OS & Document/Prescription VLM
 
-> **Version:** `3.0.0-alpha.1` | **Telemetry Sync:** `2026-12-19 07:05 UTC` | **Live Free HF Static Space:** [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | **License:** Apache-2.0 (base models: MIT / Apache-2.0)
+> **Version:** `3.0.0-alpha.1` | **Telemetry Sync:** `2026-12-19 08:08 UTC` | **Live Free HF Static Space:** [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | **License:** Apache-2.0 (base models: MIT / Apache-2.0)
 
 Shobdo v2.0.0 delivers 12 offline `<30 MB` ONNX edge modalities for browser WASM, CPU, and mobile. **Shobdo v3.0.0** adds a GPU/Cloud Flagship & Offline Mobile layer (**Bangla Voice OS** + **Document/Prescription/Porcha VLM**) trained on permissive corpora with strict zero-leakage evaluation splits, shared deterministic normalization (`shobdo_norm`), and Bangladesh pharmaceutical grounding (`shobdo_v3/pharma_bd.py`), deployed live on the free HF Static Space [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio).
 
@@ -49,7 +49,7 @@ flowchart LR
 | Track | Hugging Face Repo | Base Model | Local Telemetry Status |
 | :--- | :--- | :--- | :--- |
 | **Shobdo-ASR-v3** | [`muhib-karim/shobdo-v3-asr`](https://huggingface.co/muhib-karim/shobdo-v3-asr) | `openai/whisper-large-v3-turbo` | trained (best step 2400: FLEURS WER 24.54%, SUBAK WER 21.76%, Ben-10 WER 73.31%, CV-bn WER 31.84%) |
-| **Shobdo-ASR-v3-Mobile** | [`muhib-karim/shobdo-v3-asr-mobile`](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile) | `openai/whisper-small` | trained (best step 7500: FLEURS WER 21.77%, SUBAK WER 17.25%, Ben-10 WER 72.36%, CV-bn WER 28.39%) |
+| **Shobdo-ASR-v3-Mobile** | [`muhib-karim/shobdo-v3-asr-mobile`](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile) | `openai/whisper-small` | trained (best step 7750: FLEURS WER 21.19%, SUBAK WER 16.66%, Ben-10 WER 72.77%, CV-bn WER 28.60%) |
 | **Shobdo-Doc-v3** | [`muhib-karim/shobdo-v3-doc`](https://huggingface.co/muhib-karim/shobdo-v3-doc) | `Qwen/Qwen3-VL-4B-Instruct` | trained (best step 750: score 0.9066, HTRd CER 70.40%, Porcha Cell F1 0.9189, Rx Brand F1 1.0000) |
 | **Shobdo-TTS-v3** | [`muhib-karim/shobdo-v3-tts`](https://huggingface.co/muhib-karim/shobdo-v3-tts) | `Qwen/Qwen3-TTS-12Hz-0.6B-Base` | trained (best epoch 0.571: Whisper RT-CER 35.05%, RT-WER 74.12%, Shobdo-ASR CER 19.18%, WER 35.29%) |
 | **V3 GPU Baselines** | [`baselines_v3.json`](https://huggingface.co/muhib-karim/shobdo-v3-asr) | Whisper-medium / Turbo / Qwen3-VL-4B | harvested |
@@ -67,13 +67,13 @@ flowchart LR
 
 ### Track 1b: Shobdo-ASR-v3-Mobile Held-Out WER / CER (`muhib-karim/shobdo-v3-asr-mobile`)
 
-| Split | Step-0 Base WER / CER | Latest Checkpoint WER / CER (step `7500`) | Best Checkpoint WER / CER (step `7500`) | Delta (Best vs Base) |
+| Split | Step-0 Base WER / CER | Latest Checkpoint WER / CER (step `7750`) | Best Checkpoint WER / CER (step `7750`) | Delta (Best vs Base) |
 | :--- | :---: | :---: | :---: | :---: |
-| `fleurs_bn_test` | 115.83% / 128.66% | 21.77% / 6.62% | 21.77% / 6.62% | -94.06 pp / -122.04 pp |
-| `subakko_bd_test` | 128.17% / 120.42% | 17.25% / 5.46% | 17.25% / 5.46% | -110.92 pp / -114.96 pp |
-| `subakko_noisy_5db` | 131.09% / 126.77% | 34.46% / 13.47% | 34.46% / 13.47% | -96.63 pp / -113.30 pp |
-| `ben10_dialect_test` | 141.53% / 124.61% | 72.36% / 43.74% | 72.36% / 43.74% | -69.17 pp / -80.87 pp |
-| `commonvoice_bn_test` | 155.64% / 179.25% | 28.39% / 8.34% | 28.39% / 8.34% | -127.25 pp / -170.91 pp |
+| `fleurs_bn_test` | 115.83% / 128.66% | 21.19% / 6.54% | 21.19% / 6.54% | -94.64 pp / -122.12 pp |
+| `subakko_bd_test` | 128.17% / 120.42% | 16.66% / 5.14% | 16.66% / 5.14% | -111.51 pp / -115.28 pp |
+| `subakko_noisy_5db` | 131.09% / 126.77% | 33.50% / 12.93% | 33.50% / 12.93% | -97.59 pp / -113.84 pp |
+| `ben10_dialect_test` | 141.53% / 124.61% | 72.77% / 45.81% | 72.77% / 45.81% | -68.76 pp / -78.80 pp |
+| `commonvoice_bn_test` | 155.64% / 179.25% | 28.60% / 7.97% | 28.60% / 7.97% | -127.04 pp / -171.28 pp |
 #### Offline Exports: Shobdo-ASR-v3-Mobile (`muhib-karim/shobdo-v3-asr-mobile`)
 
 ##### One-Click Offline Mobile & Desktop Downloads (GGUF/GGML, faster-whisper CTranslate2 INT8, ONNX)
@@ -161,7 +161,7 @@ All numbers below are loaded directly from real evaluation JSON artifacts (compo
 | System / HF Repo | Best Step | Composite WER | `fleurs_bn_test` | `subakko_bd_test` | `subakko_noisy_5db` | `ben10_dialect_test` | `commonvoice_bn_test` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Shobdo-ASR-v3 Flagship (`muhib-karim/shobdo-v3-asr`) | `2400` | 32.79% | 24.54% | 21.76% | 37.23% | 73.31% | 31.84% |
-| Shobdo-ASR-v3 Mobile (`muhib-karim/shobdo-v3-asr-mobile`) | `7500` | 29.68% | 21.77% | 17.25% | 34.46% | 72.36% | 28.39% |
+| Shobdo-ASR-v3 Mobile (`muhib-karim/shobdo-v3-asr-mobile`) | `7750` | 29.19% | 21.19% | 16.66% | 33.50% | 72.77% | 28.60% |
 | Shobdo-ASR-v3 W2V-BERT 2.0 CTC (`muhib-karim/shobdo-v3-asr-ctc`) | `1174` | 41.88% | 30.06% | 34.32% | 45.56% | 83.40% | 33.92% |
 | Shobdo-ASR-v3 Qwen3-ASR-1.7B (`muhib-karim/shobdo-v3-asr-qwen`) | `250` | 46.31% | 31.70% | 35.55% | 59.58% | 92.26% | 35.59% |
 | Shobdo-ASR-v3 ROVER Ensemble (`asr_ensemble`) | `1` | 36.60% | 28.31% | 26.85% | 42.19% | 73.08% | 35.28% |
