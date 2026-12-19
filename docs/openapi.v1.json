@@ -1607,6 +1607,183 @@
         ],
         "type": "object"
       },
+      "V3ErrorAnatomyPair": {
+        "properties": {
+          "hyp": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "hyp"
+        ],
+        "type": "object"
+      },
+      "V3ErrorAnatomyRequest": {
+        "properties": {
+          "hyp": {
+            "type": "string"
+          },
+          "pairs": {
+            "items": {
+              "$ref": "#/components/schemas/V3ErrorAnatomyPair"
+            },
+            "type": "array"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "split_name": {
+            "default": "custom",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "V3ErrorAnatomyResponse": {
+        "properties": {
+          "banglish_hyp_tokens": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "banglish_ref_tokens": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "banglish_token_f1": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "canonical_wer_pct": {
+            "type": "number"
+          },
+          "cer_pct": {
+            "type": "number"
+          },
+          "chandrabindu_drop_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "del_rate_pct": {
+            "type": "number"
+          },
+          "empty_hyp_clips": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "ins_rate_pct": {
+            "type": "number"
+          },
+          "juktakkhor_accuracy_pct": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "juktakkhor_total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "n_clips": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "nukta_confusion_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "raw_wer_pct": {
+            "type": "number"
+          },
+          "repetition_burst_clips": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "split_name": {
+            "type": "string"
+          },
+          "sub_rate_pct": {
+            "type": "number"
+          },
+          "unicode_noise_delta_pp": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "split_name",
+          "n_clips",
+          "raw_wer_pct",
+          "canonical_wer_pct",
+          "unicode_noise_delta_pp",
+          "cer_pct",
+          "sub_rate_pct",
+          "del_rate_pct",
+          "ins_rate_pct",
+          "nukta_confusion_count",
+          "chandrabindu_drop_count",
+          "juktakkhor_accuracy_pct",
+          "banglish_token_f1",
+          "repetition_burst_clips",
+          "empty_hyp_clips"
+        ],
+        "type": "object"
+      },
+      "V3LeaderboardResponse": {
+        "properties": {
+          "pareto_frontier": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "sota_comparison": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "sources": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object"
+          },
+          "status": {
+            "const": "ok",
+            "type": "string"
+          },
+          "total_experiments": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "track_bests": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "object"
+          },
+          "updated_at_utc": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "sources",
+          "total_experiments",
+          "track_bests",
+          "pareto_frontier",
+          "sota_comparison"
+        ],
+        "type": "object"
+      },
       "V3MedicineEntry": {
         "properties": {
           "brand": {
@@ -3116,6 +3293,69 @@
         "summary": "Analyze sentiment, emotion, register, and urgency via Shobdo Vibe v1.0",
         "tags": [
           "Text"
+        ]
+      }
+    },
+    "/v3/asr/error-anatomy": {
+      "post": {
+        "description": "Accepts either a non-empty 'pairs' array of {'ref', 'hyp'} objects or single 'ref'/'hyp' strings and returns raw vs canonical WER, CER, S/D/I rates, nukta/chandrabindu/juktakkhor diagnostics, Banglish token F1, repetition bursts, and empty-hypothesis counts.",
+        "operationId": "analyzeV3AsrErrorAnatomy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V3ErrorAnatomyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V3ErrorAnatomyResponse"
+                }
+              }
+            },
+            "description": "Structured Bengali ASR error anatomy report."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Analyze Bangla ASR WER/CER, Unicode noise delta, and linguistic diagnostics",
+        "tags": [
+          "V3"
+        ]
+      }
+    },
+    "/v3/leaderboard": {
+      "get": {
+        "description": "Reads autoresearch/v3_results.tsv, autoresearch/v3_graph.json, and results/v3/v3-sota-bench-02/eval_metrics.json with graceful fallback if any file is absent.",
+        "operationId": "getV3Leaderboard",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V3LeaderboardResponse"
+                }
+              }
+            },
+            "description": "Verified Shobdo v3.5 leaderboard and SOTA comparison JSON."
+          }
+        },
+        "summary": "Fetch verified Shobdo v3.5 track bests, Pareto frontier, and 6/6 SOTA benchmark",
+        "tags": [
+          "V3"
         ]
       }
     },

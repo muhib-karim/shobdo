@@ -1,7 +1,8 @@
 /**
- * Shobdo v3 Bangla Studio -- Standalone Static Hugging Face Space Controller.
- * Fetches live eval_metrics.json (4 repos) and offline_exports.json (2 ASR repos),
- * serves 1-click GGML/GGUF/CT2/ONNX download links + 3-step dictation install guides,
+ * Shobdo v3.5 Bangla Studio -- Standalone Static Hugging Face Space Controller.
+ * Fetches live eval_metrics.json (7 repos), baselines_v3.json, and offline_exports.json (2 ASR repos),
+ * renders multi-architecture SOTA leaderboard, client-side Bangla Error Anatomy lab,
+ * 1-click GGML/GGUF/CT2/ONNX download links + 3-step dictation install guides,
  * 334-brand DGDA Rx plain-Bangla explainer, 24 kHz TTS audition, and Porcha/CLI quickstart.
  * Strict-CSP pure-DOM ESM module. License: Apache-2.0.
  */
@@ -12,6 +13,7 @@ export const V3_HF_REPOS = {
     title: "Shobdo-ASR-v3-Mobile",
     subtitle: "244M Mobile Dictation (Android / iOS / Edge)",
     baseModel: "openai/whisper-small",
+    paramsLabel: "244M (139-252 MB GGUF)",
     metricsUrl: "https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile/resolve/main/eval_metrics.json",
     offlineExportsUrl: "https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile/resolve/main/offline_exports.json",
   },
@@ -20,14 +22,41 @@ export const V3_HF_REPOS = {
     title: "Shobdo-ASR-v3",
     subtitle: "Flagship Bangla, Banglish & Dialect ASR (Desktop / GPU)",
     baseModel: "openai/whisper-large-v3-turbo",
+    paramsLabel: "809M (452-834 MB GGUF)",
     metricsUrl: "https://huggingface.co/muhib-karim/shobdo-v3-asr/resolve/main/eval_metrics.json",
     offlineExportsUrl: "https://huggingface.co/muhib-karim/shobdo-v3-asr/resolve/main/offline_exports.json",
+    baselinesUrl: "https://huggingface.co/muhib-karim/shobdo-v3-asr/resolve/main/baselines_v3.json",
+  },
+  asr_ctc: {
+    id: "muhib-karim/shobdo-v3-asr-ctc",
+    title: "Shobdo-W2V-BERT-CTC",
+    subtitle: "Non-Autoregressive Native Bengali CTC (MIT)",
+    baseModel: "facebook/w2v-bert-2.0",
+    paramsLabel: "605M CTC (~590 MB)",
+    metricsUrl: "https://huggingface.co/muhib-karim/shobdo-v3-asr-ctc/resolve/main/eval_metrics.json",
+  },
+  asr_qwen: {
+    id: "muhib-karim/shobdo-v3-asr-qwen",
+    title: "Shobdo-Qwen3-ASR-1.7B",
+    subtitle: "Apache-2.0 Native Bengali BPE LoRA ASR",
+    baseModel: "Qwen/Qwen3-ASR-1.7B",
+    paramsLabel: "1.7B LoRA r=32 (~1.65 GB)",
+    metricsUrl: "https://huggingface.co/muhib-karim/shobdo-v3-asr-qwen/resolve/main/eval_metrics.json",
+  },
+  rescorer: {
+    id: "muhib-karim/shobdo-v3-rescorer",
+    title: "Shobdo-KenLM-5G",
+    subtitle: "Quantized 5-Gram Bengali LM (6M Lines, 180k Vocab)",
+    baseModel: "KenLM 5-gram",
+    paramsLabel: "153.95 MB KLM",
+    metricsUrl: "https://huggingface.co/muhib-karim/shobdo-v3-rescorer/resolve/main/eval_metrics.json",
   },
   doc: {
     id: "muhib-karim/shobdo-v3-doc",
     title: "Shobdo-Doc-v3",
     subtitle: "Bangla Prescription, Porcha & Handwriting VLM",
     baseModel: "Qwen/Qwen3-VL-4B-Instruct",
+    paramsLabel: "4B NF4 QLoRA",
     metricsUrl: "https://huggingface.co/muhib-karim/shobdo-v3-doc/resolve/main/eval_metrics.json",
   },
   tts: {
@@ -35,9 +64,203 @@ export const V3_HF_REPOS = {
     title: "Shobdo-TTS-v3",
     subtitle: "24 kHz Zero-Shot Bangla Voice Cloning",
     baseModel: "Qwen/Qwen3-TTS-12Hz",
+    paramsLabel: "0.6B/1.7B 12Hz",
     metricsUrl: "https://huggingface.co/muhib-karim/shobdo-v3-tts/resolve/main/eval_metrics.json",
   },
+  baselinesUrl: "https://huggingface.co/muhib-karim/shobdo-v3-asr/resolve/main/baselines_v3.json",
   spaceUrl: "https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio",
+};
+
+export const VERIFIED_SOTA_SNAPSHOT = {
+  generatedAtUtc: "2026-12-19T05:16:46Z",
+  rescorer: {
+    order: 5,
+    lines_used: 6000000,
+    vocab_size: 180000,
+    klm_mb: 153.95,
+    perplexity: 0.0,
+  },
+  shobdo: [
+    {
+      key: "asr",
+      label: "Shobdo-ASR-v3 Flagship",
+      subtitle: "809M Whisper-large-v3-turbo LoRA r=32 (step 2400 best; step 2544 latest)",
+      repoId: "muhib-karim/shobdo-v3-asr",
+      group: "shobdo",
+      metrics: {
+        fleurs_bn_test: { wer_pct: 24.54, cer_pct: 7.63, n: 100 },
+        subakko_bd_test: { wer_pct: 21.76, cer_pct: 6.18, n: 100 },
+        subakko_noisy_5db: { wer_pct: 37.23, cer_pct: 12.82, n: 100 },
+        ben10_dialect_test: { wer_pct: 73.31, cer_pct: 43.78, n: 100 },
+        commonvoice_bn_test: { wer_pct: 31.84, cer_pct: 8.26, n: 100 },
+      },
+    },
+    {
+      key: "asr_mobile",
+      label: "Shobdo-ASR-v3-Mobile",
+      subtitle: "244M Whisper-small Full FT (step 7000; step 1250 best FLEURS 26.87%)",
+      repoId: "muhib-karim/shobdo-v3-asr-mobile",
+      group: "shobdo",
+      metrics: {
+        fleurs_bn_test: { wer_pct: 33.46, cer_pct: 23.47, n: 100 },
+        subakko_bd_test: { wer_pct: 20.57, cer_pct: 8.43, n: 100 },
+        subakko_noisy_5db: { wer_pct: 39.37, cer_pct: 17.97, n: 100 },
+        ben10_dialect_test: { wer_pct: 79.16, cer_pct: 47.28, n: 100 },
+        commonvoice_bn_test: { wer_pct: 28.81, cer_pct: 8.81, n: 100 },
+      },
+    },
+    {
+      key: "asr_ctc",
+      label: "Shobdo-W2V-BERT 2.0 CTC",
+      subtitle: "605M Native Bengali Character CTC (step 1174, MIT)",
+      repoId: "muhib-karim/shobdo-v3-asr-ctc",
+      group: "shobdo",
+      metrics: {
+        fleurs_bn_test: { wer_pct: 30.06, cer_pct: 7.43, n: 100 },
+        subakko_bd_test: { wer_pct: 34.32, cer_pct: 9.46, n: 100 },
+        subakko_noisy_5db: { wer_pct: 45.56, cer_pct: 15.62, n: 100 },
+        ben10_dialect_test: { wer_pct: 83.40, cer_pct: 41.25, n: 100 },
+        commonvoice_bn_test: { wer_pct: 33.92, cer_pct: 8.66, n: 100 },
+      },
+    },
+    {
+      key: "asr_qwen",
+      label: "Shobdo-Qwen3-ASR-1.7B",
+      subtitle: "1.7B Native Bengali BPE LoRA r=32 (step 250, Apache-2.0)",
+      repoId: "muhib-karim/shobdo-v3-asr-qwen",
+      group: "shobdo",
+      metrics: {
+        fleurs_bn_test: { wer_pct: 31.70, cer_pct: 11.25, n: 100 },
+        subakko_bd_test: { wer_pct: 35.55, cer_pct: 12.60, n: 100 },
+        subakko_noisy_5db: { wer_pct: 59.58, cer_pct: 28.07, n: 100 },
+        ben10_dialect_test: { wer_pct: 92.26, cer_pct: 53.24, n: 100 },
+        commonvoice_bn_test: { wer_pct: 35.59, cer_pct: 14.30, n: 100 },
+      },
+    },
+    {
+      key: "asr_ensemble",
+      label: "Shobdo ROVER Ensemble",
+      subtitle: "4-Arch Word-Confusion Vote (Mobile+Turbo+Full+W2V-BERT)",
+      repoId: "muhib-karim/shobdo-v3-asr",
+      group: "shobdo",
+      metrics: {
+        fleurs_bn_test: { wer_pct: 28.31, cer_pct: 17.00, n: 100 },
+        subakko_bd_test: { wer_pct: 26.85, cer_pct: 9.88, n: 100 },
+        subakko_noisy_5db: { wer_pct: 42.19, cer_pct: 17.54, n: 100 },
+        ben10_dialect_test: { wer_pct: 73.08, cer_pct: 42.40, n: 100 },
+        commonvoice_bn_test: { wer_pct: 35.28, cer_pct: 10.64, n: 100 },
+      },
+    },
+  ],
+  external: [
+    {
+      key: "tugstugi",
+      label: "tugstugi Whisper-Medium",
+      subtitle: "bengaliAI/tugstugi_bengaliai-asr_whisper-medium (Kaggle 1st)",
+      repoId: "bengaliAI/tugstugi_bengaliai-asr_whisper-medium",
+      group: "external",
+      metrics: {
+        fleurs_bn_test: { wer_pct: 16.04, cer_pct: 4.86, n: 100 },
+        subakko_bd_test: { wer_pct: 20.94, cer_pct: 9.05, n: 100 },
+        subakko_noisy_5db: { wer_pct: 28.77, cer_pct: 12.83, n: 100 },
+        ben10_dialect_test: { wer_pct: 80.13, cer_pct: 52.75, n: 100 },
+        commonvoice_bn_test: { wer_pct: 10.02, cer_pct: 2.50, n: 100 },
+      },
+    },
+    {
+      key: "bangla_asr",
+      label: "BanglaASR",
+      subtitle: "bangla-speech-processing/BanglaASR (CV-tuned)",
+      repoId: "bangla-speech-processing/BanglaASR",
+      group: "external",
+      metrics: {
+        fleurs_bn_test: { wer_pct: 31.70, cer_pct: 10.68, n: 100 },
+        subakko_bd_test: { wer_pct: 44.15, cer_pct: 20.35, n: 100 },
+        subakko_noisy_5db: { wer_pct: 65.36, cer_pct: 32.84, n: 100 },
+        ben10_dialect_test: { wer_pct: 94.00, cer_pct: 67.69, n: 100 },
+        commonvoice_bn_test: { wer_pct: 1.98, cer_pct: 0.50, n: 100 },
+      },
+    },
+    {
+      key: "whisper_lv3",
+      label: "Whisper-large-v3 (Zero-Shot)",
+      subtitle: "openai/whisper-large-v3",
+      repoId: "openai/whisper-large-v3",
+      group: "external",
+      metrics: {
+        fleurs_bn_test: { wer_pct: 82.26, cer_pct: 31.02, n: 100 },
+        subakko_bd_test: { wer_pct: 85.21, cer_pct: 41.20, n: 100 },
+        subakko_noisy_5db: { wer_pct: 102.69, cer_pct: 46.11, n: 100 },
+        ben10_dialect_test: { wer_pct: 105.75, cer_pct: 71.88, n: 100 },
+        commonvoice_bn_test: { wer_pct: 130.38, cer_pct: 56.62, n: 100 },
+      },
+    },
+    {
+      key: "whisper_turbo",
+      label: "Whisper-large-v3-turbo (Zero-Shot)",
+      subtitle: "openai/whisper-large-v3-turbo",
+      repoId: "openai/whisper-large-v3-turbo",
+      group: "external",
+      metrics: {
+        fleurs_bn_test: { wer_pct: 91.08, cer_pct: 46.90, n: 100 },
+        subakko_bd_test: { wer_pct: 104.37, cer_pct: 53.38, n: 100 },
+        subakko_noisy_5db: { wer_pct: 114.88, cer_pct: 72.06, n: 100 },
+        ben10_dialect_test: { wer_pct: 119.67, cer_pct: 105.13, n: 100 },
+        commonvoice_bn_test: { wer_pct: 105.53, cer_pct: 78.82, n: 100 },
+      },
+    },
+    {
+      key: "qwen3_zs",
+      label: "Qwen3-ASR-1.7B (Zero-Shot)",
+      subtitle: "Qwen/Qwen3-ASR-1.7B",
+      repoId: "Qwen/Qwen3-ASR-1.7B",
+      group: "external",
+      metrics: {
+        fleurs_bn_test: { wer_pct: 116.04, cer_pct: 93.01, n: 100 },
+        subakko_bd_test: { wer_pct: 115.43, cer_pct: 94.07, n: 100 },
+        subakko_noisy_5db: { wer_pct: 123.76, cer_pct: 95.96, n: 100 },
+        ben10_dialect_test: { wer_pct: 112.21, cer_pct: 91.46, n: 100 },
+        commonvoice_bn_test: { wer_pct: 115.87, cer_pct: 94.75, n: 100 },
+      },
+    },
+    {
+      key: "whisper_medium",
+      label: "Whisper-medium (Zero-Shot)",
+      subtitle: "openai/whisper-medium",
+      repoId: "openai/whisper-medium",
+      group: "external",
+      metrics: {
+        fleurs_bn_test: { wer_pct: 120.71, cer_pct: 118.79, n: 100 },
+        subakko_bd_test: { wer_pct: 137.87, cer_pct: 116.06, n: 100 },
+        subakko_noisy_5db: { wer_pct: 132.82, cer_pct: 118.40, n: 100 },
+        ben10_dialect_test: { wer_pct: 131.90, cer_pct: 116.95, n: 100 },
+        commonvoice_bn_test: { wer_pct: 141.34, cer_pct: 177.52, n: 100 },
+      },
+    },
+  ],
+};
+
+export const ERROR_ANATOMY_PRESETS = {
+  dhaka_banglish: {
+    label: "Dhaka Banglish",
+    hyp: "ভাই উবার ফ\u09c7\u09beন দাও কমা বা\u09a1\u09bcি থেকে গুলশান চ\u09c7\u09d7রাস্তা যাব দা\u09a1\u09bcি মিটিং ক\u09af\u09bcটায় প্রশ্নবোধক নতুন লাইন ঠিক আছে ঠিক আছে ঠিক আছে",
+    ref: "ভাই উবার ফোন দাও, বাড়ি থেকে গুলশান চৌরাস্তা যাব। মিটিং কয়টায়?\nঠিক আছে",
+  },
+  sylheti: {
+    label: "Sylheti Dialect",
+    hyp: "আমার বা\u09a1\u09bcি ম\u09c7\u09d7লভীবাজার দা\u09a1\u09bcি আপনে কিতা খাইন প্রশ্নবোধক চা খামু চা খামু চা খামু কমা ভালা আছি পূর্ণচ্ছেদ",
+    ref: "আমার বাড়ি মৌলভীবাজার। আপনে কিতা খাইন? চা খামু, ভালা আছি।",
+  },
+  bkash: {
+    label: "bKash Fintech",
+    hyp: "আপনার বিকাশ অ্যাকাউন্টে ২৫০০ টাকা পাঠানো হ\u09af\u09bcেছে দা\u09a1\u09bcি পিন কাউকে দিবেন না কমা ঠিক আছে ত\u09c7\u09be প্রশ্নবোধক নতুন লাইন ধন্যবাদ ধন্যবাদ ধন্যবাদ দা\u09a1\u09bcি",
+    ref: "আপনার বিকাশ অ্যাকাউন্টে ২৫০০ টাকা পাঠানো হয়েছে। পিন কাউকে দিবেন না, ঠিক আছে তো?\nধন্যবাদ।",
+  },
+  medical_rx: {
+    label: "Medical Rx",
+    hyp: "নাপা ৫০০ মিলিগ্রাম সকালে ১টি ও রাতে ১টি খা\u0993\u09af\u09bcার পর ৫ দিন দা\u09a1\u09bcি সার্জেল ২০ মিলিগ্রাম খালি পেটে ১৪ দিন কমা আর ক\u09c7\u09beন\u09c7\u09be ওষুধ লাগবে কি প্রশ্নবোধক",
+    ref: "নাপা ৫০০ মিলিগ্রাম সকালে ১টি ও রাতে ১টি খাওয়ার পর ৫ দিন। সার্জেল ২০ মিলিগ্রাম খালি পেটে ১৪ দিন, আর কোনো ওষুধ লাগবে কি?",
+  },
 };
 
 export const ASR_SPLIT_SPECS = [
@@ -680,6 +903,232 @@ export function postprocessDictationPreview(text) {
   return analyzeDictationPostprocess(text).output;
 }
 
+/* Bangla Error Anatomy & Spoken-Punctuation Lab (Client-Side Pure DOM) */
+const SPLIT_KAR_O_RE = /\u09c7\u09be/g;
+const SPLIT_KAR_AU_RE = /\u09c7\u09d7/g;
+const NUKTA_RRA_RE = /\u09a1\u09bc/g;
+const NUKTA_RHA_RE = /\u09a2\u09bc/g;
+const NUKTA_YYA_RE = /\u09af\u09bc/g;
+
+function countRegexMatches(text, re) {
+  const flags = re.flags.includes("g") ? re.flags : `${re.flags}g`;
+  const m = String(text || "").match(new RegExp(re.source, flags));
+  return m ? m.length : 0;
+}
+
+function canonicalizeWithStats(raw) {
+  const input = String(raw ?? "");
+  const invisibleRemoved = countRegexMatches(input, INVISIBLE_DICTATION_RE);
+  const withoutInv = input.replace(INVISIBLE_DICTATION_RE, "");
+
+  const splitKarOMerged = countRegexMatches(withoutInv, SPLIT_KAR_O_RE);
+  const splitKarAuMerged = countRegexMatches(withoutInv, SPLIT_KAR_AU_RE);
+  const afterKar = withoutInv
+    .replace(SPLIT_KAR_O_RE, "\u09cb")
+    .replace(SPLIT_KAR_AU_RE, "\u09cc")
+    .normalize("NFC");
+
+  const nuktaRra = countRegexMatches(afterKar, NUKTA_RRA_RE);
+  const nuktaRha = countRegexMatches(afterKar, NUKTA_RHA_RE);
+  const nuktaYya = countRegexMatches(afterKar, NUKTA_YYA_RE);
+  const afterNukta = afterKar
+    .replace(NUKTA_RRA_RE, "\u09dc")
+    .replace(NUKTA_RHA_RE, "\u09dd")
+    .replace(NUKTA_YYA_RE, "\u09df");
+
+  return {
+    text: afterNukta,
+    invisibleRemoved,
+    splitKarMerged: splitKarOMerged + splitKarAuMerged,
+    nuktaRepaired: nuktaRra + nuktaRha + nuktaYya,
+    nuktaChanged: afterNukta !== input,
+  };
+}
+
+function tokenizeForError(text) {
+  return String(text || "").trim().split(/\s+/).filter(Boolean);
+}
+
+function levenshteinAlign(refSeq, hypSeq) {
+  const m = refSeq.length;
+  const n = hypSeq.length;
+  const dp = Array.from({ length: m + 1 }, () => new Int32Array(n + 1));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = refSeq[i - 1] === hypSeq[j - 1] ? 0 : 1;
+      const del = dp[i - 1][j] + 1;
+      const ins = dp[i][j - 1] + 1;
+      const sub = dp[i - 1][j - 1] + cost;
+      dp[i][j] = Math.min(del, ins, sub);
+    }
+  }
+  const ops = [];
+  let i = m;
+  let j = n;
+  let s = 0;
+  let d = 0;
+  let ins = 0;
+  let ok = 0;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && refSeq[i - 1] === hypSeq[j - 1] && dp[i][j] === dp[i - 1][j - 1]) {
+      ops.push({ type: "ok", ref: refSeq[i - 1], hyp: hypSeq[j - 1] });
+      ok++;
+      i--;
+      j--;
+    } else if (i > 0 && j > 0 && dp[i][j] === dp[i - 1][j - 1] + 1) {
+      ops.push({ type: "sub", ref: refSeq[i - 1], hyp: hypSeq[j - 1] });
+      s++;
+      i--;
+      j--;
+    } else if (i > 0 && dp[i][j] === dp[i - 1][j] + 1) {
+      ops.push({ type: "del", ref: refSeq[i - 1], hyp: "" });
+      d++;
+      i--;
+    } else {
+      ops.push({ type: "ins", ref: "", hyp: hypSeq[j - 1] });
+      ins++;
+      j--;
+    }
+  }
+  ops.reverse();
+  const dist = dp[m][n];
+  return { dist, s, d, i: ins, ok, ops };
+}
+
+function charEditDistance(a, b) {
+  const s1 = Array.from(String(a || "").replace(/\s+/g, " ").trim());
+  const s2 = Array.from(String(b || "").replace(/\s+/g, " ").trim());
+  const m = s1.length;
+  const n = s2.length;
+  let prev = new Int32Array(n + 1);
+  let curr = new Int32Array(n + 1);
+  for (let j = 0; j <= n; j++) prev[j] = j;
+  for (let i = 1; i <= m; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const cost = s1[i - 1] === s2[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    const tmp = prev;
+    prev = curr;
+    curr = tmp;
+  }
+  return { dist: prev[n], refLen: m };
+}
+
+export function analyzeBanglaErrorAnatomy(rawHyp, referenceText) {
+  const raw = String(rawHyp ?? "");
+  const refRaw = String(referenceText ?? "");
+  const canon = canonicalizeWithStats(raw);
+  const refCanon = canonicalizeWithStats(refRaw).text.trim();
+
+  const dedup1 = deduplicateMultiline(canon.text.replace(/[ \t]+/g, " "));
+  const punct = convertSpokenBanglaPunctuation(dedup1.text);
+  const dedup2 = deduplicateMultiline(punct.text);
+  const output = canonicalizeWithStats(
+    dedup2.text.split("\n").map((ln) => ln.replace(/[ \t]+/g, " ").trim()).join("\n"),
+  ).text.trim();
+
+  const refWords = tokenizeForError(refCanon);
+  const rawWords = tokenizeForError(raw);
+  const outWords = tokenizeForError(output);
+  const rawAlign = levenshteinAlign(refWords, rawWords);
+  const outAlign = levenshteinAlign(refWords, outWords);
+  const rawChar = charEditDistance(refCanon, raw);
+  const outChar = charEditDistance(refCanon, output);
+
+  const wDen = Math.max(1, refWords.length);
+  const cDen = Math.max(1, outChar.refLen);
+  const rawWerPct = Number(((rawAlign.dist / wDen) * 100).toFixed(2));
+  const outWerPct = Number(((outAlign.dist / wDen) * 100).toFixed(2));
+  const rawCerPct = Number(((rawChar.dist / cDen) * 100).toFixed(2));
+  const outCerPct = Number(((outChar.dist / cDen) * 100).toFixed(2));
+
+  return {
+    input: raw,
+    reference: refCanon,
+    output,
+    nuktaRepaired: canon.nuktaRepaired,
+    splitKarMerged: canon.splitKarMerged,
+    invisibleRemoved: canon.invisibleRemoved,
+    punctReplacements: punct.punctCount,
+    dedupRemovedTokens: dedup1.removedTokens + dedup2.removedTokens,
+    rawWerPct,
+    outWerPct,
+    werDeltaPp: Number((outWerPct - rawWerPct).toFixed(2)),
+    rawCerPct,
+    outCerPct,
+    cerDeltaPp: Number((outCerPct - rawCerPct).toFixed(2)),
+    refWordCount: refWords.length,
+    substitutions: outAlign.s,
+    deletions: outAlign.d,
+    insertions: outAlign.i,
+    correctWords: outAlign.ok,
+    diffOps: outAlign.ops,
+  };
+}
+
+export function renderErrorAnatomyPanel(els, analysis) {
+  if (!els || !analysis) return;
+  if (els.outputEl) els.outputEl.textContent = analysis.output || "(empty output)";
+  if (els.deltaBadgeEl) {
+    const improved = analysis.werDeltaPp < 0;
+    const sign = analysis.werDeltaPp > 0 ? "+" : "";
+    els.deltaBadgeEl.className = improved ? "ar-badge ar-badge-keep" : (analysis.werDeltaPp === 0 ? "ar-badge ar-badge-baseline" : "ar-badge ar-badge-discard");
+    els.deltaBadgeEl.textContent = `WER ${sign}${analysis.werDeltaPp.toFixed(2)} pp`;
+  }
+  if (els.metricsMount) {
+    const mk = (val, label, cls = "") => {
+      const c = makeEl("div", "anatomy-kpi-card");
+      c.append(
+        makeEl("div", cls ? `anatomy-kpi-val ${cls}` : "anatomy-kpi-val", val),
+        makeEl("div", "anatomy-kpi-label", label),
+      );
+      return c;
+    };
+    els.metricsMount.replaceChildren(
+      mk(`${analysis.rawWerPct.toFixed(1)}% -> ${analysis.outWerPct.toFixed(1)}%`, "WER (Raw -> Clean)", analysis.outWerPct <= analysis.rawWerPct ? "is-good" : "is-warn"),
+      mk(`${analysis.rawCerPct.toFixed(1)}% -> ${analysis.outCerPct.toFixed(1)}%`, "CER (Raw -> Clean)", analysis.outCerPct <= analysis.rawCerPct ? "is-good" : "is-warn"),
+      mk(`S:${analysis.substitutions} D:${analysis.deletions} I:${analysis.insertions}`, `Edits (${analysis.correctWords}/${analysis.refWordCount} OK)`),
+    );
+  }
+  if (els.opsMount) {
+    const chips = [
+      makeEl("span", analysis.nuktaRepaired > 0 ? "milestone-chip is-best" : "milestone-chip is-base", `Nukta repairs (ড়/ঢ়/য়): ${analysis.nuktaRepaired}`),
+      makeEl("span", analysis.splitKarMerged > 0 ? "milestone-chip is-best" : "milestone-chip is-base", `Split-kar merges (ো/ৌ): ${analysis.splitKarMerged}`),
+      makeEl("span", analysis.punctReplacements > 0 ? "milestone-chip is-best" : "milestone-chip is-base", `Spoken punct: ${analysis.punctReplacements}`),
+      makeEl("span", analysis.dedupRemovedTokens > 0 ? "milestone-chip is-best" : "milestone-chip is-base", `Loops collapsed: ${analysis.dedupRemovedTokens}`),
+    ];
+    if (analysis.invisibleRemoved > 0) {
+      chips.push(makeEl("span", "milestone-chip is-best", `Invisible chars stripped: ${analysis.invisibleRemoved}`));
+    }
+    els.opsMount.replaceChildren(...chips);
+  }
+  if (els.diffMount) {
+    if (!analysis.diffOps.length) {
+      els.diffMount.replaceChildren(makeEl("span", "card-meta-sub", "Enter reference ground truth to compute token diff."));
+    } else {
+      const nodes = analysis.diffOps.slice(0, 64).map((op) => {
+        const cls = `diff-chip is-${op.type}`;
+        const chip = makeEl("span", cls);
+        const tag = makeEl("span", "diff-chip-tag", op.type.toUpperCase());
+        const txt = op.type === "ok"
+          ? op.hyp
+          : op.type === "sub"
+            ? `${op.hyp} -> ${op.ref}`
+            : op.type === "del"
+              ? `(${op.ref})`
+              : op.hyp;
+        chip.append(tag, makeEl("span", "", txt));
+        return chip;
+      });
+      els.diffMount.replaceChildren(...nodes);
+    }
+  }
+}
+
 /* Metrics Parsing & Numeric Safety */
 function toFiniteNum(v) {
   if (v === null || v === undefined || v === "" || typeof v === "boolean") return null;
@@ -763,6 +1212,39 @@ function fmtTtsSummary(metrics) {
   );
 }
 
+export function weightedAsrCompositeWer(metrics) {
+  if (!metrics || typeof metrics !== "object") return null;
+  const weights = [
+    ["subakko_bd_test", 0.35],
+    ["fleurs_bn_test", 0.25],
+    ["subakko_noisy_5db", 0.15],
+    ["commonvoice_bn_test", 0.15],
+    ["ben10_dialect_test", 0.10],
+  ];
+  let wSum = 0;
+  let valSum = 0;
+  for (const [k, w] of weights) {
+    const wer = toFiniteNum(metrics[k]?.wer_pct);
+    if (wer !== null) {
+      wSum += w;
+      valSum += w * wer;
+    }
+  }
+  return wSum > 0 ? Number((valSum / wSum).toFixed(2)) : null;
+}
+
+function fmtKenLmSummary(metrics) {
+  const m = metrics && typeof metrics === "object" ? metrics : {};
+  const lines = toFiniteNum(m.lines_used);
+  const vocab = toFiniteNum(m.vocab_size);
+  const mb = toFiniteNum(m.klm_mb);
+  const order = toFiniteNum(m.order) ?? 5;
+  const linesLbl = lines !== null ? `${(lines / 1e6).toFixed(1)}M lines` : "pending lines";
+  const vocabLbl = vocab !== null ? `${Math.round(vocab / 1000)}k vocab` : "pending vocab";
+  const mbLbl = mb !== null ? `${mb.toFixed(2)} MB` : "pending size";
+  return `${order}-gram KenLM | ${linesLbl} | ${vocabLbl} | ${mbLbl}`;
+}
+
 export function parseHfMetricsSnapshot(trackKey, spec, rawJson, errorMsg = null) {
   if (!rawJson || typeof rawJson !== "object") {
     return {
@@ -784,6 +1266,35 @@ export function parseHfMetricsSnapshot(trackKey, spec, rawJson, errorMsg = null)
       ttsRows: [],
       pairs: [],
       milestones: [],
+      rawMetrics: null,
+      bestMetrics: null,
+    };
+  }
+  if (trackKey === "rescorer") {
+    const summary = fmtKenLmSummary(rawJson);
+    const lines = toFiniteNum(rawJson.lines_used);
+    const mb = toFiniteNum(rawJson.klm_mb);
+    return {
+      track: trackKey,
+      id: spec.id,
+      title: spec.title,
+      baseModel: spec.baseModel,
+      status: lines !== null ? "live" : "awaiting",
+      progressLabel: lines !== null ? `${(lines / 1e6).toFixed(1)}M lines` : "Pending",
+      bestProgressLabel: mb !== null ? `${mb.toFixed(1)} MB` : "Pending",
+      baselineSummary: "2.2M lines (v1 KenLM)",
+      bestSummary: summary,
+      latestSummary: summary,
+      deltaLabel: mb !== null ? `${mb.toFixed(2)} MB quantized KLM` : "Pending",
+      epochTag: null,
+      bestEpochTag: null,
+      splits: [],
+      docTracks: [],
+      ttsRows: [],
+      pairs: [],
+      milestones: [],
+      rawMetrics: rawJson,
+      bestMetrics: rawJson,
     };
   }
   const hist = Array.isArray(rawJson.history) ? rawJson.history.filter((h) => h && typeof h === "object") : [];
@@ -802,7 +1313,7 @@ export function parseHfMetricsSnapshot(trackKey, spec, rawJson, errorMsg = null)
     trained.push(latest);
   }
 
-  if (trackKey === "asr" || trackKey === "asr_mobile") {
+  if (trackKey === "asr" || trackKey === "asr_mobile" || trackKey === "asr_ctc" || trackKey === "asr_qwen") {
     let bestEntry = baseEntry || latest;
     if (trained.length) {
       bestEntry = trained.reduce((best, cand) => {
@@ -882,6 +1393,8 @@ export function parseHfMetricsSnapshot(trackKey, spec, rawJson, errorMsg = null)
       ttsRows: [],
       pairs: [],
       milestones,
+      rawMetrics: latMetrics,
+      bestMetrics,
     };
   }
 
@@ -956,6 +1469,8 @@ export function parseHfMetricsSnapshot(trackKey, spec, rawJson, errorMsg = null)
       ttsRows: [],
       pairs: [],
       milestones,
+      rawMetrics: latMetrics,
+      bestMetrics,
     };
   }
 
@@ -1194,6 +1709,221 @@ export function renderBenchmarkGrid(cardsMount, tableMount, snapshots, detailsMo
   if (detailsMount) {
     detailsMount.replaceChildren(...detailNodes);
   }
+}
+
+/* Live 7-Repo Multi-Architecture SOTA Leaderboard */
+export function buildSotaLeaderboardModel(snapshots = [], baselinesJson = null) {
+  const snapList = Array.isArray(snapshots) ? snapshots : [];
+  const snapByTrack = new Map(snapList.filter((s) => s?.track).map((s) => [s.track, s]));
+  let liveAny = false;
+
+  const shobdoRows = VERIFIED_SOTA_SNAPSHOT.shobdo.map((fb) => {
+    const snap = snapByTrack.get(fb.key);
+    const liveMetrics = snap?.status === "live"
+      ? (fb.key === "asr_mobile" ? (snap.rawMetrics || snap.bestMetrics) : (snap.bestMetrics || snap.rawMetrics))
+      : null;
+    const hasLiveSplit = liveMetrics && ASR_SPLIT_SPECS.some((sp) => toFiniteNum(liveMetrics[sp.key]?.wer_pct) !== null);
+    if (hasLiveSplit) liveAny = true;
+    const metrics = hasLiveSplit ? liveMetrics : fb.metrics;
+    const source = hasLiveSplit ? "live" : "snapshot";
+    return {
+      key: fb.key,
+      label: fb.label,
+      subtitle: hasLiveSplit && snap?.progressLabel
+        ? `${snap.baseModel} (${snap.bestProgressLabel && snap.bestProgressLabel !== "Baseline only" ? `best ${snap.bestProgressLabel}` : snap.progressLabel})`
+        : fb.subtitle,
+      repoId: fb.repoId,
+      group: "shobdo",
+      source,
+      metrics,
+      w5Wer: weightedAsrCompositeWer(metrics),
+    };
+  });
+
+  const liveExtMap = baselinesJson && typeof baselinesJson === "object" && baselinesJson.asr && typeof baselinesJson.asr === "object"
+    ? baselinesJson.asr
+    : null;
+
+  const externalRows = VERIFIED_SOTA_SNAPSHOT.external.map((fb) => {
+    const liveEntry = liveExtMap ? liveExtMap[fb.repoId] : null;
+    const liveMetrics = liveEntry?.status === "ok" && liveEntry?.metrics ? liveEntry.metrics : null;
+    const hasLiveSplit = liveMetrics && ASR_SPLIT_SPECS.some((sp) => toFiniteNum(liveMetrics[sp.key]?.wer_pct) !== null);
+    if (hasLiveSplit) liveAny = true;
+    const metrics = hasLiveSplit ? liveMetrics : fb.metrics;
+    return {
+      key: fb.key,
+      label: fb.label,
+      subtitle: fb.subtitle,
+      repoId: fb.repoId,
+      group: "external",
+      source: hasLiveSplit ? "live" : "snapshot",
+      metrics,
+      w5Wer: weightedAsrCompositeWer(metrics),
+    };
+  });
+
+  const allRows = [...shobdoRows, ...externalRows];
+  const splitBestWer = {};
+  const splitBestCer = {};
+  for (const sp of ASR_SPLIT_SPECS) {
+    const werVals = allRows.map((r) => toFiniteNum(r.metrics?.[sp.key]?.wer_pct)).filter((x) => x !== null);
+    const cerVals = allRows.map((r) => toFiniteNum(r.metrics?.[sp.key]?.cer_pct)).filter((x) => x !== null);
+    splitBestWer[sp.key] = werVals.length ? Math.min(...werVals) : null;
+    splitBestCer[sp.key] = cerVals.length ? Math.min(...cerVals) : null;
+  }
+
+  const tugstugi = externalRows.find((r) => r.key === "tugstugi") || null;
+  const banglaAsr = externalRows.find((r) => r.key === "bangla_asr") || null;
+  const fleetOrder = ["asr_mobile", "asr", "asr_ctc", "asr_qwen", "rescorer", "doc", "tts"];
+  const fleet = fleetOrder.map((trackKey) => {
+    const spec = V3_HF_REPOS[trackKey];
+    const snap = snapByTrack.get(trackKey);
+    const live = snap?.status === "live";
+    return {
+      track: trackKey,
+      id: spec.id,
+      title: spec.title,
+      paramsLabel: spec.paramsLabel || "",
+      baseModel: spec.baseModel,
+      status: live ? "live" : "snapshot",
+      badgeText: live ? `LIVE ${snap.progressLabel}` : "Verified Snapshot",
+    };
+  });
+
+  return {
+    liveAny,
+    fleet,
+    rows: allRows,
+    splitBestWer,
+    splitBestCer,
+    tugstugi,
+    banglaAsr,
+  };
+}
+
+export function renderSotaLeaderboardPanel(fleetMount, tableMount, badgeEl, snapshots = [], baselinesJson = null, options = {}) {
+  const filter = options.filter || "all";
+  const metricMode = options.metricMode || "wer";
+  const model = buildSotaLeaderboardModel(snapshots, baselinesJson);
+
+  if (badgeEl) {
+    const liveRepos = model.fleet.filter((f) => f.status === "live").length;
+    badgeEl.textContent = liveRepos > 0
+      ? `LIVE HF Sync (${liveRepos}/7 repos)`
+      : `Verified v3.5 Snapshot (7/7 repos)`;
+  }
+
+  if (fleetMount) {
+    const cards = model.fleet.map((repo) => {
+      const card = makeEl("div", repo.status === "live" ? "fleet-repo-card" : "fleet-repo-card awaiting");
+      const head = makeEl("div", "fleet-repo-head");
+      head.append(
+        makeEl("a", "fleet-repo-title", repo.title, {
+          href: `https://huggingface.co/${repo.id}`,
+          target: "_blank",
+          rel: "noopener",
+        }),
+        makeEl("span", repo.status === "live" ? "ar-badge ar-badge-keep" : "ar-badge ar-badge-baseline", repo.badgeText),
+      );
+      card.append(
+        head,
+        makeEl("div", "fleet-repo-meta mono-seq", repo.paramsLabel),
+        makeEl("div", "fleet-repo-meta", repo.id),
+      );
+      return card;
+    });
+    fleetMount.replaceChildren(...cards);
+  }
+
+  if (!tableMount) return model;
+
+  const visibleRows = filter === "all"
+    ? model.rows
+    : model.rows.filter((r) => r.group === filter);
+
+  const captionId = "v3-sota-table-caption";
+  const table = makeEl("table", "data-table");
+  const caption = makeEl("caption", "sota-caption", "5-Split Bangla ASR WER / CER vs External SOTA (n=100 held-out clips per split)", { id: captionId });
+  const thead = document.createElement("thead");
+  const htr = document.createElement("tr");
+  const headers = ["Model & Architecture", "W5 Composite", ...ASR_SPLIT_SPECS.map((s) => s.shortLabel)];
+  for (const h of headers) {
+    htr.appendChild(makeEl("th", "", h, { scope: "col" }));
+  }
+  thead.appendChild(htr);
+
+  const tbody = document.createElement("tbody");
+  for (const row of visibleRows) {
+    const tr = document.createElement("tr");
+    if (row.group === "shobdo") tr.className = "sota-row-shobdo";
+
+    const th = makeEl("th", "", null, { scope: "row" });
+    th.append(
+      makeEl("span", "sota-model-name", row.label),
+      makeEl("span", "sota-model-sub", row.subtitle),
+    );
+    tr.appendChild(th);
+
+    const w5Td = makeEl("td", "mono-seq", row.w5Wer !== null ? `${row.w5Wer.toFixed(2)}%` : "n/a", {
+      "data-label": "W5 Composite",
+    });
+    if (row.group === "shobdo" && row.w5Wer !== null && model.banglaAsr?.w5Wer !== null && row.w5Wer < model.banglaAsr.w5Wer) {
+      const wrap = makeEl("div", "sota-win-wrap");
+      wrap.appendChild(makeEl("span", "win-pill", "BEAT BanglaASR"));
+      w5Td.appendChild(wrap);
+    }
+    tr.appendChild(w5Td);
+
+    for (const sp of ASR_SPLIT_SPECS) {
+      const entry = row.metrics?.[sp.key];
+      const wer = toFiniteNum(entry?.wer_pct);
+      const cer = toFiniteNum(entry?.cer_pct);
+      const td = makeEl("td", "mono-seq", null, { "data-label": sp.shortLabel });
+      if (wer === null) {
+        td.textContent = "pending";
+      } else {
+        td.appendChild(makeEl("span", "sota-cell-val", `${wer.toFixed(2)}%`));
+        if (metricMode === "both" && cer !== null) {
+          td.appendChild(makeEl("span", "sota-cell-sub", `CER ${cer.toFixed(2)}%`));
+        }
+        if (row.group === "shobdo") {
+          const pills = [];
+          const bestWer = model.splitBestWer[sp.key];
+          const tugWer = toFiniteNum(model.tugstugi?.metrics?.[sp.key]?.wer_pct);
+          const banWer = toFiniteNum(model.banglaAsr?.metrics?.[sp.key]?.wer_pct);
+          const tugCer = toFiniteNum(model.tugstugi?.metrics?.[sp.key]?.cer_pct);
+          if (bestWer !== null && wer <= bestWer + 1e-6) {
+            pills.push(makeEl("span", "win-pill is-top", "#1 BEST"));
+          } else if (tugWer !== null && wer < tugWer) {
+            pills.push(makeEl("span", "win-pill", "BEAT tugstugi"));
+          } else if (banWer !== null && wer < banWer) {
+            pills.push(makeEl("span", "win-pill", "BEAT BanglaASR"));
+          }
+          if (metricMode === "both" && cer !== null && tugCer !== null && cer < tugCer && !(bestWer !== null && wer <= bestWer + 1e-6)) {
+            pills.push(makeEl("span", "win-pill", "BEST CER"));
+          }
+          if (pills.length) {
+            const pWrap = makeEl("div", "sota-win-wrap");
+            pWrap.append(...pills);
+            td.appendChild(pWrap);
+          }
+        }
+      }
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+
+  table.append(caption, thead, tbody);
+  const wrap = makeEl("div", "table-wrap", null, {
+    tabindex: "0",
+    role: "region",
+    "aria-labelledby": captionId,
+  });
+  wrap.tabIndex = 0;
+  wrap.appendChild(table);
+  tableMount.replaceChildren(wrap);
+  return model;
 }
 
 /* Autoresearch Live Frontier Panel & Blind A/B */
@@ -1925,6 +2655,22 @@ if (typeof document !== "undefined" && typeof document.getElementById === "funct
   const dictationOutputEl = $id("v3-dictation-output");
   const dictationStatsEl = $id("v3-dictation-stats");
 
+  const sotaBadgeEl = $id("v3-sota-badge");
+  const fleetStripMount = $id("v3-fleet-strip");
+  const sotaTableMount = $id("v3-sota-table-mount");
+
+  const anatomyHypEl = $id("v3-anatomy-hyp");
+  const anatomyRefEl = $id("v3-anatomy-ref");
+  const anatomyRunBtn = $id("v3-anatomy-run-btn");
+  const anatomyCopyBtn = $id("v3-anatomy-copy-btn");
+  const anatomyEls = {
+    outputEl: $id("v3-anatomy-output"),
+    deltaBadgeEl: $id("v3-anatomy-delta-badge"),
+    metricsMount: $id("v3-anatomy-metrics-mount"),
+    opsMount: $id("v3-anatomy-ops-mount"),
+    diffMount: $id("v3-anatomy-diff-mount"),
+  };
+
   const frontierMount = $id("v3-frontier-mount");
   const frontierBadge = $id("v3-frontier-badge");
 
@@ -2041,12 +2787,69 @@ if (typeof document !== "undefined" && typeof document.getElementById === "funct
 
   /* Autoresearch Live Frontier track filter */
   let latestSnapshots = [];
+  let latestBaselinesJson = null;
+  let activeSotaFilter = "all";
+  let activeSotaMetric = "wer";
   let activeFrontierTrack = "all";
+
+  const syncSotaBoard = () => {
+    renderSotaLeaderboardPanel(fleetStripMount, sotaTableMount, sotaBadgeEl, latestSnapshots, latestBaselinesJson, {
+      filter: activeSotaFilter,
+      metricMode: activeSotaMetric,
+    });
+  };
+  syncSotaBoard();
+
+  document.querySelectorAll("[data-sota-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-sota-filter]").forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+      activeSotaFilter = btn.dataset.sotaFilter || "all";
+      syncSotaBoard();
+    });
+  });
+
+  document.querySelectorAll("[data-sota-metric]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-sota-metric]").forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+      activeSotaMetric = btn.dataset.sotaMetric || "wer";
+      syncSotaBoard();
+    });
+  });
+
+  /* Live Bangla Error Anatomy & Spoken-Punctuation Dictation Lab */
+  const syncErrorAnatomy = () => {
+    if (!anatomyHypEl || !anatomyRefEl) return;
+    const analysis = analyzeBanglaErrorAnatomy(anatomyHypEl.value, anatomyRefEl.value);
+    renderErrorAnatomyPanel(anatomyEls, analysis);
+  };
+  const applyAnatomyPreset = (presetKey) => {
+    const preset = ERROR_ANATOMY_PRESETS[presetKey] || ERROR_ANATOMY_PRESETS.dhaka_banglish;
+    if (anatomyHypEl) anatomyHypEl.value = preset.hyp;
+    if (anatomyRefEl) anatomyRefEl.value = preset.ref;
+    syncErrorAnatomy();
+  };
+  if (anatomyHypEl && anatomyRefEl) {
+    applyAnatomyPreset("dhaka_banglish");
+    anatomyHypEl.addEventListener("input", syncErrorAnatomy);
+    anatomyRefEl.addEventListener("input", syncErrorAnatomy);
+  }
+  anatomyRunBtn?.addEventListener("click", syncErrorAnatomy);
+  anatomyCopyBtn?.addEventListener("click", async () => {
+    if (await copyText(anatomyEls.outputEl?.textContent || "")) flashText(anatomyCopyBtn, "Copied");
+  });
+  document.querySelectorAll("[data-anatomy-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-anatomy-preset]").forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+      applyAnatomyPreset(btn.dataset.anatomyPreset || "dhaka_banglish");
+    });
+  });
+
   document.querySelectorAll("[data-frontier-track]").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll("[data-frontier-track]").forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
       activeFrontierTrack = btn.dataset.frontierTrack || "all";
-      renderAutoresearchFrontierPanel(frontierMount, frontierBadge, latestSnapshots, activeFrontierTrack);
+      const coreSnaps = latestSnapshots.filter((s) => ["asr", "asr_mobile", "doc", "tts"].includes(s.track));
+      renderAutoresearchFrontierPanel(frontierMount, frontierBadge, coreSnaps, activeFrontierTrack);
     });
   });
 
@@ -2224,11 +3027,14 @@ if (typeof document !== "undefined" && typeof document.getElementById === "funct
   async function refreshAllLiveData() {
     if (hfStatusEl) {
       hfStatusEl.className = "status-line";
-      hfStatusEl.textContent = "Fetching live eval_metrics.json and offline_exports.json from Hugging Face Hub...";
+      hfStatusEl.textContent = "Fetching live eval_metrics.json (7 repos), baselines_v3.json, and offline_exports.json from Hugging Face Hub...";
     }
     const metricEntries = [
       ["asr", V3_HF_REPOS.asr],
       ["asr_mobile", V3_HF_REPOS.asr_mobile],
+      ["asr_ctc", V3_HF_REPOS.asr_ctc],
+      ["asr_qwen", V3_HF_REPOS.asr_qwen],
+      ["rescorer", V3_HF_REPOS.rescorer],
       ["doc", V3_HF_REPOS.doc],
       ["tts", V3_HF_REPOS.tts],
     ];
@@ -2237,7 +3043,7 @@ if (typeof document !== "undefined" && typeof document.getElementById === "funct
       ["asr", V3_HF_REPOS.asr],
     ];
 
-    const [snapshots, exportSnapshots] = await Promise.all([
+    const [snapshots, exportSnapshots, baselinesJson] = await Promise.all([
       Promise.all(
         metricEntries.map(async ([key, spec]) => {
           try {
@@ -2262,8 +3068,18 @@ if (typeof document !== "undefined" && typeof document.getElementById === "funct
           }
         }),
       ),
+      (async () => {
+        try {
+          const resp = await fetch(V3_HF_REPOS.baselinesUrl, { cache: "no-store" });
+          if (!resp.ok) return null;
+          return await resp.json();
+        } catch {
+          return null;
+        }
+      })(),
     ]);
 
+    const coreSnapshots = snapshots.filter((s) => ["asr", "asr_mobile", "doc", "tts"].includes(s.track));
     const ttsSnap = snapshots.find((s) => s.track === "tts");
     if (ttsSnap?.epochTag) latestTtsEpoch = ttsSnap.epochTag;
     if (ttsSnap?.bestEpochTag) bestTtsEpoch = ttsSnap.bestEpochTag;
@@ -2273,10 +3089,12 @@ if (typeof document !== "undefined" && typeof document.getElementById === "funct
     }
 
     latestSnapshots = snapshots;
+    latestBaselinesJson = baselinesJson;
+    syncSotaBoard();
     renderOfflineMatrix(exportsMatrixMount, exportSnapshots);
     renderOfflineExportsPanel(exportsMount, exportsBadge, exportSnapshots);
-    renderAutoresearchFrontierPanel(frontierMount, frontierBadge, snapshots, activeFrontierTrack);
-    renderBenchmarkGrid(hfCardsMount, hfTableMount, snapshots, hfDetailsMount);
+    renderAutoresearchFrontierPanel(frontierMount, frontierBadge, coreSnapshots, activeFrontierTrack);
+    renderBenchmarkGrid(hfCardsMount, hfTableMount, coreSnapshots, hfDetailsMount);
 
     if (futoArtifactStatusEl) {
       const mobileSnap = exportSnapshots.find((s) => s.track === "asr_mobile");
@@ -2291,11 +3109,12 @@ if (typeof document !== "undefined" && typeof document.getElementById === "funct
 
     const liveMetrics = snapshots.filter((s) => s.status === "live").length;
     const liveExports = exportSnapshots.filter((s) => s.status === "live").length;
+    const baseTxt = baselinesJson ? ", baselines live" : ", baselines snapshot";
     if (hfStatusEl) {
       hfStatusEl.className = liveMetrics || liveExports ? "status-line ready" : "status-line";
       hfStatusEl.textContent = liveMetrics || liveExports
-        ? `Live HF Hub synced: ${liveMetrics}/4 model benchmarks, ${liveExports}/2 offline export manifests.`
-        : "Awaiting live HF checkpoint uploads (showing clean offline preview state).";
+        ? `Live HF Hub synced: ${liveMetrics}/7 repos, ${liveExports}/2 offline export manifests${baseTxt}.`
+        : "Offline preview mode: showing verified v3.5 snapshot (7 repos).";
     }
   }
 

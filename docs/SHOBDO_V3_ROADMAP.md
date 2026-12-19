@@ -1,6 +1,6 @@
 # Shobdo v3.0.0 Roadmap: Bangla Voice OS & Document/Prescription VLM
 
-> **Version:** `3.0.0-alpha.1` | **Telemetry Sync:** `2026-12-19 06:37 UTC` | **Live Free HF Static Space:** [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | **License:** Apache-2.0 (base models: MIT / Apache-2.0)
+> **Version:** `3.0.0-alpha.1` | **Telemetry Sync:** `2026-12-19 07:05 UTC` | **Live Free HF Static Space:** [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | **License:** Apache-2.0 (base models: MIT / Apache-2.0)
 
 Shobdo v2.0.0 delivers 12 offline `<30 MB` ONNX edge modalities for browser WASM, CPU, and mobile. **Shobdo v3.0.0** adds a GPU/Cloud Flagship & Offline Mobile layer (**Bangla Voice OS** + **Document/Prescription/Porcha VLM**) trained on permissive corpora with strict zero-leakage evaluation splits, shared deterministic normalization (`shobdo_norm`), and Bangladesh pharmaceutical grounding (`shobdo_v3/pharma_bd.py`), deployed live on the free HF Static Space [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio).
 
@@ -48,8 +48,8 @@ flowchart LR
 
 | Track | Hugging Face Repo | Base Model | Local Telemetry Status |
 | :--- | :--- | :--- | :--- |
-| **Shobdo-ASR-v3** | [`muhib-karim/shobdo-v3-asr`](https://huggingface.co/muhib-karim/shobdo-v3-asr) | `openai/whisper-large-v3-turbo` | trained (best step 499: FLEURS WER 27.14%, SUBAK WER 30.50%, Ben-10 WER 78.31%, CV-bn WER 34.76%) |
-| **Shobdo-ASR-v3-Mobile** | [`muhib-karim/shobdo-v3-asr-mobile`](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile) | `openai/whisper-small` | trained (best step 1250: FLEURS WER 26.87%, SUBAK WER 22.35%, Ben-10 WER 80.74%, CV-bn WER 36.22%) |
+| **Shobdo-ASR-v3** | [`muhib-karim/shobdo-v3-asr`](https://huggingface.co/muhib-karim/shobdo-v3-asr) | `openai/whisper-large-v3-turbo` | trained (best step 2400: FLEURS WER 24.54%, SUBAK WER 21.76%, Ben-10 WER 73.31%, CV-bn WER 31.84%) |
+| **Shobdo-ASR-v3-Mobile** | [`muhib-karim/shobdo-v3-asr-mobile`](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile) | `openai/whisper-small` | trained (best step 7500: FLEURS WER 21.77%, SUBAK WER 17.25%, Ben-10 WER 72.36%, CV-bn WER 28.39%) |
 | **Shobdo-Doc-v3** | [`muhib-karim/shobdo-v3-doc`](https://huggingface.co/muhib-karim/shobdo-v3-doc) | `Qwen/Qwen3-VL-4B-Instruct` | trained (best step 750: score 0.9066, HTRd CER 70.40%, Porcha Cell F1 0.9189, Rx Brand F1 1.0000) |
 | **Shobdo-TTS-v3** | [`muhib-karim/shobdo-v3-tts`](https://huggingface.co/muhib-karim/shobdo-v3-tts) | `Qwen/Qwen3-TTS-12Hz-0.6B-Base` | trained (best epoch 0.571: Whisper RT-CER 35.05%, RT-WER 74.12%, Shobdo-ASR CER 19.18%, WER 35.29%) |
 | **V3 GPU Baselines** | [`baselines_v3.json`](https://huggingface.co/muhib-karim/shobdo-v3-asr) | Whisper-medium / Turbo / Qwen3-VL-4B | harvested |
@@ -57,23 +57,23 @@ flowchart LR
 
 ### Track 1: Shobdo-ASR-v3 Held-Out WER / CER (`muhib-karim/shobdo-v3-asr`)
 
-| Split | Step-0 Base WER / CER | Latest Checkpoint WER / CER (step `1000`) | Best Checkpoint WER / CER (step `499`) | Delta (Best vs Base) |
+| Split | Step-0 Base WER / CER | Latest Checkpoint WER / CER (step `2544`) | Best Checkpoint WER / CER (step `2400`) | Delta (Best vs Base) |
 | :--- | :---: | :---: | :---: | :---: |
-| `fleurs_bn_test` | 29.69% / 9.31% | 33.30% / 15.32% | 27.14% / 8.75% | -2.55 pp / -0.56 pp |
-| `subakko_bd_test` | 26.90% / 7.71% | 23.90% / 7.77% | 30.50% / 10.94% | +3.60 pp / +3.23 pp |
-| `subakko_noisy_5db` | 46.52% / 17.23% | 42.15% / 15.29% | 43.88% / 16.22% | -2.64 pp / -1.01 pp |
-| `ben10_dialect_test` | 88.97% / 52.91% | 78.72% / 43.42% | 78.31% / 48.37% | -10.66 pp / -4.54 pp |
-| `commonvoice_bn_test` | 40.92% / 11.30% | 33.51% / 8.74% | 34.76% / 9.40% | -6.16 pp / -1.90 pp |
+| `fleurs_bn_test` | 29.69% / 9.31% | 24.64% / 7.70% | 24.54% / 7.63% | -5.15 pp / -1.68 pp |
+| `subakko_bd_test` | 26.90% / 7.71% | 21.71% / 6.17% | 21.76% / 6.18% | -5.14 pp / -1.53 pp |
+| `subakko_noisy_5db` | 46.52% / 17.23% | 37.19% / 12.99% | 37.23% / 12.82% | -9.29 pp / -4.41 pp |
+| `ben10_dialect_test` | 88.97% / 52.91% | 73.56% / 44.06% | 73.31% / 43.78% | -15.66 pp / -9.13 pp |
+| `commonvoice_bn_test` | 40.92% / 11.30% | 32.05% / 8.36% | 31.84% / 8.26% | -9.08 pp / -3.04 pp |
 
 ### Track 1b: Shobdo-ASR-v3-Mobile Held-Out WER / CER (`muhib-karim/shobdo-v3-asr-mobile`)
 
-| Split | Step-0 Base WER / CER | Latest Checkpoint WER / CER (step `7000`) | Best Checkpoint WER / CER (step `1250`) | Delta (Best vs Base) |
+| Split | Step-0 Base WER / CER | Latest Checkpoint WER / CER (step `7500`) | Best Checkpoint WER / CER (step `7500`) | Delta (Best vs Base) |
 | :--- | :---: | :---: | :---: | :---: |
-| `fleurs_bn_test` | 115.83% / 128.66% | 33.46% / 23.47% | 26.87% / 8.29% | -88.96 pp / -120.37 pp |
-| `subakko_bd_test` | 128.17% / 120.42% | 20.57% / 8.43% | 22.35% / 7.51% | -105.82 pp / -112.91 pp |
-| `subakko_noisy_5db` | 131.09% / 126.77% | 39.37% / 17.97% | 45.93% / 18.26% | -85.16 pp / -108.51 pp |
-| `ben10_dialect_test` | 141.53% / 124.61% | 79.16% / 47.28% | 80.74% / 49.10% | -60.79 pp / -75.51 pp |
-| `commonvoice_bn_test` | 155.64% / 179.25% | 28.81% / 8.81% | 36.22% / 10.64% | -119.42 pp / -168.61 pp |
+| `fleurs_bn_test` | 115.83% / 128.66% | 21.77% / 6.62% | 21.77% / 6.62% | -94.06 pp / -122.04 pp |
+| `subakko_bd_test` | 128.17% / 120.42% | 17.25% / 5.46% | 17.25% / 5.46% | -110.92 pp / -114.96 pp |
+| `subakko_noisy_5db` | 131.09% / 126.77% | 34.46% / 13.47% | 34.46% / 13.47% | -96.63 pp / -113.30 pp |
+| `ben10_dialect_test` | 141.53% / 124.61% | 72.36% / 43.74% | 72.36% / 43.74% | -69.17 pp / -80.87 pp |
+| `commonvoice_bn_test` | 155.64% / 179.25% | 28.39% / 8.34% | 28.39% / 8.34% | -127.25 pp / -170.91 pp |
 #### Offline Exports: Shobdo-ASR-v3-Mobile (`muhib-karim/shobdo-v3-asr-mobile`)
 
 ##### One-Click Offline Mobile & Desktop Downloads (GGUF/GGML, faster-whisper CTranslate2 INT8, ONNX)
@@ -95,11 +95,11 @@ flowchart LR
 
 | Artifact | Format / Runtime | Quantization | Size | One-Click Download | Target Devices |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| `ggml-shobdo-asr-v3-f16.bin` | whisper.cpp GGML | `f16` | 1549.3 MB (`0d17518be699`) | [Download](https://huggingface.co/muhib-karim/shobdo-v3-asr/resolve/main/gguf/ggml-shobdo-asr-v3-f16.bin) | iOS / Android / MacWhisper / whisper.cpp |
-| `ggml-shobdo-asr-v3-q4_k.bin` | whisper.cpp GGML | `q4_k` | 452.0 MB (`518192dd39c7`) | [Download](https://huggingface.co/muhib-karim/shobdo-v3-asr/resolve/main/gguf/ggml-shobdo-asr-v3-q4_k.bin) | iOS / Android / MacWhisper / whisper.cpp |
-| `ggml-shobdo-asr-v3-q5_0.bin` | whisper.cpp GGML | `q5_0` | 547.4 MB (`b9575698dd20`) | [Download](https://huggingface.co/muhib-karim/shobdo-v3-asr/resolve/main/gguf/ggml-shobdo-asr-v3-q5_0.bin) | iOS / Android / MacWhisper / whisper.cpp |
-| `ggml-shobdo-asr-v3-q8_0.bin` | whisper.cpp GGML | `q8_0` | 833.7 MB (`d690e7cbc7bb`) | [Download](https://huggingface.co/muhib-karim/shobdo-v3-asr/resolve/main/gguf/ggml-shobdo-asr-v3-q8_0.bin) | iOS / Android / MacWhisper / whisper.cpp |
-| `model.bin` | faster-whisper (CTranslate2 INT8) | `int8` | 776.3 MB (`24e95797bc70`) | [Download](https://huggingface.co/muhib-karim/shobdo-v3-asr/resolve/main/ct2-int8/model.bin) | Desktop CPU / GPU (`faster-whisper`) |
+| `ggml-shobdo-asr-v3-f16.bin` | whisper.cpp GGML | `f16` | 1549.3 MB (`a93028d3ffaf`) | [Download](https://huggingface.co/muhib-karim/shobdo-v3-asr/resolve/main/gguf/ggml-shobdo-asr-v3-f16.bin) | iOS / Android / MacWhisper / whisper.cpp |
+| `ggml-shobdo-asr-v3-q4_k.bin` | whisper.cpp GGML | `q4_k` | 452.0 MB (`4b5754415988`) | [Download](https://huggingface.co/muhib-karim/shobdo-v3-asr/resolve/main/gguf/ggml-shobdo-asr-v3-q4_k.bin) | iOS / Android / MacWhisper / whisper.cpp |
+| `ggml-shobdo-asr-v3-q5_0.bin` | whisper.cpp GGML | `q5_0` | 547.4 MB (`46e0c22ff7e7`) | [Download](https://huggingface.co/muhib-karim/shobdo-v3-asr/resolve/main/gguf/ggml-shobdo-asr-v3-q5_0.bin) | iOS / Android / MacWhisper / whisper.cpp |
+| `ggml-shobdo-asr-v3-q8_0.bin` | whisper.cpp GGML | `q8_0` | 833.7 MB (`6a2501516e6f`) | [Download](https://huggingface.co/muhib-karim/shobdo-v3-asr/resolve/main/gguf/ggml-shobdo-asr-v3-q8_0.bin) | iOS / Android / MacWhisper / whisper.cpp |
+| `model.bin` | faster-whisper (CTranslate2 INT8) | `int8` | 776.3 MB (`8e95d127b7dc`) | [Download](https://huggingface.co/muhib-karim/shobdo-v3-asr/resolve/main/ct2-int8/model.bin) | Desktop CPU / GPU (`faster-whisper`) |
 
 #### Standalone ASR Baselines (`results/v3/baselines/eval_metrics.json`)
 
@@ -151,6 +151,34 @@ flowchart LR
 | `challengers/tts_6k` | best epoch `3` (vs latest `3`) | Whisper CER 48.04% (delta -13.20 pp), WER 88.24%, Shobdo-ASR CER 41.65% ([sample_00.wav](https://huggingface.co/muhib-karim/shobdo-v3-tts/resolve/main/challengers/tts_6k/samples/epoch_3/sample_00.wav)) |
 | `challengers/tts_v4_polish` | best epoch `0.571` (vs latest `2`) | Whisper CER 35.05% (delta -0.41 pp), WER 74.12%, Shobdo-ASR CER 19.18% ([sample_00.wav](https://huggingface.co/muhib-karim/shobdo-v3-tts/resolve/main/challengers/tts_v4_polish/samples/e1_s250/sample_00.wav)) |
 | `challengers/tts_v4_scale` | best epoch `0.457` (vs latest `1`) | Whisper CER 44.74% (delta -18.77 pp), WER 85.88%, Shobdo-ASR CER 23.09% ([sample_00.wav](https://huggingface.co/muhib-karim/shobdo-v3-tts/resolve/main/challengers/tts_v4_scale/samples/e1_s300/sample_00.wav)) |
+
+### Shobdo v3.5 Multi-Architecture Ecosystem & 6/6 Head-to-Head SOTA Leaderboard
+
+All numbers below are loaded directly from real evaluation JSON artifacts (composite WER uses weights `0.35` FLEURS + `0.35` SUBAK.KO + `0.15` Noisy 5 dB + `0.15` Ben-10, re-normalized over available splits). Lower is better.
+
+#### Shobdo v3.5 Multi-Architecture Family
+
+| System / HF Repo | Best Step | Composite WER | `fleurs_bn_test` | `subakko_bd_test` | `subakko_noisy_5db` | `ben10_dialect_test` | `commonvoice_bn_test` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Shobdo-ASR-v3 Flagship (`muhib-karim/shobdo-v3-asr`) | `2400` | 32.79% | 24.54% | 21.76% | 37.23% | 73.31% | 31.84% |
+| Shobdo-ASR-v3 Mobile (`muhib-karim/shobdo-v3-asr-mobile`) | `7500` | 29.68% | 21.77% | 17.25% | 34.46% | 72.36% | 28.39% |
+| Shobdo-ASR-v3 W2V-BERT 2.0 CTC (`muhib-karim/shobdo-v3-asr-ctc`) | `1174` | 41.88% | 30.06% | 34.32% | 45.56% | 83.40% | 33.92% |
+| Shobdo-ASR-v3 Qwen3-ASR-1.7B (`muhib-karim/shobdo-v3-asr-qwen`) | `250` | 46.31% | 31.70% | 35.55% | 59.58% | 92.26% | 35.59% |
+| Shobdo-ASR-v3 ROVER Ensemble (`asr_ensemble`) | `1` | 36.60% | 28.31% | 26.85% | 42.19% | 73.08% | 35.28% |
+
+- **5-gram KenLM Rescorer (`muhib-karim/shobdo-v3-rescorer`):** order=`5`, lines=`6,000,000`, vocab=`180,000`, binary=`153.95 MB`.
+
+#### External SOTA Baselines (6/6 Head-to-Head, `v3-sota-bench-02/eval_metrics.json`)
+
+| External Baseline Model | Composite WER | `fleurs_bn_test` | `subakko_bd_test` | `subakko_noisy_5db` | `ben10_dialect_test` | `commonvoice_bn_test` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `bengaliAI/tugstugi_bengaliai-asr_whisper-medium` | 29.28% | 16.04% | 20.94% | 28.77% | 80.13% | 10.02% |
+| `bangla-speech-processing/BanglaASR` | 50.45% | 31.70% | 44.15% | 65.36% | 94.00% | 1.98% |
+| `openai/whisper-large-v3` | 89.88% | 82.26% | 85.21% | 102.69% | 105.75% | 130.38% |
+| `openai/whisper-large-v3-turbo` | 103.59% | 91.08% | 104.37% | 114.88% | 119.67% | 105.53% |
+| `Qwen/Qwen3-ASR-1.7B` | 116.41% | 116.04% | 115.43% | 123.76% | 112.21% | 115.87% |
+| `openai/whisper-medium` | 130.21% | 120.71% | 137.87% | 132.82% | 131.90% | 141.34% |
+
 
 ---
 

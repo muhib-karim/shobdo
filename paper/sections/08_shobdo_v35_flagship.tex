@@ -1,0 +1,45 @@
+\section{Shobdo v3.5: Multi-Architecture Speech, Document VLM, and Autonomous Compute Expansion}
+\label{sec:v35_flagship}
+
+Building on the edge-native Shobdo v2.0 foundation, \textbf{Shobdo v3.5} expands the platform into a seven-repository Hugging Face release spanning four distinct ASR model families, a quantized 5-gram Bengali language model, a vision-language document parser, and a 24 kHz voice-cloning synthesizer (Table~\ref{tab:v35_tracks}). Every training artifact and benchmark number reported in this section derives strictly from clean-room datasets and checked-in evaluation JSON files under \texttt{results/v3/} and \texttt{autoresearch/v3\_results.tsv}.
+
+\subsection{Clean-Room 575-Hour Speech Corpus}
+\texttt{V3-CORPUS-PACK} pre-packs \texttt{muhib-karim/shobdo-v3-asr-corpus} as 52 FLAC Parquet shards totaling 575.01 hours and 259,351 utterances with zero provenance violations (\texttt{results/v3/asr\_corpus/eval\_metrics.json}). The clean-room mixture spans \texttt{Shrutilipi} (120,000 utterances), \texttt{SUBAK.KO} (64,265), \texttt{CommonVoice 22} (30,893), noisy telephony (14,642), \texttt{Ben-10} regional dialects (12,000), \texttt{IndicTTS} (10,000), Banglish code-mixed speech (4,155), and \texttt{FLEURS} train (3,396), while holding out five non-overlapping 100-utterance evaluation splits: \texttt{FLEURS}, \texttt{SUBAK.KO}, \texttt{Noisy 5 dB}, \texttt{Ben-10}, and \texttt{CV-bn}.
+
+\subsection{Multi-Architecture ASR, KenLM Rescoring, and Head-to-Head SOTA}
+Rather than relying on a single checkpoint family, Shobdo v3.5 trains four architecturally diverse ASR backbones to maximize error decorrelation for fusion and routing:
+\begin{itemize}
+  \item \textbf{Whisper-small (244M, full fine-tune):} Offline mobile target (\texttt{muhib-karim/shobdo-v3-asr-mobile}), publishing five SHA-256-verified Bengali artifacts (\texttt{f16} 465.01 MB, \texttt{q4\_k} 138.72 MB, \texttt{q5\_0} 167.09 MB, \texttt{q8\_0} 252.21 MB GGML/GGUF, and \texttt{ct2-int8} 233.28 MB). At step 1,250 (\texttt{V3-MOB-002}), it reaches a 2-split composite WER of 24.61 points and 4-split weighted composite of 36.23 points (down from 122.00 zero-shot), while step 7,000 in \texttt{results/v3/asr\_mobile/eval\_metrics.json} achieves 20.57 WER points on \texttt{SUBAK.KO} and 28.81 on \texttt{CV-bn}.
+  \item \textbf{Whisper-large-v3-turbo (809M, LoRA r=32):} Flagship encoder-decoder (\texttt{muhib-karim/shobdo-v3-asr}), publishing five SHA-256-verified artifacts (\texttt{f16} 1549.30 MB, \texttt{q4\_k} 452.03 MB, \texttt{q5\_0} 547.45 MB, \texttt{q8\_0} 833.69 MB GGML/GGUF, and \texttt{ct2-int8} 776.34 MB). Checkpoint \texttt{V3-ASR-ROOT-V6-M1-M2-M1} (step 2,400) lowers \texttt{FLEURS} WER from 91.08 to 24.54 points, \texttt{SUBAK.KO} from 104.37 to 21.76 points, \texttt{Noisy 5 dB} from 114.88 to 37.23 points, \texttt{Ben-10} from 119.67 to 73.31 points, and \texttt{CV-bn} from 105.53 to 31.84 points (weighted composite 32.79 vs.\ 103.59 zero-shot).
+  \item \textbf{W2V-BERT 2.0 (605M, native Bengali CTC):} Non-autoregressive encoder (\texttt{muhib-karim/shobdo-v3-asr-ctc}) trained with a 109-token Bengali character vocabulary. At step 1,174 (\texttt{V3-W2VBERT-01-M3}), greedy decoding without KenLM reaches 30.06 \texttt{FLEURS} WER points and 41.88 composite WER points (from 100.00 untrained baseline).
+  \item \textbf{Qwen3-ASR (1.7B, LoRA r=32):} Native-BPE LLM-backed recognizer (\texttt{muhib-karim/shobdo-v3-asr-qwen}). Within 250 steps (\texttt{V3-QWEN3-ASR-17B-01}), \texttt{FLEURS} WER drops from 116.04 zero-shot to 31.70 points (composite 46.31 points).
+\end{itemize}
+In both ASR export manifests (\texttt{offline\_exports.json}), ONNX export was recorded as skipped due to an upstream \texttt{huggingface\_hub} \texttt{resolve\_revision} import mismatch, so only the five verified GGML/GGUF and \texttt{ct2-int8} binaries are cited here.
+
+To provide external lexical priors without neural decoder hallucination, \texttt{V3-KENLM-5G-V2} compiles a quantized 5-gram Kneser-Ney Bengali KenLM (\texttt{muhib-karim/shobdo-v3-rescorer}) over 6,000,000 clean-room prose lines with a 180,000-entry vocabulary into a 153.95 MB binary (\texttt{results/v3/asr\_kenlm/eval\_metrics.json}). Combining hypotheses from four diverse models (\texttt{mobile\_small}, \texttt{turbo\_full}, \texttt{turbo\_root}, \texttt{w2vbert\_ctc}) via word-confusion \textbf{ROVER} fusion (\texttt{shobdo\_v3.ensemble}, \texttt{V3-ENS-EVAL-01}) achieves the lowest \texttt{Ben-10} regional dialect WER of all eleven systems in Table~\ref{tab:v35_sota} (73.08 points, ahead of \texttt{tugstugi Whisper-med.} at 80.13 and \texttt{BanglaASR} at 94.00). On the remaining standard and noisy splits, \texttt{tugstugi Whisper-med.} retains the lowest WER (16.04, 20.94, and 28.77 points; composite 29.28), while \texttt{BanglaASR} leads in-domain \texttt{CV-bn} (1.98 points). Both W2V-BERT and ROVER results in Table~\ref{tab:v35_sota} are pre-KenLM (\texttt{kenlm\_active=false}).
+
+\begin{table}[t]
+\centering
+\caption{Shobdo v3.5 ASR models versus 6/6 external SOTA baselines (\texttt{V3-SOTA-BENCH-02}) across all five held-out 100-utterance Bengali splits.}
+\label{tab:v35_sota}
+\input{generated/tables/tab_v35_sota}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Summary of all seven Shobdo v3.5 tracks, base backbones, verified composite metrics, and public Hugging Face repositories.}
+\label{tab:v35_tracks}
+\input{generated/tables/tab_v35_tracks}
+\end{table}
+
+\subsection{Document VLM and Zero-Shot Voice-Cloning TTS}
+For structured Bangladeshi document parsing (\texttt{V3-DOC-002}, \texttt{challengers/doc\_v4\_htrd\_hires}, step 300), 4-bit QLoRA (r=24) adaptation of \texttt{Qwen/Qwen3-VL-4B-Instruct} raises the unified document composite score from 0.2408 zero-shot to 0.8088, achieving 0.25 \emph{Porcha} table CER (0.9453 cell F1), 100.0 prescription JSON validity (15 of 15 valid), 0.9889 medicine brand F1, 1.0000 dosage F1, and 69.02 \texttt{BN-HTRd} handwritten CER. For expressive speech synthesis (\texttt{V3-TTS-002}, \texttt{challengers/tts\_v4\_polish}, \texttt{e2\_s750}), low-LR polishing of \texttt{Qwen/Qwen3-TTS-12Hz-0.6B-Base} reduces mean round-trip CER from 50.00 zero-shot to 26.91 points (18.14 points evaluated by Shobdo ASR, 35.67 by Whisper).
+
+\subsection{Routing, Streaming, Error Anatomy, and Autonomous 3-Lane AutoResearch}
+Three pure-Python orchestration modules turn multi-architecture checkpoints into responsive local pipelines without adding heavyweight runtime dependencies:
+\begin{itemize}
+  \item \textbf{Confidence-Gated Cascade (\texttt{CascadeRouter}):} Scores draft hypotheses from the fast mobile model in $[0, 1]$ with empty-output and repetition-burst penalties, escalating only uncertain utterances to the flagship recognizer while keeping high-confidence turns on the compact tier.
+  \item \textbf{LocalAgreement-2 Streaming (\texttt{StreamingBanglaDictator}):} Uses a two-step prefix-confirmation stabilizer (\texttt{LocalAgreementStabilizer}, window size 2) over energy-gated PCM16 frames, emitting immutable committed Bengali tokens incrementally and flushing trailing segments on end-of-speech.
+  \item \textbf{Bengali Linguistic Error Anatomy (\texttt{analyze\_asr\_errors}):} Performs word alignment and tracks nukta confusions, \emph{chandrabindu} drops, \emph{juktakkhor} conjunct accuracy, Banglish F1, repetition bursts, and canonical-vs-raw deltas, exposing \texttt{recommend\_source\_weights} to steer sampling ratios toward the hardest error modes.
+\end{itemize}
+Experiment scheduling across the seven tracks is driven autonomously by a 3-lane Colab (\texttt{GPU}, \texttt{TPU v5e-1}, and \texttt{CPU-HM}) Karpathy AutoResearch DAG (\texttt{scripts/v3/autoresearch\_v3.py} and \texttt{scripts/v3/research\_graph.py}). At the time of this snapshot, \texttt{autoresearch/v3\_results.tsv} records 68 executed entries (4 \texttt{BASELINE}, 31 \texttt{KEEP}, 12 \texttt{DISCARD}, and 21 \texttt{CRASH}) and \texttt{autoresearch/v3\_graph.json} tracks 72 nodes and 47 evolutionary edges, preserving crashed and regressed runs alongside kept frontiers for reproducible auditability.

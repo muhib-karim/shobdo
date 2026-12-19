@@ -1,0 +1,584 @@
+#!/usr/bin/env python3
+"""Generate verified LaTeX booktabs tables for Shobdo v3.5 from real eval JSON and AutoResearch logs."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import math
+from pathlib import Path
+import sys
+from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_OUT_DIR = REPO_ROOT / "paper" / "generated" / "tables"
+DEFAULT_RESULTS_DIR = REPO_ROOT / "results" / "v3"
+DEFAULT_TSV_PATH = REPO_ROOT / "autoresearch" / "v3_results.tsv"
+DEFAULT_GRAPH_PATH = REPO_ROOT / "autoresearch" / "v3_graph.json"
+
+SPLIT_COLS: tuple[tuple[str, str], ...] = (
+    ("fleurs_bn_test", "FLEURS"),
+    ("subakko_bd_test", "SUBAK.KO"),
+    ("subakko_noisy_5db", "Noisy 5 dB"),
+    ("ben10_dialect_test", "Ben-10"),
+    ("commonvoice_bn_test", "CV-bn"),
+)
+
+EXTERNAL_BASELINE_ORDER: tuple[tuple[str, str], ...] = (
+    ("bengaliAI/tugstugi_bengaliai-asr_whisper-medium", "tugstugi Whisper-med."),
+    ("bangla-speech-processing/BanglaASR", "BanglaASR"),
+    ("openai/whisper-large-v3", "whisper-large-v3 (0-shot)"),
+    ("openai/whisper-large-v3-turbo", "whisper-large-v3-turbo (0-shot)"),
+    ("Qwen/Qwen3-ASR-1.7B", "Qwen3-ASR-1.7B (0-shot)"),
+    ("openai/whisper-medium", "whisper-medium (0-shot)"),
+)
+
+SHOBDO_SOTA_SOURCES: tuple[tuple[str, str, bool], ...] = (
+    ("v3-asr-root-v6-m1-m2-m1/eval_metrics.json", "Shobdo-ASR-v3 Flagship", False),
+    ("asr_mobile/eval_metrics.json", "Shobdo-ASR-v3 Mobile", False),
+    ("asr_ensemble/eval_metrics.json", "Shobdo-ASR-v3 ROVER Ens.", False),
+    ("v3-w2vbert-01-m3/eval_metrics.json", "Shobdo-ASR-v3 W2V-BERT", False),
+    ("asr_qwen17b/eval_metrics.json", "Shobdo-ASR-v3 Qwen3-1.7B", False),
+)
+
+_LATEX_ESCAPES: dict[str, str] = {
+    "\\": r"\textbackslash{}",
+    "&": r"\&",
+    "%": r"\%",
+    "$": r"\$",
+    "#": r"\#",
+    "_": r"\_",
+    "{": r"\{",
+    "}": r"\}",
+    "~": r"\textasciitilde{}",
+    "^": r"\textasciicircum{}",
+}
+
+
+def _latex_escape(text: str) -> str:
+    return "".join(_LATEX_ESCAPES.get(ch, ch) for ch in str(text))
+
+
+def _reject_non_finite_json(token: str) -> None:
+    raise ValueError(f"Non-finite JSON constant rejected: {token!r}")
+
+
+def _load_strict_json(path: Path) -> dict[str, Any] | None:
+    if not path.is_file():
+        return None
+    raw = path.read_text(encoding="utf-8")
+    obj = json.loads(raw, parse_constant=_reject_non_finite_json)
+    if not isinstance(obj, dict):
+        raise ValueError(f"Expected JSON object in {path}, got {type(obj).__name__}")
+    json.dumps(obj, allow_nan=False)
+    return obj
+
+
+def _load_tsv_rows(path: Path) -> list[dict[str, str]]:
+    if not path.is_file():
+        return []
+    with path.open("r", encoding="utf-8", newline="") as fh:
+        return [dict(r) for r in csv.DictReader(fh, delimiter="\t") if r.get("exp_id")]
+
+
+def _finite_float(val: Any) -> float | None:
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        return None
+    fv = float(val)
+    return fv if math.isfinite(fv) else None
+
+
+def _parse_float_str(val: Any) -> float | None:
+    if val is None:
+        return None
+    s = str(val).strip()
+    if not s or s.lower() == "n/a":
+        return None
+    try:
+        fv = float(s)
+    except ValueError:
+        return None
+    return fv if math.isfinite(fv) else None
+
+
+def _compute_asr_composite(metrics: dict[str, Any]) -> float | None:
+    fl = _finite_float((metrics.get("fleurs_bn_test") or {}).get("wer_pct"))
+    sb = _finite_float((metrics.get("subakko_bd_test") or {}).get("wer_pct"))
+    ns = _finite_float((metrics.get("subakko_noisy_5db") or {}).get("wer_pct"))
+    b10 = _finite_float((metrics.get("ben10_dialect_test") or {}).get("wer_pct"))
+    if fl is None or sb is None:
+        return None
+    if ns is not None and b10 is not None:
+        return round(0.35 * fl + 0.35 * sb + 0.15 * ns + 0.15 * b10, 2)
+    return round(0.50 * fl + 0.50 * sb, 2)
+
+
+def _compute_doc_composite(metrics: dict[str, Any]) -> float | None:
+    ht = _finite_float((metrics.get("bn_htrd_real_test") or {}).get("cer_pct"))
+    pt = _finite_float((metrics.get("porcha_table_test") or {}).get("cell_f1"))
+    rx = metrics.get("bd_prescription_test") or {}
+    rx_b = _finite_float(rx.get("brand_f1"))
+    rx_d = _finite_float(rx.get("dosage_f1"))
+    rx_j = _finite_float(rx.get("json_valid_pct"))
+    if None in (ht, pt, rx_b, rx_d, rx_j):
+        return None
+    assert ht is not None and pt is not None and rx_b is not None and rx_d is not None and rx_j is not None
+    ht_acc = max(0.0, min(1.0, (100.0 - ht) / 100.0))
+    return round(0.25 * ht_acc + 0.30 * pt + 0.20 * rx_b + 0.15 * rx_d + 0.10 * (rx_j / 100.0), 4)
+
+
+def _extract_best_asr_entry(data: dict[str, Any]) -> tuple[int | None, dict[str, float | None], float | None, bool]:
+    entries = list(data.get("history") or [])
+    if not entries and isinstance(data.get("latest"), dict):
+        entries = [data["latest"]]
+    best_step: int | None = None
+    best_splits: dict[str, float | None] = {}
+    best_comp: float | None = None
+    best_kenlm = bool(data.get("kenlm_active", False))
+
+    for ent in entries:
+        if not isinstance(ent, dict):
+            continue
+        step_raw = ent.get("step")
+        step_i = int(step_raw) if isinstance(step_raw, (int, float)) and not isinstance(step_raw, bool) else None
+        if step_i is not None and step_i <= 0:
+            continue
+        metrics = ent.get("metrics") or {}
+        if not isinstance(metrics, dict):
+            continue
+        comp = _compute_asr_composite(metrics)
+        if comp is None:
+            continue
+        if best_comp is None or comp < best_comp:
+            best_comp = comp
+            best_step = step_i
+            best_splits = {
+                sp: _finite_float((metrics.get(sp) or {}).get("wer_pct"))
+                for sp, _ in SPLIT_COLS
+            }
+            fl_klm = (metrics.get("fleurs_bn_test") or {}).get("kenlm_active")
+            best_kenlm = bool(fl_klm) if isinstance(fl_klm, bool) else bool(data.get("kenlm_active", False))
+
+    return best_step, best_splits, best_comp, best_kenlm
+
+
+def _extract_best_doc_entry(data: dict[str, Any]) -> tuple[int | None, float | None, dict[str, Any]]:
+    entries = list(data.get("history") or [])
+    if not entries and isinstance(data.get("latest"), dict):
+        entries = [data["latest"]]
+    best_step: int | None = None
+    best_score: float | None = None
+    best_metrics: dict[str, Any] = {}
+    for ent in entries:
+        if not isinstance(ent, dict):
+            continue
+        step_raw = ent.get("step")
+        step_i = int(step_raw) if isinstance(step_raw, (int, float)) and not isinstance(step_raw, bool) else None
+        if step_i is not None and step_i <= 0:
+            continue
+        metrics = ent.get("metrics") or {}
+        if not isinstance(metrics, dict):
+            continue
+        sc = _compute_doc_composite(metrics)
+        if sc is None:
+            continue
+        if best_score is None or sc > best_score:
+            best_score = sc
+            best_step = step_i
+            best_metrics = metrics
+    return best_step, best_score, best_metrics
+
+
+def _extract_best_tts_entry(data: dict[str, Any]) -> tuple[str | None, float | None, float | None, float | None]:
+    entries = list(data.get("history") or [])
+    if not entries and isinstance(data.get("latest"), dict):
+        entries = [data["latest"]]
+    best_tag: str | None = None
+    best_mean: float | None = None
+    best_w: float | None = None
+    best_s: float | None = None
+    for ent in entries:
+        if not isinstance(ent, dict):
+            continue
+        ep = ent.get("epoch")
+        tag = str(ent.get("sample_tag") or "").strip() or (f"ep_{ep}" if ep is not None else "")
+        if isinstance(ep, (int, float)) and not isinstance(ep, bool) and float(ep) <= 0.0 and not ent.get("sample_tag"):
+            continue
+        metrics = ent.get("metrics") or {}
+        if not isinstance(metrics, dict):
+            continue
+        w_cer = _finite_float(metrics.get("roundtrip_cer_pct"))
+        s_cer = _finite_float(metrics.get("shobdo_asr_cer_pct"))
+        if w_cer is None or s_cer is None:
+            continue
+        mean_cer = round(0.50 * w_cer + 0.50 * s_cer, 2)
+        if best_mean is None or mean_cer < best_mean:
+            best_mean = mean_cer
+            best_w = w_cer
+            best_s = s_cer
+            best_tag = tag
+    return best_tag, best_mean, best_w, best_s
+
+
+def _best_tsv_row(
+    rows: list[dict[str, str]],
+    track: str,
+    *,
+    metric_name: str | None = None,
+    higher_is_better: bool = False,
+) -> dict[str, str] | None:
+    best: dict[str, str] | None = None
+    best_val: float | None = None
+    for row in rows:
+        if row.get("track") != track or row.get("status") != "KEEP":
+            continue
+        if row.get("primary_metric") == "export_artifacts":
+            continue
+        if metric_name is not None and row.get("primary_metric") != metric_name:
+            continue
+        val = _parse_float_str(row.get("primary_val"))
+        if val is None:
+            continue
+        if best_val is None or (higher_is_better and val > best_val) or (not higher_is_better and val < best_val):
+            best_val = val
+            best = row
+    return best
+
+
+def _fmt_pct_cell(val: float | None, is_best: bool) -> str:
+    if val is None:
+        return "--"
+    txt = f"{val:.2f}\\%"
+    return f"\\textbf{{{txt}}}" if is_best else txt
+
+
+def build_tab_v35_sota(results_dir: Path) -> str:
+    """Render tab_v35_sota.tex comparing Shobdo v3.5 models vs 6/6 external SOTA across 5 splits."""
+    sota_path = results_dir / "v3-sota-bench-02" / "eval_metrics.json"
+    if not sota_path.is_file():
+        sota_path = results_dir / "sota_baselines" / "eval_metrics.json"
+    sota_data = _load_strict_json(sota_path) or {}
+    asr_baselines = sota_data.get("asr") or {}
+
+    shobdo_rows: list[dict[str, Any]] = []
+    for rel_path, label, _is_mobile in SHOBDO_SOTA_SOURCES:
+        data = _load_strict_json(results_dir / rel_path)
+        if not data:
+            continue
+        step, splits, comp, kenlm_active = _extract_best_asr_entry(data)
+        if comp is None:
+            continue
+        tag = f" (s{step})" if step is not None else ""
+        if rel_path.startswith("asr_ensemble/"):
+            tag = " (4-sys)"
+        shobdo_rows.append({
+            "label": f"{label}{tag}",
+            "splits": splits,
+            "comp": comp,
+            "kenlm_active": kenlm_active,
+        })
+
+    ext_rows: list[dict[str, Any]] = []
+    seen_ext: set[str] = set()
+    for model_id, display in EXTERNAL_BASELINE_ORDER:
+        ent = asr_baselines.get(model_id)
+        if not isinstance(ent, dict) or ent.get("status") != "ok":
+            continue
+        m = ent.get("metrics") or {}
+        splits = {sp: _finite_float((m.get(sp) or {}).get("wer_pct")) for sp, _ in SPLIT_COLS}
+        comp = _compute_asr_composite(m)
+        ext_rows.append({"label": display, "splits": splits, "comp": comp})
+        seen_ext.add(model_id)
+
+    for model_id, ent in asr_baselines.items():
+        if model_id in seen_ext or not isinstance(ent, dict) or ent.get("status") != "ok":
+            continue
+        m = ent.get("metrics") or {}
+        splits = {sp: _finite_float((m.get(sp) or {}).get("wer_pct")) for sp, _ in SPLIT_COLS}
+        ext_rows.append({"label": model_id, "splits": splits, "comp": _compute_asr_composite(m)})
+
+    all_rows = [*shobdo_rows, *ext_rows]
+    col_mins: dict[str, float | None] = {}
+    for sp, _ in SPLIT_COLS:
+        vals = [r["splits"].get(sp) for r in all_rows if r["splits"].get(sp) is not None]
+        col_mins[sp] = min(vals) if vals else None
+    comp_vals = [r["comp"] for r in all_rows if r["comp"] is not None]
+    col_mins["comp"] = min(comp_vals) if comp_vals else None
+
+    def _is_min(col: str, val: float | None) -> bool:
+        mval = col_mins.get(col)
+        return val is not None and mval is not None and abs(val - mval) < 1e-9
+
+    kenlm_data = _load_strict_json(results_dir / "asr_kenlm" / "eval_metrics.json")
+    kenlm_note = ""
+    if kenlm_data and _finite_float(kenlm_data.get("lines_used")) is not None:
+        lines_m = float(kenlm_data["lines_used"]) / 1_000_000.0
+        klm_mb = _finite_float(kenlm_data.get("klm_mb"))
+        mb_part = f", {klm_mb:.2f} MB" if klm_mb is not None else ""
+        kenlm_note = f" Rescorer: 5-gram KenLM ({lines_m:.1f}M lines{mb_part}) ready; W2V-BERT/ROVER above are pre-KenLM."
+
+    lines = [
+        "% AUTO-GENERATED BY scripts/v3/build_paper_v35_tables.py",
+        r"{\footnotesize",
+        r"\begin{tabular}{lrrrrrr}",
+        r"\toprule",
+        r"System & FLEURS & SUBAK.KO & Noisy 5 dB & Ben-10 & CV-bn & Comp. \\",
+        r"\midrule",
+    ]
+    if shobdo_rows:
+        for r in shobdo_rows:
+            cells = [
+                _fmt_pct_cell(r["splits"].get(sp), _is_min(sp, r["splits"].get(sp)))
+                for sp, _ in SPLIT_COLS
+            ]
+            cells.append(_fmt_pct_cell(r["comp"], _is_min("comp", r["comp"])))
+            lines.append(f"{_latex_escape(r['label'])} & {' & '.join(cells)} \\\\")
+    if shobdo_rows and ext_rows:
+        lines.append(r"\midrule")
+    if ext_rows:
+        for r in ext_rows:
+            cells = [
+                _fmt_pct_cell(r["splits"].get(sp), _is_min(sp, r["splits"].get(sp)))
+                for sp, _ in SPLIT_COLS
+            ]
+            cells.append(_fmt_pct_cell(r["comp"], _is_min("comp", r["comp"])))
+            lines.append(f"{_latex_escape(r['label'])} & {' & '.join(cells)} \\\\")
+    if not all_rows:
+        lines.append(r"No verified evaluation JSONs found & -- & -- & -- & -- & -- & -- \\")
+
+    lines.extend([
+        r"\midrule",
+        (
+            r"\multicolumn{7}{l}{\scriptsize Held-out WER ($n=100$/split; Tesla T4 FP16). "
+            r"Comp.\ = $0.35$ FLEURS + $0.35$ SUBAK.KO + $0.15$ Noisy + $0.15$ Ben-10.} \\"
+        ),
+        (
+            r"\multicolumn{7}{l}{\scriptsize Bold marks lowest WER per column. "
+            r"CV-bn is in-domain for BanglaASR.} \\"
+        ),
+    ])
+    if kenlm_note:
+        lines.append(r"\multicolumn{7}{l}{\scriptsize" + _latex_escape(kenlm_note) + r"} \\")
+    lines.extend([
+        r"\bottomrule",
+        r"\end{tabular}",
+        r"}",
+    ])
+    return "\n".join(lines) + "\n"
+
+
+def build_tab_v35_tracks(results_dir: Path, tsv_path: Path, graph_path: Path) -> str:
+    """Render tab_v35_tracks.tex summarizing all 7 Shobdo v3.5 tracks from real TSV/JSON artifacts."""
+    rows = _load_tsv_rows(tsv_path)
+    graph = _load_strict_json(graph_path)
+
+    # 1. ASR Flagship
+    flag_json = _load_strict_json(results_dir / "v3-asr-root-v6-m1-m2-m1" / "eval_metrics.json")
+    flag_tsv = _best_tsv_row(rows, "asr_flagship", metric_name="asr_composite_wer_pct", higher_is_better=False)
+    flag_metric = "--"
+    if flag_json:
+        st, sp, comp, _ = _extract_best_asr_entry(flag_json)
+        if comp is not None and sp.get("fleurs_bn_test") is not None:
+            flag_metric = f"{comp:.2f}% comp., {sp['fleurs_bn_test']:.2f}% FLEURS (s{st})"
+    elif flag_tsv:
+        flag_metric = f"{flag_tsv['primary_val']}% comp. ({flag_tsv['step_or_epoch']})"
+
+    # 2. ASR Mobile
+    mob_json = _load_strict_json(results_dir / "asr_mobile" / "eval_metrics.json")
+    mob_tsv = _best_tsv_row(rows, "asr_mobile", metric_name="mobile_composite_wer_pct", higher_is_better=False)
+    mob_metric = "--"
+    if mob_tsv and mob_json:
+        st, sp, comp, _ = _extract_best_asr_entry(mob_json)
+        if comp is not None:
+            mob_metric = f"{mob_tsv['primary_val']}% 2-sp., {comp:.2f}% 4-sp. (s{st})"
+    elif mob_json:
+        st, _, comp, _ = _extract_best_asr_entry(mob_json)
+        if comp is not None:
+            mob_metric = f"{comp:.2f}% comp. (s{st})"
+    elif mob_tsv:
+        mob_metric = f"{mob_tsv['primary_val']}% 2-sp. ({mob_tsv['step_or_epoch']})"
+
+    # 3. W2V-BERT CTC
+    w2v_json = _load_strict_json(results_dir / "v3-w2vbert-01-m3" / "eval_metrics.json")
+    w2v_tsv = _best_tsv_row(rows, "asr_w2vbert", metric_name="asr_composite_wer_pct", higher_is_better=False)
+    w2v_metric = "--"
+    if w2v_json:
+        st, sp, comp, _ = _extract_best_asr_entry(w2v_json)
+        if comp is not None and sp.get("fleurs_bn_test") is not None:
+            w2v_metric = f"{comp:.2f}% comp., {sp['fleurs_bn_test']:.2f}% FLEURS (s{st})"
+    elif w2v_tsv:
+        w2v_metric = f"{w2v_tsv['primary_val']}% comp. ({w2v_tsv['step_or_epoch']})"
+
+    # 4. Qwen3-ASR
+    qw_json = _load_strict_json(results_dir / "asr_qwen17b" / "eval_metrics.json")
+    qw_tsv = _best_tsv_row(rows, "asr_qwen3", metric_name="asr_composite_wer_pct", higher_is_better=False)
+    qw_metric = "--"
+    if qw_json:
+        st, sp, comp, _ = _extract_best_asr_entry(qw_json)
+        if comp is not None and sp.get("fleurs_bn_test") is not None:
+            qw_metric = f"{comp:.2f}% comp., {sp['fleurs_bn_test']:.2f}% FLEURS (s{st})"
+    elif qw_tsv:
+        qw_metric = f"{qw_tsv['primary_val']}% comp. ({qw_tsv['step_or_epoch']})"
+
+    # 5. KenLM Rescorer
+    klm_json = _load_strict_json(results_dir / "asr_kenlm" / "eval_metrics.json")
+    klm_metric = "--"
+    if klm_json and _finite_float(klm_json.get("lines_used")) is not None:
+        lines_m = float(klm_json["lines_used"]) / 1_000_000.0
+        vocab_k = int(klm_json.get("vocab_size") or 0) // 1000
+        mb = _finite_float(klm_json.get("klm_mb"))
+        order = int(klm_json.get("order") or 5)
+        mb_s = f", {mb:.2f} MB" if mb is not None else ""
+        klm_metric = f"{order}-g, {lines_m:.1f}M lines, {vocab_k}k voc.{mb_s}"
+    else:
+        for r in reversed(rows):
+            if r.get("track") == "asr_kenlm" and r.get("status") == "KEEP":
+                klm_metric = r.get("secondary_summary") or "built"
+                break
+
+    # 6. Doc VLM
+    doc_json = _load_strict_json(results_dir / "doc_v4_htrd" / "eval_metrics.json")
+    if doc_json is None:
+        doc_json = _load_strict_json(results_dir / "doc" / "eval_metrics.json")
+    doc_tsv = _best_tsv_row(rows, "doc_v3", metric_name="doc_composite_score", higher_is_better=True)
+    doc_metric = "--"
+    if doc_json:
+        st, sc, m = _extract_best_doc_entry(doc_json)
+        if sc is not None:
+            po_cer = _finite_float((m.get("porcha_table_test") or {}).get("cer_pct"))
+            rx_d = _finite_float((m.get("bd_prescription_test") or {}).get("dosage_f1"))
+            po_s = f", Porcha {po_cer:.2f}%" if po_cer is not None else ""
+            rx_s = f", Rx-d {rx_d:.2f}" if rx_d is not None else ""
+            doc_metric = f"{sc:.4f} comp.{po_s}{rx_s} (s{st})"
+    elif doc_tsv:
+        doc_metric = f"{doc_tsv['primary_val']} comp. ({doc_tsv['step_or_epoch']})"
+
+    # 7. TTS
+    tts_json = _load_strict_json(results_dir / "tts_v4_polish" / "eval_metrics.json")
+    if tts_json is None:
+        tts_json = _load_strict_json(results_dir / "tts" / "eval_metrics.json")
+    tts_tsv = _best_tsv_row(rows, "tts", metric_name="tts_mean_cer_pct", higher_is_better=False)
+    tts_metric = "--"
+    if tts_json:
+        tag, mean_c, _w_c, s_c = _extract_best_tts_entry(tts_json)
+        if mean_c is not None:
+            sh_s = f", {s_c:.2f}% Shobdo" if s_c is not None else ""
+            tts_metric = f"{mean_c:.2f}% RT-CER{sh_s} ({tag})"
+    elif tts_tsv:
+        tts_metric = f"{tts_tsv['primary_val']}% RT-CER ({tts_tsv['step_or_epoch']})"
+
+    track_rows = [
+        ("ASR Flagship", "whisper-large-v3-turbo", "LoRA r=32, 809M", flag_metric, "muhib-karim/shobdo-v3-asr"),
+        ("ASR Mobile", "whisper-small", "Full FT, 244M", mob_metric, "muhib-karim/shobdo-v3-asr-mobile"),
+        ("W2V-BERT CTC", "w2v-bert-2.0", "CTC head, 605M", w2v_metric, "muhib-karim/shobdo-v3-asr-ctc"),
+        ("Qwen3-ASR", "Qwen3-ASR-1.7B", "LoRA r=32, 1.7B", qw_metric, "muhib-karim/shobdo-v3-asr-qwen"),
+        ("KenLM Rescorer", "5-gram Kneser-Ney", "Quantized LM", klm_metric, "muhib-karim/shobdo-v3-rescorer"),
+        ("Doc VLM", "Qwen3-VL-4B-Instruct", "4-bit QLoRA r=24", doc_metric, "muhib-karim/shobdo-v3-doc"),
+        ("TTS", "Qwen3-TTS-12Hz-0.6B", "FT 12Hz, 0.6B", tts_metric, "muhib-karim/shobdo-v3-tts"),
+    ]
+
+    graph_note = ""
+    if graph:
+        n_nodes = len(graph.get("nodes") or {})
+        n_edges = len(graph.get("edges") or [])
+        n_pareto = len(graph.get("pareto_frontier") or [])
+        noun = "model" if n_pareto == 1 else "models"
+        graph_note = f"DAG snapshot: {n_nodes} nodes, {n_edges} edges, {n_pareto} Pareto frontier {noun}."
+
+    corpus_json = _load_strict_json(results_dir / "asr_corpus" / "eval_metrics.json")
+    corpus_note = ""
+    if corpus_json and _finite_float(corpus_json.get("total_hours")) is not None:
+        utts = int(corpus_json.get("total_utts") or 0)
+        hrs = float(corpus_json["total_hours"])
+        corpus_note = f"Clean-room corpus: {hrs:.2f} h ({utts:,} utts)."
+
+    lines = [
+        "% AUTO-GENERATED BY scripts/v3/build_paper_v35_tables.py",
+        r"{\scriptsize",
+        r"\begin{tabular}{lllll}",
+        r"\toprule",
+        r"Track & Base Model & Arch./Params & Best Verified Metric & HF Repo \\",
+        r"\midrule",
+    ]
+    for track, base, arch, metric, repo in track_rows:
+        lines.append(
+            f"{_latex_escape(track)} & {_latex_escape(base)} & {_latex_escape(arch)} & "
+            f"{_latex_escape(metric)} & \\texttt{{{_latex_escape(repo)}}} \\\\"
+        )
+    lines.extend([
+        r"\midrule",
+        (
+            r"\multicolumn{5}{l}{\scriptsize Sources: \texttt{results/v3/*/eval\_metrics.json} and "
+            r"\texttt{autoresearch/v3\_results.tsv} (unified composite formulas).} \\"
+        ),
+    ])
+    foot2 = " ".join(part for part in (corpus_note, graph_note) if part)
+    if foot2:
+        lines.append(r"\multicolumn{5}{l}{\scriptsize " + _latex_escape(foot2) + r"} \\")
+    lines.extend([
+        r"\bottomrule",
+        r"\end{tabular}",
+        r"}",
+    ])
+    return "\n".join(lines) + "\n"
+
+
+def _ensure_clean_latex(name: str, content: str) -> None:
+    if "\u2014" in content:
+        raise ValueError(f"Generated {name} contains forbidden Unicode em-dash")
+    content.encode("ascii")
+
+
+def render_all(results_dir: Path, tsv_path: Path, graph_path: Path) -> dict[str, str]:
+    outputs = {
+        "tab_v35_sota.tex": build_tab_v35_sota(results_dir),
+        "tab_v35_tracks.tex": build_tab_v35_tracks(results_dir, tsv_path, graph_path),
+    }
+    for name, body in outputs.items():
+        _ensure_clean_latex(name, body)
+    return outputs
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR, help="Output directory for generated .tex tables")
+    p.add_argument("--results-dir", type=Path, default=DEFAULT_RESULTS_DIR, help="Path to results/v3 directory")
+    p.add_argument("--tsv-path", type=Path, default=DEFAULT_TSV_PATH, help="Path to autoresearch/v3_results.tsv")
+    p.add_argument("--graph-path", type=Path, default=DEFAULT_GRAPH_PATH, help="Path to autoresearch/v3_graph.json")
+    p.add_argument("--check", action="store_true", help="Exit 0 iff generated .tex files match disk")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    outputs = render_all(args.results_dir, args.tsv_path, args.graph_path)
+    out_dir: Path = args.out_dir
+
+    if args.check:
+        mismatches: list[str] = []
+        for fname, expected in outputs.items():
+            target = out_dir / fname
+            if not target.is_file():
+                mismatches.append(f"missing: {target}")
+                continue
+            actual = target.read_text(encoding="utf-8")
+            if actual != expected:
+                mismatches.append(f"drift: {target}")
+        if mismatches:
+            for msg in mismatches:
+                print(f"[build-paper-v35-tables] {msg}", file=sys.stderr)
+            return 1
+        print(f"[build-paper-v35-tables] OK: {len(outputs)} table(s) match disk in {out_dir}")
+        return 0
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for fname, content in outputs.items():
+        target = out_dir / fname
+        target.write_text(content, encoding="ascii")
+        print(f"[build-paper-v35-tables] wrote {target} ({len(content)} bytes)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

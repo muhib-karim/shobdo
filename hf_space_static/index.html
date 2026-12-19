@@ -38,11 +38,13 @@
           <span>Menu</span>
         </button>
         <ul id="v3-site-menu" class="site-menu" popover="auto">
-          <li><a class="nav-link" href="#dictation">Offline Dictation</a></li>
-          <li><a class="nav-link" href="#dictation-playground">Dictation Lab</a></li>
-          <li><a class="nav-link" href="#frontier">Live Frontier</a></li>
-          <li><a class="nav-link" href="#benchmarks">Live Benchmarks</a></li>
-          <li><a class="nav-link" href="#rx-explainer">Rx Voice Explainer</a></li>
+          <li><a class="nav-link" href="#dictation">Dictation</a></li>
+          <li><a class="nav-link" href="#sota-leaderboard">SOTA Board</a></li>
+          <li><a class="nav-link" href="#error-anatomy-lab">Error Lab</a></li>
+          <li><a class="nav-link" href="#dictation-playground">Post-Processor</a></li>
+          <li><a class="nav-link" href="#frontier">Frontier</a></li>
+          <li><a class="nav-link" href="#benchmarks">Benchmarks</a></li>
+          <li><a class="nav-link" href="#rx-explainer">Rx Voice</a></li>
           <li><a class="nav-link" href="#porcha-cli">Porcha &amp; CLI</a></li>
           <li><a class="nav-link" href="https://github.com/muhib-karim/shobdo" target="_blank" rel="noopener">GitHub</a></li>
         </ul>
@@ -83,7 +85,7 @@
         <span class="sample-badge neutral">100% Static Browser Space</span>
       </div>
       <h1>Shobdo v3 Bangla Studio: Zero-WER Offline Dictation, Live Benchmarks &amp; Rx Explainer</h1>
-      <p>Zero-server static workbench built for the Zero-WER Offline Bangla &amp; Banglish Dictation mission. Download quantized on-device models for phones and laptops (GGML/GGUF, CTranslate2 INT8, ONNX INT8), inspect live Hugging Face Hub metrics across all four v3 models, test 334-brand DGDA prescription grounding into spoken Bangla, and explore Porcha/Khatian land schemas.</p>
+      <p>Zero-server static workbench for the 7-repo Shobdo v3.5 Bangla Voice OS. Download quantized on-device models for phones and laptops (GGML/GGUF, CTranslate2 INT8, ONNX INT8), inspect live Hugging Face Hub metrics across all 7 repos vs external SOTA, analyze Bangla nukta/split-kar error anatomy, test 334-brand DGDA prescription grounding into spoken Bangla, and explore Porcha/Khatian land schemas.</p>
       <div class="workspace-actions">
         <a class="btn-primary" href="#dictation">Download Offline Dictation Models</a>
         <button id="v3-refresh-hf-btn" class="btn-secondary" type="button">Refresh Live HF Data</button>
@@ -142,9 +144,97 @@
       </div>
     </section>
 
+    <section id="sota-leaderboard" class="section-wrap" aria-labelledby="v3-sota-heading">
+      <div class="sub-heading-row">
+        <h2 id="v3-sota-heading" class="section-title">2. Live 7-Repo Multi-Architecture SOTA Leaderboard</h2>
+        <span id="v3-sota-badge" class="sample-badge">Verified snapshot + live HF sync</span>
+      </div>
+      <p class="section-desc">Compares all Shobdo v3.5 ASR architectures (Mobile 244M, Flagship 809M, W2V-BERT 2.0 605M CTC, Qwen3-ASR 1.7B, and 4-arch ROVER Ensemble) against external SOTA baselines fetched live from <code>muhib-karim/shobdo-v3-asr/baselines_v3.json</code> across all 5 held-out splits (<code>n=100</code> each). Win badges are computed dynamically from numeric WER/CER comparisons.</p>
+
+      <div id="v3-fleet-strip" class="fleet-strip-grid" aria-label="7-Repo Hugging Face Hub Fleet"></div>
+
+      <div class="controls-row sota-controls-row">
+        <div class="control-group" role="group" aria-label="Leaderboard model filter">
+          <span class="field-label">Show:</span>
+          <div class="segmented">
+            <button type="button" data-sota-filter="all" aria-pressed="true">All Models</button>
+            <button type="button" data-sota-filter="shobdo" aria-pressed="false">Shobdo v3.5 Fleet</button>
+            <button type="button" data-sota-filter="external" aria-pressed="false">External SOTA</button>
+          </div>
+        </div>
+        <div class="control-group" role="group" aria-label="Leaderboard metric display">
+          <span class="field-label">Metric:</span>
+          <div class="segmented">
+            <button type="button" data-sota-metric="wer" aria-pressed="true">WER %</button>
+            <button type="button" data-sota-metric="both" aria-pressed="false">WER / CER</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="v3-sota-table-mount"></div>
+      <p id="v3-sota-footnote" class="card-meta-sub sota-footnote">W5 composite = 0.35 SUBAK.KO + 0.25 FLEURS + 0.15 Noisy 5 dB + 0.15 Common Voice + 0.10 Ben-10 Dialect. Shobdo win badges compare against external SOTA rows on the same split.</p>
+    </section>
+
+    <section id="error-anatomy-lab" class="section-wrap" aria-labelledby="v3-error-lab-heading">
+      <div class="sub-heading-row">
+        <h2 id="v3-error-lab-heading" class="section-title">3. Live Bangla Error Anatomy &amp; Spoken-Punctuation Dictation Lab</h2>
+        <span id="v3-error-lab-badge" class="sample-badge">Client-Side Pure-DOM Diff &amp; Repair</span>
+      </div>
+      <p class="section-desc">Inspect how Shobdo canonicalizes decomposed Bangla nukta (<code>ড়/ঢ়/য়</code>), merges split vowel kars (<code>ো</code>/<code>ৌ</code>), converts spoken punctuation (<code>দাঁড়ি</code>, <code>কমা</code>, <code>প্রশ্নবোধক</code>, <code>নতুন লাইন</code>), collapses repetition loops, and lowers exact Levenshtein word and character error rates.</p>
+
+      <div class="control-group anatomy-presets-row" role="group" aria-label="Bangla error anatomy presets">
+        <span class="field-label">Presets:</span>
+        <button class="btn-secondary" type="button" data-anatomy-preset="dhaka_banglish" aria-pressed="true">Dhaka Banglish</button>
+        <button class="btn-secondary" type="button" data-anatomy-preset="sylheti" aria-pressed="false">Sylheti Dialect</button>
+        <button class="btn-secondary" type="button" data-anatomy-preset="bkash" aria-pressed="false">bKash Fintech</button>
+        <button class="btn-secondary" type="button" data-anatomy-preset="medical_rx" aria-pressed="false">Medical Rx</button>
+      </div>
+
+      <div class="frontier-split">
+        <div class="frontier-card">
+          <div class="frontier-card-head">
+            <h3>Raw Transcript &amp; Reference</h3>
+            <span class="sample-badge neutral">100% In-Browser</span>
+          </div>
+          <div class="field-stack">
+            <label class="field-label" for="v3-anatomy-hyp">Raw ASR / Dictation Hypothesis</label>
+            <textarea id="v3-anatomy-hyp" class="select-control dictation-textarea bn" lang="bn" rows="3" aria-label="Raw Bangla ASR hypothesis"></textarea>
+          </div>
+          <div class="field-stack anatomy-ref-field">
+            <label class="field-label" for="v3-anatomy-ref">Reference Ground Truth</label>
+            <textarea id="v3-anatomy-ref" class="select-control dictation-textarea bn" lang="bn" rows="3" aria-label="Bangla reference ground truth"></textarea>
+          </div>
+          <div class="action-bar">
+            <button id="v3-anatomy-run-btn" class="btn-primary" type="button">Analyze Error Anatomy</button>
+            <button id="v3-anatomy-copy-btn" class="btn-secondary" type="button">Copy Repaired Text</button>
+          </div>
+        </div>
+
+        <div class="frontier-card accent-top">
+          <div class="frontier-card-head">
+            <h3>Canonicalized Output &amp; Breakdown</h3>
+            <span id="v3-anatomy-delta-badge" class="ar-badge ar-badge-keep">Ready</span>
+          </div>
+          <div class="sense-output-area">
+            <div class="field-label">Canonicalized Output</div>
+            <div id="v3-anatomy-output" class="sense-result-main playground-output bn" lang="bn" aria-live="polite"></div>
+          </div>
+          <div id="v3-anatomy-metrics-mount" class="anatomy-kpi-grid"></div>
+          <div class="anatomy-ops-wrap">
+            <div class="field-label">Applied Repairs</div>
+            <div id="v3-anatomy-ops-mount" class="milestone-chips"></div>
+          </div>
+          <div class="anatomy-diff-wrap">
+            <div class="field-label">Word Alignment Diff (After Canonicalization)</div>
+            <div id="v3-anatomy-diff-mount" class="anatomy-diff-chips bn" lang="bn"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="dictation-playground" class="section-wrap" aria-labelledby="v3-playground-heading">
       <div class="sub-heading-row">
-        <h2 id="v3-playground-heading" class="section-title">2. Interactive Bangla Dictation Post-Processor Playground</h2>
+        <h2 id="v3-playground-heading" class="section-title">4. Interactive Bangla Dictation Post-Processor Playground</h2>
         <span id="v3-dictation-badge" class="sample-badge">Client-Side NFC + Punctuation + Loop Dedup</span>
       </div>
       <p class="section-desc">Pure client-side JavaScript post-processor preview (<code>postprocessDictationPreview</code>): applies Unicode NFC + Bangla nukta normalization, converts spoken punctuation commands (<code>দাঁড়ি</code> / <code>দাড়ি</code> / <code>পূর্ণচ্ছেদ</code> -&gt; <code>।</code>, <code>কমা</code> -&gt; <code>,</code>, <code>প্রশ্নবোধক</code> -&gt; <code>?</code>, <code>নতুন লাইন</code> -&gt; newline), and deduplicates Whisper repetition loops.</p>
@@ -187,7 +277,7 @@
 
     <section id="frontier" class="section-wrap" aria-labelledby="v3-frontier-heading">
       <div class="sub-heading-row">
-        <h2 id="v3-frontier-heading" class="section-title">3. Autoresearch Live Frontier &amp; Blind A/B</h2>
+        <h2 id="v3-frontier-heading" class="section-title">5. Autoresearch Live Frontier &amp; Blind A/B</h2>
         <span id="v3-frontier-badge" class="sample-badge">Checking HF Hub milestones...</span>
       </div>
       <p class="section-desc">Tracks checkpoint-by-checkpoint progression milestones across <code>shobdo-v3-asr</code>, <code>shobdo-v3-asr-mobile</code>, <code>shobdo-v3-doc</code>, and <code>shobdo-v3-tts</code> from Step/Epoch 0 baselines through best and latest checkpoints, plus head-to-head Blind A/B comparisons across all 5 ASR splits.</p>
@@ -205,8 +295,8 @@
 
     <section id="benchmarks" class="section-wrap" aria-labelledby="v3-telemetry-heading">
       <div class="sub-heading-row">
-        <h2 id="v3-telemetry-heading" class="section-title">4. Live HF Benchmarks Board</h2>
-        <span class="sample-badge">muhib-karim/shobdo-v3-{asr,asr-mobile,doc,tts}</span>
+        <h2 id="v3-telemetry-heading" class="section-title">6. Live HF Benchmarks Board</h2>
+        <span class="sample-badge">muhib-karim/shobdo-v3 (7-repo fleet)</span>
       </div>
       <p class="section-desc">Fetches live <code>eval_metrics.json</code> directly from all four Hugging Face Hub model repositories, comparing Step/Epoch 0 baselines against the best and latest checkpoints across all held-out Bangla, Banglish, dialect, noisy telephony, Rx, Porcha, HTRd, and 24 kHz TTS splits.</p>
       <div id="v3-hf-cards" class="ar-summary-grid"></div>
@@ -216,7 +306,7 @@
 
     <section id="rx-explainer" class="section-wrap" aria-labelledby="v3-rx-heading">
       <div class="sub-heading-row">
-        <h2 id="v3-rx-heading" class="section-title">5. Bangla Prescription -&gt; Plain Bangla Voice Explainer</h2>
+        <h2 id="v3-rx-heading" class="section-title">7. Bangla Prescription -&gt; Plain Bangla Voice Explainer</h2>
         <span class="sample-badge">334 DGDA / MedEx Entries</span>
       </div>
       <p class="section-desc">Test any Bangladeshi medicine brand and dosage code (for example <code>Napa 1+0+1</code> or <code>Sergel 1+0+0</code>) against the 334-brand DGDA/MedEx catalog, generate patient-friendly spoken Bangla, and play browser SpeechSynthesis or live 24 kHz <code>Shobdo-TTS-v3</code> evaluation WAVs.</p>
@@ -347,7 +437,7 @@
 
     <section id="porcha-cli" class="section-wrap" aria-labelledby="v3-porcha-heading">
       <div class="sub-heading-row">
-        <h2 id="v3-porcha-heading" class="section-title">6. Porcha / Khatian Table &amp; CLI Quickstart</h2>
+        <h2 id="v3-porcha-heading" class="section-title">8. Porcha / Khatian Table &amp; CLI Quickstart</h2>
         <span class="sample-badge">shobdo v3 + Porcha Schema</span>
       </div>
 
@@ -400,10 +490,13 @@ shobdo v3 ground-med "Sergel 20mg" --json</code></pre>
   -d '{"medicines":[{"brand":"Napa","strength":"500mg","dosage":"1+0+1","timing":"খাওয়ার পর","duration":"৫ দিন"}]}'</code></pre>
           </div>
           <div class="action-bar">
-            <a class="btn-secondary" href="https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile" target="_blank" rel="noopener">ASR-Mobile HF</a>
-            <a class="btn-secondary" href="https://huggingface.co/muhib-karim/shobdo-v3-asr" target="_blank" rel="noopener">ASR-Flagship HF</a>
-            <a class="btn-secondary" href="https://huggingface.co/muhib-karim/shobdo-v3-doc" target="_blank" rel="noopener">Doc-v3 HF</a>
-            <a class="btn-secondary" href="https://huggingface.co/muhib-karim/shobdo-v3-tts" target="_blank" rel="noopener">TTS-v3 HF</a>
+            <a class="btn-secondary" href="https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile" target="_blank" rel="noopener">ASR-Mobile</a>
+            <a class="btn-secondary" href="https://huggingface.co/muhib-karim/shobdo-v3-asr" target="_blank" rel="noopener">ASR-Flagship</a>
+            <a class="btn-secondary" href="https://huggingface.co/muhib-karim/shobdo-v3-asr-ctc" target="_blank" rel="noopener">W2V-BERT CTC</a>
+            <a class="btn-secondary" href="https://huggingface.co/muhib-karim/shobdo-v3-asr-qwen" target="_blank" rel="noopener">Qwen3-ASR 1.7B</a>
+            <a class="btn-secondary" href="https://huggingface.co/muhib-karim/shobdo-v3-rescorer" target="_blank" rel="noopener">KenLM-5G</a>
+            <a class="btn-secondary" href="https://huggingface.co/muhib-karim/shobdo-v3-doc" target="_blank" rel="noopener">Doc-v3</a>
+            <a class="btn-secondary" href="https://huggingface.co/muhib-karim/shobdo-v3-tts" target="_blank" rel="noopener">TTS-v3</a>
           </div>
         </div>
       </div>
@@ -412,13 +505,16 @@ shobdo v3 ground-med "Sergel 20mg" --json</code></pre>
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <span>Shobdo v3 Bangla Studio | Apache-2.0 Static HF Space</span>
+      <span>Shobdo v3.5 Bangla Studio | 7-Repo Apache-2.0 Static HF Space</span>
       <div class="footer-links">
         <a href="https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio" target="_blank" rel="noopener">HF Space</a>
-        <a href="https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile" target="_blank" rel="noopener">shobdo-v3-asr-mobile</a>
-        <a href="https://huggingface.co/muhib-karim/shobdo-v3-asr" target="_blank" rel="noopener">shobdo-v3-asr</a>
-        <a href="https://huggingface.co/muhib-karim/shobdo-v3-doc" target="_blank" rel="noopener">shobdo-v3-doc</a>
-        <a href="https://huggingface.co/muhib-karim/shobdo-v3-tts" target="_blank" rel="noopener">shobdo-v3-tts</a>
+        <a href="https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile" target="_blank" rel="noopener">asr-mobile</a>
+        <a href="https://huggingface.co/muhib-karim/shobdo-v3-asr" target="_blank" rel="noopener">asr</a>
+        <a href="https://huggingface.co/muhib-karim/shobdo-v3-asr-ctc" target="_blank" rel="noopener">asr-ctc</a>
+        <a href="https://huggingface.co/muhib-karim/shobdo-v3-asr-qwen" target="_blank" rel="noopener">asr-qwen</a>
+        <a href="https://huggingface.co/muhib-karim/shobdo-v3-rescorer" target="_blank" rel="noopener">rescorer</a>
+        <a href="https://huggingface.co/muhib-karim/shobdo-v3-doc" target="_blank" rel="noopener">doc</a>
+        <a href="https://huggingface.co/muhib-karim/shobdo-v3-tts" target="_blank" rel="noopener">tts</a>
         <a href="https://github.com/muhib-karim/shobdo" target="_blank" rel="noopener">GitHub</a>
       </div>
     </div>

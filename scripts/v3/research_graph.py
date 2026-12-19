@@ -28,6 +28,7 @@ _MODEL_SIZE_MB: dict[str, float] = {
     "asr_soup": 1550.0,
     "asr_largev3": 2950.0,     # whisper-large-v3 1.55B
     "asr_ensemble": 3500.0,
+    "asr_rescore": 1900.0,     # CT2 INT8 flagship + mobile + 5-gram KenLM
 }
 
 _ASR_GRAPH_TRACKS = {
@@ -41,6 +42,7 @@ _ASR_GRAPH_TRACKS = {
     "asr_qwen3",
     "asr_soup",
     "asr_ensemble",
+    "asr_rescore",
 }
 
 
@@ -702,6 +704,91 @@ def _seed_v6_catalog() -> list[dict[str, Any]]:
                 "--eval-every-opt-steps", "300",
             ],
         },
+        {
+            "exp_id": "V3-ASR-TURBO-R128-EMB",
+            "track": "asr_flagship",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v3-turbo-r128",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "challengers/asr_v6_turbo_r128_emb",
+            "local_dir": "results/v3/asr_v6_turbo_r128_emb",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 4.0,
+            "mutation": "turbo_r128_emb_warmstart",
+            "model_size_mb": 1550.0,
+            "hypothesis": "Warm-start Whisper-large-v3-turbo LoRA r=128 + embed_tokens/proj_out with Ben-10 dialect emphasis and EMA",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                "--hf-subdir", "challengers/asr_v6_turbo_r128_emb",
+                "--base-model", "openai/whisper-large-v3-turbo",
+                "--lora-r", "128",
+                "--lora-train-embeddings",
+                "--warm-start-root",
+                "--max-steps", "8000",
+                "--max-minutes", "195",
+                "--eval-every", "250",
+                "--lr", "3.0e-5",
+                "--chunk-eval-sec", "29.0",
+                "--ema-decay", "0.999",
+                "--eval-beams", "2",
+                "--noise-prob", "0.22",
+                "--label-smoothing", "0.03",
+                "--source-weights", "ben10=0.34,subakko=0.22,shrutilipi=0.16,telecom=0.12,common_voice=0.10,banglish=0.06",
+                *corpus_args,
+            ],
+        },
+        {
+            "exp_id": "V3-NBEST-KENLM-ROVER-01",
+            "track": "asr_rescore",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v3-rescore",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_rescore",
+            "script": "scripts/v3/rescore_nbest_v3.py",
+            "tiers": "CPU-HM,CPU",
+            "keep_warm": False,
+            "max_hours": 2.5,
+            "mutation": "cpu_nbest_kenlm_rover",
+            "model_size_mb": 1900.0,
+            "hypothesis": "Parallel CPU-HM N-best beam=5 + 5-gram KenLM rescoring + ROVER fusion + Bangla error anatomy",
+            "args": [
+                "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus",
+                "--beam-size", "5",
+            ],
+        },
+        {
+            "exp_id": "V3-ASR-DIALECT-CURRICULUM-01",
+            "track": "asr_dialects",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v3-dialect-curr",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "challengers/asr_v6_dialect_curr",
+            "local_dir": "results/v3/asr_v6_dialect_curr",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 4.0,
+            "mutation": "dialect_curriculum_ben10_45",
+            "model_size_mb": 1550.0,
+            "hypothesis": "Warm-start Whisper-large-v3-turbo LoRA r=64 + embeddings targeting Ben-10 dialects (0.45) and noisy telephony",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                "--hf-subdir", "challengers/asr_v6_dialect_curr",
+                "--base-model", "openai/whisper-large-v3-turbo",
+                "--warm-start-root",
+                "--lora-r", "64",
+                "--lora-train-embeddings",
+                "--max-steps", "6000",
+                "--max-minutes", "195",
+                "--eval-every", "250",
+                "--lr", "2.5e-5",
+                "--noise-prob", "0.30",
+                "--chunk-eval-sec", "29.0",
+                "--source-weights", "ben10=0.45,subakko=0.20,shrutilipi=0.15,telecom=0.12,common_voice=0.05,banglish=0.03",
+                *corpus_args,
+            ],
+        },
     ]
 
 
@@ -752,10 +839,18 @@ def propose_next_experiments(
         klm2["args"] = _set_flag(list(by_id["V3-KENLM-5G"]["args"]), "--max-lines", "6000000")
         proposals.append(klm2)
 
+    if (
+        corpus_ready
+        and kenlm_ready
+        and "V3-NBEST-KENLM-ROVER-01" not in done_or_queued
+        and not families.get("asr_rescore::root", {}).get("pruned")
+    ):
+        proposals.append(dict(by_id["V3-NBEST-KENLM-ROVER-01"]))
+
     # 1. Core multi-architecture WER-to-zero tournament
     for spec in catalog:
         eid = spec["exp_id"]
-        if eid in ("V3-CORPUS-PACK", "V3-KENLM-5G"):
+        if eid in ("V3-CORPUS-PACK", "V3-KENLM-5G", "V3-NBEST-KENLM-ROVER-01"):
             continue
         if eid == "V3-QWEN3-ASR-06B-01" and str((nodes.get(eid) or {}).get("status") or "") == "CRASH":
             continue

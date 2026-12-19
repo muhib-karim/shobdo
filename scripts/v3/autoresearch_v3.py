@@ -194,6 +194,7 @@ _TRACK_PRIMARY_METRIC: dict[str, str] = {
     "asr_qwen3": "asr_composite_wer_pct",
     "asr_soup": "asr_composite_wer_pct",
     "asr_ensemble": "asr_composite_wer_pct",
+    "asr_rescore": "asr_composite_wer_pct",
     "asr_mobile": "mobile_composite_wer_pct",
     "doc_v3": "doc_composite_score",
     "tts": "tts_mean_cer_pct",
@@ -650,6 +651,44 @@ def evaluate_experiment_outcome(
                 "fleurs_wer": None,
             }
         return _crash_outcome("sota_models_ok", rc, primary_val="0")
+
+    if track == "asr_rescore":
+        if rc == 0 and isinstance(exp_data, dict):
+            raw_comp = exp_data.get("composite_wer_pct")
+            if not (isinstance(raw_comp, (int, float)) and not isinstance(raw_comp, bool) and math.isfinite(float(raw_comp))):
+                raw_comp = exp_data.get("best_composite_wer_pct")
+            sc: float | None = None
+            if isinstance(raw_comp, (int, float)) and not isinstance(raw_comp, bool) and math.isfinite(float(raw_comp)):
+                sc = round(float(raw_comp), 3)
+            ent_metrics: dict[str, Any] = {}
+            if isinstance(exp_data.get("splits"), dict):
+                ent_metrics = exp_data["splits"]
+            elif isinstance(exp_data.get("latest"), dict):
+                ent_metrics = exp_data["latest"].get("metrics") or {}
+            if sc is None:
+                sc_fb, ent_fb = score_asr_composite(exp_data, mobile=False)
+                sc = sc_fb
+                if isinstance(ent_fb, dict):
+                    ent_metrics = ent_fb.get("metrics") or ent_metrics
+            if sc is not None and math.isfinite(sc):
+                fl = (ent_metrics.get("fleurs_bn_test") or {}).get("wer_pct")
+                sb = (ent_metrics.get("subakko_bd_test") or {}).get("wer_pct")
+                ns = (ent_metrics.get("subakko_noisy_5db") or {}).get("wer_pct")
+                b10 = (ent_metrics.get("ben10_dialect_test") or {}).get("wer_pct")
+                return {
+                    "status": "KEEP",
+                    "primary_metric": "asr_composite_wer_pct",
+                    "primary_val": f"{sc:.2f}",
+                    "step_or_epoch": "rescore",
+                    "secondary_summary": (
+                        f"fleurs={fl};subak={sb};noisy={ns};ben10={b10};"
+                        f"kenlm={exp_data.get('kenlm_active')};beam={exp_data.get('beam_size')}"
+                    ),
+                    "score": sc,
+                    "promote": False,
+                    "fleurs_wer": float(fl) if isinstance(fl, (int, float)) and not isinstance(fl, bool) else None,
+                }
+        return _crash_outcome("asr_composite_wer_pct", rc, secondary_summary="no_rescore_metrics")
 
     if track in (
         "asr_flagship",
@@ -1355,7 +1394,7 @@ def _is_tpu_label(hw_label: str) -> bool:
 
 
 def _prefers_cpu_tier(spec: dict[str, Any]) -> bool:
-    if str(spec.get("track") or "") in ("asr_corpus", "asr_kenlm"):
+    if str(spec.get("track") or "") in ("asr_corpus", "asr_kenlm", "asr_rescore"):
         return True
     tiers = [t.strip().upper() for t in str(spec.get("tiers") or "").split(",") if t.strip()]
     return "CPU" in tiers or "CPU-HM" in tiers
@@ -1596,7 +1635,7 @@ def _select_next_experiment(
 def _sync_cards_best_effort() -> None:
     try:
         res = subprocess.run(
-            [sys.executable, str(REPO_ROOT / "scripts" / "v3" / "publish_v3_cards.py"), "--fetch-hf", "--push"],
+            [sys.executable, str(REPO_ROOT / "scripts" / "v3" / "publish_v3_cards.py"), "--refresh-hf", "--tracks", "all", "--push"],
             cwd=str(REPO_ROOT),
             capture_output=True,
             text=True,
@@ -2155,6 +2194,9 @@ def main(argv: list[str] | None = None) -> int:
                 elif track == "asr_ensemble":
                     exp_data = _fetch_hf_json(spec["hf_repo"], "ensemble_eval_metrics.json", local_metrics_p)
                     root_data = _fetch_hf_json(spec["hf_repo"], "eval_metrics.json")
+                elif track == "asr_rescore":
+                    exp_data = _fetch_hf_json(spec["hf_repo"], "nbest_rescore_metrics.json", local_metrics_p) or _read_json_dict(local_metrics_p)
+                    root_data = None
                 elif track == "asr_sota_bench":
                     exp_data = _read_json_dict(local_metrics_p) or _fetch_hf_json(spec["hf_repo"], "baselines_v3.json", local_metrics_p)
                     root_data = None

@@ -43,9 +43,9 @@ _KNOWN_ENDPOINTS = frozenset({
     "/v1/embeddings", "/v1/rag/index", "/v1/rag/query", "/v1/guard/scan", "/v1/guard/redact",
     "/v1/bridge/embed", "/v1/bridge/search", "/v1/pipeline/speech-to-speech", "/v1/pipeline/ocr-to-speech",
     "/v1/vibe/analyze", "/v1/rerank", "/v1/pipelines/call-audit",
-    "/v3/status", "/v3/pharma/ground", "/v3/prescription/explain",
+    "/v3/status", "/v3/leaderboard", "/v3/pharma/ground", "/v3/prescription/explain", "/v3/asr/error-anatomy",
 })
-_BILLING_EXEMPT_GET_PATHS = frozenset({"/health", "/v1/health", "/v1/metrics", "/v1/openapi.json", "/docs", "/v1/billing/pricing", "/v3/status"})
+_BILLING_EXEMPT_GET_PATHS = frozenset({"/health", "/v1/health", "/v1/metrics", "/v1/openapi.json", "/docs", "/v1/billing/pricing", "/v3/status", "/v3/leaderboard"})
 _PATH_TO_BILLING_METRIC: dict[str, str] = {
     "/v1/audio/speech": "tts_1k_chars", "/v1/audio/speech/stream": "tts_1k_chars",
     "/v1/audio/transcriptions": "asr_audio_sec", "/v1/audio/enhance": "asr_audio_sec",
@@ -658,6 +658,7 @@ def _make_handler(
                 from shobdo.billing import BDT_PER_USD, PLAN_TIERS
                 return self._send_json(200, {"object": "pricing_catalog", "bdt_per_usd": BDT_PER_USD, "tiers": PLAN_TIERS})
             if path == "/v3/status": return self._send_json(200, _get_v3().status())
+            if path == "/v3/leaderboard": return self._send_json(200, build_v3_leaderboard_payload())
             if path == "/v1/billing/usage":
                 qs = parse_qs(query, keep_blank_values=False)
                 tid = (qs.get("tenant_id", [""])[0] or getattr(self, "_auth_tenant_id", "") or "").strip()
@@ -1055,6 +1056,30 @@ def _make_handler(
                 return self._send_json(400, {"error": "Expected 'medicines' array in prescription JSON"})
             self._send_json(200, _get_v3().explain_prescription(req))
 
+        def _handle_v3_error_anatomy(self, body: bytes) -> None:
+            from shobdo_v3.error_anatomy import analyze_asr_errors
+
+            req = _parse_json_object(body)
+            split_name = req.get("split_name", "custom")
+            if not isinstance(split_name, str) or not split_name.strip():
+                return self._send_json(400, {"error": "'split_name' must be a non-empty string"})
+            pairs: list[tuple[str, str]] = []
+            if "pairs" in req:
+                raw_pairs = req["pairs"]
+                if not isinstance(raw_pairs, list) or not raw_pairs:
+                    return self._send_json(400, {"error": "'pairs' must be a non-empty list of {'ref', 'hyp'} objects"})
+                for idx, item in enumerate(raw_pairs):
+                    if not isinstance(item, dict) or not isinstance(item.get("ref"), str) or not isinstance(item.get("hyp"), str):
+                        return self._send_json(400, {"error": f"Invalid pair at index {idx}: expected string 'ref' and 'hyp' fields"})
+                    pairs.append((item["ref"], item["hyp"]))
+            elif "ref" in req or "hyp" in req:
+                if not isinstance(req.get("ref"), str) or not isinstance(req.get("hyp"), str):
+                    return self._send_json(400, {"error": "Expected string 'ref' and 'hyp' fields"})
+                pairs.append((req["ref"], req["hyp"]))
+            else:
+                return self._send_json(400, {"error": "Expected non-empty 'pairs' array or 'ref'/'hyp' strings"})
+            self._send_json(200, analyze_asr_errors(pairs, split_name=split_name.strip()))
+
         def _handle_post(self, path: str) -> None:
             if (body := self._read_bounded_body()) is None: return
             try:
@@ -1082,6 +1107,7 @@ def _make_handler(
                 if path == "/v1/pipelines/call-audit": return self._handle_pipeline_call_audit(body)
                 if path == "/v3/pharma/ground": return self._handle_v3_pharma_ground(body)
                 if path == "/v3/prescription/explain": return self._handle_v3_prescription_explain(body)
+                if path == "/v3/asr/error-anatomy": return self._handle_v3_error_anatomy(body)
                 self._send_json(404, {"error": f"Unknown route: {path}"})
             except (FileNotFoundError, ImportError) as exc: self._send_json(503, {"error": f"Required model or runtime unavailable: {exc}"})
             except (ValueError, KeyError, TypeError, UnicodeDecodeError, json.JSONDecodeError, binascii.Error) as exc: self._send_json(400, {"error": str(exc)})
@@ -1103,6 +1129,175 @@ def _make_handler(
     return _ShobdoHandler
 
 
+def _parse_kv_floats(summary: str) -> dict[str, float]:
+    out: dict[str, float] = {}
+    for part in str(summary or "").split(";"):
+        if "=" not in part:
+            continue
+        key, val = part.split("=", 1)
+        key = key.strip()
+        if not key:
+            continue
+        try:
+            fval = float(val.strip())
+        except ValueError:
+            continue
+        if math.isfinite(fval):
+            out[key] = round(fval, 4)
+    return out
+
+
+def _metric_higher_is_better(metric_name: str) -> bool:
+    low = str(metric_name or "").strip().lower()
+    if low.endswith(("_wer_pct", "_cer_pct")) or low == "perplexity":
+        return False
+    return True
+
+
+def build_v3_leaderboard_payload(repo_root: Path | None = None) -> dict[str, Any]:
+    """Read live verified v3 autoresearch TSV, DAG JSON, and 6/6 SOTA benchmark JSON."""
+    root = Path(repo_root) if repo_root is not None else Path(__file__).resolve().parents[1]
+    tsv_path = root / "autoresearch" / "v3_results.tsv"
+    graph_path = root / "autoresearch" / "v3_graph.json"
+    sota_path = root / "results" / "v3" / "v3-sota-bench-02" / "eval_metrics.json"
+
+    tsv_rows: list[dict[str, str]] = []
+    if tsv_path.is_file():
+        lines = [ln for ln in tsv_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        if lines:
+            headers = lines[0].split("\t")
+            for ln in lines[1:]:
+                vals = ln.split("\t")
+                tsv_rows.append({h: (vals[i] if i < len(vals) else "") for i, h in enumerate(headers)})
+
+    track_bests: dict[str, dict[str, Any]] = {}
+    for row in tsv_rows:
+        status = str(row.get("status", "")).strip().upper()
+        if status not in ("KEEP", "BASELINE"):
+            continue
+        track = str(row.get("track", "")).strip()
+        metric = str(row.get("primary_metric", "")).strip()
+        if not track or not metric:
+            continue
+        try:
+            pval = float(str(row.get("primary_val", "")).strip())
+        except ValueError:
+            continue
+        if not math.isfinite(pval):
+            continue
+        higher = _metric_higher_is_better(metric)
+        prev = track_bests.get(track)
+        if prev is None or (pval > prev["primary_val"] if higher else pval < prev["primary_val"]):
+            track_bests[track] = {
+                "exp_id": row.get("exp_id", ""),
+                "track": track,
+                "status": status,
+                "hf_repo": row.get("hf_repo", ""),
+                "hf_subdir": row.get("hf_subdir", ""),
+                "gpu": row.get("gpu", ""),
+                "step_or_epoch": row.get("step_or_epoch", ""),
+                "primary_metric": metric,
+                "primary_val": round(pval, 4),
+                "higher_is_better": higher,
+                "split_metrics": _parse_kv_floats(row.get("secondary_summary", "")),
+                "hypothesis": row.get("hypothesis", ""),
+            }
+
+    graph_obj: dict[str, Any] = {}
+    if graph_path.is_file():
+        try:
+            loaded = json.loads(graph_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                graph_obj = loaded
+        except Exception:
+            graph_obj = {}
+
+    nodes = graph_obj.get("nodes") if isinstance(graph_obj.get("nodes"), dict) else {}
+    frontier_ids = graph_obj.get("pareto_frontier") if isinstance(graph_obj.get("pareto_frontier"), list) else []
+    pareto_frontier: list[dict[str, Any]] = []
+    for eid in frontier_ids:
+        node = nodes.get(eid) if isinstance(nodes, dict) else None
+        if isinstance(node, dict):
+            sz = node.get("model_size_mb")
+            cwer = node.get("composite_wer")
+            pareto_frontier.append({
+                "exp_id": str(node.get("exp_id", eid)),
+                "track": str(node.get("track", "")),
+                "status": str(node.get("status", "")),
+                "hf_repo": str(node.get("hf_repo", "")),
+                "model_size_mb": round(float(sz), 2) if isinstance(sz, (int, float)) and math.isfinite(float(sz)) else None,
+                "composite_wer": round(float(cwer), 4) if isinstance(cwer, (int, float)) and math.isfinite(float(cwer)) else None,
+                "split_wers": dict(node.get("split_wers") or {}) if isinstance(node.get("split_wers"), dict) else {},
+            })
+        else:
+            pareto_frontier.append({"exp_id": str(eid)})
+
+    sota_obj: dict[str, Any] = {}
+    if sota_path.is_file():
+        try:
+            loaded_sota = json.loads(sota_path.read_text(encoding="utf-8"))
+            if isinstance(loaded_sota, dict):
+                sota_obj = loaded_sota
+        except Exception:
+            sota_obj = {}
+
+    asr_map = sota_obj.get("asr") if isinstance(sota_obj.get("asr"), dict) else {}
+    sota_models: list[dict[str, Any]] = []
+    splits_seen: list[str] = []
+    for model_id, entry in asr_map.items():
+        if not isinstance(entry, dict):
+            continue
+        metrics_map = entry.get("metrics") if isinstance(entry.get("metrics"), dict) else {}
+        split_wers: dict[str, float] = {}
+        split_cers: dict[str, float] = {}
+        for sp_name, sp_vals in metrics_map.items():
+            if sp_name not in splits_seen:
+                splits_seen.append(str(sp_name))
+            if not isinstance(sp_vals, dict):
+                continue
+            w = sp_vals.get("wer_pct")
+            c = sp_vals.get("cer_pct")
+            if isinstance(w, (int, float)) and math.isfinite(float(w)):
+                split_wers[str(sp_name)] = round(float(w), 2)
+            if isinstance(c, (int, float)) and math.isfinite(float(c)):
+                split_cers[str(sp_name)] = round(float(c), 2)
+        comp = round(sum(split_wers.values()) / float(len(split_wers)), 2) if split_wers else None
+        sota_models.append({
+            "model_id": str(model_id),
+            "status": str(entry.get("status", "unknown")),
+            "composite_wer_pct": comp,
+            "split_wers": split_wers,
+            "split_cers": split_cers,
+        })
+    sota_models.sort(key=lambda it: (it["composite_wer_pct"] is None, it["composite_wer_pct"] if it["composite_wer_pct"] is not None else 0.0))
+
+    models_ok = sum(1 for m in sota_models if m["status"] == "ok")
+    env = sota_obj.get("environment") if isinstance(sota_obj.get("environment"), dict) else {}
+    cfg = sota_obj.get("config") if isinstance(sota_obj.get("config"), dict) else {}
+
+    return {
+        "status": "ok",
+        "sources": {
+            "results_tsv": tsv_path.is_file(),
+            "graph_json": graph_path.is_file(),
+            "sota_bench_json": sota_path.is_file(),
+        },
+        "total_experiments": len(tsv_rows),
+        "updated_at_utc": graph_obj.get("updated_at_utc"),
+        "track_bests": track_bests,
+        "pareto_frontier": pareto_frontier,
+        "sota_comparison": {
+            "models_ok": models_ok,
+            "total_models": len(sota_models),
+            "eval_n_asr": cfg.get("eval_n_asr"),
+            "gpu": env.get("gpu"),
+            "generated_at_utc": sota_obj.get("generated_at_utc"),
+            "splits": splits_seen,
+            "models": sota_models,
+        },
+    }
+
+
 def create_server(
     host: str = DEFAULT_HOST, port: int = DEFAULT_PORT, backend: ShobdoBackend | None = None, *,
     models_dir: Path | str | None = None, metrics: ServerMetrics | None = None, rate_limit_rps: float = 0.0,
@@ -1117,4 +1312,4 @@ def create_server(
     return srv
 
 
-__all__ = ["DEFAULT_HOST", "DEFAULT_METRICS_RING_SIZE", "DEFAULT_PORT", "MAX_REQUEST_BYTES", "MultipartPart", "ServerMetrics", "ShobdoBackend", "create_server", "parse_multipart_form_data"]
+__all__ = ["DEFAULT_HOST", "DEFAULT_METRICS_RING_SIZE", "DEFAULT_PORT", "MAX_REQUEST_BYTES", "MultipartPart", "ServerMetrics", "ShobdoBackend", "build_v3_leaderboard_payload", "create_server", "parse_multipart_form_data"]

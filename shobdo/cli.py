@@ -338,6 +338,10 @@ _V3_SUBCMDS: dict[str, tuple[str, tuple[tuple, ...]]] = {
     "dictate": ("Dictate Bangla speech via Shobdo v3 flagship or mobile ASR (faster-whisper or transformers)", (("audio", {"type": Path, "help": "Path to input audio file"}), ("--model", {"choices": ("flagship", "mobile"), "default": "flagship", "help": "ASR model tier"}), ("--backend", {"choices": ("auto", "faster-whisper", "transformers"), "default": "auto", "help": "Inference backend"}), ("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
     "listen": ("Run offline Shobdo v3 VAD dictation pipeline (GGUF whisper-cli or CT2 faster-whisper) with Bangla post-processing", (("audio", {"type": Path, "help": "Path to input WAV audio file"}), ("--tier", {"choices": ("mobile-q4_k", "mobile-q5_0", "flagship-q4_k", "flagship-q5_0", "ct2-int8"), "default": "mobile-q5_0", "help": "Offline dictation export tier"}), ("--backend", {"choices": ("auto", "whisper-cli", "faster-whisper"), "default": "auto", "help": "Offline backend engine"}), ("--model-path", {"type": Path, "default": None, "help": "Optional local GGML/GGUF file or CTranslate2 directory"}), ("--no-spoken-punctuation", {"action": "store_true", "help": "Disable spoken Bangla punctuation replacement"}), ("--no-dedup", {"action": "store_true", "help": "Disable repetition-loop collapsing"}), ("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
     "autoresearch-status": ("Inspect Karpathy-style Shobdo v3 autoresearch state and results TSV ledger", (("--tsv-path", {"type": Path, "default": None, "help": "Optional path to autoresearch/v3_results.tsv"}), ("--state-path", {"type": Path, "default": None, "help": "Optional path to autoresearch_v3_state.json"}), ("--limit", {"type": int, "default": 12, "help": "Maximum recent TSV rows to show"}), ("--json", {"action": "store_true"}))),
+    "leaderboard": ("Show verified Shobdo v3.5 track bests, Pareto frontier, and 6/6 SOTA comparison", (("--json", {"action": "store_true"}),)),
+    "error-anatomy": ("Analyze Bangla ASR WER/CER, Unicode noise delta, nukta/chandrabindu/juktakkhor errors, and Banglish F1", (("--ref", {"default": None, "help": "Single reference transcript"}), ("--hyp", {"default": None, "help": "Single hypothesis transcript"}), ("--file", {"type": Path, "default": None, "help": "JSONL file with {'ref', 'hyp'} records"}), ("--split-name", {"default": "custom", "help": "Eval split label"}), ("--json", {"action": "store_true"}))),
+    "cascade": ("Run confidence-gated mobile-to-flagship Bangla ASR cascade router", (("audio", {"nargs": "?", "type": Path, "default": None, "help": "Optional path to input WAV audio"}), ("--threshold", {"type": float, "default": 0.72, "help": "Escalation confidence threshold in [0, 1]"}), ("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
+    "stream-sim": ("Simulate streaming PCM16 dictation with LocalAgreement prefix stabilization and DGDA grounding", (("audio", {"nargs": "?", "type": Path, "default": None, "help": "Optional path to input PCM16 WAV audio"}), ("--chunk-ms", {"type": int, "default": 500, "help": "Chunk duration in milliseconds"}), ("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
 }
 
 def _run_v3_command(args: argparse.Namespace) -> None:
@@ -456,6 +460,156 @@ def _run_v3_command(args: argparse.Namespace) -> None:
                     f"  {r.get('exp_id')} [{r.get('status')}] {r.get('track')} "
                     f"{r.get('primary_metric')}={r.get('primary_val')} ({r.get('step_or_epoch')})"
                 )
+        return
+    if subcmd == "leaderboard":
+        from .server import build_v3_leaderboard_payload
+
+        payload = build_v3_leaderboard_payload()
+        if args.json:
+            print(_J(payload))
+        else:
+            sota = payload.get("sota_comparison", {})
+            print(
+                f"Shobdo v3.5 Leaderboard | experiments={payload['total_experiments']} | "
+                f"sota={sota.get('models_ok', 0)}/{sota.get('total_models', 0)}"
+            )
+            print("Track Bests:")
+            for trk in sorted(payload.get("track_bests", {})):
+                row = payload["track_bests"][trk]
+                print(
+                    f"  {trk:<16} {row['exp_id']:<24} {row['primary_metric']}={row['primary_val']} "
+                    f"[{row['status']}] ({row['step_or_epoch']})"
+                )
+            frontier = payload.get("pareto_frontier", [])
+            if frontier:
+                f_str = ", ".join(
+                    f"{n.get('exp_id')}({n.get('model_size_mb')}MB,WER={n.get('composite_wer')})"
+                    for n in frontier
+                )
+                print(f"Pareto Frontier: {f_str}")
+            models = sota.get("models", [])
+            if models:
+                print("SOTA Benchmark (mean across reported splits):")
+                for m in models:
+                    print(f"  {m['model_id']:<52} status={m['status']:<6} mean_wer={m['composite_wer_pct']}")
+        return
+    if subcmd == "error-anatomy":
+        from shobdo_v3.error_anatomy import analyze_asr_errors
+
+        pairs: list[tuple[str, str]] = []
+        if args.file is not None:
+            if not args.file.is_file():
+                raise SystemExit(f"error: file not found: {args.file}")
+            for line_no, line in enumerate(args.file.read_text(encoding="utf-8").splitlines(), 1):
+                if not line.strip():
+                    continue
+                try:
+                    rec = json.loads(line)
+                except json.JSONDecodeError as exc:
+                    raise SystemExit(f"error: invalid JSONL on line {line_no} of {args.file}: {exc}") from exc
+                if not isinstance(rec, dict) or not isinstance(rec.get("ref"), str) or not isinstance(rec.get("hyp"), str):
+                    raise SystemExit(f"error: line {line_no} must be a JSON object with string 'ref' and 'hyp'")
+                pairs.append((rec["ref"], rec["hyp"]))
+        elif args.ref is not None and args.hyp is not None:
+            pairs.append((str(args.ref), str(args.hyp)))
+        else:
+            raise SystemExit("error: provide --file JSONL or both --ref and --hyp")
+        rep = analyze_asr_errors(pairs, split_name=str(args.split_name))
+        if args.json:
+            print(_J(rep))
+        else:
+            juk = f"{rep['juktakkhor_accuracy_pct']}%" if rep["juktakkhor_accuracy_pct"] is not None else "n/a"
+            bf1 = f"{rep['banglish_token_f1']:.4f}" if rep["banglish_token_f1"] is not None else "n/a"
+            print(
+                f"Error Anatomy [{rep['split_name']}] n={rep['n_clips']} | "
+                f"raw_wer={rep['raw_wer_pct']}% canon_wer={rep['canonical_wer_pct']}% "
+                f"unicode_delta={rep['unicode_noise_delta_pp']}pp cer={rep['cer_pct']}%"
+            )
+            print(
+                f"  S/D/I={rep['sub_rate_pct']}/{rep['del_rate_pct']}/{rep['ins_rate_pct']}% | "
+                f"nukta={rep['nukta_confusion_count']} chandrabindu={rep['chandrabindu_drop_count']} "
+                f"juktakkhor_acc={juk} banglish_f1={bf1} rep_clips={rep['repetition_burst_clips']} empty={rep['empty_hyp_clips']}"
+            )
+        return
+    if subcmd == "cascade":
+        from shobdo_v3.cascade import CascadeRouter
+
+        if args.audio is None and not args.dry_run:
+            raise SystemExit("error: provide an audio path or pass --dry-run")
+        audio_target = args.audio if args.audio is not None else Path("dry_run.wav")
+        router = CascadeRouter(threshold=float(args.threshold))
+        res = router.transcribe(audio_target, dry_run=bool(args.dry_run))
+        if args.json:
+            print(_J(res))
+        else:
+            print(
+                f"Cascade [{res['tier_used']}] escalated={res['escalated']} "
+                f"conf={res['confidence']} thr={res['threshold']} speedup_est={res['estimated_speedup_x']}x"
+            )
+            print(f"  {res['final_text']}")
+        return
+    if subcmd == "stream-sim":
+        import math as _math
+        import struct as _struct
+        import wave as _wave
+        from shobdo_v3.dictation import _downmix_pcm16_to_mono
+        from shobdo_v3.streaming import StreamingBanglaDictator
+
+        chunk_ms = max(20, int(args.chunk_ms))
+        if args.audio is None and not args.dry_run:
+            raise SystemExit("error: provide an audio WAV path or pass --dry-run")
+        sr = 16000
+        chunks: list[bytes] = []
+        if args.audio is not None and args.audio.is_file():
+            with _wave.open(str(args.audio), "rb") as wf:
+                sr = wf.getframerate()
+                ch = wf.getnchannels()
+                sw = wf.getsampwidth()
+                if sw != 2:
+                    raise SystemExit(f"error: expected 16-bit PCM WAV (sampwidth=2), got {sw}")
+                raw_pcm = wf.readframes(wf.getnframes())
+            mono_pcm = _downmix_pcm16_to_mono(raw_pcm, ch)
+            step_bytes = max(2, int(sr * (chunk_ms / 1000.0)) * 2)
+            step_bytes -= step_bytes % 2
+            chunks = [mono_pcm[i : i + step_bytes] for i in range(0, len(mono_pcm), step_bytes) if mono_pcm[i : i + step_bytes]]
+        elif args.dry_run:
+            n_chunks = max(6, int(round(4000.0 / float(chunk_ms))))
+            n_samples = max(1, int(sr * (chunk_ms / 1000.0)))
+            for ci in range(n_chunks):
+                if ci == 0:
+                    chunks.append(b"\x00\x00" * n_samples)
+                else:
+                    vals = [int(0.20 * 32767.0 * _math.sin(2.0 * _math.pi * 220.0 * i / float(sr))) for i in range(n_samples)]
+                    chunks.append(_struct.pack(f"<{n_samples}h", *vals))
+        else:
+            raise SystemExit(f"error: audio file not found: {args.audio}")
+
+        dictator = StreamingBanglaDictator(dry_run=bool(args.dry_run))
+        events: list[dict[str, Any]] = []
+        for idx, chunk in enumerate(chunks):
+            ev = dictator.feed_pcm16(chunk, sr=sr)
+            events.append({"chunk_index": idx, **ev})
+        final_ev = dictator.flush()
+        payload = {
+            "status": "ok",
+            "sample_rate": sr,
+            "chunk_ms": chunk_ms,
+            "num_chunks": len(chunks),
+            "dry_run": bool(args.dry_run),
+            "events": events,
+            "final": final_ev,
+        }
+        if args.json:
+            print(_J(payload))
+        else:
+            for ev in events:
+                tag = "SPEECH" if ev["speech_active"] else "SILENCE"
+                brands = ",".join(b["brand"] for b in ev["matched_brands"]) or "-"
+                print(
+                    f"  chunk {ev['chunk_index']:>2} [{tag:<7}] rms={ev['rms']:.4f} "
+                    f"committed={ev['committed_text']!r} tentative={ev['tentative_text']!r} brands={brands}"
+                )
+            print(f"Final: {final_ev['display_text']}")
         return
     raise SystemExit(f"error: unknown v3 subcommand {subcmd!r}")
 

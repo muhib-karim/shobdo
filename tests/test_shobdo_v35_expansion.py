@@ -1,0 +1,407 @@
+"""Pure-Python contract and QA tests for Shobdo v3.5 expansion modules, scripts, paper tables, CLI, and server."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from tests._helpers import (
+    EM_DASH,
+    REPO_ROOT,
+    assert_all_numbers_finite,
+    http_request,
+    load_script_module,
+    server_ctx,
+    strict_json_loads,
+    write_wav,
+)
+
+
+def _run_cli(*cli_args: str) -> str:
+    from shobdo.cli import main
+
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        main(list(cli_args))
+    return buf.getvalue()
+
+
+class TestErrorAnatomyV35(unittest.TestCase):
+    def test_align_words_counts_exact_edits(self) -> None:
+        from shobdo_v3.error_anatomy import align_words
+
+        ref = ["আমি", "বাংলা", "বলি"]
+        hyp = ["আমি", "বাঙলা", "বলি", "আজ"]
+        subs, dels, inss, hits, ops = align_words(ref, hyp)
+        self.assertEqual((subs, dels, inss, hits), (1, 0, 1, 2))
+        self.assertEqual(len(ops), 4)
+
+        subs_e, dels_e, inss_e, hits_e, ops_e = align_words([], [])
+        self.assertEqual((subs_e, dels_e, inss_e, hits_e, ops_e), (0, 0, 0, 0, []))
+
+    def test_analyze_asr_errors_linguistic_phenomena(self) -> None:
+        from shobdo_v3.error_anatomy import analyze_asr_errors
+
+        # Decomposed nukta (U+09A1 + U+09BC) vs precomposed U+09DC yields canonical WER delta > 0.
+        # Nukta confusion tests precomposed U+09DC vs base U+09A1 (folded by _NUKTA_FOLD_MAP).
+        # Also test chandrabindu drop, conjunct accuracy, Banglish Latin token F1, and repetition burst.
+        decomposed_boro = "\u09ac\u09a1\u09bc"
+        precomposed_boro = "\u09ac\u09dc"
+        pairs = [
+            (f"আমি {decomposed_boro} চাঁদ বিজ্ঞান দেখি", f"আমি {precomposed_boro} চাদ বিজ্ঞান দেখি"),
+            ("আজ আমার phone নম্বর ঠিক আছে", "আজ আমার phone নম্বর ঠিক আছে"),
+            ("ভালো ভালো ভালো ভালো কাজ", "ভালো ভালো ভালো ভালো কাজ"),
+            ("প\u09dcা লেখা দরকার", "প\u09a1া লেখা দরকার"),
+            ("আজকের বিজ্ঞান পরীক্ষা", "আজকের বিগান পরীক্ষা"),
+            ("খালি বাক্য", ""),
+        ]
+        rep = analyze_asr_errors(pairs, split_name="unit_bn")
+        assert_all_numbers_finite(rep)
+        self.assertEqual(rep["split_name"], "unit_bn")
+        self.assertEqual(rep["n_clips"], len(pairs))
+        self.assertGreaterEqual(rep["nukta_confusion_count"], 1)
+        self.assertGreaterEqual(rep["chandrabindu_drop_count"], 1)
+        self.assertIsNotNone(rep["juktakkhor_accuracy_pct"])
+        self.assertGreater(rep["juktakkhor_accuracy_pct"], 0.0)
+        self.assertLess(rep["juktakkhor_accuracy_pct"], 100.0)
+        self.assertAlmostEqual(rep["banglish_token_f1"], 1.0, places=4)
+        self.assertGreaterEqual(rep["repetition_burst_clips"], 1)
+        self.assertEqual(rep["empty_hyp_clips"], 1)
+        self.assertGreater(rep["unicode_noise_delta_pp"], 0.0)
+        self.assertGreater(rep["raw_wer_pct"], rep["canonical_wer_pct"])
+
+    def test_recommend_source_weights_positive_and_normalized(self) -> None:
+        from shobdo_v3.error_anatomy import recommend_source_weights
+
+        weights = recommend_source_weights({
+            "ben10_dialect_test": {"canonical_wer_pct": 73.3, "nukta_confusion_count": 12},
+            "subakko_bd_test": {"canonical_wer_pct": 21.8, "nukta_confusion_count": 3},
+            "subakko_noisy_5db": {"canonical_wer_pct": 37.2, "nukta_confusion_count": 5},
+            "commonvoice_bn_test": {"canonical_wer_pct": 31.8, "nukta_confusion_count": 4},
+        })
+        self.assertTrue(len(weights) >= 2)
+        for src, w in weights.items():
+            self.assertGreater(w, 0.0, f"Weight for {src} must be positive")
+        self.assertAlmostEqual(sum(weights.values()), 1.0, places=2)
+
+
+class TestCascadeRouterV35(unittest.TestCase):
+    def test_score_hypothesis_confidence_bounds_and_penalties(self) -> None:
+        from shobdo_v3.cascade import score_hypothesis_confidence
+
+        clean = score_hypothesis_confidence("ঢাকার আকাশে আজ সুন্দর সাদা মেঘ জমেছে।", duration_s=3.0)
+        empty = score_hypothesis_confidence("", duration_s=2.0)
+        burst = score_hypothesis_confidence("আমি আমি আমি আমি আমি আমি", duration_s=2.0)
+
+        for res in (clean, empty, burst):
+            assert_all_numbers_finite(res)
+            self.assertGreaterEqual(res["confidence"], 0.0)
+            self.assertLessEqual(res["confidence"], 1.0)
+
+        self.assertGreater(clean["confidence"], empty["confidence"])
+        self.assertGreater(clean["confidence"], burst["confidence"])
+        self.assertGreater(empty["empty_penalty"], 0.0)
+        self.assertGreater(burst["repetition_penalty"], 0.0)
+
+    def test_cascade_router_mobile_only_and_escalation(self) -> None:
+        from shobdo_v3.cascade import CascadeRouter
+
+        with tempfile.TemporaryDirectory() as tmp:
+            wav_path = write_wav(Path(tmp) / "utt.wav", sample_rate=16000, n_frames=32000, amplitude=800)
+            router = CascadeRouter(threshold=0.72)
+
+            fast = router.transcribe(
+                wav_path,
+                dry_run=True,
+                draft_override="ঢাকার আকাশে আজ সুন্দর সাদা মেঘ জমেছে।",
+                flagship_override="কখনোই ব্যবহার হওয়া উচিত নয়",
+            )
+            assert_all_numbers_finite(fast)
+            self.assertFalse(fast["escalated"])
+            self.assertEqual(fast["tier_used"], "mobile")
+            self.assertIn("ঢাকার আকাশে", fast["final_text"])
+
+            esc = router.transcribe(
+                wav_path,
+                dry_run=True,
+                draft_override="আমি আমি আমি আমি আমি",
+                flagship_override="আজকের আবহাওয়া অনেক সুন্দর এবং পরিষ্কার।",
+            )
+            assert_all_numbers_finite(esc)
+            self.assertTrue(esc["escalated"])
+            self.assertEqual(esc["tier_used"], "flagship")
+            self.assertTrue(len(esc["final_text"]) > 0)
+
+            esc_empty = router.transcribe(
+                wav_path,
+                dry_run=True,
+                draft_override="",
+                flagship_override="নমস্কার বাংলাদেশ।",
+            )
+            self.assertTrue(esc_empty["escalated"])
+            self.assertEqual(esc_empty["tier_used"], "flagship")
+            self.assertIn("নমস্কার", esc_empty["final_text"])
+
+
+class TestStreamingDictationV35(unittest.TestCase):
+    def test_local_agreement_stabilizer_confirm_window_and_flush(self) -> None:
+        from shobdo_v3.streaming import LocalAgreementStabilizer
+
+        stab = LocalAgreementStabilizer(confirm_window=2)
+        u1 = stab.update("আমি বাংলা কথা")
+        self.assertEqual(u1["committed_text"], "")
+        self.assertEqual(u1["tentative_text"], "আমি বাংলা কথা")
+
+        u2 = stab.update("আমি বাংলা লিখছি")
+        self.assertEqual(u2["committed_text"], "আমি বাংলা")
+        self.assertEqual(u2["newly_committed"], "আমি বাংলা")
+        self.assertEqual(u2["tentative_text"], "লিখছি")
+
+        u3 = stab.update("আমি বাংলা লিখছি এখন")
+        self.assertEqual(u3["committed_text"], "আমি বাংলা লিখছি")
+        self.assertEqual(u3["tentative_text"], "এখন")
+
+        fl = stab.flush()
+        self.assertEqual(fl["committed_text"], "আমি বাংলা লিখছি এখন")
+        self.assertEqual(fl["tentative_text"], "")
+
+    def test_streaming_bangla_dictator_silence_vs_speech_and_flush(self) -> None:
+        import math
+        import struct
+        from shobdo_v3.streaming import StreamingBanglaDictator
+
+        n_samples = 1600
+        silence = b"\x00\x00" * n_samples
+        speech = struct.pack(
+            f"<{n_samples}h",
+            *[int(0.25 * 32767.0 * math.sin(2.0 * math.pi * 220.0 * i / 16000.0)) for i in range(n_samples)],
+        )
+
+        dictator = StreamingBanglaDictator(confirm_window=2, dry_run=True)
+        ev_sil = dictator.feed_pcm16(silence, sr=16000)
+        assert_all_numbers_finite(ev_sil)
+        self.assertFalse(ev_sil["speech_active"])
+        self.assertEqual(ev_sil["rms"], 0.0)
+
+        ev1 = dictator.feed_pcm16(speech, sr=16000)
+        ev2 = dictator.feed_pcm16(speech, sr=16000)
+        assert_all_numbers_finite(ev1)
+        assert_all_numbers_finite(ev2)
+        self.assertTrue(ev1["speech_active"] and ev2["speech_active"])
+        self.assertGreater(ev1["rms"], 0.05)
+
+        final = dictator.flush()
+        assert_all_numbers_finite(final)
+        self.assertFalse(final["speech_active"])
+        self.assertEqual(final["tentative_text"], "")
+        self.assertTrue(len(final["display_text"]) > 0)
+
+
+class TestRescoreNbestV35(unittest.TestCase):
+    def test_rescore_nbest_dry_run_outputs_strict_finite_json(self) -> None:
+        script = REPO_ROOT / "scripts" / "v3" / "rescore_nbest_v3.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "rescore_out"
+            proc = subprocess.run(
+                [sys.executable, str(script), "--dry-run", "--out-dir", str(out_dir)],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
+            for fname in ("nbest_rescore_metrics.json", "eval_metrics.json"):
+                fp = out_dir / fname
+                self.assertTrue(fp.is_file(), f"Missing {fp}")
+                data = strict_json_loads(fp.read_text(encoding="utf-8"))
+                assert_all_numbers_finite(data)
+                json.dumps(data, allow_nan=False)
+                self.assertTrue(data["dry_run"])
+                self.assertIn("splits", data)
+                self.assertIn("composite_wer_pct", data)
+
+
+class TestResearchGraphWave3Proposals(unittest.TestCase):
+    def test_wave3_proposals_present_and_cpu_rescore_constraints(self) -> None:
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_v35")
+        catalog = {item["exp_id"]: item for item in mod._seed_v6_catalog()}
+        for req_id in ("V3-ASR-TURBO-R128-EMB", "V3-NBEST-KENLM-ROVER-01", "V3-ASR-DIALECT-CURRICULUM-01"):
+            self.assertIn(req_id, catalog, f"Missing Wave-3 proposal {req_id}")
+
+        rescore_spec = catalog["V3-NBEST-KENLM-ROVER-01"]
+        self.assertEqual(rescore_spec["tiers"], "CPU-HM,CPU")
+        self.assertIs(rescore_spec["keep_warm"], False)
+
+        # Also ensure propose_next_experiments surfaces V3-NBEST-KENLM-ROVER-01 once corpus + kenlm are ready
+        graph = {"schema_version": 1, "nodes": {}, "edges": [], "pareto_frontier": [], "families": {}}
+        props = {
+            p["exp_id"]: p
+            for p in mod.propose_next_experiments(
+                graph,
+                active_ids=set(),
+                pending_ids=set(),
+                corpus_ready=True,
+                kenlm_ready=True,
+            )
+        }
+        self.assertIn("V3-NBEST-KENLM-ROVER-01", props)
+        self.assertEqual(props["V3-NBEST-KENLM-ROVER-01"]["tiers"], "CPU-HM,CPU")
+        self.assertIs(props["V3-NBEST-KENLM-ROVER-01"]["keep_warm"], False)
+
+
+class TestCommandCenterAndPaperTablesV35(unittest.TestCase):
+    def test_build_command_center_html_has_four_svgs_and_no_em_dash(self) -> None:
+        script = REPO_ROOT / "scripts" / "v3" / "build_command_center.py"
+        mod = load_script_module(script, "shobdo_test_cmd_center_v35")
+        html = mod.build_command_center_html()
+        self.assertNotIn(EM_DASH, html)
+        svg_count = len(re.findall(r"<svg\b", html, flags=re.IGNORECASE))
+        self.assertGreaterEqual(svg_count, 4, f"Expected >= 4 inline SVGs, got {svg_count}")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_html = Path(tmp) / "command_center.html"
+            proc = subprocess.run(
+                [sys.executable, str(script), "--out", str(out_html)],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
+            self.assertTrue(out_html.is_file())
+            written = out_html.read_text(encoding="utf-8")
+            self.assertNotIn(EM_DASH, written)
+            self.assertGreaterEqual(len(re.findall(r"<svg\b", written, flags=re.IGNORECASE)), 4)
+
+    def test_build_paper_v35_tables_check_and_missing_json_fallback(self) -> None:
+        script = REPO_ROOT / "scripts" / "v3" / "build_paper_v35_tables.py"
+        proc = subprocess.run(
+            [sys.executable, str(script), "--check"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
+
+        for rel in (
+            "paper/generated/tables/tab_v35_sota.tex",
+            "paper/generated/tables/tab_v35_tracks.tex",
+            "paper/sections/08_shobdo_v35_flagship.tex",
+            "scripts/v3/build_paper_v35_tables.py",
+        ):
+            txt = (REPO_ROOT / rel).read_text(encoding="utf-8")
+            self.assertNotIn(EM_DASH, txt, f"Em-dash found in {rel}")
+            if rel.endswith(".tex"):
+                txt.encode("ascii")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            empty_res = Path(tmp) / "empty_results"
+            empty_out = Path(tmp) / "empty_tables"
+            empty_res.mkdir()
+            proc_empty = subprocess.run(
+                [
+                    sys.executable,
+                    str(script),
+                    "--results-dir", str(empty_res),
+                    "--out-dir", str(empty_out),
+                    "--tsv-path", str(Path(tmp) / "missing.tsv"),
+                    "--graph-path", str(Path(tmp) / "missing.json"),
+                ],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(proc_empty.returncode, 0, proc_empty.stderr)
+            self.assertTrue((empty_out / "tab_v35_sota.tex").is_file())
+            self.assertTrue((empty_out / "tab_v35_tracks.tex").is_file())
+
+
+class TestStaticSpaceBundleV35(unittest.TestCase):
+    def test_validate_static_bundle_passes_strict_csp_dom(self) -> None:
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "deploy_static_space.py", "shobdo_test_deploy_space_v35")
+        bundle = mod.validate_static_bundle(REPO_ROOT / "hf_space_static")
+        self.assertEqual(bundle["frontmatter"]["sdk"], "static")
+        self.assertEqual(bundle["frontmatter"]["license"], "apache-2.0")
+        self.assertGreater(bundle["total_bytes"], 0)
+
+
+class TestShobdoV35CliAndServer(unittest.TestCase):
+    def test_v35_cli_subcommands(self) -> None:
+        lb = strict_json_loads(_run_cli("v3", "leaderboard", "--json"))
+        assert_all_numbers_finite(lb)
+        self.assertEqual(lb["status"], "ok")
+        self.assertIn("track_bests", lb)
+        self.assertIn("sota_comparison", lb)
+
+        ea = strict_json_loads(_run_cli("v3", "error-anatomy", "--ref", "আমি বড় চাঁদ দেখি", "--hyp", "আমি বড় চাদ দেখি", "--json"))
+        assert_all_numbers_finite(ea)
+        self.assertEqual(ea["n_clips"], 1)
+        self.assertGreaterEqual(ea["chandrabindu_drop_count"], 1)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            wav_path = write_wav(Path(tmp) / "tiny.wav", sample_rate=16000, n_frames=3200, amplitude=900)
+            casc = strict_json_loads(_run_cli("v3", "cascade", str(wav_path), "--dry-run", "--json"))
+            assert_all_numbers_finite(casc)
+            self.assertIn("tier_used", casc)
+            self.assertIn("final_text", casc)
+
+            stream = strict_json_loads(_run_cli("v3", "stream-sim", str(wav_path), "--dry-run", "--json"))
+            assert_all_numbers_finite(stream)
+            self.assertIsInstance(stream, dict)
+
+    def test_v35_server_leaderboard_and_error_anatomy_routes(self) -> None:
+        from shobdo.server import ShobdoBackend
+
+        with server_ctx(ShobdoBackend()) as (_srv, base):
+            lb_code, _, lb_raw = http_request(f"{base}/v3/leaderboard")
+            lb_obj = strict_json_loads(lb_raw.decode("utf-8"))
+            assert_all_numbers_finite(lb_obj)
+            self.assertEqual(lb_code, 200)
+            self.assertEqual(lb_obj["status"], "ok")
+            self.assertIn("track_bests", lb_obj)
+
+            ea_code, _, ea_raw = http_request(
+                f"{base}/v3/asr/error-anatomy",
+                method="POST",
+                data=json.dumps({
+                    "split_name": "smoke",
+                    "pairs": [{"ref": "আমি বাংলা বলি", "hyp": "আমি বাংলা বলি"}],
+                }).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            )
+            ea_obj = strict_json_loads(ea_raw.decode("utf-8"))
+            assert_all_numbers_finite(ea_obj)
+            self.assertEqual((ea_code, ea_obj["split_name"], ea_obj["n_clips"], ea_obj["canonical_wer_pct"]), (200, "smoke", 1, 0.0))
+
+            for bad_body in (
+                b"{}",
+                b'{"pairs": []}',
+                b'{"pairs": [{"ref": 123, "hyp": "x"}]}',
+                b'{"ref": "only_ref"}',
+                b'{"split_name": "   ", "ref": "a", "hyp": "b"}',
+            ):
+                b_code, _, b_raw = http_request(
+                    f"{base}/v3/asr/error-anatomy",
+                    method="POST",
+                    data=bad_body,
+                    headers={"Content-Type": "application/json"},
+                )
+                self.assertEqual(b_code, 400, f"Expected 400 for {bad_body!r}, got {b_code}")
+                self.assertIn("error", strict_json_loads(b_raw.decode("utf-8")))
+
+
+if __name__ == "__main__":
+    unittest.main()

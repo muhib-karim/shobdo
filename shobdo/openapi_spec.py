@@ -89,6 +89,9 @@ def _build_paths() -> dict[str, Any]:
         ("/v3/status", "getV3Status", "Inspect Shobdo v3 runtime version, HF repos, backends, and DGDA catalog",
          "Pure-Python status probe reporting V3_VERSION, Hugging Face model repos, installed optional GPU/VLM/TTS backends, and DGDA medicine catalog count.",
          "V3", "Shobdo v3 runtime status.", _JC("V3StatusResponse"), None, False),
+        ("/v3/leaderboard", "getV3Leaderboard", "Fetch verified Shobdo v3.5 track bests, Pareto frontier, and 6/6 SOTA benchmark",
+         "Reads autoresearch/v3_results.tsv, autoresearch/v3_graph.json, and results/v3/v3-sota-bench-02/eval_metrics.json with graceful fallback if any file is absent.",
+         "V3", "Verified Shobdo v3.5 leaderboard and SOTA comparison JSON.", _JC("V3LeaderboardResponse"), None, False),
     )
 
     post_specs: tuple[tuple[str, str, str, str, str, dict[str, Any], str, dict[str, Any]], ...] = (
@@ -177,6 +180,10 @@ def _build_paths() -> dict[str, Any]:
          "Grounds every medicine entry in a structured prescription payload against the DGDA catalog and generates patient-friendly spoken Bangla schedule text.",
          "V3", _JC("V3PrescriptionExplainRequest"),
          "Grounded medicine items and spoken Bangla explanation.", _JC("V3PrescriptionExplainResponse")),
+        ("/v3/asr/error-anatomy", "analyzeV3AsrErrorAnatomy", "Analyze Bangla ASR WER/CER, Unicode noise delta, and linguistic diagnostics",
+         "Accepts either a non-empty 'pairs' array of {'ref', 'hyp'} objects or single 'ref'/'hyp' strings and returns raw vs canonical WER, CER, S/D/I rates, nukta/chandrabindu/juktakkhor diagnostics, Banglish token F1, repetition bursts, and empty-hypothesis counts.",
+         "V3", _JC("V3ErrorAnatomyRequest"),
+         "Structured Bengali ASR error anatomy report.", _JC("V3ErrorAnatomyResponse")),
     )
 
     path_order = (
@@ -188,7 +195,7 @@ def _build_paths() -> dict[str, Any]:
         "/v1/guard/scan", "/v1/guard/redact", "/v1/vibe/analyze", "/v1/ocr/extract-document",
         "/v1/audio/enhance", "/v1/audio/diarize", "/v1/audio/verify",
         "/v1/bridge/embed", "/v1/bridge/search", "/v1/billing/pricing", "/v1/billing/usage",
-        "/v3/status", "/v3/pharma/ground", "/v3/prescription/explain",
+        "/v3/status", "/v3/leaderboard", "/v3/pharma/ground", "/v3/prescription/explain", "/v3/asr/error-anatomy",
     )
     paths_map: dict[str, dict[str, Any]] = {}
     for p, op_id, summary, desc, tag, ok_desc, ok_content, params, err400 in get_specs:
@@ -454,6 +461,50 @@ def _build_schemas() -> dict[str, Any]:
             "medicines": _A({"type": "object", "additionalProperties": True}),
             "spoken_bangla": _S(),
         }, ["status", "doc_type", "medicine_count", "matched_count", "medicines", "spoken_bangla"]),
+        "V3LeaderboardResponse": _OBJ({
+            "status": _S(const="ok"),
+            "sources": {"type": "object", "additionalProperties": _B()},
+            "total_experiments": _I(minimum=0),
+            "updated_at_utc": {"type": ["string", "null"]},
+            "track_bests": {"type": "object", "additionalProperties": {"type": "object", "additionalProperties": True}},
+            "pareto_frontier": _A({"type": "object", "additionalProperties": True}),
+            "sota_comparison": {"type": "object", "additionalProperties": True},
+        }, ["status", "sources", "total_experiments", "track_bests", "pareto_frontier", "sota_comparison"]),
+        "V3ErrorAnatomyPair": _OBJ({
+            "ref": _S(), "hyp": _S(),
+        }, ["ref", "hyp"]),
+        "V3ErrorAnatomyRequest": _OBJ({
+            "pairs": _A(_REF("V3ErrorAnatomyPair")),
+            "ref": _S(),
+            "hyp": _S(),
+            "split_name": _S(default="custom"),
+        }),
+        "V3ErrorAnatomyResponse": _OBJ({
+            "split_name": _S(),
+            "n_clips": _I(minimum=0),
+            "raw_wer_pct": _N(),
+            "canonical_wer_pct": _N(),
+            "unicode_noise_delta_pp": _N(),
+            "cer_pct": _N(),
+            "sub_rate_pct": _N(),
+            "del_rate_pct": _N(),
+            "ins_rate_pct": _N(),
+            "nukta_confusion_count": _I(minimum=0),
+            "chandrabindu_drop_count": _I(minimum=0),
+            "juktakkhor_accuracy_pct": {"type": ["number", "null"]},
+            "juktakkhor_total": _I(minimum=0),
+            "banglish_token_f1": {"type": ["number", "null"]},
+            "banglish_ref_tokens": _I(minimum=0),
+            "banglish_hyp_tokens": _I(minimum=0),
+            "repetition_burst_clips": _I(minimum=0),
+            "empty_hyp_clips": _I(minimum=0),
+        }, [
+            "split_name", "n_clips", "raw_wer_pct", "canonical_wer_pct",
+            "unicode_noise_delta_pp", "cer_pct", "sub_rate_pct", "del_rate_pct",
+            "ins_rate_pct", "nukta_confusion_count", "chandrabindu_drop_count",
+            "juktakkhor_accuracy_pct", "banglish_token_f1", "repetition_burst_clips",
+            "empty_hyp_clips",
+        ]),
     }
 
 

@@ -34,6 +34,13 @@ except Exception:
     }
     V3_VERSION = "3.0.0-alpha.1"
 
+_V35_EXTRA_REPOS: dict[str, str] = {
+    "asr_ctc": "muhib-karim/shobdo-v3-asr-ctc",
+    "asr_qwen": "muhib-karim/shobdo-v3-asr-qwen",
+    "rescorer": "muhib-karim/shobdo-v3-rescorer",
+}
+_ALL_REPOS: dict[str, str] = {**HF_REPOS, **_V35_EXTRA_REPOS}
+
 HF_SPACE_URL = "https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio"
 OFFLINE_DICTATION_DOC_URL = "https://github.com/muhib-karim/shobdo/blob/main/docs/OFFLINE_MOBILE_DICTATION.md"
 
@@ -189,6 +196,12 @@ def _fetch_from_hf(results_dir: Path, *, refresh: bool = False) -> None:
         (HF_REPOS["tts"], "challengers/tts_6k/eval_metrics.json", results_dir / "tts_6k" / "eval_metrics.json"),
         (HF_REPOS["tts"], "challengers/tts_v4_polish/eval_metrics.json", results_dir / "tts_v4_polish" / "eval_metrics.json"),
         (HF_REPOS["tts"], "challengers/tts_v4_scale/eval_metrics.json", results_dir / "tts_v4_scale" / "eval_metrics.json"),
+        (_V35_EXTRA_REPOS["asr_ctc"], "eval_metrics.json", results_dir / "asr_w2vbert" / "eval_metrics.json"),
+        (_V35_EXTRA_REPOS["asr_qwen"], "eval_metrics.json", results_dir / "asr_qwen17b" / "eval_metrics.json"),
+        (_V35_EXTRA_REPOS["rescorer"], "eval_metrics.json", results_dir / "asr_kenlm" / "eval_metrics.json"),
+        (HF_REPOS["asr"], "baselines_v3.json", results_dir / "sota_baselines" / "baselines_v3.json"),
+        (HF_REPOS["asr"], "nbest_rescore_metrics.json", results_dir / "asr_rescore" / "nbest_rescore_metrics.json"),
+        (HF_REPOS["asr"], "ensemble_eval_metrics.json", results_dir / "asr_ensemble" / "eval_metrics.json"),
     ]
     for repo_id, remote_name, local_path in targets:
         if local_path.is_file() and not refresh:
@@ -687,12 +700,240 @@ def _build_asr_benchmark_rows(asr: dict[str, Any], *, include_n: bool) -> list[s
     return rows
 
 
+def _weighted_4split_wer(metrics: dict[str, Any] | None) -> float | None:
+    if not isinstance(metrics, dict):
+        return None
+    weights = (
+        ("fleurs_bn_test", 0.35),
+        ("subakko_bd_test", 0.35),
+        ("subakko_noisy_5db", 0.15),
+        ("ben10_dialect_test", 0.15),
+    )
+    total_w = 0.0
+    weighted_sum = 0.0
+    for sp, w in weights:
+        ent = metrics.get(sp)
+        if not isinstance(ent, dict):
+            continue
+        wer = _finite_float(ent.get("wer_pct"))
+        if wer is not None:
+            weighted_sum += w * wer
+            total_w += w
+    if total_w <= 0.0:
+        return None
+    return round(weighted_sum / total_w, 2)
+
+
+def _best_step_by_composite(data: dict[str, Any] | None) -> tuple[Any, dict[str, Any], float | None]:
+    if not isinstance(data, dict):
+        return "pending", {}, None
+    if isinstance(data.get("splits"), dict) and not data.get("history"):
+        splits = data["splits"]
+        comp = _finite_float(data.get("composite_wer_pct")) or _weighted_4split_wer(splits)
+        return data.get("step", "rescore"), splits, round(comp, 2) if comp is not None else None
+    hist = [h for h in (data.get("history") or []) if isinstance(h, dict)]
+    trained = [h for h in hist if _parse_int(h.get("step"), 0) > 0]
+    cands = trained
+    if not cands and isinstance(data.get("latest"), dict):
+        cands = [data["latest"]]
+    if not cands and hist:
+        cands = hist
+    best_ent: dict[str, Any] | None = None
+    best_comp: float | None = None
+    best_key: tuple[float, float, int] | None = None
+    for ent in cands:
+        m = ent.get("metrics") or {}
+        comp = _weighted_4split_wer(m)
+        if comp is None:
+            continue
+        fl = _finite_float((m.get("fleurs_bn_test") or {}).get("wer_pct"))
+        key = (comp, fl if fl is not None else float("inf"), -_parse_int(ent.get("step"), 0))
+        if best_key is None or key < best_key:
+            best_key = key
+            best_ent = ent
+            best_comp = comp
+    if best_ent is None:
+        return "pending", {}, None
+    return best_ent.get("step", "pending"), (best_ent.get("metrics") or {}), best_comp
+
+
+def _pick_best_candidate(paths: list[Path]) -> dict[str, Any] | None:
+    best_info: dict[str, Any] | None = None
+    for p in paths:
+        data = _read_json_safe(p)
+        if not data:
+            continue
+        step, metrics, comp = _best_step_by_composite(data)
+        if not metrics:
+            continue
+        info = {
+            "path": p,
+            "data": data,
+            "step": step,
+            "metrics": metrics,
+            "composite_wer": comp,
+            "base_model": str(data.get("base_model") or ""),
+        }
+        if best_info is None:
+            best_info = info
+        elif comp is not None and (best_info["composite_wer"] is None or comp < best_info["composite_wer"]):
+            best_info = info
+    return best_info
+
+
+def _load_ecosystem_metrics(results_dir: Path) -> dict[str, Any]:
+    sota_candidates = [
+        results_dir / "v3-sota-bench-02" / "eval_metrics.json",
+        results_dir / "sota_baselines" / "eval_metrics.json",
+        results_dir / "sota_baselines" / "baselines_v3.json",
+        results_dir / "baselines" / "eval_metrics.json",
+    ]
+    sota_data: dict[str, Any] | None = None
+    sota_source = ""
+    sota_ok_n = -1
+    for sp in sota_candidates:
+        d = _read_json_safe(sp)
+        if not d:
+            continue
+        asr_map = d.get("asr") or {}
+        ok_n = sum(1 for v in asr_map.values() if isinstance(v, dict) and v.get("status") == "ok")
+        if ok_n > sota_ok_n:
+            sota_ok_n = ok_n
+            sota_data = d
+            sota_source = sp.parent.name + "/" + sp.name
+
+    flagship = _pick_best_candidate([
+        results_dir / "v3-asr-root-v6-m1-m2-m1" / "eval_metrics.json",
+        results_dir / "asr" / "eval_metrics.json",
+    ])
+    mobile = _pick_best_candidate([results_dir / "asr_mobile" / "eval_metrics.json"])
+    w2vbert = _pick_best_candidate([
+        results_dir / "v3-w2vbert-01-m3" / "eval_metrics.json",
+        results_dir / "asr_w2vbert" / "eval_metrics.json",
+    ])
+    qwen17b = _pick_best_candidate([results_dir / "asr_qwen17b" / "eval_metrics.json"])
+    ensemble = _pick_best_candidate([results_dir / "asr_ensemble" / "eval_metrics.json"])
+    rescore = _pick_best_candidate([
+        results_dir / "asr_rescore" / "nbest_rescore_metrics.json",
+        results_dir / "asr_rescore" / "eval_metrics.json",
+    ])
+    kenlm_data = _read_json_safe(results_dir / "asr_kenlm" / "eval_metrics.json")
+
+    return {
+        "flagship": flagship,
+        "mobile": mobile,
+        "w2vbert": w2vbert,
+        "qwen17b": qwen17b,
+        "ensemble": ensemble,
+        "rescore": rescore,
+        "kenlm": kenlm_data,
+        "sota_data": sota_data,
+        "sota_source": sota_source,
+        "sota_ok_count": max(0, sota_ok_n),
+    }
+
+
+def _fmt_wer_cell(metrics: dict[str, Any], split_key: str) -> str:
+    ent = metrics.get(split_key)
+    if not isinstance(ent, dict):
+        return "pending"
+    return _fmt_num(ent.get("wer_pct"), "%", 2)
+
+
+def _render_ecosystem_sota_section(ecosystem: dict[str, Any] | None, *, heading_level: str = "##") -> str:
+    if not isinstance(ecosystem, dict):
+        return ""
+    model_rows: list[str] = []
+    specs = (
+        ("flagship", f"Shobdo-ASR-v3 Flagship (`{HF_REPOS['asr']}`)"),
+        ("mobile", f"Shobdo-ASR-v3 Mobile (`{HF_REPOS['asr_mobile']}`)"),
+        ("w2vbert", f"Shobdo-ASR-v3 W2V-BERT 2.0 CTC (`{_V35_EXTRA_REPOS['asr_ctc']}`)"),
+        ("qwen17b", f"Shobdo-ASR-v3 Qwen3-ASR-1.7B (`{_V35_EXTRA_REPOS['asr_qwen']}`)"),
+        ("ensemble", "Shobdo-ASR-v3 ROVER Ensemble (`asr_ensemble`)"),
+        ("rescore", "Shobdo-ASR-v3 N-best KenLM + ROVER (`asr_rescore`)"),
+    )
+    for key, label in specs:
+        info = ecosystem.get(key)
+        if not isinstance(info, dict):
+            continue
+        m = info.get("metrics") or {}
+        comp_s = _fmt_num(info.get("composite_wer"), "%", 2)
+        step_s = str(info.get("step", "pending"))
+        model_rows.append(
+            f"| {label} | `{step_s}` | {comp_s} | {_fmt_wer_cell(m, 'fleurs_bn_test')} | "
+            f"{_fmt_wer_cell(m, 'subakko_bd_test')} | {_fmt_wer_cell(m, 'subakko_noisy_5db')} | "
+            f"{_fmt_wer_cell(m, 'ben10_dialect_test')} | {_fmt_wer_cell(m, 'commonvoice_bn_test')} |"
+        )
+
+    kenlm_note = ""
+    klm = ecosystem.get("kenlm")
+    if isinstance(klm, dict) and not klm.get("dry_run", False):
+        lines_u = klm.get("lines_used")
+        lines_s = f"{int(lines_u):,}" if isinstance(lines_u, (int, float)) and not isinstance(lines_u, bool) else "pending"
+        vocab_u = klm.get("vocab_size")
+        vocab_s = f"{int(vocab_u):,}" if isinstance(vocab_u, (int, float)) and not isinstance(vocab_u, bool) else "pending"
+        kenlm_note = (
+            f"\n- **5-gram KenLM Rescorer (`{_V35_EXTRA_REPOS['rescorer']}`):** "
+            f"order=`{klm.get('order', 5)}`, lines=`{lines_s}`, vocab=`{vocab_s}`, "
+            f"binary=`{_fmt_num(klm.get('klm_mb'), ' MB', 2)}`.\n"
+        )
+
+    sota_rows: list[tuple[float, str]] = []
+    sota_data = ecosystem.get("sota_data") or {}
+    for mid, entry in (sota_data.get("asr") or {}).items():
+        if not isinstance(entry, dict) or entry.get("status") != "ok":
+            continue
+        em = entry.get("metrics") or {}
+        comp = _weighted_4split_wer(em)
+        sort_k = comp if comp is not None else float("inf")
+        sota_rows.append((
+            sort_k,
+            f"| `{mid}` | {_fmt_num(comp, '%', 2)} | {_fmt_wer_cell(em, 'fleurs_bn_test')} | "
+            f"{_fmt_wer_cell(em, 'subakko_bd_test')} | {_fmt_wer_cell(em, 'subakko_noisy_5db')} | "
+            f"{_fmt_wer_cell(em, 'ben10_dialect_test')} | {_fmt_wer_cell(em, 'commonvoice_bn_test')} |",
+        ))
+    sota_rows.sort(key=lambda pair: pair[0])
+
+    if not model_rows and not sota_rows and not kenlm_note:
+        return ""
+
+    h_sub = heading_level + "#"
+    parts = [
+        f"{heading_level} Shobdo v3.5 Multi-Architecture Ecosystem & 6/6 Head-to-Head SOTA Leaderboard",
+        "",
+        "All numbers below are loaded directly from real evaluation JSON artifacts (composite WER uses weights `0.35` FLEURS + `0.35` SUBAK.KO + `0.15` Noisy 5 dB + `0.15` Ben-10, re-normalized over available splits). Lower is better.",
+        "",
+    ]
+    if model_rows:
+        parts.extend([
+            f"{h_sub} Shobdo v3.5 Multi-Architecture Family",
+            "",
+            "| System / HF Repo | Best Step | Composite WER | `fleurs_bn_test` | `subakko_bd_test` | `subakko_noisy_5db` | `ben10_dialect_test` | `commonvoice_bn_test` |",
+            "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+            *model_rows,
+            kenlm_note.rstrip(),
+            "",
+        ])
+    if sota_rows:
+        sota_src = ecosystem.get("sota_source") or "v3-sota-bench-02/eval_metrics.json"
+        parts.extend([
+            f"{h_sub} External SOTA Baselines ({len(sota_rows)}/{len(sota_rows)} Head-to-Head, `{sota_src}`)",
+            "",
+            "| External Baseline Model | Composite WER | `fleurs_bn_test` | `subakko_bd_test` | `subakko_noisy_5db` | `ben10_dialect_test` | `commonvoice_bn_test` |",
+            "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
+            *(row for _k, row in sota_rows),
+            "",
+        ])
+    return "\n".join(parts) + "\n"
+
+
 def render_asr_card(
     asr: dict[str, Any],
     challengers: dict[str, Any] | None = None,
     *,
     track: str | None = None,
     offline_exports: dict[str, Any] | None = None,
+    ecosystem: dict[str, Any] | None = None,
 ) -> str:
     base_model = asr["base_model"]
     resolved_track = str(track or asr.get("track") or ("asr_mobile" if "whisper-small" in base_model.lower() else "asr"))
@@ -787,6 +1028,7 @@ def render_asr_card(
     challenger_block = "".join(challenger_blocks)
 
     offline_block = _render_offline_downloads_section(repo_id, offline_exports, heading_level="##")
+    ecosystem_block = _render_ecosystem_sota_section(ecosystem, heading_level="##") if not is_mobile else ""
 
     lib_name = "transformers" if is_full_ft else "peft"
     extra_tags = (
@@ -902,7 +1144,7 @@ Latest checkpoint step: `{lat_step}` | Best `fleurs_bn_test` checkpoint step: `{
 | :--- | :---: | :---: | :---: | :---: |
 {chr(10).join(ext_rows)}
 
-## Sample Audio & Interactive Space
+{ecosystem_block}## Sample Audio & Interactive Space
 
 - **Interactive Studio:** [Shobdo v3 Bangla Studio (Free HF Static Space)]({HF_SPACE_URL})
 - **Offline Mobile & Desktop Dictation Guide:** [docs/OFFLINE_MOBILE_DICTATION.md]({OFFLINE_DICTATION_DOC_URL})
@@ -1416,6 +1658,177 @@ def _summarize_asr_track_status(summary: dict[str, Any]) -> tuple[str, str, str,
     return lat_step, best_step, str(step_disp), ", ".join(parts)
 
 
+def render_asr_ctc_card(ecosystem: dict[str, Any] | None = None) -> str:
+    repo_id = _V35_EXTRA_REPOS["asr_ctc"]
+    info = (ecosystem or {}).get("w2vbert") if isinstance(ecosystem, dict) else None
+    step_s = str(info.get("step", "pending")) if isinstance(info, dict) else "pending"
+    comp_s = _fmt_num(info.get("composite_wer"), "%", 2) if isinstance(info, dict) else "pending"
+    m = (info.get("metrics") or {}) if isinstance(info, dict) else {}
+    rows = "\n".join(
+        f"| `{sp}` | {_fmt_num((m.get(sp) or {}).get('wer_pct'), '%', 2)} | {_fmt_num((m.get(sp) or {}).get('cer_pct'), '%', 2)} | {_fmt_num((m.get(sp) or {}).get('n'))} |"
+        for sp in ("fleurs_bn_test", "subakko_bd_test", "subakko_noisy_5db", "ben10_dialect_test", "commonvoice_bn_test")
+    )
+    md = f"""---
+license: apache-2.0
+language:
+  - bn
+library_name: transformers
+pipeline_tag: automatic-speech-recognition
+base_model:
+  - facebook/w2v-bert-2.0
+tags:
+  - bangla
+  - bengali
+  - asr
+  - ctc
+  - w2v-bert
+  - kenlm
+  - onnx
+  - shobdo
+  - shobdo-v3
+metrics:
+  - wer
+  - cer
+---
+
+# Shobdo-ASR-v3-CTC (`{repo_id}`)
+
+**Shobdo-ASR-v3-CTC** (`{V3_VERSION}`) is a native Bengali CTC speech recognition model fine-tuned from `facebook/w2v-bert-2.0` (MIT License) with optional 5-gram KenLM beam rescoring ([`{_V35_EXTRA_REPOS['rescorer']}`](https://huggingface.co/{_V35_EXTRA_REPOS['rescorer']})) and dynamic INT8 ONNX export support.
+
+## Best Evaluated Checkpoint (Step `{step_s}`, Composite WER `{comp_s}`)
+
+| Held-Out Split | WER | CER | N |
+| :--- | :---: | :---: | :---: |
+{rows}
+
+## Usage
+
+```python
+from transformers import Wav2Vec2BertForCTC, Wav2Vec2BertProcessor
+
+model_id = "{repo_id}"
+processor = Wav2Vec2BertProcessor.from_pretrained(model_id)
+model = Wav2Vec2BertForCTC.from_pretrained(model_id).eval()
+```
+
+## License & Provenance
+
+- **Model & Shobdo v3 code:** Apache-2.0 (`muhib-karim/shobdo`).
+- **Base model:** `facebook/w2v-bert-2.0` (MIT License, Meta).
+- **Zero-leakage splits:** Evaluated on the same 5 held-out Bengali splits as Shobdo-ASR-v3.
+"""
+    return _assert_no_em_dashes(md, "asr_ctc_card")
+
+
+def render_asr_qwen_card(ecosystem: dict[str, Any] | None = None) -> str:
+    repo_id = _V35_EXTRA_REPOS["asr_qwen"]
+    info = (ecosystem or {}).get("qwen17b") if isinstance(ecosystem, dict) else None
+    step_s = str(info.get("step", "pending")) if isinstance(info, dict) else "pending"
+    comp_s = _fmt_num(info.get("composite_wer"), "%", 2) if isinstance(info, dict) else "pending"
+    m = (info.get("metrics") or {}) if isinstance(info, dict) else {}
+    rows = "\n".join(
+        f"| `{sp}` | {_fmt_num((m.get(sp) or {}).get('wer_pct'), '%', 2)} | {_fmt_num((m.get(sp) or {}).get('cer_pct'), '%', 2)} | {_fmt_num((m.get(sp) or {}).get('n'))} |"
+        for sp in ("fleurs_bn_test", "subakko_bd_test", "subakko_noisy_5db", "ben10_dialect_test", "commonvoice_bn_test")
+    )
+    md = f"""---
+license: apache-2.0
+language:
+  - bn
+  - en
+library_name: peft
+pipeline_tag: automatic-speech-recognition
+base_model:
+  - Qwen/Qwen3-ASR-1.7B
+tags:
+  - bangla
+  - bengali
+  - asr
+  - qwen3-asr
+  - lora
+  - peft
+  - shobdo
+  - shobdo-v3
+metrics:
+  - wer
+  - cer
+---
+
+# Shobdo-ASR-v3-Qwen (`{repo_id}`)
+
+**Shobdo-ASR-v3-Qwen** (`{V3_VERSION}`) is a LoRA PEFT adapter fine-tuned on `Qwen/Qwen3-ASR-1.7B` (Apache-2.0) for Bengali and code-mixed automatic speech recognition, serving as a diverse non-Whisper architecture in the Shobdo v3.5 multi-architecture ecosystem.
+
+## Best Evaluated Checkpoint (Step `{step_s}`, Composite WER `{comp_s}`)
+
+| Held-Out Split | WER | CER | N |
+| :--- | :---: | :---: | :---: |
+{rows}
+
+## License & Provenance
+
+- **Adapter & Shobdo v3 code:** Apache-2.0 (`muhib-karim/shobdo`).
+- **Base model:** `Qwen/Qwen3-ASR-1.7B` (Apache-2.0, Alibaba Qwen Team).
+- **Zero-leakage splits:** Evaluated on the same 5 held-out Bengali splits as Shobdo-ASR-v3.
+"""
+    return _assert_no_em_dashes(md, "asr_qwen_card")
+
+
+def render_rescorer_card(ecosystem: dict[str, Any] | None = None) -> str:
+    repo_id = _V35_EXTRA_REPOS["rescorer"]
+    klm = (ecosystem or {}).get("kenlm") if isinstance(ecosystem, dict) else None
+    order_s = str(klm.get("order", 5)) if isinstance(klm, dict) else "5"
+    lines_u = klm.get("lines_used") if isinstance(klm, dict) else None
+    lines_s = f"{int(lines_u):,}" if isinstance(lines_u, (int, float)) and not isinstance(lines_u, bool) else "pending"
+    vocab_u = klm.get("vocab_size") if isinstance(klm, dict) else None
+    vocab_s = f"{int(vocab_u):,}" if isinstance(vocab_u, (int, float)) and not isinstance(vocab_u, bool) else "pending"
+    size_s = _fmt_num(klm.get("klm_mb"), " MB", 2) if isinstance(klm, dict) else "pending"
+    gen_s = str(klm.get("generated_at_utc") or "pending") if isinstance(klm, dict) else "pending"
+    md = f"""---
+license: apache-2.0
+language:
+  - bn
+tags:
+  - bangla
+  - bengali
+  - kenlm
+  - language-model
+  - asr-rescoring
+  - shobdo
+  - shobdo-v3
+---
+
+# Shobdo-v3-Rescorer (`{repo_id}`)
+
+**Shobdo-v3-Rescorer** (`{V3_VERSION}`) provides a quantized {order_s}-gram Bengali KenLM trie (`kenlm/bangla_5gram.klm`) and unigram list (`kenlm/unigrams.txt`) trained on clean-room Bengali prose with held-out zero-leakage filtering for N-best Whisper rescoring, ROVER fusion, and W2V-BERT CTC beam decoding.
+
+## Artifact Telemetry (`eval_metrics.json`)
+
+| Metric | Value |
+| :--- | :---: |
+| N-gram Order | `{order_s}` |
+| Clean-Room Lines Used | `{lines_s}` |
+| Vocabulary Size | `{vocab_s}` |
+| Quantized Binary Size | `{size_s}` |
+| Generated UTC | `{gen_s}` |
+
+## Usage
+
+```python
+from huggingface_hub import hf_hub_download
+import kenlm
+
+klm_path = hf_hub_download("{repo_id}", "kenlm/bangla_5gram.klm")
+lm = kenlm.Model(klm_path)
+print(lm.score("বাংলাদেশ একটি সুন্দর দেশ", bos=True, eos=True))
+```
+
+## License & Provenance
+
+- **Rescorer artifact & build script:** Apache-2.0 (`muhib-karim/shobdo`, `scripts/v3/build_bangla_kenlm_v3.py`).
+- **Leakage guard:** Normalized sentences from all held-out evaluation splits are excluded before KenLM estimation.
+"""
+    return _assert_no_em_dashes(md, "rescorer_card")
+
+
 def render_roadmap(
     asr: dict[str, Any],
     doc: dict[str, Any],
@@ -1427,6 +1840,7 @@ def render_roadmap(
     pushed: bool = False,
     hf_tts_samples: list[str] | None = None,
     challengers: dict[str, Any] | None = None,
+    ecosystem: dict[str, Any] | None = None,
 ) -> str:
     now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
@@ -1608,6 +2022,10 @@ def render_roadmap(
                 *ch_rows,
             ]) + "\n"
 
+    ecosystem_roadmap_section = _render_ecosystem_sota_section(ecosystem, heading_level="###")
+    if ecosystem_roadmap_section:
+        ecosystem_roadmap_section = "\n" + ecosystem_roadmap_section
+
     base_ok = bool(
         baselines
         and any(
@@ -1736,7 +2154,7 @@ flowchart LR
 | Whisper Round-Trip WER | {_fmt_num(tts_ep0.get("roundtrip_wer_pct"), "%", 2)} | {_fmt_num(tts_lat.get("roundtrip_wer_pct"), "%", 2)} | {_fmt_num(tts_best.get("roundtrip_wer_pct"), "%", 2)} | {_fmt_delta(tts_ep0.get("roundtrip_wer_pct"), tts_best.get("roundtrip_wer_pct"), " pp")} |
 | Whisper Round-Trip CER | {_fmt_num(tts_ep0.get("roundtrip_cer_pct"), "%", 2)} | {_fmt_num(tts_lat.get("roundtrip_cer_pct"), "%", 2)} | {_fmt_num(tts_best.get("roundtrip_cer_pct"), "%", 2)} | {_fmt_delta(tts_ep0.get("roundtrip_cer_pct"), tts_best.get("roundtrip_cer_pct"), " pp")} |{tts_shobdo_rows}
 | Valid Samples | {_fmt_num(tts_ep0.get("n_samples"))} | {_fmt_num(tts_lat.get("n_samples"))} | {_fmt_num(tts_best.get("n_samples"))} | {_fmt_delta(tts_ep0.get("n_samples"), tts_best.get("n_samples"), "", digits=0)} |
-{tts_samples_block}{challenger_section}
+{tts_samples_block}{challenger_section}{ecosystem_roadmap_section}
 ---
 
 ## 3. Zero-Leakage & Licensing Hygiene
@@ -1793,7 +2211,7 @@ def _push_cards_to_hf(cards: dict[str, Path]) -> None:
 
     api = HfApi()
     for track, card_path in cards.items():
-        repo_id = HF_REPOS[track]
+        repo_id = _ALL_REPOS[track]
         slug = f"shobdo-v3-{track.replace('_', '-')}"
         api.upload_file(
             path_or_fileobj=str(card_path),
@@ -1812,7 +2230,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--fetch-hf", action="store_true", help="Download missing eval_metrics.json and offline_exports.json files from HF Hub first")
     p.add_argument("--refresh-hf", action="store_true", help="Re-download eval_metrics.json and offline_exports.json from HF Hub even if local file exists")
     p.add_argument("--push", action="store_true", help="Upload generated README.md files to Hugging Face Hub repos (for tracks with data)")
-    p.add_argument("--tracks", default="asr,asr_mobile,doc,tts", help="Comma-separated cards to generate/push (default: asr,asr_mobile,doc,tts)")
+    p.add_argument("--tracks", default="asr,asr_mobile,doc,tts", help="Comma-separated cards to generate/push, or 'all' (default: asr,asr_mobile,doc,tts)")
     return p.parse_args(argv)
 
 
@@ -1851,22 +2269,34 @@ def main(argv: list[str] | None = None) -> int:
         if tts_ch_data:
             challengers[tts_ch_key] = _extract_tts_summary(tts_ch_data)
 
-    requested_tracks = [t.strip().lower() for t in str(args.tracks).split(",") if t.strip()]
+    ecosystem = _load_ecosystem_metrics(results_dir)
+
+    raw_tracks = str(args.tracks).strip().lower()
+    if raw_tracks == "all":
+        requested_tracks = list(_ALL_REPOS.keys())
+    else:
+        requested_tracks = [t.strip().lower() for t in raw_tracks.split(",") if t.strip()]
     for t in requested_tracks:
-        if t not in HF_REPOS:
-            raise SystemExit(f"Unsupported track {t!r}; expected subset of {tuple(HF_REPOS)}")
+        if t not in _ALL_REPOS:
+            raise SystemExit(f"Unsupported track {t!r}; expected 'all' or subset of {tuple(_ALL_REPOS)}")
 
     card_renderers = {
-        "asr": lambda: render_asr_card(asr_summary, challengers=challengers or None, track="asr", offline_exports=asr_offline),
+        "asr": lambda: render_asr_card(asr_summary, challengers=challengers or None, track="asr", offline_exports=asr_offline, ecosystem=ecosystem),
         "asr_mobile": lambda: render_asr_card(asr_mobile_summary, challengers=None, track="asr_mobile", offline_exports=asr_mobile_offline),
         "doc": lambda: render_doc_card(doc_summary, challengers=challengers or None),
         "tts": lambda: render_tts_card(tts_summary, hf_tts_samples, challengers=challengers or None),
+        "asr_ctc": lambda: render_asr_ctc_card(ecosystem),
+        "asr_qwen": lambda: render_asr_qwen_card(ecosystem),
+        "rescorer": lambda: render_rescorer_card(ecosystem),
     }
     track_has_data = {
         "asr": bool(asr_summary["has_data"] or _extract_offline_export_rows(asr_offline, HF_REPOS["asr"])),
         "asr_mobile": bool(asr_mobile_summary["has_data"] or _extract_offline_export_rows(asr_mobile_offline, HF_REPOS["asr_mobile"])),
         "doc": bool(doc_summary["has_data"]),
         "tts": bool(tts_summary["has_data"]),
+        "asr_ctc": isinstance(ecosystem.get("w2vbert"), dict),
+        "asr_qwen": isinstance(ecosystem.get("qwen17b"), dict),
+        "rescorer": isinstance(ecosystem.get("kenlm"), dict) and not ecosystem["kenlm"].get("dry_run", False),
     }
 
     written_cards: dict[str, Path] = {}
@@ -1893,6 +2323,7 @@ def main(argv: list[str] | None = None) -> int:
         pushed=bool(args.push),
         hf_tts_samples=hf_tts_samples,
         challengers=challengers or None,
+        ecosystem=ecosystem,
     )
     roadmap_path.write_text(roadmap_text, encoding="utf-8")
     print(f"[publish-v3] Wrote roadmap -> {roadmap_path} ({len(roadmap_text):,} chars)", flush=True)
