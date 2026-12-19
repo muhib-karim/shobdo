@@ -45,10 +45,12 @@ def _ensure_deps() -> None:
         "scipy",
         "onnx",
         "onnxruntime",
-        "pyctcdecode",
     ]
     c_args = _tpu_constraint_args()
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", *c_args, *core_pkgs], check=True)
+    if importlib.util.find_spec("pyctcdecode") is None:
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", *c_args, "pygtrie", "hypothesis"], check=False)
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "pyctcdecode"], check=False)
 
     kenlm_env = {**os.environ, "CMAKE_POLICY_VERSION_MINIMUM": "3.5"}
     if importlib.util.find_spec("kenlm") is None:
@@ -220,7 +222,7 @@ def _fetch_kenlm_from_hf(kenlm_repo: str, dst_dir: Path, hf_tok: str | None) -> 
 
 def _compute_ctc_batch_config(vram_gb: float, backend: str = "cuda") -> dict[str, Any]:
     if str(backend).lower() == "tpu":
-        return {"train_bs": 8, "grad_accum": 4, "eval_bs": 8, "use_grad_ckpt": False}
+        return {"train_bs": 4, "grad_accum": 8, "eval_bs": 8, "use_grad_ckpt": True}
     if vram_gb >= 70.0:
         return {"train_bs": 32, "grad_accum": 1, "eval_bs": 32, "use_grad_ckpt": False}
     if vram_gb >= 38.0:
@@ -228,6 +230,55 @@ def _compute_ctc_batch_config(vram_gb: float, backend: str = "cuda") -> dict[str
     if vram_gb >= 22.0:
         return {"train_bs": 8, "grad_accum": 4, "eval_bs": 16, "use_grad_ckpt": True}
     return {"train_bs": 4, "grad_accum": 8, "eval_bs": 8, "use_grad_ckpt": True}
+
+
+def _pad_ctc_features_for_tpu(
+    feats: Any,
+    attn: Any | None = None,
+    *,
+    target_bs: int,
+    buckets: tuple[int, ...] = (256, 512, 768, 1024),
+    max_frames: int = 1024,
+) -> tuple[Any, Any | None]:
+    """Pad batch and frame dims to static TPU buckets to prevent XLA recompilation storms."""
+    import torch
+
+    bs_in = int(feats.shape[0])
+    t_in = int(feats.shape[1])
+    if t_in > max_frames:
+        feats = feats[:, :max_frames, :]
+        if attn is not None:
+            attn = attn[:, :max_frames]
+        t_in = max_frames
+    b_len = next((b for b in buckets if b >= t_in), buckets[-1])
+    if t_in > b_len:
+        feats = feats[:, :b_len, :]
+        if attn is not None:
+            attn = attn[:, :b_len]
+        t_in = b_len
+    pad_t = b_len - t_in
+    pad_b = max(0, int(target_bs) - bs_in)
+    if pad_t > 0:
+        feats = torch.cat(
+            [feats, torch.zeros((bs_in, pad_t, *feats.shape[2:]), dtype=feats.dtype, device=feats.device)],
+            dim=1,
+        )
+        if attn is not None:
+            attn = torch.cat(
+                [attn, torch.zeros((bs_in, pad_t), dtype=attn.dtype, device=attn.device)],
+                dim=1,
+            )
+    if pad_b > 0:
+        feats = torch.cat(
+            [feats, torch.zeros((pad_b, b_len, *feats.shape[2:]), dtype=feats.dtype, device=feats.device)],
+            dim=0,
+        )
+        if attn is not None:
+            attn = torch.cat(
+                [attn, torch.zeros((pad_b, b_len), dtype=attn.dtype, device=attn.device)],
+                dim=0,
+            )
+    return feats, attn
 
 
 def evaluate_ctc(
@@ -262,8 +313,20 @@ def evaluate_ctc(
             batch = items[i : i + batch_size]
             wavs = [_load_pcm16(Path(it["path"])) for it in batch]
             inputs = processor.feature_extractor(wavs, sampling_rate=16000, padding=True, return_tensors="pt")
-            feats = inputs.input_features.to(device=device, dtype=dtype, non_blocking=is_cuda)
-            attn = inputs.attention_mask.to(device=device, non_blocking=is_cuda) if "attention_mask" in inputs else None
+            real_b = len(batch)
+            orig_attn = inputs.attention_mask if "attention_mask" in inputs else None
+            feats_in = inputs.input_features
+            attn_in = orig_attn
+            if is_tpu:
+                feats_in, attn_in = _pad_ctc_features_for_tpu(
+                    feats_in,
+                    attn_in,
+                    target_bs=batch_size,
+                    buckets=(256, 512, 768, 1024, 1536),
+                    max_frames=1536,
+                )
+            feats = feats_in.to(device=device, dtype=dtype, non_blocking=is_cuda)
+            attn = attn_in.to(device=device, non_blocking=is_cuda) if attn_in is not None else None
             if is_cuda and autocast_fn is not None:
                 ac_ctx = autocast_fn("cuda", dtype=dtype, enabled=True)
             elif is_tpu and autocast_fn is not None:
@@ -272,16 +335,18 @@ def evaluate_ctc(
                 ac_ctx = contextlib.nullcontext()
             with torch.inference_mode(), ac_ctx:
                 out = model(input_features=feats, attention_mask=attn)
-            logits_np = out.logits.float().cpu().numpy()
-            pred_ids = out.logits.argmax(dim=-1).cpu().tolist()
+            logits_slice = out.logits[:real_b]
+            logits_np = logits_slice.float().cpu().numpy()
+            pred_ids = logits_slice.argmax(dim=-1).cpu().tolist()
             greedy_texts = processor.tokenizer.batch_decode(pred_ids)
+            padded_t = int(feats.shape[1])
             for idx_b, (it, g_txt) in enumerate(zip(batch, greedy_texts)):
                 refs.append(it["norm"])
                 g_norm = normalize_eval_text(g_txt) or "<empty>"
                 greedy_hyps.append(g_norm)
                 if ctc_decoder is not None:
-                    valid_in = int(attn[idx_b].sum().item()) if attn is not None else feats.shape[1]
-                    out_len = max(1, min(logits_np.shape[1], int(round(logits_np.shape[1] * valid_in / max(1, feats.shape[1])))))
+                    valid_in = min(padded_t, int(orig_attn[idx_b].sum().item())) if orig_attn is not None else padded_t
+                    out_len = max(1, min(logits_np.shape[1], int(round(logits_np.shape[1] * valid_in / max(1, padded_t)))))
                     lm_logits_list.append(logits_np[idx_b, :out_len])
 
         if ctc_decoder is not None and lm_logits_list:
@@ -460,6 +525,7 @@ def main(argv: list[str] | None = None) -> int:
         _apply_speed_perturb,
         _apply_telephony_noise,
         _asr_weighted_wer,
+        _configure_backend_precision,
         _hf_call_retry,
         _load_pcm16,
         _resolve_asr_device,
@@ -469,18 +535,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     import contextlib
 
-    try:
-        if hasattr(torch.backends, "cuda") and hasattr(torch.backends.cuda, "matmul"):
-            torch.backends.cuda.matmul.allow_tf32 = True
-        if hasattr(torch.backends, "cudnn"):
-            torch.backends.cudnn.benchmark = True
-        if hasattr(torch, "set_float32_matmul_precision"):
-            torch.set_float32_matmul_precision("high")
-    except Exception:
-        pass
-
     t_start = time.monotonic()
     device, backend, vram_gb, use_bf16 = _resolve_asr_device(torch)
+    _configure_backend_precision(torch, backend)
     is_cuda = backend == "cuda"
     is_tpu = backend == "tpu"
     dtype = torch.bfloat16 if use_bf16 else (torch.float16 if is_cuda else torch.float32)
@@ -727,11 +784,26 @@ def main(argv: list[str] | None = None) -> int:
                 wavs.append(w)
                 lbl_lists.append(train_toks[idx])
             inp = processor.feature_extractor(wavs, sampling_rate=16000, padding=True, return_tensors="pt")
-            max_l = max(len(t) for t in lbl_lists)
-            labels = torch.full((len(lbl_lists), max_l), -100, dtype=torch.long)
-            for bi, t in enumerate(lbl_lists):
-                labels[bi, : len(t)] = torch.tensor(t, dtype=torch.long)
-            micros.append((inp.input_features, inp.attention_mask, labels))
+            feats_p, mask_p = inp.input_features, inp.attention_mask
+            if is_tpu:
+                feats_p, mask_p = _pad_ctc_features_for_tpu(
+                    feats_p,
+                    mask_p,
+                    target_bs=bs,
+                    buckets=(256, 512, 768, 1024),
+                    max_frames=1024,
+                )
+                max_l = 256
+                labels = torch.full((bs, max_l), -100, dtype=torch.long)
+                for bi, t in enumerate(lbl_lists[:bs]):
+                    t_use = t[:max_l]
+                    labels[bi, : len(t_use)] = torch.tensor(t_use, dtype=torch.long)
+            else:
+                max_l = max(len(t) for t in lbl_lists)
+                labels = torch.full((len(lbl_lists), max_l), -100, dtype=torch.long)
+                for bi, t in enumerate(lbl_lists):
+                    labels[bi, : len(t)] = torch.tensor(t, dtype=torch.long)
+            micros.append((feats_p, mask_p, labels))
         return micros
 
     model.train()
@@ -779,7 +851,7 @@ def main(argv: list[str] | None = None) -> int:
                     except RuntimeError as oom_exc:
                         oom_cls = getattr(torch.cuda, "OutOfMemoryError", ())
                         if isinstance(oom_exc, oom_cls) or "out of memory" in str(oom_exc).lower():
-                            if device == "cuda":
+                            if is_cuda:
                                 torch.cuda.empty_cache()
                             print(f"[w2vbert-v3] CUDA OOM at step={step} micro={micro_idx}; skipping microbatch", flush=True)
                             continue

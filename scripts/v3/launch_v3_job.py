@@ -26,7 +26,7 @@ DEFAULT_POLL_INTERVAL_S = 60
 def _colab_env(account: str | None = None) -> dict[str, str]:
     env = dict(os.environ)
     env["COLAB_CLI_ASSIGN_RETRIES"] = "0"
-    env["COLAB_CLI_REQUEST_TIMEOUT"] = "35"
+    env["COLAB_CLI_REQUEST_TIMEOUT"] = "55"
     if account:
         env["COLAB_ACCOUNT"] = account
     return env
@@ -163,10 +163,72 @@ def _tier_flags(tier: str) -> tuple[list[str], int]:
     if t in ("T4", "L4", "G4", "A100", "H100"):
         return ["--gpu", t], 45
     if t == "V5E1":
-        return ["--tpu", "v5e1"], 75
+        return ["--tpu", "v5e1"], 95
     if t == "V6E1":
-        return ["--tpu", "v6e1"], 60
+        return ["--tpu", "v6e1"], 85
     raise ValueError(f"Unsupported tier: {tier!r}")
+
+
+def _tier_variant(tier: str) -> str:
+    t = tier.strip().upper()
+    if t in ("V5E1", "V6E1", "TPU"):
+        return "TPU"
+    if t in ("CPU", "CPU-HM"):
+        return "DEFAULT"
+    return "GPU"
+
+
+def _list_account_endpoints(account: str, env: dict[str, str], variant: str | None = None) -> set[str]:
+    """List active Colab endpoint IDs on an account, optionally filtered by runtime variant."""
+    eps: set[str] = set()
+    try:
+        res = subprocess.run(
+            ["timeout", "25", "colab", "--account", account, "sessions"],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except Exception:
+        return eps
+    if res.returncode != 0:
+        return eps
+    want_var = f"variant: {variant.strip().lower()}" if variant else None
+    for raw in ((res.stdout or "") + "\n" + (res.stderr or "")).splitlines():
+        line = raw.strip()
+        if not line.startswith("[") or line.startswith("[colab]"):
+            continue
+        if want_var and want_var not in line.lower():
+            continue
+        parts = line.split()
+        if len(parts) >= 2 and parts[1]:
+            eps.add(parts[1].strip())
+    return eps
+
+
+def _cleanup_timed_out_orphans(
+    account: str,
+    tier: str,
+    before_eps: set[str],
+    cfg_dir: Path,
+    env: dict[str, str],
+) -> list[str]:
+    """Stop any newly appeared endpoint left orphaned after a timed-out `colab new`."""
+    variant = _tier_variant(tier)
+    after_eps = _list_account_endpoints(account, env, variant=variant)
+    known_eps = set(_load_fleet_endpoint_map(cfg_dir).keys())
+    orphans = sorted(after_eps - set(before_eps) - known_eps)
+    cleaned: list[str] = []
+    for ep in orphans:
+        subprocess.run(
+            ["timeout", "30", "colab", "--account", account, "stop", "-s", ep],
+            env=env,
+            capture_output=True,
+            check=False,
+        )
+        print(f"[v3-launch] Cleaned up orphaned timed-out endpoint {account}/{ep}", flush=True)
+        cleaned.append(ep)
+    return cleaned
 
 
 def _probe_remote_attach(base: list[str], session: str, env: dict[str, str]) -> dict[str, Any] | None:
@@ -390,6 +452,7 @@ def main() -> int:
             alloc_summary: list[str] = []
             for tier in [t.strip() for t in args.tiers.split(",") if t.strip()]:
                 flags, tmo = _tier_flags(tier)
+                before_eps = _list_account_endpoints(args.account, env, variant=_tier_variant(tier))
                 print(f"[v3-launch] Trying {args.account}/{args.session} tier={tier} (timeout={tmo}s)...", flush=True)
                 res = subprocess.run(
                     ["timeout", str(tmo), *base, "new", "-s", args.session, *flags],
@@ -403,10 +466,12 @@ def main() -> int:
                 err_tail = err_raw.strip().splitlines()
                 print(f"[v3-launch] Tier {tier} unavailable (rc={res.returncode}): {err_tail[-1] if err_tail else ''}", flush=True)
                 low_err = err_raw.lower()
-                if res.returncode == 124:
+                is_timeout = (res.returncode == 124) or ("timed out" in low_err)
+                if is_timeout:
                     alloc_summary.append(f"{tier}=timeout")
-                    # Ensure a late-arriving assignment isn't left behind
+                    # Ensure a late-arriving assignment isn't left behind (named or orphaned)
                     subprocess.run(["timeout", "20", *base, "stop", "-s", args.session], env=env, capture_output=True, check=False)
+                    _cleanup_timed_out_orphans(args.account, tier, before_eps, cfg_dir, env)
                 elif "503" in low_err or "502" in low_err or "504" in low_err or "service unavailable" in low_err:
                     alloc_summary.append(f"{tier}=503")
                 elif "precondition" in low_err or "allocation refused" in low_err or "412" in low_err:

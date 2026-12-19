@@ -720,7 +720,7 @@ class TestV3TrainingAndCardsRegressions(unittest.TestCase):
             for kw in node.keywords
             if kw.arg == "max_new_tokens"
         ]
-        self.assertEqual(gen_caps, ["440"])
+        self.assertEqual(sorted(gen_caps), ["320", "320", "440"])
 
         asr_mod = load_script_module(asr_path, "shobdo_test_train_asr_v3")
         seen_caps: list[int] = []
@@ -4296,8 +4296,8 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
         self.assertFalse(ar_mod._is_tpu_label("Tesla T4"))
 
         # TPU launcher flags
-        self.assertEqual(launch_mod._tier_flags("V5E1"), (["--tpu", "v5e1"], 75))
-        self.assertEqual(launch_mod._tier_flags("V6E1"), (["--tpu", "v6e1"], 60))
+        self.assertEqual(launch_mod._tier_flags("V5E1"), (["--tpu", "v5e1"], 95))
+        self.assertEqual(launch_mod._tier_flags("V6E1"), (["--tpu", "v6e1"], 85))
 
         # Smart 412 backoff only increases when has_active_gpu=True and not HTTP 503
         bo_default = {"muhib": 0.0, "karim": 0.0}
@@ -4579,6 +4579,338 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
         # Branch dedup: only best flagship node (M1) spawns child, not V3-ASR-ROOT-V6
         self.assertIn("V3-ASR-ROOT-V6-M1-M1", by_id)
         self.assertNotIn("V3-ASR-ROOT-V6-M2", by_id)
+
+    def test_launch_orphan_timeout_cleanup_and_tpu_timeouts(self) -> None:
+        launch_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py", "shobdo_test_launch_tpu_orphan")
+        self.assertEqual(launch_mod._colab_env("muhib")["COLAB_CLI_REQUEST_TIMEOUT"], "55")
+        self.assertEqual(launch_mod._tier_flags("V5E1"), (["--tpu", "v5e1"], 95))
+        self.assertEqual(launch_mod._tier_flags("V6E1"), (["--tpu", "v6e1"], 85))
+        self.assertEqual(launch_mod._tier_variant("V5E1"), "TPU")
+        self.assertEqual(launch_mod._tier_variant("v6e1"), "TPU")
+        self.assertEqual(launch_mod._tier_variant("CPU-HM"), "DEFAULT")
+        self.assertEqual(launch_mod._tier_variant("T4-HM"), "GPU")
+
+        sessions_out = (
+            "[?] gpu-t4-hm-keep | Hardware: T4 | Shape: High-RAM | Variant: GPU\n"
+            "[?] tpu-v5e1-old | Hardware: V5E1 | Shape: Standard | Variant: TPU\n"
+            "[?] tpu-v5e1-known | Hardware: V5E1 | Shape: Standard | Variant: TPU\n"
+            "[?] tpu-v5e1-orphan | Hardware: V5E1 | Shape: Standard | Variant: TPU\n"
+            "[colab] Done.\n"
+        )
+        fake_res = subprocess.CompletedProcess(args=[], returncode=0, stdout=sessions_out, stderr="")
+        with mock.patch.object(launch_mod.subprocess, "run", return_value=fake_res):
+            tpu_eps = launch_mod._list_account_endpoints("muhib", {}, variant="TPU")
+        self.assertEqual(tpu_eps, {"tpu-v5e1-old", "tpu-v5e1-known", "tpu-v5e1-orphan"})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_dir = Path(tmp)
+            (cfg_dir / "muhib_shobdo-v3-known.json").write_text(
+                json.dumps({"shobdo-v3-known": {"endpoint": "tpu-v5e1-known"}}),
+                encoding="utf-8",
+            )
+            calls: list[list[str]] = []
+
+            def _fake_run(cmd: list[str], **_kw: Any) -> subprocess.CompletedProcess[str]:
+                calls.append(list(cmd))
+                return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="", stderr="")
+
+            with (
+                mock.patch.object(launch_mod, "_list_account_endpoints", return_value=tpu_eps),
+                mock.patch.object(launch_mod.subprocess, "run", side_effect=_fake_run),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                cleaned = launch_mod._cleanup_timed_out_orphans(
+                    "muhib",
+                    "V5E1",
+                    {"tpu-v5e1-old"},
+                    cfg_dir,
+                    {},
+                )
+            self.assertEqual(cleaned, ["tpu-v5e1-orphan"])
+            self.assertEqual(len(calls), 1)
+            self.assertIn("stop", calls[0])
+            self.assertIn("tpu-v5e1-orphan", calls[0])
+
+    def test_tpu_whisper_hybrid_eval_precision_and_skip_step0(self) -> None:
+        import copy
+
+        asr_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py", "shobdo_test_asr_tpu_hybrid")
+        fake_meta_versions = {"torch": "2.14.1+cpu", "torch_tpu": "0.2.0", "numpy": "2.4.6"}
+        with (
+            mock.patch.object(asr_mod.importlib.util, "find_spec", side_effect=lambda name: object() if name == "torch_tpu" else None),
+            mock.patch.object(asr_mod.importlib.metadata, "version", side_effect=lambda pkg: fake_meta_versions[pkg]),
+        ):
+            c_args = asr_mod._tpu_constraint_args()
+        self.assertEqual(c_args[0], "-c")
+        c_txt = Path(c_args[1]).read_text(encoding="utf-8")
+        self.assertIn("numpy==2.4.6", c_txt)
+        self.assertIn("torch_tpu==0.2.0", c_txt)
+
+        prec_calls: list[str] = []
+
+        class _FakeTorch:
+            float32 = "fp32"
+            backends = types.SimpleNamespace(
+                cuda=types.SimpleNamespace(matmul=types.SimpleNamespace(allow_tf32=False)),
+                cudnn=types.SimpleNamespace(benchmark=False),
+            )
+
+            @staticmethod
+            def set_float32_matmul_precision(val: str) -> None:
+                prec_calls.append(val)
+
+        asr_mod._configure_backend_precision(_FakeTorch, "tpu")
+        self.assertEqual(prec_calls, ["medium"])
+        self.assertFalse(_FakeTorch.backends.cuda.matmul.allow_tf32)
+        asr_mod._configure_backend_precision(_FakeTorch, "cuda")
+        self.assertEqual(prec_calls, ["medium", "high"])
+        self.assertTrue(_FakeTorch.backends.cuda.matmul.allow_tf32)
+        self.assertTrue(_FakeTorch.backends.cudnn.benchmark)
+
+        self.assertFalse(
+            asr_mod._should_run_initial_eval(
+                False, resumed_step=0, resumed_from_hf=False, branched_from_root=False, history_len=0, backend="tpu"
+            )
+        )
+        self.assertTrue(
+            asr_mod._should_run_initial_eval(
+                False, resumed_step=0, resumed_from_hf=False, branched_from_root=False, history_len=0, backend="cuda"
+            )
+        )
+        self.assertTrue(
+            asr_mod._should_run_initial_eval(
+                False, resumed_step=200, resumed_from_hf=False, branched_from_root=True, history_len=1, backend="tpu"
+            )
+        )
+
+        class _FakeTensor:
+            def __init__(self, rows: list[list[float]], dtype: str = "bf16", device: str = "tpu:0") -> None:
+                self._rows = rows
+                self.shape = (len(rows), len(rows[0]) if rows else 0)
+                self.dtype = dtype
+                self.device = device
+
+            def detach(self) -> "_FakeTensor":
+                return self
+
+            def cpu(self) -> "_FakeTensor":
+                return _FakeTensor(copy.deepcopy(self._rows), dtype=self.dtype, device="cpu")
+
+            def float(self) -> "_FakeTensor":
+                return _FakeTensor(copy.deepcopy(self._rows), dtype="fp32", device=self.device)
+
+            def to(self, device: str | None = None, dtype: str | None = None) -> "_FakeTensor":
+                return _FakeTensor(
+                    copy.deepcopy(self._rows),
+                    dtype=(dtype or self.dtype),
+                    device=(device or self.device),
+                )
+
+            def __getitem__(self, sl: Any) -> "_FakeTensor":
+                return _FakeTensor(self._rows[sl], dtype=self.dtype, device=self.device)
+
+        loaded_sds: list[dict[str, _FakeTensor]] = []
+        merged_calls: list[bool] = []
+
+        class _FakeWhisper:
+            def __init__(self, cfg: Any) -> None:
+                self.config = copy.deepcopy(cfg)
+                self.generation_config = None
+                self.is_eval = False
+
+            def load_state_dict(self, sd: dict[str, _FakeTensor], strict: bool = True) -> None:
+                self.assert_strict = strict
+                loaded_sds.append(sd)
+
+            def eval(self) -> "_FakeWhisper":
+                self.is_eval = True
+                return self
+
+            def merge_and_unload(self) -> "_FakeWhisper":
+                merged_calls.append(True)
+                return self
+
+        class _FakeTpuModel:
+            def __init__(self, peft: bool = False) -> None:
+                self.config = types.SimpleNamespace(use_cache=False)
+                self.generation_config = types.SimpleNamespace(language="bn")
+                if peft:
+                    self.peft_config = {"default": {"r": 16}}
+                    self.base_model = types.SimpleNamespace(model=types.SimpleNamespace(config=self.config))
+
+            def state_dict(self) -> dict[str, _FakeTensor]:
+                return {"w": _FakeTensor([[1.0, 2.0]], dtype="bf16", device="tpu:0")}
+
+        tr_mod = types.ModuleType("transformers")
+        tr_mod.WhisperForConditionalGeneration = _FakeWhisper
+        peft_mod = types.ModuleType("peft")
+        peft_mod.get_peft_model = lambda base, _cfg: base
+
+        with mock.patch.dict(sys.modules, {"transformers": tr_mod, "peft": peft_mod}):
+            orig_full = _FakeTpuModel(peft=False)
+            cpu_full = asr_mod._build_cpu_eval_whisper(orig_full, _FakeTorch)
+            self.assertTrue(cpu_full.is_eval and cpu_full.config.use_cache)
+            self.assertFalse(orig_full.config.use_cache)
+            self.assertEqual(loaded_sds[-1]["w"].device, "cpu")
+            self.assertEqual(loaded_sds[-1]["w"].dtype, "fp32")
+
+            orig_peft = _FakeTpuModel(peft=True)
+            cpu_peft = asr_mod._build_cpu_eval_whisper(orig_peft, _FakeTorch)
+            self.assertTrue(cpu_peft.is_eval and merged_calls == [True])
+            self.assertFalse(orig_peft.config.use_cache)
+
+        # Verify hybrid TPU-encoder static batching + CPU FP32 decoder slicing in evaluate_model
+        enc_batch_shapes: list[tuple[int, ...]] = []
+        cpu_enc_shapes: list[tuple[int, ...]] = []
+        train_called: list[bool] = []
+
+        class _FakeEvalModel:
+            def __init__(self) -> None:
+                self.config = types.SimpleNamespace(use_cache=False)
+
+            def eval(self) -> None:
+                pass
+
+            def train(self) -> None:
+                train_called.append(True)
+
+            def get_encoder(self) -> Any:
+                def _enc(feats: _FakeTensor) -> Any:
+                    enc_batch_shapes.append(feats.shape)
+                    return types.SimpleNamespace(last_hidden_state=feats)
+
+                return _enc
+
+        class _FakeCpuEval:
+            def generate(self, **kw: Any) -> list[list[int]]:
+                enc_out = kw["encoder_outputs"]
+                cpu_enc_shapes.append(enc_out.last_hidden_state.shape)
+                return [[1] for _ in range(enc_out.last_hidden_state.shape[0])]
+
+        class _FakeProc:
+            def feature_extractor(self, wavs: list[Any], sampling_rate: int = 16000, return_tensors: str = "pt") -> Any:
+                return types.SimpleNamespace(input_features=_FakeTensor([[0.1, 0.2] for _ in wavs], dtype="fp32", device="cpu"))
+
+            def batch_decode(self, gen: Any, skip_special_tokens: bool = True) -> list[str]:
+                return ["বাংলা" for _ in gen]
+
+        eval_torch = types.ModuleType("torch")
+        eval_torch.inference_mode = contextlib.nullcontext
+        eval_torch.zeros = lambda shape, dtype="fp32": _FakeTensor([[0.0] * shape[1] for _ in range(shape[0])], dtype=dtype, device="cpu")
+        eval_torch.cat = lambda tensors, dim=0: _FakeTensor([r for t in tensors for r in t._rows], dtype=tensors[0].dtype, device=tensors[0].device)
+        eval_torch.amp = types.SimpleNamespace(autocast=lambda *_a, **_kw: contextlib.nullcontext())
+
+        j_mod = types.ModuleType("jiwer")
+        j_mod.wer = lambda refs, hyps: 0.0 if refs == hyps else 1.0
+        j_mod.cer = lambda refs, hyps: 0.0 if refs == hyps else 1.0
+
+        eval_model = _FakeEvalModel()
+        eval_sets = {
+            "fleurs_bn_test": [
+                {"path": "a", "norm": "বাংলা"},
+                {"path": "b", "norm": "বাংলা"},
+                {"path": "c", "norm": "বাংলা"},
+            ]
+        }
+        with (
+            mock.patch.dict(sys.modules, {"torch": eval_torch, "jiwer": j_mod}),
+            mock.patch.object(asr_mod, "_load_pcm16", return_value=[0.0] * 160),
+            mock.patch.object(asr_mod, "_sync_device"),
+            mock.patch.object(asr_mod, "_build_cpu_eval_whisper", return_value=_FakeCpuEval()),
+            mock.patch.object(asr_mod.gc, "collect") as mock_gc,
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            ev = asr_mod.evaluate_model(eval_model, _FakeProc(), eval_sets, device="tpu:0", dtype="bf16", batch_size=2)
+        self.assertEqual(ev["fleurs_bn_test"]["wer_pct"], 0.0)
+        self.assertEqual(enc_batch_shapes, [(2, 2), (2, 2)])
+        self.assertEqual(cpu_enc_shapes, [(2, 2), (1, 2)])
+        self.assertFalse(eval_model.config.use_cache)
+        self.assertEqual(train_called, [True])
+        mock_gc.assert_called_once()
+
+    def test_w2vbert_tpu_static_buckets_and_pyctcdecode_nodeps(self) -> None:
+        w2v_path = REPO_ROOT / "scripts" / "v3" / "train_w2vbert_ctc_v3.py"
+        w2v_mod = load_script_module(w2v_path, "shobdo_test_w2v_tpu_buckets")
+        w2v_src = w2v_path.read_text(encoding="utf-8")
+        soup_src = (REPO_ROOT / "scripts" / "v3" / "model_soup_v3.py").read_text(encoding="utf-8")
+
+        self.assertEqual(
+            w2v_mod._compute_ctc_batch_config(16.0, backend="tpu"),
+            {"train_bs": 4, "grad_accum": 8, "eval_bs": 8, "use_grad_ckpt": True},
+        )
+        self.assertIn('"--no-deps", "pyctcdecode"', w2v_src)
+        self.assertIn('"pygtrie", "hypothesis"', w2v_src)
+        self.assertIn('if is_cuda:', w2v_src)
+        self.assertNotIn('if device == "cuda":', w2v_src)
+        self.assertIn('"--no-deps", "pyctcdecode"', soup_src)
+        self.assertIn('"pygtrie", "hypothesis"', soup_src)
+        self.assertIn("_tpu_constraint_args", soup_src)
+
+        class _Arr:
+            def __init__(self, shape: tuple[int, ...], dtype: str = "fp32", device: str = "cpu") -> None:
+                self.shape = shape
+                self.dtype = dtype
+                self.device = device
+
+            def __getitem__(self, sl: Any) -> "_Arr":
+                if len(self.shape) == 3:
+                    return _Arr((self.shape[0], sl[1].stop, self.shape[2]), dtype=self.dtype, device=self.device)
+                return _Arr((self.shape[0], sl[1].stop), dtype=self.dtype, device=self.device)
+
+        def _fake_cat(tensors: list[_Arr], dim: int = 0) -> _Arr:
+            sh = list(tensors[0].shape)
+            sh[dim] = sum(t.shape[dim] for t in tensors)
+            return _Arr(tuple(sh), dtype=tensors[0].dtype, device=tensors[0].device)
+
+        torch_mod = types.ModuleType("torch")
+        torch_mod.zeros = lambda shape, dtype="fp32", device="cpu": _Arr(tuple(shape), dtype=dtype, device=device)
+        torch_mod.cat = _fake_cat
+
+        with mock.patch.dict(sys.modules, {"torch": torch_mod}):
+            f1, a1 = w2v_mod._pad_ctc_features_for_tpu(_Arr((2, 300, 80)), _Arr((2, 300)), target_bs=4)
+            f2, a2 = w2v_mod._pad_ctc_features_for_tpu(_Arr((2, 1200, 80)), _Arr((2, 1200)), target_bs=4)
+        self.assertEqual(f1.shape, (4, 512, 80))
+        self.assertEqual(a1.shape, (4, 512))
+        self.assertEqual(f2.shape, (4, 1024, 80))
+        self.assertEqual(a2.shape, (4, 1024))
+
+    def test_autoresearch_tpu_busy_backoff_and_stale_running_reset(self) -> None:
+        ar_path = REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py"
+        ar_mod = load_script_module(ar_path, "shobdo_test_ar_tpu_backoff")
+        ar_src = ar_path.read_text(encoding="utf-8")
+
+        graph = {
+            "nodes": {
+                "KEEP-1": {"status": "KEEP"},
+                "RUN-ACTIVE": {"status": "running"},
+                "RUN-STALE": {"status": "running"},
+            }
+        }
+        reset_ids = ar_mod._reset_stale_running_nodes(graph, {"RUN-ACTIVE"})
+        self.assertEqual(reset_ids, ["RUN-STALE"])
+        self.assertEqual(graph["nodes"]["RUN-STALE"]["status"], "pending")
+        self.assertEqual(graph["nodes"]["RUN-ACTIVE"]["status"], "running")
+        self.assertEqual(graph["nodes"]["KEEP-1"]["status"], "KEEP")
+
+        backoff: dict[str, float] = {}
+        dead_tiers: dict[str, float] = {}
+        q: list[dict[str, Any]] = []
+        spec = {"exp_id": "V3-TPU-TEST", "_alloc_retries": 0, "preferred_account": "muhib"}
+        ok = ar_mod._handle_alloc_failure(
+            spec,
+            "muhib",
+            q,
+            backoff,
+            dead_tiers,
+            "Allocation refused (precondition failed)",
+            100.0,
+            max_retries=6,
+            has_active_gpu=True,
+        )
+        self.assertTrue(ok)
+        self.assertEqual(backoff["muhib"], 100.0 + ar_mod.ALLOC_BACKOFF_S * 2)
+        self.assertIn("acct_has_active_tpu", ar_src)
+        self.assertIn("has_active_gpu=(acct_has_active_gpu or acct_has_active_tpu)", ar_src)
 
 
 if __name__ == "__main__":

@@ -30,6 +30,8 @@ def _hf_write_token() -> str | None:
 
 
 def _ensure_deps() -> None:
+    from scripts.v3.train_asr_v3 import _tpu_constraint_args
+
     core_pkgs = [
         "transformers>=4.49,<5",
         "peft",
@@ -41,9 +43,12 @@ def _ensure_deps() -> None:
         "huggingface_hub",
         "scipy",
         "safetensors",
-        "pyctcdecode",
     ]
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", *core_pkgs], check=True)
+    c_args = _tpu_constraint_args()
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", *c_args, *core_pkgs], check=True)
+    if importlib.util.find_spec("pyctcdecode") is None:
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", *c_args, "pygtrie", "hypothesis"], check=False)
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "pyctcdecode"], check=False)
     kenlm_env = {**os.environ, "CMAKE_POLICY_VERSION_MINIMUM": "3.5"}
     if importlib.util.find_spec("kenlm") is None:
         subprocess.run([sys.executable, "-m", "pip", "install", "-q", "kenlm"], env=kenlm_env, check=False)

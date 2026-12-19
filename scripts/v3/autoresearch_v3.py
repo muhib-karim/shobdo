@@ -1775,6 +1775,16 @@ def _probe_infra_ready() -> tuple[bool, bool]:
     return corpus_ok, kenlm_ok
 
 
+def _reset_stale_running_nodes(graph: dict[str, Any], active_ids: set[str]) -> list[str]:
+    """Reset DAG nodes stuck in 'running' state that have no live adopted process back to 'pending'."""
+    reset_ids: list[str] = []
+    for eid, node in (graph.get("nodes") or {}).items():
+        if isinstance(node, dict) and str(node.get("status") or "") == "running" and str(eid) not in active_ids:
+            node["status"] = "pending"
+            reset_ids.append(str(eid))
+    return sorted(reset_ids)
+
+
 def _print_status() -> int:
     if STATE_PATH.is_file():
         print("=== AUTORESEARCH V3 STATE ===")
@@ -1945,6 +1955,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"[autoresearch-v3] Adopted {spec['exp_id']} ({acct}/{sess}, gpu={gpu}) pid={proc.pid}", flush=True)
                 time.sleep(5.0)
 
+        stale_reset = _reset_stale_running_nodes(graph, set(active_jobs.keys()))
+        if stale_reset:
+            print(f"[autoresearch-v3] Reset stale running DAG nodes -> pending: {stale_reset}", flush=True)
         corpus_ready, kenlm_ready = _probe_infra_ready()
         print(f"[autoresearch-v3] Infra status | corpus_ready={corpus_ready} | kenlm_ready={kenlm_ready}", flush=True)
         queue = propose_next_experiments(
@@ -2013,6 +2026,12 @@ def main(argv: list[str] | None = None) -> int:
                         and not _is_tpu_label(str(j.get("gpu") or ""))
                         for j in active_jobs.values()
                     )
+                    acct_has_active_tpu = is_tpu_job and any(
+                        j.get("account") == acct
+                        and (str(j.get("lane") or "") == "tpu" or _is_tpu_label(str(j.get("gpu") or "")))
+                        and str(j.get("gpu") or "") not in ("provisioning", "CPU", "CPU-HM")
+                        for j in active_jobs.values()
+                    )
                     requeued = _handle_alloc_failure(
                         spec,
                         acct,
@@ -2022,7 +2041,7 @@ def main(argv: list[str] | None = None) -> int:
                         log_tail,
                         now_mono,
                         max_retries=48,
-                        has_active_gpu=acct_has_active_gpu,
+                        has_active_gpu=(acct_has_active_gpu or acct_has_active_tpu),
                     )
                     delta_s = max(0.0, target_backoff.get(acct, now_mono) - now_mono)
                     bo_key = f"{acct}:cpu" if is_cpu_job else (f"{acct}:tpu" if is_tpu_job else acct)

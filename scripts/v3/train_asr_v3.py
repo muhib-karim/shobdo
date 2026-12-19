@@ -271,7 +271,7 @@ def _tpu_constraint_args() -> list[str]:
     if not has_tpu_pkg and os.environ.get("PJRT_DEVICE", "").upper() != "TPU" and not os.environ.get("TPU_ACCELERATOR_TYPE"):
         return []
     pins: list[str] = []
-    for pkg in ("torch", "torch_tpu", "torch-tpu"):
+    for pkg in ("torch", "torch_tpu", "torch-tpu", "numpy"):
         try:
             ver = importlib.metadata.version(pkg)
             pins.append(f"{pkg}=={ver}")
@@ -1486,6 +1486,69 @@ def _save_model_safely(model: Any, processor: Any, save_dir: Path, backend: str,
     processor.save_pretrained(save_dir)
 
 
+def _configure_backend_precision(torch_mod: Any, backend: str) -> None:
+    """Configure matmul/backend precision safely for TPU (medium) vs CUDA (high/TF32)."""
+    try:
+        if str(backend).lower() == "tpu":
+            if hasattr(torch_mod, "set_float32_matmul_precision"):
+                torch_mod.set_float32_matmul_precision("medium")
+            return
+        if hasattr(torch_mod.backends, "cuda") and hasattr(torch_mod.backends.cuda, "matmul"):
+            torch_mod.backends.cuda.matmul.allow_tf32 = True
+        if hasattr(torch_mod.backends, "cudnn"):
+            torch_mod.backends.cudnn.benchmark = True
+        if hasattr(torch_mod, "set_float32_matmul_precision"):
+            torch_mod.set_float32_matmul_precision("high")
+    except Exception:
+        pass
+
+
+def _should_run_initial_eval(
+    skip_initial_eval: bool,
+    *,
+    resumed_step: int,
+    resumed_from_hf: bool,
+    branched_from_root: bool,
+    history_len: int,
+    backend: str,
+) -> bool:
+    """Skip slow step-0 zero-shot baseline eval on TPU (already benchmarked in V3-SOTA-BENCH-02)."""
+    if (
+        str(backend).lower() == "tpu"
+        and int(resumed_step) == 0
+        and not resumed_from_hf
+        and not branched_from_root
+    ):
+        return False
+    return (not (skip_initial_eval and int(resumed_step) > 0)) or (int(history_len) == 0)
+
+
+def _build_cpu_eval_whisper(model: Any, torch_mod: Any) -> Any:
+    """Build an isolated CPU FP32 Whisper eval copy without mutating TPU model/optimizer state."""
+    import copy
+    from transformers import WhisperForConditionalGeneration
+
+    cpu_sd = {
+        k: v.detach().cpu().to(dtype=torch_mod.float32)
+        for k, v in model.state_dict().items()
+    }
+    if hasattr(model, "peft_config") and hasattr(model, "base_model"):
+        from peft import get_peft_model
+
+        base_cpu = WhisperForConditionalGeneration(model.base_model.model.config)
+        wrapped = get_peft_model(base_cpu, copy.deepcopy(model.peft_config["default"]))
+        wrapped.load_state_dict(cpu_sd, strict=True)
+        cpu_eval = wrapped.merge_and_unload()
+    else:
+        cpu_eval = WhisperForConditionalGeneration(model.config)
+        cpu_eval.load_state_dict(cpu_sd, strict=True)
+    if getattr(model, "generation_config", None) is not None:
+        cpu_eval.generation_config = copy.deepcopy(model.generation_config)
+    cpu_eval.config.use_cache = True
+    cpu_eval.eval()
+    return cpu_eval
+
+
 def evaluate_model(
     model,
     processor,
@@ -1498,6 +1561,7 @@ def evaluate_model(
     chunk_eval_sec: float = 0.0,
 ) -> dict[str, dict[str, float]]:
     import contextlib
+    import types
     import jiwer
     import torch
 
@@ -1519,6 +1583,17 @@ def evaluate_model(
     # Never set small no_repeat_ngram_size on Whisper Bengali: UTF-8 byte-BPE uses 3 tokens/char
     # (0xE0 0xA6/0xA7 XX), so 4-gram blocking bans valid recurring Bengali characters and spikes WER to ~84%.
     extra_gen: dict[str, Any] = {}
+    cpu_eval = None
+    bmo_cls: Any = None
+    if is_tpu:
+        _sync_device(torch, "tpu")
+        cpu_eval = _build_cpu_eval_whisper(model, torch)
+        try:
+            from transformers.modeling_outputs import BaseModelOutput as _BMO
+
+            bmo_cls = _BMO
+        except Exception:
+            bmo_cls = lambda last_hidden_state: types.SimpleNamespace(last_hidden_state=last_hidden_state)
 
     def _infer_windows(wav_list: list[Any], *, split_name: str = "", progress_sec: float = 180.0) -> list[str]:
         out_texts: list[str] = []
@@ -1528,33 +1603,67 @@ def evaluate_model(
         cur_bs = max(1, int(batch_size))
         while idx0 < total_n:
             wbatch = wav_list[idx0 : idx0 + cur_bs]
-            feats = processor.feature_extractor(wbatch, sampling_rate=16000, return_tensors="pt").input_features.to(device=device, dtype=feat_dtype)
-            if is_cuda and autocast_fn is not None:
-                ac_ctx = autocast_fn("cuda", dtype=dtype, enabled=True)
-            elif is_tpu and autocast_fn is not None:
-                ac_ctx = autocast_fn("tpu", dtype=dtype, enabled=True)
-            else:
-                ac_ctx = contextlib.nullcontext()
-            try:
+            feats_cpu = processor.feature_extractor(wbatch, sampling_rate=16000, return_tensors="pt").input_features
+            if is_tpu and cpu_eval is not None:
+                real_b = int(feats_cpu.shape[0])
+                if real_b < cur_bs:
+                    pad_zeros = torch.zeros((cur_bs - real_b, *feats_cpu.shape[1:]), dtype=feats_cpu.dtype)
+                    feats_pad = torch.cat([feats_cpu, pad_zeros], dim=0)
+                else:
+                    feats_pad = feats_cpu
+                feats_tpu = feats_pad.to(device=device, dtype=feat_dtype)
+                ac_ctx = autocast_fn("tpu", dtype=dtype, enabled=True) if autocast_fn is not None else contextlib.nullcontext()
                 with torch.inference_mode(), ac_ctx:
-                    gen = model.generate(
-                        input_features=feats,
-                        language="bn",
-                        task="transcribe",
-                        max_new_tokens=440,
-                        num_beams=beams,
-                        **extra_gen,
-                    )
-            except RuntimeError as oom_exc:
-                oom_cls = getattr(getattr(torch, "cuda", None), "OutOfMemoryError", ())
-                is_oom = (isinstance(oom_exc, oom_cls) if oom_cls else False) or ("out of memory" in str(oom_exc).lower())
-                if is_oom and cur_bs > 1:
-                    if is_cuda:
-                        torch.cuda.empty_cache()
-                    cur_bs = max(1, cur_bs // 2)
-                    print(f"[asr-v3] Eval OOM; reducing eval batch_size -> {cur_bs}", flush=True)
-                    continue
-                raise
+                    enc_raw = model.get_encoder()(feats_tpu)
+                    enc_hid = getattr(enc_raw, "last_hidden_state", enc_raw[0] if isinstance(enc_raw, (tuple, list)) else enc_raw)
+                    enc_cpu = enc_hid[:real_b].detach().cpu().float()
+                enc_out = bmo_cls(last_hidden_state=enc_cpu)
+                try:
+                    with torch.inference_mode():
+                        gen = cpu_eval.generate(
+                            encoder_outputs=enc_out,
+                            language="bn",
+                            task="transcribe",
+                            max_new_tokens=320,
+                            num_beams=beams,
+                            **extra_gen,
+                        )
+                except (TypeError, ValueError):
+                    with torch.inference_mode():
+                        gen = cpu_eval.generate(
+                            input_features=feats_cpu.float(),
+                            language="bn",
+                            task="transcribe",
+                            max_new_tokens=320,
+                            num_beams=beams,
+                            **extra_gen,
+                        )
+            else:
+                feats = feats_cpu.to(device=device, dtype=feat_dtype)
+                if is_cuda and autocast_fn is not None:
+                    ac_ctx = autocast_fn("cuda", dtype=dtype, enabled=True)
+                else:
+                    ac_ctx = contextlib.nullcontext()
+                try:
+                    with torch.inference_mode(), ac_ctx:
+                        gen = model.generate(
+                            input_features=feats,
+                            language="bn",
+                            task="transcribe",
+                            max_new_tokens=440,
+                            num_beams=beams,
+                            **extra_gen,
+                        )
+                except RuntimeError as oom_exc:
+                    oom_cls = getattr(getattr(torch, "cuda", None), "OutOfMemoryError", ())
+                    is_oom = (isinstance(oom_exc, oom_cls) if oom_cls else False) or ("out of memory" in str(oom_exc).lower())
+                    if is_oom and cur_bs > 1:
+                        if is_cuda:
+                            torch.cuda.empty_cache()
+                        cur_bs = max(1, cur_bs // 2)
+                        print(f"[asr-v3] Eval OOM; reducing eval batch_size -> {cur_bs}", flush=True)
+                        continue
+                    raise
             out_texts.extend(processor.batch_decode(gen, skip_special_tokens=True))
             idx0 += len(wbatch)
             if split_name and total_n > cur_bs and idx0 < total_n:
@@ -1565,55 +1674,60 @@ def evaluate_model(
         return out_texts
 
     results: dict[str, dict[str, float]] = {}
-    for name, items in eval_sets.items():
-        refs, hyps = [], []
-        if chunk_eval_sec > 0.0:
-            flat_wavs: list[Any] = []
-            spans: list[tuple[int, int]] = []
-            for it in items:
-                wav = _load_pcm16(Path(it["path"]))
-                wins = _split_eval_windows(wav, max_sec=chunk_eval_sec, overlap_sec=0.35)
-                start_i = len(flat_wavs)
-                flat_wavs.extend(wins)
-                spans.append((start_i, len(flat_wavs)))
-            win_texts = _infer_windows(flat_wavs, split_name=name) if flat_wavs else []
-            for it, (s_i, e_i) in zip(items, spans):
-                hyp = _stitch_chunk_texts(win_texts[s_i:e_i])
-                refs.append(it["norm"])
-                hyps.append(normalize_eval_text(hyp) or "<empty>")
-        else:
-            last_log = time.monotonic()
-            total_items = len(items)
-            for i in range(0, total_items, batch_size):
-                batch = items[i : i + batch_size]
-                wavs = [_load_pcm16(Path(it["path"])) for it in batch]
-                texts = _infer_windows(wavs)
-                for it, hyp in zip(batch, texts):
+    try:
+        for name, items in eval_sets.items():
+            refs, hyps = [], []
+            if chunk_eval_sec > 0.0:
+                flat_wavs: list[Any] = []
+                spans: list[tuple[int, int]] = []
+                for it in items:
+                    wav = _load_pcm16(Path(it["path"]))
+                    wins = _split_eval_windows(wav, max_sec=chunk_eval_sec, overlap_sec=0.35)
+                    start_i = len(flat_wavs)
+                    flat_wavs.extend(wins)
+                    spans.append((start_i, len(flat_wavs)))
+                win_texts = _infer_windows(flat_wavs, split_name=name) if flat_wavs else []
+                for it, (s_i, e_i) in zip(items, spans):
+                    hyp = _stitch_chunk_texts(win_texts[s_i:e_i])
                     refs.append(it["norm"])
                     hyps.append(normalize_eval_text(hyp) or "<empty>")
-                done_n = min(total_items, i + len(batch))
-                if total_items > batch_size and done_n < total_items:
-                    now_m = time.monotonic()
-                    if now_m - last_log >= 180.0:
-                        print(f"[asr-v3]   eval {name}: {done_n}/{total_items} clips...", flush=True)
-                        last_log = now_m
-        if not refs:
-            results[name] = {"wer_pct": 100.0, "cer_pct": 100.0, "canonical_wer_pct": 100.0, "n": 0}
-            continue
-        wer = float(jiwer.wer(refs, hyps)) * 100.0
-        cer = float(jiwer.cer(refs, hyps)) * 100.0
-        can_refs = [normalize_eval_text(canonicalize_bangla_target(r)) or r for r in refs]
-        can_hyps = [normalize_eval_text(canonicalize_bangla_target(h)) or "<empty>" for h in hyps]
-        can_wer = float(jiwer.wer(can_refs, can_hyps)) * 100.0
-        results[name] = {
-            "wer_pct": round(wer, 2),
-            "cer_pct": round(cer, 2),
-            "canonical_wer_pct": round(can_wer, 2),
-            "n": len(refs),
-        }
-        print(f"[asr-v3]   eval {name}: wer={wer:.2f}% cer={cer:.2f}% (n={len(refs)})", flush=True)
-    model.config.use_cache = was_cache
-    model.train()
+            else:
+                last_log = time.monotonic()
+                total_items = len(items)
+                for i in range(0, total_items, batch_size):
+                    batch = items[i : i + batch_size]
+                    wavs = [_load_pcm16(Path(it["path"])) for it in batch]
+                    texts = _infer_windows(wavs)
+                    for it, hyp in zip(batch, texts):
+                        refs.append(it["norm"])
+                        hyps.append(normalize_eval_text(hyp) or "<empty>")
+                    done_n = min(total_items, i + len(batch))
+                    if total_items > batch_size and done_n < total_items:
+                        now_m = time.monotonic()
+                        if now_m - last_log >= 180.0:
+                            print(f"[asr-v3]   eval {name}: {done_n}/{total_items} clips...", flush=True)
+                            last_log = now_m
+            if not refs:
+                results[name] = {"wer_pct": 100.0, "cer_pct": 100.0, "canonical_wer_pct": 100.0, "n": 0}
+                continue
+            wer = float(jiwer.wer(refs, hyps)) * 100.0
+            cer = float(jiwer.cer(refs, hyps)) * 100.0
+            can_refs = [normalize_eval_text(canonicalize_bangla_target(r)) or r for r in refs]
+            can_hyps = [normalize_eval_text(canonicalize_bangla_target(h)) or "<empty>" for h in hyps]
+            can_wer = float(jiwer.wer(can_refs, can_hyps)) * 100.0
+            results[name] = {
+                "wer_pct": round(wer, 2),
+                "cer_pct": round(cer, 2),
+                "canonical_wer_pct": round(can_wer, 2),
+                "n": len(refs),
+            }
+            print(f"[asr-v3]   eval {name}: wer={wer:.2f}% cer={cer:.2f}% (n={len(refs)})", flush=True)
+    finally:
+        if cpu_eval is not None:
+            del cpu_eval
+            gc.collect()
+        model.config.use_cache = was_cache
+        model.train()
     return results
 
 
@@ -1669,18 +1783,9 @@ def main() -> int:
     from peft import LoraConfig, PeftModel, get_peft_model
     from transformers import WhisperForConditionalGeneration, WhisperProcessor, get_cosine_schedule_with_warmup
 
-    try:
-        if hasattr(torch.backends, "cuda") and hasattr(torch.backends.cuda, "matmul"):
-            torch.backends.cuda.matmul.allow_tf32 = True
-        if hasattr(torch.backends, "cudnn"):
-            torch.backends.cudnn.benchmark = True
-        if hasattr(torch, "set_float32_matmul_precision"):
-            torch.set_float32_matmul_precision("high")
-    except Exception:
-        pass
-
     t_start = time.monotonic()
     device, backend, vram_gb, use_bf16 = _resolve_asr_device(torch)
+    _configure_backend_precision(torch, backend)
     is_cuda = backend == "cuda"
     is_tpu = backend == "tpu"
     dtype = torch.bfloat16 if use_bf16 else (torch.float16 if is_cuda else torch.float32)
@@ -1983,7 +2088,14 @@ def main() -> int:
         _hf_call_retry(api.upload_folder, label=f"upload_folder {args.hf_repo}", **upload_kw)
         print(f"[asr-v3] Pushed checkpoint + metrics to {args.hf_repo} ({subdir or 'root'}) at step={step}", flush=True)
 
-    if not (args.skip_initial_eval and resumed_step > 0) or not history:
+    if _should_run_initial_eval(
+        args.skip_initial_eval,
+        resumed_step=resumed_step,
+        resumed_from_hf=resumed_from_hf,
+        branched_from_root=branched_from_root,
+        history_len=len(history),
+        backend=backend,
+    ):
         step0_beams = 1 if (resumed_step == 0 and not resumed_from_hf and not branched_from_root) else args.eval_beams
         step0 = evaluate_model(
             model,
@@ -2003,6 +2115,8 @@ def main() -> int:
         best_comp_wer = min(best_comp_wer, cur0_comp) if has_prev_comp_best else cur0_comp
         if resumed_step == 0:
             _upload_state(resumed_step, history, best_wer, best_comp_wer, upload_weights=False)
+    elif is_tpu and resumed_step == 0 and not resumed_from_hf and not branched_from_root:
+        print("[asr-v3] Skipping step-0 zero-shot baseline eval on TPU (already benchmarked in V3-SOTA-BENCH-02)", flush=True)
     else:
         print(f"[asr-v3] Skipping initial eval (resumed_step={resumed_step}, history_len={len(history)}, best_wer={best_wer}, best_comp_wer={best_comp_wer})", flush=True)
 
