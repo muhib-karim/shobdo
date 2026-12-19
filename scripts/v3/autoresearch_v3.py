@@ -1345,8 +1345,15 @@ def _adopt_mapping() -> dict[tuple[str, str], dict[str, Any]]:
     }
 
 
+_DEDICATED_ARTIFACT_TRACKS = frozenset({"asr_rescore", "asr_ensemble", "asr_sota_bench"})
+
+
 def _repo_target_key(job: dict[str, Any]) -> tuple[str, str]:
-    return (str(job["hf_repo"]), str(job.get("hf_subdir") or "").strip("/"))
+    track = str(job.get("track") or "")
+    subdir = str(job.get("hf_subdir") or "").strip("/")
+    if track in _DEDICATED_ARTIFACT_TRACKS and not subdir:
+        return (str(job["hf_repo"]), f"__track__:{track}")
+    return (str(job["hf_repo"]), subdir)
 
 
 def _is_alloc_failure(rc: int, log_tail: str, exp_data: dict[str, Any] | None = None) -> bool:

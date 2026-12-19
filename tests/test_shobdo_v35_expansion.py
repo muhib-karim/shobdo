@@ -256,6 +256,41 @@ class TestResearchGraphWave3Proposals(unittest.TestCase):
         self.assertEqual(props["V3-NBEST-KENLM-ROVER-01"]["tiers"], "CPU-HM,CPU")
         self.assertIs(props["V3-NBEST-KENLM-ROVER-01"]["keep_warm"], False)
 
+    def test_select_next_experiment_dispatches_cpu_rescore_alongside_flagship_and_backoffs(self) -> None:
+        rg = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_rescore")
+        ar = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_rescore")
+        rescore_spec = {item["exp_id"]: item for item in rg._seed_v6_catalog()}["V3-NBEST-KENLM-ROVER-01"]
+
+        active_jobs = {
+            "V3-ASR-ROOT-V6-M1-M2-M1-M1": {
+                "account": "muhib",
+                "session": "shobdo-v3-asr-flagship-tpu",
+                "gpu": "V5E1",
+                "lane": "tpu",
+                "spec": {
+                    "exp_id": "V3-ASR-ROOT-V6-M1-M2-M1-M1",
+                    "track": "asr_flagship",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr",
+                    "hf_subdir": "",
+                },
+            }
+        }
+        self.assertNotEqual(
+            ar._repo_target_key(active_jobs["V3-ASR-ROOT-V6-M1-M2-M1-M1"]["spec"]),
+            ar._repo_target_key(rescore_spec),
+        )
+        now = 1000.0
+        choice = ar._select_next_experiment(
+            [rescore_spec],
+            active_jobs,
+            account_counts={"muhib": 1, "karim": 0},
+            backoff_until={"muhib": now + 600.0, "karim": now + 600.0},
+            cpu_backoff_until={"muhib": 0.0, "karim": 0.0},
+            tpu_backoff_until={"muhib": now + 600.0, "karim": now + 600.0},
+            now_mono=now,
+        )
+        self.assertEqual(choice, (0, "muhib"))
+
 
 class TestCommandCenterAndPaperTablesV35(unittest.TestCase):
     def test_build_command_center_html_has_four_svgs_and_no_em_dash(self) -> None:
@@ -327,6 +362,35 @@ class TestCommandCenterAndPaperTablesV35(unittest.TestCase):
             self.assertEqual(proc_empty.returncode, 0, proc_empty.stderr)
             self.assertTrue((empty_out / "tab_v35_sota.tex").is_file())
             self.assertTrue((empty_out / "tab_v35_tracks.tex").is_file())
+
+    def test_v35_snapshot_deterministic_and_command_center_fallback(self) -> None:
+        snap_path = REPO_ROOT / "results" / "telemetry" / "v35_snapshot.json"
+        self.assertTrue(snap_path.is_file(), f"Missing committed snapshot {snap_path}")
+        raw = snap_path.read_text(encoding="utf-8")
+        self.assertNotIn(EM_DASH, raw)
+        snap_obj = strict_json_loads(raw)
+        assert_all_numbers_finite(snap_obj)
+        self.assertLess(snap_path.stat().st_size, 40000)
+
+        tbl_script = REPO_ROOT / "scripts" / "v3" / "build_paper_v35_tables.py"
+        tbl_mod = load_script_module(tbl_script, "shobdo_test_tbl_snap_v35")
+        rendered_tables = tbl_mod.render_all(
+            None,
+            REPO_ROOT / "autoresearch" / "v3_results.tsv",
+            REPO_ROOT / "autoresearch" / "v3_graph.json",
+            snapshot=snap_obj,
+        )
+        for fname, expected in rendered_tables.items():
+            disk = (REPO_ROOT / "paper" / "generated" / "tables" / fname).read_text(encoding="utf-8")
+            self.assertEqual(disk, expected, f"Snapshot render drift for {fname}")
+
+        cc_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "build_command_center.py", "shobdo_test_cc_snap_v35")
+        with tempfile.TemporaryDirectory() as tmp:
+            html_snap = cc_mod.build_command_center_html(results_dir=Path(tmp))
+            self.assertNotIn(EM_DASH, html_snap)
+            self.assertIn("Shobdo Flagship 809M", html_snap)
+            self.assertIn("tugstugi Whisper-Med", html_snap)
+            self.assertIn("24.54%", html_snap)
 
 
 class TestStaticSpaceBundleV35(unittest.TestCase):

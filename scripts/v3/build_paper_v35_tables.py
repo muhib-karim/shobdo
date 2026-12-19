@@ -16,6 +16,39 @@ DEFAULT_OUT_DIR = REPO_ROOT / "paper" / "generated" / "tables"
 DEFAULT_RESULTS_DIR = REPO_ROOT / "results" / "v3"
 DEFAULT_TSV_PATH = REPO_ROOT / "autoresearch" / "v3_results.tsv"
 DEFAULT_GRAPH_PATH = REPO_ROOT / "autoresearch" / "v3_graph.json"
+DEFAULT_SNAPSHOT_PATH = REPO_ROOT / "results" / "telemetry" / "v35_snapshot.json"
+
+SNAPSHOT_REL_FILES: tuple[str, ...] = (
+    "v3-sota-bench-02/eval_metrics.json",
+    "v3-asr-root-v6-m1-m2-m1/eval_metrics.json",
+    "asr_mobile/eval_metrics.json",
+    "asr_ensemble/eval_metrics.json",
+    "v3-w2vbert-01-m3/eval_metrics.json",
+    "asr_qwen17b/eval_metrics.json",
+    "asr_kenlm/eval_metrics.json",
+    "doc_v4_htrd/eval_metrics.json",
+    "doc/eval_metrics.json",
+    "tts_v4_polish/eval_metrics.json",
+    "tts/eval_metrics.json",
+    "asr_corpus/eval_metrics.json",
+    "asr_mobile/offline_exports.json",
+    "asr/offline_exports.json",
+)
+
+PINNED_HISTORY_STEPS: dict[str, tuple[int, ...]] = {
+    "v3-asr-root-v6-m1-m2-m1/eval_metrics.json": (2400,),
+    "asr_mobile/eval_metrics.json": (1250,),
+}
+
+SNAPSHOT_NODE_SIZE_IDS: tuple[str, ...] = (
+    "V3-ASR-ROOT-V6-M1-M2-M1",
+    "V3-ASR-ROOT-V6-M3",
+    "V3-W2VBERT-01-M3",
+    "V3-QWEN3-ASR-17B-01",
+    "V3-ENS-EVAL-01",
+    "V3-MOB-002",
+    "V3-MOB-V6-02",
+)
 
 SPLIT_COLS: tuple[tuple[str, str], ...] = (
     ("fleurs_bn_test", "FLEURS"),
@@ -253,17 +286,204 @@ def _fmt_pct_cell(val: float | None, is_best: bool) -> str:
     return f"\\textbf{{{txt}}}" if is_best else txt
 
 
-def build_tab_v35_sota(results_dir: Path) -> str:
+def _compact_split_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for sp, val in metrics.items():
+        if not isinstance(val, dict):
+            continue
+        entry: dict[str, Any] = {}
+        for k in ("wer_pct", "cer_pct", "cell_f1", "brand_f1", "dosage_f1", "json_valid_pct", "n", "kenlm_active"):
+            if k in val and val[k] is not None:
+                entry[k] = val[k]
+        if entry:
+            out[sp] = entry
+    return out
+
+
+def _compact_history_entry(ent: dict[str, Any], *, kind: str) -> dict[str, Any]:
+    compact: dict[str, Any] = {}
+    for k in ("step", "epoch", "sample_tag"):
+        if k in ent and ent[k] is not None:
+            compact[k] = ent[k]
+    metrics = ent.get("metrics")
+    if isinstance(metrics, dict):
+        if kind == "tts":
+            compact["metrics"] = {
+                k: metrics[k]
+                for k in ("roundtrip_cer_pct", "shobdo_asr_cer_pct")
+                if k in metrics and metrics[k] is not None
+            }
+        else:
+            compact["metrics"] = _compact_split_metrics(metrics)
+    return compact
+
+
+def _compact_eval_payload(rel_path: str, data: dict[str, Any]) -> dict[str, Any]:
+    """Keep only verified, finite summary fields needed by paper tables and command center."""
+    compact: dict[str, Any] = {}
+    for k in (
+        "kenlm_active",
+        "lines_used",
+        "vocab_size",
+        "klm_mb",
+        "order",
+        "total_hours",
+        "total_utts",
+        "generated_at_utc",
+        "best_score",
+        "best_shobdo_asr_cer_pct",
+    ):
+        if k in data and data[k] is not None:
+            compact[k] = data[k]
+
+    if rel_path == "v3-sota-bench-02/eval_metrics.json":
+        raw_asr = data.get("asr")
+        if isinstance(raw_asr, dict):
+            asr_out: dict[str, Any] = {}
+            for model_id, entry in raw_asr.items():
+                if not isinstance(entry, dict):
+                    continue
+                item: dict[str, Any] = {}
+                if entry.get("status") is not None:
+                    item["status"] = entry["status"]
+                if isinstance(entry.get("metrics"), dict):
+                    item["metrics"] = _compact_split_metrics(entry["metrics"])
+                asr_out[model_id] = item
+            compact["asr"] = asr_out
+        return compact
+
+    if rel_path.endswith("/offline_exports.json"):
+        raw_arts = data.get("artifacts")
+        if isinstance(raw_arts, list):
+            arts_out: list[dict[str, Any]] = []
+            for art in raw_arts:
+                if not isinstance(art, dict):
+                    continue
+                arts_out.append({
+                    k: art[k]
+                    for k in ("quant", "mb", "size_mb", "format", "file", "verified_bn")
+                    if k in art and art[k] is not None
+                })
+            compact["artifacts"] = arts_out
+        return compact
+
+    kind = "doc" if rel_path.startswith("doc") else ("tts" if rel_path.startswith("tts") else "asr")
+    raw_hist = [e for e in (data.get("history") or []) if isinstance(e, dict)]
+    latest_raw = data.get("latest") if isinstance(data.get("latest"), dict) else None
+
+    keep_entries: list[dict[str, Any]] = []
+    seen_keys: set[tuple[Any, Any, Any]] = set()
+
+    def _add_entry(ent: dict[str, Any] | None) -> None:
+        if not isinstance(ent, dict):
+            return
+        key = (ent.get("step"), ent.get("epoch"), ent.get("sample_tag"))
+        if key in seen_keys:
+            return
+        seen_keys.add(key)
+        keep_entries.append(_compact_history_entry(ent, kind=kind))
+
+    if raw_hist:
+        best_ent: dict[str, Any] | None = None
+        if kind == "asr":
+            best_step, _, _, _ = _extract_best_asr_entry(data)
+            if best_step is not None:
+                best_ent = next((e for e in raw_hist if e.get("step") == best_step), None)
+        elif kind == "doc":
+            best_step, _, _ = _extract_best_doc_entry(data)
+            if best_step is not None:
+                best_ent = next((e for e in raw_hist if e.get("step") == best_step), None)
+        else:
+            best_tag, _, _, _ = _extract_best_tts_entry(data)
+            if best_tag:
+                for e in raw_hist:
+                    ep = e.get("epoch")
+                    tag = str(e.get("sample_tag") or "").strip() or (f"ep_{ep}" if ep is not None else "")
+                    if tag == best_tag:
+                        best_ent = e
+                        break
+        _add_entry(best_ent)
+
+        for target_step in PINNED_HISTORY_STEPS.get(rel_path, ()):
+            for e in raw_hist:
+                st = e.get("step")
+                if isinstance(st, (int, float)) and not isinstance(st, bool) and int(st) == target_step:
+                    _add_entry(e)
+                    break
+
+        _add_entry(latest_raw or raw_hist[-1])
+        if keep_entries:
+            compact["history"] = keep_entries
+
+    if latest_raw is not None:
+        compact["latest"] = _compact_history_entry(latest_raw, kind=kind)
+    return compact
+
+
+def build_snapshot_payload(results_dir: Path, tsv_path: Path, graph_path: Path) -> dict[str, Any]:
+    """Extract a compact, strictly finite JSON snapshot for CI-deterministic builds."""
+    files_map: dict[str, dict[str, Any]] = {}
+    for rel_path in SNAPSHOT_REL_FILES:
+        raw = _load_strict_json(results_dir / rel_path)
+        if raw is not None:
+            files_map[rel_path] = _compact_eval_payload(rel_path, raw)
+
+    graph = _load_strict_json(graph_path) or {}
+    nodes = graph.get("nodes") if isinstance(graph.get("nodes"), dict) else {}
+    node_sizes_mb: dict[str, float] = {}
+    for eid in SNAPSHOT_NODE_SIZE_IDS:
+        sz = _finite_float((nodes.get(eid) or {}).get("model_size_mb")) if isinstance(nodes.get(eid), dict) else None
+        if sz is not None and sz > 0:
+            node_sizes_mb[eid] = sz
+
+    payload: dict[str, Any] = {
+        "schema_version": 1,
+        "files": files_map,
+        "graph_summary": {
+            "n_nodes": len(nodes),
+            "n_edges": len(graph.get("edges") or []),
+            "n_pareto": len(graph.get("pareto_frontier") or []),
+            "updated_at_utc": str(graph.get("updated_at_utc") or ""),
+            "node_sizes_mb": node_sizes_mb,
+        },
+    }
+    serialized = json.dumps(payload, allow_nan=False, indent=2, sort_keys=True)
+    if "\u2014" in serialized:
+        raise ValueError("Generated snapshot contains forbidden Unicode em-dash")
+    return payload
+
+
+def _load_source_json(
+    rel_path: str,
+    results_dir: Path | None,
+    snapshot: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    if snapshot is not None:
+        files = snapshot.get("files")
+        if isinstance(files, dict):
+            obj = files.get(rel_path)
+            return obj if isinstance(obj, dict) else None
+        return None
+    if results_dir is None:
+        return None
+    return _load_strict_json(results_dir / rel_path)
+
+
+def build_tab_v35_sota(
+    results_dir: Path | None,
+    *,
+    snapshot: dict[str, Any] | None = None,
+) -> str:
     """Render tab_v35_sota.tex comparing Shobdo v3.5 models vs 6/6 external SOTA across 5 splits."""
-    sota_path = results_dir / "v3-sota-bench-02" / "eval_metrics.json"
-    if not sota_path.is_file():
-        sota_path = results_dir / "sota_baselines" / "eval_metrics.json"
-    sota_data = _load_strict_json(sota_path) or {}
+    sota_data = _load_source_json("v3-sota-bench-02/eval_metrics.json", results_dir, snapshot)
+    if sota_data is None and snapshot is None:
+        sota_data = _load_source_json("sota_baselines/eval_metrics.json", results_dir, None)
+    sota_data = sota_data or {}
     asr_baselines = sota_data.get("asr") or {}
 
     shobdo_rows: list[dict[str, Any]] = []
     for rel_path, label, _is_mobile in SHOBDO_SOTA_SOURCES:
-        data = _load_strict_json(results_dir / rel_path)
+        data = _load_source_json(rel_path, results_dir, snapshot)
         if not data:
             continue
         step, splits, comp, kenlm_active = _extract_best_asr_entry(data)
@@ -310,7 +530,7 @@ def build_tab_v35_sota(results_dir: Path) -> str:
         mval = col_mins.get(col)
         return val is not None and mval is not None and abs(val - mval) < 1e-9
 
-    kenlm_data = _load_strict_json(results_dir / "asr_kenlm" / "eval_metrics.json")
+    kenlm_data = _load_source_json("asr_kenlm/eval_metrics.json", results_dir, snapshot)
     kenlm_note = ""
     if kenlm_data and _finite_float(kenlm_data.get("lines_used")) is not None:
         lines_m = float(kenlm_data["lines_used"]) / 1_000_000.0
@@ -368,13 +588,19 @@ def build_tab_v35_sota(results_dir: Path) -> str:
     return "\n".join(lines) + "\n"
 
 
-def build_tab_v35_tracks(results_dir: Path, tsv_path: Path, graph_path: Path) -> str:
+def build_tab_v35_tracks(
+    results_dir: Path | None,
+    tsv_path: Path,
+    graph_path: Path,
+    *,
+    snapshot: dict[str, Any] | None = None,
+) -> str:
     """Render tab_v35_tracks.tex summarizing all 7 Shobdo v3.5 tracks from real TSV/JSON artifacts."""
     rows = _load_tsv_rows(tsv_path)
-    graph = _load_strict_json(graph_path)
+    graph = None if snapshot is not None else _load_strict_json(graph_path)
 
     # 1. ASR Flagship
-    flag_json = _load_strict_json(results_dir / "v3-asr-root-v6-m1-m2-m1" / "eval_metrics.json")
+    flag_json = _load_source_json("v3-asr-root-v6-m1-m2-m1/eval_metrics.json", results_dir, snapshot)
     flag_tsv = _best_tsv_row(rows, "asr_flagship", metric_name="asr_composite_wer_pct", higher_is_better=False)
     flag_metric = "--"
     if flag_json:
@@ -385,7 +611,7 @@ def build_tab_v35_tracks(results_dir: Path, tsv_path: Path, graph_path: Path) ->
         flag_metric = f"{flag_tsv['primary_val']}% comp. ({flag_tsv['step_or_epoch']})"
 
     # 2. ASR Mobile
-    mob_json = _load_strict_json(results_dir / "asr_mobile" / "eval_metrics.json")
+    mob_json = _load_source_json("asr_mobile/eval_metrics.json", results_dir, snapshot)
     mob_tsv = _best_tsv_row(rows, "asr_mobile", metric_name="mobile_composite_wer_pct", higher_is_better=False)
     mob_metric = "--"
     if mob_tsv and mob_json:
@@ -400,7 +626,7 @@ def build_tab_v35_tracks(results_dir: Path, tsv_path: Path, graph_path: Path) ->
         mob_metric = f"{mob_tsv['primary_val']}% 2-sp. ({mob_tsv['step_or_epoch']})"
 
     # 3. W2V-BERT CTC
-    w2v_json = _load_strict_json(results_dir / "v3-w2vbert-01-m3" / "eval_metrics.json")
+    w2v_json = _load_source_json("v3-w2vbert-01-m3/eval_metrics.json", results_dir, snapshot)
     w2v_tsv = _best_tsv_row(rows, "asr_w2vbert", metric_name="asr_composite_wer_pct", higher_is_better=False)
     w2v_metric = "--"
     if w2v_json:
@@ -411,7 +637,7 @@ def build_tab_v35_tracks(results_dir: Path, tsv_path: Path, graph_path: Path) ->
         w2v_metric = f"{w2v_tsv['primary_val']}% comp. ({w2v_tsv['step_or_epoch']})"
 
     # 4. Qwen3-ASR
-    qw_json = _load_strict_json(results_dir / "asr_qwen17b" / "eval_metrics.json")
+    qw_json = _load_source_json("asr_qwen17b/eval_metrics.json", results_dir, snapshot)
     qw_tsv = _best_tsv_row(rows, "asr_qwen3", metric_name="asr_composite_wer_pct", higher_is_better=False)
     qw_metric = "--"
     if qw_json:
@@ -422,7 +648,7 @@ def build_tab_v35_tracks(results_dir: Path, tsv_path: Path, graph_path: Path) ->
         qw_metric = f"{qw_tsv['primary_val']}% comp. ({qw_tsv['step_or_epoch']})"
 
     # 5. KenLM Rescorer
-    klm_json = _load_strict_json(results_dir / "asr_kenlm" / "eval_metrics.json")
+    klm_json = _load_source_json("asr_kenlm/eval_metrics.json", results_dir, snapshot)
     klm_metric = "--"
     if klm_json and _finite_float(klm_json.get("lines_used")) is not None:
         lines_m = float(klm_json["lines_used"]) / 1_000_000.0
@@ -438,9 +664,9 @@ def build_tab_v35_tracks(results_dir: Path, tsv_path: Path, graph_path: Path) ->
                 break
 
     # 6. Doc VLM
-    doc_json = _load_strict_json(results_dir / "doc_v4_htrd" / "eval_metrics.json")
+    doc_json = _load_source_json("doc_v4_htrd/eval_metrics.json", results_dir, snapshot)
     if doc_json is None:
-        doc_json = _load_strict_json(results_dir / "doc" / "eval_metrics.json")
+        doc_json = _load_source_json("doc/eval_metrics.json", results_dir, snapshot)
     doc_tsv = _best_tsv_row(rows, "doc_v3", metric_name="doc_composite_score", higher_is_better=True)
     doc_metric = "--"
     if doc_json:
@@ -455,9 +681,9 @@ def build_tab_v35_tracks(results_dir: Path, tsv_path: Path, graph_path: Path) ->
         doc_metric = f"{doc_tsv['primary_val']} comp. ({doc_tsv['step_or_epoch']})"
 
     # 7. TTS
-    tts_json = _load_strict_json(results_dir / "tts_v4_polish" / "eval_metrics.json")
+    tts_json = _load_source_json("tts_v4_polish/eval_metrics.json", results_dir, snapshot)
     if tts_json is None:
-        tts_json = _load_strict_json(results_dir / "tts" / "eval_metrics.json")
+        tts_json = _load_source_json("tts/eval_metrics.json", results_dir, snapshot)
     tts_tsv = _best_tsv_row(rows, "tts", metric_name="tts_mean_cer_pct", higher_is_better=False)
     tts_metric = "--"
     if tts_json:
@@ -479,14 +705,21 @@ def build_tab_v35_tracks(results_dir: Path, tsv_path: Path, graph_path: Path) ->
     ]
 
     graph_note = ""
-    if graph:
+    if snapshot is not None and isinstance(snapshot.get("graph_summary"), dict):
+        gs = snapshot["graph_summary"]
+        n_nodes = int(gs.get("n_nodes") or 0)
+        n_edges = int(gs.get("n_edges") or 0)
+        n_pareto = int(gs.get("n_pareto") or 0)
+        noun = "model" if n_pareto == 1 else "models"
+        graph_note = f"DAG snapshot: {n_nodes} nodes, {n_edges} edges, {n_pareto} Pareto frontier {noun}."
+    elif graph:
         n_nodes = len(graph.get("nodes") or {})
         n_edges = len(graph.get("edges") or [])
         n_pareto = len(graph.get("pareto_frontier") or [])
         noun = "model" if n_pareto == 1 else "models"
         graph_note = f"DAG snapshot: {n_nodes} nodes, {n_edges} edges, {n_pareto} Pareto frontier {noun}."
 
-    corpus_json = _load_strict_json(results_dir / "asr_corpus" / "eval_metrics.json")
+    corpus_json = _load_source_json("asr_corpus/eval_metrics.json", results_dir, snapshot)
     corpus_note = ""
     if corpus_json and _finite_float(corpus_json.get("total_hours")) is not None:
         utts = int(corpus_json.get("total_utts") or 0)
@@ -530,10 +763,16 @@ def _ensure_clean_latex(name: str, content: str) -> None:
     content.encode("ascii")
 
 
-def render_all(results_dir: Path, tsv_path: Path, graph_path: Path) -> dict[str, str]:
+def render_all(
+    results_dir: Path | None,
+    tsv_path: Path,
+    graph_path: Path,
+    *,
+    snapshot: dict[str, Any] | None = None,
+) -> dict[str, str]:
     outputs = {
-        "tab_v35_sota.tex": build_tab_v35_sota(results_dir),
-        "tab_v35_tracks.tex": build_tab_v35_tracks(results_dir, tsv_path, graph_path),
+        "tab_v35_sota.tex": build_tab_v35_sota(results_dir, snapshot=snapshot),
+        "tab_v35_tracks.tex": build_tab_v35_tracks(results_dir, tsv_path, graph_path, snapshot=snapshot),
     }
     for name, body in outputs.items():
         _ensure_clean_latex(name, body)
@@ -543,16 +782,40 @@ def render_all(results_dir: Path, tsv_path: Path, graph_path: Path) -> dict[str,
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR, help="Output directory for generated .tex tables")
-    p.add_argument("--results-dir", type=Path, default=DEFAULT_RESULTS_DIR, help="Path to results/v3 directory")
+    p.add_argument("--results-dir", type=Path, default=None, help="Explicit path to results/v3 directory (disables snapshot)")
     p.add_argument("--tsv-path", type=Path, default=DEFAULT_TSV_PATH, help="Path to autoresearch/v3_results.tsv")
     p.add_argument("--graph-path", type=Path, default=DEFAULT_GRAPH_PATH, help="Path to autoresearch/v3_graph.json")
+    p.add_argument("--snapshot-path", type=Path, default=DEFAULT_SNAPSHOT_PATH, help="Path to committed v35_snapshot.json")
+    p.add_argument("--refresh-snapshot", action="store_true", help="Rebuild snapshot from live results/v3 + graph before rendering")
     p.add_argument("--check", action="store_true", help="Exit 0 iff generated .tex files match disk")
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    outputs = render_all(args.results_dir, args.tsv_path, args.graph_path)
+    snapshot: dict[str, Any] | None = None
+    effective_results_dir: Path | None = args.results_dir
+
+    if args.refresh_snapshot:
+        live_results_dir = args.results_dir if args.results_dir is not None else DEFAULT_RESULTS_DIR
+        snapshot = build_snapshot_payload(live_results_dir, args.tsv_path, args.graph_path)
+        args.snapshot_path.parent.mkdir(parents=True, exist_ok=True)
+        args.snapshot_path.write_text(
+            json.dumps(snapshot, allow_nan=False, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        print(
+            f"[build-paper-v35-tables] wrote snapshot {args.snapshot_path} "
+            f"({args.snapshot_path.stat().st_size} bytes)"
+        )
+        effective_results_dir = None
+    elif args.results_dir is None and args.snapshot_path.is_file():
+        snapshot = _load_strict_json(args.snapshot_path)
+        effective_results_dir = None
+    else:
+        effective_results_dir = args.results_dir if args.results_dir is not None else DEFAULT_RESULTS_DIR
+
+    outputs = render_all(effective_results_dir, args.tsv_path, args.graph_path, snapshot=snapshot)
     out_dir: Path = args.out_dir
 
     if args.check:

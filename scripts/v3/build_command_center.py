@@ -17,6 +17,7 @@ DEFAULT_OUT = REPO_ROOT / "docs" / "shobdo_v35_command_center.html"
 DEFAULT_RESULTS_DIR = REPO_ROOT / "results" / "v3"
 DEFAULT_TSV_PATH = REPO_ROOT / "autoresearch" / "v3_results.tsv"
 DEFAULT_GRAPH_PATH = REPO_ROOT / "autoresearch" / "v3_graph.json"
+DEFAULT_SNAPSHOT_PATH = REPO_ROOT / "results" / "telemetry" / "v35_snapshot.json"
 
 ASR_SPLITS: tuple[tuple[str, str], ...] = (
     ("fleurs_bn_test", "FLEURS"),
@@ -151,19 +152,36 @@ def _load_tsv_rows(tsv_path: Path) -> list[dict[str, str]]:
         return rows
 
 
-def _collect_data(results_dir: Path, tsv_path: Path, graph_path: Path) -> dict[str, Any]:
-    flagship = _load_json(results_dir / "v3-asr-root-v6-m1-m2-m1" / "eval_metrics.json")
-    mobile = _load_json(results_dir / "asr_mobile" / "eval_metrics.json")
-    w2v = _load_json(results_dir / "v3-w2vbert-01-m3" / "eval_metrics.json")
-    qwen = _load_json(results_dir / "asr_qwen17b" / "eval_metrics.json")
-    ens = _load_json(results_dir / "asr_ensemble" / "eval_metrics.json")
-    sota = _load_json(results_dir / "v3-sota-bench-02" / "eval_metrics.json")
-    kenlm = _load_json(results_dir / "asr_kenlm" / "eval_metrics.json")
-    corpus = _load_json(results_dir / "asr_corpus" / "eval_metrics.json")
-    doc = _load_json(results_dir / "doc" / "eval_metrics.json")
-    tts = _load_json(results_dir / "tts" / "eval_metrics.json")
-    exp_mob = _load_json(results_dir / "asr_mobile" / "offline_exports.json")
-    exp_flag = _load_json(results_dir / "asr" / "offline_exports.json")
+def _collect_data(
+    results_dir: Path,
+    tsv_path: Path,
+    graph_path: Path,
+    snapshot_path: Path | None = DEFAULT_SNAPSHOT_PATH,
+) -> dict[str, Any]:
+    snapshot = _load_json(snapshot_path) if snapshot_path is not None else {}
+    snap_files = snapshot.get("files") if isinstance(snapshot.get("files"), dict) else {}
+    snap_graph = snapshot.get("graph_summary") if isinstance(snapshot.get("graph_summary"), dict) else {}
+    snap_sizes = snap_graph.get("node_sizes_mb") if isinstance(snap_graph.get("node_sizes_mb"), dict) else {}
+
+    def _load_rel(rel_path: str) -> dict[str, Any]:
+        p = results_dir / rel_path
+        if p.is_file():
+            return _load_json(p)
+        fb = snap_files.get(rel_path)
+        return fb if isinstance(fb, dict) else {}
+
+    flagship = _load_rel("v3-asr-root-v6-m1-m2-m1/eval_metrics.json")
+    mobile = _load_rel("asr_mobile/eval_metrics.json")
+    w2v = _load_rel("v3-w2vbert-01-m3/eval_metrics.json")
+    qwen = _load_rel("asr_qwen17b/eval_metrics.json")
+    ens = _load_rel("asr_ensemble/eval_metrics.json")
+    sota = _load_rel("v3-sota-bench-02/eval_metrics.json")
+    kenlm = _load_rel("asr_kenlm/eval_metrics.json")
+    corpus = _load_rel("asr_corpus/eval_metrics.json")
+    doc = _load_rel("doc/eval_metrics.json")
+    tts = _load_rel("tts/eval_metrics.json")
+    exp_mob = _load_rel("asr_mobile/offline_exports.json")
+    exp_flag = _load_rel("asr/offline_exports.json")
     graph = _load_json(graph_path)
     tsv_rows = _load_tsv_rows(tsv_path)
 
@@ -270,13 +288,16 @@ def _collect_data(results_dir: Path, tsv_path: Path, graph_path: Path) -> dict[s
         if mb is not None and wer is not None and mb > 0 and math.isfinite(mb) and math.isfinite(wer):
             pareto_points.append({"label": label, "mb": round(mb, 2), "wer": round(wer, 2), "kind": kind})
 
+    def _node_size(eid: str) -> float | None:
+        return _to_finite((graph_nodes.get(eid) or {}).get("model_size_mb")) or _to_finite(snap_sizes.get(eid))
+
     _add_pareto("Mobile Q5_0 (244M)", _artifact_mb(exp_mob, "q5_0") or 167.09, _w5_wer(mob_lat_m), "gguf")
     _add_pareto("Mobile CT2-INT8 (244M)", _artifact_mb(exp_mob, "int8") or 233.28, _w5_wer(mob_1250_m), "ct2")
     _add_pareto("Flagship Q5_0 (809M)", _artifact_mb(exp_flag, "q5_0") or 547.45, _w5_wer(flag_best_m), "gguf")
-    _add_pareto("Flagship FP16 (809M)", _to_finite((graph_nodes.get("V3-ASR-ROOT-V6-M1-M2-M1") or {}).get("model_size_mb")), _w5_wer(flag_lat_m), "fp16")
-    _add_pareto("W2V-BERT 2.0 CTC (605M)", _to_finite((graph_nodes.get("V3-W2VBERT-01-M3") or {}).get("model_size_mb")), _w5_wer(w2v_lat_m), "ctc")
-    _add_pareto("Qwen3-ASR 1.7B (LoRA)", _to_finite((graph_nodes.get("V3-QWEN3-ASR-17B-01") or {}).get("model_size_mb")), _w5_wer(qwen_lat_m), "llm")
-    _add_pareto("ROVER Ensemble (4-arch)", _to_finite((graph_nodes.get("V3-ENS-EVAL-01") or {}).get("model_size_mb")), _w5_wer(ens_lat_m), "ensemble")
+    _add_pareto("Flagship FP16 (809M)", _node_size("V3-ASR-ROOT-V6-M1-M2-M1"), _w5_wer(flag_lat_m), "fp16")
+    _add_pareto("W2V-BERT 2.0 CTC (605M)", _node_size("V3-W2VBERT-01-M3"), _w5_wer(w2v_lat_m), "ctc")
+    _add_pareto("Qwen3-ASR 1.7B (LoRA)", _node_size("V3-QWEN3-ASR-17B-01"), _w5_wer(qwen_lat_m), "llm")
+    _add_pareto("ROVER Ensemble (4-arch)", _node_size("V3-ENS-EVAL-01"), _w5_wer(ens_lat_m), "ensemble")
 
     return {
         "flagship": flagship,
@@ -295,7 +316,7 @@ def _collect_data(results_dir: Path, tsv_path: Path, graph_path: Path) -> dict[s
         "tsv_rows": tsv_rows,
         "leaderboard": leaderboard,
         "pareto_points": pareto_points,
-        "updated_at": str(graph.get("updated_at_utc") or sota.get("generated_at_utc") or kenlm.get("generated_at_utc") or "snapshot"),
+        "updated_at": str(snap_graph.get("updated_at_utc") or graph.get("updated_at_utc") or sota.get("generated_at_utc") or kenlm.get("generated_at_utc") or "snapshot"),
     }
 
 
@@ -715,9 +736,11 @@ def build_command_center_html(
     results_dir: Path | str = DEFAULT_RESULTS_DIR,
     tsv_path: Path | str = DEFAULT_TSV_PATH,
     graph_path: Path | str = DEFAULT_GRAPH_PATH,
+    snapshot_path: Path | str | None = DEFAULT_SNAPSHOT_PATH,
 ) -> str:
     """Render the complete standalone zero-CDN Shobdo v3.5 Command Center HTML."""
-    data = _collect_data(Path(results_dir), Path(tsv_path), Path(graph_path))
+    snap_p = Path(snapshot_path) if snapshot_path is not None else None
+    data = _collect_data(Path(results_dir), Path(tsv_path), Path(graph_path), snapshot_path=snap_p)
     tsv_rows: list[dict[str, str]] = data["tsv_rows"]
     counts = {"KEEP": 0, "BASELINE": 0, "DISCARD": 0, "CRASH": 0}
     tracks_set: set[str] = set()
@@ -1347,6 +1370,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--results-dir", type=Path, default=DEFAULT_RESULTS_DIR, help="Path to results/v3 directory")
     parser.add_argument("--tsv-path", type=Path, default=DEFAULT_TSV_PATH, help="Path to autoresearch/v3_results.tsv")
     parser.add_argument("--graph-path", type=Path, default=DEFAULT_GRAPH_PATH, help="Path to autoresearch/v3_graph.json")
+    parser.add_argument("--snapshot-path", type=Path, default=DEFAULT_SNAPSHOT_PATH, help="Fallback snapshot JSON when results/v3 is absent")
     parser.add_argument("--check", action="store_true", help="Exit 0 iff existing --out matches regenerated HTML")
     return parser
 
@@ -1357,6 +1381,7 @@ def main(argv: list[str] | None = None) -> int:
         results_dir=args.results_dir,
         tsv_path=args.tsv_path,
         graph_path=args.graph_path,
+        snapshot_path=args.snapshot_path,
     )
     out_path: Path = args.out
     if args.check:

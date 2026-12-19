@@ -59,7 +59,7 @@ def test_full_latex_manuscript_substantive_and_zero_hardcoded_numbers():
     from scripts.reporting.renderers.latex import lint_paper_sections
 
     sec_paths = sorted((REPO_ROOT / "paper" / "sections").glob("*.tex"))
-    assert len(sec_paths) == 8
+    assert len(sec_paths) >= 9
     total_words = sum(len(p.read_text(encoding="utf-8").split()) for p in sec_paths)
     assert total_words >= 1200, f"Paper manuscript too thin: {total_words} words"
     assert lint_paper_sections(sec_paths) == []
