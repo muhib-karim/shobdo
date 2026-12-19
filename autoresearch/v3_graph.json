@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-19T10:19:09Z",
+  "updated_at_utc": "2026-12-19T10:31:34Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -1039,7 +1039,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:44:43Z",
-      "updated_at_utc": "2026-12-19T10:08:21Z",
+      "updated_at_utc": "2026-12-19T10:30:39Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -1994,9 +1994,9 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-18T18:36:01Z",
-      "updated_at_utc": "2026-12-19T09:54:56Z",
+      "updated_at_utc": "2026-12-19T10:19:27Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -2099,7 +2099,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T18:38:19Z",
-      "updated_at_utc": "2026-12-19T10:00:51Z"
+      "updated_at_utc": "2026-12-19T10:22:10Z"
     },
     "V3-ASR-ROOT-V6-M1-M2": {
       "exp_id": "V3-ASR-ROOT-V6-M1-M2",
@@ -2968,7 +2968,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T06:50:28Z",
-      "updated_at_utc": "2026-12-19T10:06:36Z"
+      "updated_at_utc": "2026-12-19T10:27:46Z"
     },
     "V3-ASR-TURBO-R128-EMB": {
       "exp_id": "V3-ASR-TURBO-R128-EMB",
@@ -3035,7 +3035,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T07:07:14Z",
-      "updated_at_utc": "2026-12-19T10:09:07Z",
+      "updated_at_utc": "2026-12-19T10:31:08Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -3844,9 +3844,9 @@
         "--max-unigrams",
         "300000"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-19T08:55:18Z",
-      "updated_at_utc": "2026-12-19T10:17:35Z"
+      "updated_at_utc": "2026-12-19T10:19:47Z"
     },
     "V4-MOB-SUB10-01": {
       "exp_id": "V4-MOB-SUB10-01",
@@ -3917,7 +3917,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T08:55:28Z",
-      "updated_at_utc": "2026-12-19T10:00:07Z"
+      "updated_at_utc": "2026-12-19T10:19:37Z"
     },
     "V4-ASR-MED-FULL-01": {
       "exp_id": "V4-ASR-MED-FULL-01",
@@ -3990,7 +3990,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T08:55:57Z",
-      "updated_at_utc": "2026-12-19T10:01:38Z"
+      "updated_at_utc": "2026-12-19T10:22:36Z"
     },
     "V4-ASR-LV3-R128-01": {
       "exp_id": "V4-ASR-LV3-R128-01",
@@ -4063,7 +4063,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T08:56:07Z",
-      "updated_at_utc": "2026-12-19T10:02:36Z"
+      "updated_at_utc": "2026-12-19T10:23:06Z"
     },
     "V4-GER-QWEN06B-01": {
       "exp_id": "V4-GER-QWEN06B-01",
@@ -4247,7 +4247,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T09:32:53Z",
-      "updated_at_utc": "2026-12-19T10:07:36Z"
+      "updated_at_utc": "2026-12-19T10:29:04Z"
     },
     "V3-MOB-V6-02-M4": {
       "exp_id": "V3-MOB-V6-02-M4",

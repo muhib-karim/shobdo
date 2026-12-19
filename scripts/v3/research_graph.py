@@ -899,6 +899,19 @@ def propose_next_experiments(
             "--source-balanced",
         ]
         w4_clean_sw = "subakko=0.22,kathbath=0.14,indicvoices_r=0.12,vaani=0.12,shrutilipi=0.14,ben10=0.10,rasa=0.05,common_voice=0.05,telecom=0.03,fleurs_train=0.02,banglish=0.01"
+        pack_1000h_args = [
+            "--target-repo", "muhib-karim/shobdo-v3-asr-corpus",
+            "--reuse-existing-eval",
+            "--max-subak-shards", "47",
+            "--max-shrutilipi", "300000",
+            "--max-cv", "80000",
+            "--max-ben10", "15000",
+            "--max-telecom", "25000",
+            "--max-banglish", "10000",
+            "--max-indictts", "15000",
+            "--include-fleurs-train",
+            "--include-fleurs-r",
+        ]
         if (
             "V4-CORPUS-PACK-1000H" not in done_or_queued
             and not families.get("asr_corpus::root", {}).get("pruned")
@@ -918,28 +931,47 @@ def propose_next_experiments(
                 "max_hours": 6.0,
                 "mutation": "infra_corpus_1000h_locked_eval",
                 "hypothesis": "Expand clean-room Bangla ASR corpus to 1,000h+ (Shrutilipi 300k, CV22 80k, FLEURS-R, Telecom 25k) preserving locked eval verbatim",
-                "args": [
-                    "--target-repo", "muhib-karim/shobdo-v3-asr-corpus",
-                    "--reuse-existing-eval",
-                    "--max-subak-shards", "47",
-                    "--max-shrutilipi", "300000",
-                    "--max-cv", "80000",
-                    "--max-ben10", "15000",
-                    "--max-telecom", "25000",
-                    "--max-banglish", "10000",
-                    "--max-indictts", "15000",
-                    "--include-fleurs-train",
-                    "--include-fleurs-r",
-                ],
+                "args": list(pack_1000h_args),
             })
         if (
-            str((nodes.get("V4-CORPUS-PACK-1000H") or {}).get("status") or "") == "KEEP"
+            str((nodes.get("V4-CORPUS-PACK-1000H") or {}).get("status") or "") == "CRASH"
+            and "V4-CORPUS-PACK-1000H-02" not in done_or_queued
+            and not families.get("asr_corpus::root", {}).get("pruned")
+        ):
+            proposals.append({
+                "exp_id": "V4-CORPUS-PACK-1000H-02",
+                "parent_id": "V4-CORPUS-PACK-1000H",
+                "track": "asr_corpus",
+                "preferred_account": "karim",
+                "session_prefix": "shobdo-v4-pack-1000h-r2",
+                "hf_repo": "muhib-karim/shobdo-v3-asr-corpus",
+                "hf_subdir": "",
+                "local_dir": "results/v3/v4_corpus_1000h",
+                "script": "scripts/v3/pack_asr_corpus_v3.py",
+                "tiers": "CPU-HM,CPU",
+                "keep_warm": False,
+                "max_hours": 6.0,
+                "mutation": "infra_corpus_1000h_batched_retry",
+                "hypothesis": "Retry 1,000h+ clean-room Bangla corpus pack with batched shard uploads and local pruning to stay under Colab CPU disk limits",
+                "args": [*pack_1000h_args, "--upload-batch-shards", "16"],
+            })
+        pack_1000h_winner = (
+            "V4-CORPUS-PACK-1000H-02"
+            if str((nodes.get("V4-CORPUS-PACK-1000H-02") or {}).get("status") or "") == "KEEP"
+            else (
+                "V4-CORPUS-PACK-1000H"
+                if str((nodes.get("V4-CORPUS-PACK-1000H") or {}).get("status") or "") == "KEEP"
+                else None
+            )
+        )
+        if (
+            pack_1000h_winner is not None
             and "V4-CORPUS-GATED-1500H" not in done_or_queued
             and not families.get("asr_corpus::root", {}).get("pruned")
         ):
             proposals.append({
                 "exp_id": "V4-CORPUS-GATED-1500H",
-                "parent_id": "V4-CORPUS-PACK-1000H",
+                "parent_id": pack_1000h_winner,
                 "track": "asr_corpus",
                 "preferred_account": "karim",
                 "session_prefix": "shobdo-v4-pack-gated",

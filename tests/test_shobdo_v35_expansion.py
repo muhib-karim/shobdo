@@ -5,12 +5,14 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from tests._helpers import (
     EM_DASH,
@@ -1064,6 +1066,101 @@ class TestV35ProductionResearchStudioWow(unittest.TestCase):
         resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
         names = {t["name"] for t in resp["result"]["tools"]}
         self.assertTrue({"shobdo_v3_dictate", "shobdo_v3_ground_medicine", "shobdo_v3_explain_prescription", "shobdo_v3_error_anatomy"} <= names)
+
+
+class TestWatchdogReliabilityV35(unittest.TestCase):
+    def test_sync_git_best_effort_stages_all_v35_paper_tables(self) -> None:
+        ar_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_git_tables_v35")
+        seen_cmds: list[list[str]] = []
+
+        def _fake_git(cmd, **_kw):
+            seen_cmds.append(list(cmd))
+            if "status" in cmd:
+                return subprocess.CompletedProcess(cmd, 0, stdout=" M paper/generated/tables/v35_macros.tex\n", stderr="")
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        with (
+            mock.patch.dict(os.environ, {"GITHUB_TOKEN": "tok_test"}, clear=True),
+            mock.patch.object(ar_mod.subprocess, "run", side_effect=_fake_git),
+        ):
+            ar_mod._sync_git_best_effort("V3-TEST-ALL-TABLES")
+
+        self.assertEqual(len(seen_cmds), 5)
+        add_cmd = seen_cmds[2]
+        for expected in (
+            "paper/generated/tables/tab_v35_sota.tex",
+            "paper/generated/tables/tab_v35_tracks.tex",
+            "paper/generated/tables/tab_v35_ablations.tex",
+            "paper/generated/tables/v35_macros.tex",
+            "results/telemetry/v35_snapshot.json",
+            "docs/shobdo_v35_command_center.html",
+        ):
+            self.assertIn(expected, add_cmd)
+
+    def test_is_export_stale_against_graph_handles_pending_crash_and_newer_keep(self) -> None:
+        ar_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_exp_stale_v35")
+        old_hub = {"generated_at_utc": "2026-12-18T03:38:49Z", "artifacts": [{"format": "ggml"}]}
+        fresh_hub = {"generated_at_utc": "2026-12-19T12:00:00Z", "artifacts": [{"format": "ggml"}]}
+
+        g_pending = {
+            "nodes": {
+                "V3-EXP-MOB": {"exp_id": "V3-EXP-MOB", "status": "pending", "is_export": True, "updated_at_utc": "2026-12-19T09:29:22Z"},
+            }
+        }
+        self.assertTrue(ar_mod._is_export_stale_against_graph(g_pending, exp_id="V3-EXP-MOB", tracks=("asr_mobile",), hub_exp=old_hub))
+        self.assertFalse(ar_mod._is_export_stale_against_graph(g_pending, exp_id="V3-EXP-MOB", tracks=("asr_mobile",), hub_exp=fresh_hub))
+
+        g_crash = {
+            "nodes": {
+                "V3-EXP-MOB": {"exp_id": "V3-EXP-MOB", "status": "CRASH", "is_export": True, "updated_at_utc": "2026-12-19T08:15:00Z"},
+            }
+        }
+        self.assertTrue(ar_mod._is_export_stale_against_graph(g_crash, exp_id="V3-EXP-MOB", tracks=("asr_mobile",), hub_exp=old_hub))
+
+        g_newer_keep = {
+            "nodes": {
+                "V3-EXP-MOB": {"exp_id": "V3-EXP-MOB", "status": "KEEP", "is_export": True, "updated_at_utc": "2026-12-18T03:38:50Z"},
+                "V3-MOB-V6-02": {"exp_id": "V3-MOB-V6-02", "track": "asr_mobile", "status": "KEEP", "updated_at_utc": "2026-12-19T08:08:06Z"},
+            }
+        }
+        self.assertTrue(ar_mod._is_export_stale_against_graph(g_newer_keep, exp_id="V3-EXP-MOB", tracks=("asr_mobile",), hub_exp=old_hub))
+        self.assertFalse(ar_mod._is_export_stale_against_graph(g_newer_keep, exp_id="V3-EXP-MOB", tracks=("asr_mobile",), hub_exp=fresh_hub))
+
+    def test_packer_upload_batch_shards_and_graph_retry_unlocks_gated_corpus(self) -> None:
+        pack_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "pack_asr_corpus_v3.py", "shobdo_test_pack_batch_v35")
+        self.assertEqual(pack_mod.build_parser().parse_args([]).upload_batch_shards, 16)
+        with tempfile.TemporaryDirectory() as tmp:
+            rc = pack_mod.main(["--dry-run", "--out-dir", str(Path(tmp) / "pack_dry")])
+            self.assertEqual(rc, 0)
+            self.assertTrue((Path(tmp) / "pack_dry" / "eval_metrics.json").is_file())
+
+        rg = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_pack_retry_v35")
+        g_crash = {
+            "nodes": {"V4-CORPUS-PACK-1000H": {"exp_id": "V4-CORPUS-PACK-1000H", "track": "asr_corpus", "status": "CRASH"}},
+            "families": {},
+            "edges": [],
+            "pareto_frontier": [],
+        }
+        props_crash = rg.propose_next_experiments(g_crash, active_ids=set(), pending_ids=set(), corpus_ready=True, kenlm_ready=True)
+        by_id_crash = {p["exp_id"]: p for p in props_crash}
+        self.assertIn("V4-CORPUS-PACK-1000H-02", by_id_crash)
+        self.assertIn("--upload-batch-shards", by_id_crash["V4-CORPUS-PACK-1000H-02"]["args"])
+        self.assertEqual(by_id_crash["V4-CORPUS-PACK-1000H-02"]["parent_id"], "V4-CORPUS-PACK-1000H")
+        self.assertNotIn("V4-CORPUS-GATED-1500H", by_id_crash)
+
+        g_retry_keep = {
+            "nodes": {
+                "V4-CORPUS-PACK-1000H": {"exp_id": "V4-CORPUS-PACK-1000H", "track": "asr_corpus", "status": "CRASH"},
+                "V4-CORPUS-PACK-1000H-02": {"exp_id": "V4-CORPUS-PACK-1000H-02", "track": "asr_corpus", "status": "KEEP"},
+            },
+            "families": {},
+            "edges": [],
+            "pareto_frontier": [],
+        }
+        props_keep = rg.propose_next_experiments(g_retry_keep, active_ids=set(), pending_ids=set(), corpus_ready=True, kenlm_ready=True)
+        by_id_keep = {p["exp_id"]: p for p in props_keep}
+        self.assertIn("V4-CORPUS-GATED-1500H", by_id_keep)
+        self.assertEqual(by_id_keep["V4-CORPUS-GATED-1500H"]["parent_id"], "V4-CORPUS-PACK-1000H-02")
 
 
 if __name__ == "__main__":

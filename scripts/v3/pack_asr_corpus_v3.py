@@ -110,6 +110,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-vaani-shards", type=int, default=180)
     p.add_argument("--vaani-max-minutes", type=float, default=110.0)
     p.add_argument("--max-bangla10k", type=int, default=0)
+    p.add_argument("--upload-batch-shards", type=int, default=16, help="In full-pack mode, upload and delete local train/shard_*.parquet every N shards to cap disk usage (0 disables).")
     p.add_argument("--force", action="store_true", help="Rebuild and overwrite even if corpus_manifest.json exists.")
     p.add_argument("--dry-run", action="store_true")
     return p
@@ -454,6 +455,45 @@ def main(argv: list[str] | None = None) -> int:
     source_counts: dict[str, int] = {}
     source_sec: dict[str, float] = {}
     shard_size = max(500, int(args.shard_size))
+    upload_batch_shards = max(0, int(args.upload_batch_shards))
+    batch_uploaded_any = False
+
+    def _upload_and_prune_full_batch(*, final: bool = False) -> None:
+        nonlocal batch_uploaded_any
+        if args.append_existing:
+            return
+        train_dir = pack_dir / "train"
+        local_shards = sorted(train_dir.glob("shard_*.parquet")) if train_dir.is_dir() else []
+        if not local_shards and not final:
+            return
+        if local_shards:
+            print(
+                f"[corpus-pack] Batched upload: {len(local_shards)} shard(s) through "
+                f"shard_{max(0, shard_idx - 1):04d} (total_utts={total_utts}, hours={total_sec/3600.0:.1f}h)",
+                flush=True,
+            )
+            _hf_call_retry(
+                api.upload_folder,
+                folder_path=str(train_dir),
+                path_in_repo="train",
+                repo_id=args.target_repo,
+                repo_type="dataset",
+                allow_patterns=["shard_*.parquet"],
+                commit_message=f"Upload corpus shards batch through shard_{max(0, shard_idx - 1):04d} ({total_utts} utts, {total_sec/3600.0:.1f}h)",
+                label=f"upload shard batch {shard_idx}",
+            )
+            batch_uploaded_any = True
+            for lp_rm in local_shards:
+                lp_rm.unlink(missing_ok=True)
+            gc.collect()
+            try:
+                free_gb = shutil.disk_usage(work_dir).free / (1024 ** 3)
+                print(
+                    f"[corpus-pack] Pruned {len(local_shards)} local shard(s) | free_disk={free_gb:.1f} GB",
+                    flush=True,
+                )
+            except Exception:
+                print(f"[corpus-pack] Pruned {len(local_shards)} local shard(s)", flush=True)
 
     def _flush_shard(prefix: str = "shard") -> None:
         nonlocal shard_buf, shard_idx
@@ -470,6 +510,10 @@ def main(argv: list[str] | None = None) -> int:
         shard_buf = []
         shard_idx += 1
         gc.collect()
+        if not args.append_existing and prefix == "shard" and upload_batch_shards > 0:
+            train_dir = pack_dir / "train"
+            if train_dir.is_dir() and len(list(train_dir.glob("shard_*.parquet"))) >= upload_batch_shards:
+                _upload_and_prune_full_batch(final=False)
 
     def _push_train(wav, text: str, source: str, dur: float, *, shard_prefix: str = "shard") -> bool:
         nonlocal uid, total_utts, total_sec
@@ -1158,15 +1202,55 @@ def main(argv: list[str] | None = None) -> int:
     (pack_dir / "corpus_manifest.json").write_text(manifest_json, encoding="utf-8")
     (out_dir / "eval_metrics.json").write_text(manifest_json, encoding="utf-8")
 
-    print(f"[corpus-pack] Uploading {shard_idx} shards ({total_utts} utts, {summary['total_hours']}h) to {args.target_repo}...", flush=True)
-    _hf_call_retry(
-        api.upload_folder,
-        folder_path=str(pack_dir),
-        repo_id=args.target_repo,
-        repo_type="dataset",
-        commit_message=f"Pack clean-room Bangla ASR corpus ({total_utts} utts, {summary['total_hours']}h)",
-        label=f"upload corpus {args.target_repo}",
-    )
+    if upload_batch_shards > 0 or batch_uploaded_any:
+        _upload_and_prune_full_batch(final=True)
+        try:
+            rfiles_end = _hf_call_retry(api.list_repo_files, args.target_repo, repo_type="dataset", label="list final full shards")
+            for rf_end in rfiles_end:
+                m_sh = re.fullmatch(r"train/shard_(\d+)\.parquet", rf_end)
+                if m_sh and int(m_sh.group(1)) >= shard_idx:
+                    _hf_call_retry(
+                        api.delete_file,
+                        path_in_repo=rf_end,
+                        repo_id=args.target_repo,
+                        repo_type="dataset",
+                        commit_message=f"Prune stale {rf_end}",
+                        label=f"delete {rf_end}",
+                    )
+        except Exception as exc_pr:
+            print(f"[corpus-pack] Stale remote shard prune note: {exc_pr}", flush=True)
+        if not reused_eval and (pack_dir / "eval").is_dir():
+            print(f"[corpus-pack] Uploading eval splits to {args.target_repo}...", flush=True)
+            _hf_call_retry(
+                api.upload_folder,
+                folder_path=str(pack_dir / "eval"),
+                path_in_repo="eval",
+                repo_id=args.target_repo,
+                repo_type="dataset",
+                allow_patterns=["*.parquet"],
+                commit_message=f"Upload eval splits ({total_utts} train utts, {summary['total_hours']}h)",
+                label=f"upload eval {args.target_repo}",
+            )
+        print(f"[corpus-pack] Uploading corpus_manifest.json ({shard_idx} shards, {total_utts} utts, {summary['total_hours']}h) to {args.target_repo}...", flush=True)
+        _hf_call_retry(
+            api.upload_file,
+            path_or_fileobj=str(pack_dir / "corpus_manifest.json"),
+            path_in_repo="corpus_manifest.json",
+            repo_id=args.target_repo,
+            repo_type="dataset",
+            commit_message=f"Pack clean-room Bangla ASR corpus ({total_utts} utts, {summary['total_hours']}h)",
+            label=f"upload manifest {args.target_repo}",
+        )
+    else:
+        print(f"[corpus-pack] Uploading {shard_idx} shards ({total_utts} utts, {summary['total_hours']}h) to {args.target_repo}...", flush=True)
+        _hf_call_retry(
+            api.upload_folder,
+            folder_path=str(pack_dir),
+            repo_id=args.target_repo,
+            repo_type="dataset",
+            commit_message=f"Pack clean-room Bangla ASR corpus ({total_utts} utts, {summary['total_hours']}h)",
+            label=f"upload corpus {args.target_repo}",
+        )
     print("[corpus-pack] DONE", flush=True)
     return 0
 

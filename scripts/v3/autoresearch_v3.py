@@ -1773,6 +1773,8 @@ def _sync_git_best_effort(exp_id: str) -> None:
             "results/telemetry/v35_snapshot.json",
             "paper/generated/tables/tab_v35_sota.tex",
             "paper/generated/tables/tab_v35_tracks.tex",
+            "paper/generated/tables/tab_v35_ablations.tex",
+            "paper/generated/tables/v35_macros.tex",
             "docs/shobdo_v35_command_center.html",
         ):
             if (REPO_ROOT / extra_p).is_file():
@@ -1901,6 +1903,42 @@ def _print_status() -> int:
         for ln in lines[-12:]:
             print(ln)
     return 0
+
+
+def _is_export_stale_against_graph(
+    graph: dict[str, Any],
+    *,
+    exp_id: str,
+    tracks: tuple[str, ...],
+    hub_exp: dict[str, Any] | None,
+) -> bool:
+    """Return True when HF offline_exports.json predates a CRASH/pending export or a newer track KEEP."""
+    if not isinstance(hub_exp, dict):
+        return False
+    hub_gen = str(hub_exp.get("generated_at_utc") or "").strip()
+    if not hub_gen:
+        return False
+    nodes = graph.get("nodes") if isinstance(graph.get("nodes"), dict) else {}
+    g_exp = nodes.get(exp_id)
+    if (
+        isinstance(g_exp, dict)
+        and str(g_exp.get("status") or "") in ("CRASH", "pending")
+        and str(g_exp.get("updated_at_utc") or "") > hub_gen
+    ):
+        return True
+    track_set = set(tracks)
+    for node in nodes.values():
+        if not isinstance(node, dict):
+            continue
+        if _is_export_spec(node):
+            continue
+        if str(node.get("track") or "") not in track_set:
+            continue
+        if str(node.get("status") or "") != "KEEP":
+            continue
+        if str(node.get("updated_at_utc") or "") > hub_gen:
+            return True
+    return False
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -2079,20 +2117,20 @@ def main(argv: list[str] | None = None) -> int:
             corpus_ready=corpus_ready,
             kenlm_ready=kenlm_ready,
         )
-        for exp_kind, exp_repo, exp_id_chk in (
-            ("mobile", "muhib-karim/shobdo-v3-asr-mobile", "V3-EXP-MOB"),
-            ("flagship", "muhib-karim/shobdo-v3-asr", "V3-EXP-FLAG"),
+        for exp_kind, exp_repo, exp_id_chk, exp_tracks in (
+            ("mobile", "muhib-karim/shobdo-v3-asr-mobile", "V3-EXP-MOB", ("asr_mobile",)),
+            ("flagship", "muhib-karim/shobdo-v3-asr", "V3-EXP-FLAG", ("asr_flagship", "asr_dialects")),
         ):
             hub_exp = _fetch_hf_json(exp_repo, "offline_exports.json")
-            g_exp = (graph.get("nodes") or {}).get(exp_id_chk) if isinstance(graph.get("nodes"), dict) else None
-            stale_after_crash = (
-                isinstance(g_exp, dict)
-                and str(g_exp.get("status") or "") == "CRASH"
-                and isinstance(hub_exp, dict)
-                and str(g_exp.get("updated_at_utc") or "") > str(hub_exp.get("generated_at_utc") or "")
+            stale_after_crash = _is_export_stale_against_graph(
+                graph,
+                exp_id=exp_id_chk,
+                tracks=exp_tracks,
+                hub_exp=hub_exp,
             )
             if stale_after_crash:
                 export_state[exp_kind]["done"] = False
+                state["exports"] = {k: dict(v) for k, v in export_state.items()}
                 if not any(q.get("exp_id") == exp_id_chk for q in queue) and exp_id_chk not in active_jobs:
                     queue.insert(0, _make_export_job(exp_kind))
             elif not export_state[exp_kind]["done"]:
