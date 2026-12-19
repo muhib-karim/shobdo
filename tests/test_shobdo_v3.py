@@ -4362,7 +4362,13 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
         tpu_sm = asr_mod._compute_asr_batch_config("openai/whisper-small", 16.0, True, backend="tpu")
         self.assertEqual((tpu_sm["train_bs"], tpu_sm["eval_bs"], tpu_sm["use_grad_ckpt"]), (16, 16, False))
         tpu_tb = asr_mod._compute_asr_batch_config("openai/whisper-large-v3-turbo", 16.0, False, backend="tpu")
-        self.assertEqual((tpu_tb["train_bs"], tpu_tb["eval_bs"], tpu_tb["use_grad_ckpt"]), (8, 8, False))
+        self.assertEqual((tpu_tb["train_bs"], tpu_tb["eval_bs"], tpu_tb["use_grad_ckpt"]), (4, 8, True))
+        tpu_ft_v5 = asr_mod._compute_asr_batch_config("openai/whisper-large-v3-turbo", 16.0, True, backend="tpu")
+        self.assertEqual((tpu_ft_v5["train_bs"], tpu_ft_v5["eval_bs"], tpu_ft_v5["use_grad_ckpt"]), (2, 8, True))
+        tpu_tb_v6 = asr_mod._compute_asr_batch_config("openai/whisper-large-v3-turbo", 32.0, False, backend="tpu")
+        self.assertEqual((tpu_tb_v6["train_bs"], tpu_tb_v6["eval_bs"], tpu_tb_v6["use_grad_ckpt"]), (8, 8, True))
+        tpu_ft_v6 = asr_mod._compute_asr_batch_config("openai/whisper-large-v3-turbo", 32.0, True, backend="tpu")
+        self.assertEqual((tpu_ft_v6["train_bs"], tpu_ft_v6["eval_bs"], tpu_ft_v6["use_grad_ckpt"]), (4, 8, True))
 
         # Qwen3 & CTC batch configs + --source-weights CLI
         self.assertEqual(qwen_mod._compute_qwen_batch_config("Qwen/Qwen3-ASR-1.7B", 80.0, False)["eval_bs"], 16)
@@ -4922,6 +4928,48 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
         self.assertEqual(backoff["muhib"], 100.0 + ar_mod.ALLOC_BACKOFF_S * 2)
         self.assertIn("acct_has_active_tpu", ar_src)
         self.assertIn("has_active_gpu=(acct_has_active_gpu or acct_has_active_tpu)", ar_src)
+
+    def test_train_asr_v3_load_peft_model_safe_remaps_tpu_device(self) -> None:
+        asr_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py", "shobdo_test_peft_tpu_safe")
+        seen_devices: list[Any] = []
+        seen_kwargs: list[dict[str, Any]] = []
+
+        def _orig_safe_load(filename: Any, device: Any = "cpu", *_a: Any, **_k: Any) -> dict[str, Any]:
+            seen_devices.append((filename, device))
+            return {"ok": True}
+
+        fake_st = types.ModuleType("safetensors")
+        fake_st_torch = types.ModuleType("safetensors.torch")
+        fake_st_torch.load_file = _orig_safe_load
+        fake_peft = types.ModuleType("peft")
+        fake_peft_utils = types.ModuleType("peft.utils")
+        fake_sal = types.ModuleType("peft.utils.save_and_load")
+        fake_sal.safe_load_file = _orig_safe_load
+
+        class _FakePeftModel:
+            @staticmethod
+            def from_pretrained(_base: Any, model_id: str, **kwargs: Any) -> dict[str, Any]:
+                seen_kwargs.append({"model_id": model_id, **kwargs})
+                return fake_sal.safe_load_file(f"{model_id}/adapter_model.safetensors", device="tpu")
+
+        with mock.patch.dict(
+            sys.modules,
+            {
+                "safetensors": fake_st,
+                "safetensors.torch": fake_st_torch,
+                "peft": fake_peft,
+                "peft.utils": fake_peft_utils,
+                "peft.utils.save_and_load": fake_sal,
+            },
+        ):
+            res = asr_mod._load_peft_model_safe(_FakePeftModel, object(), "/tmp/fake_adapter", is_trainable=True)
+
+        self.assertEqual(res, {"ok": True})
+        self.assertEqual(seen_kwargs[0]["torch_device"], "cpu")
+        self.assertTrue(seen_kwargs[0]["is_trainable"])
+        self.assertEqual(seen_devices, [("/tmp/fake_adapter/adapter_model.safetensors", "cpu")])
+        self.assertIs(fake_st_torch.load_file, _orig_safe_load)
+        self.assertIs(fake_sal.safe_load_file, _orig_safe_load)
 
 
 if __name__ == "__main__":

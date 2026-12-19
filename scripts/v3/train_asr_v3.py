@@ -11,6 +11,7 @@ import csv
 import gc
 import importlib.metadata
 import importlib.util
+import inspect
 import io
 import json
 import os
@@ -1428,8 +1429,10 @@ def _compute_asr_batch_config(
         if is_small:
             return {"train_bs": 16, "grad_accum": 2, "eval_bs": 16, "use_grad_ckpt": False}
         if (full_finetune and is_heavy) or is_large_v3:
-            return {"train_bs": 4, "grad_accum": 8, "eval_bs": 8, "use_grad_ckpt": True}
-        return {"train_bs": 8, "grad_accum": 4, "eval_bs": 8, "use_grad_ckpt": False}
+            tpu_bs = 4 if vram_gb >= 24.0 else 2
+            return {"train_bs": tpu_bs, "grad_accum": max(1, 32 // tpu_bs), "eval_bs": 8, "use_grad_ckpt": True}
+        tpu_bs = 8 if vram_gb >= 24.0 else 4
+        return {"train_bs": tpu_bs, "grad_accum": max(1, 32 // tpu_bs), "eval_bs": 8, "use_grad_ckpt": True}
     if vram_gb >= 70.0:
         return {
             "train_bs": 32,
@@ -1470,6 +1473,58 @@ def _sync_device(torch_mod: Any, backend: str) -> None:
                 accel_mod.synchronize()
             except Exception:
                 pass
+
+
+def _load_peft_model_safe(
+    peft_model_cls: Any,
+    base: Any,
+    model_id: str | Path,
+    *,
+    is_trainable: bool = True,
+) -> Any:
+    """Load PEFT adapter weights onto CPU safely on TPU (avoids safetensors `device='tpu'` error)."""
+    patches: list[tuple[Any, str, Any]] = []
+
+    def _wrap_safe_load(orig_fn: Any):
+        def _wrapped(filename: Any, device: Any = "cpu", *args: Any, **kwargs: Any) -> Any:
+            if str(device).lower().startswith("tpu"):
+                device = "cpu"
+            return orig_fn(filename, device=device, *args, **kwargs)
+
+        return _wrapped
+
+    for mod_name, attr_name in (
+        ("safetensors.torch", "load_file"),
+        ("peft.utils.save_and_load", "safe_load_file"),
+    ):
+        try:
+            mod = __import__(mod_name, fromlist=[attr_name])
+            orig = getattr(mod, attr_name, None)
+            if callable(orig):
+                setattr(mod, attr_name, _wrap_safe_load(orig))
+                patches.append((mod, attr_name, orig))
+        except Exception:
+            continue
+
+    try:
+        try:
+            return peft_model_cls.from_pretrained(
+                base,
+                str(model_id),
+                is_trainable=is_trainable,
+                torch_device="cpu",
+            )
+        except TypeError as exc:
+            if "torch_device" not in str(exc):
+                raise
+            return peft_model_cls.from_pretrained(
+                base,
+                str(model_id),
+                is_trainable=is_trainable,
+            )
+    finally:
+        for mod, attr_name, orig in reversed(patches):
+            setattr(mod, attr_name, orig)
 
 
 def _save_model_safely(model: Any, processor: Any, save_dir: Path, backend: str, torch_mod: Any) -> None:
@@ -1961,11 +2016,14 @@ def main() -> int:
                         label=f"snapshot {args.hf_repo}",
                     )
                     snap_dir = (Path(snap) / subdir) if (has_sub_lora and subdir) else Path(snap)
-                    model = PeftModel.from_pretrained(base, str(snap_dir), is_trainable=True)
+                    model = _load_peft_model_safe(PeftModel, base, snap_dir, is_trainable=True)
                     peft_cfg = getattr(model, "peft_config", None) or {}
-                    if "default" in peft_cfg and getattr(peft_cfg["default"], "r", None):
-                        lora_r = int(peft_cfg["default"].r)
+                    def_cfg = peft_cfg.get("default")
+                    root_r = getattr(def_cfg, "r", None) if def_cfg is not None else None
+                    root_mts = set(getattr(def_cfg, "modules_to_save", None) or []) if def_cfg is not None else set()
                     if has_sub_lora:
+                        if root_r:
+                            lora_r = int(root_r)
                         resumed_from_hf = True
                         if (snap_dir / "eval_metrics.json").is_file():
                             prev = json.loads((snap_dir / "eval_metrics.json").read_text(encoding="utf-8"))
@@ -1989,13 +2047,34 @@ def main() -> int:
                             f"at step={resumed_step} best_wer={best_wer} best_comp_wer={best_comp_wer} history_len={len(history)}",
                             flush=True,
                         )
+                    elif (
+                        has_root_lora
+                        and (
+                            (args.lora_r > 0 and root_r is not None and int(args.lora_r) != int(root_r))
+                            or (args.lora_train_embeddings and "embed_tokens" not in root_mts)
+                        )
+                    ):
+                        base = model.merge_and_unload()
+                        model = None
+                        branched_from_root = True
+                        lora_r = int(args.lora_r) if args.lora_r > 0 else int(root_r or lora_r)
+                        print(
+                            f"[asr-v3] Merged root LoRA into base for challenger upgrade "
+                            f"(lora_r={lora_r}, train_embeddings={args.lora_train_embeddings})",
+                            flush=True,
+                        )
                     else:
+                        if root_r:
+                            lora_r = int(root_r)
                         branched_from_root = True
                         print(
                             f"[asr-v3] Warm-started LoRA challenger {subdir} from {args.hf_repo} root (r={lora_r})",
                             flush=True,
                         )
             except Exception as e:
+                if hasattr(base, "peft_config"):
+                    base = _load_whisper_model(args.base_model, dtype)
+                model = None
                 print(f"[asr-v3] Resume skipped/unavailable ({e}); starting fresh LoRA", flush=True)
 
         if model is None:
@@ -2008,6 +2087,11 @@ def main() -> int:
             }
             if args.lora_train_embeddings:
                 lcfg_kw["modules_to_save"] = ["embed_tokens", "proj_out"]
+                try:
+                    if "ensure_weight_tying" in inspect.signature(LoraConfig.__init__).parameters:
+                        lcfg_kw["ensure_weight_tying"] = True
+                except Exception:
+                    pass
             lcfg = LoraConfig(**lcfg_kw)
             model = get_peft_model(base, lcfg)
 
@@ -2340,8 +2424,13 @@ def main() -> int:
                         micro_ok += 1
                         running_loss += float(loss.item())
                     except RuntimeError as oom_exc:
+                        err_l = str(oom_exc).lower()
+                        if is_tpu and "failed state" in err_l:
+                            raise RuntimeError(
+                                f"TPU fatal failed state at step={step} micro={micro} (bs={bs}, grad_ckpt={use_grad_ckpt}): {oom_exc}"
+                            ) from oom_exc
                         oom_cls = getattr(torch.cuda, "OutOfMemoryError", ())
-                        if isinstance(oom_exc, oom_cls) or "out of memory" in str(oom_exc).lower():
+                        if isinstance(oom_exc, oom_cls) or "out of memory" in err_l:
                             if is_cuda:
                                 torch.cuda.empty_cache()
                             print(f"[asr-v3] OOM at step={step} micro={micro}; skipping microbatch", flush=True)
@@ -2350,6 +2439,11 @@ def main() -> int:
 
                 if micro_ok == 0:
                     optimizer.zero_grad(set_to_none=True)
+                    if is_tpu and step <= 3:
+                        raise RuntimeError(
+                            f"TPU fatal: all {len(step_micros)} microbatches OOM'd/failed at step={step} "
+                            f"(bs={bs}, grad_ckpt={use_grad_ckpt})"
+                        )
                     continue
 
                 loss_steps += 1
