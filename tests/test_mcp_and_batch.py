@@ -69,7 +69,7 @@ class TestMCPProtocolAndZeroDepTools(unittest.TestCase):
         self.assertEqual(_rpc(self.server, "init-2", "initialize", {"protocolVersion": "2025-03-26"})["result"]["protocolVersion"], "2025-03-26")
         self.assertTrue(self.server.handle_message({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None and _rpc(self.server, 2, "ping")["result"] == {})
         tools = _rpc(self.server, 3, "tools/list")["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["shobdo_phonemize", "shobdo_normalize", "shobdo_sense", "shobdo_speak_wav", "shobdo_transcribe_wav", "shobdo_read_image", "shobdo_models_info", "shobdo_doctor", "shobdo_enhance_wav", "shobdo_diarize_wav", "shobdo_verify_speaker", "shobdo_bridge_embed", "shobdo_bridge_search", "shobdo_vibe_analyze", "shobdo_rank_rerank", "shobdo_call_center_audit"])
+        self.assertEqual([t["name"] for t in tools], ["shobdo_phonemize", "shobdo_normalize", "shobdo_sense", "shobdo_speak_wav", "shobdo_transcribe_wav", "shobdo_read_image", "shobdo_models_info", "shobdo_doctor", "shobdo_enhance_wav", "shobdo_diarize_wav", "shobdo_verify_speaker", "shobdo_bridge_embed", "shobdo_bridge_search", "shobdo_vibe_analyze", "shobdo_rank_rerank", "shobdo_call_center_audit", "shobdo_v3_dictate", "shobdo_v3_ground_medicine", "shobdo_v3_explain_prescription", "shobdo_v3_error_anatomy"])
         self.assertTrue(all(t["inputSchema"]["type"] == "object" and not t["inputSchema"]["additionalProperties"] for t in tools))
         uris = [r["uri"] for r in _rpc(self.server, 4, "resources/list")["result"]["resources"]]
         self.assertTrue({"shobdo://registry/v2", "shobdo://phonology/rules-v2", "shobdo://sense/modes", "shobdo://server/status"} <= set(uris))

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 44" role="img" aria-label="Bengali Alpona lotus and Jamdani diamond divider">
+  <defs>
+    <linearGradient id="aldLineL" gradientUnits="userSpaceOnUse" x1="36" y1="22" x2="500" y2="22"><stop offset="0%" stop-color="#C69032" stop-opacity="0"/><stop offset="40%" stop-color="#C69032" stop-opacity="0.55"/><stop offset="100%" stop-color="#C69032" stop-opacity="0.95"/></linearGradient>
+    <linearGradient id="aldLineR" gradientUnits="userSpaceOnUse" x1="700" y1="22" x2="1164" y2="22"><stop offset="0%" stop-color="#C69032" stop-opacity="0.95"/><stop offset="60%" stop-color="#C69032" stop-opacity="0.55"/><stop offset="100%" stop-color="#C69032" stop-opacity="0"/></linearGradient>
+    <linearGradient id="aldSubL" gradientUnits="userSpaceOnUse" x1="180" y1="16" x2="508" y2="16"><stop offset="0%" stop-color="#0E6B50" stop-opacity="0"/><stop offset="45%" stop-color="#0E6B50" stop-opacity="0.45"/><stop offset="100%" stop-color="#B8292F" stop-opacity="0.82"/></linearGradient>
+    <linearGradient id="aldSubR" gradientUnits="userSpaceOnUse" x1="692" y1="16" x2="1020" y2="16"><stop offset="0%" stop-color="#B8292F" stop-opacity="0.82"/><stop offset="55%" stop-color="#0E6B50" stop-opacity="0.45"/><stop offset="100%" stop-color="#0E6B50" stop-opacity="0"/></linearGradient>
+  </defs>
+  <polygon points="36,22.0 500,20.9 500,23.1" fill="url(#aldLineL)"/>
+  <polygon points="1164,22.0 700,20.9 700,23.1" fill="url(#aldLineR)"/>
+  <polygon points="180,16.5 508,15.8 508,17.2" fill="url(#aldSubL)"/>
+  <polygon points="180,27.5 508,26.8 508,28.2" fill="url(#aldSubL)"/>
+  <polygon points="1020,16.5 692,15.8 692,17.2" fill="url(#aldSubR)"/>
+  <polygon points="1020,27.5 692,26.8 692,28.2" fill="url(#aldSubR)"/>
+  <polygon points="514.0,18.4 519.0,22.0 514.0,25.6 509.0,22.0" fill="#C69032" fill-opacity="0.18" stroke="#C69032" stroke-width="1.1" opacity="0.88"/>
+  <circle cx="514.0" cy="22.0" r="1.4" fill="#B8292F" opacity="0.85"/>
+  <polygon points="542.0,15.5 551.5,22.0 542.0,28.5 532.5,22.0" fill="#0E6B50" fill-opacity="0.18" stroke="#0E6B50" stroke-width="1.1" opacity="0.88"/>
+  <circle cx="542.0" cy="22.0" r="1.8" fill="#B8292F" opacity="0.85"/>
+  <polygon points="566.0,17.5 572.5,22.0 566.0,26.5 559.5,22.0" fill="#C69032" fill-opacity="0.18" stroke="#C69032" stroke-width="1.1" opacity="0.88"/>
+  <circle cx="566.0" cy="22.0" r="1.4" fill="#B8292F" opacity="0.85"/>
+  <polygon points="634.0,17.5 640.5,22.0 634.0,26.5 627.5,22.0" fill="#C69032" fill-opacity="0.18" stroke="#C69032" stroke-width="1.1" opacity="0.88"/>
+  <circle cx="634.0" cy="22.0" r="1.4" fill="#B8292F" opacity="0.85"/>
+  <polygon points="658.0,15.5 667.5,22.0 658.0,28.5 648.5,22.0" fill="#0E6B50" fill-opacity="0.18" stroke="#0E6B50" stroke-width="1.1" opacity="0.88"/>
+  <circle cx="658.0" cy="22.0" r="1.8" fill="#B8292F" opacity="0.85"/>
+  <polygon points="686.0,18.4 691.0,22.0 686.0,25.6 681.0,22.0" fill="#C69032" fill-opacity="0.18" stroke="#C69032" stroke-width="1.1" opacity="0.88"/>
+  <circle cx="686.0" cy="22.0" r="1.4" fill="#B8292F" opacity="0.85"/>
+  <circle cx="470.0" cy="22.0" r="1.8" fill="#0E6B50" opacity="0.78"/>
+  <circle cx="425.0" cy="22.0" r="1.5" fill="#B8292F" opacity="0.78"/>
+  <circle cx="375.0" cy="22.0" r="1.3" fill="#C69032" opacity="0.78"/>
+  <circle cx="730.0" cy="22.0" r="1.8" fill="#0E6B50" opacity="0.78"/>
+  <circle cx="775.0" cy="22.0" r="1.5" fill="#B8292F" opacity="0.78"/>
+  <circle cx="825.0" cy="22.0" r="1.3" fill="#C69032" opacity="0.78"/>
+  <path d="M604.5,22.0 C611.0,26.0 616.3,24.3 619.5,22.0 C616.3,19.7 611.0,18.0 604.5,22.0 Z" fill="#B8292F" fill-opacity="0.24" stroke="#B8292F" stroke-width="1.3"/>
+  <path d="M603.2,25.2 C604.7,31.1 608.6,33.1 611.7,33.7 C611.1,30.6 609.1,26.7 603.2,25.2 Z" fill="#0E6B50" fill-opacity="0.22" stroke="#0E6B50" stroke-width="1.15"/>
+  <path d="M600.0,26.5 C596.0,33.0 597.7,38.3 600.0,41.5 C602.3,38.3 604.0,33.0 600.0,26.5 Z" fill="#B8292F" fill-opacity="0.24" stroke="#B8292F" stroke-width="1.3"/>
+  <path d="M596.8,25.2 C590.9,26.7 588.9,30.6 588.3,33.7 C591.4,33.1 595.3,31.1 596.8,25.2 Z" fill="#0E6B50" fill-opacity="0.22" stroke="#0E6B50" stroke-width="1.15"/>
+  <path d="M595.5,22.0 C589.0,18.0 583.7,19.7 580.5,22.0 C583.7,24.3 589.0,26.0 595.5,22.0 Z" fill="#B8292F" fill-opacity="0.24" stroke="#B8292F" stroke-width="1.3"/>
+  <path d="M596.8,18.8 C595.3,12.9 591.4,10.9 588.3,10.3 C588.9,13.4 590.9,17.3 596.8,18.8 Z" fill="#0E6B50" fill-opacity="0.22" stroke="#0E6B50" stroke-width="1.15"/>
+  <path d="M600.0,17.5 C604.0,11.0 602.3,5.7 600.0,2.5 C597.7,5.7 596.0,11.0 600.0,17.5 Z" fill="#B8292F" fill-opacity="0.24" stroke="#B8292F" stroke-width="1.3"/>
+  <path d="M603.2,18.8 C609.1,17.3 611.1,13.4 611.7,10.3 C608.6,10.9 604.7,12.9 603.2,18.8 Z" fill="#0E6B50" fill-opacity="0.22" stroke="#0E6B50" stroke-width="1.15"/>
+  <circle cx="600.0" cy="22.0" r="5.8" fill="#C69032" stroke="#B8292F" stroke-width="1.1" opacity="0.95"/>
+  <circle cx="600.0" cy="22.0" r="2.6" fill="#B8292F" stroke="#E2BE74" stroke-width="0.8" opacity="0.96"/>
+</svg>

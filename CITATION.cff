@@ -1,12 +1,13 @@
 cff-version: 1.2.0
-message: "If you use Shobdo Voice, Shobdo Sense, Shobdo Ear, Shobdo Read, or the Bengali phonological front-end, please cite this repository and the upstream works listed in THIRD_PARTY_NOTICES.md."
-title: "Shobdo (শব্দ): Tiny Open-Source Bangla Speech, Recognition, OCR & Script Intelligence Models for Local Edge Execution"
+message: "If you use Shobdo v2.0 edge models, Shobdo v3.5 flagship speech/document/TTS models, or the Bengali phonological front-end, please cite this repository and the upstream works listed in THIRD_PARTY_NOTICES.md."
+title: "Shobdo (শব্দ): Clean-Room Apache-2.0 Bangla Edge-AI and v3.5 Multi-Architecture Speech, Document VLM & Voice-Cloning Platform"
+abstract: "Shobdo is a clean-room Apache-2.0 Bangla AI platform combining a twelve-modality, zero-cloud ONNX edge suite (Shobdo v2.0: Voice, Sense, Ear, Read, Pulse, Embed, Guard, Clear, Echo, Bridge, Vibe, and Rank) with a seven-repository multi-architecture flagship release (Shobdo v3.5: Whisper-small mobile, Whisper-large-v3-turbo flagship, W2V-BERT 2.0 CTC, Qwen3-ASR-1.7B, quantized 5-gram KenLM, Qwen3-VL-4B document/prescription VLM with 334 DGDA catalog entries, and consent-gated 24 kHz Qwen3-TTS) backed by a 575.01-hour clean-room corpus, 9-class Bengali linguistic error anatomy, paired statistical testing, and reproducible AutoResearch telemetry."
 authors:
   - family-names: Karim
     given-names: Muhib
     alias: muhib-karim
 version: "2.0.0"
-date-released: "2026-12-16"
+date-released: "2026-12-19"
 license: Apache-2.0
 repository-code: "https://github.com/muhib-karim/shobdo"
 url: "https://muhib-karim.github.io/shobdo/"
@@ -15,9 +16,26 @@ keywords:
   - bengali
   - text-to-speech
   - speech-recognition
+  - asr
   - ocr
+  - document-vlm
   - onnxruntime-web
+  - whisper
+  - w2v-bert
+  - kenlm
   - banglish
   - regional-dialects
   - code-mixing
   - edge-ai
+  - clean-room
+preferred-citation:
+  type: software
+  title: "Shobdo (শব্দ): Clean-Room Apache-2.0 Bangla Edge-AI and v3.5 Multi-Architecture Flagship Platform"
+  authors:
+    - family-names: Karim
+      given-names: Muhib
+      alias: muhib-karim
+  year: 2026
+  license: Apache-2.0
+  repository-code: "https://github.com/muhib-karim/shobdo"
+  url: "https://muhib-karim.github.io/shobdo/"

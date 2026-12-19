@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "shobdo"
 dynamic = ["version"]
-description = "Clean-room Apache-2.0 four-modality Bangla Edge-AI platform (Voice TTS, Sense Banglish/code-mix/dialect/repair, Ear streaming ASR, Read OCR) running locally under 30 MB per shard in browsers, Python, Node, and Android."
+description = "Clean-room Apache-2.0 Bangla AI platform featuring v3.5 Flagship Bangla ASR/Doc/TTS and the v2.0 <30 MB edge tier (Voice TTS, Sense Banglish/code-mix/dialect/repair, Ear streaming ASR, Read OCR) running locally in browsers, Python, Node, and Android."
 readme = "README.md"
 license = {text = "Apache-2.0"}
 requires-python = ">=3.10"
@@ -44,6 +44,10 @@ onnx = ["numpy>=1.24", "onnxruntime>=1.19"]
 ocr = ["numpy>=1.24", "onnxruntime>=1.19", "Pillow>=10.0"]
 serve = ["starlette>=0.38", "uvicorn>=0.30"]
 all = ["numpy>=1.24", "onnxruntime>=1.19", "Pillow>=10.0", "starlette>=0.38", "uvicorn>=0.30"]
+v3-asr = ["faster-whisper>=1.1", "ctranslate2>=4.5", "huggingface_hub>=0.24", "numpy>=1.24", "soundfile>=0.12"]
+v3-ctc = ["onnxruntime>=1.19", "numpy>=1.24", "huggingface_hub>=0.24", "transformers>=4.49", "pyctcdecode>=0.5"]
+v3-gpu = ["torch>=2.4", "transformers>=4.49", "peft>=0.13", "accelerate>=1.0", "bitsandbytes>=0.44", "Pillow>=10.0", "huggingface_hub>=0.24", "soundfile>=0.12"]
+v3-all = ["faster-whisper>=1.1", "ctranslate2>=4.5", "onnxruntime>=1.19", "huggingface_hub>=0.24", "numpy>=1.24", "soundfile>=0.12", "starlette>=0.38", "uvicorn>=0.30"]
 train = [
   "numpy>=1.24",
   "torch>=2.4",
@@ -101,6 +105,7 @@ include = [
   "shobdo_bridge*",
   "shobdo_vibe*",
   "shobdo_rank*",
+  "shobdo_v3*",
   "bench*",
 ]
 

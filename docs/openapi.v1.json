@@ -581,7 +581,10 @@
               "voice",
               "sense",
               "ear",
-              "read"
+              "read",
+              "asr",
+              "doc",
+              "tts"
             ],
             "type": "string"
           },
@@ -658,7 +661,10 @@
               "voice",
               "sense",
               "ear",
-              "read"
+              "read",
+              "asr",
+              "doc",
+              "tts"
             ],
             "type": "string"
           },
@@ -667,6 +673,9 @@
               "string",
               "null"
             ]
+          },
+          "hf_repo": {
+            "type": "string"
           },
           "id": {
             "type": "string"
@@ -689,6 +698,9 @@
             "type": "boolean"
           },
           "sha256": {
+            "type": "string"
+          },
+          "tier": {
             "type": "string"
           },
           "total_bytes": {
@@ -1299,6 +1311,10 @@
             "minimum": 1,
             "type": "integer"
           },
+          "dry_run": {
+            "default": false,
+            "type": "boolean"
+          },
           "language": {
             "default": "bn",
             "type": "string"
@@ -1315,6 +1331,10 @@
             "description": "Enable opt-in two-pass N-best bigram LM rescoring.",
             "type": "boolean"
           },
+          "postprocess": {
+            "default": true,
+            "type": "boolean"
+          },
           "prompt": {
             "type": "string"
           },
@@ -1323,7 +1343,9 @@
             "enum": [
               "json",
               "text",
-              "verbose_json"
+              "verbose_json",
+              "srt",
+              "vtt"
             ],
             "type": "string"
           },
@@ -1335,6 +1357,28 @@
           "temperature": {
             "minimum": 0.0,
             "type": "number"
+          },
+          "threshold": {
+            "default": 0.72,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "tier": {
+            "enum": [
+              "mobile-q4_k",
+              "mobile-q5_0",
+              "flagship-q4_k",
+              "flagship-q5_0",
+              "ct2-int8",
+              "flagship-ct2-int8",
+              "w2vbert-onnx"
+            ],
+            "type": "string"
+          },
+          "use_rover": {
+            "default": true,
+            "type": "boolean"
           },
           "word_bonus": {
             "default": 0.2,
@@ -1353,6 +1397,14 @@
             "minimum": 1,
             "type": [
               "integer",
+              "string"
+            ]
+          },
+          "dry_run": {
+            "default": false,
+            "description": "Return deterministic offline v3 transcript without downloading model weights.",
+            "type": [
+              "boolean",
               "string"
             ]
           },
@@ -1377,11 +1429,19 @@
           },
           "model": {
             "default": "shobdo-ear",
-            "description": "ASR model identifier (e.g. shobdo-ear or whisper-1).",
+            "description": "ASR model identifier (e.g. shobdo-ear, shobdo-v3-asr-mobile, shobdo-v3-cascade, or whisper-1).",
             "type": "string"
           },
           "nbest_lm": {
             "description": "Enable opt-in two-pass N-best bigram LM rescoring ('true'/'false' or '1'/'0').",
+            "type": [
+              "boolean",
+              "string"
+            ]
+          },
+          "postprocess": {
+            "default": true,
+            "description": "Enable Bangla NFC, spoken punctuation, and repetition-loop collapse on v3 routes.",
             "type": [
               "boolean",
               "string"
@@ -1393,11 +1453,13 @@
           },
           "response_format": {
             "default": "json",
-            "description": "Output format: 'json', 'text', or 'verbose_json'.",
+            "description": "Output format: 'json', 'text', 'verbose_json' (plus 'srt' and 'vtt' on v3 models).",
             "enum": [
               "json",
               "text",
-              "verbose_json"
+              "verbose_json",
+              "srt",
+              "vtt"
             ],
             "type": "string"
           },
@@ -1415,6 +1477,37 @@
             "minimum": 0.0,
             "type": [
               "number",
+              "string"
+            ]
+          },
+          "threshold": {
+            "default": 0.72,
+            "description": "Cascade escalation confidence threshold.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "tier": {
+            "description": "Optional explicit Shobdo v3 dictation tier override.",
+            "enum": [
+              "mobile-q4_k",
+              "mobile-q5_0",
+              "flagship-q4_k",
+              "flagship-q5_0",
+              "ct2-int8",
+              "flagship-ct2-int8",
+              "w2vbert-onnx"
+            ],
+            "type": "string"
+          },
+          "use_rover": {
+            "default": true,
+            "description": "Blend escalated flagship and mobile drafts with ROVER word voting.",
+            "type": [
+              "boolean",
               "string"
             ]
           },
@@ -1604,6 +1697,765 @@
           "available_artifacts",
           "total_shipped_artifacts",
           "loopback_only"
+        ],
+        "type": "object"
+      },
+      "V3CascadeJsonRequest": {
+        "properties": {
+          "audio_b64": {
+            "contentEncoding": "base64",
+            "description": "Optional when dry_run=true; required for live inference.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "draft_override": {
+            "type": "string"
+          },
+          "dry_run": {
+            "default": false,
+            "type": "boolean"
+          },
+          "flagship_override": {
+            "type": "string"
+          },
+          "postprocess": {
+            "default": false,
+            "type": "boolean"
+          },
+          "response_format": {
+            "default": "json",
+            "enum": [
+              "json",
+              "text",
+              "verbose_json",
+              "srt",
+              "vtt"
+            ],
+            "type": "string"
+          },
+          "threshold": {
+            "default": 0.72,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "use_rover": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "V3CascadeMultipartRequest": {
+        "properties": {
+          "draft_override": {
+            "type": "string"
+          },
+          "dry_run": {
+            "default": false,
+            "type": [
+              "boolean",
+              "string"
+            ]
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Audio binary file part (16 kHz PCM16 WAV recommended).",
+            "format": "binary",
+            "type": "string"
+          },
+          "flagship_override": {
+            "type": "string"
+          },
+          "postprocess": {
+            "default": false,
+            "type": [
+              "boolean",
+              "string"
+            ]
+          },
+          "response_format": {
+            "default": "json",
+            "enum": [
+              "json",
+              "text",
+              "verbose_json",
+              "srt",
+              "vtt"
+            ],
+            "type": "string"
+          },
+          "threshold": {
+            "default": 0.72,
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "use_rover": {
+            "default": true,
+            "type": [
+              "boolean",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "V3CascadeResponse": {
+        "properties": {
+          "audio_bytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "draft_text": {
+            "type": "string"
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "escalated": {
+            "type": "boolean"
+          },
+          "estimated_speedup_x": {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "final_text": {
+            "type": "string"
+          },
+          "flagship_text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "latency_ms": {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "text": {
+            "type": "string"
+          },
+          "threshold": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "tier_used": {
+            "enum": [
+              "mobile",
+              "flagship"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "tier_used",
+          "escalated",
+          "confidence",
+          "threshold",
+          "draft_text",
+          "flagship_text",
+          "final_text",
+          "estimated_speedup_x",
+          "latency_ms",
+          "dry_run",
+          "audio_bytes"
+        ],
+        "type": "object"
+      },
+      "V3DictateJsonRequest": {
+        "properties": {
+          "audio_b64": {
+            "contentEncoding": "base64",
+            "description": "Optional when dry_run=true; required for live inference.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "backend": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "whisper-cli",
+              "faster-whisper",
+              "onnx-ctc"
+            ],
+            "type": "string"
+          },
+          "dedup": {
+            "default": true,
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": false,
+            "type": "boolean"
+          },
+          "expected_sha256": {
+            "type": "string"
+          },
+          "postprocess": {
+            "default": true,
+            "type": "boolean"
+          },
+          "response_format": {
+            "default": "json",
+            "enum": [
+              "json",
+              "text",
+              "verbose_json",
+              "srt",
+              "vtt"
+            ],
+            "type": "string"
+          },
+          "spoken_punctuation": {
+            "default": true,
+            "type": "boolean"
+          },
+          "tier": {
+            "default": "mobile-q5_0",
+            "enum": [
+              "mobile-q4_k",
+              "mobile-q5_0",
+              "flagship-q4_k",
+              "flagship-q5_0",
+              "ct2-int8",
+              "flagship-ct2-int8",
+              "w2vbert-onnx"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "V3DictateMultipartRequest": {
+        "properties": {
+          "backend": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "whisper-cli",
+              "faster-whisper",
+              "onnx-ctc"
+            ],
+            "type": "string"
+          },
+          "dedup": {
+            "default": true,
+            "type": [
+              "boolean",
+              "string"
+            ]
+          },
+          "dry_run": {
+            "default": false,
+            "type": [
+              "boolean",
+              "string"
+            ]
+          },
+          "expected_sha256": {
+            "type": "string"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Audio binary file part (16 kHz PCM16 WAV recommended).",
+            "format": "binary",
+            "type": "string"
+          },
+          "postprocess": {
+            "default": true,
+            "type": [
+              "boolean",
+              "string"
+            ]
+          },
+          "response_format": {
+            "default": "json",
+            "enum": [
+              "json",
+              "text",
+              "verbose_json",
+              "srt",
+              "vtt"
+            ],
+            "type": "string"
+          },
+          "spoken_punctuation": {
+            "default": true,
+            "type": [
+              "boolean",
+              "string"
+            ]
+          },
+          "tier": {
+            "default": "mobile-q5_0",
+            "enum": [
+              "mobile-q4_k",
+              "mobile-q5_0",
+              "flagship-q4_k",
+              "flagship-q5_0",
+              "ct2-int8",
+              "flagship-ct2-int8",
+              "w2vbert-onnx"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "V3DictateResponse": {
+        "properties": {
+          "audio_bytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "backend": {
+            "type": "string"
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "duration_s": {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "raw_text": {
+            "type": "string"
+          },
+          "segments": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "sha256_verified": {
+            "type": "boolean"
+          },
+          "status": {
+            "const": "ok",
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "tier": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "dry_run",
+          "text",
+          "raw_text",
+          "segments",
+          "backend",
+          "tier",
+          "duration_s",
+          "sha256_verified",
+          "audio_bytes"
+        ],
+        "type": "object"
+      },
+      "V3ErrorAnatomyPair": {
+        "properties": {
+          "hyp": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "hyp"
+        ],
+        "type": "object"
+      },
+      "V3ErrorAnatomyRequest": {
+        "properties": {
+          "hyp": {
+            "type": "string"
+          },
+          "pairs": {
+            "items": {
+              "$ref": "#/components/schemas/V3ErrorAnatomyPair"
+            },
+            "type": "array"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "split_name": {
+            "default": "custom",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "V3ErrorAnatomyResponse": {
+        "properties": {
+          "banglish_hyp_tokens": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "banglish_ref_tokens": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "banglish_token_f1": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "canonical_wer_pct": {
+            "type": "number"
+          },
+          "cer_pct": {
+            "type": "number"
+          },
+          "chandrabindu_drop_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "del_rate_pct": {
+            "type": "number"
+          },
+          "empty_hyp_clips": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "ins_rate_pct": {
+            "type": "number"
+          },
+          "juktakkhor_accuracy_pct": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "juktakkhor_total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "n_clips": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "nukta_confusion_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "raw_wer_pct": {
+            "type": "number"
+          },
+          "repetition_burst_clips": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "split_name": {
+            "type": "string"
+          },
+          "sub_rate_pct": {
+            "type": "number"
+          },
+          "unicode_noise_delta_pp": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "split_name",
+          "n_clips",
+          "raw_wer_pct",
+          "canonical_wer_pct",
+          "unicode_noise_delta_pp",
+          "cer_pct",
+          "sub_rate_pct",
+          "del_rate_pct",
+          "ins_rate_pct",
+          "nukta_confusion_count",
+          "chandrabindu_drop_count",
+          "juktakkhor_accuracy_pct",
+          "banglish_token_f1",
+          "repetition_burst_clips",
+          "empty_hyp_clips"
+        ],
+        "type": "object"
+      },
+      "V3LeaderboardResponse": {
+        "properties": {
+          "pareto_frontier": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "sota_comparison": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "sources": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object"
+          },
+          "status": {
+            "const": "ok",
+            "type": "string"
+          },
+          "total_experiments": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "track_bests": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "object"
+          },
+          "updated_at_utc": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "sources",
+          "total_experiments",
+          "track_bests",
+          "pareto_frontier",
+          "sota_comparison"
+        ],
+        "type": "object"
+      },
+      "V3MedicineEntry": {
+        "properties": {
+          "brand": {
+            "type": "string"
+          },
+          "form": {
+            "type": "string"
+          },
+          "generic": {
+            "type": "string"
+          },
+          "strength": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "brand",
+          "generic",
+          "strength",
+          "form"
+        ],
+        "type": "object"
+      },
+      "V3PharmaGroundRequest": {
+        "properties": {
+          "brand": {
+            "description": "Alias for 'name'.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "description": "Medicine brand or strength query.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "query": {
+            "description": "Alias for 'name'.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "V3PharmaGroundResponse": {
+        "properties": {
+          "catalog_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "entry": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/V3MedicineEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "matched": {
+            "type": "boolean"
+          },
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "matched",
+          "confidence",
+          "query",
+          "entry"
+        ],
+        "type": "object"
+      },
+      "V3PrescriptionExplainRequest": {
+        "additionalProperties": true,
+        "properties": {
+          "doc_type": {
+            "default": "prescription",
+            "type": "string"
+          },
+          "medicines": {
+            "items": {
+              "$ref": "#/components/schemas/V3PrescriptionMedicineInput"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "medicines"
+        ],
+        "type": "object"
+      },
+      "V3PrescriptionExplainResponse": {
+        "properties": {
+          "doc_type": {
+            "type": "string"
+          },
+          "matched_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "medicine_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "medicines": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "spoken_bangla": {
+            "type": "string"
+          },
+          "status": {
+            "const": "ok",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "doc_type",
+          "medicine_count",
+          "matched_count",
+          "medicines",
+          "spoken_bangla"
+        ],
+        "type": "object"
+      },
+      "V3PrescriptionMedicineInput": {
+        "additionalProperties": true,
+        "properties": {
+          "brand": {
+            "type": "string"
+          },
+          "dosage": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "string"
+          },
+          "form": {
+            "type": "string"
+          },
+          "generic": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "strength": {
+            "type": "string"
+          },
+          "timing": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "V3StatusResponse": {
+        "properties": {
+          "backends": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object"
+          },
+          "dgda_catalog_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "hf_repos": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "loaded_models": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object"
+          },
+          "status": {
+            "const": "ok",
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "version",
+          "hf_repos",
+          "backends",
+          "dgda_catalog_count",
+          "loaded_models"
         ],
         "type": "object"
       },
@@ -1870,7 +2722,7 @@
     },
     "/v1/audio/transcriptions": {
       "post": {
-        "description": "Accepts OpenAI drop-in `multipart/form-data` uploads (`file` plus optional `model`, `language`, `response_format`, `nbest_lm`, `lm_weight`, `word_bonus`), JSON (`audio_b64`), or raw audio bytes (`audio/wav`, `application/octet-stream`).",
+        "description": "Accepts OpenAI drop-in `multipart/form-data` uploads (`file` plus optional `model`, `language`, `response_format`, `dry_run`, `postprocess`, `nbest_lm`, `lm_weight`, `word_bonus`), JSON (`audio_b64`), or raw audio bytes (`audio/wav`, `application/octet-stream`). Models prefixed with `shobdo-v3` (and `whisper-1` when v2 EarONNX is unloaded or `dry_run=true`) route through `shobdo_v3`.",
         "operationId": "createTranscription",
         "requestBody": {
           "content": {
@@ -1916,13 +2768,23 @@
                   ]
                 }
               },
+              "application/x-subrip": {
+                "schema": {
+                  "type": "string"
+                }
+              },
               "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/vtt": {
                 "schema": {
                   "type": "string"
                 }
               }
             },
-            "description": "Transcription result in JSON, verbose JSON, or plain UTF-8 text."
+            "description": "Transcription result in JSON, verbose JSON, plain UTF-8 text, SRT, or WebVTT."
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -2907,6 +3769,323 @@
           "Text"
         ]
       }
+    },
+    "/v3/asr/error-anatomy": {
+      "post": {
+        "description": "Accepts either a non-empty 'pairs' array of {'ref', 'hyp'} objects or single 'ref'/'hyp' strings and returns raw vs canonical WER, CER, S/D/I rates, nukta/chandrabindu/juktakkhor diagnostics, Banglish token F1, repetition bursts, and empty-hypothesis counts.",
+        "operationId": "analyzeV3AsrErrorAnatomy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V3ErrorAnatomyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V3ErrorAnatomyResponse"
+                }
+              }
+            },
+            "description": "Structured Bengali ASR error anatomy report."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Analyze Bangla ASR WER/CER, Unicode noise delta, and linguistic diagnostics",
+        "tags": [
+          "V3"
+        ]
+      }
+    },
+    "/v3/audio/cascade": {
+      "post": {
+        "description": "Runs fast mobile ASR first and escalates to flagship (+ optional ROVER word voting) when confidence falls below `threshold`. Supports `dry_run` for offline CI verification.",
+        "operationId": "cascadeV3Audio",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V3CascadeJsonRequest"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "audio/wav": {
+              "schema": {
+                "contentMediaType": "audio/wav",
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/V3CascadeMultipartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V3CascadeResponse"
+                }
+              },
+              "application/x-subrip": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/vtt": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Cascade ASR routing result in JSON, plain text, SRT, or WebVTT."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Transcribe Bangla audio via confidence-gated Shobdo v3 CascadeRouter",
+        "tags": [
+          "V3"
+        ]
+      }
+    },
+    "/v3/audio/dictate": {
+      "post": {
+        "description": "Accepts multipart/form-data (`file`), JSON (`audio_b64`, optional when `dry_run=true`), or raw WAV bytes with optional `tier`, `backend`, `spoken_punctuation`, `dedup`, `dry_run`, and `response_format` (`json`, `text`, `verbose_json`, `srt`, `vtt`).",
+        "operationId": "dictateV3Audio",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V3DictateJsonRequest"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "audio/wav": {
+              "schema": {
+                "contentMediaType": "audio/wav",
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/V3DictateMultipartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V3DictateResponse"
+                }
+              },
+              "application/x-subrip": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/vtt": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Offline dictation result in JSON, plain text, SRT, or WebVTT."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Transcribe Bangla audio via Shobdo v3 OfflineDictationPipeline",
+        "tags": [
+          "V3"
+        ]
+      }
+    },
+    "/v3/leaderboard": {
+      "get": {
+        "description": "Reads autoresearch/v3_results.tsv, autoresearch/v3_graph.json, and results/v3/v3-sota-bench-02/eval_metrics.json with graceful fallback if any file is absent.",
+        "operationId": "getV3Leaderboard",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V3LeaderboardResponse"
+                }
+              }
+            },
+            "description": "Verified Shobdo v3.5 leaderboard and SOTA comparison JSON."
+          }
+        },
+        "summary": "Fetch verified Shobdo v3.5 track bests, Pareto frontier, and 6/6 SOTA benchmark",
+        "tags": [
+          "V3"
+        ]
+      }
+    },
+    "/v3/pharma/ground": {
+      "post": {
+        "description": "Matches an OCR or user-supplied medicine brand/strength query against the 87-entry DGDA/MedEx catalog.",
+        "operationId": "groundV3Medicine",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V3PharmaGroundRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V3PharmaGroundResponse"
+                }
+              }
+            },
+            "description": "Matched DGDA medicine entry and confidence score."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Fuzzy-ground a medicine brand against the Bangladesh DGDA/MedEx catalog",
+        "tags": [
+          "V3"
+        ]
+      }
+    },
+    "/v3/prescription/explain": {
+      "post": {
+        "description": "Grounds every medicine entry in a structured prescription payload against the DGDA catalog and generates patient-friendly spoken Bangla schedule text.",
+        "operationId": "explainV3Prescription",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V3PrescriptionExplainRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V3PrescriptionExplainResponse"
+                }
+              }
+            },
+            "description": "Grounded medicine items and spoken Bangla explanation."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Ground prescription JSON and generate spoken Bangladeshi Bangla instructions",
+        "tags": [
+          "V3"
+        ]
+      }
+    },
+    "/v3/status": {
+      "get": {
+        "description": "Pure-Python status probe reporting V3_VERSION, Hugging Face model repos, installed optional GPU/VLM/TTS backends, and DGDA medicine catalog count.",
+        "operationId": "getV3Status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V3StatusResponse"
+                }
+              }
+            },
+            "description": "Shobdo v3 runtime status."
+          }
+        },
+        "summary": "Inspect Shobdo v3 runtime version, HF repos, backends, and DGDA catalog",
+        "tags": [
+          "V3"
+        ]
+      }
     }
   },
   "servers": [
@@ -2959,6 +4138,10 @@
     {
       "description": "Multi-tenant USD/BDT plan tiers and metered API usage analytics.",
       "name": "Billing"
+    },
+    {
+      "description": "Shobdo v3 GPU runtime metadata, Bangladesh DGDA medicine grounding, and prescription explanation.",
+      "name": "V3"
     }
   ]
 }

@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import binascii
 from collections import deque
+from contextlib import contextmanager
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import inspect
@@ -14,6 +15,7 @@ import json
 import math
 import os
 from pathlib import Path
+import tempfile
 import threading
 import time
 from typing import Any
@@ -43,8 +45,10 @@ _KNOWN_ENDPOINTS = frozenset({
     "/v1/embeddings", "/v1/rag/index", "/v1/rag/query", "/v1/guard/scan", "/v1/guard/redact",
     "/v1/bridge/embed", "/v1/bridge/search", "/v1/pipeline/speech-to-speech", "/v1/pipeline/ocr-to-speech",
     "/v1/vibe/analyze", "/v1/rerank", "/v1/pipelines/call-audit",
+    "/v3/status", "/v3/leaderboard", "/v3/pharma/ground", "/v3/prescription/explain", "/v3/asr/error-anatomy",
+    "/v3/audio/dictate", "/v3/audio/cascade",
 })
-_BILLING_EXEMPT_GET_PATHS = frozenset({"/health", "/v1/health", "/v1/metrics", "/v1/openapi.json", "/docs", "/v1/billing/pricing"})
+_BILLING_EXEMPT_GET_PATHS = frozenset({"/health", "/v1/health", "/v1/metrics", "/v1/openapi.json", "/docs", "/v1/billing/pricing", "/v3/status", "/v3/leaderboard"})
 _PATH_TO_BILLING_METRIC: dict[str, str] = {
     "/v1/audio/speech": "tts_1k_chars", "/v1/audio/speech/stream": "tts_1k_chars",
     "/v1/audio/transcriptions": "asr_audio_sec", "/v1/audio/enhance": "asr_audio_sec",
@@ -56,10 +60,22 @@ _PATH_TO_BILLING_METRIC: dict[str, str] = {
     "/v1/bridge/embed": "embed_1k_tokens", "/v1/bridge/search": "rag_queries",
     "/v1/pipeline/speech-to-speech": "asr_audio_sec", "/v1/pipeline/ocr-to-speech": "ocr_pages",
     "/v1/vibe/analyze": "guard_scans", "/v1/rerank": "rag_queries", "/v1/pipelines/call-audit": "asr_audio_sec",
+    "/v3/audio/dictate": "asr_audio_sec", "/v3/audio/cascade": "asr_audio_sec",
 }
 _TRANSCRIPTION_SINGLE_FIELDS = frozenset({
     "model", "language", "response_format", "nbest_lm", "lm_weight", "word_bonus", "beam_size", "sample_rate", "temperature", "prompt",
+    "dry_run", "postprocess", "spoken_punctuation", "dedup", "tier", "threshold", "use_rover", "backend", "expected_sha256",
+    "draft_override", "flagship_override",
 })
+_V3_MODEL_SPECS: tuple[dict[str, str], ...] = (
+    {"id": "shobdo-v3-asr", "family": "asr", "variant": "flagship-large-v3-turbo", "hf_repo": "muhib-karim/shobdo-v3-asr"},
+    {"id": "shobdo-v3-asr-mobile", "family": "asr", "variant": "mobile-whisper-small", "hf_repo": "muhib-karim/shobdo-v3-asr-mobile"},
+    {"id": "shobdo-v3-cascade", "family": "asr", "variant": "cascade-router", "hf_repo": "muhib-karim/shobdo-v3-asr-mobile"},
+    {"id": "shobdo-v3-ctc", "family": "asr", "variant": "w2vbert-onnx-int8", "hf_repo": "muhib-karim/shobdo-v3-asr-ctc"},
+    {"id": "shobdo-v3-doc", "family": "doc", "variant": "qwen3-vl-4b-lora", "hf_repo": "muhib-karim/shobdo-v3-doc"},
+    {"id": "shobdo-v3-tts", "family": "tts", "variant": "qwen3-tts-1.7b-lora", "hf_repo": "muhib-karim/shobdo-v3-tts"},
+)
+_V3_ASR_FORMATS = frozenset({"json", "text", "verbose_json", "srt", "vtt"})
 _V1_MODALITY_SPECS: tuple[tuple[str, str, tuple[str, ...], str], ...] = (
     ("shobdo-voice", "voice", ("v2-lite-int8", "v2-pro-int8"), "any"),
     ("shobdo-sense", "sense", ("v2-pure-int8",), "all"),
@@ -346,6 +362,85 @@ def _probe_wav_duration_s(audio_bytes: bytes) -> float:
     except (wave.Error, EOFError, ValueError, OSError): return 0.0
 
 
+def _format_subtitle_ts(seconds: float, sep: str) -> str:
+    ms_total = max(0, int(round(max(0.0, float(seconds) if math.isfinite(float(seconds)) else 0.0) * 1000.0)))
+    hrs, rem = divmod(ms_total, 3_600_000)
+    mins, rem = divmod(rem, 60_000)
+    secs, ms = divmod(rem, 1000)
+    return f"{hrs:02d}:{mins:02d}:{secs:02d}{sep}{ms:03d}"
+
+
+def _build_subtitle_cues(text: str, duration_s: float, raw_segments: list[dict[str, Any]] | None) -> list[tuple[float, float, str]]:
+    clean = str(text or "").strip()
+    if not clean:
+        return []
+    if raw_segments:
+        cues: list[tuple[float, float, str]] = []
+        for idx, seg in enumerate(raw_segments):
+            if not isinstance(seg, dict):
+                continue
+            seg_txt = str(seg.get("text") or "").strip()
+            if not seg_txt:
+                continue
+            if "start_ms" in seg and "end_ms" in seg:
+                s0, s1 = float(seg["start_ms"]) / 1000.0, float(seg["end_ms"]) / 1000.0
+            else:
+                s0, s1 = float(seg.get("start", 0.0)), float(seg.get("end", max(duration_s, float(idx + 1))))
+            if s1 <= s0:
+                s1 = s0 + 0.5
+            cues.append((s0, s1, seg_txt))
+        if cues:
+            return cues
+    end_s = float(duration_s) if (math.isfinite(float(duration_s)) and float(duration_s) > 0.0) else 1.0
+    return [(0.0, end_s, clean)]
+
+
+def _render_srt(text: str, duration_s: float, raw_segments: list[dict[str, Any]] | None = None) -> str:
+    cues = _build_subtitle_cues(text, duration_s, raw_segments)
+    return "".join(
+        f"{idx}\n{_format_subtitle_ts(s0, ',')} --> {_format_subtitle_ts(s1, ',')}\n{cue_txt}\n\n"
+        for idx, (s0, s1, cue_txt) in enumerate(cues, 1)
+    )
+
+
+def _render_vtt(text: str, duration_s: float, raw_segments: list[dict[str, Any]] | None = None) -> str:
+    cues = _build_subtitle_cues(text, duration_s, raw_segments)
+    body = "".join(
+        f"{_format_subtitle_ts(s0, '.')} --> {_format_subtitle_ts(s1, '.')}\n{cue_txt}\n\n"
+        for s0, s1, cue_txt in cues
+    )
+    return f"WEBVTT\n\n{body}"
+
+
+def _v3_tier_for_model(model: str, explicit_tier: str | None) -> str:
+    if explicit_tier:
+        return str(explicit_tier).strip().lower()
+    if model == "shobdo-v3-ctc":
+        return "w2vbert-onnx"
+    if model in ("shobdo-v3-asr", "whisper-1"):
+        return "flagship-q5_0"
+    return "mobile-q5_0"
+
+
+@contextmanager
+def _temp_wav_file(audio_bytes: bytes | None):
+    if not audio_bytes:
+        yield Path("dry_run.wav")
+        return
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tf:
+            tf.write(audio_bytes)
+            tmp_path = Path(tf.name)
+        yield tmp_path
+    finally:
+        if tmp_path is not None:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
 def _decode_base64_payload(raw_b64: Any, field_name: str) -> bytes:
     if not isinstance(raw_b64, str) or not raw_b64.strip(): raise ValueError(f"Missing non-empty '{field_name}' base64 string")
     try: decoded = base64.b64decode(raw_b64, validate=True)
@@ -470,6 +565,15 @@ def _inspect_v1_models_catalog(backend: ShobdoBackend, models_dir: Path) -> tupl
             "under_30mb": bool(m_arts) and all(a["under_30mb"] for a in m_arts),
             "conv_integer_nodes": 0, "matmul_nbits_nodes": 0, "artifacts": m_arts,
         })
+    for spec in _V3_MODEL_SPECS:
+        modalities_data.append({
+            "id": spec["id"], "object": "model", "owned_by": "shobdo",
+            "family": spec["family"], "variant": spec["variant"], "tier": "v3.5",
+            "hf_repo": spec["hf_repo"], "file": None, "sha256": "",
+            "bytes": 0, "total_bytes": 0, "ready": False,
+            "on_disk": False, "under_30mb": False,
+            "conv_integer_nodes": 0, "matmul_nbits_nodes": 0, "artifacts": [],
+        })
     return modalities_data, all_artifacts, max_b, tag
 
 
@@ -499,6 +603,7 @@ def _make_handler(
     _get_bridge = lambda: _lazy("bridge", lambda: __import__("shobdo.bridge", fromlist=["BridgeONNX"]).BridgeONNX(models_dir=res_dir), "bridge")
     _get_vibe = lambda: _lazy("vibe", lambda: __import__("shobdo_vibe", fromlist=["VibeONNX"]).VibeONNX(res_dir), "vibe")
     _get_rank = lambda: _lazy("rank", lambda: __import__("shobdo_rank", fromlist=["RankONNX"]).RankONNX(res_dir), "rank")
+    _get_v3 = lambda: _lazy("v3", lambda: __import__("shobdo_v3", fromlist=["ShobdoV3Engine"]).ShobdoV3Engine())
 
     def _decode_pcm(audio_bytes: bytes, *, fallback_sr: int = 16000) -> tuple[list[float], int]:
         from shobdo.ear import _decode_audio_input
@@ -655,6 +760,8 @@ def _make_handler(
             if path == "/v1/billing/pricing":
                 from shobdo.billing import BDT_PER_USD, PLAN_TIERS
                 return self._send_json(200, {"object": "pricing_catalog", "bdt_per_usd": BDT_PER_USD, "tiers": PLAN_TIERS})
+            if path == "/v3/status": return self._send_json(200, _get_v3().status())
+            if path == "/v3/leaderboard": return self._send_json(200, build_v3_leaderboard_payload())
             if path == "/v1/billing/usage":
                 qs = parse_qs(query, keep_blank_values=False)
                 tid = (qs.get("tenant_id", [""])[0] or getattr(self, "_auth_tenant_id", "") or "").strip()
@@ -728,12 +835,22 @@ def _make_handler(
                 img_bytes, sense_mode=opts["sense_mode"], conf_threshold=conf_th, voice=opts["voice"], speed=opts["speed"], force_sense=force_s)
             self._send_pipeline(res, opts["response_format"], {"lines": res.get("lines", []), "raw_text": str(res.get("raw_text", "")), "text": str(res.get("text", ""))})
 
-        def _handle_transcriptions(self, body: bytes) -> None:
-            if backend.ear is None: return self._send_json(503, {"error": "Ear ASR engine not loaded"})
+        def _parse_audio_request(self, body: bytes, query: str, *, require_audio: bool, default_model: str) -> tuple[bytes | None, dict[str, Any], str | None]:
             raw_ct = (self.headers.get("Content-Type") or "").strip()
             media = raw_ct.split(";", 1)[0].strip().lower() if raw_ct else ""
-            vals: dict[str, Any] = {"model": "shobdo-ear", "language": "bn", "response_format": "json"}
+            vals: dict[str, Any] = {"model": default_model, "language": "bn", "response_format": "json"}
+            qs = parse_qs(query or "", keep_blank_values=False)
+            for qk in ("model", "language", "tier", "backend"):
+                if qk in qs and qs[qk][0].strip():
+                    vals[qk] = qs[qk][0].strip()
+            if "response_format" in qs and qs["response_format"][0].strip():
+                vals["response_format"] = qs["response_format"][0].strip().lower()
+            if "dry_run" in qs:
+                vals["dry_run"] = _parse_form_bool("dry_run", qs["dry_run"][0])
+            if "postprocess" in qs:
+                vals["postprocess"] = _parse_form_bool("postprocess", qs["postprocess"][0])
             filename: str | None = None
+            audio_bytes: bytes | None = None
             if media.startswith("multipart/"):
                 file_bytes, fields = None, {}
                 for part in parse_multipart_form_data(raw_ct, body):
@@ -743,36 +860,158 @@ def _make_handler(
                     else:
                         if part.name in _TRANSCRIPTION_SINGLE_FIELDS and part.name in fields: raise ValueError(f"Duplicate form field {part.name!r} in multipart/form-data request")
                         fields[part.name] = part.body.decode("utf-8")
-                if not file_bytes: raise ValueError("Missing required 'file' part in multipart/form-data request" if file_bytes is None else "Empty 'file' audio payload")
+                if file_bytes is not None and len(file_bytes) == 0:
+                    raise ValueError("Empty 'file' audio payload")
                 audio_bytes = file_bytes
-                for k in ("model", "language"):
+                for k in ("model", "language", "tier", "backend", "expected_sha256", "draft_override", "flagship_override"):
                     if fields.get(k, "").strip(): vals[k] = fields[k].strip()
                 if "response_format" in fields: vals["response_format"] = fields["response_format"].strip().lower()
-                if "nbest_lm" in fields: vals["nbest_lm"] = _parse_form_bool("nbest_lm", fields["nbest_lm"])
+                for k in ("nbest_lm", "dry_run", "postprocess", "spoken_punctuation", "dedup", "use_rover"):
+                    if k in fields: vals[k] = _parse_form_bool(k, fields[k])
                 for k in ("lm_weight", "word_bonus"):
                     if k in fields: vals[k] = _parse_finite_float(k, fields[k].strip())
+                if "threshold" in fields:
+                    vals["threshold"] = _parse_finite_float("threshold", fields["threshold"].strip(), min_value=0.0, max_value=1.0)
                 for k in ("beam_size", "sample_rate"):
                     if k in fields: vals[k] = _parse_positive_int(k, fields[k].strip())
                 if "temperature" in fields: _parse_finite_float("temperature", fields["temperature"].strip(), min_value=0.0)
             elif media == "application/json":
                 req = _parse_json_object(body)
-                audio_bytes = _decode_base64_payload(req.get("audio_b64"), "audio_b64")
-                for k in ("model", "language"):
+                if req.get("audio_b64") is not None:
+                    audio_bytes = _decode_base64_payload(req.get("audio_b64"), "audio_b64")
+                for k in ("model", "language", "tier", "backend", "expected_sha256", "draft_override", "flagship_override"):
                     if req.get(k) is not None:
                         if not isinstance(req[k], str) or not req[k].strip(): raise ValueError(f"Field '{k}' must be a non-empty string")
                         vals[k] = req[k].strip()
                 if req.get("response_format") is not None:
                     if not isinstance(req["response_format"], str): raise ValueError("Field 'response_format' must be a string")
                     vals["response_format"] = req["response_format"].strip().lower()
-                if req.get("nbest_lm") is not None: vals["nbest_lm"] = _parse_bool("nbest_lm", req["nbest_lm"])
+                for k in ("nbest_lm", "dry_run", "postprocess", "spoken_punctuation", "dedup", "use_rover"):
+                    if req.get(k) is not None: vals[k] = _parse_bool(k, req[k])
                 for k in ("lm_weight", "word_bonus"):
                     if req.get(k) is not None: vals[k] = _parse_finite_float(k, req[k])
+                if req.get("threshold") is not None:
+                    vals["threshold"] = _parse_finite_float("threshold", req["threshold"], min_value=0.0, max_value=1.0)
                 for k in ("beam_size", "sample_rate"):
                     if req.get(k) is not None: vals[k] = _parse_positive_int(k, req[k])
                 if req.get("temperature") is not None: _parse_finite_float("temperature", req["temperature"], min_value=0.0)
             else:
-                if not body: return self._send_json(400, {"error": "Empty audio payload"})
-                audio_bytes = body
+                if body:
+                    audio_bytes = body
+            if require_audio and audio_bytes is None:
+                if media.startswith("multipart/"):
+                    raise ValueError("Missing required 'file' part in multipart/form-data request")
+                if media == "application/json":
+                    raise ValueError("Missing non-empty 'audio_b64' base64 string")
+                raise ValueError("Empty audio payload")
+            return audio_bytes, vals, filename
+
+        def _send_v3_asr_formatted(
+            self, rfmt: str, *, text: str, duration_s: float, raw_segments: list[dict[str, Any]] | None,
+            json_payload: dict[str, Any], extra_headers: dict[str, str],
+        ) -> None:
+            if rfmt == "text":
+                return self._send_bytes(200, text.encode("utf-8"), "text/plain; charset=utf-8", extra_headers=extra_headers)
+            if rfmt == "srt":
+                return self._send_bytes(200, _render_srt(text, duration_s, raw_segments).encode("utf-8"), "application/x-subrip; charset=utf-8", extra_headers=extra_headers)
+            if rfmt == "vtt":
+                return self._send_bytes(200, _render_vtt(text, duration_s, raw_segments).encode("utf-8"), "text/vtt; charset=utf-8", extra_headers=extra_headers)
+            return self._send_json(200, json_payload, extra_headers=extra_headers)
+
+        def _run_v3_transcription_route(self, audio_bytes: bytes | None, vals: dict[str, Any], filename: str | None) -> None:
+            rfmt = vals["response_format"]
+            if rfmt not in _V3_ASR_FORMATS:
+                raise ValueError(f"Field 'response_format' must be one of {sorted(_V3_ASR_FORMATS)}, got {rfmt!r}")
+            model = str(vals["model"])
+            dry_run = bool(vals.get("dry_run", False))
+            postproc = bool(vals.get("postprocess", True))
+            try:
+                from shobdo_v3.cascade import CascadeRouter
+                from shobdo_v3.dictation import DICTATION_TIERS, OfflineDictationPipeline
+                from shobdo_v3.postprocess import postprocess_dictation_text
+            except ImportError as exc:
+                return self._send_json(503, {"error": f"Shobdo v3 ASR runtime unavailable: {exc}"})
+
+            audio_len = len(audio_bytes) if audio_bytes is not None else 0
+            dur_probe = _probe_wav_duration_s(audio_bytes) if audio_bytes else 0.0
+            try:
+                with _temp_wav_file(audio_bytes) as wav_path:
+                    if model == "shobdo-v3-cascade":
+                        thr = float(vals.get("threshold", 0.72))
+                        use_rover = bool(vals.get("use_rover", True))
+                        raw_res = CascadeRouter(threshold=thr, use_rover=use_rover).transcribe(
+                            wav_path,
+                            dry_run=dry_run,
+                            draft_override=vals.get("draft_override"),
+                            flagship_override=vals.get("flagship_override"),
+                        )
+                        text = str(raw_res.get("text", ""))
+                        if vals.get("postprocess") is True:
+                            text = postprocess_dictation_text(text, spoken_punctuation=True, dedup=True)
+                        tier_label = str(raw_res.get("tier_used", "mobile"))
+                        dur_s = round(dur_probe, 3)
+                        raw_segs: list[dict[str, Any]] | None = None
+                        extra_fields: dict[str, Any] = {
+                            "tier_used": tier_label,
+                            "escalated": bool(raw_res.get("escalated", False)),
+                            "confidence": float(raw_res.get("confidence", 0.0)),
+                            "threshold": float(raw_res.get("threshold", thr)),
+                            "estimated_speedup_x": float(raw_res.get("estimated_speedup_x", 1.0)),
+                        }
+                    else:
+                        tier = _v3_tier_for_model(model, vals.get("tier"))
+                        if tier not in DICTATION_TIERS:
+                            raise ValueError(f"Unsupported v3 tier {tier!r}; expected one of {tuple(DICTATION_TIERS)}")
+                        pipe = OfflineDictationPipeline(repo_id=DICTATION_TIERS[tier]["repo"], tier=tier)
+                        sp = bool(vals.get("spoken_punctuation", postproc))
+                        dd = bool(vals.get("dedup", postproc))
+                        raw_res = pipe.transcribe_audio(
+                            wav_path,
+                            backend=str(vals.get("backend", "auto")),
+                            spoken_punctuation=sp,
+                            dedup=dd,
+                            dry_run=dry_run,
+                            expected_sha256=vals.get("expected_sha256"),
+                        )
+                        text = str(raw_res.get("text", ""))
+                        tier_label = str(raw_res.get("tier", tier))
+                        dur_s = round(float(raw_res.get("duration_s") or dur_probe), 3)
+                        raw_segs = raw_res.get("segments") if isinstance(raw_res.get("segments"), list) else None
+                        extra_fields = {
+                            "tier": tier_label,
+                            "backend": str(raw_res.get("backend", "auto")),
+                            "sha256_verified": bool(raw_res.get("sha256_verified", False)),
+                        }
+            except (FileNotFoundError, ImportError, RuntimeError) as exc:
+                return self._send_json(503, {"error": f"Shobdo v3 ASR unavailable: {exc}"})
+
+            hdrs = {"X-Shobdo-V3-Model": model, "X-Shobdo-V3-Tier": tier_label}
+            if rfmt == "verbose_json":
+                payload: dict[str, Any] = {
+                    "task": "transcribe", "language": vals["language"], "duration": dur_s,
+                    "text": text, "model": model, "audio_bytes": audio_len, "lm_rescored": False,
+                    "segments": raw_segs or [], "dry_run": dry_run, **extra_fields,
+                }
+                if filename is not None:
+                    payload["filename"] = filename
+            else:
+                payload = {"text": text, "language": vals["language"], "model": model, "dry_run": dry_run, **extra_fields}
+            self._send_v3_asr_formatted(rfmt, text=text, duration_s=dur_s, raw_segments=raw_segs, json_payload=payload, extra_headers=hdrs)
+
+        def _handle_transcriptions(self, body: bytes, query: str = "") -> None:
+            try:
+                audio_bytes, vals, filename = self._parse_audio_request(body, query, require_audio=True, default_model="shobdo-ear")
+            except ValueError:
+                q_low = (query or "").lower()
+                if backend.ear is None and body and "shobdo-v3" not in q_low and b"shobdo-v3" not in body.lower():
+                    return self._send_json(503, {"error": "Ear ASR engine not loaded"})
+                raise
+            model = str(vals["model"])
+            dry_run = bool(vals.get("dry_run", False))
+            if model.startswith("shobdo-v3") or (model == "whisper-1" and (backend.ear is None or dry_run)):
+                return self._run_v3_transcription_route(audio_bytes, vals, filename)
+            if backend.ear is None: return self._send_json(503, {"error": "Ear ASR engine not loaded"})
+            assert audio_bytes is not None
             if (rfmt := vals["response_format"]) not in ("json", "text", "verbose_json"):
                 raise ValueError(f"Field 'response_format' must be 'json', 'text', or 'verbose_json', got {rfmt!r}")
             ear_kw = {k: vals[k] for k in ("sample_rate", "beam_size", "nbest_lm", "lm_weight", "word_bonus") if k in vals}
@@ -1039,12 +1278,133 @@ def _make_handler(
                 "ear_loaded": backend.ear is not None, "latency_ms": round((time.perf_counter() - t0) * 1000.0, 4),
             })
 
-        def _handle_post(self, path: str) -> None:
+        def _handle_v3_pharma_ground(self, body: bytes) -> None:
+            req = _parse_json_object(body)
+            raw_name = req.get("name") if "name" in req else (req.get("brand") if "brand" in req else req.get("query"))
+            if not isinstance(raw_name, str) or not raw_name.strip():
+                return self._send_json(400, {"error": "Missing non-empty 'name' or 'brand' string"})
+            self._send_json(200, _get_v3().ground_medicine(raw_name))
+
+        def _handle_v3_prescription_explain(self, body: bytes) -> None:
+            req = _parse_json_object(body)
+            if "medicines" not in req or not isinstance(req["medicines"], list):
+                return self._send_json(400, {"error": "Expected 'medicines' array in prescription JSON"})
+            self._send_json(200, _get_v3().explain_prescription(req))
+
+        def _handle_v3_error_anatomy(self, body: bytes) -> None:
+            from shobdo_v3.error_anatomy import analyze_asr_errors
+
+            req = _parse_json_object(body)
+            split_name = req.get("split_name", "custom")
+            if not isinstance(split_name, str) or not split_name.strip():
+                return self._send_json(400, {"error": "'split_name' must be a non-empty string"})
+            pairs: list[tuple[str, str]] = []
+            if "pairs" in req:
+                raw_pairs = req["pairs"]
+                if not isinstance(raw_pairs, list) or not raw_pairs:
+                    return self._send_json(400, {"error": "'pairs' must be a non-empty list of {'ref', 'hyp'} objects"})
+                for idx, item in enumerate(raw_pairs):
+                    if not isinstance(item, dict) or not isinstance(item.get("ref"), str) or not isinstance(item.get("hyp"), str):
+                        return self._send_json(400, {"error": f"Invalid pair at index {idx}: expected string 'ref' and 'hyp' fields"})
+                    pairs.append((item["ref"], item["hyp"]))
+            elif "ref" in req or "hyp" in req:
+                if not isinstance(req.get("ref"), str) or not isinstance(req.get("hyp"), str):
+                    return self._send_json(400, {"error": "Expected string 'ref' and 'hyp' fields"})
+                pairs.append((req["ref"], req["hyp"]))
+            else:
+                return self._send_json(400, {"error": "Expected non-empty 'pairs' array or 'ref'/'hyp' strings"})
+            self._send_json(200, analyze_asr_errors(pairs, split_name=split_name.strip()))
+
+        def _handle_v3_dictate(self, body: bytes, query: str = "") -> None:
+            audio_bytes, vals, filename = self._parse_audio_request(body, query, require_audio=False, default_model="shobdo-v3-asr-mobile")
+            dry_run = bool(vals.get("dry_run", False))
+            if audio_bytes is None and not dry_run:
+                raise ValueError("Missing audio payload ('file', 'audio_b64', or raw WAV bytes) when dry_run is false")
+            rfmt = vals["response_format"]
+            if rfmt not in _V3_ASR_FORMATS:
+                raise ValueError(f"Field 'response_format' must be one of {sorted(_V3_ASR_FORMATS)}, got {rfmt!r}")
+            try:
+                from shobdo_v3.dictation import DICTATION_TIERS, OfflineDictationPipeline
+            except ImportError as exc:
+                return self._send_json(503, {"error": f"Shobdo v3 dictation runtime unavailable: {exc}"})
+            tier = str(vals.get("tier") or "mobile-q5_0").strip().lower()
+            if tier not in DICTATION_TIERS:
+                raise ValueError(f"Unsupported tier {tier!r}; expected one of {tuple(DICTATION_TIERS)}")
+            backend_name = str(vals.get("backend") or "auto").strip().lower()
+            postproc = bool(vals.get("postprocess", True))
+            spoken_punct = bool(vals.get("spoken_punctuation", postproc))
+            dedup = bool(vals.get("dedup", postproc))
+            try:
+                with _temp_wav_file(audio_bytes) as wav_path:
+                    res = OfflineDictationPipeline(repo_id=DICTATION_TIERS[tier]["repo"], tier=tier).transcribe_audio(
+                        wav_path,
+                        backend=backend_name,
+                        spoken_punctuation=spoken_punct,
+                        dedup=dedup,
+                        dry_run=dry_run,
+                        expected_sha256=vals.get("expected_sha256"),
+                    )
+            except (FileNotFoundError, ImportError, RuntimeError) as exc:
+                return self._send_json(503, {"error": f"Shobdo v3 dictation unavailable: {exc}"})
+            payload = {**res, "audio_bytes": len(audio_bytes) if audio_bytes is not None else 0}
+            if filename is not None:
+                payload["filename"] = filename
+            self._send_v3_asr_formatted(
+                rfmt,
+                text=str(res.get("text", "")),
+                duration_s=float(res.get("duration_s", 0.0)),
+                raw_segments=res.get("segments") if isinstance(res.get("segments"), list) else None,
+                json_payload=payload,
+                extra_headers={"X-Shobdo-V3-Tier": str(res.get("tier", tier))},
+            )
+
+        def _handle_v3_cascade(self, body: bytes, query: str = "") -> None:
+            audio_bytes, vals, filename = self._parse_audio_request(body, query, require_audio=False, default_model="shobdo-v3-cascade")
+            dry_run = bool(vals.get("dry_run", False))
+            if audio_bytes is None and not dry_run:
+                raise ValueError("Missing audio payload ('file', 'audio_b64', or raw WAV bytes) when dry_run is false")
+            rfmt = vals["response_format"]
+            if rfmt not in _V3_ASR_FORMATS:
+                raise ValueError(f"Field 'response_format' must be one of {sorted(_V3_ASR_FORMATS)}, got {rfmt!r}")
+            try:
+                from shobdo_v3.cascade import CascadeRouter
+                from shobdo_v3.postprocess import postprocess_dictation_text
+            except ImportError as exc:
+                return self._send_json(503, {"error": f"Shobdo v3 cascade runtime unavailable: {exc}"})
+            thr = float(vals.get("threshold", 0.72))
+            use_rover = bool(vals.get("use_rover", True))
+            try:
+                with _temp_wav_file(audio_bytes) as wav_path:
+                    res = CascadeRouter(threshold=thr, use_rover=use_rover).transcribe(
+                        wav_path,
+                        dry_run=dry_run,
+                        draft_override=vals.get("draft_override"),
+                        flagship_override=vals.get("flagship_override"),
+                    )
+            except (FileNotFoundError, ImportError, RuntimeError) as exc:
+                return self._send_json(503, {"error": f"Shobdo v3 cascade unavailable: {exc}"})
+            text = str(res.get("text", ""))
+            if vals.get("postprocess") is True:
+                text = postprocess_dictation_text(text, spoken_punctuation=True, dedup=True)
+            dur_s = round(_probe_wav_duration_s(audio_bytes), 3) if audio_bytes else 0.0
+            payload = {**res, "text": text, "dry_run": dry_run, "audio_bytes": len(audio_bytes) if audio_bytes is not None else 0}
+            if filename is not None:
+                payload["filename"] = filename
+            self._send_v3_asr_formatted(
+                rfmt,
+                text=text,
+                duration_s=dur_s,
+                raw_segments=None,
+                json_payload=payload,
+                extra_headers={"X-Shobdo-V3-Tier": str(res.get("tier_used", "mobile"))},
+            )
+
+        def _handle_post(self, path: str, query: str = "") -> None:
             if (body := self._read_bounded_body()) is None: return
             try:
                 if path == "/v1/audio/speech": return self._handle_speech(body)
                 if path == "/v1/audio/speech/stream": return self._handle_speech_stream(body)
-                if path == "/v1/audio/transcriptions": return self._handle_transcriptions(body)
+                if path == "/v1/audio/transcriptions": return self._handle_transcriptions(body, query)
                 if path == "/v1/audio/enhance": return self._handle_enhance(body)
                 if path == "/v1/audio/diarize": return self._handle_diarize(body)
                 if path == "/v1/audio/verify": return self._handle_verify(body)
@@ -1064,6 +1424,11 @@ def _make_handler(
                 if path == "/v1/vibe/analyze": return self._handle_vibe_analyze(body)
                 if path == "/v1/rerank": return self._handle_rerank(body)
                 if path == "/v1/pipelines/call-audit": return self._handle_pipeline_call_audit(body)
+                if path == "/v3/pharma/ground": return self._handle_v3_pharma_ground(body)
+                if path == "/v3/prescription/explain": return self._handle_v3_prescription_explain(body)
+                if path == "/v3/asr/error-anatomy": return self._handle_v3_error_anatomy(body)
+                if path == "/v3/audio/dictate": return self._handle_v3_dictate(body, query)
+                if path == "/v3/audio/cascade": return self._handle_v3_cascade(body, query)
                 self._send_json(404, {"error": f"Unknown route: {path}"})
             except (FileNotFoundError, ImportError) as exc: self._send_json(503, {"error": f"Required model or runtime unavailable: {exc}"})
             except (ValueError, KeyError, TypeError, UnicodeDecodeError, json.JSONDecodeError, binascii.Error) as exc: self._send_json(400, {"error": str(exc)})
@@ -1075,7 +1440,7 @@ def _make_handler(
             parts = urlsplit(self.path); self._request_path = parts.path
             try:
                 if not self._check_rate_limit() or not self._check_billing_auth(parts.path): return
-                self._handle_post(parts.path) if is_post else self._handle_get(parts.path, parts.query)
+                self._handle_post(parts.path, parts.query) if is_post else self._handle_get(parts.path, parts.query)
             except Exception as exc: self._send_json(500, {"error": str(exc)})
             finally: self._record_metrics_once(parts.path)
 
@@ -1083,6 +1448,175 @@ def _make_handler(
         def do_POST(self) -> None: self._dispatch(True)
 
     return _ShobdoHandler
+
+
+def _parse_kv_floats(summary: str) -> dict[str, float]:
+    out: dict[str, float] = {}
+    for part in str(summary or "").split(";"):
+        if "=" not in part:
+            continue
+        key, val = part.split("=", 1)
+        key = key.strip()
+        if not key:
+            continue
+        try:
+            fval = float(val.strip())
+        except ValueError:
+            continue
+        if math.isfinite(fval):
+            out[key] = round(fval, 4)
+    return out
+
+
+def _metric_higher_is_better(metric_name: str) -> bool:
+    low = str(metric_name or "").strip().lower()
+    if low.endswith(("_wer_pct", "_cer_pct")) or low == "perplexity":
+        return False
+    return True
+
+
+def build_v3_leaderboard_payload(repo_root: Path | None = None) -> dict[str, Any]:
+    """Read live verified v3 autoresearch TSV, DAG JSON, and 6/6 SOTA benchmark JSON."""
+    root = Path(repo_root) if repo_root is not None else Path(__file__).resolve().parents[1]
+    tsv_path = root / "autoresearch" / "v3_results.tsv"
+    graph_path = root / "autoresearch" / "v3_graph.json"
+    sota_path = root / "results" / "v3" / "v3-sota-bench-02" / "eval_metrics.json"
+
+    tsv_rows: list[dict[str, str]] = []
+    if tsv_path.is_file():
+        lines = [ln for ln in tsv_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        if lines:
+            headers = lines[0].split("\t")
+            for ln in lines[1:]:
+                vals = ln.split("\t")
+                tsv_rows.append({h: (vals[i] if i < len(vals) else "") for i, h in enumerate(headers)})
+
+    track_bests: dict[str, dict[str, Any]] = {}
+    for row in tsv_rows:
+        status = str(row.get("status", "")).strip().upper()
+        if status not in ("KEEP", "BASELINE"):
+            continue
+        track = str(row.get("track", "")).strip()
+        metric = str(row.get("primary_metric", "")).strip()
+        if not track or not metric:
+            continue
+        try:
+            pval = float(str(row.get("primary_val", "")).strip())
+        except ValueError:
+            continue
+        if not math.isfinite(pval):
+            continue
+        higher = _metric_higher_is_better(metric)
+        prev = track_bests.get(track)
+        if prev is None or (pval > prev["primary_val"] if higher else pval < prev["primary_val"]):
+            track_bests[track] = {
+                "exp_id": row.get("exp_id", ""),
+                "track": track,
+                "status": status,
+                "hf_repo": row.get("hf_repo", ""),
+                "hf_subdir": row.get("hf_subdir", ""),
+                "gpu": row.get("gpu", ""),
+                "step_or_epoch": row.get("step_or_epoch", ""),
+                "primary_metric": metric,
+                "primary_val": round(pval, 4),
+                "higher_is_better": higher,
+                "split_metrics": _parse_kv_floats(row.get("secondary_summary", "")),
+                "hypothesis": row.get("hypothesis", ""),
+            }
+
+    graph_obj: dict[str, Any] = {}
+    if graph_path.is_file():
+        try:
+            loaded = json.loads(graph_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                graph_obj = loaded
+        except Exception:
+            graph_obj = {}
+
+    nodes = graph_obj.get("nodes") if isinstance(graph_obj.get("nodes"), dict) else {}
+    frontier_ids = graph_obj.get("pareto_frontier") if isinstance(graph_obj.get("pareto_frontier"), list) else []
+    pareto_frontier: list[dict[str, Any]] = []
+    for eid in frontier_ids:
+        node = nodes.get(eid) if isinstance(nodes, dict) else None
+        if isinstance(node, dict):
+            sz = node.get("model_size_mb")
+            cwer = node.get("composite_wer")
+            pareto_frontier.append({
+                "exp_id": str(node.get("exp_id", eid)),
+                "track": str(node.get("track", "")),
+                "status": str(node.get("status", "")),
+                "hf_repo": str(node.get("hf_repo", "")),
+                "model_size_mb": round(float(sz), 2) if isinstance(sz, (int, float)) and math.isfinite(float(sz)) else None,
+                "composite_wer": round(float(cwer), 4) if isinstance(cwer, (int, float)) and math.isfinite(float(cwer)) else None,
+                "split_wers": dict(node.get("split_wers") or {}) if isinstance(node.get("split_wers"), dict) else {},
+            })
+        else:
+            pareto_frontier.append({"exp_id": str(eid)})
+
+    sota_obj: dict[str, Any] = {}
+    if sota_path.is_file():
+        try:
+            loaded_sota = json.loads(sota_path.read_text(encoding="utf-8"))
+            if isinstance(loaded_sota, dict):
+                sota_obj = loaded_sota
+        except Exception:
+            sota_obj = {}
+
+    asr_map = sota_obj.get("asr") if isinstance(sota_obj.get("asr"), dict) else {}
+    sota_models: list[dict[str, Any]] = []
+    splits_seen: list[str] = []
+    for model_id, entry in asr_map.items():
+        if not isinstance(entry, dict):
+            continue
+        metrics_map = entry.get("metrics") if isinstance(entry.get("metrics"), dict) else {}
+        split_wers: dict[str, float] = {}
+        split_cers: dict[str, float] = {}
+        for sp_name, sp_vals in metrics_map.items():
+            if sp_name not in splits_seen:
+                splits_seen.append(str(sp_name))
+            if not isinstance(sp_vals, dict):
+                continue
+            w = sp_vals.get("wer_pct")
+            c = sp_vals.get("cer_pct")
+            if isinstance(w, (int, float)) and math.isfinite(float(w)):
+                split_wers[str(sp_name)] = round(float(w), 2)
+            if isinstance(c, (int, float)) and math.isfinite(float(c)):
+                split_cers[str(sp_name)] = round(float(c), 2)
+        comp = round(sum(split_wers.values()) / float(len(split_wers)), 2) if split_wers else None
+        sota_models.append({
+            "model_id": str(model_id),
+            "status": str(entry.get("status", "unknown")),
+            "composite_wer_pct": comp,
+            "split_wers": split_wers,
+            "split_cers": split_cers,
+        })
+    sota_models.sort(key=lambda it: (it["composite_wer_pct"] is None, it["composite_wer_pct"] if it["composite_wer_pct"] is not None else 0.0))
+
+    models_ok = sum(1 for m in sota_models if m["status"] == "ok")
+    env = sota_obj.get("environment") if isinstance(sota_obj.get("environment"), dict) else {}
+    cfg = sota_obj.get("config") if isinstance(sota_obj.get("config"), dict) else {}
+
+    return {
+        "status": "ok",
+        "sources": {
+            "results_tsv": tsv_path.is_file(),
+            "graph_json": graph_path.is_file(),
+            "sota_bench_json": sota_path.is_file(),
+        },
+        "total_experiments": len(tsv_rows),
+        "updated_at_utc": graph_obj.get("updated_at_utc"),
+        "track_bests": track_bests,
+        "pareto_frontier": pareto_frontier,
+        "sota_comparison": {
+            "models_ok": models_ok,
+            "total_models": len(sota_models),
+            "eval_n_asr": cfg.get("eval_n_asr"),
+            "gpu": env.get("gpu"),
+            "generated_at_utc": sota_obj.get("generated_at_utc"),
+            "splits": splits_seen,
+            "models": sota_models,
+        },
+    }
 
 
 def create_server(
@@ -1099,4 +1633,4 @@ def create_server(
     return srv
 
 
-__all__ = ["DEFAULT_HOST", "DEFAULT_METRICS_RING_SIZE", "DEFAULT_PORT", "MAX_REQUEST_BYTES", "MultipartPart", "ServerMetrics", "ShobdoBackend", "create_server", "parse_multipart_form_data"]
+__all__ = ["DEFAULT_HOST", "DEFAULT_METRICS_RING_SIZE", "DEFAULT_PORT", "MAX_REQUEST_BYTES", "MultipartPart", "ServerMetrics", "ShobdoBackend", "build_v3_leaderboard_payload", "create_server", "parse_multipart_form_data"]

@@ -86,7 +86,8 @@ class TestArtisticCharts(unittest.TestCase):
         telemetry = load_unified_telemetry(REPO_ROOT)
         with tempfile.TemporaryDirectory() as tmp:
             td = Path(tmp)
-            self.assertEqual(len(render_all_artistic_charts(telemetry, td, repo_root=REPO_ROOT)), 6)
+            self.assertEqual(len(render_all_artistic_charts(telemetry, td, repo_root=REPO_ROOT)), len(ARTISTIC_CHART_NAMES))
+            self.assertEqual(len(ARTISTIC_CHART_NAMES), 8)
             for name in ARTISTIC_CHART_NAMES:
                 self.assertEqual((td / name).read_bytes(), (CHARTS_DIR / name).read_bytes(), name)
         for target in ("charts", "all"):

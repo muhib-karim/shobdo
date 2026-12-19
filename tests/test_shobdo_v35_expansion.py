@@ -1,0 +1,1213 @@
+"""Pure-Python contract and QA tests for Shobdo v3.5 expansion modules, scripts, paper tables, CLI, and server."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+from tests._helpers import (
+    EM_DASH,
+    REPO_ROOT,
+    assert_all_numbers_finite,
+    http_request,
+    load_script_module,
+    server_ctx,
+    strict_json_loads,
+    write_wav,
+)
+
+
+def _run_cli(*cli_args: str) -> str:
+    from shobdo.cli import main
+
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        main(list(cli_args))
+    return buf.getvalue()
+
+
+class TestErrorAnatomyV35(unittest.TestCase):
+    def test_align_words_counts_exact_edits(self) -> None:
+        from shobdo_v3.error_anatomy import align_words
+
+        ref = ["আমি", "বাংলা", "বলি"]
+        hyp = ["আমি", "বাঙলা", "বলি", "আজ"]
+        subs, dels, inss, hits, ops = align_words(ref, hyp)
+        self.assertEqual((subs, dels, inss, hits), (1, 0, 1, 2))
+        self.assertEqual(len(ops), 4)
+
+        subs_e, dels_e, inss_e, hits_e, ops_e = align_words([], [])
+        self.assertEqual((subs_e, dels_e, inss_e, hits_e, ops_e), (0, 0, 0, 0, []))
+
+    def test_analyze_asr_errors_linguistic_phenomena(self) -> None:
+        from shobdo_v3.error_anatomy import analyze_asr_errors
+
+        # Decomposed nukta (U+09A1 + U+09BC) vs precomposed U+09DC yields canonical WER delta > 0.
+        # Nukta confusion tests precomposed U+09DC vs base U+09A1 (folded by _NUKTA_FOLD_MAP).
+        # Also test chandrabindu drop, conjunct accuracy, Banglish Latin token F1, and repetition burst.
+        decomposed_boro = "\u09ac\u09a1\u09bc"
+        precomposed_boro = "\u09ac\u09dc"
+        pairs = [
+            (f"আমি {decomposed_boro} চাঁদ বিজ্ঞান দেখি", f"আমি {precomposed_boro} চাদ বিজ্ঞান দেখি"),
+            ("আজ আমার phone নম্বর ঠিক আছে", "আজ আমার phone নম্বর ঠিক আছে"),
+            ("ভালো ভালো ভালো ভালো কাজ", "ভালো ভালো ভালো ভালো কাজ"),
+            ("প\u09dcা লেখা দরকার", "প\u09a1া লেখা দরকার"),
+            ("আজকের বিজ্ঞান পরীক্ষা", "আজকের বিগান পরীক্ষা"),
+            ("খালি বাক্য", ""),
+        ]
+        rep = analyze_asr_errors(pairs, split_name="unit_bn")
+        assert_all_numbers_finite(rep)
+        self.assertEqual(rep["split_name"], "unit_bn")
+        self.assertEqual(rep["n_clips"], len(pairs))
+        self.assertGreaterEqual(rep["nukta_confusion_count"], 1)
+        self.assertGreaterEqual(rep["chandrabindu_drop_count"], 1)
+        self.assertIsNotNone(rep["juktakkhor_accuracy_pct"])
+        self.assertGreater(rep["juktakkhor_accuracy_pct"], 0.0)
+        self.assertLess(rep["juktakkhor_accuracy_pct"], 100.0)
+        self.assertAlmostEqual(rep["banglish_token_f1"], 1.0, places=4)
+        self.assertGreaterEqual(rep["repetition_burst_clips"], 1)
+        self.assertEqual(rep["empty_hyp_clips"], 1)
+        self.assertGreater(rep["unicode_noise_delta_pp"], 0.0)
+        self.assertGreater(rep["raw_wer_pct"], rep["canonical_wer_pct"])
+
+    def test_recommend_source_weights_positive_and_normalized(self) -> None:
+        from shobdo_v3.error_anatomy import recommend_source_weights
+
+        weights = recommend_source_weights({
+            "ben10_dialect_test": {"canonical_wer_pct": 73.3, "nukta_confusion_count": 12},
+            "subakko_bd_test": {"canonical_wer_pct": 21.8, "nukta_confusion_count": 3},
+            "subakko_noisy_5db": {"canonical_wer_pct": 37.2, "nukta_confusion_count": 5},
+            "commonvoice_bn_test": {"canonical_wer_pct": 31.8, "nukta_confusion_count": 4},
+        })
+        self.assertTrue(len(weights) >= 2)
+        for src, w in weights.items():
+            self.assertGreater(w, 0.0, f"Weight for {src} must be positive")
+        self.assertAlmostEqual(sum(weights.values()), 1.0, places=2)
+
+
+class TestCascadeRouterV35(unittest.TestCase):
+    def test_score_hypothesis_confidence_bounds_and_penalties(self) -> None:
+        from shobdo_v3.cascade import score_hypothesis_confidence
+
+        clean = score_hypothesis_confidence("ঢাকার আকাশে আজ সুন্দর সাদা মেঘ জমেছে।", duration_s=3.0)
+        empty = score_hypothesis_confidence("", duration_s=2.0)
+        burst = score_hypothesis_confidence("আমি আমি আমি আমি আমি আমি", duration_s=2.0)
+
+        for res in (clean, empty, burst):
+            assert_all_numbers_finite(res)
+            self.assertGreaterEqual(res["confidence"], 0.0)
+            self.assertLessEqual(res["confidence"], 1.0)
+
+        self.assertGreater(clean["confidence"], empty["confidence"])
+        self.assertGreater(clean["confidence"], burst["confidence"])
+        self.assertGreater(empty["empty_penalty"], 0.0)
+        self.assertGreater(burst["repetition_penalty"], 0.0)
+
+    def test_cascade_router_mobile_only_and_escalation(self) -> None:
+        from shobdo_v3.cascade import CascadeRouter
+
+        with tempfile.TemporaryDirectory() as tmp:
+            wav_path = write_wav(Path(tmp) / "utt.wav", sample_rate=16000, n_frames=32000, amplitude=800)
+            router = CascadeRouter(threshold=0.72)
+
+            fast = router.transcribe(
+                wav_path,
+                dry_run=True,
+                draft_override="ঢাকার আকাশে আজ সুন্দর সাদা মেঘ জমেছে।",
+                flagship_override="কখনোই ব্যবহার হওয়া উচিত নয়",
+            )
+            assert_all_numbers_finite(fast)
+            self.assertFalse(fast["escalated"])
+            self.assertEqual(fast["tier_used"], "mobile")
+            self.assertIn("ঢাকার আকাশে", fast["final_text"])
+
+            esc = router.transcribe(
+                wav_path,
+                dry_run=True,
+                draft_override="আমি আমি আমি আমি আমি",
+                flagship_override="আজকের আবহাওয়া অনেক সুন্দর এবং পরিষ্কার।",
+            )
+            assert_all_numbers_finite(esc)
+            self.assertTrue(esc["escalated"])
+            self.assertEqual(esc["tier_used"], "flagship")
+            self.assertTrue(len(esc["final_text"]) > 0)
+
+            esc_empty = router.transcribe(
+                wav_path,
+                dry_run=True,
+                draft_override="",
+                flagship_override="নমস্কার বাংলাদেশ।",
+            )
+            self.assertTrue(esc_empty["escalated"])
+            self.assertEqual(esc_empty["tier_used"], "flagship")
+            self.assertIn("নমস্কার", esc_empty["final_text"])
+
+
+class TestStreamingDictationV35(unittest.TestCase):
+    def test_local_agreement_stabilizer_confirm_window_and_flush(self) -> None:
+        from shobdo_v3.streaming import LocalAgreementStabilizer
+
+        stab = LocalAgreementStabilizer(confirm_window=2)
+        u1 = stab.update("আমি বাংলা কথা")
+        self.assertEqual(u1["committed_text"], "")
+        self.assertEqual(u1["tentative_text"], "আমি বাংলা কথা")
+
+        u2 = stab.update("আমি বাংলা লিখছি")
+        self.assertEqual(u2["committed_text"], "আমি বাংলা")
+        self.assertEqual(u2["newly_committed"], "আমি বাংলা")
+        self.assertEqual(u2["tentative_text"], "লিখছি")
+
+        u3 = stab.update("আমি বাংলা লিখছি এখন")
+        self.assertEqual(u3["committed_text"], "আমি বাংলা লিখছি")
+        self.assertEqual(u3["tentative_text"], "এখন")
+
+        fl = stab.flush()
+        self.assertEqual(fl["committed_text"], "আমি বাংলা লিখছি এখন")
+        self.assertEqual(fl["tentative_text"], "")
+
+    def test_streaming_bangla_dictator_silence_vs_speech_and_flush(self) -> None:
+        import math
+        import struct
+        from shobdo_v3.streaming import StreamingBanglaDictator
+
+        n_samples = 1600
+        silence = b"\x00\x00" * n_samples
+        speech = struct.pack(
+            f"<{n_samples}h",
+            *[int(0.25 * 32767.0 * math.sin(2.0 * math.pi * 220.0 * i / 16000.0)) for i in range(n_samples)],
+        )
+
+        dictator = StreamingBanglaDictator(confirm_window=2, dry_run=True)
+        ev_sil = dictator.feed_pcm16(silence, sr=16000)
+        assert_all_numbers_finite(ev_sil)
+        self.assertFalse(ev_sil["speech_active"])
+        self.assertEqual(ev_sil["rms"], 0.0)
+
+        ev1 = dictator.feed_pcm16(speech, sr=16000)
+        ev2 = dictator.feed_pcm16(speech, sr=16000)
+        assert_all_numbers_finite(ev1)
+        assert_all_numbers_finite(ev2)
+        self.assertTrue(ev1["speech_active"] and ev2["speech_active"])
+        self.assertGreater(ev1["rms"], 0.05)
+
+        final = dictator.flush()
+        assert_all_numbers_finite(final)
+        self.assertFalse(final["speech_active"])
+        self.assertEqual(final["tentative_text"], "")
+        self.assertTrue(len(final["display_text"]) > 0)
+
+
+class TestRescoreNbestV35(unittest.TestCase):
+    def test_rescore_nbest_dry_run_outputs_strict_finite_json(self) -> None:
+        script = REPO_ROOT / "scripts" / "v3" / "rescore_nbest_v3.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "rescore_out"
+            proc = subprocess.run(
+                [sys.executable, str(script), "--dry-run", "--out-dir", str(out_dir)],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
+            for fname in ("nbest_rescore_metrics.json", "eval_metrics.json"):
+                fp = out_dir / fname
+                self.assertTrue(fp.is_file(), f"Missing {fp}")
+                data = strict_json_loads(fp.read_text(encoding="utf-8"))
+                assert_all_numbers_finite(data)
+                json.dumps(data, allow_nan=False)
+                self.assertTrue(data["dry_run"])
+                self.assertIn("splits", data)
+                self.assertIn("composite_wer_pct", data)
+
+    def test_rescore_audio_loader_handles_npy_pcm16_and_wav(self) -> None:
+        import importlib.util
+
+        if importlib.util.find_spec("numpy") is None:
+            self.skipTest("numpy not installed in pure-Python test env")
+        import numpy as np
+
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "rescore_nbest_v3.py", "shobdo_test_rescore_audio")
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            pcm_i16 = np.array([0, 16384, -16384, 32767], dtype=np.int16)
+            p_i16 = tdir / "u_0001.npy"
+            np.save(p_i16, pcm_i16, allow_pickle=False)
+            wav_i16, sr_i16 = mod._load_audio_f32_16k(p_i16)
+            self.assertEqual((sr_i16, wav_i16.dtype, wav_i16.shape), (16000, np.float32, (4,)))
+            self.assertAlmostEqual(float(wav_i16[1]), 0.5, places=3)
+            self.assertAlmostEqual(float(wav_i16[2]), -0.5, places=3)
+
+            pcm_f32 = np.array([[0.25, -0.25], [0.5, 0.5]], dtype=np.float32)
+            p_f32 = tdir / "u_0002.npy"
+            np.save(p_f32, pcm_f32, allow_pickle=False)
+            wav_f32, sr_f32 = mod._load_audio_f32_16k(p_f32)
+            self.assertEqual((sr_f32, wav_f32.dtype, wav_f32.shape), (16000, np.float32, (2,)))
+            self.assertAlmostEqual(float(wav_f32[0]), 0.0, places=5)
+            self.assertAlmostEqual(float(wav_f32[1]), 0.5, places=5)
+
+            wav_path = write_wav(tdir / "sample.wav", sample_rate=16000, n_frames=160, amplitude=8000)
+            wav_out, sr_out = mod._load_audio_f32_16k(wav_path)
+            self.assertEqual((sr_out, wav_out.dtype, wav_out.shape), (16000, np.float32, (160,)))
+            self.assertLessEqual(float(np.max(np.abs(wav_out))), 1.0)
+
+    def test_rescore_parse_kenlm_query_scores_ignores_summary(self) -> None:
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "rescore_nbest_v3.py", "shobdo_test_rescore_klm")
+        sample_stdout = (
+            "আমি=42 2 -1.500\tবাংলা=77 3 -0.900\t</s>=2 1 -0.200\tTotal: -12.345 OOV: 1\n"
+            "আজ=11 2 -1.100\tবৃষ্টি=88 4 -2.200\t</s>=2 1 -0.100\tTotal: -4.5e+00 OOV: 0\n"
+            "Perplexity including OOVs:\t123.45\n"
+            "Perplexity excluding OOVs:\t67.89\n"
+            "OOVs:\t1\n"
+            "Tokens:\t6\n"
+        )
+        scores = mod._parse_kenlm_query_scores(sample_stdout, 2)
+        self.assertEqual(len(scores), 2)
+        self.assertAlmostEqual(scores[0], -12.345, places=5)
+        self.assertAlmostEqual(scores[1], -4.5, places=5)
+        with self.assertRaises(ValueError):
+            mod._parse_kenlm_query_scores(sample_stdout, 3)
+
+
+class TestResearchGraphWave3Proposals(unittest.TestCase):
+    def test_wave3_proposals_present_and_cpu_rescore_constraints(self) -> None:
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_v35")
+        catalog = {item["exp_id"]: item for item in mod._seed_v6_catalog()}
+        for req_id in ("V3-ASR-TURBO-R128-EMB", "V3-NBEST-KENLM-ROVER-01", "V3-ASR-DIALECT-CURRICULUM-01"):
+            self.assertIn(req_id, catalog, f"Missing Wave-3 proposal {req_id}")
+
+        rescore_spec = catalog["V3-NBEST-KENLM-ROVER-01"]
+        self.assertEqual(rescore_spec["tiers"], "CPU-HM,CPU")
+        self.assertIs(rescore_spec["keep_warm"], False)
+
+        # Also ensure propose_next_experiments surfaces V3-NBEST-KENLM-ROVER-01 once corpus + kenlm are ready
+        graph = {"schema_version": 1, "nodes": {}, "edges": [], "pareto_frontier": [], "families": {}}
+        props = {
+            p["exp_id"]: p
+            for p in mod.propose_next_experiments(
+                graph,
+                active_ids=set(),
+                pending_ids=set(),
+                corpus_ready=True,
+                kenlm_ready=True,
+            )
+        }
+        self.assertIn("V3-NBEST-KENLM-ROVER-01", props)
+        self.assertEqual(props["V3-NBEST-KENLM-ROVER-01"]["tiers"], "CPU-HM,CPU")
+        self.assertIs(props["V3-NBEST-KENLM-ROVER-01"]["keep_warm"], False)
+
+    def test_research_graph_proposes_nbest_rescore_02_after_01_crash(self) -> None:
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_rsc2")
+        graph = {
+            "schema_version": 1,
+            "nodes": {"V3-NBEST-KENLM-ROVER-01": {"exp_id": "V3-NBEST-KENLM-ROVER-01", "status": "CRASH"}},
+            "edges": [],
+            "pareto_frontier": [],
+            "families": {"asr_rescore::root": {"consecutive_discards": 0, "keeps": 0, "pruned": False}},
+        }
+        props = {
+            p["exp_id"]: p
+            for p in mod.propose_next_experiments(
+                graph,
+                active_ids=set(),
+                pending_ids=set(),
+                corpus_ready=True,
+                kenlm_ready=True,
+            )
+        }
+        self.assertNotIn("V3-NBEST-KENLM-ROVER-01", props)
+        self.assertIn("V3-NBEST-KENLM-ROVER-02", props)
+        rsc2 = props["V3-NBEST-KENLM-ROVER-02"]
+        self.assertEqual(rsc2["parent_id"], "V3-NBEST-KENLM-ROVER-01")
+        self.assertEqual(rsc2["tiers"], "CPU-HM,CPU")
+        self.assertIs(rsc2["keep_warm"], False)
+
+    def test_select_next_experiment_dispatches_cpu_rescore_alongside_flagship_and_backoffs(self) -> None:
+        rg = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_rescore")
+        ar = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_rescore")
+        rescore_spec = {item["exp_id"]: item for item in rg._seed_v6_catalog()}["V3-NBEST-KENLM-ROVER-01"]
+
+        active_jobs = {
+            "V3-ASR-ROOT-V6-M1-M2-M1-M1": {
+                "account": "muhib",
+                "session": "shobdo-v3-asr-flagship-tpu",
+                "gpu": "V5E1",
+                "lane": "tpu",
+                "spec": {
+                    "exp_id": "V3-ASR-ROOT-V6-M1-M2-M1-M1",
+                    "track": "asr_flagship",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr",
+                    "hf_subdir": "",
+                },
+            }
+        }
+        self.assertNotEqual(
+            ar._repo_target_key(active_jobs["V3-ASR-ROOT-V6-M1-M2-M1-M1"]["spec"]),
+            ar._repo_target_key(rescore_spec),
+        )
+        now = 1000.0
+        choice = ar._select_next_experiment(
+            [rescore_spec],
+            active_jobs,
+            account_counts={"muhib": 1, "karim": 0},
+            backoff_until={"muhib": now + 600.0, "karim": now + 600.0},
+            cpu_backoff_until={"muhib": 0.0, "karim": 0.0},
+            tpu_backoff_until={"muhib": now + 600.0, "karim": now + 600.0},
+            now_mono=now,
+        )
+        self.assertEqual(choice, (0, "muhib"))
+
+
+class TestCommandCenterAndPaperTablesV35(unittest.TestCase):
+    def test_build_command_center_html_has_four_svgs_and_no_em_dash(self) -> None:
+        script = REPO_ROOT / "scripts" / "v3" / "build_command_center.py"
+        mod = load_script_module(script, "shobdo_test_cmd_center_v35")
+        html = mod.build_command_center_html()
+        self.assertNotIn(EM_DASH, html)
+        svg_count = len(re.findall(r"<svg\b", html, flags=re.IGNORECASE))
+        self.assertGreaterEqual(svg_count, 4, f"Expected >= 4 inline SVGs, got {svg_count}")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_html = Path(tmp) / "command_center.html"
+            proc = subprocess.run(
+                [sys.executable, str(script), "--out", str(out_html)],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
+            self.assertTrue(out_html.is_file())
+            written = out_html.read_text(encoding="utf-8")
+            self.assertNotIn(EM_DASH, written)
+            self.assertGreaterEqual(len(re.findall(r"<svg\b", written, flags=re.IGNORECASE)), 4)
+
+    def test_build_paper_v35_tables_check_and_missing_json_fallback(self) -> None:
+        script = REPO_ROOT / "scripts" / "v3" / "build_paper_v35_tables.py"
+        proc = subprocess.run(
+            [sys.executable, str(script), "--check"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
+
+        for rel in (
+            "paper/generated/tables/tab_v35_sota.tex",
+            "paper/generated/tables/tab_v35_tracks.tex",
+            "paper/sections/08_shobdo_v35_flagship.tex",
+            "scripts/v3/build_paper_v35_tables.py",
+        ):
+            txt = (REPO_ROOT / rel).read_text(encoding="utf-8")
+            self.assertNotIn(EM_DASH, txt, f"Em-dash found in {rel}")
+            if rel.endswith(".tex"):
+                txt.encode("ascii")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            empty_res = Path(tmp) / "empty_results"
+            empty_out = Path(tmp) / "empty_tables"
+            empty_res.mkdir()
+            proc_empty = subprocess.run(
+                [
+                    sys.executable,
+                    str(script),
+                    "--results-dir", str(empty_res),
+                    "--out-dir", str(empty_out),
+                    "--tsv-path", str(Path(tmp) / "missing.tsv"),
+                    "--graph-path", str(Path(tmp) / "missing.json"),
+                ],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(proc_empty.returncode, 0, proc_empty.stderr)
+            self.assertTrue((empty_out / "tab_v35_sota.tex").is_file())
+            self.assertTrue((empty_out / "tab_v35_tracks.tex").is_file())
+
+    def test_v35_snapshot_deterministic_and_command_center_fallback(self) -> None:
+        snap_path = REPO_ROOT / "results" / "telemetry" / "v35_snapshot.json"
+        self.assertTrue(snap_path.is_file(), f"Missing committed snapshot {snap_path}")
+        raw = snap_path.read_text(encoding="utf-8")
+        self.assertNotIn(EM_DASH, raw)
+        snap_obj = strict_json_loads(raw)
+        assert_all_numbers_finite(snap_obj)
+        self.assertLess(snap_path.stat().st_size, 40000)
+
+        tbl_script = REPO_ROOT / "scripts" / "v3" / "build_paper_v35_tables.py"
+        tbl_mod = load_script_module(tbl_script, "shobdo_test_tbl_snap_v35")
+        rendered_tables = tbl_mod.render_all(
+            None,
+            REPO_ROOT / "autoresearch" / "v3_results.tsv",
+            REPO_ROOT / "autoresearch" / "v3_graph.json",
+            snapshot=snap_obj,
+        )
+        for fname, expected in rendered_tables.items():
+            disk = (REPO_ROOT / "paper" / "generated" / "tables" / fname).read_text(encoding="utf-8")
+            self.assertEqual(disk, expected, f"Snapshot render drift for {fname}")
+
+        cc_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "build_command_center.py", "shobdo_test_cc_snap_v35")
+        with tempfile.TemporaryDirectory() as tmp:
+            html_snap = cc_mod.build_command_center_html(results_dir=Path(tmp))
+            self.assertNotIn(EM_DASH, html_snap)
+            self.assertIn("Shobdo Flagship 809M", html_snap)
+            self.assertIn("tugstugi Whisper-Med", html_snap)
+            self.assertIn("24.54%", html_snap)
+
+
+class TestStaticSpaceBundleV35(unittest.TestCase):
+    def test_validate_static_bundle_passes_strict_csp_dom(self) -> None:
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "deploy_static_space.py", "shobdo_test_deploy_space_v35")
+        bundle = mod.validate_static_bundle(REPO_ROOT / "hf_space_static")
+        self.assertEqual(bundle["frontmatter"]["sdk"], "static")
+        self.assertEqual(bundle["frontmatter"]["license"], "apache-2.0")
+        self.assertGreater(bundle["total_bytes"], 0)
+
+
+class TestShobdoV35CliAndServer(unittest.TestCase):
+    def test_v35_cli_subcommands(self) -> None:
+        lb = strict_json_loads(_run_cli("v3", "leaderboard", "--json"))
+        assert_all_numbers_finite(lb)
+        self.assertEqual(lb["status"], "ok")
+        self.assertIn("track_bests", lb)
+        self.assertIn("sota_comparison", lb)
+
+        ea = strict_json_loads(_run_cli("v3", "error-anatomy", "--ref", "আমি বড় চাঁদ দেখি", "--hyp", "আমি বড় চাদ দেখি", "--json"))
+        assert_all_numbers_finite(ea)
+        self.assertEqual(ea["n_clips"], 1)
+        self.assertGreaterEqual(ea["chandrabindu_drop_count"], 1)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            wav_path = write_wav(Path(tmp) / "tiny.wav", sample_rate=16000, n_frames=3200, amplitude=900)
+            casc = strict_json_loads(_run_cli("v3", "cascade", str(wav_path), "--dry-run", "--json"))
+            assert_all_numbers_finite(casc)
+            self.assertIn("tier_used", casc)
+            self.assertIn("final_text", casc)
+
+            stream = strict_json_loads(_run_cli("v3", "stream-sim", str(wav_path), "--dry-run", "--json"))
+            assert_all_numbers_finite(stream)
+            self.assertIsInstance(stream, dict)
+
+    def test_v35_server_leaderboard_and_error_anatomy_routes(self) -> None:
+        from shobdo.server import ShobdoBackend
+
+        with server_ctx(ShobdoBackend()) as (_srv, base):
+            lb_code, _, lb_raw = http_request(f"{base}/v3/leaderboard")
+            lb_obj = strict_json_loads(lb_raw.decode("utf-8"))
+            assert_all_numbers_finite(lb_obj)
+            self.assertEqual(lb_code, 200)
+            self.assertEqual(lb_obj["status"], "ok")
+            self.assertIn("track_bests", lb_obj)
+
+            ea_code, _, ea_raw = http_request(
+                f"{base}/v3/asr/error-anatomy",
+                method="POST",
+                data=json.dumps({
+                    "split_name": "smoke",
+                    "pairs": [{"ref": "আমি বাংলা বলি", "hyp": "আমি বাংলা বলি"}],
+                }).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            )
+            ea_obj = strict_json_loads(ea_raw.decode("utf-8"))
+            assert_all_numbers_finite(ea_obj)
+            self.assertEqual((ea_code, ea_obj["split_name"], ea_obj["n_clips"], ea_obj["canonical_wer_pct"]), (200, "smoke", 1, 0.0))
+
+            for bad_body in (
+                b"{}",
+                b'{"pairs": []}',
+                b'{"pairs": [{"ref": 123, "hyp": "x"}]}',
+                b'{"ref": "only_ref"}',
+                b'{"split_name": "   ", "ref": "a", "hyp": "b"}',
+            ):
+                b_code, _, b_raw = http_request(
+                    f"{base}/v3/asr/error-anatomy",
+                    method="POST",
+                    data=bad_body,
+                    headers={"Content-Type": "application/json"},
+                )
+                self.assertEqual(b_code, 400, f"Expected 400 for {bad_body!r}, got {b_code}")
+                self.assertIn("error", strict_json_loads(b_raw.decode("utf-8")))
+
+
+class TestWatchdogV35Regressions(unittest.TestCase):
+    def test_publish_v3_cards_resolve_hf_token(self) -> None:
+        import os
+        from unittest import mock
+
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "publish_v3_cards.py", "shobdo_test_pub_tok_v35")
+        with tempfile.TemporaryDirectory() as tmp:
+            tok_file = Path(tmp) / "hf_token"
+            tok_file.write_text("hf_from_file_123\n", encoding="utf-8")
+            with mock.patch.dict(os.environ, {"SHOBDO_HF_TOKEN_FILE": str(tok_file)}, clear=True):
+                self.assertEqual(mod._resolve_hf_token(), "hf_from_file_123")
+            with mock.patch.dict(os.environ, {"HF_TOKEN": "hf_env_456", "SHOBDO_HF_TOKEN_FILE": str(tok_file)}, clear=True):
+                self.assertEqual(mod._resolve_hf_token(), "hf_env_456")
+
+    def test_export_asr_mobile_full_mode_ignore_and_gen_config_sanitize(self) -> None:
+        import types
+
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "export_asr_mobile.py", "shobdo_test_exp_cfg_v35")
+        self.assertIn("adapter_config.json", mod.FULL_MODE_EXTRA_IGNORE_PATTERNS)
+        self.assertIn("adapter_model.safetensors", mod.FULL_MODE_EXTRA_IGNORE_PATTERNS)
+
+        gen_cfg = types.SimpleNamespace(
+            do_sample=False,
+            temperature=1e-6,
+            top_p=0.9,
+            top_k=50,
+            language="en",
+            task="translate",
+            forced_decoder_ids=[[1, 2]],
+        )
+        mod._sanitize_generation_config_for_save(gen_cfg)
+        self.assertEqual(gen_cfg.language, "bn")
+        self.assertEqual(gen_cfg.task, "transcribe")
+        self.assertIsNone(gen_cfg.forced_decoder_ids)
+        self.assertIsNone(gen_cfg.temperature)
+        self.assertIsNone(gen_cfg.top_p)
+        self.assertIsNone(gen_cfg.top_k)
+
+    def test_autoresearch_v35_artifact_refresh_and_git_sync_targets(self) -> None:
+        import os
+        from unittest import mock
+
+        ar = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_v35_sync")
+        calls: list[list[str]] = []
+        with mock.patch.object(
+            ar.subprocess,
+            "run",
+            side_effect=lambda cmd, **_kw: calls.append(list(cmd)) or subprocess.CompletedProcess(cmd, 0, stdout="", stderr=""),
+        ):
+            ar._refresh_v35_artifacts_best_effort()
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(any("build_paper_v35_tables.py" in part for part in calls[0]))
+        self.assertIn("--refresh-snapshot", calls[0])
+        self.assertTrue(any("build_command_center.py" in part for part in calls[1]))
+
+        git_calls: list[list[str]] = []
+
+        def _fake_git(cmd, **_kw):
+            git_calls.append(list(cmd))
+            if "status" in cmd:
+                return subprocess.CompletedProcess(cmd, 0, stdout=" M autoresearch/v3_results.tsv\n", stderr="")
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        with (
+            mock.patch.dict(os.environ, {"GITHUB_TOKEN": "tok_test"}, clear=True),
+            mock.patch.object(ar.subprocess, "run", side_effect=_fake_git),
+        ):
+            ar._sync_git_best_effort("V3-TEST-V35")
+        add_cmd = git_calls[2]
+        for req_path in (
+            "results/telemetry/v35_snapshot.json",
+            "paper/generated/tables/tab_v35_sota.tex",
+            "paper/generated/tables/tab_v35_tracks.tex",
+            "docs/shobdo_v35_command_center.html",
+        ):
+            self.assertIn(req_path, add_cmd, f"Missing {req_path} in git add command")
+
+    def test_keep_refreshes_v35_snapshot_before_build_report(self) -> None:
+        src = (REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py").read_text(encoding="utf-8")
+        marker = 'if outcome["status"] == "KEEP":'
+        start = src.index(marker)
+        end = src.index("_sync_git_best_effort(eid)", start)
+        block = src[start:end]
+        idx_v35 = block.index("_refresh_v35_artifacts_best_effort()")
+        idx_report = block.index("_refresh_report_best_effort()")
+        self.assertLess(idx_v35, idx_report)
+
+
+class TestWave4AggressiveExpansion(unittest.TestCase):
+    def test_publish_v3_cards_resolve_hf_token_ignores_oserror(self) -> None:
+        import os
+        from unittest import mock
+
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "publish_v3_cards.py", "shobdo_test_pub_oserr_v4")
+        with (
+            mock.patch.dict(os.environ, {"SHOBDO_HF_TOKEN_FILE": "/unreadable/token"}, clear=True),
+            mock.patch.object(Path, "is_file", side_effect=PermissionError("denied")),
+        ):
+            self.assertIsNone(mod._resolve_hf_token())
+
+    def test_train_ger_rescorer_v4_dry_run_corruption_and_guard(self) -> None:
+        import random
+
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_ger_rescorer_v4.py", "shobdo_test_ger_v4")
+        rng = random.Random(42)
+        clean = "আমি আজ বাড়ি যাচ্ছি চাঁদের আলোয়"
+        noisy = mod.synthesize_bangla_asr_corruptions(clean, rng)
+        self.assertTrue(noisy)
+        self.assertNotEqual(noisy, clean)
+
+        accepted_txt, ok = mod.apply_ger_guard("আমি আজ বারি যাচ্ছি", "আমি আজ বাড়ি যাচ্ছি")
+        self.assertTrue(ok)
+        self.assertEqual(accepted_txt, "আমি আজ বাড়ি যাচ্ছি")
+
+        rej_hall, ok_hall = mod.apply_ger_guard("আমি বাংলা বলি", "hello world completely different english output")
+        self.assertFalse(ok_hall)
+        self.assertEqual(rej_hall, "আমি বাংলা বলি")
+
+        rej_trunc, ok_trunc = mod.apply_ger_guard("আমি আজ বাংলাদেশের গ্রামে যাচ্ছি", "আমি")
+        self.assertFalse(ok_trunc)
+        self.assertEqual(rej_trunc, "আমি আজ বাংলাদেশের গ্রামে যাচ্ছি")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_d = Path(tmp) / "ger_dry"
+            proc = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "scripts" / "v3" / "train_ger_rescorer_v4.py"), "--dry-run", "--out-dir", str(out_d)],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            payload = strict_json_loads((out_d / "eval_metrics.json").read_text(encoding="utf-8"))
+            assert_all_numbers_finite(payload)
+            self.assertTrue(payload["dry_run"])
+            self.assertEqual(payload["track"], "asr_ger")
+
+    def test_train_asr_and_pack_corpus_v4_flags(self) -> None:
+        asr_src = (REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py").read_text(encoding="utf-8")
+        for flag in ("--model-dropout", "--length-penalty", "--repetition-penalty", '"fleurs_r": 0.04'):
+            self.assertIn(flag, asr_src)
+
+        pack_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "pack_asr_corpus_v3.py", "shobdo_test_pack_v4")
+        p_args = pack_mod.build_parser().parse_args(["--reuse-existing-eval", "--include-fleurs-r"])
+        self.assertTrue(p_args.reuse_existing_eval)
+        self.assertTrue(p_args.include_fleurs_r)
+        pack_src = (REPO_ROOT / "scripts" / "v3" / "pack_asr_corpus_v3.py").read_text(encoding="utf-8")
+        self.assertEqual(pack_src.count("ThreadPoolExecutor(max_workers=12)"), 2)
+
+    def test_research_graph_wave4_frontier_and_clean_weights(self) -> None:
+        rg = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_v4")
+        _ws, sw_ben10 = rg._wave4_clean_weights({"ben10_dialect_test": 72.0, "fleurs_bn_test": 21.0})
+        self.assertIn("fleurs_train=0.06", sw_ben10)
+        self.assertIn("ben10=0.22", sw_ben10)
+
+        g = {
+            "schema_version": 1,
+            "nodes": {
+                "V3-KENLM-5G-V2": {"exp_id": "V3-KENLM-5G-V2", "track": "asr_kenlm", "status": "KEEP"},
+                "V3-MOB-V6-02": {"exp_id": "V3-MOB-V6-02", "track": "asr_mobile", "status": "KEEP"},
+            },
+            "edges": [],
+            "pareto_frontier": [],
+            "families": {},
+        }
+        props = {p["exp_id"]: p for p in rg.propose_next_experiments(g, active_ids=set(), pending_ids=set(), corpus_ready=True, kenlm_ready=True)}
+        for req_id in (
+            "V4-CORPUS-PACK-1000H",
+            "V4-KENLM-5G-15M",
+            "V4-MOB-SUB10-01",
+            "V4-ASR-MED-FULL-01",
+            "V4-ASR-LV3-R128-01",
+            "V4-GER-QWEN06B-01",
+        ):
+            self.assertIn(req_id, props, f"Missing Wave-4 proposal {req_id}")
+
+    def test_autoresearch_v4_ger_scoring_and_flags(self) -> None:
+        ar = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_v4")
+        self.assertIn("asr_ger", ar._DEDICATED_ARTIFACT_TRACKS)
+        spec_ger = {"exp_id": "V4-GER-QWEN06B-01", "track": "asr_ger", "hf_repo": "muhib-karim/shobdo-v3-rescorer", "hf_subdir": "ger_qwen3_06b"}
+        out = ar.evaluate_experiment_outcome(
+            spec_ger,
+            {"ger_composite_wer_pct": 18.5, "ger_wer_reduction_pp": 2.4, "raw_wer_pct": 20.9, "guard_accept_rate": 0.96, "step": 1500},
+            None,
+            None,
+            rc=0,
+        )
+        self.assertEqual(out["status"], "KEEP")
+        self.assertEqual(out["primary_metric"], "ger_composite_wer_pct")
+        self.assertEqual(out["primary_val"], "18.50")
+
+        ar_src = (REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py").read_text(encoding="utf-8")
+        self.assertIn("--min-cu-reserve", ar_src)
+        self.assertIn("--low-cu-alert", ar_src)
+        self.assertIn("stale_after_crash", ar_src)
+
+    def test_wave45_pack_corpus_gated_flags_and_guards(self) -> None:
+        pack_src = (REPO_ROOT / "scripts" / "v3" / "pack_asr_corpus_v3.py").read_text(encoding="utf-8")
+        self.assertIn("\nimport shutil\n", pack_src)
+        self.assertIn('f.startswith("data/preview/")', pack_src)
+        self.assertIn('"audio_filepath"', pack_src)
+        self.assertIn("isTranscriptionAvailable", pack_src)
+        self.assertEqual(pack_src.count("ThreadPoolExecutor(max_workers=12)"), 2)
+
+        pack_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "pack_asr_corpus_v3.py", "shobdo_test_pack_w45")
+        p_args = pack_mod.build_parser().parse_args([
+            "--append-existing",
+            "--max-kathbath", "100",
+            "--max-indicvoices-r", "100",
+            "--max-rasa", "100",
+            "--max-vaani", "100",
+            "--max-vaani-shards", "20",
+            "--vaani-max-minutes", "15",
+            "--max-bangla10k", "100",
+        ])
+        self.assertTrue(p_args.append_existing)
+        self.assertEqual(p_args.max_kathbath, 100)
+        self.assertEqual(p_args.max_vaani_shards, 20)
+        self.assertEqual(p_args.vaani_max_minutes, 15.0)
+        self.assertEqual(p_args.max_bangla10k, 100)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_d = Path(tmp) / "pack_w45"
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(REPO_ROOT / "scripts" / "v3" / "pack_asr_corpus_v3.py"),
+                    "--dry-run",
+                    "--append-existing",
+                    "--max-kathbath", "100",
+                    "--max-rasa", "100",
+                    "--max-indicvoices-r", "100",
+                    "--max-vaani", "100",
+                    "--max-bangla10k", "100",
+                    "--out-dir", str(out_d),
+                ],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            payload = strict_json_loads((out_d / "eval_metrics.json").read_text(encoding="utf-8"))
+            assert_all_numbers_finite(payload)
+            self.assertTrue(payload["dry_run"])
+
+    def test_wave45_interleave_parquets_and_corpus_version_cache(self) -> None:
+        asr_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py", "shobdo_test_asr_w45")
+        inp = [
+            "train/shard_0000.parquet",
+            "train/shard_0001.parquet",
+            "train/shard_0002.parquet",
+            "train/shard_0003.parquet",
+            "train/ext_kathbath_0000.parquet",
+            "train/ext_kathbath_0001.parquet",
+            "train/ext_rasa_0000.parquet",
+            "train/ext_vaani_0000.parquet",
+            "train/ext_indicvoices_r_0000.parquet",
+        ]
+        out = asr_mod._interleave_train_parquets(inp)
+        self.assertEqual(sorted(out), sorted(inp))
+        # First 5 entries must hit every source bucket (no source starved at end)
+        first5_prefixes = set()
+        for rel in out[:5]:
+            stem = Path(rel).stem
+            if stem.startswith("ext_"):
+                parts = stem.split("_")
+                first5_prefixes.add("_".join(parts[:-1]))
+            else:
+                first5_prefixes.add("shard")
+        self.assertEqual(first5_prefixes, {"shard", "ext_indicvoices_r", "ext_kathbath", "ext_rasa", "ext_vaani"})
+
+        asr_src = (REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py").read_text(encoding="utf-8")
+        self.assertIn("corpus_version", asr_src)
+        self.assertIn("_fetch_remote_corpus_version", asr_src)
+        for src_k in ('"kathbath": 0.14', '"indicvoices_r": 0.14', '"rasa": 0.08', '"vaani": 0.14', '"bangla10k": 0.20'):
+            self.assertIn(src_k, asr_src)
+
+    def test_wave45_indic_conformer_bench_and_research_graph(self) -> None:
+        from unittest import mock
+
+        bench_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "bench_v3_baselines.py", "shobdo_test_bench_w45")
+        b_args = bench_mod.parse_args(["--all-5-splits", "--skip-doc", "--no-upload"])
+        self.assertTrue(b_args.all_5_splits)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            wav_p = Path(tmp) / "u0.npy"
+            wav_p.write_bytes(b"")
+            eval_sets = {"fleurs_bn_test": [{"path": str(wav_p), "norm": "আমি বাড়ি যাচ্ছি", "dur": 1.0}]}
+
+            def _fake_model(wav_t, lang, mode):
+                self.assertEqual(lang, "bn")
+                if mode == "rnnt":
+                    raise RuntimeError("rnnt fallback test")
+                return "আমি বাড়ি যাচ্ছি"
+
+            fake_transformers = mock.MagicMock()
+            fake_transformers.AutoModel.from_pretrained.return_value = _fake_model
+            fake_jiwer = mock.MagicMock()
+            fake_jiwer.wer.return_value = 0.0
+            fake_jiwer.cer.return_value = 0.0
+            fake_torch = mock.MagicMock()
+            fake_torch.from_numpy.return_value.unsqueeze.return_value.float.return_value = "WAV"
+
+            with (
+                mock.patch.dict(
+                    sys.modules,
+                    {"transformers": fake_transformers, "jiwer": fake_jiwer, "torch": fake_torch, "huggingface_hub": mock.MagicMock()},
+                ),
+                mock.patch.object(bench_mod, "_load_pcm16", return_value=[0.0] * 16000),
+            ):
+                res = bench_mod.evaluate_asr_baseline(
+                    "ai4bharat/indic-conformer-600m-multilingual",
+                    eval_sets,
+                    device="cpu",
+                    dtype="float32",
+                    batch_size=1,
+                )
+            self.assertEqual(res["status"], "ok")
+            self.assertEqual(res["dtype"], "onnx-fp32")
+            self.assertEqual(res["metrics"]["fleurs_bn_test"]["wer_pct"], 0.0)
+            self.assertEqual(res["metrics"]["fleurs_bn_test"]["n"], 1)
+
+        rg = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_w45")
+        g_running = {
+            "schema_version": 1,
+            "nodes": {"V4-CORPUS-PACK-1000H": {"exp_id": "V4-CORPUS-PACK-1000H", "track": "asr_corpus", "status": "running"}},
+            "edges": [],
+            "pareto_frontier": [],
+            "families": {},
+        }
+        p_running = {p["exp_id"]: p for p in rg.propose_next_experiments(g_running, active_ids={"V4-CORPUS-PACK-1000H"}, pending_ids=set(), corpus_ready=True, kenlm_ready=True)}
+        self.assertNotIn("V4-CORPUS-GATED-1500H", p_running)
+        self.assertIn("V4-SOTA-INDIC-CONFORMER-01", p_running)
+
+        g_done = {
+            "schema_version": 1,
+            "nodes": {"V4-CORPUS-PACK-1000H": {"exp_id": "V4-CORPUS-PACK-1000H", "track": "asr_corpus", "status": "KEEP"}},
+            "edges": [],
+            "pareto_frontier": [],
+            "families": {},
+        }
+        p_done = {p["exp_id"]: p for p in rg.propose_next_experiments(g_done, active_ids=set(), pending_ids=set(), corpus_ready=True, kenlm_ready=True)}
+        self.assertIn("V4-CORPUS-GATED-1500H", p_done)
+        self.assertIn("--append-existing", p_done["V4-CORPUS-GATED-1500H"]["args"])
+        self.assertIn("--max-bangla10k", p_done["V4-CORPUS-GATED-1500H"]["args"])
+        self.assertIn("V4-SOTA-INDIC-CONFORMER-01", p_done)
+
+
+class TestV35ProductionResearchStudioWow(unittest.TestCase):
+    def test_dictation_repo_resolution_and_onnx_fail_closed(self) -> None:
+        from unittest import mock
+
+        from shobdo_v3.dictation import DICTATION_TIERS, OfflineDictationPipeline
+
+        self.assertIn("flagship-ct2-int8", DICTATION_TIERS)
+        self.assertEqual(OfflineDictationPipeline(tier="flagship-q5_0").repo_id, "muhib-karim/shobdo-v3-asr")
+        self.assertEqual(OfflineDictationPipeline(tier="flagship-ct2-int8").repo_id, "muhib-karim/shobdo-v3-asr")
+        self.assertEqual(OfflineDictationPipeline(tier="w2vbert-onnx").repo_id, "muhib-karim/shobdo-v3-asr-ctc")
+
+        pipe = OfflineDictationPipeline(tier="w2vbert-onnx")
+        fake_ort = mock.MagicMock()
+        with (
+            mock.patch.dict(sys.modules, {"transformers": None, "onnxruntime": fake_ort, "numpy": mock.MagicMock()}),
+            mock.patch.object(pipe, "_resolve_onnx_ctc_dir", return_value=(Path("/tmp"), Path("/tmp/fake.onnx"))),
+            mock.patch("shobdo_v3._audio.load_audio_float32", return_value=([0.0] * 16000, 16000)),
+        ):
+            with self.assertRaises(RuntimeError) as ctx:
+                pipe._run_onnx_ctc(Path("fake.wav"), model_path=Path("fake.onnx"), expected_sha256=None)
+            self.assertIn("transformers", str(ctx.exception).lower())
+
+    def test_streaming_dictator_advances_past_2500ms_without_freezing(self) -> None:
+        import math
+        import struct
+
+        from shobdo_v3.streaming import StreamingBanglaDictator
+
+        calls = {"n": 0}
+        phrases = [
+            "আমি বাংলায়",
+            "বাংলায় গান গাই",
+            "গান গাই প্রতিদিন",
+            "প্রতিদিন সকালে অফিসে",
+            "সকালে অফিসে যাই",
+            "অফিসে যাই এখন",
+        ]
+
+        def _fake_decoder(_pcm: bytes, _sr: int) -> str:
+            idx = min(calls["n"] // 2, len(phrases) - 1)
+            calls["n"] += 1
+            return phrases[idx]
+
+        sd = StreamingBanglaDictator(window_ms=2500, decoder_fn=_fake_decoder)
+        n_samp = 8000  # 500 ms at 16 kHz
+        speech = struct.pack(
+            f"<{n_samp}h",
+            *[int(0.25 * 32767.0 * math.sin(2.0 * math.pi * 220.0 * i / 16000.0)) for i in range(n_samp)],
+        )
+        ev = {}
+        for _ in range(10):  # 5.0 s > 2.5 s window
+            ev = sd.feed_pcm16(speech, sr=16000)
+        fin = sd.flush()
+        self.assertTrue(len(fin["display_text"].split()) >= 2, f"unexpectedly froze: {fin}")
+        self.assertTrue(ev["rms"] > 0.0)
+
+    def test_statistics_9class_anatomy_and_cli_eval_score(self) -> None:
+        from bench.statistics import corpus_paired_bootstrap_ci, mapsswe_test, mcnemar_exact_test
+        from shobdo_v3.error_anatomy import analyze_bangla_asr_errors
+
+        ci = corpus_paired_bootstrap_ci([2, 1, 0, 3], [5, 5, 5, 5], [3, 2, 1, 3], [5, 5, 5, 5], n_resamples=300, seed=7)
+        assert_all_numbers_finite(ci)
+        self.assertLess(ci["diff_pct"], 0.0)
+        self.assertGreaterEqual(ci["p_value"], 0.0)
+        self.assertLessEqual(ci["p_value"], 1.0)
+
+        mc = mcnemar_exact_test([True, True, False, True], [False, True, False, False])
+        assert_all_numbers_finite(mc)
+        self.assertEqual((mc["b"], mc["c"]), (2, 0))
+
+        mp = mapsswe_test([1, 2, 1, 2], [3, 3, 2, 3])
+        assert_all_numbers_finite(mp)
+        self.assertLess(mp["z_score"], 0.0)
+
+        rep = analyze_bangla_asr_errors([("অফিস শান্তি ডাক্তার", "অফিস সান্তি ডক্তার")])
+        assert_all_numbers_finite(rep)
+        for key in (
+            "sibilant_confusion_rate",
+            "matra_error_rate",
+            "aspiration_voicing_rate",
+            "retroflex_dental_rate",
+            "bangla_loanword_wer_pct",
+        ):
+            self.assertIn(key, rep)
+        self.assertGreater(rep["sibilant_confusion_rate"], 0.0)
+        self.assertGreater(rep["matra_error_rate"], 0.0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ev_dir = Path(tmp) / "eval"
+            ev_dir.mkdir()
+            for sp in ("fleurs_bn_test", "subakko_bd_test", "subakko_noisy_5db", "ben10_dialect_test", "commonvoice_bn_test"):
+                (ev_dir / f"{sp}.jsonl").write_text(
+                    json.dumps({"id": f"{sp}_0", "text": "আমি বাংলায় গান গাই", "dur": 1.5}, ensure_ascii=False) + "\n",
+                    encoding="utf-8",
+                )
+            preds_p = Path(tmp) / "preds.jsonl"
+            ev_out = strict_json_loads(
+                _run_cli(
+                    "v3", "eval",
+                    "--model", "dry-model",
+                    "--backend", "dry-run",
+                    "--local-eval-dir", str(ev_dir),
+                    "--save-preds", str(preds_p),
+                    "--bootstrap", "100",
+                    "--json",
+                )
+            )
+            assert_all_numbers_finite(ev_out)
+            self.assertTrue(ev_out["dry_run"] and ev_out["n_utterances"] == 5 and preds_p.is_file())
+
+            # Replace hyp with good predictions and score with --baseline + --latex
+            base_p = Path(tmp) / "base.jsonl"
+            preds_p.write_text(
+                json.dumps({"id": "0", "split": "fleurs_bn_test", "ref": "আমি বাড়ি যাচ্ছি", "hyp": "আমি বাড়ি যাচ্ছি"}, ensure_ascii=False) + "\n"
+                + json.dumps({"id": "1", "split": "fleurs_bn_test", "ref": "ডাক্তার শান্তি অফিস", "hyp": "ডাক্তার সান্তি অফিস"}, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+            base_p.write_text(
+                json.dumps({"id": "0", "split": "fleurs_bn_test", "ref": "আমি বাড়ি যাচ্ছি", "hyp": "আমি বারি জাই"}, ensure_ascii=False) + "\n"
+                + json.dumps({"id": "1", "split": "fleurs_bn_test", "ref": "ডাক্তার শান্তি অফিস", "hyp": "ডক্তার সান্তি অফিষ"}, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+            sc_j = strict_json_loads(_run_cli("v3", "score", "--preds", str(preds_p), "--baseline", str(base_p), "--bootstrap", "100", "--json"))
+            assert_all_numbers_finite(sc_j)
+            self.assertIsInstance(sc_j["paired"], dict)
+            sc_tex = _run_cli("v3", "score", "--preds", str(preds_p), "--baseline", str(base_p), "--bootstrap", "100", "--latex")
+            self.assertIn(r"\begin{tabular}", sc_tex)
+
+    def test_hero_svg_filters_export_artifacts_and_space_dgda_334_parity(self) -> None:
+        from scripts.reporting.charts.artistic import render_v3_bangla_hero_svg
+        from shobdo_v3.pharma_bd import BD_MEDICINES
+
+        svg_txt = render_v3_bangla_hero_svg({})
+        self.assertNotIn("5.00%", svg_txt)
+        self.assertNotIn("\u2014", svg_txt)
+        self.assertIn("16.66", svg_txt)
+
+        app_js = (REPO_ROOT / "hf_space_static" / "app.js").read_text(encoding="utf-8")
+        self.assertNotIn("\u2014", app_js)
+        m = re.search(r"const BD_MEDICINES = \[(.*?)\];", app_js, flags=re.S)
+        self.assertIsNotNone(m, "BD_MEDICINES array not found in hf_space_static/app.js")
+        n_entries = len(re.findall(r"brand:\s*[\"']", m.group(1)))
+        self.assertEqual(n_entries, len(BD_MEDICINES))
+
+    def test_server_v3_openai_routing_and_mcp_v3_tools(self) -> None:
+        import wave
+
+        from shobdo.mcp_server import ShobdoMCPServer
+        from shobdo.serve import ShobdoBackend
+
+        wav_buf = io.BytesIO()
+        with wave.open(wav_buf, "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(16000)
+            wf.writeframes(b"\x00\x00" * 1600)
+        tiny_wav = wav_buf.getvalue()
+
+        with server_ctx(ShobdoBackend()) as (_srv, base):
+            # OpenAI /v1/audio/transcriptions routes shobdo-v3* even when v2 ear is unloaded
+            code, _h, raw = http_request(
+                f"{base}/v1/audio/transcriptions?model=shobdo-v3-asr-mobile&dry_run=true",
+                method="POST",
+                data=tiny_wav,
+                headers={"Content-Type": "audio/wav"},
+            )
+            self.assertEqual(code, 200)
+            self.assertIn("text", strict_json_loads(raw.decode("utf-8")))
+
+            code_d, _h, raw_d = http_request(
+                f"{base}/v3/audio/dictate?dry_run=true",
+                method="POST",
+                data=tiny_wav,
+                headers={"Content-Type": "audio/wav"},
+            )
+            self.assertEqual(code_d, 200)
+            self.assertIn("text", strict_json_loads(raw_d.decode("utf-8")))
+
+        mcp = ShobdoMCPServer()
+        resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        names = {t["name"] for t in resp["result"]["tools"]}
+        self.assertTrue({"shobdo_v3_dictate", "shobdo_v3_ground_medicine", "shobdo_v3_explain_prescription", "shobdo_v3_error_anatomy"} <= names)
+
+
+class TestWatchdogReliabilityV35(unittest.TestCase):
+    def test_sync_git_best_effort_stages_all_v35_paper_tables(self) -> None:
+        ar_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_git_tables_v35")
+        seen_cmds: list[list[str]] = []
+
+        def _fake_git(cmd, **_kw):
+            seen_cmds.append(list(cmd))
+            if "status" in cmd:
+                return subprocess.CompletedProcess(cmd, 0, stdout=" M paper/generated/tables/v35_macros.tex\n", stderr="")
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        with (
+            mock.patch.dict(os.environ, {"GITHUB_TOKEN": "tok_test"}, clear=True),
+            mock.patch.object(ar_mod.subprocess, "run", side_effect=_fake_git),
+        ):
+            ar_mod._sync_git_best_effort("V3-TEST-ALL-TABLES")
+
+        self.assertEqual(len(seen_cmds), 5)
+        add_cmd = seen_cmds[2]
+        for expected in (
+            "paper/generated/tables/tab_v35_sota.tex",
+            "paper/generated/tables/tab_v35_tracks.tex",
+            "paper/generated/tables/tab_v35_ablations.tex",
+            "paper/generated/tables/v35_macros.tex",
+            "results/telemetry/v35_snapshot.json",
+            "docs/shobdo_v35_command_center.html",
+        ):
+            self.assertIn(expected, add_cmd)
+
+    def test_is_export_stale_against_graph_handles_pending_crash_and_newer_keep(self) -> None:
+        ar_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_exp_stale_v35")
+        old_hub = {"generated_at_utc": "2026-12-18T03:38:49Z", "artifacts": [{"format": "ggml"}]}
+        fresh_hub = {"generated_at_utc": "2026-12-19T12:00:00Z", "artifacts": [{"format": "ggml"}]}
+
+        g_pending = {
+            "nodes": {
+                "V3-EXP-MOB": {"exp_id": "V3-EXP-MOB", "status": "pending", "is_export": True, "updated_at_utc": "2026-12-19T09:29:22Z"},
+            }
+        }
+        self.assertTrue(ar_mod._is_export_stale_against_graph(g_pending, exp_id="V3-EXP-MOB", tracks=("asr_mobile",), hub_exp=old_hub))
+        self.assertFalse(ar_mod._is_export_stale_against_graph(g_pending, exp_id="V3-EXP-MOB", tracks=("asr_mobile",), hub_exp=fresh_hub))
+
+        g_crash = {
+            "nodes": {
+                "V3-EXP-MOB": {"exp_id": "V3-EXP-MOB", "status": "CRASH", "is_export": True, "updated_at_utc": "2026-12-19T08:15:00Z"},
+            }
+        }
+        self.assertTrue(ar_mod._is_export_stale_against_graph(g_crash, exp_id="V3-EXP-MOB", tracks=("asr_mobile",), hub_exp=old_hub))
+
+        g_newer_keep = {
+            "nodes": {
+                "V3-EXP-MOB": {"exp_id": "V3-EXP-MOB", "status": "KEEP", "is_export": True, "updated_at_utc": "2026-12-18T03:38:50Z"},
+                "V3-MOB-V6-02": {"exp_id": "V3-MOB-V6-02", "track": "asr_mobile", "status": "KEEP", "updated_at_utc": "2026-12-19T08:08:06Z"},
+            }
+        }
+        self.assertTrue(ar_mod._is_export_stale_against_graph(g_newer_keep, exp_id="V3-EXP-MOB", tracks=("asr_mobile",), hub_exp=old_hub))
+        self.assertFalse(ar_mod._is_export_stale_against_graph(g_newer_keep, exp_id="V3-EXP-MOB", tracks=("asr_mobile",), hub_exp=fresh_hub))
+
+    def test_packer_upload_batch_shards_and_graph_retry_unlocks_gated_corpus(self) -> None:
+        pack_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "pack_asr_corpus_v3.py", "shobdo_test_pack_batch_v35")
+        self.assertEqual(pack_mod.build_parser().parse_args([]).upload_batch_shards, 16)
+        with tempfile.TemporaryDirectory() as tmp:
+            rc = pack_mod.main(["--dry-run", "--out-dir", str(Path(tmp) / "pack_dry")])
+            self.assertEqual(rc, 0)
+            self.assertTrue((Path(tmp) / "pack_dry" / "eval_metrics.json").is_file())
+
+        rg = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_pack_retry_v35")
+        g_crash = {
+            "nodes": {"V4-CORPUS-PACK-1000H": {"exp_id": "V4-CORPUS-PACK-1000H", "track": "asr_corpus", "status": "CRASH"}},
+            "families": {},
+            "edges": [],
+            "pareto_frontier": [],
+        }
+        props_crash = rg.propose_next_experiments(g_crash, active_ids=set(), pending_ids=set(), corpus_ready=True, kenlm_ready=True)
+        by_id_crash = {p["exp_id"]: p for p in props_crash}
+        self.assertIn("V4-CORPUS-PACK-1000H-02", by_id_crash)
+        self.assertIn("--upload-batch-shards", by_id_crash["V4-CORPUS-PACK-1000H-02"]["args"])
+        self.assertEqual(by_id_crash["V4-CORPUS-PACK-1000H-02"]["parent_id"], "V4-CORPUS-PACK-1000H")
+        self.assertNotIn("V4-CORPUS-GATED-1500H", by_id_crash)
+
+        g_retry_keep = {
+            "nodes": {
+                "V4-CORPUS-PACK-1000H": {"exp_id": "V4-CORPUS-PACK-1000H", "track": "asr_corpus", "status": "CRASH"},
+                "V4-CORPUS-PACK-1000H-02": {"exp_id": "V4-CORPUS-PACK-1000H-02", "track": "asr_corpus", "status": "KEEP"},
+            },
+            "families": {},
+            "edges": [],
+            "pareto_frontier": [],
+        }
+        props_keep = rg.propose_next_experiments(g_retry_keep, active_ids=set(), pending_ids=set(), corpus_ready=True, kenlm_ready=True)
+        by_id_keep = {p["exp_id"]: p for p in props_keep}
+        self.assertIn("V4-CORPUS-GATED-1500H", by_id_keep)
+        self.assertEqual(by_id_keep["V4-CORPUS-GATED-1500H"]["parent_id"], "V4-CORPUS-PACK-1000H-02")
+
+    def test_should_repropose_dag_when_cpu_lane_empty_or_job_finished(self) -> None:
+        ar_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_repropose_v35")
+        gpu_queue = [{"exp_id": f"GPU-{i}", "track": "asr_flagship", "tiers": "H100,L4,T4"} for i in range(10)]
+        self.assertTrue(
+            ar_mod._should_repropose_dag(
+                queue=gpu_queue,
+                finished_any=False,
+                corpus_ready=True,
+                kenlm_ready=True,
+                active_ids=set(),
+                infra_crash_retries={},
+            )
+        )
+        cpu_item = {"exp_id": "V4-NBEST-KENLM-ROVER-03", "track": "asr_rescore", "tiers": "CPU-HM,CPU"}
+        mixed_queue = [*gpu_queue, cpu_item]
+        self.assertTrue(
+            ar_mod._should_repropose_dag(
+                queue=mixed_queue,
+                finished_any=True,
+                corpus_ready=True,
+                kenlm_ready=True,
+                active_ids=set(),
+                infra_crash_retries={},
+            )
+        )
+        self.assertFalse(
+            ar_mod._should_repropose_dag(
+                queue=mixed_queue,
+                finished_any=False,
+                corpus_ready=True,
+                kenlm_ready=True,
+                active_ids=set(),
+                infra_crash_retries={},
+            )
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

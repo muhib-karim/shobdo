@@ -48,6 +48,13 @@ datasets:
   - shaoncsecu/BN-HTRd_Splitted
   - rifathridoy/bengali-ocr-synthetic
   - Reza2kn/bangla-ocr-double-benchmark
+  - kawshikbuet17/bengali-telecom-customer-care-speech
+  - kawshikbuet17/bengali-telecom-customer-care-speech-v2
+  - akhikhan123/BanglaEnglishMixedAsrDataset
+  - amithm3/shrutilipi
+  - fsicoli/common_voice_22_0
+  - google/fleurs-r
+  - muhib-karim/shobdo-v3-asr-corpus
 metrics:
   - per
   - cer
@@ -308,7 +315,7 @@ Verify every downloaded file with `sha256sum -c SHA256SUMS.txt`:
 - **10-Category Adversarial Bangla Red-Team Suite (`results/telemetry/redteam_audit_v1.json`):** **`149/149`** cases passed (**`100.0%`** across `14/14` categories, mode `live_onnx`, **`0` advisories**).
 - **Matched FP32-vs-INT8 Statistical Audit (`results/telemetry/statistical_audit_v1.json`):** Across **`10` matched tasks**, exact permutation **`p = 0.8203`**, mean INT8 - FP32 delta **`-0.053 pp`** (95% bootstrap CI `[-0.274, +0.105] pp`), worst-case drift **`0.94 pp <= 0.50 pp`**.
 - **54-Experiment AutoResearch Provenance (`autoresearch/results.tsv`):** **`54` fixed-budget experiments** (`29 KEEP`, `23 DISCARD`, `2 BASELINE`, `0 CRASH`; `80.427` GPU-hours), producing the shipped frontiers including Ear `v1.4` (`EXP-EAR-008`) and Read `v2.3` (`EXP-READ-006`).
-- **Clean-Room SPDX Provenance (`data/provenance_registry.json`):** Strict allowlist (`Apache-2.0`, `MIT`, `BSD-3-Clause`, `CC0-1.0`, `CC-BY-4.0`, `OFL-1.1`) covering **`26` verified datasets**, **`14` verified base/teacher/eval models**, and **`1` OFL font pack**, with **`25` blocked non-commercial / copyleft sources** and **`0` data leakage violations**.
+- **Clean-Room SPDX Provenance (`data/provenance_registry.json`):** Strict allowlist (`Apache-2.0`, `MIT`, `BSD-3-Clause`, `CC0-1.0`, `CC-BY-4.0`, `OFL-1.1`) covering **`33` verified datasets**, **`32` verified base/teacher/eval models**, and **`1` OFL font pack**, with **`25` blocked non-commercial / copyleft sources** and **`0` data leakage violations**.
 
 ---
 

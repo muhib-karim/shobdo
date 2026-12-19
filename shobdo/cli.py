@@ -327,10 +327,364 @@ _SUBCMDS: dict[str, tuple[str, dict[str, Any], tuple[tuple, ...]]] = {
     "omni": ("Inspect or verify all 12 live ONNX engines via ShobdoOmni", {}, _OMNI_OPTS),
 }
 
+_V3_SUBCMDS: dict[str, tuple[str, tuple[tuple, ...]]] = {
+    "status": ("Report Shobdo v3 version, HF repos, optional backends, and DGDA catalog count", (("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
+    "ground-med": ("Fuzzy-match a medicine brand against the DGDA/MedEx Bangladesh catalog", (("brand", {"help": "Medicine brand or strength query"}), ("--json", {"action": "store_true"}))),
+    "explain-rx": ("Ground prescription JSON (inline or path) and output spoken Bangla", (("json_or_path", {"help": "Prescription JSON string or path to a JSON file"}), ("--json", {"action": "store_true"}))),
+    "transcribe": ("Transcribe Bangla WAV audio via Shobdo v3 Whisper-large-v3-turbo LoRA", (("wav_path", {"type": Path, "help": "Path to input WAV audio"}), ("--dry-run", {"action": "store_true"}), ("--hf-repo", {"default": None, "help": "Optional HF repo override"}), ("--json", {"action": "store_true"}))),
+    "read-doc": ("Read Bangla document, Porcha table, or prescription via Qwen3-VL-4B QLoRA", (("img_path", {"type": Path, "help": "Path to document image"}), ("--mode", {"choices": ("auto", "handwriting", "porcha", "prescription"), "default": "auto"}), ("--dry-run", {"action": "store_true"}), ("--hf-repo", {"default": None, "help": "Optional HF repo override"}), ("--json", {"action": "store_true"}))),
+    "read-prescription": ("Run end-to-end Prescription VLM -> DGDA Grounding -> Plain Bangla -> Cloned WAV", (("img_path", {"type": Path, "help": "Path to prescription image"}), ("--ref-audio", {"type": Path, "default": None, "help": "Optional 3-sec reference speaker WAV"}), ("--out-wav", {"type": Path, "default": None, "help": "Optional output 24 kHz WAV path"}), ("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
+    "speak-clone": ("Synthesize 24 kHz Bangla speech with zero-shot 3-sec voice cloning", (("text", {"help": "Bangla text to synthesize"}), ("--ref-audio", {"type": Path, "default": None, "help": "Optional 3-sec reference speaker WAV"}), ("--out-wav", {"type": Path, "default": None, "help": "Optional output 24 kHz WAV path"}), ("--dry-run", {"action": "store_true"}), ("--hf-repo", {"default": None, "help": "Optional HF repo override"}), ("--json", {"action": "store_true"}))),
+    "dictate": ("Dictate Bangla speech via Shobdo v3 flagship or mobile ASR (faster-whisper or transformers)", (("audio", {"type": Path, "help": "Path to input audio file"}), ("--model", {"choices": ("flagship", "mobile"), "default": "flagship", "help": "ASR model tier"}), ("--backend", {"choices": ("auto", "faster-whisper", "transformers"), "default": "auto", "help": "Inference backend"}), ("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
+    "listen": ("Run offline Shobdo v3 VAD dictation pipeline (GGUF whisper-cli, CT2 faster-whisper, or ONNX CTC) with Bangla post-processing", (("audio", {"type": Path, "help": "Path to input WAV audio file"}), ("--tier", {"choices": ("mobile-q4_k", "mobile-q5_0", "flagship-q4_k", "flagship-q5_0", "flagship-ct2-int8", "ct2-int8", "w2vbert-onnx"), "default": "mobile-q5_0", "help": "Offline dictation export tier"}), ("--backend", {"choices": ("auto", "whisper-cli", "faster-whisper", "onnx-ctc"), "default": "auto", "help": "Offline backend engine"}), ("--model-path", {"type": Path, "default": None, "help": "Optional local GGML/GGUF file, CTranslate2 directory, or ONNX directory"}), ("--kenlm-model", {"type": Path, "default": None, "help": "Optional KenLM .klm/.arpa language model path for CTC rescoring"}), ("--no-spoken-punctuation", {"action": "store_true", "help": "Disable spoken Bangla punctuation replacement"}), ("--no-dedup", {"action": "store_true", "help": "Disable repetition-loop collapsing"}), ("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
+    "eval": ("Evaluate any Bangla ASR model on the 5 locked held-out splits with 95%% bootstrap CIs and 9-class error anatomy", (("--model", {"required": True, "help": "HF repo ID or local model/ONNX/CT2 path"}), ("--backend", {"choices": ("auto", "faster-whisper", "transformers", "onnx-ctc", "dry-run"), "default": "auto", "help": "Inference backend"}), ("--corpus-repo", {"default": "muhib-karim/shobdo-v3-asr-corpus", "help": "HF dataset repo containing eval/*.parquet"}), ("--local-eval-dir", {"type": Path, "default": None, "help": "Optional local dir with eval/*.parquet or *.jsonl"}), ("--splits", {"default": "fleurs_bn_test,subakko_bd_test,subakko_noisy_5db,ben10_dialect_test,commonvoice_bn_test", "help": "Comma-separated eval split names"}), ("--limit", {"type": int, "default": None, "help": "Optional per-split row limit"}), ("--device", {"default": "auto", "help": "Device ('auto', 'cuda', 'cpu')"}), ("--beam-size", {"type": int, "default": 1, "help": "Beam size for Whisper decoders"}), ("--save-preds", {"type": Path, "default": None, "help": "Output JSONL path for per-utterance predictions"}), ("--compare-to", {"type": Path, "default": None, "help": "Optional baseline JSONL for paired McNemar/MAPSSWE tests"}), ("--bootstrap", {"type": int, "default": 2000, "help": "Bootstrap resamples for 95%% CIs"}), ("--seed", {"type": int, "default": 20261219, "help": "Deterministic bootstrap RNG seed"}), ("--latex", {"action": "store_true", "help": "Emit pure-ASCII booktabs LaTeX table"}), ("--json", {"action": "store_true"}))),
+    "score": ("Score any ASR JSONL predictions with ratio-of-sums 95%% bootstrap CIs, optional paired significance, and 9-class Bangla anatomy", (("--preds", {"type": Path, "required": True, "help": "JSONL file with {'ref', 'hyp'} (and optional 'id', 'split') rows"}), ("--baseline", {"type": Path, "default": None, "help": "Optional baseline JSONL for paired bootstrap, McNemar, and MAPSSWE tests"}), ("--bootstrap", {"type": int, "default": 2000, "help": "Bootstrap resamples for 95%% CIs"}), ("--seed", {"type": int, "default": 20261219, "help": "Deterministic bootstrap RNG seed"}), ("--latex", {"action": "store_true", "help": "Emit pure-ASCII booktabs LaTeX table"}), ("--json", {"action": "store_true"}))),
+    "autoresearch-status": ("Inspect Karpathy-style Shobdo v3 autoresearch state and results TSV ledger", (("--tsv-path", {"type": Path, "default": None, "help": "Optional path to autoresearch/v3_results.tsv"}), ("--state-path", {"type": Path, "default": None, "help": "Optional path to autoresearch_v3_state.json"}), ("--limit", {"type": int, "default": 12, "help": "Maximum recent TSV rows to show"}), ("--json", {"action": "store_true"}))),
+    "leaderboard": ("Show verified Shobdo v3.5 track bests, Pareto frontier, and 6/6 SOTA comparison", (("--json", {"action": "store_true"}),)),
+    "error-anatomy": ("Analyze Bangla ASR WER/CER, Unicode noise delta, nukta/chandrabindu/juktakkhor errors, and Banglish F1", (("--ref", {"default": None, "help": "Single reference transcript"}), ("--hyp", {"default": None, "help": "Single hypothesis transcript"}), ("--file", {"type": Path, "default": None, "help": "JSONL file with {'ref', 'hyp'} records"}), ("--split-name", {"default": "custom", "help": "Eval split label"}), ("--json", {"action": "store_true"}))),
+    "cascade": ("Run confidence-gated mobile-to-flagship Bangla ASR cascade router", (("audio", {"nargs": "?", "type": Path, "default": None, "help": "Optional path to input WAV audio"}), ("--threshold", {"type": float, "default": 0.72, "help": "Escalation confidence threshold in [0, 1]"}), ("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
+    "stream-sim": ("Simulate streaming PCM16 dictation with LocalAgreement prefix stabilization and DGDA grounding", (("audio", {"nargs": "?", "type": Path, "default": None, "help": "Optional path to input PCM16 WAV audio"}), ("--chunk-ms", {"type": int, "default": 500, "help": "Chunk duration in milliseconds"}), ("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
+}
+
+def _run_v3_command(args: argparse.Namespace) -> None:
+    from shobdo_v3 import ShobdoV3Engine
+
+    eng = ShobdoV3Engine()
+    subcmd = args.v3_cmd
+    if subcmd == "status":
+        res = eng.status(dry_run=bool(args.dry_run))
+        if args.json:
+            print(_J(res))
+        else:
+            btxt = ", ".join(f"{k}={'ok' if v else 'missing'}" for k, v in res["backends"].items())
+            print(f"Shobdo v3 ({res['version']}) | dgda_catalog={res['dgda_catalog_count']} | backends: {btxt}")
+            for k, repo in res["hf_repos"].items():
+                print(f"  - {k}: {repo}")
+        return
+    if subcmd == "ground-med":
+        res = eng.ground_medicine(args.brand)
+        if args.json:
+            print(_J(res))
+        else:
+            ent = res.get("entry")
+            tag = "MATCH" if res["matched"] else "NO_MATCH"
+            desc = f"{ent['brand']} ({ent['generic']}, {ent['strength']}, {ent['form']})" if ent else "none"
+            print(f"[{tag}] {res['query']} -> {desc} (confidence={res['confidence']:.4f})")
+        return
+    if subcmd == "explain-rx":
+        raw_arg = str(args.json_or_path)
+        cand_p = Path(raw_arg)
+        if cand_p.is_file():
+            try:
+                rx_obj = json.loads(cand_p.read_text(encoding="utf-8"))
+            except json.JSONDecodeError as exc:
+                raise SystemExit(f"error: invalid JSON in {cand_p}: {exc}") from exc
+        else:
+            try:
+                rx_obj = json.loads(raw_arg)
+            except json.JSONDecodeError as exc:
+                raise SystemExit(f"error: expected valid JSON string or existing file path: {exc}") from exc
+        res = eng.explain_prescription(rx_obj)
+        print(_J(res) if args.json else res["spoken_bangla"])
+        return
+    if subcmd == "transcribe":
+        res = eng.transcribe(args.wav_path, dry_run=bool(args.dry_run), hf_repo=args.hf_repo)
+        print(_J(res) if args.json else res["text"])
+        return
+    if subcmd == "read-doc":
+        res = eng.read_document(args.img_path, mode=args.mode, dry_run=bool(args.dry_run), hf_repo=args.hf_repo)
+        if args.json:
+            print(_J(res))
+        else:
+            print(res["spoken_bangla"] if "spoken_bangla" in res else res["text"])
+        return
+    if subcmd == "read-prescription":
+        res = eng.read_prescription_aloud(args.img_path, ref_audio=args.ref_audio, out_wav=args.out_wav, dry_run=bool(args.dry_run))
+        if args.json:
+            print(_J(res))
+        else:
+            print(res["spoken_bangla"])
+            if res.get("out_wav"):
+                print(f"Wrote {res['sample_rate']} Hz WAV -> {res['out_wav']}")
+        return
+    if subcmd == "speak-clone":
+        res = eng.speak_clone(args.text, ref_audio=args.ref_audio, out_wav=args.out_wav, dry_run=bool(args.dry_run), hf_repo=args.hf_repo)
+        if args.json:
+            print(_J(res))
+        elif res.get("out_wav"):
+            print(f"Wrote {res['sample_rate']} Hz WAV -> {res['out_wav']} ({res['wav_bytes']} bytes)")
+        else:
+            print(f"Synthesized {res['sample_rate']} Hz WAV ({res['wav_bytes']} bytes, dry_run={res['dry_run']})")
+        return
+    if subcmd == "dictate":
+        res = eng.dictate(args.audio, model_tier=args.model, backend=args.backend, dry_run=bool(args.dry_run))
+        print(_J(res) if args.json else res["text"])
+        return
+    if subcmd == "listen":
+        from shobdo_v3.dictation import DICTATION_TIERS, OfflineDictationPipeline
+
+        repo_id = DICTATION_TIERS[args.tier]["repo"]
+        pipe = OfflineDictationPipeline(repo_id=repo_id, tier=args.tier)
+        listen_kw: dict[str, Any] = {
+            "backend": args.backend,
+            "spoken_punctuation": (not bool(args.no_spoken_punctuation)),
+            "dedup": (not bool(args.no_dedup)),
+            "dry_run": bool(args.dry_run),
+            "model_path": args.model_path,
+        }
+        if args.kenlm_model is not None:
+            listen_kw["kenlm_path"] = args.kenlm_model
+        res = pipe.transcribe_audio(args.audio, **listen_kw)
+        print(_J(res) if args.json else res["text"])
+        return
+    if subcmd == "eval":
+        from shobdo_v3.error_anatomy import format_score_latex
+        from shobdo_v3.eval_harness import evaluate_locked_5splits
+
+        splits = tuple(s.strip() for s in str(args.splits).split(",") if s.strip())
+        rep = evaluate_locked_5splits(
+            args.model,
+            backend=args.backend,
+            corpus_repo=args.corpus_repo,
+            local_eval_dir=args.local_eval_dir,
+            splits=splits,
+            limit=args.limit,
+            device=args.device,
+            beam_size=args.beam_size,
+            save_preds=args.save_preds,
+            compare_to=args.compare_to,
+            bootstrap=args.bootstrap,
+            seed=args.seed,
+        )
+        if args.json:
+            print(_J(rep))
+        elif args.latex:
+            print(format_score_latex(rep["score"], label=str(args.model)), end="")
+        else:
+            sc = rep["score"]
+            print(
+                f"Eval [{rep['model']}] backend={rep['backend']} n={rep['n_utterances']} | "
+                f"WER={sc['wer_pct']:.2f}% CER={sc['cer_pct']:.2f}% elapsed={rep['elapsed_s']:.2f}s"
+            )
+        return
+    if subcmd == "score":
+        from shobdo_v3.error_anatomy import format_score_latex, score_jsonl_predictions
+
+        rep = score_jsonl_predictions(
+            args.preds,
+            baseline_path=args.baseline,
+            bootstrap=args.bootstrap,
+            seed=args.seed,
+        )
+        if args.json:
+            print(_J(rep))
+        elif args.latex:
+            print(format_score_latex(rep), end="")
+        else:
+            wci = rep["wer_ci_95"]
+            cci = rep["cer_ci_95"]
+            print(
+                f"Score [{rep['preds_path']}] n={rep['n_clips']} | "
+                f"WER={rep['wer_pct']:.2f}% [{wci['ci_low_pct']:.2f}, {wci['ci_high_pct']:.2f}] | "
+                f"CER={rep['cer_pct']:.2f}% [{cci['ci_low_pct']:.2f}, {cci['ci_high_pct']:.2f}]"
+            )
+            if isinstance(rep.get("paired"), dict):
+                wp = rep["paired"]["wer_bootstrap"]
+                mc = rep["paired"]["mcnemar_exact"]
+                mp = rep["paired"]["mapsswe"]
+                print(
+                    f"  Paired dWER={wp['diff_pct']:+.2f}pp (p={wp['p_value']:.4g}) | "
+                    f"MAPSSWE z={mp['z_score']:+.3f} (p={mp['p_value']:.4g}) | "
+                    f"McNemar b/c={mc['b']}/{mc['c']} (p={mc['p_value']:.4g})"
+                )
+        return
+    if subcmd == "autoresearch-status":
+        tsv_p = args.tsv_path or (Path(__file__).resolve().parents[1] / "autoresearch" / "v3_results.tsv")
+        st_p = args.state_path or Path("/tmp/shobdo-fleet/v3/autoresearch_v3_state.json")
+        st_obj = json.loads(st_p.read_text(encoding="utf-8")) if st_p.is_file() else {}
+        rows: list[dict[str, str]] = []
+        if tsv_p.is_file():
+            lines = [ln for ln in tsv_p.read_text(encoding="utf-8").splitlines() if ln.strip()]
+            if lines:
+                headers = lines[0].split("\t")
+                for ln in lines[1:]:
+                    vals = ln.split("\t")
+                    rows.append({h: (vals[i] if i < len(vals) else "") for i, h in enumerate(headers)})
+        lim = max(1, int(args.limit))
+        recent = rows[-lim:]
+        payload = {"status": "ok", "state": st_obj, "count": len(rows), "experiments": recent}
+        if args.json:
+            print(_J(payload))
+        else:
+            print(
+                f"Autoresearch v3 | status={st_obj.get('status', 'idle')} | "
+                f"active={len(st_obj.get('active', {}))} | total_rows={len(rows)}"
+            )
+            for r in recent:
+                print(
+                    f"  {r.get('exp_id')} [{r.get('status')}] {r.get('track')} "
+                    f"{r.get('primary_metric')}={r.get('primary_val')} ({r.get('step_or_epoch')})"
+                )
+        return
+    if subcmd == "leaderboard":
+        from .server import build_v3_leaderboard_payload
+
+        payload = build_v3_leaderboard_payload()
+        if args.json:
+            print(_J(payload))
+        else:
+            sota = payload.get("sota_comparison", {})
+            print(
+                f"Shobdo v3.5 Leaderboard | experiments={payload['total_experiments']} | "
+                f"sota={sota.get('models_ok', 0)}/{sota.get('total_models', 0)}"
+            )
+            print("Track Bests:")
+            for trk in sorted(payload.get("track_bests", {})):
+                row = payload["track_bests"][trk]
+                print(
+                    f"  {trk:<16} {row['exp_id']:<24} {row['primary_metric']}={row['primary_val']} "
+                    f"[{row['status']}] ({row['step_or_epoch']})"
+                )
+            frontier = payload.get("pareto_frontier", [])
+            if frontier:
+                f_str = ", ".join(
+                    f"{n.get('exp_id')}({n.get('model_size_mb')}MB,WER={n.get('composite_wer')})"
+                    for n in frontier
+                )
+                print(f"Pareto Frontier: {f_str}")
+            models = sota.get("models", [])
+            if models:
+                print("SOTA Benchmark (mean across reported splits):")
+                for m in models:
+                    print(f"  {m['model_id']:<52} status={m['status']:<6} mean_wer={m['composite_wer_pct']}")
+        return
+    if subcmd == "error-anatomy":
+        from shobdo_v3.error_anatomy import analyze_asr_errors
+
+        pairs: list[tuple[str, str]] = []
+        if args.file is not None:
+            if not args.file.is_file():
+                raise SystemExit(f"error: file not found: {args.file}")
+            for line_no, line in enumerate(args.file.read_text(encoding="utf-8").splitlines(), 1):
+                if not line.strip():
+                    continue
+                try:
+                    rec = json.loads(line)
+                except json.JSONDecodeError as exc:
+                    raise SystemExit(f"error: invalid JSONL on line {line_no} of {args.file}: {exc}") from exc
+                if not isinstance(rec, dict) or not isinstance(rec.get("ref"), str) or not isinstance(rec.get("hyp"), str):
+                    raise SystemExit(f"error: line {line_no} must be a JSON object with string 'ref' and 'hyp'")
+                pairs.append((rec["ref"], rec["hyp"]))
+        elif args.ref is not None and args.hyp is not None:
+            pairs.append((str(args.ref), str(args.hyp)))
+        else:
+            raise SystemExit("error: provide --file JSONL or both --ref and --hyp")
+        rep = analyze_asr_errors(pairs, split_name=str(args.split_name))
+        if args.json:
+            print(_J(rep))
+        else:
+            juk = f"{rep['juktakkhor_accuracy_pct']}%" if rep["juktakkhor_accuracy_pct"] is not None else "n/a"
+            bf1 = f"{rep['banglish_token_f1']:.4f}" if rep["banglish_token_f1"] is not None else "n/a"
+            print(
+                f"Error Anatomy [{rep['split_name']}] n={rep['n_clips']} | "
+                f"raw_wer={rep['raw_wer_pct']}% canon_wer={rep['canonical_wer_pct']}% "
+                f"unicode_delta={rep['unicode_noise_delta_pp']}pp cer={rep['cer_pct']}%"
+            )
+            print(
+                f"  S/D/I={rep['sub_rate_pct']}/{rep['del_rate_pct']}/{rep['ins_rate_pct']}% | "
+                f"nukta={rep['nukta_confusion_count']} chandrabindu={rep['chandrabindu_drop_count']} "
+                f"juktakkhor_acc={juk} banglish_f1={bf1} rep_clips={rep['repetition_burst_clips']} empty={rep['empty_hyp_clips']}"
+            )
+        return
+    if subcmd == "cascade":
+        from shobdo_v3.cascade import CascadeRouter
+
+        if args.audio is None and not args.dry_run:
+            raise SystemExit("error: provide an audio path or pass --dry-run")
+        audio_target = args.audio if args.audio is not None else Path("dry_run.wav")
+        router = CascadeRouter(threshold=float(args.threshold))
+        res = router.transcribe(audio_target, dry_run=bool(args.dry_run))
+        if args.json:
+            print(_J(res))
+        else:
+            print(
+                f"Cascade [{res['tier_used']}] escalated={res['escalated']} "
+                f"conf={res['confidence']} thr={res['threshold']} speedup_est={res['estimated_speedup_x']}x"
+            )
+            print(f"  {res['final_text']}")
+        return
+    if subcmd == "stream-sim":
+        import math as _math
+        import struct as _struct
+        import wave as _wave
+        from shobdo_v3.dictation import _downmix_pcm16_to_mono
+        from shobdo_v3.streaming import StreamingBanglaDictator
+
+        chunk_ms = max(20, int(args.chunk_ms))
+        if args.audio is None and not args.dry_run:
+            raise SystemExit("error: provide an audio WAV path or pass --dry-run")
+        sr = 16000
+        chunks: list[bytes] = []
+        if args.audio is not None and args.audio.is_file():
+            with _wave.open(str(args.audio), "rb") as wf:
+                sr = wf.getframerate()
+                ch = wf.getnchannels()
+                sw = wf.getsampwidth()
+                if sw != 2:
+                    raise SystemExit(f"error: expected 16-bit PCM WAV (sampwidth=2), got {sw}")
+                raw_pcm = wf.readframes(wf.getnframes())
+            mono_pcm = _downmix_pcm16_to_mono(raw_pcm, ch)
+            step_bytes = max(2, int(sr * (chunk_ms / 1000.0)) * 2)
+            step_bytes -= step_bytes % 2
+            chunks = [mono_pcm[i : i + step_bytes] for i in range(0, len(mono_pcm), step_bytes) if mono_pcm[i : i + step_bytes]]
+        elif args.dry_run:
+            n_chunks = max(6, int(round(4000.0 / float(chunk_ms))))
+            n_samples = max(1, int(sr * (chunk_ms / 1000.0)))
+            for ci in range(n_chunks):
+                if ci == 0:
+                    chunks.append(b"\x00\x00" * n_samples)
+                else:
+                    vals = [int(0.20 * 32767.0 * _math.sin(2.0 * _math.pi * 220.0 * i / float(sr))) for i in range(n_samples)]
+                    chunks.append(_struct.pack(f"<{n_samples}h", *vals))
+        else:
+            raise SystemExit(f"error: audio file not found: {args.audio}")
+
+        dictator = StreamingBanglaDictator(dry_run=bool(args.dry_run))
+        events: list[dict[str, Any]] = []
+        for idx, chunk in enumerate(chunks):
+            ev = dictator.feed_pcm16(chunk, sr=sr)
+            events.append({"chunk_index": idx, **ev})
+        final_ev = dictator.flush()
+        payload = {
+            "status": "ok",
+            "sample_rate": sr,
+            "chunk_ms": chunk_ms,
+            "num_chunks": len(chunks),
+            "dry_run": bool(args.dry_run),
+            "events": events,
+            "final": final_ev,
+        }
+        if args.json:
+            print(_J(payload))
+        else:
+            for ev in events:
+                tag = "SPEECH" if ev["speech_active"] else "SILENCE"
+                brands = ",".join(b["brand"] for b in ev["matched_brands"]) or "-"
+                print(
+                    f"  chunk {ev['chunk_index']:>2} [{tag:<7}] rms={ev['rms']:.4f} "
+                    f"committed={ev['committed_text']!r} tentative={ev['tentative_text']!r} brands={brands}"
+                )
+            print(f"Final: {final_ev['display_text']}")
+        return
+    raise SystemExit(f"error: unknown v3 subcommand {subcmd!r}")
+
 def _build_main_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="shobdo", description="Shobdo 12-modality offline Bangla Edge-AI CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
     for name, (h, kw, opts) in _SUBCMDS.items(): _add_opts(sub.add_parser(name, help=h, **kw), opts)
+    v3_p = sub.add_parser("v3", help="Run Shobdo v3 GPU Bangla ASR, Document/Prescription VLM, DGDA Grounding & Voice Clone")
+    v3_sub = v3_p.add_subparsers(dest="v3_cmd", required=True)
+    for v3_name, (v3_h, v3_opts) in _V3_SUBCMDS.items(): _add_opts(v3_sub.add_parser(v3_name, help=v3_h), v3_opts)
     return parser
 
 def main(argv: list[str] | None = None) -> None:
@@ -404,5 +758,7 @@ def main(argv: list[str] | None = None) -> None:
             print("\n".join(lines))
         if rep["status"] == "error":
             raise SystemExit(1)
+    elif a.cmd == "v3":
+        _run_v3_command(a)
 
 if __name__ == "__main__": main()

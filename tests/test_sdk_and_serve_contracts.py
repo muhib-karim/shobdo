@@ -83,7 +83,10 @@ class TestShobdoServeContracts(unittest.TestCase):
             with urllib.request.urlopen(f"{base}/health", timeout=5) as r:
                 self.assertEqual((r.status, r.headers.get("X-Shobdo-Version"), json.loads(r.read())), (200, "2.0.0", {"status": "ok", "version": "2.0.0", "schema_version": "2"}))
             with urllib.request.urlopen(f"{base}/v1/models", timeout=5) as r:
-                models = json.loads(r.read())["data"]; self.assertTrue(r.status == 200 and len(models) == 4 and all(m["ready"] is False for m in models))
+                models = json.loads(r.read())["data"]
+                v2_models = [m for m in models if not m["id"].startswith("shobdo-v3")]
+                v3_models = [m for m in models if m["id"].startswith("shobdo-v3")]
+                self.assertTrue(r.status == 200 and len(v2_models) == 4 and len(v3_models) == 6 and all(m["ready"] is False for m in v2_models))
             for m in ("GET", "POST"): self._expect_http_error(urllib.request.Request(f"{base}/v1/nonexistent", data=b"{}" if m == "POST" else None, method=m), 404)
             for route, pl in (("/v1/audio/speech", b'{"input":"hello"}'), ("/v1/audio/transcriptions", b"RIFF0000"), ("/v1/sense", b'{"text":"ami"}'), ("/v1/ocr", b"PNG")):
                 self._expect_http_error(urllib.request.Request(f"{base}{route}", data=pl, headers={"Content-Type": "application/json"}, method="POST"), 503)

@@ -1,0 +1,1693 @@
+#!/usr/bin/env python3
+"""Karpathy-style Evolutionary Experiment DAG, Pareto Frontier & SVG Renderer for Shobdo v3.5."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import json
+import math
+import os
+from pathlib import Path
+import re
+from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+GRAPH_PATH = REPO_ROOT / "autoresearch" / "v3_graph.json"
+GRAPH_SVG_PATH = REPO_ROOT / "autoresearch" / "v3_graph.svg"
+TSV_PATH = REPO_ROOT / "autoresearch" / "v3_results.tsv"
+
+_MODEL_SIZE_MB: dict[str, float] = {
+    "asr_mobile": 185.0,       # whisper-small q5_0 offline binary (~185 MB)
+    "asr_w2vbert": 590.0,      # w2v-bert-2.0 INT8 ONNX (~590 MB)
+    "asr_qwen3_06b": 640.0,    # Qwen3-ASR-0.6B quantized
+    "asr_qwen3": 1650.0,       # Qwen3-ASR-1.7B
+    "asr_medium": 1480.0,      # whisper-medium merged
+    "asr_flagship": 1550.0,    # whisper-large-v3-turbo
+    "asr_dialects": 1550.0,
+    "asr_full": 1550.0,
+    "asr_soup": 1550.0,
+    "asr_largev3": 2950.0,     # whisper-large-v3 1.55B
+    "asr_ensemble": 3500.0,
+    "asr_rescore": 1900.0,     # CT2 INT8 flagship + mobile + 5-gram KenLM
+    "asr_ger": 650.0,          # Qwen3-0.6B LoRA Bangla generative error corrector
+}
+
+_ASR_GRAPH_TRACKS = {
+    "asr_flagship",
+    "asr_dialects",
+    "asr_mobile",
+    "asr_full",
+    "asr_largev3",
+    "asr_medium",
+    "asr_w2vbert",
+    "asr_qwen3",
+    "asr_soup",
+    "asr_ensemble",
+    "asr_rescore",
+}
+
+
+def _now_utc() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _infer_model_size_mb(track: str, exp_id: str = "", args: list[str] | None = None) -> float:
+    eid_low = str(exp_id or "").lower()
+    arg_str = " ".join(str(x) for x in (args or [])).lower()
+    if "0.6b" in arg_str or "06b" in eid_low:
+        return _MODEL_SIZE_MB["asr_qwen3_06b"]
+    return _MODEL_SIZE_MB.get(track, 1550.0)
+
+
+def _branch_key(node: dict[str, Any]) -> str:
+    return f"{node.get('track', '')}::{str(node.get('hf_subdir') or 'root').strip('/') or 'root'}"
+
+
+def _is_export_node(node: dict[str, Any], outcome: dict[str, Any] | None = None) -> bool:
+    return bool(
+        node.get("is_export")
+        or str(node.get("exp_id") or "").startswith("V3-EXP-")
+        or str(node.get("script") or "").endswith("export_asr_mobile.py")
+        or str(node.get("primary_metric") or "") == "export_artifacts"
+        or (isinstance(outcome, dict) and str(outcome.get("primary_metric") or "") == "export_artifacts")
+    )
+
+
+def _extract_split_wers(metrics_data: dict[str, Any] | None) -> dict[str, float]:
+    if not isinstance(metrics_data, dict):
+        return {}
+    entries = list(metrics_data.get("history") or [])
+    if not entries and isinstance(metrics_data.get("latest"), dict):
+        entries = [metrics_data["latest"]]
+    best_splits: dict[str, float] = {}
+    for ent in reversed(entries):
+        if not isinstance(ent, dict):
+            continue
+        m = ent.get("metrics") or {}
+        if not isinstance(m, dict):
+            continue
+        for sp in ("fleurs_bn_test", "subakko_bd_test", "subakko_noisy_5db", "ben10_dialect_test", "commonvoice_bn_test"):
+            v = (m.get(sp) or {}).get("wer_pct")
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(float(v)):
+                best_splits[sp] = round(float(v), 2)
+        if best_splits:
+            break
+    return best_splits
+
+
+def load_or_init_graph(graph_path: Path = GRAPH_PATH, tsv_path: Path = TSV_PATH) -> dict[str, Any]:
+    """Load existing v3_graph.json or seed a fresh Karpathy Experiment DAG from v3_results.tsv."""
+    if graph_path.is_file():
+        try:
+            data = json.loads(graph_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and isinstance(data.get("nodes"), dict):
+                data.setdefault("schema_version", 1)
+                data.setdefault("edges", [])
+                data.setdefault("pareto_frontier", [])
+                data.setdefault("families", {})
+                return data
+        except Exception:
+            pass
+
+    graph: dict[str, Any] = {
+        "schema_version": 1,
+        "updated_at_utc": _now_utc(),
+        "nodes": {},
+        "edges": [],
+        "pareto_frontier": [],
+        "families": {},
+    }
+    if tsv_path.is_file():
+        lines = tsv_path.read_text(encoding="utf-8").splitlines()
+        if len(lines) >= 2:
+            hdr = [c.strip() for c in lines[0].split("\t")]
+            idx = {name: i for i, name in enumerate(hdr)}
+            prev_by_track: dict[str, str] = {}
+            for row_i, raw in enumerate(lines[1:], 1):
+                if not raw.strip():
+                    continue
+                parts = raw.split("\t")
+                if len(parts) < len(hdr):
+                    continue
+                eid = parts[idx["exp_id"]].strip()
+                tr = parts[idx["track"]].strip()
+                st = parts[idx["status"]].strip()
+                val_s = parts[idx["primary_val"]].strip()
+                metric = parts[idx["primary_metric"]].strip()
+                sub = parts[idx["hf_subdir"]].strip()
+                gpu = parts[idx["gpu"]].strip()
+                hyp = parts[idx["hypothesis"]].strip()
+                repo = parts[idx["hf_repo"]].strip()
+                if metric == "export_artifacts":
+                    continue
+                node_id = eid if eid not in graph["nodes"] else f"{eid}#{row_i}"
+                val_f: float | None = None
+                try:
+                    vf = float(val_s)
+                    if math.isfinite(vf):
+                        val_f = vf
+                except ValueError:
+                    pass
+                parent_id = prev_by_track.get(tr)
+                node = {
+                    "exp_id": node_id,
+                    "track": tr,
+                    "parent_id": parent_id,
+                    "hf_repo": repo,
+                    "hf_subdir": "" if sub == "root" else sub,
+                    "model_size_mb": _infer_model_size_mb(tr, eid),
+                    "hypothesis": hyp,
+                    "status": st,
+                    "primary_metric": metric,
+                    "composite_wer": val_f if tr in _ASR_GRAPH_TRACKS else None,
+                    "score": val_f,
+                    "split_wers": {},
+                    "gpu": gpu,
+                    "created_at_utc": _now_utc(),
+                    "updated_at_utc": _now_utc(),
+                }
+                graph["nodes"][node_id] = node
+                if parent_id:
+                    graph["edges"].append({"from_id": parent_id, "to_id": node_id, "mutation": "historical"})
+                if st in ("BASELINE", "KEEP"):
+                    prev_by_track[tr] = node_id
+    compute_pareto_frontier(graph)
+    return graph
+
+
+def save_graph(graph: dict[str, Any], graph_path: Path = GRAPH_PATH) -> Path:
+    graph["updated_at_utc"] = _now_utc()
+    graph_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = graph_path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(graph, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+    os.replace(tmp, graph_path)
+    return graph_path
+
+
+def register_node(
+    graph: dict[str, Any],
+    spec: dict[str, Any],
+    *,
+    parent_id: str | None = None,
+    mutation: str = "seed",
+    status: str = "running",
+) -> str:
+    eid = str(spec["exp_id"])
+    tr = str(spec.get("track") or "asr_flagship")
+    existing = graph["nodes"].get(eid)
+    is_exp = _is_export_node(spec)
+    node = {
+        **(existing or {}),
+        "exp_id": eid,
+        "track": tr,
+        "parent_id": parent_id or spec.get("parent_id") or (existing or {}).get("parent_id"),
+        "hf_repo": str(spec.get("hf_repo") or ""),
+        "hf_subdir": str(spec.get("hf_subdir") or "").strip("/"),
+        "model_size_mb": float(spec.get("model_size_mb") or _infer_model_size_mb(tr, eid, spec.get("args"))),
+        "hypothesis": str(spec.get("hypothesis") or ""),
+        "script": str(spec.get("script") or ""),
+        "args": list(spec.get("args") or []),
+        **({"is_export": True} if is_exp else {}),
+        "status": status,
+        "created_at_utc": (existing or {}).get("created_at_utc") or _now_utc(),
+        "updated_at_utc": _now_utc(),
+    }
+    graph["nodes"][eid] = node
+    if node["parent_id"]:
+        edge = {"from_id": str(node["parent_id"]), "to_id": eid, "mutation": str(spec.get("mutation") or mutation)}
+        if edge not in graph["edges"]:
+            graph["edges"].append(edge)
+    return eid
+
+
+def record_outcome(
+    graph: dict[str, Any],
+    exp_id: str,
+    outcome: dict[str, Any],
+    metrics_data: dict[str, Any] | None = None,
+    *,
+    gpu: str = "Colab",
+    elapsed_s: float = 0.0,
+) -> dict[str, Any]:
+    node = graph["nodes"].setdefault(exp_id, {"exp_id": exp_id, "track": "unknown", "created_at_utc": _now_utc()})
+    tr = str(node.get("track") or "unknown")
+    st = str(outcome.get("status") or "DISCARD")
+    sc = outcome.get("score")
+    is_exp = _is_export_node(node, outcome)
+    split_wers = {} if is_exp else _extract_split_wers(metrics_data)
+    node.update({
+        "status": st,
+        "primary_metric": str(outcome.get("primary_metric") or ""),
+        "score": float(sc) if isinstance(sc, (int, float)) and math.isfinite(float(sc)) else None,
+        "composite_wer": (
+            None
+            if is_exp
+            else (
+                float(sc)
+                if (tr in _ASR_GRAPH_TRACKS and isinstance(sc, (int, float)) and math.isfinite(float(sc)))
+                else node.get("composite_wer")
+            )
+        ),
+        "split_wers": split_wers if is_exp else (split_wers or node.get("split_wers") or {}),
+        "step_or_epoch": str(outcome.get("step_or_epoch") or ""),
+        "gpu": gpu,
+        "elapsed_s": round(float(elapsed_s), 1),
+        "updated_at_utc": _now_utc(),
+        **({"is_export": True} if is_exp else {}),
+    })
+
+    if not is_exp:
+        bkey = _branch_key(node)
+        fam = graph["families"].setdefault(bkey, {"consecutive_discards": 0, "keeps": 0, "best_score": None, "pruned": False})
+        if st == "KEEP":
+            fam["consecutive_discards"] = 0
+            fam["keeps"] = int(fam.get("keeps", 0)) + 1
+            fam["pruned"] = False
+            if node["score"] is not None:
+                prev_b = fam.get("best_score")
+                if prev_b is None or (tr == "doc_v3" and node["score"] > prev_b) or (tr != "doc_v3" and node["score"] < prev_b):
+                    fam["best_score"] = node["score"]
+        elif st == "DISCARD":
+            fam["consecutive_discards"] = int(fam.get("consecutive_discards", 0)) + 1
+
+    compute_pareto_frontier(graph)
+    return node
+
+
+def compute_pareto_frontier(graph: dict[str, Any]) -> list[str]:
+    """Compute non-dominated ASR Pareto frontier (minimizing model_size_mb and composite_wer)."""
+    cands: list[tuple[str, float, float]] = []
+    for eid, n in graph.get("nodes", {}).items():
+        if _is_export_node(n):
+            continue
+        if str(n.get("track") or "") not in _ASR_GRAPH_TRACKS:
+            continue
+        if str(n.get("status") or "") not in ("KEEP", "BASELINE"):
+            continue
+        wer = n.get("composite_wer")
+        sz = n.get("model_size_mb")
+        if isinstance(wer, (int, float)) and isinstance(sz, (int, float)) and math.isfinite(float(wer)) and math.isfinite(float(sz)):
+            cands.append((eid, float(sz), float(wer)))
+
+    frontier: list[str] = []
+    for eid, sz, wer in sorted(cands, key=lambda x: (x[1], x[2])):
+        dominated = False
+        for o_id, o_sz, o_wer in cands:
+            if o_id == eid:
+                continue
+            if (o_sz <= sz and o_wer <= wer) and (o_sz < sz or o_wer < wer):
+                dominated = True
+                break
+        if not dominated:
+            frontier.append(eid)
+    graph["pareto_frontier"] = frontier
+    return frontier
+
+
+def prune_stalled_branches(graph: dict[str, Any], max_consecutive_discards: int = 2) -> list[str]:
+    """Mark branches with >= max_consecutive_discards consecutive DISCARDs as pruned."""
+    newly_pruned: list[str] = []
+    for bkey, fam in graph.get("families", {}).items():
+        if int(fam.get("consecutive_discards", 0)) >= max_consecutive_discards and not fam.get("pruned"):
+            fam["pruned"] = True
+            newly_pruned.append(bkey)
+    return newly_pruned
+
+
+def _set_flag(args: list[str], flag: str, val: str) -> list[str]:
+    out = list(args)
+    for idx, tok in enumerate(out):
+        if tok == flag and idx + 1 < len(out):
+            out[idx + 1] = val
+            return out
+    out.extend([flag, val])
+    return out
+
+
+def _worst_split_weights(split_wers: dict[str, float]) -> tuple[str, str]:
+    """Return (worst_split_name, source_weights_str) targeted at highest-error split."""
+    if not split_wers:
+        return "ben10_dialect_test", "ben10=0.32,subakko=0.25,shrutilipi=0.18,telecom=0.12,common_voice=0.08,banglish=0.05"
+    worst_sp = max(split_wers.items(), key=lambda kv: kv[1])[0]
+    if "ben10" in worst_sp:
+        return worst_sp, "ben10=0.36,subakko=0.22,shrutilipi=0.16,telecom=0.12,common_voice=0.08,banglish=0.06"
+    if "noisy" in worst_sp:
+        return worst_sp, "telecom=0.28,subakko=0.26,shrutilipi=0.18,ben10=0.14,common_voice=0.08,banglish=0.06"
+    if "commonvoice" in worst_sp:
+        return worst_sp, "common_voice=0.28,subakko=0.26,shrutilipi=0.20,ben10=0.14,telecom=0.08,banglish=0.04"
+    return worst_sp, "subakko=0.30,shrutilipi=0.24,fleurs_train=0.14,ben10=0.14,telecom=0.10,common_voice=0.08"
+
+
+def _wave4_clean_weights(split_wers: dict[str, float]) -> tuple[str, str]:
+    """Return balanced Wave-4 sub-5% source weights keeping fleurs_train>=0.06 and ben10<=0.22."""
+    if not split_wers:
+        return (
+            "subakko_bd_test",
+            "subakko=0.32,shrutilipi=0.26,ben10=0.14,common_voice=0.10,telecom=0.08,fleurs_train=0.06,banglish=0.04",
+        )
+    worst_sp = max(split_wers.items(), key=lambda kv: kv[1])[0]
+    if "ben10" in worst_sp:
+        return (
+            worst_sp,
+            "ben10=0.22,subakko=0.26,shrutilipi=0.22,common_voice=0.10,telecom=0.08,fleurs_train=0.06,banglish=0.06",
+        )
+    return (
+        worst_sp,
+        "subakko=0.32,shrutilipi=0.26,ben10=0.14,common_voice=0.10,telecom=0.08,fleurs_train=0.06,banglish=0.04",
+    )
+
+
+def _seed_v6_catalog() -> list[dict[str, Any]]:
+    """Priority-ordered v3.5 breakthrough catalog across corpus, KenLM, W2V-BERT, Qwen3-ASR, Whisper & Doc."""
+    corpus_args = [
+        "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus",
+        "--max-subak-shards", "47",
+        "--max-indictts", "10000",
+        "--max-ben10", "10000",
+        "--max-cv", "35000",
+        "--cv-repo", "fsicoli/common_voice_22_0",
+        "--max-telecom", "15000",
+        "--max-banglish", "5500",
+        "--max-shrutilipi", "120000",
+        "--eval-n", "100",
+        "--include-fleurs-train",
+        "--source-balanced",
+    ]
+    return [
+        {
+            "exp_id": "V3-CORPUS-PACK",
+            "track": "asr_corpus",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v3-pack",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-corpus",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_corpus",
+            "script": "scripts/v3/pack_asr_corpus_v3.py",
+            "tiers": "CPU-HM,CPU,L4,T4-HM,T4",
+            "keep_warm": False,
+            "max_hours": 5.0,
+            "mutation": "infra_corpus",
+            "hypothesis": "Pre-pack ~750h clean-room 16kHz FLAC Parquet corpus (SUBAK+Shrutilipi+CV22+Ben10+Telecom+Banglish)",
+            "args": [
+                "--target-repo", "muhib-karim/shobdo-v3-asr-corpus",
+                "--max-shrutilipi", "120000",
+                "--max-subak-shards", "47",
+                "--max-cv", "44000",
+                "--max-ben10", "12000",
+                "--max-telecom", "17000",
+                "--max-banglish", "5500",
+                "--max-indictts", "10000",
+                "--include-fleurs-train",
+            ],
+        },
+        {
+            "exp_id": "V3-KENLM-5G",
+            "track": "asr_kenlm",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v3-kenlm",
+            "hf_repo": "muhib-karim/shobdo-v3-rescorer",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_kenlm",
+            "script": "scripts/v3/build_bangla_kenlm_v3.py",
+            "tiers": "CPU-HM,CPU,L4,T4-HM,T4",
+            "keep_warm": False,
+            "max_hours": 2.0,
+            "mutation": "infra_kenlm",
+            "hypothesis": "Build 5-gram quantized Bengali KenLM on clean-room Sangraha + IndicCorpV2 + BanglaGEC prose",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-rescorer",
+                "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus",
+                "--max-lines", "2200000",
+                "--order", "5",
+            ],
+        },
+        {
+            "exp_id": "V3-W2VBERT-01",
+            "track": "asr_w2vbert",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v3-w2vbert",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-ctc",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_w2vbert",
+            "script": "scripts/v3/train_w2vbert_ctc_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 4.0,
+            "mutation": "arch_w2vbert_ctc",
+            "model_size_mb": 590.0,
+            "hypothesis": "Meta W2V-BERT 2.0 (MIT) native Bengali CTC + 5-gram KenLM beam decoding + ONNX INT8 export",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr-ctc",
+                "--base-model", "facebook/w2v-bert-2.0",
+                "--kenlm-repo", "muhib-karim/shobdo-v3-rescorer",
+                "--max-steps", "5000",
+                "--max-minutes", "195",
+                "--eval-every", "250",
+                "--lr", "8.0e-5",
+                "--ema-decay", "0.999",
+                "--noise-prob", "0.25",
+                "--speed-perturb-prob", "0.25",
+                "--export-onnx",
+                *corpus_args,
+            ],
+        },
+        {
+            "exp_id": "V3-QWEN3-ASR-06B-01",
+            "track": "asr_qwen3",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v3-qwen06b",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-qwen",
+            "hf_subdir": "challengers/qwen3_06b",
+            "local_dir": "results/v3/asr_qwen06b",
+            "script": "scripts/v3/train_qwen3_asr_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 4.0,
+            "mutation": "arch_qwen3_06b",
+            "model_size_mb": 640.0,
+            "hypothesis": "Qwen3-ASR-0.6B (Apache-2.0) native Bengali BPE LoRA r=32 + EMA on 750h clean-room corpus",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr-qwen",
+                "--hf-subdir", "challengers/qwen3_06b",
+                "--base-model", "Qwen/Qwen3-ASR-0.6B",
+                "--lora-r", "32",
+                "--max-steps", "3000",
+                "--max-minutes", "195",
+                "--eval-every", "250",
+                "--lr", "1.0e-4",
+                "--ema-decay", "0.999",
+                "--noise-prob", "0.25",
+                "--speed-perturb-prob", "0.20",
+                *corpus_args,
+            ],
+        },
+        {
+            "exp_id": "V3-ASR-FULL-02",
+            "track": "asr_full",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v3-asr-full",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "challengers/asr_v5_turbo_full",
+            "local_dir": "results/v3/asr_v5_turbo_full",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 4.0,
+            "mutation": "full_ft_ema_pack",
+            "model_size_mb": 1550.0,
+            "hypothesis": "Full FT Whisper-large-v3-turbo with Shrutilipi+CV22, 30s decode fix, EMA, audio packing, chunked eval",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                "--hf-subdir", "challengers/asr_v5_turbo_full",
+                "--base-model", "openai/whisper-large-v3-turbo",
+                "--full-finetune",
+                "--max-steps", "4500",
+                "--max-minutes", "195",
+                "--eval-every", "200",
+                "--lr", "2.0e-5",
+                "--speed-perturb-prob", "0.25",
+                "--pack-audio-prob", "0.30",
+                "--ema-decay", "0.999",
+                "--chunk-eval-sec", "29.0",
+                "--label-smoothing", "0.04",
+                "--eval-beams", "2",
+                "--noise-prob", "0.25",
+                *corpus_args,
+            ],
+        },
+        {
+            "exp_id": "V3-ASR-LV3-02",
+            "track": "asr_largev3",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v3-asr-lv3",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "challengers/asr_v5_largev3_emb",
+            "local_dir": "results/v3/asr_v5_largev3_emb",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 4.0,
+            "mutation": "largev3_emb_ema",
+            "model_size_mb": 2950.0,
+            "hypothesis": "Whisper-large-v3 (1.55B) LoRA r=64 + embed_tokens/proj_out + Shrutilipi+CV22 + EMA + chunked eval",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                "--hf-subdir", "challengers/asr_v5_largev3_emb",
+                "--base-model", "openai/whisper-large-v3",
+                "--lora-r", "64",
+                "--lora-train-embeddings",
+                "--max-steps", "3500",
+                "--max-minutes", "195",
+                "--eval-every", "200",
+                "--lr", "9.0e-5",
+                "--speed-perturb-prob", "0.25",
+                "--pack-audio-prob", "0.25",
+                "--ema-decay", "0.999",
+                "--chunk-eval-sec", "29.0",
+                "--label-smoothing", "0.04",
+                "--eval-beams", "2",
+                "--noise-prob", "0.25",
+                *corpus_args,
+            ],
+        },
+        {
+            "exp_id": "V3-MOB-V6-01",
+            "track": "asr_mobile",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v3-asr-mobile",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_mobile",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 4.0,
+            "mutation": "mobile_shrutilipi_ema",
+            "model_size_mb": 185.0,
+            "hypothesis": "Whisper-small (244M) full FT push to 9000 steps on 750h corpus + EMA + audio packing + chunked eval",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr-mobile",
+                "--base-model", "openai/whisper-small",
+                "--full-finetune",
+                "--max-steps", "9000",
+                "--max-minutes", "195",
+                "--eval-every", "250",
+                "--lr", "2.0e-5",
+                "--speed-perturb-prob", "0.25",
+                "--pack-audio-prob", "0.30",
+                "--ema-decay", "0.999",
+                "--chunk-eval-sec", "29.0",
+                "--specaug-prob", "0.55",
+                "--label-smoothing", "0.03",
+                "--eval-beams", "2",
+                "--noise-prob", "0.22",
+                "--skip-initial-eval",
+                *corpus_args,
+            ],
+        },
+        {
+            "exp_id": "V3-ASR-MED-02",
+            "track": "asr_medium",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v3-asr-med",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "challengers/asr_v5_medium_full",
+            "local_dir": "results/v3/asr_v5_medium_full",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 4.0,
+            "mutation": "medium_full_ema",
+            "model_size_mb": 1480.0,
+            "hypothesis": "Whisper-medium (769M) full FT to step 5500 on 750h corpus + EMA + audio packing + chunked eval",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                "--hf-subdir", "challengers/asr_v5_medium_full",
+                "--base-model", "openai/whisper-medium",
+                "--full-finetune",
+                "--max-steps", "5500",
+                "--max-minutes", "195",
+                "--eval-every", "250",
+                "--lr", "2.5e-5",
+                "--speed-perturb-prob", "0.25",
+                "--pack-audio-prob", "0.30",
+                "--ema-decay", "0.999",
+                "--chunk-eval-sec", "29.0",
+                "--label-smoothing", "0.04",
+                "--eval-beams", "2",
+                "--noise-prob", "0.25",
+                *corpus_args,
+            ],
+        },
+        {
+            "exp_id": "V3-QWEN3-ASR-17B-01",
+            "track": "asr_qwen3",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v3-qwen17b",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-qwen",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_qwen17b",
+            "script": "scripts/v3/train_qwen3_asr_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 4.0,
+            "mutation": "arch_qwen3_17b",
+            "model_size_mb": 1650.0,
+            "hypothesis": "Qwen3-ASR-1.7B (Apache-2.0) native Bengali BPE LoRA r=32 + EMA on 750h clean-room corpus",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr-qwen",
+                "--base-model", "Qwen/Qwen3-ASR-1.7B",
+                "--lora-r", "32",
+                "--max-steps", "2500",
+                "--max-minutes", "195",
+                "--eval-every", "250",
+                "--lr", "6.0e-5",
+                "--ema-decay", "0.999",
+                "--noise-prob", "0.25",
+                "--speed-perturb-prob", "0.20",
+                *corpus_args,
+            ],
+        },
+        {
+            "exp_id": "V3-ASR-ROOT-V6",
+            "track": "asr_flagship",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v3-asr",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 4.0,
+            "mutation": "root_lora_v6",
+            "model_size_mb": 1550.0,
+            "hypothesis": "Continue Whisper-large-v3-turbo flagship LoRA root to 7500 steps on 750h corpus + EMA + chunked eval",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                "--base-model", "openai/whisper-large-v3-turbo",
+                "--max-steps", "7500",
+                "--max-minutes", "195",
+                "--eval-every", "200",
+                "--lr", "4.5e-5",
+                "--speed-perturb-prob", "0.25",
+                "--pack-audio-prob", "0.25",
+                "--ema-decay", "0.999",
+                "--chunk-eval-sec", "29.0",
+                "--label-smoothing", "0.03",
+                "--eval-beams", "2",
+                "--noise-prob", "0.20",
+                "--skip-initial-eval",
+                *corpus_args,
+            ],
+        },
+        {
+            "exp_id": "V3-DOC-HTRD-V6",
+            "track": "doc_v3",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v3-doc-htrd",
+            "hf_repo": "muhib-karim/shobdo-v3-doc",
+            "hf_subdir": "challengers/doc_v6_htrd_lines",
+            "local_dir": "results/v3/doc_v6_htrd",
+            "script": "scripts/v3/train_doc_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 3.8,
+            "mutation": "doc_cropped_htrd_lines",
+            "hypothesis": "Qwen3-VL-4B Doc-VLM with 8,000 real cropped BN-HTRd_Splitted lines + 784k px hi-res + 75% HTRd balance",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-doc",
+                "--hf-subdir", "challengers/doc_v6_htrd_lines",
+                "--warm-start-root",
+                "--max-htrd-lines", "8000",
+                "--max-pixels", "784000",
+                "--task-balanced",
+                "--htrd-weight", "0.75",
+                "--max-steps", "1400",
+                "--max-minutes", "185",
+                "--eval-every", "150",
+                "--eval-max-tokens", "1200",
+                "--skip-step0-eval",
+            ],
+        },
+        {
+            "exp_id": "V3-TTS-V6-01",
+            "track": "tts",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v3-tts",
+            "hf_repo": "muhib-karim/shobdo-v3-tts",
+            "hf_subdir": "challengers/tts_v6_polish",
+            "local_dir": "results/v3/tts_v6_polish",
+            "script": "scripts/v3/train_tts_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 3.4,
+            "mutation": "tts_polish",
+            "hypothesis": "Qwen3-TTS 0.6B low-LR (2e-6) mid-epoch round-trip polish from root checkpoint",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-tts",
+                "--hf-subdir", "challengers/tts_v6_polish",
+                "--resume-hf",
+                "--lr", "2.0e-6",
+                "--num-epochs", "2",
+                "--max-minutes", "160",
+                "--eval-every-opt-steps", "300",
+            ],
+        },
+        {
+            "exp_id": "V3-ASR-TURBO-R128-EMB",
+            "track": "asr_flagship",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v3-turbo-r128",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "challengers/asr_v6_turbo_r128_emb",
+            "local_dir": "results/v3/asr_v6_turbo_r128_emb",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 4.0,
+            "mutation": "turbo_r128_emb_warmstart",
+            "model_size_mb": 1550.0,
+            "hypothesis": "Warm-start Whisper-large-v3-turbo LoRA r=128 + embed_tokens/proj_out with Ben-10 dialect emphasis and EMA",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                "--hf-subdir", "challengers/asr_v6_turbo_r128_emb",
+                "--base-model", "openai/whisper-large-v3-turbo",
+                "--lora-r", "128",
+                "--lora-train-embeddings",
+                "--warm-start-root",
+                "--max-steps", "8000",
+                "--max-minutes", "195",
+                "--eval-every", "250",
+                "--lr", "3.0e-5",
+                "--chunk-eval-sec", "29.0",
+                "--ema-decay", "0.999",
+                "--eval-beams", "2",
+                "--noise-prob", "0.22",
+                "--label-smoothing", "0.03",
+                "--source-weights", "ben10=0.34,subakko=0.22,shrutilipi=0.16,telecom=0.12,common_voice=0.10,banglish=0.06",
+                *corpus_args,
+            ],
+        },
+        {
+            "exp_id": "V3-NBEST-KENLM-ROVER-01",
+            "track": "asr_rescore",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v3-rescore",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_rescore",
+            "script": "scripts/v3/rescore_nbest_v3.py",
+            "tiers": "CPU-HM,CPU",
+            "keep_warm": False,
+            "max_hours": 2.5,
+            "mutation": "cpu_nbest_kenlm_rover",
+            "model_size_mb": 1900.0,
+            "hypothesis": "Parallel CPU-HM N-best beam=5 + 5-gram KenLM rescoring + ROVER fusion + Bangla error anatomy",
+            "args": [
+                "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus",
+                "--beam-size", "5",
+            ],
+        },
+        {
+            "exp_id": "V3-ASR-DIALECT-CURRICULUM-01",
+            "track": "asr_dialects",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v3-dialect-curr",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "challengers/asr_v6_dialect_curr",
+            "local_dir": "results/v3/asr_v6_dialect_curr",
+            "script": "scripts/v3/train_asr_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 4.0,
+            "mutation": "dialect_curriculum_ben10_45",
+            "model_size_mb": 1550.0,
+            "hypothesis": "Warm-start Whisper-large-v3-turbo LoRA r=64 + embeddings targeting Ben-10 dialects (0.45) and noisy telephony",
+            "args": [
+                "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                "--hf-subdir", "challengers/asr_v6_dialect_curr",
+                "--base-model", "openai/whisper-large-v3-turbo",
+                "--warm-start-root",
+                "--lora-r", "64",
+                "--lora-train-embeddings",
+                "--max-steps", "6000",
+                "--max-minutes", "195",
+                "--eval-every", "250",
+                "--lr", "2.5e-5",
+                "--noise-prob", "0.30",
+                "--chunk-eval-sec", "29.0",
+                "--source-weights", "ben10=0.45,subakko=0.20,shrutilipi=0.15,telecom=0.12,common_voice=0.05,banglish=0.03",
+                *corpus_args,
+            ],
+        },
+    ]
+
+
+def propose_next_experiments(
+    graph: dict[str, Any],
+    *,
+    active_ids: set[str],
+    pending_ids: set[str],
+    corpus_ready: bool = False,
+    kenlm_ready: bool = False,
+) -> list[dict[str, Any]]:
+    """Propose next Karpathy DAG experiments: infra multipliers, multi-arch tournament, curriculum mutations, soup, pseudo, ensemble."""
+    nodes = graph.get("nodes") or {}
+    families = graph.get("families") or {}
+    seen_ids = set(nodes.keys()) | set(active_ids) | set(pending_ids)
+    # Skip completed/baseline nodes and live IDs so orphaned running/pending nodes resume on restart
+    done_or_queued = {
+        eid for eid, n in nodes.items()
+        if str(n.get("status") or "") in ("KEEP", "DISCARD", "BASELINE")
+    } | set(active_ids) | set(pending_ids)
+
+    proposals: list[dict[str, Any]] = []
+    catalog = _seed_v6_catalog()
+    by_id = {c["exp_id"]: c for c in catalog}
+
+    # 0. Infra multipliers first (plus upgraded 6M-line 5-gram KenLM on parallel CPU-HM)
+    if not corpus_ready and "V3-CORPUS-PACK" not in done_or_queued:
+        proposals.append(dict(by_id["V3-CORPUS-PACK"]))
+    if not kenlm_ready and "V3-KENLM-5G" not in done_or_queued:
+        proposals.append(dict(by_id["V3-KENLM-5G"]))
+    if (
+        corpus_ready
+        and kenlm_ready
+        and str((nodes.get("V3-KENLM-5G") or {}).get("status") or "") == "KEEP"
+        and "V3-KENLM-5G-V2" not in done_or_queued
+        and not families.get("asr_kenlm::root", {}).get("pruned")
+    ):
+        klm2 = dict(by_id["V3-KENLM-5G"])
+        klm2["exp_id"] = "V3-KENLM-5G-V2"
+        klm2["parent_id"] = "V3-KENLM-5G"
+        klm2["preferred_account"] = "karim"
+        klm2["session_prefix"] = "shobdo-v3-kenlm-v2"
+        klm2["tiers"] = "CPU-HM,CPU"
+        klm2["keep_warm"] = False
+        klm2["max_hours"] = 3.0
+        klm2["mutation"] = "infra_kenlm_6m"
+        klm2["hypothesis"] = "Upgrade 5-gram quantized Bengali KenLM from 2.2M to 6M clean-room lines on parallel CPU-HM"
+        klm2["args"] = _set_flag(list(by_id["V3-KENLM-5G"]["args"]), "--max-lines", "6000000")
+        proposals.append(klm2)
+
+    rsc1_status = str((nodes.get("V3-NBEST-KENLM-ROVER-01") or {}).get("status") or "")
+    if (
+        corpus_ready
+        and kenlm_ready
+        and "V3-NBEST-KENLM-ROVER-01" not in done_or_queued
+        and rsc1_status != "CRASH"
+        and not families.get("asr_rescore::root", {}).get("pruned")
+    ):
+        proposals.append(dict(by_id["V3-NBEST-KENLM-ROVER-01"]))
+    elif (
+        corpus_ready
+        and kenlm_ready
+        and rsc1_status == "CRASH"
+        and "V3-NBEST-KENLM-ROVER-02" not in done_or_queued
+        and not families.get("asr_rescore::root", {}).get("pruned")
+    ):
+        rsc2 = dict(by_id["V3-NBEST-KENLM-ROVER-01"])
+        rsc2["exp_id"] = "V3-NBEST-KENLM-ROVER-02"
+        rsc2["parent_id"] = "V3-NBEST-KENLM-ROVER-01"
+        rsc2["mutation"] = "cpu_nbest_kenlm_rover_npy_fix"
+        rsc2["args"] = list(by_id["V3-NBEST-KENLM-ROVER-01"]["args"])
+        proposals.append(rsc2)
+
+    # 0b. Wave-4 Sub-5% WER Frontier (1,000h+ clean corpus, 15M KenLM, long-horizon Full FT, Qwen3-0.6B GER)
+    if corpus_ready:
+        w4_corpus_args = [
+            "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus",
+            "--max-subak-shards", "47",
+            "--max-indictts", "15000",
+            "--max-ben10", "15000",
+            "--max-cv", "80000",
+            "--cv-repo", "fsicoli/common_voice_22_0",
+            "--max-telecom", "25000",
+            "--max-banglish", "10000",
+            "--max-shrutilipi", "300000",
+            "--eval-n", "100",
+            "--include-fleurs-train",
+            "--source-balanced",
+        ]
+        w4_clean_sw = "subakko=0.22,kathbath=0.14,indicvoices_r=0.12,vaani=0.12,shrutilipi=0.14,ben10=0.10,rasa=0.05,common_voice=0.05,telecom=0.03,fleurs_train=0.02,banglish=0.01"
+        pack_1000h_args = [
+            "--target-repo", "muhib-karim/shobdo-v3-asr-corpus",
+            "--reuse-existing-eval",
+            "--max-subak-shards", "47",
+            "--max-shrutilipi", "300000",
+            "--max-cv", "80000",
+            "--max-ben10", "15000",
+            "--max-telecom", "25000",
+            "--max-banglish", "10000",
+            "--max-indictts", "15000",
+            "--include-fleurs-train",
+            "--include-fleurs-r",
+        ]
+        if (
+            "V4-CORPUS-PACK-1000H" not in done_or_queued
+            and not families.get("asr_corpus::root", {}).get("pruned")
+        ):
+            proposals.append({
+                "exp_id": "V4-CORPUS-PACK-1000H",
+                "parent_id": "V3-CORPUS-PACK",
+                "track": "asr_corpus",
+                "preferred_account": "karim",
+                "session_prefix": "shobdo-v4-pack-1000h",
+                "hf_repo": "muhib-karim/shobdo-v3-asr-corpus",
+                "hf_subdir": "",
+                "local_dir": "results/v3/v4_corpus_1000h",
+                "script": "scripts/v3/pack_asr_corpus_v3.py",
+                "tiers": "CPU-HM,CPU",
+                "keep_warm": False,
+                "max_hours": 6.0,
+                "mutation": "infra_corpus_1000h_locked_eval",
+                "hypothesis": "Expand clean-room Bangla ASR corpus to 1,000h+ (Shrutilipi 300k, CV22 80k, FLEURS-R, Telecom 25k) preserving locked eval verbatim",
+                "args": list(pack_1000h_args),
+            })
+        if (
+            str((nodes.get("V4-CORPUS-PACK-1000H") or {}).get("status") or "") == "CRASH"
+            and "V4-CORPUS-PACK-1000H-02" not in done_or_queued
+            and not families.get("asr_corpus::root", {}).get("pruned")
+        ):
+            proposals.append({
+                "exp_id": "V4-CORPUS-PACK-1000H-02",
+                "parent_id": "V4-CORPUS-PACK-1000H",
+                "track": "asr_corpus",
+                "preferred_account": "karim",
+                "session_prefix": "shobdo-v4-pack-1000h-r2",
+                "hf_repo": "muhib-karim/shobdo-v3-asr-corpus",
+                "hf_subdir": "",
+                "local_dir": "results/v3/v4_corpus_1000h",
+                "script": "scripts/v3/pack_asr_corpus_v3.py",
+                "tiers": "CPU-HM,CPU",
+                "keep_warm": False,
+                "max_hours": 6.0,
+                "mutation": "infra_corpus_1000h_batched_retry",
+                "hypothesis": "Retry 1,000h+ clean-room Bangla corpus pack with batched shard uploads and local pruning to stay under Colab CPU disk limits",
+                "args": [*pack_1000h_args, "--upload-batch-shards", "16"],
+            })
+        pack_1000h_winner = (
+            "V4-CORPUS-PACK-1000H-02"
+            if str((nodes.get("V4-CORPUS-PACK-1000H-02") or {}).get("status") or "") == "KEEP"
+            else (
+                "V4-CORPUS-PACK-1000H"
+                if str((nodes.get("V4-CORPUS-PACK-1000H") or {}).get("status") or "") == "KEEP"
+                else None
+            )
+        )
+        if (
+            pack_1000h_winner is not None
+            and "V4-CORPUS-GATED-1500H" not in done_or_queued
+            and not families.get("asr_corpus::root", {}).get("pruned")
+        ):
+            proposals.append({
+                "exp_id": "V4-CORPUS-GATED-1500H",
+                "parent_id": pack_1000h_winner,
+                "track": "asr_corpus",
+                "preferred_account": "karim",
+                "session_prefix": "shobdo-v4-pack-gated",
+                "hf_repo": "muhib-karim/shobdo-v3-asr-corpus",
+                "hf_subdir": "",
+                "local_dir": "results/v3/v4_corpus_gated_1500h",
+                "script": "scripts/v3/pack_asr_corpus_v3.py",
+                "tiers": "CPU-HM,CPU",
+                "keep_warm": False,
+                "max_hours": 5.5,
+                "mutation": "infra_corpus_gated_1500h_append",
+                "hypothesis": "Incrementally append unlocked clean-room Kathbath (~116h), Rasa (~57h), IndicVoices-R (~112h), Vaani (~162h), and opportunistic bangla-10k preview shards",
+                "args": [
+                    "--target-repo", "muhib-karim/shobdo-v3-asr-corpus",
+                    "--append-existing",
+                    "--reuse-existing-eval",
+                    "--max-subak-shards", "0",
+                    "--max-shrutilipi", "0",
+                    "--max-cv", "0",
+                    "--max-ben10", "0",
+                    "--max-telecom", "0",
+                    "--max-banglish", "0",
+                    "--max-indictts", "0",
+                    "--max-kathbath", "50000",
+                    "--max-indicvoices-r", "42000",
+                    "--max-rasa", "32000",
+                    "--max-vaani", "65000",
+                    "--max-vaani-shards", "180",
+                    "--vaani-max-minutes", "110",
+                    "--max-bangla10k", "120000",
+                ],
+            })
+        if (
+            "V4-SOTA-INDIC-CONFORMER-01" not in done_or_queued
+            and not families.get("asr_sota_bench::root", {}).get("pruned")
+        ):
+            proposals.append({
+                "exp_id": "V4-SOTA-INDIC-CONFORMER-01",
+                "track": "asr_sota_bench",
+                "preferred_account": "muhib",
+                "session_prefix": "shobdo-v4-sota-ic",
+                "hf_repo": "muhib-karim/shobdo-v3-asr",
+                "hf_subdir": "",
+                "local_dir": "results/v3/v4_sota_indic_conformer",
+                "script": "scripts/v3/bench_v3_baselines.py",
+                "tiers": "H100,A100,G4,L4,T4-HM,T4",
+                "keep_warm": True,
+                "max_hours": 1.5,
+                "mutation": "sota_bench_indic_conformer_600m",
+                "hypothesis": "Benchmark unlocked MIT ai4bharat/indic-conformer-600m-multilingual across all 5 locked held-out Bangla splits",
+                "args": [
+                    "--skip-doc",
+                    "--no-upload",
+                    "--all-5-splits",
+                    "--asr-baselines", "ai4bharat/indic-conformer-600m-multilingual",
+                    "--eval-n-asr", "100",
+                ],
+            })
+        if (
+            kenlm_ready
+            and str((nodes.get("V3-KENLM-5G-V2") or {}).get("status") or "") == "KEEP"
+            and "V4-KENLM-5G-15M" not in done_or_queued
+            and not families.get("asr_kenlm::root", {}).get("pruned")
+        ):
+            proposals.append({
+                "exp_id": "V4-KENLM-5G-15M",
+                "parent_id": "V3-KENLM-5G-V2",
+                "track": "asr_kenlm",
+                "preferred_account": "karim",
+                "session_prefix": "shobdo-v4-kenlm-15m",
+                "hf_repo": "muhib-karim/shobdo-v3-rescorer",
+                "hf_subdir": "",
+                "local_dir": "results/v3/v4_kenlm_15m",
+                "script": "scripts/v3/build_bangla_kenlm_v3.py",
+                "tiers": "CPU-HM,CPU",
+                "keep_warm": False,
+                "max_hours": 4.0,
+                "mutation": "infra_kenlm_15m",
+                "hypothesis": "Scale 5-gram quantized Bengali KenLM from 6M to 15M clean-room sentences and 300k unigrams",
+                "args": [
+                    "--hf-repo", "muhib-karim/shobdo-v3-rescorer",
+                    "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus",
+                    "--max-lines", "15000000",
+                    "--max-unigrams", "300000",
+                ],
+            })
+        if (
+            str((nodes.get("V3-MOB-V6-02") or {}).get("status") or "") == "KEEP"
+            and "V4-MOB-SUB10-01" not in done_or_queued
+            and not families.get("asr_mobile::root", {}).get("pruned")
+        ):
+            proposals.append({
+                "exp_id": "V4-MOB-SUB10-01",
+                "parent_id": "V3-MOB-V6-02",
+                "track": "asr_mobile",
+                "preferred_account": "muhib",
+                "session_prefix": "shobdo-v4-mob-sub10",
+                "hf_repo": "muhib-karim/shobdo-v3-asr-mobile",
+                "hf_subdir": "",
+                "local_dir": "results/v3/v4-mob-sub10-01",
+                "script": "scripts/v3/train_asr_v3.py",
+                "tiers": "H100,A100,G4,L4,T4-HM,T4",
+                "max_hours": 4.0,
+                "model_size_mb": 465.0,
+                "mutation": "mobile_full_ft_18k_clean_beam4",
+                "hypothesis": "Push Whisper-small 244M Full FT from step 7750 to 18k with dropout=0.08, beam=4, and balanced clean weights",
+                "args": [
+                    "--hf-repo", "muhib-karim/shobdo-v3-asr-mobile",
+                    "--base-model", "openai/whisper-small",
+                    "--full-finetune",
+                    "--max-steps", "18000",
+                    "--max-minutes", "210",
+                    "--eval-every", "300",
+                    "--lr", "1.2e-5",
+                    "--model-dropout", "0.08",
+                    "--speed-perturb-prob", "0.25",
+                    "--pack-audio-prob", "0.30",
+                    "--ema-decay", "0.999",
+                    "--chunk-eval-sec", "29.0",
+                    "--specaug-prob", "0.55",
+                    "--label-smoothing", "0.04",
+                    "--eval-beams", "4",
+                    "--noise-prob", "0.22",
+                    "--skip-initial-eval",
+                    "--source-weights", w4_clean_sw,
+                    *w4_corpus_args,
+                ],
+            })
+        if (
+            "V4-ASR-MED-FULL-01" not in done_or_queued
+            and not families.get("asr_medium::challengers/asr_v7_medium_full", {}).get("pruned")
+        ):
+            proposals.append({
+                "exp_id": "V4-ASR-MED-FULL-01",
+                "track": "asr_medium",
+                "preferred_account": "karim",
+                "session_prefix": "shobdo-v4-med-full",
+                "hf_repo": "muhib-karim/shobdo-v3-asr",
+                "hf_subdir": "challengers/asr_v7_medium_full",
+                "local_dir": "results/v3/v4-asr-med-full-01",
+                "script": "scripts/v3/train_asr_v3.py",
+                "tiers": "H100,A100,G4,L4,T4-HM,T4",
+                "max_hours": 4.0,
+                "model_size_mb": 1530.0,
+                "mutation": "whisper_medium_full_ft_16k_dropout",
+                "hypothesis": "Train 24-decoder-layer Whisper-medium Full FT (Kaggle #1 architecture) with dropout=0.10, beam=4, clean balanced weights",
+                "args": [
+                    "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                    "--hf-subdir", "challengers/asr_v7_medium_full",
+                    "--base-model", "openai/whisper-medium",
+                    "--full-finetune",
+                    "--max-steps", "16000",
+                    "--max-minutes", "210",
+                    "--eval-every", "400",
+                    "--lr", "2.0e-5",
+                    "--model-dropout", "0.10",
+                    "--speed-perturb-prob", "0.25",
+                    "--pack-audio-prob", "0.30",
+                    "--ema-decay", "0.999",
+                    "--chunk-eval-sec", "29.0",
+                    "--specaug-prob", "0.50",
+                    "--label-smoothing", "0.04",
+                    "--eval-beams", "4",
+                    "--noise-prob", "0.22",
+                    "--skip-initial-eval",
+                    "--source-weights", w4_clean_sw,
+                    *w4_corpus_args,
+                ],
+            })
+        if (
+            "V4-ASR-LV3-R128-01" not in done_or_queued
+            and not families.get("asr_largev3::challengers/asr_v7_largev3_r128", {}).get("pruned")
+        ):
+            proposals.append({
+                "exp_id": "V4-ASR-LV3-R128-01",
+                "track": "asr_largev3",
+                "preferred_account": "muhib",
+                "session_prefix": "shobdo-v4-lv3-r128",
+                "hf_repo": "muhib-karim/shobdo-v3-asr",
+                "hf_subdir": "challengers/asr_v7_largev3_r128",
+                "local_dir": "results/v3/v4-asr-lv3-r128-01",
+                "script": "scripts/v3/train_asr_v3.py",
+                "tiers": "H100,A100,G4,L4,T4-HM,T4",
+                "max_hours": 4.0,
+                "model_size_mb": 3090.0,
+                "mutation": "whisper_largev3_r128_emb_12k",
+                "hypothesis": "Train 32-decoder-layer Whisper-large-v3 (1.55B) LoRA r=128 + embeddings with beam=4 and balanced clean weights",
+                "args": [
+                    "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                    "--hf-subdir", "challengers/asr_v7_largev3_r128",
+                    "--base-model", "openai/whisper-large-v3",
+                    "--lora-r", "128",
+                    "--lora-train-embeddings",
+                    "--max-steps", "12000",
+                    "--max-minutes", "210",
+                    "--eval-every", "400",
+                    "--lr", "4.0e-5",
+                    "--speed-perturb-prob", "0.25",
+                    "--pack-audio-prob", "0.25",
+                    "--ema-decay", "0.999",
+                    "--chunk-eval-sec", "29.0",
+                    "--specaug-prob", "0.50",
+                    "--label-smoothing", "0.04",
+                    "--eval-beams", "4",
+                    "--noise-prob", "0.22",
+                    "--skip-initial-eval",
+                    "--source-weights", w4_clean_sw,
+                    *w4_corpus_args,
+                ],
+            })
+        if (
+            "V4-GER-QWEN06B-01" not in done_or_queued
+            and not families.get("asr_ger::ger_qwen3_06b", {}).get("pruned")
+        ):
+            proposals.append({
+                "exp_id": "V4-GER-QWEN06B-01",
+                "track": "asr_ger",
+                "preferred_account": "karim",
+                "session_prefix": "shobdo-v4-ger-06b",
+                "hf_repo": "muhib-karim/shobdo-v3-rescorer",
+                "hf_subdir": "ger_qwen3_06b",
+                "local_dir": "results/v3/v4-ger-qwen06b-01",
+                "script": "scripts/v3/train_ger_rescorer_v4.py",
+                "tiers": "H100,A100,G4,L4,T4-HM,T4",
+                "max_hours": 3.8,
+                "model_size_mb": 650.0,
+                "mutation": "ger_qwen3_06b_gec_asr",
+                "hypothesis": "Train clean-room Qwen3-0.6B LoRA Bangla generative error corrector with hallucination guard on BanglaGEC + ASR transcripts",
+                "args": [
+                    "--hf-repo", "muhib-karim/shobdo-v3-rescorer",
+                    "--hf-subdir", "ger_qwen3_06b",
+                    "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus",
+                    "--max-steps", "3500",
+                    "--max-minutes", "195",
+                    "--eval-every", "500",
+                    "--lr", "1.5e-4",
+                    "--lora-r", "32",
+                    "--max-gec-rows", "120000",
+                ],
+            })
+        if (
+            str((nodes.get("V3-ASR-FULL-03") or {}).get("status") or "") in ("KEEP", "DISCARD")
+            and "V4-ASR-TURBO-FULL-04" not in done_or_queued
+            and not families.get("asr_full::challengers/asr_v5_turbo_full", {}).get("pruned")
+        ):
+            proposals.append({
+                "exp_id": "V4-ASR-TURBO-FULL-04",
+                "parent_id": "V3-ASR-FULL-03",
+                "track": "asr_full",
+                "preferred_account": "karim",
+                "session_prefix": "shobdo-v4-turbo-full",
+                "hf_repo": "muhib-karim/shobdo-v3-asr",
+                "hf_subdir": "challengers/asr_v5_turbo_full",
+                "local_dir": "results/v3/v4-asr-turbo-full-04",
+                "script": "scripts/v3/train_asr_v3.py",
+                "tiers": "H100,A100,G4,L4,T4-HM,T4",
+                "max_hours": 4.0,
+                "model_size_mb": 1550.0,
+                "mutation": "turbo_full_ft_18k_clean_beam4",
+                "hypothesis": "Continue Whisper-large-v3-turbo Full FT to 18k steps with dropout=0.08, beam=4, balanced clean weights",
+                "args": [
+                    "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                    "--hf-subdir", "challengers/asr_v5_turbo_full",
+                    "--base-model", "openai/whisper-large-v3-turbo",
+                    "--full-finetune",
+                    "--max-steps", "18000",
+                    "--max-minutes", "210",
+                    "--eval-every", "400",
+                    "--lr", "1.2e-5",
+                    "--model-dropout", "0.08",
+                    "--eval-beams", "4",
+                    "--skip-initial-eval",
+                    "--source-weights", "subakko=0.30,shrutilipi=0.25,ben10=0.16,common_voice=0.11,telecom=0.08,fleurs_train=0.05,banglish=0.05",
+                    *w4_corpus_args,
+                ],
+            })
+        if (
+            kenlm_ready
+            and (
+                str((nodes.get("V4-KENLM-5G-15M") or {}).get("status") or "") == "KEEP"
+                or str((nodes.get("V4-MOB-SUB10-01") or {}).get("status") or "") == "KEEP"
+            )
+            and "V4-NBEST-KENLM-ROVER-03" not in done_or_queued
+            and not families.get("asr_rescore::root", {}).get("pruned")
+        ):
+            proposals.append({
+                "exp_id": "V4-NBEST-KENLM-ROVER-03",
+                "parent_id": "V4-KENLM-5G-15M",
+                "track": "asr_rescore",
+                "preferred_account": "muhib",
+                "session_prefix": "shobdo-v4-rescore",
+                "hf_repo": "muhib-karim/shobdo-v3-asr",
+                "hf_subdir": "",
+                "local_dir": "results/v3/asr_rescore",
+                "script": "scripts/v3/rescore_nbest_v3.py",
+                "tiers": "CPU-HM,CPU",
+                "keep_warm": False,
+                "max_hours": 3.5,
+                "mutation": "cpu_nbest_15m_kenlm_rover_v4",
+                "model_size_mb": 1900.0,
+                "hypothesis": "Re-score N-best beam=5 hypotheses using 15M-line 5-gram KenLM and updated Wave-4 checkpoints",
+                "args": [
+                    "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus",
+                    "--beam-size", "5",
+                ],
+            })
+
+    # 1. Core multi-architecture WER-to-zero tournament
+    for spec in catalog:
+        eid = spec["exp_id"]
+        if eid in ("V3-CORPUS-PACK", "V3-KENLM-5G", "V3-NBEST-KENLM-ROVER-01"):
+            continue
+        if eid == "V3-QWEN3-ASR-06B-01" and str((nodes.get(eid) or {}).get("status") or "") == "CRASH":
+            continue
+        bkey = _branch_key(spec)
+        if families.get(bkey, {}).get("pruned"):
+            continue
+        if eid not in done_or_queued:
+            proposals.append(dict(spec))
+
+    if (
+        nodes.get("V3-MOB-V6-01", {}).get("status") == "DISCARD"
+        and "V3-MOB-V6-02" not in done_or_queued
+        and not families.get("asr_mobile::root", {}).get("pruned")
+    ):
+        mob2 = dict(by_id["V3-MOB-V6-01"])
+        mob2["exp_id"] = "V3-MOB-V6-02"
+        mob2["parent_id"] = "V3-MOB-V6-01"
+        mob2["mutation"] = "mobile_29s_eval_clean"
+        mob2["hypothesis"] = "Whisper-small (244M) full FT clean 29s-window eval push to 9000 steps post-831d159 fix"
+        mob2["args"] = list(by_id["V3-MOB-V6-01"]["args"])
+        proposals.append(mob2)
+
+    if (
+        nodes.get("V3-QWEN3-ASR-06B-01", {}).get("status") == "CRASH"
+        and "V3-QWEN3-ASR-06B-02" not in done_or_queued
+        and not families.get("asr_qwen3::challengers/qwen3_06b", {}).get("pruned")
+    ):
+        qw2 = dict(by_id["V3-QWEN3-ASR-06B-01"])
+        qw2["exp_id"] = "V3-QWEN3-ASR-06B-02"
+        qw2["parent_id"] = "V3-QWEN3-ASR-06B-01"
+        qw2["mutation"] = "qwen3_06b_thinker_grad_fix"
+        qw2["args"] = list(by_id["V3-QWEN3-ASR-06B-01"]["args"])
+        proposals.append(qw2)
+
+    if (
+        nodes.get("V3-ASR-FULL-02", {}).get("status") == "DISCARD"
+        and "V3-ASR-FULL-03" not in done_or_queued
+        and not families.get("asr_full::challengers/asr_v5_turbo_full", {}).get("pruned")
+    ):
+        full3 = dict(by_id["V3-ASR-FULL-02"])
+        full3["exp_id"] = "V3-ASR-FULL-03"
+        full3["parent_id"] = "V3-ASR-FULL-02"
+        full3["mutation"] = "full_ft_clean_push"
+        full3["hypothesis"] = "Whisper-large-v3-turbo full FT clean push to 8000 steps with dialect-balanced weights and 29s eval"
+        f3_args = list(by_id["V3-ASR-FULL-02"]["args"])
+        f3_args = _set_flag(f3_args, "--max-steps", "8000")
+        f3_args = _set_flag(f3_args, "--lr", "1.5e-5")
+        f3_args = _set_flag(f3_args, "--chunk-eval-sec", "29.0")
+        f3_args = _set_flag(f3_args, "--eval-every", "250")
+        f3_args = _set_flag(
+            f3_args,
+            "--source-weights",
+            "ben10=0.30,subakko=0.22,shrutilipi=0.18,common_voice=0.12,telecom=0.10,banglish=0.05,fleurs_train=0.03",
+        )
+        full3["args"] = f3_args
+        proposals.append(full3)
+
+    # 2. Evolutionary curriculum & step-extension mutations from KEEP ASR winners (branch-diverse top 6)
+    asr_keeps = [
+        n for n in nodes.values()
+        if str(n.get("track") or "") in _ASR_GRAPH_TRACKS
+        and str(n.get("status") or "") == "KEEP"
+        and list(n.get("args") or [])
+        and str(n.get("script") or "").endswith(("train_asr_v3.py", "train_w2vbert_ctc_v3.py", "train_qwen3_asr_v3.py"))
+    ]
+    asr_keeps.sort(key=lambda n: float(n.get("composite_wer") or 999.0))
+    dedup_keeps: list[dict[str, Any]] = []
+    seen_branches: set[str] = set()
+    for cand_w in asr_keeps:
+        bkey_w = _branch_key(cand_w)
+        if bkey_w in seen_branches:
+            continue
+        seen_branches.add(bkey_w)
+        dedup_keeps.append(cand_w)
+    for winner in dedup_keeps[:6]:
+        bkey = _branch_key(winner)
+        if families.get(bkey, {}).get("pruned"):
+            continue
+        w_eid = str(winner["exp_id"])
+        # Derive next child sequence index
+        child_n = 1
+        while f"{w_eid}-M{child_n}" in seen_ids:
+            child_n += 1
+        child_id = f"{w_eid}-M{child_n}"
+        if child_id in done_or_queued:
+            continue
+        # Only spawn 1 in-flight child per winner at a time
+        in_flight = set(active_ids) | set(pending_ids)
+        if any(
+            str(n.get("parent_id") or "") == w_eid and eid in in_flight
+            for eid, n in nodes.items()
+        ) or any(eid.startswith(f"{w_eid}-M") for eid in in_flight):
+            continue
+
+        c_args = list(winner.get("args") or [])
+        cur_steps = 4000
+        cur_lr = 5.0e-5
+        for idx, tok in enumerate(c_args):
+            if tok == "--max-steps" and idx + 1 < len(c_args):
+                try:
+                    cur_steps = int(c_args[idx + 1])
+                except ValueError:
+                    pass
+            elif tok == "--lr" and idx + 1 < len(c_args):
+                try:
+                    cur_lr = float(c_args[idx + 1])
+                except ValueError:
+                    pass
+        if w_eid.startswith("V4-"):
+            new_steps = cur_steps + 4000
+            new_lr = max(4.0e-6, cur_lr * 0.80)
+            worst_sp, sw_str = _wave4_clean_weights(winner.get("split_wers") or {})
+        else:
+            new_steps = cur_steps + 2500
+            new_lr = max(5.0e-6, cur_lr * 0.72)
+            worst_sp, sw_str = _worst_split_weights(winner.get("split_wers") or {})
+        c_args = _set_flag(c_args, "--max-steps", str(new_steps))
+        c_args = _set_flag(c_args, "--lr", f"{new_lr:.2e}")
+        if str(winner.get("script") or "").endswith(("train_asr_v3.py", "train_w2vbert_ctc_v3.py", "train_qwen3_asr_v3.py")):
+            c_args = _set_flag(c_args, "--source-weights", sw_str)
+
+        proposals.append({
+            "exp_id": child_id,
+            "parent_id": w_eid,
+            "mutation": f"curriculum_{worst_sp}_lr{new_lr:.1e}",
+            "track": str(winner["track"]),
+            "preferred_account": "karim" if winner["track"] in ("asr_mobile", "asr_largev3", "asr_w2vbert") else "muhib",
+            "session_prefix": f"shobdo-v3-{winner['track'].replace('_', '-')[:12]}",
+            "hf_repo": str(winner["hf_repo"]),
+            "hf_subdir": str(winner.get("hf_subdir") or ""),
+            "local_dir": f"results/v3/{child_id.lower()}",
+            "script": str(winner["script"]),
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 4.0,
+            "model_size_mb": float(winner.get("model_size_mb") or 1550.0),
+            "hypothesis": f"Mutate {w_eid}: target worst split ({worst_sp}), steps={new_steps}, lr={new_lr:.2e}",
+            "args": c_args,
+        })
+
+    # 3. Greedy Model Soup when >= 2 compatible Whisper-turbo KEEP branches exist
+    whisper_keeps = [
+        n for n in nodes.values()
+        if str(n.get("status") or "") == "KEEP"
+        and str(n.get("track") or "") in ("asr_flagship", "asr_dialects", "asr_full")
+    ]
+    if len(whisper_keeps) >= 2:
+        soup_base = {
+            "track": "asr_soup",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v3-soup",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "challengers/asr_v6_soup",
+            "local_dir": "results/v3/asr_v6_soup",
+            "script": "scripts/v3/model_soup_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 2.0,
+            "mutation": "greedy_model_soup",
+            "model_size_mb": 1550.0,
+            "args": [
+                "--mode", "soup",
+                "--base-model", "openai/whisper-large-v3-turbo",
+                "--candidates", "muhib-karim/shobdo-v3-asr::,muhib-karim/shobdo-v3-asr::challengers/asr_v4_dialect,muhib-karim/shobdo-v3-asr::challengers/asr_v5_dialect_telecom,muhib-karim/shobdo-v3-asr::challengers/asr_v5_turbo_full,muhib-karim/shobdo-v3-asr::challengers/asr_r64",
+                "--out-repo", "muhib-karim/shobdo-v3-asr",
+                "--out-subdir", "challengers/asr_v6_soup",
+            ],
+        }
+        if (
+            nodes.get("V3-SOUP-01", {}).get("status") == "CRASH"
+            and "V3-SOUP-02" not in done_or_queued
+            and not families.get("asr_soup::challengers/asr_v6_soup", {}).get("pruned")
+        ):
+            proposals.append({
+                **soup_base,
+                "exp_id": "V3-SOUP-02",
+                "parent_id": "V3-SOUP-01",
+                "hypothesis": "Greedy weight-space Model Soup over shape-compatible Whisper-large-v3-turbo checkpoints",
+            })
+        elif nodes.get("V3-SOUP-01", {}).get("status") != "CRASH" and "V3-SOUP-01" not in done_or_queued:
+            proposals.append({
+                **soup_base,
+                "exp_id": "V3-SOUP-01",
+                "hypothesis": "Greedy weight-space Model Soup over top Whisper-large-v3-turbo checkpoints",
+            })
+
+    # 4. Consensus Pseudo-Labeling + Mobile Distillation once flagship + >=1 challenger finished
+    if len(asr_keeps) >= 2 and "V3-PSEUDO-01" not in done_or_queued:
+        proposals.append({
+            "exp_id": "V3-PSEUDO-01",
+            "track": "asr_pseudo",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v3-pseudo",
+            "hf_repo": "muhib-karim/shobdo-v3-asr-corpus",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_pseudo",
+            "script": "scripts/v3/model_soup_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 3.0,
+            "mutation": "cross_arch_pseudo_consensus",
+            "hypothesis": "Generate high-agreement consensus pseudo-labels from unlabeled CommonVoice 22 other split",
+            "args": [
+                "--mode", "pseudo",
+                "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus",
+                "--max-clips", "25000",
+            ],
+        })
+    elif nodes.get("V3-PSEUDO-01", {}).get("status") == "KEEP":
+        if "V3-MOB-DISTILL-01" not in done_or_queued:
+            mob_spec = dict(by_id["V3-MOB-V6-01"])
+            mob_spec["exp_id"] = "V3-MOB-DISTILL-01"
+            mob_spec["parent_id"] = "V3-PSEUDO-01"
+            mob_spec["mutation"] = "noisy_student_mobile_distill"
+            mob_spec["args"] = _set_flag(list(mob_spec["args"]), "--pseudo-manifest", "muhib-karim/shobdo-v3-asr-corpus::pseudo/consensus_v1.parquet")
+            mob_spec["args"] = _set_flag(list(mob_spec["args"]), "--max-steps", "12000")
+            mob_spec["hypothesis"] = "Distill multi-architecture consensus pseudo-labels into Whisper-small (244M) mobile model"
+            proposals.append(mob_spec)
+        if "V3-ASR-DISTILL-01" not in done_or_queued and not families.get("asr_flagship::challengers/asr_v6_distill", {}).get("pruned"):
+            flag_d = dict(by_id["V3-ASR-ROOT-V6"])
+            flag_d["exp_id"] = "V3-ASR-DISTILL-01"
+            flag_d["parent_id"] = "V3-PSEUDO-01"
+            flag_d["hf_subdir"] = "challengers/asr_v6_distill"
+            flag_d["local_dir"] = "results/v3/asr_v6_distill"
+            flag_d["session_prefix"] = "shobdo-v3-asr-distill"
+            flag_d["mutation"] = "noisy_student_flagship_distill"
+            d_args = _set_flag(list(flag_d["args"]), "--hf-subdir", "challengers/asr_v6_distill")
+            d_args = _set_flag(d_args, "--pseudo-manifest", "muhib-karim/shobdo-v3-asr-corpus::pseudo/consensus_v1.parquet")
+            d_args = _set_flag(d_args, "--max-steps", "9000")
+            d_args = _set_flag(d_args, "--lr", "2.5e-5")
+            if "--warm-start-root" not in d_args:
+                d_args.append("--warm-start-root")
+            flag_d["args"] = d_args
+            flag_d["hypothesis"] = "Noisy-student distill multi-arch consensus pseudo-labels into Whisper-large-v3-turbo challenger"
+            proposals.append(flag_d)
+
+    # 5. Multi-Architecture ROVER Ensemble & External SOTA Head-to-Head Benchmark
+    distinct_arches = {str(n.get("track") or "") for n in nodes.values() if str(n.get("status") or "") == "KEEP"}
+    has_multi_arch = len(distinct_arches & {"asr_w2vbert", "asr_full", "asr_medium", "asr_qwen3", "asr_flagship"}) >= 2
+    if has_multi_arch and "V3-ENS-EVAL-01" not in done_or_queued:
+        proposals.append({
+            "exp_id": "V3-ENS-EVAL-01",
+            "track": "asr_ensemble",
+            "preferred_account": "muhib",
+            "session_prefix": "shobdo-v3-ens",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "",
+            "local_dir": "results/v3/asr_ensemble",
+            "script": "scripts/v3/model_soup_v3.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 1.8,
+            "mutation": "rover_multi_arch_eval",
+            "model_size_mb": 3500.0,
+            "hypothesis": "ROVER weighted word-confusion ensemble across Whisper + W2V-BERT + Qwen3-ASR + Mobile architectures",
+            "args": ["--mode", "ensemble-eval", "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus"],
+        })
+    elif str((nodes.get("V3-ENS-EVAL-01") or {}).get("status") or "") == "KEEP" and "V3-ENS-EVAL-02" not in done_or_queued:
+        best_flag_wer = min(
+            [float(n.get("composite_wer") or 999.0) for n in nodes.values() if str(n.get("track") or "") == "asr_flagship" and str(n.get("status") or "") == "KEEP"],
+            default=999.0,
+        )
+        best_ctc_wer = min(
+            [float(n.get("composite_wer") or 999.0) for n in nodes.values() if str(n.get("track") or "") == "asr_w2vbert" and str(n.get("status") or "") == "KEEP"],
+            default=999.0,
+        )
+        has_ens2_trigger = (
+            ("asr_qwen3" in distinct_arches)
+            or ("asr_soup" in distinct_arches)
+            or (best_flag_wer < 33.5 and best_ctc_wer < 45.0)
+        )
+        if has_ens2_trigger:
+            proposals.append({
+                "exp_id": "V3-ENS-EVAL-02",
+                "parent_id": "V3-ENS-EVAL-01",
+                "track": "asr_ensemble",
+                "preferred_account": "muhib",
+                "session_prefix": "shobdo-v3-ens-v2",
+                "hf_repo": "muhib-karim/shobdo-v3-asr",
+                "hf_subdir": "",
+                "local_dir": "results/v3/asr_ensemble",
+                "script": "scripts/v3/model_soup_v3.py",
+                "tiers": "H100,A100,G4,L4,T4-HM,T4",
+                "max_hours": 1.8,
+                "mutation": "rover_multi_arch_refresh",
+                "model_size_mb": 3500.0,
+                "hypothesis": "Refresh ROVER + 5-gram KenLM ensemble with upgraded flagship, W2V-BERT CTC, Qwen3-ASR, and soup checkpoints",
+                "args": ["--mode", "ensemble-eval", "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus"],
+            })
+    if (corpus_ready or has_multi_arch) and "V3-SOTA-BENCH-01" not in done_or_queued:
+        proposals.append({
+            "exp_id": "V3-SOTA-BENCH-01",
+            "track": "asr_sota_bench",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v3-sota",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "",
+            "local_dir": "results/v3/sota_baselines",
+            "script": "scripts/v3/bench_v3_baselines.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 1.8,
+            "mutation": "external_sota_benchmark",
+            "hypothesis": "Head-to-head 5-split benchmark vs BanglaASR, Kaggle 1st-place tugstugi, whisper-large-v3, Qwen3-ASR-1.7B",
+            "args": ["--extra-sota-baselines", "--skip-doc", "--no-upload"],
+        })
+
+    sota1 = nodes.get("V3-SOTA-BENCH-01") or {}
+    if (
+        str(sota1.get("status") or "") == "KEEP"
+        and float(sota1.get("score") or 0.0) < 6.0
+        and "V3-SOTA-BENCH-02" not in done_or_queued
+    ):
+        proposals.append({
+            "exp_id": "V3-SOTA-BENCH-02",
+            "parent_id": "V3-SOTA-BENCH-01",
+            "track": "asr_sota_bench",
+            "preferred_account": "karim",
+            "session_prefix": "shobdo-v3-sota",
+            "hf_repo": "muhib-karim/shobdo-v3-asr",
+            "hf_subdir": "",
+            "local_dir": "results/v3/sota_baselines",
+            "script": "scripts/v3/bench_v3_baselines.py",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "max_hours": 2.0,
+            "mutation": "external_sota_benchmark_6of6",
+            "hypothesis": "Full 6/6 head-to-head SOTA benchmark with fixed BanglaASR Whisper routing, tugstugi legacy generation_config, and Qwen3-ASR auto-detect",
+            "args": ["--extra-sota-baselines", "--skip-doc", "--no-upload"],
+        })
+
+    return proposals
+
+
+def render_graph_svg(graph: dict[str, Any], out_path: Path = GRAPH_SVG_PATH) -> Path:
+    """Render an Alpona dark-obsidian Karpathy Experiment DAG & Pareto Frontier SVG (zero em-dashes)."""
+    from xml.sax.saxutils import escape
+
+    nodes = dict(graph.get("nodes") or {})
+    frontier = set(graph.get("pareto_frontier") or [])
+    edges = list(graph.get("edges") or [])
+
+    ordered_nodes = sorted(
+        nodes.values(),
+        key=lambda n: (str(n.get("created_at_utc") or ""), str(n.get("exp_id") or "")),
+    )[-16:]
+    pos_map: dict[str, tuple[float, float]] = {}
+    cols = 4
+    w, h = 1120, 620
+    card_w, card_h = 235, 76
+    gap_x, gap_y = 265, 110
+    start_x, start_y = 42, 128
+
+    for idx, n in enumerate(ordered_nodes):
+        r = idx // cols
+        c = idx % cols
+        pos_map[str(n["exp_id"])] = (start_x + c * gap_x, start_y + r * gap_y)
+
+    status_color = {
+        "KEEP": "#10b981",
+        "BASELINE": "#38bdf8",
+        "running": "#f59e0b",
+        "pending": "#64748b",
+        "DISCARD": "#f43f5e",
+        "CRASH": "#ef4444",
+    }
+
+    lines = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" role="img" aria-label="Shobdo v3.5 Karpathy Experiment Graph">',
+        '  <defs>',
+        '    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">',
+        '      <stop offset="0%" stop-color="#070b19"/><stop offset="100%" stop-color="#0f172a"/>',
+        '    </linearGradient>',
+        '  </defs>',
+        f'  <rect width="{w}" height="{h}" rx="16" fill="url(#bgGrad)"/>',
+        '  <rect x="20" y="18" width="1080" height="72" rx="10" fill="#111b33" stroke="#1e293b"/>',
+        '  <text x="40" y="47" font-family="system-ui, sans-serif" font-size="20" font-weight="800" fill="#f8fafc">Shobdo v3.5 Karpathy Experiment DAG &amp; WER-to-Zero Frontier</text>',
+        f'  <text x="40" y="72" font-family="monospace" font-size="12" fill="#94a3b8">Nodes: {len(nodes)} | Edges: {len(edges)} | Pareto Frontier: {escape(", ".join(sorted(frontier)) or "pending")}</text>',
+    ]
+
+    for ed in edges:
+        src = str(ed.get("from_id") or "")
+        dst = str(ed.get("to_id") or "")
+        if src in pos_map and dst in pos_map:
+            x1, y1 = pos_map[src]
+            x2, y2 = pos_map[dst]
+            lines.append(
+                f'  <line x1="{x1 + card_w / 2:.1f}" y1="{y1 + card_h:.1f}" '
+                f'x2="{x2 + card_w / 2:.1f}" y2="{y2:.1f}" stroke="#334155" stroke-width="1.8" stroke-dasharray="4 3"/>'
+            )
+
+    for n in ordered_nodes:
+        eid = str(n["exp_id"])
+        x, y = pos_map[eid]
+        st = str(n.get("status") or "pending")
+        col = status_color.get(st, "#94a3b8")
+        is_p = eid in frontier
+        stroke_w = "2.6" if is_p else "1.4"
+        badge = " *PARETO" if is_p else ""
+        sc = n.get("composite_wer") if n.get("composite_wer") is not None else n.get("score")
+        sc_txt = f"{float(sc):.2f}" if isinstance(sc, (int, float)) else "-"
+        tr = str(n.get("track") or "")
+        lines.extend([
+            f'  <rect x="{x:.1f}" y="{y:.1f}" width="{card_w}" height="{card_h}" rx="10" fill="#0b1224" stroke="{col}" stroke-width="{stroke_w}"/>',
+            f'  <text x="{x + 12:.1f}" y="{y + 24:.1f}" font-family="monospace" font-size="12" font-weight="700" fill="#f8fafc">{escape(eid[:24])}</text>',
+            f'  <text x="{x + 12:.1f}" y="{y + 44:.1f}" font-family="monospace" font-size="11" fill="#94a3b8">{escape(tr)} | {escape(st)}{escape(badge)}</text>',
+            f'  <text x="{x + 12:.1f}" y="{y + 63:.1f}" font-family="monospace" font-size="13" font-weight="700" fill="{col}">score={escape(sc_txt)}</text>',
+        ])
+
+    lines.append("</svg>\n")
+    out_text = "\n".join(lines).replace("\u2014", "-")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(out_text, encoding="utf-8")
+    return out_path

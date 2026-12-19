@@ -258,7 +258,269 @@ def analyze_autoresearch_ledger(tsv_path: Path | str) -> dict[str, Any]:
             "kept_share_of_non_baseline_budget_pct": round(100.0 * kept_s / nb_s, 4) if nb_s > 0.0 else 0.0, "gpu_breakdown": gpu_bd, "tracks": tracks}
 
 
+def corpus_paired_bootstrap_ci(
+    edits_a: Sequence[int | float],
+    lens_a: Sequence[int | float],
+    edits_b: Sequence[int | float] | None = None,
+    lens_b: Sequence[int | float] | None = None,
+    n_resamples: int = 2000,
+    seed: int = 20261219,
+    *,
+    alpha: float = 0.05,
+) -> dict[str, Any]:
+    """Bisani & Ney (2004) ratio-of-sums corpus error-rate 95% bootstrap CI and paired p-value.
+
+    Computes ``sum(edits_i) / sum(lens_i)`` over resampled utterances. When ``edits_b`` is
+    provided, uses identical resample indices for both systems (paired comparison: ``A - B``,
+    so negative ``diff`` indicates lower error rate for system A).
+    """
+    if isinstance(n_resamples, bool) or not isinstance(n_resamples, int) or n_resamples < 10:
+        raise ValueError(f"n_resamples must be an integer >= 10, got {n_resamples!r}")
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise ValueError(f"seed must be an integer, got {seed!r}")
+    af = _validate_finite_float("alpha", alpha)
+    if not (0.0 < af < 1.0):
+        raise ValueError(f"alpha must lie in (0, 1), got {af}")
+    if not edits_a or len(edits_a) != len(lens_a):
+        raise ValueError("edits_a and lens_a must be non-empty sequences of equal length")
+
+    ea = [_validate_finite_float(f"edits_a[{i}]", float(v)) for i, v in enumerate(edits_a)]
+    la = [_validate_finite_float(f"lens_a[{i}]", float(v)) for i, v in enumerate(lens_a)]
+    if any(v < 0.0 for v in ea) or any(v < 0.0 for v in la):
+        raise ValueError("edits_a and lens_a must be non-negative")
+    sum_la = sum(la)
+    if sum_la <= 0.0:
+        raise ValueError("sum(lens_a) must be strictly positive")
+
+    n = len(ea)
+    rate_a = sum(ea) / sum_la
+    paired = edits_b is not None
+    eb: list[float] = []
+    lb: list[float] = []
+    rate_b: float | None = None
+    if paired:
+        assert edits_b is not None
+        if len(edits_b) != n:
+            raise ValueError("edits_b must have the same length as edits_a")
+        lb_src = lens_a if lens_b is None else lens_b
+        if len(lb_src) != n:
+            raise ValueError("lens_b must have the same length as edits_a")
+        eb = [_validate_finite_float(f"edits_b[{i}]", float(v)) for i, v in enumerate(edits_b)]
+        lb = [_validate_finite_float(f"lens_b[{i}]", float(v)) for i, v in enumerate(lb_src)]
+        if any(v < 0.0 for v in eb) or any(v < 0.0 for v in lb):
+            raise ValueError("edits_b and lens_b must be non-negative")
+        sum_lb = sum(lb)
+        if sum_lb <= 0.0:
+            raise ValueError("sum(lens_b) must be strictly positive")
+        rate_b = sum(eb) / sum_lb
+
+    rng = random.Random(seed)
+    boot_a: list[float] = []
+    boot_b: list[float] = []
+    boot_diff: list[float] = []
+    for _ in range(n_resamples):
+        sa = sb = sla = slb = 0.0
+        for _j in range(n):
+            idx = rng.randrange(n)
+            sa += ea[idx]
+            sla += la[idx]
+            if paired:
+                sb += eb[idx]
+                slb += lb[idx]
+        ra = (sa / sla) if sla > 0.0 else rate_a
+        boot_a.append(ra)
+        if paired:
+            assert rate_b is not None
+            rb = (sb / slb) if slb > 0.0 else rate_b
+            boot_b.append(rb)
+            boot_diff.append(ra - rb)
+
+    def _quantiles(vals: list[float]) -> tuple[float, float, float]:
+        svals = sorted(vals)
+        m = len(svals)
+        lo = svals[max(0, int(round((af / 2.0) * (m - 1))))]
+        hi = svals[min(m - 1, int(round((1.0 - af / 2.0) * (m - 1))))]
+        mu = sum(svals) / m
+        se = math.sqrt(sum((x - mu) ** 2 for x in svals) / max(m - 1, 1))
+        return lo, hi, se
+
+    lo_a, hi_a, se_a = _quantiles(boot_a)
+    result: dict[str, Any] = {
+        "method": "bisani_ney_2004_ratio_bootstrap",
+        "n": n,
+        "n_resamples": n_resamples,
+        "seed": int(seed),
+        "alpha": af,
+        "sum_edits_a": round(sum(ea), 4),
+        "sum_lens_a": round(sum_la, 4),
+        "rate": round(rate_a, 6),
+        "rate_pct": round(rate_a * 100.0, 4),
+        "ci_low": round(lo_a, 6),
+        "ci_high": round(hi_a, 6),
+        "ci_low_pct": round(lo_a * 100.0, 4),
+        "ci_high_pct": round(hi_a * 100.0, 4),
+        "bootstrap_se": round(se_a, 6),
+        "bootstrap_se_pct": round(se_a * 100.0, 4),
+    }
+
+    if paired:
+        assert rate_b is not None
+        lo_b, hi_b, se_b = _quantiles(boot_b)
+        lo_d, hi_d, se_d = _quantiles(boot_diff)
+        obs_diff = rate_a - rate_b
+        identical = all(ea[i] == eb[i] and la[i] == lb[i] for i in range(n))
+        if identical:
+            p_val = 1.0
+        else:
+            cnt_le = sum(1 for d in boot_diff if d <= 0.0)
+            cnt_ge = sum(1 for d in boot_diff if d >= 0.0)
+            p_val = min(1.0, (2.0 * (min(cnt_le, cnt_ge) + 1.0)) / (len(boot_diff) + 1.0))
+        prob_a_lower = sum(1 for d in boot_diff if d < 0.0) / len(boot_diff)
+        result.update({
+            "paired": True,
+            "sum_edits_b": round(sum(eb), 4),
+            "sum_lens_b": round(sum(lb), 4),
+            "rate_a": round(rate_a, 6),
+            "rate_a_pct": round(rate_a * 100.0, 4),
+            "rate_b": round(rate_b, 6),
+            "rate_b_pct": round(rate_b * 100.0, 4),
+            "ci_b_low": round(lo_b, 6),
+            "ci_b_high": round(hi_b, 6),
+            "ci_b_low_pct": round(lo_b * 100.0, 4),
+            "ci_b_high_pct": round(hi_b * 100.0, 4),
+            "bootstrap_se_b": round(se_b, 6),
+            "diff": round(obs_diff, 6),
+            "diff_pct": round(obs_diff * 100.0, 4),
+            "diff_ci_low": round(lo_d, 6),
+            "diff_ci_high": round(hi_d, 6),
+            "diff_ci_low_pct": round(lo_d * 100.0, 4),
+            "diff_ci_high_pct": round(hi_d * 100.0, 4),
+            "diff_bootstrap_se": round(se_d, 6),
+            "excludes_zero": bool(lo_d > 0.0 or hi_d < 0.0),
+            "relative_change_pct": round((obs_diff / rate_b) * 100.0, 4) if rate_b > 0.0 else None,
+            "prob_a_lower": round(prob_a_lower, 6),
+            "p_value": _format_p_value(p_val),
+            "significant_05": bool(p_val < 0.05),
+            "significant_01": bool(p_val < 0.01),
+        })
+    else:
+        result["paired"] = False
+
+    return sanitize_finite(result)
+
+
+def _bin_pmf_log(n: int, i: int) -> float:
+    return math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1) - n * math.log(2.0)
+
+
+def mcnemar_exact_test(
+    correct_a: Sequence[bool | int],
+    correct_b: Sequence[bool | int],
+) -> dict[str, Any]:
+    """Exact two-sided binomial McNemar test on paired binary correctness indicators."""
+    if not correct_a or len(correct_a) != len(correct_b):
+        raise ValueError("correct_a and correct_b must be non-empty sequences of equal length")
+
+    def _to_bit(name: str, val: bool | int) -> int:
+        if isinstance(val, bool):
+            return 1 if val else 0
+        if isinstance(val, int) and val in (0, 1):
+            return int(val)
+        raise ValueError(f"{name} must contain booleans or 0/1 ints, got {val!r}")
+
+    bits_a = [_to_bit(f"correct_a[{i}]", v) for i, v in enumerate(correct_a)]
+    bits_b = [_to_bit(f"correct_b[{i}]", v) for i, v in enumerate(correct_b)]
+    n = len(bits_a)
+    both_correct = sum(1 for a, b in zip(bits_a, bits_b) if a == 1 and b == 1)
+    both_wrong = sum(1 for a, b in zip(bits_a, bits_b) if a == 0 and b == 0)
+    b_cnt = sum(1 for a, b in zip(bits_a, bits_b) if a == 1 and b == 0)
+    c_cnt = sum(1 for a, b in zip(bits_a, bits_b) if a == 0 and b == 1)
+    discordant = b_cnt + c_cnt
+
+    if discordant == 0:
+        p_val = 1.0
+    else:
+        k = min(b_cnt, c_cnt)
+        # Sum exact Binomial(discordant, 0.5) tail in log-space to avoid overflow.
+        tail = sum(math.exp(_bin_pmf_log(discordant, i)) for i in range(k + 1))
+        p_val = min(1.0, 2.0 * tail)
+
+    acc_a = sum(bits_a) / n
+    acc_b = sum(bits_b) / n
+    odds_ratio: float | None = round(b_cnt / c_cnt, 6) if c_cnt > 0 else None
+
+    return sanitize_finite({
+        "method": "mcnemar_exact_binomial",
+        "n": n,
+        "b": b_cnt,
+        "c": c_cnt,
+        "both_correct": both_correct,
+        "both_wrong": both_wrong,
+        "discordant": discordant,
+        "acc_a": round(acc_a, 6),
+        "acc_b": round(acc_b, 6),
+        "diff_acc": round(acc_a - acc_b, 6),
+        "odds_ratio": odds_ratio,
+        "p_value": _format_p_value(p_val),
+        "significant_05": bool(p_val < 0.05),
+        "significant_01": bool(p_val < 0.01),
+    })
+
+
+def mapsswe_test(
+    edits_a: Sequence[int | float],
+    edits_b: Sequence[int | float],
+) -> dict[str, Any]:
+    """Gillick & Cox (1989) Matched Pair Sentence-Segment Word Error (MAPSSWE) test.
+
+    Computes per-segment error difference ``d_i = edits_a[i] - edits_b[i]``, mean difference,
+    standard error, z-score, and two-sided normal p-value (negative ``mean_diff`` favors A).
+    """
+    if not edits_a or len(edits_a) != len(edits_b):
+        raise ValueError("edits_a and edits_b must be non-empty sequences of equal length")
+    ea = [_validate_finite_float(f"edits_a[{i}]", float(v)) for i, v in enumerate(edits_a)]
+    eb = [_validate_finite_float(f"edits_b[{i}]", float(v)) for i, v in enumerate(edits_b)]
+    if any(v < 0.0 for v in ea) or any(v < 0.0 for v in eb):
+        raise ValueError("edits_a and edits_b must be non-negative")
+
+    n = len(ea)
+    diffs = [a - b for a, b in zip(ea, eb)]
+    sum_diff = sum(diffs)
+    mean_diff = sum_diff / n
+    if n >= 2:
+        var_diff = max(0.0, sum((d - mean_diff) ** 2 for d in diffs) / (n - 1))
+        std_diff = math.sqrt(var_diff)
+        se_diff = std_diff / math.sqrt(n)
+    else:
+        std_diff = 0.0
+        se_diff = 0.0
+
+    if se_diff == 0.0:
+        z_score = 0.0
+        p_val = 1.0 if mean_diff == 0.0 else 0.0
+    else:
+        z_score = mean_diff / se_diff
+        p_val = two_sided_p_from_z(z_score)
+
+    return sanitize_finite({
+        "method": "mapsswe_gillick_cox_1989",
+        "n": n,
+        "sum_edits_a": round(sum(ea), 4),
+        "sum_edits_b": round(sum(eb), 4),
+        "sum_diff": round(sum_diff, 4),
+        "mean_diff": round(mean_diff, 6),
+        "std_diff": round(std_diff, 6),
+        "se_diff": round(se_diff, 6),
+        "z_score": round(z_score, 6),
+        "ci_95_low": round(mean_diff - Z_95 * se_diff, 6),
+        "ci_95_high": round(mean_diff + Z_95 * se_diff, 6),
+        "p_value": _format_p_value(p_val),
+        "significant_05": bool(p_val < 0.05),
+        "significant_01": bool(p_val < 0.01),
+    })
+
+
 __all__ = ["REQUIRED_LEDGER_COLUMNS", "VALID_LEDGER_STATUSES", "Z_95", "Z_99", "analyze_autoresearch_ledger", "cohens_h",
-           "cohens_h_interpretation", "fit_power_law_scaling", "holm_bonferroni_adjust", "log10_two_sided_p_from_z",
-           "newcombe_wilson_diff_ci", "normal_cdf", "paired_bootstrap_ci", "pct_to_count", "sanitize_finite",
-           "two_proportion_z_test", "two_sided_p_from_z", "wilson_ci"]
+           "cohens_h_interpretation", "corpus_paired_bootstrap_ci", "fit_power_law_scaling", "holm_bonferroni_adjust",
+           "log10_two_sided_p_from_z", "mapsswe_test", "mcnemar_exact_test", "newcombe_wilson_diff_ci", "normal_cdf",
+           "paired_bootstrap_ci", "pct_to_count", "sanitize_finite", "two_proportion_z_test", "two_sided_p_from_z", "wilson_ci"]
