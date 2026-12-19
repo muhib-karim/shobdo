@@ -1601,6 +1601,7 @@ def _load_peft_model_safe(
 
 
 def _save_model_safely(model: Any, processor: Any, save_dir: Path, backend: str, torch_mod: Any) -> None:
+    shutil.rmtree(save_dir, ignore_errors=True)
     save_dir.mkdir(parents=True, exist_ok=True)
     if backend == "tpu":
         _sync_device(torch_mod, backend)

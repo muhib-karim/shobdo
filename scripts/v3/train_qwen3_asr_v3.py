@@ -744,6 +744,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             return
         save_dir = ckpt_dir / "latest"
+        shutil.rmtree(save_dir, ignore_errors=True)
         save_dir.mkdir(parents=True, exist_ok=True)
         model.save_pretrained(save_dir)
         processor.save_pretrained(save_dir)

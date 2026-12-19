@@ -1442,6 +1442,32 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
         rg.record_outcome(g, "V5-W2VBERT-1300H-KENLM15M", {"status": "KEEP", "primary_metric": "asr_composite_wer_pct", "primary_val": "35.00", "score": 35.0, "step_or_epoch": "step_1500"})
         self.assertEqual(g["nodes"]["V5-W2VBERT-1300H-KENLM15M"]["crash_count"], 0)
 
+    def test_save_model_safely_wipes_stale_warm_vm_files(self) -> None:
+        asr_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py", "shobdo_test_asr_wipe_save")
+        w2v_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_w2vbert_ctc_v3.py", "shobdo_test_w2v_rogue_gen")
+        self.assertIn("generation_config.json", w2v_mod._ROGUE_CTC_ADAPTER_FILES)
+
+        qwen_src = (REPO_ROOT / "scripts" / "v3" / "train_qwen3_asr_v3.py").read_text(encoding="utf-8")
+        self.assertIn('save_dir = ckpt_dir / "latest"\n        shutil.rmtree(save_dir, ignore_errors=True)\n        save_dir.mkdir(parents=True, exist_ok=True)', qwen_src)
+
+        class _FakeSaver:
+            def __init__(self, fname: str) -> None:
+                self._fname = fname
+
+            def save_pretrained(self, d: Path, **_kw: object) -> None:
+                (Path(d) / self._fname).write_text("ok", encoding="utf-8")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            save_dir = Path(tmp) / "latest"
+            save_dir.mkdir(parents=True, exist_ok=True)
+            (save_dir / "adapter_config.json").write_text("{}", encoding="utf-8")
+            (save_dir / "generation_config.json").write_text("{}", encoding="utf-8")
+            asr_mod._save_model_safely(_FakeSaver("model.safetensors"), _FakeSaver("tokenizer_config.json"), save_dir, "cuda", None)
+            self.assertFalse((save_dir / "adapter_config.json").exists())
+            self.assertFalse((save_dir / "generation_config.json").exists())
+            self.assertTrue((save_dir / "model.safetensors").is_file())
+            self.assertTrue((save_dir / "tokenizer_config.json").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

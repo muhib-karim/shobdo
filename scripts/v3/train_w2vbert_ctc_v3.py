@@ -201,6 +201,7 @@ _ROGUE_CTC_ADAPTER_FILES = (
     "adapter_config.json",
     "adapter_model.safetensors",
     "adapter_model.bin",
+    "generation_config.json",
     "merges.txt",
     "normalizer.json",
     "tokenizer.json",
