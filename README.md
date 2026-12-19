@@ -61,12 +61,12 @@
 
 > **বাংলা কণ্ঠস্বর ও অফলাইন ডিক্টেশন:** Shobdo v2.0.0's 12 `<30 MB/shard` ONNX edge engines remain untouched and fully supported below. **Shobdo v3.5** ships a **7-repo open Bangla Voice OS** (`GGML/GGUF`, `CTranslate2`, `ONNX`, `KenLM-5G`, `Doc VLM`, and `24 kHz TTS`) trained on `259,351` clean-room utterances (`575.01h` packed FLAC).
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/11_shobdo_v35_research_quickstart_colab.ipynb) [**Interactive Command Center**](docs/shobdo_v35_command_center.html) · [**Live HF Studio Space**](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) · [**AutoResearch Ledger (92 runs)**](autoresearch/v3_results.tsv)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/11_shobdo_v35_research_quickstart_colab.ipynb) [**Interactive Command Center**](docs/shobdo_v35_command_center.html) · [**Live HF Studio Space**](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) · [**AutoResearch Ledger (103 runs)**](autoresearch/v3_results.tsv)
 
 | Shobdo v3.5 Repo | Hugging Face / Link | Base Model & Capabilities | Verified Telemetry (v35_snapshot.json) |
 | :--- | :--- | :--- | :--- |
 | **Live Bangla Studio (Free Space)**<br/>`শব্দ স্টুডিও` | [**`muhib-karim/shobdo-v3-studio`**](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | Static Space (`sdk: static`): Audio Compare Arena, Offline Downloads, 9-Class Error Lab, 334 DGDA Rx Explainer & Porcha Schema | Live interactive Space |
-| **Shobdo-ASR-v3-Mobile** (Dictation)<br/>`অফলাইন ডিক্টেশন` | [**`muhib-karim/shobdo-v3-asr-mobile`**](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile) | `openai/whisper-small` (`244M`) full fine-tune for Android (FUTO, WhisperBoard), iOS/MacWhisper & desktop | Step `7750`: SUBAK **`16.66%`** (`5.14%` CER, **#1**), FLEURS **`21.19%`**, Noisy `33.50%`, CV `28.60%`, Ben-10 **`72.77%`** (**#1**), W4 **`29.19%`** (**#1**), W5 `27.72%` |
+| **Shobdo-ASR-v3-Mobile** (Dictation)<br/>`অফলাইন ডিক্টেশন` | [**`muhib-karim/shobdo-v3-asr-mobile`**](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile) | `openai/whisper-small` (`244M`) full fine-tune for Android (FUTO, WhisperBoard), iOS/MacWhisper & desktop | Step `9600`: SUBAK **`14.47%`** (`4.51%` CER, **#1**), FLEURS **`19.86%`**, Noisy `31.77%`, CV `24.32%`, Ben-10 **`72.11%`** (**#1**), W4 **`27.60%`** (**#1**), W5 `25.65%` |
 | **Shobdo-ASR-v3** (Flagship)<br/>`বাংলা কণ্ঠস্বর` | [**`muhib-karim/shobdo-v3-asr`**](https://huggingface.co/muhib-karim/shobdo-v3-asr) | `openai/whisper-large-v3-turbo` (`809M`) LoRA `r=32` with 440-tok Bangla UTF-8 BPE for dialects & 5 dB telephony | Step `1`: SUBAK **`21.71%`** (`6.17%` CER), FLEURS **`24.64%`**, Noisy `37.19%`, CV `32.05%`, Ben-10 **`73.56%`**, W5 **`31.50%`** (`-11.38 pp` vs BanglaASR) |
 | **Shobdo-W2V-BERT-CTC**<br/>`নেটিভ বাংলা CTC` | [**`muhib-karim/shobdo-v3-asr-ctc`**](https://huggingface.co/muhib-karim/shobdo-v3-asr-ctc) | `facebook/w2v-bert-2.0` (`605M`, MIT) non-autoregressive native Bengali character CTC | Step `1174`: FLEURS `30.06%`, SUBAK `34.32%`, Noisy `45.56%`, CV `33.92%`, Ben-10 **`83.40%`** (**`41.25%` CER**) |
 | **Shobdo-Qwen3-ASR-1.7B**<br/>`কোয়েন বাংলা ASR` | [**`muhib-karim/shobdo-v3-asr-qwen`**](https://huggingface.co/muhib-karim/shobdo-v3-asr-qwen) | `Qwen/Qwen3-ASR-1.7B` (Apache-2.0) native Bengali BPE LoRA `r=32` | Step `1000`: FLEURS `24.69%`, SUBAK `27.86%`, CV `30.27%`, W5 `36.34%` |
@@ -78,14 +78,14 @@
 
 | Model (`n=100` / split) | SUBAK.KO | FLEURS | Noisy 5dB | CV-17 | Ben-10 | 4-Split W4 | 5-Split W5 |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Shobdo Mobile 244M** (`step 7750`) | **`16.66%` (#1)** | `21.19%` | `33.50%` | `28.60%` | **`72.77%` (#1)** | **`29.19%` (#1)** | `27.72%` |
+| **Shobdo Mobile 244M** (`step 9600`) | **`14.47%` (#1)** | `19.86%` | `31.77%` | `24.32%` | **`72.11%` (#1)** | **`27.60%` (#1)** | `25.65%` |
 | **Shobdo Flagship 809M** (`step 1`) | `21.71%` | `24.64%` | `37.19%` | `32.05%` | `73.56%` | `32.83%` | `31.50%` |
 | **Shobdo ROVER Ensemble** (4-arch) | `22.26%` | `23.05%` | `34.87%` | `26.83%` | `71.39%` | `31.80%` | `29.95%` |
 | tugstugi Whisper-Med (Kaggle #1) | `20.94%` | `16.04%` | `28.77%` | `10.02%` | `80.13%` | `29.28%` | `25.17%` |
 | BanglaASR (CV-tuned) | `44.15%` | `31.70%` | `65.36%` | `1.98%` | `94.00%` | `50.45%` | `42.88%` |
 | Whisper-large-v3 (Zero-Shot) | `85.21%` | `82.26%` | `102.69%` | `130.38%` | `105.75%` | `89.88%` | `95.92%` |
 
-_Deltas (lower WER is better): Mobile 244M beats tugstugi on SUBAK.KO (`-4.28 pp`), Ben-10 (`-7.36 pp`), and 4-split W4 (`-0.09 pp`); Flagship 809M beats BanglaASR on 5-split W5 (`-11.38 pp`). BanglaASR was trained directly on Common Voice (`1.98%`)._
+_Deltas (lower WER is better): Mobile 244M beats tugstugi on SUBAK.KO (`-6.47 pp`), Ben-10 (`-8.02 pp`), and 4-split W4 (`-1.68 pp`); Flagship 809M beats BanglaASR on 5-split W5 (`-11.38 pp`). BanglaASR was trained directly on Common Voice (`1.98%`)._
 
 ### 3-Line v3.5 Quickstart
 

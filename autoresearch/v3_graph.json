@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-19T17:12:35Z",
+  "updated_at_utc": "2026-12-19T20:23:57Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -1039,7 +1039,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:44:43Z",
-      "updated_at_utc": "2026-12-19T16:50:48Z",
+      "updated_at_utc": "2026-12-19T20:19:10Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -3147,7 +3147,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T07:07:24Z",
-      "updated_at_utc": "2026-12-19T17:04:06Z",
+      "updated_at_utc": "2026-12-19T20:19:55Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -4022,7 +4022,7 @@
       "parent_id": null,
       "hf_repo": "muhib-karim/shobdo-v3-asr",
       "hf_subdir": "challengers/asr_v7_medium_full",
-      "model_size_mb": 1480.0,
+      "model_size_mb": 1530.0,
       "hypothesis": "Train 24-decoder-layer Whisper-medium Full FT (Kaggle #1 architecture) with dropout=0.10, beam=4, clean balanced weights",
       "script": "scripts/v3/train_asr_v3.py",
       "args": [
@@ -4087,7 +4087,14 @@
       ],
       "status": "running",
       "created_at_utc": "2026-12-19T08:55:57Z",
-      "updated_at_utc": "2026-12-19T14:14:38Z"
+      "updated_at_utc": "2026-12-19T18:31:06Z",
+      "primary_metric": "asr_composite_wer_pct",
+      "score": null,
+      "composite_wer": null,
+      "split_wers": {},
+      "step_or_epoch": "rc=0",
+      "gpu": "V5E1",
+      "elapsed_s": 15383.3
     },
     "V4-ASR-LV3-R128-01": {
       "exp_id": "V4-ASR-LV3-R128-01",
@@ -4158,9 +4165,9 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "CRASH",
+      "status": "running",
       "created_at_utc": "2026-12-19T08:56:07Z",
-      "updated_at_utc": "2026-12-19T17:10:34Z",
+      "updated_at_utc": "2026-12-19T17:12:56Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -4894,9 +4901,22 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "running",
+      "status": "DISCARD",
       "created_at_utc": "2026-12-19T15:12:55Z",
-      "updated_at_utc": "2026-12-19T15:46:12Z"
+      "updated_at_utc": "2026-12-19T19:01:51Z",
+      "primary_metric": "asr_composite_wer_pct",
+      "score": 41.877,
+      "composite_wer": 41.877,
+      "split_wers": {
+        "fleurs_bn_test": 30.01,
+        "subakko_bd_test": 34.5,
+        "subakko_noisy_5db": 45.74,
+        "ben10_dialect_test": 83.37,
+        "commonvoice_bn_test": 34.34
+      },
+      "step_or_epoch": "step_1174",
+      "gpu": "V5E1",
+      "elapsed_s": 4650.7
     },
     "V5-QWEN3-17B-1300H-R64": {
       "exp_id": "V5-QWEN3-17B-1300H-R64",
@@ -4957,7 +4977,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T15:13:05Z",
-      "updated_at_utc": "2026-12-19T17:09:37Z"
+      "updated_at_utc": "2026-12-19T20:17:25Z"
     },
     "V5-MOB-1300H-PUSH": {
       "exp_id": "V5-MOB-1300H-PUSH",
@@ -5026,9 +5046,141 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "running",
+      "status": "KEEP",
       "created_at_utc": "2026-12-19T15:13:33Z",
-      "updated_at_utc": "2026-12-19T16:36:18Z"
+      "updated_at_utc": "2026-12-19T20:23:57Z",
+      "primary_metric": "mobile_composite_wer_pct",
+      "score": 17.165,
+      "composite_wer": 17.165,
+      "split_wers": {
+        "fleurs_bn_test": 19.86,
+        "subakko_bd_test": 14.47,
+        "subakko_noisy_5db": 31.77,
+        "ben10_dialect_test": 72.11,
+        "commonvoice_bn_test": 24.32
+      },
+      "step_or_epoch": "step_9600",
+      "gpu": "L4",
+      "elapsed_s": 13658.1
+    },
+    "V3-QWEN3-ASR-17B-01-M5-M1-M1": {
+      "exp_id": "V3-QWEN3-ASR-17B-01-M5-M1-M1",
+      "track": "asr_qwen3",
+      "parent_id": "V3-QWEN3-ASR-17B-01-M5-M1",
+      "hf_repo": "muhib-karim/shobdo-v3-asr-qwen",
+      "hf_subdir": "",
+      "model_size_mb": 1650.0,
+      "hypothesis": "Mutate V3-QWEN3-ASR-17B-01-M5-M1: target worst split (ben10_dialect_test), steps=10000, lr=2.24e-05",
+      "script": "scripts/v3/train_qwen3_asr_v3.py",
+      "args": [
+        "--hf-repo",
+        "muhib-karim/shobdo-v3-asr-qwen",
+        "--base-model",
+        "Qwen/Qwen3-ASR-1.7B",
+        "--lora-r",
+        "32",
+        "--max-steps",
+        "10000",
+        "--max-minutes",
+        "195",
+        "--eval-every",
+        "250",
+        "--lr",
+        "2.24e-05",
+        "--ema-decay",
+        "0.999",
+        "--noise-prob",
+        "0.25",
+        "--speed-perturb-prob",
+        "0.20",
+        "--corpus-repo",
+        "muhib-karim/shobdo-v3-asr-corpus",
+        "--max-subak-shards",
+        "47",
+        "--max-indictts",
+        "10000",
+        "--max-ben10",
+        "10000",
+        "--max-cv",
+        "35000",
+        "--cv-repo",
+        "fsicoli/common_voice_22_0",
+        "--max-telecom",
+        "15000",
+        "--max-banglish",
+        "5500",
+        "--max-shrutilipi",
+        "120000",
+        "--eval-n",
+        "100",
+        "--include-fleurs-train",
+        "--source-balanced",
+        "--source-weights",
+        "ben10=0.36,subakko=0.22,shrutilipi=0.16,telecom=0.12,common_voice=0.08,banglish=0.06"
+      ],
+      "status": "pending",
+      "created_at_utc": "2026-12-19T17:18:48Z",
+      "updated_at_utc": "2026-12-19T20:17:35Z"
+    },
+    "V3-W2VBERT-01-M3-M12": {
+      "exp_id": "V3-W2VBERT-01-M3-M12",
+      "track": "asr_w2vbert",
+      "parent_id": "V3-W2VBERT-01-M3",
+      "hf_repo": "muhib-karim/shobdo-v3-asr-ctc",
+      "hf_subdir": "",
+      "model_size_mb": 590.0,
+      "hypothesis": "Mutate V3-W2VBERT-01-M3: target worst split (ben10_dialect_test), steps=10000, lr=4.15e-05",
+      "script": "scripts/v3/train_w2vbert_ctc_v3.py",
+      "args": [
+        "--hf-repo",
+        "muhib-karim/shobdo-v3-asr-ctc",
+        "--base-model",
+        "facebook/w2v-bert-2.0",
+        "--kenlm-repo",
+        "muhib-karim/shobdo-v3-rescorer",
+        "--max-steps",
+        "10000",
+        "--max-minutes",
+        "195",
+        "--eval-every",
+        "250",
+        "--lr",
+        "4.15e-05",
+        "--ema-decay",
+        "0.999",
+        "--noise-prob",
+        "0.25",
+        "--speed-perturb-prob",
+        "0.25",
+        "--export-onnx",
+        "--corpus-repo",
+        "muhib-karim/shobdo-v3-asr-corpus",
+        "--max-subak-shards",
+        "47",
+        "--max-indictts",
+        "10000",
+        "--max-ben10",
+        "10000",
+        "--max-cv",
+        "35000",
+        "--cv-repo",
+        "fsicoli/common_voice_22_0",
+        "--max-telecom",
+        "15000",
+        "--max-banglish",
+        "5500",
+        "--max-shrutilipi",
+        "120000",
+        "--eval-n",
+        "100",
+        "--include-fleurs-train",
+        "--source-balanced",
+        "--source-weights",
+        "ben10=0.36,subakko=0.22,shrutilipi=0.16,telecom=0.12,common_voice=0.08,banglish=0.06"
+      ],
+      "status": "running",
+      "created_at_utc": "2026-12-19T19:01:53Z",
+      "updated_at_utc": "2026-12-19T19:01:53Z"
     }
   },
   "edges": [
@@ -5466,10 +5618,21 @@
       "from_id": "V4-CORPUS-GATED-1500H",
       "to_id": "V5-MOB-1300H-PUSH",
       "mutation": "wave5_mobile_25k_1300h"
+    },
+    {
+      "from_id": "V3-QWEN3-ASR-17B-01-M5-M1",
+      "to_id": "V3-QWEN3-ASR-17B-01-M5-M1-M1",
+      "mutation": "curriculum_ben10_dialect_test_lr2.2e-05"
+    },
+    {
+      "from_id": "V3-W2VBERT-01-M3",
+      "to_id": "V3-W2VBERT-01-M3-M12",
+      "mutation": "curriculum_ben10_dialect_test_lr4.1e-05"
     }
   ],
   "pareto_frontier": [
-    "V3-MOB-V6-02"
+    "V3-MOB-V6-02",
+    "V5-MOB-1300H-PUSH"
   ],
   "families": {
     "asr_dialects::challengers/asr_v4_r64": {
@@ -5503,9 +5666,9 @@
       "pruned": false
     },
     "asr_mobile::root": {
-      "consecutive_discards": 1,
-      "keeps": 4,
-      "best_score": 18.925,
+      "consecutive_discards": 0,
+      "keeps": 5,
+      "best_score": 17.165,
       "pruned": false
     },
     "asr_full::challengers/asr_v5_turbo_full": {
@@ -5515,7 +5678,7 @@
       "pruned": true
     },
     "asr_w2vbert::root": {
-      "consecutive_discards": 0,
+      "consecutive_discards": 1,
       "keeps": 2,
       "best_score": 41.877,
       "pruned": false
@@ -5599,6 +5762,12 @@
       "pruned": false
     },
     "asr_largev3::challengers/asr_v7_largev3_r128": {
+      "consecutive_discards": 0,
+      "keeps": 0,
+      "best_score": null,
+      "pruned": false
+    },
+    "asr_medium::challengers/asr_v7_medium_full": {
       "consecutive_discards": 0,
       "keeps": 0,
       "best_score": null,
