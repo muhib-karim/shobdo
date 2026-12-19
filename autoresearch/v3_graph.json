@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-19T10:18:44Z",
+  "updated_at_utc": "2026-12-19T10:19:09Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -3391,9 +3391,22 @@
         "--beam-size",
         "5"
       ],
-      "status": "running",
+      "status": "KEEP",
       "created_at_utc": "2026-12-19T07:27:48Z",
-      "updated_at_utc": "2026-12-19T09:32:46Z"
+      "updated_at_utc": "2026-12-19T10:19:09Z",
+      "primary_metric": "asr_composite_wer_pct",
+      "score": 47.096,
+      "composite_wer": 47.096,
+      "split_wers": {
+        "fleurs_bn_test": 39.94,
+        "subakko_bd_test": 36.5,
+        "subakko_noisy_5db": 49.8,
+        "ben10_dialect_test": 85.81,
+        "commonvoice_bn_test": 37.37
+      },
+      "step_or_epoch": "rescore",
+      "gpu": "CPU",
+      "elapsed_s": 2781.2
     },
     "V3-W2VBERT-01-M3-M7": {
       "exp_id": "V3-W2VBERT-01-M3-M7",
@@ -4837,8 +4850,8 @@
     },
     "asr_rescore::root": {
       "consecutive_discards": 0,
-      "keeps": 0,
-      "best_score": null,
+      "keeps": 1,
+      "best_score": 47.096,
       "pruned": false
     },
     "asr_dialects::challengers/asr_v6_dialect_curr": {
