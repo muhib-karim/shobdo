@@ -224,6 +224,24 @@ def _format_prompt_and_target(processor, wav, target_text: str | None = None) ->
     return out, prompt_len
 
 
+def _iter_qwen_submodules(model: Any) -> list[Any]:
+    """Collect unique model/wrapper/thinker/language_model nodes via BFS."""
+    nodes: list[Any] = []
+    seen_ids: set[int] = set()
+    bfs = [model]
+    while bfs:
+        cur = bfs.pop(0)
+        if cur is None or id(cur) in seen_ids:
+            continue
+        seen_ids.add(id(cur))
+        nodes.append(cur)
+        for attr in ("base_model", "model", "thinker", "language_model"):
+            nxt = getattr(cur, attr, None)
+            if nxt is not None and id(nxt) not in seen_ids:
+                bfs.append(nxt)
+    return nodes
+
+
 def evaluate_qwen3(model, processor, wrapper, eval_sets: dict[str, list[dict[str, Any]]], *, device: str, dtype) -> dict[str, dict[str, Any]]:
     import contextlib
     import jiwer
@@ -232,6 +250,25 @@ def evaluate_qwen3(model, processor, wrapper, eval_sets: dict[str, list[dict[str
     from scripts.v3.train_asr_v3 import _load_pcm16, canonicalize_bangla_target, normalize_eval_text
 
     model.eval()
+    eval_nodes = _iter_qwen_submodules(model)
+    saved_use_cache: list[tuple[Any, Any]] = []
+    for node in eval_nodes:
+        cfg = getattr(node, "config", None)
+        if cfg is not None and hasattr(cfg, "use_cache"):
+            saved_use_cache.append((cfg, getattr(cfg, "use_cache")))
+            try:
+                cfg.use_cache = True
+            except Exception:
+                pass
+    disabled_gc_nodes: list[Any] = []
+    for node in eval_nodes:
+        if bool(getattr(node, "is_gradient_checkpointing", False)) and callable(getattr(node, "gradient_checkpointing_disable", None)):
+            try:
+                node.gradient_checkpointing_disable()
+                disabled_gc_nodes.append(node)
+            except Exception:
+                pass
+
     amp_mod = getattr(torch, "amp", None)
     autocast_fn = amp_mod.autocast if (amp_mod is not None and hasattr(amp_mod, "autocast")) else None
     results: dict[str, dict[str, Any]] = {}
@@ -243,68 +280,83 @@ def evaluate_qwen3(model, processor, wrapper, eval_sets: dict[str, list[dict[str
         if isinstance(sup, (list, tuple, set)) and "Bengali" in sup:
             wrapper_lang = "Bengali"
 
-    for name, items in eval_sets.items():
-        refs, hyps = [], []
-        warn_count = 0
-        for item_idx, it in enumerate(items, 1):
-            wav = _load_pcm16(Path(it["path"]))
-            hyp_txt = ""
-            used_wrapper_ok = False
-            if use_wrapper:
-                try:
-                    res = wrapper.transcribe(audio=(wav, 16000), language=wrapper_lang)
-                    hyp_txt = str(getattr(res[0], "text", res[0]) if res else "")
-                    used_wrapper_ok = True
-                except Exception as w_exc:
-                    if wrapper_lang is not None and "unsupported language" in str(w_exc).lower():
-                        wrapper_lang = None
-                        try:
-                            res = wrapper.transcribe(audio=(wav, 16000), language=None)
-                            hyp_txt = str(getattr(res[0], "text", res[0]) if res else "")
-                            used_wrapper_ok = True
-                        except Exception as w_exc2:
-                            w_exc = w_exc2
-                    if not used_wrapper_ok:
-                        print(f"[qwen3-asr] wrapper.transcribe fallback to model.generate: {w_exc}", flush=True)
-                        use_wrapper = False
+    try:
+        for name, items in eval_sets.items():
+            refs, hyps = [], []
+            warn_count = 0
+            for item_idx, it in enumerate(items, 1):
+                wav = _load_pcm16(Path(it["path"]))
+                hyp_txt = ""
+                used_wrapper_ok = False
+                if use_wrapper:
+                    try:
+                        res = wrapper.transcribe(audio=(wav, 16000), language=wrapper_lang)
+                        hyp_txt = str(getattr(res[0], "text", res[0]) if res else "")
+                        used_wrapper_ok = True
+                    except Exception as w_exc:
+                        if wrapper_lang is not None and "unsupported language" in str(w_exc).lower():
+                            wrapper_lang = None
+                            try:
+                                res = wrapper.transcribe(audio=(wav, 16000), language=None)
+                                hyp_txt = str(getattr(res[0], "text", res[0]) if res else "")
+                                used_wrapper_ok = True
+                            except Exception as w_exc2:
+                                w_exc = w_exc2
+                        if not used_wrapper_ok:
+                            print(f"[qwen3-asr] wrapper.transcribe fallback to model.generate: {w_exc}", flush=True)
+                            use_wrapper = False
 
-            if not used_wrapper_ok:
-                try:
-                    pinp, plen = _format_prompt_and_target(processor, wav, target_text=None)
-                    pinp_dev = {k: (v.to(device=device, dtype=dtype) if hasattr(v, "dtype") and v.is_floating_point() else v.to(device=device)) for k, v in pinp.items() if hasattr(v, "to")}
-                    ac_ctx = autocast_fn("cuda", dtype=dtype, enabled=(device == "cuda")) if autocast_fn is not None else contextlib.nullcontext()
-                    with torch.inference_mode(), ac_ctx:
-                        gen = model.generate(**pinp_dev, max_new_tokens=300, do_sample=False)
-                    gen_ids = getattr(gen, "sequences", gen)
-                    gen_suffix = (
-                        gen_ids[:, plen:]
-                        if (hasattr(gen_ids, "shape") and len(gen_ids.shape) >= 2 and gen_ids.shape[1] > plen)
-                        else gen_ids
-                    )
-                    tok = getattr(processor, "tokenizer", processor)
-                    hyp_txt = tok.batch_decode(gen_suffix, skip_special_tokens=True)[0]
-                    if "<asr_text>" in hyp_txt:
-                        hyp_txt = hyp_txt.split("<asr_text>", 1)[-1]
-                except Exception as e:
-                    if warn_count < 3:
-                        warn_count += 1
-                        print(f"[qwen3-asr] Eval item warning: {e}", flush=True)
-            refs.append(it["norm"])
-            hyps.append(normalize_eval_text(hyp_txt) or "<empty>")
-            if item_idx % 25 == 0 and item_idx < len(items):
-                print(f"[qwen3-asr]   eval {name}: {item_idx}/{len(items)} items...", flush=True)
+                if not used_wrapper_ok:
+                    try:
+                        pinp, plen = _format_prompt_and_target(processor, wav, target_text=None)
+                        pinp_dev = {k: (v.to(device=device, dtype=dtype) if hasattr(v, "dtype") and v.is_floating_point() else v.to(device=device)) for k, v in pinp.items() if hasattr(v, "to")}
+                        ac_ctx = autocast_fn("cuda", dtype=dtype, enabled=(device == "cuda")) if autocast_fn is not None else contextlib.nullcontext()
+                        with torch.inference_mode(), ac_ctx:
+                            gen = model.generate(**pinp_dev, max_new_tokens=300, do_sample=False)
+                        gen_ids = getattr(gen, "sequences", gen)
+                        gen_suffix = (
+                            gen_ids[:, plen:]
+                            if (hasattr(gen_ids, "shape") and len(gen_ids.shape) >= 2 and gen_ids.shape[1] > plen)
+                            else gen_ids
+                        )
+                        tok = getattr(processor, "tokenizer", processor)
+                        hyp_txt = tok.batch_decode(gen_suffix, skip_special_tokens=True)[0]
+                        if "<asr_text>" in hyp_txt:
+                            hyp_txt = hyp_txt.split("<asr_text>", 1)[-1]
+                    except Exception as e:
+                        if warn_count < 3:
+                            warn_count += 1
+                            print(f"[qwen3-asr] Eval item warning: {e}", flush=True)
+                refs.append(it["norm"])
+                hyps.append(normalize_eval_text(hyp_txt) or "<empty>")
+                if item_idx % 25 == 0 and item_idx < len(items):
+                    print(f"[qwen3-asr]   eval {name}: {item_idx}/{len(items)} items...", flush=True)
 
-        if not refs:
-            results[name] = {"wer_pct": 100.0, "cer_pct": 100.0, "canonical_wer_pct": 100.0, "n": 0}
-            continue
-        wer = float(jiwer.wer(refs, hyps)) * 100.0
-        cer = float(jiwer.cer(refs, hyps)) * 100.0
-        can_refs = [normalize_eval_text(canonicalize_bangla_target(r)) or r for r in refs]
-        can_hyps = [normalize_eval_text(canonicalize_bangla_target(h)) or "<empty>" for h in hyps]
-        can_wer = float(jiwer.wer(can_refs, can_hyps)) * 100.0
-        results[name] = {"wer_pct": round(wer, 2), "cer_pct": round(cer, 2), "canonical_wer_pct": round(can_wer, 2), "n": len(refs)}
-        print(f"[qwen3-asr]   eval {name}: wer={wer:.2f}% cer={cer:.2f}% (n={len(refs)})", flush=True)
-    model.train()
+            if not refs:
+                results[name] = {"wer_pct": 100.0, "cer_pct": 100.0, "canonical_wer_pct": 100.0, "n": 0}
+                continue
+            wer = float(jiwer.wer(refs, hyps)) * 100.0
+            cer = float(jiwer.cer(refs, hyps)) * 100.0
+            can_refs = [normalize_eval_text(canonicalize_bangla_target(r)) or r for r in refs]
+            can_hyps = [normalize_eval_text(canonicalize_bangla_target(h)) or "<empty>" for h in hyps]
+            can_wer = float(jiwer.wer(can_refs, can_hyps)) * 100.0
+            results[name] = {"wer_pct": round(wer, 2), "cer_pct": round(cer, 2), "canonical_wer_pct": round(can_wer, 2), "n": len(refs)}
+            print(f"[qwen3-asr]   eval {name}: wer={wer:.2f}% cer={cer:.2f}% (n={len(refs)})", flush=True)
+    finally:
+        for cfg, prev_cache in saved_use_cache:
+            try:
+                cfg.use_cache = prev_cache
+            except Exception:
+                pass
+        for node in disabled_gc_nodes:
+            try:
+                node.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+            except Exception:
+                try:
+                    node.gradient_checkpointing_enable()
+                except Exception:
+                    pass
+        model.train()
     return results
 
 

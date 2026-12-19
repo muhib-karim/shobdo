@@ -4197,6 +4197,91 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
             src = (REPO_ROOT / rel).read_text(encoding="utf-8")
             self.assertIn("CMAKE_POLICY_VERSION_MINIMUM", src, f"Missing CMAKE_POLICY_VERSION_MINIMUM in {rel}")
 
+    def test_qwen3_eval_enables_kv_cache_and_restores_grad_checkpointing(self) -> None:
+        qwen_path = REPO_ROOT / "scripts" / "v3" / "train_qwen3_asr_v3.py"
+        qwen_mod = load_script_module(qwen_path, "shobdo_test_qwen3_kv_cache")
+        real_asr_mod = importlib.import_module("scripts.v3.train_asr_v3")
+
+        captured_states: list[tuple[bool, bool, bool]] = []
+        re_enable_kwargs: list[dict[str, Any]] = []
+        train_called: list[bool] = []
+
+        class _FakeGenTensor:
+            shape = (1, 5)
+
+            def __getitem__(self, item: Any) -> list[list[int]]:
+                return [[10, 11, 12]]
+
+        class _FakeInputIds:
+            shape = (1, 2)
+
+            def to(self, device: str = "cpu") -> "_FakeInputIds":
+                return self
+
+        class _FakeThinker:
+            def __init__(self) -> None:
+                self.config = types.SimpleNamespace(use_cache=False)
+                self.is_gradient_checkpointing = True
+
+            def gradient_checkpointing_disable(self) -> None:
+                self.is_gradient_checkpointing = False
+
+            def gradient_checkpointing_enable(self, **kwargs: Any) -> None:
+                self.is_gradient_checkpointing = True
+                re_enable_kwargs.append(kwargs)
+
+        class _FakePeftQwen:
+            peft_config = {"default": {}}
+
+            def __init__(self) -> None:
+                self.config = types.SimpleNamespace(use_cache=False)
+                self.thinker = _FakeThinker()
+
+            def eval(self) -> None:
+                pass
+
+            def train(self) -> None:
+                train_called.append(True)
+
+            def generate(self, **kwargs: Any) -> Any:
+                captured_states.append(
+                    (self.config.use_cache, self.thinker.config.use_cache, self.thinker.is_gradient_checkpointing)
+                )
+                return types.SimpleNamespace(sequences=_FakeGenTensor())
+
+        class _FakeTok:
+            def batch_decode(self, seqs: Any, skip_special_tokens: bool = True) -> list[str]:
+                return ["<asr_text>বাংলা পরীক্ষা"]
+
+        class _FakeProc:
+            tokenizer = _FakeTok()
+
+            def __call__(self, **kwargs: Any) -> dict[str, Any]:
+                return {"input_ids": _FakeInputIds()}
+
+        torch_mod = types.ModuleType("torch")
+        torch_mod.inference_mode = contextlib.nullcontext
+        jiwer_mod = types.ModuleType("jiwer")
+        jiwer_mod.wer = lambda refs, hyps: 0.0 if refs == hyps else 1.0
+        jiwer_mod.cer = lambda refs, hyps: 0.0 if refs == hyps else 1.0
+
+        stub = _FakePeftQwen()
+        eval_sets = {"fleurs_bn_test": [{"path": "x.flac", "norm": "বাংলা পরীক্ষা"}]}
+        with (
+            mock.patch.dict(sys.modules, {"torch": torch_mod, "jiwer": jiwer_mod}),
+            mock.patch.object(real_asr_mod, "_load_pcm16", return_value=[0.0] * 160),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            ev = qwen_mod.evaluate_qwen3(stub, _FakeProc(), None, eval_sets, device="cpu", dtype="fp32")
+
+        self.assertEqual(ev["fleurs_bn_test"]["wer_pct"], 0.0)
+        self.assertEqual(captured_states, [(True, True, False)])
+        self.assertFalse(stub.config.use_cache)
+        self.assertFalse(stub.thinker.config.use_cache)
+        self.assertTrue(stub.thinker.is_gradient_checkpointing)
+        self.assertEqual(re_enable_kwargs, [{"gradient_checkpointing_kwargs": {"use_reentrant": False}}])
+        self.assertEqual(train_called, [True])
+
 
 if __name__ == "__main__":
     unittest.main()
