@@ -1401,6 +1401,15 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
         self.assertLessEqual(res2["composite_wer_pct"], res2["per_system"]["strong_only"]["composite_wer_pct"])
         self.assertEqual(res2["composite_wer_pct"], 0.0)
 
+    def test_train_asr_l4_small_full_ft_batch_and_oom_fail_fast(self) -> None:
+        asr_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py", "shobdo_test_asr_l4_oom")
+        cfg = asr_mod._compute_asr_batch_config("openai/whisper-small", 23.7, True)
+        self.assertEqual((cfg["train_bs"], cfg["grad_accum"], cfg["use_grad_ckpt"]), (8, 4, True))
+        asr_src = (REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py").read_text(encoding="utf-8")
+        self.assertIn("consecutive_oom_steps >= 5", asr_src)
+        self.assertIn("valid_mask = flat_labels != -100", asr_src)
+        self.assertIn("Auto-enabled gradient checkpointing after OOM step", asr_src)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1520,6 +1520,8 @@ def _compute_asr_batch_config(
             "use_grad_ckpt": bool(full_finetune and is_large_v3),
         }
     if vram_gb >= 22.0:
+        if is_small and full_finetune:
+            return {"train_bs": 8, "grad_accum": 4, "eval_bs": 20, "use_grad_ckpt": True}
         train_bs = 16 if is_small else (8 if full_finetune else 12)
         return {
             "train_bs": train_bs,
@@ -2464,6 +2466,7 @@ def main() -> int:
     step = resumed_step
     running_loss = 0.0
     loss_steps = 0
+    consecutive_oom_steps = 0
     weights_uploaded = resumed_from_hf
     optimizer.zero_grad(set_to_none=True)
 
@@ -2488,6 +2491,7 @@ def main() -> int:
                 micro_ok = 0
                 train_feat_dtype = (torch.float32 if (args.full_finetune and not is_tpu) else dtype)
                 for micro, (feats_cpu, dec_in_cpu, labels_cpu) in enumerate(step_micros):
+                    feats = dec_in = labels = out = logits = ce = loss = flat_labels = flat_logits = valid_mask = None
                     try:
                         feats = feats_cpu.to(device=device, dtype=train_feat_dtype, non_blocking=is_cuda)
                         dec_in = dec_in_cpu.to(device=device, non_blocking=is_cuda)
@@ -2499,17 +2503,30 @@ def main() -> int:
                             else (torch.amp.autocast("tpu", dtype=dtype, enabled=True) if is_tpu else contextlib.nullcontext())
                         )
                         with ac_ctx:
-                            out = model(input_features=feats, decoder_input_ids=dec_in, labels=labels)
                             if label_smoothing > 0.0:
-                                logits = out.logits.float()
-                                ce = torch.nn.functional.cross_entropy(
-                                    logits.view(-1, logits.size(-1)),
-                                    labels.view(-1),
-                                    ignore_index=-100,
-                                    label_smoothing=label_smoothing,
-                                )
+                                out = model(input_features=feats, decoder_input_ids=dec_in)
+                                if is_tpu:
+                                    logits = out.logits.float()
+                                    ce = torch.nn.functional.cross_entropy(
+                                        logits.view(-1, logits.size(-1)),
+                                        labels.view(-1),
+                                        ignore_index=-100,
+                                        label_smoothing=label_smoothing,
+                                    )
+                                else:
+                                    flat_labels = labels.view(-1)
+                                    valid_mask = flat_labels != -100
+                                    if not bool(valid_mask.any()):
+                                        continue
+                                    flat_logits = out.logits.view(-1, out.logits.size(-1))
+                                    ce = torch.nn.functional.cross_entropy(
+                                        flat_logits[valid_mask].float(),
+                                        flat_labels[valid_mask],
+                                        label_smoothing=label_smoothing,
+                                    )
                                 loss = ce / grad_accum
                             else:
+                                out = model(input_features=feats, decoder_input_ids=dec_in, labels=labels)
                                 loss = out.loss / grad_accum
                         if not torch.isfinite(loss):
                             print(f"[asr-v3] Non-finite loss at step={step} micro={micro}; skipping microbatch", flush=True)
@@ -2521,6 +2538,7 @@ def main() -> int:
                         micro_ok += 1
                         running_loss += float(loss.item())
                     except RuntimeError as oom_exc:
+                        feats = dec_in = labels = out = logits = ce = loss = flat_labels = flat_logits = valid_mask = None
                         err_l = str(oom_exc).lower()
                         if is_tpu and "failed state" in err_l:
                             raise RuntimeError(
@@ -2529,20 +2547,35 @@ def main() -> int:
                         oom_cls = getattr(torch.cuda, "OutOfMemoryError", ())
                         if isinstance(oom_exc, oom_cls) or "out of memory" in err_l:
                             if is_cuda:
+                                gc.collect()
                                 torch.cuda.empty_cache()
                             print(f"[asr-v3] OOM at step={step} micro={micro}; skipping microbatch", flush=True)
                             continue
                         raise
+                    finally:
+                        feats = dec_in = labels = out = logits = ce = loss = flat_labels = flat_logits = valid_mask = None
 
                 if micro_ok == 0:
+                    consecutive_oom_steps += 1
                     optimizer.zero_grad(set_to_none=True)
-                    if is_tpu and step <= 3:
+                    if is_cuda:
+                        gc.collect()
+                        torch.cuda.empty_cache()
+                        if consecutive_oom_steps == 1 and not use_grad_ckpt:
+                            try:
+                                model.gradient_checkpointing_enable()
+                                use_grad_ckpt = True
+                                print("[asr-v3] Auto-enabled gradient checkpointing after OOM step", flush=True)
+                            except Exception:
+                                pass
+                    if (is_tpu and (step - resumed_step) <= 3) or consecutive_oom_steps >= 5:
                         raise RuntimeError(
-                            f"TPU fatal: all {len(step_micros)} microbatches OOM'd/failed at step={step} "
-                            f"(bs={bs}, grad_ckpt={use_grad_ckpt})"
+                            f"Fatal: {consecutive_oom_steps} consecutive all-OOM steps at step={step} "
+                            f"(bs={bs}, grad_ckpt={use_grad_ckpt}, backend={backend})"
                         )
                     continue
 
+                consecutive_oom_steps = 0
                 loss_steps += 1
                 if scaler.is_enabled():
                     scaler.unscale_(optimizer)

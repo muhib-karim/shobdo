@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-19T15:31:01Z",
+  "updated_at_utc": "2026-12-19T16:30:45Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -1039,7 +1039,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:44:43Z",
-      "updated_at_utc": "2026-12-19T14:08:36Z",
+      "updated_at_utc": "2026-12-19T15:54:29Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -3071,16 +3071,22 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "running",
+      "status": "DISCARD",
       "created_at_utc": "2026-12-19T07:07:14Z",
-      "updated_at_utc": "2026-12-19T14:14:23Z",
+      "updated_at_utc": "2026-12-19T15:46:08Z",
       "primary_metric": "asr_composite_wer_pct",
-      "score": null,
-      "composite_wer": null,
-      "split_wers": {},
-      "step_or_epoch": "rc=1",
+      "score": 43.6,
+      "composite_wer": 43.6,
+      "split_wers": {
+        "fleurs_bn_test": 35.42,
+        "subakko_bd_test": 34.32,
+        "subakko_noisy_5db": 47.66,
+        "ben10_dialect_test": 80.31,
+        "commonvoice_bn_test": 32.46
+      },
+      "step_or_epoch": "step_250",
       "gpu": "V5E1",
-      "elapsed_s": 224.4
+      "elapsed_s": 5504.4
     },
     "V3-ASR-DIALECT-CURRICULUM-01": {
       "exp_id": "V3-ASR-DIALECT-CURRICULUM-01",
@@ -3139,9 +3145,9 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-19T07:07:24Z",
-      "updated_at_utc": "2026-12-19T14:09:20Z",
+      "updated_at_utc": "2026-12-19T16:30:45Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -3993,9 +3999,9 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-19T08:55:28Z",
-      "updated_at_utc": "2026-12-19T15:22:46Z"
+      "updated_at_utc": "2026-12-19T15:31:20Z"
     },
     "V4-ASR-MED-FULL-01": {
       "exp_id": "V4-ASR-MED-FULL-01",
@@ -4139,9 +4145,9 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-19T08:56:07Z",
-      "updated_at_utc": "2026-12-19T15:29:43Z"
+      "updated_at_utc": "2026-12-19T16:30:18Z"
     },
     "V4-GER-QWEN06B-01": {
       "exp_id": "V4-GER-QWEN06B-01",
@@ -4842,9 +4848,9 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-19T15:12:55Z",
-      "updated_at_utc": "2026-12-19T15:28:25Z"
+      "updated_at_utc": "2026-12-19T15:46:12Z"
     },
     "V5-QWEN3-17B-1300H-R64": {
       "exp_id": "V5-QWEN3-17B-1300H-R64",
@@ -4905,7 +4911,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T15:13:05Z",
-      "updated_at_utc": "2026-12-19T15:22:56Z"
+      "updated_at_utc": "2026-12-19T16:28:44Z"
     },
     "V5-MOB-1300H-PUSH": {
       "exp_id": "V5-MOB-1300H-PUSH",
@@ -5541,7 +5547,7 @@
       "pruned": false
     },
     "asr_flagship::challengers/asr_v6_turbo_r128_emb": {
-      "consecutive_discards": 0,
+      "consecutive_discards": 1,
       "keeps": 0,
       "best_score": null,
       "pruned": false
