@@ -1692,6 +1692,29 @@ def _refresh_report_best_effort() -> None:
         print(f"[autoresearch-v3] build_report warning: {exc}", flush=True)
 
 
+def _refresh_v35_artifacts_best_effort() -> None:
+    try:
+        res1 = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "scripts" / "v3" / "build_paper_v35_tables.py"), "--refresh-snapshot"],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        res2 = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "scripts" / "v3" / "build_command_center.py")],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        print(f"[autoresearch-v3] v35_tables rc={res1.returncode} command_center rc={res2.returncode}", flush=True)
+    except Exception as exc:
+        print(f"[autoresearch-v3] v35_artifacts warning: {exc}", flush=True)
+
+
 def _sync_git_best_effort(exp_id: str) -> None:
     """Best-effort commit and push of TSV/roadmap metrics when GITHUB_TOKEN is set."""
     gh_tok = (os.environ.get("GITHUB_TOKEN") or "").strip()
@@ -1716,6 +1739,10 @@ def _sync_git_best_effort(exp_id: str) -> None:
             "docs/charts/shobdo_v3_bangla_hero.svg",
             "autoresearch/v3_graph.json",
             "autoresearch/v3_graph.svg",
+            "results/telemetry/v35_snapshot.json",
+            "paper/generated/tables/tab_v35_sota.tex",
+            "paper/generated/tables/tab_v35_tracks.tex",
+            "docs/shobdo_v35_command_center.html",
         ):
             if (REPO_ROOT / extra_p).is_file():
                 targets.append(extra_p)
@@ -1935,8 +1962,11 @@ def main(argv: list[str] | None = None) -> int:
                     g_node = graph["nodes"][prev_eid]
                     if g_node.get("hf_repo") and g_node.get("script"):
                         is_exp_node = _is_export_spec(g_node)
+                        g_track = str(g_node.get("track") or "asr_flagship")
                         local_dir_fallback = f"results/v3/{str(g_node['exp_id']).lower()}"
-                        if is_exp_node:
+                        if g_track == "asr_rescore":
+                            local_dir_fallback = "results/v3/asr_rescore"
+                        elif is_exp_node:
                             local_dir_fallback = (
                                 "results/v3/asr_export_mobile"
                                 if "mobile" in str(g_node.get("hf_repo") or "")
@@ -1944,7 +1974,7 @@ def main(argv: list[str] | None = None) -> int:
                             )
                         meta = {
                             "exp_id": str(g_node["exp_id"]),
-                            "track": str(g_node.get("track") or "asr_flagship"),
+                            "track": g_track,
                             "hf_repo": str(g_node["hf_repo"]),
                             "hf_subdir": str(g_node.get("hf_subdir") or ""),
                             "local_dir": local_dir_fallback,
@@ -1954,7 +1984,7 @@ def main(argv: list[str] | None = None) -> int:
                             **(
                                 {"is_export": True, "tiers": "CPU-HM,CPU", "keep_warm": False}
                                 if is_exp_node
-                                else {}
+                                else ({"tiers": "CPU-HM,CPU", "keep_warm": False} if g_track == "asr_rescore" else {})
                             ),
                         }
                 if not meta:
@@ -1966,12 +1996,13 @@ def main(argv: list[str] | None = None) -> int:
                     "max_hours": float(meta.get("max_hours") or 3.6),
                     "args": list(meta.get("args") or []),
                 }
+                is_cpu_adopted = _prefers_cpu_tier(spec) or str(gpu).strip().upper() in ("CPU", "CPU-HM")
                 keep_warm_flag = (
                     bool(spec.get("keep_warm", True))
-                    and not _prefers_cpu_tier(spec)
+                    and not is_cpu_adopted
                     and (_is_high_tier_gpu(gpu) or _is_tpu_label(gpu))
                 )
-                adopted_lane = "cpu" if _prefers_cpu_tier(spec) else ("tpu" if _is_tpu_label(gpu) else "gpu")
+                adopted_lane = "cpu" if is_cpu_adopted else ("tpu" if _is_tpu_label(gpu) else "gpu")
                 register_node(graph, spec, status="running")
                 proc, log_p, lf = _spawn_launcher(
                     account=acct,
@@ -1995,7 +2026,7 @@ def main(argv: list[str] | None = None) -> int:
                     "keep_warm": keep_warm_flag,
                     "attached": True,
                 }
-                state["active"][spec["exp_id"]] = {"account": acct, "session": sess, "gpu": gpu, "pid": proc.pid}
+                state["active"][spec["exp_id"]] = {"account": acct, "session": sess, "gpu": gpu, "lane": adopted_lane, "pid": proc.pid}
                 state["experiments_launched"] += 1
                 _save_state(state)
                 print(f"[autoresearch-v3] Adopted {spec['exp_id']} ({acct}/{sess}, gpu={gpu}) pid={proc.pid}", flush=True)
@@ -2019,7 +2050,14 @@ def main(argv: list[str] | None = None) -> int:
         ):
             if not export_state[exp_kind]["done"]:
                 hub_exp = _fetch_hf_json(exp_repo, "offline_exports.json")
-                if isinstance(hub_exp, dict) and (hub_exp.get("artifacts") or hub_exp.get("exports")):
+                g_exp = (graph.get("nodes") or {}).get(exp_id_chk) if isinstance(graph.get("nodes"), dict) else None
+                stale_after_crash = (
+                    isinstance(g_exp, dict)
+                    and str(g_exp.get("status") or "") == "CRASH"
+                    and isinstance(hub_exp, dict)
+                    and str(g_exp.get("updated_at_utc") or "") > str(hub_exp.get("generated_at_utc") or "")
+                )
+                if isinstance(hub_exp, dict) and (hub_exp.get("artifacts") or hub_exp.get("exports")) and not stale_after_crash:
                     export_state[exp_kind]["done"] = True
                 elif not any(q.get("exp_id") == exp_id_chk for q in queue) and exp_id_chk not in active_jobs:
                     queue.insert(0, _make_export_job(exp_kind))
@@ -2290,8 +2328,9 @@ def main(argv: list[str] | None = None) -> int:
                             queue.insert(0, _make_export_job("flagship"))
 
                 if outcome["status"] == "KEEP":
-                    _refresh_report_best_effort()
                     _sync_cards_best_effort()
+                    _refresh_report_best_effort()
+                    _refresh_v35_artifacts_best_effort()
                     if track.startswith("asr") or _is_export_spec(spec):
                         _sync_space_best_effort()
                     _sync_git_best_effort(eid)

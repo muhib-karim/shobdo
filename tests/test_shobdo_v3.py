@@ -1229,6 +1229,9 @@ class TestV3TrainingAndCardsRegressions(unittest.TestCase):
                 return str(out_f)
 
             class _FakeHfApi:
+                def __init__(self, **_kw):
+                    pass
+
                 def list_repo_files(self, _repo, **_kw):
                     return ["samples/epoch_0_baseline/sample_00.wav", "samples/e1_s250/sample_00.wav"]
 

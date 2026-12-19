@@ -7,6 +7,7 @@ import argparse
 from datetime import datetime, timezone
 import json
 import math
+import os
 from pathlib import Path
 import re
 import shutil
@@ -17,6 +18,24 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_RESULTS_DIR = REPO_ROOT / "results" / "v3"
 DEFAULT_CARDS_DIR = Path("/tmp/shobdo_v3_cards")
 DEFAULT_ROADMAP_PATH = REPO_ROOT / "docs" / "SHOBDO_V3_ROADMAP.md"
+
+
+def _resolve_hf_token() -> str | None:
+    for env_key in ("HF_TOKEN", "HUGGING_FACE_HUB_TOKEN"):
+        tok = (os.environ.get(env_key) or "").strip()
+        if tok:
+            return tok
+    token_files = [
+        os.environ.get("SHOBDO_HF_TOKEN_FILE", ""),
+        str(Path.home() / ".cache" / "huggingface" / "token"),
+        "/home/ubuntu/.cache/huggingface/token",
+    ]
+    for fp in token_files:
+        if fp and Path(fp).is_file():
+            tok = Path(fp).read_text(encoding="utf-8").strip()
+            if tok:
+                return tok
+    return None
 
 try:
     if str(REPO_ROOT) not in sys.path:
@@ -203,12 +222,13 @@ def _fetch_from_hf(results_dir: Path, *, refresh: bool = False) -> None:
         (HF_REPOS["asr"], "nbest_rescore_metrics.json", results_dir / "asr_rescore" / "nbest_rescore_metrics.json"),
         (HF_REPOS["asr"], "ensemble_eval_metrics.json", results_dir / "asr_ensemble" / "eval_metrics.json"),
     ]
+    hf_tok = _resolve_hf_token()
     for repo_id, remote_name, local_path in targets:
         if local_path.is_file() and not refresh:
             print(f"[publish-v3] Using existing {local_path}", flush=True)
             continue
         try:
-            dl_path = Path(hf_hub_download(repo_id=repo_id, filename=remote_name, repo_type="model", force_download=bool(refresh)))
+            dl_path = Path(hf_hub_download(repo_id=repo_id, filename=remote_name, repo_type="model", force_download=bool(refresh), token=hf_tok))
             payload = json.loads(dl_path.read_text(encoding="utf-8"))
             if not isinstance(payload, dict):
                 raise ValueError("Downloaded JSON root is not an object")
@@ -225,7 +245,7 @@ def _list_tts_hf_samples(fetch_hf: bool) -> list[str]:
     try:
         from huggingface_hub import HfApi
 
-        files = HfApi().list_repo_files(HF_REPOS["tts"], repo_type="model")
+        files = HfApi(token=_resolve_hf_token()).list_repo_files(HF_REPOS["tts"], repo_type="model")
         return sorted(f for f in files if f.endswith(".wav") and (f.startswith("samples/") or "/samples/" in f))
     except Exception:
         return []
@@ -2209,7 +2229,7 @@ def _push_cards_to_hf(cards: dict[str, Path]) -> None:
             "huggingface_hub is required for --push. Install it or run with /tmp/shobdo_eval_venv/bin/python."
         ) from exc
 
-    api = HfApi()
+    api = HfApi(token=_resolve_hf_token())
     for track, card_path in cards.items():
         repo_id = _ALL_REPOS[track]
         slug = f"shobdo-v3-{track.replace('_', '-')}"

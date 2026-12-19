@@ -31,8 +31,24 @@ COLAB_EVAL_METRICS_PATH = Path("/content/v3_out/eval_metrics.json")
 WHISPER_CPP_REPO_URL = "https://github.com/ggml-org/whisper.cpp"
 OPENAI_WHISPER_REPO_URL = "https://github.com/openai/whisper"
 SNAPSHOT_IGNORE_PATTERNS: tuple[str, ...] = ("gguf/*", "ct2-int8/*", "onnx-int8/*", "merged/*", "samples/*")
+FULL_MODE_EXTRA_IGNORE_PATTERNS: tuple[str, ...] = (
+    "adapter_config.json",
+    "adapter_model.safetensors",
+    "adapter_model.bin",
+)
 BANGLA_UNICODE_RE = re.compile(r"[\u0980-\u09ff]")
 VALID_QUANT_RE = re.compile(r"^[a-z0-9_]+$")
+
+
+def _sanitize_generation_config_for_save(gen_cfg: Any) -> None:
+    """Enforce Bangla defaults and clear sampling-only flags when do_sample=False."""
+    gen_cfg.language = "bn"
+    gen_cfg.task = "transcribe"
+    gen_cfg.forced_decoder_ids = None
+    if not bool(getattr(gen_cfg, "do_sample", False)):
+        for attr in ("temperature", "top_p", "top_k"):
+            if getattr(gen_cfg, attr, None) is not None:
+                setattr(gen_cfg, attr, None)
 
 
 def _hf_write_token() -> str | None:
@@ -281,14 +297,24 @@ def _prepare_merged_checkpoint(
     snap_dir.mkdir(parents=True, exist_ok=True)
     merged_dir.mkdir(parents=True, exist_ok=True)
 
+    ignore_patterns = list(SNAPSHOT_IGNORE_PATTERNS)
+    if mode == "full":
+        ignore_patterns.extend(FULL_MODE_EXTRA_IGNORE_PATTERNS)
+
     _call_with_hf_retry(
         snapshot_download,
         hf_repo,
         local_dir=str(snap_dir),
-        ignore_patterns=list(SNAPSHOT_IGNORE_PATTERNS),
+        ignore_patterns=ignore_patterns,
         token=hf_tok,
         label=f"snapshot {hf_repo}",
     )
+
+    if mode == "full":
+        for fname in FULL_MODE_EXTRA_IGNORE_PATTERNS:
+            stale = snap_dir / fname
+            if stale.is_file() or stale.is_symlink():
+                stale.unlink()
 
     proc_src = str(snap_dir) if ((snap_dir / "preprocessor_config.json").is_file() and (snap_dir / "vocab.json").is_file()) else base_model
     processor = WhisperProcessor.from_pretrained(proc_src, language="bn", task="transcribe")
@@ -302,9 +328,7 @@ def _prepare_merged_checkpoint(
     else:
         raise ValueError(f"Unsupported mode: {mode!r}")
 
-    model.generation_config.language = "bn"
-    model.generation_config.task = "transcribe"
-    model.generation_config.forced_decoder_ids = None
+    _sanitize_generation_config_for_save(model.generation_config)
 
     model.save_pretrained(str(merged_dir), max_shard_size="10GB", safe_serialization=True)
     processor.save_pretrained(str(merged_dir))

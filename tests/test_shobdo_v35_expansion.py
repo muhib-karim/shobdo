@@ -541,5 +541,83 @@ class TestShobdoV35CliAndServer(unittest.TestCase):
                 self.assertIn("error", strict_json_loads(b_raw.decode("utf-8")))
 
 
+class TestWatchdogV35Regressions(unittest.TestCase):
+    def test_publish_v3_cards_resolve_hf_token(self) -> None:
+        import os
+        from unittest import mock
+
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "publish_v3_cards.py", "shobdo_test_pub_tok_v35")
+        with tempfile.TemporaryDirectory() as tmp:
+            tok_file = Path(tmp) / "hf_token"
+            tok_file.write_text("hf_from_file_123\n", encoding="utf-8")
+            with mock.patch.dict(os.environ, {"SHOBDO_HF_TOKEN_FILE": str(tok_file)}, clear=True):
+                self.assertEqual(mod._resolve_hf_token(), "hf_from_file_123")
+            with mock.patch.dict(os.environ, {"HF_TOKEN": "hf_env_456", "SHOBDO_HF_TOKEN_FILE": str(tok_file)}, clear=True):
+                self.assertEqual(mod._resolve_hf_token(), "hf_env_456")
+
+    def test_export_asr_mobile_full_mode_ignore_and_gen_config_sanitize(self) -> None:
+        import types
+
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "export_asr_mobile.py", "shobdo_test_exp_cfg_v35")
+        self.assertIn("adapter_config.json", mod.FULL_MODE_EXTRA_IGNORE_PATTERNS)
+        self.assertIn("adapter_model.safetensors", mod.FULL_MODE_EXTRA_IGNORE_PATTERNS)
+
+        gen_cfg = types.SimpleNamespace(
+            do_sample=False,
+            temperature=1e-6,
+            top_p=0.9,
+            top_k=50,
+            language="en",
+            task="translate",
+            forced_decoder_ids=[[1, 2]],
+        )
+        mod._sanitize_generation_config_for_save(gen_cfg)
+        self.assertEqual(gen_cfg.language, "bn")
+        self.assertEqual(gen_cfg.task, "transcribe")
+        self.assertIsNone(gen_cfg.forced_decoder_ids)
+        self.assertIsNone(gen_cfg.temperature)
+        self.assertIsNone(gen_cfg.top_p)
+        self.assertIsNone(gen_cfg.top_k)
+
+    def test_autoresearch_v35_artifact_refresh_and_git_sync_targets(self) -> None:
+        import os
+        from unittest import mock
+
+        ar = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_v35_sync")
+        calls: list[list[str]] = []
+        with mock.patch.object(
+            ar.subprocess,
+            "run",
+            side_effect=lambda cmd, **_kw: calls.append(list(cmd)) or subprocess.CompletedProcess(cmd, 0, stdout="", stderr=""),
+        ):
+            ar._refresh_v35_artifacts_best_effort()
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(any("build_paper_v35_tables.py" in part for part in calls[0]))
+        self.assertIn("--refresh-snapshot", calls[0])
+        self.assertTrue(any("build_command_center.py" in part for part in calls[1]))
+
+        git_calls: list[list[str]] = []
+
+        def _fake_git(cmd, **_kw):
+            git_calls.append(list(cmd))
+            if "status" in cmd:
+                return subprocess.CompletedProcess(cmd, 0, stdout=" M autoresearch/v3_results.tsv\n", stderr="")
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        with (
+            mock.patch.dict(os.environ, {"GITHUB_TOKEN": "tok_test"}, clear=True),
+            mock.patch.object(ar.subprocess, "run", side_effect=_fake_git),
+        ):
+            ar._sync_git_best_effort("V3-TEST-V35")
+        add_cmd = git_calls[2]
+        for req_path in (
+            "results/telemetry/v35_snapshot.json",
+            "paper/generated/tables/tab_v35_sota.tex",
+            "paper/generated/tables/tab_v35_tracks.tex",
+            "docs/shobdo_v35_command_center.html",
+        ):
+            self.assertIn(req_path, add_cmd, f"Missing {req_path} in git add command")
+
+
 if __name__ == "__main__":
     unittest.main()
