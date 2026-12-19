@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-19T17:04:48Z",
+  "updated_at_utc": "2026-12-19T17:12:35Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -3145,7 +3145,7 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "running",
+      "status": "pending",
       "created_at_utc": "2026-12-19T07:07:24Z",
       "updated_at_utc": "2026-12-19T17:04:06Z",
       "primary_metric": "asr_composite_wer_pct",
@@ -4158,9 +4158,16 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "running",
+      "status": "CRASH",
       "created_at_utc": "2026-12-19T08:56:07Z",
-      "updated_at_utc": "2026-12-19T17:03:39Z"
+      "updated_at_utc": "2026-12-19T17:10:34Z",
+      "primary_metric": "asr_composite_wer_pct",
+      "score": null,
+      "composite_wer": null,
+      "split_wers": {},
+      "step_or_epoch": "rc=1",
+      "gpu": "provisioning",
+      "elapsed_s": 41.8
     },
     "V4-GER-QWEN06B-01": {
       "exp_id": "V4-GER-QWEN06B-01",
@@ -4760,9 +4767,22 @@
         "--source-weights",
         "ben10=0.36,subakko=0.22,shrutilipi=0.16,telecom=0.12,common_voice=0.08,banglish=0.06"
       ],
-      "status": "running",
+      "status": "KEEP",
       "created_at_utc": "2026-12-19T12:38:07Z",
-      "updated_at_utc": "2026-12-19T14:14:43Z"
+      "updated_at_utc": "2026-12-19T17:12:35Z",
+      "primary_metric": "asr_composite_wer_pct",
+      "score": 38.55,
+      "composite_wer": 38.55,
+      "split_wers": {
+        "fleurs_bn_test": 24.69,
+        "subakko_bd_test": 27.86,
+        "subakko_noisy_5db": 48.84,
+        "ben10_dialect_test": 85.54,
+        "commonvoice_bn_test": 30.27
+      },
+      "step_or_epoch": "step_1000",
+      "gpu": "T4",
+      "elapsed_s": 10668.2
     },
     "V4-CORPUS-GATED-1500H": {
       "exp_id": "V4-CORPUS-GATED-1500H",
@@ -4937,7 +4957,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T15:13:05Z",
-      "updated_at_utc": "2026-12-19T17:01:15Z"
+      "updated_at_utc": "2026-12-19T17:09:37Z"
     },
     "V5-MOB-1300H-PUSH": {
       "exp_id": "V5-MOB-1300H-PUSH",
@@ -5556,8 +5576,8 @@
     },
     "asr_qwen3::root": {
       "consecutive_discards": 0,
-      "keeps": 2,
-      "best_score": 39.328,
+      "keeps": 3,
+      "best_score": 38.55,
       "pruned": false
     },
     "asr_rescore::root": {
@@ -5574,6 +5594,12 @@
     },
     "asr_flagship::challengers/asr_v6_turbo_r128_emb": {
       "consecutive_discards": 1,
+      "keeps": 0,
+      "best_score": null,
+      "pruned": false
+    },
+    "asr_largev3::challengers/asr_v7_largev3_r128": {
+      "consecutive_discards": 0,
       "keeps": 0,
       "best_score": null,
       "pruned": false
