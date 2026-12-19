@@ -62,6 +62,104 @@ _V35_EXTRA_REPOS: dict[str, str] = {
     "rescorer": "muhib-karim/shobdo-v3-rescorer",
 }
 _ALL_REPOS: dict[str, str] = {**HF_REPOS, **_V35_EXTRA_REPOS}
+CORPUS_DATASET_REPO = "muhib-karim/shobdo-v3-asr-corpus"
+
+
+def _pharma_catalog_count() -> int:
+    try:
+        from shobdo_v3.pharma_bd import BD_MEDICINES
+
+        return len(BD_MEDICINES)
+    except Exception:
+        return 334
+
+
+def _render_hf_model_index(
+    name: str,
+    task_type: str,
+    results: list[dict[str, Any]],
+) -> str:
+    """Render HF Hub ``model-index`` YAML block with verified finite eval_results only."""
+    lines = [
+        "model-index:",
+        f"  - name: {name}",
+        "    results:",
+    ]
+    if not results:
+        lines.extend([
+            "      - task:",
+            f"          type: {task_type}",
+            "        dataset:",
+            f"          name: {CORPUS_DATASET_REPO}",
+            f"          type: {CORPUS_DATASET_REPO}",
+            "        metrics: []",
+        ])
+        return "\n".join(lines)
+    for group in results:
+        metrics_list = [m for m in (group.get("metrics") or []) if _finite_float(m.get("value")) is not None]
+        if not metrics_list:
+            continue
+        lines.extend([
+            "      - task:",
+            f"          type: {task_type}",
+            "        dataset:",
+            f"          name: {group['dataset_name']}",
+            f"          type: {group['dataset_type']}",
+        ])
+        if group.get("split"):
+            lines.append(f"          split: {group['split']}")
+        lines.append("        metrics:")
+        for met in metrics_list:
+            val_f = float(met["value"])
+            lines.extend([
+                f"          - type: {met['type']}",
+                f"            value: {val_f:.4f}" if met.get("digits") == 4 else f"            value: {val_f:.2f}",
+                f"            name: {met['name']}",
+            ])
+    return "\n".join(lines)
+
+
+def _asr_model_index_groups(metrics: dict[str, Any]) -> list[dict[str, Any]]:
+    split_meta = (
+        ("fleurs_bn_test", "FLEURS bn_in test", "google/fleurs", "test"),
+        ("subakko_bd_test", "SUBAK.KO bn-BD test", "SUST-CSE-Speech/SUBAK.KO", "test"),
+        ("subakko_noisy_5db", "SUBAK.KO Telephony 5 dB", "SUST-CSE-Speech/SUBAK.KO", "noisy_5db"),
+        ("ben10_dialect_test", "Ben-10 Regional BD Dialect", "bengaliAI/Ben-10", "test"),
+        ("commonvoice_bn_test", "Common Voice bn test", "fsicoli/common_voice_22_0", "test"),
+    )
+    groups: list[dict[str, Any]] = []
+    for key, dname, dtype, split in split_meta:
+        ent = metrics.get(key)
+        if not isinstance(ent, dict):
+            continue
+        mets: list[dict[str, Any]] = []
+        wer = _finite_float(ent.get("wer_pct"))
+        cer = _finite_float(ent.get("cer_pct"))
+        if wer is not None:
+            mets.append({"type": "wer", "value": wer, "name": f"WER ({key})"})
+        if cer is not None:
+            mets.append({"type": "cer", "value": cer, "name": f"CER ({key})"})
+        if mets:
+            groups.append({"dataset_name": dname, "dataset_type": dtype, "split": split, "metrics": mets})
+    return groups
+
+
+def _render_citation_section(repo_id: str, model_label: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "_", model_label.lower()).strip("_") or "model"
+    return f"""## Citation
+
+If you use `{repo_id}` in research or production, please cite Shobdo:
+
+```bibtex
+@misc{{shobdo2026_{slug},
+  author       = {{Muhib Karim}},
+  title        = {{{model_label}: Clean-Room Apache-2.0 Bangla Model (Shobdo v3.5)}},
+  year         = {{2026}},
+  howpublished = {{\\url{{https://huggingface.co/{repo_id}}}}},
+  note         = {{Code: https://github.com/muhib-karim/shobdo}}
+}}
+```
+"""
 
 HF_SPACE_URL = "https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio"
 OFFLINE_DICTATION_DOC_URL = "https://github.com/muhib-karim/shobdo/blob/main/docs/OFFLINE_MOBILE_DICTATION.md"
@@ -316,24 +414,20 @@ def _tts_sample_tag(ent: dict[str, Any] | None) -> str:
 
 
 def _doc_composite_score(metrics: dict[str, Any]) -> float:
-    """Compute composite Doc VLM validation score (higher is better, bounded in [0, 1])."""
+    """Unified Doc VLM composite score in [0, 1] matching autoresearch_v3.py & build_paper_v35_tables.py."""
     if not isinstance(metrics, dict):
         return 0.0
     rx = metrics.get("bd_prescription_test") or {}
     pt = metrics.get("porcha_table_test") or {}
     ht = metrics.get("bn_htrd_real_test") or {}
+    ht_cer = _finite_float(ht.get("cer_pct"))
+    ht_acc = max(0.0, min(1.0, (100.0 - (100.0 if ht_cer is None else ht_cer)) / 100.0))
+    cell_f1 = _finite_float(pt.get("cell_f1")) or 0.0
     brand_f1 = _finite_float(rx.get("brand_f1")) or 0.0
     dosage_f1 = _finite_float(rx.get("dosage_f1")) or 0.0
-    cell_f1 = _finite_float(pt.get("cell_f1")) or 0.0
-    cer_val = _finite_float(ht.get("cer_pct"))
-    if cer_val is None:
-        cer_val = 100.0
-    return (
-        0.40 * brand_f1
-        + 0.25 * dosage_f1
-        + 0.25 * cell_f1
-        + 0.10 * max(0.0, 1.0 - cer_val / 100.0)
-    )
+    json_valid = _finite_float(rx.get("json_valid_pct")) or 0.0
+    rx_j_frac = max(0.0, min(1.0, json_valid / 100.0))
+    return round(0.25 * ht_acc + 0.30 * cell_f1 + 0.20 * brand_f1 + 0.15 * dosage_f1 + 0.10 * rx_j_frac, 4)
 
 
 def _merge_baseline_metrics(ext_metrics: Any, step0_entry: dict[str, Any] | None) -> dict[str, Any]:
@@ -1109,6 +1203,13 @@ print(processor.batch_decode(ids, skip_special_tokens=True)[0])
 ```"""
     )
 
+    asr_model_index = _render_hf_model_index(
+        "Shobdo-ASR-v3-Mobile" if is_mobile else "Shobdo-ASR-v3",
+        "automatic-speech-recognition",
+        _asr_model_index_groups(best_m),
+    )
+    citation_block = _render_citation_section(repo_id, "Shobdo-ASR-v3-Mobile" if is_mobile else "Shobdo-ASR-v3")
+
     md = f"""---
 license: apache-2.0
 language:
@@ -1130,7 +1231,10 @@ tags:
   - shobdo
   - shobdo-v3
 datasets:
+  - muhib-karim/shobdo-v3-asr-corpus
+  - amithm3/shrutilipi
   - SUST-CSE-Speech/SUBAK.KO
+  - fsicoli/common_voice_22_0
   - SPRINGLab/IndicTTS_Bengali
   - bengaliAI/Ben-10
   - fsicoli/common_voice_17_0
@@ -1138,6 +1242,7 @@ datasets:
 metrics:
   - wer
   - cer
+{asr_model_index}
 ---
 
 # {title}
@@ -1194,8 +1299,9 @@ shobdo v3 transcribe docs/samples/audio/voice_bd_female.wav --hf-repo {repo_id}
 
 - **{"Weights" if is_full_ft else "Adapter"} & Shobdo v3 code:** Apache-2.0 (`muhib-karim/shobdo`).
 - **Base model:** `{base_model}` (MIT License, OpenAI).
-- **Training datasets (permissive only):** `SUST-CSE-Speech/SUBAK.KO` (CC-BY-4.0, YouTube split excluded), `SPRINGLab/IndicTTS_Bengali` (CC-BY-4.0), `bengaliAI/Ben-10` (CC0-1.0), `fsicoli/common_voice_17_0` (CC0-1.0), and `google/fleurs` (`bn_in` train+validation with `held_texts` zero-leakage guard; `bn_in/test` strictly held out for evaluation).
-"""
+- **Training datasets (permissive only):** `muhib-karim/shobdo-v3-asr-corpus` (pre-packed clean-room shards), `amithm3/shrutilipi` (Apache-2.0 mirror of CC-BY-4.0 Shrutilipi), `SUST-CSE-Speech/SUBAK.KO` (CC-BY-4.0, YouTube split excluded), `fsicoli/common_voice_22_0` (CC0-1.0), `SPRINGLab/IndicTTS_Bengali` (CC-BY-4.0), `bengaliAI/Ben-10` (CC0-1.0), `fsicoli/common_voice_17_0` (CC0-1.0), and `google/fleurs` (`bn_in` train+validation with `held_texts` zero-leakage guard; `bn_in/test` strictly held out for evaluation).
+
+{citation_block}"""
     return _assert_no_em_dashes(md, f"{resolved_track}_card")
 
 
@@ -1259,7 +1365,7 @@ def render_doc_card(doc: dict[str, Any], challengers: dict[str, Any] | None = No
     if hist_rows:
         hist_block = f"""### Per-Checkpoint Progression (`_doc_composite_score` Selection)
 
-Best checkpoint is selected by `_doc_composite_score = 0.40 * brand_f1 + 0.25 * dosage_f1 + 0.25 * cell_f1 + 0.10 * max(0, 1 - htrd_cer / 100)`.
+Best checkpoint is selected by `_doc_composite_score = 0.25 * max(0, 1 - htrd_cer / 100) + 0.30 * cell_f1 + 0.20 * brand_f1 + 0.15 * dosage_f1 + 0.10 * (json_valid_pct / 100)` (unified with `autoresearch_v3.py` and `build_paper_v35_tables.py`).
 
 | Checkpoint | Composite Score | HTRd CER / WER | Porcha CER / Cell F1 | Rx JSON Valid % | Rx Brand F1 / Dosage F1 |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -1302,6 +1408,43 @@ Best checkpoint is selected by `_doc_composite_score = 0.40 * brand_f1 + 0.25 * 
         else "Evaluating Prescription JSON with a **1200-token** generation budget (`max_new_tokens=1200`) avoids multi-medicine JSON truncation; metrics pending harvest."
     )
 
+    pharma_count = _pharma_catalog_count()
+    doc_index_groups: list[dict[str, Any]] = []
+    ht_best = best_m.get("bn_htrd_real_test") or {}
+    pt_best = best_m.get("porcha_table_test") or {}
+    rx_best = best_m.get("bd_prescription_test") or {}
+    if _finite_float(ht_best.get("cer_pct")) is not None:
+        doc_index_groups.append({
+            "dataset_name": "BN-HTRd Real Handwritten",
+            "dataset_type": "Reza2kn/bangla-ocr-double-benchmark",
+            "split": "test",
+            "metrics": [{"type": "cer", "value": float(ht_best["cer_pct"]), "name": "CER (bn_htrd_real_test)"}],
+        })
+    if _finite_float(pt_best.get("cell_f1")) is not None:
+        doc_index_groups.append({
+            "dataset_name": "Porcha Land-Record Tables",
+            "dataset_type": "shobdo_v3/doc_synth",
+            "split": "test",
+            "metrics": [
+                {"type": "cer", "value": float(pt_best["cer_pct"]), "name": "CER (porcha_table_test)"}
+                if _finite_float(pt_best.get("cer_pct")) is not None else {},
+                {"type": "f1", "value": float(pt_best["cell_f1"]), "digits": 4, "name": "HTML cell_f1"},
+            ],
+        })
+    if _finite_float(rx_best.get("brand_f1")) is not None:
+        doc_index_groups.append({
+            "dataset_name": "Bangladeshi Prescriptions (1200-tok)",
+            "dataset_type": "shobdo_v3/doc_synth",
+            "split": "test",
+            "metrics": [
+                {"type": "f1", "value": float(rx_best["brand_f1"]), "digits": 4, "name": "brand_f1"},
+                {"type": "f1", "value": float(rx_best["dosage_f1"]), "digits": 4, "name": "dosage_f1"}
+                if _finite_float(rx_best.get("dosage_f1")) is not None else {},
+            ],
+        })
+    doc_model_index = _render_hf_model_index("Shobdo-Doc-v3", "image-text-to-text", doc_index_groups)
+    doc_citation = _render_citation_section(HF_REPOS["doc"], "Shobdo-Doc-v3")
+
     md = f"""---
 license: apache-2.0
 language:
@@ -1333,11 +1476,12 @@ datasets:
 metrics:
   - cer
   - wer
+{doc_model_index}
 ---
 
 # Shobdo-Doc-v3 (`{HF_REPOS["doc"]}`)
 
-**Shobdo-Doc-v3** (`{V3_VERSION}`) is a 4-bit NF4 QLoRA adapter over `{base_model}` tailored for Bangladeshi document intelligence: (1) full-page handwritten Bangla OCR (`BN-HTRd` + `Bongabdo`), (2) Bangladeshi land-record Khatian/Porcha HTML `<table>` extraction, and (3) Bangladeshi medical prescription JSON parsing grounded to the `shobdo_v3.pharma_bd` DGDA/MedEx medicine catalog (`87` brands) with spoken Bangla dosage schedules.
+**Shobdo-Doc-v3** (`{V3_VERSION}`) is a 4-bit NF4 QLoRA adapter over `{base_model}` tailored for Bangladeshi document intelligence: (1) full-page handwritten Bangla OCR (`BN-HTRd` + `Bongabdo`), (2) Bangladeshi land-record Khatian/Porcha HTML `<table>` extraction, and (3) Bangladeshi medical prescription JSON parsing grounded to the `shobdo_v3.pharma_bd` DGDA/MedEx medicine catalog (`{pharma_count}` entries) with spoken Bangla dosage schedules.
 
 > **Live Demo:** Try Prescription -> Plain Bangla Voice and Porcha OCR in [Shobdo v3 Bangla Studio (Gradio Space)]({HF_SPACE_URL}).
 
@@ -1420,7 +1564,8 @@ print(processor.decode(out[0, inputs["input_ids"].shape[1]:], skip_special_token
 - **Adapter & Shobdo v3 code:** Apache-2.0 (`muhib-karim/shobdo`).
 - **Base model:** `{base_model}` (Apache-2.0, Qwen Team).
 - **Datasets:** `Reza2kn/bangla-ocr-double-benchmark` (CC-BY-4.0), `rifathridoy/bengali-ocr-synthetic`, `ai4bharat/sangraha` (`verified/ben`, CC-BY-4.0), and deterministic synthetic documents via `shobdo_v3/doc_synth.py`.
-"""
+
+{doc_citation}"""
     return _assert_no_em_dashes(md, "doc_card")
 
 
@@ -1560,6 +1705,19 @@ Selected by lowest `roundtrip_cer_pct` {c_sel_note}:
         else "evaluated round-trip via `openai/whisper-large-v3-turbo` (`language=\"bn\"`)."
     )
 
+    tts_mets: list[dict[str, Any]] = []
+    if _finite_float(best_m.get("roundtrip_cer_pct")) is not None:
+        tts_mets.append({"type": "cer", "value": float(best_m["roundtrip_cer_pct"]), "name": "Whisper Round-Trip CER"})
+    if _finite_float(best_m.get("shobdo_asr_cer_pct")) is not None:
+        tts_mets.append({"type": "cer", "value": float(best_m["shobdo_asr_cer_pct"]), "name": "Shobdo-ASR Round-Trip CER"})
+    tts_model_index = _render_hf_model_index(
+        "Shobdo-TTS-v3",
+        "text-to-speech",
+        [{"dataset_name": "Shobdo 6-prompt round-trip eval", "dataset_type": "SUST-CSE-Speech/SUBAK.KO", "split": "test", "metrics": tts_mets}]
+        if tts_mets else [],
+    )
+    tts_citation = _render_citation_section(HF_REPOS["tts"], "Shobdo-TTS-v3")
+
     md = f"""---
 license: apache-2.0
 language:
@@ -1587,6 +1745,7 @@ datasets:
 metrics:
   - wer
   - cer
+{tts_model_index}
 ---
 
 # Shobdo-TTS-v3 (`{HF_REPOS["tts"]}`)
@@ -1654,7 +1813,8 @@ sf.write("shobdo_v3_tts_out.wav", wavs[0], sr, subtype="PCM_16")
 - **Weights & Shobdo v3 code:** Apache-2.0 (`muhib-karim/shobdo`).
 - **Base model:** `{base_model}` (Apache-2.0, Qwen Team).
 - **Training datasets:** `SUST-CSE-Speech/SUBAK.KO` (CC-BY-4.0, YouTube split excluded) and `SPRINGLab/IndicTTS_Bengali` (CC-BY-4.0), with held-out `SUBAK.KO` test speaker references excluded from training.
-"""
+
+{tts_citation}"""
     return _assert_no_em_dashes(md, "tts_card")
 
 
@@ -1691,6 +1851,12 @@ def render_asr_ctc_card(ecosystem: dict[str, Any] | None = None) -> str:
         f"| `{sp}` | {_fmt_num((m.get(sp) or {}).get('wer_pct'), '%', 2)} | {_fmt_num((m.get(sp) or {}).get('cer_pct'), '%', 2)} | {_fmt_num((m.get(sp) or {}).get('n'))} |"
         for sp in ("fleurs_bn_test", "subakko_bd_test", "subakko_noisy_5db", "ben10_dialect_test", "commonvoice_bn_test")
     )
+    ctc_model_index = _render_hf_model_index(
+        "Shobdo-ASR-v3-CTC",
+        "automatic-speech-recognition",
+        _asr_model_index_groups(m),
+    )
+    ctc_citation = _render_citation_section(repo_id, "Shobdo-ASR-v3-CTC")
     md = f"""---
 license: apache-2.0
 language:
@@ -1709,9 +1875,17 @@ tags:
   - onnx
   - shobdo
   - shobdo-v3
+datasets:
+  - muhib-karim/shobdo-v3-asr-corpus
+  - amithm3/shrutilipi
+  - SUST-CSE-Speech/SUBAK.KO
+  - fsicoli/common_voice_22_0
+  - bengaliAI/Ben-10
+  - google/fleurs
 metrics:
   - wer
   - cer
+{ctc_model_index}
 ---
 
 # Shobdo-ASR-v3-CTC (`{repo_id}`)
@@ -1739,7 +1913,8 @@ model = Wav2Vec2BertForCTC.from_pretrained(model_id).eval()
 - **Model & Shobdo v3 code:** Apache-2.0 (`muhib-karim/shobdo`).
 - **Base model:** `facebook/w2v-bert-2.0` (MIT License, Meta).
 - **Zero-leakage splits:** Evaluated on the same 5 held-out Bengali splits as Shobdo-ASR-v3.
-"""
+
+{ctc_citation}"""
     return _assert_no_em_dashes(md, "asr_ctc_card")
 
 
@@ -1753,6 +1928,12 @@ def render_asr_qwen_card(ecosystem: dict[str, Any] | None = None) -> str:
         f"| `{sp}` | {_fmt_num((m.get(sp) or {}).get('wer_pct'), '%', 2)} | {_fmt_num((m.get(sp) or {}).get('cer_pct'), '%', 2)} | {_fmt_num((m.get(sp) or {}).get('n'))} |"
         for sp in ("fleurs_bn_test", "subakko_bd_test", "subakko_noisy_5db", "ben10_dialect_test", "commonvoice_bn_test")
     )
+    qwen_model_index = _render_hf_model_index(
+        "Shobdo-ASR-v3-Qwen",
+        "automatic-speech-recognition",
+        _asr_model_index_groups(m),
+    )
+    qwen_citation = _render_citation_section(repo_id, "Shobdo-ASR-v3-Qwen")
     md = f"""---
 license: apache-2.0
 language:
@@ -1771,9 +1952,17 @@ tags:
   - peft
   - shobdo
   - shobdo-v3
+datasets:
+  - muhib-karim/shobdo-v3-asr-corpus
+  - amithm3/shrutilipi
+  - SUST-CSE-Speech/SUBAK.KO
+  - fsicoli/common_voice_22_0
+  - bengaliAI/Ben-10
+  - google/fleurs
 metrics:
   - wer
   - cer
+{qwen_model_index}
 ---
 
 # Shobdo-ASR-v3-Qwen (`{repo_id}`)
@@ -1791,7 +1980,8 @@ metrics:
 - **Adapter & Shobdo v3 code:** Apache-2.0 (`muhib-karim/shobdo`).
 - **Base model:** `Qwen/Qwen3-ASR-1.7B` (Apache-2.0, Alibaba Qwen Team).
 - **Zero-leakage splits:** Evaluated on the same 5 held-out Bengali splits as Shobdo-ASR-v3.
-"""
+
+{qwen_citation}"""
     return _assert_no_em_dashes(md, "asr_qwen_card")
 
 
@@ -1805,6 +1995,16 @@ def render_rescorer_card(ecosystem: dict[str, Any] | None = None) -> str:
     vocab_s = f"{int(vocab_u):,}" if isinstance(vocab_u, (int, float)) and not isinstance(vocab_u, bool) else "pending"
     size_s = _fmt_num(klm.get("klm_mb"), " MB", 2) if isinstance(klm, dict) else "pending"
     gen_s = str(klm.get("generated_at_utc") or "pending") if isinstance(klm, dict) else "pending"
+    rescorer_mets: list[dict[str, Any]] = []
+    if isinstance(klm, dict) and _finite_float(klm.get("klm_mb")) is not None:
+        rescorer_mets.append({"type": "model_size_mb", "value": float(klm["klm_mb"]), "name": "Binary Size (MB)"})
+    rescorer_model_index = _render_hf_model_index(
+        "Shobdo-v3-Rescorer",
+        "fill-mask",
+        [{"dataset_name": "Clean-room Bengali Prose", "dataset_type": "ai4bharat/sangraha", "split": "train", "metrics": rescorer_mets}]
+        if rescorer_mets else [],
+    )
+    rescorer_citation = _render_citation_section(repo_id, "Shobdo-v3-Rescorer")
     md = f"""---
 license: apache-2.0
 language:
@@ -1817,6 +2017,11 @@ tags:
   - asr-rescoring
   - shobdo
   - shobdo-v3
+datasets:
+  - ai4bharat/sangraha
+  - ai4bharat/IndicCorpV2
+  - nahid-hub/BanglaGEC
+{rescorer_model_index}
 ---
 
 # Shobdo-v3-Rescorer (`{repo_id}`)
@@ -1848,8 +2053,83 @@ print(lm.score("বাংলাদেশ একটি সুন্দর দে�
 
 - **Rescorer artifact & build script:** Apache-2.0 (`muhib-karim/shobdo`, `scripts/v3/build_bangla_kenlm_v3.py`).
 - **Leakage guard:** Normalized sentences from all held-out evaluation splits are excluded before KenLM estimation.
-"""
+
+{rescorer_citation}"""
     return _assert_no_em_dashes(md, "rescorer_card")
+
+
+def render_corpus_dataset_card(corpus_metrics: dict[str, Any] | None = None) -> str:
+    """Render HF Dataset Card README.md for ``muhib-karim/shobdo-v3-asr-corpus``."""
+    cm = corpus_metrics if isinstance(corpus_metrics, dict) else {}
+    total_hours = _fmt_num(cm.get("total_hours"), " h", 2)
+    utts_val = cm.get("total_utts")
+    total_utts = f"{int(utts_val):,}" if isinstance(utts_val, (int, float)) and not isinstance(utts_val, bool) else "pending"
+    gen_utc = str(cm.get("generated_at_utc") or "pending")
+    citation = _render_citation_section(CORPUS_DATASET_REPO, "Shobdo-v3-ASR-Corpus")
+    md = f"""---
+license: cc-by-4.0
+language:
+  - bn
+  - en
+task_categories:
+  - automatic-speech-recognition
+pretty_name: Shobdo v3 Clean-Room Bengali ASR Corpus
+tags:
+  - bangla
+  - bengali
+  - asr
+  - parquet
+  - flac
+  - clean-room
+  - shobdo
+  - shobdo-v3
+size_categories:
+  - 100K<n<1M
+---
+
+# Shobdo v3 Clean-Room Bengali ASR Corpus (`{CORPUS_DATASET_REPO}`)
+
+Pre-packed 16 kHz mono FLAC Parquet training shards (`train/*.parquet`) and five locked 100-utterance held-out evaluation splits (`eval/*.parquet`) built by `scripts/v3/pack_asr_corpus_v3.py` with strict zero-leakage normalized text deduplication and permissive-only provenance (`data/provenance_registry.json`).
+
+## Corpus Summary (`eval_metrics.json`)
+
+| Field | Value |
+| :--- | :---: |
+| Total Audio Duration | `{total_hours}` |
+| Total Utterances | `{total_utts}` |
+| Generated UTC | `{gen_utc}` |
+| Audio Encoding | 16 kHz mono FLAC bytes inside Parquet (`id`, `text`, `norm`, `dur`, `source`, `audio_bytes`) |
+
+## Locked Held-Out Evaluation Splits (`eval/*.parquet`)
+
+1. `eval/fleurs_bn_test.parquet` (`google/fleurs`, `bn_in/test`)
+2. `eval/subakko_bd_test.parquet` (`SUST-CSE-Speech/SUBAK.KO`, `test`, YouTube split excluded)
+3. `eval/subakko_noisy_5db.parquet` (deterministic 5 dB telephony noise over `subakko_bd_test`)
+4. `eval/ben10_dialect_test.parquet` (`bengaliAI/Ben-10` regional Bangladeshi dialects held-out)
+5. `eval/commonvoice_bn_test.parquet` (`fsicoli/common_voice_17_0` / `common_voice_22_0` held-out)
+
+## Clean-Room Source Provenance
+
+| Source Dataset | License (SPDX) | Role |
+| :--- | :---: | :--- |
+| `amithm3/shrutilipi` (mirror of `ai4bharat/Shrutilipi`) | Apache-2.0 / CC-BY-4.0 | Broadcast Bangla ASR training |
+| `SUST-CSE-Speech/SUBAK.KO` (YouTube excluded) | CC-BY-4.0 | Bangladeshi Bangla studio training + locked test |
+| `fsicoli/common_voice_22_0` / `common_voice_17_0` | CC0-1.0 | Crowd-mic Bengali ASR training + locked test |
+| `bengaliAI/Ben-10` | CC0-1.0 | 10-district regional dialect training + locked test |
+| `SPRINGLab/IndicTTS_Bengali` | CC-BY-4.0 | Studio `bn-IN` speech training |
+| `kawshikbuet17/bengali-telecom-customer-care-speech` (v1/v2) | CC-BY-4.0 | Telephony robustness training |
+| `akhikhan123/BanglaEnglishMixedAsrDataset` | MIT | Bangla-English code-mixed speech training |
+| `google/fleurs` (`bn_in` train+val only; `test` locked) | CC-BY-4.0 | Read-speech training + locked test |
+
+## Quick Evaluation
+
+```bash
+shobdo v3 eval muhib-karim/shobdo-v3-asr-mobile --save-preds mobile_preds.jsonl
+shobdo v3 score mobile_preds.jsonl
+```
+
+{citation}"""
+    return _assert_no_em_dashes(md, "asr_corpus_dataset_card")
 
 
 def render_roadmap(
@@ -2103,7 +2383,7 @@ flowchart LR
     B --> C["shobdo_norm (10-Stage Normalizer)"]
     D["Bangla Doc / Porcha / Rx Photo"] --> E["Shobdo-Doc-v3<br/>Qwen3-VL-4B-Instruct 4-bit QLoRA"]
     E --> F["Porcha HTML Table / HTRd Text"]
-    E --> G["Rx JSON + pharma_bd Grounding<br/>(87 BD DGDA/MedEx Brands)"]
+    E --> G["Rx JSON + pharma_bd Grounding<br/>({_pharma_catalog_count()} BD DGDA/MedEx Entries)"]
     G --> H["schedule_to_spoken_bangla()"]
     C --> I["Shobdo-TTS-v3<br/>Qwen3-TTS-12Hz (0.6B/1.7B) 24 kHz"]
     H --> I
@@ -2115,7 +2395,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **Package & Registry** | `shobdo_v3/__init__.py` | `V3_VERSION`, `HF_REPOS`, and `ShobdoV3Engine` exports | `muhib-karim/shobdo` |
 | **Runtime & CLI** | `shobdo_v3/runtime.py`, `shobdo/cli.py` | Lazy GPU/CPU loaders and `shobdo v3` CLI (`status`, `transcribe`, `read-doc`, `read-prescription`, `speak-clone`, `ground-med`, `explain-rx`) | `muhib-karim/shobdo` |
-| **BD Pharma Grounding** | `shobdo_v3/pharma_bd.py` | 87-brand DGDA/MedEx catalog, `verify_and_ground_medicine()`, `schedule_to_spoken_bangla()` | `muhib-karim/shobdo` |
+| **BD Pharma Grounding** | `shobdo_v3/pharma_bd.py` | {_pharma_catalog_count()}-entry DGDA/MedEx catalog, `verify_and_ground_medicine()`, `schedule_to_spoken_bangla()` | `muhib-karim/shobdo` |
 | **Bangla Doc Synthesizer** | `shobdo_v3/doc_synth.py` | Camera-degraded Bangladeshi prescriptions, Khatian/Porcha HTML tables, Sangraha docs | `muhib-karim/shobdo` |
 | **Text Normalizer** | `shobdo_norm/` | 10-stage deterministic Bangla/currency/date/acronym/Banglish normalization | `muhib-karim/shobdo` |
 | **Free HF Static Space** | `hf_space_static/`, `hf_space/app.py` | Hosted interactive UI (Prescription -> Bangla Voice, Porcha OCR, ASR, Voice Cloning) | [`muhib-karim/shobdo-v3-studio`]({HF_SPACE_URL}) |
@@ -2245,6 +2525,25 @@ def _push_cards_to_hf(cards: dict[str, Path]) -> None:
         print(f"[publish-v3] Pushed {card_path} -> {repo_id}/README.md", flush=True)
 
 
+def _push_dataset_card_to_hf(card_path: Path, repo_id: str = CORPUS_DATASET_REPO) -> None:
+    try:
+        from huggingface_hub import HfApi
+    except ImportError as exc:
+        raise RuntimeError(
+            "huggingface_hub is required for --push-dataset-card. Install it or run with /tmp/shobdo_eval_venv/bin/python."
+        ) from exc
+
+    api = HfApi(token=_resolve_hf_token())
+    api.upload_file(
+        path_or_fileobj=str(card_path),
+        path_in_repo="README.md",
+        repo_id=repo_id,
+        repo_type="dataset",
+        commit_message=f"Update shobdo-v3-asr-corpus dataset card ({V3_VERSION})",
+    )
+    print(f"[publish-v3] Pushed {card_path} -> {repo_id}/README.md (dataset)", flush=True)
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--results-dir", type=Path, default=DEFAULT_RESULTS_DIR, help=f"Local v3 metrics dir (default: {DEFAULT_RESULTS_DIR})")
@@ -2253,6 +2552,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--fetch-hf", action="store_true", help="Download missing eval_metrics.json and offline_exports.json files from HF Hub first")
     p.add_argument("--refresh-hf", action="store_true", help="Re-download eval_metrics.json and offline_exports.json from HF Hub even if local file exists")
     p.add_argument("--push", action="store_true", help="Upload generated README.md files to Hugging Face Hub repos (for tracks with data)")
+    p.add_argument("--push-dataset-card", action="store_true", help="Generate and push README.md dataset card to muhib-karim/shobdo-v3-asr-corpus")
     p.add_argument("--tracks", default="asr,asr_mobile,doc,tts", help="Comma-separated cards to generate/push, or 'all' (default: asr,asr_mobile,doc,tts)")
     return p.parse_args(argv)
 
@@ -2358,6 +2658,18 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"[publish-v3] Skipping HF push for {t}: no local metrics/exports data", flush=True)
         if push_targets:
             _push_cards_to_hf(push_targets)
+
+    should_write_dataset_card = bool(args.push_dataset_card or raw_tracks == "all")
+    if should_write_dataset_card:
+        corpus_metrics = _read_json_safe(results_dir / "asr_corpus" / "eval_metrics.json")
+        ds_dir = args.out_cards_dir / "asr_corpus"
+        ds_dir.mkdir(parents=True, exist_ok=True)
+        ds_card_path = ds_dir / "README.md"
+        ds_card_text = render_corpus_dataset_card(corpus_metrics)
+        ds_card_path.write_text(ds_card_text, encoding="utf-8")
+        print(f"[publish-v3] Wrote corpus dataset card -> {ds_card_path} ({len(ds_card_text):,} chars)", flush=True)
+        if args.push_dataset_card or (args.push and raw_tracks == "all" and corpus_metrics is not None):
+            _push_dataset_card_to_hf(ds_card_path)
 
     return 0
 

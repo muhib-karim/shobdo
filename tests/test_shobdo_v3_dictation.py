@@ -192,7 +192,7 @@ class TestDictationVadCatalogAndSha256(unittest.TestCase):
 
         self.assertEqual(
             set(DICTATION_TIERS.keys()),
-            {"mobile-q4_k", "mobile-q5_0", "flagship-q4_k", "flagship-q5_0", "ct2-int8", "w2vbert-onnx"},
+            {"mobile-q4_k", "mobile-q5_0", "flagship-q4_k", "flagship-q5_0", "flagship-ct2-int8", "ct2-int8", "w2vbert-onnx"},
         )
         self.assertEqual(DICTATION_TIERS["mobile-q5_0"]["repo"], "muhib-karim/shobdo-v3-asr-mobile")
         self.assertEqual(DICTATION_TIERS["mobile-q5_0"]["format"], "gguf")

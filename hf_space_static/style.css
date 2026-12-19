@@ -506,6 +506,235 @@ pre {
   gap: 0.75rem 1.15rem;
 }
 
+/* 4-Card Hero KPI Proof Strip (Flat Archival Paper) */
+.hero-proof-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-block-start: 1.25rem;
+}
+
+.hero-kpi-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--emerald);
+  border-radius: var(--radius-sm);
+  padding: 0.8rem 0.95rem;
+  min-inline-size: 0;
+}
+
+.hero-kpi-card.is-alta {
+  border-top-color: var(--accent);
+}
+
+.hero-kpi-val {
+  font-family: var(--font-mono);
+  font-size: clamp(1.25rem, 1.05rem + 0.65vw, 1.55rem);
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-kpi-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin-block-start: 0.22rem;
+}
+
+.hero-kpi-sub {
+  font-size: 0.76rem;
+  color: var(--muted);
+  margin-block-start: 0.14rem;
+}
+
+/* Hear & Compare Audio Arena */
+.arena-shell {
+  padding: 1.1rem 1.2rem;
+}
+
+.arena-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-block-end: 0.45rem;
+}
+
+.arena-actions {
+  margin: 0;
+}
+
+.arena-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin-block-start: 0.85rem;
+}
+
+.arena-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-inline-size: 0;
+  padding: 0.9rem 1rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.arena-card.is-whisper {
+  border-top-color: var(--accent);
+}
+
+.arena-card.is-shobdo {
+  border-top-color: var(--emerald);
+}
+
+.arena-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.arena-card-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.arena-card-text {
+  margin: 0;
+  font-size: 1.04rem;
+  line-height: 1.72;
+  color: var(--ink);
+  overflow-wrap: break-word;
+}
+
+.garble-tok {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 3px;
+  padding: 0.04rem 0.22rem;
+  text-decoration: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
+}
+
+/* Lab Mode Panels & 9-Class Linguistic Breakdown */
+.lab-mode-panel[hidden] {
+  display: none;
+}
+
+.anatomy-9class-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-block-start: 0.45rem;
+}
+
+.class-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  min-inline-size: 0;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+.class-row.is-nonzero {
+  border-color: rgba(184, 41, 47, 0.32);
+}
+
+.class-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.76rem;
+}
+
+.class-row-name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.class-row-val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.class-row-cue {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.class-meter {
+  inline-size: 100%;
+  block-size: 8px;
+  appearance: none;
+  border: 0;
+  border-radius: 4px;
+  background: var(--surface-subtle);
+}
+
+.class-meter::-webkit-meter-bar {
+  background: var(--surface-subtle);
+  border-radius: 4px;
+  border: 1px solid var(--border);
+}
+
+.class-meter::-webkit-meter-optimum-value {
+  background: var(--emerald);
+  border-radius: 4px;
+}
+
+.class-meter::-webkit-meter-suboptimum-value,
+.class-meter::-webkit-meter-even-less-good-value {
+  background: var(--accent);
+  border-radius: 4px;
+}
+
+/* Quickstart Workbench Controls */
+.qs-model-field {
+  margin-block-end: 0.75rem;
+}
+
+.qs-tabs {
+  margin-block-end: 0.65rem;
+}
+
+.qs-meta-line {
+  margin-block-end: 0.55rem;
+}
+
+@media (max-width: 900px) {
+  .hero-proof-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .arena-grid,
+  .anatomy-9class-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .hero-proof-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Sections & Cards */
 .section-wrap {
   max-inline-size: var(--max-w);

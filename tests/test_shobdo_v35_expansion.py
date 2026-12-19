@@ -882,5 +882,189 @@ class TestWave4AggressiveExpansion(unittest.TestCase):
         self.assertIn("V4-SOTA-INDIC-CONFORMER-01", p_done)
 
 
+class TestV35ProductionResearchStudioWow(unittest.TestCase):
+    def test_dictation_repo_resolution_and_onnx_fail_closed(self) -> None:
+        from unittest import mock
+
+        from shobdo_v3.dictation import DICTATION_TIERS, OfflineDictationPipeline
+
+        self.assertIn("flagship-ct2-int8", DICTATION_TIERS)
+        self.assertEqual(OfflineDictationPipeline(tier="flagship-q5_0").repo_id, "muhib-karim/shobdo-v3-asr")
+        self.assertEqual(OfflineDictationPipeline(tier="flagship-ct2-int8").repo_id, "muhib-karim/shobdo-v3-asr")
+        self.assertEqual(OfflineDictationPipeline(tier="w2vbert-onnx").repo_id, "muhib-karim/shobdo-v3-asr-ctc")
+
+        pipe = OfflineDictationPipeline(tier="w2vbert-onnx")
+        fake_ort = mock.MagicMock()
+        with (
+            mock.patch.dict(sys.modules, {"transformers": None, "onnxruntime": fake_ort, "numpy": mock.MagicMock()}),
+            mock.patch.object(pipe, "_resolve_onnx_ctc_dir", return_value=(Path("/tmp"), Path("/tmp/fake.onnx"))),
+            mock.patch("shobdo_v3._audio.load_audio_float32", return_value=([0.0] * 16000, 16000)),
+        ):
+            with self.assertRaises(RuntimeError) as ctx:
+                pipe._run_onnx_ctc(Path("fake.wav"), model_path=Path("fake.onnx"), expected_sha256=None)
+            self.assertIn("transformers", str(ctx.exception).lower())
+
+    def test_streaming_dictator_advances_past_2500ms_without_freezing(self) -> None:
+        import math
+        import struct
+
+        from shobdo_v3.streaming import StreamingBanglaDictator
+
+        calls = {"n": 0}
+        phrases = [
+            "আমি বাংলায়",
+            "বাংলায় গান গাই",
+            "গান গাই প্রতিদিন",
+            "প্রতিদিন সকালে অফিসে",
+            "সকালে অফিসে যাই",
+            "অফিসে যাই এখন",
+        ]
+
+        def _fake_decoder(_pcm: bytes, _sr: int) -> str:
+            idx = min(calls["n"] // 2, len(phrases) - 1)
+            calls["n"] += 1
+            return phrases[idx]
+
+        sd = StreamingBanglaDictator(window_ms=2500, decoder_fn=_fake_decoder)
+        n_samp = 8000  # 500 ms at 16 kHz
+        speech = struct.pack(
+            f"<{n_samp}h",
+            *[int(0.25 * 32767.0 * math.sin(2.0 * math.pi * 220.0 * i / 16000.0)) for i in range(n_samp)],
+        )
+        ev = {}
+        for _ in range(10):  # 5.0 s > 2.5 s window
+            ev = sd.feed_pcm16(speech, sr=16000)
+        fin = sd.flush()
+        self.assertTrue(len(fin["display_text"].split()) >= 2, f"unexpectedly froze: {fin}")
+        self.assertTrue(ev["rms"] > 0.0)
+
+    def test_statistics_9class_anatomy_and_cli_eval_score(self) -> None:
+        from bench.statistics import corpus_paired_bootstrap_ci, mapsswe_test, mcnemar_exact_test
+        from shobdo_v3.error_anatomy import analyze_bangla_asr_errors
+
+        ci = corpus_paired_bootstrap_ci([2, 1, 0, 3], [5, 5, 5, 5], [3, 2, 1, 3], [5, 5, 5, 5], n_resamples=300, seed=7)
+        assert_all_numbers_finite(ci)
+        self.assertLess(ci["diff_pct"], 0.0)
+        self.assertGreaterEqual(ci["p_value"], 0.0)
+        self.assertLessEqual(ci["p_value"], 1.0)
+
+        mc = mcnemar_exact_test([True, True, False, True], [False, True, False, False])
+        assert_all_numbers_finite(mc)
+        self.assertEqual((mc["b"], mc["c"]), (2, 0))
+
+        mp = mapsswe_test([1, 2, 1, 2], [3, 3, 2, 3])
+        assert_all_numbers_finite(mp)
+        self.assertLess(mp["z_score"], 0.0)
+
+        rep = analyze_bangla_asr_errors([("অফিস শান্তি ডাক্তার", "অফিস সান্তি ডক্তার")])
+        assert_all_numbers_finite(rep)
+        for key in (
+            "sibilant_confusion_rate",
+            "matra_error_rate",
+            "aspiration_voicing_rate",
+            "retroflex_dental_rate",
+            "bangla_loanword_wer_pct",
+        ):
+            self.assertIn(key, rep)
+        self.assertGreater(rep["sibilant_confusion_rate"], 0.0)
+        self.assertGreater(rep["matra_error_rate"], 0.0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ev_dir = Path(tmp) / "eval"
+            ev_dir.mkdir()
+            for sp in ("fleurs_bn_test", "subakko_bd_test", "subakko_noisy_5db", "ben10_dialect_test", "commonvoice_bn_test"):
+                (ev_dir / f"{sp}.jsonl").write_text(
+                    json.dumps({"id": f"{sp}_0", "text": "আমি বাংলায় গান গাই", "dur": 1.5}, ensure_ascii=False) + "\n",
+                    encoding="utf-8",
+                )
+            preds_p = Path(tmp) / "preds.jsonl"
+            ev_out = strict_json_loads(
+                _run_cli(
+                    "v3", "eval",
+                    "--model", "dry-model",
+                    "--backend", "dry-run",
+                    "--local-eval-dir", str(ev_dir),
+                    "--save-preds", str(preds_p),
+                    "--bootstrap", "100",
+                    "--json",
+                )
+            )
+            assert_all_numbers_finite(ev_out)
+            self.assertTrue(ev_out["dry_run"] and ev_out["n_utterances"] == 5 and preds_p.is_file())
+
+            # Replace hyp with good predictions and score with --baseline + --latex
+            base_p = Path(tmp) / "base.jsonl"
+            preds_p.write_text(
+                json.dumps({"id": "0", "split": "fleurs_bn_test", "ref": "আমি বাড়ি যাচ্ছি", "hyp": "আমি বাড়ি যাচ্ছি"}, ensure_ascii=False) + "\n"
+                + json.dumps({"id": "1", "split": "fleurs_bn_test", "ref": "ডাক্তার শান্তি অফিস", "hyp": "ডাক্তার সান্তি অফিস"}, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+            base_p.write_text(
+                json.dumps({"id": "0", "split": "fleurs_bn_test", "ref": "আমি বাড়ি যাচ্ছি", "hyp": "আমি বারি জাই"}, ensure_ascii=False) + "\n"
+                + json.dumps({"id": "1", "split": "fleurs_bn_test", "ref": "ডাক্তার শান্তি অফিস", "hyp": "ডক্তার সান্তি অফিষ"}, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+            sc_j = strict_json_loads(_run_cli("v3", "score", "--preds", str(preds_p), "--baseline", str(base_p), "--bootstrap", "100", "--json"))
+            assert_all_numbers_finite(sc_j)
+            self.assertIsInstance(sc_j["paired"], dict)
+            sc_tex = _run_cli("v3", "score", "--preds", str(preds_p), "--baseline", str(base_p), "--bootstrap", "100", "--latex")
+            self.assertIn(r"\begin{tabular}", sc_tex)
+
+    def test_hero_svg_filters_export_artifacts_and_space_dgda_334_parity(self) -> None:
+        from scripts.reporting.charts.artistic import render_v3_bangla_hero_svg
+        from shobdo_v3.pharma_bd import BD_MEDICINES
+
+        svg_txt = render_v3_bangla_hero_svg({})
+        self.assertNotIn("5.00%", svg_txt)
+        self.assertNotIn("\u2014", svg_txt)
+        self.assertIn("16.66", svg_txt)
+
+        app_js = (REPO_ROOT / "hf_space_static" / "app.js").read_text(encoding="utf-8")
+        self.assertNotIn("\u2014", app_js)
+        m = re.search(r"const BD_MEDICINES = \[(.*?)\];", app_js, flags=re.S)
+        self.assertIsNotNone(m, "BD_MEDICINES array not found in hf_space_static/app.js")
+        n_entries = len(re.findall(r"brand:\s*[\"']", m.group(1)))
+        self.assertEqual(n_entries, len(BD_MEDICINES))
+
+    def test_server_v3_openai_routing_and_mcp_v3_tools(self) -> None:
+        import wave
+
+        from shobdo.mcp_server import ShobdoMCPServer
+        from shobdo.serve import ShobdoBackend
+
+        wav_buf = io.BytesIO()
+        with wave.open(wav_buf, "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(16000)
+            wf.writeframes(b"\x00\x00" * 1600)
+        tiny_wav = wav_buf.getvalue()
+
+        with server_ctx(ShobdoBackend()) as (_srv, base):
+            # OpenAI /v1/audio/transcriptions routes shobdo-v3* even when v2 ear is unloaded
+            code, _h, raw = http_request(
+                f"{base}/v1/audio/transcriptions?model=shobdo-v3-asr-mobile&dry_run=true",
+                method="POST",
+                data=tiny_wav,
+                headers={"Content-Type": "audio/wav"},
+            )
+            self.assertEqual(code, 200)
+            self.assertIn("text", strict_json_loads(raw.decode("utf-8")))
+
+            code_d, _h, raw_d = http_request(
+                f"{base}/v3/audio/dictate?dry_run=true",
+                method="POST",
+                data=tiny_wav,
+                headers={"Content-Type": "audio/wav"},
+            )
+            self.assertEqual(code_d, 200)
+            self.assertIn("text", strict_json_loads(raw_d.decode("utf-8")))
+
+        mcp = ShobdoMCPServer()
+        resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        names = {t["name"] for t in resp["result"]["tools"]}
+        self.assertTrue({"shobdo_v3_dictate", "shobdo_v3_ground_medicine", "shobdo_v3_explain_prescription", "shobdo_v3_error_anatomy"} <= names)
+
+
 if __name__ == "__main__":
     unittest.main()

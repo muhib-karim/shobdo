@@ -1,4 +1,4 @@
-"""Shobdo v3.0.0 runtime engine with lazy HF model loaders and pure-Python DGDA grounding."""
+"""Shobdo v3.5.0 runtime engine with lazy HF model loaders and pure-Python DGDA grounding."""
 
 from __future__ import annotations
 
@@ -7,9 +7,11 @@ import importlib.util
 import inspect
 import io
 import json
+import logging
 import math
 from pathlib import Path
 import re
+import shutil
 import sys
 import threading
 from typing import Any
@@ -18,13 +20,18 @@ import wave
 
 from shobdo_v3.pharma_bd import BD_MEDICINES, schedule_to_spoken_bangla, verify_and_ground_medicine
 
-V3_VERSION = "3.0.0-alpha.1"
+_logger = logging.getLogger(__name__)
+
+V3_VERSION = "3.5.0"
 
 HF_REPOS: dict[str, str] = {
     "asr": "muhib-karim/shobdo-v3-asr",
     "asr_mobile": "muhib-karim/shobdo-v3-asr-mobile",
     "doc": "muhib-karim/shobdo-v3-doc",
     "tts": "muhib-karim/shobdo-v3-tts",
+    "asr_ctc": "muhib-karim/shobdo-v3-asr-ctc",
+    "asr_qwen": "muhib-karim/shobdo-v3-asr-qwen",
+    "rescorer": "muhib-karim/shobdo-v3-rescorer",
 }
 
 ASR_BASE_MODEL = "openai/whisper-large-v3-turbo"
@@ -53,11 +60,28 @@ _DOC_PROMPTS: dict[str, str] = {
 }
 
 _BACKEND_PACKAGES: tuple[str, ...] = ("torch", "transformers", "peft", "qwen_tts", "PIL")
+_DICTATION_BACKEND_PACKAGES: tuple[str, ...] = (
+    "faster_whisper",
+    "ctranslate2",
+    "onnxruntime",
+    "huggingface_hub",
+    "soundfile",
+    "pyctcdecode",
+)
+
+
+def _probe_module(name: str) -> bool:
+    try:
+        return importlib.util.find_spec(name) is not None
+    except ValueError:
+        return name in sys.modules and sys.modules[name] is not None
 
 
 def probe_v3_backends() -> dict[str, bool]:
-    """Probe optional v3 GPU/VLM/TTS packages without importing any of them."""
-    return {pkg: importlib.util.find_spec(pkg) is not None for pkg in _BACKEND_PACKAGES}
+    """Probe optional v3 GPU/VLM/TTS and dictation backends without importing any of them."""
+    status = {pkg: _probe_module(pkg) for pkg in (*_BACKEND_PACKAGES, *_DICTATION_BACKEND_PACKAGES)}
+    status["whisper_cli"] = shutil.which("whisper-cli") is not None
+    return status
 
 
 def _encode_pcm16_wav_bytes(samples: list[float], sample_rate: int = 24000) -> bytes:
@@ -82,43 +106,9 @@ def _encode_pcm16_wav_bytes(samples: list[float], sample_rate: int = 24000) -> b
 
 def _probe_wav_metadata(path: Path) -> tuple[float, int]:
     """Return (duration_s, sample_rate) for a WAV file via stdlib wave, or (0.0, 16000)."""
-    if not path.is_file():
-        return 0.0, 16000
-    try:
-        with wave.open(str(path), "rb") as wf:
-            sr = int(wf.getframerate() or 16000)
-            n_frames = int(wf.getnframes() or 0)
-            dur = (float(n_frames) / float(sr)) if sr > 0 and n_frames >= 0 else 0.0
-            return dur, sr
-    except (wave.Error, OSError, EOFError, ValueError):
-        return 0.0, 16000
+    from shobdo_v3._audio import probe_wav_metadata
 
-
-def _load_wav_for_faster_whisper(audio_path: Path) -> Any:
-    """Decode PCM16 WAV to 16 kHz mono float32 ndarray when numpy is available (bypasses PyAV)."""
-    if audio_path.suffix.lower() != ".wav":
-        return str(audio_path)
-    try:
-        import numpy as np
-
-        with wave.open(str(audio_path), "rb") as wf:
-            ch = wf.getnchannels()
-            sw = wf.getsampwidth()
-            sr = wf.getframerate()
-            raw = wf.readframes(wf.getnframes())
-        if sw != 2 or sr <= 0:
-            return str(audio_path)
-        arr = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
-        if ch > 1:
-            arr = arr.reshape(-1, ch).mean(axis=1)
-        if sr != 16000 and arr.size > 0:
-            n_out = max(1, int(round(arr.size * 16000.0 / float(sr))))
-            x_old = np.linspace(0.0, 1.0, arr.size, endpoint=False)
-            x_new = np.linspace(0.0, 1.0, n_out, endpoint=False)
-            arr = np.interp(x_new, x_old, arr).astype(np.float32)
-        return arr
-    except Exception:
-        return str(audio_path)
+    return probe_wav_metadata(path)
 
 
 def _extract_json_object(raw_text: str) -> dict[str, Any] | None:
@@ -269,7 +259,8 @@ class ShobdoV3Engine:
         if not has_adapter and not has_full_weights:
             try:
                 has_adapter = "adapter_config.json" in set(HfApi().list_repo_files(repo))
-            except Exception:
+            except Exception as exc:
+                _logger.warning("shobdo_v3._load_asr HfApi.list_repo_files failed for repo=%s (%s: %s); assuming no adapter", repo, type(exc).__name__, exc)
                 has_adapter = False
 
         if has_full_weights and not has_adapter:
@@ -331,7 +322,8 @@ class ShobdoV3Engine:
         if not has_adapter:
             try:
                 has_adapter = "adapter_config.json" in set(HfApi().list_repo_files(repo))
-            except Exception:
+            except Exception as exc:
+                _logger.warning("shobdo_v3._load_doc HfApi.list_repo_files failed for repo=%s (%s: %s); assuming no adapter", repo, type(exc).__name__, exc)
                 has_adapter = False
         model = PeftModel.from_pretrained(base, local_dir, is_trainable=False) if has_adapter else base
         if "device_map" not in load_kwargs:
@@ -363,18 +355,26 @@ class ShobdoV3Engine:
         return qwen3tts
 
     def status(self, dry_run: bool = False) -> dict[str, Any]:
-        """Return v3 version, HF repos, installed optional backends, and DGDA catalog count."""
+        """Return v3 version, HF repos, installed optional backends, cache counts, and DGDA catalog count."""
+        probed = probe_v3_backends()
+        with self._lock:
+            ct2_cache_count = len(self._ct2_cache)
+            asr_loaded = bool(self._asr_cache)
+            doc_loaded = bool(self._doc_cache)
+            tts_loaded = bool(self._tts_cache)
         return {
             "status": "ok",
             "version": V3_VERSION,
             "hf_repos": dict(self.hf_repos),
-            "backends": probe_v3_backends(),
+            "backends": {k: v for k, v in probed.items() if k in _BACKEND_PACKAGES},
+            "dictation_backends": {k: v for k, v in probed.items() if k not in _BACKEND_PACKAGES},
             "dgda_catalog_count": len(BD_MEDICINES),
             "loaded_models": {
-                "asr": bool(self._asr_cache),
-                "doc": bool(self._doc_cache),
-                "tts": bool(self._tts_cache),
+                "asr": asr_loaded,
+                "doc": doc_loaded,
+                "tts": tts_loaded,
             },
+            "ct2_cache_count": ct2_cache_count,
             "dry_run": bool(dry_run),
         }
 
@@ -477,31 +477,10 @@ class ShobdoV3Engine:
         if not p.is_file():
             raise FileNotFoundError(f"Audio file not found: {p}")
 
-        import numpy as np
         import torch
+        from shobdo_v3._audio import load_audio_float32
 
-        try:
-            import soundfile as sf
-
-            arr, file_sr = sf.read(str(p), dtype="float32", always_2d=False)
-            arr = np.asarray(arr, dtype=np.float32)
-            if arr.ndim > 1:
-                arr = arr.mean(axis=-1)
-        except Exception:
-            with wave.open(str(p), "rb") as wf:
-                file_sr = int(wf.getframerate())
-                ch = int(wf.getnchannels())
-                sw = int(wf.getsampwidth())
-                raw = wf.readframes(wf.getnframes())
-            if sw != 2:
-                raise ValueError(f"Unsupported WAV sample width {sw}; install soundfile for non-PCM16 audio")
-            pcm = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
-            arr = pcm.reshape(-1, ch).mean(axis=1) if ch > 1 else pcm
-
-        if file_sr != 16000 and len(arr) > 0:
-            import librosa
-
-            arr = librosa.resample(arr, orig_sr=file_sr, target_sr=16000)
+        arr, _ = load_audio_float32(p, target_sr=16000)
         dur_s = float(len(arr)) / 16000.0
         bundle = self._load_asr(hf_repo=repo)
         feats = bundle["processor"].feature_extractor(arr, sampling_rate=16000, return_tensors="pt").input_features.to(
@@ -570,11 +549,22 @@ class ShobdoV3Engine:
             raise FileNotFoundError(f"Audio file not found: {p}")
 
         if norm_backend in ("auto", "faster-whisper"):
+            fw_device = "cpu"
             try:
                 from faster_whisper import WhisperModel
                 from huggingface_hub import snapshot_download
+                from shobdo_v3._audio import load_audio_for_faster_whisper
 
-                fw_device = "cuda" if (self.device or "").startswith("cuda") else "cpu"
+                if self.device:
+                    fw_device = "cuda" if self.device.startswith("cuda") else "cpu"
+                else:
+                    try:
+                        import ctranslate2
+
+                        fw_device = "cuda" if int(ctranslate2.get_cuda_device_count()) > 0 else "cpu"
+                    except Exception:
+                        fw_device = "cpu"
+                fw_compute_type = "float16" if fw_device == "cuda" else "int8"
                 cache_key = (repo, fw_device)
                 with self._lock:
                     fw_model = self._ct2_cache.get(cache_key)
@@ -587,7 +577,7 @@ class ShobdoV3Engine:
                     ct2_dir = Path(local_dir) / "ct2-int8"
                     if not (ct2_dir / "model.bin").is_file():
                         raise FileNotFoundError(f"CTranslate2 INT8 bundle 'ct2-int8/model.bin' not found in {repo}")
-                    fw_model = WhisperModel(str(ct2_dir), device=fw_device, compute_type="int8")
+                    fw_model = WhisperModel(str(ct2_dir), device=fw_device, compute_type=fw_compute_type)
                     with self._lock:
                         self._ct2_cache[cache_key] = fw_model
 
@@ -598,7 +588,7 @@ class ShobdoV3Engine:
                         fw_kwargs["max_new_tokens"] = 440
                 except (TypeError, ValueError):
                     pass
-                segments, _ = fw_model.transcribe(_load_wav_for_faster_whisper(p), **fw_kwargs)
+                segments, _ = fw_model.transcribe(load_audio_for_faster_whisper(p), **fw_kwargs)
                 text = unicodedata.normalize(
                     "NFC",
                     " ".join(
@@ -623,9 +613,17 @@ class ShobdoV3Engine:
                     "text": text,
                     "version": V3_VERSION,
                 }
-            except Exception:
+            except Exception as exc:
                 if norm_backend == "faster-whisper":
                     raise
+                _logger.warning(
+                    "shobdo_v3.dictate faster-whisper failed for repo=%s tier=%s device=%s (%s: %s); falling back to transformers",
+                    repo,
+                    tier,
+                    fw_device,
+                    type(exc).__name__,
+                    exc,
+                )
 
         res = self.transcribe(p, dry_run=False, hf_repo=repo)
         return {**res, "model_tier": tier, "backend": "transformers"}

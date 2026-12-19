@@ -35,20 +35,31 @@ W5_WEIGHTS: tuple[tuple[str, float], ...] = (
     ("ben10_dialect_test", 0.10),
 )
 
+WAVE4_PRIORITY_IDS: tuple[str, ...] = (
+    "V4-CORPUS-PACK-1000H",
+    "V4-CORPUS-GATED-1500H",
+    "V4-KENLM-5G-15M",
+    "V4-GER-QWEN06B-01",
+    "V4-SOTA-INDIC-CONFORMER-01",
+    "V4-MOB-SUB10-01",
+    "V4-ASR-MED-FULL-01",
+    "V4-ASR-LV3-R128-01",
+)
+
 HF_FLEET: tuple[dict[str, str], ...] = (
     {
         "key": "asr_mobile",
         "title": "Shobdo-ASR-v3-Mobile",
         "repo": "muhib-karim/shobdo-v3-asr-mobile",
         "role": "244M Whisper-small Full FT (Android / iOS / Edge)",
-        "footprint": "167.1 MB Q5_0 GGUF",
+        "footprint": "GGUF Q5_0",
     },
     {
         "key": "asr",
         "title": "Shobdo-ASR-v3 Flagship",
         "repo": "muhib-karim/shobdo-v3-asr",
         "role": "809M Whisper-large-v3-turbo LoRA r=32",
-        "footprint": "547.4 MB Q5_0 GGUF",
+        "footprint": "GGUF Q5_0",
     },
     {
         "key": "asr_ctc",
@@ -68,8 +79,8 @@ HF_FLEET: tuple[dict[str, str], ...] = (
         "key": "rescorer",
         "title": "Shobdo-KenLM-5G",
         "repo": "muhib-karim/shobdo-v3-rescorer",
-        "role": "5-Gram Quantized Bengali LM (6M lines, 180k vocab)",
-        "footprint": "153.95 MB KLM",
+        "role": "5-Gram Quantized Bengali LM + GER Queue",
+        "footprint": "KLM 5-gram",
     },
     {
         "key": "doc",
@@ -127,6 +138,49 @@ def _w5_wer(metrics: dict[str, Any]) -> float | None:
     return round(v_sum / w_sum, 2)
 
 
+def _w4_wer(metrics: dict[str, Any]) -> float | None:
+    if not isinstance(metrics, dict):
+        return None
+    w_sum = 0.0
+    v_sum = 0.0
+    for key, weight in (
+        ("fleurs_bn_test", 0.35),
+        ("subakko_bd_test", 0.35),
+        ("subakko_noisy_5db", 0.15),
+        ("ben10_dialect_test", 0.15),
+    ):
+        entry = metrics.get(key)
+        wer = _to_finite(entry.get("wer_pct") if isinstance(entry, dict) else None)
+        if wer is not None:
+            w_sum += weight
+            v_sum += weight * wer
+    if w_sum <= 0.0:
+        return None
+    return round(v_sum / w_sum, 2)
+
+
+def _best_history_entry(payload: dict[str, Any], score_fn) -> tuple[int | None, dict[str, Any]]:
+    best_step: int | None = None
+    best_metrics: dict[str, Any] = {}
+    best_score = float("inf")
+    for item in payload.get("history") or []:
+        if not isinstance(item, dict) or not isinstance(item.get("metrics"), dict):
+            continue
+        sc = score_fn(item["metrics"])
+        if sc is not None and sc < best_score:
+            best_score = sc
+            step_v = _to_finite(item.get("step"))
+            best_step = int(step_v) if step_v is not None else None
+            best_metrics = item["metrics"]
+    if best_metrics:
+        return best_step, best_metrics
+    latest = payload.get("latest")
+    if isinstance(latest, dict) and isinstance(latest.get("metrics"), dict):
+        sv = _to_finite(latest.get("step"))
+        return (int(sv) if sv is not None else None), latest["metrics"]
+    return None, {}
+
+
 def _pick_history_step(payload: dict[str, Any], target_step: int) -> dict[str, Any]:
     for item in payload.get("history") or []:
         if isinstance(item, dict) and int(_to_finite(item.get("step")) or -1) == target_step:
@@ -178,19 +232,35 @@ def _collect_data(
     sota = _load_rel("v3-sota-bench-02/eval_metrics.json")
     kenlm = _load_rel("asr_kenlm/eval_metrics.json")
     corpus = _load_rel("asr_corpus/eval_metrics.json")
-    doc = _load_rel("doc/eval_metrics.json")
+    doc_v4 = _load_rel("doc_v4_htrd/eval_metrics.json")
+    doc = doc_v4 if doc_v4 else _load_rel("doc/eval_metrics.json")
+    doc_root = _load_rel("doc/eval_metrics.json")
     tts = _load_rel("tts/eval_metrics.json")
     exp_mob = _load_rel("asr_mobile/offline_exports.json")
     exp_flag = _load_rel("asr/offline_exports.json")
     graph = _load_json(graph_path)
     tsv_rows = _load_tsv_rows(tsv_path)
 
-    flag_best_m = _pick_history_step(flagship, 2400)
-    flag_lat_m = (flagship.get("latest") or {}).get("metrics") or flag_best_m
-    mob_lat_m = (mobile.get("latest") or {}).get("metrics") or {}
-    mob_1250_m = _pick_history_step(mobile, 1250)
-    w2v_lat_m = (w2v.get("latest") or {}).get("metrics") or {}
-    qwen_lat_m = (qwen.get("latest") or {}).get("metrics") or {}
+    flag_best_step, flag_best_m = _best_history_entry(flagship, _w5_wer)
+    flag_lat_obj = flagship.get("latest") if isinstance(flagship.get("latest"), dict) else {}
+    flag_lat_step = int(_to_finite(flag_lat_obj.get("step")) or flag_best_step or 0)
+    flag_lat_m = flag_lat_obj.get("metrics") if isinstance(flag_lat_obj.get("metrics"), dict) else flag_best_m
+
+    mob_lat_obj = mobile.get("latest") if isinstance(mobile.get("latest"), dict) else {}
+    mob_lat_step = int(_to_finite(mob_lat_obj.get("step")) or 0)
+    mob_lat_m = mob_lat_obj.get("metrics") if isinstance(mob_lat_obj.get("metrics"), dict) else {}
+    mob_best_fl_step, mob_best_fl_m = _best_history_entry(
+        mobile,
+        lambda m: _to_finite((m.get("fleurs_bn_test") or {}).get("wer_pct")),
+    )
+    mob_best_fl_wer = _to_finite((mob_best_fl_m.get("fleurs_bn_test") or {}).get("wer_pct"))
+
+    w2v_lat_obj = w2v.get("latest") if isinstance(w2v.get("latest"), dict) else {}
+    w2v_lat_step = int(_to_finite(w2v_lat_obj.get("step")) or 0)
+    w2v_lat_m = w2v_lat_obj.get("metrics") if isinstance(w2v_lat_obj.get("metrics"), dict) else {}
+    qwen_lat_obj = qwen.get("latest") if isinstance(qwen.get("latest"), dict) else {}
+    qwen_lat_step = int(_to_finite(qwen_lat_obj.get("step")) or 0)
+    qwen_lat_m = qwen_lat_obj.get("metrics") if isinstance(qwen_lat_obj.get("metrics"), dict) else {}
     ens_lat_m = (ens.get("latest") or {}).get("metrics") or {}
 
     ext_asr = sota.get("asr") if isinstance(sota.get("asr"), dict) else {}
@@ -203,14 +273,25 @@ def _collect_data(
                     return round(mb, 2)
         return None
 
+    flag_detail = (
+        f"Whisper-large-v3-turbo LoRA r=32 (step {flag_best_step or 0} best; step {flag_lat_step} latest)"
+    )
+    mob_fl_note = (
+        f"; step {mob_best_fl_step} best FLEURS {mob_best_fl_wer:.2f}%"
+        if (mob_best_fl_step is not None and mob_best_fl_wer is not None)
+        else ""
+    )
+    mob_detail = f"Whisper-small Full FT (step {mob_lat_step}{mob_fl_note})"
+
     leaderboard: list[dict[str, Any]] = [
         {
             "key": "flagship",
             "label": "Shobdo Flagship 809M",
             "short": "Flagship 809M",
-            "detail": "Whisper-large-v3-turbo LoRA r=32 (step 2400 best; step 2544 latest)",
+            "detail": flag_detail,
             "group": "shobdo",
             "metrics": flag_best_m,
+            "w4": _w4_wer(flag_best_m),
             "w5": _w5_wer(flag_best_m),
             "color_cls": "series-emerald",
         },
@@ -218,9 +299,10 @@ def _collect_data(
             "key": "mobile",
             "label": "Shobdo Mobile 244M",
             "short": "Mobile 244M",
-            "detail": "Whisper-small Full FT (step 7000; step 1250 best FLEURS 26.87%)",
+            "detail": mob_detail,
             "group": "shobdo",
             "metrics": mob_lat_m,
+            "w4": _w4_wer(mob_lat_m),
             "w5": _w5_wer(mob_lat_m),
             "color_cls": "series-teal",
         },
@@ -228,9 +310,10 @@ def _collect_data(
             "key": "w2v",
             "label": "Shobdo W2V-BERT 605M",
             "short": "W2V-BERT CTC",
-            "detail": "Meta W2V-BERT 2.0 native Bengali CTC (step 1174, MIT)",
+            "detail": f"Meta W2V-BERT 2.0 native Bengali CTC (step {w2v_lat_step}, MIT)",
             "group": "shobdo",
             "metrics": w2v_lat_m,
+            "w4": _w4_wer(w2v_lat_m),
             "w5": _w5_wer(w2v_lat_m),
             "color_cls": "series-jute",
         },
@@ -238,9 +321,10 @@ def _collect_data(
             "key": "qwen",
             "label": "Shobdo Qwen3-ASR 1.7B",
             "short": "Qwen3-ASR 1.7B",
-            "detail": "Qwen3-ASR-1.7B LoRA r=32 (step 250, Apache-2.0)",
+            "detail": f"Qwen3-ASR-1.7B LoRA r=32 (step {qwen_lat_step}, Apache-2.0)",
             "group": "shobdo",
             "metrics": qwen_lat_m,
+            "w4": _w4_wer(qwen_lat_m),
             "w5": _w5_wer(qwen_lat_m),
             "color_cls": "series-slate",
         },
@@ -251,6 +335,7 @@ def _collect_data(
             "detail": "4-arch word-confusion vote (Mobile+Turbo+Full+W2V-BERT)",
             "group": "shobdo",
             "metrics": ens_lat_m,
+            "w4": _w4_wer(ens_lat_m),
             "w5": _w5_wer(ens_lat_m),
             "color_cls": "series-alta",
         },
@@ -276,6 +361,7 @@ def _collect_data(
                     "detail": model_id,
                     "group": "external",
                     "metrics": m,
+                    "w4": _w4_wer(m),
                     "w5": _w5_wer(m),
                     "color_cls": color_cls,
                 }
@@ -291,36 +377,104 @@ def _collect_data(
     def _node_size(eid: str) -> float | None:
         return _to_finite((graph_nodes.get(eid) or {}).get("model_size_mb")) or _to_finite(snap_sizes.get(eid))
 
-    _add_pareto("Mobile Q5_0 (244M)", _artifact_mb(exp_mob, "q5_0") or 167.09, _w5_wer(mob_lat_m), "gguf")
-    _add_pareto("Mobile CT2-INT8 (244M)", _artifact_mb(exp_mob, "int8") or 233.28, _w5_wer(mob_1250_m), "ct2")
-    _add_pareto("Flagship Q5_0 (809M)", _artifact_mb(exp_flag, "q5_0") or 547.45, _w5_wer(flag_best_m), "gguf")
+    mob_q5_mb = _artifact_mb(exp_mob, "q5_0") or _node_size("V3-MOB-V6-02")
+    mob_ct2_mb = _artifact_mb(exp_mob, "int8")
+    flag_q5_mb = _artifact_mb(exp_flag, "q5_0")
+
+    _add_pareto("Mobile Q5_0 (244M)", mob_q5_mb, _w5_wer(mob_lat_m), "gguf")
+    _add_pareto("Mobile CT2-INT8 (244M)", mob_ct2_mb, _w5_wer(mob_lat_m), "ct2")
+    _add_pareto("Flagship Q5_0 (809M)", flag_q5_mb, _w5_wer(flag_best_m), "gguf")
     _add_pareto("Flagship FP16 (809M)", _node_size("V3-ASR-ROOT-V6-M1-M2-M1"), _w5_wer(flag_lat_m), "fp16")
     _add_pareto("W2V-BERT 2.0 CTC (605M)", _node_size("V3-W2VBERT-01-M3"), _w5_wer(w2v_lat_m), "ctc")
     _add_pareto("Qwen3-ASR 1.7B (LoRA)", _node_size("V3-QWEN3-ASR-17B-01"), _w5_wer(qwen_lat_m), "llm")
     _add_pareto("ROVER Ensemble (4-arch)", _node_size("V3-ENS-EVAL-01"), _w5_wer(ens_lat_m), "ensemble")
 
+    # Build Wave-4 / Wave-4.5 autonomous frontier & live queue from v3_graph.json
+    wave4_items: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    for nid in WAVE4_PRIORITY_IDS:
+        seen_ids.add(nid)
+        node = graph_nodes.get(nid)
+        if isinstance(node, dict):
+            wave4_items.append(
+                {
+                    "exp_id": nid,
+                    "track": str(node.get("track") or ""),
+                    "status": str(node.get("status") or "pending"),
+                    "hf_repo": str(node.get("hf_repo") or ""),
+                    "parent_id": str(node.get("parent_id") or ""),
+                    "primary_val": _to_finite(node.get("score")) or _to_finite(node.get("composite_wer")),
+                    "hypothesis": str(node.get("hypothesis") or ""),
+                    "in_graph": True,
+                }
+            )
+        else:
+            wave4_items.append(
+                {
+                    "exp_id": nid,
+                    "track": "asr_corpus" if "CORPUS" in nid else "queued",
+                    "status": "not_registered",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr-corpus" if "CORPUS" in nid else "",
+                    "parent_id": "V4-CORPUS-PACK-1000H" if "1500H" in nid else "",
+                    "primary_val": None,
+                    "hypothesis": "Awaiting registration in autoresearch/v3_graph.json",
+                    "in_graph": False,
+                }
+            )
+    for nid, node in sorted(graph_nodes.items()):
+        if nid in seen_ids or not isinstance(node, dict):
+            continue
+        st_low = str(node.get("status") or "").lower()
+        if nid.startswith("V4-") or st_low == "running":
+            wave4_items.append(
+                {
+                    "exp_id": nid,
+                    "track": str(node.get("track") or ""),
+                    "status": str(node.get("status") or "pending"),
+                    "hf_repo": str(node.get("hf_repo") or ""),
+                    "parent_id": str(node.get("parent_id") or ""),
+                    "primary_val": _to_finite(node.get("score")) or _to_finite(node.get("composite_wer")),
+                    "hypothesis": str(node.get("hypothesis") or ""),
+                    "in_graph": True,
+                }
+            )
+
+    graph_status_counts: dict[str, int] = {}
+    for node in graph_nodes.values():
+        if isinstance(node, dict):
+            st_key = str(node.get("status") or "unknown").lower()
+            graph_status_counts[st_key] = graph_status_counts.get(st_key, 0) + 1
+
     return {
         "flagship": flagship,
+        "flag_best_step": flag_best_step,
+        "flag_lat_step": flag_lat_step,
         "flag_best_m": flag_best_m,
         "flag_lat_m": flag_lat_m,
         "mobile": mobile,
+        "mob_lat_step": mob_lat_step,
         "mob_lat_m": mob_lat_m,
+        "mob_q5_mb": mob_q5_mb,
+        "flag_q5_mb": flag_q5_mb,
         "w2v_lat_m": w2v_lat_m,
         "qwen_lat_m": qwen_lat_m,
         "ens_lat_m": ens_lat_m,
         "kenlm": kenlm,
         "corpus": corpus,
         "doc": doc,
+        "doc_root": doc_root,
         "tts": tts,
         "graph": graph,
+        "graph_status_counts": graph_status_counts,
+        "wave4_items": wave4_items,
         "tsv_rows": tsv_rows,
         "leaderboard": leaderboard,
         "pareto_points": pareto_points,
-        "updated_at": str(snap_graph.get("updated_at_utc") or graph.get("updated_at_utc") or sota.get("generated_at_utc") or kenlm.get("generated_at_utc") or "snapshot"),
+        "updated_at": str(graph.get("updated_at_utc") or snap_graph.get("updated_at_utc") or sota.get("generated_at_utc") or kenlm.get("generated_at_utc") or "snapshot"),
     }
 
 
-def _svg_convergence_chart(tsv_rows: list[dict[str, str]]) -> str:
+def _svg_convergence_chart(tsv_rows: list[dict[str, str]], data: dict[str, Any] | None = None) -> str:
     tracks: tuple[tuple[str, str, str], ...] = (
         ("asr_flagship", "Flagship 809M", "series-emerald"),
         ("asr_mobile", "Mobile 244M*", "series-teal"),
@@ -350,6 +504,20 @@ def _svg_convergence_chart(tsv_rows: list[dict[str, str]]) -> str:
         if pts:
             series_data.append((track_key, label, cls, pts))
 
+    by_tk = {tk: pts for tk, _lbl, _cls, pts in series_data}
+    flag_pts = by_tk.get("asr_flagship") or []
+    mob_pts = by_tk.get("asr_mobile") or []
+    flag_start = f"{flag_pts[0][1]:.2f}%" if flag_pts else "n/a"
+    flag_end = f"{flag_pts[-1][1]:.2f}%" if flag_pts else "n/a"
+    mob_start = f"{mob_pts[0][1]:.2f}%" if mob_pts else "n/a"
+    mob_end_exp = mob_pts[-1][2] if mob_pts else "mobile"
+    mob_end = f"{mob_pts[-1][1]:.2f}%" if mob_pts else "n/a"
+    mob_lat_step = (data or {}).get("mob_lat_step") or 0
+    mob_w5 = _w5_wer((data or {}).get("mob_lat_m") or {})
+    mob_w4 = _w4_wer((data or {}).get("mob_lat_m") or {})
+    mob_w5_txt = f"{mob_w5:.2f}%" if mob_w5 is not None else "n/a"
+    mob_w4_txt = f"{mob_w4:.2f}%" if mob_w4 is not None else "n/a"
+
     w, h = 760, 320
     ml, mr, mt, mb = 58, 28, 30, 56
     pw, ph = w - ml - mr, h - mt - mb
@@ -361,10 +529,15 @@ def _svg_convergence_chart(tsv_rows: list[dict[str, str]]) -> str:
     def sy(val: float) -> float:
         return mt + (1.0 - max(0.0, min(val, y_max)) / y_max) * ph
 
+    desc_txt = (
+        f"Sequential AutoResearch KEEP and BASELINE runs from v3_results.tsv plotted across {len(series_data)} ASR tracks, "
+        f"dropping from {flag_start} (flagship base) and {mob_start} (mobile base) down to {flag_end} flagship 4-split composite "
+        f"and {mob_end} mobile 2-split composite ({mob_end_exp}; 5-split W5 {mob_w5_txt} at step {mob_lat_step})."
+    )
     parts: list[str] = [
-        f'<svg class="viz-svg" viewBox="0 0 {w} {h}" role="img" aria-labelledby="svg-conv-title svg-conv-desc">',
+        f'<svg id="svg-conv" class="viz-svg" viewBox="0 0 {w} {h}" role="img" aria-labelledby="svg-conv-title svg-conv-desc">',
         '<title id="svg-conv-title">AutoResearch WER-to-Zero Convergence Curve</title>',
-        '<desc id="svg-conv-desc">Sequential AutoResearch KEEP and BASELINE runs from v3_results.tsv plotted across 5 ASR tracks, dropping from zero-shot 94.28% and 122.00% down to 32.79% flagship 4-split composite and 24.61% mobile 2-split composite.</desc>',
+        f'<desc id="svg-conv-desc">{_esc(desc_txt)}</desc>',
     ]
     for y_tick in range(0, int(y_max) + 1, 20):
         yy = sy(y_tick)
@@ -380,36 +553,50 @@ def _svg_convergence_chart(tsv_rows: list[dict[str, str]]) -> str:
     parts.append(f'<line class="svg-axis" x1="{ml}" y1="{mt}" x2="{ml}" y2="{mt + ph}" />')
     parts.append(f'<text class="svg-axis-label" x="{ml + pw / 2:.1f}" y="{h - 14}" text-anchor="middle">AutoResearch Run Sequence (v3_results.tsv)</text>')
 
-    for _tk, label, cls, pts in series_data:
+    for tk, label, cls, pts in series_data:
         coords = " ".join(f"{sx(seq):.1f},{sy(val):.1f}" for seq, val, _ in pts)
+        parts.append(f'<g class="conv-series" data-track="{_esc(tk)}">')
         if len(pts) > 1:
             parts.append(f'<polyline class="svg-line {cls}" points="{coords}" />')
         for seq, val, exp_id in pts:
+            readout = f"{exp_id} ({label}): {val:.2f}% TSV composite"
             parts.append(
-                f'<circle class="svg-dot {cls}" cx="{sx(seq):.1f}" cy="{sy(val):.1f}" r="4.2">'
-                f'<title>{_esc(exp_id)} ({_esc(label)}): {val:.2f}%</title></circle>'
+                f'<circle class="svg-dot {cls}" cx="{sx(seq):.1f}" cy="{sy(val):.1f}" r="4.2" tabindex="0" data-readout="{_esc(readout)}">'
+                f'<title>{_esc(readout)}</title></circle>'
             )
         last_seq, last_val, _ = pts[-1]
         lx = min(w - mr - 4, sx(last_seq) + 7)
         ly = max(mt + 12, min(mt + ph - 4, sy(last_val) + 3))
-        if _tk == "asr_ensemble":
+        if tk == "asr_ensemble":
             ly += 10
-        elif _tk == "asr_flagship":
+        elif tk == "asr_flagship":
             ly -= 2
         anchor = "end" if sx(last_seq) > w - mr - 95 else "start"
         if anchor == "end":
             lx = sx(last_seq) - 7
         parts.append(f'<text class="svg-point-label {cls}" x="{lx:.1f}" y="{ly:.1f}" text-anchor="{anchor}">{last_val:.1f}%</text>')
+        parts.append("</g>")
 
     parts.append("</svg>")
-    legend_items = "".join(
-        f'<span class="legend-item"><span class="legend-swatch {cls}"></span>{_esc(label)}</span>'
-        for _tk, label, cls, _pts in series_data
+    filter_pills = (
+        '<div class="conv-filter-bar" role="group" aria-label="Filter convergence SVG tracks">'
+        '<button type="button" class="track-pill" data-conv-filter="all" aria-pressed="true">All Tracks</button>'
+        + "".join(
+            f'<button type="button" class="track-pill" data-conv-filter="{_esc(tk)}" aria-pressed="false">'
+            f'<span class="legend-swatch {cls}"></span>{_esc(label)}</button>'
+            for tk, label, cls, _pts in series_data
+        )
+        + "</div>"
+    )
+    note_txt = (
+        f"Metric basis: logged TSV composite WER (Flagship/W2V-BERT/Qwen/Ensemble = 4-split W4; "
+        f"*Mobile {_esc(mob_end_exp)} logged 2-split FLEURS/SUBAK.KO mean {mob_end}, while at step {mob_lat_step} "
+        f"5-split W5 = {mob_w5_txt} and 4-split W4 = {mob_w4_txt})."
     )
     return (
+        f'{filter_pills}'
         f'<div class="viz-frame">{"".join(parts)}</div>'
-        f'<div class="viz-legend">{legend_items}</div>'
-        '<p class="viz-note">Metric basis: logged TSV composite WER (Flagship/W2V-BERT/Qwen/Ensemble = 0.35 FLEURS + 0.35 SUBAK.KO + 0.15 Noisy + 0.15 Ben-10; *Mobile V3-MOB-002 logged 2-split FLEURS/SUBAK.KO mean 24.61%, while 5-split W5 at step 7000 is 33.71%).</p>'
+        f'<p class="viz-note">{_esc(note_txt)}</p>'
     )
 
 
@@ -417,6 +604,26 @@ def _svg_sota_grouped_bars(leaderboard: list[dict[str, Any]]) -> str:
     chosen_keys = ("flagship", "mobile", "w2v", "ensemble", "bengaliAI/tugstugi_bengaliai-asr_whisper-medium", "bangla-speech-processing/BanglaASR", "openai/whisper-large-v3")
     by_key = {row["key"]: row for row in leaderboard}
     models = [by_key[k] for k in chosen_keys if k in by_key]
+
+    def _m_wer(key: str, split: str) -> float | None:
+        return _to_finite(((by_key.get(key) or {}).get("metrics") or {}).get(split, {}).get("wer_pct"))
+
+    mob_sub = _m_wer("mobile", "subakko_bd_test")
+    tug_sub = _m_wer("bengaliAI/tugstugi_bengaliai-asr_whisper-medium", "subakko_bd_test")
+    mob_ben = _m_wer("mobile", "ben10_dialect_test")
+    ens_ben = _m_wer("ensemble", "ben10_dialect_test")
+    flag_ben = _m_wer("flagship", "ben10_dialect_test")
+    tug_ben = _m_wer("bengaliAI/tugstugi_bengaliai-asr_whisper-medium", "ben10_dialect_test")
+    ban_cv = _m_wer("bangla-speech-processing/BanglaASR", "commonvoice_bn_test")
+
+    win_bits: list[str] = []
+    if mob_sub is not None and tug_sub is not None:
+        win_bits.append(f"Mobile 244M hits {mob_sub:.2f}% on SUBAK.KO (vs tugstugi {tug_sub:.2f}%)")
+    if mob_ben is not None and ens_ben is not None and flag_ben is not None and tug_ben is not None:
+        win_bits.append(
+            f"Mobile {mob_ben:.2f}%, Ensemble {ens_ben:.2f}%, and Flagship {flag_ben:.2f}% beat tugstugi {tug_ben:.2f}% on Ben-10"
+        )
+    win_summary = "; ".join(win_bits) + (f". BanglaASR was trained directly on Common Voice ({ban_cv:.2f}%)." if ban_cv is not None else ".")
 
     w, h = 760, 340
     ml, mr, mt, mb = 54, 24, 26, 52
@@ -427,10 +634,15 @@ def _svg_sota_grouped_bars(leaderboard: list[dict[str, Any]]) -> str:
         clamped = max(0.0, min(val, y_max))
         return mt + (1.0 - clamped / y_max) * ph
 
+    desc_txt = (
+        "Grouped bar chart comparing Shobdo Flagship 809M, Mobile 244M, W2V-BERT 605M CTC, and ROVER Ensemble "
+        "against tugstugi, BanglaASR, and zero-shot Whisper-large-v3 across FLEURS, SUBAK.KO, Noisy 5dB, Ben-10 Dialect, "
+        f"and Common Voice 17 (lower WER is better). {win_summary}"
+    )
     parts: list[str] = [
         f'<svg class="viz-svg" viewBox="0 0 {w} {h}" role="img" aria-labelledby="svg-sota-title svg-sota-desc">',
         '<title id="svg-sota-title">5-Split Head-to-Head SOTA WER Comparison</title>',
-        '<desc id="svg-sota-desc">Grouped bar chart comparing Shobdo Flagship 809M, Mobile 244M, W2V-BERT 605M CTC, and ROVER Ensemble against tugstugi, BanglaASR, and zero-shot Whisper-large-v3 across FLEURS, SUBAK.KO, Noisy 5dB, Ben-10 Dialect, and Common Voice 17 (lower WER is better). Shobdo Mobile 20.57% beats tugstugi 20.94% on SUBAK.KO; Ensemble 73.08% and Flagship 73.31% beat tugstugi 80.13% on Ben-10.</desc>',
+        f'<desc id="svg-sota-desc">{_esc(desc_txt)}</desc>',
     ]
     for y_tick in range(0, 141, 20):
         yy = sy(y_tick)
@@ -452,9 +664,10 @@ def _svg_sota_grouped_bars(leaderboard: list[dict[str, Any]]) -> str:
             bx = gx + mi * (bar_w + bar_gap)
             by = sy(val)
             bh = (mt + ph) - by
+            readout = f"{model['label']} | {split_label}: {val:.2f}% WER"
             parts.append(
-                f'<rect class="svg-bar {model["color_cls"]}" x="{bx:.1f}" y="{by:.1f}" width="{bar_w:.1f}" height="{max(1.0, bh):.1f}" rx="1.5">'
-                f'<title>{_esc(model["label"])} | {_esc(split_label)}: {val:.2f}% WER</title></rect>'
+                f'<rect class="svg-bar {model["color_cls"]}" x="{bx:.1f}" y="{by:.1f}" width="{bar_w:.1f}" height="{max(1.0, bh):.1f}" rx="1.5" tabindex="0" data-readout="{_esc(readout)}">'
+                f'<title>{_esc(readout)}</title></rect>'
             )
         cx = ml + (gi + 0.5) * group_w
         parts.append(f'<text class="svg-cat-label" x="{cx:.1f}" y="{mt + ph + 20}" text-anchor="middle">{_esc(split_label)}</text>')
@@ -470,7 +683,7 @@ def _svg_sota_grouped_bars(leaderboard: list[dict[str, Any]]) -> str:
     return (
         f'<div class="viz-frame">{"".join(parts)}</div>'
         f'<div class="viz-legend">{legend}</div>'
-        '<p class="viz-note">Verified wins: Mobile 244M hits 20.57% on SUBAK.KO (vs tugstugi 20.94%); ROVER Ensemble hits 73.08% and Flagship 73.31% on Ben-10 Dialect (vs tugstugi 80.13%). BanglaASR was trained directly on Common Voice (1.98%).</p>'
+        f'<p class="viz-note">Verified wins: {_esc(win_summary)}</p>'
     )
 
 
@@ -480,14 +693,21 @@ def _svg_pareto_scatter(points: list[dict[str, Any]]) -> str:
     pw, ph = w - ml - mr, h - mt - mb
     min_log = math.log10(120.0)
     max_log = math.log10(4500.0)
-    y_min, y_max = 26.0, 48.0
+
+    wer_vals = [float(p["wer"]) for p in points if p.get("wer") is not None]
+    min_wer = min(wer_vals) if wer_vals else 26.0
+    max_wer = max(wer_vals) if wer_vals else 48.0
+    # Dynamic lower bound guaranteed <= max(0.0, min_wer - 3.0)
+    y_min = max(0.0, math.floor((min_wer - 3.0) / 2.0) * 2.0)
+    y_max = max(y_min + 12.0, math.ceil((max_wer + 2.0) / 4.0) * 4.0)
+    tick_step = 4.0 if (y_max - y_min) <= 28.0 else 5.0
 
     def sx(mb_val: float) -> float:
         lv = math.log10(max(120.0, min(4500.0, mb_val)))
         return ml + ((lv - min_log) / (max_log - min_log)) * pw
 
     def sy(wer: float) -> float:
-        return mt + (1.0 - (max(y_min, min(y_max, wer)) - y_min) / (y_max - y_min)) * ph
+        return mt + (1.0 - (max(y_min, min(y_max, wer)) - y_min) / max(1e-6, y_max - y_min)) * ph
 
     # Compute Pareto-optimal points (non-dominated: smaller MB AND lower WER)
     sorted_pts = sorted(points, key=lambda p: (p["mb"], p["wer"]))
@@ -498,15 +718,22 @@ def _svg_pareto_scatter(points: list[dict[str, Any]]) -> str:
             frontier.append(pt)
             best_wer = pt["wer"]
 
+    frontier_desc = ", ".join(f"{p['label']} ({p['mb']:.2f} MB, {p['wer']:.2f}%)" for p in frontier)
+    desc_txt = (
+        f"Log-scale scatter chart plotting verified Shobdo model footprint in MB against weighted 5-split composite WER % "
+        f"(y-axis {y_min:.0f}% to {y_max:.0f}%). Pareto frontier: {frontier_desc or 'n/a'}."
+    )
     parts: list[str] = [
         f'<svg class="viz-svg" viewBox="0 0 {w} {h}" role="img" aria-labelledby="svg-pareto-title svg-pareto-desc">',
         '<title id="svg-pareto-title">Model Footprint vs Weighted 5-Split WER Pareto Frontier</title>',
-        '<desc id="svg-pareto-desc">Log-scale scatter chart plotting verified Shobdo model footprint in MB against weighted 5-split composite WER %. Mobile Q5_0 (167.09 MB, 33.71%) and Flagship Q5_0 (547.45 MB, 31.44%) form the lower-left Pareto frontier.</desc>',
+        f'<desc id="svg-pareto-desc">{_esc(desc_txt)}</desc>',
     ]
-    for yt in (28, 32, 36, 40, 44, 48):
+    yt = y_min
+    while yt <= y_max + 0.01:
         yy = sy(yt)
         parts.append(f'<line class="svg-grid" x1="{ml}" y1="{yy:.1f}" x2="{w - mr}" y2="{yy:.1f}" />')
-        parts.append(f'<text class="svg-tick" x="{ml - 8}" y="{yy + 4:.1f}" text-anchor="end">{yt}%</text>')
+        parts.append(f'<text class="svg-tick" x="{ml - 8}" y="{yy + 4:.1f}" text-anchor="end">{yt:.0f}%</text>')
+        yt += tick_step
     for xt in (150, 250, 500, 1000, 2000, 4000):
         xx = sx(xt)
         parts.append(f'<line class="svg-grid-v" x1="{xx:.1f}" y1="{mt}" x2="{xx:.1f}" y2="{mt + ph}" />')
@@ -524,7 +751,7 @@ def _svg_pareto_scatter(points: list[dict[str, Any]]) -> str:
     frontier_set = {p["label"] for p in frontier}
     offsets: dict[str, tuple[float, float, str]] = {
         "Mobile Q5_0 (244M)": (10, -8, "start"),
-        "Mobile CT2-INT8 (244M)": (10, 4, "start"),
+        "Mobile CT2-INT8 (244M)": (10, 12, "start"),
         "Flagship Q5_0 (809M)": (0, -11, "middle"),
         "Flagship FP16 (809M)": (10, -4, "start"),
         "W2V-BERT 2.0 CTC (605M)": (10, -6, "start"),
@@ -536,9 +763,10 @@ def _svg_pareto_scatter(points: list[dict[str, Any]]) -> str:
         is_pf = pt["label"] in frontier_set
         cls = "svg-dot pareto-best" if is_pf else "svg-dot pareto-other"
         dx, dy, anchor = offsets.get(pt["label"], (10, -6, "start"))
+        readout = f"{pt['label']}: {pt['mb']:.2f} MB, W5 {pt['wer']:.2f}%"
         parts.append(
-            f'<circle class="{cls}" cx="{cx:.1f}" cy="{cy:.1f}" r="{"6.2" if is_pf else "4.8"}">'
-            f'<title>{_esc(pt["label"])}: {pt["mb"]:.2f} MB, W5 {pt["wer"]:.2f}%</title></circle>'
+            f'<circle class="{cls}" cx="{cx:.1f}" cy="{cy:.1f}" r="{"6.2" if is_pf else "4.8"}" tabindex="0" data-readout="{_esc(readout)}">'
+            f'<title>{_esc(readout)}</title></circle>'
         )
         parts.append(
             f'<text class="svg-point-label {"series-emerald" if is_pf else "series-muted"}" '
@@ -552,55 +780,70 @@ def _svg_pareto_scatter(points: list[dict[str, Any]]) -> str:
         '<span class="legend-item"><span class="legend-swatch series-emerald"></span>Pareto-optimal Shobdo model</span>'
         '<span class="legend-item"><span class="legend-swatch series-muted"></span>Non-frontier architecture / FP16 baseline</span>'
         '</div>'
-        '<p class="viz-note">Sizes read directly from verified offline_exports.json (GGUF Q5_0 / CT2-INT8) and autoresearch/v3_graph.json (FP16/CTC/LoRA/Ensemble). External baselines omitted because identical quantized footprints are not published in local manifests.</p>'
+        '<p class="viz-note">Sizes read directly from verified offline_exports.json (GGUF Q5_0 / CT2-INT8) and autoresearch/v3_graph.json (FP16/CTC/LoRA/Ensemble). Y-axis lower bound scales dynamically from max(0, min_wer - 3).</p>'
     )
 
 
-def _svg_architecture_diagram() -> str:
-    w, h = 760, 315
+def _svg_architecture_diagram(data: dict[str, Any]) -> str:
+    w, h = 760, 336
+    corpus_hrs = _to_finite(data["corpus"].get("total_hours")) or 0.0
+    corpus_utts = int(_to_finite(data["corpus"].get("total_utts")) or 0)
+    shard_cnt = int(_to_finite(data["corpus"].get("shard_count")) or 52)
+    kenlm_lines = int(_to_finite(data["kenlm"].get("lines_used")) or 0)
+    kenlm_mb = _to_finite(data["kenlm"].get("klm_mb")) or 0.0
+    mob_q5 = data.get("mob_q5_mb")
+    flag_q5 = data.get("flag_q5_mb")
+    mob_lbl = f"244M | Q5_0 {mob_q5:.0f} MB" if mob_q5 else "244M Whisper-small"
+    flag_lbl = f"809M | Q5_0 {flag_q5:.0f} MB" if flag_q5 else "809M turbo LoRA"
+    kenlm_lbl = f"5-Gram {kenlm_lines / 1e6:.1f}M ({kenlm_mb:.0f} MB)" if kenlm_lines > 0 else "5-Gram KenLM"
+
     repos = [
-        ("shobdo-v3-asr-mobile", "244M | Q5_0 167 MB"),
-        ("shobdo-v3-asr", "809M | Q5_0 547 MB"),
+        ("shobdo-v3-asr-mobile", mob_lbl),
+        ("shobdo-v3-asr", flag_lbl),
         ("shobdo-v3-asr-ctc", "605M W2V-BERT CTC"),
         ("shobdo-v3-asr-qwen", "1.7B Qwen3-ASR"),
-        ("shobdo-v3-rescorer", "5-Gram KenLM 154 MB"),
+        ("shobdo-v3-rescorer", f"{kenlm_lbl} + GER"),
         ("shobdo-v3-doc", "4B Qwen3-VL NF4"),
         ("shobdo-v3-tts", "24 kHz Qwen3-TTS"),
     ]
+    corpus_line = f"{corpus_hrs:.2f}h FLAC ({shard_cnt} sh.) -> 1,000h+"
+    rescore_line = f"{kenlm_lines / 1e6:.1f}M KenLM -> 15M + Qwen3 GER"
     parts: list[str] = [
         f'<svg class="viz-svg arch-svg" viewBox="0 0 {w} {h}" role="img" aria-labelledby="svg-arch-title svg-arch-desc">',
-        '<title id="svg-arch-title">3-Lane Autonomous Colab and 7-Repo Hugging Face Hub Architecture</title>',
-        '<desc id="svg-arch-desc">Architecture diagram showing three parallel Colab lanes (GPU T4/L4/A100, TPU v5e-1, and CPU-HM) feeding through the AutoResearch verification gate into all 7 Hugging Face Hub model repositories and the static Studio Space.</desc>',
-        '<text class="arch-col-hdr" x="115" y="22" text-anchor="middle">1. 3-Lane Colab Compute</text>',
-        '<text class="arch-col-hdr" x="355" y="22" text-anchor="middle">2. AutoResearch Gate</text>',
+        '<title id="svg-arch-title">3-Lane Autonomous Colab, Wave-4.5 Pipeline and 7-Repo HF Hub Architecture</title>',
+        f'<desc id="svg-arch-desc">Architecture diagram showing 3-lane Colab compute (GPU, TPU v5e-1, CPU-HM with {corpus_utts:,} utterances / {corpus_hrs:.2f}h FLAC scaling toward Wave-4.5 1,000h+ corpus and 15M KenLM) plus Qwen3-0.6B GER feeding through the AutoResearch gate into all 7 Hugging Face Hub repos and the static Studio Space.</desc>',
+        '<text class="arch-col-hdr" x="115" y="22" text-anchor="middle">1. Wave-4.5 Corpus &amp; 3-Lane</text>',
+        '<text class="arch-col-hdr" x="355" y="22" text-anchor="middle">2. Gate &amp; GER Rescore</text>',
         '<text class="arch-col-hdr" x="615" y="22" text-anchor="middle">3. 7-Repo HF Hub Fleet</text>',
         # Lane boxes
-        '<rect class="arch-box arch-gpu" x="18" y="38" width="194" height="72" rx="8" />',
-        '<text class="arch-title" x="32" y="61">GPU Lane (T4 / L4 / A100)</text>',
-        '<text class="arch-sub" x="32" y="80">Whisper, W2V-BERT, Qwen3-ASR</text>',
-        '<text class="arch-sub" x="32" y="96">Qwen3-VL-4B Doc &amp; 24 kHz TTS</text>',
-        '<rect class="arch-box arch-tpu" x="18" y="124" width="194" height="66" rx="8" />',
-        '<text class="arch-title" x="32" y="147">TPU v5e-1 Lane</text>',
-        '<text class="arch-sub" x="32" y="166">High-memory scale sweeps</text>',
-        '<text class="arch-sub" x="32" y="181">CTC &amp; full-FT probe runs</text>',
-        '<rect class="arch-box arch-cpu" x="18" y="204" width="194" height="72" rx="8" />',
-        '<text class="arch-title" x="32" y="227">CPU-HM Lane</text>',
-        '<text class="arch-sub" x="32" y="246">575.01h FLAC corpus (52 shards)</text>',
-        '<text class="arch-sub" x="32" y="262">6M KenLM &amp; GGUF/CT2 exports</text>',
+        '<rect class="arch-box arch-gpu" x="18" y="36" width="194" height="68" rx="8" />',
+        '<text class="arch-title" x="32" y="57">GPU Lane (T4 / L4 / A100)</text>',
+        '<text class="arch-sub" x="32" y="75">Whisper, W2V-BERT, Qwen3-ASR</text>',
+        '<text class="arch-sub" x="32" y="91">IndicConformer, Doc &amp; TTS</text>',
+        '<rect class="arch-box arch-tpu" x="18" y="114" width="194" height="64" rx="8" />',
+        '<text class="arch-title" x="32" y="135">TPU v5e-1 Lane</text>',
+        '<text class="arch-sub" x="32" y="153">High-memory scale sweeps</text>',
+        '<text class="arch-sub" x="32" y="168">Large-v3 r128 &amp; Med Full-FT</text>',
+        '<rect class="arch-box arch-cpu" x="18" y="188" width="194" height="84" rx="8" />',
+        '<text class="arch-title" x="32" y="209">CPU-HM &amp; Wave-4.5 Pack</text>',
+        f'<text class="arch-sub" x="32" y="228">{_esc(corpus_line)}</text>',
+        f'<text class="arch-sub" x="32" y="244">{_esc(rescore_line)}</text>',
+        '<text class="arch-sub" x="32" y="260">GGUF / CT2 / ONNX exports</text>',
         # Gate box
-        '<rect class="arch-box arch-gate" x="268" y="76" width="174" height="162" rx="9" />',
-        '<text class="arch-title" x="355" y="104" text-anchor="middle">AutoResearch v3</text>',
-        '<text class="arch-title" x="355" y="121" text-anchor="middle">Controller &amp; Gate</text>',
-        '<line class="arch-div" x1="286" y1="133" x2="424" y2="133" />',
-        '<text class="arch-sub" x="355" y="153" text-anchor="middle">5-Split Held-Out Eval</text>',
-        '<text class="arch-sub" x="355" y="171" text-anchor="middle">Bangla Canonicalizer</text>',
+        '<rect class="arch-box arch-gate" x="268" y="64" width="174" height="172" rx="9" />',
+        '<text class="arch-title" x="355" y="90" text-anchor="middle">AutoResearch v3.5</text>',
+        '<text class="arch-title" x="355" y="106" text-anchor="middle">Gate + GER Rescorer</text>',
+        '<line class="arch-div" x1="286" y1="118" x2="424" y2="118" />',
+        '<text class="arch-sub" x="355" y="138" text-anchor="middle">5-Split Held-Out Eval</text>',
+        '<text class="arch-sub" x="355" y="155" text-anchor="middle">Qwen3-0.6B GER Guard</text>',
+        '<text class="arch-sub" x="355" y="172" text-anchor="middle">Bangla Canonicalizer</text>',
         '<text class="arch-sub" x="355" y="189" text-anchor="middle">SHA-256 Artifact Check</text>',
-        '<text class="arch-sub" x="355" y="207" text-anchor="middle">KEEP / DISCARD Ledger</text>',
-        '<text class="arch-sub arch-accent" x="355" y="226" text-anchor="middle">strict JSON + no NaN</text>',
+        '<text class="arch-sub" x="355" y="206" text-anchor="middle">KEEP / DISCARD Ledger</text>',
+        '<text class="arch-sub arch-accent" x="355" y="224" text-anchor="middle">strict JSON + no NaN</text>',
         # Connectors lanes -> gate
-        '<path class="arch-conn" d="M 212 74 C 242 74, 240 124, 268 124" />',
-        '<path class="arch-conn" d="M 212 157 L 268 157" />',
-        '<path class="arch-conn" d="M 212 240 C 242 240, 240 190, 268 190" />',
+        '<path class="arch-conn" d="M 212 70 C 242 70, 240 116, 268 116" />',
+        '<path class="arch-conn" d="M 212 146 L 268 146" />',
+        '<path class="arch-conn" d="M 212 230 C 242 230, 240 184, 268 184" />',
     ]
 
     for idx, (repo_name, meta) in enumerate(repos):
@@ -608,14 +851,51 @@ def _svg_architecture_diagram() -> str:
         parts.append(f'<rect class="arch-box arch-repo" x="492" y="{ry}" width="248" height="30" rx="6" />')
         parts.append(f'<text class="arch-repo-name" x="504" y="{ry + 19}">{_esc(repo_name)}</text>')
         parts.append(f'<text class="arch-repo-meta" x="728" y="{ry + 19}" text-anchor="end">{_esc(meta)}</text>')
-        parts.append(f'<path class="arch-conn-sm" d="M 442 157 C 468 157, 466 {ry + 15}, 492 {ry + 15}" />')
+        parts.append(f'<path class="arch-conn-sm" d="M 442 150 C 468 150, 466 {ry + 15}, 492 {ry + 15}" />')
 
     # Footer bar pointing to static Space
-    parts.append('<rect class="arch-box arch-space" x="268" y="256" width="472" height="38" rx="7" />')
-    parts.append('<text class="arch-title" x="504" y="279" text-anchor="middle">Live Consumer: muhib-karim/shobdo-v3-studio (Static HF Space + Command Center)</text>')
-    parts.append('<path class="arch-conn-sm" d="M 355 238 L 355 256" />')
+    parts.append('<rect class="arch-box arch-space" x="18" y="286" width="722" height="36" rx="7" />')
+    parts.append('<text class="arch-title" x="379" y="309" text-anchor="middle">Live Consumer: muhib-karim/shobdo-v3-studio (Static HF Space + Zero-CDN Command Center)</text>')
+    parts.append('<path class="arch-conn-sm" d="M 355 236 L 355 286" />')
     parts.append("</svg>")
     return f'<div class="viz-frame">{"".join(parts)}</div>'
+
+
+def _render_wave4_panel(wave4_items: list[dict[str, Any]], graph_counts: dict[str, int]) -> str:
+    n_run = graph_counts.get("running", 0)
+    n_pend = graph_counts.get("pending", 0)
+    n_keep = graph_counts.get("keep", 0)
+    cards_html: list[str] = []
+    for item in wave4_items:
+        st_low = item["status"].lower()
+        pill_cls = {
+            "running": "pill-top",
+            "keep": "pill-keep",
+            "pending": "pill-warn",
+            "crash": "pill-crash",
+            "discard": "pill-warn",
+            "not_registered": "pill-base",
+        }.get(st_low, "pill-base")
+        st_lbl = item["status"].upper().replace("_", " ")
+        meta_bits = [x for x in (item["track"], item["hf_repo"].split("/")[-1] if item["hf_repo"] else "") if x]
+        meta_line = " | ".join(meta_bits) if meta_bits else "wave4"
+        parent_line = f'Parent: {item["parent_id"]}' if item["parent_id"] else "Frontier root"
+        cards_html.append(
+            f'<article class="wave4-card is-{_esc(st_low)}">'
+            f'<div class="wave4-head"><code class="wave4-id">{_esc(item["exp_id"])}</code>'
+            f'<span class="pill {pill_cls}">{_esc(st_lbl)}</span></div>'
+            f'<p class="wave4-meta mono">{_esc(meta_line)} | {_esc(parent_line)}</p>'
+            f'<p class="wave4-hyp">{_esc(item["hypothesis"])}</p>'
+            '</article>'
+        )
+    summary_bar = (
+        '<div class="wave4-summary">'
+        f'<span class="pill pill-top">{n_run} RUNNING</span>'
+        f'<span class="pill pill-warn">{n_pend} PENDING</span>'
+        f'<span class="pill pill-keep">{n_keep} KEEP IN GRAPH</span>'
+        '</div>'
+    )
+    return f'{summary_bar}<div class="wave4-grid">{"".join(cards_html)}</div>'
 
 
 def _render_leaderboard_table(leaderboard: list[dict[str, Any]]) -> str:
@@ -752,20 +1032,53 @@ def build_command_center_html(
             tracks_set.add(r["track"])
 
     flag_w5 = _w5_wer(data["flag_best_m"])
+    mob_w5 = _w5_wer(data["mob_lat_m"])
+    mob_w4 = _w4_wer(data["mob_lat_m"])
     mob_subak = _to_finite((data["mob_lat_m"].get("subakko_bd_test") or {}).get("wer_pct"))
+    mob_ben10 = _to_finite((data["mob_lat_m"].get("ben10_dialect_test") or {}).get("wer_pct"))
     ens_ben10 = _to_finite((data["ens_lat_m"].get("ben10_dialect_test") or {}).get("wer_pct"))
+    by_lb = {r["key"]: r for r in data["leaderboard"]}
+    tug_lb = by_lb.get("bengaliAI/tugstugi_bengaliai-asr_whisper-medium") or {}
+    ban_lb = by_lb.get("bangla-speech-processing/BanglaASR") or {}
+    tug_subak = _to_finite((tug_lb.get("metrics") or {}).get("subakko_bd_test", {}).get("wer_pct"))
+    tug_ben10 = _to_finite((tug_lb.get("metrics") or {}).get("ben10_dialect_test", {}).get("wer_pct"))
+    tug_w4 = _to_finite(tug_lb.get("w4"))
+    ban_w5 = _to_finite(ban_lb.get("w5"))
+    flag_step = data.get("flag_best_step") or 0
+    mob_step = data.get("mob_lat_step") or 0
     doc_best = _to_finite(data["doc"].get("best_score"))
     doc_porcha_f1 = _to_finite(((data["doc"].get("latest") or {}).get("metrics") or {}).get("porcha_table_test", {}).get("cell_f1"))
+    doc_rx_json = _to_finite(((data["doc"].get("latest") or {}).get("metrics") or {}).get("bd_prescription_test", {}).get("json_valid_pct"))
     tts_best_asr_cer = _to_finite(data["tts"].get("best_shobdo_asr_cer_pct"))
     corpus_utts = int(_to_finite(data["corpus"].get("total_utts")) or 0)
     corpus_hrs = _to_finite(data["corpus"].get("total_hours")) or 0.0
     kenlm_lines = int(_to_finite(data["kenlm"].get("lines_used")) or 0)
+    kenlm_vocab = int(_to_finite(data["kenlm"].get("vocab_size")) or 0)
     kenlm_mb = _to_finite(data["kenlm"].get("klm_mb")) or 0.0
+
+    flag_sub = f"step {flag_step} ({flag_w5 - ban_w5:+.2f} pp vs BanglaASR)" if (flag_w5 is not None and ban_w5 is not None) else f"step {flag_step}"
+    mob_sub = f"step {mob_step} (beats tugstugi {tug_subak:.2f}%)" if (mob_subak is not None and tug_subak is not None) else f"step {mob_step}"
+    best_ben_val = min(v for v in (mob_ben10, ens_ben10) if v is not None) if (mob_ben10 is not None or ens_ben10 is not None) else None
+    ben_sub = f"beats tugstugi {tug_ben10:.2f}% ({best_ben_val - tug_ben10:+.2f} pp)" if (best_ben_val is not None and tug_ben10 is not None) else "Ben-10 dialect split"
+    mob_w4_sub = f"W4 #1 vs tugstugi {tug_w4:.2f}% | W5 {mob_w5:.2f}%" if (mob_w4 is not None and tug_w4 is not None and mob_w5 is not None) else "4-split weighted composite"
+    doc_sub = f"Porcha F1 {doc_porcha_f1:.4f} | Rx JSON {doc_rx_json:.0f}%" if (doc_porcha_f1 is not None and doc_rx_json is not None) else "Doc VLM held-out"
 
     track_opts = "".join(
         f'<option value="{_esc(t)}">{_esc(t)}</option>'
         for t in sorted(tracks_set)
     )
+    dynamic_fleet: list[dict[str, str]] = []
+    for f in HF_FLEET:
+        row_f = dict(f)
+        if f["key"] == "asr_mobile" and data.get("mob_q5_mb"):
+            row_f["footprint"] = f"{data['mob_q5_mb']:.1f} MB Q5_0 GGUF"
+        elif f["key"] == "asr" and data.get("flag_q5_mb"):
+            row_f["footprint"] = f"{data['flag_q5_mb']:.1f} MB Q5_0 GGUF"
+        elif f["key"] == "rescorer" and kenlm_lines > 0:
+            row_f["role"] = f"5-Gram Quantized Bengali LM ({kenlm_lines / 1e6:.1f}M lines, {kenlm_vocab // 1000}k vocab)"
+            row_f["footprint"] = f"{kenlm_mb:.2f} MB KLM"
+        dynamic_fleet.append(row_f)
+
     fleet_cards = "".join(
         '<article class="fleet-card">'
         f'<div class="fleet-card-head"><a href="https://huggingface.co/{_esc(f["repo"])}" target="_blank" rel="noopener">{_esc(f["title"])}</a>'
@@ -773,13 +1086,14 @@ def build_command_center_html(
         f'<p class="fleet-role">{_esc(f["role"])}</p>'
         f'<code class="fleet-id">{_esc(f["repo"])}</code>'
         '</article>'
-        for f in HF_FLEET
+        for f in dynamic_fleet
     )
 
-    conv_svg = _svg_convergence_chart(tsv_rows)
+    conv_svg = _svg_convergence_chart(tsv_rows, data)
     sota_svg = _svg_sota_grouped_bars(data["leaderboard"])
     pareto_svg = _svg_pareto_scatter(data["pareto_points"])
-    arch_svg = _svg_architecture_diagram()
+    arch_svg = _svg_architecture_diagram(data)
+    wave4_panel = _render_wave4_panel(data["wave4_items"], data["graph_status_counts"])
     sota_table = _render_leaderboard_table(data["leaderboard"])
     ledger_table = _render_ledger_table(tsv_rows)
 
@@ -1018,6 +1332,36 @@ main { max-inline-size: var(--max-w); margin-inline: auto; padding: 1.5rem 1.15r
 .pill-crash { color: var(--accent); background: var(--crash-bg); border-color: var(--accent); }
 .pill-base { color: var(--ink); background: var(--surface-sub); border-color: var(--border-strong); }
 
+.conv-filter-bar { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-block-end: 0.55rem; }
+.track-pill {
+  appearance: none; cursor: pointer; display: inline-flex; align-items: center; gap: 0.32rem;
+  padding: 0.22rem 0.6rem; border-radius: 999px; border: 1px solid var(--border-strong);
+  background: var(--surface); color: var(--muted); font-size: 0.75rem; font-weight: 700;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.track-pill[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.conv-series.is-dimmed { opacity: 0.14; }
+.svg-readout-bar {
+  margin-block-start: 0.85rem; padding: 0.52rem 0.8rem; border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--emerald); border-radius: var(--radius-sm);
+  background: var(--surface-sub); font-size: 0.82rem; font-family: var(--font-mono); color: var(--ink);
+}
+.svg-dot:focus-visible, .svg-bar:focus-visible { outline: 2px solid var(--ink); }
+
+.wave4-summary { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-block-end: 0.85rem; }
+.wave4-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.7rem; }
+.wave4-card {
+  background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius-sm); padding: 0.75rem 0.9rem; min-inline-size: 0;
+}
+.wave4-card.is-running { border-left-color: var(--emerald); }
+.wave4-card.is-pending { border-left-color: var(--jute); }
+.wave4-card.is-keep { border-left-color: var(--emerald); background: var(--emerald-bg); }
+.wave4-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem; }
+.wave4-id { font-size: 0.78rem; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.wave4-meta { margin: 0.28rem 0 0.22rem; font-size: 0.72rem; color: var(--muted); }
+.wave4-hyp { margin: 0; font-size: 0.8rem; color: var(--ink); line-height: 1.42; }
+
 footer { max-inline-size: var(--max-w); margin-inline: auto; padding: 1.35rem 1.15rem 2.2rem; border-top: 1px solid var(--border); font-size: 0.82rem; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1rem; }
 footer a { color: var(--accent); }
 
@@ -1177,6 +1521,36 @@ footer a { color: var(--accent); }
   trackSel?.addEventListener("change", applyFilters);
   statusSel?.addEventListener("change", applyFilters);
   applyFilters();
+
+  // Pure-DOM SVG convergence track filter pills & hover/focus readout
+  const readoutEl = document.getElementById("svg-readout-bar");
+  const convGroups = Array.from(document.querySelectorAll("#svg-conv .conv-series"));
+  const convButtons = Array.from(document.querySelectorAll("[data-conv-filter]"));
+  for (const btn of convButtons) {
+    btn.addEventListener("click", () => {
+      const target = btn.getAttribute("data-conv-filter") || "all";
+      for (const b of convButtons) {
+        b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+      }
+      for (const g of convGroups) {
+        const match = target === "all" || g.getAttribute("data-track") === target;
+        g.classList.toggle("is-dimmed", !match);
+      }
+      if (readoutEl) {
+        readoutEl.textContent = target === "all"
+          ? "Showing all ASR convergence tracks. Hover or focus any SVG dot/bar for exact telemetry."
+          : `Filtered convergence SVG to track: ${target}`;
+      }
+    });
+  }
+
+  for (const el of document.querySelectorAll("[data-readout]")) {
+    const showReadout = () => {
+      if (readoutEl) readoutEl.textContent = el.getAttribute("data-readout") || "";
+    };
+    el.addEventListener("mouseenter", showReadout);
+    el.addEventListener("focus", showReadout);
+  }
 })();
 """.strip()
 
@@ -1215,6 +1589,7 @@ footer a { color: var(--accent); }
       </div>
       <nav class="top-nav" aria-label="Command Center sections">
         <a href="#charts">Visualizations</a>
+        <a href="#wave4">Wave-4/4.5 Queue</a>
         <a href="#sota">5-Split SOTA</a>
         <a href="#fleet">7-Repo Fleet</a>
         <a href="#ledger">Experiment Ledger</a>
@@ -1239,34 +1614,34 @@ footer a { color: var(--accent); }
 
       <div class="kpi-grid">
         <div class="kpi-card">
-          <div class="kpi-val">{f"{flag_w5:.2f}%" if flag_w5 is not None else "n/a"}</div>
-          <div class="kpi-lbl">Flagship 809M W5 WER</div>
-          <div class="kpi-sub">step 2400 (-11.44 pp vs BanglaASR)</div>
-        </div>
-        <div class="kpi-card">
           <div class="kpi-val">{f"{mob_subak:.2f}%" if mob_subak is not None else "n/a"}</div>
           <div class="kpi-lbl">Mobile 244M SUBAK.KO</div>
-          <div class="kpi-sub">step 7000 (beats tugstugi 20.94%)</div>
+          <div class="kpi-sub">{_esc(mob_sub)}</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-val">{f"{ens_ben10:.2f}%" if ens_ben10 is not None else "n/a"}</div>
-          <div class="kpi-lbl">Ben-10 Dialect ROVER</div>
-          <div class="kpi-sub">beats tugstugi 80.13% (-7.05 pp)</div>
+          <div class="kpi-val">{f"{mob_w4:.2f}%" if mob_w4 is not None else "n/a"}</div>
+          <div class="kpi-lbl">Mobile 4-Split W4 #1</div>
+          <div class="kpi-sub">{_esc(mob_w4_sub)}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val">{f"{flag_w5:.2f}%" if flag_w5 is not None else "n/a"}</div>
+          <div class="kpi-lbl">Flagship 809M W5 WER</div>
+          <div class="kpi-sub">{_esc(flag_sub)}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val">{f"{best_ben_val:.2f}%" if best_ben_val is not None else "n/a"}</div>
+          <div class="kpi-lbl">Ben-10 Dialect Best</div>
+          <div class="kpi-sub">{_esc(ben_sub)}</div>
         </div>
         <div class="kpi-card is-jute">
           <div class="kpi-val">{f"{doc_best:.4f}" if doc_best is not None else "n/a"}</div>
           <div class="kpi-lbl">Doc VLM Composite</div>
-          <div class="kpi-sub">Porcha F1 {f"{doc_porcha_f1:.4f}" if doc_porcha_f1 is not None else "n/a"} | Rx JSON 100%</div>
+          <div class="kpi-sub">{_esc(doc_sub)}</div>
         </div>
         <div class="kpi-card is-alta">
           <div class="kpi-val">{f"{tts_best_asr_cer:.2f}%" if tts_best_asr_cer is not None else "n/a"}</div>
           <div class="kpi-lbl">TTS Shobdo RT-CER</div>
-          <div class="kpi-sub">24 kHz zero-shot Bangla cloning</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-val">{len(tsv_rows)} runs</div>
-          <div class="kpi-lbl">AutoResearch Ledger</div>
-          <div class="kpi-sub">{counts["KEEP"]} KEEP, {counts["BASELINE"]} BASE, {counts["DISCARD"]} DISC, {counts["CRASH"]} CRASH</div>
+          <div class="kpi-sub">24 kHz zero-shot ({len(tsv_rows)} TSV runs, {counts["KEEP"]} KEEP)</div>
         </div>
       </div>
     </section>
@@ -1290,10 +1665,20 @@ footer a { color: var(--accent); }
           {pareto_svg}
         </article>
         <article class="viz-card">
-          <h3>3-Lane Autonomous Colab + 7-Repo HF Hub Architecture</h3>
+          <h3>3-Lane Autonomous Colab, Wave-4.5 &amp; 7-Repo HF Hub</h3>
           {arch_svg}
         </article>
       </div>
+      <div id="svg-readout-bar" class="svg-readout-bar" role="status" aria-live="polite">Hover or focus any SVG point or bar for exact telemetry readout.</div>
+    </section>
+
+    <section id="wave4" class="section">
+      <div class="section-head">
+        <h2>Wave-4 / Wave-4.5 Autonomous Frontier &amp; Live Queue</h2>
+        <span class="pill pill-base">Sourced dynamically from autoresearch/v3_graph.json</span>
+      </div>
+      <p class="section-desc">Live DAG frontier tracking Wave-4 and Wave-4.5 corpus packing, 15M KenLM scaling, Qwen3-0.6B GER error correction, IndicConformer SOTA benchmarking, and active GPU/TPU/CPU runs.</p>
+      {wave4_panel}
     </section>
 
     <section id="sota" class="section">

@@ -100,8 +100,10 @@ class TestServerObservabilityAndPipelines(unittest.TestCase):
 
             st_m, _, raw_m = http_request(f"{base}/v1/models")
             models_resp = strict_json_loads(raw_m.decode())
-            self.assertEqual((st_m, models_resp["object"], len(models_resp["data"]), len(models_resp["artifacts"])), (200, "list", 4, 7))
-            for item in (*models_resp["data"], *models_resp["artifacts"]):
+            v2_data = [m for m in models_resp["data"] if not m["id"].startswith("shobdo-v3")]
+            v3_data = [m for m in models_resp["data"] if m["id"].startswith("shobdo-v3")]
+            self.assertEqual((st_m, models_resp["object"], len(v2_data), len(v3_data), len(models_resp["artifacts"])), (200, "list", 4, 6, 7))
+            for item in (*v2_data, *models_resp["artifacts"]):
                 for k in ("id", "family", "sha256", "bytes", "on_disk", "under_30mb", "conv_integer_nodes"):
                     self.assertIn(k, item)
                 self.assertTrue(len(item["sha256"]) == 64 and item["bytes"] > 0 and item["on_disk"] and item["under_30mb"] and item["conv_integer_nodes"] == 0 and not item["ready"])

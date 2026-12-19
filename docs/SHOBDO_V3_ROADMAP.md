@@ -1,6 +1,6 @@
 # Shobdo v3.0.0 Roadmap: Bangla Voice OS & Document/Prescription VLM
 
-> **Version:** `3.0.0-alpha.1` | **Telemetry Sync:** `2026-12-19 08:32 UTC` | **Live Free HF Static Space:** [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | **License:** Apache-2.0 (base models: MIT / Apache-2.0)
+> **Version:** `3.5.0` | **Telemetry Sync:** `2026-12-19 09:49 UTC` | **Live Free HF Static Space:** [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | **License:** Apache-2.0 (base models: MIT / Apache-2.0)
 
 Shobdo v2.0.0 delivers 12 offline `<30 MB` ONNX edge modalities for browser WASM, CPU, and mobile. **Shobdo v3.0.0** adds a GPU/Cloud Flagship & Offline Mobile layer (**Bangla Voice OS** + **Document/Prescription/Porcha VLM**) trained on permissive corpora with strict zero-leakage evaluation splits, shared deterministic normalization (`shobdo_norm`), and Bangladesh pharmaceutical grounding (`shobdo_v3/pharma_bd.py`), deployed live on the free HF Static Space [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio).
 
@@ -16,7 +16,7 @@ flowchart LR
     B --> C["shobdo_norm (10-Stage Normalizer)"]
     D["Bangla Doc / Porcha / Rx Photo"] --> E["Shobdo-Doc-v3<br/>Qwen3-VL-4B-Instruct 4-bit QLoRA"]
     E --> F["Porcha HTML Table / HTRd Text"]
-    E --> G["Rx JSON + pharma_bd Grounding<br/>(87 BD DGDA/MedEx Brands)"]
+    E --> G["Rx JSON + pharma_bd Grounding<br/>(334 BD DGDA/MedEx Entries)"]
     G --> H["schedule_to_spoken_bangla()"]
     C --> I["Shobdo-TTS-v3<br/>Qwen3-TTS-12Hz (0.6B/1.7B) 24 kHz"]
     H --> I
@@ -28,7 +28,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **Package & Registry** | `shobdo_v3/__init__.py` | `V3_VERSION`, `HF_REPOS`, and `ShobdoV3Engine` exports | `muhib-karim/shobdo` |
 | **Runtime & CLI** | `shobdo_v3/runtime.py`, `shobdo/cli.py` | Lazy GPU/CPU loaders and `shobdo v3` CLI (`status`, `transcribe`, `read-doc`, `read-prescription`, `speak-clone`, `ground-med`, `explain-rx`) | `muhib-karim/shobdo` |
-| **BD Pharma Grounding** | `shobdo_v3/pharma_bd.py` | 87-brand DGDA/MedEx catalog, `verify_and_ground_medicine()`, `schedule_to_spoken_bangla()` | `muhib-karim/shobdo` |
+| **BD Pharma Grounding** | `shobdo_v3/pharma_bd.py` | 334-entry DGDA/MedEx catalog, `verify_and_ground_medicine()`, `schedule_to_spoken_bangla()` | `muhib-karim/shobdo` |
 | **Bangla Doc Synthesizer** | `shobdo_v3/doc_synth.py` | Camera-degraded Bangladeshi prescriptions, Khatian/Porcha HTML tables, Sangraha docs | `muhib-karim/shobdo` |
 | **Text Normalizer** | `shobdo_norm/` | 10-stage deterministic Bangla/currency/date/acronym/Banglish normalization | `muhib-karim/shobdo` |
 | **Free HF Static Space** | `hf_space_static/`, `hf_space/app.py` | Hosted interactive UI (Prescription -> Bangla Voice, Porcha OCR, ASR, Voice Cloning) | [`muhib-karim/shobdo-v3-studio`](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) |
@@ -50,20 +50,20 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **Shobdo-ASR-v3** | [`muhib-karim/shobdo-v3-asr`](https://huggingface.co/muhib-karim/shobdo-v3-asr) | `openai/whisper-large-v3-turbo` | trained (best step 2400: FLEURS WER 24.54%, SUBAK WER 21.76%, Ben-10 WER 73.31%, CV-bn WER 31.84%) |
 | **Shobdo-ASR-v3-Mobile** | [`muhib-karim/shobdo-v3-asr-mobile`](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile) | `openai/whisper-small` | trained (best step 7750: FLEURS WER 21.19%, SUBAK WER 16.66%, Ben-10 WER 72.77%, CV-bn WER 28.60%) |
-| **Shobdo-Doc-v3** | [`muhib-karim/shobdo-v3-doc`](https://huggingface.co/muhib-karim/shobdo-v3-doc) | `Qwen/Qwen3-VL-4B-Instruct` | trained (best step 750: score 0.9066, HTRd CER 70.40%, Porcha Cell F1 0.9189, Rx Brand F1 1.0000) |
+| **Shobdo-Doc-v3** | [`muhib-karim/shobdo-v3-doc`](https://huggingface.co/muhib-karim/shobdo-v3-doc) | `Qwen/Qwen3-VL-4B-Instruct` | trained (best step 750: score 0.7980, HTRd CER 70.40%, Porcha Cell F1 0.9189, Rx Brand F1 1.0000) |
 | **Shobdo-TTS-v3** | [`muhib-karim/shobdo-v3-tts`](https://huggingface.co/muhib-karim/shobdo-v3-tts) | `Qwen/Qwen3-TTS-12Hz-0.6B-Base` | trained (best epoch 0.571: Whisper RT-CER 35.05%, RT-WER 74.12%, Shobdo-ASR CER 19.18%, WER 35.29%) |
 | **V3 GPU Baselines** | [`baselines_v3.json`](https://huggingface.co/muhib-karim/shobdo-v3-asr) | Whisper-medium / Turbo / Qwen3-VL-4B | harvested |
 | **Free HF Static Space** | [`muhib-karim/shobdo-v3-studio`](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | Free HF Static Space Studio | [Open Space](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) |
 
 ### Track 1: Shobdo-ASR-v3 Held-Out WER / CER (`muhib-karim/shobdo-v3-asr`)
 
-| Split | Step-0 Base WER / CER | Latest Checkpoint WER / CER (step `2544`) | Best Checkpoint WER / CER (step `2400`) | Delta (Best vs Base) |
+| Split | Step-0 Base WER / CER | Latest Checkpoint WER / CER (step `2600`) | Best Checkpoint WER / CER (step `2400`) | Delta (Best vs Base) |
 | :--- | :---: | :---: | :---: | :---: |
-| `fleurs_bn_test` | 29.69% / 9.31% | 24.64% / 7.70% | 24.54% / 7.63% | -5.15 pp / -1.68 pp |
-| `subakko_bd_test` | 26.90% / 7.71% | 21.71% / 6.17% | 21.76% / 6.18% | -5.14 pp / -1.53 pp |
-| `subakko_noisy_5db` | 46.52% / 17.23% | 37.19% / 12.99% | 37.23% / 12.82% | -9.29 pp / -4.41 pp |
-| `ben10_dialect_test` | 88.97% / 52.91% | 73.56% / 44.06% | 73.31% / 43.78% | -15.66 pp / -9.13 pp |
-| `commonvoice_bn_test` | 40.92% / 11.30% | 32.05% / 8.36% | 31.84% / 8.26% | -9.08 pp / -3.04 pp |
+| `fleurs_bn_test` | 29.69% / 9.31% | 28.09% / 11.24% | 24.54% / 7.63% | -5.15 pp / -1.68 pp |
+| `subakko_bd_test` | 26.90% / 7.71% | 24.85% / 9.80% | 21.76% / 6.18% | -5.14 pp / -1.53 pp |
+| `subakko_noisy_5db` | 46.52% / 17.23% | 40.10% / 16.64% | 37.23% / 12.82% | -9.29 pp / -4.41 pp |
+| `ben10_dialect_test` | 88.97% / 52.91% | 77.14% / 52.15% | 73.31% / 43.78% | -15.66 pp / -9.13 pp |
+| `commonvoice_bn_test` | 40.92% / 11.30% | 31.94% / 8.33% | 31.84% / 8.26% | -9.08 pp / -3.04 pp |
 
 ### Track 1b: Shobdo-ASR-v3-Mobile Held-Out WER / CER (`muhib-karim/shobdo-v3-asr-mobile`)
 
@@ -112,7 +112,7 @@ flowchart LR
 
 | Split & Metric | Step-0 Base (`Qwen3-VL-4B` NF4) | Latest Checkpoint (step `977`) | Best Checkpoint (step `750`) | Delta (Best vs Base) |
 | :--- | :---: | :---: | :---: | :---: |
-| Composite Score (`_doc_composite_score`, higher better) | 0.2408 | 0.8912 | 0.9066 | +0.6657 |
+| Composite Score (`_doc_composite_score`, higher better) | 0.2297 | 0.7891 | 0.7980 | +0.5683 |
 | `bn_htrd_real_test` CER / WER (lower better) | 79.65% / 98.27% | 72.29% / 90.81% | 70.40% / 86.89% | -9.25 pp / -11.38 pp |
 | `porcha_table_test` CER / `cell_f1` | 46.98% / 0.1442 | 0.54% / 0.9393 | 0.71% / 0.9189 | -46.27 pp / +0.7747 |
 | `bd_prescription_test` (1200-token) JSON Valid % | 40.00% | 100.00% | 100.00% | +60.00 pp |
@@ -145,7 +145,7 @@ flowchart LR
 | :--- | :---: | :--- |
 | `challengers/asr_r64` (LoRA `r=64`) | step `255` | FLEURS WER 59.64% (delta -30.59 pp), SUBAK WER 57.67% (delta -37.78 pp), Ben-10 WER 92.49% |
 | `challengers/asr_v4_r64` (LoRA `r=64`) | step `297` | FLEURS WER 37.92% (delta -52.52 pp), SUBAK WER 39.64% (delta -64.96 pp), Ben-10 WER 85.36% |
-| `challengers/doc_hires` | step `100` | Composite 0.5050, Porcha F1 0.7615, Rx Brand F1 0.4667 |
+| `challengers/doc_hires` | step `100` | Composite 0.4982, Porcha F1 0.7615, Rx Brand F1 0.4667 |
 | `challengers/tts_lowlr` | best epoch `2` (vs latest `3`) | Whisper CER 46.60% (delta -9.48 pp), WER 82.35%, Shobdo-ASR CER 30.72% ([sample_00.wav](https://huggingface.co/muhib-karim/shobdo-v3-tts/resolve/main/challengers/tts_lowlr/samples/epoch_2/sample_00.wav)) |
 | `challengers/tts_17b` | best epoch `1` (vs latest `3`) | Whisper CER 43.51% (delta -16.90 pp), WER 82.35%, Shobdo-ASR CER 31.75% ([sample_00.wav](https://huggingface.co/muhib-karim/shobdo-v3-tts/resolve/main/challengers/tts_17b/samples/epoch_1/sample_00.wav)) |
 | `challengers/tts_6k` | best epoch `3` (vs latest `3`) | Whisper CER 48.04% (delta -13.20 pp), WER 88.24%, Shobdo-ASR CER 41.65% ([sample_00.wav](https://huggingface.co/muhib-karim/shobdo-v3-tts/resolve/main/challengers/tts_6k/samples/epoch_3/sample_00.wav)) |

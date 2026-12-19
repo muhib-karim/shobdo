@@ -431,7 +431,7 @@ class EngineRegistry:
 
 
 def build_tool_definitions() -> list[dict[str, Any]]:
-    """Return the 16 strictly-typed MCP JSON Schema tool definitions."""
+    """Return the 20 strictly-typed MCP JSON Schema tool definitions."""
     _P = lambda t, desc=None, **kw: {"type": t, **({"description": desc} if desc else {}), **kw}
     specs: tuple[tuple[str, str, list[str], dict[str, Any]], ...] = (
         ("shobdo_phonemize", "Deterministic Bengali G2P (Phonology v2) to IPA, phoneme symbols, weights, and token IDs.", ["text"], {
@@ -507,6 +507,29 @@ def build_tool_definitions() -> list[dict[str, Any]]:
             "audio_path": _P("string", "Sandboxed 16 kHz WAV audio path inside --allowed-root.", minLength=1),
             "max_speakers": _P("integer", minimum=1, maximum=12, default=6),
         }),
+        ("shobdo_v3_dictate", "Transcribe a sandboxed WAV file via Shobdo v3 OfflineDictationPipeline or CascadeRouter (supports dry_run).", [], {
+            "audio_path": _P("string", "Sandboxed WAV audio path inside --allowed-root (optional when dry_run=true).", minLength=1),
+            "tier": _P("string", enum=["mobile-q4_k", "mobile-q5_0", "flagship-q4_k", "flagship-q5_0", "ct2-int8", "flagship-ct2-int8", "w2vbert-onnx"], default="mobile-q5_0"),
+            "backend": _P("string", enum=["auto", "whisper-cli", "faster-whisper", "onnx-ctc"], default="auto"),
+            "cascade": _P("boolean", default=False),
+            "threshold": _P("number", minimum=0.0, maximum=1.0, default=0.72),
+            "spoken_punctuation": _P("boolean", default=True),
+            "dedup": _P("boolean", default=True),
+            "dry_run": _P("boolean", default=False),
+        }),
+        ("shobdo_v3_ground_medicine", "Fuzzy-ground a medicine brand/strength query against the Bangladesh DGDA/MedEx catalog via Shobdo v3.", ["name"], {
+            "name": _P("string", "Medicine brand or strength query.", minLength=1),
+        }),
+        ("shobdo_v3_explain_prescription", "Ground prescription medicines against DGDA catalog and generate spoken Bangladeshi Bangla guidance via Shobdo v3.", ["medicines"], {
+            "doc_type": _P("string", default="prescription"),
+            "medicines": {"type": "array", "items": {"type": "object"}, "minItems": 1},
+        }),
+        ("shobdo_v3_error_anatomy", "Analyze Bangla ASR WER/CER, Unicode noise delta, and linguistic diagnostics via Shobdo v3.", [], {
+            "pairs": {"type": "array", "items": {"type": "object", "required": ["ref", "hyp"], "properties": {"ref": _P("string"), "hyp": _P("string")}, "additionalProperties": False}, "minItems": 1},
+            "ref": _P("string", "Reference transcript for single-pair analysis."),
+            "hyp": _P("string", "Hypothesis transcript for single-pair analysis."),
+            "split_name": _P("string", default="custom"),
+        }),
     )
     return [
         {"name": n, "description": desc, "inputSchema": {"type": "object", "additionalProperties": False, **({"required": req} if req else {}), "properties": props}}
@@ -543,6 +566,10 @@ class ShobdoMCPServer:
             "shobdo_bridge_search": self._tool_bridge_search,
             "shobdo_vibe_analyze": self._tool_vibe_analyze, "shobdo_rank_rerank": self._tool_rank_rerank,
             "shobdo_call_center_audit": self._tool_call_center_audit,
+            "shobdo_v3_dictate": self._tool_v3_dictate,
+            "shobdo_v3_ground_medicine": self._tool_v3_ground_medicine,
+            "shobdo_v3_explain_prescription": self._tool_v3_explain_prescription,
+            "shobdo_v3_error_anatomy": self._tool_v3_error_anatomy,
         }
 
     def _in_wav(self, args: dict[str, Any], field: str = "audio_path") -> Path:
@@ -874,6 +901,73 @@ class ShobdoMCPServer:
             "escalation_recommended": bool(max_urg >= 0.7 or not ov_guard.get("safe", True)),
             "ear_loaded": self.registry.ear is not None, "latency_ms": round((time.perf_counter() - t0) * 1000.0, 4),
         }
+
+    def _tool_v3_dictate(self, args: dict[str, Any]) -> dict[str, Any]:
+        dry_run = _parse_bool("dry_run", args.get("dry_run", False))
+        cascade = _parse_bool("cascade", args.get("cascade", False))
+        tier = _parse_str("tier", args.get("tier", "mobile-q5_0"), choices=("mobile-q4_k", "mobile-q5_0", "flagship-q4_k", "flagship-q5_0", "ct2-int8", "flagship-ct2-int8", "w2vbert-onnx"))
+        backend = _parse_str("backend", args.get("backend", "auto"), choices=("auto", "whisper-cli", "faster-whisper", "onnx-ctc"))
+        threshold = _parse_finite_float("threshold", args.get("threshold", 0.72), min_value=0.0, max_value=1.0)
+        spoken_punctuation = _parse_bool("spoken_punctuation", args.get("spoken_punctuation", True))
+        dedup = _parse_bool("dedup", args.get("dedup", True))
+        if args.get("audio_path") is not None:
+            ap = self._in_wav(args, "audio_path")
+        elif dry_run:
+            ap = Path("dry_run.wav")
+        else:
+            raise InvalidParamsError("Parameter 'audio_path' is required when dry_run is false")
+        try:
+            if cascade:
+                from shobdo_v3.cascade import CascadeRouter
+                return CascadeRouter(threshold=threshold).transcribe(ap, dry_run=dry_run)
+            from shobdo_v3.dictation import DICTATION_TIERS, OfflineDictationPipeline
+            return OfflineDictationPipeline(repo_id=DICTATION_TIERS[tier]["repo"], tier=tier).transcribe_audio(
+                ap, backend=backend, spoken_punctuation=spoken_punctuation, dedup=dedup, dry_run=dry_run,
+            )
+        except (ImportError, RuntimeError, FileNotFoundError) as exc:
+            raise EngineUnavailableError(f"Shobdo v3 dictation unavailable: {exc}") from exc
+
+    def _tool_v3_ground_medicine(self, args: dict[str, Any]) -> dict[str, Any]:
+        name = _parse_str("name", args.get("name"))
+        try:
+            from shobdo_v3 import ShobdoV3Engine
+        except ImportError as exc:
+            raise EngineUnavailableError(f"Shobdo v3 runtime unavailable: {exc}") from exc
+        return ShobdoV3Engine().ground_medicine(name)
+
+    def _tool_v3_explain_prescription(self, args: dict[str, Any]) -> dict[str, Any]:
+        doc_type = _parse_str("doc_type", args.get("doc_type", "prescription"))
+        meds = args.get("medicines")
+        if not isinstance(meds, list) or not meds or not all(isinstance(m, dict) for m in meds):
+            raise InvalidParamsError("Parameter 'medicines' must be a non-empty array of medicine objects")
+        try:
+            from shobdo_v3 import ShobdoV3Engine
+        except ImportError as exc:
+            raise EngineUnavailableError(f"Shobdo v3 runtime unavailable: {exc}") from exc
+        return ShobdoV3Engine().explain_prescription({"doc_type": doc_type, "medicines": meds})
+
+    def _tool_v3_error_anatomy(self, args: dict[str, Any]) -> dict[str, Any]:
+        split_name = _parse_str("split_name", args.get("split_name", "custom"))
+        pairs: list[tuple[str, str]] = []
+        if args.get("pairs") is not None:
+            raw_pairs = args["pairs"]
+            if not isinstance(raw_pairs, list) or not raw_pairs:
+                raise InvalidParamsError("Parameter 'pairs' must be a non-empty list of {'ref', 'hyp'} objects")
+            for idx, item in enumerate(raw_pairs):
+                if not isinstance(item, dict) or not isinstance(item.get("ref"), str) or not isinstance(item.get("hyp"), str):
+                    raise InvalidParamsError(f"Invalid pair at index {idx}: expected string 'ref' and 'hyp' fields")
+                pairs.append((item["ref"], item["hyp"]))
+        elif "ref" in args or "hyp" in args:
+            if not isinstance(args.get("ref"), str) or not isinstance(args.get("hyp"), str):
+                raise InvalidParamsError("Parameters 'ref' and 'hyp' must both be strings")
+            pairs.append((args["ref"], args["hyp"]))
+        else:
+            raise InvalidParamsError("Provide non-empty 'pairs' array or both 'ref' and 'hyp' strings")
+        try:
+            from shobdo_v3.error_anatomy import analyze_asr_errors
+        except ImportError as exc:
+            raise EngineUnavailableError(f"Shobdo v3 error anatomy unavailable: {exc}") from exc
+        return analyze_asr_errors(pairs, split_name=split_name)
 
     def _read_resource(self, uri: str) -> dict[str, Any]:
         base = Path(__file__).resolve().parent

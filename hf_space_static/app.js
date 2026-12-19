@@ -72,7 +72,7 @@ export const V3_HF_REPOS = {
 };
 
 export const VERIFIED_SOTA_SNAPSHOT = {
-  generatedAtUtc: "2026-12-19T05:16:46Z",
+  generatedAtUtc: "2026-12-19T08:27:24Z",
   rescorer: {
     order: 5,
     lines_used: 6000000,
@@ -98,15 +98,15 @@ export const VERIFIED_SOTA_SNAPSHOT = {
     {
       key: "asr_mobile",
       label: "Shobdo-ASR-v3-Mobile",
-      subtitle: "244M Whisper-small Full FT (step 7000; step 1250 best FLEURS 26.87%)",
+      subtitle: "244M Whisper-small Full FT (V3-MOB-V6-02 step 7750)",
       repoId: "muhib-karim/shobdo-v3-asr-mobile",
       group: "shobdo",
       metrics: {
-        fleurs_bn_test: { wer_pct: 33.46, cer_pct: 23.47, n: 100 },
-        subakko_bd_test: { wer_pct: 20.57, cer_pct: 8.43, n: 100 },
-        subakko_noisy_5db: { wer_pct: 39.37, cer_pct: 17.97, n: 100 },
-        ben10_dialect_test: { wer_pct: 79.16, cer_pct: 47.28, n: 100 },
-        commonvoice_bn_test: { wer_pct: 28.81, cer_pct: 8.81, n: 100 },
+        fleurs_bn_test: { wer_pct: 21.19, cer_pct: 6.54, n: 100 },
+        subakko_bd_test: { wer_pct: 16.66, cer_pct: 5.14, n: 100 },
+        subakko_noisy_5db: { wer_pct: 33.50, cer_pct: 12.93, n: 100 },
+        ben10_dialect_test: { wer_pct: 72.77, cer_pct: 45.81, n: 100 },
+        commonvoice_bn_test: { wer_pct: 28.60, cer_pct: 7.97, n: 100 },
       },
     },
     {
@@ -279,6 +279,274 @@ export const TTS_SHOWCASE_SAMPLES = [
   { idx: 4, file: "sample_04.wav", label: "sample_04 (Prescription Readout)", prompt: "1 নম্বর ওষুধ Napa 500mg, সকালে খাবার পর একটি, রাতে খাবার পর একটি করে, ৫ দিন খাবেন।" },
   { idx: 5, file: "sample_05.wav", label: "sample_05 (Regional Dialects)", prompt: "সিলেট ও চট্টগ্রামের আঞ্চলিক উচ্চারণ বুঝতে পারা এখন আরও সহজ হবে।" },
 ];
+
+/* Real verified e2_s750 round-trip transcripts from results/v3/tts/eval_metrics.json */
+export const AUDIO_ARENA_SAMPLES = [
+  {
+    idx: 0,
+    file: "sample_00.wav",
+    pillLabel: "BD Intro",
+    title: "BD Bangla Intro (sample_00.wav)",
+    epochTag: "e2_s750",
+    ref: "আমি বাংলায় কথা বলছি এবং এটি বাংলাদেশের মানুষের জন্য তৈরি কৃত্রিম কণ্ঠস্বর",
+    whisperHyp: "आमें বাংলায় কথা বলছি এবং এটি বাংলাদেশের মানুষের জন তোইরি ক্রিত্রিম কন্থশ্ষর",
+    shobdoHyp: "আমি বাংলায় কথা বলছি এবং এটি বাংলাদেশের মানুষের জন্য তৈরি কৃত্রিম কণ্ঠোস্যর",
+  },
+  {
+    idx: 1,
+    file: "sample_01.wav",
+    pillLabel: "Dhaka Weather",
+    title: "Dhaka Weather (sample_01.wav)",
+    epochTag: "e2_s750",
+    ref: "আজ ঢাকায় হালকা বৃষ্টি হচ্ছে তবে বিকেলে আবহাওয়া ভালো থাকবে",
+    whisperHyp: "आস্ঠাকায় হালকা ব্রিষ্টি হোছে তুবে বিকেলে আব্বহাওয়া বালো থাকবে",
+    shobdoHyp: "আজ ঠাকায় হালকা বৃষ্টি হচ্ছে তবে বিকেলে আব্যাহাওয়া ভালো থাকবে",
+  },
+  {
+    idx: 2,
+    file: "sample_02.wav",
+    pillLabel: "bKash Fintech",
+    title: "bKash Fintech Safety (sample_02.wav)",
+    epochTag: "e2_s750",
+    ref: "আপনার বিকাশ অ্যাকাউন্টের পাসওয়ার্ড কখনো কারও সাথে শেয়ার করবেন না",
+    whisperHyp: "आपनार बिकाश একাউন্টের পাস্঵ার্ড কহনো কারো সাথে শেয়েয়ের কর্বেনা",
+    shobdoHyp: "আপনার বিকাশ অ্যাকাউন্টের পাসওয়ার্ড কখনো কারোর সাথে শেয়ার করবেন না",
+  },
+  {
+    idx: 5,
+    file: "sample_05.wav",
+    pillLabel: "Regional Dialects",
+    title: "Regional Dialects (sample_05.wav)",
+    epochTag: "e2_s750",
+    ref: "সিলেট ও চট্টগ্রামের আঞ্চলিক উচ্চারণ বুঝতে পারা এখন আরও সহজ হবে",
+    whisperHyp: "सी লেট ও চোট্টো গ্রামের আন্চলেক উচ্চারন বুঝ্যে পারা এখো নারো সহ ছবে",
+    shobdoHyp: "সিলেট ও চট্টগ্রামের আঞ্চলিক উচ্চারণ বুঝে পারা এখন আরও সহজ হবে",
+  },
+];
+
+export const QUICKSTART_MODELS = {
+  asr_mobile: {
+    repo: "muhib-karim/shobdo-v3-asr-mobile",
+    label: "Shobdo-ASR-v3-Mobile (244M)",
+    meta: "SUBAK.KO 16.66% (#1) | FLEURS 21.19% | W4 29.19% (#1) | GGUF Q5_0 167.1 MB",
+    cliModel: "mobile",
+    ggufFile: "gguf/ggml-shobdo-asr-v3-mobile-q5_0.bin",
+    ct2Subdir: "ct2-int8",
+    task: "asr",
+  },
+  asr: {
+    repo: "muhib-karim/shobdo-v3-asr",
+    label: "Shobdo-ASR-v3 Flagship (809M)",
+    meta: "SUBAK.KO 21.76% | FLEURS 24.54% | W5 31.44% | GGUF Q5_0 547.4 MB",
+    cliModel: "flagship",
+    ggufFile: "gguf/ggml-shobdo-asr-v3-q5_0.bin",
+    ct2Subdir: "ct2-int8",
+    task: "asr",
+  },
+  asr_ctc: {
+    repo: "muhib-karim/shobdo-v3-asr-ctc",
+    label: "Shobdo-W2V-BERT-CTC (605M, MIT)",
+    meta: "FLEURS 30.06% | Ben-10 CER 41.25% | Native Bengali Character CTC",
+    cliModel: "ctc",
+    ggufFile: "",
+    ct2Subdir: "",
+    task: "ctc",
+  },
+  asr_qwen: {
+    repo: "muhib-karim/shobdo-v3-asr-qwen",
+    label: "Shobdo-Qwen3-ASR-1.7B (Apache-2.0)",
+    meta: "FLEURS 31.70% | SUBAK.KO 35.55% | CV-17 35.59% | LoRA r=32",
+    cliModel: "qwen",
+    ggufFile: "",
+    ct2Subdir: "",
+    task: "qwen",
+  },
+  rescorer: {
+    repo: "muhib-karim/shobdo-v3-rescorer",
+    label: "Shobdo-KenLM-5G (153.95 MB)",
+    meta: "5-gram quantized Bengali LM | 6.0M clean-room lines | 180k vocab",
+    cliModel: "rescorer",
+    ggufFile: "",
+    ct2Subdir: "",
+    task: "kenlm",
+  },
+  doc: {
+    repo: "muhib-karim/shobdo-v3-doc",
+    label: "Shobdo-Doc-v3 (4B Qwen3-VL)",
+    meta: "Rx JSON 100% | Porcha CER 0.25% (F1 0.9453) | 334 DGDA Brands",
+    cliModel: "doc",
+    ggufFile: "",
+    ct2Subdir: "",
+    task: "doc",
+  },
+  tts: {
+    repo: "muhib-karim/shobdo-v3-tts",
+    label: "Shobdo-TTS-v3 (24 kHz Zero-Shot)",
+    meta: "Shobdo-ASR RT-CER 18.14% (e2_s750) | Zero-shot Bangladeshi voice cloning",
+    cliModel: "tts",
+    ggufFile: "",
+    ct2Subdir: "",
+    task: "tts",
+  },
+};
+
+export function buildQuickstartSnippet(modelKey, tabKey = "python") {
+  const m = QUICKSTART_MODELS[modelKey] || QUICKSTART_MODELS.asr_mobile;
+  if (tabKey === "faster_whisper") {
+    if (m.task === "asr") {
+      return {
+        label: `faster-whisper (${m.label})`,
+        code: [
+          "from huggingface_hub import snapshot_download",
+          "from faster_whisper import WhisperModel",
+          "",
+          `local_dir = snapshot_download("${m.repo}", allow_patterns=["${m.ct2Subdir}/*"])`,
+          `model = WhisperModel(f"{local_dir}/${m.ct2Subdir}", device="cpu", compute_type="int8")`,
+          'segments, _ = model.transcribe("call_banglish.wav", language="bn", beam_size=5)',
+          'print(" ".join(s.text.strip() for s in segments))',
+        ].join("\n"),
+      };
+    }
+    return {
+      label: `faster-whisper note (${m.label})`,
+      code: [
+        `# ${m.repo} is a ${m.task.toUpperCase()} model, not a Whisper CTranslate2 checkpoint.`,
+        "# Switch to Mobile 244M or Flagship 809M for faster-whisper CT2-INT8,",
+        "# or use the Python / CLI tabs for this repository.",
+      ].join("\n"),
+    };
+  }
+  if (tabKey === "openai_api") {
+    if (m.task === "tts") {
+      return {
+        label: "OpenAI-Compatible TTS (/v1/audio/speech)",
+        code: [
+          "curl -s http://127.0.0.1:8080/v1/audio/speech \\",
+          '  -H "Content-Type: application/json" \\',
+          '  -d \'{"model":"shobdo-v3-tts","input":"আমি বাংলায় কথা বলছি।","voice":"bd_female"}\' \\',
+          "  --output out_24k.wav",
+        ].join("\n"),
+      };
+    }
+    if (m.task === "doc") {
+      return {
+        label: "Local Rx Grounding HTTP (/v3/prescription/explain)",
+        code: [
+          "curl -X POST http://127.0.0.1:8080/v3/prescription/explain \\",
+          '  -H "Content-Type: application/json" \\',
+          '  -d \'{"medicines":[{"brand":"Napa","strength":"500mg","dosage":"1+0+1","timing":"খাওয়ার পর","duration":"৫ দিন"}]}\'',
+        ].join("\n"),
+      };
+    }
+    return {
+      label: `OpenAI-Compatible STT (/v1/audio/transcriptions)`,
+      code: [
+        "curl -s http://127.0.0.1:8080/v1/audio/transcriptions \\",
+        '  -F "file=@call_banglish.wav" \\',
+        `  -F "model=${m.repo}" \\`,
+        '  -F "language=bn"',
+      ].join("\n"),
+    };
+  }
+  if (tabKey === "cli") {
+    if (m.task === "asr") {
+      return {
+        label: `CLI (${m.label})`,
+        code: `shobdo v3 dictate call_banglish.wav --model ${m.cliModel} --backend auto --json`,
+      };
+    }
+    if (m.task === "doc") {
+      return {
+        label: "CLI (Prescription & Porcha)",
+        code: [
+          'shobdo v3 read-doc khatian_scan.jpg --mode porcha --json',
+          'shobdo v3 ground-med "Sergel 20mg" --json',
+        ].join("\n"),
+      };
+    }
+    if (m.task === "tts") {
+      return {
+        label: "CLI (Rx -> 24 kHz Voice)",
+        code: 'shobdo v3 read-prescription rx_photo.jpg --ref-audio family_3s.wav --out-wav explain.wav --json',
+      };
+    }
+    return {
+      label: `CLI (${m.label})`,
+      code: `shobdo v3 transcribe call_banglish.wav --hf-repo ${m.repo} --json`,
+    };
+  }
+  if (tabKey === "gguf") {
+    if (m.ggufFile) {
+      return {
+        label: `1-Line GGUF Q5_0 Download (${m.label})`,
+        code: `curl -fL "https://huggingface.co/${m.repo}/resolve/main/${m.ggufFile}" -o "${m.ggufFile.split("/").pop()}"`,
+      };
+    }
+    if (m.task === "kenlm") {
+      return {
+        label: "1-Line KenLM Binary Download",
+        code: `curl -fL "https://huggingface.co/${m.repo}/resolve/main/shobdo_bn_5g.binary" -o shobdo_bn_5g.binary`,
+      };
+    }
+    return {
+      label: `1-Line Repo Snapshot (${m.label})`,
+      code: `huggingface-cli download ${m.repo} --local-dir ./models/${m.repo.split("/")[1]}`,
+    };
+  }
+  // Default: python
+  if (m.task === "doc") {
+    return {
+      label: `Python (${m.label})`,
+      code: [
+        "from shobdo_v3 import extract_and_ground_prescription",
+        "",
+        'res = extract_and_ground_prescription([{"brand": "Napa", "dosage": "1+0+1", "timing": "খাওয়ার পর", "duration": "৫ দিন"}])',
+        'print(res["spoken_bangla"])',
+      ].join("\n"),
+    };
+  }
+  if (m.task === "tts") {
+    return {
+      label: `Python (${m.label})`,
+      code: [
+        "from huggingface_hub import hf_hub_download",
+        `wav = hf_hub_download("${m.repo}", "samples/e2_s750/sample_00.wav")`,
+        "print(wav)",
+      ].join("\n"),
+    };
+  }
+  if (m.task === "kenlm") {
+    return {
+      label: `Python (${m.label})`,
+      code: [
+        "import kenlm",
+        "from huggingface_hub import hf_hub_download",
+        `path = hf_hub_download("${m.repo}", "shobdo_bn_5g.binary")`,
+        "lm = kenlm.Model(path)",
+        'print(lm.score("আমি বাংলায় কথা বলছি"))',
+      ].join("\n"),
+    };
+  }
+  if (m.task === "ctc") {
+    return {
+      label: `Python (${m.label})`,
+      code: [
+        "from transformers import pipeline",
+        `asr = pipeline("automatic-speech-recognition", model="${m.repo}")`,
+        'print(asr("call_banglish.wav")["text"])',
+      ].join("\n"),
+    };
+  }
+  return {
+    label: `Python (${m.label})`,
+    code: [
+      "import shobdo_v3",
+      `# pip install "shobdo[v3-asr]"  |  repo: ${m.repo}`,
+      'res = shobdo_v3.OfflineDictationPipeline(model_tier="' + m.cliModel + '").transcribe("call_banglish.wav")',
+      'print(res["text"])',
+    ].join("\n"),
+  };
+}
 
 export const DICTATION_GUIDES = {
   futo: {
@@ -481,7 +749,254 @@ export const BD_MEDICINES = [
   { brand: "Acelon", generic: "Aceclofenac", strength: "100mg", form: "Tab" },
   { brand: "Flexi", generic: "Aceclofenac", strength: "100mg", form: "Tab" },
   { brand: "Clofenac", generic: "Diclofenac Sodium", strength: "50mg", form: "Tab" },
-  { brand: "Maxbon", generic: "Calcium + Vitamin D3", strength: "500mg+200IU", form: "Tab" },
+  { brand: "Maxbon", generic: "Calcium + Vitamin D3", strength: "500mg", form: "Tab" },
+  { brand: "Camlodin", generic: "Amlodipine", strength: "5mg", form: "Tab" },
+  { brand: "Amlopin", generic: "Amlodipine", strength: "5mg", form: "Tab" },
+  { brand: "Amdocal Plus", generic: "Amlodipine + Atenolol", strength: "5mg+50mg", form: "Tab" },
+  { brand: "Bizoran", generic: "Amlodipine + Olmesartan", strength: "5/40mg", form: "Tab" },
+  { brand: "Osartil", generic: "Losartan Potassium", strength: "25mg", form: "Tab" },
+  { brand: "Osartil", generic: "Losartan Potassium", strength: "100mg", form: "Tab" },
+  { brand: "Osartil Plus", generic: "Losartan + Hydrochlorothiazide", strength: "50/12.5mg", form: "Tab" },
+  { brand: "Olmesan", generic: "Olmesartan", strength: "20mg", form: "Tab" },
+  { brand: "Olmesan Plus", generic: "Olmesartan + Hydrochlorothiazide", strength: "20/12.5mg", form: "Tab" },
+  { brand: "Telma", generic: "Telmisartan", strength: "40mg", form: "Tab" },
+  { brand: "Telma", generic: "Telmisartan", strength: "80mg", form: "Tab" },
+  { brand: "Telsartan", generic: "Telmisartan", strength: "40mg", form: "Tab" },
+  { brand: "Camlosart", generic: "Amlodipine + Valsartan", strength: "5/80mg", form: "Tab" },
+  { brand: "Diovan", generic: "Valsartan", strength: "80mg", form: "Tab" },
+  { brand: "Concor", generic: "Bisoprolol", strength: "5mg", form: "Tab" },
+  { brand: "Bislol", generic: "Bisoprolol", strength: "2.5mg", form: "Tab" },
+  { brand: "Bislol", generic: "Bisoprolol", strength: "5mg", form: "Tab" },
+  { brand: "Tenormin", generic: "Atenolol", strength: "50mg", form: "Tab" },
+  { brand: "Indever", generic: "Propranolol", strength: "10mg", form: "Tab" },
+  { brand: "Indever", generic: "Propranolol", strength: "40mg", form: "Tab" },
+  { brand: "Carvista", generic: "Carvedilol", strength: "6.25mg", form: "Tab" },
+  { brand: "Nebita", generic: "Nebivolol", strength: "5mg", form: "Tab" },
+  { brand: "Ramoril", generic: "Ramipril", strength: "2.5mg", form: "Tab" },
+  { brand: "Ramoril", generic: "Ramipril", strength: "5mg", form: "Tab" },
+  { brand: "Rosuva", generic: "Rosuvastatin", strength: "10mg", form: "Tab" },
+  { brand: "Rovast", generic: "Rosuvastatin", strength: "10mg", form: "Tab" },
+  { brand: "Atorva", generic: "Atorvastatin", strength: "20mg", form: "Tab" },
+  { brand: "Tiginor", generic: "Atorvastatin", strength: "10mg", form: "Tab" },
+  { brand: "Anclog", generic: "Clopidogrel", strength: "75mg", form: "Tab" },
+  { brand: "Ecosprin", generic: "Aspirin", strength: "150mg", form: "Tab" },
+  { brand: "Carva", generic: "Aspirin", strength: "75mg", form: "Tab" },
+  { brand: "Lasix", generic: "Furosemide", strength: "40mg", form: "Tab" },
+  { brand: "Fusid", generic: "Furosemide", strength: "40mg", form: "Tab" },
+  { brand: "Frulac", generic: "Furosemide + Spironolactone", strength: "20/50mg", form: "Tab" },
+  { brand: "Edemid", generic: "Spironolactone", strength: "25mg", form: "Tab" },
+  { brand: "Nitrocard SR", generic: "Nitroglycerin", strength: "2.6mg", form: "Tab" },
+  { brand: "Nitromint", generic: "Nitroglycerin", strength: "0.4mg/spray", form: "Spray" },
+  { brand: "Vastarel MR", generic: "Trimetazidine", strength: "35mg", form: "Tab" },
+  { brand: "Metacard MR", generic: "Trimetazidine", strength: "35mg", form: "Tab" },
+  { brand: "Centoxin", generic: "Digoxin", strength: "0.25mg", form: "Tab" },
+  { brand: "Comet", generic: "Metformin", strength: "850mg", form: "Tab" },
+  { brand: "Glucophage", generic: "Metformin", strength: "500mg", form: "Tab" },
+  { brand: "Diamicron MR", generic: "Gliclazide", strength: "30mg", form: "Tab" },
+  { brand: "Diamicron MR", generic: "Gliclazide", strength: "60mg", form: "Tab" },
+  { brand: "Consucon", generic: "Gliclazide", strength: "80mg", form: "Tab" },
+  { brand: "Amaryl", generic: "Glimepiride", strength: "1mg", form: "Tab" },
+  { brand: "Amaryl", generic: "Glimepiride", strength: "2mg", form: "Tab" },
+  { brand: "Secrin", generic: "Glimepiride", strength: "2mg", form: "Tab" },
+  { brand: "Januvia", generic: "Sitagliptin", strength: "100mg", form: "Tab" },
+  { brand: "Janumet", generic: "Sitagliptin + Metformin", strength: "50/500mg", form: "Tab" },
+  { brand: "Silinor", generic: "Sitagliptin", strength: "100mg", form: "Tab" },
+  { brand: "Silinor M", generic: "Sitagliptin + Metformin", strength: "50/500mg", form: "Tab" },
+  { brand: "Linatab M", generic: "Linagliptin + Metformin", strength: "2.5/500mg", form: "Tab" },
+  { brand: "Lino", generic: "Linagliptin", strength: "5mg", form: "Tab" },
+  { brand: "Galvus", generic: "Vildagliptin", strength: "50mg", form: "Tab" },
+  { brand: "Galvus Met", generic: "Vildagliptin + Metformin", strength: "50/500mg", form: "Tab" },
+  { brand: "Viglip", generic: "Vildagliptin", strength: "50mg", form: "Tab" },
+  { brand: "Jardiance", generic: "Empagliflozin", strength: "10mg", form: "Tab" },
+  { brand: "Empa", generic: "Empagliflozin", strength: "25mg", form: "Tab" },
+  { brand: "Empa M", generic: "Empagliflozin + Metformin", strength: "5/500mg", form: "Tab" },
+  { brand: "Forxiga", generic: "Dapagliflozin", strength: "10mg", form: "Tab" },
+  { brand: "Dapazin", generic: "Dapagliflozin", strength: "10mg", form: "Tab" },
+  { brand: "Mixtard 30", generic: "Human Insulin 30/70", strength: "100IU/ml", form: "Inj" },
+  { brand: "Lantus", generic: "Insulin Glargine", strength: "100IU/ml", form: "Inj" },
+  { brand: "NovoRapid", generic: "Insulin Aspart", strength: "100IU/ml", form: "Inj" },
+  { brand: "Pioglit", generic: "Pioglitazone", strength: "15mg", form: "Tab" },
+  { brand: "Thyrox", generic: "Levothyroxine", strength: "25mcg", form: "Tab" },
+  { brand: "Thyrox", generic: "Levothyroxine", strength: "50mcg", form: "Tab" },
+  { brand: "Thyrox", generic: "Levothyroxine", strength: "100mcg", form: "Tab" },
+  { brand: "Neo-Mercazole", generic: "Carbimazole", strength: "5mg", form: "Tab" },
+  { brand: "Nexum", generic: "Esomeprazole", strength: "40mg", form: "Cap" },
+  { brand: "Esoral", generic: "Esomeprazole", strength: "40mg", form: "Cap" },
+  { brand: "Seclo", generic: "Omeprazole", strength: "40mg", form: "Cap" },
+  { brand: "Losectil", generic: "Omeprazole", strength: "40mg", form: "Cap" },
+  { brand: "Finix", generic: "Rabeprazole", strength: "10mg", form: "Tab" },
+  { brand: "Acifix", generic: "Rabeprazole", strength: "20mg", form: "Tab" },
+  { brand: "Xeldrin", generic: "Dexlansoprazole", strength: "60mg", form: "Cap" },
+  { brand: "Vono", generic: "Vonoprazan", strength: "20mg", form: "Tab" },
+  { brand: "Famotack", generic: "Famotidine", strength: "20mg", form: "Tab" },
+  { brand: "Emistat", generic: "Ondansetron", strength: "8mg", form: "Tab" },
+  { brand: "Osetron", generic: "Ondansetron", strength: "4mg", form: "Tab" },
+  { brand: "Emeren", generic: "Ondansetron", strength: "8mg", form: "Tab" },
+  { brand: "Flacol", generic: "Simethicone", strength: "40mg", form: "Tab" },
+  { brand: "Meverine", generic: "Mebeverine", strength: "135mg", form: "Tab" },
+  { brand: "Avolac", generic: "Lactulose", strength: "200ml", form: "Syrup" },
+  { brand: "Duphalac", generic: "Lactulose", strength: "200ml", form: "Syrup" },
+  { brand: "Dulcolax", generic: "Bisacodyl", strength: "5mg", form: "Tab" },
+  { brand: "Imotil", generic: "Loperamide", strength: "2mg", form: "Cap" },
+  { brand: "Ursol", generic: "Ursodeoxycholic Acid", strength: "300mg", form: "Tab" },
+  { brand: "Rifax", generic: "Rifaximin", strength: "550mg", form: "Tab" },
+  { brand: "Don-A", generic: "Domperidone", strength: "10mg", form: "Tab" },
+  { brand: "Tridosil", generic: "Azithromycin", strength: "500mg", form: "Tab" },
+  { brand: "Zimax Susp", generic: "Azithromycin", strength: "200mg/5ml", form: "Susp" },
+  { brand: "Cef-3", generic: "Cefixime", strength: "400mg", form: "Cap" },
+  { brand: "Cef-3 DS", generic: "Cefixime", strength: "100mg/5ml", form: "Susp" },
+  { brand: "Denvar", generic: "Cefixime", strength: "200mg", form: "Cap" },
+  { brand: "Zinnat", generic: "Cefuroxime", strength: "250mg", form: "Tab" },
+  { brand: "Kilbac", generic: "Cefuroxime", strength: "500mg", form: "Tab" },
+  { brand: "Kilbac Plus", generic: "Cefuroxime + Clavulanic Acid", strength: "500mg", form: "Tab" },
+  { brand: "Cefotil", generic: "Cefuroxime", strength: "500mg", form: "Tab" },
+  { brand: "Cefotil Plus", generic: "Cefuroxime + Clavulanic Acid", strength: "500mg", form: "Tab" },
+  { brand: "Vanprox", generic: "Cefpodoxime", strength: "200mg", form: "Tab" },
+  { brand: "Lebac", generic: "Cephradine", strength: "500mg", form: "Cap" },
+  { brand: "Oricef", generic: "Ceftriaxone", strength: "1g", form: "Inj" },
+  { brand: "Ceftron", generic: "Ceftriaxone", strength: "1g", form: "Inj" },
+  { brand: "Moxacil", generic: "Amoxicillin", strength: "500mg", form: "Cap" },
+  { brand: "Moxaclav", generic: "Amoxicillin + Clavulanic Acid", strength: "1g", form: "Tab" },
+  { brand: "Fluclox", generic: "Flucloxacillin", strength: "500mg", form: "Cap" },
+  { brand: "Ciprocin", generic: "Ciprofloxacin", strength: "250mg", form: "Tab" },
+  { brand: "Neoflox", generic: "Ciprofloxacin", strength: "500mg", form: "Tab" },
+  { brand: "Levoxin", generic: "Levofloxacin", strength: "500mg", form: "Tab" },
+  { brand: "Levoking", generic: "Levofloxacin", strength: "500mg", form: "Tab" },
+  { brand: "Optimox", generic: "Moxifloxacin", strength: "400mg", form: "Tab" },
+  { brand: "Doxicap", generic: "Doxycycline", strength: "100mg", form: "Cap" },
+  { brand: "Klaricid", generic: "Clarithromycin", strength: "500mg", form: "Tab" },
+  { brand: "Flugal", generic: "Fluconazole", strength: "150mg", form: "Cap" },
+  { brand: "Flugal", generic: "Fluconazole", strength: "50mg", form: "Cap" },
+  { brand: "Omastin", generic: "Fluconazole", strength: "150mg", form: "Cap" },
+  { brand: "Virux", generic: "Acyclovir", strength: "400mg", form: "Tab" },
+  { brand: "Zox", generic: "Nitazoxanide", strength: "500mg", form: "Tab" },
+  { brand: "Almex", generic: "Albendazole", strength: "400mg", form: "Tab" },
+  { brand: "Monas", generic: "Montelukast", strength: "4mg", form: "Tab" },
+  { brand: "Monas", generic: "Montelukast", strength: "5mg", form: "Tab" },
+  { brand: "Provair", generic: "Montelukast", strength: "10mg", form: "Tab" },
+  { brand: "Fexo", generic: "Fexofenadine", strength: "60mg", form: "Tab" },
+  { brand: "Fenadin", generic: "Fexofenadine", strength: "120mg", form: "Tab" },
+  { brand: "Neolor", generic: "Desloratadine", strength: "5mg", form: "Tab" },
+  { brand: "Rupa", generic: "Rupatadine", strength: "10mg", form: "Tab" },
+  { brand: "Ebatin", generic: "Ebastine", strength: "10mg", form: "Tab" },
+  { brand: "Bilastin", generic: "Bilastine", strength: "20mg", form: "Tab" },
+  { brand: "Alcet", generic: "Levocetirizine", strength: "5mg", form: "Tab" },
+  { brand: "Sultolin", generic: "Salbutamol", strength: "100mcg", form: "Inhaler" },
+  { brand: "Azmasol", generic: "Salbutamol", strength: "100mcg", form: "Inhaler" },
+  { brand: "Windel Plus", generic: "Salbutamol + Ipratropium", strength: "2.5mg+0.5mg", form: "NebSol" },
+  { brand: "Budicort", generic: "Budesonide", strength: "200mcg", form: "Inhaler" },
+  { brand: "Seretide", generic: "Salmeterol + Fluticasone", strength: "25/250mcg", form: "Inhaler" },
+  { brand: "Budeform", generic: "Budesonide + Formoterol", strength: "200/6mcg", form: "Inhaler" },
+  { brand: "Flixonase", generic: "Fluticasone Propionate", strength: "50mcg", form: "NasalSpray" },
+  { brand: "Doxiva", generic: "Doxofylline", strength: "400mg", form: "Tab" },
+  { brand: "Ambrox", generic: "Ambroxol", strength: "30mg", form: "Tab" },
+  { brand: "Mucospel", generic: "Bromhexine", strength: "8mg", form: "Tab" },
+  { brand: "Oradexon", generic: "Dexamethasone", strength: "0.5mg", form: "Tab" },
+  { brand: "Cortan", generic: "Prednisolone", strength: "5mg", form: "Tab" },
+  { brand: "Napa Drop", generic: "Paracetamol", strength: "80mg/ml", form: "Drop" },
+  { brand: "Ace Syrup", generic: "Paracetamol", strength: "120mg/5ml", form: "Syrup" },
+  { brand: "Ace Drop", generic: "Paracetamol", strength: "80mg/ml", form: "Drop" },
+  { brand: "Baby Zinc", generic: "Zinc Sulfate", strength: "10mg/5ml", form: "Syrup" },
+  { brand: "Zis", generic: "Zinc Sulfate", strength: "20mg/5ml", form: "Syrup" },
+  { brand: "Alatrol Syrup", generic: "Cetirizine", strength: "5mg/5ml", form: "Syrup" },
+  { brand: "Deslor Syrup", generic: "Desloratadine", strength: "2.5mg/5ml", form: "Syrup" },
+  { brand: "Brodil Syrup", generic: "Salbutamol", strength: "2mg/5ml", form: "Syrup" },
+  { brand: "Tofen Syrup", generic: "Ketotifen", strength: "1mg/5ml", form: "Syrup" },
+  { brand: "Moxacil Susp", generic: "Amoxicillin", strength: "125mg/5ml", form: "Susp" },
+  { brand: "Moxaclav Susp", generic: "Amoxicillin + Clavulanic Acid", strength: "156mg/5ml", form: "Susp" },
+  { brand: "Zinnat Susp", generic: "Cefuroxime", strength: "125mg/5ml", form: "Susp" },
+  { brand: "Nystat Drop", generic: "Nystatin", strength: "100000IU/ml", form: "Drop" },
+  { brand: "Pedicon", generic: "Simethicone", strength: "67mg/ml", form: "Drop" },
+  { brand: "Fexo Susp", generic: "Fexofenadine", strength: "30mg/5ml", form: "Susp" },
+  { brand: "Ambrox Syrup", generic: "Ambroxol", strength: "15mg/5ml", form: "Syrup" },
+  { brand: "Fucidin", generic: "Fusidic Acid", strength: "2%", form: "Cream" },
+  { brand: "Betnovate-N", generic: "Betamethasone + Neomycin", strength: "0.1%+0.5%", form: "Cream" },
+  { brand: "Dermovate", generic: "Clobetasol Propionate", strength: "0.05%", form: "Cream" },
+  { brand: "Pevisone", generic: "Econazole + Triamcinolone", strength: "1%+0.1%", form: "Cream" },
+  { brand: "Fungidal HC", generic: "Miconazole + Hydrocortisone", strength: "2%+1%", form: "Cream" },
+  { brand: "Clotrim", generic: "Clotrimazole", strength: "1%", form: "Cream" },
+  { brand: "Nizoder", generic: "Ketoconazole", strength: "2%", form: "Shampoo" },
+  { brand: "Scabex", generic: "Permethrin", strength: "5%", form: "Cream" },
+  { brand: "Tacrol", generic: "Tacrolimus", strength: "0.1%", form: "Ointment" },
+  { brand: "Adapen", generic: "Adapalene", strength: "0.1%", form: "Gel" },
+  { brand: "Clindex", generic: "Clindamycin", strength: "1%", form: "Gel" },
+  { brand: "Burnsil", generic: "Silver Sulfadiazine", strength: "1%", form: "Cream" },
+  { brand: "Rivotril", generic: "Clonazepam", strength: "2mg", form: "Tab" },
+  { brand: "Epitra", generic: "Clonazepam", strength: "0.5mg", form: "Tab" },
+  { brand: "Pase", generic: "Clonazepam", strength: "0.5mg", form: "Tab" },
+  { brand: "Sedil", generic: "Diazepam", strength: "5mg", form: "Tab" },
+  { brand: "Laxyl", generic: "Bromazepam", strength: "3mg", form: "Tab" },
+  { brand: "Alprox", generic: "Alprazolam", strength: "0.5mg", form: "Tab" },
+  { brand: "Loravan", generic: "Lorazepam", strength: "1mg", form: "Tab" },
+  { brand: "Feliz", generic: "Escitalopram", strength: "10mg", form: "Tab" },
+  { brand: "Seralin", generic: "Sertraline", strength: "50mg", form: "Tab" },
+  { brand: "Tryptin", generic: "Amitriptyline", strength: "10mg", form: "Tab" },
+  { brand: "Tryptin", generic: "Amitriptyline", strength: "25mg", form: "Tab" },
+  { brand: "Pregaba", generic: "Pregabalin", strength: "75mg", form: "Cap" },
+  { brand: "Gabapen", generic: "Gabapentin", strength: "300mg", form: "Cap" },
+  { brand: "Levitam", generic: "Levetiracetam", strength: "500mg", form: "Tab" },
+  { brand: "Valex CR", generic: "Sodium Valproate", strength: "500mg", form: "Tab" },
+  { brand: "Tegretol", generic: "Carbamazepine", strength: "200mg", form: "Tab" },
+  { brand: "Flunazin", generic: "Flunarizine", strength: "5mg", form: "Tab" },
+  { brand: "Vertin", generic: "Betahistine", strength: "16mg", form: "Tab" },
+  { brand: "Stugeron", generic: "Cinnarizine", strength: "25mg", form: "Tab" },
+  { brand: "Somazina", generic: "Citicoline", strength: "500mg", form: "Tab" },
+  { brand: "Antazol", generic: "Xylometazoline", strength: "0.1%", form: "NasalDrop" },
+  { brand: "Afrin", generic: "Oxymetazoline", strength: "0.05%", form: "NasalSpray" },
+  { brand: "Nasamist", generic: "Sodium Chloride", strength: "0.9%", form: "NasalSpray" },
+  { brand: "Moxiquin", generic: "Moxifloxacin", strength: "0.5%", form: "EyeDrop" },
+  { brand: "Vigamox", generic: "Moxifloxacin", strength: "0.5%", form: "EyeDrop" },
+  { brand: "Tobrex", generic: "Tobramycin", strength: "0.3%", form: "EyeDrop" },
+  { brand: "Tobradex", generic: "Tobramycin + Dexamethasone", strength: "0.3%+0.1%", form: "EyeDrop" },
+  { brand: "Refresh Tears", generic: "Carboxymethylcellulose", strength: "0.5%", form: "EyeDrop" },
+  { brand: "Olopat", generic: "Olopatadine", strength: "0.1%", form: "EyeDrop" },
+  { brand: "Timol", generic: "Timolol", strength: "0.5%", form: "EyeDrop" },
+  { brand: "Candibiotic", generic: "Chloramphenicol + Beclomethasone + Clotrimazole", strength: "5ml", form: "EarDrop" },
+  { brand: "Naprosyn Plus", generic: "Naproxen + Esomeprazole", strength: "500/20mg", form: "Tab" },
+  { brand: "Naxen", generic: "Naproxen", strength: "500mg", form: "Tab" },
+  { brand: "Etorix", generic: "Etoricoxib", strength: "60mg", form: "Tab" },
+  { brand: "Etorix", generic: "Etoricoxib", strength: "90mg", form: "Tab" },
+  { brand: "Etorix", generic: "Etoricoxib", strength: "120mg", form: "Tab" },
+  { brand: "Inflam", generic: "Ibuprofen", strength: "400mg", form: "Tab" },
+  { brand: "Anadol", generic: "Tramadol", strength: "50mg", form: "Cap" },
+  { brand: "Myolax", generic: "Tolperisone", strength: "50mg", form: "Tab" },
+  { brand: "Sirdalud", generic: "Tizanidine", strength: "2mg", form: "Tab" },
+  { brand: "Baclof", generic: "Baclofen", strength: "10mg", form: "Tab" },
+  { brand: "Eperison", generic: "Eperisone", strength: "50mg", form: "Tab" },
+  { brand: "Febux", generic: "Febuxostat", strength: "40mg", form: "Tab" },
+  { brand: "Zyloric", generic: "Allopurinol", strength: "100mg", form: "Tab" },
+  { brand: "Cartilax", generic: "Glucosamine + Chondroitin", strength: "750+600mg", form: "Tab" },
+  { brand: "Tamsulin", generic: "Tamsulosin", strength: "0.4mg", form: "Cap" },
+  { brand: "Avodart", generic: "Dutasteride", strength: "0.5mg", form: "Cap" },
+  { brand: "Finas", generic: "Finasteride", strength: "5mg", form: "Tab" },
+  { brand: "Xatral", generic: "Alfuzosin", strength: "10mg", form: "Tab" },
+  { brand: "Betmiga", generic: "Mirabegron", strength: "50mg", form: "Tab" },
+  { brand: "Vesicare", generic: "Solifenacin", strength: "5mg", form: "Tab" },
+  { brand: "Citralka", generic: "Disodium Hydrogen Citrate", strength: "1.4g/5ml", form: "Syrup" },
+  { brand: "Ketosteril", generic: "Ketoanalogues of Amino Acids", strength: "Standard", form: "Tab" },
+  { brand: "Silden", generic: "Sildenafil", strength: "50mg", form: "Tab" },
+  { brand: "Tada", generic: "Tadalafil", strength: "20mg", form: "Tab" },
+  { brand: "Irofol", generic: "Iron + Folic Acid", strength: "150mg+0.5mg", form: "Cap" },
+  { brand: "Fefol-CI", generic: "Carbonyl Iron + Folic Acid + Zinc", strength: "Standard", form: "Cap" },
+  { brand: "IFAD", generic: "Iron + Folic Acid + Zinc", strength: "Standard", form: "Cap" },
+  { brand: "Xamic", generic: "Tranexamic Acid", strength: "500mg", form: "Tab" },
+  { brand: "Normens", generic: "Norethisterone", strength: "5mg", form: "Tab" },
+  { brand: "Duphaston", generic: "Dydrogesterone", strength: "10mg", form: "Tab" },
+  { brand: "Microgest", generic: "Progesterone", strength: "200mg", form: "Cap" },
+  { brand: "Letrol", generic: "Letrozole", strength: "2.5mg", form: "Tab" },
+  { brand: "Cytomis", generic: "Misoprostol", strength: "200mcg", form: "Tab" },
+  { brand: "D-Rise", generic: "Cholecalciferol", strength: "40000IU", form: "Cap" },
+  { brand: "Osteo-D", generic: "Calcium + Vitamin D3", strength: "500mg+200IU", form: "Tab" },
+  { brand: "Coralcal-DX", generic: "Calcium + Vitamin D3", strength: "600mg+400IU", form: "Tab" },
+  { brand: "Calbo-D Forte", generic: "Calcium + Vitamin D3", strength: "500mg+400IU", form: "Tab" },
+  { brand: "Bicozin", generic: "Vitamin B-Complex + Zinc", strength: "200ml", form: "Syrup" },
+  { brand: "B-50 Forte", generic: "Vitamin B-Complex", strength: "Standard", form: "Tab" },
+  { brand: "Becozinc", generic: "Vitamin B-Complex + Zinc", strength: "Standard", form: "Cap" },
+  { brand: "Aristovit-X", generic: "Multivitamin + Zinc", strength: "Standard", form: "Tab" },
+  { brand: "E-Cap", generic: "Vitamin E", strength: "400IU", form: "Cap" },
+  { brand: "Methycobal", generic: "Mecobalamin", strength: "500mcg", form: "Tab" },
+  { brand: "Folison", generic: "Folic Acid", strength: "5mg", form: "Tab" },
+  { brand: "Eskim", generic: "Omega-3 Fatty Acid", strength: "1000mg", form: "Cap" },
 ];
 
 export const DEFAULT_RX_ITEMS = [
@@ -1018,6 +1533,183 @@ function charEditDistance(a, b) {
   return { dist: prev[n], refLen: m };
 }
 
+/* 9-Class Bengali Linguistic Error Anatomy Taxonomy (matches docs/BANGLA_LINGUISTIC_ERROR_ANATOMY.md) */
+const BN_MATRA_SET = new Set(["\u09be", "\u09bf", "\u09c0", "\u09c1", "\u09c2", "\u09c3", "\u09c4", "\u09c7", "\u09c8", "\u09cb", "\u09cc", "\u09d7"]);
+const BN_NASAL_SET = new Set(["\u0981", "\u0982", "\u0999", "\u099e", "\u09a3", "\u09a8", "\u09ae"]);
+const BN_SIBILANT_SET = new Set(["\u09b6", "\u09b7", "\u09b8"]);
+const BN_NUKTA_FLAP_SET = new Set(["\u09dc", "\u09dd", "\u09df", "\u09bc", "\u09b0", "\u09a1", "\u09a2", "\u09af"]);
+const BN_NUKTA_FOLD = { "\u09dc": "\u09a1", "\u09dd": "\u09a2", "\u09df": "\u09af" };
+const BN_RETRO_DENTAL_PAIRS = new Set([
+  "\u099f|\u09a4", "\u09a4|\u099f", "\u09a0|\u09a5", "\u09a5|\u09a0",
+  "\u09a1|\u09a6", "\u09a6|\u09a1", "\u09a2|\u09a7", "\u09a7|\u09a2",
+]);
+const BN_ASP_VOICE_GROUPS = [
+  new Set(["\u0995", "\u0996", "\u0997", "\u0998"]),
+  new Set(["\u099a", "\u099b", "\u099c", "\u099d"]),
+  new Set(["\u099f", "\u09a0", "\u09a1", "\u09a2"]),
+  new Set(["\u09a4", "\u09a5", "\u09a6", "\u09a7"]),
+  new Set(["\u09aa", "\u09ab", "\u09ac", "\u09ad"]),
+];
+const NINE_CLASS_DEFS = [
+  { id: "matra_vowel_sign", label: "Matra Vowel Signs", cue: "কার (◌া-◌ৌ)" },
+  { id: "whitespace_punct", label: "Whitespace / Punct", cue: "শব্দসীমা / । ," },
+  { id: "other_grapheme", label: "Other Graphemes", cue: "স্বরবর্ণ / অন্যান্য" },
+  { id: "virama_conjunct", label: "Conjuncts / Hasanta", cue: "যুক্তাক্ষর / ◌্" },
+  { id: "nukta_flap_retroflex", label: "Nukta / Flap / Retroflex", cue: "ড় ঢ় য় র / ট-ত" },
+  { id: "nasal_chandrabindu", label: "Nasals / Chandrabindu", cue: "◌ঁ ◌ং ঙ ঞ ণ ন ম" },
+  { id: "sibilant_merger", label: "Sibilant Merger", cue: "শ ষ স" },
+  { id: "aspiration_voicing", label: "Aspiration / Voicing", cue: "ক/খ, গ/ঘ, দ/ধ" },
+  { id: "latin_codeswitch", label: "Latin Code-Switch", cue: "ASCII / Banglish" },
+];
+const PUNCT_WS_RE = /[\s\u0964\u0965.,!?;:'"()\-]/;
+const ASCII_LATIN_CHAR_RE = /[A-Za-z]/;
+const GARBLE_RUN_RE = /([\u0900-\u097f]+|\u09b5+)/g;
+
+function sameAspVoiceGroup(a, b) {
+  if (!a || !b || a === b) return false;
+  for (const grp of BN_ASP_VOICE_GROUPS) {
+    if (grp.has(a) && grp.has(b)) return true;
+  }
+  return false;
+}
+
+function classifyCharEdit(rc, hc) {
+  const pair = `${rc}|${hc}`;
+  if (ASCII_LATIN_CHAR_RE.test(rc) || ASCII_LATIN_CHAR_RE.test(hc)) return "latin_codeswitch";
+  if (rc === "\u09cd" || hc === "\u09cd") return "virama_conjunct";
+  if (BN_MATRA_SET.has(rc) || BN_MATRA_SET.has(hc)) return "matra_vowel_sign";
+  if (BN_SIBILANT_SET.has(rc) && BN_SIBILANT_SET.has(hc)) return "sibilant_merger";
+  if ((BN_SIBILANT_SET.has(rc) || BN_SIBILANT_SET.has(hc)) && (!rc || !hc)) return "sibilant_merger";
+  if (BN_NUKTA_FOLD[rc] === hc || BN_NUKTA_FOLD[hc] === rc || BN_RETRO_DENTAL_PAIRS.has(pair)) return "nukta_flap_retroflex";
+  if (BN_NUKTA_FLAP_SET.has(rc) || BN_NUKTA_FLAP_SET.has(hc)) {
+    if (sameAspVoiceGroup(rc, hc)) return "aspiration_voicing";
+    if (!rc || !hc || rc === "\u09dc" || hc === "\u09dc" || rc === "\u09dd" || hc === "\u09dd" || rc === "\u09df" || hc === "\u09df" || rc === "\u09b0" || hc === "\u09b0") {
+      return "nukta_flap_retroflex";
+    }
+  }
+  if (BN_NASAL_SET.has(rc) || BN_NASAL_SET.has(hc)) return "nasal_chandrabindu";
+  if (sameAspVoiceGroup(rc, hc)) return "aspiration_voicing";
+  if ((rc && PUNCT_WS_RE.test(rc)) || (hc && PUNCT_WS_RE.test(hc))) return "whitespace_punct";
+  return "other_grapheme";
+}
+
+function alignCharsWithAnatomy(refStr, hypStr) {
+  const s1 = Array.from(String(refStr || "").replace(/\s+/g, " ").trim());
+  const s2 = Array.from(String(hypStr || "").replace(/\s+/g, " ").trim());
+  const m = s1.length;
+  const n = s2.length;
+  const dp = Array.from({ length: m + 1 }, () => new Int32Array(n + 1));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = s1[i - 1] === s2[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+    }
+  }
+  const counts = {};
+  for (const d of NINE_CLASS_DEFS) counts[d.id] = 0;
+  let nuktaConf = 0;
+  let chandraDrop = 0;
+  let sibConf = 0;
+  let i = m;
+  let j = n;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && s1[i - 1] === s2[j - 1] && dp[i][j] === dp[i - 1][j - 1]) {
+      i--;
+      j--;
+    } else if (i > 0 && j > 0 && dp[i][j] === dp[i - 1][j - 1] + 1) {
+      const rc = s1[i - 1];
+      const hc = s2[j - 1];
+      const cls = classifyCharEdit(rc, hc);
+      counts[cls] += 1;
+      if ((BN_NUKTA_FOLD[rc] || rc) === (BN_NUKTA_FOLD[hc] || hc) && (BN_NUKTA_FOLD[rc] || BN_NUKTA_FOLD[hc])) nuktaConf += 1;
+      if (BN_SIBILANT_SET.has(rc) && BN_SIBILANT_SET.has(hc)) sibConf += 1;
+      if (rc === "\u0981" && hc !== "\u0981") chandraDrop += 1;
+      i--;
+      j--;
+    } else if (i > 0 && dp[i][j] === dp[i - 1][j] + 1) {
+      const rc = s1[i - 1];
+      counts[classifyCharEdit(rc, "")] += 1;
+      if (rc === "\u0981") chandraDrop += 1;
+      i--;
+    } else {
+      const hc = s2[j - 1];
+      counts[classifyCharEdit("", hc)] += 1;
+      j--;
+    }
+  }
+  const totalEdits = dp[m][n];
+  const nineClasses = NINE_CLASS_DEFS.map((d) => ({
+    id: d.id,
+    label: d.label,
+    cue: d.cue,
+    count: counts[d.id],
+    sharePct: totalEdits > 0 ? Number(((counts[d.id] / totalEdits) * 100).toFixed(1)) : 0.0,
+  }));
+  return { dist: totalEdits, refLen: m, nineClasses, nuktaConf, chandraDrop, sibConf };
+}
+
+function stripEdgePunct(tok) {
+  return String(tok || "").replace(/^[^\w\u0980-\u09ff\u200c\u200d]+|[^\w\u0980-\u09ff\u200c\u200d]+$/g, "");
+}
+
+export function renderWhisperGarbleText(container, text) {
+  if (!container) return;
+  const raw = String(text || "");
+  const parts = [];
+  let lastIdx = 0;
+  for (const m of raw.matchAll(GARBLE_RUN_RE)) {
+    const start = m.index ?? 0;
+    if (start > lastIdx) parts.push(document.createTextNode(raw.slice(lastIdx, start)));
+    parts.push(makeEl("mark", "garble-tok", m[0], { title: "Non-Bangla / Devanagari script bleed" }));
+    lastIdx = start + m[0].length;
+  }
+  if (lastIdx < raw.length) parts.push(document.createTextNode(raw.slice(lastIdx)));
+  container.replaceChildren(...parts);
+}
+
+export function renderAudioArena(cardsMount, statusEl, playBtnEl, sampleFile, livePairs = null) {
+  const sample = AUDIO_ARENA_SAMPLES.find((s) => s.file === sampleFile) || AUDIO_ARENA_SAMPLES[0];
+  const livePair = Array.isArray(livePairs) && livePairs[sample.idx] && typeof livePairs[sample.idx] === "object"
+    ? livePairs[sample.idx]
+    : null;
+  const refTxt = livePair?.ref || sample.ref;
+  const whisperTxt = livePair?.hyp || sample.whisperHyp;
+  const shobdoTxt = livePair?.shobdo_asr_hyp || sample.shobdoHyp;
+  const garbleMatches = String(whisperTxt).match(GARBLE_RUN_RE);
+  const garbleCount = garbleMatches ? garbleMatches.length : 0;
+
+  if (playBtnEl) playBtnEl.textContent = `Load & Play ${sample.file}`;
+  if (statusEl) {
+    statusEl.textContent = `Selected ${sample.title} (${livePair ? "live HF pairs" : sample.epochTag + " verified pairs"}). ${garbleCount > 0 ? `Whisper shows ${garbleCount} Devanagari/garble span(s).` : "Ready to stream 24 kHz audio."}`;
+  }
+  if (!cardsMount) return { sample, refTxt, whisperTxt, shobdoTxt };
+
+  const mkHead = (title, badgeText, badgeCls) => {
+    const h = makeEl("div", "arena-card-head");
+    h.append(makeEl("span", "arena-card-title", title), makeEl("span", badgeCls, badgeText));
+    return h;
+  };
+
+  const refCard = makeEl("article", "arena-card");
+  refCard.append(mkHead("Ground Truth Reference", sample.file, "ar-badge ar-badge-baseline"), makeEl("p", "arena-card-text bn", refTxt, { lang: "bn" }));
+
+  const whCard = makeEl("article", "arena-card is-whisper");
+  const whTextEl = makeEl("p", "arena-card-text bn", null, { lang: "bn" });
+  renderWhisperGarbleText(whTextEl, whisperTxt);
+  whCard.append(
+    mkHead("Whisper Zero-Shot", garbleCount > 0 ? `${garbleCount} Garble Span(s)` : "Zero-Shot", "ar-badge ar-badge-discard"),
+    whTextEl,
+  );
+
+  const shCard = makeEl("article", "arena-card is-shobdo");
+  shCard.append(mkHead("Shobdo-ASR-v3", "Clean Bangla", "ar-badge ar-badge-keep"), makeEl("p", "arena-card-text bn", shobdoTxt, { lang: "bn" }));
+
+  cardsMount.replaceChildren(refCard, whCard, shCard);
+  return { sample, refTxt, whisperTxt, shobdoTxt };
+}
+
 export function analyzeBanglaErrorAnatomy(rawHyp, referenceText) {
   const raw = String(rawHyp ?? "");
   const refRaw = String(referenceText ?? "");
@@ -1037,14 +1729,55 @@ export function analyzeBanglaErrorAnatomy(rawHyp, referenceText) {
   const rawAlign = levenshteinAlign(refWords, rawWords);
   const outAlign = levenshteinAlign(refWords, outWords);
   const rawChar = charEditDistance(refCanon, raw);
-  const outChar = charEditDistance(refCanon, output);
+  const outCharAnat = alignCharsWithAnatomy(refCanon, output);
+
+  // Juktakkhor accuracy & Banglish Token F1 matching shobdo_v3/error_anatomy.py
+  let juktakkhorTotal = 0;
+  let juktakkhorHits = 0;
+  for (const op of outAlign.ops) {
+    if (op.ref && op.ref.includes("\u09cd")) {
+      juktakkhorTotal += 1;
+      if (op.type === "ok") juktakkhorHits += 1;
+    }
+  }
+  const juktakkhorAccuracyPct = juktakkhorTotal > 0
+    ? Number(((juktakkhorHits / juktakkhorTotal) * 100).toFixed(1))
+    : null;
+
+  const refLat = new Map();
+  const hypLat = new Map();
+  let refLatN = 0;
+  let hypLatN = 0;
+  for (const tok of refWords) {
+    const core = stripEdgePunct(tok).toLowerCase();
+    if (core && ASCII_LATIN_CHAR_RE.test(core)) {
+      refLat.set(core, (refLat.get(core) || 0) + 1);
+      refLatN += 1;
+    }
+  }
+  for (const tok of outWords) {
+    const core = stripEdgePunct(tok).toLowerCase();
+    if (core && ASCII_LATIN_CHAR_RE.test(core)) {
+      hypLat.set(core, (hypLat.get(core) || 0) + 1);
+      hypLatN += 1;
+    }
+  }
+  let banglishTokenF1 = null;
+  if (refLatN > 0 || hypLatN > 0) {
+    let tp = 0;
+    for (const [k, rv] of refLat.entries()) {
+      tp += Math.min(rv, hypLat.get(k) || 0);
+    }
+    banglishTokenF1 = Number(((2 * tp) / (refLatN + hypLatN)).toFixed(4));
+  }
 
   const wDen = Math.max(1, refWords.length);
-  const cDen = Math.max(1, outChar.refLen);
+  const cDen = Math.max(1, outCharAnat.refLen);
   const rawWerPct = Number(((rawAlign.dist / wDen) * 100).toFixed(2));
   const outWerPct = Number(((outAlign.dist / wDen) * 100).toFixed(2));
   const rawCerPct = Number(((rawChar.dist / cDen) * 100).toFixed(2));
-  const outCerPct = Number(((outChar.dist / cDen) * 100).toFixed(2));
+  const outCerPct = Number(((outCharAnat.dist / cDen) * 100).toFixed(2));
+  const unicodeNoiseDeltaPp = Number((rawWerPct - outWerPct).toFixed(2));
 
   return {
     input: raw,
@@ -1058,6 +1791,7 @@ export function analyzeBanglaErrorAnatomy(rawHyp, referenceText) {
     rawWerPct,
     outWerPct,
     werDeltaPp: Number((outWerPct - rawWerPct).toFixed(2)),
+    unicodeNoiseDeltaPp,
     rawCerPct,
     outCerPct,
     cerDeltaPp: Number((outCerPct - rawCerPct).toFixed(2)),
@@ -1066,6 +1800,13 @@ export function analyzeBanglaErrorAnatomy(rawHyp, referenceText) {
     deletions: outAlign.d,
     insertions: outAlign.i,
     correctWords: outAlign.ok,
+    nuktaConfusionCount: outCharAnat.nuktaConf,
+    chandrabinduDropCount: outCharAnat.chandraDrop,
+    sibilantConfusionCount: outCharAnat.sibConf,
+    juktakkhorTotal,
+    juktakkhorAccuracyPct,
+    banglishTokenF1,
+    nineClasses: outCharAnat.nineClasses,
     diffOps: outAlign.ops,
   };
 }
@@ -1091,20 +1832,54 @@ export function renderErrorAnatomyPanel(els, analysis) {
     els.metricsMount.replaceChildren(
       mk(`${analysis.rawWerPct.toFixed(1)}% -> ${analysis.outWerPct.toFixed(1)}%`, "WER (Raw -> Clean)", analysis.outWerPct <= analysis.rawWerPct ? "is-good" : "is-warn"),
       mk(`${analysis.rawCerPct.toFixed(1)}% -> ${analysis.outCerPct.toFixed(1)}%`, "CER (Raw -> Clean)", analysis.outCerPct <= analysis.rawCerPct ? "is-good" : "is-warn"),
+      mk(`${analysis.unicodeNoiseDeltaPp >= 0 ? "+" : ""}${analysis.unicodeNoiseDeltaPp.toFixed(1)} pp`, "Unicode Noise Delta", analysis.unicodeNoiseDeltaPp > 0 ? "is-good" : ""),
       mk(`S:${analysis.substitutions} D:${analysis.deletions} I:${analysis.insertions}`, `Edits (${analysis.correctWords}/${analysis.refWordCount} OK)`),
     );
   }
   if (els.opsMount) {
+    const jukTxt = analysis.juktakkhorAccuracyPct !== null
+      ? `Juktakkhor acc: ${analysis.juktakkhorAccuracyPct.toFixed(1)}%`
+      : "Juktakkhor acc: n/a";
+    const blTxt = analysis.banglishTokenF1 !== null
+      ? `Banglish F1: ${analysis.banglishTokenF1.toFixed(4)}`
+      : "Banglish F1: n/a";
     const chips = [
       makeEl("span", analysis.nuktaRepaired > 0 ? "milestone-chip is-best" : "milestone-chip is-base", `Nukta repairs (ড়/ঢ়/য়): ${analysis.nuktaRepaired}`),
       makeEl("span", analysis.splitKarMerged > 0 ? "milestone-chip is-best" : "milestone-chip is-base", `Split-kar merges (ো/ৌ): ${analysis.splitKarMerged}`),
       makeEl("span", analysis.punctReplacements > 0 ? "milestone-chip is-best" : "milestone-chip is-base", `Spoken punct: ${analysis.punctReplacements}`),
       makeEl("span", analysis.dedupRemovedTokens > 0 ? "milestone-chip is-best" : "milestone-chip is-base", `Loops collapsed: ${analysis.dedupRemovedTokens}`),
+      makeEl("span", analysis.nuktaConfusionCount > 0 ? "milestone-chip is-base" : "milestone-chip is-best", `Nukta confusions: ${analysis.nuktaConfusionCount}`),
+      makeEl("span", analysis.chandrabinduDropCount > 0 ? "milestone-chip is-base" : "milestone-chip is-best", `Chandrabindu drops: ${analysis.chandrabinduDropCount}`),
+      makeEl("span", analysis.sibilantConfusionCount > 0 ? "milestone-chip is-base" : "milestone-chip is-best", `Sibilant merger (শ/ষ/স): ${analysis.sibilantConfusionCount}`),
+      makeEl("span", "milestone-chip is-base", jukTxt),
+      makeEl("span", "milestone-chip is-base", blTxt),
     ];
     if (analysis.invisibleRemoved > 0) {
       chips.push(makeEl("span", "milestone-chip is-best", `Invisible chars stripped: ${analysis.invisibleRemoved}`));
     }
     els.opsMount.replaceChildren(...chips);
+  }
+  if (els.nineClassMount && Array.isArray(analysis.nineClasses)) {
+    const classCards = analysis.nineClasses.map((cls) => {
+      const row = makeEl("div", cls.count > 0 ? "class-row is-nonzero" : "class-row");
+      const head = makeEl("div", "class-row-head");
+      head.append(
+        makeEl("span", "class-row-name", cls.label),
+        makeEl("span", "class-row-val", `${cls.count} (${cls.sharePct.toFixed(1)}%)`),
+      );
+      const meter = makeEl("meter", "class-meter", `${cls.sharePct}%`, {
+        min: "0",
+        max: "100",
+        low: "15",
+        high: "30",
+        optimum: "0",
+        value: String(cls.sharePct),
+        "aria-label": `${cls.label} edit share`,
+      });
+      row.append(head, meter, makeEl("span", "class-row-cue bn", cls.cue, { lang: "bn" }));
+      return row;
+    });
+    els.nineClassMount.replaceChildren(...classCards);
   }
   if (els.diffMount) {
     if (!analysis.diffOps.length) {
@@ -2668,8 +3443,22 @@ if (typeof document !== "undefined" && typeof document.getElementById === "funct
     deltaBadgeEl: $id("v3-anatomy-delta-badge"),
     metricsMount: $id("v3-anatomy-metrics-mount"),
     opsMount: $id("v3-anatomy-ops-mount"),
+    nineClassMount: $id("v3-anatomy-9class-mount"),
     diffMount: $id("v3-anatomy-diff-mount"),
   };
+
+  const arenaPlayBtn = $id("v3-arena-play-btn");
+  const arenaSendBtn = $id("v3-arena-send-btn");
+  const arenaAudioEl = $id("v3-arena-audio");
+  const arenaStatusEl = $id("v3-arena-status");
+  const arenaCardsMount = $id("v3-arena-cards");
+  const labPanelAnatomy = $id("v3-lab-panel-anatomy");
+  const labPanelPostprocess = $id("v3-lab-panel-postprocess");
+  const qsModelSel = $id("v3-qs-model");
+  const qsMetaEl = $id("v3-qs-meta");
+  const qsLabelEl = $id("v3-qs-label");
+  const qsCodeEl = $id("v3-qs-code");
+  const qsCopyBtn = $id("v3-qs-copy-btn");
 
   const frontierMount = $id("v3-frontier-mount");
   const frontierBadge = $id("v3-frontier-badge");
@@ -2816,7 +3605,19 @@ if (typeof document !== "undefined" && typeof document.getElementById === "funct
     });
   });
 
-  /* Live Bangla Error Anatomy & Spoken-Punctuation Dictation Lab */
+  /* Live Bangla Error Anatomy & Spoken-Punctuation Dictation Lab (merged mode toggle) */
+  const setLabMode = (mode) => {
+    const isAnatomy = mode !== "postprocess";
+    if (labPanelAnatomy) labPanelAnatomy.hidden = !isAnatomy;
+    if (labPanelPostprocess) labPanelPostprocess.hidden = isAnatomy;
+    document.querySelectorAll("[data-lab-mode]").forEach((b) => {
+      b.setAttribute("aria-pressed", (b.dataset.labMode === (isAnatomy ? "anatomy" : "postprocess")) ? "true" : "false");
+    });
+  };
+  document.querySelectorAll("[data-lab-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => setLabMode(btn.dataset.labMode || "anatomy"));
+  });
+
   const syncErrorAnatomy = () => {
     if (!anatomyHypEl || !anatomyRefEl) return;
     const analysis = analyzeBanglaErrorAnatomy(anatomyHypEl.value, anatomyRefEl.value);
@@ -2842,6 +3643,77 @@ if (typeof document !== "undefined" && typeof document.getElementById === "funct
       document.querySelectorAll("[data-anatomy-preset]").forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
       applyAnatomyPreset(btn.dataset.anatomyPreset || "dhaka_banglish");
     });
+  });
+
+  /* Hear & Compare Audio Arena (defaults to crisp sample_00.wav) */
+  let activeArenaFile = "sample_00.wav";
+  let arenaBlobUrl = null;
+  let lastArenaState = null;
+  const syncAudioArena = () => {
+    lastArenaState = renderAudioArena(arenaCardsMount, arenaStatusEl, arenaPlayBtn, activeArenaFile, latestTtsPairs);
+  };
+  document.querySelectorAll("[data-arena-sample]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeArenaFile = btn.dataset.arenaSample || "sample_00.wav";
+      document.querySelectorAll("[data-arena-sample]").forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+      syncAudioArena();
+    });
+  });
+  arenaPlayBtn?.addEventListener("click", async () => {
+    const candidates = resolveTtsSampleUrls(["e2_s750", bestTtsEpoch, latestTtsEpoch], activeArenaFile);
+    if (arenaStatusEl) arenaStatusEl.textContent = `Fetching 24 kHz ${activeArenaFile} from Hugging Face Hub...`;
+    for (const url of candidates) {
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) continue;
+        const blob = await resp.blob();
+        if (arenaBlobUrl) URL.revokeObjectURL(arenaBlobUrl);
+        arenaBlobUrl = URL.createObjectURL(blob);
+        if (arenaAudioEl) {
+          arenaAudioEl.src = arenaBlobUrl;
+          await arenaAudioEl.play().catch(() => {});
+        }
+        if (arenaStatusEl) arenaStatusEl.textContent = `Playing live 24 kHz sample: ${url.split("/samples/")[1]}`;
+        return;
+      } catch {
+        /* try next candidate */
+      }
+    }
+    if (arenaStatusEl) arenaStatusEl.textContent = `Audio unavailable offline for ${activeArenaFile}; transcripts below remain live.`;
+  });
+  arenaSendBtn?.addEventListener("click", () => {
+    if (!lastArenaState) syncAudioArena();
+    setLabMode("anatomy");
+    if (anatomyHypEl) anatomyHypEl.value = lastArenaState?.whisperTxt || "";
+    if (anatomyRefEl) anatomyRefEl.value = lastArenaState?.refTxt || "";
+    syncErrorAnatomy();
+    const labEl = $id("error-anatomy-lab");
+    if (labEl && typeof labEl.scrollIntoView === "function") {
+      labEl.scrollIntoView({ behavior: "smooth" });
+    }
+  });
+
+  /* Model-Aware Developer Quickstart Workbench */
+  let activeQsTab = "python";
+  const syncQuickstart = () => {
+    const mk = String(qsModelSel?.value || "asr_mobile");
+    const info = QUICKSTART_MODELS[mk] || QUICKSTART_MODELS.asr_mobile;
+    const sn = buildQuickstartSnippet(mk, activeQsTab);
+    if (qsMetaEl) qsMetaEl.textContent = `${info.repo} | ${info.meta}`;
+    if (qsLabelEl) qsLabelEl.textContent = sn.label;
+    if (qsCodeEl) qsCodeEl.textContent = sn.code;
+  };
+  syncQuickstart();
+  qsModelSel?.addEventListener("change", syncQuickstart);
+  document.querySelectorAll("[data-qs-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeQsTab = btn.dataset.qsTab || "python";
+      document.querySelectorAll("[data-qs-tab]").forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+      syncQuickstart();
+    });
+  });
+  qsCopyBtn?.addEventListener("click", async () => {
+    if (await copyText(qsCodeEl?.textContent || "")) flashText(qsCopyBtn, "Copied");
   });
 
   document.querySelectorAll("[data-frontier-track]").forEach((btn) => {
@@ -2888,6 +3760,7 @@ if (typeof document !== "undefined" && typeof document.getElementById === "funct
     }
   };
   syncTtsShowcaseUi();
+  syncAudioArena();
   ttsSampleSel?.addEventListener("change", syncTtsShowcaseUi);
 
   const syncRx = () => {
@@ -3086,6 +3959,7 @@ if (typeof document !== "undefined" && typeof document.getElementById === "funct
     if (Array.isArray(ttsSnap?.pairs)) {
       latestTtsPairs = ttsSnap.pairs;
       syncTtsShowcaseUi();
+      syncAudioArena();
     }
 
     latestSnapshots = snapshots;

@@ -336,7 +336,9 @@ _V3_SUBCMDS: dict[str, tuple[str, tuple[tuple, ...]]] = {
     "read-prescription": ("Run end-to-end Prescription VLM -> DGDA Grounding -> Plain Bangla -> Cloned WAV", (("img_path", {"type": Path, "help": "Path to prescription image"}), ("--ref-audio", {"type": Path, "default": None, "help": "Optional 3-sec reference speaker WAV"}), ("--out-wav", {"type": Path, "default": None, "help": "Optional output 24 kHz WAV path"}), ("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
     "speak-clone": ("Synthesize 24 kHz Bangla speech with zero-shot 3-sec voice cloning", (("text", {"help": "Bangla text to synthesize"}), ("--ref-audio", {"type": Path, "default": None, "help": "Optional 3-sec reference speaker WAV"}), ("--out-wav", {"type": Path, "default": None, "help": "Optional output 24 kHz WAV path"}), ("--dry-run", {"action": "store_true"}), ("--hf-repo", {"default": None, "help": "Optional HF repo override"}), ("--json", {"action": "store_true"}))),
     "dictate": ("Dictate Bangla speech via Shobdo v3 flagship or mobile ASR (faster-whisper or transformers)", (("audio", {"type": Path, "help": "Path to input audio file"}), ("--model", {"choices": ("flagship", "mobile"), "default": "flagship", "help": "ASR model tier"}), ("--backend", {"choices": ("auto", "faster-whisper", "transformers"), "default": "auto", "help": "Inference backend"}), ("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
-    "listen": ("Run offline Shobdo v3 VAD dictation pipeline (GGUF whisper-cli or CT2 faster-whisper) with Bangla post-processing", (("audio", {"type": Path, "help": "Path to input WAV audio file"}), ("--tier", {"choices": ("mobile-q4_k", "mobile-q5_0", "flagship-q4_k", "flagship-q5_0", "ct2-int8"), "default": "mobile-q5_0", "help": "Offline dictation export tier"}), ("--backend", {"choices": ("auto", "whisper-cli", "faster-whisper"), "default": "auto", "help": "Offline backend engine"}), ("--model-path", {"type": Path, "default": None, "help": "Optional local GGML/GGUF file or CTranslate2 directory"}), ("--no-spoken-punctuation", {"action": "store_true", "help": "Disable spoken Bangla punctuation replacement"}), ("--no-dedup", {"action": "store_true", "help": "Disable repetition-loop collapsing"}), ("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
+    "listen": ("Run offline Shobdo v3 VAD dictation pipeline (GGUF whisper-cli, CT2 faster-whisper, or ONNX CTC) with Bangla post-processing", (("audio", {"type": Path, "help": "Path to input WAV audio file"}), ("--tier", {"choices": ("mobile-q4_k", "mobile-q5_0", "flagship-q4_k", "flagship-q5_0", "flagship-ct2-int8", "ct2-int8", "w2vbert-onnx"), "default": "mobile-q5_0", "help": "Offline dictation export tier"}), ("--backend", {"choices": ("auto", "whisper-cli", "faster-whisper", "onnx-ctc"), "default": "auto", "help": "Offline backend engine"}), ("--model-path", {"type": Path, "default": None, "help": "Optional local GGML/GGUF file, CTranslate2 directory, or ONNX directory"}), ("--kenlm-model", {"type": Path, "default": None, "help": "Optional KenLM .klm/.arpa language model path for CTC rescoring"}), ("--no-spoken-punctuation", {"action": "store_true", "help": "Disable spoken Bangla punctuation replacement"}), ("--no-dedup", {"action": "store_true", "help": "Disable repetition-loop collapsing"}), ("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
+    "eval": ("Evaluate any Bangla ASR model on the 5 locked held-out splits with 95%% bootstrap CIs and 9-class error anatomy", (("--model", {"required": True, "help": "HF repo ID or local model/ONNX/CT2 path"}), ("--backend", {"choices": ("auto", "faster-whisper", "transformers", "onnx-ctc", "dry-run"), "default": "auto", "help": "Inference backend"}), ("--corpus-repo", {"default": "muhib-karim/shobdo-v3-asr-corpus", "help": "HF dataset repo containing eval/*.parquet"}), ("--local-eval-dir", {"type": Path, "default": None, "help": "Optional local dir with eval/*.parquet or *.jsonl"}), ("--splits", {"default": "fleurs_bn_test,subakko_bd_test,subakko_noisy_5db,ben10_dialect_test,commonvoice_bn_test", "help": "Comma-separated eval split names"}), ("--limit", {"type": int, "default": None, "help": "Optional per-split row limit"}), ("--device", {"default": "auto", "help": "Device ('auto', 'cuda', 'cpu')"}), ("--beam-size", {"type": int, "default": 1, "help": "Beam size for Whisper decoders"}), ("--save-preds", {"type": Path, "default": None, "help": "Output JSONL path for per-utterance predictions"}), ("--compare-to", {"type": Path, "default": None, "help": "Optional baseline JSONL for paired McNemar/MAPSSWE tests"}), ("--bootstrap", {"type": int, "default": 2000, "help": "Bootstrap resamples for 95%% CIs"}), ("--seed", {"type": int, "default": 20261219, "help": "Deterministic bootstrap RNG seed"}), ("--latex", {"action": "store_true", "help": "Emit pure-ASCII booktabs LaTeX table"}), ("--json", {"action": "store_true"}))),
+    "score": ("Score any ASR JSONL predictions with ratio-of-sums 95%% bootstrap CIs, optional paired significance, and 9-class Bangla anatomy", (("--preds", {"type": Path, "required": True, "help": "JSONL file with {'ref', 'hyp'} (and optional 'id', 'split') rows"}), ("--baseline", {"type": Path, "default": None, "help": "Optional baseline JSONL for paired bootstrap, McNemar, and MAPSSWE tests"}), ("--bootstrap", {"type": int, "default": 2000, "help": "Bootstrap resamples for 95%% CIs"}), ("--seed", {"type": int, "default": 20261219, "help": "Deterministic bootstrap RNG seed"}), ("--latex", {"action": "store_true", "help": "Emit pure-ASCII booktabs LaTeX table"}), ("--json", {"action": "store_true"}))),
     "autoresearch-status": ("Inspect Karpathy-style Shobdo v3 autoresearch state and results TSV ledger", (("--tsv-path", {"type": Path, "default": None, "help": "Optional path to autoresearch/v3_results.tsv"}), ("--state-path", {"type": Path, "default": None, "help": "Optional path to autoresearch_v3_state.json"}), ("--limit", {"type": int, "default": 12, "help": "Maximum recent TSV rows to show"}), ("--json", {"action": "store_true"}))),
     "leaderboard": ("Show verified Shobdo v3.5 track bests, Pareto frontier, and 6/6 SOTA comparison", (("--json", {"action": "store_true"}),)),
     "error-anatomy": ("Analyze Bangla ASR WER/CER, Unicode noise delta, nukta/chandrabindu/juktakkhor errors, and Banglish F1", (("--ref", {"default": None, "help": "Single reference transcript"}), ("--hyp", {"default": None, "help": "Single hypothesis transcript"}), ("--file", {"type": Path, "default": None, "help": "JSONL file with {'ref', 'hyp'} records"}), ("--split-name", {"default": "custom", "help": "Eval split label"}), ("--json", {"action": "store_true"}))),
@@ -423,15 +425,78 @@ def _run_v3_command(args: argparse.Namespace) -> None:
 
         repo_id = DICTATION_TIERS[args.tier]["repo"]
         pipe = OfflineDictationPipeline(repo_id=repo_id, tier=args.tier)
-        res = pipe.transcribe_audio(
-            args.audio,
-            backend=args.backend,
-            spoken_punctuation=(not bool(args.no_spoken_punctuation)),
-            dedup=(not bool(args.no_dedup)),
-            dry_run=bool(args.dry_run),
-            model_path=args.model_path,
-        )
+        listen_kw: dict[str, Any] = {
+            "backend": args.backend,
+            "spoken_punctuation": (not bool(args.no_spoken_punctuation)),
+            "dedup": (not bool(args.no_dedup)),
+            "dry_run": bool(args.dry_run),
+            "model_path": args.model_path,
+        }
+        if args.kenlm_model is not None:
+            listen_kw["kenlm_path"] = args.kenlm_model
+        res = pipe.transcribe_audio(args.audio, **listen_kw)
         print(_J(res) if args.json else res["text"])
+        return
+    if subcmd == "eval":
+        from shobdo_v3.error_anatomy import format_score_latex
+        from shobdo_v3.eval_harness import evaluate_locked_5splits
+
+        splits = tuple(s.strip() for s in str(args.splits).split(",") if s.strip())
+        rep = evaluate_locked_5splits(
+            args.model,
+            backend=args.backend,
+            corpus_repo=args.corpus_repo,
+            local_eval_dir=args.local_eval_dir,
+            splits=splits,
+            limit=args.limit,
+            device=args.device,
+            beam_size=args.beam_size,
+            save_preds=args.save_preds,
+            compare_to=args.compare_to,
+            bootstrap=args.bootstrap,
+            seed=args.seed,
+        )
+        if args.json:
+            print(_J(rep))
+        elif args.latex:
+            print(format_score_latex(rep["score"], label=str(args.model)), end="")
+        else:
+            sc = rep["score"]
+            print(
+                f"Eval [{rep['model']}] backend={rep['backend']} n={rep['n_utterances']} | "
+                f"WER={sc['wer_pct']:.2f}% CER={sc['cer_pct']:.2f}% elapsed={rep['elapsed_s']:.2f}s"
+            )
+        return
+    if subcmd == "score":
+        from shobdo_v3.error_anatomy import format_score_latex, score_jsonl_predictions
+
+        rep = score_jsonl_predictions(
+            args.preds,
+            baseline_path=args.baseline,
+            bootstrap=args.bootstrap,
+            seed=args.seed,
+        )
+        if args.json:
+            print(_J(rep))
+        elif args.latex:
+            print(format_score_latex(rep), end="")
+        else:
+            wci = rep["wer_ci_95"]
+            cci = rep["cer_ci_95"]
+            print(
+                f"Score [{rep['preds_path']}] n={rep['n_clips']} | "
+                f"WER={rep['wer_pct']:.2f}% [{wci['ci_low_pct']:.2f}, {wci['ci_high_pct']:.2f}] | "
+                f"CER={rep['cer_pct']:.2f}% [{cci['ci_low_pct']:.2f}, {cci['ci_high_pct']:.2f}]"
+            )
+            if isinstance(rep.get("paired"), dict):
+                wp = rep["paired"]["wer_bootstrap"]
+                mc = rep["paired"]["mcnemar_exact"]
+                mp = rep["paired"]["mapsswe"]
+                print(
+                    f"  Paired dWER={wp['diff_pct']:+.2f}pp (p={wp['p_value']:.4g}) | "
+                    f"MAPSSWE z={mp['z_score']:+.3f} (p={mp['p_value']:.4g}) | "
+                    f"McNemar b/c={mc['b']}/{mc['c']} (p={mc['p_value']:.4g})"
+                )
         return
     if subcmd == "autoresearch-status":
         tsv_p = args.tsv_path or (Path(__file__).resolve().parents[1] / "autoresearch" / "v3_results.tsv")

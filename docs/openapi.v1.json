@@ -581,7 +581,10 @@
               "voice",
               "sense",
               "ear",
-              "read"
+              "read",
+              "asr",
+              "doc",
+              "tts"
             ],
             "type": "string"
           },
@@ -658,7 +661,10 @@
               "voice",
               "sense",
               "ear",
-              "read"
+              "read",
+              "asr",
+              "doc",
+              "tts"
             ],
             "type": "string"
           },
@@ -667,6 +673,9 @@
               "string",
               "null"
             ]
+          },
+          "hf_repo": {
+            "type": "string"
           },
           "id": {
             "type": "string"
@@ -689,6 +698,9 @@
             "type": "boolean"
           },
           "sha256": {
+            "type": "string"
+          },
+          "tier": {
             "type": "string"
           },
           "total_bytes": {
@@ -1299,6 +1311,10 @@
             "minimum": 1,
             "type": "integer"
           },
+          "dry_run": {
+            "default": false,
+            "type": "boolean"
+          },
           "language": {
             "default": "bn",
             "type": "string"
@@ -1315,6 +1331,10 @@
             "description": "Enable opt-in two-pass N-best bigram LM rescoring.",
             "type": "boolean"
           },
+          "postprocess": {
+            "default": true,
+            "type": "boolean"
+          },
           "prompt": {
             "type": "string"
           },
@@ -1323,7 +1343,9 @@
             "enum": [
               "json",
               "text",
-              "verbose_json"
+              "verbose_json",
+              "srt",
+              "vtt"
             ],
             "type": "string"
           },
@@ -1335,6 +1357,28 @@
           "temperature": {
             "minimum": 0.0,
             "type": "number"
+          },
+          "threshold": {
+            "default": 0.72,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "tier": {
+            "enum": [
+              "mobile-q4_k",
+              "mobile-q5_0",
+              "flagship-q4_k",
+              "flagship-q5_0",
+              "ct2-int8",
+              "flagship-ct2-int8",
+              "w2vbert-onnx"
+            ],
+            "type": "string"
+          },
+          "use_rover": {
+            "default": true,
+            "type": "boolean"
           },
           "word_bonus": {
             "default": 0.2,
@@ -1353,6 +1397,14 @@
             "minimum": 1,
             "type": [
               "integer",
+              "string"
+            ]
+          },
+          "dry_run": {
+            "default": false,
+            "description": "Return deterministic offline v3 transcript without downloading model weights.",
+            "type": [
+              "boolean",
               "string"
             ]
           },
@@ -1377,11 +1429,19 @@
           },
           "model": {
             "default": "shobdo-ear",
-            "description": "ASR model identifier (e.g. shobdo-ear or whisper-1).",
+            "description": "ASR model identifier (e.g. shobdo-ear, shobdo-v3-asr-mobile, shobdo-v3-cascade, or whisper-1).",
             "type": "string"
           },
           "nbest_lm": {
             "description": "Enable opt-in two-pass N-best bigram LM rescoring ('true'/'false' or '1'/'0').",
+            "type": [
+              "boolean",
+              "string"
+            ]
+          },
+          "postprocess": {
+            "default": true,
+            "description": "Enable Bangla NFC, spoken punctuation, and repetition-loop collapse on v3 routes.",
             "type": [
               "boolean",
               "string"
@@ -1393,11 +1453,13 @@
           },
           "response_format": {
             "default": "json",
-            "description": "Output format: 'json', 'text', or 'verbose_json'.",
+            "description": "Output format: 'json', 'text', 'verbose_json' (plus 'srt' and 'vtt' on v3 models).",
             "enum": [
               "json",
               "text",
-              "verbose_json"
+              "verbose_json",
+              "srt",
+              "vtt"
             ],
             "type": "string"
           },
@@ -1415,6 +1477,37 @@
             "minimum": 0.0,
             "type": [
               "number",
+              "string"
+            ]
+          },
+          "threshold": {
+            "default": 0.72,
+            "description": "Cascade escalation confidence threshold.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "tier": {
+            "description": "Optional explicit Shobdo v3 dictation tier override.",
+            "enum": [
+              "mobile-q4_k",
+              "mobile-q5_0",
+              "flagship-q4_k",
+              "flagship-q5_0",
+              "ct2-int8",
+              "flagship-ct2-int8",
+              "w2vbert-onnx"
+            ],
+            "type": "string"
+          },
+          "use_rover": {
+            "default": true,
+            "description": "Blend escalated flagship and mobile drafts with ROVER word voting.",
+            "type": [
+              "boolean",
               "string"
             ]
           },
@@ -1604,6 +1697,377 @@
           "available_artifacts",
           "total_shipped_artifacts",
           "loopback_only"
+        ],
+        "type": "object"
+      },
+      "V3CascadeJsonRequest": {
+        "properties": {
+          "audio_b64": {
+            "contentEncoding": "base64",
+            "description": "Optional when dry_run=true; required for live inference.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "draft_override": {
+            "type": "string"
+          },
+          "dry_run": {
+            "default": false,
+            "type": "boolean"
+          },
+          "flagship_override": {
+            "type": "string"
+          },
+          "postprocess": {
+            "default": false,
+            "type": "boolean"
+          },
+          "response_format": {
+            "default": "json",
+            "enum": [
+              "json",
+              "text",
+              "verbose_json",
+              "srt",
+              "vtt"
+            ],
+            "type": "string"
+          },
+          "threshold": {
+            "default": 0.72,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "use_rover": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "V3CascadeMultipartRequest": {
+        "properties": {
+          "draft_override": {
+            "type": "string"
+          },
+          "dry_run": {
+            "default": false,
+            "type": [
+              "boolean",
+              "string"
+            ]
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Audio binary file part (16 kHz PCM16 WAV recommended).",
+            "format": "binary",
+            "type": "string"
+          },
+          "flagship_override": {
+            "type": "string"
+          },
+          "postprocess": {
+            "default": false,
+            "type": [
+              "boolean",
+              "string"
+            ]
+          },
+          "response_format": {
+            "default": "json",
+            "enum": [
+              "json",
+              "text",
+              "verbose_json",
+              "srt",
+              "vtt"
+            ],
+            "type": "string"
+          },
+          "threshold": {
+            "default": 0.72,
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "use_rover": {
+            "default": true,
+            "type": [
+              "boolean",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "V3CascadeResponse": {
+        "properties": {
+          "audio_bytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "draft_text": {
+            "type": "string"
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "escalated": {
+            "type": "boolean"
+          },
+          "estimated_speedup_x": {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "final_text": {
+            "type": "string"
+          },
+          "flagship_text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "latency_ms": {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "text": {
+            "type": "string"
+          },
+          "threshold": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "tier_used": {
+            "enum": [
+              "mobile",
+              "flagship"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "tier_used",
+          "escalated",
+          "confidence",
+          "threshold",
+          "draft_text",
+          "flagship_text",
+          "final_text",
+          "estimated_speedup_x",
+          "latency_ms",
+          "dry_run",
+          "audio_bytes"
+        ],
+        "type": "object"
+      },
+      "V3DictateJsonRequest": {
+        "properties": {
+          "audio_b64": {
+            "contentEncoding": "base64",
+            "description": "Optional when dry_run=true; required for live inference.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "backend": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "whisper-cli",
+              "faster-whisper",
+              "onnx-ctc"
+            ],
+            "type": "string"
+          },
+          "dedup": {
+            "default": true,
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": false,
+            "type": "boolean"
+          },
+          "expected_sha256": {
+            "type": "string"
+          },
+          "postprocess": {
+            "default": true,
+            "type": "boolean"
+          },
+          "response_format": {
+            "default": "json",
+            "enum": [
+              "json",
+              "text",
+              "verbose_json",
+              "srt",
+              "vtt"
+            ],
+            "type": "string"
+          },
+          "spoken_punctuation": {
+            "default": true,
+            "type": "boolean"
+          },
+          "tier": {
+            "default": "mobile-q5_0",
+            "enum": [
+              "mobile-q4_k",
+              "mobile-q5_0",
+              "flagship-q4_k",
+              "flagship-q5_0",
+              "ct2-int8",
+              "flagship-ct2-int8",
+              "w2vbert-onnx"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "V3DictateMultipartRequest": {
+        "properties": {
+          "backend": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "whisper-cli",
+              "faster-whisper",
+              "onnx-ctc"
+            ],
+            "type": "string"
+          },
+          "dedup": {
+            "default": true,
+            "type": [
+              "boolean",
+              "string"
+            ]
+          },
+          "dry_run": {
+            "default": false,
+            "type": [
+              "boolean",
+              "string"
+            ]
+          },
+          "expected_sha256": {
+            "type": "string"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Audio binary file part (16 kHz PCM16 WAV recommended).",
+            "format": "binary",
+            "type": "string"
+          },
+          "postprocess": {
+            "default": true,
+            "type": [
+              "boolean",
+              "string"
+            ]
+          },
+          "response_format": {
+            "default": "json",
+            "enum": [
+              "json",
+              "text",
+              "verbose_json",
+              "srt",
+              "vtt"
+            ],
+            "type": "string"
+          },
+          "spoken_punctuation": {
+            "default": true,
+            "type": [
+              "boolean",
+              "string"
+            ]
+          },
+          "tier": {
+            "default": "mobile-q5_0",
+            "enum": [
+              "mobile-q4_k",
+              "mobile-q5_0",
+              "flagship-q4_k",
+              "flagship-q5_0",
+              "ct2-int8",
+              "flagship-ct2-int8",
+              "w2vbert-onnx"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "V3DictateResponse": {
+        "properties": {
+          "audio_bytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "backend": {
+            "type": "string"
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "duration_s": {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "raw_text": {
+            "type": "string"
+          },
+          "segments": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "sha256_verified": {
+            "type": "boolean"
+          },
+          "status": {
+            "const": "ok",
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "tier": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "dry_run",
+          "text",
+          "raw_text",
+          "segments",
+          "backend",
+          "tier",
+          "duration_s",
+          "sha256_verified",
+          "audio_bytes"
         ],
         "type": "object"
       },
@@ -2258,7 +2722,7 @@
     },
     "/v1/audio/transcriptions": {
       "post": {
-        "description": "Accepts OpenAI drop-in `multipart/form-data` uploads (`file` plus optional `model`, `language`, `response_format`, `nbest_lm`, `lm_weight`, `word_bonus`), JSON (`audio_b64`), or raw audio bytes (`audio/wav`, `application/octet-stream`).",
+        "description": "Accepts OpenAI drop-in `multipart/form-data` uploads (`file` plus optional `model`, `language`, `response_format`, `dry_run`, `postprocess`, `nbest_lm`, `lm_weight`, `word_bonus`), JSON (`audio_b64`), or raw audio bytes (`audio/wav`, `application/octet-stream`). Models prefixed with `shobdo-v3` (and `whisper-1` when v2 EarONNX is unloaded or `dry_run=true`) route through `shobdo_v3`.",
         "operationId": "createTranscription",
         "requestBody": {
           "content": {
@@ -2304,13 +2768,23 @@
                   ]
                 }
               },
+              "application/x-subrip": {
+                "schema": {
+                  "type": "string"
+                }
+              },
               "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/vtt": {
                 "schema": {
                   "type": "string"
                 }
               }
             },
-            "description": "Transcription result in JSON, verbose JSON, or plain UTF-8 text."
+            "description": "Transcription result in JSON, verbose JSON, plain UTF-8 text, SRT, or WebVTT."
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -3332,6 +3806,156 @@
           }
         },
         "summary": "Analyze Bangla ASR WER/CER, Unicode noise delta, and linguistic diagnostics",
+        "tags": [
+          "V3"
+        ]
+      }
+    },
+    "/v3/audio/cascade": {
+      "post": {
+        "description": "Runs fast mobile ASR first and escalates to flagship (+ optional ROVER word voting) when confidence falls below `threshold`. Supports `dry_run` for offline CI verification.",
+        "operationId": "cascadeV3Audio",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V3CascadeJsonRequest"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "audio/wav": {
+              "schema": {
+                "contentMediaType": "audio/wav",
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/V3CascadeMultipartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V3CascadeResponse"
+                }
+              },
+              "application/x-subrip": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/vtt": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Cascade ASR routing result in JSON, plain text, SRT, or WebVTT."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Transcribe Bangla audio via confidence-gated Shobdo v3 CascadeRouter",
+        "tags": [
+          "V3"
+        ]
+      }
+    },
+    "/v3/audio/dictate": {
+      "post": {
+        "description": "Accepts multipart/form-data (`file`), JSON (`audio_b64`, optional when `dry_run=true`), or raw WAV bytes with optional `tier`, `backend`, `spoken_punctuation`, `dedup`, `dry_run`, and `response_format` (`json`, `text`, `verbose_json`, `srt`, `vtt`).",
+        "operationId": "dictateV3Audio",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/V3DictateJsonRequest"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "audio/wav": {
+              "schema": {
+                "contentMediaType": "audio/wav",
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/V3DictateMultipartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V3DictateResponse"
+                }
+              },
+              "application/x-subrip": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/vtt": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Offline dictation result in JSON, plain text, SRT, or WebVTT."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "summary": "Transcribe Bangla audio via Shobdo v3 OfflineDictationPipeline",
         "tags": [
           "V3"
         ]

@@ -38,14 +38,14 @@
           <span>Menu</span>
         </button>
         <ul id="v3-site-menu" class="site-menu" popover="auto">
+          <li><a class="nav-link" href="#audio-arena">Audio Arena</a></li>
           <li><a class="nav-link" href="#dictation">Dictation</a></li>
           <li><a class="nav-link" href="#sota-leaderboard">SOTA Board</a></li>
           <li><a class="nav-link" href="#error-anatomy-lab">Error Lab</a></li>
-          <li><a class="nav-link" href="#dictation-playground">Post-Processor</a></li>
           <li><a class="nav-link" href="#frontier">Frontier</a></li>
           <li><a class="nav-link" href="#benchmarks">Benchmarks</a></li>
           <li><a class="nav-link" href="#rx-explainer">Rx Voice</a></li>
-          <li><a class="nav-link" href="#porcha-cli">Porcha &amp; CLI</a></li>
+          <li><a class="nav-link" href="#porcha-cli">Porcha &amp; Dev</a></li>
           <li><a class="nav-link" href="https://github.com/muhib-karim/shobdo" target="_blank" rel="noopener">GitHub</a></li>
         </ul>
       </nav>
@@ -88,10 +88,61 @@
       <p>Zero-server static workbench for the 7-repo Shobdo v3.5 Bangla Voice OS. Download quantized on-device models for phones and laptops (GGML/GGUF, CTranslate2 INT8, ONNX INT8), inspect live Hugging Face Hub metrics across all 7 repos vs external SOTA, analyze Bangla nukta/split-kar error anatomy, test 334-brand DGDA prescription grounding into spoken Bangla, and explore Porcha/Khatian land schemas.</p>
       <div class="workspace-actions">
         <a class="btn-primary" href="#dictation">Download Offline Dictation Models</a>
+        <a class="btn-secondary" href="#audio-arena">Hear &amp; Compare Audio</a>
         <button id="v3-refresh-hf-btn" class="btn-secondary" type="button">Refresh Live HF Data</button>
         <span id="v3-hf-status" class="status-line" role="status" aria-live="polite">Checking Hugging Face Hub v3 endpoints...</span>
       </div>
+      <div class="hero-proof-strip" aria-label="Verified Shobdo v3.5 headline benchmarks">
+        <div class="hero-kpi-card">
+          <div class="hero-kpi-val tabular">16.66%</div>
+          <div class="hero-kpi-label">SUBAK.KO WER (#1)</div>
+          <div class="hero-kpi-sub">Mobile 244M · step 7750</div>
+        </div>
+        <div class="hero-kpi-card">
+          <div class="hero-kpi-val tabular">29.19%</div>
+          <div class="hero-kpi-label">4-Split Composite (#1)</div>
+          <div class="hero-kpi-sub">vs tugstugi 29.28% · W5 27.72%</div>
+        </div>
+        <div class="hero-kpi-card">
+          <div class="hero-kpi-val tabular">72.77%</div>
+          <div class="hero-kpi-label">Ben-10 Dialect WER (#1)</div>
+          <div class="hero-kpi-sub">-7.36 pp vs tugstugi 80.13%</div>
+        </div>
+        <div class="hero-kpi-card is-alta">
+          <div class="hero-kpi-val tabular">334 DGDA</div>
+          <div class="hero-kpi-label">Grounded Rx Brands</div>
+          <div class="hero-kpi-sub">100% Rx JSON · 0.25% Porcha CER</div>
+        </div>
+      </div>
     </div>
+
+    <section id="audio-arena" class="section-wrap" aria-labelledby="v3-arena-heading">
+      <div class="sub-heading-row">
+        <h2 id="v3-arena-heading" class="section-title">Hear &amp; Compare: Real Bangla Audio &amp; Transcript Arena</h2>
+        <span id="v3-arena-badge" class="sample-badge">Verified e2_s750 Round-Trip Audio</span>
+      </div>
+      <p class="section-desc">Audition real 24 kHz <code>Shobdo-TTS-v3</code> samples from <code>muhib-karim/shobdo-v3-tts</code> and compare verbatim outputs from zero-shot Whisper (highlighting Devanagari script bleed and garble) against <code>Shobdo-ASR-v3</code> clean Unicode Bangla.</p>
+
+      <div class="frontier-card arena-shell">
+        <div class="arena-controls">
+          <div class="segmented" role="group" aria-label="Bangla audio comparison samples">
+            <button type="button" data-arena-sample="sample_00.wav" aria-pressed="true">BD Intro</button>
+            <button type="button" data-arena-sample="sample_01.wav" aria-pressed="false">Dhaka Weather</button>
+            <button type="button" data-arena-sample="sample_02.wav" aria-pressed="false">bKash Fintech</button>
+            <button type="button" data-arena-sample="sample_05.wav" aria-pressed="false">Regional Dialects</button>
+          </div>
+          <div class="action-bar arena-actions">
+            <button id="v3-arena-play-btn" class="btn-primary" type="button">Load &amp; Play sample_00.wav</button>
+            <button id="v3-arena-send-btn" class="btn-secondary" type="button">Send to Error Lab</button>
+          </div>
+        </div>
+        <div class="audio-controls">
+          <audio id="v3-arena-audio" controls preload="none"></audio>
+        </div>
+        <div id="v3-arena-status" class="card-meta-sub" role="status" aria-live="polite">Selected sample_00.wav (BD Bangla Intro). Click Load &amp; Play to stream 24 kHz audio from Hugging Face Hub.</div>
+        <div id="v3-arena-cards" class="arena-grid"></div>
+      </div>
+    </section>
 
     <section id="dictation" class="section-wrap" aria-labelledby="v3-dictation-heading">
       <div class="sub-heading-row">
@@ -177,99 +228,108 @@
 
     <section id="error-anatomy-lab" class="section-wrap" aria-labelledby="v3-error-lab-heading">
       <div class="sub-heading-row">
-        <h2 id="v3-error-lab-heading" class="section-title">3. Live Bangla Error Anatomy &amp; Spoken-Punctuation Dictation Lab</h2>
-        <span id="v3-error-lab-badge" class="sample-badge">Client-Side Pure-DOM Diff &amp; Repair</span>
+        <h2 id="v3-error-lab-heading" class="section-title">3. Live Bangla 9-Class Error Anatomy &amp; Dictation Post-Processor Lab</h2>
+        <span id="v3-error-lab-badge" class="sample-badge">9-Class Linguistic Parity + NFC Post-Processor</span>
       </div>
-      <p class="section-desc">Inspect how Shobdo canonicalizes decomposed Bangla nukta (<code>ড়/ঢ়/য়</code>), merges split vowel kars (<code>ো</code>/<code>ৌ</code>), converts spoken punctuation (<code>দাঁড়ি</code>, <code>কমা</code>, <code>প্রশ্নবোধক</code>, <code>নতুন লাইন</code>), collapses repetition loops, and lowers exact Levenshtein word and character error rates.</p>
+      <p class="section-desc">Inspect how Shobdo canonicalizes decomposed Bangla nukta (<code>ড়/ঢ়/য়</code>), merges split vowel kars (<code>ো</code>/<code>ৌ</code>), converts spoken punctuation (<code>দাঁড়ি</code>, <code>কমা</code>, <code>প্রশ্নবোধক</code>, <code>নতুন লাইন</code>), collapses repetition loops, and classifies every edit across Bengali's 9 linguistic feature classes.</p>
 
-      <div class="control-group anatomy-presets-row" role="group" aria-label="Bangla error anatomy presets">
-        <span class="field-label">Presets:</span>
-        <button class="btn-secondary" type="button" data-anatomy-preset="dhaka_banglish" aria-pressed="true">Dhaka Banglish</button>
-        <button class="btn-secondary" type="button" data-anatomy-preset="sylheti" aria-pressed="false">Sylheti Dialect</button>
-        <button class="btn-secondary" type="button" data-anatomy-preset="bkash" aria-pressed="false">bKash Fintech</button>
-        <button class="btn-secondary" type="button" data-anatomy-preset="medical_rx" aria-pressed="false">Medical Rx</button>
+      <div class="controls-row">
+        <div class="segmented" role="group" aria-label="Error lab operating mode">
+          <button type="button" data-lab-mode="anatomy" aria-pressed="true">Analyze vs Reference</button>
+          <button type="button" data-lab-mode="postprocess" aria-pressed="false">Post-Process Dictation Only</button>
+        </div>
+        <span id="v3-dictation-badge" class="sample-badge neutral">Client-Side NFC + Punctuation + Loop Dedup</span>
       </div>
 
-      <div class="frontier-split">
-        <div class="frontier-card">
-          <div class="frontier-card-head">
-            <h3>Raw Transcript &amp; Reference</h3>
-            <span class="sample-badge neutral">100% In-Browser</span>
-          </div>
-          <div class="field-stack">
-            <label class="field-label" for="v3-anatomy-hyp">Raw ASR / Dictation Hypothesis</label>
-            <textarea id="v3-anatomy-hyp" class="select-control dictation-textarea bn" lang="bn" rows="3" aria-label="Raw Bangla ASR hypothesis"></textarea>
-          </div>
-          <div class="field-stack anatomy-ref-field">
-            <label class="field-label" for="v3-anatomy-ref">Reference Ground Truth</label>
-            <textarea id="v3-anatomy-ref" class="select-control dictation-textarea bn" lang="bn" rows="3" aria-label="Bangla reference ground truth"></textarea>
-          </div>
-          <div class="action-bar">
-            <button id="v3-anatomy-run-btn" class="btn-primary" type="button">Analyze Error Anatomy</button>
-            <button id="v3-anatomy-copy-btn" class="btn-secondary" type="button">Copy Repaired Text</button>
-          </div>
+      <div id="v3-lab-panel-anatomy" class="lab-mode-panel">
+        <div class="control-group anatomy-presets-row" role="group" aria-label="Bangla error anatomy presets">
+          <span class="field-label">Presets:</span>
+          <button class="btn-secondary" type="button" data-anatomy-preset="dhaka_banglish" aria-pressed="true">Dhaka Banglish</button>
+          <button class="btn-secondary" type="button" data-anatomy-preset="sylheti" aria-pressed="false">Sylheti Dialect</button>
+          <button class="btn-secondary" type="button" data-anatomy-preset="bkash" aria-pressed="false">bKash Fintech</button>
+          <button class="btn-secondary" type="button" data-anatomy-preset="medical_rx" aria-pressed="false">Medical Rx</button>
         </div>
 
-        <div class="frontier-card accent-top">
-          <div class="frontier-card-head">
-            <h3>Canonicalized Output &amp; Breakdown</h3>
-            <span id="v3-anatomy-delta-badge" class="ar-badge ar-badge-keep">Ready</span>
+        <div class="frontier-split">
+          <div class="frontier-card">
+            <div class="frontier-card-head">
+              <h3>Raw Transcript &amp; Reference</h3>
+              <span class="sample-badge neutral">100% In-Browser</span>
+            </div>
+            <div class="field-stack">
+              <label class="field-label" for="v3-anatomy-hyp">Raw ASR / Dictation Hypothesis</label>
+              <textarea id="v3-anatomy-hyp" class="select-control dictation-textarea bn" lang="bn" rows="3" aria-label="Raw Bangla ASR hypothesis"></textarea>
+            </div>
+            <div class="field-stack anatomy-ref-field">
+              <label class="field-label" for="v3-anatomy-ref">Reference Ground Truth</label>
+              <textarea id="v3-anatomy-ref" class="select-control dictation-textarea bn" lang="bn" rows="3" aria-label="Bangla reference ground truth"></textarea>
+            </div>
+            <div class="action-bar">
+              <button id="v3-anatomy-run-btn" class="btn-primary" type="button">Analyze Error Anatomy</button>
+              <button id="v3-anatomy-copy-btn" class="btn-secondary" type="button">Copy Repaired Text</button>
+            </div>
           </div>
-          <div class="sense-output-area">
-            <div class="field-label">Canonicalized Output</div>
-            <div id="v3-anatomy-output" class="sense-result-main playground-output bn" lang="bn" aria-live="polite"></div>
-          </div>
-          <div id="v3-anatomy-metrics-mount" class="anatomy-kpi-grid"></div>
-          <div class="anatomy-ops-wrap">
-            <div class="field-label">Applied Repairs</div>
-            <div id="v3-anatomy-ops-mount" class="milestone-chips"></div>
-          </div>
-          <div class="anatomy-diff-wrap">
-            <div class="field-label">Word Alignment Diff (After Canonicalization)</div>
-            <div id="v3-anatomy-diff-mount" class="anatomy-diff-chips bn" lang="bn"></div>
+
+          <div class="frontier-card accent-top">
+            <div class="frontier-card-head">
+              <h3>Canonicalized Output &amp; Breakdown</h3>
+              <span id="v3-anatomy-delta-badge" class="ar-badge ar-badge-keep">Ready</span>
+            </div>
+            <div class="sense-output-area">
+              <div class="field-label">Canonicalized Output</div>
+              <div id="v3-anatomy-output" class="sense-result-main playground-output bn" lang="bn" aria-live="polite"></div>
+            </div>
+            <div id="v3-anatomy-metrics-mount" class="anatomy-kpi-grid"></div>
+            <div class="anatomy-ops-wrap">
+              <div class="field-label">Linguistic Signals &amp; Applied Repairs</div>
+              <div id="v3-anatomy-ops-mount" class="milestone-chips"></div>
+            </div>
+            <div class="anatomy-ops-wrap">
+              <div class="field-label">9-Class Bengali Linguistic Edit Breakdown</div>
+              <div id="v3-anatomy-9class-mount" class="anatomy-9class-grid"></div>
+            </div>
+            <div class="anatomy-diff-wrap">
+              <div class="field-label">Word Alignment Diff (After Canonicalization)</div>
+              <div id="v3-anatomy-diff-mount" class="anatomy-diff-chips bn" lang="bn"></div>
+            </div>
           </div>
         </div>
       </div>
-    </section>
 
-    <section id="dictation-playground" class="section-wrap" aria-labelledby="v3-playground-heading">
-      <div class="sub-heading-row">
-        <h2 id="v3-playground-heading" class="section-title">4. Interactive Bangla Dictation Post-Processor Playground</h2>
-        <span id="v3-dictation-badge" class="sample-badge">Client-Side NFC + Punctuation + Loop Dedup</span>
-      </div>
-      <p class="section-desc">Pure client-side JavaScript post-processor preview (<code>postprocessDictationPreview</code>): applies Unicode NFC + Bangla nukta normalization, converts spoken punctuation commands (<code>দাঁড়ি</code> / <code>দাড়ি</code> / <code>পূর্ণচ্ছেদ</code> -&gt; <code>।</code>, <code>কমা</code> -&gt; <code>,</code>, <code>প্রশ্নবোধক</code> -&gt; <code>?</code>, <code>নতুন লাইন</code> -&gt; newline), and deduplicates Whisper repetition loops.</p>
+      <div id="v3-lab-panel-postprocess" class="lab-mode-panel" hidden>
+        <p class="panel-lead">Pure client-side post-processor preview (<code>postprocessDictationPreview</code>): Unicode NFC + Bangla nukta normalization, spoken punctuation conversion (<code>দাঁড়ি</code>, <code>কমা</code>, <code>প্রশ্নবোধক</code>, <code>নতুন লাইন</code>), and Whisper repetition-loop deduplication.</p>
+        <div class="frontier-split">
+          <div class="frontier-card">
+            <div class="frontier-card-head">
+              <h3>Raw Dictation Input</h3>
+              <span class="sample-badge neutral">100% In-Browser</span>
+            </div>
+            <div class="control-group" role="group" aria-label="Dictation playground presets">
+              <span class="field-label">Presets:</span>
+              <button class="link-action" type="button" data-dictation-preset="0">Spoken Punctuation</button>
+              <button class="link-action" type="button" data-dictation-preset="1">Repetition Loop Rescue</button>
+              <button class="link-action" type="button" data-dictation-preset="2">NFD + Mixed Dictation</button>
+            </div>
+            <div class="field-stack">
+              <label class="field-label" for="v3-dictation-input">Type or paste raw Whisper Bangla / Banglish transcript</label>
+              <textarea id="v3-dictation-input" class="select-control dictation-textarea bn" lang="bn" rows="4" aria-label="Raw Whisper Bangla dictation transcript"></textarea>
+            </div>
+            <div class="action-bar">
+              <button id="v3-dictation-run-btn" class="btn-primary" type="button">Run Post-Processor</button>
+              <button id="v3-dictation-clear-btn" class="link-action" type="button">Clear</button>
+            </div>
+          </div>
 
-      <div class="frontier-split">
-        <div class="frontier-card">
-          <div class="frontier-card-head">
-            <h3>Raw Dictation Input</h3>
-            <span class="sample-badge neutral">100% In-Browser</span>
-          </div>
-          <div class="control-group" role="group" aria-label="Dictation playground presets">
-            <span class="field-label">Presets:</span>
-            <button class="link-action" type="button" data-dictation-preset="0">Spoken Punctuation</button>
-            <button class="link-action" type="button" data-dictation-preset="1">Repetition Loop Rescue</button>
-            <button class="link-action" type="button" data-dictation-preset="2">NFD + Mixed Dictation</button>
-          </div>
-          <div class="field-stack">
-            <label class="field-label" for="v3-dictation-input">Type or paste raw Whisper Bangla / Banglish transcript</label>
-            <textarea id="v3-dictation-input" class="select-control dictation-textarea bn" lang="bn" rows="4" aria-label="Raw Whisper Bangla dictation transcript"></textarea>
-          </div>
-          <div class="action-bar">
-            <button id="v3-dictation-run-btn" class="btn-primary" type="button">Run Post-Processor</button>
-            <button id="v3-dictation-clear-btn" class="link-action" type="button">Clear</button>
-          </div>
-        </div>
-
-        <div class="frontier-card accent-top">
-          <div class="frontier-card-head">
-            <h3>Clean Post-Processed Preview</h3>
-            <button id="v3-dictation-copy-btn" class="btn-secondary" type="button">Copy Output</button>
-          </div>
-          <div class="sense-output-area">
-            <div class="field-label">Formatted Bangla Unicode Output</div>
-            <div id="v3-dictation-output" class="sense-result-main playground-output bn" lang="bn" aria-live="polite"></div>
-            <div id="v3-dictation-stats" class="sense-meta-row">Ready for live dictation preview.</div>
+          <div class="frontier-card accent-top">
+            <div class="frontier-card-head">
+              <h3>Clean Post-Processed Preview</h3>
+              <button id="v3-dictation-copy-btn" class="btn-secondary" type="button">Copy Output</button>
+            </div>
+            <div class="sense-output-area">
+              <div class="field-label">Formatted Bangla Unicode Output</div>
+              <div id="v3-dictation-output" class="sense-result-main playground-output bn" lang="bn" aria-live="polite"></div>
+              <div id="v3-dictation-stats" class="sense-meta-row">Ready for live dictation preview.</div>
+            </div>
           </div>
         </div>
       </div>
@@ -277,7 +337,7 @@
 
     <section id="frontier" class="section-wrap" aria-labelledby="v3-frontier-heading">
       <div class="sub-heading-row">
-        <h2 id="v3-frontier-heading" class="section-title">5. Autoresearch Live Frontier &amp; Blind A/B</h2>
+        <h2 id="v3-frontier-heading" class="section-title">4. Autoresearch Live Frontier &amp; Blind A/B</h2>
         <span id="v3-frontier-badge" class="sample-badge">Checking HF Hub milestones...</span>
       </div>
       <p class="section-desc">Tracks checkpoint-by-checkpoint progression milestones across <code>shobdo-v3-asr</code>, <code>shobdo-v3-asr-mobile</code>, <code>shobdo-v3-doc</code>, and <code>shobdo-v3-tts</code> from Step/Epoch 0 baselines through best and latest checkpoints, plus head-to-head Blind A/B comparisons across all 5 ASR splits.</p>
@@ -295,7 +355,7 @@
 
     <section id="benchmarks" class="section-wrap" aria-labelledby="v3-telemetry-heading">
       <div class="sub-heading-row">
-        <h2 id="v3-telemetry-heading" class="section-title">6. Live HF Benchmarks Board</h2>
+        <h2 id="v3-telemetry-heading" class="section-title">5. Live HF Benchmarks Board</h2>
         <span class="sample-badge">muhib-karim/shobdo-v3 (7-repo fleet)</span>
       </div>
       <p class="section-desc">Fetches live <code>eval_metrics.json</code> directly from all four Hugging Face Hub model repositories, comparing Step/Epoch 0 baselines against the best and latest checkpoints across all held-out Bangla, Banglish, dialect, noisy telephony, Rx, Porcha, HTRd, and 24 kHz TTS splits.</p>
@@ -306,7 +366,7 @@
 
     <section id="rx-explainer" class="section-wrap" aria-labelledby="v3-rx-heading">
       <div class="sub-heading-row">
-        <h2 id="v3-rx-heading" class="section-title">7. Bangla Prescription -&gt; Plain Bangla Voice Explainer</h2>
+        <h2 id="v3-rx-heading" class="section-title">6. Bangla Prescription -&gt; Plain Bangla Voice Explainer</h2>
         <span class="sample-badge">334 DGDA / MedEx Entries</span>
       </div>
       <p class="section-desc">Test any Bangladeshi medicine brand and dosage code (for example <code>Napa 1+0+1</code> or <code>Sergel 1+0+0</code>) against the 334-brand DGDA/MedEx catalog, generate patient-friendly spoken Bangla, and play browser SpeechSynthesis or live 24 kHz <code>Shobdo-TTS-v3</code> evaluation WAVs.</p>
@@ -437,8 +497,8 @@
 
     <section id="porcha-cli" class="section-wrap" aria-labelledby="v3-porcha-heading">
       <div class="sub-heading-row">
-        <h2 id="v3-porcha-heading" class="section-title">8. Porcha / Khatian Table &amp; CLI Quickstart</h2>
-        <span class="sample-badge">shobdo v3 + Porcha Schema</span>
+        <h2 id="v3-porcha-heading" class="section-title">7. Porcha / Khatian Schema &amp; Developer Quickstart Workbench</h2>
+        <span class="sample-badge">7-Repo Model-Aware Snippets</span>
       </div>
 
       <div class="frontier-split">
@@ -462,32 +522,37 @@
           </div>
         </div>
 
-        <div class="frontier-card">
+        <div class="frontier-card accent-top">
           <div class="frontier-card-head">
-            <h3>CLI Quickstart &amp; HTTP Bridge</h3>
-            <span class="sample-badge neutral">shobdo v3</span>
+            <h3>Model-Aware Developer Quickstart Workbench</h3>
+            <span class="sample-badge neutral">1-Click Copy</span>
           </div>
-          <p class="panel-lead">Run local dictation, transcribe Banglish recordings, read prescriptions aloud, or query the local HTTP server offline:</p>
+          <div class="field-stack qs-model-field">
+            <label class="field-label" for="v3-qs-model">Target v3.5 Model Repository</label>
+            <select id="v3-qs-model" class="select-control" aria-label="Target Shobdo v3.5 model repository">
+              <option value="asr_mobile" selected>Shobdo-ASR-v3-Mobile (244M, muhib-karim/shobdo-v3-asr-mobile)</option>
+              <option value="asr">Shobdo-ASR-v3 Flagship (809M, muhib-karim/shobdo-v3-asr)</option>
+              <option value="asr_ctc">Shobdo-W2V-BERT-CTC (605M, muhib-karim/shobdo-v3-asr-ctc)</option>
+              <option value="asr_qwen">Shobdo-Qwen3-ASR-1.7B (muhib-karim/shobdo-v3-asr-qwen)</option>
+              <option value="rescorer">Shobdo-KenLM-5G (153.95 MB, muhib-karim/shobdo-v3-rescorer)</option>
+              <option value="doc">Shobdo-Doc-v3 (4B Qwen3-VL, muhib-karim/shobdo-v3-doc)</option>
+              <option value="tts">Shobdo-TTS-v3 (24 kHz, muhib-karim/shobdo-v3-tts)</option>
+            </select>
+          </div>
+          <div class="segmented qs-tabs" role="group" aria-label="Developer quickstart runtime tabs">
+            <button type="button" data-qs-tab="python" aria-pressed="true">Python</button>
+            <button type="button" data-qs-tab="faster_whisper" aria-pressed="false">faster-whisper</button>
+            <button type="button" data-qs-tab="openai_api" aria-pressed="false">OpenAI API</button>
+            <button type="button" data-qs-tab="cli" aria-pressed="false">CLI</button>
+            <button type="button" data-qs-tab="gguf" aria-pressed="false">1-Line GGUF</button>
+          </div>
+          <div id="v3-qs-meta" class="card-meta-sub qs-meta-line"></div>
           <div class="code-block-wrap">
             <div class="code-head">
-              <span>CLI (shobdo v3)</span>
-              <button class="copy-btn" type="button" data-copy-target="v3-cli-code">Copy</button>
+              <span id="v3-qs-label">Python Quickstart</span>
+              <button id="v3-qs-copy-btn" class="copy-btn" type="button">Copy</button>
             </div>
-            <pre><code id="v3-cli-code">shobdo v3 dictate call_banglish.wav --model mobile --backend faster-whisper --json
-shobdo v3 dictate call_banglish.wav --model flagship --backend auto --json
-shobdo v3 transcribe call_banglish.wav --hf-repo muhib-karim/shobdo-v3-asr --json
-shobdo v3 read-prescription rx_photo.jpg --ref-audio family_3s.wav --out-wav explain.wav --json
-shobdo v3 read-doc khatian_scan.jpg --mode porcha --json
-shobdo v3 ground-med "Sergel 20mg" --json</code></pre>
-          </div>
-          <div class="code-block-wrap">
-            <div class="code-head">
-              <span>HTTP API Bridge (/v3/prescription/explain)</span>
-              <button class="copy-btn" type="button" data-copy-target="v3-api-code">Copy</button>
-            </div>
-            <pre><code id="v3-api-code">curl -X POST http://127.0.0.1:8080/v3/prescription/explain \
-  -H "Content-Type: application/json" \
-  -d '{"medicines":[{"brand":"Napa","strength":"500mg","dosage":"1+0+1","timing":"খাওয়ার পর","duration":"৫ দিন"}]}'</code></pre>
+            <pre><code id="v3-qs-code"></code></pre>
           </div>
           <div class="action-bar">
             <a class="btn-secondary" href="https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile" target="_blank" rel="noopener">ASR-Mobile</a>

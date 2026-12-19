@@ -46,3 +46,55 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+
+  shobdo-v3-asr:
+    profiles: ["v3-asr"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime-v3-asr
+    image: shobdo:3.5.0-v3-asr
+    container_name: shobdo-v3-asr
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - "./web/models:/models:ro"
+      - "hf_cache:/cache/hf"
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      OMP_NUM_THREADS: "1"
+      HF_HOME: "/cache/hf"
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 4096m
+    mem_reservation: 512m
+    cpus: 4.0
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+          cpus: "4.0"
+        reservations:
+          memory: 512M
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python3",
+          "-c",
+          "import sys, urllib.request\nfor path in ('/health', '/v1/health', '/'):\n    try:\n        with urllib.request.urlopen('http://127.0.0.1:8080' + path, timeout=3) as resp:\n            if 200 <= resp.status < 300:\n                sys.exit(0)\n    except Exception:\n        pass\nsys.exit(1)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  hf_cache:

@@ -14,6 +14,8 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
+import threading
 from typing import Any
 import unicodedata
 import wave
@@ -53,6 +55,14 @@ DICTATION_TIERS: dict[str, dict[str, str]] = {
         "quant": "int8",
         "filename_pattern": "ct2-int8/model.bin",
     },
+    "flagship-ct2-int8": {
+        "repo": "muhib-karim/shobdo-v3-asr",
+        "format": "ct2",
+        "quant": "int8",
+        "filename_pattern": "ct2-int8/model.bin",
+        "backend": "faster-whisper",
+        "subdir": "ct2-int8",
+    },
     "w2vbert-onnx": {
         "repo": "muhib-karim/shobdo-v3-asr-ctc",
         "format": "onnx",
@@ -61,29 +71,22 @@ DICTATION_TIERS: dict[str, dict[str, str]] = {
     },
 }
 
+_CACHE_LOCK = threading.RLock()
+_ct2_cache: dict[tuple[str, str, str], Any] = {}
+_ort_cache: dict[tuple[str, tuple[str, ...]], Any] = {}
+_fe_cache: dict[str, Any] = {}
+
 
 def _pcm16_to_int16_array(raw_pcm: bytes) -> array:
-    usable_len = len(raw_pcm) - (len(raw_pcm) % 2)
-    samples = array("h")
-    if usable_len > 0:
-        samples.frombytes(raw_pcm[:usable_len])
-        if sys.byteorder != "little":
-            samples.byteswap()
-    return samples
+    from shobdo_v3._audio import pcm16_to_int16_array
+
+    return pcm16_to_int16_array(raw_pcm)
 
 
 def _downmix_pcm16_to_mono(raw_pcm: bytes, channels: int) -> bytes:
-    if channels <= 1:
-        return raw_pcm
-    samples = _pcm16_to_int16_array(raw_pcm)
-    total_frames = len(samples) // channels
-    if total_frames <= 0:
-        return b""
-    mono = [
-        max(-32768, min(32767, sum(samples[i * channels : (i + 1) * channels]) // channels))
-        for i in range(total_frames)
-    ]
-    return struct.pack(f"<{len(mono)}h", *mono)
+    from shobdo_v3._audio import downmix_pcm16_to_mono
+
+    return downmix_pcm16_to_mono(raw_pcm, channels)
 
 
 def _bridge_short_silence_gaps(active: list[bool], max_gap_frames: int) -> list[bool]:
@@ -291,9 +294,15 @@ def select_export_artifact(
             or item.get("filename")
             or ""
         ).strip().lstrip("./")
-        if rel == target_rel or (rel and Path(rel).name == target_name and tier_key != "ct2-int8"):
+        if rel == target_rel or (rel and Path(rel).name == target_name and tier_key not in ("ct2-int8", "flagship-ct2-int8")):
+            if tier_key.startswith("flagship-") and "mobile" in f"{rel.lower()} {catalog_repo}":
+                continue
+            if tier_key.startswith("mobile-") and catalog_repo and "mobile" not in f"{rel.lower()} {catalog_repo}":
+                continue
             return dict(item)
-        if tier_key == "ct2-int8" and rel == "ct2-int8/model.bin":
+        if tier_key in ("ct2-int8", "flagship-ct2-int8") and rel == "ct2-int8/model.bin":
+            if tier_key == "flagship-ct2-int8" and "mobile" in f"{rel.lower()} {catalog_repo}":
+                continue
             return dict(item)
 
     for item in items:
@@ -320,6 +329,13 @@ def select_export_artifact(
 
 
 def _inspect_wav_and_segment(audio_path: Path) -> tuple[float, int, list[dict[str, Any]]]:
+    if audio_path.suffix.lower() != ".wav":
+        from shobdo_v3._audio import TARGET_SAMPLE_RATE, load_audio_pcm16_mono
+
+        mono_pcm16, sample_rate, duration_s = load_audio_pcm16_mono(audio_path, target_sr=TARGET_SAMPLE_RATE)
+        segments = segment_speech_pcm16(mono_pcm16, sample_rate=sample_rate) if mono_pcm16 else []
+        return duration_s, sample_rate, segments
+
     try:
         with wave.open(str(audio_path), "rb") as wf:
             channels = int(wf.getnchannels())
@@ -355,41 +371,58 @@ def _enforce_expected_sha256(target_path: Path, expected_sha256: str | None) -> 
     return True
 
 
-def _load_wav_for_faster_whisper(audio_path: Path) -> Any:
-    """Decode PCM16 WAV to 16 kHz mono float32 ndarray when numpy is available (bypasses PyAV)."""
-    if audio_path.suffix.lower() != ".wav":
-        return str(audio_path)
-    try:
-        import numpy as np
+def _resolve_ct2_device_and_compute_type(
+    device: str | None = None,
+    compute_type: str | None = None,
+) -> tuple[str, str]:
+    dev = str(device or "auto").strip().lower()
+    if dev in ("", "auto"):
+        has_cuda = False
+        try:
+            import ctranslate2
 
-        with wave.open(str(audio_path), "rb") as wf:
-            ch = wf.getnchannels()
-            sw = wf.getsampwidth()
-            sr = wf.getframerate()
-            raw = wf.readframes(wf.getnframes())
-        if sw != 2 or sr <= 0:
-            return str(audio_path)
-        arr = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
-        if ch > 1:
-            arr = arr.reshape(-1, ch).mean(axis=1)
-        if sr != 16000 and arr.size > 0:
-            n_out = max(1, int(round(arr.size * 16000.0 / float(sr))))
-            x_old = np.linspace(0.0, 1.0, arr.size, endpoint=False)
-            x_new = np.linspace(0.0, 1.0, n_out, endpoint=False)
-            arr = np.interp(x_new, x_old, arr).astype(np.float32)
-        return arr
-    except Exception:
-        return str(audio_path)
+            has_cuda = int(ctranslate2.get_cuda_device_count()) > 0
+        except Exception:
+            has_cuda = False
+        dev = "cuda" if has_cuda else "cpu"
+    elif dev.startswith("cuda"):
+        dev = "cuda"
+    else:
+        dev = "cpu"
+
+    ctype = str(compute_type or "auto").strip().lower()
+    if ctype in ("", "auto"):
+        ctype = "float16" if dev == "cuda" else "int8"
+    return dev, ctype
+
+
+def _stitch_chunk_texts(chunks: list[str], max_overlap_words: int = 12) -> str:
+    merged: list[str] = []
+    for raw in chunks:
+        words = str(raw or "").split()
+        if not words:
+            continue
+        limit = min(int(max_overlap_words), len(merged), len(words))
+        overlap = 0
+        for k in range(limit, 0, -1):
+            if merged[-k:] == words[:k]:
+                overlap = k
+                break
+        merged.extend(words[overlap:])
+    return " ".join(merged).strip()
 
 
 class OfflineDictationPipeline:
-    """Offline Bangla dictation pipeline supporting whisper-cli, faster-whisper, and dry-run."""
+    """Offline Bangla dictation pipeline supporting whisper-cli, faster-whisper, onnx-ctc, and dry-run."""
 
     def __init__(
         self,
         cache_dir: Path | None = None,
-        repo_id: str = "muhib-karim/shobdo-v3-asr-mobile",
+        repo_id: str | None = None,
         tier: str = "mobile-q5_0",
+        *,
+        device: str | None = None,
+        compute_type: str | None = None,
     ) -> None:
         norm_tier = str(tier or "").strip().lower()
         if norm_tier not in DICTATION_TIERS:
@@ -397,6 +430,11 @@ class OfflineDictationPipeline:
         self.cache_dir = Path(cache_dir).expanduser() if cache_dir is not None else None
         self.repo_id = str(repo_id or DICTATION_TIERS[norm_tier]["repo"]).strip()
         self.tier = norm_tier
+        self.device = device
+        self.compute_type = compute_type
+        self._ct2_cache = _ct2_cache
+        self._ort_cache = _ort_cache
+        self._fe_cache = _fe_cache
 
     def _resolve_ggml_model(self, model_path: str | Path | None) -> Path:
         if model_path is not None:
@@ -523,36 +561,47 @@ class OfflineDictationPipeline:
         else:
             vocab = {"[PAD]": 0, "[UNK]": 1, "|": 2, "'": 3}
 
-        wav_obj = _load_wav_for_faster_whisper(audio_path)
-        if isinstance(wav_obj, (str, Path)):
-            try:
-                import soundfile as sf
+        from shobdo_v3._audio import load_audio_float32
 
-                arr, sr = sf.read(str(wav_obj), dtype="float32")
-                if getattr(arr, "ndim", 1) > 1:
-                    arr = arr.mean(axis=1)
-                wav_arr = np.asarray(arr, dtype=np.float32)
-            except Exception as exc:
-                raise RuntimeError(f"Failed reading audio for onnx-ctc: {exc}") from exc
-        else:
-            wav_arr = np.asarray(wav_obj, dtype=np.float32)
+        wav_arr, _ = load_audio_float32(audio_path, target_sr=16000)
 
-        feats_np = None
-        mask_np = None
         try:
             from transformers import SeamlessM4TFeatureExtractor
+        except ImportError as exc:
+            raise RuntimeError(
+                "transformers is required for onnx-ctc feature extraction (SeamlessM4TFeatureExtractor); "
+                "install transformers to run w2vbert-onnx inference"
+            ) from exc
 
-            fe_src = str(onnx_dir) if (onnx_dir / "preprocessor_config.json").is_file() else "facebook/w2v-bert-2.0"
-            fe = SeamlessM4TFeatureExtractor.from_pretrained(fe_src)
+        fe_src = str(onnx_dir) if (onnx_dir / "preprocessor_config.json").is_file() else "facebook/w2v-bert-2.0"
+        with _CACHE_LOCK:
+            fe = _fe_cache.get(fe_src)
+        if fe is None or (isinstance(SeamlessM4TFeatureExtractor, type) and type(fe) is not SeamlessM4TFeatureExtractor):
+            try:
+                fe = SeamlessM4TFeatureExtractor.from_pretrained(fe_src)
+            except Exception as exc:
+                raise RuntimeError(
+                    f"Failed to load SeamlessM4TFeatureExtractor from {fe_src!r} via transformers: {exc}"
+                ) from exc
+            with _CACHE_LOCK:
+                _fe_cache[fe_src] = fe
+        try:
             inp = fe([wav_arr], sampling_rate=16000, padding=True, return_tensors="np")
             feats_np = np.asarray(inp["input_features"], dtype=np.float32)
             mask_np = np.asarray(inp["attention_mask"], dtype=np.int64)
-        except Exception:
-            n_frames = max(1, int(max(1, wav_arr.size) // 320))
-            feats_np = np.zeros((1, n_frames, 160), dtype=np.float32)
-            mask_np = np.ones((1, n_frames), dtype=np.int64)
+        except Exception as exc:
+            raise RuntimeError(
+                f"SeamlessM4TFeatureExtractor (transformers) failed extracting features for {audio_path}: {exc}"
+            ) from exc
 
-        sess = ort.InferenceSession(str(onnx_file), providers=["CPUExecutionProvider"])
+        providers = ("CPUExecutionProvider",)
+        ort_key = (str(onnx_file.resolve()), providers)
+        with _CACHE_LOCK:
+            sess = _ort_cache.get(ort_key)
+        if sess is None or (isinstance(ort.InferenceSession, type) and not isinstance(sess, ort.InferenceSession)):
+            sess = ort.InferenceSession(str(onnx_file), providers=list(providers))
+            with _CACHE_LOCK:
+                _ort_cache[ort_key] = sess
         logits = sess.run(None, {"input_features": feats_np, "attention_mask": mask_np})[0]
 
         raw_text = ""
@@ -624,7 +673,14 @@ class OfflineDictationPipeline:
 
         ct2_dir, target_bin = self._resolve_ct2_dir(model_path)
         sha256_verified = _enforce_expected_sha256(target_bin, expected_sha256)
-        fw_model = WhisperModel(str(ct2_dir), device="cpu", compute_type="int8")
+        fw_device, fw_compute_type = _resolve_ct2_device_and_compute_type(self.device, self.compute_type)
+        ct2_key = (str(ct2_dir.resolve()), fw_device, fw_compute_type)
+        with _CACHE_LOCK:
+            fw_model = _ct2_cache.get(ct2_key)
+        if fw_model is None or (isinstance(WhisperModel, type) and type(fw_model) is not WhisperModel):
+            fw_model = WhisperModel(str(ct2_dir), device=fw_device, compute_type=fw_compute_type)
+            with _CACHE_LOCK:
+                _ct2_cache[ct2_key] = fw_model
 
         fw_kwargs: dict[str, Any] = {"language": "bn", "task": "transcribe"}
         try:
@@ -636,7 +692,9 @@ class OfflineDictationPipeline:
         except (TypeError, ValueError):
             pass
 
-        segments, _ = fw_model.transcribe(_load_wav_for_faster_whisper(audio_path), **fw_kwargs)
+        from shobdo_v3._audio import load_audio_for_faster_whisper
+
+        segments, _ = fw_model.transcribe(load_audio_for_faster_whisper(audio_path), **fw_kwargs)
         raw_text = " ".join(
             str(getattr(seg, "text", "")).strip()
             for seg in segments
@@ -664,46 +722,44 @@ class OfflineDictationPipeline:
             raise ValueError(f"Unsupported backend {backend!r}; expected one of {_VALID_BACKENDS}")
 
         audio_p = Path(audio_path)
+        sample_rate = 16000
         if audio_p.is_file():
-            duration_s, _sample_rate, vad_segments = _inspect_wav_and_segment(audio_p)
+            duration_s, sample_rate, vad_segments = _inspect_wav_and_segment(audio_p)
         elif dry_run:
             duration_s, vad_segments = 0.0, []
         else:
             raise FileNotFoundError(f"Audio file not found: {audio_p}")
 
-        sha256_verified = False
-        if dry_run:
-            raw_text = _DRY_RUN_BANGLA_TEXT
-            used_backend = norm_backend
-        elif norm_backend == "whisper-cli":
-            cli_bin = shutil.which("whisper-cli")
-            if not cli_bin:
-                raise RuntimeError(
-                    "whisper-cli binary not found in PATH; install whisper.cpp or pass backend='faster-whisper'"
+        def _dispatch_one(target_path: Path, sha_to_check: str | None) -> tuple[str, bool, str]:
+            if norm_backend == "whisper-cli":
+                cli_bin = shutil.which("whisper-cli")
+                if not cli_bin:
+                    raise RuntimeError(
+                        "whisper-cli binary not found in PATH; install whisper.cpp or pass backend='faster-whisper'"
+                    )
+                txt, verified = self._run_whisper_cli(
+                    cli_bin,
+                    target_path,
+                    model_path=model_path,
+                    expected_sha256=sha_to_check,
                 )
-            raw_text, sha256_verified = self._run_whisper_cli(
-                cli_bin,
-                audio_p,
-                model_path=model_path,
-                expected_sha256=expected_sha256,
-            )
-            used_backend = "whisper-cli"
-        elif norm_backend == "faster-whisper":
-            raw_text, sha256_verified = self._run_faster_whisper(
-                audio_p,
-                model_path=model_path,
-                expected_sha256=expected_sha256,
-            )
-            used_backend = "faster-whisper"
-        elif norm_backend == "onnx-ctc":
-            raw_text, sha256_verified = self._run_onnx_ctc(
-                audio_p,
-                model_path=model_path,
-                expected_sha256=expected_sha256,
-                kenlm_model_path=kenlm_model_path,
-            )
-            used_backend = "onnx-ctc"
-        else:
+                return txt, verified, "whisper-cli"
+            if norm_backend == "faster-whisper":
+                txt, verified = self._run_faster_whisper(
+                    target_path,
+                    model_path=model_path,
+                    expected_sha256=sha_to_check,
+                )
+                return txt, verified, "faster-whisper"
+            if norm_backend == "onnx-ctc":
+                txt, verified = self._run_onnx_ctc(
+                    target_path,
+                    model_path=model_path,
+                    expected_sha256=sha_to_check,
+                    kenlm_model_path=kenlm_model_path,
+                )
+                return txt, verified, "onnx-ctc"
+
             cli_bin = shutil.which("whisper-cli")
             mp_str = str(model_path) if model_path is not None else ""
             is_onnx_target = (
@@ -717,36 +773,65 @@ class OfflineDictationPipeline:
                 )
             )
             is_ct2_target = (
-                self.tier == "ct2-int8"
+                self.tier in ("ct2-int8", "flagship-ct2-int8")
                 or (model_path is not None and (Path(model_path).is_dir() or Path(mp_str).name == "model.bin"))
             )
             if is_onnx_target:
-                raw_text, sha256_verified = self._run_onnx_ctc(
-                    audio_p,
+                txt, verified = self._run_onnx_ctc(
+                    target_path,
                     model_path=model_path,
-                    expected_sha256=expected_sha256,
+                    expected_sha256=sha_to_check,
                     kenlm_model_path=kenlm_model_path,
                 )
-                used_backend = "onnx-ctc"
-            elif not is_ct2_target and cli_bin:
-                raw_text, sha256_verified = self._run_whisper_cli(
+                return txt, verified, "onnx-ctc"
+            if not is_ct2_target and cli_bin:
+                txt, verified = self._run_whisper_cli(
                     cli_bin,
-                    audio_p,
+                    target_path,
                     model_path=model_path,
-                    expected_sha256=expected_sha256,
+                    expected_sha256=sha_to_check,
                 )
-                used_backend = "whisper-cli"
-            else:
-                if model_path is not None and not is_ct2_target and not cli_bin:
-                    raise RuntimeError(
-                        f"whisper-cli binary not found in PATH for GGML model {model_path}"
+                return txt, verified, "whisper-cli"
+            if model_path is not None and not is_ct2_target and not cli_bin:
+                raise RuntimeError(
+                    f"whisper-cli binary not found in PATH for GGML model {model_path}"
+                )
+            txt, verified = self._run_faster_whisper(
+                target_path,
+                model_path=model_path,
+                expected_sha256=sha_to_check,
+            )
+            return txt, verified, "faster-whisper"
+
+        sha256_verified = False
+        if dry_run:
+            raw_text = _DRY_RUN_BANGLA_TEXT
+            used_backend = norm_backend
+        elif duration_s > 28.0 and len(vad_segments) > 1:
+            from shobdo_v3._audio import write_pcm16_wav
+
+            chunk_texts: list[str] = []
+            used_backend = norm_backend
+            with tempfile.TemporaryDirectory(prefix="shobdo_vad_chunks_") as tmpdir:
+                tmp_root = Path(tmpdir)
+                for seg_idx, seg in enumerate(vad_segments):
+                    chunk_wav = write_pcm16_wav(
+                        tmp_root / f"seg_{seg_idx:04d}.wav",
+                        seg["pcm_bytes"],
+                        sample_rate=sample_rate,
+                        channels=1,
                     )
-                raw_text, sha256_verified = self._run_faster_whisper(
-                    audio_p,
-                    model_path=model_path,
-                    expected_sha256=expected_sha256,
-                )
-                used_backend = "faster-whisper"
+                    seg_text, seg_verified, seg_backend = _dispatch_one(
+                        chunk_wav,
+                        expected_sha256 if seg_idx == 0 else None,
+                    )
+                    sha256_verified = sha256_verified or seg_verified
+                    used_backend = seg_backend
+                    if seg_text.strip():
+                        chunk_texts.append(seg_text.strip())
+            raw_text = _stitch_chunk_texts(chunk_texts)
+        else:
+            raw_text, sha256_verified, used_backend = _dispatch_one(audio_p, expected_sha256)
 
         raw_nfc = unicodedata.normalize("NFC", str(raw_text or "")).strip()
         final_text = postprocess_dictation_text(

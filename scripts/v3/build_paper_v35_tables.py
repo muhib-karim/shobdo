@@ -158,7 +158,8 @@ def _compute_doc_composite(metrics: dict[str, Any]) -> float | None:
         return None
     assert ht is not None and pt is not None and rx_b is not None and rx_d is not None and rx_j is not None
     ht_acc = max(0.0, min(1.0, (100.0 - ht) / 100.0))
-    return round(0.25 * ht_acc + 0.30 * pt + 0.20 * rx_b + 0.15 * rx_d + 0.10 * (rx_j / 100.0), 4)
+    rx_j_frac = max(0.0, min(1.0, rx_j / 100.0))
+    return round(0.25 * ht_acc + 0.30 * pt + 0.20 * rx_b + 0.15 * rx_d + 0.10 * rx_j_frac, 4)
 
 
 def _extract_best_asr_entry(data: dict[str, Any]) -> tuple[int | None, dict[str, float | None], float | None, bool]:
@@ -757,6 +758,400 @@ def build_tab_v35_tracks(
     return "\n".join(lines) + "\n"
 
 
+def _parse_kv_summary(text: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for part in str(text or "").split(";"):
+        if "=" in part:
+            k, v = part.split("=", 1)
+            out[k.strip()] = v.strip()
+    return out
+
+
+def _find_tsv_row(
+    rows: list[dict[str, str]],
+    exp_id: str,
+    *,
+    step_or_epoch: str | None = None,
+    status: str | None = None,
+) -> dict[str, str] | None:
+    for row in rows:
+        if row.get("exp_id") != exp_id:
+            continue
+        if step_or_epoch is not None and row.get("step_or_epoch") != step_or_epoch:
+            continue
+        if status is not None and row.get("status") != status:
+            continue
+        return row
+    return None
+
+
+def _get_export_mb(exports_data: dict[str, Any] | None, fmt: str, quant: str) -> float | None:
+    if not isinstance(exports_data, dict):
+        return None
+    for art in exports_data.get("artifacts") or []:
+        if not isinstance(art, dict):
+            continue
+        if str(art.get("format") or "").lower() == fmt and str(art.get("quant") or "").lower() == quant:
+            mb = _finite_float(art.get("mb"))
+            if mb is None:
+                mb = _finite_float(art.get("size_mb"))
+            return mb
+    return None
+
+
+def _pharma_catalog_count() -> int:
+    try:
+        if str(REPO_ROOT) not in sys.path:
+            sys.path.insert(0, str(REPO_ROOT))
+        from shobdo_v3.pharma_bd import BD_MEDICINES
+
+        return len(BD_MEDICINES)
+    except Exception:
+        return 334
+
+
+def _fmt_macro_pct(val: float | None) -> str:
+    return "--" if val is None else f"{val:.2f}\\%"
+
+
+def _fmt_macro_float(val: float | None, digits: int = 4) -> str:
+    return "--" if val is None else f"{val:.{digits}f}"
+
+
+def _fmt_macro_int(val: int | float | None) -> str:
+    return "--" if val is None else f"{int(val):,}"
+
+
+def _fmt_macro_mb(val: float | None) -> str:
+    return "--" if val is None else f"{val:.2f} MB"
+
+
+def build_v35_macros(
+    results_dir: Path | None,
+    tsv_path: Path,
+    graph_path: Path,
+    *,
+    snapshot: dict[str, Any] | None = None,
+) -> str:
+    """Render v35_macros.tex with verified Shobdo v3.5 numbers (zero manual hardcoding)."""
+    rows = _load_tsv_rows(tsv_path)
+    graph = None if snapshot is not None else _load_strict_json(graph_path)
+    sota_data = _load_source_json("v3-sota-bench-02/eval_metrics.json", results_dir, snapshot) or {}
+    asr_baselines = sota_data.get("asr") or {}
+
+    mob_data = _load_source_json("asr_mobile/eval_metrics.json", results_dir, snapshot) or {}
+    mob_step, mob_sp, mob_comp, _ = _extract_best_asr_entry(mob_data)
+    mob_two_split: float | None = None
+    if mob_sp.get("fleurs_bn_test") is not None and mob_sp.get("subakko_bd_test") is not None:
+        mob_two_split = round(0.50 * float(mob_sp["fleurs_bn_test"]) + 0.50 * float(mob_sp["subakko_bd_test"]), 2)
+    mob_base_row = _find_tsv_row(rows, "V3-MOB-000", status="BASELINE")
+    mob_zero_comp = _parse_float_str(mob_base_row.get("primary_val")) if mob_base_row else None
+
+    flag_data = _load_source_json("v3-asr-root-v6-m1-m2-m1/eval_metrics.json", results_dir, snapshot) or {}
+    flag_step, flag_sp, flag_comp, _ = _extract_best_asr_entry(flag_data)
+    turbo_base_m = ((asr_baselines.get("openai/whisper-large-v3-turbo") or {}).get("metrics") or {})
+    turbo_zero_comp = _compute_asr_composite(turbo_base_m)
+
+    w2v_data = _load_source_json("v3-w2vbert-01-m3/eval_metrics.json", results_dir, snapshot) or {}
+    w2v_step, w2v_sp, w2v_comp, _ = _extract_best_asr_entry(w2v_data)
+    w2v_vocab = w2v_data.get("vocab_size")
+
+    qw_data = _load_source_json("asr_qwen17b/eval_metrics.json", results_dir, snapshot) or {}
+    qw_step, qw_sp, qw_comp, _ = _extract_best_asr_entry(qw_data)
+    qw_base_m = ((asr_baselines.get("Qwen/Qwen3-ASR-1.7B") or {}).get("metrics") or {})
+
+    ens_data = _load_source_json("asr_ensemble/eval_metrics.json", results_dir, snapshot) or {}
+    _ens_step, ens_sp, ens_comp, _ = _extract_best_asr_entry(ens_data)
+
+    tug_m = ((asr_baselines.get("bengaliAI/tugstugi_bengaliai-asr_whisper-medium") or {}).get("metrics") or {})
+    tug_comp = _compute_asr_composite(tug_m)
+    basr_m = ((asr_baselines.get("bangla-speech-processing/BanglaASR") or {}).get("metrics") or {})
+    basr_comp = _compute_asr_composite(basr_m)
+
+    klm_data = _load_source_json("asr_kenlm/eval_metrics.json", results_dir, snapshot) or {}
+    corpus_data = _load_source_json("asr_corpus/eval_metrics.json", results_dir, snapshot) or {}
+
+    doc_data = _load_source_json("doc_v4_htrd/eval_metrics.json", results_dir, snapshot)
+    if doc_data is None:
+        doc_data = _load_source_json("doc/eval_metrics.json", results_dir, snapshot) or {}
+    doc_step, doc_comp, doc_m = _extract_best_doc_entry(doc_data)
+    doc_base_row = _find_tsv_row(rows, "V3-DOC-000", status="BASELINE")
+    doc_base_comp = _parse_float_str(doc_base_row.get("primary_val")) if doc_base_row else None
+    doc_rx = doc_m.get("bd_prescription_test") or {}
+    doc_pt = doc_m.get("porcha_table_test") or {}
+    doc_ht = doc_m.get("bn_htrd_real_test") or {}
+
+    tts_data = _load_source_json("tts_v4_polish/eval_metrics.json", results_dir, snapshot)
+    if tts_data is None:
+        tts_data = _load_source_json("tts/eval_metrics.json", results_dir, snapshot) or {}
+    tts_tag, tts_mean_cer, tts_whisper_cer, tts_shobdo_cer = _extract_best_tts_entry(tts_data)
+    tts_base_row = _find_tsv_row(rows, "V3-TTS-000", status="BASELINE")
+    tts_base_mean = _parse_float_str(tts_base_row.get("primary_val")) if tts_base_row else None
+
+    mob_exp = _load_source_json("asr_mobile/offline_exports.json", results_dir, snapshot)
+    flag_exp = _load_source_json("asr/offline_exports.json", results_dir, snapshot)
+
+    status_counts = {st: sum(1 for r in rows if r.get("status") == st) for st in ("BASELINE", "KEEP", "DISCARD", "CRASH")}
+    if snapshot is not None and isinstance(snapshot.get("graph_summary"), dict):
+        gs = snapshot["graph_summary"]
+        g_nodes = int(gs.get("n_nodes") or 0)
+        g_edges = int(gs.get("n_edges") or 0)
+        g_pareto = int(gs.get("n_pareto") or 0)
+    elif graph:
+        g_nodes = len(graph.get("nodes") or {})
+        g_edges = len(graph.get("edges") or [])
+        g_pareto = len(graph.get("pareto_frontier") or [])
+    else:
+        g_nodes = g_edges = g_pareto = 0
+
+    macro_pairs: list[tuple[str, str]] = [
+        ("ShobdoVThirtyFiveCorpusHours", _fmt_macro_float(_finite_float(corpus_data.get("total_hours")), 2)),
+        ("ShobdoVThirtyFiveCorpusUtts", _fmt_macro_int(_finite_float(corpus_data.get("total_utts")))),
+        ("ShobdoVThirtyFiveMobileStep", _fmt_macro_int(mob_step)),
+        ("ShobdoVThirtyFiveMobileFleurs", _fmt_macro_pct(mob_sp.get("fleurs_bn_test"))),
+        ("ShobdoVThirtyFiveMobileSubak", _fmt_macro_pct(mob_sp.get("subakko_bd_test"))),
+        ("ShobdoVThirtyFiveMobileNoisy", _fmt_macro_pct(mob_sp.get("subakko_noisy_5db"))),
+        ("ShobdoVThirtyFiveMobileBenTen", _fmt_macro_pct(mob_sp.get("ben10_dialect_test"))),
+        ("ShobdoVThirtyFiveMobileCv", _fmt_macro_pct(mob_sp.get("commonvoice_bn_test"))),
+        ("ShobdoVThirtyFiveMobileComp", _fmt_macro_pct(mob_comp)),
+        ("ShobdoVThirtyFiveMobileTwoSplitComp", _fmt_macro_pct(mob_two_split)),
+        ("ShobdoVThirtyFiveMobileZeroShotComp", _fmt_macro_pct(mob_zero_comp)),
+        ("ShobdoVThirtyFiveMobExportFOneSix", _fmt_macro_mb(_get_export_mb(mob_exp, "ggml", "f16"))),
+        ("ShobdoVThirtyFiveMobExportQFourK", _fmt_macro_mb(_get_export_mb(mob_exp, "ggml", "q4_k"))),
+        ("ShobdoVThirtyFiveMobExportQFive", _fmt_macro_mb(_get_export_mb(mob_exp, "ggml", "q5_0"))),
+        ("ShobdoVThirtyFiveMobExportQEight", _fmt_macro_mb(_get_export_mb(mob_exp, "ggml", "q8_0"))),
+        ("ShobdoVThirtyFiveMobExportCtTwo", _fmt_macro_mb(_get_export_mb(mob_exp, "ctranslate2", "int8"))),
+        ("ShobdoVThirtyFiveFlagshipStep", _fmt_macro_int(flag_step)),
+        ("ShobdoVThirtyFiveFlagshipFleurs", _fmt_macro_pct(flag_sp.get("fleurs_bn_test"))),
+        ("ShobdoVThirtyFiveFlagshipSubak", _fmt_macro_pct(flag_sp.get("subakko_bd_test"))),
+        ("ShobdoVThirtyFiveFlagshipNoisy", _fmt_macro_pct(flag_sp.get("subakko_noisy_5db"))),
+        ("ShobdoVThirtyFiveFlagshipBenTen", _fmt_macro_pct(flag_sp.get("ben10_dialect_test"))),
+        ("ShobdoVThirtyFiveFlagshipCv", _fmt_macro_pct(flag_sp.get("commonvoice_bn_test"))),
+        ("ShobdoVThirtyFiveFlagshipComp", _fmt_macro_pct(flag_comp)),
+        ("ShobdoVThirtyFiveFlagshipZeroShotComp", _fmt_macro_pct(turbo_zero_comp)),
+        ("ShobdoVThirtyFiveFlagshipZeroShotFleurs", _fmt_macro_pct(_finite_float((turbo_base_m.get("fleurs_bn_test") or {}).get("wer_pct")))),
+        ("ShobdoVThirtyFiveFlagshipZeroShotSubak", _fmt_macro_pct(_finite_float((turbo_base_m.get("subakko_bd_test") or {}).get("wer_pct")))),
+        ("ShobdoVThirtyFiveFlagshipZeroShotNoisy", _fmt_macro_pct(_finite_float((turbo_base_m.get("subakko_noisy_5db") or {}).get("wer_pct")))),
+        ("ShobdoVThirtyFiveFlagshipZeroShotBenTen", _fmt_macro_pct(_finite_float((turbo_base_m.get("ben10_dialect_test") or {}).get("wer_pct")))),
+        ("ShobdoVThirtyFiveFlagshipZeroShotCv", _fmt_macro_pct(_finite_float((turbo_base_m.get("commonvoice_bn_test") or {}).get("wer_pct")))),
+        ("ShobdoVThirtyFiveFlagExportFOneSix", _fmt_macro_mb(_get_export_mb(flag_exp, "ggml", "f16"))),
+        ("ShobdoVThirtyFiveFlagExportQFourK", _fmt_macro_mb(_get_export_mb(flag_exp, "ggml", "q4_k"))),
+        ("ShobdoVThirtyFiveFlagExportQFive", _fmt_macro_mb(_get_export_mb(flag_exp, "ggml", "q5_0"))),
+        ("ShobdoVThirtyFiveFlagExportQEight", _fmt_macro_mb(_get_export_mb(flag_exp, "ggml", "q8_0"))),
+        ("ShobdoVThirtyFiveFlagExportCtTwo", _fmt_macro_mb(_get_export_mb(flag_exp, "ctranslate2", "int8"))),
+        ("ShobdoVThirtyFiveWTwoVBertStep", _fmt_macro_int(w2v_step)),
+        ("ShobdoVThirtyFiveWTwoVBertFleurs", _fmt_macro_pct(w2v_sp.get("fleurs_bn_test"))),
+        ("ShobdoVThirtyFiveWTwoVBertComp", _fmt_macro_pct(w2v_comp)),
+        ("ShobdoVThirtyFiveWTwoVBertVocab", _fmt_macro_int(_finite_float(w2v_vocab))),
+        ("ShobdoVThirtyFiveQwenStep", _fmt_macro_int(qw_step)),
+        ("ShobdoVThirtyFiveQwenFleurs", _fmt_macro_pct(qw_sp.get("fleurs_bn_test"))),
+        ("ShobdoVThirtyFiveQwenComp", _fmt_macro_pct(qw_comp)),
+        ("ShobdoVThirtyFiveQwenZeroShotFleurs", _fmt_macro_pct(_finite_float((qw_base_m.get("fleurs_bn_test") or {}).get("wer_pct")))),
+        ("ShobdoVThirtyFiveRoverBenTen", _fmt_macro_pct(ens_sp.get("ben10_dialect_test"))),
+        ("ShobdoVThirtyFiveRoverComp", _fmt_macro_pct(ens_comp)),
+        ("ShobdoVThirtyFiveTugstugiFleurs", _fmt_macro_pct(_finite_float((tug_m.get("fleurs_bn_test") or {}).get("wer_pct")))),
+        ("ShobdoVThirtyFiveTugstugiSubak", _fmt_macro_pct(_finite_float((tug_m.get("subakko_bd_test") or {}).get("wer_pct")))),
+        ("ShobdoVThirtyFiveTugstugiNoisy", _fmt_macro_pct(_finite_float((tug_m.get("subakko_noisy_5db") or {}).get("wer_pct")))),
+        ("ShobdoVThirtyFiveTugstugiBenTen", _fmt_macro_pct(_finite_float((tug_m.get("ben10_dialect_test") or {}).get("wer_pct")))),
+        ("ShobdoVThirtyFiveTugstugiCv", _fmt_macro_pct(_finite_float((tug_m.get("commonvoice_bn_test") or {}).get("wer_pct")))),
+        ("ShobdoVThirtyFiveTugstugiComp", _fmt_macro_pct(tug_comp)),
+        ("ShobdoVThirtyFiveBanglaAsrBenTen", _fmt_macro_pct(_finite_float((basr_m.get("ben10_dialect_test") or {}).get("wer_pct")))),
+        ("ShobdoVThirtyFiveBanglaAsrCv", _fmt_macro_pct(_finite_float((basr_m.get("commonvoice_bn_test") or {}).get("wer_pct")))),
+        ("ShobdoVThirtyFiveBanglaAsrComp", _fmt_macro_pct(basr_comp)),
+        ("ShobdoVThirtyFiveKenlmOrder", _fmt_macro_int(_finite_float(klm_data.get("order")))),
+        ("ShobdoVThirtyFiveKenlmLines", _fmt_macro_int(_finite_float(klm_data.get("lines_used")))),
+        ("ShobdoVThirtyFiveKenlmVocab", _fmt_macro_int(_finite_float(klm_data.get("vocab_size")))),
+        ("ShobdoVThirtyFiveKenlmMb", _fmt_macro_mb(_finite_float(klm_data.get("klm_mb")))),
+        ("ShobdoVThirtyFiveDocStep", _fmt_macro_int(doc_step)),
+        ("ShobdoVThirtyFiveDocComp", _fmt_macro_float(doc_comp, 4)),
+        ("ShobdoVThirtyFiveDocBaseComp", _fmt_macro_float(doc_base_comp, 4)),
+        ("ShobdoVThirtyFiveDocPorchaCer", _fmt_macro_pct(_finite_float(doc_pt.get("cer_pct")))),
+        ("ShobdoVThirtyFiveDocPorchaCellFOne", _fmt_macro_float(_finite_float(doc_pt.get("cell_f1")), 4)),
+        ("ShobdoVThirtyFiveDocRxJsonPct", _fmt_macro_pct(_finite_float(doc_rx.get("json_valid_pct")))),
+        ("ShobdoVThirtyFiveDocRxBrandFOne", _fmt_macro_float(_finite_float(doc_rx.get("brand_f1")), 4)),
+        ("ShobdoVThirtyFiveDocRxDosageFOne", _fmt_macro_float(_finite_float(doc_rx.get("dosage_f1")), 4)),
+        ("ShobdoVThirtyFiveDocHtrdCer", _fmt_macro_pct(_finite_float(doc_ht.get("cer_pct")))),
+        ("ShobdoVThirtyFiveDocPharmaEntries", str(_pharma_catalog_count())),
+        ("ShobdoVThirtyFiveTtsTag", _latex_escape(tts_tag or "--")),
+        ("ShobdoVThirtyFiveTtsMeanCer", _fmt_macro_pct(tts_mean_cer)),
+        ("ShobdoVThirtyFiveTtsShobdoCer", _fmt_macro_pct(tts_shobdo_cer)),
+        ("ShobdoVThirtyFiveTtsWhisperCer", _fmt_macro_pct(tts_whisper_cer)),
+        ("ShobdoVThirtyFiveTtsBaseMeanCer", _fmt_macro_pct(tts_base_mean)),
+        ("ShobdoVThirtyFiveLedgerRuns", str(len(rows))),
+        ("ShobdoVThirtyFiveLedgerBaseline", str(status_counts["BASELINE"])),
+        ("ShobdoVThirtyFiveLedgerKeep", str(status_counts["KEEP"])),
+        ("ShobdoVThirtyFiveLedgerDiscard", str(status_counts["DISCARD"])),
+        ("ShobdoVThirtyFiveLedgerCrash", str(status_counts["CRASH"])),
+        ("ShobdoVThirtyFiveGraphNodes", str(g_nodes)),
+        ("ShobdoVThirtyFiveGraphEdges", str(g_edges)),
+        ("ShobdoVThirtyFiveGraphPareto", str(g_pareto)),
+    ]
+    lines = ["% AUTO-GENERATED BY scripts/v3/build_paper_v35_tables.py - DO NOT EDIT BY HAND"]
+    for name, val in macro_pairs:
+        lines.append(f"\\newcommand{{\\{name}}}{{{val}}}")
+    return "\n".join(lines) + "\n"
+
+
+def build_tab_v35_ablations(
+    results_dir: Path | None,
+    tsv_path: Path,
+    *,
+    snapshot: dict[str, Any] | None = None,
+) -> str:
+    """Render tab_v35_ablations.tex strictly from v35_snapshot.json and autoresearch/v3_results.tsv."""
+    rows = _load_tsv_rows(tsv_path)
+    sota_asr = ((_load_source_json("v3-sota-bench-02/eval_metrics.json", results_dir, snapshot) or {}).get("asr") or {})
+
+    def _tsv_row_metrics(exp_id: str, step: str, label: str, metric_lbl: str) -> str | None:
+        r = _find_tsv_row(rows, exp_id, step_or_epoch=step)
+        if not r:
+            return None
+        pv = _parse_float_str(r.get("primary_val"))
+        if pv is None:
+            return None
+        kv = _parse_kv_summary(r.get("secondary_summary") or "")
+        detail_parts = []
+        for k, short in (("fleurs", "FLEURS"), ("subak", "SUBAK"), ("ben10", "Ben-10"), ("porcha_cer", "Porcha"), ("rx_brand", "Rx-B"), ("shobdo_cer", "Shobdo"), ("whisper_cer", "Whisp.")):
+            fv = _parse_float_str(kv.get(k))
+            if fv is not None:
+                if k in ("rx_brand",):
+                    detail_parts.append(f"{short} {fv:.4f}")
+                else:
+                    detail_parts.append(f"{short} {fv:.2f}%")
+        detail = ", ".join(detail_parts) or "--"
+        st = r.get("status") or "--"
+        unit = "" if metric_lbl == "Doc comp." else "%"
+        val_s = f"{pv:.4f}" if metric_lbl == "Doc comp." else f"{pv:.2f}{unit}"
+        return f"{_latex_escape(label)} & {_latex_escape(step)} & {_latex_escape(metric_lbl)} & {_latex_escape(val_s)} & {_latex_escape(detail)} & {_latex_escape(st)} \\\\"
+
+    def _snap_asr_row(rel: str, label: str, target_step: int, status: str) -> str | None:
+        data = _load_source_json(rel, results_dir, snapshot) or {}
+        ent = next((e for e in (data.get("history") or []) if isinstance(e, dict) and e.get("step") == target_step), None)
+        if ent is None and isinstance(data.get("latest"), dict) and data["latest"].get("step") == target_step:
+            ent = data["latest"]
+        if not isinstance(ent, dict):
+            return None
+        m = ent.get("metrics") or {}
+        comp = _compute_asr_composite(m)
+        fl = _finite_float((m.get("fleurs_bn_test") or {}).get("wer_pct"))
+        sb = _finite_float((m.get("subakko_bd_test") or {}).get("wer_pct"))
+        b10 = _finite_float((m.get("ben10_dialect_test") or {}).get("wer_pct"))
+        if comp is None:
+            return None
+        parts = []
+        if fl is not None:
+            parts.append(f"FLEURS {fl:.2f}%")
+        if sb is not None:
+            parts.append(f"SUBAK {sb:.2f}%")
+        if b10 is not None:
+            parts.append(f"Ben-10 {b10:.2f}%")
+        return (
+            f"{_latex_escape(label)} & step\\_{target_step} & 4-sp.\\ WER & {comp:.2f}\\% & "
+            f"{_latex_escape(', '.join(parts))} & {_latex_escape(status)} \\\\"
+        )
+
+    body_rows: list[str] = []
+
+    def _add(line: str | None) -> None:
+        if line:
+            body_rows.append(line)
+
+    # Whisper-small Mobile FT scaling
+    _add(_tsv_row_metrics("V3-MOB-000", "step_0", "Mobile Whisper-small (0-shot)", "2-sp. WER"))
+    _add(_snap_asr_row("asr_mobile/eval_metrics.json", "Mobile Whisper-small FT", 1250, "KEEP"))
+    _add(_snap_asr_row("asr_mobile/eval_metrics.json", "Mobile Whisper-small FT (29s eval)", 7750, "KEEP"))
+
+    body_rows.append(r"\midrule")
+
+    # Whisper-large-v3-turbo Flagship LoRA trajectory
+    turbo_m = ((sota_asr.get("openai/whisper-large-v3-turbo") or {}).get("metrics") or {})
+    turbo_comp = _compute_asr_composite(turbo_m)
+    if turbo_comp is not None:
+        t_fl = _finite_float((turbo_m.get("fleurs_bn_test") or {}).get("wer_pct"))
+        t_sb = _finite_float((turbo_m.get("subakko_bd_test") or {}).get("wer_pct"))
+        t_b10 = _finite_float((turbo_m.get("ben10_dialect_test") or {}).get("wer_pct"))
+        body_rows.append(
+            f"Flagship Turbo LoRA (0-shot) & step\\_0 & 4-sp.\\ WER & {turbo_comp:.2f}\\% & "
+            f"FLEURS {t_fl:.2f}\\%, SUBAK {t_sb:.2f}\\%, Ben-10 {t_b10:.2f}\\% & BASELINE \\\\"
+        )
+    _add(_tsv_row_metrics("V3-ASR-001B", "step_1200", "Flagship Turbo LoRA r=32", "4-sp. WER"))
+    _add(_tsv_row_metrics("V3-ASR-ROOT-V6-M1", "step_1597", "Flagship Turbo (dialect mut.)", "4-sp. WER"))
+    _add(_tsv_row_metrics("V3-ASR-ROOT-V6-M3", "step_2000", "Flagship Turbo (Ben-10 branch)", "4-sp. WER"))
+    _add(_snap_asr_row("v3-asr-root-v6-m1-m2-m1/eval_metrics.json", "Flagship Turbo (final root)", 2400, "KEEP"))
+
+    body_rows.append(r"\midrule")
+
+    # Non-Whisper architectures & ROVER
+    _add(_tsv_row_metrics("V3-W2VBERT-01", "step_296", "W2V-BERT 2.0 CTC (early)", "4-sp. WER"))
+    _add(_snap_asr_row("v3-w2vbert-01-m3/eval_metrics.json", "W2V-BERT 2.0 CTC (mutated)", 1174, "KEEP"))
+    _add(_snap_asr_row("asr_qwen17b/eval_metrics.json", "Qwen3-ASR-1.7B LoRA r=32", 250, "KEEP"))
+    _add(_snap_asr_row("asr_ensemble/eval_metrics.json", "ROVER 4-sys fusion (pre-KenLM)", 1, "KEEP"))
+
+    body_rows.append(r"\midrule")
+
+    # Doc VLM and TTS ablations
+    _add(_tsv_row_metrics("V3-DOC-000", "step_0", "Doc Qwen3-VL-4B (0-shot)", "Doc comp."))
+    doc_root = _load_source_json("doc/eval_metrics.json", results_dir, snapshot) or {}
+    doc_s750 = next((e for e in (doc_root.get("history") or []) if isinstance(e, dict) and e.get("step") == 750), None)
+    if isinstance(doc_s750, dict):
+        dm = doc_s750.get("metrics") or {}
+        dsc = _compute_doc_composite(dm)
+        if dsc is not None:
+            pcer = _finite_float((dm.get("porcha_table_test") or {}).get("cer_pct"))
+            rxb = _finite_float((dm.get("bd_prescription_test") or {}).get("brand_f1"))
+            body_rows.append(
+                f"Doc QLoRA r=24 (root) & step\\_750 & Doc comp. & {dsc:.4f} & "
+                f"Porcha {pcer:.2f}\\%, Rx-B {rxb:.4f} & REF \\\\"
+            )
+    doc_v4 = _load_source_json("doc_v4_htrd/eval_metrics.json", results_dir, snapshot) or {}
+    dv_step, dv_sc, dv_m = _extract_best_doc_entry(doc_v4)
+    if dv_sc is not None:
+        pcer = _finite_float((dv_m.get("porcha_table_test") or {}).get("cer_pct"))
+        rxb = _finite_float((dv_m.get("bd_prescription_test") or {}).get("brand_f1"))
+        body_rows.append(
+            f"Doc QLoRA r=24 (HTRd hi-res) & step\\_{dv_step} & Doc comp. & {dv_sc:.4f} & "
+            f"Porcha {pcer:.2f}\\%, Rx-B {rxb:.4f} & KEEP \\\\"
+        )
+
+    _add(_tsv_row_metrics("V3-TTS-000", "epoch_0", "TTS Qwen3-0.6B (0-shot)", "Mean CER"))
+    _add(_tsv_row_metrics("V3-TTS-001", "epoch_1", "TTS Qwen3-0.6B (root ep1)", "Mean CER"))
+    tts_pol = _load_source_json("tts_v4_polish/eval_metrics.json", results_dir, snapshot) or {}
+    t_tag, t_mean, t_wh, t_sh = _extract_best_tts_entry(tts_pol)
+    if t_mean is not None and t_wh is not None and t_sh is not None:
+        body_rows.append(
+            f"TTS low-LR polish (best) & {_latex_escape(str(t_tag))} & Mean CER & {t_mean:.2f}\\% & "
+            f"Shobdo {t_sh:.2f}\\%, Whisp. {t_wh:.2f}\\% & KEEP \\\\"
+        )
+    tts_lat = (tts_pol.get("latest") or {})
+    t_lm = tts_lat.get("metrics") or {}
+    t_lw, t_ls = _finite_float(t_lm.get("roundtrip_cer_pct")), _finite_float(t_lm.get("shobdo_asr_cer_pct"))
+    if t_lw is not None and t_ls is not None:
+        t_lmean = round(0.50 * t_lw + 0.50 * t_ls, 2)
+        body_rows.append(
+            f"TTS ep2 (overfit check) & ep\\_{tts_lat.get('epoch', 2)} & Mean CER & {t_lmean:.2f}\\% & "
+            f"Shobdo {t_ls:.2f}\\%, Whisp. {t_lw:.2f}\\% & DISCARD \\\\"
+        )
+
+    lines = [
+        "% AUTO-GENERATED BY scripts/v3/build_paper_v35_tables.py",
+        r"{\scriptsize",
+        r"\begin{tabular}{llrrll}",
+        r"\toprule",
+        r"Experiment / Recipe & Step & Metric & Primary & Key Sub-metrics & Status \\",
+        r"\midrule",
+        *body_rows,
+        r"\midrule",
+        (
+            r"\multicolumn{6}{l}{\scriptsize Verified entries from \texttt{results/telemetry/v35\_snapshot.json} and "
+            r"\texttt{autoresearch/v3\_results.tsv} (lower is better for WER/CER; higher for Doc comp.).} \\"
+        ),
+        r"\bottomrule",
+        r"\end{tabular}",
+        r"}",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def _ensure_clean_latex(name: str, content: str) -> None:
     if "\u2014" in content:
         raise ValueError(f"Generated {name} contains forbidden Unicode em-dash")
@@ -773,6 +1168,8 @@ def render_all(
     outputs = {
         "tab_v35_sota.tex": build_tab_v35_sota(results_dir, snapshot=snapshot),
         "tab_v35_tracks.tex": build_tab_v35_tracks(results_dir, tsv_path, graph_path, snapshot=snapshot),
+        "tab_v35_ablations.tex": build_tab_v35_ablations(results_dir, tsv_path, snapshot=snapshot),
+        "v35_macros.tex": build_v35_macros(results_dir, tsv_path, graph_path, snapshot=snapshot),
     }
     for name, body in outputs.items():
         _ensure_clean_latex(name, body)

@@ -18,6 +18,8 @@
   <a href="#flagship-12-modality-bangla-edge-ai-lineup"><img src="https://img.shields.io/badge/12%20Edge%20Modalities-v2.0%20%3C30%20MB%2FShard-151B18?style=for-the-badge" alt="12 Edge Modalities" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-B8292F?style=for-the-badge" alt="License Apache-2.0" /></a>
 <br/>
+  <a href="docs/shobdo_v35_command_center.html"><img src="https://img.shields.io/badge/Command%20Center-v3.5%20Observatory-0D664E?style=flat-square" alt="Command Center" /></a>
+  <a href="https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/11_shobdo_v35_research_quickstart_colab.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open v3.5 Colab 11" /></a>
   <a href="autoresearch/v3_results.tsv"><img src="https://img.shields.io/badge/Karpathy%20WER%20Ledger-Live%20TSV-9A6012?style=flat-square" alt="Karpathy WER Ledger" /></a>
   <a href="https://huggingface.co/muhib-karim/shobdo-v3-asr"><img src="https://img.shields.io/badge/Hugging%20Face-v3%20Models-B8292F?style=flat-square" alt="Hugging Face v3 Models" /></a>
   <a href="docs/ARCHITECTURE_DEEP_DIVE.md"><img src="https://img.shields.io/badge/0%20ConvInteger-WASM%20%C2%B7%20WebGPU%20%C2%B7%20NNAPI-151B18?style=flat-square" alt="0 ConvInteger" /></a>
@@ -35,6 +37,7 @@
 
 <p align="center">
   <a href="https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio"><strong>HF Mobile Studio</strong></a> &nbsp;&middot;&nbsp;
+  <a href="docs/shobdo_v35_command_center.html"><strong>Command Center</strong></a> &nbsp;&middot;&nbsp;
   <a href="docs/FUTO_AND_MOBILE_SETUP.md"><strong>FUTO Android Setup</strong></a> &nbsp;&middot;&nbsp;
   <a href="autoresearch/v3_results.tsv"><strong>Live Karpathy WER Ledger</strong></a> &nbsp;&middot;&nbsp;
   <a href="https://huggingface.co/muhib-karim"><strong>Hugging Face v3 Models</strong></a> &nbsp;&middot;&nbsp;
@@ -54,29 +57,55 @@
 
 ---
 
-## Shobdo v3 Flagship & Offline Mobile Dictation
+## Shobdo v3.5 Flagship (7-Repo Fleet) & Offline Mobile Dictation
 
-> **বাংলা কণ্ঠস্বর ও অফলাইন ডিক্টেশন:** Shobdo v2.0.0's 12 `<30 MB/shard` ONNX edge engines remain untouched and fully supported below. **Shobdo v3** adds a GPU/Cloud Flagship layer (**Bangla Voice OS + Prescription/Porcha VLM**) plus **100% offline mobile & desktop dictation** via standard `GGML/GGUF`, `CTranslate2`, and `ONNX` exports:
+> **বাংলা কণ্ঠস্বর ও অফলাইন ডিক্টেশন:** Shobdo v2.0.0's 12 `<30 MB/shard` ONNX edge engines remain untouched and fully supported below. **Shobdo v3.5** ships a **7-repo open Bangla Voice OS** (`GGML/GGUF`, `CTranslate2`, `ONNX`, `KenLM-5G`, `Doc VLM`, and `24 kHz TTS`) trained on `259,351` clean-room utterances (`575.01h` packed FLAC).
 
-| Shobdo v3 Track | Hugging Face / Link | Base Model & Capabilities | Live Harvested Wave-4 / AutoResearch Telemetry |
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/11_shobdo_v35_research_quickstart_colab.ipynb) [**Interactive Command Center**](docs/shobdo_v35_command_center.html) · [**Live HF Studio Space**](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) · [**AutoResearch Ledger (74 runs)**](autoresearch/v3_results.tsv)
+
+| Shobdo v3.5 Repo | Hugging Face / Link | Base Model & Capabilities | Verified Telemetry (v35_snapshot.json) |
 | :--- | :--- | :--- | :--- |
-| **Live Bangla Studio (Free Space)**<br/>`শব্দ স্টুডিও` | [**`muhib-karim/shobdo-v3-studio`**](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | Free Static Space (`sdk: static`): Offline Dictation Downloads, Prescription -> Spoken Bangla, Porcha HTML OCR & Live Benchmarks | Live interactive Space |
-| **Shobdo-ASR-v3** (Flagship)<br/>`বাংলা কণ্ঠস্বর` | [**`muhib-karim/shobdo-v3-asr`**](https://huggingface.co/muhib-karim/shobdo-v3-asr) | `openai/whisper-large-v3-turbo` (`809M`) LoRA `r=32` with 440-tok Bangla UTF-8 BPE for dialects & 5 dB telephony | Wave-4 step `1200`: SUBAK.KO BD **`25.49%` WER / `8.28%` CER** (`-69.96 pp` vs `95.45%` base), FLEURS `31.76%` (`24.54%` best), Noisy 5 dB `44.01%`, CV-bn `38.73%` |
-| **Shobdo-ASR-v3-Mobile** (Dictation)<br/>`অফলাইন ডিক্টেশন` | [**`muhib-karim/shobdo-v3-asr-mobile`**](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile) | `openai/whisper-small` (`244M`) full fine-tune for offline Android (FUTO, WhisperBoard), iOS/MacWhisper & desktop | Wave-4 step `500`: **`5.00%` composite WER** (`-117.00 pp` vs `122.00%` base; SUBAK `34.14%` WER / `10.76%` CER, FLEURS `36.33%`); GGUF (`q4_k`, `q5_0`, `q8_0`), `ct2-int8/` & `onnx-int8/` |
-| **Shobdo-TTS-v3** (Voice Clone)<br/>`বাংলা উচ্চারণ` | [**`muhib-karim/shobdo-v3-tts`**](https://huggingface.co/muhib-karim/shobdo-v3-tts) | `Qwen/Qwen3-TTS-12Hz` (`0.6B`) 24 kHz zero-shot Bangladeshi Bangla voice cloning (`challengers/tts_v4_polish`) | Wave-4 `e2_s750`: Shobdo-ASR RT-CER **`18.14%`** (`-21.45 pp` vs `39.59%` base), RT-WER `34.12%` (vs `71.76%`), Whisper RT-CER `35.67%` |
-| **Shobdo-Doc-v3** (VLM + Pharma)<br/>`দলিল ও ব্যবস্থাপত্র` | [**`muhib-karim/shobdo-v3-doc`**](https://huggingface.co/muhib-karim/shobdo-v3-doc) | `Qwen/Qwen3-VL-4B-Instruct` 4-bit QLoRA for Porcha/Khatian HTML tables, BN-HTRd & Rx JSON (`334` DGDA meds) | Wave-4 step `600`: **Rx JSON `100%`**, Brand F1 **`1.0000`**, Dosage F1 **`0.9778`**, Porcha CER **`0.70%`** (`0.9040` Cell F1) |
+| **Live Bangla Studio (Free Space)**<br/>`শব্দ স্টুডিও` | [**`muhib-karim/shobdo-v3-studio`**](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | Static Space (`sdk: static`): Audio Compare Arena, Offline Downloads, 9-Class Error Lab, 334 DGDA Rx Explainer & Porcha Schema | Live interactive Space |
+| **Shobdo-ASR-v3-Mobile** (Dictation)<br/>`অফলাইন ডিক্টেশন` | [**`muhib-karim/shobdo-v3-asr-mobile`**](https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile) | `openai/whisper-small` (`244M`) full fine-tune for Android (FUTO, WhisperBoard), iOS/MacWhisper & desktop | Step `7750`: SUBAK **`16.66%`** (`5.14%` CER, **#1**), FLEURS **`21.19%`**, Noisy `33.50%`, CV `28.60%`, Ben-10 **`72.77%`** (**#1**), W4 **`29.19%`** (**#1**), W5 `27.72%` |
+| **Shobdo-ASR-v3** (Flagship)<br/>`বাংলা কণ্ঠস্বর` | [**`muhib-karim/shobdo-v3-asr`**](https://huggingface.co/muhib-karim/shobdo-v3-asr) | `openai/whisper-large-v3-turbo` (`809M`) LoRA `r=32` with 440-tok Bangla UTF-8 BPE for dialects & 5 dB telephony | Step `2400`: SUBAK **`21.76%`** (`6.18%` CER), FLEURS **`24.54%`**, Noisy `37.23%`, CV `31.84%`, Ben-10 **`73.31%`**, W5 **`31.44%`** (`-11.44 pp` vs BanglaASR) |
+| **Shobdo-W2V-BERT-CTC**<br/>`নেটিভ বাংলা CTC` | [**`muhib-karim/shobdo-v3-asr-ctc`**](https://huggingface.co/muhib-karim/shobdo-v3-asr-ctc) | `facebook/w2v-bert-2.0` (`605M`, MIT) non-autoregressive native Bengali character CTC | Step `1174`: FLEURS `30.06%`, SUBAK `34.32%`, Noisy `45.56%`, CV `33.92%`, Ben-10 **`83.40%`** (**`41.25%` CER**) |
+| **Shobdo-Qwen3-ASR-1.7B**<br/>`কোয়েন বাংলা ASR` | [**`muhib-karim/shobdo-v3-asr-qwen`**](https://huggingface.co/muhib-karim/shobdo-v3-asr-qwen) | `Qwen/Qwen3-ASR-1.7B` (Apache-2.0) native Bengali BPE LoRA `r=32` | Step `250`: FLEURS `31.70%`, SUBAK `35.55%`, CV `35.59%`, W5 `43.87%` |
+| **Shobdo-KenLM-5G** (Rescorer)<br/>`ভাষা মডেল` | [**`muhib-karim/shobdo-v3-rescorer`**](https://huggingface.co/muhib-karim/shobdo-v3-rescorer) | 5-gram quantized Bengali KenLM for CTC/N-best beam decoding & ROVER fusion | **`6.0M` clean-room lines**, **`180k` vocab**, **`153.95 MB`** KLM |
+| **Shobdo-Doc-v3** (VLM + Pharma)<br/>`দলিল ও ব্যবস্থাপত্র` | [**`muhib-karim/shobdo-v3-doc`**](https://huggingface.co/muhib-karim/shobdo-v3-doc) | `Qwen/Qwen3-VL-4B-Instruct` 4-bit QLoRA for Porcha/Khatian HTML tables, BN-HTRd & Rx JSON (`334` DGDA meds) | Step `300`: **Rx JSON `100%`**, Brand F1 **`0.9889`**, Dosage F1 **`1.0000`**, Porcha CER **`0.25%`** (`0.9453` F1), HTRd CER `69.02%` |
+| **Shobdo-TTS-v3** (Voice Clone)<br/>`বাংলা উচ্চারণ` | [**`muhib-karim/shobdo-v3-tts`**](https://huggingface.co/muhib-karim/shobdo-v3-tts) | `Qwen/Qwen3-TTS-12Hz` (`0.6B`) 24 kHz zero-shot Bangladeshi Bangla voice cloning | `e2_s750`: Shobdo-ASR RT-CER **`18.14%`** (`-21.45 pp` vs `39.59%` base), RT-WER `34.12%`, Whisper RT-CER `35.67%` |
 
-- **HF Mobile Studio (Live Free Space):** [**`muhib-karim/shobdo-v3-studio`**](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio)
-- **FUTO Voice Input, Android & Mobile Setup:** [`docs/FUTO_AND_MOBILE_SETUP.md`](docs/FUTO_AND_MOBILE_SETUP.md) · [`docs/OFFLINE_MOBILE_DICTATION.md`](docs/OFFLINE_MOBILE_DICTATION.md)
-- **Live Karpathy AutoResearch WER Ledger:** [`autoresearch/v3_results.tsv`](autoresearch/v3_results.tsv) (`74` Wave-3/Wave-4 runs) · **Full Roadmap:** [`docs/SHOBDO_V3_ROADMAP.md`](docs/SHOBDO_V3_ROADMAP.md)
+### Compact 5-Split WER vs External SOTA Win Strip
+
+| Model (`n=100` / split) | SUBAK.KO | FLEURS | Noisy 5dB | CV-17 | Ben-10 | 4-Split W4 | 5-Split W5 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Shobdo Mobile 244M** (`step 7750`) | **`16.66%` (#1)** | `21.19%` | `33.50%` | `28.60%` | **`72.77%` (#1)** | **`29.19%` (#1)** | `27.72%` |
+| **Shobdo Flagship 809M** (`step 2400`) | `21.76%` | `24.54%` | `37.23%` | `31.84%` | `73.31%` | `32.79%` | `31.44%` |
+| **Shobdo ROVER Ensemble** (4-arch) | `26.85%` | `28.31%` | `42.19%` | `35.28%` | `73.08%` | `36.60%` | `35.40%` |
+| tugstugi Whisper-Med (Kaggle #1) | `20.94%` | `16.04%` | `28.77%` | `10.02%` | `80.13%` | `29.28%` | `25.17%` |
+| BanglaASR (CV-tuned) | `44.15%` | `31.70%` | `65.36%` | `1.98%` | `94.00%` | `50.45%` | `42.88%` |
+| Whisper-large-v3 (Zero-Shot) | `85.21%` | `82.26%` | `102.69%` | `130.38%` | `105.75%` | `89.88%` | `95.92%` |
+
+_Deltas (lower WER is better): Mobile 244M beats tugstugi on SUBAK.KO (`-4.28 pp`), Ben-10 (`-7.36 pp`), and 4-split W4 (`-0.09 pp`); Flagship 809M beats BanglaASR on 5-split W5 (`-11.44 pp`). BanglaASR was trained directly on Common Voice (`1.98%`)._
+
+### 3-Line v3.5 Quickstart
 
 ```bash
-# Offline Bangla & Banglish dictation (Shobdo v3 Flagship 809M or Mobile 244M)
+pip install "shobdo[v3-asr]"
 shobdo v3 dictate audio_16k.wav --model mobile --backend auto
-shobdo v3 dictate audio_16k.wav --model flagship --backend faster-whisper --json
+python3 -c "import shobdo_v3; print(shobdo_v3.transcribe('audio_16k.wav')['text'])"
+```
 
-# Prescription photo -> 334-brand DGDA grounding -> plain Bangla -> 24 kHz cloned WAV
-shobdo v3 read-prescription rx_photo.jpg --ref-audio docs/samples/audio/voice_bd_female.wav --out-wav rx_spoken.wav
+- **FUTO Voice Input, Android & Mobile Setup:** [`docs/FUTO_AND_MOBILE_SETUP.md`](docs/FUTO_AND_MOBILE_SETUP.md) · [`docs/OFFLINE_MOBILE_DICTATION.md`](docs/OFFLINE_MOBILE_DICTATION.md)
+- **Zero-CDN Observatory:** [`docs/shobdo_v35_command_center.html`](docs/shobdo_v35_command_center.html) · **Full Roadmap:** [`docs/SHOBDO_V3_ROADMAP.md`](docs/SHOBDO_V3_ROADMAP.md)
+
+```bibtex
+@software{karim2026shobdov35,
+  author = {Karim, Muhib},
+  title = {Shobdo v3.5: Sovereign 7-Repo Bangla Voice OS, Offline Dictation, and Document VLM},
+  year = {2026},
+  license = {Apache-2.0},
+  url = {https://github.com/muhib-karim/shobdo}
+}
 ```
 
 <p align="center"><img src="docs/charts/bangla_alpona_divider.svg" alt="Bangladeshi Alpona decorative divider" width="100%" /></p>

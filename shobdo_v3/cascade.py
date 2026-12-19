@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
+import threading
 import time
 from typing import Any, Callable
 import unicodedata
@@ -185,6 +186,18 @@ class CascadeRouter:
         self.flagship_decoder = flagship_decoder
         self.use_rover = bool(use_rover)
         self.kenlm_model = kenlm_model
+        self._cache_lock = threading.RLock()
+        self._pipeline_cache: dict[str, Any] = {}
+
+    def _get_pipeline(self, tier: str) -> Any:
+        with self._cache_lock:
+            pipe = self._pipeline_cache.get(tier)
+            if pipe is None:
+                from shobdo_v3.dictation import DICTATION_TIERS, OfflineDictationPipeline
+
+                pipe = OfflineDictationPipeline(repo_id=DICTATION_TIERS[tier]["repo"], tier=tier)
+                self._pipeline_cache[tier] = pipe
+            return pipe
 
     def transcribe(
         self,
@@ -208,9 +221,7 @@ class CascadeRouter:
         elif dry_run:
             draft_text = _DEFAULT_DRY_RUN_DRAFT
         else:
-            from shobdo_v3.dictation import DICTATION_TIERS, OfflineDictationPipeline
-
-            pipe = OfflineDictationPipeline(repo_id=DICTATION_TIERS["mobile-q5_0"]["repo"], tier="mobile-q5_0")
+            pipe = self._get_pipeline("mobile-q5_0")
             draft_text = str(pipe.transcribe_audio(p, dry_run=False).get("text", ""))
 
         draft_clean = canonicalize_bangla_unicode(draft_text)
@@ -231,12 +242,7 @@ class CascadeRouter:
             elif dry_run:
                 flagship_text = _DEFAULT_DRY_RUN_FLAGSHIP
             else:
-                from shobdo_v3.dictation import DICTATION_TIERS, OfflineDictationPipeline
-
-                pipe = OfflineDictationPipeline(
-                    repo_id=DICTATION_TIERS["flagship-q5_0"]["repo"],
-                    tier="flagship-q5_0",
-                )
+                pipe = self._get_pipeline("flagship-q5_0")
                 flagship_text = str(pipe.transcribe_audio(p, dry_run=False).get("text", ""))
 
             flagship_clean = canonicalize_bangla_unicode(flagship_text)
