@@ -7,6 +7,7 @@ import argparse
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+import gc
 import importlib.util
 import json
 import multiprocessing
@@ -374,6 +375,7 @@ def evaluate_ctc(
                     valid_in = min(padded_t, int(orig_attn[idx_b].sum().item())) if orig_attn is not None else padded_t
                     out_len = max(1, min(logits_np.shape[1], int(round(logits_np.shape[1] * valid_in / max(1, padded_t)))))
                     lm_logits_list.append(logits_np[idx_b, :out_len])
+            del feats, attn, out, logits_slice
 
         if ctc_decoder is not None and lm_logits_list:
             decoded_batch: list[str] | None = None
@@ -414,6 +416,7 @@ def evaluate_ctc(
         }
         print(f"[w2vbert-v3]   eval {name}: wer={wer:.2f}% cer={cer:.2f}% (n={len(refs)})", flush=True)
     model.train()
+    gc.collect()
     return results
 
 
@@ -905,6 +908,7 @@ def main(argv: list[str] | None = None) -> int:
                 micros = cur_fut.result()
                 micro_ok = 0
                 for micro_idx, (feats_c, mask_c, lbls_c) in enumerate(micros):
+                    feats = mask = lbls = out = loss = None
                     try:
                         feats = feats_c.to(device=device, dtype=dtype, non_blocking=is_cuda)
                         mask = mask_c.to(device=device, non_blocking=is_cuda)
@@ -929,6 +933,9 @@ def main(argv: list[str] | None = None) -> int:
                             print(f"[w2vbert-v3] CUDA OOM at step={step} micro={micro_idx}; skipping microbatch", flush=True)
                             continue
                         raise
+                    finally:
+                        feats = mask = lbls = out = loss = None
+                del micros
                 if micro_ok == 0:
                     optimizer.zero_grad(set_to_none=True)
                     continue
@@ -955,6 +962,7 @@ def main(argv: list[str] | None = None) -> int:
                     avg_l = running_loss / float(max(1, loss_steps))
                     running_loss = 0.0
                     loss_steps = 0
+                    gc.collect()
                     print(f"[w2vbert-v3] step={step}/{args.max_steps} loss={avg_l:.4f} lr={sched.get_last_lr()[0]:.2e} elapsed={time.monotonic()-t_start:.0f}s", flush=True)
 
                 is_final = step >= args.max_steps or ((time.monotonic() - t_start) / 60.0) >= args.max_minutes
@@ -993,6 +1001,8 @@ def main(argv: list[str] | None = None) -> int:
                             for nm, p_ in model.named_parameters():
                                 if nm in raw_backup:
                                     p_.data.copy_(raw_backup[nm].to(device=p_.device, dtype=p_.dtype))
+                    raw_backup = None
+                    gc.collect()
         finally:
             while pq_fut:
                 pq_fut.popleft().cancel()

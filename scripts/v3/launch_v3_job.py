@@ -359,6 +359,30 @@ def _effective_max_hours(
     return max(base_hours, min_hours)
 
 
+def _is_tpu_tier_spec(tiers_csv: str) -> bool:
+    return any(
+        t.strip().upper().startswith(("V5", "V6", "TPU"))
+        for t in str(tiers_csv or "").split(",")
+        if t.strip()
+    )
+
+
+def _should_grant_eval_grace(
+    now_mono: float,
+    deadline_mono: float,
+    grace_deadline_mono: float,
+    last_progress_mono: float,
+    *,
+    active_window_s: float = 600.0,
+) -> bool:
+    """Allow bounded grace past max_hours when the remote job is actively emitting final eval/upload logs."""
+    return (
+        now_mono >= deadline_mono
+        and now_mono < grace_deadline_mono
+        and (now_mono - last_progress_mono) <= active_window_s
+    )
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--account", required=True, choices=("muhib", "karim"))
@@ -380,7 +404,8 @@ def main() -> int:
     extra = list(args.extra_args)
     if extra and extra[0] == "--":
         extra = extra[1:]
-    effective_max_hours = _effective_max_hours(args.max_hours, extra)
+    headroom_min = 75.0 if _is_tpu_tier_spec(args.tiers) else 45.0
+    effective_max_hours = _effective_max_hours(args.max_hours, extra, eval_headroom_minutes=headroom_min)
 
     if not args.session.startswith("shobdo-"):
         raise SystemExit(f"Refusing non-shobdo session name: {args.session!r}")
@@ -663,8 +688,22 @@ def main() -> int:
         dead_pid_polls = 0
         last_progress_mono = time.monotonic()
         deadline = time.monotonic() + effective_max_hours * 3600.0
+        grace_deadline = deadline + 45.0 * 60.0
+        grace_logged = False
         remote_rc: int | None = attached_rc
-        while remote_rc is None and time.monotonic() < deadline:
+        while remote_rc is None:
+            now_m = time.monotonic()
+            if now_m >= deadline:
+                if _should_grant_eval_grace(now_m, deadline, grace_deadline, last_progress_mono):
+                    if not grace_logged:
+                        print(
+                            f"[v3-launch] Reached max_hours={effective_max_hours} while remote job is actively progressing; "
+                            "granting up to 45m grace for final eval/upload.",
+                            flush=True,
+                        )
+                        grace_logged = True
+                else:
+                    break
             time.sleep(poll_interval)
             poll_py = (
                 "import json, os\n"

@@ -1024,13 +1024,17 @@ class TestV35ProductionResearchStudioWow(unittest.TestCase):
             self.assertIn(r"\begin{tabular}", sc_tex)
 
     def test_hero_svg_filters_export_artifacts_and_space_dgda_334_parity(self) -> None:
-        from scripts.reporting.charts.artistic import render_v3_bangla_hero_svg
+        from scripts.reporting.charts.artistic import _load_v3_banner_stats, render_v3_bangla_hero_svg
         from shobdo_v3.pharma_bd import BD_MEDICINES
 
+        st = _load_v3_banner_stats(REPO_ROOT)
         svg_txt = render_v3_bangla_hero_svg({})
         self.assertNotIn("5.00%", svg_txt)
         self.assertNotIn("\u2014", svg_txt)
-        self.assertIn("16.66", svg_txt)
+        mob_subak = float(st["mob_subak_wer"])
+        self.assertGreater(mob_subak, 0.0)
+        self.assertLessEqual(mob_subak, 16.66)
+        self.assertIn(f"{mob_subak:.2f}%", svg_txt)
 
         app_js = (REPO_ROOT / "hf_space_static" / "app.js").read_text(encoding="utf-8")
         self.assertNotIn("\u2014", app_js)
@@ -1467,6 +1471,26 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
             self.assertFalse((save_dir / "generation_config.json").exists())
             self.assertTrue((save_dir / "model.safetensors").is_file())
             self.assertTrue((save_dir / "tokenizer_config.json").is_file())
+
+    def test_launcher_tpu_headroom_and_active_eval_grace(self) -> None:
+        launch_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py", "shobdo_test_launch_tpu_grace")
+
+        self.assertTrue(launch_mod._is_tpu_tier_spec("V5E1,V6E1"))
+        self.assertTrue(launch_mod._is_tpu_tier_spec("tpu"))
+        self.assertFalse(launch_mod._is_tpu_tier_spec("H100,A100,L4,T4"))
+        self.assertEqual(launch_mod._effective_max_hours(4.0, ["--max-minutes", "210"], eval_headroom_minutes=75.0), 4.75)
+
+        self.assertTrue(launch_mod._should_grant_eval_grace(1000.0, 900.0, 3600.0, 800.0))
+        self.assertFalse(launch_mod._should_grant_eval_grace(850.0, 900.0, 3600.0, 800.0))
+        self.assertFalse(launch_mod._should_grant_eval_grace(3600.0, 900.0, 3600.0, 3550.0))
+        self.assertFalse(launch_mod._should_grant_eval_grace(1000.0, 900.0, 3600.0, 300.0))
+
+    def test_w2vbert_training_loop_releases_host_ram_and_runs_gc(self) -> None:
+        src = (REPO_ROOT / "scripts" / "v3" / "train_w2vbert_ctc_v3.py").read_text(encoding="utf-8")
+        self.assertIn("\nimport gc\n", src)
+        self.assertIn("feats = mask = lbls = out = loss = None", src)
+        self.assertIn("del micros", src)
+        self.assertGreaterEqual(src.count("gc.collect()"), 3)
 
 
 if __name__ == "__main__":
