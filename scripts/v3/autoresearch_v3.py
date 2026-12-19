@@ -42,7 +42,7 @@ MIN_CU_RESERVE = 1000.0
 DEFAULT_POLL_INTERVAL = 90
 ALLOC_BACKOFF_S = 90.0
 WARM_IDLE_TTL_S = 180.0
-DEAD_TIER_TTL_S = 900.0
+DEAD_TIER_TTL_S = 600.0
 
 _INFRA_TRACKS = {"asr_corpus", "asr_kenlm", "asr_pseudo", "asr_sota_bench"}
 _NON_ASR_TRACKS = {"doc_v3", "tts"}
@@ -1340,11 +1340,60 @@ def _is_transient_hf_crash(rc: int, log_tail: str) -> bool:
     return any(m in log_tail for m in markers)
 
 
+def _is_high_tier_gpu(gpu_label: str) -> bool:
+    u = str(gpu_label or "").strip().upper().replace("-", "").replace("_", "")
+    if not u:
+        return False
+    if any(bad in u for bad in ("T4", "CPU", "TPU", "V5E1", "V6E1", "PROVISIONING", "WARM", "COLAB")):
+        return False
+    return any(tok in u for tok in ("H100", "A100", "G4", "L4"))
+
+
+def _is_tpu_label(hw_label: str) -> bool:
+    u = str(hw_label or "").strip().upper().replace("-", "").replace("_", "")
+    return any(tok in u for tok in ("TPU", "V5E1", "V6E1"))
+
+
 def _prefers_cpu_tier(spec: dict[str, Any]) -> bool:
     if str(spec.get("track") or "") in ("asr_corpus", "asr_kenlm"):
         return True
     tiers = [t.strip().upper() for t in str(spec.get("tiers") or "").split(",") if t.strip()]
     return "CPU" in tiers or "CPU-HM" in tiers
+
+
+def _prefers_tpu_tier(spec: dict[str, Any]) -> bool:
+    if _prefers_cpu_tier(spec):
+        return False
+    tiers = [t.strip().upper() for t in str(spec.get("tiers") or "").split(",") if t.strip()]
+    return any(t in ("V5E1", "V6E1", "TPU") for t in tiers)
+
+
+def _is_tpu_capable_spec(spec: dict[str, Any]) -> bool:
+    if _prefers_cpu_tier(spec):
+        return False
+    script = str(spec.get("script") or "")
+    return script.endswith(("train_asr_v3.py", "train_w2vbert_ctc_v3.py"))
+
+
+def _choose_dispatch_lane(
+    spec: dict[str, Any],
+    acct: str,
+    *,
+    warm_sessions: dict[str, list[dict[str, Any]]],
+    warm_tpu_sessions: dict[str, list[dict[str, Any]]],
+    fresh_gpu_ok: bool,
+    fresh_tpu_ok: bool,
+) -> str:
+    if _prefers_cpu_tier(spec):
+        return "cpu"
+    if _prefers_tpu_tier(spec):
+        return "tpu"
+    if _is_tpu_capable_spec(spec):
+        if warm_tpu_sessions.get(acct):
+            return "tpu"
+        if not warm_sessions.get(acct) and not fresh_gpu_ok and fresh_tpu_ok:
+            return "tpu"
+    return "gpu"
 
 
 def _needs_infra_requeue(
@@ -1389,14 +1438,17 @@ def _handle_alloc_failure(
     now_mono: float,
     *,
     max_retries: int = 6,
+    has_active_gpu: bool = False,
 ) -> bool:
     """Re-queue an allocation-refused job on the sibling account without writing a bogus CRASH row."""
     retries = int(spec.get("_alloc_retries", 0)) + 1
-    backoff_until[account] = now_mono + ALLOC_BACKOFF_S * min(3, retries)
-    if any(
+    is_503 = any(
         tok in log_tail
         for tok in ("503", "502", "504", "Service Unavailable", "Internal Server Error")
-    ):
+    )
+    backoff_mult = min(5, retries + 1) if (has_active_gpu and not is_503) else min(3, retries)
+    backoff_until[account] = now_mono + ALLOC_BACKOFF_S * backoff_mult
+    if is_503:
         dead_high_tiers_until[account] = now_mono + DEAD_TIER_TTL_S
     if retries <= max_retries:
         retry_spec = dict(spec)
@@ -1447,6 +1499,8 @@ def _select_next_experiment(
     now_mono: float,
     warm_sessions: dict[str, list[dict[str, Any]]] | None = None,
     cpu_backoff_until: dict[str, float] | None = None,
+    tpu_backoff_until: dict[str, float] | None = None,
+    warm_tpu_sessions: dict[str, list[dict[str, Any]]] | None = None,
 ) -> tuple[int, str] | None:
     """Pick the highest-priority non-conflicting experiment and target account (reusing warm VMs first)."""
     if len(active_jobs) >= MAX_CONCURRENT_VMS:
@@ -1459,7 +1513,15 @@ def _select_next_experiment(
     provisioning_gpu_accts = {
         str(j.get("account") or "")
         for j in active_jobs.values()
-        if str(j.get("gpu") or "") == "provisioning" and not _prefers_cpu_tier(j.get("spec") or {})
+        if str(j.get("gpu") or "") == "provisioning"
+        and not _prefers_cpu_tier(j.get("spec") or {})
+        and str(j.get("lane") or "") != "tpu"
+    }
+    provisioning_tpu_accts = {
+        str(j.get("account") or "")
+        for j in active_jobs.values()
+        if str(j.get("gpu") or "") == "provisioning"
+        and str(j.get("lane") or "") == "tpu"
     }
 
     warm_accts = [a for a in ("muhib", "karim") if (warm_sessions or {}).get(a)]
@@ -1477,7 +1539,20 @@ def _select_next_experiment(
         and account_counts.get(a, 0) < MAX_PER_ACCOUNT
         and now_mono >= cpu_backoff.get(a, 0.0)
     ]
-    if not warm_accts and not fresh_accts and not cpu_accts:
+    warm_tpu_accts: list[str] = []
+    fresh_tpu_accts: list[str] = []
+    if tpu_backoff_until is not None:
+        warm_tpu_accts = [a for a in ("muhib", "karim") if (warm_tpu_sessions or {}).get(a)]
+        fresh_tpu_accts = [
+            a for a in ("muhib", "karim")
+            if a not in warm_tpu_accts
+            and a not in provisioning_tpu_accts
+            and total_active < MAX_CONCURRENT_VMS
+            and account_counts.get(a, 0) < MAX_PER_ACCOUNT
+            and now_mono >= tpu_backoff_until.get(a, 0.0)
+        ]
+
+    if not warm_accts and not fresh_accts and not cpu_accts and not warm_tpu_accts and not fresh_tpu_accts:
         return None
 
     for idx, spec in enumerate(queue):
@@ -1487,20 +1562,33 @@ def _select_next_experiment(
             continue
         pref = str(spec.get("preferred_account") or "muhib")
         cpu_pref = _prefers_cpu_tier(spec)
+        tpu_pref = _prefers_tpu_tier(spec)
+        tpu_cap = _is_tpu_capable_spec(spec)
         if cpu_pref:
-            # Never consume a warm GPU VM on a CPU-only infra job
+            # Never consume a warm GPU/TPU VM on a CPU-only infra job
             if fresh_accts:
                 acct = pref if pref in fresh_accts else fresh_accts[0]
             elif cpu_accts:
                 acct = pref if pref in cpu_accts else cpu_accts[0]
             else:
                 continue
+        elif tpu_pref:
+            if warm_tpu_accts:
+                acct = pref if pref in warm_tpu_accts else warm_tpu_accts[0]
+            elif fresh_tpu_accts:
+                acct = pref if pref in fresh_tpu_accts else fresh_tpu_accts[0]
+            else:
+                continue
+        elif warm_tpu_accts and tpu_cap:
+            acct = pref if pref in warm_tpu_accts else warm_tpu_accts[0]
         elif warm_accts:
             acct = pref if pref in warm_accts else warm_accts[0]
-        else:
-            if not fresh_accts:
-                continue
+        elif fresh_accts:
             acct = pref if pref in fresh_accts else fresh_accts[0]
+        elif tpu_cap and fresh_tpu_accts:
+            acct = pref if pref in fresh_tpu_accts else fresh_tpu_accts[0]
+        else:
+            continue
         return idx, acct
     return None
 
@@ -1743,8 +1831,10 @@ def main(argv: list[str] | None = None) -> int:
     graph = load_or_init_graph()
     active_jobs: dict[str, dict[str, Any]] = {}
     warm_sessions: dict[str, list[dict[str, Any]]] = {"muhib": [], "karim": []}
+    warm_tpu_sessions: dict[str, list[dict[str, Any]]] = {"muhib": [], "karim": []}
     backoff_until: dict[str, float] = {"muhib": 0.0, "karim": 0.0}
     cpu_backoff_until: dict[str, float] = {"muhib": 0.0, "karim": 0.0}
+    tpu_backoff_until: dict[str, float] = {"muhib": 0.0, "karim": 0.0}
     dead_high_tiers_until: dict[str, float] = {"muhib": 0.0, "karim": 0.0}
     state: dict[str, Any] = {
         "started_at": _now_utc(),
@@ -1757,6 +1847,7 @@ def main(argv: list[str] | None = None) -> int:
         "exports": {k: dict(v) for k, v in export_state.items()},
         "backoff_until_utc": {},
         "warm_sessions": {},
+        "warm_tpu_sessions": {},
         "status": "running",
     }
     _save_state(state)
@@ -1822,8 +1913,9 @@ def main(argv: list[str] | None = None) -> int:
                 keep_warm_flag = (
                     bool(spec.get("keep_warm", True))
                     and not _prefers_cpu_tier(spec)
-                    and str(gpu).upper() not in ("CPU", "CPU-HM")
+                    and (_is_high_tier_gpu(gpu) or _is_tpu_label(gpu))
                 )
+                adopted_lane = "cpu" if _prefers_cpu_tier(spec) else ("tpu" if _is_tpu_label(gpu) else "gpu")
                 register_node(graph, spec, status="running")
                 proc, log_p, lf = _spawn_launcher(
                     account=acct,
@@ -1838,6 +1930,7 @@ def main(argv: list[str] | None = None) -> int:
                     "account": acct,
                     "session": sess,
                     "gpu": gpu,
+                    "lane": adopted_lane,
                     "proc": proc,
                     "log_path": log_p,
                     "lf": lf,
@@ -1909,9 +2002,17 @@ def main(argv: list[str] | None = None) -> int:
                     gpu_used = "TPU"
 
                 now_mono = time.monotonic()
-                is_cpu_job = _prefers_cpu_tier(spec)
+                is_cpu_job = _prefers_cpu_tier(spec) or str(info.get("lane") or "") == "cpu"
+                is_tpu_job = str(info.get("lane") or "") == "tpu" or _is_tpu_label(str(gpu_used))
                 if _is_alloc_failure(rc, log_tail, None):
-                    target_backoff = cpu_backoff_until if is_cpu_job else backoff_until
+                    target_backoff = cpu_backoff_until if is_cpu_job else (tpu_backoff_until if is_tpu_job else backoff_until)
+                    acct_has_active_gpu = (not is_cpu_job and not is_tpu_job) and any(
+                        j.get("account") == acct
+                        and str(j.get("lane") or "gpu") == "gpu"
+                        and str(j.get("gpu") or "") not in ("provisioning", "CPU", "CPU-HM")
+                        and not _is_tpu_label(str(j.get("gpu") or ""))
+                        for j in active_jobs.values()
+                    )
                     requeued = _handle_alloc_failure(
                         spec,
                         acct,
@@ -1921,9 +2022,10 @@ def main(argv: list[str] | None = None) -> int:
                         log_tail,
                         now_mono,
                         max_retries=48,
+                        has_active_gpu=acct_has_active_gpu,
                     )
                     delta_s = max(0.0, target_backoff.get(acct, now_mono) - now_mono)
-                    bo_key = f"{acct}:cpu" if is_cpu_job else acct
+                    bo_key = f"{acct}:cpu" if is_cpu_job else (f"{acct}:tpu" if is_tpu_job else acct)
                     state["backoff_until_utc"][bo_key] = _fmt_utc_after(delta_s)
                     _stop_session_safe(acct, sess)
                     if requeued:
@@ -1932,30 +2034,34 @@ def main(argv: list[str] | None = None) -> int:
                             save_graph(graph)
                         _save_state(state)
                         print(
-                            f"[autoresearch-v3] Alloc cap for {eid} on {acct}; re-queued for {queue[-1]['preferred_account']} "
+                            f"[autoresearch-v3] Alloc cap for {eid} ({bo_key}); re-queued for {queue[-1]['preferred_account']} "
                             f"(retry={queue[-1]['_alloc_retries']})",
                             flush=True,
                         )
                         continue
                 elif rc != 0 and ("Allocation refused" in log_tail or "All requested tiers failed" in log_tail):
-                    target_backoff = cpu_backoff_until if is_cpu_job else backoff_until
+                    target_backoff = cpu_backoff_until if is_cpu_job else (tpu_backoff_until if is_tpu_job else backoff_until)
                     target_backoff[acct] = now_mono + ALLOC_BACKOFF_S
-                    if any(tok in log_tail for tok in ("503", "502", "504", "Service Unavailable", "Internal Server Error")):
+                    if not is_tpu_job and any(tok in log_tail for tok in ("503", "502", "504", "Service Unavailable", "Internal Server Error")):
                         dead_high_tiers_until[acct] = now_mono + DEAD_TIER_TTL_S
-                    bo_key = f"{acct}:cpu" if is_cpu_job else acct
+                    bo_key = f"{acct}:cpu" if is_cpu_job else (f"{acct}:tpu" if is_tpu_job else acct)
                     state["backoff_until_utc"][bo_key] = _fmt_utc_after(ALLOC_BACKOFF_S)
-                    print(f"[autoresearch-v3] Account {acct} hit allocation cap; cooldown set", flush=True)
+                    print(f"[autoresearch-v3] Account {bo_key} hit allocation cap; cooldown set", flush=True)
                 else:
-                    # A live remote run completed or freed its slot on acct; clear stale cooldowns immediately.
-                    backoff_until[acct] = 0.0
-                    dead_high_tiers_until[acct] = 0.0
-                    state["backoff_until_utc"].pop(acct, None)
-                    if is_cpu_job:
+                    # A live remote run completed or freed its slot on acct; clear stale cooldowns on its lane immediately.
+                    if is_tpu_job:
+                        tpu_backoff_until[acct] = 0.0
+                        state["backoff_until_utc"].pop(f"{acct}:tpu", None)
+                    elif is_cpu_job:
                         cpu_backoff_until[acct] = 0.0
                         state["backoff_until_utc"].pop(f"{acct}:cpu", None)
+                    else:
+                        backoff_until[acct] = 0.0
+                        dead_high_tiers_until[acct] = 0.0
+                        state["backoff_until_utc"].pop(acct, None)
 
-                total_warm = sum(len(v) for v in warm_sessions.values())
-                can_warm = (
+                total_warm = sum(len(v) for v in warm_sessions.values()) + sum(len(v) for v in warm_tpu_sessions.values())
+                can_warm_base = (
                     ((rc == 0) or ("[v3-launch] Keeping " in log_tail))
                     and ("[v3-launch] Stopping " not in log_tail)
                     and not is_cpu_job
@@ -1964,7 +2070,14 @@ def main(argv: list[str] | None = None) -> int:
                     and (len(active_jobs) + total_warm) < MAX_CONCURRENT_VMS
                     and bool(info.get("keep_warm", True))
                 )
-                if can_warm:
+                if can_warm_base and _is_tpu_label(str(gpu_used)):
+                    warm_tpu_sessions.setdefault(acct, []).append({
+                        "session": sess,
+                        "gpu": gpu_used,
+                        "freed_mono": now_mono,
+                    })
+                    print(f"[autoresearch-v3] Parked warm TPU VM {acct}/{sess} (hw={gpu_used})", flush=True)
+                elif can_warm_base and _is_high_tier_gpu(str(gpu_used)):
                     warm_sessions.setdefault(acct, []).append({
                         "session": sess,
                         "gpu": gpu_used,
@@ -1973,6 +2086,11 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"[autoresearch-v3] Parked warm VM {acct}/{sess} (gpu={gpu_used})", flush=True)
                 else:
                     _stop_session_safe(acct, sess)
+                    if not is_cpu_job and not _is_tpu_label(str(gpu_used)) and not _is_high_tier_gpu(str(gpu_used)):
+                        print(
+                            f"[autoresearch-v3] Released non-high-tier VM {acct}/{sess} (gpu={gpu_used}) to re-probe H100/A100/G4/L4",
+                            flush=True,
+                        )
 
                 hf_retries = int(spec.get("_hf_retries", 0))
                 if _is_transient_hf_crash(rc, log_tail) and hf_retries < 3:
@@ -1983,6 +2101,7 @@ def main(argv: list[str] | None = None) -> int:
                         graph["nodes"][eid]["status"] = "pending"
                         save_graph(graph)
                     state["warm_sessions"] = {k: [e["session"] for e in v] for k, v in warm_sessions.items() if v}
+                    state["warm_tpu_sessions"] = {k: [e["session"] for e in v] for k, v in warm_tpu_sessions.items() if v}
                     _save_state(state)
                     print(
                         f"[autoresearch-v3] Transient HF error for {eid} on {acct}; "
@@ -2091,13 +2210,13 @@ def main(argv: list[str] | None = None) -> int:
                     export_state[kind_k]["done"] = True
                 elif track == "asr_mobile" and fl_wer is not None and outcome["status"] == "KEEP":
                     prev_w = export_state["mobile"]["last_wer"]
-                    if (not export_state["mobile"]["done"]) or prev_w is None or (prev_w - fl_wer) >= 1.5:
+                    if (not export_state["mobile"]["done"]) or prev_w is None or (prev_w - fl_wer) >= 1.0:
                         if not any(q.get("exp_id") == "V3-EXP-MOB" for q in queue) and "V3-EXP-MOB" not in active_jobs:
                             export_state["mobile"]["last_wer"] = fl_wer
                             queue.insert(0, _make_export_job("mobile"))
                 elif track in ("asr_flagship", "asr_dialects") and fl_wer is not None and outcome["status"] == "KEEP":
                     prev_w = export_state["flagship"]["last_wer"]
-                    if (not export_state["flagship"]["done"]) or prev_w is None or (prev_w - fl_wer) >= 1.5:
+                    if (not export_state["flagship"]["done"]) or prev_w is None or (prev_w - fl_wer) >= 1.0:
                         if not any(q.get("exp_id") == "V3-EXP-FLAG" for q in queue) and "V3-EXP-FLAG" not in active_jobs:
                             export_state["flagship"]["last_wer"] = fl_wer
                             queue.insert(0, _make_export_job("flagship"))
@@ -2112,6 +2231,7 @@ def main(argv: list[str] | None = None) -> int:
                 state["track_bests"] = dict(track_bests)
                 state["exports"] = dict(export_state)
                 state["warm_sessions"] = {k: [e["session"] for e in v] for k, v in warm_sessions.items() if v}
+                state["warm_tpu_sessions"] = {k: [e["session"] for e in v] for k, v in warm_tpu_sessions.items() if v}
                 _save_state(state)
 
             # Refresh hardware labels for jobs that have moved past initial provisioning
@@ -2207,17 +2327,68 @@ def main(argv: list[str] | None = None) -> int:
                         now_mono=now_disp,
                         warm_sessions=warm_sessions,
                         cpu_backoff_until=cpu_backoff_until,
+                        tpu_backoff_until=tpu_backoff_until,
+                        warm_tpu_sessions=warm_tpu_sessions,
                     )
                     if choice is None:
                         break
                     q_idx, acct = choice
                     spec = queue.pop(q_idx)
                     cpu_pref = _prefers_cpu_tier(spec)
-                    warm = None if cpu_pref else _pop_warm_session(warm_sessions, acct)
-                    reuse_existing = warm is not None
-                    sess = str(warm["session"]) if warm else str(spec["session_prefix"])
-                    tiers_ov = _effective_tiers(spec, acct, dead_high_tiers_until, now_disp)
-                    keep_warm_flag = bool(spec.get("keep_warm", True)) and not cpu_pref
+                    total_active_now = sum(acct_counts.values())
+                    prov_gpu_now = {
+                        str(j.get("account") or "")
+                        for j in active_jobs.values()
+                        if str(j.get("gpu") or "") == "provisioning"
+                        and not _prefers_cpu_tier(j.get("spec") or {})
+                        and str(j.get("lane") or "") != "tpu"
+                    }
+                    prov_tpu_now = {
+                        str(j.get("account") or "")
+                        for j in active_jobs.values()
+                        if str(j.get("gpu") or "") == "provisioning"
+                        and str(j.get("lane") or "") == "tpu"
+                    }
+                    fresh_gpu_ok = (
+                        acct not in prov_gpu_now
+                        and total_active_now < MAX_CONCURRENT_VMS
+                        and acct_counts.get(acct, 0) < MAX_PER_ACCOUNT
+                        and now_disp >= backoff_until.get(acct, 0.0)
+                    )
+                    fresh_tpu_ok = (
+                        acct not in prov_tpu_now
+                        and total_active_now < MAX_CONCURRENT_VMS
+                        and acct_counts.get(acct, 0) < MAX_PER_ACCOUNT
+                        and now_disp >= tpu_backoff_until.get(acct, 0.0)
+                    )
+                    lane = _choose_dispatch_lane(
+                        spec,
+                        acct,
+                        warm_sessions=warm_sessions,
+                        warm_tpu_sessions=warm_tpu_sessions,
+                        fresh_gpu_ok=fresh_gpu_ok,
+                        fresh_tpu_ok=fresh_tpu_ok,
+                    )
+                    if lane == "tpu":
+                        warm = _pop_warm_session(warm_tpu_sessions, acct)
+                        reuse_existing = warm is not None
+                        base_sess = str(spec["session_prefix"])
+                        tpu_sess = base_sess if base_sess.endswith("-tpu") else f"{base_sess}-tpu"
+                        sess = str(warm["session"]) if warm else tpu_sess
+                        tiers_ov = "V5E1,V6E1"
+                        keep_warm_flag = bool(spec.get("keep_warm", True))
+                    elif lane == "cpu":
+                        warm = None
+                        reuse_existing = False
+                        sess = str(spec["session_prefix"])
+                        tiers_ov = _effective_tiers(spec, acct, dead_high_tiers_until, now_disp)
+                        keep_warm_flag = False
+                    else:
+                        warm = _pop_warm_session(warm_sessions, acct)
+                        reuse_existing = warm is not None
+                        sess = str(warm["session"]) if warm else str(spec["session_prefix"])
+                        tiers_ov = _effective_tiers(spec, acct, dead_high_tiers_until, now_disp)
+                        keep_warm_flag = bool(spec.get("keep_warm", True))
                     if str(spec.get("track") or "") in ("asr_pseudo", "asr_sota_bench"):
                         (REPO_ROOT / spec["local_dir"] / "eval_metrics.json").unlink(missing_ok=True)
                     register_node(graph, spec, status="running")
@@ -2238,6 +2409,7 @@ def main(argv: list[str] | None = None) -> int:
                         "account": acct,
                         "session": sess,
                         "gpu": str(warm.get("gpu") or "warm") if warm else "provisioning",
+                        "lane": lane,
                         "proc": proc,
                         "log_path": log_p,
                         "lf": lf,
@@ -2252,14 +2424,16 @@ def main(argv: list[str] | None = None) -> int:
                         "account": acct,
                         "session": sess,
                         "gpu": active_jobs[spec["exp_id"]]["gpu"],
+                        "lane": lane,
                         "pid": proc.pid,
                     }
                     state["warm_sessions"] = {k: [e["session"] for e in v] for k, v in warm_sessions.items() if v}
+                    state["warm_tpu_sessions"] = {k: [e["session"] for e in v] for k, v in warm_tpu_sessions.items() if v}
                     state["experiments_launched"] += 1
                     _save_state(state)
                     print(
                         f"[autoresearch-v3] DISPATCHED {spec['exp_id']} -> {acct}/{sess} "
-                        f"({'warm-reuse' if reuse_existing else tiers_ov}, CU={total_cu:.2f}) pid={proc.pid}",
+                        f"({lane}:{'warm-reuse' if reuse_existing else tiers_ov}, CU={total_cu:.2f}) pid={proc.pid}",
                         flush=True,
                     )
                     time.sleep(10.0)
@@ -2270,10 +2444,17 @@ def main(argv: list[str] | None = None) -> int:
                 max_idle_s=WARM_IDLE_TTL_S,
                 force_all=(total_cu < MIN_CU_RESERVE),
             )
-            if stopped_warm:
+            stopped_warm_tpu = _cleanup_warm_sessions(
+                warm_tpu_sessions,
+                now_mono=time.monotonic(),
+                max_idle_s=WARM_IDLE_TTL_S,
+                force_all=(total_cu < MIN_CU_RESERVE),
+            )
+            if stopped_warm or stopped_warm_tpu:
                 state["warm_sessions"] = {k: [e["session"] for e in v] for k, v in warm_sessions.items() if v}
+                state["warm_tpu_sessions"] = {k: [e["session"] for e in v] for k, v in warm_tpu_sessions.items() if v}
                 _save_state(state)
-                print(f"[autoresearch-v3] Cleaned warm idle VMs: {stopped_warm}", flush=True)
+                print(f"[autoresearch-v3] Cleaned warm idle VMs: gpu={stopped_warm} tpu={stopped_warm_tpu}", flush=True)
 
             if not active_jobs and (
                 total_cu < MIN_CU_RESERVE
@@ -2307,6 +2488,7 @@ def main(argv: list[str] | None = None) -> int:
         raise
     finally:
         _cleanup_warm_sessions(warm_sessions, now_mono=time.monotonic(), force_all=True)
+        _cleanup_warm_sessions(warm_tpu_sessions, now_mono=time.monotonic(), force_all=True)
         _release_pid_lock()
 
 

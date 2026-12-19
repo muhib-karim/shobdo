@@ -181,17 +181,56 @@ def _download_ckpt_dir(repo_id: str, subdir: str, dst_root: Path, hf_tok: str | 
     return (Path(snap) / subdir) if subdir else Path(snap)
 
 
+def _vram_eval_batch_size(device: str) -> int:
+    if str(device).startswith("cuda"):
+        try:
+            import torch
+
+            if torch.cuda.is_available():
+                vram_gb = torch.cuda.get_device_properties(0).total_memory / 1e9
+                if vram_gb >= 70.0:
+                    return 32
+                if vram_gb >= 38.0:
+                    return 24
+                if vram_gb >= 22.0:
+                    return 16
+        except Exception:
+            pass
+    return 8
+
+
+def _enable_cuda_fast_math() -> None:
+    try:
+        import torch
+
+        if hasattr(torch.backends, "cuda") and hasattr(torch.backends.cuda, "matmul"):
+            torch.backends.cuda.matmul.allow_tf32 = True
+        if hasattr(torch.backends, "cudnn"):
+            torch.backends.cudnn.benchmark = True
+        if hasattr(torch, "set_float32_matmul_precision"):
+            torch.set_float32_matmul_precision("high")
+    except Exception:
+        pass
+
+
 def _load_whisper_ckpt(ckpt_dir: Path, base_model: str, device: str, dtype):
     from peft import PeftModel
     from transformers import WhisperForConditionalGeneration, WhisperProcessor
 
+    _enable_cuda_fast_math()
     proc_src = str(ckpt_dir) if ((ckpt_dir / "preprocessor_config.json").is_file() and (ckpt_dir / "vocab.json").is_file()) else base_model
     processor = WhisperProcessor.from_pretrained(proc_src, language="bn", task="transcribe")
     if (ckpt_dir / "adapter_config.json").is_file():
-        base = WhisperForConditionalGeneration.from_pretrained(base_model, torch_dtype=dtype)
+        try:
+            base = WhisperForConditionalGeneration.from_pretrained(base_model, torch_dtype=dtype, attn_implementation="sdpa")
+        except Exception:
+            base = WhisperForConditionalGeneration.from_pretrained(base_model, torch_dtype=dtype)
         model = PeftModel.from_pretrained(base, str(ckpt_dir)).merge_and_unload()
     else:
-        model = WhisperForConditionalGeneration.from_pretrained(str(ckpt_dir), torch_dtype=dtype)
+        try:
+            model = WhisperForConditionalGeneration.from_pretrained(str(ckpt_dir), torch_dtype=dtype, attn_implementation="sdpa")
+        except Exception:
+            model = WhisperForConditionalGeneration.from_pretrained(str(ckpt_dir), torch_dtype=dtype)
     model.generation_config.language = "bn"
     model.generation_config.task = "transcribe"
     model.generation_config.forced_decoder_ids = None
@@ -208,9 +247,11 @@ def _run_soup(args, hf_tok: str | None) -> int:
 
     from scripts.v3.train_asr_v3 import _asr_weighted_wer, _hf_call_retry, build_datasets, evaluate_model
 
+    _enable_cuda_fast_math()
     device = "cuda" if torch.cuda.is_available() else "cpu"
     use_bf16 = bool(device == "cuda" and torch.cuda.get_device_capability(0)[0] >= 8)
     dtype = torch.bfloat16 if use_bf16 else (torch.float16 if device == "cuda" else torch.float32)
+    eval_bs = _vram_eval_batch_size(device)
 
     cache_dir = Path("/content/v3_asr_cache")
     manifest = build_datasets(cache_dir, corpus_repo=args.corpus_repo, max_subak_shards=0, max_indictts=0, max_ben10=0, max_cv=0, max_telecom=0, max_banglish=0, eval_n=args.eval_n, eval_only=True)
@@ -232,13 +273,19 @@ def _run_soup(args, hf_tok: str | None) -> int:
             continue
         sd = load_file(str(w_file), device="cpu")
         if is_lora:
-            base = WhisperForConditionalGeneration.from_pretrained(args.base_model, torch_dtype=dtype)
+            try:
+                base = WhisperForConditionalGeneration.from_pretrained(args.base_model, torch_dtype=dtype, attn_implementation="sdpa")
+            except Exception:
+                base = WhisperForConditionalGeneration.from_pretrained(args.base_model, torch_dtype=dtype)
             m = PeftModel.from_pretrained(base, str(cdir)).to(device)
             proc = WhisperProcessor.from_pretrained(args.base_model, language="bn", task="transcribe")
         else:
-            m = WhisperForConditionalGeneration.from_pretrained(str(cdir), torch_dtype=dtype).to(device)
+            try:
+                m = WhisperForConditionalGeneration.from_pretrained(str(cdir), torch_dtype=dtype, attn_implementation="sdpa").to(device)
+            except Exception:
+                m = WhisperForConditionalGeneration.from_pretrained(str(cdir), torch_dtype=dtype).to(device)
             proc = WhisperProcessor.from_pretrained(str(cdir) if (cdir / "vocab.json").is_file() else args.base_model, language="bn", task="transcribe")
-        ev = evaluate_model(m, proc, eval_sets, device=device, dtype=dtype, batch_size=8, eval_beams=2, chunk_eval_sec=29.0)
+        ev = evaluate_model(m, proc, eval_sets, device=device, dtype=dtype, batch_size=eval_bs, eval_beams=2, chunk_eval_sec=29.0)
         sc = _asr_weighted_wer(ev)
         print(f"[soup-v3] Candidate {repo_id}/{subdir or 'root'} -> weighted_wer={sc:.2f}%", flush=True)
         loaded.append({"repo": repo_id, "subdir": subdir, "cdir": cdir, "sd": sd, "is_lora": is_lora, "score": sc, "ev": ev})
@@ -268,11 +315,17 @@ def _run_soup(args, hf_tok: str | None) -> int:
         out_fn = "adapter_model.safetensors" if is_lora else "model.safetensors"
         save_file({k: v.contiguous() for k, v in trial_sd.items()}, str(trial_dir / out_fn))
         if is_lora:
-            base = WhisperForConditionalGeneration.from_pretrained(args.base_model, torch_dtype=dtype)
+            try:
+                base = WhisperForConditionalGeneration.from_pretrained(args.base_model, torch_dtype=dtype, attn_implementation="sdpa")
+            except Exception:
+                base = WhisperForConditionalGeneration.from_pretrained(args.base_model, torch_dtype=dtype)
             m = PeftModel.from_pretrained(base, str(trial_dir)).to(device)
         else:
-            m = WhisperForConditionalGeneration.from_pretrained(str(trial_dir), torch_dtype=dtype).to(device)
-        ev = evaluate_model(m, proc, eval_sets, device=device, dtype=dtype, batch_size=8, eval_beams=2, chunk_eval_sec=29.0)
+            try:
+                m = WhisperForConditionalGeneration.from_pretrained(str(trial_dir), torch_dtype=dtype, attn_implementation="sdpa").to(device)
+            except Exception:
+                m = WhisperForConditionalGeneration.from_pretrained(str(trial_dir), torch_dtype=dtype).to(device)
+        ev = evaluate_model(m, proc, eval_sets, device=device, dtype=dtype, batch_size=eval_bs, eval_beams=2, chunk_eval_sec=29.0)
         sc = _asr_weighted_wer(ev)
         print(f"[soup-v3] Trial soup ({len(trial_group)} models) -> weighted_wer={sc:.2f}% vs best={best_sc:.2f}%", flush=True)
         del m
@@ -439,6 +492,8 @@ def _run_pseudo(args, hf_tok: str | None) -> int:
         flush=True,
     )
 
+    _enable_cuda_fast_math()
+    pseudo_bs = _vram_eval_batch_size(device)
     candidates: list[dict[str, Any]] = []
     batch_wavs: list[Any] = []
     batch_meta: list[tuple[float, bytes]] = []
@@ -484,7 +539,7 @@ def _run_pseudo(args, hf_tok: str | None) -> int:
                     seen_clips += 1
                     if seen_clips % 200 == 0:
                         print(f"[pseudo-v3] Scanned {seen_clips}/{args.max_clips} clips...", flush=True)
-                    if len(batch_wavs) >= 8:
+                    if len(batch_wavs) >= pseudo_bs:
                         _flush_batch()
         finally:
             tp.unlink(missing_ok=True)
@@ -550,11 +605,13 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
 
     whisper_candidates = [
         ("turbo_root", "muhib-karim/shobdo-v3-asr", "", "openai/whisper-large-v3-turbo", 1.4),
+        ("turbo_soup", "muhib-karim/shobdo-v3-asr", "challengers/asr_v6_soup", "openai/whisper-large-v3-turbo", 1.45),
         ("turbo_full", "muhib-karim/shobdo-v3-asr", "challengers/asr_v5_turbo_full", "openai/whisper-large-v3-turbo", 1.3),
         ("large_v3", "muhib-karim/shobdo-v3-asr", "challengers/asr_v5_largev3_emb", "openai/whisper-large-v3", 1.3),
         ("medium_full", "muhib-karim/shobdo-v3-asr", "challengers/asr_v5_medium_full", "openai/whisper-medium", 1.1),
         ("mobile_small", "muhib-karim/shobdo-v3-asr-mobile", "", "openai/whisper-small", 0.9),
     ]
+    ens_bs = _vram_eval_batch_size(device)
     for sname, repo_id, sub, base_m, wt in whisper_candidates:
         cdir = _download_ckpt_dir(repo_id, sub, work_dir / sname, hf_tok)
         if cdir is None:
@@ -577,7 +634,7 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
                 flat_wavs.extend(wins)
                 spans.append((s_i, len(flat_wavs)))
             win_texts: list[str] = []
-            batch_sz = 8
+            batch_sz = ens_bs
             for idx0 in range(0, len(flat_wavs), batch_sz):
                 wbatch = flat_wavs[idx0 : idx0 + batch_sz]
                 feats = proc.feature_extractor(wbatch, sampling_rate=16000, return_tensors="pt").input_features.to(device=device, dtype=feat_dtype)
@@ -618,17 +675,46 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
             per_system_hyps["w2vbert_ctc"] = {}
             system_weights["w2vbert_ctc"] = 1.35
             for sp, items in eval_sets.items():
-                hyps_sp = []
-                for it in items:
-                    wav = _load_pcm16(Path(it["path"]))
-                    inp = proc.feature_extractor([wav], sampling_rate=16000, padding=True, return_tensors="pt")
+                hyps_sp: list[str] = []
+                lm_logits_sp: list[Any] = []
+                greedy_sp: list[str] = []
+                for idx0 in range(0, len(items), ens_bs):
+                    batch = items[idx0 : idx0 + ens_bs]
+                    wavs = [_load_pcm16(Path(it["path"])) for it in batch]
+                    inp = proc.feature_extractor(wavs, sampling_rate=16000, padding=True, return_tensors="pt")
+                    feats_c = inp.input_features.to(device=device, dtype=dtype)
+                    attn_c = inp.attention_mask.to(device=device) if "attention_mask" in inp else None
                     with torch.inference_mode():
-                        out = m_ctc(input_features=inp.input_features.to(device=device, dtype=dtype), attention_mask=inp.attention_mask.to(device=device))
-                    if ctc_dec is not None:
-                        txt = ctc_dec.decode(out.logits.float().cpu().numpy()[0], beam_width=64)
+                        out = m_ctc(input_features=feats_c, attention_mask=attn_c)
+                    logits_np = out.logits.float().cpu().numpy()
+                    g_txts = proc.tokenizer.batch_decode(out.logits.argmax(dim=-1).cpu().tolist())
+                    for bi, g_txt in enumerate(g_txts):
+                        g_n = normalize_eval_text(g_txt) or "<empty>"
+                        greedy_sp.append(g_n)
+                        if ctc_dec is not None:
+                            valid_in = int(attn_c[bi].sum().item()) if attn_c is not None else feats_c.shape[1]
+                            out_len = max(1, min(logits_np.shape[1], int(round(logits_np.shape[1] * valid_in / max(1, feats_c.shape[1])))))
+                            lm_logits_sp.append(logits_np[bi, :out_len])
+                if ctc_dec is not None and lm_logits_sp:
+                    dec_batch = None
+                    if hasattr(ctc_dec, "decode_batch") and len(lm_logits_sp) > 1:
+                        try:
+                            import multiprocessing
+
+                            with multiprocessing.get_context("fork").Pool(min(8, max(2, os.cpu_count() or 2))) as pool:
+                                dec_batch = list(ctc_dec.decode_batch(pool, lm_logits_sp, beam_width=64))
+                        except Exception:
+                            dec_batch = None
+                    if dec_batch is not None and len(dec_batch) == len(greedy_sp):
+                        hyps_sp = [normalize_eval_text(t) or "<empty>" for t in dec_batch]
                     else:
-                        txt = proc.tokenizer.batch_decode(out.logits.argmax(dim=-1).cpu().tolist())[0]
-                    hyps_sp.append(normalize_eval_text(txt) or "<empty>")
+                        for arr, g_n in zip(lm_logits_sp, greedy_sp):
+                            try:
+                                hyps_sp.append(normalize_eval_text(ctc_dec.decode(arr, beam_width=64)) or "<empty>")
+                            except Exception:
+                                hyps_sp.append(g_n)
+                else:
+                    hyps_sp = greedy_sp
                 per_system_hyps["w2vbert_ctc"][sp] = hyps_sp
             del m_ctc
             torch.cuda.empty_cache()
@@ -645,7 +731,7 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
             continue
         try:
             from peft import PeftModel
-            from scripts.v3.train_qwen3_asr_v3 import _format_prompt_and_target, _load_qwen3_asr
+            from scripts.v3.train_qwen3_asr_v3 import _format_prompt_and_target, _format_prompt_batch, _iter_qwen_submodules, _load_qwen3_asr
 
             q_base_m, q_proc, _ = _load_qwen3_asr(q_base, dtype, hf_tok)
             if (q_dir / "adapter_config.json").is_file():
@@ -653,22 +739,73 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
             else:
                 q_m, q_proc, _ = _load_qwen3_asr(str(q_dir), dtype, hf_tok)
             q_m.to(device).eval()
+            for node in _iter_qwen_submodules(q_m):
+                cfg = getattr(node, "config", None)
+                if cfg is not None and hasattr(cfg, "use_cache"):
+                    try:
+                        cfg.use_cache = True
+                    except Exception:
+                        pass
+                if bool(getattr(node, "is_gradient_checkpointing", False)) and callable(getattr(node, "gradient_checkpointing_disable", None)):
+                    try:
+                        node.gradient_checkpointing_disable()
+                    except Exception:
+                        pass
             per_system_hyps[q_name] = {}
             system_weights[q_name] = q_wt
             tok_q = getattr(q_proc, "tokenizer", q_proc)
+            q_pad_id = getattr(tok_q, "pad_token_id", None)
+            if q_pad_id is None:
+                q_pad_id = getattr(tok_q, "eos_token_id", None)
+            q_bs = max(1, min(8, ens_bs // 2))
             for sp, items in eval_sets.items():
                 hyps_sp = []
-                for it in items:
-                    wav = _load_pcm16(Path(it["path"]))
-                    pinp, plen = _format_prompt_and_target(q_proc, wav, target_text=None)
-                    pinp_dev = {k: (v.to(device=device, dtype=dtype) if hasattr(v, "dtype") and v.is_floating_point() else v.to(device=device)) for k, v in pinp.items() if hasattr(v, "to")}
-                    with torch.inference_mode():
-                        gen_q = q_m.generate(**pinp_dev, max_new_tokens=300, do_sample=False)
-                    gen_suf = gen_q[:, plen:] if gen_q.shape[1] > plen else gen_q
-                    q_txt = tok_q.batch_decode(gen_suf, skip_special_tokens=True)[0]
-                    if "<asr_text>" in q_txt:
-                        q_txt = q_txt.split("<asr_text>", 1)[-1]
-                    hyps_sp.append(normalize_eval_text(q_txt) or "<empty>")
+                idx_q = 0
+                while idx_q < len(items):
+                    chunk = items[idx_q : idx_q + q_bs]
+                    wavs_q = [_load_pcm16(Path(it["path"])) for it in chunk]
+                    if q_bs > 1:
+                        try:
+                            pinp, plen = _format_prompt_batch(q_proc, wavs_q, target_texts=None)
+                            pinp_dev = {k: (v.to(device=device, dtype=dtype) if hasattr(v, "dtype") and v.is_floating_point() else v.to(device=device)) for k, v in pinp.items() if hasattr(v, "to")}
+                            g_kw: dict[str, Any] = {"max_new_tokens": 300, "do_sample": False}
+                            if q_pad_id is not None:
+                                g_kw["pad_token_id"] = q_pad_id
+                            with torch.inference_mode():
+                                gen_q = q_m.generate(**pinp_dev, **g_kw)
+                            gen_ids = getattr(gen_q, "sequences", gen_q)
+                            gen_suf = (
+                                gen_ids[:, plen:]
+                                if (hasattr(gen_ids, "shape") and len(gen_ids.shape) >= 2 and gen_ids.shape[1] > plen)
+                                else gen_ids
+                            )
+                            for q_txt in tok_q.batch_decode(gen_suf, skip_special_tokens=True):
+                                if "<asr_text>" in q_txt:
+                                    q_txt = q_txt.split("<asr_text>", 1)[-1]
+                                hyps_sp.append(normalize_eval_text(q_txt) or "<empty>")
+                            idx_q += len(chunk)
+                            continue
+                        except Exception:
+                            q_bs = 1
+                    for wav in wavs_q:
+                        pinp, plen = _format_prompt_and_target(q_proc, wav, target_text=None)
+                        pinp_dev = {k: (v.to(device=device, dtype=dtype) if hasattr(v, "dtype") and v.is_floating_point() else v.to(device=device)) for k, v in pinp.items() if hasattr(v, "to")}
+                        g_kw = {"max_new_tokens": 300, "do_sample": False}
+                        if q_pad_id is not None:
+                            g_kw["pad_token_id"] = q_pad_id
+                        with torch.inference_mode():
+                            gen_q = q_m.generate(**pinp_dev, **g_kw)
+                        gen_ids = getattr(gen_q, "sequences", gen_q)
+                        gen_suf = (
+                            gen_ids[:, plen:]
+                            if (hasattr(gen_ids, "shape") and len(gen_ids.shape) >= 2 and gen_ids.shape[1] > plen)
+                            else gen_ids
+                        )
+                        q_txt = tok_q.batch_decode(gen_suf, skip_special_tokens=True)[0]
+                        if "<asr_text>" in q_txt:
+                            q_txt = q_txt.split("<asr_text>", 1)[-1]
+                        hyps_sp.append(normalize_eval_text(q_txt) or "<empty>")
+                    idx_q += len(chunk)
                 per_system_hyps[q_name][sp] = hyps_sp
             del q_m
             torch.cuda.empty_cache()

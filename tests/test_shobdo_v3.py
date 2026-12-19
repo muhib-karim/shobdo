@@ -4282,6 +4282,304 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
         self.assertEqual(re_enable_kwargs, [{"gradient_checkpointing_kwargs": {"use_reentrant": False}}])
         self.assertEqual(train_called, [True])
 
+    def test_three_lane_scheduler_tpu_overflow_and_t4_release(self) -> None:
+        ar_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_3lane")
+        launch_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py", "shobdo_test_launch_3lane")
+
+        # Hardware label classification
+        for hi in ("H100", "NVIDIA A100-SXM4-80GB", "G4", "NVIDIA L4", "L4"):
+            self.assertTrue(ar_mod._is_high_tier_gpu(hi), hi)
+        for non_hi in ("T4", "T4-HM", "Tesla T4", "CPU", "CPU-HM", "TPU", "v5e-1", "provisioning", "warm", "Colab"):
+            self.assertFalse(ar_mod._is_high_tier_gpu(non_hi), non_hi)
+        for tpu_lbl in ("TPU", "v5e-1", "V5E1", "V6E1"):
+            self.assertTrue(ar_mod._is_tpu_label(tpu_lbl), tpu_lbl)
+        self.assertFalse(ar_mod._is_tpu_label("Tesla T4"))
+
+        # TPU launcher flags
+        self.assertEqual(launch_mod._tier_flags("V5E1"), (["--tpu", "v5e1"], 75))
+        self.assertEqual(launch_mod._tier_flags("V6E1"), (["--tpu", "v6e1"], 60))
+
+        # Smart 412 backoff only increases when has_active_gpu=True and not HTTP 503
+        bo_default = {"muhib": 0.0, "karim": 0.0}
+        dead_default = {"muhib": 0.0, "karim": 0.0}
+        spec_gpu = {"exp_id": "G1", "track": "asr_flagship", "hf_repo": "r/a", "hf_subdir": "c", "preferred_account": "muhib", "script": "scripts/v3/train_asr_v3.py", "tiers": "H100,A100,G4,L4,T4-HM,T4"}
+        ar_mod._handle_alloc_failure(spec_gpu, "muhib", [], bo_default, dead_default, "Allocation refused (precondition failed)", 100.0)
+        self.assertAlmostEqual(bo_default["muhib"], 190.0)
+        bo_active = {"muhib": 0.0, "karim": 0.0}
+        ar_mod._handle_alloc_failure(spec_gpu, "muhib", [], bo_active, dead_default, "Allocation refused (precondition failed)", 100.0, has_active_gpu=True)
+        self.assertAlmostEqual(bo_active["muhib"], 280.0)
+
+        # TPU overflow while both accounts are under GPU 412 backoff
+        spec_ctc = {"exp_id": "C1", "track": "asr_w2vbert", "hf_repo": "r/c", "hf_subdir": "", "preferred_account": "karim", "script": "scripts/v3/train_w2vbert_ctc_v3.py", "tiers": "H100,A100,G4,L4,T4-HM,T4"}
+        spec_qwen = {"exp_id": "Q1", "track": "asr_qwen3", "hf_repo": "r/q", "hf_subdir": "", "preferred_account": "muhib", "script": "scripts/v3/train_qwen3_asr_v3.py", "tiers": "H100,A100,G4,L4,T4-HM,T4"}
+        self.assertTrue(ar_mod._is_tpu_capable_spec(spec_gpu))
+        self.assertTrue(ar_mod._is_tpu_capable_spec(spec_ctc))
+        self.assertFalse(ar_mod._is_tpu_capable_spec(spec_qwen))
+
+        sel_tpu = ar_mod._select_next_experiment(
+            [spec_qwen, spec_ctc],
+            {},
+            account_counts={"muhib": 1, "karim": 1},
+            backoff_until={"muhib": 900.0, "karim": 900.0},
+            cpu_backoff_until={"muhib": 900.0, "karim": 900.0},
+            tpu_backoff_until={"muhib": 0.0, "karim": 0.0},
+            warm_sessions={},
+            warm_tpu_sessions={},
+            now_mono=100.0,
+        )
+        self.assertEqual(sel_tpu, (1, "karim"))
+        lane = ar_mod._choose_dispatch_lane(
+            spec_ctc,
+            "karim",
+            warm_sessions={},
+            warm_tpu_sessions={},
+            fresh_gpu_ok=False,
+            fresh_tpu_ok=True,
+        )
+        self.assertEqual(lane, "tpu")
+
+        # Keep T4s out of warm pool (verified via source contract)
+        ar_src = (REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py").read_text(encoding="utf-8")
+        self.assertIn("elif can_warm_base and _is_high_tier_gpu(str(gpu_used)):", ar_src)
+        self.assertIn("if can_warm_base and _is_tpu_label(str(gpu_used)):", ar_src)
+        self.assertEqual(ar_mod.DEAD_TIER_TTL_S, 600.0)
+
+    def test_vram_and_tpu_batch_configs_and_oom_retry(self) -> None:
+        asr_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py", "shobdo_test_asr_perf")
+        qwen_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_qwen3_asr_v3.py", "shobdo_test_qwen_perf")
+        ctc_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_w2vbert_ctc_v3.py", "shobdo_test_ctc_perf")
+        soup_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "model_soup_v3.py", "shobdo_test_soup_perf")
+
+        # Whisper batch configs
+        h100_cfg = asr_mod._compute_asr_batch_config("openai/whisper-large-v3-turbo", 80.0, False)
+        self.assertEqual((h100_cfg["train_bs"], h100_cfg["eval_bs"], h100_cfg["use_grad_ckpt"]), (32, 48, False))
+        a100_cfg = asr_mod._compute_asr_batch_config("openai/whisper-large-v3", 40.0, True)
+        self.assertEqual((a100_cfg["train_bs"], a100_cfg["eval_bs"], a100_cfg["use_grad_ckpt"]), (8, 24, True))
+        l4_cfg = asr_mod._compute_asr_batch_config("openai/whisper-small", 24.0, True)
+        self.assertEqual((l4_cfg["train_bs"], l4_cfg["eval_bs"], l4_cfg["use_grad_ckpt"]), (16, 20, False))
+        t4_cfg = asr_mod._compute_asr_batch_config("openai/whisper-large-v3-turbo", 15.0, False)
+        self.assertEqual((t4_cfg["train_bs"], t4_cfg["eval_bs"], t4_cfg["use_grad_ckpt"]), (4, 12, True))
+        tpu_sm = asr_mod._compute_asr_batch_config("openai/whisper-small", 16.0, True, backend="tpu")
+        self.assertEqual((tpu_sm["train_bs"], tpu_sm["eval_bs"], tpu_sm["use_grad_ckpt"]), (16, 16, False))
+        tpu_tb = asr_mod._compute_asr_batch_config("openai/whisper-large-v3-turbo", 16.0, False, backend="tpu")
+        self.assertEqual((tpu_tb["train_bs"], tpu_tb["eval_bs"], tpu_tb["use_grad_ckpt"]), (8, 8, False))
+
+        # Qwen3 & CTC batch configs + --source-weights CLI
+        self.assertEqual(qwen_mod._compute_qwen_batch_config("Qwen/Qwen3-ASR-1.7B", 80.0, False)["eval_bs"], 16)
+        self.assertEqual(qwen_mod._compute_qwen_batch_config("Qwen/Qwen3-ASR-0.6B", 40.0, False)["use_grad_ckpt"], False)
+        self.assertEqual(qwen_mod._compute_qwen_batch_config("Qwen/Qwen3-ASR-1.7B", 15.0, False)["train_bs"], 1)
+        self.assertEqual(qwen_mod.build_parser().parse_args(["--source-weights", "ben10=0.4"]).source_weights, "ben10=0.4")
+        self.assertEqual(ctc_mod._compute_ctc_batch_config(80.0)["train_bs"], 32)
+        self.assertEqual(ctc_mod._compute_ctc_batch_config(16.0, backend="tpu")["eval_bs"], 8)
+        self.assertEqual(ctc_mod.build_parser().parse_args(["--source-weights", "ben10=0.4"]).source_weights, "ben10=0.4")
+        self.assertEqual(soup_mod._vram_eval_batch_size("cpu"), 8)
+
+        # Native torch.accelerator TPU device detection
+        fake_torch = types.SimpleNamespace(
+            cuda=types.SimpleNamespace(is_available=lambda: False),
+            accelerator=types.SimpleNamespace(is_available=lambda: True, current_accelerator=lambda: "tpu"),
+            tpu=types.SimpleNamespace(get_device_properties=lambda: types.SimpleNamespace(total_memory=17179869184)),
+        )
+        self.assertEqual(asr_mod._resolve_asr_device(fake_torch)[:3], ("tpu:0", "tpu", 17.179869184))
+
+        # evaluate_model OOM half-batch retry
+        seen_bs: list[int] = []
+
+        class _FakeTensor:
+            def to(self, **_kw: Any) -> Any:
+                return self
+
+        class _FakeFeats:
+            def __init__(self, n: int) -> None:
+                self.n = n
+
+            @property
+            def input_features(self) -> Any:
+                return self
+
+            def to(self, **_kw: Any) -> Any:
+                return self
+
+        class _FakeOomModel:
+            config = types.SimpleNamespace(use_cache=False)
+
+            def eval(self) -> None:
+                pass
+
+            def train(self) -> None:
+                pass
+
+            def generate(self, input_features: Any, **kwargs: Any) -> Any:
+                seen_bs.append(input_features.n)
+                if input_features.n > 2:
+                    raise RuntimeError("CUDA out of memory")
+                return ["ok"] * input_features.n
+
+        class _FakeProc:
+            class _FE:
+                def __call__(self, wavs: list[Any], **_kw: Any) -> Any:
+                    return _FakeFeats(len(wavs))
+
+            feature_extractor = _FE()
+
+            def batch_decode(self, gen: list[str], skip_special_tokens: bool = True) -> list[str]:
+                return list(gen)
+
+        t_mod = types.ModuleType("torch")
+        t_mod.inference_mode = contextlib.nullcontext
+        t_mod.cuda = types.SimpleNamespace(OutOfMemoryError=RuntimeError, empty_cache=lambda: None)
+        j_mod = types.ModuleType("jiwer")
+        j_mod.wer = lambda refs, hyps: 0.0
+        j_mod.cer = lambda refs, hyps: 0.0
+        with (
+            mock.patch.dict(sys.modules, {"torch": t_mod, "jiwer": j_mod}),
+            mock.patch.object(asr_mod, "_load_pcm16", return_value=[0.0] * 160),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            asr_mod.evaluate_model(
+                _FakeOomModel(),
+                _FakeProc(),
+                {"fleurs_bn_test": [{"path": f"p{i}", "norm": "ok"} for i in range(4)]},
+                device="cuda",
+                dtype="fp16",
+                batch_size=4,
+            )
+        self.assertEqual(seen_bs, [4, 2, 2])
+
+    def test_qwen3_batched_eval_and_ensemble_guards(self) -> None:
+        real_asr_mod = importlib.import_module("scripts.v3.train_asr_v3")
+        qwen_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_qwen3_asr_v3.py", "shobdo_test_qbatch")
+        soup_src = (REPO_ROOT / "scripts" / "v3" / "model_soup_v3.py").read_text(encoding="utf-8")
+
+        self.assertIn("_iter_qwen_submodules", soup_src)
+        self.assertIn('gen_ids = getattr(gen_q, "sequences", gen_q)', soup_src)
+        self.assertIn("turbo_soup", soup_src)
+
+        pad_sides_seen: list[str] = []
+        gen_kwargs_seen: list[dict[str, Any]] = []
+
+        class _FakeIds:
+            def __init__(self, rows: list[list[int]]) -> None:
+                self._rows = rows
+                self.shape = (len(rows), len(rows[0]))
+
+            def to(self, **_kw: Any) -> Any:
+                return self
+
+            def __getitem__(self, sl: Any) -> Any:
+                _, col_sl = sl
+                return [r[col_sl] for r in self._rows]
+
+        class _FakeTok:
+            def __init__(self) -> None:
+                self.padding_side = "right"
+                self.pad_token_id = 0
+                self.eos_token_id = 2
+
+            def batch_decode(self, seqs: Any, skip_special_tokens: bool = True) -> list[str]:
+                return [f"<asr_text>বাংলা" for _ in seqs]
+
+        class _FakeProc:
+            def __init__(self) -> None:
+                self.tokenizer = _FakeTok()
+
+            def __call__(self, text: list[str], **_kw: Any) -> dict[str, Any]:
+                pad_sides_seen.append(self.tokenizer.padding_side)
+                return {"input_ids": _FakeIds([[1, 2, 3] for _ in text])}
+
+        class _FakeModel:
+            def eval(self) -> None:
+                pass
+
+            def train(self) -> None:
+                pass
+
+            def generate(self, **kw: Any) -> Any:
+                gen_kwargs_seen.append(dict(kw))
+                if len(gen_kwargs_seen) == 1:
+                    raise RuntimeError("simulated batch failure")
+                return types.SimpleNamespace(sequences=_FakeIds([[1, 2, 3, 4]]))
+
+        torch_mod = types.ModuleType("torch")
+        torch_mod.inference_mode = contextlib.nullcontext
+        j_mod = types.ModuleType("jiwer")
+        j_mod.wer = lambda refs, hyps: 0.0 if refs == hyps else 1.0
+        j_mod.cer = lambda refs, hyps: 0.0 if refs == hyps else 1.0
+
+        proc = _FakeProc()
+        eval_sets = {"fleurs_bn_test": [{"path": "a", "norm": "বাংলা"}, {"path": "b", "norm": "বাংলা"}]}
+        with (
+            mock.patch.dict(sys.modules, {"torch": torch_mod, "jiwer": j_mod}),
+            mock.patch.object(real_asr_mod, "_load_pcm16", return_value=[0.0] * 160),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            ev = qwen_mod.evaluate_qwen3(_FakeModel(), proc, None, eval_sets, device="cpu", dtype="fp32", batch_size=2)
+        self.assertEqual(ev["fleurs_bn_test"]["wer_pct"], 0.0)
+        self.assertEqual(pad_sides_seen[0], "left")
+        self.assertEqual(proc.tokenizer.padding_side, "right")
+        self.assertTrue(all(kw.get("pad_token_id") == 0 for kw in gen_kwargs_seen))
+        self.assertEqual(len(gen_kwargs_seen), 3)  # 1 failed batch + 2 single-item fallbacks
+
+    def test_research_graph_wave2_expansions_and_branch_dedup(self) -> None:
+        rg = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_wave2")
+        cat = {c["exp_id"]: c for c in rg._seed_v6_catalog()}
+        g = {
+            "nodes": {
+                "V3-KENLM-5G": {"exp_id": "V3-KENLM-5G", "track": "asr_kenlm", "status": "KEEP"},
+                "V3-ASR-FULL-02": {"exp_id": "V3-ASR-FULL-02", "track": "asr_full", "status": "DISCARD"},
+                "V3-PSEUDO-01": {"exp_id": "V3-PSEUDO-01", "track": "asr_pseudo", "status": "KEEP"},
+                "V3-ENS-EVAL-01": {"exp_id": "V3-ENS-EVAL-01", "track": "asr_ensemble", "status": "KEEP"},
+                "V3-ASR-ROOT-V6": {
+                    "exp_id": "V3-ASR-ROOT-V6",
+                    "track": "asr_flagship",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr",
+                    "hf_subdir": "",
+                    "script": "scripts/v3/train_asr_v3.py",
+                    "status": "KEEP",
+                    "composite_wer": 36.5,
+                    "split_wers": {"ben10": 77.0},
+                    "args": list(cat["V3-ASR-ROOT-V6"]["args"]),
+                },
+                "V3-ASR-ROOT-V6-M1": {
+                    "exp_id": "V3-ASR-ROOT-V6-M1",
+                    "parent_id": "V3-ASR-ROOT-V6",
+                    "track": "asr_flagship",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr",
+                    "hf_subdir": "",
+                    "script": "scripts/v3/train_asr_v3.py",
+                    "status": "KEEP",
+                    "composite_wer": 32.8,
+                    "split_wers": {"ben10": 72.8},
+                    "args": list(cat["V3-ASR-ROOT-V6"]["args"]),
+                },
+                "V3-W2VBERT-01": {
+                    "exp_id": "V3-W2VBERT-01",
+                    "track": "asr_w2vbert",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr-ctc",
+                    "hf_subdir": "",
+                    "script": "scripts/v3/train_w2vbert_ctc_v3.py",
+                    "status": "KEEP",
+                    "composite_wer": 41.9,
+                    "split_wers": {"ben10": 83.4},
+                    "args": list(cat["V3-W2VBERT-01"]["args"]),
+                },
+            },
+            "families": {},
+        }
+        props = rg.propose_next_experiments(g, active_ids=set(), pending_ids=set(), corpus_ready=True, kenlm_ready=True)
+        by_id = {p["exp_id"]: p for p in props}
+        self.assertIn("V3-KENLM-5G-V2", by_id)
+        self.assertEqual(by_id["V3-KENLM-5G-V2"]["tiers"], "CPU-HM,CPU")
+        self.assertFalse(by_id["V3-KENLM-5G-V2"]["keep_warm"])
+        self.assertIn("V3-ASR-FULL-03", by_id)
+        self.assertIn("V3-ASR-DISTILL-01", by_id)
+        self.assertIn("V3-ENS-EVAL-02", by_id)
+        self.assertIn("V3-W2VBERT-01-M1", by_id)
+        self.assertIn("--source-weights", by_id["V3-W2VBERT-01-M1"]["args"])
+        # Branch dedup: only best flagship node (M1) spawns child, not V3-ASR-ROOT-V6
+        self.assertIn("V3-ASR-ROOT-V6-M1-M1", by_id)
+        self.assertNotIn("V3-ASR-ROOT-V6-M2", by_id)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -162,8 +162,10 @@ def _tier_flags(tier: str) -> tuple[list[str], int]:
         return ["--gpu", "T4", "--high-mem"], 75
     if t in ("T4", "L4", "G4", "A100", "H100"):
         return ["--gpu", t], 45
-    if t in ("V5E1", "V6E1"):
-        return ["--tpu", t], 45
+    if t == "V5E1":
+        return ["--tpu", "v5e1"], 75
+    if t == "V6E1":
+        return ["--tpu", "v6e1"], 60
     raise ValueError(f"Unsupported tier: {tier!r}")
 
 
@@ -385,6 +387,7 @@ def main() -> int:
 
     try:
         if allocated_tier is None:
+            alloc_summary: list[str] = []
             for tier in [t.strip() for t in args.tiers.split(",") if t.strip()]:
                 flags, tmo = _tier_flags(tier)
                 print(f"[v3-launch] Trying {args.account}/{args.session} tier={tier} (timeout={tmo}s)...", flush=True)
@@ -396,13 +399,23 @@ def main() -> int:
                     allocated_tier = tier
                     print(f"[v3-launch] Provisioned {args.session} on tier={tier}", flush=True)
                     break
-                err_tail = ((res.stdout or "") + "\n" + (res.stderr or "")).strip().splitlines()
+                err_raw = (res.stdout or "") + "\n" + (res.stderr or "")
+                err_tail = err_raw.strip().splitlines()
                 print(f"[v3-launch] Tier {tier} unavailable (rc={res.returncode}): {err_tail[-1] if err_tail else ''}", flush=True)
+                low_err = err_raw.lower()
                 if res.returncode == 124:
+                    alloc_summary.append(f"{tier}=timeout")
                     # Ensure a late-arriving assignment isn't left behind
                     subprocess.run(["timeout", "20", *base, "stop", "-s", args.session], env=env, capture_output=True, check=False)
+                elif "503" in low_err or "502" in low_err or "504" in low_err or "service unavailable" in low_err:
+                    alloc_summary.append(f"{tier}=503")
+                elif "precondition" in low_err or "allocation refused" in low_err or "412" in low_err:
+                    alloc_summary.append(f"{tier}=412")
+                else:
+                    alloc_summary.append(f"{tier}=rc{res.returncode}")
 
         if not allocated_tier:
+            print(f"[v3-launch] Allocation summary for {args.account}/{args.session}: {', '.join(alloc_summary)}", flush=True)
             raise RuntimeError(f"All requested tiers failed for {args.session}: {args.tiers}")
 
         if not attached_mode:
@@ -419,8 +432,12 @@ def main() -> int:
                 )
             elif is_tpu_tier:
                 probe_input = (
-                    "import os; "
-                    "print('TPU:', os.environ.get('TPU_NAME', 'tpu'), '| CPU:', os.cpu_count(), '| RAM_GB:', "
+                    "import importlib.util, os; "
+                    "has_tt = importlib.util.find_spec('torch_tpu') is not None; "
+                    "t_name = os.environ.get('TPU_ACCELERATOR_TYPE') or os.environ.get('TPU_NAME') or "
+                    + repr(tier_u)
+                    + "; "
+                    "print('TPU:', t_name, '| torch_tpu=' + str(has_tt), '| PJRT_DEVICE=' + str(os.environ.get('PJRT_DEVICE', '')), '| CPU:', os.cpu_count(), '| RAM_GB:', "
                     "round(os.sysconf('SC_PAGE_SIZE')*os.sysconf('SC_PHYS_PAGES')/1e9, 1))\n"
                 )
             else:
@@ -488,6 +505,18 @@ def main() -> int:
                     "    cmd_args = ' '.join(shlex.quote(str(x)) for x in extra)\n"
                     "    wrapper = Path('/content/launch_v3.sh')\n"
                     f"    script_path = '/content/shobdo/' + {script_repr}\n"
+                    "    tpu_env_lines = ''\n"
+                    f"    if {is_tpu_tier!r}:\n"
+                    "        _tpu_keys = ('PJRT_DEVICE', 'XRT_TPU_CONFIG', 'TPU_ACCELERATOR_TYPE', 'TPU_CHIPS_PER_HOST_BOUNDS', 'TPU_NAME', 'COLAB_TPU_ADDR', 'LIBTPU_INIT_ARGS')\n"
+                    "        _exports = []\n"
+                    "        for _k in _tpu_keys:\n"
+                    "            _v = os.environ.get(_k)\n"
+                    "            if _k == 'PJRT_DEVICE' and not _v:\n"
+                    "                _v = 'TPU'\n"
+                    "            if _v:\n"
+                    "                _exports.append(f'export {_k}={shlex.quote(_v)}')\n"
+                    "        if _exports:\n"
+                    "            tpu_env_lines = '\\n'.join(_exports) + '\\n'\n"
                     "    wrapper.write_text(\n"
                     "        '#!/usr/bin/env bash\\n'\n"
                     "        'export PYTHONPATH=/content/shobdo\\n'\n"
@@ -502,6 +531,7 @@ def main() -> int:
                     "        'export TRANSFORMERS_NO_JAX=1\\n'\n"
                     "        'export USE_TORCH=1\\n'\n"
                     "        'export TF_CPP_MIN_LOG_LEVEL=3\\n'\n"
+                    "        + tpu_env_lines +\n"
                     "        'export SHOBDO_HF_TOKEN_FILE=/content/.shobdo_hf_token\\n'\n"
                     "        'export HF_TOKEN=\"$(cat /content/.shobdo_hf_token)\"\\n'\n"
                     "        'export HUGGINGFACE_HUB_TOKEN=\"$HF_TOKEN\"\\n'\n"

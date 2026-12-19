@@ -6,8 +6,11 @@ from __future__ import annotations
 import argparse
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
+import contextlib
 import csv
 import gc
+import importlib.metadata
+import importlib.util
 import io
 import json
 import os
@@ -262,10 +265,30 @@ def _hf_download_retry(repo_id: str, filename: str, *, max_attempts: int = 8, **
     return Path(res)
 
 
+def _tpu_constraint_args() -> list[str]:
+    """Pin pre-installed torch/torch_tpu versions on Colab TPU VMs so pip never clobbers the TPU backend."""
+    has_tpu_pkg = importlib.util.find_spec("torch_tpu") is not None
+    if not has_tpu_pkg and os.environ.get("PJRT_DEVICE", "").upper() != "TPU" and not os.environ.get("TPU_ACCELERATOR_TYPE"):
+        return []
+    pins: list[str] = []
+    for pkg in ("torch", "torch_tpu", "torch-tpu"):
+        try:
+            ver = importlib.metadata.version(pkg)
+            pins.append(f"{pkg}=={ver}")
+        except Exception:
+            continue
+    if not pins:
+        return []
+    c_path = Path("/tmp/tpu_torch_constraint.txt")
+    c_path.write_text("\n".join(pins) + "\n", encoding="utf-8")
+    return ["-c", str(c_path)]
+
+
 def _ensure_deps(full_finetune: bool = False) -> None:
     pkgs = ["transformers>=4.49,<5", "peft", "accelerate", "soundfile", "librosa", "jiwer", "pyarrow", "huggingface_hub", "scipy"]
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", *pkgs], check=True)
-    if full_finetune:
+    c_args = _tpu_constraint_args()
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", *c_args, *pkgs], check=True)
+    if full_finetune and not c_args:
         subprocess.run([sys.executable, "-m", "pip", "install", "-q", "bitsandbytes"], check=False)
 
 
@@ -1363,6 +1386,106 @@ def _split_eval_windows(wav, *, sample_rate: int = 16000, max_sec: float = 29.0,
     return chunks
 
 
+def _resolve_asr_device(torch_mod: Any) -> tuple[str, str, float, bool]:
+    """Return (device_str, backend_str, vram_gb, use_bf16) preferring CUDA, then native torch_tpu, then CPU."""
+    if torch_mod.cuda.is_available():
+        cap_major = int(torch_mod.cuda.get_device_capability(0)[0])
+        vram_gb = float(torch_mod.cuda.get_device_properties(0).total_memory / 1e9)
+        return "cuda", "cuda", vram_gb, (cap_major >= 8)
+    accel_mod = getattr(torch_mod, "accelerator", None)
+    try:
+        if accel_mod is not None and callable(getattr(accel_mod, "is_available", None)) and accel_mod.is_available():
+            cur = str(accel_mod.current_accelerator() or "").lower()
+            if cur == "tpu":
+                mem_gb = 16.0
+                try:
+                    tpu_mod = getattr(torch_mod, "tpu", None)
+                    if tpu_mod is not None and callable(getattr(tpu_mod, "get_device_properties", None)):
+                        props = tpu_mod.get_device_properties()
+                        total_mem = float(getattr(props, "total_memory", 0.0) or 0.0)
+                        if total_mem > 0.0:
+                            mem_gb = total_mem / 1e9
+                except Exception:
+                    pass
+                return "tpu:0", "tpu", mem_gb, True
+    except Exception:
+        pass
+    return "cpu", "cpu", 0.0, False
+
+
+def _compute_asr_batch_config(
+    base_model: str,
+    vram_gb: float,
+    full_finetune: bool,
+    backend: str = "cuda",
+) -> dict[str, Any]:
+    """Choose VRAM- and backend-optimal Whisper train/eval batch sizes and gradient checkpointing."""
+    bm = str(base_model or "").lower()
+    is_small = "small" in bm
+    is_large_v3 = ("large-v3" in bm) and ("turbo" not in bm)
+    is_heavy = ("large" in bm) or ("medium" in bm)
+    if str(backend).lower() == "tpu":
+        if is_small:
+            return {"train_bs": 16, "grad_accum": 2, "eval_bs": 16, "use_grad_ckpt": False}
+        if (full_finetune and is_heavy) or is_large_v3:
+            return {"train_bs": 4, "grad_accum": 8, "eval_bs": 8, "use_grad_ckpt": True}
+        return {"train_bs": 8, "grad_accum": 4, "eval_bs": 8, "use_grad_ckpt": False}
+    if vram_gb >= 70.0:
+        return {
+            "train_bs": 32,
+            "grad_accum": 1,
+            "eval_bs": 32 if is_large_v3 else 48,
+            "use_grad_ckpt": False,
+        }
+    if vram_gb >= 38.0:
+        train_bs = 32 if is_small else (8 if (full_finetune and is_large_v3) else 16)
+        return {
+            "train_bs": train_bs,
+            "grad_accum": max(1, 32 // train_bs),
+            "eval_bs": 24 if is_large_v3 else 32,
+            "use_grad_ckpt": bool(full_finetune and is_large_v3),
+        }
+    if vram_gb >= 22.0:
+        train_bs = 16 if is_small else (8 if full_finetune else 12)
+        return {
+            "train_bs": train_bs,
+            "grad_accum": max(1, 32 // train_bs),
+            "eval_bs": 12 if is_large_v3 else 20,
+            "use_grad_ckpt": not is_small,
+        }
+    train_bs = 2 if (full_finetune and is_heavy) else 4
+    return {
+        "train_bs": train_bs,
+        "grad_accum": max(1, 32 // train_bs),
+        "eval_bs": 8 if is_large_v3 else 12,
+        "use_grad_ckpt": True,
+    }
+
+
+def _sync_device(torch_mod: Any, backend: str) -> None:
+    if backend == "tpu":
+        accel_mod = getattr(torch_mod, "accelerator", None)
+        if accel_mod is not None and callable(getattr(accel_mod, "synchronize", None)):
+            try:
+                accel_mod.synchronize()
+            except Exception:
+                pass
+
+
+def _save_model_safely(model: Any, processor: Any, save_dir: Path, backend: str, torch_mod: Any) -> None:
+    save_dir.mkdir(parents=True, exist_ok=True)
+    if backend == "tpu":
+        _sync_device(torch_mod, backend)
+        try:
+            cpu_sd = {k: v.detach().cpu().contiguous() for k, v in model.state_dict().items()}
+            model.save_pretrained(save_dir, state_dict=cpu_sd)
+        except TypeError:
+            model.save_pretrained(save_dir)
+    else:
+        model.save_pretrained(save_dir)
+    processor.save_pretrained(save_dir)
+
+
 def evaluate_model(
     model,
     processor,
@@ -1379,6 +1502,9 @@ def evaluate_model(
     import torch
 
     model.eval()
+    dev_s = str(device).lower()
+    is_cuda = dev_s.startswith("cuda")
+    is_tpu = dev_s.startswith("tpu")
     was_cache = getattr(model.config, "use_cache", True)
     model.config.use_cache = True
     feat_dtype = dtype
@@ -1398,25 +1524,43 @@ def evaluate_model(
         out_texts: list[str] = []
         last_log = time.monotonic()
         total_n = len(wav_list)
-        for idx0 in range(0, total_n, batch_size):
-            wbatch = wav_list[idx0 : idx0 + batch_size]
+        idx0 = 0
+        cur_bs = max(1, int(batch_size))
+        while idx0 < total_n:
+            wbatch = wav_list[idx0 : idx0 + cur_bs]
             feats = processor.feature_extractor(wbatch, sampling_rate=16000, return_tensors="pt").input_features.to(device=device, dtype=feat_dtype)
-            ac_ctx = autocast_fn("cuda", dtype=dtype, enabled=(device == "cuda")) if autocast_fn is not None else contextlib.nullcontext()
-            with torch.inference_mode(), ac_ctx:
-                gen = model.generate(
-                    input_features=feats,
-                    language="bn",
-                    task="transcribe",
-                    max_new_tokens=440,
-                    num_beams=beams,
-                    **extra_gen,
-                )
+            if is_cuda and autocast_fn is not None:
+                ac_ctx = autocast_fn("cuda", dtype=dtype, enabled=True)
+            elif is_tpu and autocast_fn is not None:
+                ac_ctx = autocast_fn("tpu", dtype=dtype, enabled=True)
+            else:
+                ac_ctx = contextlib.nullcontext()
+            try:
+                with torch.inference_mode(), ac_ctx:
+                    gen = model.generate(
+                        input_features=feats,
+                        language="bn",
+                        task="transcribe",
+                        max_new_tokens=440,
+                        num_beams=beams,
+                        **extra_gen,
+                    )
+            except RuntimeError as oom_exc:
+                oom_cls = getattr(getattr(torch, "cuda", None), "OutOfMemoryError", ())
+                is_oom = (isinstance(oom_exc, oom_cls) if oom_cls else False) or ("out of memory" in str(oom_exc).lower())
+                if is_oom and cur_bs > 1:
+                    if is_cuda:
+                        torch.cuda.empty_cache()
+                    cur_bs = max(1, cur_bs // 2)
+                    print(f"[asr-v3] Eval OOM; reducing eval batch_size -> {cur_bs}", flush=True)
+                    continue
+                raise
             out_texts.extend(processor.batch_decode(gen, skip_special_tokens=True))
-            done_n = min(total_n, idx0 + len(wbatch))
-            if split_name and total_n > batch_size and done_n < total_n:
+            idx0 += len(wbatch)
+            if split_name and total_n > cur_bs and idx0 < total_n:
                 now_m = time.monotonic()
                 if now_m - last_log >= progress_sec:
-                    print(f"[asr-v3]   eval {split_name}: {done_n}/{total_n} windows...", flush=True)
+                    print(f"[asr-v3]   eval {split_name}: {idx0}/{total_n} windows...", flush=True)
                     last_log = now_m
         return out_texts
 
@@ -1528,25 +1672,30 @@ def main() -> int:
     try:
         if hasattr(torch.backends, "cuda") and hasattr(torch.backends.cuda, "matmul"):
             torch.backends.cuda.matmul.allow_tf32 = True
+        if hasattr(torch.backends, "cudnn"):
+            torch.backends.cudnn.benchmark = True
+        if hasattr(torch, "set_float32_matmul_precision"):
+            torch.set_float32_matmul_precision("high")
     except Exception:
         pass
 
     t_start = time.monotonic()
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    use_bf16 = bool(device == "cuda" and torch.cuda.get_device_capability(0)[0] >= 8)
-    dtype = torch.bfloat16 if use_bf16 else (torch.float16 if device == "cuda" else torch.float32)
-    vram_gb = (torch.cuda.get_device_properties(0).total_memory / 1e9) if device == "cuda" else 0.0
-    bs = 16 if vram_gb >= 38 else (8 if vram_gb >= 22 else 4)
-    grad_accum = max(1, 32 // bs)
-    if args.full_finetune and ("large" in args.base_model.lower() or "medium" in args.base_model.lower()):
-        if vram_gb < 22:
-            bs = 2
-            grad_accum = 16
-        elif vram_gb < 38:
-            bs = 6
-            grad_accum = 5
+    device, backend, vram_gb, use_bf16 = _resolve_asr_device(torch)
+    is_cuda = backend == "cuda"
+    is_tpu = backend == "tpu"
+    dtype = torch.bfloat16 if use_bf16 else (torch.float16 if is_cuda else torch.float32)
+    bcfg = _compute_asr_batch_config(args.base_model, vram_gb, args.full_finetune, backend=backend)
+    bs = int(bcfg["train_bs"])
+    grad_accum = int(bcfg["grad_accum"])
+    eval_bs = int(bcfg["eval_bs"])
+    use_grad_ckpt = bool(bcfg["use_grad_ckpt"])
     lora_r = 0 if args.full_finetune else (args.lora_r if args.lora_r > 0 else (64 if vram_gb >= 38 else (48 if vram_gb >= 22 else 32)))
-    print(f"[asr-v3] device={device} vram={vram_gb:.1f}GB dtype={dtype} bs={bs} grad_accum={grad_accum} mode={'full_finetune' if args.full_finetune else f'lora_r={lora_r}'}", flush=True)
+    print(
+        f"[asr-v3] device={device} backend={backend} vram={vram_gb:.1f}GB dtype={dtype} "
+        f"bs={bs} grad_accum={grad_accum} eval_bs={eval_bs} grad_ckpt={use_grad_ckpt} "
+        f"mode={'full_finetune' if args.full_finetune else f'lora_r={lora_r}'}",
+        flush=True,
+    )
 
     cache_dir = Path("/content/v3_asr_cache")
     out_dir = Path("/content/v3_out")
@@ -1758,12 +1907,19 @@ def main() -> int:
             model = get_peft_model(base, lcfg)
 
     model.to(device)
-    for p_ in model.parameters():
-        if p_.requires_grad and p_.dtype != torch.float32:
-            p_.data = p_.data.float()
-    model.enable_input_require_grads()
-    # Whisper encoder starts at frozen conv1/conv2; force requires_grad into transformer blocks for gradient checkpointing
-    if not ("small" in args.base_model.lower() and vram_gb >= 22.0):
+    if is_tpu and args.full_finetune:
+        model.to(dtype=torch.bfloat16)
+    elif not is_tpu:
+        for p_ in model.parameters():
+            if p_.requires_grad and p_.dtype != torch.float32:
+                p_.data = p_.data.float()
+    else:
+        for p_ in model.parameters():
+            if p_.requires_grad and p_.dtype != torch.bfloat16:
+                p_.data = p_.data.to(torch.bfloat16)
+    if use_grad_ckpt:
+        model.enable_input_require_grads()
+        # Whisper encoder starts at frozen conv1/conv2; force requires_grad into transformer blocks for gradient checkpointing
         try:
             enc_conv2 = model.model.encoder.conv2 if args.full_finetune else model.base_model.model.model.encoder.conv2
             enc_conv2.register_forward_hook(lambda _m, _in, out: out.requires_grad_(True) if isinstance(out, torch.Tensor) else out)
@@ -1812,9 +1968,7 @@ def main() -> int:
             print(f"[asr-v3] Pushed metrics to {args.hf_repo}/{metrics_repo_path} at step={step}", flush=True)
             return
         save_dir = ckpt_dir / "latest"
-        save_dir.mkdir(parents=True, exist_ok=True)
-        model.save_pretrained(save_dir)
-        processor.save_pretrained(save_dir)
+        _save_model_safely(model, processor, save_dir, backend, torch)
         (save_dir / "eval_metrics.json").write_text(metrics_json, encoding="utf-8")
         if args.no_hf_upload:
             print(f"[asr-v3] Saved checkpoint + metrics locally (--no-hf-upload) at step={step}", flush=True)
@@ -1837,7 +1991,7 @@ def main() -> int:
             eval_sets,
             device=device,
             dtype=dtype,
-            batch_size=max(4, bs),
+            batch_size=eval_bs,
             eval_beams=step0_beams,
             chunk_eval_sec=effective_chunk_eval_sec,
         )
@@ -1873,14 +2027,14 @@ def main() -> int:
     warmup_steps = min(60, max(10, remaining_steps // 10))
     trainable = [p_ for p_ in model.parameters() if p_.requires_grad]
     def _adamw_fast():
-        if device == "cuda":
+        if is_cuda:
             try:
                 return torch.optim.AdamW(trainable, lr=lr, weight_decay=0.01, fused=True)
             except Exception:
                 pass
         return torch.optim.AdamW(trainable, lr=lr, weight_decay=0.01)
 
-    if args.full_finetune:
+    if args.full_finetune and is_cuda:
         try:
             import bitsandbytes as bnb
             optimizer = bnb.optim.AdamW8bit(trainable, lr=lr, weight_decay=0.01)
@@ -1889,7 +2043,7 @@ def main() -> int:
     else:
         optimizer = _adamw_fast()
     sched = get_cosine_schedule_with_warmup(optimizer, num_warmup_steps=warmup_steps, num_training_steps=remaining_steps)
-    scaler = torch.amp.GradScaler("cuda", enabled=(device == "cuda" and dtype == torch.float16))
+    scaler = torch.amp.GradScaler("cuda", enabled=(is_cuda and dtype == torch.float16))
     print(f"[asr-v3] Training schedule: lr={lr:.2e} remaining_steps={remaining_steps} warmup_steps={warmup_steps}", flush=True)
 
     source_buckets: dict[str, list[int]] = {}
@@ -1977,6 +2131,9 @@ def main() -> int:
                 elif r_aug < min(1.0, noise_prob + 0.15):
                     w = _apply_mild_mic_aug(w, step_rng)
                 wavs.append(w)
+                if is_tpu:
+                    tpu_max_tok = max(1, 256 - len(prefix_tokens) - 1)
+                    cur_toks = cur_toks[:tpu_max_tok]
                 seq = prefix_tokens + cur_toks + [eos_id]
                 tok_seqs.append(seq)
             feats = processor.feature_extractor(wavs, sampling_rate=16000, return_tensors="pt").input_features
@@ -1990,13 +2147,21 @@ def main() -> int:
                     feats[:, f0 : min(n_mels, f0 + step_rng.randint(4, 16)), :] = 0
                     t0 = step_rng.randint(0, max(0, n_frames - 400))
                     feats[:, :, t0 : min(n_frames, t0 + step_rng.randint(20, 80))] = 0
-            max_l = max(len(s) for s in tok_seqs)
+            max_l = 256 if is_tpu else max(len(s) for s in tok_seqs)
             dec_in = torch.full((bs, max_l - 1), pad_id, dtype=torch.long)
             labels = torch.full((bs, max_l - 1), -100, dtype=torch.long)
             plen = len(prefix_tokens) - 1
             for bi, s in enumerate(tok_seqs):
-                dec_in[bi, : len(s) - 1] = torch.tensor(s[:-1], dtype=torch.long)
-                labels[bi, plen : len(s) - 1] = torch.tensor(s[plen + 1 :], dtype=torch.long)
+                s_use = s[:max_l]
+                dec_in[bi, : len(s_use) - 1] = torch.tensor(s_use[:-1], dtype=torch.long)
+                labels[bi, plen : len(s_use) - 1] = torch.tensor(s_use[plen + 1 :], dtype=torch.long)
+            if is_cuda:
+                try:
+                    feats = feats.pin_memory()
+                    dec_in = dec_in.pin_memory()
+                    labels = labels.pin_memory()
+                except Exception:
+                    pass
             micro_batches.append((feats, dec_in, labels))
         return micro_batches
 
@@ -2026,14 +2191,19 @@ def main() -> int:
 
                 step_micros = cur_fut.result()
                 micro_ok = 0
-                train_feat_dtype = torch.float32 if args.full_finetune else dtype
+                train_feat_dtype = (torch.float32 if (args.full_finetune and not is_tpu) else dtype)
                 for micro, (feats_cpu, dec_in_cpu, labels_cpu) in enumerate(step_micros):
                     try:
-                        feats = feats_cpu.to(device=device, dtype=train_feat_dtype)
-                        dec_in = dec_in_cpu.to(device=device)
-                        labels = labels_cpu.to(device=device)
+                        feats = feats_cpu.to(device=device, dtype=train_feat_dtype, non_blocking=is_cuda)
+                        dec_in = dec_in_cpu.to(device=device, non_blocking=is_cuda)
+                        labels = labels_cpu.to(device=device, non_blocking=is_cuda)
 
-                        with torch.amp.autocast("cuda", dtype=dtype, enabled=(device == "cuda")):
+                        ac_ctx = (
+                            torch.amp.autocast("cuda", dtype=dtype, enabled=True)
+                            if is_cuda
+                            else (torch.amp.autocast("tpu", dtype=dtype, enabled=True) if is_tpu else contextlib.nullcontext())
+                        )
+                        with ac_ctx:
                             out = model(input_features=feats, decoder_input_ids=dec_in, labels=labels)
                             if label_smoothing > 0.0:
                                 logits = out.logits.float()
@@ -2058,9 +2228,9 @@ def main() -> int:
                     except RuntimeError as oom_exc:
                         oom_cls = getattr(torch.cuda, "OutOfMemoryError", ())
                         if isinstance(oom_exc, oom_cls) or "out of memory" in str(oom_exc).lower():
-                            if device == "cuda":
+                            if is_cuda:
                                 torch.cuda.empty_cache()
-                            print(f"[asr-v3] CUDA OOM at step={step} micro={micro}; skipping microbatch", flush=True)
+                            print(f"[asr-v3] OOM at step={step} micro={micro}; skipping microbatch", flush=True)
                             continue
                         raise
 
@@ -2079,6 +2249,8 @@ def main() -> int:
                     optimizer.step()
                 sched.step()
                 optimizer.zero_grad(set_to_none=True)
+                if is_tpu:
+                    _sync_device(torch, backend)
                 if ema_shadow is not None:
                     with torch.no_grad():
                         for nm, p_ in model.named_parameters():
@@ -2100,7 +2272,7 @@ def main() -> int:
                         eval_sets,
                         device=device,
                         dtype=dtype,
-                        batch_size=max(4, bs),
+                        batch_size=eval_bs,
                         eval_beams=args.eval_beams,
                         chunk_eval_sec=effective_chunk_eval_sec,
                     )
@@ -2124,7 +2296,7 @@ def main() -> int:
                             eval_sets,
                             device=device,
                             dtype=dtype,
-                            batch_size=max(4, bs),
+                            batch_size=eval_bs,
                             eval_beams=args.eval_beams,
                             chunk_eval_sec=effective_chunk_eval_sec,
                         )
@@ -2150,9 +2322,7 @@ def main() -> int:
                     best_comp_wer = min(best_comp_wer, cur_comp_wer)
                     if improved:
                         best_dir = ckpt_dir / "best"
-                        best_dir.mkdir(parents=True, exist_ok=True)
-                        model.save_pretrained(best_dir)
-                        processor.save_pretrained(best_dir)
+                        _save_model_safely(model, processor, best_dir, backend, torch)
                     should_upload_weights = improved or (not weights_uploaded)
                     _upload_state(step, history, best_wer, best_comp_wer, upload_weights=should_upload_weights)
                     if should_upload_weights and not args.no_hf_upload:

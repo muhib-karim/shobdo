@@ -727,11 +727,30 @@ def propose_next_experiments(
     catalog = _seed_v6_catalog()
     by_id = {c["exp_id"]: c for c in catalog}
 
-    # 0. Infra multipliers first
+    # 0. Infra multipliers first (plus upgraded 6M-line 5-gram KenLM on parallel CPU-HM)
     if not corpus_ready and "V3-CORPUS-PACK" not in done_or_queued:
         proposals.append(dict(by_id["V3-CORPUS-PACK"]))
     if not kenlm_ready and "V3-KENLM-5G" not in done_or_queued:
         proposals.append(dict(by_id["V3-KENLM-5G"]))
+    if (
+        corpus_ready
+        and kenlm_ready
+        and str((nodes.get("V3-KENLM-5G") or {}).get("status") or "") == "KEEP"
+        and "V3-KENLM-5G-V2" not in done_or_queued
+        and not families.get("asr_kenlm::root", {}).get("pruned")
+    ):
+        klm2 = dict(by_id["V3-KENLM-5G"])
+        klm2["exp_id"] = "V3-KENLM-5G-V2"
+        klm2["parent_id"] = "V3-KENLM-5G"
+        klm2["preferred_account"] = "karim"
+        klm2["session_prefix"] = "shobdo-v3-kenlm-v2"
+        klm2["tiers"] = "CPU-HM,CPU"
+        klm2["keep_warm"] = False
+        klm2["max_hours"] = 3.0
+        klm2["mutation"] = "infra_kenlm_6m"
+        klm2["hypothesis"] = "Upgrade 5-gram quantized Bengali KenLM from 2.2M to 6M clean-room lines on parallel CPU-HM"
+        klm2["args"] = _set_flag(list(by_id["V3-KENLM-5G"]["args"]), "--max-lines", "6000000")
+        proposals.append(klm2)
 
     # 1. Core multi-architecture WER-to-zero tournament
     for spec in catalog:
@@ -771,7 +790,30 @@ def propose_next_experiments(
         qw2["args"] = list(by_id["V3-QWEN3-ASR-06B-01"]["args"])
         proposals.append(qw2)
 
-    # 2. Evolutionary curriculum & step-extension mutations from KEEP ASR winners
+    if (
+        nodes.get("V3-ASR-FULL-02", {}).get("status") == "DISCARD"
+        and "V3-ASR-FULL-03" not in done_or_queued
+        and not families.get("asr_full::challengers/asr_v5_turbo_full", {}).get("pruned")
+    ):
+        full3 = dict(by_id["V3-ASR-FULL-02"])
+        full3["exp_id"] = "V3-ASR-FULL-03"
+        full3["parent_id"] = "V3-ASR-FULL-02"
+        full3["mutation"] = "full_ft_clean_push"
+        full3["hypothesis"] = "Whisper-large-v3-turbo full FT clean push to 8000 steps with dialect-balanced weights and 29s eval"
+        f3_args = list(by_id["V3-ASR-FULL-02"]["args"])
+        f3_args = _set_flag(f3_args, "--max-steps", "8000")
+        f3_args = _set_flag(f3_args, "--lr", "1.5e-5")
+        f3_args = _set_flag(f3_args, "--chunk-eval-sec", "29.0")
+        f3_args = _set_flag(f3_args, "--eval-every", "250")
+        f3_args = _set_flag(
+            f3_args,
+            "--source-weights",
+            "ben10=0.30,subakko=0.22,shrutilipi=0.18,common_voice=0.12,telecom=0.10,banglish=0.05,fleurs_train=0.03",
+        )
+        full3["args"] = f3_args
+        proposals.append(full3)
+
+    # 2. Evolutionary curriculum & step-extension mutations from KEEP ASR winners (branch-diverse top 6)
     asr_keeps = [
         n for n in nodes.values()
         if str(n.get("track") or "") in _ASR_GRAPH_TRACKS
@@ -780,7 +822,15 @@ def propose_next_experiments(
         and str(n.get("script") or "").endswith(("train_asr_v3.py", "train_w2vbert_ctc_v3.py", "train_qwen3_asr_v3.py"))
     ]
     asr_keeps.sort(key=lambda n: float(n.get("composite_wer") or 999.0))
-    for winner in asr_keeps[:4]:
+    dedup_keeps: list[dict[str, Any]] = []
+    seen_branches: set[str] = set()
+    for cand_w in asr_keeps:
+        bkey_w = _branch_key(cand_w)
+        if bkey_w in seen_branches:
+            continue
+        seen_branches.add(bkey_w)
+        dedup_keeps.append(cand_w)
+    for winner in dedup_keeps[:6]:
         bkey = _branch_key(winner)
         if families.get(bkey, {}).get("pruned"):
             continue
@@ -819,7 +869,7 @@ def propose_next_experiments(
         c_args = _set_flag(c_args, "--max-steps", str(new_steps))
         c_args = _set_flag(c_args, "--lr", f"{new_lr:.2e}")
         worst_sp, sw_str = _worst_split_weights(winner.get("split_wers") or {})
-        if str(winner.get("script") or "").endswith("train_asr_v3.py"):
+        if str(winner.get("script") or "").endswith(("train_asr_v3.py", "train_w2vbert_ctc_v3.py", "train_qwen3_asr_v3.py")):
             c_args = _set_flag(c_args, "--source-weights", sw_str)
 
         proposals.append({
@@ -906,15 +956,33 @@ def propose_next_experiments(
                 "--max-clips", "25000",
             ],
         })
-    elif nodes.get("V3-PSEUDO-01", {}).get("status") == "KEEP" and "V3-MOB-DISTILL-01" not in done_or_queued:
-        mob_spec = dict(by_id["V3-MOB-V6-01"])
-        mob_spec["exp_id"] = "V3-MOB-DISTILL-01"
-        mob_spec["parent_id"] = "V3-PSEUDO-01"
-        mob_spec["mutation"] = "noisy_student_mobile_distill"
-        mob_spec["args"] = _set_flag(list(mob_spec["args"]), "--pseudo-manifest", "muhib-karim/shobdo-v3-asr-corpus::pseudo/consensus_v1.parquet")
-        mob_spec["args"] = _set_flag(list(mob_spec["args"]), "--max-steps", "12000")
-        mob_spec["hypothesis"] = "Distill multi-architecture consensus pseudo-labels into Whisper-small (244M) mobile model"
-        proposals.append(mob_spec)
+    elif nodes.get("V3-PSEUDO-01", {}).get("status") == "KEEP":
+        if "V3-MOB-DISTILL-01" not in done_or_queued:
+            mob_spec = dict(by_id["V3-MOB-V6-01"])
+            mob_spec["exp_id"] = "V3-MOB-DISTILL-01"
+            mob_spec["parent_id"] = "V3-PSEUDO-01"
+            mob_spec["mutation"] = "noisy_student_mobile_distill"
+            mob_spec["args"] = _set_flag(list(mob_spec["args"]), "--pseudo-manifest", "muhib-karim/shobdo-v3-asr-corpus::pseudo/consensus_v1.parquet")
+            mob_spec["args"] = _set_flag(list(mob_spec["args"]), "--max-steps", "12000")
+            mob_spec["hypothesis"] = "Distill multi-architecture consensus pseudo-labels into Whisper-small (244M) mobile model"
+            proposals.append(mob_spec)
+        if "V3-ASR-DISTILL-01" not in done_or_queued and not families.get("asr_flagship::challengers/asr_v6_distill", {}).get("pruned"):
+            flag_d = dict(by_id["V3-ASR-ROOT-V6"])
+            flag_d["exp_id"] = "V3-ASR-DISTILL-01"
+            flag_d["parent_id"] = "V3-PSEUDO-01"
+            flag_d["hf_subdir"] = "challengers/asr_v6_distill"
+            flag_d["local_dir"] = "results/v3/asr_v6_distill"
+            flag_d["session_prefix"] = "shobdo-v3-asr-distill"
+            flag_d["mutation"] = "noisy_student_flagship_distill"
+            d_args = _set_flag(list(flag_d["args"]), "--hf-subdir", "challengers/asr_v6_distill")
+            d_args = _set_flag(d_args, "--pseudo-manifest", "muhib-karim/shobdo-v3-asr-corpus::pseudo/consensus_v1.parquet")
+            d_args = _set_flag(d_args, "--max-steps", "9000")
+            d_args = _set_flag(d_args, "--lr", "2.5e-5")
+            if "--warm-start-root" not in d_args:
+                d_args.append("--warm-start-root")
+            flag_d["args"] = d_args
+            flag_d["hypothesis"] = "Noisy-student distill multi-arch consensus pseudo-labels into Whisper-large-v3-turbo challenger"
+            proposals.append(flag_d)
 
     # 5. Multi-Architecture ROVER Ensemble & External SOTA Head-to-Head Benchmark
     distinct_arches = {str(n.get("track") or "") for n in nodes.values() if str(n.get("status") or "") == "KEEP"}
@@ -936,6 +1004,38 @@ def propose_next_experiments(
             "hypothesis": "ROVER weighted word-confusion ensemble across Whisper + W2V-BERT + Qwen3-ASR + Mobile architectures",
             "args": ["--mode", "ensemble-eval", "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus"],
         })
+    elif str((nodes.get("V3-ENS-EVAL-01") or {}).get("status") or "") == "KEEP" and "V3-ENS-EVAL-02" not in done_or_queued:
+        best_flag_wer = min(
+            [float(n.get("composite_wer") or 999.0) for n in nodes.values() if str(n.get("track") or "") == "asr_flagship" and str(n.get("status") or "") == "KEEP"],
+            default=999.0,
+        )
+        best_ctc_wer = min(
+            [float(n.get("composite_wer") or 999.0) for n in nodes.values() if str(n.get("track") or "") == "asr_w2vbert" and str(n.get("status") or "") == "KEEP"],
+            default=999.0,
+        )
+        has_ens2_trigger = (
+            ("asr_qwen3" in distinct_arches)
+            or ("asr_soup" in distinct_arches)
+            or (best_flag_wer < 33.5 and best_ctc_wer < 45.0)
+        )
+        if has_ens2_trigger:
+            proposals.append({
+                "exp_id": "V3-ENS-EVAL-02",
+                "parent_id": "V3-ENS-EVAL-01",
+                "track": "asr_ensemble",
+                "preferred_account": "muhib",
+                "session_prefix": "shobdo-v3-ens-v2",
+                "hf_repo": "muhib-karim/shobdo-v3-asr",
+                "hf_subdir": "",
+                "local_dir": "results/v3/asr_ensemble",
+                "script": "scripts/v3/model_soup_v3.py",
+                "tiers": "H100,A100,G4,L4,T4-HM,T4",
+                "max_hours": 1.8,
+                "mutation": "rover_multi_arch_refresh",
+                "model_size_mb": 3500.0,
+                "hypothesis": "Refresh ROVER + 5-gram KenLM ensemble with upgraded flagship, W2V-BERT CTC, Qwen3-ASR, and soup checkpoints",
+                "args": ["--mode", "ensemble-eval", "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus"],
+            })
     if (corpus_ready or has_multi_arch) and "V3-SOTA-BENCH-01" not in done_or_queued:
         proposals.append({
             "exp_id": "V3-SOTA-BENCH-01",

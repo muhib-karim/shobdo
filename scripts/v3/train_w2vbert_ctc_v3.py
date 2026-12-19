@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import importlib.util
 import json
+import multiprocessing
 import os
 from pathlib import Path
 import random
@@ -31,6 +32,8 @@ def _hf_write_token() -> str | None:
 
 
 def _ensure_deps() -> None:
+    from scripts.v3.train_asr_v3 import _tpu_constraint_args
+
     core_pkgs = [
         "transformers>=4.49,<5",
         "accelerate",
@@ -44,7 +47,8 @@ def _ensure_deps() -> None:
         "onnxruntime",
         "pyctcdecode",
     ]
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", *core_pkgs], check=True)
+    c_args = _tpu_constraint_args()
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", *c_args, *core_pkgs], check=True)
 
     kenlm_env = {**os.environ, "CMAKE_POLICY_VERSION_MINIMUM": "3.5"}
     if importlib.util.find_spec("kenlm") is None:
@@ -214,6 +218,18 @@ def _fetch_kenlm_from_hf(kenlm_repo: str, dst_dir: Path, hf_tok: str | None) -> 
         return None, None
 
 
+def _compute_ctc_batch_config(vram_gb: float, backend: str = "cuda") -> dict[str, Any]:
+    if str(backend).lower() == "tpu":
+        return {"train_bs": 8, "grad_accum": 4, "eval_bs": 8, "use_grad_ckpt": False}
+    if vram_gb >= 70.0:
+        return {"train_bs": 32, "grad_accum": 1, "eval_bs": 32, "use_grad_ckpt": False}
+    if vram_gb >= 38.0:
+        return {"train_bs": 16, "grad_accum": 2, "eval_bs": 32, "use_grad_ckpt": False}
+    if vram_gb >= 22.0:
+        return {"train_bs": 8, "grad_accum": 4, "eval_bs": 16, "use_grad_ckpt": True}
+    return {"train_bs": 4, "grad_accum": 8, "eval_bs": 8, "use_grad_ckpt": True}
+
+
 def evaluate_ctc(
     model,
     processor,
@@ -232,19 +248,28 @@ def evaluate_ctc(
     from scripts.v3.train_asr_v3 import _load_pcm16, canonicalize_bangla_target, normalize_eval_text
 
     model.eval()
+    dev_s = str(device).lower()
+    is_cuda = dev_s.startswith("cuda")
+    is_tpu = dev_s.startswith("tpu")
     amp_mod = getattr(torch, "amp", None)
     autocast_fn = amp_mod.autocast if (amp_mod is not None and hasattr(amp_mod, "autocast")) else None
     results: dict[str, dict[str, Any]] = {}
 
     for name, items in eval_sets.items():
         refs, greedy_hyps, lm_hyps = [], [], []
+        lm_logits_list: list[Any] = []
         for i in range(0, len(items), batch_size):
             batch = items[i : i + batch_size]
             wavs = [_load_pcm16(Path(it["path"])) for it in batch]
             inputs = processor.feature_extractor(wavs, sampling_rate=16000, padding=True, return_tensors="pt")
-            feats = inputs.input_features.to(device=device, dtype=dtype)
-            attn = inputs.attention_mask.to(device=device) if "attention_mask" in inputs else None
-            ac_ctx = autocast_fn("cuda", dtype=dtype, enabled=(device == "cuda")) if autocast_fn is not None else contextlib.nullcontext()
+            feats = inputs.input_features.to(device=device, dtype=dtype, non_blocking=is_cuda)
+            attn = inputs.attention_mask.to(device=device, non_blocking=is_cuda) if "attention_mask" in inputs else None
+            if is_cuda and autocast_fn is not None:
+                ac_ctx = autocast_fn("cuda", dtype=dtype, enabled=True)
+            elif is_tpu and autocast_fn is not None:
+                ac_ctx = autocast_fn("tpu", dtype=dtype, enabled=True)
+            else:
+                ac_ctx = contextlib.nullcontext()
             with torch.inference_mode(), ac_ctx:
                 out = model(input_features=feats, attention_mask=attn)
             logits_np = out.logits.float().cpu().numpy()
@@ -255,11 +280,25 @@ def evaluate_ctc(
                 g_norm = normalize_eval_text(g_txt) or "<empty>"
                 greedy_hyps.append(g_norm)
                 if ctc_decoder is not None:
+                    valid_in = int(attn[idx_b].sum().item()) if attn is not None else feats.shape[1]
+                    out_len = max(1, min(logits_np.shape[1], int(round(logits_np.shape[1] * valid_in / max(1, feats.shape[1])))))
+                    lm_logits_list.append(logits_np[idx_b, :out_len])
+
+        if ctc_decoder is not None and lm_logits_list:
+            decoded_batch: list[str] | None = None
+            if hasattr(ctc_decoder, "decode_batch") and len(lm_logits_list) > 1:
+                try:
+                    n_workers = min(8, max(2, os.cpu_count() or 2))
+                    with multiprocessing.get_context("fork").Pool(n_workers) as pool:
+                        decoded_batch = list(ctc_decoder.decode_batch(pool, lm_logits_list, beam_width=beam_width))
+                except Exception:
+                    decoded_batch = None
+            if decoded_batch is not None and len(decoded_batch) == len(refs):
+                lm_hyps = [normalize_eval_text(txt) or "<empty>" for txt in decoded_batch]
+            else:
+                for arr, g_norm in zip(lm_logits_list, greedy_hyps):
                     try:
-                        # Mask trailing padded time steps approximately by attention ratio
-                        valid_in = int(attn[idx_b].sum().item()) if attn is not None else feats.shape[1]
-                        out_len = max(1, min(logits_np.shape[1], int(round(logits_np.shape[1] * valid_in / max(1, feats.shape[1])))))
-                        lm_txt = ctc_decoder.decode(logits_np[idx_b, :out_len], beam_width=beam_width)
+                        lm_txt = ctc_decoder.decode(arr, beam_width=beam_width)
                         lm_hyps.append(normalize_eval_text(lm_txt) or "<empty>")
                     except Exception:
                         lm_hyps.append(g_norm)
@@ -371,6 +410,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--eval-n", type=int, default=100)
     p.add_argument("--include-fleurs-train", action="store_true")
     p.add_argument("--source-balanced", action="store_true")
+    p.add_argument("--source-weights", default="", help="Optional comma-separated source sampling weights.")
     p.add_argument("--fresh", action="store_true")
     p.add_argument("--no-hf-upload", action="store_true")
     p.add_argument("--export-onnx", action="store_true")
@@ -422,23 +462,38 @@ def main(argv: list[str] | None = None) -> int:
         _asr_weighted_wer,
         _hf_call_retry,
         _load_pcm16,
+        _resolve_asr_device,
+        _save_model_safely,
+        _sync_device,
         build_datasets,
     )
+    import contextlib
 
     try:
         if hasattr(torch.backends, "cuda") and hasattr(torch.backends.cuda, "matmul"):
             torch.backends.cuda.matmul.allow_tf32 = True
+        if hasattr(torch.backends, "cudnn"):
+            torch.backends.cudnn.benchmark = True
+        if hasattr(torch, "set_float32_matmul_precision"):
+            torch.set_float32_matmul_precision("high")
     except Exception:
         pass
 
     t_start = time.monotonic()
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    use_bf16 = bool(device == "cuda" and torch.cuda.get_device_capability(0)[0] >= 8)
-    dtype = torch.bfloat16 if use_bf16 else (torch.float16 if device == "cuda" else torch.float32)
-    vram_gb = (torch.cuda.get_device_properties(0).total_memory / 1e9) if device == "cuda" else 0.0
-    bs = 12 if vram_gb >= 38 else (6 if vram_gb >= 22 else 4)
-    grad_accum = max(1, 32 // bs)
-    print(f"[w2vbert-v3] device={device} vram={vram_gb:.1f}GB dtype={dtype} bs={bs} grad_accum={grad_accum}", flush=True)
+    device, backend, vram_gb, use_bf16 = _resolve_asr_device(torch)
+    is_cuda = backend == "cuda"
+    is_tpu = backend == "tpu"
+    dtype = torch.bfloat16 if use_bf16 else (torch.float16 if is_cuda else torch.float32)
+    ccfg = _compute_ctc_batch_config(vram_gb, backend=backend)
+    bs = int(ccfg["train_bs"])
+    grad_accum = int(ccfg["grad_accum"])
+    eval_bs = int(ccfg["eval_bs"])
+    use_grad_ckpt = bool(ccfg["use_grad_ckpt"])
+    print(
+        f"[w2vbert-v3] device={device} backend={backend} vram={vram_gb:.1f}GB dtype={dtype} "
+        f"bs={bs} grad_accum={grad_accum} eval_bs={eval_bs} grad_ckpt={use_grad_ckpt}",
+        flush=True,
+    )
 
     cache_dir = Path("/content/v3_asr_cache")
     ckpt_dir = out_dir / "checkpoint"
@@ -529,7 +584,8 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     model.to(device)
-    model.gradient_checkpointing_enable()
+    if use_grad_ckpt:
+        model.gradient_checkpointing_enable()
 
     # Optional 5-gram KenLM decoder
     ctc_decoder = None
@@ -584,9 +640,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             return
         save_dir = ckpt_dir / "latest"
-        save_dir.mkdir(parents=True, exist_ok=True)
-        model.save_pretrained(save_dir)
-        processor.save_pretrained(save_dir)
+        _save_model_safely(model, processor, save_dir, backend, torch)
         (save_dir / "eval_metrics.json").write_text(m_json, encoding="utf-8")
         kw: dict[str, Any] = {"folder_path": str(save_dir), "repo_id": args.hf_repo, "commit_message": f"w2vbert-v3 step {step}"}
         if subdir:
@@ -595,7 +649,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[w2vbert-v3] Pushed checkpoint + metrics to {args.hf_repo}/{subdir or 'root'} at step={step}", flush=True)
 
     if resumed_step == 0 and not history:
-        ev0 = evaluate_ctc(model, processor, eval_sets, device=device, dtype=dtype, batch_size=max(4, bs), ctc_decoder=ctc_decoder)
+        ev0 = evaluate_ctc(model, processor, eval_sets, device=device, dtype=dtype, batch_size=eval_bs, ctc_decoder=ctc_decoder)
         print(f"[w2vbert-v3] STEP 0 BASELINE: {json.dumps(ev0, allow_nan=False)}", flush=True)
         history.append({"step": 0, "elapsed_s": round(time.monotonic() - t_start, 1), "metrics": ev0})
         best_wer = min(best_wer, ev0["fleurs_bn_test"]["wer_pct"])
@@ -605,9 +659,15 @@ def main(argv: list[str] | None = None) -> int:
     remaining_steps = max(1, args.max_steps - resumed_step)
     warmup_steps = min(200, max(20, remaining_steps // 10))
     trainable = [p for p in model.parameters() if p.requires_grad]
-    optimizer = torch.optim.AdamW(trainable, lr=args.lr, weight_decay=0.01)
+    if is_cuda:
+        try:
+            optimizer = torch.optim.AdamW(trainable, lr=args.lr, weight_decay=0.01, fused=True)
+        except Exception:
+            optimizer = torch.optim.AdamW(trainable, lr=args.lr, weight_decay=0.01)
+    else:
+        optimizer = torch.optim.AdamW(trainable, lr=args.lr, weight_decay=0.01)
     sched = get_cosine_schedule_with_warmup(optimizer, num_warmup_steps=warmup_steps, num_training_steps=remaining_steps)
-    scaler = torch.amp.GradScaler("cuda", enabled=(device == "cuda" and dtype == torch.float16))
+    scaler = torch.amp.GradScaler("cuda", enabled=(is_cuda and dtype == torch.float16))
 
     ema_decay = float(args.ema_decay)
     ema_shadow = {n: p.detach().float().cpu().clone() for n, p in model.named_parameters() if p.requires_grad} if (0.0 < ema_decay < 1.0) else None
@@ -616,6 +676,14 @@ def main(argv: list[str] | None = None) -> int:
     for i_s, it_s in enumerate(train_items):
         source_buckets.setdefault(str(it_s.get("source") or "subakko"), []).append(i_s)
     src_w_map = {"subakko": 0.25, "shrutilipi": 0.22, "ben10": 0.18, "common_voice": 0.13, "telecom": 0.10, "banglish": 0.06, "indictts": 0.03, "fleurs_train": 0.03}
+    for part in str(args.source_weights or "").split(","):
+        if "=" in part:
+            k_w, v_w = part.split("=", 1)
+            if k_w.strip():
+                try:
+                    src_w_map[k_w.strip()] = max(0.01, float(v_w.strip()))
+                except ValueError:
+                    pass
     active_srcs = [s for s, idxs in source_buckets.items() if idxs]
     active_weights = [src_w_map.get(s, 0.05) for s in active_srcs]
     global_dur_buckets = build_duration_buckets(train_items)
@@ -689,10 +757,15 @@ def main(argv: list[str] | None = None) -> int:
                 micro_ok = 0
                 for micro_idx, (feats_c, mask_c, lbls_c) in enumerate(micros):
                     try:
-                        feats = feats_c.to(device=device, dtype=dtype)
-                        mask = mask_c.to(device=device)
-                        lbls = lbls_c.to(device=device)
-                        with torch.amp.autocast("cuda", dtype=dtype, enabled=(device == "cuda")):
+                        feats = feats_c.to(device=device, dtype=dtype, non_blocking=is_cuda)
+                        mask = mask_c.to(device=device, non_blocking=is_cuda)
+                        lbls = lbls_c.to(device=device, non_blocking=is_cuda)
+                        ac_ctx = (
+                            torch.amp.autocast("cuda", dtype=dtype, enabled=True)
+                            if is_cuda
+                            else (torch.amp.autocast("tpu", dtype=dtype, enabled=True) if is_tpu else contextlib.nullcontext())
+                        )
+                        with ac_ctx:
                             out = model(input_features=feats, attention_mask=mask, labels=lbls)
                             loss = out.loss / grad_accum
                         if not torch.isfinite(loss):
@@ -725,6 +798,8 @@ def main(argv: list[str] | None = None) -> int:
                     optimizer.step()
                 sched.step()
                 optimizer.zero_grad(set_to_none=True)
+                if is_tpu:
+                    _sync_device(torch, backend)
                 if ema_shadow is not None:
                     with torch.no_grad():
                         for nm, p_ in model.named_parameters():
@@ -739,7 +814,7 @@ def main(argv: list[str] | None = None) -> int:
 
                 is_final = step >= args.max_steps or ((time.monotonic() - t_start) / 60.0) >= args.max_minutes
                 if step % args.eval_every == 0 or is_final:
-                    ev = evaluate_ctc(model, processor, eval_sets, device=device, dtype=dtype, batch_size=max(4, bs), ctc_decoder=ctc_decoder)
+                    ev = evaluate_ctc(model, processor, eval_sets, device=device, dtype=dtype, batch_size=eval_bs, ctc_decoder=ctc_decoder)
                     raw_backup = None
                     used_ema = False
                     if ema_shadow is not None and (step >= 400 or is_final):
@@ -748,7 +823,7 @@ def main(argv: list[str] | None = None) -> int:
                             for nm, p_ in model.named_parameters():
                                 if nm in ema_shadow:
                                     p_.data.copy_(ema_shadow[nm].to(device=p_.device, dtype=p_.dtype))
-                        ev_ema = evaluate_ctc(model, processor, eval_sets, device=device, dtype=dtype, batch_size=max(4, bs), ctc_decoder=ctc_decoder)
+                        ev_ema = evaluate_ctc(model, processor, eval_sets, device=device, dtype=dtype, batch_size=eval_bs, ctc_decoder=ctc_decoder)
                         if _asr_weighted_wer(ev_ema) < _asr_weighted_wer(ev):
                             ev = ev_ema
                             used_ema = True
