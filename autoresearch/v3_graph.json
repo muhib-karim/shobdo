@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-19T14:13:26Z",
+  "updated_at_utc": "2026-12-19T15:08:12Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -2993,7 +2993,7 @@
       ],
       "status": "running",
       "created_at_utc": "2026-12-19T06:50:28Z",
-      "updated_at_utc": "2026-12-19T13:56:45Z"
+      "updated_at_utc": "2026-12-19T14:14:28Z"
     },
     "V3-ASR-TURBO-R128-EMB": {
       "exp_id": "V3-ASR-TURBO-R128-EMB",
@@ -3060,7 +3060,7 @@
       ],
       "status": "running",
       "created_at_utc": "2026-12-19T07:07:14Z",
-      "updated_at_utc": "2026-12-19T12:29:57Z",
+      "updated_at_utc": "2026-12-19T14:14:23Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -3982,7 +3982,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T08:55:28Z",
-      "updated_at_utc": "2026-12-19T14:01:08Z"
+      "updated_at_utc": "2026-12-19T15:05:19Z"
     },
     "V4-ASR-MED-FULL-01": {
       "exp_id": "V4-ASR-MED-FULL-01",
@@ -4055,7 +4055,7 @@
       ],
       "status": "running",
       "created_at_utc": "2026-12-19T08:55:57Z",
-      "updated_at_utc": "2026-12-19T12:30:12Z"
+      "updated_at_utc": "2026-12-19T14:14:38Z"
     },
     "V4-ASR-LV3-R128-01": {
       "exp_id": "V4-ASR-LV3-R128-01",
@@ -4128,7 +4128,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T08:56:07Z",
-      "updated_at_utc": "2026-12-19T14:07:35Z"
+      "updated_at_utc": "2026-12-19T15:05:29Z"
     },
     "V4-GER-QWEN06B-01": {
       "exp_id": "V4-GER-QWEN06B-01",
@@ -4310,7 +4310,7 @@
         "--eval-n-asr",
         "100"
       ],
-      "status": "running",
+      "status": "pending",
       "created_at_utc": "2026-12-19T09:32:53Z",
       "updated_at_utc": "2026-12-19T14:13:26Z"
     },
@@ -4499,7 +4499,7 @@
         "--source-weights",
         "ben10=0.36,subakko=0.22,shrutilipi=0.16,telecom=0.12,common_voice=0.08,banglish=0.06"
       ],
-      "status": "running",
+      "status": "pending",
       "created_at_utc": "2026-12-19T10:39:50Z",
       "updated_at_utc": "2026-12-19T12:30:17Z"
     },
@@ -4589,7 +4589,7 @@
       ],
       "status": "running",
       "created_at_utc": "2026-12-19T12:31:14Z",
-      "updated_at_utc": "2026-12-19T12:31:14Z"
+      "updated_at_utc": "2026-12-19T14:14:48Z"
     },
     "V3-MOB-V6-02-M6": {
       "exp_id": "V3-MOB-V6-02-M6",
@@ -4717,7 +4717,7 @@
       ],
       "status": "running",
       "created_at_utc": "2026-12-19T12:38:07Z",
-      "updated_at_utc": "2026-12-19T13:31:30Z"
+      "updated_at_utc": "2026-12-19T14:14:43Z"
     },
     "V4-CORPUS-GATED-1500H": {
       "exp_id": "V4-CORPUS-GATED-1500H",
@@ -4762,9 +4762,16 @@
         "--max-bangla10k",
         "120000"
       ],
-      "status": "running",
+      "status": "KEEP",
       "created_at_utc": "2026-12-19T13:10:03Z",
-      "updated_at_utc": "2026-12-19T13:10:03Z"
+      "updated_at_utc": "2026-12-19T15:08:12Z",
+      "primary_metric": "total_utts",
+      "score": 573820.0,
+      "composite_wer": null,
+      "split_wers": {},
+      "step_or_epoch": "pack",
+      "gpu": "CPU",
+      "elapsed_s": 3215.7
     }
   },
   "edges": [
@@ -5167,6 +5174,26 @@
       "from_id": "V4-CORPUS-PACK-1000H",
       "to_id": "V4-CORPUS-GATED-1500H",
       "mutation": "infra_corpus_gated_1500h_append"
+    },
+    {
+      "from_id": "V3-ENS-EVAL-01",
+      "to_id": "V3-ENS-EVAL-02",
+      "mutation": "seed"
+    },
+    {
+      "from_id": "V4-CORPUS-PACK-1000H",
+      "to_id": "V4-CORPUS-GATED-1500H",
+      "mutation": "seed"
+    },
+    {
+      "from_id": "V3-QWEN3-ASR-17B-01-M5",
+      "to_id": "V3-QWEN3-ASR-17B-01-M5-M1",
+      "mutation": "seed"
+    },
+    {
+      "from_id": "V4-KENLM-5G-15M",
+      "to_id": "V4-NBEST-KENLM-ROVER-03",
+      "mutation": "seed"
     }
   ],
   "pareto_frontier": [
@@ -5193,7 +5220,7 @@
     },
     "asr_corpus::root": {
       "consecutive_discards": 0,
-      "keeps": 2,
+      "keeps": 3,
       "best_score": 259351.0,
       "pruned": false
     },
