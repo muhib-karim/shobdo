@@ -28,7 +28,7 @@
           "quant": "int8"
         }
       ],
-      "generated_at_utc": "2026-12-18T16:33:36Z"
+      "generated_at_utc": "2026-12-19T11:47:03Z"
     },
     "asr_corpus/eval_metrics.json": {
       "generated_at_utc": "2026-12-18T03:50:53Z",
@@ -843,7 +843,7 @@
       "V3-QWEN3-ASR-17B-01": 1650.0,
       "V3-W2VBERT-01-M3": 590.0
     },
-    "updated_at_utc": "2026-12-19T10:49:26Z"
+    "updated_at_utc": "2026-12-19T11:49:58Z"
   },
   "schema_version": 1
 }

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-19T10:49:26Z",
+  "updated_at_utc": "2026-12-19T11:49:58Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -599,14 +599,14 @@
       ],
       "status": "KEEP",
       "created_at_utc": "2026-12-17T23:34:08Z",
-      "updated_at_utc": "2026-12-18T16:36:30Z",
+      "updated_at_utc": "2026-12-19T11:49:58Z",
       "primary_metric": "export_artifacts",
       "score": 5.0,
       "composite_wer": null,
       "split_wers": {},
       "step_or_epoch": "export",
       "gpu": "CPU",
-      "elapsed_s": 613.8,
+      "elapsed_s": 551.3,
       "is_export": true
     },
     "V3-CORPUS-PACK": {
@@ -1037,9 +1037,9 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "running",
+      "status": "pending",
       "created_at_utc": "2026-12-17T23:44:43Z",
-      "updated_at_utc": "2026-12-19T10:48:59Z",
+      "updated_at_utc": "2026-12-19T11:43:18Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -2099,7 +2099,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T18:38:19Z",
-      "updated_at_utc": "2026-12-19T10:42:51Z"
+      "updated_at_utc": "2026-12-19T11:41:05Z"
     },
     "V3-ASR-ROOT-V6-M1-M2": {
       "exp_id": "V3-ASR-ROOT-V6-M1-M2",
@@ -2490,16 +2490,22 @@
         "--source-weights",
         "ben10=0.30,subakko=0.22,shrutilipi=0.18,common_voice=0.12,telecom=0.10,banglish=0.05,fleurs_train=0.03"
       ],
-      "status": "running",
+      "status": "DISCARD",
       "created_at_utc": "2026-12-19T05:00:54Z",
-      "updated_at_utc": "2026-12-19T10:33:21Z",
+      "updated_at_utc": "2026-12-19T11:47:53Z",
       "primary_metric": "asr_composite_wer_pct",
-      "score": null,
-      "composite_wer": null,
-      "split_wers": {},
-      "step_or_epoch": "rc=1",
-      "gpu": "TPU",
-      "elapsed_s": 1116.7
+      "score": 51.544,
+      "composite_wer": 51.544,
+      "split_wers": {
+        "fleurs_bn_test": 43.44,
+        "subakko_bd_test": 45.7,
+        "subakko_noisy_5db": 60.63,
+        "ben10_dialect_test": 85.42,
+        "commonvoice_bn_test": 43.11
+      },
+      "step_or_epoch": "step_250",
+      "gpu": "V5E1",
+      "elapsed_s": 4471.1
     },
     "V3-W2VBERT-01-M3-M2": {
       "exp_id": "V3-W2VBERT-01-M3-M2",
@@ -2968,7 +2974,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T06:50:28Z",
-      "updated_at_utc": "2026-12-19T10:46:17Z"
+      "updated_at_utc": "2026-12-19T11:43:08Z"
     },
     "V3-ASR-TURBO-R128-EMB": {
       "exp_id": "V3-ASR-TURBO-R128-EMB",
@@ -3033,9 +3039,9 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-19T07:07:14Z",
-      "updated_at_utc": "2026-12-19T10:38:49Z",
+      "updated_at_utc": "2026-12-19T11:47:54Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -3103,7 +3109,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T07:07:24Z",
-      "updated_at_utc": "2026-12-19T10:39:19Z",
+      "updated_at_utc": "2026-12-19T11:48:04Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -3589,9 +3595,22 @@
         "--source-weights",
         "ben10=0.36,subakko=0.22,shrutilipi=0.16,telecom=0.12,common_voice=0.08,banglish=0.06"
       ],
-      "status": "running",
+      "status": "DISCARD",
       "created_at_utc": "2026-12-19T07:41:52Z",
-      "updated_at_utc": "2026-12-19T10:33:31Z"
+      "updated_at_utc": "2026-12-19T11:40:43Z",
+      "primary_metric": "asr_composite_wer_pct",
+      "score": 32.786,
+      "composite_wer": 32.786,
+      "split_wers": {
+        "fleurs_bn_test": 28.31,
+        "subakko_bd_test": 24.99,
+        "subakko_noisy_5db": 39.83,
+        "ben10_dialect_test": 77.73,
+        "commonvoice_bn_test": 32.78
+      },
+      "step_or_epoch": "step_2400",
+      "gpu": "V5E1",
+      "elapsed_s": 4031.7
     },
     "V3-MOB-V6-02-M1": {
       "exp_id": "V3-MOB-V6-02-M1",
@@ -3924,7 +3943,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T08:55:28Z",
-      "updated_at_utc": "2026-12-19T10:42:25Z"
+      "updated_at_utc": "2026-12-19T11:35:05Z"
     },
     "V4-ASR-MED-FULL-01": {
       "exp_id": "V4-ASR-MED-FULL-01",
@@ -3995,9 +4014,9 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-19T08:55:57Z",
-      "updated_at_utc": "2026-12-19T10:43:51Z"
+      "updated_at_utc": "2026-12-19T11:40:55Z"
     },
     "V4-ASR-LV3-R128-01": {
       "exp_id": "V4-ASR-LV3-R128-01",
@@ -4070,7 +4089,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T08:56:07Z",
-      "updated_at_utc": "2026-12-19T10:47:12Z"
+      "updated_at_utc": "2026-12-19T11:41:15Z"
     },
     "V4-GER-QWEN06B-01": {
       "exp_id": "V4-GER-QWEN06B-01",
@@ -4103,7 +4122,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T08:59:37Z",
-      "updated_at_utc": "2026-12-19T10:38:22Z"
+      "updated_at_utc": "2026-12-19T11:32:46Z"
     },
     "V3-MOB-V6-02-M3": {
       "exp_id": "V3-MOB-V6-02-M3",
@@ -4252,9 +4271,9 @@
         "--eval-n-asr",
         "100"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-19T09:32:53Z",
-      "updated_at_utc": "2026-12-19T10:47:02Z"
+      "updated_at_utc": "2026-12-19T11:49:21Z"
     },
     "V3-MOB-V6-02-M4": {
       "exp_id": "V3-MOB-V6-02-M4",
@@ -4441,9 +4460,9 @@
         "--source-weights",
         "ben10=0.36,subakko=0.22,shrutilipi=0.16,telecom=0.12,common_voice=0.08,banglish=0.06"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-19T10:39:50Z",
-      "updated_at_utc": "2026-12-19T10:39:50Z"
+      "updated_at_utc": "2026-12-19T11:49:31Z"
     },
     "V3-MOB-V6-02-M5": {
       "exp_id": "V3-MOB-V6-02-M5",
@@ -4512,7 +4531,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T10:43:19Z",
-      "updated_at_utc": "2026-12-19T10:43:19Z"
+      "updated_at_utc": "2026-12-19T11:38:21Z"
     }
   },
   "edges": [
@@ -4933,10 +4952,10 @@
       "pruned": false
     },
     "asr_full::challengers/asr_v5_turbo_full": {
-      "consecutive_discards": 1,
+      "consecutive_discards": 2,
       "keeps": 0,
       "best_score": null,
-      "pruned": false
+      "pruned": true
     },
     "asr_w2vbert::root": {
       "consecutive_discards": 0,
@@ -4963,10 +4982,10 @@
       "pruned": false
     },
     "asr_flagship::root": {
-      "consecutive_discards": 1,
+      "consecutive_discards": 2,
       "keeps": 5,
       "best_score": 32.786,
-      "pruned": false
+      "pruned": true
     },
     "asr_ensemble::root": {
       "consecutive_discards": 0,
