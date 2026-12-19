@@ -197,6 +197,32 @@ def sample_bucketed_microbatch_indices(
     return [chosen_bucket[rng.randrange(len(chosen_bucket))] for _ in range(eff_bs)]
 
 
+_ROGUE_CTC_ADAPTER_FILES = (
+    "adapter_config.json",
+    "adapter_model.safetensors",
+    "adapter_model.bin",
+    "merges.txt",
+    "normalizer.json",
+    "tokenizer.json",
+)
+
+
+def _strip_rogue_adapter_files(ckpt_dir: Path) -> list[str]:
+    """Remove stray Whisper PEFT/tokenizer files from a W2V-BERT CTC checkpoint directory."""
+    removed: list[str] = []
+    for fname in _ROGUE_CTC_ADAPTER_FILES:
+        fp = ckpt_dir / fname
+        if fp.is_file():
+            fp.unlink()
+            removed.append(fname)
+    return removed
+
+
+def _should_upload_step0_metrics(*, resumed_step: int, fresh: bool, remote_had_metrics: bool) -> bool:
+    """Only upload step-0 metrics when starting fresh or when remote has no existing eval_metrics.json."""
+    return bool(int(resumed_step) == 0 and (fresh or not remote_had_metrics))
+
+
 def _fetch_kenlm_from_hf(kenlm_repo: str, dst_dir: Path, hf_tok: str | None) -> tuple[Path | None, list[str] | None]:
     if not kenlm_repo:
         return None, None
@@ -599,16 +625,33 @@ def main(argv: list[str] | None = None) -> int:
     best_comp_wer = 100.0
     model = None
     weights_uploaded = False
+    remote_had_metrics = False
 
     if not args.fresh:
         try:
             rfiles = set(_hf_call_retry(api.list_repo_files, args.hf_repo, label=f"list {args.hf_repo}"))
+            remote_had_metrics = f"{prefix}eval_metrics.json" in rfiles
             if f"{prefix}config.json" in rfiles and (f"{prefix}model.safetensors" in rfiles or f"{prefix}pytorch_model.bin" in rfiles):
                 resume_root = ckpt_dir / "resume"
                 shutil.rmtree(resume_root, ignore_errors=True)
-                allow_pat = [f"{prefix}*"] if subdir else [f for f in rfiles if "/" not in f and not f.endswith(".md")]
-                snap = _hf_call_retry(snapshot_download, args.hf_repo, local_dir=str(resume_root), allow_patterns=allow_pat, token=hf_tok, label=f"snapshot {args.hf_repo}")
+                allow_pat = (
+                    [f"{prefix}*"]
+                    if subdir
+                    else [f for f in rfiles if "/" not in f and not f.endswith(".md") and f not in _ROGUE_CTC_ADAPTER_FILES]
+                )
+                snap = _hf_call_retry(
+                    snapshot_download,
+                    args.hf_repo,
+                    local_dir=str(resume_root),
+                    allow_patterns=allow_pat,
+                    ignore_patterns=list(_ROGUE_CTC_ADAPTER_FILES),
+                    token=hf_tok,
+                    label=f"snapshot {args.hf_repo}",
+                )
                 snap_dir = (Path(snap) / subdir) if subdir else Path(snap)
+                removed_rogue = _strip_rogue_adapter_files(snap_dir)
+                if removed_rogue:
+                    print(f"[w2vbert-v3] Stripped rogue adapter/tokenizer files before resume: {removed_rogue}", flush=True)
                 model = Wav2Vec2BertForCTC.from_pretrained(str(snap_dir))
                 if (snap_dir / "eval_metrics.json").is_file():
                     prev = json.loads((snap_dir / "eval_metrics.json").read_text(encoding="utf-8"))
@@ -669,7 +712,15 @@ def main(argv: list[str] | None = None) -> int:
         raise RuntimeError("No valid CTC items remained after filtering!")
     print(f"[w2vbert-v3] Filtered CTC train corpus={len(train_items)}", flush=True)
 
-    def _upload_state(step: int, metrics_history: list[dict[str, Any]], best_fleurs: float, best_comp: float, *, upload_weights: bool = True) -> None:
+    def _upload_state(
+        step: int,
+        metrics_history: list[dict[str, Any]],
+        best_fleurs: float,
+        best_comp: float,
+        *,
+        upload_weights: bool = True,
+        skip_remote: bool = False,
+    ) -> None:
         payload = {
             "track": "asr_w2vbert",
             "base_model": args.base_model,
@@ -684,7 +735,7 @@ def main(argv: list[str] | None = None) -> int:
         m_json = json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False)
         m_fp = out_dir / "eval_metrics.json"
         m_fp.write_text(m_json, encoding="utf-8")
-        if args.no_hf_upload:
+        if args.no_hf_upload or skip_remote:
             return
         if not upload_weights:
             _hf_call_retry(
@@ -711,7 +762,11 @@ def main(argv: list[str] | None = None) -> int:
         history.append({"step": 0, "elapsed_s": round(time.monotonic() - t_start, 1), "metrics": ev0})
         best_wer = min(best_wer, ev0["fleurs_bn_test"]["wer_pct"])
         best_comp_wer = min(best_comp_wer, _asr_weighted_wer(ev0))
-        _upload_state(0, history, best_wer, best_comp_wer, upload_weights=False)
+        if _should_upload_step0_metrics(resumed_step=resumed_step, fresh=bool(args.fresh), remote_had_metrics=remote_had_metrics):
+            _upload_state(0, history, best_wer, best_comp_wer, upload_weights=False)
+        else:
+            print("[w2vbert-v3] Preserving existing remote eval_metrics.json (skipping step-0 overwrite after fallback)", flush=True)
+            _upload_state(0, history, best_wer, best_comp_wer, upload_weights=False, skip_remote=True)
 
     remaining_steps = max(1, args.max_steps - resumed_step)
     warmup_steps = min(200, max(20, remaining_steps // 10))

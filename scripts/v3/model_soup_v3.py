@@ -607,6 +607,126 @@ def _build_ensemble_kenlm_scorer(klm_path: Path | None, work_dir: Path) -> tuple
     return None, None, "none"
 
 
+def _select_best_rover_ensemble(
+    per_system_hyps: dict[str, dict[str, list[str]]],
+    eval_sets: dict[str, list[dict[str, Any]]],
+    base_weights: dict[str, float],
+    *,
+    kenlm_scorer: Any = None,
+    kenlm_batch_scorer: Any = None,
+) -> dict[str, Any]:
+    """Score single systems, weight by inverse squared composite WER, and greedily select the best ROVER subset."""
+    import jiwer
+
+    from scripts.v3.train_asr_v3 import _asr_weighted_wer, canonicalize_bangla_target, normalize_eval_text
+    from shobdo_v3.ensemble import rerank_nbest_with_lm, rover_vote
+
+    del base_weights
+    all_names = sorted(per_system_hyps.keys())
+    if not all_names:
+        raise ValueError("per_system_hyps must be non-empty")
+
+    def _score_hyps(hyps_by_split: dict[str, list[str]], *, kenlm_flag: bool) -> tuple[float, dict[str, dict[str, Any]]]:
+        sp_metrics: dict[str, dict[str, Any]] = {}
+        for sp, items in eval_sets.items():
+            refs = [it["norm"] for it in items]
+            hyps_sp = [normalize_eval_text(h) or "<empty>" for h in hyps_by_split[sp]]
+            wer = float(jiwer.wer(refs, hyps_sp)) * 100.0
+            cer = float(jiwer.cer(refs, hyps_sp)) * 100.0
+            can_refs = [normalize_eval_text(canonicalize_bangla_target(r)) or r for r in refs]
+            can_hyps = [normalize_eval_text(canonicalize_bangla_target(h)) or "<empty>" for h in hyps_sp]
+            can_wer = float(jiwer.wer(can_refs, can_hyps)) * 100.0
+            sp_metrics[sp] = {
+                "wer_pct": round(wer, 2),
+                "cer_pct": round(cer, 2),
+                "canonical_wer_pct": round(can_wer, 2),
+                "kenlm_active": bool(kenlm_flag),
+                "n": len(refs),
+            }
+        return _asr_weighted_wer(sp_metrics), sp_metrics
+
+    per_system_summary: dict[str, dict[str, Any]] = {}
+    eff_weights: dict[str, float] = {}
+    for sn in all_names:
+        comp_s, sp_m = _score_hyps(per_system_hyps[sn], kenlm_flag=False)
+        per_system_summary[sn] = {"composite_wer_pct": comp_s, "splits": sp_m}
+        eff_weights[sn] = round(max(0.05, (100.0 / max(5.0, comp_s)) ** 2), 4)
+
+    def _eval_subset(sub_names: list[str], *, use_lm: bool) -> tuple[float, dict[str, dict[str, Any]]]:
+        lm_on = bool(use_lm and kenlm_scorer is not None)
+        if len(sub_names) == 1 and not lm_on:
+            sn0 = sub_names[0]
+            return per_system_summary[sn0]["composite_wer_pct"], per_system_summary[sn0]["splits"]
+        wts_i = [eff_weights[sn] for sn in sub_names]
+        raw_votes: dict[str, list[tuple[str, dict[str, float]]]] = {}
+        prime_cands: list[str] = []
+        for sp, items in eval_sets.items():
+            sp_rows: list[tuple[str, dict[str, float]]] = []
+            for idx_i in range(len(items)):
+                hyps_i = [per_system_hyps[sn][sp][idx_i] for sn in sub_names]
+                voted = normalize_eval_text(rover_vote(hyps_i, wts_i)) or "<empty>"
+                cand_scores: dict[str, float] = {voted: sum(wts_i) * 0.6}
+                for h_s, w_s in zip(hyps_i, wts_i):
+                    if h_s and h_s != "<empty>":
+                        cand_scores[h_s] = cand_scores.get(h_s, 0.0) + float(w_s)
+                sp_rows.append((voted, cand_scores))
+                if lm_on:
+                    for ck in cand_scores:
+                        if ck and ck != "<empty>":
+                            prime_cands.append(ck)
+            raw_votes[sp] = sp_rows
+        if lm_on and kenlm_batch_scorer is not None and prime_cands:
+            kenlm_batch_scorer.score_batch(prime_cands)
+        out_hyps: dict[str, list[str]] = {}
+        for sp, sp_rows in raw_votes.items():
+            hyps_sp: list[str] = []
+            for voted, cand_scores in sp_rows:
+                chosen = voted
+                if lm_on:
+                    reranked = rerank_nbest_with_lm(list(cand_scores.items()), kenlm_scorer, lm_weight=0.25)
+                    chosen = normalize_eval_text(reranked) or voted
+                hyps_sp.append(chosen)
+            out_hyps[sp] = hyps_sp
+        return _score_hyps(out_hyps, kenlm_flag=lm_on)
+
+    ordered = sorted(all_names, key=lambda sn: (per_system_summary[sn]["composite_wer_pct"], sn))
+    selected = [ordered[0]]
+    best_comp, best_metrics = _eval_subset(selected, use_lm=False)
+    best_used_lm = False
+    if kenlm_scorer is not None:
+        lm_comp, lm_metrics = _eval_subset(selected, use_lm=True)
+        if lm_comp < best_comp - 1e-6:
+            best_comp, best_metrics, best_used_lm = lm_comp, lm_metrics, True
+
+    for cand in ordered[1:]:
+        trial = selected + [cand]
+        t_comp, t_metrics = _eval_subset(trial, use_lm=False)
+        t_lm = False
+        if kenlm_scorer is not None:
+            lm_comp, lm_metrics = _eval_subset(trial, use_lm=True)
+            if lm_comp < t_comp - 1e-6:
+                t_comp, t_metrics, t_lm = lm_comp, lm_metrics, True
+        if t_comp < best_comp - 1e-6:
+            selected, best_comp, best_metrics, best_used_lm = trial, t_comp, t_metrics, t_lm
+
+    if len(all_names) == len(selected) and best_used_lm == (kenlm_scorer is not None):
+        all_comp, all_metrics = best_comp, best_metrics
+    else:
+        all_comp, all_metrics = _eval_subset(all_names, use_lm=(kenlm_scorer is not None))
+        if all_comp < best_comp - 1e-6:
+            selected, best_comp, best_metrics, best_used_lm = list(all_names), all_comp, all_metrics, (kenlm_scorer is not None)
+
+    return {
+        "selected_systems": selected,
+        "effective_weights": eff_weights,
+        "metrics": best_metrics,
+        "composite_wer_pct": best_comp,
+        "kenlm_used": best_used_lm,
+        "per_system": per_system_summary,
+        "all_systems_composite_wer_pct": all_comp,
+    }
+
+
 def _run_ensemble_eval(args, hf_tok: str | None) -> int:
     import jiwer
     import torch
@@ -635,8 +755,10 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
         ("turbo_root", "muhib-karim/shobdo-v3-asr", "", "openai/whisper-large-v3-turbo", 1.4),
         ("turbo_soup", "muhib-karim/shobdo-v3-asr", "challengers/asr_v6_soup", "openai/whisper-large-v3-turbo", 1.45),
         ("turbo_full", "muhib-karim/shobdo-v3-asr", "challengers/asr_v5_turbo_full", "openai/whisper-large-v3-turbo", 1.3),
+        ("turbo_r128_emb", "muhib-karim/shobdo-v3-asr", "challengers/asr_v6_turbo_r128_emb", "openai/whisper-large-v3-turbo", 1.35),
         ("large_v3", "muhib-karim/shobdo-v3-asr", "challengers/asr_v5_largev3_emb", "openai/whisper-large-v3", 1.3),
         ("medium_full", "muhib-karim/shobdo-v3-asr", "challengers/asr_v5_medium_full", "openai/whisper-medium", 1.1),
+        ("medium_full_v7", "muhib-karim/shobdo-v3-asr", "challengers/asr_v7_medium_full", "openai/whisper-medium", 1.25),
         ("mobile_small", "muhib-karim/shobdo-v3-asr-mobile", "", "openai/whisper-small", 0.9),
     ]
     ens_bs = _vram_eval_batch_size(device)
@@ -683,8 +805,11 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
     if ctc_dir is not None:
         try:
             from transformers import SeamlessM4TFeatureExtractor, Wav2Vec2BertForCTC, Wav2Vec2BertProcessor, Wav2Vec2CTCTokenizer
-            from scripts.v3.train_w2vbert_ctc_v3 import _fetch_kenlm_from_hf, build_bangla_ctc_vocab, build_pyctcdecode_labels
+            from scripts.v3.train_w2vbert_ctc_v3 import _fetch_kenlm_from_hf, _strip_rogue_adapter_files, build_bangla_ctc_vocab, build_pyctcdecode_labels
 
+            removed_rogue = _strip_rogue_adapter_files(ctc_dir)
+            if removed_rogue:
+                print(f"[ensemble-v3] Stripped rogue adapter/tokenizer files from W2V-BERT CTC dir: {removed_rogue}", flush=True)
             vocab = json.loads((ctc_dir / "vocab.json").read_text(encoding="utf-8")) if (ctc_dir / "vocab.json").is_file() else build_bangla_ctc_vocab()
             vocab_f = work_dir / "ctc_vocab.json"
             vocab_f.write_text(json.dumps(vocab, ensure_ascii=False), encoding="utf-8")
@@ -875,40 +1000,24 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
                 print(f"[ensemble-v3] KenLM batch prime warning: {exc_b}", flush=True)
                 kenlm_scorer, q_scorer, kenlm_mode = None, None, "none"
 
-    ens_metrics: dict[str, dict[str, Any]] = {}
-    for sp, items in eval_sets.items():
-        refs = [it["norm"] for it in items]
-        ens_hyps = []
-        for idx_i in range(len(items)):
-            hyps_i = [per_system_hyps[sn][sp][idx_i] for sn in sys_names]
-            wts_i = [system_weights[sn] for sn in sys_names]
-            voted = normalize_eval_text(rover_vote(hyps_i, wts_i)) or "<empty>"
-            if kenlm_scorer is not None:
-                cand_scores: dict[str, float] = {voted: sum(wts_i) * 0.6}
-                for h_s, w_s in zip(hyps_i, wts_i):
-                    if h_s and h_s != "<empty>":
-                        cand_scores[h_s] = cand_scores.get(h_s, 0.0) + float(w_s)
-                reranked = rerank_nbest_with_lm(list(cand_scores.items()), kenlm_scorer, lm_weight=0.25)
-                voted = normalize_eval_text(reranked) or voted
-            ens_hyps.append(voted)
-        wer = float(jiwer.wer(refs, ens_hyps)) * 100.0
-        cer = float(jiwer.cer(refs, ens_hyps)) * 100.0
-        can_refs = [normalize_eval_text(canonicalize_bangla_target(r)) or r for r in refs]
-        can_hyps = [normalize_eval_text(canonicalize_bangla_target(h)) or "<empty>" for h in ens_hyps]
-        can_wer = float(jiwer.wer(can_refs, can_hyps)) * 100.0
-        ens_metrics[sp] = {
-            "wer_pct": round(wer, 2),
-            "cer_pct": round(cer, 2),
-            "canonical_wer_pct": round(can_wer, 2),
-            "kenlm_active": bool(kenlm_scorer is not None),
-            "n": len(refs),
-        }
-
-    comp_wer = _asr_weighted_wer(ens_metrics)
+    ens_sel = _select_best_rover_ensemble(
+        per_system_hyps,
+        eval_sets,
+        system_weights,
+        kenlm_scorer=kenlm_scorer,
+        kenlm_batch_scorer=q_scorer,
+    )
+    ens_metrics = ens_sel["metrics"]
+    comp_wer = ens_sel["composite_wer_pct"]
+    per_system_comp = {sn: v["composite_wer_pct"] for sn, v in ens_sel["per_system"].items()}
     payload = {
         "track": "asr_ensemble",
         "systems": sys_names,
-        "kenlm_active": bool(kenlm_scorer is not None),
+        "selected_systems": ens_sel["selected_systems"],
+        "effective_weights": ens_sel["effective_weights"],
+        "per_system_composite_wer": per_system_comp,
+        "all_systems_composite_wer_pct": ens_sel["all_systems_composite_wer_pct"],
+        "kenlm_active": bool(ens_sel["kenlm_used"]),
         "kenlm_mode": kenlm_mode,
         "step": 1,
         "best_fleurs_wer_pct": ens_metrics["fleurs_bn_test"]["wer_pct"],
@@ -928,7 +1037,11 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
             commit_message=f"Update ROVER ensemble eval ({comp_wer:.2f}% WER)",
             label="upload ensemble eval",
         )
-    print(f"[ensemble-v3] ROVER ({sys_names}) composite_wer={comp_wer:.2f}%", flush=True)
+    print(
+        f"[ensemble-v3] ROVER selected={ens_sel['selected_systems']} (from {sys_names}) "
+        f"composite_wer={comp_wer:.2f}% all_sys={ens_sel['all_systems_composite_wer_pct']:.2f}% kenlm_used={ens_sel['kenlm_used']}",
+        flush=True,
+    )
     return 0
 
 

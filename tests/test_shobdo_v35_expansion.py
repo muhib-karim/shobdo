@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from unittest import mock
 
@@ -1313,6 +1314,92 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
             "V4-ENS-EVAL-03",
         ):
             self.assertIn(req_id, props, f"Missing Wave-5/recovery proposal {req_id}")
+
+    def test_w2vbert_rogue_adapter_strip_and_step0_overwrite_guard(self) -> None:
+        w2v_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_w2vbert_ctc_v3.py", "shobdo_test_w2v_guard")
+        with tempfile.TemporaryDirectory() as tmp:
+            ckpt = Path(tmp)
+            keep_files = ("config.json", "model.safetensors", "vocab.json")
+            rogue_files = (
+                "adapter_config.json",
+                "adapter_model.safetensors",
+                "merges.txt",
+                "normalizer.json",
+                "tokenizer.json",
+            )
+            for fn in keep_files + rogue_files:
+                (ckpt / fn).write_text("{}", encoding="utf-8")
+            removed = w2v_mod._strip_rogue_adapter_files(ckpt)
+            self.assertEqual(sorted(removed), sorted(rogue_files))
+            for fn in keep_files:
+                self.assertTrue((ckpt / fn).is_file())
+            for fn in rogue_files:
+                self.assertFalse((ckpt / fn).exists())
+
+        self.assertFalse(w2v_mod._should_upload_step0_metrics(resumed_step=0, fresh=False, remote_had_metrics=True))
+        self.assertTrue(w2v_mod._should_upload_step0_metrics(resumed_step=0, fresh=False, remote_had_metrics=False))
+        self.assertTrue(w2v_mod._should_upload_step0_metrics(resumed_step=0, fresh=True, remote_had_metrics=True))
+        self.assertFalse(w2v_mod._should_upload_step0_metrics(resumed_step=500, fresh=False, remote_had_metrics=False))
+        self.assertFalse(w2v_mod._should_upload_step0_metrics(resumed_step=500, fresh=True, remote_had_metrics=False))
+
+    def test_ensemble_greedy_accuracy_weighted_rover_never_regresses(self) -> None:
+        soup_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "model_soup_v3.py", "shobdo_test_soup_rover_sel")
+        splits = (
+            "fleurs_bn_test",
+            "subakko_bd_test",
+            "subakko_noisy_5db",
+            "ben10_dialect_test",
+            "commonvoice_bn_test",
+        )
+        refs = [
+            "আজ ঢাকায় বৃষ্টি হচ্ছে",
+            "বাংলাদেশ আমার প্রিয় দেশ",
+            "সকালে সূর্য পূর্ব দিকে উঠে",
+        ]
+        eval_sets = {sp: [{"norm": r} for r in refs] for sp in splits}
+
+        def _fake_wer(r_list: list[str], h_list: list[str]) -> float:
+            errs = 0
+            tot = 0
+            for r, h in zip(r_list, h_list):
+                rw, hw = r.split(), h.split()
+                tot += max(1, len(rw))
+                errs += abs(len(rw) - len(hw)) + sum(1 for a, b in zip(rw, hw) if a != b)
+            return float(errs) / float(max(1, tot))
+
+        fake_jiwer = types.ModuleType("jiwer")
+        fake_jiwer.wer = _fake_wer
+        fake_jiwer.cer = _fake_wer
+
+        hyps_all = {
+            "strong_a": {sp: ["আজ ঢাকায় ভুল হচ্ছে", refs[1], refs[2]] for sp in splits},
+            "strong_b": {sp: [refs[0], "বাংলাদেশ আমার ভুল দেশ", refs[2]] for sp in splits},
+            "strong_c": {sp: [refs[0], refs[1], "সকালে সূর্য ভুল উঠে"] for sp in splits},
+            "weak_noisy": {sp: ["ক খ গ ঘ", "চ ছ জ ঝ", "ট ঠ ড ঢ"] for sp in splits},
+        }
+        with mock.patch.dict(sys.modules, {"jiwer": fake_jiwer}):
+            res = soup_mod._select_best_rover_ensemble(
+                hyps_all,
+                eval_sets,
+                {"strong_a": 1.0, "strong_b": 1.0, "strong_c": 1.0, "weak_noisy": 9.9},
+            )
+        self.assertLess(res["effective_weights"]["weak_noisy"], res["effective_weights"]["strong_a"])
+        best_single = min(v["composite_wer_pct"] for v in res["per_system"].values())
+        self.assertLessEqual(res["composite_wer_pct"], best_single)
+        self.assertEqual(res["composite_wer_pct"], 0.0)
+
+        hyps_harm = {
+            "strong_only": {sp: list(refs) for sp in splits},
+            "weak_noisy": {sp: ["ক খ গ ঘ", "চ ছ জ ঝ", "ট ঠ ড ঢ"] for sp in splits},
+        }
+        with mock.patch.dict(sys.modules, {"jiwer": fake_jiwer}):
+            res2 = soup_mod._select_best_rover_ensemble(
+                hyps_harm,
+                eval_sets,
+                {"strong_only": 0.1, "weak_noisy": 10.0},
+            )
+        self.assertLessEqual(res2["composite_wer_pct"], res2["per_system"]["strong_only"]["composite_wer_pct"])
+        self.assertEqual(res2["composite_wer_pct"], 0.0)
 
 
 if __name__ == "__main__":
