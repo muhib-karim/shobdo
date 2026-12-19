@@ -1,6 +1,6 @@
 # Shobdo v3.0.0 Roadmap: Bangla Voice OS & Document/Prescription VLM
 
-> **Version:** `3.5.0` | **Telemetry Sync:** `2026-12-19 10:40 UTC` | **Live Free HF Static Space:** [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | **License:** Apache-2.0 (base models: MIT / Apache-2.0)
+> **Version:** `3.5.0` | **Telemetry Sync:** `2026-12-19 10:49 UTC` | **Live Free HF Static Space:** [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) | **License:** Apache-2.0 (base models: MIT / Apache-2.0)
 
 Shobdo v2.0.0 delivers 12 offline `<30 MB` ONNX edge modalities for browser WASM, CPU, and mobile. **Shobdo v3.0.0** adds a GPU/Cloud Flagship & Offline Mobile layer (**Bangla Voice OS** + **Document/Prescription/Porcha VLM**) trained on permissive corpora with strict zero-leakage evaluation splits, shared deterministic normalization (`shobdo_norm`), and Bangladesh pharmaceutical grounding (`shobdo_v3/pharma_bd.py`), deployed live on the free HF Static Space [Shobdo v3 Bangla Studio](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio).
 
@@ -167,7 +167,7 @@ All numbers below are loaded directly from real evaluation JSON artifacts (compo
 | Shobdo-ASR-v3 ROVER Ensemble (`asr_ensemble`) | `1` | 36.60% | 28.31% | 26.85% | 42.19% | 73.08% | 35.28% |
 | Shobdo-ASR-v3 N-best KenLM + ROVER (`asr_rescore`) | `1` | 47.10% | 39.94% | 36.50% | 49.80% | 85.81% | 37.37% |
 
-- **5-gram KenLM Rescorer (`muhib-karim/shobdo-v3-rescorer`):** order=`5`, lines=`6,000,000`, vocab=`180,000`, binary=`153.95 MB`.
+- **5-gram KenLM Rescorer (`muhib-karim/shobdo-v3-rescorer`):** order=`5`, lines=`15,000,000`, vocab=`300,000`, binary=`330.56 MB`.
 
 #### External SOTA Baselines (6/6 Head-to-Head, `v3-sota-bench-02/eval_metrics.json`)
 

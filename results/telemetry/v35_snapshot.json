@@ -112,11 +112,11 @@
       }
     },
     "asr_kenlm/eval_metrics.json": {
-      "generated_at_utc": "2026-12-19T05:16:46Z",
-      "klm_mb": 153.95,
-      "lines_used": 6000000,
+      "generated_at_utc": "2026-12-19T10:47:43Z",
+      "klm_mb": 330.56,
+      "lines_used": 15000000,
       "order": 5,
-      "vocab_size": 180000
+      "vocab_size": 300000
     },
     "asr_mobile/eval_metrics.json": {
       "history": [
@@ -831,8 +831,8 @@
     }
   },
   "graph_summary": {
-    "n_edges": 74,
-    "n_nodes": 98,
+    "n_edges": 75,
+    "n_nodes": 99,
     "n_pareto": 1,
     "node_sizes_mb": {
       "V3-ASR-ROOT-V6-M1-M2-M1": 1550.0,
@@ -843,7 +843,7 @@
       "V3-QWEN3-ASR-17B-01": 1650.0,
       "V3-W2VBERT-01-M3": 590.0
     },
-    "updated_at_utc": "2026-12-19T10:40:28Z"
+    "updated_at_utc": "2026-12-19T10:49:26Z"
   },
   "schema_version": 1
 }
