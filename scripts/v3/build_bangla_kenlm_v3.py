@@ -187,7 +187,8 @@ def main(argv: list[str] | None = None) -> int:
                 it.path for it in api.list_repo_tree("ai4bharat/sangraha", path_in_repo="verified/ben", repo_type="dataset")
                 if getattr(it, "path", "").endswith(".parquet")
             )
-            for srel in shards[:6]:
+            max_sangraha_shards = 18 if int(args.max_lines) > 6_000_000 else 6
+            for srel in shards[:max_sangraha_shards]:
                 if lines_used >= args.max_lines:
                     break
                 sp = _hf_download_retry("ai4bharat/sangraha", srel, repo_type="dataset", local_dir=str(raw_dir))

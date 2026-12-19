@@ -31,10 +31,13 @@ def _resolve_hf_token() -> str | None:
         "/home/ubuntu/.cache/huggingface/token",
     ]
     for fp in token_files:
-        if fp and Path(fp).is_file():
-            tok = Path(fp).read_text(encoding="utf-8").strip()
-            if tok:
-                return tok
+        try:
+            if fp and Path(fp).is_file():
+                tok = Path(fp).read_text(encoding="utf-8").strip()
+                if tok:
+                    return tok
+        except OSError:
+            continue
     return None
 
 try:

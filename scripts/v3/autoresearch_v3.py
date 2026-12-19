@@ -136,15 +136,21 @@ def _save_state(state: dict[str, Any]) -> None:
     STATE_PATH.write_text(json.dumps(state, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
 
 
-def _maybe_write_low_cu_alert(total_cu: float, alert_path: Path = LOW_CU_ALERT_PATH) -> bool:
-    """Write LOW_CU_ALERT.json atomically when combined CU drops to or below 1050.0."""
-    if float(total_cu) > 1050.0:
+def _maybe_write_low_cu_alert(
+    total_cu: float,
+    alert_path: Path = LOW_CU_ALERT_PATH,
+    *,
+    threshold: float = 1050.0,
+    reserve_cu: float = MIN_CU_RESERVE,
+) -> bool:
+    """Write LOW_CU_ALERT.json atomically when combined CU drops to or below threshold."""
+    if float(total_cu) > float(threshold):
         return False
     alert_path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "timestamp_utc": _now_utc(),
         "total_cu": round(float(total_cu), 2),
-        "threshold_cu": 1000.0,
+        "threshold_cu": round(float(reserve_cu), 2),
         "status": "low_cu_alert",
     }
     tmp_p = alert_path.with_suffix(".json.tmp")
@@ -689,6 +695,31 @@ def evaluate_experiment_outcome(
                     "fleurs_wer": float(fl) if isinstance(fl, (int, float)) and not isinstance(fl, bool) else None,
                 }
         return _crash_outcome("asr_composite_wer_pct", rc, secondary_summary="no_rescore_metrics")
+
+    if track == "asr_ger":
+        if rc == 0 and isinstance(exp_data, dict):
+            ger_wer = exp_data.get("ger_composite_wer_pct")
+            if not (isinstance(ger_wer, (int, float)) and not isinstance(ger_wer, bool) and math.isfinite(float(ger_wer))):
+                ger_wer = exp_data.get("ger_wer_pct")
+            red_pp = exp_data.get("ger_wer_reduction_pp")
+            if isinstance(ger_wer, (int, float)) and not isinstance(ger_wer, bool) and math.isfinite(float(ger_wer)):
+                sc_ger = round(float(ger_wer), 2)
+                red_f = float(red_pp) if isinstance(red_pp, (int, float)) and not isinstance(red_pp, bool) and math.isfinite(float(red_pp)) else 0.0
+                keep = (red_f > 0.0) or (prev_track_best is None) or (sc_ger < float(prev_track_best))
+                return {
+                    "status": "KEEP" if keep else "DISCARD",
+                    "primary_metric": "ger_composite_wer_pct",
+                    "primary_val": f"{sc_ger:.2f}",
+                    "step_or_epoch": f"step_{exp_data.get('step', 0)}",
+                    "secondary_summary": (
+                        f"raw={exp_data.get('raw_wer_pct')};red_pp={red_f:.2f};"
+                        f"accept={exp_data.get('guard_accept_rate')}"
+                    ),
+                    "score": sc_ger,
+                    "promote": False,
+                    "fleurs_wer": None,
+                }
+        return _crash_outcome("ger_composite_wer_pct", rc, secondary_summary="no_ger_metrics")
 
     if track in (
         "asr_flagship",
@@ -1345,7 +1376,7 @@ def _adopt_mapping() -> dict[tuple[str, str], dict[str, Any]]:
     }
 
 
-_DEDICATED_ARTIFACT_TRACKS = frozenset({"asr_rescore", "asr_ensemble", "asr_sota_bench"})
+_DEDICATED_ARTIFACT_TRACKS = frozenset({"asr_rescore", "asr_ensemble", "asr_sota_bench", "asr_ger"})
 
 
 def _repo_target_key(job: dict[str, Any]) -> tuple[str, str]:
@@ -1881,7 +1912,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--poll-interval", type=int, default=DEFAULT_POLL_INTERVAL)
     p.add_argument("--dry-run", action="store_true", help="Print research queue and exit without launching GPUs.")
     p.add_argument("--status", action="store_true", help="Show current autoresearch_v3 state and TSV ledger.")
+    p.add_argument("--min-cu-reserve", type=float, default=MIN_CU_RESERVE, help="Stop dispatching new VMs when total CU falls below this reserve.")
+    p.add_argument("--low-cu-alert", type=float, default=1050.0, help="Write LOW_CU_ALERT.json when total CU falls to or below this threshold.")
     args = p.parse_args(argv)
+    min_cu_reserve = max(0.0, float(args.min_cu_reserve))
+    low_cu_alert_thresh = max(0.0, float(args.low_cu_alert))
 
     if args.status:
         return _print_status()
@@ -2048,19 +2083,25 @@ def main(argv: list[str] | None = None) -> int:
             ("mobile", "muhib-karim/shobdo-v3-asr-mobile", "V3-EXP-MOB"),
             ("flagship", "muhib-karim/shobdo-v3-asr", "V3-EXP-FLAG"),
         ):
-            if not export_state[exp_kind]["done"]:
-                hub_exp = _fetch_hf_json(exp_repo, "offline_exports.json")
-                g_exp = (graph.get("nodes") or {}).get(exp_id_chk) if isinstance(graph.get("nodes"), dict) else None
-                stale_after_crash = (
-                    isinstance(g_exp, dict)
-                    and str(g_exp.get("status") or "") == "CRASH"
-                    and isinstance(hub_exp, dict)
-                    and str(g_exp.get("updated_at_utc") or "") > str(hub_exp.get("generated_at_utc") or "")
-                )
-                if isinstance(hub_exp, dict) and (hub_exp.get("artifacts") or hub_exp.get("exports")) and not stale_after_crash:
+            hub_exp = _fetch_hf_json(exp_repo, "offline_exports.json")
+            g_exp = (graph.get("nodes") or {}).get(exp_id_chk) if isinstance(graph.get("nodes"), dict) else None
+            stale_after_crash = (
+                isinstance(g_exp, dict)
+                and str(g_exp.get("status") or "") == "CRASH"
+                and isinstance(hub_exp, dict)
+                and str(g_exp.get("updated_at_utc") or "") > str(hub_exp.get("generated_at_utc") or "")
+            )
+            if stale_after_crash:
+                export_state[exp_kind]["done"] = False
+                if not any(q.get("exp_id") == exp_id_chk for q in queue) and exp_id_chk not in active_jobs:
+                    queue.insert(0, _make_export_job(exp_kind))
+            elif not export_state[exp_kind]["done"]:
+                if isinstance(hub_exp, dict) and (hub_exp.get("artifacts") or hub_exp.get("exports")):
                     export_state[exp_kind]["done"] = True
                 elif not any(q.get("exp_id") == exp_id_chk for q in queue) and exp_id_chk not in active_jobs:
                     queue.insert(0, _make_export_job(exp_kind))
+        # Prioritize V3-EXP-* and Wave-4 (V4-*) jobs at the front of the dispatch queue
+        queue.sort(key=lambda sp_q: (0 if str(sp_q.get("exp_id") or "").startswith("V3-EXP-") else (1 if str(sp_q.get("exp_id") or "").startswith("V4-") else 2)))
 
         save_graph(graph)
         render_graph_svg(graph)
@@ -2169,7 +2210,7 @@ def main(argv: list[str] | None = None) -> int:
                     and ("[v3-launch] Stopping " not in log_tail)
                     and not is_cpu_job
                     and str(gpu_used).upper() not in ("CPU", "CPU-HM")
-                    and float(state.get("total_cu", MIN_CU_RESERVE) or MIN_CU_RESERVE) >= MIN_CU_RESERVE
+                    and float(state.get("total_cu", min_cu_reserve) or min_cu_reserve) >= min_cu_reserve
                     and (len(active_jobs) + total_warm) < MAX_CONCURRENT_VMS
                     and bool(info.get("keep_warm", True))
                 )
@@ -2379,12 +2420,12 @@ def main(argv: list[str] | None = None) -> int:
                 corpus_ready = corpus_ready or new_corpus
                 kenlm_ready = kenlm_ready or new_kenlm
 
-            # Step 3: Fill open GPU slots asynchronously while CU >= MIN_CU_RESERVE
+            # Step 3: Fill open GPU slots asynchronously while CU >= min_cu_reserve
             total_cu, acct_counts = _get_account_status()
             state["total_cu"] = total_cu
-            _maybe_write_low_cu_alert(total_cu)
+            _maybe_write_low_cu_alert(total_cu, threshold=low_cu_alert_thresh, reserve_cu=min_cu_reserve)
             if (
-                total_cu >= MIN_CU_RESERVE
+                total_cu >= min_cu_reserve
                 and state["experiments_launched"] < int(args.max_experiments)
             ):
                 existing_q_ids = {str(q.get("exp_id")) for q in queue}
@@ -2410,7 +2451,7 @@ def main(argv: list[str] | None = None) -> int:
                         if dp_id not in existing_q_ids and dp_id not in active_jobs:
                             if str(dp.get("track") or "") in ("asr_corpus", "asr_kenlm") and infra_crash_retries.get(dp_id, 0) >= 3:
                                 continue
-                            if _prefers_cpu_tier(dp):
+                            if _prefers_cpu_tier(dp) or str(dp.get("exp_id") or "").startswith("V4-"):
                                 queue.insert(0, dp)
                             else:
                                 queue.append(dp)
@@ -2549,13 +2590,13 @@ def main(argv: list[str] | None = None) -> int:
                 warm_sessions,
                 now_mono=time.monotonic(),
                 max_idle_s=WARM_IDLE_TTL_S,
-                force_all=(total_cu < MIN_CU_RESERVE),
+                force_all=(total_cu < min_cu_reserve),
             )
             stopped_warm_tpu = _cleanup_warm_sessions(
                 warm_tpu_sessions,
                 now_mono=time.monotonic(),
                 max_idle_s=WARM_IDLE_TTL_S,
-                force_all=(total_cu < MIN_CU_RESERVE),
+                force_all=(total_cu < min_cu_reserve),
             )
             if stopped_warm or stopped_warm_tpu:
                 state["warm_sessions"] = {k: [e["session"] for e in v] for k, v in warm_sessions.items() if v}
@@ -2564,7 +2605,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"[autoresearch-v3] Cleaned warm idle VMs: gpu={stopped_warm} tpu={stopped_warm_tpu}", flush=True)
 
             if not active_jobs and (
-                total_cu < MIN_CU_RESERVE
+                total_cu < min_cu_reserve
                 or state["experiments_launched"] >= int(args.max_experiments)
                 or not queue
             ):

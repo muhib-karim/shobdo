@@ -619,5 +619,115 @@ class TestWatchdogV35Regressions(unittest.TestCase):
             self.assertIn(req_path, add_cmd, f"Missing {req_path} in git add command")
 
 
+class TestWave4AggressiveExpansion(unittest.TestCase):
+    def test_publish_v3_cards_resolve_hf_token_ignores_oserror(self) -> None:
+        import os
+        from unittest import mock
+
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "publish_v3_cards.py", "shobdo_test_pub_oserr_v4")
+        with (
+            mock.patch.dict(os.environ, {"SHOBDO_HF_TOKEN_FILE": "/unreadable/token"}, clear=True),
+            mock.patch.object(Path, "is_file", side_effect=PermissionError("denied")),
+        ):
+            self.assertIsNone(mod._resolve_hf_token())
+
+    def test_train_ger_rescorer_v4_dry_run_corruption_and_guard(self) -> None:
+        import random
+
+        mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_ger_rescorer_v4.py", "shobdo_test_ger_v4")
+        rng = random.Random(42)
+        clean = "আমি আজ বাড়ি যাচ্ছি চাঁদের আলোয়"
+        noisy = mod.synthesize_bangla_asr_corruptions(clean, rng)
+        self.assertTrue(noisy)
+        self.assertNotEqual(noisy, clean)
+
+        accepted_txt, ok = mod.apply_ger_guard("আমি আজ বারি যাচ্ছি", "আমি আজ বাড়ি যাচ্ছি")
+        self.assertTrue(ok)
+        self.assertEqual(accepted_txt, "আমি আজ বাড়ি যাচ্ছি")
+
+        rej_hall, ok_hall = mod.apply_ger_guard("আমি বাংলা বলি", "hello world completely different english output")
+        self.assertFalse(ok_hall)
+        self.assertEqual(rej_hall, "আমি বাংলা বলি")
+
+        rej_trunc, ok_trunc = mod.apply_ger_guard("আমি আজ বাংলাদেশের গ্রামে যাচ্ছি", "আমি")
+        self.assertFalse(ok_trunc)
+        self.assertEqual(rej_trunc, "আমি আজ বাংলাদেশের গ্রামে যাচ্ছি")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_d = Path(tmp) / "ger_dry"
+            proc = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "scripts" / "v3" / "train_ger_rescorer_v4.py"), "--dry-run", "--out-dir", str(out_d)],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            payload = strict_json_loads((out_d / "eval_metrics.json").read_text(encoding="utf-8"))
+            assert_all_numbers_finite(payload)
+            self.assertTrue(payload["dry_run"])
+            self.assertEqual(payload["track"], "asr_ger")
+
+    def test_train_asr_and_pack_corpus_v4_flags(self) -> None:
+        asr_src = (REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py").read_text(encoding="utf-8")
+        for flag in ("--model-dropout", "--length-penalty", "--repetition-penalty", '"fleurs_r": 0.04'):
+            self.assertIn(flag, asr_src)
+
+        pack_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "pack_asr_corpus_v3.py", "shobdo_test_pack_v4")
+        p_args = pack_mod.build_parser().parse_args(["--reuse-existing-eval", "--include-fleurs-r"])
+        self.assertTrue(p_args.reuse_existing_eval)
+        self.assertTrue(p_args.include_fleurs_r)
+        pack_src = (REPO_ROOT / "scripts" / "v3" / "pack_asr_corpus_v3.py").read_text(encoding="utf-8")
+        self.assertEqual(pack_src.count("ThreadPoolExecutor(max_workers=12)"), 2)
+
+    def test_research_graph_wave4_frontier_and_clean_weights(self) -> None:
+        rg = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_v4")
+        _ws, sw_ben10 = rg._wave4_clean_weights({"ben10_dialect_test": 72.0, "fleurs_bn_test": 21.0})
+        self.assertIn("fleurs_train=0.06", sw_ben10)
+        self.assertIn("ben10=0.22", sw_ben10)
+
+        g = {
+            "schema_version": 1,
+            "nodes": {
+                "V3-KENLM-5G-V2": {"exp_id": "V3-KENLM-5G-V2", "track": "asr_kenlm", "status": "KEEP"},
+                "V3-MOB-V6-02": {"exp_id": "V3-MOB-V6-02", "track": "asr_mobile", "status": "KEEP"},
+            },
+            "edges": [],
+            "pareto_frontier": [],
+            "families": {},
+        }
+        props = {p["exp_id"]: p for p in rg.propose_next_experiments(g, active_ids=set(), pending_ids=set(), corpus_ready=True, kenlm_ready=True)}
+        for req_id in (
+            "V4-CORPUS-PACK-1000H",
+            "V4-KENLM-5G-15M",
+            "V4-MOB-SUB10-01",
+            "V4-ASR-MED-FULL-01",
+            "V4-ASR-LV3-R128-01",
+            "V4-GER-QWEN06B-01",
+        ):
+            self.assertIn(req_id, props, f"Missing Wave-4 proposal {req_id}")
+
+    def test_autoresearch_v4_ger_scoring_and_flags(self) -> None:
+        ar = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_v4")
+        self.assertIn("asr_ger", ar._DEDICATED_ARTIFACT_TRACKS)
+        spec_ger = {"exp_id": "V4-GER-QWEN06B-01", "track": "asr_ger", "hf_repo": "muhib-karim/shobdo-v3-rescorer", "hf_subdir": "ger_qwen3_06b"}
+        out = ar.evaluate_experiment_outcome(
+            spec_ger,
+            {"ger_composite_wer_pct": 18.5, "ger_wer_reduction_pp": 2.4, "raw_wer_pct": 20.9, "guard_accept_rate": 0.96, "step": 1500},
+            None,
+            None,
+            rc=0,
+        )
+        self.assertEqual(out["status"], "KEEP")
+        self.assertEqual(out["primary_metric"], "ger_composite_wer_pct")
+        self.assertEqual(out["primary_val"], "18.50")
+
+        ar_src = (REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py").read_text(encoding="utf-8")
+        self.assertIn("--min-cu-reserve", ar_src)
+        self.assertIn("--low-cu-alert", ar_src)
+        self.assertIn("stale_after_crash", ar_src)
+
+
 if __name__ == "__main__":
     unittest.main()

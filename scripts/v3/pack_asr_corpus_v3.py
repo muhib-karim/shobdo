@@ -99,6 +99,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-banglish", type=int, default=5500)
     p.add_argument("--max-indictts", type=int, default=10000)
     p.add_argument("--include-fleurs-train", action="store_true")
+    p.add_argument("--include-fleurs-r", action="store_true", help="Include google/fleurs-r bn_in train+dev audio (leak-guarded vs held_texts).")
+    p.add_argument("--reuse-existing-eval", action="store_true", help="Preserve locked eval/*.parquet verbatim from target_repo while expanding train shards.")
     p.add_argument("--force", action="store_true", help="Rebuild and overwrite even if corpus_manifest.json exists.")
     p.add_argument("--dry-run", action="store_true")
     return p
@@ -169,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
     api = HfApi(token=hf_tok)
     api.create_repo(args.target_repo, repo_type="dataset", private=False, exist_ok=True)
 
-    if not args.force:
+    if not args.force and not args.reuse_existing_eval:
         try:
             rfiles = set(_hf_call_retry(api.list_repo_files, args.target_repo, repo_type="dataset", label=f"list {args.target_repo}"))
             if "corpus_manifest.json" in rfiles and any(f.startswith("train/shard_") for f in rfiles):
@@ -195,8 +197,42 @@ def main(argv: list[str] | None = None) -> int:
         "ben10_dialect_test": [],
         "commonvoice_bn_test": [],
     }
+    eval_counts_override: dict[str, int] = {}
+    reused_eval = False
     held_texts: set[str] = set()
     uid = 0
+
+    if args.reuse_existing_eval:
+        try:
+            rfiles_ev = sorted(
+                f for f in _hf_call_retry(api.list_repo_files, args.target_repo, repo_type="dataset", label=f"list eval {args.target_repo}")
+                if f.startswith("eval/") and f.endswith(".parquet")
+            )
+            if len(rfiles_ev) >= 5:
+                (pack_dir / "eval").mkdir(parents=True, exist_ok=True)
+                for rel_ev in rfiles_ev:
+                    ep = _hf_download_retry(args.target_repo, rel_ev, repo_type="dataset", local_dir=str(raw_tmp / "_reused_eval"))
+                    dst_ev = pack_dir / "eval" / Path(rel_ev).name
+                    shutil.copy2(ep, dst_ev)
+                    sp_name = Path(rel_ev).stem
+                    etbl = pq.read_table(dst_ev, columns=["text", "norm"])
+                    eval_counts_override[sp_name] = int(etbl.num_rows)
+                    for row_ev in etbl.to_pylist():
+                        txt_ev = unicodedata.normalize("NFC", str(row_ev.get("text") or "").strip())
+                        norm_ev = normalize_eval_text(str(row_ev.get("norm") or txt_ev))
+                        if norm_ev:
+                            held_texts.add(norm_ev)
+                        if txt_ev:
+                            held_texts.add(normalize_eval_text(canonicalize_bangla_target(txt_ev)))
+                    del etbl
+                reused_eval = True
+                print(
+                    f"[corpus-pack] Reused {len(rfiles_ev)} locked eval splits verbatim "
+                    f"(counts={eval_counts_override}, held_texts={len(held_texts)})",
+                    flush=True,
+                )
+        except Exception as exc_ev:
+            print(f"[corpus-pack] reuse_existing_eval warning ({exc_ev}); falling back to fresh eval build", flush=True)
 
     def _add_eval(split: str, wav, text: str, dur: float) -> None:
         nonlocal uid
@@ -217,85 +253,88 @@ def main(argv: list[str] | None = None) -> int:
         held_texts.add(normalize_eval_text(canonicalize_bangla_target(clean)))
 
     # 1. Held-out FLEURS bn_in test
-    try:
-        fl_pq = _hf_download_retry("google/fleurs", "bn_in/test/0000.parquet", repo_type="dataset", revision="refs/convert/parquet", local_dir=str(raw_tmp))
-    except Exception:
-        fl_pq = _hf_download_retry("google/fleurs", "parquet-data/bn_in/test-00000-of-00001.parquet", repo_type="dataset", local_dir=str(raw_tmp))
-    tbl = pq.read_table(fl_pq)
-    tcol = next((c for c in ("transcription", "raw_transcription", "text") if c in tbl.column_names), "text")
-    for row in tbl.to_pylist():
-        txt, aud = str(row.get(tcol) or ""), row.get("audio")
-        if txt and isinstance(aud, dict) and aud.get("bytes"):
-            wav, dur = _decode_wav_bytes(aud["bytes"], max_sec=60.0, drop_over_max=False)
-            if wav is not None:
-                _add_eval("fleurs_bn_test", wav, txt, dur)
-        if len(eval_rows["fleurs_bn_test"]) >= args.eval_n:
-            break
-    del tbl
-    fl_pq.unlink(missing_ok=True)
-    print(f"[corpus-pack] fleurs_bn_test: {len(eval_rows['fleurs_bn_test'])}", flush=True)
-
-    # 2. SUBAK.KO test + noisy 5 dB
-    sub_files = sorted(f for f in _hf_call_retry(api.list_repo_files, "SUST-CSE-Speech/SUBAK.KO", repo_type="dataset", label="list SUBAK.KO") if f.startswith("data/") and f.endswith(".parquet"))
-    noisy_rng = random.Random(20261217)
-    for rel in [f for f in sub_files if "/test-" in f][:1]:
-        lp = _hf_download_retry("SUST-CSE-Speech/SUBAK.KO", rel, repo_type="dataset", local_dir=str(raw_tmp))
-        tbl = pq.read_table(lp)
+    if not reused_eval:
+        try:
+            fl_pq = _hf_download_retry("google/fleurs", "bn_in/test/0000.parquet", repo_type="dataset", revision="refs/convert/parquet", local_dir=str(raw_tmp))
+        except Exception:
+            fl_pq = _hf_download_retry("google/fleurs", "parquet-data/bn_in/test-00000-of-00001.parquet", repo_type="dataset", local_dir=str(raw_tmp))
+        tbl = pq.read_table(fl_pq)
+        tcol = next((c for c in ("transcription", "raw_transcription", "text") if c in tbl.column_names), "text")
         for row in tbl.to_pylist():
-            if "yt" in str(row.get("file_path") or "").lower():
-                continue
-            txt, aud = str(row.get("transcription") or row.get("text") or ""), row.get("audio")
+            txt, aud = str(row.get(tcol) or ""), row.get("audio")
             if txt and isinstance(aud, dict) and aud.get("bytes"):
                 wav, dur = _decode_wav_bytes(aud["bytes"], max_sec=60.0, drop_over_max=False)
                 if wav is not None:
-                    _add_eval("subakko_bd_test", wav, txt, dur)
-                    nwav = _apply_telephony_noise(wav, noisy_rng, snr_db=5.0)
-                    _add_eval("subakko_noisy_5db", nwav, txt, dur)
-            if len(eval_rows["subakko_bd_test"]) >= args.eval_n:
+                    _add_eval("fleurs_bn_test", wav, txt, dur)
+            if len(eval_rows["fleurs_bn_test"]) >= args.eval_n:
                 break
         del tbl
-        lp.unlink(missing_ok=True)
-    print(f"[corpus-pack] subakko_bd_test: {len(eval_rows['subakko_bd_test'])}", flush=True)
+        fl_pq.unlink(missing_ok=True)
+        print(f"[corpus-pack] fleurs_bn_test: {len(eval_rows['fleurs_bn_test'])}", flush=True)
+
+    # 2. SUBAK.KO test + noisy 5 dB
+    sub_files = sorted(f for f in _hf_call_retry(api.list_repo_files, "SUST-CSE-Speech/SUBAK.KO", repo_type="dataset", label="list SUBAK.KO") if f.startswith("data/") and f.endswith(".parquet"))
+    if not reused_eval:
+        noisy_rng = random.Random(20261217)
+        for rel in [f for f in sub_files if "/test-" in f][:1]:
+            lp = _hf_download_retry("SUST-CSE-Speech/SUBAK.KO", rel, repo_type="dataset", local_dir=str(raw_tmp))
+            tbl = pq.read_table(lp)
+            for row in tbl.to_pylist():
+                if "yt" in str(row.get("file_path") or "").lower():
+                    continue
+                txt, aud = str(row.get("transcription") or row.get("text") or ""), row.get("audio")
+                if txt and isinstance(aud, dict) and aud.get("bytes"):
+                    wav, dur = _decode_wav_bytes(aud["bytes"], max_sec=60.0, drop_over_max=False)
+                    if wav is not None:
+                        _add_eval("subakko_bd_test", wav, txt, dur)
+                        nwav = _apply_telephony_noise(wav, noisy_rng, snr_db=5.0)
+                        _add_eval("subakko_noisy_5db", nwav, txt, dur)
+                if len(eval_rows["subakko_bd_test"]) >= args.eval_n:
+                    break
+            del tbl
+            lp.unlink(missing_ok=True)
+        print(f"[corpus-pack] subakko_bd_test: {len(eval_rows['subakko_bd_test'])}", flush=True)
 
     # 3. CommonVoice 17.0 held-out test
-    cv17_files = sorted(_hf_call_retry(api.list_repo_files, "fsicoli/common_voice_17_0", repo_type="dataset", label="list cv17"))
-    tsv_p = _hf_download_retry("fsicoli/common_voice_17_0", "transcript/bn/test.tsv", repo_type="dataset", local_dir=str(raw_tmp))
-    cv_test_map: dict[str, str] = {}
-    try:
-        for row in csv.DictReader(io.StringIO(tsv_p.read_text(encoding="utf-8", errors="replace")), delimiter="\t"):
-            p_bn = str(row.get("path") or "").split("/")[-1]
-            sent = str(row.get("sentence") or "").strip()
-            norm = normalize_eval_text(sent)
-            if p_bn and len(norm) >= 3 and norm not in held_texts:
-                cv_test_map[p_bn] = sent
-    finally:
-        tsv_p.unlink(missing_ok=True)
-    for tar_rel in [f for f in cv17_files if f.startswith("audio/bn/test/") and f.endswith(".tar")]:
-        if len(eval_rows["commonvoice_bn_test"]) >= min(args.eval_n, 100):
-            break
-        tp = _hf_download_retry("fsicoli/common_voice_17_0", tar_rel, repo_type="dataset", local_dir=str(raw_tmp))
+    if not reused_eval:
+        cv17_files = sorted(_hf_call_retry(api.list_repo_files, "fsicoli/common_voice_17_0", repo_type="dataset", label="list cv17"))
+        tsv_p = _hf_download_retry("fsicoli/common_voice_17_0", "transcript/bn/test.tsv", repo_type="dataset", local_dir=str(raw_tmp))
+        cv_test_map: dict[str, str] = {}
         try:
-            with tarfile.open(tp, "r:*") as tf:
-                for mem in tf:
-                    if len(eval_rows["commonvoice_bn_test"]) >= min(args.eval_n, 100):
-                        break
-                    if not mem.isfile():
-                        continue
-                    bn = mem.name.split("/")[-1]
-                    sent = cv_test_map.get(bn)
-                    if sent is None:
-                        continue
-                    norm = normalize_eval_text(sent)
-                    if not norm or norm in held_texts:
-                        continue
-                    fobj = tf.extractfile(mem)
-                    if fobj is not None:
-                        wav, dur = _decode_wav_bytes(fobj.read(), max_sec=60.0, drop_over_max=False)
-                        if wav is not None:
-                            _add_eval("commonvoice_bn_test", wav, sent, dur)
+            for row in csv.DictReader(io.StringIO(tsv_p.read_text(encoding="utf-8", errors="replace")), delimiter="\t"):
+                p_bn = str(row.get("path") or "").split("/")[-1]
+                sent = str(row.get("sentence") or "").strip()
+                norm = normalize_eval_text(sent)
+                if p_bn and len(norm) >= 3 and norm not in held_texts:
+                    cv_test_map[p_bn] = sent
         finally:
-            tp.unlink(missing_ok=True)
-    print(f"[corpus-pack] commonvoice_bn_test: {len(eval_rows['commonvoice_bn_test'])}", flush=True)
+            tsv_p.unlink(missing_ok=True)
+        for tar_rel in [f for f in cv17_files if f.startswith("audio/bn/test/") and f.endswith(".tar")]:
+            if len(eval_rows["commonvoice_bn_test"]) >= min(args.eval_n, 100):
+                break
+            tp = _hf_download_retry("fsicoli/common_voice_17_0", tar_rel, repo_type="dataset", local_dir=str(raw_tmp))
+            try:
+                with tarfile.open(tp, "r:*") as tf:
+                    for mem in tf:
+                        if len(eval_rows["commonvoice_bn_test"]) >= min(args.eval_n, 100):
+                            break
+                        if not mem.isfile():
+                            continue
+                        bn = mem.name.split("/")[-1]
+                        sent = cv_test_map.get(bn)
+                        if sent is None:
+                            continue
+                        norm = normalize_eval_text(sent)
+                        if not norm or norm in held_texts:
+                            continue
+                        fobj = tf.extractfile(mem)
+                        if fobj is not None:
+                            wav, dur = _decode_wav_bytes(fobj.read(), max_sec=60.0, drop_over_max=False)
+                            if wav is not None:
+                                _add_eval("commonvoice_bn_test", wav, sent, dur)
+            finally:
+                tp.unlink(missing_ok=True)
+        print(f"[corpus-pack] commonvoice_bn_test: {len(eval_rows['commonvoice_bn_test'])}", flush=True)
 
     # 4. Ben-10 held-out eval + train pool
     all_ben10_files = _hf_call_retry(api.list_repo_files, "bengaliAI/Ben-10", repo_type="dataset", label="list Ben-10")
@@ -321,7 +360,7 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:
             continue
     random.Random(20261217).shuffle(pairs)
-    ben10_eval_n = min(args.eval_n, 100)
+    ben10_eval_n = 0 if reused_eval else min(args.eval_n, 100)
     pairs = pairs[: min(len(pairs), ben10_eval_n + args.max_ben10 + 160)]
 
     def _fetch_ben10(pair: tuple[str, str]):
@@ -362,9 +401,10 @@ def main(argv: list[str] | None = None) -> int:
                 flush=True,
             )
 
-    # Write & upload eval shards FIRST
-    for sp, rows in eval_rows.items():
-        _write_parquet_shard(rows, pack_dir / "eval" / f"{sp}.parquet")
+    # Write & upload eval shards FIRST (skipped when reusing locked eval verbatim)
+    if not reused_eval:
+        for sp, rows in eval_rows.items():
+            _write_parquet_shard(rows, pack_dir / "eval" / f"{sp}.parquet")
 
     shard_buf: list[dict[str, Any]] = []
     shard_idx = 0
@@ -564,6 +604,44 @@ def main(argv: list[str] | None = None) -> int:
                     fl_pq.unlink(missing_ok=True)
         print(f"[corpus-pack] FLEURS train+val added={source_counts.get('fleurs_train', 0)} (total_utts={total_utts})", flush=True)
 
+    # 8b. Optional google/fleurs-r restored bn_in train + dev
+    if args.include_fleurs_r:
+        for split_fr in ("train", "dev"):
+            tsv_fr: Path | None = None
+            tar_fr: Path | None = None
+            try:
+                tsv_fr = _hf_download_retry("google/fleurs-r", f"data/bn_in/{split_fr}.tsv", repo_type="dataset", local_dir=str(raw_tmp))
+                tar_fr = _hf_download_retry("google/fleurs-r", f"data/bn_in/audio/{split_fr}.tar.gz", repo_type="dataset", local_dir=str(raw_tmp))
+                fr_map: dict[str, str] = {}
+                for line in tsv_fr.read_text(encoding="utf-8", errors="replace").splitlines():
+                    parts = line.split("\t")
+                    if len(parts) >= 3:
+                        fn_k = Path(parts[1]).name
+                        txt_k = parts[2].strip()
+                        if fn_k and txt_k and normalize_eval_text(txt_k) not in held_texts:
+                            fr_map[fn_k] = txt_k
+                with tarfile.open(tar_fr, "r:*") as tf:
+                    for mem in tf:
+                        if not mem.isfile():
+                            continue
+                        bn_fr = Path(mem.name).name
+                        txt_fr = fr_map.get(bn_fr)
+                        if not txt_fr:
+                            continue
+                        fobj = tf.extractfile(mem)
+                        if fobj is not None:
+                            wav, dur = _decode_wav_bytes(fobj.read(), max_sec=29.5, drop_over_max=True)
+                            if wav is not None:
+                                _push_train(wav, txt_fr, "fleurs_r", dur)
+            except Exception as exc_fr:
+                print(f"[corpus-pack] fleurs-r {split_fr} warning: {exc_fr}", flush=True)
+            finally:
+                if tsv_fr is not None:
+                    tsv_fr.unlink(missing_ok=True)
+                if tar_fr is not None:
+                    tar_fr.unlink(missing_ok=True)
+        print(f"[corpus-pack] FLEURS-R added={source_counts.get('fleurs_r', 0)} (total_utts={total_utts})", flush=True)
+
     # 9. Telecom Speech v1 + v2
     if args.max_telecom > 0:
         tel_seen: set[tuple[str, int]] = set()
@@ -671,7 +749,7 @@ def main(argv: list[str] | None = None) -> int:
         "total_utts": total_utts,
         "total_hours": round(total_sec / 3600.0, 2),
         "shard_count": shard_idx,
-        "eval_counts": {sp: len(rows) for sp, rows in eval_rows.items()},
+        "eval_counts": (eval_counts_override if reused_eval else {sp: len(rows) for sp, rows in eval_rows.items()}),
         "source_counts": source_counts,
         "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }

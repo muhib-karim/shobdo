@@ -1614,6 +1614,8 @@ def evaluate_model(
     batch_size: int = 8,
     eval_beams: int = 1,
     chunk_eval_sec: float = 0.0,
+    length_penalty: float = 1.0,
+    repetition_penalty: float = 1.0,
 ) -> dict[str, dict[str, float]]:
     import contextlib
     import types
@@ -1638,6 +1640,10 @@ def evaluate_model(
     # Never set small no_repeat_ngram_size on Whisper Bengali: UTF-8 byte-BPE uses 3 tokens/char
     # (0xE0 0xA6/0xA7 XX), so 4-gram blocking bans valid recurring Bengali characters and spikes WER to ~84%.
     extra_gen: dict[str, Any] = {}
+    if float(length_penalty) != 1.0:
+        extra_gen["length_penalty"] = float(length_penalty)
+    if float(repetition_penalty) != 1.0:
+        extra_gen["repetition_penalty"] = float(repetition_penalty)
     cpu_eval = None
     bmo_cls: Any = None
     if is_tpu:
@@ -1822,6 +1828,9 @@ def main() -> int:
     p.add_argument("--eval-beams", type=int, default=1, help="Beam width for Whisper evaluation decoding.")
     p.add_argument("--label-smoothing", type=float, default=0.0, help="Optional token cross-entropy label smoothing (0.0 disables).")
     p.add_argument("--specaug-prob", type=float, default=0.40, help="Probability of SpecAugment mel masking (>0.45 applies 2 masks).")
+    p.add_argument("--model-dropout", type=float, default=0.0, help="Whisper dropout / attention_dropout for long Full-FT regularization.")
+    p.add_argument("--length-penalty", type=float, default=1.0, help="Beam-search length penalty during eval generation.")
+    p.add_argument("--repetition-penalty", type=float, default=1.0, help="Beam-search repetition penalty during eval generation.")
     p.add_argument("--source-weights", default="", help="Optional comma-separated source sampling weights (e.g. ben10=0.40,subakko=0.30).")
     p.add_argument("--warm-start-root", action="store_true", help="When --hf-subdir has no checkpoint yet, branch from HF repo root incumbent.")
     args = p.parse_args()
@@ -2095,6 +2104,15 @@ def main() -> int:
             lcfg = LoraConfig(**lcfg_kw)
             model = get_peft_model(base, lcfg)
 
+    if float(args.model_dropout) > 0.0:
+        d_val = min(0.3, max(0.0, float(args.model_dropout)))
+        for cfg_obj in (getattr(model, "config", None), getattr(getattr(model, "base_model", None), "config", None)):
+            if cfg_obj is not None:
+                for attr in ("dropout", "attention_dropout", "activation_dropout"):
+                    if hasattr(cfg_obj, attr):
+                        setattr(cfg_obj, attr, d_val)
+        print(f"[asr-v3] Applied model dropout={d_val:.3f}", flush=True)
+
     model.to(device)
     if is_tpu and args.full_finetune:
         model.to(dtype=torch.bfloat16)
@@ -2190,6 +2208,8 @@ def main() -> int:
             batch_size=eval_bs,
             eval_beams=step0_beams,
             chunk_eval_sec=effective_chunk_eval_sec,
+            length_penalty=float(args.length_penalty),
+            repetition_penalty=float(args.repetition_penalty),
         )
         print(f"[asr-v3] STEP {resumed_step} BASELINE: {json.dumps(step0, allow_nan=False)}", flush=True)
         history.append({"step": resumed_step, "elapsed_s": round(time.monotonic() - t_start, 1), "metrics": step0})
@@ -2256,6 +2276,7 @@ def main() -> int:
         "banglish": 0.06,
         "indictts": 0.04,
         "fleurs_train": 0.04,
+        "fleurs_r": 0.04,
         "pseudo": 0.14,
     }
     for part in str(args.source_weights or "").split(","):
@@ -2483,6 +2504,8 @@ def main() -> int:
                         batch_size=eval_bs,
                         eval_beams=args.eval_beams,
                         chunk_eval_sec=effective_chunk_eval_sec,
+                        length_penalty=float(args.length_penalty),
+                        repetition_penalty=float(args.repetition_penalty),
                     )
                     raw_eval_s = time.monotonic() - t_raw_eval0
                     used_ema = False
@@ -2507,6 +2530,8 @@ def main() -> int:
                             batch_size=eval_bs,
                             eval_beams=args.eval_beams,
                             chunk_eval_sec=effective_chunk_eval_sec,
+                            length_penalty=float(args.length_penalty),
+                            repetition_penalty=float(args.repetition_penalty),
                         )
                         if _asr_weighted_wer(ev_ema) < _asr_weighted_wer(ev):
                             print(f"[asr-v3] EMA BEAT RAW at step={step}: ema={_asr_weighted_wer(ev_ema):.2f}% < raw={_asr_weighted_wer(ev):.2f}%", flush=True)
