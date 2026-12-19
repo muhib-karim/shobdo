@@ -1410,6 +1410,38 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
         self.assertIn("valid_mask = flat_labels != -100", asr_src)
         self.assertIn("Auto-enabled gradient checkpointing after OOM step", asr_src)
 
+    def test_w2vbert_tpu_pure_bf16_without_mixed_autocast(self) -> None:
+        src = (REPO_ROOT / "scripts" / "v3" / "train_w2vbert_ctc_v3.py").read_text(encoding="utf-8")
+        self.assertIn("model.to(device=device, dtype=dtype)", src)
+        self.assertNotIn('autocast("tpu"', src)
+        self.assertNotIn('autocast_fn("tpu"', src)
+
+    def test_research_graph_caps_repeated_crash_spin_loop(self) -> None:
+        rg = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_crash_cap")
+        g: dict[str, object] = {
+            "schema_version": 1,
+            "nodes": {
+                "V4-CORPUS-GATED-1500H": {"exp_id": "V4-CORPUS-GATED-1500H", "track": "asr_corpus", "status": "KEEP"},
+                "V4-KENLM-5G-15M": {"exp_id": "V4-KENLM-5G-15M", "track": "asr_kenlm", "status": "KEEP"},
+            },
+            "edges": [],
+            "pareto_frontier": [],
+            "families": {},
+        }
+        crash_out = {"status": "CRASH", "primary_metric": "asr_composite_wer_pct", "primary_val": "n/a", "step_or_epoch": "rc=1"}
+        rg.record_outcome(g, "V5-W2VBERT-1300H-KENLM15M", crash_out)
+        self.assertEqual(g["nodes"]["V5-W2VBERT-1300H-KENLM15M"]["crash_count"], 1)
+        props1 = {p["exp_id"] for p in rg.propose_next_experiments(g, active_ids=set(), pending_ids=set(), corpus_ready=True, kenlm_ready=True)}
+        self.assertIn("V5-W2VBERT-1300H-KENLM15M", props1)
+
+        rg.record_outcome(g, "V5-W2VBERT-1300H-KENLM15M", crash_out)
+        self.assertEqual(g["nodes"]["V5-W2VBERT-1300H-KENLM15M"]["crash_count"], 2)
+        props2 = {p["exp_id"] for p in rg.propose_next_experiments(g, active_ids=set(), pending_ids=set(), corpus_ready=True, kenlm_ready=True)}
+        self.assertNotIn("V5-W2VBERT-1300H-KENLM15M", props2)
+
+        rg.record_outcome(g, "V5-W2VBERT-1300H-KENLM15M", {"status": "KEEP", "primary_metric": "asr_composite_wer_pct", "primary_val": "35.00", "score": 35.0, "step_or_epoch": "step_1500"})
+        self.assertEqual(g["nodes"]["V5-W2VBERT-1300H-KENLM15M"]["crash_count"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

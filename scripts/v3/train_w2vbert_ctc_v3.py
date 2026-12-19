@@ -353,12 +353,11 @@ def evaluate_ctc(
                 )
             feats = feats_in.to(device=device, dtype=dtype, non_blocking=is_cuda)
             attn = attn_in.to(device=device, non_blocking=is_cuda) if attn_in is not None else None
-            if is_cuda and autocast_fn is not None:
-                ac_ctx = autocast_fn("cuda", dtype=dtype, enabled=True)
-            elif is_tpu and autocast_fn is not None:
-                ac_ctx = autocast_fn("tpu", dtype=dtype, enabled=True)
-            else:
-                ac_ctx = contextlib.nullcontext()
+            ac_ctx = (
+                autocast_fn("cuda", dtype=dtype, enabled=True)
+                if (is_cuda and autocast_fn is not None)
+                else contextlib.nullcontext()
+            )
             with torch.inference_mode(), ac_ctx:
                 out = model(input_features=feats, attention_mask=attn)
             logits_slice = out.logits[:real_b]
@@ -683,9 +682,15 @@ def main(argv: list[str] | None = None) -> int:
             ignore_mismatched_sizes=True,
         )
 
-    model.to(device)
+    if is_tpu:
+        model.to(device=device, dtype=dtype)
+    else:
+        model.to(device)
     if use_grad_ckpt:
-        model.gradient_checkpointing_enable()
+        try:
+            model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+        except TypeError:
+            model.gradient_checkpointing_enable()
 
     # Optional 5-gram KenLM decoder
     ctc_decoder = None
@@ -903,11 +908,7 @@ def main(argv: list[str] | None = None) -> int:
                         feats = feats_c.to(device=device, dtype=dtype, non_blocking=is_cuda)
                         mask = mask_c.to(device=device, non_blocking=is_cuda)
                         lbls = lbls_c.to(device=device, non_blocking=is_cuda)
-                        ac_ctx = (
-                            torch.amp.autocast("cuda", dtype=dtype, enabled=True)
-                            if is_cuda
-                            else (torch.amp.autocast("tpu", dtype=dtype, enabled=True) if is_tpu else contextlib.nullcontext())
-                        )
+                        ac_ctx = torch.amp.autocast("cuda", dtype=dtype, enabled=True) if is_cuda else contextlib.nullcontext()
                         with ac_ctx:
                             out = model(input_features=feats, attention_mask=mask, labels=lbls)
                             loss = out.loss / grad_accum

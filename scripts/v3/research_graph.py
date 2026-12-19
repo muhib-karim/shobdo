@@ -235,8 +235,11 @@ def record_outcome(
     sc = outcome.get("score")
     is_exp = _is_export_node(node, outcome)
     split_wers = {} if is_exp else _extract_split_wers(metrics_data)
+    prev_crashes = int(node.get("crash_count", 0))
+    next_crashes = (prev_crashes + 1) if st == "CRASH" else (0 if st == "KEEP" else prev_crashes)
     node.update({
         "status": st,
+        "crash_count": next_crashes,
         "primary_metric": str(outcome.get("primary_metric") or ""),
         "score": float(sc) if isinstance(sc, (int, float)) and math.isfinite(float(sc)) else None,
         "composite_wer": (
@@ -847,6 +850,7 @@ def propose_next_experiments(
     done_or_queued = {
         eid for eid, n in nodes.items()
         if str(n.get("status") or "") in ("KEEP", "DISCARD", "BASELINE")
+        or (str(n.get("status") or "") == "CRASH" and int(n.get("crash_count", 0)) >= 2)
     } | set(active_ids) | set(pending_ids)
 
     proposals: list[dict[str, Any]] = []
