@@ -1941,6 +1941,29 @@ def _is_export_stale_against_graph(
     return False
 
 
+def _should_repropose_dag(
+    *,
+    queue: list[dict[str, Any]],
+    finished_any: bool,
+    corpus_ready: bool,
+    kenlm_ready: bool,
+    active_ids: set[str],
+    infra_crash_retries: dict[str, int],
+) -> bool:
+    if len(queue) < 8 or finished_any:
+        return True
+    if not any(_prefers_cpu_tier(q) for q in queue):
+        return True
+    existing_q_ids = {str(q.get("exp_id")) for q in queue}
+    return _needs_infra_requeue(
+        corpus_ready=corpus_ready,
+        kenlm_ready=kenlm_ready,
+        active_ids=active_ids,
+        queued_ids=existing_q_ids,
+        infra_crash_retries=infra_crash_retries,
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     from scripts.v3.research_graph import _seed_v6_catalog
 
@@ -2467,15 +2490,13 @@ def main(argv: list[str] | None = None) -> int:
                 and state["experiments_launched"] < int(args.max_experiments)
             ):
                 existing_q_ids = {str(q.get("exp_id")) for q in queue}
-                if (
-                    len(queue) < 8
-                    or _needs_infra_requeue(
-                        corpus_ready=corpus_ready,
-                        kenlm_ready=kenlm_ready,
-                        active_ids=set(active_jobs.keys()),
-                        queued_ids=existing_q_ids,
-                        infra_crash_retries=infra_crash_retries,
-                    )
+                if _should_repropose_dag(
+                    queue=queue,
+                    finished_any=bool(finished_ids),
+                    corpus_ready=corpus_ready,
+                    kenlm_ready=kenlm_ready,
+                    active_ids=set(active_jobs.keys()),
+                    infra_crash_retries=infra_crash_retries,
                 ) and len(active_jobs) < MAX_CONCURRENT_VMS:
                     dag_props = propose_next_experiments(
                         graph,

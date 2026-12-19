@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-19T12:10:33Z",
+  "updated_at_utc": "2026-12-19T12:29:11Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -1039,7 +1039,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:44:43Z",
-      "updated_at_utc": "2026-12-19T12:04:22Z",
+      "updated_at_utc": "2026-12-19T12:20:31Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -2099,7 +2099,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T18:38:19Z",
-      "updated_at_utc": "2026-12-19T11:59:49Z"
+      "updated_at_utc": "2026-12-19T12:19:30Z"
     },
     "V3-ASR-ROOT-V6-M1-M2": {
       "exp_id": "V3-ASR-ROOT-V6-M1-M2",
@@ -2974,7 +2974,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T06:50:28Z",
-      "updated_at_utc": "2026-12-19T12:06:39Z"
+      "updated_at_utc": "2026-12-19T12:23:07Z"
     },
     "V3-ASR-TURBO-R128-EMB": {
       "exp_id": "V3-ASR-TURBO-R128-EMB",
@@ -3109,7 +3109,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T07:07:24Z",
-      "updated_at_utc": "2026-12-19T12:06:12Z",
+      "updated_at_utc": "2026-12-19T12:22:22Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -3956,7 +3956,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T08:55:28Z",
-      "updated_at_utc": "2026-12-19T11:56:14Z"
+      "updated_at_utc": "2026-12-19T12:28:43Z"
     },
     "V4-ASR-MED-FULL-01": {
       "exp_id": "V4-ASR-MED-FULL-01",
@@ -4102,7 +4102,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T08:56:07Z",
-      "updated_at_utc": "2026-12-19T11:58:12Z"
+      "updated_at_utc": "2026-12-19T12:14:11Z"
     },
     "V4-GER-QWEN06B-01": {
       "exp_id": "V4-GER-QWEN06B-01",
@@ -4135,7 +4135,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T08:59:37Z",
-      "updated_at_utc": "2026-12-19T11:51:25Z"
+      "updated_at_utc": "2026-12-19T12:11:03Z"
     },
     "V3-MOB-V6-02-M3": {
       "exp_id": "V3-MOB-V6-02-M3",
@@ -4286,7 +4286,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T09:32:53Z",
-      "updated_at_utc": "2026-12-19T12:08:12Z"
+      "updated_at_utc": "2026-12-19T12:27:58Z"
     },
     "V3-MOB-V6-02-M4": {
       "exp_id": "V3-MOB-V6-02-M4",
@@ -4473,9 +4473,9 @@
         "--source-weights",
         "ben10=0.36,subakko=0.22,shrutilipi=0.16,telecom=0.12,common_voice=0.08,banglish=0.06"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-19T10:39:50Z",
-      "updated_at_utc": "2026-12-19T11:49:31Z"
+      "updated_at_utc": "2026-12-19T12:10:53Z"
     },
     "V3-MOB-V6-02-M5": {
       "exp_id": "V3-MOB-V6-02-M5",
@@ -4544,7 +4544,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T10:43:19Z",
-      "updated_at_utc": "2026-12-19T11:58:02Z"
+      "updated_at_utc": "2026-12-19T12:14:55Z"
     }
   },
   "edges": [

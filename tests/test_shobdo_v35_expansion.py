@@ -1172,6 +1172,42 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
         self.assertIn("V4-CORPUS-GATED-1500H", by_id_keep)
         self.assertEqual(by_id_keep["V4-CORPUS-GATED-1500H"]["parent_id"], "V4-CORPUS-PACK-1000H-02")
 
+    def test_should_repropose_dag_when_cpu_lane_empty_or_job_finished(self) -> None:
+        ar_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_repropose_v35")
+        gpu_queue = [{"exp_id": f"GPU-{i}", "track": "asr_flagship", "tiers": "H100,L4,T4"} for i in range(10)]
+        self.assertTrue(
+            ar_mod._should_repropose_dag(
+                queue=gpu_queue,
+                finished_any=False,
+                corpus_ready=True,
+                kenlm_ready=True,
+                active_ids=set(),
+                infra_crash_retries={},
+            )
+        )
+        cpu_item = {"exp_id": "V4-NBEST-KENLM-ROVER-03", "track": "asr_rescore", "tiers": "CPU-HM,CPU"}
+        mixed_queue = [*gpu_queue, cpu_item]
+        self.assertTrue(
+            ar_mod._should_repropose_dag(
+                queue=mixed_queue,
+                finished_any=True,
+                corpus_ready=True,
+                kenlm_ready=True,
+                active_ids=set(),
+                infra_crash_retries={},
+            )
+        )
+        self.assertFalse(
+            ar_mod._should_repropose_dag(
+                queue=mixed_queue,
+                finished_any=False,
+                corpus_ready=True,
+                kenlm_ready=True,
+                active_ids=set(),
+                infra_crash_retries={},
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
