@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-19T00:43:30Z",
+  "updated_at_utc": "2026-12-19T02:50:57Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -1039,7 +1039,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:44:43Z",
-      "updated_at_utc": "2026-12-19T00:39:32Z",
+      "updated_at_utc": "2026-12-19T02:36:08Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -1218,9 +1218,9 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-18T03:33:32Z",
-      "updated_at_utc": "2026-12-19T00:26:17Z"
+      "updated_at_utc": "2026-12-19T00:43:38Z"
     },
     "V3-DOC-HTRD-V6": {
       "exp_id": "V3-DOC-HTRD-V6",
@@ -1256,7 +1256,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T03:35:40Z",
-      "updated_at_utc": "2026-12-19T00:41:23Z",
+      "updated_at_utc": "2026-12-19T02:38:29Z",
       "primary_metric": "doc_composite_score",
       "score": null,
       "composite_wer": null,
@@ -1543,7 +1543,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T11:21:31Z",
-      "updated_at_utc": "2026-12-19T00:31:21Z",
+      "updated_at_utc": "2026-12-19T02:46:08Z",
       "primary_metric": "kept_clips",
       "score": null,
       "composite_wer": null,
@@ -1696,7 +1696,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T14:44:10Z",
-      "updated_at_utc": "2026-12-19T00:29:29Z"
+      "updated_at_utc": "2026-12-19T02:43:45Z"
     },
     "V3-W2VBERT-01-M2": {
       "exp_id": "V3-W2VBERT-01-M2",
@@ -1970,7 +1970,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T18:36:01Z",
-      "updated_at_utc": "2026-12-19T00:34:33Z",
+      "updated_at_utc": "2026-12-19T02:49:07Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -2073,7 +2073,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-18T18:38:19Z",
-      "updated_at_utc": "2026-12-19T00:36:23Z"
+      "updated_at_utc": "2026-12-19T02:33:33Z"
     },
     "V3-ASR-ROOT-V6-M1-M2": {
       "exp_id": "V3-ASR-ROOT-V6-M1-M2",
@@ -2216,9 +2216,80 @@
         "--source-weights",
         "ben10=0.36,subakko=0.22,shrutilipi=0.16,telecom=0.12,common_voice=0.08,banglish=0.06"
       ],
-      "status": "running",
+      "status": "KEEP",
       "created_at_utc": "2026-12-18T23:14:20Z",
-      "updated_at_utc": "2026-12-18T23:14:20Z"
+      "updated_at_utc": "2026-12-19T02:50:57Z",
+      "primary_metric": "asr_composite_wer_pct",
+      "score": 32.829,
+      "composite_wer": 32.829,
+      "split_wers": {
+        "fleurs_bn_test": 25.01,
+        "subakko_bd_test": 21.8,
+        "subakko_noisy_5db": 37.23,
+        "ben10_dialect_test": 73.38,
+        "commonvoice_bn_test": 31.94
+      },
+      "step_or_epoch": "step_2000",
+      "gpu": "T4",
+      "elapsed_s": 12995.9
+    },
+    "V3-W2VBERT-01-M3-M1": {
+      "exp_id": "V3-W2VBERT-01-M3-M1",
+      "track": "asr_w2vbert",
+      "parent_id": "V3-W2VBERT-01-M3",
+      "hf_repo": "muhib-karim/shobdo-v3-asr-ctc",
+      "hf_subdir": "",
+      "model_size_mb": 590.0,
+      "hypothesis": "Mutate V3-W2VBERT-01-M3: target worst split (ben10_dialect_test), steps=10000, lr=4.15e-05",
+      "script": "scripts/v3/train_w2vbert_ctc_v3.py",
+      "args": [
+        "--hf-repo",
+        "muhib-karim/shobdo-v3-asr-ctc",
+        "--base-model",
+        "facebook/w2v-bert-2.0",
+        "--kenlm-repo",
+        "muhib-karim/shobdo-v3-rescorer",
+        "--max-steps",
+        "10000",
+        "--max-minutes",
+        "195",
+        "--eval-every",
+        "250",
+        "--lr",
+        "4.15e-05",
+        "--ema-decay",
+        "0.999",
+        "--noise-prob",
+        "0.25",
+        "--speed-perturb-prob",
+        "0.25",
+        "--export-onnx",
+        "--corpus-repo",
+        "muhib-karim/shobdo-v3-asr-corpus",
+        "--max-subak-shards",
+        "47",
+        "--max-indictts",
+        "10000",
+        "--max-ben10",
+        "10000",
+        "--max-cv",
+        "35000",
+        "--cv-repo",
+        "fsicoli/common_voice_22_0",
+        "--max-telecom",
+        "15000",
+        "--max-banglish",
+        "5500",
+        "--max-shrutilipi",
+        "120000",
+        "--eval-n",
+        "100",
+        "--include-fleurs-train",
+        "--source-balanced"
+      ],
+      "status": "pending",
+      "created_at_utc": "2026-12-19T01:14:14Z",
+      "updated_at_utc": "2026-12-19T02:41:09Z"
     }
   },
   "edges": [
@@ -2386,6 +2457,11 @@
       "from_id": "V3-ASR-ROOT-V6",
       "to_id": "V3-ASR-ROOT-V6-M3",
       "mutation": "curriculum_ben10_dialect_test_lr3.2e-05"
+    },
+    {
+      "from_id": "V3-W2VBERT-01-M3",
+      "to_id": "V3-W2VBERT-01-M3-M1",
+      "mutation": "curriculum_ben10_dialect_test_lr4.1e-05"
     }
   ],
   "pareto_frontier": [
@@ -2460,8 +2536,8 @@
     },
     "asr_flagship::root": {
       "consecutive_discards": 0,
-      "keeps": 3,
-      "best_score": 32.917,
+      "keeps": 4,
+      "best_score": 32.829,
       "pruned": false
     },
     "asr_ensemble::root": {
