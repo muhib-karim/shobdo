@@ -61,7 +61,7 @@
 
 > **বাংলা কণ্ঠস্বর ও অফলাইন ডিক্টেশন:** Shobdo v2.0.0's 12 `<30 MB/shard` ONNX edge engines remain untouched and fully supported below. **Shobdo v3.5** ships a **7-repo open Bangla Voice OS** (`GGML/GGUF`, `CTranslate2`, `ONNX`, `KenLM-5G`, `Doc VLM`, and `24 kHz TTS`) trained on `259,351` clean-room utterances (`575.01h` packed FLAC).
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/11_shobdo_v35_research_quickstart_colab.ipynb) [**Interactive Command Center**](docs/shobdo_v35_command_center.html) · [**Live HF Studio Space**](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) · [**AutoResearch Ledger (88 runs)**](autoresearch/v3_results.tsv)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/11_shobdo_v35_research_quickstart_colab.ipynb) [**Interactive Command Center**](docs/shobdo_v35_command_center.html) · [**Live HF Studio Space**](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) · [**AutoResearch Ledger (90 runs)**](autoresearch/v3_results.tsv)
 
 | Shobdo v3.5 Repo | Hugging Face / Link | Base Model & Capabilities | Verified Telemetry (v35_snapshot.json) |
 | :--- | :--- | :--- | :--- |

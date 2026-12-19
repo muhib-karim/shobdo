@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-19T16:30:45Z",
+  "updated_at_utc": "2026-12-19T17:04:48Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -1039,7 +1039,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-17T23:44:43Z",
-      "updated_at_utc": "2026-12-19T15:54:29Z",
+      "updated_at_utc": "2026-12-19T16:50:48Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -3147,7 +3147,7 @@
       ],
       "status": "running",
       "created_at_utc": "2026-12-19T07:07:24Z",
-      "updated_at_utc": "2026-12-19T16:30:45Z",
+      "updated_at_utc": "2026-12-19T17:04:06Z",
       "primary_metric": "asr_composite_wer_pct",
       "score": null,
       "composite_wer": null,
@@ -3999,9 +3999,22 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "running",
+      "status": "DISCARD",
       "created_at_utc": "2026-12-19T08:55:28Z",
-      "updated_at_utc": "2026-12-19T15:31:20Z"
+      "updated_at_utc": "2026-12-19T16:36:16Z",
+      "primary_metric": "mobile_composite_wer_pct",
+      "score": 18.925,
+      "composite_wer": 18.925,
+      "split_wers": {
+        "fleurs_bn_test": 21.19,
+        "subakko_bd_test": 16.66,
+        "subakko_noisy_5db": 33.5,
+        "ben10_dialect_test": 72.77,
+        "commonvoice_bn_test": 28.6
+      },
+      "step_or_epoch": "step_7750",
+      "gpu": "L4",
+      "elapsed_s": 3895.8
     },
     "V4-ASR-MED-FULL-01": {
       "exp_id": "V4-ASR-MED-FULL-01",
@@ -4147,7 +4160,7 @@
       ],
       "status": "running",
       "created_at_utc": "2026-12-19T08:56:07Z",
-      "updated_at_utc": "2026-12-19T16:30:18Z"
+      "updated_at_utc": "2026-12-19T17:03:39Z"
     },
     "V4-GER-QWEN06B-01": {
       "exp_id": "V4-GER-QWEN06B-01",
@@ -4606,9 +4619,22 @@
         "--beam-size",
         "5"
       ],
-      "status": "running",
+      "status": "KEEP",
       "created_at_utc": "2026-12-19T12:31:14Z",
-      "updated_at_utc": "2026-12-19T14:14:48Z"
+      "updated_at_utc": "2026-12-19T17:04:48Z",
+      "primary_metric": "asr_composite_wer_pct",
+      "score": 45.227,
+      "composite_wer": 45.227,
+      "split_wers": {
+        "fleurs_bn_test": 37.92,
+        "subakko_bd_test": 34.5,
+        "subakko_noisy_5db": 46.61,
+        "ben10_dialect_test": 85.92,
+        "commonvoice_bn_test": 35.49
+      },
+      "step_or_epoch": "rescore",
+      "gpu": "CPU",
+      "elapsed_s": 10198.8
     },
     "V3-MOB-V6-02-M6": {
       "exp_id": "V3-MOB-V6-02-M6",
@@ -4911,7 +4937,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T15:13:05Z",
-      "updated_at_utc": "2026-12-19T16:28:44Z"
+      "updated_at_utc": "2026-12-19T17:01:15Z"
     },
     "V5-MOB-1300H-PUSH": {
       "exp_id": "V5-MOB-1300H-PUSH",
@@ -4980,9 +5006,9 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-19T15:13:33Z",
-      "updated_at_utc": "2026-12-19T15:25:09Z"
+      "updated_at_utc": "2026-12-19T16:36:18Z"
     }
   },
   "edges": [
@@ -5457,7 +5483,7 @@
       "pruned": false
     },
     "asr_mobile::root": {
-      "consecutive_discards": 0,
+      "consecutive_discards": 1,
       "keeps": 4,
       "best_score": 18.925,
       "pruned": false
@@ -5536,8 +5562,8 @@
     },
     "asr_rescore::root": {
       "consecutive_discards": 0,
-      "keeps": 1,
-      "best_score": 47.096,
+      "keeps": 2,
+      "best_score": 45.227,
       "pruned": false
     },
     "asr_dialects::challengers/asr_v6_dialect_curr": {
