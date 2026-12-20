@@ -2223,6 +2223,24 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
         self.assertEqual(args[args.index("--ger-subdir") + 1], "ger_qwen3_06b")
         self.assertEqual(ar._queue_priority_key({"exp_id": "V5-ENS-EVAL-04"}), 0)
 
+    def test_full_finetune_bf16_guard_strips_t4_tiers(self) -> None:
+        ar = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_bf16_guard")
+        full_spec = {
+            "exp_id": "V5-MOB-TEST",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "args": ["--base-model", "openai/whisper-small", "--full-finetune"],
+        }
+        lora_spec = {
+            "exp_id": "V3-LORA-TEST",
+            "tiers": "H100,A100,G4,L4,T4-HM,T4",
+            "args": ["--base-model", "openai/whisper-large-v3-turbo", "--lora-r", "32"],
+        }
+        self.assertTrue(ar._is_full_finetune_spec(full_spec))
+        self.assertFalse(ar._is_full_finetune_spec(lora_spec))
+        self.assertEqual(ar._effective_tiers(full_spec, "muhib", {"muhib": 0.0}, 100.0), "H100,A100,G4,L4")
+        self.assertEqual(ar._effective_tiers(full_spec, "muhib", {"muhib": 500.0}, 100.0), "L4")
+        self.assertEqual(ar._effective_tiers(lora_spec, "muhib", {"muhib": 500.0}, 100.0), "L4,T4-HM,T4")
+
 
 if __name__ == "__main__":
     unittest.main()

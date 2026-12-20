@@ -1558,17 +1558,24 @@ def _needs_infra_requeue(
     return False
 
 
+def _is_full_finetune_spec(spec: dict[str, Any]) -> bool:
+    return "--full-finetune" in [str(a).strip() for a in (spec.get("args") or ())]
+
+
 def _effective_tiers(
     spec: dict[str, Any],
     account: str,
     dead_high_tiers_until: dict[str, float],
     now_mono: float,
 ) -> str:
-    """Filter temporarily dead H100/A100/G4 tiers on HTTP 503 backoff so L4/T4-HM/T4 provision immediately."""
-    raw = str(spec.get("tiers") or "H100,A100,G4,L4,T4-HM,T4")
+    """Filter temporarily dead H100/A100/G4 tiers on 503 cooldown and block non-bf16 T4 for full-FT."""
+    raw = str(spec.get("tiers") or "H100,G4,A100,L4,T4-HM,T4")
     tiers = [t.strip() for t in raw.split(",") if t.strip()]
     if now_mono < dead_high_tiers_until.get(account, 0.0):
         tiers = [t for t in tiers if t not in {"H100", "H100-HM", "A100", "A100-HM", "G4", "G4-HM"}]
+    if _is_full_finetune_spec(spec):
+        tiers = [t for t in tiers if t.upper() not in {"T4", "T4-HM"}]
+        return ",".join(tiers) if tiers else "L4"
     return ",".join(tiers) if tiers else "L4,T4-HM,T4"
 
 
@@ -2175,6 +2182,8 @@ def main(argv: list[str] | None = None) -> int:
                         local_dir_fallback = f"results/v3/{str(g_node['exp_id']).lower()}"
                         if g_track == "asr_rescore":
                             local_dir_fallback = "results/v3/asr_rescore"
+                        elif g_track == "asr_ensemble":
+                            local_dir_fallback = "results/v3/asr_ensemble"
                         elif is_exp_node:
                             local_dir_fallback = (
                                 "results/v3/asr_export_mobile"
