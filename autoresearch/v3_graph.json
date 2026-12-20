@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-20T20:23:52Z",
+  "updated_at_utc": "2026-12-20T21:11:13Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -7063,9 +7063,23 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "running",
+      "status": "KEEP",
       "created_at_utc": "2026-12-20T16:57:46Z",
-      "updated_at_utc": "2026-12-20T19:22:29Z"
+      "updated_at_utc": "2026-12-20T21:11:13Z",
+      "crash_count": 0,
+      "primary_metric": "mobile_composite_wer_pct",
+      "score": 16.98,
+      "composite_wer": 16.98,
+      "split_wers": {
+        "fleurs_bn_test": 19.49,
+        "subakko_bd_test": 14.47,
+        "subakko_noisy_5db": 32.5,
+        "ben10_dialect_test": 71.06,
+        "commonvoice_bn_test": 24.63
+      },
+      "step_or_epoch": "step_11427",
+      "gpu": "T4",
+      "elapsed_s": 6520.8
     },
     "V3-W2VBERT-01-M3-M12-M2-M4": {
       "exp_id": "V3-W2VBERT-01-M3-M12-M2-M4",
@@ -7780,9 +7794,9 @@
         "--include-fleurs-train",
         "--source-balanced"
       ],
-      "status": "pending",
+      "status": "running",
       "created_at_utc": "2026-12-20T19:23:03Z",
-      "updated_at_utc": "2026-12-20T20:13:42Z"
+      "updated_at_utc": "2026-12-20T20:24:12Z"
     },
     "V6-GER-HARVEST-REAL-01": {
       "exp_id": "V6-GER-HARVEST-REAL-01",
@@ -7805,7 +7819,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-20T19:23:13Z",
-      "updated_at_utc": "2026-12-20T20:21:50Z"
+      "updated_at_utc": "2026-12-20T21:06:41Z"
     },
     "V4-ASR-TURBO-FULL-04": {
       "exp_id": "V4-ASR-TURBO-FULL-04",
@@ -7924,7 +7938,32 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-20T19:31:56Z",
-      "updated_at_utc": "2026-12-20T20:22:17Z"
+      "updated_at_utc": "2026-12-20T21:07:06Z"
+    },
+    "V6-ENS-SUPER-05": {
+      "exp_id": "V6-ENS-SUPER-05",
+      "track": "asr_ensemble",
+      "parent_id": "V5-ENS-EVAL-04",
+      "hf_repo": "muhib-karim/shobdo-v3-asr",
+      "hf_subdir": "",
+      "model_size_mb": 4200.0,
+      "hypothesis": "5-family ROVER super-ensemble adding IndicConformer-600M, Turbo full-FT, Qwen3-0.6B full-FT, L4-safe large-v3, KenLM, and GER",
+      "script": "scripts/v3/model_soup_v3.py",
+      "args": [
+        "--mode",
+        "ensemble-eval",
+        "--corpus-repo",
+        "muhib-karim/shobdo-v3-asr-corpus",
+        "--eval-beams",
+        "4",
+        "--ger-repo",
+        "muhib-karim/shobdo-v3-rescorer",
+        "--ger-subdir",
+        "ger_qwen3_06b"
+      ],
+      "status": "pending",
+      "created_at_utc": "2026-12-20T20:29:43Z",
+      "updated_at_utc": "2026-12-20T20:56:24Z"
     }
   },
   "edges": [
@@ -8597,11 +8636,15 @@
       "from_id": "V3-W2VBERT-01-M3-M12-M2",
       "to_id": "V3-W2VBERT-01-M3-M12-M2-M7",
       "mutation": "curriculum_ben10_dialect_test_lr2.2e-05"
+    },
+    {
+      "from_id": "V5-ENS-EVAL-04",
+      "to_id": "V6-ENS-SUPER-05",
+      "mutation": "wave6_5family_rover_indic_conformer_ger"
     }
   ],
   "pareto_frontier": [
-    "V3-MOB-V6-02",
-    "V5-MOB-1300H-PUSH"
+    "V5-MOB-1300H-PUSH-M7"
   ],
   "families": {
     "asr_dialects::challengers/asr_v4_r64": {
@@ -8635,9 +8678,9 @@
       "pruned": false
     },
     "asr_mobile::root": {
-      "consecutive_discards": 1,
-      "keeps": 5,
-      "best_score": 17.165,
+      "consecutive_discards": 0,
+      "keeps": 6,
+      "best_score": 16.98,
       "pruned": false
     },
     "asr_full::challengers/asr_v5_turbo_full": {

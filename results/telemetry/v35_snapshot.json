@@ -118,32 +118,32 @@
         {
           "metrics": {
             "ben10_dialect_test": {
-              "cer_pct": 44.68,
+              "cer_pct": 44.19,
               "n": 100,
-              "wer_pct": 71.47
+              "wer_pct": 71.06
             },
             "commonvoice_bn_test": {
-              "cer_pct": 7.07,
+              "cer_pct": 7.02,
               "n": 100,
-              "wer_pct": 24.43
+              "wer_pct": 24.63
             },
             "fleurs_bn_test": {
-              "cer_pct": 6.31,
+              "cer_pct": 6.26,
               "n": 100,
-              "wer_pct": 19.86
+              "wer_pct": 19.49
             },
             "subakko_bd_test": {
-              "cer_pct": 4.56,
+              "cer_pct": 4.57,
               "n": 100,
-              "wer_pct": 14.43
+              "wer_pct": 14.47
             },
             "subakko_noisy_5db": {
-              "cer_pct": 12.55,
+              "cer_pct": 13.64,
               "n": 100,
-              "wer_pct": 31.5
+              "wer_pct": 32.5
             }
           },
-          "step": 11200
+          "step": 11427
         },
         {
           "metrics": {
@@ -179,32 +179,32 @@
       "latest": {
         "metrics": {
           "ben10_dialect_test": {
-            "cer_pct": 44.68,
+            "cer_pct": 44.19,
             "n": 100,
-            "wer_pct": 71.47
+            "wer_pct": 71.06
           },
           "commonvoice_bn_test": {
-            "cer_pct": 7.07,
+            "cer_pct": 7.02,
             "n": 100,
-            "wer_pct": 24.43
+            "wer_pct": 24.63
           },
           "fleurs_bn_test": {
-            "cer_pct": 6.31,
+            "cer_pct": 6.26,
             "n": 100,
-            "wer_pct": 19.86
+            "wer_pct": 19.49
           },
           "subakko_bd_test": {
-            "cer_pct": 4.56,
+            "cer_pct": 4.57,
             "n": 100,
-            "wer_pct": 14.43
+            "wer_pct": 14.47
           },
           "subakko_noisy_5db": {
-            "cer_pct": 12.55,
+            "cer_pct": 13.64,
             "n": 100,
-            "wer_pct": 31.5
+            "wer_pct": 32.5
           }
         },
-        "step": 11200
+        "step": 11427
       }
     },
     "asr_mobile/offline_exports.json": {
@@ -826,9 +826,9 @@
     }
   },
   "graph_summary": {
-    "n_edges": 134,
-    "n_nodes": 150,
-    "n_pareto": 2,
+    "n_edges": 135,
+    "n_nodes": 151,
+    "n_pareto": 1,
     "node_sizes_mb": {
       "V3-ASR-ROOT-V6-M1-M2-M1": 1550.0,
       "V3-ASR-ROOT-V6-M3": 1550.0,
@@ -838,7 +838,7 @@
       "V3-QWEN3-ASR-17B-01": 1650.0,
       "V3-W2VBERT-01-M3": 590.0
     },
-    "updated_at_utc": "2026-12-20T20:23:52Z"
+    "updated_at_utc": "2026-12-20T21:11:13Z"
   },
   "schema_version": 1
 }
