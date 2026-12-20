@@ -61,7 +61,7 @@
 
 > **বাংলা কণ্ঠস্বর ও অফলাইন ডিক্টেশন:** Shobdo v2.0.0's 12 `<30 MB/shard` ONNX edge engines remain untouched and fully supported below. **Shobdo v3.5** ships a **7-repo open Bangla Voice OS** (`GGML/GGUF`, `CTranslate2`, `ONNX`, `KenLM-5G`, `Doc VLM`, and `24 kHz TTS`) trained on `259,351` clean-room utterances (`575.01h` packed FLAC).
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/11_shobdo_v35_research_quickstart_colab.ipynb) [**Interactive Command Center**](docs/shobdo_v35_command_center.html) · [**Live HF Studio Space**](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) · [**AutoResearch Ledger (113 runs)**](autoresearch/v3_results.tsv)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/muhib-karim/shobdo/blob/main/notebooks/11_shobdo_v35_research_quickstart_colab.ipynb) [**Interactive Command Center**](docs/shobdo_v35_command_center.html) · [**Live HF Studio Space**](https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio) · [**AutoResearch Ledger (114 runs)**](autoresearch/v3_results.tsv)
 
 | Shobdo v3.5 Repo | Hugging Face / Link | Base Model & Capabilities | Verified Telemetry (v35_snapshot.json) |
 | :--- | :--- | :--- | :--- |
@@ -80,7 +80,7 @@
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | **Shobdo Mobile 244M** (`step 9600`) | **`14.47%` (#1)** | `19.86%` | `31.77%` | `24.32%` | **`72.11%` (#1)** | **`27.60%` (#1)** | `25.65%` |
 | **Shobdo Flagship 809M** (`step 1`) | `21.71%` | `24.64%` | `37.19%` | `32.05%` | `73.56%` | `32.83%` | `31.50%` |
-| **Shobdo ROVER Ensemble** (4-arch) | `22.26%` | `23.05%` | `34.87%` | `26.83%` | `71.39%` | `31.80%` | `29.95%` |
+| **Shobdo ROVER Ensemble** (4-arch) | `19.98%` | `20.66%` | `33.23%` | `25.99%` | `70.93%` | `29.85%` | `28.13%` |
 | tugstugi Whisper-Med (Kaggle #1) | `20.94%` | `16.04%` | `28.77%` | `10.02%` | `80.13%` | `29.28%` | `25.17%` |
 | BanglaASR (CV-tuned) | `44.15%` | `31.70%` | `65.36%` | `1.98%` | `94.00%` | `50.45%` | `42.88%` |
 | Whisper-large-v3 (Zero-Shot) | `85.21%` | `82.26%` | `102.69%` | `130.38%` | `105.75%` | `89.88%` | `95.92%` |

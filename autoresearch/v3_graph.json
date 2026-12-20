@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at_utc": "2026-12-20T03:00:46Z",
+  "updated_at_utc": "2026-12-20T03:12:03Z",
   "nodes": {
     "V3-ASR-000": {
       "exp_id": "V3-ASR-000",
@@ -4214,7 +4214,7 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-19T08:59:37Z",
-      "updated_at_utc": "2026-12-20T02:50:35Z"
+      "updated_at_utc": "2026-12-20T03:06:17Z"
     },
     "V3-MOB-V6-02-M3": {
       "exp_id": "V3-MOB-V6-02-M3",
@@ -5751,9 +5751,23 @@
         "--corpus-repo",
         "muhib-karim/shobdo-v3-asr-corpus"
       ],
-      "status": "running",
+      "status": "KEEP",
       "created_at_utc": "2026-12-20T00:49:41Z",
-      "updated_at_utc": "2026-12-20T01:47:11Z"
+      "updated_at_utc": "2026-12-20T03:12:03Z",
+      "crash_count": 0,
+      "primary_metric": "asr_composite_wer_pct",
+      "score": 29.848,
+      "composite_wer": 29.848,
+      "split_wers": {
+        "fleurs_bn_test": 20.66,
+        "subakko_bd_test": 19.98,
+        "subakko_noisy_5db": 33.23,
+        "ben10_dialect_test": 70.93,
+        "commonvoice_bn_test": 25.99
+      },
+      "step_or_epoch": "step_1",
+      "gpu": "NVIDIA L4",
+      "elapsed_s": 5091.7
     },
     "V3-W2VBERT-01-M3-M12-M2": {
       "exp_id": "V3-W2VBERT-01-M3-M12-M2",
@@ -5813,7 +5827,66 @@
       ],
       "status": "pending",
       "created_at_utc": "2026-12-20T01:05:18Z",
-      "updated_at_utc": "2026-12-20T02:50:45Z"
+      "updated_at_utc": "2026-12-20T03:06:27Z"
+    },
+    "V3-QWEN3-ASR-17B-01-M5-M1-M2-M1": {
+      "exp_id": "V3-QWEN3-ASR-17B-01-M5-M1-M2-M1",
+      "track": "asr_qwen3",
+      "parent_id": "V3-QWEN3-ASR-17B-01-M5-M1-M2",
+      "hf_repo": "muhib-karim/shobdo-v3-asr-qwen",
+      "hf_subdir": "",
+      "model_size_mb": 1650.0,
+      "hypothesis": "Mutate V3-QWEN3-ASR-17B-01-M5-M1-M2: target worst split (ben10_dialect_test), steps=12500, lr=1.61e-05",
+      "script": "scripts/v3/train_qwen3_asr_v3.py",
+      "args": [
+        "--hf-repo",
+        "muhib-karim/shobdo-v3-asr-qwen",
+        "--base-model",
+        "Qwen/Qwen3-ASR-1.7B",
+        "--lora-r",
+        "32",
+        "--max-steps",
+        "12500",
+        "--max-minutes",
+        "195",
+        "--eval-every",
+        "250",
+        "--lr",
+        "1.61e-05",
+        "--ema-decay",
+        "0.999",
+        "--noise-prob",
+        "0.25",
+        "--speed-perturb-prob",
+        "0.20",
+        "--corpus-repo",
+        "muhib-karim/shobdo-v3-asr-corpus",
+        "--max-subak-shards",
+        "47",
+        "--max-indictts",
+        "10000",
+        "--max-ben10",
+        "10000",
+        "--max-cv",
+        "35000",
+        "--cv-repo",
+        "fsicoli/common_voice_22_0",
+        "--max-telecom",
+        "15000",
+        "--max-banglish",
+        "5500",
+        "--max-shrutilipi",
+        "120000",
+        "--eval-n",
+        "100",
+        "--include-fleurs-train",
+        "--source-balanced",
+        "--source-weights",
+        "ben10=0.36,subakko=0.22,shrutilipi=0.16,telecom=0.12,common_voice=0.08,banglish=0.06"
+      ],
+      "status": "running",
+      "created_at_utc": "2026-12-20T03:01:06Z",
+      "updated_at_utc": "2026-12-20T03:01:06Z"
     }
   },
   "edges": [
@@ -6336,6 +6409,11 @@
       "from_id": "V3-W2VBERT-01-M3-M12",
       "to_id": "V3-W2VBERT-01-M3-M12-M2",
       "mutation": "curriculum_ben10_dialect_test_lr3.0e-05"
+    },
+    {
+      "from_id": "V3-QWEN3-ASR-17B-01-M5-M1-M2",
+      "to_id": "V3-QWEN3-ASR-17B-01-M5-M1-M2-M1",
+      "mutation": "curriculum_ben10_dialect_test_lr1.6e-05"
     }
   ],
   "pareto_frontier": [
@@ -6417,8 +6495,8 @@
     },
     "asr_ensemble::root": {
       "consecutive_discards": 0,
-      "keeps": 2,
-      "best_score": 31.797,
+      "keeps": 3,
+      "best_score": 29.848,
       "pruned": false
     },
     "asr_sota_bench::root": {
