@@ -1718,6 +1718,18 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
         self.assertIs(saved["sd"]["proj_out.weight"], saved["sd"]["model.decoder.embed_tokens.weight"])
         self.assertGreaterEqual(asr_src.count("_ensure_tied_weights(model)"), 4)
 
+    def test_whisper_disables_fp16_amp_for_full_ft_on_non_bf16_gpu(self) -> None:
+        asr_path = REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py"
+        asr_mod = load_script_module(asr_path, "shobdo_test_asr_t4_fp32")
+        asr_src = asr_path.read_text(encoding="utf-8")
+
+        self.assertFalse(asr_mod._should_use_cuda_amp(backend="cuda", use_bf16=False, full_finetune=True))
+        self.assertTrue(asr_mod._should_use_cuda_amp(backend="cuda", use_bf16=True, full_finetune=True))
+        self.assertTrue(asr_mod._should_use_cuda_amp(backend="cuda", use_bf16=False, full_finetune=False))
+        self.assertFalse(asr_mod._should_use_cuda_amp(backend="tpu", use_bf16=True, full_finetune=True))
+        self.assertIn("_should_use_cuda_amp(", asr_src)
+        self.assertIn("if scaler.get_scale() >= prev_scale:", asr_src)
+
 
 if __name__ == "__main__":
     unittest.main()

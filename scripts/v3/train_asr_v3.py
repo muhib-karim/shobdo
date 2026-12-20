@@ -1676,6 +1676,13 @@ def _save_model_safely(model: Any, processor: Any, save_dir: Path, backend: str,
     processor.save_pretrained(save_dir)
 
 
+def _should_use_cuda_amp(*, backend: str, use_bf16: bool, full_finetune: bool) -> bool:
+    """Use CUDA autocast on bf16 GPUs or LoRA; keep fp16-only GPUs (T4) in fp32 for full-FT stability."""
+    if str(backend).lower() != "cuda":
+        return False
+    return bool(use_bf16 or not full_finetune)
+
+
 def _configure_backend_precision(torch_mod: Any, backend: str) -> None:
     """Configure matmul/backend precision safely for TPU (medium) vs CUDA (high/TF32)."""
     try:
@@ -2421,7 +2428,8 @@ def main() -> int:
     else:
         optimizer = _adamw_fast()
     sched = get_cosine_schedule_with_warmup(optimizer, num_warmup_steps=warmup_steps, num_training_steps=remaining_steps)
-    scaler = torch.amp.GradScaler("cuda", enabled=(is_cuda and dtype == torch.float16))
+    use_cuda_amp = _should_use_cuda_amp(backend=backend, use_bf16=use_bf16, full_finetune=bool(args.full_finetune))
+    scaler = torch.amp.GradScaler("cuda", enabled=(use_cuda_amp and dtype == torch.float16))
     print(f"[asr-v3] Training schedule: lr={lr:.2e} remaining_steps={remaining_steps} warmup_steps={warmup_steps}", flush=True)
 
     source_buckets: dict[str, list[int]] = {}
@@ -2586,7 +2594,7 @@ def main() -> int:
 
                         ac_ctx = (
                             torch.amp.autocast("cuda", dtype=dtype, enabled=True)
-                            if is_cuda
+                            if use_cuda_amp
                             else (torch.amp.autocast("tpu", dtype=dtype, enabled=True) if is_tpu else contextlib.nullcontext())
                         )
                         with ac_ctx:
@@ -2665,14 +2673,17 @@ def main() -> int:
                 consecutive_oom_steps = 0
                 loss_steps += 1
                 if scaler.is_enabled():
+                    prev_scale = scaler.get_scale()
                     scaler.unscale_(optimizer)
                     torch.nn.utils.clip_grad_norm_(trainable, 1.0)
                     scaler.step(optimizer)
                     scaler.update()
+                    if scaler.get_scale() >= prev_scale:
+                        sched.step()
                 else:
                     torch.nn.utils.clip_grad_norm_(trainable, 1.0)
                     optimizer.step()
-                sched.step()
+                    sched.step()
                 optimizer.zero_grad(set_to_none=True)
                 if is_tpu:
                     _sync_device(torch, backend)
