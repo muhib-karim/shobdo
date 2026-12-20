@@ -754,6 +754,13 @@ def evaluate_experiment_outcome(
         sec = f"fleurs={fl};subak={sb};noisy={ns};ben10={b10};cv={cv}"
         margin = 0.15 if is_challenger else 0.01
         improved = (root_sc is None) or (sc + margin < root_sc)
+        if rc != 0 and not improved:
+            return _crash_outcome(
+                "asr_composite_wer_pct",
+                rc,
+                primary_val=f"{sc:.2f}",
+                secondary_summary=sec,
+            )
         return {
             "status": "KEEP" if improved else "DISCARD",
             "primary_metric": "asr_composite_wer_pct",
@@ -776,6 +783,13 @@ def evaluate_experiment_outcome(
         b10 = (m.get("ben10_dialect_test") or {}).get("wer_pct")
         sec = f"fleurs={fl};subak={sb};noisy={ns};ben10={b10}"
         improved = (prev_track_best is None) or (sc + 0.01 < prev_track_best)
+        if rc != 0 and not improved:
+            return _crash_outcome(
+                "mobile_composite_wer_pct",
+                rc,
+                primary_val=f"{sc:.2f}",
+                secondary_summary=sec,
+            )
         return {
             "status": "KEEP" if improved else "DISCARD",
             "primary_metric": "mobile_composite_wer_pct",
@@ -807,6 +821,13 @@ def evaluate_experiment_outcome(
         rx = m.get("bd_prescription_test") or {}
         sec = f"htrd_cer={ht};porcha_cer={po.get('cer_pct')};porcha_f1={po.get('cell_f1')};rx_brand={rx.get('brand_f1')};rx_dos={rx.get('dosage_f1')}"
         improved = guard and ((root_sc is None) or (sc > root_sc + 0.0001))
+        if rc != 0 and not improved:
+            return _crash_outcome(
+                "doc_composite_score",
+                rc,
+                primary_val=f"{sc:.4f}",
+                secondary_summary=sec,
+            )
         return {
             "status": "KEEP" if improved else "DISCARD",
             "primary_metric": "doc_composite_score",
@@ -837,6 +858,13 @@ def evaluate_experiment_outcome(
         scer = m.get("shobdo_asr_cer_pct")
         rwc = ((root_ent or {}).get("metrics") or {}).get("roundtrip_cer_pct") if root_ent else None
         improved = (root_sc is None) or (sc + 0.15 < root_sc) or (isinstance(rwc, (int, float)) and isinstance(wc, (int, float)) and float(wc) + 0.5 < float(rwc))
+        if rc != 0 and not improved:
+            return _crash_outcome(
+                "tts_mean_cer_pct",
+                rc,
+                primary_val=f"{sc:.2f}",
+                secondary_summary=f"whisper_cer={wc};whisper_wer={m.get('roundtrip_wer_pct')};shobdo_cer={scer};shobdo_wer={m.get('shobdo_asr_wer_pct')}",
+            )
         tag = str(ent.get("sample_tag") or f"ep_{ent.get('epoch')}")
         return {
             "status": "KEEP" if improved else "DISCARD",
@@ -1097,7 +1125,7 @@ def _set_cli_arg(args: list[str], flag: str, val: str) -> list[str]:
     return out
 
 
-def _build_continuous_asr_round(cont_round: int) -> list[dict[str, Any]]:
+def _build_continuous_asr_round(cont_round: int, *, corpus_ready: bool = True) -> list[dict[str, Any]]:
     """Build dynamically scaled continuous ASR convergence round with gentle LR decay."""
     r = max(1, int(cont_round))
     by_id = {spec["exp_id"]: spec for spec in _build_research_queue()}
@@ -1114,6 +1142,10 @@ def _build_continuous_asr_round(cont_round: int) -> list[dict[str, Any]]:
         lr = max(5e-6, base_lr * (0.75 ** r))
         args = _set_cli_arg(list(base_spec["args"]), "--max-steps", str(steps))
         args = _set_cli_arg(args, "--lr", f"{lr:.2e}")
+        if corpus_ready:
+            args = _set_cli_arg(args, "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus")
+            args = _set_cli_arg(args, "--ema-decay", "0.999")
+            args = _set_cli_arg(args, "--chunk-eval-sec", "29.0")
         base_spec["exp_id"] = new_id
         base_spec["args"] = args
         base_spec["hypothesis"] = f"Continuous ASR {desc} convergence round {r} (steps={steps}, lr={lr:.2e})"
@@ -1435,6 +1467,29 @@ def _is_high_tier_gpu(gpu_label: str) -> bool:
 def _is_tpu_label(hw_label: str) -> bool:
     u = str(hw_label or "").strip().upper().replace("-", "").replace("_", "")
     return any(tok in u for tok in ("TPU", "V5E1", "V6E1"))
+
+
+def _detect_hw_from_log(log_path: Path) -> str | None:
+    """Detect GPU/CPU/TPU label from both header and tail of a launcher log."""
+    try:
+        size = log_path.stat().st_size
+        with log_path.open("rb") as fh:
+            head = fh.read(8192)
+            tail = b""
+            if size > 8192:
+                fh.seek(max(0, size - 8192))
+                tail = fh.read(8192)
+        snippet = (head + b"\n" + tail).decode("utf-8", errors="replace")
+    except Exception:
+        return None
+    m_gpu = re.findall(r"\[v3-launch\]\s*GPU:\s*([^,\n]+)", snippet)
+    if m_gpu:
+        return m_gpu[-1].strip()
+    if re.search(r"\[v3-launch\]\s*CPU:", snippet):
+        return "CPU"
+    if re.search(r"\[v3-launch\]\s*TPU:", snippet):
+        return "TPU"
+    return None
 
 
 def _prefers_cpu_tier(spec: dict[str, Any]) -> bool:
@@ -2243,13 +2298,9 @@ def main(argv: list[str] | None = None) -> int:
                     log_tail = info["log_path"].read_text(encoding="utf-8", errors="replace")[-4000:]
                 except Exception:
                     pass
-                m_gpu = re.findall(r"\[v3-launch\]\s*GPU:\s*([^,\n]+)", log_tail)
-                if m_gpu:
-                    gpu_used = m_gpu[-1].strip()
-                elif re.search(r"\[v3-launch\]\s*CPU:", log_tail):
-                    gpu_used = "CPU"
-                elif re.search(r"\[v3-launch\]\s*TPU:", log_tail):
-                    gpu_used = "TPU"
+                detected_hw = _detect_hw_from_log(info["log_path"])
+                if detected_hw is not None and not (detected_hw == "TPU" and _is_tpu_label(str(gpu_used))):
+                    gpu_used = detected_hw
 
                 now_mono = time.monotonic()
                 is_cpu_job = _prefers_cpu_tier(spec) or str(info.get("lane") or "") == "cpu"
@@ -2517,26 +2568,22 @@ def main(argv: list[str] | None = None) -> int:
                 state["warm_tpu_sessions"] = {k: [e["session"] for e in v] for k, v in warm_tpu_sessions.items() if v}
                 _save_state(state)
 
-            # Refresh hardware labels for jobs that have moved past initial provisioning
+            # Refresh hardware labels for active jobs (header+tail so logs >4KB keep exact GPU)
             state_hw_dirty = False
             for eid_p, info_p in active_jobs.items():
-                if str(info_p.get("gpu") or "") != "provisioning":
-                    continue
-                try:
-                    txt_p = info_p["log_path"].read_text(encoding="utf-8", errors="replace")[-4000:]
-                except Exception:
-                    continue
-                m_gpu_p = re.findall(r"\[v3-launch\]\s*GPU:\s*([^,\n]+)", txt_p)
+                cur_gpu = str(info_p.get("gpu") or "")
+                detected_hw = _detect_hw_from_log(info_p["log_path"])
                 new_hw: str | None = None
-                if m_gpu_p:
-                    new_hw = m_gpu_p[-1].strip()
-                elif re.search(r"\[v3-launch\]\s*CPU:", txt_p):
-                    new_hw = "CPU"
-                elif re.search(r"\[v3-launch\]\s*TPU:", txt_p):
-                    new_hw = "TPU"
-                elif "[v3-launch] DETACHED_STARTED" in txt_p:
-                    new_hw = "Colab"
-                if new_hw and new_hw != "provisioning":
+                if detected_hw is not None and not (detected_hw == "TPU" and _is_tpu_label(cur_gpu)):
+                    new_hw = detected_hw
+                elif cur_gpu == "provisioning":
+                    try:
+                        txt_p = info_p["log_path"].read_text(encoding="utf-8", errors="replace")[-4000:]
+                        if "[v3-launch] DETACHED_STARTED" in txt_p:
+                            new_hw = "Colab"
+                    except Exception:
+                        pass
+                if new_hw and new_hw != "provisioning" and new_hw != cur_gpu:
                     info_p["gpu"] = new_hw
                     if eid_p in state["active"]:
                         state["active"][eid_p]["gpu"] = new_hw
@@ -2597,7 +2644,7 @@ def main(argv: list[str] | None = None) -> int:
                             queue.append(_make_export_job("flagship"))
                         else:
                             cont_round += 1
-                            queue.extend(_build_continuous_asr_round(cont_round))
+                            queue.extend(_build_continuous_asr_round(cont_round, corpus_ready=corpus_ready))
 
                 while state["experiments_launched"] < int(args.max_experiments):
                     now_disp = time.monotonic()

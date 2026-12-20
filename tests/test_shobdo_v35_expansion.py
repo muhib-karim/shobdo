@@ -1980,6 +1980,102 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
                 self.assertTrue((save_dir / "model.safetensors").is_file())
                 self.assertTrue((save_dir / "tokenizer_config.json").is_file())
 
+    def test_evaluate_outcome_marks_nonzero_rc_non_improving_as_crash(self) -> None:
+        ar = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_rc_crash")
+        rg = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_rc_crash")
+
+        asr_stale = {
+            "history": [{
+                "step": 2401,
+                "metrics": {
+                    "fleurs_bn_test": {"wer_pct": 28.25},
+                    "subakko_bd_test": {"wer_pct": 31.32},
+                    "subakko_noisy_5db": {"wer_pct": 41.51},
+                    "ben10_dialect_test": {"wer_pct": 79.67},
+                    "commonvoice_bn_test": {"wer_pct": 31.94},
+                },
+            }]
+        }
+        asr_better = {
+            "history": [{
+                "step": 3000,
+                "metrics": {
+                    "fleurs_bn_test": {"wer_pct": 26.00},
+                    "subakko_bd_test": {"wer_pct": 29.00},
+                    "subakko_noisy_5db": {"wer_pct": 39.00},
+                    "ben10_dialect_test": {"wer_pct": 77.00},
+                    "commonvoice_bn_test": {"wer_pct": 30.00},
+                },
+            }]
+        }
+        w2v_spec = {"exp_id": "V3-W2V-C1", "track": "asr_w2vbert", "hf_repo": "muhib-karim/shobdo-v3-asr-ctc", "hf_subdir": ""}
+        out_crash = ar.evaluate_experiment_outcome(w2v_spec, asr_stale, None, 39.026, rc=1)
+        self.assertEqual(out_crash["status"], "CRASH")
+        self.assertEqual(out_crash["step_or_epoch"], "rc=1")
+        self.assertEqual(ar.evaluate_experiment_outcome(w2v_spec, asr_stale, None, 39.026, rc=0)["status"], "DISCARD")
+        self.assertEqual(ar.evaluate_experiment_outcome(w2v_spec, asr_better, None, 39.026, rc=1)["status"], "KEEP")
+
+        # Repeated CRASH outcomes must not prune a branch
+        g = {
+            "schema_version": 1,
+            "nodes": {
+                "V3-W2V-1": {"exp_id": "V3-W2V-1", "track": "asr_w2vbert", "hf_subdir": "", "status": "running"},
+                "V3-W2V-2": {"exp_id": "V3-W2V-2", "track": "asr_w2vbert", "hf_subdir": "", "status": "running"},
+            },
+            "edges": [],
+            "pareto_frontier": [],
+            "families": {},
+        }
+        rg.record_outcome(g, "V3-W2V-1", out_crash)
+        rg.record_outcome(g, "V3-W2V-2", out_crash)
+        self.assertEqual(rg.prune_stalled_branches(g, max_consecutive_discards=2), [])
+        self.assertFalse(g["families"]["asr_w2vbert::root"]["pruned"])
+
+        mob_spec = {"exp_id": "V3-MOB-T1", "track": "asr_mobile", "hf_repo": "muhib-karim/shobdo-v3-asr-mobile", "hf_subdir": ""}
+        mob_stale = {"history": [{"step": 9600, "metrics": {"fleurs_bn_test": {"wer_pct": 19.86}, "subakko_bd_test": {"wer_pct": 14.47}}}]}
+        self.assertEqual(ar.evaluate_experiment_outcome(mob_spec, mob_stale, None, 17.16, rc=1)["status"], "CRASH")
+        self.assertEqual(ar.evaluate_experiment_outcome(mob_spec, mob_stale, None, 17.16, rc=0)["status"], "DISCARD")
+
+        doc_spec = {"exp_id": "V3-DOC-T1", "track": "doc_v3", "hf_repo": "muhib-karim/shobdo-v3-doc", "hf_subdir": "challengers/doc_t"}
+        doc_worse = {"history": [{"step": 200, "metrics": {"bn_htrd_real_test": {"cer_pct": 55.0}, "porcha_table_test": {"cer_pct": 8.0, "cell_f1": 0.8}, "bd_prescription_test": {"json_valid_pct": 100.0, "brand_f1": 0.8, "dosage_f1": 0.8}}}]}
+        doc_root = {"history": [{"step": 600, "metrics": {"bn_htrd_real_test": {"cer_pct": 40.0}, "porcha_table_test": {"cer_pct": 0.7, "cell_f1": 0.9}, "bd_prescription_test": {"json_valid_pct": 100.0, "brand_f1": 1.0, "dosage_f1": 0.98}}}]}
+        self.assertEqual(ar.evaluate_experiment_outcome(doc_spec, doc_worse, doc_root, 0.8989, rc=1)["status"], "CRASH")
+        self.assertEqual(ar.evaluate_experiment_outcome(doc_spec, doc_worse, doc_root, 0.8989, rc=0)["status"], "DISCARD")
+
+        tts_spec = {"exp_id": "V3-TTS-T1", "track": "tts", "hf_repo": "muhib-karim/shobdo-v3-tts", "hf_subdir": "challengers/tts_t"}
+        tts_worse = {"history": [{"epoch": 1, "metrics": {"roundtrip_cer_pct": 45.0, "shobdo_asr_cer_pct": 35.0}}]}
+        tts_root = {"history": [{"epoch": 1, "metrics": {"roundtrip_cer_pct": 30.0, "shobdo_asr_cer_pct": 20.0}}]}
+        self.assertEqual(ar.evaluate_experiment_outcome(tts_spec, tts_worse, tts_root, 25.0, rc=1)["status"], "CRASH")
+        self.assertEqual(ar.evaluate_experiment_outcome(tts_spec, tts_worse, tts_root, 25.0, rc=0)["status"], "DISCARD")
+
+    def test_detect_hw_from_log_reads_header_beyond_4kb_tail(self) -> None:
+        ar = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_hw_log")
+        with tempfile.TemporaryDirectory() as tmp:
+            lp = Path(tmp) / "ar_test.log"
+            header = "[v3-launch] Pre-flight OK\n[v3-launch] GPU: Tesla T4, 15360 MiB | RAM_GB: 54.8\n"
+            body = "".join(f"[asr-v3] step={i} loss=0.6000 lr=1.00e-05 elapsed={i * 10}s\n" for i in range(250))
+            self.assertGreater(len(header + body), 10240)
+            lp.write_text(header + body, encoding="utf-8")
+            self.assertEqual(ar._detect_hw_from_log(lp), "Tesla T4")
+
+    def test_continuous_asr_round_uses_packed_corpus_when_ready(self) -> None:
+        ar = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_cont_corpus")
+        jobs = ar._build_continuous_asr_round(1, corpus_ready=True)
+        self.assertEqual(len(jobs), 5)
+        expected_steps = {
+            "V3-ASR-C1": "10000",
+            "V3-MOB-C1": "11000",
+            "V3-ASR-FULL-C1": "6500",
+            "V3-ASR-MED-C1": "7500",
+            "V3-ASR-LV3-C1": "5000",
+        }
+        for spec in jobs:
+            args = spec["args"]
+            self.assertEqual(args[args.index("--max-steps") + 1], expected_steps[spec["exp_id"]])
+            self.assertEqual(args[args.index("--corpus-repo") + 1], "muhib-karim/shobdo-v3-asr-corpus")
+            self.assertEqual(args[args.index("--ema-decay") + 1], "0.999")
+            self.assertEqual(args[args.index("--chunk-eval-sec") + 1], "29.0")
+
 
 if __name__ == "__main__":
     unittest.main()
