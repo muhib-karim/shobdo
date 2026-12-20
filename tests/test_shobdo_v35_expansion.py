@@ -1043,6 +1043,67 @@ class TestV35ProductionResearchStudioWow(unittest.TestCase):
         n_entries = len(re.findall(r"brand:\s*[\"']", m.group(1)))
         self.assertEqual(n_entries, len(BD_MEDICINES))
 
+    def test_v3_banner_stats_selects_best_history_over_degraded_latest(self) -> None:
+        from scripts.reporting.charts.artistic import _load_v3_banner_stats
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp_root = Path(td)
+            (tmp_root / "autoresearch").mkdir(parents=True)
+            (tmp_root / "results" / "telemetry").mkdir(parents=True)
+            (tmp_root / "data").mkdir(parents=True)
+            (tmp_root / "autoresearch" / "v3_results.tsv").write_text(
+                "exp_id\ttrack\thf_repo\thf_subdir\tcommit\tgpu\tstep_or_epoch\tprimary_metric\tprimary_val\tsecondary_summary\tstatus\thypothesis\n"
+                "V4-ENS-EVAL-03\tasr_ensemble\tmuhib-karim/shobdo-v3-asr\troot\t7f1244e\tL4\tstep_1\tasr_composite_wer_pct\t29.85\tfleurs=20.66;subak=19.98;noisy=33.23;ben10=70.93;cv=25.99\tKEEP\tensemble\n"
+                "V5-MOB-1300H-PUSH\tasr_mobile\tmuhib-karim/shobdo-v3-asr-mobile\troot\t9120a51\tL4\tstep_9600\tmobile_composite_wer_pct\t17.16\tfleurs=19.86;subak=14.47;noisy=31.77;ben10=72.11\tKEEP\tmobile\n",
+                encoding="utf-8",
+            )
+            (tmp_root / "data" / "provenance_registry.json").write_text(json.dumps({"entries": [{"id": "x"}]}), encoding="utf-8")
+            mob_best = {
+                "fleurs_bn_test": {"wer_pct": 19.86, "cer_pct": 6.2},
+                "subakko_bd_test": {"wer_pct": 14.47, "cer_pct": 4.51},
+                "subakko_noisy_5db": {"wer_pct": 31.77, "cer_pct": 12.1},
+                "ben10_dialect_test": {"wer_pct": 72.11, "cer_pct": 44.0},
+                "commonvoice_bn_test": {"wer_pct": 24.32, "cer_pct": 6.8},
+            }
+            mob_deg = {
+                "fleurs_bn_test": {"wer_pct": 22.46, "cer_pct": 6.8},
+                "subakko_bd_test": {"wer_pct": 18.12, "cer_pct": 5.76},
+                "subakko_noisy_5db": {"wer_pct": 36.91, "cer_pct": 14.33},
+                "ben10_dialect_test": {"wer_pct": 76.53, "cer_pct": 46.45},
+                "commonvoice_bn_test": {"wer_pct": 28.81, "cer_pct": 8.31},
+            }
+            flag_best = {
+                "fleurs_bn_test": {"wer_pct": 24.54, "cer_pct": 7.63},
+                "subakko_bd_test": {"wer_pct": 21.76, "cer_pct": 6.18},
+                "subakko_noisy_5db": {"wer_pct": 37.23, "cer_pct": 15.0},
+                "ben10_dialect_test": {"wer_pct": 73.31, "cer_pct": 43.78},
+                "commonvoice_bn_test": {"wer_pct": 31.84, "cer_pct": 9.1},
+            }
+            flag_lat = {
+                "fleurs_bn_test": {"wer_pct": 24.64, "cer_pct": 7.7},
+                "subakko_bd_test": {"wer_pct": 21.71, "cer_pct": 6.17},
+                "subakko_noisy_5db": {"wer_pct": 37.19, "cer_pct": 14.9},
+                "ben10_dialect_test": {"wer_pct": 73.56, "cer_pct": 43.9},
+                "commonvoice_bn_test": {"wer_pct": 32.05, "cer_pct": 9.2},
+            }
+            snap = {
+                "files": {
+                    "asr_mobile/eval_metrics.json": {
+                        "history": [{"step": 9600, "metrics": mob_best}, {"step": 10493, "metrics": mob_deg}],
+                        "latest": {"step": 10493, "metrics": mob_deg},
+                    },
+                    "v3-asr-root-v6-m1-m2-m1/eval_metrics.json": {
+                        "history": [{"step": 2400, "metrics": flag_best}, {"step": 2544, "metrics": flag_lat}],
+                        "latest": {"step": 2544, "metrics": flag_lat},
+                    },
+                }
+            }
+            (tmp_root / "results" / "telemetry" / "v35_snapshot.json").write_text(json.dumps(snap), encoding="utf-8")
+            st = _load_v3_banner_stats(tmp_root)
+            self.assertEqual(st["mob_step"], 9600)
+            self.assertEqual(st["mob_subak_wer"], 14.47)
+            self.assertEqual(st["asr_step"], 2400)
+
     def test_server_v3_openai_routing_and_mcp_v3_tools(self) -> None:
         import wave
 

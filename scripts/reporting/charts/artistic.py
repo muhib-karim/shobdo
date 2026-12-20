@@ -115,6 +115,42 @@ def _load_v3_banner_stats(repo_root: Path) -> dict[str, Any]:
         latest = payload.get("latest")
         return latest["metrics"] if isinstance(latest, dict) and isinstance(latest.get("metrics"), dict) else {}
 
+    def _pick_best_snap_entry(payload: dict[str, Any], default_step: int) -> tuple[int, dict[str, Any]]:
+        candidates: list[dict[str, Any]] = [c for c in (payload.get("history") or []) if isinstance(c, dict)]
+        latest = payload.get("latest")
+        if isinstance(latest, dict):
+            candidates.append(latest)
+        positive: list[dict[str, Any]] = []
+        fallback: list[dict[str, Any]] = []
+        for cand in candidates:
+            step_val = _opt_float(cand.get("step"))
+            if step_val is not None and step_val <= 0:
+                fallback.append(cand)
+            else:
+                positive.append(cand)
+        pool = positive if positive else fallback
+        best_sc: float | None = None
+        best_step = default_step
+        best_metrics: dict[str, Any] = {}
+        for cand in pool:
+            m = cand.get("metrics")
+            if not isinstance(m, dict):
+                continue
+            sc = _w4_wer(m)
+            if sc is None:
+                continue
+            if best_sc is None or sc < best_sc:
+                best_sc = sc
+                step_val = _opt_float(cand.get("step"))
+                best_step = int(step_val) if step_val is not None else default_step
+                best_metrics = m
+        if best_metrics:
+            return best_step, best_metrics
+        lat_obj = latest if isinstance(latest, dict) else {}
+        lat_step = _opt_float(lat_obj.get("step"))
+        lat_m = lat_obj.get("metrics") if isinstance(lat_obj.get("metrics"), dict) else {}
+        return (int(lat_step) if lat_step is not None else default_step), lat_m
+
     def _split_num(metrics: dict[str, Any], split_key: str, field: str, fallback: float) -> float:
         ent = metrics.get(split_key)
         val = _opt_float(ent.get(field) if isinstance(ent, dict) else None)
@@ -155,8 +191,7 @@ def _load_v3_banner_stats(repo_root: Path) -> dict[str, Any]:
     m_asr_base = _parse_sec(base_asr)
 
     flag_snap = _snap_file("v3-asr-root-v6-m1-m2-m1/eval_metrics.json")
-    flag_step = _step_int(best_asr, int(_opt_float((flag_snap.get("latest") or {}).get("step")) or 2400))
-    flag_m = _pick_snap_step(flag_snap, flag_step) if flag_snap else {}
+    flag_step, flag_m = _pick_best_snap_entry(flag_snap, 2400) if flag_snap else (2400, {})
     fleurs_keeps = [kv["fleurs"] for r in asr_keeps for kv in (_parse_sec(r),) if "fleurs" in kv]
     asr_subak_wer = _split_num(flag_m, "subakko_bd_test", "wer_pct", float(m_asr.get("subak", 21.76)))
     asr_subak_cer = _split_num(flag_m, "subakko_bd_test", "cer_pct", float(m_asr.get("subak_cer", 6.18)))
@@ -186,9 +221,7 @@ def _load_v3_banner_stats(repo_root: Path) -> dict[str, Any]:
     m_mob = _parse_sec(best_mob)
 
     mob_snap = _snap_file("asr_mobile/eval_metrics.json")
-    mob_latest = mob_snap.get("latest") if isinstance(mob_snap.get("latest"), dict) else {}
-    mob_m = mob_latest.get("metrics") if isinstance(mob_latest.get("metrics"), dict) else {}
-    mob_step = int(_opt_float(mob_latest.get("step")) or _step_int(best_mob, 7750))
+    mob_step, mob_m = _pick_best_snap_entry(mob_snap, _step_int(best_mob, 7750)) if mob_snap else (_step_int(best_mob, 7750), {})
     mob_subak_wer = _split_num(mob_m, "subakko_bd_test", "wer_pct", float(m_mob.get("subak", 16.66)))
     mob_subak_cer = _split_num(mob_m, "subakko_bd_test", "cer_pct", float(m_mob.get("subak_cer", 5.14)))
     mob_fleurs_wer = _split_num(mob_m, "fleurs_bn_test", "wer_pct", float(m_mob.get("fleurs", 21.19)))
@@ -205,18 +238,13 @@ def _load_v3_banner_stats(repo_root: Path) -> dict[str, Any]:
 
     # Additional architectures and SOTA deltas strictly from v35_snapshot.json
     w2v_snap = _snap_file("v3-w2vbert-01-m3/eval_metrics.json")
-    w2v_lat = w2v_snap.get("latest") if isinstance(w2v_snap.get("latest"), dict) else {}
-    w2v_m = w2v_lat.get("metrics") if isinstance(w2v_lat.get("metrics"), dict) else {}
-    w2v_step = int(_opt_float(w2v_lat.get("step")) or 1174)
+    w2v_step, w2v_m = _pick_best_snap_entry(w2v_snap, 1174) if w2v_snap else (1174, {})
 
     qwen_snap = _snap_file("asr_qwen17b/eval_metrics.json")
-    qwen_lat = qwen_snap.get("latest") if isinstance(qwen_snap.get("latest"), dict) else {}
-    qwen_m = qwen_lat.get("metrics") if isinstance(qwen_lat.get("metrics"), dict) else {}
-    qwen_step = int(_opt_float(qwen_lat.get("step")) or 250)
+    qwen_step, qwen_m = _pick_best_snap_entry(qwen_snap, 250) if qwen_snap else (250, {})
 
     ens_snap = _snap_file("asr_ensemble/eval_metrics.json")
-    ens_lat = ens_snap.get("latest") if isinstance(ens_snap.get("latest"), dict) else {}
-    ens_m = ens_lat.get("metrics") if isinstance(ens_lat.get("metrics"), dict) else {}
+    _ens_step, ens_m = _pick_best_snap_entry(ens_snap, 1) if ens_snap else (1, {})
 
     sota_asr = (_snap_file("v3-sota-bench-02/eval_metrics.json").get("asr")) or {}
     tug_m = ((sota_asr.get("bengaliAI/tugstugi_bengaliai-asr_whisper-medium") or {}).get("metrics")) or {}

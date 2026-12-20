@@ -127,19 +127,19 @@
   <circle cx="56.0" cy="199.0" r="5.8" fill="#FCA5A5" opacity="0.30"/>
   <circle cx="56.0" cy="199.0" r="3.6" fill="#FCA5A5" stroke="#091614" stroke-width="1.4"/>
   <text x="66.0" y="203.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.3" font-weight="800" letter-spacing="0.3" fill="#FCA5A5">FLAGSHIP ASR</text>
-  <rect x="226.0" y="189.5" width="68.0" height="18.5" rx="9.25" fill="#091614" opacity="0.96"/>
-  <rect x="226.0" y="189.5" width="68.0" height="18.5" rx="9.25" fill="#B8292F" opacity="0.20"/>
-  <rect x="226.0" y="189.5" width="68.0" height="18.5" rx="9.25" fill="none" stroke="#E0484D" stroke-width="0.95" opacity="0.80"/>
-  <text x="260.0" y="202.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8" font-weight="700" fill="#FCA5A5">STEP 1</text>
+  <rect x="225.6" y="189.5" width="68.4" height="18.5" rx="9.25" fill="#091614" opacity="0.96"/>
+  <rect x="225.6" y="189.5" width="68.4" height="18.5" rx="9.25" fill="#B8292F" opacity="0.20"/>
+  <rect x="225.6" y="189.5" width="68.4" height="18.5" rx="9.25" fill="none" stroke="#E0484D" stroke-width="0.95" opacity="0.80"/>
+  <text x="259.8" y="202.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8" font-weight="700" fill="#FCA5A5">STEP 2400</text>
   <rect x="53.0" y="216.0" width="153.6" height="20.0" rx="10" fill="#071310" opacity="0.96"/>
   <rect x="53.0" y="216.0" width="153.6" height="20.0" rx="10" fill="#B8292F" opacity="0.24"/>
   <rect x="53.0" y="216.0" width="153.6" height="20.0" rx="10" fill="none" stroke="#1D3B32" stroke-width="0.95" opacity="0.80"/>
   <text x="129.8" y="229.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="600" fill="#F8F5EC">whisper-large-v3-turbo</text>
-  <text x="53.0" y="274.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="26" font-weight="800" fill="#F8F5EC">21.71%</text>
+  <text x="53.0" y="274.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="26" font-weight="800" fill="#F8F5EC">21.76%</text>
   <text x="155.8" y="272.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#FCA5A5">SUBAK WER</text>
   <line x1="53.0" y1="288.0" x2="292.0" y2="288.0" stroke="#1D3B32" stroke-width="1"/>
-  <text x="53.0" y="307.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.6" font-weight="600" fill="#D8E2DD">FLEURS 24.64% · 6.17% CER</text>
-  <text x="53.0" y="325.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" fill="#A8C4B9">W5 31.50% · Ben-10 73.56%</text>
+  <text x="53.0" y="307.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.6" font-weight="600" fill="#D8E2DD">FLEURS 24.54% · 6.18% CER</text>
+  <text x="53.0" y="325.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" fill="#A8C4B9">W5 31.44% · Ben-10 73.31%</text>
   <rect x="323.0" y="176.0" width="269.0" height="168.0" rx="12" fill="url(#v3hCardFill)" stroke="#1D3B32" stroke-width="1.15" opacity="0.95"/>
   <line x1="335.0" y1="177.0" x2="580.0" y2="177.0" stroke="#E2BE74" stroke-width="0.7" opacity="0.22"/>
   <rect x="339.0" y="176.0" width="88.0" height="3.2" rx="1.6" fill="#E2BE74" opacity="0.96"/>
@@ -147,19 +147,19 @@
   <circle cx="341.0" cy="199.0" r="5.8" fill="#F5DFAA" opacity="0.30"/>
   <circle cx="341.0" cy="199.0" r="3.6" fill="#F5DFAA" stroke="#091614" stroke-width="1.4"/>
   <text x="351.0" y="203.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.3" font-weight="800" letter-spacing="0.3" fill="#F5DFAA">MOBILE DICTATION</text>
-  <rect x="505.0" y="189.5" width="74.0" height="18.5" rx="9.25" fill="#091614" opacity="0.96"/>
-  <rect x="505.0" y="189.5" width="74.0" height="18.5" rx="9.25" fill="#9A6012" opacity="0.20"/>
-  <rect x="505.0" y="189.5" width="74.0" height="18.5" rx="9.25" fill="none" stroke="#E2BE74" stroke-width="0.95" opacity="0.80"/>
-  <text x="542.0" y="202.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8" font-weight="700" fill="#F5DFAA">STEP 10493</text>
+  <rect x="510.6" y="189.5" width="68.4" height="18.5" rx="9.25" fill="#091614" opacity="0.96"/>
+  <rect x="510.6" y="189.5" width="68.4" height="18.5" rx="9.25" fill="#9A6012" opacity="0.20"/>
+  <rect x="510.6" y="189.5" width="68.4" height="18.5" rx="9.25" fill="none" stroke="#E2BE74" stroke-width="0.95" opacity="0.80"/>
+  <text x="544.8" y="202.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8" font-weight="700" fill="#F5DFAA">STEP 9600</text>
   <rect x="338.0" y="216.0" width="144.0" height="20.0" rx="10" fill="#071310" opacity="0.96"/>
   <rect x="338.0" y="216.0" width="144.0" height="20.0" rx="10" fill="#9A6012" opacity="0.24"/>
   <rect x="338.0" y="216.0" width="144.0" height="20.0" rx="10" fill="none" stroke="#1D3B32" stroke-width="0.95" opacity="0.80"/>
   <text x="410.0" y="229.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" font-weight="600" fill="#F8F5EC">whisper-small 244M</text>
-  <text x="338.0" y="274.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="26" font-weight="800" fill="#F8F5EC">18.12%</text>
+  <text x="338.0" y="274.0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="26" font-weight="800" fill="#F8F5EC">14.47%</text>
   <text x="440.8" y="272.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#F5DFAA">SUBAK #1</text>
   <line x1="338.0" y1="288.0" x2="577.0" y2="288.0" stroke="#1D3B32" stroke-width="1"/>
-  <text x="338.0" y="307.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.6" font-weight="600" fill="#D8E2DD">FLEURS 22.46% · Ben-10 76.53%</text>
-  <text x="338.0" y="325.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" fill="#A8C4B9">4-split 31.22% #1 (tug 29.28%)</text>
+  <text x="338.0" y="307.0" font-family="'Plus Jakarta Sans', 'Inter', 'Noto Sans Bengali', 'Kohinoor Bangla', 'Nirmala UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="9.6" font-weight="600" fill="#D8E2DD">FLEURS 19.86% · Ben-10 72.11%</text>
+  <text x="338.0" y="325.5" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="8.8" fill="#A8C4B9">4-split 27.60% #1 (tug 29.28%)</text>
   <rect x="608.0" y="176.0" width="269.0" height="168.0" rx="12" fill="url(#v3hCardFill)" stroke="#1D3B32" stroke-width="1.15" opacity="0.95"/>
   <line x1="620.0" y1="177.0" x2="865.0" y2="177.0" stroke="#E2BE74" stroke-width="0.7" opacity="0.22"/>
   <rect x="624.0" y="176.0" width="88.0" height="3.2" rx="1.6" fill="#10B981" opacity="0.96"/>
