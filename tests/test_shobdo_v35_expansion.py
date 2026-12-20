@@ -1946,6 +1946,40 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
         self.assertIn("_effective_model_dropout(", asr_src)
         self.assertIn("_apply_model_dropout(", asr_src)
 
+    def test_ensure_tied_weights_ignores_not_implemented_on_ctc_models(self) -> None:
+        asr_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py", "shobdo_test_asr_ctc_tie")
+
+        class _FakeCtcModel:
+            config = types.SimpleNamespace(tie_word_embeddings=False)
+
+            def get_input_embeddings(self) -> Any:
+                raise NotImplementedError("get_input_embeddings not auto-handled for Wav2Vec2BertModel")
+
+            def get_output_embeddings(self) -> Any:
+                return None
+
+            def tie_weights(self) -> None:
+                raise NotImplementedError("get_input_embeddings not auto-handled for Wav2Vec2BertModel")
+
+            def state_dict(self) -> dict[str, Any]:
+                return {}
+
+            def save_pretrained(self, d: Path, state_dict: dict[str, Any] | None = None) -> None:
+                (Path(d) / "model.safetensors").write_text("ok", encoding="utf-8")
+
+        class _FakeProc:
+            def save_pretrained(self, d: Path) -> None:
+                (Path(d) / "tokenizer_config.json").write_text("ok", encoding="utf-8")
+
+        ctc_model = _FakeCtcModel()
+        asr_mod._ensure_tied_weights(ctc_model)
+        with mock.patch.object(asr_mod, "_sync_device", return_value=None):
+            with tempfile.TemporaryDirectory() as tmp:
+                save_dir = Path(tmp) / "latest"
+                asr_mod._save_model_safely(ctc_model, _FakeProc(), save_dir, "tpu", None)
+                self.assertTrue((save_dir / "model.safetensors").is_file())
+                self.assertTrue((save_dir / "tokenizer_config.json").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1663,8 +1663,12 @@ def _ensure_tied_weights(model: Any) -> None:
     get_in = getattr(inner, "get_input_embeddings", None)
     get_out = getattr(inner, "get_output_embeddings", None)
     if callable(get_in) and callable(get_out):
-        in_emb = get_in()
-        out_emb = get_out()
+        try:
+            in_emb = get_in()
+            out_emb = get_out()
+        except (NotImplementedError, AttributeError):
+            in_emb = None
+            out_emb = None
         is_mts = any(
             hasattr(emb, "modules_to_save") or hasattr(emb, "original_module")
             for emb in (in_emb, out_emb)
@@ -1687,14 +1691,14 @@ def _ensure_tied_weights(model: Any) -> None:
     if callable(tie_fn):
         try:
             tie_fn()
-        except KeyError:
+        except (KeyError, NotImplementedError):
             pass
     if base_m is not None:
         base_tie = getattr(base_m, "tie_weights", None)
         if callable(base_tie):
             try:
                 base_tie()
-            except KeyError:
+            except (KeyError, NotImplementedError):
                 pass
 
 
