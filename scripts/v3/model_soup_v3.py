@@ -6,11 +6,13 @@ from __future__ import annotations
 import argparse
 import csv
 from datetime import datetime, timezone
+import gc
 import importlib.util
 import io
 import json
 import os
 from pathlib import Path
+import random
 import re
 import shutil
 import subprocess
@@ -50,6 +52,8 @@ def _ensure_deps(*, need_kenlm: bool = True) -> None:
         subprocess.run([sys.executable, "-m", "pip", "install", "-q", *c_args, "pygtrie", "hypothesis"], check=False)
         subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "pyctcdecode"], check=False)
     kenlm_env = {**os.environ, "CMAKE_POLICY_VERSION_MINIMUM": "3.5"}
+    if need_kenlm and importlib.util.find_spec("onnxruntime") is None:
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "onnxruntime"], check=False)
     if need_kenlm and importlib.util.find_spec("kenlm") is None:
         subprocess.run([sys.executable, "-m", "pip", "install", "-q", "kenlm"], env=kenlm_env, check=False)
     if need_kenlm and importlib.util.find_spec("kenlm") is None and shutil.which("apt-get") is not None:
@@ -202,6 +206,14 @@ def _vram_eval_batch_size(device: str) -> int:
         except Exception:
             pass
     return 8
+
+
+def _whisper_eval_batch_size(base_model: str, ens_bs: int, eval_beams: int, vram_gb: float) -> int:
+    """Cap batch size for 32-decoder-layer whisper-large-v3 beam>=4 on <=26 GB GPUs to prevent L4 OOM."""
+    bm = str(base_model or "").lower()
+    if "large-v3" in bm and "turbo" not in bm and int(eval_beams) >= 4 and float(vram_gb) <= 26.0:
+        return max(1, min(4, int(ens_bs) // 2))
+    return max(1, int(ens_bs))
 
 
 def _enable_cuda_fast_math() -> None:
@@ -911,6 +923,7 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
 
     whisper_candidates = [
         ("turbo_root", "muhib-karim/shobdo-v3-asr", "", "openai/whisper-large-v3-turbo", 1.4),
+        ("turbo_full_v6", "muhib-karim/shobdo-v3-asr", "challengers/asr_v6_turbo_full", "openai/whisper-large-v3-turbo", 1.50),
         ("turbo_soup", "muhib-karim/shobdo-v3-asr", "challengers/asr_v6_soup", "openai/whisper-large-v3-turbo", 1.45),
         ("turbo_full", "muhib-karim/shobdo-v3-asr", "challengers/asr_v5_turbo_full", "openai/whisper-large-v3-turbo", 1.3),
         ("turbo_r128_emb", "muhib-karim/shobdo-v3-asr", "challengers/asr_v6_turbo_r128_emb", "openai/whisper-large-v3-turbo", 1.35),
@@ -921,8 +934,10 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
         ("mobile_small", "muhib-karim/shobdo-v3-asr-mobile", "", "openai/whisper-small", 0.9),
     ]
     ens_bs = _vram_eval_batch_size(device)
+    vram_gb = (torch.cuda.get_device_properties(0).total_memory / 1e9) if (device == "cuda" and torch.cuda.is_available()) else 0.0
     for sname, repo_id, sub, base_m, wt in whisper_candidates:
         m = None
+        proc = None
         try:
             cdir = _download_ckpt_dir(repo_id, sub, work_dir / sname, hf_tok)
             if cdir is None:
@@ -935,6 +950,8 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
                 pass
             per_system_hyps[sname] = {}
             system_weights[sname] = wt
+            batch_sz = _whisper_eval_batch_size(base_m, ens_bs, eval_beams, vram_gb)
+            print(f"[ensemble-v3] Evaluating Whisper ({sname}) bs={batch_sz} beams={eval_beams}...", flush=True)
             for sp, items in eval_sets.items():
                 flat_wavs: list[Any] = []
                 spans: list[tuple[int, int]] = []
@@ -945,7 +962,6 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
                     flat_wavs.extend(wins)
                     spans.append((s_i, len(flat_wavs)))
                 win_texts: list[str] = []
-                batch_sz = ens_bs
                 for idx0 in range(0, len(flat_wavs), batch_sz):
                     wbatch = flat_wavs[idx0 : idx0 + batch_sz]
                     feats = proc.feature_extractor(wbatch, sampling_rate=16000, return_tensors="pt").input_features.to(device=device, dtype=feat_dtype)
@@ -965,6 +981,9 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
         finally:
             if m is not None:
                 del m
+            if proc is not None:
+                del proc
+            gc.collect()
             torch.cuda.empty_cache()
 
     # Optional W2V-BERT CTC system
@@ -1071,6 +1090,8 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
                     hyps_sp = greedy_sp
                 per_system_hyps["w2vbert_ctc"][sp] = hyps_sp
             del m_ctc
+            del proc
+            gc.collect()
             torch.cuda.empty_cache()
         except Exception as ce:
             print(f"[ensemble-v3] W2V-BERT eval skip warning: {ce}", flush=True)
@@ -1078,12 +1099,17 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
     # Optional Qwen3-ASR system
     for q_name, q_repo, q_sub, q_base, q_wt in (
         ("qwen3_06b", "muhib-karim/shobdo-v3-asr-qwen", "challengers/qwen3_06b", "Qwen/Qwen3-ASR-0.6B", 1.25),
+        ("qwen3_06b_full", "muhib-karim/shobdo-v3-asr-qwen", "challengers/qwen3_06b_full", "Qwen/Qwen3-ASR-0.6B", 1.35),
         ("qwen3_17b", "muhib-karim/shobdo-v3-asr-qwen", "", "Qwen/Qwen3-ASR-1.7B", 1.35),
     ):
         q_dir = _download_ckpt_dir(q_repo, q_sub, work_dir / q_name, hf_tok)
         if q_dir is None:
             continue
+        q_m = None
+        q_base_m = None
+        q_proc = None
         try:
+            print(f"[ensemble-v3] Evaluating Qwen3-ASR ({q_name})...", flush=True)
             from peft import PeftModel
             from scripts.v3.train_qwen3_asr_v3 import _format_prompt_and_target, _format_prompt_batch, _iter_qwen_submodules, _load_qwen3_asr
 
@@ -1161,10 +1187,49 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
                         hyps_sp.append(normalize_eval_text(q_txt) or "<empty>")
                     idx_q += len(chunk)
                 per_system_hyps[q_name][sp] = hyps_sp
-            del q_m
-            torch.cuda.empty_cache()
         except Exception as qe:
+            per_system_hyps.pop(q_name, None)
+            system_weights.pop(q_name, None)
             print(f"[ensemble-v3] Qwen3-ASR ({q_name}) eval skip warning: {qe}", flush=True)
+        finally:
+            if q_m is not None:
+                del q_m
+            if q_base_m is not None:
+                del q_base_m
+            if q_proc is not None:
+                del q_proc
+            gc.collect()
+            torch.cuda.empty_cache()
+
+    # Optional AI4Bharat IndicConformer 600M multilingual (MIT)
+    ic_m = None
+    try:
+        from transformers import AutoModel
+
+        print("[ensemble-v3] Evaluating AI4Bharat IndicConformer-600M (rnnt/ctc)...", flush=True)
+        ic_m = AutoModel.from_pretrained("ai4bharat/indic-conformer-600m-multilingual", trust_remote_code=True, token=hf_tok)
+        per_system_hyps["indic_conformer"] = {}
+        system_weights["indic_conformer"] = 1.45
+        for sp, items in eval_sets.items():
+            hyps_sp = []
+            for it in items:
+                wav = _load_pcm16(Path(it["path"]))
+                wav_t = torch.from_numpy(wav).unsqueeze(0).float()
+                try:
+                    hyp = ic_m(wav_t, "bn", "rnnt")
+                except Exception:
+                    hyp = ic_m(wav_t, "bn", "ctc")
+                hyps_sp.append(normalize_eval_text(str(hyp or "")) or "<empty>")
+            per_system_hyps["indic_conformer"][sp] = hyps_sp
+    except Exception as ie:
+        per_system_hyps.pop("indic_conformer", None)
+        system_weights.pop("indic_conformer", None)
+        print(f"[ensemble-v3] IndicConformer eval skip warning: {ie}", flush=True)
+    finally:
+        if ic_m is not None:
+            del ic_m
+        gc.collect()
+        torch.cuda.empty_cache()
 
     sys_names = sorted(per_system_hyps.keys())
     if not sys_names:
@@ -1289,6 +1354,7 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
                 del ger_m
             if ger_base_m is not None:
                 del ger_base_m
+            gc.collect()
             torch.cuda.empty_cache()
 
     payload = {
@@ -1334,9 +1400,175 @@ def _run_ensemble_eval(args, hf_tok: str | None) -> int:
     return 0
 
 
+def _run_harvest_ger(args, hf_tok: str | None) -> int:
+    """Harvest real ASR (raw_hyp, gold) error pairs from leak-guarded train shards for GER fine-tuning."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    import torch
+    from huggingface_hub import HfApi, hf_hub_download
+
+    from scripts.v3.train_asr_v3 import _decode_wav_bytes, _hf_call_retry, normalize_eval_text
+    from scripts.v3.train_ger_rescorer_v4 import _levenshtein
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    use_bf16 = bool(device == "cuda" and torch.cuda.get_device_capability(0)[0] >= 8)
+    dtype = torch.bfloat16 if use_bf16 else (torch.float16 if device == "cuda" else torch.float32)
+
+    work_dir = Path("/content/v6_ger_harvest")
+    shutil.rmtree(work_dir, ignore_errors=True)
+    work_dir.mkdir(parents=True, exist_ok=True)
+    raw_dir = work_dir / "raw"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+
+    api = HfApi(token=hf_tok)
+    cfiles = sorted(_hf_call_retry(api.list_repo_files, args.corpus_repo, repo_type="dataset", label=f"list {args.corpus_repo}"))
+    held_texts: set[str] = set()
+    for rel in [f for f in cfiles if f.startswith("eval/") and f.endswith(".parquet")]:
+        ep = Path(_hf_call_retry(hf_hub_download, repo_id=args.corpus_repo, filename=rel, repo_type="dataset", token=hf_tok, local_dir=str(raw_dir), label=rel))
+        tbl = pq.read_table(ep, columns=["text", "norm"])
+        for row in tbl.to_pylist():
+            gold = normalize_eval_text(str(row.get("norm") or row.get("text") or ""))
+            if gold:
+                held_texts.add(gold)
+        del tbl
+        ep.unlink(missing_ok=True)
+
+    print(f"[harvest-ger] Locked eval leak-guard={len(held_texts)}", flush=True)
+
+    train_files = [f for f in cfiles if f.startswith("train/") and f.endswith(".parquet")]
+    rng = random.Random(20261220)
+    rng.shuffle(train_files)
+    # Prioritize diverse ext_* shards first alongside base shards
+    ext_files = [f for f in train_files if Path(f).name.startswith("ext_")]
+    base_files = [f for f in train_files if not Path(f).name.startswith("ext_")]
+    ordered_files: list[str] = []
+    for i in range(max(len(ext_files), len(base_files))):
+        if i < len(ext_files):
+            ordered_files.append(ext_files[i])
+        if i < len(base_files):
+            ordered_files.append(base_files[i])
+
+    max_clips = max(100, int(args.max_clips))
+    rows_out: list[dict[str, str]] = []
+    scanned = 0
+    seen_pairs: set[tuple[str, str]] = set()
+
+    mob_dir = _download_ckpt_dir("muhib-karim/shobdo-v3-asr-mobile", "", work_dir / "mob", hf_tok)
+    if mob_dir is None:
+        raise RuntimeError("Could not download muhib-karim/shobdo-v3-asr-mobile for harvest-ger")
+    m_mob, proc_mob = _load_whisper_ckpt(mob_dir, "openai/whisper-small", device, dtype)
+    feat_dtype = dtype
+    try:
+        feat_dtype = next(p.dtype for n, p in m_mob.named_parameters() if "conv1" in n)
+    except StopIteration:
+        pass
+    bs = _vram_eval_batch_size(device)
+
+    try:
+        for rel in ordered_files:
+            if len(rows_out) >= max_clips:
+                break
+            tp = Path(_hf_call_retry(hf_hub_download, repo_id=args.corpus_repo, filename=rel, repo_type="dataset", token=hf_tok, local_dir=str(raw_dir), label=rel))
+            try:
+                tbl = pq.read_table(tp, columns=["text", "source", "audio_bytes"])
+                batch_wavs: list[Any] = []
+                batch_meta: list[tuple[str, str]] = []
+
+                def _flush_batch() -> None:
+                    nonlocal batch_wavs, batch_meta
+                    if not batch_wavs:
+                        return
+                    feats = proc_mob.feature_extractor(batch_wavs, sampling_rate=16000, return_tensors="pt").input_features.to(device=device, dtype=feat_dtype)
+                    with torch.inference_mode():
+                        gen = m_mob.generate(input_features=feats, language="bn", task="transcribe", max_new_tokens=240, num_beams=1)
+                    preds = proc_mob.batch_decode(gen, skip_special_tokens=True)
+                    for hyp_raw, (gold_n, src_tag) in zip(preds, batch_meta):
+                        hyp_n = normalize_eval_text(hyp_raw)
+                        if not hyp_n or hyp_n == "<empty>":
+                            continue
+                        if hyp_n == gold_n:
+                            if rng.random() >= 0.15:
+                                continue
+                        else:
+                            ratio = _levenshtein(hyp_n, gold_n) / float(max(1, len(gold_n)))
+                            if ratio > 0.45:
+                                continue
+                        key = (hyp_n, gold_n)
+                        if key in seen_pairs:
+                            continue
+                        seen_pairs.add(key)
+                        rows_out.append({"raw_hyp": hyp_n, "gold": gold_n, "source": src_tag, "model": "shobdo-v3-asr-mobile"})
+                    batch_wavs = []
+                    batch_meta = []
+
+                # Cap rows taken per shard to keep multi-source balance
+                per_shard_cap = max(250, min(1500, max_clips // 12))
+                indices = list(range(tbl.num_rows))
+                rng.shuffle(indices)
+                shard_taken = 0
+                for ri in indices:
+                    if len(rows_out) >= max_clips or shard_taken >= per_shard_cap:
+                        break
+                    scanned += 1
+                    txt_raw = tbl.column("text")[ri].as_py()
+                    gold_n = normalize_eval_text(str(txt_raw or ""))
+                    if not gold_n or len(gold_n) < 5 or len(gold_n) > 260 or gold_n in held_texts:
+                        continue
+                    ab = tbl.column("audio_bytes")[ri].as_py()
+                    if not ab:
+                        continue
+                    wav, dur = _decode_wav_bytes(bytes(ab), max_sec=29.0, drop_over_max=True)
+                    if wav is None or dur < 1.0:
+                        continue
+                    src_tag = str(tbl.column("source")[ri].as_py() or "unknown")
+                    batch_wavs.append(wav)
+                    batch_meta.append((gold_n, src_tag))
+                    shard_taken += 1
+                    if len(batch_wavs) >= bs:
+                        _flush_batch()
+                _flush_batch()
+                del tbl
+            finally:
+                tp.unlink(missing_ok=True)
+                gc.collect()
+            print(f"[harvest-ger] {Path(rel).name}: scanned={scanned} kept={len(rows_out)}/{max_clips}", flush=True)
+    finally:
+        del m_mob
+        del proc_mob
+        gc.collect()
+        torch.cuda.empty_cache()
+
+    out_pq = args.out_dir / "ger_real_nbest.parquet"
+    schema = pa.schema([("raw_hyp", pa.string()), ("gold", pa.string()), ("source", pa.string()), ("model", pa.string())])
+    pq.write_table(pa.Table.from_pylist(rows_out, schema=schema), out_pq, compression="zstd")
+
+    if not args.no_hf_upload and rows_out:
+        _hf_call_retry(
+            api.upload_file,
+            path_or_fileobj=str(out_pq),
+            path_in_repo="ger_real_nbest.parquet",
+            repo_id=args.out_repo,
+            commit_message=f"Harvest {len(rows_out)} real ASR pairs for GER fine-tuning",
+            label="upload ger_real_nbest.parquet",
+        )
+
+    payload = {
+        "track": "asr_pseudo",
+        "mode": "harvest-ger",
+        "kept_clips": len(rows_out),
+        "total_scanned": scanned,
+        "out_repo": args.out_repo,
+        "artifact": "ger_real_nbest.parquet",
+        "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    (args.out_dir / "eval_metrics.json").write_text(json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+    print(f"[harvest-ger] DONE kept={len(rows_out)} scanned={scanned} -> {out_pq}", flush=True)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--mode", choices=("soup", "pseudo", "ensemble-eval"), required=True)
+    p.add_argument("--mode", choices=("soup", "pseudo", "ensemble-eval", "harvest-ger"), required=True)
     p.add_argument("--base-model", default="openai/whisper-large-v3-turbo")
     p.add_argument("--candidates", default="muhib-karim/shobdo-v3-asr::,muhib-karim/shobdo-v3-asr::challengers/asr_v4_dialect,muhib-karim/shobdo-v3-asr::challengers/asr_v5_dialect_telecom")
     p.add_argument("--out-repo", default="muhib-karim/shobdo-v3-asr")
@@ -1378,6 +1610,8 @@ def main(argv: list[str] | None = None) -> int:
         return _run_soup(args, hf_tok)
     if args.mode == "pseudo":
         return _run_pseudo(args, hf_tok)
+    if args.mode == "harvest-ger":
+        return _run_harvest_ger(args, hf_tok)
     return _run_ensemble_eval(args, hf_tok)
 
 

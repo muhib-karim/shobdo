@@ -320,9 +320,15 @@ def _prepare_merged_checkpoint(
     processor = WhisperProcessor.from_pretrained(proc_src, language="bn", task="transcribe")
 
     if mode == "lora":
-        base = WhisperForConditionalGeneration.from_pretrained(base_model, torch_dtype=torch.float16)
-        peft_model = PeftModel.from_pretrained(base, str(snap_dir))
-        model = peft_model.merge_and_unload()
+        if (snap_dir / "adapter_config.json").is_file():
+            base = WhisperForConditionalGeneration.from_pretrained(base_model, torch_dtype=torch.float16)
+            peft_model = PeftModel.from_pretrained(base, str(snap_dir))
+            model = peft_model.merge_and_unload()
+        elif (snap_dir / "config.json").is_file():
+            print(f"[export-asr] No adapter_config.json in {hf_repo}; loading full checkpoint directly", flush=True)
+            model = WhisperForConditionalGeneration.from_pretrained(str(snap_dir), torch_dtype=torch.float16)
+        else:
+            raise FileNotFoundError(f"Neither adapter_config.json nor config.json found in {snap_dir}")
     elif mode == "full":
         model = WhisperForConditionalGeneration.from_pretrained(str(snap_dir), torch_dtype=torch.float16)
     else:

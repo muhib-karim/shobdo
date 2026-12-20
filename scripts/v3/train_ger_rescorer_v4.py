@@ -238,6 +238,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--lr", type=float, default=1.5e-4)
     p.add_argument("--lora-r", type=int, default=32)
     p.add_argument("--max-gec-rows", type=int, default=120000)
+    p.add_argument("--real-nbest-file", default="ger_real_nbest.parquet", help="Optional real ASR harvest parquet in --hf-repo.")
+    p.add_argument("--max-real-nbest", type=int, default=80000)
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--no-hf-upload", action="store_true")
     return p
@@ -285,6 +287,9 @@ def _collect_datasets(
     raw_dir: Path,
     max_gec_rows: int,
     hf_tok: str | None,
+    hf_repo: str = "",
+    real_nbest_file: str = "",
+    max_real_nbest: int = 80000,
 ) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
     import pyarrow.parquet as pq
     from huggingface_hub import hf_hub_download
@@ -334,6 +339,28 @@ def _collect_datasets(
         seen_pairs.add(key)
         train_pairs.append(key)
         return True
+
+    # 0. Real ASR harvested error pairs (prioritized before synthetic corruptions)
+    real_added = 0
+    if hf_repo and real_nbest_file and max_real_nbest > 0:
+        rp_nb: Path | None = None
+        try:
+            rp_nb = Path(_hf_call_retry(hf_hub_download, repo_id=hf_repo, filename=real_nbest_file, repo_type="model", token=hf_tok, local_dir=str(raw_dir), label=real_nbest_file))
+            rtbl = pq.read_table(rp_nb, columns=["raw_hyp", "gold"])
+            for raw_h, gold_s in zip(rtbl.column("raw_hyp").to_pylist(), rtbl.column("gold").to_pylist()):
+                if real_added >= max_real_nbest:
+                    break
+                n_s = str(raw_h or "")
+                g_s = str(gold_s or "")
+                if _add_train(n_s, g_s, allow_identity=(_normalize_bn(n_s) == _normalize_bn(g_s))):
+                    real_added += 1
+            del rtbl
+        except Exception as exc_rn:
+            print(f"[ger-v4] Real ASR harvest ({real_nbest_file}) skipped: {exc_rn}", flush=True)
+        finally:
+            if rp_nb is not None:
+                rp_nb.unlink(missing_ok=True)
+    print(f"[ger-v4] Real ASR harvest pairs added={real_added}", flush=True)
 
     # 1. nahid-hub/BanglaGEC train.csv
     gec_added = 0
@@ -488,6 +515,9 @@ def main(argv: list[str] | None = None) -> int:
         raw_dir=raw_dir,
         max_gec_rows=int(args.max_gec_rows),
         hf_tok=hf_tok,
+        hf_repo=str(args.hf_repo or ""),
+        real_nbest_file=str(args.real_nbest_file or ""),
+        max_real_nbest=int(args.max_real_nbest),
     )
     if len(train_pairs) < 500 or not eval_pairs:
         raise RuntimeError(f"Insufficient GER dataset pairs: train={len(train_pairs)} eval={len(eval_pairs)}")

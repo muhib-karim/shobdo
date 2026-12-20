@@ -35,7 +35,7 @@ def _ema_step_decay(base_decay: float, step: int, *, resumed_step: int = 0) -> f
     return min(base, (1.0 + float(step)) / (10.0 + float(step)))
 
 
-def _ensure_deps() -> None:
+def _ensure_deps(*, full_finetune: bool = False) -> None:
     core_pkgs = [
         "transformers>=4.57,<5",
         "peft",
@@ -48,7 +48,36 @@ def _ensure_deps() -> None:
         "scipy",
     ]
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", *core_pkgs], check=True)
+    if full_finetune:
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "bitsandbytes"], check=False)
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "qwen-asr"], check=False)
+
+
+def _build_qwen_optimizer(
+    trainable: list[Any],
+    *,
+    lr: float,
+    device: str,
+    full_finetune: bool,
+    torch_mod: Any = None,
+) -> Any:
+    """Build 8-bit AdamW for CUDA full fine-tuning, falling back to fused/standard AdamW."""
+    if torch_mod is None:
+        import torch as torch_mod
+
+    if full_finetune and str(device) == "cuda":
+        try:
+            import bitsandbytes as bnb
+
+            return bnb.optim.AdamW8bit(trainable, lr=lr, weight_decay=0.01)
+        except Exception:
+            pass
+    if str(device) == "cuda":
+        try:
+            return torch_mod.optim.AdamW(trainable, lr=lr, weight_decay=0.01, fused=True)
+        except Exception:
+            pass
+    return torch_mod.optim.AdamW(trainable, lr=lr, weight_decay=0.01)
 
 
 def discover_lora_targets(model) -> list[str]:
@@ -264,6 +293,8 @@ def _compute_qwen_batch_config(base_model: str, vram_gb: float, full_finetune: b
             "use_grad_ckpt": not (is_small and not full_finetune),
         }
     if vram_gb >= 22.0:
+        if is_small and full_finetune:
+            return {"train_bs": 2, "grad_accum": 8, "eval_bs": 6, "use_grad_ckpt": True}
         return {"train_bs": 2, "grad_accum": 8, "eval_bs": 4, "use_grad_ckpt": True}
     return {"train_bs": 1, "grad_accum": 16, "eval_bs": 2, "use_grad_ckpt": True}
 
@@ -585,7 +616,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[qwen3-asr] Dry-run OK -> {out_dir / 'eval_metrics.json'}", flush=True)
         return 0
 
-    _ensure_deps()
+    _ensure_deps(full_finetune=bool(args.full_finetune))
     import torch
     from huggingface_hub import HfApi, snapshot_download
     from peft import LoraConfig, PeftModel, TaskType, get_peft_model
@@ -685,6 +716,27 @@ def main(argv: list[str] | None = None) -> int:
                     if prev.get("best_composite_wer_pct") is not None:
                         best_comp_wer = float(prev["best_composite_wer_pct"])
                 weights_uploaded = True
+            elif f"{prefix}config.json" in rfiles and args.full_finetune:
+                resume_root = ckpt_dir / "resume"
+                shutil.rmtree(resume_root, ignore_errors=True)
+                allow_pat = [f"{prefix}*"] if subdir else [f for f in rfiles if "/" not in f and not f.endswith(".md")]
+                snap = _hf_call_retry(snapshot_download, args.hf_repo, local_dir=str(resume_root), allow_patterns=allow_pat, token=hf_tok, label=f"snapshot {args.hf_repo}")
+                snap_dir = (Path(snap) / subdir) if subdir else Path(snap)
+                model, processor, wrapper = _load_qwen3_asr(str(snap_dir), dtype, hf_tok)
+                if _patch_qwen3_forward(model):
+                    print("[qwen3-asr] Patched resumed full-FT forward() -> thinker()", flush=True)
+                for p_ in model.parameters():
+                    p_.requires_grad = True
+                if (snap_dir / "eval_metrics.json").is_file():
+                    prev = json.loads((snap_dir / "eval_metrics.json").read_text(encoding="utf-8"))
+                    history = list(prev.get("history") or [])
+                    resumed_step = int(prev.get("step", 0))
+                    if prev.get("best_fleurs_wer_pct") is not None:
+                        best_wer = float(prev["best_fleurs_wer_pct"])
+                    if prev.get("best_composite_wer_pct") is not None:
+                        best_comp_wer = float(prev["best_composite_wer_pct"])
+                weights_uploaded = True
+                print(f"[qwen3-asr] Resumed full-FT checkpoint from {args.hf_repo}/{subdir or 'root'} at step={resumed_step}", flush=True)
         except Exception as e:
             print(f"[qwen3-asr] Resume skipped ({e})", flush=True)
 
@@ -774,13 +826,13 @@ def main(argv: list[str] | None = None) -> int:
     remaining_steps = max(1, args.max_steps - resumed_step)
     warmup_steps = min(80, max(10, remaining_steps // 10))
     trainable = [p for p in model.parameters() if p.requires_grad]
-    if device == "cuda":
-        try:
-            optimizer = torch.optim.AdamW(trainable, lr=args.lr, weight_decay=0.01, fused=True)
-        except Exception:
-            optimizer = torch.optim.AdamW(trainable, lr=args.lr, weight_decay=0.01)
-    else:
-        optimizer = torch.optim.AdamW(trainable, lr=args.lr, weight_decay=0.01)
+    optimizer = _build_qwen_optimizer(
+        trainable,
+        lr=args.lr,
+        device=device,
+        full_finetune=bool(args.full_finetune),
+        torch_mod=torch,
+    )
     sched = get_cosine_schedule_with_warmup(optimizer, num_warmup_steps=warmup_steps, num_training_steps=remaining_steps)
     scaler = torch.amp.GradScaler("cuda", enabled=(device == "cuda" and dtype == torch.float16))
 
@@ -804,6 +856,9 @@ def main(argv: list[str] | None = None) -> int:
         "indicvoices_r": 0.14,
         "rasa": 0.08,
         "vaani": 0.14,
+        "vaani_ext": 0.12,
+        "yodas31": 0.14,
+        "indicvoices": 0.14,
         "bangla10k": 0.20,
         "pseudo": 0.12,
     }

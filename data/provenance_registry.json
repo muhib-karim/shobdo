@@ -674,6 +674,33 @@
       "pinned_rev": "main",
       "distillation_ok": false,
       "notes": "External SOTA Kaggle Bengali.AI 1st-place head-to-head eval comparator ONLY; never trained or distilled into Shobdo."
+    },
+    {
+      "id": "espnet/yodas3.1",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/espnet/yodas3.1",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "ESPnet YODAS 3.1 Bengali CC-BY-4.0 YouTube speech shards filtered strictly to transcript_lang=bn and locale_lang=bn."
+    },
+    {
+      "id": "ai4bharat/IndicVoices",
+      "kind": "dataset",
+      "spdx": "CC-BY-4.0",
+      "canonical_url": "https://huggingface.co/datasets/ai4bharat/IndicVoices",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "AI4Bharat IndicVoices Bengali CC-BY-4.0 conversational and extempore speech corpus (auto-gated)."
+    },
+    {
+      "id": "Qwen/Qwen3-1.7B",
+      "kind": "model",
+      "spdx": "Apache-2.0",
+      "canonical_url": "https://huggingface.co/Qwen/Qwen3-1.7B",
+      "pinned_rev": "main",
+      "distillation_ok": true,
+      "notes": "Base Qwen3-1.7B model for Bangla Generative Error Correction (GER)."
     }
   ]
 }

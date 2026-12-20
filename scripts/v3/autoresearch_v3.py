@@ -2067,7 +2067,18 @@ def _allocate_unique_session_name(
 def _queue_priority_key(spec: dict[str, Any]) -> int:
     """Prioritize exports/infra, then Wave-5/4 WER crushers, then remaining V4/soup, then legacy V3."""
     eid = str(spec.get("exp_id") or "")
-    if eid.startswith(("V3-EXP-", "V4-CORPUS-", "V4-KENLM-", "V5-ENS-")):
+    if eid.startswith((
+        "V3-EXP-",
+        "V4-CORPUS-",
+        "V4-KENLM-",
+        "V5-ENS-",
+        "V6-CORPUS-",
+        "V6-TURBO-FULL-",
+        "V6-QWEN3-06B-FULL-",
+        "V6-ENS-SUPER-",
+        "V6-GER-HARVEST-",
+        "V6-GER-REAL-",
+    )):
         return 0
     if eid.startswith((
         "V5-",
@@ -2184,6 +2195,10 @@ def main(argv: list[str] | None = None) -> int:
                             local_dir_fallback = "results/v3/asr_rescore"
                         elif g_track == "asr_ensemble":
                             local_dir_fallback = "results/v3/asr_ensemble"
+                        elif g_track == "asr_full":
+                            local_dir_fallback = "results/v3/v6-turbo-full-01"
+                        elif g_track == "asr_corpus":
+                            local_dir_fallback = "results/v3/asr_corpus"
                         elif is_exp_node:
                             local_dir_fallback = (
                                 "results/v3/asr_export_mobile"

@@ -2241,6 +2241,136 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
         self.assertEqual(ar._effective_tiers(full_spec, "muhib", {"muhib": 500.0}, 100.0), "L4")
         self.assertEqual(ar._effective_tiers(lora_spec, "muhib", {"muhib": 500.0}, 100.0), "L4,T4-HM,T4")
 
+    def test_extract_yodas31_bn_segments_filters_assamese_and_overlaps(self) -> None:
+        pack_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "pack_asr_corpus_v3.py", "shobdo_test_pack_yodas31")
+        tr_json = json.dumps([
+            {"start": 0, "duration": 2500, "text": "আমি বাংলায় কথা বলি"},
+            {"start": 1000, "duration": 2000, "text": "ওভারল্যাপ করা বাক্য বাদ যাবে"},
+            {"start": 2600, "duration": 1000, "text": "ছোট"},
+            {"start": 3000, "duration": 3000, "text": "Hello world english sentence only"},
+            {"start": 3000, "duration": 3500, "text": "আজ ঢাকায় হালকা বৃষ্টি হচ্ছে"},
+        ], ensure_ascii=False)
+        # Must reject Assamese locale_lang='as' even if transcript_lang='bn'
+        self.assertEqual(
+            pack_mod.extract_yodas31_bn_segments(tr_json, locale_lang="as", transcript_lang="bn", estimated_bandwidth_hz=44100.0),
+            [],
+        )
+        # Must reject low-bandwidth audio
+        self.assertEqual(
+            pack_mod.extract_yodas31_bn_segments(tr_json, locale_lang="bn", transcript_lang="bn", estimated_bandwidth_hz=8000.0),
+            [],
+        )
+        segs = pack_mod.extract_yodas31_bn_segments(tr_json, locale_lang="bn", transcript_lang="bn", estimated_bandwidth_hz=32000.0)
+        self.assertEqual(len(segs), 2)
+        self.assertEqual(segs[0][2], "আমি বাংলায় কথা বলি")
+        self.assertEqual(segs[1][2], "আজ ঢাকায় হালকা বৃষ্টি হচ্ছে")
+        self.assertGreaterEqual(segs[1][0], segs[0][1] - 0.05)
+
+    def test_qwen_optimizer_helper_and_full_ft_batch_config(self) -> None:
+        qwen_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_qwen3_asr_v3.py", "shobdo_test_qwen_opt")
+        cfg_l4 = qwen_mod._compute_qwen_batch_config("Qwen/Qwen3-ASR-0.6B", 23.6, full_finetune=True)
+        self.assertEqual(cfg_l4, {"train_bs": 2, "grad_accum": 8, "eval_bs": 6, "use_grad_ckpt": True})
+        cfg_l4_17b = qwen_mod._compute_qwen_batch_config("Qwen/Qwen3-ASR-1.7B", 23.6, full_finetune=False)
+        self.assertEqual(cfg_l4_17b, {"train_bs": 2, "grad_accum": 8, "eval_bs": 4, "use_grad_ckpt": True})
+
+        called: list[str] = []
+
+        class _FakeAdamW:
+            def __init__(self, params: Any, lr: float, weight_decay: float, fused: bool = False) -> None:
+                called.append(f"adamw:fused={fused}")
+
+        fake_torch = types.SimpleNamespace(optim=types.SimpleNamespace(AdamW=_FakeAdamW))
+        fake_bnb = types.ModuleType("bitsandbytes")
+
+        class _FakeAdamW8bit:
+            def __init__(self, params: Any, lr: float, weight_decay: float) -> None:
+                called.append("bnb8bit")
+
+        fake_bnb.optim = types.SimpleNamespace(AdamW8bit=_FakeAdamW8bit)
+        with mock.patch.dict(sys.modules, {"bitsandbytes": fake_bnb}):
+            qwen_mod._build_qwen_optimizer([], lr=5e-5, device="cuda", full_finetune=True, torch_mod=fake_torch)
+        self.assertEqual(called, ["bnb8bit"])
+
+        called.clear()
+        qwen_mod._build_qwen_optimizer([], lr=5e-5, device="cpu", full_finetune=True, torch_mod=fake_torch)
+        self.assertEqual(called, ["adamw:fused=False"])
+
+    def test_model_soup_whisper_eval_batch_size_caps_large_v3_and_harvest_dry_run(self) -> None:
+        soup_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "model_soup_v3.py", "shobdo_test_soup_wave6")
+        self.assertEqual(soup_mod._whisper_eval_batch_size("openai/whisper-large-v3", 16, 4, 23.6), 4)
+        self.assertEqual(soup_mod._whisper_eval_batch_size("openai/whisper-large-v3-turbo", 16, 4, 23.6), 16)
+        self.assertEqual(soup_mod._whisper_eval_batch_size("openai/whisper-large-v3", 32, 4, 80.0), 32)
+        self.assertEqual(soup_mod._whisper_eval_batch_size("openai/whisper-small", 16, 4, 23.6), 16)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            rc = soup_mod.main(["--mode", "harvest-ger", "--dry-run", "--out-dir", tmp])
+            self.assertEqual(rc, 0)
+            data = json.loads((Path(tmp) / "eval_metrics.json").read_text(encoding="utf-8"))
+            self.assertTrue(data["dry_run"])
+            self.assertEqual(data["mode"], "harvest-ger")
+
+    def test_research_graph_proposes_wave6_apex_experiments_at_priority_zero(self) -> None:
+        rg = load_script_module(REPO_ROOT / "scripts" / "v3" / "research_graph.py", "shobdo_test_rg_wave6")
+        ar = load_script_module(REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py", "shobdo_test_ar_wave6")
+        graph = {
+            "nodes": {
+                "V4-CORPUS-GATED-1500H": {"exp_id": "V4-CORPUS-GATED-1500H", "track": "asr_corpus", "status": "KEEP"},
+                "V5-ENS-EVAL-04": {"exp_id": "V5-ENS-EVAL-04", "track": "asr_ensemble", "status": "KEEP"},
+                "V6-GER-HARVEST-REAL-01": {"exp_id": "V6-GER-HARVEST-REAL-01", "track": "asr_pseudo", "status": "KEEP"},
+            },
+            "edges": [],
+            "families": {},
+        }
+        props = rg.propose_next_experiments(graph, active_ids=set(), pending_ids=set(), corpus_ready=True)
+        by_id = {p["exp_id"]: p for p in props}
+        for eid in (
+            "V6-CORPUS-YODAS-2500H",
+            "V6-TURBO-FULL-01",
+            "V6-QWEN3-06B-FULL-01",
+            "V6-ENS-SUPER-05",
+            "V6-GER-REAL-01",
+        ):
+            self.assertIn(eid, by_id)
+            self.assertEqual(ar._queue_priority_key({"exp_id": eid}), 0)
+        self.assertEqual(by_id["V6-TURBO-FULL-01"]["tiers"], "V6E1,V5E1")
+        self.assertIn("--full-finetune", by_id["V6-TURBO-FULL-01"]["args"])
+        self.assertIn("--full-finetune", by_id["V6-QWEN3-06B-FULL-01"]["args"])
+        self.assertEqual(by_id["V6-CORPUS-YODAS-2500H"]["tiers"], "CPU-HM,CPU")
+
+        graph_no_h = {
+            "nodes": {"V4-CORPUS-GATED-1500H": {"exp_id": "V4-CORPUS-GATED-1500H", "track": "asr_corpus", "status": "KEEP"}},
+            "edges": [],
+            "families": {},
+        }
+        props_nh = rg.propose_next_experiments(graph_no_h, active_ids=set(), pending_ids=set(), corpus_ready=True)
+        ids_nh = {p["exp_id"] for p in props_nh}
+        self.assertIn("V6-GER-HARVEST-REAL-01", ids_nh)
+        self.assertNotIn("V6-GER-REAL-01", ids_nh)
+        self.assertEqual(ar._queue_priority_key({"exp_id": "V6-GER-HARVEST-REAL-01"}), 0)
+
+    def test_deploy_live_gradio_space_validates_bundle_and_shobdo_transcribe_cli_dry_run(self) -> None:
+        dep_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "deploy_live_gradio_space.py", "shobdo_test_deploy_live")
+        info = dep_mod.validate_gradio_bundle(REPO_ROOT / "hf_space_live")
+        self.assertEqual(info["frontmatter"]["sdk"], "gradio")
+        self.assertEqual(info["frontmatter"]["license"], "apache-2.0")
+
+        from shobdo_v3.transcribe import format_srt
+        srt = format_srt([{"start": 0.0, "end": 2.4, "text": "নমস্কার বাংলাদেশ"}])
+        self.assertIn("00:00:00,000 --> 00:00:02,400", srt)
+        self.assertIn("নমস্কার বাংলাদেশ", srt)
+
+        proc = subprocess.run(
+            [sys.executable, "-m", "shobdo.cli", "transcribe", "--dry-run", "--json"],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        payload = json.loads(proc.stdout)
+        self.assertEqual(payload["status"], "ok")
+        self.assertTrue(payload["dry_run"])
+        self.assertEqual(payload["repo_id"], "muhib-karim/shobdo-v3-asr-mobile")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1537,6 +1537,213 @@ def propose_next_experiments(
                     ],
                 })
 
+            # 0d. Wave-6 Shobdo Apex Push (2,500h+ corpus, full-FT Turbo/Qwen3-0.6B, 5-family ROVER, real-ASR GER)
+            w6_sw = f"{w5_clean_sw},yodas31=0.14,vaani_ext=0.12,indicvoices=0.14"
+            if (
+                "V6-CORPUS-YODAS-2500H" not in done_or_queued
+                and not families.get("asr_corpus::root", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V6-CORPUS-YODAS-2500H",
+                    "parent_id": "V4-CORPUS-GATED-1500H",
+                    "track": "asr_corpus",
+                    "preferred_account": "karim",
+                    "session_prefix": "shobdo-v6-corpus-2500h",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr-corpus",
+                    "hf_subdir": "",
+                    "local_dir": "results/v3/asr_corpus",
+                    "script": "scripts/v3/pack_asr_corpus_v3.py",
+                    "tiers": "CPU-HM,CPU",
+                    "keep_warm": False,
+                    "max_hours": 4.0,
+                    "mutation": "wave6_corpus_yodas31_vaani_ext_indicvoices",
+                    "hypothesis": "Append CC-BY-4.0 YODAS 3.1 Bengali + disjoint Vaani shards + IndicVoices (if unlocked) to surpass 2,500h clean Bangla",
+                    "args": [
+                        "--target-repo", "muhib-karim/shobdo-v3-asr-corpus",
+                        "--append-existing",
+                        "--reuse-existing-eval",
+                        "--max-subak-shards", "0",
+                        "--max-shrutilipi", "0",
+                        "--max-cv", "0",
+                        "--max-ben10", "0",
+                        "--max-telecom", "0",
+                        "--max-banglish", "0",
+                        "--max-indictts", "0",
+                        "--max-yodas31", "150000",
+                        "--max-yodas31-shards", "14",
+                        "--yodas31-max-minutes", "130",
+                        "--max-vaani-ext", "50000",
+                        "--vaani-ext-start-shard", "180",
+                        "--max-vaani-ext-shards", "240",
+                        "--vaani-ext-max-minutes", "65",
+                        "--max-indicvoices", "80000",
+                    ],
+                })
+            if (
+                "V6-TURBO-FULL-01" not in done_or_queued
+                and not families.get("asr_full::challengers/asr_v6_turbo_full", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V6-TURBO-FULL-01",
+                    "parent_id": "V4-CORPUS-GATED-1500H",
+                    "track": "asr_full",
+                    "preferred_account": "muhib",
+                    "session_prefix": "shobdo-v6-turbo-full",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr",
+                    "hf_subdir": "challengers/asr_v6_turbo_full",
+                    "local_dir": "results/v3/v6-turbo-full-01",
+                    "script": "scripts/v3/train_asr_v3.py",
+                    "tiers": "V6E1,V5E1",
+                    "max_hours": 4.0,
+                    "model_size_mb": 1550.0,
+                    "mutation": "wave6_turbo_full_ft_25k_tpu",
+                    "hypothesis": "Full-finetune Whisper-large-v3-turbo (809M) on TPU V6E1/V5E1 with Wave-6 clean Bangla corpus and low dropout",
+                    "args": [
+                        "--hf-repo", "muhib-karim/shobdo-v3-asr",
+                        "--hf-subdir", "challengers/asr_v6_turbo_full",
+                        "--base-model", "openai/whisper-large-v3-turbo",
+                        "--full-finetune",
+                        "--max-steps", "25000",
+                        "--max-minutes", "210",
+                        "--eval-every", "400",
+                        "--lr", "2.5e-5",
+                        "--model-dropout", "0.05",
+                        "--speed-perturb-prob", "0.25",
+                        "--pack-audio-prob", "0.30",
+                        "--ema-decay", "0.999",
+                        "--chunk-eval-sec", "29.0",
+                        "--specaug-prob", "0.50",
+                        "--label-smoothing", "0.03",
+                        "--eval-beams", "4",
+                        "--noise-prob", "0.22",
+                        "--skip-initial-eval",
+                        "--source-weights", w6_sw,
+                        *w4_corpus_args,
+                    ],
+                })
+            if (
+                "V6-QWEN3-06B-FULL-01" not in done_or_queued
+                and not families.get("asr_qwen3::challengers/qwen3_06b_full", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V6-QWEN3-06B-FULL-01",
+                    "parent_id": "V4-CORPUS-GATED-1500H",
+                    "track": "asr_qwen3",
+                    "preferred_account": "karim",
+                    "session_prefix": "shobdo-v6-qwen06b-full",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr-qwen",
+                    "hf_subdir": "challengers/qwen3_06b_full",
+                    "local_dir": "results/v3/v6-qwen3-06b-full",
+                    "script": "scripts/v3/train_qwen3_asr_v3.py",
+                    "tiers": "H100,A100,G4,L4",
+                    "max_hours": 4.0,
+                    "model_size_mb": 1200.0,
+                    "mutation": "wave6_qwen3_06b_full_ft_15k",
+                    "hypothesis": "Full-finetune Qwen3-ASR-0.6B with 8-bit AdamW and Wave-6 Bangla corpus for fast high-accuracy edge ASR",
+                    "args": [
+                        "--hf-repo", "muhib-karim/shobdo-v3-asr-qwen",
+                        "--hf-subdir", "challengers/qwen3_06b_full",
+                        "--base-model", "Qwen/Qwen3-ASR-0.6B",
+                        "--full-finetune",
+                        "--max-steps", "15000",
+                        "--max-minutes", "210",
+                        "--eval-every", "400",
+                        "--lr", "5.0e-5",
+                        "--ema-decay", "0.999",
+                        "--noise-prob", "0.22",
+                        "--speed-perturb-prob", "0.20",
+                        "--source-weights", w6_sw,
+                        *w4_corpus_args,
+                    ],
+                })
+            if (
+                str((nodes.get("V5-ENS-EVAL-04") or {}).get("status") or "") in ("KEEP", "DISCARD", "CRASH")
+                and "V6-ENS-SUPER-05" not in done_or_queued
+                and not families.get("asr_ensemble::root", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V6-ENS-SUPER-05",
+                    "parent_id": "V5-ENS-EVAL-04",
+                    "track": "asr_ensemble",
+                    "preferred_account": "muhib",
+                    "session_prefix": "shobdo-v6-ens-v5",
+                    "hf_repo": "muhib-karim/shobdo-v3-asr",
+                    "hf_subdir": "",
+                    "local_dir": "results/v3/asr_ensemble",
+                    "script": "scripts/v3/model_soup_v3.py",
+                    "tiers": "H100,A100,G4,L4",
+                    "max_hours": 2.2,
+                    "model_size_mb": 4200.0,
+                    "mutation": "wave6_5family_rover_indic_conformer_ger",
+                    "hypothesis": "5-family ROVER super-ensemble adding IndicConformer-600M, Turbo full-FT, Qwen3-0.6B full-FT, L4-safe large-v3, KenLM, and GER",
+                    "args": [
+                        "--mode", "ensemble-eval",
+                        "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus",
+                        "--eval-beams", "4",
+                        "--ger-repo", "muhib-karim/shobdo-v3-rescorer",
+                        "--ger-subdir", "ger_qwen3_06b",
+                    ],
+                })
+            if (
+                "V6-GER-HARVEST-REAL-01" not in done_or_queued
+                and not families.get("asr_pseudo::root", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V6-GER-HARVEST-REAL-01",
+                    "parent_id": "V4-CORPUS-GATED-1500H",
+                    "track": "asr_pseudo",
+                    "preferred_account": "muhib",
+                    "session_prefix": "shobdo-v6-ger-harvest",
+                    "hf_repo": "muhib-karim/shobdo-v3-rescorer",
+                    "hf_subdir": "",
+                    "local_dir": "results/v3/v6_ger_harvest",
+                    "script": "scripts/v3/model_soup_v3.py",
+                    "tiers": "H100,A100,G4,L4",
+                    "max_hours": 3.0,
+                    "model_size_mb": 650.0,
+                    "mutation": "wave6_ger_harvest_real_asr_errors",
+                    "hypothesis": "Harvest up to 25k real Shobdo-Mobile ASR (raw_hyp, gold) pairs from leak-guarded train shards for GER fine-tuning",
+                    "args": [
+                        "--mode", "harvest-ger",
+                        "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus",
+                        "--out-repo", "muhib-karim/shobdo-v3-rescorer",
+                        "--max-clips", "25000",
+                    ],
+                })
+            if (
+                str((nodes.get("V6-GER-HARVEST-REAL-01") or {}).get("status") or "") == "KEEP"
+                and "V6-GER-REAL-01" not in done_or_queued
+                and not families.get("asr_ger::ger_qwen3_06b_real", {}).get("pruned")
+            ):
+                proposals.append({
+                    "exp_id": "V6-GER-REAL-01",
+                    "parent_id": "V6-GER-HARVEST-REAL-01",
+                    "track": "asr_ger",
+                    "preferred_account": "karim",
+                    "session_prefix": "shobdo-v6-ger-real",
+                    "hf_repo": "muhib-karim/shobdo-v3-rescorer",
+                    "hf_subdir": "ger_qwen3_06b_real",
+                    "local_dir": "results/v3/v6-ger-real-01",
+                    "script": "scripts/v3/train_ger_rescorer_v4.py",
+                    "tiers": "H100,A100,G4,L4",
+                    "max_hours": 3.8,
+                    "model_size_mb": 650.0,
+                    "mutation": "wave6_ger_qwen3_06b_real_mistakes",
+                    "hypothesis": "Train Qwen3-0.6B GER LoRA on real harvested Shobdo ASR mistakes plus BanglaGEC and corpus transcripts",
+                    "args": [
+                        "--hf-repo", "muhib-karim/shobdo-v3-rescorer",
+                        "--hf-subdir", "ger_qwen3_06b_real",
+                        "--corpus-repo", "muhib-karim/shobdo-v3-asr-corpus",
+                        "--real-nbest-file", "ger_real_nbest.parquet",
+                        "--max-steps", "4000",
+                        "--max-minutes", "195",
+                        "--eval-every", "500",
+                        "--lr", "1.2e-4",
+                        "--lora-r", "32",
+                        "--max-gec-rows", "80000",
+                    ],
+                })
+
     # 1. Core multi-architecture WER-to-zero tournament
     for spec in catalog:
         eid = spec["exp_id"]

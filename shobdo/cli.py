@@ -302,6 +302,7 @@ _SUBCMDS: dict[str, tuple[str, dict[str, Any], tuple[tuple, ...]]] = {
     "speak": ("Synthesize 24 kHz Bangla WAV", {}, (("text", {}), ("--model", {"type": Path, "default": Path("web/models/shobdo-voice-v0.1.onnx")}), ("--voice", {"default": "female"}), ("--speed", {"type": float, "default": 1.0}), ("--ssml", {"action": "store_true"}), ("--threads", {"type": int, "default": 1}), (("--output", "-o"), {"type": Path, "default": Path("shobdo_out.wav")}))),
     "sense": ("Run Shobdo Sense neural text engine", {}, (("text", {}), ("--mode", {"choices": SENSE_MODES, "default": "<bn>"}), ("--models-dir", {"type": Path, "default": Path("web/models")}), ("--max-tokens", {"type": int, "default": 128}), ("--beam-size", {"type": int, "default": 1}), ("--stream", {"action": "store_true"}), ("--threads", {"type": int, "default": 1}))),
     "ear": ("Transcribe Bangla WAV via Shobdo Ear", {}, _EAR_OPTS),
+    "transcribe": ("Transcribe Bangla audio offline via Shobdo v3 (mobile/flagship CT2 INT8)", {}, (("audio", {"nargs": "?", "type": Path, "default": None, "help": "Path to audio file (.wav, .mp3, .ogg, .m4a, .webm)"}), ("--model", {"choices": ("mobile", "flagship"), "default": "mobile", "help": "Model tier (default: mobile 244M)"}), ("--beam-size", {"type": int, "default": 4}), ("--no-vad", {"action": "store_true", "help": "Disable Silero VAD filtering"}), ("--srt", {"action": "store_true", "help": "Output SRT subtitles instead of plain text"}), ("--dry-run", {"action": "store_true"}), ("--json", {"action": "store_true"}))),
     "read": ("Extract Bangla text from image via Shobdo Read", {}, (("image", {"type": Path}), ("--models-dir", {"type": Path, "default": Path("web/models")}), ("--threads", {"type": int, "default": 1}))),
     "serve": ("Start local OpenAI-compatible HTTP server (127.0.0.1)", {}, (("--host", {"default": "127.0.0.1"}), ("--port", {"type": int, "default": 8080}), ("--models-dir", {"type": Path, "default": None}), ("--threads", {"type": int, "default": 1}))),
     "models": ("List or fetch registered Shobdo ONNX models", {}, (("--json", {"action": "store_true"}), ("--fetch", {"metavar": "FAMILY:VARIANT", "default": None}), ("--cache-dir", {"type": Path, "default": None}))),
@@ -694,6 +695,12 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "speak": print(f"Wrote 24 kHz WAV -> {VoiceONNX(a.model, threads=a.threads).speak_to_wav(a.text, a.output, voice=a.voice, speed=a.speed, ssml=True if a.ssml else None)}")
     elif a.cmd == "sense": eng = SenseONNX(a.models_dir, threads=a.threads); print(eng.run_stream(a.text, mode=a.mode, max_new_tokens=a.max_tokens, beam_size=a.beam_size).text if a.stream else eng.run(a.text, mode=a.mode, max_new_tokens=a.max_tokens, beam_size=a.beam_size))
     elif a.cmd == "ear": _run_ear_command(a)
+    elif a.cmd == "transcribe":
+        from shobdo_v3.transcribe import transcribe_file
+        if a.audio is None and not a.dry_run:
+            raise SystemExit("error: provide an audio path or pass --dry-run")
+        rep = transcribe_file(a.audio if a.audio is not None else Path("dry_run.wav"), model=a.model, beam_size=a.beam_size, vad_filter=(not bool(a.no_vad)), dry_run=bool(a.dry_run))
+        print(_J(rep) if a.json else (rep["srt"] if a.srt else rep["text"]))
     elif a.cmd == "read": print(json.dumps(ReadONNX(a.models_dir, threads=a.threads).read_image(a.image), ensure_ascii=False, indent=2))
     elif a.cmd == "serve":
         be = _load_backend_from_dir(a.models_dir, threads=a.threads); srv = create_server(a.host, a.port, backend=be, models_dir=a.models_dir)

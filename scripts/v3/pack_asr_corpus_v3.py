@@ -64,6 +64,134 @@ def _encode_flac_bytes(wav, sr: int = 16000) -> bytes:
     return buf.getvalue()
 
 
+_YODAS_BN_RE = re.compile(r"[\u0980-\u09ff]")
+
+
+def extract_yodas31_bn_segments(
+    transcript_raw: Any,
+    *,
+    locale_lang: str,
+    transcript_lang: str,
+    estimated_bandwidth_hz: float | None = None,
+    min_sec: float = 1.5,
+    max_sec: float = 25.0,
+    min_bn_ratio: float = 0.72,
+) -> list[tuple[float, float, str]]:
+    """Parse and strictly filter YODAS 3.1 Bengali segments (drops Assamese/non-bn, low-BW, and overlaps)."""
+    if str(transcript_lang or "").strip().lower() != "bn":
+        return []
+    if str(locale_lang or "").strip().lower() != "bn":
+        return []
+    if estimated_bandwidth_hz is not None:
+        try:
+            if float(estimated_bandwidth_hz) < 15000.0:
+                return []
+        except (TypeError, ValueError):
+            pass
+
+    if isinstance(transcript_raw, str):
+        try:
+            entries = json.loads(transcript_raw)
+        except Exception:
+            return []
+    elif isinstance(transcript_raw, (list, tuple)):
+        entries = list(transcript_raw)
+    else:
+        return []
+    if not isinstance(entries, list):
+        return []
+
+    parsed: list[tuple[float, float, str]] = []
+    prev_end_s = -1.0
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        txt = str(item.get("text") or "").strip()
+        if not txt:
+            continue
+        try:
+            start_ms = float(item.get("start"))
+            dur_ms = float(item.get("duration"))
+        except (TypeError, ValueError):
+            continue
+        start_s = start_ms / 1000.0
+        dur_s = dur_ms / 1000.0
+        if start_s < 0.0 or dur_s < float(min_sec) or dur_s > float(max_sec):
+            continue
+        if start_s < prev_end_s - 0.05:
+            continue
+        non_ws = re.sub(r"\s+", "", txt)
+        if not non_ws:
+            continue
+        bn_chars = len(_YODAS_BN_RE.findall(non_ws))
+        if (bn_chars / float(len(non_ws))) < float(min_bn_ratio):
+            continue
+        end_s = start_s + dur_s
+        parsed.append((start_s, end_s, txt))
+        prev_end_s = end_s
+    return parsed
+
+
+def _decode_audio_bytes_ffmpeg_fallback(raw_bytes: bytes, *, sr: int = 16000):
+    """Decode WAV/FLAC/OGG/Opus/M4A/MP3 bytes to mono float32 waveform at target sample rate."""
+    import numpy as np
+
+    try:
+        import soundfile as sf
+
+        wav, src_sr = sf.read(io.BytesIO(raw_bytes), dtype="float32", always_2d=False)
+        if getattr(wav, "ndim", 1) > 1:
+            wav = np.mean(wav, axis=1)
+        wav = np.asarray(wav, dtype=np.float32)
+        if src_sr != sr and wav.size > 0:
+            import librosa
+
+            wav = librosa.resample(wav, orig_sr=int(src_sr), target_sr=int(sr)).astype(np.float32, copy=False)
+        if wav.size > 0:
+            return wav, float(wav.size) / float(sr)
+    except Exception:
+        pass
+
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if ffmpeg_bin is None:
+        return None, 0.0
+    try:
+        proc = subprocess.run(
+            [
+                ffmpeg_bin,
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-i",
+                "pipe:0",
+                "-f",
+                "wav",
+                "-ac",
+                "1",
+                "-ar",
+                str(int(sr)),
+                "pipe:1",
+            ],
+            input=raw_bytes,
+            capture_output=True,
+            timeout=90,
+            check=False,
+        )
+        if proc.returncode != 0 or not proc.stdout:
+            return None, 0.0
+        import soundfile as sf
+
+        wav, src_sr = sf.read(io.BytesIO(proc.stdout), dtype="float32", always_2d=False)
+        if getattr(wav, "ndim", 1) > 1:
+            wav = np.mean(wav, axis=1)
+        wav = np.asarray(wav, dtype=np.float32)
+        if wav.size == 0:
+            return None, 0.0
+        return wav, float(wav.size) / float(src_sr or sr)
+    except Exception:
+        return None, 0.0
+
+
 def _load_asr_helpers():
     from scripts.v3.train_asr_v3 import (
         _apply_telephony_noise,
@@ -110,6 +238,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-vaani-shards", type=int, default=180)
     p.add_argument("--vaani-max-minutes", type=float, default=110.0)
     p.add_argument("--max-bangla10k", type=int, default=0)
+    p.add_argument("--max-yodas31", type=int, default=0)
+    p.add_argument("--max-yodas31-shards", type=int, default=14)
+    p.add_argument("--yodas31-max-minutes", type=float, default=135.0)
+    p.add_argument("--max-vaani-ext", type=int, default=0)
+    p.add_argument("--vaani-ext-start-shard", type=int, default=180)
+    p.add_argument("--max-vaani-ext-shards", type=int, default=300)
+    p.add_argument("--vaani-ext-max-minutes", type=float, default=90.0)
+    p.add_argument("--max-indicvoices", type=int, default=0)
     p.add_argument("--upload-batch-shards", type=int, default=16, help="In full-pack mode, upload and delete local train/shard_*.parquet every N shards to cap disk usage (0 disables).")
     p.add_argument("--force", action="store_true", help="Rebuild and overwrite even if corpus_manifest.json exists.")
     p.add_argument("--dry-run", action="store_true")
@@ -957,7 +1093,7 @@ def main(argv: list[str] | None = None) -> int:
     def _is_gated_exc(exc: Exception) -> bool:
         msg = f"{type(exc).__name__} {exc}".lower()
         code = getattr(exc, "code", None)
-        return code == 403 or "403" in msg or "forbidden" in msg or "gatedrepo" in msg
+        return code in (401, 403) or "401" in msg or "403" in msg or "unauthorized" in msg or "forbidden" in msg or "gatedrepo" in msg
 
     # 12. ai4bharat/Kathbath (~116h bn-IN clean read speech, audio col = audio_filepath)
     if args.max_kathbath > 0:
@@ -1181,6 +1317,202 @@ def main(argv: list[str] | None = None) -> int:
                 print("[corpus-pack] psdn-ai/bangla-10k still gated (403); skipping cleanly", flush=True)
             else:
                 print(f"[corpus-pack] psdn-ai/bangla-10k warning: {e}", flush=True)
+
+    # 17. espnet/yodas3.1 (CC-BY-4.0 Bengali YouTube speech, strict transcript_lang=bn & locale_lang=bn)
+    if args.max_yodas31 > 0:
+        try:
+            y3_all = sorted(
+                f for f in _hf_call_retry(api.list_repo_files, "espnet/yodas3.1", repo_type="dataset", label="list yodas3.1")
+                if f.startswith("data/bn/metadata/") and f.endswith(".parquet")
+            )
+            random.Random(20261220).shuffle(y3_all)
+            y3_selected = y3_all[: max(1, int(args.max_yodas31_shards))]
+            y3_prefix = "ext_yodas31" if args.append_existing else "shard"
+            t_y3_start = time.monotonic()
+            for idx_y3, meta_rel in enumerate(y3_selected, 1):
+                if source_counts.get("yodas31", 0) >= args.max_yodas31:
+                    break
+                if (time.monotonic() - t_y3_start) / 60.0 >= float(args.yodas31_max_minutes):
+                    print(
+                        f"[corpus-pack] YODAS3.1 time budget reached ({args.yodas31_max_minutes:.1f}m) at shard {idx_y3 - 1}/{len(y3_selected)}",
+                        flush=True,
+                    )
+                    break
+                shard_stem = Path(meta_rel).stem
+                tar_rel = f"data/bn/audio/{shard_stem}.tar"
+                mpq: Path | None = None
+                tar_p: Path | None = None
+                try:
+                    mpq = _hf_download_retry("espnet/yodas3.1", meta_rel, repo_type="dataset", local_dir=str(raw_tmp))
+                    m_tbl = pq.read_table(mpq)
+                    seg_index: dict[str, list[tuple[float, float, str]]] = {}
+                    for row in m_tbl.to_pylist():
+                        rid = str(row.get("id") or "").strip()
+                        if not rid:
+                            continue
+                        segs = extract_yodas31_bn_segments(
+                            row.get("transcript"),
+                            locale_lang=str(row.get("locale_lang") or ""),
+                            transcript_lang=str(row.get("transcript_lang") or ""),
+                            estimated_bandwidth_hz=row.get("estimated_bandwidth_hz"),
+                        )
+                        if segs:
+                            seg_index[rid] = segs
+                    del m_tbl
+                    pa.default_memory_pool().release_unused()
+                    if not seg_index:
+                        continue
+                    tar_p = _hf_download_retry("espnet/yodas3.1", tar_rel, repo_type="dataset", local_dir=str(raw_tmp))
+                    with tarfile.open(str(tar_p), "r:*") as tf:
+                        for member in tf:
+                            if source_counts.get("yodas31", 0) >= args.max_yodas31:
+                                break
+                            if not member.isfile():
+                                continue
+                            stem = Path(member.name).stem
+                            segs = seg_index.get(stem)
+                            if not segs:
+                                continue
+                            fobj = tf.extractfile(member)
+                            if fobj is None:
+                                continue
+                            raw_audio = fobj.read()
+                            if not raw_audio:
+                                continue
+                            wav_full, full_dur = _decode_audio_bytes_ffmpeg_fallback(raw_audio, sr=16000)
+                            if wav_full is None or full_dur <= 0.0:
+                                continue
+                            total_samples = int(wav_full.shape[0])
+                            for start_s, end_s, seg_txt in segs:
+                                if source_counts.get("yodas31", 0) >= args.max_yodas31:
+                                    break
+                                s0 = max(0, int(start_s * 16000.0))
+                                s1 = min(total_samples, int(end_s * 16000.0))
+                                if s1 - s0 < int(0.8 * 16000.0):
+                                    continue
+                                seg_wav = wav_full[s0:s1]
+                                seg_dur = float(s1 - s0) / 16000.0
+                                _push_train(seg_wav, seg_txt, "yodas31", seg_dur, shard_prefix=y3_prefix)
+                except Exception as exc_sh:
+                    print(f"[corpus-pack] YODAS3.1 shard {shard_stem} warning: {exc_sh}", flush=True)
+                finally:
+                    if mpq is not None:
+                        mpq.unlink(missing_ok=True)
+                    if tar_p is not None:
+                        tar_p.unlink(missing_ok=True)
+                    gc.collect()
+                print(
+                    f"[corpus-pack] YODAS3.1 shard {idx_y3}/{len(y3_selected)} ({shard_stem}): "
+                    f"yodas31={source_counts.get('yodas31', 0)}/{args.max_yodas31} (total_utts={total_utts})",
+                    flush=True,
+                )
+                try:
+                    if shutil.disk_usage(work_dir).free < 20 * (1024 ** 3):
+                        _flush_shard(y3_prefix)
+                except Exception:
+                    pass
+            _upload_and_prune_source("yodas31")
+        except Exception as e:
+            print(f"[corpus-pack] YODAS3.1 warning: {e}", flush=True)
+
+    # 18. ARTPARK-IISc/Vaani extended slice (disjoint from first 180 shards packed in section 15)
+    if args.max_vaani_ext > 0:
+        try:
+            bn_re_ext = re.compile(r"[\u0980-\u09ff]")
+            vn_ext_files = sorted(
+                f for f in _hf_call_retry(api.list_repo_files, "ARTPARK-IISc/Vaani", repo_type="dataset", label="list Vaani ext")
+                if f.startswith("audio/Bengali/") and f.endswith(".parquet")
+            )
+            random.Random(20261219).shuffle(vn_ext_files)
+            st_i = max(0, int(args.vaani_ext_start_shard))
+            vn_ext_files = vn_ext_files[st_i : st_i + max(1, int(args.max_vaani_ext_shards))]
+            vn_ext_prefix = "ext_vaani_ext" if args.append_existing else "shard"
+            t_vne_start = time.monotonic()
+            for idx_ve, rel in enumerate(vn_ext_files, 1):
+                if source_counts.get("vaani_ext", 0) >= args.max_vaani_ext:
+                    break
+                if (time.monotonic() - t_vne_start) / 60.0 >= float(args.vaani_ext_max_minutes):
+                    print(
+                        f"[corpus-pack] Vaani-ext time budget reached ({args.vaani_ext_max_minutes:.1f}m) at shard {idx_ve - 1}/{len(vn_ext_files)}",
+                        flush=True,
+                    )
+                    break
+                vpq_e = _hf_download_retry("ARTPARK-IISc/Vaani", rel, repo_type="dataset", local_dir=str(raw_tmp))
+                try:
+                    meta_tbl = pq.read_table(vpq_e, columns=["isTranscriptionAvailable", "transcript"])
+                    avail_col = meta_tbl.column("isTranscriptionAvailable").to_pylist()
+                    tx_col = meta_tbl.column("transcript").to_pylist()
+                    match_idxs = [
+                        ri for ri, (is_t, tx_v) in enumerate(zip(avail_col, tx_col))
+                        if str(is_t or "").strip().lower() in ("yes", "true", "1")
+                        and tx_v is not None
+                        and bn_re_ext.search(str(tx_v)) is not None
+                    ]
+                    del meta_tbl
+                    if match_idxs:
+                        sub_tbl = pq.read_table(vpq_e, columns=["audio", "transcript"]).take(match_idxs)
+                        for aud, txt_raw in zip(sub_tbl.column("audio").to_pylist(), sub_tbl.column("transcript").to_pylist()):
+                            if source_counts.get("vaani_ext", 0) >= args.max_vaani_ext:
+                                break
+                            raw_b = aud.get("bytes") if isinstance(aud, dict) else (aud if isinstance(aud, (bytes, bytearray)) else None)
+                            if txt_raw and raw_b:
+                                wav, dur = _decode_wav_bytes(bytes(raw_b), max_sec=29.5, drop_over_max=True)
+                                if wav is not None:
+                                    _push_train(wav, str(txt_raw), "vaani_ext", dur, shard_prefix=vn_ext_prefix)
+                        del sub_tbl
+                    pa.default_memory_pool().release_unused()
+                finally:
+                    vpq_e.unlink(missing_ok=True)
+                if idx_ve % 15 == 0 or source_counts.get("vaani_ext", 0) >= args.max_vaani_ext:
+                    print(
+                        f"[corpus-pack] Vaani-ext shard {idx_ve}/{len(vn_ext_files)}: "
+                        f"vaani_ext={source_counts.get('vaani_ext', 0)}/{args.max_vaani_ext} (total_utts={total_utts})",
+                        flush=True,
+                    )
+            _upload_and_prune_source("vaani_ext")
+        except Exception as e:
+            print(f"[corpus-pack] Vaani-ext warning: {e}", flush=True)
+
+    # 19. ai4bharat/IndicVoices (auto-gated CC-BY-4.0; gracefully skips on HTTP 401/403)
+    if args.max_indicvoices > 0:
+        try:
+            ivf_all = sorted(
+                f for f in _hf_call_retry(api.list_repo_files, "ai4bharat/IndicVoices", repo_type="dataset", label="list IndicVoices")
+                if f.startswith("bengali/train-") and f.endswith(".parquet")
+            )
+            ivf_prefix = "ext_indicvoices" if args.append_existing else "shard"
+            for idx_ivf, rel in enumerate(ivf_all, 1):
+                if source_counts.get("indicvoices", 0) >= args.max_indicvoices:
+                    break
+                ipq_f = _hf_download_retry("ai4bharat/IndicVoices", rel, repo_type="dataset", local_dir=str(raw_tmp))
+                try:
+                    tbl = pq.read_table(ipq_f)
+                    tcol = next((c for c in ("normalized", "text", "verbatim", "transcription") if c in tbl.column_names), "text")
+                    acol = next((c for c in ("audio_filepath", "audio") if c in tbl.column_names), "audio_filepath")
+                    for txt_raw, aud in zip(tbl.column(tcol).to_pylist(), tbl.column(acol).to_pylist()):
+                        if source_counts.get("indicvoices", 0) >= args.max_indicvoices:
+                            break
+                        raw_b = aud.get("bytes") if isinstance(aud, dict) else (aud if isinstance(aud, (bytes, bytearray)) else None)
+                        if txt_raw and raw_b:
+                            wav, dur = _decode_wav_bytes(bytes(raw_b), max_sec=29.5, drop_over_max=True)
+                            if wav is not None:
+                                _push_train(wav, str(txt_raw), "indicvoices", dur, shard_prefix=ivf_prefix)
+                    del tbl
+                    pa.default_memory_pool().release_unused()
+                finally:
+                    ipq_f.unlink(missing_ok=True)
+                if idx_ivf % 10 == 0 or source_counts.get("indicvoices", 0) >= args.max_indicvoices:
+                    print(
+                        f"[corpus-pack] IndicVoices shard {idx_ivf}/{len(ivf_all)}: "
+                        f"indicvoices={source_counts.get('indicvoices', 0)}/{args.max_indicvoices} (total_utts={total_utts})",
+                        flush=True,
+                    )
+            _upload_and_prune_source("indicvoices")
+        except Exception as e:
+            if _is_gated_exc(e):
+                print("[corpus-pack] ai4bharat/IndicVoices still gated (401/403); skipping cleanly", flush=True)
+            else:
+                print(f"[corpus-pack] ai4bharat/IndicVoices warning: {e}", flush=True)
 
     if args.append_existing:
         try:

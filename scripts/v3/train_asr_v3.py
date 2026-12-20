@@ -2592,6 +2592,9 @@ def main() -> int:
         "indicvoices_r": 0.14,
         "rasa": 0.08,
         "vaani": 0.14,
+        "vaani_ext": 0.12,
+        "yodas31": 0.14,
+        "indicvoices": 0.14,
         "bangla10k": 0.20,
         "pseudo": 0.14,
     }
