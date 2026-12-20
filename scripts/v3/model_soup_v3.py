@@ -218,6 +218,17 @@ def _enable_cuda_fast_math() -> None:
         pass
 
 
+def _adapter_matches_base_model(adapter_cfg: dict[str, Any], base_model: str) -> bool:
+    """Return True when adapter_config.json targets the requested base model architecture."""
+    bpath = str(adapter_cfg.get("base_model_name_or_path") or "").strip().lower()
+    if not bpath:
+        return True
+    target = str(base_model or "").strip().lower()
+    if "whisper" in target and "whisper" not in bpath:
+        return False
+    return bpath == target or bpath.split("/")[-1] == target.split("/")[-1]
+
+
 def _load_whisper_ckpt(ckpt_dir: Path, base_model: str, device: str, dtype):
     from peft import PeftModel
     from transformers import WhisperForConditionalGeneration, WhisperProcessor
@@ -225,7 +236,25 @@ def _load_whisper_ckpt(ckpt_dir: Path, base_model: str, device: str, dtype):
     _enable_cuda_fast_math()
     proc_src = str(ckpt_dir) if ((ckpt_dir / "preprocessor_config.json").is_file() and (ckpt_dir / "vocab.json").is_file()) else base_model
     processor = WhisperProcessor.from_pretrained(proc_src, language="bn", task="transcribe")
-    if (ckpt_dir / "adapter_config.json").is_file():
+    adapter_cfg_p = ckpt_dir / "adapter_config.json"
+    use_adapter = False
+    if adapter_cfg_p.is_file():
+        try:
+            acfg = json.loads(adapter_cfg_p.read_text(encoding="utf-8"))
+        except Exception:
+            acfg = {}
+        if _adapter_matches_base_model(acfg, base_model):
+            use_adapter = True
+        else:
+            print(
+                f"[soup-v3] Ignoring mismatched adapter_config.json (base={acfg.get('base_model_name_or_path')}) for {base_model}",
+                flush=True,
+            )
+            for fn in ("adapter_config.json", "adapter_model.safetensors", "adapter_model.bin", "chat_template.jinja"):
+                fp = ckpt_dir / fn
+                if fp.is_file():
+                    fp.unlink()
+    if use_adapter:
         try:
             base = WhisperForConditionalGeneration.from_pretrained(base_model, torch_dtype=dtype, attn_implementation="sdpa")
         except Exception:

@@ -1507,6 +1507,8 @@ def _compute_asr_batch_config(
     is_heavy = ("large" in bm) or ("medium" in bm)
     if str(backend).lower() == "tpu":
         if is_small:
+            if full_finetune:
+                return {"train_bs": 8, "grad_accum": 4, "eval_bs": 16, "use_grad_ckpt": True}
             return {"train_bs": 16, "grad_accum": 2, "eval_bs": 16, "use_grad_ckpt": False}
         if (full_finetune and is_heavy) or is_large_v3:
             tpu_bs = 4 if vram_gb >= 24.0 else 2
@@ -1607,6 +1609,19 @@ def _load_peft_model_safe(
     finally:
         for mod, attr_name, orig in reversed(patches):
             setattr(mod, attr_name, orig)
+
+
+def _should_upload_asr_checkpoint(
+    *,
+    cur_comp_wer: float,
+    remote_best_comp_wer: float | None,
+    resumed_from_hf: bool,
+    fresh: bool,
+) -> bool:
+    """Block a failed-resume fresh fallback from overwriting a stronger remote HF checkpoint."""
+    if fresh or resumed_from_hf or remote_best_comp_wer is None:
+        return True
+    return float(cur_comp_wer) < float(remote_best_comp_wer)
 
 
 def _save_model_safely(model: Any, processor: Any, save_dir: Path, backend: str, torch_mod: Any) -> None:
@@ -1989,6 +2004,7 @@ def main() -> int:
     best_comp_wer = 100.0
     has_prev_best = False
     has_prev_comp_best = False
+    remote_best_comp_wer: float | None = None
     model = None
     processor = None
 
@@ -2001,11 +2017,11 @@ def main() -> int:
     if args.full_finetune:
         if not args.fresh:
             try:
+                _rogue_full_ft_files = ("adapter_config.json", "adapter_model.safetensors", "adapter_model.bin", "chat_template.jinja")
                 rfiles = set(_hf_call_retry(api.list_repo_files, args.hf_repo, label=f"list {args.hf_repo}"))
                 has_full_ckpt = (
                     f"{prefix}config.json" in rfiles
                     and (f"{prefix}model.safetensors" in rfiles or f"{prefix}pytorch_model.bin" in rfiles)
-                    and f"{prefix}adapter_config.json" not in rfiles
                 )
                 has_root_ckpt = (
                     bool(subdir)
@@ -2022,17 +2038,22 @@ def main() -> int:
                     allow_patterns = (
                         [f"{prefix}*"]
                         if (has_full_ckpt and subdir)
-                        else [f for f in rfiles if "/" not in f and not f.endswith(".md")]
+                        else [f for f in rfiles if "/" not in f and not f.endswith(".md") and f not in _rogue_full_ft_files]
                     )
                     snap = _hf_call_retry(
                         snapshot_download,
                         args.hf_repo,
                         local_dir=str(resume_root),
                         allow_patterns=allow_patterns,
+                        ignore_patterns=list(_rogue_full_ft_files),
                         token=hf_tok,
                         label=f"snapshot {args.hf_repo}",
                     )
                     snap_dir = (Path(snap) / subdir) if (has_full_ckpt and subdir) else Path(snap)
+                    for fn in _rogue_full_ft_files:
+                        fp = snap_dir / fn
+                        if fp.is_file():
+                            fp.unlink()
                     proc_src = str(snap_dir) if (snap_dir / "preprocessor_config.json").is_file() else args.base_model
                     processor = WhisperProcessor.from_pretrained(proc_src, language="bn", task="transcribe")
                     model = _load_whisper_model(str(snap_dir), torch.float32)
@@ -2225,6 +2246,7 @@ def main() -> int:
         best_comp: float,
         *,
         upload_weights: bool = True,
+        skip_remote: bool = False,
     ) -> None:
         payload = {
             "track": "asr",
@@ -2242,6 +2264,9 @@ def main() -> int:
         metrics_json = json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False)
         metrics_fp = out_dir / "eval_metrics.json"
         metrics_fp.write_text(metrics_json, encoding="utf-8")
+        if skip_remote:
+            print(f"[asr-v3] Saved metrics locally (skip_remote) at step={step}", flush=True)
+            return
         if not upload_weights:
             if args.no_hf_upload:
                 print(f"[asr-v3] Saved metrics locally (--no-hf-upload) at step={step}", flush=True)
@@ -2272,6 +2297,20 @@ def main() -> int:
             upload_kw["path_in_repo"] = subdir
         _hf_call_retry(api.upload_folder, label=f"upload_folder {args.hf_repo}", **upload_kw)
         print(f"[asr-v3] Pushed checkpoint + metrics to {args.hf_repo} ({subdir or 'root'}) at step={step}", flush=True)
+
+    if not args.fresh and not resumed_from_hf and not args.no_hf_upload:
+        try:
+            from huggingface_hub import hf_hub_download
+
+            m_rel = f"{prefix}eval_metrics.json"
+            m_dl = hf_hub_download(args.hf_repo, m_rel, token=hf_tok, local_dir=str(ckpt_dir / "_remote_check"))
+            rem_d = json.loads(Path(m_dl).read_text(encoding="utf-8"))
+            rb = rem_d.get("best_composite_wer_pct")
+            if isinstance(rb, (int, float)) and math.isfinite(float(rb)):
+                remote_best_comp_wer = float(rb)
+                print(f"[asr-v3] Remote best_composite_wer_pct={remote_best_comp_wer:.3f}% recorded for overwrite protection", flush=True)
+        except Exception:
+            pass
 
     if _should_run_initial_eval(
         args.skip_initial_eval,
@@ -2680,9 +2719,21 @@ def main() -> int:
                         best_dir = ckpt_dir / "best"
                         _save_model_safely(model, processor, best_dir, backend, torch)
                     should_upload_weights = improved or (not weights_uploaded)
-                    _upload_state(step, history, best_wer, best_comp_wer, upload_weights=should_upload_weights)
-                    if should_upload_weights and not args.no_hf_upload:
-                        weights_uploaded = True
+                    if _should_upload_asr_checkpoint(
+                        cur_comp_wer=cur_comp_wer,
+                        remote_best_comp_wer=remote_best_comp_wer,
+                        resumed_from_hf=resumed_from_hf,
+                        fresh=bool(args.fresh),
+                    ):
+                        _upload_state(step, history, best_wer, best_comp_wer, upload_weights=should_upload_weights)
+                        if should_upload_weights and not args.no_hf_upload:
+                            weights_uploaded = True
+                    else:
+                        print(
+                            f"[asr-v3] Preserving better remote checkpoint (cur={cur_comp_wer:.2f}% >= remote_best={remote_best_comp_wer:.2f}%)",
+                            flush=True,
+                        )
+                        _upload_state(step, history, best_wer, best_comp_wer, upload_weights=False, skip_remote=True)
                     if raw_backup is not None and not is_final_eval:
                         with torch.no_grad():
                             for nm, p_ in model.named_parameters():

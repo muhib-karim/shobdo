@@ -1642,6 +1642,20 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
         self.assertIn("over_budget=over_budget", asr_src)
         self.assertIn("over_budget=over_budget", qwen_src)
 
+    def test_adapter_matches_base_model_rejects_cross_arch_qwen_on_whisper(self) -> None:
+        soup_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "model_soup_v3.py", "shobdo_test_soup_adapter_match")
+        self.assertFalse(soup_mod._adapter_matches_base_model({"base_model_name_or_path": "Qwen/Qwen3-ASR-0.6B"}, "openai/whisper-small"))
+        self.assertTrue(soup_mod._adapter_matches_base_model({"base_model_name_or_path": "openai/whisper-large-v3-turbo"}, "openai/whisper-large-v3-turbo"))
+        self.assertTrue(soup_mod._adapter_matches_base_model({}, "openai/whisper-small"))
+
+    def test_asr_overwrite_guard_blocks_fresh_regression_over_better_remote(self) -> None:
+        asr_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py", "shobdo_test_asr_overwrite_guard")
+        self.assertFalse(asr_mod._should_upload_asr_checkpoint(cur_comp_wer=89.9, remote_best_comp_wer=25.65, resumed_from_hf=False, fresh=False))
+        self.assertTrue(asr_mod._should_upload_asr_checkpoint(cur_comp_wer=24.0, remote_best_comp_wer=25.65, resumed_from_hf=False, fresh=False))
+        self.assertTrue(asr_mod._should_upload_asr_checkpoint(cur_comp_wer=89.9, remote_best_comp_wer=25.65, resumed_from_hf=True, fresh=False))
+        self.assertTrue(asr_mod._should_upload_asr_checkpoint(cur_comp_wer=89.9, remote_best_comp_wer=25.65, resumed_from_hf=False, fresh=True))
+        self.assertTrue(asr_mod._should_upload_asr_checkpoint(cur_comp_wer=89.9, remote_best_comp_wer=None, resumed_from_hf=False, fresh=False))
+
 
 if __name__ == "__main__":
     unittest.main()

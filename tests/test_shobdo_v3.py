@@ -4365,7 +4365,7 @@ class TestShobdoV35BreakthroughSuite(unittest.TestCase):
         t4_cfg = asr_mod._compute_asr_batch_config("openai/whisper-large-v3-turbo", 15.0, False)
         self.assertEqual((t4_cfg["train_bs"], t4_cfg["eval_bs"], t4_cfg["use_grad_ckpt"]), (4, 12, True))
         tpu_sm = asr_mod._compute_asr_batch_config("openai/whisper-small", 16.0, True, backend="tpu")
-        self.assertEqual((tpu_sm["train_bs"], tpu_sm["eval_bs"], tpu_sm["use_grad_ckpt"]), (16, 16, False))
+        self.assertEqual((tpu_sm["train_bs"], tpu_sm["eval_bs"], tpu_sm["use_grad_ckpt"]), (8, 16, True))
         tpu_tb = asr_mod._compute_asr_batch_config("openai/whisper-large-v3-turbo", 16.0, False, backend="tpu")
         self.assertEqual((tpu_tb["train_bs"], tpu_tb["eval_bs"], tpu_tb["use_grad_ckpt"]), (4, 8, True))
         tpu_ft_v5 = asr_mod._compute_asr_batch_config("openai/whisper-large-v3-turbo", 16.0, True, backend="tpu")
