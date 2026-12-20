@@ -1730,6 +1730,53 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
         self.assertIn("_should_use_cuda_amp(", asr_src)
         self.assertIn("if scaler.get_scale() >= prev_scale:", asr_src)
 
+    def test_tpu_deep_decoder_eval_beams_and_length_sorted_order(self) -> None:
+        asr_path = REPO_ROOT / "scripts" / "v3" / "train_asr_v3.py"
+        asr_mod = load_script_module(asr_path, "shobdo_test_asr_tpu_deep_eval")
+        asr_src = asr_path.read_text(encoding="utf-8")
+
+        self.assertEqual(asr_mod._effective_eval_beams(4, backend="tpu", is_final_eval=False, decoder_layers=24), 1)
+        self.assertEqual(asr_mod._effective_eval_beams(4, backend="tpu", is_final_eval=True, decoder_layers=24), 2)
+        self.assertEqual(asr_mod._effective_eval_beams(4, backend="tpu", is_final_eval=False, decoder_layers=4), 2)
+        self.assertEqual(asr_mod._effective_eval_beams(4, backend="tpu", is_final_eval=True, decoder_layers=4), 4)
+        self.assertEqual(asr_mod._effective_eval_beams(4, backend="tpu", is_final_eval=False, decoder_layers=12), 2)
+        self.assertEqual(asr_mod._effective_eval_beams(4, backend="tpu", is_final_eval=True, decoder_layers=12), 4)
+        self.assertEqual(asr_mod._effective_eval_beams(4, backend="tpu", is_final_eval=False), 2)
+        self.assertEqual(asr_mod._effective_eval_beams(4, backend="tpu", is_final_eval=True), 4)
+        self.assertEqual(asr_mod._effective_eval_beams(4, backend="cuda", is_final_eval=False, decoder_layers=24), 4)
+        self.assertEqual(asr_mod._effective_eval_beams(4, backend="cuda", is_final_eval=True, decoder_layers=24), 4)
+
+        plain_m = types.SimpleNamespace(config=types.SimpleNamespace(decoder_layers=24))
+        peft_m = types.SimpleNamespace(base_model=types.SimpleNamespace(model=plain_m))
+        peft_cfg_m = types.SimpleNamespace(base_model=types.SimpleNamespace(config=types.SimpleNamespace(decoder_layers=12)))
+        self.assertEqual(asr_mod._model_decoder_layers(plain_m), 24)
+        self.assertEqual(asr_mod._model_decoder_layers(peft_m), 24)
+        self.assertEqual(asr_mod._model_decoder_layers(peft_cfg_m), 12)
+        self.assertEqual(asr_mod._model_decoder_layers(types.SimpleNamespace()), 0)
+
+        wavs = [[0] * 30, [0] * 5, [0] * 18, [0] * 10]
+        order, sorted_wavs = asr_mod._length_sorted_order(wavs)
+        self.assertEqual(order, [1, 3, 2, 0])
+        self.assertEqual([len(w) for w in sorted_wavs], [5, 10, 18, 30])
+        decoded_sorted = [f"len={len(w)}" for w in sorted_wavs]
+        restored = [""] * len(decoded_sorted)
+        for orig_i, txt in zip(order, decoded_sorted):
+            restored[orig_i] = txt
+        self.assertEqual(restored, ["len=30", "len=5", "len=18", "len=10"])
+
+        self.assertIn("_length_sorted_order(wav_list)", asr_src)
+        self.assertIn("_model_decoder_layers(cpu_eval)", asr_src)
+        self.assertIn("decoder_layers=_model_decoder_layers(model)", asr_src)
+
+    def test_launcher_tpu_eval_grace_minutes(self) -> None:
+        launch_path = REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py"
+        launch_mod = load_script_module(launch_path, "shobdo_test_launch_tpu_grace_min")
+        launch_src = launch_path.read_text(encoding="utf-8")
+
+        self.assertEqual(launch_mod._eval_grace_minutes(True), 120.0)
+        self.assertEqual(launch_mod._eval_grace_minutes(False), 45.0)
+        self.assertIn("_eval_grace_minutes(is_tpu)", launch_src)
+
 
 if __name__ == "__main__":
     unittest.main()

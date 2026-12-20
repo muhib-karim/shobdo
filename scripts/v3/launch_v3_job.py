@@ -386,6 +386,11 @@ def _should_grant_eval_grace(
     )
 
 
+def _eval_grace_minutes(is_tpu: bool) -> float:
+    """Return bounded active-progress eval/upload grace past max_hours (120m on TPU CPU eval, 45m otherwise)."""
+    return 120.0 if bool(is_tpu) else 45.0
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--account", required=True, choices=("muhib", "karim"))
@@ -407,7 +412,8 @@ def main() -> int:
     extra = list(args.extra_args)
     if extra and extra[0] == "--":
         extra = extra[1:]
-    headroom_min = 75.0 if _is_tpu_tier_spec(args.tiers, args.session) else 45.0
+    is_tpu = _is_tpu_tier_spec(args.tiers, args.session)
+    headroom_min = 75.0 if is_tpu else 45.0
     effective_max_hours = _effective_max_hours(args.max_hours, extra, eval_headroom_minutes=headroom_min)
 
     if not args.session.startswith("shobdo-"):
@@ -691,7 +697,8 @@ def main() -> int:
         dead_pid_polls = 0
         last_progress_mono = time.monotonic()
         deadline = time.monotonic() + effective_max_hours * 3600.0
-        grace_deadline = deadline + 45.0 * 60.0
+        grace_min = _eval_grace_minutes(is_tpu)
+        grace_deadline = deadline + grace_min * 60.0
         grace_logged = False
         remote_rc: int | None = attached_rc
         while remote_rc is None:
@@ -701,7 +708,7 @@ def main() -> int:
                     if not grace_logged:
                         print(
                             f"[v3-launch] Reached max_hours={effective_max_hours} while remote job is actively progressing; "
-                            "granting up to 45m grace for final eval/upload.",
+                            f"granting up to {int(grace_min)}m grace for final eval/upload.",
                             flush=True,
                         )
                         grace_logged = True

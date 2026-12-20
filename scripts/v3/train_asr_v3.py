@@ -1343,11 +1343,43 @@ def _asr_weighted_wer(metrics_dict: dict[str, Any]) -> float:
     return round(weighted_sum / total_w, 4)
 
 
-def _effective_eval_beams(eval_beams: int, *, backend: str, is_final_eval: bool) -> int:
-    """Use beam<=2 on intermediate TPU evals for speed, keeping full beam width on final/GPU evals."""
+def _model_decoder_layers(model: Any) -> int:
+    """Read decoder layer count from plain or PEFT-wrapped Whisper models."""
+    cfg = getattr(model, "config", None)
+    val = getattr(cfg, "decoder_layers", None)
+    if val is None:
+        base_m = getattr(model, "base_model", None)
+        if base_m is not None:
+            inner = getattr(base_m, "model", None)
+            val = getattr(getattr(inner, "config", None), "decoder_layers", None)
+            if val is None:
+                val = getattr(getattr(base_m, "config", None), "decoder_layers", None)
+    try:
+        return int(val or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _length_sorted_order(wav_list: list[Any]) -> tuple[list[int], list[Any]]:
+    """Return length-sorted indices and waveforms to minimize padded CPU eval steps."""
+    order = sorted(range(len(wav_list)), key=lambda i: len(wav_list[i]))
+    return order, [wav_list[i] for i in order]
+
+
+def _effective_eval_beams(
+    eval_beams: int,
+    *,
+    backend: str,
+    is_final_eval: bool,
+    decoder_layers: int = 0,
+) -> int:
+    """Use reduced beams on TPU CPU evals (beam=1/2 for >=20-layer decoders) and full width on GPU."""
     b = max(1, int(eval_beams))
-    if str(backend).lower() == "tpu" and not is_final_eval:
-        return min(2, b)
+    if str(backend).lower() == "tpu":
+        if int(decoder_layers) >= 20:
+            return min(2, b) if is_final_eval else 1
+        if not is_final_eval:
+            return min(2, b)
     return b
 
 
@@ -1804,8 +1836,15 @@ def evaluate_model(
         total_n = len(wav_list)
         idx0 = 0
         cur_bs = max(1, int(batch_size))
+        sort_order: list[int] | None = None
+        work_wavs = wav_list
+        if is_tpu and cpu_eval is not None:
+            if _model_decoder_layers(cpu_eval) >= 20:
+                cur_bs = min(cur_bs, 4)
+            if len(wav_list) > 1:
+                sort_order, work_wavs = _length_sorted_order(wav_list)
         while idx0 < total_n:
-            wbatch = wav_list[idx0 : idx0 + cur_bs]
+            wbatch = work_wavs[idx0 : idx0 + cur_bs]
             feats_cpu = processor.feature_extractor(wbatch, sampling_rate=16000, return_tensors="pt").input_features
             if is_tpu and cpu_eval is not None:
                 real_b = int(feats_cpu.shape[0])
@@ -1874,6 +1913,11 @@ def evaluate_model(
                 if now_m - last_log >= progress_sec:
                     print(f"[asr-v3]   eval {split_name}: {idx0}/{total_n} windows...", flush=True)
                     last_log = now_m
+        if sort_order is not None:
+            restored = [""] * len(out_texts)
+            for orig_i, txt in zip(sort_order, out_texts):
+                restored[orig_i] = txt
+            return restored
         return out_texts
 
     results: dict[str, dict[str, float]] = {}
@@ -2366,6 +2410,12 @@ def main() -> int:
         backend=backend,
     ):
         step0_beams = 1 if (resumed_step == 0 and not resumed_from_hf and not branched_from_root) else args.eval_beams
+        step0_beams = _effective_eval_beams(
+            step0_beams,
+            backend=backend,
+            is_final_eval=False,
+            decoder_layers=_model_decoder_layers(model),
+        )
         step0 = evaluate_model(
             model,
             processor,
@@ -2702,7 +2752,12 @@ def main() -> int:
 
                 is_final_eval = step >= args.max_steps or ((time.monotonic() - t_start) / 60.0) >= args.max_minutes
                 if step % args.eval_every == 0 or is_final_eval:
-                    cur_eval_beams = _effective_eval_beams(args.eval_beams, backend=backend, is_final_eval=is_final_eval)
+                    cur_eval_beams = _effective_eval_beams(
+                        args.eval_beams,
+                        backend=backend,
+                        is_final_eval=is_final_eval,
+                        decoder_layers=_model_decoder_layers(model),
+                    )
                     t_raw_eval0 = time.monotonic()
                     ev = evaluate_model(
                         model,
