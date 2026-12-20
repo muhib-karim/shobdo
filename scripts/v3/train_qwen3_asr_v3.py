@@ -27,6 +27,14 @@ def _hf_write_token() -> str | None:
     return os.environ.get("HF_TOKEN") or None
 
 
+def _ema_step_decay(base_decay: float, step: int, *, resumed_step: int = 0) -> float:
+    """Ramp EMA decay on fresh zero-init LoRA runs so early shadow weights do not stay stuck near zero."""
+    base = float(base_decay)
+    if int(resumed_step) > 0 or int(step) <= 0:
+        return base
+    return min(base, (1.0 + float(step)) / (10.0 + float(step)))
+
+
 def _ensure_deps() -> None:
     core_pkgs = [
         "transformers>=4.57,<5",
@@ -924,10 +932,11 @@ def main(argv: list[str] | None = None) -> int:
                 sched.step()
                 optimizer.zero_grad(set_to_none=True)
                 if ema_shadow is not None:
+                    eff_ema_decay = _ema_step_decay(ema_decay, step, resumed_step=resumed_step)
                     with torch.no_grad():
                         for nm, p_ in model.named_parameters():
                             if nm in ema_shadow:
-                                ema_shadow[nm].mul_(ema_decay).add_(p_.detach().float().cpu(), alpha=1.0 - ema_decay)
+                                ema_shadow[nm].mul_(eff_ema_decay).add_(p_.detach().float().cpu(), alpha=1.0 - eff_ema_decay)
 
                 if step % 25 == 0:
                     avg_l = running_loss / float(max(1, loss_steps))

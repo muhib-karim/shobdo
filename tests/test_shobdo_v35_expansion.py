@@ -1492,6 +1492,65 @@ class TestWatchdogReliabilityV35(unittest.TestCase):
         self.assertIn("del micros", src)
         self.assertGreaterEqual(src.count("gc.collect()"), 3)
 
+    def test_alloc_cap_retries_unbounded_with_active_vms_and_cross_lane_backoff(self) -> None:
+        ar_path = REPO_ROOT / "scripts" / "v3" / "autoresearch_v3.py"
+        ar_mod = load_script_module(ar_path, "shobdo_test_ar_alloc_cap")
+        ar_src = ar_path.read_text(encoding="utf-8")
+
+        bo_first = {"muhib": 0.0, "karim": 0.0}
+        dead_first = {"muhib": 0.0, "karim": 0.0}
+        spec_first = {"exp_id": "V5-MOB-TEST", "_alloc_retries": 0, "preferred_account": "muhib"}
+        self.assertTrue(
+            ar_mod._handle_alloc_failure(
+                spec_first,
+                "muhib",
+                [],
+                bo_first,
+                dead_first,
+                "Allocation refused (precondition failed)",
+                100.0,
+                max_retries=None,
+                has_active_gpu=True,
+            )
+        )
+        self.assertAlmostEqual(bo_first["muhib"], 280.0)
+
+        q: list[dict[str, Any]] = []
+        bo_high = {"muhib": 0.0, "karim": 0.0}
+        dead_high = {"muhib": 0.0, "karim": 0.0}
+        spec_high = {"exp_id": "V5-MOB-TEST", "_alloc_retries": 60, "preferred_account": "muhib"}
+        self.assertTrue(
+            ar_mod._handle_alloc_failure(
+                spec_high,
+                "muhib",
+                q,
+                bo_high,
+                dead_high,
+                "Allocation refused (precondition failed)",
+                100.0,
+                max_retries=None,
+                has_active_gpu=True,
+            )
+        )
+        self.assertEqual(q[-1]["_alloc_retries"], 61)
+        self.assertAlmostEqual(bo_high["muhib"], 100.0 + ar_mod.ALLOC_BACKOFF_S * 10)
+        self.assertIn('tiers_override=("V5E1,V6E1" if adopted_lane == "tpu" else None)', ar_src)
+        self.assertIn("if is_412_cap and not is_cpu_job and acct_active_live >= 2:", ar_src)
+        self.assertIn('state["experiments_launched"] = max(0, int(state["experiments_launched"]) - 1)', ar_src)
+
+    def test_launcher_detects_adopted_tpu_session_name(self) -> None:
+        launch_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "launch_v3_job.py", "shobdo_test_launch_tpu_sess")
+        self.assertTrue(launch_mod._is_tpu_tier_spec("H100,A100,L4", "shobdo-v4-med-full-tpu"))
+        self.assertFalse(launch_mod._is_tpu_tier_spec("H100,A100,L4", "shobdo-v3-asr-qwen3"))
+
+    def test_qwen3_ema_step_decay_warmup(self) -> None:
+        qwen_mod = load_script_module(REPO_ROOT / "scripts" / "v3" / "train_qwen3_asr_v3.py", "shobdo_test_qwen3_ema_decay")
+        self.assertLess(qwen_mod._ema_step_decay(0.999, 1, resumed_step=0), 0.25)
+        d300 = qwen_mod._ema_step_decay(0.999, 300, resumed_step=0)
+        self.assertGreater(d300, 0.96)
+        self.assertLess(d300, 0.98)
+        self.assertEqual(qwen_mod._ema_step_decay(0.999, 1005, resumed_step=1000), 0.999)
+
 
 if __name__ == "__main__":
     unittest.main()

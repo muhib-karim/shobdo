@@ -1520,7 +1520,7 @@ def _handle_alloc_failure(
     log_tail: str,
     now_mono: float,
     *,
-    max_retries: int = 6,
+    max_retries: int | None = 6,
     has_active_gpu: bool = False,
 ) -> bool:
     """Re-queue an allocation-refused job on the sibling account without writing a bogus CRASH row."""
@@ -1529,11 +1529,11 @@ def _handle_alloc_failure(
         tok in log_tail
         for tok in ("503", "502", "504", "Service Unavailable", "Internal Server Error")
     )
-    backoff_mult = min(5, retries + 1) if (has_active_gpu and not is_503) else min(3, retries)
+    backoff_mult = min(10, retries + 1) if (has_active_gpu and not is_503) else min(3, retries)
     backoff_until[account] = now_mono + ALLOC_BACKOFF_S * backoff_mult
     if is_503:
         dead_high_tiers_until[account] = now_mono + DEAD_TIER_TTL_S
-    if retries <= max_retries:
+    if max_retries is None or retries <= max_retries:
         retry_spec = dict(spec)
         retry_spec["_alloc_retries"] = retries
         retry_spec["preferred_account"] = "karim" if account == "muhib" else "muhib"
@@ -2158,6 +2158,7 @@ def main(argv: list[str] | None = None) -> int:
                     poll_interval=poll_interval,
                     attach_existing=True,
                     keep_warm=keep_warm_flag,
+                    tiers_override=("V5E1,V6E1" if adopted_lane == "tpu" else None),
                 )
                 active_jobs[spec["exp_id"]] = {
                     "spec": spec,
@@ -2268,6 +2269,7 @@ def main(argv: list[str] | None = None) -> int:
                         and str(j.get("gpu") or "") not in ("provisioning", "CPU", "CPU-HM")
                         for j in active_jobs.values()
                     )
+                    has_any_active = any(str(j.get("gpu") or "") != "provisioning" for j in active_jobs.values())
                     requeued = _handle_alloc_failure(
                         spec,
                         acct,
@@ -2276,14 +2278,39 @@ def main(argv: list[str] | None = None) -> int:
                         dead_high_tiers_until,
                         log_tail,
                         now_mono,
-                        max_retries=48,
+                        max_retries=None if has_any_active else 48,
                         has_active_gpu=(acct_has_active_gpu or acct_has_active_tpu),
                     )
                     delta_s = max(0.0, target_backoff.get(acct, now_mono) - now_mono)
                     bo_key = f"{acct}:cpu" if is_cpu_job else (f"{acct}:tpu" if is_tpu_job else acct)
                     state["backoff_until_utc"][bo_key] = _fmt_utc_after(delta_s)
+                    is_503_tail = any(
+                        tok in log_tail
+                        for tok in ("503", "502", "504", "Service Unavailable", "Internal Server Error")
+                    )
+                    is_412_cap = (not is_503_tail) and any(
+                        tok in log_tail
+                        for tok in ("412", "Allocation refused", "precondition")
+                    )
+                    acct_active_live = sum(
+                        1
+                        for j in active_jobs.values()
+                        if j.get("account") == acct and str(j.get("gpu") or "") != "provisioning"
+                    )
+                    if is_412_cap and not is_cpu_job and acct_active_live >= 2:
+                        cap_until = max(
+                            target_backoff.get(acct, now_mono),
+                            backoff_until.get(acct, 0.0),
+                            tpu_backoff_until.get(acct, 0.0),
+                        )
+                        backoff_until[acct] = cap_until
+                        tpu_backoff_until[acct] = cap_until
+                        cap_utc = _fmt_utc_after(max(0.0, cap_until - now_mono))
+                        state["backoff_until_utc"][acct] = cap_utc
+                        state["backoff_until_utc"][f"{acct}:tpu"] = cap_utc
                     _stop_session_safe(acct, sess)
                     if requeued:
+                        state["experiments_launched"] = max(0, int(state["experiments_launched"]) - 1)
                         if eid in graph.get("nodes", {}):
                             graph["nodes"][eid]["status"] = "pending"
                             save_graph(graph)
@@ -2303,17 +2330,14 @@ def main(argv: list[str] | None = None) -> int:
                     state["backoff_until_utc"][bo_key] = _fmt_utc_after(ALLOC_BACKOFF_S)
                     print(f"[autoresearch-v3] Account {bo_key} hit allocation cap; cooldown set", flush=True)
                 else:
-                    # A live remote run completed or freed its slot on acct; clear stale cooldowns on its lane immediately.
-                    if is_tpu_job:
-                        tpu_backoff_until[acct] = 0.0
-                        state["backoff_until_utc"].pop(f"{acct}:tpu", None)
-                    elif is_cpu_job:
-                        cpu_backoff_until[acct] = 0.0
-                        state["backoff_until_utc"].pop(f"{acct}:cpu", None)
-                    else:
-                        backoff_until[acct] = 0.0
-                        dead_high_tiers_until[acct] = 0.0
-                        state["backoff_until_utc"].pop(acct, None)
+                    # A live remote run completed or freed its slot on acct; clear stale cooldowns across lanes immediately.
+                    backoff_until[acct] = 0.0
+                    tpu_backoff_until[acct] = 0.0
+                    cpu_backoff_until[acct] = 0.0
+                    dead_high_tiers_until[acct] = 0.0
+                    state["backoff_until_utc"].pop(acct, None)
+                    state["backoff_until_utc"].pop(f"{acct}:tpu", None)
+                    state["backoff_until_utc"].pop(f"{acct}:cpu", None)
 
                 total_warm = sum(len(v) for v in warm_sessions.values()) + sum(len(v) for v in warm_tpu_sessions.values())
                 can_warm_base = (

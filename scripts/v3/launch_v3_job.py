@@ -359,12 +359,15 @@ def _effective_max_hours(
     return max(base_hours, min_hours)
 
 
-def _is_tpu_tier_spec(tiers_csv: str) -> bool:
-    return any(
+def _is_tpu_tier_spec(tiers_csv: str, session_name: str = "") -> bool:
+    if any(
         t.strip().upper().startswith(("V5", "V6", "TPU"))
         for t in str(tiers_csv or "").split(",")
         if t.strip()
-    )
+    ):
+        return True
+    tokens = [tok for tok in re.split(r"[-_]+", str(session_name or "").lower()) if tok]
+    return "tpu" in tokens
 
 
 def _should_grant_eval_grace(
@@ -404,7 +407,7 @@ def main() -> int:
     extra = list(args.extra_args)
     if extra and extra[0] == "--":
         extra = extra[1:]
-    headroom_min = 75.0 if _is_tpu_tier_spec(args.tiers) else 45.0
+    headroom_min = 75.0 if _is_tpu_tier_spec(args.tiers, args.session) else 45.0
     effective_max_hours = _effective_max_hours(args.max_hours, extra, eval_headroom_minutes=headroom_min)
 
     if not args.session.startswith("shobdo-"):
